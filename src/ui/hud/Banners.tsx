@@ -43,7 +43,8 @@ function reduce(lanes: Lanes, action: Action): Lanes {
       const speak = major || banner.kind === 'rank' || now - lanes.spokenAt > QUIET_MS;
       return {
         headline: major ? banner : lanes.headline,
-        notes: major ? lanes.notes : [...lanes.notes, banner].slice(-MAX_NOTES),
+        // Mounting can read the same banner twice, and a note must not appear twice.
+        notes: major ? lanes.notes : [...lanes.notes.filter((note) => note.id !== banner.id), banner].slice(-MAX_NOTES),
         spoken: speak ? banner : lanes.spoken,
         spokenAt: speak ? now : lanes.spokenAt,
       };
