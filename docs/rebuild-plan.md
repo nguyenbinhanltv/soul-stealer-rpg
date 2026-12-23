@@ -18,7 +18,7 @@ The rules of the game stay as they are. What changes is everything that is seen 
 - **Gate 1 passed.** The ronin comes first, in version A. Enemies and bosses wait until they are asked for.
 - **Three ways to build the figure were tried** in the studio's Character workshop: Tripo, Meshy, and Blender scripts. The Tripo figure was chosen. The row about meshes below is the plan as first written; for the ronin a Tripo base is now the way.
 - **Texture of the chosen figure:** split into parts, unwrapped and painted by Tripo at 4096 x 4096 in four groups (hair, head, upper body, lower body), from eight reference pictures drawn over the wire guides. Hair, face, hands and feet are clean on all sides.
-- **Open fault:** the bare chest inside the collar was painted as dark cloth, because the reference picture of the jacket showed it so. The upper body needs one more texture run, or a retouch by hand.
+- **Repaired after the texture run:** the bare chest inside the collar had come out as dark cloth, because the reference picture of the jacket showed it so. A corrected drawing was baked onto the faces of throat and chest alone, and the throat fades into the neck's own colour. No further Tripo run was needed.
 - **Not done yet:** proportions to approve, rig, gear (hat, sword, scarf), and the reduction from about 75,000 to about 35,000 triangles.
 
 ## Concepts
