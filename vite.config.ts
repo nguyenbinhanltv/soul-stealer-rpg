@@ -17,5 +17,11 @@ export default defineConfig({
     // The GLB files already live under /assets, so hashed bundles get their own folder.
     assetsDir: 'static',
     chunkSizeWarningLimit: 900,
+    rolldownOptions: {
+      output: {
+        // three.js changes far less often than the game, so returning players keep it cached.
+        codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/ }] },
+      },
+    },
   },
 });
