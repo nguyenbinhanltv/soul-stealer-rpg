@@ -5,6 +5,7 @@ import type { BiomeId } from '../../game/types';
 import type { QualityLevel } from '../../render/contracts';
 import { useHud } from '../store';
 import { Icon } from './icons';
+import { tap } from './tap';
 
 interface Option<T extends string> {
   value: T;
@@ -31,7 +32,7 @@ function Choice<T extends string>({ label, className, options, value, onChange }
           className="choice__option"
           aria-label={option.name}
           aria-pressed={option.value === value}
-          onClick={() => onChange(option.value)}
+          {...tap(() => onChange(option.value))}
         >
           {option.content}
         </button>

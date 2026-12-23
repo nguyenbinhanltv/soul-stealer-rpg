@@ -24,6 +24,10 @@ const EDGE_KEYS: Record<string, Edge> = {
   KeyF: 'toggleAuto',
 };
 
+/** Bits of `event.buttons`. */
+const LEFT = 1;
+const RIGHT = 2;
+
 export interface InputHandlers {
   onPause(): void;
   onDebug(): void;
@@ -38,6 +42,8 @@ export class InputController {
   private readonly edges = new Set<Edge>();
   private readonly stick = { x: 0, z: 0 };
   private pointerSlash = false;
+  /** Mouse buttons that are down, as in `event.buttons`. */
+  private mouse = 0;
   private touchSlash = false;
   private readonly abort = new AbortController();
 
@@ -67,18 +73,31 @@ export class InputController {
       },
       options,
     );
-    window.addEventListener('keyup', (event) => this.held.delete(event.code), options);
-    window.addEventListener('blur', () => this.release(), options);
-    surface.addEventListener(
-      'pointerdown',
+    window.addEventListener(
+      'keyup',
       (event) => {
-        if (!this.enabled || event.pointerType === 'touch') return;
-        if (event.button === 0) this.pointerSlash = true;
-        if (event.button === 2) this.edges.add('volley');
+        // macOS never reports a key let go while Cmd is down, so it would stay held.
+        if (event.key === 'Meta') this.held.clear();
+        else this.held.delete(event.code);
       },
       options,
     );
-    window.addEventListener('pointerup', (event) => event.button === 0 && (this.pointerSlash = false), options);
+    window.addEventListener('blur', () => this.release(), options);
+    // With one mouse button down, a second one is reported as a move, so every event is compared with the last.
+    const press = (event: PointerEvent) => {
+      if (!this.enabled || event.pointerType === 'touch') return;
+      const pressed = event.buttons & ~this.mouse;
+      if (pressed & LEFT) this.pointerSlash = true;
+      if (pressed & RIGHT) this.edges.add('volley');
+    };
+    // On the window, and so after `press`: a button may be let go anywhere.
+    const track = (event: PointerEvent) => {
+      if (event.pointerType === 'touch') return;
+      this.mouse = event.buttons;
+      if (!(event.buttons & LEFT)) this.pointerSlash = false;
+    };
+    for (const type of ['pointerdown', 'pointermove'] as const) surface.addEventListener(type, press, options);
+    for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const) window.addEventListener(type, track, options);
     surface.addEventListener('contextmenu', (event) => event.preventDefault(), options);
   }
 
