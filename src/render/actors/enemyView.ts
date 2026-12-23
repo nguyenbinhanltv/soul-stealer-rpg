@@ -3,7 +3,7 @@ import { Color, MathUtils, type AnimationClip, type Object3D, type Vector3 } fro
 import { ELITE, ENEMIES } from '../../game/config';
 import type { AttackId, EnemyAnim, EnemyKind, EnemyState } from '../../game/types';
 import type { FrameInfo, RenderContext } from '../contracts';
-import { SOUL_COLOR } from '../palette';
+import { SOUL_COLOR, TRAIT_COLORS } from '../palette';
 import { Body, Shape } from './body';
 import { withoutRestTracks } from './clips';
 import { drawnAge } from './clock';
@@ -36,6 +36,7 @@ const FADE: Record<EnemyAnim, number> = {
   recover: 0,
   hurt: 0.04,
   stagger: 0.07,
+  slip: 0.2,
   death: 0.06,
 };
 
@@ -67,6 +68,10 @@ const FLASH_REST = 0.3;
 const FLASH_AGAIN = 0.4;
 /** Heat that is always there on the silhouette of an elite. */
 const ELITE_AURA = 0.75;
+/** The same on whoever stands behind the shield of an aegis. */
+const WARD_AURA = 0.5;
+/** Share of a shade that is always smouldering. */
+const TATTERED = 0.16;
 
 /** What all enemies of one kind share. */
 export class Species {
@@ -104,12 +109,14 @@ export class EnemyView {
   private readonly motion: Motion;
   private readonly character: Character;
   private readonly ember = new Color();
+  private readonly shield = new Color();
   private clip = '';
   private animTime = 0;
   private gait = 0;
   private age = 0;
   private facing = 0;
   private alarm = 0;
+  private ward = 0;
   /** The flash the simulation reports, how long ago it last rose, and how much of it to show. */
   private struck = 0;
   private sinceStruck = 0;
@@ -123,7 +130,6 @@ export class EnemyView {
     this.model = this.body.model;
     this.character = CHARACTERS[species.kind];
     this.motion = new Motion(this.model, [species.clips]);
-    this.body.fx.edge.value.copy(SOUL_COLOR).multiplyScalar(EDGE);
   }
 
   /** Becomes the body of an enemy that has just risen. */
@@ -135,10 +141,10 @@ export class EnemyView {
     this.age = ((enemy.id * 0.618) % 1) * 10;
     this.gait = (enemy.id * 0.382) % 1;
     this.facing = enemy.facing;
-    this.alarm = this.struck = 0;
+    this.alarm = this.struck = this.ward = 0;
     this.sinceStruck = FLASH_REST;
     this.model.position.set(enemy.x, enemy.y, enemy.z);
-    this.model.scale.setScalar(enemy.elite ? ELITE.size : 1);
+    this.model.scale.setScalar(enemy.trait ? ELITE.size : 1);
   }
 
   /** `ember` is the colour its glow has while it lives. */
@@ -194,13 +200,17 @@ export class EnemyView {
   }
 
   /** Breathes slowly at rest and swells while a blow is on its way. */
-  private glow({ anim, elite }: EnemyState, progress: number, dt: number, time: number, ember: Color): void {
+  private glow({ anim, trait, wardedBy }: EnemyState, progress: number, dt: number, time: number, ember: Color): void {
     const { character } = this;
     const wanted = anim === 'windup' ? progress * progress : anim === 'attack' ? 1 - 0.6 * progress : 0;
     this.alarm += (wanted - this.alarm) * (1 - Math.exp((wanted > this.alarm ? -22 : -6) * dt));
-    const breath = 0.8 + 0.3 * Math.sin(time * 2.2 + this.id);
+    this.ward += ((wardedBy ? 1 : 0) - this.ward) * (1 - Math.exp(-9 * dt));
+    // What is about to burst beats like a heart.
+    const breath = trait === 'volatile' ? 0.75 + 0.65 * Math.sin(time * 7 + this.id) ** 3 : 0.8 + 0.3 * Math.sin(time * 2.2 + this.id);
     let strength = MathUtils.lerp(character.glow * breath, character.alarm, this.alarm);
+    // An elite shows the colour of its trait until it goes over to the attack.
     this.ember.copy(ember);
+    if (trait) this.ember.lerp(TRAIT_COLORS[trait], 1 - this.alarm);
     if (anim === 'stagger') strength *= 0.45 + 0.25 * Math.sin(time * 31);
     if (anim === 'death') {
       // The fire goes out of it and the soul comes free.
@@ -208,7 +218,8 @@ export class EnemyView {
       strength *= 1.4 - progress;
     }
     this.body.setGlow(this.ember, strength);
-    this.body.setAura(this.ember, (elite ? ELITE_AURA * breath : 0) + character.heat * this.alarm);
+    this.body.setAura(this.ember, (trait ? ELITE_AURA * breath : 0) + character.heat * this.alarm);
+    this.body.fx.aura.value.add(this.shield.copy(TRAIT_COLORS.aegis).multiplyScalar(WARD_AURA * this.ward));
   }
 
   /** Lights up under a blow. Comes after the glow, whose aura it adds to. */
@@ -225,10 +236,16 @@ export class EnemyView {
     fx.aura.value.addScalar(FLASH_RIM * strength);
   }
 
-  private burn({ anim }: EnemyState, progress: number): void {
+  /** Burns away in death, and a shade also when it turns to smoke and back. */
+  private burn({ anim, trait }: EnemyState, progress: number): void {
     const { burnsFrom } = this.character;
-    const gone = anim === 'death' ? MathUtils.clamp((progress - burnsFrom) / (1 - burnsFrom), 0, 1) : 0;
-    this.body.fx.dissolve.value = gone;
+    const { fx } = this.body;
+    const whole = trait === 'shade' ? TATTERED : 0;
+    let gone = whole;
+    if (anim === 'death') gone = MathUtils.mapLinear(Math.max(progress, burnsFrom), burnsFrom, 1, whole, 1);
+    else if (anim === 'slip') gone = MathUtils.lerp(1, whole, Math.abs(progress - 0.5) * 2);
+    fx.edge.value.copy(trait === 'shade' && anim !== 'death' ? TRAIT_COLORS.shade : SOUL_COLOR).multiplyScalar(EDGE);
+    fx.dissolve.value = gone;
     this.body.mesh.castShadow = gone < 0.55;
   }
 }

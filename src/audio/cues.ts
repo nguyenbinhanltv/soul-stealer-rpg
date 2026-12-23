@@ -46,12 +46,22 @@ export function cueFor(event: GameEvent): Cue | null {
     case 'slash':
       return event.combo === 2 ? { sound: 'heavySlash', x: event.x } : { sound: 'slash', rate: event.combo ? 1.12 : 1, x: event.x };
     case 'hit':
+      // A shield rings instead of giving way.
+      if (event.warded) return { sound: 'catch', rate: 0.6, gain: 0.8, x: event.x };
       if (event.crit) return { sound: 'crit', x: event.x };
       return event.source === 'pierce' ? { sound: 'pierce', x: event.x } : { sound: 'cut', gain: event.source === 'katana' ? 1 : event.source === 'wheel' ? 0.5 : 0.75, x: event.x };
     case 'kill': {
-      const heavy = event.elite || event.kind === 'brute';
+      const heavy = event.trait !== null || event.kind === 'brute';
       return { sound: 'ash', rate: heavy ? 0.62 : event.kind === 'wisp' ? 1.3 : 1, gain: heavy ? 1.4 : 1, x: event.x };
     }
+    case 'enemySpawn':
+      return event.trait ? { sound: 'roar', rate: 1.7, gain: 0.35, x: event.x } : null;
+    case 'wardBreak':
+      return { sound: 'frost', rate: 1.35, gain: 0.8, x: event.x };
+    case 'core':
+      return { sound: 'warn', rate: SWELL / event.duration, x: event.x };
+    case 'slip':
+      return { sound: 'dash', rate: 0.6, gain: 1.2, x: event.x };
     case 'devour':
       return { sound: 'soul' };
     case 'edgeFull':

@@ -5,7 +5,7 @@ import { dropWarning, isDue } from '../hazards';
 import { EPSILON, length, share, TAU, turnTowards } from '../math';
 import { releaseSouls } from '../orbs';
 import { addPoints } from '../progression';
-import type { AttackId, EnemyAnim, EnemyKind } from '../types';
+import type { AttackId, EliteTrait, EnemyAnim, EnemyKind } from '../types';
 import { strikePlayer } from '../vitals';
 import { emit, nextId, type Enemy, type World } from '../world';
 
@@ -34,20 +34,21 @@ export const isAlive = (enemy: Enemy) => enemy.anim !== 'death';
 
 /** Whether blades can touch it. While rising it becomes solid halfway up. */
 export function isHittable(enemy: Enemy): boolean {
-  if (enemy.anim === 'death') return false;
+  if (enemy.anim === 'death' || enemy.anim === 'slip') return false;
   if (enemy.anim === 'spawn') return enemy.animTime >= enemy.animDuration / 2;
   return enemy.y < OUT_OF_REACH && !(enemy.attack === 'roar' && enemy.anim === 'attack');
 }
 
-/** Mid-leap: nothing on the ground touches it, and its path is its own. */
-export const isAloft = (enemy: Enemy) => enemy.anim === 'attack' && enemy.attack === 'leap';
+/** Mid-leap, or nothing but smoke: nobody on the ground touches it, and its path is its own. */
+export const isAloft = (enemy: Enemy) => enemy.anim === 'slip' || (enemy.anim === 'attack' && enemy.attack === 'leap');
 
 export const animDone = (enemy: Enemy) => enemy.animDuration > 0 && enemy.animTime >= enemy.animDuration - EPSILON;
 
-export function spawnEnemy(w: World, kind: EnemyKind, x: number, z: number, elite = false): Enemy {
+export function spawnEnemy(w: World, kind: EnemyKind, x: number, z: number, trait: EliteTrait | null = null): Enemy {
   const spec = ENEMIES[kind];
   const { wave, player, enemies } = w.state;
   const zonesPast = wave.zone - 1;
+  const elite = trait !== null;
   const size = elite ? ELITE.size : 1;
   const hp = Math.round(spec.hp * zoneHealth(wave.zone) * (elite ? ELITE.hp : 1));
   const spot = freeSpot(x, z, spec.radius * size);
@@ -65,7 +66,9 @@ export function spawnEnemy(w: World, kind: EnemyKind, x: number, z: number, elit
     maxHp: hp,
     radius: spec.radius * size,
     height: spec.height * size,
-    elite,
+    trait,
+    wardedBy: 0,
+    slipTo: null,
     anim: 'spawn',
     animTime: 0,
     animDuration: CLIPS[kind].spawn,
@@ -88,16 +91,18 @@ export function spawnEnemy(w: World, kind: EnemyKind, x: number, z: number, elit
     circle: w.rng.sign(),
     circleLeft: w.rng.range(1.5, 3.5),
     sway: w.rng.range(0, TAU),
+    slipRest: w.rng.range(0, 1.5),
+    settled: false,
     summoned: false,
     mind: null,
   };
   enemies.push(enemy);
-  emit(w, { type: 'enemySpawn', enemyId: enemy.id, kind, x: spot.x, z: spot.z, elite });
+  emit(w, { type: 'enemySpawn', enemyId: enemy.id, kind, x: spot.x, z: spot.z, trait });
   return enemy;
 }
 
 /** Elites reach further, in step with their size. */
-export const sizeOf = (enemy: Enemy) => (enemy.elite ? ELITE.size : 1);
+export const sizeOf = (enemy: Enemy) => (enemy.trait ? ELITE.size : 1);
 
 /** Which way it circles changes every few seconds. */
 export function wander(w: World, enemy: Enemy): void {
@@ -218,7 +223,7 @@ export function defeat(w: World, enemy: Enemy): void {
   const y = enemy.y + enemy.height * 0.5;
   stats.kills++;
   if (enemy.kind === 'warden') stats.bossKills++;
-  emit(w, { type: 'kill', enemyId: enemy.id, kind: enemy.kind, x: enemy.x, y, z: enemy.z, elite: enemy.elite });
+  emit(w, { type: 'kill', enemyId: enemy.id, kind: enemy.kind, x: enemy.x, y, z: enemy.z, trait: enemy.trait });
   releaseSouls(w, enemy.x, y, enemy.z, enemy.souls);
   addPoints(w, enemy.points);
 }

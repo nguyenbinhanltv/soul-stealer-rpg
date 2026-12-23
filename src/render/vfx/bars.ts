@@ -1,6 +1,7 @@
-/** Slim health bars over enemies that were struck a moment ago. The boss has his own in the interface. */
-import { PlaneGeometry } from 'three';
+/** Slim health bars over elites, and over others that were struck a moment ago. The boss has his own in the interface. */
+import { Color, PlaneGeometry } from 'three';
 import type { SceneSystem } from '../contracts';
+import { TRAIT_COLORS } from '../palette';
 import { LiveBatch } from './batch';
 import type { Kit } from './kit';
 import { clamp01, smooth } from './math';
@@ -10,16 +11,20 @@ const MAX_BARS = 40;
 /** Seconds a bar stays after the last blow, and how long it takes to leave. */
 const LINGER = 2.2;
 const LEAVE = 0.45;
+/** What is left of the health of ordinary enemies. Elites show the colour of their trait instead. */
+const IVORY = new Color(0.96, 0.9, 0.82);
 /** Height as a share of the view height. */
 const THICKNESS = 0.0088;
 
 const VERTEX = /* glsl */ `
 attribute vec4 aPlace;  // world position, half width in metres
 attribute vec4 aState;  // health, what it was, opacity, thickness
+attribute vec3 aFill;
 uniform float uSpan;
 varying vec2 vAt;       // pixels from the lower left corner
 varying vec2 vSize;
 varying vec3 vState;
+varying vec3 vFill;
 uniform float uPixel;
 void main() {
   vec4 c = viewMatrix * vec4(aPlace.xyz, 1.0);
@@ -29,6 +34,7 @@ void main() {
   vSize = half_ * 2.0 / pixel;
   vAt = uv * vSize;
   vState = aState.xyz;
+  vFill = aFill;
   gl_Position = projectionMatrix * c;
 }
 `;
@@ -37,6 +43,7 @@ const FRAGMENT = /* glsl */ `
 varying vec2 vAt;
 varying vec2 vSize;
 varying vec3 vState;
+varying vec3 vFill;
 void main() {
   // One pixel of dark frame, then the channel.
   vec2 edge = min(vAt, vSize - vAt);
@@ -49,7 +56,7 @@ void main() {
   float sheen = 0.82 + 0.18 * smoothstep(0.3, 0.75, vAt.y / vSize.y);
   vec3 c = vec3(0.020, 0.024, 0.032);
   c = mix(c, vec3(1.0, 0.13, 0.05), was * inner);
-  c = mix(c, vec3(0.96, 0.90, 0.82) * sheen, full * inner);
+  c = mix(c, vFill * sheen, full * inner);
   float cover = frame * mix(0.72, 1.0, max(full, was) * inner) * vState.z;
   paint(c * cover, cover);
 }
@@ -72,7 +79,7 @@ export function createBars(kit: Kit): SceneSystem {
     name: 'bars',
     shape: new PlaneGeometry(1, 1),
     material: effectMaterial('bars', { uNoise: uniforms.uNoise, uPixel: uniforms.uPixel, uSpan: span }, VERTEX, FRAGMENT, { depthTest: false }),
-    layout: { aPlace: 4, aState: 4 },
+    layout: { aPlace: 4, aState: 4, aFill: 3 },
     capacity: MAX_BARS,
     order: ORDER.bar,
   });
@@ -107,7 +114,8 @@ export function createBars(kit: Kit): SceneSystem {
         if (now - bar.struck > 0.18) bar.was += (health - bar.was) * (1 - Math.exp(-9 * dt));
         bar.was = Math.max(bar.was, health);
         const since = now - bar.struck;
-        const want = health > 0 && health < 1 ? 1 - smooth(LINGER, LINGER + LEAVE, since) : 0;
+        const lasts = health > 0 && enemy.anim !== 'spawn' && enemy.anim !== 'slip' && enemy.trait;
+        const want = lasts ? 1 : health > 0 && health < 1 ? 1 - smooth(LINGER, LINGER + LEAVE, since) : 0;
         bar.opacity += (want - bar.opacity) * (1 - Math.exp(-(want > bar.opacity ? 30 : 14) * dt));
         if (bar.opacity < 0.01) continue;
         let i = batch.next();
@@ -118,7 +126,11 @@ export function createBars(kit: Kit): SceneSystem {
         data[i++] = health;
         data[i++] = bar.was;
         data[i++] = bar.opacity;
-        data[i++] = THICKNESS * (enemy.elite ? 1.35 : 1);
+        data[i++] = THICKNESS * (enemy.trait ? 1.35 : 1);
+        const fill = enemy.trait ? TRAIT_COLORS[enemy.trait] : IVORY;
+        data[i++] = fill.r;
+        data[i++] = fill.g;
+        data[i++] = fill.b;
       }
       for (const bar of bars) if (!bar.seen) bar.id = 0;
       batch.flush();

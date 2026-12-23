@@ -2,6 +2,7 @@
 import { addBlade, dropWeakest, updateArsenal } from './arsenal';
 import { createBlade, rememberPose, setBladePhase } from './blade';
 import { MAX_BLADES, RANKS, SOUL, TICK } from './config';
+import { updateCores } from './cores';
 import { updateCrescents } from './crescent';
 import { raise, updateEnemies } from './enemies';
 import { defeat, isAlive } from './enemies/common';
@@ -92,6 +93,7 @@ function beginStep(w: World): void {
 function moveFoes(w: World): void {
   updateEnemies(w);
   updateHazards(w);
+  updateCores(w);
 }
 
 const hasFallen = (w: World) => w.state.phase === 'dead';
@@ -143,6 +145,7 @@ function clearField(w: World): void {
   state.telegraphs.length = 0;
   state.shockwaves.length = 0;
   state.crescents.length = 0;
+  state.cores.length = 0;
   state.boss = null;
   state.lockId = 0;
   state.volley.phase = 'ready';
@@ -252,7 +255,7 @@ export function createSim(): Sim {
       },
       grantBlade: (archetype, tier) => grantBlade(w, archetype, tier),
       gotoWave: (index) => gotoWave(w, index),
-      spawn: (kind, x, z) => raise(w, kind, x, z).id,
+      spawn: (kind, x, z, trait) => raise(w, kind, x, z, trait).id,
       hurtBoss: (fraction) => hurtBoss(w, fraction),
     },
   };

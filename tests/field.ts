@@ -2,7 +2,7 @@
 import { expect, vi } from 'vitest';
 import { TICK } from '../src/game/config';
 import { createSim } from '../src/game/sim';
-import type { BiomeId, BladeArchetype, BladeTier, EnemyKind, GameEvent, PlayerInput } from '../src/game/types';
+import type { BiomeId, BladeArchetype, BladeTier, EliteTrait, EnemyKind, GameEvent, PlayerInput } from '../src/game/types';
 import type { Enemy, State } from '../src/game/world';
 import { IDLE } from './bot';
 
@@ -51,8 +51,8 @@ export class Field {
   }
 
   /** An enemy that has already risen. */
-  enemy(kind: EnemyKind, x: number, z: number): Enemy {
-    const id = this.sim.debug.spawn(kind, x, z);
+  enemy(kind: EnemyKind, x: number, z: number, trait?: EliteTrait): Enemy {
+    const id = this.sim.debug.spawn(kind, x, z, trait);
     const enemy = this.state.enemies.find((other) => other.id === id);
     if (!enemy) expect.fail('the enemy did not rise');
     Object.assign(enemy, { anim: 'idle', animTime: 0, animDuration: 0, cooldown: 0 });

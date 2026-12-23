@@ -116,7 +116,7 @@ export function createImpacts(kit: Kit): SceneSystem {
 
   const kill = (e: Event<'kill'>) => {
     if (e.kind === 'warden') return;
-    const size = Math.sqrt(ENEMIES[e.kind].radius / ENEMIES.husk.radius) * (e.elite ? 1.25 : 1);
+    const size = Math.sqrt(ENEMIES[e.kind].radius / ENEMIES.husk.radius) * (e.trait ? 1.25 : 1);
     sparks.burst(DUST, 4, e.x, e.y * 0.6, e.z, 0, 0.2, 0, DUST_COLOR, size);
     sparks.burst(WISPS, 6, e.x, e.y, e.z, 0, 0.4, 0, COLORS.soul, size);
     sparks.burst(BLOTS, 6, e.x, e.y, e.z, 0, 0.3, 0, INK, size);
@@ -129,7 +129,7 @@ export function createImpacts(kit: Kit): SceneSystem {
     ring.power = 0.55;
     ring.cover = 0.25;
     debris.burst(5, e.x, e.z, 0.6, 3.6);
-    if (e.elite) env.flash(e.x, e.y, e.z, COLORS.soul, 1.4, 0.35, 4.5);
+    if (e.trait) env.flash(e.x, e.y, e.z, COLORS.soul, 1.4, 0.35, 4.5);
   };
 
   /** The same particle all the way round a circle, each flying outwards. */

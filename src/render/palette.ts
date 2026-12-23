@@ -1,6 +1,6 @@
 /** Art direction: one palette per season, plus the colours that never change. */
 import { Color, Vector3 } from 'three';
-import type { BiomeId, BladeTier } from '../game/types';
+import type { BiomeId, BladeTier, EliteTrait } from '../game/types';
 
 export interface BiomePalette {
   skyTop: Color;
@@ -125,6 +125,9 @@ export const PALETTES: Record<BiomeId, BiomePalette> = {
 export const SOUL_COLOR = c('#5ff0ff');
 export const HOSTILE_COLOR = c('#ff3a1f');
 export const SLASH_COLOR = c('#e8fbff');
+
+/** Hostile, so all of them are warm: the gold of a shield, an ember about to burst, the rose at the hem of a shadow. */
+export const TRAIT_COLORS: Record<EliteTrait, Color> = { aegis: c('#ffc25a'), volatile: c('#ff7420'), shade: c('#ff2a78') };
 
 /** Glow of a flying blade by tier, index 0 unused. */
 export const TIER_COLORS: readonly Color[] = [

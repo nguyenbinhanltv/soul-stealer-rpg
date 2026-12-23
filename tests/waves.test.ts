@@ -8,7 +8,7 @@ import { IDLE } from './bot';
 import { Field, only, sum } from './field';
 
 const count = (groups: ReturnType<typeof composeWave>, kind: string) => sum(groups.map((group) => group.filter((recruit) => recruit.kind === kind).length));
-const elites = (groups: ReturnType<typeof composeWave>) => sum(groups.map((group) => group.filter((recruit) => recruit.elite).length));
+const elites = (groups: ReturnType<typeof composeWave>) => sum(groups.map((group) => group.filter((recruit) => recruit.trait).length));
 
 /** Defeats everything on the field at once. */
 function sweep(field: Field): void {
@@ -39,6 +39,13 @@ describe('the make-up of a wave', () => {
       expect(wave.length).toBeGreaterThan(3);
       expect(wave[0].length).toBeLessThan(wave[wave.length - 1].length);
     }
+  });
+
+  it('shows every trait of the elites once in the first zone, and goes on dealing them out in turn', () => {
+    const traits = (zone: number) =>
+      [3, 4].flatMap((index) => composeWave(zone, index, new Rng(zone)).flat()).flatMap(({ trait }) => (trait ? [trait] : []));
+    expect(traits(1).sort()).toEqual(['aegis', 'shade', 'volatile']);
+    for (let zone = 2; zone <= 4; zone++) expect(new Set(traits(zone)).size).toBe(3);
   });
 
   it('grows with every zone, up to a limit', () => {
@@ -129,7 +136,7 @@ describe('the course of a run', () => {
 
     const start = field.until(() => state.enemies.length > 0);
     expect(only(start, 'waveStart')).toMatchObject([{ zone: 2, index: 1 }]);
-    const husk = state.enemies.find((enemy) => enemy.kind === 'husk' && !enemy.elite);
+    const husk = state.enemies.find((enemy) => enemy.kind === 'husk' && !enemy.trait);
     expect(husk?.maxHp).toBe(Math.round(ENEMIES.husk.hp * ZONE_GROWTH.hp));
   });
 

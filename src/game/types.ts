@@ -102,6 +102,16 @@ export interface BladeState {
   evolveLeft: number;
 }
 
+/**
+ * What sets an elite apart from others of its kind.
+ *
+ * aegis     shields the lesser enemies around it, and they reel when it falls
+ * volatile  leaves its core behind, which bursts a moment later and spares nobody
+ * shade     turns to smoke and takes shape again behind the ronin
+ */
+export type EliteTrait = 'aegis' | 'volatile' | 'shade';
+
+/** `slip` belongs to shades: gone up in smoke, and halfway through somewhere else. */
 export type EnemyAnim =
   | 'spawn'
   | 'idle'
@@ -111,6 +121,7 @@ export type EnemyAnim =
   | 'recover'
   | 'hurt'
   | 'stagger'
+  | 'slip'
   | 'death';
 
 /** Which attack a windup/attack/recover belongs to. */
@@ -132,7 +143,12 @@ export interface EnemyState {
   /** Body radius on the ground plane and height, for hits, bars and effects. */
   radius: number;
   height: number;
-  elite: boolean;
+  /** Null for all but elites. */
+  trait: EliteTrait | null;
+  /** The elite whose shield it stands behind, or 0. */
+  wardedBy: number;
+  /** Where a shade takes shape again halfway through `slip`; null at all other times. */
+  slipTo: { x: number; z: number } | null;
   anim: EnemyAnim;
   /** Seconds since `anim` began. */
   animTime: number;
@@ -271,6 +287,17 @@ export interface CrescentState {
   range: number;
 }
 
+/** What a volatile elite leaves behind. It bursts at the end of `duration`; the warning around it has its id as owner. */
+export interface CoreState {
+  id: number;
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  time: number;
+  duration: number;
+}
+
 export interface VolleyState {
   /** ready -> (wheel) -> flying -> (recalling) -> cooldown -> ready */
   phase: 'ready' | 'wheel' | 'flying' | 'recalling' | 'cooldown';
@@ -341,6 +368,7 @@ export interface SimState {
   telegraphs: TelegraphState[];
   shockwaves: ShockwaveState[];
   crescents: CrescentState[];
+  cores: CoreState[];
   soul: SoulState;
   volley: VolleyState;
   wheel: WheelState;
@@ -353,14 +381,20 @@ export interface SimState {
   stats: RunStats;
 }
 
-export type DamageSource = 'katana' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'crescent';
+export type DamageSource = 'katana' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'crescent' | 'core';
 
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
   | { type: 'runStart' }
   | { type: 'slash'; x: number; z: number; facing: number; combo: 0 | 1 | 2; range: number; halfAngle: number; duration: number; burst: boolean }
-  | { type: 'hit'; enemyId: number; x: number; y: number; z: number; dirX: number; dirZ: number; damage: number; crit: boolean; source: DamageSource }
-  | { type: 'kill'; enemyId: number; kind: EnemyKind; x: number; y: number; z: number; elite: boolean }
+  | { type: 'hit'; enemyId: number; x: number; y: number; z: number; dirX: number; dirZ: number; damage: number; crit: boolean; warded: boolean; source: DamageSource }
+  | { type: 'kill'; enemyId: number; kind: EnemyKind; x: number; y: number; z: number; trait: EliteTrait | null }
+  /** An aegis has fallen, and its shield with it. */
+  | { type: 'wardBreak'; x: number; z: number; radius: number }
+  | { type: 'core'; x: number; y: number; z: number; radius: number; duration: number }
+  | { type: 'coreBurst'; x: number; y: number; z: number; radius: number }
+  /** A shade goes up in smoke at one place and will stand at the other after `duration` seconds. */
+  | { type: 'slip'; enemyId: number; fromX: number; fromZ: number; x: number; z: number; duration: number }
   | { type: 'devour'; x: number; y: number; z: number; value: number }
   | { type: 'gaugeFull' }
   /** Souls have filled the edge of the katana, and the finishing cut that lets them fly. */
@@ -389,7 +423,7 @@ export type GameEvent =
   | { type: 'playerHeal'; amount: number }
   | { type: 'playerDeath' }
   | { type: 'autoSlash'; enabled: boolean }
-  | { type: 'enemySpawn'; enemyId: number; kind: EnemyKind; x: number; z: number; elite: boolean }
+  | { type: 'enemySpawn'; enemyId: number; kind: EnemyKind; x: number; z: number; trait: EliteTrait | null }
   /** An attack is coming; it is released after `duration` seconds unless something interrupts it. */
   | { type: 'enemyWindup'; enemyId: number; attack: AttackId; x: number; z: number; duration: number }
   | { type: 'enemyAttack'; enemyId: number; attack: AttackId; x: number; z: number }
@@ -419,7 +453,7 @@ export interface SimDebug {
   grantBlade(archetype: BladeArchetype, tier: BladeTier): void;
   /** Clears the field and jumps to the given wave; `total` means the boss. */
   gotoWave(index: number): void;
-  spawn(kind: EnemyKind, x: number, z: number): number;
+  spawn(kind: EnemyKind, x: number, z: number, trait?: EliteTrait): number;
   hurtBoss(fraction: number): void;
 }
 

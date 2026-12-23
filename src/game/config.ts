@@ -190,6 +190,13 @@ export const ENEMIES: Record<EnemyKind, EnemySpec> = {
 /** Elites are sturdier copies of the smaller enemies. `size` scales their radius and height. */
 export const ELITE = { size: 1.2, hp: 2.4, damage: 1.35, speed: 1.12, souls: 3, points: 3 } as const;
 
+/** Its shield lets `through` this share of a blow, and leaves whoever stood behind it reeling when it breaks. */
+export const AEGIS = { name: 'Hộ Hồn', reach: 4.8, through: 0.35, reel: 1.1 } as const;
+/** Damage to the ronin grows from zone to zone like that of enemies, and damage to enemies like their health. */
+export const VOLATILE = { name: 'Bạo Hồn', radius: 3.2, fuse: 1.3, harm: 20, damage: 150, push: 10, stagger: 0.7 } as const;
+/** It slips away from between these distances, comes out `behind` the ronin and rests for a while. */
+export const SHADE = { name: 'Ảnh Hồn', nearest: 2.4, farthest: 14, behind: 1.6, duration: 1, restMin: 4.5, restMax: 7 } as const;
+
 /** Enemy health and damage are multiplied by these for every zone after the first. */
 export const ZONE_GROWTH = { hp: 2.2, damage: 1.3 } as const;
 

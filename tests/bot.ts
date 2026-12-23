@@ -237,7 +237,7 @@ export class Bot {
 
 // --- Rules that hold on every tick ------------------------------------------------
 
-const LIMITS = { enemies: 30, orbs: 140, projectiles: 140, telegraphs: 24, shockwaves: 24, crescents: 3 };
+const LIMITS = { enemies: 30, orbs: 140, projectiles: 140, telegraphs: 24, shockwaves: 24, crescents: 3, cores: 8 };
 const MELEE = new Set(['claw', 'slam', 'cleave', 'leap']);
 
 /** Adds up every number in a list of objects: the sum is finite only if all of them are. */
@@ -250,9 +250,9 @@ function total(items: readonly object[]): number {
 }
 
 function totalOf(state: SimState): number {
-  const { player, soul, volley, wheel, wave, stats, rank, blades, enemies, orbs, projectiles, telegraphs, shockwaves, crescents } = state;
+  const { player, soul, volley, wheel, wave, stats, rank, blades, enemies, orbs, projectiles, telegraphs, shockwaves, crescents, cores } = state;
   const single = total([player, soul, volley, wheel, wave, stats, rank]);
-  return single + total(blades) + total(enemies) + total(orbs) + total(projectiles) + total(telegraphs) + total(shockwaves) + total(crescents);
+  return single + total(blades) + total(enemies) + total(orbs) + total(projectiles) + total(telegraphs) + total(shockwaves) + total(crescents) + total(cores);
 }
 
 /** Whether a point is within a distance of the centre. False for anything that is not a number. */
@@ -296,20 +296,22 @@ export function findViolation(state: SimState): string | null {
 }
 
 function findCrowdViolation(state: SimState): string | null {
-  const { enemies, orbs, projectiles, telegraphs, shockwaves, crescents } = state;
+  const { enemies, orbs, projectiles, telegraphs, shockwaves, crescents, cores } = state;
   let windups = 0;
   for (const enemy of enemies) {
     const { kind, hp, maxHp, anim, attack, flash } = enemy;
     if (!within(enemy.x, enemy.z, ARENA.radius)) return `a ${kind} left the arena`;
     if (!between(hp, 0, maxHp) || !between(flash, 0, 1)) return `a ${kind} has ${hp} of ${maxHp} health and flash ${flash}`;
     if ((hp === 0) !== (anim === 'death')) return `a ${kind} with ${hp} health is in ${anim}`;
+    if (enemy.wardedBy && (enemy.trait || !enemies.some(({ id, trait }) => id === enemy.wardedBy && trait === 'aegis'))) return `a ${kind} stands behind a shield that is not there`;
     if (anim !== 'windup' || attack === null || !MELEE.has(attack)) continue;
     windups++;
     if (!telegraphs.some((warning) => warning.ownerId === enemy.id)) return `a ${kind} winds up ${attack} without a warning`;
   }
   if (windups > 3) return `${windups} melee attackers wind up at once`;
   for (const { ownerId, time, duration } of telegraphs) {
-    if (!enemies.some((enemy) => enemy.id === ownerId && enemy.anim !== 'death')) return 'a warning has outlived its owner';
+    const owned = enemies.some((enemy) => enemy.id === ownerId && enemy.anim !== 'death') || cores.some((core) => core.id === ownerId);
+    if (!owned) return 'a warning has outlived its owner';
     if (!between(time, 0, duration + 1e-6)) return 'a warning is overdue';
   }
   for (const orb of orbs) if (!within(orb.x, orb.z, ARENA.radius) || !between(orb.age, 0, 4)) return `an orb is ${orb.age.toFixed(1)} s old`;
@@ -317,12 +319,17 @@ function findCrowdViolation(state: SimState): string | null {
   for (const { x, z, flown, range } of crescents) {
     if (!within(x, z, ARENA.radius + 1.5) || !between(flown, 0, range)) return `a crescent flew ${flown} of ${range} m, to ${x}, ${z}`;
   }
+  for (const { id, x, z, time, duration } of cores) {
+    if (!within(x, z, ARENA.radius) || !between(time, 0, duration)) return `a core at ${x}, ${z} has burned for ${time} of ${duration} s`;
+    if (!telegraphs.some(({ ownerId }) => ownerId === id)) return 'a core burns without a warning';
+  }
   if (enemies.length > LIMITS.enemies) return `${enemies.length} enemies`;
   if (orbs.length > LIMITS.orbs) return `${orbs.length} orbs`;
   if (projectiles.length > LIMITS.projectiles) return `${projectiles.length} bolts`;
   if (telegraphs.length > LIMITS.telegraphs) return `${telegraphs.length} warnings`;
   if (shockwaves.length > LIMITS.shockwaves) return `${shockwaves.length} shockwaves`;
   if (crescents.length > LIMITS.crescents) return `${crescents.length} crescents`;
+  if (cores.length > LIMITS.cores) return `${cores.length} cores`;
   return null;
 }
 

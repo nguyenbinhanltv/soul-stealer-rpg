@@ -2,6 +2,7 @@
 import { Color, PlaneGeometry } from 'three';
 import type { GameEvent } from '../../game/types';
 import type { SceneSystem } from '../contracts';
+import { TRAIT_COLORS } from '../palette';
 import { LiveBatch } from './batch';
 import { CELL_HEIGHT, CELL_WIDTH, createGlyphs } from './glyphs';
 import type { Kit } from './kit';
@@ -66,6 +67,8 @@ interface Floater extends Timed {
 
 const FACE = new Color(1.12, 1.12, 1.12);
 const BLADE_FACE = COLORS.soul.clone().lerp(new Color(1, 1, 1), 0.42).multiplyScalar(1.12);
+/** Most of the blow went into a shield. */
+const WARD_FACE = TRAIT_COLORS.aegis.clone().multiplyScalar(0.72);
 const HURT_FACE = new Color(1.5, 0.2, 0.12);
 
 export function createNumbers(kit: Kit): SceneSystem {
@@ -112,7 +115,7 @@ export function createNumbers(kit: Kit): SceneSystem {
   };
 
   const hit = (e: Extract<GameEvent, { type: 'hit' }>) => {
-    show(e.enemyId, e.damage, e.crit, e.x, e.y + 0.45, e.z, e.dirX < 0 ? -1 : 1, e.source === 'katana' || e.source === 'crescent' ? FACE : BLADE_FACE);
+    show(e.enemyId, e.damage, e.crit, e.x, e.y + 0.45, e.z, e.dirX < 0 ? -1 : 1, e.warded ? WARD_FACE : e.source === 'katana' || e.source === 'crescent' ? FACE : BLADE_FACE);
   };
 
   return {

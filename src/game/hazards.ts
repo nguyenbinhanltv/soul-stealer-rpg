@@ -12,10 +12,10 @@ const RING_WIDTH = 0.8;
 
 // --- Warnings ---------------------------------------------------------------
 
-/** Paints a shape anywhere on the field. An enemy may have any number of them. */
+/** Paints a shape anywhere on the field. Its owner, an enemy or a core, may have any number of them. */
 export function paint(
   w: World,
-  owner: Enemy,
+  owner: { id: number },
   shape: TelegraphState['shape'],
   x: number,
   z: number,
@@ -37,12 +37,16 @@ export function warn(w: World, owner: Enemy, shape: TelegraphState['shape'], rad
   return owner.warning;
 }
 
-/** Wipes everything an enemy has painted. */
-export function dropWarning(w: World, owner: Enemy): void {
+/** Wipes everything painted by one owner. */
+export function wipe(w: World, ownerId: number): void {
   const { telegraphs } = w.state;
   let kept = 0;
-  for (const warning of telegraphs) if (warning.ownerId !== owner.id) telegraphs[kept++] = warning;
+  for (const warning of telegraphs) if (warning.ownerId !== ownerId) telegraphs[kept++] = warning;
   telegraphs.length = kept;
+}
+
+export function dropWarning(w: World, owner: Enemy): void {
+  wipe(w, owner.id);
   owner.warning = null;
 }
 

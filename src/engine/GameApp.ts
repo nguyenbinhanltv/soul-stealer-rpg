@@ -1,9 +1,9 @@
 /** Owns the renderer, the simulation, every visual system and the frame loop. */
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
-import { BIOME_NAMES, BIOME_ORDER, BLADES, CRESCENT, RANKS, STILL, TICK, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, CRESCENT, RANKS, SHADE, STILL, TICK, VOLATILE, WHEEL } from '../game/config';
 import { createSim } from '../game/sim';
-import type { BiomeId, GameEvent, PlayerInput, Sim } from '../game/types';
+import type { BiomeId, EliteTrait, GameEvent, PlayerInput, Sim } from '../game/types';
 import { createActorSystems } from '../render/actors';
 import { LoadedAssets } from '../render/assets';
 import { CameraRig } from '../render/camera';
@@ -21,6 +21,12 @@ import { InputController } from './input';
 const MAX_STEPS = 5;
 const HUD_INTERVAL = 1 / 12;
 const BEST_KEY = 'hon-kiem.best';
+/** Name of each trait, and what to know about it. */
+const ELITES: Record<EliteTrait, readonly [string, string]> = {
+  aegis: [AEGIS.name, 'It shields the others: bring it down first'],
+  volatile: [VOLATILE.name, 'Its core bursts after death, and spares nobody'],
+  shade: [SHADE.name, 'It turns to smoke and comes out behind you'],
+};
 const IDLE: PlayerInput = { moveX: 0, moveZ: 0, slash: false, dash: false, volley: false, wheel: false, cycleTarget: false, toggleAuto: false };
 
 function readBest(): number {
@@ -65,7 +71,7 @@ export class GameApp implements GameCommands {
   private hitstop = 0;
   private hitstopRest = 0;
   /** What has been explained in this run. Once is enough. */
-  private readonly told = new Set<HudBanner['kind']>();
+  private readonly told = new Set<string>();
   private readonly stillness = new Stillness();
   /** The moment in the lives of the enemies that the last frame showed. */
   private foeNow = 0;
@@ -367,6 +373,12 @@ export class GameApp implements GameCommands {
       case 'wheelReady':
         this.explain('wheel', WHEEL.name, 'Fervor can turn the blades into a wheel');
         break;
+      case 'enemySpawn':
+        if (event.trait) this.explain('elite', ...ELITES[event.trait]);
+        break;
+      case 'wardBreak':
+        rig.shake(0.2);
+        break;
       case 'edgeFull':
         this.explain('edge', CRESCENT.name, 'The katana is full of souls: its third cut lets them fly');
         break;
@@ -462,8 +474,8 @@ export class GameApp implements GameCommands {
 
   /** Announces something that needs saying only once in a run. */
   private explain(kind: HudBanner['kind'], title: string, sub: string): void {
-    if (this.told.has(kind)) return;
-    this.told.add(kind);
+    if (this.told.has(title)) return;
+    this.told.add(title);
     this.announce(kind, title, sub);
   }
 

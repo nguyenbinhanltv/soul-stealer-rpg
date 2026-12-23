@@ -1,6 +1,6 @@
 /** Bodies moving through water and air: enemies rising, the ronin's dash, a close dodge, still water, a wound. */
 import { Color } from 'three';
-import { ENEMIES, PLAYER } from '../../game/config';
+import { ELITE, ENEMIES, PLAYER } from '../../game/config';
 import type { GameEvent } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import type { Kit } from './kit';
@@ -45,7 +45,7 @@ export function createMotions(kit: Kit): SceneSystem {
   /** The pond opens and lets someone out. */
   const rise = (e: Event<'enemySpawn'>) => {
     const { radius, height } = ENEMIES[e.kind];
-    const size = e.elite ? 1.2 : 1;
+    const size = e.trait ? ELITE.size : 1;
     const boss = e.kind === 'warden';
     const r = radius * size;
     for (const delay of SURFACE) crown(e.x, e.z, r * (delay ? 0.8 : 1.15), height * (delay ? 0.55 : 0.4), boss ? 0.95 : 0.6, delay, 0.75);

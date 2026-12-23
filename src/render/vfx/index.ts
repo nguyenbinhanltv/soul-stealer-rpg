@@ -15,6 +15,7 @@ import { createSlashes } from './slashes';
 import { createSouls } from './souls';
 import { createTelegraphs } from './telegraphs';
 import { createTrails } from './trails';
+import { createTraits } from './traits';
 import { createWheel } from './wheel';
 
 export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
@@ -31,6 +32,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createImpacts(kit),
     createArts(kit),
     createMotions(kit),
+    createTraits(kit),
     createSouls(kit),
     createBolts(kit),
     createFlourishes(kit),

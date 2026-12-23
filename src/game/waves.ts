@@ -5,7 +5,7 @@ import { defeat, isAlive } from './enemies/common';
 import { countDown, length, removeWhere, TAU } from './math';
 import { addPoints } from './progression';
 import type { Rng } from './rng';
-import type { BiomeId, EnemyKind } from './types';
+import type { BiomeId, EliteTrait, EnemyKind } from './types';
 import { healPlayer } from './vitals';
 import { emit, findEnemy, type PendingSpawn, type Recruit, type World } from './world';
 
@@ -25,6 +25,9 @@ const PLANS: readonly WavePlan[] = [
 ];
 const GROWTH: WavePlan = { husk: 2, wisp: 1, brute: 0.7, elites: 0.8 };
 const MAX_GROWTH = 5;
+
+/** Dealt out in turn, so that the elites of the first zone show one trait each. */
+const TRAITS: readonly EliteTrait[] = ['volatile', 'aegis', 'shade'];
 
 const GROUP_SIZE = 5;
 /** The first group of a wave is this much smaller than the average, and the last one that much bigger. */
@@ -58,7 +61,7 @@ export function composeWave(zone: number, index: number, rng: Rng): Recruit[][] 
   for (let i = 0; i < at(zone, plan, 'brute'); i++) others.push('brute');
   for (let i = 0; i < at(zone, plan, 'wisp'); i++) others.push('wisp');
   const total = at(zone, plan, 'husk') + others.length;
-  const groups: Recruit[][] = sizesOf(total).map((size) => Array.from({ length: size }, () => ({ kind: 'husk', elite: false })));
+  const groups: Recruit[][] = sizesOf(total).map((size) => Array.from({ length: size }, () => ({ kind: 'husk', trait: null })));
   // Dealt out from the last group backwards, one to a group.
   others.forEach((kind, i) => {
     const group = groups[groups.length - 1 - (i % groups.length)];
@@ -67,8 +70,8 @@ export function composeWave(zone: number, index: number, rng: Rng): Recruit[][] 
   });
   for (let i = 0; i < at(zone, plan, 'elites'); i++) {
     const group = groups[groups.length - 1 - (i % groups.length)];
-    const plain = group.filter((recruit) => !recruit.elite && recruit.kind !== 'wisp');
-    if (plain.length > 0) rng.pick(plain).elite = true;
+    const plain = group.filter((recruit) => !recruit.trait && recruit.kind !== 'wisp');
+    if (plain.length > 0) rng.pick(plain).trait = TRAITS[(zone - 1 + index + i) % TRAITS.length];
   }
   return groups;
 }
@@ -187,7 +190,7 @@ function riseQueued(w: World): void {
   if (queue.length === 0) return;
   for (const spawn of queue) {
     spawn.delay -= TICK;
-    if (hasRisen(spawn)) raise(w, spawn.kind, spawn.x, spawn.z, spawn.elite);
+    if (hasRisen(spawn)) raise(w, spawn.kind, spawn.x, spawn.z, spawn.trait);
   }
   removeWhere(queue, hasRisen);
 }

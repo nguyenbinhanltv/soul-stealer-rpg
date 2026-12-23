@@ -3,11 +3,12 @@ import { constrain } from '../arena';
 import { ARENA, PLAYER, TICK } from '../config';
 import { dropWarning } from '../hazards';
 import { countDown, length, removeWhere, share, turnTowards } from '../math';
-import type { EnemyKind } from '../types';
+import type { EliteTrait, EnemyKind } from '../types';
 import { findEnemy, type Enemy, type World } from '../world';
 import { updateBrute } from './brute';
 import { animDone, halt, isAlive, isAloft, setAnim, showGait, spawnEnemy, walk } from './common';
 import { updateHusk } from './husk';
+import { maySlip, slip, slipOut, updateTraits } from './traits';
 import { crown, tickMind, updateWarden } from './warden';
 import { hover, updateWisp } from './wisp';
 
@@ -20,8 +21,8 @@ const ELBOW_ROOM = 0.15;
 const SEPARATION = 0.25;
 
 /** Brings an enemy up out of the water at a point, or as near to it as it fits. */
-export function raise(w: World, kind: EnemyKind, x: number, z: number, elite = false): Enemy {
-  const enemy = spawnEnemy(w, kind, x, z, elite);
+export function raise(w: World, kind: EnemyKind, x: number, z: number, trait: EliteTrait | null = null): Enemy {
+  const enemy = spawnEnemy(w, kind, x, z, trait);
   if (kind === 'warden') crown(w, enemy);
   return enemy;
 }
@@ -45,8 +46,12 @@ function updateEnemy(w: World, enemy: Enemy): void {
       halt(enemy);
       if (animDone(enemy)) setAnim(enemy, 'idle');
       break;
+    case 'slip':
+      slip(enemy);
+      break;
     default:
-      act(w, enemy);
+      if (maySlip(w, enemy)) slipOut(w, enemy);
+      else act(w, enemy);
   }
 }
 
@@ -142,6 +147,7 @@ export function updateEnemies(w: World): void {
     else updateEnemy(w, enemy);
     if (enemy.kind === 'wisp') hover(w, enemy);
   }
+  updateTraits(w);
   separate(enemies);
   for (const enemy of enemies) move(w, enemy);
   removeWhere(enemies, isGone);

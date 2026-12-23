@@ -4,7 +4,9 @@ import type { WardenMind } from './enemies/warden';
 import { Rng } from './rng';
 import type {
   BladeState,
+  CoreState,
   CrescentState,
+  EliteTrait,
   EnemyKind,
   EnemyState,
   GameEvent,
@@ -98,6 +100,10 @@ export interface Enemy extends EnemyState {
   circleLeft: number;
   /** Random offset that keeps hovering enemies from bobbing in step. */
   sway: number;
+  /** Seconds until a shade may slip away again. */
+  slipRest: number;
+  /** Its trait has had the last word after its death. */
+  settled: boolean;
   /** Called up by the warden: it falls with him and does not count towards the wave. */
   summoned: boolean;
   mind: WardenMind | null;
@@ -130,6 +136,12 @@ export interface Crescent extends CrescentState {
   struck: number[];
 }
 
+export interface Core extends CoreState {
+  /** What it does to the ronin, and to enemies. */
+  harm: number;
+  damage: number;
+}
+
 export interface State extends SimState {
   player: Player;
   blades: Blade[];
@@ -138,11 +150,12 @@ export interface State extends SimState {
   projectiles: Projectile[];
   shockwaves: Shockwave[];
   crescents: Crescent[];
+  cores: Core[];
 }
 
 export interface Recruit {
   kind: EnemyKind;
-  elite: boolean;
+  trait: EliteTrait | null;
 }
 
 export interface PendingSpawn extends Recruit {
@@ -248,6 +261,7 @@ export function createWorld(): World {
       telegraphs: [],
       shockwaves: [],
       crescents: [],
+      cores: [],
       soul: { gauge: 0, need: SOUL.baseNeed, fervor: 0, edge: 0, devoured: 0 },
       volley: { phase: 'ready', cooldownLeft: 0, cooldown: VOLLEY.cooldown },
       wheel: { ready: false, presence: 0, x: 0, z: 0, px: 0, pz: 0, angle: 0, pangle: 0 },

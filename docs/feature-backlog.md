@@ -4,6 +4,16 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-23: elites with traits of their own
+
+- Elites used to be larger copies of the others. Now each has one of three traits, dealt out in turn so that the first zone shows all of them:
+  - *Hộ Hồn* shields every ordinary enemy within 4.8 m: only 35 % of a blow gets through. When it falls, those behind it reel for a second.
+  - *Bạo Hồn* leaves its core behind. It bursts 1.3 s later and hurts the ronin and enemies alike, so it pays to lead a crowd into it. Cores set each other off.
+  - *Ảnh Hồn* turns to smoke every few seconds and takes shape again behind the ronin, where a pool of ink has announced it.
+- New: a gold seal on the ground with threads to everyone it protects, a cracking core, smoke and a whirl of ink, health bars that are always there and wear the colour of the trait, a note the first time each appears in a run. The sounds are existing ones at other pitches.
+- Rules in `src/game/enemies/traits.ts` and `src/game/cores.ts`, numbers in `AEGIS`, `VOLATILE` and `SHADE` (`src/game/config.ts`), light in `src/render/vfx/traits.ts`, tests in `tests/traits.test.ts`.
+- Balance over 120 bot runs: zones 1, 2 and 3 are won in 99, 89 and 64 % (before: 100, 84 and 58 %).
+
 ### 2026-12-23: Phệ Hồn Trảm, the soul-devouring cut
 
 - Every soul devoured also burns in the edge of the katana, from the guard towards the point. Twelve fill it, and the next finishing cut lets them fly: a crescent that goes straight on for 13 m, through everyone in its way, and breaks the bolts it meets.
@@ -40,6 +50,5 @@ What was added after the first release, newest first, and what may come next.
 
 ## Ideas
 
-- Elite enemies with traits of their own
 - A choice of one blessing out of three between waves
 - A passage from one season to the next instead of a plain fade

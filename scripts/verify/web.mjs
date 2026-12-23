@@ -311,6 +311,24 @@ try {
   check('a katana full of souls lets them fly as a crescent', left < 12, `${left} souls left in its edge`);
   report.perf.fight = await measure(3);
 
+  // --- Elites, one of each trait -----------------------------------------------------------
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const { x, z } = sim.state.player;
+    for (const [kind, dx, dz, trait] of [['brute', -2.6, -3.2, 'aegis'], ['husk', -4.4, -1.6], ['husk', -1.2, -5], ['husk', 2.4, -2.6, 'volatile'], ['husk', 5, 2, 'shade']]) sim.debug.spawn(kind, x + dx, z + dz, trait);
+  });
+  await freezeWhen((state) => state.enemies.some((e) => e.wardedBy) && state.enemies.some((e) => e.slipTo && e.animTime > 0.35), undefined, 30_000);
+  await shoot('elites');
+  await thaw();
+  await page.evaluate(() => {
+    for (const enemy of window.__HON_KIEM__.sim.state.enemies) if (enemy.trait === 'volatile') enemy.hp = 1;
+  });
+  await freezeWhen((state) => state.cores.some((core) => core.time > 1), undefined, 30_000);
+  await shoot('elite-core');
+  await thaw();
+  await until((state) => state.cores.length === 0);
+  check('elites shield others, slip away and leave a core that bursts', true);
+
   // --- Boss ----------------------------------------------------------------------------
   await page.evaluate(() => window.__HON_KIEM__.sim.debug.gotoWave(5));
   await until((state) => state.boss !== null);

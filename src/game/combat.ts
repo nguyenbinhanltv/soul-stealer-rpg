@@ -1,5 +1,5 @@
 /** Blows against enemies: damage, knockback and whether they are thrown off balance. */
-import { BLADES, TIER_DAMAGE } from './config';
+import { AEGIS, BLADES, TIER_DAMAGE } from './config';
 import { CLIPS, defeat, interrupt, isHittable } from './enemies/common';
 import { shakePoise } from './enemies/warden';
 import { length } from './math';
@@ -39,7 +39,8 @@ export function strikeEnemy(w: World, enemy: Enemy, blow: Blow): boolean {
   const dirX = size > 0 ? blow.dirX / size : 0;
   const dirZ = size > 0 ? blow.dirZ / size : 1;
   const open = enemy.kind === 'warden' && enemy.anim === 'stagger' ? OPEN_BONUS : 1;
-  const damage = Math.max(1, Math.round(blow.damage * open));
+  const warded = enemy.wardedBy !== 0;
+  const damage = Math.max(1, Math.round(blow.damage * open * (warded ? AEGIS.through : 1)));
   const dealt = Math.min(enemy.hp, damage);
   enemy.hp -= dealt;
   enemy.flash = 1;
@@ -54,6 +55,7 @@ export function strikeEnemy(w: World, enemy: Enemy, blow: Blow): boolean {
     dirZ,
     damage,
     crit: blow.crit,
+    warded,
     source: blow.source,
   });
   enemy.pushX += (dirX * blow.push) / WEIGHT[enemy.kind];
