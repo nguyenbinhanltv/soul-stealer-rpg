@@ -30,7 +30,7 @@ try {
   }
 
   const page = await get('/', 'text/html');
-  expect(page.headers.get('cache-control') === 'no-cache', '/: must be revalidated');
+  expect(/\bno-cache\b/.test(page.headers.get('cache-control') ?? ''), '/: must be revalidated');
   for (const name of ['content-security-policy', 'x-content-type-options', 'referrer-policy']) expect(page.headers.has(name), `/: header ${name} is missing`);
 
   const files = new Set([...page.body.toString().matchAll(/(?:src|href)="(\/static\/[^"]+)"/g)].map((match) => match[1]));
