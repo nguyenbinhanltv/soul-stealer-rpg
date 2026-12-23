@@ -1,0 +1,54 @@
+import { PerspectiveCamera, Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { TICK } from '../src/game/config';
+import { CameraRig } from '../src/render/camera';
+import type { PlayerAnchors } from '../src/render/contracts';
+import { Field } from './field';
+
+const HEAD = 3.4;
+
+/** Lets the warden leap at the ronin from (dx, dz) away and returns how far its head gets from the centre, 1 being the edge. */
+function leapFrom(dx: number, dz: number, aspect: number): number {
+  const field = new Field({ biome: 'spring' });
+  const { state } = field;
+  field.sim.debug.setInvulnerable(true);
+  Object.assign(state.player, { x: -dx / 2, z: -dz / 2, px: -dx / 2, pz: -dz / 2 });
+  field.sim.debug.gotoWave(5);
+  field.until(() => state.boss !== null);
+  const boss = state.enemies.find((enemy) => enemy.id === state.boss?.enemyId)!;
+  const camera = new PerspectiveCamera(30, aspect, 0.5, 140);
+  const rig = new CameraRig(camera);
+  const root = new Vector3();
+  const head = new Vector3();
+  let worst = 0;
+  const frame = () => {
+    root.set(state.player.x, 0, state.player.z);
+    rig.update({ dt: TICK, simDt: TICK, time: 0, alpha: 1 }, state, { root } as PlayerAnchors);
+  };
+  field.until(() => boss.anim === 'idle' || boss.anim === 'move', 8);
+  Object.assign(boss, { x: dx / 2, z: dz / 2, px: dx / 2, pz: dz / 2 });
+  Object.assign(boss.mind!, { rest: 1.6, habit: { cleave: 0, leap: 1000, barrage: 0, encore: null, spiral: false }, summonRest: 1e6 });
+  boss.speed = 0;
+  let leapt = false;
+  for (let i = 0; i < 60 * 6 && !(leapt && boss.anim === 'recover'); i++) {
+    field.tap();
+    frame();
+    if (boss.attack !== 'leap' || boss.anim !== 'attack') continue;
+    leapt = true;
+    head.set(boss.x, boss.y + HEAD, boss.z).project(camera);
+    worst = Math.max(worst, Math.abs(head.x), Math.abs(head.y));
+  }
+  expect(leapt).toBe(true);
+  return worst;
+}
+
+describe('camera', () => {
+  it.each([
+    ['desktop', 16 / 9],
+    ['wide phone', 2.16],
+    ['upright phone', 0.46],
+  ])('keeps the leaping warden in the picture on a %s', (_, aspect) => {
+    const seen = [[0, -12], [9, -9], [12, 0], [9, 9], [0, 12], [-9, -9]].map(([dx, dz]) => leapFrom(dx, dz, aspect));
+    for (const edge of seen) expect(edge).toBeLessThan(0.97);
+  });
+});

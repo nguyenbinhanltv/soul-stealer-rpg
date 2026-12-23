@@ -24,6 +24,11 @@ const SAFE = { side: 0.8, top: 0.78, bottom: 0.6 };
 /** Height kept in frame above the boss's feet, and how far back the camera may go to manage it. */
 const BOSS_HEIGHT = 4;
 const BOSS_REACH = 30;
+/** A leap goes this high and lands on the ronin. The camera steps back while it is wound up, so it is there in time. */
+const LEAP_HEIGHT = 4.6;
+const LEAP_REACH = 38;
+/** How fast it follows a leap, against its usual rate. */
+const LEAP_HURRY = 1.9;
 /** Candidate points to look at, from close to the ronin to past the middle. */
 const SHARES = [0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6];
 
@@ -75,13 +80,17 @@ export class CameraRig {
     let { distance } = this.lens;
     let leanX = 0;
     let leanZ = 0;
+    const leaping = boss?.attack === 'leap' && (boss.anim === 'windup' || boss.anim === 'attack');
     if (sim.phase === 'playing') {
       leanX = sim.player.vx * 0.16;
       leanZ = sim.player.vz * 0.16;
       if (boss) {
         const dx = boss.x - anchors.root.x;
         const dz = boss.z - anchors.root.z;
-        this.frameBoth(dx, dz, distance);
+        // Halfway there it is highest. Past that point it is where it is.
+        const ahead = boss.anim === 'windup' ? 0.5 : 1;
+        const rising = boss.anim === 'windup' || boss.animTime < boss.animDuration / 2;
+        this.frameBoth(dx, dz, distance, leaping ? { x: dx * ahead, z: dz * ahead, height: rising ? LEAP_HEIGHT : boss.y } : null);
         distance = this.fit.distance;
         leanX += dx * this.fit.share;
         leanZ += dz * this.fit.share;
@@ -90,6 +99,7 @@ export class CameraRig {
     // Slower than the ronin himself, so a leaping boss does not yank the view along.
     this.lean.x = damp(this.lean.x, leanX, 3.2);
     this.lean.z = damp(this.lean.z, leanZ, 3.2);
+    const hurry = leaping ? LEAP_HURRY : 1;
     this.target.copy(anchors.root).add(this.lean);
     // Near the rim, look inwards a little so the pond stays in view.
     if (sim.phase === 'playing') this.target.multiplyScalar(0.94);
@@ -97,7 +107,7 @@ export class CameraRig {
 
     const yaw = sim.phase === 'title' ? want.yaw + Math.sin(time * 0.11) * 0.35 : want.yaw;
     const s = this.shot;
-    s.distance = damp(s.distance, distance, 2.6);
+    s.distance = damp(s.distance, distance, 2.6 * hurry);
     s.pitch = damp(s.pitch, want.pitch, 2.6);
     s.yaw = damp(s.yaw, yaw, 2.6);
     s.fov = damp(s.fov, fov, 2.6);
@@ -148,9 +158,10 @@ export class CameraRig {
 
   /**
    * Finds the point between the ronin and the boss from which both fit the safe
-   * part of the frame at the shortest distance. (dx, dz) leads from him to the boss.
+   * part of the frame at the shortest distance. (dx, dz) leads from him to the boss,
+   * and so does `leap` to the top of its leap.
    */
-  private frameBoth(dx: number, dz: number, shortest: number): void {
+  private frameBoth(dx: number, dz: number, shortest: number, leap: { x: number; z: number; height: number } | null): void {
     const sin = Math.sin(BOSS.pitch);
     const cos = Math.cos(BOSS.pitch);
     const half = Math.tan(MathUtils.degToRad(this.lens.fov / 2));
@@ -163,13 +174,14 @@ export class CameraRig {
     let best = Infinity;
     for (const share of SHARES) {
       const rest = 1 - share;
-      const distance = Math.max(shortest, needs(-dx * share, 0, -dz * share), needs(dx * rest, 0, dz * rest), needs(dx * rest, BOSS_HEIGHT, dz * rest));
+      let distance = Math.max(shortest, needs(-dx * share, 0, -dz * share), needs(dx * rest, 0, dz * rest), needs(dx * rest, BOSS_HEIGHT, dz * rest));
+      if (leap) distance = Math.max(distance, needs(leap.x - dx * share, leap.height + BOSS_HEIGHT, leap.z - dz * share));
       // Between equals, prefer to look nearer the ronin.
       const cost = distance + Math.abs(share - 0.35);
       if (cost >= best) continue;
       best = cost;
       this.fit.share = share;
-      this.fit.distance = Math.min(distance, Math.max(shortest, BOSS_REACH * (shortest / BOSS.distance)));
+      this.fit.distance = Math.min(distance, Math.max(shortest, (leap ? LEAP_REACH : BOSS_REACH) * (shortest / BOSS.distance)));
     }
   }
 }
