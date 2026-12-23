@@ -13,6 +13,14 @@ The rules of the game stay as they are. What changes is everything that is seen 
 | Where do the meshes come from? | Blender scripts, as now: free, repeatable, no upload. A base from Tripo stays the way out if gate 2 disappoints; every run of it costs credits and is asked for |
 | How often to approve? | At the gates below, not at every step of the studio's workflows |
 
+## State, 2026-12-24
+
+- **Gate 1 passed.** The ronin comes first, in version A. Enemies and bosses wait until they are asked for.
+- **Three ways to build the figure were tried** in the studio's Character workshop: Tripo, Meshy, and Blender scripts. The Tripo figure was chosen. The row about meshes below is the plan as first written; for the ronin a Tripo base is now the way.
+- **Texture of the chosen figure:** split into parts, unwrapped and painted by Tripo at 4096 x 4096 in four groups (hair, head, upper body, lower body), from eight reference pictures drawn over the wire guides. Hair, face, hands and feet are clean on all sides.
+- **Open fault:** the bare chest inside the collar was painted as dark cloth, because the reference picture of the jacket showed it so. The upper body needs one more texture run, or a retouch by hand.
+- **Not done yet:** proportions to approve, rig, gear (hat, sword, scarf), and the reduction from about 75,000 to about 35,000 triangles.
+
 ## Concepts
 
 Drawn by Codex on 23 December 2026; the briefs are in [concepts/prompts](concepts/prompts). `common.txt` was part of every one, `common-sheets.txt` of the three working sheets of the ronin.
@@ -21,7 +29,7 @@ Drawn by Codex on 23 December 2026; the briefs are in [concepts/prompts](concept
 |---|---|
 | [key](concepts/key.jpg) | Look target from the game's camera |
 | [ronin-a](concepts/ronin-a.jpg) | The hero. [ronin-b](concepts/ronin-b.jpg) was the other option |
-| [ronin-turnaround](concepts/ronin-turnaround.jpg), [ronin-head](concepts/ronin-head.jpg), [ronin-gear](concepts/ronin-gear.jpg) | Working sheets of the ronin: three sides, head, gear. **To be approved at gate 1** |
+| [ronin-turnaround](concepts/ronin-turnaround.jpg), [ronin-head](concepts/ronin-head.jpg), [ronin-gear](concepts/ronin-gear.jpg) | Working sheets of the ronin: three sides, head, gear. Approved at gate 1 on 2026-12-23 |
 | [husk](concepts/husk.jpg), [wisp](concepts/wisp.jpg), [kasa](concepts/kasa.jpg), [brute](concepts/brute.jpg) | Enemies |
 | [warden](concepts/warden.jpg), [tam-ma](concepts/tam-ma.jpg) | Bosses |
 | [weapons](concepts/weapons.jpg) | Sword, scabbard, three families of blades in three tiers |
