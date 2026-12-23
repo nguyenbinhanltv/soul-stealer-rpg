@@ -1,0 +1,20 @@
+# Apply once: kubectl apply -f deploy/k3s/argocd-application.yaml
+# Argo CD then follows the branch `deploy`, which CI rewrites after every push to main.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: soul-stealer-rpg
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/nguyenbinhanltv/soul-stealer-rpg.git
+    targetRevision: deploy
+    path: .
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: indie-game-libraries
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    # Several games share the namespace, so this app creates it if missing but never owns or prunes it.
+    syncOptions: [CreateNamespace=true]

@@ -1,21 +1,26 @@
 #!/usr/bin/env bash
-# Deploys the game to a k3s cluster.
+# Moves the game on the k3s cluster from one version to another, through Argo CD.
 #
+# Argo CD runs whatever the branch `deploy` holds. CI points that branch at every version of main
+# it has built, so a push is normally all a deployment takes. This script does the rest:
+#
+#   scripts/k3s.sh deploy [commit]   run the image CI built for a commit (default: HEAD), check it,
+#                              and go back to the previous one if the check fails
+#   scripts/k3s.sh rollback    return to the previous version, until the next push to main
+#   scripts/k3s.sh status      what is running
+#   scripts/k3s.sh check       check the running version, inside the cluster and on the domain
+#   scripts/k3s.sh release <commit>  only point the branch at a commit's image; CI uses this
 #   scripts/k3s.sh kubeconfig <file | -> [--server https://<address>:6443]
 #                              add the cluster to this computer's kubeconfig as context "k3s";
 #                              --server replaces the loopback address in k3s's own file
-#   scripts/k3s.sh deploy [commit]   roll out the image CI built for a commit (default: HEAD),
-#                              check it, and go back to the previous one if the check fails
-#   scripts/k3s.sh rollback    return to the previous version
-#   scripts/k3s.sh status      what is running
-#   scripts/k3s.sh check       check the running version, inside the cluster and on the domain
 #
 # Commands use the context "k3s", or the only one there is, never just the selected one.
 # KUBE_CONTEXT names another context, and KUBECONFIG another file than ~/.kube/config.
 set -euo pipefail
 
 APP=soul-stealer-rpg
-NAMESPACE=soul-stealer-rpg
+NAMESPACE=indie-game-libraries
+BRANCH=deploy
 DOMAIN=soul-stealer.alandev.io.vn
 REPOSITORY=nguyenbinhanltv/soul-stealer-rpg
 CONFIG="${KUBECONFIG:-$HOME/.kube/config}"
@@ -24,7 +29,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
 TEMP=''
 FORWARD=''
@@ -120,8 +125,8 @@ check_access() {
     esac
   fi
   say "ok   cluster answers: $(printf '%s' "$answer" | sed -n 's/.*"gitVersion": *"\([^"]*\)".*/\1/p')"
-  [ "$(kube auth can-i create deployments.apps -n "$NAMESPACE" 2>/dev/null || true)" = yes ] || die "this account may not create deployments in namespace $NAMESPACE"
-  say "ok   may deploy to namespace $NAMESPACE"
+  [ "$(kube auth can-i patch applications.argoproj.io -n argocd 2>/dev/null || true)" = yes ] || die 'this account may not manage applications in Argo CD'
+  say 'ok   may manage applications in Argo CD'
 }
 
 # --- Checks -----------------------------------------------------------------------
@@ -156,7 +161,7 @@ check_domain() {
   return 1
 }
 
-# --- Releases -----------------------------------------------------------------------
+# --- Images -------------------------------------------------------------------------
 
 image_exists() {
   local token code
@@ -171,59 +176,113 @@ image_exists() {
   esac
 }
 
-# Changes only when the deployment itself does, not when the same version is applied again.
-revision() { kube -n "$NAMESPACE" get deployment "$APP" -o 'jsonpath={.metadata.annotations.deployment\.kubernetes\.io/revision}' 2>/dev/null || true; }
+# --- The branch Argo CD follows ------------------------------------------------------
 
-wait_ready() { cluster -n "$NAMESPACE" rollout status "deployment/$APP" --timeout=180s; }
+TIP=''
+fetch_branch() {
+  TIP="$(git -C "$ROOT" ls-remote origin "refs/heads/$BRANCH" | cut -f1)"
+  if [ -n "$TIP" ]; then git -C "$ROOT" fetch -q origin "refs/heads/$BRANCH"; fi
+}
+
+# Adds a commit with the given files. The branch is public, so it never takes the identity of this computer.
+push_tree() {
+  local commit name="${GIT_AUTHOR_NAME:-nguyenbinhanltv}"
+  local email="${GIT_AUTHOR_EMAIL:-57626557+nguyenbinhanltv@users.noreply.github.com}"
+  commit="$(GIT_AUTHOR_NAME="$name" GIT_AUTHOR_EMAIL="$email" GIT_COMMITTER_NAME="$name" GIT_COMMITTER_EMAIL="$email" \
+    git -C "$ROOT" commit-tree "$1" ${TIP:+-p "$TIP"} -m "$2")"
+  git -C "$ROOT" push -q origin "$commit:refs/heads/$BRANCH"
+  TIP="$commit"
+}
+
+# Leaves the branch alone when it already holds this version.
+release() {
+  local commit="$1" manifest tree
+  image_exists "$commit"
+  manifest="$(git -C "$ROOT" show HEAD:deploy/k3s/app.yaml | sed "s/IMAGE_TAG/$commit/")"
+  case "$manifest" in *"/$APP:$commit"*) ;; *) die 'deploy/k3s/app.yaml has no IMAGE_TAG to replace' ;; esac
+  tree="$(printf '100644 blob %s\t%s.yaml\n' "$(printf '%s\n' "$manifest" | git -C "$ROOT" hash-object -w --stdin)" "$APP" | git -C "$ROOT" mktree)"
+  fetch_branch
+  if [ -n "$TIP" ] && [ "$(git -C "$ROOT" rev-parse "$TIP^{tree}")" = "$tree" ]; then
+    say "ok   branch $BRANCH already holds version ${commit:0:12}"
+    return 0
+  fi
+  push_tree "$tree" "Deploy $commit"
+  say "ok   branch $BRANCH now holds version ${commit:0:12}"
+}
+
+# --- Releases -----------------------------------------------------------------------
+
+need_application() {
+  kube -n argocd get application "$APP" >/dev/null 2>&1 ||
+    die "Argo CD does not know this game yet. Run: kubectl apply -f deploy/k3s/argocd-application.yaml"
+}
+
+# Waits until Argo CD runs the tip of the branch.
+follow() {
+  local state='' last='' failing=0
+  kube -n argocd annotate application "$APP" argocd.argoproj.io/refresh=normal --overwrite >/dev/null
+  for _ in $(seq 1 100); do
+    state="$(kube -n argocd get application "$APP" -o 'jsonpath={.status.sync.revision} {.status.sync.status} {.status.health.status}' 2>/dev/null || true)"
+    if [ "$state" = "$TIP Synced Healthy" ]; then say "ok   Argo CD: ${state#* }"; return 0; fi
+    if [ "$state" != "$last" ]; then say "     Argo CD: ${state#* }"; last="$state"; fi
+    # The state of the version before can linger for a moment, so one look is not enough.
+    case "$state" in "$TIP Synced Degraded") failing=$((failing + 1)) ;; *) failing=0 ;; esac
+    [ "$failing" -lt 5 ] || break
+    sleep 3
+  done
+  kube -n argocd get application "$APP" -o 'jsonpath={.status.operationState.message}{"\n"}' >&2 || true
+  kube -n "$NAMESPACE" get pods -l "app=$APP" >&2 || true
+  return 1
+}
 
 deploy() {
   local commit before
   commit="$(git -C "$ROOT" rev-parse --verify "${1:-HEAD}^{commit}")" || die "unknown commit ${1:-HEAD}"
   need_access
   check_access
-  image_exists "$commit"
-  before="$(revision)"
-  kube apply -f "$ROOT/deploy/k3s/namespace.yaml"
-  TEMP="$(mktemp -d)"
-  sed "s/IMAGE_TAG/$commit/" "$ROOT/deploy/k3s/app.yaml" >"$TEMP/app.yaml"
-  # The cluster checks everything first, so a mistake cannot leave half of it applied.
-  kube apply --dry-run=server -f "$TEMP/app.yaml" >/dev/null
-  kube apply -f "$TEMP/app.yaml"
-  if wait_ready && check_service; then
+  need_application
+  fetch_branch
+  before="$TIP"
+  release "$commit"
+  if follow && check_service; then
     say "ok   version ${commit:0:12} is running"
     check_domain || true
     return 0
   fi
-  kube -n "$NAMESPACE" get pods -l "app=$APP" >&2 || true
-  kube -n "$NAMESPACE" get events --sort-by=.lastTimestamp 2>/dev/null | tail -8 >&2 || true
-  if [ -n "$before" ] && [ "$(revision)" = "$before" ]; then
+  if [ "$TIP" = "$before" ]; then
     die "version ${commit:0:12} was already deployed and nothing was changed, but it failed its check"
   fi
   if [ -n "$before" ]; then
     say 'The new version failed its check. Returning to the previous one.' >&2
-    kube -n "$NAMESPACE" rollout undo "deployment/$APP"
-    wait_ready
+    push_tree "$(git -C "$ROOT" rev-parse "$before^{tree}")" "Return from $commit"
+    follow || true
   fi
   die "version ${commit:0:12} was not deployed"
 }
 
 rollback() {
+  local tree
   need_access
-  kube -n "$NAMESPACE" rollout undo "deployment/$APP"
-  wait_ready
+  need_application
+  fetch_branch
+  tree="$(git -C "$ROOT" rev-parse -q --verify "${TIP:-none}~1^{tree}")" || die 'there is no previous version'
+  push_tree "$tree" 'Return to the previous version'
+  follow
   check_service
   status
 }
 
 status() {
   need_access
-  kube -n "$NAMESPACE" get deployment,pods,service,ingress -o wide
+  kube -n argocd get application "$APP"
+  kube -n "$NAMESPACE" get deployment,pods,service,ingress -l "app=$APP" -o wide
 }
 
 case "${1:-}" in
   kubeconfig) shift; store_kubeconfig "$@" ;;
   deploy) shift; deploy "$@" ;;
   rollback) rollback ;;
+  release) [ $# -eq 2 ] || usage 2; release "$2" ;;
   status) status ;;
   check) need_access; check_service; check_domain ;;
   -h|--help|help) usage ;;

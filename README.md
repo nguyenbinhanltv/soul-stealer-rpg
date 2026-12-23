@@ -63,7 +63,7 @@ Commit the GLB files together with the manifest. The game requests each model wi
 | `src/ui` | React interface |
 | `src/engine` | Ties them together: loop, input, cleanup |
 | `scripts` | Setup, models, checks, deployment |
-| `deploy` | nginx and Kubernetes files |
+| `deploy` | nginx, Kubernetes and Argo CD files |
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the parts depend on each other. [docs/STATUS.md](docs/STATUS.md) lists what is done, what is unverified and what comes next.
 
@@ -81,16 +81,30 @@ Each release is checked before it counts: the page, its scripts and styles, ever
 
 ## Deploy to the k3s cluster
 
-The game runs in the namespace `soul-stealer-rpg` at `soul-stealer.alandev.io.vn`. The cluster needs ingress-nginx, and cert-manager with an issuer named `letsencrypt-prod` for the certificate.
+The game runs at https://soul-stealer.alandev.io.vn, in the namespace `indie-game-libraries`, which it shares with other games. Argo CD keeps it in step with the branch `deploy` of this repository.
 
-Before the first deployment:
+**To deploy, push to `main`.** The `image` workflow under Actions then:
 
-1. Push to `main` and wait for the `image` workflow under Actions. It runs the checks, builds the image, tests it and publishes it to GitHub's registry under the commit id.
-2. Check that the package is public in its settings on GitHub. The cluster pulls it without a password.
-3. Point a DNS record for `soul-stealer.alandev.io.vn` at the cluster.
-4. Install `kubectl` here.
+1. runs the checks, builds the image, tests it and publishes it to GitHub's registry under the commit id;
+2. writes `deploy/k3s/app.yaml` with that commit id to the branch `deploy`.
 
-Give the script access to the cluster with a kubeconfig, for example the one Rancher offers for download:
+Argo CD notices the branch within about three minutes and replaces the pods one at a time. A version that does not become ready never receives a player: the previous pods keep running.
+
+Do not change the game with `kubectl`. Argo CD puts back whatever the branch says.
+
+### From this computer
+
+```sh
+bash scripts/k3s.sh deploy      # do not wait for Argo CD: run the current commit now and check it
+bash scripts/k3s.sh deploy <commit>    # any other version that was built
+bash scripts/k3s.sh rollback    # the previous version; run it again to undo the rollback
+bash scripts/k3s.sh status
+bash scripts/k3s.sh check       # inside the cluster, then on the domain
+```
+
+`deploy` and `rollback` push to the branch `deploy`, so they need write access to the repository. `deploy` returns to the previous version if the new one fails its check. A domain that does not answer yet is reported but does not undo a deployment. The next push to `main` deploys that version, also after a rollback.
+
+These commands need access to the cluster. Give it once with a kubeconfig, for example the one Rancher offers for download:
 
 ```sh
 bash scripts/k3s.sh kubeconfig <file>
@@ -100,16 +114,13 @@ The file on the k3s server itself, `/etc/rancher/k3s/k3s.yaml`, names the server
 
 It is added to `~/.kube/config` as the context `k3s`, next to any clusters already there, so `kubectl` works everywhere on this computer. **A kubeconfig is a password to the cluster. Never put one in this repository, which is public.** Delete the file you copied from once this works.
 
-Then:
+### On a new cluster
+
+It needs Argo CD, ingress-nginx, and cert-manager with an issuer named `letsencrypt-prod`. The package must be public in its settings on GitHub, because the cluster pulls it without a password. Point a DNS record for the domain at the cluster, then register the game once:
 
 ```sh
-bash scripts/k3s.sh deploy      # the image built for the current commit; or name another commit
-bash scripts/k3s.sh status
-bash scripts/k3s.sh check       # inside the cluster, then on the domain
-bash scripts/k3s.sh rollback    # the previous version
+kubectl apply -f deploy/k3s/argocd-application.yaml
 ```
-
-`deploy` replaces the pods one at a time, runs the same health check, and returns to the previous version if that fails. A domain that does not answer yet is reported but does not undo a deployment.
 
 ## Troubleshooting
 

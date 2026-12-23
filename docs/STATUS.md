@@ -11,7 +11,7 @@ As of 23 December 2026. The vertical slice is complete and live at https://soul-
 | Souls | Orbs, fervor, blade tiers I to V, merging |
 | Progression | Endless zones of five waves with a boss, ranks, three seasons |
 | Interface | HUD, touch controls, pause, quality levels, performance panel |
-| Delivery | GitHub Actions builds the image, `scripts/k3s.sh deploy` rolls it out by hand |
+| Delivery | A push to `main` builds and tests the image, and Argo CD rolls it out |
 
 An independent review before release reported 15 faults. All of them have been dealt with.
 
@@ -33,4 +33,3 @@ An independent review before release reported 15 faults. All of them have been d
 
 1. Play on a real phone, then tune difficulty and controls.
 2. Add sound: slashes, volley, souls, boss, one ambient track per season.
-3. Deploy automatically after a build, for example through Argo CD.
