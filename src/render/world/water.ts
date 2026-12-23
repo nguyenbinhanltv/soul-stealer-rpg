@@ -1,0 +1,367 @@
+/**
+ * The pond. A planar reflection bent by drifting noise and by live ripples from
+ * footsteps, blades and shockwaves; foam where it meets stone; ice in winter.
+ */
+import {
+  HalfFloatType,
+  LinearFilter,
+  Matrix4,
+  Mesh,
+  PerspectiveCamera,
+  Plane,
+  ShaderMaterial,
+  UniformsLib,
+  UniformsUtils,
+  Vector2,
+  Vector3,
+  Vector4,
+  WebGLRenderTarget,
+} from 'three';
+import type { GameEvent, SimState } from '../../game/types';
+import { LAYER_REFLECT, type FrameInfo, type RenderContext, type SceneSystem } from '../contracts';
+import { WATER_LEVEL } from '../environment';
+import { LOCAL_LIGHT_GLSL } from '../stylized';
+
+const RIPPLES = 14;
+
+const VERTEX = /* glsl */ `
+#include <common>
+#include <fog_pars_vertex>
+#include <shadowmap_pars_vertex>
+uniform mat4 uMirror;
+varying vec3 vWorld;
+varying vec2 vData;
+varying vec4 vMirrorUv;
+void main() {
+  #include <beginnormal_vertex>
+  #include <defaultnormal_vertex>
+  #include <begin_vertex>
+  #include <project_vertex>
+  #include <worldpos_vertex>
+  #include <shadowmap_vertex>
+  #include <fog_vertex>
+  vWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+  vData = uv;
+  vMirrorUv = uMirror * vec4(vWorld, 1.0);
+}
+`;
+
+const FRAGMENT = /* glsl */ `
+#include <common>
+#include <fog_pars_fragment>
+#include <bsdfs>
+#include <lights_pars_begin>
+#include <shadowmap_pars_fragment>
+#include <shadowmask_pars_fragment>
+${LOCAL_LIGHT_GLSL}
+uniform sampler2D uNoise;
+uniform sampler2D tReflection;
+uniform vec3 uDeep;
+uniform vec3 uShallow;
+uniform vec3 uKey;
+uniform vec3 uKeyDir;
+uniform vec3 uSkyTint;
+uniform float uTime;
+uniform float uSnow;
+uniform vec4 uRipples[RIPPLES];
+uniform vec2 uRippleShape[RIPPLES];
+varying vec3 vWorld;
+varying vec2 vData;
+varying vec4 vMirrorUv;
+
+vec2 drift(vec2 p) {
+  vec2 a = texture2D(uNoise, p * 0.071 + vec2(uTime * 0.0063, uTime * 0.0047)).ba - 0.5;
+  vec2 b = texture2D(uNoise, p * 0.19 + vec2(-uTime * 0.0101, uTime * 0.0083)).ba - 0.5;
+  vec2 c = texture2D(uNoise, p * 0.53 + vec2(uTime * 0.0171, -uTime * 0.0133)).ba - 0.5;
+  return a * 0.55 + b * 0.5 + c * 0.32;
+}
+
+/** How far the nearest cell centre is ahead of the second nearest: 0 along the border between cells. */
+float cellEdge(vec2 p) {
+  vec2 cell = floor(p);
+  float first = 8.0;
+  float second = 8.0;
+  for (int j = -1; j <= 1; j++) {
+    for (int i = -1; i <= 1; i++) {
+      vec2 at = cell + vec2(float(i), float(j));
+      vec2 r = at + fract(sin(vec2(dot(at, vec2(127.1, 311.7)), dot(at, vec2(269.5, 183.3)))) * 43758.5453) - p;
+      float d = dot(r, r);
+      if (d < first) { second = first; first = d; }
+      else if (d < second) second = d;
+    }
+  }
+  return sqrt(second) - sqrt(first);
+}
+
+void main() {
+  vec2 p = vWorld.xz;
+  vec3 view = normalize(cameraPosition - vWorld);
+  float shore = vData.x;
+  float shadow = getShadowMask();
+
+  float grit = texture2D(uNoise, p * 0.047 + 0.13).r;
+  float fine = texture2D(uNoise, p * 0.31).r;
+  // Ice grows out from the banks and leaves the middle of the pond open.
+  float ice = smoothstep(0.50, 0.54, grit * 0.80 + fine * 0.12 + shore * 0.22 + 0.06 * (1.0 - smoothstep(0.0, 0.7, vData.y))) * uSnow;
+
+  vec2 slope = drift(p) * mix(1.0, 0.18, ice);
+  float crest = 0.0;
+  for (int i = 0; i < RIPPLES; i++) {
+    float strength = uRipples[i].w;
+    if (strength <= 0.0) continue;
+    vec2 d = p - uRipples[i].xy;
+    float l = length(d) + 1e-3;
+    float age = uRipples[i].z;
+    float w = l - age * uRippleShape[i].x;
+    float band = exp(-w * w * uRippleShape[i].y);
+    float wave = band * strength;
+    slope += d / l * cos(w * 9.0) * wave;
+    crest += max(0.0, cos(w * 9.0)) * wave;
+  }
+  vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
+
+  float facing = saturate(dot(n, view));
+  float fresnel = 0.3 + 0.7 * pow(1.0 - facing, 3.0);
+
+  vec3 body = mix(uShallow, uDeep, smoothstep(0.05, 0.85, vData.y));
+  body *= 0.72 + 0.28 * shadow;
+  body += body * uKey * 0.10 * shadow;
+  vec3 lamp = localLight(vWorld, n);
+  body += lamp * (body * 1.6 + 0.022);
+
+  #ifdef REFLECT
+  vec2 uvm = vMirrorUv.xy / vMirrorUv.w + n.xz * vec2(0.10, 0.16);
+  vec3 mirror = min(texture2D(tReflection, uvm).rgb, vec3(5.0));
+  #else
+  vec3 mirror = uSkyTint * (0.75 + n.x * 1.4 - n.z * 1.8);
+  #endif
+  vec3 c = mix(body, mirror, fresnel * mix(1.0, 0.35, ice));
+
+  vec2 fineSlope = slope * 1.6 + (texture2D(uNoise, p * 0.9 + vec2(uTime * 0.02, uTime * 0.013)).ba - 0.5) * 0.55;
+  vec3 sparkleN = normalize(vec3(-fineSlope.x, 1.0, -fineSlope.y));
+  float glint = pow(saturate(dot(sparkleN, normalize(view + uKeyDir))), 260.0);
+  c += uKey * glint * 0.32 * shadow * (1.0 - ice);
+
+  // Thin bright lines that lap at stone, broken up so they never look stamped.
+  float lap = sin(shore * 13.0 - uTime * 1.15 + grit * 11.0);
+  float foam = smoothstep(0.80, 0.98, lap) * smoothstep(0.12, 0.55, shore) * smoothstep(0.34, 0.62, fine);
+  foam = max(foam * 0.42, smoothstep(0.80, 0.98, shore) * 0.6);
+  vec3 foamLight = (uShallow * 1.6 + 0.10) * (0.55 + 0.45 * shadow) + lamp * 0.12;
+  c = mix(c, foamLight, foam * 0.55 * (1.0 - ice));
+  c += (uShallow * 0.9 + 0.05 + lamp * 0.1) * crest * 0.55;
+
+  if (ice > 0.0) {
+    // Clear dark sheets split by cracks, dusted with snow towards the banks.
+    float faint = texture2D(uNoise, p * 0.057 + 0.61).r;
+    vec2 bent = p + vec2(faint, grit) * 2.2;
+    float crack = smoothstep(0.045, 0.0, cellEdge(bent * 0.36)) * smoothstep(0.30, 0.55, faint);
+    crack = max(crack, smoothstep(0.05, 0.0, cellEdge(bent * 0.95 + 9.0)) * 0.45 * smoothstep(0.42, 0.62, grit));
+    float dust = smoothstep(0.52, 0.70, fine * 0.35 + faint * 0.60 + shore * 0.10);
+    vec3 sheet = mix(vec3(0.10, 0.17, 0.23), vec3(0.20, 0.31, 0.39), fine);
+    sheet = mix(sheet, vec3(0.72, 0.82, 0.92), crack * 0.75);
+    sheet = mix(sheet, vec3(0.70, 0.80, 0.92), dust * 0.9);
+    // A raised lip where the sheet ends.
+    sheet += smoothstep(0.0, 0.5, ice) * smoothstep(1.0, 0.5, ice) * 0.5;
+    sheet *= uKey * 0.24 * (0.4 + 0.6 * shadow) + 0.30;
+    sheet += lamp * sheet * 0.8;
+    c = mix(c, sheet + mirror * fresnel * mix(0.55, 0.12, dust), ice);
+  }
+
+  gl_FragColor = vec4(c, 1.0);
+  #include <fog_fragment>
+}
+`;
+
+interface Ripple {
+  x: number;
+  z: number;
+  age: number;
+  strength: number;
+  speed: number;
+  life: number;
+  sharp: number;
+}
+
+export function createWater(ctx: RenderContext): SceneSystem {
+  const { env, scene, renderer, camera, anchors } = ctx;
+  const { palette } = env;
+
+  const target = new WebGLRenderTarget(4, 4, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter });
+  target.texture.name = 'pond.reflection';
+  const uniforms = UniformsUtils.merge([UniformsLib.lights, UniformsLib.fog, {}]);
+  Object.assign(uniforms, env.uniforms, {
+    tReflection: { value: target.texture },
+    uMirror: { value: new Matrix4() },
+    uDeep: { value: palette.waterDeep },
+    uShallow: { value: palette.waterShallow },
+    uKey: { value: palette.key },
+    uKeyDir: { value: palette.keyDirection },
+    uSkyTint: { value: palette.skyMid },
+    uRipples: { value: Array.from({ length: RIPPLES }, () => new Vector4()) },
+    uRippleShape: { value: Array.from({ length: RIPPLES }, () => new Vector2(1, 1)) },
+  });
+  const material = new ShaderMaterial({
+    vertexShader: VERTEX,
+    fragmentShader: FRAGMENT,
+    uniforms,
+    lights: true,
+    fog: true,
+    defines: { RIPPLES, ...(ctx.quality.reflection > 0 ? { REFLECT: '' } : {}) },
+  });
+  const water = new Mesh(ctx.assets.parts('diorama', 'water')[0].geometry, material);
+  water.name = 'water';
+  water.receiveShadow = true;
+  scene.add(water);
+
+  // --- Ripples ---
+  const ripples: Ripple[] = Array.from({ length: RIPPLES }, () => ({ x: 0, z: 0, age: 0, strength: 0, speed: 1, life: 0, sharp: 6 }));
+  const splash = (x: number, z: number, strength: number, speed = 1.5, life = 1.3, sharp = 7) => {
+    let slot = ripples[0];
+    for (const r of ripples) {
+      if (r.age >= r.life) {
+        slot = r;
+        break;
+      }
+      if (r.strength * (1 - r.age / r.life) < slot.strength * (1 - slot.age / slot.life)) slot = r;
+    }
+    Object.assign(slot, { x, z, age: 0, strength, speed, life, sharp });
+  };
+  let stride = 0;
+  let dashTrail = 0;
+
+  // --- Mirror ---
+  const mirror = new PerspectiveCamera();
+  mirror.layers.set(LAYER_REFLECT);
+  const position = new Vector3();
+  const look = new Vector3();
+  const plane = new Plane();
+  const clip = new Vector4();
+  const q = new Vector4();
+  const frameSize = new Vector2();
+  const NORMAL = new Vector3(0, 1, 0);
+  const SURFACE = new Vector3(0, WATER_LEVEL, 0);
+
+  const renderReflection = () => {
+    const scale = ctx.quality.reflection;
+    renderer.getDrawingBufferSize(frameSize);
+    const width = Math.max(1, Math.round(frameSize.x * scale));
+    const height = Math.max(1, Math.round(frameSize.y * scale));
+    if (target.width !== width || target.height !== height) target.setSize(width, height);
+
+    // Mirror the camera across the surface.
+    position.setFromMatrixPosition(camera.matrixWorld);
+    look.set(0, 0, -1).transformDirection(camera.matrixWorld);
+    mirror.position.set(position.x, 2 * WATER_LEVEL - position.y, position.z);
+    mirror.up.set(0, 1, 0).transformDirection(camera.matrixWorld);
+    mirror.up.y *= -1;
+    look.y *= -1;
+    look.add(mirror.position);
+    mirror.lookAt(look);
+    mirror.far = camera.far;
+    mirror.updateMatrixWorld();
+    mirror.projectionMatrix.copy(camera.projectionMatrix);
+    // A mirrored view needs its horizontal lens shift mirrored as well.
+    mirror.projectionMatrix.elements[8] *= -1;
+
+    const toUv = material.uniforms.uMirror.value as Matrix4;
+    toUv.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+    toUv.multiply(mirror.projectionMatrix).multiply(mirror.matrixWorldInverse);
+
+    // Tilt the near plane onto the surface so nothing below it leaks in (Lengyel's oblique clipping).
+    plane.setFromNormalAndCoplanarPoint(NORMAL, SURFACE).applyMatrix4(mirror.matrixWorldInverse);
+    clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
+    const e = mirror.projectionMatrix.elements;
+    q.set((Math.sign(clip.x) + e[8]) / e[0], (Math.sign(clip.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]);
+    clip.multiplyScalar(2 / clip.dot(q));
+    e[2] = clip.x;
+    e[6] = clip.y;
+    e[10] = clip.z + 1;
+    e[14] = clip.w;
+
+    // Last frame's shadow map is good enough in a rippling mirror.
+    const autoUpdate = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.setRenderTarget(target);
+    renderer.clear();
+    renderer.render(scene, mirror);
+    renderer.setRenderTarget(null);
+    renderer.shadowMap.autoUpdate = autoUpdate;
+  };
+
+  return {
+    name: 'water',
+    onEvent(event: GameEvent) {
+      switch (event.type) {
+        case 'dash':
+          splash(event.x, event.z, 0.75, 2.6, 1.1);
+          dashTrail = event.duration;
+          break;
+        case 'slash':
+          splash(event.x + Math.sin(event.facing) * 1.4, event.z + Math.cos(event.facing) * 1.4, 0.28, 3, 0.8, 5);
+          break;
+        case 'bladeImpact':
+          splash(event.x, event.z, event.archetype === 'crush' ? 1.3 : 0.6, event.archetype === 'crush' ? 4.5 : 2.4, 1.5, 4);
+          break;
+        case 'recallCleave':
+          splash(event.x, event.z, 1.1, 6, 1.1, 3);
+          break;
+        case 'groundImpact':
+          splash(event.x, event.z, 1.2, 5, 1.6, 3);
+          break;
+        case 'enemySpawn':
+          splash(event.x, event.z, 0.8, 1.8, 1.8, 5);
+          break;
+        case 'kill':
+          splash(event.x, event.z, 0.6, 2.2, 1.4);
+          break;
+        case 'bladeLaunch':
+          splash(anchors.root.x, anchors.root.z, 0.2, 2.6, 0.7);
+          break;
+        default:
+          break;
+      }
+    },
+    update(frame: FrameInfo, sim: Readonly<SimState>) {
+      const { player } = sim;
+      const speed = Math.hypot(player.vx, player.vz);
+      if (player.action === 'run' && speed > 1) {
+        stride += speed * frame.simDt;
+        if (stride > 1.5) {
+          stride = 0;
+          splash(anchors.root.x, anchors.root.z, 0.34, 1.35, 1.2, 9);
+        }
+      }
+      if (dashTrail > 0) {
+        dashTrail -= frame.simDt;
+        stride += frame.simDt;
+        if (stride > 0.05) {
+          stride = 0;
+          splash(anchors.root.x, anchors.root.z, 0.4, 1.8, 0.9, 8);
+        }
+      }
+      const shapes = material.uniforms.uRippleShape.value as Vector2[];
+      const values = material.uniforms.uRipples.value as Vector4[];
+      ripples.forEach((r, i) => {
+        r.age += frame.dt;
+        const left = Math.max(0, 1 - r.age / Math.max(r.life, 1e-3));
+        values[i].set(r.x, r.z, r.age, r.life > 0 ? r.strength * left * left : 0);
+        shapes[i].set(r.speed, r.sharp);
+      });
+    },
+    beforeRender() {
+      if (ctx.quality.reflection > 0) renderReflection();
+    },
+    setQuality(quality) {
+      const on = quality.reflection > 0;
+      if (on === 'REFLECT' in material.defines) return;
+      if (on) material.defines.REFLECT = '';
+      else delete material.defines.REFLECT;
+      material.needsUpdate = true;
+    },
+    dispose() {
+      water.removeFromParent();
+      material.dispose();
+      target.dispose();
+    },
+  };
+}

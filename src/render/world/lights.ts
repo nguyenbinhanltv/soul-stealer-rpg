@@ -1,0 +1,69 @@
+/** Key light with a shadow map that follows the ronin, sky fill, and fog. */
+import { DirectionalLight, FogExp2, HemisphereLight, Object3D, Vector3 } from 'three';
+import { LAYER_REFLECT, type RenderContext, type SceneSystem } from '../contracts';
+
+const REACH = 15;
+const DISTANCE = 34;
+
+export function createLights(ctx: RenderContext): SceneSystem {
+  const { scene, env, anchors } = ctx;
+  const key = new DirectionalLight(env.palette.key, env.palette.keyIntensity);
+  key.castShadow = true;
+  key.shadow.mapSize.setScalar(ctx.quality.shadowSize);
+  key.shadow.bias = -0.0004;
+  key.shadow.normalBias = 0.035;
+  key.shadow.radius = 2.2;
+  Object.assign(key.shadow.camera, { left: -REACH, right: REACH, top: REACH, bottom: -REACH, near: 4, far: 62 });
+  const target = new Object3D();
+  key.target = target;
+  const fill = new HemisphereLight(env.palette.hemiSky, env.palette.hemiGround, env.palette.hemiIntensity);
+  key.layers.enable(LAYER_REFLECT);
+  fill.layers.enable(LAYER_REFLECT);
+  const fog = new FogExp2(env.palette.fog, env.palette.fogDensity);
+  scene.fog = fog;
+  scene.add(key, target, fill);
+
+  const right = new Vector3();
+  const up = new Vector3();
+  const focus = new Vector3();
+
+  return {
+    name: 'lights',
+    update() {
+      const { palette } = env;
+      key.color.copy(palette.key);
+      key.intensity = palette.keyIntensity;
+      fill.color.copy(palette.hemiSky);
+      fill.groundColor.copy(palette.hemiGround);
+      fill.intensity = palette.hemiIntensity;
+      fog.color.copy(palette.fog);
+      fog.density = palette.fogDensity;
+
+      // Move the shadow frustum in whole texels, so edges do not crawl as it follows.
+      const direction = palette.keyDirection;
+      right.set(0, 1, 0).cross(direction).normalize();
+      up.copy(direction).cross(right);
+      const texel = (REACH * 2) / key.shadow.mapSize.x;
+      const snap = (v: number) => Math.round(v / texel) * texel;
+      const { x, z } = anchors.root;
+      focus.set(0, 0, 0);
+      focus.addScaledVector(right, snap(right.x * x + right.z * z));
+      focus.addScaledVector(up, snap(up.x * x + up.z * z));
+      focus.addScaledVector(direction, direction.x * x + direction.z * z);
+      target.position.copy(focus);
+      key.position.copy(focus).addScaledVector(direction, DISTANCE);
+    },
+    setQuality(quality) {
+      if (key.shadow.mapSize.x === quality.shadowSize) return;
+      key.shadow.mapSize.setScalar(quality.shadowSize);
+      key.shadow.map?.dispose();
+      key.shadow.map = null;
+    },
+    dispose() {
+      scene.remove(key, target, fill);
+      scene.fog = null;
+      key.dispose();
+      fill.dispose();
+    },
+  };
+}

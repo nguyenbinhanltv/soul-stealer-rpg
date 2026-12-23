@@ -1,0 +1,258 @@
+/** HDR scene target -> thresholded bloom chain -> one final grade to the screen. */
+import {
+  AdditiveBlending,
+  Color,
+  HalfFloatType,
+  LinearFilter,
+  NoBlending,
+  ShaderMaterial,
+  Vector2,
+  WebGLRenderTarget,
+  type Camera,
+  type Scene,
+  type WebGLRenderer,
+} from 'three';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import type { QualitySettings } from './contracts';
+import type { BiomePalette } from './palette';
+
+const MIPS = 6;
+
+const VERTEX = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}
+`;
+
+// 13-tap downsample. The first pass also keeps only what is brighter than a lit surface can be.
+const DOWN = /* glsl */ `
+varying vec2 vUv;
+uniform sampler2D tInput;
+uniform vec2 uTexel;
+#ifdef PREFILTER
+vec3 tap(vec2 o) {
+  vec3 c = min(texture2D(tInput, vUv + o * uTexel).rgb, vec3(24.0));
+  c = max(c - 1.0, 0.0);
+  return c / (1.0 + 0.25 * max(c.r, max(c.g, c.b)));
+}
+#else
+vec3 tap(vec2 o) { return texture2D(tInput, vUv + o * uTexel).rgb; }
+#endif
+void main() {
+  vec3 center = tap(vec2(0.0));
+  vec3 inner = tap(vec2(-1.0, -1.0)) + tap(vec2(1.0, -1.0)) + tap(vec2(-1.0, 1.0)) + tap(vec2(1.0, 1.0));
+  vec3 edges = tap(vec2(-2.0, 0.0)) + tap(vec2(2.0, 0.0)) + tap(vec2(0.0, -2.0)) + tap(vec2(0.0, 2.0));
+  vec3 corners = tap(vec2(-2.0, -2.0)) + tap(vec2(2.0, -2.0)) + tap(vec2(-2.0, 2.0)) + tap(vec2(2.0, 2.0));
+  gl_FragColor = vec4(center * 0.125 + inner * 0.125 + edges * 0.0625 + corners * 0.03125, 1.0);
+}
+`;
+
+const UP = /* glsl */ `
+varying vec2 vUv;
+uniform sampler2D tInput;
+uniform vec2 uTexel;
+uniform float uWeight;
+void main() {
+  vec3 c = texture2D(tInput, vUv).rgb * 4.0;
+  c += (texture2D(tInput, vUv + vec2(uTexel.x, 0.0)).rgb + texture2D(tInput, vUv - vec2(uTexel.x, 0.0)).rgb
+      + texture2D(tInput, vUv + vec2(0.0, uTexel.y)).rgb + texture2D(tInput, vUv - vec2(0.0, uTexel.y)).rgb) * 2.0;
+  c += texture2D(tInput, vUv + uTexel).rgb + texture2D(tInput, vUv - uTexel).rgb
+     + texture2D(tInput, vUv + vec2(uTexel.x, -uTexel.y)).rgb + texture2D(tInput, vUv + vec2(-uTexel.x, uTexel.y)).rgb;
+  gl_FragColor = vec4(c / 16.0 * uWeight, 1.0);
+}
+`;
+
+const FINAL = /* glsl */ `
+varying vec2 vUv;
+uniform sampler2D tScene;
+uniform sampler2D tBloom;
+uniform vec2 uTexel;
+uniform float uBloom;
+uniform float uTime;
+uniform float uHurt;
+uniform float uDrain;
+uniform float uFade;
+uniform vec3 uShadowTint;
+uniform vec3 uHighlightTint;
+uniform float uExposure;
+
+vec3 filmic(vec3 x) {
+  x *= 0.74;
+  return (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);
+}
+// A per-channel curve bleaches bright saturated light to white. Carrying part of
+// the original hue through keeps souls cyan and embers red at any brightness.
+vec3 toneMap(vec3 c) {
+  float peak = max(max(c.r, c.g), max(c.b, 1e-4));
+  return mix(filmic(c), c / peak * filmic(vec3(peak)).r, 0.5);
+}
+
+float grain(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + uTime * 3.1) * 43758.5453); }
+
+void main() {
+  vec3 c = texture2D(tScene, vUv).rgb;
+  // Light unsharp mask on the capped range only, so glows do not ring.
+  vec3 n = min(texture2D(tScene, vUv + vec2(uTexel.x, 0.0)).rgb, 1.0) + min(texture2D(tScene, vUv - vec2(uTexel.x, 0.0)).rgb, 1.0)
+         + min(texture2D(tScene, vUv + vec2(0.0, uTexel.y)).rgb, 1.0) + min(texture2D(tScene, vUv - vec2(0.0, uTexel.y)).rgb, 1.0);
+  c = max(c + (min(c, 1.0) - n * 0.25) * 0.22, 0.0);
+  #ifdef BLOOM
+  c += texture2D(tBloom, vUv).rgb * uBloom;
+  #endif
+
+  vec2 q = vUv - 0.5;
+  float edge = dot(q, q);
+  c *= 1.0 - smoothstep(0.12, 0.62, edge) * 0.62;
+  c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), uDrain);
+  c += vec3(0.55, 0.03, 0.01) * smoothstep(0.08, 0.5, edge) * uHurt;
+
+  c = toneMap(c * uExposure);
+  float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c += uShadowTint * (1.0 - smoothstep(0.0, 0.35, luma));
+  c *= mix(vec3(1.0), uHighlightTint, smoothstep(0.3, 1.0, luma));
+  c *= 1.0 - uFade;
+
+  gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+  #include <colorspace_fragment>
+  // Hides banding in the dark gradients.
+  gl_FragColor.rgb += (grain(gl_FragCoord.xy) - 0.5) * (1.6 / 255.0);
+}
+`;
+
+export class PostPipeline {
+  /** Screen feedback, set by the app: 0..1 each. */
+  readonly feedback = { hurt: 0, drain: 0, fade: 0 };
+
+  private sceneTarget: WebGLRenderTarget;
+  private readonly mips: WebGLRenderTarget[] = [];
+  private readonly prefilter: ShaderMaterial;
+  private readonly down: ShaderMaterial;
+  private readonly up: ShaderMaterial;
+  private readonly final: ShaderMaterial;
+  private readonly quad = new FullScreenQuad();
+  private readonly size = new Vector2(1, 1);
+  private bloom: boolean;
+  private samples: number;
+
+  constructor(
+    private readonly renderer: WebGLRenderer,
+    quality: QualitySettings,
+  ) {
+    this.bloom = quality.bloom;
+    this.samples = quality.samples;
+    this.sceneTarget = this.createSceneTarget();
+    for (let i = 0; i < MIPS; i++) {
+      const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
+      target.texture.name = `bloom.${i}`;
+      this.mips.push(target);
+    }
+    const pass = (fragmentShader: string, uniforms: Record<string, { value: unknown }>, extra = {}) =>
+      new ShaderMaterial({ vertexShader: VERTEX, fragmentShader, uniforms, blending: NoBlending, depthTest: false, depthWrite: false, toneMapped: false, ...extra });
+    const sampling = () => ({ tInput: { value: null }, uTexel: { value: new Vector2() } });
+    this.prefilter = pass(DOWN, sampling(), { defines: { PREFILTER: '' } });
+    this.down = pass(DOWN, sampling());
+    this.up = pass(UP, { ...sampling(), uWeight: { value: 1 } }, { blending: AdditiveBlending, transparent: true });
+    this.final = pass(FINAL, {
+      tScene: { value: null },
+      tBloom: { value: null },
+      uTexel: { value: new Vector2() },
+      uBloom: { value: 0.8 },
+      uTime: { value: 0 },
+      uHurt: { value: 0 },
+      uDrain: { value: 0 },
+      uFade: { value: 0 },
+      uShadowTint: { value: new Color() },
+      uHighlightTint: { value: new Color(1, 1, 1) },
+      uExposure: { value: 1 },
+    });
+    this.applyBloomDefine();
+  }
+
+  setQuality(quality: QualitySettings): void {
+    this.bloom = quality.bloom;
+    this.applyBloomDefine();
+    if (quality.samples !== this.samples) {
+      this.samples = quality.samples;
+      this.sceneTarget.dispose();
+      this.sceneTarget = this.createSceneTarget();
+    }
+  }
+
+  /** Size in device pixels. */
+  setSize(width: number, height: number): void {
+    this.size.set(Math.max(1, width), Math.max(1, height));
+    this.sceneTarget.setSize(this.size.x, this.size.y);
+    let w = this.size.x;
+    let h = this.size.y;
+    for (const mip of this.mips) {
+      w = Math.max(1, Math.round(w / 2));
+      h = Math.max(1, Math.round(h / 2));
+      mip.setSize(w, h);
+    }
+  }
+
+  /** Compiles every material, hidden ones included, for the target it will really be drawn into. */
+  compile(scene: Scene, camera: Camera): Promise<unknown> {
+    this.renderer.setRenderTarget(this.sceneTarget);
+    const ready = this.renderer.compileAsync(scene, camera);
+    this.renderer.setRenderTarget(null);
+    return ready;
+  }
+
+  render(scene: Scene, camera: Camera, palette: BiomePalette, time: number): void {
+    const { renderer } = this;
+    renderer.setRenderTarget(this.sceneTarget);
+    renderer.clear();
+    renderer.render(scene, camera);
+
+    if (this.bloom) {
+      this.blit(this.prefilter, this.sceneTarget, this.mips[0]);
+      for (let i = 1; i < MIPS; i++) this.blit(this.down, this.mips[i - 1], this.mips[i]);
+      this.up.uniforms.uWeight.value = 0.8;
+      for (let i = MIPS - 1; i > 0; i--) this.blit(this.up, this.mips[i], this.mips[i - 1], false);
+    }
+
+    const u = this.final.uniforms;
+    u.tScene.value = this.sceneTarget.texture;
+    u.tBloom.value = this.bloom ? this.mips[0].texture : null;
+    u.uTexel.value.set(1 / this.size.x, 1 / this.size.y);
+    u.uTime.value = time % 60;
+    u.uHurt.value = this.feedback.hurt;
+    u.uDrain.value = this.feedback.drain;
+    u.uFade.value = this.feedback.fade;
+    u.uShadowTint.value.copy(palette.shadowTint);
+    u.uHighlightTint.value.copy(palette.highlightTint);
+    u.uExposure.value = palette.exposure;
+    renderer.setRenderTarget(null);
+    this.quad.material = this.final;
+    this.quad.render(renderer);
+  }
+
+  dispose(): void {
+    this.sceneTarget.dispose();
+    for (const mip of this.mips) mip.dispose();
+    for (const material of [this.prefilter, this.down, this.up, this.final]) material.dispose();
+    this.quad.dispose();
+  }
+
+  private createSceneTarget(): WebGLRenderTarget {
+    const target = new WebGLRenderTarget(this.size.x, this.size.y, { type: HalfFloatType, samples: this.samples });
+    target.texture.name = 'scene.hdr';
+    return target;
+  }
+
+  private applyBloomDefine(): void {
+    this.final.defines = this.bloom ? { BLOOM: '' } : {};
+    this.final.needsUpdate = true;
+  }
+
+  private blit(material: ShaderMaterial, from: WebGLRenderTarget, to: WebGLRenderTarget, clear = true): void {
+    material.uniforms.tInput.value = from.texture;
+    material.uniforms.uTexel.value.set(1 / from.width, 1 / from.height);
+    this.renderer.setRenderTarget(to);
+    if (clear) this.renderer.clear();
+    this.quad.material = material;
+    this.quad.render(this.renderer);
+  }
+}

@@ -1,0 +1,26 @@
+/** The scenery: everything that is there before anyone moves. */
+import type { RenderContext, SceneSystem } from '../contracts';
+import { createDiorama } from './diorama';
+import { createFlora } from './flora';
+import { createFoliage } from './foliage';
+import { createLanterns } from './lanterns';
+import { createLights } from './lights';
+import { createReflections } from './reflections';
+import { createSky } from './sky';
+import { createWater } from './water';
+import { createWeather } from './weather';
+
+export function createWorldSystems(ctx: RenderContext): SceneSystem[] {
+  const sky = createSky(ctx);
+  return [
+    sky,
+    createReflections(ctx, sky.dome),
+    createLights(ctx),
+    createDiorama(ctx),
+    createLanterns(ctx),
+    createFoliage(ctx),
+    createFlora(ctx),
+    createWeather(ctx),
+    createWater(ctx),
+  ];
+}
