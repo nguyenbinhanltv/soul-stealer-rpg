@@ -55,7 +55,7 @@ export function createShockwaves(kit: Kit): SceneSystem {
         view.hostile = wave.hostile;
         view.x = wave.x;
         view.z = wave.z;
-        view.radius = wave.pradius + (wave.radius - wave.pradius) * frame.alpha;
+        view.radius = wave.pradius + (wave.radius - wave.pradius) * frame.foeAlpha;
         view.maxRadius = wave.maxRadius;
         view.width = wave.width;
         view.speed = (wave.radius - wave.pradius) * 60;

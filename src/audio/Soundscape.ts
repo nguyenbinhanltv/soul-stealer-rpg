@@ -15,6 +15,9 @@ export type SoundLevel = 'off' | 'soft' | 'full';
 const LEVEL_KEY = 'hon-kiem.sound';
 const MASTER: Record<SoundLevel, number> = { off: 0, soft: 0.32, full: 1 };
 const MUSIC = 0.75;
+/** The music hears still water from below: highest pitch that gets through, in hertz, and with nothing in the way. */
+const BELOW = 340;
+const ABOVE = 20000;
 /** Share of the music left while the game is paused. */
 const PAUSED = 0.4;
 /** Effects playing at once before the less important ones are dropped. */
@@ -67,6 +70,8 @@ interface Mixer {
   output: GainNode;
   effects: Bus;
   music: Bus;
+  /** Lies over the music and all that sounds with it. */
+  veil: BiquadFilterNode;
   wind: { gain: GainNode; band: BiquadFilterNode };
   drone: { gain: GainNode; tone: BiquadFilterNode };
 }
@@ -84,6 +89,7 @@ export class Soundscape {
   private nextStep = 0;
   private biome: BiomeId | null = null;
   private tense: boolean | null = null;
+  private sunk = false;
   private paused = false;
   private asleep = false;
   private soulStep = 0;
@@ -158,6 +164,7 @@ export class Soundscape {
     const now = mixer.context.currentTime;
     const mood = this.paused ? 'calm' : moodOf(sim);
     this.follow(mixer, sim.biome, mood === 'boss', now);
+    this.sink(mixer, sim.still.left > 0, now);
     // After a long stop, carry on from here instead of catching up.
     if (this.nextStep < now) this.nextStep = now + 0.06;
     while (this.nextStep < now + AHEAD) {
@@ -245,6 +252,13 @@ export class Soundscape {
     drone.tone.frequency.setTargetAtTime(tense ? 760 : 380, now, 1);
   }
 
+  /** In still water the music comes from far below, and rises with the pond. */
+  private sink({ veil }: Mixer, on: boolean, now: number): void {
+    if (on === this.sunk) return;
+    this.sunk = on;
+    veil.frequency.setTargetAtTime(on ? BELOW : ABOVE, now, on ? 0.03 : 0.16);
+  }
+
   private createMixer(): Mixer {
     const context = new AudioContext({ latencyHint: 'interactive' });
     const output = new GainNode(context, { gain: MASTER[this.volume] });
@@ -254,14 +268,16 @@ export class Soundscape {
 
     const echo = new ConvolverNode(context, { buffer: hall(context) });
     echo.connect(new GainNode(context, { gain: 0.5 })).connect(output);
-    const bus = (gain: number): Bus => {
+    const veil = new BiquadFilterNode(context, { type: 'lowpass', frequency: ABOVE, Q: 0.5 });
+    veil.connect(output);
+    const bus = (gain: number, out: AudioNode): Bus => {
       const faders = { dry: new GainNode(context, { gain }), wet: new GainNode(context, { gain }) };
-      faders.dry.connect(output);
+      faders.dry.connect(out);
       faders.wet.connect(echo);
       return faders;
     };
-    const effects = bus(1);
-    const music = bus(MUSIC * (this.paused ? PAUSED : 1));
+    const effects = bus(1, output);
+    const music = bus(MUSIC * (this.paused ? PAUSED : 1), veil);
 
     // Wind: endless noise through a band that slowly wanders.
     const air = new AudioBufferSourceNode(context, { buffer: noiseLoop(context), loop: true });
@@ -283,8 +299,9 @@ export class Soundscape {
 
     // Everything set before belongs to the old silence.
     this.biome = null;
+    this.sunk = false;
     this.nextStep = 0;
-    return { context, output, effects, music, wind: { gain: windGain, band }, drone: { gain: droneGain, tone: low } };
+    return { context, output, effects, music, veil, wind: { gain: windGain, band }, drone: { gain: droneGain, tone: low } };
   }
 }
 

@@ -23,7 +23,7 @@ function leapFrom(dx: number, dz: number, aspect: number): number {
   let worst = 0;
   const frame = () => {
     root.set(state.player.x, 0, state.player.z);
-    rig.update({ dt: TICK, simDt: TICK, time: 0, alpha: 1 }, state, { root } as PlayerAnchors);
+    rig.update({ dt: TICK, simDt: TICK, time: 0, alpha: 1, foeAlpha: 1, foeDt: TICK }, state, { root } as PlayerAnchors);
   };
   field.until(() => boss.anim === 'idle' || boss.anim === 'move', 8);
   Object.assign(boss, { x: dx / 2, z: dz / 2, px: dx / 2, pz: dz / 2 });

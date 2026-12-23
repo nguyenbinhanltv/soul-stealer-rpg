@@ -190,7 +190,7 @@ export function createTelegraphs(kit: Kit): SceneSystem {
         const view = viewOf(t);
         if (!view) continue;
         view.seen = true;
-        view.time = Math.max(0, t.time - TICK * (1 - frame.alpha));
+        view.time = Math.max(0, t.time - TICK * (1 - frame.foeAlpha));
         view.fill = clamp01(view.time / t.duration);
         view.left = t.duration - t.time;
         view.shape = SHAPES[t.shape];

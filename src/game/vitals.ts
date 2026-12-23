@@ -2,6 +2,7 @@
 import { PLAYER } from './config';
 import { length } from './math';
 import { addFervor } from './progression';
+import { honourDodge } from './still';
 import type { PlayerAction } from './types';
 import { emit, type Player, type World } from './world';
 
@@ -28,6 +29,7 @@ export function strikePlayer(w: World, damage: number, dirX: number, dirZ: numbe
   if (player.dodgeLeft > 0) {
     emit(w, { type: 'dodge', x: player.x, z: player.z });
     addFervor(w, DODGE_FERVOR);
+    honourDodge(w);
     return;
   }
   if (player.invulnLeft > 0 || w.invulnerable) return;
@@ -62,6 +64,7 @@ function fall(w: World): void {
   state.phase = 'dead';
   state.player.hp = 0;
   state.player.invulnLeft = 0;
+  state.still.left = 0;
   setAction(state.player, 'dead');
   emit(w, { type: 'playerDeath' });
 }

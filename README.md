@@ -27,7 +27,7 @@ For the browser check and the models, `bash scripts/setup.sh` also installs Chro
 | Action | Keyboard and mouse | Touch |
 |---|---|---|
 | Move | W A S D or arrow keys | Drag on the left side |
-| Dash through attacks | Space or Shift | Dash |
+| Dash through attacks; at the last moment it slows every enemy | Space or Shift | Dash |
 | Throw and recall blades | E, K or right mouse button | Volley |
 | Blade wheel, once fervor is high | R or L | Wheel |
 | Change target | Q | |

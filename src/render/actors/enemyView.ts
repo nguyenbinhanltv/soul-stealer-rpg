@@ -2,7 +2,7 @@
 import { Color, MathUtils, type AnimationClip, type Object3D, type Vector3 } from 'three';
 import { ELITE, ENEMIES } from '../../game/config';
 import type { AttackId, EnemyAnim, EnemyKind, EnemyState } from '../../game/types';
-import type { RenderContext } from '../contracts';
+import type { FrameInfo, RenderContext } from '../contracts';
 import { SOUL_COLOR } from '../palette';
 import { Body, Shape } from './body';
 import { withoutRestTracks } from './clips';
@@ -142,8 +142,9 @@ export class EnemyView {
   }
 
   /** `ember` is the colour its glow has while it lives. */
-  show(enemy: EnemyState, dt: number, alpha: number, time: number, ember: Color): void {
+  show(enemy: EnemyState, frame: FrameInfo, ember: Color): void {
     const { model, motion } = this;
+    const { foeAlpha: alpha, foeDt: dt } = frame;
     const x = MathUtils.lerp(enemy.px, enemy.x, alpha);
     const y = MathUtils.lerp(enemy.py, enemy.y, alpha);
     const z = MathUtils.lerp(enemy.pz, enemy.z, alpha);
@@ -158,8 +159,9 @@ export class EnemyView {
     this.animate(enemy, progress);
     motion.update(dt);
 
-    this.glow(enemy, progress, dt, time, ember);
-    this.flash(enemy, dt);
+    this.glow(enemy, progress, dt, frame.time, ember);
+    // Blows fall at the pace of the ronin, whatever the enemies' own.
+    this.flash(enemy, frame.simDt);
     this.burn(enemy, progress);
   }
 

@@ -35,7 +35,7 @@ Hồn Kiếm is split into layers that only depend downwards. Each can be worked
 5. `PostPipeline` renders the HDR scene, the bloom chain and the final grade.
 6. About 12 times a second, a snapshot goes to the HUD store.
 
-Views interpolate positions between `px/py/pz` and `x/y/z` by `frame.alpha`, so motion stays smooth on displays faster than 60 Hz.
+Views interpolate positions between `px/py/pz` and `x/y/z` by `frame.alpha`, so motion stays smooth on displays faster than 60 Hz. Enemies, warnings, bolts and shockwaves are drawn with `frame.foeAlpha` instead: in still water they take one step in four ticks, and the picture has to spread that step over all four.
 
 ## Look
 

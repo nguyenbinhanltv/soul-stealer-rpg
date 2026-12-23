@@ -84,6 +84,8 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'dash' };
     case 'dodge':
       return { sound: 'dodge' };
+    case 'still':
+      return { sound: 'still' };
     case 'playerHit':
       return { sound: 'hurt' };
     case 'playerDeath':

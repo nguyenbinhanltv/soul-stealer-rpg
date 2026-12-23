@@ -113,7 +113,8 @@ export class Environment {
     this.blend = 0;
   }
 
-  update(dt: number): void {
+  /** `pace` is how fast wind, water and whatever falls move: less than 1 in still water. */
+  update(dt: number, pace = 1): void {
     if (this.blend < 1) {
       this.blend = Math.min(1, this.blend + (dt / TRANSITION) * (this.queued ? 3 : 1));
       const t = this.blend * this.blend * (3 - 2 * this.blend);
@@ -125,7 +126,7 @@ export class Environment {
       }
     }
     const u = this.uniforms;
-    u.uTime.value += dt;
+    u.uTime.value += dt * pace;
     u.uSnow.value = this.palette.snow;
     const t = u.uTime.value;
     const gust = 0.5 + 0.5 * Math.sin(t * 0.37) * Math.sin(t * 0.83 + 1.7);

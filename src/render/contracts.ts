@@ -19,6 +19,13 @@ export interface FrameInfo {
   time: number;
   /** Where this frame falls between the previous tick (0) and the current one (1). */
   alpha: number;
+  /**
+   * The same for the enemies, their warnings, bolts and shockwaves, whose steps
+   * are longer in still water, and the seconds they have lived through since the
+   * last frame. Smooth between ticks, unlike `simDt`.
+   */
+  foeAlpha: number;
+  foeDt: number;
 }
 
 export type QualityLevel = 'low' | 'medium' | 'high';

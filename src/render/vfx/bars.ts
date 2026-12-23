@@ -111,9 +111,9 @@ export function createBars(kit: Kit): SceneSystem {
         bar.opacity += (want - bar.opacity) * (1 - Math.exp(-(want > bar.opacity ? 30 : 14) * dt));
         if (bar.opacity < 0.01) continue;
         let i = batch.next();
-        data[i++] = enemy.px + (enemy.x - enemy.px) * frame.alpha;
-        data[i++] = enemy.py + (enemy.y - enemy.py) * frame.alpha + enemy.height + 0.3;
-        data[i++] = enemy.pz + (enemy.z - enemy.pz) * frame.alpha;
+        data[i++] = enemy.px + (enemy.x - enemy.px) * frame.foeAlpha;
+        data[i++] = enemy.py + (enemy.y - enemy.py) * frame.foeAlpha + enemy.height + 0.3;
+        data[i++] = enemy.pz + (enemy.z - enemy.pz) * frame.foeAlpha;
         data[i++] = 0.3 + enemy.radius * 0.42;
         data[i++] = health;
         data[i++] = bar.was;

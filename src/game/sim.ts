@@ -12,12 +12,13 @@ import { freeOrbs, updateOrbs } from './orbs';
 import { restInPeace, updatePlayer } from './player';
 import { drainFervor, refreshMultipliers } from './progression';
 import { Rng } from './rng';
+import { flow } from './still';
 import type { BladeArchetype, BladeTier, GameEvent, PlayerInput, RunOptions, Sim } from './types';
 import { setAction } from './vitals';
 import { beginVigil, keepVigil, updateBlades } from './volley';
 import { changeBiome, startWave, updateWaves } from './waves';
 import { weighFervor } from './wheel';
-import { createPlayer, createWorld, emit, findEnemy, type World } from './world';
+import { createPlayer, createStill, createWorld, emit, findEnemy, type World } from './world';
 
 type BladeSet = readonly (readonly [BladeArchetype, BladeTier])[];
 
@@ -39,8 +40,8 @@ const FLASH_TIME = 0.18;
 
 // --- One tick -------------------------------------------------------------------
 
-/** Remembers where everything was, and lets clocks and fading marks run on. */
-function beginTick(w: World): void {
+/** Remembers where everything was, and lets clocks and fading marks run on. The enemies follow if they take a step, too. */
+function beginTick(w: World, foesMove: boolean): void {
   const { state } = w;
   const { player } = state;
   state.tick++;
@@ -53,17 +54,26 @@ function beginTick(w: World): void {
     blade.phaseTime += TICK;
     blade.evolveLeft = countDown(blade.evolveLeft);
   }
+  for (const enemy of state.enemies) enemy.flash = Math.max(0, enemy.flash - TICK / FLASH_TIME);
+  for (const orb of state.orbs) {
+    orb.px = orb.x;
+    orb.py = orb.y;
+    orb.pz = orb.z;
+  }
+  state.wheel.px = state.wheel.x;
+  state.wheel.pz = state.wheel.z;
+  state.wheel.pangle = state.wheel.angle;
+  if (foesMove) beginStep(w);
+}
+
+/** The same for the enemies and all they have set in motion. */
+function beginStep(w: World): void {
+  const { state } = w;
   for (const enemy of state.enemies) {
     enemy.px = enemy.x;
     enemy.py = enemy.y;
     enemy.pz = enemy.z;
     enemy.animTime += TICK;
-    enemy.flash = Math.max(0, enemy.flash - TICK / FLASH_TIME);
-  }
-  for (const orb of state.orbs) {
-    orb.px = orb.x;
-    orb.py = orb.y;
-    orb.pz = orb.z;
   }
   for (const bolt of state.projectiles) {
     bolt.px = bolt.x;
@@ -71,19 +81,20 @@ function beginTick(w: World): void {
     bolt.pz = bolt.z;
   }
   for (const ring of state.shockwaves) ring.pradius = ring.radius;
-  state.wheel.px = state.wheel.x;
-  state.wheel.pz = state.wheel.z;
-  state.wheel.pangle = state.wheel.angle;
   advanceWarnings(w);
+}
+
+function moveFoes(w: World): void {
+  updateEnemies(w);
+  updateHazards(w);
 }
 
 const hasFallen = (w: World) => w.state.phase === 'dead';
 
-function play(w: World, input: PlayerInput): void {
+function play(w: World, input: PlayerInput, foesMove: boolean): void {
   w.state.stats.time += TICK;
   updatePlayer(w, input);
-  updateEnemies(w);
-  updateHazards(w);
+  if (foesMove) moveFoes(w);
   if (hasFallen(w)) {
     beginVigil(w);
     return;
@@ -99,18 +110,18 @@ function play(w: World, input: PlayerInput): void {
 }
 
 /** After the fall the pond goes on living without its ronin. */
-function mourn(w: World): void {
+function mourn(w: World, foesMove: boolean): void {
   restInPeace(w);
-  updateEnemies(w);
-  updateHazards(w);
+  if (foesMove) moveFoes(w);
   keepVigil(w);
   freeOrbs(w);
 }
 
 function step(w: World, input: PlayerInput): void {
-  beginTick(w);
-  if (hasFallen(w)) mourn(w);
-  else if (w.state.phase === 'playing') play(w, input);
+  const foesMove = flow(w);
+  beginTick(w, foesMove);
+  if (hasFallen(w)) mourn(w, foesMove);
+  else if (w.state.phase === 'playing') play(w, input, foesMove);
   else updateBlades(w);
 }
 
@@ -129,6 +140,7 @@ function clearField(w: World): void {
   state.volley.phase = 'ready';
   state.volley.cooldownLeft = 0;
   state.wheel.presence = 0;
+  Object.assign(state.still, createStill());
   w.volley.manualLock = false;
   w.arsenal.mergeLeft = 0;
   director.groups = [];

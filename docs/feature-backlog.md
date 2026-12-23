@@ -4,6 +4,14 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-23: Tĩnh Thủy, still water
+
+- A dash that begins at most 0.18 s before the blow it avoids stills the pond for 1.7 seconds, at most once every six. Enemies, their warnings, bolts and shockwaves drop to a quarter of their pace; the ronin and his blades do not. The dash is ready again at once, and every slash of the katana is a critical one.
+- The season loses its colour, and only danger and souls keep theirs. A ring of bent light runs through the picture, drops and petals hang in the air, and the music sinks under water. The first one in a run is explained by a note.
+- The enemies still move in whole ticks, only fewer of them, so none of their rules changed. Views draw them with `foeAlpha` and `foeDt` (`src/render/contracts.ts`).
+- Rules in `src/game/still.ts`, numbers in `STILL` (`src/game/config.ts`), picture in `src/render/stillness.ts` and `post.ts`, tests in `tests/still.test.ts`.
+- Balance over 120 bot runs: zones 1, 2 and 3 are won in 99, 92 and 68 % (before: 99, 89 and 61 %). The bot does not aim for it and still gets about ten in a run.
+
 ### 2026-12-23: an art for the warden of each season
 
 - Once his lantern burns red, right after the roar and then every fifteen seconds, the warden drives his sword into the pond and calls on his season. Three figures appear one after the other, and each strikes a moment later:
@@ -26,7 +34,6 @@ What was added after the first release, newest first, and what may come next.
 ## Ideas
 
 - Elite enemies with traits of their own
-- A perfect dodge that slows time for a moment
 - A choice of one blessing out of three between waves
 - A richer devouring effect when many souls arrive at once
 - A passage from one season to the next instead of a plain fade

@@ -16,7 +16,7 @@ export interface HudBlade {
 export interface HudBanner {
   /** Changes with every new banner, so it can key an animation. */
   id: number;
-  kind: 'wave' | 'boss' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel';
+  kind: 'wave' | 'boss' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still';
   title: string;
   sub: string;
 }

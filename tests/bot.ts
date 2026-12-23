@@ -3,7 +3,7 @@
  * threats late, misses some of them, keeps moving, and uses its blades. The
  * tests use it to check the rules on thousands of ticks and to judge balance.
  */
-import { ARENA, LANTERNS, MAX_BLADES, PLAYER, SLASH, TICK } from '../src/game/config';
+import { ARENA, LANTERNS, MAX_BLADES, PLAYER, SLASH, STILL, TICK } from '../src/game/config';
 import { Rng } from '../src/game/rng';
 import { createSim } from '../src/game/sim';
 import type { BiomeId, EnemyState, GameEvent, PlayerInput, Sim, SimState, TelegraphState } from '../src/game/types';
@@ -267,7 +267,7 @@ const SCAN_EVERY = 6;
  * must be true, so that a number gone bad breaks it.
  */
 export function findViolation(state: SimState): string | null {
-  const { player, blades, soul, wave, rank, volley, wheel } = state;
+  const { player, blades, soul, wave, rank, volley, wheel, still } = state;
   if (state.tick % SCAN_EVERY === 0 && !Number.isFinite(totalOf(state))) return `a number is not finite: ${JSON.stringify(state)}`;
   if (!within(player.x, player.z, ARENA.radius)) return 'the ronin left the arena';
   if (!between(player.hp, 0, player.maxHp)) return `health is ${player.hp} of ${player.maxHp}`;
@@ -283,6 +283,8 @@ export function findViolation(state: SimState): string | null {
   if (!between(wheel.presence, 0, 1) || (volley.phase === 'wheel' && wheel.presence === 0)) return `the wheel is ${wheel.presence} there in phase ${volley.phase}`;
   if (volley.phase === 'wheel' && !within(wheel.x - player.x, wheel.z - player.z, 3)) return 'the wheel has lost the ronin';
   if (volley.phase !== 'wheel' && volley.phase !== 'flying' && blades.some((blade) => blade.phase === 'wheel')) return `a blade still turns in phase ${volley.phase}`;
+  if (!between(still.left, 0, STILL.lasts) || !between(still.since, 0, still.span - 1)) return `the pond is still for ${still.left} s, step ${still.since} of ${still.span}`;
+  if (state.phase !== 'playing' && still.left > 0) return `the pond is still while the run is ${state.phase}`;
   for (let i = 0; i < blades.length; i++) {
     const { x, y, z, dx, dy, dz, slot, phase } = blades[i];
     if (slot !== i) return `blade ${i} is in slot ${slot}`;

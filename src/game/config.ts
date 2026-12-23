@@ -125,6 +125,21 @@ export const WHEEL = {
   stagger: 0.05,
 } as const;
 
+/** Tĩnh Thủy: a dodge at the last moment stills the pond, and with it every enemy. */
+export const STILL = {
+  name: 'Tĩnh Thủy',
+  meaning: 'Still water',
+  /** The dash must have begun at most this many seconds before the blow. */
+  window: 0.18,
+  /** How long it lasts, and the part at its end in which the pond wakes up. */
+  lasts: 1.7,
+  waking: 0.3,
+  /** Seconds from one to the next. */
+  rest: 6,
+  /** Enemies take one step in this many ticks. */
+  span: 4,
+} as const;
+
 export const SOUL = {
   /** Souls needed for the first blade; grows with each one gained. */
   baseNeed: 6,

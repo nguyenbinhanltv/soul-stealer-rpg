@@ -1,7 +1,7 @@
 /** Owns the renderer, the simulation, every visual system and the frame loop. */
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
-import { BIOME_NAMES, BIOME_ORDER, BLADES, RANKS, TICK, WHEEL } from '../game/config';
+import { BIOME_NAMES, BIOME_ORDER, BLADES, RANKS, STILL, TICK, WHEEL } from '../game/config';
 import { createSim } from '../game/sim';
 import type { BiomeId, GameEvent, PlayerInput, Sim } from '../game/types';
 import { createActorSystems } from '../render/actors';
@@ -11,6 +11,7 @@ import type { FrameInfo, PlayerAnchors, QualityLevel, RenderContext, SceneSystem
 import { Environment } from '../render/environment';
 import { PostPipeline } from '../render/post';
 import { defaultQuality, QUALITY, ResolutionGovernor } from '../render/quality';
+import { Stillness } from '../render/stillness';
 import { createVfxSystems } from '../render/vfx';
 import { createWorldSystems } from '../render/world';
 import { roman } from '../ui/format';
@@ -63,8 +64,11 @@ export class GameApp implements GameCommands {
   private accumulator = 0;
   private hitstop = 0;
   private hitstopRest = 0;
-  /** The wheel is explained the first time fervor allows it in a run; after that the prompt over the fan is enough. */
-  private wheelTold = false;
+  /** What has been explained in this run. Once is enough. */
+  private readonly told = new Set<HudBanner['kind']>();
+  private readonly stillness = new Stillness();
+  /** The moment in the lives of the enemies that the last frame showed. */
+  private foeNow = 0;
   /** Real seconds of slow motion left. */
   private slowLeft = 0;
   private paused = false;
@@ -206,7 +210,7 @@ export class GameApp implements GameCommands {
     this.sim.startRun({ seed: Math.floor(Math.random() * 2 ** 31), biome: this.sim.state.biome });
     this.paused = false;
     this.hitstop = 0;
-    this.wheelTold = false;
+    this.told.clear();
     this.slowLeft = 0;
     this.input.release();
     this.input.enabled = true;
@@ -308,7 +312,13 @@ export class GameApp implements GameCommands {
       if (steps === MAX_STEPS) this.accumulator = 0;
     }
     const { state } = this.sim;
-    const frame: FrameInfo = { dt, simDt: steps * TICK, time: this.time, alpha: Math.min(1, this.accumulator / TICK) };
+    const { still } = state;
+    const simDt = steps * TICK;
+    const alpha = Math.min(1, this.accumulator / TICK);
+    const foeAlpha = (still.since + alpha) / still.span;
+    const foeNow = still.clock - (1 - foeAlpha) * TICK;
+    const frame: FrameInfo = { dt, simDt, time: this.time, alpha, foeAlpha, foeDt: Math.max(0, foeNow - this.foeNow) };
+    this.foeNow = foeNow;
 
     for (const event of this.sim.drainEvents()) {
       this.react(event);
@@ -317,9 +327,11 @@ export class GameApp implements GameCommands {
     }
     this.sound.setPaused(this.paused);
     this.sound.update(state);
-    this.env.update(dt);
+    this.stillness.update(dt, simDt, state);
+    this.env.update(dt, this.stillness.pace);
     for (const system of this.systems) system.update(frame, state);
     this.rig.update(frame, state, this.anchors);
+    this.stillness.show(this.post.feedback, this.camera, this.rig.shakeScale);
 
     const { feedback } = this.post;
     feedback.hurt = Math.max(0, feedback.hurt - dt * 1.8);
@@ -353,9 +365,12 @@ export class GameApp implements GameCommands {
         this.freeze(0.06);
         break;
       case 'wheelReady':
-        if (this.wheelTold) break;
-        this.wheelTold = true;
-        this.announce('wheel', WHEEL.name, 'Fervor can turn the blades into a wheel');
+        this.explain('wheel', WHEEL.name, 'Fervor can turn the blades into a wheel');
+        break;
+      case 'still':
+        this.stillness.begin(event.x, event.z);
+        this.freeze(0.1);
+        this.explain('still', STILL.name, 'A dodge at the last moment stills the pond');
         break;
       case 'wheelForm':
         rig.shake(0.25);
@@ -435,6 +450,13 @@ export class GameApp implements GameCommands {
 
   private announce(kind: HudBanner['kind'], title: string, sub: string): void {
     this.hud.set({ banner: { id: ++this.bannerId, kind, title, sub } });
+  }
+
+  /** Announces something that needs saying only once in a run. */
+  private explain(kind: HudBanner['kind'], title: string, sub: string): void {
+    if (this.told.has(kind)) return;
+    this.told.add(kind);
+    this.announce(kind, title, sub);
   }
 
   private saveBest(): void {

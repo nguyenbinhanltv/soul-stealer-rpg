@@ -12,6 +12,7 @@ import type {
   ProjectileState,
   ShockwaveState,
   SimState,
+  StillState,
   TelegraphState,
 } from './types';
 
@@ -221,6 +222,8 @@ export function createPlayer(facing = 0): Player {
   };
 }
 
+export const createStill = (): StillState => ({ left: 0, restLeft: 0, span: 1, since: 0, clock: 0 });
+
 export function createWorld(): World {
   return {
     state: {
@@ -239,6 +242,7 @@ export function createWorld(): World {
       soul: { gauge: 0, need: SOUL.baseNeed, fervor: 0, devoured: 0 },
       volley: { phase: 'ready', cooldownLeft: 0, cooldown: VOLLEY.cooldown },
       wheel: { ready: false, presence: 0, x: 0, z: 0, px: 0, pz: 0, angle: 0, pangle: 0 },
+      still: createStill(),
       lockId: 0,
       wave: { zone: 1, index: 1, total: WAVES_PER_ZONE, remaining: 0, phase: 'intermission', timer: 0 },
       rank: { index: 0, points: 0, floor: RANKS[0].points, next: RANKS[1].points },

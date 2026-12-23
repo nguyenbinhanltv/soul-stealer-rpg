@@ -1,4 +1,4 @@
-/** Bodies moving through water and air: enemies rising, the ronin's dash, a close dodge, a wound. */
+/** Bodies moving through water and air: enemies rising, the ronin's dash, a close dodge, still water, a wound. */
 import { Color } from 'three';
 import { ENEMIES, PLAYER } from '../../game/config';
 import type { GameEvent } from '../../game/types';
@@ -18,6 +18,9 @@ const BITS: SparkRecipe = { kind: 'spark', life: [0.16, 0.34], size: [0.05, 0.1]
 const SMOKE: SparkRecipe = { kind: 'wisp', life: [1.2, 2.2], size: [0.3, 0.5], speed: [0.2, 0.8], spread: 0.9, lift: [0.5, 1.3], scatter: 0.3, drag: 1, gravity: -0.5, glow: 0.9, cover: 0.3 };
 const BLOTS: SparkRecipe = { kind: 'blot', life: [0.4, 0.8], size: [0.04, 0.09], speed: [1.5, 5], spread: 0.9, lift: [1, 3], scatter: 0.2, drag: 1, gravity: 12, glow: 1, cover: 0.9 };
 const WOUND: ShardRecipe = { life: [0.28, 0.55], size: [0.03, 0.07], stretch: [3.5, 7], speed: [4, 11], spread: 0.7, lift: [0.5, 3], scatter: 0.12, gravity: 9, tumble: false, glow: 1.7 };
+
+/** Drops that rose from the pond and stay in the air. */
+const HANGING: SparkRecipe = { kind: 'drop', life: [0.9, 1.7], size: [0.035, 0.08], speed: [0.2, 1.4], spread: 1, lift: [1.6, 6.5], scatter: 3.4, drag: 4.5, gravity: 0.15, glow: 1.25, cover: 0.5 };
 
 const MIST_COLOR = new Color('#cfdbe4');
 /** Seconds after the sim's spawn event at which most of the body breaks the surface. */
@@ -89,6 +92,21 @@ export function createMotions(kit: Kit): SceneSystem {
     ring.power = 1.1;
   };
 
+  /** The pond goes still: a swell runs out from him, and the drops it throws up do not come down again. */
+  const still = (e: Event<'still'>) => {
+    for (const [i, reach] of [5.5, 11].entries()) {
+      const ring = marks.add('ring', clock.now, 0.9 + i * 0.5, e.x, e.z, reach);
+      ring.from = 0.5;
+      ring.line = 0.34 - i * 0.12;
+      ring.tint.copy(COLORS.soul);
+      ring.power = 0.95 - i * 0.3;
+      ring.cover = 0.25;
+    }
+    crown(e.x, e.z, 1.5, 0.9, 0.55, 0, 0.9);
+    sparks.burst(HANGING, 46, e.x, 0.05, e.z, 0, 1, 0, COLORS.slash);
+    env.flash(e.x, 1.4, e.z, COLORS.soul, 2, 0.7, 9);
+  };
+
   const wounded = (e: Event<'playerHit'>) => {
     const { chest } = anchors;
     shards.burst(WOUND, 18, chest.x, chest.y, chest.z, e.dirX, 0.15, e.dirZ, COLORS.hostile);
@@ -125,6 +143,8 @@ export function createMotions(kit: Kit): SceneSystem {
           return dash(event);
         case 'dodge':
           return dodge();
+        case 'still':
+          return still(event);
         case 'playerHit':
           return wounded(event);
         case 'playerDeath':

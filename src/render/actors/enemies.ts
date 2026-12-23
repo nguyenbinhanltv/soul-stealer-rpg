@@ -3,7 +3,6 @@ import { Color, Vector3 } from 'three';
 import type { AttackId, EnemyKind, EnemyState } from '../../game/types';
 import type { RenderContext, SceneSystem } from '../contracts';
 import { HOSTILE_COLOR } from '../palette';
-import { DrawnClock } from './clock';
 import { EnemyView, Species } from './enemyView';
 
 /** The most of each kind the waves can put on the field at once. */
@@ -31,7 +30,6 @@ export function createEnemies(ctx: RenderContext): SceneSystem {
   const idle = {} as Record<EnemyKind, EnemyView[]>;
   const active: EnemyView[] = [];
   const views = new Map<number, EnemyView>();
-  const clock = new DrawnClock();
   const lantern = new Color();
   const at = new Vector3();
   let stamp = 0;
@@ -94,13 +92,12 @@ export function createEnemies(ctx: RenderContext): SceneSystem {
     update(frame, sim) {
       // The first frame drew every body behind the loading screen; from the second on only those in use are in the scene.
       if (frames++ === 1) for (const kind of KINDS) for (const { model } of idle[kind]) scene.remove(model);
-      const dt = clock.advance(frame);
       collect(sim.enemies);
       rage += ((sim.boss?.phase === 2 ? 1 : 0) - rage) * (1 - Math.exp(-3 * frame.simDt));
       lantern.copy(AMBER).lerp(env.palette.lantern, 0.22).lerp(RAGE, rage * 0.97);
       for (const enemy of sim.enemies) {
         const view = views.get(enemy.id) ?? take(enemy);
-        view.show(enemy, dt, frame.alpha, frame.time, enemy.kind === 'warden' ? lantern : HOSTILE_COLOR);
+        view.show(enemy, frame, enemy.kind === 'warden' ? lantern : HOSTILE_COLOR);
       }
     },
     dispose() {

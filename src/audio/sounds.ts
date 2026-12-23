@@ -104,6 +104,11 @@ export const SOUNDS = {
     build: () => make(0.9, (o) => ring(o, { gain: 1, attack: 0.004, decay: 0.24, pitch: ROOT * 6, partials: BELL }), (o) => air(o, { seed: 32, gain: 0.25, attack: 0.02, decay: 0.12, from: 6000, to: 3000, sweep: 0.3, focus: 2 })),
     gain: 0.2, rest: 0.2, vary: 0, echo: 0.5, vital: true,
   },
+  /** The pond holds its breath: everything sinks, and one bell stays. */
+  still: {
+    build: () => make(2, (o) => tone(o, { gain: 0.8, attack: 0.004, decay: 0.42, from: ROOT * 0.75, to: ROOT / 4, glide: 0.16 }), (o) => air(o, { seed: 36, gain: 0.55, attack: 0.03, decay: 0.3, from: 4800, via: 1100, to: 240, sweep: 0.7, focus: 1.5 }), (o) => ring(o, { at: 0.03, gain: 0.5, attack: 0.02, decay: 0.6, pitch: ROOT * 3, partials: BELL })),
+    gain: 0.4, rest: 0.5, vary: 0, echo: 0.55, vital: true,
+  },
   hurt: {
     build: () => make(0.55, (o) => tone(o, { gain: 1, attack: 0.002, decay: 0.11, from: 230, to: 62, glide: 0.04, grit: 0.8 }), (o) => air(o, { seed: 33, gain: 0.8, attack: 0.001, decay: 0.05, from: 1900, to: 300, sweep: 0.14, focus: 0.7 }), (o) => tone(o, { gain: 0.3, attack: 0.002, decay: 0.08, from: 330, to: 247, glide: 0.05, grit: 0.5 })),
     gain: 0.56, rest: 0.15, vary: 0.04, echo: 0.12, vital: true,

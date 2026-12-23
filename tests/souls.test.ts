@@ -95,6 +95,8 @@ describe('soul orbs', () => {
       while (field.state.stats.kills === before) live(1 / 60);
       live(0.4);
     }
+    // Whoever is still up could free another soul at the very end.
+    field.state.enemies.length = 0;
     live(3);
     expect(field.state.orbs).toHaveLength(0);
     expect(released).toBeGreaterThan(200);

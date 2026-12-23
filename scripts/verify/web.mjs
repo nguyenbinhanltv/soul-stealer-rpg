@@ -261,6 +261,38 @@ try {
   check('fervor forms the blade wheel, and it breaks into a volley', cut > 0, `${cut} damage while it turned`);
   await until((state) => state.volley.phase === 'ready');
 
+  // --- A dash at the last moment stills the pond -----------------------------------------
+  // A brute, whom the katana does not interrupt, and who lives long enough to strike.
+  const brute = await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const id = sim.debug.spawn('brute', sim.state.player.x + 0.4, sim.state.player.z - 2);
+    Object.assign(sim.state.enemies.find((e) => e.id === id), { hp: 1e5, maxHp: 1e5 });
+    return id;
+  });
+  await freezeWhen(
+    ({ player, telegraphs, still }, _, id) =>
+      still.restLeft === 0 &&
+      player.dashCooldownLeft === 0 &&
+      telegraphs.some((t) => t.ownerId === id && t.duration - t.time < 0.045 && Math.hypot(t.x - player.x, t.z - player.z) < t.radius - 1),
+    brute,
+  );
+  await page.keyboard.press('Space');
+  await thaw();
+  await until((state) => state.still.left > 0, undefined, 3_000);
+  await freezeWhen((state) => state.still.left < 1.45);
+  await shoot('still-water');
+  const clocks = () => page.evaluate(() => [window.__HON_KIEM__.sim.state.still.clock, window.__HON_KIEM__.sim.state.time]);
+  const [foes, all] = await clocks();
+  await thaw();
+  await until((state) => state.still.left < 0.4);
+  const [foesLater, allLater] = await clocks();
+  const pace = (foesLater - foes) / (allLater - all);
+  await page.evaluate((id) => {
+    const enemy = window.__HON_KIEM__.sim.state.enemies.find((e) => e.id === id);
+    if (enemy) enemy.hp = 1;
+  }, brute);
+  check('a dodge at the last moment stills the pond', pace > 0.15 && pace < 0.35, `enemies at ${Math.round(pace * 100)}% of their pace`);
+
   // --- Souls -------------------------------------------------------------------------
   const devoured = await page.evaluate(() => window.__HON_KIEM__.sim.state.soul.devoured);
   await until((state, _, before) => state.soul.devoured > before + 2, devoured, 40_000);

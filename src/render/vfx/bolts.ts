@@ -133,9 +133,9 @@ export function createBolts(kit: Kit): SceneSystem {
       const { projectiles } = sim;
       const { data } = batch;
       for (const bolt of projectiles) {
-        const x = bolt.px + (bolt.x - bolt.px) * frame.alpha;
-        const y = bolt.py + (bolt.y - bolt.py) * frame.alpha;
-        const z = bolt.pz + (bolt.z - bolt.pz) * frame.alpha;
+        const x = bolt.px + (bolt.x - bolt.px) * frame.foeAlpha;
+        const y = bolt.py + (bolt.y - bolt.py) * frame.foeAlpha;
+        const z = bolt.pz + (bolt.z - bolt.pz) * frame.foeAlpha;
         const grown = smooth(0, 0.14, bolt.age);
         let i = batch.next();
         data[i++] = x;

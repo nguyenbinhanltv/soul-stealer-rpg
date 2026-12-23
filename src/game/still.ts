@@ -1,0 +1,40 @@
+/**
+ * Tĩnh Thủy, still water: a dash out from under a blow at the last moment, and
+ * the pond holds its breath. Everything hostile then takes one step where it
+ * used to take several, while the ronin and his blades go on as before.
+ *
+ * Those steps are whole ticks as ever, only further apart, so no rule about
+ * enemies has to know about it.
+ */
+import { PLAYER, STILL, TICK } from './config';
+import { countDown, EPSILON } from './math';
+import { emit, type World } from './world';
+
+/** Ticks per step while the pond wakes up again. */
+const WAKING_SPAN = 2;
+
+export const isStill = (w: World) => w.state.still.left > 0;
+
+/** A dash has just carried him through an attack. If it began late enough, the water goes still. */
+export function honourDodge(w: World): void {
+  const { player, still } = w.state;
+  const early = player.dodgeLeft < PLAYER.dashInvuln - STILL.window - EPSILON;
+  if (early || still.restLeft > 0) return;
+  still.left = STILL.lasts;
+  still.restLeft = STILL.rest;
+  player.dashCooldownLeft = 0;
+  emit(w, { type: 'still', x: player.x, z: player.z, duration: STILL.lasts });
+}
+
+/** Runs once per tick. Returns whether the enemies, and all they have set in motion, take a step on it. */
+export function flow(w: World): boolean {
+  const { still } = w.state;
+  still.left = countDown(still.left);
+  still.restLeft = countDown(still.restLeft);
+  still.since++;
+  if (still.since < still.span) return false;
+  still.since = 0;
+  still.span = still.left > STILL.waking ? STILL.span : still.left > 0 ? WAKING_SPAN : 1;
+  still.clock += TICK;
+  return true;
+}

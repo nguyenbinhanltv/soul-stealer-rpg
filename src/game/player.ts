@@ -6,6 +6,7 @@ import { isHeavy } from './enemies';
 import { isAlive, isAloft, isHittable } from './enemies/common';
 import { approach, clamp, countDown, EPSILON, length, lerp, share, smoothstep, turnBetween, turnTowards } from './math';
 import { refreshMultipliers } from './progression';
+import { isStill } from './still';
 import type { PlayerInput } from './types';
 import { setAction } from './vitals';
 import { emit, findEnemy, type Enemy, type Player, type World } from './world';
@@ -167,7 +168,8 @@ function landSlash(w: World): void {
     // Wide bodies count as soon as the arc touches their side.
     const slack = distance > enemy.radius ? Math.asin(enemy.radius / distance) : Math.PI;
     if (Math.abs(turnBetween(player.slashFacing, Math.atan2(dirX, dirZ))) > SLASH.halfAngle + slack) continue;
-    const crit = w.rng.chance(SLASH.critChance);
+    // In still water he sees every opening.
+    const crit = w.rng.chance(SLASH.critChance) || isStill(w);
     const damage = SLASH.damage * SLASH.comboMul[player.combo] * player.damageMul * (crit ? SLASH.critMul : 1);
     strikeEnemy(w, enemy, { damage, dirX, dirZ, push: SLASH_PUSH[player.combo], stagger: 0, poise: 0, crit, source: 'katana' });
   }

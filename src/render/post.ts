@@ -7,6 +7,7 @@ import {
   NoBlending,
   ShaderMaterial,
   Vector2,
+  Vector4,
   WebGLRenderTarget,
   type Camera,
   type Scene,
@@ -74,6 +75,8 @@ uniform float uTime;
 uniform float uHurt;
 uniform float uDrain;
 uniform float uFade;
+uniform float uStill;
+uniform vec4 uRing; // centre, radius in screen heights, strength
 uniform vec3 uShadowTint;
 uniform vec3 uHighlightTint;
 uniform float uExposure;
@@ -89,21 +92,38 @@ vec3 toneMap(vec3 c) {
   return mix(filmic(c), c / peak * filmic(vec3(peak)).r, 0.5);
 }
 
+/** The season loses its colour, red maples and all; only what burns red or shines like souls keeps it. */
+vec3 hush(vec3 c) {
+  float peak = max(max(c.r, c.g), max(c.b, 1e-3));
+  float danger = smoothstep(0.5, 0.74, (c.r - max(c.g, c.b)) / peak) * smoothstep(0.4, 0.75, peak);
+  float soul = smoothstep(0.34, 0.62, (min(c.g, c.b) - c.r) / peak) * smoothstep(0.25, 0.6, peak);
+  vec3 ink = dot(c, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.7, 0.9, 1.1);
+  return mix(c, ink, 0.8 * (1.0 - max(danger, soul)));
+}
+
 float grain(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + uTime * 3.1) * 43758.5453); }
 
 void main() {
-  vec3 c = texture2D(tScene, vUv).rgb;
+  // A ring of water runs through the picture and bends what lies behind it.
+  vec2 away = (vUv - uRing.xy) * vec2(uTexel.y / uTexel.x, 1.0);
+  float far = max(length(away), 1e-4);
+  float swell = (far - uRing.z) / 0.055;
+  float crest = exp(-swell * swell) * uRing.w;
+  vec2 at = vUv + away / far * vec2(uTexel.x / uTexel.y, 1.0) * swell * crest * 0.03;
+  vec3 c = texture2D(tScene, at).rgb;
   // Light unsharp mask on the capped range only, so glows do not ring.
-  vec3 n = min(texture2D(tScene, vUv + vec2(uTexel.x, 0.0)).rgb, 1.0) + min(texture2D(tScene, vUv - vec2(uTexel.x, 0.0)).rgb, 1.0)
-         + min(texture2D(tScene, vUv + vec2(0.0, uTexel.y)).rgb, 1.0) + min(texture2D(tScene, vUv - vec2(0.0, uTexel.y)).rgb, 1.0);
+  vec3 n = min(texture2D(tScene, at + vec2(uTexel.x, 0.0)).rgb, 1.0) + min(texture2D(tScene, at - vec2(uTexel.x, 0.0)).rgb, 1.0)
+         + min(texture2D(tScene, at + vec2(0.0, uTexel.y)).rgb, 1.0) + min(texture2D(tScene, at - vec2(0.0, uTexel.y)).rgb, 1.0);
   c = max(c + (min(c, 1.0) - n * 0.25) * 0.22, 0.0);
   #ifdef BLOOM
-  c += texture2D(tBloom, vUv).rgb * uBloom;
+  c += texture2D(tBloom, at).rgb * uBloom;
   #endif
 
   vec2 q = vUv - 0.5;
   float edge = dot(q, q);
+  c = mix(c, hush(c) * (1.0 - 0.5 * smoothstep(0.03, 0.42, edge)), uStill);
   c *= 1.0 - smoothstep(0.12, 0.62, edge) * 0.62;
+  c += vec3(0.16, 0.42, 0.5) * crest * 0.35;
   c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), uDrain);
   c += vec3(0.55, 0.03, 0.01) * smoothstep(0.08, 0.5, edge) * uHurt;
 
@@ -120,9 +140,18 @@ void main() {
 }
 `;
 
+/** Screen feedback, set by the app: 0..1 each. */
+export interface Feedback {
+  hurt: number;
+  drain: number;
+  fade: number;
+  still: number;
+  /** A ring of bent light: its centre on the screen, its radius in screen heights, its strength. */
+  readonly ring: Vector4;
+}
+
 export class PostPipeline {
-  /** Screen feedback, set by the app: 0..1 each. */
-  readonly feedback = { hurt: 0, drain: 0, fade: 0 };
+  readonly feedback: Feedback = { hurt: 0, drain: 0, fade: 0, still: 0, ring: new Vector4() };
 
   private sceneTarget: WebGLRenderTarget;
   private readonly mips: WebGLRenderTarget[] = [];
@@ -162,6 +191,8 @@ export class PostPipeline {
       uHurt: { value: 0 },
       uDrain: { value: 0 },
       uFade: { value: 0 },
+      uStill: { value: 0 },
+      uRing: { value: this.feedback.ring },
       uShadowTint: { value: new Color() },
       uHighlightTint: { value: new Color(1, 1, 1) },
       uExposure: { value: 1 },
@@ -221,6 +252,7 @@ export class PostPipeline {
     u.uHurt.value = this.feedback.hurt;
     u.uDrain.value = this.feedback.drain;
     u.uFade.value = this.feedback.fade;
+    u.uStill.value = this.feedback.still;
     u.uShadowTint.value.copy(palette.shadowTint);
     u.uHighlightTint.value.copy(palette.highlightTint);
     u.uExposure.value = palette.exposure;

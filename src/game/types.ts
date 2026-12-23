@@ -277,6 +277,23 @@ export interface WheelState {
   pangle: number;
 }
 
+/**
+ * Still water. Enemies, their warnings, bolts and shockwaves take a step only
+ * every `span` ticks, so views draw them on a clock of their own: see
+ * `FrameInfo.foeAlpha`.
+ */
+export interface StillState {
+  /** Seconds left; 0 while time runs as usual. */
+  left: number;
+  /** Seconds until a dodge can bring it about again. */
+  restLeft: number;
+  /** Ticks from the latest step of the enemies to their next one, and how many of them have passed. */
+  span: number;
+  since: number;
+  /** Seconds the enemies have lived through. */
+  clock: number;
+}
+
 export interface RunStats {
   time: number;
   kills: number;
@@ -309,6 +326,7 @@ export interface SimState {
   soul: SoulState;
   volley: VolleyState;
   wheel: WheelState;
+  still: StillState;
   /** Enemy the blades are locked on, or 0. */
   lockId: number;
   wave: WaveState;
@@ -344,6 +362,8 @@ export type GameEvent =
   | { type: 'wheelRelease'; x: number; z: number; count: number }
   | { type: 'dash'; x: number; z: number; dirX: number; dirZ: number; duration: number }
   | { type: 'dodge'; x: number; z: number }
+  /** That dodge came at the last moment, and the pond goes still. */
+  | { type: 'still'; x: number; z: number; duration: number }
   | { type: 'playerHit'; damage: number; dirX: number; dirZ: number }
   | { type: 'playerHeal'; amount: number }
   | { type: 'playerDeath' }

@@ -90,8 +90,8 @@ export function createLockOn(kit: Kit): SceneSystem {
       let enemy = null;
       for (const e of sim.enemies) if (e.id === sim.lockId) enemy = e;
       if (enemy) {
-        const ex = enemy.px + (enemy.x - enemy.px) * frame.alpha;
-        const ez = enemy.pz + (enemy.z - enemy.pz) * frame.alpha;
+        const ex = enemy.px + (enemy.x - enemy.px) * frame.foeAlpha;
+        const ez = enemy.pz + (enemy.z - enemy.pz) * frame.foeAlpha;
         const want = enemy.radius * 1.3 + 0.32;
         if (target !== enemy.id) {
           arriving = 1;
