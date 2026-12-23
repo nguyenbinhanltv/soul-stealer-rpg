@@ -13,7 +13,7 @@
 export type BiomeId = 'spring' | 'autumn' | 'winter';
 export type BladeArchetype = 'slash' | 'pierce' | 'crush';
 export type BladeTier = 1 | 2 | 3 | 4 | 5;
-export type EnemyKind = 'husk' | 'wisp' | 'brute' | 'warden';
+export type EnemyKind = 'husk' | 'wisp' | 'kasa' | 'brute' | 'warden';
 
 /** One tick of player intent. Move axes are world-space and at most length 1. */
 export interface PlayerInput {
@@ -139,7 +139,7 @@ export type EnemyAnim =
   | 'death';
 
 /** Which attack a windup/attack/recover belongs to. */
-export type AttackId = 'claw' | 'bolt' | 'slam' | 'cleave' | 'leap' | 'barrage' | 'summon' | 'art' | 'roar';
+export type AttackId = 'claw' | 'bolt' | 'rush' | 'slam' | 'cleave' | 'leap' | 'barrage' | 'summon' | 'art' | 'roar';
 
 export interface EnemyState {
   id: number;
@@ -463,6 +463,8 @@ export type GameEvent =
   /** An attack is coming; it is released after `duration` seconds unless something interrupts it. */
   | { type: 'enemyWindup'; enemyId: number; attack: AttackId; x: number; z: number; duration: number }
   | { type: 'enemyAttack'; enemyId: number; attack: AttackId; x: number; z: number }
+  /** An umbrella has run into a stone lantern, there, along this unit vector. */
+  | { type: 'crash'; enemyId: number; x: number; z: number; dirX: number; dirZ: number }
   | { type: 'shoot'; x: number; y: number; z: number; kind: ProjectileState['kind'] }
   | { type: 'projectileEnd'; x: number; y: number; z: number; kind: ProjectileState['kind'] }
   | { type: 'groundImpact'; x: number; z: number; radius: number; hostile: boolean }

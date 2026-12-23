@@ -1,7 +1,7 @@
 /** Owns the renderer, the simulation, every visual system and the frame loop. */
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSING_ORDER, BLESSINGS, CRESCENT, OFFER, RANKS, SHADE, STILL, TICK, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSING_ORDER, BLESSINGS, CRESCENT, OFFER, RANKS, RUSH, SHADE, STILL, TICK, VOLATILE, WHEEL } from '../game/config';
 import { createSim } from '../game/sim';
 import type { BiomeId, EliteTrait, GameEvent, LotusState, OfferState, PlayerInput, Sim } from '../game/types';
 import { createActorSystems } from '../render/actors';
@@ -402,6 +402,10 @@ export class GameApp implements GameCommands {
         break;
       case 'enemySpawn':
         if (event.trait) this.explain('elite', ...ELITES[event.trait]);
+        else if (event.kind === 'kasa') this.explain('elite', RUSH.name, 'Lure it into a stone lantern, and it reels');
+        break;
+      case 'crash':
+        rig.shake(0.24);
         break;
       case 'wardBreak':
         rig.shake(0.2);

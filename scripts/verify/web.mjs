@@ -367,6 +367,28 @@ async function playPowers(game) {
   await thaw();
   await until((state) => state.cores.length === 0);
   check('elites shield others, slip away and leave a core that bursts', true);
+
+  // --- An umbrella takes aim, he steps behind a lantern, and it runs into the stone --------------
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const { state, debug } = sim;
+    debug.gotoWave(1);
+    state.enemies.length = 0;
+    Object.assign(state.player, { x: 0.8, z: -10.4, autoSlash: false });
+    const id = debug.spawn('kasa', -1.4, -4.6);
+    Object.assign(state.enemies.find((e) => e.id === id), { anim: 'idle', animDuration: 0, cooldown: 0, speed: 0 });
+  });
+  await freezeWhen((state) => state.enemies.some((e) => e.attack === 'rush' && e.anim === 'windup' && e.animTime > 0.2), undefined, 5_000);
+  await page.evaluate(() => Object.assign(window.__HON_KIEM__.sim.state.player, { x: -4.25, z: -9.45 }));
+  await thaw();
+  await freezeWhen((state) => state.enemies.some((e) => e.attack === 'rush' && e.anim === 'attack' && e.animTime > 0.1));
+  await shoot('umbrella-rush');
+  await thaw();
+  await freezeWhen((state) => state.enemies.some((e) => e.kind === 'kasa' && e.anim === 'recover' && e.animTime > 0.1), undefined, 5_000);
+  const reeling = await page.evaluate(() => window.__HON_KIEM__.sim.state.enemies.find((e) => e.kind === 'kasa').animDuration);
+  await shoot('umbrella-crash');
+  await thaw();
+  check('an umbrella lured into a stone lantern is left reeling', reeling > 2, `for ${reeling.toFixed(1)} s`);
 }
 
 /** The warden, from his first blow to his fall, and the season that passes after it. */

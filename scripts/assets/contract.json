@@ -44,6 +44,14 @@
     "bones": ["root", "socket_core"],
     "clips": { "spawn": 0.9, "idle": 2.0, "move": 1.6, "bolt_windup": 0.8, "bolt": 0.3, "hurt": 0.25, "stagger": 0.6, "death": 0.7 }
   },
+  "kasa": {
+    "maxTriangles": 6000,
+    "maxDrawCalls": 6,
+    "height": [1.6, 2.1],
+    "nodes": ["kasa_body"],
+    "bones": ["root", "socket_core"],
+    "clips": { "spawn": 0.9, "idle": 2.0, "move": 0.62, "rush_windup": 0.9, "rush": 0.6, "recover": 1.2, "hurt": 0.25, "stagger": 0.6, "death": 0.7 }
+  },
   "brute": {
     "maxTriangles": 9000,
     "maxDrawCalls": 3,

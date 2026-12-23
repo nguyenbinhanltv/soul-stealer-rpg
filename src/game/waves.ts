@@ -13,18 +13,19 @@ import { emit, findEnemy, type PendingSpawn, type Recruit, type World } from './
 interface WavePlan {
   husk: number;
   wisp: number;
+  kasa: number;
   brute: number;
   elites: number;
 }
 
 /** The first zone. Every zone after it adds GROWTH to each wave, up to a limit. */
 const PLANS: readonly WavePlan[] = [
-  { husk: 32, wisp: 0, brute: 0, elites: 0 },
-  { husk: 33, wisp: 6, brute: 0, elites: 0 },
-  { husk: 33, wisp: 7, brute: 2, elites: 1 },
-  { husk: 36, wisp: 8, brute: 3, elites: 2 },
+  { husk: 32, wisp: 0, kasa: 0, brute: 0, elites: 0 },
+  { husk: 33, wisp: 6, kasa: 0, brute: 0, elites: 0 },
+  { husk: 32, wisp: 6, kasa: 3, brute: 2, elites: 1 },
+  { husk: 33, wisp: 7, kasa: 5, brute: 3, elites: 2 },
 ];
-const GROWTH: WavePlan = { husk: 2, wisp: 1, brute: 0.7, elites: 0.8 };
+const GROWTH: WavePlan = { husk: 2, wisp: 1, kasa: 1, brute: 0.7, elites: 0.8 };
 const MAX_GROWTH = 5;
 
 /** Dealt out in turn, so that the elites of the first zone show one trait each. */
@@ -55,12 +56,13 @@ const at = (zone: number, plan: WavePlan, kind: keyof WavePlan) =>
 
 /**
  * Everyone who rises in a wave, group by group. Groups grow as the wave goes on;
- * husks fill all of them, while wisps and brutes come with the later ones.
+ * husks fill all of them, while the others come with the later ones.
  */
 export function composeWave(zone: number, index: number, rng: Rng): Recruit[][] {
   const plan = PLANS[index - 1];
   const others: EnemyKind[] = [];
   for (let i = 0; i < at(zone, plan, 'brute'); i++) others.push('brute');
+  for (let i = 0; i < at(zone, plan, 'kasa'); i++) others.push('kasa');
   for (let i = 0; i < at(zone, plan, 'wisp'); i++) others.push('wisp');
   const total = at(zone, plan, 'husk') + others.length;
   const groups: Recruit[][] = sizesOf(total).map((size) => Array.from({ length: size }, () => ({ kind: 'husk', trait: null })));

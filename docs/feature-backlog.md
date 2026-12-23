@@ -4,6 +4,15 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-23: a paper umbrella that charges
+
+- A fourth lesser enemy, *Tán Quỷ*, built in Blender (`scripts/blender/models/kasa.py`): an old rain umbrella with one eye, a tongue and a single leg. It hops about out of reach, shuts tight, bursts open and skims over the water as a spinning blade, along a painted strip that vanishes under it.
+- A light blow does not stop the rush, a heavy one does. Afterwards it reels, takes a third more damage and does not flinch out of it.
+- It never sets out against a stone lantern of its own accord, but whoever steps behind one while it takes aim sees it crash and reel twice as long.
+- It joins in the third wave. From the third zone on it comes straight back once. At most two rush at the same time.
+- Damage to the ronin now grows by 1.45 a zone instead of 1.4, which keeps the bots' share of zones won about where it was.
+- Fixed on the way: a shade could go up in smoke in the middle of its own attack and leave the warning behind.
+
 ### 2026-12-23: a season that passes over the pond
 
 - When the warden has fallen and his zone is announced as conquered, the season he held goes: a ring of wind breaks out where he fell and runs over the pond to the last tree. Behind it everything belongs to the next season, ahead of it still to the old one. Snow, ice, the colour of the water, lotus pads and reeds all follow it from place to place, and the crowns of the trees are torn off and grow again.

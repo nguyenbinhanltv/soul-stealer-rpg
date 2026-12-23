@@ -13,6 +13,7 @@ import { emit, nextId, type Enemy, type World } from '../world';
 export const CLIPS: Record<EnemyKind, { spawn: number; hurt: number; death: number }> = {
   husk: { spawn: 0.9, hurt: 0.25, death: 0.7 },
   wisp: { spawn: 0.9, hurt: 0.25, death: 0.7 },
+  kasa: { spawn: 0.9, hurt: 0.25, death: 0.7 },
   brute: { spawn: 1.1, hurt: 0.3, death: 1 },
   warden: { spawn: 2, hurt: 0.3, death: 2.4 },
 };
@@ -39,8 +40,8 @@ export function isHittable(enemy: Enemy): boolean {
   return enemy.y < OUT_OF_REACH && !(enemy.attack === 'roar' && enemy.anim === 'attack');
 }
 
-/** Mid-leap, or nothing but smoke: nobody on the ground touches it, and its path is its own. */
-export const isAloft = (enemy: Enemy) => enemy.anim === 'slip' || (enemy.anim === 'attack' && enemy.attack === 'leap');
+/** Mid-leap, mid-rush, or nothing but smoke: nobody shoulders it aside, and its path is its own. */
+export const isAloft = (enemy: Enemy) => enemy.anim === 'slip' || (enemy.anim === 'attack' && (enemy.attack === 'leap' || enemy.attack === 'rush'));
 
 export const animDone = (enemy: Enemy) => enemy.animDuration > 0 && enemy.animTime >= enemy.animDuration - EPSILON;
 
@@ -88,6 +89,7 @@ export function spawnEnemy(w: World, kind: EnemyKind, x: number, z: number, trai
     warning: null,
     struck: false,
     spared: 0,
+    way: 0,
     circle: w.rng.sign(),
     circleLeft: w.rng.range(1.5, 3.5),
     sway: w.rng.range(0, TAU),

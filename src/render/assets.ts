@@ -4,7 +4,7 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { Anchor, AssetLibrary, AssetName } from './contracts';
 
-const NAMES: readonly AssetName[] = ['ronin', 'blades', 'husk', 'wisp', 'brute', 'warden', 'diorama', 'props', 'trees'];
+const NAMES: readonly AssetName[] = ['ronin', 'blades', 'husk', 'wisp', 'kasa', 'brute', 'warden', 'diorama', 'props', 'trees'];
 
 /** Seconds without a single byte before loading gives up. */
 const STALL = 30;

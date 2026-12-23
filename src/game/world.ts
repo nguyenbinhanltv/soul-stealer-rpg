@@ -98,6 +98,8 @@ export interface Enemy extends EnemyState {
   struck: boolean;
   /** Seconds until the blade wheel may cut it again. */
   spared: number;
+  /** Metres left of the rush of an umbrella. */
+  way: number;
   /** Which way it circles the ronin, and for how much longer. */
   circle: 1 | -1;
   circleLeft: number;

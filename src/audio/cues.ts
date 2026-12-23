@@ -28,11 +28,12 @@ export function pitchOf(biome: BiomeId, step: number): number {
 }
 
 /** Heavy attacks are heard coming. The light ones are frequent and quick, and only seen. */
-const WARNINGS: Partial<Record<AttackId, SoundName>> = { slam: 'warn', cleave: 'warn', leap: 'warn', barrage: 'warn', summon: 'chimes', art: 'warn' };
+const WARNINGS: Partial<Record<AttackId, SoundName>> = { rush: 'warn', slam: 'warn', cleave: 'warn', leap: 'warn', barrage: 'warn', summon: 'chimes', art: 'warn' };
 /** Seconds the warning takes to swell. A quicker attack sounds higher and more urgent. */
 const SWELL = 0.55;
 
 const STRIKES: Partial<Record<AttackId, Omit<Cue, 'x'>>> = {
+  rush: { sound: 'whirl', rate: 0.75, gain: 1.5 },
   cleave: { sound: 'heavySlash', rate: 0.6, gain: 1.6 },
   leap: { sound: 'heavySlash', rate: 0.75, gain: 1.3 },
   roar: { sound: 'roar' },
@@ -114,6 +115,8 @@ export function cueFor(event: GameEvent): Cue | null {
       const strike = STRIKES[event.attack];
       return strike ? { ...strike, x: event.x } : null;
     }
+    case 'crash':
+      return { sound: 'boom', rate: 1.45, gain: 0.8, x: event.x };
     case 'shoot':
       return { sound: 'bolt', x: event.x };
     case 'groundImpact':

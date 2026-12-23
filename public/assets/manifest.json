@@ -300,6 +300,80 @@
         "stagger": 0.6
       }
     },
+    "kasa": {
+      "file": "kasa.glb",
+      "bytes": 525280,
+      "sha256": "c944f5267d006f34ed6cc58b0ad343163f0416e342861bb5e00e9252d21b8091",
+      "triangles": 4499,
+      "vertices": 4310,
+      "drawCalls": 6,
+      "bounds": {
+        "min": [
+          -0.513,
+          -0.004,
+          -0.54
+        ],
+        "max": [
+          0.514,
+          1.85,
+          0.633
+        ]
+      },
+      "materials": [
+        "M_Cloth",
+        "M_Glow",
+        "M_Skin",
+        "M_Stone",
+        "M_Straw",
+        "M_Wood"
+      ],
+      "nodes": [
+        "kasa_body",
+        "kasa_rig"
+      ],
+      "bones": [
+        "body",
+        "eye",
+        "foot",
+        "lid",
+        "lid_low",
+        "pupil",
+        "rag_0",
+        "rag_1",
+        "rag_2",
+        "rag_3",
+        "rib_0",
+        "rib_1",
+        "rib_2",
+        "rib_3",
+        "rib_4",
+        "rib_5",
+        "rib_6",
+        "rib_7",
+        "rib_8",
+        "rib_9",
+        "root",
+        "shin",
+        "socket_core",
+        "spin",
+        "stand",
+        "thigh",
+        "tongue_a",
+        "tongue_b",
+        "tongue_c"
+      ],
+      "clips": {
+        "death": 0.7,
+        "hurt": 0.25,
+        "idle": 2,
+        "move": 0.617,
+        "recover": 1.2,
+        "rush": 0.6,
+        "rush_windup": 0.9,
+        "spawn": 0.9,
+        "stagger": 0.6
+      }
+    },
     "props": {
       "file": "props.glb",
       "bytes": 231364,

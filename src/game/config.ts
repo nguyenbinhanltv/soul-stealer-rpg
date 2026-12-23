@@ -241,9 +241,16 @@ export interface EnemySpec {
 export const ENEMIES: Record<EnemyKind, EnemySpec> = {
   husk: { name: 'Drowned Husk', hp: 66, speed: 3.9, radius: 0.45, height: 1.6, damage: 10, souls: 1, points: 10 },
   wisp: { name: 'Lantern Wisp', hp: 50, speed: 2.4, radius: 0.4, height: 1.9, damage: 9, souls: 2, points: 15 },
+  kasa: { name: 'Paper Umbrella', hp: 105, speed: 3.3, radius: 0.5, height: 1.8, damage: 20, souls: 2, points: 20 },
   brute: { name: 'Stone Brute', hp: 330, speed: 2.1, radius: 0.85, height: 2.5, damage: 22, souls: 5, points: 45 },
   warden: { name: 'Lantern Warden', hp: 14000, speed: 2.6, radius: 1.35, height: 4.2, damage: 18, souls: 24, points: 500 },
 };
+
+/**
+ * What an umbrella does: a rush along a strip this long and wide. Afterwards it reels for a while, wide open,
+ * and for longer when a stone lantern stopped it.
+ */
+export const RUSH = { name: 'Tán Quỷ', length: 8.5, width: 1.5, speed: 13, reel: 1.3, crash: 2.6 } as const;
 
 /** Elites are sturdier copies of the smaller enemies. `size` scales their radius and height. */
 export const ELITE = { size: 1.2, hp: 2.4, damage: 1.35, speed: 1.12, souls: 3, points: 3 } as const;
@@ -256,7 +263,7 @@ export const VOLATILE = { name: 'Bạo Hồn', radius: 3.2, fuse: 1.3, harm: 20,
 export const SHADE = { name: 'Ảnh Hồn', nearest: 2.4, farthest: 14, behind: 1.6, duration: 1, restMin: 4.5, restMax: 7 } as const;
 
 /** Enemy health and damage are multiplied by these for every zone after the first. */
-export const ZONE_GROWTH = { hp: 2.7, damage: 1.4 } as const;
+export const ZONE_GROWTH = { hp: 2.7, damage: 1.45 } as const;
 
 /** By this zone every blade and rank is at its best, so from here on health grows by `hp` instead. */
 export const LATE_ZONES = { from: 5, hp: 1.25 } as const;

@@ -17,6 +17,7 @@ const RIMS: Rims = { default: 0.85, M_Stone: 0.7, M_Steel: 0.55, M_Glow: 0 };
 const WINDUPS: Record<AttackId, string> = {
   claw: 'claw_windup',
   bolt: 'bolt_windup',
+  rush: 'rush_windup',
   slam: 'slam_windup',
   cleave: 'cleave_windup',
   leap: 'leap_windup',
@@ -26,7 +27,7 @@ const WINDUPS: Record<AttackId, string> = {
   roar: 'roar_windup',
 };
 
-/** Seconds in which each state takes over from whatever was on screen. Recovering takes as long as it lasts. */
+/** Seconds in which each state takes over from whatever was on screen. Falling back into standing takes as long as the recovery lasts. */
 const FADE: Record<EnemyAnim, number> = {
   spawn: 0,
   idle: 0.2,
@@ -54,6 +55,7 @@ interface Character {
 const CHARACTERS: Record<EnemyKind, Character> = {
   husk: { glow: 2.4, alarm: 7, heat: 1.2, flash: 0.3, burnsFrom: 0.2 },
   wisp: { glow: 2.2, alarm: 6, heat: 1, flash: 0.3, burnsFrom: 0.15 },
+  kasa: { glow: 1.9, alarm: 5, heat: 1.1, flash: 0.28, burnsFrom: 0.3 },
   brute: { glow: 2.2, alarm: 6.5, heat: 0.9, flash: 0.2, burnsFrom: 0.35 },
   warden: { glow: 2.6, alarm: 6.5, heat: 0.5, flash: 0.1, burnsFrom: 0.5 },
 };
@@ -184,15 +186,14 @@ export class EnemyView {
     const { motion } = this;
     const { anim, attack } = enemy;
     let clip: string = anim;
-    if (anim === 'recover') clip = 'idle';
-    else if (anim === 'windup' && attack) clip = WINDUPS[attack];
+    if (anim === 'windup' && attack) clip = WINDUPS[attack];
     else if (anim === 'attack' && attack) clip = attack;
     if (enemy.encore && attack === 'cleave') clip = clip.replace('cleave', 'cleave_back');
-    // The warden shrugs off light hits and roars without warning: no clips for those.
+    // Most have nothing to recover from; the warden shrugs off light hits and roars without warning.
     if (!motion.has(clip)) clip = 'idle';
 
     const loops = clip === 'idle' || clip === 'move';
-    if (clip !== this.clip || (!loops && enemy.animTime < this.animTime)) motion.play(clip, anim === 'recover' ? enemy.animDuration * 0.9 : FADE[anim]);
+    if (clip !== this.clip || (!loops && enemy.animTime < this.animTime)) motion.play(clip, anim === 'recover' && loops ? enemy.animDuration * 0.9 : FADE[anim]);
     this.clip = clip;
     this.animTime = enemy.animTime;
     const duration = motion.duration(clip);

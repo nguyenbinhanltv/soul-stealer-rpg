@@ -43,8 +43,9 @@ function breakWard(w: World, aegis: Enemy): void {
 
 // --- Shade --------------------------------------------------------------------------
 
+/** Only between attacks: one that has begun is carried through. */
 export function maySlip(w: World, enemy: Enemy): boolean {
-  if (enemy.trait !== 'shade' || enemy.slipRest > 0) return false;
+  if (enemy.trait !== 'shade' || enemy.slipRest > 0 || (enemy.anim !== 'idle' && enemy.anim !== 'move')) return false;
   const distance = distanceToPlayer(w, enemy);
   return distance >= SHADE.nearest && distance <= SHADE.farthest;
 }

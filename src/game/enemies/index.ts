@@ -8,6 +8,7 @@ import { findEnemy, type Enemy, type World } from '../world';
 import { updateBrute } from './brute';
 import { animDone, halt, isAlive, isAloft, setAnim, showGait, spawnEnemy, walk } from './common';
 import { updateHusk } from './husk';
+import { updateKasa } from './kasa';
 import { maySlip, slip, slipOut, updateTraits } from './traits';
 import { crown, tickMind, updateWarden } from './warden';
 import { hover, updateWisp } from './wisp';
@@ -30,6 +31,7 @@ export function raise(w: World, kind: EnemyKind, x: number, z: number, trait: El
 function act(w: World, enemy: Enemy): void {
   if (enemy.kind === 'husk') updateHusk(w, enemy);
   else if (enemy.kind === 'wisp') updateWisp(w, enemy);
+  else if (enemy.kind === 'kasa') updateKasa(w, enemy);
   else if (enemy.kind === 'brute') updateBrute(w, enemy);
   else if (enemy.mind) updateWarden(w, enemy, enemy.mind);
 }

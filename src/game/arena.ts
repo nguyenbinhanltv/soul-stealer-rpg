@@ -75,6 +75,25 @@ export function bendRoundLanterns(way: { x: number; z: number }, x: number, z: n
   }
 }
 
+/** How far a body of this size gets along a unit direction, up to `reach`, and whether a lantern is what stops it. */
+export function freeRun(x: number, z: number, dirX: number, dirZ: number, radius: number, reach: number): { distance: number; stone: boolean } {
+  let distance = Math.min(reach, Math.max(0, distanceToRim(x, z, dirX, dirZ, ARENA.radius - radius)));
+  let stone = false;
+  for (const lantern of LANTERNS) {
+    const dx = lantern.x - x;
+    const dz = lantern.z - z;
+    const ahead = dx * dirX + dz * dirZ;
+    const aside = dx * dirZ - dz * dirX;
+    const room = lantern.radius + radius;
+    if (ahead <= 0 || Math.abs(aside) >= room) continue;
+    const touch = Math.max(0, ahead - Math.sqrt(room * room - aside * aside));
+    if (touch > distance) continue;
+    distance = touch;
+    stone = true;
+  }
+  return { distance, stone };
+}
+
 /** Distance along a unit direction until a point leaves a circle around the origin; negative when already outside. */
 export function distanceToRim(x: number, z: number, dirX: number, dirZ: number, radius: number): number {
   const along = x * dirX + z * dirZ;
