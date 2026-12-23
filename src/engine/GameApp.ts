@@ -1,9 +1,12 @@
 /** Owns the renderer, the simulation, every visual system and the frame loop. */
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSING_ORDER, BLESSINGS, CRESCENT, OFFER, RANKS, RUSH, SHADE, STILL, TICK, VOLATILE, WHEEL } from '../game/config';
+import type { RunResult, Span } from '../../server/protocol';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSING_ORDER, BLESSINGS, CRESCENT, OFFER, RUSH, SHADE, STILL, TEMPER, TICK, VOLATILE, WHEEL } from '../game/config';
+import { lastingPower } from '../game/progression';
 import { createSim } from '../game/sim';
 import type { BiomeId, EliteTrait, GameEvent, LotusState, OfferState, PlayerInput, Sim } from '../game/types';
+import { Ladder } from '../net/ladder';
 import { createActorSystems } from '../render/actors';
 import { LoadedAssets } from '../render/assets';
 import { CameraRig } from '../render/camera';
@@ -14,13 +17,13 @@ import { defaultQuality, QUALITY, ResolutionGovernor } from '../render/quality';
 import { Stillness } from '../render/stillness';
 import { createVfxSystems } from '../render/vfx';
 import { createWorldSystems } from '../render/world';
-import { roman } from '../ui/format';
+import { rankAt, roman } from '../ui/format';
 import type { GameCommands, HudBanner, HudStore, Screen } from '../ui/store';
 import { InputController } from './input';
+import { readRecord, surpasses, writeRecord, type RunRecord } from './record';
 
 const MAX_STEPS = 5;
 const HUD_INTERVAL = 1 / 12;
-const BEST_KEY = 'hon-kiem.best';
 /** Seconds for which the camera stands back when a zone ends and its season goes. */
 const BEHOLD = 2.4;
 /** Metres above the water at which the label of a lotus ends, just over its sign. */
@@ -32,14 +35,6 @@ const ELITES: Record<EliteTrait, readonly [string, string]> = {
   shade: [SHADE.name, 'It turns to smoke and comes out behind you'],
 };
 const IDLE: PlayerInput = { moveX: 0, moveZ: 0, slash: false, dash: false, volley: false, wheel: false, cycleTarget: false, toggleAuto: false };
-
-function readBest(): number {
-  try {
-    return Number(localStorage.getItem(BEST_KEY)) || 0;
-  } catch {
-    return 0; // storage can be blocked; the best score is only a nicety
-  }
-}
 
 export class GameApp implements GameCommands {
   readonly sim: Sim = createSim();
@@ -53,6 +48,7 @@ export class GameApp implements GameCommands {
   private readonly post: PostPipeline;
   private readonly governor = new ResolutionGovernor();
   readonly sound = new Soundscape();
+  private readonly ladder: Ladder;
   private readonly abort = new AbortController();
   private readonly anchors: PlayerAnchors = {
     root: new Vector3(),
@@ -76,6 +72,8 @@ export class GameApp implements GameCommands {
   private hitstopRest = 0;
   /** What has been explained in this run. Once is enough. */
   private readonly told = new Set<string>();
+  /** The record this run has to beat. */
+  private toBeat: RunRecord | null = null;
   private readonly stillness = new Stillness();
   /** The moment in the lives of the enemies that the last frame showed. */
   private foeNow = 0;
@@ -168,7 +166,8 @@ export class GameApp implements GameCommands {
     const applyMotion = () => (this.rig.shakeScale = motion.matches ? 0.15 : 1);
     applyMotion();
     motion.addEventListener('change', applyMotion, options);
-    this.hud.set({ screen: 'loading', progress: 0, error: null, best: readBest(), quality, sound: this.sound.level });
+    this.hud.set({ screen: 'loading', progress: 0, error: null, best: readRecord(), quality, sound: this.sound.level });
+    this.ladder = new Ladder(this.hud);
     if (new URLSearchParams(location.search).has('automation')) {
       Object.assign(window, { __HON_KIEM__: { app: this, sim: this.sim, hud: this.hud } });
     }
@@ -221,7 +220,9 @@ export class GameApp implements GameCommands {
 
   start(): void {
     if (!this.ctx || this.lost) return;
-    this.saveBest();
+    this.endRun();
+    this.toBeat = this.hud.get().best;
+    this.ladder.begin();
     this.sim.startRun({ seed: Math.floor(Math.random() * 2 ** 31), biome: this.sim.state.biome });
     this.paused = false;
     this.hitstop = 0;
@@ -229,7 +230,7 @@ export class GameApp implements GameCommands {
     this.slowLeft = 0;
     this.input.release();
     this.input.enabled = true;
-    this.hud.set({ screen: 'playing', banner: null });
+    this.hud.set({ screen: 'playing', banner: null, ladderOpen: false });
   }
 
   pause(): void {
@@ -251,12 +252,12 @@ export class GameApp implements GameCommands {
 
   toTitle(): void {
     if (this.lost) return;
-    this.saveBest();
+    this.endRun();
     this.paused = false;
     this.input.release();
     this.input.enabled = false;
     this.sim.toTitle();
-    this.hud.set({ screen: 'title', banner: null });
+    this.hud.set({ screen: 'title', banner: null, ladderOpen: false });
   }
 
   setBiome(biome: BiomeId): void {
@@ -288,6 +289,19 @@ export class GameApp implements GameCommands {
 
   toggleAuto(): void {
     this.input.press('toggleAuto');
+  }
+
+  sign(name: string): void {
+    void this.ladder.sign(name);
+  }
+
+  openLadder(span: Span): void {
+    this.hud.set({ ladderOpen: true });
+    void this.ladder.load(span);
+  }
+
+  closeLadder(): void {
+    this.hud.set({ ladderOpen: false });
   }
 
   toggleDebug(): void {
@@ -450,11 +464,14 @@ export class GameApp implements GameCommands {
         this.freeze(0.25);
         this.slowLeft = 1.1;
         this.input.enabled = false;
-        this.saveBest();
+        this.endRun();
         this.hud.set({ screen: 'dead', banner: null });
         break;
       case 'waveStart':
-        if (!event.boss) this.announce('wave', `Wave ${event.index}`, `Zone ${roman(event.zone)} · ${BIOME_NAMES[this.sim.state.biome].meaning}`);
+        if (!event.boss) this.announce('wave', `Wave ${event.number}`, this.toBeat && event.number === this.toBeat.wave + 1 ? 'Farther than ever before' : BIOME_NAMES[this.sim.state.biome].meaning);
+        break;
+      case 'waveClear':
+        this.explain('temper', TEMPER.name, 'Every wave you survive makes you stronger');
         break;
       case 'bossSpawn':
         rig.shake(0.6);
@@ -470,7 +487,7 @@ export class GameApp implements GameCommands {
         this.slowLeft = 1.3;
         break;
       case 'zoneClear':
-        this.announce('zone', `Zone ${roman(event.zone)} conquered`, `${BIOME_NAMES[event.nextBiome].meaning} awaits`);
+        this.announce('zone', `Wave ${event.number} conquered`, `${BIOME_NAMES[event.nextBiome].meaning} awaits`);
         this.saveBest();
         break;
       case 'offer':
@@ -482,9 +499,11 @@ export class GameApp implements GameCommands {
         this.announce('blessing', event.level > 1 ? `${name} ${roman(event.level)}` : name, event.level > 1 ? again : first);
         break;
       }
-      case 'rankUp':
-        this.announce('rank', RANKS[event.index].name, RANKS[event.index].meaning);
+      case 'rankUp': {
+        const { name, meaning } = rankAt(event.index);
+        this.announce('rank', name, meaning);
         break;
+      }
       case 'bladeGained':
         this.announce('blade', BLADES[event.archetype].name, `${BLADES[event.archetype].meaning} joins the fan`);
         break;
@@ -523,15 +542,24 @@ export class GameApp implements GameCommands {
     this.announce(kind, title, sub);
   }
 
+  /** What the run has come to so far. Points and kills are whole numbers. */
+  private get result(): RunResult {
+    const { wave, rank, stats } = this.sim.state;
+    return { wave: wave.number, points: rank.points, kills: stats.kills, time: Math.round(stats.time * 10) / 10 };
+  }
+
   private saveBest(): void {
-    const { points } = this.sim.state.rank;
-    if (points <= this.hud.get().best) return;
-    try {
-      localStorage.setItem(BEST_KEY, String(points));
-    } catch {
-      // Storage can be blocked; keep the score for this visit only.
-    }
-    this.hud.set({ best: points });
+    const { result } = this;
+    if (this.sim.state.phase === 'title' || !surpasses(result, this.hud.get().best)) return;
+    writeRecord(result);
+    this.hud.set({ best: result });
+  }
+
+  /** He has fallen or given up. Either way the run counts as far as it went. */
+  private endRun(): void {
+    if (this.sim.state.phase === 'title') return;
+    this.saveBest();
+    this.ladder.finish(this.result);
   }
 
   private publish(dt: number): void {
@@ -565,9 +593,7 @@ export class GameApp implements GameCommands {
       volley: volley.phase,
       volleyReady: volley.phase === 'cooldown' && volley.cooldown > 0 ? 1 - volley.cooldownLeft / volley.cooldown : 1,
       blades: sameBlades ? current.blades : blades.map(({ id, archetype, tier, phase }) => ({ id, archetype, tier, phase })),
-      zone: wave.zone,
-      wave: wave.index,
-      waveTotal: wave.total,
+      wave: wave.number,
       wavePhase: wave.phase,
       remaining: wave.remaining,
       offer: sameOffer ? current.offer : (offer?.lotuses.map(({ blessing, level }) => ({ blessing, level })) ?? null),
@@ -577,11 +603,10 @@ export class GameApp implements GameCommands {
       rankPoints: rank.points,
       rankFloor: rank.floor,
       rankNext: rank.next,
+      power: lastingPower(rank),
       boss: boss && { name: boss.name, epithet: boss.epithet, hp: boss.hp / boss.maxHp, phase: boss.phase, art: drawing ? boss.art : null },
       biome,
-      devoured: soul.devoured,
       kills: stats.kills,
-      merges: stats.merges,
       bossKills: stats.bossKills,
       time: stats.time,
     });
@@ -624,6 +649,7 @@ export class GameApp implements GameCommands {
     this.abort.abort();
     this.resize.disconnect();
     this.input.dispose();
+    this.ladder.dispose();
     this.sound.dispose();
     for (const system of this.systems.reverse()) system.dispose();
     this.systems = [];

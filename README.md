@@ -2,11 +2,11 @@
 
 A 3D action RPG for the browser. A lone ronin fights on a lantern pond with a fan of spirit blades that devour the souls of the fallen.
 
-It is a static site: Vite, Three.js, React and TypeScript, with models built by Blender scripts. There is no server code and no database.
+The game is a static site: Vite, Three.js, React and TypeScript, with models built by Blender scripts. Beside it runs a small leaderboard server, `server/`, with nothing but Node and one SQLite file. Without it the game plays the same and only the board stays closed.
 
 ## Requirements
 
-- Node.js 20.19+, or 22.12 and newer
+- Node.js 20.19+, or 22.12 and newer. The leaderboard and its tests need 22.13
 - pnpm 9 (`corepack enable pnpm`, or `npm install --global pnpm@9`)
 - A browser with WebGL 2 and hardware acceleration
 - Only to rebuild the models: Blender 5.2
@@ -18,7 +18,7 @@ pnpm install
 pnpm dev
 ```
 
-Open the address it prints. The models are already in the repository, so Blender is not needed to play or to change the code.
+Open the address it prints. The models are already in the repository, so Blender is not needed to play or to change the code. The leaderboard works here too, with a file of its own: `.data/board.sqlite`.
 
 For the browser check and the models, `bash scripts/setup.sh` also installs Chromium and, on Apple silicon Macs, Blender. On other systems it stops if Blender is missing: install that yourself and set `BLENDER_BIN`, or leave it out and run `pnpm exec playwright install chromium`.
 
@@ -64,6 +64,8 @@ Commit the GLB files together with the manifest. The game requests each model wi
 | `src/render` | Three.js scene, characters, effects |
 | `src/ui` | React interface |
 | `src/engine` | Ties them together: loop, input, cleanup |
+| `src/net` | Talks to the leaderboard |
+| `server` | The leaderboard: rules, storage, HTTP |
 | `scripts` | Setup, models, checks, deployment |
 | `deploy` | nginx, Kubernetes and Argo CD files |
 
@@ -87,7 +89,7 @@ The game runs at https://soul-stealer.alandev.io.vn, in the namespace `indie-gam
 
 **To deploy, push to `main`.** The `image` workflow under Actions then:
 
-1. runs the checks, builds the image, tests it and publishes it to GitHub's registry under the commit id;
+1. runs the checks, builds two images, the game and the leaderboard, tries them together and publishes them to GitHub's registry as `<commit id>` and `<commit id>-board`;
 2. writes `deploy/k3s/app.yaml` with that commit id to the branch `deploy`.
 
 Argo CD notices the branch within about three minutes and starts the new pod before it stops the old one. A version that does not become ready never receives a player: the previous pod keeps running.
@@ -116,6 +118,20 @@ The file on the k3s server itself, `/etc/rancher/k3s/k3s.yaml`, names the server
 
 It is added to `~/.kube/config` as the context `k3s`, next to any clusters already there, so `kubectl` works everywhere on this computer. **A kubeconfig is a password to the cluster. Never put one in this repository, which is public.** Delete the file you copied from once this works.
 
+### The leaderboard
+
+It runs in the same pod as the game and keeps its file on the volume `soul-stealer-rpg-board`, which Argo CD never removes. `server/admin.ts` lists entries, renames and removes them:
+
+```sh
+kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg -c board -- node server/admin.ts list
+```
+
+Fetch a copy now and then. The volume lives on one node and is lost with it:
+
+```sh
+kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg -c board -- sh -c 'node server/admin.ts backup /data/copy >&2 && cat /data/copy && rm /data/copy' > board.sqlite
+```
+
 ### On a new cluster
 
 It needs Argo CD, ingress-nginx, and cert-manager with an issuer named `letsencrypt-prod`. The package must be public in its settings on GitHub, because the cluster pulls it without a password. Point a DNS record for the domain at the cluster, then register the game once:
@@ -129,7 +145,8 @@ kubectl apply -f deploy/k3s/argocd-application.yaml
 - **The game says it could not start WebGL 2.** Turn on hardware acceleration in the browser, or try another one.
 - **`port 8080 is used by another program`.** Pass `--port` with another number. The message includes the command that shows what is using it.
 - **`FAIL nothing answers on ...`** The server did not start. See `.deploy/local/server.log`, or `docker logs soul-stealer-rpg-web`.
-- **`manifest: 8 models, expected 9`.** A model has not been built. Run `pnpm assets:build`.
+- **`manifest: 9 models, expected 10`.** A model has not been built. Run `pnpm assets:build`.
+- **The leaderboard is closed.** Locally: Node is older than 22.13. On the cluster: see `kubectl -n indie-game-libraries logs deploy/soul-stealer-rpg -c board`.
 - **`Blender not found`.** Set `BLENDER_BIN` to the Blender executable.
 - **`no image for commit ...`** The workflow for that commit has not finished, failed, or the commit was never pushed.
 - **`the server certificate does not cover this address`.** On the k3s server, add the address as `tls-san` in `/etc/rancher/k3s/config.yaml` and restart k3s.

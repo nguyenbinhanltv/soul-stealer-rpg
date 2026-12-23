@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { count, rankFor } from '../format';
+import { count } from '../format';
 import { useFocusWhen } from '../hooks';
 import { Button } from '../parts/Button';
 import { SeasonChoice } from '../parts/Choice';
@@ -11,10 +11,10 @@ import { Menu, type MenuScreenProps } from './Menu';
 
 function BestRun() {
   const best = useHud((s) => s.best);
-  if (best <= 0) return null;
+  if (!best) return null;
   return (
     <p>
-      Best run {count(best)} points, <span lang="vi">{rankFor(best).name}</span>
+      Best run wave {best.wave}, {count(best.points)} points
     </p>
   );
 }
@@ -44,11 +44,12 @@ function useEnterToBegin(open: boolean, game: GameCommands): void {
 
 export function Title({ game, open, touch }: MenuScreenProps<GameCommands>) {
   const begin = useRef<HTMLButtonElement>(null);
-  useFocusWhen(open, begin);
-  useEnterToBegin(open, game);
+  const covered = useHud((s) => s.ladderOpen);
+  useFocusWhen(open && !covered, begin);
+  useEnterToBegin(open && !covered, game);
 
   return (
-    <Menu className="title" labelledBy="title-name" open={open}>
+    <Menu className="title" labelledBy="title-name" open={open && !covered}>
       <header className="title__head">
         <h1 id="title-name" className="title__name display" lang="vi">
           <span>Hồn</span> <span>Kiếm</span>
@@ -59,6 +60,7 @@ export function Title({ game, open, touch }: MenuScreenProps<GameCommands>) {
         <Button ref={begin} primary hint={touch ? undefined : 'Enter'} onClick={() => game.start()}>
           Begin
         </Button>
+        <Button onClick={() => game.openLadder('all')}>Leaderboard</Button>
         <BestRun />
       </div>
       <SeasonChoice onChange={(biome) => game.setBiome(biome)} />

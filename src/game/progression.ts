@@ -1,6 +1,7 @@
 /** Soul fervor and Conquest Rank: what makes the ronin stronger as a run goes on. */
-import { GIFTS, RANK_BONUS, RANKS, RESONANCE, SLASH, SOUL, TICK } from './config';
+import { GIFTS, RANK_BONUS, rankFrom, RESONANCE, SLASH, SOUL, TEMPER, TICK } from './config';
 import { clamp, lerp } from './math';
+import type { RankState } from './types';
 import { emit, type World } from './world';
 
 export function addFervor(w: World, amount: number): void {
@@ -20,9 +21,12 @@ export function drainFervor(w: World): void {
   addFervor(w, -SOUL.fervorDecay * lerp(SLOWEST_DRAIN, 1, soul.fervor) * slowed * TICK);
 }
 
+/** What rank and the waves behind him have made of his strength, for good. 1 at the start of a run. */
+export const lastingPower = ({ index, tempered }: Pick<RankState, 'index' | 'tempered'>) =>
+  (1 + index * RANK_BONUS.damage) * (1 + tempered * TEMPER.damage);
+
 /** Damage bonus shared by the katana and the flying blades. */
-export const powerOf = (w: World) =>
-  (1 + w.state.soul.fervor * SOUL.damage) * (1 + w.state.rank.index * RANK_BONUS.damage);
+export const powerOf = (w: World) => (1 + w.state.soul.fervor * SOUL.damage) * lastingPower(w.state.rank);
 
 /** How much stronger the katana is for the blades in the fan. The two a run starts with count for nothing. */
 function resonanceOf(w: World): number {
@@ -42,15 +46,23 @@ export function refreshMultipliers(w: World): void {
 export function addPoints(w: World, points: number): void {
   const { rank } = w.state;
   rank.points += points;
-  while (rank.next !== null && rank.points >= rank.next) promote(w);
+  while (rank.points >= rank.next) promote(w);
 }
 
 function promote(w: World): void {
   const { rank, player } = w.state;
   rank.index++;
-  rank.floor = RANKS[rank.index].points;
-  rank.next = rank.index + 1 < RANKS.length ? RANKS[rank.index + 1].points : null;
+  rank.floor = rank.next;
+  rank.next = rankFrom(rank.index + 1);
   player.maxHp += RANK_BONUS.hp;
   player.hp += RANK_BONUS.hp;
   emit(w, { type: 'rankUp', index: rank.index });
+}
+
+/** A wave is behind him. */
+export function temper(w: World): void {
+  const { rank, player } = w.state;
+  rank.tempered++;
+  player.maxHp += TEMPER.hp;
+  player.hp += TEMPER.hp;
 }

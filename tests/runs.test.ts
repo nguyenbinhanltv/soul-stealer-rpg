@@ -6,65 +6,61 @@ import { Bot, IDLE, playRun, type RunReport } from './bot';
 
 const RUNS = 24;
 const PATIENCE = 120_000;
+/** Checking every rule on every tick takes most of the time, so only some of the runs do it. */
+const INSPECTED = 8;
+const LONGEST = 5400;
+
 const mean = (values: readonly number[]) => values.reduce((total, value) => total + value, 0) / values.length;
+const median = (values: readonly number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 
-function tally(values: readonly (string | null)[]): string {
-  const counts = new Map<string, number>();
-  for (const value of values) counts.set(value ?? 'never', (counts.get(value ?? 'never') ?? 0) + 1);
-  return [...counts].map(([value, count]) => `${value} (${count})`).join(', ');
+function tally(values: readonly number[]): Map<number, number> {
+  const counts = new Map<number, number>();
+  for (const value of [...values].sort((a, b) => a - b)) counts.set(value, (counts.get(value) ?? 0) + 1);
+  return counts;
 }
 
-function summarize(reports: readonly RunReport[]): string {
-  const lines = [`Balance over ${reports.length} runs of a sensible player:`];
-  for (let zone = 1; ; zone++) {
-    const reached = reports.filter((report) => report.zones >= zone - 1);
-    const won = reports.filter((report) => report.zones >= zone);
-    if (won.length === 0) {
-      lines.push(`  zone ${zone}: 0 of ${reached.length} won`);
-      break;
-    }
-    const seconds = won.map((report) => report.zoneTimes[zone - 1] - (zone > 1 ? report.zoneTimes[zone - 2] : 0));
-    const boss = won.map((report) => report.bossTimes[zone - 1]);
-    const health = won.map((report) => report.health[zone - 1] * 100);
-    lines.push(
-      `  zone ${zone}: ${won.length} of ${reached.length} won in ${mean(seconds).toFixed(0)} s (${Math.min(...seconds).toFixed(0)} to ${Math.max(...seconds).toFixed(0)}), ` +
-        `boss ${mean(boss).toFixed(0)} s, ${mean(health).toFixed(0)}% health left`,
-    );
-    if (won.every((report) => report.zones === zone && !report.died)) break;
-  }
-  lines.push(`  first new blade in wave ${tally(reports.map((report) => report.firstBlade))}, first merge in wave ${tally(reports.map((report) => report.firstMerge))}`);
-  lines.push(`  ended in wave ${tally(reports.map((report) => (report.died ? `${report.zone}-${report.wave}` : 'survived')))}`);
-  return lines.join('\n');
-}
+const wavesOf = (reports: readonly RunReport[]) => reports.map((report) => report.wave);
 
 describe('a sensible player', () => {
-  const reports: RunReport[] = [];
-  const conquerors = (zone: number) => reports.filter((report) => report.zones >= zone);
+  let reports: RunReport[] = [];
 
   beforeAll(() => {
-    for (let i = 0; i < RUNS; i++) reports.push(playRun({ seed: 500 + i, biome: BIOME_ORDER[i % 3], zones: 3 }));
-    console.log(summarize(reports));
+    reports = Array.from({ length: RUNS }, (_, i) => playRun({ seed: 500 + i, biome: BIOME_ORDER[i % 3], maxSeconds: LONGEST, inspect: i < INSPECTED }));
+    const ends = [...tally(wavesOf(reports))].map(([wave, count]) => `${wave} (${count})`).join(', ');
+    const minutes = (median(reports.map((report) => report.seconds)) / 60).toFixed(1);
+    console.log(`${RUNS} runs of a sensible player: fell in wave ${ends}, after ${minutes} minutes in the middle`);
   }, PATIENCE);
 
   it('plays whole runs without breaking a single rule', () => {
     expect(reports.map((report) => report.violation).filter(Boolean)).toEqual([]);
   });
 
-  it('usually conquers the first zone, in two and a half to four minutes', () => {
-    expect(conquerors(1).length / RUNS).toBeGreaterThanOrEqual(0.8);
-    const seconds = mean(conquerors(1).map((report) => report.zoneTimes[0]));
-    expect(seconds).toBeGreaterThan(150);
+  it('falls in the end, however far he comes', () => {
+    expect(reports.every((report) => report.died)).toBe(true);
+    expect(Math.max(...wavesOf(reports))).toBeLessThan(60);
+  });
+
+  it('sees three wardens or four, in ten to sixteen minutes', () => {
+    expect(median(wavesOf(reports))).toBeGreaterThanOrEqual(16);
+    expect(median(wavesOf(reports))).toBeLessThanOrEqual(24);
+    const minutes = median(reports.map((report) => report.seconds)) / 60;
+    expect(minutes).toBeGreaterThan(10);
+    expect(minutes).toBeLessThan(16);
+  });
+
+  it('meets no single wave that ends most runs', () => {
+    expect(Math.max(...tally(wavesOf(reports)).values()) / RUNS).toBeLessThan(0.4);
+  });
+
+  it('conquers the first zone in two to four minutes', () => {
+    const seconds = mean(reports.map((report) => report.zoneTimes[0]));
+    expect(seconds).toBeGreaterThan(120);
     expect(seconds).toBeLessThan(240);
   });
 
-  it('is put to a real test in the third', () => {
-    expect(conquerors(3).length).toBeGreaterThan(0);
-    expect(conquerors(3).length / conquerors(2).length).toBeLessThan(0.9);
-  });
-
   it('gains a blade in the first wave and merges by the second', () => {
-    expect(reports.every((report) => report.firstBlade === '1-1')).toBe(true);
-    expect(reports.every((report) => report.firstMerge === '1-1' || report.firstMerge === '1-2')).toBe(true);
+    expect(reports.every((report) => report.firstBlade === 1)).toBe(true);
+    expect(reports.every((report) => report.firstMerge === 1 || report.firstMerge === 2)).toBe(true);
   });
 });
 
@@ -73,7 +69,7 @@ describe('someone who only stands there', () => {
     for (let i = 0; i < 9; i++) {
       const report = playRun({ seed: 60 + i, biome: BIOME_ORDER[i % 3], decide: () => IDLE, maxSeconds: 300 });
       expect(report.violation).toBeNull();
-      expect(report).toMatchObject({ died: true, zone: 1 });
+      expect(report).toMatchObject({ died: true, zones: 0 });
       expect(report.wave).toBeLessThanOrEqual(3);
     }
   }, PATIENCE);

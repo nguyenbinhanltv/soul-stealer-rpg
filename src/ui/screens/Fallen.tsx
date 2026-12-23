@@ -1,28 +1,33 @@
 import { useEffect, useRef, useState } from 'react';
-import { RANKS } from '../../game/config';
-import { clock, count } from '../format';
+import { surpasses } from '../../engine/record';
+import { clock, count, rankAt, times } from '../format';
 import { useFocusWhen } from '../hooks';
 import { Button } from '../parts/Button';
 import { Gifts } from '../parts/Gifts';
+import { Signature } from '../parts/Signature';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
 
 /** The last blow often lands mid-mash, so the buttons wait until the result has been seen. */
 const ARM_MS = 1100;
 
-function RankReached() {
-  const { name, meaning } = RANKS[useHud((s) => s.rank)];
+function WaveReached() {
+  const wave = useHud((s) => s.wave);
   const points = useHud((s) => s.rankPoints);
+  const time = useHud((s) => s.time);
   const best = useHud((s) => s.best);
+  const { name, meaning } = rankAt(useHud((s) => s.rank));
+  // The record already includes this run.
+  const farthest = !surpasses(best ?? { wave: 0, points: 0, time: 0 }, { wave, points, time });
   return (
-    <div className="fallen__rank">
-      <p className="menu__label">Rank reached</p>
-      <p className="fallen__rank-name display">
-        <span lang="vi">{name}</span> <span className="fallen__rank-meaning display-italic">{meaning}</span>
-      </p>
-      <p className="fallen__points">
-        {count(points)} points
-        <span className="fallen__best">{points > 0 && points >= best ? 'New best' : `Best ${count(best)}`}</span>
+    <div className="fallen__result">
+      <p className="fallen__wave display">Wave {wave}</p>
+      <p className="fallen__best">{farthest || !best ? 'Your farthest run' : `Your farthest run: wave ${best.wave}, ${count(best.points)} points`}</p>
+      <p className="fallen__rank">
+        <span className="display" lang="vi">
+          {name}
+        </span>{' '}
+        <span className="display-italic">{meaning}</span>
       </p>
       <Gifts named />
     </div>
@@ -30,17 +35,17 @@ function RankReached() {
 }
 
 function RunFigures() {
+  const points = useHud((s) => s.rankPoints);
   const time = useHud((s) => clock(s.time));
+  const power = useHud((s) => times(s.power));
   const kills = useHud((s) => s.kills);
-  const souls = useHud((s) => s.devoured);
-  const merges = useHud((s) => s.merges);
   const bosses = useHud((s) => s.bossKills);
   const figures = [
+    ['Points', count(points)],
     ['Time', time],
     ['Enemies defeated', count(kills)],
-    ['Souls devoured', count(souls)],
-    ['Blades merged', count(merges)],
-    ['Bosses defeated', count(bosses)],
+    ['Wardens defeated', count(bosses)],
+    ['Power', power],
   ];
   return (
     <dl className="fallen__figures">
@@ -62,21 +67,28 @@ export function Fallen({ game, open }: MenuScreenProps<GameCommands>) {
     const timer = setTimeout(() => setArmed(true), ARM_MS);
     return () => clearTimeout(timer);
   }, []);
+  const covered = useHud((s) => s.ladderOpen);
   useFocusWhen(open, root);
-  useFocusWhen(open && armed, again);
+  useFocusWhen(open && armed && !covered, again);
 
   return (
-    <Menu ref={root} className="fallen" labelledBy="fallen-title" open={open} modal>
+    <Menu ref={root} className="fallen" labelledBy="fallen-title" open={open && !covered} modal>
       <h2 id="fallen-title" className="menu__title display">
         You have fallen
       </h2>
-      <RankReached />
+      <WaveReached />
       <RunFigures />
+      <div className="fallen__entry" inert={!armed}>
+        <Signature game={game} />
+      </div>
       <div className="menu__actions" inert={!armed}>
         <Button ref={again} primary onClick={() => game.start()}>
           Rise again
         </Button>
-        <Button onClick={() => game.toTitle()}>Back to title</Button>
+        <div className="fallen__others">
+          <Button onClick={() => game.openLadder('all')}>Leaderboard</Button>
+          <Button onClick={() => game.toTitle()}>Back to title</Button>
+        </div>
       </div>
     </Menu>
   );

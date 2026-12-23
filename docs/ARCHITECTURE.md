@@ -9,6 +9,8 @@ Hồn Kiếm is split into layers that only depend downwards. Each can be worked
 | Sound | `src/audio` | `src/game` types and config | Synthesises every sound and plays the simulation's events and the music. Never changes the simulation. |
 | Interface | `src/ui` | the HUD store | React. Reads `HudState`, sends `GameCommands`. Never touches Three.js. |
 | App | `src/engine` | all of the above | `GameApp` owns the renderer, the loop, input, and cleanup. |
+| Net | `src/net` | the HUD store, `server/protocol.ts` | `Ladder` fetches tickets, sends results, loads the boards. Every failure ends as a line of text in the HUD, never as an error. |
+| Board server | `server` | Node alone | Checks results and keeps the best run of every player. |
 | Assets | `scripts/blender`, `scripts/assets` | Blender 5.2 | Python models exported to `public/assets/*.glb`. |
 
 ## Contracts
@@ -17,6 +19,7 @@ Hồn Kiếm is split into layers that only depend downwards. Each can be worked
 - `src/game/config.ts`: every tuning number that more than one module needs.
 - `src/render/contracts.ts`: `SceneSystem`, the interface each visual feature implements, and `RenderContext`, what it is given.
 - `src/ui/store.ts`: `HudState` and `GameCommands`.
+- `server/protocol.ts`: what the browser and the board server say to each other.
 - `scripts/assets/contract.json`: names, clip lengths and budgets each GLB must meet. `pnpm assets:check` enforces it.
 
 ## Conventions
@@ -36,6 +39,20 @@ Hồn Kiếm is split into layers that only depend downwards. Each can be worked
 6. About 12 times a second, a snapshot goes to the HUD store.
 
 Views interpolate positions between `px/py/pz` and `x/y/z` by `frame.alpha`, so motion stays smooth on displays faster than 60 Hz. Enemies, warnings, bolts and shockwaves are drawn with `frame.foeAlpha` instead: in still water they take one step in four ticks, and the picture has to spread that step over all four.
+
+## Waves
+
+One number, `wave.number`, counts without end. `zoneOf`, `stepOf`, `isBossWave`, `foeHealth` and `foeDamage` in `src/game/config.ts` derive everything else from it.
+
+## Leaderboard
+
+1. `POST /api/runs` when a run begins returns a ticket. `POST /api/scores` hands it in with the result when the ronin falls.
+2. `server/limits.ts` turns down what no run could reach, among it a run longer than its ticket is old. `tests/board.test.ts` sends whole bot runs through these limits, so a change of balance that breaks them shows up there.
+3. `server/store.ts` keeps one line per player and board. A player is a random key in his browser, and only its SHA-256 is stored.
+
+`server/` runs as it is written, because Node strips the types itself. That is why its imports end in `.ts`, and why it uses no enums and no parameter properties. `vite` and `vite preview` mount the same handler (`vite.config.ts`). In production nginx passes `/api/` on to the container next door.
+
+A result can still be made up by someone patient. [endless-plan.md](endless-plan.md) describes the replay check that would end that.
 
 ## Look
 

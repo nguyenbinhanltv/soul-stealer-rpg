@@ -1,5 +1,5 @@
 /** Everything the simulation modules share: the public state, plus bookkeeping the views never need. */
-import { PLAYER, RANKS, SOUL, VOLLEY, WAVES_PER_ZONE } from './config';
+import { PLAYER, rankFrom, SOUL, VOLLEY } from './config';
 import type { WardenMind } from './enemies/warden';
 import { Rng } from './rng';
 import type {
@@ -277,10 +277,10 @@ export function createWorld(): World {
       wheel: { ready: false, presence: 0, x: 0, z: 0, px: 0, pz: 0, angle: 0, pangle: 0 },
       still: createStill(),
       lockId: 0,
-      wave: { zone: 1, index: 1, total: WAVES_PER_ZONE, remaining: 0, phase: 'intermission', timer: 0 },
+      wave: { number: 1, remaining: 0, phase: 'intermission', timer: 0 },
       offer: null,
       blessings: createBlessings(),
-      rank: { index: 0, points: 0, floor: RANKS[0].points, next: RANKS[1].points },
+      rank: { index: 0, points: 0, floor: 0, next: rankFrom(1), tempered: 0 },
       boss: null,
       stats: { time: 0, kills: 0, bossKills: 0, merges: 0, damageDealt: 0, damageTaken: 0 },
     },

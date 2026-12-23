@@ -1,0 +1,209 @@
+/* The leaderboard, and the name that goes on it. */
+
+/* Only the scene shows through, not the menu it was opened from. */
+.menu {
+  transition: opacity 260ms;
+}
+.ui[data-ladder='true'] .menu:not(.ladder) {
+  opacity: 0;
+}
+
+.ladder {
+  display: grid;
+  justify-items: center;
+  background: rgb(var(--ink) / 0.9);
+}
+.ladder__sheet {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  justify-items: start;
+  gap: 24px;
+  width: min(680px, 100%);
+  height: 100%;
+  min-height: 0;
+  max-height: 860px;
+  align-self: center;
+}
+.ladder__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  width: 100%;
+  gap: 8px 28px;
+}
+.ladder__total {
+  margin-left: auto;
+}
+.ladder__list {
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: solid var(--rule);
+  border-width: 1px 0;
+  scrollbar-color: rgb(var(--paper) / 0.4) transparent;
+  scrollbar-width: thin;
+}
+.ladder__list:focus-visible {
+  outline-offset: -2px;
+  box-shadow: none;
+}
+.ladder__note {
+  padding: 28px 0;
+  color: var(--text-soft);
+  font-size: 16px;
+}
+
+.ladder__table {
+  width: 100%;
+  border-spacing: 0;
+  font-size: 16px;
+  text-shadow: none;
+}
+.ladder__table th,
+.ladder__table td {
+  padding: 7px 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+.ladder__table thead th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: rgb(var(--ink));
+  color: var(--text-faint);
+  font-size: 13px;
+  font-weight: 400;
+}
+.ladder__table th:nth-child(2) {
+  width: 100%;
+  max-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+.ladder__name {
+  font-weight: 400;
+}
+.ladder__place {
+  min-width: 44px;
+  color: var(--text-soft);
+  font-size: 19px;
+}
+.ladder__wave {
+  font-size: 22px;
+  line-height: 1;
+}
+.ladder__time {
+  color: var(--text-soft);
+}
+.ladder__row--you > * {
+  background: rgb(var(--paper) / 0.13);
+}
+.ladder__you {
+  margin-left: 10px;
+  color: var(--text-soft);
+  font-size: 13px;
+}
+/* The player's own line, if it is too far down to be in the list. */
+.ladder__table tfoot > tr > * {
+  position: sticky;
+  bottom: 0;
+  border-top: 1px solid var(--rule);
+  background: rgb(38 38 39);
+}
+
+/* --- The name ------------------------------------------------------------------ */
+
+.signature {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  width: 380px;
+  max-width: 100%;
+}
+.signature__news {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  font-size: 16px;
+}
+.signature__news:empty {
+  display: none;
+}
+.signature__name {
+  font-size: 22px;
+}
+.signature__form {
+  width: 100%;
+}
+.signature__line {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.signature__field {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 1px solid rgb(var(--paper) / 0.6);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  /* Below 16 pixels iOS zooms in on the field. */
+  font-family: var(--display);
+  font-size: 24px;
+  text-shadow: inherit;
+  pointer-events: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.link {
+  min-height: 32px;
+  color: var(--text-soft);
+  font-size: 14px;
+  text-decoration: underline;
+  text-decoration-color: rgb(var(--paper) / 0.4);
+  text-underline-offset: 4px;
+}
+.link:hover {
+  color: var(--text);
+}
+
+@media (max-width: 900px), (max-height: 560px) {
+  .ladder__sheet {
+    gap: 12px;
+  }
+  .ladder__table {
+    font-size: 14px;
+  }
+  .ladder__table th,
+  .ladder__table td {
+    padding: 5px 8px;
+  }
+  .signature__field {
+    font-size: 20px;
+  }
+}
+@media (max-width: 420px) {
+  .ladder__time {
+    display: none;
+  }
+}
+/* Short and wide: the button moves up beside the title, and the list gets the height. */
+@media (max-height: 560px) {
+  .ladder__sheet {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+  }
+  .ladder__list {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .ladder__sheet > .button {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}

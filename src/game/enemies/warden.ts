@@ -3,7 +3,7 @@
  * habits that change with the season it rises in.
  */
 import { freeSpot } from '../arena';
-import { BOSS_ARTS, BOSS_NAMES, TICK } from '../config';
+import { BOSS_ARTS, BOSS_NAMES, TICK, zoneOf } from '../config';
 import { dropWarning, fireBolt, inCircle, inSector, sendShockwave, warn } from '../hazards';
 import { approach, countDown, lerp, TAU, wholeTicks } from '../math';
 import type { BiomeId } from '../types';
@@ -399,7 +399,7 @@ function fireRings(w: World, warden: Enemy, mind: WardenMind): void {
 function callMinions(w: World, warden: Enemy, mind: WardenMind): void {
   mind.summonRest = SUMMON_REST;
   const start = w.rng.range(0, TAU);
-  const husks = 2 + Math.min(2, w.state.wave.zone);
+  const husks = 2 + Math.min(2, zoneOf(w.state.wave.number));
   for (let i = 0; i <= husks; i++) {
     const angle = start + (i / (husks + 1)) * TAU;
     const kind = i === husks ? 'wisp' : 'husk';

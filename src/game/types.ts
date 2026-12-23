@@ -254,11 +254,8 @@ export interface BossState {
 export type WavePhase = 'intermission' | 'fighting' | 'boss' | 'cleared';
 
 export interface WaveState {
-  /** 1-based zone number; it keeps counting past the last biome. */
-  zone: number;
-  /** 1-based wave inside the zone. The last wave is the boss. */
-  index: number;
-  total: number;
+  /** 1 for the first wave of a run, and on for as long as he lives. `zoneOf` and `stepOf` tell the rest. */
+  number: number;
   /** Enemies still to be defeated in this wave, including ones not yet spawned. */
   remaining: number;
   phase: WavePhase;
@@ -267,12 +264,14 @@ export interface WaveState {
 }
 
 export interface RankState {
-  /** Index into RANKS. */
+  /** Index into RANKS, and further: see `rankFrom`. */
   index: number;
   points: number;
-  /** Points at which the current rank started and at which the next begins (null at the top). */
+  /** Points at which the current rank started and at which the next begins. */
   floor: number;
-  next: number | null;
+  next: number;
+  /** Waves survived. Each has made him a little stronger. */
+  tempered: number;
 }
 
 export interface SoulState {
@@ -471,12 +470,13 @@ export type GameEvent =
   /** The warden of a season draws a figure on the pond (the first as his sword goes in), and each strikes a moment later. */
   | { type: 'artDraw'; season: BiomeId; round: number; enemyId: number; x: number; z: number }
   | { type: 'artStrike'; season: BiomeId; x: number; z: number; figures: readonly TelegraphState[] }
-  | { type: 'waveStart'; zone: number; index: number; total: number; boss: boolean }
-  | { type: 'waveClear'; zone: number; index: number }
+  | { type: 'waveStart'; number: number; boss: boolean }
+  | { type: 'waveClear'; number: number }
   | { type: 'bossSpawn'; enemyId: number; name: string; epithet: string }
   | { type: 'bossPhase'; phase: 2 }
   | { type: 'bossDefeated'; x: number; z: number }
-  | { type: 'zoneClear'; zone: number; nextBiome: BiomeId }
+  /** The warden of this wave is gone, and with him his season. */
+  | { type: 'zoneClear'; number: number; nextBiome: BiomeId }
   | { type: 'rankUp'; index: number }
   | { type: 'offer'; lotuses: readonly Omit<LotusState, 'held'>[] }
   | { type: 'blessing'; blessing: BlessingId; level: number; x: number; z: number }
@@ -494,8 +494,8 @@ export interface RunOptions {
 export interface SimDebug {
   setInvulnerable(on: boolean): void;
   grantBlade(archetype: BladeArchetype, tier: BladeTier): void;
-  /** Clears the field and jumps to the given wave; `total` means the boss. */
-  gotoWave(index: number): void;
+  /** Clears the field and jumps to the given wave. Every fifth is a boss. */
+  gotoWave(number: number): void;
   spawn(kind: EnemyKind, x: number, z: number, trait?: EliteTrait): number;
   hurtBoss(fraction: number): void;
   /** Opens three lotuses at once. */

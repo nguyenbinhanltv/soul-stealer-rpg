@@ -55,7 +55,8 @@ export class InputController {
     window.addEventListener(
       'keydown',
       (event) => {
-        if (event.metaKey || event.ctrlKey || event.altKey) return;
+        // Whoever types a name plays nothing with it.
+        if (event.metaKey || event.ctrlKey || event.altKey || event.target instanceof HTMLInputElement) return;
         if (event.code === 'Backquote' || event.code === 'F3') {
           event.preventDefault();
           if (!event.repeat) handlers.onDebug();

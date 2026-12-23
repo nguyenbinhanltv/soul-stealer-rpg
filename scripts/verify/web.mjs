@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Four parts play side by side, each on a page of its own; the frame rate is
+// Five parts play side by side, each on a page of its own; the frame rate is
 // measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, boss, screens or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, boss, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -30,6 +30,8 @@ if (!base) {
     console.error('dist/ is missing. Run pnpm build first, or pass --url.');
     process.exit(2);
   }
+  // A leaderboard of its own, which is gone afterwards.
+  process.env.BOARD_FILE = ':memory:';
   server = await preview({ root: ROOT, logLevel: 'error', preview: { port: 4390, strictPort: false, open: false } });
   base = server.resolvedUrls.local[0];
 }
@@ -436,9 +438,9 @@ async function playBoss(game) {
   await until((state) => state.offer !== null);
   const next = await page.evaluate(() => {
     const { app, sim } = window.__HON_KIEM__;
-    return { biome: sim.state.biome, zone: sim.state.wave.zone, settled: app.env.blend };
+    return { biome: sim.state.biome, wave: sim.state.wave.number, settled: app.env.blend };
   });
-  check('the season passes on once the warden has fallen, and lotuses open after it', next.biome === 'autumn' && next.zone === 2 && next.settled > 0.95, JSON.stringify(next));
+  check('the season passes on once the warden has fallen, and lotuses open after it', next.biome === 'autumn' && next.wave === 6 && next.settled > 0.95, JSON.stringify(next));
   await dispose(game, 'the boss');
 }
 
@@ -542,6 +544,72 @@ async function playScreens(game) {
   check('the run goes on after the graphics card resets', waited, 'paused in between');
 }
 
+/** Waves without end, a fall, and the way on to the leaderboard. */
+async function playLadder(game) {
+  const { page, until, shoot } = game;
+  await page.keyboard.press('Enter');
+  await until((state) => state.phase === 'playing');
+  await page.evaluate(() => {
+    const { debug } = window.__HON_KIEM__.sim;
+    debug.setInvulnerable(true);
+    debug.gotoWave(44);
+  });
+  await page.locator('.wave__title', { hasText: 'Wave 44' }).waitFor();
+  const strength = await page.evaluate(async () => {
+    const { sim } = window.__HON_KIEM__;
+    const husk = () => {
+      const id = sim.debug.spawn('husk', 9, 9);
+      return sim.state.enemies.find((e) => e.id === id).maxHp;
+    };
+    const late = husk();
+    sim.debug.gotoWave(1);
+    return Math.round(late / husk());
+  });
+  check('waves go on without end, and enemies grow with them', strength > 50, `wave 44: ${strength} times the health of wave 1`);
+
+  // --- He falls -------------------------------------------------------------------------
+  await until((state) => state.enemies.some((e) => e.anim === 'windup'));
+  await page.evaluate(() => {
+    const { debug, state } = window.__HON_KIEM__.sim;
+    debug.setInvulnerable(false);
+    state.player.hp = 1;
+  });
+  await until((_, api) => api.hud.get().screen === 'dead');
+  const field = page.getByLabel(/your name/i);
+  await field.waitFor();
+  await page.waitForTimeout(1800);
+  await shoot('fallen');
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('hon-kiem.record'))?.wave);
+  check('the farthest run is remembered', kept === 1, `wave ${kept}`);
+  // Entering a run in the real leaderboard is nothing for a check.
+  if (values.url) return;
+
+  // --- And signs. The letters are also keys of the game -------------------------------------
+  const before = await page.evaluate(() => ({ biome: window.__HON_KIEM__.sim.state.biome, sound: window.__HON_KIEM__.hud.get().sound }));
+  await field.click();
+  await page.keyboard.type('Em 123 Kiếm');
+  await page.keyboard.press('Enter');
+  await until((_, api) => ['placed', 'refused'].includes(api.hud.get().entry.state));
+  const { entry, now } = await page.evaluate(() => ({ entry: window.__HON_KIEM__.hud.get().entry, now: { biome: window.__HON_KIEM__.sim.state.biome, sound: window.__HON_KIEM__.hud.get().sound } }));
+  check('a name puts the run on the leaderboard, and typing it plays nothing', entry.standing?.all.place === 1 && JSON.stringify(now) === JSON.stringify(before), JSON.stringify(entry));
+  await page.getByRole('button', { name: 'Leaderboard' }).click();
+  await page.locator('.ladder__row--you', { hasText: 'Em 123 Kiếm' }).waitFor();
+  await page.getByRole('button', { name: 'This week' }).click();
+  await until((_, api) => api.hud.get().ladder.span === 'week' && api.hud.get().ladder.state === 'ready');
+  await shoot('leaderboard');
+  check('the leaderboard shows it for all time and for this week', await page.locator('.ladder__row--you').isVisible());
+  await page.keyboard.press('Escape');
+  await page.locator('.ladder').waitFor({ state: 'detached' });
+
+  // --- The next run needs no name -------------------------------------------------------------
+  await page.keyboard.press('Enter');
+  await until((state) => state.phase === 'playing');
+  await until((state) => state.enemies.some((e) => e.anim === 'windup'));
+  await page.evaluate(() => void (window.__HON_KIEM__.sim.state.player.hp = 1));
+  await until((_, api) => api.hud.get().entry.state === 'placed');
+  check('the next run is entered by itself', true);
+}
+
 /** Frame rate and draw calls in the thick of it. */
 async function judgeSpeed(game) {
   const { page, begin, until, measure } = game;
@@ -585,7 +653,7 @@ async function part(name, play) {
   }
 }
 
-await Promise.all([part('fight', playFight), part('powers', playPowers), part('boss', playBoss), part('screens', playScreens)]);
+await Promise.all([part('fight', playFight), part('powers', playPowers), part('boss', playBoss), part('screens', playScreens), part('ladder', playLadder)]);
 await part('speed', judgeSpeed);
 await browser.close();
 await server?.close();

@@ -98,18 +98,23 @@ local_discard() { rm -rf "releases/${1:?}"; }
 docker_run() {
   local role="$1" publish="$2" id="$3"
   shift 3
-  docker run -d --name "$APP-$role" --label "$APP=$role" --platform "$PLATFORM" -p "$publish" "$@" \
-    --read-only --tmpfs /tmp --user 101:101 --cap-drop ALL --security-opt no-new-privileges "$APP:$id" >/dev/null
+  local limits=(--platform "$PLATFORM" --read-only --user 101:101 --cap-drop ALL --security-opt no-new-privileges)
+  # A candidate must not touch the real leaderboard.
+  local data=(--tmpfs /data:uid=101,gid=101)
+  if [ "$role" = web ]; then data=(-v "$APP-board:/data"); fi
+  docker run -d --name "$APP-$role" --label "$APP=$role" -p "$publish" "$@" "${limits[@]}" --tmpfs /tmp "$APP:$id" >/dev/null
+  # In the network of the first, as in a pod.
+  docker run -d --name "$APP-$role-board" --label "$APP=$role" --network "container:$APP-$role" "$@" "${limits[@]}" "${data[@]}" "$APP:$id-board" >/dev/null
 }
 
 docker_remove() {
   local container
-  container="$(docker ps -aq --filter "label=$APP=$1")"
-  [ -z "$container" ] || docker rm -f "$container" >/dev/null
+  docker ps -aq --filter "label=$APP=$1" | while read -r container; do docker rm -f "$container" >/dev/null; done
 }
 
 docker_build() {
-  docker build --platform "$PLATFORM" --tag "$APP:$1" .
+  docker build --platform "$PLATFORM" --target board --tag "$APP:$1-board" .
+  docker build --platform "$PLATFORM" --target web --tag "$APP:$1" .
   docker_remove candidate
   docker_run candidate 127.0.0.1::8080 "$1"
   if ! healthy "http://$(docker port "$APP-candidate" 8080/tcp | head -1)"; then
@@ -125,7 +130,7 @@ docker_stop() { docker_remove web; }
 docker_list() { docker images "$APP" --format '{{.Tag}}' | grep -E '^[0-9]{8}-[0-9]{6}$'; }
 docker_discard() {
   docker_remove candidate
-  docker rmi "$APP:$1" >/dev/null 2>&1 || true
+  docker rmi "$APP:$1" "$APP:$1-board" >/dev/null 2>&1 || true
 }
 
 # --- Releases ----------------------------------------------------------------------------

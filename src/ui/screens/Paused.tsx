@@ -1,6 +1,6 @@
 import { useRef } from 'react';
-import { RANKS } from '../../game/config';
-import { roman } from '../format';
+import { BIOME_NAMES } from '../../game/config';
+import { rankAt } from '../format';
 import { useFocusWhen } from '../hooks';
 import { Button } from '../parts/Button';
 import { QualityChoice, SoundChoice } from '../parts/Choice';
@@ -10,14 +10,13 @@ import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
 
 function RunSummary() {
-  const zone = useHud((s) => s.zone);
   const wave = useHud((s) => s.wave);
-  const total = useHud((s) => s.waveTotal);
+  const season = useHud((s) => BIOME_NAMES[s.biome].meaning);
   const rank = useHud((s) => s.rank);
   return (
     <p className="paused__run display-italic">
-      Zone {roman(zone)}, wave {wave} of {total}, <span className="display" lang="vi">
-        {RANKS[rank].name}
+      Wave {wave}, {season}, <span className="display" lang="vi">
+        {rankAt(rank).name}
       </span>
     </p>
   );

@@ -2,7 +2,7 @@
 import { addBlade, dropWeakest, updateArsenal } from './arsenal';
 import { createBlade, rememberPose, setBladePhase } from './blade';
 import { beginOffer, bless } from './blessings';
-import { MAX_BLADES, RANKS, SOUL, TICK, VOLLEY } from './config';
+import { MAX_BLADES, rankFrom, SOUL, TICK, VOLLEY } from './config';
 import { updateCores } from './cores';
 import { updateCrescents } from './crescent';
 import { raise, updateEnemies } from './enemies';
@@ -10,7 +10,7 @@ import { defeat, isAlive } from './enemies/common';
 import { resetFan, snapToFan } from './fan';
 import { advanceWarnings, updateHazards } from './hazards';
 import { updateLock } from './lock';
-import { clamp, countDown } from './math';
+import { countDown } from './math';
 import { freeOrbs, updateOrbs } from './orbs';
 import { restInPeace, updatePlayer } from './player';
 import { drainFervor, refreshMultipliers } from './progression';
@@ -193,9 +193,9 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   state.wheel.ready = false;
   state.volley.cooldown = VOLLEY.cooldown;
   Object.assign(state.blessings, createBlessings());
-  Object.assign(state.rank, { index: 0, points: 0, floor: RANKS[0].points, next: RANKS[1].points });
+  Object.assign(state.rank, { index: 0, points: 0, floor: 0, next: rankFrom(1), tempered: 0 });
   Object.assign(state.stats, { time: 0, kills: 0, bossKills: 0, merges: 0, damageDealt: 0, damageTaken: 0 });
-  Object.assign(state.wave, { zone: 1, index: 1, remaining: 0, phase: 'intermission', timer: 0 });
+  Object.assign(state.wave, { number: 1, remaining: 0, phase: 'intermission', timer: 0 });
   clearField(w);
 }
 
@@ -220,12 +220,12 @@ function drain(w: World): GameEvent[] {
 
 // --- Debug shortcuts -----------------------------------------------------------------
 
-function gotoWave(w: World, index: number): void {
+function gotoWave(w: World, number: number): void {
   if (w.state.phase !== 'playing') startRun(w);
   const { player, wave } = w.state;
   clearField(w);
   if (player.action === 'cast' || player.action === 'recall') setAction(player, 'idle');
-  wave.index = clamp(Math.round(index), 1, wave.total);
+  wave.number = Math.max(1, Math.round(number));
   startWave(w);
 }
 
@@ -265,7 +265,7 @@ export function createSim(): Sim {
         w.invulnerable = on;
       },
       grantBlade: (archetype, tier) => grantBlade(w, archetype, tier),
-      gotoWave: (index) => gotoWave(w, index),
+      gotoWave: (number) => gotoWave(w, number),
       spawn: (kind, x, z, trait) => raise(w, kind, x, z, trait).id,
       hurtBoss: (fraction) => hurtBoss(w, fraction),
       offer: () => offerNow(w),

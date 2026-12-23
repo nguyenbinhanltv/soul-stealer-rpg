@@ -158,7 +158,7 @@ export const CRESCENT = {
 
 /** After some waves three lotuses open, and he takes the gift of the one he stands in. */
 export const OFFER = {
-  /** The waves they open before. The very first of a run has none. */
+  /** The waves of a zone they open before. The very first of a run has none. */
   before: [1, 2, 4],
   /** The offer is made around a point at most this far from the middle of the pond. */
   within: 3,
@@ -243,7 +243,7 @@ export const ENEMIES: Record<EnemyKind, EnemySpec> = {
   wisp: { name: 'Lantern Wisp', hp: 50, speed: 2.4, radius: 0.4, height: 1.9, damage: 9, souls: 2, points: 15 },
   kasa: { name: 'Paper Umbrella', hp: 105, speed: 3.3, radius: 0.5, height: 1.8, damage: 20, souls: 2, points: 20 },
   brute: { name: 'Stone Brute', hp: 330, speed: 2.1, radius: 0.85, height: 2.5, damage: 22, souls: 5, points: 45 },
-  warden: { name: 'Lantern Warden', hp: 14000, speed: 2.6, radius: 1.35, height: 4.2, damage: 18, souls: 24, points: 500 },
+  warden: { name: 'Lantern Warden', hp: 4600, speed: 2.6, radius: 1.35, height: 4.2, damage: 9, souls: 24, points: 500 },
 };
 
 /**
@@ -257,23 +257,36 @@ export const ELITE = { size: 1.2, hp: 2.4, damage: 1.35, speed: 1.12, souls: 3, 
 
 /** Its shield lets `through` this share of a blow, and leaves whoever stood behind it reeling when it breaks. */
 export const AEGIS = { name: 'Hộ Hồn', reach: 4.8, through: 0.35, reel: 1.1 } as const;
-/** Damage to the ronin grows from zone to zone like that of enemies, and damage to enemies like their health. */
+/** Damage to the ronin grows from wave to wave like that of enemies, and damage to enemies like their health. */
 export const VOLATILE = { name: 'Bạo Hồn', radius: 3.2, fuse: 1.3, harm: 20, damage: 150, push: 10, stagger: 0.7 } as const;
 /** It slips away from between these distances, comes out `behind` the ronin and rests for a while. */
 export const SHADE = { name: 'Ảnh Hồn', nearest: 2.4, farthest: 14, behind: 1.6, duration: 1, restMin: 4.5, restMax: 7 } as const;
 
-/** Enemy health and damage are multiplied by these for every zone after the first. */
-export const ZONE_GROWTH = { hp: 2.7, damage: 1.45 } as const;
-
-/** By this zone every blade and rank is at its best, so from here on health grows by `hp` instead. */
-export const LATE_ZONES = { from: 5, hp: 1.25 } as const;
-
-export function zoneHealth(zone: number): number {
-  const early = Math.min(zone, LATE_ZONES.from) - 1;
-  return ZONE_GROWTH.hp ** early * LATE_ZONES.hp ** (zone - 1 - early);
-}
-
+/**
+ * Waves are counted without end. Five of them make a zone: one season, with its warden in the last.
+ * Where a wave stands in its zone decides who comes; how strong they are follows from its number alone.
+ */
 export const WAVES_PER_ZONE = 5;
+export const zoneOf = (wave: number) => Math.ceil(wave / WAVES_PER_ZONE);
+/** 1 to 5: the place of a wave in its zone. */
+export const stepOf = (wave: number) => ((wave - 1) % WAVES_PER_ZONE) + 1;
+export const isBossWave = (wave: number) => stepOf(wave) === WAVES_PER_ZONE;
+
+/**
+ * Enemy health and damage are multiplied by these for every wave after the first. From `full` on every blade
+ * is at its best, and health grows by `late` instead. Damage never lets up, which is what ends a run.
+ */
+export const WAVE_GROWTH = { hp: 1.2, full: 21, late: 1.08, damage: 1.115 } as const;
+
+export function foeHealth(wave: number): number {
+  const early = Math.min(wave, WAVE_GROWTH.full) - 1;
+  return WAVE_GROWTH.hp ** early * WAVE_GROWTH.late ** (wave - 1 - early);
+}
+export const foeDamage = (wave: number) => WAVE_GROWTH.damage ** (wave - 1);
+
+/** Tôi Luyện: every wave he survives adds this much health, and damage as a share of the base value. */
+export const TEMPER = { name: 'Tôi Luyện', meaning: 'Tempering', hp: 3, damage: 0.03 } as const;
+
 export const INTERMISSION = 3;
 export const ZONE_PAUSE = 6.6;
 
@@ -295,9 +308,18 @@ export const RANKS: readonly RankSpec[] = [
   { name: 'Kiếm Khách', meaning: 'Swordsman', points: 500 },
   { name: 'Kiếm Hào', meaning: 'Blade Hero', points: 1150 },
   { name: 'Kiếm Thánh', meaning: 'Sword Saint', points: 2550 },
-  { name: 'Kiếm Ma', meaning: 'Sword Demon', points: 5770 },
-  { name: 'Hồn Chủ', meaning: 'Soul Sovereign', points: 9200 },
+  { name: 'Kiếm Ma', meaning: 'Sword Demon', points: 6600 },
+  { name: 'Hồn Chủ', meaning: 'Soul Sovereign', points: 11700 },
 ];
+
+/** Beyond the last name the ranks are only numbered, and each takes this many points. */
+export const ASCENT = 3000;
+
+/** The points at which a rank begins. There is no highest one. */
+export function rankFrom(index: number): number {
+  const last = RANKS.length - 1;
+  return RANKS[Math.min(index, last)].points + Math.max(0, index - last) * ASCENT;
+}
 
 export const BIOME_ORDER: readonly BiomeId[] = ['spring', 'autumn', 'winter'];
 

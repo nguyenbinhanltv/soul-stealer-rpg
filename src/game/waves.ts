@@ -1,10 +1,10 @@
 /** The course of a run: groups rising from the water, the warden, and the road from zone to zone. */
 import { beginOffer, updateOffer } from './blessings';
-import { ARENA, BIOME_ORDER, INTERMISSION, OFFER, TICK, ZONE_PAUSE } from './config';
+import { ARENA, BIOME_ORDER, INTERMISSION, isBossWave, OFFER, stepOf, TICK, ZONE_PAUSE, zoneOf } from './config';
 import { raise } from './enemies';
 import { defeat, isAlive } from './enemies/common';
 import { countDown, length, removeWhere, TAU } from './math';
-import { addPoints } from './progression';
+import { addPoints, temper } from './progression';
 import type { Rng } from './rng';
 import type { BiomeId, EliteTrait, EnemyKind } from './types';
 import { healPlayer } from './vitals';
@@ -18,7 +18,7 @@ interface WavePlan {
   elites: number;
 }
 
-/** The first zone. Every zone after it adds GROWTH to each wave, up to a limit. */
+/** The first four waves. Every zone after the first adds GROWTH to each, up to a limit. */
 const PLANS: readonly WavePlan[] = [
   { husk: 32, wisp: 0, kasa: 0, brute: 0, elites: 0 },
   { husk: 33, wisp: 6, kasa: 0, brute: 0, elites: 0 },
@@ -58,8 +58,10 @@ const at = (zone: number, plan: WavePlan, kind: keyof WavePlan) =>
  * Everyone who rises in a wave, group by group. Groups grow as the wave goes on;
  * husks fill all of them, while the others come with the later ones.
  */
-export function composeWave(zone: number, index: number, rng: Rng): Recruit[][] {
-  const plan = PLANS[index - 1];
+export function composeWave(number: number, rng: Rng): Recruit[][] {
+  const zone = zoneOf(number);
+  const step = stepOf(number);
+  const plan = PLANS[step - 1];
   const others: EnemyKind[] = [];
   for (let i = 0; i < at(zone, plan, 'brute'); i++) others.push('brute');
   for (let i = 0; i < at(zone, plan, 'kasa'); i++) others.push('kasa');
@@ -75,7 +77,7 @@ export function composeWave(zone: number, index: number, rng: Rng): Recruit[][] 
   for (let i = 0; i < at(zone, plan, 'elites'); i++) {
     const group = groups[groups.length - 1 - (i % groups.length)];
     const plain = group.filter((recruit) => !recruit.trait && recruit.kind !== 'wisp');
-    if (plain.length > 0) rng.pick(plain).trait = TRAITS[(zone - 1 + index + i) % TRAITS.length];
+    if (plain.length > 0) rng.pick(plain).trait = TRAITS[(zone - 1 + step + i) % TRAITS.length];
   }
   return groups;
 }
@@ -107,13 +109,13 @@ export function changeBiome(w: World, biome: BiomeId, { x, z }: { x: number; z: 
 export function startWave(w: World): void {
   const { wave } = w.state;
   const { director } = w;
-  const boss = wave.index === wave.total;
+  const boss = isBossWave(wave.number);
   wave.phase = boss ? 'boss' : 'fighting';
   wave.timer = 0;
   director.queue.length = 0;
   director.groupTimer = 0;
-  director.groups = boss ? [] : composeWave(wave.zone, wave.index, w.rng);
-  emit(w, { type: 'waveStart', zone: wave.zone, index: wave.index, total: wave.total, boss });
+  director.groups = boss ? [] : composeWave(wave.number, w.rng);
+  emit(w, { type: 'waveStart', number: wave.number, boss });
   if (boss) raiseWarden(w);
   wave.remaining = boss ? 1 : stillToDefeat(w);
 }
@@ -206,14 +208,20 @@ function pause(w: World): void {
   const { wave } = w.state;
   wave.phase = 'intermission';
   wave.timer = INTERMISSION;
-  if (OFFER.before.some((index) => index === wave.index)) beginOffer(w);
+  if (OFFER.before.some((step) => step === stepOf(wave.number))) beginOffer(w);
+}
+
+/** Every wave survived counts, and leaves him stronger. */
+function survive(w: World): void {
+  const { number } = w.state.wave;
+  emit(w, { type: 'waveClear', number });
+  addPoints(w, WAVE_POINTS * number);
+  temper(w);
 }
 
 function clearWave(w: World): void {
-  const { wave } = w.state;
-  emit(w, { type: 'waveClear', zone: wave.zone, index: wave.index });
-  addPoints(w, WAVE_POINTS * wave.index);
-  wave.index++;
+  survive(w);
+  w.state.wave.number++;
   pause(w);
 }
 
@@ -223,7 +231,7 @@ function conquerZone(w: World): void {
   const warden = boss ? findEnemy(w, boss.enemyId) : null;
   const grave = { x: warden ? warden.x : 0, z: warden ? warden.z : 0 };
   emit(w, { type: 'bossDefeated', ...grave });
-  emit(w, { type: 'waveClear', zone: wave.zone, index: wave.index });
+  survive(w);
   for (const enemy of enemies) if (isAlive(enemy)) defeat(w, enemy);
   for (const { x, y, z, kind } of projectiles) emit(w, { type: 'projectileEnd', x, y, z, kind });
   projectiles.length = 0;
@@ -242,15 +250,14 @@ function celebrate(w: World): void {
   const since = ZONE_PAUSE - wave.timer;
   if (director.triumph === 'fallen' && since >= TRIUMPH_DELAY) {
     director.triumph = 'announced';
-    emit(w, { type: 'zoneClear', zone: wave.zone, nextBiome: nextBiome(biome) });
+    emit(w, { type: 'zoneClear', number: wave.number, nextBiome: nextBiome(biome) });
   } else if (director.triumph === 'announced' && since >= SEASON_DELAY) {
     director.triumph = 'passed';
     changeBiome(w, nextBiome(biome), director.grave, true);
   }
   if (wave.timer > 0) return;
   healPlayer(w, player.maxHp * ZONE_HEAL);
-  wave.zone++;
-  wave.index = 1;
+  wave.number++;
   pause(w);
 }
 

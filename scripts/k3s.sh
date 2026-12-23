@@ -131,8 +131,22 @@ check_access() {
 
 # --- Checks -----------------------------------------------------------------------
 
+# Every version brings its own check: an older one has fewer models, or no leaderboard.
+own_check() {
+  local commit
+  commit="$(kube -n "$NAMESPACE" get deployment "$APP" -o 'jsonpath={.spec.template.spec.containers[0].image}' | sed 's/.*://')"
+  TEMP="${TEMP:-$(mktemp -d)}"
+  if git -C "$ROOT" archive "$commit" scripts/verify/http.mjs scripts/assets/contract.json 2>/dev/null | tar -x -C "$TEMP" 2>/dev/null; then
+    CHECK="$TEMP/scripts/verify/http.mjs"
+  else
+    CHECK="$ROOT/scripts/verify/http.mjs"
+  fi
+}
+
+CHECK=''
 check_service() {
   local port log
+  own_check
   port="$(node -e 'const s=require("node:net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')"
   log="$(mktemp)"
   # Called directly, so that $! is kubectl itself and not a shell around it.
@@ -141,7 +155,7 @@ check_service() {
   for _ in $(seq 1 30); do grep -q Forwarding "$log" && break; sleep 0.5; done
   rm -f "$log"
   local result=0
-  node "$ROOT/scripts/verify/http.mjs" "http://127.0.0.1:$port" || result=1
+  node "$CHECK" "http://127.0.0.1:$port" || result=1
   kill "$FORWARD" 2>/dev/null || true
   wait "$FORWARD" 2>/dev/null || true
   FORWARD=''
@@ -198,7 +212,10 @@ push_tree() {
 release() {
   local commit="$1" manifest tree
   image_exists "$commit"
-  manifest="$(git -C "$ROOT" show HEAD:deploy/k3s/app.yaml | sed "s/IMAGE_TAG/$commit/")"
+  # The manifest of that very commit: an older version may consist of fewer parts.
+  manifest="$(git -C "$ROOT" show "$commit:deploy/k3s/app.yaml" | sed "s/IMAGE_TAG/$commit/")"
+  case "$manifest" in *"namespace: $NAMESPACE"*) ;; *) die "version ${commit:0:12} belongs to another namespace than $NAMESPACE" ;; esac
+  case "$manifest" in *"$commit-board"*) image_exists "$commit-board" ;; esac
   case "$manifest" in *"/$APP:$commit"*) ;; *) die 'deploy/k3s/app.yaml has no IMAGE_TAG to replace' ;; esac
   tree="$(printf '100644 blob %s\t%s.yaml\n' "$(printf '%s\n' "$manifest" | git -C "$ROOT" hash-object -w --stdin)" "$APP" | git -C "$ROOT" mktree)"
   fetch_branch

@@ -29,8 +29,8 @@ const SLAM = {
   strikeAt: 0.08,
   recover: 0.9,
 };
-/** From this zone on, the slam also sends out a ring. */
-const RING_ZONE = 2;
+/** From this wave on, the slam also sends out a ring. */
+const RING_WAVE = 6;
 const RING = { radius: 6.5, speed: 8, damage: 0.6 };
 
 export function updateBrute(w: World, brute: Enemy): void {
@@ -86,6 +86,6 @@ function slam(w: World, brute: Enemy): void {
   emit(w, { type: 'groundImpact', x, z, radius: SLAM.radius, hostile: true });
   const struck = inCircle(w, x, z, SLAM.radius);
   if (struck) hurtPlayer(w, brute);
-  if (w.state.wave.zone < RING_ZONE) return;
+  if (w.state.wave.number < RING_WAVE) return;
   sendShockwave(w, x, z, RING.radius, RING.speed, brute.damage * RING.damage);
 }

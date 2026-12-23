@@ -256,9 +256,9 @@
 .fallen {
   --margin: 72px;
   display: grid;
-  align-content: center;
+  align-content: safe center;
   justify-content: start;
-  gap: 28px;
+  gap: 22px;
   overflow-y: auto;
   background: linear-gradient(
     90deg,
@@ -270,22 +270,33 @@
     rgb(var(--ink) / 0.16) 72%
   );
 }
-.fallen__rank-name {
-  margin: 4px 0 6px;
-  font-size: 38px;
-  line-height: 1.15;
-}
-.fallen__rank-meaning {
-  margin-left: 6px;
+.fallen .menu__title {
   color: var(--text-soft);
-  font-size: 25px;
+  font-size: 28px;
 }
-.fallen__points {
-  font-size: 15px;
+.fallen__wave {
+  font-size: 92px;
+  line-height: 0.95;
 }
 .fallen__best {
-  margin-left: 20px;
+  margin: 8px 0 14px;
+  font-size: 16px;
+}
+.fallen__rank {
   color: var(--text-soft);
+  font-size: 24px;
+  line-height: 1.2;
+}
+.fallen__others {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 32px;
+}
+.fallen__entry {
+  transition: opacity 500ms;
+}
+.fallen__entry[inert] {
+  opacity: 0;
 }
 .fallen__figures {
   width: 320px;
@@ -304,6 +315,35 @@
 }
 .fallen__figure dd {
   font-size: 16px;
+}
+
+/* In two columns it fits every laptop. */
+@media (max-height: 820px) and (orientation: landscape) {
+  .fallen {
+    grid-template:
+      'title figures' auto
+      'result figures' 1fr
+      'actions entry' auto / auto minmax(0, 380px);
+    align-content: safe center;
+    gap: 14px 64px;
+    background: linear-gradient(90deg, rgb(var(--ink) / 0.86), rgb(var(--ink) / 0.8) 50%, rgb(var(--ink) / 0.4));
+  }
+  .fallen .menu__title {
+    grid-area: title;
+  }
+  .fallen__result {
+    grid-area: result;
+  }
+  .fallen__entry {
+    grid-area: entry;
+  }
+  .fallen .menu__actions {
+    grid-area: actions;
+  }
+  .fallen__figures {
+    grid-area: figures;
+    align-self: end;
+  }
 }
 
 @keyframes vanish {

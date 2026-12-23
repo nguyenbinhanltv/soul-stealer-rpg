@@ -154,7 +154,7 @@
   gap: 14px;
   white-space: nowrap;
 }
-.wave__zone {
+.wave__season {
   font-size: 18px;
 }
 
@@ -182,8 +182,13 @@
   max-width: 100%;
   margin: 8px 0 7px;
 }
-.rank__goal {
+.rank__goal,
+.rank__power {
   font-size: 13px;
+}
+.rank__power .display {
+  margin-left: 4px;
+  font-size: 17px;
 }
 
 /* --- Top right: quick controls ------------------------------------------------ */

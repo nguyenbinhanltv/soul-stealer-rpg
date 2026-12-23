@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BIOME_ORDER, BOSS_NAMES, ENEMIES, INTERMISSION, LATE_ZONES, PLAYER, RANK_BONUS, RANKS, WAVES_PER_ZONE, ZONE_GROWTH, ZONE_PAUSE, zoneHealth } from '../src/game/config';
+import { ASCENT, BIOME_ORDER, BOSS_NAMES, ENEMIES, foeDamage, foeHealth, INTERMISSION, isBossWave, PLAYER, RANK_BONUS, rankFrom, RANKS, stepOf, TEMPER, WAVE_GROWTH, WAVES_PER_ZONE, ZONE_PAUSE, zoneOf } from '../src/game/config';
 import { Rng } from '../src/game/rng';
 import { createSim } from '../src/game/sim';
 import type { GameEvent } from '../src/game/types';
@@ -17,22 +17,22 @@ function sweep(field: Field): void {
 
 /** Plays a wave to its end by brute force. */
 function clearWave(field: Field): GameEvent[] {
-  const { index, zone } = field.state.wave;
+  const { number } = field.state.wave;
   field.sim.debug.setInvulnerable(true);
   return field.until(
     () => {
       sweep(field);
       if (field.state.offer) field.enter();
-      return field.state.wave.index !== index || field.state.wave.zone !== zone || field.state.wave.phase === 'cleared';
+      return field.state.wave.number !== number || field.state.wave.phase === 'cleared';
     },
-    60,
+    150,
     { volley: true },
   );
 }
 
 describe('the make-up of a wave', () => {
   it('starts with husks, adds wisps, then brutes and elites', () => {
-    const waves = [1, 2, 3, 4].map((index) => composeWave(1, index, new Rng(1)));
+    const waves = [1, 2, 3, 4].map((number) => composeWave(number, new Rng(1)));
     expect(waves.map((wave) => count(wave, 'wisp') > 0)).toEqual([false, true, true, true]);
     expect(waves.map((wave) => count(wave, 'brute') > 0)).toEqual([false, false, true, true]);
     expect(waves.map((wave) => elites(wave) > 0)).toEqual([false, false, true, true]);
@@ -44,18 +44,18 @@ describe('the make-up of a wave', () => {
 
   it('shows every trait of the elites once in the first zone, and goes on dealing them out in turn', () => {
     const traits = (zone: number) =>
-      [3, 4].flatMap((index) => composeWave(zone, index, new Rng(zone)).flat()).flatMap(({ trait }) => (trait ? [trait] : []));
+      [3, 4].flatMap((step) => composeWave((zone - 1) * WAVES_PER_ZONE + step, new Rng(zone)).flat()).flatMap(({ trait }) => (trait ? [trait] : []));
     expect(traits(1).sort()).toEqual(['aegis', 'shade', 'volatile']);
     for (let zone = 2; zone <= 4; zone++) expect(new Set(traits(zone)).size).toBe(3);
   });
 
   it('grows with every zone, up to a limit', () => {
-    const size = (zone: number, index: number) => sum(composeWave(zone, index, new Rng(1)).map((group) => group.length));
-    for (let index = 1; index <= 4; index++) {
-      expect(size(2, index)).toBeGreaterThan(size(1, index));
-      expect(size(3, index)).toBeGreaterThan(size(2, index));
-      expect(size(50, index)).toBe(size(20, index));
-      expect(size(50, index)).toBeLessThan(80);
+    const size = (number: number) => sum(composeWave(number, new Rng(1)).map((group) => group.length));
+    for (let step = 1; step <= 4; step++) {
+      expect(size(step + 5)).toBeGreaterThan(size(step));
+      expect(size(step + 10)).toBeGreaterThan(size(step + 5));
+      expect(size(step + 250)).toBe(size(step + 100));
+      expect(size(step + 250)).toBeLessThan(80);
     }
   });
 });
@@ -65,10 +65,10 @@ describe('the course of a run', () => {
     const field = new Field({ waves: true });
     const { state } = field;
     expect(state).toMatchObject({ phase: 'playing', lockId: 0, boss: null });
-    expect(state.wave).toMatchObject({ zone: 1, index: 1, total: WAVES_PER_ZONE, phase: 'intermission' });
+    expect(state.wave).toMatchObject({ number: 1, phase: 'intermission' });
     expect(state.blades.map((blade) => [blade.archetype, blade.tier])).toEqual([['slash', 1], ['pierce', 1]]);
     const events = field.until(() => state.wave.phase === 'fighting');
-    expect(only(events, 'waveStart')).toEqual([{ type: 'waveStart', zone: 1, index: 1, total: WAVES_PER_ZONE, boss: false }]);
+    expect(only(events, 'waveStart')).toEqual([{ type: 'waveStart', number: 1, boss: false }]);
   });
 
   it('counts down everyone still to come', () => {
@@ -78,9 +78,9 @@ describe('the course of a run', () => {
     expect(total).toBeGreaterThan(20);
     field.sim.debug.setInvulnerable(true);
     let kills = 0;
-    for (let i = 0; i < 60 * 40 && field.state.wave.index === 1; i++) {
+    for (let i = 0; i < 60 * 40 && field.state.wave.number === 1; i++) {
       kills += only(field.tap({ volley: true }), 'kill').length;
-      if (field.state.wave.index === 1) expect(field.state.wave.remaining).toBe(total - kills);
+      if (field.state.wave.number === 1) expect(field.state.wave.remaining).toBe(total - kills);
       expect(field.state.enemies.length).toBeLessThan(total);
     }
     expect(kills).toBe(total);
@@ -102,17 +102,17 @@ describe('the course of a run', () => {
     const field = new Field({ waves: true, biome: 'autumn' });
     const { state } = field;
     const cleared: number[] = [];
-    for (let index = 1; index < WAVES_PER_ZONE; index++) {
-      cleared.push(...only(clearWave(field), 'waveClear').map((event) => event.index));
-      expect(state.wave).toMatchObject({ index: index + 1, phase: 'intermission' });
+    for (let number = 1; number < WAVES_PER_ZONE; number++) {
+      cleared.push(...only(clearWave(field), 'waveClear').map((event) => event.number));
+      expect(state.wave).toMatchObject({ number: number + 1, phase: 'intermission' });
       expect(state.wave.timer).toBeCloseTo(INTERMISSION, 1);
     }
     expect(cleared).toEqual([1, 2, 3, 4]);
 
     const rise = field.until(() => state.wave.phase === 'boss');
-    expect(only(rise, 'waveStart')).toMatchObject([{ index: 5, boss: true }]);
+    expect(only(rise, 'waveStart')).toEqual([{ type: 'waveStart', number: 5, boss: true }]);
     expect(only(rise, 'bossSpawn')).toMatchObject([BOSS_NAMES.autumn]);
-    expect(state.boss).toMatchObject({ ...BOSS_NAMES.autumn, phase: 1, hp: ENEMIES.warden.hp });
+    expect(state.boss).toMatchObject({ ...BOSS_NAMES.autumn, phase: 1, hp: Math.round(ENEMIES.warden.hp * foeHealth(5)) });
     expect(state.wave.remaining).toBe(1);
 
     field.run(3);
@@ -122,13 +122,13 @@ describe('the course of a run', () => {
     field.sim.debug.hurtBoss(1);
     const fall = field.until(() => state.wave.phase === 'cleared', 2);
     expect(only(fall, 'bossDefeated')).toHaveLength(1);
-    expect(only(fall, 'waveClear')).toMatchObject([{ index: 5 }]);
+    expect(only(fall, 'waveClear')).toEqual([{ type: 'waveClear', number: 5 }]);
     expect(only(fall, 'kill').map((kill) => kill.kind)).toContain('husk');
     expect(state.wave.remaining).toBe(0);
     expect(state.wave.timer).toBeCloseTo(ZONE_PAUSE, 1);
 
-    const pause = field.until(() => state.wave.zone === 2);
-    expect(only(pause, 'zoneClear')).toEqual([{ type: 'zoneClear', zone: 1, nextBiome: 'winter' }]);
+    const pause = field.until(() => state.wave.number === 6);
+    expect(only(pause, 'zoneClear')).toEqual([{ type: 'zoneClear', number: 5, nextBiome: 'winter' }]);
     const [{ x, z }] = only(fall, 'bossDefeated');
     expect(only(pause, 'biome')).toEqual([{ type: 'biome', biome: 'winter', x, z, passage: true }]);
     // It has time to cross the pond before the next zone begins.
@@ -138,18 +138,39 @@ describe('the course of a run', () => {
     expect(only(pause, 'playerHit')).toHaveLength(0);
     expect(state.player.hp).toBeGreaterThan(30 + state.player.maxHp * 0.3);
     expect(state.boss).toBeNull();
-    expect(state.wave).toMatchObject({ zone: 2, index: 1, phase: 'intermission' });
+    expect(state.wave).toMatchObject({ number: 6, phase: 'intermission' });
 
     field.enter();
     const start = field.until(() => state.enemies.length > 0);
-    expect(only(start, 'waveStart')).toMatchObject([{ zone: 2, index: 1 }]);
+    expect(only(start, 'waveStart')).toMatchObject([{ number: 6, boss: false }]);
     const husk = state.enemies.find((enemy) => enemy.kind === 'husk' && !enemy.trait);
-    expect(husk?.maxHp).toBe(Math.round(ENEMIES.husk.hp * ZONE_GROWTH.hp));
+    expect(husk?.maxHp).toBe(Math.round(ENEMIES.husk.hp * WAVE_GROWTH.hp ** 5));
   });
 
-  it('slows the growth of enemy health once blades and rank are at their best', () => {
-    expect([1, 2, 5].map(zoneHealth)).toEqual([0, 1, 4].map((past) => ZONE_GROWTH.hp ** past));
-    expect(zoneHealth(7) / zoneHealth(5)).toBeCloseTo(LATE_ZONES.hp ** 2);
+  it('counts five waves to a zone, with a boss in the last', () => {
+    const waves = [1, 4, 5, 6, 10, 11, 105];
+    expect(waves.map(zoneOf)).toEqual([1, 1, 1, 2, 2, 3, 21]);
+    expect(waves.map(stepOf)).toEqual([1, 4, 5, 1, 5, 1, 5]);
+    expect(waves.map(isBossWave)).toEqual([false, false, true, false, true, false, true]);
+  });
+
+  it('makes every wave harder than the last, without end', () => {
+    expect([foeHealth(1), foeDamage(1)]).toEqual([1, 1]);
+    for (let number = 1; number < 200; number++) {
+      expect(foeHealth(number + 1) / foeHealth(number)).toBeCloseTo(number < WAVE_GROWTH.full ? WAVE_GROWTH.hp : WAVE_GROWTH.late);
+      expect(foeDamage(number + 1) / foeDamage(number)).toBeCloseTo(WAVE_GROWTH.damage);
+    }
+  });
+
+  it('goes on far beyond anything a player will see', () => {
+    const field = new Field({ waves: true });
+    const { state } = field;
+    field.sim.debug.gotoWave(498);
+    const events = [...clearWave(field), ...clearWave(field)];
+    expect(state.wave.number).toBe(500);
+    events.push(...field.until(() => state.boss !== null));
+    expect(only(events, 'waveStart').map(({ number, boss }) => [number, boss])).toEqual([[498, false], [499, false], [500, true]]);
+    expect(Number.isFinite(state.boss?.hp)).toBe(true);
   });
 
   it('goes round the seasons for as long as he lives', () => {
@@ -157,10 +178,10 @@ describe('the course of a run', () => {
     const seasons = [field.state.biome];
     field.sim.debug.setInvulnerable(true);
     for (let zone = 1; zone <= 4; zone++) {
-      field.sim.debug.gotoWave(WAVES_PER_ZONE);
+      field.sim.debug.gotoWave(zone * WAVES_PER_ZONE);
       field.run(0.5);
       field.sim.debug.hurtBoss(1);
-      field.until(() => field.state.wave.zone === zone + 1);
+      field.until(() => zoneOf(field.state.wave.number) === zone + 1);
       seasons.push(field.state.biome);
     }
     expect(seasons).toEqual([...BIOME_ORDER, ...BIOME_ORDER].slice(0, 5));
@@ -179,7 +200,7 @@ describe('the course of a run', () => {
     field.sim.debug.gotoWave(WAVES_PER_ZONE);
     expect(field.state.boss?.epithet).toBe(BOSS_NAMES.winter.epithet);
     field.sim.debug.hurtBoss(1);
-    field.until(() => field.state.wave.zone === 2);
+    field.until(() => field.state.wave.number === 6);
     expect(field.state.biome).toBe('spring');
   });
 });
@@ -192,19 +213,21 @@ describe('Conquest Rank', () => {
     const { rank, player } = state;
     expect(rank.index).toBeGreaterThan(0);
     expect(only(events, 'rankUp').map((event) => event.index)).toEqual(Array.from({ length: rank.index }, (_, i) => i + 1));
-    expect(player.maxHp).toBe(PLAYER.maxHp + rank.index * RANK_BONUS.hp);
+    expect(rank.tempered).toBe(2);
+    expect(player.maxHp).toBe(PLAYER.maxHp + rank.index * RANK_BONUS.hp + 2 * TEMPER.hp);
     expect(rank.points).toBeGreaterThanOrEqual(rank.floor);
     expect(rank.floor).toBe(RANKS[rank.index].points);
     expect(rank.next).toBe(RANKS[rank.index + 1].points);
   });
 
-  it('can climb several steps at once and stops at the top', () => {
+  it('can climb several steps at once, and has no end', () => {
     const field = new Field();
     const husk = field.dummy('husk', 0, 2, 1);
-    husk.points = 1e6;
+    husk.points = rankFrom(9);
     const events = field.until(() => husk.anim === 'death');
-    expect(only(events, 'rankUp').map((event) => event.index)).toEqual([1, 2, 3, 4, 5]);
-    expect(field.state.rank).toMatchObject({ index: RANKS.length - 1, points: 1e6, floor: RANKS[RANKS.length - 1].points, next: null });
+    expect(only(events, 'rankUp').map((event) => event.index)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    const top = RANKS[RANKS.length - 1].points;
+    expect(field.state.rank).toMatchObject({ index: 9, points: top + 4 * ASCENT, floor: top + 4 * ASCENT, next: top + 5 * ASCENT });
   });
 });
 
@@ -267,16 +290,16 @@ describe('the shortcuts for checks', () => {
     const field = new Field({ waves: true });
     const { state } = field;
     field.sim.debug.setInvulnerable(true);
-    field.until(() => state.wave.index === 2 && state.telegraphs.length > 0, 60);
+    field.until(() => state.wave.number === 2 && state.telegraphs.length > 0, 60);
     field.tap({ volley: true });
     field.run(0.4);
-    for (const index of [4, 5, 1, 5, 3]) {
-      field.sim.debug.gotoWave(index);
+    for (const number of [4, 5, 1, 15, 33]) {
+      field.sim.debug.gotoWave(number);
       expect(state).toMatchObject({ orbs: [], projectiles: [], telegraphs: [], shockwaves: [] });
       expect(state.volley).toMatchObject({ phase: 'ready', cooldownLeft: 0 });
       expect(state.blades.every((blade) => blade.phase === 'orbit')).toBe(true);
-      expect(state.wave).toMatchObject({ index, phase: index === WAVES_PER_ZONE ? 'boss' : 'fighting' });
-      expect(state.boss !== null).toBe(index === WAVES_PER_ZONE);
+      expect(state.wave).toMatchObject({ number, phase: isBossWave(number) ? 'boss' : 'fighting' });
+      expect(state.boss !== null).toBe(isBossWave(number));
       field.run(1.3, { volley: true });
     }
   });
@@ -284,7 +307,7 @@ describe('the shortcuts for checks', () => {
   it('start a run first when there is none', () => {
     const sim = createSim();
     sim.debug.gotoWave(5);
-    expect(sim.state).toMatchObject({ phase: 'playing', wave: { index: 5, phase: 'boss' } });
+    expect(sim.state).toMatchObject({ phase: 'playing', wave: { number: 5, phase: 'boss' } });
     expect(sim.drainEvents().map((event) => event.type)).toEqual(['runStart', 'waveStart', 'enemySpawn', 'bossSpawn']);
   });
 
@@ -295,6 +318,6 @@ describe('the shortcuts for checks', () => {
     field.sim.debug.hurtBoss(0.55);
     field.run(2);
     expect(field.state.boss?.phase).toBe(2);
-    expect(field.state.boss?.hp).toBeLessThanOrEqual(ENEMIES.warden.hp * 0.45);
+    expect(field.state.boss?.hp).toBeLessThanOrEqual((field.state.boss?.maxHp ?? 0) * 0.45);
   });
 });

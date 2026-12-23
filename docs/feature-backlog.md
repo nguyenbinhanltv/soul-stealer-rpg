@@ -4,6 +4,16 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-23: waves without end, and a leaderboard
+
+- One run is one count of waves, "Wave 17" instead of "zone 4, wave 2 of 5", until the ronin falls. Enemies grow with every wave instead of in a leap every fifth. The seasons, the warden in every fifth wave and the lotuses keep their rhythm.
+- He grows too. *Tôi Luyện*: every wave survived adds 3 % damage and 3 health for good. Ranks go on after *Hồn Chủ* as II, III and so on. The HUD shows the sum of it as "Power ×1.84".
+- A leaderboard for all time and one for the week: wave, then points, then the shorter time. After the first fall it asks for a name, later runs are entered by themselves. It opens from the title and from the end screen and marks the player's own line.
+- `server/` is the board: Node and SQLite, no packages, a second container in the same pod. It turns down results no run could reach. Without it the game plays on.
+- Over 100 bot runs the wave of death now lies between 14 and 33, median 20, and the worst single wave takes 21 % of them. Before, 95 of 100 fell at the bosses of waves 10, 15 and 20.
+- The best score saved in the browser under the old rules is not carried over; the farthest wave is kept instead.
+- Plan, limits and what comes next: [endless-plan.md](endless-plan.md). Tests in `tests/waves.test.ts`, `runs.test.ts`, `skill.test.ts` and `board.test.ts`.
+
 ### 2026-12-23: a paper umbrella that charges
 
 - A fourth lesser enemy, *Tán Quỷ*, built in Blender (`scripts/blender/models/kasa.py`): an old rain umbrella with one eye, a tongue and a single leg. It hops about out of reach, shuts tight, bursts open and skims over the water as a spinning blade, along a painted strip that vanishes under it.

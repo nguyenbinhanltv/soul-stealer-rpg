@@ -1,13 +1,13 @@
 /** What volatile elites leave behind: a core that swells and bursts, and spares neither side. */
 import { strikeEnemy } from './combat';
-import { TICK, VOLATILE, ZONE_GROWTH, zoneHealth } from './config';
+import { foeDamage, foeHealth, TICK, VOLATILE } from './config';
 import { inCircle, paint, wipe } from './hazards';
 import { EPSILON, length } from './math';
 import { strikePlayer } from './vitals';
 import { emit, nextId, type Core, type Enemy, type World } from './world';
 
 export function leaveCore(w: World, enemy: Enemy): void {
-  const { zone } = w.state.wave;
+  const { number } = w.state.wave;
   const { radius, fuse: duration, harm, damage } = VOLATILE;
   const { x, z } = enemy;
   const core: Core = {
@@ -18,8 +18,8 @@ export function leaveCore(w: World, enemy: Enemy): void {
     radius,
     time: 0,
     duration,
-    harm: harm * ZONE_GROWTH.damage ** (zone - 1),
-    damage: damage * zoneHealth(zone),
+    harm: harm * foeDamage(number),
+    damage: damage * foeHealth(number),
   };
   w.state.cores.push(core);
   paint(w, core, 'circle', x, z, 0, radius, duration);

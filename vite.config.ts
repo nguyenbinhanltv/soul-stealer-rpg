@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Connect, type Plugin } from 'vite';
+import { createApi } from './server/api.ts';
 
 /** The headers nginx sends in production, so `vite preview` and the browser check run under the same policy. */
 const securityHeaders = Object.fromEntries(
@@ -9,8 +10,20 @@ const securityHeaders = Object.fromEntries(
   ),
 );
 
+/** Gives `vite` and `vite preview` a leaderboard of their own, kept in .data/ unless BOARD_FILE names another place. */
+function board(): Plugin {
+  const mount = async ({ middlewares }: { middlewares: Connect.Server }) => {
+    if (process.env.VITEST) return;
+    // node:sqlite came with Node 22.13. Without it the game plays on and says that the board is closed.
+    const store = await import('./server/store.ts').then(({ Store }) => new Store(process.env.BOARD_FILE ?? '.data/board.sqlite')).catch(() => null);
+    const answer = createApi(store);
+    middlewares.use((request, response, next) => (request.url?.startsWith('/api/') ? void answer(request, response) : next()));
+  };
+  return { name: 'board', configureServer: mount, configurePreviewServer: mount };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), board()],
   preview: { headers: securityHeaders },
   build: {
     target: 'es2022',

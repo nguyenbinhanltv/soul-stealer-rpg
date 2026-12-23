@@ -28,8 +28,8 @@ const TURN = 5;
 const OPENING = 0.9;
 const REOPENING = 0.65;
 const TRACK = 0.6;
-/** From this zone on it comes back once before it has to rest. */
-const RETURN_ZONE = 3;
+/** From this wave on it comes back once before it has to rest. */
+const RETURN_WAVE = 11;
 /** Strips painted at once, whatever the others are up to. */
 const MOST = 2;
 /** Speed at which a lantern throws it back. */
@@ -112,7 +112,7 @@ function land(w: World, kasa: Enemy): void {
     kasa.pushX = -dirX * REBOUND;
     kasa.pushZ = -dirZ * REBOUND;
     emit(w, { type: 'crash', enemyId: kasa.id, x: kasa.x + dirX * kasa.radius, z: kasa.z + dirZ * kasa.radius, dirX, dirZ });
-  } else if (!kasa.encore && w.state.wave.zone >= RETURN_ZONE) {
+  } else if (!kasa.encore && w.state.wave.number >= RETURN_WAVE) {
     open(w, kasa, true);
     return;
   }

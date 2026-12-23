@@ -1,5 +1,6 @@
 /** One-of-many choices, as a labelled row of toggle buttons. */
 import type { ReactNode } from 'react';
+import type { Span } from '../../../server/protocol';
 import type { SoundLevel } from '../../audio/Soundscape';
 import { BIOME_NAMES, BIOME_ORDER } from '../../game/config';
 import type { BiomeId } from '../../game/types';
@@ -62,6 +63,16 @@ const SOUND_OPTIONS: readonly Option<SoundLevel>[] = [
 export function SoundChoice({ onChange }: { onChange(level: SoundLevel): void }) {
   const sound = useHud((s) => s.sound);
   return <Choice label="Sound" className="choice--words" options={SOUND_OPTIONS} value={sound} onChange={onChange} />;
+}
+
+const SPAN_OPTIONS: readonly Option<Span>[] = [
+  { value: 'all', name: 'All time', content: 'All time' },
+  { value: 'week', name: 'This week', content: 'This week' },
+];
+
+export function SpanChoice({ onChange }: { onChange(span: Span): void }) {
+  const span = useHud((s) => s.ladder.span);
+  return <Choice label="Period" className="choice--words" options={SPAN_OPTIONS} value={span} onChange={onChange} />;
 }
 
 const seasonName = (biome: BiomeId) => `${BIOME_NAMES[biome].name}, ${BIOME_NAMES[biome].meaning}`;

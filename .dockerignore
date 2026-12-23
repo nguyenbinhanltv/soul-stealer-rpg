@@ -7,5 +7,6 @@
 !vite.config.ts
 !public
 !src
+!server
 !deploy/nginx
 **/.DS_Store

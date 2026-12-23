@@ -23,7 +23,7 @@ const HOVER = 0.35;
 const BOLT = { windup: 0.8, track: 0.85, attack: 0.3, recover: 0.4, speed: 6, radius: 0.28, height: 1.15, spread: 0.3 };
 
 /** Bolts per attack: one at first, a fan of up to three later. */
-const boltsIn = (zone: number) => Math.min(3, 1 + Math.floor(zone / 2));
+const boltsIn = (wave: number) => (wave < 6 ? 1 : wave < 16 ? 2 : 3);
 
 export function updateWisp(w: World, wisp: Enemy): void {
   switch (wisp.anim) {
@@ -72,7 +72,7 @@ function drift(w: World, wisp: Enemy): void {
 }
 
 function spit(w: World, wisp: Enemy): void {
-  const count = boltsIn(w.state.wave.zone);
+  const count = boltsIn(w.state.wave.number);
   const x = wisp.x + Math.sin(wisp.facing) * 0.6;
   const z = wisp.z + Math.cos(wisp.facing) * 0.6;
   for (let i = 0; i < count; i++) {

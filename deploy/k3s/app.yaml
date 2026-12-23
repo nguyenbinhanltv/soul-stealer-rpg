@@ -1,4 +1,22 @@
 # scripts/k3s.sh writes this file to the branch `deploy`, with a commit id in place of IMAGE_TAG.
+#
+# The leaderboard. Argo CD never removes it, not even when it returns to a version without one.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: soul-stealer-rpg-board
+  namespace: indie-game-libraries
+  labels: { app: soul-stealer-rpg }
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    argocd.argoproj.io/compare-options: IgnoreExtraneous
+spec:
+  accessModes: [ReadWriteOnce]
+  # Named, because the cluster has two default classes.
+  storageClassName: local-path
+  resources:
+    requests: { storage: 1Gi }
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -22,6 +40,7 @@ spec:
         runAsNonRoot: true
         runAsUser: 101
         runAsGroup: 101
+        fsGroup: 101
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: web
@@ -48,9 +67,26 @@ spec:
               exec: { command: [sleep, "5"] }
           volumeMounts:
             - { name: tmp, mountPath: /tmp }
+        # It has no readiness probe on purpose: while the leaderboard is down, the game goes on.
+        - name: board
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:IMAGE_TAG-board
+          ports:
+            - { name: board, containerPort: 8081 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 10m, memory: 64Mi }
+            limits: { memory: 192Mi }
+          volumeMounts:
+            - { name: board, mountPath: /data }
       volumes:
         - name: tmp
           emptyDir: { sizeLimit: 64Mi }
+        # During a rollout the old pod and the new one share it for a moment. Both run on the same node.
+        - name: board
+          persistentVolumeClaim: { claimName: soul-stealer-rpg-board }
 ---
 apiVersion: v1
 kind: Service

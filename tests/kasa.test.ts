@@ -137,12 +137,12 @@ describe('the rush of an umbrella', () => {
     expect(most).toBe(2);
   });
 
-  it('is followed by a second one from the third zone on', () => {
-    for (const [zone, times] of [[1, 1], [2, 1], [3, 2], [6, 2]] as const) {
+  it('is followed by a second one from the eleventh wave on', () => {
+    for (const [wave, times] of [[1, 1], [10, 1], [11, 2], [30, 2]] as const) {
       const field = new Field();
       field.sheathe();
       field.sim.debug.setInvulnerable(true);
-      field.state.wave.zone = zone;
+      field.state.wave.number = wave;
       const kasa = field.enemy('kasa', 0, 5);
       const events = field.until(() => kasa.anim === 'recover');
       expect(only(events, 'enemyWindup')).toHaveLength(times);

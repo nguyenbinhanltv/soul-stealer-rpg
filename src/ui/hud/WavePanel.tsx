@@ -1,6 +1,6 @@
-/** Zone, wave and what is left of it. */
+/** The number of the wave, the way to the next boss, and what is left to do. */
+import { BIOME_NAMES, stepOf, WAVES_PER_ZONE } from '../../game/config';
 import type { WavePhase } from '../../game/types';
-import { roman } from '../format';
 import { useHud } from '../store';
 
 function goal(phase: WavePhase, remaining: number, offered: boolean): string {
@@ -18,26 +18,24 @@ function goal(phase: WavePhase, remaining: number, offered: boolean): string {
 }
 
 export function WavePanel() {
-  const zone = useHud((s) => s.zone);
   const wave = useHud((s) => s.wave);
-  const total = useHud((s) => s.waveTotal);
   const phase = useHud((s) => s.wavePhase);
+  const season = useHud((s) => BIOME_NAMES[s.biome].meaning);
   const remaining = useHud((s) => s.remaining);
   const offered = useHud((s) => s.offer !== null);
-  const markState = (index: number) => (index < wave || phase === 'cleared' ? 'done' : index === wave ? 'now' : 'ahead');
+  const step = stepOf(wave);
+  const markState = (mark: number) => (mark < step || phase === 'cleared' ? 'done' : mark === step ? 'now' : 'ahead');
 
   return (
     <section className="wave" aria-label="Progress">
-      <p className="wave__title display">
-        Wave {wave} of {total}
-      </p>
+      <p className="wave__title display">Wave {wave}</p>
       <ol className="wave__marks" aria-hidden="true">
-        {Array.from({ length: total }, (_, i) => (
+        {Array.from({ length: WAVES_PER_ZONE }, (_, i) => (
           <li key={i} className={`wave__mark wave__mark--${markState(i + 1)}`} />
         ))}
       </ol>
       <p className="wave__detail">
-        <span className="wave__zone display-italic">Zone {roman(zone)}</span>
+        <span className="wave__season display-italic">{season}</span>
         <span>{goal(phase, remaining, offered)}</span>
       </p>
     </section>

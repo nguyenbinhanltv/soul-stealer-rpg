@@ -297,8 +297,8 @@ export function findViolation(state: SimState): string | null {
   }
   if (!between(soul.gauge, 0, soul.need) || !between(soul.fervor, 0, 1)) return `gauge ${soul.gauge}/${soul.need}, fervor ${soul.fervor}`;
   if (!between(soul.edge, 0, CRESCENT.souls)) return `${soul.edge} souls in the edge of the katana`;
-  if (!between(wave.index, 1, wave.total) || !(wave.remaining >= 0) || !(wave.timer >= 0)) return `wave ${wave.index} with ${wave.remaining} left`;
-  if (!between(rank.points, rank.floor, (rank.next ?? Infinity) - 1)) return `rank ${rank.index} with ${rank.points} points`;
+  if (!Number.isInteger(wave.number) || !(wave.number >= 1) || !(wave.remaining >= 0) || !(wave.timer >= 0)) return `wave ${wave.number} with ${wave.remaining} left`;
+  if (!between(rank.points, rank.floor, rank.next - 1)) return `rank ${rank.index} with ${rank.points} points`;
   if (!between(blades.length, 1, MAX_BLADES)) return `${blades.length} blades`;
   if (volley.phase === 'ready' && state.phase === 'playing' && blades.some((blade) => blade.phase !== 'orbit')) return 'a volley is ready while blades are out';
   if (!between(wheel.presence, 0, 1) || (volley.phase === 'wheel' && wheel.presence === 0)) return `the wheel is ${wheel.presence} there in phase ${volley.phase}`;
@@ -379,7 +379,6 @@ export interface RunReport {
   seed: number;
   /** Zones conquered, and the wave the run ended in. */
   zones: number;
-  zone: number;
   wave: number;
   died: boolean;
   seconds: number;
@@ -389,13 +388,14 @@ export interface RunReport {
   bossTimes: number[];
   /** Health left, as a share, when each zone was conquered. */
   health: number[];
-  firstBlade: string | null;
-  firstMerge: string | null;
+  /** The wave that brought the first new blade, and the first merge. */
+  firstBlade: number | null;
+  firstMerge: number | null;
   merges: number;
   bestTier: number;
   blades: number;
   rank: number;
-  damageTaken: Record<string, number>;
+  damageTaken: Record<number, number>;
   violation: string | null;
 }
 
@@ -412,7 +412,6 @@ export function playRun(options: RunOptions): RunReport {
   const report: RunReport = {
     seed,
     zones: 0,
-    zone: 1,
     wave: 1,
     died: false,
     seconds: 0,
@@ -434,7 +433,7 @@ export function playRun(options: RunOptions): RunReport {
   while (state.phase === 'playing' && report.zones < zones && state.stats.time < maxSeconds) {
     sim.step(decide(state));
     const events = sim.drainEvents();
-    const where = `${state.wave.zone}-${state.wave.index}`;
+    const where = state.wave.number;
     for (const event of events) {
       if (event.type === 'enemyAttack') lastAttack = event.attack;
       else if (event.type === 'playerHit') report.damageTaken[where] = (report.damageTaken[where] ?? 0) + event.damage;
@@ -459,8 +458,7 @@ export function playRun(options: RunOptions): RunReport {
   }
   report.died = state.phase === 'dead';
   report.seconds = state.stats.time;
-  report.zone = state.wave.zone;
-  report.wave = state.wave.index;
+  report.wave = state.wave.number;
   report.merges = state.stats.merges;
   report.blades = state.blades.length;
   report.bestTier = Math.max(...state.blades.map((blade) => blade.tier));

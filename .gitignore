@@ -4,6 +4,8 @@ logs/
 releases/
 .deploy/
 artifacts/
+/.data/
+/.data/
 *.blend
 *.blend1
 __pycache__/

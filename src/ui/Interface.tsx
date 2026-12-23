@@ -5,6 +5,7 @@ import { Hud } from './hud/Hud';
 import { PerfPanel } from './hud/PerfPanel';
 import { Failure } from './screens/Failure';
 import { Fallen } from './screens/Fallen';
+import { Ladder } from './screens/Ladder';
 import { Loading } from './screens/Loading';
 import { Paused } from './screens/Paused';
 import { Title } from './screens/Title';
@@ -34,12 +35,13 @@ const PLAY_GUARDS = {
 
 export function Interface({ game }: { game: PlayableGame | null }) {
   const screen = useHud((s) => s.screen);
+  const ladder = useHud((s) => s.ladderOpen);
   const touch = useMediaQuery('(pointer: coarse)');
   const playing = screen === 'playing';
   const menu = { touch, open: true };
 
   return (
-    <div className="ui" data-touch={touch} {...(playing ? PLAY_GUARDS : {})}>
+    <div className="ui" data-touch={touch} data-ladder={ladder} {...(playing ? PLAY_GUARDS : {})}>
       {game && (
         <>
           <Fading when={playing || screen === 'paused' || screen === 'dead'}>{() => <Hud game={game} active={playing} touch={touch} />}</Fading>
@@ -48,6 +50,7 @@ export function Interface({ game }: { game: PlayableGame | null }) {
           <Fading when={screen === 'title'}>{(open) => <Title {...menu} game={game} open={open} />}</Fading>
           <Fading when={screen === 'paused'}>{(open) => <Paused {...menu} game={game} open={open} />}</Fading>
           <Fading when={screen === 'dead'}>{(open) => <Fallen {...menu} game={game} open={open} />}</Fading>
+          <Fading when={ladder}>{(open) => <Ladder {...menu} game={game} open={open} />}</Fading>
         </>
       )}
       <Fading when={screen === 'loading'}>{() => <Loading />}</Fading>

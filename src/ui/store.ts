@@ -1,7 +1,10 @@
 /** The one-way bridge from the game to React. The app writes, components read slices. */
 import { useSyncExternalStore } from 'react';
 import type { SoundLevel } from '../audio/Soundscape';
+import type { Span } from '../../server/protocol';
+import type { RunRecord } from '../engine/record';
 import type { BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, VolleyState, WavePhase } from '../game/types';
+import type { BoardView, Entry } from '../net/ladder';
 import type { QualityLevel } from '../render/contracts';
 
 export type Screen = 'loading' | 'title' | 'playing' | 'paused' | 'dead' | 'error';
@@ -22,7 +25,7 @@ export interface HudGift {
 export interface HudBanner {
   /** Changes with every new banner, so it can key an animation. */
   id: number;
-  kind: 'wave' | 'boss' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing';
+  kind: 'wave' | 'boss' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'temper';
   title: string;
   sub: string;
 }
@@ -58,9 +61,7 @@ export interface HudState {
   volley: VolleyState['phase'];
   volleyReady: number;
   blades: readonly HudBlade[];
-  zone: number;
   wave: number;
-  waveTotal: number;
   wavePhase: WavePhase;
   remaining: number;
   /** What the open lotuses hold, from left to right, and which of them he stands at (-1 for none). */
@@ -70,16 +71,22 @@ export interface HudState {
   rank: number;
   rankPoints: number;
   rankFloor: number;
-  rankNext: number | null;
+  rankNext: number;
+  /** What rank and tempering have made of his strength; 1 at the start. */
+  power: number;
   boss: { name: string; epithet: string; hp: number; phase: 1 | 2; art: { name: string; meaning: string } | null } | null;
   biome: BiomeId;
-  devoured: number;
   kills: number;
-  merges: number;
   bossKills: number;
   time: number;
-  /** Best rank points reached in this browser. */
-  best: number;
+  /** The farthest run of this browser. */
+  best: RunRecord | null;
+  /** The name on the leaderboard, empty until he has signed once. */
+  playerName: string;
+  entry: Entry;
+  ladder: BoardView;
+  /** The leaderboard lies over the title or the end screen. */
+  ladderOpen: boolean;
   banner: HudBanner | null;
   debug: boolean;
   perf: PerfSample;
@@ -103,9 +110,7 @@ export const INITIAL_HUD: HudState = {
   volley: 'ready',
   volleyReady: 1,
   blades: [],
-  zone: 1,
   wave: 1,
-  waveTotal: 5,
   wavePhase: 'intermission',
   remaining: 0,
   offer: null,
@@ -114,15 +119,18 @@ export const INITIAL_HUD: HudState = {
   rank: 0,
   rankPoints: 0,
   rankFloor: 0,
-  rankNext: null,
+  rankNext: 1,
+  power: 1,
   boss: null,
   biome: 'spring',
-  devoured: 0,
   kills: 0,
-  merges: 0,
   bossKills: 0,
   time: 0,
-  best: 0,
+  best: null,
+  playerName: '',
+  entry: { state: 'none' },
+  ladder: { span: 'all', state: 'loading', board: null },
+  ladderOpen: false,
   banner: null,
   debug: false,
   perf: { fps: 0, frameMs: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, programs: 0, dpr: 1 },
@@ -171,6 +179,10 @@ export interface GameCommands {
   toggleSound(): void;
   toggleAuto(): void;
   toggleDebug(): void;
+  /** Enters the last run in the leaderboard. */
+  sign(name: string): void;
+  openLadder(span: Span): void;
+  closeLadder(): void;
   /** Hands over the label of an open lotus, or null when it is gone. The game keeps it in place from then on. */
   pin(index: number, label: HTMLElement | null): void;
 }

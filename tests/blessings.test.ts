@@ -34,13 +34,13 @@ describe('three lotuses', () => {
     const field = new Field({ waves: true });
     const { state, sim } = field;
     sim.debug.setInvulnerable(true);
-    const seen: string[] = [];
-    for (let i = 0; i < 60 * 400 && state.wave.zone < 3; i++) {
+    const seen: number[] = [];
+    for (let i = 0; i < 60 * 400 && state.wave.number < 11; i++) {
       for (const enemy of state.enemies) if (enemy.anim !== 'death') enemy.hp = Math.min(enemy.hp, 0.5);
       if (state.offer) field.enter();
-      if (only(field.tap({ volley: true }), 'offer').length > 0) seen.push(`${state.wave.zone}-${state.wave.index}`);
+      if (only(field.tap({ volley: true }), 'offer').length > 0) seen.push(state.wave.number);
     }
-    expect(seen).toEqual(['1-2', '1-4', '2-1', '2-2', '2-4', '3-1']);
+    expect(seen).toEqual([2, 4, 6, 7, 9, 11]);
   });
 
   it('hold three different gifts, within reach and never under his feet or a lantern', () => {

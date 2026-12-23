@@ -3,13 +3,14 @@ import type { KeyboardEvent, ReactNode, Ref } from 'react';
 
 const STEPS: Record<string, -1 | 1> = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 };
 
-/** Arrow keys walk the buttons: up and down from row to row, left and right inside a group. */
+/** Arrow keys walk the buttons and fields: up and down from row to row, left and right inside a group. */
 function walk(event: KeyboardEvent<HTMLElement>): void {
   const step = STEPS[event.key];
-  if (!step) return;
+  const typing = event.target instanceof HTMLInputElement;
+  if (!step || (typing && (event.key === 'ArrowLeft' || event.key === 'ArrowRight'))) return;
   event.preventDefault();
-  const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('button:not([inert] *)')];
-  const rowOf = (button: HTMLButtonElement) => button.closest('[role="group"]') ?? button;
+  const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button:not([inert] *), input:not([inert] *)')];
+  const rowOf = (button: HTMLElement) => button.closest('[role="group"]') ?? button;
   const current = buttons.find((button) => button === document.activeElement);
   const row = current && rowOf(current);
   const inRow = buttons.filter((button) => rowOf(button) === row);

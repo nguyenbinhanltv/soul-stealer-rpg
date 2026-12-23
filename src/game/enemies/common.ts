@@ -1,6 +1,6 @@
 /** What every enemy shares: rising, turning, walking, winding up, being interrupted and dying. */
 import { bendRoundLanterns, freeSpot } from '../arena';
-import { ELITE, ENEMIES, TICK, ZONE_GROWTH, zoneHealth } from '../config';
+import { ELITE, ENEMIES, foeDamage, foeHealth, TICK } from '../config';
 import { dropWarning, isDue } from '../hazards';
 import { EPSILON, length, share, TAU, turnTowards } from '../math';
 import { releaseSouls } from '../orbs';
@@ -48,10 +48,9 @@ export const animDone = (enemy: Enemy) => enemy.animDuration > 0 && enemy.animTi
 export function spawnEnemy(w: World, kind: EnemyKind, x: number, z: number, trait: EliteTrait | null = null): Enemy {
   const spec = ENEMIES[kind];
   const { wave, player, enemies } = w.state;
-  const zonesPast = wave.zone - 1;
   const elite = trait !== null;
   const size = elite ? ELITE.size : 1;
-  const hp = Math.round(spec.hp * zoneHealth(wave.zone) * (elite ? ELITE.hp : 1));
+  const hp = Math.round(spec.hp * foeHealth(wave.number) * (elite ? ELITE.hp : 1));
   const spot = freeSpot(x, z, spec.radius * size);
   const enemy: Enemy = {
     id: nextId(w),
@@ -81,7 +80,7 @@ export function spawnEnemy(w: World, kind: EnemyKind, x: number, z: number, trai
     pushX: 0,
     pushZ: 0,
     speed: spec.speed * (elite ? ELITE.speed : 1),
-    damage: spec.damage * ZONE_GROWTH.damage ** zonesPast * (elite ? ELITE.damage : 1),
+    damage: spec.damage * foeDamage(wave.number) * (elite ? ELITE.damage : 1),
     souls: spec.souls * (elite ? ELITE.souls : 1),
     points: spec.points * (elite ? ELITE.points : 1),
     cooldown: w.rng.range(0.2, 0.9),

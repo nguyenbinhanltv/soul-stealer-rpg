@@ -29,7 +29,7 @@
     gap: 10px;
     font-size: 13px;
   }
-  .wave__zone {
+  .wave__season {
     font-size: 16px;
   }
   .rank {
@@ -46,6 +46,7 @@
     margin: 5px 0;
   }
   .rank__goal,
+  .rank__power,
   .note__sub {
     font-size: 12px;
   }
@@ -236,35 +237,29 @@
   }
 
   .fallen {
-    grid-template:
-      'title figures' auto
-      'rank figures' auto
-      'actions figures' auto / auto auto;
-    align-content: center;
     justify-content: center;
-    gap: 14px 64px;
+    gap: 8px 48px;
     background: rgb(var(--ink) / 0.78);
   }
+  .fallen__figures {
+    width: 280px;
+    padding: 6px 0;
+  }
+  .fallen__others {
+    gap: 0 20px;
+  }
   .fallen .menu__title {
-    grid-area: title;
+    font-size: 20px;
+  }
+  .fallen__wave {
+    font-size: 52px;
+  }
+  .fallen__best {
+    margin: 4px 0 6px;
+    font-size: 14px;
   }
   .fallen__rank {
-    grid-area: rank;
-  }
-  .fallen .menu__actions {
-    grid-area: actions;
-  }
-  .fallen__figures {
-    grid-area: figures;
-    align-self: center;
-    width: 280px;
-  }
-  .fallen__rank-name {
-    margin: 0;
-    font-size: 28px;
-  }
-  .fallen__rank-meaning {
-    font-size: 20px;
+    font-size: 19px;
   }
 }
 
@@ -458,6 +453,7 @@
   }
 
   .fallen {
+    grid-template-columns: minmax(0, 1fr);
     align-content: safe end;
     gap: 18px;
     background: linear-gradient(
@@ -469,7 +465,7 @@
       rgb(var(--ink) / 0.1)
     );
   }
-  .fallen__rank-name {
-    font-size: 32px;
+  .fallen__wave {
+    font-size: 72px;
   }
 }
