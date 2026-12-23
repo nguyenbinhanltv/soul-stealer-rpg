@@ -11,6 +11,8 @@ import os
 import sys
 import time
 
+from mathutils import noise
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from lib import scene  # noqa: E402
@@ -24,6 +26,8 @@ def main():
     for name in args.only.split(","):
         started = time.time()
         scene.reset()
+        # Blender seeds this from the clock, which would change a model on every build.
+        noise.seed_set(1)
         importlib.import_module(f"models.{name}").build(os.path.abspath(args.out))
         print(f"BUILT {name} in {time.time() - started:.1f}s", flush=True)
 
