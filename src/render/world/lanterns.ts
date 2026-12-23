@@ -26,9 +26,10 @@ void main() {
   vUv = uv;
   vPower = aHalo.w;
   vec4 center = viewMatrix * vec4(aHalo.xyz, 1.0);
+  // The whole quad comes 0.7 m towards the eye, so the roof around the flame does not cut it.
+  float pull = 1.0 - 0.7 / length(center.xyz);
   center.xy += position.xy * (0.94 + 0.06 * aHalo.w);
-  // Pull towards the eye so the halo is not cut by the roof around the flame.
-  center.xyz *= 1.0 - 0.7 / length(center.xyz);
+  center.xyz *= pull;
   gl_Position = projectionMatrix * center;
 }
 `;
