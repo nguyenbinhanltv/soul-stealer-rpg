@@ -65,7 +65,7 @@ Commit the GLB files together with the manifest. The game requests each model wi
 | `scripts` | Setup, models, checks, deployment |
 | `deploy` | nginx and Kubernetes files |
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the parts depend on each other.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the parts depend on each other. [docs/STATUS.md](docs/STATUS.md) lists what is done, what is unverified and what comes next.
 
 ## Run a release on this computer
 
