@@ -282,9 +282,19 @@
   }
 }
 
+@media (max-width: 620px) and (max-height: 439px) {
+  .fan {
+    --k: 0.58px;
+  }
+  .ui[data-touch='true'] .hud__bottom {
+    grid-template-columns: 126px auto;
+    gap: 6px;
+  }
+}
+
 /* --- Upright --------------------------------------------------------------------- */
 
-@media (max-width: 620px), (max-width: 1000px) and (orientation: portrait) {
+@media (max-width: 620px) and (min-height: 440px), (max-width: 1000px) and (orientation: portrait) {
   .hud {
     /* How far the row at the bottom reaches up. */
     --deck: calc(var(--bottom) + 158px);
