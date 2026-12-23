@@ -58,7 +58,8 @@ varying vec3 vView;
 varying float vHeight;
 void main() {
   vec3 normal = normalize(vNormal);
-  float edge = pow(1.0 - abs(dot(normal, normalize(vView))), 2.0);
+  float edge = 1.0 - abs(dot(normal, normalize(vView)));
+  edge *= edge;
   // From above the hat is most of him, and its slopes all face the eye alike: light from the side makes it a cone again.
   float slope = smoothstep(-0.05, 0.85, dot(normal, SIDE));
   edge = mix(edge, 0.02 + 0.26 * slope + 0.3 * smoothstep(0.86, 1.0, vBrim), smoothstep(0.0, 0.1, vBrim));

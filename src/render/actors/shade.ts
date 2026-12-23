@@ -35,7 +35,7 @@ varying vec3 vNormal;
 varying vec3 vView;
 varying float vHeight;
 void main() {
-  float edge = pow(1.0 - abs(dot(normalize(vNormal), normalize(vView))), 1.5);
+  float edge = pow(max(0.0, 1.0 - abs(dot(normalize(vNormal), normalize(vView)))), 1.5);
   // Hems and soles dip into the ground, which is not hiding him.
   float body = (0.34 + 0.5 * edge) * smoothstep(0.06, 0.3, vHeight);
   gl_FragColor = vec4(uColor * body, body * 0.8);

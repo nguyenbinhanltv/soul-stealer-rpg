@@ -144,7 +144,8 @@ void main() {
   } else {
     // Hairs of light that run round with the swell, like one turn of a brush.
     float grain = spread(texture2D(uNoise, vec2(turn * 2.0 + seed, v * 0.9 + seed * 3.0)).r);
-    float crest = exp(-pow((v - 0.66) / 0.075, 2.0));
+    float off = (v - 0.66) / 0.075;
+    float crest = exp(-off * off);
     float back = smoothstep(0.0, 0.62, v) * (1.0 - smoothstep(0.62, 0.74, v));
     float whole = smoothstep(vPhase.x - 0.1, vPhase.x + 0.25, grain + 0.1);
     paint((mix(tint, hot, 0.5) * crest * (0.4 + 0.9 * grain) + tint * back * back * (0.05 + 0.3 * grain * grain)) * whole * vPhase.z, vTint.a * (crest * 0.6 + back * back * 0.22) * whole);

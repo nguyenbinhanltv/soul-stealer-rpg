@@ -68,7 +68,8 @@ ${BRUSH_GLSL}
 float ray(vec2 p, float reach, float width) {
   float x = max(0.0, 1.0 - abs(p.x) / reach);
   float w = width * x + 0.004;
-  return x * exp(-pow(p.y / w, 2.0));
+  float off = p.y / w;
+  return x * exp(-off * off);
 }
 
 void main() {
@@ -96,8 +97,10 @@ void main() {
     float swell = vKind < 3.5 ? pow(q, 0.8) * (1.0 - smoothstep(0.93, 1.0, q)) : pow(sin(3.14159 * q), 0.8);
     float grain = spread(texture2D(uNoise, vec2(vAt.x * 0.35 + vPhase.w, vAt.y * 0.22 + vPhase.w * 5.0)).r);
     float w = max(swell, 0.02);
-    float core = exp(-pow(vAt.y / (0.24 * w), 2.0));
-    float sheath = exp(-pow(vAt.y / (0.62 * w), 2.0)) * (0.25 + 0.75 * grain);
+    float off = vAt.y / w;
+    off *= off;
+    float core = exp(-off / 0.0576);
+    float sheath = exp(-off / 0.3844) * (0.25 + 0.75 * grain);
     paint((hot * core * 1.9 + tint * sheath * 0.6) * swell * power, vTint.a * (core * 0.6 + sheath * 0.5) * swell * saturate(power));
   }
 }

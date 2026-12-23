@@ -93,7 +93,8 @@ void main() {
   float swell = spread(texture2D(uNoise, vAt * 0.13 + seed * 7.0).r);
   float width = mix(0.045, 0.115, swell);
   float rim = inside * smoothstep(-width - px, -width * 0.35 + px, d);
-  float spark = inside * exp(-pow((d + 0.022) / (0.014 + px * 0.5), 2.0));
+  float near = (d + 0.022) / (0.014 + px * 0.5);
+  float spark = inside * exp(-near * near);
   float inner = exp(min(d + width, 0.0) * 2.4) * inside;
   float outline = (1.0 - smoothstep(0.0, 0.12, d)) * (1.0 - inside);
 
