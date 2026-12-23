@@ -136,6 +136,8 @@ export interface EnemyState {
   /** Planned length of `anim` in seconds; 0 for looping ones (idle, move). */
   animDuration: number;
   attack: AttackId | null;
+  /** The attack follows straight on from another of its kind: the mirrored second cut, or the full leap after the hop. */
+  encore: boolean;
   /** 1 on the tick it was hit, fading to 0. */
   flash: number;
 }

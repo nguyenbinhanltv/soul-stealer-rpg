@@ -282,6 +282,20 @@ describe('the warden', () => {
     expect(warden.hp).toBe(hp);
   });
 
+  it('answers every cut in autumn with one from the other side', () => {
+    const { field, warden } = summon('autumn');
+    const cuts: boolean[] = [];
+    for (let i = 0; i < 60 * 60; i++) {
+      const { player } = field.state;
+      // Stay close, so that it has reason to cut.
+      Object.assign(player, { x: warden.x + 2.5, z: warden.z });
+      if (only(field.tap(), 'enemyAttack').some((event) => event.attack === 'cleave')) cuts.push(warden.encore);
+      if (warden.attack === null) expect(warden.encore && warden.anim === 'windup').toBe(false);
+    }
+    expect(cuts.length).toBeGreaterThan(5);
+    cuts.forEach((encore, i) => expect(encore).toBe(i % 2 === 1));
+  });
+
   it('hops in winter before it comes down with its full weight', () => {
     const { field } = summon('winter');
     const landings: { radius: number; rings: number }[] = [];

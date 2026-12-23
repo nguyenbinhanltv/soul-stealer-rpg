@@ -1630,6 +1630,33 @@ def cleave():
             elbow_L=(0.7, 0.3, 0.6), foot_R=(-0.76, 0.44, 0, 24, -26))
     cut_.at(0.40, hips=(0.13, -0.29, -0.36, 11, 0, 35), torso=(13, 7, 45), look=(-7, 0, 10), arm_R=(0.74, -1.06, -0.34), blade=(130, 5, 95),
             arm_L=(0.98, 0.80, -1.04), foot_R=(-0.72, 0.36, 0, 26, -14))
+    return windup, cut_, *cleave_back(cut_)
+
+
+# Where the first cut leaves him, and how he gathers for the one that comes back: right foot forward, blade behind the left shoulder.
+SPENT = pose(COILED, hips=(0.13, -0.29, -0.36, 11, 0, 35), torso=(13, 7, 45), look=(-7, 0, 10), arm_R=(0.74, -1.06, -0.34), elbow_R=(-0.9, 0.3, 0.1),
+             blade=(130, 5, 95), arm_L=(0.98, 0.80, -1.04), elbow_L=(0.7, 0.3, 0.6), foot_R=(-0.72, 0.36, 0, 26, -14))
+GATHERED_LEFT = pose(SPENT, hips=(0.12, -0.10, -0.46, 9, 0, 44), torso=(8, 8, 54), look=(-9, 0, 2), arm_R=(0.70, -0.78, 0.02), blade=(166, 17, 270),
+                     arm_L=(1.06, 0.46, -0.72), foot_L=(0.70, 0.02, 0, 10, 30), foot_R=(-0.56, -0.46, 0, 0, -6))
+
+
+def cleave_back(before):
+    """The mirror of the cut before it. Only the warden of autumn follows up like this."""
+    windup = Take("cleave_back_windup", 0.9, SPENT, after=before)
+    windup.at(0.26, foot_R=(-0.68, -0.06, 0.12, 14, -10)).at(0.46, hit=True, foot_R=GATHERED_LEFT["foot_R"])
+    windup.at(0.44, foot_L=(0.68, -0.30, 0, 4, 16)).at(0.62, foot_L=GATHERED_LEFT["foot_L"])
+    # The wrist turns over, so the edge leads on the way back.
+    windup.at(0.30, arm_R=(0.78, -0.92, -0.18), blade=(146, 12, 180))
+    windup.at(0.62, hips=(0.12, -0.12, -0.42, 9, 0, 41), torso=(8, 8, 50), look=GATHERED_LEFT["look"], arm_R=(0.72, -0.80, -0.03), blade=(162, 15, 262),
+              arm_L=GATHERED_LEFT["arm_L"])
+    windup.at(0.9, **{k: GATHERED_LEFT[k] for k in ("hips", "torso", "arm_R", "blade")})
+
+    cut_ = Take("cleave_back", 0.4, GATHERED_LEFT, after=windup)
+    cut_.at(0.09, hips=(0.02, -0.28, -0.46, 13, 0, 6), torso=(16, 0, 6), arm_R=(-0.10, -1.42, -0.52), blade=(14, -12, 270), arm_L=(1.10, 0.10, -0.80))
+    cut_.at(0.20, hips=(-0.08, -0.34, -0.42, 13, 0, -20), torso=(16, -4, -26), arm_R=(-0.92, -1.12, -0.46), blade=(-72, -7, 268), arm_L=(0.98, -0.38, -0.86),
+            foot_L=(0.70, 0.02, 0, 26, 18))
+    cut_.at(0.40, hips=(-0.12, -0.34, -0.38, 10, 0, -30), torso=(12, -6, -40), look=(-7, 0, -8), arm_R=(-1.24, -0.62, -0.30), blade=(-124, 6, 265),
+            arm_L=(0.84, -0.62, -0.92), foot_L=(0.68, 0.0, 0, 28, 8))
     return windup, cut_
 
 

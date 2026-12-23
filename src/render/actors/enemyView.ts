@@ -178,6 +178,7 @@ export class EnemyView {
     if (anim === 'recover') clip = 'idle';
     else if (anim === 'windup' && attack) clip = WINDUPS[attack];
     else if (anim === 'attack' && attack) clip = attack;
+    if (enemy.encore && attack === 'cleave') clip = clip.replace('cleave', 'cleave_back');
     // The warden shrugs off light hits and roars without warning: no clips for those.
     if (!motion.has(clip)) clip = 'idle';
 

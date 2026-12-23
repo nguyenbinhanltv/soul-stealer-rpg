@@ -70,6 +70,7 @@ export function spawnEnemy(w: World, kind: EnemyKind, x: number, z: number, elit
     animTime: 0,
     animDuration: CLIPS[kind].spawn,
     attack: null,
+    encore: false,
     flash: 0,
     vx: 0,
     vz: 0,

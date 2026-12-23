@@ -90,9 +90,10 @@ export function createSlashes(kit: Kit): SceneSystem {
       const arc = arcs.add(clock.now, 0.17, 0.3);
       arc.at.set(foe.x, 1.05, foe.z);
       arc.facing = warning?.facing ?? foe.facing;
-      arc.from = half;
-      arc.to = -half;
-      arc.roll = -0.1;
+      const way = foe.encore ? -1 : 1;
+      arc.from = way * half;
+      arc.to = -way * half;
+      arc.roll = -0.1 * way;
       arc.reach = warning?.radius ?? foe.radius + 3.6;
       arc.width = arc.reach * 0.36;
       arc.thick = 0.22;

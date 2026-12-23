@@ -217,6 +217,7 @@ function stalk(w: World, warden: Enemy, mind: WardenMind): void {
 function begin(w: World, warden: Enemy, mind: WardenMind, choice: Choice, haste: number): void {
   const windup = wholeTicks((MOVES[choice].windup * haste) / pace(mind));
   windUp(w, warden, choice, windup);
+  warden.encore = mind.encored;
   if (choice === 'cleave') {
     warn(w, warden, 'sector', CLEAVE.radius, windup + wholeTicks(CLEAVE.strikeAt), CLEAVE.halfAngle);
   } else if (choice === 'leap') {
