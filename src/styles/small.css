@@ -290,6 +290,27 @@
     grid-template-columns: 126px auto;
     gap: 6px;
   }
+
+  /* Everything has to fit 320 pixels of height. */
+  .title__name {
+    font-size: 18vh;
+  }
+  .title__sub {
+    font-size: 17px;
+  }
+  .title__start {
+    margin: 6px 0 8px;
+  }
+  .paused {
+    gap: 20px;
+  }
+  .paused__side {
+    width: 364px;
+    padding-left: 20px;
+  }
+  .paused__settings {
+    gap: 20px;
+  }
 }
 
 /* --- Upright --------------------------------------------------------------------- */
