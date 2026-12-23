@@ -1,6 +1,6 @@
 /** Ribbons behind the katana and behind every blade in flight. */
 import { Color, Vector3 } from 'three';
-import { TIER_SCALE } from '../../game/config';
+import { CRESCENT, TIER_SCALE } from '../../game/config';
 import type { BladeArchetype } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { TIER_COLORS, TIER_GLOW } from '../palette';
@@ -30,7 +30,7 @@ export function createTrails(kit: Kit): SceneSystem {
   const { ctx, clock, ribbons, blades } = kit;
   const { anchors, camera } = ctx;
   const katana = new Trail(24);
-  const katanaLook: TrailLook = { style: RIBBON.steel, tint: COLORS.slash.clone().lerp(COLORS.soul, 0.35), strength: 0.8, life: KATANA_LIFE, facing: 0, opens: 0, steps: 5, seed: 0.37 };
+  const katanaLook: TrailLook = { style: RIBBON.steel, tint: new Color(), strength: 0.8, life: KATANA_LIFE, facing: 0, opens: 0, steps: 5, seed: 0.37 };
   let lastSwing = -1;
   const rush = new Trail(24);
   const rushLook: TrailLook = { style: RIBBON.rush, tint: COLORS.soul, strength: 1, life: RUSH.life, facing: RUSH.width, opens: 0, steps: 4, seed: 0.61 };
@@ -58,6 +58,10 @@ export function createTrails(kit: Kit): SceneSystem {
         katana.record(now, anchors.bladeBase, anchors.bladeTip);
         lastSwing = now;
       }
+      // The more souls burn in its edge, the more of them it leaves in the air.
+      const souls = sim.soul.edge / CRESCENT.souls;
+      katanaLook.tint.copy(COLORS.slash).lerp(COLORS.soul, 0.35 + 0.45 * souls);
+      katanaLook.strength = 0.8 + 0.7 * souls;
       katana.expire(now, KATANA_LIFE);
       katana.draw(ribbons, now, eye, katanaLook);
 

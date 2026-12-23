@@ -2,6 +2,7 @@
 import { constrain } from './arena';
 import { strikeEnemy } from './combat';
 import { PLAYER, SLASH, TICK } from './config';
+import { loose } from './crescent';
 import { isHeavy } from './enemies';
 import { isAlive, isAloft, isHittable } from './enemies/common';
 import { approach, clamp, countDown, EPSILON, length, lerp, share, smoothstep, turnBetween, turnTowards } from './math';
@@ -173,6 +174,7 @@ function landSlash(w: World): void {
     const damage = SLASH.damage * SLASH.comboMul[player.combo] * player.damageMul * (crit ? SLASH.critMul : 1);
     strikeEnemy(w, enemy, { damage, dirX, dirZ, push: SLASH_PUSH[player.combo], stagger: 0, poise: 0, crit, source: 'katana' });
   }
+  if (player.combo === 2) loose(w, player.slashFacing);
 }
 
 // --- Turning and moving ----------------------------------------------------------------------

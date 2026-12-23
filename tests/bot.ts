@@ -3,7 +3,7 @@
  * threats late, misses some of them, keeps moving, and uses its blades. The
  * tests use it to check the rules on thousands of ticks and to judge balance.
  */
-import { ARENA, LANTERNS, MAX_BLADES, PLAYER, SLASH, STILL, TICK } from '../src/game/config';
+import { ARENA, CRESCENT, LANTERNS, MAX_BLADES, PLAYER, SLASH, STILL, TICK } from '../src/game/config';
 import { Rng } from '../src/game/rng';
 import { createSim } from '../src/game/sim';
 import type { BiomeId, EnemyState, GameEvent, PlayerInput, Sim, SimState, TelegraphState } from '../src/game/types';
@@ -237,7 +237,7 @@ export class Bot {
 
 // --- Rules that hold on every tick ------------------------------------------------
 
-const LIMITS = { enemies: 30, orbs: 140, projectiles: 140, telegraphs: 24, shockwaves: 24 };
+const LIMITS = { enemies: 30, orbs: 140, projectiles: 140, telegraphs: 24, shockwaves: 24, crescents: 3 };
 const MELEE = new Set(['claw', 'slam', 'cleave', 'leap']);
 
 /** Adds up every number in a list of objects: the sum is finite only if all of them are. */
@@ -250,9 +250,9 @@ function total(items: readonly object[]): number {
 }
 
 function totalOf(state: SimState): number {
-  const { player, soul, volley, wheel, wave, stats, rank, blades, enemies, orbs, projectiles, telegraphs, shockwaves } = state;
+  const { player, soul, volley, wheel, wave, stats, rank, blades, enemies, orbs, projectiles, telegraphs, shockwaves, crescents } = state;
   const single = total([player, soul, volley, wheel, wave, stats, rank]);
-  return single + total(blades) + total(enemies) + total(orbs) + total(projectiles) + total(telegraphs) + total(shockwaves);
+  return single + total(blades) + total(enemies) + total(orbs) + total(projectiles) + total(telegraphs) + total(shockwaves) + total(crescents);
 }
 
 /** Whether a point is within a distance of the centre. False for anything that is not a number. */
@@ -276,6 +276,7 @@ export function findViolation(state: SimState): string | null {
     if (within(player.x - x, player.z - z, radius + PLAYER.radius - 1e-5)) return 'the ronin stands inside a lantern';
   }
   if (!between(soul.gauge, 0, soul.need) || !between(soul.fervor, 0, 1)) return `gauge ${soul.gauge}/${soul.need}, fervor ${soul.fervor}`;
+  if (!between(soul.edge, 0, CRESCENT.souls)) return `${soul.edge} souls in the edge of the katana`;
   if (!between(wave.index, 1, wave.total) || !(wave.remaining >= 0) || !(wave.timer >= 0)) return `wave ${wave.index} with ${wave.remaining} left`;
   if (!between(rank.points, rank.floor, (rank.next ?? Infinity) - 1)) return `rank ${rank.index} with ${rank.points} points`;
   if (!between(blades.length, 1, MAX_BLADES)) return `${blades.length} blades`;
@@ -295,7 +296,7 @@ export function findViolation(state: SimState): string | null {
 }
 
 function findCrowdViolation(state: SimState): string | null {
-  const { enemies, orbs, projectiles, telegraphs, shockwaves } = state;
+  const { enemies, orbs, projectiles, telegraphs, shockwaves, crescents } = state;
   let windups = 0;
   for (const enemy of enemies) {
     const { kind, hp, maxHp, anim, attack, flash } = enemy;
@@ -313,11 +314,15 @@ function findCrowdViolation(state: SimState): string | null {
   }
   for (const orb of orbs) if (!within(orb.x, orb.z, ARENA.radius) || !between(orb.age, 0, 4)) return `an orb is ${orb.age.toFixed(1)} s old`;
   for (const bolt of projectiles) if (!within(bolt.x, bolt.z, ARENA.radius + 1)) return 'a bolt left the arena';
+  for (const { x, z, flown, range } of crescents) {
+    if (!within(x, z, ARENA.radius + 1.5) || !between(flown, 0, range)) return `a crescent flew ${flown} of ${range} m, to ${x}, ${z}`;
+  }
   if (enemies.length > LIMITS.enemies) return `${enemies.length} enemies`;
   if (orbs.length > LIMITS.orbs) return `${orbs.length} orbs`;
   if (projectiles.length > LIMITS.projectiles) return `${projectiles.length} bolts`;
   if (telegraphs.length > LIMITS.telegraphs) return `${telegraphs.length} warnings`;
   if (shockwaves.length > LIMITS.shockwaves) return `${shockwaves.length} shockwaves`;
+  if (crescents.length > LIMITS.crescents) return `${crescents.length} crescents`;
   return null;
 }
 

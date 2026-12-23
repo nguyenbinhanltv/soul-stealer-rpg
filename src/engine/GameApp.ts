@@ -1,7 +1,7 @@
 /** Owns the renderer, the simulation, every visual system and the frame loop. */
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
-import { BIOME_NAMES, BIOME_ORDER, BLADES, RANKS, STILL, TICK, WHEEL } from '../game/config';
+import { BIOME_NAMES, BIOME_ORDER, BLADES, CRESCENT, RANKS, STILL, TICK, WHEEL } from '../game/config';
 import { createSim } from '../game/sim';
 import type { BiomeId, GameEvent, PlayerInput, Sim } from '../game/types';
 import { createActorSystems } from '../render/actors';
@@ -367,6 +367,14 @@ export class GameApp implements GameCommands {
       case 'wheelReady':
         this.explain('wheel', WHEEL.name, 'Fervor can turn the blades into a wheel');
         break;
+      case 'edgeFull':
+        this.explain('edge', CRESCENT.name, 'The katana is full of souls: its third cut lets them fly');
+        break;
+      case 'crescent':
+        rig.shake(0.3);
+        rig.kick(Math.sin(event.facing), Math.cos(event.facing), 0.2);
+        this.freeze(0.05);
+        break;
       case 'still':
         this.stillness.begin(event.x, event.z);
         this.freeze(0.1);
@@ -491,6 +499,7 @@ export class GameApp implements GameCommands {
       gauge: soul.gauge,
       need: soul.need,
       fervor: soul.fervor,
+      edge: soul.edge / CRESCENT.souls,
       wheelReady: wheel.ready,
       autoSlash: player.autoSlash,
       dash: player.dashCooldown > 0 ? 1 - player.dashCooldownLeft / player.dashCooldown : 1,

@@ -140,6 +140,22 @@ export const STILL = {
   span: 4,
 } as const;
 
+/** Phệ Hồn Trảm: once souls have filled the katana's edge, the finishing cut lets them fly as a crescent. */
+export const CRESCENT = {
+  name: 'Phệ Hồn Trảm',
+  meaning: 'Soul-devouring cut',
+  /** Souls that fill the edge. */
+  souls: 12,
+  /** Metres per second, how far it flies, and half its width. */
+  speed: 21,
+  range: 13,
+  halfSpan: 1.9,
+  damage: 110,
+  push: 7,
+  stagger: 0.5,
+  poise: 8,
+} as const;
+
 export const SOUL = {
   /** Souls needed for the first blade; grows with each one gained. */
   baseNeed: 6,
@@ -175,7 +191,7 @@ export const ENEMIES: Record<EnemyKind, EnemySpec> = {
 export const ELITE = { size: 1.2, hp: 2.4, damage: 1.35, speed: 1.12, souls: 3, points: 3 } as const;
 
 /** Enemy health and damage are multiplied by these for every zone after the first. */
-export const ZONE_GROWTH = { hp: 2.1, damage: 1.3 } as const;
+export const ZONE_GROWTH = { hp: 2.2, damage: 1.3 } as const;
 
 /** By this zone every blade and rank is at its best, so from here on health grows by `hp` instead. */
 export const LATE_ZONES = { from: 5, hp: 1.25 } as const;

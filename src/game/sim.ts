@@ -2,6 +2,7 @@
 import { addBlade, dropWeakest, updateArsenal } from './arsenal';
 import { createBlade, rememberPose, setBladePhase } from './blade';
 import { MAX_BLADES, RANKS, SOUL, TICK } from './config';
+import { updateCrescents } from './crescent';
 import { raise, updateEnemies } from './enemies';
 import { defeat, isAlive } from './enemies/common';
 import { resetFan, snapToFan } from './fan';
@@ -60,6 +61,10 @@ function beginTick(w: World, foesMove: boolean): void {
     orb.py = orb.y;
     orb.pz = orb.z;
   }
+  for (const crescent of state.crescents) {
+    crescent.px = crescent.x;
+    crescent.pz = crescent.z;
+  }
   state.wheel.px = state.wheel.x;
   state.wheel.pz = state.wheel.z;
   state.wheel.pangle = state.wheel.angle;
@@ -99,6 +104,7 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
     beginVigil(w);
     return;
   }
+  updateCrescents(w);
   updateLock(w, input.cycleTarget);
   updateBlades(w);
   updateOrbs(w);
@@ -113,6 +119,7 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
 function mourn(w: World, foesMove: boolean): void {
   restInPeace(w);
   if (foesMove) moveFoes(w);
+  updateCrescents(w);
   keepVigil(w);
   freeOrbs(w);
 }
@@ -135,6 +142,7 @@ function clearField(w: World): void {
   state.projectiles.length = 0;
   state.telegraphs.length = 0;
   state.shockwaves.length = 0;
+  state.crescents.length = 0;
   state.boss = null;
   state.lockId = 0;
   state.volley.phase = 'ready';
@@ -176,7 +184,7 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   Object.assign(state.player, createPlayer(TITLE_FACING), { autoSlash: state.player.autoSlash });
   state.blades.length = 0;
   for (const [archetype, tier] of blades) state.blades.push(createBlade(w, archetype, tier, state.blades.length));
-  Object.assign(state.soul, { gauge: 0, need: SOUL.baseNeed, fervor: 0, devoured: 0 });
+  Object.assign(state.soul, { gauge: 0, need: SOUL.baseNeed, fervor: 0, edge: 0, devoured: 0 });
   state.wheel.ready = false;
   Object.assign(state.rank, { index: 0, points: 0, floor: RANKS[0].points, next: RANKS[1].points });
   Object.assign(state.stats, { time: 0, kills: 0, bossKills: 0, merges: 0, damageDealt: 0, damageTaken: 0 });

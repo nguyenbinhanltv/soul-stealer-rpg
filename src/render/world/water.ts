@@ -240,6 +240,7 @@ export function createWater(ctx: RenderContext): SceneSystem {
   };
   let stride = 0;
   let dashTrail = 0;
+  let furrow = 0;
 
   // --- Mirror ---
   const mirror = new PerspectiveCamera();
@@ -314,6 +315,9 @@ export function createWater(ctx: RenderContext): SceneSystem {
         case 'bladeImpact':
           splash(event.x, event.z, event.archetype === 'crush' ? 1.3 : 0.6, event.archetype === 'crush' ? 4.5 : 2.4, 1.5, 4);
           break;
+        case 'crescent':
+          splash(event.x, event.z, 1, 5, 1.1, 4);
+          break;
         case 'recallCleave':
           splash(event.x, event.z, 1.1, 6, 1.1, 3);
           break;
@@ -358,6 +362,11 @@ export function createWater(ctx: RenderContext): SceneSystem {
           stride = 0;
           splash(anchors.root.x, anchors.root.z, 0.4, 1.8, 0.9, 8);
         }
+      }
+      furrow += frame.simDt;
+      if (furrow > 0.09) {
+        furrow = 0;
+        for (const { x, z } of sim.crescents) splash(x, z, 0.55, 2.6, 1.2, 6);
       }
       const shapes = material.uniforms.uRippleShape.value as Vector2[];
       const values = material.uniforms.uRipples.value as Vector4[];

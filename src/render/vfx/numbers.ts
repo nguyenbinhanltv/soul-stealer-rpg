@@ -112,7 +112,7 @@ export function createNumbers(kit: Kit): SceneSystem {
   };
 
   const hit = (e: Extract<GameEvent, { type: 'hit' }>) => {
-    show(e.enemyId, e.damage, e.crit, e.x, e.y + 0.45, e.z, e.dirX < 0 ? -1 : 1, e.source === 'katana' ? FACE : BLADE_FACE);
+    show(e.enemyId, e.damage, e.crit, e.x, e.y + 0.45, e.z, e.dirX < 0 ? -1 : 1, e.source === 'katana' || e.source === 'crescent' ? FACE : BLADE_FACE);
   };
 
   return {

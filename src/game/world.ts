@@ -4,6 +4,7 @@ import type { WardenMind } from './enemies/warden';
 import { Rng } from './rng';
 import type {
   BladeState,
+  CrescentState,
   EnemyKind,
   EnemyState,
   GameEvent,
@@ -123,6 +124,12 @@ export interface Shockwave extends ShockwaveState {
   spent: boolean;
 }
 
+export interface Crescent extends CrescentState {
+  damage: number;
+  /** Enemies it has already gone through. */
+  struck: number[];
+}
+
 export interface State extends SimState {
   player: Player;
   blades: Blade[];
@@ -130,6 +137,7 @@ export interface State extends SimState {
   orbs: Orb[];
   projectiles: Projectile[];
   shockwaves: Shockwave[];
+  crescents: Crescent[];
 }
 
 export interface Recruit {
@@ -239,7 +247,8 @@ export function createWorld(): World {
       projectiles: [],
       telegraphs: [],
       shockwaves: [],
-      soul: { gauge: 0, need: SOUL.baseNeed, fervor: 0, devoured: 0 },
+      crescents: [],
+      soul: { gauge: 0, need: SOUL.baseNeed, fervor: 0, edge: 0, devoured: 0 },
       volley: { phase: 'ready', cooldownLeft: 0, cooldown: VOLLEY.cooldown },
       wheel: { ready: false, presence: 0, x: 0, z: 0, px: 0, pz: 0, angle: 0, pangle: 0 },
       still: createStill(),

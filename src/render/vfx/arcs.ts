@@ -109,7 +109,7 @@ const ALONG = 60;
 const ACROSS = [-1, -0.62, -0.28, 0, 0.28, 0.62, 1];
 
 /** A strip folded along its cutting edge: x runs along the arc, y across from one inner rim over the edge to the other. */
-function strokeShape(): BufferGeometry {
+export function strokeShape(): BufferGeometry {
   const position: number[] = [];
   const index: number[] = [];
   const row = ACROSS.length;

@@ -23,6 +23,9 @@ function Health() {
   );
 }
 
+/** The blade of the katana in the units of `.edge`, from the guard to the point. */
+const BLADE = 'M21.500 8.800C43 7.600 64 5.800 82 2';
+
 function Souls() {
   const gauge = useHud((s) => Math.floor(s.gauge));
   const need = useHud((s) => s.need);
@@ -33,6 +36,18 @@ function Souls() {
         Souls {gauge} / {need}
       </p>
     </>
+  );
+}
+
+/** The katana, bright from the guard as far as souls have filled its edge. */
+function Edge() {
+  const edge = useHud((s) => s.edge);
+  return (
+    <svg className="edge" viewBox="0 0 84 14" data-full={edge === 1} role="meter" aria-label="Souls in the katana" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(edge * 100)} aria-valuetext={edge === 1 ? 'Full' : percent(edge)}>
+      <path className="edge__hilt" d="M1.500 11L17 9.300M19.300 5V13" />
+      <path className="edge__blade" d={BLADE} />
+      <path className="edge__blade edge__souls" d={BLADE} pathLength={1} strokeDashoffset={1 - edge} />
+    </svg>
   );
 }
 
@@ -56,6 +71,7 @@ export function Vitals() {
       <Health />
       <div className="souls">
         <Souls />
+        <Edge />
         <Fervor />
       </div>
     </section>

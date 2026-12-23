@@ -48,6 +48,16 @@ export const SOUNDS = {
     build: () => make(0.6, (o) => air(o, { seed: 14, gain: 0.8, attack: 0.001, decay: 0.03, from: 5200, to: 1200, sweep: 0.08 }), (o) => ring(o, { gain: 0.8, decay: 0.14, pitch: 1730, partials: METAL }), (o) => tone(o, { gain: 0.7, attack: 0.001, decay: 0.06, from: 200, to: 70, glide: 0.03, grit: 0.5 })),
     gain: 0.34, rest: 0.09, vary: 0.05, echo: 0.2,
   },
+  /** Souls have reached the point of the katana. */
+  brim: {
+    build: () => make(0.7, (o) => ring(o, { gain: 0.8, attack: 0.03, decay: 0.16, pitch: 1175, partials: METAL }), (o) => climb(o, 0.02, 0.05, [19, 24], 0.2), (o) => air(o, { seed: 15, gain: 0.25, attack: 0.12, decay: 0.1, from: 2400, to: 6400, sweep: 0.24, focus: 3 })),
+    gain: 0.2, rest: 0.5, vary: 0, echo: 0.45, vital: true,
+  },
+  /** They all leave it at once. */
+  crescent: {
+    build: () => make(0.85, (o) => air(o, { seed: 16, gain: 1, attack: 0.02, decay: 0.16, from: 620, via: 4400, to: 380, sweep: 0.5, focus: 1.2 }), (o) => tone(o, { gain: 0.8, attack: 0.003, decay: 0.2, from: 230, to: 58, glide: 0.07, grit: 0.35 }), (o) => climb(o, 0.03, 0.05, [12, 7, 0], 0.2)),
+    gain: 0.44, rest: 0.2, vary: 0.03, echo: 0.4, vital: true,
+  },
   // --- Flying blades --------------------------------------------------------------
   volley: {
     build: () => make(0.75, (o) => air(o, { seed: 21, gain: 1, attack: 0.16, decay: 0.12, from: 320, via: 1500, to: 3600, sweep: 0.4, focus: 1.6 }), (o) => ring(o, { at: 0.16, gain: 0.35, decay: 0.16, pitch: 1175, partials: METAL })),

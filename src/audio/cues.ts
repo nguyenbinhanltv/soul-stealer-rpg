@@ -54,6 +54,10 @@ export function cueFor(event: GameEvent): Cue | null {
     }
     case 'devour':
       return { sound: 'soul' };
+    case 'edgeFull':
+      return { sound: 'brim' };
+    case 'crescent':
+      return { sound: 'crescent', x: event.x };
     case 'bladeGained':
       return { sound: 'gain' };
     case 'bladeMerged':

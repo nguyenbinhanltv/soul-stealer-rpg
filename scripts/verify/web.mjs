@@ -297,6 +297,18 @@ try {
   const devoured = await page.evaluate(() => window.__HON_KIEM__.sim.state.soul.devoured);
   await until((state, _, before) => state.soul.devoured > before + 2, devoured, 40_000);
   check('defeated enemies are devoured as souls', true);
+  // One soul short of a full katana: the next one fills it, and the third cut lets them all go.
+  await page.evaluate(() => {
+    const { soul } = window.__HON_KIEM__.sim.state;
+    soul.edge = Math.max(soul.edge, 11);
+  });
+  await page.locator('.edge[data-full="true"]').waitFor({ timeout: 40_000 });
+  await freezeWhen((state) => state.crescents.some((crescent) => crescent.flown > 3.5), undefined, 40_000);
+  await shoot('crescent');
+  const left = await page.evaluate(() => window.__HON_KIEM__.sim.state.soul.edge);
+  await thaw();
+  await until((state) => state.crescents.length === 0);
+  check('a katana full of souls lets them fly as a crescent', left < 12, `${left} souls left in its edge`);
   report.perf.fight = await measure(3);
 
   // --- Boss ----------------------------------------------------------------------------

@@ -4,6 +4,13 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-23: Phệ Hồn Trảm, the soul-devouring cut
+
+- Every soul devoured also burns in the edge of the katana, from the guard towards the point. Twelve fill it, and the next finishing cut lets them fly: a crescent that goes straight on for 13 m, through everyone in its way, and breaks the bolts it meets.
+- The katana itself is the gauge, with a small one of the same shape beside the souls in the HUD. New: a flame along the blade, the crescent with its shreds and wake, ripples under it, brighter slashes as the edge fills, two sounds, a note the first time in a run.
+- Rules in `src/game/crescent.ts`, numbers in `CRESCENT` (`src/game/config.ts`), light in `src/render/vfx/crescents.ts`, tests in `tests/crescent.test.ts`.
+- Each upgrade so far had made the game easier, so enemies now gain health by 2.2 instead of 2.1 per zone. Over 120 bot runs zones 1, 2 and 3 are won in 100, 84 and 58 % (before: 99, 92 and 68 %). About 33 crescents fly in a run and deal 6 % of all damage.
+
 ### 2026-12-23: Tĩnh Thủy, still water
 
 - A dash that begins at most 0.18 s before the blow it avoids stills the pond for 1.7 seconds, at most once every six. Enemies, their warnings, bolts and shockwaves drop to a quarter of their pace; the ronin and his blades do not. The dash is ready again at once, and every slash of the katana is a critical one.
@@ -35,5 +42,4 @@ What was added after the first release, newest first, and what may come next.
 
 - Elite enemies with traits of their own
 - A choice of one blessing out of three between waves
-- A richer devouring effect when many souls arrive at once
 - A passage from one season to the next instead of a plain fade

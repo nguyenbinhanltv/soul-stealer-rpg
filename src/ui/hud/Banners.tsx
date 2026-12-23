@@ -8,10 +8,10 @@ import { hud, type HudBanner } from '../store';
 
 type Kind = HudBanner['kind'];
 
-const HOLD_MS: Record<Kind, number> = { wave: 2300, boss: 3200, zone: 3400, phase: 2800, rank: 4200, blade: 3000, merge: 2600, wheel: 5200, still: 5200 };
+const HOLD_MS: Record<Kind, number> = { wave: 2300, boss: 3200, zone: 3400, phase: 2800, rank: 4200, blade: 3000, merge: 2600, wheel: 5200, still: 5200, edge: 5200 };
 const HEADLINES: ReadonlySet<Kind> = new Set<Kind>(['wave', 'boss', 'zone', 'phase']);
 /** Kinds whose title is a Vietnamese name. */
-const VIETNAMESE: ReadonlySet<Kind> = new Set<Kind>(['boss', 'rank', 'blade', 'merge', 'wheel', 'still']);
+const VIETNAMESE: ReadonlySet<Kind> = new Set<Kind>(['boss', 'rank', 'blade', 'merge', 'wheel', 'still', 'edge']);
 const MAX_NOTES = 3;
 /** Blade news can come many times a minute; it is spoken only after this much silence. */
 const QUIET_MS = 5000;

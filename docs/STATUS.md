@@ -7,10 +7,10 @@ As of 23 December 2026. The vertical slice is complete and live at https://soul-
 | Part | State |
 | --- | --- |
 | Models | Nine GLB files built by Blender scripts, 12.9 MB in total, checked against `scripts/assets/contract.json` |
-| Combat | Move, dash, auto-slash or manual burst, blades that orbit, lock on, fly and return, or form a wheel fed by fervor; a dodge at the last moment slows every enemy |
+| Combat | Move, dash, auto-slash or manual burst, blades that orbit, lock on, fly and return, or form a wheel fed by fervor; a dodge at the last moment slows every enemy; souls fill the katana until its third cut lets them fly |
 | Souls | Orbs, fervor, blade tiers I to V, merging |
 | Progression | Endless zones of five waves with a boss who calls on the season in his second phase, ranks, three seasons |
-| Sound | 42 synthesised effects and instruments, music for each season, for fights and for the boss, three volume levels |
+| Sound | 44 synthesised effects and instruments, music for each season, for fights and for the boss, three volume levels |
 | Interface | HUD, touch controls, pause, quality levels, performance panel |
 | Delivery | A push to `main` builds and tests the image, and Argo CD rolls it out |
 
@@ -20,7 +20,7 @@ An independent review before release reported 15 faults. All of them have been d
 
 - Real phones, iOS Safari and Firefox. Only Chromium on an Apple M1 was tested, with touch emulated.
 - The sound by ear. Levels, tuning and clipping were measured from a recording of the running game; nobody has judged how it feels.
-- Balance with people. A bot wins zone 1 in 99 % of its runs, zone 2 in 92 % and zone 3 in 68 %.
+- Balance with people. A bot wins zone 1 in every run, zone 2 in 84 % and zone 3 in 58 %.
 
 ## Known limits
 

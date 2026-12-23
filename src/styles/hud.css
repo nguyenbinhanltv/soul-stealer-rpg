@@ -347,21 +347,46 @@
 
 .souls {
   display: grid;
-  grid-template-columns: auto minmax(0, auto);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  column-gap: 10px;
+  column-gap: 12px;
   margin-top: 6px;
   font-size: 13px;
   white-space: nowrap;
 }
 .meter--souls {
-  grid-column: span 2;
+  grid-column: 1 / -1;
   height: 3px;
   margin-bottom: 7px;
   /* Too thin for an edge, so the whole track is a grey that shows on black and on snow. */
   background: rgb(62 63 66 / 0.9);
   box-shadow: none;
+}
+/* A katana on its side. Its blade is the gauge. */
+.edge {
+  width: 100%;
+  max-width: 84px;
+  justify-self: center;
+  overflow: visible;
+  fill: none;
+  stroke: rgb(var(--paper) / 0.4);
+  stroke-width: 2;
+  filter: drop-shadow(0 0 2px rgb(var(--ink) / 0.75));
+}
+.edge__hilt {
+  stroke: rgb(var(--paper) / 0.78);
+}
+.edge__souls {
+  stroke: rgb(var(--paper));
+  stroke-width: 2.6;
+  stroke-dasharray: 1;
+  transition: stroke-dashoffset 140ms linear;
+}
+.edge[data-full='true'] {
+  filter: drop-shadow(0 0 4px rgb(var(--paper) / 0.7));
+}
+.edge[data-full='true'] .edge__souls {
+  stroke-width: 3.4;
 }
 .fervor {
   display: flex;

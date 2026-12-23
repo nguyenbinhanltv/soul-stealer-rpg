@@ -251,7 +251,24 @@ export interface SoulState {
   need: number;
   /** 0..1: how strongly recent souls are boosting attack speed and damage. */
   fervor: number;
+  /** Souls in the edge of the katana, up to CRESCENT.souls. */
+  edge: number;
   devoured: number;
+}
+
+/** What a full edge lets fly with the finishing cut. (x, z) is the middle of its leading edge. */
+export interface CrescentState {
+  id: number;
+  x: number;
+  z: number;
+  px: number;
+  pz: number;
+  /** Unit vector it flies along. */
+  dirX: number;
+  dirZ: number;
+  /** Metres behind it, and where it ends. */
+  flown: number;
+  range: number;
 }
 
 export interface VolleyState {
@@ -323,6 +340,7 @@ export interface SimState {
   projectiles: ProjectileState[];
   telegraphs: TelegraphState[];
   shockwaves: ShockwaveState[];
+  crescents: CrescentState[];
   soul: SoulState;
   volley: VolleyState;
   wheel: WheelState;
@@ -335,7 +353,7 @@ export interface SimState {
   stats: RunStats;
 }
 
-export type DamageSource = 'katana' | BladeArchetype | 'recall' | 'cleave' | 'wheel';
+export type DamageSource = 'katana' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'crescent';
 
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
@@ -345,6 +363,9 @@ export type GameEvent =
   | { type: 'kill'; enemyId: number; kind: EnemyKind; x: number; y: number; z: number; elite: boolean }
   | { type: 'devour'; x: number; y: number; z: number; value: number }
   | { type: 'gaugeFull' }
+  /** Souls have filled the edge of the katana, and the finishing cut that lets them fly. */
+  | { type: 'edgeFull' }
+  | { type: 'crescent'; x: number; z: number; facing: number }
   | { type: 'bladeGained'; bladeId: number; archetype: BladeArchetype; tier: BladeTier }
   /** `consumedId` equals `bladeId` when a full fan has no pair and souls raise one blade alone. */
   | { type: 'bladeMerged'; bladeId: number; consumedId: number; archetype: BladeArchetype; tier: BladeTier }
