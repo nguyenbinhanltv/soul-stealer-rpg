@@ -1,0 +1,394 @@
+/**
+ * A player made of code. It plays like a person with a certain skill: it sees
+ * threats late, misses some of them, keeps moving, and uses its blades. The
+ * tests use it to check the rules on thousands of ticks and to judge balance.
+ */
+import { ARENA, LANTERNS, MAX_BLADES, PLAYER, SLASH, TICK } from '../src/game/config';
+import { Rng } from '../src/game/rng';
+import { createSim } from '../src/game/sim';
+import type { BiomeId, EnemyState, GameEvent, PlayerInput, Sim, SimState, TelegraphState } from '../src/game/types';
+
+export const IDLE: PlayerInput = {
+  moveX: 0,
+  moveZ: 0,
+  slash: false,
+  dash: false,
+  volley: false,
+  cycleTarget: false,
+  toggleAuto: false,
+};
+
+export interface Skill {
+  /** Average seconds between a threat appearing and the bot acting on it. */
+  reaction: number;
+  /** Share of threats it notices at all. */
+  awareness: number;
+}
+
+/** Someone who understands the game but does not play it perfectly. */
+export const SENSIBLE: Skill = { reaction: 0.26, awareness: 0.8 };
+
+interface Threat {
+  heeded: boolean;
+  /** Simulation time from which the bot reacts to it. */
+  from: number;
+}
+
+const isUp = (enemy: EnemyState) => enemy.anim !== 'death' && enemy.anim !== 'spawn';
+
+export class Bot {
+  private readonly rng: Rng;
+  private readonly skill: Skill;
+  private readonly threats = new Map<number, Threat>();
+  private readonly input: PlayerInput = { ...IDLE };
+  private circling: 1 | -1 = 1;
+  private circleLeft = 0;
+  private volleyWait = 0;
+
+  constructor(seed: number, skill: Skill = SENSIBLE) {
+    this.rng = new Rng(seed ^ 0x5bd1e995);
+    this.skill = skill;
+  }
+
+  decide(state: SimState): PlayerInput {
+    const { input } = this;
+    Object.assign(input, IDLE);
+    this.fight(state);
+    this.evade(state);
+    this.command(state);
+    return input;
+  }
+
+  /** Notices a threat once, and decides then whether to do something about it. */
+  private heeds(id: number, state: SimState): boolean {
+    let threat = this.threats.get(id);
+    if (!threat) {
+      threat = {
+        heeded: this.rng.chance(this.skill.awareness),
+        from: state.time + this.skill.reaction * this.rng.range(0.7, 1.4),
+      };
+      this.threats.set(id, threat);
+    }
+    return threat.heeded && state.time >= threat.from;
+  }
+
+  private steer(x: number, z: number): void {
+    const size = Math.hypot(x, z);
+    this.input.moveX = size > 0 ? x / size : 0;
+    this.input.moveZ = size > 0 ? z / size : 0;
+  }
+
+  /** Stays at the edge of slashing range of the nearest enemy and circles it. */
+  private fight(state: SimState): void {
+    const { player, enemies } = state;
+    this.circleLeft -= TICK;
+    if (this.circleLeft <= 0) {
+      this.circling = this.rng.sign();
+      this.circleLeft = this.rng.range(1.2, 3);
+    }
+    let nearest: EnemyState | null = null;
+    let gap = Infinity;
+    let crowd = 0;
+    for (const enemy of enemies) {
+      if (!isUp(enemy)) continue;
+      const distance = Math.hypot(enemy.x - player.x, enemy.z - player.z) - enemy.radius;
+      if (distance < 2.2) crowd++;
+      if (distance >= gap) continue;
+      nearest = enemy;
+      gap = distance;
+    }
+    if (!nearest) {
+      if (Math.hypot(player.x, player.z) > 2) this.steer(-player.x, -player.z);
+      return;
+    }
+    const dx = (nearest.x - player.x) / (gap + nearest.radius);
+    const dz = (nearest.z - player.z) / (gap + nearest.radius);
+    const wounded = player.hp < player.maxHp * 0.35;
+    const wanted = wounded || crowd >= 4 ? 4 : SLASH.triggerRange * 0.75;
+    const inwards = Math.max(-1, Math.min(1, (gap - wanted) * 0.8));
+    // Near the rim, drift back to the middle rather than being pinned.
+    const rim = Math.hypot(player.x, player.z) / ARENA.radius;
+    const home = rim > 0.75 ? 0.8 : 0;
+    this.steer(
+      dx * inwards + dz * this.circling * 0.7 - (player.x / ARENA.radius) * home,
+      dz * inwards - dx * this.circling * 0.7 - (player.z / ARENA.radius) * home,
+    );
+  }
+
+  private evade(state: SimState): void {
+    for (const bolt of state.projectiles) {
+      // Bolts fired together are seen as one pattern. Negative, so as not to clash with ids.
+      const pattern = -1 - Math.round((state.time - bolt.age) / TICK);
+      if (this.heeds(pattern, state)) this.sidestep(state, bolt);
+    }
+    for (const warning of state.telegraphs) if (this.heeds(warning.id, state)) this.leave(state, warning);
+    for (const ring of state.shockwaves) {
+      if (!ring.hostile || !this.heeds(ring.id, state)) continue;
+      const dx = ring.x - state.player.x;
+      const dz = ring.z - state.player.z;
+      const gap = Math.hypot(dx, dz) - ring.radius;
+      if (gap < 0 || gap > 1.5) continue;
+      this.steer(dx, dz);
+      this.input.dash = true;
+    }
+  }
+
+  /** Steps off the line of a bolt, or dashes if it is too close for that. */
+  private sidestep(state: SimState, bolt: SimState['projectiles'][number]): void {
+    const { player } = state;
+    const speed = Math.hypot(bolt.vx, bolt.vz);
+    const nx = bolt.vx / speed;
+    const nz = bolt.vz / speed;
+    const dx = player.x - bolt.x;
+    const dz = player.z - bolt.z;
+    const ahead = dx * nx + dz * nz;
+    const aside = dx * nz - dz * nx;
+    if (ahead < -0.3 || ahead > speed * 0.7 || Math.abs(aside) > 1) return;
+    const way = aside >= 0 ? 1 : -1;
+    this.steer(nz * way, -nx * way);
+    if (ahead < speed * 0.16) this.input.dash = true;
+  }
+
+  /** Takes the short way out of a painted shape, dashing when walking would be too slow. */
+  private leave(state: SimState, warning: TelegraphState): void {
+    const { player } = state;
+    const dx = player.x - warning.x;
+    const dz = player.z - warning.z;
+    const distance = Math.hypot(dx, dz);
+    const margin = 0.5;
+    if (distance > warning.radius + margin) return;
+    const nx = distance > 0.01 ? dx / distance : 1;
+    const nz = distance > 0.01 ? dz / distance : 0;
+    let exit = warning.radius + margin - distance;
+    let wayX = nx;
+    let wayZ = nz;
+    if (warning.shape === 'sector') {
+      const fx = Math.sin(warning.facing);
+      const fz = Math.cos(warning.facing);
+      const angle = Math.atan2(nx * fz - nz * fx, nx * fx + nz * fz);
+      const left = warning.halfAngle - Math.abs(angle);
+      if (left < -0.25) return;
+      const around = distance * Math.sin(Math.min(Math.PI / 2, Math.max(0, left))) + margin;
+      if (around < exit) {
+        const way = angle >= 0 ? 1 : -1;
+        exit = around;
+        wayX = nz * way;
+        wayZ = -nx * way;
+      }
+    }
+    // A wall behind the way out is no way out.
+    if (Math.hypot(player.x + wayX * exit, player.z + wayZ * exit) > ARENA.radius) {
+      wayX = -nx;
+      wayZ = -nz;
+      exit += distance;
+    }
+    this.steer(wayX, wayZ);
+    const timeLeft = warning.duration - warning.time;
+    if (exit > PLAYER.speed * 0.8 * timeLeft || timeLeft < 0.15) this.input.dash = true;
+  }
+
+  /** Sends the blades out when there is something to hit, and calls them back once they have struck. */
+  private command(state: SimState): void {
+    const { volley, blades, lockId } = state;
+    this.volleyWait -= TICK;
+    if (volley.phase === 'ready' && lockId !== 0) {
+      if (this.volleyWait <= 0) this.input.volley = true;
+      this.volleyWait = this.input.volley ? this.rng.range(0.2, 0.9) : this.volleyWait;
+    } else if (volley.phase === 'flying' && blades.every((blade) => blade.phase === 'hold' || blade.phase === 'orbit')) {
+      if (this.volleyWait <= 0) {
+        this.input.volley = true;
+        this.volleyWait = this.rng.range(0, 0.8);
+      }
+    }
+  }
+}
+
+// --- Rules that hold on every tick ------------------------------------------------
+
+const LIMITS = { enemies: 30, orbs: 140, projectiles: 140, telegraphs: 24, shockwaves: 24 };
+const MELEE = new Set(['claw', 'slam', 'cleave', 'leap']);
+
+/** Adds up every number in a list of objects: the sum is finite only if all of them are. */
+function total(items: readonly object[]): number {
+  let sum = 0;
+  for (const item of items) {
+    for (const value of Object.values(item)) if (typeof value === 'number') sum += value;
+  }
+  return sum;
+}
+
+function totalOf(state: SimState): number {
+  const { player, soul, volley, wave, stats, rank, blades, enemies, orbs, projectiles, telegraphs, shockwaves } = state;
+  const single = total([player, soul, volley, wave, stats, rank]);
+  return single + total(blades) + total(enemies) + total(orbs) + total(projectiles) + total(telegraphs) + total(shockwaves);
+}
+
+/** Whether a point is within a distance of the centre. False for anything that is not a number. */
+const within = (x: number, z: number, limit: number) => x * x + z * z <= (limit + 1e-6) ** 2;
+const between = (value: number, min: number, max: number) => value >= min && value <= max;
+
+/** Something that is not a number stays that way, so looking everywhere ten times a second is enough. */
+const SCAN_EVERY = 6;
+
+/**
+ * Returns what is wrong with the state, or null. Every rule is phrased as what
+ * must be true, so that a number gone bad breaks it.
+ */
+export function findViolation(state: SimState): string | null {
+  const { player, blades, soul, wave, rank, volley } = state;
+  if (state.tick % SCAN_EVERY === 0 && !Number.isFinite(totalOf(state))) return `a number is not finite: ${JSON.stringify(state)}`;
+  if (!within(player.x, player.z, ARENA.radius)) return 'the ronin left the arena';
+  if (!between(player.hp, 0, player.maxHp)) return `health is ${player.hp} of ${player.maxHp}`;
+  if ((state.phase === 'dead') !== (player.hp === 0)) return `the run is ${state.phase} with ${player.hp} health`;
+  for (const { x, z, radius } of LANTERNS) {
+    if (within(player.x - x, player.z - z, radius + PLAYER.radius - 1e-5)) return 'the ronin stands inside a lantern';
+  }
+  if (!between(soul.gauge, 0, soul.need) || !between(soul.fervor, 0, 1)) return `gauge ${soul.gauge}/${soul.need}, fervor ${soul.fervor}`;
+  if (!between(wave.index, 1, wave.total) || !(wave.remaining >= 0) || !(wave.timer >= 0)) return `wave ${wave.index} with ${wave.remaining} left`;
+  if (!between(rank.points, rank.floor, (rank.next ?? Infinity) - 1)) return `rank ${rank.index} with ${rank.points} points`;
+  if (!between(blades.length, 1, MAX_BLADES)) return `${blades.length} blades`;
+  if (volley.phase === 'ready' && state.phase === 'playing' && blades.some((blade) => blade.phase !== 'orbit')) return 'a volley is ready while blades are out';
+  for (let i = 0; i < blades.length; i++) {
+    const { x, y, z, dx, dy, dz, slot, phase } = blades[i];
+    if (slot !== i) return `blade ${i} is in slot ${slot}`;
+    if (!between(dx * dx + dy * dy + dz * dz, 1 - 1e-6, 1 + 1e-6)) return 'a blade direction is not unit length';
+    if (!within(x, z, ARENA.radius + 4) || !between(y, 0.05, 6)) return `a blade in ${phase} is at ${x}, ${y}, ${z}`;
+  }
+  return findCrowdViolation(state);
+}
+
+function findCrowdViolation(state: SimState): string | null {
+  const { enemies, orbs, projectiles, telegraphs, shockwaves } = state;
+  let windups = 0;
+  for (const enemy of enemies) {
+    const { kind, hp, maxHp, anim, attack, flash } = enemy;
+    if (!within(enemy.x, enemy.z, ARENA.radius)) return `a ${kind} left the arena`;
+    if (!between(hp, 0, maxHp) || !between(flash, 0, 1)) return `a ${kind} has ${hp} of ${maxHp} health and flash ${flash}`;
+    if ((hp === 0) !== (anim === 'death')) return `a ${kind} with ${hp} health is in ${anim}`;
+    if (anim !== 'windup' || attack === null || !MELEE.has(attack)) continue;
+    windups++;
+    if (!telegraphs.some((warning) => warning.ownerId === enemy.id)) return `a ${kind} winds up ${attack} without a warning`;
+  }
+  if (windups > 3) return `${windups} melee attackers wind up at once`;
+  for (const { ownerId, time, duration } of telegraphs) {
+    if (!enemies.some((enemy) => enemy.id === ownerId && enemy.anim !== 'death')) return 'a warning has outlived its owner';
+    if (!between(time, 0, duration + 1e-6)) return 'a warning is overdue';
+  }
+  for (const orb of orbs) if (!within(orb.x, orb.z, ARENA.radius) || !between(orb.age, 0, 4)) return `an orb is ${orb.age.toFixed(1)} s old`;
+  for (const bolt of projectiles) if (!within(bolt.x, bolt.z, ARENA.radius + 1)) return 'a bolt left the arena';
+  if (enemies.length > LIMITS.enemies) return `${enemies.length} enemies`;
+  if (orbs.length > LIMITS.orbs) return `${orbs.length} orbs`;
+  if (projectiles.length > LIMITS.projectiles) return `${projectiles.length} bolts`;
+  if (telegraphs.length > LIMITS.telegraphs) return `${telegraphs.length} warnings`;
+  if (shockwaves.length > LIMITS.shockwaves) return `${shockwaves.length} shockwaves`;
+  return null;
+}
+
+// --- Playing a run -------------------------------------------------------------------
+
+export interface RunOptions {
+  seed: number;
+  biome?: BiomeId;
+  skill?: Skill;
+  /** Stops after conquering this many zones or after this much time. */
+  zones?: number;
+  maxSeconds?: number;
+  /** Replaces the bot, for example to stand still. */
+  decide?: (state: SimState) => PlayerInput;
+  /** Checks the rules on every tick. On by default; without it a run is several times faster. */
+  inspect?: boolean;
+  onTick?: (sim: Sim, events: readonly GameEvent[]) => void;
+}
+
+export interface RunReport {
+  seed: number;
+  /** Zones conquered, and the wave the run ended in. */
+  zones: number;
+  zone: number;
+  wave: number;
+  died: boolean;
+  seconds: number;
+  /** Time at which each zone was conquered. */
+  zoneTimes: number[];
+  /** Length of each boss fight. */
+  bossTimes: number[];
+  /** Health left, as a share, when each zone was conquered. */
+  health: number[];
+  firstBlade: string | null;
+  firstMerge: string | null;
+  merges: number;
+  bestTier: number;
+  blades: number;
+  rank: number;
+  damageTaken: Record<string, number>;
+  violation: string | null;
+}
+
+/** Longest a run may go without a kill, a new wave or a hit on the warden before it counts as stuck. */
+const STUCK_AFTER = 90;
+
+export function playRun(options: RunOptions): RunReport {
+  const { seed, skill = SENSIBLE, zones = Infinity, maxSeconds = 1200, inspect = true, onTick } = options;
+  const sim = createSim();
+  const { state } = sim;
+  sim.startRun({ seed, biome: options.biome });
+  const bot = new Bot(seed, skill);
+  const decide = options.decide ?? ((s: SimState) => bot.decide(s));
+  const report: RunReport = {
+    seed,
+    zones: 0,
+    zone: 1,
+    wave: 1,
+    died: false,
+    seconds: 0,
+    zoneTimes: [],
+    bossTimes: [],
+    health: [],
+    firstBlade: null,
+    firstMerge: null,
+    merges: 0,
+    bestTier: 1,
+    blades: 0,
+    rank: 0,
+    damageTaken: {},
+    violation: null,
+  };
+  let bossSince = 0;
+  let progressAt = 0;
+  let lastAttack = 'other';
+  while (state.phase === 'playing' && report.zones < zones && state.stats.time < maxSeconds) {
+    sim.step(decide(state));
+    const events = sim.drainEvents();
+    const where = `${state.wave.zone}-${state.wave.index}`;
+    for (const event of events) {
+      if (event.type === 'enemyAttack') lastAttack = event.attack;
+      else if (event.type === 'playerHit') report.damageTaken[where] = (report.damageTaken[where] ?? 0) + event.damage;
+      else if (event.type === 'bladeGained') report.firstBlade ??= where;
+      else if (event.type === 'bladeMerged') report.firstMerge ??= where;
+      else if (event.type === 'bossSpawn') bossSince = state.stats.time;
+      else if (event.type === 'bossDefeated') {
+        report.zones++;
+        report.zoneTimes.push(state.stats.time);
+        report.bossTimes.push(state.stats.time - bossSince);
+        report.health.push(state.player.hp / state.player.maxHp);
+      }
+      const { type } = event;
+      if (type === 'kill' || type === 'waveStart' || (type === 'hit' && event.enemyId === state.boss?.enemyId)) progressAt = state.stats.time;
+    }
+    onTick?.(sim, events);
+    if (inspect) report.violation = findViolation(state);
+    if (!report.violation && state.stats.time - progressAt > STUCK_AFTER) {
+      report.violation = `nothing happened for ${STUCK_AFTER} s in wave ${where}, last attack ${lastAttack}`;
+    }
+    if (report.violation) break;
+  }
+  report.died = state.phase === 'dead';
+  report.seconds = state.stats.time;
+  report.zone = state.wave.zone;
+  report.wave = state.wave.index;
+  report.merges = state.stats.merges;
+  report.blades = state.blades.length;
+  report.bestTier = Math.max(...state.blades.map((blade) => blade.tier));
+  report.rank = state.rank.index;
+  return report;
+}
