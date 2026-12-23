@@ -3,14 +3,17 @@ import { Color, Matrix4, SkinnedMesh, Sphere, Vector2, type BufferGeometry, type
 import { LAYER_REFLECT, type AssetLibrary, type AssetName, type RenderContext } from '../contracts';
 import { fxOf, type FxUniforms } from '../stylized';
 import { riseWhenBurning } from './rise';
-import { weld, weldedMaterial, type Part, type Rims, type Weld } from './weld';
+import { weld, weldedMaterial, type Look, type Part, type Rims, type Weld } from './weld';
 
 /** Room around the body at rest for what it does with its limbs. */
 const REACH = 1.6;
 
+/** Cloth that the game moves by itself lies flat in the file and is no part of the body. */
+const isLoose = (o: Object3D) => o.userData.cloth === true;
+
 const partsOf = (model: Object3D): Part[] => {
   const parts: Part[] = [];
-  model.traverse((o) => 'isMesh' in o && parts.push(o as Part));
+  model.traverse((o) => 'isMesh' in o && !isLoose(o) && parts.push(o as Part));
   return parts;
 };
 
@@ -24,6 +27,7 @@ function skeletonOf(parts: readonly Part[], asset: AssetName): Skeleton {
 export class Shape {
   readonly geometry: BufferGeometry;
   readonly starts: Weld['starts'];
+  readonly look: Look;
   /** Height of the feet and of the body above them, for the dissolve that climbs from one to the other. */
   readonly span: IUniform<Vector2>;
 
@@ -33,12 +37,13 @@ export class Shape {
     rims: Rims,
   ) {
     const parts = partsOf(assets.instantiate(asset));
-    const { geometry, starts } = weld(parts, rims, skeletonOf(parts, asset));
+    const { geometry, starts, ...look } = weld(parts, rims, skeletonOf(parts, asset));
     geometry.computeBoundingSphere();
     geometry.computeBoundingBox();
     const { min, max } = geometry.boundingBox!;
     this.geometry = geometry;
     this.starts = starts;
+    this.look = look;
     this.span = { value: new Vector2(min.y, max.y - min.y) };
   }
 
@@ -48,6 +53,9 @@ export class Shape {
     const parts = partsOf(model);
     const skeleton = skeletonOf(parts, this.asset);
     for (const part of parts) part.removeFromParent();
+    const loose: Object3D[] = [];
+    model.traverse((o) => isLoose(o) && loose.push(o));
+    for (const o of loose) o.removeFromParent();
     return { model, skeleton };
   }
 
@@ -63,7 +71,7 @@ export class Body {
 
   constructor({ env }: RenderContext, shape: Shape) {
     const { model, skeleton } = shape.bones();
-    const material = riseWhenBurning(weldedMaterial(env), shape.span);
+    const material = riseWhenBurning(weldedMaterial(env, shape.look), shape.span);
     this.model = model;
     this.fx = fxOf(material);
     this.mesh = new SkinnedMesh(shape.geometry, material);

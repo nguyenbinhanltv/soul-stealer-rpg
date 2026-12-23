@@ -1,12 +1,16 @@
-/** What the ronin's figure wears that no clip can move: the scarf, and all that it may not pass through. */
+/** What the ronin's figure wears that no clip can move: the scarf and all that it may not pass through, and whatever sways on him. */
 import { Vector3, type Color } from 'three';
 import type { AssetLibrary, RenderContext } from '../contracts';
 import type { FxUniforms } from '../stylized';
 import type { Body } from './body';
 import type { Capsule, Roof } from './cloth';
 import { Scarf } from './scarf';
+import { Sway } from './sway';
+import type { Part } from './weld';
 
 export const HAT = 'ronin_hat';
+/** The two ends of the scarf, cut to shape and laid out flat. */
+const ENDS = ['ronin_scarf_L', 'ronin_scarf_R'] as const;
 
 /** The rim of the hat, in the space of the socket that carries it. */
 function brimOf(assets: AssetLibrary): Roof {
@@ -26,6 +30,7 @@ function brimOf(assets: AssetLibrary): Roof {
 export class Outfit {
   readonly scarf: Scarf;
   readonly fx: FxUniforms;
+  private readonly sway: Sway;
   // The trunk, a bar across the shoulders, and the skirts of the hakama.
   private readonly trunk: Capsule = { a: new Vector3(), b: new Vector3(), radius: 0.19 };
   private readonly shoulders: Capsule = { a: new Vector3(), b: new Vector3(), radius: 0.1 };
@@ -51,18 +56,27 @@ export class Outfit {
     this.hat = body.part('socket_hat');
     this.brim = brimOf(assets);
     this.roof = { center: new Vector3(), up: new Vector3(), radius: this.brim.radius };
-    this.scarf = new Scarf(env, [body.part('socket_scarf_L'), body.part('socket_scarf_R')], { body: [trunk, shoulders, skirts], hat: this.roof }, tone);
+    this.sway = new Sway(body);
+    const ends = ENDS.map((name) => assets.node('ronin', name) as Part);
+    this.scarf = new Scarf(env, ends, [body.part('socket_scarf_L'), body.part('socket_scarf_R')], { body: [trunk, shoulders, skirts], hat: this.roof }, tone);
     this.fx = this.scarf.fx;
   }
 
   /** Call once the matrices of the body are final for this frame. `show` spreads the scarf out, see Scarf.update(). */
   update(dt: number, facing: number, show: number): void {
     const { brim, feet, foot, hat, roof, skirts } = this;
+    this.sway.update(dt);
     for (const { to, bone } of this.joints) to.setFromMatrixPosition(bone.matrixWorld);
     skirts.b.setFromMatrixPosition(feet[0].matrixWorld).lerp(foot.setFromMatrixPosition(feet[1].matrixWorld), 0.5);
     roof.center.copy(brim.center).applyMatrix4(hat.matrixWorld);
     roof.up.copy(brim.up).transformDirection(hat.matrixWorld);
     this.scarf.update(dt, this.ahead.set(Math.sin(facing), 0, Math.cos(facing)), show);
+  }
+
+  /** Lets everything he wears fall into place anew in the next update. */
+  hang(): void {
+    this.scarf.hang();
+    this.sway.hang();
   }
 
   dispose(): void {

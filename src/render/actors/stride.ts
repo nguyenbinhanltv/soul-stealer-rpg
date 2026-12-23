@@ -5,6 +5,9 @@ const SAMPLES = 40;
 /** A foot this close to its lowest point counts as standing. With more, the moments before it lands would slow it down. */
 const PLANTED = 0.012;
 
+/** What a figure stands on: the balls of its feet, or its ankles if its feet do not bend. */
+export const feetOf = (model: Object3D): Object3D[] => ['L', 'R'].map((side) => (model.getObjectByName(`toes_${side}`) ?? model.getObjectByName(`foot_${side}`))!);
+
 /** Metres of ground covered by one cycle, or 0 if the feet never push. The model must stand at the origin. */
 export function strideOf(model: Object3D, clip: AnimationClip, feet: readonly Object3D[]): number {
   const mixer = new AnimationMixer(model);

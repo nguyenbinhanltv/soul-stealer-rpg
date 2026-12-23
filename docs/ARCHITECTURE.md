@@ -11,7 +11,7 @@ Hồn Kiếm is split into layers that only depend downwards. Each can be worked
 | App | `src/engine` | all of the above | `GameApp` owns the renderer, the loop, input, and cleanup. |
 | Net | `src/net` | the HUD store, `server/protocol.ts` | `Ladder` fetches tickets, sends results, loads the boards. Every failure ends as a line of text in the HUD, never as an error. |
 | Board server | `server` | Node alone | Checks results and keeps the best run of every player. |
-| Assets | `scripts/blender`, `scripts/assets` | Blender 5.2 | Python models exported to `public/assets/*.glb`. |
+| Assets | `scripts/blender`, `scripts/ronin`, `scripts/assets` | Blender 5.2, except for the ronin | Python models, and the ronin with his clips, exported to `public/assets/*.glb`. |
 
 ## Contracts
 
@@ -81,6 +81,19 @@ Nothing is downloaded. `sounds.ts` builds each sound from the blocks in `dsp.ts`
 - Everything pitched is tuned to D, and souls climb the scale of the season, so effects and music never clash.
 - `Soundscape` owns the audio context. Browsers allow one only after a touch or a key, so it is created then. It stops while the page is hidden or the sound is off.
 - Heavy attacks swell while they wind up (`enemyWindup`): they can be heard coming from off screen.
+
+## The ronin
+
+`scripts/ronin` holds everything he is made of:
+
+- `figure.glb` and `figure.webp`: his body with its bones, and the one picture all of it is painted from. `figure.py` made them out of the workshop's character, which is not in this repository.
+- `clips.mjs`: his movements as keys for hips, chest, sword, hands and feet. `stance.mjs` turns them into joints: a foot on the ground stays where it is, the edge of the sword looks where the cut goes, and elbows and wrists find their own way.
+- `dress.mjs`: what hat and scabbard do. `sway.json`: chains of bones that hang and swing.
+- `vrma.mjs` writes the same clips as VRM animations, for the workshop.
+
+In the game, `actors/motion.ts` blends one movement into the next. Into a loop the difference is eased away. Into an action every joint heads straight for the pose at the end of the blend, and `lead.ts` sees to it that the sword takes the shortest way there, not each joint by itself. `sway.ts` lets hair, hems and tassels swing, and `scarf.ts` draws the torn ends of the scarf over two simulated strips of cloth.
+
+Pictures inside a GLB are decoded from their bytes (`assets.ts`), because the page's security policy allows no `blob:` addresses.
 
 ## Cleanup
 

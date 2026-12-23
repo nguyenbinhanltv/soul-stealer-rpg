@@ -1,10 +1,11 @@
-/** The ronin's scarf: two strips of crimson cloth that trail from the knot at his neck. */
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Mesh, MeshDepthMaterial, MeshStandardMaterial, Vector3, type Object3D } from 'three';
+/** The ronin's scarf: two strips of torn cloth that trail from the knot at his neck. */
+import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Mesh, MeshDepthMaterial, MeshStandardMaterial, Vector3, type Color, type Object3D } from 'three';
 import { LAYER_REFLECT } from '../contracts';
 import type { Environment } from '../environment';
 import { fxOf, stylize, type FxUniforms } from '../stylized';
 import { ACROSS, ClothStrip, SEGMENTS, type Air, type Capsule, type Roof, type StripShape } from './cloth';
 import { addAfter, extendShader } from './patch';
+import type { Part } from './weld';
 
 /** Longest simulated step. Frames are divided into equal steps, so the cloth never lags behind the body. */
 const STEP = 1 / 240;
@@ -15,23 +16,10 @@ const JUMP_SPEED = 45;
 /** Metres per second of air at which the waves in the cloth are at their fastest and largest. */
 const TOP_FLOW = 8;
 
-/** Drawn vertices along and across a strip. */
-const ROWS = SEGMENTS * 4;
-const COLUMNS = 9;
-const VERTICES = (ROWS + 1) * COLUMNS;
-
 const STRIPS: readonly StripShape[] = [
-  { length: 1.2, width: (s) => 0.085 + 0.125 * s ** 0.75, seed: 0, spread: 2.2 },
-  { length: 0.98, width: (s) => 0.08 + 0.105 * s ** 0.75, seed: 2.4, spread: -2.2 },
+  { length: 1.3, width: (s) => 0.11 + 0.14 * s ** 0.75, seed: 0, spread: 2.2 },
+  { length: 1, width: (s) => 0.11 + 0.12 * s ** 0.75, seed: 2.4, spread: -2.2 },
 ];
-
-/** Share of the strip's length at which each column of vertices ends: a worn, slightly torn hem. */
-const HEMS: readonly (readonly number[])[] = [
-  [1, 0.985, 0.96, 0.982, 0.99, 0.942, 0.955, 0.972, 0.95],
-  [0.945, 0.962, 0.985, 0.995, 0.958, 0.978, 1, 0.985, 0.968],
-];
-/** The cloth is whole up to here. */
-const TORN_FROM = 0.86;
 
 /** Light from behind that shines through the cloth, as a share of what falls on it. */
 const THROUGH = 0.6;
@@ -61,110 +49,114 @@ const copyObstacles = ({ body, hat }: Obstacles): Obstacles => ({
   hat: { center: hat.center.clone(), up: hat.up.clone(), radius: hat.radius },
 });
 
-/** Weights that place every drawn vertex on a smooth surface through the simulated points. */
-class Skin {
-  private readonly rows = new Uint16Array(VERTICES * 4);
-  private readonly along = new Float32Array(VERTICES * 4);
-  private readonly across = new Float32Array(COLUMNS * 3);
+/** Rows of points that shape the cloth at any one place. */
+const ALONG = 4;
 
-  constructor(hem: readonly number[]) {
-    for (let c = 0; c < COLUMNS; c++) {
-      const u = c / (COLUMNS - 1);
-      this.across.set([(1 - u) * (1 - 2 * u), 4 * u * (1 - u), u * (2 * u - 1)], c * 3);
-      for (let r = 0; r <= ROWS; r++) {
-        const s = r / ROWS;
-        const t = (s < TORN_FROM ? s : TORN_FROM + ((s - TORN_FROM) / (1 - TORN_FROM)) * (hem[c] - TORN_FROM)) * SEGMENTS;
-        const row = Math.min(SEGMENTS - 1, Math.floor(t));
-        const f = t - row;
-        const i = (r * COLUMNS + c) * 4;
-        // Catmull-Rom through four neighbouring rows.
-        this.along.set(
-          [((2 - f) * f - 1) * f * 0.5, ((3 * f - 5) * f * f + 2) * 0.5, ((4 - 3 * f) * f + 1) * f * 0.5, (f - 1) * f * f * 0.5],
-          i,
-        );
-        for (let k = 0; k < 4; k++) this.rows[i + k] = Math.min(SEGMENTS, Math.max(0, row - 1 + k)) * ACROSS * 3;
-      }
+/** Places every vertex of a flat strip on a smooth surface through the simulated points. */
+class Skin {
+  readonly count: number;
+  private readonly rows: Uint16Array;
+  /** Weights of the four nearest rows, and how fast they change down the strip. */
+  private readonly along: Float32Array;
+  private readonly down: Float32Array;
+  /** The same for the three points of a row, across the strip. */
+  private readonly across: Float32Array;
+  private readonly aside: Float32Array;
+
+  /** The strip lies in its own space as it was cut: across it runs X, and down from where it is held -Y. */
+  constructor(flat: BufferGeometry) {
+    const { position } = flat.attributes;
+    flat.computeBoundingBox();
+    const { min, max } = flat.boundingBox!;
+    this.count = position.count;
+    this.rows = new Uint16Array(this.count * ALONG);
+    this.along = new Float32Array(this.count * ALONG);
+    this.down = new Float32Array(this.count * ALONG);
+    this.across = new Float32Array(this.count * ACROSS);
+    this.aside = new Float32Array(this.count * ACROSS);
+    for (let v = 0; v < this.count; v++) {
+      const u = (position.getX(v) - min.x) / (max.x - min.x);
+      const t = ((max.y - position.getY(v)) / (max.y - min.y)) * SEGMENTS;
+      const row = Math.min(SEGMENTS - 1, Math.floor(t));
+      const f = t - row;
+      this.across.set([(1 - u) * (1 - 2 * u), 4 * u * (1 - u), u * (2 * u - 1)], v * ACROSS);
+      this.aside.set([4 * u - 3, 4 - 8 * u, 4 * u - 1], v * ACROSS);
+      // Catmull-Rom through four neighbouring rows.
+      this.along.set([((2 - f) * f - 1) * f * 0.5, ((3 * f - 5) * f * f + 2) * 0.5, ((4 - 3 * f) * f + 1) * f * 0.5, (f - 1) * f * f * 0.5], v * ALONG);
+      this.down.set([((4 - 3 * f) * f - 1) * 0.5, (9 * f - 10) * f * 0.5, ((8 - 9 * f) * f + 1) * 0.5, (3 * f - 2) * f * 0.5], v * ALONG);
+      for (let k = 0; k < ALONG; k++) this.rows[v * ALONG + k] = Math.min(SEGMENTS, Math.max(0, row - 1 + k)) * ACROSS * 3;
     }
   }
 
-  write(points: Float32Array, out: Float32Array, start: number): void {
-    const { rows, along, across } = this;
-    for (let v = 0; v < VERTICES; v++) {
-      const column = (v % COLUMNS) * 3;
+  write(points: Float32Array, position: Float32Array, normal: Float32Array, start: number): void {
+    const { across, along, aside, count, down, rows } = this;
+    for (let v = 0; v < count; v++) {
+      const column = v * ACROSS;
       let x = 0;
       let y = 0;
       let z = 0;
-      for (let k = v * 4; k < v * 4 + 4; k++) {
-        const row = rows[k];
+      let ax = 0;
+      let ay = 0;
+      let az = 0;
+      let bx = 0;
+      let by = 0;
+      let bz = 0;
+      for (let k = v * ALONG; k < v * ALONG + ALONG; k++) {
         for (let c = 0; c < ACROSS; c++) {
-          const weight = along[k] * across[column + c];
-          const p = row + c * 3;
-          x += points[p] * weight;
-          y += points[p + 1] * weight;
-          z += points[p + 2] * weight;
+          const p = rows[k] + c * 3;
+          const at = along[k] * across[column + c];
+          const a = down[k] * across[column + c];
+          const b = along[k] * aside[column + c];
+          x += points[p] * at;
+          y += points[p + 1] * at;
+          z += points[p + 2] * at;
+          ax += points[p] * a;
+          ay += points[p + 1] * a;
+          az += points[p + 2] * a;
+          bx += points[p] * b;
+          by += points[p + 1] * b;
+          bz += points[p + 2] * b;
         }
       }
-      const o = start + v * 3;
-      out[o] = x;
-      out[o + 1] = y;
-      out[o + 2] = z;
+      const o = (start + v) * 3;
+      position[o] = x;
+      position[o + 1] = y;
+      position[o + 2] = z;
+      // Down the strip times across it.
+      const nx = ay * bz - az * by;
+      const ny = az * bx - ax * bz;
+      const nz = ax * by - ay * bx;
+      const size = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      normal[o] = nx / size;
+      normal[o + 1] = ny / size;
+      normal[o + 2] = nz / size;
     }
   }
 }
 
-/** Normals from the neighbours of every vertex in the grid. */
-function writeNormals(position: Float32Array, normal: Float32Array, start: number): void {
-  for (let r = 0; r <= ROWS; r++) {
-    const up = Math.max(0, r - 1) * COLUMNS;
-    const down = Math.min(ROWS, r + 1) * COLUMNS;
-    for (let c = 0; c < COLUMNS; c++) {
-      const a = start + (up + c) * 3;
-      const b = start + (down + c) * 3;
-      const l = start + (r * COLUMNS + Math.max(0, c - 1)) * 3;
-      const k = start + (r * COLUMNS + Math.min(COLUMNS - 1, c + 1)) * 3;
-      const ax = position[b] - position[a];
-      const ay = position[b + 1] - position[a + 1];
-      const az = position[b + 2] - position[a + 2];
-      const bx = position[k] - position[l];
-      const by = position[k + 1] - position[l + 1];
-      const bz = position[k + 2] - position[l + 2];
-      const x = ay * bz - az * by;
-      const y = az * bx - ax * bz;
-      const z = ax * by - ay * bx;
-      const size = Math.sqrt(x * x + y * y + z * z) || 1;
-      const o = start + (r * COLUMNS + c) * 3;
-      normal[o] = x / size;
-      normal[o + 1] = y / size;
-      normal[o + 2] = z / size;
-    }
-  }
-}
-
-function clothGeometry(tone: Color): BufferGeometry {
-  const count = VERTICES * STRIPS.length;
-  const color = new Float32Array(count * 3);
+function clothGeometry(flats: readonly BufferGeometry[]): BufferGeometry {
+  const count = flats.reduce((sum, { attributes }) => sum + attributes.position.count, 0);
+  const uv = new Float32Array(count * 2);
   const index: number[] = [];
-  STRIPS.forEach((_, s) => {
-    for (let r = 0; r <= ROWS; r++) {
-      for (let c = 0; c < COLUMNS; c++) {
-        const v = s * VERTICES + r * COLUMNS + c;
-        const t = r / ROWS;
-        // Dark where it leaves the knot, soiled at the hem, with a darker selvedge and the trace of old folds.
-        const edge = Math.abs(c / (COLUMNS - 1) - 0.5) * 2;
-        const fold = c % 3 === 1 ? 0.88 : 1;
-        const shade = (0.5 + 0.5 * Math.min(1, t * 4)) * (1 - 0.35 * Math.max(0, t - 0.8) / 0.2) * (1 - 0.25 * edge ** 6) * fold * (s ? 0.84 : 1);
-        color.set([tone.r * shade, tone.g * shade, tone.b * shade], v * 3);
-        if (r < ROWS && c < COLUMNS - 1) index.push(v, v + COLUMNS, v + 1, v + 1, v + COLUMNS, v + COLUMNS + 1);
-      }
+  let start = 0;
+  for (const { attributes, index: order } of flats) {
+    const { position, uv: spots } = attributes;
+    for (let v = 0; v < position.count; v++) uv.set([spots.getX(v), spots.getY(v)], (start + v) * 2);
+    for (let i = 0; i < order!.count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => order!.getX(i + k));
+      const turn = (position.getX(b) - position.getX(a)) * (position.getY(c) - position.getY(a)) - (position.getX(c) - position.getX(a)) * (position.getY(b) - position.getY(a));
+      // Every triangle has to face the way its normals point.
+      index.push(start + a, start + (turn > 0 ? b : c), start + (turn > 0 ? c : b));
     }
-  });
+    start += position.count;
+  }
   const geometry = new BufferGeometry();
   for (const name of ['position', 'normal']) {
     const attribute = new BufferAttribute(new Float32Array(count * 3), 3);
     attribute.setUsage(DynamicDrawUsage);
     geometry.setAttribute(name, attribute);
   }
-  geometry.setAttribute('color', new BufferAttribute(color, 3));
+  geometry.setAttribute('uv', new BufferAttribute(uv, 2));
   geometry.setIndex(index);
   return geometry;
 }
@@ -174,7 +166,7 @@ export class Scarf {
   readonly fx: FxUniforms;
   private readonly depth: MeshDepthMaterial;
   private readonly strips = STRIPS.map((shape) => new ClothStrip(shape));
-  private readonly skins = HEMS.map((hem) => new Skin(hem));
+  private readonly skins: readonly Skin[];
   private readonly holds = STRIPS.map(() => new Vector3());
   private readonly lastHolds = STRIPS.map(() => new Vector3());
   private readonly side = new Vector3(1, 0, 0);
@@ -188,18 +180,20 @@ export class Scarf {
   private readonly across = new Vector3();
   private hung = false;
 
-  /** `knots` are the sockets the strips hang from, his left one first. */
+  /** `ends` are the strips laid out flat, and `knots` the sockets they hang from, his left one first. */
   constructor(
     private readonly env: Environment,
+    ends: readonly Part[],
     private readonly knots: readonly [Object3D, Object3D],
     private readonly obstacles: Obstacles,
     tone: Color,
   ) {
     this.lastObstacles = copyObstacles(obstacles);
     this.moving = copyObstacles(obstacles);
-    const material = translucent(stylize(new MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: DoubleSide }), env, { rim: 0.35, fx: true }));
+    this.skins = ends.map(({ geometry }) => new Skin(geometry));
+    const material = translucent(stylize(new MeshStandardMaterial({ color: tone, map: ends[0].material.map, roughness: 0.82, side: DoubleSide }), env, { rim: 0.35, fx: true }));
     this.fx = fxOf(material);
-    this.mesh = new Mesh(clothGeometry(tone), material);
+    this.mesh = new Mesh(clothGeometry(ends.map(({ geometry }) => geometry)), material);
     this.mesh.name = 'scarf';
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     // Seen from the lamp the cloth stands a hand's breadth back, or a sheet this thin would shade itself in specks.
@@ -309,10 +303,10 @@ export class Scarf {
 
   private draw(): void {
     const { position, normal } = this.mesh.geometry.attributes as Record<string, BufferAttribute>;
+    let start = 0;
     this.strips.forEach((strip, i) => {
-      const start = i * VERTICES * 3;
-      this.skins[i].write(strip.points, position.array as Float32Array, start);
-      writeNormals(position.array as Float32Array, normal.array as Float32Array, start);
+      this.skins[i].write(strip.points, position.array as Float32Array, normal.array as Float32Array, start);
+      start += this.skins[i].count;
     });
     position.needsUpdate = true;
     normal.needsUpdate = true;

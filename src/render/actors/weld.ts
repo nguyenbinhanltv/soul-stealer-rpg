@@ -1,9 +1,9 @@
 /**
  * Welds all parts of a model into one mesh, so that it takes a single draw call
- * per pass however many materials it came with. The models carry no textures:
- * what tells their materials apart fits into one more vertex attribute.
+ * per pass however many materials it came with. What tells the materials apart
+ * fits into one more vertex attribute, and a model has at most one picture.
  */
-import { BufferAttribute, BufferGeometry, Matrix3, Matrix4, MeshStandardMaterial, SkinnedMesh, Vector3, type Mesh, type Object3D, type Skeleton } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Matrix3, Matrix4, MeshStandardMaterial, SkinnedMesh, Vector3, type Mesh, type Object3D, type Skeleton, type Texture } from 'three';
 import type { Environment } from '../environment';
 import { stylize } from '../stylized';
 import { addAfter, extendShader, rewrite } from './patch';
@@ -21,7 +21,15 @@ const RIM = 1.25;
 /** Weights and joints of a vertex. */
 const JOINTS = 4;
 
-export interface Weld {
+/** What the materials of all parts have in common. */
+export interface Look {
+  /** The picture the parts are painted with, or null if vertex colours are all there is. */
+  picture: Texture | null;
+  /** Some of it is as thin as a sheet and shows from behind. */
+  thin: boolean;
+}
+
+export interface Weld extends Look {
   geometry: BufferGeometry;
   /** First vertex of every part, by the geometry it came from. */
   starts: Map<BufferGeometry, number>;
@@ -33,6 +41,8 @@ export function weld(parts: readonly Part[], rims: Rims, skeleton?: Skeleton): W
   const position = new Float32Array(count * 3);
   const normal = new Float32Array(count * 3);
   const color = new Float32Array(count * 3);
+  const picture = parts.find(({ material }) => material.map)?.material.map ?? null;
+  const uv = new Float32Array(picture ? count * 2 : 0);
   const surface = new Uint8Array(count * 4);
   const skinIndex = new Uint16Array(skeleton ? count * JOINTS : 0);
   const skinWeight = new Float32Array(skeleton ? count * JOINTS : 0);
@@ -44,7 +54,8 @@ export function weld(parts: readonly Part[], rims: Rims, skeleton?: Skeleton): W
   let start = 0;
   for (const part of parts) {
     const { geometry, material } = part;
-    const { position: from, normal: facing, color: paint, skinIndex: joints, skinWeight: weights } = geometry.attributes;
+    const { position: from, normal: facing, color: paint, uv: spots, skinIndex: joints, skinWeight: weights } = geometry.attributes;
+    if (material.map && material.map !== picture) throw new Error(`"${part.name}" is painted with a picture of its own`);
     const skinned = part instanceof SkinnedMesh;
     const carrier = skeleton && !skinned ? carrierOf(part, skeleton, place) : 0;
     if (!skeleton || skinned) place.identity();
@@ -58,6 +69,7 @@ export function weld(parts: readonly Part[], rims: Rims, skeleton?: Skeleton): W
       v.fromBufferAttribute(facing, i).applyMatrix3(turn).normalize().toArray(normal, to * 3);
       // Whatever shines takes no colour from the light that falls on it.
       if (!glows) color.set(paint ? [paint.getX(i) * r, paint.getY(i) * g, paint.getZ(i) * b] : [r, g, b], to * 3);
+      if (picture && spots) uv.set([spots.getX(i), spots.getY(i)], to * 2);
       surface.set(kind, to * 4);
       for (let k = 0; skeleton && k < JOINTS; k++) {
         skinIndex[to * JOINTS + k] = skinned ? joints.getComponent(i, k) : k === 0 ? carrier : 0;
@@ -73,13 +85,14 @@ export function weld(parts: readonly Part[], rims: Rims, skeleton?: Skeleton): W
   welded.setAttribute('position', new BufferAttribute(position, 3));
   welded.setAttribute('normal', new BufferAttribute(normal, 3));
   welded.setAttribute('color', new BufferAttribute(color, 3));
+  if (picture) welded.setAttribute('uv', new BufferAttribute(uv, 2));
   welded.setAttribute('surface', new BufferAttribute(surface, 4, true));
   if (skeleton) {
     welded.setAttribute('skinIndex', new BufferAttribute(skinIndex, JOINTS));
     welded.setAttribute('skinWeight', new BufferAttribute(skinWeight, JOINTS));
   }
   welded.setIndex(index);
-  return { geometry: welded, starts };
+  return { geometry: welded, starts, picture, thin: parts.some(({ material }) => material.side === DoubleSide) };
 }
 
 /** Flames and lit paper are hottest where they face the eye, or they would look flat. A red fire turns to orange there. */
@@ -97,8 +110,9 @@ const RIM_AND_VEIL = /* glsl */ `stLit += uRimColor * (stRim * uStRim * vSurface
   stLit *= 1.0 - 0.9 * saturate(1.6 * max(uStAura.r, max(uStAura.g, uStAura.b)) * pow(1.0 - stFacing, 2.5));`;
 
 /** The house material for welded parts. `emissive` lights only those that glow. */
-export function weldedMaterial(env: Environment): MeshStandardMaterial {
-  const material = stylize(new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 }), env, { rim: RIM, fx: true });
+export function weldedMaterial(env: Environment, { picture, thin }: Look = { picture: null, thin: false }): MeshStandardMaterial {
+  const plain = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, map: picture, side: thin ? DoubleSide : FrontSide });
+  const material = stylize(plain, env, { rim: RIM, fx: true });
   return extendShader(material, 'welded', (shader) => {
     addAfter(shader, 'vertexShader', '#include <common>', 'attribute vec4 surface;\nvarying vec4 vSurface;');
     addAfter(shader, 'vertexShader', '#include <begin_vertex>', 'vSurface = surface;');

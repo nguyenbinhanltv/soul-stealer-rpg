@@ -4,6 +4,14 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-24: a new ronin
+
+- The ronin has a new body, made in AAA Studio's Character workshop: straw hat, short jacket, wide striped trousers, wrapped arms, a painted scarf with torn ends. Hair, hems, sash and tassels swing by themselves.
+- All fifteen movements are new. Hips lead, the blade follows; feet stay where they stand; cuts are fastest in the frame that hits. One movement runs into the next at about half the jolt it had before, and from a run into the first cut the point of the sword no longer whirls round him (change of speed from one frame to the next: 18 instead of 159 m/s).
+- Tâm Ma wears the same body in ink.
+- Sources in `scripts/ronin`, how it works in [ARCHITECTURE.md](ARCHITECTURE.md), what was tried in [rebuild-plan.md](rebuild-plan.md).
+- 33,428 triangles instead of 23,868, and still 60 frames a second at 1600 × 900.
+
 ### 2026-12-23: Điềm báo, an omen over every zone
 
 - From wave 11 on, every zone has an omen that changes one rule for all five of its waves. The three take turns; the seed of the run decides which comes first and which way round they go.

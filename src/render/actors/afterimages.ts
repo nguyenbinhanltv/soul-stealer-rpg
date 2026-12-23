@@ -219,6 +219,9 @@ export class Afterimages {
   }
 }
 
+/** Bones of the head and of the hair on it. */
+const HEAD = /^(head|neck|tail_\d|lock_[LR]_\d)$/;
+
 /**
  * The ronin's own geometry with two changes. The brim of the hat is marked, and
  * head and neck are left out: under a see-through hat they would shine like a
@@ -244,11 +247,11 @@ function silhouette({ geometry, starts }: Shape, { bones }: Skeleton, hat: reado
   }
   ghost.setAttribute('brim', new BufferAttribute(brim, 1));
 
-  const hidden = ['head', 'neck'].map((name) => bones.findIndex((bone) => bone.name === name));
+  const hidden = new Set(bones.flatMap(({ name }, i) => (HEAD.test(name) ? [i] : [])));
   const kept: number[] = [];
   for (let i = 0; i < index.count; i += 3) {
     const corner = index.getX(i);
-    if (worn.has(corner) || !hidden.includes(attributes.skinIndex.getX(corner))) kept.push(corner, index.getX(i + 1), index.getX(i + 2));
+    if (worn.has(corner) || !hidden.has(attributes.skinIndex.getX(corner))) kept.push(corner, index.getX(i + 1), index.getX(i + 2));
   }
   ghost.setIndex(kept);
   return ghost;

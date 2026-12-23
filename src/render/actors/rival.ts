@@ -19,7 +19,7 @@ import { dampAngle, turnBetween } from './turns';
 
 /** What is left of his colours: blue-black cloth, straw like charcoal, and steel that still catches the light. */
 const INKED = new Color(0.12, 0.1, 0.14);
-const SCARF_COLOR = new Color('#1c0a0e');
+const SCARF_TINT = new Color(0.16, 0.07, 0.09);
 const TURN = 20;
 /** White-out of a fresh blow. */
 const FLASH = 0.22;
@@ -32,16 +32,16 @@ const HEAT = { calm: 0.34, awake: 0.75, alarm: 0.75 };
  * first part, whatever its length, and the recovery the last.
  */
 const CUTS = [
-  { drawn: 0.17, across: 0.44, held: 0.74 },
-  { drawn: 0.15, across: 0.44, held: 0.76 },
-  { drawn: 0.2, across: 0.4, held: 0.64 },
+  { drawn: 0.18, across: 0.4, held: 0.66 },
+  { drawn: 0.15, across: 0.4, held: 0.7 },
+  { drawn: 0.22, across: 0.37, held: 0.6 },
 ] as const;
 /** Seconds into the attack at which the blade is across, see CUT.strikeAt in the rules. */
 const ACROSS = 0.06;
 /** The same for the cut that goes through him: where it ends, and where it is left hanging. */
-const THROUGH = { across: 0.2, held: 0.32 };
-const CAST = { gathered: 0.2, thrown: 0.44, held: 0.7 };
-const RECALL = { pulling: 0.3, caught: 0.8 };
+const THROUGH = { across: 0.16, held: 0.32 };
+const CAST = { gathered: 0.19, thrown: 0.41, held: 0.7 };
+const RECALL = { pulling: 0.19, caught: 0.68 };
 /** Kneels as he does when he falls, and gets up again. */
 const KNEEL = { down: 0.44, still: 0.5 };
 /** Seconds it takes to fall for good; the rest of its death it burns. */
@@ -121,12 +121,12 @@ export function createRival(ctx: RenderContext, shape: Shape): SceneSystem {
   const { model, mesh } = body;
   mesh.material.color.copy(INKED);
   const motion = new RoninMotion(body, assets.clips('ronin'));
-  const outfit = new Outfit(ctx, body, SCARF_COLOR);
+  const outfit = new Outfit(ctx, body, SCARF_TINT);
   const { scarf } = outfit;
   const ghosts = new Afterimages(body, shape, assets.parts('ronin', HAT), INK_GHOSTS);
   const flinch = new Flinch();
   const at = new Vector3();
-  const act: Act = { clip: 'title', progress: 0, duration: 1, again: false, vx: 0, vz: 0, gait: 'prowl', gaze: 0 };
+  const act: Act = { clip: 'title', progress: 0, duration: 1, steady: false, again: false, vx: 0, vz: 0, gait: 'prowl', gaze: 0 };
   /** Strips that already have a shadow standing at their start. */
   const cast = new Set<number>();
   let id = 0;
@@ -142,7 +142,7 @@ export function createRival(ctx: RenderContext, shape: Shape): SceneSystem {
     return ghosts.capture();
   };
   const waiting = poseOf('iai_windup', 1);
-  const drawing = poseOf('iai', 0.09);
+  const drawing = poseOf('iai', 0.08);
   const gone = poseOf('iai', 0.2);
   act.again = false;
 
@@ -156,7 +156,7 @@ export function createRival(ctx: RenderContext, shape: Shape): SceneSystem {
     at.set(rival.x, 0, rival.z);
     model.scale.setScalar(1);
     motion.settle();
-    scarf.hang();
+    outfit.hang();
     flinch.reset();
     heat = alarm = 0;
     scene.add(model, scarf.mesh);
@@ -214,6 +214,7 @@ export function createRival(ctx: RenderContext, shape: Shape): SceneSystem {
       dissolve.value = less;
       flash.value = FLASH * struck;
     }
+    body.setGlow(dying ? SOUL_COLOR : HOSTILE_COLOR, 1.2 + 2 * strength);
     mesh.castShadow = scarf.mesh.castShadow = less < 0.55;
   };
 

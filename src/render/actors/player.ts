@@ -14,8 +14,11 @@ import { dampAngle, turnBetween } from './turns';
 import type { Rims } from './weld';
 
 /** Strong enough to lift him off dark water. */
-export const RONIN_RIMS: Rims = { default: 1.15, M_Skin: 0.8, M_Straw: 0.7, M_Steel: 0.6, M_Wood: 0.5 };
-const SCARF_COLOR = new Color('#a3161f');
+export const RONIN_RIMS: Rims = { default: 1.15, M_Skin: 0.8, M_Hair: 0.6, M_Straw: 0.7, M_Bronze: 0.7, M_Steel: 0.6, M_Lacquer: 0.5 };
+/** The cloth is painted; this only tints it. */
+const SCARF_TINT = new Color(1, 1, 1);
+/** Light of the souls in the line under his brim and in the groove of his sword, without fervor and with all of it. */
+const EMBER = { low: 0.9, high: 3.2 };
 
 const SOCKETS: readonly [keyof PlayerAnchors, string][] = [
   ['chest', 'socket_chest'],
@@ -63,7 +66,7 @@ export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {
   const motion = new RoninMotion(body, assets.clips('ronin'));
   const sockets = SOCKETS.map(([anchor, bone]) => ({ to: anchors[anchor], bone: body.part(bone) }));
 
-  const outfit = new Outfit(ctx, body, SCARF_COLOR);
+  const outfit = new Outfit(ctx, body, SCARF_TINT);
   const { scarf } = outfit;
   const ghosts = new Afterimages(body, shape, assets.parts('ronin', HAT), SOUL_GHOSTS);
   const shade = new Shade(body);
@@ -73,7 +76,7 @@ export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {
   const clock = new DrawnClock();
   const at = new Vector3(Infinity, 0, 0);
   const next = new Vector3();
-  const act: Act = { clip: 'title', progress: 0, duration: 0, again: false, vx: 0, vz: 0, gait: 'run', gaze: 0 };
+  const act: Act = { clip: 'title', progress: 0, duration: 0, steady: true, again: false, vx: 0, vz: 0, gait: 'run', gaze: 0 };
   let actionTime = 0;
   let facing = 0;
   let flash = 0;
@@ -122,7 +125,7 @@ export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {
         facing = player.facing;
         motion.settle();
         ghosts.clear();
-        if (risen) scarf.hang();
+        if (risen) outfit.hang();
       }
       at.copy(next);
       facing = dampAngle(facing, player.facing, TURN, dt);
@@ -145,6 +148,7 @@ export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {
       body.fx.flash.value = scarf.fx.flash.value = Math.max(flash * flash * FLASH, soft * 0.06);
       const glow = 0.95 * fervor * (0.9 + 0.1 * Math.sin(frame.time * 3.1)) + 1.1 * pulse + 0.7 * soft;
       body.setAura(SOUL_COLOR, glow);
+      body.setGlow(SOUL_COLOR, MathUtils.lerp(EMBER.low, EMBER.high, Math.min(1, fervor + pulse)));
       scarf.fx.aura.value.copy(SOUL_COLOR).multiplyScalar(glow * 0.5);
     },
     dispose() {

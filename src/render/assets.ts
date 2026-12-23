@@ -1,6 +1,6 @@
 /** Loads the GLB files listed in the manifest and hands out copies. */
-import { Box3, Mesh, Quaternion, Vector3, type AnimationClip, type BufferGeometry, type Group, type Material, type Object3D } from 'three';
-import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { Box3, LinearMipmapLinearFilter, Mesh, Quaternion, Texture, Vector3, type AnimationClip, type BufferGeometry, type Group, type Material, type Object3D } from 'three';
+import { GLTFLoader, type GLTF, type GLTFLoaderPlugin, type GLTFParser } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { Anchor, AssetLibrary, AssetName } from './contracts';
 
@@ -8,6 +8,26 @@ const NAMES: readonly AssetName[] = ['ronin', 'blades', 'husk', 'wisp', 'kasa', 
 
 /** Seconds without a single byte before loading gives up. */
 const STALL = 30;
+
+/**
+ * Decodes the pictures inside a model straight from its bytes. The loader's own way
+ * leads over a blob: address, which the page's security policy rightly forbids.
+ */
+const pictures = (parser: GLTFParser): GLTFLoaderPlugin => ({
+  name: 'EXT_texture_webp', // takes the place of the plugin that comes with the loader
+  async loadTexture(index) {
+    const { images, textures } = parser.json;
+    const { bufferView, mimeType } = images[textures[index].extensions.EXT_texture_webp.source];
+    const bytes = (await parser.getDependency('bufferView', bufferView)) as ArrayBuffer;
+    const texture = new Texture(await createImageBitmap(new Blob([bytes], { type: mimeType })));
+    texture.flipY = false;
+    texture.minFilter = LinearMipmapLinearFilter;
+    // Patterns stay legible where the eye grazes them, such as on the slopes of a hat.
+    texture.anisotropy = 4;
+    texture.needsUpdate = true;
+    return texture;
+  },
+});
 
 interface Manifest {
   assets: Record<string, { file: string; bytes: number; sha256: string }>;
@@ -46,7 +66,7 @@ export class LoadedAssets implements AssetLibrary {
 
     const total = NAMES.reduce((sum, name) => sum + manifest.assets[name].bytes, 0);
     const loaded = new Map<AssetName, number>();
-    const loader = new GLTFLoader();
+    const loader = new GLTFLoader().register(pictures);
     const gltfs = new Map<AssetName, GLTF>();
     const report = () => onProgress(Math.min(1, [...loaded.values()].reduce((a, b) => a + b, 0) / total));
 
@@ -135,8 +155,15 @@ export class LoadedAssets implements AssetLibrary {
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) materials.add(m);
       });
     }
+    const textures = new Set<Texture>();
+    for (const m of materials) for (const value of Object.values(m)) if (value instanceof Texture) textures.add(value);
     for (const g of geometries) g.dispose();
     for (const m of materials) m.dispose();
+    for (const t of textures) {
+      t.dispose();
+      // A bitmap holds memory of its own until it is closed.
+      (t.image as ImageBitmap).close();
+    }
     this.gltfs.clear();
   }
 

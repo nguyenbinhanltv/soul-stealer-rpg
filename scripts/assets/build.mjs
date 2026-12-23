@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { dedup, prune, quantize, resample } from '@gltf-transform/functions';
 import { findBlender } from './find-blender.mjs';
+import { buildRonin } from '../ronin/build.mjs';
 import { ASSET_DIR, CONTRACT, ROOT, describe, io, kb, writeManifest } from './lib.mjs';
 
 const { values } = parseArgs({ options: { only: { type: 'string' } } });
@@ -19,12 +20,14 @@ if (unknown.length) {
   process.exit(2);
 }
 
-const blender = findBlender();
-if (!blender) {
+/** The ronin comes from a finished figure and from clips in code; everything else is described in Blender scripts. */
+const inCode = { ronin: buildRonin };
+const blender = names.every((n) => inCode[n]) ? null : findBlender();
+if (blender) console.log(`Blender ${blender.version} at ${blender.bin}`);
+else if (names.some((n) => !inCode[n])) {
   console.error('Blender not found. Run scripts/setup.sh, or set BLENDER_BIN.');
   process.exit(1);
 }
-console.log(`Blender ${blender.version} at ${blender.bin}`);
 mkdirSync(ASSET_DIR, { recursive: true });
 const work = mkdtempSync(join(tmpdir(), 'hon-kiem-assets-'));
 
@@ -43,10 +46,15 @@ function runBlender(name) {
   });
 }
 
+async function modelOf(name) {
+  if (inCode[name]) return inCode[name](io);
+  await runBlender(name);
+  return io.read(join(work, `${name}.glb`));
+}
+
 async function buildOne(name) {
   const started = Date.now();
-  await runBlender(name);
-  const doc = await io.read(join(work, `${name}.glb`));
+  const doc = await modelOf(name);
   await doc.transform(
     dedup(),
     // Sockets and anchors are empty leaf nodes, and extras carry blade measurements.
@@ -82,7 +90,7 @@ try {
       }
     }),
   );
-  await writeManifest(`Blender ${blender.version}`);
+  await writeManifest(blender && `Blender ${blender.version}`);
 } finally {
   rmSync(work, { recursive: true, force: true });
 }

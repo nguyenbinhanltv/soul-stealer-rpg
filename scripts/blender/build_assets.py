@@ -1,6 +1,6 @@
 """Builds game assets. Run through `pnpm assets:build`, or directly:
 
-    blender -b --factory-startup -P scripts/blender/build_assets.py -- --out <dir> --only ronin
+    blender -b --factory-startup -P scripts/blender/build_assets.py -- --out <dir> --only blades
 
 Each module in models/ has a build(out_dir) that writes <name>.glb.
 """

@@ -58,8 +58,9 @@ export async function describe(file) {
   };
 }
 
-/** Rewrites the manifest from the GLB files that are on disk, atomically. */
+/** Rewrites the manifest from the GLB files that are on disk, atomically. Without a generator it keeps the one that is named there. */
 export async function writeManifest(generator) {
+  generator ||= JSON.parse(readFileSync(MANIFEST, 'utf8')).generator;
   const files = readdirSync(ASSET_DIR).filter((f) => f.endsWith('.glb')).sort();
   const assets = {};
   for (const file of files) assets[file.slice(0, -4)] = await describe(file);

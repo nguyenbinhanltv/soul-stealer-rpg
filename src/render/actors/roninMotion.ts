@@ -8,8 +8,9 @@ import { MathUtils, Quaternion, Vector3, type AnimationClip, type Object3D } fro
 import { PLAYER } from '../../game/config';
 import type { Body } from './body';
 import { detachedFromParent, onlyBones, withoutRestTracks } from './clips';
+import { Lead } from './lead';
 import { Motion } from './motion';
-import { strideOf } from './stride';
+import { feetOf, strideOf } from './stride';
 import { dampAngle, turnBetween, turnBone } from './turns';
 
 const LEGS = 0;
@@ -26,6 +27,8 @@ export interface Act {
   progress: number;
   /** Seconds that action takes: fast swings leave less time to blend. */
   duration: number;
+  /** Progress goes on evenly over that time, so what comes next can be foreseen. */
+  steady: boolean;
   /** The same action all over again. */
   again: boolean;
   /** Metres per second over the ground, and how the legs manage that under the torso. */
@@ -36,12 +39,12 @@ export interface Act {
   gaze: number;
 }
 
-/** Seconds in which each clip takes over from whatever was on screen, see fadeTo(). */
+/** Seconds in which each clip takes over from whatever was on screen, see fadeTo(). The calm ones let a swing die away. */
 const FADE: Record<Clip, number> = {
   title: 0.45,
-  idle: 0.16,
-  run: 0.1,
-  prowl: 0.14,
+  idle: 0.26,
+  run: 0.15,
+  prowl: 0.2,
   slash_1: 0.07,
   slash_2: 0.07,
   slash_3: 0.08,
@@ -67,6 +70,9 @@ const STAND = 0.7;
 const BACKPEDAL = 2.1;
 const FORWARD = 1.75;
 
+/** A foot may dip this far before the whole body is lifted, in metres: soles give a little. */
+const GIVE = 0.01;
+
 /** Radians of lean per metre per second of speed he has not got used to yet, and the most he leans. */
 const LEAN = 0.034;
 const MAX_LEAN = 0.24;
@@ -77,6 +83,7 @@ export class RoninMotion {
   private readonly spine: Object3D;
   private readonly neck: Object3D;
   private readonly head: Object3D;
+  private readonly feet: { bone: Object3D; height: number }[];
   /** Metres per cycle of each gait. */
   private readonly strides = {} as Record<Gait, number>;
 
@@ -108,13 +115,15 @@ export class RoninMotion {
     this.head = body.part('head');
     const upper = new Set<string>();
     this.spine.traverse((bone) => upper.add(bone.name));
-    const feet = [body.part('foot_L'), body.part('foot_R')];
+    const feet = feetOf(body.model);
+    this.feet = feet.map((bone) => ({ bone, height: this.placeOf(bone).y }));
     for (const gait of ['run', 'prowl'] as const) {
       const clip = source.find(({ name }) => name === gait);
       this.strides[gait] = (clip && strideOf(body.model, clip, feet)) || PLAYER.speed * 0.64;
     }
     const clips = withoutRestTracks(source, body.model);
-    this.motion = new Motion(body.model, [onlyBones(clips, (bone) => !upper.has(bone)), onlyBones(detachedFromParent(clips, this.spine), (bone) => upper.has(bone))]);
+    const sword = new Lead(body.part('hand_R'), this.spine, body.part('socket_blade_tip').position);
+    this.motion = new Motion(body.model, [onlyBones(clips, (bone) => !upper.has(bone)), onlyBones(detachedFromParent(clips, this.spine), (bone) => upper.has(bone))], sword);
   }
 
   /** `facing` is the heading of the body as drawn, `moved` the metres it covered since the last frame. */
@@ -126,8 +135,8 @@ export class RoninMotion {
     this.cycle = MathUtils.euclideanModulo(this.cycle + ((this.backwards ? -1 : 1) * moved) / this.strides[gait], 1);
 
     const legs = this.running && (LAYERED.has(clip) || (gait === 'prowl' && clip === 'idle')) ? gait : clip;
-    if (clip !== this.torso || act.again) this.motion.play(clip, this.fadeTo(clip, act.duration), TORSO);
-    if (legs !== this.legs || (act.again && legs === clip)) this.motion.play(legs, this.fadeTo(legs, act.duration), LEGS);
+    if (clip !== this.torso || act.again) this.play(clip, act, TORSO);
+    if (legs !== this.legs || (act.again && legs === clip)) this.play(legs, act, LEGS);
     this.torso = clip;
     this.legs = legs;
     this.motion.seek(this.timeIn(clip, act.progress), TORSO);
@@ -137,6 +146,7 @@ export class RoninMotion {
     turnBone(this.hips, this.turn.setFromAxisAngle(UP, this.legYaw), this.body.model);
     // The torso's rotation was stored without the hips in it, see detachedFromParent().
     this.spine.quaternion.premultiply(this.turn.copy(this.hips.quaternion).invert());
+    this.stand();
     this.lean(dt, vx, vz, facing);
     this.look(dt, act.gaze);
   }
@@ -150,6 +160,11 @@ export class RoninMotion {
   settle(): void {
     this.usedX = this.usedZ = this.leanX = this.leanZ = 0;
     this.legYaw = this.gaze = 0;
+  }
+
+  private play(clip: Clip, { duration, steady }: Readonly<Act>, layer: number): void {
+    const pace = steady && duration > 0 && !LOOPS.has(clip) ? this.motion.duration(clip) / duration : 0;
+    this.motion.play(clip, this.fadeTo(clip, duration), layer, pace);
   }
 
   /** Seconds a clip takes to replace what is on screen. */
@@ -166,6 +181,19 @@ export class RoninMotion {
     const duration = this.motion.duration(clip);
     if (!LOOPS.has(clip)) return progress * duration;
     return clip === 'run' || clip === 'prowl' ? this.cycle * duration : this.rest % duration;
+  }
+
+  /** Where a bone is, seen from between his feet. */
+  private placeOf(bone: Object3D): Vector3 {
+    this.axis.set(0, 0, 0);
+    for (let o: Object3D | null = bone; o && o !== this.body.model; o = o.parent) this.axis.applyQuaternion(o.quaternion).add(o.position);
+    return this.axis;
+  }
+
+  /** On the way from one pose to another a leg may be longer than the hips are high. Then he rises, rather than sink into the ground. */
+  private stand(): void {
+    const sunk = Math.min(...this.feet.map(({ bone, height }) => this.placeOf(bone).y - height));
+    if (sunk < -GIVE) this.hips.position.y -= sunk + GIVE;
   }
 
   /** Points the legs where he is going while the torso faces the fight. */

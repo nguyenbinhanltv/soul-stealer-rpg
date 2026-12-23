@@ -1,14 +1,13 @@
 {
   "ronin": {
-    "maxTriangles": 24000,
-    "maxDrawCalls": 7,
+    "maxTriangles": 35000,
+    "maxDrawCalls": 15,
     "height": [1.7, 2.1],
-    "nodes": ["ronin_body", "ronin_hat", "ronin_katana", "ronin_sheath"],
+    "nodes": ["ronin_body", "ronin_hat", "ronin_katana", "ronin_sheath", "ronin_scarf_L", "ronin_scarf_R"],
     "bones": [
-      "root", "hips", "spine", "chest", "neck", "head",
-      "upper_arm_L", "upper_arm_R", "lower_arm_L", "lower_arm_R", "hand_L", "hand_R",
-      "thigh_L", "thigh_R", "shin_L", "shin_R", "foot_L", "foot_R",
-      "skirt_F", "skirt_B", "skirt_L", "skirt_R",
+      "root", "hips", "spine", "ribs", "chest", "neck", "head",
+      "collar_L", "collar_R", "upper_arm_L", "upper_arm_R", "lower_arm_L", "lower_arm_R", "hand_L", "hand_R",
+      "thigh_L", "thigh_R", "shin_L", "shin_R", "foot_L", "foot_R", "toes_L", "toes_R",
       "socket_hat", "socket_scarf_L", "socket_scarf_R", "socket_hand_L", "socket_hand_R",
       "socket_sheath", "socket_back", "socket_chest", "socket_blade_base", "socket_blade_tip"
     ],

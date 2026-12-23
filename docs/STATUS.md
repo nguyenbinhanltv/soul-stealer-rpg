@@ -1,12 +1,12 @@
 # Status
 
-As of 23 December 2026. The vertical slice is complete and live at https://soul-stealer.alandev.io.vn. Later additions are listed in [feature-backlog.md](feature-backlog.md); the live version does not have all of them yet.
+As of 24 December 2026. The vertical slice is complete and live at https://soul-stealer.alandev.io.vn. Later additions are listed in [feature-backlog.md](feature-backlog.md); the live version does not have all of them yet.
 
 ## Done
 
 | Part | State |
 | --- | --- |
-| Models | Ten GLB files built by Blender scripts, 13.9 MB in total, checked against `scripts/assets/contract.json` |
+| Models | Ten GLB files, 14.8 MB in total, checked against `scripts/assets/contract.json`. Nine are built by Blender scripts; the ronin comes from the workshop of AAA Studio |
 | Combat | Move, dash, auto-slash or manual burst, blades that orbit, lock on, fly and return, or form a wheel fed by fervor; a dodge at the last moment slows every enemy; souls fill the katana until its third cut lets them fly; elites shield others, explode or slip behind the ronin |
 | Souls | Orbs, fervor, blade tiers I to V, merging |
 | Progression | Waves without end, each harder than the last, every fifth with a boss: a warden who calls on the season in his second phase, or the ronin's own reflection, in turn; an omen over every zone from wave 11 on; lasting strength for every wave survived, endless ranks, three seasons, a blessing out of three lotuses between waves |
@@ -33,5 +33,5 @@ An independent review before release reported 15 faults. All of them have been d
 
 1. Play on a real phone, then tune difficulty and controls.
 2. Listen to it on phone speakers and headphones, then adjust the mix in `src/audio/sounds.ts`.
-3. New models, rigs, clips and effects, the ronin first: [rebuild-plan.md](rebuild-plan.md). His drawings wait for approval, nothing is built.
+3. New models, rigs, clips and effects, the ronin first: [rebuild-plan.md](rebuild-plan.md). He is in the game with all fifteen clips. His flying blades and their effects come next.
 4. Stage 4 of [endless-plan.md](endless-plan.md): the replay check against made-up scores.
