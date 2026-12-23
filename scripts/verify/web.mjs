@@ -62,8 +62,11 @@ try {
   const until = (test, arg, timeout = 30_000) =>
     page.waitForFunction(
       ([source, value]) => {
+        // The page's policy forbids eval. Only the first call, which the debugger makes, may compile the test.
+        const compiled = (window.__CHECKS__ ??= {});
+        compiled[source] ??= new Function('state', 'api', 'arg', `return (${source})(state, api, arg)`);
         const api = window.__HON_KIEM__;
-        return api && new Function('state', 'api', 'arg', `return (${source})(state, api, arg)`)(api.sim.state, api, value);
+        return api && compiled[source](api.sim.state, api, value);
       },
       [test.toString(), arg],
       { polling: 'raf', timeout },
