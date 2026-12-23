@@ -19,7 +19,10 @@ The rules of the game stay as they are. What changes is everything that is seen 
 - **Three ways to build the figure were tried** in the studio's Character workshop: Tripo, Meshy, and Blender scripts. The Tripo figure was chosen. The row about meshes below is the plan as first written; for the ronin a Tripo base is now the way.
 - **Texture of the chosen figure:** split into parts, unwrapped and painted by Tripo at 4096 x 4096 in four groups (hair, head, upper body, lower body), from eight reference pictures drawn over the wire guides. Hair, face, hands and feet are clean on all sides.
 - **Repaired after the texture run:** the bare chest inside the collar had come out as dark cloth, because the reference picture of the jacket showed it so. A corrected drawing was baked onto the faces of throat and chest alone, and the throat fades into the neck's own colour. No further Tripo run was needed.
-- **Not done yet:** proportions to approve, rig, gear (hat, sword, scarf), and the reduction from about 75,000 to about 35,000 triangles.
+- **Proportions approved** on 2026-12-24.
+- **Rigged without a paid run.** The 54 standard bones were placed by a local Blender script on joints measured from the mesh, and the studio's own tools moved the body weights over from its donor. 17 chains (51 bones) sway: the pony tail, the front locks on each side, and 14 around the slit skirt. The skirt hangs from the thighs, not the hips, because it lies on wide trousers: hung from the hips it sank into a lifted leg.
+- **Checked in poses:** standing, guard with a closed fist, running, sitting. Up to a running stride at most 2 % of the skirt goes under the trousers. Sitting is the weak pose (13 % in front); the game has no such move.
+- **Not done yet:** expressions, test run, gear (hat, sword, scarf), and the reduction from about 75,000 to about 35,000 triangles. No game animation has been played on this rig yet.
 
 ## Concepts
 
