@@ -5,6 +5,7 @@ import { useFocusWhen } from '../hooks';
 import { Button } from '../parts/Button';
 import { QualityChoice, SoundChoice } from '../parts/Choice';
 import { ControlList } from '../parts/ControlList';
+import { Gifts } from '../parts/Gifts';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
 
@@ -40,6 +41,7 @@ export function Paused({ game, open, touch }: MenuScreenProps<GameCommands>) {
           <Button onClick={() => game.start()}>Restart</Button>
           <Button onClick={() => game.toTitle()}>Back to title</Button>
         </div>
+        <Gifts named />
       </div>
       <div className="paused__side">
         <div className="paused__settings">

@@ -1,7 +1,8 @@
 /** Puts the simulation together: one step per tick, resets, and the debug shortcuts. */
 import { addBlade, dropWeakest, updateArsenal } from './arsenal';
 import { createBlade, rememberPose, setBladePhase } from './blade';
-import { MAX_BLADES, RANKS, SOUL, TICK } from './config';
+import { beginOffer, bless } from './blessings';
+import { MAX_BLADES, RANKS, SOUL, TICK, VOLLEY } from './config';
 import { updateCores } from './cores';
 import { updateCrescents } from './crescent';
 import { raise, updateEnemies } from './enemies';
@@ -20,7 +21,7 @@ import { setAction } from './vitals';
 import { beginVigil, keepVigil, updateBlades } from './volley';
 import { changeBiome, startWave, updateWaves } from './waves';
 import { weighFervor } from './wheel';
-import { createPlayer, createStill, createWorld, emit, findEnemy, type World } from './world';
+import { createBlessings, createPlayer, createStill, createWorld, emit, findEnemy, type World } from './world';
 
 type BladeSet = readonly (readonly [BladeArchetype, BladeTier])[];
 
@@ -147,6 +148,7 @@ function clearField(w: World): void {
   state.crescents.length = 0;
   state.cores.length = 0;
   state.boss = null;
+  state.offer = null;
   state.lockId = 0;
   state.volley.phase = 'ready';
   state.volley.cooldownLeft = 0;
@@ -189,6 +191,8 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   for (const [archetype, tier] of blades) state.blades.push(createBlade(w, archetype, tier, state.blades.length));
   Object.assign(state.soul, { gauge: 0, need: SOUL.baseNeed, fervor: 0, edge: 0, devoured: 0 });
   state.wheel.ready = false;
+  state.volley.cooldown = VOLLEY.cooldown;
+  Object.assign(state.blessings, createBlessings());
   Object.assign(state.rank, { index: 0, points: 0, floor: RANKS[0].points, next: RANKS[1].points });
   Object.assign(state.stats, { time: 0, kills: 0, bossKills: 0, merges: 0, damageDealt: 0, damageTaken: 0 });
   Object.assign(state.wave, { zone: 1, index: 1, remaining: 0, phase: 'intermission', timer: 0 });
@@ -239,6 +243,13 @@ function hurtBoss(w: World, fraction: number): void {
   if (warden.hp === 0) defeat(w, warden);
 }
 
+function offerNow(w: World): void {
+  if (w.state.phase !== 'playing') return;
+  clearField(w);
+  w.state.wave.phase = 'intermission';
+  beginOffer(w);
+}
+
 export function createSim(): Sim {
   const w = createWorld();
   showTitle(w);
@@ -257,6 +268,8 @@ export function createSim(): Sim {
       gotoWave: (index) => gotoWave(w, index),
       spawn: (kind, x, z, trait) => raise(w, kind, x, z, trait).id,
       hurtBoss: (fraction) => hurtBoss(w, fraction),
+      offer: () => offerNow(w),
+      bless: (blessing) => bless(w, blessing),
     },
   };
 }

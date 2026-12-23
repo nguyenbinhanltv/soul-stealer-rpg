@@ -3,7 +3,7 @@
  * threats late, misses some of them, keeps moving, and uses its blades. The
  * tests use it to check the rules on thousands of ticks and to judge balance.
  */
-import { ARENA, CRESCENT, LANTERNS, MAX_BLADES, PLAYER, SLASH, STILL, TICK } from '../src/game/config';
+import { ARENA, CRESCENT, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, OFFER, PLAYER, SLASH, STILL, TICK } from '../src/game/config';
 import { Rng } from '../src/game/rng';
 import { createSim } from '../src/game/sim';
 import type { BiomeId, EnemyState, GameEvent, PlayerInput, Sim, SimState, TelegraphState } from '../src/game/types';
@@ -45,6 +45,9 @@ export class Bot {
   private circling: 1 | -1 = 1;
   private circleLeft = 0;
   private volleyWait = 0;
+  /** Which lotus it goes for, as a share of the row; it takes some time to read what they hold. */
+  private taste = -1;
+  private readLeft = 0;
 
   constructor(seed: number, skill: Skill = SENSIBLE) {
     this.rng = new Rng(seed ^ 0x5bd1e995);
@@ -98,6 +101,11 @@ export class Bot {
       nearest = enemy;
       gap = distance;
     }
+    if (!state.offer) this.taste = -1;
+    if (!nearest && state.offer) {
+      this.choose(state, state.offer.lotuses);
+      return;
+    }
     if (!nearest) {
       if (Math.hypot(player.x, player.z) > 2) this.steer(-player.x, -player.z);
       return;
@@ -115,6 +123,18 @@ export class Bot {
       dx * inwards + dz * this.circling * 0.7 - (player.x / ARENA.radius) * home,
       dz * inwards - dx * this.circling * 0.7 - (player.z / ARENA.radius) * home,
     );
+  }
+
+  /** Has no favourites, so the balance is that of any three gifts. */
+  private choose({ player }: SimState, lotuses: readonly { x: number; z: number }[]): void {
+    if (this.taste < 0) {
+      this.taste = this.rng.next();
+      this.readLeft = this.rng.range(1, 3.5);
+    }
+    this.readLeft -= TICK;
+    if (this.readLeft > 0) return;
+    const { x, z } = lotuses[Math.floor(this.taste * lotuses.length)];
+    if (Math.hypot(x - player.x, z - player.z) > OFFER.radius * 0.5) this.steer(x - player.x, z - player.z);
   }
 
   private evade(state: SimState): void {
@@ -237,7 +257,7 @@ export class Bot {
 
 // --- Rules that hold on every tick ------------------------------------------------
 
-const LIMITS = { enemies: 30, orbs: 140, projectiles: 140, telegraphs: 24, shockwaves: 24, crescents: 3, cores: 8 };
+const LIMITS = { enemies: 30, orbs: 140, projectiles: 140, telegraphs: 24, shockwaves: 24, crescents: 9, cores: 8 };
 const MELEE = new Set(['claw', 'slam', 'cleave', 'leap']);
 
 /** Adds up every number in a list of objects: the sum is finite only if all of them are. */
@@ -284,8 +304,14 @@ export function findViolation(state: SimState): string | null {
   if (!between(wheel.presence, 0, 1) || (volley.phase === 'wheel' && wheel.presence === 0)) return `the wheel is ${wheel.presence} there in phase ${volley.phase}`;
   if (volley.phase === 'wheel' && !within(wheel.x - player.x, wheel.z - player.z, 3)) return 'the wheel has lost the ronin';
   if (volley.phase !== 'wheel' && volley.phase !== 'flying' && blades.some((blade) => blade.phase === 'wheel')) return `a blade still turns in phase ${volley.phase}`;
-  if (!between(still.left, 0, STILL.lasts) || !between(still.since, 0, still.span - 1)) return `the pond is still for ${still.left} s, step ${still.since} of ${still.span}`;
+  const stillest = STILL.lasts + GIFTS.mirror.lasts * state.blessings.mirror;
+  if (!between(still.left, 0, stillest) || !between(still.since, 0, still.span - 1)) return `the pond is still for ${still.left} s, step ${still.since} of ${still.span}`;
   if (state.phase !== 'playing' && still.left > 0) return `the pond is still while the run is ${state.phase}`;
+  if (!Object.values(state.blessings).every((level) => between(level, 0, MAX_BLESSING))) return `blessings are ${JSON.stringify(state.blessings)}`;
+  if (state.offer && (state.phase !== 'playing' || wave.phase !== 'intermission')) return `lotuses are open while the run is ${state.phase}, ${wave.phase}`;
+  for (const { x, z, held, level } of state.offer?.lotuses ?? []) {
+    if (!within(x, z, OFFER.within + OFFER.reach) || !between(held, 0, 1) || !between(level, 1, MAX_BLESSING)) return `a lotus at ${x}, ${z} is held for ${held} at level ${level}`;
+  }
   for (let i = 0; i < blades.length; i++) {
     const { x, y, z, dx, dy, dz, slot, phase } = blades[i];
     if (slot !== i) return `blade ${i} is in slot ${slot}`;

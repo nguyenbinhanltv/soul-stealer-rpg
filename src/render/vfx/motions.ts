@@ -1,8 +1,9 @@
 /** Bodies moving through water and air: enemies rising, the ronin's dash, a close dodge, still water, a wound. */
 import { Color } from 'three';
 import { ELITE, ENEMIES, PLAYER } from '../../game/config';
-import type { GameEvent } from '../../game/types';
+import type { GameEvent, SimState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
+import { BLESSING_COLORS } from '../palette';
 import type { Kit } from './kit';
 import { rand } from './math';
 import { COLORS, INK } from './shading';
@@ -64,7 +65,7 @@ export function createMotions(kit: Kit): SceneSystem {
   };
 
   /** Water flies where he sets off; the lines in the air follow him, see trails.ts. */
-  const dash = (e: Event<'dash'>) => {
+  const dash = (e: Event<'dash'>, sim: Readonly<SimState>) => {
     // He brakes at the end, so he gets a little less far than his speed promises.
     const length = PLAYER.dashSpeed * e.duration * 0.87;
     crown(e.x, e.z, 0.42, 0.55, 0.36, 0, 0.9);
@@ -79,6 +80,24 @@ export function createMotions(kit: Kit): SceneSystem {
     sparks.burst(SPRAY, 12, e.x, 0.05, e.z, -e.dirX, 0.35, -e.dirZ, COLORS.slash);
     sparks.burst(MIST, 3, e.x, 0.2, e.z, -e.dirX, 0.1, -e.dirZ, MIST_COLOR);
     debris.burst(5, e.x, e.z, 0.5, 3.4);
+    if (sim.blessings.gale > 0) gale(e, length);
+  };
+
+  /** The wind that cuts beside him: two long blades of air, and leaves of light torn along. */
+  const gale = (e: Event<'dash'>, length: number) => {
+    for (const side of [-1, 1]) {
+      for (const [out, height, delay] of [[0.75, 0.85, 0.02], [1.05, 1.35, 0.07]]) {
+        const x = e.x + e.dirZ * side * out;
+        const z = e.z - e.dirX * side * out;
+        const cut = glints.add('cut', clock.now, 0.34, x - e.dirX * 0.4, height, z - e.dirZ * 0.4, 0.13);
+        cut.born += delay;
+        cut.to.set(x + e.dirX * length * 1.1, height * 0.9, z + e.dirZ * length * 1.1);
+        cut.tint.copy(BLESSING_COLORS.gale);
+        cut.power = 1.25;
+        cut.cover = 0.4;
+      }
+    }
+    sparks.burst(BITS, 14, e.x + e.dirX * length * 0.4, 0.9, e.z + e.dirZ * length * 0.4, e.dirX, 0.2, e.dirZ, BLESSING_COLORS.gale, 1, 0, e.duration);
   };
 
   /** A close call: one quick brush circle around him. */
@@ -135,12 +154,12 @@ export function createMotions(kit: Kit): SceneSystem {
 
   return {
     name: 'vfx.motions',
-    onEvent(event) {
+    onEvent(event, sim) {
       switch (event.type) {
         case 'enemySpawn':
           return rise(event);
         case 'dash':
-          return dash(event);
+          return dash(event, sim);
         case 'dodge':
           return dodge();
         case 'still':

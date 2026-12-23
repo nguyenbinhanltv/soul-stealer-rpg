@@ -6,7 +6,7 @@
  * Those steps are whole ticks as ever, only further apart, so no rule about
  * enemies has to know about it.
  */
-import { PLAYER, STILL, TICK } from './config';
+import { GIFTS, PLAYER, STILL, TICK } from './config';
 import { countDown, EPSILON } from './math';
 import { emit, type World } from './world';
 
@@ -17,13 +17,13 @@ export const isStill = (w: World) => w.state.still.left > 0;
 
 /** A dash has just carried him through an attack. If it began late enough, the water goes still. */
 export function honourDodge(w: World): void {
-  const { player, still } = w.state;
+  const { player, still, blessings } = w.state;
   const early = player.dodgeLeft < PLAYER.dashInvuln - STILL.window - EPSILON;
   if (early || still.restLeft > 0) return;
-  still.left = STILL.lasts;
-  still.restLeft = STILL.rest;
+  still.left = STILL.lasts + GIFTS.mirror.lasts * blessings.mirror;
+  still.restLeft = STILL.rest - GIFTS.mirror.rest * blessings.mirror;
   player.dashCooldownLeft = 0;
-  emit(w, { type: 'still', x: player.x, z: player.z, duration: STILL.lasts });
+  emit(w, { type: 'still', x: player.x, z: player.z, duration: still.left });
 }
 
 /** Runs once per tick. Returns whether the enemies, and all they have set in motion, take a step on it. */

@@ -3,6 +3,7 @@ import { RANKS } from '../../game/config';
 import { clock, count } from '../format';
 import { useFocusWhen } from '../hooks';
 import { Button } from '../parts/Button';
+import { Gifts } from '../parts/Gifts';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
 
@@ -23,6 +24,7 @@ function RankReached() {
         {count(points)} points
         <span className="fallen__best">{points > 0 && points >= best ? 'New best' : `Best ${count(best)}`}</span>
       </p>
+      <Gifts named />
     </div>
   );
 }

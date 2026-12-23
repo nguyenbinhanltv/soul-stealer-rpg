@@ -1,5 +1,5 @@
 /** Blows against enemies: damage, knockback and whether they are thrown off balance. */
-import { AEGIS, BLADES, TIER_DAMAGE } from './config';
+import { AEGIS, BLADES, GIFTS, TIER_DAMAGE } from './config';
 import { CLIPS, defeat, interrupt, isHittable } from './enemies/common';
 import { shakePoise } from './enemies/warden';
 import { length } from './math';
@@ -30,7 +30,8 @@ const OPEN_BONUS = 1.35;
 const WEIGHT = { husk: 1, wisp: 0.9, brute: 4, warden: Infinity } as const;
 
 /** What a flying blade does to whatever it strikes. */
-export const damageOf = (w: World, blade: Blade) => BLADES[blade.archetype].damage * TIER_DAMAGE[blade.tier] * powerOf(w);
+export const damageOf = (w: World, blade: Blade) =>
+  BLADES[blade.archetype].damage * TIER_DAMAGE[blade.tier] * powerOf(w) * (1 + GIFTS.swords.damage * w.state.blessings.swords);
 
 /** Lands a blow. Returns false if the enemy cannot be touched right now. */
 export function strikeEnemy(w: World, enemy: Enemy, blow: Blow): boolean {

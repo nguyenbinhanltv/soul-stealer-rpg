@@ -134,6 +134,12 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'triumph' };
     case 'rankUp':
       return { sound: 'rank' };
+    case 'offer':
+      return { sound: 'chimes', rate: 1.25 };
+    case 'blessing':
+      return { sound: 'rank', rate: 1.2, gain: 0.8 };
+    case 'thunder':
+      return { sound: 'crit', rate: 0.62, gain: 0.8, x: event.x };
     case 'biome':
       return { sound: 'chimes', rate: [1, 0.75, 1.5][BIOME_ORDER.indexOf(event.biome)] };
     default:

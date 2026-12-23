@@ -1,7 +1,7 @@
 /** The one-way bridge from the game to React. The app writes, components read slices. */
 import { useSyncExternalStore } from 'react';
 import type { SoundLevel } from '../audio/Soundscape';
-import type { BiomeId, BladeArchetype, BladePhase, BladeTier, VolleyState, WavePhase } from '../game/types';
+import type { BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, VolleyState, WavePhase } from '../game/types';
 import type { QualityLevel } from '../render/contracts';
 
 export type Screen = 'loading' | 'title' | 'playing' | 'paused' | 'dead' | 'error';
@@ -13,10 +13,16 @@ export interface HudBlade {
   phase: BladePhase;
 }
 
+/** A blessing with the level it has, or would rise to. */
+export interface HudGift {
+  blessing: BlessingId;
+  level: number;
+}
+
 export interface HudBanner {
   /** Changes with every new banner, so it can key an animation. */
   id: number;
-  kind: 'wave' | 'boss' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite';
+  kind: 'wave' | 'boss' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing';
   title: string;
   sub: string;
 }
@@ -57,6 +63,10 @@ export interface HudState {
   waveTotal: number;
   wavePhase: WavePhase;
   remaining: number;
+  /** What the open lotuses hold, from left to right, and which of them he stands at (-1 for none). */
+  offer: readonly HudGift[] | null;
+  near: number;
+  gifts: readonly HudGift[];
   rank: number;
   rankPoints: number;
   rankFloor: number;
@@ -98,6 +108,9 @@ export const INITIAL_HUD: HudState = {
   waveTotal: 5,
   wavePhase: 'intermission',
   remaining: 0,
+  offer: null,
+  near: -1,
+  gifts: [],
   rank: 0,
   rankPoints: 0,
   rankFloor: 0,
@@ -158,4 +171,6 @@ export interface GameCommands {
   toggleSound(): void;
   toggleAuto(): void;
   toggleDebug(): void;
+  /** Hands over the label of an open lotus, or null when it is gone. The game keeps it in place from then on. */
+  pin(index: number, label: HTMLElement | null): void;
 }

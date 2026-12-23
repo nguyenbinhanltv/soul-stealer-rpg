@@ -4,7 +4,9 @@ import { useFocusWhen } from '../hooks';
 import type { GameCommands } from '../store';
 import { Arsenal } from './Arsenal';
 import { Announcer, Headline, Notes, useBanners } from './Banners';
+import { Gifts } from '../parts/Gifts';
 import { BossBar } from './BossBar';
+import { Offer } from './Offer';
 import { QuickControls } from './QuickControls';
 import { RankPanel } from './RankPanel';
 import { Vitals } from './Vitals';
@@ -25,11 +27,13 @@ export function Hud({ game, active, touch }: HudProps) {
 
   return (
     <div ref={root} className="hud" role="region" aria-label="Run" tabIndex={-1} inert={!active}>
+      <Offer game={game} />
       <Headline banner={headline} dispatch={dispatch} />
       <div className="hud__top">
         <div className="hud__status">
           <WavePanel />
           <RankPanel />
+          <Gifts />
         </div>
         <BossBar />
         <QuickControls game={game} />

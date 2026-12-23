@@ -1,9 +1,9 @@
 /** The growing collection of blades: the soul gauge, new arrivals, merging and evolving. */
 import { createBlade, rememberPose } from './blade';
-import { MAX_BLADES, MAX_TIER, SOUL } from './config';
+import { GIFTS, MAX_BLADES, MAX_TIER, SOUL } from './config';
 import { whet } from './crescent';
 import { countDown, lerp } from './math';
-import { addFervor } from './progression';
+import { addFervor, stir } from './progression';
 import type { BladeArchetype, BladeTier } from './types';
 import { healPlayer } from './vitals';
 import { emit, type Blade, type World } from './world';
@@ -26,8 +26,8 @@ const ARCHETYPES: readonly BladeArchetype[] = ['slash', 'pierce', 'crush'];
 export function devour(w: World, x: number, y: number, z: number, souls: number): void {
   emit(w, { type: 'devour', x, y, z, value: souls });
   w.state.soul.devoured += souls;
-  addFervor(w, souls * SOUL.fervorPerSoul);
-  healPlayer(w, souls * SOUL.healPerSoul);
+  stir(w, souls);
+  healPlayer(w, souls * (SOUL.healPerSoul + GIFTS.lotus.heal * w.state.blessings.lotus));
   whet(w, souls);
   feed(w, souls);
 }

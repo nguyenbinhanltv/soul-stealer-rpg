@@ -1,6 +1,6 @@
 /** Art direction: one palette per season, plus the colours that never change. */
 import { Color, Vector3 } from 'three';
-import type { BiomeId, BladeTier, EliteTrait } from '../game/types';
+import type { BiomeId, BladeTier, BlessingId, EliteTrait } from '../game/types';
 
 export interface BiomePalette {
   skyTop: Color;
@@ -128,6 +128,18 @@ export const SLASH_COLOR = c('#e8fbff');
 
 /** Hostile, so all of them are warm: the gold of a shield, an ember about to burst, the rose at the hem of a shadow. */
 export const TRAIT_COLORS: Record<EliteTrait, Color> = { aegis: c('#ffc25a'), volatile: c('#ff7420'), shade: c('#ff2a78') };
+
+/** Gifts are the ronin's, so all of them are cold: from jade over silver and blue to violet. */
+export const BLESSING_COLORS: Record<BlessingId, Color> = {
+  gale: c('#5cf0c0'),
+  thunder: c('#7fa8ff'),
+  moons: c('#cfe4ff'),
+  mirror: c('#4fc4ff'),
+  ember: c('#8a80ff'),
+  lotus: c('#d08cff'),
+  swords: c('#5ff0ff'),
+  bones: c('#9fd8d0'),
+};
 
 /** Glow of a flying blade by tier, index 0 unused. */
 export const TIER_COLORS: readonly Color[] = [

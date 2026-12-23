@@ -22,6 +22,7 @@ function clearWave(field: Field): GameEvent[] {
   return field.until(
     () => {
       sweep(field);
+      if (field.state.offer) field.enter();
       return field.state.wave.index !== index || field.state.wave.zone !== zone || field.state.wave.phase === 'cleared';
     },
     60,
@@ -134,6 +135,7 @@ describe('the course of a run', () => {
     expect(state.boss).toBeNull();
     expect(state.wave).toMatchObject({ zone: 2, index: 1, phase: 'intermission' });
 
+    field.enter();
     const start = field.until(() => state.enemies.length > 0);
     expect(only(start, 'waveStart')).toMatchObject([{ zone: 2, index: 1 }]);
     const husk = state.enemies.find((enemy) => enemy.kind === 'husk' && !enemy.trait);

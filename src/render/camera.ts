@@ -33,6 +33,9 @@ const LEAP_HURRY = 1.9;
 const WHEEL_ROOM = 0.12;
 /** The same while the warden draws on the pond, whose figures reach far. */
 const ART_ROOM = 0.1;
+/** The same while three lotuses are open, and how far it leans towards them. */
+const OFFER_ROOM = 0.08;
+const OFFER_SHARE = 0.5;
 /** Candidate points to look at, from close to the ronin to past the middle. */
 const SHARES = [0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6];
 
@@ -82,13 +85,20 @@ export class CameraRig {
     this.fitLens(want);
     const { fov } = this.lens;
     const drawing = boss?.attack === 'art' ? ART_ROOM : 0;
-    let distance = this.lens.distance * (sim.phase === 'playing' ? 1 + Math.max(drawing, WHEEL_ROOM * sim.wheel.presence) : 1);
+    let distance = this.lens.distance * (sim.phase === 'playing' ? 1 + Math.max(drawing, sim.offer ? OFFER_ROOM : 0, WHEEL_ROOM * sim.wheel.presence) : 1);
     let leanX = 0;
     let leanZ = 0;
     const leaping = boss?.attack === 'leap' && (boss.anim === 'windup' || boss.anim === 'attack');
     if (sim.phase === 'playing') {
       leanX = sim.player.vx * 0.16;
       leanZ = sim.player.vz * 0.16;
+      if (sim.offer) {
+        const { lotuses } = sim.offer;
+        for (const { x, z } of lotuses) {
+          leanX += ((x - anchors.root.x) / lotuses.length) * OFFER_SHARE;
+          leanZ += ((z - anchors.root.z) / lotuses.length) * OFFER_SHARE;
+        }
+      }
       if (boss) {
         const dx = boss.x - anchors.root.x;
         const dz = boss.z - anchors.root.z;

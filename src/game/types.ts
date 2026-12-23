@@ -35,6 +35,20 @@ export interface PlayerInput {
 
 export type PlayerAction = 'idle' | 'run' | 'dash' | 'slash' | 'cast' | 'recall' | 'hurt' | 'dead';
 
+/**
+ * Lasting gifts, one of three at a time.
+ *
+ * gale     the dash cuts
+ * thunder  critical cuts leap on as lightning
+ * moons    the crescent flies as three
+ * mirror   more still water
+ * ember    more fervor
+ * lotus    souls heal more
+ * swords   stronger, quicker volleys
+ * bones    health and armour
+ */
+export type BlessingId = 'gale' | 'thunder' | 'moons' | 'mirror' | 'ember' | 'lotus' | 'swords' | 'bones';
+
 export interface PlayerState {
   x: number;
   z: number;
@@ -298,6 +312,24 @@ export interface CoreState {
   duration: number;
 }
 
+/** One of the flowers that hold a gift. */
+export interface LotusState {
+  blessing: BlessingId;
+  /** The level the gift would rise to. */
+  level: number;
+  x: number;
+  z: number;
+  /** 0..1: how long he has been standing in it. At 1 the gift is his. */
+  held: number;
+}
+
+export interface OfferState {
+  /** Seconds since the lotuses rose. */
+  time: number;
+  /** From left to right on the screen. */
+  lotuses: LotusState[];
+}
+
 export interface VolleyState {
   /** ready -> (wheel) -> flying -> (recalling) -> cooldown -> ready */
   phase: 'ready' | 'wheel' | 'flying' | 'recalling' | 'cooldown';
@@ -376,12 +408,16 @@ export interface SimState {
   /** Enemy the blades are locked on, or 0. */
   lockId: number;
   wave: WaveState;
+  /** Three gifts to choose from. The next wave waits for as long as they are there. */
+  offer: OfferState | null;
+  /** Level of every gift received in this run. */
+  blessings: Record<BlessingId, number>;
   rank: RankState;
   boss: BossState | null;
   stats: RunStats;
 }
 
-export type DamageSource = 'katana' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'crescent' | 'core';
+export type DamageSource = 'katana' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'crescent' | 'core' | 'gale' | 'thunder';
 
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
@@ -440,6 +476,10 @@ export type GameEvent =
   | { type: 'bossDefeated'; x: number; z: number }
   | { type: 'zoneClear'; zone: number; nextBiome: BiomeId }
   | { type: 'rankUp'; index: number }
+  | { type: 'offer'; lotuses: readonly Omit<LotusState, 'held'>[] }
+  | { type: 'blessing'; blessing: BlessingId; level: number; x: number; z: number }
+  /** Lightning leaps from one enemy to the next. */
+  | { type: 'thunder'; fromX: number; fromY: number; fromZ: number; x: number; y: number; z: number }
   | { type: 'biome'; biome: BiomeId };
 
 export interface RunOptions {
@@ -455,6 +495,9 @@ export interface SimDebug {
   gotoWave(index: number): void;
   spawn(kind: EnemyKind, x: number, z: number, trait?: EliteTrait): number;
   hurtBoss(fraction: number): void;
+  /** Opens three lotuses at once. */
+  offer(): void;
+  bless(blessing: BlessingId): void;
 }
 
 export interface Sim {

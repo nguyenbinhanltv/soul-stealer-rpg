@@ -3,7 +3,8 @@ import type { WavePhase } from '../../game/types';
 import { roman } from '../format';
 import { useHud } from '../store';
 
-function goal(phase: WavePhase, remaining: number): string {
+function goal(phase: WavePhase, remaining: number, offered: boolean): string {
+  if (offered) return 'Choose a blessing';
   switch (phase) {
     case 'intermission':
       return 'Next wave is near';
@@ -22,6 +23,7 @@ export function WavePanel() {
   const total = useHud((s) => s.waveTotal);
   const phase = useHud((s) => s.wavePhase);
   const remaining = useHud((s) => s.remaining);
+  const offered = useHud((s) => s.offer !== null);
   const markState = (index: number) => (index < wave || phase === 'cleared' ? 'done' : index === wave ? 'now' : 'ahead');
 
   return (
@@ -36,7 +38,7 @@ export function WavePanel() {
       </ol>
       <p className="wave__detail">
         <span className="wave__zone display-italic">Zone {roman(zone)}</span>
-        <span>{goal(phase, remaining)}</span>
+        <span>{goal(phase, remaining, offered)}</span>
       </p>
     </section>
   );

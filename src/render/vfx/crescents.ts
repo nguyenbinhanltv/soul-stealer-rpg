@@ -144,7 +144,7 @@ const FURROW: SparkRecipe = { kind: 'drop', life: [0.35, 0.7], size: [0.03, 0.06
 const RATE = { shreds: 34, streaks: 46, furrow: 90 };
 /** Sparks a full edge sheds per second. */
 const SHEDS = 16;
-const CAPACITY = 4;
+const CAPACITY = 9;
 const WAKE_LIFE = 0.26;
 
 interface CrescentView {

@@ -1,5 +1,5 @@
 /** The ronin's health: being struck, dodging, healing and falling. */
-import { PLAYER } from './config';
+import { GIFTS, PLAYER } from './config';
 import { length } from './math';
 import { addFervor } from './progression';
 import { honourDodge } from './still';
@@ -24,7 +24,7 @@ export function setAction(player: Player, action: PlayerAction, duration = 0): v
  * through it counts as a single dodge.
  */
 export function strikePlayer(w: World, damage: number, dirX: number, dirZ: number): void {
-  const { player, stats, phase } = w.state;
+  const { player, stats, phase, blessings } = w.state;
   if (phase !== 'playing') return;
   if (player.dodgeLeft > 0) {
     emit(w, { type: 'dodge', x: player.x, z: player.z });
@@ -37,7 +37,7 @@ export function strikePlayer(w: World, damage: number, dirX: number, dirZ: numbe
   const size = length(dirX, dirZ);
   const nx = size > 0 ? dirX / size : -Math.sin(player.facing);
   const nz = size > 0 ? dirZ / size : -Math.cos(player.facing);
-  const taken = Math.min(player.hp, Math.max(1, Math.round(damage)));
+  const taken = Math.min(player.hp, Math.max(1, Math.round(damage * (1 - GIFTS.bones.armour * blessings.bones))));
   player.hp -= taken;
   stats.damageTaken += taken;
   player.pushX = nx * HURT_PUSH;
@@ -65,6 +65,7 @@ function fall(w: World): void {
   state.player.hp = 0;
   state.player.invulnLeft = 0;
   state.still.left = 0;
+  state.offer = null;
   setAction(state.player, 'dead');
   emit(w, { type: 'playerDeath' });
 }

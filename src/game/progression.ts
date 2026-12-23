@@ -1,5 +1,5 @@
 /** Soul fervor and Conquest Rank: what makes the ronin stronger as a run goes on. */
-import { RANK_BONUS, RANKS, RESONANCE, SLASH, SOUL, TICK } from './config';
+import { GIFTS, RANK_BONUS, RANKS, RESONANCE, SLASH, SOUL, TICK } from './config';
 import { clamp, lerp } from './math';
 import { emit, type World } from './world';
 
@@ -8,11 +8,16 @@ export function addFervor(w: World, amount: number): void {
   soul.fervor = clamp(soul.fervor + amount, 0, 1);
 }
 
+/** What a soul adds to it. */
+export const stir = (w: World, souls: number) => addFervor(w, souls * SOUL.fervorPerSoul * (1 + GIFTS.ember.gain * w.state.blessings.ember));
+
 /** The last of it still runs out within reasonable time. */
 const SLOWEST_DRAIN = 0.25;
 
 export function drainFervor(w: World): void {
-  addFervor(w, -SOUL.fervorDecay * lerp(SLOWEST_DRAIN, 1, w.state.soul.fervor) * TICK);
+  const { soul, blessings } = w.state;
+  const slowed = 1 - GIFTS.ember.drain * blessings.ember;
+  addFervor(w, -SOUL.fervorDecay * lerp(SLOWEST_DRAIN, 1, soul.fervor) * slowed * TICK);
 }
 
 /** Damage bonus shared by the katana and the flying blades. */

@@ -208,7 +208,7 @@ function finishRecall(w: World): void {
   const { volley, player, enemies } = w.state;
   const { returning, power } = w.volley;
   volley.phase = 'cooldown';
-  volley.cooldownLeft = VOLLEY.cooldown;
+  volley.cooldownLeft = volley.cooldown;
   if (returning < VOLLEY.cleaveMinBlades) return;
   emit(w, { type: 'recallCleave', x: player.x, z: player.z, radius: VOLLEY.cleaveRadius });
   // Grows with the blades that took part, but slower than they do.

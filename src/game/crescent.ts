@@ -4,7 +4,7 @@
  * straight on, through everyone in its way.
  */
 import { strikeEnemy } from './combat';
-import { ARENA, CRESCENT, TICK } from './config';
+import { ARENA, CRESCENT, GIFTS, TICK } from './config';
 import { shatterBolts } from './hazards';
 import { emit, nextId, type Crescent, type World } from './world';
 
@@ -23,16 +23,25 @@ export function whet(w: World, souls: number): void {
 
 /** The finishing cut has landed. Lets the crescent go if the edge is full. */
 export function loose(w: World, facing: number): void {
-  const { player, soul, crescents } = w.state;
+  const { player, soul, blessings } = w.state;
   if (soul.edge < CRESCENT.souls) return;
   soul.edge = 0;
+  const damage = CRESCENT.damage * player.damageMul;
+  send(w, facing, damage);
+  emit(w, { type: 'crescent', x: player.x + Math.sin(facing) * START, z: player.z + Math.cos(facing) * START, facing });
+  const { first, more, angle } = GIFTS.moons;
+  if (blessings.moons === 0) return;
+  for (const way of [-1, 1]) send(w, facing + way * angle, damage * (first + more * (blessings.moons - 1)));
+}
+
+function send(w: World, facing: number, damage: number): void {
+  const { player, crescents } = w.state;
   const dirX = Math.sin(facing);
   const dirZ = Math.cos(facing);
   const x = player.x + dirX * START;
   const z = player.z + dirZ * START;
   const range = Math.min(CRESCENT.range, wayOut(x, z, dirX, dirZ));
-  crescents.push({ id: nextId(w), x, z, px: x, pz: z, dirX, dirZ, flown: 0, range, damage: CRESCENT.damage * player.damageMul, struck: [] });
-  emit(w, { type: 'crescent', x, z, facing });
+  crescents.push({ id: nextId(w), x, z, px: x, pz: z, dirX, dirZ, flown: 0, range, damage, struck: [] });
 }
 
 /** Metres from a point to just outside the arena, along a direction. */

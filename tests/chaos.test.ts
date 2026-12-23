@@ -1,6 +1,6 @@
 /** Runs nobody would play: random keys and shortcuts at random moments must never break a rule. */
 import { describe, expect, it } from 'vitest';
-import { BIOME_ORDER } from '../src/game/config';
+import { BIOME_ORDER, BLESSING_ORDER } from '../src/game/config';
 import { Rng } from '../src/game/rng';
 import type { PlayerInput, Sim } from '../src/game/types';
 import { findViolation, IDLE, playRun } from './bot';
@@ -31,6 +31,8 @@ function meddler(seed: number): (sim: Sim) => void {
     if (rng.chance(0.002) && state.enemies.length < 12) debug.spawn(rng.pick(['husk', 'wisp', 'brute']), rng.range(-15, 15), rng.range(-15, 15));
     if (rng.chance(0.002)) debug.hurtBoss(rng.range(0.1, 0.7));
     if (rng.chance(0.001)) setBiome(rng.pick(BIOME_ORDER));
+    if (rng.chance(0.0006)) debug.offer();
+    if (rng.chance(0.001)) debug.bless(rng.pick(BLESSING_ORDER));
     if (rng.chance(0.002)) debug.setInvulnerable(rng.chance(0.9));
   };
 }

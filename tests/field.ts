@@ -59,6 +59,13 @@ export class Field {
     return enemy;
   }
 
+  /** Stands him in one of the open lotuses. */
+  enter(index = 0): void {
+    const lotus = this.state.offer?.lotuses[index];
+    if (!lotus) expect.fail('no lotus is open');
+    Object.assign(this.state.player, { x: lotus.x, z: lotus.z, vx: 0, vz: 0 });
+  }
+
   /** An enemy that only stands there and survives a lot. */
   dummy(kind: EnemyKind, x: number, z: number, hp = 1e6): Enemy {
     return Object.assign(this.enemy(kind, x, z), { hp, maxHp: hp, speed: 0, cooldown: 1e6 });

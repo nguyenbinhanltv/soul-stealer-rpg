@@ -1,5 +1,6 @@
 /** The course of a run: groups rising from the water, the warden, and the road from zone to zone. */
-import { ARENA, BIOME_ORDER, INTERMISSION, TICK, ZONE_PAUSE } from './config';
+import { beginOffer, updateOffer } from './blessings';
+import { ARENA, BIOME_ORDER, INTERMISSION, OFFER, TICK, ZONE_PAUSE } from './config';
 import { raise } from './enemies';
 import { defeat, isAlive } from './enemies/common';
 import { countDown, length, removeWhere, TAU } from './math';
@@ -197,13 +198,20 @@ function riseQueued(w: World): void {
 
 // --- Clearing ------------------------------------------------------------------------------
 
+/** A breath before the next wave, and before some of them a gift. */
+function pause(w: World): void {
+  const { wave } = w.state;
+  wave.phase = 'intermission';
+  wave.timer = INTERMISSION;
+  if (OFFER.before.some((index) => index === wave.index)) beginOffer(w);
+}
+
 function clearWave(w: World): void {
   const { wave } = w.state;
   emit(w, { type: 'waveClear', zone: wave.zone, index: wave.index });
   addPoints(w, WAVE_POINTS * wave.index);
   wave.index++;
-  wave.phase = 'intermission';
-  wave.timer = INTERMISSION;
+  pause(w);
 }
 
 /** The warden has fallen: whatever he brought with him falls too. */
@@ -234,14 +242,17 @@ function celebrate(w: World): void {
   healPlayer(w, player.maxHp * ZONE_HEAL);
   wave.zone++;
   wave.index = 1;
-  wave.phase = 'intermission';
-  wave.timer = INTERMISSION;
+  pause(w);
 }
 
 export function updateWaves(w: World): void {
-  const { wave, boss } = w.state;
+  const { wave, boss, offer } = w.state;
   switch (wave.phase) {
     case 'intermission':
+      if (offer) {
+        updateOffer(w);
+        break;
+      }
       wave.timer = countDown(wave.timer);
       if (wave.timer === 0) startWave(w);
       break;

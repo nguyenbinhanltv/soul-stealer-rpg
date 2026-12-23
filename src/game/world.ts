@@ -4,6 +4,7 @@ import type { WardenMind } from './enemies/warden';
 import { Rng } from './rng';
 import type {
   BladeState,
+  BlessingId,
   CoreState,
   CrescentState,
   EliteTrait,
@@ -34,6 +35,8 @@ export interface Player extends PlayerState {
   slashFacing: number;
   slashTarget: number;
   slashLanded: boolean;
+  /** Enemies the current dash has already cut. */
+  dashStruck: number[];
   /** Knockback velocity. */
   pushX: number;
   pushZ: number;
@@ -238,10 +241,13 @@ export function createPlayer(facing = 0): Player {
     slashFacing: facing,
     slashTarget: 0,
     slashLanded: false,
+    dashStruck: [],
     pushX: 0,
     pushZ: 0,
   };
 }
+
+export const createBlessings = (): Record<BlessingId, number> => ({ gale: 0, thunder: 0, moons: 0, mirror: 0, ember: 0, lotus: 0, swords: 0, bones: 0 });
 
 export const createStill = (): StillState => ({ left: 0, restLeft: 0, span: 1, since: 0, clock: 0 });
 
@@ -268,6 +274,8 @@ export function createWorld(): World {
       still: createStill(),
       lockId: 0,
       wave: { zone: 1, index: 1, total: WAVES_PER_ZONE, remaining: 0, phase: 'intermission', timer: 0 },
+      offer: null,
+      blessings: createBlessings(),
       rank: { index: 0, points: 0, floor: RANKS[0].points, next: RANKS[1].points },
       boss: null,
       stats: { time: 0, kills: 0, bossKills: 0, merges: 0, damageDealt: 0, damageTaken: 0 },

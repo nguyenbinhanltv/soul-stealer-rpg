@@ -1,0 +1,147 @@
+/* The labels over the lotuses, and the row of blessings already received. */
+
+/* Below the ronin, because the labels take the room above him. */
+.headline[data-kind='offer'] {
+  top: 63vh;
+}
+.headline[data-kind='offer'] .headline__title {
+  font-size: clamp(26px, 4.4vmin, 42px);
+}
+.headline[data-kind='offer'] .headline__sub {
+  margin-top: 2px;
+}
+
+.offer {
+  transition: opacity 300ms;
+}
+.offer[data-leaving='true'] {
+  opacity: 0;
+}
+/* As large as the screen, so that the game can move it by shares of the screen. */
+.offer__pin {
+  position: absolute;
+  inset: 0;
+}
+.offer__label {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  width: 190px;
+  margin-left: -95px;
+  text-align: center;
+  text-wrap: balance;
+  opacity: 0.86;
+  transition: opacity 160ms;
+  animation: rise 520ms 520ms var(--ease-out) backwards;
+}
+.offer__label::before {
+  position: absolute;
+  z-index: -1;
+  inset: -26px -34px -20px;
+  background: radial-gradient(closest-side, rgb(var(--ink) / 0.66), rgb(var(--ink) / 0.56) 40%, rgb(var(--ink) / 0.24) 72%, transparent);
+  content: '';
+}
+.offer__pin[data-near='true'] .offer__label {
+  opacity: 1;
+}
+.offer__name {
+  font-size: 25px;
+  line-height: 1.15;
+}
+.offer__meaning {
+  color: var(--text-soft);
+  font-size: 17px;
+  line-height: 1.2;
+}
+.offer__effect {
+  margin-top: 5px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.gifts {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 12px 0 0;
+  padding: 0;
+  gap: 6px 12px;
+  list-style: none;
+}
+.gift {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  animation: appear 500ms backwards;
+}
+.gift .emblem {
+  width: 20px;
+  height: 20px;
+}
+.gift__level {
+  font-size: 14px;
+  line-height: 1;
+}
+.gifts--named {
+  gap: 8px 18px;
+  max-width: 340px;
+}
+.gifts--named .gift {
+  gap: 7px;
+}
+.gift__name {
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+@media (max-width: 900px), (max-height: 560px) {
+  .offer__label {
+    width: 132px;
+    margin-left: -66px;
+  }
+  .offer__name {
+    font-size: 19px;
+  }
+  .offer__meaning {
+    font-size: 14px;
+  }
+  .offer__effect {
+    margin-top: 2px;
+    font-size: 11.5px;
+    line-height: 1.25;
+  }
+  .gifts {
+    margin-top: 7px;
+    gap: 4px 9px;
+  }
+  .gift .emblem {
+    width: 17px;
+    height: 17px;
+  }
+  .gift__level {
+    font-size: 12px;
+  }
+  .gift__name {
+    font-size: 16px;
+  }
+}
+
+/* Side by side there is no room for three, so the middle one stands above the others on a stem. */
+@media (max-width: 620px) and (min-height: 440px) {
+  .offer__pin:nth-child(2):nth-last-child(2) .offer__label {
+    width: 200px;
+    margin-left: -100px;
+    padding-bottom: 74px;
+  }
+  .offer__pin:nth-child(2):nth-last-child(2) .offer__label::before {
+    bottom: 54px;
+  }
+  .offer__pin:nth-child(2):nth-last-child(2) .offer__label::after {
+    position: absolute;
+    bottom: 6px;
+    left: 50%;
+    width: 1px;
+    height: 60px;
+    background: linear-gradient(rgb(var(--paper) / 0.75), transparent);
+    content: '';
+  }
+}

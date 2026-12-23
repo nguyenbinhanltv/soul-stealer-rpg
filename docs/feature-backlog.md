@@ -4,6 +4,14 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-23: Phúc lành, a gift out of three lotuses
+
+- Before waves 2 and 4 of every zone, and before wave 1 from the second zone on, three lotuses open on the pond. Each holds a gift that lasts for the run. Standing in one for a moment takes it and the others close; running across is not a choice. There is no menu, so it plays the same with keys and by touch. The next wave waits, for fifteen seconds at most.
+- Eight gifts, each up to level III: *Phong Bộ* (the dash cuts), *Lôi Ấn* (critical cuts leap on as lightning), *Tam Nguyệt* (two lesser crescents), *Minh Kính* (longer still water), *Hồn Hỏa* (fervor lasts), *Huyết Liên* (souls heal more), *Ngự Kiếm* (stronger, quicker flying blades), *Thiết Cốt* (health and armour).
+- New: petals that unfold from the water, a sign of light over each lotus, a seal that shows how much of the choice is made, a burst as the gift goes into the ronin, lightning, blades of wind, a camera that leans towards the lotuses. The HUD writes what each holds above it, and lists what he has, also on the pause and end screens. The sounds are existing ones at other pitches.
+- Rules in `src/game/blessings.ts` and `src/game/thunder.ts`, numbers in `OFFER` and `GIFTS` (`src/game/config.ts`), light in `src/render/vfx/lotuses.ts` and `lightning.ts`, signs in `src/emblems.ts`, tests in `tests/blessings.test.ts`.
+- To make up for the gifts, enemies now gain health by 2.7 instead of 2.2 per zone and damage by 1.4 instead of 1.3. Balance over 120 bot runs: zones 1, 2 and 3 are won in 99, 91 and 63 % (before: 99, 89 and 64 %).
+
 ### 2026-12-23: elites with traits of their own
 
 - Elites used to be larger copies of the others. Now each has one of three traits, dealt out in turn so that the first zone shows all of them:
@@ -50,5 +58,4 @@ What was added after the first release, newest first, and what may come next.
 
 ## Ideas
 
-- A choice of one blessing out of three between waves
 - A passage from one season to the next instead of a plain fade

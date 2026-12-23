@@ -1,13 +1,14 @@
 /** The ronin: running, dashing, and the katana. */
 import { constrain } from './arena';
 import { strikeEnemy } from './combat';
-import { PLAYER, SLASH, TICK } from './config';
+import { GIFTS, PLAYER, SLASH, TICK } from './config';
 import { loose } from './crescent';
 import { isHeavy } from './enemies';
 import { isAlive, isAloft, isHittable } from './enemies/common';
 import { approach, clamp, countDown, EPSILON, length, lerp, share, smoothstep, turnBetween, turnTowards } from './math';
 import { refreshMultipliers } from './progression';
 import { isStill } from './still';
+import { callLightning } from './thunder';
 import type { PlayerInput } from './types';
 import { setAction } from './vitals';
 import { emit, findEnemy, type Enemy, type Player, type World } from './world';
@@ -77,7 +78,8 @@ function startDash(w: World, input: PlayerInput): void {
   player.dashX = moving ? input.moveX / size : Math.sin(player.facing);
   player.dashZ = moving ? input.moveZ / size : Math.cos(player.facing);
   player.dashBuffer = 0;
-  player.dashCooldownLeft = PLAYER.dashCooldown;
+  player.dashCooldownLeft = player.dashCooldown;
+  player.dashStruck.length = 0;
   player.dodgeLeft = PLAYER.dashInvuln;
   player.invulnLeft = Math.max(player.invulnLeft, PLAYER.dashInvuln);
   player.pushX = 0;
@@ -158,7 +160,9 @@ function trySlash(w: World, input: PlayerInput): boolean {
 }
 
 function landSlash(w: World): void {
-  const { player, enemies } = w.state;
+  const { player, enemies, blessings } = w.state;
+  const opening = SLASH.critChance + GIFTS.thunder.crit * blessings.thunder;
+  const opened: Enemy[] = [];
   player.slashLanded = true;
   for (const enemy of enemies) {
     if (!isHittable(enemy)) continue;
@@ -170,10 +174,12 @@ function landSlash(w: World): void {
     const slack = distance > enemy.radius ? Math.asin(enemy.radius / distance) : Math.PI;
     if (Math.abs(turnBetween(player.slashFacing, Math.atan2(dirX, dirZ))) > SLASH.halfAngle + slack) continue;
     // In still water he sees every opening.
-    const crit = w.rng.chance(SLASH.critChance) || isStill(w);
+    const crit = w.rng.chance(opening) || isStill(w);
     const damage = SLASH.damage * SLASH.comboMul[player.combo] * player.damageMul * (crit ? SLASH.critMul : 1);
     strikeEnemy(w, enemy, { damage, dirX, dirZ, push: SLASH_PUSH[player.combo], stagger: 0, poise: 0, crit, source: 'katana' });
+    if (crit) opened.push(enemy);
   }
+  callLightning(w, opened);
   if (player.combo === 2) loose(w, player.slashFacing);
 }
 
@@ -214,11 +220,30 @@ function move(w: World, input: PlayerInput): void {
     const speed = PLAYER.dashSpeed * lerp(1, DASH_FADE, smoothstep((t - 0.6) / 0.4));
     player.vx = player.dashX * speed;
     player.vz = player.dashZ * speed;
+    if (w.state.blessings.gale > 0) cutThrough(w);
   } else {
     steer(w, player, input);
     giveWay(w);
   }
   shift(player);
+}
+
+/** With the gift of the wind, a dash is a cut as well. Each enemy in its way feels it once. */
+function cutThrough(w: World): void {
+  const { player, enemies, blessings } = w.state;
+  const { dashStruck, dashX, dashZ } = player;
+  const { damage, reach, push, stagger, poise } = GIFTS.gale;
+  for (const enemy of enemies) {
+    const dx = enemy.x - player.x;
+    const dz = enemy.z - player.z;
+    if (length(dx, dz) - enemy.radius > reach || dashStruck.includes(enemy.id)) continue;
+    // Thrown aside rather than along, so they do not end up in front of him again.
+    const aside = dx * dashZ - dz * dashX < 0 ? -1 : 1;
+    const dirX = dashX * 0.4 + dashZ * aside;
+    const dirZ = dashZ * 0.4 - dashX * aside;
+    const struck = strikeEnemy(w, enemy, { damage: damage * blessings.gale * player.damageMul, dirX, dirZ, push, stagger, poise, crit: false, source: 'gale' });
+    if (struck) dashStruck.push(enemy.id);
+  }
 }
 
 /** Accelerates towards the wanted velocity by the shortest way, so changes of direction feel immediate. */

@@ -1,5 +1,5 @@
 /** Tuning values shared by the simulation, the views and the HUD. */
-import type { BiomeId, BladeArchetype, BladeTier, EnemyKind } from './types';
+import type { BiomeId, BladeArchetype, BladeTier, BlessingId, EnemyKind } from './types';
 
 export const TICK = 1 / 60;
 
@@ -156,6 +156,64 @@ export const CRESCENT = {
   poise: 8,
 } as const;
 
+/** After some waves three lotuses open, and he takes the gift of the one he stands in. */
+export const OFFER = {
+  /** The waves they open before. The very first of a run has none. */
+  before: [1, 2, 4],
+  /** The offer is made around a point at most this far from the middle of the pond. */
+  within: 3,
+  /** How far from it the lotuses stand: the middle one, and those at the sides at this angle. */
+  middle: 2.9,
+  reach: 3.5,
+  angle: 1.05,
+  /** Seconds after which they can be entered, and after which they close by themselves. */
+  opens: 0.9,
+  closes: 15,
+  /** How close he has to stand to the middle of one, and for how long: longer than it takes to run across. */
+  radius: 1.1,
+  hold: 0.45,
+  /** Seconds from the choice to the next wave. */
+  after: 2,
+} as const;
+
+/** Each gift can be received this many times and grows every time. */
+export const MAX_BLESSING = 3;
+export const BLESSING_ORDER: readonly BlessingId[] = ['gale', 'thunder', 'moons', 'mirror', 'ember', 'lotus', 'swords', 'bones'];
+
+export interface BlessingSpec {
+  name: string;
+  meaning: string;
+  /** What it does, and what it does when he receives it again. */
+  first: string;
+  again: string;
+}
+
+export const BLESSINGS: Record<BlessingId, BlessingSpec> = {
+  gale: { name: 'Phong Bộ', meaning: 'Wind step', first: 'Your dash cuts everyone in its way', again: 'Your dash cuts deeper and is ready sooner' },
+  thunder: { name: 'Lôi Ấn', meaning: 'Thunder seal', first: 'Critical cuts leap on to another enemy', again: 'Lightning leaps to one enemy more' },
+  moons: { name: 'Tam Nguyệt', meaning: 'Three moons', first: 'Two lesser crescents fly beside the great one', again: 'The lesser crescents cut deeper' },
+  mirror: { name: 'Minh Kính', meaning: 'Clear mirror', first: 'Still water lasts longer and returns sooner', again: 'Still water lasts longer and returns sooner' },
+  ember: { name: 'Hồn Hỏa', meaning: 'Soul fire', first: 'Fervor rises faster and burns out more slowly', again: 'Fervor rises faster and burns out more slowly' },
+  lotus: { name: 'Huyết Liên', meaning: 'Blood lotus', first: 'Souls heal you almost twice as much', again: 'Souls heal you even more' },
+  swords: { name: 'Ngự Kiếm', meaning: 'Sword command', first: 'Flying blades cut deeper and are ready sooner', again: 'Flying blades cut deeper and are ready sooner' },
+  bones: { name: 'Thiết Cốt', meaning: 'Iron bones', first: 'More health, and every blow hurts less', again: 'More health, and every blow hurts less' },
+};
+
+/** What each level of a gift adds. Shares are of the value without it. */
+export const GIFTS = {
+  /** Damage and reach of the dash, and the share its cooldown loses. */
+  gale: { damage: 60, reach: 1, push: 4.5, stagger: 0.3, poise: 3, haste: 0.12 },
+  /** One leap per level, each with this share of the cut that called it, and a better eye for openings. */
+  thunder: { share: 1, range: 5, crit: 0.06, push: 1.5, stagger: 0.25 },
+  /** Damage of the two lesser crescents, as a share of the great one, and how far they fly to the sides. */
+  moons: { first: 0.5, more: 0.25, angle: 0.42 },
+  mirror: { lasts: 0.6, rest: 1.3 },
+  ember: { gain: 0.18, drain: 0.2 },
+  lotus: { heal: 0.5 },
+  swords: { damage: 0.1, haste: 0.14 },
+  bones: { hp: 20, armour: 0.05 },
+} as const;
+
 export const SOUL = {
   /** Souls needed for the first blade; grows with each one gained. */
   baseNeed: 6,
@@ -198,7 +256,7 @@ export const VOLATILE = { name: 'Bạo Hồn', radius: 3.2, fuse: 1.3, harm: 20,
 export const SHADE = { name: 'Ảnh Hồn', nearest: 2.4, farthest: 14, behind: 1.6, duration: 1, restMin: 4.5, restMax: 7 } as const;
 
 /** Enemy health and damage are multiplied by these for every zone after the first. */
-export const ZONE_GROWTH = { hp: 2.2, damage: 1.3 } as const;
+export const ZONE_GROWTH = { hp: 2.7, damage: 1.4 } as const;
 
 /** By this zone every blade and rank is at its best, so from here on health grows by `hp` instead. */
 export const LATE_ZONES = { from: 5, hp: 1.25 } as const;

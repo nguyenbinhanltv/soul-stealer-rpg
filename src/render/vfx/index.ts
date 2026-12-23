@@ -7,7 +7,9 @@ import { createCrescents } from './crescents';
 import { createFlourishes } from './flourishes';
 import { createImpacts } from './impacts';
 import { createClosing, createKit, createOpening } from './kit';
+import { createLightning } from './lightning';
 import { createLockOn } from './lockon';
+import { createLotuses } from './lotuses';
 import { createMotions } from './motions';
 import { createNumbers } from './numbers';
 import { createShockwaves } from './shockwaves';
@@ -33,6 +35,8 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createArts(kit),
     createMotions(kit),
     createTraits(kit),
+    createLotuses(kit),
+    createLightning(kit),
     createSouls(kit),
     createBolts(kit),
     createFlourishes(kit),

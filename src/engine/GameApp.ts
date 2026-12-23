@@ -1,9 +1,9 @@
 /** Owns the renderer, the simulation, every visual system and the frame loop. */
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, CRESCENT, RANKS, SHADE, STILL, TICK, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSING_ORDER, BLESSINGS, CRESCENT, OFFER, RANKS, SHADE, STILL, TICK, VOLATILE, WHEEL } from '../game/config';
 import { createSim } from '../game/sim';
-import type { BiomeId, EliteTrait, GameEvent, PlayerInput, Sim } from '../game/types';
+import type { BiomeId, EliteTrait, GameEvent, LotusState, OfferState, PlayerInput, Sim } from '../game/types';
 import { createActorSystems } from '../render/actors';
 import { LoadedAssets } from '../render/assets';
 import { CameraRig } from '../render/camera';
@@ -21,6 +21,8 @@ import { InputController } from './input';
 const MAX_STEPS = 5;
 const HUD_INTERVAL = 1 / 12;
 const BEST_KEY = 'hon-kiem.best';
+/** Metres above the water at which the label of a lotus ends, just over its sign. */
+const LABEL_HEIGHT = 2.55;
 /** Name of each trait, and what to know about it. */
 const ELITES: Record<EliteTrait, readonly [string, string]> = {
   aegis: [AEGIS.name, 'It shields the others: bring it down first'],
@@ -86,6 +88,11 @@ export class GameApp implements GameCommands {
   private resized = false;
   private screenRatio = 1;
   private hudTimer = 0;
+  /** The labels over the lotuses, the lotuses they belong to, and the offer the interface knows about. */
+  private readonly labels: (HTMLElement | null)[] = [];
+  private lotuses: readonly LotusState[] = [];
+  private offer: OfferState | null = null;
+  private readonly spot = new Vector3();
   private bannerId = 0;
   private audible: Exclude<SoundLevel, 'off'> = 'full';
   private perfTime = 0;
@@ -285,6 +292,22 @@ export class GameApp implements GameCommands {
     this.hud.set({ debug: !this.hud.get().debug });
   }
 
+  pin(index: number, label: HTMLElement | null): void {
+    this.labels[index] = label;
+    if (label) this.placeLabel(index);
+  }
+
+  /** Straight to the element: this happens every frame. Shares of its own size, which is that of the screen. */
+  private placeLabel(index: number): void {
+    const lotus = this.lotuses[index];
+    const label = this.labels[index];
+    if (!lotus || !label) return;
+    const { x, y } = this.spot.set(lotus.x, LABEL_HEIGHT, lotus.z).project(this.camera);
+    const left = MathUtils.clamp(x * 50 + 50, 8, 92);
+    const top = MathUtils.clamp(50 - y * 50, 20, 78);
+    label.style.transform = `translate(${left.toFixed(3)}%, ${top.toFixed(3)}%)`;
+  }
+
   // --- Frame loop ------------------------------------------------------------
 
   private readonly tick = (now: number): void => {
@@ -337,6 +360,8 @@ export class GameApp implements GameCommands {
     this.env.update(dt, this.stillness.pace);
     for (const system of this.systems) system.update(frame, state);
     this.rig.update(frame, state, this.anchors);
+    if (state.offer) this.lotuses = state.offer.lotuses;
+    for (let i = 0; i < this.labels.length; i++) this.placeLabel(i);
     this.stillness.show(this.post.feedback, this.camera, this.rig.shakeScale);
 
     const { feedback } = this.post;
@@ -442,6 +467,15 @@ export class GameApp implements GameCommands {
         this.announce('zone', `Zone ${roman(event.zone)} conquered`, `${BIOME_NAMES[event.nextBiome].meaning} awaits`);
         this.saveBest();
         break;
+      case 'offer':
+        this.explain('offer', 'Three lotuses open', 'Stand in one to take its blessing');
+        break;
+      case 'blessing': {
+        const { name, first, again } = BLESSINGS[event.blessing];
+        rig.shake(0.24);
+        this.announce('blessing', event.level > 1 ? `${name} ${roman(event.level)}` : name, event.level > 1 ? again : first);
+        break;
+      }
       case 'rankUp':
         this.announce('rank', RANKS[event.index].name, RANKS[event.index].meaning);
         break;
@@ -496,7 +530,7 @@ export class GameApp implements GameCommands {
     this.hudTimer -= dt;
     if (this.hudTimer > 0) return;
     this.hudTimer = HUD_INTERVAL;
-    const { player, soul, volley, wheel, wave, rank, boss, blades, enemies, stats, biome } = this.sim.state;
+    const { player, soul, volley, wheel, wave, offer, blessings, rank, boss, blades, enemies, stats, biome } = this.sim.state;
     const drawing = boss && enemies.some(({ id, attack, anim }) => id === boss.enemyId && attack === 'art' && anim !== 'recover');
     const current = this.hud.get();
     const sameBlades =
@@ -505,6 +539,9 @@ export class GameApp implements GameCommands {
         const h = current.blades[i];
         return h.id === b.id && h.tier === b.tier && h.phase === b.phase;
       });
+    const sameGifts = current.gifts.reduce((sum, { level }) => sum + level, 0) === BLESSING_ORDER.reduce((sum, id) => sum + blessings[id], 0);
+    const sameOffer = offer === this.offer;
+    this.offer = offer;
     this.hud.set({
       hp: player.hp,
       maxHp: player.maxHp,
@@ -523,6 +560,9 @@ export class GameApp implements GameCommands {
       waveTotal: wave.total,
       wavePhase: wave.phase,
       remaining: wave.remaining,
+      offer: sameOffer ? current.offer : (offer?.lotuses.map(({ blessing, level }) => ({ blessing, level })) ?? null),
+      near: offer ? offer.lotuses.findIndex(({ x, z }) => Math.hypot(x - player.x, z - player.z) < OFFER.radius * 1.6) : -1,
+      gifts: sameGifts ? current.gifts : BLESSING_ORDER.filter((id) => blessings[id] > 0).map((id) => ({ blessing: id, level: blessings[id] })),
       rank: rank.index,
       rankPoints: rank.points,
       rankFloor: rank.floor,

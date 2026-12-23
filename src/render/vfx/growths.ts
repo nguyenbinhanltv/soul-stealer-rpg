@@ -111,7 +111,7 @@ function crystalShape(): BufferGeometry {
 }
 
 /** One petal standing on its root: narrow below, round above with a notch, hollow like a spoon. */
-function petalShape(): BufferGeometry {
+export function petalShape(): BufferGeometry {
   const ACROSS = 6;
   const UP = 8;
   const at: number[] = [];

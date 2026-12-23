@@ -193,7 +193,6 @@ async function playFight(game) {
   await page.waitForTimeout(1500);
   await shoot('title');
 
-
   // --- Start through the real button and play the first wave without any help ----
   const untouched = await page.evaluate(() => window.__HON_KIEM__.app.sound.mixer);
   await page.getByRole('button', { name: /begin/i }).click();
@@ -403,10 +402,67 @@ async function playBoss(game) {
   await dispose(game, 'the boss');
 }
 
-/** Seasons, panels, and a graphics card that resets. */
+/** Blessings, seasons, panels, and a graphics card that resets. */
 async function playScreens(game) {
-  const { page, begin, until, shoot } = game;
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
   await begin();
+
+  // --- Three lotuses, one of which he walks into ---------------------------------------
+  await page.evaluate(() => {
+    const { state, debug } = window.__HON_KIEM__.sim;
+    state.player.x = state.player.z = 0;
+    debug.offer();
+  });
+  await freezeWhen((state) => state.offer?.time > 1.8);
+  await shoot('lotuses');
+  const labels = await page.evaluate(() =>
+    [...document.querySelectorAll('.offer__label')].map((label) => {
+      const { left, right, top, bottom } = label.getBoundingClientRect();
+      return { left, right, top, bottom, width: innerWidth, height: innerHeight };
+    }),
+  );
+  const apart = labels.every((a, i) => labels.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+  const inside = labels.every(({ left, right, top, bottom, width, height }) => left >= 0 && right <= width && top >= 0 && bottom <= height);
+  check('three lotuses open, and their labels fit on the screen', labels.length === 3 && apart && inside, apart ? '' : 'labels cover each other');
+  await thaw();
+  const promised = await page.evaluate(() => window.__HON_KIEM__.sim.state.offer.lotuses[1].blessing);
+  await page.keyboard.down('KeyW');
+  await until((state) => !state.offer || state.player.z < state.offer.lotuses[1].z + 0.7);
+  await page.keyboard.up('KeyW');
+  await until((state) => state.offer === null, undefined, 4_000);
+  await page.waitForTimeout(550);
+  await shoot('blessing');
+  await page.locator('.hud .gift').first().waitFor({ timeout: 4_000 });
+  const received = await page.evaluate(() => window.__HON_KIEM__.sim.state.blessings);
+  const total = Object.values(received).reduce((sum, level) => sum + level, 0);
+  check('standing in a lotus takes its blessing, and the HUD shows it', received[promised] === 1 && total === 1, promised);
+
+  // Lightning and wind, on foes who stand still for it.
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const { state, debug } = sim;
+    const { x, z } = state.player;
+    const drain = sim.drainEvents;
+    window.__LEAPS__ = 0;
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__LEAPS__ += events.filter((event) => event.type === 'thunder').length;
+      return events;
+    };
+    for (const id of ['thunder', 'thunder', 'gale']) debug.bless(id);
+    for (const [dx, dz] of [[0.4, 1.8], [2.6, 3.2], [-2.4, 3.6]]) {
+      const id = debug.spawn('husk', x + dx, z + dz);
+      Object.assign(state.enemies.find((e) => e.id === id), { hp: 1e4, maxHp: 1e4 });
+    }
+    state.still.left = 1;
+  });
+  await freezeWhen(() => window.__LEAPS__ > 0, undefined, 15_000);
+  await shoot('blessing-thunder');
+  check('lightning leaps from one enemy to the next', true);
+  await thaw();
+  await page.evaluate(() => {
+    for (const enemy of window.__HON_KIEM__.sim.state.enemies) enemy.hp = 1;
+  });
 
   // --- Seasons through the number keys ----------------------------------------------
   for (const [key, biome] of [['Digit2', 'autumn'], ['Digit3', 'winter'], ['Digit1', 'spring']]) {
