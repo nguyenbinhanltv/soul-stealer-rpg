@@ -1,0 +1,111 @@
+/** Gives every enemy a body from a pool built up front, and lights the pond when the warden strikes. */
+import { Color, Vector3 } from 'three';
+import type { AttackId, EnemyKind, EnemyState } from '../../game/types';
+import type { RenderContext, SceneSystem } from '../contracts';
+import { HOSTILE_COLOR } from '../palette';
+import { DrawnClock } from './clock';
+import { EnemyView, Species } from './enemyView';
+
+/** The most of each kind the waves can put on the field at once. */
+const POOL: Record<EnemyKind, number> = { husk: 20, wisp: 9, brute: 6, warden: 1 };
+const KINDS = Object.keys(POOL) as EnemyKind[];
+
+/** The fire in the warden's lantern, before and after he loses his temper. */
+const AMBER = new Color('#ff8a1c');
+const RAGE = new Color('#ff0a14');
+
+/** Light thrown by the warden's lantern as each attack lands: strength and seconds. */
+const LAMPLIGHT: Partial<Record<AttackId, readonly [number, number]>> = {
+  cleave: [1.7, 0.45],
+  leap: [1.6, 0.5],
+  barrage: [1.2, 1.1],
+  summon: [1.9, 0.8],
+  roar: [2.8, 1.5],
+};
+const LAMP_REACH = 8;
+
+export function createEnemies(ctx: RenderContext): SceneSystem {
+  const { env, scene } = ctx;
+  const species = {} as Record<EnemyKind, Species>;
+  const all: EnemyView[] = [];
+  const idle = {} as Record<EnemyKind, EnemyView[]>;
+  const active: EnemyView[] = [];
+  const views = new Map<number, EnemyView>();
+  const clock = new DrawnClock();
+  const lantern = new Color();
+  const at = new Vector3();
+  let stamp = 0;
+  let rage = 0;
+  let frames = 0;
+
+  const build = (kind: EnemyKind) => {
+    const view = new EnemyView(ctx, species[kind]);
+    all.push(view);
+    return view;
+  };
+  for (const kind of KINDS) {
+    species[kind] = new Species(ctx, kind);
+    idle[kind] = Array.from({ length: POOL[kind] }, () => build(kind));
+    // Drawn once at a size nobody can see, so the first of its kind arrives without a hitch.
+    for (const { model } of idle[kind]) {
+      model.scale.setScalar(1e-4);
+      scene.add(model);
+    }
+  }
+
+  const take = (enemy: EnemyState) => {
+    const view = idle[enemy.kind].pop() ?? build(enemy.kind);
+    view.take(enemy);
+    views.set(enemy.id, view);
+    active.push(view);
+    scene.add(view.model);
+    return view;
+  };
+
+  /** Bodies whose enemy has left the simulation go back to the pool, and out of the scene to save the walk over their bones. */
+  const collect = (enemies: readonly EnemyState[]) => {
+    stamp++;
+    for (const { id } of enemies) {
+      const view = views.get(id);
+      if (view) view.seen = stamp;
+    }
+    for (let i = active.length - 1; i >= 0; i--) {
+      const view = active[i];
+      if (view.seen === stamp) continue;
+      scene.remove(view.model);
+      views.delete(view.id);
+      view.id = 0;
+      idle[view.species.kind].push(view);
+      active[i] = active[active.length - 1];
+      active.pop();
+    }
+  };
+
+  return {
+    name: 'enemies',
+    onEvent(event) {
+      if (event.type !== 'enemyAttack') return;
+      const light = LAMPLIGHT[event.attack];
+      const view = views.get(event.enemyId);
+      if (!light || !view) return;
+      view.locate('socket_lantern', at);
+      env.flash(at.x, at.y, at.z, lantern, light[0], light[1], LAMP_REACH);
+    },
+    update(frame, sim) {
+      // The first frame drew every body behind the loading screen; from the second on only those in use are in the scene.
+      if (frames++ === 1) for (const kind of KINDS) for (const { model } of idle[kind]) scene.remove(model);
+      const dt = clock.advance(frame);
+      collect(sim.enemies);
+      rage += ((sim.boss?.phase === 2 ? 1 : 0) - rage) * (1 - Math.exp(-3 * frame.simDt));
+      lantern.copy(AMBER).lerp(env.palette.lantern, 0.22).lerp(RAGE, rage * 0.97);
+      for (const enemy of sim.enemies) {
+        const view = views.get(enemy.id) ?? take(enemy);
+        view.show(enemy, dt, frame.alpha, frame.time, enemy.kind === 'warden' ? lantern : HOSTILE_COLOR);
+      }
+    },
+    dispose() {
+      for (const view of all) view.dispose();
+      for (const kind of KINDS) species[kind].dispose();
+    },
+  };
+}

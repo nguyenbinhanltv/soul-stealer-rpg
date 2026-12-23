@@ -1,0 +1,230 @@
+/** One enemy on screen. The simulation says what it does; this finds the clip, the glow and the way to die that go with it. */
+import { Color, MathUtils, type AnimationClip, type Object3D, type Vector3 } from 'three';
+import { ELITE, ENEMIES } from '../../game/config';
+import type { AttackId, EnemyAnim, EnemyKind, EnemyState } from '../../game/types';
+import type { RenderContext } from '../contracts';
+import { SOUL_COLOR } from '../palette';
+import { Body, Shape } from './body';
+import { withoutRestTracks } from './clips';
+import { drawnAge } from './clock';
+import { Motion } from './motion';
+import { strideOf } from './stride';
+import { dampAngle } from './turns';
+import type { Rims } from './weld';
+
+const RIMS: Rims = { default: 0.85, M_Stone: 0.7, M_Steel: 0.55, M_Glow: 0 };
+
+const WINDUPS: Record<AttackId, string> = {
+  claw: 'claw_windup',
+  bolt: 'bolt_windup',
+  slam: 'slam_windup',
+  cleave: 'cleave_windup',
+  leap: 'leap_windup',
+  barrage: 'barrage_windup',
+  summon: 'summon_windup',
+  roar: 'roar_windup',
+};
+
+/** Seconds in which each state takes over from whatever was on screen. Recovering takes as long as it lasts. */
+const FADE: Record<EnemyAnim, number> = {
+  spawn: 0,
+  idle: 0.2,
+  move: 0.2,
+  windup: 0.1,
+  attack: 0.04,
+  recover: 0,
+  hurt: 0.04,
+  stagger: 0.07,
+  death: 0.06,
+};
+
+interface Character {
+  /** Strength of the glow at rest and at the end of a windup, and of the heat on the silhouette that comes with it. */
+  glow: number;
+  alarm: number;
+  heat: number;
+  /** White-out of a fresh blow. The larger the body, the less it takes to be seen. */
+  flash: number;
+  /** Point in the death animation at which the body starts to burn away. */
+  burnsFrom: number;
+}
+
+const CHARACTERS: Record<EnemyKind, Character> = {
+  husk: { glow: 2.4, alarm: 7, heat: 1.2, flash: 0.3, burnsFrom: 0.2 },
+  wisp: { glow: 2.2, alarm: 6, heat: 1, flash: 0.3, burnsFrom: 0.15 },
+  brute: { glow: 2.2, alarm: 6.5, heat: 0.9, flash: 0.2, burnsFrom: 0.35 },
+  warden: { glow: 2.6, alarm: 6.5, heat: 0.5, flash: 0.1, burnsFrom: 0.5 },
+};
+
+const TURN = 14;
+/** Brightness of the burning edge. */
+const EDGE = 3.2;
+/** White light on the silhouette of whoever is struck, which leaves the shape of the body readable. */
+const FLASH_RIM = 1.2;
+/** Seconds without a blow after which the next one is fresh, and the share of the flash left to those that come sooner. */
+const FLASH_REST = 0.3;
+const FLASH_AGAIN = 0.4;
+/** Heat that is always there on the silhouette of an elite. */
+const ELITE_AURA = 0.75;
+
+/** What all enemies of one kind share. */
+export class Species {
+  readonly shape: Shape;
+  readonly clips: AnimationClip[];
+  /** Metres covered by one cycle of the gait. */
+  readonly stride: number;
+
+  constructor(
+    { assets }: RenderContext,
+    readonly kind: EnemyKind,
+  ) {
+    this.shape = new Shape(assets, kind, RIMS);
+    const { model } = this.shape.bones();
+    const source = assets.clips(kind);
+    this.clips = withoutRestTracks(source, model);
+    const move = source.find((clip) => clip.name === 'move');
+    const feet = ['foot_L', 'foot_R'].map((name) => model.getObjectByName(name)).filter((foot) => foot !== undefined);
+    // Those without feet glide, and move once through their clip at full speed.
+    this.stride = move ? (feet.length > 0 && strideOf(model, move, feet)) || ENEMIES[kind].speed * move.duration : 1;
+  }
+
+  dispose(): void {
+    this.shape.dispose();
+  }
+}
+
+export class EnemyView {
+  /** The enemy shown, or 0 while this body waits for one. */
+  id = 0;
+  /** Used by the pool to notice enemies that have gone. */
+  seen = 0;
+  readonly model: Object3D;
+  private readonly body: Body;
+  private readonly motion: Motion;
+  private readonly character: Character;
+  private readonly ember = new Color();
+  private clip = '';
+  private animTime = 0;
+  private gait = 0;
+  private age = 0;
+  private facing = 0;
+  private alarm = 0;
+  /** The flash the simulation reports, how long ago it last rose, and how much of it to show. */
+  private struck = 0;
+  private sinceStruck = 0;
+  private freshness = 0;
+
+  constructor(
+    ctx: RenderContext,
+    readonly species: Species,
+  ) {
+    this.body = new Body(ctx, species.shape);
+    this.model = this.body.model;
+    this.character = CHARACTERS[species.kind];
+    this.motion = new Motion(this.model, [species.clips]);
+    this.body.fx.edge.value.copy(SOUL_COLOR).multiplyScalar(EDGE);
+  }
+
+  /** Becomes the body of an enemy that has just risen. */
+  take(enemy: EnemyState): void {
+    this.id = enemy.id;
+    this.clip = '';
+    this.animTime = 0;
+    // Spreads a crowd over the loops, so no two move in step.
+    this.age = ((enemy.id * 0.618) % 1) * 10;
+    this.gait = (enemy.id * 0.382) % 1;
+    this.facing = enemy.facing;
+    this.alarm = this.struck = 0;
+    this.sinceStruck = FLASH_REST;
+    this.model.position.set(enemy.x, enemy.y, enemy.z);
+    this.model.scale.setScalar(enemy.elite ? ELITE.size : 1);
+  }
+
+  /** `ember` is the colour its glow has while it lives. */
+  show(enemy: EnemyState, dt: number, alpha: number, time: number, ember: Color): void {
+    const { model, motion } = this;
+    const x = MathUtils.lerp(enemy.px, enemy.x, alpha);
+    const y = MathUtils.lerp(enemy.py, enemy.y, alpha);
+    const z = MathUtils.lerp(enemy.pz, enemy.z, alpha);
+    const moved = Math.hypot(x - model.position.x, z - model.position.z);
+    this.age += dt;
+    this.gait = (this.gait + moved / (this.species.stride * model.scale.x)) % 1;
+    this.facing = dampAngle(this.facing, enemy.facing, TURN, dt);
+    model.position.set(x, y, z);
+    model.rotation.y = this.facing;
+
+    const progress = enemy.animDuration > 0 ? Math.min(1, drawnAge(enemy.animTime, alpha) / enemy.animDuration) : 0;
+    this.animate(enemy, progress);
+    motion.update(dt);
+
+    this.glow(enemy, progress, dt, time, ember);
+    this.flash(enemy, dt);
+    this.burn(enemy, progress);
+  }
+
+  /** World position of a bone, as of the last frame. */
+  locate(bone: string, out: Vector3): Vector3 {
+    return this.body.part(bone).getWorldPosition(out);
+  }
+
+  dispose(): void {
+    this.body.dispose();
+  }
+
+  private animate(enemy: EnemyState, progress: number): void {
+    const { motion } = this;
+    const { anim, attack } = enemy;
+    let clip: string = anim;
+    if (anim === 'recover') clip = 'idle';
+    else if (anim === 'windup' && attack) clip = WINDUPS[attack];
+    else if (anim === 'attack' && attack) clip = attack;
+    // The warden shrugs off light hits and roars without warning: no clips for those.
+    if (!motion.has(clip)) clip = 'idle';
+
+    const loops = clip === 'idle' || clip === 'move';
+    if (clip !== this.clip || (!loops && enemy.animTime < this.animTime)) motion.play(clip, anim === 'recover' ? enemy.animDuration * 0.9 : FADE[anim]);
+    this.clip = clip;
+    this.animTime = enemy.animTime;
+    const duration = motion.duration(clip);
+    motion.seek(clip === 'idle' ? this.age % duration : clip === 'move' ? this.gait * duration : progress * duration);
+  }
+
+  /** Breathes slowly at rest and swells while a blow is on its way. */
+  private glow({ anim, elite }: EnemyState, progress: number, dt: number, time: number, ember: Color): void {
+    const { character } = this;
+    const wanted = anim === 'windup' ? progress * progress : anim === 'attack' ? 1 - 0.6 * progress : 0;
+    this.alarm += (wanted - this.alarm) * (1 - Math.exp((wanted > this.alarm ? -22 : -6) * dt));
+    const breath = 0.8 + 0.3 * Math.sin(time * 2.2 + this.id);
+    let strength = MathUtils.lerp(character.glow * breath, character.alarm, this.alarm);
+    this.ember.copy(ember);
+    if (anim === 'stagger') strength *= 0.45 + 0.25 * Math.sin(time * 31);
+    if (anim === 'death') {
+      // The fire goes out of it and the soul comes free.
+      this.ember.lerp(SOUL_COLOR, MathUtils.smoothstep(progress, 0, 0.35));
+      strength *= 1.4 - progress;
+    }
+    this.body.setGlow(this.ember, strength);
+    this.body.setAura(this.ember, (elite ? ELITE_AURA * breath : 0) + character.heat * this.alarm);
+  }
+
+  /** Lights up under a blow. Comes after the glow, whose aura it adds to. */
+  private flash(enemy: EnemyState, dt: number): void {
+    const { fx } = this.body;
+    this.sinceStruck += dt;
+    if (enemy.flash > this.struck) {
+      this.freshness = this.sinceStruck < FLASH_REST ? FLASH_AGAIN : 1;
+      this.sinceStruck = 0;
+    }
+    this.struck = enemy.flash;
+    const strength = this.freshness * enemy.flash ** 2;
+    fx.flash.value = this.character.flash * strength;
+    fx.aura.value.addScalar(FLASH_RIM * strength);
+  }
+
+  private burn({ anim }: EnemyState, progress: number): void {
+    const { burnsFrom } = this.character;
+    const gone = anim === 'death' ? MathUtils.clamp((progress - burnsFrom) / (1 - burnsFrom), 0, 1) : 0;
+    this.body.fx.dissolve.value = gone;
+    this.body.mesh.castShadow = gone < 0.55;
+  }
+}
