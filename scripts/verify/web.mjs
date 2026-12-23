@@ -109,6 +109,37 @@ try {
     return { ...perf, fps: Math.round((frames / elapsed) * 1000) };
   };
 
+  /** Share of frames, over `seconds`, in which the ronin and the boss are both on screen. */
+  const framing = (seconds) =>
+    page.evaluate(
+      (ms) =>
+        new Promise((done) => {
+          const { app, sim } = window.__HON_KIEM__;
+          const visible = ({ x, z }, y) => {
+            const v = app.camera.matrixWorldInverse.elements;
+            const p = app.camera.projectionMatrix.elements;
+            const [cx, cy, cz] = [0, 1, 2].map((i) => v[i] * x + v[i + 4] * y + v[i + 8] * z + v[i + 12]);
+            const w = -cz;
+            return w > 0 && Math.abs(p[0] * cx + p[8] * cz) < w && Math.abs(p[5] * cy + p[9] * cz) < w;
+          };
+          const from = performance.now();
+          let frames = 0;
+          let both = 0;
+          const tick = () => {
+            const { boss, enemies, player } = sim.state;
+            const body = boss && enemies.find((e) => e.id === boss.enemyId);
+            if (body) {
+              frames++;
+              if (visible(player, 1) && visible(body, 1.5)) both++;
+            }
+            if (performance.now() - from < ms) requestAnimationFrame(tick);
+            else done(frames ? both / frames : 0);
+          };
+          tick();
+        }),
+      seconds * 1000,
+    );
+
   // --- Load and title ---------------------------------------------------------
   const loadStart = Date.now();
   await page.goto(new URL('?automation', base).href, { waitUntil: 'load' });
@@ -203,17 +234,21 @@ try {
   // --- Boss ----------------------------------------------------------------------------
   await page.evaluate(() => window.__HON_KIEM__.sim.debug.gotoWave(5));
   await until((state) => state.boss !== null);
+  // Its cleave is struck at close quarters; answer the windup with a volley.
+  await until((state) => state.enemies.some((e) => e.id === state.boss?.enemyId && e.anim === 'windup' && e.attack === 'cleave' && state.volley.phase === 'ready'), undefined, 45_000);
   await page.keyboard.press('KeyE');
   await freezeWhen((state) => {
     const boss = state.enemies.find((e) => e.id === state.boss?.enemyId);
-    return boss && state.telegraphs.length > 0 && boss.anim === 'windup' && boss.animTime > boss.animDuration * 0.7;
-  });
+    return boss && state.telegraphs.length > 0 && boss.anim === 'windup' && boss.animTime > boss.animDuration * 0.75;
+  }, undefined, 45_000);
   await shoot('boss-fight');
   check('boss telegraphs an attack', true);
   await thaw();
   await page.keyboard.down('KeyA');
-  report.perf.boss = await measure(4);
+  const [bossPerf, framed] = await Promise.all([measure(4), framing(4)]);
+  report.perf.boss = bossPerf;
   await page.keyboard.up('KeyA');
+  check('camera keeps ronin and boss in view', framed > 0.95, `${Math.round(framed * 100)}% of frames`);
   await page.evaluate(() => window.__HON_KIEM__.sim.debug.hurtBoss(0.55));
   await until((state) => state.boss?.phase === 2);
   await freezeWhen((state) => state.projectiles.length > 14 || state.shockwaves.some((s) => s.hostile && s.radius > 3), undefined, 45_000);
