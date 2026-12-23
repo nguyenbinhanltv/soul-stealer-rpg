@@ -8,6 +8,7 @@ import { TIER_COLORS, TIER_GLOW } from '../palette';
 import { fxOf, type FxUniforms } from '../stylized';
 import { addAfter, extendShader } from './patch';
 import { riseWhenBurning } from './rise';
+import { RONIN_ORDER } from './shade';
 import { turnBetween } from './turns';
 import { weld, weldedMaterial, type Part, type Rims } from './weld';
 
@@ -91,6 +92,7 @@ export class BladeView {
     this.mesh = new Mesh(forms.slash[0], material);
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.layers.enable(LAYER_REFLECT);
+    this.mesh.renderOrder = RONIN_ORDER;
   }
 
   get busy(): boolean {

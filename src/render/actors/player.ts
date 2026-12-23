@@ -9,6 +9,7 @@ import { DrawnClock } from './clock';
 import type { Capsule, Roof } from './cloth';
 import { PlayerMotion } from './playerMotion';
 import { Scarf } from './scarf';
+import { RONIN_ORDER, Shade } from './shade';
 import { dampAngle } from './turns';
 import type { Rims } from './weld';
 
@@ -77,6 +78,8 @@ export function createPlayer(ctx: RenderContext): SceneSystem {
   const roof: Roof = { center: new Vector3(), up: new Vector3(), radius: brim.radius };
   const scarf = new Scarf(env, [body.part('socket_scarf_L'), body.part('socket_scarf_R')], { body: [trunk, shoulders, skirts], hat: roof }, SCARF_COLOR);
   const ghosts = new Afterimages(body, shape, assets.parts('ronin', HAT));
+  const shade = new Shade(body);
+  scarf.mesh.renderOrder = RONIN_ORDER;
   scene.add(model, scarf.mesh, ghosts.group);
 
   const clock = new DrawnClock();
@@ -148,6 +151,7 @@ export function createPlayer(ctx: RenderContext): SceneSystem {
     },
     dispose() {
       ghosts.dispose();
+      shade.dispose();
       scarf.dispose();
       body.dispose();
       shape.dispose();
