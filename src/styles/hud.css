@@ -555,6 +555,7 @@
   stroke: rgb(var(--ink) / 0.6);
   stroke-width: 1.4;
   stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .slot--away .glyph,
 .slot--returning .glyph {

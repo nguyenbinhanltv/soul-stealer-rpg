@@ -234,3 +234,6 @@ export const TIER_COLORS: readonly Color[] = [
 export const TIER_GLOW: readonly number[] = [0, 1.6, 2.4, 3.2, 4.2, 5.5];
 
 export const tierColor = (tier: BladeTier) => TIER_COLORS[tier];
+
+/** Which of its three shapes a blade wears: it changes at the third and at the last tier. */
+export const formOf = (tier: BladeTier) => (tier <= 2 ? 0 : tier <= 4 ? 1 : 2);

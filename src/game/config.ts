@@ -74,7 +74,7 @@ export interface BladeSpec {
 
 export const BLADES: Record<BladeArchetype, BladeSpec> = {
   slash: { name: 'Nguyệt Đao', meaning: 'Moon sabre', length: 1.15, damage: 20, speed: 24, reach: 1.15, impactRadius: 0, stagger: 0.15 },
-  pierce: { name: 'Lôi Thương', meaning: 'Thunder spear', length: 1.5, damage: 30, speed: 36, reach: 0.7, impactRadius: 0, stagger: 0.2 },
+  pierce: { name: 'Kinh Lôi', meaning: 'Thunder sword', length: 1.5, damage: 30, speed: 36, reach: 0.7, impactRadius: 0, stagger: 0.2 },
   crush: { name: 'Phá Sơn', meaning: 'Mountain breaker', length: 1.2, damage: 34, speed: 18, reach: 0.9, impactRadius: 2.6, stagger: 0.7 },
 };
 

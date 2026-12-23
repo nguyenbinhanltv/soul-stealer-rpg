@@ -19,7 +19,8 @@ const pictures = (parser: GLTFParser): GLTFLoaderPlugin => ({
     const { images, textures } = parser.json;
     const { bufferView, mimeType } = images[textures[index].extensions.EXT_texture_webp.source];
     const bytes = (await parser.getDependency('bufferView', bufferView)) as ArrayBuffer;
-    const texture = new Texture(await createImageBitmap(new Blob([bytes], { type: mimeType })));
+    // As they are: transparency may hold something else, such as how brightly a place shines.
+    const texture = new Texture(await createImageBitmap(new Blob([bytes], { type: mimeType }), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
     texture.flipY = false;
     texture.minFilter = LinearMipmapLinearFilter;
     // Patterns stay legible where the eye grazes them, such as on the slopes of a hat.

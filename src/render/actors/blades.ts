@@ -1,12 +1,13 @@
 /** Shows every blade the simulation knows, the ronin's and those of his reflection, and lets the ones it drops fade away. */
-import type { Vector3 } from 'three';
+import { Vector3 } from 'three';
 import { MAX_BLADES, RIVAL } from '../../game/config';
 import type { BladeState } from '../../game/types';
 import type { RenderContext, SceneSystem } from '../contracts';
 import { HOSTILE_COLOR } from '../palette';
-import { BladeView, loadForms } from './bladeView';
+import { BladeView, Forms } from './bladeView';
 import { DrawnClock } from './clock';
 import { missingShare } from './rival';
+import { Silks } from './silks';
 
 /** A new run replaces the whole fan while the old one is still fading. */
 const VIEWS = MAX_BLADES * 2;
@@ -17,9 +18,12 @@ class Fan {
   readonly consumed = new Set<number>();
   private stamp = 0;
 
-  constructor(private readonly views: readonly BladeView[]) {}
+  constructor(
+    private readonly views: readonly BladeView[],
+    private readonly silks: Silks,
+  ) {}
 
-  show(blades: readonly BladeState[], dt: number, alpha: number, facing: number, eye: Vector3, veil = 0): void {
+  show(blades: readonly BladeState[], dt: number, alpha: number, facing: number, eye: Vector3, wind: Vector3, veil = 0): void {
     const { consumed, views } = this;
     const stamp = ++this.stamp;
     for (const { id } of blades) {
@@ -40,6 +44,7 @@ class Fan {
     for (const view of views) {
       if (view.id === 0 && view.busy) view.fade(dt);
       view.mesh.visible = view.busy;
+      if (view.busy) view.trail(this.silks, dt, facing, wind, veil);
     }
   }
 
@@ -53,13 +58,16 @@ const NONE: readonly BladeState[] = [];
 
 export function createBlades(ctx: RenderContext): SceneSystem {
   const { assets, camera, env, scene } = ctx;
-  const forms = loadForms(assets);
-  const own = Array.from({ length: VIEWS }, () => new BladeView(env, forms));
-  const fangs = Array.from({ length: RIVAL.blades[1] }, () => new BladeView(env, forms, HOSTILE_COLOR));
+  const forms = new Forms(assets);
+  const silks = new Silks(ctx);
+  const own = Array.from({ length: VIEWS }, (_, i) => new BladeView(env, forms, i));
+  const fangs = Array.from({ length: RIVAL.blades[1] }, (_, i) => new BladeView(env, forms, i + 0.5, HOSTILE_COLOR));
   const views = [...own, ...fangs];
-  const fan = new Fan(own);
-  const rival = new Fan(fangs);
+  const fan = new Fan(own, silks);
+  const rival = new Fan(fangs, silks);
   const clock = new DrawnClock();
+  const wind = new Vector3();
+  let time = 0;
   let rehearsed = false;
   views.forEach((view, i) => {
     view.rehearse(i);
@@ -76,15 +84,22 @@ export function createBlades(ctx: RenderContext): SceneSystem {
       // The first frame is a rehearsal behind the loading screen.
       if (!rehearsed) {
         rehearsed = true;
+        silks.flush();
         return;
       }
-      fan.show(sim.blades, dt, frame.alpha, sim.player.facing, camera.position);
+      time += dt;
+      const { x, y: gust, z } = env.uniforms.uWind.value;
+      wind.set(x, 0.5 * gust, z);
+      silks.begin(env, time);
+      fan.show(sim.blades, dt, frame.alpha, sim.player.facing, camera.position, wind);
       const host = sim.rival && sim.enemies.find(({ id }) => id === sim.rival?.enemyId);
-      rival.show(sim.rival?.blades ?? NONE, frame.foeDt, frame.foeAlpha, host?.facing ?? 0, camera.position, host ? missingShare(host, frame.foeAlpha) : 0);
+      rival.show(sim.rival?.blades ?? NONE, frame.foeDt, frame.foeAlpha, host?.facing ?? 0, camera.position, wind, host ? missingShare(host, frame.foeAlpha) : 0);
+      silks.flush();
     },
     dispose() {
       for (const view of views) view.dispose();
-      for (const shapes of Object.values(forms)) for (const shape of shapes) shape.dispose();
+      forms.dispose();
+      silks.dispose();
     },
   };
 }

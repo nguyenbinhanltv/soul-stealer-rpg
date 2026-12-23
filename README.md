@@ -54,6 +54,8 @@ For the browser check and the models, `bash scripts/setup.sh` also installs Chro
 
 `scripts/blender/models/*.py` describe the models in code. `pnpm assets:build` runs them in Blender, optimises the result and writes `public/assets/*.glb` and `manifest.json`. Use `--only blades,husk` to build just some. `pnpm assets:check` compares names, clips and budgets with `scripts/assets/contract.json`.
 
+The nine flying weapons are painted by code as well: `scripts/blender/models/blades.py` describes each of them once, and both the mesh and its picture come from that description. [docs/flying-blades-plan.md](docs/flying-blades-plan.md) tells what they mean.
+
 The ronin is made differently. His figure comes from the Character workshop of AAA Studio and lies finished in `scripts/ronin/figure.glb`; his fifteen clips are written in code beside it. `pnpm assets:build --only ronin` puts both together without Blender.
 
 Commit the GLB files together with the manifest. The game requests each model with its hash from the manifest, so browsers fetch a changed model again.

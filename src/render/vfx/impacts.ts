@@ -31,7 +31,7 @@ const SLIVER = new Color('#10151d');
 const DUST_COLOR = new Color('#c9c3b8');
 
 export function createImpacts(kit: Kit): SceneSystem {
-  const { ctx, clock, arcs, walls, marks, glints, sparks, shards, debris, blades } = kit;
+  const { ctx, clock, arcs, walls, marks, glints, seals, sparks, shards, debris, blades } = kit;
   const { env, anchors } = ctx;
   const tint = new Color();
   let crushedAt = -1;
@@ -193,7 +193,13 @@ export function createImpacts(kit: Kit): SceneSystem {
     const glow = 0.7 + TIER_GLOW[tier] * 0.16;
     if (e.archetype === 'crush') {
       crushedAt = now;
-      quake(e.x, e.z, (e.radius || BLADES.crush.impactRadius) * 0.95, tint, glow + 0.5, 1);
+      const radius = e.radius || BLADES.crush.impactRadius;
+      quake(e.x, e.z, radius * 0.95, tint, glow + 0.5, 1);
+      // It brands the ground like a seal on paper.
+      const brand = seals.stamp(now, 1.1, e.x, e.z, radius * 0.82);
+      brand.tint.copy(tint);
+      brand.power = 0.5 + glow * 0.25;
+      brand.cover = 0.3;
       const halo = glints.add('halo', now, 0.2, e.x, 0.35, e.z, 1.25);
       halo.tint.copy(tint);
       halo.power = 0.85;

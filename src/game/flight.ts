@@ -16,7 +16,7 @@ const BURIED = 0.3;
 /** Planted blades stay this far inside the rim. */
 const RIM_MARGIN = 0.4;
 
-/** Lôi Thương: a straight thrust that carries on past the target and dips into the ground. */
+/** Kinh Lôi: a straight thrust that carries on past the target and dips into the ground. */
 const PIERCE = { takeoff: 0.07, level: 2.6, overshoot: 3.5, dip: 2.3, pitch: 0.75, turn: 0.06, fall: 0.4, spin: 16 };
 /** Nguyệt Đao: a wide swing that crosses the target from the side. */
 const SWING = { width: 0.42, min: 1.3, max: 3.6, lanes: [1, 0.6, 0.35], easeIn: 1.35, drift: 2.1, driftTime: 0.34, spin: 18 };

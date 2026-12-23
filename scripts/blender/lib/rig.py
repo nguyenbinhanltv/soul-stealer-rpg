@@ -54,20 +54,6 @@ def skin(obj, arm):
     return obj
 
 
-def attach(obj, arm, bone):
-    """Parents a rigid object to a bone, keeping its current world position."""
-    world = obj.matrix_world.copy()
-    obj.parent = arm
-    obj.parent_type = "BONE"
-    obj.parent_bone = bone
-    # Bone parenting is relative to the bone's tail.
-    b = arm.data.bones[bone]
-    tail = b.matrix_local @ Matrix.Translation((0, b.length, 0))
-    obj.matrix_parent_inverse = Matrix.Identity(4)
-    obj.matrix_basis = (arm.matrix_world @ tail).inverted() @ world
-    return obj
-
-
 def blend(a, b, t):
     """Skin weights that pass smoothly from bone a (t=0) to bone b (t=1)."""
     t = min(1.0, max(0.0, t))

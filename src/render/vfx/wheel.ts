@@ -64,24 +64,21 @@ void main() {
   float off = (l - REACH) / (0.075 * press + px);
   float rim = exp(-off * off) * smoothstep(0.02, 0.30, dry + press * 0.45 - 0.2);
 
-  // Seals on a ring inside, turning the other way.
-  float seal = abs(fract((a + vPlace.w * 0.35) / TURN * 12.0) - 0.5) * 2.0;
-  float inner = abs(l - GRIP * 0.62);
-  float ring = (1.0 - smoothstep(0.012, 0.020 + px, inner)) * step(0.22, seal)
-    + (1.0 - smoothstep(0.055, 0.060 + px, inner)) * (1.0 - smoothstep(0.05, 0.10, seal));
-
   // Beyond the rim the water runs inwards, winding up as it comes.
   float wind = a + 1.9 * log(max(l, 0.1)) + uNow * 0.9;
   float flow = texture2D(uNoise, vec2(wind / TURN * 8.0, l * 0.085 + uNow * 0.42)).r;
   float strand = pow(spread(flow), 5.0);
   float field = smoothstep(REACH, REACH + 0.5, l) * (1.0 - smoothstep(REACH + 0.8, DRAW, l));
 
-  vec3 light = uTint * (sheet * 0.8 + rim * 0.75 + ring * 0.42 + strand * field * 0.42) + hot * (lead * 0.5 + rim * rim * 0.45);
-  float shade = saturate(sheet * 0.36 + lead * 0.25 + rim * 0.55 + ring * 0.35 + strand * field * 0.18 + 0.10 * (1.0 - smoothstep(REACH * 0.6, REACH, l)));
+  vec3 light = uTint * (sheet * 0.8 + rim * 0.75 + strand * field * 0.42) + hot * (lead * 0.5 + rim * rim * 0.45);
+  float shade = saturate(sheet * 0.36 + lead * 0.25 + rim * 0.55 + strand * field * 0.18 + 0.10 * (1.0 - smoothstep(REACH * 0.6, REACH, l)));
   float whole = open * smoothstep(0.0, 0.25, here);
   paint(light * whole * vTurn.y, shade * whole);
 }
 `;
+
+/** The drum of light that turns under him: its size, brightness, and how much slower than the blades it goes round, the other way. */
+const DRUM = { radius: WHEEL.radius * 0.82, power: 0.42, cover: 0.16, turn: -0.35 };
 
 const DROPS: SparkRecipe = { kind: 'drop', life: [0.3, 0.6], size: [0.025, 0.055], speed: [2.4, 5], spread: 0.25, lift: [0.9, 2.6], scatter: 0.25, drag: 0.8, gravity: 11, glow: 1, cover: 0.4 };
 const MOTES: SparkRecipe = { kind: 'mote', life: [0.5, 1.1], size: [0.03, 0.06], speed: [0.4, 1.4], spread: 0.6, lift: [0.8, 2.2], scatter: 0.4, drag: 1.2, gravity: -0.4, glow: 2, cover: 0.35 };
@@ -93,7 +90,7 @@ const SPRAY = 46;
 const PROMISE = 9;
 
 export function createWheel(kit: Kit): SceneSystem {
-  const { ctx, clock, uniforms, walls, marks, glints, sparks, debris } = kit;
+  const { ctx, clock, uniforms, walls, marks, glints, seals, sparks, debris } = kit;
   const { anchors, env } = ctx;
   const batch = new LiveBatch(ctx.scene, {
     name: 'wheel',
@@ -207,12 +204,14 @@ export function createWheel(kit: Kit): SceneSystem {
       const x = lerp(wheel.px, wheel.x, frame.alpha);
       const z = lerp(wheel.pz, wheel.z, frame.alpha);
       if (wheel.presence > 0) {
+        const angle = lerp(wheel.pangle, wheel.angle, frame.alpha);
+        seals.show(x, 0.052, z, DRUM.radius, 0, Math.PI / 2, angle * DRUM.turn, wheel.presence, COLORS.soul, DRUM.power * wheel.presence * (1 + flash), DRUM.cover * wheel.presence);
         const { data } = batch;
         let i = batch.next();
         data[i++] = x;
         data[i++] = z;
         data[i++] = wheel.presence;
-        data[i++] = lerp(wheel.pangle, wheel.angle, frame.alpha);
+        data[i++] = angle;
         data[i++] = arms;
         data[i++] = 1 + 0.9 * flash;
       }

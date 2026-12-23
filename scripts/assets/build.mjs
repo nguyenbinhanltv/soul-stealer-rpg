@@ -3,10 +3,11 @@
 //   pnpm assets:build                    everything
 //   pnpm assets:build --only ronin,husk  just these
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { cpus, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { EXTTextureWebP } from '@gltf-transform/extensions';
 import { dedup, prune, quantize, resample } from '@gltf-transform/functions';
 import { findBlender } from './find-blender.mjs';
 import { buildRonin } from '../ronin/build.mjs';
@@ -49,7 +50,17 @@ function runBlender(name) {
 async function modelOf(name) {
   if (inCode[name]) return inCode[name](io);
   await runBlender(name);
-  return io.read(join(work, `${name}.glb`));
+  const doc = await io.read(join(work, `${name}.glb`));
+  const picture = join(work, `${name}.webp`);
+  if (existsSync(picture)) wear(doc, name, picture);
+  return doc;
+}
+
+/** A model that is painted finds its picture next to it. */
+function wear(doc, name, file) {
+  doc.createExtension(EXTTextureWebP).setRequired(true);
+  const picture = doc.createTexture(name).setImage(new Uint8Array(readFileSync(file))).setMimeType('image/webp');
+  for (const material of doc.getRoot().listMaterials()) material.setBaseColorTexture(picture);
 }
 
 async function buildOne(name) {

@@ -4,6 +4,8 @@ import { HOSTILE_COLOR, SLASH_COLOR, SOUL_COLOR } from '../palette';
 
 /** Drawing order of the transparent layers, from the ground up. Lantern halos sit at 5, fireflies at 6. */
 export const ORDER = {
+  /** Beneath the warnings, which nothing of his may hide. */
+  seal: 0.5,
   telegraph: 1,
   mark: 2,
   reticle: 3,

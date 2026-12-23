@@ -155,19 +155,6 @@ def box(size, bevel_width=0.0, segments=1):
     return verts, faces
 
 
-def prism(outline, depth, bevel_width=0.0, segments=1):
-    """Extrudes a 2D outline (x, z) to `depth` along Y, centred on y = 0."""
-    n = len(outline)
-    verts = [Vector((x, -depth / 2, z)) for x, z in outline] + [Vector((x, depth / 2, z)) for x, z in outline]
-    faces = [tuple(range(n)), tuple(reversed(range(n, 2 * n)))]
-    for i in range(n):
-        j = (i + 1) % n
-        faces.append((i, n + i, n + j, j))
-    if bevel_width > 0:
-        return bevel(verts, faces, bevel_width, segments)
-    return verts, faces
-
-
 def sphere(radius=1.0, n=16, rows=10, scale=(1, 1, 1)):
     profile = [(radius * math.sin(math.pi * i / rows), -radius * math.cos(math.pi * i / rows)) for i in range(rows + 1)]
     profile[0] = (0, -radius)
@@ -211,25 +198,6 @@ def bevel(verts, faces, width, segments=1, angle=math.radians(30)):
     bmesh.ops.bevel(bm, geom=edges, offset=width, offset_type="OFFSET", segments=segments,
                     profile=0.5, affect="EDGES", clamp_overlap=True)
     return _from_bmesh(bm)
-
-
-def subdivide(verts, faces, cuts=1, smooth=0.0):
-    bm = _to_bmesh(verts, faces)
-    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=cuts, use_grid_fill=True, smooth=smooth)
-    return _from_bmesh(bm)
-
-
-def displace(shape, amount, scale=1.0, seed=0.0, axis=None):
-    """Pushes vertices around with noise, along `axis` or in all directions."""
-    verts, faces = shape
-    off = Vector((seed * 13.7, seed * 5.1, seed * 9.3))
-    out = []
-    for v in verts:
-        if axis is None:
-            out.append(v + noise.noise_vector(v * scale + off) * amount)
-        else:
-            out.append(v + Vector(axis) * (noise.noise(v * scale + off) * amount))
-    return out, faces
 
 
 def place(shape, loc=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1)):

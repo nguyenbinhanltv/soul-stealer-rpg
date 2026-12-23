@@ -48,6 +48,18 @@ Two bosses take turns: `enemies/warden.ts` and `enemies/rival.ts`. `enemies/boss
 
 From wave 11 on each zone has an omen (`omens.ts`). It belongs to the clock of the enemies, so still water slows it as well. What it changes for others is asked for in `signs.ts`: `haste`, `mercy` and `guidance` are 1 without one. The picture follows through `paletteOf(biome, omen)`, which lays a veil over the season; leaves and flowers stay as they are.
 
+## Flying weapons
+
+The simulation knows a blade as a point with an attitude, a family, a tier and a phase. Everything alive about it belongs to the picture.
+
+1. `scripts/blender/lib/forge.py` numbers the parts of a weapon and writes that number into every vertex (`_PIECE`), and how each part moves into the extras of the node: `pieces` holds 13 numbers per part, `silks` five per ribbon. `src/render/actors/living.ts` and `silks.ts` read them in the same order. `tests/weapons.test.ts` checks that model and shader agree.
+2. `Pieces` (`living.ts`) works out ten matrices per weapon, and the vertex shader moves the parts. A weapon stays one draw call for its steel and one for its light, however many parts it has.
+3. The picture's alpha is not transparency. It is 1 on plain steel and lower where the paint glows, so `assets.ts` decodes pictures without multiplying colours by it.
+4. `BladeView` (`bladeView.ts`) turns the phase of a blade into a mood: how brightly it burns, how far its parts spread, how fast they whirl. The table `MOOD` is the place to tune that.
+5. What is made of light and shared by several effects comes from two pools in the kit: `kit.seals`, the face of a bronze drum (behind the fan, under the wheel, where a heavy blade lands), and `kit.phantoms`, swords of light (`vfx/multitude.ts`). Each is one draw call for all it shows. The drum is drawn beneath the enemies' warnings, never over them.
+
+Tâm Ma carries the same weapons. Only the tint differs.
+
 ## Leaderboard
 
 1. `POST /api/runs` when a run begins returns a ticket. `POST /api/scores` hands it in with the result when the ronin falls.

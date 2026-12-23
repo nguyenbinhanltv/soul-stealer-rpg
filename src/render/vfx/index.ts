@@ -6,12 +6,14 @@ import { createBeacon } from './beacon';
 import { createBolts } from './bolts';
 import { createCrescents } from './crescents';
 import { createFlourishes } from './flourishes';
+import { createFormation } from './formation';
 import { createImpacts } from './impacts';
 import { createClosing, createKit, createOpening } from './kit';
 import { createLightning } from './lightning';
 import { createLockOn } from './lockon';
 import { createLotuses } from './lotuses';
 import { createMotions } from './motions';
+import { createMultitude } from './multitude';
 import { createNumbers } from './numbers';
 import { createPassage } from './passage';
 import { createRivalry } from './rivalry';
@@ -33,6 +35,8 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createShockwaves(kit),
     createSlashes(kit),
     createTrails(kit),
+    createFormation(kit),
+    createMultitude(kit),
     createCrescents(kit),
     createWheel(kit),
     createImpacts(kit),

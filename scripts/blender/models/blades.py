@@ -1,839 +1,424 @@
-"""The flying blades: three archetypes, each in three forms.
+"""The nine flying blades: three families, each in three forms.
 
-Every blade lies at the origin with the middle of its grip there. The point is
-along +Z, the cutting edge towards +X and the flats towards -Y and +Y. Each is
-its own node; the game picks them by name and reads `base` and `tip`, the
-distances from the grip to where the cutting edge starts and to the point.
+    slash   Nguyệt Đao, the moon sabre, and the long-billed bird of the bronze drums
+    pierce  Kinh Lôi, the thunder sword, and the dragon
+    crush   Phá Sơn, the mountain breaker, and the golden turtle
 
-Blades are cut from plates: a closed outline in the XZ plane, a bevel running
-round it, and optional sunken channels that glow. Outlines run anticlockwise
-seen from -Y, so up the cutting edge and back down the spine.
+A form is one function that cuts and paints a weapon at the same time, see
+lib/forge.py. Grips are held at the origin, points look along +Z, cutting edges
+towards +X. Each weapon knows where its edge begins and ends, `base` and `tip`:
+the game's rules are measured against the length up to the point.
 """
 
 import math
 import os
-import random
-from collections import namedtuple
 
-from mathutils import Vector, noise
-from mathutils.geometry import delaunay_2d_cdt
+from mathutils import Vector
 
 from lib import scene
-from lib.geo import TAU, Geo, lathe, loft, mix, place, ring, scale_color, sphere, srgb, tube
-
-WHITE = (1.0, 1.0, 1.0)
-EDGE = srgb("#f6faff")
-BRONZE = srgb("#c39a50")
-BRONZE_DARK = srgb("#6e5329")
-BONE = srgb("#d8ccb6")
-BONE_DARK = srgb("#4a3a34")
-
-# Colours of one blade: flats by the guard, flats near the point, and the back.
-Steel = namedtuple("Steel", "low high spine")
-
-
-# --- Curves -------------------------------------------------------------------
-
-def curve(points):
-    """A fine Catmull-Rom line through 2D or 3D points."""
-    pts = [Vector(p) for p in points]
-    if len(pts) == 2:
-        return pts
-    line = [pts[0]]
-    ends = [pts[0] * 2 - pts[1], *pts, pts[-1] * 2 - pts[-2]]
-    for a, b, c, d in zip(ends, ends[1:], ends[2:], ends[3:]):
-        for k in range(1, 13):
-            t = k / 12
-            line.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t
-                               + (3 * b - a - 3 * c + d) * t * t * t))
-    return line
-
-
-def even(line, count):
-    """`count` + 1 points evenly spaced along a line."""
-    lengths = [0.0]
-    for a, b in zip(line, line[1:]):
-        lengths.append(lengths[-1] + (b - a).length)
-    out, k = [], 0
-    for i in range(count + 1):
-        want = lengths[-1] * i / count
-        while k < len(line) - 2 and lengths[k + 1] < want:
-            k += 1
-        out.append(line[k].lerp(line[k + 1], (want - lengths[k]) / max(1e-9, lengths[k + 1] - lengths[k])))
-    return out
-
-
-def smooth(points, longest=0.17, slack=0.0012):
-    """A curve with vertices only where it bends, or every `longest` metres where it does not."""
-    line = curve(points)
-
-    def thin(lo, hi):
-        a, b = line[lo], line[hi]
-        chord = b - a
-        far, at = 0.0, None
-        for i in range(lo + 1, hi):
-            d = line[i] - a
-            off = (d - chord * (d.dot(chord) / chord.length_squared)).length
-            if off > far:
-                far, at = off, i
-        if at is None or (far < slack and chord.length < longest):
-            return [b]
-        at = at if far >= slack else (lo + hi) // 2
-        return thin(lo, at) + thin(at, hi)
-
-    if len(line) == 2:
-        return even(line, math.ceil((line[1] - line[0]).length / longest))
-    return [line[0], *thin(0, len(line) - 1)]
-
-
-# --- Outlines -----------------------------------------------------------------
-
-# One stretch of an outline. `bevel` is how far the slope reaches inwards, `rim`
-# the share of the plate's thickness left at the very edge (0 cuts).
-Span = namedtuple("Span", "points bevel rim color")
-Corner = namedtuple("Corner", "p bevel rim color")
-
-
-def cut(points, bevel=0.03):
-    """A sharpened stretch."""
-    return Span(points, bevel, 0.0, EDGE)
-
-
-def blunt(points, color, bevel=0.010, rim=0.55):
-    """An unsharpened stretch, such as a spine."""
-    return Span(points, bevel, rim, color)
-
-
-def trace(spans):
-    """Joins spans end to end into a closed loop. Where two meet, the sharper one wins."""
-    loop = []
-    for span in spans:
-        for i, p in enumerate(smooth(span.points)):
-            corner = Corner(p, span.bevel, span.rim, span.color)
-            if i == 0 and loop:
-                loop[-1] = _sharper(loop[-1], corner)
-            else:
-                loop.append(corner)
-    loop[0] = _sharper(loop[0], loop.pop())
-    return loop
-
-
-def _sharper(a, b):
-    keen = b if b.rim < a.rim else a
-    return Corner(a.p, min(a.bevel, b.bevel), keen.rim, keen.color)
-
-
-def mirrored(spans):
-    """The same stretch on the other side of the blade's axis, still anticlockwise."""
-    return [s._replace(points=[(-x, z) for x, z in reversed(s.points)]) for s in reversed(spans)]
-
-
-def both(half):
-    """A symmetric outline from its right half, which runs from the bottom to the top."""
-    return half + mirrored(half)
-
-
-def _left(d):
-    return Vector((-d.y, d.x))
-
-
-def _corner_frame(pts, i):
-    """Inward bisector at a corner, its cosine to the edge normals, and how sharply the outline turns."""
-    a, b, c = pts[i - 1], pts[i], pts[(i + 1) % len(pts)]
-    before, after = (b - a).normalized(), (c - b).normalized()
-    bisector = _left(before) + _left(after)
-    bisector = bisector.normalized() if bisector.length > 1e-4 else -before
-    return bisector, max(0.3, bisector.dot(_left(before))), before.x * after.y - before.y * after.x
-
-
-def _room(pts, i, direction):
-    """How far one can go from corner i along `direction` before leaving the outline."""
-    best = 1e9
-    p, n = pts[i], len(pts)
-    for j in range(n):
-        if j == i or (j + 1) % n == i:
-            continue
-        a = pts[j]
-        e = pts[(j + 1) % n] - a
-        det = direction.x * e.y - direction.y * e.x
-        if abs(det) < 1e-9:
-            continue
-        w = a - p
-        t = (w.x * e.y - w.y * e.x) / det
-        u = (w.x * direction.y - w.y * direction.x) / det
-        if t > 1e-5 and 0 <= u <= 1:
-            best = min(best, t)
-    return best
-
-
-def inset(loop):
-    """The inner line of the bevel: [(point, share of the wanted width that fitted)]."""
-    pts = [c.p for c in loop]
-    n = len(pts)
-    frames = [_corner_frame(pts, i) for i in range(n)]
-    widths = [min(c.bevel, 0.46 * _room(pts, i, frames[i][0]) * frames[i][1]) for i, c in enumerate(loop)]
-    for i, (_, _, turn) in enumerate(frames):
-        if turn > 0.6:  # a point: stay behind its neighbours so the bevels meet cleanly
-            widths[i] = 0.5 * min(widths[i - 1], widths[(i + 1) % n], widths[i])
-    return [(p + direction * (w / mitre), w / c.bevel)
-            for p, (direction, mitre, _), w, c in zip(pts, frames, widths, loop)]
-
-
-def grown(pts, by):
-    """A loop moved outwards."""
-    return [pts[i] - d * (by / m) for i, (d, m, _) in enumerate(_corner_frame(pts, i) for i in range(len(pts)))]
-
-
-def ribbon(points, widths):
-    """A closed loop around a curve; widths are half-widths spread evenly along it."""
-    line = even(curve(points), max(2, 2 * (len(points) - 1)))
-    last = len(line) - 1
-    left, right = [], []
-    for i, p in enumerate(line):
-        d = (line[min(last, i + 1)] - line[max(0, i - 1)]).normalized()
-        at = i / last * (len(widths) - 1)
-        k = min(len(widths) - 2, int(at))
-        side = _left(d) * (widths[k] + (widths[k + 1] - widths[k]) * (at - k))
-        left.append(p + side)
-        right.append(p - side)
-    return right + left[::-1]
-
-
-def zigzag(points, widths):
-    """A closed loop around a jagged line, one half-width per point."""
-    pts = [Vector(p) for p in points]
-    steps = [(b - a).normalized() for a, b in zip(pts, pts[1:])]
-    left, right = [], []
-    for i, (p, w) in enumerate(zip(pts, widths)):
-        before, after = _left(steps[max(0, i - 1)]), _left(steps[min(len(steps) - 1, i)])
-        n = (before + after).normalized()
-        side = n * (w / max(0.45, n.dot(before)))
-        left.append(p + side)
-        right.append(p - side)
-    return right + left[::-1]
-
-
-def _inside(p, loop):
-    odd = False
-    for a, b in zip(loop, loop[1:] + loop[:1]):
-        if (a.y > p.y) != (b.y > p.y) and p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x:
-            odd = not odd
-    return odd
-
-
-def fill(outer, holes=(), extra=()):
-    """Triangulates the area inside `outer` but outside every hole.
-
-    Returns points, triangles, and for each point its index in `outer`, or None.
-    """
-    verts, loops = [], []
-    for loop in (outer, *holes):
-        loops.append(list(range(len(verts), len(verts) + len(loop))))
-        verts += [Vector(p) for p in loop]
-    verts += [Vector(p) for p in extra]
-    points, _, tris, origins, *_ = delaunay_2d_cdt(verts, [], loops, 1, 1e-7)
-    kept = []
-    for t in tris:
-        a, b, c = (points[i] for i in t)
-        area = (b - a).x * (c - a).y - (b - a).y * (c - a).x
-        if abs(area) < 1e-10 or any(_inside((a + b + c) / 3, hole) for hole in holes):
-            continue
-        kept.append(tuple(t) if area > 0 else (t[0], t[2], t[1]))
-    on_outer = [o[0] if o and o[0] < len(outer) else None for o in origins]
-    return [Vector(p) for p in points], kept, on_outer
-
-
-def _grid(outer, holes, spacing):
-    """Points spread over an area, clear of its borders."""
-    lo = Vector((min(p.x for p in outer), min(p.y for p in outer)))
-    hi = Vector((max(p.x for p in outer), max(p.y for p in outer)))
-    borders = [p for loop in (outer, *holes) for p in loop]
-    out = []
-    for r in range(int((hi.y - lo.y) / spacing) + 1):
-        for c in range(int((hi.x - lo.x) / spacing) + 1):
-            p = lo + Vector(((c + 0.5 * (r % 2)) * spacing, r * spacing))
-            if (_inside(p, outer) and not any(_inside(p, h) for h in holes)
-                    and min((p - b).length for b in borders) > spacing * 0.6):
-                out.append(p)
-    return out
-
-
-# --- Plates -------------------------------------------------------------------
-
-def _painted(geo, verts, faces, colors, mat="M_Steel"):
-    """Adds faces that are already wound outwards, with one colour per vertex."""
-    geo.add((verts, faces), mat=mat, closed=False)
-    geo.colors[-len(verts):] = colors
-
-
-def _both_sides(geo, verts, faces, colors, mat="M_Steel"):
-    """Adds a surface given for the -Y side, and its reflection for the +Y side."""
-    _painted(geo, verts, faces, colors, mat)
-    _painted(geo, [Vector((v.x, -v.y, v.z)) for v in verts], [tuple(reversed(f)) for f in faces], colors, mat)
-
-
-def _band(a, b):
-    """Quads between two loops of equal length."""
-    n = len(a)
-    return a + b, [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
-
-
-def plate(geo, spans, thickness, color, channels=(), holes=(), sink=0.45, trim=EDGE, grid=0.0, honed=False):
-    """Cuts one plate.
-
-    thickness  half the plate's thickness, a number or a function of (x, z)
-    color      colour of the flats, a function of a position
-    channels   loops sunk into both flats, with a glowing floor
-    holes      loops cut right through, edged in the colour `trim`
-    grid       spacing of extra vertices on the flats, so that broad ones can carry shading
-    honed      adds a narrow second bevel along the edge
-    """
-    half = thickness if callable(thickness) else lambda x, z: thickness
-
-    def at(p, y):
-        return Vector((p.x, y, p.y))
-
-    loop = trace(spans)
-    n = len(loop)
-    inner = inset(loop)
-    rim = [at(c.p, -c.rim * half(*c.p)) for c in loop]
-    crest = [at(q, -half(*q) * fit ** 0.75) for q, fit in inner]
-    slope = [mix(color(v), c.color, 0.42) for v, c in zip(crest, loop)]
-    if honed:
-        # A second, steeper bevel at the very edge: a bright line that holds up at a distance.
-        hone = [r.lerp(q, 0.32) + Vector((0, 0.10 * (q.y - r.y), 0)) for r, q in zip(rim, crest)]
-        _both_sides(geo, *_band(rim, hone), [c.color for c in loop] * 2)
-        _both_sides(geo, *_band(hone, crest), [mix(m, c.color, 0.25) for m, c in zip(slope, loop)] + slope)
-    else:
-        _both_sides(geo, *_band(rim, crest), [c.color for c in loop] + slope)
-
-    lips = [grown([Vector(p) for p in h], 0.007) for h in holes]
-    cuts = [[Vector(p) for p in c] for c in channels] + lips
-    inner_loop = [q for q, _ in inner]
-    points, faces, on_crest = fill(inner_loop, cuts, _grid(inner_loop, cuts, grid) if grid else ())
-    flat = [at(p, -half(*p) if k is None else crest[k].y) for p, k in zip(points, on_crest)]
-    _both_sides(geo, flat, faces, [color(v) for v in flat])
-
-    wall = [(i, n + i, n + (i + 1) % n, (i + 1) % n) for i in range(n) if loop[i].rim or loop[(i + 1) % n].rim]
-    if wall:
-        back = [Vector((v.x, -v.y, v.z)) for v in rim]
-        _painted(geo, rim + back, wall, [scale_color(c.color, 0.8) for c in loop] * 2)
-
-    for loop_2d in channels:
-        pts = [Vector(p) for p in loop_2d]
-        top = [at(p, -half(*p)) for p in pts]
-        floor = [at(p, -half(*p) * (1 - sink)) for p in pts]
-        _both_sides(geo, *_band(top, floor), [mix(color(v), WHITE, 0.3) for v in top] + [scale_color(color(v), 0.5) for v in floor])
-        points, faces, _ = fill(pts)
-        _both_sides(geo, [at(p, -half(*p) * (1 - sink)) for p in points], faces, [WHITE] * len(points), "M_Glow")
-
-    for loop_2d, lip in zip(holes, lips):
-        pts = [Vector(p) for p in loop_2d]
-        m = len(pts)
-        brow = [at(p, -half(*p)) for p in lip]
-        edge = [at(p, -half(*p) * 0.5) for p in pts]
-        _both_sides(geo, *_band(brow, edge), [mix(color(v), trim, 0.6) for v in brow] + [trim] * m)
-        verts, faces = _band(edge, [Vector((v.x, -v.y, v.z)) for v in edge])
-        _painted(geo, verts, faces, [scale_color(trim, 0.55)] * (2 * m))
-
-
-def steel_paint(steel, z0, z1, seed):
-    """Darker by the guard, lighter towards the point, with a faint grain along the blade."""
-    def paint(p):
-        c = mix(steel.low, steel.high, (p.z - z0) / (z1 - z0))
-        grain = noise.noise(Vector((p.x * 34 + seed, seed * 3.1, p.z * 5)))
-        return scale_color(c, 1 + 0.25 * grain)
-    return paint
-
-
-def gilded(root, reach):
-    """Dark near the grip, bright towards the tips of a guard."""
-    return lambda p: mix(BRONZE_DARK, BRONZE, (math.hypot(p.x, p.z - root) / reach) ** 1.4)
-
-
-# --- Glowing marks ------------------------------------------------------------
-
-# Strokes in a unit square: (x0, z0, x1, z1). "moon" is 月 and "mountain" is 山,
-# after the names of the blades that carry them; the others are only ornament.
-MARKS = {
-    "moon": [(-0.34, -0.5, -0.24, 0.5), (-0.26, 0.45, 0.32, 0.45), (0.3, 0.5, 0.3, -0.5), (-0.24, 0.14, 0.3, 0.14), (-0.28, -0.17, 0.3, -0.17)],
-    "mountain": [(-0.46, -0.42, 0.46, -0.42), (0.0, 0.5, 0.0, -0.42), (-0.42, 0.16, -0.42, -0.45), (0.42, 0.16, 0.42, -0.45)],
-    "bolt": [(0.22, 0.5, -0.2, 0.04), (-0.22, 0.07, 0.24, -0.02), (0.22, 0.02, -0.18, -0.5)],
-    "gate": [(-0.36, 0.5, -0.36, -0.5), (0.36, 0.5, 0.36, -0.5), (-0.36, 0.1, 0.36, 0.1)],
-    "rain": [(-0.34, 0.5, 0.0, 0.18), (0.34, 0.5, 0.0, 0.18), (-0.34, 0.02, 0.0, -0.3), (0.34, 0.02, 0.0, -0.3), (0.0, 0.2, 0.0, -0.5)],
-}
-
-
-def mark(geo, name, center, size, half, stroke=0.012, tilt=0.0):
-    """Engraves a glowing character on both flats, `half` metres from the middle plane."""
-    ca, sa = math.cos(math.radians(tilt)), math.sin(math.radians(tilt))
-    verts, faces = [], []
-    for x0, z0, x1, z1 in MARKS[name]:
-        a, b = Vector((x0 * size[0], z0 * size[1])), Vector((x1 * size[0], z1 * size[1]))
-        side = _left((b - a).normalized()) * stroke / 2
-        faces.append(tuple(range(len(verts), len(verts) + 4)))
-        for p in (a - side, b - side, b + side, a + side):
-            verts.append(Vector((center[0] + p.x * ca - p.y * sa, -half - 0.002, center[1] + p.x * sa + p.y * ca)))
-    _both_sides(geo, verts, faces, [WHITE] * len(verts), "M_Glow")
-
-
-# --- Fittings -----------------------------------------------------------------
-
-def grip(geo, z0, z1, rx, ry, dark, light, rows=8, n=8):
-    """A grip bound in crossed cord: raised where the cord passes, dark where the skin shows."""
-    def raised(i, k):
-        return (i + k) % 2 == 1
-
-    rings = []
-    for k in range(rows + 1):
-        swell = 0.95 + 0.10 * math.sin(math.pi * k / rows)
-        row = ring((0, 0, 0), rx * swell, ry * swell, n=n)
-        rings.append([p * (1.08 if raised(i, k) else 0.95) + Vector((0, 0, z0 + (z1 - z0) * k / rows)) for i, p in enumerate(row)])
-    geo.add(loft(rings), mat="M_Cloth")
-    geo.colors[-n * (rows + 1):] = [light if raised(i, k) else dark for k in range(rows + 1) for i in range(n)]
-
-
-def band(geo, z, height, rx, ry, color=BRONZE, n=10):
-    """A metal ferrule around the grip or the root of the blade."""
-    h = height / 2
-    geo.add(loft([ring((0, 0, z + dz), rx * k, ry * k, n=n, power=2.5) for k, dz in ((0.86, -h), (1.0, -h * 0.5), (1.0, h * 0.5), (0.86, h))]),
-            lambda p: scale_color(color, 0.7 + 0.4 * (p.z - z + h) / height), "M_Steel")
-
-
-def torus(center, radius, thick, n=14, m=5):
-    """A ring standing in the blade's plane."""
-    verts, faces = [], []
-    for i in range(n):
-        a = TAU * i / n
-        for j in range(m):
-            b = TAU * j / m
-            r = radius + thick * math.cos(b)
-            verts.append(Vector(center) + Vector((r * math.cos(a), thick * math.sin(b), r * math.sin(a))))
-            faces.append((i * m + j, i * m + (j + 1) % m, (i + 1) % n * m + (j + 1) % m, (i + 1) % n * m + j))
-    return verts, faces
-
-
-def bronze_ring(geo, center, radius, thick):
-    geo.add(torus(center, radius, thick), lambda p: mix(BRONZE_DARK, BRONZE, 0.55 + 0.4 * (p.x - center[0] + p.z - center[2]) / radius), "M_Steel")
-
-
-def horn(geo, points, radius, segments=8, n=6, color=BONE, dark=BONE_DARK):
-    """A ridged horn along a 3D curve, thick at the first point."""
-    line = even(curve(points), segments)
-    radii = [max(0.0012, radius * (1 - (i / segments) ** 1.4) * (1.07 if i % 2 else 0.95)) for i in range(segments + 1)]
-    geo.add(tube(line, radii, n=n, flatten=0.8), mat="M_Steel")
-    geo.colors[-n * (segments + 1):] = [mix(dark, color, 0.12 + 0.88 * i / segments + (0.14 if i % 2 else -0.08))
-                                        for i in range(segments + 1) for _ in range(n)]
-
-
-def horns(geo, points, radius, **options):
-    """The same horn on both sides."""
+from lib.forge import Blade, Steel, assemble, build_ghosts, build_light, build_seal, pack, save_picture, seal
+from lib.geo import TAU
+from lib.paint import comb, plain, rings, rope, teeth, thunder
+from lib.plates import blunt, both, cut, mirrored, ribbon, zigzag
+
+SIZE = 2048
+
+MOON = Steel((0.40, 0.49, 0.57), (0.72, 0.80, 0.88), (0.92, 0.97, 1.00))
+STORM = Steel((0.34, 0.41, 0.58), (0.64, 0.73, 0.92), (0.90, 0.94, 1.00))
+PLUME = Steel((0.46, 0.55, 0.62), (0.80, 0.88, 0.94), (0.95, 0.99, 1.00))
+
+INDIGO, CRIMSON, SOOT, RAYSKIN = "#2b4a6b", "#7c2430", "#2a2c33", "#d9d3c4"
+
+
+def line(*points):
+    return [Vector(p) for p in points]
+
+
+def polygon(points, bevel, rim=0.5, sharp=()):
+    """Straight stretches from corner to corner; those named in `sharp` cut."""
+    n = len(points)
+    return [(cut if i in sharp else blunt)([points[i], points[(i + 1) % n]], bevel, *(() if i in sharp else (rim,))) for i in range(n)]
+
+
+# --- Nguyệt Đao, the moon sabre ---------------------------------------------------
+
+def moon_hilt(b, wings, cord=INDIGO):
+    b.grip(-0.150, 0.112, 0.0175, 0.0145, cord, RAYSKIN)
+    b.turned(-0.150, [(0.004, -0.030), (0.016, -0.024), (0.0225, -0.010), (0.020, 0.004), (0.016, 0.008)])
+    b.hoop((0, -0.206), 0.026, 0.0055, n=14, m=5)
+    b.silk((0, 0, -0.230), 0.62, 0.042)
+    b.bronze(wings, 0.016, border=0.006)
+
+
+def slash_1(b):
+    """Tân Nguyệt, the new moon: a slim crescent, and the pale rim of the dark moon behind it."""
+    edge = line((0.030, 0.170), (0.074, 0.300), (0.133, 0.500), (0.164, 0.700), (0.148, 0.880), (0.072, 1.050), (-0.075, 1.150))
+    back = line((-0.075, 1.150), (0.004, 1.022), (0.056, 0.860), (0.066, 0.700), (0.040, 0.500), (-0.006, 0.300), (-0.030, 0.170))
+    loop = b.steel([cut(edge, 0.036), blunt(back, 0.012, 0.7), blunt([back[-1], edge[0]], 0.006)], 0.0125, MOON, seed=1)
+    b.shine(loop)
+    b.line(line((-0.004, 0.250), (0.030, 0.400), (0.074, 0.560), (0.092, 0.700), (0.082, 0.850), (0.036, 0.985)), [0.004, 0.009, 0.011, 0.009, 0.003])
+    b.moons(line((0.060, 0.420), (0.092, 0.520), (0.114, 0.625), (0.119, 0.735), (0.107, 0.845)), 0.0145, (0.12, 0.32, 0.55, 0.78, 1.0))
+    moon_hilt(b, [blunt(line((-0.092, 0.205), (-0.052, 0.137), (0.000, 0.112), (0.056, 0.137), (0.102, 0.205)), 0.010),
+                  blunt(line((0.102, 0.205), (0.052, 0.170), (0.000, 0.160), (-0.050, 0.170), (-0.092, 0.205)), 0.010)])
+    b.strip(line((-0.060, 0.163), (0.000, 0.136), (0.066, 0.163)), 0.020, teeth)
+    b.band(0.182, 0.032, 0.040, 0.020, rings)
+
+    b.float("shade", (0.010, 0, 0.680), (0, 0, 1), bob=0.016, spread=(-0.045, 0, 0.0))
+    outer = line((-0.054, 0.340), (0.010, 0.470), (0.040, 0.600), (0.044, 0.710), (0.030, 0.840), (-0.022, 0.975), (-0.098, 1.055))
+    inner = line((-0.098, 1.055), (-0.036, 0.950), (0.004, 0.830), (0.013, 0.710), (0.006, 0.600), (-0.018, 0.480), (-0.054, 0.340))
+    b.shine(b.jade([cut(outer, 0.014), cut(inner, 0.014)], 0.0065, seed=4, glow=0.32), 0.04)
+
+
+def slash_2(b):
+    """Huyền Nguyệt, the stringed moon: blade and heron hold strings of light between them like a harp."""
+    edge = line((0.030, 0.165), (0.122, 0.290), (0.198, 0.460), (0.232, 0.665), (0.206, 0.870), (0.106, 1.065), (-0.075, 1.205))
+    inner = line((-0.075, 1.205), (0.022, 1.060), (0.096, 0.905), (0.124, 0.735), (0.112, 0.560), (0.066, 0.400), (0.006, 0.262))
+    loop = b.steel([cut(edge, 0.046), cut(inner, 0.016), blunt([inner[-1], line((-0.022, 0.165))[0]], 0.008), blunt([line((-0.022, 0.165))[0], edge[0]], 0.006)], 0.0135, MOON, seed=6, temper=0.032)
+    b.shine(loop)
+    b.birds([(0.096, 0.352, 66), (0.146, 0.492, 77), (0.172, 0.650, 90), (0.160, 0.808, 104), (0.104, 0.950, 121)], 0.104)
+
+    # The heron: a neck that rises from the guard, a crest, and a bill that ends in the point.
+    neck = ribbon([(-0.012, 0.165), (-0.052, 0.330), (-0.066, 0.520), (-0.050, 0.720), (-0.012, 0.880), (0.016, 0.980)], [0.022, 0.017, 0.013, 0.013, 0.017, 0.020])
+    b.bronze([blunt([neck[i], neck[(i + 1) % len(neck)]], 0.008, 0.6) for i in range(len(neck))], 0.0145, border=0.0045, gold=0.6)
+    b.strip(line((-0.012, 0.185), (-0.052, 0.330), (-0.066, 0.520), (-0.050, 0.720), (-0.016, 0.860)), 0.015, comb, gold=0.6)
+    head = line((0.030, 0.940), (0.044, 0.985), (0.030, 1.030), (-0.018, 1.115), (-0.075, 1.205), (-0.040, 1.105), (-0.010, 1.030), (-0.030, 1.005), (-0.086, 0.975), (-0.030, 0.955), (0.000, 0.930))
+    b.bronze([blunt([head[i], head[(i + 1) % len(head)]], 0.007, 0.5) for i in range(len(head))], 0.0165, border=0.004, gold=0.8)
+    b.spots([(0.013, 0.997)], 0.0072)
+
+    for z, left, right in ((0.360, -0.040, 0.046), (0.470, -0.050, 0.086), (0.580, -0.052, 0.112), (0.690, -0.044, 0.122), (0.800, -0.022, 0.118)):
+        b.light([blunt(line((left, z - 0.0045), (right, z + 0.0355)), 0.002, 0.6), blunt(line((right, z + 0.0355), (right, z + 0.0445)), 0.002, 0.6),
+                 blunt(line((right, z + 0.0445), (left, z + 0.0045)), 0.002, 0.6), blunt(line((left, z + 0.0045), (left, z - 0.0045)), 0.002, 0.6)], 0.0045)
+
+    moon_hilt(b, [blunt(line((-0.112, 0.222), (-0.070, 0.140), (0.000, 0.108), (0.070, 0.140), (0.128, 0.222)), 0.010),
+                  blunt(line((0.128, 0.222), (0.062, 0.182), (0.000, 0.172), (-0.056, 0.182), (-0.112, 0.222)), 0.010)])
+    b.strip(line((-0.080, 0.176), (0.000, 0.139), (0.092, 0.176)), 0.026, rings)
+    b.silk((0, 0, -0.230), 0.44, 0.030)
+
+    for i, (z, angle, length) in enumerate(((0.300, 48, 0.250), (0.420, 36, 0.275), (0.545, 25, 0.270))):
+        root = (-0.092 - 0.006 * i, z)
+        b.float(f"feather_{i}", (root[0], 0, root[1]), (0, 1, 0), bob=0.008, spread=(-0.050, 0, 0.012), swing=-0.20 + 0.06 * i)
+        b.shine(b.feather(root, angle, length, 0.062, PLUME, seed=20 + i), 0.035)
+
+
+def slash_3(b):
+    """Vọng Nguyệt, the full moon: a drum of bronze that turns in the arms of a great crescent."""
+    outer = line((-0.238, 0.500), (-0.176, 0.366), (-0.075, 0.292), (0.040, 0.272), (0.150, 0.328), (0.228, 0.455), (0.264, 0.625), (0.250, 0.805), (0.186, 0.965), (0.060, 1.105), (-0.130, 1.210))
+    inner = line((-0.130, 1.210), (0.002, 1.058), (0.092, 0.925), (0.138, 0.775), (0.138, 0.625), (0.096, 0.500), (0.010, 0.425), (-0.090, 0.405), (-0.172, 0.428), (-0.238, 0.500))
+    loop = b.steel([cut(outer, 0.050), cut(inner, 0.018)], 0.0145, MOON, seed=11, temper=0.036)
+    b.shine(loop, 0.06)
+    b.birds([(-0.084, 0.343, 0), (0.052, 0.336, 18), (0.152, 0.404, 52), (0.203, 0.540, 80), (0.208, 0.692, 97), (0.172, 0.842, 114), (0.092, 0.978, 131)], 0.112)
+    b.line(line((-0.190, 0.434), (-0.086, 0.396), (0.018, 0.411), (0.106, 0.487), (0.151, 0.618), (0.152, 0.778), (0.103, 0.935), (-0.014, 1.080)), [0.002, 0.005, 0.006, 0.006, 0.002])
+
+    moon_hilt(b, [blunt(line((-0.142, 0.262), (-0.092, 0.156), (0.000, 0.104), (0.092, 0.156), (0.142, 0.262)), 0.012),
+                  blunt(line((0.142, 0.262), (0.084, 0.222), (0.044, 0.252), (0.026, 0.312), (0.000, 0.330), (-0.026, 0.312), (-0.044, 0.252), (-0.084, 0.222), (-0.142, 0.262)), 0.012)])
+    b.strip(line((-0.110, 0.208), (-0.050, 0.156), (0.000, 0.142), (0.050, 0.156), (0.110, 0.208)), 0.026, rings)
+    b.bead((0, 0.232), 0.021, deep=0.9)
+    b.silk((0.006, 0, -0.230), 0.50, 0.034)
+    b.silk((-0.006, 0, -0.230), 0.34, 0.024)
+
+    b.float("moon", (-0.040, 0, 0.665), (0, 1, 0), spin=0.55, rush=5.0, bob=0.010, spread=(-0.030, 0, 0.030))
+    b.drum((-0.040, 0.665), 0.150, 0.011, rays=14, birds=8, glow=0.95, seed=3)
+    b.shine([(-0.040 + 0.150 * math.cos(TAU * i / 24), 0.665 + 0.150 * math.sin(TAU * i / 24)) for i in range(24)], 0.045)
+    for i, (angle, length) in enumerate(((78, 0.205), (59, 0.262), (40, 0.315), (22, 0.350), (5, 0.365))):
+        a = math.radians(angle)
+        root = (-0.226 - 0.052 * math.sin(a), 0.520 + 0.030 * i + 0.030 * math.cos(a))
+        b.float(f"feather_{i}", (root[0], 0, root[1]), (0, 1, 0), bob=0.007, spread=(-0.055 * math.sin(a) - 0.012, 0, 0.030 * math.cos(a)), swing=-0.16 + 0.05 * i)
+        b.shine(b.feather(root, angle, length, 0.070, PLUME, seed=30 + i), 0.035)
+
+
+# --- Kinh Lôi, the thunder sword ----------------------------------------------------
+
+def thunder_hilt(b, cord=SOOT):
+    b.grip(-0.160, 0.100, 0.0165, 0.0140, cord, RAYSKIN, turns=8)
+    b.turned(-0.160, [(0.003, -0.050), (0.013, -0.042), (0.024, -0.024), (0.026, -0.010), (0.017, 0.002), (0.015, 0.008)])
+
+
+def straight(half, z0, z1, point, tip):
+    """The right half of a two-edged sword, and where its edge runs."""
+    return [blunt([(0.62 * half, z0), (0.66 * half, z0 + 0.030)], 0.006), cut([(0.66 * half, z0 + 0.030), (half, z0 + 0.070)], half * 0.5),
+            cut([(half, z0 + 0.070), (0.88 * half, (z0 + z1) / 2), (0.90 * half, z1)], half * 0.62), cut([(0.90 * half, z1), (0.62 * half, (z1 + tip) / 2 + 0.01), (point, tip)], half * 0.62)]
+
+
+def pierce_1(b):
+    """Thất Tinh, the seven stars: a slender sword with the Dipper in its steel, and a ring that never lies still."""
+    loop = b.steel(both(straight(0.041, 0.150, 1.360, 0.0, 1.500)), 0.0115, STORM, seed=2, temper=0.013)
+    b.shine(loop)
+    dipper = line((0.000, 0.350), (0.007, 0.492), (-0.004, 0.634), (0.003, 0.776), (-0.012, 0.918), (0.011, 1.020), (0.000, 1.170))
+    b.vein(dipper, 0.0042)
+    b.spots(dipper, 0.0098)
+    b.vein(line((0, 1.215), (0, 1.420)), [0.0050, 0.0012])
+
+    thunder_hilt(b)
+    # A cloud on either side of the root.
+    b.bronze(both([blunt(line((0.000, 0.098), (0.036, 0.106), (0.074, 0.126)), 0.009), blunt(line((0.074, 0.126), (0.098, 0.156), (0.088, 0.192), (0.060, 0.186), (0.062, 0.164)), 0.009),
+                   blunt(line((0.062, 0.164), (0.040, 0.158), (0.030, 0.178), (0.000, 0.202)), 0.009)]), 0.017, border=0.0055, gold=0.4)
+    b.strip(line((-0.052, 0.134), (0.000, 0.124), (0.052, 0.134)), 0.019, thunder)
+    b.spots([(0, 0.164)], 0.0085)
+    b.silk((0, 0, -0.205), 0.70, 0.036)
+
+    with b.apart("ring", (-0.115, -0.115, 0.115, 0.115)) as ring:
+        b.hoop((0, 0), 0.090, 0.0068, n=22, m=5)
+        for i in range(3):
+            a = TAU * i / 3
+            b.bead((0.090 * math.cos(a), 0.090 * math.sin(a)), 0.0145, glow=0.8, n=7)
+    b.float("ring", (0, 0, 0.330), (0, 0, 1), spin=1.5, rush=9.0, bob=0.030, spread=(0, 0, 0.130))
+    b.put(ring, z=0.330, turn=(64, 0, 0))
+
+
+def pierce_2(b):
+    """Tử Điện, purple lightning: a dragon with a sword in its jaws and one under each wing."""
+    loop = b.steel(both(straight(0.053, 0.215, 1.350, 0.0, 1.530)), 0.0130, STORM, seed=5, temper=0.017)
+    b.shine(loop)
+    b.strip(line((0, 0.330), (0, 0.735)), 0.040, thunder, lift=1.1, tone=(0.035, 0.045, 0.085), glow=0.85)
+    b.vein(line((0.000, 0.735), (0.012, 0.830), (-0.012, 0.900), (0.010, 1.010), (-0.008, 1.090), (0.006, 1.210), (0.000, 1.420)), [0.009, 0.010, 0.010, 0.009, 0.008, 0.006, 0.0015])
+
+    thunder_hilt(b)
+    # The dragon from the front: jaw, whiskers, brow; the sword leaves its mouth.
+    b.bronze(both([blunt(line((0.000, 0.096), (0.032, 0.102), (0.056, 0.122)), 0.009), blunt(line((0.056, 0.122), (0.100, 0.126)), 0.006), blunt(line((0.100, 0.126), (0.072, 0.156)), 0.006),
+                   blunt(line((0.072, 0.156), (0.112, 0.176)), 0.006), blunt(line((0.112, 0.176), (0.074, 0.194), (0.068, 0.226)), 0.008), blunt(line((0.068, 0.226), (0.052, 0.292)), 0.007),
+                   blunt(line((0.052, 0.292), (0.036, 0.252), (0.018, 0.262), (0.000, 0.246)), 0.007)]), 0.026, border=0.005, gold=0.7)
     for side in (1, -1):
-        horn(geo, [(x * side, y, z) for x, y, z in points], radius, **options)
+        b.spots([(side * 0.036, 0.200)], 0.0088)
+        b.strip(line((side * 0.014, 0.192), (side * 0.036, 0.217), (side * 0.064, 0.214)), 0.0110, plain, 2.2, gold=0.9)
+        b.strip(line((side * 0.010, 0.120), (side * 0.034, 0.133), (side * 0.054, 0.153), (side * 0.052, 0.176)), 0.0085, rope, 1.6, gold=0.9)
+        b.strip(line((side * 0.004, 0.150), (side * 0.014, 0.166), (side * 0.010, 0.180)), 0.0080, plain, 1.8, gold=0.9)
+    b.horn([(0.048, 0, 0.222), (0.100, 0, 0.250), (0.148, 0, 0.315), (0.146, 0, 0.405), (0.166, 0, 0.455)], 0.0150, steps=8)
+    b.silk((0, 0, -0.212), 0.72, 0.040)
+    b.silk((0, 0, -0.212), 0.48, 0.028)
+
+    with b.apart("wing", (-0.04, -0.40, 0.04, 0.40)) as wing:
+        small = b.steel(both(straight(0.027, -0.310, 0.250, 0.0, 0.385)), 0.0085, STORM, seed=9, temper=0.009)
+        b.vein(line((0, -0.160), (0, 0.290)), [0.0065, 0.0015])
+        b.bronze(both([blunt(line((0.000, -0.392), (0.012, -0.350), (0.012, -0.318), (0.034, -0.300)), 0.005), blunt(line((0.034, -0.300), (0.020, -0.284), (0.000, -0.256)), 0.005)]), 0.0115, border=0.004, gold=0.6)
+        b.spots([(0, -0.302)], 0.0060)
+    for side in (1, -1):
+        b.float(f"sword_{'r' if side > 0 else 'l'}", (side * 0.118, 0, 0.730), (0, 0, 1), rush=10.0 * side, bob=0.022, spread=(side * 0.075, 0, -0.050))
+        b.put(wing, side * 0.118, 0.730)
+        b.shine([(side * 0.118 + p.x, 0.730 + p.y) for p in small], 0.038)
 
 
-def eye(geo, z, radius, reach, tall=1.0):
-    """A glowing gem set through the guard, showing on both flats."""
-    geo.add(place(sphere(radius, 8, 5), (0, 0, z), scale=(1, reach, tall)), WHITE, "M_Glow")
+def pierce_3(b):
+    """Thiên Cổ, the drums of heaven: lightning splits the blade, and the thunder god's drums wheel round its root."""
+    core = [(0.000, 0.250), (0.010, 0.420), (-0.013, 0.520), (0.013, 0.660), (-0.010, 0.780), (0.012, 0.920), (-0.009, 1.030), (0.008, 1.170), (-0.004, 1.290), (0.003, 1.420), (0.000, 1.552)]
+    widths = [0.012, 0.016, 0.018, 0.019, 0.018, 0.017, 0.015, 0.013, 0.010, 0.006, 0.0015]
+    gap = zigzag(core, [w + 0.0045 for w in widths])
+    n = len(core)
+    right, left = gap[:n], gap[n:][::-1]
+    # Everything to the right of the lightning, then everything to its left.
+    halves = ([cut([(0.058, 0.300), (0.070, 0.420)], 0.030), cut([(0.070, 0.420), (0.061, 0.800), (0.060, 1.330)], 0.038), cut([(0.060, 1.330), (0.040, 1.460), (0.002, 1.560)], 0.034)],
+              [cut([(-0.002, 1.560), (-0.040, 1.460), (-0.060, 1.330)], 0.034), cut([(-0.060, 1.330), (-0.061, 0.800), (-0.070, 0.420)], 0.038), cut([(-0.070, 0.420), (-0.058, 0.300)], 0.030)])
+    ends = [Vector(p) for p in ((0.058, 0.300), (0.030, 0.220), (0.014, 0.220))], [Vector(p) for p in ((-0.014, 0.220), (-0.030, 0.220), (-0.058, 0.300))]
+    down = [right[i] for i in range(n - 2, 0, -1)]
+    b.steel([*halves[0], blunt([halves[0][-1].points[-1], down[0]], 0.006), *(blunt([p, q], 0.007, 0.6) for p, q in zip(down, down[1:])), blunt([down[-1], ends[0][2]], 0.007), blunt([ends[0][2], ends[0][1]], 0.006), blunt([ends[0][1], ends[0][0]], 0.006)], 0.0145, STORM, seed=12, temper=0.018)
+    up = [left[i] for i in range(1, n - 1)]
+    b.steel([*halves[1], blunt([ends[1][2], ends[1][1]], 0.006), blunt([ends[1][1], ends[1][0]], 0.006), blunt([ends[1][0], up[0]], 0.007), *(blunt([p, q], 0.007, 0.6) for p, q in zip(up, up[1:])), blunt([up[-1], halves[1][0].points[0]], 0.006)], 0.0145, STORM, seed=13, temper=0.018)
+    b.shine([*(Vector(p) for s in (halves[0][0], halves[0][1], halves[0][2]) for p in s.points[:-1]), Vector((0, 1.575)), *(Vector(p) for s in halves[1] for p in s.points[1:]), Vector((0, 0.260))], 0.06)
+    bolt = zigzag(core, widths)
+    b.light([cut([bolt[i], bolt[(i + 1) % len(bolt)]], 0.006) for i in range(len(bolt))], 0.0075)
+
+    thunder_hilt(b, CRIMSON)
+    b.bronze(both([blunt(line((0.000, 0.092), (0.042, 0.104), (0.066, 0.136)), 0.010), blunt(line((0.066, 0.136), (0.128, 0.142)), 0.007), blunt(line((0.128, 0.142), (0.088, 0.186)), 0.007),
+                   blunt(line((0.088, 0.186), (0.132, 0.214)), 0.007), blunt(line((0.132, 0.214), (0.084, 0.240), (0.074, 0.330)), 0.008), blunt(line((0.074, 0.330), (0.046, 0.272), (0.020, 0.262)), 0.007),
+                   blunt([(0.020, 0.262), (0.000, 0.286)], 0.007)]), 0.027, border=0.0055, gold=0.7)
+    b.strip(line((-0.068, 0.170), (0.000, 0.136), (0.068, 0.170)), 0.024, thunder, gold=0.6)
+    b.bead((0, 0.214), 0.0235, glow=0.9, deep=1.2)
+    for side in (1, -1):
+        b.spots([(side * 0.047, 0.228)], 0.0080)
+        b.strip(line((side * 0.028, 0.224), (side * 0.050, 0.248), (side * 0.078, 0.238)), 0.0110, plain, 2.2, gold=0.9)
+    b.silk((0.005, 0, -0.212), 0.78, 0.042)
+    b.silk((-0.005, 0, -0.212), 0.56, 0.032)
+    b.silk((0, 0, -0.212), 0.38, 0.024)
+
+    with b.apart("drum", (-0.056, -0.056, 0.056, 0.056)) as drum:
+        b.drum((0, 0), 0.050, 0.016, rays=8, birds=0, glow=1.0, n=14, seed=8)
+    b.float("drums", (0, 0.045, 0.330), (0, 1, 0), spin=-0.7, rush=-7.0, spread=(0, 0, 0.0))
+    for i in range(8):
+        a = TAU * i / 8
+        b.put(drum, 0.222 * math.sin(a), 0.330 + 0.222 * math.cos(a), 0.045, turn=(0, 360 * i / 8, 0))
+        b.shine([(0.222 * math.sin(a) + 0.050 * math.cos(TAU * k / 12), 0.330 + 0.222 * math.cos(a) + 0.050 * math.sin(TAU * k / 12)) for k in range(12)], 0.026)
+    with b.apart("wire", (-0.232, -0.232, 0.232, 0.232)) as wire:
+        b.hoop((0, 0), 0.222, 0.0046, n=32, m=4)
+    b.put(wire, 0, 0.330, 0.045)
+
+    with b.apart("wing", (-0.04, -0.36, 0.04, 0.36)) as wing:
+        small = b.steel(both(straight(0.027, -0.270, 0.210, 0.0, 0.345)), 0.0085, STORM, seed=15, temper=0.009)
+        b.vein(line((0, -0.130), (0, 0.250)), [0.0065, 0.0015])
+        b.bronze(both([blunt(line((0.000, -0.352), (0.012, -0.310), (0.012, -0.278), (0.034, -0.260)), 0.005), blunt(line((0.034, -0.260), (0.020, -0.244), (0.000, -0.216)), 0.005)]), 0.0115, border=0.004, gold=0.6)
+        b.spots([(0, -0.262)], 0.0060)
+    for i, (x, z) in enumerate(((0.128, 0.930), (-0.128, 0.930), (0.206, 0.780), (-0.206, 0.780))):
+        side = 1 if x > 0 else -1
+        b.float(f"sword_{i}", (x, 0, z), (0, 0, 1), rush=10.0 * side, bob=0.022, spread=(side * 0.060, 0, -0.040))
+        b.put(wing, x, z)
+        b.shine([(x + p.x, z + p.y) for p in small], 0.038)
 
 
-def tassel(geo, top, length, color, seed, cord=0.045):
-    """A knotted cord with a tassel, hanging from the pommel."""
-    rng = random.Random(seed)
-    x, y, z = top
-    sway = rng.uniform(-0.014, 0.014)
-    n, knot = 7, z - cord
-    rows = [(0.0035, z), (0.0045, z - cord * 0.6), (0.015, knot), (0.010, knot - 0.016), (0.019, knot - 0.03), (0.024, knot - length)]
-    rings = []
-    for k, (r, height) in enumerate(rows):
-        t = max(0.0, (knot - height) / length)
-        frayed = [rng.uniform(-0.1, 0.12) * length if k == len(rows) - 1 else 0.0 for _ in range(n)]
-        rings.append([Vector((x + sway * 2 * t + r * math.cos(TAU * i / n), y + r * math.sin(TAU * i / n), height + frayed[i])) for i in range(n)])
-    geo.add(loft(rings, cap_start=False), mat="M_Cloth")
-    shades = (0.8, 0.8, 1.1, 0.7, 1.0, 0.75)
-    geo.colors[-n * len(rows):] = [scale_color(color, shade * (0.62 if i % 2 and k > 3 else 1.0)) for k, shade in enumerate(shades) for i in range(n)]
+# --- Phá Sơn, the mountain breaker -----------------------------------------------------
+
+def mountain_hilt(b, cord=CRIMSON):
+    b.grip(-0.165, 0.098, 0.0205, 0.0175, cord, RAYSKIN, turns=6)
+    b.turned(-0.165, [(0.006, -0.052), (0.024, -0.040), (0.036, -0.022), (0.034, -0.006), (0.020, 0.004), (0.018, 0.010)])
 
 
-def shard(geo, center, size, angle, steel, half=0.012):
-    """A splinter torn from the blade, hovering beside it with a glowing broken face."""
-    w, h = size
-    ca, sa = math.cos(math.radians(angle)), math.sin(math.radians(angle))
-    outline = [(0.5, -0.12), (0.34, 0.24), (0.02, 0.5), (-0.34, 0.12), (-0.5, -0.3), (-0.05, -0.5)]
+def crush_1(b):
+    """Trọng Kiếm, the heavy sword: no edge, no point; the piece that broke off never left it."""
+    crack = [(0.128, 0.962), (0.078, 0.915), (0.040, 0.948), (-0.012, 0.872), (-0.052, 0.905), (-0.126, 0.838)]
+    b.iron([blunt([(-0.060, 0.150), (0.060, 0.150)], 0.008), blunt([(0.060, 0.150), (0.106, 0.200)], 0.014, 0.4), cut([(0.106, 0.200), (0.116, 0.560), (0.128, 0.962)], 0.030),
+            *(blunt([p, q], 0.010, 0.6) for p, q in zip(crack, crack[1:])), cut([(-0.126, 0.838), (-0.116, 0.560), (-0.106, 0.200)], 0.030), blunt([(-0.106, 0.200), (-0.060, 0.150)], 0.014, 0.4)], 0.021, seed=3)
+    b.shine(line((0.106, 0.200), (0.116, 0.560), (0.128, 0.962), (0.0, 0.93), (-0.126, 0.838), (-0.116, 0.560), (-0.106, 0.200)))
+    b.vein(line((0.030, 0.925), (0.004, 0.800), (0.026, 0.725), (-0.014, 0.640), (0.010, 0.540), (-0.004, 0.455)), [0.010, 0.013, 0.010, 0.011, 0.008, 0.002])
+    b.vein(line((0.022, 0.735), (0.060, 0.690), (0.068, 0.640)), [0.008, 0.006, 0.001])
+    b.vein(line((-0.012, 0.648), (-0.054, 0.690), (-0.062, 0.742)), [0.008, 0.006, 0.001])
+    for z, half in ((0.335, 0.119), (0.560, 0.125)):
+        b.bronze([blunt([(-half, z - 0.027), (half, z - 0.027)], 0.006, 0.7), blunt([(half, z - 0.027), (half, z + 0.027)], 0.006, 0.7), blunt([(half, z + 0.027), (-half, z + 0.027)], 0.006, 0.7), blunt([(-half, z + 0.027), (-half, z - 0.027)], 0.006, 0.7)], 0.0265, border=0.005)
+        b.strip([(-half + 0.006, z), (half - 0.006, z)], 0.036, rings if z < 0.5 else teeth, 1.6)
 
-    def turned(k):
-        return [(center[0] + x * w * k * ca - z * h * k * sa, center[1] + x * w * k * sa + z * h * k * ca) for x, z in outline]
+    mountain_hilt(b)
+    shell = [blunt(line((0.000, 0.086), (0.072, 0.098), (0.128, 0.140)), 0.012, 0.3), blunt(line((0.128, 0.140), (0.134, 0.186), (0.096, 0.216)), 0.012, 0.3), blunt(line((0.096, 0.216), (0.040, 0.226), (0.000, 0.228)), 0.012, 0.3)]
+    loop = b.bronze(both(shell), 0.034, border=0.007, gold=0.5)
+    b.turtle_shell(loop, 0.0265, seed=2)
+    b.silk((0, 0, -0.216), 0.52, 0.052)
 
-    pts = turned(1.0)
-    plate(geo, [cut([a, b], min(w, h) * 0.24) for a, b in zip(pts, pts[1:] + pts[:1])], half, lambda p: steel.high)
-    _both_sides(geo, [Vector((x, -half - 0.0025, z)) for x, z in turned(0.46)], [tuple(range(6))], [WHITE] * 6, "M_Glow")
-
-
-# --- Nguyệt Đao, the moon sabre -------------------------------------------------
-
-SLASH = (
-    Steel(srgb("#67778a"), srgb("#a3b4c5"), srgb("#c0cedc")),
-    Steel(srgb("#3a5070"), srgb("#7894b6"), srgb("#b9cfe6")),
-    Steel(srgb("#1e1c2a"), srgb("#454362"), srgb("#a39dc6")),
-)
-INDIGO, INDIGO_LIGHT, VIOLET = srgb("#1c2740"), srgb("#6a80aa"), srgb("#6b578f")
-
-
-def slash_1(geo):
-    steel = SLASH[0]
-    plate(geo, [
-        cut([(0.040, 0.165), (0.098, 0.33), (0.166, 0.54), (0.192, 0.75), (0.152, 0.95), (0.052, 1.09), (-0.088, 1.15)], 0.046),
-        blunt([(-0.088, 1.15), (-0.026, 1.01), (0.014, 0.85), (0.018, 0.66), (-0.004, 0.43), (-0.040, 0.165)], steel.spine),
-        blunt([(-0.040, 0.165), (0.040, 0.165)], steel.spine),
-    ], lambda x, z: 0.019 - 0.006 * (z - 0.16), steel_paint(steel, 0.16, 1.1, 1), grid=0.07, honed=True,
-        channels=[ribbon([(0.014, 0.29), (0.050, 0.47), (0.076, 0.66), (0.076, 0.84), (0.034, 1.0)], [0.004, 0.0165, 0.0185, 0.015, 0.002])])
-    geo.add(loft([ring((0, 0, 0.142 + dz), 0.086 * k, 0.054 * k, n=16) for k, dz in ((0.88, -0.014), (1, -0.006), (1, 0.006), (0.88, 0.014))]),
-            gilded(0.142, 0.09), "M_Steel")
-    band(geo, 0.172, 0.036, 0.047, 0.027)
-    grip(geo, -0.13, 0.13, 0.027, 0.022, INDIGO, INDIGO_LIGHT)
-    band(geo, -0.137, 0.024, 0.031, 0.026)
-    bronze_ring(geo, (0, 0, -0.186), 0.032, 0.009)
-    tassel(geo, (0, 0, -0.216), 0.13, INDIGO_LIGHT, 3)
-    return 0.19, 1.15
+    b.float("point", (0, 0, 1.050), (0, 1, 0), bob=0.012, spread=(0.012, 0, 0.055), swing=0.05)
+    up = 0.022
+    top = [(0.129, 0.962 + up), (0.134, 1.085), (0.092, 1.140), (0.062, 1.108), (0.006, 1.215), (-0.050, 1.120), (-0.082, 1.152), (-0.131, 1.060), (-0.127, 0.838 + up)]
+    edge = [cut([p, q], 0.030) for p, q in zip(top, top[1:])]
+    b.shine(b.iron([*edge, *(blunt([(x0, z0 + up), (x1, z1 + up)], 0.010, 0.6) for (x0, z0), (x1, z1) in zip(crack[::-1], crack[-2::-1]))], 0.021, seed=4))
+    b.vein(line((0.030, 0.968), (0.012, 1.030), (0.030, 1.075)), [0.010, 0.008, 0.001])
 
 
-def slash_2(geo):
-    steel = SLASH[1]
+def crush_2(b):
+    """Liệt Sơn, the cleft mountain: three blocks that light alone holds together, and rings that sing along its back."""
+    # On a sheet of its own, for it shows wherever the blocks move apart.
+    with b.apart("core", (-0.04, 0.24, 0.04, 1.19)) as core:
+        b.light(both([cut([(0.000, 0.250), (0.030, 0.300)], 0.012), cut([(0.030, 0.300), (0.027, 1.100)], 0.016), cut([(0.027, 1.100), (0.000, 1.180)], 0.012)]), 0.013)
+    b.put(core)
 
-    def half(x, z):
-        return 0.021 - 0.006 * (z - 0.16)
+    def block(points, sharp, seed):
+        """A block of iron in a frame of bronze along its back."""
+        loop = b.iron(polygon(points, 0.024, 0.45, sharp), 0.024, seed=seed)
+        b.shine(loop)
 
-    plate(geo, [
-        cut([(0.046, 0.17), (0.114, 0.34), (0.196, 0.56), (0.228, 0.78), (0.186, 0.985), (0.078, 1.13), (-0.105, 1.205)], 0.050),
-        blunt([(-0.105, 1.205), (-0.030, 1.07), (0.012, 0.95), (0.012, 0.855)], steel.spine),
-        # The moon tooth: a second, smaller crescent growing out of the back.
-        cut([(0.012, 0.855), (-0.060, 0.885), (-0.178, 1.045)], 0.022),
-        blunt([(-0.178, 1.045), (-0.162, 0.84), (-0.100, 0.68), (-0.044, 0.55), (-0.036, 0.36), (-0.046, 0.17)], steel.spine),
-        blunt([(-0.046, 0.17), (0.046, 0.17)], steel.spine),
-    ], half, steel_paint(steel, 0.16, 1.15, 2), grid=0.08, trim=BRONZE, honed=True,
-        holes=[ribbon([(-0.008, 0.31), (0.008, 0.42), (0.030, 0.53), (0.040, 0.63)], [0.002, 0.015, 0.016, 0.002])],
-        channels=[ribbon([(0.030, 0.30), (0.090, 0.50), (0.130, 0.75), (0.106, 0.95), (0.022, 1.09)], [0.004, 0.019, 0.024, 0.018, 0.002])])
-    mark(geo, "moon", (-0.022, 0.765), (0.094, 0.112), half(0, 0.76), 0.0135, 12)
-    mark(geo, "rain", (0.026, 0.236), (0.044, 0.066), half(0, 0.23), 0.010)
-    # The guard is a crescent as well, points up.
-    outer = blunt([(0.0, 0.112), (0.078, 0.120), (0.150, 0.166), (0.188, 0.272)], BRONZE, 0.012, 0.4)
-    inner = blunt([(0.188, 0.272), (0.122, 0.202), (0.056, 0.176), (0.0, 0.172)], BRONZE, 0.012, 0.4)
-    plate(geo, both([outer, inner]), 0.026, gilded(0.14, 0.2))
-    band(geo, 0.184, 0.046, 0.054, 0.034)
-    grip(geo, -0.135, 0.12, 0.028, 0.023, INDIGO, srgb("#8ea3cf"))
-    band(geo, -0.143, 0.028, 0.033, 0.028)
-    bronze_ring(geo, (0, 0, -0.199), 0.038, 0.010)
-    eye(geo, -0.199, 0.016, 0.9)
-    tassel(geo, (-0.014, 0, -0.234), 0.16, INDIGO_LIGHT, 4)
-    tassel(geo, (0.018, 0, -0.232), 0.125, srgb("#b4c3e2"), 5, cord=0.032)
-    return 0.20, 1.205
+    block([(-0.062, 0.160), (0.062, 0.160), (0.122, 0.225), (0.136, 0.520), (-0.110, 0.425), (-0.104, 0.225)], (2,), 6)
+    b.framed(line((-0.080, 0.372), (0.108, 0.444)), 0.052, teeth)
+    b.birds([(0.026, 0.292, 12)], 0.150)
 
+    mountain_hilt(b, SOOT)
+    wings = [blunt(line((0.000, 0.084), (0.066, 0.096), (0.108, 0.128)), 0.011, 0.35), blunt(line((0.108, 0.128), (0.166, 0.150)), 0.008), blunt(line((0.166, 0.150), (0.150, 0.198), (0.104, 0.206)), 0.010),
+             blunt(line((0.104, 0.206), (0.050, 0.214), (0.000, 0.240)), 0.011, 0.35)]
+    loop = b.bronze(both(wings), 0.036, border=0.0065, gold=0.5)
+    b.turtle_shell([p * 0.92 + Vector((0, 0.013)) for p in loop], 0.0260, seed=5)
+    b.silk((0.006, 0, -0.216), 0.56, 0.054)
+    b.silk((-0.006, 0, -0.216), 0.38, 0.036)
 
-def slash_3(geo):
-    steel = SLASH[2]
-    flames = [(-0.085, 1.21), (0.012, 1.02), (-0.142, 1.115), (-0.006, 0.86), (-0.190, 0.965), (-0.024, 0.68), (-0.202, 0.765), (-0.036, 0.49), (-0.176, 0.545)]
-    back = []
-    for i, (a, b) in enumerate(zip(flames, flames[1:])):
-        # Down to the root of a flame in a hollow curve, then out along its flat underside.
-        across, down = (0.42, 0.62) if i % 2 == 0 else (0.5, 0.18)
-        belly = (a[0] + (b[0] - a[0]) * across, a[1] + (b[1] - a[1]) * down)
-        back.append(blunt([a, belly, b], steel.spine, 0.012, 0.4))
-    plate(geo, [
-        cut([(0.050, 0.17), (0.080, 0.235)], 0.03),
-        cut([(0.080, 0.235), (0.164, 0.200)], 0.03),
-        cut([(0.164, 0.200), (0.138, 0.275), (0.132, 0.345)], 0.03),
-        cut([(0.132, 0.345), (0.226, 0.322)], 0.03),
-        cut([(0.226, 0.322), (0.214, 0.46), (0.240, 0.62), (0.250, 0.80), (0.210, 0.99), (0.108, 1.130), (-0.085, 1.21)], 0.050),
-        *back,
-        blunt([(-0.176, 0.545), (-0.116, 0.38), (-0.054, 0.17)], steel.spine, 0.012, 0.4),
-        blunt([(-0.054, 0.17), (0.050, 0.17)], steel.spine),
-    ], lambda x, z: 0.025 - 0.008 * (z - 0.16), steel_paint(steel, 0.16, 1.2, 3), grid=0.08, honed=True, channels=[
-        ribbon([(0.010, 0.25), (0.058, 0.42), (0.104, 0.62), (0.118, 0.82), (0.088, 0.99), (0.016, 1.11)], [0.006, 0.023, 0.032, 0.031, 0.021, 0.002]),
-        zigzag([(0.020, 0.50), (-0.030, 0.575), (-0.062, 0.60), (-0.120, 0.672)], [0.010, 0.012, 0.009, 0.001]),
-        zigzag([(0.050, 0.72), (0.002, 0.785), (-0.040, 0.805), (-0.112, 0.880)], [0.010, 0.012, 0.009, 0.001]),
-        zigzag([(0.050, 0.90), (0.014, 0.948), (-0.028, 0.970), (-0.082, 1.040)], [0.009, 0.011, 0.008, 0.001]),
-    ])
-    for x, z, w, h, angle in ((-0.262, 0.625, 0.070, 0.150, 26), (-0.284, 0.870, 0.082, 0.180, 20), (-0.232, 1.105, 0.066, 0.150, 30), (-0.352, 0.755, 0.040, 0.085, 12)):
-        shard(geo, (x, z), (w, h), angle, steel)
-    horns(geo, [(0.03, 0, 0.142), (0.135, -0.004, 0.112), (0.226, 0, 0.170), (0.238, 0, 0.305)], 0.037, segments=9)
-    horns(geo, [(0.03, 0, 0.13), (0.090, 0, 0.066), (0.142, 0, 0.030)], 0.019, segments=4, n=5)
-    band(geo, 0.155, 0.078, 0.064, 0.046, srgb("#554c68"))
-    eye(geo, 0.155, 0.026, 1.95, 1.3)
-    grip(geo, -0.14, 0.115, 0.030, 0.025, srgb("#15121c"), VIOLET)
-    band(geo, -0.148, 0.032, 0.036, 0.031, srgb("#554c68"))
-    horn(geo, [(0, 0, -0.15), (0.004, 0, -0.215), (-0.026, 0, -0.28)], 0.028, segments=5)
-    tassel(geo, (-0.028, 0, -0.166), 0.17, VIOLET, 6, cord=0.055)
-    return 0.20, 1.21
+    b.float("middle", (0, 0, 0.640), (0, 1, 0), bob=0.010, spread=(0.010, 0, 0.045), swing=0.045)
+    block([(-0.112, 0.458), (0.138, 0.554), (0.148, 0.850), (-0.120, 0.748)], (1,), 8)
+    b.framed(line((-0.088, 0.520), (0.112, 0.596)), 0.050, rings)
+    b.framed(line((-0.094, 0.706), (0.120, 0.788)), 0.050, comb)
+    b.vein(line((0.020, 0.628), (0.034, 0.668), (0.012, 0.698), (0.028, 0.740)), [0.012, 0.010, 0.010, 0.004])
+
+    b.float("summit", (0, 0, 0.980), (0, 1, 0), bob=0.014, spread=(-0.008, 0, 0.100), swing=-0.05)
+    block([(-0.122, 0.782), (0.150, 0.885), (0.158, 1.130), (0.106, 1.185), (0.080, 1.150), (0.012, 1.245), (-0.040, 1.130), (-0.086, 1.165), (-0.128, 1.060)], (1, 2, 3, 4, 5, 6), 9)
+    b.framed(line((-0.096, 0.846), (0.122, 0.930)), 0.050, teeth)
+    b.birds([(0.020, 1.020, 24)], 0.165)
+
+    with b.apart("ring", (-0.055, -0.055, 0.055, 0.055)) as ring:
+        b.hoop((0, 0), 0.040, 0.0085, n=14, m=5)
+    for i, z in enumerate((0.300, 0.610, 0.930)):
+        b.float(f"ring_{i}", (-0.120 - 0.004 * i, 0, z), (0, 0, 1), spin=0.9 - 0.7 * i, rush=8.0, bob=0.008, spread=(-0.030, 0, 0.0))
+        b.put(ring, -0.135 - 0.004 * i, z, turn=(0, 0, 24))
 
 
-# --- Lôi Thương, the lance-sword ------------------------------------------------
+def crush_3(b):
+    """Trấn Nhạc, the weight of the peaks: limestone towers round a shaft of light, on the back of the golden turtle."""
+    with b.apart("core", (-0.04, 0.32, 0.04, 1.22)) as core:
+        b.light(both([cut([(0.000, 0.330), (0.030, 0.400)], 0.014), cut([(0.030, 0.400), (0.026, 1.100)], 0.018), cut([(0.026, 1.100), (0.000, 1.210)], 0.014)]), 0.015)
+    b.put(core)
+    mountain_hilt(b, INDIGO)
 
-PIERCE = (
-    Steel(srgb("#848b95"), srgb("#c3ccd6"), srgb("#d3dce5")),
-    Steel(srgb("#666d82"), srgb("#b2bcd2"), srgb("#d8e1f2")),
-    Steel(srgb("#24232e"), srgb("#525168"), srgb("#aaa8c8")),
-)
-OCHRE, OCHRE_LIGHT, UMBRA = srgb("#4a3315"), srgb("#cfa24c"), srgb("#96733a")
+    # The turtle from above: flippers and tail, a shell of thirteen plates, and a head that looks up at the mountain.
+    fore = [blunt(line((0.070, 0.290), (0.150, 0.318), (0.212, 0.392)), 0.010, 0.4), blunt(line((0.212, 0.392), (0.222, 0.310), (0.170, 0.240), (0.090, 0.224)), 0.010, 0.4), blunt(line((0.090, 0.224), (0.070, 0.290)), 0.010, 0.4)]
+    hind = [blunt(line((0.080, 0.180), (0.056, 0.128)), 0.010, 0.4), blunt(line((0.056, 0.128), (0.112, 0.088), (0.172, 0.092)), 0.010, 0.4), blunt(line((0.172, 0.092), (0.140, 0.150), (0.080, 0.180)), 0.010, 0.4)]
+    for limb in (fore[::-1], hind):
+        limb = [s._replace(points=list(reversed(s.points))) for s in limb] if limb[0] is fore[-1] else limb
+        b.bronze(limb, 0.016, border=0.006, gold=0.9)
+        b.bronze(mirrored(limb), 0.016, border=0.006, gold=0.9)
+    b.bronze(both([blunt(line((0.000, 0.300), (0.034, 0.312), (0.046, 0.352)), 0.012, 0.4), blunt(line((0.046, 0.352), (0.036, 0.398), (0.000, 0.418)), 0.012, 0.4)]), 0.030, border=0.006, gold=0.9)
+    b.spots([(0.027, 0.372), (-0.027, 0.372)], 0.0072)
+    shell = b.bronze(both([blunt(line((0.000, 0.078), (0.074, 0.100), (0.124, 0.162)), 0.018, 0.25), blunt(line((0.124, 0.162), (0.132, 0.226), (0.100, 0.292)), 0.018, 0.25), blunt(line((0.100, 0.292), (0.056, 0.326), (0.000, 0.334)), 0.018, 0.25)]), 0.040, border=0.008, gold=0.9)
+    b.turtle_shell([p * 0.93 + Vector((0, 0.0145)) for p in shell], 0.0420, seed=6, glow=0.9)
+    b.shine(shell, 0.05)
+    b.silk((0.008, 0, -0.216), 0.60, 0.056)
+    b.silk((-0.008, 0, -0.216), 0.44, 0.042)
 
+    towers = {
+        "west": ([(-0.036, 0.444), (-0.036, 0.752), (-0.078, 0.812), (-0.112, 0.744), (-0.150, 0.770), (-0.196, 0.640), (-0.206, 0.520), (-0.150, 0.452)], (-0.055, 0, -0.020), 0.06),
+        "east": ([(0.036, 0.444), (0.164, 0.466), (0.226, 0.560), (0.212, 0.690), (0.168, 0.742), (0.132, 0.692), (0.092, 0.716), (0.036, 0.640)], (0.060, 0, -0.010), -0.06),
+        "south": ([(0.036, 0.672), (0.090, 0.748), (0.132, 0.726), (0.166, 0.776), (0.182, 0.900), (0.140, 1.010), (0.112, 0.985), (0.076, 1.074), (0.036, 1.060)], (0.050, 0, 0.040), 0.05),
+        "north": ([(-0.036, 0.786), (-0.036, 1.082), (-0.068, 1.130), (-0.096, 1.030), (-0.128, 1.052), (-0.160, 0.930), (-0.152, 0.812), (-0.110, 0.790), (-0.080, 0.848)], (-0.050, 0, 0.040), -0.05),
+        "peak": ([(0.036, 1.092), (0.082, 1.104), (0.074, 1.168), (0.040, 1.190), (0.004, 1.290), (-0.030, 1.196), (-0.066, 1.178), (-0.070, 1.160), (-0.036, 1.112)], (0.0, 0, 0.085), 0.0),
+    }
+    for i, (name, (points, spread, swing)) in enumerate(towers.items()):
+        middle = sum((Vector(p) for p in points), Vector((0, 0))) / len(points)
+        b.float(name, (middle.x, 0, middle.y), (0, 1, 0), bob=0.012, spread=spread, swing=swing)
+        n = len(points)
+        inside = tuple(k for k in range(n) if abs(points[k][0]) < 0.037 and abs(points[(k + 1) % n][0]) < 0.037)
+        loop = b.iron(polygon(points, 0.022, 0.5, tuple(k for k in range(n) if k not in inside)), 0.030, seed=40 + i, low="#3a444f", high="#93a3b2")
+        b.shine(loop, 0.055)
+    for name, path, width in (("west", ((-0.040, 0.560), (-0.096, 0.590), (-0.120, 0.660), (-0.176, 0.690)), (0.011, 0.010, 0.008, 0.001)), ("east", ((0.040, 0.530), (0.100, 0.560), (0.128, 0.620), (0.190, 0.640)), (0.011, 0.010, 0.008, 0.001)),
+                              ("south", ((0.040, 0.880), (0.086, 0.900), (0.110, 0.850), (0.160, 0.856)), (0.011, 0.009, 0.007, 0.001)), ("north", ((-0.040, 0.950), (-0.086, 0.930), (-0.104, 0.880), (-0.144, 0.890)), (0.011, 0.009, 0.007, 0.001))):
+        b.vein(line(*path), list(width))
 
-def wings(feathers, color=BRONZE):
-    """Right half of a winged guard from its outline, bottom centre to top centre."""
-    return [blunt(points, color, 0.011, 0.35) for points in feathers]
-
-
-def spike(geo, z, length, radius, steel):
-    """A turned metal point under the grip."""
-    geo.add(place(lathe([(0.0, -length), (radius * 0.5, -length * 0.62), (radius, -length * 0.2), (radius * 0.72, 0.0)], 8), (0, 0, z)),
-            lambda p: mix(BRONZE, steel.high, (z - p.z) / length), "M_Steel")
-
-
-def pierce_1(geo):
-    steel = PIERCE[0]
-    plate(geo, both([
-        blunt([(0.0, 0.205), (0.029, 0.205)], steel.spine),
-        blunt([(0.029, 0.205), (0.028, 0.315)], steel.spine),
-        cut([(0.028, 0.315), (0.068, 0.388)], 0.026),
-        cut([(0.068, 0.388), (0.057, 0.60), (0.049, 0.90), (0.036, 1.20), (0.0, 1.50)], 0.028),
-    ]), lambda x, z: 0.022 - 0.008 * (z - 0.2), steel_paint(steel, 0.2, 1.4, 4), honed=True,
-        channels=[ribbon([(0, 0.40), (0, 0.8), (0, 1.27)], [0.0155, 0.0145, 0.002])])
-    plate(geo, both(wings([
-        [(0.0, 0.146), (0.052, 0.142), (0.116, 0.170), (0.184, 0.278)],
-        [(0.184, 0.278), (0.140, 0.232), (0.098, 0.208)],
-        [(0.098, 0.208), (0.118, 0.248), (0.126, 0.306)],
-        [(0.126, 0.306), (0.096, 0.248), (0.062, 0.220)],
-        [(0.062, 0.220), (0.072, 0.252), (0.074, 0.292)],
-        [(0.074, 0.292), (0.040, 0.226), (0.0, 0.212)],
-    ])), 0.021, gilded(0.16, 0.19))
-    band(geo, 0.186, 0.082, 0.036, 0.034)
-    grip(geo, -0.17, 0.146, 0.024, 0.022, OCHRE, OCHRE_LIGHT, rows=10)
-    band(geo, -0.178, 0.026, 0.029, 0.027)
-    spike(geo, -0.188, 0.085, 0.023, steel)
-    tassel(geo, (0.026, 0, -0.176), 0.14, srgb("#b4813e"), 8)
-    return 0.32, 1.50
-
-
-def pierce_2(geo):
-    steel = PIERCE[1]
-    paint = steel_paint(steel, 0.2, 1.4, 5)
-
-    def half(x, z):
-        return 0.023 - 0.007 * (z - 0.2)
-
-    plate(geo, both([
-        blunt([(0.0, 0.205), (0.037, 0.205)], steel.spine),
-        cut([(0.037, 0.205), (0.044, 0.45), (0.041, 0.72), (0.032, 0.92)], 0.017),
-        cut([(0.032, 0.92), (0.098, 1.000)], 0.030),
-        cut([(0.098, 1.000), (0.073, 1.16), (0.039, 1.34), (0.0, 1.53)], 0.036),
-    ]), half, paint, honed=True,
-        holes=[ribbon([(0, 0.41), (0, 0.60), (0, 0.79)], [0.004, 0.0165, 0.004])],
-        channels=[zigzag([(0.0, 0.925), (0.020, 1.045), (-0.016, 1.085), (0.012, 1.19), (-0.008, 1.225), (0.0, 1.38)], [0.005, 0.015, 0.015, 0.012, 0.011, 0.001])])
-    # A strand of light runs through the open slot.
-    geo.add(tube([(0, 0, 0.412), (0.004, 0, 0.5), (-0.004, 0, 0.6), (0.004, 0, 0.7), (0, 0, 0.788)], [0.002, 0.0075, 0.0075, 0.0075, 0.002], n=4), WHITE, "M_Glow")
-    mark(geo, "bolt", (0, 0.320), (0.050, 0.110), half(0, 0.31), 0.0135)
-    mark(geo, "rain", (0, 0.860), (0.040, 0.070), half(0, 0.86), 0.009)
-    tine = [cut([(0.076, 0.215), (0.122, 0.33), (0.136, 0.48), (0.116, 0.745)], 0.020),
-            blunt([(0.116, 0.745), (0.102, 0.50), (0.088, 0.36), (0.046, 0.245)], steel.spine, 0.009),
-            blunt([(0.046, 0.245), (0.076, 0.215)], steel.spine, 0.009)]
-    plate(geo, tine, 0.015, paint)
-    plate(geo, mirrored(tine), 0.015, paint)
-    plate(geo, both(wings([
-        [(0.0, 0.126), (0.074, 0.118), (0.164, 0.152), (0.268, 0.302)],
-        [(0.268, 0.302), (0.206, 0.240), (0.148, 0.206)],
-        [(0.148, 0.206), (0.186, 0.264), (0.206, 0.358)],
-        [(0.206, 0.358), (0.160, 0.268), (0.108, 0.222)],
-        [(0.108, 0.222), (0.134, 0.270), (0.146, 0.344)],
-        [(0.146, 0.344), (0.094, 0.250), (0.0, 0.226)],
-    ])), 0.026, gilded(0.15, 0.28))
-    eye(geo, 0.176, 0.025, 1.45)
-    grip(geo, -0.175, 0.126, 0.025, 0.023, OCHRE, srgb("#e6bd68"), rows=10)
-    band(geo, -0.184, 0.030, 0.031, 0.029)
-    spike(geo, -0.196, 0.12, 0.028, steel)
-    tassel(geo, (0.028, 0, -0.182), 0.17, srgb("#c89a4e"), 9, cord=0.05)
-    tassel(geo, (-0.028, 0, -0.182), 0.135, srgb("#94713a"), 10, cord=0.036)
-    return 0.22, 1.53
+    with b.apart("rock", (-0.045, -0.045, 0.045, 0.045)) as splinter:
+        b.pebble((0.034, 0.026, 0.042), 5)
+    for i, (z, radius, size, start) in enumerate(((0.560, 0.270, 1.0, 20), (0.700, 0.255, 0.7, 150), (0.860, 0.235, 0.9, 265), (1.020, 0.205, 0.65, 70))):
+        a = math.radians(start)
+        b.float(f"rock_{i}", (0, 0, z), (0, 0, 1), spin=0.8 - 0.1 * i, rush=9.0, bob=0.022, spread=(0, 0, 0.030 * i))
+        b.put(splinter, radius * math.cos(a), z, radius * math.sin(a), turn=(40 * i, 25, 70 * i), size=size)
 
 
-def pierce_3(geo):
-    steel = PIERCE[2]
-    plate(geo, [
-        blunt([(-0.038, 0.205), (0.038, 0.205)], steel.spine),
-        cut([(0.038, 0.205), (0.062, 0.38), (0.080, 0.55)], 0.026),
-        cut([(0.080, 0.55), (0.166, 0.752)], 0.024),
-        cut([(0.166, 0.752), (0.046, 0.655)], 0.024),
-        cut([(0.046, 0.655), (0.060, 0.80), (0.068, 0.93)], 0.026),
-        cut([(0.068, 0.93), (0.138, 1.128)], 0.022),
-        cut([(0.138, 1.128), (0.036, 1.025)], 0.022),
-        cut([(0.036, 1.025), (0.036, 1.19), (0.0, 1.56)], 0.026),
-        cut([(0.0, 1.56), (-0.032, 1.26), (-0.048, 1.06)], 0.026),
-        cut([(-0.048, 1.06), (-0.130, 0.842)], 0.022),
-        cut([(-0.130, 0.842), (-0.042, 0.925)], 0.022),
-        cut([(-0.042, 0.925), (-0.056, 0.76), (-0.070, 0.63)], 0.026),
-        cut([(-0.070, 0.63), (-0.160, 0.402)], 0.024),
-        cut([(-0.160, 0.402), (-0.052, 0.485)], 0.024),
-        cut([(-0.052, 0.485), (-0.048, 0.34), (-0.038, 0.205)], 0.026),
-    ], lambda x, z: 0.027 - 0.009 * (z - 0.2), steel_paint(steel, 0.2, 1.45, 6), honed=True, channels=[
-        zigzag([(0.0, 0.27), (0.022, 0.58), (-0.012, 0.645), (0.018, 0.965), (-0.008, 1.02), (0.0, 1.41)], [0.013, 0.024, 0.024, 0.021, 0.019, 0.001])])
-    for x, z, w, h, angle in ((0.172, 0.945, 0.046, 0.165, -10), (-0.172, 0.665, 0.046, 0.165, -10), (-0.128, 1.150, 0.038, 0.145, -8), (0.108, 1.330, 0.032, 0.130, -8)):
-        shard(geo, (x, z), (w, h), angle, steel, 0.011)
-    horns(geo, [(0.02, 0, 0.165), (0.125, 0, 0.126), (0.238, 0, 0.190), (0.280, 0, 0.372)], 0.033, segments=9)
-    horns(geo, [(0.02, 0, 0.19), (0.090, 0, 0.226), (0.138, 0, 0.352)], 0.022, segments=5, n=5)
-    horns(geo, [(0.02, 0, 0.145), (0.090, 0, 0.072), (0.162, 0, 0.048)], 0.017, segments=4, n=5)
-    band(geo, 0.178, 0.078, 0.050, 0.046, srgb("#5b5442"))
-    eye(geo, 0.178, 0.027, 1.85, 1.3)
-    grip(geo, -0.18, 0.138, 0.026, 0.024, srgb("#17140f"), UMBRA, rows=10)
-    band(geo, -0.190, 0.032, 0.033, 0.031, srgb("#5b5442"))
-    horn(geo, [(0, 0, -0.195), (0.004, 0, -0.27), (-0.012, 0, -0.37)], 0.027, segments=5)
-    tassel(geo, (0.030, 0, -0.186), 0.18, UMBRA, 11, cord=0.05)
-    return 0.22, 1.56
+# --- Build ----------------------------------------------------------------------------
 
-
-# --- Phá Sơn, the mountain breaker ----------------------------------------------
-
-CRUSH = (
-    Steel(srgb("#55565c"), srgb("#8b8c93"), srgb("#a19e9a")),
-    Steel(srgb("#474345"), srgb("#837b78"), srgb("#b7a58b")),
-    Steel(srgb("#201c1e"), srgb("#4e4345"), srgb("#a58d84")),
-)
-UMBER, UMBER_LIGHT, RUSSET = srgb("#2a1612"), srgb("#9a5a3f"), srgb("#874535")
-
-
-def spine_rib(geo, points, width, half, color, studs):
-    """A heavy bar riveted along the back of a cleaver."""
-    side = ribbon(points, [width * 0.7, width, width, width * 0.8])
-    m = len(side) // 2
-    lines = [side[:m], side[m - 1:m + 1], side[m:], [side[-1], side[0]]]
-    plate(geo, [blunt(line, color, 0.011) for line in lines], half, lambda p: scale_color(color, 0.6))
-    for p in even(curve(points), studs * 2)[1::2]:
-        geo.add(place(sphere(1.0, 7, 4), (p.x, 0, p.y), scale=(width * 0.62, half + 0.010, width * 0.62)), BRONZE, "M_Steel")
-
-
-def crush_1(geo):
-    steel = CRUSH[0]
-
-    def half(x, z):
-        return 0.027 - 0.028 * max(0.0, x)
-
-    plate(geo, [
-        cut([(0.066, 0.175), (0.086, 0.32), (0.152, 0.47), (0.222, 0.64), (0.258, 0.86), (0.244, 1.075)], 0.056),
-        cut([(0.244, 1.075), (0.120, 1.112), (0.0, 1.158), (-0.115, 1.215)], 0.032),
-        blunt([(-0.115, 1.215), (-0.136, 1.0), (-0.130, 0.72), (-0.102, 0.42), (-0.066, 0.175)], steel.spine, 0.012),
-        blunt([(-0.066, 0.175), (0.066, 0.175)], steel.spine, 0.012),
-    ], half, steel_paint(steel, 0.18, 1.2, 7), grid=0.09, honed=True,
-        channels=[ribbon([(-0.008, 0.28), (-0.026, 0.48), (-0.040, 0.72), (-0.040, 1.0)], [0.014, 0.018, 0.018, 0.014])])
-    mark(geo, "mountain", (0.098, 0.85), (0.155, 0.17), half(0.09, 0.86), 0.026)
-    spine_rib(geo, [(-0.070, 0.20), (-0.102, 0.45), (-0.126, 0.75), (-0.122, 1.13)], 0.024, 0.040, steel.spine, 3)
-    plate(geo, both([
-        blunt([(0.0, 0.116), (0.092, 0.120)], BRONZE, 0.013),
-        blunt([(0.092, 0.120), (0.116, 0.151), (0.092, 0.184)], BRONZE, 0.013),
-        blunt([(0.092, 0.184), (0.0, 0.188)], BRONZE, 0.013),
-    ]), 0.048, gilded(0.15, 0.12))
-    grip(geo, -0.14, 0.120, 0.031, 0.026, UMBER, UMBER_LIGHT)
-    band(geo, -0.152, 0.038, 0.040, 0.036)
-    geo.add(place(sphere(0.038, 10, 6), (0, 0, -0.184), scale=(1, 0.9, 0.72)), lambda p: mix(BRONZE_DARK, BRONZE, 0.5 + p.x * 10), "M_Steel")
-    tassel(geo, (0, 0, -0.205), 0.13, RUSSET, 13)
-    return 0.20, 1.215
-
-
-def crush_2(geo):
-    steel = CRUSH[1]
-
-    def half(x, z):
-        return 0.031 - 0.030 * max(0.0, x)
-
-    # A mountain range cut through the head.
-    ridge = [(0.040, 0.892), (0.236, 0.892), (0.196, 0.972), (0.172, 0.940), (0.112, 1.066), (0.080, 0.984), (0.062, 1.006)]
-    plate(geo, [
-        cut([(0.070, 0.175), (0.092, 0.31)], 0.045),
-        cut([(0.092, 0.31), (0.172, 0.322)], 0.035),
-        cut([(0.172, 0.322), (0.180, 0.47), (0.250, 0.64), (0.298, 0.86), (0.306, 1.13)], 0.058),
-        cut([(0.306, 1.13), (0.180, 1.112), (0.060, 1.13), (-0.02, 1.17), (-0.100, 1.245)], 0.034),
-        blunt([(-0.100, 1.245), (-0.142, 1.07)], steel.spine, 0.012),
-        cut([(-0.142, 1.07), (-0.230, 1.045), (-0.345, 1.010)], 0.030),
-        cut([(-0.345, 1.010), (-0.232, 0.940), (-0.150, 0.85)], 0.030),
-        blunt([(-0.150, 0.85), (-0.132, 0.62), (-0.106, 0.40), (-0.070, 0.175)], steel.spine, 0.012),
-        blunt([(-0.070, 0.175), (0.070, 0.175)], steel.spine, 0.012),
-    ], half, steel_paint(steel, 0.18, 1.2, 8), grid=0.10, honed=True, holes=[ridge], trim=BRONZE,
-        channels=[ribbon([(-0.006, 0.27), (-0.024, 0.46), (-0.038, 0.70), (-0.040, 1.05)], [0.016, 0.022, 0.022, 0.016]),
-                  zigzag([(-0.072, 0.955), (-0.160, 0.975), (-0.265, 1.003)], [0.018, 0.015, 0.002])])
-    mark(geo, "mountain", (0.110, 0.725), (0.150, 0.155), half(0.1, 0.72), 0.025)
-    mark(geo, "gate", (0.074, 0.555), (0.088, 0.092), half(0.07, 0.5), 0.0165)
-    mark(geo, "rain", (0.052, 0.420), (0.074, 0.098), half(0.05, 0.42), 0.014)
-    spine_rib(geo, [(-0.074, 0.20), (-0.104, 0.42), (-0.126, 0.62), (-0.144, 0.83)], 0.026, 0.046, steel.spine, 2)
-    for z, x in ((0.38, -0.140), (0.54, -0.158), (0.70, -0.172)):
-        bronze_ring(geo, (x, 0, z), 0.045, 0.0095)
-    plate(geo, both([
-        blunt([(0.0, 0.096), (0.096, 0.096), (0.164, 0.128)], BRONZE, 0.015),
-        blunt([(0.164, 0.128), (0.200, 0.222)], BRONZE, 0.015),
-        blunt([(0.200, 0.222), (0.130, 0.192), (0.088, 0.218)], BRONZE, 0.015),
-        blunt([(0.088, 0.218), (0.0, 0.202)], BRONZE, 0.015),
-    ]), 0.054, gilded(0.14, 0.2))
-    eye(geo, 0.150, 0.034, 2.1)
-    grip(geo, -0.145, 0.10, 0.033, 0.028, UMBER, srgb("#b57048"))
-    band(geo, -0.158, 0.042, 0.044, 0.039)
-    geo.add(loft([ring((0, 0, z), r, r * 0.85, n=6) for r, z in ((0.036, -0.172), (0.051, -0.198), (0.038, -0.232), (0.012, -0.248))]),
-            lambda p: mix(BRONZE_DARK, BRONZE, 0.5 + p.x * 9), "M_Steel")
-    tassel(geo, (0, 0, -0.24), 0.15, UMBER_LIGHT, 14)
-    return 0.20, 1.245
-
-
-def crush_3(geo):
-    steel = CRUSH[2]
-    chipped = [
-        cut([(0.076, 0.175), (0.100, 0.29)], 0.045),
-        cut([(0.100, 0.29), (0.204, 0.278)], 0.035),
-        cut([(0.204, 0.278), (0.186, 0.40)], 0.035),
-        cut([(0.186, 0.40), (0.272, 0.428)], 0.035),
-        cut([(0.272, 0.428), (0.272, 0.60), (0.324, 0.76)], 0.058),
-        cut([(0.324, 0.76), (0.286, 0.805)], 0.045),
-        cut([(0.286, 0.805), (0.342, 0.92), (0.366, 1.135)], 0.058),
-    ]
-    ridge = [(0.366, 1.135), (0.238, 1.065), (0.152, 1.222), (0.074, 1.105), (-0.066, 1.29)]
-    peaks = [cut([a, b], 0.042) for a, b in zip(ridge, ridge[1:])]
-    fangs = [
-        blunt([(-0.066, 1.29), (-0.110, 1.10)], steel.spine, 0.014),
-        cut([(-0.110, 1.10), (-0.286, 1.170)], 0.032),
-        cut([(-0.286, 1.170), (-0.200, 1.02), (-0.138, 0.90)], 0.032),
-        cut([(-0.138, 0.90), (-0.336, 0.925)], 0.032),
-        cut([(-0.336, 0.925), (-0.222, 0.79), (-0.138, 0.68)], 0.032),
-        cut([(-0.138, 0.68), (-0.294, 0.668)], 0.032),
-        cut([(-0.294, 0.668), (-0.196, 0.55), (-0.122, 0.45)], 0.032),
-        blunt([(-0.122, 0.45), (-0.078, 0.175)], steel.spine, 0.014),
-        blunt([(-0.078, 0.175), (0.076, 0.175)], steel.spine, 0.014),
-    ]
-    plate(geo, chipped + peaks + fangs, lambda x, z: 0.037 - 0.036 * max(0.0, x), steel_paint(steel, 0.18, 1.25, 9), grid=0.11, honed=True, channels=[
-        zigzag([(0.0, 0.25), (-0.026, 0.42), (0.030, 0.55), (-0.018, 0.72), (0.052, 0.86), (0.020, 1.00), (-0.034, 1.19)], [0.018, 0.029, 0.034, 0.036, 0.034, 0.028, 0.002]),
-        zigzag([(0.086, 0.565), (0.142, 0.600), (0.190, 0.690), (0.246, 0.725)], [0.020, 0.018, 0.014, 0.001]),
-        zigzag([(0.110, 0.875), (0.168, 0.900), (0.210, 0.985), (0.290, 1.042)], [0.022, 0.020, 0.016, 0.001]),
-        zigzag([(-0.074, 0.755), (-0.124, 0.800), (-0.176, 0.812), (-0.262, 0.875)], [0.018, 0.016, 0.013, 0.001]),
-        zigzag([(-0.032, 0.985), (-0.090, 1.000), (-0.144, 1.042), (-0.222, 1.110)], [0.016, 0.016, 0.013, 0.001]),
-    ])
-    for x, z, w, h, angle in ((-0.400, 1.100, 0.105, 0.145, 40), (-0.460, 0.835, 0.125, 0.165, 25), (-0.375, 0.580, 0.095, 0.125, 15), (-0.215, 1.330, 0.080, 0.115, 50)):
-        shard(geo, (x, z), (w, h), angle, steel, 0.021)
-    horns(geo, [(0.03, 0, 0.145), (0.155, 0, 0.090), (0.276, 0, 0.132), (0.312, 0, 0.290)], 0.050, segments=9, n=7)
-    horns(geo, [(0.05, -0.02, 0.125), (0.122, -0.03, 0.040), (0.180, -0.02, 0.008)], 0.025, segments=4, n=5)
-    band(geo, 0.145, 0.098, 0.082, 0.066, srgb("#5f4840"))
-    eye(geo, 0.145, 0.036, 2.3, 1.25)
-    grip(geo, -0.15, 0.095, 0.035, 0.030, srgb("#160f0d"), RUSSET)
-    band(geo, -0.162, 0.046, 0.048, 0.043, srgb("#5f4840"))
-    horn(geo, [(0, 0, -0.165), (0.006, 0, -0.23), (0.044, 0, -0.285)], 0.038, segments=5, n=7)
-    tassel(geo, (-0.036, 0, -0.178), 0.18, RUSSET, 15, cord=0.055)
-    return 0.20, 1.29
-
-
-BLADES = {
-    "blade_slash_1": slash_1, "blade_slash_2": slash_2, "blade_slash_3": slash_3,
-    "blade_pierce_1": pierce_1, "blade_pierce_2": pierce_2, "blade_pierce_3": pierce_3,
-    "blade_crush_1": crush_1, "blade_crush_2": crush_2, "blade_crush_3": crush_3,
+# The window each picture shows, and where the edge begins and ends.
+FORMS = {
+    "slash_1": (slash_1, (-0.125, -0.250, 0.190, 1.175), 0.19, 1.150),
+    "slash_2": (slash_2, (-0.345, -0.250, 0.255, 1.225), 0.20, 1.205),
+    "slash_3": (slash_3, (-0.535, -0.250, 0.290, 1.230), 0.20, 1.210),
+    "pierce_1": (pierce_1, (-0.115, -0.225, 0.115, 1.520), 0.32, 1.500),
+    "pierce_2": (pierce_2, (-0.190, -0.225, 0.190, 1.550), 0.22, 1.530),
+    "pierce_3": (pierce_3, (-0.150, -0.225, 0.150, 1.580), 0.22, 1.560),
+    "crush_1": (crush_1, (-0.155, -0.230, 0.155, 1.235), 0.20, 1.215),
+    "crush_2": (crush_2, (-0.185, -0.230, 0.185, 1.265), 0.20, 1.245),
+    "crush_3": (crush_3, (-0.240, -0.230, 0.240, 1.310), 0.20, 1.290),
 }
+
+
+# What the game multiplies in light, one shape for each family: its outline and the width of its bright border.
+GHOSTS = (
+    ([cut(line((0.020, 0.080), (0.078, 0.280), (0.140, 0.500), (0.172, 0.700), (0.152, 0.900), (0.070, 1.070), (-0.095, 1.190))),
+      cut(line((-0.095, 1.190), (0.000, 1.030), (0.050, 0.860), (0.060, 0.700), (0.034, 0.500), (-0.010, 0.280), (0.020, 0.080)))], 0.032),
+    (both(straight(0.054, 0.150, 1.340, 0.0, 1.520)), 0.027),
+    (polygon([(-0.050, 0.130), (0.050, 0.130), (0.118, 0.210), (0.140, 1.090), (0.094, 1.145), (0.062, 1.110), (0.006, 1.230), (-0.050, 1.122), (-0.084, 1.158), (-0.140, 1.066), (-0.118, 0.210)], 0.02), 0.040),
+)
+
+
+def forge(names):
+    """Cuts and paints some of them."""
+    blades = []
+    for name in names:
+        form, box, base, tip = FORMS[name]
+        blade = Blade(name, box, base, tip)
+        form(blade)
+        blades.append(blade)
+    return blades
 
 
 def build(out_dir):
-    objects = []
-    for name, forge in BLADES.items():
-        geo = Geo()
-        base, tip = forge(geo)
-        obj = geo.build(name)
-        scene.bake_ao([obj], distance=0.12, strength=0.6, rays=48)
-        obj["base"] = base
-        obj["tip"] = tip
-        objects.append(obj)
-    scene.export_glb(os.path.join(out_dir, "blades.glb"), objects)
+    blades = forge(FORMS)
+    face = seal("seal")
+    canvases = [face, *(c for b in blades for c in b.canvases)]
+    places = pack(canvases, SIZE)
+    save_picture(canvases, places, SIZE, os.path.join(out_dir, "blades.webp"))
+    objects = [assemble(b, places, SIZE) for b in blades]
+    for obj in objects:
+        scene.bake_ao([obj], distance=0.12, strength=0.7, rays=48, skip=())
+    scene.export_glb(os.path.join(out_dir, "blades.glb"), [*objects, *(build_light(b) for b in blades), build_ghosts(GHOSTS), build_seal(face, places, SIZE)])

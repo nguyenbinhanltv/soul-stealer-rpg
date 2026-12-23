@@ -4,6 +4,14 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-24: Kiếm Linh, flying weapons with a spirit
+
+- Nine new weapons in the manner of wuxia and xianxia, in place of nine flat plates with neon signs: *Nguyệt Đao* (moon sabre), *Kinh Lôi* (thunder sword, a thunder spear until now) and *Phá Sơn* (mountain breaker), each in three forms. Their ornament comes from the bronze drums of Đông Sơn.
+- They live: up to nine parts float beside the steel, spread when he takes aim, close up and whirl in flight, and fly apart when two blades become one. Ribbons of silk hang from the pommels, and a flame burns along the outline.
+- A drum of light stands behind the fan and flares when blades leave or come home. A thrust takes swords of light with it, a swing leaves its likeness in the air, a giant falls with a heavy blade, and the face of the drum is stamped into the ground.
+- Damage, speed, reach and timing are untouched, so are all tests of the rules. New icons on the HUD.
+- Design and limits in [flying-blades-plan.md](flying-blades-plan.md), code in *Flying weapons* in [ARCHITECTURE.md](ARCHITECTURE.md), models in `scripts/blender/models/blades.py`, tests in `tests/weapons.test.ts`.
+
 ### 2026-12-24: a new ronin
 
 - The ronin has a new body, made in AAA Studio's Character workshop: straw hat, short jacket, wide striped trousers, wrapped arms, a painted scarf with torn ends. Hair, hems, sash and tassels swing by themselves.

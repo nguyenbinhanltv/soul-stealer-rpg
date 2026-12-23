@@ -44,6 +44,8 @@ export function weld(parts: readonly Part[], rims: Rims, skeleton?: Skeleton): W
   const picture = parts.find(({ material }) => material.map)?.material.map ?? null;
   const uv = new Float32Array(picture ? count * 2 : 0);
   const surface = new Uint8Array(count * 4);
+  const floating = parts.some(({ geometry }) => geometry.attributes._piece);
+  const piece = new Float32Array(floating ? count : 0);
   const skinIndex = new Uint16Array(skeleton ? count * JOINTS : 0);
   const skinWeight = new Float32Array(skeleton ? count * JOINTS : 0);
   const index: number[] = [];
@@ -54,7 +56,7 @@ export function weld(parts: readonly Part[], rims: Rims, skeleton?: Skeleton): W
   let start = 0;
   for (const part of parts) {
     const { geometry, material } = part;
-    const { position: from, normal: facing, color: paint, uv: spots, skinIndex: joints, skinWeight: weights } = geometry.attributes;
+    const { position: from, normal: facing, color: paint, uv: spots, _piece: pieces, skinIndex: joints, skinWeight: weights } = geometry.attributes;
     if (material.map && material.map !== picture) throw new Error(`"${part.name}" is painted with a picture of its own`);
     const skinned = part instanceof SkinnedMesh;
     const carrier = skeleton && !skinned ? carrierOf(part, skeleton, place) : 0;
@@ -71,6 +73,7 @@ export function weld(parts: readonly Part[], rims: Rims, skeleton?: Skeleton): W
       if (!glows) color.set(paint ? [paint.getX(i) * r, paint.getY(i) * g, paint.getZ(i) * b] : [r, g, b], to * 3);
       if (picture && spots) uv.set([spots.getX(i), spots.getY(i)], to * 2);
       surface.set(kind, to * 4);
+      if (pieces) piece[to] = pieces.getX(i);
       for (let k = 0; skeleton && k < JOINTS; k++) {
         skinIndex[to * JOINTS + k] = skinned ? joints.getComponent(i, k) : k === 0 ? carrier : 0;
         skinWeight[to * JOINTS + k] = skinned ? weights.getComponent(i, k) : k === 0 ? 1 : 0;
@@ -87,6 +90,8 @@ export function weld(parts: readonly Part[], rims: Rims, skeleton?: Skeleton): W
   welded.setAttribute('color', new BufferAttribute(color, 3));
   if (picture) welded.setAttribute('uv', new BufferAttribute(uv, 2));
   welded.setAttribute('surface', new BufferAttribute(surface, 4, true));
+  // Which floating part of the model a vertex belongs to, see living.ts.
+  if (floating) welded.setAttribute('piece', new BufferAttribute(piece, 1));
   if (skeleton) {
     welded.setAttribute('skinIndex', new BufferAttribute(skinIndex, JOINTS));
     welded.setAttribute('skinWeight', new BufferAttribute(skinWeight, JOINTS));

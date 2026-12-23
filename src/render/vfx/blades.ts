@@ -3,10 +3,9 @@ import { Vector3 } from 'three';
 import { TIER_SCALE } from '../../game/config';
 import type { BladeArchetype, BladePhase, BladeState, BladeTier } from '../../game/types';
 import type { AssetLibrary } from '../contracts';
+import { formOf } from '../palette';
 
 const ARCHETYPES: readonly BladeArchetype[] = ['slash', 'pierce', 'crush'];
-/** Which of the three models a tier wears, as in actors/bladeView.ts. */
-const formOf = (tier: BladeTier) => (tier <= 2 ? 0 : tier <= 4 ? 1 : 2);
 
 /** Distances from the grip to both ends of the cutting edge, before the tier's scale. */
 interface Edge {
@@ -19,6 +18,8 @@ export interface BladePose {
   archetype: BladeArchetype;
   tier: BladeTier;
   phase: BladePhase;
+  /** Seconds it has been in this phase. */
+  time: number;
   readonly grip: Vector3;
   readonly direction: Vector3;
   /** Ends of the cutting edge, and the point halfway. */
@@ -42,7 +43,7 @@ export class BladePoses {
     }
     // One spare: during a merge the consumed blade and its replacement overlap for a moment.
     this.list = Array.from({ length: most + 2 }, () => ({
-      id: 0, archetype: 'slash' as const, tier: 1 as const, phase: 'orbit' as const,
+      id: 0, archetype: 'slash' as const, tier: 1 as const, phase: 'orbit' as const, time: 0,
       grip: new Vector3(), direction: new Vector3(0, 1, 0), base: new Vector3(), tip: new Vector3(), middle: new Vector3(), present: false,
     }));
   }
@@ -77,6 +78,7 @@ export class BladePoses {
     pose.archetype = blade.archetype;
     pose.tier = blade.tier;
     pose.phase = blade.phase;
+    pose.time = blade.phaseTime;
     pose.present = true;
     pose.grip.set(blade.px + (blade.x - blade.px) * alpha, blade.py + (blade.y - blade.py) * alpha, blade.pz + (blade.z - blade.pz) * alpha);
     pose.direction.set(blade.pdx + (blade.dx - blade.pdx) * alpha, blade.pdy + (blade.dy - blade.pdy) * alpha, blade.pdz + (blade.dz - blade.pdz) * alpha).normalize();

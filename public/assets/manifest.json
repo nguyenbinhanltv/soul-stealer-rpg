@@ -4,27 +4,29 @@
   "assets": {
     "blades": {
       "file": "blades.glb",
-      "bytes": 626308,
-      "sha256": "146f7b070764f89de7d6a679e5717d4e6465a95852a60a3a2db811b39dcfc825",
-      "triangles": 13999,
-      "vertices": 16389,
-      "drawCalls": 27,
+      "bytes": 1169996,
+      "sha256": "0cfc12b823454d8be6a6e0f3b2826c4846fc3683ff6369aaebf502be155a0982",
+      "triangles": 15500,
+      "vertices": 17089,
+      "drawCalls": 45,
       "bounds": {
         "min": [
-          -0.507,
-          -0.453,
-          -0.079
+          -1,
+          -1,
+          -0.217
         ],
         "max": [
-          0.366,
-          1.56,
-          0.079
+          1,
+          1.635,
+          0.267
         ]
       },
       "materials": [
+        "M_Bronze",
         "M_Cloth",
-        "M_Glow",
-        "M_Steel"
+        "M_Iron",
+        "M_Jade",
+        "M_Silver"
       ],
       "nodes": [
         "blade_crush_1",
@@ -35,7 +37,18 @@
         "blade_pierce_3",
         "blade_slash_1",
         "blade_slash_2",
-        "blade_slash_3"
+        "blade_slash_3",
+        "ghosts",
+        "light_crush_1",
+        "light_crush_2",
+        "light_crush_3",
+        "light_pierce_1",
+        "light_pierce_2",
+        "light_pierce_3",
+        "light_slash_1",
+        "light_slash_2",
+        "light_slash_3",
+        "seal"
       ],
       "bones": [],
       "clips": {}

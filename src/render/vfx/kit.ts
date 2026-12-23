@@ -9,7 +9,9 @@ import { Clock } from './clock';
 import { Debris } from './debris';
 import { Glints } from './glints';
 import { Marks } from './marks';
+import { Phantoms } from './phantoms';
 import { Ribbons } from './ribbons';
+import { Seals } from './seals';
 import { Shards } from './shards';
 import { Sparks } from './sparks';
 import { Walls } from './walls';
@@ -23,6 +25,8 @@ export interface Kit {
   readonly walls: Walls;
   readonly marks: Marks;
   readonly glints: Glints;
+  readonly seals: Seals;
+  readonly phantoms: Phantoms;
   readonly ribbons: Ribbons;
   readonly sparks: Sparks;
   readonly shards: Shards;
@@ -52,6 +56,8 @@ export function createKit(ctx: RenderContext): Kit {
     walls: new Walls(ctx, uniforms),
     marks: new Marks(ctx, uniforms),
     glints: new Glints(ctx, uniforms),
+    seals: new Seals(ctx, uniforms),
+    phantoms: new Phantoms(ctx, uniforms),
     ribbons: new Ribbons(ctx, uniforms),
     sparks: new Sparks(ctx, uniforms),
     shards: new Shards(ctx, uniforms),
@@ -95,8 +101,8 @@ export function createOpening(kit: Kit): SceneSystem {
 
 /** Runs after every other effect: hands what they wrote to the graphics card. */
 export function createClosing(kit: Kit): SceneSystem {
-  const { clock, arcs, walls, marks, glints, ribbons, sparks, shards, debris } = kit;
-  const pools = [arcs, walls, marks, glints];
+  const { clock, arcs, walls, marks, glints, seals, phantoms, ribbons, sparks, shards, debris } = kit;
+  const pools = [arcs, walls, marks, glints, seals, phantoms];
   const streams = [ribbons, sparks, shards, debris];
   return {
     name: 'vfx.close',

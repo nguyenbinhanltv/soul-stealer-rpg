@@ -1,30 +1,30 @@
-/** Ink silhouettes of the three blade archetypes, tip up, after the models in blades.glb. */
+/** Ink silhouettes of the three blade archetypes, tip up, after the first forms in blades.glb. */
 import type { BladeArchetype } from '../../game/types';
 
 /** Closed outlines, so a blade can be solid in the fan and hollow while it is away. */
 const OUTLINES: Record<BladeArchetype, string> = {
-  // Moon sabre: a crescent on a slim grip with a ring pommel.
+  // Moon sabre: a crescent, the pale rim of the dark moon behind it, and a ring pommel.
   slash:
-    'M6 3C25 10 36 37 19.500 60.500L23 61.800V64.200H17.700L17.400 77.400A4.200 4.200 0 1 1 14.600 77.400L14.300 64.200H9V61.800L13.300 60.500C19.500 42 18 19 6 3ZM16 79.400A2.100 2.100 0 1 0 16 83.600A2.100 2.100 0 1 0 16 79.400Z',
-  // Thunder spear: a long needle rising from a winged guard.
+    'M11.5 56.9C11.7 55.7 12.1 52.7 12.8 49.6C13.5 46.5 15 42.1 15.8 38.4C16.6 34.7 17.3 30.6 17.4 27.2C17.6 23.8 17.5 21.2 16.9 18.2C16.3 15.2 15.2 11.9 13.8 9.2C12.4 6.5 9.3 3.2 8.4 2C10.1 2.9 15.9 5.1 18.4 7.6C20.9 10.1 22.5 13.9 23.6 17.1C24.6 20.4 24.8 23.7 24.7 27.2C24.5 30.7 23.6 34.7 22.5 38.4C21.5 42.1 19.7 46.5 18.5 49.6C17.4 52.7 16 55.7 15.5 56.9ZM9.3 47.9C9.6 46.5 10.6 42 11.1 39.5C11.5 37 11.9 34.9 12.1 32.8C12.4 30.7 12.6 28.8 12.5 26.6C12.5 24.5 12.3 22.2 11.7 19.9C11.1 17.7 10.2 15.3 9 13.2C7.8 11.1 5.4 8.1 4.7 7C5.7 7.8 9.1 9.7 10.8 11.8C12.4 13.9 13.8 16.9 14.6 19.4C15.4 21.8 15.5 24.4 15.7 26.6C15.8 28.9 15.9 30.6 15.5 32.8C15.2 35 14.8 37.6 13.8 40.1C12.7 42.6 10 46.6 9.3 47.9ZM5.3 54.5C6 54.9 8.1 56.1 9.4 56.5C10.8 57 12.1 57.1 13.5 57.1C14.9 57.1 16.2 57 17.7 56.5C19.2 56.1 21.6 54.9 22.3 54.5C21.7 55.2 19.9 57.6 18.4 58.6C16.9 59.5 15.1 60.1 13.5 60.1C11.9 60.1 10.4 59.5 9 58.6C7.7 57.6 6 55.2 5.3 54.5ZM11.7 59.7L15.3 59.7L14.9 74.7L12.1 74.7ZM9.9 77.9a3.6 3.6 0 1 1 7.2 0a3.6 3.6 0 1 1 -7.2 0ZM11.8 77.9a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0Z',
+  // Thunder sword: straight and slender, with a cloud on either side of its root.
   pierce:
-    'M16 1L19.400 27V51L17.800 57.500L21 58L28.500 50.500L26.500 57L30 56.500L24 63L17.800 66V80L19.300 82L16 87L12.700 82L14.200 80V66L8 63L2 56.500L5.500 57L3.500 50.500L11 58L14.200 57.500L12.600 51V27Z',
-  // Mountain breaker: a cleaver that flares from a narrow root to a slanted end.
+    'M16 1L19.3 9L19.4 62.6L12.6 62.6L12.7 9ZM16 67.4C15.3 67.3 13.3 67.2 12 66.9C10.7 66.6 9.2 66 8.2 65.4C7.2 64.7 6.2 63.8 6.1 63C6 62.3 6.9 61.1 7.6 60.9C8.2 60.6 9.7 61.1 10.1 61.4C10.5 61.8 9.6 62.7 9.9 62.9C10.3 63.2 11.5 63.3 12 63.1C12.6 62.9 12.4 62.2 13.1 61.8C13.8 61.5 15.5 61.2 16 61.1C16.5 61.2 18.2 61.5 18.9 61.8C19.6 62.2 19.4 62.9 20 63.1C20.5 63.3 21.7 63.2 22.1 62.9C22.4 62.7 21.5 61.8 21.9 61.4C22.3 61.1 23.8 60.6 24.4 60.9C25.1 61.1 26 62.3 25.9 63C25.8 63.8 24.8 64.7 23.8 65.4C22.8 66 21.3 66.6 20 66.9C18.7 67.2 16.7 67.3 16 67.4ZM14.3 66.8L17.7 66.8L17.3 82.3L14.7 82.3ZM13.5 84.2a2.5 2.5 0 1 1 5 0a2.5 2.5 0 1 1 -5 0Z',
+  // Mountain breaker: a slab of iron, the piece that broke off it, and the shell of a turtle for a guard.
   crush:
-    'M4 3.500L28.500 13C31.500 29 29 38 24 45C21.800 49 21.300 54 21.300 59H26L24 64.500H18.300V78.500L20 81L16 86L12 81L13.700 78.500V64.500H8L6 59H10.300C9 40 5.500 22 4 3.500Z',
+    'M5.2 23.1L11.5 19.4L15 21.2L19.4 17L22.7 18.8L27 16.2L25.1 58.8L6.9 58.8ZM4.7 10.7L8.9 5.5L11.7 7.3L16.5 2L21.3 8L23.9 6.2L27.5 9.3L27 13.9L22.7 16.6L19.4 14.7L15 19L11.5 17.1L5.2 20.9ZM16 66.3C14.9 66.2 11.2 66.1 9.1 65.4C7 64.8 4.4 63.5 3.4 62.5C2.4 61.5 2.6 60.3 3.1 59.4C3.6 58.5 4.4 57.6 6.5 57.2C8.7 56.7 14.4 56.7 16 56.6C17.6 56.7 23.3 56.7 25.5 57.2C27.6 57.6 28.4 58.5 28.9 59.4C29.4 60.3 29.6 61.5 28.6 62.5C27.6 63.5 25 64.8 22.9 65.4C20.8 66.1 17.1 66.2 16 66.3ZM13.9 65.6L18.1 65.6L17.7 79.1L14.3 79.1ZM13 81.2a3 3 0 1 1 6 0a3 3 0 1 1 -6 0Z',
 };
 
 /** Lines drawn over the silhouette: they turn a flat shape into steel. */
 const DETAILS: Record<BladeArchetype, string> = {
-  slash: 'M13.800 13.500C23 26 25.600 42 18.300 56.500',
-  pierce: 'M16 12V52',
-  crush: 'M9.500 12C11 28 13.500 41 14 54M17.500 20V31M24.500 20V31M21 17V31M17.500 31H24.500',
+  slash: 'M17.7 44h.1M20 37.3h.1M21.3 30.6h.1M21.3 23.8h.1M19.8 17.1h.1M10.1 58L17.7 58',
+  pierce: 'M16 56L17.1 48.9L15.3 41.9L16.8 34.8L14.9 27.8L16.9 21.7L16 15.1M17.1 48.9h.1M15.3 41.9h.1M16.8 34.8h.1M14.9 27.8h.1M16.9 21.7h.1',
+  crush: 'M18.6 18.2L16.3 25.2L18.2 29.4L14.8 34.2L16.9 39.8M17.9 28.9L21.3 32M15 33.8L11.2 30.8M6.4 53.2H25.6M6.4 49.2H25.6M6.4 45.4H25.6M16 63.9L19.4 62.6L19.4 60.2L16 59L12.6 60.2L12.6 62.6L16 63.9',
 };
 
 export function BladeGlyph({ archetype }: { archetype: BladeArchetype }) {
   return (
     <svg className="glyph" viewBox="0 0 32 88" aria-hidden="true">
-      <path className="glyph__body" fillRule="evenodd" d={OUTLINES[archetype]} />
+      <path className="glyph__body" d={OUTLINES[archetype]} />
       <path className="glyph__detail" d={DETAILS[archetype]} />
     </svg>
   );

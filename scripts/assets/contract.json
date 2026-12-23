@@ -19,14 +19,18 @@
     }
   },
   "blades": {
-    "maxTriangles": 16000,
-    "maxDrawCalls": 27,
+    "maxTriangles": 18000,
+    "maxDrawCalls": 50,
     "nodes": [
       "blade_slash_1", "blade_slash_2", "blade_slash_3",
       "blade_pierce_1", "blade_pierce_2", "blade_pierce_3",
-      "blade_crush_1", "blade_crush_2", "blade_crush_3"
+      "blade_crush_1", "blade_crush_2", "blade_crush_3",
+      "light_slash_1", "light_slash_2", "light_slash_3",
+      "light_pierce_1", "light_pierce_2", "light_pierce_3",
+      "light_crush_1", "light_crush_2", "light_crush_3",
+      "ghosts", "seal"
     ],
-    "extras": { "prefix": "blade_", "keys": ["base", "tip"] }
+    "extras": { "prefix": "blade_", "keys": ["base", "tip", "pieces", "silks"] }
   },
   "husk": {
     "maxTriangles": 5000,

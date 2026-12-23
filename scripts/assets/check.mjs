@@ -47,8 +47,11 @@ for (const name of names) {
   }
   if (want.extras) {
     const doc = await io.read(join(ASSET_DIR, file));
-    for (const node of doc.getRoot().listNodes().filter((n) => want.nodes.includes(n.getName()))) {
-      const lost = want.extras.keys.filter((k) => typeof node.getExtras()[k] !== 'number');
+    const { keys, prefix } = want.extras;
+    // A number, or a list of them.
+    const numeric = (value) => value !== undefined && [value].flat().every(Number.isFinite);
+    for (const node of doc.getRoot().listNodes().filter((n) => n.getName().startsWith(prefix))) {
+      const lost = keys.filter((k) => !numeric(node.getExtras()[k]));
       if (lost.length) issues.push(`${node.getName()} has no numeric extras: ${lost.join(', ')}`);
     }
   }
