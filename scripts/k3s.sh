@@ -10,7 +10,7 @@
 #   scripts/k3s.sh status      what is running
 #   scripts/k3s.sh check       check the running version, inside the cluster and on the domain
 #
-# Every command names the context "k3s", whichever one is selected in the kubeconfig.
+# Commands use the context "k3s", or the only one there is, never just the selected one.
 # KUBE_CONTEXT names another context, and KUBECONFIG another file than ~/.kube/config.
 set -euo pipefail
 
@@ -35,12 +35,19 @@ cleanup() {
 trap cleanup EXIT
 
 command -v kubectl >/dev/null || die 'kubectl is not installed'
+case "$CONFIG" in *:*) die "KUBECONFIG lists several files. Set it to the one to use, for example KUBECONFIG=${CONFIG%%:*}" ;; esac
 
 cluster() { kubectl --kubeconfig "$CONFIG" --context "$CONTEXT" "$@"; }
 kube() { cluster --request-timeout=20s "$@"; }
 need_access() {
-  kubectl --kubeconfig "$CONFIG" config get-contexts "$CONTEXT" >/dev/null 2>&1 ||
-    die "$CONFIG has no context named $CONTEXT. Run: bash scripts/k3s.sh kubeconfig <file>"
+  local names
+  names="$(kubectl --kubeconfig "$CONFIG" config get-contexts -o name 2>/dev/null || true)"
+  if printf '%s\n' "$names" | grep -Fxq -- "$CONTEXT"; then return 0; fi
+  [ -n "$names" ] || die "$CONFIG holds no cluster. Run: bash scripts/k3s.sh kubeconfig <file>"
+  if [ -n "${KUBE_CONTEXT:-}" ] || [ "$(printf '%s\n' "$names" | wc -l)" -gt 1 ]; then
+    die "$CONFIG has no context named $CONTEXT. Set KUBE_CONTEXT to one of: $(printf '%s' "$names" | tr '\n' ' ')"
+  fi
+  CONTEXT="$names"
 }
 
 # --- Cluster access ---------------------------------------------------------------
@@ -164,15 +171,18 @@ image_exists() {
   esac
 }
 
+# Changes only when the deployment itself does, not when the same version is applied again.
+revision() { kube -n "$NAMESPACE" get deployment "$APP" -o 'jsonpath={.metadata.annotations.deployment\.kubernetes\.io/revision}' 2>/dev/null || true; }
+
 wait_ready() { cluster -n "$NAMESPACE" rollout status "deployment/$APP" --timeout=180s; }
 
 deploy() {
-  local commit had_previous=no
+  local commit before
   commit="$(git -C "$ROOT" rev-parse --verify "${1:-HEAD}^{commit}")" || die "unknown commit ${1:-HEAD}"
   need_access
   check_access
   image_exists "$commit"
-  if kube -n "$NAMESPACE" get deployment "$APP" >/dev/null 2>&1; then had_previous=yes; fi
+  before="$(revision)"
   kube apply -f "$ROOT/deploy/k3s/namespace.yaml"
   TEMP="$(mktemp -d)"
   sed "s/IMAGE_TAG/$commit/" "$ROOT/deploy/k3s/app.yaml" >"$TEMP/app.yaml"
@@ -186,7 +196,10 @@ deploy() {
   fi
   kube -n "$NAMESPACE" get pods -l "app=$APP" >&2 || true
   kube -n "$NAMESPACE" get events --sort-by=.lastTimestamp 2>/dev/null | tail -8 >&2 || true
-  if [ "$had_previous" = yes ]; then
+  if [ -n "$before" ] && [ "$(revision)" = "$before" ]; then
+    die "version ${commit:0:12} was already deployed and nothing was changed, but it failed its check"
+  fi
+  if [ -n "$before" ]; then
     say 'The new version failed its check. Returning to the previous one.' >&2
     kube -n "$NAMESPACE" rollout undo "deployment/$APP"
     wait_ready

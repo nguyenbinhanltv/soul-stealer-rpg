@@ -49,7 +49,7 @@ try {
   for (const { file, bytes, sha256 } of models) {
     const { headers, body } = await get(`/assets/${file}?v=${sha256.slice(0, 12)}`, 'model/gltf-binary');
     expect(body.length === bytes, `${file}: ${body.length} bytes, expected ${bytes}`);
-    expect(preview || /immutable/.test(headers.get('cache-control') ?? ''), `${file}: not cached for good`);
+    expect(preview || (/\bno-cache\b/.test(headers.get('cache-control') ?? '') && headers.has('etag')), `${file}: must be revalidated, and have an ETag for it`);
   }
 
   if (!preview) {
