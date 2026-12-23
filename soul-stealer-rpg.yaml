@@ -1,0 +1,96 @@
+# scripts/k3s.sh writes this file to the branch `deploy`, with a commit id in place of a311d436f29b735965a09a428eed15df99e03f73.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: soul-stealer-rpg
+  namespace: indie-game-libraries
+  labels: { app: soul-stealer-rpg }
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  progressDeadlineSeconds: 150
+  selector:
+    matchLabels: { app: soul-stealer-rpg }
+  strategy:
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: { app: soul-stealer-rpg }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: web
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:a311d436f29b735965a09a428eed15df99e03f73
+          ports:
+            - { name: http, containerPort: 8080 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 10m, memory: 24Mi }
+            limits: { memory: 96Mi }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          lifecycle:
+            # Lets the ingress stop sending requests before nginx goes away.
+            preStop:
+              exec: { command: [sleep, "5"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: soul-stealer-rpg
+  namespace: indie-game-libraries
+  labels: { app: soul-stealer-rpg }
+spec:
+  selector: { app: soul-stealer-rpg }
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+# cert-manager fetches the certificate and renews it.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: soul-stealer-rpg
+  namespace: indie-game-libraries
+  labels: { app: soul-stealer-rpg }
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    # A page and its scripts must come from the same version while an update rolls out.
+    nginx.ingress.kubernetes.io/affinity: cookie
+    nginx.ingress.kubernetes.io/session-cookie-name: hon-kiem-pod
+    nginx.ingress.kubernetes.io/session-cookie-samesite: Lax
+    nginx.ingress.kubernetes.io/session-cookie-secure: "true"
+    nginx.ingress.kubernetes.io/session-cookie-change-on-failure: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [soul-stealer.alandev.io.vn]
+      secretName: soul-stealer-rpg-tls
+  rules:
+    - host: soul-stealer.alandev.io.vn
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: soul-stealer-rpg
+                port: { name: http }
