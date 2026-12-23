@@ -46,8 +46,9 @@ const RISE_STAGGER = 0.14;
 
 const WAVE_POINTS = 25;
 const ZONE_HEAL = 0.4;
-/** The fallen warden gets this long to himself before the zone is announced as conquered. */
+/** The fallen warden gets this long to himself before the zone is announced as conquered, and his season goes soon after. */
 const TRIUMPH_DELAY = 2.2;
+const SEASON_DELAY = 3.1;
 
 const at = (zone: number, plan: WavePlan, kind: keyof WavePlan) =>
   Math.round(plan[kind] + GROWTH[kind] * Math.min(MAX_GROWTH, zone - 1));
@@ -93,10 +94,10 @@ function sizesOf(total: number): number[] {
 
 export const nextBiome = (biome: BiomeId): BiomeId => BIOME_ORDER[(BIOME_ORDER.indexOf(biome) + 1) % BIOME_ORDER.length];
 
-export function changeBiome(w: World, biome: BiomeId): void {
+export function changeBiome(w: World, biome: BiomeId, { x, z }: { x: number; z: number } = w.state.player, passage = false): void {
   if (w.state.biome === biome) return;
   w.state.biome = biome;
-  emit(w, { type: 'biome', biome });
+  emit(w, { type: 'biome', biome, x, z, passage });
 }
 
 // --- Starting ---------------------------------------------------------------------
@@ -218,7 +219,8 @@ function clearWave(w: World): void {
 function conquerZone(w: World): void {
   const { wave, boss, enemies, projectiles, shockwaves } = w.state;
   const warden = boss ? findEnemy(w, boss.enemyId) : null;
-  emit(w, { type: 'bossDefeated', x: warden ? warden.x : 0, z: warden ? warden.z : 0 });
+  const grave = { x: warden ? warden.x : 0, z: warden ? warden.z : 0 };
+  emit(w, { type: 'bossDefeated', ...grave });
   emit(w, { type: 'waveClear', zone: wave.zone, index: wave.index });
   for (const enemy of enemies) if (isAlive(enemy)) defeat(w, enemy);
   for (const { x, y, z, kind } of projectiles) emit(w, { type: 'projectileEnd', x, y, z, kind });
@@ -227,18 +229,23 @@ function conquerZone(w: World): void {
   wave.phase = 'cleared';
   wave.remaining = 0;
   wave.timer = ZONE_PAUSE;
-  w.director.zoneAnnounced = false;
+  Object.assign(w.director, { triumph: 'fallen', grave });
 }
 
+/** The zone is announced, then the season he held passes on from where he fell, and at last the next zone begins. */
 function celebrate(w: World): void {
+  const { director } = w;
   const { wave, biome, player } = w.state;
   wave.timer = countDown(wave.timer);
-  if (!w.director.zoneAnnounced && wave.timer <= ZONE_PAUSE - TRIUMPH_DELAY) {
-    w.director.zoneAnnounced = true;
+  const since = ZONE_PAUSE - wave.timer;
+  if (director.triumph === 'fallen' && since >= TRIUMPH_DELAY) {
+    director.triumph = 'announced';
     emit(w, { type: 'zoneClear', zone: wave.zone, nextBiome: nextBiome(biome) });
+  } else if (director.triumph === 'announced' && since >= SEASON_DELAY) {
+    director.triumph = 'passed';
+    changeBiome(w, nextBiome(biome), director.grave, true);
   }
   if (wave.timer > 0) return;
-  changeBiome(w, nextBiome(biome));
   healPlayer(w, player.maxHp * ZONE_HEAL);
   wave.zone++;
   wave.index = 1;

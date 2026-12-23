@@ -480,7 +480,8 @@ export type GameEvent =
   | { type: 'blessing'; blessing: BlessingId; level: number; x: number; z: number }
   /** Lightning leaps from one enemy to the next. */
   | { type: 'thunder'; fromX: number; fromY: number; fromZ: number; x: number; y: number; z: number }
-  | { type: 'biome'; biome: BiomeId };
+  /** The season changes, from (x, z) outwards. `passage`: at the end of a zone rather than at someone's wish. */
+  | { type: 'biome'; biome: BiomeId; x: number; z: number; passage: boolean };
 
 export interface RunOptions {
   seed?: number;

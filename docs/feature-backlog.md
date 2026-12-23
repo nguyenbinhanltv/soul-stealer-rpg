@@ -4,6 +4,14 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-23: a season that passes over the pond
+
+- When the warden has fallen and his zone is announced as conquered, the season he held goes: a ring of wind breaks out where he fell and runs over the pond to the last tree. Behind it everything belongs to the next season, ahead of it still to the old one. Snow, ice, the colour of the water, lotus pads and reeds all follow it from place to place, and the crowns of the trees are torn off and grow again.
+- The front carries a breaker of petals, maple leaves or snow, lifts what floats on the water, pushes a wave before it and nearly blows out the lanterns. The camera steps back and down to show the whole garden (not with reduced motion), and the wind can be heard to rise and pass.
+- The seasons chosen by hand arrive the same way, from the ronin outwards, faster and without the camera.
+- One place decides what a spot on the ground looks like: `SEASON_GLSL`, `passed()` and `gustAt()` in `src/render/environment.ts`. Leaves in `src/render/world/weather.ts`, light in `src/render/vfx/passage.ts`, tests in `tests/season.test.ts`.
+- The pause after a zone is 0.6 s longer, so the front is gone before the lotuses open.
+
 ### 2026-12-23: Phúc lành, a gift out of three lotuses
 
 - Before waves 2 and 4 of every zone, and before wave 1 from the second zone on, three lotuses open on the pond. Each holds a gift that lasts for the run. Standing in one for a moment takes it and the others close; running across is not a choice. There is no menu, so it plays the same with keys and by touch. The next wave waits, for fifteen seconds at most.
@@ -58,4 +66,4 @@ What was added after the first release, newest first, and what may come next.
 
 ## Ideas
 
-- A passage from one season to the next instead of a plain fade
+Nothing is noted down at the moment.

@@ -21,6 +21,8 @@ import { InputController } from './input';
 const MAX_STEPS = 5;
 const HUD_INTERVAL = 1 / 12;
 const BEST_KEY = 'hon-kiem.best';
+/** Seconds for which the camera stands back when a zone ends and its season goes. */
+const BEHOLD = 2.4;
 /** Metres above the water at which the label of a lotus ends, just over its sign. */
 const LABEL_HEIGHT = 2.55;
 /** Name of each trait, and what to know about it. */
@@ -487,7 +489,11 @@ export class GameApp implements GameCommands {
         this.announce('merge', `${BLADES[event.archetype].name} ${roman(event.tier)}`, event.consumedId === event.bladeId ? 'Souls have tempered it' : 'Two blades became one');
         break;
       case 'biome':
-        this.env.setBiome(event.biome);
+        this.env.setBiome(event.biome, event.x, event.z, event.passage);
+        if (event.passage) {
+          rig.behold(BEHOLD);
+          rig.shake(0.3);
+        }
         this.hud.set({ biome: event.biome });
         break;
       default:

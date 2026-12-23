@@ -1,4 +1,7 @@
-/** Petals, maple leaves and snow in the air and on the water, plus glowing motes. All animated on the GPU. */
+/**
+ * Petals, maple leaves and snow in the air and on the water, plus glowing motes.
+ * A new season rolls over the pond in a breaker of its own. All animated on the GPU.
+ */
 import {
   AdditiveBlending,
   Color,
@@ -16,7 +19,7 @@ import {
 } from 'three';
 import type { BiomeId } from '../../game/types';
 import type { RenderContext, SceneSystem } from '../contracts';
-import { WATER_LEVEL } from '../environment';
+import { SEASON_GLSL, WATER_LEVEL } from '../environment';
 import { LOCAL_LIGHT_GLSL } from '../stylized';
 
 interface Kind {
@@ -24,23 +27,44 @@ interface Kind {
   node: string;
   falling: number;
   floating: number;
+  /** Carried by the front of the season. */
+  rolling: number;
   /** Metres per second. */
   fall: number;
   drift: number;
   spin: number;
   size: number;
+  /** The same in the breaker, where they have to be seen from further away. */
+  rolled: number;
 }
 
 const KINDS: readonly Kind[] = [
-  { biome: 'spring', node: 'petal_spring', falling: 620, floating: 420, fall: 0.62, drift: 1.1, spin: 1.5, size: 1.25 },
-  { biome: 'autumn', node: 'leaf_autumn', falling: 420, floating: 300, fall: 0.95, drift: 1.4, spin: 1.8, size: 1.5 },
-  { biome: 'winter', node: 'flake_winter', falling: 1500, floating: 0, fall: 0.8, drift: 0.7, spin: 0.8, size: 0.9 },
+  { biome: 'spring', node: 'petal_spring', falling: 620, floating: 420, rolling: 2200, fall: 0.62, drift: 1.1, spin: 1.5, size: 1.25, rolled: 1.3 },
+  { biome: 'autumn', node: 'leaf_autumn', falling: 420, floating: 300, rolling: 1900, fall: 0.95, drift: 1.4, spin: 1.8, size: 1.5, rolled: 1.5 },
+  { biome: 'winter', node: 'flake_winter', falling: 1500, floating: 0, rolling: 3000, fall: 0.8, drift: 0.7, spin: 0.8, size: 0.9, rolled: 2.2 },
 ];
 
 const ROTATE = /* glsl */ `
 vec3 turn(vec3 v, vec3 axis, float a) {
   float c = cos(a);
   return v * c + cross(axis, v) * sin(a) + axis * dot(axis, v) * (1.0 - c);
+}
+`;
+
+/** What the front of a season does to everything light: it tears it up, turns it and carries it along. */
+const SWEEP = /* glsl */ `
+uniform sampler2D uNoise;
+uniform float uTurn; // 1 comes with the new season, -1 goes with the old one, 0 stays
+${SEASON_GLSL}
+/** Moves p; returns how hard it is swept (x) and how much of it is there (y). */
+vec2 sweep(inout vec3 p, float seed) {
+  if (uTurn == 0.0) return vec2(0.0, 1.0);
+  vec2 away = normalize(p.xz - uFront.xy + 1e-3);
+  float past = passed(p.xz) + (seed - 0.5) * 3.0;
+  float swept = exp(-past * past * 0.07) * uFront.w;
+  p.xz += (away * (1.0 + seed) + vec2(-away.y, away.x) * (seed - 0.3) * 2.0) * swept;
+  p.y += swept * (0.5 + 2.4 * seed);
+  return vec2(swept, uTurn > 0.0 ? smoothstep(-1.0, 3.5, past) : 1.0 - smoothstep(0.0, 4.5, past));
 }
 `;
 
@@ -83,6 +107,7 @@ varying vec3 vWorld;
 varying float vFade;
 #include <common>
 #include <fog_pars_vertex>
+${SWEEP}
 ${ROTATE}
 void main() {
   vec3 p = aSeed.xyz * uBox;
@@ -95,10 +120,11 @@ void main() {
   p.xz = mod(p.xz - uCenter.xz + uBox.xz * 0.5, uBox.xz) - uBox.xz * 0.5 + uCenter.xz;
   p.y = mod(p.y, uBox.y);
   float ends = smoothstep(0.0, 0.5, p.y) * (1.0 - smoothstep(uBox.y - 1.6, uBox.y, p.y));
+  vec2 swept = sweep(p, aSeed.w);
   float near = smoothstep(3.5, 7.0, distance(p, cameraPosition));
-  float shown = step(aSpin.w, uAmount) * ends * near;
+  float shown = step(aSpin.w, uAmount) * ends * near * swept.y;
   vec3 axis = normalize(aSpin.xyz - 0.5);
-  float angle = t * uMotion.z * (0.6 + aSeed.w) + aSeed.y * 30.0;
+  float angle = t * uMotion.z * (0.6 + aSeed.w) + aSeed.y * 30.0 + swept.x * 5.0;
   vec3 local = turn(position * uMotion.w * (0.75 + 0.5 * aSeed.z) * shown, axis, angle);
   vec3 world = p + local + vec3(0.0, ${WATER_LEVEL.toFixed(3)}, 0.0);
   vColor = color.rgb;
@@ -122,6 +148,7 @@ varying vec3 vWorld;
 varying float vFade;
 #include <common>
 #include <fog_pars_vertex>
+${SWEEP}
 ${ROTATE}
 void main() {
   // Rafts gather and drift slowly around the pond.
@@ -130,12 +157,54 @@ void main() {
   vec3 p = vec3(sin(a) * r, ${(WATER_LEVEL + 0.012).toFixed(3)}, cos(a) * r);
   p.xz += vec2(sin(uTime * 0.21 + aSeed.z * 40.0), cos(uTime * 0.17 + aSeed.w * 40.0)) * 0.22;
   p.y += sin(uTime * 1.3 + aSeed.z * 30.0) * 0.004 + aSeed.w * 0.004;
-  float shown = step(aSeed.w, uAmount);
-  vec3 lying = turn(position * uMotion.w * (0.8 + 0.5 * aSeed.z) * shown, vec3(1.0, 0.0, 0.0), -1.5708 + (aSeed.x - 0.5) * 0.25);
+  vec2 swept = sweep(p, aSeed.w);
+  float shown = step(aSeed.w, uAmount) * swept.y;
+  vec3 lying = turn(position * uMotion.w * (0.8 + 0.5 * aSeed.z) * shown, vec3(1.0, 0.0, 0.0), -1.5708 + (aSeed.x - 0.5) * 0.25 + swept.x * (3.0 + 5.0 * aSeed.z));
   float yaw = aSeed.z * 40.0 + sin(uTime * 0.3 + aSeed.x * 20.0) * 0.4;
   vec3 world = p + turn(lying, vec3(0.0, 1.0, 0.0), yaw);
   vColor = color.rgb * 0.92;
   vNormalW = vec3(0.0, 1.0, 0.0);
+  vWorld = world;
+  vFade = shown;
+  vec4 mvPosition = viewMatrix * vec4(world, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+}
+`;
+
+/** A breaker of leaves: each one circles in the plane that runs outwards with the front, and some are left behind. */
+const ROLLING = /* glsl */ `
+attribute vec4 aSeed;
+attribute vec4 aSpin;
+uniform float uTime;
+uniform vec4 uMotion;
+uniform float uAmount;
+uniform vec4 uFront;
+varying vec3 vColor;
+varying vec3 vNormalW;
+varying vec3 vWorld;
+varying float vFade;
+#include <common>
+#include <fog_pars_vertex>
+${ROTATE}
+void main() {
+  float a = aSeed.x * 6.2832 + uTime * 0.3 * (aSeed.z - 0.3);
+  vec2 dir = vec2(sin(a), cos(a));
+  // Tongues of the wind run ahead of the rest.
+  float tongue = sin(a * 5.0 + 1.0) * 0.8 + sin(a * 11.0) * 0.4;
+  float roll = uTime * (2.6 + 2.6 * aSeed.w) + aSeed.y * 6.2832;
+  float wide = 0.4 + 1.9 * aSeed.z * aSeed.z;
+  float trail = aSpin.x * aSpin.x * aSpin.x * 7.0;
+  float r = uFront.z + tongue - 0.6 - cos(roll) * wide * 1.25 - trail;
+  vec3 p = vec3(uFront.x + dir.x * r, 0.08 + (1.0 + sin(roll)) * wide * 0.8 + aSpin.y * 0.5 + trail * aSpin.z * 0.35, uFront.y + dir.y * r);
+  float near = smoothstep(3.5, 7.0, distance(p, cameraPosition));
+  // Fewer of them while the ring is still small.
+  float shown = step(aSpin.w, uAmount * clamp(uFront.z / 11.0, 0.0, 1.0)) * step(0.3, r) * near * smoothstep(0.0, 0.25, uFront.w);
+  vec3 axis = normalize(aSpin.xyz - 0.5);
+  float angle = roll * 1.7 + aSeed.y * 30.0;
+  vec3 world = p + turn(position * uMotion.w * (1.1 + 0.9 * aSeed.w) * shown, axis, angle);
+  vColor = color.rgb;
+  vNormalW = turn(normal, axis, angle);
   vWorld = world;
   vFade = shown;
   vec4 mvPosition = viewMatrix * vec4(world, 1.0);
@@ -204,16 +273,20 @@ export function createWeather(ctx: RenderContext): SceneSystem {
     uCenter: { value: new Vector3() },
     uBox: { value: new Vector3(38, 11, 36) },
   };
-  const layers: { biome: BiomeId; mesh: InstancedMesh; amount: IUniform<number>; full: number }[] = [];
+  type Way = 'falling' | 'floating' | 'rolling';
+  const SHADERS: Record<Way, string> = { falling: FALLING, floating: FLOATING, rolling: ROLLING };
+  const layers: { biome: BiomeId; way: Way; mesh: InstancedMesh; turn: IUniform<number>; full: number }[] = [];
 
-  const addLayer = (kind: Kind, count: number, floating: boolean, salt: number) => {
+  const addLayer = (kind: Kind, way: Way, salt: number) => {
+    const count = kind[way];
+    if (count === 0) return;
     const source = assets.parts('trees', kind.node)[0].geometry;
-    const geometry = instanced(source, { aSeed: seeds(count, salt), ...(floating ? {} : { aSpin: seeds(count, salt + 5) }) });
-    const amount: IUniform<number> = { value: 0 };
+    const geometry = instanced(source, { aSeed: seeds(count, salt), ...(way === 'floating' ? {} : { aSpin: seeds(count, salt + 5) }) });
+    const turn: IUniform<number> = { value: 0 };
     const uniforms = UniformsUtils.merge([UniformsLib.fog, {}]);
-    Object.assign(uniforms, shared, { uAmount: amount, uMotion: { value: [kind.fall, kind.drift, kind.spin, kind.size] } });
+    Object.assign(uniforms, shared, { uAmount: { value: 1 }, uTurn: turn, uMotion: { value: [kind.fall, kind.drift, kind.spin, way === 'rolling' ? kind.rolled : kind.size] } });
     const material = new ShaderMaterial({
-      vertexShader: floating ? FLOATING : FALLING,
+      vertexShader: SHADERS[way],
       fragmentShader: SHADE,
       uniforms,
       fog: true,
@@ -222,14 +295,15 @@ export function createWeather(ctx: RenderContext): SceneSystem {
     });
     const mesh = new InstancedMesh(geometry, material, count);
     for (let i = 0; i < count; i++) mesh.setMatrixAt(i, identity);
-    mesh.name = `${kind.node}.${floating ? 'floating' : 'falling'}`;
+    mesh.name = `${kind.node}.${way}`;
     mesh.frustumCulled = false;
     scene.add(mesh);
-    layers.push({ biome: kind.biome, mesh, amount, full: count });
+    layers.push({ biome: kind.biome, way, mesh, turn, full: count });
   };
   KINDS.forEach((kind, i) => {
-    addLayer(kind, kind.falling, false, i * 3 + 1);
-    if (kind.floating) addLayer(kind, kind.floating, true, i * 3 + 2);
+    addLayer(kind, 'falling', i * 3 + 1);
+    addLayer(kind, 'floating', i * 3 + 2);
+    addLayer(kind, 'rolling', i * 3 + 3);
   });
 
   const moteGeometry = instanced(new PlaneGeometry(1, 1), { aSeed: seeds(70, 40) });
@@ -254,11 +328,11 @@ export function createWeather(ctx: RenderContext): SceneSystem {
       shared.uKeyPower.value = palette.keyIntensity;
       shared.uHemiPower.value = palette.hemiIntensity;
       (shared.uCenter.value as Vector3).set(anchors.root.x, 0, anchors.root.z + 1);
-      for (const { biome, mesh, amount, full } of layers) {
-        const t = env.blend;
-        const share = biome === env.biome ? (env.previous === env.biome ? 1 : t) : biome === env.previous ? 1 - t : 0;
-        amount.value = share;
-        mesh.visible = share > 0;
+      const changing = env.blend < 1;
+      for (const { biome, way, mesh, turn, full } of layers) {
+        const comes = biome === env.biome;
+        turn.value = changing ? (comes ? 1 : -1) : 0;
+        mesh.visible = way === 'rolling' ? changing && comes : comes || (changing && biome === env.previous);
         mesh.count = Math.round(full * ctx.quality.particles);
       }
       // Fireflies and embers: warm everywhere, scarcer in the snow.

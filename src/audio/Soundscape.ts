@@ -38,6 +38,10 @@ const WIND: Record<BiomeId, readonly [level: number, pitch: number]> = {
   winter: [0.055, 640],
 };
 
+/** Loudest point of the wind, and how long it blows, when a season passes at the end of a zone or is only switched. */
+const GUST = [0.34, 3.3] as const;
+const BREATH = [0.14, 2.2] as const;
+
 /** Anything a player does that browsers may count as consent to sound. */
 const GESTURES = ['pointerup', 'touchend', 'keydown', 'click'] as const;
 
@@ -142,6 +146,7 @@ export class Soundscape {
   onEvent(event: GameEvent, sim: Readonly<SimState>): void {
     const { mixer } = this;
     if (!mixer || mixer.context.state !== 'running') return;
+    if (event.type === 'biome') this.gust(mixer, event.biome, event.passage, mixer.context.currentTime);
     const cue = cueFor(event);
     if (!cue) return;
     const now = mixer.context.currentTime;
@@ -238,6 +243,19 @@ export class Soundscape {
       this.buffers.set(sound, buffer);
     }
     return buffer;
+  }
+
+  /** A new season comes with a gust that rises, passes over and dies away. */
+  private gust({ wind }: Mixer, biome: BiomeId, hard: boolean, now: number): void {
+    const [level, pitch] = WIND[biome];
+    const [peak, seconds] = hard ? GUST : BREATH;
+    wind.gain.gain.cancelScheduledValues(now);
+    wind.gain.gain.setTargetAtTime(peak, now, seconds * 0.18);
+    wind.gain.gain.setTargetAtTime(level, now + seconds * 0.45, seconds * 0.3);
+    wind.band.frequency.cancelScheduledValues(now);
+    wind.band.frequency.setTargetAtTime(pitch * 1.9, now, seconds * 0.2);
+    wind.band.frequency.setTargetAtTime(pitch, now + seconds * 0.45, seconds * 0.35);
+    this.biome = biome;
   }
 
   /** Wind and drone change with the season, and darken for the warden. */

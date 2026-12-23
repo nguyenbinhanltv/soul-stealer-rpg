@@ -1,11 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Three parts play side by side, each on a page of its own; the frame rate is
+// Four parts play side by side, each on a page of its own; the frame rate is
 // measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
+//   pnpm verify:web --part speed        plays one part only: fight, powers, boss, screens or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -16,7 +17,7 @@ import { preview } from 'vite';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const { values } = parseArgs({
-  options: { url: { type: 'string' }, out: { type: 'string' }, width: { type: 'string' }, height: { type: 'string' }, dpr: { type: 'string' } },
+  options: { url: { type: 'string' }, out: { type: 'string' }, part: { type: 'string' }, width: { type: 'string' }, height: { type: 'string' }, dpr: { type: 'string' } },
 });
 const OUT = resolve(ROOT, values.out ?? 'artifacts/verify');
 const MAX_DRAW_CALLS = 400;
@@ -186,7 +187,7 @@ async function dispose({ page }, what) {
   check(`dispose releases every GPU resource and the sound after ${what}`, leaks.geometries === 0 && leaks.textures <= 2 && leaks.canvases === 0 && leaks.audio === 'closed', JSON.stringify(leaks));
 }
 
-/** Title, first wave, and everything a run teaches before its boss. */
+/** Title, first wave, merging, movement, volley and recall. */
 async function playFight(game) {
   const { page, until, freezeWhen, thaw, shoot } = game;
   check('loads to the title screen', true, `${game.loadMs} ms on ${report.gpu}`);
@@ -272,7 +273,13 @@ async function playFight(game) {
   await shoot('recall-cleave');
   check('recall brings the blades back', true);
   await thaw();
-  await until((state) => state.blades.every((b) => b.phase === 'orbit'));
+  await dispose(game, 'a fight');
+}
+
+/** What a run teaches later: the blade wheel, still water, souls, the crescent and elites. */
+async function playPowers(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
 
   // --- Fervor turns the blades into a wheel, and the same key lets them go ---------------
   await until((state) => state.volley.phase === 'ready');
@@ -360,11 +367,9 @@ async function playFight(game) {
   await thaw();
   await until((state) => state.cores.length === 0);
   check('elites shield others, slip away and leave a core that bursts', true);
-
-  await dispose(game, 'a fight');
 }
 
-/** The warden, from his first blow to his second phase. */
+/** The warden, from his first blow to his fall, and the season that passes after it. */
 async function playBoss(game) {
   const { page, begin, until, freezeWhen, thaw, shoot, framing } = game;
   await begin();
@@ -399,6 +404,19 @@ async function playBoss(game) {
   await shoot('boss-phase-2');
   check('boss enters its second phase', true);
   await thaw();
+
+  // --- He falls, and the next season runs out over the pond -------------------------------
+  await page.evaluate(() => window.__HON_KIEM__.sim.debug.hurtBoss(1));
+  await until((state) => state.wave.phase === 'cleared');
+  await freezeWhen((_, api) => api.app.env.blend > 0.36 && api.app.env.blend < 1);
+  await shoot('passage');
+  await thaw();
+  await until((state) => state.offer !== null);
+  const next = await page.evaluate(() => {
+    const { app, sim } = window.__HON_KIEM__;
+    return { biome: sim.state.biome, zone: sim.state.wave.zone, settled: app.env.blend };
+  });
+  check('the season passes on once the warden has fallen, and lotuses open after it', next.biome === 'autumn' && next.zone === 2 && next.settled > 0.95, JSON.stringify(next));
   await dispose(game, 'the boss');
 }
 
@@ -513,19 +531,26 @@ async function judgeSpeed(game) {
   });
   await page.waitForTimeout(1500);
   report.perf.fight = await measure(3);
+  await page.evaluate(() => {
+    const { biome } = window.__HON_KIEM__.sim.state;
+    window.__HON_KIEM__.sim.setBiome(biome === 'winter' ? 'spring' : 'winter');
+  });
+  report.perf.season = await measure(2);
   await page.evaluate(() => window.__HON_KIEM__.sim.debug.gotoWave(5));
   await until((state) => state.boss !== null && state.enemies.some((e) => e.anim === 'windup'));
   report.perf.boss = await measure(4);
 
-  const calls = Math.max(report.perf.fight.calls, report.perf.boss.calls);
+  const { fight, season, boss } = report.perf;
+  const calls = Math.max(fight.calls, season.calls, boss.calls);
   check('draw calls stay in budget', calls <= MAX_DRAW_CALLS, `${calls} of ${MAX_DRAW_CALLS}, including shadow, reflection and post passes`);
   const software = /swiftshader|llvmpipe|software/i.test(report.gpu);
-  const slowest = Math.min(report.perf.fight.fps, report.perf.boss.fps);
-  check('frame rate', software || slowest >= 45, `${report.perf.fight.fps} fps in a fight, ${report.perf.boss.fps} fps with the boss${software ? ' (software rendering, not judged)' : ''}`);
+  const slowest = Math.min(fight.fps, season.fps, boss.fps);
+  check('frame rate', software || slowest >= 45, `${fight.fps} fps in a fight, ${season.fps} while the season passes, ${boss.fps} with the boss${software ? ' (software rendering, not judged)' : ''}`);
 }
 
 /** Plays one part from a fresh page to its end. */
 async function part(name, play) {
+  if (values.part && values.part !== name) return;
   let game = null;
   try {
     game = await open();
@@ -538,7 +563,7 @@ async function part(name, play) {
   }
 }
 
-await Promise.all([part('fight', playFight), part('boss', playBoss), part('screens', playScreens)]);
+await Promise.all([part('fight', playFight), part('powers', playPowers), part('boss', playBoss), part('screens', playScreens)]);
 await part('speed', judgeSpeed);
 await browser.close();
 await server?.close();

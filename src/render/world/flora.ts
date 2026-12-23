@@ -1,5 +1,5 @@
-/** Lotus and reeds. They green, wither and sink with the seasons. */
-import { Color, DoubleSide, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+/** Lotus and reeds. They green, wither and sink as a new season passes them. */
+import { Color, DoubleSide, InstancedMesh, MathUtils, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import type { BiomeId } from '../../game/types';
 import { LAYER_REFLECT, type Anchor, type RenderContext, type SceneSystem } from '../contracts';
 import { WATER_LEVEL } from '../environment';
@@ -36,22 +36,28 @@ export function createFlora(ctx: RenderContext): SceneSystem {
     const part = assets.parts('props', node)[0];
     const material = stylize((part.material as MeshStandardMaterial).clone(), env, { rim: 0.35, wind, softNormals: kind === 'reed' });
     material.side = DoubleSide;
-    const base = material.color.clone();
     const mesh = new InstancedMesh(part.geometry, material, places.length);
     mesh.name = node;
     mesh.castShadow = kind !== 'pad';
     mesh.receiveShadow = true;
     if (kind !== 'pad') mesh.layers.enable(LAYER_REFLECT);
     scene.add(mesh);
-    return { kind, mesh, material, base, places, lift };
+    return { kind, mesh, material, places, lift };
   });
 
   const matrix = new Matrix4();
   const rotation = new Quaternion();
   const position = new Vector3();
   const scale = new Vector3();
-  const layout = (mesh: InstancedMesh, places: Anchor[], lift: number, size: number, time: number, floats: boolean) => {
+  const tint = new Color();
+  const layout = (mesh: InstancedMesh, places: Anchor[], lift: number, kind: keyof typeof LOOK, time: number, floats: boolean) => {
+    const from = LOOK[kind][env.previous];
+    const to = LOOK[kind][env.biome];
     places.forEach((place, i) => {
+      const come = MathUtils.smoothstep(env.passed(place.position.x, place.position.z), 0, 5);
+      // They duck under the gust.
+      const size = MathUtils.lerp(from.size, to.size, come) * (1 - 0.35 * env.gustAt(place.position.x, place.position.z));
+      mesh.setColorAt(i, tint.lerpColors(from.tint, to.tint, come));
       const bob = floats ? Math.sin(time * 0.9 + i * 2.1) * 0.006 : 0;
       const turn = floats ? Math.sin(time * 0.23 + i * 1.7) * 0.12 : 0;
       position.copy(place.position);
@@ -61,24 +67,25 @@ export function createFlora(ctx: RenderContext): SceneSystem {
       mesh.setMatrixAt(i, matrix);
     });
     mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor!.needsUpdate = true;
   };
-  for (const { mesh, places, lift } of kinds) {
-    layout(mesh, places, lift, 1, 0, false);
+  for (const { kind, mesh, places, lift } of kinds) {
+    layout(mesh, places, lift, kind, 0, false);
     mesh.computeBoundingSphere();
   }
 
+  let settled = false;
   return {
     name: 'flora',
     update(frame) {
-      const t = env.blend * env.blend * (3 - 2 * env.blend);
-      for (const { kind, mesh, material, base, places, lift } of kinds) {
-        const from = LOOK[kind][env.previous];
-        const to = LOOK[kind][env.biome];
-        const size = from.size + (to.size - from.size) * t;
-        material.color.lerpColors(from.tint, to.tint, t).multiply(base);
-        mesh.visible = size > 0.01;
-        if (mesh.visible && (kind !== 'reed' || env.blend < 1 || frame.time < 1)) layout(mesh, places, lift, size, frame.time, kind !== 'reed');
+      const changing = env.blend < 1;
+      for (const { kind, mesh, places, lift } of kinds) {
+        mesh.visible = LOOK[kind][env.biome].size > 0 || (changing && LOOK[kind][env.previous].size > 0);
+        // Reeds stand still unless something changes, or has just finished changing.
+        const still = kind === 'reed' && !changing && settled && frame.time >= 1;
+        if (mesh.visible && !still) layout(mesh, places, lift, kind, frame.time, kind !== 'reed');
       }
+      settled = !changing;
     },
     dispose() {
       for (const { mesh, material } of kinds) {

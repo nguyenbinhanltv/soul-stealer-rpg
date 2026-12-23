@@ -1,8 +1,8 @@
-/** Trees around the rim. Trunks stay; crowns dissolve from one season into the next. */
+/** Trees around the rim. Trunks stay; crowns are torn off and grow again as a new season passes them. */
 import { Color, DoubleSide, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry } from 'three';
 import type { BiomeId } from '../../game/types';
 import { LAYER_REFLECT, type Anchor, type RenderContext, type SceneSystem } from '../contracts';
-import { fxOf, stylize } from '../stylized';
+import { fxOf, stylize, turnOf } from '../stylized';
 
 const SEASONS: readonly BiomeId[] = ['spring', 'autumn', 'winter'];
 const UP = new Vector3(0, 1, 0);
@@ -50,10 +50,8 @@ export function createFoliage(ctx: RenderContext): SceneSystem {
 
   for (const season of SEASONS) {
     const template = assets.parts('trees', `foliage_${season}_a`)[0].material as MeshStandardMaterial;
-    const material = stylize(template.clone(), env, { rim: 0.3, wind: season === 'winter' ? 0.03 : 0.16, fx: true, softNormals: true });
+    const material = stylize(template.clone(), env, { rim: 0.3, wind: season === 'winter' ? 0.03 : 0.16, fx: true, turns: true, softNormals: true });
     material.side = DoubleSide;
-    // Leaves fall away without a burning edge.
-    fxOf(material).edge.value.setRGB(0, 0, 0);
     materials.push(material);
     crowns[season] = {
       material,
@@ -66,15 +64,14 @@ export function createFoliage(ctx: RenderContext): SceneSystem {
   return {
     name: 'foliage',
     update() {
-      const t = env.blend;
+      const changing = env.blend < 1;
       for (const season of SEASONS) {
-        // The old crown is gone by halfway, then the new one grows in.
-        let shown = 0;
-        if (season === env.biome) shown = env.previous === env.biome ? 1 : Math.max(0, t * 2 - 1);
-        else if (season === env.previous) shown = Math.max(0, 1 - t * 2);
-        const crown = crowns[season];
-        fxOf(crown.material).dissolve.value = 1 - shown;
-        for (const mesh of crown.meshes) mesh.visible = shown > 0;
+        const comes = season === env.biome;
+        const { material, meshes: trees } = crowns[season];
+        turnOf(material).value = changing ? (comes ? 1 : -1) : 0;
+        // The torn edge catches a little light, far from burning.
+        fxOf(material).edge.value.copy(env.palette.rim).multiplyScalar(0.5);
+        for (const mesh of trees) mesh.visible = comes || (changing && season === env.previous);
       }
     },
     dispose() {

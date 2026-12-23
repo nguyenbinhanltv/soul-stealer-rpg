@@ -129,7 +129,12 @@ describe('the course of a run', () => {
 
     const pause = field.until(() => state.wave.zone === 2);
     expect(only(pause, 'zoneClear')).toEqual([{ type: 'zoneClear', zone: 1, nextBiome: 'winter' }]);
-    expect(only(pause, 'biome')).toEqual([{ type: 'biome', biome: 'winter' }]);
+    const [{ x, z }] = only(fall, 'bossDefeated');
+    expect(only(pause, 'biome')).toEqual([{ type: 'biome', biome: 'winter', x, z, passage: true }]);
+    // It has time to cross the pond before the next zone begins.
+    const passed = pause.findIndex((event) => event.type === 'biome');
+    expect(pause.findIndex((event) => event.type === 'zoneClear')).toBeLessThan(passed);
+    expect(passed).toBeLessThan(pause.findIndex((event) => event.type === 'offer'));
     expect(only(pause, 'playerHit')).toHaveLength(0);
     expect(state.player.hp).toBeGreaterThan(30 + state.player.maxHp * 0.3);
     expect(state.boss).toBeNull();
@@ -166,7 +171,8 @@ describe('the course of a run', () => {
     field.until(() => field.state.enemies.length > 2);
     const before = { ...field.state.wave, enemies: field.state.enemies.length };
     field.sim.setBiome('winter');
-    expect(field.sim.drainEvents()).toEqual([{ type: 'biome', biome: 'winter' }]);
+    const { x, z } = field.state.player;
+    expect(field.sim.drainEvents()).toEqual([{ type: 'biome', biome: 'winter', x, z, passage: false }]);
     field.sim.setBiome('winter');
     expect(field.sim.drainEvents()).toEqual([]);
     expect({ ...field.state.wave, enemies: field.state.enemies.length }).toEqual(before);
@@ -230,7 +236,7 @@ describe('the title and starting over', () => {
     expect(stats).toEqual({ time: 0, kills: 0, bossKills: 0, merges: 0, damageDealt: 0, damageTaken: 0 });
     expect(soul).toMatchObject({ gauge: 0, fervor: 0, devoured: 0 });
     expect(blades).toHaveLength(2);
-    expect(field.sim.drainEvents()).toEqual([{ type: 'runStart' }, { type: 'biome', biome: 'winter' }]);
+    expect(field.sim.drainEvents()).toEqual([{ type: 'runStart' }, { type: 'biome', biome: 'winter', x: 0, z: 0, passage: false }]);
     field.sim.toTitle();
     expect(state).toMatchObject({ phase: 'title', biome: 'winter' });
     expect(blades).toHaveLength(5);

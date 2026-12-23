@@ -268,7 +268,7 @@ export function zoneHealth(zone: number): number {
 
 export const WAVES_PER_ZONE = 5;
 export const INTERMISSION = 3;
-export const ZONE_PAUSE = 6;
+export const ZONE_PAUSE = 6.6;
 
 export interface RankSpec {
   name: string;

@@ -17,6 +17,10 @@ interface Shot {
 const PLAY: Shot = { distance: 18.5, pitch: 0.82, yaw: 0, lift: 0.9, aside: 0, fov: 30 };
 const BOSS: Shot = { distance: 22, pitch: 0.78, yaw: 0, lift: 1.3, aside: 0, fov: 31 };
 const TITLE: Shot = { distance: 8.2, pitch: 0.075, yaw: 0.42, lift: 1.62, aside: 0.26, fov: 32 };
+/** A new season is seen from further back and lower down, trees and all. */
+const SEASON: Shot = { distance: 27, pitch: 0.56, yaw: 0, lift: 1.4, aside: 0, fov: 33 };
+/** How far it follows the ronin meanwhile, on an upright phone and on a wide screen. */
+const SEASON_SHARE = { narrow: 0.8, wide: 0.4 };
 const DEAD: Shot = { distance: 11, pitch: 0.6, yaw: 0.25, lift: 0.5, aside: 0, fov: 30 };
 
 /** Where the ronin and the boss must stay on screen, as fractions of the half frame; the rest belongs to the HUD. */
@@ -57,6 +61,8 @@ export class CameraRig {
   private readonly lens = { fov: 30, distance: 0 };
   private trauma = 0;
   private snapped = false;
+  /** Seconds left of the look at a new season. */
+  private beheld = 0;
 
   constructor(private readonly camera: PerspectiveCamera) {}
 
@@ -71,6 +77,11 @@ export class CameraRig {
     this.punch.z += dirZ * amount;
   }
 
+  /** Steps back for a while, unless motion is to be kept low. */
+  behold(seconds: number): void {
+    if (this.shakeScale === 1) this.beheld = seconds;
+  }
+
   /** Jumps to the current shot instead of easing into it. */
   snap(): void {
     this.snapped = false;
@@ -78,8 +89,9 @@ export class CameraRig {
 
   update(frame: FrameInfo, sim: Readonly<SimState>, anchors: PlayerAnchors): void {
     const { dt, time } = frame;
+    this.beheld = sim.phase === 'playing' ? Math.max(0, this.beheld - frame.simDt) : 0;
     const boss = sim.boss ? sim.enemies.find((e) => e.id === sim.boss?.enemyId) : undefined;
-    const want = sim.phase === 'title' ? TITLE : sim.phase === 'dead' ? DEAD : boss ? BOSS : PLAY;
+    const want = sim.phase === 'title' ? TITLE : sim.phase === 'dead' ? DEAD : boss ? BOSS : this.beheld > 0 ? SEASON : PLAY;
     const damp = (from: number, to: number, rate: number) => (this.snapped ? MathUtils.damp(from, to, rate, dt) : to);
 
     this.fitLens(want);
@@ -116,8 +128,8 @@ export class CameraRig {
     this.lean.z = damp(this.lean.z, leanZ, 3.2);
     const hurry = leaping ? LEAP_HURRY : 1;
     this.target.copy(anchors.root).add(this.lean);
-    // Near the rim, look inwards a little so the pond stays in view.
-    if (sim.phase === 'playing') this.target.multiplyScalar(0.94);
+    // Near the rim, look inwards a little so the pond stays in view, and much more when all of it is to be seen.
+    if (sim.phase === 'playing') this.target.multiplyScalar(want === SEASON ? MathUtils.lerp(SEASON_SHARE.narrow, SEASON_SHARE.wide, MathUtils.clamp(this.camera.aspect - 0.6, 0, 1)) : 0.94);
     this.target.y = want.lift;
 
     const yaw = sim.phase === 'title' ? want.yaw + Math.sin(time * 0.11) * 0.35 : want.yaw;

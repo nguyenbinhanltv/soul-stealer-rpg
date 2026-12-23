@@ -20,7 +20,7 @@ import {
 } from 'three';
 import type { GameEvent, SimState } from '../../game/types';
 import { LAYER_REFLECT, type FrameInfo, type RenderContext, type SceneSystem } from '../contracts';
-import { WATER_LEVEL } from '../environment';
+import { SEASON_GLSL, WATER_LEVEL } from '../environment';
 import { LOCAL_LIGHT_GLSL } from '../stylized';
 
 const RIPPLES = 14;
@@ -57,13 +57,13 @@ const FRAGMENT = /* glsl */ `
 ${LOCAL_LIGHT_GLSL}
 uniform sampler2D uNoise;
 uniform sampler2D tReflection;
-uniform vec3 uDeep;
-uniform vec3 uShallow;
+uniform vec3 uDeep[2];    // ahead of a new season, and behind it
+uniform vec3 uShallow[2];
 uniform vec3 uKey;
 uniform vec3 uKeyDir;
 uniform vec3 uSkyTint;
 uniform float uTime;
-uniform float uSnow;
+${SEASON_GLSL}
 uniform vec4 uRipples[RIPPLES];
 uniform vec2 uRippleShape[RIPPLES];
 varying vec3 vWorld;
@@ -101,6 +101,9 @@ float cellEdge(vec2 p) {
 
 void main() {
   vec2 p = vWorld.xz;
+  float come = season(p);
+  vec3 deep = mix(uDeep[0], uDeep[1], come);
+  vec3 shallow = mix(uShallow[0], uShallow[1], come);
   vec3 view = normalize(cameraPosition - vWorld);
   float shore = vData.x;
   float shadow = getShadowMask();
@@ -108,7 +111,7 @@ void main() {
   float grit = texture2D(uNoise, p * 0.047 + 0.13).r;
   float fine = texture2D(uNoise, p * 0.31).r;
   // Ice grows out from the banks and leaves the middle of the pond open.
-  float ice = smoothstep(0.50, 0.54, grit * 0.80 + fine * 0.12 + shore * 0.22 + 0.06 * (1.0 - smoothstep(0.0, 0.7, vData.y))) * uSnow;
+  float ice = smoothstep(0.50, 0.54, grit * 0.80 + fine * 0.12 + shore * 0.22 + 0.06 * (1.0 - smoothstep(0.0, 0.7, vData.y))) * mix(uSnow.x, uSnow.y, come);
 
   vec2 slope = drift(p) * mix(1.0, 0.18, ice);
   float crest = 0.0;
@@ -124,12 +127,21 @@ void main() {
     slope += d / l * cos(w * 9.0) * wave;
     crest += max(0.0, cos(w * 9.0)) * wave;
   }
+  if (uFront.w > 0.0) {
+    // The front pushes a wave before it, and leaves the water ruffled for a while.
+    float past = passed(p);
+    float surge = exp(-past * past * 0.9) * uFront.w;
+    float wake = smoothstep(-0.5, 0.5, past) * exp(-max(past, 0.0) * 0.35) * uFront.w;
+    vec2 away = normalize(p - uFront.xy + 1e-4);
+    slope += away * (cos(past * 3.2) * surge * 0.8 + sin(past * 5.5 + fine * 5.0) * wake * 0.22);
+    crest += surge * 0.7 + wake * 0.18 * fine;
+  }
   vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
 
   float facing = saturate(dot(n, view));
   float fresnel = 0.3 + 0.7 * pow(1.0 - facing, 3.0);
 
-  vec3 body = mix(uShallow, uDeep, smoothstep(0.05, 0.85, vData.y));
+  vec3 body = mix(shallow, deep, smoothstep(0.05, 0.85, vData.y));
   body *= 0.72 + 0.28 * shadow;
   body += body * uKey * 0.10 * shadow;
   vec3 lamp = localLight(vWorld, n);
@@ -153,9 +165,9 @@ void main() {
   float lap = sin(shore * 13.0 - uTime * 1.15 + grit * 11.0);
   float foam = smoothstep(0.80, 0.98, lap) * smoothstep(0.12, 0.55, shore) * smoothstep(0.34, 0.62, fine);
   foam = max(foam * 0.42, smoothstep(0.80, 0.98, shore) * 0.6);
-  vec3 foamLight = (uShallow * 1.6 + 0.10) * (0.55 + 0.45 * shadow) + lamp * 0.12;
+  vec3 foamLight = (shallow * 1.6 + 0.10) * (0.55 + 0.45 * shadow) + lamp * 0.12;
   c = mix(c, foamLight, foam * 0.55 * (1.0 - ice));
-  c += (uShallow * 0.9 + 0.05 + lamp * 0.1) * crest * 0.55;
+  c += (shallow * 0.9 + 0.05 + lamp * 0.1) * crest * 0.55;
 
   if (ice > 0.0) {
     // Clear dark sheets split by cracks, dusted with snow towards the banks.
@@ -204,8 +216,8 @@ export function createWater(ctx: RenderContext): SceneSystem {
   Object.assign(uniforms, env.uniforms, {
     tReflection: { value: target.texture },
     uMirror: { value: new Matrix4() },
-    uDeep: { value: palette.waterDeep },
-    uShallow: { value: palette.waterShallow },
+    uDeep: { value: [env.before.waterDeep, env.after.waterDeep] },
+    uShallow: { value: [env.before.waterShallow, env.after.waterShallow] },
     uKey: { value: palette.key },
     uKeyDir: { value: palette.keyDirection },
     uSkyTint: { value: palette.skyMid },

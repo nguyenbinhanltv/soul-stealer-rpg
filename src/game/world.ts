@@ -205,7 +205,9 @@ export interface World {
     groups: Recruit[][];
     queue: PendingSpawn[];
     groupTimer: number;
-    zoneAnnounced: boolean;
+    /** What has happened since the warden fell, and where he did. */
+    triumph: 'fallen' | 'announced' | 'passed';
+    grave: { x: number; z: number };
   };
 }
 
@@ -288,7 +290,7 @@ export function createWorld(): World {
     volley: { age: 0, recallWanted: false, returning: 0, power: 0, manualLock: false },
     wheel: { age: 0, heard: 0 },
     arsenal: { gained: 0, surplus: 0, manifestLeft: -1, mergeLeft: 0 },
-    director: { groups: [], queue: [], groupTimer: 0, zoneAnnounced: false },
+    director: { groups: [], queue: [], groupTimer: 0, triumph: 'fallen', grave: { x: 0, z: 0 } },
   };
 }
 

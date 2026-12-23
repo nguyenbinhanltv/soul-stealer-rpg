@@ -48,7 +48,7 @@ varying vec4 vSize;
 varying vec4 vState;
 varying float vShape;
 uniform vec3 uTint;
-uniform float uSnow;
+uniform vec2 uSnow;
 
 /** Signed distance to a slice of a circle that opens forward. */
 float slice(vec2 p, float half_, float r) {
@@ -106,7 +106,7 @@ void main() {
   float urgency = fill * fill;
 
   // On snow the ink has to be thicker to stay red instead of turning pink.
-  float thick = 1.0 + 0.55 * uSnow;
+  float thick = 1.0 + 0.55 * uSnow.y;
   vec3 ink = deepen(uTint);
   float cover = inside * (0.13 + 0.12 * wisp + 0.10 * ripple) * thick + inner * 0.20 * thick + filled * (0.07 + 0.16 * wisp + 0.08 * urgency * urgency) * thick;
   vec3 light = ink * cover * 1.15 + uTint * inside * (ripple * 0.10 + wisp * 0.045 + inner * 0.14);

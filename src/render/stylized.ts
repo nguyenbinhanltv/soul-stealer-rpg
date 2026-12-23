@@ -7,7 +7,7 @@
  * meant to glow use glowMaterial() or their own HDR shader.
  */
 import { Color, MeshBasicMaterial, ShaderChunk, type IUniform, type MeshStandardMaterial } from 'three';
-import { LOCAL_LIGHTS, type Environment } from './environment';
+import { LOCAL_LIGHTS, SEASON_GLSL, type Environment } from './environment';
 
 /** Highest value a lit, non-emissive surface may reach. */
 export const LIT_LIMIT = 0.96;
@@ -27,6 +27,8 @@ export interface StylizeOptions {
   wind?: number;
   /** Adds the per-material flash and dissolve controls in `material.userData.fx`. */
   fx?: boolean;
+  /** Belongs to one season: `turnOf(material)` says whether that one comes (1), goes (-1) or stays (0). Needs `fx`. */
+  turns?: boolean;
   /** For two-sided leaves whose normals follow the clump: do not flip them on back faces. */
   softNormals?: boolean;
 }
@@ -103,14 +105,17 @@ ${LOCAL_LIGHT_GLSL}
 uniform vec3 uRimColor;
 uniform float uStRim;
 uniform float uStLamp;
-#if defined(ST_DETAIL) || defined(ST_SNOW) || defined(ST_FX)
+#if defined(ST_DETAIL) || defined(ST_SNOW) || defined(ST_FX) || defined(ST_TURN)
 uniform sampler2D uNoise;
 #endif
 #ifdef ST_DETAIL
 uniform float uStDetail;
 #endif
-#ifdef ST_SNOW
-uniform float uSnow;
+#if defined(ST_SNOW) || defined(ST_TURN)
+${SEASON_GLSL}
+#endif
+#ifdef ST_TURN
+uniform float uStTurn;
 #endif
 #ifdef ST_WET
 uniform float uWaterLevel;
@@ -126,9 +131,17 @@ uniform vec3 uStAura;
 const FRAGMENT_DISSOLVE = /* glsl */ `
 #ifdef ST_FX
 float stBurn = 1.0;
-if (uStDissolve > 0.0) {
+float stGone = uStDissolve;
+#ifdef ST_TURN
+if (uStTurn != 0.0) {
+  // The old leaves are torn off as the front arrives, and the new ones open behind it.
+  float stPast = passed(vStWorld.xz);
+  stGone = uStTurn > 0.0 ? 1.0 - smoothstep(1.5, 8.0, stPast) : smoothstep(-2.0, 2.5, stPast);
+}
+#endif
+if (stGone > 0.0) {
   float stN = texture2D(uNoise, vStWorld.xy * 0.45 + vStWorld.z * 0.31).r;
-  stBurn = stN + 0.12 - uStDissolve * 1.2;
+  stBurn = stN + 0.12 - stGone * 1.2;
   if (stBurn < 0.0) discard;
 }
 #endif
@@ -172,20 +185,21 @@ vec3 stNormal = inverseTransformDirection(normal, viewMatrix);
 }
 #endif
 #ifdef ST_SNOW
-if (uSnow > 0.0) {
+float stSnow = snowAt(vStWorld.xz);
+if (stSnow > 0.0) {
   // Two unrelated scales, so the texture's repeat never shows. Wind has swept the thin places bare.
   vec4 stNear = texture2D(uNoise, vStWorld.xz * 0.23);
   vec4 stFar = texture2D(uNoise, vStWorld.zx * 0.067 + 0.37);
   float stGrit = stNear.r * 0.55 + stFar.r * 0.45;
   // Slopes up to about 50 degrees, such as roofs, still hold some.
-  float stCover = smoothstep(0.76, 0.94, stNormal.y * 0.6 + 0.4 + (stGrit - 0.5) * 1.4) * uSnow;
+  float stCover = smoothstep(0.76, 0.94, stNormal.y * 0.6 + 0.4 + (stGrit - 0.5) * 1.4) * stSnow;
   stCover *= smoothstep(0.0, 0.12, vStWorld.y + 0.05);
   // Soft drifts: hollows are bluer, crests catch the light.
   vec2 stDrift = (stNear.ba - 0.5) * 0.5 + (stFar.ab - 0.5) * 0.35;
   stNormal = normalize(stNormal - vec3(stDrift.x, 0.0, stDrift.y) * stCover);
   normal = normalize((viewMatrix * vec4(stNormal, 0.0)).xyz);
   // Bare ground is dark with meltwater, which is what makes the snow read as white.
-  diffuseColor.rgb *= 1.0 - 0.42 * uSnow;
+  diffuseColor.rgb *= 1.0 - 0.42 * stSnow;
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.62, 0.72, 0.87), vec3(0.95, 0.97, 1.0), smoothstep(0.35, 0.65, stGrit)), stCover);
   roughnessFactor = mix(roughnessFactor, 0.94, stCover);
   metalnessFactor *= 1.0 - stCover;
@@ -200,13 +214,20 @@ float stFacing = saturate(dot(normal, normalize(vViewPosition)));
   float stRim = pow(1.0 - stFacing, 3.0) * (0.35 + 0.65 * saturate(stNormal.y * 0.6 + 0.4));
   stLit += uRimColor * (stRim * uStRim);
 }
+#ifdef ST_SNOW
+if (uFront.w > 0.0) {
+  // A line of light runs over the stones with the front.
+  float stAhead = passed(vStWorld.xz) - 0.4;
+  stLit += (uRimColor * 0.32 + 0.04) * (uFront.w * exp(-stAhead * stAhead * 1.4)) * (0.35 + diffuseColor.rgb * 1.6);
+}
+#endif
 #ifdef ST_FX
 stLit = mix(stLit, vec3(1.0), uStFlash * 0.85);
 #endif
 stLit *= min(1.0, ST_LIT_LIMIT / max(max(stLit.r, stLit.g), max(stLit.b, 1e-4)));
 #ifdef ST_FX
 totalEmissiveRadiance += vec3(uStFlash * uStFlash * 0.35) + uStAura * pow(1.0 - stFacing, 2.5);
-if (uStDissolve > 0.0) totalEmissiveRadiance += uStEdge * (1.0 - smoothstep(0.0, 0.09, stBurn));
+if (stGone > 0.0) totalEmissiveRadiance += uStEdge * (1.0 - smoothstep(0.0, 0.09, stBurn));
 #endif
 vec3 outgoingLight = stLit + totalEmissiveRadiance;
 `;
@@ -226,13 +247,14 @@ function inject(source: string, marker: string, code: string, where: 'after' | '
  * patch, so call this again on every clone; identical options share a program.
  */
 export function stylize<M extends MeshStandardMaterial>(material: M, env: Environment, options: StylizeOptions = {}): M {
-  const { rim = 0.5, lamp = 1, detail = 0, snow = false, wet = false, wind = 0, fx = false, softNormals = false } = options;
+  const { rim = 0.5, lamp = 1, detail = 0, snow = false, wet = false, wind = 0, fx = false, turns = false, softNormals = false } = options;
   const defines: Record<string, string> = { ...material.defines, ST_LIT_LIMIT: LIT_LIMIT.toFixed(3) };
   if (detail > 0) defines.ST_DETAIL = '';
   if (snow) defines.ST_SNOW = '';
   if (wet) defines.ST_WET = '';
   if (wind > 0) defines.ST_WIND = '';
   if (fx) defines.ST_FX = '';
+  if (turns) defines.ST_TURN = '';
   if (softNormals) defines.ST_SOFT = '';
   material.defines = defines;
 
@@ -243,6 +265,8 @@ export function stylize<M extends MeshStandardMaterial>(material: M, env: Enviro
     aura: { value: new Color(0, 0, 0) },
   };
   if (fx) material.userData.fx = controls;
+  const turn: IUniform<number> = { value: 0 };
+  if (turns) material.userData.turn = turn;
 
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, env.uniforms, {
@@ -254,6 +278,7 @@ export function stylize<M extends MeshStandardMaterial>(material: M, env: Enviro
       uStDissolve: controls.dissolve,
       uStEdge: controls.edge,
       uStAura: controls.aura,
+      uStTurn: turn,
     });
     let v = shader.vertexShader;
     v = inject(v, '#include <common>', VERTEX_PARS, 'after');
@@ -276,6 +301,8 @@ export function stylize<M extends MeshStandardMaterial>(material: M, env: Enviro
   material.needsUpdate = true;
   return material;
 }
+
+export const turnOf = (material: { userData: Record<string, unknown> }) => material.userData.turn as IUniform<number>;
 
 export const fxOf = (material: { userData: Record<string, unknown> }) => material.userData.fx as FxUniforms;
 

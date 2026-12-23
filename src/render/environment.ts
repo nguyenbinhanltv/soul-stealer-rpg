@@ -1,5 +1,5 @@
 /** The current season as numbers: blends palettes over time and feeds the shared shader uniforms. */
-import { Color, Vector3, Vector4, type DataTexture, type IUniform } from 'three';
+import { Color, MathUtils, Vector2, Vector3, Vector4, type DataTexture, type IUniform } from 'three';
 import type { BiomeId } from '../game/types';
 import { createNoiseTexture } from './noise';
 import { PALETTES, type BiomePalette } from './palette';
@@ -7,7 +7,31 @@ import { PALETTES, type BiomePalette } from './palette';
 /** Height of the pond surface. The dais and slabs the ronin walks on sit at 0. */
 export const WATER_LEVEL = -0.06;
 
-const TRANSITION = 1.8;
+/**
+ * A season arrives as a front of wind that runs outwards from one place. Behind
+ * it the pond is in the new season already, ahead of it still in the old one,
+ * while the light changes over the whole of it. `gust` is how hard it blows.
+ */
+const PASSAGE = { seconds: 3.3, gust: 1 };
+const CHANGE = { seconds: 2.2, gust: 0.6 };
+/** Metres it runs, which takes it past the last tree from anywhere on the pond, and the place it counts as gone. */
+const FRONT = { from: -2, reach: 52, gone: 1e4 };
+/** How much stronger the wind blows meanwhile. */
+const GUST_WIND = 1.6;
+
+/** For shaders with `uNoise` and the uniforms of the environment. Everything on the ground tells the season from here. */
+export const SEASON_GLSL = /* glsl */ `
+uniform vec4 uFront; // centre, radius, strength of the gust
+uniform vec2 uSnow;  // ahead of the front, and behind it
+/** Metres by which the front has passed a place; negative ahead of it. */
+float passed(vec2 p) { return uFront.z - length(p - uFront.xy); }
+/** 0 where the old season still lies, 1 where the new one has come. */
+float season(vec2 p) {
+  if (uFront.z > 999.0) return 1.0;
+  return smoothstep(0.0, 1.8, passed(p) + (textureLod(uNoise, p * 0.09, 0.0).r - 0.5) * 6.0);
+}
+float snowAt(vec2 p) { return uSnow.x == uSnow.y ? uSnow.y : mix(uSnow.x, uSnow.y, season(p)); }
+`;
 
 /** Local lights every stylised surface and the water react to: the lanterns first, then short flashes. */
 export const LANTERN_LIGHTS = 8;
@@ -37,7 +61,10 @@ function blendPalette(out: BiomePalette, a: BiomePalette, b: BiomePalette, t: nu
 export interface EnvironmentUniforms {
   [name: string]: IUniform;
   uTime: IUniform<number>;
-  uSnow: IUniform<number>;
+  /** Snow ahead of the front, and behind it. */
+  uSnow: IUniform<Vector2>;
+  /** xy: where the season set out from (x, z); z: how far it has come; w: strength of the gust. */
+  uFront: IUniform<Vector4>;
   uRimColor: IUniform<Color>;
   /** xz: wind direction times strength; y: current gust 0..1. */
   uWind: IUniform<Vector3>;
@@ -65,20 +92,25 @@ export class Environment {
   /** Season being left, and how far the change has come (1 = settled). */
   previous: BiomeId;
   blend = 1;
+  /** What lies ahead of the front, and behind it. Their colours are replaced in place. */
+  readonly before: BiomePalette;
+  readonly after: BiomePalette;
+  private pace = CHANGE;
   /** Asked for while another change was still under way. */
-  private queued: BiomeId | null = null;
+  private queued: Parameters<Environment['setBiome']> | null = null;
 
-  private readonly from: BiomePalette;
   private readonly flashes: Flash[] = Array.from({ length: FLASH_LIGHTS }, () => ({ color: new Color(), strength: 0, life: 1, left: 0 }));
 
   constructor(biome: BiomeId) {
     this.biome = biome;
     this.previous = biome;
     this.palette = copyPalette(PALETTES[biome]);
-    this.from = copyPalette(PALETTES[biome]);
+    this.before = copyPalette(PALETTES[biome]);
+    this.after = copyPalette(PALETTES[biome]);
     this.uniforms = {
       uTime: { value: 0 },
-      uSnow: { value: this.palette.snow },
+      uSnow: { value: new Vector2().setScalar(this.palette.snow) },
+      uFront: { value: new Vector4(0, 0, FRONT.gone, 0) },
       uRimColor: { value: this.palette.rim },
       uWind: { value: new Vector3() },
       uWaterLevel: { value: WATER_LEVEL },
@@ -100,37 +132,52 @@ export class Environment {
     this.uniforms.uLightPosition.value[LANTERN_LIGHTS + slot].set(x, y, z, reach);
   }
 
-  /** Fades to a season. A change already under way hurries to its end first, so nothing jumps. */
-  setBiome(biome: BiomeId): void {
+  /** Sends a season out from (x, z). A change already under way hurries to its end first, so nothing jumps. */
+  setBiome(biome: BiomeId, x = 0, z = 0, passage = false): void {
     if (this.blend < 1) {
-      this.queued = biome;
+      this.queued = [biome, x, z, passage];
       return;
     }
     if (biome === this.biome) return;
-    blendPalette(this.from, this.palette, this.palette, 0);
+    blendPalette(this.before, this.palette, this.palette, 0);
+    blendPalette(this.after, PALETTES[biome], PALETTES[biome], 0);
     this.previous = this.biome;
     this.biome = biome;
     this.blend = 0;
+    this.pace = passage ? PASSAGE : CHANGE;
+    this.uniforms.uFront.value.set(x, z, FRONT.from, 0);
+  }
+
+  /** Metres by which the front has passed a place; negative ahead of it. */
+  passed(x: number, z: number): number {
+    const front = this.uniforms.uFront.value;
+    return front.z - Math.hypot(x - front.x, z - front.y);
+  }
+
+  /** How hard the front blows at a place, 0 to 1. */
+  gustAt(x: number, z: number): number {
+    const passed = this.passed(x, z);
+    return this.uniforms.uFront.value.w * Math.exp(-passed * passed * 0.06);
   }
 
   /** `pace` is how fast wind, water and whatever falls move: less than 1 in still water. */
   update(dt: number, pace = 1): void {
     if (this.blend < 1) {
-      this.blend = Math.min(1, this.blend + (dt / TRANSITION) * (this.queued ? 3 : 1));
-      const t = this.blend * this.blend * (3 - 2 * this.blend);
-      blendPalette(this.palette, this.from, PALETTES[this.biome], t);
+      this.blend = Math.min(1, this.blend + (dt / this.pace.seconds) * (this.queued ? 3 : 1));
+      blendPalette(this.palette, this.before, this.after, MathUtils.smoothstep(this.blend, 0.04, 0.86));
       if (this.blend === 1 && this.queued) {
         const next = this.queued;
         this.queued = null;
-        this.setBiome(next);
+        this.setBiome(...next);
       }
     }
     const u = this.uniforms;
+    this.moveFront(u.uFront.value);
     u.uTime.value += dt * pace;
-    u.uSnow.value = this.palette.snow;
+    u.uSnow.value.set(this.before.snow, this.after.snow);
     const t = u.uTime.value;
     const gust = 0.5 + 0.5 * Math.sin(t * 0.37) * Math.sin(t * 0.83 + 1.7);
-    const strength = this.palette.wind * (0.55 + 0.9 * gust);
+    const strength = this.palette.wind * (0.55 + 0.9 * gust) + GUST_WIND * u.uFront.value.w;
     u.uWind.value.set(strength * 0.86, gust, strength * 0.51);
     for (let i = 0; i < FLASH_LIGHTS; i++) {
       const f = this.flashes[i];
@@ -138,6 +185,18 @@ export class Environment {
       const fade = f.left / f.life;
       u.uLightColor.value[LANTERN_LIGHTS + i].copy(f.color).multiplyScalar(f.strength * fade * fade);
     }
+  }
+
+  /** It sets out slowly and gathers speed, and the gust dies away with it. */
+  private moveFront(front: Vector4): void {
+    const t = this.blend;
+    if (t === 1) {
+      front.z = FRONT.gone;
+      front.w = 0;
+      return;
+    }
+    front.z = MathUtils.lerp(FRONT.from, FRONT.reach, t * (0.4 + 0.6 * t));
+    front.w = this.pace.gust * MathUtils.smoothstep(t, 0, 0.12) * (1 - MathUtils.smoothstep(t, 0.55, 1));
   }
 
   dispose(): void {

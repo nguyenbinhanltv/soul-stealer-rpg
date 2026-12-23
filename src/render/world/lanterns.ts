@@ -113,7 +113,9 @@ export function createLanterns(ctx: RenderContext): SceneSystem {
         // Mostly steady, with an occasional gutter, each flame on its own clock.
         const t = frame.time * 1.7 + i * 13.7;
         const flicker = 0.9 + 0.07 * Math.sin(t * 2.3) + 0.05 * Math.sin(t * 5.9 + 1.3) - 0.22 * Math.max(0, Math.sin(t * 0.31) * Math.sin(t * 1.13) - 0.72);
-        const power = flicker * lanternIntensity;
+        // The gust of a new season nearly blows it out.
+        const { x, z } = places[i].position;
+        const power = flicker * lanternIntensity * (1 - 0.8 * env.gustAt(x, z));
         light.setColorAt(i, color.copy(lantern).multiplyScalar(3.1 * power));
         haloData.setW(i, power);
         if (i < LANTERN_LIGHTS) env.uniforms.uLightColor.value[i].copy(lantern).multiplyScalar(1.25 * power);
