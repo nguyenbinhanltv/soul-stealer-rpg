@@ -1,0 +1,167 @@
+/** Burning bolts thrown by wisps and the warden. */
+import { BufferGeometry, Float32BufferAttribute } from 'three';
+import type { GameEvent } from '../../game/types';
+import type { SceneSystem } from '../contracts';
+import { LiveBatch } from './batch';
+import type { Kit } from './kit';
+import { hash, smooth } from './math';
+import { COLORS, effectMaterial, EMBER_DEEP, ORDER } from './shading';
+import type { SparkRecipe } from './sparks';
+
+const MAX_BOLTS = 64;
+/** Embers shed per bolt and second. */
+const EMBERS = 16;
+/** Bolts that may burst with a flash in one frame. A zone won puts out every one of them at once. */
+const FLASHES = 8;
+/** The warden throws up to ten salvos a second; his chest flares at most this often. */
+const FLARE_GAP = 0.15;
+
+const VERTEX = /* glsl */ `
+attribute vec4 aPlace;  // position, radius
+attribute vec4 aMotion; // velocity, seed
+attribute vec2 aLook;   // seconds alive, size of the flame
+varying vec2 vAt;
+varying vec3 vLook;     // time, seed, length of the tail
+varying float vPower;
+void main() {
+  vec4 c = viewMatrix * vec4(aPlace.xyz, 1.0);
+  vec3 v = normalize((viewMatrix * vec4(aMotion.xyz, 0.0)).xyz + vec3(1e-4, 0.0, 0.0));
+  float seen = length(v.xy);
+  vec2 axis = v.xy / max(seen, 1e-3);
+  float tail = max(5.2 * seen, 2.2) * aLook.y;
+  vAt = vec2(position.x * 1.9, position.y > 0.0 ? position.y * 1.7 : position.y * tail);
+  c.xy += (axis * vAt.y + vec2(axis.y, -axis.x) * vAt.x) * aPlace.w;
+  vLook = vec3(aLook.x, aMotion.w, tail);
+  // The pond's mirror looks up from below. Dimmer there, or every bolt would seem to be two.
+  vPower = cameraPosition.y < 0.0 ? 0.35 : 1.0;
+  gl_Position = projectionMatrix * c;
+}
+`;
+
+/** In units of the bolt's radius: a hot ball at the origin, its flame streaming towards -y. */
+const FRAGMENT = /* glsl */ `
+varying vec2 vAt;
+varying vec3 vLook;
+varying float vPower;
+uniform vec3 uTint;
+uniform vec3 uDeep;
+void main() {
+  float time = vLook.x;
+  float seed = vLook.y;
+  float back = max(-vAt.y, 0.0);
+  float far = back / vLook.z;
+  float a = texture2D(uNoise, vec2(vAt.x * 0.13 + seed * 3.0, vAt.y * 0.075 + time * 1.15 + seed)).r;
+  float b = texture2D(uNoise, vec2(vAt.x * 0.31 - seed, vAt.y * 0.16 + time * 2.1)).r;
+  float x = vAt.x + (a - 0.5) * 3.2 * smoothstep(0.0, 0.7, far);
+  float l = length(vec2(x, max(vAt.y, 0.0)));
+  float girth = mix(1.45, 0.12, pow(far, 0.75));
+  float f = l / girth;
+  float lick = spread(a * 0.55 + b * 0.45);
+  // How hot this spot burns: solid around the core, torn by the noise further back.
+  float heat = (1.0 - f * f) - smoothstep(0.0, 1.0, far) * (1.15 - lick * 1.25) - (1.0 - lick) * 0.42;
+  float shape = smoothstep(-0.16, 0.06, heat);
+  if (shape <= 0.0) discard;
+  float core = exp(-dot(vAt, vAt) * 5.0);
+  vec3 c = mix(uDeep, uTint * 1.15, smoothstep(-0.05, 0.35, heat));
+  c = mix(c, vec3(1.0, 0.24, 0.045) * 1.7, smoothstep(0.35, 0.95, heat) * (0.55 + 0.45 * lick));
+  c += vec3(1.0, 0.62, 0.22) * core * 2.8;
+  paint(c * shape * vPower, shape * (0.80 + 0.18 * core) * vPower);
+}
+`;
+
+const EMBER: SparkRecipe = { kind: 'mote', life: [0.3, 0.65], size: [0.03, 0.06], speed: [0.2, 0.9], spread: 1, lift: [0.2, 0.9], scatter: 0.12, drag: 1.5, gravity: -0.8, glow: 2.2, cover: 0.5 };
+const MUZZLE: SparkRecipe = { kind: 'spark', life: [0.14, 0.28], size: [0.05, 0.09], speed: [2, 5], spread: 0.9, drag: 4, gravity: 2, glow: 2, cover: 0.4 };
+const FIZZLE: SparkRecipe = { kind: 'spark', life: [0.18, 0.36], size: [0.05, 0.09], speed: [2, 6], spread: 1, lift: [0.5, 2], drag: 4, gravity: 9, glow: 2, cover: 0.4 };
+const SMOKE: SparkRecipe = { kind: 'puff', life: [0.4, 0.7], size: [0.28, 0.42], speed: [0.2, 0.7], spread: 1, lift: [0.5, 1.1], drag: 2, gravity: -0.3, glow: 0.12, cover: 0.42 };
+
+function boltShape(): BufferGeometry {
+  return new BufferGeometry().setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0], 3)).setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5]);
+}
+
+export function createBolts(kit: Kit): SceneSystem {
+  const { ctx, clock, glints, marks, sparks, uniforms } = kit;
+  const batch = new LiveBatch(ctx.scene, {
+    name: 'bolts',
+    shape: boltShape(),
+    material: effectMaterial('bolts', { uNoise: uniforms.uNoise, uTint: { value: COLORS.hostile }, uDeep: { value: EMBER_DEEP } }, VERTEX, FRAGMENT),
+    layout: { aPlace: 4, aMotion: 4, aLook: 2 },
+    capacity: MAX_BOLTS,
+    order: ORDER.bolt,
+    reflect: true,
+  });
+  let embers = 0;
+  let flashes = FLASHES;
+  let nextFlare = 0;
+
+  const shot = (e: Extract<GameEvent, { type: 'shoot' }>) => {
+    if (e.kind === 'lantern') {
+      // A salvo leaves him on all sides, so it shows in the lantern of his chest instead of at a muzzle.
+      if (clock.now < nextFlare) return;
+      nextFlare = clock.now + FLARE_GAP;
+      const flare = glints.add('halo', clock.now, 0.3, e.x, 2.3, e.z, 1.3);
+      flare.tint.copy(COLORS.hostile);
+      flare.power = 0.8;
+      flare.pull = 1.6;
+      return;
+    }
+    const flash = glints.add('star', clock.now, 0.16, e.x, e.y, e.z, 0.55);
+    flash.tint.copy(COLORS.hostile);
+    flash.turn = Math.random() * 1.5;
+    flash.power = 0.9;
+    sparks.burst(MUZZLE, 4, e.x, e.y, e.z, 0, 0, 0, COLORS.hostile);
+  };
+
+  const fizzle = (e: Extract<GameEvent, { type: 'projectileEnd' }>) => {
+    const bright = flashes > 0;
+    if (bright) {
+      flashes--;
+      const halo = glints.add('halo', clock.now, 0.2, e.x, e.y, e.z, 0.65);
+      halo.tint.copy(COLORS.hostile);
+      halo.power = 1.3;
+    }
+    sparks.burst(FIZZLE, bright ? 7 : 3, e.x, e.y, e.z, 0, 0, 0, COLORS.hostile);
+    sparks.burst(SMOKE, 2, e.x, e.y, e.z, 0, 0, 0, COLORS.hostile);
+  };
+
+  return {
+    name: 'vfx.bolts',
+    onEvent(event) {
+      if (event.type === 'shoot') shot(event);
+      else if (event.type === 'projectileEnd') fizzle(event);
+    },
+    update(frame, sim) {
+      const { projectiles } = sim;
+      const { data } = batch;
+      for (const bolt of projectiles) {
+        const x = bolt.px + (bolt.x - bolt.px) * frame.alpha;
+        const y = bolt.py + (bolt.y - bolt.py) * frame.alpha;
+        const z = bolt.pz + (bolt.z - bolt.pz) * frame.alpha;
+        const grown = smooth(0, 0.14, bolt.age);
+        let i = batch.next();
+        data[i++] = x;
+        data[i++] = y;
+        data[i++] = z;
+        data[i++] = bolt.radius * (0.4 + 0.6 * grown);
+        data[i++] = bolt.vx;
+        data[i++] = 0;
+        data[i++] = bolt.vz;
+        data[i++] = hash(bolt.id);
+        data[i++] = bolt.age;
+        data[i++] = grown;
+        // A patch of light on the ground tells where the bolt really is.
+        marks.glow(x, z, bolt.radius * 3.4, COLORS.hostile, 0.42, 0.16);
+      }
+      embers += projectiles.length * EMBERS * clock.dt;
+      for (; embers >= 1 && projectiles.length; embers--) {
+        const bolt = projectiles[Math.floor(Math.random() * projectiles.length)];
+        sparks.burst(EMBER, 1, bolt.x - bolt.vx * 0.03, bolt.y, bolt.z - bolt.vz * 0.03, 0, 0, 0, COLORS.hostile);
+      }
+      if (!projectiles.length) embers = 0;
+      flashes = FLASHES;
+      batch.flush();
+    },
+    dispose() {
+      batch.dispose();
+    },
+  };
+}

@@ -1,0 +1,35 @@
+/** Everything combat throws into the air. Each effect reads the simulation and writes into shared batches. */
+import type { RenderContext, SceneSystem } from '../contracts';
+import { createBars } from './bars';
+import { createBolts } from './bolts';
+import { createFlourishes } from './flourishes';
+import { createImpacts } from './impacts';
+import { createClosing, createKit, createOpening } from './kit';
+import { createLockOn } from './lockon';
+import { createMotions } from './motions';
+import { createNumbers } from './numbers';
+import { createShockwaves } from './shockwaves';
+import { createSlashes } from './slashes';
+import { createSouls } from './souls';
+import { createTelegraphs } from './telegraphs';
+import { createTrails } from './trails';
+
+export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
+  const kit = createKit(ctx);
+  return [
+    createOpening(kit),
+    createTelegraphs(kit),
+    createLockOn(kit),
+    createShockwaves(kit),
+    createSlashes(kit),
+    createTrails(kit),
+    createImpacts(kit),
+    createMotions(kit),
+    createSouls(kit),
+    createBolts(kit),
+    createFlourishes(kit),
+    createBars(kit),
+    createNumbers(kit),
+    createClosing(kit),
+  ];
+}

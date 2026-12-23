@@ -1,0 +1,214 @@
+/** Things that lie flat on the ground: rings of light, cracks, glows and the wake of a dash. */
+import { Color, PlaneGeometry, type IUniform } from 'three';
+import type { RenderContext } from '../contracts';
+import { LiveBatch } from './batch';
+import { easeOut, lerp } from './math';
+import { Pool, progress, type Timed } from './pool';
+import { BRUSH_GLSL, effectMaterial, ORDER } from './shading';
+
+/**
+ * ring   a circle painted with one brush stroke while it runs outwards
+ * crack  broken ground, glowing at first
+ * glow   a soft pool of light
+ * wake   a long streak that runs after someone
+ */
+const KIND = { ring: 0, crack: 1, glow: 2, wake: 3 } as const;
+export type MarkKind = keyof typeof KIND;
+
+/** Height above the walkable surface. Telegraphs lie just below. */
+const LIFT = 0.045;
+
+const VERTEX = /* glsl */ `
+attribute vec4 aPlace;  // x, z, yaw, kind
+attribute vec4 aSize;   // half width, half length, line width, seed
+attribute vec4 aTint;   // rgb, cover
+attribute vec3 aPhase;  // progress, power, ring radius or how far a wake has run
+varying vec2 vAt;
+varying vec4 vSize;
+varying vec4 vTint;
+varying vec3 vPhase;
+varying float vKind;
+void main() {
+  vec2 p = position.xy * 2.0 * aSize.xy;
+  float s = sin(aPlace.z);
+  float c = cos(aPlace.z);
+  vAt = p;
+  vSize = aSize;
+  vTint = aTint;
+  vPhase = aPhase;
+  vKind = aPlace.w;
+  vec3 world = vec3(aPlace.x + p.x * c + p.y * s, ${LIFT.toFixed(3)}, aPlace.y - p.x * s + p.y * c);
+  gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
+}
+`;
+
+const FRAGMENT = /* glsl */ `
+varying vec2 vAt;
+varying vec4 vSize;
+varying vec4 vTint;
+varying vec3 vPhase;
+varying float vKind;
+
+${BRUSH_GLSL}
+float dice(float a, float b) { return fract(sin(a * 91.7 + b * 47.3) * 4375.5); }
+
+/** Fissures that run outwards in straight pieces, wide in the middle and pointed at their ends. */
+float cracks(vec2 p, float radius, float wide, float count, float start, float seed) {
+  float l = length(p);
+  float cell = (atan(p.y, p.x) / 6.28318 + 0.5) * count;
+  float px = fwidth(p.x) + fwidth(p.y);
+  float found = 0.0;
+  for (int i = -1; i <= 1; i++) {
+    float place = floor(cell) + float(i);
+    float id = mod(place, count) + seed * 13.0;
+    float reach = radius * (0.55 + 0.45 * dice(id, 1.0));
+    float s = l / radius * 7.0 + dice(id, 2.0);
+    float piece = floor(s);
+    float zig = mix(dice(id, piece + 5.0), dice(id, piece + 6.0), fract(s)) - 0.5;
+    float off = abs(cell - place - 0.5 - (dice(id, 3.0) - 0.5) * 0.45 - zig * 0.5) / count * 6.28318 * l;
+    float w = wide * (0.45 + 1.1 * dice(id, piece + 20.0)) * max(0.0, 1.0 - l / reach) * step(start * radius, l);
+    found = max(found, (1.0 - smoothstep(w - px * 0.7, w + px * 0.7, off)) * step(1e-3, w));
+  }
+  return found;
+}
+
+void main() {
+  vec3 tint = vTint.rgb;
+  vec3 hot = kindle(tint);
+  float t = vPhase.x;
+  float power = vPhase.y;
+  if (vKind < 0.5) {
+    vec3 stroke = brushRing(vAt, vPhase.z, vSize.z, min(1.0, t * 5.0), t, vSize.w);
+    vec3 light = tint * stroke.x * 0.6 + mix(tint, hot, 0.45) * stroke.y * 0.9 + hot * stroke.z;
+    paint(light * power, vTint.a * stroke.x * (1.0 - t));
+  } else if (vKind < 1.5) {
+    float l = length(vAt) / vSize.x;
+    if (l > 1.0) discard;
+    float reach = 0.25 + 0.75 * smoothstep(0.0, 0.07, t);
+    float line = max(cracks(vAt, vSize.x, vSize.z, 9.0, 0.0, vSize.w), cracks(vAt, vSize.x * 0.94, vSize.z * 0.5, 17.0, 0.30, vSize.w + 0.37));
+    float pit = (1.0 - smoothstep(0.08, 0.12, l + (texture2D(uNoise, vAt * 0.5 + vSize.w).r - 0.5) * 0.12));
+    line = max(line, pit) * step(l, reach);
+    float dust = pow(max(0.0, 1.0 - l), 1.6) * spread(texture2D(uNoise, vAt * 0.21 + vSize.w).r);
+    float heat = exp(-t * 15.0);
+    float left_ = 1.0 - smoothstep(0.5, 1.0, t);
+    vec3 light = mix(vec3(0.008, 0.011, 0.018), mix(tint, hot, heat * 0.4) * power, heat) * line + tint * dust * heat * 0.4 * power;
+    paint(light * left_, (line * 0.9 + dust * 0.36) * left_ * vTint.a);
+  } else if (vKind < 2.5) {
+    float l = length(vAt / vSize.xy);
+    float soft = pow(max(0.0, 1.0 - l), 2.2);
+    paint(tint * soft * power, vTint.a * soft);
+  } else {
+    float u = vAt.y / vSize.y * 0.5 + 0.5;
+    float v = abs(vAt.x) / vSize.x;
+    float grain = spread(texture2D(uNoise, vec2(vAt.x * 0.9 + vSize.w, vAt.y * 0.07 - t * 0.2)).r);
+    float taper = smoothstep(0.0, 0.5, u) * (1.0 - smoothstep(0.88, 1.0, u));
+    float whole = smoothstep(t * 1.15 - 0.2, t * 1.15 + 0.15, grain + 0.2 * (u - 0.5)) * smoothstep(0.0, 0.04, vPhase.z - u);
+    float core = exp(-pow(v / (0.10 + 0.12 * taper), 2.0));
+    float wash = max(0.0, 1.0 - v) * grain;
+    paint((hot * core * 1.1 + tint * wash * 0.5) * taper * whole * power, vTint.a * (core + wash) * taper * whole);
+  }
+}
+`;
+
+const LAYOUT = { aPlace: 4, aSize: 4, aTint: 4, aPhase: 3 };
+
+export interface Mark extends Timed {
+  kind: number;
+  x: number;
+  z: number;
+  yaw: number;
+  /** Half extents. A ring runs from `from` to `width`. */
+  width: number;
+  length: number;
+  from: number;
+  /** Thickness of a ring or a crack, in metres. */
+  line: number;
+  /** Share of its life in which a wake runs its length. */
+  stroke: number;
+  power: number;
+  cover: number;
+  readonly tint: Color;
+  seed: number;
+}
+
+export class Marks {
+  private readonly batch: LiveBatch;
+  private readonly pool = new Pool<Mark>(36, () => ({
+    born: 0, life: 1, kind: 0, x: 0, z: 0, yaw: 0, width: 1, length: 1, from: 0, line: 0.1, stroke: 0.4, power: 1, cover: 0.5, tint: new Color(), seed: 0,
+  }));
+
+  constructor(ctx: RenderContext, uniforms: Record<string, IUniform>) {
+    this.batch = new LiveBatch(ctx.scene, {
+      name: 'marks',
+      shape: new PlaneGeometry(1, 1),
+      material: effectMaterial('marks', { uNoise: uniforms.uNoise }, VERTEX, FRAGMENT),
+      layout: LAYOUT,
+      capacity: this.pool.items.length + 72,
+      order: ORDER.mark,
+    });
+  }
+
+  add(kind: MarkKind, now: number, life: number, x: number, z: number, radius: number): Mark {
+    const mark = this.pool.take(now, life);
+    mark.kind = KIND[kind];
+    mark.x = x;
+    mark.z = z;
+    mark.yaw = 0;
+    mark.width = mark.length = radius;
+    mark.from = 0;
+    mark.line = 0.1;
+    mark.stroke = 0.4;
+    mark.power = 1;
+    mark.cover = 0.4;
+    mark.seed = Math.random();
+    return mark;
+  }
+
+  /** A pool of light for this frame only. */
+  glow(x: number, z: number, radius: number, tint: Color, power: number, cover: number): void {
+    this.write(KIND.glow, x, z, 0, radius, radius, 0, 0, tint, cover, 0, power, 0);
+  }
+
+  flush(now: number): void {
+    for (const m of this.pool.items) {
+      const t = progress(m, now);
+      if (t < 0) continue;
+      if (m.kind === KIND.ring) {
+        const radius = lerp(m.from, m.width, easeOut(t, 2.6));
+        const bounds = radius * 1.02 + m.line * 1.8;
+        this.write(m.kind, m.x, m.z, 0, bounds, bounds, m.line, m.seed, m.tint, m.cover, t, m.power * (1 - t) ** 1.4, radius);
+      } else {
+        const power = m.kind === KIND.crack ? m.power : m.power * (1 - t) ** 2;
+        this.write(m.kind, m.x, m.z, m.yaw, m.width, m.length, m.line, m.seed, m.tint, m.kind === KIND.crack ? m.cover : m.cover * (1 - t), t, power, (t / m.stroke) * 1.05);
+      }
+    }
+    this.batch.flush();
+  }
+
+  private write(
+    kind: number, x: number, z: number, yaw: number, width: number, length: number, line: number, seed: number,
+    tint: Color, cover: number, t: number, power: number, radius: number,
+  ): void {
+    const { data } = this.batch;
+    let i = this.batch.next();
+    data[i++] = x;
+    data[i++] = z;
+    data[i++] = yaw;
+    data[i++] = kind;
+    data[i++] = width;
+    data[i++] = length;
+    data[i++] = line;
+    data[i++] = seed;
+    data[i++] = tint.r;
+    data[i++] = tint.g;
+    data[i++] = tint.b;
+    data[i++] = cover;
+    data[i++] = t;
+    data[i++] = power;
+    data[i++] = radius;
+  }
+
+  dispose(): void {
+    this.batch.dispose();
+  }
+}

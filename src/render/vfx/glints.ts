@@ -1,0 +1,239 @@
+/** Short light that faces the camera: crossed flashes, halos, thin rings, streaks and cuts. */
+import { Color, PlaneGeometry, Vector3, type IUniform } from 'three';
+import type { RenderContext } from '../contracts';
+import { LiveBatch } from './batch';
+import { clamp01, easeOut, lerp, smooth } from './math';
+import { Pool, progress, type Timed } from './pool';
+import { BRUSH_GLSL, effectMaterial, ORDER } from './shading';
+
+/**
+ * star   a long ray crossed by a short one
+ * halo   a soft glow
+ * ring   a circle painted with one brush stroke, opening or closing
+ * comet  a streak that runs from one point to another, thick at its head
+ * cut    a stroke that is widest in the middle, like a blade passing through
+ */
+const KIND = { star: 0, halo: 1, ring: 2, comet: 3, cut: 4 } as const;
+export type GlintKind = keyof typeof KIND;
+
+const VERTEX = /* glsl */ `
+attribute vec4 aFrom;   // start or centre, half width or size
+attribute vec4 aTo;     // end (or how much of a ring is painted, or how hot the heart of a star is), kind
+attribute vec4 aTint;   // rgb, cover
+attribute vec4 aPhase;  // progress, power, turn, seed
+attribute vec3 aLine;   // head, tail (or ring radius, thickness), pull towards the eye
+varying vec2 vAt;
+varying vec4 vTint;
+varying vec4 vPhase;
+varying vec3 vLine;
+varying float vKind;
+varying float vExtra;   // share of a ring painted so far; heat of a star
+void main() {
+  vec4 a = viewMatrix * vec4(aFrom.xyz, 1.0);
+  vec4 c = a;
+  if (aTo.w > 2.5) {
+    vec4 b = viewMatrix * vec4(aTo.xyz, 1.0);
+    vec2 d = b.xy / min(b.z, -0.1) - a.xy / min(a.z, -0.1);
+    float l = length(d);
+    // Dividing by the negative depth flips the direction back.
+    d = l > 1e-5 ? -d / l : vec2(1.0, 0.0);
+    c = mix(a, b, position.x + 0.5);
+    c.xy += vec2(-d.y, d.x) * (position.y * 2.0 * aFrom.w);
+    vAt = vec2(position.x + 0.5, position.y * 2.0);
+  } else {
+    float s = sin(aPhase.z);
+    float k = cos(aPhase.z);
+    vAt = position.xy * 2.0;
+    c.xy += vec2(vAt.x * k - vAt.y * s, vAt.x * s + vAt.y * k) * aFrom.w;
+  }
+  // Slides along the line of sight, so a flash inside a body is not buried by it.
+  c.xyz *= 1.0 - aLine.z / max(length(c.xyz), 1.0);
+  vTint = aTint;
+  vPhase = aPhase;
+  vLine = aLine;
+  vKind = aTo.w;
+  vExtra = aTo.x;
+  gl_Position = projectionMatrix * c;
+}
+`;
+
+const FRAGMENT = /* glsl */ `
+varying vec2 vAt;
+varying vec4 vTint;
+varying vec4 vPhase;
+varying vec3 vLine;
+varying float vKind;
+varying float vExtra;
+${BRUSH_GLSL}
+float ray(vec2 p, float reach, float width) {
+  float x = max(0.0, 1.0 - abs(p.x) / reach);
+  float w = width * x + 0.004;
+  return x * exp(-pow(p.y / w, 2.0));
+}
+
+void main() {
+  vec3 tint = vTint.rgb;
+  vec3 hot = kindle(tint);
+  float power = vPhase.y;
+  if (vKind < 0.5) {
+    float l = length(vAt);
+    float rays = ray(vAt, 1.0, 0.038) + ray(vAt.yx, 0.5, 0.042) * 0.8;
+    float core = exp(-l * l * 70.0);
+    float body = pow(max(0.0, 1.0 - l), 3.0);
+    vec3 c = mix(tint, hot, exp(-l * l * 9.0) * vExtra);
+    paint((c * (rays * 1.7 + core * 1.5) + tint * body * 0.35) * power, vTint.a * saturate(rays + body * 0.6) * saturate(power * power));
+  } else if (vKind < 1.5) {
+    float soft = pow(max(0.0, 1.0 - length(vAt)), 2.4);
+    paint(tint * soft * power, vTint.a * soft * saturate(power));
+  } else if (vKind < 2.5) {
+    vec3 stroke = brushRing(vAt, vLine.x, vLine.y, vExtra, vPhase.x, vPhase.w);
+    vec3 light = tint * stroke.x * 0.55 + mix(tint, hot, 0.6) * stroke.y * 0.95 + hot * stroke.z * 1.8;
+    paint(light * power, vTint.a * stroke.x * saturate(power));
+  } else {
+    float span = max(vLine.x - vLine.y, 1e-3);
+    float q = (vAt.x - vLine.y) / span;
+    if (q <= 0.0 || q >= 1.0) discard;
+    float swell = vKind < 3.5 ? pow(q, 0.8) * (1.0 - smoothstep(0.93, 1.0, q)) : pow(sin(3.14159 * q), 0.8);
+    float grain = spread(texture2D(uNoise, vec2(vAt.x * 0.35 + vPhase.w, vAt.y * 0.22 + vPhase.w * 5.0)).r);
+    float w = max(swell, 0.02);
+    float core = exp(-pow(vAt.y / (0.24 * w), 2.0));
+    float sheath = exp(-pow(vAt.y / (0.62 * w), 2.0)) * (0.25 + 0.75 * grain);
+    paint((hot * core * 1.9 + tint * sheath * 0.6) * swell * power, vTint.a * (core * 0.6 + sheath * 0.5) * swell * saturate(power));
+  }
+}
+`;
+
+const LAYOUT = { aFrom: 4, aTo: 4, aTint: 4, aPhase: 4, aLine: 3 };
+
+export interface Glint extends Timed {
+  kind: number;
+  /** World positions, or offsets from `follow` when that is set. */
+  readonly from: Vector3;
+  readonly to: Vector3;
+  follow: Vector3 | null;
+  /** Half size of a star, halo or the final radius of a ring; half width of a streak. */
+  size: number;
+  /** Radius a ring starts from. */
+  start: number;
+  /** Thickness of a ring in metres, and the share of its life in which it is painted. */
+  line: number;
+  stroke: number;
+  /** How far the heart of a star burns away from its tint: 1 for a flash, less where the colour itself is the message. */
+  heat: number;
+  turn: number;
+  power: number;
+  cover: number;
+  pull: number;
+  readonly tint: Color;
+  seed: number;
+}
+
+export class Glints {
+  private readonly batch: LiveBatch;
+  private readonly pool = new Pool<Glint>(72, () => ({
+    born: 0, life: 1, kind: 0, from: new Vector3(), to: new Vector3(), follow: null, size: 1, start: 0, line: 0.03, stroke: 0.4, heat: 1, turn: 0, power: 1, cover: 0.3, pull: 0.5, tint: new Color(), seed: 0,
+  }));
+
+  constructor(ctx: RenderContext, uniforms: Record<string, IUniform>) {
+    this.batch = new LiveBatch(ctx.scene, {
+      name: 'glints',
+      shape: new PlaneGeometry(1, 1),
+      material: effectMaterial('glints', { uNoise: uniforms.uNoise }, VERTEX, FRAGMENT),
+      layout: LAYOUT,
+      capacity: this.pool.items.length + 12,
+      order: ORDER.glint,
+    });
+  }
+
+  add(kind: GlintKind, now: number, life: number, x: number, y: number, z: number, size: number): Glint {
+    const glint = this.pool.take(now, life);
+    glint.kind = KIND[kind];
+    glint.from.set(x, y, z);
+    glint.to.set(x, y, z);
+    glint.follow = null;
+    glint.size = size;
+    glint.start = 0;
+    glint.line = 0.03;
+    glint.stroke = 0.4;
+    glint.heat = 1;
+    glint.turn = 0;
+    glint.power = 1;
+    glint.cover = 0.25;
+    glint.pull = 0.5;
+    glint.seed = Math.random();
+    return glint;
+  }
+
+  /** A halo or star for this frame only. */
+  draw(kind: 'halo' | 'star', at: Vector3, size: number, turn: number, tint: Color, power: number, cover: number, pull: number): void {
+    this.write(KIND[kind], at.x, at.y, at.z, 1, at.y, at.z, size, tint, cover, 0, power, turn, 0, 0, 0, pull);
+  }
+
+  flush(now: number): void {
+    for (const g of this.pool.items) {
+      const t = progress(g, now);
+      if (t < 0) continue;
+      const ox = g.follow ? g.follow.x : 0;
+      const oy = g.follow ? g.follow.y : 0;
+      const oz = g.follow ? g.follow.z : 0;
+      let size = g.size;
+      let power = g.power * (1 - t) ** 1.6;
+      let head = 0;
+      let tail = 0;
+      let extra = g.heat;
+      if (g.kind === KIND.star) size *= 0.5 + 0.5 * easeOut(t * 3.5);
+      else if (g.kind === KIND.halo) size *= 0.85 + 0.3 * t;
+      else if (g.kind === KIND.ring) {
+        const closing = g.start > g.size;
+        const radius = lerp(g.start, g.size, closing ? t * t : easeOut(t, 2.8));
+        size = radius * 1.02 + g.line * 1.6;
+        head = radius / size;
+        tail = g.line / size;
+        extra = closing ? 1 : easeOut(t / g.stroke, 1.6);
+        // A closing ring gathers strength; an opening one spends it.
+        power = closing ? g.power * smooth(0, 0.5, t) * (1 - smooth(0.88, 1, t)) : g.power * (1 - t) ** 1.3;
+      } else {
+        head = easeOut(t / 0.42, 2.2);
+        tail = clamp01((t - 0.16) / 0.84) ** 1.5;
+        power = g.power * (1 - smooth(0.55, 1, t));
+      }
+      const streak = g.kind >= KIND.comet;
+      this.write(
+        g.kind, ox + g.from.x, oy + g.from.y, oz + g.from.z, streak ? ox + g.to.x : extra, oy + g.to.y, oz + g.to.z,
+        size, g.tint, g.cover, t, power, g.turn, g.seed, head, tail, g.pull,
+      );
+    }
+    this.batch.flush();
+  }
+
+  private write(
+    kind: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, size: number,
+    tint: Color, cover: number, t: number, power: number, turn: number, seed: number, head: number, tail: number, pull: number,
+  ): void {
+    const { data } = this.batch;
+    let i = this.batch.next();
+    data[i++] = ax;
+    data[i++] = ay;
+    data[i++] = az;
+    data[i++] = size;
+    data[i++] = bx;
+    data[i++] = by;
+    data[i++] = bz;
+    data[i++] = kind;
+    data[i++] = tint.r;
+    data[i++] = tint.g;
+    data[i++] = tint.b;
+    data[i++] = cover;
+    data[i++] = t;
+    data[i++] = power;
+    data[i++] = turn;
+    data[i++] = seed;
+    data[i++] = head;
+    data[i++] = tail;
+    data[i++] = pull;
+  }
+
+  dispose(): void {
+    this.batch.dispose();
+  }
+}
