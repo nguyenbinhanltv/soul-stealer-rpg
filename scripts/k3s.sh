@@ -72,11 +72,11 @@ store_kubeconfig() {
         die "this kubeconfig points to $server, which is this computer. Add --server https://<address of the k3s server>:6443" ;;
     esac
   fi
-  if [ -f "$CONFIG" ]; then mv "$CONFIG" "$CONFIG.previous"; fi
+  # Tested before it is stored, so a mistyped address cannot replace access that works.
+  CONFIG="$TEMP/config" check_access
   mv "$TEMP/config" "$CONFIG"
   chmod 600 "$CONFIG"
   say "ok   stored in $CONFIG, readable only by you"
-  check_access
 }
 
 check_access() {
