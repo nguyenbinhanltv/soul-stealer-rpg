@@ -1,0 +1,362 @@
+/**
+ * Contract between the simulation and everything that displays it.
+ *
+ * Conventions
+ * - Metres, seconds, radians. Y is up; gameplay happens on the XZ plane.
+ * - `facing` 0 looks along +Z and grows towards +X, so a direction is
+ *   (sin(facing), cos(facing)) and `object3D.rotation.y = facing` just works.
+ * - Anything that moves carries its previous-tick position (`px`, `py`, `pz`).
+ *   Views interpolate between the two with `FrameInfo.alpha`.
+ * - The simulation never imports Three.js and never touches the DOM.
+ */
+
+export type BiomeId = 'spring' | 'autumn' | 'winter';
+export type BladeArchetype = 'slash' | 'pierce' | 'crush';
+export type BladeTier = 1 | 2 | 3 | 4 | 5;
+export type EnemyKind = 'husk' | 'wisp' | 'brute' | 'warden';
+
+/** One tick of player intent. Move axes are world-space and at most length 1. */
+export interface PlayerInput {
+  moveX: number;
+  moveZ: number;
+  /** Held. Only used while auto-slash is off. */
+  slash: boolean;
+  /** True only on the tick the key went down. */
+  dash: boolean;
+  /** True only on the tick the key went down. Launches, or recalls when blades are out. */
+  volley: boolean;
+  /** True only on the tick the key went down. */
+  cycleTarget: boolean;
+  /** True only on the tick the key went down. */
+  toggleAuto: boolean;
+}
+
+export type PlayerAction = 'idle' | 'run' | 'dash' | 'slash' | 'cast' | 'recall' | 'hurt' | 'dead';
+
+export interface PlayerState {
+  x: number;
+  z: number;
+  px: number;
+  pz: number;
+  vx: number;
+  vz: number;
+  facing: number;
+  hp: number;
+  maxHp: number;
+  action: PlayerAction;
+  /** Seconds since `action` began. */
+  actionTime: number;
+  /** Planned length of the action in seconds; 0 for open-ended ones (idle, run, dead). */
+  actionDuration: number;
+  /** Which of the three slashes is playing. */
+  combo: 0 | 1 | 2;
+  dashCooldownLeft: number;
+  dashCooldown: number;
+  /** Seconds of invulnerability left, from dashing or from having just been hit. */
+  invulnLeft: number;
+  autoSlash: boolean;
+  /** Multipliers after soul fervor, rank and mode are applied. 1 = base. */
+  attackSpeed: number;
+  damageMul: number;
+}
+
+/**
+ * orbit   floating in the fan behind the ronin's back
+ * aim     lifted out of the fan, turning towards the target
+ * flight  travelling to the target
+ * hold    planted in the ground or hovering where it struck, waiting for recall
+ * recall  cleaving its way back to the ronin
+ */
+export type BladePhase = 'orbit' | 'aim' | 'flight' | 'hold' | 'recall';
+
+/** The simulation owns the full pose in every phase, so views only interpolate it. */
+export interface BladeState {
+  id: number;
+  archetype: BladeArchetype;
+  tier: BladeTier;
+  /** Position in the fan, 0 at the ronin's left. */
+  slot: number;
+  phase: BladePhase;
+  phaseTime: number;
+  /** Grip position. */
+  x: number;
+  y: number;
+  z: number;
+  px: number;
+  py: number;
+  pz: number;
+  /** Unit vector from grip to tip. */
+  dx: number;
+  dy: number;
+  dz: number;
+  pdx: number;
+  pdy: number;
+  pdz: number;
+  /** Rotation about the grip-to-tip axis; grows without wrapping while a blade spins. */
+  roll: number;
+  proll: number;
+  /** Set for a moment after a merge so the view can flare. Seconds left. */
+  evolveLeft: number;
+}
+
+export type EnemyAnim =
+  | 'spawn'
+  | 'idle'
+  | 'move'
+  | 'windup'
+  | 'attack'
+  | 'recover'
+  | 'hurt'
+  | 'stagger'
+  | 'death';
+
+/** Which attack a windup/attack/recover belongs to. */
+export type AttackId = 'claw' | 'bolt' | 'slam' | 'cleave' | 'leap' | 'barrage' | 'summon' | 'roar';
+
+export interface EnemyState {
+  id: number;
+  kind: EnemyKind;
+  x: number;
+  /** Height of the feet above the water; wisps hover and the warden leaps. */
+  y: number;
+  z: number;
+  px: number;
+  py: number;
+  pz: number;
+  facing: number;
+  hp: number;
+  maxHp: number;
+  /** Body radius on the ground plane and height, for hits, bars and effects. */
+  radius: number;
+  height: number;
+  elite: boolean;
+  anim: EnemyAnim;
+  /** Seconds since `anim` began. */
+  animTime: number;
+  /** Planned length of `anim` in seconds; 0 for looping ones (idle, move). */
+  animDuration: number;
+  attack: AttackId | null;
+  /** 1 on the tick it was hit, fading to 0. */
+  flash: number;
+}
+
+export type OrbPhase = 'burst' | 'hover' | 'homing';
+
+export interface OrbState {
+  id: number;
+  phase: OrbPhase;
+  age: number;
+  x: number;
+  y: number;
+  z: number;
+  px: number;
+  py: number;
+  pz: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  /** Souls it is worth; also drives its size. */
+  value: number;
+}
+
+export interface ProjectileState {
+  id: number;
+  kind: 'wisp' | 'lantern';
+  x: number;
+  y: number;
+  z: number;
+  px: number;
+  py: number;
+  pz: number;
+  vx: number;
+  vz: number;
+  radius: number;
+  age: number;
+}
+
+/** A warning painted on the ground. It is safe to stand in until `time` reaches `duration`. */
+export interface TelegraphState {
+  id: number;
+  ownerId: number;
+  shape: 'circle' | 'sector' | 'line';
+  x: number;
+  z: number;
+  facing: number;
+  /** Circle and sector radius, or line length. */
+  radius: number;
+  /** Sector half-angle. */
+  halfAngle: number;
+  /** Line width. */
+  width: number;
+  time: number;
+  duration: number;
+}
+
+/** An expanding ring on the water. Hostile ones must be dashed through. */
+export interface ShockwaveState {
+  id: number;
+  x: number;
+  z: number;
+  radius: number;
+  pradius: number;
+  maxRadius: number;
+  /** Thickness of the damaging band. */
+  width: number;
+  hostile: boolean;
+}
+
+export interface BossState {
+  enemyId: number;
+  name: string;
+  epithet: string;
+  hp: number;
+  maxHp: number;
+  phase: 1 | 2;
+}
+
+export type WavePhase = 'intermission' | 'fighting' | 'boss' | 'cleared';
+
+export interface WaveState {
+  /** 1-based zone number; it keeps counting past the last biome. */
+  zone: number;
+  /** 1-based wave inside the zone. The last wave is the boss. */
+  index: number;
+  total: number;
+  /** Enemies still to be defeated in this wave, including ones not yet spawned. */
+  remaining: number;
+  phase: WavePhase;
+  /** Seconds left of an intermission or cleared pause. */
+  timer: number;
+}
+
+export interface RankState {
+  /** Index into RANKS. */
+  index: number;
+  points: number;
+  /** Points at which the current rank started and at which the next begins (null at the top). */
+  floor: number;
+  next: number | null;
+}
+
+export interface SoulState {
+  /** Fills towards `need`; when it is full a new blade manifests. */
+  gauge: number;
+  need: number;
+  /** 0..1: how strongly recent souls are boosting attack speed and damage. */
+  fervor: number;
+  devoured: number;
+}
+
+export interface VolleyState {
+  /** ready -> flying -> (recalling) -> cooldown -> ready */
+  phase: 'ready' | 'flying' | 'recalling' | 'cooldown';
+  cooldownLeft: number;
+  cooldown: number;
+}
+
+export interface RunStats {
+  time: number;
+  kills: number;
+  bossKills: number;
+  merges: number;
+  damageDealt: number;
+  damageTaken: number;
+}
+
+/**
+ * title    attract mode: the ronin idles, nothing attacks
+ * playing  a run is under way
+ * dead     the ronin fell; the world keeps animating
+ */
+export type RunPhase = 'title' | 'playing' | 'dead';
+
+export interface SimState {
+  phase: RunPhase;
+  seed: number;
+  tick: number;
+  time: number;
+  biome: BiomeId;
+  player: PlayerState;
+  blades: BladeState[];
+  enemies: EnemyState[];
+  orbs: OrbState[];
+  projectiles: ProjectileState[];
+  telegraphs: TelegraphState[];
+  shockwaves: ShockwaveState[];
+  soul: SoulState;
+  volley: VolleyState;
+  /** Enemy the blades are locked on, or 0. */
+  lockId: number;
+  wave: WaveState;
+  rank: RankState;
+  boss: BossState | null;
+  stats: RunStats;
+}
+
+export type DamageSource = 'katana' | BladeArchetype | 'recall' | 'cleave';
+
+/** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
+export type GameEvent =
+  | { type: 'runStart' }
+  | { type: 'slash'; x: number; z: number; facing: number; combo: 0 | 1 | 2; range: number; halfAngle: number; duration: number; burst: boolean }
+  | { type: 'hit'; enemyId: number; x: number; y: number; z: number; dirX: number; dirZ: number; damage: number; crit: boolean; source: DamageSource }
+  | { type: 'kill'; enemyId: number; kind: EnemyKind; x: number; y: number; z: number; elite: boolean }
+  | { type: 'devour'; x: number; y: number; z: number; value: number }
+  | { type: 'gaugeFull' }
+  | { type: 'bladeGained'; bladeId: number; archetype: BladeArchetype; tier: BladeTier }
+  | { type: 'bladeMerged'; bladeId: number; consumedId: number; archetype: BladeArchetype; tier: BladeTier }
+  | { type: 'lock'; enemyId: number }
+  | { type: 'volleyLaunch'; count: number; targetId: number }
+  | { type: 'bladeLaunch'; bladeId: number; archetype: BladeArchetype }
+  | { type: 'bladeImpact'; bladeId: number; archetype: BladeArchetype; x: number; y: number; z: number; radius: number }
+  | { type: 'recallStart'; count: number }
+  | { type: 'bladeReturn'; bladeId: number }
+  | { type: 'recallCleave'; x: number; z: number; radius: number }
+  | { type: 'dash'; x: number; z: number; dirX: number; dirZ: number; duration: number }
+  | { type: 'dodge'; x: number; z: number }
+  | { type: 'playerHit'; damage: number; dirX: number; dirZ: number }
+  | { type: 'playerHeal'; amount: number }
+  | { type: 'playerDeath' }
+  | { type: 'autoSlash'; enabled: boolean }
+  | { type: 'enemySpawn'; enemyId: number; kind: EnemyKind; x: number; z: number; elite: boolean }
+  | { type: 'enemyAttack'; enemyId: number; attack: AttackId; x: number; z: number }
+  | { type: 'shoot'; x: number; y: number; z: number; kind: ProjectileState['kind'] }
+  | { type: 'projectileEnd'; x: number; y: number; z: number; kind: ProjectileState['kind'] }
+  | { type: 'groundImpact'; x: number; z: number; radius: number; hostile: boolean }
+  | { type: 'waveStart'; zone: number; index: number; total: number; boss: boolean }
+  | { type: 'waveClear'; zone: number; index: number }
+  | { type: 'bossSpawn'; enemyId: number; name: string; epithet: string }
+  | { type: 'bossPhase'; phase: 2 }
+  | { type: 'bossDefeated'; x: number; z: number }
+  | { type: 'zoneClear'; zone: number; nextBiome: BiomeId }
+  | { type: 'rankUp'; index: number }
+  | { type: 'biome'; biome: BiomeId };
+
+export interface RunOptions {
+  seed?: number;
+  biome?: BiomeId;
+}
+
+/** Shortcuts for the automated browser check and the debug panel. They never run in normal play. */
+export interface SimDebug {
+  setInvulnerable(on: boolean): void;
+  grantBlade(archetype: BladeArchetype, tier: BladeTier): void;
+  /** Clears the field and jumps to the given wave; `total` means the boss. */
+  gotoWave(index: number): void;
+  spawn(kind: EnemyKind, x: number, z: number): number;
+  hurtBoss(fraction: number): void;
+}
+
+export interface Sim {
+  /** Live state. Read it, never write to it. Array contents are replaced as entities come and go. */
+  readonly state: SimState;
+  /** Advances exactly one tick of TICK seconds. */
+  step(input: PlayerInput): void;
+  /** Returns the events since the last call, oldest first, and clears them. */
+  drainEvents(): GameEvent[];
+  startRun(options?: RunOptions): void;
+  toTitle(): void;
+  /** Changes the scenery only; the wave in progress carries on. */
+  setBiome(biome: BiomeId): void;
+  readonly debug: SimDebug;
+}
