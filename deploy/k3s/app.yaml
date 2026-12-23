@@ -63,15 +63,21 @@ spec:
   ports:
     - { name: http, port: 80, targetPort: http }
 ---
-# k3s's own Traefik answers this host on both 80 and 443.
+# cert-manager fetches the certificate and renews it.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: soul-stealer-rpg
   namespace: soul-stealer-rpg
   labels: { app: soul-stealer-rpg }
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
 spec:
-  ingressClassName: traefik
+  ingressClassName: nginx
+  tls:
+    - hosts: [soul-stealer.alandev.io.vn]
+      secretName: soul-stealer-rpg-tls
   rules:
     - host: soul-stealer.alandev.io.vn
       http:

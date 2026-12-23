@@ -81,20 +81,22 @@ Each release is checked before it counts: the page, its scripts and styles, ever
 
 ## Deploy to the k3s cluster
 
-The game runs in the namespace `soul-stealer-rpg` at `soul-stealer.alandev.io.vn`.
+The game runs in the namespace `soul-stealer-rpg` at `soul-stealer.alandev.io.vn`. The cluster needs ingress-nginx, and cert-manager with an issuer named `letsencrypt-prod` for the certificate.
 
 Before the first deployment:
 
 1. Push to `main` and wait for the `image` workflow under Actions. It runs the checks, builds the image, tests it and publishes it to GitHub's registry under the commit id.
-2. Make the package public, once, in its settings on GitHub. The cluster pulls it without a password.
+2. Check that the package is public in its settings on GitHub. The cluster pulls it without a password.
 3. Point a DNS record for `soul-stealer.alandev.io.vn` at the cluster.
-4. Install `kubectl` here, and make sure this computer can reach port 6443 of the server.
+4. Install `kubectl` here.
 
-Give the script access to the cluster. On the k3s server the file is `/etc/rancher/k3s/k3s.yaml`; it names the server as `127.0.0.1`, so pass the real address:
+Give the script access to the cluster with a kubeconfig, for example the one Rancher offers for download:
 
 ```sh
-bash scripts/k3s.sh kubeconfig <file> --server https://<address>:6443
+bash scripts/k3s.sh kubeconfig <file>
 ```
+
+The file on the k3s server itself, `/etc/rancher/k3s/k3s.yaml`, names the server as `127.0.0.1`. With that one, add `--server https://<address>:6443`.
 
 It is added to `~/.kube/config` as the context `k3s`, next to any clusters already there, so `kubectl` works everywhere on this computer. **A kubeconfig is a password to the cluster. Never put one in this repository, which is public.** Delete the file you copied from once this works.
 

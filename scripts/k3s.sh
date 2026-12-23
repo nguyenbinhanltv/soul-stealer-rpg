@@ -2,28 +2,29 @@
 # Deploys the game to a k3s cluster.
 #
 #   scripts/k3s.sh kubeconfig <file | -> [--server https://<address>:6443]
-#                              add the cluster to this computer's kubeconfig as context "k3s"
+#                              add the cluster to this computer's kubeconfig as context "k3s";
+#                              --server replaces the loopback address in k3s's own file
 #   scripts/k3s.sh deploy [commit]   roll out the image CI built for a commit (default: HEAD),
 #                              check it, and go back to the previous one if the check fails
 #   scripts/k3s.sh rollback    return to the previous version
 #   scripts/k3s.sh status      what is running
 #   scripts/k3s.sh check       check the running version, inside the cluster and on the domain
 #
-# Every command names the context "k3s" in ~/.kube/config, whichever context is selected there.
-# Set KUBE_CONTEXT to use another one.
+# Every command names the context "k3s", whichever one is selected in the kubeconfig.
+# KUBE_CONTEXT names another context, and KUBECONFIG another file than ~/.kube/config.
 set -euo pipefail
 
 APP=soul-stealer-rpg
 NAMESPACE=soul-stealer-rpg
 DOMAIN=soul-stealer.alandev.io.vn
 REPOSITORY=nguyenbinhanltv/soul-stealer-rpg
-CONFIG="$HOME/.kube/config"
+CONFIG="${KUBECONFIG:-$HOME/.kube/config}"
 CONTEXT="${KUBE_CONTEXT:-k3s}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
 TEMP=''
 FORWARD=''
@@ -39,7 +40,7 @@ cluster() { kubectl --kubeconfig "$CONFIG" --context "$CONTEXT" "$@"; }
 kube() { cluster --request-timeout=20s "$@"; }
 need_access() {
   kubectl --kubeconfig "$CONFIG" config get-contexts "$CONTEXT" >/dev/null 2>&1 ||
-    die "$CONFIG has no context named $CONTEXT. Run: bash scripts/k3s.sh kubeconfig <file> --server https://<address>:6443"
+    die "$CONFIG has no context named $CONTEXT. Run: bash scripts/k3s.sh kubeconfig <file>"
 }
 
 # --- Cluster access ---------------------------------------------------------------
@@ -143,8 +144,8 @@ check_domain() {
     if [ "$code" = 200 ]; then say "ok   $scheme://$DOMAIN is live"; return 0; fi
     say "     $scheme://$DOMAIN does not answer yet (HTTP $code)"
   done
-  say "     Point $DOMAIN at one of these addresses:"
-  kube -n "$NAMESPACE" get ingress "$APP" -o 'jsonpath={range .status.loadBalancer.ingress[*]}{"       "}{.ip}{.hostname}{"\n"}{end}'
+  say "     Its DNS record must lead to the cluster, and a new certificate takes a minute or two:"
+  kube -n "$NAMESPACE" get certificate 2>/dev/null | sed 's/^/     /' || true
   return 1
 }
 
