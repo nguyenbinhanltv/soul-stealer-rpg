@@ -1,0 +1,46 @@
+{
+  "name": "hon-kiem",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Hồn Kiếm: a 3D web action RPG about a lone ronin and the blades that devour souls.",
+  "type": "module",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "setup": "bash scripts/setup.sh",
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "vite build",
+    "preview": "vite preview --strictPort",
+    "start": "bash scripts/deploy.sh local",
+    "assets:build": "node scripts/assets/build.mjs",
+    "assets:check": "node scripts/assets/check.mjs",
+    "verify:web": "node scripts/verify/web.mjs",
+    "verify": "bash scripts/deploy.sh verify"
+  },
+  "dependencies": {
+    "@fontsource/be-vietnam-pro": "5.3.1",
+    "@fontsource/cormorant-garamond": "5.3.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.188.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "playwright": "1.66.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
+  }
+}

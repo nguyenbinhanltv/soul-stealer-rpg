@@ -1,0 +1,12 @@
+node_modules/
+dist/
+logs/
+releases/
+.deploy/
+artifacts/
+*.blend
+*.blend1
+__pycache__/
+.DS_Store
+.env
+.env.*
