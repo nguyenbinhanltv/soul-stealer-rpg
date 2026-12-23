@@ -55,7 +55,7 @@ export interface PlayerState {
   /** Seconds of invulnerability left, from dashing or from having just been hit. */
   invulnLeft: number;
   autoSlash: boolean;
-  /** Multipliers after soul fervor, rank and mode are applied. 1 = base. */
+  /** Multipliers after soul fervor, rank, mode and, for damage, the tiers in the fan. 1 = base. */
   attackSpeed: number;
   damageMul: number;
 }
@@ -304,6 +304,7 @@ export type GameEvent =
   | { type: 'devour'; x: number; y: number; z: number; value: number }
   | { type: 'gaugeFull' }
   | { type: 'bladeGained'; bladeId: number; archetype: BladeArchetype; tier: BladeTier }
+  /** `consumedId` equals `bladeId` when a full fan has no pair and souls raise one blade alone. */
   | { type: 'bladeMerged'; bladeId: number; consumedId: number; archetype: BladeArchetype; tier: BladeTier }
   | { type: 'lock'; enemyId: number }
   | { type: 'volleyLaunch'; count: number; targetId: number }

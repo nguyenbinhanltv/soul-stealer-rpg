@@ -12,6 +12,7 @@ import { PostPipeline } from '../render/post';
 import { defaultQuality, QUALITY, ResolutionGovernor } from '../render/quality';
 import { createVfxSystems } from '../render/vfx';
 import { createWorldSystems } from '../render/world';
+import { roman } from '../ui/format';
 import type { GameCommands, HudBanner, HudStore } from '../ui/store';
 import { InputController } from './input';
 
@@ -19,9 +20,6 @@ const MAX_STEPS = 5;
 const HUD_INTERVAL = 1 / 12;
 const BEST_KEY = 'hon-kiem.best';
 const IDLE: PlayerInput = { moveX: 0, moveZ: 0, slash: false, dash: false, volley: false, cycleTarget: false, toggleAuto: false };
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
-
-export const roman = (n: number) => ROMAN[n - 1] ?? String(n);
 
 function readBest(): number {
   try {
