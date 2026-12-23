@@ -88,7 +88,7 @@ The game runs at https://soul-stealer.alandev.io.vn, in the namespace `indie-gam
 1. runs the checks, builds the image, tests it and publishes it to GitHub's registry under the commit id;
 2. writes `deploy/k3s/app.yaml` with that commit id to the branch `deploy`.
 
-Argo CD notices the branch within about three minutes and replaces the pods one at a time. A version that does not become ready never receives a player: the previous pods keep running.
+Argo CD notices the branch within about three minutes and starts the new pod before it stops the old one. A version that does not become ready never receives a player: the previous pod keeps running.
 
 Do not change the game with `kubectl`. Argo CD puts back whatever the branch says.
 

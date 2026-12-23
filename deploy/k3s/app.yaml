@@ -6,7 +6,7 @@ metadata:
   namespace: indie-game-libraries
   labels: { app: soul-stealer-rpg }
 spec:
-  replicas: 2
+  replicas: 1
   revisionHistoryLimit: 5
   progressDeadlineSeconds: 150
   selector:
