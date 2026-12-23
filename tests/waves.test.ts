@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BIOME_ORDER, BOSS_NAMES, ENEMIES, INTERMISSION, PLAYER, RANK_BONUS, RANKS, WAVES_PER_ZONE, ZONE_GROWTH, ZONE_PAUSE } from '../src/game/config';
+import { BIOME_ORDER, BOSS_NAMES, ENEMIES, INTERMISSION, LATE_ZONES, PLAYER, RANK_BONUS, RANKS, WAVES_PER_ZONE, ZONE_GROWTH, ZONE_PAUSE, zoneHealth } from '../src/game/config';
 import { Rng } from '../src/game/rng';
 import { createSim } from '../src/game/sim';
 import type { GameEvent } from '../src/game/types';
@@ -133,6 +133,11 @@ describe('the course of a run', () => {
     expect(husk?.maxHp).toBe(Math.round(ENEMIES.husk.hp * ZONE_GROWTH.hp));
   });
 
+  it('slows the growth of enemy health once blades and rank are at their best', () => {
+    expect([1, 2, 5].map(zoneHealth)).toEqual([0, 1, 4].map((past) => ZONE_GROWTH.hp ** past));
+    expect(zoneHealth(7) / zoneHealth(5)).toBeCloseTo(LATE_ZONES.hp ** 2);
+  });
+
   it('goes round the seasons for as long as he lives', () => {
     const field = new Field({ waves: true, biome: 'spring' });
     const seasons = [field.state.biome];
@@ -212,7 +217,7 @@ describe('the title and starting over', () => {
     expect(state.player).toBe(player);
     expect(state.blades).toBe(blades);
     expect(state).toMatchObject({ seed: 99, biome: 'winter', tick: 0, time: 0, phase: 'playing' });
-    expect(player).toMatchObject({ x: 0, z: 0, hp: PLAYER.maxHp, maxHp: PLAYER.maxHp, autoSlash: true });
+    expect(player).toMatchObject({ x: 0, z: 0, hp: PLAYER.maxHp, maxHp: PLAYER.maxHp });
     expect(stats).toEqual({ time: 0, kills: 0, bossKills: 0, merges: 0, damageDealt: 0, damageTaken: 0 });
     expect(soul).toMatchObject({ gauge: 0, fervor: 0, devoured: 0 });
     expect(blades).toHaveLength(2);
@@ -220,6 +225,17 @@ describe('the title and starting over', () => {
     field.sim.toTitle();
     expect(state).toMatchObject({ phase: 'title', biome: 'winter' });
     expect(blades).toHaveLength(5);
+  });
+
+  it('remembers the choice to slash by hand', () => {
+    const field = new Field({ waves: true });
+    field.sheathe();
+    field.sim.startRun();
+    expect(field.state.player.autoSlash).toBe(false);
+    field.sim.toTitle();
+    field.sim.startRun();
+    expect(field.state.player.autoSlash).toBe(false);
+    expect(createSim().state.player.autoSlash).toBe(true);
   });
 
   it('uses another seed for every run unless told which', () => {

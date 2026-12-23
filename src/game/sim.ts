@@ -154,7 +154,8 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   state.seed = seed;
   state.tick = 0;
   state.time = 0;
-  Object.assign(state.player, createPlayer(TITLE_FACING));
+  // Slashing by hand is the player's choice, not part of the run.
+  Object.assign(state.player, createPlayer(TITLE_FACING), { autoSlash: state.player.autoSlash });
   state.blades.length = 0;
   for (const [archetype, tier] of blades) state.blades.push(createBlade(w, archetype, tier, state.blades.length));
   Object.assign(state.soul, { gauge: 0, need: SOUL.baseNeed, fervor: 0, devoured: 0 });

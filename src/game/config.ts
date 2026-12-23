@@ -134,6 +134,14 @@ export const ELITE = { size: 1.2, hp: 2.4, damage: 1.35, speed: 1.12, souls: 3, 
 /** Enemy health and damage are multiplied by these for every zone after the first. */
 export const ZONE_GROWTH = { hp: 2.1, damage: 1.3 } as const;
 
+/** By this zone every blade and rank is at its best, so from here on health grows by `hp` instead. */
+export const LATE_ZONES = { from: 5, hp: 1.25 } as const;
+
+export function zoneHealth(zone: number): number {
+  const early = Math.min(zone, LATE_ZONES.from) - 1;
+  return ZONE_GROWTH.hp ** early * LATE_ZONES.hp ** (zone - 1 - early);
+}
+
 export const WAVES_PER_ZONE = 5;
 export const INTERMISSION = 3;
 export const ZONE_PAUSE = 6;

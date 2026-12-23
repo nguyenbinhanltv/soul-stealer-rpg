@@ -1,6 +1,6 @@
 /** What every enemy shares: rising, turning, walking, winding up, being interrupted and dying. */
 import { bendRoundLanterns, freeSpot } from '../arena';
-import { ELITE, ENEMIES, TICK, ZONE_GROWTH } from '../config';
+import { ELITE, ENEMIES, TICK, ZONE_GROWTH, zoneHealth } from '../config';
 import { dropWarning, isDue } from '../hazards';
 import { EPSILON, length, share, TAU, turnTowards } from '../math';
 import { releaseSouls } from '../orbs';
@@ -49,7 +49,7 @@ export function spawnEnemy(w: World, kind: EnemyKind, x: number, z: number, elit
   const { wave, player, enemies } = w.state;
   const zonesPast = wave.zone - 1;
   const size = elite ? ELITE.size : 1;
-  const hp = Math.round(spec.hp * ZONE_GROWTH.hp ** zonesPast * (elite ? ELITE.hp : 1));
+  const hp = Math.round(spec.hp * zoneHealth(wave.zone) * (elite ? ELITE.hp : 1));
   const spot = freeSpot(x, z, spec.radius * size);
   const enemy: Enemy = {
     id: nextId(w),
