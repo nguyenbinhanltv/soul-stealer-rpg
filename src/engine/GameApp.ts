@@ -1,0 +1,458 @@
+/** Owns the renderer, the simulation, every visual system and the frame loop. */
+import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
+import { BIOME_NAMES, BIOME_ORDER, BLADES, RANKS, TICK } from '../game/config';
+import { createSim } from '../game/sim';
+import type { BiomeId, GameEvent, PlayerInput, Sim } from '../game/types';
+import { createActorSystems } from '../render/actors';
+import { LoadedAssets } from '../render/assets';
+import { CameraRig } from '../render/camera';
+import type { FrameInfo, PlayerAnchors, QualityLevel, RenderContext, SceneSystem } from '../render/contracts';
+import { Environment } from '../render/environment';
+import { PostPipeline } from '../render/post';
+import { defaultQuality, QUALITY, ResolutionGovernor } from '../render/quality';
+import { createVfxSystems } from '../render/vfx';
+import { createWorldSystems } from '../render/world';
+import type { GameCommands, HudBanner, HudStore } from '../ui/store';
+import { InputController } from './input';
+
+const MAX_STEPS = 5;
+const HUD_INTERVAL = 1 / 12;
+const BEST_KEY = 'hon-kiem.best';
+const IDLE: PlayerInput = { moveX: 0, moveZ: 0, slash: false, dash: false, volley: false, cycleTarget: false, toggleAuto: false };
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+
+export const roman = (n: number) => ROMAN[n - 1] ?? String(n);
+
+function readBest(): number {
+  try {
+    return Number(localStorage.getItem(BEST_KEY)) || 0;
+  } catch {
+    return 0; // storage can be blocked; the best score is only a nicety
+  }
+}
+
+export class GameApp implements GameCommands {
+  readonly sim: Sim = createSim();
+  readonly input: InputController;
+  readonly renderer: WebGLRenderer;
+
+  private readonly scene = new Scene();
+  private readonly camera = new PerspectiveCamera(30, 1, 0.5, 140);
+  private readonly env = new Environment('spring');
+  private readonly rig = new CameraRig(this.camera);
+  private readonly post: PostPipeline;
+  private readonly governor = new ResolutionGovernor();
+  private readonly abort = new AbortController();
+  private readonly anchors: PlayerAnchors = {
+    root: new Vector3(),
+    chest: new Vector3(0, 1.2, 0),
+    back: new Vector3(0, 1.3, -0.3),
+    sheath: new Vector3(0, 0.9, 0),
+    hat: new Vector3(0, 1.8, 0),
+    handL: new Vector3(0, 1, 0),
+    bladeBase: new Vector3(),
+    bladeTip: new Vector3(),
+  };
+  private readonly resize: ResizeObserver;
+  private assets: LoadedAssets | null = null;
+  private ctx: RenderContext | null = null;
+  private systems: SceneSystem[] = [];
+  private raf = 0;
+  private last = 0;
+  private time = 0;
+  private accumulator = 0;
+  private hitstop = 0;
+  private hitstopRest = 0;
+  /** Real seconds of slow motion left. */
+  private slowLeft = 0;
+  private paused = false;
+  private disposed = false;
+  private resized = false;
+  private hudTimer = 0;
+  private bannerId = 0;
+  private perfTime = 0;
+  private perfFrames = 0;
+  private quality: QualityLevel;
+  /** Turned off by the automated check, which needs a stable resolution. */
+  adaptive = true;
+  /** Stops the simulation but keeps drawing, so the automated check can photograph an exact moment. */
+  frozen = false;
+
+  constructor(
+    private readonly host: HTMLElement,
+    private readonly hud: HudStore,
+    quality: QualityLevel = defaultQuality(),
+  ) {
+    this.quality = quality;
+    const settings = QUALITY[quality];
+    // MSAA happens on the HDR target, so the canvas itself needs neither samples nor depth.
+    this.renderer = new WebGLRenderer({ antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    this.renderer.outputColorSpace = SRGBColorSpace;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFShadowMap;
+    this.renderer.info.autoReset = false;
+    const canvas = this.renderer.domElement;
+    canvas.className = 'game-canvas';
+    canvas.style.cssText = 'display:block;width:100%;height:100%';
+    canvas.setAttribute('aria-hidden', 'true');
+    host.appendChild(canvas);
+    this.post = new PostPipeline(this.renderer, settings);
+
+    this.input = new InputController(host, {
+      onPause: () => (this.paused ? this.resume() : this.pause()),
+      onDebug: () => this.toggleDebug(),
+      onBiome: (index) => this.setBiome(BIOME_ORDER[index]),
+    });
+    const options = { signal: this.abort.signal };
+    canvas.addEventListener(
+      'webglcontextlost',
+      (event) => {
+        event.preventDefault();
+        cancelAnimationFrame(this.raf);
+        this.hud.set({ screen: 'error', error: 'The graphics context was lost. Reload the page to continue.' });
+      },
+      options,
+    );
+    document.addEventListener('visibilitychange', () => document.hidden && this.pause(), options);
+    // Resizing clears the canvas, so it waits for the next frame, which draws right after.
+    this.resize = new ResizeObserver(() => (this.resized = true));
+    this.resize.observe(host);
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const applyMotion = () => (this.rig.shakeScale = motion.matches ? 0.15 : 1);
+    applyMotion();
+    motion.addEventListener('change', applyMotion, options);
+    this.hud.set({ screen: 'loading', progress: 0, error: null, best: readBest(), quality });
+    if (new URLSearchParams(location.search).has('automation')) {
+      Object.assign(window, { __HON_KIEM__: { app: this, sim: this.sim, hud: this.hud } });
+    }
+  }
+
+  async load(): Promise<void> {
+    try {
+      const assets = await LoadedAssets.load(import.meta.env.BASE_URL, (progress) => this.hud.set({ progress }), this.abort.signal);
+      if (this.disposed) {
+        assets.dispose();
+        return;
+      }
+      this.assets = assets;
+      const { renderer, scene, camera, env, anchors } = this;
+      const ctx: RenderContext = { renderer, scene, camera, env, anchors, assets, quality: QUALITY[this.quality] };
+      this.ctx = ctx;
+      this.systems = [...createWorldSystems(ctx), ...createActorSystems(ctx), ...createVfxSystems(ctx)];
+      this.applySize();
+      // Compile every shader now rather than on the first swing.
+      this.frame(0);
+      await this.post.compile(scene, camera);
+      if (this.disposed) return;
+      this.rig.snap();
+      this.hud.set({ screen: 'title', progress: 1 });
+      this.last = performance.now();
+      this.raf = requestAnimationFrame(this.tick);
+    } catch (error) {
+      if (this.disposed) return;
+      this.hud.set({ screen: 'error', error: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  // --- Commands from the interface ---------------------------------------
+
+  start(): void {
+    if (!this.ctx) return;
+    this.sim.startRun({ seed: Math.floor(Math.random() * 2 ** 31), biome: this.sim.state.biome });
+    this.paused = false;
+    this.hitstop = 0;
+    this.slowLeft = 0;
+    this.input.release();
+    this.input.enabled = true;
+    this.hud.set({ screen: 'playing', banner: null });
+  }
+
+  pause(): void {
+    if (this.paused || this.sim.state.phase !== 'playing' || !this.ctx) return;
+    this.paused = true;
+    this.input.release();
+    this.input.enabled = false;
+    this.hud.set({ screen: 'paused' });
+  }
+
+  resume(): void {
+    if (!this.paused) return;
+    this.paused = false;
+    this.input.enabled = true;
+    this.hud.set({ screen: 'playing' });
+  }
+
+  toTitle(): void {
+    this.paused = false;
+    this.input.release();
+    this.input.enabled = false;
+    this.sim.toTitle();
+    this.hud.set({ screen: 'title', banner: null });
+  }
+
+  setBiome(biome: BiomeId): void {
+    this.sim.setBiome(biome);
+  }
+
+  setQuality(level: QualityLevel): void {
+    if (level === this.quality) return;
+    this.quality = level;
+    const settings = QUALITY[level];
+    if (this.ctx) this.ctx.quality = settings;
+    this.post.setQuality(settings);
+    for (const system of this.systems) system.setQuality?.(settings);
+    this.governor.reset();
+    this.resized = true;
+    this.hud.set({ quality: level });
+  }
+
+  toggleAuto(): void {
+    this.input.press('toggleAuto');
+  }
+
+  toggleDebug(): void {
+    this.hud.set({ debug: !this.hud.get().debug });
+  }
+
+  // --- Frame loop ------------------------------------------------------------
+
+  private readonly tick = (now: number): void => {
+    this.raf = requestAnimationFrame(this.tick);
+    const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
+    this.last = now;
+    if (this.adaptive && this.governor.update(dt)) this.resized = true;
+    if (this.resized) this.applySize();
+    this.frame(dt);
+  };
+
+  private frame(dt: number): void {
+    if (!this.ctx) return;
+    this.time += dt;
+    this.hitstopRest = Math.max(0, this.hitstopRest - dt);
+
+    let steps = 0;
+    if (!this.paused && !this.frozen) {
+      if (this.hitstop > 0) this.hitstop = Math.max(0, this.hitstop - dt);
+      else {
+        this.slowLeft = Math.max(0, this.slowLeft - dt);
+        this.accumulator += dt * (1 - 0.7 * MathUtils.smoothstep(this.slowLeft, 0, 0.5));
+      }
+      while (this.accumulator >= TICK && steps < MAX_STEPS) {
+        this.sim.step(this.input.enabled ? this.input.sample() : IDLE);
+        this.accumulator -= TICK;
+        steps++;
+      }
+      // Too slow to keep up: drop the backlog rather than spiral.
+      if (steps === MAX_STEPS) this.accumulator = 0;
+    }
+    const { state } = this.sim;
+    const frame: FrameInfo = { dt, simDt: steps * TICK, time: this.time, alpha: Math.min(1, this.accumulator / TICK) };
+
+    for (const event of this.sim.drainEvents()) {
+      this.react(event);
+      for (const system of this.systems) system.onEvent?.(event, state);
+    }
+    this.env.update(dt);
+    for (const system of this.systems) system.update(frame, state);
+    this.rig.update(frame, state, this.anchors);
+
+    const { feedback } = this.post;
+    feedback.hurt = Math.max(0, feedback.hurt - dt * 1.8);
+    const hp = state.player.hp / state.player.maxHp;
+    const drain = state.phase === 'dead' ? 0.75 : state.phase === 'playing' && hp < 0.3 ? (0.3 - hp) * 1.4 : 0;
+    feedback.drain += (drain - feedback.drain) * Math.min(1, dt * 3);
+
+    this.renderer.info.reset();
+    for (const system of this.systems) system.beforeRender?.(frame);
+    this.post.render(this.scene, this.camera, this.env.palette, this.time);
+
+    this.publish(dt);
+  }
+
+  /** Camera, hit-stop and announcements. The systems handle everything else. */
+  private react(event: GameEvent): void {
+    const { rig } = this;
+    switch (event.type) {
+      case 'hit':
+        if (event.source === 'katana') rig.kick(event.dirX, event.dirZ, event.crit ? 0.14 : 0.06);
+        if (event.crit) this.freeze(0.045);
+        break;
+      case 'bladeImpact':
+        if (event.archetype === 'crush') {
+          rig.shake(0.34);
+          this.freeze(0.05);
+        }
+        break;
+      case 'recallCleave':
+        rig.shake(0.3);
+        this.freeze(0.06);
+        break;
+      case 'groundImpact':
+        rig.shake(event.hostile ? 0.45 : 0.3);
+        break;
+      case 'playerHit':
+        rig.shake(0.5);
+        rig.kick(event.dirX, event.dirZ, 0.3);
+        this.post.feedback.hurt = 1;
+        this.freeze(0.07);
+        break;
+      case 'playerDeath':
+        rig.shake(0.7);
+        this.freeze(0.25);
+        this.slowLeft = 1.1;
+        this.input.enabled = false;
+        this.saveBest();
+        this.hud.set({ screen: 'dead', banner: null });
+        break;
+      case 'waveStart':
+        if (!event.boss) this.announce('wave', `Wave ${event.index}`, `Zone ${roman(event.zone)} · ${BIOME_NAMES[this.sim.state.biome].meaning}`);
+        break;
+      case 'bossSpawn':
+        rig.shake(0.6);
+        this.announce('boss', event.name, event.epithet);
+        break;
+      case 'bossPhase':
+        rig.shake(0.7);
+        this.announce('phase', 'The lantern burns red', 'Its strikes come faster');
+        break;
+      case 'bossDefeated':
+        rig.shake(1);
+        this.freeze(0.22);
+        this.slowLeft = 1.3;
+        break;
+      case 'zoneClear':
+        this.announce('zone', `Zone ${roman(event.zone)} conquered`, `${BIOME_NAMES[event.nextBiome].meaning} awaits`);
+        this.saveBest();
+        break;
+      case 'rankUp':
+        this.announce('rank', RANKS[event.index].name, RANKS[event.index].meaning);
+        break;
+      case 'bladeGained':
+        this.announce('blade', BLADES[event.archetype].name, `${BLADES[event.archetype].meaning} joins the fan`);
+        break;
+      case 'bladeMerged':
+        // With a full fan and no pair to merge, souls raise a single blade, which then names itself as consumed.
+        this.announce('merge', `${BLADES[event.archetype].name} ${roman(event.tier)}`, event.consumedId === event.bladeId ? 'Souls have tempered it' : 'Two blades became one');
+        break;
+      case 'biome':
+        this.env.setBiome(event.biome);
+        this.hud.set({ biome: event.biome });
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** Brief freeze on heavy hits, rationed so busy fights keep flowing. */
+  private freeze(seconds: number): void {
+    if (this.hitstopRest > 0 && seconds < 0.1) return;
+    this.hitstop = Math.max(this.hitstop, seconds);
+    this.hitstopRest = 0.28;
+  }
+
+  private announce(kind: HudBanner['kind'], title: string, sub: string): void {
+    this.hud.set({ banner: { id: ++this.bannerId, kind, title, sub } });
+  }
+
+  private saveBest(): void {
+    const { points } = this.sim.state.rank;
+    if (points <= this.hud.get().best) return;
+    try {
+      localStorage.setItem(BEST_KEY, String(points));
+    } catch {
+      // Storage can be blocked; keep the score for this visit only.
+    }
+    this.hud.set({ best: points });
+  }
+
+  private publish(dt: number): void {
+    this.perfTime += dt;
+    this.perfFrames++;
+    this.hudTimer -= dt;
+    if (this.hudTimer > 0) return;
+    this.hudTimer = HUD_INTERVAL;
+    const { player, soul, volley, wave, rank, boss, blades, stats, biome } = this.sim.state;
+    const current = this.hud.get();
+    const sameBlades =
+      current.blades.length === blades.length &&
+      blades.every((b, i) => {
+        const h = current.blades[i];
+        return h.id === b.id && h.tier === b.tier && h.phase === b.phase;
+      });
+    this.hud.set({
+      hp: player.hp,
+      maxHp: player.maxHp,
+      gauge: soul.gauge,
+      need: soul.need,
+      fervor: soul.fervor,
+      autoSlash: player.autoSlash,
+      dash: player.dashCooldown > 0 ? 1 - player.dashCooldownLeft / player.dashCooldown : 1,
+      volley: volley.phase,
+      volleyReady: volley.phase === 'cooldown' && volley.cooldown > 0 ? 1 - volley.cooldownLeft / volley.cooldown : 1,
+      blades: sameBlades ? current.blades : blades.map(({ id, archetype, tier, phase }) => ({ id, archetype, tier, phase })),
+      zone: wave.zone,
+      wave: wave.index,
+      waveTotal: wave.total,
+      wavePhase: wave.phase,
+      remaining: wave.remaining,
+      rank: rank.index,
+      rankPoints: rank.points,
+      rankFloor: rank.floor,
+      rankNext: rank.next,
+      boss: boss && { name: boss.name, epithet: boss.epithet, hp: boss.hp / boss.maxHp, phase: boss.phase },
+      biome,
+      devoured: soul.devoured,
+      kills: stats.kills,
+      merges: stats.merges,
+      bossKills: stats.bossKills,
+      time: stats.time,
+    });
+    if (this.perfTime >= 0.5) {
+      const { render, memory, programs } = this.renderer.info;
+      this.hud.set({
+        perf: {
+          fps: Math.round(this.perfFrames / this.perfTime),
+          frameMs: Math.round((this.perfTime / this.perfFrames) * 10000) / 10,
+          calls: render.calls,
+          triangles: render.triangles,
+          geometries: memory.geometries,
+          textures: memory.textures,
+          programs: programs?.length ?? 0,
+          dpr: Math.round(this.renderer.getPixelRatio() * 100) / 100,
+        },
+      });
+      this.perfTime = 0;
+      this.perfFrames = 0;
+    }
+  }
+
+  private applySize(): void {
+    this.resized = false;
+    const width = Math.max(1, this.host.clientWidth);
+    const height = Math.max(1, this.host.clientHeight);
+    const dpr = Math.min(window.devicePixelRatio || 1, QUALITY[this.quality].maxDpr) * this.governor.scale;
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(width, height, false);
+    this.post.setSize(Math.floor(width * dpr), Math.floor(height * dpr));
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    cancelAnimationFrame(this.raf);
+    this.abort.abort();
+    this.resize.disconnect();
+    this.input.dispose();
+    for (const system of this.systems.reverse()) system.dispose();
+    this.systems = [];
+    this.post.dispose();
+    this.env.dispose();
+    this.assets?.dispose();
+    this.scene.clear();
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+    this.renderer.domElement.remove();
+  }
+}

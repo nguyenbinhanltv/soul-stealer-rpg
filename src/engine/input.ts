@@ -1,0 +1,141 @@
+/** Keyboard, mouse and on-screen controls, merged into one PlayerInput per tick. */
+import type { PlayerInput } from '../game/types';
+
+type Edge = 'dash' | 'volley' | 'cycleTarget' | 'toggleAuto';
+
+const MOVE_KEYS: Record<string, readonly [number, number]> = {
+  KeyW: [0, -1],
+  ArrowUp: [0, -1],
+  KeyS: [0, 1],
+  ArrowDown: [0, 1],
+  KeyA: [-1, 0],
+  ArrowLeft: [-1, 0],
+  KeyD: [1, 0],
+  ArrowRight: [1, 0],
+};
+
+const EDGE_KEYS: Record<string, Edge> = {
+  Space: 'dash',
+  ShiftLeft: 'dash',
+  ShiftRight: 'dash',
+  KeyE: 'volley',
+  KeyK: 'volley',
+  KeyQ: 'cycleTarget',
+  KeyF: 'toggleAuto',
+};
+
+export interface InputHandlers {
+  onPause(): void;
+  onDebug(): void;
+  onBiome(index: 0 | 1 | 2): void;
+}
+
+export class InputController {
+  /** Off on menus, so keys reach buttons and nothing is queued for the run. */
+  enabled = false;
+
+  private readonly held = new Set<string>();
+  private readonly edges = new Set<Edge>();
+  private readonly stick = { x: 0, z: 0 };
+  private pointerSlash = false;
+  private touchSlash = false;
+  private readonly abort = new AbortController();
+
+  constructor(surface: HTMLElement, handlers: InputHandlers) {
+    const options = { signal: this.abort.signal };
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.metaKey || event.ctrlKey || event.altKey) return;
+        if (event.code === 'Backquote' || event.code === 'F3') {
+          event.preventDefault();
+          if (!event.repeat) handlers.onDebug();
+          return;
+        }
+        if ((event.code === 'Escape' || event.code === 'KeyP') && !event.repeat) {
+          handlers.onPause();
+          return;
+        }
+        if (!this.enabled) return;
+        if (event.code in MOVE_KEYS || event.code in EDGE_KEYS || event.code === 'KeyJ') event.preventDefault();
+        if (event.repeat) return;
+        this.held.add(event.code);
+        const edge = EDGE_KEYS[event.code];
+        if (edge) this.edges.add(edge);
+        const digit = ['Digit1', 'Digit2', 'Digit3'].indexOf(event.code);
+        if (digit >= 0) handlers.onBiome(digit as 0 | 1 | 2);
+      },
+      options,
+    );
+    window.addEventListener('keyup', (event) => this.held.delete(event.code), options);
+    window.addEventListener('blur', () => this.release(), options);
+    surface.addEventListener(
+      'pointerdown',
+      (event) => {
+        if (!this.enabled || event.pointerType === 'touch') return;
+        if (event.button === 0) this.pointerSlash = true;
+        if (event.button === 2) this.edges.add('volley');
+      },
+      options,
+    );
+    window.addEventListener('pointerup', (event) => event.button === 0 && (this.pointerSlash = false), options);
+    surface.addEventListener('contextmenu', (event) => event.preventDefault(), options);
+  }
+
+  /** On-screen stick, each axis -1..1 (z grows towards the viewer). */
+  setStick(x: number, z: number): void {
+    this.stick.x = x;
+    this.stick.z = z;
+  }
+
+  /** On-screen buttons. */
+  press(edge: Edge): void {
+    if (this.enabled) this.edges.add(edge);
+  }
+
+  setSlash(down: boolean): void {
+    this.touchSlash = down;
+  }
+
+  /** Reads the input for one tick. One-shot presses are consumed. */
+  sample(): PlayerInput {
+    let x = this.stick.x;
+    let z = this.stick.z;
+    for (const code of this.held) {
+      const axis = MOVE_KEYS[code];
+      if (!axis) continue;
+      x += axis[0];
+      z += axis[1];
+    }
+    const length = Math.hypot(x, z);
+    if (length > 1) {
+      x /= length;
+      z /= length;
+    }
+    const input: PlayerInput = {
+      moveX: x,
+      moveZ: z,
+      slash: this.pointerSlash || this.touchSlash || this.held.has('KeyJ'),
+      dash: this.edges.has('dash'),
+      volley: this.edges.has('volley'),
+      cycleTarget: this.edges.has('cycleTarget'),
+      toggleAuto: this.edges.has('toggleAuto'),
+    };
+    this.edges.clear();
+    return input;
+  }
+
+  /** Forgets everything held, for pausing and losing focus. */
+  release(): void {
+    this.held.clear();
+    this.edges.clear();
+    this.pointerSlash = false;
+    this.touchSlash = false;
+    this.setStick(0, 0);
+  }
+
+  dispose(): void {
+    this.abort.abort();
+    this.release();
+  }
+}
