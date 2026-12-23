@@ -42,6 +42,14 @@ Views interpolate positions between `px/py/pz` and `x/y/z` by `frame.alpha`, so 
 - Bloom is selective by construction. `stylize()` caps lit surfaces at 0.96, and the bloom pass keeps only what is above 1. Only emissive materials and effect shaders can glow.
 - Colour means something: cold cyan is the player and souls, hot vermilion is danger, and the season owns everything else.
 
+## Camera
+
+`CameraRig` eases between four shots: play, boss, title and fallen.
+
+- In a boss fight it looks at a point between ronin and boss, from the shortest distance that keeps both inside the part of the frame the HUD leaves free.
+- On screens narrower than 1.45:1 the lens widens and the camera steps back. The title only widens, because a ring of lanterns stands right behind it.
+- The haze thins as the camera steps back, so distant views stay clear.
+
 ## Cleanup
 
 Whoever creates a geometry, material, texture or render target disposes it. Systems release theirs in `dispose()`, `LoadedAssets` releases the GLB contents, and `GameApp.dispose()` runs all of it before giving up the WebGL context.
