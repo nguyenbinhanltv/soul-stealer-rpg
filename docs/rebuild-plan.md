@@ -22,7 +22,9 @@ The rules of the game stay as they are. What changes is everything that is seen 
 - **Proportions approved** on 2026-12-24.
 - **Rigged without a paid run.** The 54 standard bones were placed by a local Blender script on joints measured from the mesh, and the studio's own tools moved the body weights over from its donor. 17 chains (51 bones) sway: the pony tail, the front locks on each side, and 14 around the slit skirt. The skirt hangs from the thighs, not the hips, because it lies on wide trousers: hung from the hips it sank into a lifted leg.
 - **Checked in poses:** standing, guard with a closed fist, running, sitting. Up to a running stride at most 2 % of the skirt goes under the trousers. Sitting is the weak pose (13 % in front); the game has no such move.
-- **Not done yet:** expressions, test run, gear (hat, sword, scarf), and the reduction from about 75,000 to about 35,000 triangles. No game animation has been played on this rig yet.
+- **Expressions made without a paid run.** 26 face shapes (eyes, mouth, brows) were shaped by a local Blender script and put on the body by the studio's own tools, with no warnings. They are smaller than the studio's usual anime shapes, so the face stays a stern grown man's. Closed lids hide the eyeball from the front and from 35 degrees to each side. The eyes turn 12 degrees outward and 8 inward, up and down. The review VRM is 22.2 MB.
+- **Faults known.** (1) The skin of the head's neck ends in a ragged edge over the body's neck, seen close up from the front and the side; it comes from the mesh and was there before the rig. (2) There are no teeth or tongue, so an open mouth is plain dark brown. (3) Looking fully down shows a dark strip at the top of the eye, because only the visible part of the eyeball is painted. (4) In the studio, the gaze buttons Up and Down on the Expressions screen are the wrong way round; the VRM itself is right, which was checked against the VRM library.
+- **Not done yet:** the ragged neck, test run, gear (hat, sword, scarf), and the reduction from about 75,000 to about 35,000 triangles. No game animation has been played on this rig yet.
 
 ## Concepts
 
