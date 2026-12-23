@@ -1,6 +1,6 @@
 /** The blade fan, with dash and volley readiness on either side. */
 import type { CSSProperties } from 'react';
-import { BLADES, MAX_BLADES } from '../../game/config';
+import { BLADES, MAX_BLADES, WHEEL } from '../../game/config';
 import type { BladePhase, VolleyState } from '../../game/types';
 import { percent, roman } from '../format';
 import { BladeGlyph } from '../parts/BladeGlyph';
@@ -99,6 +99,7 @@ function Dash() {
 
 export const VOLLEY_LABEL: Record<VolleyState['phase'], string> = {
   ready: 'Volley',
+  wheel: 'Release',
   flying: 'Recall',
   recalling: 'Returning',
   cooldown: 'Volley',
@@ -110,12 +111,24 @@ function Volley() {
   return <Ability label={VOLLEY_LABEL[phase]} hotkey="E" ready={ready} className="ability--volley" />;
 }
 
+/** Shows up over the fan for as long as fervor could turn the wheel. */
+function WheelPrompt() {
+  const ready = useHud((s) => s.wheelReady && s.volley === 'ready');
+  return (
+    <p className="wheel-prompt" data-ready={ready} aria-hidden="true">
+      <KeyHint>R</KeyHint>
+      {WHEEL.meaning}
+    </p>
+  );
+}
+
 export function Arsenal({ touch }: { touch: boolean }) {
   return (
     <section className="arsenal" aria-label="Blades">
       {!touch && <Dash />}
       <Fan />
       {!touch && <Volley />}
+      {!touch && <WheelPrompt />}
     </section>
   );
 }

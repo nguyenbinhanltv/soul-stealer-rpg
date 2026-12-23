@@ -317,6 +317,13 @@ export function createWater(ctx: RenderContext): SceneSystem {
         case 'recallCleave':
           splash(event.x, event.z, 1.1, 6, 1.1, 3);
           break;
+        case 'wheelForm':
+        case 'wheelRelease':
+          splash(event.x, event.z, 1.2, 6, 1.4, 3);
+          break;
+        case 'wheelTurn':
+          splash(event.x, event.z, 0.5, 4, 1.1, 4);
+          break;
         case 'groundImpact':
           splash(event.x, event.z, 1.2, 5, 1.6, 3);
           break;

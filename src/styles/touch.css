@@ -44,7 +44,7 @@
   bottom: var(--bottom);
   display: grid;
   grid-template:
-    '. slash' var(--thumb)
+    'formation slash' var(--thumb)
     'volley dash' var(--thumb) / var(--thumb) var(--thumb);
   gap: var(--thumb-gap);
 }
@@ -64,6 +64,13 @@
 }
 .thumb--dash {
   grid-area: dash;
+}
+.thumb--formation {
+  grid-area: formation;
+}
+/* Of use only now and then, so it steps back until it is. */
+.thumb--formation[data-ready='false']:not(.thumb--turning) {
+  opacity: 0.62;
 }
 .thumb__disc {
   position: absolute;

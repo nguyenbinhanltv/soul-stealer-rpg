@@ -77,6 +77,20 @@ export const SOUNDS = {
     build: () => make(1.1, (o) => air(o, { seed: 27, gain: 1, attack: 0.03, decay: 0.13, from: 900, via: 3800, to: 500, sweep: 0.36, focus: 1.1 }), (o) => tone(o, { gain: 0.9, attack: 0.004, decay: 0.2, from: 180, to: 52, glide: 0.06, grit: 0.4 }), (o) => ring(o, { gain: 0.35, decay: 0.3, pitch: 1175, partials: METAL })),
     gain: 0.46, rest: 0.2, vary: 0.03, echo: 0.3, vital: true,
   },
+  /** Enough fervor for the blade wheel. */
+  kindled: {
+    build: () => make(1.3, (o) => climb(o, 0, 0.07, [12, 19], 0.32), (o) => air(o, { seed: 28, gain: 0.2, attack: 0.1, decay: 0.12, from: 1800, to: 5200, sweep: 0.3, focus: 2.6 })),
+    gain: 0.2, rest: 1, vary: 0, echo: 0.55, vital: true,
+  },
+  wheel: {
+    build: () => make(1.7, (o) => ring(o, { gain: 0.7, decay: 0.45, pitch: ROOT / 2, partials: GONG }), (o) => air(o, { seed: 29, gain: 1, attack: 0.3, decay: 0.17, from: 260, via: 1300, to: 2900, sweep: 0.6, focus: 1.5 }), (o) => ring(o, { at: 0.12, gain: 0.3, decay: 0.25, pitch: 1175, partials: METAL })),
+    gain: 0.42, rest: 0.4, vary: 0, echo: 0.35, vital: true,
+  },
+  /** Half a turn of the wheel. */
+  whirl: {
+    build: () => make(0.5, (o) => air(o, { seed: 30, gain: 1, attack: 0.13, decay: 0.07, from: 480, via: 1900, to: 560, sweep: 0.34, focus: 1.5 })),
+    gain: 0.2, rest: 0.12, vary: 0.05, echo: 0.12,
+  },
   lock: {
     build: () => make(0.09, (o) => ring(o, { gain: 1, decay: 0.014, pitch: ROOT * 6, partials: BELL })),
     gain: 0.05, rest: 0.25, vary: 0, echo: 0.1,

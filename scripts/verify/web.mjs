@@ -241,6 +241,26 @@ try {
   await thaw();
   await until((state) => state.blades.every((b) => b.phase === 'orbit'));
 
+  // --- Fervor turns the blades into a wheel, and the same key lets them go ---------------
+  await until((state) => state.volley.phase === 'ready');
+  const dealt = await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const { x, z } = sim.state.player;
+    for (const [kind, dx, dz] of [['brute', 3.4, -1.6], ['husk', -4.4, -2.6], ['husk', 4.6, 2.4], ['husk', -3, 3.6]]) sim.debug.spawn(kind, x + dx, z + dz);
+    sim.state.soul.fervor = 1;
+    return sim.state.stats.damageDealt;
+  });
+  await until((state) => state.wheel.ready);
+  await page.keyboard.press('KeyR');
+  await freezeWhen((state) => state.volley.phase === 'wheel' && state.blades[0].phaseTime > 0.8);
+  await shoot('blade-wheel');
+  await thaw();
+  const cut = await page.evaluate((before) => window.__HON_KIEM__.sim.state.stats.damageDealt - before, dealt);
+  await page.keyboard.press('KeyR');
+  await until((state) => state.volley.phase === 'flying' && state.blades.some((b) => b.phase === 'flight'));
+  check('fervor forms the blade wheel, and it breaks into a volley', cut > 0, `${cut} damage while it turned`);
+  await until((state) => state.volley.phase === 'ready');
+
   // --- Souls -------------------------------------------------------------------------
   const devoured = await page.evaluate(() => window.__HON_KIEM__.sim.state.soul.devoured);
   await until((state, _, before) => state.soul.devoured > before + 2, devoured, 40_000);

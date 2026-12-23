@@ -14,6 +14,7 @@ export const IDLE: PlayerInput = {
   slash: false,
   dash: false,
   volley: false,
+  wheel: false,
   cycleTarget: false,
   toggleAuto: false,
 };
@@ -104,7 +105,8 @@ export class Bot {
     const dx = (nearest.x - player.x) / (gap + nearest.radius);
     const dz = (nearest.z - player.z) / (gap + nearest.radius);
     const wounded = player.hp < player.maxHp * 0.35;
-    const wanted = wounded || crowd >= 4 ? 4 : SLASH.triggerRange * 0.75;
+    // Inside the wheel the thick of it is the place to be.
+    const wanted = state.volley.phase === 'wheel' ? 0.8 : wounded || crowd >= 4 ? 4 : SLASH.triggerRange * 0.75;
     const inwards = Math.max(-1, Math.min(1, (gap - wanted) * 0.8));
     // Near the rim, drift back to the middle rather than being pinned.
     const rim = Math.hypot(player.x, player.z) / ARENA.radius;
@@ -187,10 +189,23 @@ export class Bot {
     if (exit > PLAYER.speed * 0.8 * timeLeft || timeLeft < 0.15) this.input.dash = true;
   }
 
+  /** Fervor is precious: it takes a small crowd, or the warden within reach. */
+  private worthAWheel({ player, enemies }: SimState): boolean {
+    let near = 0;
+    for (const enemy of enemies) {
+      if (!isUp(enemy)) continue;
+      const distance = Math.hypot(enemy.x - player.x, enemy.z - player.z) - enemy.radius;
+      if (enemy.kind === 'warden' && distance < 3) return true;
+      if (distance < 5) near++;
+    }
+    return near >= 3;
+  }
+
   /** Sends the blades out when there is something to hit, and calls them back once they have struck. */
   private command(state: SimState): void {
     const { volley, blades, lockId } = state;
     this.volleyWait -= TICK;
+    if (volley.phase === 'ready' && state.wheel.ready && this.worthAWheel(state)) this.input.wheel = true;
     if (volley.phase === 'ready' && lockId !== 0) {
       if (this.volleyWait <= 0) this.input.volley = true;
       this.volleyWait = this.input.volley ? this.rng.range(0.2, 0.9) : this.volleyWait;
@@ -218,8 +233,8 @@ function total(items: readonly object[]): number {
 }
 
 function totalOf(state: SimState): number {
-  const { player, soul, volley, wave, stats, rank, blades, enemies, orbs, projectiles, telegraphs, shockwaves } = state;
-  const single = total([player, soul, volley, wave, stats, rank]);
+  const { player, soul, volley, wheel, wave, stats, rank, blades, enemies, orbs, projectiles, telegraphs, shockwaves } = state;
+  const single = total([player, soul, volley, wheel, wave, stats, rank]);
   return single + total(blades) + total(enemies) + total(orbs) + total(projectiles) + total(telegraphs) + total(shockwaves);
 }
 
@@ -235,7 +250,7 @@ const SCAN_EVERY = 6;
  * must be true, so that a number gone bad breaks it.
  */
 export function findViolation(state: SimState): string | null {
-  const { player, blades, soul, wave, rank, volley } = state;
+  const { player, blades, soul, wave, rank, volley, wheel } = state;
   if (state.tick % SCAN_EVERY === 0 && !Number.isFinite(totalOf(state))) return `a number is not finite: ${JSON.stringify(state)}`;
   if (!within(player.x, player.z, ARENA.radius)) return 'the ronin left the arena';
   if (!between(player.hp, 0, player.maxHp)) return `health is ${player.hp} of ${player.maxHp}`;
@@ -248,6 +263,9 @@ export function findViolation(state: SimState): string | null {
   if (!between(rank.points, rank.floor, (rank.next ?? Infinity) - 1)) return `rank ${rank.index} with ${rank.points} points`;
   if (!between(blades.length, 1, MAX_BLADES)) return `${blades.length} blades`;
   if (volley.phase === 'ready' && state.phase === 'playing' && blades.some((blade) => blade.phase !== 'orbit')) return 'a volley is ready while blades are out';
+  if (!between(wheel.presence, 0, 1) || (volley.phase === 'wheel' && wheel.presence === 0)) return `the wheel is ${wheel.presence} there in phase ${volley.phase}`;
+  if (volley.phase === 'wheel' && !within(wheel.x - player.x, wheel.z - player.z, 3)) return 'the wheel has lost the ronin';
+  if (volley.phase !== 'wheel' && volley.phase !== 'flying' && blades.some((blade) => blade.phase === 'wheel')) return `a blade still turns in phase ${volley.phase}`;
   for (let i = 0; i < blades.length; i++) {
     const { x, y, z, dx, dy, dz, slot, phase } = blades[i];
     if (slot !== i) return `blade ${i} is in slot ${slot}`;

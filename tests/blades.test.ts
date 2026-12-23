@@ -287,8 +287,9 @@ describe('the pose of a blade', () => {
           const speed = rng.chance(0.8) ? 1 : 0;
           move = { moveX: Math.sin(angle) * speed, moveZ: Math.cos(angle) * speed };
         }
+        if (tick % 700 === 0) field.state.soul.fervor = 1;
         if (tick % 500 === 0) field.sim.debug.grantBlade(rng.pick(ARCHETYPES), rng.pick([1, 2, 3, 4, 5]));
-        field.tap({ ...move, dash: rng.chance(0.03), volley: rng.chance(0.04), cycleTarget: rng.chance(0.02) });
+        field.tap({ ...move, dash: rng.chance(0.03), volley: rng.chance(0.04), wheel: rng.chance(0.03), cycleTarget: rng.chance(0.02) });
         for (const blade of field.state.blades) {
           jump = Math.max(jump, Math.hypot(blade.x - blade.px, blade.y - blade.py, blade.z - blade.pz));
           turn = Math.max(turn, Math.acos(Math.min(1, blade.dx * blade.pdx + blade.dy * blade.pdy + blade.dz * blade.pdz)));

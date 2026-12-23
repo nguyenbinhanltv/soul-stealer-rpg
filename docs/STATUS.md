@@ -1,16 +1,16 @@
 # Status
 
-As of 23 December 2026. The vertical slice is complete and live at https://soul-stealer.alandev.io.vn.
+As of 23 December 2026. The vertical slice is complete and live at https://soul-stealer.alandev.io.vn. Later additions are listed in [feature-backlog.md](feature-backlog.md).
 
 ## Done
 
 | Part | State |
 | --- | --- |
 | Models | Nine GLB files built by Blender scripts, 12.6 MB in total, checked against `scripts/assets/contract.json` |
-| Combat | Move, dash, auto-slash or manual burst, blades that orbit, lock on, fly and return |
+| Combat | Move, dash, auto-slash or manual burst, blades that orbit, lock on, fly and return, or form a wheel fed by fervor |
 | Souls | Orbs, fervor, blade tiers I to V, merging |
 | Progression | Endless zones of five waves with a boss, ranks, three seasons |
-| Sound | 35 synthesised effects and instruments, music for each season, for fights and for the boss, three volume levels |
+| Sound | 38 synthesised effects and instruments, music for each season, for fights and for the boss, three volume levels |
 | Interface | HUD, touch controls, pause, quality levels, performance panel |
 | Delivery | A push to `main` builds and tests the image, and Argo CD rolls it out |
 
@@ -20,7 +20,7 @@ An independent review before release reported 15 faults. All of them have been d
 
 - Real phones, iOS Safari and Firefox. Only Chromium on an Apple M1 was tested, with touch emulated.
 - The sound by ear. Levels, tuning and clipping were measured from a recording of the running game; nobody has judged how it feels.
-- Balance with people. A bot wins zone 1 in 98 % of its runs, zone 2 in 82 % and zone 3 in 50 %.
+- Balance with people. A bot wins zone 1 in 99 % of its runs, zone 2 in 87 % and zone 3 in 55 %.
 
 ## Known limits
 

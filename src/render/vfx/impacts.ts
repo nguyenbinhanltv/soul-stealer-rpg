@@ -94,6 +94,12 @@ export function createImpacts(kit: Kit): SceneSystem {
         sparks.burst(SPARKS, 5, e.x, e.y, e.z, e.dirX, 0.5, e.dirZ, COLORS.soul);
         spill(e, 0.7);
         break;
+      case 'wheel':
+        // Many a second, so each stays small.
+        cut(e, 0.7, 0.055, true, 0.75);
+        strike(e, SPARKS, 3, COLORS.soul);
+        spill(e, 0.35);
+        break;
       default:
         cut(e, 0.95, 0.07, e.source !== 'cleave', 0.9);
         strike(e, SPARKS, 6, COLORS.soul);

@@ -44,7 +44,7 @@ export function cueFor(event: GameEvent): Cue | null {
       return event.combo === 2 ? { sound: 'heavySlash', x: event.x } : { sound: 'slash', rate: event.combo ? 1.12 : 1, x: event.x };
     case 'hit':
       if (event.crit) return { sound: 'crit', x: event.x };
-      return event.source === 'pierce' ? { sound: 'pierce', x: event.x } : { sound: 'cut', gain: event.source === 'katana' ? 1 : 0.75, x: event.x };
+      return event.source === 'pierce' ? { sound: 'pierce', x: event.x } : { sound: 'cut', gain: event.source === 'katana' ? 1 : event.source === 'wheel' ? 0.5 : 0.75, x: event.x };
     case 'kill': {
       const heavy = event.elite || event.kind === 'brute';
       return { sound: 'ash', rate: heavy ? 0.62 : event.kind === 'wisp' ? 1.3 : 1, gain: heavy ? 1.4 : 1, x: event.x };
@@ -69,6 +69,14 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'catch' };
     case 'recallCleave':
       return { sound: 'cleave' };
+    case 'wheelReady':
+      return { sound: 'kindled' };
+    case 'wheelForm':
+      return { sound: 'wheel' };
+    case 'wheelTurn':
+      return { sound: 'whirl' };
+    case 'wheelRelease':
+      return { sound: 'cleave', rate: 1.25 };
     case 'dash':
       return { sound: 'dash' };
     case 'dodge':

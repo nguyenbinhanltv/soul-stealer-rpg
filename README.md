@@ -29,6 +29,7 @@ For the browser check and the models, `bash scripts/setup.sh` also installs Chro
 | Move | W A S D or arrow keys | Drag on the left side |
 | Dash through attacks | Space or Shift | Dash |
 | Throw and recall blades | E, K or right mouse button | Volley |
+| Blade wheel, once fervor is high | R or L | Wheel |
 | Change target | Q | |
 | Auto-slash on or off | F | Auto |
 | Slash by hand | J or left mouse button | Turn Auto off, hold Slash |

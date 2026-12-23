@@ -361,6 +361,17 @@
 .fervor .meter {
   width: 56px;
 }
+/* From here on it can turn the blade wheel. */
+.fervor .meter::after {
+  position: absolute;
+  inset: 0 auto 0 var(--notch);
+  width: 1px;
+  background: rgb(var(--ink));
+  content: '';
+}
+.fervor[data-ready='true'] .meter {
+  height: 4px;
+}
 /* Quiet until there is something to say. */
 .fervor__label {
   opacity: calc(0.78 + var(--fervor) * 0.22);
@@ -370,9 +381,29 @@
 
 .arsenal {
   display: flex;
+  position: relative;
   grid-area: arsenal;
   align-items: flex-end;
   gap: 12px;
+}
+/* Over the middle of the fan, where the eye already is. */
+.wheel-prompt {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, 6px);
+  transition:
+    opacity 180ms,
+    transform 260ms var(--ease-out);
+}
+.wheel-prompt[data-ready='true'] {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }
 .ability {
   width: 92px;

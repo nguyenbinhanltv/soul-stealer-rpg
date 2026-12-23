@@ -13,7 +13,8 @@
   .button::after,
   .choice__option::after,
   .tool::after,
-  .thumb--volley .icon {
+  .thumb--volley .icon,
+  .wheel-prompt {
     transition: none;
   }
 }

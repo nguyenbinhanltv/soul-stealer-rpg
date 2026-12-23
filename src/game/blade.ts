@@ -42,6 +42,7 @@ export function createBlade(w: World, archetype: BladeArchetype, tier: BladeTier
     vz: 0,
     spin: 0,
     delay: 0,
+    bearing: 0,
     side: 1,
     lane: 0,
     aside: 0,

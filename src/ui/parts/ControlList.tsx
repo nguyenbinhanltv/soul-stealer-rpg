@@ -15,6 +15,7 @@ const CONTROLS: readonly Control[] = [
   { action: 'Move', keys: [['W', 'A', 'S', 'D'], ['Arrows']], touch: 'Drag on the left side' },
   { action: 'Dash through attacks', keys: [['Space'], ['Shift']], touch: 'Dash' },
   { action: 'Throw and recall blades', keys: [['E'], ['Right mouse']], touch: 'Volley' },
+  { action: 'Blade wheel, once fervor is high', keys: [['R'], ['L']], touch: 'Wheel' },
   { action: 'Change target', keys: [['Q']] },
   { action: 'Auto-slash', keys: [['F']], touch: 'Auto', extra: true },
   { action: 'Slash by hand', keys: [['J'], ['Left mouse']], touch: 'Turn Auto off, hold Slash', extra: true },

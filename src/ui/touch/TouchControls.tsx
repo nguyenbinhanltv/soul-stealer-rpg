@@ -1,6 +1,7 @@
 /** Thumb controls: a joystick wherever the left thumb lands, and buttons under the right one. */
 import { useEffect, useState, type PointerEvent, type ReactNode } from 'react';
 import type { InputController } from '../../engine/input';
+import { WHEEL } from '../../game/config';
 import { VOLLEY_LABEL } from '../hud/Arsenal';
 import { Icon, type IconName } from '../parts/icons';
 import { useHud } from '../store';
@@ -98,6 +99,17 @@ function VolleyButton({ input }: { input: TouchInput }) {
   );
 }
 
+/** Fills with fervor, up to where the wheel can be formed; while it turns, it shows the fervor left. */
+function WheelButton({ input }: { input: TouchInput }) {
+  const turning = useHud((s) => s.volley === 'wheel');
+  const fill = useHud((s) => (s.volley === 'wheel' ? s.fervor : s.wheelReady ? 1 : Math.min(0.99, s.fervor / WHEEL.ready)));
+  return (
+    <TouchButton icon="wheel" className={turning ? 'thumb--formation thumb--turning' : 'thumb--formation'} ready={fill} onPress={() => input.press('wheel')}>
+      Wheel
+    </TouchButton>
+  );
+}
+
 function SlashButton({ input }: { input: TouchInput }) {
   useEffect(() => () => input.setSlash(false), [input]);
   const tap = () => {
@@ -117,6 +129,7 @@ export function TouchControls({ input }: { input: TouchInput }) {
     <div className="touch">
       <Stick input={input} />
       <div className="touch__buttons" role="group" aria-label="Actions">
+        <WheelButton input={input} />
         {!auto && <SlashButton input={input} />}
         <VolleyButton input={input} />
         <DashButton input={input} />

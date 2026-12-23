@@ -16,6 +16,7 @@ import type { BladeArchetype, BladeTier, GameEvent, PlayerInput, RunOptions, Sim
 import { setAction } from './vitals';
 import { beginVigil, keepVigil, updateBlades } from './volley';
 import { changeBiome, startWave, updateWaves } from './waves';
+import { weighFervor } from './wheel';
 import { createPlayer, createWorld, emit, findEnemy, type World } from './world';
 
 type BladeSet = readonly (readonly [BladeArchetype, BladeTier])[];
@@ -70,6 +71,9 @@ function beginTick(w: World): void {
     bolt.pz = bolt.z;
   }
   for (const ring of state.shockwaves) ring.pradius = ring.radius;
+  state.wheel.px = state.wheel.x;
+  state.wheel.pz = state.wheel.z;
+  state.wheel.pangle = state.wheel.angle;
   advanceWarnings(w);
 }
 
@@ -90,6 +94,7 @@ function play(w: World, input: PlayerInput): void {
   updateArsenal(w);
   updateWaves(w);
   drainFervor(w);
+  weighFervor(w);
   refreshMultipliers(w);
 }
 
@@ -123,6 +128,7 @@ function clearField(w: World): void {
   state.lockId = 0;
   state.volley.phase = 'ready';
   state.volley.cooldownLeft = 0;
+  state.wheel.presence = 0;
   w.volley.manualLock = false;
   w.arsenal.mergeLeft = 0;
   director.groups = [];
@@ -159,6 +165,7 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   state.blades.length = 0;
   for (const [archetype, tier] of blades) state.blades.push(createBlade(w, archetype, tier, state.blades.length));
   Object.assign(state.soul, { gauge: 0, need: SOUL.baseNeed, fervor: 0, devoured: 0 });
+  state.wheel.ready = false;
   Object.assign(state.rank, { index: 0, points: 0, floor: RANKS[0].points, next: RANKS[1].points });
   Object.assign(state.stats, { time: 0, kills: 0, bossKills: 0, merges: 0, damageDealt: 0, damageTaken: 0 });
   Object.assign(state.wave, { zone: 1, index: 1, remaining: 0, phase: 'intermission', timer: 0 });

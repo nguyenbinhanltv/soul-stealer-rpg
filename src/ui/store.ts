@@ -16,7 +16,7 @@ export interface HudBlade {
 export interface HudBanner {
   /** Changes with every new banner, so it can key an animation. */
   id: number;
-  kind: 'wave' | 'boss' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase';
+  kind: 'wave' | 'boss' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel';
   title: string;
   sub: string;
 }
@@ -42,6 +42,8 @@ export interface HudState {
   gauge: number;
   need: number;
   fervor: number;
+  /** Fervor is high enough for the blade wheel. */
+  wheelReady: boolean;
   autoSlash: boolean;
   /** 0..1, 1 = ready. */
   dash: number;
@@ -82,6 +84,7 @@ export const INITIAL_HUD: HudState = {
   gauge: 0,
   need: 1,
   fervor: 0,
+  wheelReady: false,
   autoSlash: true,
   dash: 1,
   volley: 'ready',

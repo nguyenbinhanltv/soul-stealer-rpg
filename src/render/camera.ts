@@ -29,6 +29,8 @@ const LEAP_HEIGHT = 4.6;
 const LEAP_REACH = 38;
 /** How fast it follows a leap, against its usual rate. */
 const LEAP_HURRY = 1.9;
+/** How much further back it stands while the blade wheel turns, so that all of it and its prey can be seen. */
+const WHEEL_ROOM = 0.12;
 /** Candidate points to look at, from close to the ronin to past the middle. */
 const SHARES = [0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6];
 
@@ -77,7 +79,7 @@ export class CameraRig {
 
     this.fitLens(want);
     const { fov } = this.lens;
-    let { distance } = this.lens;
+    let distance = this.lens.distance * (sim.phase === 'playing' ? 1 + WHEEL_ROOM * sim.wheel.presence : 1);
     let leanX = 0;
     let leanZ = 0;
     const leaping = boss?.attack === 'leap' && (boss.anim === 'windup' || boss.anim === 'attack');

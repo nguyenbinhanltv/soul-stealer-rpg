@@ -32,6 +32,7 @@ export function updatePlayer(w: World, input: PlayerInput): void {
   if (input.toggleAuto) toggleAuto(w);
   if (input.dash) player.dashBuffer = BUFFER;
   if (input.volley) player.volleyBuffer = BUFFER;
+  if (input.wheel) player.wheelBuffer = BUFFER;
   if (player.dashBuffer > 0 && player.dashCooldownLeft === 0) startDash(w, input);
   progress(w, input);
   turn(w, input);
@@ -52,6 +53,7 @@ function coolDown(player: Player): void {
   player.dodgeLeft = countDown(player.dodgeLeft);
   player.dashBuffer = countDown(player.dashBuffer);
   player.volleyBuffer = countDown(player.volleyBuffer);
+  player.wheelBuffer = countDown(player.wheelBuffer);
   player.comboLeft = countDown(player.comboLeft);
 }
 

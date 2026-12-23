@@ -1,7 +1,7 @@
-/** The flying blades: lift out of the fan, strike, wait, and cleave their way home. */
+/** The flying blades: lift out of the fan or break from the wheel, strike, wait, and cleave their way home. */
 import { finishMerge } from './arsenal';
 import { pointAt, setBladePhase, settleRoll, springTo } from './blade';
-import { strikeEnemy } from './combat';
+import { damageOf, strikeEnemy } from './combat';
 import { ARENA, BLADES, TICK, TIER_DAMAGE, TIER_SCALE, VOLLEY } from './config';
 import { isAlive, isHittable } from './enemies/common';
 import { followFan, updateFan } from './fan';
@@ -11,6 +11,7 @@ import { nearestEnemy } from './lock';
 import { clamp, countDown, length, share, TAU } from './math';
 import { powerOf } from './progression';
 import { setAction } from './vitals';
+import { driveWheel, formWheel, mayRelease, pickPrey, ride, spinWheel } from './wheel';
 import { emit, findEnemy, type Blade, type Enemy, type World } from './world';
 
 const CAST_TIME = 0.45;
@@ -35,16 +36,19 @@ const SPACING = { slash: 0, pierce: 0.5, crush: 0.9 } as const;
 /** How much a landing crush blade shakes the warden: a base, more per tier, and less on the way home. */
 const POISE = { base: 26, perTier: 7, recall: 0.4 };
 
-const damageOf = (w: World, blade: Blade) => BLADES[blade.archetype].damage * TIER_DAMAGE[blade.tier] * powerOf(w);
 const poiseOf = (blade: Blade) => (blade.archetype === 'crush' ? POISE.base + POISE.perTier * blade.tier : 0);
 
 export function updateBlades(w: World): void {
   updateFan(w);
   advanceVolley(w);
+  spinWheel(w);
   for (const blade of w.state.blades) {
     switch (blade.phase) {
       case 'orbit':
         followFan(w, blade);
+        break;
+      case 'wheel':
+        goRound(w, blade);
         break;
       case 'aim':
         takeAim(w, blade);
@@ -74,9 +78,15 @@ function advanceVolley(w: World): void {
   const { volley, player } = w.state;
   const plan = w.volley;
   const pressed = player.volleyBuffer > 0;
+  const wheelPressed = player.wheelBuffer > 0;
   switch (volley.phase) {
     case 'ready':
-      if (pressed && player.action !== 'dash') launch(w);
+      if (player.action === 'dash') break;
+      if (wheelPressed && w.state.wheel.ready) raiseWheel(w);
+      else if (pressed) launch(w);
+      break;
+    case 'wheel':
+      if (driveWheel(w) || ((pressed || wheelPressed) && mayRelease(w))) unleash(w);
       break;
     case 'flying':
       plan.age += TICK;
@@ -85,7 +95,7 @@ function advanceVolley(w: World): void {
         player.volleyBuffer = 0;
       }
       // An early recall waits until every blade has struck, so a double tap never wastes a volley.
-      if ((plan.recallWanted || plan.age >= VOLLEY.autoRecall) && countIn(w, 'aim') + countIn(w, 'flight') === 0) recall(w);
+      if ((plan.recallWanted || plan.age >= VOLLEY.autoRecall) && countIn(w, 'wheel') + countIn(w, 'aim') + countIn(w, 'flight') === 0) recall(w);
       break;
     case 'recalling':
       if (countIn(w, 'recall') === 0) finishRecall(w);
@@ -117,6 +127,35 @@ function launch(w: World): void {
   w.volley.recallWanted = false;
   setAction(player, 'cast', CAST_TIME);
   emit(w, { type: 'volleyLaunch', count: blades.length, targetId: target ? target.id : 0 });
+}
+
+/** Fervor burns, and the fan opens into the wheel. */
+function raiseWheel(w: World): void {
+  const { player, volley } = w.state;
+  finishMerge(w);
+  player.wheelBuffer = 0;
+  volley.phase = 'wheel';
+  setAction(player, 'cast', CAST_TIME);
+  formWheel(w);
+}
+
+/** The wheel breaks up, and what was one blow becomes a hunt. */
+function unleash(w: World): void {
+  const { player, volley, blades } = w.state;
+  const side = w.rng.sign();
+  player.volleyBuffer = 0;
+  player.wheelBuffer = 0;
+  volley.phase = 'flying';
+  w.volley.age = 0;
+  w.volley.recallWanted = false;
+  pickPrey(w);
+  for (const blade of blades) {
+    if (blade.phase !== 'wheel') continue;
+    spreadOut(blades, blade, side);
+    // Alone at its prey it needs no room beside it.
+    if (!blades.some((other) => other !== blade && other.phase === 'wheel' && other.targetId === blade.targetId)) blade.aside = 0;
+  }
+  if (player.action === 'idle' || player.action === 'run') setAction(player, 'cast', CAST_TIME);
 }
 
 /** Gives blades of the same kind different lanes and landing spots. */
@@ -234,7 +273,23 @@ function takeAim(w: World, blade: Blade): void {
   const lift = blade.archetype === 'crush' ? 1.3 : clamp((1.1 - blade.y) / distance, -0.5, 0);
   pointAt(blade, nx, lift, nz, AIM.turn);
   settleRoll(blade);
-  if (blade.phaseTime < blade.delay) return;
+  if (blade.phaseTime >= blade.delay) letFly(w, blade, nx, nz);
+}
+
+/** Rides on the wheel until its turn comes to leave it. */
+function goRound(w: World, blade: Blade): void {
+  ride(w, blade);
+  if (w.state.volley.phase === 'wheel' || blade.phaseTime < blade.delay) return;
+  const target = targetOf(w, blade);
+  if (target) aimAt(blade, target.x, target.z);
+  const toX = blade.aimX - blade.x;
+  const toZ = blade.aimZ - blade.z;
+  const distance = Math.max(0.5, length(toX, toZ));
+  letFly(w, blade, toX / distance, toZ / distance);
+}
+
+/** Sets off towards its aim, which lies in the direction (nx, nz). */
+function letFly(w: World, blade: Blade, nx: number, nz: number): void {
   aimAt(blade, blade.aimX + nz * blade.aside, blade.aimZ - nx * blade.aside);
   startFlight(blade);
   setBladePhase(blade, 'flight');
@@ -334,7 +389,9 @@ const VIGIL = { radius: 1.6, height: 2.3, wait: 0.9, stagger: 0.14, hover: 0.9 }
 
 /** The ronin has fallen: wherever they are, his blades come and stand guard around him. */
 export function beginVigil(w: World): void {
-  const { blades, volley } = w.state;
+  const { blades, volley, wheel } = w.state;
+  wheel.presence = 0;
+  wheel.ready = false;
   for (const blade of blades) {
     blade.partnerId = 0;
     setBladePhase(blade, 'hold');

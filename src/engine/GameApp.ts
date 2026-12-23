@@ -1,7 +1,7 @@
 /** Owns the renderer, the simulation, every visual system and the frame loop. */
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
-import { BIOME_NAMES, BIOME_ORDER, BLADES, RANKS, TICK } from '../game/config';
+import { BIOME_NAMES, BIOME_ORDER, BLADES, RANKS, TICK, WHEEL } from '../game/config';
 import { createSim } from '../game/sim';
 import type { BiomeId, GameEvent, PlayerInput, Sim } from '../game/types';
 import { createActorSystems } from '../render/actors';
@@ -20,7 +20,7 @@ import { InputController } from './input';
 const MAX_STEPS = 5;
 const HUD_INTERVAL = 1 / 12;
 const BEST_KEY = 'hon-kiem.best';
-const IDLE: PlayerInput = { moveX: 0, moveZ: 0, slash: false, dash: false, volley: false, cycleTarget: false, toggleAuto: false };
+const IDLE: PlayerInput = { moveX: 0, moveZ: 0, slash: false, dash: false, volley: false, wheel: false, cycleTarget: false, toggleAuto: false };
 
 function readBest(): number {
   try {
@@ -63,6 +63,8 @@ export class GameApp implements GameCommands {
   private accumulator = 0;
   private hitstop = 0;
   private hitstopRest = 0;
+  /** The wheel is explained the first time fervor allows it in a run; after that the prompt over the fan is enough. */
+  private wheelTold = false;
   /** Real seconds of slow motion left. */
   private slowLeft = 0;
   private paused = false;
@@ -204,6 +206,7 @@ export class GameApp implements GameCommands {
     this.sim.startRun({ seed: Math.floor(Math.random() * 2 ** 31), biome: this.sim.state.biome });
     this.paused = false;
     this.hitstop = 0;
+    this.wheelTold = false;
     this.slowLeft = 0;
     this.input.release();
     this.input.enabled = true;
@@ -349,6 +352,18 @@ export class GameApp implements GameCommands {
         rig.shake(0.3);
         this.freeze(0.06);
         break;
+      case 'wheelReady':
+        if (this.wheelTold) break;
+        this.wheelTold = true;
+        this.announce('wheel', WHEEL.name, 'Fervor can turn the blades into a wheel');
+        break;
+      case 'wheelForm':
+        rig.shake(0.25);
+        break;
+      case 'wheelRelease':
+        rig.shake(0.32);
+        this.freeze(0.05);
+        break;
       case 'groundImpact':
         rig.shake(event.hostile ? 0.45 : 0.3);
         break;
@@ -433,7 +448,7 @@ export class GameApp implements GameCommands {
     this.hudTimer -= dt;
     if (this.hudTimer > 0) return;
     this.hudTimer = HUD_INTERVAL;
-    const { player, soul, volley, wave, rank, boss, blades, stats, biome } = this.sim.state;
+    const { player, soul, volley, wheel, wave, rank, boss, blades, stats, biome } = this.sim.state;
     const current = this.hud.get();
     const sameBlades =
       current.blades.length === blades.length &&
@@ -447,6 +462,7 @@ export class GameApp implements GameCommands {
       gauge: soul.gauge,
       need: soul.need,
       fervor: soul.fervor,
+      wheelReady: wheel.ready,
       autoSlash: player.autoSlash,
       dash: player.dashCooldown > 0 ? 1 - player.dashCooldownLeft / player.dashCooldown : 1,
       volley: volley.phase,

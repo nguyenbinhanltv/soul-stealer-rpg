@@ -17,6 +17,8 @@ const HAND: Record<BladeArchetype, { style: RibbonStyle; life: number; width?: n
   pierce: { style: RIBBON.lance, life: 0.34, width: 0.24, opens: 0.06 },
   crush: { style: RIBBON.heavy, life: 0.25, width: 0.36, opens: 0.3 },
 };
+/** On the wheel they all cut alike, one behind the other, so each leaves a long sheet along its edge. */
+const WHEELING = { style: RIBBON.steel, life: 0.3, strength: 0.75 };
 const RECALL_STRENGTH = 1.4;
 const KATANA_LIFE = 0.1;
 /** Share of a slash's duration by which the katana's ribbon starts before the blade enters the arc. */
@@ -37,6 +39,7 @@ export function createTrails(kit: Kit): SceneSystem {
   const flying = blades.list.map((pose, i) => ({
     pose,
     id: 0,
+    wheeling: false,
     trail: new Trail(48),
     /** A crush blade writes heavily only on its way down. */
     weight: 1,
@@ -73,8 +76,21 @@ export function createTrails(kit: Kit): SceneSystem {
           entry.id = pose.id;
           trail.clear();
         }
+        const wheeling = pose.present && pose.phase === 'wheel';
+        if (wheeling !== entry.wheeling) {
+          // The edge drawn on the wheel and the point drawn in flight would not join up.
+          entry.wheeling = wheeling;
+          if (pose.archetype !== 'slash') trail.clear();
+        }
         const moving = pose.present && (pose.phase === 'flight' || pose.phase === 'recall');
-        if (moving) {
+        if (wheeling) {
+          look.style = WHEELING.style;
+          look.life = WHEELING.life;
+          look.facing = 0;
+          look.tint.copy(TIER_COLORS[pose.tier]);
+          look.strength = (0.5 + TIER_GLOW[pose.tier] * 0.2) * WHEELING.strength;
+          trail.record(now, pose.base, pose.tip);
+        } else if (moving) {
           const hand = HAND[pose.archetype];
           look.style = hand.style;
           look.life = hand.life;

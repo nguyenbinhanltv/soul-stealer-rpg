@@ -31,6 +31,7 @@ export function loadForms(assets: AssetLibrary): Forms {
 /** How much brighter than at rest the glow is in each phase, and how strongly it washes over the steel. */
 const LIGHT: Record<BladePhase, { glow: number; aura: number }> = {
   orbit: { glow: 1, aura: 0.2 },
+  wheel: { glow: 1.8, aura: 1.1 },
   aim: { glow: 1.6, aura: 0.9 },
   flight: { glow: 2.1, aura: 1.7 },
   hold: { glow: 1.25, aura: 0.5 },

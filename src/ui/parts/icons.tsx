@@ -1,7 +1,7 @@
 /** Line icons on a 24-unit grid, drawn in the current text colour. */
 import type { BiomeId } from '../../game/types';
 
-export type IconName = BiomeId | 'pause' | 'performance' | 'slash' | 'dash' | 'volley' | 'sound' | 'silence';
+export type IconName = BiomeId | 'pause' | 'performance' | 'slash' | 'dash' | 'volley' | 'wheel' | 'sound' | 'silence';
 
 interface Drawing {
   path: string;
@@ -19,6 +19,7 @@ const DRAWINGS: Record<IconName, Drawing> = {
   silence: { path: 'M4 9.500H7.500L12 5.500V18.500L7.500 14.500H4ZM16 9.500L21 14.500M21 9.500L16 14.500' },
   slash: { path: 'M3.500 18C6.500 9 12.500 4 21 4.500C15 7 9 11 3.500 18Z' },
   dash: { path: 'M3 8H10M5 12H12M3 16H10M14 6L20 12L14 18' },
+  wheel: { path: 'M12 8.500L10.500 3.500C13.500 2.300 17 3 19 5M12 8.500C10.800 8.500 9.600 9.100 9 10', turns: 4 },
   volley: { path: 'M12 20V3.500M10 7.500L12 3.500L14 7.500M8.800 20L4.500 7M4 11.300L4.500 7L7.600 9.900M15.200 20L19.500 7M20 11.300L19.500 7L16.400 9.900' },
 };
 

@@ -84,6 +84,7 @@ export function spawnEnemy(w: World, kind: EnemyKind, x: number, z: number, elit
     steadyLeft: 0,
     warning: null,
     struck: false,
+    spared: 0,
     circle: w.rng.sign(),
     circleLeft: w.rng.range(1.5, 3.5),
     sway: w.rng.range(0, TAU),

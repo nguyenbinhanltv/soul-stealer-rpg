@@ -23,6 +23,7 @@ export interface Player extends PlayerState {
   /** Seconds a key pressed slightly too early stays valid. */
   dashBuffer: number;
   volleyBuffer: number;
+  wheelBuffer: number;
   nextCombo: 0 | 1 | 2;
   /** Seconds left in which the next slash continues the combo. */
   comboLeft: number;
@@ -40,8 +41,10 @@ export interface Blade extends BladeState {
   vy: number;
   vz: number;
   spin: number;
-  /** Seconds after which it leaves the aim pose, or pulls free for the recall. */
+  /** Seconds after which it leaves the aim pose or the wheel, or pulls free for the recall. */
   delay: number;
+  /** Its place on the wheel, as an angle from the first blade. */
+  bearing: number;
   /** Which way its curve bends, and how wide: 0 for the first pair of blades, 1 for the next, and so on. */
   side: 1 | -1;
   lane: number;
@@ -86,6 +89,8 @@ export interface Enemy extends EnemyState {
   warning: TelegraphState | null;
   /** Whether the current attack has already struck. */
   struck: boolean;
+  /** Seconds until the blade wheel may cut it again. */
+  spared: number;
   /** Which way it circles the ronin, and for how much longer. */
   circle: 1 | -1;
   circleLeft: number;
@@ -156,6 +161,11 @@ export interface World {
     /** The player picked the current lock with cycleTarget. */
     manualLock: boolean;
   };
+  wheel: {
+    /** Seconds since it formed, and half turns already announced. */
+    age: number;
+    heard: number;
+  };
   arsenal: {
     /** Blades gained in this run. */
     gained: number;
@@ -200,6 +210,7 @@ export function createPlayer(facing = 0): Player {
     dodgeLeft: 0,
     dashBuffer: 0,
     volleyBuffer: 0,
+    wheelBuffer: 0,
     nextCombo: 0,
     comboLeft: 0,
     slashFacing: facing,
@@ -227,6 +238,7 @@ export function createWorld(): World {
       shockwaves: [],
       soul: { gauge: 0, need: SOUL.baseNeed, fervor: 0, devoured: 0 },
       volley: { phase: 'ready', cooldownLeft: 0, cooldown: VOLLEY.cooldown },
+      wheel: { ready: false, presence: 0, x: 0, z: 0, px: 0, pz: 0, angle: 0, pangle: 0 },
       lockId: 0,
       wave: { zone: 1, index: 1, total: WAVES_PER_ZONE, remaining: 0, phase: 'intermission', timer: 0 },
       rank: { index: 0, points: 0, floor: RANKS[0].points, next: RANKS[1].points },
@@ -239,6 +251,7 @@ export function createWorld(): World {
     invulnerable: false,
     fan: { yaw: 0, yawSpeed: 0, fold: 0 },
     volley: { age: 0, recallWanted: false, returning: 0, power: 0, manualLock: false },
+    wheel: { age: 0, heard: 0 },
     arsenal: { gained: 0, surplus: 0, manifestLeft: -1, mergeLeft: 0 },
     director: { groups: [], queue: [], groupTimer: 0, zoneAnnounced: false },
   };

@@ -25,6 +25,8 @@ export interface PlayerInput {
   dash: boolean;
   /** True only on the tick the key went down. Launches, or recalls when blades are out. */
   volley: boolean;
+  /** True only on the tick the key went down. Forms the blade wheel, or lets it go. */
+  wheel: boolean;
   /** True only on the tick the key went down. */
   cycleTarget: boolean;
   /** True only on the tick the key went down. */
@@ -62,12 +64,13 @@ export interface PlayerState {
 
 /**
  * orbit   floating in the fan behind the ronin's back
+ * wheel   going round the ronin as part of the blade wheel
  * aim     lifted out of the fan, turning towards the target
  * flight  travelling to the target
  * hold    planted in the ground or hovering where it struck, waiting for recall
  * recall  cleaving its way back to the ronin
  */
-export type BladePhase = 'orbit' | 'aim' | 'flight' | 'hold' | 'recall';
+export type BladePhase = 'orbit' | 'wheel' | 'aim' | 'flight' | 'hold' | 'recall';
 
 /** The simulation owns the full pose in every phase, so views only interpolate it. */
 export interface BladeState {
@@ -250,10 +253,26 @@ export interface SoulState {
 }
 
 export interface VolleyState {
-  /** ready -> flying -> (recalling) -> cooldown -> ready */
-  phase: 'ready' | 'flying' | 'recalling' | 'cooldown';
+  /** ready -> (wheel) -> flying -> (recalling) -> cooldown -> ready */
+  phase: 'ready' | 'wheel' | 'flying' | 'recalling' | 'cooldown';
   cooldownLeft: number;
   cooldown: number;
+}
+
+/** The blade wheel. It turns while the volley is in its phase `wheel`, and for a moment longer as the blades leave it. */
+export interface WheelState {
+  /** Fervor is high enough to form it. */
+  ready: boolean;
+  /** 0 without a wheel; rises to 1 as it forms and falls again once it is let go. */
+  presence: number;
+  /** The hub. It trails behind the ronin when he dashes. */
+  x: number;
+  z: number;
+  px: number;
+  pz: number;
+  /** Grows without wrapping. */
+  angle: number;
+  pangle: number;
 }
 
 export interface RunStats {
@@ -287,6 +306,7 @@ export interface SimState {
   shockwaves: ShockwaveState[];
   soul: SoulState;
   volley: VolleyState;
+  wheel: WheelState;
   /** Enemy the blades are locked on, or 0. */
   lockId: number;
   wave: WaveState;
@@ -295,7 +315,7 @@ export interface SimState {
   stats: RunStats;
 }
 
-export type DamageSource = 'katana' | BladeArchetype | 'recall' | 'cleave';
+export type DamageSource = 'katana' | BladeArchetype | 'recall' | 'cleave' | 'wheel';
 
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
@@ -315,6 +335,11 @@ export type GameEvent =
   | { type: 'recallStart'; count: number }
   | { type: 'bladeReturn'; bladeId: number }
   | { type: 'recallCleave'; x: number; z: number; radius: number }
+  | { type: 'wheelReady' }
+  | { type: 'wheelForm'; x: number; z: number; count: number }
+  /** Twice in every turn. */
+  | { type: 'wheelTurn'; x: number; z: number }
+  | { type: 'wheelRelease'; x: number; z: number; count: number }
   | { type: 'dash'; x: number; z: number; dirX: number; dirZ: number; duration: number }
   | { type: 'dodge'; x: number; z: number }
   | { type: 'playerHit'; damage: number; dirX: number; dirZ: number }

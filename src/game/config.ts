@@ -97,6 +97,34 @@ export const VOLLEY = {
   lockRange: 13,
 } as const;
 
+/** Kiếm Luân: with enough fervor the blades form a wheel around the ronin, then each hunts prey of its own. */
+export const WHEEL = {
+  name: 'Kiếm Luân',
+  meaning: 'Blade wheel',
+  /** Fervor from which it can be formed, and below which the chance lapses again. */
+  ready: 0.5,
+  lapses: 0.3,
+  /** Fervor it burns per second, on top of the usual drain. */
+  burn: 0.22,
+  /** Seconds before it may be let go, and after which it ends in any case. */
+  shortest: 0.7,
+  longest: 7,
+  /** Distance of the grips from the hub, and how far the edges cut. */
+  radius: 2,
+  reach: 3.5,
+  /** Radians per second at full speed. */
+  spin: 8.5,
+  /** An enemy is cut at most this often, each time by this share of the damage of all blades together. */
+  beat: 0.2,
+  damage: 0.4,
+  poise: 2,
+  /** Light enemies this close are drawn in at this speed. */
+  draw: 7,
+  pull: 2.4,
+  /** Delay between consecutive blades leaving it. */
+  stagger: 0.05,
+} as const;
+
 export const SOUL = {
   /** Souls needed for the first blade; grows with each one gained. */
   baseNeed: 6,

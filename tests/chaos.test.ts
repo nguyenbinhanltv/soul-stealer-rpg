@@ -18,7 +18,7 @@ function masher(seed: number): () => PlayerInput {
       const speed = rng.chance(0.75) ? rng.range(0.2, 1) : 0;
       held = { ...IDLE, moveX: Math.sin(angle) * speed, moveZ: Math.cos(angle) * speed, slash: rng.chance(0.5) };
     }
-    return { ...held, dash: rng.chance(0.04), volley: rng.chance(0.05), cycleTarget: rng.chance(0.03), toggleAuto: rng.chance(0.004) };
+    return { ...held, dash: rng.chance(0.04), volley: rng.chance(0.05), wheel: rng.chance(0.05), cycleTarget: rng.chance(0.03), toggleAuto: rng.chance(0.004) };
   };
 }
 

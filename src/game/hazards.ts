@@ -131,6 +131,17 @@ function updateBolts(w: World): void {
   projectiles.length = kept;
 }
 
+/** Breaks every bolt within reach of a point. */
+export function shatterBolts(w: World, x: number, z: number, reach: number): void {
+  const { projectiles } = w.state;
+  let kept = 0;
+  for (const bolt of projectiles) {
+    if (length(bolt.x - x, bolt.z - z) - bolt.radius > reach) projectiles[kept++] = bolt;
+    else emit(w, { type: 'projectileEnd', x: bolt.x, y: bolt.y, z: bolt.z, kind: bolt.kind });
+  }
+  projectiles.length = kept;
+}
+
 // --- Shockwaves -----------------------------------------------------------------
 
 export function sendShockwave(w: World, x: number, z: number, maxRadius: number, speed: number, damage = 0): void {
