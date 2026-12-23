@@ -10,3 +10,6 @@ __pycache__/
 .DS_Store
 .env
 .env.*
+*kubeconfig*
+.kube/
+k3s.yaml
