@@ -131,6 +131,21 @@ export const SOUNDS = {
       make(1.7, (o) => tone(o, { gain: 0.8, attack: 0.16, decay: 0.42, from: 74, to: 52, glide: 0.5, grit: 1 }), (o) => tone(o, { gain: 0.6, attack: 0.16, decay: 0.4, from: 79, to: 54, glide: 0.5, grit: 1 }), (o) => air(o, { seed: 44, gain: 1, attack: 0.18, decay: 0.34, from: 260, via: 900, to: 220, sweep: 1.2, focus: 1.4 })),
     gain: 0.46, rest: 0.6, vary: 0.03, echo: 0.4, vital: true,
   },
+  /** Blossoms as big as carts bursting open all at once. */
+  bloom: {
+    build: () => make(1.1, (o) => tone(o, { gain: 0.9, attack: 0.004, decay: 0.16, from: 170, to: 58, glide: 0.05, grit: 0.3 }), (o) => air(o, { seed: 45, gain: 0.8, attack: 0.02, decay: 0.12, from: 700, via: 2600, to: 500, sweep: 0.34, focus: 0.9 }), (o) => climb(o, 0.03, 0.045, [7, 12, 19], 0.28)),
+    gain: 0.42, rest: 0.2, vary: 0.04, echo: 0.4, vital: true,
+  },
+  /** Several long cuts, close together. */
+  flurry: {
+    build: () => make(0.9, ...[0, 0.045, 0.1].map((at, i) => (o: Buffer) => ring(o, { at: at + 0.02, gain: 0.35, decay: 0.12, pitch: 1175 * (1 + i * 0.19), partials: METAL })), (o) => air(o, { seed: 46, gain: 1, attack: 0.03, decay: 0.1, from: 600, via: 4200, to: 700, sweep: 0.26, focus: 1.2 }), (o) => tone(o, { gain: 0.5, attack: 0.01, decay: 0.12, from: 190, to: 60, glide: 0.06, grit: 0.4 })),
+    gain: 0.42, rest: 0.2, vary: 0.04, echo: 0.3, vital: true,
+  },
+  /** Ice shooting up and cracking. */
+  frost: {
+    build: () => make(1, (o) => air(o, { seed: 47, gain: 1, attack: 0.002, decay: 0.06, from: 6400, via: 3000, to: 1400, sweep: 0.16, focus: 1.4 }), (o) => tone(o, { gain: 0.8, attack: 0.002, decay: 0.12, from: 210, to: 64, glide: 0.04, grit: 0.5 }), ...[0.02, 0.07, 0.13].map((at, i) => (o: Buffer) => ring(o, { at, gain: 0.3, decay: 0.16, pitch: ROOT * [9, 12, 7][i], partials: BELL }))),
+    gain: 0.4, rest: 0.2, vary: 0.05, echo: 0.35, vital: true,
+  },
   // --- Souls and blades ---------------------------------------------------------------
   soul: {
     build: () => make(0.8, (o) => ring(o, { gain: 1, attack: 0.006, decay: 0.2, pitch: ROOT * 2, partials: BELL })),

@@ -22,6 +22,7 @@ const WINDUPS: Record<AttackId, string> = {
   leap: 'leap_windup',
   barrage: 'barrage_windup',
   summon: 'summon_windup',
+  art: 'art_windup',
   roar: 'roar_windup',
 };
 

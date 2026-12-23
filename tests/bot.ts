@@ -153,6 +153,10 @@ export class Bot {
 
   /** Takes the short way out of a painted shape, dashing when walking would be too slow. */
   private leave(state: SimState, warning: TelegraphState): void {
+    if (warning.shape === 'line') {
+      this.stepAside(state, warning);
+      return;
+    }
     const { player } = state;
     const dx = player.x - warning.x;
     const dz = player.z - warning.z;
@@ -187,6 +191,19 @@ export class Bot {
     this.steer(wayX, wayZ);
     const timeLeft = warning.duration - warning.time;
     if (exit > PLAYER.speed * 0.8 * timeLeft || timeLeft < 0.15) this.input.dash = true;
+  }
+
+  /** Leaves a strip on the nearer side. */
+  private stepAside(state: SimState, { x, z, facing, width, duration, time }: TelegraphState): void {
+    const { player } = state;
+    const sideX = Math.cos(facing);
+    const sideZ = -Math.sin(facing);
+    const aside = (player.x - x) * sideX + (player.z - z) * sideZ;
+    const exit = width / 2 + 0.4 - Math.abs(aside);
+    if (exit <= 0) return;
+    const way = aside >= 0 ? 1 : -1;
+    this.steer(sideX * way, sideZ * way);
+    if (exit > PLAYER.speed * 0.8 * (duration - time) || duration - time < 0.15) this.input.dash = true;
   }
 
   /** Fervor is precious: it takes a small crowd, or the warden within reach. */

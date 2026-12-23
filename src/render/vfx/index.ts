@@ -1,5 +1,6 @@
 /** Everything combat throws into the air. Each effect reads the simulation and writes into shared batches. */
 import type { RenderContext, SceneSystem } from '../contracts';
+import { createArts } from './arts';
 import { createBars } from './bars';
 import { createBolts } from './bolts';
 import { createFlourishes } from './flourishes';
@@ -26,6 +27,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createTrails(kit),
     createWheel(kit),
     createImpacts(kit),
+    createArts(kit),
     createMotions(kit),
     createSouls(kit),
     createBolts(kit),

@@ -114,7 +114,7 @@ export type EnemyAnim =
   | 'death';
 
 /** Which attack a windup/attack/recover belongs to. */
-export type AttackId = 'claw' | 'bolt' | 'slam' | 'cleave' | 'leap' | 'barrage' | 'summon' | 'roar';
+export type AttackId = 'claw' | 'bolt' | 'slam' | 'cleave' | 'leap' | 'barrage' | 'summon' | 'art' | 'roar';
 
 export interface EnemyState {
   id: number;
@@ -214,6 +214,8 @@ export interface BossState {
   enemyId: number;
   name: string;
   epithet: string;
+  /** The art of his season. */
+  art: { name: string; meaning: string };
   hp: number;
   maxHp: number;
   phase: 1 | 2;
@@ -353,6 +355,9 @@ export type GameEvent =
   | { type: 'shoot'; x: number; y: number; z: number; kind: ProjectileState['kind'] }
   | { type: 'projectileEnd'; x: number; y: number; z: number; kind: ProjectileState['kind'] }
   | { type: 'groundImpact'; x: number; z: number; radius: number; hostile: boolean }
+  /** The warden of a season draws a figure on the pond (the first as his sword goes in), and each strikes a moment later. */
+  | { type: 'artDraw'; season: BiomeId; round: number; enemyId: number; x: number; z: number }
+  | { type: 'artStrike'; season: BiomeId; x: number; z: number; figures: readonly TelegraphState[] }
   | { type: 'waveStart'; zone: number; index: number; total: number; boss: boolean }
   | { type: 'waveClear'; zone: number; index: number }
   | { type: 'bossSpawn'; enemyId: number; name: string; epithet: string }

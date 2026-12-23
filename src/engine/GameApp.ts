@@ -367,6 +367,12 @@ export class GameApp implements GameCommands {
       case 'groundImpact':
         rig.shake(event.hostile ? 0.45 : 0.3);
         break;
+      case 'artDraw':
+        rig.shake(event.round ? 0.18 : 0.5);
+        break;
+      case 'artStrike':
+        rig.shake(0.36);
+        break;
       case 'playerHit':
         rig.shake(0.5);
         rig.kick(event.dirX, event.dirZ, 0.3);
@@ -448,7 +454,8 @@ export class GameApp implements GameCommands {
     this.hudTimer -= dt;
     if (this.hudTimer > 0) return;
     this.hudTimer = HUD_INTERVAL;
-    const { player, soul, volley, wheel, wave, rank, boss, blades, stats, biome } = this.sim.state;
+    const { player, soul, volley, wheel, wave, rank, boss, blades, enemies, stats, biome } = this.sim.state;
+    const drawing = boss && enemies.some(({ id, attack, anim }) => id === boss.enemyId && attack === 'art' && anim !== 'recover');
     const current = this.hud.get();
     const sameBlades =
       current.blades.length === blades.length &&
@@ -477,7 +484,7 @@ export class GameApp implements GameCommands {
       rankPoints: rank.points,
       rankFloor: rank.floor,
       rankNext: rank.next,
-      boss: boss && { name: boss.name, epithet: boss.epithet, hp: boss.hp / boss.maxHp, phase: boss.phase },
+      boss: boss && { name: boss.name, epithet: boss.epithet, hp: boss.hp / boss.maxHp, phase: boss.phase, art: drawing ? boss.art : null },
       biome,
       devoured: soul.devoured,
       kills: stats.kills,

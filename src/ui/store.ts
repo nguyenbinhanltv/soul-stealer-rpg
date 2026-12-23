@@ -59,7 +59,7 @@ export interface HudState {
   rankPoints: number;
   rankFloor: number;
   rankNext: number | null;
-  boss: { name: string; epithet: string; hp: number; phase: 1 | 2 } | null;
+  boss: { name: string; epithet: string; hp: number; phase: 1 | 2; art: { name: string; meaning: string } | null } | null;
   biome: BiomeId;
   devoured: number;
   kills: number;

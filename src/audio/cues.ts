@@ -28,7 +28,7 @@ export function pitchOf(biome: BiomeId, step: number): number {
 }
 
 /** Heavy attacks are heard coming. The light ones are frequent and quick, and only seen. */
-const WARNINGS: Partial<Record<AttackId, SoundName>> = { slam: 'warn', cleave: 'warn', leap: 'warn', barrage: 'warn', summon: 'chimes' };
+const WARNINGS: Partial<Record<AttackId, SoundName>> = { slam: 'warn', cleave: 'warn', leap: 'warn', barrage: 'warn', summon: 'chimes', art: 'warn' };
 /** Seconds the warning takes to swell. A quicker attack sounds higher and more urgent. */
 const SWELL = 0.55;
 
@@ -37,6 +37,9 @@ const STRIKES: Partial<Record<AttackId, Omit<Cue, 'x'>>> = {
   leap: { sound: 'heavySlash', rate: 0.75, gain: 1.3 },
   roar: { sound: 'roar' },
 };
+
+/** They come from all over the pond at once. */
+const ART_STRIKES: Record<BiomeId, Cue> = { spring: { sound: 'bloom' }, autumn: { sound: 'flurry' }, winter: { sound: 'frost' } };
 
 export function cueFor(event: GameEvent): Cue | null {
   switch (event.type) {
@@ -99,6 +102,10 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'bolt', x: event.x };
     case 'groundImpact':
       return { sound: 'boom', rate: event.hostile ? 0.85 : 1, x: event.x };
+    case 'artDraw':
+      return event.round ? { sound: 'warn', rate: 0.6, gain: 0.7, x: event.x } : { sound: 'boom', rate: 0.7, gain: 1.2, x: event.x };
+    case 'artStrike':
+      return ART_STRIKES[event.season];
     case 'waveStart':
       return event.boss ? null : { sound: 'wave' };
     case 'waveClear':

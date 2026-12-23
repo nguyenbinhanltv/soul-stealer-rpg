@@ -12,37 +12,37 @@ const RING_WIDTH = 0.8;
 
 // --- Warnings ---------------------------------------------------------------
 
-export function warn(
+/** Paints a shape anywhere on the field. An enemy may have any number of them. */
+export function paint(
   w: World,
   owner: Enemy,
   shape: TelegraphState['shape'],
+  x: number,
+  z: number,
+  facing: number,
   radius: number,
   duration: number,
   halfAngle = Math.PI,
+  width = 0,
 ): TelegraphState {
-  dropWarning(w, owner);
-  const warning: TelegraphState = {
-    id: nextId(w),
-    ownerId: owner.id,
-    shape,
-    x: owner.x,
-    z: owner.z,
-    facing: owner.facing,
-    radius,
-    halfAngle,
-    width: 0,
-    time: 0,
-    duration,
-  };
-  owner.warning = warning;
+  const warning: TelegraphState = { id: nextId(w), ownerId: owner.id, shape, x, z, facing, radius, halfAngle, width, time: 0, duration };
   w.state.telegraphs.push(warning);
   return warning;
 }
 
+/** Paints the one warning of an ordinary attack, where its owner stands. */
+export function warn(w: World, owner: Enemy, shape: TelegraphState['shape'], radius: number, duration: number, halfAngle = Math.PI): TelegraphState {
+  dropWarning(w, owner);
+  owner.warning = paint(w, owner, shape, owner.x, owner.z, owner.facing, radius, duration, halfAngle);
+  return owner.warning;
+}
+
+/** Wipes everything an enemy has painted. */
 export function dropWarning(w: World, owner: Enemy): void {
-  if (!owner.warning) return;
   const { telegraphs } = w.state;
-  telegraphs.splice(telegraphs.indexOf(owner.warning), 1);
+  let kept = 0;
+  for (const warning of telegraphs) if (warning.ownerId !== owner.id) telegraphs[kept++] = warning;
+  telegraphs.length = kept;
   owner.warning = null;
 }
 
@@ -66,6 +66,22 @@ export function inSector(w: World, x: number, z: number, facing: number, radius:
   if (distance > radius + TOLERANCE) return false;
   const ahead = dx * Math.sin(facing) + dz * Math.cos(facing);
   return distance < PLAYER.radius || ahead >= distance * Math.cos(halfAngle);
+}
+
+/** A strip that starts at a point and runs ahead. */
+export function inLine(w: World, x: number, z: number, facing: number, reach: number, width: number): boolean {
+  const { player } = w.state;
+  const dx = player.x - x;
+  const dz = player.z - z;
+  const ahead = dx * Math.sin(facing) + dz * Math.cos(facing);
+  const aside = dx * Math.cos(facing) - dz * Math.sin(facing);
+  return ahead >= -TOLERANCE && ahead <= reach + TOLERANCE && Math.abs(aside) <= width / 2 + TOLERANCE;
+}
+
+/** Whether the ronin stands inside a painted shape. */
+export function covers(w: World, { shape, x, z, facing, radius, halfAngle, width }: TelegraphState): boolean {
+  if (shape === 'circle') return inCircle(w, x, z, radius);
+  return shape === 'sector' ? inSector(w, x, z, facing, radius, halfAngle) : inLine(w, x, z, facing, radius, width);
 }
 
 // --- Bolts --------------------------------------------------------------------

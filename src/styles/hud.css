@@ -275,6 +275,17 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The art he is calling on takes the place of his epithet. */
+.boss__art {
+  color: rgb(var(--danger-text));
+  font-style: normal;
+  animation: appear 260ms;
+}
+.boss__meaning {
+  margin-left: 10px;
+  color: var(--text-soft);
+  font-style: italic;
+}
 .boss__phase {
   display: inline-flex;
   flex: none;

@@ -3,11 +3,12 @@
  * habits that change with the season it rises in.
  */
 import { freeSpot } from '../arena';
-import { BOSS_NAMES, TICK } from '../config';
+import { BOSS_ARTS, BOSS_NAMES, TICK } from '../config';
 import { dropWarning, fireBolt, inCircle, inSector, sendShockwave, warn } from '../hazards';
 import { approach, countDown, lerp, TAU, wholeTicks } from '../math';
 import type { BiomeId } from '../types';
 import { emit, type Enemy, type World } from '../world';
+import { ART_TIME, performArt } from './arts';
 import {
   animDone,
   distanceToPlayer,
@@ -28,7 +29,8 @@ import {
   windUp,
 } from './common';
 
-type Choice = 'cleave' | 'leap' | 'barrage' | 'summon';
+type Choice = 'cleave' | 'leap' | 'barrage' | 'summon' | 'art';
+/** What he picks from by weight. The art of his season comes in its own time instead. */
 const CHOICES: readonly Choice[] = ['cleave', 'leap', 'barrage', 'summon'];
 
 /** Seconds at the pace of the first phase; windups and attacks match the clips in contract.json. */
@@ -37,6 +39,7 @@ const MOVES: Record<Choice, { windup: number; attack: number; recover: number }>
   leap: { windup: 0.7, attack: 0.7, recover: 0.8 },
   barrage: { windup: 0.8, attack: 1.2, recover: 0.5 },
   summon: { windup: 0.8, attack: 0.6, recover: 0.4 },
+  art: { windup: 1, attack: ART_TIME, recover: 0.6 },
 };
 const CLEAVE = { range: 4.8, radius: 5.6, halfAngle: 1.05, strikeAt: 0.1, track: 0.6, turn: 3 };
 const LEAP = { radius: 3.4, hopRadius: 2.5, height: 4.6, track: 0.65, ring: { radius: 9.5, speed: 8.5, damage: 0.55 }, secondRing: 0.45 };
@@ -44,10 +47,12 @@ const BARRAGE = { height: 1.2, start: 1.5, speed: 6.2, radius: 0.3, damage: 0.45
 const SPIRAL = { every: 0.1, turn: 0.38, arms: [2, 3], turnsBackAt: 6 };
 const RINGS = { every: 0.4, bolts: 20, gap: 0.36, gaps: 3, shift: 0.55 };
 const ROAR_TIME = 1.6;
-const SECOND_PHASE_PACE = 1.22;
+const SECOND_PHASE_PACE = 1.28;
 /** A follow-up strike is wound up in this share of the usual time. */
 const ENCORE_WINDUP = 0.72;
 const SUMMON_REST = 15;
+/** Seconds between two arts. The first follows the roar. */
+const ART_REST = 15;
 const MAX_WAITED = 4;
 
 const POISE = { limit: 100, recovery: 2.5, stagger: 1.2, steady: 8 };
@@ -73,6 +78,8 @@ const HABITS: Record<BiomeId, Habit> = {
 };
 
 export interface WardenMind {
+  /** The season he rose in, whatever comes after. */
+  season: BiomeId;
   habit: Habit;
   phase: 1 | 2;
   /** Seconds before it picks another attack. */
@@ -84,6 +91,9 @@ export interface WardenMind {
   /** How far its balance is shaken. */
   poise: number;
   summonRest: number;
+  artRest: number;
+  /** Figures his art has drawn so far. */
+  drawn: number;
   fromX: number;
   fromZ: number;
   landX: number;
@@ -101,6 +111,7 @@ export interface WardenMind {
 export function crown(w: World, warden: Enemy): void {
   const { biome } = w.state;
   warden.mind = {
+    season: biome,
     habit: HABITS[biome],
     phase: 1,
     rest: 0.5,
@@ -108,6 +119,8 @@ export function crown(w: World, warden: Enemy): void {
     encored: false,
     poise: 0,
     summonRest: 0,
+    artRest: 0,
+    drawn: 0,
     fromX: 0,
     fromZ: 0,
     landX: 0,
@@ -120,7 +133,7 @@ export function crown(w: World, warden: Enemy): void {
     swirlWay: 1,
   };
   const { name, epithet } = BOSS_NAMES[biome];
-  w.state.boss = { enemyId: warden.id, name, epithet, hp: warden.hp, maxHp: warden.maxHp, phase: 1 };
+  w.state.boss = { enemyId: warden.id, name, epithet, art: BOSS_ARTS[biome], hp: warden.hp, maxHp: warden.maxHp, phase: 1 };
   emit(w, { type: 'bossSpawn', enemyId: warden.id, name, epithet });
 }
 
@@ -130,6 +143,7 @@ const pace = (mind: WardenMind) => (mind.phase === 2 ? SECOND_PHASE_PACE : 1);
 export function tickMind(w: World, warden: Enemy, mind: WardenMind): void {
   mind.poise = approach(mind.poise, 0, POISE.recovery * TICK);
   mind.summonRest = countDown(mind.summonRest);
+  mind.artRest = countDown(mind.artRest);
   if (mind.ringLeft <= 0) return;
   mind.ringLeft = countDown(mind.ringLeft);
   if (mind.ringLeft === 0) sendRing(w, warden, mind);
@@ -183,6 +197,7 @@ const weights = [0, 0, 0, 0];
 
 /** Never the same thing twice in a row, and the longer something has not come, the likelier it is. */
 function choose(w: World, warden: Enemy, mind: WardenMind, distance: number): Choice | null {
+  if (mind.phase === 2 && mind.artRest === 0) return 'art';
   const { habit, waited } = mind;
   const melee = mayWindUp(w, warden) ? 1 : 0;
   weights[0] = distance < CLEAVE.range ? habit.cleave * melee : 0;
@@ -223,7 +238,7 @@ function begin(w: World, warden: Enemy, mind: WardenMind, choice: Choice, haste:
   } else if (choice === 'leap') {
     warn(w, warden, 'circle', landingRadius(mind), windup + wholeTicks(MOVES.leap.attack / pace(mind)));
     markLanding(w, warden, mind);
-  }
+  } else if (choice === 'art') mind.artRest = ART_REST;
 }
 
 // --- Winding up ---------------------------------------------------------------------
@@ -260,10 +275,12 @@ function prepare(w: World, warden: Enemy, mind: WardenMind): void {
 }
 
 function launch(w: World, warden: Enemy, mind: WardenMind, choice: Choice): void {
-  release(w, warden, choice, wholeTicks(MOVES[choice].attack / pace(mind)));
+  // The figures of an art keep their own time, however fast he is.
+  release(w, warden, choice, wholeTicks(MOVES[choice].attack / (choice === 'art' ? 1 : pace(mind))));
   mind.fromX = warden.x;
   mind.fromZ = warden.z;
   mind.shots = 0;
+  mind.drawn = 0;
   if (choice === 'barrage') {
     const { player } = w.state;
     mind.swirl = Math.atan2(player.x - warden.x, player.z - warden.z);
@@ -288,6 +305,10 @@ function perform(w: World, warden: Enemy, mind: WardenMind): void {
       facePlayer(w, warden, 1.2);
       if (mind.habit.spiral) fireSpiral(w, warden, mind);
       else fireRings(w, warden, mind);
+      break;
+    case 'art':
+      halt(warden);
+      mind.drawn = performArt(w, warden, mind.season, mind.drawn);
       break;
     default:
       halt(warden);

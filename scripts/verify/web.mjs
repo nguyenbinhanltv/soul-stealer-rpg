@@ -287,6 +287,15 @@ try {
   check('camera keeps ronin and boss in view', framed > 0.95, `${Math.round(framed * 100)}% of frames`);
   await page.evaluate(() => window.__HON_KIEM__.sim.debug.hurtBoss(0.55));
   await until((state) => state.boss?.phase === 2);
+  // The art of his season comes right after the roar.
+  await freezeWhen((state) => {
+    const boss = state.enemies.find((e) => e.id === state.boss?.enemyId);
+    return boss?.attack === 'art' && boss.anim === 'attack' && boss.animTime > 1.3;
+  });
+  await shoot('boss-art');
+  const art = await page.evaluate(() => document.querySelector('.boss__art')?.textContent ?? '');
+  check('the warden calls on the art of his season, and the HUD names it', art.length > 0, art);
+  await thaw();
   await freezeWhen((state) => state.projectiles.length > 14 || state.shockwaves.some((s) => s.hostile && s.radius > 3), undefined, 45_000);
   await shoot('boss-phase-2');
   check('boss enters its second phase', true);

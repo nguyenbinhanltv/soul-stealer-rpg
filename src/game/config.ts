@@ -209,3 +209,10 @@ export const BOSS_NAMES: Record<BiomeId, { name: string; epithet: string }> = {
   autumn: { name: 'Thạch Đăng Vệ', epithet: 'Warden of the Crimson Dusk' },
   winter: { name: 'Thạch Đăng Vệ', epithet: 'Warden of the Silent Snow' },
 };
+
+/** What the warden of each season calls on once his lantern burns red. */
+export const BOSS_ARTS: Record<BiomeId, { name: string; meaning: string }> = {
+  spring: { name: 'Vạn Hoa Lạc', meaning: 'Ten Thousand Blossoms Fall' },
+  autumn: { name: 'Hồng Diệp Trảm', meaning: 'Crimson Leaf Cut' },
+  winter: { name: 'Băng Hoa Trận', meaning: 'Frost Flower' },
+};

@@ -324,6 +324,7 @@ export function createWater(ctx: RenderContext): SceneSystem {
         case 'wheelTurn':
           splash(event.x, event.z, 0.5, 4, 1.1, 4);
           break;
+        case 'artDraw':
         case 'groundImpact':
           splash(event.x, event.z, 1.2, 5, 1.6, 3);
           break;

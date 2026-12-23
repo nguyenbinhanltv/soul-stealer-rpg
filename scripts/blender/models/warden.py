@@ -1730,6 +1730,38 @@ def summon():
     return windup, call
 
 
+# The sword held point down over his head, and driven into the pond with his whole weight.
+HOISTED = pose(STANCE, hips=(0, 0.10, -0.10, -3, 0, -2), torso=(-13, 0, -2), look=(-24, 0, 0), arm_R=(-0.52, -0.62, 1.02), elbow_R=(-1.0, 0.2, 0.2),
+               blade=(4, -80, 180), plant=(-0.62, -1.02, 4.45, -0.50, -1.36, 2.00, 1.0), arm_L=(0.46, -0.66, 0.92), elbow_L=(1.0, 0.2, 0.2), palm=(40, 0, 0),
+               curl=(38,), flame=(1.2,), foot_L=(0.72, -0.34, 0, 0, 16), foot_R=(-0.74, 0.34, 0, 0, -32))
+DRIVEN = (-0.62, -1.24, 1.92, -0.48, -1.62, -0.42, 1.0)
+
+
+def art():
+    """He asks the season for its own weapon: see ARTS in src/game/enemies/arts.ts."""
+    windup = Take("art_windup", 1.0, STANCE)
+    windup.at(0.24, hips=(0, 0.06, -0.36, 10, 0, -6), torso=(18, 0, -4), look=(8, 0, 0), arm_R=(-0.56, -0.86, -0.40), elbow_R=(-1.0, 0.2, 0.4),
+              blade=(0, -66, 160), plant=(-0.80, -1.12, 2.50, -0.66, -1.50, 0.10, 0.8), arm_L=(0.46, -0.80, -0.72), flame=0.7)
+    windup.at(0.30, foot_L=(0.70, -0.40, 0.08, -6, 16)).at(0.46, hit=True, foot_L=HOISTED["foot_L"]).at(0.40, foot_R=HOISTED["foot_R"])
+    windup.at(0.72, **{k: HOISTED[k] for k in ("hips", "torso", "look", "arm_R", "elbow_R", "blade", "plant", "arm_L", "elbow_L", "palm", "curl")}, flame=1.1)
+    windup.at(1.0, hips=(0, 0.13, -0.08, -4, 0, -2), torso=(-16, 0, -2), look=(-30, 0, 0), plant=(-0.62, -0.96, 4.55, -0.50, -1.28, 2.10, 1.0), flame=1.2)
+    windup.layer(lambda t: tremble(t, 0.7 * smoothstep(0.6, 1.0, t)))
+
+    top = pose(HOISTED, hips=(0, 0.13, -0.08, -4, 0, -2), torso=(-16, 0, -2), look=(-30, 0, 0), plant=(-0.62, -0.96, 4.55, -0.50, -1.28, 2.10, 1.0))
+    drive = Take("art", 3.2, top, after=windup)
+    drive.at(0.17, hit=True, hips=(-0.02, -0.10, -0.66, 17, 0, 2), torso=(30, 0, 2), look=(18, 0, 0), plant=DRIVEN, arm_R=(-0.42, -1.00, -0.62),
+             arm_L=(0.02, -1.12, -0.52), elbow_L=(0.9, 0.3, 0.4), curl=(44,), flame=1.35)
+    drive.at(0.60, hips=(-0.02, -0.06, -0.50, 12, 0, 2), torso=(18, 0, 2), look=(-22, 0, 0), flame=1.42)
+    drive.at(2.55, hips=(-0.02, -0.05, -0.46, 11, 0, 2), torso=(15, 0, 2), look=(-28, 0, 0), plant=DRIVEN, arm_R=(-0.42, -1.00, -0.62), arm_L=(0.02, -1.12, -0.52),
+             elbow_L=(0.9, 0.3, 0.4), curl=(44,), elbow_R=HOISTED["elbow_R"], blade=HOISTED["blade"], flame=1.35)
+    drive.at(2.86, hips=(0, 0.08, -0.22, 2, 0, -6), torso=(2, 0, -4), look=(-8, 0, 0), plant=(-1.00, -1.06, 2.55, -0.92, -1.62, 0.30, 0.7), arm_R=(-0.52, -0.66, -0.60),
+             arm_L=(0.52, -0.62, -0.94), curl=(18,), flame=0.9)
+    drive.at(3.2, **{k: STANCE[k] for k in ("hips", "torso", "look", "arm_R", "elbow_R", "blade", "arm_L", "elbow_L", "palm", "curl")}, plant=(*STANCE["plant"][:6], 0.0),
+             flame=0.8)
+    drive.layer(lambda t: tremble(t, 1.0 * smoothstep(0.2, 0.35, t) * (1 - smoothstep(2.4, 2.8, t))))
+    return windup, drive
+
+
 def roar():
     take = Take("roar", 1.6, STANCE)
     take.at(0.28, hips=(0, 0.08, -0.50, 14, 0, -4), torso=(32, 0, -4), look=(30, 0, 0), arm_L=(0.10, -1.02, -0.72), arm_R=(-0.42, -0.86, -0.92),
@@ -1801,7 +1833,7 @@ def spawn():
 
 
 def takes():
-    return [spawn(), idle(), move(), *cleave(), *leap(), *barrage(), *summon(), roar(), stagger(), death()]
+    return [spawn(), idle(), move(), *cleave(), *leap(), *barrage(), *summon(), *art(), roar(), stagger(), death()]
 
 
 def build_mesh():

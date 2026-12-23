@@ -15,6 +15,7 @@ function BossHealth({ name }: { name: string }) {
 export function BossBar() {
   const name = useLinger(useHud((s) => s.boss?.name ?? null), FAREWELL_MS);
   const epithet = useLinger(useHud((s) => s.boss?.epithet ?? null), FAREWELL_MS);
+  const art = useHud((s) => s.boss?.art ?? null);
   const phase = useLinger(useHud((s) => s.boss?.phase ?? null), FAREWELL_MS);
   if (!name.shown) return null;
 
@@ -25,7 +26,14 @@ export function BossBar() {
       </h2>
       <BossHealth name={name.shown} />
       <p className="boss__line">
-        <span className="boss__epithet display-italic">{epithet.shown}</span>
+        {art ? (
+          <span key={art.name} className="boss__epithet boss__art display-italic">
+            <span lang="vi">{art.name}</span>{' '}
+            <span className="boss__meaning">{art.meaning}</span>
+          </span>
+        ) : (
+          <span className="boss__epithet display-italic">{epithet.shown}</span>
+        )}
         <span className="boss__phase">
           <span className="sr-only">Phase {phase.shown} of 2</span>
           <i className="lozenge" data-on="true" />
