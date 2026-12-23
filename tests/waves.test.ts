@@ -130,7 +130,7 @@ describe('the course of a run', () => {
     const pause = field.until(() => state.wave.number === 6);
     expect(only(pause, 'zoneClear')).toEqual([{ type: 'zoneClear', number: 5, nextBiome: 'winter' }]);
     const [{ x, z }] = only(fall, 'bossDefeated');
-    expect(only(pause, 'biome')).toEqual([{ type: 'biome', biome: 'winter', x, z, passage: true }]);
+    expect(only(pause, 'biome')).toEqual([{ type: 'biome', biome: 'winter', x, z, passage: true, omen: null }]);
     // It has time to cross the pond before the next zone begins.
     const passed = pause.findIndex((event) => event.type === 'biome');
     expect(pause.findIndex((event) => event.type === 'zoneClear')).toBeLessThan(passed);
@@ -193,7 +193,7 @@ describe('the course of a run', () => {
     const before = { ...field.state.wave, enemies: field.state.enemies.length };
     field.sim.setBiome('winter');
     const { x, z } = field.state.player;
-    expect(field.sim.drainEvents()).toEqual([{ type: 'biome', biome: 'winter', x, z, passage: false }]);
+    expect(field.sim.drainEvents()).toEqual([{ type: 'biome', biome: 'winter', x, z, passage: false, omen: null }]);
     field.sim.setBiome('winter');
     expect(field.sim.drainEvents()).toEqual([]);
     expect({ ...field.state.wave, enemies: field.state.enemies.length }).toEqual(before);
@@ -259,7 +259,7 @@ describe('the title and starting over', () => {
     expect(stats).toEqual({ time: 0, kills: 0, bossKills: 0, merges: 0, damageDealt: 0, damageTaken: 0 });
     expect(soul).toMatchObject({ gauge: 0, fervor: 0, devoured: 0 });
     expect(blades).toHaveLength(2);
-    expect(field.sim.drainEvents()).toEqual([{ type: 'runStart' }, { type: 'biome', biome: 'winter', x: 0, z: 0, passage: false }]);
+    expect(field.sim.drainEvents()).toEqual([{ type: 'runStart' }, { type: 'biome', biome: 'winter', x: 0, z: 0, passage: false, omen: null }]);
     field.sim.toTitle();
     expect(state).toMatchObject({ phase: 'title', biome: 'winter' });
     expect(blades).toHaveLength(5);

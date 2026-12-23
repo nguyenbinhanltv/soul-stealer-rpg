@@ -59,7 +59,7 @@ export function updateHusk(w: World, husk: Enemy): void {
       break;
     case 'recover':
       halt(husk);
-      if (animDone(husk)) finishAttack(husk, w.rng.range(0.5, 1.1));
+      if (animDone(husk)) finishAttack(w, husk, w.rng.range(0.5, 1.1));
       break;
     default:
       hunt(w, husk);

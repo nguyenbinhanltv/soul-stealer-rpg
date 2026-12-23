@@ -1,6 +1,6 @@
 /** Art direction: one palette per season, plus the colours that never change. */
 import { Color, Vector3 } from 'three';
-import type { BiomeId, BladeTier, BlessingId, EliteTrait } from '../game/types';
+import type { BiomeId, BladeTier, BlessingId, EliteTrait, OmenId } from '../game/types';
 
 export interface BiomePalette {
   skyTop: Color;
@@ -32,7 +32,16 @@ export interface BiomePalette {
   /** Colour grade: added to shadows, multiplied into highlights. */
   shadowTint: Color;
   highlightTint: Color;
+  /** Size of the disc in the sky, 1 on an ordinary night, and 0..1 how far it is covered. */
+  moon: number;
+  eclipse: number;
+  /** 0..1 how much of the sky is overcast, and how hard it rains. */
+  clouds: number;
+  rain: number;
 }
+
+/** A sky without any sign in it. */
+const QUIET = { moon: 1, eclipse: 0, clouds: 0, rain: 0 } as const;
 
 const c = (hex: string, k = 1) => new Color(hex).multiplyScalar(k);
 const dir = (x: number, y: number, z: number) => new Vector3(x, y, z).normalize();
@@ -64,6 +73,7 @@ export const PALETTES: Record<BiomeId, BiomePalette> = {
     exposure: 1.05,
     shadowTint: c('#04090f'),
     highlightTint: c('#fff4f2'),
+    ...QUIET,
   },
   // Ember dusk: crimson maples against a burnt sky.
   autumn: {
@@ -91,6 +101,7 @@ export const PALETTES: Record<BiomeId, BiomePalette> = {
     exposure: 1.0,
     shadowTint: c('#0c0406'),
     highlightTint: c('#fff0e2'),
+    ...QUIET,
   },
   // Moonlit snow: near-monochrome, so the lanterns are the only warmth.
   winter: {
@@ -118,8 +129,73 @@ export const PALETTES: Record<BiomeId, BiomePalette> = {
     exposure: 0.95,
     shadowTint: c('#050a12'),
     highlightTint: c('#f3f8ff'),
+    ...QUIET,
   },
 };
+
+type KeysOf<T> = { [K in keyof BiomePalette]: BiomePalette[K] extends T ? K : never }[keyof BiomePalette];
+
+/** What an omen does to the light of any season: it pulls colours towards its own, and scales or replaces numbers. */
+interface Veil {
+  share: number;
+  colors: Partial<Record<KeysOf<Color>, Color>>;
+  scale: Partial<Record<KeysOf<number>, number>>;
+  set: Partial<Record<KeysOf<number>, number>>;
+}
+
+const VEILS: Record<OmenId, Veil> = {
+  // Lead-grey cloud from rim to rim; the lanterns and the lightning are all the light there is.
+  storm: {
+    share: 0.8,
+    colors: {
+      skyTop: c('#05080d'), skyMid: c('#18212b'), skyHorizon: c('#46545f'), disc: c('#8fa3b5'), fog: c('#2b3742'),
+      key: c('#a9bdd2'), hemiSky: c('#8298ad'), hemiGround: c('#22272e'), rim: c('#b9cfe6'),
+      waterDeep: c('#050b10'), waterShallow: c('#1c343f'), shadowTint: c('#03070b'), highlightTint: c('#eef5ff'),
+    },
+    scale: { keyIntensity: 0.5, hemiIntensity: 0.95, fogDensity: 1.25, lanternIntensity: 1.15 },
+    set: { clouds: 1, rain: 1, wind: 1.5 },
+  },
+  // The red lies in the sky, in the water and on every edge. The ground stays dusky, or warnings would drown in it.
+  blood: {
+    share: 0.8,
+    colors: {
+      skyTop: c('#12040a'), skyMid: c('#3a0a14'), skyHorizon: c('#a52a24'), disc: c('#ff2a12'), fog: c('#2c1420'),
+      key: c('#ffb3a2'), hemiSky: c('#9c7c9c'), hemiGround: c('#241219'), rim: c('#ff4a36'),
+      waterDeep: c('#10040a'), waterShallow: c('#3d1420'), shadowTint: c('#0a0208'), highlightTint: c('#ffece6'),
+    },
+    scale: { keyIntensity: 0.8, hemiIntensity: 0.85 },
+    set: { moon: 3.2 },
+  },
+  // Almost no light but that of one lantern.
+  eclipse: {
+    share: 0.92,
+    colors: {
+      skyTop: c('#020308'), skyMid: c('#0a0f1c'), skyHorizon: c('#2a3550'), disc: c('#cfe0ff'), fog: c('#0d131f'),
+      key: c('#93a8d8'), hemiSky: c('#5f74a6'), hemiGround: c('#11141d'), rim: c('#8fa9e0'),
+      waterDeep: c('#02050a'), waterShallow: c('#0d1a28'), shadowTint: c('#02040a'), highlightTint: c('#eaf1ff'),
+    },
+    scale: { keyIntensity: 0.36, hemiIntensity: 0.55 },
+    set: { moon: 2.6, eclipse: 1 },
+  },
+};
+
+export function copyPalette(from: BiomePalette): BiomePalette {
+  const out = { ...from } as Record<string, unknown>;
+  for (const [key, value] of Object.entries(from)) {
+    out[key] = value instanceof Color || value instanceof Vector3 ? value.clone() : value;
+  }
+  return out as unknown as BiomePalette;
+}
+
+/** The light of a season under an omen, or under a quiet sky. */
+export function paletteOf(biome: BiomeId, omen: OmenId | null): BiomePalette {
+  const palette = copyPalette(PALETTES[biome]);
+  if (!omen) return palette;
+  const { share, colors, scale, set } = VEILS[omen];
+  for (const [key, color] of Object.entries(colors) as [KeysOf<Color>, Color][]) palette[key].lerp(color, share);
+  for (const [key, factor] of Object.entries(scale) as [KeysOf<number>, number][]) palette[key] *= factor;
+  return Object.assign(palette, set);
+}
 
 /** Souls and everything the player's blades do reads cold; everything hostile reads hot. */
 export const SOUL_COLOR = c('#5ff0ff');
@@ -140,6 +216,9 @@ export const BLESSING_COLORS: Record<BlessingId, Color> = {
   swords: c('#5ff0ff'),
   bones: c('#9fd8d0'),
 };
+
+/** Lightning belongs to nobody, so it is neither cold nor warm. */
+export const STORM_COLOR = c('#d9ccff');
 
 /** Glow of a flying blade by tier, index 0 unused. */
 export const TIER_COLORS: readonly Color[] = [

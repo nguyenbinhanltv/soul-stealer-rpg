@@ -4,6 +4,7 @@ import { GIFTS, MAX_BLADES, MAX_TIER, SOUL } from './config';
 import { whet } from './crescent';
 import { countDown, lerp } from './math';
 import { addFervor, stir } from './progression';
+import { mercy } from './signs';
 import type { BladeArchetype, BladeTier } from './types';
 import { healPlayer } from './vitals';
 import { emit, type Blade, type World } from './world';
@@ -27,7 +28,7 @@ export function devour(w: World, x: number, y: number, z: number, souls: number)
   emit(w, { type: 'devour', x, y, z, value: souls });
   w.state.soul.devoured += souls;
   stir(w, souls);
-  healPlayer(w, souls * (SOUL.healPerSoul + GIFTS.lotus.heal * w.state.blessings.lotus));
+  healPlayer(w, souls * (SOUL.healPerSoul + GIFTS.lotus.heal * w.state.blessings.lotus) * mercy(w));
   whet(w, souls);
   feed(w, souls);
 }

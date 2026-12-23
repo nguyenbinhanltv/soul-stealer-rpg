@@ -41,7 +41,7 @@ export function updateWisp(w: World, wisp: Enemy): void {
       break;
     case 'recover':
       halt(wisp, 6);
-      if (animDone(wisp)) finishAttack(wisp, w.rng.range(1.6, 2.6));
+      if (animDone(wisp)) finishAttack(w, wisp, w.rng.range(1.6, 2.6));
       break;
     default:
       drift(w, wisp);

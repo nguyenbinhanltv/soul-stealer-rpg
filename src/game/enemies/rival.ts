@@ -140,7 +140,7 @@ function awaken(w: World, rival: Enemy, mind: RivalMind): void {
 
 function rest(w: World, rival: Enemy, mind: RivalMind): void {
   mind.rest = w.rng.range(0.5, 1) / (mind.phase === 2 ? 1.6 : 1);
-  finishAttack(rival, 0);
+  finishAttack(w, rival, 0);
 }
 
 function recover(rival: Enemy, mind: RivalMind, seconds: number): void {
@@ -390,7 +390,7 @@ function sheathe(w: World, rival: Enemy, mind: RivalMind): void {
 }
 
 function counter(w: World, rival: Enemy, mind: RivalMind): void {
-  finishAttack(rival, 0);
+  finishAttack(w, rival, 0);
   mind.chain = 0;
   if (mind.next) begin(w, rival, mind, mind.next);
   else mind.rest = Math.min(mind.rest, 0.3);

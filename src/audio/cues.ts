@@ -1,5 +1,5 @@
 /** Which sound answers each event of the simulation. */
-import { BIOME_ORDER } from '../game/config';
+import { BIOME_ORDER, LANTERNS } from '../game/config';
 import type { AttackId, BiomeId, GameEvent } from '../game/types';
 import type { SoundName } from './sounds';
 
@@ -153,6 +153,10 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'rank', rate: 1.2, gain: 0.8 };
     case 'thunder':
       return { sound: 'crit', rate: 0.62, gain: 0.8, x: event.x };
+    case 'skyfall':
+      return { sound: 'boom', rate: 0.6, gain: 1.35, x: event.x };
+    case 'lightMoves':
+      return { sound: 'kindled', rate: 0.75, gain: 0.8, x: LANTERNS[event.to].x };
     case 'biome':
       return { sound: 'chimes', rate: [1, 0.75, 1.5][BIOME_ORDER.indexOf(event.biome)] };
     default:

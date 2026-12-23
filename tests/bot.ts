@@ -119,9 +119,13 @@ export class Bot {
     // Near the rim, drift back to the middle rather than being pinned.
     const rim = Math.hypot(player.x, player.z) / ARENA.radius;
     const home = rim > 0.75 ? 0.8 : 0;
+    // During an eclipse it fights its way to the light.
+    const { omen } = state;
+    const lamp = omen?.id === 'eclipse' && !omen.lit ? LANTERNS[omen.lantern] : null;
+    const towards = lamp ? 0.6 / Math.hypot(lamp.x - player.x, lamp.z - player.z) : 0;
     this.steer(
-      dx * inwards + dz * this.circling * 0.7 - (player.x / ARENA.radius) * home,
-      dz * inwards - dx * this.circling * 0.7 - (player.z / ARENA.radius) * home,
+      dx * inwards + dz * this.circling * 0.7 - (player.x / ARENA.radius) * home + (lamp ? (lamp.x - player.x) * towards : 0),
+      dz * inwards - dx * this.circling * 0.7 - (player.z / ARENA.radius) * home + (lamp ? (lamp.z - player.z) * towards : 0),
     );
   }
 
@@ -345,7 +349,7 @@ function findCrowdViolation(state: SimState): string | null {
   }
   if (windups > 3) return `${windups} melee attackers wind up at once`;
   for (const { ownerId, time, duration } of telegraphs) {
-    const owned = enemies.some((enemy) => enemy.id === ownerId && enemy.anim !== 'death') || cores.some((core) => core.id === ownerId);
+    const owned = enemies.some((enemy) => enemy.id === ownerId && enemy.anim !== 'death') || cores.some((core) => core.id === ownerId) || state.omen?.ownerId === ownerId;
     if (!owned) return 'a warning has outlived its owner';
     if (!between(time, 0, duration + 1e-6)) return 'a warning is overdue';
   }

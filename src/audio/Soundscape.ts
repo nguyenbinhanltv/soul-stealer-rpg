@@ -38,6 +38,9 @@ const WIND: Record<BiomeId, readonly [level: number, pitch: number]> = {
   winter: [0.055, 640],
 };
 
+/** Level of the rain in a storm. */
+const RAIN = 0.05;
+
 /** Loudest point of the wind, and how long it blows, when a season passes at the end of a zone or is only switched. */
 const GUST = [0.34, 3.3] as const;
 const BREATH = [0.14, 2.2] as const;
@@ -78,6 +81,7 @@ interface Mixer {
   veil: BiquadFilterNode;
   wind: { gain: GainNode; band: BiquadFilterNode };
   drone: { gain: GainNode; tone: BiquadFilterNode };
+  rain: GainNode;
 }
 
 export class Soundscape {
@@ -93,6 +97,7 @@ export class Soundscape {
   private nextStep = 0;
   private biome: BiomeId | null = null;
   private tense: boolean | null = null;
+  private raining = false;
   private sunk = false;
   private paused = false;
   private asleep = false;
@@ -169,6 +174,7 @@ export class Soundscape {
     const now = mixer.context.currentTime;
     const mood = this.paused ? 'calm' : moodOf(sim);
     this.follow(mixer, sim.biome, mood === 'boss', now);
+    this.pour(mixer, sim.omen?.id === 'storm', now);
     this.sink(mixer, sim.still.left > 0, now);
     // After a long stop, carry on from here instead of catching up.
     if (this.nextStep < now) this.nextStep = now + 0.06;
@@ -270,6 +276,13 @@ export class Soundscape {
     drone.tone.frequency.setTargetAtTime(tense ? 760 : 380, now, 1);
   }
 
+  /** Rain sets in with the front of its season, and takes a while to stop. */
+  private pour({ rain }: Mixer, on: boolean, now: number): void {
+    if (on === this.raining) return;
+    this.raining = on;
+    rain.gain.setTargetAtTime(on ? RAIN : 0, now, 0.9);
+  }
+
   /** In still water the music comes from far below, and rises with the pond. */
   private sink({ veil }: Mixer, on: boolean, now: number): void {
     if (on === this.sunk) return;
@@ -305,6 +318,11 @@ export class Soundscape {
     gust.connect(new GainNode(context, { gain: 170 })).connect(band.frequency);
     air.connect(band).connect(windGain).connect(music.dry);
 
+    // Rain is the same noise with only its hiss left.
+    const hiss = new BiquadFilterNode(context, { type: 'highpass', frequency: 1900, Q: 0.3 });
+    const rain = new GainNode(context, { gain: 0 });
+    air.connect(hiss).connect(rain).connect(music.dry);
+
     // Drone: root and fifth, each doubled slightly out of tune so they breathe.
     const low = new BiquadFilterNode(context, { type: 'lowpass', frequency: 380, Q: 0.4 });
     const droneGain = new GainNode(context, { gain: 0 });
@@ -318,8 +336,9 @@ export class Soundscape {
     // Everything set before belongs to the old silence.
     this.biome = null;
     this.sunk = false;
+    this.raining = false;
     this.nextStep = 0;
-    return { context, output, effects, music, veil, wind: { gain: windGain, band }, drone: { gain: droneGain, tone: low } };
+    return { context, output, effects, music, veil, rain, wind: { gain: windGain, band }, drone: { gain: droneGain, tone: low } };
   }
 }
 

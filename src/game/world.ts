@@ -12,6 +12,7 @@ import type {
   EnemyKind,
   EnemyState,
   GameEvent,
+  OmenState,
   OrbState,
   PlayerState,
   ProjectileState,
@@ -161,7 +162,13 @@ export interface Rival extends RivalState {
   fold: number;
 }
 
+export interface Omen extends OmenState {
+  /** Bolts called down so far. */
+  strikes: number;
+}
+
 export interface State extends SimState {
+  omen: Omen | null;
   player: Player;
   blades: Blade[];
   enemies: Enemy[];
@@ -278,6 +285,7 @@ export function createWorld(): World {
       tick: 0,
       time: 0,
       biome: 'spring',
+      omen: null,
       player: createPlayer(),
       blades: [],
       enemies: [],

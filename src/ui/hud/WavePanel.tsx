@@ -1,5 +1,5 @@
-/** The number of the wave, the way to the next boss, and what is left to do. */
-import { BIOME_NAMES, rivalHolds, stepOf, WAVES_PER_ZONE } from '../../game/config';
+/** The number of the wave, the way to the next boss, what is left to do, and the omen over it all. */
+import { BIOME_NAMES, OMENS, rivalHolds, stepOf, WAVES_PER_ZONE } from '../../game/config';
 import type { WavePhase } from '../../game/types';
 import { useHud } from '../store';
 
@@ -15,6 +15,21 @@ function goal(wave: number, phase: WavePhase, remaining: number, offered: boolea
     case 'fighting':
       return remaining === 1 ? '1 enemy left' : `${remaining} enemies left`;
   }
+}
+
+function Omen() {
+  const omen = useHud((s) => s.omen);
+  const lit = useHud((s) => s.lit);
+  if (!omen) return null;
+  const { name, brief } = OMENS[omen];
+  return (
+    <p className="wave__omen" data-omen={omen} data-lit={lit}>
+      <span className="wave__sign display" lang="vi">
+        {name}
+      </span>
+      <span>{lit ? 'In the light' : brief}</span>
+    </p>
+  );
 }
 
 export function WavePanel() {
@@ -38,6 +53,7 @@ export function WavePanel() {
         <span className="wave__season display-italic">{season}</span>
         <span>{goal(wave, phase, remaining, offered)}</span>
       </p>
+      <Omen />
     </section>
   );
 }

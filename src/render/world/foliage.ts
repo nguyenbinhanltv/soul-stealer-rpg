@@ -64,7 +64,7 @@ export function createFoliage(ctx: RenderContext): SceneSystem {
   return {
     name: 'foliage',
     update() {
-      const changing = env.blend < 1;
+      const changing = env.turning;
       for (const season of SEASONS) {
         const comes = season === env.biome;
         const { material, meshes: trees } = crowns[season];

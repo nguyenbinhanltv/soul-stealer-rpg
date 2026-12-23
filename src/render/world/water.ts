@@ -82,6 +82,22 @@ vec2 drift(vec2 p) {
   return a * 0.85 + b * 0.75 + c * 0.42;
 }
 
+/** Rings where drops fall: slope (xy) and light on their edges (z). One drop at a time in each cell of a grid. */
+vec3 rainRings(vec2 p, float cells, float salt) {
+  vec2 q = p * cells;
+  vec2 cell = floor(q);
+  vec3 h = fract(sin(vec3(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(419.2, 371.9))) + salt) * 43758.5453);
+  float beat = uTime * (1.3 + h.z * 0.7) + h.x * 7.0;
+  float t = fract(beat);
+  // A new place for every drop, far enough from the edge for the ring to stay inside its cell.
+  vec2 at = 0.3 + 0.4 * fract(h.xy + floor(beat) * vec2(0.37, 0.71));
+  vec2 d = fract(q) - at;
+  float l = length(d) + 1e-4;
+  float w = l - t * 0.3;
+  float ring = exp(-w * w * 900.0) * (1.0 - t) * (1.0 - t);
+  return vec3(d / l * sign(-w) * ring, ring);
+}
+
 /** How far the nearest cell centre is ahead of the second nearest: 0 along the border between cells. */
 float cellEdge(vec2 p) {
   vec2 cell = floor(p);
@@ -135,6 +151,12 @@ void main() {
     vec2 away = normalize(p - uFront.xy + 1e-4);
     slope += away * (cos(past * 3.2) * surge * 0.8 + sin(past * 5.5 + fine * 5.0) * wake * 0.22);
     crest += surge * 0.7 + wake * 0.18 * fine;
+  }
+  float rain = rainAt(p) * (1.0 - ice);
+  if (rain > 0.0) {
+    vec3 rings = rainRings(p, 1.7, 0.0) + rainRings(p.yx + 3.7, 2.6, 5.0);
+    slope += rings.xy * rain * 0.75;
+    crest += rings.z * rain * 0.75;
   }
   vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
 
@@ -339,6 +361,9 @@ export function createWater(ctx: RenderContext): SceneSystem {
           break;
         case 'wheelTurn':
           splash(event.x, event.z, 0.5, 4, 1.1, 4);
+          break;
+        case 'skyfall':
+          splash(event.x, event.z, 1.5, 6, 1.8, 3);
           break;
         case 'artDraw':
         case 'groundImpact':

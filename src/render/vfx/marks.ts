@@ -169,6 +169,12 @@ export class Marks {
     this.write(KIND.glow, x, z, 0, radius, radius, 0, 0, tint, cover, 0, power, 0);
   }
 
+  /** A painted ring for this frame only. */
+  circle(x: number, z: number, radius: number, line: number, seed: number, tint: Color, power: number, cover: number): void {
+    const bounds = radius * 1.02 + line * 1.8;
+    this.write(KIND.ring, x, z, 0, bounds, bounds, line, seed, tint, cover, 0.2, power, radius);
+  }
+
   flush(now: number): void {
     for (const m of this.pool.items) {
       const t = progress(m, now);

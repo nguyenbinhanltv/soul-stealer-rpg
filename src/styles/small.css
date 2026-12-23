@@ -32,6 +32,14 @@
   .wave__season {
     font-size: 16px;
   }
+  .wave__omen {
+    gap: 8px;
+    margin-top: 0;
+    font-size: 13px;
+  }
+  .wave__sign {
+    font-size: 16px;
+  }
   .rank {
     margin-top: 8px;
   }
@@ -357,7 +365,7 @@
     top: calc(var(--top) + 156px);
   }
 
-  /* The headline takes the room below the panels, so notes gather above the health bar, one line each. */
+  /* The headline takes the room below the panels, so notes gather above the health bar. */
   .notes {
     position: fixed;
     bottom: calc(var(--deck) + 10px);
@@ -370,6 +378,9 @@
     align-items: baseline;
     padding: 2px 32px 3px 10px;
     gap: 10px;
+    /* A long one takes a second line rather than running off the screen. */
+    max-width: 100%;
+    white-space: normal;
   }
 
   .hud__bottom {

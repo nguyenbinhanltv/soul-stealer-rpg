@@ -4,8 +4,10 @@ import { ARENA, BIOME_ORDER, INTERMISSION, isBossWave, OFFER, rivalHolds, stepOf
 import { raise } from './enemies';
 import { defeat, isAlive } from './enemies/common';
 import { countDown, length, removeWhere, TAU } from './math';
+import { beginOmen, dropStrikes } from './omens';
 import { addPoints, temper } from './progression';
 import type { Rng } from './rng';
+import { omenOf } from './signs';
 import type { BiomeId, EliteTrait, EnemyKind } from './types';
 import { healPlayer } from './vitals';
 import { emit, findEnemy, type PendingSpawn, type Recruit, type World } from './world';
@@ -98,10 +100,14 @@ function sizesOf(total: number): number[] {
 
 export const nextBiome = (biome: BiomeId): BiomeId => BIOME_ORDER[(BIOME_ORDER.indexOf(biome) + 1) % BIOME_ORDER.length];
 
-export function changeBiome(w: World, biome: BiomeId, { x, z }: { x: number; z: number } = w.state.player, passage = false): void {
-  if (w.state.biome === biome) return;
-  w.state.biome = biome;
-  emit(w, { type: 'biome', biome, x, z, passage });
+/** A season chosen by hand comes with the omen that is there already. */
+export function changeSeason(w: World, biome: BiomeId, omen = w.state.omen?.id ?? null, { x, z }: { x: number; z: number } = w.state.player, passage = false): void {
+  const { state } = w;
+  const signs = omen !== (state.omen?.id ?? null);
+  if (state.biome === biome && !signs) return;
+  state.biome = biome;
+  emit(w, { type: 'biome', biome, omen, x, z, passage });
+  if (signs) beginOmen(w, omen);
 }
 
 // --- Starting ---------------------------------------------------------------------
@@ -215,6 +221,7 @@ function pause(w: World): void {
 /** Every wave survived counts, and leaves him stronger. */
 function survive(w: World): void {
   const { number } = w.state.wave;
+  dropStrikes(w);
   emit(w, { type: 'waveClear', number });
   addPoints(w, WAVE_POINTS * number);
   temper(w);
@@ -254,7 +261,7 @@ function celebrate(w: World): void {
     emit(w, { type: 'zoneClear', number: wave.number, nextBiome: nextBiome(biome) });
   } else if (director.triumph === 'announced' && since >= SEASON_DELAY) {
     director.triumph = 'passed';
-    changeBiome(w, nextBiome(biome), director.grave, true);
+    changeSeason(w, nextBiome(biome), omenOf(w.state.seed, wave.number + 1), director.grave, true);
   }
   if (wave.timer > 0) return;
   healPlayer(w, player.maxHp * ZONE_HEAL);

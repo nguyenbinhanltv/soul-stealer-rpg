@@ -1,8 +1,11 @@
-/** Lightning that leaps from one body to the next: a crooked line of light that jumps to another shape before it dies. */
-import { PlaneGeometry, Vector3 } from 'three';
-import type { GameEvent } from '../../game/types';
+/**
+ * Lightning that leaps from one body to the next, or comes down out of a storm:
+ * a crooked line of light that jumps to another shape before it dies.
+ */
+import { Color, PlaneGeometry, Vector3 } from 'three';
+import type { GameEvent, SimState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
-import { BLESSING_COLORS } from '../palette';
+import { BLESSING_COLORS, STORM_COLOR } from '../palette';
 import { LiveBatch } from './batch';
 import type { Kit } from './kit';
 import { rand } from './math';
@@ -14,9 +17,12 @@ import type { SparkRecipe } from './sparks';
 const VERTEX = /* glsl */ `
 attribute vec4 aFrom;  // position, half width of the light
 attribute vec4 aTo;    // position, strength
+attribute vec3 aTint;
 varying vec3 vAt;      // along the link and across it, in half widths; length of the link
 varying float vPower;
+varying vec3 vTint;
 void main() {
+  vTint = aTint;
   vec4 a = viewMatrix * vec4(aFrom.xyz, 1.0);
   vec4 b = viewMatrix * vec4(aTo.xyz, 1.0);
   vec2 d = b.xy - a.xy;
@@ -36,19 +42,29 @@ void main() {
 const FRAGMENT = /* glsl */ `
 varying vec3 vAt;
 varying float vPower;
-uniform vec3 uTint;
+varying vec3 vTint;
 void main() {
   float d = length(vec2(vAt.x - clamp(vAt.x, 0.0, vAt.z), vAt.y));
   float glow = pow(max(0.0, 1.0 - d), 2.5);
   float core = 1.0 - smoothstep(0.10, 0.24, d);
-  paint((kindle(uTint) * core * 2.4 + uTint * glow * 0.9) * vPower, (core * 0.8 + glow * 0.3) * min(1.0, vPower));
+  paint((kindle(vTint) * core * 2.4 + vTint * glow * 0.9) * vPower, (core * 0.8 + glow * 0.3) * min(1.0, vPower));
 }
 `;
 
 const CRACKLE: SparkRecipe = { kind: 'spark', life: [0.1, 0.26], size: [0.05, 0.09], speed: [3, 9], spread: 1, lift: [0, 2.5], drag: 5, gravity: 7, glow: 2.4, cover: 0.45 };
 
+/** Where a bolt out of the storm comes down. */
+const SPLINTERS: SparkRecipe = { kind: 'spark', life: [0.18, 0.5], size: [0.06, 0.12], speed: [5, 14], spread: 0.75, lift: [1, 5], drag: 3, gravity: 12, glow: 2.6, cover: 0.5 };
+const SPRAY: SparkRecipe = { kind: 'drop', life: [0.35, 0.8], size: [0.03, 0.07], speed: [2, 6], spread: 0.7, lift: [2, 6], scatter: 0.7, drag: 0.5, gravity: 13, glow: 0.9, cover: 0.45 };
+const STEAM: SparkRecipe = { kind: 'puff', life: [0.7, 1.4], size: [0.4, 0.9], speed: [0.4, 1.4], spread: 1, lift: [0.4, 1.2], scatter: 0.8, drag: 1.6, gravity: -0.3, glow: 0.8, cover: 0.3 };
+/** The air above a marked spot begins to crackle. Per second, at the end of the notice. */
+const STATIC: SparkRecipe = { kind: 'spark', life: [0.12, 0.3], size: [0.03, 0.05], speed: [1, 3], spread: 0.35, scatter: 1.5, drag: 2, gravity: -3, glow: 1.8, cover: 0.3 };
+const CRACKLES = 46;
+
 const MAX_BOLTS = 14;
 const MAX_JOINTS = 12;
+/** Height of the clouds, half width of a bolt at its foot, and how long it is seen. */
+const STORM = { height: 11, width: 0.5, life: 0.42 };
 /** Metres between two bends, and how far they stray, as a share of the length up to a limit. */
 const BEND = { every: 0.55, share: 0.13, most: 0.42 };
 /** Shapes a bolt takes one after another, and its side branch. */
@@ -59,6 +75,11 @@ const TWIG = 3;
 interface Bolt extends Timed {
   joints: number;
   shape: number;
+  /** Half width of its light, in metres. */
+  width: number;
+  /** Out of the clouds rather than from body to body. */
+  falls: boolean;
+  readonly tint: Color;
   /** From end to end, one after another: x, y, z. */
   readonly path: Float32Array;
   readonly twig: Float32Array;
@@ -67,31 +88,34 @@ interface Bolt extends Timed {
 }
 
 export function createLightning(kit: Kit): SceneSystem {
-  const { ctx, clock, uniforms, glints, sparks } = kit;
+  const { ctx, clock, uniforms, glints, marks, sparks, walls } = kit;
   const { env } = ctx;
   const tint = BLESSING_COLORS.thunder;
   const batch = new LiveBatch(ctx.scene, {
     name: 'lightning',
     shape: new PlaneGeometry(1, 1),
-    material: effectMaterial('lightning', { uNoise: uniforms.uNoise, uTint: { value: tint } }, VERTEX, FRAGMENT),
-    layout: { aFrom: 4, aTo: 4 },
+    material: effectMaterial('lightning', { uNoise: uniforms.uNoise }, VERTEX, FRAGMENT),
+    layout: { aFrom: 4, aTo: 4, aTint: 3 },
     capacity: MAX_BOLTS * (MAX_JOINTS + TWIG),
     order: ORDER.glint,
     reflect: true,
   });
   const pool = new Pool<Bolt>(MAX_BOLTS, () => ({
-    born: 0, life: LIFE, joints: 0, shape: 0, path: new Float32Array((MAX_JOINTS + 1) * 3), twig: new Float32Array((TWIG + 1) * 3), from: new Vector3(), to: new Vector3(),
+    born: 0, life: LIFE, joints: 0, shape: 0, width: 0.3, falls: false, tint: new Color(), path: new Float32Array((MAX_JOINTS + 1) * 3), twig: new Float32Array((TWIG + 1) * 3), from: new Vector3(), to: new Vector3(),
   }));
   const along = new Vector3();
   const aside = new Vector3();
 
   /** Bends a bolt anew. Its ends stay where they are. */
   const bend = (bolt: Bolt) => {
-    const { joints, path, twig, from, to } = bolt;
+    const { joints, path, twig, from, to, falls } = bolt;
     along.copy(to).sub(from);
     const length = along.length();
-    aside.set(-along.z, 0, along.x).normalize();
-    const stray = Math.min(BEND.most, length * BEND.share);
+    // One that falls strays to the side of the screen, where it can be seen.
+    if (falls) aside.set(1, 0, 0);
+    else aside.set(-along.z, 0, along.x).normalize();
+    const stray = falls ? 0.8 : Math.min(BEND.most, length * BEND.share);
+    const branch = falls ? 1.1 : 0.34;
     for (let j = 0; j <= joints; j++) {
       const off = j === 0 || j === joints ? 0 : rand(-stray, stray);
       const up = j === 0 || j === joints ? 0 : rand(-stray, stray);
@@ -102,7 +126,7 @@ export function createLightning(kit: Kit): SceneSystem {
     const root = 1 + Math.floor(rand(0, joints - 1));
     const way = Math.random() < 0.5 ? -1 : 1;
     for (let j = 0; j <= TWIG; j++) {
-      const out = j * 0.34;
+      const out = j * branch;
       twig[j * 3] = path[root * 3] + aside.x * way * out + (along.x / length) * out * 0.8 + (j ? rand(-0.12, 0.12) : 0);
       twig[j * 3 + 1] = path[root * 3 + 1] + (j ? rand(-0.25, 0.2) : 0);
       twig[j * 3 + 2] = path[root * 3 + 2] + aside.z * way * out + (along.z / length) * out * 0.8 + (j ? rand(-0.12, 0.12) : 0);
@@ -115,6 +139,9 @@ export function createLightning(kit: Kit): SceneSystem {
     bolt.to.set(e.x, e.y, e.z);
     bolt.joints = Math.min(MAX_JOINTS, Math.max(3, Math.round(bolt.from.distanceTo(bolt.to) / BEND.every)));
     bolt.shape = -1;
+    bolt.width = 0.3;
+    bolt.falls = false;
+    bolt.tint.copy(tint);
     const star = glints.add('star', clock.now, 0.24, e.x, e.y, e.z, 1.2);
     star.turn = rand(0, 3);
     star.tint.copy(tint);
@@ -124,7 +151,53 @@ export function createLightning(kit: Kit): SceneSystem {
     env.flash(e.x, e.y + 0.4, e.z, tint, 1.2, 0.24, 5);
   };
 
-  const draw = (path: Float32Array, links: number, width: number, power: number, thins: boolean) => {
+  const fall = ({ x, z, radius }: Extract<GameEvent, { type: 'skyfall' }>) => {
+    const { now } = clock;
+    const bolt = pool.take(now, STORM.life);
+    // Leaning away from the camera, or it would pass right in front of it.
+    bolt.from.set(x + rand(-4, 4), STORM.height, z - rand(6, 9));
+    bolt.to.set(x, 0.05, z);
+    bolt.joints = MAX_JOINTS;
+    bolt.shape = -1;
+    bolt.width = STORM.width;
+    bolt.falls = true;
+    bolt.tint.copy(STORM_COLOR);
+    const star = glints.add('star', now, 0.3, x, 0.5, z, 3.2);
+    star.turn = rand(0, 3);
+    star.tint.copy(STORM_COLOR);
+    star.power = 1.6;
+    star.pull = 1;
+    const ring = marks.add('ring', now, 0.55, x, z, radius * 1.15);
+    ring.from = 0.3;
+    ring.line = 0.22;
+    ring.tint.copy(STORM_COLOR);
+    const crack = marks.add('crack', now, 2.4, x, z, radius * 0.95);
+    crack.line = 0.07;
+    crack.tint.copy(STORM_COLOR);
+    crack.power = 1.4;
+    const crown = walls.add('crown', now, 0.5, x, 0, z);
+    crown.from = 0.4;
+    crown.to = radius * 0.9;
+    crown.height = 1.7;
+    crown.tint.copy(STORM_COLOR);
+    sparks.burst(SPLINTERS, 26, x, 0.15, z, 0, 1, 0, STORM_COLOR);
+    sparks.burst(SPRAY, 26, x, 0.05, z, 0, 1, 0, env.palette.rim);
+    sparks.burst(STEAM, 9, x, 0.2, z, 0, 1, 0, env.palette.fog, 1, 0.05);
+    env.flash(x, 1.8, z, STORM_COLOR, 2.6, 0.42, 9);
+    env.glare(0.9);
+  };
+
+  /** Static gathers where the next bolt will come down. */
+  const gather = ({ omen, telegraphs }: Readonly<SimState>, dt: number) => {
+    if (omen?.id !== 'storm') return;
+    for (const { ownerId, x, z, time, duration } of telegraphs) {
+      if (ownerId !== omen.ownerId) continue;
+      const near = time / duration;
+      if (Math.random() < CRACKLES * near * near * dt) sparks.burst(STATIC, 1, x, 0.1, z, 0, 1, 0, STORM_COLOR);
+    }
+  };
+
+  const draw = (path: Float32Array, links: number, width: number, power: number, thins: boolean, { r, g, b }: Color) => {
     const { data } = batch;
     for (let j = 0; j < links; j++) {
       let i = batch.next();
@@ -136,6 +209,9 @@ export function createLightning(kit: Kit): SceneSystem {
       data[i++] = path[j * 3 + 4];
       data[i++] = path[j * 3 + 5];
       data[i++] = power;
+      data[i++] = r;
+      data[i++] = g;
+      data[i++] = b;
     }
   };
 
@@ -143,8 +219,10 @@ export function createLightning(kit: Kit): SceneSystem {
     name: 'vfx.lightning',
     onEvent(event) {
       if (event.type === 'thunder') strike(event);
+      else if (event.type === 'skyfall') fall(event);
     },
-    update() {
+    update(frame, sim) {
+      gather(sim, frame.foeDt);
       for (const bolt of pool.items) {
         const t = progress(bolt, clock.now);
         if (t < 0) continue;
@@ -156,8 +234,8 @@ export function createLightning(kit: Kit): SceneSystem {
         // Every new shape flares up and is a little fainter than the last.
         const flare = 1 - (t * SHAPES - shape) * 0.55;
         const power = flare * (1 - 0.65 * t);
-        draw(bolt.path, bolt.joints, 0.3 - 0.12 * t, power, false);
-        draw(bolt.twig, TWIG, 0.2, power * 0.7, true);
+        draw(bolt.path, bolt.joints, bolt.width * (1 - 0.4 * t), power, false, bolt.tint);
+        draw(bolt.twig, TWIG, bolt.width * 0.66, power * 0.7, true, bolt.tint);
       }
       batch.flush();
     },

@@ -50,7 +50,7 @@ export function updateBrute(w: World, brute: Enemy): void {
       break;
     case 'recover':
       halt(brute);
-      if (animDone(brute)) finishAttack(brute, w.rng.range(0.9, 1.6));
+      if (animDone(brute)) finishAttack(w, brute, w.rng.range(0.9, 1.6));
       break;
     default:
       advance(w, brute);

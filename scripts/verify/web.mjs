@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Six parts play side by side, each on a page of its own; the frame rate is
+// Seven parts play side by side, each on a page of its own; the frame rate is
 // measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, boss, rival, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, boss, rival, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -490,6 +490,106 @@ async function playRival(game) {
   await dispose(game, 'the rival');
 }
 
+/** The three omens: lightning that is led onto enemies, a red moon, and a lantern that burns for the ronin alone. */
+async function playOmens(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  /** Hangs one over the season, and waits until its front sets out. */
+  const omen = async (id) => {
+    await page.evaluate((name) => {
+      const { state, debug } = window.__HON_KIEM__.sim;
+      Object.assign(state.player, { x: 1.5, z: 7 });
+      debug.omen(name);
+    }, id);
+    await until((_, api, name) => api.app.env.omen === name, id);
+  };
+  const settled = () => until((_, api) => api.app.env.blend === 1);
+
+  // --- From the eleventh wave on there is one, and the HUD says which --------------------
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const drain = sim.drainEvents;
+    window.__SKY__ = [];
+    sim.drainEvents = () => {
+      const events = drain();
+      for (const event of events) if (event.type === 'skyfall' || (event.type === 'hit' && event.source === 'sky')) window.__SKY__.push(event.type);
+      return events;
+    };
+    sim.debug.gotoWave(10);
+  });
+  const quiet = await page.evaluate(() => window.__HON_KIEM__.sim.state.omen);
+  await page.evaluate(() => window.__HON_KIEM__.sim.debug.gotoWave(11));
+  const first = await page.evaluate(() => window.__HON_KIEM__.sim.state.omen?.id);
+  await page.locator('.wave__omen').waitFor({ timeout: 4_000 });
+  check('an omen comes with the third zone, and the HUD names it', quiet === null && Boolean(first), first);
+
+  // --- Thunder rain --------------------------------------------------------------------
+  await omen(first === 'storm' ? null : 'storm');
+  if (first === 'storm') await omen('storm');
+  await freezeWhen((_, api) => api.app.env.blend > 0.42 && api.app.env.blend < 1);
+  await shoot('omen-storm-comes');
+  await thaw();
+  await settled();
+  await freezeWhen((state) => state.telegraphs.some((t) => t.ownerId === state.omen.ownerId && t.time > 0.9));
+  await shoot('omen-storm-mark');
+  await page.evaluate(() => {
+    const { state, debug } = window.__HON_KIEM__.sim;
+    const mark = state.telegraphs.find((t) => t.ownerId === state.omen.ownerId);
+    for (const [dx, dz] of [[0.6, 0.4], [-0.8, -0.3]]) {
+      const id = debug.spawn('husk', mark.x + dx, mark.z + dz);
+      // Already risen: nothing touches it before it is halfway out of the water.
+      Object.assign(state.enemies.find((e) => e.id === id), { anim: 'idle', animDuration: 0 });
+    }
+    window.__SKY__.length = 0;
+  });
+  await thaw();
+  await freezeWhen(() => window.__SKY__.includes('skyfall'));
+  await shoot('omen-storm-strike');
+  const struck = await page.evaluate(() => window.__SKY__.filter((type) => type === 'hit').length);
+  check('lightning strikes enemies who stand where it comes down', struck >= 2, `${struck} struck`);
+  await thaw();
+
+  // --- Blood moon ----------------------------------------------------------------------
+  await omen('blood');
+  await settled();
+  // From here the moon lies in the pond.
+  await page.evaluate(() => void Object.assign(window.__HON_KIEM__.sim.state.player, { x: 2, z: -9.5 }));
+  await page.waitForTimeout(1200);
+  await until((state) => state.enemies.length > 2);
+  await freezeWhen((state) => state.telegraphs.length > 0);
+  await shoot('omen-blood');
+  await thaw();
+
+  // --- Eclipse ---------------------------------------------------------------------------
+  await omen('eclipse');
+  await settled();
+  await freezeWhen((state) => !state.omen.lit);
+  await shoot('omen-eclipse-dark');
+  await page.evaluate(() => {
+    const { state } = window.__HON_KIEM__.sim;
+    const angle = Math.PI / 8 + (state.omen.lantern * Math.PI) / 4;
+    Object.assign(state.player, { x: Math.sin(angle) * 5.6, z: Math.cos(angle) * 5.6 });
+    state.omen.left = 60;
+  });
+  await thaw();
+  await until((state) => state.omen.lit);
+  await page.waitForTimeout(900);
+  await page.locator('.wave__omen[data-lit="true"]').waitFor({ timeout: 4_000 });
+  await shoot('omen-eclipse-lit');
+  const before = await page.evaluate(() => {
+    const { omen } = window.__HON_KIEM__.sim.state;
+    omen.left = 0.01;
+    return omen.lantern;
+  });
+  await until((state, _, from) => state.omen.lantern !== from, before);
+  await page.waitForTimeout(420);
+  await shoot('omen-eclipse-leap');
+  check('one lantern burns during an eclipse, and its flame leaps on', true);
+  await omen(null);
+  await settled();
+  await dispose(game, 'the omens');
+}
+
 /** Blessings, seasons, panels, and a graphics card that resets. */
 async function playScreens(game) {
   const { page, begin, until, freezeWhen, thaw, shoot } = game;
@@ -684,12 +784,22 @@ async function judgeSpeed(game) {
   await until((state) => state.enemies.some((e) => e.anim === 'attack' && e.attack === 'art'));
   report.perf.rival = await measure(3);
 
-  const { fight, season, boss, rival } = report.perf;
-  const calls = Math.max(fight.calls, season.calls, boss.calls, rival.calls);
+  // Rain over a crowd, with lightning among it.
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    sim.debug.gotoWave(12);
+    sim.debug.omen('storm');
+    for (let i = 0; i < 10; i++) sim.debug.spawn(i % 5 === 4 ? 'wisp' : 'husk', Math.sin(i * 2.4) * 8, Math.cos(i * 2.4) * 8);
+  });
+  await until((_, api) => api.app.env.blend === 1);
+  report.perf.storm = await measure(3);
+
+  const { fight, season, boss, rival, storm } = report.perf;
+  const calls = Math.max(fight.calls, season.calls, boss.calls, rival.calls, storm.calls);
   check('draw calls stay in budget', calls <= MAX_DRAW_CALLS, `${calls} of ${MAX_DRAW_CALLS}, including shadow, reflection and post passes`);
   const software = /swiftshader|llvmpipe|software/i.test(report.gpu);
-  const slowest = Math.min(fight.fps, season.fps, boss.fps, rival.fps);
-  check('frame rate', software || slowest >= 45, `${fight.fps} fps in a fight, ${season.fps} while the season passes, ${boss.fps} with the warden, ${rival.fps} with the rival${software ? ' (software rendering, not judged)' : ''}`);
+  const slowest = Math.min(fight.fps, season.fps, boss.fps, rival.fps, storm.fps);
+  check('frame rate', software || slowest >= 45, `${fight.fps} fps in a fight, ${season.fps} while the season passes, ${boss.fps} with the warden, ${rival.fps} with the rival, ${storm.fps} in a storm${software ? ' (software rendering, not judged)' : ''}`);
 }
 
 /** Plays one part from a fresh page to its end. */
@@ -707,7 +817,7 @@ async function part(name, play) {
   }
 }
 
-await Promise.all([part('fight', playFight), part('powers', playPowers), part('boss', playBoss), part('rival', playRival), part('screens', playScreens), part('ladder', playLadder)]);
+await Promise.all([part('fight', playFight), part('powers', playPowers), part('boss', playBoss), part('rival', playRival), part('omens', playOmens), part('screens', playScreens), part('ladder', playLadder)]);
 await part('speed', judgeSpeed);
 await browser.close();
 await server?.close();

@@ -46,6 +46,8 @@ One number, `wave.number`, counts without end. `zoneOf`, `stepOf`, `isBossWave`,
 
 Two bosses take turns: `enemies/warden.ts` and `enemies/rival.ts`. `enemies/boss.ts` holds what they share: the name over the pond, attacks that do not repeat, a balance that breaks, the second phase. The rival wears the ronin's body (`actors/roninMotion.ts` and `outfit.ts` move and dress them both), tinted like ink, with a fan of its own from `enemies/fangs.ts`.
 
+From wave 11 on each zone has an omen (`omens.ts`). It belongs to the clock of the enemies, so still water slows it as well. What it changes for others is asked for in `signs.ts`: `haste`, `mercy` and `guidance` are 1 without one. The picture follows through `paletteOf(biome, omen)`, which lays a veil over the season; leaves and flowers stay as they are.
+
 ## Leaderboard
 
 1. `POST /api/runs` when a run begins returns a ticket. `POST /api/scores` hands it in with the result when the ronin falls.

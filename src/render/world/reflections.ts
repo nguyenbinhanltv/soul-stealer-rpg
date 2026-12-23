@@ -26,6 +26,7 @@ export function createReflections(ctx: RenderContext, sky: Mesh): SceneSystem {
   let baked: WebGLRenderTarget | null = null;
   let bakedAt = -1;
   let bakedBiome = env.biome;
+  let bakedOmen = env.omen;
 
   const bake = () => {
     lampMaterial.color.copy(lampColor.copy(env.palette.lantern).multiplyScalar(7));
@@ -39,8 +40,9 @@ export function createReflections(ctx: RenderContext, sky: Mesh): SceneSystem {
     name: 'reflections',
     update() {
       scene.environmentIntensity = ctx.quality.level === 'low' ? INTENSITY * 0.8 : INTENSITY;
-      if (env.biome !== bakedBiome) {
+      if (env.biome !== bakedBiome || env.omen !== bakedOmen) {
         bakedBiome = env.biome;
+        bakedOmen = env.omen;
         bakedAt = -1;
         if (env.blend < 1) return;
       }

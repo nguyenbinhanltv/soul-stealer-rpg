@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import type { SoundLevel } from '../audio/Soundscape';
 import type { Span } from '../../server/protocol';
 import type { RunRecord } from '../engine/record';
-import type { BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, VolleyState, WavePhase } from '../game/types';
+import type { BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, OmenId, VolleyState, WavePhase } from '../game/types';
 import type { BoardView, Entry } from '../net/ladder';
 import type { QualityLevel } from '../render/contracts';
 
@@ -25,7 +25,7 @@ export interface HudGift {
 export interface HudBanner {
   /** Changes with every new banner, so it can key an animation. */
   id: number;
-  kind: 'wave' | 'boss' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'temper';
+  kind: 'wave' | 'boss' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'temper' | 'omen';
   title: string;
   sub: string;
 }
@@ -76,6 +76,9 @@ export interface HudState {
   power: number;
   boss: { name: string; epithet: string; hp: number; phase: 1 | 2; art: { name: string; meaning: string } | null } | null;
   biome: BiomeId;
+  omen: OmenId | null;
+  /** During an eclipse: he stands in the light of the one lantern that burns. */
+  lit: boolean;
   kills: number;
   bossKills: number;
   time: number;
@@ -123,6 +126,8 @@ export const INITIAL_HUD: HudState = {
   power: 1,
   boss: null,
   biome: 'spring',
+  omen: null,
+  lit: false,
   kills: 0,
   bossKills: 0,
   time: 0,

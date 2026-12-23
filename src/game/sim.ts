@@ -11,15 +11,17 @@ import { resetFan, snapToFan } from './fan';
 import { advanceWarnings, updateHazards } from './hazards';
 import { updateLock } from './lock';
 import { countDown } from './math';
+import { advanceOmen, seekLight } from './omens';
 import { freeOrbs, updateOrbs } from './orbs';
 import { restInPeace, updatePlayer } from './player';
 import { drainFervor, refreshMultipliers } from './progression';
 import { Rng } from './rng';
+import { omenOf } from './signs';
 import { flow } from './still';
 import type { BladeArchetype, BladeTier, GameEvent, PlayerInput, RunOptions, Sim } from './types';
 import { setAction } from './vitals';
 import { beginVigil, keepVigil, updateBlades } from './volley';
-import { changeBiome, startWave, updateWaves } from './waves';
+import { changeSeason, startWave, updateWaves } from './waves';
 import { weighFervor } from './wheel';
 import { createBlessings, createPlayer, createStill, createWorld, emit, findEnemy, type World } from './world';
 
@@ -96,12 +98,14 @@ function moveFoes(w: World): void {
   updateEnemies(w);
   updateHazards(w);
   updateCores(w);
+  advanceOmen(w);
 }
 
 const hasFallen = (w: World) => w.state.phase === 'dead';
 
 function play(w: World, input: PlayerInput, foesMove: boolean): void {
   w.state.stats.time += TICK;
+  seekLight(w);
   updatePlayer(w, input);
   if (foesMove) moveFoes(w);
   if (hasFallen(w)) {
@@ -199,6 +203,7 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   Object.assign(state.stats, { time: 0, kills: 0, bossKills: 0, merges: 0, damageDealt: 0, damageTaken: 0 });
   Object.assign(state.wave, { number: 1, remaining: 0, phase: 'intermission', timer: 0 });
   clearField(w);
+  changeSeason(w, state.biome, null);
 }
 
 function showTitle(w: World): void {
@@ -211,7 +216,7 @@ function startRun(w: World, options: RunOptions = {}): void {
   w.state.phase = 'playing';
   w.state.wave.timer = FIRST_INTERMISSION;
   emit(w, { type: 'runStart' });
-  if (options.biome) changeBiome(w, options.biome);
+  if (options.biome) changeSeason(w, options.biome);
 }
 
 function drain(w: World): GameEvent[] {
@@ -228,6 +233,7 @@ function gotoWave(w: World, number: number): void {
   clearField(w);
   if (player.action === 'cast' || player.action === 'recall') setAction(player, 'idle');
   wave.number = Math.max(1, Math.round(number));
+  changeSeason(w, w.state.biome, omenOf(w.state.seed, wave.number));
   startWave(w);
 }
 
@@ -261,7 +267,7 @@ export function createSim(): Sim {
     drainEvents: () => drain(w),
     startRun: (options) => startRun(w, options),
     toTitle: () => showTitle(w),
-    setBiome: (biome) => changeBiome(w, biome),
+    setBiome: (biome) => changeSeason(w, biome),
     debug: {
       setInvulnerable: (on) => {
         w.invulnerable = on;
@@ -272,6 +278,7 @@ export function createSim(): Sim {
       hurtBoss: (fraction) => hurtBoss(w, fraction),
       offer: () => offerNow(w),
       bless: (blessing) => bless(w, blessing),
+      omen: (id) => changeSeason(w, w.state.biome, id),
     },
   };
 }

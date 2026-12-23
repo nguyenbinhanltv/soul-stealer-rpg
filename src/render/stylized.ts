@@ -105,13 +105,13 @@ ${LOCAL_LIGHT_GLSL}
 uniform vec3 uRimColor;
 uniform float uStRim;
 uniform float uStLamp;
-#if defined(ST_DETAIL) || defined(ST_SNOW) || defined(ST_FX) || defined(ST_TURN)
+#if defined(ST_DETAIL) || defined(ST_SNOW) || defined(ST_FX) || defined(ST_TURN) || defined(ST_WET)
 uniform sampler2D uNoise;
 #endif
 #ifdef ST_DETAIL
 uniform float uStDetail;
 #endif
-#if defined(ST_SNOW) || defined(ST_TURN)
+#if defined(ST_SNOW) || defined(ST_TURN) || defined(ST_WET)
 ${SEASON_GLSL}
 #endif
 #ifdef ST_TURN
@@ -180,6 +180,9 @@ vec3 stNormal = inverseTransformDirection(normal, viewMatrix);
 #ifdef ST_WET
 {
   float stWet = 1.0 - smoothstep(0.02, 0.42, vStWorld.y - uWaterLevel);
+  // Rain darkens whatever faces the sky, and stands in the hollows.
+  float stRain = rainAt(vStWorld.xz) * smoothstep(0.2, 0.8, stNormal.y);
+  if (stRain > 0.0) stWet = max(stWet, stRain * (0.55 + 0.45 * smoothstep(0.42, 0.56, texture2D(uNoise, vStWorld.xz * 0.23 + 0.4).r)));
   diffuseColor.rgb *= 1.0 - 0.45 * stWet;
   roughnessFactor = mix(roughnessFactor, 0.22, stWet * 0.75);
 }

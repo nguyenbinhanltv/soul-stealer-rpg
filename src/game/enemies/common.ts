@@ -5,6 +5,7 @@ import { dropWarning, isDue } from '../hazards';
 import { EPSILON, length, share, TAU, turnTowards } from '../math';
 import { releaseSouls } from '../orbs';
 import { addPoints } from '../progression';
+import { haste } from '../signs';
 import type { AttackId, EliteTrait, EnemyAnim, EnemyKind } from '../types';
 import { strikePlayer } from '../vitals';
 import { emit, nextId, type Enemy, type World } from '../world';
@@ -87,7 +88,7 @@ export function spawnEnemy(w: World, kind: EnemyKind, x: number, z: number, trai
     vz: 0,
     pushX: 0,
     pushZ: 0,
-    speed: spec.speed * (elite ? ELITE.speed : 1),
+    speed: spec.speed * (elite ? ELITE.speed : 1) * haste(w),
     damage: spec.damage * foeDamage(wave.number) * (elite ? ELITE.damage : 1),
     souls: spec.souls * (elite ? ELITE.souls : 1),
     points: spec.points * (elite ? ELITE.points : 1),
@@ -201,9 +202,9 @@ export function strikesNow(w: World, enemy: Enemy): boolean {
 }
 
 /** Ends an attack and rests before the next one. */
-export function finishAttack(enemy: Enemy, rest: number): void {
+export function finishAttack(w: World, enemy: Enemy, rest: number): void {
   enemy.attack = null;
-  enemy.cooldown = rest;
+  enemy.cooldown = rest / haste(w);
   setAnim(enemy, 'idle');
 }
 

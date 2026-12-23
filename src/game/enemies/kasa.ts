@@ -48,7 +48,7 @@ export function updateKasa(w: World, kasa: Enemy): void {
       break;
     case 'recover':
       halt(kasa, 6);
-      if (animDone(kasa)) finishAttack(kasa, w.rng.range(1.2, 2.2));
+      if (animDone(kasa)) finishAttack(w, kasa, w.rng.range(1.2, 2.2));
       break;
     default:
       prowl(w, kasa);

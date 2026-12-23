@@ -157,6 +157,28 @@
 .wave__season {
   font-size: 18px;
 }
+.wave__omen {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 3px;
+  white-space: nowrap;
+}
+.wave__sign {
+  font-size: 19px;
+  color: rgb(214 204 255);
+}
+.wave__omen[data-omen='blood'] .wave__sign {
+  color: rgb(var(--danger-text));
+}
+/* It takes on the colour of the flame while he stands in its light. */
+.wave__omen[data-omen='eclipse'] .wave__sign {
+  color: rgb(168 190 214);
+}
+.wave__omen[data-lit='true'],
+.wave__omen[data-omen='eclipse'][data-lit='true'] .wave__sign {
+  color: rgb(120 226 255);
+}
 
 .rank {
   margin-top: 18px;

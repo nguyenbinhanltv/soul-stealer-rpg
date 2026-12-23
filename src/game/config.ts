@@ -1,5 +1,5 @@
 /** Tuning values shared by the simulation, the views and the HUD. */
-import type { BiomeId, BladeArchetype, BladeTier, BlessingId, EnemyKind } from './types';
+import type { BiomeId, BladeArchetype, BladeTier, BlessingId, EnemyKind, OmenId } from './types';
 
 export const TICK = 1 / 60;
 
@@ -308,6 +308,26 @@ export const foeDamage = (wave: number) => WAVE_GROWTH.damage ** (wave - 1);
 
 /** Tôi Luyện: every wave he survives adds this much health, and damage as a share of the base value. */
 export const TEMPER = { name: 'Tôi Luyện', meaning: 'Tempering', hp: 3, damage: 0.03 } as const;
+
+/** Điềm: zones from this one on have an omen, dealt out in turn. */
+export const OMENS_FROM = 3;
+export const OMEN_ORDER: readonly OmenId[] = ['storm', 'blood', 'eclipse'];
+
+/** `rule` is told when it begins, `brief` stays on the screen, `awaits` ends the sentence that names the next season. */
+export const OMENS: Record<OmenId, { name: string; meaning: string; rule: string; brief: string; awaits: string }> = {
+  storm: { name: 'Lôi Vũ', meaning: 'Thunder Rain', rule: 'Lightning seeks your steel. Lead it onto them', brief: 'Lightning seeks you', awaits: 'with thunder and rain' },
+  blood: { name: 'Huyết Nguyệt', meaning: 'Blood Moon', rule: 'The drowned are quicker. Souls heal twice as much', brief: 'Souls heal double', awaits: 'under a blood moon' },
+  eclipse: { name: 'Nguyệt Thực', meaning: 'Eclipse', rule: 'One lantern burns for you. Fight in its light', brief: 'Seek the light', awaits: 'in the dark of an eclipse' },
+};
+
+/**
+ * A bolt `every` so many seconds, less often beside a boss, to be seen for `notice` seconds and aimed `lead` seconds ahead.
+ * Its harm to the ronin and its damage to enemies grow like those of the enemies themselves.
+ */
+export const STORM = { first: 2.5, every: 3.3, bossEvery: 4.8, notice: 1.15, lead: 0.3, radius: 2.3, harm: 9, damage: 130, push: 9, stagger: 0.8, poise: 34 } as const;
+export const BLOOD = { speed: 1.4, heal: 2 } as const;
+/** The light reaches this far around its lantern and stays there for a while. Blows are multiplied by `lit` within it, by `dark` outside. */
+export const ECLIPSE = { reach: 5, stays: 16, lit: 1.4, dark: 0.9 } as const;
 
 export const INTERMISSION = 3;
 export const ZONE_PAUSE = 6.6;

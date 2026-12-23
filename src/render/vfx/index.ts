@@ -2,6 +2,7 @@
 import type { RenderContext, SceneSystem } from '../contracts';
 import { createArts } from './arts';
 import { createBars } from './bars';
+import { createBeacon } from './beacon';
 import { createBolts } from './bolts';
 import { createCrescents } from './crescents';
 import { createFlourishes } from './flourishes';
@@ -43,6 +44,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createLotuses(kit),
     createLightning(kit),
     createPassage(kit),
+    createBeacon(kit),
     createSouls(kit),
     createBolts(kit),
     createFlourishes(kit),

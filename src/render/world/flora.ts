@@ -78,7 +78,7 @@ export function createFlora(ctx: RenderContext): SceneSystem {
   return {
     name: 'flora',
     update(frame) {
-      const changing = env.blend < 1;
+      const changing = env.turning;
       for (const { kind, mesh, places, lift } of kinds) {
         mesh.visible = LOOK[kind][env.biome].size > 0 || (changing && LOOK[kind][env.previous].size > 0);
         // Reeds stand still unless something changes, or has just finished changing.

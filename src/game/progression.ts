@@ -1,6 +1,7 @@
 /** Soul fervor and Conquest Rank: what makes the ronin stronger as a run goes on. */
 import { GIFTS, RANK_BONUS, rankFrom, RESONANCE, SLASH, SOUL, TEMPER, TICK } from './config';
 import { clamp, lerp } from './math';
+import { guidance } from './signs';
 import type { RankState } from './types';
 import { emit, type World } from './world';
 
@@ -26,7 +27,7 @@ export const lastingPower = ({ index, tempered }: Pick<RankState, 'index' | 'tem
   (1 + index * RANK_BONUS.damage) * (1 + tempered * TEMPER.damage);
 
 /** Damage bonus shared by the katana and the flying blades. */
-export const powerOf = (w: World) => (1 + w.state.soul.fervor * SOUL.damage) * lastingPower(w.state.rank);
+export const powerOf = (w: World) => (1 + w.state.soul.fervor * SOUL.damage) * lastingPower(w.state.rank) * guidance(w);
 
 /** How much stronger the katana is for the blades in the fan. The two a run starts with count for nothing. */
 function resonanceOf(w: World): number {

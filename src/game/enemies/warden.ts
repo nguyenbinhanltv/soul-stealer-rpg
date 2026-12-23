@@ -168,7 +168,7 @@ function roar(w: World, warden: Enemy, mind: WardenMind): void {
 
 function rest(w: World, warden: Enemy, mind: WardenMind): void {
   mind.rest = w.rng.range(0.6, 1.1) / (mind.phase === 2 ? 1.7 : 1);
-  finishAttack(warden, 0);
+  finishAttack(w, warden, 0);
 }
 
 // --- Choosing ---------------------------------------------------------------------

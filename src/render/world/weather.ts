@@ -328,7 +328,7 @@ export function createWeather(ctx: RenderContext): SceneSystem {
       shared.uKeyPower.value = palette.keyIntensity;
       shared.uHemiPower.value = palette.hemiIntensity;
       (shared.uCenter.value as Vector3).set(anchors.root.x, 0, anchors.root.z + 1);
-      const changing = env.blend < 1;
+      const changing = env.turning;
       for (const { biome, way, mesh, turn, full } of layers) {
         const comes = biome === env.biome;
         turn.value = changing ? (comes ? 1 : -1) : 0;

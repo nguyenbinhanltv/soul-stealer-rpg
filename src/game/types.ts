@@ -401,6 +401,27 @@ export interface StillState {
   clock: number;
 }
 
+/**
+ * Điềm, a sign over a season that changes one rule.
+ *
+ * storm    lightning comes down on the ronin, and on whoever stands with him
+ * blood    enemies are quicker, and every soul mends more
+ * eclipse  a single lantern still burns, and his blows are strong only in its light
+ */
+export type OmenId = 'storm' | 'blood' | 'eclipse';
+
+export interface OmenState {
+  id: OmenId;
+  /** Owner of the warnings that lightning paints. */
+  ownerId: number;
+  /** Seconds until the next bolt, or until the flame leaps on. */
+  left: number;
+  /** Index into LANTERNS of the one that burns during an eclipse, else -1. */
+  lantern: number;
+  /** He stands in its light. */
+  lit: boolean;
+}
+
 export interface RunStats {
   time: number;
   kills: number;
@@ -423,6 +444,8 @@ export interface SimState {
   tick: number;
   time: number;
   biome: BiomeId;
+  /** Null in the first zones and on the title. */
+  omen: OmenState | null;
   player: PlayerState;
   blades: BladeState[];
   enemies: EnemyState[];
@@ -450,7 +473,7 @@ export interface SimState {
   stats: RunStats;
 }
 
-export type DamageSource = 'katana' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'crescent' | 'core' | 'gale' | 'thunder';
+export type DamageSource = 'katana' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky';
 
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
@@ -522,8 +545,12 @@ export type GameEvent =
   | { type: 'blessing'; blessing: BlessingId; level: number; x: number; z: number }
   /** Lightning leaps from one enemy to the next. */
   | { type: 'thunder'; fromX: number; fromY: number; fromZ: number; x: number; y: number; z: number }
-  /** The season changes, from (x, z) outwards. `passage`: at the end of a zone rather than at someone's wish. */
-  | { type: 'biome'; biome: BiomeId; x: number; z: number; passage: boolean };
+  /** Lightning out of a storm strikes the pond. */
+  | { type: 'skyfall'; x: number; z: number; radius: number }
+  /** During an eclipse the flame leaps from one lantern to another; `from` is -1 when it is first lit. */
+  | { type: 'lightMoves'; from: number; to: number }
+  /** The season and its omen change, from (x, z) outwards. `passage`: at the end of a zone rather than at someone's wish. */
+  | { type: 'biome'; biome: BiomeId; omen: OmenId | null; x: number; z: number; passage: boolean };
 
 export interface RunOptions {
   seed?: number;
@@ -541,6 +568,8 @@ export interface SimDebug {
   /** Opens three lotuses at once. */
   offer(): void;
   bless(blessing: BlessingId): void;
+  /** Hangs an omen over the current season, or takes it away. */
+  omen(id: OmenId | null): void;
 }
 
 export interface Sim {

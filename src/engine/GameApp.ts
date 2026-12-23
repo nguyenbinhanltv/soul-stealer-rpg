@@ -2,8 +2,9 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSING_ORDER, BLESSINGS, CRESCENT, OFFER, RUSH, SHADE, STILL, TEMPER, TICK, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSING_ORDER, BLESSINGS, CRESCENT, OFFER, OMENS, RUSH, SHADE, STILL, TEMPER, TICK, VOLATILE, WHEEL } from '../game/config';
 import { lastingPower } from '../game/progression';
+import { omenOf } from '../game/signs';
 import { createSim } from '../game/sim';
 import type { BiomeId, EliteTrait, GameEvent, LotusState, OfferState, PlayerInput, Sim } from '../game/types';
 import { Ladder } from '../net/ladder';
@@ -163,7 +164,10 @@ export class GameApp implements GameCommands {
     this.resize = new ResizeObserver(() => (this.resized = true));
     this.resize.observe(host);
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
-    const applyMotion = () => (this.rig.shakeScale = motion.matches ? 0.15 : 1);
+    const applyMotion = () => {
+      this.rig.shakeScale = motion.matches ? 0.15 : 1;
+      this.env.glareScale = motion.matches ? 0 : 1;
+    };
     applyMotion();
     motion.addEventListener('change', applyMotion, options);
     this.hud.set({ screen: 'loading', progress: 0, error: null, best: readRecord(), quality, sound: this.sound.level });
@@ -447,6 +451,10 @@ export class GameApp implements GameCommands {
       case 'groundImpact':
         rig.shake(event.hostile ? 0.45 : 0.3);
         break;
+      case 'skyfall':
+        rig.shake(0.42);
+        this.freeze(0.04);
+        break;
       case 'artDraw':
         rig.shake(event.round ? 0.18 : 0.5);
         break;
@@ -475,7 +483,7 @@ export class GameApp implements GameCommands {
         this.hud.set({ screen: 'dead', banner: null });
         break;
       case 'waveStart':
-        if (!event.boss) this.announce('wave', `Wave ${event.number}`, this.toBeat && event.number === this.toBeat.wave + 1 ? 'Farther than ever before' : BIOME_NAMES[this.sim.state.biome].meaning);
+        if (!event.boss) this.announce('wave', `Wave ${event.number}`, this.toBeat && event.number === this.toBeat.wave + 1 ? 'Farther than ever before' : this.setting);
         break;
       case 'waveClear':
         this.explain('temper', TEMPER.name, 'Every wave you survive makes you stronger');
@@ -494,10 +502,12 @@ export class GameApp implements GameCommands {
         this.freeze(0.22);
         this.slowLeft = 1.3;
         break;
-      case 'zoneClear':
-        this.announce('zone', `Wave ${event.number} conquered`, `${BIOME_NAMES[event.nextBiome].meaning} awaits`);
+      case 'zoneClear': {
+        const omen = omenOf(this.sim.state.seed, event.number + 1);
+        this.announce('zone', `Wave ${event.number} conquered`, `${BIOME_NAMES[event.nextBiome].meaning} awaits${omen ? ` ${OMENS[omen].awaits}` : ''}`);
         this.saveBest();
         break;
+      }
       case 'offer':
         this.explain('offer', 'Three lotuses open', 'Stand in one to take its blessing');
         break;
@@ -520,12 +530,13 @@ export class GameApp implements GameCommands {
         this.announce('merge', `${BLADES[event.archetype].name} ${roman(event.tier)}`, event.consumedId === event.bladeId ? 'Souls have tempered it' : 'Two blades became one');
         break;
       case 'biome':
-        this.env.setBiome(event.biome, event.x, event.z, event.passage);
+        this.env.setBiome(event.biome, event.x, event.z, event.passage, event.omen);
         if (event.passage) {
           rig.behold(BEHOLD);
           rig.shake(0.3);
         }
-        this.hud.set({ biome: event.biome });
+        if (event.omen && event.omen !== this.hud.get().omen) this.announce('omen', OMENS[event.omen].name, OMENS[event.omen].rule);
+        this.hud.set({ biome: event.biome, omen: event.omen });
         break;
       default:
         break;
@@ -548,6 +559,13 @@ export class GameApp implements GameCommands {
     if (this.told.has(title)) return;
     this.told.add(title);
     this.announce(kind, title, sub);
+  }
+
+  /** The season, and the omen that hangs over it. */
+  private get setting(): string {
+    const { biome, omen } = this.sim.state;
+    const { meaning } = BIOME_NAMES[biome];
+    return omen ? `${meaning}, ${OMENS[omen.id].meaning}` : meaning;
   }
 
   /** What the run has come to so far. Points and kills are whole numbers. */
@@ -576,7 +594,7 @@ export class GameApp implements GameCommands {
     this.hudTimer -= dt;
     if (this.hudTimer > 0) return;
     this.hudTimer = HUD_INTERVAL;
-    const { player, soul, volley, wheel, wave, offer, blessings, rank, boss, blades, enemies, stats, biome } = this.sim.state;
+    const { player, soul, volley, wheel, wave, offer, blessings, rank, boss, blades, enemies, stats, biome, omen } = this.sim.state;
     const drawing = boss && enemies.some(({ id, attack, anim }) => id === boss.enemyId && attack === 'art' && anim !== 'recover');
     const current = this.hud.get();
     const sameBlades =
@@ -614,6 +632,8 @@ export class GameApp implements GameCommands {
       power: lastingPower(rank),
       boss: boss && { name: boss.name, epithet: boss.epithet, hp: boss.hp / boss.maxHp, phase: boss.phase, art: drawing ? boss.art : null },
       biome,
+      omen: omen?.id ?? null,
+      lit: omen?.lit ?? false,
       kills: stats.kills,
       bossKills: stats.bossKills,
       time: stats.time,

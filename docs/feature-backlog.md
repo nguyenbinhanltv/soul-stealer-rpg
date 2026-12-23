@@ -4,6 +4,16 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-23: Điềm báo, an omen over every zone
+
+- From wave 11 on, every zone has an omen that changes one rule for all five of its waves. The three take turns; the seed of the run decides which comes first and which way round they go.
+  - *Lôi Vũ*, thunder rain: lightning seeks the ronin every 3.3 seconds, a warning circle ahead of it. It strikes enemies far harder than him, so it pays to lead it onto them.
+  - *Huyết Nguyệt*, blood moon: enemies move and recover faster, and souls heal twice as much.
+  - *Nguyệt Thực*, eclipse: one stone lantern burns. Within its light he deals 40 % more damage, outside it 10 % less, and after 16 seconds its flame leaps to another.
+- The omen crosses the pond with the wind of the new season. New: rain with ripples and wet stone, bolts from the sky, a red moon and its light on the water, a darkened sun, a ring of light round the lantern and the flame that flies from it, a line in the HUD, three sounds out of existing ones. Reduced motion turns the flash of the lightning off.
+- Rules in `src/game/signs.ts` and `omens.ts`, numbers in `STORM`, `BLOOD` and `ECLIPSE` (`src/game/config.ts`), light in `src/render/palette.ts`, `world/rain.ts` and `vfx/beacon.ts`, tests in `tests/omens.test.ts`, pictures from `pnpm verify:web --part omens`.
+- Over 400 bot runs the wave of death lies between 13 and 31, the median at 21. Of the waves under each omen, the storm ends 11 %, the blood moon 5 % and the eclipse 10 %. The worst single wave is still 20, with 21 to 27 %.
+
 ### 2026-12-23: Tâm Ma, the ronin's own reflection
 
 - A second boss. It holds waves 10, 20, 30 and so on, and the Lantern Warden keeps 5, 15, 25. It has the ronin's body, drawn like ink with embers in the seams, and carries copies of his three best blades on its back.

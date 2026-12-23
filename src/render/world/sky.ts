@@ -24,6 +24,10 @@ uniform vec3 uFog;
 uniform vec3 uDiscDir;
 uniform vec2 uDiscShape; // cosine of its angular radius, brightness
 uniform float uStars;
+uniform float uMoon;    // its size, 1 on an ordinary night
+uniform float uEclipse; // 0..1 how far it is covered
+uniform float uClouds;  // 0..1 overcast
+uniform float uGlare;   // lightning, behind the clouds
 uniform float uTime;
 uniform sampler2D uNoise;
 
@@ -52,16 +56,28 @@ void main() {
   if (h > 0.0) {
     vec2 p = d.xz / (h + 0.22);
     float n = texture2D(uNoise, p * 0.085 + uTime * 0.0011).r * 0.62 + texture2D(uNoise, p * 0.23 - uTime * 0.0016).r * 0.38;
-    cloud = smoothstep(0.48, 0.74, n) * smoothstep(0.01, 0.2, h);
-    c = mix(c, mix(uMid, uHorizon, 0.5) * 1.1, cloud * 0.5);
+    cloud = smoothstep(mix(0.48, 0.22, uClouds), mix(0.74, 0.66, uClouds), n) * smoothstep(0.01, 0.2, h);
+    c = mix(c, mix(uMid, uHorizon, 0.5) * mix(1.1, 0.35 + 1.1 * n, uClouds), cloud * mix(0.5, 0.9, uClouds));
+    // It lights them from within, brightest where they are thin.
+    c += uDisc * uGlare * (0.12 + 1.3 * pow(n, 3.0));
   }
 
   float towards = dot(d, uDiscDir);
   float glow = max(towards, 0.0);
-  c += uDisc * (pow(glow, 260.0) * 0.5 + pow(glow, 40.0) * 0.16 + pow(glow, 8.0) * 0.08) * (1.0 - cloud * 0.4);
+  float hidden = 1.0 - cloud * mix(0.4, 0.92, uClouds);
+  c += uDisc * (pow(glow, 260.0) * 0.5 + pow(glow, 40.0) * 0.16 + pow(glow, 8.0) * 0.08) * hidden * (1.0 - 0.7 * uEclipse);
   float disc = smoothstep(uDiscShape.x, uDiscShape.x + 0.00013, towards);
-  float seas = texture2D(uNoise, (d.xy - uDiscDir.xy) * 7.0 + 0.3).r;
-  c = mix(c, uDisc * (2.2 + 1.2 * seas) * uDiscShape.y, disc * (1.0 - cloud * 0.55));
+  float seas = texture2D(uNoise, (d.xy - uDiscDir.xy) * 7.0 / uMoon + 0.3).r;
+  c = mix(c, uDisc * (2.2 + 1.2 * seas) * uDiscShape.y * (1.0 - uEclipse), disc * mix(1.0 - cloud * 0.55, hidden, uClouds));
+  if (uEclipse > 0.0) {
+    // The corona: a hard bright rim, and streamers that fade with distance, in radii of the disc.
+    float off = sqrt(max(0.0, 1.0 - towards) / (1.0 - uDiscShape.x)) - 1.0;
+    float way = atan(d.x - uDiscDir.x, d.y - uDiscDir.y) * 0.3183;
+    float streamer = texture2D(uNoise, vec2(way * 0.9, 0.17)).r * 0.6 + texture2D(uNoise, vec2(way * 2.6, 0.63 + uTime * 0.002)).r * 0.4;
+    float around = max(off, 0.0);
+    float corona = exp(-around * 11.0) * 2.6 + exp(-around * mix(3.4, 0.9, smoothstep(0.38, 0.66, streamer))) * 0.8;
+    c += uDisc * corona * (1.0 - disc) * uDiscShape.y * uEclipse * hidden;
+  }
 
   // Three ridges, paler with distance.
   float azimuth = atan(d.x, -d.z) * 0.3183;
@@ -116,6 +132,10 @@ export function createSky(ctx: RenderContext): Sky {
       uDiscDir: { value: TITLE_DIRECTION.clone() },
       uDiscShape: { value: TITLE_DISC.clone() },
       uStars: { value: 0 },
+      uMoon: { value: 1 },
+      uEclipse: { value: 0 },
+      uClouds: { value: 0 },
+      uGlare: uniforms.uGlare,
       uTime: uniforms.uTime,
       uNoise: uniforms.uNoise,
     },
@@ -126,6 +146,7 @@ export function createSky(ctx: RenderContext): Sky {
   dome.frustumCulled = false;
   dome.layers.enable(LAYER_REFLECT);
   ctx.scene.add(dome);
+  const disc = TITLE_DISC.clone();
 
   return {
     name: 'sky',
@@ -136,10 +157,16 @@ export function createSky(ctx: RenderContext): Sky {
       const title = sim.phase === 'title';
       const ease = 1 - Math.exp(-1.6 * frame.dt);
       direction.lerp(title ? TITLE_DIRECTION : PLAY_DIRECTION, ease).normalize();
-      (material.uniforms.uDiscShape.value as Vector2).lerp(title ? TITLE_DISC : PLAY_DISC, ease);
+      disc.lerp(title ? TITLE_DISC : PLAY_DISC, ease);
+      const { moon, eclipse, clouds } = palette;
+      // Close to 1 a cosine falls with the square of the angle.
+      (material.uniforms.uDiscShape.value as Vector2).set(1 - (1 - disc.x) * moon * moon, disc.y);
+      material.uniforms.uMoon.value = moon;
+      material.uniforms.uEclipse.value = eclipse;
+      material.uniforms.uClouds.value = clouds;
       // Stars only where the zenith is dark enough to show them.
       const { r, g, b } = palette.skyTop;
-      material.uniforms.uStars.value = Math.max(0, 1 - (r + g + b) * 14);
+      material.uniforms.uStars.value = Math.max(0, 1 - (r + g + b) * 14) * (1 - clouds);
     },
     dispose() {
       dome.removeFromParent();

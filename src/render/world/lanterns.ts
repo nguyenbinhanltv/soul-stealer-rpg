@@ -4,6 +4,7 @@ import {
   Color,
   InstancedBufferAttribute,
   InstancedMesh,
+  MathUtils,
   Matrix4,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -12,35 +13,47 @@ import {
   ShaderMaterial,
   Vector3,
 } from 'three';
+import type { SimState } from '../../game/types';
 import { LAYER_REFLECT, type FrameInfo, type RenderContext, type SceneSystem } from '../contracts';
 import { LANTERN_LIGHTS } from '../environment';
+import { SOUL_COLOR } from '../palette';
 import { stylize } from '../stylized';
 
 const UP = new Vector3(0, 1, 0);
+/** What an eclipse leaves of an ordinary flame, and how much stronger the one that burns for the ronin is. */
+const GUTTERING = 0.1;
+const SOUL_FLAME = { power: 1.5, reach: 9 };
+/** Metres a flame's light carries. */
+const REACH = 6.5;
 
 const HALO_VERTEX = /* glsl */ `
 attribute vec4 aHalo;
+attribute float aSoul;
 varying vec2 vUv;
 varying float vPower;
+varying float vSoul;
 void main() {
   vUv = uv;
+  vSoul = aSoul;
   vPower = aHalo.w;
   vec4 center = viewMatrix * vec4(aHalo.xyz, 1.0);
   // The whole quad comes 0.7 m towards the eye, so the roof around the flame does not cut it.
   float pull = 1.0 - 0.7 / length(center.xyz);
-  center.xy += position.xy * (0.94 + 0.06 * aHalo.w);
+  center.xy += position.xy * (0.94 + 0.06 * aHalo.w) * (1.0 + 0.5 * aSoul);
   center.xyz *= pull;
   gl_Position = projectionMatrix * center;
 }
 `;
 const HALO_FRAGMENT = /* glsl */ `
 uniform vec3 uColor;
+uniform vec3 uSoul;
 varying vec2 vUv;
 varying float vPower;
+varying float vSoul;
 void main() {
   float d = length(vUv - 0.5) * 2.0;
   float a = max(0.0, 1.0 - d);
-  gl_FragColor = vec4(uColor * (a * a * a * 0.42 + a * a * 0.10) * vPower, 1.0);
+  gl_FragColor = vec4(mix(uColor, uSoul, vSoul) * (a * a * a * 0.42 + a * a * 0.10) * vPower, 1.0);
 }
 `;
 
@@ -71,10 +84,13 @@ export function createLanterns(ctx: RenderContext): SceneSystem {
   const haloGeometry = new PlaneGeometry(3.4, 3.4);
   const haloData = new InstancedBufferAttribute(new Float32Array(count * 4), 4);
   haloGeometry.setAttribute('aHalo', haloData);
+  /** How far each has turned into soul fire, 0 to 1. */
+  const soulData = new InstancedBufferAttribute(new Float32Array(count), 1);
+  haloGeometry.setAttribute('aSoul', soulData);
   const haloMaterial = new ShaderMaterial({
     vertexShader: HALO_VERTEX,
     fragmentShader: HALO_FRAGMENT,
-    uniforms: { uColor: { value: new Color() } },
+    uniforms: { uColor: { value: new Color() }, uSoul: { value: SOUL_COLOR } },
     blending: AdditiveBlending,
     transparent: true,
     depthWrite: false,
@@ -96,7 +112,7 @@ export function createLanterns(ctx: RenderContext): SceneSystem {
     light.setColorAt(i, new Color(1, 1, 1));
     const y = place.position.y + flameHeight * place.scale;
     haloData.setXYZW(i, place.position.x, y, place.position.z, 1);
-    if (i < LANTERN_LIGHTS) positions[i].set(place.position.x, y, place.position.z, 6.5);
+    if (i < LANTERN_LIGHTS) positions[i].set(place.position.x, y, place.position.z, REACH);
   });
   for (const mesh of [stone, light, halo]) {
     mesh.computeBoundingSphere();
@@ -105,23 +121,32 @@ export function createLanterns(ctx: RenderContext): SceneSystem {
   }
 
   const color = new Color();
+  const flame = new Color();
   return {
     name: 'lanterns',
-    update(frame: FrameInfo) {
-      const { lantern, lanternIntensity } = env.palette;
+    update(frame: FrameInfo, sim: Readonly<SimState>) {
+      const { lantern, lanternIntensity, eclipse } = env.palette;
+      const burning = sim.omen?.lantern ?? -1;
+      const ordinary = MathUtils.lerp(lanternIntensity, GUTTERING, eclipse);
       for (let i = 0; i < count; i++) {
         // Mostly steady, with an occasional gutter, each flame on its own clock.
         const t = frame.time * 1.7 + i * 13.7;
         const flicker = 0.9 + 0.07 * Math.sin(t * 2.3) + 0.05 * Math.sin(t * 5.9 + 1.3) - 0.22 * Math.max(0, Math.sin(t * 0.31) * Math.sin(t * 1.13) - 0.72);
         // The gust of a new season nearly blows it out.
         const { x, z } = places[i].position;
-        const power = flicker * lanternIntensity * (1 - 0.8 * env.gustAt(x, z));
-        light.setColorAt(i, color.copy(lantern).multiplyScalar(3.1 * power));
+        const soul = MathUtils.damp(soulData.getX(i), i === burning ? 1 : 0, i === burning ? 3 : 5, frame.dt);
+        soulData.setX(i, soul);
+        const power = flicker * MathUtils.lerp(ordinary, SOUL_FLAME.power, soul) * (1 - 0.8 * env.gustAt(x, z));
+        flame.copy(lantern).lerp(SOUL_COLOR, soul);
+        light.setColorAt(i, color.copy(flame).multiplyScalar(3.1 * power));
         haloData.setW(i, power);
-        if (i < LANTERN_LIGHTS) env.uniforms.uLightColor.value[i].copy(lantern).multiplyScalar(1.25 * power);
+        if (i < LANTERN_LIGHTS) {
+          env.uniforms.uLightColor.value[i].copy(flame).multiplyScalar(1.25 * power);
+          positions[i].w = MathUtils.lerp(REACH, SOUL_FLAME.reach, soul);
+        }
       }
       light.instanceColor!.needsUpdate = true;
-      haloData.needsUpdate = true;
+      haloData.needsUpdate = soulData.needsUpdate = true;
       (haloMaterial.uniforms.uColor.value as Color).copy(lantern);
     },
     dispose() {
