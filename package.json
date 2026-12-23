@@ -9,7 +9,7 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
-    "setup": "bash scripts/setup.sh",
+    "toolchain": "bash scripts/setup.sh",
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
