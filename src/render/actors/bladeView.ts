@@ -84,9 +84,11 @@ export class BladeView {
   private aura = 0;
   private leaving = 0;
 
+  /** `tint` replaces the colour of the tier, for blades that are not the ronin's. */
   constructor(
     env: Environment,
     private readonly forms: Forms,
+    private readonly tint: Color | null = null,
   ) {
     const material = forge(riseWhenBurning(weldedMaterial(env), this.span), this.heat);
     this.fx = fxOf(material);
@@ -119,8 +121,8 @@ export class BladeView {
     this.wear(blade);
   }
 
-  /** `facing` is the ronin's heading, `eye` where the camera is. */
-  follow(blade: BladeState, dt: number, alpha: number, facing: number, eye: Vector3): void {
+  /** `facing` is the heading of whoever carries it, `eye` where the camera is, and `veil` how much of it is hidden, 0 to 1. */
+  follow(blade: BladeState, dt: number, alpha: number, facing: number, eye: Vector3, veil: number): void {
     const { mesh, direction } = this;
     this.age += dt;
     if (blade.tier !== this.tier) this.wear(blade);
@@ -141,7 +143,9 @@ export class BladeView {
     this.glow += (light.glow - this.glow) * ease;
     this.aura += (light.aura - this.aura) * ease;
     const forming = 1 - MathUtils.smoothstep(this.age, 0, FORMING);
-    this.light(this.glow * (1 + 1.6 * evolving * evolving) + forming, this.aura + 1.3 * evolving, forming, HEAT * MathUtils.smoothstep(evolving, 0.45, 1));
+    // Dissolving is only drawn, so a shadow has to go by itself.
+    mesh.castShadow = veil < 0.55;
+    this.light(this.glow * (1 + 1.6 * evolving * evolving) + forming, this.aura + 1.3 * evolving, Math.max(forming, veil), HEAT * MathUtils.smoothstep(evolving, 0.45, 1));
   }
 
   /** The blade is gone from the simulation: at once if another took it in, else by fading where it was. */
@@ -200,7 +204,7 @@ export class BladeView {
   private light(glow: number, aura: number, dissolve: number, heat: number): void {
     const { fx, tier } = this;
     const { material } = this.mesh;
-    const color = TIER_COLORS[tier];
+    const color = this.tint ?? TIER_COLORS[tier];
     material.emissive.copy(color);
     material.emissiveIntensity = TIER_GLOW[tier] * glow;
     fx.dissolve.value = dissolve;

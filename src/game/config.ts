@@ -244,6 +244,7 @@ export const ENEMIES: Record<EnemyKind, EnemySpec> = {
   kasa: { name: 'Paper Umbrella', hp: 105, speed: 3.3, radius: 0.5, height: 1.8, damage: 20, souls: 2, points: 20 },
   brute: { name: 'Stone Brute', hp: 330, speed: 2.1, radius: 0.85, height: 2.5, damage: 22, souls: 5, points: 45 },
   warden: { name: 'Lantern Warden', hp: 4600, speed: 2.6, radius: 1.35, height: 4.2, damage: 9, souls: 24, points: 500 },
+  rival: { name: 'Inner Demon', hp: 5000, speed: 4.6, radius: 0.5, height: 1.9, damage: 12, souls: 24, points: 500 },
 };
 
 /**
@@ -251,6 +252,22 @@ export const ENEMIES: Record<EnemyKind, EnemySpec> = {
  * and for longer when a stone lantern stopped it.
  */
 export const RUSH = { name: 'Tán Quỷ', length: 8.5, width: 1.5, speed: 13, reel: 1.3, crash: 2.6 } as const;
+
+/**
+ * Tâm Ma, the ronin's own reflection, waits at the end of every second zone. The three figures of its art are spread over
+ * `shadows` strips: the first after `first` seconds, then one `every` so often, each to be seen for `notice` seconds.
+ * The last of them is no shadow.
+ */
+export const RIVAL = {
+  name: 'Tâm Ma',
+  epithet: 'Your Own Reflection',
+  art: { name: 'Tam Ảnh Trảm', meaning: 'Cut of the Three Shadows', first: 0.15, every: 0.36, notice: 0.76, shadows: 7 },
+  /** Blades it brings at first, and once it knows all he does. */
+  blades: [3, 6],
+  /** Seconds it takes to go through a strip, and to dash aside. */
+  iai: 0.16,
+  evade: 0.24,
+} as const;
 
 /** Elites are sturdier copies of the smaller enemies. `size` scales their radius and height. */
 export const ELITE = { size: 1.2, hp: 2.4, damage: 1.35, speed: 1.12, souls: 3, points: 3 } as const;
@@ -263,14 +280,19 @@ export const VOLATILE = { name: 'Bạo Hồn', radius: 3.2, fuse: 1.3, harm: 20,
 export const SHADE = { name: 'Ảnh Hồn', nearest: 2.4, farthest: 14, behind: 1.6, duration: 1, restMin: 4.5, restMax: 7 } as const;
 
 /**
- * Waves are counted without end. Five of them make a zone: one season, with its warden in the last.
+ * Waves are counted without end. Five of them make a zone: one season, with a boss in the last.
  * Where a wave stands in its zone decides who comes; how strong they are follows from its number alone.
  */
 export const WAVES_PER_ZONE = 5;
 export const zoneOf = (wave: number) => Math.ceil(wave / WAVES_PER_ZONE);
 /** 1 to 5: the place of a wave in its zone. */
 export const stepOf = (wave: number) => ((wave - 1) % WAVES_PER_ZONE) + 1;
+/** The two that hold the last wave of a zone. */
+export const isBoss = ({ kind }: { kind: EnemyKind }) => kind === 'warden' || kind === 'rival';
+
 export const isBossWave = (wave: number) => stepOf(wave) === WAVES_PER_ZONE;
+/** The warden and the ronin's own reflection take turns. */
+export const rivalHolds = (wave: number) => zoneOf(wave) % 2 === 0;
 
 /**
  * Enemy health and damage are multiplied by these for every wave after the first. From `full` on every blade
@@ -301,7 +323,7 @@ export const RANK_BONUS = { hp: 10, damage: 0.06 } as const;
 
 /**
  * Conquest Rank. Each rank also raises maximum HP and damage a little. The last
- * three come with the fall of the first three wardens, one for every season.
+ * three come with the fall of the first three bosses, one for every season.
  */
 export const RANKS: readonly RankSpec[] = [
   { name: 'Lãng Khách', meaning: 'Wanderer', points: 0 },

@@ -44,7 +44,7 @@ function RunFigures() {
     ['Points', count(points)],
     ['Time', time],
     ['Enemies defeated', count(kills)],
-    ['Wardens defeated', count(bosses)],
+    ['Bosses defeated', count(bosses)],
     ['Power', power],
   ];
   return (

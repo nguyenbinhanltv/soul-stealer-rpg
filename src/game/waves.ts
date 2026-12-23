@@ -1,6 +1,6 @@
-/** The course of a run: groups rising from the water, the warden, and the road from zone to zone. */
+/** The course of a run: groups rising from the water, the bosses, and the road from zone to zone. */
 import { beginOffer, updateOffer } from './blessings';
-import { ARENA, BIOME_ORDER, INTERMISSION, isBossWave, OFFER, stepOf, TICK, ZONE_PAUSE, zoneOf } from './config';
+import { ARENA, BIOME_ORDER, INTERMISSION, isBossWave, OFFER, rivalHolds, stepOf, TICK, ZONE_PAUSE, zoneOf } from './config';
 import { raise } from './enemies';
 import { defeat, isAlive } from './enemies/common';
 import { countDown, length, removeWhere, TAU } from './math';
@@ -47,7 +47,7 @@ const RISE_STAGGER = 0.14;
 
 const WAVE_POINTS = 25;
 const ZONE_HEAL = 0.4;
-/** The fallen warden gets this long to himself before the zone is announced as conquered, and his season goes soon after. */
+/** A fallen boss gets this long to itself before the zone is announced as conquered, and its season goes soon after. */
 const TRIUMPH_DELAY = 2.2;
 const SEASON_DELAY = 3.1;
 
@@ -116,16 +116,17 @@ export function startWave(w: World): void {
   director.groupTimer = 0;
   director.groups = boss ? [] : composeWave(wave.number, w.rng);
   emit(w, { type: 'waveStart', number: wave.number, boss });
-  if (boss) raiseWarden(w);
+  if (boss) raiseBoss(w);
   wave.remaining = boss ? 1 : stillToDefeat(w);
 }
 
-/** The warden rises across the pond from the ronin. */
-function raiseWarden(w: World): void {
+/** Whoever holds the zone rises across the pond from the ronin. */
+function raiseBoss(w: World): void {
   const { x, z } = w.state.player;
+  const kind = rivalHolds(w.state.wave.number) ? 'rival' : 'warden';
   const distance = length(x, z);
-  if (distance > 1.5) raise(w, 'warden', (-x / distance) * 6, (-z / distance) * 6);
-  else raise(w, 'warden', 0, -7.5);
+  if (distance > 1.5) raise(w, kind, (-x / distance) * 6, (-z / distance) * 6);
+  else raise(w, kind, 0, -7.5);
 }
 
 // --- Fighting ------------------------------------------------------------------------
@@ -225,7 +226,7 @@ function clearWave(w: World): void {
   pause(w);
 }
 
-/** The warden has fallen: whatever he brought with him falls too. */
+/** The boss has fallen: whatever it brought along falls too. */
 function conquerZone(w: World): void {
   const { wave, boss, enemies, projectiles, shockwaves } = w.state;
   const warden = boss ? findEnemy(w, boss.enemyId) : null;

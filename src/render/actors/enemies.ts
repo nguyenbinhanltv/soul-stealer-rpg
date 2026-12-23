@@ -1,13 +1,13 @@
 /** Gives every enemy a body from a pool built up front, and lights the pond when the warden strikes. */
 import { Color, Vector3 } from 'three';
-import type { AttackId, EnemyKind, EnemyState } from '../../game/types';
+import type { AttackId, EnemyState } from '../../game/types';
 import type { RenderContext, SceneSystem } from '../contracts';
 import { HOSTILE_COLOR } from '../palette';
-import { EnemyView, Species } from './enemyView';
+import { EnemyView, Species, type CrowdKind } from './enemyView';
 
 /** The most of each kind the waves can put on the field at once. */
-const POOL: Record<EnemyKind, number> = { husk: 20, wisp: 9, kasa: 7, brute: 6, warden: 1 };
-const KINDS = Object.keys(POOL) as EnemyKind[];
+const POOL: Record<CrowdKind, number> = { husk: 20, wisp: 9, kasa: 7, brute: 6, warden: 1 };
+const KINDS = Object.keys(POOL) as CrowdKind[];
 
 /** The fire in the warden's lantern, before and after he loses his temper. */
 const AMBER = new Color('#ff8a1c');
@@ -25,9 +25,9 @@ const LAMP_REACH = 8;
 
 export function createEnemies(ctx: RenderContext): SceneSystem {
   const { env, scene } = ctx;
-  const species = {} as Record<EnemyKind, Species>;
+  const species = {} as Record<CrowdKind, Species>;
   const all: EnemyView[] = [];
-  const idle = {} as Record<EnemyKind, EnemyView[]>;
+  const idle = {} as Record<CrowdKind, EnemyView[]>;
   const active: EnemyView[] = [];
   const views = new Map<number, EnemyView>();
   const lantern = new Color();
@@ -36,7 +36,7 @@ export function createEnemies(ctx: RenderContext): SceneSystem {
   let rage = 0;
   let frames = 0;
 
-  const build = (kind: EnemyKind) => {
+  const build = (kind: CrowdKind) => {
     const view = new EnemyView(ctx, species[kind]);
     all.push(view);
     return view;
@@ -51,8 +51,8 @@ export function createEnemies(ctx: RenderContext): SceneSystem {
     }
   }
 
-  const take = (enemy: EnemyState) => {
-    const view = idle[enemy.kind].pop() ?? build(enemy.kind);
+  const take = (enemy: EnemyState, kind: CrowdKind) => {
+    const view = idle[kind].pop() ?? build(kind);
     view.take(enemy);
     views.set(enemy.id, view);
     active.push(view);
@@ -96,7 +96,8 @@ export function createEnemies(ctx: RenderContext): SceneSystem {
       rage += ((sim.boss?.phase === 2 ? 1 : 0) - rage) * (1 - Math.exp(-3 * frame.simDt));
       lantern.copy(AMBER).lerp(env.palette.lantern, 0.22).lerp(RAGE, rage * 0.97);
       for (const enemy of sim.enemies) {
-        const view = views.get(enemy.id) ?? take(enemy);
+        if (enemy.kind === 'rival') continue;
+        const view = views.get(enemy.id) ?? take(enemy, enemy.kind);
         view.show(enemy, frame, enemy.kind === 'warden' ? lantern : HOSTILE_COLOR);
       }
     },

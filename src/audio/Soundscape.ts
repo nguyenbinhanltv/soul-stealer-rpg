@@ -258,7 +258,7 @@ export class Soundscape {
     this.biome = biome;
   }
 
-  /** Wind and drone change with the season, and darken for the warden. */
+  /** Wind and drone change with the season, and darken for a boss. */
   private follow({ wind, drone }: Mixer, biome: BiomeId, tense: boolean, now: number): void {
     if (biome === this.biome && tense === this.tense) return;
     this.biome = biome;

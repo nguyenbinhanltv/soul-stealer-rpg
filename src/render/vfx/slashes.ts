@@ -99,6 +99,24 @@ export function createSlashes(kit: Kit): SceneSystem {
       arc.thick = 0.22;
       arc.power = 1.15;
       arc.tint.copy(COLORS.hostile);
+    } else if (e.attack === 'cut' && sim.rival) {
+      // The same three as the ronin's, seen from the other side.
+      const { combo } = sim.rival;
+      const arc = arcs.add(clock.now, 0.1, combo === 2 ? 0.28 : 0.24);
+      const warning = sim.telegraphs.find((t) => t.ownerId === e.enemyId);
+      const way = combo === 0 ? 1 : -1;
+      const half = warning?.halfAngle ?? 1.2;
+      arc.at.set(foe.x, 1.08, foe.z);
+      arc.facing = warning?.facing ?? foe.facing;
+      arc.roll = SWINGS[combo].roll;
+      arc.from = combo === 2 ? 2.35 : -way * half;
+      arc.to = combo === 2 ? -0.36 : way * half;
+      arc.gather = combo === 2 ? 0.3 : 0;
+      arc.reach = warning?.radius ?? 3.1;
+      arc.width = arc.reach * 0.42;
+      arc.thick = 0.2;
+      arc.power = 1.2;
+      arc.tint.copy(COLORS.hostile);
     }
   };
 

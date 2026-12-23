@@ -1,16 +1,18 @@
 /** Runs every enemy: who thinks for whom, how they keep apart, and when the fallen are cleared away. */
 import { constrain } from '../arena';
-import { ARENA, PLAYER, TICK } from '../config';
+import { ARENA, isBoss, PLAYER, TICK } from '../config';
 import { dropWarning } from '../hazards';
 import { countDown, length, removeWhere, share, turnTowards } from '../math';
 import type { EliteTrait, EnemyKind } from '../types';
 import { findEnemy, type Enemy, type World } from '../world';
 import { updateBrute } from './brute';
 import { animDone, halt, isAlive, isAloft, setAnim, showGait, spawnEnemy, walk } from './common';
+import { updateFangs } from './fangs';
 import { updateHusk } from './husk';
 import { updateKasa } from './kasa';
+import { crownRival, tickRival, updateRival } from './rival';
 import { maySlip, slip, slipOut, updateTraits } from './traits';
-import { crown, tickMind, updateWarden } from './warden';
+import { crownWarden, tickWarden, updateWarden } from './warden';
 import { hover, updateWisp } from './wisp';
 
 const PUSH_DECAY = share(9);
@@ -24,7 +26,8 @@ const SEPARATION = 0.25;
 /** Brings an enemy up out of the water at a point, or as near to it as it fits. */
 export function raise(w: World, kind: EnemyKind, x: number, z: number, trait: EliteTrait | null = null): Enemy {
   const enemy = spawnEnemy(w, kind, x, z, trait);
-  if (kind === 'warden') crown(w, enemy);
+  if (kind === 'warden') crownWarden(w, enemy);
+  else if (kind === 'rival') crownRival(w, enemy);
   return enemy;
 }
 
@@ -33,7 +36,14 @@ function act(w: World, enemy: Enemy): void {
   else if (enemy.kind === 'wisp') updateWisp(w, enemy);
   else if (enemy.kind === 'kasa') updateKasa(w, enemy);
   else if (enemy.kind === 'brute') updateBrute(w, enemy);
-  else if (enemy.mind) updateWarden(w, enemy, enemy.mind);
+  else if (enemy.mind?.who === 'warden') updateWarden(w, enemy, enemy.mind);
+  else if (enemy.mind) updateRival(w, enemy, enemy.mind);
+}
+
+/** What goes on in a boss whatever it is doing. */
+function tickMind(w: World, enemy: Enemy): void {
+  if (enemy.mind?.who === 'warden') tickWarden(w, enemy, enemy.mind);
+  else if (enemy.mind) tickRival(enemy.mind);
 }
 
 function updateEnemy(w: World, enemy: Enemy): void {
@@ -59,7 +69,7 @@ function updateEnemy(w: World, enemy: Enemy): void {
 
 /** With the ronin fallen they finish rising, landing or dying; then they turn away and drift off. */
 function loseInterest(w: World, enemy: Enemy): void {
-  if (enemy.anim === 'spawn' || enemy.anim === 'death' || isAloft(enemy)) {
+  if (enemy.anim === 'spawn' || enemy.anim === 'death' || (isAloft(enemy) && enemy.attack !== 'art')) {
     updateEnemy(w, enemy);
     return;
   }
@@ -122,7 +132,7 @@ function makeWay(w: World, enemy: Enemy): void {
   enemy.z += (distance > 0 ? dz / distance : 1) * overlap * 0.3;
 }
 
-export const isHeavy = (enemy: Enemy) => enemy.kind === 'brute' || enemy.kind === 'warden';
+export const isHeavy = (enemy: Enemy) => enemy.kind === 'brute' || isBoss(enemy);
 
 function move(w: World, enemy: Enemy): void {
   if (isAloft(enemy)) return;
@@ -144,7 +154,7 @@ export function updateEnemies(w: World): void {
   for (let i = 0; i < count; i++) {
     const enemy = enemies[i];
     enemy.steadyLeft = countDown(enemy.steadyLeft);
-    if (enemy.mind && isAlive(enemy) && !calm) tickMind(w, enemy, enemy.mind);
+    if (isAlive(enemy) && !calm) tickMind(w, enemy);
     if (calm) loseInterest(w, enemy);
     else updateEnemy(w, enemy);
     if (enemy.kind === 'wisp') hover(w, enemy);
@@ -153,14 +163,15 @@ export function updateEnemies(w: World): void {
   separate(enemies);
   for (const enemy of enemies) move(w, enemy);
   removeWhere(enemies, isGone);
+  updateFangs(w);
   updateBossState(w);
 }
 
-/** Mirrors the warden's health for the HUD; the bar goes once its death has played out. */
+/** Mirrors the boss's health for the HUD; the bar goes once its death has played out. */
 function updateBossState(w: World): void {
   const { boss } = w.state;
   if (!boss) return;
-  const warden = findEnemy(w, boss.enemyId);
-  if (warden) boss.hp = warden.hp;
+  const enemy = findEnemy(w, boss.enemyId);
+  if (enemy) boss.hp = enemy.hp;
   else w.state.boss = null;
 }

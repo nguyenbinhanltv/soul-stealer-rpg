@@ -37,6 +37,13 @@ export function warn(w: World, owner: Enemy, shape: TelegraphState['shape'], rad
   return owner.warning;
 }
 
+/** Wipes a single shape. */
+export function erase(w: World, warning: TelegraphState): void {
+  const { telegraphs } = w.state;
+  const index = telegraphs.indexOf(warning);
+  if (index >= 0) telegraphs.splice(index, 1);
+}
+
 /** Wipes everything painted by one owner. */
 export function wipe(w: World, ownerId: number): void {
   const { telegraphs } = w.state;

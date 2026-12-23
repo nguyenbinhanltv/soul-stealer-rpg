@@ -33,7 +33,7 @@ const AIM = { height: 2.05, spacing: 0.36, forward: 0.15, frequency: 21, damping
 const PUSH = { slash: 3.5, pierce: 3, crush: 6 } as const;
 /** Metres between the lines or landing spots of blades of the same kind. */
 const SPACING = { slash: 0, pierce: 0.5, crush: 0.9 } as const;
-/** How much a landing crush blade shakes the warden: a base, more per tier, and less on the way home. */
+/** How much a landing crush blade shakes a boss: a base, more per tier, and less on the way home. */
 const POISE = { base: 26, perTier: 7, recall: 0.4 };
 
 const poiseOf = (blade: Blade) => (blade.archetype === 'crush' ? POISE.base + POISE.perTier * blade.tier : 0);

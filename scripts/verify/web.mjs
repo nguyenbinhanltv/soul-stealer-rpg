@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Five parts play side by side, each on a page of its own; the frame rate is
+// Six parts play side by side, each on a page of its own; the frame rate is
 // measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, boss, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, boss, rival, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -444,6 +444,52 @@ async function playBoss(game) {
   await dispose(game, 'the boss');
 }
 
+/** The ronin's reflection, which holds every second zone: its strip, its blades, its shadows and its fall. */
+async function playRival(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot, framing } = game;
+  await begin();
+  await page.evaluate(() => window.__HON_KIEM__.sim.debug.gotoWave(10));
+  await until((state) => state.rival !== null);
+  await freezeWhen((state) => state.enemies.some((e) => e.kind === 'rival' && e.anim === 'spawn' && e.animTime > 0.8));
+  await shoot('rival-rises');
+  await thaw();
+  // It picks its attacks by itself, so they are photographed in whatever order they come: animation, attack, seconds into it.
+  const moments = { 'rival-stance': ['windup', 'iai', 0.6], 'rival-iai': ['attack', 'iai', 0.12], 'rival-draws': ['windup', 'cut', 0.35], 'rival-cut': ['attack', 'cut', 0.07], 'rival-swarm': ['attack', 'swarm', 0.75], 'rival-reap': ['windup', 'reap', 0.6] };
+  const left = { ...moments };
+  const now = (state, _, left) => {
+    const rival = state.enemies.find((e) => e.kind === 'rival');
+    return rival && Object.keys(left).find((name) => rival.anim === left[name][0] && rival.attack === left[name][1] && rival.animTime > left[name][2]);
+  };
+  while (Object.keys(left).length > 0) {
+    await freezeWhen(now, left, 60_000);
+    const name = await page.evaluate(([source, value]) => new Function('state', 'api', 'arg', `return (${source})(state, api, arg)`)(window.__HON_KIEM__.sim.state, null, value), [now.toString(), left]);
+    await shoot(name);
+    delete left[name];
+    await thaw();
+  }
+  await page.evaluate(() => window.__HON_KIEM__.sim.debug.hurtBoss(0.55));
+  await freezeWhen((state) => state.enemies.some((e) => e.kind === 'rival' && e.attack === 'roar' && e.animTime > 1));
+  await shoot('rival-awakens');
+  await thaw();
+  await freezeWhen((state) => state.enemies.some((e) => e.kind === 'rival' && e.anim === 'attack' && e.attack === 'art' && e.animTime > 0.85));
+  await shoot('rival-shadows');
+  await thaw();
+  await freezeWhen((state) => state.enemies.some((e) => e.kind === 'rival' && e.anim === 'attack' && e.attack === 'art' && e.animTime > 1.36));
+  await shoot('rival-shadow-rush');
+  await thaw();
+  await freezeWhen((state) => state.enemies.some((e) => e.kind === 'rival' && e.anim === 'attack' && e.attack === 'art' && e.animTime > 2.8));
+  await shoot('rival-returns');
+  await thaw();
+  const framed = await framing(4);
+  check('camera keeps ronin and rival in view', framed > 0.95, `${Math.round(framed * 100)}% of frames`);
+  await page.evaluate(() => window.__HON_KIEM__.sim.debug.hurtBoss(1));
+  await freezeWhen((state) => state.enemies.some((e) => e.kind === 'rival' && e.anim === 'death' && e.animTime > 1.3));
+  await shoot('rival-falls');
+  await thaw();
+  await until((state) => state.wave.phase === 'cleared' && state.rival === null);
+  await dispose(game, 'the rival');
+}
+
 /** Blessings, seasons, panels, and a graphics card that resets. */
 async function playScreens(game) {
   const { page, begin, until, freezeWhen, thaw, shoot } = game;
@@ -628,14 +674,22 @@ async function judgeSpeed(game) {
   report.perf.season = await measure(2);
   await page.evaluate(() => window.__HON_KIEM__.sim.debug.gotoWave(5));
   await until((state) => state.boss !== null && state.enemies.some((e) => e.anim === 'windup'));
-  report.perf.boss = await measure(4);
+  report.perf.boss = await measure(3);
+  // The rival at its busiest: in its second phase, with shadows all over the pond.
+  await page.evaluate(() => {
+    const { debug } = window.__HON_KIEM__.sim;
+    debug.gotoWave(10);
+    debug.hurtBoss(0.55);
+  });
+  await until((state) => state.enemies.some((e) => e.anim === 'attack' && e.attack === 'art'));
+  report.perf.rival = await measure(3);
 
-  const { fight, season, boss } = report.perf;
-  const calls = Math.max(fight.calls, season.calls, boss.calls);
+  const { fight, season, boss, rival } = report.perf;
+  const calls = Math.max(fight.calls, season.calls, boss.calls, rival.calls);
   check('draw calls stay in budget', calls <= MAX_DRAW_CALLS, `${calls} of ${MAX_DRAW_CALLS}, including shadow, reflection and post passes`);
   const software = /swiftshader|llvmpipe|software/i.test(report.gpu);
-  const slowest = Math.min(fight.fps, season.fps, boss.fps);
-  check('frame rate', software || slowest >= 45, `${fight.fps} fps in a fight, ${season.fps} while the season passes, ${boss.fps} with the boss${software ? ' (software rendering, not judged)' : ''}`);
+  const slowest = Math.min(fight.fps, season.fps, boss.fps, rival.fps);
+  check('frame rate', software || slowest >= 45, `${fight.fps} fps in a fight, ${season.fps} while the season passes, ${boss.fps} with the warden, ${rival.fps} with the rival${software ? ' (software rendering, not judged)' : ''}`);
 }
 
 /** Plays one part from a fresh page to its end. */
@@ -653,7 +707,7 @@ async function part(name, play) {
   }
 }
 
-await Promise.all([part('fight', playFight), part('powers', playPowers), part('boss', playBoss), part('screens', playScreens), part('ladder', playLadder)]);
+await Promise.all([part('fight', playFight), part('powers', playPowers), part('boss', playBoss), part('rival', playRival), part('screens', playScreens), part('ladder', playLadder)]);
 await part('speed', judgeSpeed);
 await browser.close();
 await server?.close();

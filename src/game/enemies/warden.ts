@@ -5,10 +5,11 @@
 import { freeSpot } from '../arena';
 import { BOSS_ARTS, BOSS_NAMES, TICK, zoneOf } from '../config';
 import { dropWarning, fireBolt, inCircle, inSector, sendShockwave, warn } from '../hazards';
-import { approach, countDown, lerp, TAU, wholeTicks } from '../math';
+import { countDown, lerp, TAU, wholeTicks } from '../math';
 import type { BiomeId } from '../types';
 import { emit, type Enemy, type World } from '../world';
 import { ART_TIME, performArt } from './arts';
+import { crown, enterSecondPhase, pickAttack, regainPoise, type BossMind } from './boss';
 import {
   animDone,
   distanceToPlayer,
@@ -16,7 +17,6 @@ import {
   finishAttack,
   halt,
   hurtPlayer,
-  interrupt,
   isAlive,
   isAloft,
   mayWindUp,
@@ -53,9 +53,6 @@ const ENCORE_WINDUP = 0.72;
 const SUMMON_REST = 15;
 /** Seconds between two arts. The first follows the roar. */
 const ART_REST = 15;
-const MAX_WAITED = 4;
-
-const POISE = { limit: 100, recovery: 2.5, stagger: 1.2, steady: 8 };
 
 /** What each season's warden likes to do. The weights are relative; the rest is its one twist. */
 interface Habit {
@@ -77,19 +74,13 @@ const HABITS: Record<BiomeId, Habit> = {
   winter: { cleave: 0.8, leap: 1.6, barrage: 0.9, encore: 'leap', spiral: false },
 };
 
-export interface WardenMind {
+export interface WardenMind extends BossMind {
+  who: 'warden';
   /** The season he rose in, whatever comes after. */
   season: BiomeId;
   habit: Habit;
-  phase: 1 | 2;
-  /** Seconds before it picks another attack. */
-  rest: number;
-  /** For each choice, how many others it has made since: 0 for the latest one. */
-  waited: number[];
   /** The current attack is already the follow-up. */
   encored: boolean;
-  /** How far its balance is shaken. */
-  poise: number;
   summonRest: number;
   artRest: number;
   /** Figures his art has drawn so far. */
@@ -108,9 +99,10 @@ export interface WardenMind {
 }
 
 /** Turns a freshly risen warden into the boss of the wave. */
-export function crown(w: World, warden: Enemy): void {
+export function crownWarden(w: World, warden: Enemy): void {
   const { biome } = w.state;
   warden.mind = {
+    who: 'warden',
     season: biome,
     habit: HABITS[biome],
     phase: 1,
@@ -132,16 +124,14 @@ export function crown(w: World, warden: Enemy): void {
     swirl: 0,
     swirlWay: 1,
   };
-  const { name, epithet } = BOSS_NAMES[biome];
-  w.state.boss = { enemyId: warden.id, name, epithet, art: BOSS_ARTS[biome], hp: warden.hp, maxHp: warden.maxHp, phase: 1 };
-  emit(w, { type: 'bossSpawn', enemyId: warden.id, name, epithet });
+  crown(w, warden, BOSS_NAMES[biome], BOSS_ARTS[biome]);
 }
 
 const pace = (mind: WardenMind) => (mind.phase === 2 ? SECOND_PHASE_PACE : 1);
 
 /** Runs whatever it is doing, even while it is staggered. */
-export function tickMind(w: World, warden: Enemy, mind: WardenMind): void {
-  mind.poise = approach(mind.poise, 0, POISE.recovery * TICK);
+export function tickWarden(w: World, warden: Enemy, mind: WardenMind): void {
+  regainPoise(mind);
   mind.summonRest = countDown(mind.summonRest);
   mind.artRest = countDown(mind.artRest);
   if (mind.ringLeft <= 0) return;
@@ -172,11 +162,7 @@ export function updateWarden(w: World, warden: Enemy, mind: WardenMind): void {
 
 function roar(w: World, warden: Enemy, mind: WardenMind): void {
   dropWarning(w, warden);
-  mind.phase = 2;
-  mind.poise = 0;
-  mind.encored = false;
-  if (w.state.boss) w.state.boss.phase = 2;
-  emit(w, { type: 'bossPhase', phase: 2 });
+  enterSecondPhase(w, mind);
   release(w, warden, 'roar', ROAR_TIME);
 }
 
@@ -195,7 +181,6 @@ function minionsLeft(w: World): number {
 
 const weights = [0, 0, 0, 0];
 
-/** Never the same thing twice in a row, and the longer something has not come, the likelier it is. */
 function choose(w: World, warden: Enemy, mind: WardenMind, distance: number): Choice | null {
   if (mind.phase === 2 && mind.artRest === 0) return 'art';
   const { habit, waited } = mind;
@@ -204,11 +189,8 @@ function choose(w: World, warden: Enemy, mind: WardenMind, distance: number): Ch
   weights[1] = habit.leap * melee * (distance > 3.5 ? 1.2 : 0.5);
   weights[2] = habit.barrage * (distance > 2.5 ? 1 : 0.6);
   weights[3] = mind.phase === 2 && mind.summonRest === 0 && minionsLeft(w) < 2 ? 1.3 : 0;
-  for (let i = 0; i < weights.length; i++) weights[i] *= waited[i];
-  const index = w.rng.weighted(weights);
-  if (index < 0) return null;
-  for (let i = 0; i < waited.length; i++) waited[i] = i === index ? 0 : Math.min(MAX_WAITED, waited[i] + 1);
-  return CHOICES[index];
+  const index = pickAttack(w, weights, waited);
+  return index < 0 ? null : CHOICES[index];
 }
 
 function stalk(w: World, warden: Enemy, mind: WardenMind): void {
@@ -406,18 +388,4 @@ function callMinions(w: World, warden: Enemy, mind: WardenMind): void {
     const minion = spawnEnemy(w, kind, warden.x + Math.sin(angle) * 3.4, warden.z + Math.cos(angle) * 3.4);
     minion.summoned = true;
   }
-}
-
-// --- Balance ------------------------------------------------------------------------------
-
-/** Crush blades wear down its balance until it staggers. */
-export function shakePoise(w: World, warden: Enemy, amount: number): void {
-  const { mind } = warden;
-  if (!mind || amount <= 0 || warden.steadyLeft > 0 || warden.anim === 'stagger') return;
-  mind.poise += amount;
-  if (mind.poise < POISE.limit) return;
-  mind.poise = 0;
-  mind.encored = false;
-  interrupt(w, warden, 'stagger', POISE.stagger);
-  warden.steadyLeft = POISE.steady;
 }

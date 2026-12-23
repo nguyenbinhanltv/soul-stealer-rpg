@@ -1,5 +1,7 @@
 /** Everything the individual effects draw with, opened once and shared by all of them. */
 import { Color, Vector2, type IUniform } from 'three';
+import { MAX_BLADES, RIVAL } from '../../game/config';
+import type { BladeState } from '../../game/types';
 import type { FrameInfo, RenderContext, SceneSystem } from '../contracts';
 import { Arcs } from './arcs';
 import { BladePoses } from './blades';
@@ -26,6 +28,8 @@ export interface Kit {
   readonly shards: Shards;
   readonly debris: Debris;
   readonly blades: BladePoses;
+  /** Those of the ronin's reflection. */
+  readonly fangs: BladePoses;
 }
 
 export function createKit(ctx: RenderContext): Kit {
@@ -52,16 +56,19 @@ export function createKit(ctx: RenderContext): Kit {
     sparks: new Sparks(ctx, uniforms),
     shards: new Shards(ctx, uniforms),
     debris: new Debris(ctx, uniforms),
-    blades: new BladePoses(ctx.assets),
+    blades: new BladePoses(ctx.assets, MAX_BLADES),
+    fangs: new BladePoses(ctx.assets, RIVAL.blades[1]),
   };
 }
+
+const NONE: readonly BladeState[] = [];
 
 /** Longer than anything here lives, so a new run starts with clear air. */
 const LEFTOVERS = 8;
 
 /** Runs before every other effect: moves the clock and the shared uniforms. */
 export function createOpening(kit: Kit): SceneSystem {
-  const { ctx, clock, uniforms, sparks, shards, debris, blades } = kit;
+  const { ctx, clock, uniforms, sparks, shards, debris, blades, fangs } = kit;
   const { palette } = ctx.env;
   const pixels = new Vector2();
   const particles = [sparks, shards, debris];
@@ -79,7 +86,8 @@ export function createOpening(kit: Kit): SceneSystem {
       (uniforms.uKey.value as Color).copy(palette.key).multiplyScalar(palette.keyIntensity / Math.PI);
       (uniforms.uHemi.value as Color).copy(palette.hemiSky).multiplyScalar(palette.hemiIntensity);
       for (const stream of particles) stream.setTime(clock.now);
-      blades.update(frame, sim);
+      blades.update(sim.blades, frame.alpha);
+      fangs.update(sim.rival?.blades ?? NONE, frame.foeAlpha);
     },
     dispose() {},
   };

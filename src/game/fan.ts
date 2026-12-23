@@ -36,21 +36,27 @@ export interface SlotPose {
 /** Angle from straight up, positive towards the ronin's left. Slots may be fractions between two blades. */
 const slotAngle = (slot: number, count: number) => (count < 2 ? 0 : SPREAD * (1 - (2 * slot) / (count - 1)));
 
-/** Where a place in the fan is right now. `raise` lifts it out along its own direction. */
-export function slotPose(w: World, slot: number, out: SlotPose, raise = 0): SlotPose {
-  const { player, blades, time } = w.state;
-  const { yaw, fold } = w.fan;
+/** Whoever carries a fan: where he stands, which way it looks, and how far it is folded, 0 to 1. */
+export interface Bearer {
+  x: number;
+  z: number;
+  yaw: number;
+  fold: number;
+}
+
+/** Where a place in a fan of `count` blades is. `raise` lifts it out along its own direction. */
+export function fanPose({ x, z, yaw, fold }: Bearer, slot: number, count: number, time: number, out: SlotPose, raise = 0): SlotPose {
   const fx = Math.sin(yaw);
   const fz = Math.cos(yaw);
   const breath = Math.sin(time * 1.55 + slot * 0.7);
-  const angle = slotAngle(slot, blades.length) * (1 + 0.02 * breath) * (1 - FOLDED * fold);
+  const angle = slotAngle(slot, count) * (1 + 0.02 * breath) * (1 - FOLDED * fold);
   const aside = Math.sin(angle);
   const up = Math.cos(angle);
   const radius = GRIP_RADIUS + 0.02 * breath + raise;
   // The ronin's left is (fz, -fx).
-  out.x = player.x - fx * BEHIND + fz * aside * radius;
+  out.x = x - fx * BEHIND + fz * aside * radius;
   out.y = HEIGHT + 0.035 * Math.sin(time * 1.9) + up * radius;
-  out.z = player.z - fz * BEHIND - fx * aside * radius;
+  out.z = z - fz * BEHIND - fx * aside * radius;
   const lean = LEAN + 0.35 * fold;
   const flat = Math.cos(lean);
   const back = Math.sin(lean);
@@ -58,6 +64,18 @@ export function slotPose(w: World, slot: number, out: SlotPose, raise = 0): Slot
   out.dy = up * flat;
   out.dz = -fx * aside * flat - fz * back;
   return out;
+}
+
+const bearer: Bearer = { x: 0, z: 0, yaw: 0, fold: 0 };
+
+/** Where a place in the ronin's fan is right now. */
+export function slotPose(w: World, slot: number, out: SlotPose, raise = 0): SlotPose {
+  const { player, blades, time } = w.state;
+  bearer.x = player.x;
+  bearer.z = player.z;
+  bearer.yaw = w.fan.yaw;
+  bearer.fold = w.fan.fold;
+  return fanPose(bearer, slot, blades.length, time, out, raise);
 }
 
 export function updateFan(w: World): void {

@@ -42,7 +42,9 @@ Views interpolate positions between `px/py/pz` and `x/y/z` by `frame.alpha`, so 
 
 ## Waves
 
-One number, `wave.number`, counts without end. `zoneOf`, `stepOf`, `isBossWave`, `foeHealth` and `foeDamage` in `src/game/config.ts` derive everything else from it.
+One number, `wave.number`, counts without end. `zoneOf`, `stepOf`, `isBossWave`, `rivalHolds`, `foeHealth` and `foeDamage` in `src/game/config.ts` derive everything else from it.
+
+Two bosses take turns: `enemies/warden.ts` and `enemies/rival.ts`. `enemies/boss.ts` holds what they share: the name over the pond, attacks that do not repeat, a balance that breaks, the second phase. The rival wears the ronin's body (`actors/roninMotion.ts` and `outfit.ts` move and dress them both), tinted like ink, with a fan of its own from `enemies/fangs.ts`.
 
 ## Leaderboard
 
@@ -73,7 +75,7 @@ A result can still be made up by someone patient. [endless-plan.md](endless-plan
 
 Nothing is downloaded. `sounds.ts` builds each sound from the blocks in `dsp.ts` while the loading screen is up.
 
-- `cues.ts` says which sound answers which event. `music.ts` writes the score step by step: a scale and phrases for each season, drums in a fight, a bass figure for the warden. Both are plain functions without audio, so the tests cover them.
+- `cues.ts` says which sound answers which event. `music.ts` writes the score step by step: a scale and phrases for each season, drums in a fight, a bass figure for a boss. Both are plain functions without audio, so the tests cover them.
 - Everything pitched is tuned to D, and souls climb the scale of the season, so effects and music never clash.
 - `Soundscape` owns the audio context. Browsers allow one only after a touch or a key, so it is created then. It stops while the page is hidden or the sound is off.
 - Heavy attacks swell while they wind up (`enemyWindup`): they can be heard coming from off screen.

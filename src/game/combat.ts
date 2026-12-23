@@ -1,7 +1,7 @@
 /** Blows against enemies: damage, knockback and whether they are thrown off balance. */
-import { AEGIS, BLADES, GIFTS, TIER_DAMAGE } from './config';
+import { AEGIS, BLADES, GIFTS, isBoss, TIER_DAMAGE } from './config';
+import { shakePoise } from './enemies/boss';
 import { CLIPS, defeat, interrupt, isAloft, isHittable } from './enemies/common';
-import { shakePoise } from './enemies/warden';
 import { length } from './math';
 import { powerOf } from './progression';
 import type { DamageSource } from './types';
@@ -15,7 +15,7 @@ interface Blow {
   /** Knockback speed for something as light as a husk. */
   push: number;
   stagger: number;
-  /** How hard it shakes the warden's balance; his poise breaks at 100. */
+  /** How hard it shakes the balance of a boss, whose poise breaks at 100. */
   poise: number;
   crit: boolean;
   source: DamageSource;
@@ -27,14 +27,14 @@ const HEAVY_STAGGER = 0.4;
 const BIG_HIT = 0.3;
 /** Blows do this much more to whoever is wide open. */
 const OPEN_BONUS = 1.35;
-const WEIGHT = { husk: 1, wisp: 0.9, kasa: 1.2, brute: 4, warden: Infinity } as const;
+const WEIGHT = { husk: 1, wisp: 0.9, kasa: 1.2, brute: 4, warden: Infinity, rival: 9 } as const;
 
 /** What a flying blade does to whatever it strikes. */
 export const damageOf = (w: World, blade: Blade) =>
   BLADES[blade.archetype].damage * TIER_DAMAGE[blade.tier] * powerOf(w) * (1 + GIFTS.swords.damage * w.state.blessings.swords);
 
-/** A staggered warden, and an umbrella that reels after its rush. */
-const isOpen = ({ kind, anim }: Enemy) => (kind === 'warden' && anim === 'stagger') || (kind === 'kasa' && anim === 'recover');
+/** A staggered boss, an umbrella that reels after its rush, and the rival whenever an attack is behind it. */
+const isOpen = ({ kind, anim }: Enemy) => (anim === 'stagger' && (kind === 'warden' || kind === 'rival')) || (anim === 'recover' && (kind === 'kasa' || kind === 'rival'));
 
 /** Lands a blow. Returns false if the enemy cannot be touched right now. */
 export function strikeEnemy(w: World, enemy: Enemy, blow: Blow): boolean {
@@ -70,7 +70,7 @@ export function strikeEnemy(w: World, enemy: Enemy, blow: Blow): boolean {
 }
 
 function unbalance(w: World, enemy: Enemy, blow: Blow, damage: number): void {
-  if (enemy.kind === 'warden') {
+  if (isBoss(enemy)) {
     shakePoise(w, enemy, blow.poise);
     return;
   }

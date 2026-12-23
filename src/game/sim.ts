@@ -82,6 +82,7 @@ function beginStep(w: World): void {
     enemy.pz = enemy.z;
     enemy.animTime += TICK;
   }
+  for (const fang of state.rival?.blades ?? []) rememberPose(fang);
   for (const bolt of state.projectiles) {
     bolt.px = bolt.x;
     bolt.py = bolt.y;
@@ -148,6 +149,7 @@ function clearField(w: World): void {
   state.crescents.length = 0;
   state.cores.length = 0;
   state.boss = null;
+  state.rival = null;
   state.offer = null;
   state.lockId = 0;
   state.volley.phase = 'ready';

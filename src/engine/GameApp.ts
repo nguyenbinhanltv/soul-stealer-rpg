@@ -453,6 +453,13 @@ export class GameApp implements GameCommands {
       case 'artStrike':
         rig.shake(0.36);
         break;
+      case 'rivalCut':
+        rig.shake(event.shadow ? 0.16 : 0.34);
+        rig.kick(Math.sin(event.facing), Math.cos(event.facing), event.shadow ? 0.06 : 0.16);
+        break;
+      case 'fangRecall':
+        rig.shake(0.24);
+        break;
       case 'playerHit':
         rig.shake(0.5);
         rig.kick(event.dirX, event.dirZ, 0.3);
@@ -479,7 +486,8 @@ export class GameApp implements GameCommands {
         break;
       case 'bossPhase':
         rig.shake(0.7);
-        this.announce('phase', 'The lantern burns red', 'Its strikes come faster');
+        if (this.sim.state.rival) this.announce('phase', 'It remembers everything', 'Its shadows strike with it');
+        else this.announce('phase', 'The lantern burns red', 'Its strikes come faster');
         break;
       case 'bossDefeated':
         rig.shake(1);

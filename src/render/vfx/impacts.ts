@@ -1,6 +1,6 @@
 /** What happens where something is struck: sparks and ink, crossed flashes, cracked ground, and the end of an enemy. */
 import { Color } from 'three';
-import { BLADES, ENEMIES, TIER_SCALE } from '../../game/config';
+import { BLADES, ENEMIES, isBoss, TIER_SCALE } from '../../game/config';
 import type { GameEvent, SimState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { TIER_COLORS, TIER_GLOW } from '../palette';
@@ -115,7 +115,7 @@ export function createImpacts(kit: Kit): SceneSystem {
   };
 
   const kill = (e: Event<'kill'>) => {
-    if (e.kind === 'warden') return;
+    if (isBoss(e)) return;
     const size = Math.sqrt(ENEMIES[e.kind].radius / ENEMIES.husk.radius) * (e.trait ? 1.25 : 1);
     sparks.burst(DUST, 4, e.x, e.y * 0.6, e.z, 0, 0.2, 0, DUST_COLOR, size);
     sparks.burst(WISPS, 6, e.x, e.y, e.z, 0, 0.4, 0, COLORS.soul, size);

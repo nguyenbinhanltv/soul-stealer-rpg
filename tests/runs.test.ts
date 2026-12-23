@@ -40,7 +40,7 @@ describe('a sensible player', () => {
     expect(Math.max(...wavesOf(reports))).toBeLessThan(60);
   });
 
-  it('sees three wardens or four, in ten to sixteen minutes', () => {
+  it('sees three bosses or four, in ten to sixteen minutes', () => {
     expect(median(wavesOf(reports))).toBeGreaterThanOrEqual(16);
     expect(median(wavesOf(reports))).toBeLessThanOrEqual(24);
     const minutes = median(reports.map((report) => report.seconds)) / 60;

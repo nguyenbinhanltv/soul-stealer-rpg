@@ -270,7 +270,7 @@ function steer(w: World, player: Player, input: PlayerInput): void {
   player.vz += dz * part;
 }
 
-/** Brutes and the warden do not budge: he slides round them. */
+/** Brutes and bosses do not budge: he slides round them. */
 function giveWay(w: World): void {
   const { player, enemies } = w.state;
   for (const enemy of enemies) {

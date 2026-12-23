@@ -1,5 +1,6 @@
 /** Everything the simulation modules share: the public state, plus bookkeeping the views never need. */
 import { PLAYER, rankFrom, SOUL, VOLLEY } from './config';
+import type { RivalMind } from './enemies/rival';
 import type { WardenMind } from './enemies/warden';
 import { Rng } from './rng';
 import type {
@@ -14,6 +15,7 @@ import type {
   OrbState,
   PlayerState,
   ProjectileState,
+  RivalState,
   ShockwaveState,
   SimState,
   StillState,
@@ -111,7 +113,7 @@ export interface Enemy extends EnemyState {
   settled: boolean;
   /** Called up by the warden: it falls with him and does not count towards the wave. */
   summoned: boolean;
-  mind: WardenMind | null;
+  mind: WardenMind | RivalMind | null;
 }
 
 export interface Orb extends OrbState {
@@ -147,6 +149,18 @@ export interface Core extends CoreState {
   damage: number;
 }
 
+/** A blade of the rival, and the strip painted for it. */
+export interface Fang extends Blade {
+  strip: TelegraphState | null;
+}
+
+export interface Rival extends RivalState {
+  blades: Fang[];
+  /** Its fan turns and folds as one, like the ronin's. */
+  yaw: number;
+  fold: number;
+}
+
 export interface State extends SimState {
   player: Player;
   blades: Blade[];
@@ -156,6 +170,7 @@ export interface State extends SimState {
   shockwaves: Shockwave[];
   crescents: Crescent[];
   cores: Core[];
+  rival: Rival | null;
 }
 
 export interface Recruit {
@@ -207,7 +222,7 @@ export interface World {
     groups: Recruit[][];
     queue: PendingSpawn[];
     groupTimer: number;
-    /** What has happened since the warden fell, and where he did. */
+    /** What has happened since the boss fell, and where it did. */
     triumph: 'fallen' | 'announced' | 'passed';
     grave: { x: number; z: number };
   };
@@ -282,6 +297,7 @@ export function createWorld(): World {
       blessings: createBlessings(),
       rank: { index: 0, points: 0, floor: 0, next: rankFrom(1), tempered: 0 },
       boss: null,
+      rival: null,
       stats: { time: 0, kills: 0, bossKills: 0, merges: 0, damageDealt: 0, damageTaken: 0 },
     },
     rng: new Rng(1),

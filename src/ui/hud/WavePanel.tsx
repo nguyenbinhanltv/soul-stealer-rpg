@@ -1,15 +1,15 @@
 /** The number of the wave, the way to the next boss, and what is left to do. */
-import { BIOME_NAMES, stepOf, WAVES_PER_ZONE } from '../../game/config';
+import { BIOME_NAMES, rivalHolds, stepOf, WAVES_PER_ZONE } from '../../game/config';
 import type { WavePhase } from '../../game/types';
 import { useHud } from '../store';
 
-function goal(phase: WavePhase, remaining: number, offered: boolean): string {
+function goal(wave: number, phase: WavePhase, remaining: number, offered: boolean): string {
   if (offered) return 'Choose a blessing';
   switch (phase) {
     case 'intermission':
       return 'Next wave is near';
     case 'boss':
-      return 'Defeat the warden';
+      return rivalHolds(wave) ? 'Defeat your reflection' : 'Defeat the warden';
     case 'cleared':
       return 'Conquered';
     case 'fighting':
@@ -36,7 +36,7 @@ export function WavePanel() {
       </ol>
       <p className="wave__detail">
         <span className="wave__season display-italic">{season}</span>
-        <span>{goal(phase, remaining, offered)}</span>
+        <span>{goal(wave, phase, remaining, offered)}</span>
       </p>
     </section>
   );

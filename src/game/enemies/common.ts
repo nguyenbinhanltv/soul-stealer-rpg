@@ -16,11 +16,12 @@ export const CLIPS: Record<EnemyKind, { spawn: number; hurt: number; death: numb
   kasa: { spawn: 0.9, hurt: 0.25, death: 0.7 },
   brute: { spawn: 1.1, hurt: 0.3, death: 1 },
   warden: { spawn: 2, hurt: 0.3, death: 2.4 },
+  rival: { spawn: 2, hurt: 0.3, death: 2.4 },
 };
 
 /** Feet higher than this are out of reach of every blade. */
 const OUT_OF_REACH = 1.6;
-/** Most melee attackers winding up at once. The warden always has a place of his own. */
+/** Most melee attackers winding up at once. A boss always has a place of its own. */
 const MAX_WINDUPS = 3;
 const STEADY_AFTER_HURT = 1;
 const STEADY_AFTER_STAGGER = 1.3;
@@ -37,11 +38,18 @@ export const isAlive = (enemy: Enemy) => enemy.anim !== 'death';
 export function isHittable(enemy: Enemy): boolean {
   if (enemy.anim === 'death' || enemy.anim === 'slip') return false;
   if (enemy.anim === 'spawn') return enemy.animTime >= enemy.animDuration / 2;
-  return enemy.y < OUT_OF_REACH && !(enemy.attack === 'roar' && enemy.anim === 'attack');
+  return enemy.y < OUT_OF_REACH && !(enemy.attack === 'roar' && enemy.anim === 'attack') && !isAway(enemy);
 }
 
+/** The rival while it dashes, or while only its shadows are about. */
+/** Gone altogether, while its shadows strike. */
+export const isVanished = ({ kind, anim, attack }: Enemy) => kind === 'rival' && anim === 'attack' && attack === 'art';
+const isAway = (enemy: Enemy) => isVanished(enemy) || (enemy.kind === 'rival' && enemy.anim === 'attack' && enemy.attack === 'evade');
+
+const OWN_PATH: ReadonlySet<AttackId | null> = new Set(['leap', 'rush', 'iai']);
+
 /** Mid-leap, mid-rush, or nothing but smoke: nobody shoulders it aside, and its path is its own. */
-export const isAloft = (enemy: Enemy) => enemy.anim === 'slip' || (enemy.anim === 'attack' && (enemy.attack === 'leap' || enemy.attack === 'rush'));
+export const isAloft = (enemy: Enemy) => enemy.anim === 'slip' || (enemy.anim === 'attack' && OWN_PATH.has(enemy.attack)) || isAway(enemy);
 
 export const animDone = (enemy: Enemy) => enemy.animDuration > 0 && enemy.animTime >= enemy.animDuration - EPSILON;
 
@@ -158,7 +166,7 @@ export function showGait(enemy: Enemy): void {
 
 // --- Attacking --------------------------------------------------------------------
 
-const MELEE: ReadonlySet<AttackId | null> = new Set(['claw', 'slam', 'cleave', 'leap']);
+const MELEE: ReadonlySet<AttackId | null> = new Set(['claw', 'slam', 'cleave', 'leap', 'cut']);
 
 /** Keeps crowds readable: only a few melee attackers may wind up at the same time. */
 export function mayWindUp(w: World, enemy: Enemy): boolean {
@@ -199,9 +207,9 @@ export function finishAttack(enemy: Enemy, rest: number): void {
   setAnim(enemy, 'idle');
 }
 
-export function hurtPlayer(w: World, enemy: Enemy): void {
+export function hurtPlayer(w: World, enemy: Enemy, share = 1): void {
   const { player } = w.state;
-  strikePlayer(w, enemy.damage, player.x - enemy.x, player.z - enemy.z);
+  strikePlayer(w, enemy.damage * share, player.x - enemy.x, player.z - enemy.z);
 }
 
 // --- Being hit ----------------------------------------------------------------------
@@ -223,7 +231,7 @@ export function defeat(w: World, enemy: Enemy): void {
   const { stats } = w.state;
   const y = enemy.y + enemy.height * 0.5;
   stats.kills++;
-  if (enemy.kind === 'warden') stats.bossKills++;
+  if (enemy.mind) stats.bossKills++;
   emit(w, { type: 'kill', enemyId: enemy.id, kind: enemy.kind, x: enemy.x, y, z: enemy.z, trait: enemy.trait });
   releaseSouls(w, enemy.x, y, enemy.z, enemy.souls);
   addPoints(w, enemy.points);

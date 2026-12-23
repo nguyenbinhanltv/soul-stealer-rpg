@@ -13,6 +13,7 @@ import { createLotuses } from './lotuses';
 import { createMotions } from './motions';
 import { createNumbers } from './numbers';
 import { createPassage } from './passage';
+import { createRivalry } from './rivalry';
 import { createRushes } from './rushes';
 import { createShockwaves } from './shockwaves';
 import { createSlashes } from './slashes';
@@ -38,6 +39,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createMotions(kit),
     createTraits(kit),
     createRushes(kit),
+    createRivalry(kit),
     createLotuses(kit),
     createLightning(kit),
     createPassage(kit),

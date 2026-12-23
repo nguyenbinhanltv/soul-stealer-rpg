@@ -1,6 +1,6 @@
 /** The traits of the elites; see EliteTrait. Whatever else they do, they do like others of their kind. */
 import { freeSpot } from '../arena';
-import { AEGIS, SHADE } from '../config';
+import { AEGIS, isBoss, SHADE } from '../config';
 import { leaveCore } from '../cores';
 import { countDown, length } from '../math';
 import { emit, type Enemy, type World } from '../world';
@@ -18,8 +18,8 @@ const BREATH = 0.3;
 
 const guards = (enemy: Enemy) => enemy.trait === 'aegis' && isAlive(enemy) && enemy.anim !== 'spawn';
 
-/** Elites and the warden look after themselves. */
-const needsWard = (enemy: Enemy) => enemy.trait === null && enemy.kind !== 'warden' && isAlive(enemy);
+/** Elites and bosses look after themselves. */
+const needsWard = (enemy: Enemy) => enemy.trait === null && !isBoss(enemy) && isAlive(enemy);
 
 function guardianOf(w: World, enemy: Enemy): number {
   let best = 0;

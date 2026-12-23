@@ -3,7 +3,7 @@
  * threats late, misses some of them, keeps moving, and uses its blades. The
  * tests use it to check the rules on thousands of ticks and to judge balance.
  */
-import { ARENA, CRESCENT, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, OFFER, PLAYER, SLASH, STILL, TICK } from '../src/game/config';
+import { ARENA, CRESCENT, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, OFFER, PLAYER, RIVAL, SLASH, STILL, TICK } from '../src/game/config';
 import { Rng } from '../src/game/rng';
 import { createSim } from '../src/game/sim';
 import type { BiomeId, EnemyState, GameEvent, PlayerInput, Sim, SimState, TelegraphState } from '../src/game/types';
@@ -226,13 +226,13 @@ export class Bot {
     if (exit > PLAYER.speed * 0.8 * (duration - time) || duration - time < 0.15) this.input.dash = true;
   }
 
-  /** Fervor is precious: it takes a small crowd, or the warden within reach. */
-  private worthAWheel({ player, enemies }: SimState): boolean {
+  /** Fervor is precious: it takes a small crowd, or a boss within reach. */
+  private worthAWheel({ player, enemies, boss }: SimState): boolean {
     let near = 0;
     for (const enemy of enemies) {
       if (!isUp(enemy)) continue;
       const distance = Math.hypot(enemy.x - player.x, enemy.z - player.z) - enemy.radius;
-      if (enemy.kind === 'warden' && distance < 3) return true;
+      if (enemy.id === boss?.enemyId && distance < 3) return true;
       if (distance < 5) near++;
     }
     return near >= 3;
@@ -258,7 +258,7 @@ export class Bot {
 // --- Rules that hold on every tick ------------------------------------------------
 
 const LIMITS = { enemies: 30, orbs: 140, projectiles: 140, telegraphs: 24, shockwaves: 24, crescents: 9, cores: 8 };
-const MELEE = new Set(['claw', 'slam', 'cleave', 'leap']);
+const MELEE = new Set(['claw', 'slam', 'cleave', 'leap', 'cut', 'iai']);
 
 /** Adds up every number in a list of objects: the sum is finite only if all of them are. */
 function total(items: readonly object[]): number {
@@ -272,7 +272,7 @@ function total(items: readonly object[]): number {
 function totalOf(state: SimState): number {
   const { player, soul, volley, wheel, wave, stats, rank, blades, enemies, orbs, projectiles, telegraphs, shockwaves, crescents, cores } = state;
   const single = total([player, soul, volley, wheel, wave, stats, rank]);
-  return single + total(blades) + total(enemies) + total(orbs) + total(projectiles) + total(telegraphs) + total(shockwaves) + total(crescents) + total(cores);
+  return single + total(blades) + total(enemies) + total(orbs) + total(projectiles) + total(telegraphs) + total(shockwaves) + total(crescents) + total(cores) + total(state.rival?.blades ?? []);
 }
 
 /** Whether a point is within a distance of the centre. False for anything that is not a number. */
@@ -317,6 +317,15 @@ export function findViolation(state: SimState): string | null {
     if (slot !== i) return `blade ${i} is in slot ${slot}`;
     if (!between(dx * dx + dy * dy + dz * dz, 1 - 1e-6, 1 + 1e-6)) return 'a blade direction is not unit length';
     if (!within(x, z, ARENA.radius + 4) || !between(y, 0.05, 6)) return `a blade in ${phase} is at ${x}, ${y}, ${z}`;
+  }
+  if (state.rival) {
+    const { enemyId, blades: fangs } = state.rival;
+    if (!state.enemies.some(({ id, kind }) => id === enemyId && kind === 'rival')) return 'the blades of the rival have outlived it';
+    if (!between(fangs.length, 0, RIVAL.blades[1])) return `the rival has ${fangs.length} blades`;
+    for (const { x, y, z, dx, dy, dz, phase } of fangs) {
+      if (!between(dx * dx + dy * dy + dz * dz, 1 - 1e-6, 1 + 1e-6)) return 'the direction of a fang is not unit length';
+      if (!within(x, z, ARENA.radius + 4) || !between(y, 0.05, 6)) return `a fang in ${phase} is at ${x}, ${y}, ${z}`;
+    }
   }
   return findCrowdViolation(state);
 }

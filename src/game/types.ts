@@ -13,7 +13,7 @@
 export type BiomeId = 'spring' | 'autumn' | 'winter';
 export type BladeArchetype = 'slash' | 'pierce' | 'crush';
 export type BladeTier = 1 | 2 | 3 | 4 | 5;
-export type EnemyKind = 'husk' | 'wisp' | 'kasa' | 'brute' | 'warden';
+export type EnemyKind = 'husk' | 'wisp' | 'kasa' | 'brute' | 'warden' | 'rival';
 
 /** One tick of player intent. Move axes are world-space and at most length 1. */
 export interface PlayerInput {
@@ -138,8 +138,31 @@ export type EnemyAnim =
   | 'slip'
   | 'death';
 
-/** Which attack a windup/attack/recover belongs to. */
-export type AttackId = 'claw' | 'bolt' | 'rush' | 'slam' | 'cleave' | 'leap' | 'barrage' | 'summon' | 'art' | 'roar';
+/**
+ * Which attack a windup/attack/recover belongs to. The rival has the ronin's own:
+ *
+ * cut    one of the three slashes, see RivalState.combo
+ * iai    drawn and through in one step, along a strip
+ * swarm  its blades leave the fan one after another
+ * reap   and come home all at once
+ * evade  the dash
+ */
+export type AttackId =
+  | 'claw'
+  | 'bolt'
+  | 'rush'
+  | 'slam'
+  | 'cleave'
+  | 'leap'
+  | 'barrage'
+  | 'summon'
+  | 'art'
+  | 'roar'
+  | 'cut'
+  | 'iai'
+  | 'swarm'
+  | 'reap'
+  | 'evade';
 
 export interface EnemyState {
   id: number;
@@ -249,6 +272,15 @@ export interface BossState {
   hp: number;
   maxHp: number;
   phase: 1 | 2;
+}
+
+/** What only the ronin's own reflection has. */
+export interface RivalState {
+  enemyId: number;
+  /** Which of the three slashes its latest cut is. */
+  combo: 0 | 1 | 2;
+  /** A fan like the ronin's, with the best of his blades in it. They live on the clock of the enemies. */
+  blades: BladeState[];
 }
 
 export type WavePhase = 'intermission' | 'fighting' | 'boss' | 'cleared';
@@ -413,6 +445,8 @@ export interface SimState {
   blessings: Record<BlessingId, number>;
   rank: RankState;
   boss: BossState | null;
+  /** Set while the boss is the ronin's reflection. */
+  rival: RivalState | null;
   stats: RunStats;
 }
 
@@ -464,6 +498,12 @@ export type GameEvent =
   | { type: 'enemyAttack'; enemyId: number; attack: AttackId; x: number; z: number }
   /** An umbrella has run into a stone lantern, there, along this unit vector. */
   | { type: 'crash'; enemyId: number; x: number; z: number; dirX: number; dirZ: number }
+  /** The rival, or one of its shadows, goes through everything on a strip in one step. */
+  | { type: 'rivalCut'; x: number; z: number; facing: number; length: number; shadow: boolean }
+  /** One of its blades leaves the fan, strikes the ground, or all of them set out for home. */
+  | { type: 'fangLaunch'; x: number; z: number }
+  | { type: 'fangLand'; x: number; z: number }
+  | { type: 'fangRecall'; count: number; x: number; z: number }
   | { type: 'shoot'; x: number; y: number; z: number; kind: ProjectileState['kind'] }
   | { type: 'projectileEnd'; x: number; y: number; z: number; kind: ProjectileState['kind'] }
   | { type: 'groundImpact'; x: number; z: number; radius: number; hostile: boolean }
@@ -475,7 +515,7 @@ export type GameEvent =
   | { type: 'bossSpawn'; enemyId: number; name: string; epithet: string }
   | { type: 'bossPhase'; phase: 2 }
   | { type: 'bossDefeated'; x: number; z: number }
-  /** The warden of this wave is gone, and with him his season. */
+  /** The boss of this wave is gone, and with it its season. */
   | { type: 'zoneClear'; number: number; nextBiome: BiomeId }
   | { type: 'rankUp'; index: number }
   | { type: 'offer'; lotuses: readonly Omit<LotusState, 'held'>[] }

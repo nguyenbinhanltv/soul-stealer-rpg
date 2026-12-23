@@ -1,5 +1,6 @@
-/** Slim health bars over elites, and over others that were struck a moment ago. The boss has his own in the interface. */
+/** Slim health bars over elites, and over others that were struck a moment ago. A boss has one in the interface. */
 import { Color, PlaneGeometry } from 'three';
+import { isBoss } from '../../game/config';
 import type { SceneSystem } from '../contracts';
 import { TRAIT_COLORS } from '../palette';
 import { LiveBatch } from './batch';
@@ -103,7 +104,7 @@ export function createBars(kit: Kit): SceneSystem {
       const { data } = batch;
       for (const bar of bars) bar.seen = false;
       for (const enemy of sim.enemies) {
-        if (enemy.kind === 'warden') continue;
+        if (isBoss(enemy)) continue;
         const bar = barOf(enemy.id);
         if (!bar) continue;
         bar.seen = true;

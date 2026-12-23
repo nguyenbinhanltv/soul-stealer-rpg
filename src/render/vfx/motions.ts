@@ -1,6 +1,6 @@
 /** Bodies moving through water and air: enemies rising, the ronin's dash, a close dodge, still water, a wound. */
 import { Color } from 'three';
-import { ELITE, ENEMIES, PLAYER } from '../../game/config';
+import { ELITE, ENEMIES, isBoss, PLAYER } from '../../game/config';
 import type { GameEvent, SimState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { BLESSING_COLORS } from '../palette';
@@ -47,7 +47,7 @@ export function createMotions(kit: Kit): SceneSystem {
   const rise = (e: Event<'enemySpawn'>) => {
     const { radius, height } = ENEMIES[e.kind];
     const size = e.trait ? ELITE.size : 1;
-    const boss = e.kind === 'warden';
+    const boss = isBoss(e);
     const r = radius * size;
     for (const delay of SURFACE) crown(e.x, e.z, r * (delay ? 0.8 : 1.15), height * (delay ? 0.55 : 0.4), boss ? 0.95 : 0.6, delay, 0.75);
     sparks.burst(DROPS, 8 + 14 * r, e.x, 0, e.z, 0, 0.3, 0, COLORS.slash, 0.75 + r * 0.45, 0, 0.22);

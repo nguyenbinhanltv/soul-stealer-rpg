@@ -35,7 +35,7 @@ const LEAP_REACH = 38;
 const LEAP_HURRY = 1.9;
 /** How much further back it stands while the blade wheel turns, so that all of it and its prey can be seen. */
 const WHEEL_ROOM = 0.12;
-/** The same while the warden draws on the pond, whose figures reach far. */
+/** The same while a boss performs its art, which reaches far. */
 const ART_ROOM = 0.1;
 /** The same while three lotuses are open, and how far it leans towards them. */
 const OFFER_ROOM = 0.08;

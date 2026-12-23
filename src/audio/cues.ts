@@ -28,7 +28,7 @@ export function pitchOf(biome: BiomeId, step: number): number {
 }
 
 /** Heavy attacks are heard coming. The light ones are frequent and quick, and only seen. */
-const WARNINGS: Partial<Record<AttackId, SoundName>> = { rush: 'warn', slam: 'warn', cleave: 'warn', leap: 'warn', barrage: 'warn', summon: 'chimes', art: 'warn' };
+const WARNINGS: Partial<Record<AttackId, SoundName>> = { rush: 'warn', slam: 'warn', cleave: 'warn', leap: 'warn', barrage: 'warn', summon: 'chimes', art: 'warn', cut: 'warn', iai: 'warn', swarm: 'chimes', reap: 'recall' };
 /** Seconds the warning takes to swell. A quicker attack sounds higher and more urgent. */
 const SWELL = 0.55;
 
@@ -37,6 +37,8 @@ const STRIKES: Partial<Record<AttackId, Omit<Cue, 'x'>>> = {
   cleave: { sound: 'heavySlash', rate: 0.6, gain: 1.6 },
   leap: { sound: 'heavySlash', rate: 0.75, gain: 1.3 },
   roar: { sound: 'roar' },
+  cut: { sound: 'heavySlash', rate: 1.15, gain: 1.2 },
+  evade: { sound: 'dash', rate: 0.8 },
 };
 
 /** They come from all over the pond at once. */
@@ -115,6 +117,14 @@ export function cueFor(event: GameEvent): Cue | null {
       const strike = STRIKES[event.attack];
       return strike ? { ...strike, x: event.x } : null;
     }
+    case 'rivalCut':
+      return event.shadow ? { sound: 'heavySlash', rate: 1.35, gain: 1.1, x: event.x } : { sound: 'crescent', rate: 1.25, gain: 0.8, x: event.x };
+    case 'fangLaunch':
+      return { sound: 'launch', rate: 0.8, gain: 1.2, x: event.x };
+    case 'fangLand':
+      return { sound: 'catch', rate: 0.6, x: event.x };
+    case 'fangRecall':
+      return { sound: 'cleave', rate: 1.15, x: event.x };
     case 'crash':
       return { sound: 'boom', rate: 1.45, gain: 0.8, x: event.x };
     case 'shoot':

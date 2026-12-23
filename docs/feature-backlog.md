@@ -4,6 +4,16 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-23: Tâm Ma, the ronin's own reflection
+
+- A second boss. It holds waves 10, 20, 30 and so on, and the Lantern Warden keeps 5, 15, 25. It has the ronin's body, drawn like ink with embers in the seams, and carries copies of his three best blades on its back.
+- It fights as he does: slashes in twos and later threes, *iai* (one step along a painted strip, right through him), and its blades, which fly out one after another, stay in the ground around him, and come home all at once through his back.
+- Throw a volley while it is only waiting and it dashes clear. Throw it while it recovers and every blade lands. It stands open for about a second after everything it does.
+- At half its health it remembers all six blades and learns *Tam Ảnh Trảm*: it goes up in smoke, shadows cross the pond from all sides, and the last of the seven is no shadow. Meanwhile it can be neither hit nor locked on.
+- New: four Blender clips for the ronin (`prowl`, `iai_windup`, `iai`, `awaken`), ink afterimages, waiting shadows, trails and strips for its blades, a banner for its second phase, "Defeat your reflection" as the goal. The sounds are existing ones at other pitches.
+- What both bosses share now lives in `src/game/enemies/boss.ts`. Rules in `rival.ts` and `fangs.ts` next to it, light in `src/render/actors/rival.ts` and `src/render/vfx/rivalry.ts`, tests in `tests/rival.test.ts`, pictures from `pnpm verify:web --part rival`.
+- Over 280 bot runs the wave of death lies between 13 and 31. The median is still 20, and the worst single wave still takes 21 % of them: it is wave 20, where the reflection comes for the second time. A fight with it takes about half a minute.
+
 ### 2026-12-23: waves without end, and a leaderboard
 
 - One run is one count of waves, "Wave 17" instead of "zone 4, wave 2 of 5", until the ronin falls. Enemies grow with every wave instead of in a leap every fifth. The seasons, the warden in every fifth wave and the lotuses keep their rhythm.

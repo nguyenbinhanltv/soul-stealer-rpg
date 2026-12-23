@@ -55,7 +55,7 @@ export const SEASONS: Record<BiomeId, Season> = {
   },
 };
 
-/** A low figure that keeps returning while the warden stands. */
+/** A low figure that keeps returning while a boss stands. */
 export const BOSS_BASS: Phrase = [0, _, 0, 0, _, 0, 3, _, 0, _, 0, 0, _, 1, 0, _];
 const BOSS_PACE = 0.23;
 

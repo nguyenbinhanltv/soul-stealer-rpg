@@ -410,8 +410,8 @@
     },
     "ronin": {
       "file": "ronin.glb",
-      "bytes": 1012904,
-      "sha256": "961164cb6f6172e33c326f999cb0cdda2330379dac9f23e584acd035fd3c9c2a",
+      "bytes": 1185548,
+      "sha256": "af2d68872e666ca7517aec2acdcb3a22e63e0e29e18bc3beb953be0eb45ca779",
       "triangles": 23868,
       "vertices": 13237,
       "drawCalls": 7,
@@ -476,11 +476,15 @@
         "upper_arm_R"
       ],
       "clips": {
+        "awaken": 1.6,
         "cast": 0.45,
         "dash": 0.233,
         "death": 1.4,
         "hurt": 0.3,
+        "iai": 1.2,
+        "iai_windup": 0.7,
         "idle": 2.4,
+        "prowl": 0.567,
         "recall": 0.45,
         "run": 0.633,
         "slash_1": 0.4,

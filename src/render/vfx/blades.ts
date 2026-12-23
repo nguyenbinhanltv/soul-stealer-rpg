@@ -1,8 +1,8 @@
-/** Where every flying blade is this frame, for the trails and flourishes that belong to it. */
+/** Where every blade of one fan is this frame, for the trails and flourishes that belong to it. */
 import { Vector3 } from 'three';
-import { MAX_BLADES, TIER_SCALE } from '../../game/config';
-import type { BladeArchetype, BladePhase, BladeState, BladeTier, SimState } from '../../game/types';
-import type { AssetLibrary, FrameInfo } from '../contracts';
+import { TIER_SCALE } from '../../game/config';
+import type { BladeArchetype, BladePhase, BladeState, BladeTier } from '../../game/types';
+import type { AssetLibrary } from '../contracts';
 
 const ARCHETYPES: readonly BladeArchetype[] = ['slash', 'pierce', 'crush'];
 /** Which of the three models a tier wears, as in actors/bladeView.ts. */
@@ -32,7 +32,8 @@ export class BladePoses {
   readonly list: readonly BladePose[];
   private readonly edges = {} as Record<BladeArchetype, readonly Edge[]>;
 
-  constructor(assets: AssetLibrary) {
+  /** `most` is how many blades the fan can hold. */
+  constructor(assets: AssetLibrary, most: number) {
     for (const archetype of ARCHETYPES) {
       this.edges[archetype] = [1, 2, 3].map((form) => {
         const { base, tip } = assets.node('blades', `blade_${archetype}_${form}`).userData as Edge;
@@ -40,7 +41,7 @@ export class BladePoses {
       });
     }
     // One spare: during a merge the consumed blade and its replacement overlap for a moment.
-    this.list = Array.from({ length: MAX_BLADES + 2 }, () => ({
+    this.list = Array.from({ length: most + 2 }, () => ({
       id: 0, archetype: 'slash' as const, tier: 1 as const, phase: 'orbit' as const,
       grip: new Vector3(), direction: new Vector3(0, 1, 0), base: new Vector3(), tip: new Vector3(), middle: new Vector3(), present: false,
     }));
@@ -52,20 +53,20 @@ export class BladePoses {
     return undefined;
   }
 
-  update(frame: FrameInfo, sim: Readonly<SimState>): void {
+  update(blades: readonly BladeState[], alpha: number): void {
     for (const pose of this.list) pose.present = false;
-    for (const blade of sim.blades) {
-      const pose = this.find(blade.id) ?? this.free(sim);
-      if (pose) this.follow(pose, blade, frame.alpha);
+    for (const blade of blades) {
+      const pose = this.find(blade.id) ?? this.free(blades);
+      if (pose) this.follow(pose, blade, alpha);
     }
   }
 
   /** A slot whose blade no longer exists. */
-  private free(sim: Readonly<SimState>): BladePose | undefined {
+  private free(blades: readonly BladeState[]): BladePose | undefined {
     for (const pose of this.list) {
       if (pose.present) continue;
       let used = false;
-      for (const blade of sim.blades) used ||= blade.id === pose.id;
+      for (const blade of blades) used ||= blade.id === pose.id;
       if (!used) return pose;
     }
     return undefined;

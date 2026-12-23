@@ -3,6 +3,7 @@ import { Color } from 'three';
 import { ARENA } from '../../game/config';
 import type { BiomeId, GameEvent, SimState, TelegraphState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
+import { longCut } from './cuts';
 import { groundAt } from './ground';
 import { Growths } from './growths';
 import type { Kit } from './kit';
@@ -36,7 +37,7 @@ const ROW = 1.35;
 const ICE_SPEED = 85;
 
 export function createArts(kit: Kit): SceneSystem {
-  const { ctx, clock, uniforms, walls, marks, glints, sparks, shards, debris } = kit;
+  const { ctx, clock, uniforms, walls, marks, sparks, shards, debris } = kit;
   const { env } = ctx;
   const crystals = new Growths(ctx, uniforms, 'crystal', 380);
   const petals = new Growths(ctx, uniforms, 'petal', 180);
@@ -99,31 +100,8 @@ export function createArts(kit: Kit): SceneSystem {
     debris.burst(5, x, z, radius * 0.7, 5);
   };
 
-  /** One cut from rim to rim: a line of light at the height of a neck, its scar on the ground, and the leaves it drags up. */
-  const slash = ({ x, z, facing, radius: length }: TelegraphState, order: number) => {
-    const born = clock.now + order * FLURRY;
-    const dx = Math.sin(facing);
-    const dz = Math.cos(facing);
-    const slope = rand(-0.5, 0.5);
-    const stroke = glints.add('cut', born, 0.34, x, 1.15 - slope, z, 0.24);
-    stroke.to.set(x + dx * length, 1.15 + slope, z + dz * length);
-    stroke.tint.copy(COLORS.hostile);
-    stroke.power = 1.5;
-    stroke.cover = 0.6;
-    stroke.pull = 0.6;
-    const scar = marks.add('wake', born, 0.75, x + (dx * length) / 2, z + (dz * length) / 2, 0.5);
-    scar.yaw = facing;
-    scar.length = length / 2;
-    scar.stroke = 0.12;
-    scar.tint.copy(COLORS.hostile);
-    scar.power = 1.1;
-    scar.cover = 0.5;
-    const delay = order * FLURRY;
-    for (let at = 1; at < length; at += 2.2) {
-      debris.burst(2, x + dx * at, z + dz * at, 0.7, 4.6, delay);
-      sparks.burst(ALONG, 2, x + dx * at, 0.7, z + dz * at, dx, 0.05, dz, COLORS.hostile, 0.9, delay);
-    }
-  };
+  /** One cut from rim to rim. */
+  const slash = ({ x, z, facing, radius: length }: TelegraphState, order: number) => longCut(kit, { x, z, facing, length, delay: order * FLURRY, weight: 1 });
 
   /** One arm of the crystal: rows of ice, higher and wider the further out they stand. */
   const freeze = ({ x, z, facing, radius, halfAngle }: TelegraphState) => {

@@ -1,4 +1,4 @@
-/** The wind that brings a new season: it bursts out where the warden fell and runs over the pond in a ring. */
+/** The wind that brings a new season: it bursts out where the boss fell and runs over the pond in a ring. */
 import { Color } from 'three';
 import type { GameEvent } from '../../game/types';
 import type { SceneSystem } from '../contracts';

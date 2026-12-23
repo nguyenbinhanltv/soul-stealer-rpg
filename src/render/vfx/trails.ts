@@ -27,7 +27,7 @@ const DRAW_IN = 0.08;
 const RUSH = { width: 0.62, height: 0.85, life: 0.24 };
 
 export function createTrails(kit: Kit): SceneSystem {
-  const { ctx, clock, ribbons, blades } = kit;
+  const { ctx, clock, ribbons, blades, fangs } = kit;
   const { anchors, camera } = ctx;
   const katana = new Trail(24);
   const katanaLook: TrailLook = { style: RIBBON.steel, tint: new Color(), strength: 0.8, life: KATANA_LIFE, facing: 0, opens: 0, steps: 5, seed: 0.37 };
@@ -36,8 +36,10 @@ export function createTrails(kit: Kit): SceneSystem {
   const rushLook: TrailLook = { style: RIBBON.rush, tint: COLORS.soul, strength: 1, life: RUSH.life, facing: RUSH.width, opens: 0, steps: 4, seed: 0.61 };
   const body = new Vector3();
   let lastDash = -1;
-  const flying = blades.list.map((pose, i) => ({
+  const flying = [...blades.list, ...fangs.list].map((pose, i) => ({
     pose,
+    /** The blades of his reflection burn in one colour, and go home to its hand. */
+    hostile: i >= blades.list.length,
     id: 0,
     wheeling: false,
     trail: new Trail(48),
@@ -75,7 +77,7 @@ export function createTrails(kit: Kit): SceneSystem {
       rush.draw(ribbons, now, eye, rushLook);
 
       for (const entry of flying) {
-        const { pose, trail, look } = entry;
+        const { hostile, pose, trail, look } = entry;
         if (entry.id !== pose.id) {
           entry.id = pose.id;
           trail.clear();
@@ -100,9 +102,9 @@ export function createTrails(kit: Kit): SceneSystem {
           look.life = hand.life;
           look.opens = hand.opens;
           look.facing = hand.width ? hand.width * TIER_SCALE[pose.tier] : pose.base.distanceTo(pose.tip) / 2;
-          look.tint.copy(TIER_COLORS[pose.tier]);
+          look.tint.copy(hostile ? COLORS.hostile : TIER_COLORS[pose.tier]);
           // Dims as the blade slips back into the fan, so six of them do not flood the ronin.
-          const home = pose.phase === 'recall' ? smooth(0.5, 2.6, pose.middle.distanceTo(anchors.back)) : 1;
+          const home = pose.phase === 'recall' && !hostile ? smooth(0.5, 2.6, pose.middle.distanceTo(anchors.back)) : 1;
           const falls = pose.archetype !== 'crush' || pose.phase === 'recall' || pose.middle.y < entry.height;
           entry.weight += ((falls ? 1 : 0.4) - entry.weight) * (1 - Math.exp(-14 * clock.dt));
           entry.height = pose.middle.y;

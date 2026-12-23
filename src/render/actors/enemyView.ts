@@ -7,6 +7,7 @@ import { SOUL_COLOR, TRAIT_COLORS } from '../palette';
 import { Body, Shape } from './body';
 import { withoutRestTracks } from './clips';
 import { drawnAge } from './clock';
+import { Flinch } from './flinch';
 import { Motion } from './motion';
 import { strideOf } from './stride';
 import { dampAngle } from './turns';
@@ -14,7 +15,10 @@ import type { Rims } from './weld';
 
 const RIMS: Rims = { default: 0.85, M_Stone: 0.7, M_Steel: 0.55, M_Glow: 0 };
 
-const WINDUPS: Record<AttackId, string> = {
+/** Everyone but the ronin's reflection, which has a body like his: see rival.ts. */
+export type CrowdKind = Exclude<EnemyKind, 'rival'>;
+
+const WINDUPS: Partial<Record<AttackId, string>> = {
   claw: 'claw_windup',
   bolt: 'bolt_windup',
   rush: 'rush_windup',
@@ -52,7 +56,7 @@ interface Character {
   burnsFrom: number;
 }
 
-const CHARACTERS: Record<EnemyKind, Character> = {
+const CHARACTERS: Record<CrowdKind, Character> = {
   husk: { glow: 2.4, alarm: 7, heat: 1.2, flash: 0.3, burnsFrom: 0.2 },
   wisp: { glow: 2.2, alarm: 6, heat: 1, flash: 0.3, burnsFrom: 0.15 },
   kasa: { glow: 1.9, alarm: 5, heat: 1.1, flash: 0.28, burnsFrom: 0.3 },
@@ -62,12 +66,9 @@ const CHARACTERS: Record<EnemyKind, Character> = {
 
 const TURN = 14;
 /** Brightness of the burning edge. */
-const EDGE = 3.2;
+export const EDGE = 3.2;
 /** White light on the silhouette of whoever is struck, which leaves the shape of the body readable. */
-const FLASH_RIM = 1.2;
-/** Seconds without a blow after which the next one is fresh, and the share of the flash left to those that come sooner. */
-const FLASH_REST = 0.3;
-const FLASH_AGAIN = 0.4;
+export const FLASH_RIM = 1.2;
 /** Heat that is always there on the silhouette of an elite. */
 const ELITE_AURA = 0.75;
 /** The same on whoever stands behind the shield of an aegis. */
@@ -84,7 +85,7 @@ export class Species {
 
   constructor(
     { assets }: RenderContext,
-    readonly kind: EnemyKind,
+    readonly kind: CrowdKind,
   ) {
     this.shape = new Shape(assets, kind, RIMS);
     const { model } = this.shape.bones();
@@ -119,10 +120,7 @@ export class EnemyView {
   private facing = 0;
   private alarm = 0;
   private ward = 0;
-  /** The flash the simulation reports, how long ago it last rose, and how much of it to show. */
-  private struck = 0;
-  private sinceStruck = 0;
-  private freshness = 0;
+  private readonly flinch = new Flinch();
 
   constructor(
     ctx: RenderContext,
@@ -143,8 +141,8 @@ export class EnemyView {
     this.age = ((enemy.id * 0.618) % 1) * 10;
     this.gait = (enemy.id * 0.382) % 1;
     this.facing = enemy.facing;
-    this.alarm = this.struck = this.ward = 0;
-    this.sinceStruck = FLASH_REST;
+    this.alarm = this.ward = 0;
+    this.flinch.reset();
     this.model.position.set(enemy.x, enemy.y, enemy.z);
     this.model.scale.setScalar(enemy.trait ? ELITE.size : 1);
   }
@@ -186,7 +184,7 @@ export class EnemyView {
     const { motion } = this;
     const { anim, attack } = enemy;
     let clip: string = anim;
-    if (anim === 'windup' && attack) clip = WINDUPS[attack];
+    if (anim === 'windup' && attack) clip = WINDUPS[attack] ?? clip;
     else if (anim === 'attack' && attack) clip = attack;
     if (enemy.encore && attack === 'cleave') clip = clip.replace('cleave', 'cleave_back');
     // Most have nothing to recover from; the warden shrugs off light hits and roars without warning.
@@ -226,13 +224,7 @@ export class EnemyView {
   /** Lights up under a blow. Comes after the glow, whose aura it adds to. */
   private flash(enemy: EnemyState, dt: number): void {
     const { fx } = this.body;
-    this.sinceStruck += dt;
-    if (enemy.flash > this.struck) {
-      this.freshness = this.sinceStruck < FLASH_REST ? FLASH_AGAIN : 1;
-      this.sinceStruck = 0;
-    }
-    this.struck = enemy.flash;
-    const strength = this.freshness * enemy.flash ** 2;
+    const strength = this.flinch.update(enemy.flash, dt);
     fx.flash.value = this.character.flash * strength;
     fx.aura.value.addScalar(FLASH_RIM * strength);
   }

@@ -1,4 +1,4 @@
-/** What a dash leaves behind: copies of the ronin in the exact pose he had, frozen in the air and fading. */
+/** What a dash leaves behind: copies of a body in the exact pose it had, frozen in the air and fading. */
 import {
   BufferAttribute,
   BufferGeometry,
@@ -16,13 +16,28 @@ import {
   type Mesh,
 } from 'three';
 import { LAYER_REFLECT } from '../contracts';
-import { SOUL_COLOR } from '../palette';
+import { HOSTILE_COLOR, SOUL_COLOR } from '../palette';
 import type { Body, Shape } from './body';
 
-const COUNT = 6;
+export interface GhostStyle {
+  count: number;
+  color: Color;
+  /** What the brightest edges burn to. */
+  hot: Color;
+  /** How much of what lies behind the body blots out, 0 for pure light. */
+  ink: number;
+}
+
+export const SOUL_GHOSTS: GhostStyle = { count: 6, color: SOUL_COLOR, hot: new Color(1, 1, 1), ink: 0 };
+/** The rival leaves shapes cut out of the night, with embers along their edges. */
+export const INK_GHOSTS: GhostStyle = { count: 28, color: HOSTILE_COLOR, hot: new Color(1, 0.52, 0.17), ink: 0.85 };
+
 const LIFE = 0.35;
 /** Metres of dash between two of them. */
 const SPACING = 0.8;
+/** Seconds in which a shadow that waits takes shape, and is gone again when its time is up. */
+const FORMING = 0.22;
+const LEAVING = 0.06;
 
 const VERTEX = /* glsl */ `
 #include <common>
@@ -51,6 +66,8 @@ void main() {
 const FRAGMENT = /* glsl */ `
 const vec3 SIDE = vec3(-0.76, 0.42, 0.5);
 uniform vec3 uColor;
+uniform vec3 uHot;
+uniform float uInk;
 uniform float uLife;
 varying float vBrim;
 varying vec3 vNormal;
@@ -66,8 +83,9 @@ void main() {
   // Thins out towards the ground, and from the ground up as it fades.
   float rise = smoothstep(-0.2 + 0.9 * (1.0 - uLife), 1.5, vHeight);
   float body = (0.12 + 0.95 * edge) * uLife * mix(0.4, 1.0, rise);
-  vec3 tint = mix(uColor, vec3(1.0), 0.6 * uLife * edge * rise);
-  gl_FragColor = vec4(tint * body * (0.9 + 1.6 * edge * rise * uLife), body * 0.75);
+  vec3 tint = mix(uColor, uHot, 0.6 * uLife * edge * rise);
+  float light = body * (0.9 + 1.6 * edge * rise * uLife) * mix(1.0, 0.1 + 2.6 * edge * edge, uInk);
+  gl_FragColor = vec4(tint * light, max(body * 0.75, uInk * uLife * mix(0.55, 1.0, rise)));
 }
 `;
 
@@ -78,7 +96,19 @@ class FrozenSkeleton extends Skeleton {
 
 interface Ghost {
   mesh: SkinnedMesh<BufferGeometry, ShaderMaterial>;
-  left: number;
+  /** Below zero it is still to come. */
+  age: number;
+  life: number;
+  /** Stands and waits instead of fading from the start. */
+  waits: boolean;
+}
+
+/** The bones of a body in one pose, as seen from where it stands. */
+export type Pose = Float32Array;
+
+function strengthOf({ age, life, waits }: Ghost): number {
+  if (age < 0 || age >= life) return 0;
+  return waits ? 0.9 * Math.min(1, age / FORMING, (life - age) / LEAVING) : 1 - age / life;
 }
 
 export class Afterimages {
@@ -86,6 +116,8 @@ export class Afterimages {
   private readonly geometry: BufferGeometry;
   private readonly ghosts: Ghost[];
   private readonly last = new Vector3();
+  private readonly place = new Matrix4();
+  private readonly bone = new Matrix4();
   private next = 0;
   private dashing = false;
   private drawn = false;
@@ -94,20 +126,21 @@ export class Afterimages {
     private readonly body: Body,
     shape: Shape,
     hat: readonly Mesh[],
+    { count, color, hot, ink }: GhostStyle,
   ) {
     const { skeleton: living } = body.mesh;
     this.geometry = silhouette(shape, living, hat);
-    this.ghosts = Array.from({ length: COUNT }, () => {
+    this.ghosts = Array.from({ length: count }, () => {
       const material = new ShaderMaterial({
         vertexShader: VERTEX,
         fragmentShader: FRAGMENT,
-        uniforms: { uColor: { value: new Color().copy(SOUL_COLOR) }, uLife: { value: 0 } },
+        uniforms: { uColor: { value: color }, uHot: { value: hot }, uInk: { value: ink }, uLife: { value: 0 } },
         transparent: true,
         depthWrite: false,
         blending: CustomBlending,
         blendSrc: OneFactor,
         blendDst: OneMinusSrcAlphaFactor,
-        // Hides each one inside the ronin until he has moved on.
+        // Hides each one inside the body until that has moved on.
         polygonOffset: true,
         polygonOffsetFactor: 3,
         polygonOffsetUnits: 60,
@@ -119,25 +152,26 @@ export class Afterimages {
       mesh.boundingSphere = new Sphere(new Vector3(), 1.6);
       mesh.layers.enable(LAYER_REFLECT);
       this.group.add(mesh);
-      return { mesh, left: 0 };
+      return { mesh, age: 0, life: 0, waits: false };
     });
   }
 
-  /** Call once the ronin's matrices are final for this frame. */
+  /** Call once the matrices of the body are final for this frame. */
   update(dt: number, dashing: boolean, at: Vector3): void {
     if (dashing && (!this.dashing || at.distanceToSquared(this.last) > SPACING * SPACING)) this.drop(at);
     this.dashing = dashing;
     for (const ghost of this.ghosts) {
-      ghost.left = Math.max(0, ghost.left - dt);
-      ghost.mesh.material.uniforms.uLife.value = ghost.left / LIFE;
+      ghost.age += dt;
+      const strength = strengthOf(ghost);
+      ghost.mesh.material.uniforms.uLife.value = strength;
       // All of them are drawn once, unseen, so the first dash does not have to upload anything.
-      ghost.mesh.visible = ghost.left > 0 || !this.drawn;
+      ghost.mesh.visible = strength > 0 || !this.drawn;
     }
     this.drawn = true;
   }
 
   clear(): void {
-    for (const ghost of this.ghosts) ghost.left = 0;
+    for (const ghost of this.ghosts) ghost.life = 0;
     this.dashing = false;
   }
 
@@ -150,16 +184,38 @@ export class Afterimages {
     }
   }
 
+  /** The pose the body has now. The model must stand at the origin, facing ahead. */
+  capture(): Pose {
+    const { skeleton } = this.body.mesh;
+    this.body.model.updateMatrixWorld(true);
+    skeleton.update();
+    return new Float32Array(skeleton.boneMatrices!);
+  }
+
+  /** Puts a copy somewhere the body never was. `waits` keeps it there until its life is over. */
+  cast(pose: Pose, x: number, z: number, facing: number, life: number, delay = 0, waits = false): void {
+    const { bone, place } = this;
+    const { boneMatrices } = this.take(x, z, life, delay, waits).mesh.skeleton;
+    place.makeRotationY(facing).setPosition(x, 0, z);
+    for (let i = 0; i < pose.length; i += 16) bone.fromArray(pose, i).premultiply(place).toArray(boneMatrices!, i);
+  }
+
   private drop(at: Vector3): void {
-    const ghost = this.ghosts[this.next];
-    this.next = (this.next + 1) % COUNT;
     const { skeleton } = this.body.mesh;
     skeleton.update();
-    ghost.mesh.skeleton.boneMatrices!.set(skeleton.boneMatrices!);
-    ghost.mesh.skeleton.boneTexture!.needsUpdate = true;
-    ghost.mesh.boundingSphere!.center.set(at.x, 0.95, at.z);
-    ghost.left = LIFE;
+    this.take(at.x, at.z, LIFE, 0, false).mesh.skeleton.boneMatrices!.set(skeleton.boneMatrices!);
     this.last.copy(at);
+  }
+
+  private take(x: number, z: number, life: number, delay: number, waits: boolean): Ghost {
+    const ghost = this.ghosts[this.next];
+    this.next = (this.next + 1) % this.ghosts.length;
+    ghost.mesh.skeleton.boneTexture!.needsUpdate = true;
+    ghost.mesh.boundingSphere!.center.set(x, 0.95, z);
+    ghost.age = -delay;
+    ghost.life = life;
+    ghost.waits = waits;
+    return ghost;
   }
 }
 

@@ -1,6 +1,6 @@
 /** Which enemy the flying blades are locked on. */
 import { VOLLEY } from './config';
-import { isHittable } from './enemies/common';
+import { isHittable, isVanished } from './enemies/common';
 import { length, TAU } from './math';
 import { emit, findEnemy, type Enemy, type World } from './world';
 
@@ -25,19 +25,19 @@ export function nearestEnemy(w: World, x: number, z: number, range: number): Ene
   return best;
 }
 
-/** The current target if it can stay locked. An airborne warden can, although blades miss it. */
+/** The current target if it can stay locked. An airborne warden can, although blades miss it; one that has turned to smoke cannot. */
 function held(w: World): Enemy | null {
   const enemy = findEnemy(w, w.state.lockId);
-  const keep = enemy && enemy.anim !== 'death' && distanceTo(w, enemy) <= VOLLEY.lockRange + GRACE;
+  const keep = enemy && enemy.anim !== 'death' && !isVanished(enemy) && distanceTo(w, enemy) <= VOLLEY.lockRange + GRACE;
   return keep ? enemy : null;
 }
 
 function preferred(w: World, current: Enemy | null): Enemy | null {
   const { boss, player } = w.state;
   if (boss) {
-    const warden = findEnemy(w, boss.enemyId);
-    if (warden && warden === current) return current;
-    if (warden && isHittable(warden) && distanceTo(w, warden) <= VOLLEY.lockRange) return warden;
+    const lord = findEnemy(w, boss.enemyId);
+    if (lord && lord === current) return current;
+    if (lord && isHittable(lord) && distanceTo(w, lord) <= VOLLEY.lockRange) return lord;
   }
   const nearest = nearestEnemy(w, player.x, player.z, VOLLEY.lockRange);
   if (!current || !nearest) return current ?? nearest;
