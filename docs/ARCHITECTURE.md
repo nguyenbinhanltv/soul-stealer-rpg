@@ -6,6 +6,7 @@ Hồn Kiếm is split into layers that only depend downwards. Each can be worked
 |---|---|---|---|
 | Simulation | `src/game` | nothing | Rules of the game: movement, blades, enemies, waves, progression. Plain TypeScript, fixed 60 Hz ticks, seeded randomness. |
 | Rendering | `src/render` | `src/game` types and config | Draws the simulation with Three.js. Never changes it. |
+| Sound | `src/audio` | `src/game` types and config | Synthesises every sound and plays the simulation's events and the music. Never changes the simulation. |
 | Interface | `src/ui` | the HUD store | React. Reads `HudState`, sends `GameCommands`. Never touches Three.js. |
 | App | `src/engine` | all of the above | `GameApp` owns the renderer, the loop, input, and cleanup. |
 | Assets | `scripts/blender`, `scripts/assets` | Blender 5.2 | Python models exported to `public/assets/*.glb`. |
@@ -28,7 +29,7 @@ Hồn Kiếm is split into layers that only depend downwards. Each can be worked
 ## Frame
 
 1. `GameApp` steps the simulation as many 1/60 s ticks as real time requires, at most five.
-2. Events from those ticks go to every system's `onEvent`, in order.
+2. Events from those ticks go to the sound and to every system's `onEvent`, in order.
 3. `Environment` blends the season palette. Each system's `update` runs: world, then actors, then effects.
 4. The camera moves. `beforeRender` runs, for off-screen passes such as the pond reflection.
 5. `PostPipeline` renders the HDR scene, the bloom chain and the final grade.
@@ -50,6 +51,15 @@ Views interpolate positions between `px/py/pz` and `x/y/z` by `frame.alpha`, so 
 - On screens narrower than 1.45:1 the lens widens and the camera steps back. The title only widens, because a ring of lanterns stands right behind it.
 - The haze thins as the camera steps back, so distant views stay clear.
 
+## Sound
+
+Nothing is downloaded. `sounds.ts` builds each sound from the blocks in `dsp.ts` while the loading screen is up.
+
+- `cues.ts` says which sound answers which event. `music.ts` writes the score step by step: a scale and phrases for each season, drums in a fight, a bass figure for the warden. Both are plain functions without audio, so the tests cover them.
+- Everything pitched is tuned to D, and souls climb the scale of the season, so effects and music never clash.
+- `Soundscape` owns the audio context. Browsers allow one only after a touch or a key, so it is created then. It stops while the page is hidden or the sound is off.
+- Heavy attacks swell while they wind up (`enemyWindup`): they can be heard coming from off screen.
+
 ## Cleanup
 
-Whoever creates a geometry, material, texture or render target disposes it. Systems release theirs in `dispose()`, `LoadedAssets` releases the GLB contents, and `GameApp.dispose()` runs all of it before giving up the WebGL context.
+Whoever creates a geometry, material, texture or render target disposes it. Systems release theirs in `dispose()`, `LoadedAssets` releases the GLB contents, and `GameApp.dispose()` runs all of it, closes the audio context, and gives up the WebGL context last.

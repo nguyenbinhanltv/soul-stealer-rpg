@@ -3,7 +3,7 @@ import { RANKS } from '../../game/config';
 import { roman } from '../format';
 import { useFocusWhen } from '../hooks';
 import { Button } from '../parts/Button';
-import { QualityChoice } from '../parts/Choice';
+import { QualityChoice, SoundChoice } from '../parts/Choice';
 import { ControlList } from '../parts/ControlList';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
@@ -42,8 +42,16 @@ export function Paused({ game, open, touch }: MenuScreenProps<GameCommands>) {
         </div>
       </div>
       <div className="paused__side">
-        <h3 className="menu__label">Quality</h3>
-        <QualityChoice onChange={(level) => game.setQuality(level)} />
+        <div className="paused__settings">
+          <div>
+            <h3 className="menu__label">Quality</h3>
+            <QualityChoice onChange={(level) => game.setQuality(level)} />
+          </div>
+          <div>
+            <h3 className="menu__label">Sound</h3>
+            <SoundChoice onChange={(level) => game.setSound(level)} />
+          </div>
+        </div>
         <h3 className="menu__label">Controls</h3>
         <ControlList touch={touch} />
       </div>

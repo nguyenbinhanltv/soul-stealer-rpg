@@ -70,7 +70,7 @@ function advance(w: World, brute: Enemy): void {
   const distance = distanceToPlayer(w, brute);
   facePlayer(w, brute, 3.4);
   if (distance <= SLAM.range && brute.cooldown <= 0 && mayWindUp(w, brute)) {
-    windUp(brute, 'slam', SLAM.windup);
+    windUp(w, brute, 'slam', SLAM.windup);
     warn(w, brute, 'circle', SLAM.radius, SLAM.windup + SLAM.strikeAt);
     aimWarning(brute);
     return;

@@ -166,14 +166,14 @@
 }
 
 /* The words, not their larger targets, line up with what is above them. */
-.choice--quality {
+.choice--words {
   margin-left: -10px;
 }
-.choice--quality .choice__option {
+.choice--words .choice__option {
   min-height: 36px;
   padding: 0 10px;
 }
-.choice--quality .choice__option::after {
+.choice--words .choice__option::after {
   right: 10px;
   left: 10px;
 }

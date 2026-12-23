@@ -163,10 +163,11 @@ export function mayWindUp(w: World, enemy: Enemy): boolean {
   return busy < (wardenPresent && enemy.kind !== 'warden' ? MAX_WINDUPS - 1 : MAX_WINDUPS);
 }
 
-export function windUp(enemy: Enemy, attack: AttackId, duration: number): void {
+export function windUp(w: World, enemy: Enemy, attack: AttackId, duration: number): void {
   enemy.attack = attack;
   enemy.struck = false;
   setAnim(enemy, 'windup', duration);
+  emit(w, { type: 'enemyWindup', enemyId: enemy.id, attack, x: enemy.x, z: enemy.z, duration });
 }
 
 export function release(w: World, enemy: Enemy, attack: AttackId, duration: number): void {

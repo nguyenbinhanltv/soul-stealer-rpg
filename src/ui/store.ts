@@ -1,5 +1,6 @@
 /** The one-way bridge from the game to React. The app writes, components read slices. */
 import { useSyncExternalStore } from 'react';
+import type { SoundLevel } from '../audio/Soundscape';
 import type { BiomeId, BladeArchetype, BladePhase, BladeTier, VolleyState, WavePhase } from '../game/types';
 import type { QualityLevel } from '../render/contracts';
 
@@ -69,6 +70,7 @@ export interface HudState {
   debug: boolean;
   perf: PerfSample;
   quality: QualityLevel;
+  sound: SoundLevel;
 }
 
 export const INITIAL_HUD: HudState = {
@@ -106,6 +108,7 @@ export const INITIAL_HUD: HudState = {
   debug: false,
   perf: { fps: 0, frameMs: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, programs: 0, dpr: 1 },
   quality: 'high',
+  sound: 'full',
 };
 
 type Listener = () => void;
@@ -145,6 +148,8 @@ export interface GameCommands {
   toTitle(): void;
   setBiome(biome: BiomeId): void;
   setQuality(level: QualityLevel): void;
+  setSound(level: SoundLevel): void;
+  toggleSound(): void;
   toggleAuto(): void;
   toggleDebug(): void;
 }

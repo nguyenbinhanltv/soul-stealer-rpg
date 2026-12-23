@@ -168,6 +168,13 @@
   grid-area: controls;
 }
 
+.title__sound {
+  position: absolute;
+  top: var(--top);
+  right: var(--right);
+  pointer-events: auto;
+}
+
 .choice--season {
   gap: 34px;
 }
@@ -232,6 +239,10 @@
   width: 444px;
   padding-left: 64px;
   border-left: 1px solid var(--rule);
+}
+.paused__settings {
+  display: flex;
+  gap: 40px;
 }
 .paused__side .choice {
   margin-block: 2px 26px;

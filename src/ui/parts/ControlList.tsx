@@ -19,6 +19,7 @@ const CONTROLS: readonly Control[] = [
   { action: 'Auto-slash', keys: [['F']], touch: 'Auto', extra: true },
   { action: 'Slash by hand', keys: [['J'], ['Left mouse']], touch: 'Turn Auto off, hold Slash', extra: true },
   { action: 'Change season', keys: [['1', '2', '3']], extra: true },
+  { action: 'Sound on or off', keys: [['M']], extra: true },
   { action: 'Performance', keys: [['F3'], ['`']], extra: true },
   { action: 'Pause', keys: [['Esc'], ['P']] },
 ];

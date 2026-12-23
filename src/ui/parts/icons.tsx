@@ -1,7 +1,7 @@
 /** Line icons on a 24-unit grid, drawn in the current text colour. */
 import type { BiomeId } from '../../game/types';
 
-export type IconName = BiomeId | 'pause' | 'performance' | 'slash' | 'dash' | 'volley';
+export type IconName = BiomeId | 'pause' | 'performance' | 'slash' | 'dash' | 'volley' | 'sound' | 'silence';
 
 interface Drawing {
   path: string;
@@ -15,6 +15,8 @@ const DRAWINGS: Record<IconName, Drawing> = {
   winter: { path: 'M12 12V2.800M12 6.600L9.500 4.300M12 6.600L14.500 4.300', turns: 6 },
   pause: { path: 'M8.500 5.500V18.500M15.500 5.500V18.500' },
   performance: { path: 'M3 16.500L8 10.500L12 14L16.500 6.500L21 12.500' },
+  sound: { path: 'M4 9.500H7.500L12 5.500V18.500L7.500 14.500H4ZM15.500 9A4.300 4.300 0 0 1 15.500 15M18 6.500A8 8 0 0 1 18 17.500' },
+  silence: { path: 'M4 9.500H7.500L12 5.500V18.500L7.500 14.500H4ZM16 9.500L21 14.500M21 9.500L16 14.500' },
   slash: { path: 'M3.500 18C6.500 9 12.500 4 21 4.500C15 7 9 11 3.500 18Z' },
   dash: { path: 'M3 8H10M5 12H12M3 16H10M14 6L20 12L14 18' },
   volley: { path: 'M12 20V3.500M10 7.500L12 3.500L14 7.500M8.800 20L4.500 7M4 11.300L4.500 7L7.600 9.900M15.200 20L19.500 7M20 11.300L19.500 7L16.400 9.900' },

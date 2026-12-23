@@ -1,5 +1,6 @@
 /** One-of-many choices, as a labelled row of toggle buttons. */
 import type { ReactNode } from 'react';
+import type { SoundLevel } from '../../audio/Soundscape';
 import { BIOME_NAMES, BIOME_ORDER } from '../../game/config';
 import type { BiomeId } from '../../game/types';
 import type { QualityLevel } from '../../render/contracts';
@@ -49,7 +50,18 @@ const QUALITY_OPTIONS: readonly Option<QualityLevel>[] = [
 
 export function QualityChoice({ onChange }: { onChange(level: QualityLevel): void }) {
   const quality = useHud((s) => s.quality);
-  return <Choice label="Quality" className="choice--quality" options={QUALITY_OPTIONS} value={quality} onChange={onChange} />;
+  return <Choice label="Quality" className="choice--words" options={QUALITY_OPTIONS} value={quality} onChange={onChange} />;
+}
+
+const SOUND_OPTIONS: readonly Option<SoundLevel>[] = [
+  { value: 'off', name: 'Off', content: 'Off' },
+  { value: 'soft', name: 'Soft', content: 'Soft' },
+  { value: 'full', name: 'Full', content: 'Full' },
+];
+
+export function SoundChoice({ onChange }: { onChange(level: SoundLevel): void }) {
+  const sound = useHud((s) => s.sound);
+  return <Choice label="Sound" className="choice--words" options={SOUND_OPTIONS} value={sound} onChange={onChange} />;
 }
 
 const seasonName = (biome: BiomeId) => `${BIOME_NAMES[biome].name}, ${BIOME_NAMES[biome].meaning}`;

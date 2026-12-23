@@ -61,7 +61,7 @@ function drift(w: World, wisp: Enemy): void {
   const distance = distanceToPlayer(w, wisp);
   facePlayer(w, wisp, 5);
   if (wisp.cooldown <= 0 && distance < FAR + 3) {
-    windUp(wisp, 'bolt', BOLT.windup);
+    windUp(w, wisp, 'bolt', BOLT.windup);
     return;
   }
   const dx = (player.x - wisp.x) / distance;

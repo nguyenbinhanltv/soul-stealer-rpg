@@ -34,6 +34,7 @@ For the browser check and the models, `bash scripts/setup.sh` also installs Chro
 | Slash by hand | J or left mouse button | Turn Auto off, hold Slash |
 | Change season | 1, 2, 3 | Buttons at the top right |
 | Performance panel | F3 or `` ` `` | Button at the top right |
+| Sound on or off | M | Button on the title, levels in the pause menu |
 | Pause | Esc or P | Button at the top right |
 
 ## Commands

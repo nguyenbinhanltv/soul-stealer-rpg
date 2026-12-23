@@ -161,9 +161,16 @@ try {
   await shoot('title');
 
   // --- Start through the real button and play the first wave without any help ----
+  const untouched = await page.evaluate(() => window.__HON_KIEM__.app.sound.mixer);
   await page.getByRole('button', { name: /begin/i }).click();
   await until((state) => state.phase === 'playing');
   check('Begin starts a run', true);
+  await page.evaluate(() => {
+    const { mixer } = window.__HON_KIEM__.app.sound;
+    const ear = (window.__EAR__ = mixer.context.createAnalyser());
+    ear.fftSize = 32768;
+    mixer.output.connect(ear);
+  });
   await until((state) => state.lockId !== 0);
   await page.keyboard.press('KeyE');
   await until((state) => state.stats.kills >= 4 && state.soul.devoured >= 3, undefined, 45_000);
@@ -172,6 +179,12 @@ try {
     return { seconds: Math.round(stats.time), kills: stats.kills, souls: soul.devoured, fervor: soul.fervor, speed: player.attackSpeed, points: rank.points };
   });
   check('auto-slash and one volley win souls unaided', early.kills >= 4, `${early.kills} kills in ${early.seconds} s`);
+  const loudness = await page.evaluate(() => {
+    const wave = new Float32Array(window.__EAR__.fftSize);
+    window.__EAR__.getFloatTimeDomainData(wave);
+    return 10 * Math.log10(wave.reduce((sum, value) => sum + value * value, 0) / wave.length);
+  });
+  check('sound waits for a touch, then plays', untouched === null && loudness > -45, `${loudness.toFixed(0)} dB in the first fight`);
   check('devoured souls raise attack speed and rank', early.fervor > 0 && early.speed > 1 && early.points > 0, `fervor ${early.fervor.toFixed(2)}, attack speed x${early.speed.toFixed(2)}, ${early.points} rank points`);
 
   // --- Merging, then a full fan at rest ----------------------------------------------
@@ -289,15 +302,17 @@ try {
   const slowest = Math.min(report.perf.fight.fps, report.perf.boss.fps);
   check('frame rate', software || slowest >= 45, `${report.perf.fight.fps} fps in a fight, ${report.perf.boss.fps} fps with the boss${software ? ' (software rendering, not judged)' : ''}`);
 
-  const leaks = await page.evaluate(() => {
+  const leaks = await page.evaluate(async () => {
     const { app } = window.__HON_KIEM__;
+    const { context } = app.sound.mixer;
     app.dispose();
+    await new Promise((done) => setTimeout(done, 300));
     const { memory } = app.renderer.info;
-    return { geometries: memory.geometries, textures: memory.textures, canvases: document.querySelectorAll('canvas').length };
+    return { geometries: memory.geometries, textures: memory.textures, canvases: document.querySelectorAll('canvas').length, audio: context.state };
   });
   report.afterDispose = leaks;
   // three itself keeps two shared textures (its BRDF table and an empty shadow map) until the context goes.
-  check('dispose releases every GPU resource', leaks.geometries === 0 && leaks.textures <= 2 && leaks.canvases === 0, JSON.stringify(leaks));
+  check('dispose releases every GPU resource and the sound', leaks.geometries === 0 && leaks.textures <= 2 && leaks.canvases === 0 && leaks.audio === 'closed', JSON.stringify(leaks));
 } catch (error) {
   check('run completes', false, error.message.split('\n')[0]);
   const page = browser.contexts()[0]?.pages()[0];

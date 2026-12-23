@@ -32,6 +32,7 @@ export interface InputHandlers {
   onPause(): void;
   onDebug(): void;
   onBiome(index: 0 | 1 | 2): void;
+  onSound(): void;
 }
 
 export class InputController {
@@ -60,6 +61,10 @@ export class InputController {
         }
         if ((event.code === 'Escape' || event.code === 'KeyP') && !event.repeat) {
           handlers.onPause();
+          return;
+        }
+        if (event.code === 'KeyM' && !event.repeat) {
+          handlers.onSound();
           return;
         }
         if (!this.enabled) return;

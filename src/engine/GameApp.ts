@@ -1,5 +1,6 @@
 /** Owns the renderer, the simulation, every visual system and the frame loop. */
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
+import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import { BIOME_NAMES, BIOME_ORDER, BLADES, RANKS, TICK } from '../game/config';
 import { createSim } from '../game/sim';
 import type { BiomeId, GameEvent, PlayerInput, Sim } from '../game/types';
@@ -40,6 +41,7 @@ export class GameApp implements GameCommands {
   private readonly rig = new CameraRig(this.camera);
   private readonly post: PostPipeline;
   private readonly governor = new ResolutionGovernor();
+  readonly sound = new Soundscape();
   private readonly abort = new AbortController();
   private readonly anchors: PlayerAnchors = {
     root: new Vector3(),
@@ -71,6 +73,7 @@ export class GameApp implements GameCommands {
   private screenRatio = 1;
   private hudTimer = 0;
   private bannerId = 0;
+  private audible: Exclude<SoundLevel, 'off'> = 'full';
   private perfTime = 0;
   private perfFrames = 0;
   private quality: QualityLevel;
@@ -103,6 +106,7 @@ export class GameApp implements GameCommands {
       onPause: () => (this.paused ? this.resume() : this.pause()),
       onDebug: () => this.toggleDebug(),
       onBiome: (index) => this.setBiome(BIOME_ORDER[index]),
+      onSound: () => this.toggleSound(),
     });
     const options = { signal: this.abort.signal };
     canvas.addEventListener(
@@ -114,11 +118,19 @@ export class GameApp implements GameCommands {
         this.input.release();
         this.input.enabled = false;
         this.saveBest();
+        this.sound.dispose();
         this.hud.set({ screen: 'error', error: 'The graphics context was lost. Reload the page to continue.' });
       },
       options,
     );
-    document.addEventListener('visibilitychange', () => document.hidden && this.pause(), options);
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        this.sound.sleep(document.hidden);
+        if (document.hidden) this.pause();
+      },
+      options,
+    );
     // Resizing clears the canvas, so it waits for the next frame, which draws right after.
     this.resize = new ResizeObserver(() => (this.resized = true));
     this.resize.observe(host);
@@ -126,7 +138,7 @@ export class GameApp implements GameCommands {
     const applyMotion = () => (this.rig.shakeScale = motion.matches ? 0.15 : 1);
     applyMotion();
     motion.addEventListener('change', applyMotion, options);
-    this.hud.set({ screen: 'loading', progress: 0, error: null, best: readBest(), quality });
+    this.hud.set({ screen: 'loading', progress: 0, error: null, best: readBest(), quality, sound: this.sound.level });
     if (new URLSearchParams(location.search).has('automation')) {
       Object.assign(window, { __HON_KIEM__: { app: this, sim: this.sim, hud: this.hud } });
     }
@@ -147,7 +159,7 @@ export class GameApp implements GameCommands {
       this.applySize();
       // Compile every shader now rather than on the first swing.
       this.frame(0);
-      await this.post.compile(scene, camera);
+      await Promise.all([this.post.compile(scene, camera), this.sound.prepare()]);
       if (this.disposed || this.lost) return;
       this.rig.snap();
       this.hud.set({ screen: 'title', progress: 1 });
@@ -216,6 +228,17 @@ export class GameApp implements GameCommands {
     this.hud.set({ quality: level });
   }
 
+  setSound(level: SoundLevel): void {
+    if (level !== 'off') this.audible = level;
+    this.sound.setLevel(level);
+    this.hud.set({ sound: level });
+  }
+
+  /** Silence, and back to the level before it. */
+  toggleSound(): void {
+    this.setSound(this.sound.level === 'off' ? this.audible : 'off');
+  }
+
   toggleAuto(): void {
     this.input.press('toggleAuto');
   }
@@ -261,8 +284,11 @@ export class GameApp implements GameCommands {
 
     for (const event of this.sim.drainEvents()) {
       this.react(event);
+      this.sound.onEvent(event, state);
       for (const system of this.systems) system.onEvent?.(event, state);
     }
+    this.sound.setPaused(this.paused);
+    this.sound.update(state);
     this.env.update(dt);
     for (const system of this.systems) system.update(frame, state);
     this.rig.update(frame, state, this.anchors);
@@ -457,6 +483,7 @@ export class GameApp implements GameCommands {
     this.abort.abort();
     this.resize.disconnect();
     this.input.dispose();
+    this.sound.dispose();
     for (const system of this.systems.reverse()) system.dispose();
     this.systems = [];
     this.post.dispose();

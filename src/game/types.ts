@@ -320,6 +320,8 @@ export type GameEvent =
   | { type: 'playerDeath' }
   | { type: 'autoSlash'; enabled: boolean }
   | { type: 'enemySpawn'; enemyId: number; kind: EnemyKind; x: number; z: number; elite: boolean }
+  /** An attack is coming; it is released after `duration` seconds unless something interrupts it. */
+  | { type: 'enemyWindup'; enemyId: number; attack: AttackId; x: number; z: number; duration: number }
   | { type: 'enemyAttack'; enemyId: number; attack: AttackId; x: number; z: number }
   | { type: 'shoot'; x: number; y: number; z: number; kind: ProjectileState['kind'] }
   | { type: 'projectileEnd'; x: number; y: number; z: number; kind: ProjectileState['kind'] }

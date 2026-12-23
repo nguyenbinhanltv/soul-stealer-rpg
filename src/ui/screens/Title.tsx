@@ -3,6 +3,8 @@ import { count, rankFor } from '../format';
 import { useFocusWhen } from '../hooks';
 import { Button } from '../parts/Button';
 import { SeasonChoice } from '../parts/Choice';
+import { Icon } from '../parts/icons';
+import { tap } from '../parts/tap';
 import { ControlList } from '../parts/ControlList';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
@@ -14,6 +16,16 @@ function BestRun() {
     <p>
       Best run {count(best)} points, <span lang="vi">{rankFor(best).name}</span>
     </p>
+  );
+}
+
+/** The only setting on the title, for whoever opens the game in a quiet room. */
+function SoundToggle({ onToggle }: { onToggle(): void }) {
+  const on = useHud((s) => s.sound !== 'off');
+  return (
+    <button type="button" className="tool title__sound" aria-label="Sound" aria-pressed={on} title="Sound (M)" {...tap(onToggle)}>
+      <Icon name={on ? 'sound' : 'silence'} />
+    </button>
   );
 }
 
@@ -51,6 +63,7 @@ export function Title({ game, open, touch }: MenuScreenProps<GameCommands>) {
       </div>
       <SeasonChoice onChange={(biome) => game.setBiome(biome)} />
       <ControlList touch={touch} compact />
+      <SoundToggle onToggle={() => game.toggleSound()} />
     </Menu>
   );
 }

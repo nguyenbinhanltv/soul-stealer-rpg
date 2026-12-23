@@ -126,6 +126,6 @@
   min-width: 44px;
   min-height: 44px;
 }
-.ui[data-touch='true'] .choice--quality .choice__option::after {
+.ui[data-touch='true'] .choice--words .choice__option::after {
   bottom: 4px;
 }

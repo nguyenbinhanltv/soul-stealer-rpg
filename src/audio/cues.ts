@@ -1,0 +1,111 @@
+/** Which sound answers each event of the simulation. */
+import { BIOME_ORDER } from '../game/config';
+import type { AttackId, BiomeId, GameEvent } from '../game/types';
+import type { SoundName } from './sounds';
+
+export interface Cue {
+  sound: SoundName;
+  /** Multiplies the pitch and the speed. */
+  rate?: number;
+  /** Multiplies the level. */
+  gain?: number;
+  /** Where it happened; left out for sounds that belong to no place. */
+  x?: number;
+}
+
+/** Semitones above the root. Each has the fifth, so fanfares fit all three. */
+export const SCALES: Record<BiomeId, readonly number[]> = {
+  spring: [0, 2, 5, 7, 9],
+  autumn: [0, 1, 5, 7, 8],
+  winter: [0, 2, 3, 7, 8],
+};
+
+/** Pitch of a step of the scale relative to the root. Steps past the last one continue an octave higher. */
+export function pitchOf(biome: BiomeId, step: number): number {
+  const scale = SCALES[biome];
+  const octave = Math.floor(step / scale.length);
+  return 2 ** (octave + scale[step - octave * scale.length] / 12);
+}
+
+/** Heavy attacks are heard coming. The light ones are frequent and quick, and only seen. */
+const WARNINGS: Partial<Record<AttackId, SoundName>> = { slam: 'warn', cleave: 'warn', leap: 'warn', barrage: 'warn', summon: 'chimes' };
+/** Seconds the warning takes to swell. A quicker attack sounds higher and more urgent. */
+const SWELL = 0.55;
+
+const STRIKES: Partial<Record<AttackId, Omit<Cue, 'x'>>> = {
+  cleave: { sound: 'heavySlash', rate: 0.6, gain: 1.6 },
+  leap: { sound: 'heavySlash', rate: 0.75, gain: 1.3 },
+  roar: { sound: 'roar' },
+};
+
+export function cueFor(event: GameEvent): Cue | null {
+  switch (event.type) {
+    case 'slash':
+      return event.combo === 2 ? { sound: 'heavySlash', x: event.x } : { sound: 'slash', rate: event.combo ? 1.12 : 1, x: event.x };
+    case 'hit':
+      if (event.crit) return { sound: 'crit', x: event.x };
+      return event.source === 'pierce' ? { sound: 'pierce', x: event.x } : { sound: 'cut', gain: event.source === 'katana' ? 1 : 0.75, x: event.x };
+    case 'kill': {
+      const heavy = event.elite || event.kind === 'brute';
+      return { sound: 'ash', rate: heavy ? 0.62 : event.kind === 'wisp' ? 1.3 : 1, gain: heavy ? 1.4 : 1, x: event.x };
+    }
+    case 'devour':
+      return { sound: 'soul' };
+    case 'bladeGained':
+      return { sound: 'gain' };
+    case 'bladeMerged':
+      return { sound: 'merge', rate: 1 + (event.tier - 2) * 0.04 };
+    case 'lock':
+      return event.enemyId ? { sound: 'lock' } : null;
+    case 'volleyLaunch':
+      return { sound: 'volley' };
+    case 'bladeLaunch':
+      return { sound: 'launch', rate: event.archetype === 'crush' ? 0.7 : event.archetype === 'pierce' ? 1.25 : 1 };
+    case 'bladeImpact':
+      return event.archetype === 'crush' ? { sound: 'boom', x: event.x } : { sound: 'catch', rate: 0.7, x: event.x };
+    case 'recallStart':
+      return { sound: 'recall' };
+    case 'bladeReturn':
+      return { sound: 'catch' };
+    case 'recallCleave':
+      return { sound: 'cleave' };
+    case 'dash':
+      return { sound: 'dash' };
+    case 'dodge':
+      return { sound: 'dodge' };
+    case 'playerHit':
+      return { sound: 'hurt' };
+    case 'playerDeath':
+      return { sound: 'death' };
+    case 'autoSlash':
+      return { sound: 'toggle', rate: event.enabled ? 1 : 0.75 };
+    case 'enemyWindup': {
+      const sound = WARNINGS[event.attack];
+      return sound ? { sound, rate: sound === 'warn' ? Math.min(1.6, Math.max(0.6, SWELL / event.duration)) : 0.5, x: event.x } : null;
+    }
+    case 'enemyAttack': {
+      const strike = STRIKES[event.attack];
+      return strike ? { ...strike, x: event.x } : null;
+    }
+    case 'shoot':
+      return { sound: 'bolt', x: event.x };
+    case 'groundImpact':
+      return { sound: 'boom', rate: event.hostile ? 0.85 : 1, x: event.x };
+    case 'waveStart':
+      return event.boss ? null : { sound: 'wave' };
+    case 'waveClear':
+      return { sound: 'clear' };
+    case 'bossSpawn':
+      return { sound: 'gong' };
+    case 'bossPhase':
+      return { sound: 'roar', rate: 0.8, gain: 1.3 };
+    case 'bossDefeated':
+      return { sound: 'triumph' };
+    case 'rankUp':
+      return { sound: 'rank' };
+    case 'biome':
+      return { sound: 'chimes', rate: [1, 0.75, 1.5][BIOME_ORDER.indexOf(event.biome)] };
+    default:
+      return null;
+  }
+}

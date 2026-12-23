@@ -1,0 +1,322 @@
+/**
+ * Plays the game's sounds and music through Web Audio.
+ *
+ * Browsers only allow sound after the player has touched the page, so nothing
+ * exists until then. Later calls are safe at any time, with or without sound.
+ */
+import type { BiomeId, GameEvent, SimState } from '../game/types';
+import { cueFor, pitchOf, type Cue } from './cues';
+import { noiseSource, RATE } from './dsp';
+import { Composer, moodOf } from './music';
+import { ROOT, SOUND_NAMES, soundOf, type SoundName } from './sounds';
+
+export type SoundLevel = 'off' | 'soft' | 'full';
+
+const LEVEL_KEY = 'hon-kiem.sound';
+const MASTER: Record<SoundLevel, number> = { off: 0, soft: 0.32, full: 1 };
+const MUSIC = 0.75;
+/** Share of the music left while the game is paused. */
+const PAUSED = 0.4;
+/** Effects playing at once before the less important ones are dropped. */
+const CROWD = 24;
+/** Notes are handed to the audio clock this many seconds early, so a slow frame does not break the beat. */
+const AHEAD = 0.25;
+/** Seconds without a soul before their scale starts again from the bottom. */
+const SOUL_CHAIN = 0.9;
+const SOUL_TOP = 12;
+
+/** Milliseconds of work before the page gets a turn. */
+const STINT = 12;
+
+/** Level and centre pitch of the wind in each season. */
+const WIND: Record<BiomeId, readonly [level: number, pitch: number]> = {
+  spring: [0.02, 520],
+  autumn: [0.034, 420],
+  winter: [0.055, 640],
+};
+
+/** Anything a player does that browsers may count as consent to sound. */
+const GESTURES = ['pointerup', 'touchend', 'keydown', 'click'] as const;
+
+export function readLevel(): SoundLevel {
+  try {
+    const stored = localStorage.getItem(LEVEL_KEY);
+    return stored === 'off' || stored === 'soft' ? stored : 'full';
+  } catch {
+    return 'full'; // storage can be blocked
+  }
+}
+
+function saveLevel(level: SoundLevel): void {
+  try {
+    localStorage.setItem(LEVEL_KEY, level);
+  } catch {
+    // Kept for this visit only.
+  }
+}
+
+/** A fader for the sound itself and one for what it sends to the reverb. */
+interface Bus {
+  dry: GainNode;
+  wet: GainNode;
+}
+
+/** The nodes that live as long as the audio context. */
+interface Mixer {
+  context: AudioContext;
+  output: GainNode;
+  effects: Bus;
+  music: Bus;
+  wind: { gain: GainNode; band: BiquadFilterNode };
+  drone: { gain: GainNode; tone: BiquadFilterNode };
+}
+
+export class Soundscape {
+  private readonly samples = new Map<SoundName, Float32Array<ArrayBuffer>>();
+  private readonly buffers = new Map<SoundName, AudioBuffer>();
+  private readonly lastPlayed = new Map<SoundName, number>();
+  private readonly composer = new Composer();
+  private readonly abort = new AbortController();
+  /** Null until the first touch. The automated check listens in here. */
+  private mixer: Mixer | null = null;
+  private ready = false;
+  private playing = 0;
+  private nextStep = 0;
+  private biome: BiomeId | null = null;
+  private tense: boolean | null = null;
+  private paused = false;
+  private asleep = false;
+  private soulStep = 0;
+  private lastSoul = 0;
+
+  constructor(private volume: SoundLevel = readLevel()) {
+    for (const type of GESTURES) window.addEventListener(type, this.wake, { signal: this.abort.signal, passive: true });
+  }
+
+  /** Makes every sound, in small steps so the loading screen keeps moving. */
+  async prepare(): Promise<void> {
+    let pause = performance.now() + STINT;
+    for (const name of SOUND_NAMES) {
+      if (this.abort.signal.aborted) return;
+      this.samples.set(name, soundOf(name).build());
+      if (performance.now() < pause) continue;
+      await new Promise((done) => setTimeout(done));
+      pause = performance.now() + STINT;
+    }
+    this.ready = true;
+  }
+
+  get level(): SoundLevel {
+    return this.volume;
+  }
+
+  setLevel(level: SoundLevel): void {
+    this.volume = level;
+    saveLevel(level);
+    this.wake();
+    const { mixer } = this;
+    if (mixer) mixer.output.gain.setTargetAtTime(MASTER[level], mixer.context.currentTime, 0.05);
+    this.settle();
+  }
+
+  /** Falls silent while the page is hidden. */
+  sleep(on: boolean): void {
+    this.asleep = on;
+    this.settle();
+  }
+
+  setPaused(on: boolean): void {
+    if (this.paused === on) return;
+    this.paused = on;
+    const { mixer } = this;
+    if (!mixer) return;
+    for (const { gain } of [mixer.music.dry, mixer.music.wet]) gain.setTargetAtTime(MUSIC * (on ? PAUSED : 1), mixer.context.currentTime, 0.2);
+  }
+
+  onEvent(event: GameEvent, sim: Readonly<SimState>): void {
+    const { mixer } = this;
+    if (!mixer || mixer.context.state !== 'running') return;
+    const cue = cueFor(event);
+    if (!cue) return;
+    const now = mixer.context.currentTime;
+    const { sound } = cue;
+    if (now - (this.lastPlayed.get(sound) ?? -1) < soundOf(sound).rest) return;
+    if (this.playing >= CROWD && !soundOf(sound).vital) return;
+    this.lastPlayed.set(sound, now);
+    if (sound === 'soul') {
+      this.soulStep = now - this.lastSoul < SOUL_CHAIN ? Math.min(SOUL_TOP, this.soulStep + 1) : 0;
+      this.lastSoul = now;
+      cue.rate = pitchOf(sim.biome, this.soulStep);
+    }
+    this.play(mixer, mixer.effects, cue, now, cue.x === undefined ? 0 : cue.x - sim.player.x);
+  }
+
+  /** Once per frame: lays down the next notes and follows the season. */
+  update(sim: Readonly<SimState>): void {
+    const { mixer } = this;
+    if (!mixer || mixer.context.state !== 'running') return;
+    const now = mixer.context.currentTime;
+    const mood = this.paused ? 'calm' : moodOf(sim);
+    this.follow(mixer, sim.biome, mood === 'boss', now);
+    // After a long stop, carry on from here instead of catching up.
+    if (this.nextStep < now) this.nextStep = now + 0.06;
+    while (this.nextStep < now + AHEAD) {
+      const { notes, length } = this.composer.next(sim.biome, mood);
+      for (const note of notes) this.play(mixer, mixer.music, note, this.nextStep + note.delay, 0, note.held);
+      this.nextStep += length;
+    }
+  }
+
+  dispose(): void {
+    this.abort.abort();
+    // Closing rejects only when it is closed already.
+    this.mixer?.context.close().catch(() => {});
+    this.mixer = null;
+    this.ready = false;
+    this.buffers.clear();
+    this.samples.clear();
+  }
+
+  private readonly wake = (): void => {
+    if (this.volume === 'off' || !this.ready || navigator.userActivation?.hasBeenActive === false) return;
+    this.mixer ??= this.createMixer();
+    // A phone call or another app can also stop the context, so every touch checks.
+    this.settle();
+  };
+
+  /** Runs the context only while someone can hear it. */
+  private settle(): void {
+    const context = this.mixer?.context;
+    if (!context || context.state === 'closed') return;
+    const wanted = this.volume !== 'off' && !this.asleep;
+    if (wanted === (context.state === 'running')) return;
+    (wanted ? context.resume() : context.suspend()).catch(() => {});
+  }
+
+  private play(mixer: Mixer, bus: Bus, { sound, rate = 1, gain = 1 }: Cue, at: number, offset: number, held?: number): void {
+    const { context } = mixer;
+    const settings = soundOf(sound);
+    const source = context.createBufferSource();
+    source.buffer = this.bufferOf(context, sound);
+    source.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * settings.vary);
+    // Far off is quieter, and to one side; never only in one ear.
+    const level = context.createGain();
+    level.gain.value = (settings.gain * gain) / (1 + Math.abs(offset) * 0.05);
+    const pan = context.createStereoPanner();
+    pan.pan.value = Math.max(-0.7, Math.min(0.7, offset / 13));
+    const send = context.createGain();
+    send.gain.value = settings.echo;
+    source.connect(level).connect(pan).connect(bus.dry);
+    pan.connect(send).connect(bus.wet);
+    const crowds = bus === mixer.effects;
+    if (crowds) this.playing++;
+    source.onended = () => {
+      if (crowds) this.playing--;
+      for (const node of [source, level, pan, send]) node.disconnect();
+    };
+    source.start(at);
+    if (held !== undefined) {
+      // A hand laid on the string.
+      level.gain.setTargetAtTime(0, at + held, 0.05);
+      source.stop(at + held + 0.4);
+    }
+  }
+
+  private bufferOf(context: AudioContext, sound: SoundName): AudioBuffer {
+    let buffer = this.buffers.get(sound);
+    if (!buffer) {
+      const samples = this.samples.get(sound)!;
+      buffer = context.createBuffer(1, samples.length, RATE);
+      buffer.copyToChannel(samples, 0);
+      this.buffers.set(sound, buffer);
+    }
+    return buffer;
+  }
+
+  /** Wind and drone change with the season, and darken for the warden. */
+  private follow({ wind, drone }: Mixer, biome: BiomeId, tense: boolean, now: number): void {
+    if (biome === this.biome && tense === this.tense) return;
+    this.biome = biome;
+    this.tense = tense;
+    const [level, pitch] = WIND[biome];
+    wind.gain.gain.setTargetAtTime(level, now, 1.5);
+    wind.band.frequency.setTargetAtTime(pitch, now, 1.5);
+    drone.gain.gain.setTargetAtTime(tense ? 0.075 : 0.045, now, 1);
+    drone.tone.frequency.setTargetAtTime(tense ? 760 : 380, now, 1);
+  }
+
+  private createMixer(): Mixer {
+    const context = new AudioContext({ latencyHint: 'interactive' });
+    const output = new GainNode(context, { gain: MASTER[this.volume] });
+    // Catches the moments when everything strikes at once.
+    const limiter = new DynamicsCompressorNode(context, { threshold: -10, knee: 8, ratio: 12, attack: 0.002, release: 0.18 });
+    output.connect(limiter).connect(context.destination);
+
+    const echo = new ConvolverNode(context, { buffer: hall(context) });
+    echo.connect(new GainNode(context, { gain: 0.5 })).connect(output);
+    const bus = (gain: number): Bus => {
+      const faders = { dry: new GainNode(context, { gain }), wet: new GainNode(context, { gain }) };
+      faders.dry.connect(output);
+      faders.wet.connect(echo);
+      return faders;
+    };
+    const effects = bus(1);
+    const music = bus(MUSIC * (this.paused ? PAUSED : 1));
+
+    // Wind: endless noise through a band that slowly wanders.
+    const air = new AudioBufferSourceNode(context, { buffer: noiseLoop(context), loop: true });
+    const band = new BiquadFilterNode(context, { type: 'bandpass', frequency: 500, Q: 0.7 });
+    const windGain = new GainNode(context, { gain: 0 });
+    const gust = new OscillatorNode(context, { frequency: 0.07 });
+    gust.connect(new GainNode(context, { gain: 170 })).connect(band.frequency);
+    air.connect(band).connect(windGain).connect(music.dry);
+
+    // Drone: root and fifth, each doubled slightly out of tune so they breathe.
+    const low = new BiquadFilterNode(context, { type: 'lowpass', frequency: 380, Q: 0.4 });
+    const droneGain = new GainNode(context, { gain: 0 });
+    const voices = [ROOT / 4, ROOT / 4 + 0.21, (ROOT / 4) * 1.5, (ROOT / 4) * 1.5 + 0.17, ROOT / 2].map(
+      (frequency, i) => new OscillatorNode(context, { type: i % 2 ? 'triangle' : 'sawtooth', frequency }),
+    );
+    for (const voice of voices) voice.connect(low);
+    low.connect(droneGain).connect(music.dry);
+    for (const source of [air, gust, ...voices]) source.start();
+
+    // Everything set before belongs to the old silence.
+    this.biome = null;
+    this.nextStep = 0;
+    return { context, output, effects, music, wind: { gain: windGain, band }, drone: { gain: droneGain, tone: low } };
+  }
+}
+
+/** The room the pond lies in: two seconds of fading noise, different in each ear. */
+function hall(context: AudioContext): AudioBuffer {
+  const length = Math.round(context.sampleRate * 2);
+  const buffer = context.createBuffer(2, length, context.sampleRate);
+  for (let channel = 0; channel < 2; channel++) {
+    const noise = noiseSource(81 + channel);
+    const data = buffer.getChannelData(channel);
+    let soft = 0;
+    for (let i = 0; i < length; i++) {
+      const t = i / length;
+      // High notes fade first, as they do over water.
+      soft += (noise() - soft) * (0.55 - 0.42 * t);
+      data[i] = soft * (1 - t) * Math.exp(-4.2 * t);
+    }
+  }
+  return buffer;
+}
+
+/** Four seconds of noise whose end runs into its beginning. */
+function noiseLoop(context: AudioContext): AudioBuffer {
+  const length = context.sampleRate * 4;
+  const overlap = Math.round(context.sampleRate * 0.25);
+  const noise = noiseSource(91);
+  const raw = Float32Array.from({ length: length + overlap }, noise);
+  const buffer = context.createBuffer(1, length, context.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) {
+    const mix = i < overlap ? i / overlap : 1;
+    data[i] = raw[i] * Math.sqrt(mix) + (i < overlap ? raw[length + i] * Math.sqrt(1 - mix) : 0);
+  }
+  return buffer;
+}

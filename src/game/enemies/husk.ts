@@ -88,7 +88,7 @@ function hunt(w: World, husk: Enemy): void {
   facePlayer(w, husk, 8);
   const ready = husk.cooldown <= 0 && mayWindUp(w, husk);
   if (ready && distance <= range) {
-    windUp(husk, 'claw', CLAW.windup);
+    windUp(w, husk, 'claw', CLAW.windup);
     warn(w, husk, 'sector', CLAW.radius * sizeOf(husk), CLAW.windup + CLAW.strikeAt, CLAW.halfAngle);
     halt(husk);
     return;
