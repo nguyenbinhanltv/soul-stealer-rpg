@@ -49,6 +49,7 @@ Views interpolate positions between `px/py/pz` and `x/y/z` by `frame.alpha`, so 
 
 - In a boss fight it looks at a point between ronin and boss, from the shortest distance that keeps both inside the part of the frame the HUD leaves free.
 - On screens narrower than 1.45:1 the lens widens and the camera steps back. The title only widens, because a ring of lanterns stands right behind it.
+- When the boss winds up a leap, the camera steps back at once to where the top of the leap fits in. `tests/camera.test.ts` checks this from six directions and on three shapes of screen.
 - The haze thins as the camera steps back, so distant views stay clear.
 
 ## Sound
@@ -63,3 +64,5 @@ Nothing is downloaded. `sounds.ts` builds each sound from the blocks in `dsp.ts`
 ## Cleanup
 
 Whoever creates a geometry, material, texture or render target disposes it. Systems release theirs in `dispose()`, `LoadedAssets` releases the GLB contents, and `GameApp.dispose()` runs all of it, closes the audio context, and gives up the WebGL context last.
+
+A browser can take the WebGL context away, for instance when the graphics driver restarts. `GameApp` then pauses the run and waits. Once the context is back, three uploads geometries and textures again by itself. Only what was drawn once and kept needs help: a system that does so implements `onContextRestored`, as the reflection map does.

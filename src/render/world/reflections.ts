@@ -50,6 +50,10 @@ export function createReflections(ctx: RenderContext, sky: Mesh): SceneSystem {
         bake();
       }
     },
+    onContextRestored() {
+      // Nothing to release: the map went with the old context.
+      baked = null;
+    },
     dispose() {
       scene.environment = null;
       baked?.dispose();

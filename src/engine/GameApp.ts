@@ -14,7 +14,7 @@ import { defaultQuality, QUALITY, ResolutionGovernor } from '../render/quality';
 import { createVfxSystems } from '../render/vfx';
 import { createWorldSystems } from '../render/world';
 import { roman } from '../ui/format';
-import type { GameCommands, HudBanner, HudStore } from '../ui/store';
+import type { GameCommands, HudBanner, HudStore, Screen } from '../ui/store';
 import { InputController } from './input';
 
 const MAX_STEPS = 5;
@@ -66,8 +66,10 @@ export class GameApp implements GameCommands {
   /** Real seconds of slow motion left. */
   private slowLeft = 0;
   private paused = false;
-  /** The graphics context is gone. Only a reload brings the game back. */
+  /** The graphics context is gone, and with it everything on the graphics card. */
   private lost = false;
+  /** Where to go on once it is back; null as long as nothing has been loaded. */
+  private interrupted: Screen | null = null;
   private disposed = false;
   private resized = false;
   private screenRatio = 1;
@@ -112,21 +114,28 @@ export class GameApp implements GameCommands {
     canvas.addEventListener(
       'webglcontextlost',
       (event) => {
+        // Without this the browser would not bring it back.
         event.preventDefault();
+        this.pause();
         this.lost = true;
         cancelAnimationFrame(this.raf);
-        this.input.release();
-        this.input.enabled = false;
         this.saveBest();
-        this.sound.dispose();
-        this.hud.set({ screen: 'error', error: 'The graphics context was lost. Reload the page to continue.' });
+        this.sound.sleep(true);
+        const { screen } = this.hud.get();
+        // It can be lost a second time while it is coming back.
+        if (screen !== 'error') this.interrupted = screen === 'loading' ? null : screen;
+        this.hud.set({
+          screen: 'error',
+          error: this.interrupted ? 'The graphics card was reset. The game goes on as soon as it is back. If nothing happens, reload the page.' : 'The graphics card was reset while the game was loading. Reload the page.',
+        });
       },
       options,
     );
+    canvas.addEventListener('webglcontextrestored', () => void this.recover(), options);
     document.addEventListener(
       'visibilitychange',
       () => {
-        this.sound.sleep(document.hidden);
+        this.sound.sleep(document.hidden || this.lost);
         if (document.hidden) this.pause();
       },
       options,
@@ -169,6 +178,22 @@ export class GameApp implements GameCommands {
       if (this.disposed || this.lost) return;
       this.hud.set({ screen: 'error', error: error instanceof Error ? error.message : String(error) });
     }
+  }
+
+  /** Goes on where the loss of the graphics context broke off. three uploads everything again by itself. */
+  private async recover(): Promise<void> {
+    const { interrupted } = this;
+    if (!interrupted || this.disposed) return;
+    for (const system of this.systems) system.onContextRestored?.();
+    this.lost = false;
+    this.frame(0);
+    await this.post.compile(this.scene, this.camera);
+    // It may be gone again by now.
+    if (this.disposed || this.lost) return;
+    this.sound.sleep(document.hidden);
+    this.hud.set({ screen: interrupted, error: null });
+    this.last = performance.now();
+    this.raf = requestAnimationFrame(this.tick);
   }
 
   // --- Commands from the interface ---------------------------------------

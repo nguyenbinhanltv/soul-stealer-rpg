@@ -6,7 +6,7 @@ As of 23 December 2026. The vertical slice is complete and live at https://soul-
 
 | Part | State |
 | --- | --- |
-| Models | Nine GLB files built by Blender scripts, 12.5 MB in total, checked against `scripts/assets/contract.json` |
+| Models | Nine GLB files built by Blender scripts, 12.6 MB in total, checked against `scripts/assets/contract.json` |
 | Combat | Move, dash, auto-slash or manual burst, blades that orbit, lock on, fly and return |
 | Souls | Orbs, fervor, blade tiers I to V, merging |
 | Progression | Endless zones of five waves with a boss, ranks, three seasons |
@@ -24,10 +24,7 @@ An independent review before release reported 15 faults. All of them have been d
 
 ## Known limits
 
-- The boss's upper body leaves the picture for a moment during a far leap.
-- The autumn boss uses the same animation for both of its cleaves.
-- The ronin's feet slide slightly when he runs.
-- A lost graphics context ends the run; the page has to be reloaded.
+- If the graphics card resets while the game is still loading, the page has to be reloaded. Later than that, the run pauses and goes on.
 - The cluster is a single node, so the site is down while that node is.
 
 ## Next

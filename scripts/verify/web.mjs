@@ -313,6 +313,24 @@ try {
   report.afterDispose = leaks;
   // three itself keeps two shared textures (its BRDF table and an empty shadow map) until the context goes.
   check('dispose releases every GPU resource and the sound', leaks.geometries === 0 && leaks.textures <= 2 && leaks.canvases === 0 && leaks.audio === 'closed', JSON.stringify(leaks));
+
+  // --- A graphics card that resets, on a fresh page ------------------------------------
+  await page.reload({ waitUntil: 'load' });
+  await until((_, api) => api.hud.get().screen === 'title', undefined, 60_000);
+  await page.keyboard.press('Enter');
+  await until((state) => state.tick > 60 && state.phase === 'playing');
+  await page.evaluate(() => window.__HON_KIEM__.app.renderer.forceContextLoss());
+  await until((_, api) => api.hud.get().screen === 'error');
+  await page.waitForTimeout(300);
+  await shoot('graphics-lost');
+  const held = await page.evaluate(() => window.__HON_KIEM__.sim.state.tick);
+  await page.evaluate(() => window.__HON_KIEM__.app.renderer.forceContextRestore());
+  await until((_, api) => api.hud.get().screen === 'paused');
+  const waited = held === (await page.evaluate(() => window.__HON_KIEM__.sim.state.tick));
+  await page.keyboard.press('Escape');
+  await until((state, _, from) => state.tick > from + 60, held);
+  await shoot('graphics-back');
+  check('the run goes on after the graphics card resets', waited, 'paused in between');
 } catch (error) {
   check('run completes', false, error.message.split('\n')[0]);
   const page = browser.contexts()[0]?.pages()[0];

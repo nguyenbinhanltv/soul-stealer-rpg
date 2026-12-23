@@ -108,6 +108,8 @@ export interface SceneSystem {
   update(frame: FrameInfo, sim: Readonly<SimState>): void;
   beforeRender?(frame: FrameInfo): void;
   setQuality?(quality: QualitySettings): void;
+  /** The graphics card was reset. Whatever was drawn once and kept, rather than uploaded, has to be drawn again. */
+  onContextRestored?(): void;
   /** Releases every geometry, material, texture and render target this system created. */
   dispose(): void;
 }
