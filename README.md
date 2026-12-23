@@ -96,7 +96,7 @@ Give the script access to the cluster. On the k3s server the file is `/etc/ranch
 bash scripts/k3s.sh kubeconfig <file> --server https://<address>:6443
 ```
 
-The script keeps its own copy in `~/.kube/soul-stealer-rpg.yaml`, readable only by you. **A kubeconfig is a password to the cluster. Never put one in this repository, which is public.** Delete the file you copied from once this works.
+It is added to `~/.kube/config` as the context `k3s`, next to any clusters already there, so `kubectl` works everywhere on this computer. **A kubeconfig is a password to the cluster. Never put one in this repository, which is public.** Delete the file you copied from once this works.
 
 Then:
 

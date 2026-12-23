@@ -2,26 +2,28 @@
 # Deploys the game to a k3s cluster.
 #
 #   scripts/k3s.sh kubeconfig <file | -> [--server https://<address>:6443]
-#                              store cluster access for this app, outside the repository
+#                              add the cluster to this computer's kubeconfig as context "k3s"
 #   scripts/k3s.sh deploy [commit]   roll out the image CI built for a commit (default: HEAD),
 #                              check it, and go back to the previous one if the check fails
 #   scripts/k3s.sh rollback    return to the previous version
 #   scripts/k3s.sh status      what is running
 #   scripts/k3s.sh check       check the running version, inside the cluster and on the domain
 #
-# Every command uses only ~/.kube/soul-stealer-rpg.yaml (or $SOUL_KUBECONFIG), never your default context.
+# Every command names the context "k3s" in ~/.kube/config, whichever context is selected there.
+# Set KUBE_CONTEXT to use another one.
 set -euo pipefail
 
 APP=soul-stealer-rpg
 NAMESPACE=soul-stealer-rpg
 DOMAIN=soul-stealer.alandev.io.vn
 REPOSITORY=nguyenbinhanltv/soul-stealer-rpg
-CONFIG="${SOUL_KUBECONFIG:-$HOME/.kube/soul-stealer-rpg.yaml}"
+CONFIG="$HOME/.kube/config"
+CONTEXT="${KUBE_CONTEXT:-k3s}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
 TEMP=''
 FORWARD=''
@@ -33,18 +35,20 @@ trap cleanup EXIT
 
 command -v kubectl >/dev/null || die 'kubectl is not installed'
 
-kube() { kubectl --kubeconfig "$CONFIG" --request-timeout=20s "$@"; }
+cluster() { kubectl --kubeconfig "$CONFIG" --context "$CONTEXT" "$@"; }
+kube() { cluster --request-timeout=20s "$@"; }
 need_access() {
-  [ -f "$CONFIG" ] || die "no cluster access yet. Run: bash scripts/k3s.sh kubeconfig <file> --server https://<address>:6443"
+  kubectl --kubeconfig "$CONFIG" config get-contexts "$CONTEXT" >/dev/null 2>&1 ||
+    die "$CONFIG has no context named $CONTEXT. Run: bash scripts/k3s.sh kubeconfig <file> --server https://<address>:6443"
 }
 
 # --- Cluster access ---------------------------------------------------------------
 
 store_kubeconfig() {
-  local source='' server='' current cluster
+  local source='' given='' server='' selected=''
   while [ $# -gt 0 ]; do
     case "$1" in
-      --server) [ $# -ge 2 ] || die '--server needs an address'; server="$2"; shift 2 ;;
+      --server) [ $# -ge 2 ] || die '--server needs an address'; given="$2"; shift 2 ;;
       -) source='-'; shift ;;
       -*) die "unknown option $1" ;;
       *) source="$1"; shift ;;
@@ -52,31 +56,49 @@ store_kubeconfig() {
   done
   [ -n "$source" ] || die 'give the kubeconfig file, or - to read it from standard input'
   [ "$source" = - ] || [ -f "$source" ] || die "no such file: $source"
+  case "$given" in '' | https://*) ;; *) die '--server must start with https://' ;; esac
 
   umask 077
-  mkdir -p "$(dirname "$CONFIG")"
   TEMP="$(mktemp -d)"
-  cat -- "$source" >"$TEMP/config"
-  kubectl --kubeconfig "$TEMP/config" config view --minify >/dev/null 2>&1 || die 'this is not a kubeconfig with a current context'
+  if [ "$source" = - ]; then source="$TEMP/input"; cat >"$source"; fi
+  kubectl --kubeconfig "$source" config view --minify --flatten -o json >"$TEMP/picked" 2>/dev/null ||
+    die 'this is not a kubeconfig with a current context'
 
-  current="$(kubectl --kubeconfig "$TEMP/config" config view --minify -o 'jsonpath={.clusters[0].cluster.server}')"
-  cluster="$(kubectl --kubeconfig "$TEMP/config" config view --minify -o 'jsonpath={.clusters[0].name}')"
-  if [ -n "$server" ]; then
-    case "$server" in https://*) ;; *) die '--server must start with https://' ;; esac
-    kubectl --kubeconfig "$TEMP/config" config set-cluster "$cluster" --server "$server" >/dev/null
-  else
-    server="$current"
-    # k3s writes its own loopback address into the file, which means this computer once it is copied here.
-    case "$server" in
-      *//127.0.0.1:*|*//localhost:*|*//0.0.0.0:*|*//\[::1\]:*)
-        die "this kubeconfig points to $server, which is this computer. Add --server https://<address of the k3s server>:6443" ;;
-    esac
-  fi
+  # k3s calls everything "default", which would collide with other clusters in the same file.
+  server="$(node -e '
+    const { readFileSync, writeFileSync } = require("node:fs");
+    const [from, to, name, server] = process.argv.slice(1);
+    const config = JSON.parse(readFileSync(from, "utf8"));
+    const [cluster, user, context] = [config.clusters[0], config.users[0], config.contexts[0]];
+    cluster.name = user.name = context.name = context.context.cluster = context.context.user = config["current-context"] = name;
+    if (server) cluster.cluster.server = server;
+    writeFileSync(to, JSON.stringify(config));
+    console.log(cluster.cluster.server);
+  ' "$TEMP/picked" "$TEMP/config" "$CONTEXT" "$given")"
+  # k3s also writes its own loopback address, which means this computer once the file is copied here.
+  # Given on purpose, as for an SSH tunnel, it is fine.
+  case "$given|$server" in
+    "|"*//127.0.0.1:* | "|"*//localhost:* | "|"*//0.0.0.0:* | "|"*//\[::1\]:*)
+      die "this kubeconfig points to $server, which is this computer. Add --server https://<address of the k3s server>:6443" ;;
+  esac
+
   # Tested before it is stored, so a mistyped address cannot replace access that works.
   CONFIG="$TEMP/config" check_access
-  mv "$TEMP/config" "$CONFIG"
+
+  mkdir -p "$(dirname "$CONFIG")"
+  if [ -s "$CONFIG" ]; then
+    selected="$(kubectl --kubeconfig "$CONFIG" config current-context 2>/dev/null || true)"
+    cp -p "$CONFIG" "$CONFIG.backup"
+    # The first file wins, so this also updates an older entry of the same name.
+    KUBECONFIG="$TEMP/config:$CONFIG" kubectl config view --flatten >"$TEMP/merged"
+    if [ -n "$selected" ]; then kubectl --kubeconfig "$TEMP/merged" config use-context "$selected" >/dev/null; fi
+  else
+    kubectl --kubeconfig "$TEMP/config" config view --flatten >"$TEMP/merged"
+  fi
+  mv "$TEMP/merged" "$CONFIG"
   chmod 600 "$CONFIG"
-  say "ok   stored in $CONFIG, readable only by you"
+  say "ok   stored in $CONFIG as context $CONTEXT, readable only by you"
+  if [ -n "$selected" ] && [ "$selected" != "$CONTEXT" ]; then say "     kubectl still uses $selected by default. To switch: kubectl config use-context $CONTEXT"; fi
 }
 
 check_access() {
@@ -100,7 +122,8 @@ check_service() {
   local port log
   port="$(node -e 'const s=require("node:net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')"
   log="$(mktemp)"
-  kubectl --kubeconfig "$CONFIG" -n "$NAMESPACE" port-forward "service/$APP" "$port:80" >"$log" 2>&1 &
+  # Called directly, so that $! is kubectl itself and not a shell around it.
+  kubectl --kubeconfig "$CONFIG" --context "$CONTEXT" -n "$NAMESPACE" port-forward "service/$APP" "$port:80" >"$log" 2>&1 &
   FORWARD=$!
   for _ in $(seq 1 30); do grep -q Forwarding "$log" && break; sleep 0.5; done
   rm -f "$log"
@@ -140,7 +163,7 @@ image_exists() {
   esac
 }
 
-wait_ready() { kubectl --kubeconfig "$CONFIG" -n "$NAMESPACE" rollout status "deployment/$APP" --timeout=180s; }
+wait_ready() { cluster -n "$NAMESPACE" rollout status "deployment/$APP" --timeout=180s; }
 
 deploy() {
   local commit had_previous=no
