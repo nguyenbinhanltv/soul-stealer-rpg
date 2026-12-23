@@ -6,6 +6,9 @@ import type { Anchor, AssetLibrary, AssetName } from './contracts';
 
 const NAMES: readonly AssetName[] = ['ronin', 'blades', 'husk', 'wisp', 'brute', 'warden', 'diorama', 'props', 'trees'];
 
+/** Seconds without a single byte before loading gives up. */
+const STALL = 30;
+
 interface Manifest {
   assets: Record<string, { file: string; bytes: number; sha256: string }>;
 }
@@ -14,6 +17,27 @@ export class LoadedAssets implements AssetLibrary {
   private constructor(private readonly gltfs: Map<AssetName, GLTF>) {}
 
   static async load(baseUrl: string, onProgress: (fraction: number) => void, signal: AbortSignal): Promise<LoadedAssets> {
+    // Ends every download at once: when the game closes, when one of them fails, or when all of them stall.
+    const stop = new AbortController();
+    const cancel = () => stop.abort(signal.reason);
+    if (signal.aborted) cancel();
+    signal.addEventListener('abort', cancel, { once: true });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const alive = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => stop.abort(new Error('The download stopped. Check your connection and reload.')), STALL * 1000);
+    };
+    alive();
+    try {
+      return await LoadedAssets.download(baseUrl, onProgress, stop, alive);
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', cancel);
+    }
+  }
+
+  private static async download(baseUrl: string, onProgress: (fraction: number) => void, stop: AbortController, alive: () => void): Promise<LoadedAssets> {
+    const { signal } = stop;
     const response = await fetch(`${baseUrl}assets/manifest.json`, { signal });
     if (!response.ok) throw new Error(`Asset manifest failed to load (HTTP ${response.status})`);
     const manifest = (await response.json()) as Manifest;
@@ -26,23 +50,35 @@ export class LoadedAssets implements AssetLibrary {
     const gltfs = new Map<AssetName, GLTF>();
     const report = () => onProgress(Math.min(1, [...loaded.values()].reduce((a, b) => a + b, 0) / total));
 
-    const results = await Promise.allSettled(
+    // Settled rather than raced, so that nothing is still being parsed when the finished models are released.
+    await Promise.allSettled(
       NAMES.map(async (name) => {
-        const { file, bytes, sha256 } = manifest.assets[name];
-        // The hash in the query lets the file be cached for good and still change on deploy.
-        const res = await fetch(`${baseUrl}assets/${file}?v=${sha256.slice(0, 12)}`, { signal });
-        if (!res.ok) throw new Error(`${file} failed to load (HTTP ${res.status})`);
-        const buffer = await res.arrayBuffer();
-        gltfs.set(name, await loader.parseAsync(buffer, ''));
-        loaded.set(name, bytes);
-        report();
+        try {
+          const { file, sha256 } = manifest.assets[name];
+          // The hash in the query keeps a new release apart from a copy cached on the way.
+          const res = await fetch(`${baseUrl}assets/${file}?v=${sha256.slice(0, 12)}`, { signal });
+          if (!res.ok || !res.body) throw new Error(`${file} failed to load (HTTP ${res.status})`);
+          const chunks: Uint8Array<ArrayBuffer>[] = [];
+          let size = 0;
+          for (const reader = res.body.getReader(); ; ) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            size += value.length;
+            loaded.set(name, size);
+            alive();
+            report();
+          }
+          gltfs.set(name, await loader.parseAsync(await new Blob(chunks).arrayBuffer(), ''));
+        } catch (error) {
+          stop.abort(error); // only the first reason counts
+        }
       }),
     );
     const library = new LoadedAssets(gltfs);
-    const failure = results.find((r) => r.status === 'rejected');
-    if (failure || signal.aborted) {
+    if (signal.aborted) {
       library.dispose();
-      throw failure ? failure.reason : new DOMException('Loading was cancelled', 'AbortError');
+      throw signal.reason;
     }
     return library;
   }
