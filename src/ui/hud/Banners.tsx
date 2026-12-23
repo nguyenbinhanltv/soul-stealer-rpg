@@ -1,0 +1,126 @@
+/**
+ * Announcements in two lanes: headlines above the fight for waves, bosses and
+ * zones, and small notes at the side for ranks and blades. The store holds only
+ * the latest banner, so the lanes keep a note from cutting a headline short.
+ */
+import { useEffect, useReducer, type Dispatch } from 'react';
+import { hud, type HudBanner } from '../store';
+
+type Kind = HudBanner['kind'];
+
+const HOLD_MS: Record<Kind, number> = { wave: 2300, boss: 3200, zone: 3400, phase: 2800, rank: 4200, blade: 3000, merge: 2600 };
+const HEADLINES: ReadonlySet<Kind> = new Set<Kind>(['wave', 'boss', 'zone', 'phase']);
+/** Kinds whose title is a Vietnamese name. */
+const VIETNAMESE: ReadonlySet<Kind> = new Set<Kind>(['boss', 'rank', 'blade', 'merge']);
+const MAX_NOTES = 3;
+/** Blade news can come many times a minute; it is spoken only after this much silence. */
+const QUIET_MS = 5000;
+
+interface Lanes {
+  headline: HudBanner | null;
+  notes: readonly HudBanner[];
+  spoken: HudBanner | null;
+  spokenAt: number;
+}
+
+type Action = { type: 'show'; banner: HudBanner; now: number } | { type: 'expire'; id: number } | { type: 'clear' };
+
+const EMPTY: Lanes = { headline: null, notes: [], spoken: null, spokenAt: -Infinity };
+
+function reduce(lanes: Lanes, action: Action): Lanes {
+  switch (action.type) {
+    case 'clear':
+      return EMPTY;
+    case 'expire':
+      return {
+        ...lanes,
+        headline: lanes.headline?.id === action.id ? null : lanes.headline,
+        notes: lanes.notes.filter((note) => note.id !== action.id),
+      };
+    case 'show': {
+      const { banner, now } = action;
+      const major = HEADLINES.has(banner.kind);
+      const speak = major || banner.kind === 'rank' || now - lanes.spokenAt > QUIET_MS;
+      return {
+        headline: major ? banner : lanes.headline,
+        notes: major ? lanes.notes : [...lanes.notes, banner].slice(-MAX_NOTES),
+        spoken: speak ? banner : lanes.spoken,
+        spokenAt: speak ? now : lanes.spokenAt,
+      };
+    }
+  }
+}
+
+/**
+ * Follows the store directly rather than through a selector: two banners can
+ * arrive within one frame, and a render would only ever see the second.
+ */
+export function useBanners(): Lanes & { dispatch: Dispatch<Action> } {
+  const [lanes, dispatch] = useReducer(reduce, EMPTY);
+  useEffect(() => {
+    let last: HudBanner | null = null;
+    const read = () => {
+      const { banner } = hud.get();
+      if (banner === last) return;
+      last = banner;
+      dispatch(banner ? { type: 'show', banner, now: performance.now() } : { type: 'clear' });
+    };
+    read();
+    return hud.subscribe(read);
+  }, []);
+  return { ...lanes, dispatch };
+}
+
+interface BannerProps {
+  banner: HudBanner;
+  className: 'headline' | 'note';
+  dispatch: Dispatch<Action>;
+}
+
+function Banner({ banner, className, dispatch }: BannerProps) {
+  const { id, kind, title, sub } = banner;
+  const hold = HOLD_MS[kind];
+  useEffect(() => {
+    const timer = setTimeout(() => dispatch({ type: 'expire', id }), hold);
+    return () => clearTimeout(timer);
+  }, [dispatch, id, hold]);
+  return (
+    <div className={className} data-kind={kind} style={{ animationDuration: `${hold}ms` }}>
+      <p className={`${className}__title display`} lang={VIETNAMESE.has(kind) ? 'vi' : undefined}>
+        {title}
+      </p>
+      <p className={className === 'headline' ? 'headline__sub display-italic' : 'note__sub'}>{sub}</p>
+    </div>
+  );
+}
+
+export function Headline({ banner, dispatch }: { banner: HudBanner | null; dispatch: Dispatch<Action> }) {
+  return (
+    <div className="headlines" aria-hidden="true">
+      {banner && <Banner key={banner.id} banner={banner} className="headline" dispatch={dispatch} />}
+    </div>
+  );
+}
+
+export function Notes({ banners, dispatch }: { banners: readonly HudBanner[]; dispatch: Dispatch<Action> }) {
+  return (
+    <div className="notes" aria-hidden="true">
+      {banners.map((banner) => (
+        <Banner key={banner.id} banner={banner} className="note" dispatch={dispatch} />
+      ))}
+    </div>
+  );
+}
+
+/** The spoken version, for screen readers. */
+export function Announcer({ banner }: { banner: HudBanner | null }) {
+  return (
+    <div className="sr-only" role="status">
+      {banner && (
+        <p key={banner.id}>
+          {banner.title}. {banner.sub}.
+        </p>
+      )}
+    </div>
+  );
+}

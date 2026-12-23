@@ -1,0 +1,57 @@
+/** Chooses what is on screen. It knows the game only through its commands and touch input. */
+import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
+import { useLinger, useMediaQuery } from './hooks';
+import { Hud } from './hud/Hud';
+import { PerfPanel } from './hud/PerfPanel';
+import { Failure } from './screens/Failure';
+import { Fallen } from './screens/Fallen';
+import { Loading } from './screens/Loading';
+import { Paused } from './screens/Paused';
+import { Title } from './screens/Title';
+import { useHud, type GameCommands } from './store';
+import { TouchControls, type TouchInput } from './touch/TouchControls';
+
+type PlayableGame = GameCommands & { readonly input: TouchInput };
+
+/** Every exit animation is shorter than this. */
+const EXIT_MS = 700;
+
+/** Keeps its content mounted, and closed, until it has faded out. */
+function Fading({ when, children }: { when: boolean; children: (open: boolean) => ReactNode }) {
+  const { shown, leaving } = useLinger(when || null, EXIT_MS);
+  return shown && <div className="fading" data-leaving={leaving}>{children(!leaving)}</div>;
+}
+
+/**
+ * During play the keyboard belongs to the ronin: a clicked button must not take
+ * the focus, and Space, which dashes, must not press the one that has it.
+ */
+const PLAY_GUARDS = {
+  onMouseDown: (event: MouseEvent) => event.preventDefault(),
+  onKeyUp: (event: KeyboardEvent) => event.code === 'Space' && event.preventDefault(),
+  onContextMenu: (event: MouseEvent) => event.preventDefault(),
+};
+
+export function Interface({ game }: { game: PlayableGame | null }) {
+  const screen = useHud((s) => s.screen);
+  const touch = useMediaQuery('(pointer: coarse)');
+  const playing = screen === 'playing';
+  const menu = { touch, open: true };
+
+  return (
+    <div className="ui" data-touch={touch} {...(playing ? PLAY_GUARDS : {})}>
+      {game && (
+        <>
+          <Fading when={playing || screen === 'paused' || screen === 'dead'}>{() => <Hud game={game} active={playing} touch={touch} />}</Fading>
+          {playing && touch && <TouchControls input={game.input} />}
+          <PerfPanel game={game} active={playing || screen === 'title'} />
+          <Fading when={screen === 'title'}>{(open) => <Title {...menu} game={game} open={open} />}</Fading>
+          <Fading when={screen === 'paused'}>{(open) => <Paused {...menu} game={game} open={open} />}</Fading>
+          <Fading when={screen === 'dead'}>{(open) => <Fallen {...menu} game={game} open={open} />}</Fading>
+        </>
+      )}
+      <Fading when={screen === 'loading'}>{() => <Loading />}</Fading>
+      {screen === 'error' && <Failure />}
+    </div>
+  );
+}

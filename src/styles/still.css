@@ -1,0 +1,19 @@
+/* For players who asked for less motion: things still fade, but nothing travels, grows or turns. */
+
+@media (prefers-reduced-motion: reduce) {
+  .headline__title,
+  .headline__sub,
+  .slot__blade {
+    animation-name: appear;
+  }
+  .headline__sub::before {
+    animation: none;
+  }
+  .glyph,
+  .button::after,
+  .choice__option::after,
+  .tool::after,
+  .thumb--volley .icon {
+    transition: none;
+  }
+}

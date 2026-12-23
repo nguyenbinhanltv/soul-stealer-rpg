@@ -1,0 +1,45 @@
+/** Everything on screen during a run. It stays mounted under the menus and only fades. */
+import { useRef } from 'react';
+import { useFocusWhen } from '../hooks';
+import type { GameCommands } from '../store';
+import { Arsenal } from './Arsenal';
+import { Announcer, Headline, Notes, useBanners } from './Banners';
+import { BossBar } from './BossBar';
+import { QuickControls } from './QuickControls';
+import { RankPanel } from './RankPanel';
+import { Vitals } from './Vitals';
+import { WavePanel } from './WavePanel';
+
+interface HudProps {
+  game: GameCommands;
+  /** False while a menu covers the run. */
+  active: boolean;
+  touch: boolean;
+}
+
+export function Hud({ game, active, touch }: HudProps) {
+  const root = useRef<HTMLDivElement>(null);
+  const { headline, notes, spoken, dispatch } = useBanners();
+  // Buttons of the menu that just closed take the focus with them; keys and Tab should start here.
+  useFocusWhen(active, root);
+
+  return (
+    <div ref={root} className="hud" role="region" aria-label="Run" tabIndex={-1} inert={!active}>
+      <Headline banner={headline} dispatch={dispatch} />
+      <div className="hud__top">
+        <div className="hud__status">
+          <WavePanel />
+          <RankPanel />
+        </div>
+        <BossBar />
+        <QuickControls game={game} />
+        <Notes banners={notes} dispatch={dispatch} />
+      </div>
+      <div className="hud__bottom">
+        <Vitals />
+        <Arsenal touch={touch} />
+      </div>
+      <Announcer banner={spoken} />
+    </div>
+  );
+}

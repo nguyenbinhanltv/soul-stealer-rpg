@@ -1,0 +1,444 @@
+/* Phones, tablets and small windows: what they share, then the short ones, then the upright ones. */
+
+@media (max-width: 900px), (max-height: 560px) {
+  .ui {
+    --thumb: 72px;
+    --thumb-gap: 8px;
+  }
+  .hud,
+  .menu,
+  .touch {
+    --margin: 16px;
+  }
+
+  /* --- During play --- */
+
+  .hud {
+    --status-width: clamp(168px, 25vw, 212px);
+  }
+  .hud__top {
+    column-gap: 12px;
+  }
+  .wave__title {
+    font-size: 24px;
+  }
+  .wave__marks {
+    margin: 7px 0 2px 2px;
+  }
+  .wave__detail {
+    gap: 10px;
+    font-size: 13px;
+  }
+  .wave__zone {
+    font-size: 16px;
+  }
+  .rank {
+    margin-top: 8px;
+  }
+  .rank__name {
+    font-size: 18px;
+  }
+  .rank__meaning {
+    font-size: 16px;
+  }
+  .rank .meter {
+    width: 150px;
+    margin: 5px 0;
+  }
+  .rank__goal,
+  .note__sub {
+    font-size: 12px;
+  }
+  .note__title {
+    font-size: 18px;
+  }
+  .note:nth-last-child(n + 3) {
+    display: none;
+  }
+
+  .tool__long,
+  .quick .key-hint {
+    display: none;
+  }
+  .tool--auto {
+    margin-right: 0;
+  }
+  .tool--auto[aria-pressed]::after {
+    right: 8px;
+    left: 8px;
+    display: block;
+  }
+  .tool--auto[aria-pressed='false'] {
+    color: var(--text-soft);
+  }
+
+  .boss__name {
+    font-size: 22px;
+  }
+  .boss .meter {
+    margin: 5px 0 4px;
+  }
+  .boss__epithet {
+    font-size: 16px;
+  }
+
+  .headline__sub {
+    font-size: 18px;
+  }
+  .headline__sub::before {
+    margin-bottom: 6px;
+  }
+
+  .hud__bottom {
+    gap: 14px;
+  }
+  .fan {
+    --k: 0.74px;
+  }
+  .slot__tier {
+    font-size: 13px;
+  }
+  .health__numbers {
+    margin-bottom: 5px;
+  }
+  .health__now {
+    font-size: 24px;
+  }
+  .health__max {
+    font-size: 16px;
+  }
+  .meter--health {
+    height: 8px;
+  }
+  .meter--souls {
+    margin-bottom: 4px;
+  }
+  .souls {
+    margin-top: 4px;
+    font-size: 12px;
+  }
+
+  .perf {
+    top: calc(max(16px, env(safe-area-inset-top)) + 84px);
+    right: max(16px, env(safe-area-inset-right));
+    width: 330px;
+    padding: 6px 12px 0;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .perf__figures {
+    grid-template: repeat(4, auto) / minmax(0, 5fr) minmax(0, 4fr);
+    grid-auto-flow: column;
+    gap: 1px 20px;
+  }
+  .perf .choice {
+    justify-content: flex-start;
+    margin-top: 0;
+  }
+
+  /* --- Menus --- */
+
+  .menu__title {
+    font-size: 40px;
+  }
+  .button {
+    font-size: 21px;
+  }
+  .button--primary {
+    min-height: 48px;
+    font-size: 24px;
+  }
+  .menu__actions {
+    gap: 0;
+  }
+  .title__sub {
+    font-size: 20px;
+  }
+  .choice--season {
+    gap: 22px;
+  }
+  .season__name {
+    font-size: 20px;
+  }
+  .controls {
+    row-gap: 4px;
+    font-size: 13px;
+  }
+}
+
+/* --- Wide but short ------------------------------------------------------------ */
+
+@media (max-height: 560px) {
+  .hud::before {
+    background-size:
+      100% 190px,
+      100% 170px;
+  }
+  .headline {
+    top: 88px;
+  }
+  .headline[data-kind='wave'] {
+    top: 20px;
+  }
+  .headline .headline__title {
+    font-size: 34px;
+  }
+  .headline__sub {
+    margin-top: 2px;
+    font-size: 17px;
+  }
+  .headline__sub::before {
+    margin-bottom: 4px;
+  }
+
+  /* They have to end above the left thumb. */
+  .notes {
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .note {
+    padding: 3px 24px 4px 12px;
+  }
+
+  .title__name {
+    font-size: min(22vh, 15vw);
+  }
+  .title__sub {
+    margin-top: 4px;
+  }
+  .title__start {
+    margin: 12px 0 20px;
+    gap: 22px;
+  }
+  /* In two lines it stays clear of the ronin. */
+  .title__start p {
+    max-width: 160px;
+    line-height: 1.35;
+    text-wrap: balance;
+  }
+  .ui[data-touch='true'] .controls--compact .controls__row {
+    min-height: 0;
+  }
+
+  .paused {
+    gap: 32px;
+  }
+  .paused__run {
+    margin: 4px 0 14px;
+    font-size: 18px;
+  }
+  .paused__side {
+    width: 400px;
+    padding-left: 32px;
+  }
+  .paused__side .choice {
+    margin-bottom: 10px;
+  }
+
+  .fallen {
+    grid-template:
+      'title figures' auto
+      'rank figures' auto
+      'actions figures' auto / auto auto;
+    align-content: center;
+    justify-content: center;
+    gap: 14px 64px;
+    background: rgb(var(--ink) / 0.78);
+  }
+  .fallen .menu__title {
+    grid-area: title;
+  }
+  .fallen__rank {
+    grid-area: rank;
+  }
+  .fallen .menu__actions {
+    grid-area: actions;
+  }
+  .fallen__figures {
+    grid-area: figures;
+    align-self: center;
+    width: 280px;
+  }
+  .fallen__rank-name {
+    margin: 0;
+    font-size: 28px;
+  }
+  .fallen__rank-meaning {
+    font-size: 20px;
+  }
+}
+
+/* The smallest phones, on their side. */
+@media (max-width: 740px) and (max-height: 560px) {
+  .note:nth-last-child(n + 2) {
+    display: none;
+  }
+  .fan {
+    --k: 0.62px;
+  }
+  .ui[data-touch='true'] .hud__bottom {
+    grid-template-columns: 150px auto;
+    gap: 12px;
+  }
+}
+
+/* --- Upright --------------------------------------------------------------------- */
+
+@media (max-width: 620px), (max-width: 1000px) and (orientation: portrait) {
+  .hud {
+    /* How far the row at the bottom reaches up. */
+    --deck: calc(var(--bottom) + 158px);
+  }
+  .hud::before {
+    background-size:
+      100% 230px,
+      100% calc(var(--deck) * 1.7);
+  }
+  .hud__top {
+    grid-template:
+      'status quick' auto
+      'boss boss' auto / minmax(0, 1fr) auto;
+  }
+  .boss {
+    position: relative;
+    margin-top: 14px;
+  }
+  /* It hangs below the shade along the top edge, so it brings its own. */
+  .boss::before {
+    position: absolute;
+    z-index: -1;
+    inset: -14px calc(-1 * var(--right)) -34px calc(-1 * var(--left));
+    background: radial-gradient(
+      closest-side,
+      rgb(var(--ink) / 0.46),
+      rgb(var(--ink) / 0.41) 30%,
+      rgb(var(--ink) / 0.27) 55%,
+      rgb(var(--ink) / 0.1) 80%,
+      transparent
+    );
+    content: '';
+    transition: opacity 300ms;
+  }
+  /* A headline's shade reaches this far already. */
+  .headlines:not(:empty) ~ .hud__top .boss::before {
+    opacity: 0;
+  }
+  .headline {
+    top: calc(var(--top) + 212px);
+    padding: 0 16px;
+  }
+  .headline[data-kind='wave'] {
+    top: calc(var(--top) + 156px);
+  }
+
+  /* The headline takes the room below the panels, so notes gather above the health bar, one line each. */
+  .notes {
+    position: fixed;
+    bottom: calc(var(--deck) + 10px);
+    left: var(--left);
+    gap: 6px;
+    margin: 0;
+  }
+  .note {
+    display: flex;
+    align-items: baseline;
+    padding: 2px 32px 3px 10px;
+    gap: 10px;
+  }
+
+  .hud__bottom {
+    grid-template: 'vitals' auto 'arsenal' auto / minmax(0, 1fr);
+    justify-items: center;
+  }
+  .vitals {
+    width: min(400px, 100%);
+  }
+  .fan {
+    --k: 0.66px;
+  }
+
+  /* Hands take the whole width here, so the row moves up above them. */
+  .ui[data-touch='true'] .hud {
+    --deck: calc(var(--bottom) + 2 * var(--thumb) + var(--thumb-gap) + 90px);
+  }
+  .ui[data-touch='true'] .hud__bottom {
+    right: var(--right);
+    bottom: calc(var(--deck) - 74px);
+    left: var(--left);
+    grid-template: 'vitals arsenal' auto / minmax(0, 400px) auto;
+    justify-content: center;
+  }
+  .ui[data-touch='true'] .controls--compact {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Below the boss bar. */
+  .perf {
+    top: calc(max(16px, env(safe-area-inset-top)) + 212px);
+  }
+
+  .title {
+    grid-template:
+      'head' auto
+      '.' 1fr
+      'start' auto
+      'season' auto
+      'controls' auto / minmax(0, 420px);
+  }
+  .title::before {
+    background:
+      linear-gradient(rgb(var(--ink) / 0.72), rgb(var(--ink) / 0.6) 14%, rgb(var(--ink) / 0.26) 27%, transparent 38%),
+      linear-gradient(0deg, rgb(var(--ink) / 0.86), rgb(var(--ink) / 0.76) 22%, rgb(var(--ink) / 0.4) 36%, transparent 50%);
+  }
+  .title__head {
+    margin-top: 10px;
+  }
+  .title__name {
+    font-size: min(27vw, 13vh);
+  }
+  .title__start {
+    flex-wrap: wrap;
+    margin: 0 0 20px;
+    gap: 12px 20px;
+  }
+  .choice--season {
+    justify-content: space-between;
+  }
+  .title .controls {
+    margin-top: 18px;
+  }
+  .controls--compact {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .paused {
+    grid-template-columns: minmax(0, 360px);
+    align-content: safe center;
+    gap: 22px;
+  }
+  .paused__run {
+    margin-bottom: 18px;
+  }
+  .paused__side {
+    width: auto;
+    padding: 20px 0 0;
+    border-top: 1px solid var(--rule);
+    border-left: 0;
+  }
+
+  .fallen {
+    align-content: safe end;
+    gap: 18px;
+    background: linear-gradient(
+      0deg,
+      rgb(var(--ink) / 0.9),
+      rgb(var(--ink) / 0.84) 45%,
+      rgb(var(--ink) / 0.62) 62%,
+      rgb(var(--ink) / 0.24) 80%,
+      rgb(var(--ink) / 0.1)
+    );
+  }
+  .fallen__rank-name {
+    font-size: 32px;
+  }
+}

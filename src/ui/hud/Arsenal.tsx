@@ -1,0 +1,121 @@
+/** The blade fan, with dash and volley readiness on either side. */
+import type { CSSProperties } from 'react';
+import { BLADES, MAX_BLADES } from '../../game/config';
+import type { BladePhase, VolleyState } from '../../game/types';
+import { percent, roman } from '../format';
+import { BladeGlyph } from '../parts/BladeGlyph';
+import { KeyHint } from '../parts/Button';
+import { Meter } from '../parts/Meter';
+import { useHud, type HudBlade } from '../store';
+
+type Place = 'home' | 'away' | 'returning';
+
+function placeOf(phase: BladePhase): Place {
+  if (phase === 'orbit') return 'home';
+  return phase === 'recall' ? 'returning' : 'away';
+}
+
+const PLACE_TEXT: Record<Place, string> = { home: 'in the fan', away: 'in the field', returning: 'coming back' };
+
+function Slot({ blade, index }: { blade: HudBlade | undefined; index: number }) {
+  const position = { '--slot': index } as CSSProperties;
+  if (!blade) {
+    return (
+      <li className="slot slot--empty" style={position}>
+        <span className="sr-only">Empty</span>
+      </li>
+    );
+  }
+  const place = placeOf(blade.phase);
+  return (
+    <li className={`slot slot--${place}`} style={position}>
+      {/* Keyed by tier as well, so a merge draws the blade in again. */}
+      <span key={`${blade.id}-${blade.tier}`} className="slot__blade">
+        <BladeGlyph archetype={blade.archetype} />
+      </span>
+      <span className="slot__tier display" aria-hidden="true">
+        {roman(blade.tier)}
+      </span>
+      <span className="sr-only">
+        <span lang="vi">{BLADES[blade.archetype].name}</span>, tier {blade.tier}, {PLACE_TEXT[place]}
+      </span>
+    </li>
+  );
+}
+
+/** An arc about the point the fan turns on, in the units of `.fan`. */
+const RAIL = 'M37.100 88.600A195 195 0 0 1 198.900 88.600';
+
+/** Fills from one end to the other while the volley cools down. */
+function Rail() {
+  const ready = useHud((s) => s.volleyReady);
+  return (
+    <svg className="fan__rail" viewBox="0 0 236 106" aria-hidden="true">
+      <path d={RAIL} />
+      <path className="fan__sweep" d={RAIL} pathLength={1} strokeDashoffset={1 - ready} />
+    </svg>
+  );
+}
+
+function Fan() {
+  const blades = useHud((s) => s.blades);
+  const volley = useHud((s) => s.volley);
+  return (
+    <div className="fan" data-volley={volley}>
+      <Rail />
+      <ol aria-label="Spirit blades">
+        {Array.from({ length: MAX_BLADES }, (_, i) => (
+          <Slot key={blades[i]?.id ?? `empty-${i}`} blade={blades[i]} index={i} />
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+interface AbilityProps {
+  label: string;
+  hotkey: string;
+  /** 0..1 */
+  ready: number;
+  className: string;
+}
+
+function Ability({ label, hotkey, ready, className }: AbilityProps) {
+  return (
+    <div className={`ability ${className}`} data-ready={ready >= 1}>
+      <p className="ability__name" aria-hidden="true">
+        <KeyHint>{hotkey}</KeyHint>
+        {label}
+      </p>
+      <Meter label={label} value={ready} text={ready >= 1 ? 'Ready' : percent(ready)} className="meter--thin" />
+    </div>
+  );
+}
+
+function Dash() {
+  const ready = useHud((s) => s.dash);
+  return <Ability label="Dash" hotkey="Space" ready={ready} className="ability--dash" />;
+}
+
+export const VOLLEY_LABEL: Record<VolleyState['phase'], string> = {
+  ready: 'Volley',
+  flying: 'Recall',
+  recalling: 'Returning',
+  cooldown: 'Volley',
+};
+
+function Volley() {
+  const phase = useHud((s) => s.volley);
+  const ready = useHud((s) => s.volleyReady);
+  return <Ability label={VOLLEY_LABEL[phase]} hotkey="E" ready={ready} className="ability--volley" />;
+}
+
+export function Arsenal({ touch }: { touch: boolean }) {
+  return (
+    <section className="arsenal" aria-label="Blades">
+      {!touch && <Dash />}
+      <Fan />
+      {!touch && <Volley />}
+    </section>
+  );
+}

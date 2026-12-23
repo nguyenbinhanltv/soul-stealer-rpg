@@ -1,0 +1,131 @@
+/* Thumb controls, and the layout that makes room for them. */
+
+.touch {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  animation: appear 400ms backwards;
+}
+
+.stick {
+  position: absolute;
+  inset: 0 50% 0 0;
+  pointer-events: auto;
+  touch-action: none;
+}
+.stick__base {
+  position: absolute;
+  top: calc(var(--stick) / -2);
+  left: calc(var(--stick) / -2);
+  width: var(--stick);
+  height: var(--stick);
+  border: 1.5px solid rgb(var(--paper) / 0.6);
+  border-radius: 50%;
+  background: rgb(var(--ink) / 0.3);
+  box-shadow: 0 0 6px rgb(var(--ink) / 0.35);
+}
+.stick__knob {
+  position: absolute;
+  inset: 32px;
+  border-radius: 50%;
+  background: rgb(var(--paper) / 0.9);
+}
+/* At rest it only marks where a thumb would sit. */
+.stick[data-held='false'] .stick__base {
+  top: auto;
+  bottom: var(--bottom);
+  left: var(--left);
+  opacity: 0.6;
+}
+
+.touch__buttons {
+  position: absolute;
+  right: var(--right);
+  bottom: var(--bottom);
+  display: grid;
+  grid-template:
+    '. slash' var(--thumb)
+    'volley dash' var(--thumb) / var(--thumb) var(--thumb);
+  gap: var(--thumb-gap);
+}
+.touch .thumb {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  border-radius: 50%;
+  touch-action: none;
+}
+.thumb--slash {
+  grid-area: slash;
+}
+.thumb--volley {
+  grid-area: volley;
+}
+.thumb--dash {
+  grid-area: dash;
+}
+.thumb__disc {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 1.5px solid rgb(var(--paper) / 0.6);
+  border-radius: 50%;
+  background: rgb(var(--ink) / 0.62);
+}
+.thumb[data-ready='true'] .thumb__disc {
+  border-color: rgb(var(--paper));
+}
+.thumb__fill {
+  position: absolute;
+  inset: 0;
+  background: rgb(var(--paper) / 0.2);
+  transition: transform 100ms linear;
+}
+.thumb .icon,
+.thumb__label {
+  position: relative;
+}
+.thumb__label {
+  font-size: 12px;
+  line-height: 1.2;
+}
+.thumb:active .thumb__disc {
+  background: rgb(var(--paper) / 0.4);
+}
+.thumb--volley .icon {
+  transition: transform 300ms var(--ease-out);
+}
+.thumb--flying .icon,
+.thumb--recalling .icon {
+  transform: rotate(180deg);
+}
+
+/* Hands cover both bottom corners. Health and blades stand beside them, which leaves the middle to the ronin. */
+.ui[data-touch='true'] .hud__bottom {
+  right: calc(var(--right) + 2 * var(--thumb) + var(--thumb-gap) + 16px);
+  left: calc(var(--left) + var(--stick) + 16px);
+  grid-template: 'vitals arsenal' auto / minmax(0, min(300px, 26vw)) auto;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* Few enough lines to stack, away from his feet. */
+.ui[data-touch='true'] .controls--compact {
+  grid-template-columns: auto;
+}
+
+/* Nobody has these keys at hand. */
+.ui[data-touch='true'] .key-hint {
+  display: none;
+}
+
+/* Fingers need more room than a pointer does, but the underline stays close to its word. */
+.ui[data-touch='true'] .tool,
+.ui[data-touch='true'] .choice__option {
+  min-width: 44px;
+  min-height: 44px;
+}
+.ui[data-touch='true'] .choice--quality .choice__option::after {
+  bottom: 4px;
+}

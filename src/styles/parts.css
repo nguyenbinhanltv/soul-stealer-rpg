@@ -1,0 +1,267 @@
+/* Pieces used by both the HUD and the menus. */
+
+.icon {
+  display: block;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lozenge {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border: 1px solid currentColor;
+  transform: rotate(45deg);
+}
+.lozenge[data-on='true'] {
+  background: currentColor;
+}
+
+.key {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 6px 2px;
+  border: 1px solid rgb(var(--paper) / 0.42);
+  border-radius: 3px;
+  background: rgb(var(--ink) / 0.4);
+  color: var(--text);
+  font-family: var(--body);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* --- Buttons ---------------------------------------------------------------- */
+
+.button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+  color: var(--text-soft);
+  font-size: 24px;
+  line-height: 1.2;
+  text-align: left;
+  transition: color 160ms;
+}
+.button::after {
+  position: absolute;
+  right: 0;
+  bottom: 6px;
+  left: 0;
+  height: 1px;
+  background: currentColor;
+  content: '';
+  opacity: 0;
+  transform: scaleX(0.4);
+  transform-origin: left;
+  transition:
+    opacity 160ms,
+    transform 260ms var(--ease-out);
+}
+.button:hover,
+.button:focus-visible {
+  color: var(--text);
+}
+.button:hover::after,
+.button:focus-visible::after {
+  opacity: 1;
+  transform: none;
+}
+
+/*
+ * Paper cut like a blade tip. The shape and its focus ring are drawn behind the
+ * label, because a clip on the button itself would cut the ring off.
+ */
+.button--primary {
+  --cut: 18px;
+  z-index: 0;
+  min-height: 56px;
+  padding: 0 40px 3px 24px;
+  color: rgb(var(--ink));
+  font-size: 28px;
+  text-shadow: none;
+}
+.button--primary:hover,
+.button--primary:focus-visible {
+  color: rgb(var(--ink));
+}
+.button--primary::before,
+.button--primary::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  height: auto;
+  background: rgb(var(--paper));
+  clip-path: polygon(0 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
+  opacity: 1;
+  transform: none;
+  transition: background 160ms;
+}
+.button--primary:hover::after {
+  background: rgb(255 253 248);
+}
+.button--primary:active::after {
+  background: rgb(var(--paper) / 0.8);
+}
+/* An ink border behind the paper, then a paper line that follows its outline. */
+.button--primary:focus-visible {
+  box-shadow: none;
+  filter: drop-shadow(1px 0 rgb(var(--paper))) drop-shadow(-1px 0 rgb(var(--paper))) drop-shadow(0 1px rgb(var(--paper)))
+    drop-shadow(0 -1px rgb(var(--paper)));
+  /* Still drawn where the system replaces colours. */
+  outline-color: transparent;
+}
+.button--primary:focus-visible::before {
+  --cut: 20px;
+  z-index: -2;
+  inset: -4px -6px -4px -4px;
+  background: rgb(var(--ink));
+  content: '';
+}
+.button--primary .key {
+  border-color: rgb(var(--ink) / 0.4);
+  background: none;
+  color: rgb(var(--ink) / 0.82);
+}
+
+/* --- Choices ---------------------------------------------------------------- */
+
+.choice {
+  display: flex;
+}
+.choice__option {
+  position: relative;
+  color: var(--text-faint);
+  transition: color 160ms;
+}
+.choice__option:hover,
+.choice__option[aria-pressed='true'] {
+  color: var(--text);
+}
+/* What is on is underlined, in choices and toggles alike. */
+.choice__option::after,
+.tool[aria-pressed]::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1.5px;
+  background: currentColor;
+  content: '';
+  transform: scaleX(0);
+  transition: transform 260ms var(--ease-out);
+}
+.choice__option[aria-pressed='true']::after,
+.tool[aria-pressed='true']::after {
+  transform: none;
+}
+
+/* The words, not their larger targets, line up with what is above them. */
+.choice--quality {
+  margin-left: -10px;
+}
+.choice--quality .choice__option {
+  min-height: 36px;
+  padding: 0 10px;
+}
+.choice--quality .choice__option::after {
+  right: 10px;
+  left: 10px;
+}
+
+.choice--icons .choice__option {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+}
+.choice--icons .choice__option::after,
+.tool[aria-pressed]::after {
+  right: 10px;
+  bottom: 3px;
+  left: 10px;
+}
+/* This one says On or Off where there is room to. */
+.tool--auto[aria-pressed]::after {
+  display: none;
+}
+.choice--icons .icon {
+  width: 22px;
+  height: 22px;
+}
+
+/* --- Meters ----------------------------------------------------------------- */
+
+.meter {
+  position: relative;
+  height: 8px;
+  overflow: hidden;
+  background: rgb(var(--ink) / 0.62);
+  /* On black water, only this shows how long the bar is. */
+  box-shadow: inset 0 0 0 1px rgb(var(--paper) / 0.3);
+}
+.meter__fill,
+.meter__trail {
+  position: absolute;
+  inset: 0;
+  background: rgb(var(--paper));
+}
+.meter__fill {
+  /* The store updates twelve times a second; this fills in between. */
+  transition: transform 100ms linear;
+}
+.meter__trail {
+  background: rgb(var(--paper) / 0.45);
+  transform: translateX(-100%);
+}
+.meter--thin {
+  height: 2px;
+  background: rgb(var(--paper) / 0.26);
+  /* A hairline needs its own dark edge to show on snow. */
+  box-shadow: 0 0 3px rgb(var(--ink) / 0.7);
+}
+
+/* --- Control list ------------------------------------------------------------ */
+
+.controls {
+  display: grid;
+  gap: 8px;
+}
+.controls__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 24px;
+}
+.controls dt {
+  color: var(--text-soft);
+}
+.controls dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 8px;
+  color: var(--text);
+  text-align: right;
+}
+.controls__keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.controls__or {
+  margin-right: 4px;
+  color: var(--text-faint);
+  font-size: 12px;
+}

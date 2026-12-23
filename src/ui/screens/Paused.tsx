@@ -1,0 +1,52 @@
+import { useRef } from 'react';
+import { RANKS } from '../../game/config';
+import { roman } from '../format';
+import { useFocusWhen } from '../hooks';
+import { Button } from '../parts/Button';
+import { QualityChoice } from '../parts/Choice';
+import { ControlList } from '../parts/ControlList';
+import { useHud, type GameCommands } from '../store';
+import { Menu, type MenuScreenProps } from './Menu';
+
+function RunSummary() {
+  const zone = useHud((s) => s.zone);
+  const wave = useHud((s) => s.wave);
+  const total = useHud((s) => s.waveTotal);
+  const rank = useHud((s) => s.rank);
+  return (
+    <p className="paused__run display-italic">
+      Zone {roman(zone)}, wave {wave} of {total}, <span className="display" lang="vi">
+        {RANKS[rank].name}
+      </span>
+    </p>
+  );
+}
+
+export function Paused({ game, open, touch }: MenuScreenProps<GameCommands>) {
+  const resume = useRef<HTMLButtonElement>(null);
+  useFocusWhen(open, resume);
+
+  return (
+    <Menu className="paused" labelledBy="paused-title" open={open} modal>
+      <div className="paused__main">
+        <h2 id="paused-title" className="menu__title display">
+          Paused
+        </h2>
+        <RunSummary />
+        <div className="menu__actions">
+          <Button ref={resume} primary hint={touch ? undefined : 'Esc'} onClick={() => game.resume()}>
+            Resume
+          </Button>
+          <Button onClick={() => game.start()}>Restart</Button>
+          <Button onClick={() => game.toTitle()}>Back to title</Button>
+        </div>
+      </div>
+      <div className="paused__side">
+        <h3 className="menu__label">Quality</h3>
+        <QualityChoice onChange={(level) => game.setQuality(level)} />
+        <h3 className="menu__label">Controls</h3>
+        <ControlList touch={touch} />
+      </div>
+    </Menu>
+  );
+}

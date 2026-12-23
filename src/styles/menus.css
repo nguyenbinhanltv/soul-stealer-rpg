@@ -1,0 +1,302 @@
+/* Loading, title, pause, results and failure. */
+
+.menu {
+  position: absolute;
+  inset: 0;
+  padding: var(--top) var(--right) var(--bottom) var(--left);
+  outline: none;
+  box-shadow: none;
+  animation: appear 420ms backwards;
+}
+/* The title leaves the scene in reach; the others cover a run that has stopped. */
+.menu:not(.title) {
+  pointer-events: auto;
+}
+.fading[data-leaving='true'] > .menu {
+  animation: vanish 260ms both;
+}
+
+.menu__title {
+  font-size: 56px;
+  line-height: 1;
+}
+.menu__label {
+  color: var(--text-faint);
+  font-size: 13px;
+}
+.menu__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  transition: opacity 500ms;
+}
+.menu__actions .button--primary {
+  margin-bottom: 8px;
+}
+.menu__actions[inert] {
+  opacity: 0;
+}
+
+/* --- Loading ------------------------------------------------------------------- */
+
+.loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  background: rgb(var(--ink));
+  text-align: center;
+}
+.fading[data-leaving='true'] > .loading {
+  animation: vanish 680ms both;
+}
+.loading__title {
+  font-size: clamp(52px, 11vmin, 92px);
+  line-height: 1.1;
+}
+.loading__line {
+  width: min(280px, 60vw);
+  height: 1px;
+  margin: 30px 0 14px;
+  background: rgb(var(--paper) / 0.2);
+}
+.loading__fill {
+  display: block;
+  height: 100%;
+  background: rgb(var(--paper));
+  transform-origin: left;
+  transition: transform 300ms var(--ease-out);
+}
+.loading__note {
+  color: var(--text-faint);
+  font-size: 13px;
+}
+
+/* --- Failure -------------------------------------------------------------------- */
+
+.failure {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: 24px;
+  background: rgb(var(--ink) / 0.94);
+  text-align: center;
+  pointer-events: auto;
+}
+.failure__title {
+  font-size: 44px;
+  line-height: 1.1;
+}
+.failure__message {
+  max-width: 520px;
+  margin: 16px 0 30px;
+  color: var(--text-soft);
+  font-size: 16px;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* --- Title ------------------------------------------------------------------------ */
+
+/* The ronin stands in the middle, so words keep to the left and the bottom edge. */
+.title {
+  --margin: 64px;
+  display: grid;
+  grid-template:
+    'head head' 1fr
+    'start start' auto
+    'season controls' auto / 1fr auto;
+  align-items: end;
+}
+.title::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      rgb(var(--ink) / 0.74),
+      rgb(var(--ink) / 0.68) 12%,
+      rgb(var(--ink) / 0.52) 24%,
+      rgb(var(--ink) / 0.3) 36%,
+      rgb(var(--ink) / 0.12) 46%,
+      transparent 58%
+    ),
+    linear-gradient(
+      0deg,
+      rgb(var(--ink) / 0.76),
+      rgb(var(--ink) / 0.68) 9%,
+      rgb(var(--ink) / 0.46) 18%,
+      rgb(var(--ink) / 0.2) 28%,
+      transparent 42%
+    );
+  content: '';
+}
+.title__head {
+  grid-area: head;
+}
+.title__name {
+  margin-left: -0.03em;
+  font-size: clamp(96px, 20.5vh, 188px);
+  line-height: 0.98;
+  text-transform: uppercase;
+}
+.title__name span {
+  display: block;
+}
+.title__sub {
+  margin-top: 14px;
+  font-size: 27px;
+  line-height: 1.3;
+}
+.title__start {
+  grid-area: start;
+  display: flex;
+  align-items: center;
+  margin: 30px 0 48px;
+  gap: 28px;
+}
+.title .choice--season {
+  grid-area: season;
+}
+.title .controls {
+  grid-area: controls;
+}
+
+.choice--season {
+  gap: 34px;
+}
+.choice--season .choice__option {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: 10px;
+  padding-bottom: 8px;
+  text-align: left;
+}
+.choice--season .icon {
+  grid-row: span 2;
+  width: 26px;
+  height: 26px;
+}
+.season__name {
+  font-size: 24px;
+  line-height: 1.1;
+}
+.season__meaning {
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.controls--compact {
+  grid-template-columns: repeat(3, auto);
+  gap: 8px 30px;
+}
+.controls--compact .controls__row {
+  gap: 12px;
+  white-space: nowrap;
+}
+@media (max-width: 1180px) {
+  .controls--compact {
+    grid-template-columns: repeat(2, auto);
+    gap: 4px 22px;
+  }
+}
+
+/* --- Pause ------------------------------------------------------------------------- */
+
+.paused {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-content: center;
+  justify-content: center;
+  gap: 64px;
+  overflow-y: auto;
+  background: rgb(var(--ink) / 0.8);
+}
+.paused__run {
+  margin: 10px 0 32px;
+  color: var(--text-soft);
+  font-size: 20px;
+  line-height: 1.3;
+}
+.paused__run .display {
+  white-space: nowrap;
+}
+.paused__side {
+  width: 444px;
+  padding-left: 64px;
+  border-left: 1px solid var(--rule);
+}
+.paused__side .choice {
+  margin-block: 2px 26px;
+}
+.paused__side .controls {
+  margin-top: 12px;
+}
+
+/* --- Results --------------------------------------------------------------------------- */
+
+.fallen {
+  --margin: 72px;
+  display: grid;
+  align-content: center;
+  justify-content: start;
+  gap: 28px;
+  overflow-y: auto;
+  background: linear-gradient(
+    90deg,
+    rgb(var(--ink) / 0.88),
+    rgb(var(--ink) / 0.84) 14%,
+    rgb(var(--ink) / 0.7) 28%,
+    rgb(var(--ink) / 0.46) 42%,
+    rgb(var(--ink) / 0.26) 56%,
+    rgb(var(--ink) / 0.16) 72%
+  );
+}
+.fallen__rank-name {
+  margin: 4px 0 6px;
+  font-size: 38px;
+  line-height: 1.15;
+}
+.fallen__rank-meaning {
+  margin-left: 6px;
+  color: var(--text-soft);
+  font-size: 25px;
+}
+.fallen__points {
+  font-size: 15px;
+}
+.fallen__best {
+  margin-left: 20px;
+  color: var(--text-soft);
+}
+.fallen__figures {
+  width: 320px;
+  max-width: 100%;
+  padding: 14px 0;
+  border: solid var(--rule);
+  border-width: 1px 0;
+}
+.fallen__figure {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+}
+.fallen__figure dt {
+  color: var(--text-soft);
+}
+.fallen__figure dd {
+  font-size: 16px;
+}
+
+@keyframes vanish {
+  to {
+    opacity: 0;
+  }
+}

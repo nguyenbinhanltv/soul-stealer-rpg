@@ -1,0 +1,543 @@
+/* The layer over the game. Only its buttons take the pointer. */
+
+.ui {
+  /* The touch controls, which the rest of the HUD keeps clear of. */
+  --stick: 116px;
+  --thumb: 76px;
+  --thumb-gap: 10px;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  /* Text sits straight on the scene, which may be snow or black water. */
+  text-shadow:
+    0 0 1px rgb(var(--ink) / 0.9),
+    0 0 4px rgb(var(--ink) / 0.75),
+    0 1px 12px rgb(var(--ink) / 0.6);
+}
+/* Monitors with this many pixels pack them tighter, so everything grows to stay as easy to read. */
+@media (min-width: 2200px) and (min-height: 1200px) and (pointer: fine) {
+  .ui {
+    zoom: 1.3;
+  }
+}
+@media (min-width: 3400px) and (min-height: 1900px) and (pointer: fine) {
+  .ui {
+    zoom: 1.9;
+  }
+}
+.ui button {
+  pointer-events: auto;
+  /* No zoom on a double tap. */
+  touch-action: manipulation;
+}
+
+/* Every full-screen layer keeps clear of the edge and of notches by its own margin. */
+.hud,
+.menu,
+.touch {
+  --margin: 32px;
+  --top: max(var(--margin), env(safe-area-inset-top));
+  --right: max(var(--margin), env(safe-area-inset-right));
+  --bottom: max(var(--margin), env(safe-area-inset-bottom));
+  --left: max(var(--margin), env(safe-area-inset-left));
+}
+
+/* Exists for its state; what it holds is laid out by .ui. */
+.fading {
+  display: contents;
+}
+
+.hud {
+  --status-width: 264px;
+  position: absolute;
+  inset: 0;
+  outline: none;
+  box-shadow: none;
+  animation: appear 700ms backwards;
+  transition: opacity 240ms;
+}
+.hud[inert] {
+  opacity: 0;
+}
+
+/* Shade along the edges that carry text, eased so it has no visible end. */
+.hud::before {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+        rgb(var(--ink) / 0.58),
+        rgb(var(--ink) / 0.53) 20%,
+        rgb(var(--ink) / 0.4) 42%,
+        rgb(var(--ink) / 0.21) 64%,
+        rgb(var(--ink) / 0.07) 84%,
+        transparent
+      )
+      top / 100% 260px no-repeat,
+    linear-gradient(
+        0deg,
+        rgb(var(--ink) / 0.6),
+        rgb(var(--ink) / 0.55) 20%,
+        rgb(var(--ink) / 0.42) 42%,
+        rgb(var(--ink) / 0.22) 64%,
+        rgb(var(--ink) / 0.07) 84%,
+        transparent
+      )
+      bottom / 100% 230px no-repeat;
+  content: '';
+}
+
+/*
+ * Status on the left, controls on the right, the boss between them, notes below.
+ * The outer columns are equal, which keeps the boss in the middle of the screen.
+ */
+.hud__top {
+  position: absolute;
+  top: var(--top);
+  right: var(--right);
+  left: var(--left);
+  display: grid;
+  grid-template:
+    'status boss quick' auto
+    'notes . .' auto / var(--status-width) minmax(0, 1fr) var(--status-width);
+  align-items: start;
+  column-gap: 28px;
+}
+
+/* --- Top left: wave and rank ------------------------------------------------- */
+
+.hud__status {
+  grid-area: status;
+  min-width: 0;
+}
+
+.wave__title {
+  font-size: 30px;
+  line-height: 1;
+}
+.wave__marks {
+  display: flex;
+  align-items: center;
+  height: 12px;
+  margin: 12px 0 7px 2px;
+  gap: 11px;
+}
+.wave__mark {
+  width: 7px;
+  height: 7px;
+  border: 1px solid rgb(var(--paper) / 0.72);
+  box-shadow: 0 0 4px rgb(var(--ink) / 0.8);
+  transform: rotate(45deg);
+}
+/* The last wave is the boss. */
+.wave__mark:last-child {
+  width: 10px;
+  height: 10px;
+}
+.wave__mark--done {
+  background: rgb(var(--paper));
+}
+.wave__mark--now {
+  outline: 1px solid rgb(var(--paper) / 0.72);
+  outline-offset: 2px;
+  border-color: rgb(var(--paper));
+  background: rgb(var(--paper));
+}
+.wave__detail {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  white-space: nowrap;
+}
+.wave__zone {
+  font-size: 18px;
+}
+
+.rank {
+  margin-top: 18px;
+}
+.rank__title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  white-space: nowrap;
+}
+.rank__name {
+  font-size: 22px;
+  line-height: 1.2;
+}
+.rank__meaning {
+  overflow: hidden;
+  font-size: 18px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+}
+.rank .meter {
+  width: 200px;
+  max-width: 100%;
+  margin: 8px 0 7px;
+}
+.rank__goal {
+  font-size: 13px;
+}
+
+/* --- Top right: quick controls ------------------------------------------------ */
+
+.quick {
+  display: flex;
+  flex-direction: column;
+  grid-area: quick;
+  align-items: flex-end;
+  /* The outermost icons, not their larger targets, line up with the margin. */
+  margin: -9px -9px 0 0;
+  gap: 4px;
+}
+.quick__row {
+  display: flex;
+  align-items: center;
+}
+.quick .icon {
+  filter: drop-shadow(0 0 2px rgb(var(--ink) / 0.8));
+}
+
+.tool {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+}
+.tool .icon {
+  width: 22px;
+  height: 22px;
+}
+.tool--auto {
+  width: auto;
+  margin-right: 6px;
+  padding: 0 8px;
+  gap: 8px;
+}
+.tool__state {
+  /* Wide enough for "Off", so switching moves nothing. */
+  min-width: 23px;
+  text-align: left;
+}
+.tool[aria-pressed='false'] .tool__state {
+  color: var(--text-soft);
+}
+
+/* --- Top centre: boss ---------------------------------------------------------- */
+
+.boss {
+  grid-area: boss;
+  justify-self: center;
+  width: min(520px, 100%);
+  margin-top: -4px;
+  text-align: center;
+  /* The headline announces the name first; the bar settles in as it leaves. */
+  animation: appear 700ms 1500ms backwards;
+  transition: opacity 500ms 1000ms;
+}
+.boss[data-leaving='true'] {
+  opacity: 0;
+}
+.boss__name {
+  overflow: hidden;
+  padding-top: 2px;
+  font-size: 30px;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.boss .meter {
+  margin: 8px 0 7px;
+}
+.meter--boss {
+  height: 7px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 7px 100%);
+}
+.boss__line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.boss__epithet {
+  overflow: hidden;
+  font-size: 19px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.boss__phase {
+  display: inline-flex;
+  flex: none;
+  gap: 9px;
+}
+.boss__phase .lozenge {
+  box-shadow: 0 0 4px rgb(var(--ink) / 0.8);
+  transition: background 300ms;
+}
+.boss[data-phase='2'] .meter__fill,
+.boss[data-phase='2'] .lozenge {
+  border-color: rgb(var(--danger));
+  background: rgb(var(--danger));
+}
+
+/* --- Bottom left: health and souls ------------------------------------------------ */
+
+.hud__bottom {
+  position: absolute;
+  right: var(--right);
+  /* The last line of text, not its line box, stands on the margin. */
+  bottom: max(var(--margin) - 6px, env(safe-area-inset-bottom));
+  left: var(--left);
+  display: grid;
+  grid-template: 'vitals arsenal .' auto / minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 32px;
+}
+
+.vitals {
+  grid-area: vitals;
+  width: min(300px, 100%);
+}
+/* Each number sits at its end of the bar, so neither moves when the other gains a digit. */
+.health__numbers {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 7px;
+  line-height: 0.9;
+}
+.health__now {
+  font-size: 36px;
+}
+.health__max {
+  color: var(--text-soft);
+  font-size: 20px;
+}
+.meter--health {
+  height: 10px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+.health--low .meter__fill {
+  background: rgb(var(--danger));
+}
+.health--low .health__now {
+  color: rgb(var(--danger-text));
+}
+
+.souls {
+  display: grid;
+  grid-template-columns: auto minmax(0, auto);
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 10px;
+  margin-top: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.meter--souls {
+  grid-column: span 2;
+  height: 3px;
+  margin-bottom: 7px;
+  /* Too thin for an edge, so the whole track is a grey that shows on black and on snow. */
+  background: rgb(62 63 66 / 0.9);
+  box-shadow: none;
+}
+.fervor {
+  display: flex;
+  align-items: center;
+  flex-direction: row-reverse;
+  gap: 9px;
+}
+.fervor .meter {
+  width: 56px;
+}
+/* Quiet until there is something to say. */
+.fervor__label {
+  opacity: calc(0.78 + var(--fervor) * 0.22);
+}
+
+/* --- Bottom centre: the fan, between dash and volley ----------------------------------- */
+
+.arsenal {
+  display: flex;
+  grid-area: arsenal;
+  align-items: flex-end;
+  gap: 12px;
+}
+.ability {
+  width: 92px;
+  /* Lines up with the ends of the rail, so the three read as one stroke. */
+  padding-bottom: 16px;
+}
+.ability__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+.ability--dash .ability__name {
+  justify-content: flex-end;
+}
+.ability[data-ready='false'] .ability__name {
+  color: var(--text-soft);
+}
+
+/*
+ * The fan turns about a point far below it, so the slots spread like the blades
+ * behind the ronin's back. Lengths are multiples of --k, the size of the fan.
+ */
+.fan {
+  --k: 1px;
+  position: relative;
+  width: calc(236 * var(--k));
+  height: calc(106 * var(--k));
+  /* The rail is shorter than the blades reach, so its neighbours may come closer. */
+  margin: 0 calc(-12 * var(--k));
+  filter: drop-shadow(0 0 3px rgb(var(--ink) / 0.75));
+}
+.fan__rail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: rgb(var(--paper) / 0.32);
+  stroke-width: 2;
+}
+.fan__sweep {
+  stroke: rgb(var(--paper));
+  stroke-dasharray: 1;
+  transition:
+    stroke-dashoffset 100ms linear,
+    opacity 200ms;
+}
+.fan[data-volley='flying'] .fan__sweep,
+.fan[data-volley='recalling'] .fan__sweep {
+  opacity: 0;
+}
+.slot {
+  --turn: calc((var(--slot) - 2.5) * 8.6deg);
+  position: absolute;
+  bottom: calc(40 * var(--k));
+  left: calc(50% - 13 * var(--k));
+  width: calc(26 * var(--k));
+  height: calc(66 * var(--k));
+  transform: rotate(var(--turn));
+  transform-origin: 50% calc(100% + 200 * var(--k));
+}
+.slot__blade {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  animation: forge 620ms var(--ease-out);
+}
+.glyph {
+  display: block;
+  width: auto;
+  height: calc(66 * var(--k));
+  overflow: visible;
+  transition: transform 260ms var(--ease-out);
+}
+.glyph__body {
+  fill: rgb(var(--paper));
+  stroke: rgb(var(--paper));
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  transition: fill 200ms;
+}
+.glyph__detail {
+  fill: none;
+  stroke: rgb(var(--ink) / 0.6);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+.slot--away .glyph,
+.slot--returning .glyph {
+  transform: translateY(-8%);
+}
+.slot--away .glyph__body {
+  fill: rgb(var(--ink) / 0.4);
+}
+.slot--returning .glyph__body {
+  fill: rgb(var(--paper) / 0.45);
+}
+.slot--away .glyph__detail,
+.slot--returning .glyph__detail {
+  stroke: transparent;
+}
+.slot__tier {
+  position: absolute;
+  top: calc(100% + 11 * var(--k));
+  left: 50%;
+  font-size: 15px;
+  line-height: 1;
+  transform: translateX(-50%) rotate(calc(-1 * var(--turn)));
+}
+.slot--empty::before {
+  position: absolute;
+  bottom: calc(6 * var(--k));
+  left: calc(50% - 3px);
+  width: 6px;
+  height: 6px;
+  border: 1px solid rgb(var(--paper) / 0.72);
+  content: '';
+  transform: rotate(45deg);
+}
+
+/* --- Performance panel ------------------------------------------------------------ */
+
+.perf {
+  position: absolute;
+  top: calc(max(32px, env(safe-area-inset-top)) + 92px);
+  right: max(32px, env(safe-area-inset-right));
+  width: 236px;
+  padding: 14px 16px 8px;
+  border-top: 1px solid var(--rule);
+  background: rgb(var(--ink) / 0.82);
+  font-size: 13px;
+  text-shadow: none;
+}
+.perf__figures {
+  display: grid;
+  gap: 3px;
+}
+.perf__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.perf dt {
+  color: var(--text-soft);
+}
+.perf dd {
+  flex: 1;
+  text-align: right;
+}
+.perf .choice {
+  justify-content: space-between;
+  margin: 8px -10px 0;
+}
+
+/* Used with backwards, never forwards: a finished animation would still hold the value and block its transition. */
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes forge {
+  from {
+    opacity: 0;
+    transform: translateY(-22%) scale(1.25);
+  }
+}

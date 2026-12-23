@@ -1,0 +1,126 @@
+/** Thumb controls: a joystick wherever the left thumb lands, and buttons under the right one. */
+import { useEffect, useState, type PointerEvent, type ReactNode } from 'react';
+import type { InputController } from '../../engine/input';
+import { VOLLEY_LABEL } from '../hud/Arsenal';
+import { Icon, type IconName } from '../parts/icons';
+import { useHud } from '../store';
+import { follow, tilt, type Grip } from './stick';
+
+export type TouchInput = Pick<InputController, 'setStick' | 'press' | 'setSlash'>;
+
+/** One swing, for assistive technology that can click but not hold. */
+const TAP_SLASH_MS = 400;
+
+const at = (x: number, y: number) => ({ transform: `translate(${x}px, ${y}px)` });
+
+function Stick({ input }: { input: TouchInput }) {
+  const [held, setHeld] = useState<(Grip & { pointer: number }) | null>(null);
+  useEffect(() => () => input.setStick(0, 0), [input]);
+
+  const grab = (event: PointerEvent<HTMLDivElement>) => {
+    if (held) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setHeld({ pointer: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0 });
+  };
+  const drag = (event: PointerEvent) => {
+    if (event.pointerId !== held?.pointer) return;
+    const grip = follow(held, event.clientX, event.clientY);
+    const { x, z } = tilt(grip);
+    setHeld({ ...grip, pointer: held.pointer });
+    input.setStick(x, z);
+  };
+  const release = (event: PointerEvent) => {
+    if (event.pointerId !== held?.pointer) return;
+    setHeld(null);
+    input.setStick(0, 0);
+  };
+
+  return (
+    <div className="stick" data-held={held !== null} onPointerDown={grab} onPointerMove={drag} onPointerUp={release} onPointerCancel={release}>
+      <div className="stick__base" style={held ? at(held.x, held.y) : undefined}>
+        <div className="stick__knob" style={held ? at(held.dx, held.dy) : undefined} />
+      </div>
+    </div>
+  );
+}
+
+interface TouchButtonProps {
+  icon: IconName;
+  children: ReactNode;
+  className: string;
+  /** 0..1; the disc fills as it recovers. */
+  ready?: number;
+  onPress(): void;
+  onRelease?(): void;
+  /** Stands in for press and release when there is no finger to follow. */
+  onTap?(): void;
+}
+
+/** Acts when the finger lands: waiting for a click would cost a dash its timing. */
+function TouchButton({ icon, children, className, ready = 1, onPress, onRelease, onTap = onPress }: TouchButtonProps) {
+  return (
+    <button
+      type="button"
+      className={`thumb ${className}`}
+      data-ready={ready >= 1}
+      onPointerDown={(event) => {
+        event.currentTarget.setPointerCapture(event.pointerId);
+        onPress();
+      }}
+      onLostPointerCapture={onRelease}
+      onClick={(event) => event.detail === 0 && onTap()}
+    >
+      <span className="thumb__disc">
+        <span className="thumb__fill" style={{ transform: `translateY(${(1 - ready) * 100}%)` }} />
+      </span>
+      <Icon name={icon} />
+      <span className="thumb__label">{children}</span>
+    </button>
+  );
+}
+
+function DashButton({ input }: { input: TouchInput }) {
+  const ready = useHud((s) => s.dash);
+  return (
+    <TouchButton icon="dash" className="thumb--dash" ready={ready} onPress={() => input.press('dash')}>
+      Dash
+    </TouchButton>
+  );
+}
+
+function VolleyButton({ input }: { input: TouchInput }) {
+  const phase = useHud((s) => s.volley);
+  const ready = useHud((s) => s.volleyReady);
+  return (
+    <TouchButton icon="volley" className={`thumb--volley thumb--${phase}`} ready={ready} onPress={() => input.press('volley')}>
+      {VOLLEY_LABEL[phase]}
+    </TouchButton>
+  );
+}
+
+function SlashButton({ input }: { input: TouchInput }) {
+  useEffect(() => () => input.setSlash(false), [input]);
+  const tap = () => {
+    input.setSlash(true);
+    setTimeout(() => input.setSlash(false), TAP_SLASH_MS);
+  };
+  return (
+    <TouchButton icon="slash" className="thumb--slash" onPress={() => input.setSlash(true)} onRelease={() => input.setSlash(false)} onTap={tap}>
+      Slash
+    </TouchButton>
+  );
+}
+
+export function TouchControls({ input }: { input: TouchInput }) {
+  const auto = useHud((s) => s.autoSlash);
+  return (
+    <div className="touch">
+      <Stick input={input} />
+      <div className="touch__buttons" role="group" aria-label="Actions">
+        {!auto && <SlashButton input={input} />}
+        <VolleyButton input={input} />
+        <DashButton input={input} />
+      </div>
+    </div>
+  );
+}

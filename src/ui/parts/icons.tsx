@@ -1,0 +1,32 @@
+/** Line icons on a 24-unit grid, drawn in the current text colour. */
+import type { BiomeId } from '../../game/types';
+
+export type IconName = BiomeId | 'pause' | 'performance' | 'slash' | 'dash' | 'volley';
+
+interface Drawing {
+  path: string;
+  /** Copies of the path turned evenly around the centre. */
+  turns?: number;
+}
+
+const DRAWINGS: Record<IconName, Drawing> = {
+  spring: { path: 'M12 11C9.300 9.300 8 6.700 9.300 3.900C10.400 3.200 11.400 3.700 12 4.900C12.600 3.700 13.600 3.200 14.700 3.900C16 6.700 14.700 9.300 12 11Z', turns: 5 },
+  autumn: { path: 'M12 21.500V12M12 2.500L14 7L16.800 5.300L16.200 10.200L21.500 9L19.600 12.300L21.800 14L16 16.600L16.400 18.600L12 17.600L7.600 18.600L8 16.600L2.200 14L4.400 12.300L2.500 9L7.800 10.200L7.200 5.300L10 7Z' },
+  winter: { path: 'M12 12V2.800M12 6.600L9.500 4.300M12 6.600L14.500 4.300', turns: 6 },
+  pause: { path: 'M8.500 5.500V18.500M15.500 5.500V18.500' },
+  performance: { path: 'M3 16.500L8 10.500L12 14L16.500 6.500L21 12.500' },
+  slash: { path: 'M3.500 18C6.500 9 12.500 4 21 4.500C15 7 9 11 3.500 18Z' },
+  dash: { path: 'M3 8H10M5 12H12M3 16H10M14 6L20 12L14 18' },
+  volley: { path: 'M12 20V3.500M10 7.500L12 3.500L14 7.500M8.800 20L4.500 7M4 11.300L4.500 7L7.600 9.900M15.200 20L19.500 7M20 11.300L19.500 7L16.400 9.900' },
+};
+
+export function Icon({ name }: { name: IconName }) {
+  const { path, turns = 1 } = DRAWINGS[name];
+  return (
+    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+      {Array.from({ length: turns }, (_, i) => (
+        <path key={i} d={path} transform={i ? `rotate(${(360 / turns) * i} 12 12)` : undefined} />
+      ))}
+    </svg>
+  );
+}
