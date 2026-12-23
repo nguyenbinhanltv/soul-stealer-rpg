@@ -336,8 +336,8 @@
     },
     "ronin": {
       "file": "ronin.glb",
-      "bytes": 1013052,
-      "sha256": "669cfbf6468e0fdd73ff9cfb30db17150999bd8123be34e3e59f75be3cfc5576",
+      "bytes": 1012904,
+      "sha256": "961164cb6f6172e33c326f999cb0cdda2330379dac9f23e584acd035fd3c9c2a",
       "triangles": 23868,
       "vertices": 13237,
       "drawCalls": 7,
