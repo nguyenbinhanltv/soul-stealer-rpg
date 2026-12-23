@@ -1,0 +1,8 @@
+BRIEF: visual effects sheet for the hero, painted as six separate square panels in a grid of three by two with thin dark gaps, each on the black pond at night seen from a high three-quarter camera. The attached concept shows the hero; keep him small in the panels, the effect is the subject.
+1. Devouring souls: pale cyan soul flames torn from a fallen enemy stream in curved ribbons into his blade.
+2. Blade wheel: his flying blades circle him as a flat wheel, thin cyan arcs, spray thrown up from the water.
+3. Volley: five blades fly forward side by side, each with a tapering cyan trail and a sharp tip of light.
+4. Soul crescent: one tall crescent of cyan-white light rushes over the water, shredding at its ends, cutting a wake.
+5. Impact: a sword cut lands; a white-hot core, a thin cyan slash line, a few ink-black shards, a small ring.
+6. Still water: time stands still; rings of glassy ripples, hanging drops and petals, colours drained to grey except the cyan.
+Style of the effects: flat hand-drawn anime shapes with hard edges and two or three brightness steps, ink-like tapering ends, very little blur, plenty of dark space, so that they can be rebuilt with meshes and shaders.

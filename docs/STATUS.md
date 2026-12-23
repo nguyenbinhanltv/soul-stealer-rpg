@@ -33,4 +33,5 @@ An independent review before release reported 15 faults. All of them have been d
 
 1. Play on a real phone, then tune difficulty and controls.
 2. Listen to it on phone speakers and headphones, then adjust the mix in `src/audio/sounds.ts`.
-3. Stage 4 of [endless-plan.md](endless-plan.md): the replay check against made-up scores.
+3. New models, rigs, clips and effects, the ronin first: [rebuild-plan.md](rebuild-plan.md). His drawings wait for approval, nothing is built.
+4. Stage 4 of [endless-plan.md](endless-plan.md): the replay check against made-up scores.

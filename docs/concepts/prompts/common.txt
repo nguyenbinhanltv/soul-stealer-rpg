@@ -1,0 +1,7 @@
+SHARED ART DIRECTION (same for every sheet of this game)
+- Original dark-fantasy action RPG set on a flooded night garden: stone platforms on a black pond, stone lanterns, petals, mist.
+- Look: premium stylised anime game character art, hand-painted materials with visible brush planes, clean cel-like light and shadow with soft gradients inside, crisp silhouettes. It must be buildable as a real-time 3D model: clear separate material groups, readable layers, no lost detail in smoke.
+- Colour meaning, strict: cold cyan (#6fe3ff) belongs only to the hero and to devoured souls. Hot vermilion (#ff4a26) belongs only to danger and enemy eyes. Everything else stays in indigo, ink black, weathered bronze, wet stone grey, straw and bone white.
+- Ornament comes from ancient Vietnamese Dong Son bronze drums: concentric rings, sawtooth bands, long-billed birds in flight, a many-pointed star. No kanji, no kana, no real writing of any kind.
+- The game is seen from a high three-quarter camera, so each design must read from above by its shape alone.
+- No text, no labels, no captions, no logo, no watermark, no signature, no user interface. Fully clothed, no gore. Original designs only, resembling no existing game or film character.
