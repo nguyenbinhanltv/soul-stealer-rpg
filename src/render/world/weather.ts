@@ -94,7 +94,7 @@ void main() {
   // Wrap around the area in view, so it never empties however far the ronin runs.
   p.xz = mod(p.xz - uCenter.xz + uBox.xz * 0.5, uBox.xz) - uBox.xz * 0.5 + uCenter.xz;
   p.y = mod(p.y, uBox.y);
-  float ends = smoothstep(0.0, 0.5, p.y) * smoothstep(uBox.y, uBox.y - 1.6, p.y);
+  float ends = smoothstep(0.0, 0.5, p.y) * (1.0 - smoothstep(uBox.y - 1.6, uBox.y, p.y));
   float near = smoothstep(3.5, 7.0, distance(p, cameraPosition));
   float shown = step(aSpin.w, uAmount) * ends * near;
   vec3 axis = normalize(aSpin.xyz - 0.5);
@@ -157,7 +157,7 @@ void main() {
   vec3 p = vec3(sin(a) * r, 0.15 + rise * 3.4, cos(a) * r);
   p.x += sin(uTime * 0.7 + aSeed.w * 30.0) * 0.4;
   p.z += cos(uTime * 0.6 + aSeed.z * 30.0) * 0.4;
-  vGlow = smoothstep(0.0, 0.15, rise) * smoothstep(1.0, 0.6, rise) * (0.45 + 0.55 * sin(uTime * 2.0 + aSeed.x * 40.0)) * uAmount;
+  vGlow = smoothstep(0.0, 0.15, rise) * (1.0 - smoothstep(0.6, 1.0, rise)) * (0.45 + 0.55 * sin(uTime * 2.0 + aSeed.x * 40.0)) * uAmount;
   vUv = uv - 0.5;
   vec4 view = viewMatrix * vec4(p, 1.0);
   view.xy += position.xy * (0.05 + 0.05 * aSeed.w);

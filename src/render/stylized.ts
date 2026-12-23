@@ -206,7 +206,7 @@ stLit = mix(stLit, vec3(1.0), uStFlash * 0.85);
 stLit *= min(1.0, ST_LIT_LIMIT / max(max(stLit.r, stLit.g), max(stLit.b, 1e-4)));
 #ifdef ST_FX
 totalEmissiveRadiance += vec3(uStFlash * uStFlash * 0.35) + uStAura * pow(1.0 - stFacing, 2.5);
-if (uStDissolve > 0.0) totalEmissiveRadiance += uStEdge * smoothstep(0.09, 0.0, stBurn);
+if (uStDissolve > 0.0) totalEmissiveRadiance += uStEdge * (1.0 - smoothstep(0.0, 0.09, stBurn));
 #endif
 vec3 outgoingLight = stLit + totalEmissiveRadiance;
 `;

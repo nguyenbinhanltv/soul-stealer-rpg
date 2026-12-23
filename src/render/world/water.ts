@@ -161,14 +161,14 @@ void main() {
     // Clear dark sheets split by cracks, dusted with snow towards the banks.
     float faint = texture2D(uNoise, p * 0.057 + 0.61).r;
     vec2 bent = p + vec2(faint, grit) * 2.2;
-    float crack = smoothstep(0.045, 0.0, cellEdge(bent * 0.36)) * smoothstep(0.30, 0.55, faint);
-    crack = max(crack, smoothstep(0.05, 0.0, cellEdge(bent * 0.95 + 9.0)) * 0.45 * smoothstep(0.42, 0.62, grit));
+    float crack = (1.0 - smoothstep(0.0, 0.045, cellEdge(bent * 0.36))) * smoothstep(0.30, 0.55, faint);
+    crack = max(crack, (1.0 - smoothstep(0.0, 0.05, cellEdge(bent * 0.95 + 9.0))) * 0.45 * smoothstep(0.42, 0.62, grit));
     float dust = smoothstep(0.52, 0.70, fine * 0.35 + faint * 0.60 + shore * 0.10);
     vec3 sheet = mix(vec3(0.10, 0.17, 0.23), vec3(0.20, 0.31, 0.39), fine);
     sheet = mix(sheet, vec3(0.72, 0.82, 0.92), crack * 0.75);
     sheet = mix(sheet, vec3(0.70, 0.80, 0.92), dust * 0.9);
     // A raised lip where the sheet ends.
-    sheet += smoothstep(0.0, 0.5, ice) * smoothstep(1.0, 0.5, ice) * 0.5;
+    sheet += smoothstep(0.0, 0.5, ice) * (1.0 - smoothstep(0.5, 1.0, ice)) * 0.5;
     sheet *= uKey * 0.24 * (0.4 + 0.6 * shadow) + 0.30;
     sheet += lamp * sheet * 0.8;
     c = mix(c, sheet + mirror * fresnel * mix(0.55, 0.12, dust), ice);

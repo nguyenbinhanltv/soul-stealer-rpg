@@ -45,7 +45,7 @@ void main() {
     vec3 cell = floor(d * 90.0);
     float twinkle = 0.6 + 0.4 * sin(uTime * 2.0 + hash(cell) * 40.0);
     vec3 q = fract(d * 90.0) - 0.5;
-    c += vec3(0.8, 0.9, 1.0) * step(0.992, hash(cell + 7.0)) * smoothstep(0.25, 0.0, length(q)) * twinkle * uStars * smoothstep(0.08, 0.4, h);
+    c += vec3(0.8, 0.9, 1.0) * step(0.992, hash(cell + 7.0)) * (1.0 - smoothstep(0.0, 0.25, length(q))) * twinkle * uStars * smoothstep(0.08, 0.4, h);
   }
 
   float cloud = 0.0;
@@ -71,7 +71,7 @@ void main() {
     float top = 0.145 - f * 0.038 + (ridge(azimuth, 0.42 + f * 0.22, 3.1 + f * 1.7) - 0.5) * (0.24 - f * 0.05);
     vec3 tone = mix(mix(uHorizon, uFog, 0.35 + f * 0.24), uTop, 0.12 + f * 0.14);
     // Mist pools at their feet. It depends on height alone, or the skyline would streak downwards.
-    tone = mix(tone, mix(uHorizon, uFog, 0.5), smoothstep(0.09, -0.02, h) * 0.6);
+    tone = mix(tone, mix(uHorizon, uFog, 0.5), (1.0 - smoothstep(-0.02, 0.09, h)) * 0.6);
     c = mix(tone, c, smoothstep(top - soft, top + soft, h));
   }
 
@@ -82,7 +82,7 @@ void main() {
     mist = mix(0.52, mist, smoothstep(0.04, 0.14, -h));
     vec3 deep = mix(uFog * 0.55, uTop, smoothstep(0.1, 0.9, -h));
     vec3 below = mix(deep, mix(uFog, uHorizon, 0.22) * 0.95, smoothstep(0.4, 0.72, mist) * 0.7);
-    c = mix(c, below, smoothstep(0.02, -0.1, h));
+    c = mix(c, below, 1.0 - smoothstep(-0.1, 0.02, h));
   }
   gl_FragColor = vec4(c, 1.0);
 }
