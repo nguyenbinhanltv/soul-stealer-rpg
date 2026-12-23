@@ -1,0 +1,260 @@
+/** The course of a run: groups rising from the water, the warden, and the road from zone to zone. */
+import { ARENA, BIOME_ORDER, INTERMISSION, TICK, ZONE_PAUSE } from './config';
+import { raise } from './enemies';
+import { defeat, isAlive } from './enemies/common';
+import { countDown, length, removeWhere, TAU } from './math';
+import { addPoints } from './progression';
+import type { Rng } from './rng';
+import type { BiomeId, EnemyKind } from './types';
+import { healPlayer } from './vitals';
+import { emit, findEnemy, type PendingSpawn, type Recruit, type World } from './world';
+
+interface WavePlan {
+  husk: number;
+  wisp: number;
+  brute: number;
+  elites: number;
+}
+
+/** The first zone. Every zone after it adds GROWTH to each wave, up to a limit. */
+const PLANS: readonly WavePlan[] = [
+  { husk: 32, wisp: 0, brute: 0, elites: 0 },
+  { husk: 33, wisp: 6, brute: 0, elites: 0 },
+  { husk: 33, wisp: 7, brute: 2, elites: 1 },
+  { husk: 36, wisp: 8, brute: 3, elites: 2 },
+];
+const GROWTH: WavePlan = { husk: 2, wisp: 1, brute: 0.7, elites: 0.8 };
+const MAX_GROWTH = 5;
+
+const GROUP_SIZE = 5;
+/** The first group of a wave is this much smaller than the average, and the last one that much bigger. */
+const SWELL = 0.45;
+/** The next group rises when this few are left, or when the last one has had this long. */
+const FEW = 3;
+const GROUP_PAUSE = 8;
+const MAX_ON_FIELD = 20;
+/** A group splits into packs of about this many, which close in from different sides. */
+const PACK_SIZE = 3;
+const PACK_ANGLE = 1.9;
+/** They rise at least this far from the ronin, one body after another. */
+const SAFE_DISTANCE = 6.5;
+const RISE_STAGGER = 0.14;
+
+const WAVE_POINTS = 25;
+const ZONE_HEAL = 0.4;
+/** The fallen warden gets this long to himself before the zone is announced as conquered. */
+const TRIUMPH_DELAY = 2.2;
+
+const at = (zone: number, plan: WavePlan, kind: keyof WavePlan) =>
+  Math.round(plan[kind] + GROWTH[kind] * Math.min(MAX_GROWTH, zone - 1));
+
+/**
+ * Everyone who rises in a wave, group by group. Groups grow as the wave goes on;
+ * husks fill all of them, while wisps and brutes come with the later ones.
+ */
+export function composeWave(zone: number, index: number, rng: Rng): Recruit[][] {
+  const plan = PLANS[index - 1];
+  const others: EnemyKind[] = [];
+  for (let i = 0; i < at(zone, plan, 'brute'); i++) others.push('brute');
+  for (let i = 0; i < at(zone, plan, 'wisp'); i++) others.push('wisp');
+  const total = at(zone, plan, 'husk') + others.length;
+  const groups: Recruit[][] = sizesOf(total).map((size) => Array.from({ length: size }, () => ({ kind: 'husk', elite: false })));
+  // Dealt out from the last group backwards, one to a group.
+  others.forEach((kind, i) => {
+    const group = groups[groups.length - 1 - (i % groups.length)];
+    const husk = group.find((recruit) => recruit.kind === 'husk');
+    if (husk) husk.kind = kind;
+  });
+  for (let i = 0; i < at(zone, plan, 'elites'); i++) {
+    const group = groups[groups.length - 1 - (i % groups.length)];
+    const plain = group.filter((recruit) => !recruit.elite && recruit.kind !== 'wisp');
+    if (plain.length > 0) rng.pick(plain).elite = true;
+  }
+  return groups;
+}
+
+/** Splits a wave into groups that grow from first to last. */
+function sizesOf(total: number): number[] {
+  const count = Math.max(2, Math.round(total / GROUP_SIZE));
+  const sizes: number[] = [];
+  let sent = 0;
+  for (let i = 1; i <= count; i++) {
+    const t = i / count;
+    const due = Math.round(total * (t - SWELL * t * (1 - t)));
+    sizes.push(due - sent);
+    sent = due;
+  }
+  return sizes;
+}
+
+export const nextBiome = (biome: BiomeId): BiomeId => BIOME_ORDER[(BIOME_ORDER.indexOf(biome) + 1) % BIOME_ORDER.length];
+
+export function changeBiome(w: World, biome: BiomeId): void {
+  if (w.state.biome === biome) return;
+  w.state.biome = biome;
+  emit(w, { type: 'biome', biome });
+}
+
+// --- Starting ---------------------------------------------------------------------
+
+export function startWave(w: World): void {
+  const { wave } = w.state;
+  const { director } = w;
+  const boss = wave.index === wave.total;
+  wave.phase = boss ? 'boss' : 'fighting';
+  wave.timer = 0;
+  director.queue.length = 0;
+  director.groupTimer = 0;
+  director.groups = boss ? [] : composeWave(wave.zone, wave.index, w.rng);
+  emit(w, { type: 'waveStart', zone: wave.zone, index: wave.index, total: wave.total, boss });
+  if (boss) raiseWarden(w);
+  wave.remaining = boss ? 1 : stillToDefeat(w);
+}
+
+/** The warden rises across the pond from the ronin. */
+function raiseWarden(w: World): void {
+  const { x, z } = w.state.player;
+  const distance = length(x, z);
+  if (distance > 1.5) raise(w, 'warden', (-x / distance) * 6, (-z / distance) * 6);
+  else raise(w, 'warden', 0, -7.5);
+}
+
+// --- Fighting ------------------------------------------------------------------------
+
+function countAlive(w: World): number {
+  let count = 0;
+  for (const enemy of w.state.enemies) if (isAlive(enemy)) count++;
+  return count;
+}
+
+function stillToDefeat(w: World): number {
+  let count = countAlive(w) + w.director.queue.length;
+  for (const group of w.director.groups) count += group.length;
+  return count;
+}
+
+function releaseGroup(w: World): void {
+  const { director } = w;
+  director.groupTimer = countDown(director.groupTimer);
+  if (director.groups.length === 0) return;
+  const present = countAlive(w) + director.queue.length;
+  const [group] = director.groups;
+  if (present > FEW && director.groupTimer > 0) return;
+  if (present > 0 && present + group.length > MAX_ON_FIELD) return;
+  director.groups.shift();
+  director.groupTimer = GROUP_PAUSE;
+  placeGroup(w, group);
+}
+
+/** Places the packs of a group around the ronin, away from him. */
+function placeGroup(w: World, group: readonly Recruit[]): void {
+  const { rng } = w;
+  const packs = Math.max(1, Math.round(group.length / PACK_SIZE));
+  const start = rng.range(0, TAU);
+  const turn = rng.sign() * PACK_ANGLE;
+  const centres = Array.from({ length: packs }, (_, i) => findShore(w, start + i * turn));
+  group.forEach((recruit, i) => {
+    const { angle, radius } = centres[i % packs];
+    const row = Math.floor(i / packs);
+    // Side by side along the shore: middle, left, right, and so on.
+    const beside = (row % 2 === 0 ? row / 2 : -(row + 1) / 2) * (1.5 / radius);
+    const depth = radius + rng.range(-0.8, 0.8);
+    w.director.queue.push({
+      ...recruit,
+      x: Math.sin(angle + beside) * depth,
+      z: Math.cos(angle + beside) * depth,
+      delay: i * RISE_STAGGER,
+    });
+  });
+}
+
+/** A place near the rim at about this angle, moved along until it is far enough from the ronin. */
+function findShore(w: World, wanted: number): { angle: number; radius: number } {
+  const { player } = w.state;
+  const radius = w.rng.range(ARENA.spawnMin + 1.2, ARENA.spawnMax - 1);
+  let angle = wanted;
+  for (let i = 0; i < 8; i++) {
+    if (length(Math.sin(angle) * radius - player.x, Math.cos(angle) * radius - player.z) >= SAFE_DISTANCE) break;
+    angle += TAU / 8;
+  }
+  return { angle, radius };
+}
+
+const hasRisen = (spawn: PendingSpawn) => spawn.delay <= 0;
+
+function riseQueued(w: World): void {
+  const { queue } = w.director;
+  if (queue.length === 0) return;
+  for (const spawn of queue) {
+    spawn.delay -= TICK;
+    if (hasRisen(spawn)) raise(w, spawn.kind, spawn.x, spawn.z, spawn.elite);
+  }
+  removeWhere(queue, hasRisen);
+}
+
+// --- Clearing ------------------------------------------------------------------------------
+
+function clearWave(w: World): void {
+  const { wave } = w.state;
+  emit(w, { type: 'waveClear', zone: wave.zone, index: wave.index });
+  addPoints(w, WAVE_POINTS * wave.index);
+  wave.index++;
+  wave.phase = 'intermission';
+  wave.timer = INTERMISSION;
+}
+
+/** The warden has fallen: whatever he brought with him falls too. */
+function conquerZone(w: World): void {
+  const { wave, boss, enemies, projectiles, shockwaves } = w.state;
+  const warden = boss ? findEnemy(w, boss.enemyId) : null;
+  emit(w, { type: 'bossDefeated', x: warden ? warden.x : 0, z: warden ? warden.z : 0 });
+  emit(w, { type: 'waveClear', zone: wave.zone, index: wave.index });
+  for (const enemy of enemies) if (isAlive(enemy)) defeat(w, enemy);
+  for (const { x, y, z, kind } of projectiles) emit(w, { type: 'projectileEnd', x, y, z, kind });
+  projectiles.length = 0;
+  for (const ring of shockwaves) ring.spent = true;
+  wave.phase = 'cleared';
+  wave.remaining = 0;
+  wave.timer = ZONE_PAUSE;
+  w.director.zoneAnnounced = false;
+}
+
+function celebrate(w: World): void {
+  const { wave, biome, player } = w.state;
+  wave.timer = countDown(wave.timer);
+  if (!w.director.zoneAnnounced && wave.timer <= ZONE_PAUSE - TRIUMPH_DELAY) {
+    w.director.zoneAnnounced = true;
+    emit(w, { type: 'zoneClear', zone: wave.zone, nextBiome: nextBiome(biome) });
+  }
+  if (wave.timer > 0) return;
+  changeBiome(w, nextBiome(biome));
+  healPlayer(w, player.maxHp * ZONE_HEAL);
+  wave.zone++;
+  wave.index = 1;
+  wave.phase = 'intermission';
+  wave.timer = INTERMISSION;
+}
+
+export function updateWaves(w: World): void {
+  const { wave, boss } = w.state;
+  switch (wave.phase) {
+    case 'intermission':
+      wave.timer = countDown(wave.timer);
+      if (wave.timer === 0) startWave(w);
+      break;
+    case 'fighting':
+      riseQueued(w);
+      releaseGroup(w);
+      wave.remaining = stillToDefeat(w);
+      if (wave.remaining === 0) clearWave(w);
+      break;
+    case 'boss': {
+      const warden = boss ? findEnemy(w, boss.enemyId) : null;
+      if (!warden || !isAlive(warden)) conquerZone(w);
+      break;
+    }
+    case 'cleared':
+      celebrate(w);
+      break;
+  }
+}

@@ -1,0 +1,264 @@
+/** Everything the simulation modules share: the public state, plus bookkeeping the views never need. */
+import { PLAYER, RANKS, SOUL, VOLLEY, WAVES_PER_ZONE } from './config';
+import type { WardenMind } from './enemies/warden';
+import { Rng } from './rng';
+import type {
+  BladeState,
+  EnemyKind,
+  EnemyState,
+  GameEvent,
+  OrbState,
+  PlayerState,
+  ProjectileState,
+  ShockwaveState,
+  SimState,
+  TelegraphState,
+} from './types';
+
+export interface Player extends PlayerState {
+  dashX: number;
+  dashZ: number;
+  /** The part of `invulnLeft` that came from dashing. Attacks avoided during it count as dodges. */
+  dodgeLeft: number;
+  /** Seconds a key pressed slightly too early stays valid. */
+  dashBuffer: number;
+  volleyBuffer: number;
+  nextCombo: 0 | 1 | 2;
+  /** Seconds left in which the next slash continues the combo. */
+  comboLeft: number;
+  slashFacing: number;
+  slashTarget: number;
+  slashLanded: boolean;
+  /** Knockback velocity. */
+  pushX: number;
+  pushZ: number;
+}
+
+export interface Blade extends BladeState {
+  /** Velocity of the grip and of the roll, so a spring can take over from any path. */
+  vx: number;
+  vy: number;
+  vz: number;
+  spin: number;
+  /** Seconds after which it leaves the aim pose, or pulls free for the recall. */
+  delay: number;
+  /** Which way its curve bends, and how wide: 0 for the first pair of blades, 1 for the next, and so on. */
+  side: 1 | -1;
+  lane: number;
+  /** Metres to the left of the target at which it passes or lands, so that blades of a kind do not overlap. */
+  aside: number;
+  /** Start of the current path, its heading on the ground, its length at the start and how long it takes. */
+  fromX: number;
+  fromY: number;
+  fromZ: number;
+  headX: number;
+  headZ: number;
+  span: number;
+  duration: number;
+  /** Ground point it flies at. It glides when the target changes, so the path never jumps. */
+  aimX: number;
+  aimZ: number;
+  targetId: number;
+  /** Metres flown, and how many of them lie behind the target (-1 until it is passed). */
+  flown: number;
+  beyond: number;
+  landed: boolean;
+  /** Enemies already struck on this leg. */
+  struck: number[];
+  /** Seconds in the fan before it may merge, and the blade it is merging with (0 for none). */
+  settleLeft: number;
+  partnerId: number;
+}
+
+export interface Enemy extends EnemyState {
+  vx: number;
+  vz: number;
+  pushX: number;
+  pushZ: number;
+  speed: number;
+  damage: number;
+  souls: number;
+  points: number;
+  /** Seconds until it may attack again. */
+  cooldown: number;
+  /** Seconds during which hits hurt but do not interrupt it. */
+  steadyLeft: number;
+  warning: TelegraphState | null;
+  /** Whether the current attack has already struck. */
+  struck: boolean;
+  /** Which way it circles the ronin, and for how much longer. */
+  circle: 1 | -1;
+  circleLeft: number;
+  /** Random offset that keeps hovering enemies from bobbing in step. */
+  sway: number;
+  /** Called up by the warden: it falls with him and does not count towards the wave. */
+  summoned: boolean;
+  mind: WardenMind | null;
+}
+
+export interface Orb extends OrbState {
+  /** Seconds it hangs in the air, and seconds its flight home takes. */
+  hoverFor: number;
+  homeFor: number;
+  phaseAge: number;
+  /** Sideways speed it sets off with, so the path arcs. */
+  bend: number;
+}
+
+export interface Projectile extends ProjectileState {
+  damage: number;
+  /** Already dodged, so it can no longer hurt. */
+  spent: boolean;
+}
+
+export interface Shockwave extends ShockwaveState {
+  speed: number;
+  damage: number;
+  spent: boolean;
+}
+
+export interface State extends SimState {
+  player: Player;
+  blades: Blade[];
+  enemies: Enemy[];
+  orbs: Orb[];
+  projectiles: Projectile[];
+  shockwaves: Shockwave[];
+}
+
+export interface Recruit {
+  kind: EnemyKind;
+  elite: boolean;
+}
+
+export interface PendingSpawn extends Recruit {
+  x: number;
+  z: number;
+  delay: number;
+}
+
+export interface World {
+  readonly state: State;
+  rng: Rng;
+  events: GameEvent[];
+  lastId: number;
+  /** Debug switch: attacks connect but do nothing. */
+  invulnerable: boolean;
+  /** The blade fan turns and folds as one, slightly behind the ronin. */
+  fan: { yaw: number; yawSpeed: number; fold: number };
+  volley: {
+    /** Seconds since the launch. */
+    age: number;
+    recallWanted: boolean;
+    /** Blades on their way home, and the sum of their tier damage. */
+    returning: number;
+    power: number;
+    /** The player picked the current lock with cycleTarget. */
+    manualLock: boolean;
+  };
+  arsenal: {
+    /** Blades gained in this run. */
+    gained: number;
+    /** Souls that arrived while the gauge was already full. */
+    surplus: number;
+    /** Seconds the full gauge is shown before the blade appears; -1 while it is not full. */
+    manifestLeft: number;
+    mergeLeft: number;
+  };
+  director: {
+    /** Groups of the current wave that have not risen yet. */
+    groups: Recruit[][];
+    queue: PendingSpawn[];
+    groupTimer: number;
+    zoneAnnounced: boolean;
+  };
+}
+
+export function createPlayer(facing = 0): Player {
+  return {
+    x: 0,
+    z: 0,
+    px: 0,
+    pz: 0,
+    vx: 0,
+    vz: 0,
+    facing,
+    hp: PLAYER.maxHp,
+    maxHp: PLAYER.maxHp,
+    action: 'idle',
+    actionTime: 0,
+    actionDuration: 0,
+    combo: 0,
+    dashCooldownLeft: 0,
+    dashCooldown: PLAYER.dashCooldown,
+    invulnLeft: 0,
+    autoSlash: true,
+    attackSpeed: 1,
+    damageMul: 1,
+    dashX: 0,
+    dashZ: 1,
+    dodgeLeft: 0,
+    dashBuffer: 0,
+    volleyBuffer: 0,
+    nextCombo: 0,
+    comboLeft: 0,
+    slashFacing: facing,
+    slashTarget: 0,
+    slashLanded: false,
+    pushX: 0,
+    pushZ: 0,
+  };
+}
+
+export function createWorld(): World {
+  return {
+    state: {
+      phase: 'title',
+      seed: 1,
+      tick: 0,
+      time: 0,
+      biome: 'spring',
+      player: createPlayer(),
+      blades: [],
+      enemies: [],
+      orbs: [],
+      projectiles: [],
+      telegraphs: [],
+      shockwaves: [],
+      soul: { gauge: 0, need: SOUL.baseNeed, fervor: 0, devoured: 0 },
+      volley: { phase: 'ready', cooldownLeft: 0, cooldown: VOLLEY.cooldown },
+      lockId: 0,
+      wave: { zone: 1, index: 1, total: WAVES_PER_ZONE, remaining: 0, phase: 'intermission', timer: 0 },
+      rank: { index: 0, points: 0, floor: RANKS[0].points, next: RANKS[1].points },
+      boss: null,
+      stats: { time: 0, kills: 0, bossKills: 0, merges: 0, damageDealt: 0, damageTaken: 0 },
+    },
+    rng: new Rng(1),
+    events: [],
+    lastId: 0,
+    invulnerable: false,
+    fan: { yaw: 0, yawSpeed: 0, fold: 0 },
+    volley: { age: 0, recallWanted: false, returning: 0, power: 0, manualLock: false },
+    arsenal: { gained: 0, surplus: 0, manifestLeft: -1, mergeLeft: 0 },
+    director: { groups: [], queue: [], groupTimer: 0, zoneAnnounced: false },
+  };
+}
+
+/** Ids are never reused, not even across runs, so a view can key its objects by them. */
+export const nextId = (w: World) => ++w.lastId;
+
+export function emit(w: World, event: GameEvent): void {
+  w.events.push(event);
+}
+
+export function findEnemy(w: World, id: number): Enemy | null {
+  if (id === 0) return null;
+  for (const enemy of w.state.enemies) if (enemy.id === id) return enemy;
+  return null;
+}
+
+export function findBlade(w: World, id: number): Blade | null {
+  if (id === 0) return null;
+  for (const blade of w.state.blades) if (blade.id === id) return blade;
+  return null;
+}

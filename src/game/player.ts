@@ -1,0 +1,265 @@
+/** The ronin: running, dashing, and the katana. */
+import { constrain } from './arena';
+import { strikeEnemy } from './combat';
+import { PLAYER, SLASH, TICK } from './config';
+import { isHeavy } from './enemies';
+import { isAlive, isAloft, isHittable } from './enemies/common';
+import { approach, clamp, countDown, EPSILON, length, lerp, share, smoothstep, turnBetween, turnTowards } from './math';
+import { refreshMultipliers } from './progression';
+import type { PlayerInput } from './types';
+import { setAction } from './vitals';
+import { emit, findEnemy, type Enemy, type Player, type World } from './world';
+
+/** A key pressed this much too early still counts. */
+const BUFFER = 0.2;
+/** The combo goes on if the next slash starts within this pause. */
+const COMBO_PAUSE = 0.55;
+/** Share of the running speed left during each action. */
+const PACE = { idle: 1, run: 1, dash: 1, slash: 0.5, cast: 0.5, recall: 1, hurt: 0.5, dead: 0 } as const;
+const TURN = { run: share(17), slash: share(32), maxRun: 0.3, maxSlash: 0.6 };
+/** Knockback speed of the three slashes for something as light as a husk. */
+const SLASH_PUSH = [2.4, 2.4, 5] as const;
+/** Standing still, he steps into a slash until this close. */
+const STEP_IN = { gap: 1, speed: 1.8 };
+const PUSH_DECAY = share(10);
+/** Speed left at the end of a dash, as a share of the start. */
+const DASH_FADE = 0.35;
+
+/** Runs for one tick while the run is on. */
+export function updatePlayer(w: World, input: PlayerInput): void {
+  const { player } = w.state;
+  coolDown(player);
+  if (input.toggleAuto) toggleAuto(w);
+  if (input.dash) player.dashBuffer = BUFFER;
+  if (input.volley) player.volleyBuffer = BUFFER;
+  if (player.dashBuffer > 0 && player.dashCooldownLeft === 0) startDash(w, input);
+  progress(w, input);
+  turn(w, input);
+  move(w, input);
+}
+
+/** The fallen ronin only slides to a stop. */
+export function restInPeace(w: World): void {
+  const { player } = w.state;
+  player.vx = approach(player.vx, 0, PLAYER.accel * TICK);
+  player.vz = approach(player.vz, 0, PLAYER.accel * TICK);
+  shift(player);
+}
+
+function coolDown(player: Player): void {
+  player.dashCooldownLeft = countDown(player.dashCooldownLeft);
+  player.invulnLeft = countDown(player.invulnLeft);
+  player.dodgeLeft = countDown(player.dodgeLeft);
+  player.dashBuffer = countDown(player.dashBuffer);
+  player.volleyBuffer = countDown(player.volleyBuffer);
+  player.comboLeft = countDown(player.comboLeft);
+}
+
+function toggleAuto(w: World): void {
+  const { player } = w.state;
+  player.autoSlash = !player.autoSlash;
+  refreshMultipliers(w);
+  emit(w, { type: 'autoSlash', enabled: player.autoSlash });
+}
+
+const wantsToMove = (input: PlayerInput) => length(input.moveX, input.moveZ) > 0.1;
+
+// --- Actions --------------------------------------------------------------------------
+
+function startDash(w: World, input: PlayerInput): void {
+  const { player } = w.state;
+  const size = length(input.moveX, input.moveZ);
+  const moving = wantsToMove(input);
+  player.dashX = moving ? input.moveX / size : Math.sin(player.facing);
+  player.dashZ = moving ? input.moveZ / size : Math.cos(player.facing);
+  player.dashBuffer = 0;
+  player.dashCooldownLeft = PLAYER.dashCooldown;
+  player.dodgeLeft = PLAYER.dashInvuln;
+  player.invulnLeft = Math.max(player.invulnLeft, PLAYER.dashInvuln);
+  player.pushX = 0;
+  player.pushZ = 0;
+  setAction(player, 'dash', PLAYER.dashDuration);
+  const { x, z, dashX, dashZ } = player;
+  emit(w, { type: 'dash', x, z, dirX: dashX, dirZ: dashZ, duration: PLAYER.dashDuration });
+}
+
+function progress(w: World, input: PlayerInput): void {
+  const { player } = w.state;
+  if (player.action === 'slash' && !player.slashLanded && player.actionTime >= player.actionDuration * SLASH.hitAt - EPSILON) landSlash(w);
+  if (player.actionDuration > 0 && player.actionTime >= player.actionDuration - EPSILON) finishAction(player);
+  if (player.action !== 'idle' && player.action !== 'run') return;
+  if (trySlash(w, input)) return;
+  const stance = wantsToMove(input) ? 'run' : 'idle';
+  if (player.action !== stance) setAction(player, stance);
+}
+
+function finishAction(player: Player): void {
+  if (player.action === 'slash') player.comboLeft = COMBO_PAUSE;
+  if (player.action === 'dash') {
+    // Leaves the dash at running speed instead of sliding on.
+    player.vx = player.dashX * PLAYER.speed;
+    player.vz = player.dashZ * PLAYER.speed;
+  }
+  setAction(player, 'idle');
+}
+
+// --- Katana ------------------------------------------------------------------------------
+
+/** The enemy whose edge is closest, with a slight preference for the ones he already faces. */
+function closestFoe(w: World, reach: number): Enemy | null {
+  const { player, enemies } = w.state;
+  let best: Enemy | null = null;
+  let bestScore = Infinity;
+  for (const enemy of enemies) {
+    if (!isHittable(enemy)) continue;
+    const dx = enemy.x - player.x;
+    const dz = enemy.z - player.z;
+    const gap = length(dx, dz) - enemy.radius;
+    if (gap > reach) continue;
+    const score = gap + 0.3 * Math.abs(turnBetween(player.facing, Math.atan2(dx, dz)));
+    if (score >= bestScore) continue;
+    best = enemy;
+    bestScore = score;
+  }
+  return best;
+}
+
+function trySlash(w: World, input: PlayerInput): boolean {
+  const { player } = w.state;
+  const burst = !player.autoSlash;
+  if (burst && !input.slash) return false;
+  const foe = closestFoe(w, SLASH.triggerRange);
+  if (!foe && !burst) return false;
+
+  player.combo = player.comboLeft > 0 ? player.nextCombo : 0;
+  player.nextCombo = ((player.combo + 1) % 3) as 0 | 1 | 2;
+  player.slashLanded = false;
+  player.slashTarget = foe ? foe.id : 0;
+  if (foe) player.slashFacing = Math.atan2(foe.x - player.x, foe.z - player.z);
+  else player.slashFacing = wantsToMove(input) ? Math.atan2(input.moveX, input.moveZ) : player.facing;
+  const duration = SLASH.duration[player.combo] / player.attackSpeed;
+  setAction(player, 'slash', duration);
+  emit(w, {
+    type: 'slash',
+    x: player.x,
+    z: player.z,
+    facing: player.slashFacing,
+    combo: player.combo,
+    range: SLASH.range,
+    halfAngle: SLASH.halfAngle,
+    duration,
+    burst,
+  });
+  return true;
+}
+
+function landSlash(w: World): void {
+  const { player, enemies } = w.state;
+  player.slashLanded = true;
+  for (const enemy of enemies) {
+    if (!isHittable(enemy)) continue;
+    const dirX = enemy.x - player.x;
+    const dirZ = enemy.z - player.z;
+    const distance = length(dirX, dirZ);
+    if (distance - enemy.radius > SLASH.range) continue;
+    // Wide bodies count as soon as the arc touches their side.
+    const slack = distance > enemy.radius ? Math.asin(enemy.radius / distance) : Math.PI;
+    if (Math.abs(turnBetween(player.slashFacing, Math.atan2(dirX, dirZ))) > SLASH.halfAngle + slack) continue;
+    const crit = w.rng.chance(SLASH.critChance);
+    const damage = SLASH.damage * SLASH.comboMul[player.combo] * player.damageMul * (crit ? SLASH.critMul : 1);
+    strikeEnemy(w, enemy, { damage, dirX, dirZ, push: SLASH_PUSH[player.combo], stagger: 0, poise: 0, crit, source: 'katana' });
+  }
+}
+
+// --- Turning and moving ----------------------------------------------------------------------
+
+function turn(w: World, input: PlayerInput): void {
+  const { player } = w.state;
+  switch (player.action) {
+    case 'slash': {
+      const foe = findEnemy(w, player.slashTarget);
+      if (foe && isAlive(foe) && !player.slashLanded) player.slashFacing = Math.atan2(foe.x - player.x, foe.z - player.z);
+      player.facing = turnTowards(player.facing, player.slashFacing, TURN.slash, TURN.maxSlash);
+      return;
+    }
+    case 'dash':
+      face(player, player.dashX, player.dashZ);
+      return;
+    case 'cast': {
+      const target = findEnemy(w, w.state.lockId);
+      if (target) face(player, target.x - player.x, target.z - player.z);
+      return;
+    }
+    case 'hurt':
+      return;
+    default:
+      if (wantsToMove(input)) face(player, input.moveX, input.moveZ);
+  }
+}
+
+function face(player: Player, dirX: number, dirZ: number): void {
+  player.facing = turnTowards(player.facing, Math.atan2(dirX, dirZ), TURN.run, TURN.maxRun);
+}
+
+function move(w: World, input: PlayerInput): void {
+  const { player } = w.state;
+  if (player.action === 'dash') {
+    const t = clamp(player.actionTime / player.actionDuration, 0, 1);
+    const speed = PLAYER.dashSpeed * lerp(1, DASH_FADE, smoothstep((t - 0.6) / 0.4));
+    player.vx = player.dashX * speed;
+    player.vz = player.dashZ * speed;
+  } else {
+    steer(w, player, input);
+    giveWay(w);
+  }
+  shift(player);
+}
+
+/** Accelerates towards the wanted velocity by the shortest way, so changes of direction feel immediate. */
+function steer(w: World, player: Player, input: PlayerInput): void {
+  let goalX = 0;
+  let goalZ = 0;
+  if (wantsToMove(input)) {
+    const speed = PLAYER.speed * PACE[player.action];
+    goalX = input.moveX * speed;
+    goalZ = input.moveZ * speed;
+  } else if (player.action === 'slash' && !player.slashLanded) {
+    const foe = findEnemy(w, player.slashTarget);
+    if (foe && length(foe.x - player.x, foe.z - player.z) - foe.radius > STEP_IN.gap) {
+      goalX = Math.sin(player.slashFacing) * STEP_IN.speed;
+      goalZ = Math.cos(player.slashFacing) * STEP_IN.speed;
+    }
+  }
+  const dx = goalX - player.vx;
+  const dz = goalZ - player.vz;
+  const change = length(dx, dz);
+  const step = PLAYER.accel * TICK;
+  const part = change > step ? step / change : 1;
+  player.vx += dx * part;
+  player.vz += dz * part;
+}
+
+/** Brutes and the warden do not budge: he slides round them. */
+function giveWay(w: World): void {
+  const { player, enemies } = w.state;
+  for (const enemy of enemies) {
+    if (!isHeavy(enemy) || !isAlive(enemy) || isAloft(enemy)) continue;
+    const dx = player.x - enemy.x;
+    const dz = player.z - enemy.z;
+    const distance = length(dx, dz);
+    const overlap = enemy.radius * 0.9 + PLAYER.radius - distance;
+    if (overlap <= 0) continue;
+    const nx = distance > 0 ? dx / distance : 0;
+    const nz = distance > 0 ? dz / distance : 1;
+    player.x += nx * overlap * 0.3;
+    player.z += nz * overlap * 0.3;
+  }
+}
+
+function shift(player: Player): void {
+  player.x += (player.vx + player.pushX) * TICK;
+  player.z += (player.vz + player.pushZ) * TICK;
+  player.pushX -= player.pushX * PUSH_DECAY;
+  player.pushZ -= player.pushZ * PUSH_DECAY;
+  constrain(player, PLAYER.radius);
+}

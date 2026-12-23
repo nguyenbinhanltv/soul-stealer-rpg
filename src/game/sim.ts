@@ -1,0 +1,231 @@
+/** Puts the simulation together: one step per tick, resets, and the debug shortcuts. */
+import { addBlade, dropWeakest, updateArsenal } from './arsenal';
+import { createBlade, rememberPose, setBladePhase } from './blade';
+import { MAX_BLADES, RANKS, SOUL, TICK } from './config';
+import { raise, updateEnemies } from './enemies';
+import { defeat, isAlive } from './enemies/common';
+import { resetFan, snapToFan } from './fan';
+import { advanceWarnings, updateHazards } from './hazards';
+import { updateLock } from './lock';
+import { clamp, countDown } from './math';
+import { freeOrbs, updateOrbs } from './orbs';
+import { restInPeace, updatePlayer } from './player';
+import { drainFervor, refreshMultipliers } from './progression';
+import { Rng } from './rng';
+import type { BladeArchetype, BladeTier, GameEvent, PlayerInput, RunOptions, Sim } from './types';
+import { setAction } from './vitals';
+import { beginVigil, keepVigil, updateBlades } from './volley';
+import { changeBiome, startWave, updateWaves } from './waves';
+import { createPlayer, createWorld, emit, findEnemy, type World } from './world';
+
+type BladeSet = readonly (readonly [BladeArchetype, BladeTier])[];
+
+const TITLE_FACING = 0.4;
+const TITLE_BLADES: BladeSet = [
+  ['slash', 3],
+  ['pierce', 2],
+  ['crush', 3],
+  ['pierce', 4],
+  ['slash', 2],
+];
+const STARTING_BLADES: BladeSet = [
+  ['slash', 1],
+  ['pierce', 1],
+];
+const FIRST_INTERMISSION = 1.8;
+/** An enemy's hit flash fades within this many seconds. */
+const FLASH_TIME = 0.18;
+
+// --- One tick -------------------------------------------------------------------
+
+/** Remembers where everything was, and lets clocks and fading marks run on. */
+function beginTick(w: World): void {
+  const { state } = w;
+  const { player } = state;
+  state.tick++;
+  state.time += TICK;
+  player.px = player.x;
+  player.pz = player.z;
+  player.actionTime += TICK;
+  for (const blade of state.blades) {
+    rememberPose(blade);
+    blade.phaseTime += TICK;
+    blade.evolveLeft = countDown(blade.evolveLeft);
+  }
+  for (const enemy of state.enemies) {
+    enemy.px = enemy.x;
+    enemy.py = enemy.y;
+    enemy.pz = enemy.z;
+    enemy.animTime += TICK;
+    enemy.flash = Math.max(0, enemy.flash - TICK / FLASH_TIME);
+  }
+  for (const orb of state.orbs) {
+    orb.px = orb.x;
+    orb.py = orb.y;
+    orb.pz = orb.z;
+  }
+  for (const bolt of state.projectiles) {
+    bolt.px = bolt.x;
+    bolt.py = bolt.y;
+    bolt.pz = bolt.z;
+  }
+  for (const ring of state.shockwaves) ring.pradius = ring.radius;
+  advanceWarnings(w);
+}
+
+const hasFallen = (w: World) => w.state.phase === 'dead';
+
+function play(w: World, input: PlayerInput): void {
+  w.state.stats.time += TICK;
+  updatePlayer(w, input);
+  updateEnemies(w);
+  updateHazards(w);
+  if (hasFallen(w)) {
+    beginVigil(w);
+    return;
+  }
+  updateLock(w, input.cycleTarget);
+  updateBlades(w);
+  updateOrbs(w);
+  updateArsenal(w);
+  updateWaves(w);
+  drainFervor(w);
+  refreshMultipliers(w);
+}
+
+/** After the fall the pond goes on living without its ronin. */
+function mourn(w: World): void {
+  restInPeace(w);
+  updateEnemies(w);
+  updateHazards(w);
+  keepVigil(w);
+  freeOrbs(w);
+}
+
+function step(w: World, input: PlayerInput): void {
+  beginTick(w);
+  if (hasFallen(w)) mourn(w);
+  else if (w.state.phase === 'playing') play(w, input);
+  else updateBlades(w);
+}
+
+// --- Resets ------------------------------------------------------------------------
+
+/** Clears everything that walks, flies or glows, and brings the blades home. */
+function clearField(w: World): void {
+  const { state, director } = w;
+  state.enemies.length = 0;
+  state.orbs.length = 0;
+  state.projectiles.length = 0;
+  state.telegraphs.length = 0;
+  state.shockwaves.length = 0;
+  state.boss = null;
+  state.lockId = 0;
+  state.volley.phase = 'ready';
+  state.volley.cooldownLeft = 0;
+  w.volley.manualLock = false;
+  w.arsenal.mergeLeft = 0;
+  director.groups = [];
+  director.queue.length = 0;
+  resetFan(w);
+  for (const blade of state.blades) {
+    blade.partnerId = 0;
+    setBladePhase(blade, 'orbit');
+    snapToFan(w, blade);
+  }
+}
+
+/** Drops what has not been reported yet, except a change of season, which nothing else would repeat. */
+function forgetEvents(w: World): void {
+  const season = w.events.findLast((event) => event.type === 'biome');
+  w.events = season ? [season] : [];
+}
+
+/**
+ * Back to a fresh ronin at the centre of the pond with the given blades. The
+ * objects in the state are refilled, not replaced, so views may hold on to them.
+ */
+function reset(w: World, seed: number, blades: BladeSet): void {
+  const { state } = w;
+  forgetEvents(w);
+  w.rng = new Rng(seed);
+  w.invulnerable = false;
+  w.arsenal = { gained: 0, surplus: 0, manifestLeft: -1, mergeLeft: 0 };
+  state.seed = seed;
+  state.tick = 0;
+  state.time = 0;
+  Object.assign(state.player, createPlayer(TITLE_FACING));
+  state.blades.length = 0;
+  for (const [archetype, tier] of blades) state.blades.push(createBlade(w, archetype, tier, state.blades.length));
+  Object.assign(state.soul, { gauge: 0, need: SOUL.baseNeed, fervor: 0, devoured: 0 });
+  Object.assign(state.rank, { index: 0, points: 0, floor: RANKS[0].points, next: RANKS[1].points });
+  Object.assign(state.stats, { time: 0, kills: 0, bossKills: 0, merges: 0, damageDealt: 0, damageTaken: 0 });
+  Object.assign(state.wave, { zone: 1, index: 1, remaining: 0, phase: 'intermission', timer: 0 });
+  clearField(w);
+}
+
+function showTitle(w: World): void {
+  reset(w, w.state.seed, TITLE_BLADES);
+  w.state.phase = 'title';
+}
+
+function startRun(w: World, options: RunOptions = {}): void {
+  reset(w, options.seed ?? w.state.seed + 1, STARTING_BLADES);
+  w.state.phase = 'playing';
+  w.state.wave.timer = FIRST_INTERMISSION;
+  emit(w, { type: 'runStart' });
+  if (options.biome) changeBiome(w, options.biome);
+}
+
+function drain(w: World): GameEvent[] {
+  const { events } = w;
+  w.events = [];
+  return events;
+}
+
+// --- Debug shortcuts -----------------------------------------------------------------
+
+function gotoWave(w: World, index: number): void {
+  if (w.state.phase !== 'playing') startRun(w);
+  const { player, wave } = w.state;
+  clearField(w);
+  if (player.action === 'cast' || player.action === 'recall') setAction(player, 'idle');
+  wave.index = clamp(Math.round(index), 1, wave.total);
+  startWave(w);
+}
+
+function grantBlade(w: World, archetype: BladeArchetype, tier: BladeTier): void {
+  if (w.state.blades.length >= MAX_BLADES) dropWeakest(w);
+  addBlade(w, archetype, tier);
+}
+
+function hurtBoss(w: World, fraction: number): void {
+  const { boss } = w.state;
+  const warden = boss ? findEnemy(w, boss.enemyId) : null;
+  if (!warden || !isAlive(warden)) return;
+  warden.hp = Math.max(0, warden.hp - warden.maxHp * fraction);
+  warden.flash = 1;
+  if (warden.hp === 0) defeat(w, warden);
+}
+
+export function createSim(): Sim {
+  const w = createWorld();
+  showTitle(w);
+  return {
+    state: w.state,
+    step: (input) => step(w, input),
+    drainEvents: () => drain(w),
+    startRun: (options) => startRun(w, options),
+    toTitle: () => showTitle(w),
+    setBiome: (biome) => changeBiome(w, biome),
+    debug: {
+      setInvulnerable: (on) => {
+        w.invulnerable = on;
+      },
+      grantBlade: (archetype, tier) => grantBlade(w, archetype, tier),
+      gotoWave: (index) => gotoWave(w, index),
+      spawn: (kind, x, z) => raise(w, kind, x, z).id,
+      hurtBoss: (fraction) => hurtBoss(w, fraction),
+    },
+  };
+}

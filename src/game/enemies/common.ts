@@ -1,0 +1,221 @@
+/** What every enemy shares: rising, turning, walking, winding up, being interrupted and dying. */
+import { bendRoundLanterns, freeSpot } from '../arena';
+import { ELITE, ENEMIES, TICK, ZONE_GROWTH } from '../config';
+import { dropWarning, isDue } from '../hazards';
+import { EPSILON, length, share, TAU, turnTowards } from '../math';
+import { releaseSouls } from '../orbs';
+import { addPoints } from '../progression';
+import type { AttackId, EnemyAnim, EnemyKind } from '../types';
+import { strikePlayer } from '../vitals';
+import { emit, nextId, type Enemy, type World } from '../world';
+
+/** Clip lengths from scripts/assets/contract.json. */
+export const CLIPS: Record<EnemyKind, { spawn: number; hurt: number; death: number }> = {
+  husk: { spawn: 0.9, hurt: 0.25, death: 0.7 },
+  wisp: { spawn: 0.9, hurt: 0.25, death: 0.7 },
+  brute: { spawn: 1.1, hurt: 0.3, death: 1 },
+  warden: { spawn: 2, hurt: 0.3, death: 2.4 },
+};
+
+/** Feet higher than this are out of reach of every blade. */
+const OUT_OF_REACH = 1.6;
+/** Most melee attackers winding up at once. The warden always has a place of his own. */
+const MAX_WINDUPS = 3;
+const STEADY_AFTER_HURT = 1;
+const STEADY_AFTER_STAGGER = 1.3;
+
+export function setAnim(enemy: Enemy, anim: EnemyAnim, duration = 0): void {
+  enemy.anim = anim;
+  enemy.animTime = 0;
+  enemy.animDuration = duration;
+}
+
+export const isAlive = (enemy: Enemy) => enemy.anim !== 'death';
+
+/** Whether blades can touch it. While rising it becomes solid halfway up. */
+export function isHittable(enemy: Enemy): boolean {
+  if (enemy.anim === 'death') return false;
+  if (enemy.anim === 'spawn') return enemy.animTime >= enemy.animDuration / 2;
+  return enemy.y < OUT_OF_REACH && !(enemy.attack === 'roar' && enemy.anim === 'attack');
+}
+
+/** Mid-leap: nothing on the ground touches it, and its path is its own. */
+export const isAloft = (enemy: Enemy) => enemy.anim === 'attack' && enemy.attack === 'leap';
+
+export const animDone = (enemy: Enemy) => enemy.animDuration > 0 && enemy.animTime >= enemy.animDuration - EPSILON;
+
+export function spawnEnemy(w: World, kind: EnemyKind, x: number, z: number, elite = false): Enemy {
+  const spec = ENEMIES[kind];
+  const { wave, player, enemies } = w.state;
+  const zonesPast = wave.zone - 1;
+  const size = elite ? ELITE.size : 1;
+  const hp = Math.round(spec.hp * ZONE_GROWTH.hp ** zonesPast * (elite ? ELITE.hp : 1));
+  const spot = freeSpot(x, z, spec.radius * size);
+  const enemy: Enemy = {
+    id: nextId(w),
+    kind,
+    x: spot.x,
+    y: 0,
+    z: spot.z,
+    px: spot.x,
+    py: 0,
+    pz: spot.z,
+    facing: Math.atan2(player.x - spot.x, player.z - spot.z),
+    hp,
+    maxHp: hp,
+    radius: spec.radius * size,
+    height: spec.height * size,
+    elite,
+    anim: 'spawn',
+    animTime: 0,
+    animDuration: CLIPS[kind].spawn,
+    attack: null,
+    flash: 0,
+    vx: 0,
+    vz: 0,
+    pushX: 0,
+    pushZ: 0,
+    speed: spec.speed * (elite ? ELITE.speed : 1),
+    damage: spec.damage * ZONE_GROWTH.damage ** zonesPast * (elite ? ELITE.damage : 1),
+    souls: spec.souls * (elite ? ELITE.souls : 1),
+    points: spec.points * (elite ? ELITE.points : 1),
+    cooldown: w.rng.range(0.2, 0.9),
+    steadyLeft: 0,
+    warning: null,
+    struck: false,
+    circle: w.rng.sign(),
+    circleLeft: w.rng.range(1.5, 3.5),
+    sway: w.rng.range(0, TAU),
+    summoned: false,
+    mind: null,
+  };
+  enemies.push(enemy);
+  emit(w, { type: 'enemySpawn', enemyId: enemy.id, kind, x: spot.x, z: spot.z, elite });
+  return enemy;
+}
+
+/** Elites reach further, in step with their size. */
+export const sizeOf = (enemy: Enemy) => (enemy.elite ? ELITE.size : 1);
+
+/** Which way it circles changes every few seconds. */
+export function wander(w: World, enemy: Enemy): void {
+  enemy.circleLeft -= TICK;
+  if (enemy.circleLeft > 0) return;
+  enemy.circle = w.rng.sign();
+  enemy.circleLeft = w.rng.range(1.5, 3.5);
+}
+
+// --- Moving ---------------------------------------------------------------------
+
+/** Never quite zero, so that directions can be divided by it. */
+export const distanceToPlayer = (w: World, enemy: Enemy) =>
+  Math.max(0.001, length(w.state.player.x - enemy.x, w.state.player.z - enemy.z));
+
+/** Turns towards the ronin at up to `rate` radians per second. */
+export function facePlayer(w: World, enemy: Enemy, rate: number): void {
+  const { player } = w.state;
+  const wanted = Math.atan2(player.x - enemy.x, player.z - enemy.z);
+  enemy.facing = turnTowards(enemy.facing, wanted, 0.2, rate * TICK);
+}
+
+const way = { x: 0, z: 0 };
+
+/** Speeds up towards a direction (any length), walking round lanterns. */
+export function walk(enemy: Enemy, dirX: number, dirZ: number, speed: number, agility: number, distance = 4): void {
+  const size = length(dirX, dirZ);
+  if (size < 1e-6) {
+    halt(enemy, agility);
+    return;
+  }
+  way.x = dirX / size;
+  way.z = dirZ / size;
+  bendRoundLanterns(way, enemy.x, enemy.z, enemy.radius, distance);
+  const part = share(agility);
+  enemy.vx += (way.x * speed - enemy.vx) * part;
+  enemy.vz += (way.z * speed - enemy.vz) * part;
+}
+
+export function halt(enemy: Enemy, agility = 10): void {
+  const part = share(agility);
+  enemy.vx -= enemy.vx * part;
+  enemy.vz -= enemy.vz * part;
+}
+
+/** Picks the walking or standing animation, with enough slack between the two to avoid flicker. */
+export function showGait(enemy: Enemy): void {
+  const speed = length(enemy.vx, enemy.vz);
+  if (enemy.anim !== 'move' && speed > 0.6) setAnim(enemy, 'move');
+  else if (enemy.anim !== 'idle' && speed < 0.3) setAnim(enemy, 'idle');
+}
+
+// --- Attacking --------------------------------------------------------------------
+
+const MELEE: ReadonlySet<AttackId | null> = new Set(['claw', 'slam', 'cleave', 'leap']);
+
+/** Keeps crowds readable: only a few melee attackers may wind up at the same time. */
+export function mayWindUp(w: World, enemy: Enemy): boolean {
+  let busy = 0;
+  let wardenPresent = false;
+  for (const other of w.state.enemies) {
+    if (other.anim === 'windup' && MELEE.has(other.attack)) busy++;
+    if (other.kind === 'warden' && isAlive(other)) wardenPresent = true;
+  }
+  return busy < (wardenPresent && enemy.kind !== 'warden' ? MAX_WINDUPS - 1 : MAX_WINDUPS);
+}
+
+export function windUp(enemy: Enemy, attack: AttackId, duration: number): void {
+  enemy.attack = attack;
+  enemy.struck = false;
+  setAnim(enemy, 'windup', duration);
+}
+
+export function release(w: World, enemy: Enemy, attack: AttackId, duration: number): void {
+  enemy.attack = attack;
+  setAnim(enemy, 'attack', duration);
+  emit(w, { type: 'enemyAttack', enemyId: enemy.id, attack, x: enemy.x, z: enemy.z });
+}
+
+/** True once per attack, on the tick its warning runs out. */
+export function strikesNow(w: World, enemy: Enemy): boolean {
+  if (enemy.struck || !enemy.warning || !isDue(enemy.warning)) return false;
+  enemy.struck = true;
+  dropWarning(w, enemy);
+  return true;
+}
+
+/** Ends an attack and rests before the next one. */
+export function finishAttack(enemy: Enemy, rest: number): void {
+  enemy.attack = null;
+  enemy.cooldown = rest;
+  setAnim(enemy, 'idle');
+}
+
+export function hurtPlayer(w: World, enemy: Enemy): void {
+  const { player } = w.state;
+  strikePlayer(w, enemy.damage, player.x - enemy.x, player.z - enemy.z);
+}
+
+// --- Being hit ----------------------------------------------------------------------
+
+/** Breaks off whatever it was doing. Afterwards it cannot be interrupted for a moment, so nothing is locked for good. */
+export function interrupt(w: World, enemy: Enemy, anim: 'hurt' | 'stagger', duration: number): void {
+  dropWarning(w, enemy);
+  enemy.attack = null;
+  enemy.steadyLeft = duration + (anim === 'hurt' ? STEADY_AFTER_HURT : STEADY_AFTER_STAGGER);
+  setAnim(enemy, anim, duration);
+}
+
+/** Starts its death and frees its souls. It stays in the list until the animation is over. */
+export function defeat(w: World, enemy: Enemy): void {
+  dropWarning(w, enemy);
+  enemy.hp = 0;
+  enemy.attack = null;
+  setAnim(enemy, 'death', CLIPS[enemy.kind].death);
+  const { stats } = w.state;
+  const y = enemy.y + enemy.height * 0.5;
+  stats.kills++;
+  if (enemy.kind === 'warden') stats.bossKills++;
+  emit(w, { type: 'kill', enemyId: enemy.id, kind: enemy.kind, x: enemy.x, y, z: enemy.z, elite: enemy.elite });
+  releaseSouls(w, enemy.x, y, enemy.z, enemy.souls);
+  addPoints(w, enemy.points);
+}

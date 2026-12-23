@@ -1,0 +1,175 @@
+/** Tuning values shared by the simulation, the views and the HUD. */
+import type { BiomeId, BladeArchetype, BladeTier, EnemyKind } from './types';
+
+export const TICK = 1 / 60;
+
+export const ARENA = {
+  /** The ronin and every enemy stay inside this circle. */
+  radius: 15,
+  /** Enemies rise from the water between these distances from the centre. */
+  spawnMin: 9,
+  spawnMax: 14,
+} as const;
+
+/**
+ * The eight stone lanterns standing in the pond. They block movement and bolts.
+ * scripts/blender/models/diorama.py places anchor_lantern_01..08 by the same rule.
+ */
+export const LANTERNS: readonly { x: number; z: number; radius: number }[] = Array.from({ length: 8 }, (_, i) => {
+  const angle = Math.PI / 8 + (i * Math.PI) / 4;
+  return { x: Math.sin(angle) * 8.2, z: Math.cos(angle) * 8.2, radius: 0.5 };
+});
+
+export const PLAYER = {
+  radius: 0.4,
+  maxHp: 120,
+  speed: 6.4,
+  accel: 60,
+  dashSpeed: 25,
+  dashDuration: 0.2,
+  dashInvuln: 0.3,
+  dashCooldown: 0.85,
+  hurtInvuln: 0.7,
+} as const;
+
+export const SLASH = {
+  /** Auto-slash starts when an enemy's edge is this close. */
+  triggerRange: 2.2,
+  range: 2.6,
+  halfAngle: 1.3,
+  damage: 15,
+  comboMul: [1, 1.1, 1.65],
+  /** Seconds per slash at attack speed 1. */
+  duration: [0.4, 0.4, 0.52],
+  /** Point in the slash at which it lands, as a fraction of its duration. */
+  hitAt: 0.34,
+  critChance: 0.12,
+  critMul: 2,
+  /** Playing without auto-slash is harder, so a held burst swings faster and hits harder. */
+  burstSpeed: 1.25,
+  burstDamage: 1.3,
+} as const;
+
+/** The katana answers to the blades behind it: every tier in the fan beyond the first two adds this share to its damage. */
+export const RESONANCE = 0.09;
+
+export const MAX_BLADES = 6;
+export const MAX_TIER: BladeTier = 5;
+
+export interface BladeSpec {
+  name: string;
+  meaning: string;
+  /** Grip to point in metres, before TIER_SCALE. Matches the models in scripts/blender/models/blades.py. */
+  length: number;
+  damage: number;
+  /** Launch speed in metres per second. */
+  speed: number;
+  /** Hit radius around the blade in flight. */
+  reach: number;
+  /** Area damage where it lands; 0 for none. */
+  impactRadius: number;
+  /** Seconds a struck enemy is staggered. */
+  stagger: number;
+}
+
+export const BLADES: Record<BladeArchetype, BladeSpec> = {
+  slash: { name: 'Nguyệt Đao', meaning: 'Moon sabre', length: 1.15, damage: 20, speed: 24, reach: 1.15, impactRadius: 0, stagger: 0.15 },
+  pierce: { name: 'Lôi Thương', meaning: 'Thunder spear', length: 1.5, damage: 30, speed: 36, reach: 0.7, impactRadius: 0, stagger: 0.2 },
+  crush: { name: 'Phá Sơn', meaning: 'Mountain breaker', length: 1.2, damage: 34, speed: 18, reach: 0.9, impactRadius: 2.6, stagger: 0.7 },
+};
+
+/** Damage and size by tier, index 0 unused. A merged blade is a little stronger than the two that made it. */
+export const TIER_DAMAGE = [0, 1, 2.1, 4.3, 8.8, 18] as const;
+export const TIER_SCALE = [0, 1, 1.06, 1.14, 1.22, 1.34] as const;
+
+export const VOLLEY = {
+  aimTime: 0.28,
+  /** Delay between consecutive blades leaving the fan. */
+  stagger: 0.06,
+  /** Blades come back on their own after this long in the field. */
+  autoRecall: 2.6,
+  recallMul: 1.35,
+  /** With at least this many blades returning, the last one triggers a cleave around the ronin. */
+  cleaveMinBlades: 3,
+  cleaveRadius: 3.8,
+  cleaveDamage: 26,
+  cooldown: 2.2,
+  lockRange: 13,
+} as const;
+
+export const SOUL = {
+  /** Souls needed for the first blade; grows with each one gained. */
+  baseNeed: 6,
+  needGrowth: 4,
+  /** Each soul adds this much fervor. It drains at this rate per second when full, and more slowly as it falls. */
+  fervorPerSoul: 0.045,
+  fervorDecay: 0.11,
+  /** Bonuses at full fervor. */
+  attackSpeed: 0.55,
+  damage: 0.6,
+  healPerSoul: 0.6,
+} as const;
+
+export interface EnemySpec {
+  name: string;
+  hp: number;
+  speed: number;
+  radius: number;
+  height: number;
+  damage: number;
+  souls: number;
+  points: number;
+}
+
+export const ENEMIES: Record<EnemyKind, EnemySpec> = {
+  husk: { name: 'Drowned Husk', hp: 66, speed: 3.9, radius: 0.45, height: 1.6, damage: 10, souls: 1, points: 10 },
+  wisp: { name: 'Lantern Wisp', hp: 50, speed: 2.4, radius: 0.4, height: 1.9, damage: 9, souls: 2, points: 15 },
+  brute: { name: 'Stone Brute', hp: 330, speed: 2.1, radius: 0.85, height: 2.5, damage: 22, souls: 5, points: 45 },
+  warden: { name: 'Lantern Warden', hp: 14000, speed: 2.6, radius: 1.35, height: 4.2, damage: 18, souls: 24, points: 500 },
+};
+
+/** Elites are sturdier copies of the smaller enemies. `size` scales their radius and height. */
+export const ELITE = { size: 1.2, hp: 2.4, damage: 1.35, speed: 1.12, souls: 3, points: 3 } as const;
+
+/** Enemy health and damage are multiplied by these for every zone after the first. */
+export const ZONE_GROWTH = { hp: 2.1, damage: 1.3 } as const;
+
+export const WAVES_PER_ZONE = 5;
+export const INTERMISSION = 3;
+export const ZONE_PAUSE = 6;
+
+export interface RankSpec {
+  name: string;
+  meaning: string;
+  points: number;
+}
+
+/** Lasting gain per rank: maximum HP, and damage as a share of the base value. */
+export const RANK_BONUS = { hp: 10, damage: 0.06 } as const;
+
+/**
+ * Conquest Rank. Each rank also raises maximum HP and damage a little. The last
+ * three come with the fall of the first three wardens, one for every season.
+ */
+export const RANKS: readonly RankSpec[] = [
+  { name: 'Lãng Khách', meaning: 'Wanderer', points: 0 },
+  { name: 'Kiếm Khách', meaning: 'Swordsman', points: 500 },
+  { name: 'Kiếm Hào', meaning: 'Blade Hero', points: 1150 },
+  { name: 'Kiếm Thánh', meaning: 'Sword Saint', points: 2550 },
+  { name: 'Kiếm Ma', meaning: 'Sword Demon', points: 5770 },
+  { name: 'Hồn Chủ', meaning: 'Soul Sovereign', points: 9200 },
+];
+
+export const BIOME_ORDER: readonly BiomeId[] = ['spring', 'autumn', 'winter'];
+
+export const BIOME_NAMES: Record<BiomeId, { name: string; meaning: string }> = {
+  spring: { name: 'Xuân', meaning: 'Spring' },
+  autumn: { name: 'Thu', meaning: 'Autumn' },
+  winter: { name: 'Đông', meaning: 'Winter' },
+};
+
+export const BOSS_NAMES: Record<BiomeId, { name: string; epithet: string }> = {
+  spring: { name: 'Thạch Đăng Vệ', epithet: 'Warden of Fallen Petals' },
+  autumn: { name: 'Thạch Đăng Vệ', epithet: 'Warden of the Crimson Dusk' },
+  winter: { name: 'Thạch Đăng Vệ', epithet: 'Warden of the Silent Snow' },
+};

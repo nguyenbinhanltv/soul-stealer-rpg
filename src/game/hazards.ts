@@ -1,0 +1,171 @@
+/** Things on the field that can hurt the ronin: painted warnings, bolts and shockwaves. */
+import { ARENA, LANTERNS, PLAYER, TICK } from './config';
+import { EPSILON, length, removeWhere } from './math';
+import type { ProjectileState, TelegraphState } from './types';
+import { strikePlayer } from './vitals';
+import { emit, nextId, type Enemy, type Projectile, type Shockwave, type World } from './world';
+
+/** Warnings are honest: only standing inside the painted shape counts, give or take a toe. */
+const TOLERANCE = 0.15;
+const BOLT_LIFE = 6;
+const RING_WIDTH = 0.8;
+
+// --- Warnings ---------------------------------------------------------------
+
+export function warn(
+  w: World,
+  owner: Enemy,
+  shape: TelegraphState['shape'],
+  radius: number,
+  duration: number,
+  halfAngle = Math.PI,
+): TelegraphState {
+  dropWarning(w, owner);
+  const warning: TelegraphState = {
+    id: nextId(w),
+    ownerId: owner.id,
+    shape,
+    x: owner.x,
+    z: owner.z,
+    facing: owner.facing,
+    radius,
+    halfAngle,
+    width: 0,
+    time: 0,
+    duration,
+  };
+  owner.warning = warning;
+  w.state.telegraphs.push(warning);
+  return warning;
+}
+
+export function dropWarning(w: World, owner: Enemy): void {
+  if (!owner.warning) return;
+  const { telegraphs } = w.state;
+  telegraphs.splice(telegraphs.indexOf(owner.warning), 1);
+  owner.warning = null;
+}
+
+export function advanceWarnings(w: World): void {
+  for (const warning of w.state.telegraphs) warning.time = Math.min(warning.duration, warning.time + TICK);
+}
+
+/** True once standing in the shape is no longer safe. */
+export const isDue = (warning: TelegraphState) => warning.time >= warning.duration - EPSILON;
+
+export function inCircle(w: World, x: number, z: number, radius: number): boolean {
+  const { player } = w.state;
+  return length(player.x - x, player.z - z) <= radius + TOLERANCE;
+}
+
+export function inSector(w: World, x: number, z: number, facing: number, radius: number, halfAngle: number): boolean {
+  const { player } = w.state;
+  const dx = player.x - x;
+  const dz = player.z - z;
+  const distance = length(dx, dz);
+  if (distance > radius + TOLERANCE) return false;
+  const ahead = dx * Math.sin(facing) + dz * Math.cos(facing);
+  return distance < PLAYER.radius || ahead >= distance * Math.cos(halfAngle);
+}
+
+// --- Bolts --------------------------------------------------------------------
+
+export function fireBolt(
+  w: World,
+  kind: ProjectileState['kind'],
+  x: number,
+  y: number,
+  z: number,
+  angle: number,
+  speed: number,
+  radius: number,
+  damage: number,
+): void {
+  w.state.projectiles.push({
+    id: nextId(w),
+    kind,
+    x,
+    y,
+    z,
+    px: x,
+    py: y,
+    pz: z,
+    vx: Math.sin(angle) * speed,
+    vz: Math.cos(angle) * speed,
+    radius,
+    age: 0,
+    damage,
+    spent: false,
+  });
+}
+
+function hitsLantern(bolt: Projectile): boolean {
+  for (const lantern of LANTERNS) {
+    if (length(bolt.x - lantern.x, bolt.z - lantern.z) < lantern.radius + bolt.radius * 0.5) return true;
+  }
+  return false;
+}
+
+/** Moves a bolt and returns true once it is gone. */
+function moveBolt(w: World, bolt: Projectile): boolean {
+  bolt.age += TICK;
+  bolt.x += bolt.vx * TICK;
+  bolt.z += bolt.vz * TICK;
+  const { player, phase } = w.state;
+  if (bolt.age > BOLT_LIFE || length(bolt.x, bolt.z) > ARENA.radius + bolt.radius || hitsLantern(bolt)) return true;
+  if (bolt.spent || phase !== 'playing') return false;
+  if (length(player.x - bolt.x, player.z - bolt.z) > bolt.radius + PLAYER.radius * 0.8) return false;
+  // A dodged bolt flies on, but it has had its chance.
+  bolt.spent = player.dodgeLeft > 0;
+  strikePlayer(w, bolt.damage, bolt.vx, bolt.vz);
+  return !bolt.spent;
+}
+
+function updateBolts(w: World): void {
+  const { projectiles } = w.state;
+  let kept = 0;
+  for (const bolt of projectiles) {
+    if (moveBolt(w, bolt)) emit(w, { type: 'projectileEnd', x: bolt.x, y: bolt.y, z: bolt.z, kind: bolt.kind });
+    else projectiles[kept++] = bolt;
+  }
+  projectiles.length = kept;
+}
+
+// --- Shockwaves -----------------------------------------------------------------
+
+export function sendShockwave(w: World, x: number, z: number, maxRadius: number, speed: number, damage = 0): void {
+  w.state.shockwaves.push({
+    id: nextId(w),
+    x,
+    z,
+    radius: 0.4,
+    pradius: 0.4,
+    maxRadius,
+    width: RING_WIDTH,
+    hostile: damage > 0,
+    speed,
+    damage,
+    spent: damage <= 0,
+  });
+}
+
+const hasFaded = (ring: Shockwave) => ring.radius >= ring.maxRadius;
+
+function updateShockwaves(w: World): void {
+  const { shockwaves, player } = w.state;
+  for (const ring of shockwaves) {
+    ring.radius = Math.min(ring.maxRadius, ring.radius + ring.speed * TICK);
+    if (ring.spent) continue;
+    const dx = player.x - ring.x;
+    const dz = player.z - ring.z;
+    if (Math.abs(length(dx, dz) - ring.radius) > ring.width / 2 + PLAYER.radius * 0.4) continue;
+    ring.spent = true;
+    strikePlayer(w, ring.damage, dx, dz);
+  }
+  removeWhere(shockwaves, hasFaded);
+}
+
+export function updateHazards(w: World): void {
+  updateBolts(w);
+  updateShockwaves(w);
+}

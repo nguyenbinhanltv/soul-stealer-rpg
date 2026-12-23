@@ -1,0 +1,76 @@
+/** Which enemy the flying blades are locked on. */
+import { VOLLEY } from './config';
+import { isHittable } from './enemies/common';
+import { length, TAU } from './math';
+import { emit, findEnemy, type Enemy, type World } from './world';
+
+/** A lock is kept a little beyond the range in which it can be made. */
+const GRACE = 1.5;
+/** Another enemy has to be this much closer to take the lock over. */
+const HYSTERESIS = 1.2;
+
+const distanceTo = (w: World, enemy: Enemy) => length(enemy.x - w.state.player.x, enemy.z - w.state.player.z);
+const bearing = (w: World, enemy: Enemy) => Math.atan2(enemy.x - w.state.player.x, enemy.z - w.state.player.z);
+
+/** The closest enemy to a point that blades can hit. */
+export function nearestEnemy(w: World, x: number, z: number, range: number): Enemy | null {
+  let best: Enemy | null = null;
+  let bestDistance = range;
+  for (const enemy of w.state.enemies) {
+    const distance = length(enemy.x - x, enemy.z - z);
+    if (distance >= bestDistance || !isHittable(enemy)) continue;
+    best = enemy;
+    bestDistance = distance;
+  }
+  return best;
+}
+
+/** The current target if it can stay locked. An airborne warden can, although blades miss it. */
+function held(w: World): Enemy | null {
+  const enemy = findEnemy(w, w.state.lockId);
+  const keep = enemy && enemy.anim !== 'death' && distanceTo(w, enemy) <= VOLLEY.lockRange + GRACE;
+  return keep ? enemy : null;
+}
+
+function preferred(w: World, current: Enemy | null): Enemy | null {
+  const { boss, player } = w.state;
+  if (boss) {
+    const warden = findEnemy(w, boss.enemyId);
+    if (warden && warden === current) return current;
+    if (warden && isHittable(warden) && distanceTo(w, warden) <= VOLLEY.lockRange) return warden;
+  }
+  const nearest = nearestEnemy(w, player.x, player.z, VOLLEY.lockRange);
+  if (!current || !nearest) return current ?? nearest;
+  return distanceTo(w, nearest) < distanceTo(w, current) - HYSTERESIS ? nearest : current;
+}
+
+/** The next target going round the ronin. */
+function nextRound(w: World, current: Enemy | null): Enemy | null {
+  const from = current ? bearing(w, current) : w.state.player.facing;
+  let best = current;
+  let bestTurn = TAU;
+  for (const enemy of w.state.enemies) {
+    if (enemy === current || !isHittable(enemy) || distanceTo(w, enemy) > VOLLEY.lockRange) continue;
+    const turn = (((bearing(w, enemy) - from) % TAU) + TAU) % TAU;
+    if (turn >= bestTurn) continue;
+    best = enemy;
+    bestTurn = turn;
+  }
+  return best;
+}
+
+export function updateLock(w: World, cycle: boolean): void {
+  const current = held(w);
+  if (!current) w.volley.manualLock = false;
+  let next = current;
+  if (cycle) {
+    next = nextRound(w, current);
+    w.volley.manualLock = next !== null;
+  } else if (!w.volley.manualLock) {
+    next = preferred(w, current);
+  }
+  const id = next ? next.id : 0;
+  if (id === w.state.lockId) return;
+  w.state.lockId = id;
+  if (id !== 0) emit(w, { type: 'lock', enemyId: id });
+}

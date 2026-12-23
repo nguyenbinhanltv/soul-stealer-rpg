@@ -1,0 +1,158 @@
+/** Runs every enemy: who thinks for whom, how they keep apart, and when the fallen are cleared away. */
+import { constrain } from '../arena';
+import { ARENA, PLAYER, TICK } from '../config';
+import { dropWarning } from '../hazards';
+import { countDown, length, removeWhere, share, turnTowards } from '../math';
+import type { EnemyKind } from '../types';
+import { findEnemy, type Enemy, type World } from '../world';
+import { updateBrute } from './brute';
+import { animDone, halt, isAlive, isAloft, setAnim, showGait, spawnEnemy, walk } from './common';
+import { updateHusk } from './husk';
+import { crown, tickMind, updateWarden } from './warden';
+import { hover, updateWisp } from './wisp';
+
+const PUSH_DECAY = share(9);
+const FALL_SPEED = 9;
+/** How far they go from the fallen ronin, at which share of their speed, and how fast they turn. */
+const PARTING = { distance: 5.5, pace: 0.38, turn: 3.2 };
+/** Extra room between two bodies, and how much of an overlap is resolved per tick. */
+const ELBOW_ROOM = 0.15;
+const SEPARATION = 0.25;
+
+/** Brings an enemy up out of the water at a point, or as near to it as it fits. */
+export function raise(w: World, kind: EnemyKind, x: number, z: number, elite = false): Enemy {
+  const enemy = spawnEnemy(w, kind, x, z, elite);
+  if (kind === 'warden') crown(w, enemy);
+  return enemy;
+}
+
+function act(w: World, enemy: Enemy): void {
+  if (enemy.kind === 'husk') updateHusk(w, enemy);
+  else if (enemy.kind === 'wisp') updateWisp(w, enemy);
+  else if (enemy.kind === 'brute') updateBrute(w, enemy);
+  else if (enemy.mind) updateWarden(w, enemy, enemy.mind);
+}
+
+function updateEnemy(w: World, enemy: Enemy): void {
+  switch (enemy.anim) {
+    case 'death':
+      halt(enemy);
+      if (enemy.kind === 'warden') enemy.y = Math.max(0, enemy.y - FALL_SPEED * TICK);
+      break;
+    case 'spawn':
+    case 'hurt':
+    case 'stagger':
+      halt(enemy);
+      if (animDone(enemy)) setAnim(enemy, 'idle');
+      break;
+    default:
+      act(w, enemy);
+  }
+}
+
+/** With the ronin fallen they finish rising, landing or dying; then they turn away and drift off. */
+function loseInterest(w: World, enemy: Enemy): void {
+  if (enemy.anim === 'spawn' || enemy.anim === 'death' || isAloft(enemy)) {
+    updateEnemy(w, enemy);
+    return;
+  }
+  if (enemy.anim !== 'idle' && enemy.anim !== 'move') {
+    dropWarning(w, enemy);
+    enemy.attack = null;
+    setAnim(enemy, 'idle');
+  }
+  const { player } = w.state;
+  const awayX = enemy.x - player.x;
+  const awayZ = enemy.z - player.z;
+  const atRim = length(enemy.x, enemy.z) > ARENA.radius - enemy.radius - 0.5;
+  if (atRim || length(awayX, awayZ) > PARTING.distance) {
+    halt(enemy, 3);
+  } else {
+    const wanted = Math.atan2(awayX, awayZ);
+    enemy.facing = turnTowards(enemy.facing, wanted, 0.2, PARTING.turn * TICK);
+    // Sets off only once it has turned its back.
+    walk(enemy, awayX, awayZ, enemy.speed * PARTING.pace * Math.max(0, Math.cos(enemy.facing - wanted)), 5);
+  }
+  showGait(enemy);
+}
+
+function separate(enemies: readonly Enemy[]): void {
+  for (let i = 0; i < enemies.length; i++) {
+    const a = enemies[i];
+    if (!isAlive(a) || isAloft(a)) continue;
+    for (let j = i + 1; j < enemies.length; j++) {
+      const b = enemies[j];
+      if (!isAlive(b) || isAloft(b)) continue;
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const room = a.radius + b.radius + ELBOW_ROOM;
+      const near = dx * dx + dz * dz;
+      if (near >= room * room) continue;
+      const distance = Math.sqrt(near);
+      const nx = distance > 0 ? dx / distance : 1;
+      const nz = distance > 0 ? dz / distance : 0;
+      const gap = (room - distance) * SEPARATION;
+      // The heavier of the two gives way less.
+      const massA = a.radius * a.radius;
+      const shareA = (b.radius * b.radius) / (massA + b.radius * b.radius);
+      a.x -= nx * gap * shareA;
+      a.z -= nz * gap * shareA;
+      b.x += nx * gap * (1 - shareA);
+      b.z += nz * gap * (1 - shareA);
+    }
+  }
+}
+
+/** Light enemies are shouldered aside by the ronin; heavy ones push him instead (see player.ts). */
+function makeWay(w: World, enemy: Enemy): void {
+  const { player } = w.state;
+  const dx = enemy.x - player.x;
+  const dz = enemy.z - player.z;
+  const distance = length(dx, dz);
+  const overlap = enemy.radius * 0.8 + PLAYER.radius - distance;
+  if (overlap <= 0) return;
+  enemy.x += (distance > 0 ? dx / distance : 0) * overlap * 0.3;
+  enemy.z += (distance > 0 ? dz / distance : 1) * overlap * 0.3;
+}
+
+export const isHeavy = (enemy: Enemy) => enemy.kind === 'brute' || enemy.kind === 'warden';
+
+function move(w: World, enemy: Enemy): void {
+  if (isAloft(enemy)) return;
+  enemy.x += (enemy.vx + enemy.pushX) * TICK;
+  enemy.z += (enemy.vz + enemy.pushZ) * TICK;
+  enemy.pushX -= enemy.pushX * PUSH_DECAY;
+  enemy.pushZ -= enemy.pushZ * PUSH_DECAY;
+  if (isAlive(enemy) && !isHeavy(enemy)) makeWay(w, enemy);
+  constrain(enemy, enemy.radius);
+}
+
+const isGone = (enemy: Enemy) => enemy.anim === 'death' && animDone(enemy);
+
+export function updateEnemies(w: World): void {
+  const { enemies, phase } = w.state;
+  const calm = phase !== 'playing';
+  // Minions called up during the loop wait for the next tick.
+  const count = enemies.length;
+  for (let i = 0; i < count; i++) {
+    const enemy = enemies[i];
+    enemy.steadyLeft = countDown(enemy.steadyLeft);
+    if (enemy.mind && isAlive(enemy) && !calm) tickMind(w, enemy, enemy.mind);
+    if (calm) loseInterest(w, enemy);
+    else updateEnemy(w, enemy);
+    if (enemy.kind === 'wisp') hover(w, enemy);
+  }
+  separate(enemies);
+  for (const enemy of enemies) move(w, enemy);
+  removeWhere(enemies, isGone);
+  updateBossState(w);
+}
+
+/** Mirrors the warden's health for the HUD; the bar goes once its death has played out. */
+function updateBossState(w: World): void {
+  const { boss } = w.state;
+  if (!boss) return;
+  const warden = findEnemy(w, boss.enemyId);
+  if (warden) boss.hp = warden.hp;
+  else w.state.boss = null;
+}
