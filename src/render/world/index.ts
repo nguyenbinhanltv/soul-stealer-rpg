@@ -5,6 +5,7 @@ import { createFlora } from './flora';
 import { createFoliage } from './foliage';
 import { createLanterns } from './lanterns';
 import { createLights } from './lights';
+import { createMist } from './mist';
 import { createReflections } from './reflections';
 import { createSky } from './sky';
 import { createWater } from './water';
@@ -22,5 +23,6 @@ export function createWorldSystems(ctx: RenderContext): SceneSystem[] {
     createFlora(ctx),
     createWeather(ctx),
     createWater(ctx),
+    createMist(ctx),
   ];
 }

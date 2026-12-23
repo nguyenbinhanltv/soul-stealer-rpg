@@ -5,6 +5,7 @@
 import {
   HalfFloatType,
   LinearFilter,
+  LinearMipmapLinearFilter,
   Matrix4,
   Mesh,
   PerspectiveCamera,
@@ -69,11 +70,16 @@ varying vec3 vWorld;
 varying vec2 vData;
 varying vec4 vMirrorUv;
 
+/**
+ * Slope of the drifting surface. Read from the coarser mip levels on purpose: a pond swells
+ * in broad soft waves, and fine ones would shred every reflection into flecks.
+ */
 vec2 drift(vec2 p) {
-  vec2 a = texture2D(uNoise, p * 0.071 + vec2(uTime * 0.0063, uTime * 0.0047)).ba - 0.5;
-  vec2 b = texture2D(uNoise, p * 0.19 + vec2(-uTime * 0.0101, uTime * 0.0083)).ba - 0.5;
-  vec2 c = texture2D(uNoise, p * 0.53 + vec2(uTime * 0.0171, -uTime * 0.0133)).ba - 0.5;
-  return a * 0.55 + b * 0.5 + c * 0.32;
+  float texels = log2(max(max(length(dFdx(p)), length(dFdy(p))), 1e-5) * 256.0);
+  vec2 a = textureLod(uNoise, p * 0.071 + vec2(uTime * 0.0063, uTime * 0.0047), max(3.0, texels - 3.8)).ba - 0.5;
+  vec2 b = textureLod(uNoise, p * 0.19 + vec2(-uTime * 0.0101, uTime * 0.0083), max(3.4, texels - 2.4)).ba - 0.5;
+  vec2 c = textureLod(uNoise, p * 0.53 + vec2(uTime * 0.0171, -uTime * 0.0133), max(3.6, texels - 0.9)).ba - 0.5;
+  return a * 0.85 + b * 0.75 + c * 0.42;
 }
 
 /** How far the nearest cell centre is ahead of the second nearest: 0 along the border between cells. */
@@ -131,7 +137,8 @@ void main() {
 
   #ifdef REFLECT
   vec2 uvm = vMirrorUv.xy / vMirrorUv.w + n.xz * vec2(0.10, 0.16);
-  vec3 mirror = min(texture2D(tReflection, uvm).rgb, vec3(5.0));
+  // Slightly out of focus, as still water never is a perfect mirror.
+  vec3 mirror = min(textureLod(tReflection, uvm, 1.1).rgb, vec3(5.0));
   #else
   vec3 mirror = uSkyTint * (0.75 + n.x * 1.4 - n.z * 1.8);
   #endif
@@ -186,7 +193,12 @@ export function createWater(ctx: RenderContext): SceneSystem {
   const { env, scene, renderer, camera, anchors } = ctx;
   const { palette } = env;
 
-  const target = new WebGLRenderTarget(4, 4, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter });
+  const target = new WebGLRenderTarget(4, 4, {
+    type: HalfFloatType,
+    minFilter: LinearMipmapLinearFilter,
+    magFilter: LinearFilter,
+    generateMipmaps: true,
+  });
   target.texture.name = 'pond.reflection';
   const uniforms = UniformsUtils.merge([UniformsLib.lights, UniformsLib.fog, {}]);
   Object.assign(uniforms, env.uniforms, {
