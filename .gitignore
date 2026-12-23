@@ -13,3 +13,4 @@ __pycache__/
 *kubeconfig*
 .kube/
 k3s.yaml
+.claude/
