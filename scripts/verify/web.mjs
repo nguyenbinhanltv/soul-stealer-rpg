@@ -1,0 +1,277 @@
+// Headless browser check. Loads the production build in Chromium with real
+// WebGL, plays it through the keyboard, takes screenshots, and fails on any
+// console error or warning, page error, failed request or leaked GPU resource.
+//
+//   pnpm verify:web                      checks dist/ (run pnpm build first)
+//   pnpm verify:web --url http://host    checks a running deployment
+//   pnpm verify:web --out <dir>          where screenshots and report.json go
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { chromium } from 'playwright';
+import { preview } from 'vite';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const { values } = parseArgs({
+  options: { url: { type: 'string' }, out: { type: 'string' }, width: { type: 'string' }, height: { type: 'string' }, dpr: { type: 'string' } },
+});
+const OUT = resolve(ROOT, values.out ?? 'artifacts/verify');
+const MAX_DRAW_CALLS = 400;
+mkdirSync(OUT, { recursive: true });
+
+let server = null;
+let base = values.url;
+if (!base) {
+  if (!existsSync(join(ROOT, 'dist/index.html'))) {
+    console.error('dist/ is missing. Run pnpm build first, or pass --url.');
+    process.exit(2);
+  }
+  server = await preview({ root: ROOT, logLevel: 'error', preview: { port: 4390, strictPort: false, open: false } });
+  base = server.resolvedUrls.local[0];
+}
+
+const checks = [];
+const check = (name, ok, detail = '') => {
+  checks.push({ name, ok: Boolean(ok), detail });
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? `: ${detail}` : ''}`);
+};
+
+const problems = [];
+const report = { url: base, startedAt: new Date().toISOString(), screenshots: [], perf: {} };
+const browser = await chromium.launch({ channel: 'chromium', args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
+
+try {
+  const page = await browser.newPage({
+    viewport: { width: Number(values.width ?? 1600), height: Number(values.height ?? 900) },
+    deviceScaleFactor: Number(values.dpr ?? 1),
+  });
+  page.setDefaultTimeout(30_000);
+  page.on('console', (message) => {
+    if (!['error', 'warning'].includes(message.type())) return;
+    const text = message.text();
+    // Chromium reports the readback of the screenshot itself; the game never reads pixels.
+    if (/GPU stall due to ReadPixels/.test(text)) return;
+    problems.push(`console ${message.type()}: ${text.slice(0, 600)}`);
+  });
+  page.on('pageerror', (error) => problems.push(`page error: ${error.stack ?? error.message}`));
+  page.on('requestfailed', (request) => problems.push(`request failed: ${request.url()} (${request.failure()?.errorText})`));
+  page.on('response', (response) => response.status() >= 400 && problems.push(`HTTP ${response.status()}: ${response.url()}`));
+
+  /** Waits, inside the page and between frames, until `test(sim.state, api)` holds. */
+  const until = (test, arg, timeout = 30_000) =>
+    page.waitForFunction(
+      ([source, value]) => {
+        const api = window.__HON_KIEM__;
+        return api && new Function('state', 'api', 'arg', `return (${source})(state, api, arg)`)(api.sim.state, api, value);
+      },
+      [test.toString(), arg],
+      { polling: 'raf', timeout },
+    );
+  /** Same, but stops the simulation on that very frame. */
+  const freezeWhen = async (test, arg, timeout) => {
+    await page.evaluate(
+      ([source, value]) => {
+        const api = window.__HON_KIEM__;
+        const holds = new Function('state', 'api', 'arg', `return (${source})(state, api, arg)`);
+        const watch = () => {
+          if (holds(api.sim.state, api, value)) api.app.frozen = true;
+          else requestAnimationFrame(watch);
+        };
+        watch();
+      },
+      [test.toString(), arg],
+    );
+    await until((_, api) => api.app.frozen, undefined, timeout);
+    await page.waitForTimeout(120);
+  };
+  const thaw = () => page.evaluate(() => void (window.__HON_KIEM__.app.frozen = false));
+  const shoot = async (name) => {
+    const file = join(OUT, `${name}.png`);
+    await page.screenshot({ path: file });
+    report.screenshots.push(file);
+    console.log(`     screenshot ${name}.png`);
+  };
+  const measure = async (seconds) => {
+    const start = await page.evaluate(() => performance.now());
+    const frames = await page.evaluate(
+      (ms) =>
+        new Promise((done) => {
+          let count = 0;
+          const from = performance.now();
+          const tick = () => (performance.now() - from < ms ? (count++, requestAnimationFrame(tick)) : done(count));
+          requestAnimationFrame(tick);
+        }),
+      seconds * 1000,
+    );
+    const elapsed = (await page.evaluate(() => performance.now())) - start;
+    const perf = await page.evaluate(() => window.__HON_KIEM__.hud.get().perf);
+    return { ...perf, fps: Math.round((frames / elapsed) * 1000) };
+  };
+
+  // --- Load and title ---------------------------------------------------------
+  const loadStart = Date.now();
+  await page.goto(new URL('?automation', base).href, { waitUntil: 'load' });
+  await until((_, api) => ['title', 'error'].includes(api.hud.get().screen), undefined, 60_000);
+  const failure = await page.evaluate(() => window.__HON_KIEM__.hud.get().error);
+  if (failure) throw new Error(`the game reported: ${failure}`);
+  report.loadMs = Date.now() - loadStart;
+  report.gpu = await page.evaluate(() => {
+    const gl = window.__HON_KIEM__.app.renderer.getContext();
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    return gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+  });
+  check('loads to the title screen', true, `${report.loadMs} ms on ${report.gpu}`);
+  await page.evaluate(() => void (window.__HON_KIEM__.app.adaptive = false));
+  await page.waitForTimeout(1500);
+  await shoot('title');
+
+  // --- Start through the real button and play the first wave without any help ----
+  await page.getByRole('button', { name: /begin/i }).click();
+  await until((state) => state.phase === 'playing');
+  check('Begin starts a run', true);
+  await until((state) => state.lockId !== 0);
+  await page.keyboard.press('KeyE');
+  await until((state) => state.stats.kills >= 4 && state.soul.devoured >= 3, undefined, 45_000);
+  const early = await page.evaluate(() => {
+    const { stats, soul, player, rank } = window.__HON_KIEM__.sim.state;
+    return { seconds: Math.round(stats.time), kills: stats.kills, souls: soul.devoured, fervor: soul.fervor, speed: player.attackSpeed, points: rank.points };
+  });
+  check('auto-slash and one volley win souls unaided', early.kills >= 4, `${early.kills} kills in ${early.seconds} s`);
+  check('devoured souls raise attack speed and rank', early.fervor > 0 && early.speed > 1 && early.points > 0, `fervor ${early.fervor.toFixed(2)}, attack speed x${early.speed.toFixed(2)}, ${early.points} rank points`);
+
+  // --- Merging, then a full fan at rest ----------------------------------------------
+  const merges = await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    sim.debug.setInvulnerable(true);
+    const single = sim.state.blades.find((blade) => blade.tier < 5);
+    sim.debug.grantBlade(single.archetype, single.tier);
+    return sim.state.stats.merges;
+  });
+  await until((state, _, before) => state.stats.merges > before, merges);
+  check('two equal blades merge into a higher tier', true);
+  await page.evaluate(() => {
+    const { debug } = window.__HON_KIEM__.sim;
+    debug.gotoWave(1);
+    for (const [kind, tier] of [['crush', 3], ['slash', 4], ['pierce', 3], ['crush', 1]]) debug.grantBlade(kind, tier);
+  });
+  await page.waitForTimeout(1500);
+  await shoot('idle');
+
+  // --- Movement and dash through the keyboard ---------------------------------
+  const from = await page.evaluate(() => ({ ...window.__HON_KIEM__.sim.state.player }));
+  await page.keyboard.down('KeyD');
+  await page.waitForTimeout(450);
+  await page.keyboard.press('Space');
+  await until((state) => state.player.action === 'dash');
+  await page.waitForTimeout(80);
+  await shoot('dash');
+  await page.keyboard.up('KeyD');
+  const to = await page.evaluate(() => ({ ...window.__HON_KIEM__.sim.state.player }));
+  check('keyboard moves and dashes', to.x - from.x > 2, `moved ${(to.x - from.x).toFixed(1)} m`);
+
+  // --- Flying blades: volley, then recall ----------------------------------------
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const { x, z } = sim.state.player;
+    for (const [kind, dx, dz] of [['brute', 0.5, -7], ['husk', -2.6, -6], ['husk', 2.8, -6.2], ['husk', -1.2, -8.6], ['wisp', 3.6, -8.4]]) sim.debug.spawn(kind, x + dx, z + dz);
+  });
+  await page.waitForTimeout(900);
+  await until((state) => state.volley.phase === 'ready');
+  await page.keyboard.press('KeyE');
+  await freezeWhen((state) => {
+    const flying = state.blades.filter((b) => b.phase === 'flight').length;
+    return flying >= 3 && flying < state.blades.length + 1;
+  });
+  await shoot('orbit-volley');
+  check('volley launches several blades', true);
+  await thaw();
+  await page.waitForTimeout(650);
+  await page.keyboard.press('KeyE');
+  await freezeWhen((state) => state.blades.filter((b) => b.phase === 'recall').length >= 3 && state.blades.some((b) => b.phase === 'recall' && b.phaseTime > 0.22));
+  await shoot('recall-cleave');
+  check('recall brings the blades back', true);
+  await thaw();
+  await until((state) => state.blades.every((b) => b.phase === 'orbit'));
+
+  // --- Souls -------------------------------------------------------------------------
+  const devoured = await page.evaluate(() => window.__HON_KIEM__.sim.state.soul.devoured);
+  await until((state, _, before) => state.soul.devoured > before + 2, devoured, 40_000);
+  check('defeated enemies are devoured as souls', true);
+  report.perf.fight = await measure(3);
+
+  // --- Boss ----------------------------------------------------------------------------
+  await page.evaluate(() => window.__HON_KIEM__.sim.debug.gotoWave(5));
+  await until((state) => state.boss !== null);
+  await page.keyboard.press('KeyE');
+  await freezeWhen((state) => {
+    const boss = state.enemies.find((e) => e.id === state.boss?.enemyId);
+    return boss && state.telegraphs.length > 0 && boss.anim === 'windup' && boss.animTime > boss.animDuration * 0.7;
+  });
+  await shoot('boss-fight');
+  check('boss telegraphs an attack', true);
+  await thaw();
+  await page.keyboard.down('KeyA');
+  report.perf.boss = await measure(4);
+  await page.keyboard.up('KeyA');
+  await page.evaluate(() => window.__HON_KIEM__.sim.debug.hurtBoss(0.55));
+  await until((state) => state.boss?.phase === 2);
+  await freezeWhen((state) => state.projectiles.length > 14 || state.shockwaves.some((s) => s.hostile && s.radius > 3), undefined, 45_000);
+  await shoot('boss-phase-2');
+  check('boss enters its second phase', true);
+  await thaw();
+
+  // --- Seasons through the number keys ----------------------------------------------
+  for (const [key, biome] of [['Digit2', 'autumn'], ['Digit3', 'winter'], ['Digit1', 'spring']]) {
+    await page.keyboard.press(key);
+    await until((state, _, want) => state.biome === want, biome);
+    await page.waitForTimeout(2300);
+    await shoot(`season-${biome}`);
+  }
+  check('season switcher', true, 'spring, autumn, winter');
+
+  // --- Interface -----------------------------------------------------------------------
+  await page.keyboard.press('Backquote');
+  await until((_, api) => api.hud.get().debug);
+  await page.waitForTimeout(700);
+  await shoot('performance-panel');
+  await page.keyboard.press('Escape');
+  await until((_, api) => api.hud.get().screen === 'paused');
+  const tick = await page.evaluate(() => window.__HON_KIEM__.sim.state.tick);
+  await page.waitForTimeout(300);
+  check('pause stops the simulation', tick === (await page.evaluate(() => window.__HON_KIEM__.sim.state.tick)));
+  await shoot('paused');
+  await page.keyboard.press('Escape');
+  await until((_, api) => api.hud.get().screen === 'playing');
+
+  // --- Results ----------------------------------------------------------------------
+  const calls = Math.max(report.perf.fight.calls, report.perf.boss.calls);
+  check('draw calls stay in budget', calls <= MAX_DRAW_CALLS, `${calls} of ${MAX_DRAW_CALLS}, including shadow, reflection and post passes`);
+  const software = /swiftshader|llvmpipe|software/i.test(report.gpu);
+  const slowest = Math.min(report.perf.fight.fps, report.perf.boss.fps);
+  check('frame rate', software || slowest >= 45, `${report.perf.fight.fps} fps in a fight, ${report.perf.boss.fps} fps with the boss${software ? ' (software rendering, not judged)' : ''}`);
+
+  const leaks = await page.evaluate(() => {
+    const { app } = window.__HON_KIEM__;
+    app.dispose();
+    const { memory } = app.renderer.info;
+    return { geometries: memory.geometries, textures: memory.textures, canvases: document.querySelectorAll('canvas').length };
+  });
+  report.afterDispose = leaks;
+  // three itself keeps two shared textures (its BRDF table and an empty shadow map) until the context goes.
+  check('dispose releases every GPU resource', leaks.geometries === 0 && leaks.textures <= 2 && leaks.canvases === 0, JSON.stringify(leaks));
+} catch (error) {
+  check('run completes', false, error.message.split('\n')[0]);
+  const page = browser.contexts()[0]?.pages()[0];
+  await page?.screenshot({ path: join(OUT, 'failure.png') }).catch(() => {});
+} finally {
+  await browser.close();
+  await server?.close();
+}
+
+check('no console errors, page errors or failed requests', problems.length === 0, problems.length ? `${problems.length} found` : '');
+for (const problem of [...new Set(problems)].slice(0, 20)) console.log(`     ${problem}`);
+const passed = checks.every((c) => c.ok);
+writeFileSync(join(OUT, 'report.json'), `${JSON.stringify({ ...report, passed, checks, problems }, null, 2)}\n`);
+console.log(`${passed ? 'Browser check passed' : 'Browser check FAILED'}; report in ${join(OUT, 'report.json')}`);
+process.exit(passed ? 0 : 1);
