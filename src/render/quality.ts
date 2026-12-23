@@ -26,13 +26,18 @@ export class ResolutionGovernor {
   private average = 1 / 60;
   private settle = 3;
   private patience = 4;
-  /** Frame time when the scale first left 1. */
+  /** Longest average frame time while the scale was still near 1. */
   private before = 0;
 
   /** Returns true when `scale` changed. */
   update(dt: number): boolean {
-    this.average += (dt - this.average) * Math.min(1, dt * 2);
+    // One long frame, such as the first after coming back to the tab, says nothing about the pace.
+    // A run of them still raises the average quickly.
+    const sample = Math.min(dt, this.average * 2);
+    this.average += (sample - this.average) * Math.min(1, sample * 2);
     this.settle -= dt;
+    // The average is still climbing when the first step is taken.
+    if (this.scale >= 0.9) this.before = Math.max(this.before, this.average);
     if (this.settle > 0) return false;
     if (this.average > SLOW) {
       if (this.scale > LOWEST) {
@@ -46,6 +51,7 @@ export class ResolutionGovernor {
         // A third of the pixels and no faster: something else sets the pace, such as a
         // power-saving 30 Hz display. Give the sharpness back.
         this.scale = 1;
+        this.before = 0;
         this.settle = 60;
         return true;
       }
@@ -62,5 +68,6 @@ export class ResolutionGovernor {
     this.average = 1 / 60;
     this.settle = 3;
     this.patience = 4;
+    this.before = 0;
   }
 }
