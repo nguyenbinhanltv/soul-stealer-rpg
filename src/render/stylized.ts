@@ -6,7 +6,7 @@
  * emissive. Every lit material in the scene must go through stylize(); things
  * meant to glow use glowMaterial() or their own HDR shader.
  */
-import { Color, MeshBasicMaterial, type IUniform, type MeshStandardMaterial } from 'three';
+import { Color, MeshBasicMaterial, ShaderChunk, type IUniform, type MeshStandardMaterial } from 'three';
 import { LOCAL_LIGHTS, type Environment } from './environment';
 
 /** Highest value a lit, non-emissive surface may reach. */
@@ -213,6 +213,9 @@ vec3 outgoingLight = stLit + totalEmissiveRadiance;
 
 const LIGHT_LINE = 'vec3 outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;';
 
+/** Sampled inside the triangle: at an antialiased edge, a plain varying runs on past it and can turn black. */
+const centroid = (chunk: string) => chunk.replaceAll('varying', 'centroid varying');
+
 function inject(source: string, marker: string, code: string, where: 'after' | 'replace'): string {
   if (!source.includes(marker)) throw new Error(`stylize: three's shader no longer contains "${marker}"`);
   return source.replace(marker, where === 'after' ? `${marker}\n${code}` : code);
@@ -256,6 +259,7 @@ export function stylize<M extends MeshStandardMaterial>(material: M, env: Enviro
     v = inject(v, '#include <common>', VERTEX_PARS, 'after');
     v = inject(v, '#include <begin_vertex>', VERTEX_WIND, 'after');
     v = inject(v, '#include <worldpos_vertex>', VERTEX_WORLD, 'after');
+    v = inject(v, '#include <color_pars_vertex>', centroid(ShaderChunk.color_pars_vertex), 'replace');
     shader.vertexShader = v;
     let f = shader.fragmentShader;
     f = inject(f, '#include <common>', FRAGMENT_PARS, 'after');
@@ -263,6 +267,7 @@ export function stylize<M extends MeshStandardMaterial>(material: M, env: Enviro
     f = inject(f, '#include <normal_fragment_begin>', FRAGMENT_SOFT, 'after');
     f = inject(f, '#include <normal_fragment_maps>', FRAGMENT_SURFACE, 'after');
     f = inject(f, LIGHT_LINE, FRAGMENT_LIGHT, 'replace');
+    f = inject(f, '#include <color_pars_fragment>', centroid(ShaderChunk.color_pars_fragment), 'replace');
     shader.fragmentShader = f;
   };
   // The strengths are uniforms, so only the feature set decides which program is used.

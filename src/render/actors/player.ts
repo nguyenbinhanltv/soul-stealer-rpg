@@ -13,7 +13,7 @@ import { dampAngle } from './turns';
 import type { Rims } from './weld';
 
 /** Strong enough to lift him off dark water. */
-const RIMS: Rims = { default: 1.15, M_Skin: 0.8, M_Straw: 0.7, M_Steel: 0.6 };
+const RIMS: Rims = { default: 1.15, M_Skin: 0.8, M_Straw: 0.7, M_Steel: 0.6, M_Wood: 0.5 };
 const SCARF_COLOR = new Color('#a3161f');
 
 const SOCKETS: readonly [keyof PlayerAnchors, string][] = [

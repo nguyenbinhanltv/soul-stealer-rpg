@@ -133,7 +133,8 @@ export const TIER_COLORS: readonly Color[] = [
   c('#4fe0c0'),
   c('#4aa8ff'),
   c('#a86bff'),
-  c('#ff5a3c'),
+  // Gold, not red: red means danger.
+  c('#ffb52e'),
 ];
 /** HDR strength of that glow. Above 1 blooms. */
 export const TIER_GLOW: readonly number[] = [0, 1.6, 2.4, 3.2, 4.2, 5.5];
