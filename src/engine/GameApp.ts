@@ -64,8 +64,11 @@ export class GameApp implements GameCommands {
   /** Real seconds of slow motion left. */
   private slowLeft = 0;
   private paused = false;
+  /** The graphics context is gone. Only a reload brings the game back. */
+  private lost = false;
   private disposed = false;
   private resized = false;
+  private screenRatio = 1;
   private hudTimer = 0;
   private bannerId = 0;
   private perfTime = 0;
@@ -106,7 +109,11 @@ export class GameApp implements GameCommands {
       'webglcontextlost',
       (event) => {
         event.preventDefault();
+        this.lost = true;
         cancelAnimationFrame(this.raf);
+        this.input.release();
+        this.input.enabled = false;
+        this.saveBest();
         this.hud.set({ screen: 'error', error: 'The graphics context was lost. Reload the page to continue.' });
       },
       options,
@@ -141,13 +148,13 @@ export class GameApp implements GameCommands {
       // Compile every shader now rather than on the first swing.
       this.frame(0);
       await this.post.compile(scene, camera);
-      if (this.disposed) return;
+      if (this.disposed || this.lost) return;
       this.rig.snap();
       this.hud.set({ screen: 'title', progress: 1 });
       this.last = performance.now();
       this.raf = requestAnimationFrame(this.tick);
     } catch (error) {
-      if (this.disposed) return;
+      if (this.disposed || this.lost) return;
       this.hud.set({ screen: 'error', error: error instanceof Error ? error.message : String(error) });
     }
   }
@@ -155,7 +162,8 @@ export class GameApp implements GameCommands {
   // --- Commands from the interface ---------------------------------------
 
   start(): void {
-    if (!this.ctx) return;
+    if (!this.ctx || this.lost) return;
+    this.saveBest();
     this.sim.startRun({ seed: Math.floor(Math.random() * 2 ** 31), biome: this.sim.state.biome });
     this.paused = false;
     this.hitstop = 0;
@@ -166,21 +174,25 @@ export class GameApp implements GameCommands {
   }
 
   pause(): void {
-    if (this.paused || this.sim.state.phase !== 'playing' || !this.ctx) return;
+    if (this.paused || this.lost || this.sim.state.phase !== 'playing' || !this.ctx) return;
     this.paused = true;
+    // The tab may be closed from here.
+    this.saveBest();
     this.input.release();
     this.input.enabled = false;
     this.hud.set({ screen: 'paused' });
   }
 
   resume(): void {
-    if (!this.paused) return;
+    if (!this.paused || this.lost) return;
     this.paused = false;
     this.input.enabled = true;
     this.hud.set({ screen: 'playing' });
   }
 
   toTitle(): void {
+    if (this.lost) return;
+    this.saveBest();
     this.paused = false;
     this.input.release();
     this.input.enabled = false;
@@ -219,7 +231,8 @@ export class GameApp implements GameCommands {
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     if (this.adaptive && this.governor.update(dt)) this.resized = true;
-    if (this.resized) this.applySize();
+    // A window dragged to another screen changes its pixel ratio without changing size.
+    if (this.resized || window.devicePixelRatio !== this.screenRatio) this.applySize();
     this.frame(dt);
   };
 
@@ -426,9 +439,10 @@ export class GameApp implements GameCommands {
 
   private applySize(): void {
     this.resized = false;
+    this.screenRatio = window.devicePixelRatio;
     const width = Math.max(1, this.host.clientWidth);
     const height = Math.max(1, this.host.clientHeight);
-    const dpr = Math.min(window.devicePixelRatio || 1, QUALITY[this.quality].maxDpr) * this.governor.scale;
+    const dpr = Math.min(this.screenRatio || 1, QUALITY[this.quality].maxDpr) * this.governor.scale;
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height, false);
     this.post.setSize(Math.floor(width * dpr), Math.floor(height * dpr));
