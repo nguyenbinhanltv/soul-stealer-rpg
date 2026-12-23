@@ -1,6 +1,8 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
+// Three parts play side by side, each on a page of its own; the frame rate is
+// measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
@@ -41,7 +43,8 @@ const problems = [];
 const report = { url: base, startedAt: new Date().toISOString(), screenshots: [], perf: {} };
 const browser = await chromium.launch({ channel: 'chromium', args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
 
-try {
+/** Opens the game on a page of its own, up to the title screen, with helpers to wait for, stop and photograph what happens. */
+async function open() {
   const page = await browser.newPage({
     viewport: { width: Number(values.width ?? 1600), height: Number(values.height ?? 900) },
     deviceScaleFactor: Number(values.dpr ?? 1),
@@ -143,22 +146,53 @@ try {
       seconds * 1000,
     );
 
-  // --- Load and title ---------------------------------------------------------
   const loadStart = Date.now();
   await page.goto(new URL('?automation', base).href, { waitUntil: 'load' });
   await until((_, api) => ['title', 'error'].includes(api.hud.get().screen), undefined, 60_000);
   const failure = await page.evaluate(() => window.__HON_KIEM__.hud.get().error);
   if (failure) throw new Error(`the game reported: ${failure}`);
-  report.loadMs = Date.now() - loadStart;
-  report.gpu = await page.evaluate(() => {
+  const loadMs = Date.now() - loadStart;
+  report.gpu ??= await page.evaluate(() => {
     const gl = window.__HON_KIEM__.app.renderer.getContext();
     const info = gl.getExtension('WEBGL_debug_renderer_info');
     return gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
   });
-  check('loads to the title screen', true, `${report.loadMs} ms on ${report.gpu}`);
   await page.evaluate(() => void (window.__HON_KIEM__.app.adaptive = false));
+
+  /** Straight into a run in which nothing can go wrong, with a full fan. */
+  const begin = async () => {
+    await page.keyboard.press('Enter');
+    await until((state) => state.phase === 'playing');
+    await page.evaluate(() => {
+      const { debug } = window.__HON_KIEM__.sim;
+      debug.setInvulnerable(true);
+      for (const [archetype, tier] of [['crush', 3], ['slash', 4], ['pierce', 2], ['crush', 1]]) debug.grantBlade(archetype, tier);
+    });
+  };
+  return { page, loadMs, begin, until, freezeWhen, thaw, shoot, measure, framing };
+}
+
+/** Takes the game down and looks for anything it forgot to give back. */
+async function dispose({ page }, what) {
+  const leaks = await page.evaluate(async () => {
+    const { app } = window.__HON_KIEM__;
+    const { context } = app.sound.mixer;
+    app.dispose();
+    await new Promise((done) => setTimeout(done, 300));
+    const { memory } = app.renderer.info;
+    return { geometries: memory.geometries, textures: memory.textures, canvases: document.querySelectorAll('canvas').length, audio: context.state };
+  });
+  // three itself keeps two shared textures (its BRDF table and an empty shadow map) until the context goes.
+  check(`dispose releases every GPU resource and the sound after ${what}`, leaks.geometries === 0 && leaks.textures <= 2 && leaks.canvases === 0 && leaks.audio === 'closed', JSON.stringify(leaks));
+}
+
+/** Title, first wave, and everything a run teaches before its boss. */
+async function playFight(game) {
+  const { page, until, freezeWhen, thaw, shoot } = game;
+  check('loads to the title screen', true, `${game.loadMs} ms on ${report.gpu}`);
   await page.waitForTimeout(1500);
   await shoot('title');
+
 
   // --- Start through the real button and play the first wave without any help ----
   const untouched = await page.evaluate(() => window.__HON_KIEM__.app.sound.mixer);
@@ -309,7 +343,6 @@ try {
   await thaw();
   await until((state) => state.crescents.length === 0);
   check('a katana full of souls lets them fly as a crescent', left < 12, `${left} souls left in its edge`);
-  report.perf.fight = await measure(3);
 
   // --- Elites, one of each trait -----------------------------------------------------------
   await page.evaluate(() => {
@@ -329,7 +362,13 @@ try {
   await until((state) => state.cores.length === 0);
   check('elites shield others, slip away and leave a core that bursts', true);
 
-  // --- Boss ----------------------------------------------------------------------------
+  await dispose(game, 'a fight');
+}
+
+/** The warden, from his first blow to his second phase. */
+async function playBoss(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot, framing } = game;
+  await begin();
   await page.evaluate(() => window.__HON_KIEM__.sim.debug.gotoWave(5));
   await until((state) => state.boss !== null);
   // Its cleave is struck at close quarters; answer the windup with a volley.
@@ -343,8 +382,7 @@ try {
   check('boss telegraphs an attack', true);
   await thaw();
   await page.keyboard.down('KeyA');
-  const [bossPerf, framed] = await Promise.all([measure(4), framing(4)]);
-  report.perf.boss = bossPerf;
+  const framed = await framing(4);
   await page.keyboard.up('KeyA');
   check('camera keeps ronin and boss in view', framed > 0.95, `${Math.round(framed * 100)}% of frames`);
   await page.evaluate(() => window.__HON_KIEM__.sim.debug.hurtBoss(0.55));
@@ -362,6 +400,13 @@ try {
   await shoot('boss-phase-2');
   check('boss enters its second phase', true);
   await thaw();
+  await dispose(game, 'the boss');
+}
+
+/** Seasons, panels, and a graphics card that resets. */
+async function playScreens(game) {
+  const { page, begin, until, shoot } = game;
+  await begin();
 
   // --- Seasons through the number keys ----------------------------------------------
   for (const [key, biome] of [['Digit2', 'autumn'], ['Digit3', 'winter'], ['Digit1', 'spring']]) {
@@ -386,30 +431,7 @@ try {
   await page.keyboard.press('Escape');
   await until((_, api) => api.hud.get().screen === 'playing');
 
-  // --- Results ----------------------------------------------------------------------
-  const calls = Math.max(report.perf.fight.calls, report.perf.boss.calls);
-  check('draw calls stay in budget', calls <= MAX_DRAW_CALLS, `${calls} of ${MAX_DRAW_CALLS}, including shadow, reflection and post passes`);
-  const software = /swiftshader|llvmpipe|software/i.test(report.gpu);
-  const slowest = Math.min(report.perf.fight.fps, report.perf.boss.fps);
-  check('frame rate', software || slowest >= 45, `${report.perf.fight.fps} fps in a fight, ${report.perf.boss.fps} fps with the boss${software ? ' (software rendering, not judged)' : ''}`);
-
-  const leaks = await page.evaluate(async () => {
-    const { app } = window.__HON_KIEM__;
-    const { context } = app.sound.mixer;
-    app.dispose();
-    await new Promise((done) => setTimeout(done, 300));
-    const { memory } = app.renderer.info;
-    return { geometries: memory.geometries, textures: memory.textures, canvases: document.querySelectorAll('canvas').length, audio: context.state };
-  });
-  report.afterDispose = leaks;
-  // three itself keeps two shared textures (its BRDF table and an empty shadow map) until the context goes.
-  check('dispose releases every GPU resource and the sound', leaks.geometries === 0 && leaks.textures <= 2 && leaks.canvases === 0 && leaks.audio === 'closed', JSON.stringify(leaks));
-
-  // --- A graphics card that resets, on a fresh page ------------------------------------
-  await page.reload({ waitUntil: 'load' });
-  await until((_, api) => api.hud.get().screen === 'title', undefined, 60_000);
-  await page.keyboard.press('Enter');
-  await until((state) => state.tick > 60 && state.phase === 'playing');
+  // --- A graphics card that resets --------------------------------------------------
   await page.evaluate(() => window.__HON_KIEM__.app.renderer.forceContextLoss());
   await until((_, api) => api.hud.get().screen === 'error');
   await page.waitForTimeout(300);
@@ -422,14 +444,48 @@ try {
   await until((state, _, from) => state.tick > from + 60, held);
   await shoot('graphics-back');
   check('the run goes on after the graphics card resets', waited, 'paused in between');
-} catch (error) {
-  check('run completes', false, error.message.split('\n')[0]);
-  const page = browser.contexts()[0]?.pages()[0];
-  await page?.screenshot({ path: join(OUT, 'failure.png') }).catch(() => {});
-} finally {
-  await browser.close();
-  await server?.close();
 }
+
+/** Frame rate and draw calls in the thick of it. */
+async function judgeSpeed(game) {
+  const { page, begin, until, measure } = game;
+  await begin();
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const { x, z } = sim.state.player;
+    for (let i = 0; i < 14; i++) sim.debug.spawn(i % 5 === 4 ? 'wisp' : i % 7 === 6 ? 'brute' : 'husk', x + Math.sin(i * 2.4) * 7, z + Math.cos(i * 2.4) * 7, ['aegis', 'volatile', 'shade'][i]);
+  });
+  await page.waitForTimeout(1500);
+  report.perf.fight = await measure(3);
+  await page.evaluate(() => window.__HON_KIEM__.sim.debug.gotoWave(5));
+  await until((state) => state.boss !== null && state.enemies.some((e) => e.anim === 'windup'));
+  report.perf.boss = await measure(4);
+
+  const calls = Math.max(report.perf.fight.calls, report.perf.boss.calls);
+  check('draw calls stay in budget', calls <= MAX_DRAW_CALLS, `${calls} of ${MAX_DRAW_CALLS}, including shadow, reflection and post passes`);
+  const software = /swiftshader|llvmpipe|software/i.test(report.gpu);
+  const slowest = Math.min(report.perf.fight.fps, report.perf.boss.fps);
+  check('frame rate', software || slowest >= 45, `${report.perf.fight.fps} fps in a fight, ${report.perf.boss.fps} fps with the boss${software ? ' (software rendering, not judged)' : ''}`);
+}
+
+/** Plays one part from a fresh page to its end. */
+async function part(name, play) {
+  let game = null;
+  try {
+    game = await open();
+    await play(game);
+  } catch (error) {
+    check(`${name} completes`, false, error.message.split('\n')[0]);
+    await game?.page.screenshot({ path: join(OUT, `failure-${name}.png`) }).catch(() => {});
+  } finally {
+    await game?.page.close();
+  }
+}
+
+await Promise.all([part('fight', playFight), part('boss', playBoss), part('screens', playScreens)]);
+await part('speed', judgeSpeed);
+await browser.close();
+await server?.close();
 
 check('no console errors, page errors or failed requests', problems.length === 0, problems.length ? `${problems.length} found` : '');
 for (const problem of [...new Set(problems)].slice(0, 20)) console.log(`     ${problem}`);
