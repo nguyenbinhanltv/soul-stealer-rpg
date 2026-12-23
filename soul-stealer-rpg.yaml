@@ -1,4 +1,4 @@
-# scripts/k3s.sh writes this file to the branch `deploy`, with a commit id in place of 32138e46613d09e1dd185c157e7897548a08d7ec.
+# scripts/k3s.sh writes this file to the branch `deploy`, with a commit id in place of 4ce8d99150ab2506c1f397f788fab2c2f14f36ed.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -25,7 +25,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: web
-          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:32138e46613d09e1dd185c157e7897548a08d7ec
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:4ce8d99150ab2506c1f397f788fab2c2f14f36ed
           ports:
             - { name: http, containerPort: 8080 }
           securityContext:
