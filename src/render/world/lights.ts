@@ -4,6 +4,8 @@ import { LAYER_REFLECT, type RenderContext, type SceneSystem } from '../contract
 
 const REACH = 15;
 const DISTANCE = 34;
+/** The haze is mixed for a camera this far away. One that must stand further back looks through thinner haze. */
+const HAZE_DISTANCE = 19;
 
 export function createLights(ctx: RenderContext): SceneSystem {
   const { scene, env, anchors } = ctx;
@@ -37,7 +39,7 @@ export function createLights(ctx: RenderContext): SceneSystem {
       fill.groundColor.copy(palette.hemiGround);
       fill.intensity = palette.hemiIntensity;
       fog.color.copy(palette.fog);
-      fog.density = palette.fogDensity;
+      fog.density = palette.fogDensity * Math.min(1, HAZE_DISTANCE / ctx.camera.position.distanceTo(anchors.root));
 
       // Move the shadow frustum in whole texels, so edges do not crawl as it follows.
       const direction = palette.keyDirection;

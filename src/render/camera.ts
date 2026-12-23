@@ -19,6 +19,18 @@ const BOSS: Shot = { distance: 22, pitch: 0.78, yaw: 0, lift: 1.3, aside: 0, fov
 const TITLE: Shot = { distance: 8.2, pitch: 0.075, yaw: 0.42, lift: 1.62, aside: 0.26, fov: 32 };
 const DEAD: Shot = { distance: 11, pitch: 0.6, yaw: 0.25, lift: 0.5, aside: 0, fov: 30 };
 
+/** Where the ronin and the boss must stay on screen, as fractions of the half frame; the rest belongs to the HUD. */
+const SAFE = { side: 0.8, top: 0.78, bottom: 0.6 };
+/** Height kept in frame above the boss's feet, and how far back the camera may go to manage it. */
+const BOSS_HEIGHT = 4;
+const BOSS_REACH = 30;
+/** Candidate points to look at, from close to the ronin to past the middle. */
+const SHARES = [0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6];
+
+/** The shots are composed for this shape of screen or wider; narrower ones get a wider lens and more distance. */
+const COMPOSED_ASPECT = 1.45;
+const NARROWEST = 0.46;
+
 export class CameraRig {
   /** Scales shake; the app lowers it for people who prefer reduced motion. */
   shakeScale = 1;
@@ -27,6 +39,10 @@ export class CameraRig {
   private readonly focus = new Vector3(0, TITLE.lift, 0);
   private readonly target = new Vector3();
   private readonly punch = new Vector3();
+  /** Eased offset from the ronin towards what he is running to or fighting. */
+  private readonly lean = new Vector3();
+  private readonly fit = { share: 0.35, distance: 0 };
+  private readonly lens = { fov: 30, distance: 0 };
   private trauma = 0;
   private snapped = false;
 
@@ -52,29 +68,39 @@ export class CameraRig {
     const { dt, time } = frame;
     const boss = sim.boss ? sim.enemies.find((e) => e.id === sim.boss?.enemyId) : undefined;
     const want = sim.phase === 'title' ? TITLE : sim.phase === 'dead' ? DEAD : boss ? BOSS : PLAY;
+    const damp = (from: number, to: number, rate: number) => (this.snapped ? MathUtils.damp(from, to, rate, dt) : to);
 
-    this.target.copy(anchors.root);
+    this.fitLens(want);
+    const { fov } = this.lens;
+    let { distance } = this.lens;
+    let leanX = 0;
+    let leanZ = 0;
     if (sim.phase === 'playing') {
-      this.target.x += sim.player.vx * 0.16;
-      this.target.z += sim.player.vz * 0.16;
+      leanX = sim.player.vx * 0.16;
+      leanZ = sim.player.vz * 0.16;
       if (boss) {
-        this.target.x += (boss.x - anchors.root.x) * 0.3;
-        this.target.z += (boss.z - anchors.root.z) * 0.3;
+        const dx = boss.x - anchors.root.x;
+        const dz = boss.z - anchors.root.z;
+        this.frameBoth(dx, dz, distance);
+        distance = this.fit.distance;
+        leanX += dx * this.fit.share;
+        leanZ += dz * this.fit.share;
       }
-      // Near the rim, look inwards a little so the pond stays in view.
-      this.target.multiplyScalar(0.94);
     }
+    // Slower than the ronin himself, so a leaping boss does not yank the view along.
+    this.lean.x = damp(this.lean.x, leanX, 3.2);
+    this.lean.z = damp(this.lean.z, leanZ, 3.2);
+    this.target.copy(anchors.root).add(this.lean);
+    // Near the rim, look inwards a little so the pond stays in view.
+    if (sim.phase === 'playing') this.target.multiplyScalar(0.94);
     this.target.y = want.lift;
 
-    // Narrow screens need more distance to show the same width of the pond.
-    const widen = Math.max(1, 1.45 / Math.max(0.4, this.camera.aspect));
     const yaw = sim.phase === 'title' ? want.yaw + Math.sin(time * 0.11) * 0.35 : want.yaw;
-    const damp = (from: number, to: number, rate: number) => (this.snapped ? MathUtils.damp(from, to, rate, dt) : to);
     const s = this.shot;
-    s.distance = damp(s.distance, want.distance * (sim.phase === 'title' ? Math.sqrt(widen) : widen), 2.6);
+    s.distance = damp(s.distance, distance, 2.6);
     s.pitch = damp(s.pitch, want.pitch, 2.6);
     s.yaw = damp(s.yaw, yaw, 2.6);
-    s.fov = damp(s.fov, want.fov, 2.6);
+    s.fov = damp(s.fov, fov, 2.6);
     s.aside = damp(s.aside, this.camera.aspect > 1.2 ? want.aside : 0, 2.6);
     this.focus.x = damp(this.focus.x, this.target.x, 7);
     this.focus.y = damp(this.focus.y, this.target.y, 3);
@@ -102,5 +128,48 @@ export class CameraRig {
       camera.updateProjectionMatrix();
     }
     camera.updateMatrixWorld();
+  }
+
+  /** Adapts a shot to the shape of the screen, so an upright phone still sees most of the width. */
+  private fitLens(shot: Shot): void {
+    const aspect = Math.max(NARROWEST, this.camera.aspect);
+    const narrow = MathUtils.clamp((COMPOSED_ASPECT - aspect) / (COMPOSED_ASPECT - NARROWEST), 0, 1);
+    if (shot === TITLE) {
+      // The title stands just inside the ring of lanterns: stepping back would put one in front of the lens.
+      this.lens.fov = shot.fov + narrow * 20;
+      this.lens.distance = shot.distance;
+      return;
+    }
+    const slope = (degrees: number) => Math.tan(MathUtils.degToRad(degrees / 2));
+    this.lens.fov = shot.fov * (1 + narrow * 0.35);
+    const width = shot.distance * slope(shot.fov) * COMPOSED_ASPECT * (1 - narrow * 0.15);
+    this.lens.distance = narrow > 0 ? width / (slope(this.lens.fov) * aspect) : shot.distance;
+  }
+
+  /**
+   * Finds the point between the ronin and the boss from which both fit the safe
+   * part of the frame at the shortest distance. (dx, dz) leads from him to the boss.
+   */
+  private frameBoth(dx: number, dz: number, shortest: number): void {
+    const sin = Math.sin(BOSS.pitch);
+    const cos = Math.cos(BOSS.pitch);
+    const half = Math.tan(MathUtils.degToRad(this.lens.fov / 2));
+    const side = half * this.camera.aspect * SAFE.side;
+    // Camera distance at which a point (x, y, z) away from the focus touches the safe frame.
+    const needs = (x: number, y: number, z: number) => {
+      const up = y * cos - z * sin;
+      return Math.max(Math.abs(x) / side, up / (half * SAFE.top), -up / (half * SAFE.bottom)) + y * sin + z * cos;
+    };
+    let best = Infinity;
+    for (const share of SHARES) {
+      const rest = 1 - share;
+      const distance = Math.max(shortest, needs(-dx * share, 0, -dz * share), needs(dx * rest, 0, dz * rest), needs(dx * rest, BOSS_HEIGHT, dz * rest));
+      // Between equals, prefer to look nearer the ronin.
+      const cost = distance + Math.abs(share - 0.35);
+      if (cost >= best) continue;
+      best = cost;
+      this.fit.share = share;
+      this.fit.distance = Math.min(distance, Math.max(shortest, BOSS_REACH * (shortest / BOSS.distance)));
+    }
   }
 }
