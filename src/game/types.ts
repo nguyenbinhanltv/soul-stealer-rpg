@@ -10,7 +10,7 @@
  * - The simulation never imports Three.js and never touches the DOM.
  */
 
-export type BiomeId = 'spring' | 'autumn' | 'winter';
+export type BiomeId = 'spring' | 'summer' | 'autumn' | 'winter';
 export type BladeArchetype = 'slash' | 'pierce' | 'crush';
 export type BladeTier = 1 | 2 | 3 | 4 | 5;
 export type EnemyKind = 'husk' | 'wisp' | 'kasa' | 'toad' | 'mada' | 'brute' | 'gate' | 'warden' | 'rival' | 'dragon';

@@ -40,9 +40,14 @@ interface Kind {
 
 const KINDS: readonly Kind[] = [
   { biome: 'spring', node: 'petal_spring', falling: 620, floating: 420, rolling: 2200, fall: 0.62, drift: 1.1, spin: 1.5, size: 1.25, rolled: 1.3 },
+  { biome: 'summer', node: 'leaf_summer', falling: 240, floating: 260, rolling: 2000, fall: 0.7, drift: 1.2, spin: 2.2, size: 1.3, rolled: 1.5 },
   { biome: 'autumn', node: 'leaf_autumn', falling: 420, floating: 300, rolling: 1900, fall: 0.95, drift: 1.4, spin: 1.8, size: 1.5, rolled: 1.5 },
   { biome: 'winter', node: 'flake_winter', falling: 1500, floating: 0, rolling: 3000, fall: 0.8, drift: 0.7, spin: 0.8, size: 0.9, rolled: 2.2 },
 ];
+
+/** Motes in the air on an ordinary evening, and the most there can be. */
+const EMBERS = 70;
+const MOTES = 190;
 
 const ROTATE = /* glsl */ `
 vec3 turn(vec3 v, vec3 axis, float a) {
@@ -306,7 +311,7 @@ export function createWeather(ctx: RenderContext): SceneSystem {
     addLayer(kind, 'rolling', i * 3 + 3);
   });
 
-  const moteGeometry = instanced(new PlaneGeometry(1, 1), { aSeed: seeds(70, 40) });
+  const moteGeometry = instanced(new PlaneGeometry(1, 1), { aSeed: seeds(MOTES, 40) });
   const moteMaterial = new ShaderMaterial({
     vertexShader: MOTE_VERTEX,
     fragmentShader: MOTE_FRAGMENT,
@@ -315,8 +320,8 @@ export function createWeather(ctx: RenderContext): SceneSystem {
     transparent: true,
     depthWrite: false,
   });
-  const motes = new InstancedMesh(moteGeometry, moteMaterial, 70);
-  for (let i = 0; i < 70; i++) motes.setMatrixAt(i, identity);
+  const motes = new InstancedMesh(moteGeometry, moteMaterial, MOTES);
+  for (let i = 0; i < MOTES; i++) motes.setMatrixAt(i, identity);
   motes.name = 'motes';
   motes.frustumCulled = false;
   motes.renderOrder = 6;
@@ -335,9 +340,10 @@ export function createWeather(ctx: RenderContext): SceneSystem {
         mesh.visible = way === 'rolling' ? changing && comes : comes || (changing && biome === env.previous);
         mesh.count = Math.round(full * ctx.quality.particles);
       }
-      // Fireflies and embers: warm everywhere, scarcer in the snow.
-      (moteMaterial.uniforms.uColor.value as Color).copy(palette.lantern);
-      moteMaterial.uniforms.uAmount.value = 1 - palette.snow * 0.7;
+      // Scarcer and fainter in the snow, a cloud of them in summer.
+      (moteMaterial.uniforms.uColor.value as Color).copy(palette.mote);
+      moteMaterial.uniforms.uAmount.value = Math.min(palette.motes, 1.5);
+      motes.count = Math.min(MOTES, Math.round(EMBERS * Math.max(1, palette.motes)));
     },
     dispose() {
       for (const mesh of [...layers.map((l) => l.mesh), motes]) {

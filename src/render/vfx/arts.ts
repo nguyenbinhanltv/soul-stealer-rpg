@@ -1,4 +1,4 @@
-/** What the warden calls out of each season: blossoms that burst open, cuts as long as the pond, and a crystal of ice. */
+/** What the warden calls out of each season: blossoms that burst open, rows of bamboo, cuts as long as the pond, and a crystal of ice. */
 import { Color } from 'three';
 import { ARENA } from '../../game/config';
 import type { BiomeId, GameEvent, SimState, TelegraphState } from '../../game/types';
@@ -27,11 +27,16 @@ const PETAL_PALE = new Color('#ffd3e0');
 const ICE = new Color('#7fb4d8');
 const ICE_PALE = new Color('#cfe8f8');
 const SNOW = new Color('#e4edf5');
+const YOUNG = new Color('#ffffff');
+const OLD = new Color('#8fb07a');
 
 /** Where the sword goes in, from the middle of the warden: ahead of him and to his right. */
 const PLANTED = { ahead: 1.62, aside: -0.5 };
 /** Cuts follow each other this quickly, so that the eye sees a flurry. */
 const FLURRY = 0.035;
+/** Metres between two stalks of a row, and how fast a row runs out from where he stands. */
+const STALK = 0.56;
+const STALK_SPEED = 95;
 /** Metres between two rows of ice, and how fast the ice runs outwards. */
 const ROW = 1.35;
 const ICE_SPEED = 85;
@@ -41,6 +46,7 @@ export function createArts(kit: Kit): SceneSystem {
   const { env } = ctx;
   const crystals = new Growths(ctx, uniforms, 'crystal', 380);
   const petals = new Growths(ctx, uniforms, 'petal', 180);
+  const bamboo = new Growths(ctx, uniforms, 'stalk', 330, ctx.assets.parts('trees', 'bamboo')[0].geometry.clone());
   const tint = new Color();
 
   const ring = (x: number, z: number, radius: number, life: number, power: number) => {
@@ -100,6 +106,32 @@ export function createArts(kit: Kit): SceneSystem {
     debris.burst(5, x, z, radius * 0.7, 5);
   };
 
+  /** One row of the weave: stalks that shoot up side by side, first where he stands. */
+  const sprout = ({ x, z, facing, radius: length, width }: TelegraphState, _: number, sim: Readonly<SimState>) => {
+    const { now } = clock;
+    const [dx, dz] = [Math.sin(facing), Math.cos(facing)];
+    const { player } = sim;
+    const his = (player.x - x) * dx + (player.z - z) * dz;
+    const count = Math.max(2, scaledCount(length / STALK, 0.45 + 0.55 * ctx.quality.particles));
+    const gap = length / count;
+    for (let i = 0; i < count; i++) {
+      const along = (i + rand(0.2, 0.8)) * gap;
+      // They take turns to either side, so the row is as wide as its warning.
+      const aside = (i % 2 ? 1 : -1) * rand(0.1, 0.4) * width;
+      const px = x + dx * along + dz * aside;
+      const pz = z + dz * along - dx * aside;
+      // Gone again in time for the next warning to be read.
+      const delay = Math.abs(along - his) / STALK_SPEED;
+      const height = rand(1.5, 2.8);
+      tint.copy(YOUNG).lerp(OLD, rand(0, 0.75));
+      bamboo.grow(now + delay, rand(0.52, 0.72), px, pz, rand(0, Math.PI * 2), rand(0.02, 0.16), height, height * rand(1.05, 1.35), tint, 0.12);
+      if (i % 3 === 0) sparks.burst(DROPS, 2, px, 0.1, pz, 0, 0.6, 0, COLORS.slash, 1, delay);
+      if (i % 5 === 0) debris.burst(1, px, pz, 0.4, 4.5, delay);
+    }
+    sparks.burst(ALONG, 4, x + dx * his, 0.4, z + dz * his, dx, 0.1, dz, COLORS.hostile);
+    sparks.burst(ALONG, 4, x + dx * his, 0.4, z + dz * his, -dx, 0.1, -dz, COLORS.hostile);
+  };
+
   /** One cut from rim to rim. */
   const slash = ({ x, z, facing, radius: length }: TelegraphState, order: number) => longCut(kit, { x, z, facing, length, delay: order * FLURRY, weight: 1 });
 
@@ -128,10 +160,10 @@ export function createArts(kit: Kit): SceneSystem {
     sparks.burst(ALONG, 5, x + Math.sin(facing) * 2, 0.5, z + Math.cos(facing) * 2, Math.sin(facing), 0.1, Math.cos(facing), COLORS.hostile);
   };
 
-  const STRIKES: Record<BiomeId, (figure: TelegraphState, order: number) => void> = { spring: bloom, autumn: slash, winter: freeze };
+  const STRIKES: Record<BiomeId, (figure: TelegraphState, order: number, sim: Readonly<SimState>) => void> = { spring: bloom, summer: sprout, autumn: slash, winter: freeze };
 
   const strike = ({ season, x, z, figures }: Event<'artStrike'>, sim: Readonly<SimState>) => {
-    figures.forEach(STRIKES[season]);
+    figures.forEach((figure, order) => STRIKES[season](figure, order, sim));
     const { player } = sim;
     // One light where he is, one where it comes from.
     env.flash(player.x, 1.4, player.z, COLORS.hostile, 1.3, 0.4, 7);
@@ -148,10 +180,12 @@ export function createArts(kit: Kit): SceneSystem {
     update() {
       crystals.flush(clock.now);
       petals.flush(clock.now);
+      bamboo.flush(clock.now);
     },
     dispose() {
       crystals.dispose();
       petals.dispose();
+      bamboo.dispose();
     },
   };
 }

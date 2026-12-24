@@ -5,7 +5,7 @@ import type { BiomeId, TelegraphState } from '../src/game/types';
 import type { World } from '../src/game/world';
 import { Field, only } from './field';
 
-const SHAPES = { spring: 'circle', autumn: 'line', winter: 'sector' } as const;
+const SHAPES = { spring: 'circle', summer: 'line', autumn: 'line', winter: 'sector' } as const;
 
 /** A warden about to strike with the art of its season, and a ronin somewhere on the pond. */
 function call(season: BiomeId, x = 0, z = 0, seed = 1) {
@@ -131,6 +131,49 @@ describe.each(BIOME_ORDER)('the art of %s', (season) => {
       }
       expect(field.state.telegraphs).toHaveLength(0);
       expect(only(field.run(1), 'artStrike')).toHaveLength(0);
+    }
+  });
+});
+
+describe('the bamboo of summer', () => {
+  /** The figures of each round, with the ronin where he was when they were drawn. */
+  const weave = (x: number, z: number, seed: number) => {
+    const { field, player } = call('summer', x, z, seed);
+    const rounds: { figures: TelegraphState[]; x: number; z: number }[] = [];
+    let known = 0;
+    field.until(() => {
+      Object.assign(player, { x, z, hp: player.maxHp });
+      const fresh = field.state.telegraphs.filter((figure) => figure.id > known);
+      if (fresh.length > 0) {
+        known = Math.max(...fresh.map((figure) => figure.id));
+        rounds.push({ figures: fresh.map((figure) => ({ ...figure })), x: player.x, z: player.z });
+      }
+      return field.state.enemies[0].attack !== 'art';
+    }, 6);
+    return rounds;
+  };
+
+  it('grows in rows side by side, one of them through him, and each time another way', () => {
+    for (const [x, z, seed] of [[0, 2, 1], [6, -3, 2], [-9, 8, 3]]) {
+      const rounds = weave(x, z, seed);
+      expect(rounds).toHaveLength(3);
+      for (const { figures, ...at } of rounds) {
+        expect(figures.length).toBeGreaterThan(2);
+        const [{ facing, width }] = figures;
+        /** How far to the side of him each row runs. */
+        const aside = figures.map((row) => (row.x - at.x) * Math.cos(facing) - (row.z - at.z) * Math.sin(facing)).sort((a, b) => a - b);
+        expect(Math.min(...aside.map(Math.abs))).toBeLessThan(0.01);
+        aside.slice(1).forEach((far, i) => expect(far - aside[i] - width).toBeGreaterThan(4 * PLAYER.radius));
+        for (const row of figures) {
+          expect(row.facing).toBe(facing);
+          // From rim to rim.
+          expect(Math.hypot(row.x, row.z)).toBeCloseTo(ARENA.radius, 5);
+          expect(Math.hypot(row.x + Math.sin(facing) * row.radius, row.z + Math.cos(facing) * row.radius)).toBeCloseTo(ARENA.radius, 5);
+        }
+      }
+      const between = (a: number, b: number) => Math.abs(Math.sin(rounds[a].figures[0].facing - rounds[b].figures[0].facing));
+      // No two figures lie within half a right angle of each other.
+      for (const [a, b] of [[0, 1], [1, 2], [0, 2]]) expect(between(a, b)).toBeGreaterThan(0.7);
     }
   });
 });

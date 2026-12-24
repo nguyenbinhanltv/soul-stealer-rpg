@@ -40,7 +40,7 @@ const RIGHT = 2;
 export interface InputHandlers {
   onPause(): void;
   onDebug(): void;
-  onBiome(index: 0 | 1 | 2): void;
+  onBiome(index: number): void;
   onSound(): void;
 }
 
@@ -84,8 +84,8 @@ export class InputController {
         this.held.add(event.code);
         const edge = EDGE_KEYS[event.code];
         if (edge) this.edges.add(edge);
-        const digit = ['Digit1', 'Digit2', 'Digit3'].indexOf(event.code);
-        if (digit >= 0) handlers.onBiome(digit as 0 | 1 | 2);
+        const digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(event.code);
+        if (digit >= 0) handlers.onBiome(digit);
       },
       options,
     );

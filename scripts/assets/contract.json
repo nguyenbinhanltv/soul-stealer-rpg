@@ -148,7 +148,7 @@
   },
   "trees": {
     "maxTriangles": 90000,
-    "maxDrawCalls": 14,
+    "maxDrawCalls": 16,
     "nodes": [
       "trunk_a", "trunk_b",
       "foliage_spring_a", "foliage_spring_b", "foliage_autumn_a", "foliage_autumn_b", "foliage_winter_a", "foliage_winter_b",

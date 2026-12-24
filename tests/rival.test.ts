@@ -46,7 +46,7 @@ describe('the rival', () => {
       expect(field.state.rival !== null).toBe(lordOf(wave) === 'rival');
       return field.state.enemies[0].kind;
     });
-    expect(lords).toEqual(['warden', 'rival', 'dragon', 'rival', 'dragon', 'warden', 'dragon']);
+    expect(lords).toEqual(['warden', 'rival', 'dragon', 'warden', 'rival', 'dragon', 'warden']);
   });
 
   it('bears his name on the bar and his best blades on its back', () => {

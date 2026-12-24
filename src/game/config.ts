@@ -662,14 +662,10 @@ export const stepOf = (wave: number) => ((wave - 1) % WAVES_PER_ZONE) + 1;
 export const isBoss = ({ kind }: { kind: EnemyKind }) => kind === 'warden' || kind === 'rival' || kind === 'dragon';
 
 export const isBossWave = (wave: number) => stepOf(wave) === WAVES_PER_ZONE;
-/**
- * Three zones, three seasons, three lords: each holds one of the three, and they move on by one season every time round,
- * so that in the long run everyone is met in every season, and nobody twice in a row.
- */
+/** Three lords take turns over four seasons, so after twelve zones everyone has been met in every season, and nobody twice in a row. */
 const LORDS = ['warden', 'rival', 'dragon'] as const;
 export function lordOf(wave: number): (typeof LORDS)[number] {
-  const zone = zoneOf(wave) - 1;
-  return LORDS[(zone + Math.floor(zone / LORDS.length)) % LORDS.length];
+  return LORDS[(zoneOf(wave) - 1) % LORDS.length];
 }
 
 /**
@@ -741,16 +737,18 @@ export function rankFrom(index: number): number {
   return RANKS[Math.min(index, last)].points + Math.max(0, index - last) * ASCENT;
 }
 
-export const BIOME_ORDER: readonly BiomeId[] = ['spring', 'autumn', 'winter'];
+export const BIOME_ORDER: readonly BiomeId[] = ['spring', 'summer', 'autumn', 'winter'];
 
 export const BIOME_NAMES: Record<BiomeId, { name: string; meaning: string }> = {
   spring: { name: 'Xuân', meaning: 'Spring' },
+  summer: { name: 'Hạ', meaning: 'Summer' },
   autumn: { name: 'Thu', meaning: 'Autumn' },
   winter: { name: 'Đông', meaning: 'Winter' },
 };
 
 export const BOSS_NAMES: Record<BiomeId, { name: string; epithet: string }> = {
   spring: { name: 'Thạch Đăng Vệ', epithet: 'Warden of Fallen Petals' },
+  summer: { name: 'Thạch Đăng Vệ', epithet: 'Warden of the Weeping Willows' },
   autumn: { name: 'Thạch Đăng Vệ', epithet: 'Warden of the Crimson Dusk' },
   winter: { name: 'Thạch Đăng Vệ', epithet: 'Warden of the Silent Snow' },
 };
@@ -758,6 +756,7 @@ export const BOSS_NAMES: Record<BiomeId, { name: string; epithet: string }> = {
 /** What the warden of each season calls on once his lantern burns red. */
 export const BOSS_ARTS: Record<BiomeId, { name: string; meaning: string }> = {
   spring: { name: 'Vạn Hoa Lạc', meaning: 'Ten Thousand Blossoms Fall' },
+  summer: { name: 'Thanh Trúc Trận', meaning: 'Green Bamboo Weave' },
   autumn: { name: 'Hồng Diệp Trảm', meaning: 'Crimson Leaf Cut' },
   winter: { name: 'Băng Hoa Trận', meaning: 'Frost Flower' },
 };

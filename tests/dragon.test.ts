@@ -1,6 +1,6 @@
 /** Giao Long: which zones it holds, what it does, when it can be touched, and the flood it calls. */
 import { describe, expect, it } from 'vitest';
-import { ARENA, DRAGON, ISSEN, lordOf, PLAYER, TICK } from '../src/game/config';
+import { ARENA, BIOME_ORDER, DRAGON, ISSEN, lordOf, PLAYER, TICK } from '../src/game/config';
 import { strikeEnemy } from '../src/game/combat';
 import type { DragonMind } from '../src/game/enemies/dragon';
 import { besideGap, sendBillow } from '../src/game/hazards';
@@ -44,12 +44,12 @@ function provoke({ field, dragon, mind }: Meeting, attack: AttackId): GameEvent[
 
 describe('the lord of a zone', () => {
   it('is nobody twice in a row, and everyone in every season', () => {
-    const lords = Array.from({ length: 9 }, (_, i) => lordOf(5 * (i + 1)));
+    const seasons = BIOME_ORDER.length;
+    const lords = Array.from({ length: 3 * seasons }, (_, i) => lordOf(5 * (i + 1)));
     lords.forEach((lord, i) => expect(lord).not.toBe(lordOf(5 * (i + 2))));
-    // A season lasts one zone, and there are three of them.
-    for (const season of [0, 1, 2]) expect(new Set(lords.filter((_, i) => i % 3 === season)).size).toBe(3);
-    for (const round of [0, 3, 6]) expect(new Set(lords.slice(round, round + 3)).size).toBe(3);
-    expect(lordOf(50)).toBe(lordOf(5));
+    // A season lasts one zone.
+    BIOME_ORDER.forEach((_, season) => expect(new Set(lords.filter((_, i) => i % seasons === season)).size).toBe(3));
+    for (let from = 0; from < lords.length; from += 3) expect(new Set(lords.slice(from, from + 3)).size).toBe(3);
   });
 
   it('comes up out of the deep and takes the head of the wave', () => {

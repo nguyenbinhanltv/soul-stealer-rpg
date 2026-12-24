@@ -21,7 +21,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **A gate to the world below.** *Quỷ Môn* rises at the rim in the last wave before every boss and lets the drowned out. Nothing earned from them stays with the ronin: their souls go back to the gate, and burn on its ridge. Strike while its doors stand open, and it gives everything back when it falls.
 - **Counters.** Moon sabres cut a second soul out of a drowned husk, open a toad's belly and take a ghost's hands off, thunder swords tear lanterns and umbrellas out of whatever they are about to do, and mountain breakers crack stone until it gives way, and smash in the doors of a gate.
 - **Divine weapons.** At the fifth tier a blade awakens. Where it strikes, a sabre leaves a moon in the pond that draws enemies in, a thunder sword calls lightning, and a breaker raises mountains.
-- **Waves without end**, each harder than the last, through spring, autumn and winter. Every fifth brings a boss: a stone warden with an art for each season, the ronin's own reflection, or a dragon that puts the whole pond under water. When one of them rises, the camera goes down to meet it, and a brush writes its name.
+- **Waves without end**, each harder than the last, through all four seasons. Every fifth brings a boss: a stone warden with an art for each season, the ronin's own reflection, or a dragon that puts the whole pond under water. When one of them rises, the camera goes down to meet it, and a brush writes its name.
 - **Omens from wave 11 on.** Thunder rain, a blood moon and an eclipse each change one rule.
 - **Blessings.** Three lotuses open between waves, and he may take the gift of one. There are eight, with three levels each.
 - **The drawn cut.** Left in peace and standing still, he flicks the blood off his blade and takes it home. It stays in the scabbard while he runs, dashes and commands his swords, and the first cut from there is *Cư Hợp*: it reaches further than any other, and whoever survives it reels.
@@ -40,6 +40,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | The blade wheel | The warden's art of spring |
 | ![A stone brute bursting along glowing cracks](docs/images/counter.jpg) | ![Red strips on the ground showing where the reflection will cut](docs/images/reflection.jpg) |
 | A mountain breaker undoes stone | Tâm Ma, his own reflection |
+| ![The pond under weeping willows, with lotus in bloom and green fireflies](docs/images/summer.jpg) | ![Rows of bamboo shooting out of the pond along red strips on the ground](docs/images/bamboo.jpg) |
+| Summer | The warden's art of summer |
 | ![The pond in autumn, in red and amber light](docs/images/autumn.jpg) | ![The pond in winter, frozen and covered in snow](docs/images/winter.jpg) |
 | Autumn | Winter |
 | ![A waning moon in the pond, with enemies drawn into it](docs/images/moon.jpg) | ![Golden lightning leaping from a sword to a crowd](docs/images/thunder.jpg) |
@@ -86,7 +88,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Auto-slash on or off | F | Auto |
 | Slash by hand | J or left mouse button, held with Auto-slash off | Turn Auto off, hold Slash |
 | Send fire back | J or left mouse button as it reaches you | Slash |
-| Change season | 1, 2, 3 | Buttons at the top right |
+| Change season | 1, 2, 3, 4 | Buttons at the top right |
 | Performance panel | F3 or `` ` `` | Button at the top right |
 | Sound on or off | M | Button on the title, levels in the pause menu |
 | Pause | Esc or P | Button at the top right |

@@ -34,6 +34,7 @@ const STINT = 12;
 /** Level and centre pitch of the wind in each season. */
 const WIND: Record<BiomeId, readonly [level: number, pitch: number]> = {
   spring: [0.02, 520],
+  summer: [0.026, 700],
   autumn: [0.034, 420],
   winter: [0.055, 640],
 };

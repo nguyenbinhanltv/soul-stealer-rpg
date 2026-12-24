@@ -1,4 +1,4 @@
-/** Light things that a blow throws up, and that sail and turn until they lie on the ground: petals, maple leaves or flakes, whatever the season has, and scraps of burnt paper. */
+/** Light things that a blow throws up, and that sail and turn until they lie on the ground: petals, leaves of willow or maple, or flakes, whatever the season has, and scraps of burnt paper. */
 import { DoubleSide, ShaderMaterial, type BufferGeometry, type Color, type IUniform } from 'three';
 import type { BiomeId } from '../../game/types';
 import type { RenderContext } from '../contracts';
@@ -10,6 +10,7 @@ import { FLIGHT_GLSL, scaledCount, scatterDirection } from './sparks';
 
 const NODES: Record<BiomeId, { node: string; size: number; gravity: number }> = {
   spring: { node: 'petal_spring', size: 1.7, gravity: 2.2 },
+  summer: { node: 'leaf_summer', size: 1.5, gravity: 2.4 },
   autumn: { node: 'leaf_autumn', size: 1.5, gravity: 2.8 },
   winter: { node: 'flake_winter', size: 2.1, gravity: 2.0 },
 };
@@ -111,7 +112,7 @@ export class Debris {
     uniforms: Record<string, IUniform>,
   ) {
     const make = (season: BiomeId) => flurry(ctx, season, ctx.assets.parts('trees', NODES[season].node)[0].geometry.clone(), uniforms, false, CAPACITY);
-    this.batches = { spring: make('spring'), autumn: make('autumn'), winter: make('winter') };
+    this.batches = { spring: make('spring'), summer: make('summer'), autumn: make('autumn'), winter: make('winter') };
   }
 
   setTime(now: number): void {

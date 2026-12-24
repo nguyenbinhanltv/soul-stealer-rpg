@@ -1,10 +1,13 @@
 /** Trees around the rim. Trunks stay; crowns are torn off and grow again as a new season passes them. */
 import { Color, DoubleSide, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry } from 'three';
+import { BIOME_ORDER } from '../../game/config';
 import type { BiomeId } from '../../game/types';
 import { LAYER_REFLECT, type Anchor, type RenderContext, type SceneSystem } from '../contracts';
 import { fxOf, stylize, turnOf } from '../stylized';
 
-const SEASONS: readonly BiomeId[] = ['spring', 'autumn', 'winter'];
+const SEASONS: readonly BiomeId[] = BIOME_ORDER;
+/** Metres the outermost leaves give way to the wind: switches of willow swing, bare twigs hardly stir. */
+const SWAY: Record<BiomeId, number> = { spring: 0.16, summer: 0.42, autumn: 0.16, winter: 0.03 };
 const UP = new Vector3(0, 1, 0);
 
 /** Stable pseudo-random value per tree, so tints do not change between visits. */
@@ -50,7 +53,7 @@ export function createFoliage(ctx: RenderContext): SceneSystem {
 
   for (const season of SEASONS) {
     const template = assets.parts('trees', `foliage_${season}_a`)[0].material as MeshStandardMaterial;
-    const material = stylize(template.clone(), env, { rim: 0.3, wind: season === 'winter' ? 0.03 : 0.16, fx: true, turns: true, softNormals: true });
+    const material = stylize(template.clone(), env, { rim: 0.3, wind: SWAY[season], fx: true, turns: true, softNormals: true });
     material.side = DoubleSide;
     materials.push(material);
     crowns[season] = {

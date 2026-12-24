@@ -26,6 +26,8 @@ MOSS_DARK, MOSS_LIGHT = srgb("#353f1f"), srgb("#6c7a3a")
 BLOSSOM = [srgb(c) for c in ("#55283f", "#a4597c", "#e8a2ba", "#facdda", "#fff4f6")]
 BLOSSOM_HEART, BUD = srgb("#b3245a"), srgb("#d8457a")
 FRESH_LEAF, BRONZE_LEAF = srgb("#8fb04a"), srgb("#a9694a")
+WILLOW = [srgb(c) for c in ("#0a2a20", "#1c5a3a", "#47913f", "#93c24b", "#e3ee92")]
+BAMBOO_DEEP, BAMBOO, BAMBOO_PALE, BAMBOO_CUT = srgb("#2f6b34"), srgb("#6fae4a"), srgb("#d7e3a0"), srgb("#f3ecc4")
 MAPLE = [srgb(c) for c in ("#2c0912", "#74101c", "#b41a1e", "#e04a22", "#f58f32")]
 MAPLE_GOLD = srgb("#f7b045")
 SNOW = [srgb(c) for c in ("#93abc8", "#c3d3e6", "#e6eef8", "#fbfdff", "#ffffff")]
@@ -584,6 +586,9 @@ class Foliage:
             self.leaves.append((points, [(0, 1, 2)], [rng.uniform(-0.12, 0.12) for _ in points], clump, paint, out))
 
     def build(self, name, density):
+        return self.mesh(density).build(name)
+
+    def mesh(self, density):
         """Shades every leaf by the sky it sees and gives it the soft normals of its clump."""
         light = skylight([sum(points, Vector()) / len(points) for points, *_ in self.leaves], self.clumps, density)
         low, high = np.percentile(light, (4, 96))
@@ -601,7 +606,7 @@ class Foliage:
         geo = Geo()
         geo.add((verts, faces), mat="M_Leaf", closed=False, normals=normals)
         geo.colors, geo.data = colors, data
-        return geo.build(name)
+        return geo
 
 
 # --- Spring -------------------------------------------------------------------
@@ -640,6 +645,79 @@ def spring(name, tree):
         for d in crown.directions(clump, 80, -0.3):
             crown.put(clump, d, (0.9, 1.04), (0.04, 0.06), closed, pink)
     return crown.build(f"foliage_spring_{name}", 1.6)
+
+
+# --- Summer -------------------------------------------------------------------
+
+STEP = 0.25  # metres between two pairs of leaves on a strand
+
+
+def strand(root, away, reach, drop, rng):
+    """A willow switch: it leaves its bough outwards, bends over under its own weight and hangs. Returns the line it takes."""
+    aside = UP.cross(away) * rng.uniform(-0.16, 0.16)
+    out = []
+    for k in range(9):
+        t = k / 8
+        over = 1 - (1 - min(1.0, t * 1.7)) ** 2
+        out.append(root + away * reach * over + aside * t * t + UP * (0.2 * math.sin(math.pi * min(1.0, t * 2.4)) - drop * t ** 1.5))
+    return resample(out, STEP)
+
+
+def hang(geo, line, lit, rng):
+    """Leaves on a switch, in pairs that point down it: four corners make two leaves. They sway more the lower they hang."""
+    verts, faces, colors, data, normals = [], [], [], [], []
+    n, phase = len(line) - 1, rng.random()
+    turn = rng.uniform(0, math.pi)
+    for k in range(n):
+        along = (line[k + 1] - line[k]).normalized()
+        turn += rng.uniform(0.9, 1.5)
+        side = Vector((math.cos(turn), math.sin(turn), 0))
+        side = (side - along * side.dot(along)).normalized()
+        out = side.cross(along)
+        long = rng.uniform(0.34, 0.44) * lerp(1.1, 0.7, k / n)
+        base = len(verts)
+        verts += [line[k], line[k] + side * long * 0.42 + along * long * 0.9, line[k] + along * long * 0.36,
+                  line[k] - side * long * 0.42 + along * long * 0.9]
+        faces += [(base, base + 1, base + 2), (base, base + 2, base + 3)]
+        shade = lit + 0.26 * k / n + rng.uniform(-0.07, 0.07)
+        colors += [tone(WILLOW, shade + t) for t in (-0.12, 0.12, -0.02, 0.06)]
+        sway = ramp(-0.1, 1.1, k / n)
+        data += [(sway, phase), (sway + 0.05, phase), (sway, phase), (sway + 0.05, phase)]
+        outward = Vector((line[k].x, line[k].y, 0)).normalized()
+        normals += [(outward * 0.35 + UP * 0.8 + (out if out.dot(outward) > 0 else -out) * 0.3).normalized()] * 4
+    geo.add((verts, faces), mat="M_Leaf", closed=False, normals=normals)
+    geo.colors[-len(colors):], geo.data[-len(data):] = colors, data
+
+
+def summer(name, tree):
+    """A weeping willow: a thin cap of leaves on every bough, and switches that pour from it almost to the water."""
+    clumps = clumps_of(tree, 0.5)
+    crown = Foliage(clumps, tree.plan.seed + 500)
+    rng = crown.rng
+    leaf = blade()
+
+    def green(low, high, lean):
+        return lambda shade, t: tone(WILLOW, lerp(low, high, shade) + t + lean)
+
+    for clump in clumps:
+        crown.fill(clump, green(0.2, 0.5, 0.0), 0.4)
+        for d in crown.directions(clump, 260, -0.5):
+            crown.put(clump, d, (0.84, 1.06), (0.26, 0.36), leaf, green(0.32, 0.86, clump.hue * 0.05 + rng.uniform(-0.08, 0.08)), 0.1, 0.7)
+    geo = crown.mesh(1.4)
+    far = max(math.hypot(c.center.x, c.center.y) for c in clumps)
+    for clump in clumps:
+        center = clump.center
+        outward = math.atan2(center.y, center.x)
+        # Round the back of a clump there is another one, so most switches fall on the side away from the trunk.
+        for i in range(4):
+            a = outward + (i - 1.5) / 1.5 * 2.0 + rng.uniform(-0.25, 0.25)
+            away = Vector((math.cos(a), math.sin(a), 0))
+            root = center + Vector((away.x * clump.size.x, away.y * clump.size.y, clump.size.z * 0.6)) * 0.55
+            reach = rng.uniform(0.28, 0.6) * lerp(0.8, 1.15, math.hypot(center.x, center.y) / far)
+            drop = min(root.z - rng.uniform(0.35, 1.0), rng.uniform(1.3, 2.7))
+            lit = 0.52 + 0.14 * math.cos(a - outward) * math.hypot(center.x, center.y) / far + rng.uniform(-0.05, 0.05)
+            hang(geo, strand(root, away, reach, drop, rng), lit, rng)
+    return geo.build(f"foliage_summer_{name}")
 
 
 # --- Autumn -------------------------------------------------------------------
@@ -777,6 +855,12 @@ def petal():
                     lambda x, z, rim: tone(BLOSSOM, 0.42 + 0.5 * ramp(-0.5, 0.35, z) + 0.06 * rim))
 
 
+def willow_leaf():
+    outline = [(0.0, -0.5), (0.1, -0.2), (0.12, 0.1), (0.0, 0.5), (-0.12, 0.1), (-0.1, -0.2)]
+    return particle("leaf_summer", outline, (0.0, 0.0), 0.14, lambda x, z: 1.6 * abs(x) - 0.4 * z * z,
+                    lambda x, z, rim: tone(WILLOW, 0.6 + 0.3 * rim + 0.2 * z))
+
+
 def fallen_leaf():
     blade_points = [(-p.x, p.y) for p in maple_leaf(5)[0]]
     stalk = [(-0.05, -0.27), (0.0, -0.85), (0.05, -0.27)]
@@ -791,11 +875,53 @@ def flake():
                     lambda x, z, rim: tone(SNOW, 0.75 + 0.25 * rim * (math.hypot(x, z) > 0.4)))
 
 
+# --- Bamboo -------------------------------------------------------------------
+
+def bamboo():
+    """A stalk cut to a point, one metre high, as the warden of summer calls them out of the pond. The game stretches it."""
+    rng = random.Random(7)
+    geo = Geo()
+    joints = (0.0, 0.17, 0.35, 0.54, 0.74)
+    rings, paint = [], []
+
+    def ring(z, r, color, slant=0.0):
+        rings.append([Vector((math.cos(TAU * i / 6) * r, math.sin(TAU * i / 6) * r, z + slant * math.cos(TAU * i / 6))) for i in range(6)])
+        paint.extend([color] * 6)
+
+    for z, top in zip(joints, (*joints[1:], 0.9)):
+        ring(z, 0.0245, BAMBOO_PALE)
+        ring(z + 0.014, 0.019, mix(BAMBOO_DEEP, BAMBOO, z))
+        if top < 0.9:
+            ring(top - 0.008, 0.0195, mix(BAMBOO, BAMBOO_PALE, 0.25))
+    ring(0.92, 0.0185, BAMBOO, 0.07)
+    verts = [v for row in rings for v in row]
+    faces = [(j * 6 + i, j * 6 + (i + 1) % 6, j * 6 + 6 + (i + 1) % 6, j * 6 + 6 + i) for j in range(len(rings) - 1) for i in range(6)]
+    geo.add((verts, faces), mat="M_Leaf", closed=False)
+    geo.colors[-len(paint):] = paint
+    # The slanted cut on top shows the pale wood inside.
+    cut = rings[-1]
+    geo.add(([v.copy() for v in cut], [tuple(range(6))]), color=BAMBOO_CUT, mat="M_Leaf", closed=False)
+    for joint in joints[2:]:
+        for _ in range(2):
+            a = rng.uniform(0, TAU)
+            away = Vector((math.cos(a), math.sin(a), 0))
+            twig = Vector((0, 0, joint)) + away * 0.02
+            for k in range(3):
+                along = (turned(away, rng.uniform(-50, 50)) + UP * rng.uniform(-0.5, 0.6)).normalized()
+                side = along.cross(UP).normalized()
+                long = rng.uniform(0.1, 0.16)
+                start = twig + (away + UP * 0.5) * 0.02 * k
+                shade = rng.uniform(0.45, 0.8)
+                points = [start, start + along * long * 0.4 + side * 0.013, start + along * long - UP * 0.02, start + along * long * 0.4 - side * 0.013]
+                geo.add((points, [(0, 1, 2), (0, 2, 3)]), color=tone(WILLOW, shade), mat="M_Leaf", closed=False)
+    return geo.build("bamboo", sharp=60)
+
+
 # --- Putting it together ------------------------------------------------------
 
 def build(out_dir):
-    objects = [petal(), fallen_leaf(), flake()]
+    objects = [petal(), willow_leaf(), fallen_leaf(), flake(), bamboo()]
     for name, plan in TREE_PLANS.items():
         tree = grow(plan)
-        objects += [trunk_object(name, tree), spring(name, tree), autumn(name, tree), winter(name, tree)]
+        objects += [trunk_object(name, tree), spring(name, tree), summer(name, tree), autumn(name, tree), winter(name, tree)]
     scene.export_glb(os.path.join(out_dir, "trees.glb"), objects)

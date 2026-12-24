@@ -1,4 +1,4 @@
-/** Solid things that shoot out of the pond, stand for a moment and go again: crystals of ice, the petals of great blossoms, and mountains. */
+/** Solid things that shoot out of the pond, stand for a moment and go again: crystals of ice, the petals of great blossoms, bamboo, and mountains. */
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, ShaderMaterial, type IUniform } from 'three';
 import { HOSTILE_COLOR, TIER_COLORS } from '../palette';
 import { MAX_TIER } from '../../game/config';
@@ -6,9 +6,9 @@ import type { RenderContext } from '../contracts';
 import { LOCAL_LIGHT_GLSL } from '../stylized';
 import { RingBatch } from './batch';
 
-export type GrowthKind = 'crystal' | 'petal' | 'peak';
+export type GrowthKind = 'crystal' | 'petal' | 'stalk' | 'peak';
 
-/** Crystals jump up and lose their girth; petals stand up closed, fold open and are carried off; peaks are thrust out of the water and sink back. */
+/** Crystals jump up and lose their girth; petals stand up closed, fold open and are carried off; stalks shoot up, whip and sink; peaks are thrust out of the water and sink back. */
 const MOTION: Record<GrowthKind, string> = {
   crystal: /* glsl */ `
   float grown = 1.0 - exp(-age * 34.0) * cos(age * 26.0);
@@ -28,6 +28,15 @@ const MOTION: Record<GrowthKind, string> = {
   float lean = mix(0.12, aBody.y, open) + gone * 0.25;
   vec3 n = normal;
   float hem = gone;`,
+  stalk: /* glsl */ `
+  float grown = 1.0 - exp(-age * 24.0) * cos(age * 21.0);
+  float gone = smoothstep(0.66, 1.0, t);
+  vec3 body = position * vec3(aBody.w, aBody.z, aBody.w);
+  body.z += sin(age * 26.0) * exp(-age * 5.5) * 0.17 * position.y * position.y * aBody.z;
+  body.y -= aBody.z * 1.1 * (1.0 - grown + gone * gone);
+  float lean = aBody.y;
+  vec3 n = normal;
+  float hem = 0.0;`,
   peak: /* glsl */ `
   float grown = 1.0 - exp(-age * 17.0) * cos(age * 15.0);
   float gone = smoothstep(0.68, 1.0, t);
@@ -39,7 +48,7 @@ const MOTION: Record<GrowthKind, string> = {
 };
 
 /** The light in which each comes up: what hurts the ronin is red, what he sends out is not. */
-const HEAT: Record<GrowthKind, Color> = { crystal: HOSTILE_COLOR, petal: HOSTILE_COLOR, peak: TIER_COLORS[MAX_TIER] };
+const HEAT: Record<GrowthKind, Color> = { crystal: HOSTILE_COLOR, petal: HOSTILE_COLOR, stalk: HOSTILE_COLOR, peak: TIER_COLORS[MAX_TIER] };
 
 const VERTEX = /* glsl */ `
 attribute vec4 aRoot; // x, z, birth, life
@@ -52,6 +61,9 @@ varying vec4 vLook;
 varying vec3 vState;  // share of its height, heat of the blow, how far it has come apart
 #ifdef STONE
 varying vec3 vStone;  // how pale it is, how much it glows from within, what is left of that glow
+#endif
+#ifdef PAINTED
+varying vec3 vPaint;
 #endif
 void main() {
   float age = uNow - aRoot.z;
@@ -76,6 +88,9 @@ void main() {
   #ifdef STONE
   vStone = vec3(color.rg, exp(-max(0.0, age - 0.12) * 1.7));
   #endif
+  #ifdef PAINTED
+  vPaint = color.rgb;
+  #endif
   gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
 }
 `;
@@ -96,8 +111,11 @@ varying vec3 vState;
 #ifdef STONE
 varying vec3 vStone;
 #endif
+#ifdef PAINTED
+varying vec3 vPaint;
+#endif
 void main() {
-  #ifdef STONE
+  #if defined(STONE) || defined(PAINTED)
   // The pond hides what is still below, in its mirror as well.
   if (vWorld.y < 0.0) discard;
   #endif
@@ -112,6 +130,8 @@ void main() {
   #ifdef STONE
   // Wet up to where the water still runs off.
   vec3 base = vLook.rgb * vStone.r * mix(0.5, 1.0, smoothstep(0.05, 0.6, vWorld.y));
+  #elif defined(PAINTED)
+  vec3 base = vLook.rgb * vPaint * mix(0.55, 1.1, up);
   #else
   vec3 base = vLook.rgb * mix(0.35, 1.15, up);
   #endif
@@ -124,6 +144,9 @@ void main() {
   #ifdef STONE
   heat *= 0.35;
   lit += uHeat * (vStone.g * vStone.g * vStone.z * 1.5);
+  #elif defined(PAINTED)
+  // Glowing at the root only, or green bamboo would come up orange.
+  heat *= 0.75 * (1.0 - up);
   #endif
   gl_FragColor = vec4(lit * (1.0 - 0.5 * heat) + uHeat * heat * (0.25 + 1.1 * rim + 0.9 * (1.0 - up)), 1.0);
 }
@@ -174,8 +197,8 @@ export class Growths {
   private readonly batch: RingBatch;
 
   constructor(ctx: RenderContext, uniforms: Record<string, IUniform>, kind: 'crystal' | 'petal', capacity: number);
-  /** Peaks take the shape given: red in its colours is how pale the stone is, green how much it glows. */
-  constructor(ctx: RenderContext, uniforms: Record<string, IUniform>, kind: 'peak', capacity: number, shape: BufferGeometry);
+  /** These take the shape given. A stalk is painted; in the colours of a peak red is how pale the stone is, green how much it glows. */
+  constructor(ctx: RenderContext, uniforms: Record<string, IUniform>, kind: 'stalk' | 'peak', capacity: number, shape: BufferGeometry);
   constructor(ctx: RenderContext, uniforms: Record<string, IUniform>, kind: GrowthKind, capacity: number, shape?: BufferGeometry) {
     const material = new ShaderMaterial({
       name: `vfx.${kind}`,
@@ -184,11 +207,12 @@ export class Growths {
       fragmentShader: FRAGMENT,
       side: DoubleSide,
     });
-    if (kind === 'peak') {
-      material.defines = { STONE: 1 };
+    const given = kind === 'peak' || kind === 'stalk';
+    if (given) {
+      material.defines = kind === 'peak' ? { STONE: 1 } : { PAINTED: 1 };
       material.vertexColors = true;
     }
-    this.batch = new RingBatch(ctx.scene, { name: kind, shape: kind === 'peak' ? shape! : SHAPES[kind](), material, layout: LAYOUT, capacity, order: 0, reflect: true });
+    this.batch = new RingBatch(ctx.scene, { name: kind, shape: given ? shape! : SHAPES[kind](), material, layout: LAYOUT, capacity, order: 0, reflect: true });
   }
 
   /** `lean` tips it over in the direction of `heading`. `birth` may lie ahead. */

@@ -975,21 +975,21 @@
     },
     "trees": {
       "file": "trees.glb",
-      "bytes": 3466444,
-      "sha256": "7564ff0eff74932109a87b91325516f99ae4bf134eae594f24b78371c6522b19",
-      "triangles": 55117,
-      "vertices": 79000,
-      "drawCalls": 11,
+      "bytes": 4336468,
+      "sha256": "b2b98db22070d20d4d38d854b29e1b1ed3155eaed20b1c063a63afd15334472b",
+      "triangles": 64115,
+      "vertices": 99364,
+      "drawCalls": 15,
       "bounds": {
         "min": [
-          -3.422,
+          -3.677,
           -0.475,
-          -3.127
+          -3.384
         ],
         "max": [
-          3.174,
+          3.399,
           5.375,
-          2.829
+          3.116
         ]
       },
       "materials": [
@@ -997,14 +997,18 @@
         "M_Wood"
       ],
       "nodes": [
+        "bamboo",
         "flake_winter",
         "foliage_autumn_a",
         "foliage_autumn_b",
         "foliage_spring_a",
         "foliage_spring_b",
+        "foliage_summer_a",
+        "foliage_summer_b",
         "foliage_winter_a",
         "foliage_winter_b",
         "leaf_autumn",
+        "leaf_summer",
         "petal_spring",
         "trunk_a",
         "trunk_b"

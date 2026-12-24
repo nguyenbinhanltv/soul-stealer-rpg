@@ -69,6 +69,8 @@ interface Habit {
 const HABITS: Record<BiomeId, Habit> = {
   // Keeps the pond full of drifting petals of light.
   spring: { cleave: 1, leap: 0.8, barrage: 1.4, encore: null, spiral: true },
+  // Pours lantern fire over the pond, and then once more.
+  summer: { cleave: 0.9, leap: 0.8, barrage: 1.5, encore: 'barrage', spiral: false },
   // Presses in close, and every cut is followed by its mirror image.
   autumn: { cleave: 1.6, leap: 0.8, barrage: 0.7, encore: 'cleave', spiral: false },
   // Comes from above, twice: a hop, then the full weight.

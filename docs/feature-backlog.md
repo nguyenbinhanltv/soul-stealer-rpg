@@ -4,6 +4,15 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Hạ, summer
+
+- The year has its fourth season, between spring and autumn. Weeping willows hang down to the water, ten lotuses open on the lily pads, and at dusk the air is full of fireflies. Leaves drift, the light is warm and the pond jade green. Summer has a scale and phrases of its own.
+- The stone warden of summer pours his lantern fire over the pond twice in a row, the second time sooner. His art is *Thanh Trúc Trận*, the green bamboo weave: rows of bamboo shoot out of the pond from rim to rim, side by side, one of them through the ronin. They come three times, each time a third of a half-turn further, like the strips of a basket. Between two rows there is always room to stand.
+- Three lords now simply take turns over four seasons. After twelve zones everyone has been met in every season, and nobody twice in a row. The fourth boss is the warden again, in winter, instead of Tâm Ma.
+- New in Blender: a willow with single hanging switches, a willow leaf and a stalk of bamboo, all in `trees.glb` (850 KB more). Rules in `src/game/enemies/arts.ts` and `warden.ts`, light in `src/render/palette.ts`, `world/` and `vfx/growths.ts`, tests in `tests/arts.test.ts` and `tests/enemies.test.ts`, pictures from `pnpm verify:web --part summer`. No new sounds.
+- Balance over 400 bot runs each: the sensible one reaches wave 22.3 on average (21.8 before), the expert 27.2 (27.6).
+- Chosen with 18 of 20 points for feel, looks, cost and scope.
+
 ### 2026-12-25: Đẩu Chuyển Tinh Di, the Dipper turns
 
 - A slash that meets a bolt sends it back, blue, three times as fast, to whoever spat it. Whoever it strikes reels and is open to *Nhất Thiểm*. A lantern wisp goes out in its own fire; an elite one loses half its life. The bolts of the stone warden shake his balance.

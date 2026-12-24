@@ -13,9 +13,10 @@ export interface Cue {
   x?: number;
 }
 
-/** Semitones above the root. Each has the fifth, so fanfares fit all three. */
+/** Semitones above the root. Each has the fifth, so fanfares fit all four. */
 export const SCALES: Record<BiomeId, readonly number[]> = {
   spring: [0, 2, 5, 7, 9],
+  summer: [0, 2, 4, 7, 9],
   autumn: [0, 1, 5, 7, 8],
   winter: [0, 2, 3, 7, 8],
 };
@@ -51,7 +52,7 @@ const STRIKES: Partial<Record<AttackId, Omit<Cue, 'x'>>> = {
 };
 
 /** They come from all over the pond at once. */
-const ART_STRIKES: Record<BiomeId, Cue> = { spring: { sound: 'bloom' }, autumn: { sound: 'flurry' }, winter: { sound: 'frost' } };
+const ART_STRIKES: Record<BiomeId, Cue> = { spring: { sound: 'bloom' }, summer: { sound: 'flurry', rate: 0.7, gain: 1.2 }, autumn: { sound: 'flurry' }, winter: { sound: 'frost' } };
 
 /** A soul comes loose with a deep bell, paper rips, stone cracks. The second one is for the climax. Octaves and fourths, so the bells in them stay in tune. */
 const COUNTER_CUES: Record<BladeArchetype, readonly [Cue, Cue]> = {
@@ -260,7 +261,7 @@ export function cueFor(event: GameEvent): Cue | null {
     case 'lightMoves':
       return { sound: 'kindled', rate: 0.75, gain: 0.8, x: LANTERNS[event.to].x };
     case 'biome':
-      return { sound: 'chimes', rate: [1, 0.75, 1.5][BIOME_ORDER.indexOf(event.biome)] };
+      return { sound: 'chimes', rate: [1, 1.25, 0.75, 1.5][BIOME_ORDER.indexOf(event.biome)] };
     default:
       return null;
   }

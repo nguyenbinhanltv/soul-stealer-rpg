@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Twenty-three parts play side by side, a few at a time, each on a page of its own; the
+// Twenty-four parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, turning, myriad, gate, ride, record, duel, crane, entrance, boss, rival, dragon, omens, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, turning, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -894,6 +894,64 @@ async function playTurning(game) {
   await dispose(game, 'the turning of fire');
 }
 
+/** Hạ: willows, lotus and fireflies, and a warden who calls bamboo out of the pond in rows, three ways like a woven basket. */
+async function playSummer(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await page.getByRole('button', { name: 'Hạ, Summer' }).click();
+  await until((state, api) => state.biome === 'summer' && api.app.env.blend === 1);
+  await page.waitForTimeout(400);
+  await shoot('summer-title');
+  const there = () =>
+    page.evaluate(() => {
+      const seen = {};
+      window.__HON_KIEM__.app.scene.traverse((mesh) => {
+        if (/^(foliage_|lotus_bloom|motes)/.test(mesh.name)) seen[mesh.name] = mesh.visible ? mesh.count : 0;
+      });
+      return seen;
+    });
+  const summer = await there();
+  // Enter belongs to the button that has the focus.
+  await page.evaluate(() => document.activeElement.blur());
+  await begin();
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    sim.state.wave.timer = 1e9;
+    Object.assign(sim.state.player, { x: 9.4, z: -7.4, vx: 0, vz: 0, facing: 2.6 });
+  });
+  await page.waitForTimeout(2600);
+  await shoot('summer');
+  check('willows hang over the pond, lotuses open and fireflies rise', summer.foliage_summer_a > 0 && summer.foliage_spring_a === 0 && summer.lotus_bloom > 0 && summer.motes > 150, JSON.stringify(summer));
+
+  // --- Thanh Trúc Trận --------------------------------------------------------------------------
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    Object.assign(sim.state.player, { x: 0, z: 1.5, autoSlash: false });
+    sim.debug.gotoWave(5);
+    sim.debug.omen(null);
+  });
+  await until((state, api) => state.boss !== null && !api.hud.get().entrance, undefined, 60_000);
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const drain = sim.drainEvents;
+    window.__BAMBOO__ = [];
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__BAMBOO__.push(...events.filter(({ type }) => type === 'artStrike'));
+      return events;
+    };
+    sim.debug.hurtBoss(0.6);
+  });
+  await freezeWhen((state) => state.telegraphs.length > 2 && state.telegraphs.every((row) => row.shape === 'line' && row.time > 0.5), undefined, 60_000);
+  await shoot('bamboo-warns');
+  await thaw();
+  await freezeWhen((state) => window.__BAMBOO__.length > 0 && state.telegraphs.length > 0 && state.telegraphs[0].time > 0.16, undefined, 20_000);
+  await shoot('bamboo');
+  const [strike] = await page.evaluate(() => window.__BAMBOO__.map(({ season, figures }) => ({ season, rows: figures.length })));
+  check('the warden of summer calls rows of bamboo out of the pond', strike.season === 'summer' && strike.rows > 2, `${strike.rows} rows`);
+  await thaw();
+  await dispose(game, 'summer');
+}
+
 async function playGhosts(game) {
   const { page, begin, until, freezeWhen, thaw, shoot } = game;
   await begin();
@@ -1610,7 +1668,7 @@ async function playBoss(game) {
     const { app, sim } = window.__HON_KIEM__;
     return { biome: sim.state.biome, wave: sim.state.wave.number, settled: app.env.blend };
   });
-  check('the season passes on once the warden has fallen, and lotuses open after it', next.biome === 'autumn' && next.wave === 6 && next.settled > 0.95, JSON.stringify(next));
+  check('the season passes on once the warden has fallen, and lotuses open after it', next.biome === 'summer' && next.wave === 6 && next.settled > 0.95, JSON.stringify(next));
   await dispose(game, 'the boss');
 }
 
@@ -1875,13 +1933,13 @@ async function playScreens(game) {
   });
 
   // --- Seasons through the number keys ----------------------------------------------
-  for (const [key, biome] of [['Digit2', 'autumn'], ['Digit3', 'winter'], ['Digit1', 'spring']]) {
+  for (const [key, biome] of [['Digit2', 'summer'], ['Digit3', 'autumn'], ['Digit4', 'winter'], ['Digit1', 'spring']]) {
     await page.keyboard.press(key);
     await until((state, _, want) => state.biome === want, biome);
     await page.waitForTimeout(2300);
     await shoot(`season-${biome}`);
   }
-  check('season switcher', true, 'spring, autumn, winter');
+  check('season switcher', true, 'spring, summer, autumn, winter');
 
   // --- Interface -----------------------------------------------------------------------
   await page.keyboard.press('Backquote');
@@ -2257,7 +2315,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['turning', playTurning], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['turning', playTurning], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);

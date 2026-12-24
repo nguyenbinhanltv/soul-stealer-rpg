@@ -20,6 +20,8 @@ const NOTICE = 0.86;
 
 /** Petals in a ring round the ronin, then one over his heart with a wider ring, then the first again. */
 const BLOSSOM = { radius: 1.75, near: { petals: 5, at: 2.95 }, far: { petals: 6, at: 5 }, heart: 2.2 };
+/** Rows of bamboo across the whole pond. Every figure lies another way, like the three ways of a woven basket. */
+const BAMBOO = { rows: 2, apart: 3.7, width: 1.6, shortest: 2 };
 /** Cuts that all cross where he stands. */
 const CUTS = { counts: [2, 3, 4], width: 1.5, reach: 10 };
 /** The arms of a snow crystal that turns by half a step between figures. */
@@ -40,6 +42,19 @@ function petals(w: World, warden: Enemy, count: number, at: number, start: numbe
   }
 }
 
+/** From rim to rim along a line through (x, z), but no further than `reach` each way. Returns null where the line only grazes the pond. */
+function chord(x: number, z: number, facing: number, reach: number): { x: number; z: number; length: number } | null {
+  const dx = Math.sin(facing);
+  const dz = Math.cos(facing);
+  const along = x * dx + z * dz;
+  const square = along * along - x * x - z * z + ARENA.radius * ARENA.radius;
+  if (square <= 0) return null;
+  const half = Math.sqrt(square);
+  const back = Math.min(reach, half + along);
+  const ahead = Math.min(reach, half - along);
+  return { x: x - dx * back, z: z - dz * back, length: back + ahead };
+}
+
 const DRAWS: Record<BiomeId, Draw> = {
   spring(w, warden, round, angle) {
     const { player } = w.state;
@@ -48,19 +63,24 @@ const DRAWS: Record<BiomeId, Draw> = {
     const { petals: count, at } = wide ? BLOSSOM.far : BLOSSOM.near;
     petals(w, warden, count, at, angle);
   },
+  summer(w, warden, round) {
+    const { player } = w.state;
+    const { rows, apart, width, shortest } = BAMBOO;
+    // The first figure runs away from the warden, so he sees it coming down the rows. He stands still, so the ways keep their angles.
+    const facing = warden.facing + (round * Math.PI) / ROUNDS;
+    // The middle row always runs through him.
+    for (let i = -rows; i <= rows; i++) {
+      const row = chord(player.x + Math.cos(facing) * i * apart, player.z - Math.sin(facing) * i * apart, facing, Infinity);
+      if (row && row.length > shortest) paint(w, warden, 'line', row.x, row.z, facing, row.length, NOTICE, Math.PI, width);
+    }
+  },
   autumn(w, warden, round, angle) {
     const { player } = w.state;
     const count = CUTS.counts[round];
     for (let i = 0; i < count; i++) {
       const facing = angle + (i / count) * Math.PI;
-      const dx = Math.sin(facing);
-      const dz = Math.cos(facing);
-      // Both ways to the rim of the pond, or as far as a cut goes.
-      const along = player.x * dx + player.z * dz;
-      const half = Math.sqrt(Math.max(0, along * along - player.x * player.x - player.z * player.z + ARENA.radius * ARENA.radius));
-      const back = Math.min(CUTS.reach, half + along);
-      const ahead = Math.min(CUTS.reach, half - along);
-      paint(w, warden, 'line', player.x - dx * back, player.z - dz * back, facing, back + ahead, NOTICE, Math.PI, CUTS.width);
+      const cut = chord(player.x, player.z, facing, CUTS.reach);
+      if (cut) paint(w, warden, 'line', cut.x, cut.z, facing, cut.length, NOTICE, Math.PI, CUTS.width);
     }
   },
   winter(w, warden, round) {
