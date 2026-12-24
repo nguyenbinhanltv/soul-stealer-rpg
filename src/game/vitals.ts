@@ -14,7 +14,12 @@ const DODGE_FERVOR = 0.06;
 /** Smaller heals, such as single souls, happen quietly. */
 const ANNOUNCED_HEAL = 5;
 
+/** For these the sword is in his hand. One Flash comes from the scabbard and goes back into it. */
+const BARES: ReadonlySet<PlayerAction> = new Set(['slash', 'hurt', 'myriad', 'dead']);
+
 export function setAction(player: Player, action: PlayerAction, duration = 0): void {
+  if (BARES.has(action)) player.home = false;
+  player.calm = 0;
   player.action = action;
   player.actionTime = 0;
   player.actionDuration = duration;

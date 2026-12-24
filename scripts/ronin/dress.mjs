@@ -4,8 +4,8 @@
  */
 import { Euler, Quaternion, Vector3 } from 'three';
 import { lag, smooth } from './curves.mjs';
-import { HAT, JOINTS, MOUTH, SCABBARD_END } from './skeleton.mjs';
-import { FPS } from './stance.mjs';
+import { HAT, JOINTS, MOUTH, SCABBARD, SCABBARD_EDGE, SCABBARD_END } from './skeleton.mjs';
+import { carry, FPS } from './stance.mjs';
 
 const RAD = Math.PI / 180;
 /** How the hat comes to rest once he has fallen: on its brim, this far beside and ahead of the joint of his head, and turned by so many degrees. */
@@ -66,7 +66,7 @@ export function dress({ poses, loop }) {
   const nod = lag(nodding.map((w) => -0.012 * w), loop, 700, 26, FPS);
   const tilt = lag(yaw.map((w) => 0.01 * w), loop, 600, 24, FPS);
 
-  const out = own.map(({ spin, place, stance }, i) => {
+  const out = own.map(({ spin, place, stance, blade }, i) => {
     const head = spin.head;
     const worn = place.head.clone().add(HAT.joint.clone().applyQuaternion(head));
     const resting = angle(FALLEN.turn).multiply(angle(stance.hat_rock));
@@ -84,6 +84,8 @@ export function dress({ poses, loop }) {
     // Once he lies there, his sash no longer holds it up.
     const pointed = aboveGround(way.clone().lerp(LAID.clone().setY(-1), stance.laid).normalize(), mouth);
     hung.premultiply(new Quaternion().setFromUnitVectors(way, pointed));
+    // A blade in it takes it along.
+    if (stance.home > 0) hung.slerp(carry(SCABBARD, SCABBARD_EDGE, blade.ahead, blade.edge), Math.min(1, stance.home));
     return {
       hat: { turn: back.clone().multiply(turn), at: at.sub(place.head).applyQuaternion(back) },
       sheath: { turn: spin.hips.clone().invert().multiply(hung) },

@@ -4,6 +4,18 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Cư Hợp, the drawn cut
+
+- Left alone for half a second and standing still, the ronin flicks the blood off his blade, brings the point round to the mouth of the scabbard and lets it slide home, slower and slower, until the guard clicks. If nobody is left on the pond, the camera comes down to watch.
+  - The sword stays there while he runs, dashes, rides and commands his blades. Every other breath a gleam shows under the guard, and a ring spreads on the water.
+  - The first cut out of the scabbard is *Cư Hợp*. He draws as soon as somebody is within three metres. It reaches 4.1 m instead of 2.6 and wide to both sides, does 2.6 times the damage and is always critical. Whoever survives it reels, which is an opening for *Nhất Thiểm*.
+  - A blow that hurts him, or the ten thousand swords, bring the sword out as well. One Flash leaves it where it was.
+- So there is something to do in the quiet between two waves, and a reason to get away in the middle of one. While a boss makes his entrance the ronin stands still, and is ready for him.
+- New to see: three clips (`sheathe`, `poised`, `draw`), 100 KB together. The blade really lies inside the scabbard; the clip builder has learnt to put it there.
+- Rules in `src/game/iaido.ts`, clips in `scripts/ronin/clips.mjs`, light in `src/render/vfx/slashes.ts`, tests in `tests/iaido.test.ts`, pictures from `pnpm verify:web --part iaido`. No new sounds.
+- Over 400 runs each, the sensible bot reaches wave 21.5 on average (21.7 before) and the expert 27.1 (27.8), which is within chance. Neither stands still on purpose, so what the drawn cut is worth lies with the player.
+- Chosen with 18 of 20 points for feel, looks, cost and scope.
+
 ### 2026-12-25: the whole leaderboard
 
 - The board plays every run again before it counts. The page writes down what was pressed, the board deals the seed, and the server plays it all once more by the very rules the run was played with. A made-up score or somebody else's run no longer gets in.

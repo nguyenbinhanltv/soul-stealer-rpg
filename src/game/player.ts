@@ -1,7 +1,7 @@
 /** The ronin: running, dashing, and the katana. */
 import { constrain } from './arena';
 import { strikeEnemy } from './combat';
-import { GIFTS, PLAYER, SLASH, TICK } from './config';
+import { GIFTS, IAIDO, PLAYER, SLASH, TICK } from './config';
 import { loose } from './crescent';
 import { isHeavy } from './enemies';
 import { isAlive, isAloft, isHittable } from './enemies/common';
@@ -9,6 +9,7 @@ import { isBarred } from './enemies/gate';
 import { captorOf, holdFast, tearFree } from './enemies/mada';
 import { Math } from './exact';
 import { changeFormation, swiftness } from './formation';
+import { bringHome, cutOf, landsAt, tendSword } from './iaido';
 import { isFlashing, landIssen, pass, tryIssen } from './issen';
 import { heedCall, isCalling } from './myriad';
 import { approach, clamp, countDown, EPSILON, length, lerp, share, smoothstep, turnBetween, turnTowards } from './math';
@@ -25,7 +26,7 @@ const BUFFER = 0.2;
 /** The combo goes on if the next slash starts within this pause. */
 const COMBO_PAUSE = 0.55;
 /** Share of the running speed left during each action. */
-const PACE = { idle: 1, run: 1, dash: 1, ride: 1, issen: 0.6, myriad: 0, slash: 0.5, cast: 0.5, recall: 1, hurt: 0.5, dead: 0 } as const;
+const PACE = { idle: 1, run: 1, sheathe: 1, dash: 1, ride: 1, issen: 0.6, myriad: 0, slash: 0.5, cast: 0.5, recall: 1, hurt: 0.5, dead: 0 } as const;
 const TURN = { run: share(17), slash: share(32), maxRun: 0.3, maxSlash: 0.6 };
 /** Knockback speed of the three slashes for something as light as a husk. */
 const SLASH_PUSH = [2.4, 2.4, 5] as const;
@@ -106,11 +107,11 @@ function startDash(w: World, input: PlayerInput): void {
 
 function progress(w: World, input: PlayerInput): void {
   const { player } = w.state;
-  if (player.action === 'slash' && !player.slashLanded && player.actionTime >= player.actionDuration * SLASH.hitAt - EPSILON) landSlash(w);
+  if (player.action === 'slash' && !player.slashLanded && player.actionTime >= landsAt(player) - EPSILON) landSlash(w);
   if (player.action === 'issen') landIssen(w);
   if (player.actionDuration > 0 && player.actionTime >= player.actionDuration - EPSILON) finishAction(w, input);
-  if (player.action !== 'idle' && player.action !== 'run') return;
-  if (w.state.phase === 'playing' && trySlash(w, input)) return;
+  if (player.action !== 'idle' && player.action !== 'run' && player.action !== 'sheathe') return;
+  if (w.state.phase === 'playing' && (trySlash(w, input) || tendSword(w, wantsToMove(input)))) return;
   const stance = wantsToMove(input) && player.heldBy === 0 ? 'run' : 'idle';
   if (player.action !== stance) setAction(player, stance);
 }
@@ -120,6 +121,7 @@ function finishAction(w: World, input: PlayerInput): void {
   // Riding ends by itself, see ride().
   if (isRiding(player) || (player.action === 'dash' && input.dashHeld && stepOn(w))) return;
   if (player.action === 'slash') player.comboLeft = COMBO_PAUSE;
+  if (player.action === 'sheathe') bringHome(w);
   if (player.action === 'dash') {
     // Leaves the dash at running speed instead of sliding on.
     player.vx = player.dashX * PLAYER.speed;
@@ -153,16 +155,18 @@ function trySlash(w: World, input: PlayerInput): boolean {
   const { player } = w.state;
   const burst = !player.autoSlash;
   if (burst && !input.slash) return false;
-  const foe = closestFoe(w, SLASH.triggerRange);
+  const foe = closestFoe(w, cutOf(player, 0).trigger);
   if (!foe && !burst) return false;
 
-  player.combo = player.comboLeft > 0 ? player.nextCombo : 0;
+  player.combo = player.comboLeft > 0 && !player.home ? player.nextCombo : 0;
   player.nextCombo = ((player.combo + 1) % 3) as 0 | 1 | 2;
   player.slashLanded = false;
   player.slashTarget = foe ? foe.id : 0;
   if (foe) player.slashFacing = Math.atan2(foe.x - player.x, foe.z - player.z);
   else player.slashFacing = wantsToMove(input) ? Math.atan2(input.moveX, input.moveZ) : player.facing;
-  const duration = SLASH.duration[player.combo] / player.attackSpeed;
+  const { range, halfAngle, lasts } = cutOf(player, player.combo);
+  const duration = lasts / player.attackSpeed;
+  player.drawn = player.home;
   setAction(player, 'slash', duration);
   emit(w, {
     type: 'slash',
@@ -170,16 +174,22 @@ function trySlash(w: World, input: PlayerInput): boolean {
     z: player.z,
     facing: player.slashFacing,
     combo: player.combo,
-    range: SLASH.range,
-    halfAngle: SLASH.halfAngle,
+    range,
+    halfAngle,
     duration,
     burst,
+    drawn: player.drawn,
   });
   return true;
 }
 
 function landSlash(w: World): void {
   const { player, enemies, blessings } = w.state;
+  const { drawn } = player;
+  const { range, halfAngle } = drawn ? IAIDO : SLASH;
+  const power = drawn ? IAIDO.damage : SLASH.comboMul[player.combo];
+  const push = drawn ? IAIDO.push : SLASH_PUSH[player.combo];
+  const { stagger, poise } = drawn ? IAIDO : { stagger: 0, poise: 0 };
   const opening = SLASH.critChance + GIFTS.thunder.crit * blessings.thunder;
   const opened: Enemy[] = [];
   player.slashLanded = true;
@@ -188,14 +198,14 @@ function landSlash(w: World): void {
     const dirX = enemy.x - player.x;
     const dirZ = enemy.z - player.z;
     const distance = length(dirX, dirZ);
-    if (distance - enemy.radius > SLASH.range) continue;
+    if (distance - enemy.radius > range) continue;
     // Wide bodies count as soon as the arc touches their side.
     const slack = distance > enemy.radius ? Math.asin(enemy.radius / distance) : Math.PI;
-    if (Math.abs(turnBetween(player.slashFacing, Math.atan2(dirX, dirZ))) > SLASH.halfAngle + slack) continue;
+    if (Math.abs(turnBetween(player.slashFacing, Math.atan2(dirX, dirZ))) > halfAngle + slack) continue;
     // In still water he sees every opening.
-    const crit = w.rng.chance(opening) || isStill(w);
-    const damage = SLASH.damage * SLASH.comboMul[player.combo] * player.damageMul * (crit ? SLASH.critMul : 1);
-    strikeEnemy(w, enemy, { damage, dirX, dirZ, push: SLASH_PUSH[player.combo], stagger: 0, poise: 0, crit, source: 'katana' });
+    const crit = w.rng.chance(opening) || drawn || isStill(w);
+    const damage = SLASH.damage * power * player.damageMul * (crit ? SLASH.critMul : 1);
+    strikeEnemy(w, enemy, { damage, dirX, dirZ, push, stagger, poise, crit, source: 'katana' });
     if (crit) opened.push(enemy);
   }
   callLightning(w, opened);

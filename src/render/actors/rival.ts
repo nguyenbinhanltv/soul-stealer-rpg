@@ -126,7 +126,7 @@ export function createRival(ctx: RenderContext, shape: Shape): SceneSystem {
   const ghosts = new Afterimages(body, shape, assets.parts('ronin', HAT), INK_GHOSTS);
   const flinch = new Flinch();
   const at = new Vector3();
-  const act: Act = { clip: 'title', progress: 0, duration: 1, steady: false, again: false, vx: 0, vz: 0, gait: 'prowl', gaze: 0 };
+  const act: Act = { clip: 'title', legs: null, progress: 0, duration: 1, steady: false, again: false, vx: 0, vz: 0, gait: 'prowl', gaze: 0 };
   /** Strips that already have a shadow standing at their start. */
   const cast = new Set<number>();
   let id = 0;

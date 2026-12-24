@@ -386,7 +386,11 @@ export function createWater(ctx: RenderContext): SceneSystem {
         case 'issenLand':
           splash(event.x, event.z, 1.3, 5, 1.6, 3);
           break;
+        case 'sheathed':
+          splash(event.x, event.z, 0.5, 2.2, 1.6, 4);
+          break;
         case 'slash':
+          if (event.drawn) splash(event.x + Math.sin(event.facing) * 1.8, event.z + Math.cos(event.facing) * 1.8, 0.9, 5.5, 1.1, 4);
           splash(event.x + Math.sin(event.facing) * 1.4, event.z + Math.cos(event.facing) * 1.4, 0.28, 3, 0.8, 5);
           break;
         case 'bladeImpact':

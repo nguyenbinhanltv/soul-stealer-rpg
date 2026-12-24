@@ -24,6 +24,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **Waves without end**, each harder than the last, through spring, autumn and winter. Every fifth brings a boss: a stone warden with an art for each season, the ronin's own reflection, or a dragon that puts the whole pond under water. When one of them rises, the camera goes down to meet it, and a brush writes its name.
 - **Omens from wave 11 on.** Thunder rain, a blood moon and an eclipse each change one rule.
 - **Blessings.** Three lotuses open between waves, and he may take the gift of one. There are eight, with three levels each.
+- **The drawn cut.** Left in peace and standing still, he flicks the blood off his blade and takes it home. It stays in the scabbard while he runs, dashes and commands his swords, and the first cut from there is *Cư Hợp*: it reaches further than any other, and whoever survives it reels.
 - **Moments of skill.** A dash at an enemy that reels becomes *Nhất Thiểm*, one cut from the sheath that tells when the sword is home again. A dodge at the last instant slows every enemy, a katana full of souls lets its third cut fly, and high fervor turns the blades into a wheel.
 - **Riding the sword.** Hold on to a dash, and he steps on to his best blade: *Ngự Kiếm Phi Hành*. It carries him across the pond at twice his pace, over rings of water and out of reach of drowned hands, and throws aside whoever is in the way. Where he leaps off, the blade shoots on without him.
 - **A spirit crane.** Once his first boss has fallen, *Linh Hạc* flies in and circles above him. It watches his back: whoever winds up a blow where he cannot see it is struck down before the blow falls. Then it has to rest for a while.
@@ -64,6 +65,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Luận Kiếm: a duel in the ring of swords | Time and marks go into the book |
 | ![The stone warden rising behind a black brush stroke with his name on it, cherry trees and a pagoda in the background](docs/images/entrance.jpg) | ![The dragon tearing its mouth open in the rain, its name on a brush stroke below](docs/images/entrance-dragon.jpg) |
 | Xuất Thế: the warden comes into the world | And so does the dragon |
+| ![The ronin alone on the stone circle, seen from close by, guiding the point of his sword into the scabbard](docs/images/iaido.jpg) | ![A broad blue stroke of light from side to side in front of the ronin, with three enemies struck at once](docs/images/iaido-draw.jpg) |
+| Cư Hợp: when it is quiet, the sword goes home | And comes out again |
 
 ## Controls
 
@@ -130,7 +133,7 @@ The game is a static site built with Vite, Three.js, React and TypeScript. The r
 
 The nine flying weapons are painted by code as well: `scripts/blender/models/blades.py` describes each of them once, and both the mesh and its picture come from that description. [docs/flying-blades-plan.md](docs/flying-blades-plan.md) tells what they mean.
 
-The ronin is made differently. His figure comes from the Character workshop of AAA Studio and lies finished in `scripts/ronin/figure.glb`; his eighteen clips are written in code beside it. `pnpm assets:build --only ronin` puts both together without Blender.
+The ronin is made differently. His figure comes from the Character workshop of AAA Studio and lies finished in `scripts/ronin/figure.glb`; his twenty-one clips are written in code beside it. `pnpm assets:build --only ronin` puts both together without Blender.
 
 Commit the GLB files together with the manifest. The game requests each model with its hash from the manifest, so browsers fetch a changed model again.
 

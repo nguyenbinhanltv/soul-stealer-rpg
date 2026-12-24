@@ -2,7 +2,7 @@
 import { Color, MathUtils, Vector3 } from 'three';
 import { MADA, PLAYER } from '../../game/config';
 import { isPassing } from '../../game/issen';
-import type { SimState } from '../../game/types';
+import type { PlayerState, SimState } from '../../game/types';
 import type { PlayerAnchors, RenderContext, SceneSystem } from '../contracts';
 import { SOUL_COLOR } from '../palette';
 import { Afterimages, SOUL_GHOSTS } from './afterimages';
@@ -46,9 +46,14 @@ const BLINK = 4;
 function clipFor({ phase, player }: Readonly<SimState>): Clip {
   if (phase === 'title') return 'title';
   if (player.action === 'dead') return 'death';
-  if (player.action === 'slash') return SLASHES[player.combo];
+  if (player.action === 'slash') return player.drawn ? 'draw' : SLASHES[player.combo];
+  // With the sword at home his hand stays on the hilt, whatever his legs do.
+  if (player.home && player.action !== 'issen') return 'poised';
   return player.action;
 }
+
+/** Legs have their own part in these two, even under a torso that waits. */
+const legsFor = ({ action, home }: Readonly<PlayerState>): Clip | null => (home && (action === 'dash' || action === 'ride') ? action : null);
 
 /** Keeps an eye on the enemy his blades are locked on; without one the head leads into a turn. */
 function gazeOf({ enemies, lockId, player }: Readonly<SimState>, x: number, z: number, facing: number): number {
@@ -80,7 +85,7 @@ export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {
   const clock = new DrawnClock();
   const at = new Vector3(Infinity, 0, 0);
   const next = new Vector3();
-  const act: Act = { clip: 'title', progress: 0, duration: 0, steady: true, again: false, vx: 0, vz: 0, gait: 'run', gaze: 0 };
+  const act: Act = { clip: 'title', legs: null, progress: 0, duration: 0, steady: true, again: false, vx: 0, vz: 0, gait: 'run', gaze: 0 };
   let actionTime = 0;
   let facing = 0;
   let flash = 0;
@@ -99,6 +104,7 @@ export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {
     act.clip = clipFor(sim);
     // He keeps his balance until his feet are back on the water.
     if (lift.aloft && (act.clip === 'idle' || act.clip === 'run')) act.clip = 'ride';
+    act.legs = lift.aloft && player.home ? 'ride' : legsFor(player);
     act.duration = act.clip === 'death' ? motion.secondsOf('death') : player.actionDuration;
     act.progress = act.duration > 0 ? Math.min(1, age / act.duration) : 0;
     act.again = player.actionDuration > 0 && player.actionTime < actionTime;

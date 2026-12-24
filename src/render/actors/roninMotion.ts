@@ -18,11 +18,13 @@ const TORSO = 1;
 
 export const SLASHES = ['slash_1', 'slash_2', 'slash_3'] as const;
 export type Gait = 'run' | 'prowl';
-export type Clip = (typeof SLASHES)[number] | Gait | 'title' | 'idle' | 'dash' | 'ride' | 'cast' | 'recall' | 'hurt' | 'death' | 'iai_windup' | 'iai' | 'issen' | 'myriad' | 'awaken';
+export type Clip = (typeof SLASHES)[number] | Gait | 'title' | 'idle' | 'dash' | 'ride' | 'cast' | 'recall' | 'hurt' | 'death' | 'iai_windup' | 'iai' | 'issen' | 'myriad' | 'awaken' | 'sheathe' | 'poised' | 'draw';
 
 /** What the skeleton is to show. */
 export interface Act {
   clip: Clip;
+  /** What the legs do meanwhile, if it is not the same and they do not just run. */
+  legs: Clip | null;
   /** How far into a clip that shows an action, 0 to 1. Loops go round by themselves. */
   progress: number;
   /** Seconds that action takes: fast swings leave less time to blend. */
@@ -59,12 +61,15 @@ const FADE: Record<Clip, number> = {
   issen: 0.05,
   myriad: 0.12,
   awaken: 0.12,
+  sheathe: 0.14,
+  poised: 0.14,
+  draw: 0.04,
 };
-const LOOPS: ReadonlySet<Clip> = new Set<Clip>(['title', 'idle', 'run', 'prowl', 'ride']);
+const LOOPS: ReadonlySet<Clip> = new Set<Clip>(['title', 'idle', 'run', 'prowl', 'ride', 'poised']);
 /** Clips that last exactly as long as the action they show. */
-const TIMED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, 'dash', 'cast', 'recall', 'hurt', 'iai', 'issen', 'myriad']);
+const TIMED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, 'dash', 'cast', 'recall', 'hurt', 'iai', 'issen', 'myriad', 'draw']);
 /** Clips the torso can play while the legs keep running. */
-const LAYERED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, 'cast', 'recall', 'hurt']);
+const LAYERED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, 'cast', 'recall', 'hurt', 'poised', 'draw']);
 
 /** Metres per second at which the legs start and stop running under another action. */
 const SET_OFF = 1.2;
@@ -137,9 +142,9 @@ export class RoninMotion {
     this.rest += dt;
     this.cycle = MathUtils.euclideanModulo(this.cycle + ((this.backwards ? -1 : 1) * moved) / this.strides[gait], 1);
 
-    const legs = this.running && (LAYERED.has(clip) || (gait === 'prowl' && clip === 'idle')) ? gait : clip;
+    const legs = act.legs ?? (this.running && (LAYERED.has(clip) || (gait === 'prowl' && clip === 'idle')) ? gait : clip);
     if (clip !== this.torso || act.again) this.play(clip, act, TORSO);
-    if (legs !== this.legs || (act.again && legs === clip)) this.play(legs, act, LEGS);
+    if (legs !== this.legs || (act.again && legs !== gait)) this.play(legs, act, LEGS);
     this.torso = clip;
     this.legs = legs;
     this.motion.seek(this.timeIn(clip, act.progress), TORSO);

@@ -70,6 +70,7 @@ const RELIC_CUES: Record<BladeArchetype, Cue> = {
 export function cueFor(event: GameEvent): Cue | null {
   switch (event.type) {
     case 'slash':
+      if (event.drawn) return { sound: 'heavySlash', rate: 1.45, gain: 1.15, x: event.x };
       return event.combo === 2 ? { sound: 'heavySlash', x: event.x } : { sound: 'slash', rate: event.combo ? 1.12 : 1, x: event.x };
     case 'hit':
       // A shield rings instead of giving way.
@@ -158,6 +159,11 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'catch', rate: event.guards ? 1.35 : 1.1, gain: event.guards ? 0.9 : 0.5, x: event.x };
     case 'issen':
       return { sound: 'heavySlash', rate: 1.6, gain: 1.1, x: event.x };
+    // Blood off the blade; then the guard clicks home, softly.
+    case 'sheathe':
+      return { sound: 'slash', rate: 0.8, gain: 0.3, x: event.x };
+    case 'sheathed':
+      return { sound: 'catch', rate: 1.9, gain: 0.55, x: event.x };
     // The guard clicks home.
     case 'issenLand':
       return { sound: 'catch', rate: 1.7, gain: 1.1 };

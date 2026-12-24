@@ -51,6 +51,8 @@ export interface Player extends PlayerState {
   slashFacing: number;
   slashTarget: number;
   slashLanded: boolean;
+  /** Seconds he has stood still and undisturbed. */
+  calm: number;
   /** Enemies the current dash has already cut. */
   dashStruck: number[];
   /** One Flash: its way, whom it goes through, and whether the cut has told. */
@@ -312,6 +314,8 @@ export function createPlayer(facing = 0): Player {
     actionTime: 0,
     actionDuration: 0,
     combo: 0,
+    home: false,
+    drawn: false,
     dashCooldownLeft: 0,
     dashCooldown: PLAYER.dashCooldown,
     invulnLeft: 0,
@@ -331,6 +335,7 @@ export function createPlayer(facing = 0): Player {
     slashFacing: facing,
     slashTarget: 0,
     slashLanded: false,
+    calm: 0,
     dashStruck: [],
     issen: { fromX: 0, fromZ: 0, toX: 0, toZ: 0, prey: [], landed: true },
     pushX: 0,

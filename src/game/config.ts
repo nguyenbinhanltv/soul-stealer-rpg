@@ -124,6 +124,28 @@ export const SLASH = {
   burstDamage: 1.3,
 } as const;
 
+/** Cư Hợp: left alone and standing still, he takes the sword home, and the first cut from there is like no other. */
+export const IAIDO = {
+  name: 'Cư Hợp',
+  meaning: 'Drawn cut',
+  /** Metres to the edge of the closest enemy that leave him in peace, seconds until he begins, and those it takes. */
+  clear: 4.4,
+  settles: 0.5,
+  sheathes: 1.1,
+  /** He draws as soon as an edge is this close; the cut reaches further, and wide to both sides. */
+  trigger: 3,
+  range: 4.1,
+  halfAngle: 1.4,
+  /** Seconds at attack speed 1, and the point at which it lands, as a fraction of them. */
+  lasts: 0.56,
+  hitAt: 0.23,
+  /** Times the damage of a first slash, and always critical. Whoever survives it reels, open to One Flash. */
+  damage: 2.6,
+  push: 4,
+  stagger: 0.9,
+  poise: 10,
+} as const;
+
 /** The katana answers to the blades behind it: every tier in the fan beyond the first two adds this share to its damage. */
 export const RESONANCE = 0.09;
 

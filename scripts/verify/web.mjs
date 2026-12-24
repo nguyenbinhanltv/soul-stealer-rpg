@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Twenty-one parts play side by side, a few at a time, each on a page of its own; the
+// Twenty-two parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, myriad, gate, ride, record, duel, crane, entrance, boss, rival, dragon, omens, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, myriad, gate, ride, record, duel, crane, entrance, boss, rival, dragon, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -761,6 +761,75 @@ async function playToads(game) {
 }
 
 /** Ma Da: hair on the water, hands that hold him fast, and three ways to get the better of it. */
+async function playIaido(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const drain = sim.drainEvents;
+    // Nobody comes unless called.
+    sim.state.wave.timer = 1e9;
+    window.__DRAWS__ = [];
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__DRAWS__.push(...events.filter(({ type, source }) => type === 'slash' || type === 'sheathe' || type === 'sheathed' || (type === 'hit' && source === 'katana')).map((e) => ({ ...e, at: sim.state.stats.time })));
+      return events;
+    };
+  });
+  const seen = (type) => page.evaluate((name) => window.__DRAWS__.filter((e) => e.type === name), type);
+  const player = () => page.evaluate(() => ({ ...window.__HON_KIEM__.sim.state.player }));
+
+  // --- Home ------------------------------------------------------------------------------------
+  await freezeWhen((state) => state.player.action === 'sheathe' && state.player.actionTime > 0.66, undefined, 15_000);
+  await shoot('iaido-sheathes');
+  await thaw();
+  await until((state) => state.player.home);
+  await page.waitForTimeout(700);
+  await shoot('iaido-poised');
+  check('left in peace, he takes his sword home', (await seen('sheathed')).length === 1, `action ${(await player()).action}`);
+  await page.keyboard.down('KeyD');
+  await page.waitForTimeout(350);
+  await shoot('iaido-runs');
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('KeyQ');
+  await page.waitForTimeout(300);
+  await page.keyboard.up('KeyD');
+  const kept = await player();
+  check('it stays there while he runs, dashes and commands his blades', kept.home && (await seen('slash')).length === 0);
+
+  // --- And out again -----------------------------------------------------------------------------
+  const told = until(() => document.querySelector('.notes')?.textContent.includes('Cư Hợp'), undefined, 15_000).then(() => true, () => false);
+  await page.evaluate(() => {
+    const { state, debug } = window.__HON_KIEM__.sim;
+    Object.assign(state.player, { x: 0, z: 1.5, vx: 0, vz: 0, facing: 0.3, autoSlash: true });
+    window.__DRAWS__.length = 0;
+    // Three come at him together; the fourth stands behind his back.
+    for (const [kind, x, z, hp] of [['husk', -2.3, 5.4, 1], ['brute', 0.6, 6.1, 1e5], ['husk', 2.9, 4.6, 1], ['husk', 0, -2.4, 1e5]]) {
+      const id = debug.spawn(kind, x, z);
+      Object.assign(state.enemies.find((e) => e.id === id), { anim: 'idle', animDuration: 0, cooldown: 1e6, hp, maxHp: Math.max(hp, 60), speed: 0 });
+    }
+  });
+  await page.waitForTimeout(400);
+  const waits = (await seen('slash')).length;
+  await page.evaluate(() => {
+    for (const e of window.__HON_KIEM__.sim.state.enemies) if (e.z > 0) Object.assign(e, { x: e.x * 0.82, z: 1.5 + (e.z - 1.5) * 0.82 });
+  });
+  await freezeWhen((state) => state.player.action === 'slash' && state.player.drawn && state.player.actionTime > 0.2, undefined, 10_000);
+  await shoot('iaido-draw');
+  await thaw();
+  await until((state) => state.player.action !== 'slash' || !state.player.drawn);
+  const [cut] = await seen('slash');
+  const hits = (await seen('hit')).filter(({ at }) => at < cut.at + 0.5);
+  const reels = await page.evaluate(() => window.__HON_KIEM__.sim.state.enemies.filter(({ anim }) => anim === 'stagger').length);
+  check('he waits for them to come close, and one drawn cut finds everybody before him', waits === 0 && cut.drawn && hits.length === 3 && hits.every(({ crit }) => crit), `${hits.length} struck for ${hits.map(({ damage }) => damage)}`);
+  check('whoever stands up to it reels, open to one flash, and the cut is explained once', reels === 1 && (await told), `${reels} reels`);
+  await page.waitForTimeout(1600);
+  const after = await player();
+  check('with somebody that close the sword stays in his hand', !after.home && after.action !== 'sheathe', after.action);
+  await dispose(game, 'the drawn cut');
+}
+
 async function playGhosts(game) {
   const { page, begin, until, freezeWhen, thaw, shoot } = game;
   await begin();
@@ -2124,7 +2193,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);

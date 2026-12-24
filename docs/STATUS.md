@@ -36,4 +36,4 @@ An independent review before release reported 15 faults. All of them have been d
 
 1. Play on a real phone, then tune difficulty and controls.
 2. Listen to it on phone speakers and headphones, then adjust the mix in `src/audio/sounds.ts`.
-3. New models, rigs, clips and effects, the ronin first: [rebuild-plan.md](rebuild-plan.md). He is in the game with all eighteen clips, and so are his flying weapons ([flying-blades-plan.md](flying-blades-plan.md)). His other effects come next, then the enemies.
+3. New models, rigs, clips and effects, the ronin first: [rebuild-plan.md](rebuild-plan.md). He is in the game with all twenty-one clips, and so are his flying weapons ([flying-blades-plan.md](flying-blades-plan.md)). His other effects come next, then the enemies.

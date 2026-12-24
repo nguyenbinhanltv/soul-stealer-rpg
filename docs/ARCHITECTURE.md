@@ -173,6 +173,12 @@ The blade wheel follows him like something heavy, and `LEASH` in `wheel.ts` keep
 
 Everything seen of it reads that state: the clip `issen` lasts as long as the action, `Stillness` turns the picture to ink while the sword is out (`uInk` in `post.ts`, which spares souls and danger), and `vfx/issen.ts` draws the slit of light over whoever is open, the line that leads there, and the cut. The ring round the slit burns down with the stagger.
 
+## The drawn cut
+
+`iaido.ts` decides when his sword goes home: `tendSword` counts the seconds he stands still with nobody within `IAIDO.clear`, and then starts the action `sheathe`, which any key and any enemy may interrupt. `PlayerState.home` holds from the click of the guard until `setAction` begins something that needs the sword in his hand. `cutOf` and `landsAt` say what the next slash is like, so `trySlash` and `landSlash` know no special case beyond `Player.drawn`.
+
+While the sword is home, his torso plays `poised` and the legs go on by themselves (`Act.legs`), so there is no second set of clips for running, dashing or riding with it. In the clips the channel `home` puts the blade on the line through the mouth of the scabbard, `out` says how much of it still shows, and `dress.mjs` turns the scabbard along with it.
+
 ## Ten Thousand Swords
 
 `myriad.ts` holds the rule, and `MYRIAD` in `config.ts` says what happens when. Sword intent is fed by events alone: `play` in `sim.ts` remembers how many there were when the tick began, and `gatherIntent` weighs the ones that have come since. A new deed that should count needs one line in `GAINS`, and nothing else has to know.
@@ -194,6 +200,7 @@ From the raised hand to the last blow `isCalling` is true: he cannot be hurt, mo
 - In a boss fight it looks at a point between ronin and boss, from the shortest distance that keeps both inside the part of the frame the HUD leaves free.
 - On screens narrower than 1.45:1 the lens widens and the camera steps back. The title only widens, because a ring of lanterns stands right behind it.
 - When the boss winds up a leap, the camera steps back at once to where the top of the leap fits in. `tests/camera.test.ts` checks this from six directions and on three shapes of screen.
+- When nobody is left and he puts his sword away, the camera comes close (`HUSH`), and goes back as soon as he moves or anybody rises.
 - When a boss rises, `present` lays an entrance over the shot of the moment (`src/render/entrance.ts`): the usual camera goes on underneath, and `enter` mixes the two by how much of the entrance there is, so it can end at any time without a jump. `GameApp` hands the simulation empty input as long as `presenting` holds. The simulation knows nothing of it; `tests/entrance.test.ts` makes sure that no boss strikes before the camera is back.
 - The haze thins as the camera steps back, so distant views stay clear.
 

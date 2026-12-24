@@ -49,7 +49,7 @@ export interface PlayerInput {
 }
 
 /** `ride`: he stands on one of his blades. `issen`: One Flash, a dash through somebody who reels. `myriad`: he calls the ten thousand swords. */
-export type PlayerAction = 'idle' | 'run' | 'dash' | 'ride' | 'issen' | 'myriad' | 'slash' | 'cast' | 'recall' | 'hurt' | 'dead';
+export type PlayerAction = 'idle' | 'run' | 'sheathe' | 'dash' | 'ride' | 'issen' | 'myriad' | 'slash' | 'cast' | 'recall' | 'hurt' | 'dead';
 
 /**
  * Lasting gifts, one of three at a time.
@@ -82,6 +82,10 @@ export interface PlayerState {
   actionDuration: number;
   /** Which of the three slashes is playing. */
   combo: 0 | 1 | 2;
+  /** His sword is in its scabbard. */
+  home: boolean;
+  /** The slash that is playing came from there. */
+  drawn: boolean;
   dashCooldownLeft: number;
   dashCooldown: number;
   /** Seconds of invulnerability left, from dashing or from having just been hit. */
@@ -706,7 +710,11 @@ export type DamageSource = 'katana' | 'issen' | 'ride' | 'crane' | BladeArchetyp
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
   | { type: 'runStart' }
-  | { type: 'slash'; x: number; z: number; facing: number; combo: 0 | 1 | 2; range: number; halfAngle: number; duration: number; burst: boolean }
+  | { type: 'slash'; x: number; z: number; facing: number; combo: 0 | 1 | 2; range: number; halfAngle: number; duration: number; burst: boolean; drawn: boolean }
+  /** Left in peace, he begins to take his sword home. */
+  | { type: 'sheathe'; x: number; z: number; facing: number; duration: number }
+  /** The sword is home in its scabbard, and the next cut will be drawn from there. */
+  | { type: 'sheathed'; x: number; z: number }
   | { type: 'hit'; enemyId: number; x: number; y: number; z: number; dirX: number; dirZ: number; damage: number; crit: boolean; warded: boolean; strong: boolean; source: DamageSource }
   /**
    * A flying blade has wounded what it undoes, along this unit vector; `depth` is the share of all the wounds it can bear.

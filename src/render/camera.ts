@@ -7,6 +7,8 @@ import type { Shot } from './shot';
 
 const PLAY: Shot = { distance: 18.5, pitch: 0.82, yaw: 0, lift: 0.9, aside: 0, fov: 30 };
 const BOSS: Shot = { distance: 22, pitch: 0.78, yaw: 0, lift: 1.3, aside: 0, fov: 31 };
+/** Nobody is left, and he puts his sword away: close enough to see his hands. */
+const HUSH: Shot = { distance: 11.5, pitch: 0.52, yaw: 0, lift: 1.05, aside: 0, fov: 30 };
 /** A ghost gate stands at the rim and is as tall as a house, so a little of that. */
 const GATE: Shot = { distance: 20, pitch: 0.76, yaw: 0, lift: 1.2, aside: 0, fov: 31 };
 const TITLE: Shot = { distance: 8.2, pitch: 0.075, yaw: 0.42, lift: 1.62, aside: 0.26, fov: 32 };
@@ -67,6 +69,10 @@ const SHARES = [0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6];
 /** The shots are composed for this shape of screen or wider; narrower ones get a wider lens and more distance. */
 const COMPOSED_ASPECT = 1.45;
 const NARROWEST = 0.46;
+
+/** He stands still with his sword on its way home or there already, and nothing else is going on. */
+const isHushed = ({ enemies, offer, player, wheel }: Readonly<SimState>) =>
+  (player.action === 'sheathe' || (player.home && player.action === 'idle')) && !offer && wheel.presence === 0 && !enemies.some(({ hp }) => hp > 0);
 
 export class CameraRig {
   /** Scales shake; the app lowers it for people who prefer reduced motion. */
@@ -158,7 +164,7 @@ export class CameraRig {
     this.beheld = sim.phase === 'playing' ? Math.max(0, this.beheld - frame.simDt) : 0;
     const boss = sim.boss ? sim.enemies.find((e) => e.id === sim.boss?.enemyId) : undefined;
     const gate = boss ? undefined : sim.enemies.find((e) => e.kind === 'gate');
-    const want = sim.phase === 'gallery' ? this.open(sim, time) : sim.phase === 'title' ? TITLE : sim.phase === 'dead' ? DEAD : sim.myriad.active ? CALL : boss ? BOSS : gate ? GATE : this.beheld > 0 ? SEASON : PLAY;
+    const want = sim.phase === 'gallery' ? this.open(sim, time) : sim.phase === 'title' ? TITLE : sim.phase === 'dead' ? DEAD : sim.myriad.active ? CALL : boss ? BOSS : gate ? GATE : this.beheld > 0 ? SEASON : this.shakeScale === 1 && isHushed(sim) ? HUSH : PLAY;
     const damp = (from: number, to: number, rate: number) => (this.snapped ? MathUtils.damp(from, to, rate, dt) : to);
 
     this.fitLens(want);

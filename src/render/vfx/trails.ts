@@ -9,7 +9,7 @@ import { smooth } from './math';
 import type { Kit } from './kit';
 import { RIBBON, type RibbonStyle } from './ribbons';
 import { COLORS } from './shading';
-import { SWINGS } from './swings';
+import { swingOf } from './swings';
 import { Trail, type TrailLook } from './trail';
 
 /** How each kind of blade writes in the air. `width` is half that of its ribbon in metres; without one it is half the cutting edge. */
@@ -59,7 +59,7 @@ export function createTrails(kit: Kit): SceneSystem {
       const eye = camera.position;
       const { formation, player } = sim;
       const regrouping = formation.time < REGROUP.lasts;
-      if (player.action === 'slash' && player.actionTime > player.actionDuration * (SWINGS[player.combo].start - DRAW_IN)) {
+      if (player.action === 'slash' && player.actionTime > player.actionDuration * (swingOf(player).start - DRAW_IN)) {
         if (now - lastSwing > 0.05) katana.clear();
         katana.record(now, anchors.bladeBase, anchors.bladeTip);
         lastSwing = now;
