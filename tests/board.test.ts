@@ -1,14 +1,18 @@
 /** The board server: who stands where, what it believes, and what it turns down. */
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { deflateRawSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApi } from '../server/api.ts';
+import { Judge } from '../server/judge.ts';
 import { isPossible, Turnstile } from '../server/limits.ts';
-import { PLAYER_HEADER, tidyName, type Board, type RunResult, type Standing, type Ticket } from '../server/protocol.ts';
-import { Store, weekOf } from '../server/store.ts';
+import { PLAYER_HEADER, tidyCode, tidyName, type Board, type ExportLine, type Fate, type Pass, type RunDetails, type RunResult, type Standing, type Ticket } from '../server/protocol.ts';
+import { Shelf } from '../server/shelf.ts';
+import { disguise, Store, weekOf } from '../server/store.ts';
 import { BIOME_ORDER } from '../src/game/config';
 import { playRun, type Skill } from './bot';
 
@@ -20,43 +24,89 @@ const keyOf = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '
 /** Something a run could have come to. */
 const reached = (wave: number, extra = 0): RunResult => ({ wave, points: (25 * wave * (wave - 1)) / 2 + 300 * wave + extra, kills: 30 * wave, time: 40 * wave });
 
+/**
+ * Stands in for the rules of the game, which tests/tape.test.ts plays in earnest. A tape is the result it comes to,
+ * as text, and `factor` tells one version from the next.
+ */
+const rulesOf = (factor = 1) => `
+export function replay(tape, seed, mostTicks) {
+  const text = new TextDecoder().decode(tape);
+  if (text === 'forever') for (;;);
+  if (text === 'greedy') { const all = []; for (;;) all.push(new Array(1e5).fill(seed + all.length)); }
+  const { wave, points, kills, time, seed: own } = JSON.parse(text);
+  if (own !== undefined && own !== seed) throw new Error('another seed');
+  if (time * 60 > mostTicks) throw new Error('the tape is too long');
+  return { wave, points: points * ${factor}, kills, time, details: { season: 'autumn', omen: null, bosses: 2, blades: [['crush', 4]], blessings: { gale: 1 } } };
+}`;
+const DETAILS: RunDetails = { season: 'autumn', omen: null, bosses: 2, blades: [['crush', 4]], blessings: { gale: 1 } };
+const taped = (content: unknown) => deflateRawSync(typeof content === 'string' ? content : JSON.stringify(content)).toString('base64');
+
 const closing: (() => void)[] = [];
 afterEach(() => {
   while (closing.length > 0) closing.pop()?.();
 });
 
+const folder = () => {
+  const path = mkdtempSync(join(tmpdir(), 'board-'));
+  closing.push(() => rmSync(path, { recursive: true, force: true }));
+  return path;
+};
+
+interface Options {
+  shelf?: Shelf;
+  /** Milliseconds. */
+  now?: number;
+}
+
 /** A server of its own, with a clock that only the test moves. */
-async function open(store: Store | null = new Store(':memory:')) {
-  const clock = { now: WEDNESDAY };
-  const server: Server = createServer(createApi(store, () => clock.now));
+async function open(store: Store | null = new Store(':memory:'), { shelf = new Shelf(join(folder(), 'rules')), now = WEDNESDAY }: Options = {}) {
+  const clock = { now };
+  shelf.own ??= shelf.put(rulesOf());
+  const judge = store && new Judge(store, shelf);
+  const server: Server = createServer(createApi(store && judge && { store, judge }, () => clock.now));
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  closing.push(() => {
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    judge?.close();
     server.close();
     server.closeAllConnections();
     store?.close();
-  });
+  };
+  closing.push(close);
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/`;
 
-  const call = async (path: string, { player, body, headers }: { player?: number; body?: unknown; headers?: Record<string, string> } = {}) => {
+  const call = async (path: string, { player, body, headers, method }: { player?: number; body?: unknown; headers?: Record<string, string>; method?: string } = {}) => {
     const response = await fetch(base + path, {
-      method: body === undefined ? 'GET' : 'POST',
-      headers: { 'Content-Type': 'application/json', ...(player !== undefined && { [PLAYER_HEADER]: keyOf(player) }), ...headers },
+      method: method ?? (body === undefined ? 'GET' : 'POST'),
+      headers: { ...(body !== undefined && { 'Content-Type': 'application/json' }), ...(player !== undefined && { [PLAYER_HEADER]: keyOf(player) }), ...headers },
       body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
     });
     return { status: response.status, answer: (await response.json()) as unknown };
   };
-  const ticket = async () => ((await call('runs', { body: {} })).answer as Ticket).run;
-  const enter = (player: number, run: string, result: RunResult, name = `Player ${player}`) => call('scores', { player, body: { run, name, ...result } });
+  const ticket = async (rules = shelf.own) => ((await call('runs', { body: { rules } })).answer as Ticket).run;
+  /** Hands a run in. Unless the test says otherwise, the tape bears the player out. */
+  const enter = (player: number, run: string, result: RunResult, name = `Player ${player}`, tape: unknown = result) => call('scores', { player, body: { run, name, ...result, tape: taped(tape) } });
+  /** Waits until the judge has spoken. */
+  const heard = async (player: number, run: string, first: { status: number; answer: unknown }) => {
+    let last = first;
+    for (let tries = 0; (last.answer as Fate).state === 'checking' && tries < 3000; tries++) {
+      await new Promise((done) => setTimeout(done, 10));
+      last = await call(`runs/${run}`, { player, headers: { 'X-Real-IP': `10.0.${tries >> 8}.${tries & 255}` } });
+    }
+    return last;
+  };
   /** Plays a run for as long as the result says, and hands it in. */
   const play = async (player: number, result: RunResult, name?: string) => {
     const run = await ticket();
     clock.now += result.time * 1000;
-    const { status, answer } = await enter(player, run, result, name);
+    const { status, answer } = await heard(player, run, await enter(player, run, result, name));
     expect(status, JSON.stringify(answer)).toBe(200);
     return answer as Standing;
   };
-  const board = async (span: 'all' | 'week' = 'all', player?: number) => (await call(`scores?span=${span}`, { player })).answer as Board;
-  return { clock, call, ticket, enter, play, board };
+  const board = async (span = 'all', player?: number, from: number | 'me' = 1) => (await call(`scores?span=${span}&from=${from}`, { player })).answer as Board;
+  return { base, clock, shelf, close, call, ticket, enter, heard, play, board };
 }
 
 describe('the order', () => {
@@ -75,9 +125,10 @@ describe('the order', () => {
     const { play, board } = await open();
     await play(1, reached(8));
     await play(2, reached(10));
-    expect(await play(1, reached(12))).toEqual({ all: { place: 1, total: 2 }, week: { place: 1, total: 2 } });
-    expect(await play(1, reached(3))).toEqual({ all: { place: 1, total: 2 }, week: { place: 1, total: 2 } });
-    expect((await board()).rows.map(({ name, wave }) => [name, wave])).toEqual([['Player 1', 12], ['Player 2', 10]]);
+    expect(await play(1, reached(12))).toEqual({ state: 'placed', all: { place: 1, total: 2 }, week: { place: 1, total: 2 }, ahead: null });
+    expect(await play(1, reached(3))).toEqual({ state: 'placed', all: { place: 1, total: 2 }, week: { place: 1, total: 2 }, ahead: null });
+    expect(await play(2, reached(11))).toMatchObject({ all: { place: 2, total: 2 }, ahead: { name: 'Player 1', wave: 12, points: reached(12).points } });
+    expect((await board()).rows.map(({ name, wave }) => [name, wave])).toEqual([['Player 1', 12], ['Player 2', 11]]);
   });
 
   it('begins anew every Monday on the board of the week', async () => {
@@ -87,7 +138,7 @@ describe('the order', () => {
     clock.now += 7 * DAY;
     expect((await board('week')).rows).toEqual([]);
     await play(2, reached(4));
-    expect(await play(1, reached(3))).toEqual({ all: { place: 1, total: 2 }, week: { place: 2, total: 2 } });
+    expect(await play(1, reached(3))).toMatchObject({ all: { place: 1, total: 2 }, week: { place: 2, total: 2 } });
     expect((await board('week')).rows.map(({ name, wave }) => [name, wave])).toEqual([['Player 2', 4], ['Player 1', 3]]);
     expect((await board()).rows.map(({ name, wave }) => [name, wave])).toEqual([['Player 1', 20], ['Player 2', 4]]);
   });
@@ -102,18 +153,55 @@ describe('the order', () => {
     expect(rows.some((row) => row.you)).toBe(false);
     expect([total, you]).toMatchObject([61, { place: 61, name: 'Player 7', wave: 2, you: true }]);
   });
+
+  it('can be read page by page, from any place or around the player', async () => {
+    const store = new Store(':memory:');
+    for (let i = 1; i <= 130; i++) store.record(store.begin(WEDNESDAY), i === 90 ? disguise(keyOf(9)) : `player ${i}`, `Name ${i}`, reached(200 - i), WEDNESDAY);
+    const { board, call } = await open(store);
+    const places = ({ rows }: Board) => [rows[0]?.place, rows.at(-1)?.place, rows.length];
+    expect(places(await board())).toEqual([1, 50, 50]);
+    expect(places(await board('all', undefined, 101))).toEqual([101, 130, 30]);
+    expect(places(await board('all', undefined, 131))).toEqual([undefined, undefined, 0]);
+    const around = await board('all', 9, 'me');
+    expect(places(around)).toEqual([65, 114, 50]);
+    expect(around.rows.find((row) => row.you)).toMatchObject({ place: 90, name: 'Name 90', wave: 110 });
+    // Nobody is around someone who is not on it.
+    expect(places(await board('all', 8, 'me'))).toEqual([1, 50, 50]);
+    for (const wrong of ['from=0', 'from=1.5', 'from=x', 'from=1e9', 'span=month', 'span=2026-1-1']) expect((await call(`scores?${wrong}`)).status, wrong).toBe(400);
+  });
+
+  it('keeps the weeks that are over, for a year', async () => {
+    const { clock, play, board } = await open();
+    await play(1, reached(20));
+    clock.now += 21 * DAY;
+    // Nobody has played this week yet, but there is one to go back to.
+    expect(await board('week')).toMatchObject({ week: '2027-01-11', earlier: '2026-12-21', later: null, rows: [] });
+    await play(2, reached(5));
+    expect(await board('week')).toMatchObject({ week: '2027-01-11', earlier: '2026-12-21', later: null, rows: [{ name: 'Player 2' }] });
+    expect(await board('2026-12-21')).toMatchObject({ span: '2026-12-21', week: '2026-12-21', earlier: null, later: '2027-01-11', total: 1, rows: [{ name: 'Player 1', wave: 20 }] });
+    expect(await board()).toMatchObject({ week: null, earlier: null, later: null, total: 2 });
+    clock.now += 51 * 7 * DAY;
+    await play(2, reached(6));
+    expect((await board('2026-12-21')).rows).toEqual([]);
+    expect((await board('2027-01-11')).rows).toHaveLength(1);
+    expect((await board()).rows).toMatchObject([{ name: 'Player 1', wave: 20 }, { name: 'Player 2' }]);
+  });
 });
 
 describe('a ticket', () => {
   it('counts once, for whoever used it first', async () => {
-    const { clock, ticket, enter, board } = await open();
+    const { clock, ticket, enter, heard, board, call } = await open();
     const run = await ticket();
     clock.now += HOUR;
-    expect((await enter(1, run, reached(5))).status).toBe(200);
+    expect((await heard(1, run, await enter(1, run, reached(5)))).status).toBe(200);
     expect(await enter(2, run, reached(6))).toEqual({ status: 409, answer: { error: 'ticket' } });
     // His browser may not have heard the first answer. Asking again changes the name, but not the result.
     expect((await enter(1, run, reached(30), 'Kiếm Khách')).status).toBe(200);
     expect((await board()).rows).toMatchObject([{ name: 'Kiếm Khách', wave: 5 }]);
+    // Only he may ask what has become of it.
+    expect((await call(`runs/${run}`, { player: 2 })).status).toBe(409);
+    expect((await call(`runs/${run}`)).status).toBe(400);
+    expect((await call('runs/x', { player: 1 })).status).toBe(409);
   });
 
   it('is needed, and lasts for a day', async () => {
@@ -132,7 +220,7 @@ describe('a result', () => {
     clock.now += 60_000;
     expect(await enter(1, run, reached(5))).toEqual({ status: 422, answer: { error: 'result' } });
     clock.now += 140_000;
-    expect((await enter(1, run, reached(5))).status).toBe(200);
+    expect(await enter(1, run, reached(5))).toEqual({ status: 200, answer: { state: 'checking' } });
   });
 
   it('has to fit together', () => {
@@ -181,16 +269,20 @@ describe('a name', () => {
 
 describe('the server', () => {
   it('turns down whatever makes no sense', async () => {
-    const { call, ticket } = await open();
+    const { call, ticket, clock } = await open();
     const run = await ticket();
     const body = { run, name: 'Someone', ...reached(1) };
     const quiet = async (path: string, options: Parameters<typeof call>[1]) => (await call(path, options)).status;
+    clock.now += 60_000;
+    expect(await quiet('scores', { player: 1, body })).toBe(400);
+    for (const tape of ['', 'not base64!', 7]) expect(await quiet('scores', { player: 1, body: { ...body, tape } })).toBe(400);
     expect(await quiet('scores', { player: 1, body: '{' })).toBe(400);
     expect(await quiet('scores', { player: 1, body: '[]' })).toBe(400);
     expect(await quiet('scores', { player: 1, body: { ...body, run: 'x' } })).toBe(400);
     expect(await quiet('scores', { body })).toBe(400);
     expect(await quiet('scores', { player: 1, body, headers: { 'Content-Type': 'text/plain' } })).toBe(415);
-    expect(await quiet('scores', { player: 1, body: { ...body, name: 'x'.repeat(3000) } })).toBe(413);
+    expect(await quiet('scores', { player: 1, body: { ...body, name: 'x'.repeat(1_000_000) } })).toBe(413);
+    expect(await quiet('name', { player: 1, body: { name: 'x'.repeat(3000) } })).toBe(413);
     expect(await quiet('nothing', {})).toBe(404);
     expect(await quiet('healthz', {})).toBe(200);
   });
@@ -199,8 +291,8 @@ describe('the server', () => {
     const turnstile = new Turnstile(2, 1);
     expect([0, 1, 2].map((now) => turnstile.pass('a', now))).toEqual([true, true, false]);
     expect([turnstile.pass('b', 3), turnstile.pass('a', 60_001)]).toEqual([true, true]);
-    const { call, clock } = await open();
-    const from = (address: string) => call('runs', { body: {}, headers: { 'CF-Connecting-IP': address } });
+    const { call, clock, shelf } = await open();
+    const from = (address: string) => call('runs', { body: { rules: shelf.own }, headers: { 'CF-Connecting-IP': address } });
     for (let i = 0; i < 120; i++) await from('198.51.100.7');
     expect(await from('198.51.100.7')).toEqual({ status: 429, answer: { error: 'busy' } });
     expect((await from('198.51.100.8')).status).toBe(200);
@@ -224,12 +316,6 @@ describe('the server', () => {
 });
 
 describe('the file', () => {
-  const folder = () => {
-    const path = mkdtempSync(join(tmpdir(), 'board-'));
-    closing.push(() => rmSync(path, { recursive: true }));
-    return path;
-  };
-
   it('lasts, never holds the key of a player, and can be copied while in use', async () => {
     const place = folder();
     const file = join(place, 'deeper/board.sqlite');
@@ -240,7 +326,7 @@ describe('the file', () => {
     second.backup(join(place, 'copy.sqlite'));
     second.close();
     const copy = new Store(join(place, 'copy.sqlite'));
-    expect(copy.board('all', null, 10, WEDNESDAY).rows).toMatchObject([{ name: 'Lữ Khách', wave: 7 }]);
+    expect(copy.board('all', null, WEDNESDAY).rows).toMatchObject([{ name: 'Lữ Khách', wave: 7 }]);
     copy.close();
   });
 
@@ -255,5 +341,312 @@ describe('the file', () => {
     expect(old.top('all', 5)[0].wave).toBe(5);
     old.close();
     young.close();
+  });
+
+  it('of the first version keeps every line, and the tickets given out before are honoured', async () => {
+    const file = join(folder(), 'board.sqlite');
+    const first = new DatabaseSync(file);
+    // As it was created on 23 December 2026.
+    first.exec(`
+      CREATE TABLE runs (id TEXT PRIMARY KEY, started INTEGER NOT NULL, player TEXT) WITHOUT ROWID;
+      CREATE INDEX runs_by_age ON runs (started);
+      CREATE TABLE bests (
+        player TEXT NOT NULL, span TEXT NOT NULL, name TEXT NOT NULL, wave INTEGER NOT NULL, points INTEGER NOT NULL,
+        kills INTEGER NOT NULL, time REAL NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (player, span)
+      ) WITHOUT ROWID;
+      CREATE INDEX bests_in_order ON bests (span, wave DESC, points DESC, time, at, player);
+    `);
+    const line = first.prepare('INSERT INTO bests (player, span, name, wave, points, kills, time, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+    for (let i = 1; i <= 40; i++) for (const span of ['all', '2026-12-21']) line.run(disguise(keyOf(i)), span, `Old ${i}`, 60 - i, reached(60 - i).points, 9, 1000, WEDNESDAY - i);
+    const old = first.prepare('INSERT INTO runs (id, started, player) VALUES (?, ?, NULL)');
+    old.run(keyOf(900), WEDNESDAY - HOUR);
+
+    const { board, call, enter, play } = await open(new Store(file));
+    expect((await board()).rows).toHaveLength(40);
+    expect((await board('week', 3)).you).toEqual({ place: 3, name: 'Old 3', wave: 57, points: reached(57).points, kills: 9, time: 1000, at: WEDNESDAY - 3, details: null, you: true });
+    // Begun before the release, and handed in by a page that knows nothing of tapes.
+    expect(await call('scores', { player: 77, body: { run: keyOf(900), name: 'Late', ...reached(12) } })).toMatchObject({ status: 200, answer: { state: 'placed', all: { place: 41, total: 41 } } });
+    expect((await board('all', 77)).you).toMatchObject({ wave: 12, details: null });
+    // The old server is still there for a moment, and still writes.
+    old.run(keyOf(901), WEDNESDAY);
+    line.run('a stranger', 'all', 'Stranger', 3, 300, 9, 200, WEDNESDAY);
+    expect((await enter(78, keyOf(901), { ...reached(1), time: 5 })).status).toBe(200);
+    expect((await play(3, reached(70))).all).toEqual({ place: 1, total: 43 });
+    expect((await board('all', 3)).you).toMatchObject({ place: 1, name: 'Player 3', wave: 70, details: DETAILS });
+    // What it writes over a line that was replayed does not pass for replayed.
+    first.prepare("UPDATE bests SET wave = 80, points = 99999 WHERE name = 'Player 3'").run();
+    expect((await board('all', 3)).you).toMatchObject({ wave: 80, details: null });
+    first.close();
+  });
+
+  it('is copied once a day, and the last seven copies stay', () => {
+    const place = folder();
+    const store = new Store(join(place, 'board.sqlite'));
+    store.record(store.begin(WEDNESDAY), 'a', 'Anyone', reached(5), WEDNESDAY);
+    const copies = join(place, 'copies');
+    expect(store.keepCopy(copies, WEDNESDAY)).toBe(join(copies, 'board-2026-12-23.sqlite'));
+    expect(store.keepCopy(copies, WEDNESDAY + HOUR)).toBeNull();
+    for (let day = 1; day <= 9; day++) store.keepCopy(copies, WEDNESDAY + day * DAY);
+    expect(readdirSync(copies)).toEqual([26, 27, 28, 29, 30, 31].map((day) => `board-2026-12-${day}.sqlite`).concat('board-2027-01-01.sqlite'));
+    store.close();
+  });
+
+  it('can be put together again from a copy', () => {
+    const place = folder();
+    const store = new Store(join(place, 'board.sqlite'));
+    for (const [player, wave] of [['a', 9], ['b', 7]] as const) store.record(store.begin(WEDNESDAY), player, `Name ${player}`, reached(wave), WEDNESDAY);
+    store.link(keyOf(5), store.pass('a', WEDNESDAY)?.code ?? '', WEDNESDAY);
+    store.backup(join(place, 'copy.sqlite'));
+    store.close();
+    const fresh = new Store(join(place, 'new.sqlite'));
+    // He has played since, and better.
+    fresh.record(fresh.begin(WEDNESDAY), 'b', 'Name b', reached(12), WEDNESDAY);
+    expect(fresh.restoreCopy(join(place, 'copy.sqlite'))).toBe(4);
+    expect(fresh.top('all', 9).map(({ name, wave }) => [name, wave])).toEqual([['Name b', 12], ['Name a', 9]]);
+    expect(fresh.playerOf(keyOf(5))).toBe('a');
+    fresh.close();
+  });
+
+  it('can be put together again from an export, and everyone gets his line back', async () => {
+    const exported = async ({ base }: { base: string }) => {
+      const response = await fetch(`${base}export`);
+      expect(response.headers.get('content-type')).toContain('ndjson');
+      return (await response.text()).split('\n').filter(Boolean).map((line) => JSON.parse(line) as ExportLine);
+    };
+    const first = await open();
+    expect(await exported(first)).toEqual([]);
+    await first.play(1, reached(9), 'First');
+    await first.play(2, reached(7), 'Second');
+    const lines = await exported(first);
+    expect(lines).toHaveLength(4);
+    expect(lines).toContainEqual({ owner: expect.any(String), span: 'all', name: 'Second', ...reached(7), at: expect.any(Number), proven: reached(7).points, details: DETAILS });
+    // Nothing in it says who that is, and the next one calls him something else.
+    expect(JSON.stringify(lines)).not.toContain(disguise(keyOf(1)));
+    const owners = new Set([...lines, ...(await exported(first))].map(({ owner }) => owner));
+    expect(owners.size).toBe(4);
+
+    // The disk is gone. Two exports later everything is still there, and somebody has never come back.
+    const lost = new Store(':memory:');
+    expect(lost.restoreExport(lines)).toBe(4);
+    const second = await open(lost);
+    expect((await second.board('all', 1)).you).toMatchObject({ name: 'First', wave: 9, details: DETAILS });
+    expect(await second.play(1, reached(5), 'First')).toMatchObject({ all: { place: 1, total: 2 } });
+    const again = new Store(':memory:');
+    again.restoreExport(await exported(second));
+    const third = await open(again);
+    expect((await third.board('all', 2)).you).toMatchObject({ place: 2, name: 'Second', wave: 7 });
+    expect((await third.board('all', 1)).you).toMatchObject({ place: 1, name: 'First', wave: 9 });
+    expect((await third.board()).total).toBe(2);
+  });
+
+  it('is exported whole, however long it is', async () => {
+    const store = new Store(':memory:');
+    for (let i = 0; i < 620; i++) store.record(store.begin(WEDNESDAY), `player ${i}`, `Name ${i}`, reached(1 + (i % 50)), WEDNESDAY);
+    const { base } = await open(store);
+    const lines = (await (await fetch(`${base}export`)).text()).trim().split('\n').map((line) => JSON.parse(line) as ExportLine);
+    expect(new Set(lines.map(({ name, span }) => `${name} ${span}`)).size).toBe(1240);
+  });
+});
+
+describe('the replay', () => {
+  const silence = () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    closing.push(() => {
+      warning.mockRestore();
+      error.mockRestore();
+    });
+  };
+
+  it('is what counts, and says what the run was like', async () => {
+    const { clock, ticket, enter, heard, board } = await open();
+    const run = await ticket();
+    clock.now += HOUR;
+    expect((await heard(1, run, await enter(1, run, reached(5)))).answer).toMatchObject({ state: 'placed', all: { place: 1, total: 1 } });
+    expect((await board()).rows).toEqual([{ place: 1, name: 'Player 1', ...reached(5), at: clock.now, details: DETAILS, you: false }]);
+  });
+
+  it('turns down whatever comes to something else', async () => {
+    silence();
+    const store = new Store(':memory:');
+    const { clock, ticket, enter, heard, board } = await open(store);
+    const told = async (tape: unknown) => {
+      const run = await ticket();
+      clock.now += HOUR;
+      return heard(1, run, await enter(1, run, reached(20), undefined, tape));
+    };
+    const refused = { status: 422, answer: { error: 'result' } };
+    expect(await told(reached(19))).toEqual(refused);
+    expect(await told({ ...reached(20), kills: 601 })).toEqual(refused);
+    expect(await told('nonsense')).toEqual(refused);
+    // The seed of somebody else's run.
+    expect(await told({ ...reached(20), seed: 1234 })).toEqual(refused);
+    // The page says ten minutes, and the tape three hours.
+    expect(await told({ ...reached(20), time: 4000 })).toEqual(refused);
+    // Small on the way, and endless once it is unpacked.
+    expect(await told('0'.repeat(8e6))).toEqual(refused);
+    expect((await board()).total).toBe(0);
+    expect(store.doubts().map(({ doubt }) => doubt)).toEqual(expect.arrayContaining([expect.stringContaining('wave 20, replayed 19'), 'kills 600, replayed 601', 'another seed', 'the tape is too long']));
+    expect(store.doubts()).toHaveLength(6);
+    // They stay for a week.
+    clock.now += 8 * DAY;
+    await enter(2, await ticket(), { ...reached(1), time: 5 });
+    expect(store.doubts()).toEqual([]);
+  });
+
+  it('knows the seed from the ticket', async () => {
+    const { clock, ticket, enter, heard } = await open();
+    const run = await ticket();
+    clock.now += HOUR;
+    expect((await heard(1, run, await enter(1, run, reached(5), undefined, { ...reached(5), seed: Number.parseInt(run.slice(0, 8), 16) }))).status).toBe(200);
+  });
+
+  it('is not needed for a run that changes nothing', async () => {
+    const { clock, play, ticket, enter, board } = await open();
+    await play(1, reached(9));
+    const run = await ticket();
+    clock.now += HOUR;
+    expect((await enter(1, run, reached(8), 'Another Name', 'never looked at')).answer).toMatchObject({ state: 'placed', all: { place: 1, total: 1 } });
+    expect((await board()).rows).toMatchObject([{ name: 'Another Name', wave: 9, details: DETAILS }]);
+  });
+
+  it('goes by the rules the run was played with', async () => {
+    silence();
+    const shelf = new Shelf(join(folder(), 'rules'));
+    const old = shelf.put(rulesOf(2));
+    const { clock, ticket, enter, heard, call } = await open(undefined, { shelf });
+    expect(shelf.own).not.toBe(old);
+    // A page from before the release: twice the points for the same deeds.
+    const before = await ticket(old);
+    const after = await ticket();
+    clock.now += HOUR;
+    const claim = { ...reached(5), points: 2 * reached(5).points };
+    expect((await heard(1, before, await enter(1, before, claim, undefined, reached(5)))).status).toBe(200);
+    expect((await heard(2, after, await enter(2, after, claim, undefined, reached(5)))).status).toBe(422);
+    // One that is too old, or makes its rules up, does not even get a ticket.
+    for (const rules of ['0123456789abcdef', '../../etc/passwd', undefined, 7]) expect(await call('runs', { body: { rules } }), String(rules)).toEqual({ status: 409, answer: { error: 'rules' } });
+  });
+
+  it('goes on after a restart in the middle of it, and happens once', async () => {
+    const [file, place] = [join(folder(), 'board.sqlite'), folder()];
+    const old = await open(new Store(file), { shelf: new Shelf(place) });
+    const run = await old.ticket();
+    old.clock.now += HOUR;
+    // It is written down, and nobody has looked at it yet.
+    const store = new Store(file);
+    store.queue(run, disguise(keyOf(1)), 'Player 1', reached(5), { rules: old.shelf.own ?? '', tape: Buffer.from(taped(reached(5)), 'base64'), longest: 4000 }, old.clock.now);
+    store.close();
+    old.close();
+    const [a, b] = [await open(new Store(file), { shelf: new Shelf(place), now: old.clock.now }), await open(new Store(file), { shelf: new Shelf(place), now: old.clock.now })];
+    expect((await a.heard(1, run, await a.call(`runs/${run}`, { player: 1 }))).answer).toMatchObject({ state: 'placed', all: { place: 1, total: 1 } });
+    expect((await b.heard(1, run, await b.call(`runs/${run}`, { player: 1 }))).answer).toMatchObject({ state: 'placed', all: { place: 1, total: 1 } });
+  });
+
+  it('cannot use up the memory of the server, and a run that ends the worker is given up', async () => {
+    silence();
+    const store = new Store(':memory:');
+    const { clock, ticket, enter, heard, play } = await open(store);
+    const run = await ticket();
+    clock.now += HOUR;
+    expect((await heard(1, run, await enter(1, run, reached(5), undefined, 'greedy'))).status).toBe(422);
+    expect(store.doubts()).toMatchObject([{ doubt: 'it could not be replayed' }]);
+    expect((await play(2, reached(4))).all).toEqual({ place: 1, total: 1 });
+  }, 60_000);
+
+  it('has a queue with an end', async () => {
+    const store = new Store(':memory:');
+    const { clock, ticket, enter, call, close } = await open(store);
+    const runs = [await ticket(), await ticket(), await ticket(), await ticket(), await ticket()];
+    clock.now += HOUR;
+    const answers = [];
+    for (const [i, run] of runs.slice(0, 4).entries()) answers.push((await enter(1, run, reached(5 + i), undefined, 'forever')).status);
+    expect(answers).toEqual([200, 200, 200, 429]);
+    // Everybody else can still hand something in, and the board answers.
+    expect((await enter(2, runs[4], reached(5))).answer).toEqual({ state: 'checking' });
+    expect((await call('healthz')).answer).toMatchObject({ ok: true, waiting: 4 });
+    close();
+  });
+});
+
+describe('the shelf', () => {
+  it('keeps the rules that are in use, and trusts no file that has been changed', () => {
+    const place = folder();
+    const shelf = new Shelf(place);
+    const [old, used, own] = [shelf.put(rulesOf(1)), shelf.put(rulesOf(2)), shelf.put(rulesOf(3))];
+    shelf.own = own;
+    const later = Date.now() + 8 * DAY;
+    expect(shelf.use(used, later - DAY)).toBe(true);
+    for (const name of [old, own]) utimesSync(join(place, `${name}.mjs`), 0, 0);
+    shelf.tidy(later);
+    expect([old, used, own].map((name) => existsSync(join(place, `${name}.mjs`)))).toEqual([false, true, true]);
+    writeFileSync(join(place, `${used}.mjs`), 'export const replay = () => ({ wave: 500 })');
+    expect([shelf.find(used), shelf.use(used, later)]).toEqual([null, false]);
+    // The next release puts them right.
+    expect(shelf.put(rulesOf(2))).toBe(used);
+    expect(shelf.find(used)).not.toBeNull();
+  });
+});
+
+describe('a player', () => {
+  it('can change his name at any time', async () => {
+    const { play, call, board } = await open();
+    await play(1, reached(9), 'Before');
+    expect(await call('name', { player: 1, body: { name: ' After ' } })).toEqual({ status: 200, answer: { name: 'After' } });
+    expect((await call('name', { player: 1, body: { name: '<b>' } })).answer).toEqual({ error: 'name' });
+    expect((await call('name', { body: { name: 'Nobody' } })).status).toBe(400);
+    for (const span of ['all', 'week']) expect((await board(span)).rows).toMatchObject([{ name: 'After' }]);
+  });
+
+  it('can play for the same line on another device', async () => {
+    const { clock, play, call, board, ticket, enter, heard } = await open();
+    await play(1, reached(9), 'Lãng Khách');
+    await play(2, reached(12), 'Phone');
+    await play(3, reached(5), 'Third');
+    expect((await call('passes', { player: 8, method: 'POST' })).status).toBe(400);
+    const { code, lasts } = (await call('passes', { player: 1, method: 'POST' })).answer as Pass;
+    expect([lasts, tidyCode(` ${code.slice(0, 4).toLowerCase()}-${code.slice(4)} `)]).toEqual([600, code]);
+    // A run that is under way on the second device goes with it.
+    const run = await ticket();
+    clock.now += 590_000;
+    const first = await enter(2, run, reached(13));
+    const link = (player: number, given: string) => call('links', { player, body: { code: given } });
+    expect((await link(2, 'AAAA-AAAA')).answer).toEqual({ error: 'code' });
+    expect(await link(2, code)).toEqual({ status: 200, answer: { name: 'Lãng Khách' } });
+    // It works once.
+    expect((await link(3, code)).status).toBe(422);
+    expect((await heard(2, run, first)).answer).toMatchObject({ all: { place: 1, total: 2 } });
+    const { rows } = await board('all', 1);
+    expect(rows).toMatchObject([{ name: 'Lãng Khách', wave: 13, you: true }, { name: 'Third', you: false }]);
+    expect((await board('all', 2)).you).toMatchObject({ place: 1, wave: 13 });
+    // And from either of them a third one can join.
+    const next = ((await call('passes', { player: 2, method: 'POST' })).answer as Pass).code;
+    expect((await link(3, next)).status).toBe(200);
+    expect(await play(3, reached(20))).toMatchObject({ all: { place: 1, total: 1 } });
+    expect((await board('all', 1)).you).toMatchObject({ wave: 20 });
+    // A code is good for ten minutes.
+    const late = ((await call('passes', { player: 1, method: 'POST' })).answer as Pass).code;
+    clock.now += 10 * 60_000 + 1;
+    expect((await link(5, late)).status).toBe(422);
+  });
+
+  it('can leave, and nothing of him stays', async () => {
+    const store = new Store(':memory:');
+    const { play, call, board } = await open(store);
+    await play(1, reached(9), 'Leaving');
+    await play(2, reached(7), 'Staying');
+    const { code } = (await call('passes', { player: 1, method: 'POST' })).answer as Pass;
+    await call('links', { player: 4, body: { code } });
+    // From the second device as well as from the first.
+    expect((await call('player', { player: 4, method: 'DELETE' })).status).toBe(200);
+    for (const span of ['all', 'week']) expect(await board(span, 1)).toMatchObject({ total: 1, rows: [{ name: 'Staying' }], you: null });
+    expect(store.playerOf(keyOf(4))).toBe(disguise(keyOf(4)));
+    expect((await call('player', { method: 'DELETE' })).status).toBe(400);
+  });
+
+  it('cannot try one code after the other', async () => {
+    const { call } = await open();
+    const statuses = [];
+    for (let i = 0; i < 11; i++) statuses.push((await call('links', { player: 1, body: { code: 'ABCDEFGH' } })).status);
+    expect(statuses).toEqual([...Array<number>(10).fill(422), 429]);
   });
 });

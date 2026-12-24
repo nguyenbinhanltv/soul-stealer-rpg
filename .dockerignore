@@ -8,5 +8,6 @@
 !public
 !src
 !server
+!scripts/rules.ts
 !deploy/nginx
 **/.DS_Store

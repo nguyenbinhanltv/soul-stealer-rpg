@@ -42,5 +42,18 @@ export function rankAt(index: number): { name: string; meaning: string } {
   return { name: beyond > 0 ? `${name} ${roman(beyond + 1)}` : name, meaning };
 }
 
+const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+/** The weeks of the leaderboard turn over at midnight in Greenwich. */
+const DAY_THERE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/** 21 December 2026, where the player is. */
+export const day = (at: number): string => DAY.format(at);
+
+/** 21 – 27 December 2026, from the Monday it begins on. */
+export function week(monday: string): string {
+  const from = Date.parse(monday);
+  return DAY_THERE.formatRange(from, from + 6 * 86_400_000);
+}
+
 /** ×1.84 */
 export const times = (factor: number): string => `×${factor.toFixed(factor < 10 ? 2 : 1)}`;

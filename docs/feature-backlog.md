@@ -4,6 +4,16 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: the whole leaderboard
+
+- The board plays every run again before it counts. The page writes down what was pressed, the board deals the seed, and the server plays it all once more by the very rules the run was played with. A made-up score or somebody else's run no longer gets in.
+  - For this, `src/game` has maths of its own (`exact.ts`), because browsers differ in the last digit.
+  - A run that began before a release counts after it: the server keeps the rules of the last versions.
+- To be seen: as many places as there are, 50 at a time, and the way to one's own; every week of the last year; a line opens and shows the day, the season, the bosses, the blades and the blessings; and after a fall, who stands next ahead.
+- *Your line*: another name at any time, a code of eight letters that lets a phone and a computer share one line, and the way off the board.
+- Nothing is lost when the board is away for a moment: the page tries for a minute, and otherwise on the next visit. The board is copied every day on its volume, and every night to GitHub.
+- Design, measurements, and what was left out: [leaderboard-plan.md](leaderboard-plan.md). Tests in `tests/exact.test.ts`, `tests/tape.test.ts`, `tests/board.test.ts` and `tests/ladder.test.ts`, pictures from `pnpm verify:web --part ladder`.
+
 ### 2026-12-25: Xuất Thế, a lord comes into the world
 
 - When a boss rises, the camera leaves the ronin for two seconds and stands low before whoever comes, with the shore and the sky behind. Bars close in, the panels step back, and a broad brush writes the name on a stroke of ink that runs dry.

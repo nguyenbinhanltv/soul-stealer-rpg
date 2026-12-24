@@ -6,6 +6,7 @@
 import { DUEL, GATE, isBoss, TICK } from './config';
 import { raise } from './enemies';
 import { isAlive } from './enemies/common';
+import { Math } from './exact';
 import type { EnemyKind } from './types';
 import { sweep } from './waves';
 import { emit, findEnemy, type World } from './world';

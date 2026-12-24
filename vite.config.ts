@@ -1,7 +1,11 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Connect, type Plugin } from 'vite';
+import { bundleRules } from './scripts/rules.ts';
 import { createApi } from './server/api.ts';
+import { Judge } from './server/judge.ts';
+import { Shelf } from './server/shelf.ts';
 
 /** The headers nginx sends in production, so `vite preview` and the browser check run under the same policy. */
 const securityHeaders = Object.fromEntries(
@@ -10,16 +14,50 @@ const securityHeaders = Object.fromEntries(
   ),
 );
 
-/** Gives `vite` and `vite preview` a leaderboard of their own, kept in .data/ unless BOARD_FILE names another place. */
+const RULES = 'virtual:rules';
+
+/**
+ * Two things about the leaderboard. The page has to know the name of its rules, and the board server needs the rules
+ * themselves: `vite build` writes them to rules.js beside the page.
+ *
+ * And it gives `vite` and `vite preview` a leaderboard of their own, kept in .data/ unless BOARD_FILE names another place.
+ */
 function board(): Plugin {
-  const mount = async ({ middlewares }: { middlewares: Connect.Server }) => {
-    if (process.env.VITEST) return;
+  const { VITEST, BOARD_FILE = '.data/board.sqlite' } = process.env;
+  let shelf: Shelf | null = null;
+
+  const mount = async ({ middlewares }: { middlewares: Connect.Server }, rules?: string) => {
+    if (VITEST) return;
+    const own = new Shelf(BOARD_FILE === ':memory:' ? undefined : join(dirname(BOARD_FILE), 'rules'));
+    if (rules) own.own = own.put(rules);
+    shelf = own;
     // node:sqlite came with Node 22.13. Without it the game plays on and says that the board is closed.
-    const store = await import('./server/store.ts').then(({ Store }) => new Store(process.env.BOARD_FILE ?? '.data/board.sqlite')).catch(() => null);
-    const answer = createApi(store);
+    const store = await import('./server/store.ts').then(({ Store }) => new Store(BOARD_FILE)).catch(() => null);
+    const answer = createApi(store && { store, judge: new Judge(store, own) });
     middlewares.use((request, response, next) => (request.url?.startsWith('/api/') ? void answer(request, response) : next()));
   };
-  return { name: 'board', configureServer: mount, configurePreviewServer: mount };
+  return {
+    name: 'board',
+    resolveId: (id) => (id === RULES ? `\0${RULES}` : null),
+    async load(id) {
+      if (id !== `\0${RULES}`) return null;
+      const { name, code, sources } = await bundleRules();
+      if (this.environment.mode === 'build') this.emitFile({ type: 'asset', fileName: 'rules.js', source: code });
+      else if (shelf) {
+        // While the game is being worked on, every change to its rules is a new version of them.
+        for (const source of sources) this.addWatchFile(source);
+        shelf.own = shelf.put(code);
+      }
+      return `export const RULES = ${JSON.stringify(name)};`;
+    },
+    configureServer: (server) => mount(server),
+    async configurePreviewServer(server) {
+      const { root, build } = server.config;
+      const file = resolve(root, build.outDir, 'rules.js');
+      if (!existsSync(file)) console.warn('rules.js is missing from the build, so the leaderboard gives out no tickets');
+      await mount(server, existsSync(file) ? readFileSync(file, 'utf8') : undefined);
+    },
+  };
 }
 
 export default defineConfig({

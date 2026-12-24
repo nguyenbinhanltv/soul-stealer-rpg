@@ -1,22 +1,37 @@
 /**
- * The player's side of the leaderboard. It asks for a ticket when a run begins, hands the result in when it
+ * The player's side of the leaderboard. It keeps a ticket ready for the next run, hands the result in when the run
  * ends, and fetches the boards. The game never waits for any of it: without a server it only says so.
  */
-import { isKey, PLAYER_HEADER, tidyName, type Board, type Refusal, type RunResult, type ScoreRequest, type Span, type Standing, type Ticket } from '../../server/protocol';
+import { RULES } from 'virtual:rules';
+import { isKey, PAGE, PLAYER_HEADER, seedOf, tidyCode, tidyName, type Board, type BoardRow, type Fate, type Named, type Pass, type Refusal, type RunResult, type ScoreRequest, type Span, type Standing, type Ticket } from '../../server/protocol';
 import type { HudStore } from '../ui/store';
 
 const PLAYER_KEY = 'hon-kiem.player';
 const NAME_KEY = 'hon-kiem.name';
+/** A run that is over and has not been counted yet, in case the page is closed before it is. */
+const UNSENT_KEY = 'hon-kiem.unsent';
 const PATIENCE = 8000;
-/** A ticket is asked for twice, but soon: it has to be about as old as the run. */
-const SECOND_TRY = 2000;
+const HOUR = 3600_000;
+/** The board honours a ticket for a day, and the run it is for has to fit into that as well. */
+const TICKET_USABLE = 18 * HOUR;
+const TICKET_FRESH = 6 * HOUR;
+const LOOK_AGAIN = HOUR / 4;
+/** Pauses between tries, in milliseconds. A release takes the board away for some seconds. */
+const TRIES = [1000, 2000, 4000, 8000, 16_000, 30_000];
+/** How long to wait before asking again what the judge says. */
+const ASK_FIRST = 400;
+const ASK_LAST = 3000;
 
 /** How the run that has just ended stands. */
 export type Entry =
-  /** There is nothing to hand in: no run, or no ticket for it. */
+  /** There is nothing to hand in. */
   | { state: 'none' }
+  /** The board was out of reach when the run began, so it has no ticket. */
+  | { state: 'apart' }
   | { state: 'unsigned' }
   | { state: 'sending' }
+  /** The board is playing the run again. */
+  | { state: 'checking' }
   | { state: 'placed'; standing: Standing }
   /** `again`: it may work if tried once more. */
   | { state: 'refused'; reason: Refusal; again: boolean };
@@ -24,15 +39,27 @@ export type Entry =
 export interface BoardView {
   span: Span;
   state: 'loading' | 'ready' | 'failed';
-  /** What was shown last stays until something newer has come. */
+  /** One stretch of places without a gap, which grows at either end. What was shown last stays until something newer has come. */
   board: Board | null;
+  /** Changes whenever another stretch is opened rather than this one made longer. */
+  opened: number;
 }
+
+/** What the player is doing about his own line. */
+export type Own =
+  | { state: 'idle' }
+  | { state: 'busy' }
+  /** For another device. `until` in milliseconds. */
+  | { state: 'code'; code: string; until: number }
+  | { state: 'done'; what: 'renamed' | 'linked' | 'left' }
+  | { state: 'failed'; reason: Refusal };
 
 class Refused extends Error {
   constructor(readonly reason: Refusal) {
     super(reason);
   }
 }
+const reasonOf = (error: unknown): Refusal => (error instanceof Refused ? error.reason : 'down');
 
 function read(key: string): string | null {
   try {
@@ -42,9 +69,11 @@ function read(key: string): string | null {
   }
 }
 
-function write(key: string, value: string): void {
+/** Null takes it away. */
+function write(key: string, value: string | null): void {
   try {
-    localStorage.setItem(key, value);
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
   } catch {
     // It then lasts for this visit only.
   }
@@ -64,28 +93,62 @@ function ownKey(): string {
 
 export const savedName = (): string => tidyName(read(NAME_KEY)) ?? '';
 
+/** Deflated, in base64. */
+async function pack(tape: Uint8Array<ArrayBuffer>): Promise<string> {
+  const packed = new Blob([tape]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  const bytes = new Uint8Array(await new Response(packed).arrayBuffer());
+  let text = '';
+  // All of them at once would be more arguments than a function takes.
+  for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(text);
+}
+
+/** What is handed in, but for the name. */
+type Evidence = Omit<ScoreRequest, 'name'>;
+
+/** The run that a page before this one could not hand in any more. */
+function readUnsent(): Evidence | null {
+  try {
+    const { at, evidence } = JSON.parse(read(UNSENT_KEY) ?? '{}') as { at?: number; evidence?: Evidence };
+    if (evidence && at && Date.now() - at < 24 * HOUR) return evidence;
+  } catch {
+    // Whatever it is, it is no run.
+  }
+  write(UNSENT_KEY, null);
+  return null;
+}
+
 /** A run and what became of it. */
 interface Attempt {
-  ticket: Promise<string | null>;
+  /** Null if the board was out of reach when it began. */
+  ticket: string | null;
   result: RunResult | null;
+  evidence: Promise<Evidence> | null;
 }
 
 export class Ladder {
   private readonly key = ownKey();
   private readonly abort = new AbortController();
+  /** For the next run. */
+  private ticket: { run: string; at: number } | null = null;
+  private preparing = false;
   private attempt: Attempt | null = null;
   /** Counts what was asked for, so that an answer that comes too late is dropped. */
   private asked = 0;
+  private readonly timer: ReturnType<typeof setInterval>;
 
   constructor(private readonly hud: HudStore) {
     hud.set({ playerName: savedName() });
+    void this.prepare();
+    this.timer = setInterval(() => void this.prepare(), LOOK_AGAIN);
+    void this.catchUp();
   }
 
-  private async ask<T>(path: string, body?: object): Promise<T> {
+  private async ask<T>(path: string, body?: object, method = body ? 'POST' : 'GET'): Promise<T> {
     let response: Response;
     try {
       response = await fetch(`/api/${path}`, {
-        method: body ? 'POST' : 'GET',
+        method,
         headers: { [PLAYER_HEADER]: this.key, ...(body && { 'Content-Type': 'application/json' }) },
         body: body && JSON.stringify(body),
         cache: 'no-store',
@@ -99,36 +162,85 @@ export class Ladder {
     return answer;
   }
 
-  /** A run begins. */
-  begin(): void {
-    const ask = () => this.ask<Ticket>('runs', {}).then(({ run }) => run, () => null);
-    const ticket = ask().then((run) => run ?? new Promise<void>((done) => setTimeout(done, SECOND_TRY)).then(ask));
-    this.attempt = { ticket, result: null };
-    this.hud.set({ entry: { state: 'none' } });
+  /** The same, with patience for a board that is away for a moment. */
+  private async insist<T>(path: string, body?: object): Promise<T> {
+    for (const pause of TRIES) {
+      try {
+        return await this.ask<T>(path, body);
+      } catch (error) {
+        if (reasonOf(error) !== 'down' || this.abort.signal.aborted) throw error;
+      }
+      await this.rest(pause);
+    }
+    return this.ask<T>(path, body);
   }
 
-  /** It is over. Whoever has signed before need not do so again. */
-  finish(result: RunResult): void {
-    const { attempt } = this;
-    if (!attempt || attempt.result) return;
-    attempt.result = result;
-    const { playerName } = this.hud.get();
-    if (playerName) void this.sign(playerName);
-    else {
-      // Nobody is asked for a name that would lead nowhere.
-      void attempt.ticket.then((run) => {
-        if (this.attempt === attempt) this.hud.set({ entry: run ? { state: 'unsigned' } : { state: 'refused', reason: 'down', again: false } });
-      });
+  /** Ends early when the page goes away. */
+  private rest(ms: number): Promise<void> {
+    return new Promise((done) => {
+      const timer = setTimeout(done, ms);
+      this.abort.signal.addEventListener('abort', () => (clearTimeout(timer), done()), { once: true });
+    });
+  }
+
+  // --- Runs --------------------------------------------------------------------
+
+  /** Sees to a ticket for the next run. It has to be there before the run begins, because it brings the seed. */
+  private async prepare(): Promise<void> {
+    if (this.preparing || (this.ticket && Date.now() - this.ticket.at < TICKET_FRESH)) return;
+    this.preparing = true;
+    try {
+      const { run } = await this.insist<Ticket>('runs', { rules: RULES });
+      this.ticket = { run, at: Date.now() };
+      this.hud.set({ outdated: false });
+    } catch (error) {
+      // Otherwise the next look at the clock is soon enough.
+      if (reasonOf(error) === 'rules') this.hud.set({ outdated: true });
+    } finally {
+      this.preparing = false;
     }
   }
 
-  /** Hands the last run in under this name, or changes the name if that has been done. */
+  /** A run begins. Returns its seed. Without a ticket any will do, because the board will never hear of it. */
+  begin(): number {
+    const ticket = this.ticket && Date.now() - this.ticket.at < TICKET_USABLE ? this.ticket.run : null;
+    this.ticket = null;
+    this.attempt = { ticket, result: null, evidence: null };
+    this.hud.set({ entry: { state: 'none' } });
+    void this.prepare();
+    return ticket ? seedOf(ticket) : crypto.getRandomValues(new Uint32Array(1))[0];
+  }
+
+  /** It is over. Whoever has signed before need not do so again. */
+  finish(result: RunResult, tape: Uint8Array<ArrayBuffer> | null): void {
+    const { attempt } = this;
+    if (!attempt || attempt.result) return;
+    attempt.result = result;
+    const { ticket } = attempt;
+    // Nobody is asked for a name that would lead nowhere.
+    if (!ticket || !tape) {
+      const reason = tape ? 'rules' : 'result';
+      this.hud.set({ entry: tape && !this.hud.get().outdated ? { state: 'apart' } : { state: 'refused', reason, again: false } });
+      return;
+    }
+    const { wave, points, kills, time } = result;
+    attempt.evidence = pack(tape).then((packed) => {
+      const evidence = { run: ticket, wave, points, kills, time, tape: packed };
+      write(UNSENT_KEY, JSON.stringify({ at: Date.now(), evidence }));
+      return evidence;
+    });
+    const { playerName } = this.hud.get();
+    if (playerName) void this.sign(playerName);
+    else this.hud.set({ entry: { state: 'unsigned' } });
+  }
+
+  /** Hands the last run in under this name. */
   async sign(raw: string): Promise<void> {
     const { attempt } = this;
-    const name = tidyName(raw);
-    if (!attempt?.result) return;
+    if (!attempt?.evidence) return;
     /** Another run may have begun meanwhile. */
     const tell = (entry: Entry) => this.attempt === attempt && this.hud.set({ entry });
+    const name = tidyName(raw);
     if (!name) {
       tell({ state: 'refused', reason: 'name', again: true });
       return;
@@ -136,31 +248,130 @@ export class Ladder {
     this.hud.set({ playerName: name });
     tell({ state: 'sending' });
     try {
-      const run = await attempt.ticket;
-      if (!run) throw new Refused('down');
-      const { wave, points, kills, time } = attempt.result;
-      const request: ScoreRequest = { run, name, wave, points, kills, time };
-      const standing = await this.ask<Standing>('scores', request);
-      write(NAME_KEY, name);
-      tell({ state: 'placed', standing });
+      tell({ state: 'placed', standing: await this.handIn(await attempt.evidence, name, () => tell({ state: 'checking' })) });
     } catch (error) {
-      const reason = error instanceof Refused ? error.reason : 'down';
-      // Without a ticket no second try will help.
-      const again = (reason === 'down' || reason === 'busy' || reason === 'name') && (await attempt.ticket) !== null;
-      tell({ state: 'refused', reason, again });
+      const reason = reasonOf(error);
+      tell({ state: 'refused', reason, again: reason === 'down' || reason === 'busy' || reason === 'name' });
     }
   }
 
-  async load(span: Span): Promise<void> {
+  /** From the first request to the place on the board, however long the judge takes. */
+  private async handIn(evidence: Evidence, name: string, onCheck?: () => void): Promise<Standing> {
+    const { run } = evidence;
+    const forget = () => readUnsent()?.run === run && write(UNSENT_KEY, null);
+    try {
+      let fate = await this.insist<Fate>('scores', { ...evidence, name } satisfies ScoreRequest);
+      write(NAME_KEY, name);
+      for (let pause = ASK_FIRST; fate.state === 'checking'; pause = Math.min(ASK_LAST, pause * 1.5)) {
+        onCheck?.();
+        await this.rest(pause);
+        fate = await this.insist<Fate>(`runs/${run}`);
+      }
+      forget();
+      return fate;
+    } catch (error) {
+      // Later it would only be turned down again.
+      if (['result', 'ticket', 'request'].includes(reasonOf(error))) forget();
+      throw error;
+    }
+  }
+
+  /** Hands in what the last page could not. Whoever never gave a name does not want to be on the board. */
+  private async catchUp(): Promise<void> {
+    const name = savedName();
+    const evidence = readUnsent();
+    if (name && evidence) await this.handIn(evidence, name).catch(() => undefined);
+  }
+
+  // --- Boards ---------------------------------------------------------------------
+
+  /** Opens a board at a place, or around the player. */
+  async load(span: Span, from: number | 'me' = 1): Promise<void> {
+    const { board: shown, opened } = this.hud.get().ladder;
+    await this.fetchBoard(span, from, shown?.span === span ? shown : null, opened + 1, (board) => board);
+  }
+
+  /** Makes the stretch that is open longer, at its beginning or at its end. */
+  async extend(where: 'before' | 'after'): Promise<void> {
+    const { board: shown, opened, span, state } = this.hud.get().ladder;
+    if (!shown || shown.rows.length === 0 || state === 'loading') return;
+    const { rows } = shown;
+    const [first, last] = [rows[0].place, rows[rows.length - 1].place];
+    await this.fetchBoard(span, where === 'before' ? Math.max(1, first - PAGE) : last + 1, shown, opened, (board) => {
+      const joined: BoardRow[] = where === 'before' ? [...board.rows.filter(({ place }) => place < first), ...rows] : [...rows, ...board.rows];
+      return { ...board, rows: joined };
+    });
+  }
+
+  private async fetchBoard(span: Span, from: number | 'me', meanwhile: Board | null, opened: number, join: (board: Board) => Board): Promise<void> {
     const asked = ++this.asked;
-    const shown = this.hud.get().ladder.board;
-    this.hud.set({ ladder: { span, state: 'loading', board: shown?.span === span ? shown : null } });
-    const board = await this.ask<Board>(`scores?span=${span}`).catch(() => null);
+    this.hud.set({ ladder: { span, state: 'loading', board: meanwhile, opened: this.hud.get().ladder.opened } });
+    const board = await this.ask<Board>(`scores?span=${span}&from=${from}`).catch(() => null);
     if (asked !== this.asked || this.abort.signal.aborted) return;
-    this.hud.set({ ladder: { span, state: board ? 'ready' : 'failed', board } });
+    this.hud.set({ ladder: { span, state: board ? 'ready' : 'failed', board: board ? join(board) : meanwhile, opened } });
+  }
+
+  // --- His own line -------------------------------------------------------------------
+
+  private async change(work: () => Promise<Own>): Promise<void> {
+    if (this.hud.get().own.state === 'busy') return;
+    this.hud.set({ own: { state: 'busy' } });
+    const own = await work().catch((error: unknown): Own => ({ state: 'failed', reason: reasonOf(error) }));
+    if (!this.abort.signal.aborted) this.hud.set({ own });
+  }
+
+  /** The board that is open shows what has changed. */
+  private show(name: string): void {
+    write(NAME_KEY, name || null);
+    this.hud.set({ playerName: name });
+    void this.load(this.hud.get().ladder.span, name ? 'me' : 1);
+  }
+
+  rename(raw: string): Promise<void> {
+    return this.change(async () => {
+      const name = tidyName(raw);
+      if (!name) throw new Refused('name');
+      await this.ask<Named>('name', { name });
+      this.show(name);
+      return { state: 'done', what: 'renamed' };
+    });
+  }
+
+  makeCode(): Promise<void> {
+    return this.change(async () => {
+      const { code, lasts } = await this.ask<Pass>('passes', {});
+      return { state: 'code', code, until: Date.now() + lasts * 1000 };
+    });
+  }
+
+  useCode(raw: string): Promise<void> {
+    return this.change(async () => {
+      const code = tidyCode(raw);
+      if (!code) throw new Refused('code');
+      const { name } = await this.ask<Named>('links', { code });
+      this.show(name);
+      return { state: 'done', what: 'linked' };
+    });
+  }
+
+  leave(): Promise<void> {
+    return this.change(async () => {
+      await this.ask<object>('player', undefined, 'DELETE');
+      write(UNSENT_KEY, null);
+      this.attempt = null;
+      this.hud.set({ entry: { state: 'none' } });
+      this.show('');
+      return { state: 'done', what: 'left' };
+    });
+  }
+
+  /** He has turned to something else. */
+  putAway(): void {
+    if (this.hud.get().own.state !== 'busy') this.hud.set({ own: { state: 'idle' } });
   }
 
   dispose(): void {
+    clearInterval(this.timer);
     this.abort.abort();
   }
 }

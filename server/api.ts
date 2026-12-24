@@ -1,12 +1,15 @@
 /** Answers /api/*. The production server and the Vite servers share it. */
+import { once } from 'node:events';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { isPossible, Turnstile } from './limits.ts';
-import { isKey, PLAYER_HEADER, tidyName, type Refusal, type RunResult, type Span } from './protocol.ts';
-import { disguise, type Store } from './store.ts';
+import type { Judge } from './judge.ts';
+import { isPossible, LENIENCE, Turnstile } from './limits.ts';
+import { isKey, isSpan, LONGEST_REQUEST, PLAYER_HEADER, tidyCode, tidyName, type Fate, type Refusal, type RunResult } from './protocol.ts';
+import type { Store } from './store.ts';
 
-const ROWS = 50;
+/** Everything but a tape. */
 const LONGEST_BODY = 2048;
-const STATUS: Record<Refusal, number> = { request: 400, name: 422, ticket: 409, result: 422, busy: 429, down: 503 };
+const FARTHEST = 1_000_000;
+const STATUS: Record<Refusal, number> = { request: 400, name: 422, ticket: 409, result: 422, rules: 409, code: 422, busy: 429, down: 503 };
 
 class Refused extends Error {
   readonly reason: Refusal;
@@ -18,14 +21,14 @@ class Refused extends Error {
   }
 }
 
-async function readJson(request: IncomingMessage): Promise<Record<string, unknown>> {
+async function readJson(request: IncomingMessage, longest = LONGEST_BODY): Promise<Record<string, unknown>> {
   // A page of another site cannot send this type without asking first, and it would be told no.
   if (!request.headers['content-type']?.startsWith('application/json')) throw new Refused('request', 415);
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of request as AsyncIterable<Buffer>) {
     size += chunk.length;
-    if (size > LONGEST_BODY) throw new Refused('request', 413);
+    if (size > longest) throw new Refused('request', 413);
     chunks.push(chunk);
   }
   try {
@@ -45,63 +48,173 @@ function addressOf({ headers, socket }: IncomingMessage): string {
   return address.includes(':') && !address.includes('.') ? address.split(':').slice(0, 4).join(':') : address;
 }
 
-function playerOf(request: IncomingMessage): string | null {
+const keyOf = (request: IncomingMessage): string | null => {
   const key = request.headers[PLAYER_HEADER];
-  return isKey(key) ? disguise(key) : null;
+  return isKey(key) ? key : null;
+};
+
+/** A place on the board, or `me`. */
+function startOf(raw: string | null): number | 'me' {
+  if (raw === null) return 1;
+  if (raw === 'me') return raw;
+  const place = Number(raw);
+  if (!Number.isInteger(place) || place < 1 || place > FARTHEST) throw new Refused('request');
+  return place;
+}
+
+function tapeOf(raw: unknown): Buffer {
+  if (typeof raw !== 'string' || raw === '' || !/^[\w+/]+={0,2}$/.test(raw)) throw new Refused('request');
+  return Buffer.from(raw, 'base64');
+}
+
+export interface Desk {
+  store: Store;
+  judge: Judge;
 }
 
 /** Without a store every request is turned down, but turned down politely. */
-export function createApi(store: Store | null, clock: () => number = Date.now) {
-  const gates = { runs: new Turnstile(120, 10), scores: new Turnstile(60, 10), reads: new Turnstile(300, 5) };
+export function createApi(desk: Desk | null, clock: () => number = Date.now) {
+  const gates = { runs: new Turnstile(120, 10), scores: new Turnstile(30, 10), reads: new Turnstile(300, 5), own: new Turnstile(30, 10), codes: new Turnstile(10, 10), export: new Turnstile(6, 60) };
   const admit = (gate: Turnstile, request: IncomingMessage) => {
     if (!gate.pass(addressOf(request), clock())) throw new Refused('busy');
   };
 
+  /** Takes a run in. One that would change the board waits for the judge, any other has its answer at once. */
+  async function handIn({ store, judge }: Desk, request: IncomingMessage): Promise<Fate> {
+    const { run, name: given, wave, points, kills, time, tape } = await readJson(request, LONGEST_REQUEST);
+    const key = keyOf(request);
+    if (!key || !isKey(run)) throw new Refused('request');
+    const name = tidyName(given);
+    if (!name) throw new Refused('name');
+    const now = clock();
+    const player = store.playerOf(key);
+    const claim = store.claim(run, player, now);
+    if (claim.state === 'unknown') throw new Refused('ticket');
+    if (claim.state === 'counted') {
+      // His browser may not have heard the first answer.
+      store.rename(player, name);
+      return fateOf({ store, judge }, run, player);
+    }
+    const result = { wave, points, kills, time } as RunResult;
+    const elapsed = (now - claim.started) / 1000;
+    if (!isPossible(result, elapsed)) throw new Refused('result');
+    // Tickets from before the replays carry no rules, and their runs no tape. The last of them ends a day after that release.
+    if (claim.rules === null || !store.improves(player, result, now)) return store.record(run, player, name, result, now);
+    const evidence = { rules: claim.rules, tape: tapeOf(tape), longest: Math.ceil(elapsed + LENIENCE) };
+    if (store.crowded(player)) throw new Refused('busy');
+    store.queue(run, player, name, result, evidence, now);
+    judge.wake();
+    return { state: 'checking' };
+  }
+
+  function fateOf({ store, judge }: Desk, run: string, player: string): Fate {
+    const fate = store.fate(run, player, clock());
+    if (fate === 'result') throw new Refused('result');
+    // It may have been left behind by a server that has gone since.
+    if (fate.state === 'checking') judge.wake();
+    return fate;
+  }
+
   async function answer(request: IncomingMessage): Promise<unknown> {
     const { pathname, searchParams } = new URL(request.url ?? '/', 'http://board');
-    if (!store) throw new Refused('down');
+    if (!desk) throw new Refused('down');
+    const { store, judge } = desk;
+    const { shelf } = judge;
+    const own = (gate: Turnstile): string => {
+      admit(gate, request);
+      const key = keyOf(request);
+      if (!key) throw new Refused('request');
+      return key;
+    };
+
+    const ticket = request.method === 'GET' && /^\/api\/runs\/([^/]+)$/.exec(pathname)?.[1];
+    if (ticket) {
+      const player = store.playerOf(own(gates.reads));
+      if (!isKey(ticket) || store.claim(ticket, player, clock()).state !== 'counted') throw new Refused('ticket');
+      return fateOf(desk, ticket, player);
+    }
+
     switch (`${request.method} ${pathname}`) {
       case 'GET /api/healthz':
         store.top('all', 1);
-        return { ok: true };
+        return { ok: true, rules: shelf.own, waiting: store.waiting() };
 
-      case 'POST /api/runs':
+      case 'POST /api/runs': {
         admit(gates.runs, request);
-        return { run: store.begin(clock()) };
-
-      case 'POST /api/scores': {
-        admit(gates.scores, request);
-        const { run, name: given, wave, points, kills, time } = await readJson(request);
-        const player = playerOf(request);
-        if (!player || !isKey(run)) throw new Refused('request');
-        const name = tidyName(given);
-        if (!name) throw new Refused('name');
-        const now = clock();
-        const claim = store.claim(run, player, now);
-        if (claim.state === 'unknown') throw new Refused('ticket');
-        const result = { wave, points, kills, time } as RunResult;
-        if (!isPossible(result, (now - claim.started) / 1000)) throw new Refused('result');
-        return store.record(run, player, name, result, now);
+        const { rules } = await readJson(request);
+        // This is the server's own fault, not that of an old page.
+        if (!shelf.own) throw new Refused('down');
+        if (typeof rules !== 'string' || !shelf.use(rules, clock())) throw new Refused('rules');
+        return { run: store.begin(clock(), rules) };
       }
+
+      case 'POST /api/scores':
+        admit(gates.scores, request);
+        return handIn(desk, request);
 
       case 'GET /api/scores': {
         admit(gates.reads, request);
-        const span: Span = searchParams.get('span') === 'week' ? 'week' : 'all';
-        return store.board(span, playerOf(request), ROWS, clock());
+        const span = searchParams.get('span') ?? 'all';
+        if (!isSpan(span)) throw new Refused('request');
+        const key = keyOf(request);
+        return store.board(span, key && store.playerOf(key), clock(), startOf(searchParams.get('from')));
       }
+
+      case 'POST /api/name': {
+        const player = store.playerOf(own(gates.own));
+        const name = tidyName((await readJson(request)).name);
+        if (!name) throw new Refused('name');
+        store.rename(player, name);
+        return { name };
+      }
+
+      case 'POST /api/passes': {
+        const pass = store.pass(store.playerOf(own(gates.own)), clock());
+        if (!pass) throw new Refused('request');
+        return pass;
+      }
+
+      case 'POST /api/links': {
+        const key = own(gates.codes);
+        const code = tidyCode((await readJson(request)).code);
+        const name = code && store.link(key, code, clock());
+        if (!name) throw new Refused('code');
+        return { name };
+      }
+
+      case 'DELETE /api/player':
+        store.remove(store.playerOf(own(gates.own)));
+        return {};
 
       default:
         throw new Refused('request', 404);
     }
   }
 
+  /** The one answer that may be long: it is written as fast as it is read. */
+  async function exportTo(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    if (!desk) throw new Refused('down');
+    admit(gates.export, request);
+    for (const lines of desk.store.export()) {
+      if (!response.headersSent) response.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8' });
+      const heard = response.write(lines.map((line) => `${JSON.stringify(line)}\n`).join(''));
+      if (!heard) await Promise.race([once(response, 'drain'), once(response, 'close')]);
+      if (response.destroyed) return;
+    }
+    if (!response.headersSent) response.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8' });
+    response.end();
+  }
+
   return async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
     let status = 200;
     let body: unknown;
     try {
+      if (request.method === 'GET' && request.url?.split('?')[0] === '/api/export') return await exportTo(request, response);
       body = await answer(request);
     } catch (error) {
       if (!(error instanceof Refused)) console.error(error);
+      // Half an export has to look like one.
+      if (response.headersSent) return void response.destroy();
       const { reason, status: code } = error instanceof Refused ? error : new Refused('down');
       status = code;
       body = { error: reason };

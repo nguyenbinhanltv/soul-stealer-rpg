@@ -5,8 +5,11 @@
  *   node server/admin.ts rename <place> <name>
  *   node server/admin.ts remove <place>
  *   node server/admin.ts backup <file>
+ *   node server/admin.ts restore <file | ->   adds a backup, or an export (GET /api/export, also from standard input)
+ *   node server/admin.ts doubts               runs of the last week that the replay did not bear out
  */
-import { tidyName } from './protocol.ts';
+import { readFileSync } from 'node:fs';
+import { tidyName, type ExportLine, type RunResult } from './protocol.ts';
 import { Store } from './store.ts';
 
 const [command, first = '', ...rest] = process.argv.slice(2);
@@ -18,11 +21,15 @@ function at(place: string) {
   return row;
 }
 
+const described = ({ name, wave, points, kills, time, at: when }: RunResult & { name: string; at: number }) => [name, `wave ${wave}`, `${points} points`, `${kills} kills`, `${Math.round(time)} s`, new Date(when).toISOString()];
+
+const linesOf = (text: string): ExportLine[] => text.split('\n').filter(Boolean).map((line) => JSON.parse(line) as ExportLine);
+
 try {
   switch (command) {
     case 'list':
-      store.top('all', Number(first) || 20).forEach(({ name, wave, points, kills, time, at: when }, i) => {
-        console.log([i + 1, name, `wave ${wave}`, `${points} points`, `${kills} kills`, `${Math.round(time)} s`, new Date(when).toISOString()].join('\t'));
+      store.top('all', Number(first) || 20).forEach((row, i) => {
+        console.log([i + 1, ...described(row), row.proven === row.points ? 'replayed' : 'not replayed'].join('\t'));
       });
       break;
     case 'rename': {
@@ -44,8 +51,17 @@ try {
       store.backup(first);
       console.log(`copied to ${first}`);
       break;
+    case 'restore': {
+      if (!first) throw new Error('name the file to read');
+      const count = first.endsWith('.sqlite') ? store.restoreCopy(first) : store.restoreExport(linesOf(readFileSync(first === '-' ? 0 : first, 'utf8')));
+      console.log(`read ${count} lines`);
+      break;
+    }
+    case 'doubts':
+      for (const row of store.doubts()) console.log([row.id, ...described(row), `rules ${row.rules}`, row.doubt].join('\t'));
+      break;
     default:
-      throw new Error('use list, rename, remove or backup');
+      throw new Error('use list, rename, remove, backup, restore or doubts');
   }
 } catch (error) {
   console.error(`error: ${error instanceof Error ? error.message : error}`);

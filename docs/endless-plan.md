@@ -53,6 +53,8 @@ A slow, inattentive bot falls around wave 15, a sharp one around 28.
 
 ## Part 2: the leaderboard
 
+This is how it began. [leaderboard-plan.md](leaderboard-plan.md) describes what has been added since: the replay check, past weeks, pages, and the player's own line.
+
 **Rules.** Order: wave reached, then points, then the shorter time. One line per player, his best. Two boards: all time and this week (from Monday, UTC). Only a run that has ended counts.
 
 **Parts**
@@ -87,7 +89,7 @@ The player's key travels in the header `X-Player`, so it never ends up in the ad
 4. Limits per address on tickets and scores, kept in memory only.
 5. `server/admin.ts` lists, renames and removes entries.
 
-A patient forger still gets through. The real answer is stage 4 below.
+A patient forger still got through. The real answer is stage 4 below.
 
 **Screen.** After a fall: a field for the name the first time, later the place at once. The board opens from the title and from the end screen, with the player's own line marked. It works with keys, touch and screen readers.
 
@@ -105,13 +107,13 @@ A patient forger still gets through. The real answer is stage 4 below.
 | 1 | Endless count, growth per wave, tempering, endless ranks, HUD, balance | built |
 | 2 | Board server, client, screens, tests | built |
 | 3 | Two containers, volume, CI, checks. Goes live with a push to `main` | live since 23 December 2026 |
-| 4 | Replay check: the browser records its input, the server plays the run again with the same seed and compares. The simulation is deterministic and a run takes a second or two to replay. It needs `sin`, `cos`, `atan2`, `exp` and `**` of its own first, because browsers disagree in the last digit | later |
+| 4 | Replay check: the browser records its input, the server plays the run again with the same seed and compares. The simulation is deterministic and a run takes a second or two to replay. It needs `sin`, `cos`, `atan2`, `exp` and `**` of its own first, because browsers disagree in the last digit | built: [leaderboard-plan.md](leaderboard-plan.md) |
 | 5 | Variety for long runs: Tâm Ma, a second boss, Giao Long, a third, and omens, one changed rule per season from wave 11 on | built |
 
 ## Risks
 
 | Risk | Answer |
 |---|---|
-| The volume lives on the single node | losing the node loses the board; copy the backup elsewhere now and then |
+| The volume lives on the single node | a workflow keeps a copy of every night on GitHub |
 | Offensive names | limited alphabet, `admin.ts remove` |
 | Balance is measured with bots | tune with people; all numbers are in `src/game/config.ts` |

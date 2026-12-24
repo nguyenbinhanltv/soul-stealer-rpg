@@ -45,17 +45,28 @@ It is added to `~/.kube/config` as the context `k3s`, next to any clusters alrea
 
 ### The leaderboard
 
-It runs in the same pod as the game and keeps its file on the volume `soul-stealer-rpg-board`, which Argo CD never removes. `server/admin.ts` lists entries, renames and removes them:
+It runs in the same pod as the game and keeps its file on the volume `soul-stealer-rpg-board`, which Argo CD never removes. `server/admin.ts` looks after it: `list`, `rename <place> <name>`, `remove <place>`, `backup <file>`, `restore <file>`, and `doubts` for the runs of the last week that the replay did not bear out.
 
 ```sh
 kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg -c board -- node server/admin.ts list
 ```
 
-Fetch a copy now and then. The volume lives on one node and is lost with it:
+Many doubts at once mean a bug in the game rather than many forgers: something in `src/game` does not play the same twice.
+
+**Copies.** The volume keeps one of each of the last seven days, in `/data/copies`. Because it lives on one node and is lost with it, the workflow [board copy](https://github.com/nguyenbinhanltv/soul-stealer-rpg/actions/workflows/board-copy.yml) also fetches the board every night and keeps it for 30 days as an artifact. GitHub sends a mail when that fails, and stops it after 60 days without a change to the repository. By hand:
 
 ```sh
-kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg -c board -- sh -c 'node server/admin.ts backup /data/copy >&2 && cat /data/copy && rm /data/copy' > board.sqlite
+curl -f https://soul-stealer.alandev.io.vn/api/export -o board.ndjson
 ```
+
+To put a copy back, which adds it to what is there:
+
+```sh
+kubectl -n indie-game-libraries exec -i deploy/soul-stealer-rpg -c board -- node server/admin.ts restore - < board.ndjson
+kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg -c board -- node server/admin.ts restore /data/copies/board-2026-12-25.sqlite
+```
+
+An export holds no key of any player. Each one gets his line back the next time he opens the game.
 
 ## The domain
 
@@ -93,6 +104,6 @@ Each release is checked before it counts: the page, its scripts and styles, ever
 
 - **`port 8080 is used by another program`.** Pass `--port` with another number. The message includes the command that shows what is using it.
 - **`FAIL nothing answers on ...`** The server did not start. See `.deploy/local/server.log`, or `docker logs soul-stealer-rpg-web`.
-- **The leaderboard is closed on the cluster.** See `kubectl -n indie-game-libraries logs deploy/soul-stealer-rpg -c board`.
+- **The leaderboard is closed on the cluster, or takes no runs.** See `kubectl -n indie-game-libraries logs deploy/soul-stealer-rpg -c board`. `/api/healthz` names the rules it judges by and says how many runs wait.
 - **`no image for commit ...`** The workflow for that commit has not finished, failed, was skipped, or the commit was never pushed.
 - **`the server certificate does not cover this address`.** On the k3s server, add the address as `tls-san` in `/etc/rancher/k3s/config.yaml` and restart k3s.

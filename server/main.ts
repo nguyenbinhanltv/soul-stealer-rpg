@@ -2,32 +2,63 @@
  * The board server: `node server/main.ts`. It runs beside nginx in the same pod and needs nothing but Node.
  *
  *   PORT, HOST    where it listens; 8081 on this computer only, unless told otherwise
- *   BOARD_FILE    the database; data/board.sqlite unless told otherwise
+ *   BOARD_FILE    the database; data/board.sqlite unless told otherwise. The rules of the last versions and a copy
+ *                 of the database for each of the last days lie beside it
+ *   RULES_FILE    the rules of this version, from `pnpm build`; dist/rules.js unless told otherwise
  */
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { createApi } from './api.ts';
+import { dirname, join } from 'node:path';
+import { createApi, type Desk } from './api.ts';
+import { Judge } from './judge.ts';
+import { Shelf } from './shelf.ts';
 import { Store } from './store.ts';
 
-const { PORT = '8081', HOST = '127.0.0.1', BOARD_FILE = 'data/board.sqlite' } = process.env;
+const { PORT = '8081', HOST = '127.0.0.1', BOARD_FILE = 'data/board.sqlite', RULES_FILE = 'dist/rules.js' } = process.env;
+const FOLDER = dirname(BOARD_FILE);
+const HOUR = 3600_000;
 
 /** Without its file it still answers, with a refusal. If it ended instead, the pod, and with it the game, would go out of service. */
-function open(): Store | null {
+function open(): Desk | null {
   try {
-    return new Store(BOARD_FILE);
+    const store = new Store(BOARD_FILE);
+    const shelf = new Shelf(join(FOLDER, 'rules'));
+    attempt(`read ${RULES_FILE}, so there are no tickets`, () => (shelf.own = shelf.put(readFileSync(RULES_FILE))));
+    return { store, judge: new Judge(store, shelf) };
   } catch (error) {
     console.error(`cannot open ${BOARD_FILE}, so the board stays closed:`, error);
     return null;
   }
 }
 
-const store = open();
-const server = createServer({ requestTimeout: 10_000, headersTimeout: 5_000 }, createApi(store));
-server.listen(Number(PORT), HOST, () => console.log(`board ${store ? 'open' : 'closed'} on ${HOST}:${PORT}`));
+/** What the board can do without. */
+function attempt(what: string, work: () => void): void {
+  try {
+    work();
+  } catch (error) {
+    console.error(`cannot ${what}:`, error);
+  }
+}
+
+const desk = open();
+const server = createServer({ requestTimeout: 10_000, headersTimeout: 5_000 }, createApi(desk));
+server.listen(Number(PORT), HOST, () => console.log(`board ${desk ? 'open' : 'closed'} on ${HOST}:${PORT}, rules ${desk?.judge.shelf.own ?? 'missing'}`));
+
+if (desk) {
+  const { store, judge } = desk;
+  const keepHouse = () => {
+    attempt('copy the board', () => store.keepCopy(join(FOLDER, 'copies'), Date.now()));
+    attempt('tidy the rules', () => judge.shelf.tidy(Date.now()));
+  };
+  keepHouse();
+  setInterval(keepHouse, HOUR).unref();
+}
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.on(signal, () => {
+    desk?.judge.close();
     server.close(() => {
-      store?.close();
+      desk?.store.close();
       process.exit(0);
     });
     server.closeIdleConnections();

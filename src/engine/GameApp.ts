@@ -7,9 +7,11 @@ import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
 import { lastingPower } from '../game/progression';
 import { omenOf } from '../game/signs';
+import { outcomeOf } from '../game/replay';
 import { createSim } from '../game/sim';
+import { recorded } from '../game/tape';
 import { answerTo } from '../game/wounds';
-import type { BiomeId, EliteTrait, EnemyKind, Exhibit, GameEvent, LotusState, OfferState, PlayerInput, Sim } from '../game/types';
+import type { BiomeId, EliteTrait, EnemyKind, Exhibit, GameEvent, LotusState, OfferState, PlayerInput } from '../game/types';
 import { Ladder } from '../net/ladder';
 import { createActorSystems } from '../render/actors';
 import { LoadedAssets } from '../render/assets';
@@ -45,7 +47,7 @@ const ELITES: Record<EliteTrait, readonly [string, string]> = {
 const IDLE: PlayerInput = { moveX: 0, moveZ: 0, slash: false, dash: false, dashHeld: false, volley: false, wheel: false, myriad: false, formation: false, cycleTarget: false, toggleAuto: false };
 
 export class GameApp implements GameCommands {
-  readonly sim: Sim = createSim();
+  readonly sim = recorded(createSim());
   readonly input: InputController;
   readonly renderer: WebGLRenderer;
 
@@ -240,9 +242,8 @@ export class GameApp implements GameCommands {
     if (!this.ctx || this.lost) return;
     this.endRun();
     this.toBeat = this.hud.get().best;
-    this.ladder.begin();
     this.presented.clear();
-    this.sim.startRun({ seed: Math.floor(Math.random() * 2 ** 31), biome: this.sim.state.biome });
+    this.sim.startRun({ seed: this.ladder.begin(), biome: this.sim.state.biome });
     this.setOut();
   }
 
@@ -389,13 +390,38 @@ export class GameApp implements GameCommands {
     this.hud.set({ page, acting: this.sim.state.gallery.acting });
   }
 
-  openLadder(span: Span): void {
+  openLadder(span: Span, from?: number | 'me'): void {
     this.hud.set({ ladderOpen: true });
-    void this.ladder.load(span);
+    void this.ladder.load(span, from);
+  }
+
+  extendLadder(where: 'before' | 'after'): void {
+    void this.ladder.extend(where);
   }
 
   closeLadder(): void {
     this.hud.set({ ladderOpen: false });
+    this.putAway();
+  }
+
+  rename(name: string): void {
+    void this.ladder.rename(name);
+  }
+
+  makeCode(): void {
+    void this.ladder.makeCode();
+  }
+
+  useCode(code: string): void {
+    void this.ladder.useCode(code);
+  }
+
+  leaveLadder(): void {
+    void this.ladder.leave();
+  }
+
+  putAway(): void {
+    this.ladder.putAway();
   }
 
   toggleDebug(): void {
@@ -806,10 +832,9 @@ export class GameApp implements GameCommands {
     return omen ? `${meaning}, ${OMENS[omen.id].meaning}` : meaning;
   }
 
-  /** What the run has come to so far. Points and kills are whole numbers. */
+  /** What the run has come to so far. */
   private get result(): RunResult {
-    const { wave, rank, stats } = this.sim.state;
-    return { wave: wave.number, points: rank.points, kills: stats.kills, time: Math.round(stats.time * 10) / 10 };
+    return outcomeOf(this.sim.state);
   }
 
   /** A run is under way, or has just ended. */
@@ -846,7 +871,7 @@ export class GameApp implements GameCommands {
     // A duel is between the two of them.
     if (this.sim.state.duel) return;
     this.saveBest();
-    this.ladder.finish(this.result);
+    this.ladder.finish(this.result, this.sim.takeTape());
   }
 
   /** Writes down how a duel has ended, and says so. */

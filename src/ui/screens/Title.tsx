@@ -19,6 +19,20 @@ function BestRun() {
   );
 }
 
+/** Now and then a page stays open for so long that the leaderboard has forgotten the game it plays. */
+function Outdated() {
+  const outdated = useHud((s) => s.outdated);
+  if (!outdated) return null;
+  return (
+    <p className="title__outdated" role="status">
+      The game has changed since this page was opened. Runs no longer reach the leaderboard.{' '}
+      <button type="button" className="link" onClick={() => location.reload()}>
+        Load the new version
+      </button>
+    </p>
+  );
+}
+
 /** The only setting on the title, for whoever opens the game in a quiet room. */
 function SoundToggle({ onToggle }: { onToggle(): void }) {
   const on = useHud((s) => s.sound !== 'off');
@@ -63,6 +77,7 @@ export function Title({ game, open, touch }: MenuScreenProps<GameCommands>) {
         <Button onClick={() => game.openLadder('all')}>Leaderboard</Button>
         <Button onClick={() => game.openRecord()}>Book of souls</Button>
         <BestRun />
+        <Outdated />
       </div>
       <SeasonChoice onChange={(biome) => game.setBiome(biome)} />
       <ControlList touch={touch} compact />

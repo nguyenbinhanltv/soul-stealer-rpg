@@ -2,18 +2,6 @@
 
 # Two images share one pod: `web`, nginx with the game, and `board`, the leaderboard behind it.
 
-# The board server is run as it is written: Node strips the types itself, and there are no packages to install.
-FROM node:24-alpine AS board
-WORKDIR /app
-COPY package.json ./
-COPY server server
-# Runs as uid 101, like nginx, and writes only to /data.
-RUN mkdir /data && chown 101:101 /data
-USER 101:101
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=8081 BOARD_FILE=/data/board.sqlite
-EXPOSE 8081
-CMD ["node", "--max-old-space-size=64", "server/main.ts"]
-
 # The site is static, so it is built once on the builder's own platform and copied into each target image.
 FROM --platform=$BUILDPLATFORM node:24-alpine AS build
 WORKDIR /app
@@ -25,9 +13,24 @@ COPY index.html tsconfig.json vite.config.ts ./
 COPY deploy/nginx deploy/nginx
 # The game shares its protocol, and the Vite configuration its handler.
 COPY server server
+COPY scripts/rules.ts scripts/rules.ts
 COPY public public
 COPY src src
 RUN pnpm build
+
+# The board server is run as it is written: Node strips the types itself, and there are no packages to install.
+FROM node:24-alpine AS board
+WORKDIR /app
+COPY package.json ./
+COPY server server
+# With them it plays every run again, so they have to be those of the page beside it.
+COPY --from=build /app/dist/rules.js rules.js
+# Runs as uid 101, like nginx, and writes only to /data.
+RUN mkdir /data && chown 101:101 /data
+USER 101:101
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=8081 BOARD_FILE=/data/board.sqlite RULES_FILE=/app/rules.js
+EXPOSE 8081
+CMD ["node", "--max-old-space-size=64", "server/main.ts"]
 
 # Runs as uid 101 and writes only to /tmp, so the root filesystem can be read-only.
 FROM nginxinc/nginx-unprivileged:1.30-alpine AS web

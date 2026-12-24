@@ -12,7 +12,7 @@ As of 25 December 2026. The vertical slice is complete and live at https://soul-
 | Progression | Waves without end, each harder than the last, every fifth with a boss: a warden who calls on the season in his second phase, the ronin's own reflection, and a dragon that floods the pond, in turn, each with an entrance of its own; an omen over every zone from wave 11 on; lasting strength for every wave survived, endless ranks, three seasons, a blessing out of three lotuses between waves |
 | Book of souls | Ten foes and fifteen blades to be turned about in 3D, with a tale, advice and a count of the fallen; foes he has met show what they do, and the others are drawn in ink. Kept in the browser |
 | Duels | Anybody in the book he has met, called out alone or in a group of up to fourteen, with the same three blades every time; best time and three marks for each |
-| Leaderboard | Best run of every player, for all time and for the week; server, screens and delivery in [endless-plan.md](endless-plan.md) |
+| Leaderboard | Best run of every player, for all time and for every week of the last year. The server plays each run again before it counts. Pages, details of a run, another name, a second device, and the way off it; daily copies: [leaderboard-plan.md](leaderboard-plan.md) |
 | Sound | 44 synthesised effects and instruments, music for each season, for fights and for the boss, three volume levels |
 | Interface | HUD, touch controls, pause, quality levels, performance panel |
 | Delivery | A push to `main` builds and tests the image, and Argo CD rolls it out: [DEPLOYMENT.md](DEPLOYMENT.md) |
@@ -21,6 +21,7 @@ An independent review before release reported 15 faults. All of them have been d
 
 ## Not verified
 
+- That a run in Firefox or on a real phone replays to the same result. WebKit, Chromium and Node agree.
 - Real phones, iOS Safari and Firefox. Only Chromium on an Apple M1 was tested, with touch emulated.
 - The sound by ear. Levels, tuning and clipping were measured from a recording of the running game; nobody has judged how it feels.
 - Balance with people. Bots that play sensibly fall between waves 14 and 29, half of them by wave 20, after 12 minutes. In the bell they come up to six waves further than in the other formations; whether people do is unknown.
@@ -28,12 +29,11 @@ An independent review before release reported 15 faults. All of them have been d
 ## Known limits
 
 - If the graphics card resets while the game is still loading, the page has to be reloaded. Later than that, the run pauses and goes on.
-- The cluster is a single node, so the site is down while that node is, and the leaderboard is lost with its disk unless someone keeps a copy.
-- A patient forger can still make up a score within the limits of `server/limits.ts`.
+- The cluster is a single node, so the site is down while that node is, and what the leaderboard has gained since the last nightly copy is lost with its disk.
+- The leaderboard proves that a run was played by the rules, not that a person played it: a program that plays well still gets in.
 
 ## Next
 
 1. Play on a real phone, then tune difficulty and controls.
 2. Listen to it on phone speakers and headphones, then adjust the mix in `src/audio/sounds.ts`.
 3. New models, rigs, clips and effects, the ronin first: [rebuild-plan.md](rebuild-plan.md). He is in the game with all eighteen clips, and so are his flying weapons ([flying-blades-plan.md](flying-blades-plan.md)). His other effects come next, then the enemies.
-4. Stage 4 of [endless-plan.md](endless-plan.md): the replay check against made-up scores.

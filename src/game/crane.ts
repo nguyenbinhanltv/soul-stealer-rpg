@@ -6,6 +6,7 @@ import { strikeEnemy } from './combat';
 import { CRANE, isBoss, TICK } from './config';
 import { isHittable } from './enemies/common';
 import { isBarred } from './enemies/gate';
+import { Math } from './exact';
 import { covers } from './hazards';
 import { approach, clamp, countDown, EPSILON, length, lerp, share, smoothstep, turnBetween } from './math';
 import { powerOf } from './progression';

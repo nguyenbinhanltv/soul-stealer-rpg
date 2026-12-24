@@ -1,7 +1,8 @@
 /** What the game and the board server say to each other. Both sides import this file, so it depends on neither. */
 
-/** All time, or since Monday, UTC. */
-export type Span = 'all' | 'week';
+/** All time, this week, or an earlier one by its Monday, UTC: 2026-12-21. */
+export type Span = 'all' | 'week' | `${number}-${number}-${number}`;
+export const isSpan = (value: unknown): value is Span => typeof value === 'string' && /^(all|week|\d{4}-\d\d-\d\d)$/.test(value);
 
 /** What a run came to. */
 export interface RunResult {
@@ -13,15 +14,41 @@ export interface RunResult {
   time: number;
 }
 
-/** `POST /api/scores`. `run` is the ticket that `POST /api/runs` gave out when the run began. */
-export interface ScoreRequest extends RunResult {
-  run: string;
-  name: string;
+/**
+ * What the replay saw. The names are those of the rules the run was played with, so a page that is newer may
+ * not know every one of them.
+ */
+export interface RunDetails {
+  season: string;
+  omen: string | null;
+  bosses: number;
+  /** Family and tier, the best first. */
+  blades: [string, number][];
+  blessings: Record<string, number>;
+}
+
+/** `POST /api/runs`: `rules` is the version of the game (src/game/replay.ts) that the page plays. */
+export interface TicketRequest {
+  rules: string;
 }
 
 export interface Ticket {
   run: string;
 }
+
+/** The board deals the seed of a run with its ticket, so nobody can hand in a run with a seed of his own, or that of another. */
+export const seedOf = (run: string): number => Number.parseInt(run.slice(0, 8), 16);
+
+/** `POST /api/scores`. `run` is the ticket that was there when the run began. */
+export interface ScoreRequest extends RunResult {
+  run: string;
+  name: string;
+  /** What the run was played with (src/game/tape.ts), deflated, in base64. */
+  tape: string;
+}
+
+/** Whoever sends more than this has not played. The proxies in front of the server draw the line at 1 MB. */
+export const LONGEST_REQUEST = 1_000_000;
 
 export interface Place {
   place: number;
@@ -29,33 +56,76 @@ export interface Place {
   total: number;
 }
 
-/** Where the player stands now. This run counts for a board only if it was his best there. */
-export interface Standing {
-  all: Place;
-  week: Place;
-}
-
-export interface BoardRow {
-  place: number;
+/** Whoever stands right before the player on the board of all time. */
+export interface Rival {
   name: string;
   wave: number;
   points: number;
-  time: number;
+}
+
+/** Where the player stands now. This run counts for a board only if it was his best there. */
+export interface Standing {
+  state: 'placed';
+  all: Place;
+  week: Place;
+  ahead: Rival | null;
+}
+
+/** What has become of a run that was handed in. While it is `checking`, `GET /api/runs/<ticket>` tells more. */
+export type Fate = { state: 'checking' } | Standing;
+
+export interface BoardRow extends RunResult {
+  place: number;
+  name: string;
+  /** When it was handed in, in milliseconds. */
+  at: number;
+  /** Null if it was never replayed. */
+  details: RunDetails | null;
   you: boolean;
 }
 
-/** `GET /api/scores?span=…` */
+/** `GET /api/scores?span=…&from=…`. `from` is a place, or `me`. */
 export interface Board {
   span: Span;
+  /** The Monday it began on. Null for all time. */
+  week: string | null;
+  /** The weeks before and after it that have anybody on them. */
+  earlier: string | null;
+  later: string | null;
   total: number;
-  /** The best, first place first. */
+  /** Up to `PAGE` of them, one place after the other. */
   rows: BoardRow[];
   /** The player's own row, wherever it is. */
   you: BoardRow | null;
 }
 
+export const PAGE = 50;
+
+/** `POST /api/passes`: whoever enters the code on another device plays for the same line from then on. */
+export interface Pass {
+  code: string;
+  /** Seconds it is good for. */
+  lasts: number;
+}
+
+/** `POST /api/links {code}` and `POST /api/name {name}` */
+export interface Named {
+  name: string;
+}
+
+/** `GET /api/export`, one line of JSON for each, for a copy that is kept elsewhere: .github/workflows/board-copy.yml. */
+export interface ExportLine extends RunResult {
+  /** A number made up for this export, and with it a hash that only the player himself can recognise. */
+  owner: string;
+  span: string;
+  name: string;
+  at: number;
+  proven: number | null;
+  details: RunDetails | null;
+}
+
 /** Why a request was turned down: `{ "error": … }`. */
-export type Refusal = 'request' | 'name' | 'ticket' | 'result' | 'busy' | 'down';
+export type Refusal = 'request' | 'name' | 'ticket' | 'result' | 'rules' | 'code' | 'busy' | 'down';
 
 /**
  * Carries the key that stands for a player: random, made by his browser and kept there.
@@ -75,4 +145,14 @@ export function tidyName(raw: unknown): string | null {
   const name = raw.normalize('NFC').replace(/\s+/g, ' ').trim();
   const { length } = [...name];
   return length >= NAME.shortest && length <= NAME.longest && FITTING.test(name) && !PILED.test(name) ? name : null;
+}
+
+/** Nothing in it can be taken for something else when it is read off another screen. */
+export const CODE = { letters: '23456789ABCDEFGHJKMNPQRSTUVWXYZ', length: 8 } as const;
+
+/** The code as it was given out, however it was typed. */
+export function tidyCode(raw: unknown): string | null {
+  if (typeof raw !== 'string' || raw.length > 40) return null;
+  const code = raw.toUpperCase().replace(/[\s-]/g, '');
+  return code.length === CODE.length && [...code].every((letter) => CODE.letters.includes(letter)) ? code : null;
 }

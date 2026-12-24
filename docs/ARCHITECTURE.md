@@ -9,8 +9,8 @@ Hồn Kiếm is split into layers that only depend downwards. Each can be worked
 | Sound | `src/audio` | `src/game` types and config | Synthesises every sound and plays the simulation's events and the music. Never changes the simulation. |
 | Interface | `src/ui` | the HUD store | React. Reads `HudState`, sends `GameCommands`. Never touches Three.js. |
 | App | `src/engine` | all of the above | `GameApp` owns the renderer, the loop, input, and cleanup. |
-| Net | `src/net` | the HUD store, `server/protocol.ts` | `Ladder` fetches tickets, sends results, loads the boards. Every failure ends as a line of text in the HUD, never as an error. |
-| Board server | `server` | Node alone | Checks results and keeps the best run of every player. |
+| Net | `src/net` | the HUD store, `server/protocol.ts` | `Ladder` keeps a ticket ready, hands runs in, loads the boards and looks after the player's own line. Every failure ends as a line of text in the HUD, never as an error. |
+| Board server | `server` | Node alone, and the rules of the game as one file | Plays every run again and keeps the best one of every player. |
 | Assets | `scripts/blender`, `scripts/ronin`, `scripts/assets` | Blender 5.2, except for the ronin | Python models, and the ronin with his clips, exported to `public/assets/*.glb`. |
 
 ## Contracts
@@ -20,6 +20,7 @@ Hồn Kiếm is split into layers that only depend downwards. Each can be worked
 - `src/render/contracts.ts`: `SceneSystem`, the interface each visual feature implements, and `RenderContext`, what it is given.
 - `src/ui/store.ts`: `HudState` and `GameCommands`.
 - `server/protocol.ts`: what the browser and the board server say to each other.
+- `src/game/replay.ts`: `replay(tape, seed, mostTicks)`, all that the board server knows of the game. It has to stay as it is, because the server also calls it in older versions of the rules.
 - `scripts/assets/contract.json`: names, clip lengths and budgets each GLB must meet. `pnpm assets:check` enforces it.
 
 ## Conventions
@@ -110,13 +111,19 @@ Lightning strikes at once. The moon (`SimState.moons`) and the ridge (`SimState.
 
 ## Leaderboard
 
-1. `POST /api/runs` when a run begins returns a ticket. `POST /api/scores` hands it in with the result when the ronin falls.
-2. `server/limits.ts` turns down what no run could reach, among it a run longer than its ticket is old. `tests/board.test.ts` sends whole bot runs through these limits, so a change of balance that breaks them shows up there.
-3. `server/store.ts` keeps one line per player and board. A player is a random key in his browser, and only its SHA-256 is stored.
+1. The page fetches a ticket before a run begins (`POST /api/runs`) and names the version of its rules. The ticket brings the seed.
+2. `src/game/tape.ts` wraps the simulation and writes down every input on its way in. `POST /api/scores` hands the result in, with the tape.
+3. `server/limits.ts` turns down what no run could reach, among it a run longer than its ticket is old. `tests/board.test.ts` sends whole bot runs through these limits, so a change of balance that breaks them shows up there.
+4. `server/judge.ts` replays the run in a thread of its own, with the rules it was played with, and refuses it if anything else comes out. The page asks until the place is there.
+5. `server/store.ts` keeps one line per player and board, for all time and for each week of the last year. A player is a random key in his browser, and only its SHA-256 is stored.
+
+**Every browser has to play the same run.** Their maths differs in the last digit, so a file in `src/game` that uses `Math` begins with `import { Math } from './exact'`, and uses `Math.pow` instead of `**`. Nothing there may depend on the time, on `Math.random`, on what an earlier run left behind, or on the absolute `id` of something, which goes on counting from run to run: `numberOf` in `world.ts` gives its number within the run. `tests/exact.test.ts` and `tests/tape.test.ts` watch over this. The debug shortcuts (`sim.debug`) spoil the tape, so such a run never reaches the board.
+
+**Every version of the rules has a name**, the hash of `dist/rules.js`, which `pnpm build` makes from `src/game/replay.ts` (`scripts/rules.ts`). The server keeps the last versions on its volume (`server/shelf.ts`), so a run that began before a release still counts after it.
 
 `server/` runs as it is written, because Node strips the types itself. That is why its imports end in `.ts`, and why it uses no enums and no parameter properties. `vite` and `vite preview` mount the same handler (`vite.config.ts`). In production nginx passes `/api/` on to the container next door.
 
-A result can still be made up by someone patient. [endless-plan.md](endless-plan.md) describes the replay check that would end that.
+[leaderboard-plan.md](leaderboard-plan.md) has the design, the data, the measurements, and what was left out.
 
 ## Riding the sword
 

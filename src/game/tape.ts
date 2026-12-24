@@ -1,0 +1,226 @@
+/**
+ * Writes down what a run was played with, so that the board can play it again (replay.ts): the stick, the keys, and
+ * any change of season by hand. The seed is not on the tape. The board deals it, and knows it.
+ *
+ * A tape is read by the same version of the rules that wrote it, so its form may change at any time.
+ *
+ *   season at the start, slashes by himself (0 or 1), then as often as something changes:
+ *   what changed and which keys are down (varint), the stick (2 bytes, if it moved), the season (1 byte, if it changed),
+ *   for how many ticks (varint)
+ */
+import { BIOME_ORDER } from './config';
+import { Math } from './exact';
+import type { BiomeId, PlayerInput, RunOptions, Sim, SimDebug } from './types';
+
+/** Hands off. A key that is missing here is an error to the compiler, so none can be forgotten on the tape. */
+const nothing = (): PlayerInput => ({ moveX: 0, moveZ: 0, slash: false, dash: false, dashHeld: false, volley: false, wheel: false, myriad: false, formation: false, cycleTarget: false, toggleAuto: false });
+type Key = Exclude<keyof PlayerInput, 'moveX' | 'moveZ'>;
+const KEYS = Object.keys(nothing()).filter((key) => key !== 'moveX' && key !== 'moveZ') as Key[];
+
+/** The stick has this many steps each way. 70 of 99 is the root of a half to four digits, so walking slantwise loses nothing. */
+const STEPS = 99;
+const STICK = 1;
+const SEASON = 2;
+
+/** Whole steps towards the middle. Never -0, which would not come back from the tape. */
+const stepsOf = (axis: number) => (Math.max(-1, Math.min(1, axis)) * STEPS) | 0;
+
+/** Grows as it is written. */
+class Writer {
+  private bytes = new Uint8Array(1024);
+  private size = 0;
+
+  byte(value: number): void {
+    if (this.size === this.bytes.length) {
+      const wider = new Uint8Array(this.size * 2);
+      wider.set(this.bytes);
+      this.bytes = wider;
+    }
+    this.bytes[this.size++] = value;
+  }
+
+  /** Seven bits a byte, the lowest first. */
+  number(value: number): void {
+    let left = value;
+    for (; left > 127; left >>>= 7) this.byte((left & 127) | 128);
+    this.byte(left);
+  }
+
+  get written(): Uint8Array<ArrayBuffer> {
+    return this.bytes.slice(0, this.size);
+  }
+}
+
+class Recorder {
+  private readonly out = new Writer();
+  private keys = 0;
+  private x = 0;
+  private z = 0;
+  /** What is on the tape already. */
+  private writtenX = 0;
+  private writtenZ = 0;
+  private ticks = 0;
+  /** Chosen by hand since the last tick. */
+  private season = -1;
+
+  constructor(biome: BiomeId, autoSlash: boolean) {
+    this.out.byte(BIOME_ORDER.indexOf(biome));
+    this.out.byte(autoSlash ? 1 : 0);
+  }
+
+  private flush(): void {
+    if (this.ticks === 0) return;
+    const moved = this.x !== this.writtenX || this.z !== this.writtenZ;
+    this.out.number((this.keys << 2) | (this.season >= 0 ? SEASON : 0) | (moved ? STICK : 0));
+    if (moved) {
+      this.out.byte(this.x + STEPS);
+      this.out.byte(this.z + STEPS);
+    }
+    if (this.season >= 0) this.out.byte(this.season);
+    this.out.number(this.ticks);
+    this.writtenX = this.x;
+    this.writtenZ = this.z;
+    this.season = -1;
+    this.ticks = 0;
+  }
+
+  /** One tick. The stick is already in whole steps. */
+  tick(keys: number, x: number, z: number): void {
+    if (keys !== this.keys || x !== this.x || z !== this.z) {
+      this.flush();
+      this.keys = keys;
+      this.x = x;
+      this.z = z;
+    }
+    this.ticks++;
+  }
+
+  turn(biome: BiomeId): void {
+    this.flush();
+    this.season = BIOME_ORDER.indexOf(biome);
+  }
+
+  end(): Uint8Array<ArrayBuffer> {
+    this.flush();
+    return this.out.written;
+  }
+}
+
+export interface RecordedSim extends Sim {
+  /** Ends the recording and hands it over. Null if there is none, or if a debug shortcut had a hand in the run. */
+  takeTape(): Uint8Array<ArrayBuffer> | null;
+}
+
+/** The same simulation, which writes down what it is given. */
+export function recorded(sim: Sim): RecordedSim {
+  let recorder: Recorder | null = null;
+  const steady = nothing();
+  const stop = () => {
+    recorder = null;
+  };
+  /** Whoever uses a shortcut plays no run that counts. */
+  const spoiling = (debug: SimDebug): SimDebug =>
+    Object.fromEntries(
+      Object.entries(debug).map(([name, shortcut]: [string, (...args: never[]) => unknown]) => [
+        name,
+        (...args: never[]) => {
+          stop();
+          return shortcut(...args);
+        },
+      ]),
+    ) as unknown as SimDebug;
+  return {
+    state: sim.state,
+    step(input) {
+      const x = stepsOf(input.moveX);
+      const z = stepsOf(input.moveZ);
+      let keys = 0;
+      for (let i = 0; i < KEYS.length; i++) {
+        steady[KEYS[i]] = input[KEYS[i]];
+        if (input[KEYS[i]]) keys |= 1 << i;
+      }
+      // The simulation gets what is on the tape, not what the thumb did.
+      steady.moveX = x / STEPS;
+      steady.moveZ = z / STEPS;
+      recorder?.tick(keys, x, z);
+      sim.step(steady);
+    },
+    drainEvents: () => sim.drainEvents(),
+    startRun(options: RunOptions = {}) {
+      recorder = new Recorder(options.biome ?? sim.state.biome, sim.state.player.autoSlash);
+      sim.startRun(options);
+    },
+    /** The board knows nothing of duels. */
+    startDuel(kind, seed) {
+      stop();
+      sim.startDuel(kind, seed);
+    },
+    toTitle() {
+      stop();
+      sim.toTitle();
+    },
+    show(exhibit, acting) {
+      stop();
+      sim.show(exhibit, acting);
+    },
+    setBiome(biome) {
+      recorder?.turn(biome);
+      sim.setBiome(biome);
+    },
+    debug: spoiling(sim.debug),
+    takeTape() {
+      const tape = recorder?.end() ?? null;
+      stop();
+      return tape;
+    },
+  };
+}
+
+/** Gives a tape back. Whatever is wrong with it ends in an error, because it comes from outside. */
+class Reader {
+  private at = 0;
+
+  constructor(private readonly bytes: Uint8Array) {}
+
+  get done(): boolean {
+    return this.at === this.bytes.length;
+  }
+
+  byte(most: number): number {
+    const value = this.done ? 256 : this.bytes[this.at++];
+    if (value > most) throw new Error('not a tape');
+    return value;
+  }
+
+  number(): number {
+    let value = 0;
+    for (let shift = 0; shift < 28; shift += 7) {
+      const part = this.byte(255);
+      value |= (part & 127) << shift;
+      if (part < 128) return value;
+    }
+    throw new Error('not a tape');
+  }
+}
+
+/** Plays a tape on a simulation that has just been made, and calls `each` after every tick. */
+export function playTape(sim: Sim, bytes: Uint8Array, seed: number, each: () => void): void {
+  const reader = new Reader(bytes);
+  const biome = BIOME_ORDER[reader.byte(BIOME_ORDER.length - 1)];
+  sim.state.player.autoSlash = reader.byte(1) === 1;
+  sim.startRun({ seed, biome });
+  const input = nothing();
+  while (!reader.done) {
+    const head = reader.number();
+    if (head & STICK) {
+      input.moveX = (reader.byte(2 * STEPS) - STEPS) / STEPS;
+      input.moveZ = (reader.byte(2 * STEPS) - STEPS) / STEPS;
+    }
+    if (head & SEASON) sim.setBiome(BIOME_ORDER[reader.byte(BIOME_ORDER.length - 1)]);
+    for (let i = 0; i < KEYS.length; i++) input[KEYS[i]] = ((head >> (2 + i)) & 1) === 1;
+    for (let left = reader.number(); left > 0; left--) {
+      sim.step(input);
+      each();
+    }
+  }
+}

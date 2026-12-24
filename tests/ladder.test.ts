@@ -1,0 +1,273 @@
+/** The player's side of the leaderboard, against a real board server that now and then cannot be reached. */
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { createApi } from '../server/api.ts';
+import { Judge } from '../server/judge.ts';
+import { PAGE, seedOf, type BoardRow } from '../server/protocol.ts';
+import { Shelf } from '../server/shelf.ts';
+import { Store } from '../server/store.ts';
+import { bundleRules } from '../scripts/rules.ts';
+import { outcomeOf } from '../src/game/replay';
+import { createSim } from '../src/game/sim';
+import { recorded } from '../src/game/tape';
+import { Ladder } from '../src/net/ladder';
+import { HudStore } from '../src/ui/store';
+import { IDLE } from './bot';
+
+/** The page waits a hundred times as fast here, but the judge, who gives a run minutes, keeps his patience. */
+const HASTE = 100;
+const A_MINUTE = 60_000;
+const wait = globalThis.setTimeout;
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+const closing: (() => void)[] = [];
+let rules = '';
+beforeAll(async () => {
+  rules = (await bundleRules()).code;
+});
+
+/** What a browser keeps between two visits. */
+class Drawer {
+  private readonly kept = new Map<string, string>();
+  getItem = (key: string) => this.kept.get(key) ?? null;
+  setItem = (key: string, value: string) => void this.kept.set(key, value);
+  removeItem = (key: string) => void this.kept.delete(key);
+}
+
+/** `away` is how many requests in a row will find nobody there. */
+const line = { base: '', away: 0, asked: [] as string[] };
+const own = globalThis.fetch;
+
+beforeEach(() => {
+  Object.assign(line, { base: '', away: 0, asked: [] });
+  vi.stubGlobal('setTimeout', (work: () => void, ms = 0, ...rest: unknown[]) => wait(work, ms < A_MINUTE ? ms / HASTE : ms, ...rest));
+  vi.stubGlobal('localStorage', new Drawer());
+  vi.stubGlobal('fetch', (path: string, options?: RequestInit) => {
+    line.asked.push(path);
+    if (line.away > 0) {
+      line.away--;
+      return Promise.reject(new TypeError('fetch failed'));
+    }
+    return own(line.base + path, options);
+  });
+});
+afterEach(() => {
+  while (closing.length > 0) closing.pop()?.();
+  vi.unstubAllGlobals();
+});
+
+/** A board of its own, whose clock runs on while a run is played. */
+async function openBoard(shelved = rules) {
+  const clock = { now: Date.now() };
+  const store = new Store(':memory:');
+  const shelf = new Shelf();
+  shelf.own = shelf.put(shelved);
+  const judge = new Judge(store, shelf);
+  const server = createServer(createApi({ store, judge }, () => clock.now));
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  line.base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  closing.push(() => {
+    judge.close();
+    server.closeAllConnections();
+    server.close();
+    store.close();
+  });
+  return { clock, store };
+}
+
+/** Opens the page. */
+function visit() {
+  const hud = new HudStore();
+  const ladder = new Ladder(hud);
+  closing.push(() => ladder.dispose());
+  const until = (test: (state: ReturnType<HudStore['get']>) => boolean) => vi.waitFor(() => expect(test(hud.get()), JSON.stringify([hud.get().entry, hud.get().ladder.state, hud.get().own])).toBe(true), { timeout: 20_000, interval: 5 });
+  /** Until there is a ticket for the next run. */
+  const ready = () => vi.waitFor(() => expect((ladder as unknown as { ticket: object | null }).ticket).not.toBeNull(), { timeout: 20_000, interval: 5 });
+  return { hud, ladder, until, ready };
+}
+
+/** He stands still until he falls. */
+function play(ladder: Ladder, clock: { now: number }) {
+  const sim = recorded(createSim());
+  const seed = ladder.begin();
+  sim.startRun({ seed, biome: 'winter' });
+  while (sim.state.phase === 'playing') {
+    sim.step(IDLE);
+    sim.drainEvents();
+  }
+  const { details, ...result } = outcomeOf(sim.state);
+  clock.now += result.time * 1000;
+  ladder.finish(result, sim.takeTape());
+  return { result, details, seed };
+}
+
+it('takes an honest run from the title to its place, and asks for the name only once', async () => {
+  const { clock } = await openBoard();
+  const { hud, ladder, until, ready } = visit();
+  await ready();
+  const { result, details } = play(ladder, clock);
+  expect(hud.get().entry).toEqual({ state: 'unsigned' });
+
+  const seen: string[] = [];
+  hud.subscribe(() => seen.at(-1) !== hud.get().entry.state && seen.push(hud.get().entry.state));
+  await ladder.sign('  Kiếm   Khách ');
+  expect(seen.filter((state) => state !== 'unsigned')).toEqual(['sending', 'checking', 'placed']);
+  await ladder.load('all');
+  expect(hud.get().ladder.board?.rows).toMatchObject([{ place: 1, name: 'Kiếm Khách', you: true, details, ...result }]);
+
+  await ready();
+  play(ladder, clock);
+  await until(({ entry }) => entry.state === 'placed');
+});
+
+it('deals a seed of the board with every ticket, and a different one for each run', async () => {
+  const { clock, store } = await openBoard();
+  const { ladder, ready } = visit();
+  const dealt: number[] = [];
+  const begin = store.begin.bind(store);
+  vi.spyOn(store, 'begin').mockImplementation((...args) => {
+    const run = begin(...args);
+    dealt.push(seedOf(run));
+    return run;
+  });
+  for (let i = 0; i < 3; i++) {
+    await ready();
+    const { seed } = play(ladder, clock);
+    expect(dealt).toContain(seed);
+  }
+  expect(new Set(dealt).size).toBe(dealt.length);
+});
+
+it('hands a run in by itself when the board was away for a moment', async () => {
+  const { clock } = await openBoard();
+  const { ladder, until, ready } = visit();
+  await ready();
+  play(ladder, clock);
+  line.away = 4;
+  void ladder.sign('Lan');
+  await until(({ entry }) => entry.state === 'placed');
+});
+
+it('says so when the board stays away, and keeps the run for the next visit', async () => {
+  const { clock, store } = await openBoard();
+  const first = visit();
+  await first.ready();
+  const { result } = play(first.ladder, clock);
+  await first.ladder.sign('Lan');
+  await first.until(({ entry }) => entry.state === 'placed');
+  store.remove(store.top('all', 1)[0].player);
+
+  await first.ready();
+  line.away = 1000;
+  const { result: second } = play(first.ladder, clock);
+  await first.until(({ entry }) => entry.state === 'refused');
+  expect(first.hud.get().entry).toEqual({ state: 'refused', reason: 'down', again: true });
+  first.ladder.dispose();
+  expect(store.top('all', 1)).toEqual([]);
+
+  line.away = 0;
+  visit();
+  await vi.waitFor(() => expect(store.top('all', 1)).toMatchObject([{ name: 'Lan', wave: second.wave, points: second.points }]), { timeout: 20_000 });
+  expect(result.wave).toBeGreaterThan(0);
+  // It is not handed in twice.
+  await vi.waitFor(() => expect(localStorage.getItem('hon-kiem.unsent')).toBeNull());
+});
+
+it('lets the game begin without a board, and has a ticket as soon as there is one', async () => {
+  const { clock } = await openBoard();
+  line.away = 3;
+  const { hud, ladder, ready, until } = visit();
+  play(ladder, clock);
+  expect(hud.get().entry).toEqual({ state: 'apart' });
+  await ready();
+  play(ladder, clock);
+  expect(hud.get().entry).toEqual({ state: 'unsigned' });
+  await ladder.sign('Lan');
+  await until(({ entry }) => entry.state === 'placed');
+});
+
+it('notices that the game has moved on, and asks for no name in vain', async () => {
+  const { clock } = await openBoard('export const replay = () => null;');
+  const { hud, ladder, until } = visit();
+  await until(({ outdated }) => outdated);
+  play(ladder, clock);
+  expect(hud.get().entry).toEqual({ state: 'refused', reason: 'rules', again: false });
+});
+
+it('hands in nothing that a debug shortcut had a hand in', async () => {
+  const { clock } = await openBoard();
+  const { hud, ladder, ready } = visit();
+  await ready();
+  const sim = recorded(createSim());
+  sim.startRun({ seed: ladder.begin() });
+  sim.debug.gotoWave(30);
+  clock.now += 60_000;
+  ladder.finish({ wave: 30, points: 9000, kills: 0, time: 1 }, sim.takeTape());
+  expect(hud.get().entry).toEqual({ state: 'refused', reason: 'result', again: false });
+  expect(line.asked.filter((path) => path === '/api/scores')).toEqual([]);
+});
+
+it('turns the pages of a long board without a gap, and finds the player in it', async () => {
+  const { clock, store } = await openBoard();
+  const lines = Array.from({ length: 180 }, (_, i) => ({ owner: `lost:salt:${i}`, span: 'all', name: `Player ${i}`, wave: 2 + i, points: 3000 + i, kills: 1, time: 900, at: clock.now, proven: null, details: null }));
+  store.restoreExport(lines);
+  const { hud, ladder, ready, until } = visit();
+  await ready();
+  play(ladder, clock);
+  await ladder.sign('Lan');
+  await until(({ entry }) => entry.state === 'placed');
+  const rows = (): BoardRow[] => hud.get().ladder.board?.rows ?? [];
+  const inOrder = () => rows().every(({ place }, i) => i === 0 || place === rows()[i - 1].place + 1);
+
+  await ladder.load('all');
+  expect([rows().length, rows()[0].place]).toEqual([PAGE, 1]);
+  await ladder.extend('after');
+  expect([rows().length, inOrder()]).toEqual([2 * PAGE, true]);
+  const { opened } = hud.get().ladder;
+
+  await ladder.load('all', 'me');
+  expect(hud.get().ladder.opened).toBe(opened + 1);
+  expect(rows().some(({ you }) => you)).toBe(true);
+  while (rows()[0].place > 1) await ladder.extend('before');
+  expect([rows().length, inOrder()]).toEqual([181, true]);
+
+  // Whoever changes his mind gets what he asked for last.
+  await Promise.all([ladder.load('week'), ladder.load('all')]);
+  expect(hud.get().ladder).toMatchObject({ span: 'all', state: 'ready', board: { span: 'all' } });
+
+  // What is there stays when the next page does not come.
+  line.away = 1;
+  await ladder.extend('after');
+  expect([hud.get().ladder.state, rows().length]).toEqual(['failed', PAGE]);
+});
+
+it('gives a line another name, shares it with a second device, and takes it off', async () => {
+  const { clock, store } = await openBoard();
+  const phone = visit();
+  await phone.ready();
+  play(phone.ladder, clock);
+  await phone.ladder.sign('Lan');
+  await phone.until(({ entry }) => entry.state === 'placed');
+
+  await phone.ladder.rename('x');
+  expect(phone.hud.get().own).toEqual({ state: 'failed', reason: 'name' });
+  await phone.ladder.rename('Minh Châu');
+  expect(phone.hud.get()).toMatchObject({ playerName: 'Minh Châu', own: { state: 'done', what: 'renamed' } });
+  await phone.ladder.makeCode();
+  const { own: pass } = phone.hud.get();
+  if (pass.state !== 'code') throw new Error('no code');
+
+  vi.stubGlobal('localStorage', new Drawer());
+  const computer = visit();
+  await computer.ladder.makeCode();
+  expect(computer.hud.get().own).toEqual({ state: 'failed', reason: 'request' });
+  await computer.ladder.useCode('nonsense');
+  expect(computer.hud.get().own).toEqual({ state: 'failed', reason: 'code' });
+  await computer.ladder.useCode(` ${pass.code.toLowerCase()} `);
+  expect(computer.hud.get()).toMatchObject({ playerName: 'Minh Châu', own: { state: 'done', what: 'linked' } });
+  await computer.until(({ ladder }) => ladder.board?.you?.name === 'Minh Châu');
+
+  await computer.ladder.leave();
+  expect(computer.hud.get()).toMatchObject({ playerName: '', own: { state: 'done', what: 'left' } });
+  expect(store.top('all', 10)).toEqual([]);
+});

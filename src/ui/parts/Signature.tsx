@@ -1,55 +1,45 @@
 /** The last run on its way to the leaderboard: the name, then the place, or what went wrong. */
-import { useId, useState, type FormEvent } from 'react';
-import { NAME, type Refusal, type Standing } from '../../../server/protocol';
+import { useState } from 'react';
+import { NAME, type Standing } from '../../../server/protocol';
+import type { Entry } from '../../net/ladder';
 import { count, ordinal } from '../format';
 import { useHud, type GameCommands } from '../store';
 import { Button } from './Button';
-
-const REASONS: Record<Refusal, string> = {
-  name: `Use ${NAME.shortest} to ${NAME.longest} letters, digits or spaces.`,
-  ticket: 'The leaderboard no longer knows this run.',
-  result: 'The leaderboard did not accept this run.',
-  request: 'The leaderboard did not accept this run.',
-  busy: 'Too many tries. Wait a moment.',
-  down: 'The leaderboard cannot be reached.',
-};
+import { LineForm } from './LineForm';
+import { REFUSALS } from './refusals';
 
 function placing({ all, week }: Standing): string {
   const among = all.total === 1 ? '1 player' : `${count(all.total)} players`;
   return `${ordinal(all.place)} of ${among}, ${ordinal(week.place)} this week`;
 }
 
-function NameForm({ onSign }: { onSign(name: string): void }) {
-  const known = useHud((s) => s.playerName);
-  const [name, setName] = useState(known);
-  const field = useId();
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    onSign(name);
-  };
-  return (
-    <form className="signature__form" onSubmit={submit}>
-      <label className="menu__label" htmlFor={field}>
-        Your name on the leaderboard
-      </label>
-      <div className="signature__line">
-        <input
-          id={field}
-          className="signature__field"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          maxLength={NAME.longest * 2}
-          autoComplete="nickname"
-          autoCapitalize="words"
-          spellCheck={false}
-          enterKeyHint="done"
-        />
-        <button type="submit" className="button display">
-          Enter it
-        </button>
-      </div>
-    </form>
-  );
+function News({ entry, name }: { entry: Entry; name: string }) {
+  switch (entry.state) {
+    case 'sending':
+      return 'Entering the leaderboard';
+    case 'checking':
+      return 'The leaderboard is playing your run again to check it';
+    case 'apart':
+      return 'The leaderboard was out of reach when this run began, so it does not count there.';
+    case 'refused':
+      return REFUSALS[entry.reason];
+    case 'placed': {
+      const { ahead } = entry.standing;
+      return (
+        <>
+          <bdi className="signature__name display">{name}</bdi>
+          <span>{placing(entry.standing)}</span>
+          {ahead && (
+            <span className="signature__ahead">
+              Next to beat: <bdi>{ahead.name}</bdi>, wave {ahead.wave}, {count(ahead.points)} points
+            </span>
+          )}
+        </>
+      );
+    }
+    default:
+      return null;
+  }
 }
 
 export function Signature({ game }: { game: GameCommands }) {
@@ -66,22 +56,16 @@ export function Signature({ game }: { game: GameCommands }) {
   return (
     <div className="signature">
       <p className="signature__news" role="status">
-        {entry.state === 'sending' && 'Entering the leaderboard'}
-        {entry.state === 'refused' && REASONS[entry.reason]}
-        {entry.state === 'placed' && !renaming && (
-          <>
-            <bdi className="signature__name display">{name}</bdi>
-            <span>{placing(entry.standing)}</span>
-          </>
-        )}
+        {!renaming && <News entry={entry} name={name} />}
       </p>
-      {asks && <NameForm onSign={sign} />}
+      {asks && <LineForm label="Your name on the leaderboard" action="Enter it" initial={name} maxLength={NAME.longest * 2} onSubmit={sign} />}
       {entry.state === 'placed' && !renaming && (
         <button type="button" className="link" onClick={() => setRenaming(true)}>
           Change name
         </button>
       )}
       {entry.state === 'refused' && entry.again && !asks && <Button onClick={() => sign(name)}>Try again</Button>}
+      {entry.state === 'refused' && entry.reason === 'rules' && <Button onClick={() => location.reload()}>Load the new version</Button>}
     </div>
   );
 }

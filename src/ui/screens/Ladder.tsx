@@ -1,109 +1,263 @@
 /** The leaderboard, over the title or the end screen. */
-import { useEffect, useRef } from 'react';
-import type { Board, BoardRow } from '../../../server/protocol';
-import { clock, count } from '../format';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { PAGE, type Board, type BoardRow, type RunDetails, type Span } from '../../../server/protocol';
+import { BIOME_NAMES, BLADES, BLESSINGS, OMENS } from '../../game/config';
+import type { BiomeId, BladeArchetype, BlessingId, OmenId } from '../../game/types';
+import { clock, count, day, roman, week } from '../format';
 import { useFocusWhen } from '../hooks';
+import { BladeGlyph } from '../parts/BladeGlyph';
 import { Button } from '../parts/Button';
 import { SpanChoice } from '../parts/Choice';
+import { Emblem } from '../parts/Emblem';
+import { OwnLine } from '../parts/OwnLine';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
 
-function Row({ row }: { row: BoardRow }) {
+const COLUMNS = 5;
+
+/** The board may hold runs of a newer game than this page, with names that it has never heard. */
+const known = <T extends object>(table: T, name: string): name is Extract<keyof T, string> => Object.hasOwn(table, name);
+
+function seasonOf({ season, omen }: RunDetails): string {
+  const name = known(BIOME_NAMES, season) ? BIOME_NAMES[season as BiomeId].meaning : season;
+  return omen && known(OMENS, omen) ? `${name}, ${OMENS[omen as OmenId].meaning}` : name;
+}
+
+/** With what he fell: his blades, then his blessings. */
+function Kit({ blades, blessings }: RunDetails) {
+  const gifts = Object.entries(blessings).filter(([id]) => known(BLESSINGS, id)) as [BlessingId, number][];
   return (
-    <tr className={row.you ? 'ladder__row ladder__row--you' : 'ladder__row'}>
-      <td className="ladder__place display">{row.place}</td>
-      <th scope="row" className="ladder__name">
-        <bdi>{row.name}</bdi>
-        {row.you && <span className="ladder__you">you</span>}
-      </th>
-      <td className="ladder__wave display">{row.wave}</td>
-      <td>{count(row.points)}</td>
-      <td className="ladder__time">{clock(row.time)}</td>
-    </tr>
+    <>
+      {blades.length > 0 && (
+        <ul className="ladder__blades" aria-label="Blades">
+          {blades.map(([family, tier], i) => {
+            if (!known(BLADES, family)) return null;
+            return (
+              <li key={i}>
+                <BladeGlyph archetype={family as BladeArchetype} />
+                <span className="sr-only">{BLADES[family as BladeArchetype].meaning}, tier </span>
+                <span className="display">{roman(tier)}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {gifts.length > 0 && (
+        <ul className="gifts gifts--named" aria-label="Blessings">
+          {gifts.map(([id, level]) => (
+            <li key={id} className="gift">
+              <Emblem blessing={id} />
+              <span className="gift__name display" lang="vi">
+                {BLESSINGS[id].name}
+              </span>
+              <span className="gift__level display">{roman(level)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 
-function Ranking({ board }: { board: Board }) {
-  const { rows, you } = board;
-  const table = useRef<HTMLTableElement>(null);
+function Details({ row: { at, kills, time, details } }: { row: BoardRow }) {
+  const facts: [string, string][] = [
+    ['Fell on', day(at)],
+    ['Time', clock(time)],
+    ['Enemies', count(kills)],
+  ];
+  if (details) facts.push(['Bosses', count(details.bosses)], ['Season', seasonOf(details)]);
+  return (
+    <div className="ladder__details">
+      <dl className="ladder__facts">
+        {facts.map(([label, value]) => (
+          <div key={label}>
+            <dt className="menu__label">{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {details ? <Kit {...details} /> : <p className="menu__label">Entered before the leaderboard checked runs.</p>}
+    </div>
+  );
+}
+
+/** A line, which opens to show what the run was like. `apart` is the player's own, below a list that he is not in. */
+function Row({ row, apart }: { row: BoardRow; apart?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const details = useId();
+  return (
+    <>
+      <tr className={row.you ? 'ladder__row ladder__row--you' : 'ladder__row'} data-open={open} onClick={apart ?? (() => setOpen(!open))}>
+        <td className="ladder__place display">{count(row.place)}</td>
+        <th scope="row" className="ladder__name">
+          {/* The click goes on to the line, which is the larger target. */}
+          <button type="button" className="ladder__open" aria-expanded={apart ? undefined : open} aria-controls={open ? details : undefined}>
+            <bdi>{row.name}</bdi>
+            {row.you && <span className="ladder__you">you</span>}
+            {apart && <span className="sr-only">, show my place</span>}
+          </button>
+        </th>
+        <td className="ladder__wave display">{row.wave}</td>
+        <td>{count(row.points)}</td>
+        <td className="ladder__time">{clock(row.time)}</td>
+      </tr>
+      {open && (
+        <tr id={details} className="ladder__more">
+          <td colSpan={COLUMNS}>
+            <Details row={row} />
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
+function Ranking({ board, opened, busy, game }: { board: Board; opened: number; busy: boolean; game: GameCommands }) {
+  const { rows, you, total, span } = board;
+  const top = useRef<HTMLDivElement>(null);
+  const [first, last] = [rows[0].place, rows[rows.length - 1].place];
+  /** How far the list went on below what was in sight, before it grew upwards. */
+  const rest = useRef<{ first: number; below: number } | null>(null);
+
   // Straight to the player's own line, wherever it is in the list.
   useEffect(() => {
-    const list = table.current?.parentElement;
-    const own = table.current?.querySelector<HTMLElement>('tbody .ladder__row--you');
+    const list = top.current?.parentElement;
+    const own = list?.querySelector<HTMLElement>('tbody .ladder__row--you');
     if (list) list.scrollTop = own ? own.offsetTop - (list.clientHeight - own.offsetHeight) / 2 : 0;
-  }, [board]);
-  const below = you && !rows.some((row) => row.you) ? you : null;
+  }, [opened]);
+
+  // What was in sight stays there when others come in above it.
+  useLayoutEffect(() => {
+    const list = top.current?.parentElement;
+    if (list && rest.current && first < rest.current.first) list.scrollTop = list.scrollHeight - rest.current.below;
+    rest.current = null;
+  }, [first]);
+  const before = () => {
+    const list = top.current?.parentElement;
+    if (list) rest.current = { first, below: list.scrollHeight - list.scrollTop };
+    game.extendLadder('before');
+  };
+
+  const range = (from: number, to: number) => `Show places ${count(from)} to ${count(to)}`;
   return (
-    <table ref={table} className="ladder__table">
-      <thead>
-        <tr>
-          <th scope="col">
-            <span className="sr-only">Place</span>
-          </th>
-          <th scope="col">Name</th>
-          <th scope="col">Wave</th>
-          <th scope="col">Points</th>
-          <th scope="col" className="ladder__time">
-            Time
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <Row key={row.place} row={row} />
-        ))}
-      </tbody>
-      {below && (
-        <tfoot>
-          <Row row={below} />
-        </tfoot>
-      )}
-    </table>
+    <div ref={top} aria-busy={busy}>
+      {first > 1 && <Button onClick={before}>{range(Math.max(1, first - PAGE), first - 1)}</Button>}
+      <table className="ladder__table">
+        <thead>
+          <tr>
+            <th scope="col">
+              <span className="sr-only">Place</span>
+            </th>
+            <th scope="col">Name</th>
+            <th scope="col">Wave</th>
+            <th scope="col">Points</th>
+            <th scope="col" className="ladder__time">
+              Time
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <Row key={row.place} row={row} />
+          ))}
+        </tbody>
+        {you && !rows.some((row) => row.you) && (
+          <tfoot>
+            <Row row={you} apart={() => game.openLadder(span, 'me')} />
+          </tfoot>
+        )}
+      </table>
+      {last < total && <Button onClick={() => game.extendLadder('after')}>{range(last + 1, Math.min(total, last + PAGE))}</Button>}
+    </div>
   );
 }
 
+const NOBODY = (span: Span) => {
+  if (span === 'all') return 'Nobody is on the board yet. The first run leads.';
+  return span === 'week' ? 'Nobody has fallen this week. The first run leads.' : 'Nobody fell in that week.';
+};
+
 function Contents({ game }: { game: GameCommands }) {
-  const { span, state, board } = useHud((s) => s.ladder);
-  if (board && board.rows.length > 0) return <Ranking board={board} />;
-  if (state === 'failed') {
+  const { span, state, board, opened } = useHud((s) => s.ladder);
+  const failed = state === 'failed' && (
+    <div className="ladder__note">
+      <p>The leaderboard cannot be reached.</p>
+      <Button onClick={() => game.openLadder(span)}>Try again</Button>
+    </div>
+  );
+  if (board && board.rows.length > 0) {
     return (
-      <div className="ladder__note">
-        <p>The leaderboard cannot be reached.</p>
-        <Button onClick={() => game.openLadder(span)}>Try again</Button>
-      </div>
+      <>
+        <Ranking key={board.span} board={board} opened={opened} busy={state === 'loading'} game={game} />
+        {failed}
+      </>
     );
   }
-  if (state === 'loading') return <p className="ladder__note">Loading</p>;
-  return <p className="ladder__note">{span === 'week' ? 'Nobody has fallen this week. The first run leads.' : 'Nobody is on the board yet. The first run leads.'}</p>;
+  return failed || <p className="ladder__note">{state === 'loading' ? 'Loading' : NOBODY(span)}</p>;
+}
+
+/** From one week to the next that has anybody on it. */
+function Weeks({ game }: { game: GameCommands }) {
+  const { span, board } = useHud((s) => s.ladder);
+  if (span === 'all' || !board?.week) return null;
+  const step = (to: string | null, label: string, sign: string) => (
+    <button type="button" className="tool ladder__step" aria-label={label} title={label} disabled={!to} onClick={() => to && game.openLadder(to as Span)}>
+      <span aria-hidden="true">{sign}</span>
+    </button>
+  );
+  return (
+    <div className="ladder__weeks" role="group" aria-label="Week">
+      {step(board.earlier, 'Earlier week', '‹')}
+      <span aria-live="polite">{week(board.week)}</span>
+      {step(board.later, 'Later week', '›')}
+    </div>
+  );
 }
 
 export function Ladder({ game, open, touch }: MenuScreenProps<GameCommands>) {
   const close = useRef<HTMLButtonElement>(null);
   const total = useHud((s) => s.ladder.board?.total ?? 0);
+  const [own, setOwn] = useState(false);
   useFocusWhen(open, close);
+  const turn = (to: boolean) => {
+    setOwn(to);
+    game.putAway();
+  };
   useEffect(() => {
     if (!open) return;
-    const leave = (event: KeyboardEvent) => event.key === 'Escape' && game.closeLadder();
+    const leave = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (own) turn(false);
+      else game.closeLadder();
+    };
     window.addEventListener('keydown', leave);
     return () => window.removeEventListener('keydown', leave);
-  }, [open, game]);
+  });
 
   return (
     <Menu className="ladder" labelledBy="ladder-title" open={open} modal>
       <div className="ladder__sheet">
         <header className="ladder__head">
           <h2 id="ladder-title" className="menu__title display">
-            Leaderboard
+            {own ? 'Your line' : 'Leaderboard'}
           </h2>
-          <SpanChoice onChange={(span) => game.openLadder(span)} />
-          <p className="ladder__total menu__label">{total > 0 && (total === 1 ? '1 player' : `${count(total)} players`)}</p>
+          {!own && (
+            <>
+              <SpanChoice onChange={(span) => game.openLadder(span)} />
+              <Weeks game={game} />
+              <p className="ladder__total menu__label">{total > 0 && (total === 1 ? '1 player' : `${count(total)} players`)}</p>
+            </>
+          )}
         </header>
         <div className="ladder__list" tabIndex={0} role="region" aria-labelledby="ladder-title">
-          <Contents game={game} />
+          {own ? <OwnLine game={game} /> : <Contents game={game} />}
         </div>
-        <Button ref={close} primary hint={touch ? undefined : 'Esc'} onClick={() => game.closeLadder()}>
-          Back
-        </Button>
+        <div className="ladder__foot">
+          <Button ref={close} primary hint={touch ? undefined : 'Esc'} onClick={() => (own ? turn(false) : game.closeLadder())}>
+            Back
+          </Button>
+          {!own && <Button onClick={() => turn(true)}>Your line</Button>}
+        </div>
       </div>
     </Menu>
   );

@@ -6,7 +6,7 @@ import type { DuelRecord, Verdict } from '../engine/duels';
 import type { RunRecord } from '../engine/record';
 import { BLANK, type SoulRecord } from '../engine/souls';
 import type { BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, EnemyKind, Exhibit, FormationId, OmenId, VolleyState, WavePhase } from '../game/types';
-import type { BoardView, Entry } from '../net/ladder';
+import type { BoardView, Entry, Own } from '../net/ladder';
 import type { QualityLevel } from '../render/contracts';
 
 /** `dead` is the end of a run, `verdict` that of a duel. */
@@ -123,6 +123,10 @@ export interface HudState {
   ladder: BoardView;
   /** The leaderboard lies over the title or the end screen. */
   ladderOpen: boolean;
+  /** What he is doing about his own line on it. */
+  own: Own;
+  /** The page is older than the leaderboard, so its runs no longer count. */
+  outdated: boolean;
   banner: HudBanner | null;
   debug: boolean;
   perf: PerfSample;
@@ -184,8 +188,10 @@ export const INITIAL_HUD: HudState = {
   verdict: null,
   playerName: '',
   entry: { state: 'none' },
-  ladder: { span: 'all', state: 'loading', board: null },
+  ladder: { span: 'all', state: 'loading', board: null, opened: 0 },
   ladderOpen: false,
+  own: { state: 'idle' },
+  outdated: false,
   banner: null,
   debug: false,
   perf: { fps: 0, frameMs: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, programs: 0, dpr: 1 },
@@ -250,8 +256,16 @@ export interface GameCommands {
   /** Turns what is on the page, in radians, and goes nearer (below 1) or further away. */
   turnPage(yaw: number, pitch: number): void;
   approachPage(factor: number): void;
-  openLadder(span: Span): void;
+  /** Opens a board, at a place or around the player, and makes the stretch that is open longer. */
+  openLadder(span: Span, from?: number | 'me'): void;
+  extendLadder(where: 'before' | 'after'): void;
   closeLadder(): void;
+  /** His own line: another name, a code for another device, the code of another device, and off the board. */
+  rename(name: string): void;
+  makeCode(): void;
+  useCode(code: string): void;
+  leaveLadder(): void;
+  putAway(): void;
   /** Hands over the label of an open lotus, or null when it is gone. The game keeps it in place from then on. */
   pin(index: number, label: HTMLElement | null): void;
 }

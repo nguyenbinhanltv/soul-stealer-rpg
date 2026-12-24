@@ -1,14 +1,18 @@
 /**
- * What a run can have come to at most. The rules of the game run in the browser, so a result can be made up;
- * this only keeps out what no run could reach. tests/board.test.ts sends whole bot runs through it.
+ * What a run can have come to at most. The judge replays every run that counts (judge.ts); this turns down what no
+ * run could reach before that costs anything. tests/board.test.ts sends whole bot runs through it.
  */
 import type { RunResult } from './protocol.ts';
 
 const HIGHEST_WAVE = 500;
+/** Three hours of play. Nobody lives that long, and somebody has to pay for the replay. */
+export const MOST_TICKS = 3 * 3600 * 60;
+/** What a tape of that length can come to, unpacked: a restless thumb changes it with every tick. */
+export const MOST_BYTES = MOST_TICKS * 6;
 /** Seconds that even the quickest wave takes, from one start to the next. */
 const QUICKEST_WAVE = 12;
 /** Clocks and slow connections. */
-const LENIENCE = 10;
+export const LENIENCE = 10;
 /** Every wave survived is worth this times its number: see WAVE_POINTS in src/game/waves.ts. */
 const WAVE_POINTS = 25;
 

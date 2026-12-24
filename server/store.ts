@@ -1,9 +1,9 @@
-/** Keeps the best run of every player, for all time and for this week, in one SQLite file. */
-import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+/** Keeps the best run of every player, for all time and for each week, in one SQLite file. */
+import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
-import type { Board, BoardRow, Place, RunResult, Span, Standing } from './protocol.ts';
+import { CODE, PAGE, type Board, type BoardRow, type ExportLine, type Fate, type Pass, type Place, type RunDetails, type RunResult, type Span, type Standing } from './protocol.ts';
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS runs (
@@ -24,19 +24,84 @@ const SCHEMA = `
     PRIMARY KEY (player, span)
   ) WITHOUT ROWID;
   CREATE INDEX IF NOT EXISTS bests_in_order ON bests (span, wave DESC, points DESC, time, at, player);
+
+  CREATE TABLE IF NOT EXISTS trials (
+    id TEXT PRIMARY KEY,
+    player TEXT NOT NULL,
+    name TEXT NOT NULL,
+    wave INTEGER NOT NULL,
+    points INTEGER NOT NULL,
+    kills INTEGER NOT NULL,
+    time REAL NOT NULL,
+    at INTEGER NOT NULL,
+    rules TEXT NOT NULL,
+    longest INTEGER NOT NULL,
+    tape BLOB NOT NULL,
+    tries INTEGER NOT NULL DEFAULT 0,
+    doubt TEXT
+  );
+  CREATE TABLE IF NOT EXISTS links (key TEXT PRIMARY KEY, player TEXT NOT NULL) WITHOUT ROWID;
+  CREATE TABLE IF NOT EXISTS passes (code TEXT PRIMARY KEY, player TEXT NOT NULL, until INTEGER NOT NULL) WITHOUT ROWID;
+  CREATE TABLE IF NOT EXISTS salts (salt TEXT PRIMARY KEY) WITHOUT ROWID;
 `;
+/**
+ * What the tables above have gained since they first went live. Only ever add to them, and never what an older server
+ * would trip over: during a release both have the file open for a moment.
+ */
+const LATER = [
+  /** The version of the game the run is played with. Null for tickets from before there were replays. */
+  ['runs', 'rules', 'TEXT'],
+  /** The points the replay came to. A line that an older server has written over since does not have them any more. */
+  ['bests', 'proven', 'INTEGER'],
+  ['bests', 'details', 'TEXT'],
+] as const;
+
 const IN_ORDER = 'wave DESC, points DESC, time, at, player';
 /** Rows that stand before the given one. */
 const AHEAD = '(wave, points) > (:wave, :points) OR (wave = :wave AND points = :points AND (time, at, player) < (:time, :at, :player))';
+const LINE = 'player, span, name, wave, points, kills, time, at, proven, details';
 
-const TICKET_LASTS = 24 * 3600_000;
+const HOUR = 3600_000;
+const DAY = 24 * HOUR;
+const TICKET_LASTS = DAY;
+/** Refused runs are kept this long, for whoever wants to know why. */
+const DOUBTS_LAST = 7 * DAY;
+const WEEKS_KEPT = 52;
 /** The last ones fall off the board beyond this many, so that nobody can fill the disk. */
 const MOST_PLAYERS = 100_000;
+/** Runs that may wait for the judge: of one player, and the bytes of all of them. */
+const MOST_WAITING = 3;
+const MOST_WAITING_BYTES = 32e6;
+/** How often a run is replayed that ends the worker, or the server with it. */
+const MOST_TRIES = 4;
+const PASS_LASTS = 10 * 60_000;
+const COPIES_KEPT = 7;
+const LINES_AT_ONCE = 500;
 
 interface Row extends RunResult {
   player: string;
+  span: string;
   name: string;
   at: number;
+  proven: number | null;
+  details: string | null;
+}
+
+/** A run that waits for its replay. */
+export interface Trial extends RunResult {
+  id: string;
+  rules: string;
+  tape: Uint8Array;
+  /** Seconds it can have lasted at most. */
+  longest: number;
+}
+
+export interface Doubt extends RunResult {
+  id: string;
+  name: string;
+  at: number;
+  rules: string;
+  doubt: string;
 }
 
 /** The Monday on which the week began, UTC. It names the board of that week. */
@@ -48,8 +113,12 @@ export function weekOf(now: number): string {
 
 /** The key itself never reaches the disk: whoever reads the file cannot play in someone's name. */
 export const disguise = (key: string) => createHash('sha256').update(key).digest('hex');
+/** What an export calls a player. Another export, with another salt, calls him something else. */
+const ownerOf = (salt: string, player: string) => `${salt}:${disguise(`${salt}:${player}`)}`;
+/** A line that was restored from an export belongs to one of these until its player shows up. */
+const LOST = 'lost:';
 
-export type Claim = { state: 'open' | 'counted'; started: number } | { state: 'unknown' };
+export type Claim = { state: 'open' | 'counted'; started: number; rules: string | null } | { state: 'unknown' };
 
 export class Store {
   private readonly db: DatabaseSync;
@@ -60,7 +129,13 @@ export class Store {
     this.db = new DatabaseSync(file);
     // During a rollout two servers share the file for a moment.
     this.db.exec('PRAGMA busy_timeout = 3000');
-    this.db.exec(SCHEMA);
+    this.together(() => {
+      this.db.exec(SCHEMA);
+      for (const [table, column, type] of LATER) {
+        const known = this.one('SELECT 1 FROM pragma_table_info(:table) WHERE name = :column', { table, column });
+        if (!known) this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+      }
+    });
   }
 
   close(): void {
@@ -93,45 +168,122 @@ export class Store {
 
   // --- Runs ------------------------------------------------------------------
 
-  /** A ticket for the run that begins now. */
-  begin(now: number): string {
+  /** A ticket for a run by these rules. It carries the seed, so it is there before the run begins. */
+  begin(now: number, rules: string | null = null): string {
     const id = randomUUID();
     this.together(() => {
       this.run('DELETE FROM runs WHERE started < :oldest', { oldest: now - TICKET_LASTS });
-      this.run('INSERT INTO runs (id, started) VALUES (:id, :now)', { id, now });
+      this.run('INSERT INTO runs (id, started, rules) VALUES (:id, :now, :rules)', { id, now, rules });
     });
     return id;
   }
 
   /** What a ticket is worth to this player. One already counted for him is no error: his browser may not have heard the answer. */
   claim(id: string, player: string, now: number): Claim {
-    const run = this.one<{ started: number; player: string | null }>('SELECT started, player FROM runs WHERE id = :id AND started >= :oldest', { id, oldest: now - TICKET_LASTS });
+    const run = this.one<{ started: number; player: string | null; rules: string | null }>('SELECT started, player, rules FROM runs WHERE id = :id AND started >= :oldest', { id, oldest: now - TICKET_LASTS });
     if (!run || (run.player !== null && run.player !== player)) return { state: 'unknown' };
-    return { state: run.player === null ? 'open' : 'counted', started: run.started };
+    return { state: run.player === null ? 'open' : 'counted', started: run.started, rules: run.rules };
   }
 
-  /** Counts a run, on each board only if it is the player's best there. */
+  /** Of two requests with one ticket only the first gets it unused. */
+  private redeem(id: string, player: string): boolean {
+    return this.run('UPDATE runs SET player = :player WHERE id = :id AND player IS NULL', { player, id }) > 0;
+  }
+
+  /** Counts a run at once, on each board only if it is the player's best there. */
   record(id: string, player: string, name: string, result: RunResult, now: number): Standing {
     return this.together(() => {
-      const week = weekOf(now);
-      // Of two requests with one ticket only the first gets here with it unused.
-      const fresh = this.run('UPDATE runs SET player = :player WHERE id = :id AND player IS NULL', { player, id }) > 0;
-      this.run("DELETE FROM bests WHERE span <> 'all' AND span < :week", { week });
-      if (fresh) for (const span of ['all', week]) this.enter({ ...result, player, name, at: now }, span);
-      this.run('UPDATE bests SET name = :name WHERE player = :player', { name, player });
-      this.trim();
-      return { all: this.placeOf(player, 'all'), week: this.placeOf(player, week) };
+      if (this.redeem(id, player)) this.enterBoth({ ...result, player, name, at: now }, null);
+      this.rename(player, name);
+      return this.standing(player, now);
     });
   }
 
-  private enter({ player, name, wave, points, kills, time, at }: Row, span: string): void {
+  /** Whether it would change anything for him. */
+  improves(player: string, { wave, points, time }: RunResult, now: number): boolean {
+    return ['all', weekOf(now)].some((span) => {
+      const row = this.rowOf(player, span);
+      return !row || wave > row.wave || (wave === row.wave && (points > row.points || (points === row.points && time < row.time)));
+    });
+  }
+
+  // --- Trials --------------------------------------------------------------------
+
+  /** Whether he, or everybody together, has too much waiting already. */
+  crowded(player: string): boolean {
+    const { own, bytes } = this.one<{ own: number; bytes: number }>('SELECT count(*) FILTER (WHERE player = :player) AS own, coalesce(sum(length(tape)), 0) AS bytes FROM trials WHERE doubt IS NULL', { player }) ?? { own: 0, bytes: 0 };
+    return own >= MOST_WAITING || bytes >= MOST_WAITING_BYTES;
+  }
+
+  /** Lets a run wait for the judge. */
+  queue(id: string, player: string, name: string, { wave, points, kills, time }: RunResult, evidence: { rules: string; tape: Uint8Array; longest: number }, now: number): void {
+    this.together(() => {
+      this.run('DELETE FROM trials WHERE doubt IS NOT NULL AND at < :oldest', { oldest: now - DOUBTS_LAST });
+      if (!this.redeem(id, player)) return;
+      this.run(
+        `INSERT INTO trials (id, player, name, wave, points, kills, time, at, rules, longest, tape)
+           VALUES (:id, :player, :name, :wave, :points, :kills, :time, :now, :rules, :longest, :tape)`,
+        { id, player, name, wave, points, kills, time, now, ...evidence },
+      );
+    });
+  }
+
+  /** The next one to replay, the shortest first: nobody waits behind hours of somebody else's play. */
+  nextTrial(): Trial | undefined {
+    return this.together(() => {
+      this.run("UPDATE trials SET doubt = 'it could not be replayed' WHERE doubt IS NULL AND tries >= :most", { most: MOST_TRIES });
+      const trial = this.one<Trial>('SELECT id, wave, points, kills, time, rules, longest, tape FROM trials WHERE doubt IS NULL ORDER BY tries, time LIMIT 1');
+      if (trial) this.run('UPDATE trials SET tries = tries + 1 WHERE id = :id', { id: trial.id });
+      return trial;
+    });
+  }
+
+  /** The judge has spoken: either what the run was like, or why it is not believed. Another server may have been quicker. */
+  settle(id: string, verdict: RunDetails | string): void {
+    this.together(() => {
+      const trial = this.one<Row>('SELECT player, name, wave, points, kills, time, at FROM trials WHERE id = :id AND doubt IS NULL', { id });
+      if (!trial) return;
+      if (typeof verdict === 'string') {
+        this.run('UPDATE trials SET doubt = :verdict WHERE id = :id', { verdict, id });
+        return;
+      }
+      this.run('DELETE FROM trials WHERE id = :id', { id });
+      this.enterBoth(trial, verdict);
+      this.rename(trial.player, trial.name);
+    });
+  }
+
+  waiting(): number {
+    return this.one<{ total: number }>('SELECT count(*) AS total FROM trials WHERE doubt IS NULL')?.total ?? 0;
+  }
+
+  /** What has become of a run he has handed in, or why it was refused. */
+  fate(id: string, player: string, now: number): Fate | 'result' {
+    const trial = this.one<{ doubt: string | null }>('SELECT doubt FROM trials WHERE id = :id', { id });
+    if (!trial) return this.standing(player, now);
+    return trial.doubt === null ? { state: 'checking' } : 'result';
+  }
+
+  // --- Lines ----------------------------------------------------------------------
+
+  /** `details` come from a replay, and prove the run. */
+  private enterBoth(run: Omit<Row, 'span' | 'proven' | 'details'>, details: RunDetails | null): void {
+    const week = weekOf(run.at);
+    const evidence = { proven: details && run.points, details: details && JSON.stringify(details) };
+    for (const span of ['all', week]) this.enter({ ...run, span, ...evidence });
+    this.run("DELETE FROM bests WHERE span <> 'all' AND span < :oldest", { oldest: weekOf(run.at - WEEKS_KEPT * 7 * DAY) });
+    this.trim();
+  }
+
+  private enter({ player, span, name, wave, points, kills, time, at, proven, details }: Row): void {
     this.run(
-      `INSERT INTO bests (player, span, name, wave, points, kills, time, at)
-         VALUES (:player, :span, :name, :wave, :points, :kills, :time, :at)
+      `INSERT INTO bests (${LINE})
+         VALUES (:player, :span, :name, :wave, :points, :kills, :time, :at, :proven, :details)
          ON CONFLICT (player, span) DO UPDATE
-         SET wave = excluded.wave, points = excluded.points, kills = excluded.kills, time = excluded.time, at = excluded.at
+         SET wave = excluded.wave, points = excluded.points, kills = excluded.kills, time = excluded.time, at = excluded.at,
+             proven = excluded.proven, details = excluded.details
          WHERE (excluded.wave, excluded.points, -excluded.time) > (wave, points, -time)`,
-      { player, span, name, wave, points, kills, time, at },
+      { player, span, name, wave, points, kills, time, at, proven: proven ?? null, details: details ?? null },
     );
   }
 
@@ -148,7 +300,7 @@ export class Store {
   }
 
   private rowOf(player: string, span: string): Row | undefined {
-    return this.one<Row>('SELECT player, name, wave, points, kills, time, at FROM bests WHERE player = :player AND span = :span', { player, span });
+    return this.one<Row>(`SELECT ${LINE} FROM bests WHERE player = :player AND span = :span`, { player, span });
   }
 
   /** Place 0 means that he is not on it. */
@@ -161,30 +313,187 @@ export class Store {
     return { place: (ahead?.ahead ?? 0) + 1, total };
   }
 
-  board(span: Span, player: string | null, most: number, now: number): Board {
-    const key = span === 'all' ? 'all' : weekOf(now);
-    const show = ({ name, wave, points, time, player: owner }: Row, place: number): BoardRow => ({ place, name, wave, points, time, you: owner === player });
-    const rows = this.top(key, most).map((row, i) => show(row, i + 1));
-    const own = player === null ? undefined : this.rowOf(player, key);
-    return { span, total: this.count(key), rows, you: own ? show(own, this.placeOf(own.player, key).place) : null };
+  standing(player: string, now: number): Standing {
+    const all = this.placeOf(player, 'all');
+    const [next] = all.place > 1 ? this.top('all', 1, all.place - 1) : [];
+    return { state: 'placed', all, week: this.placeOf(player, weekOf(now)), ahead: next ? { name: next.name, wave: next.wave, points: next.points } : null };
   }
 
-  top(span: string, most: number): Row[] {
-    return this.all<Row>(`SELECT player, name, wave, points, kills, time, at FROM bests WHERE span = :span ORDER BY ${IN_ORDER} LIMIT :most`, { span, most });
+  /** A page of it, from a place on or around the player. */
+  board(span: Span, player: string | null, now: number, from: number | 'me' = 1): Board {
+    const thisWeek = weekOf(now);
+    const week = span === 'all' ? null : span === 'week' ? thisWeek : span;
+    const key = week ?? 'all';
+    const total = this.count(key);
+    const show = ({ name, wave, points, kills, time, at, proven, details, player: owner }: Row, place: number): BoardRow => ({
+      place,
+      name,
+      wave,
+      points,
+      kills,
+      time,
+      at,
+      details: details !== null && proven === points ? (JSON.parse(details) as RunDetails) : null,
+      you: owner === player,
+    });
+    const own = player === null ? undefined : this.rowOf(player, key);
+    const you = own ? show(own, this.placeOf(own.player, key).place) : null;
+    const first = from === 'me' ? Math.max(1, (you?.place ?? 1) - PAGE / 2) : from;
+    const rows = this.top(key, PAGE, first).map((row, i) => show(row, first + i));
+    const next = (sql: string) => this.one<{ week: string | null }>(`SELECT ${sql}`, { week })?.week ?? null;
+    return {
+      span,
+      week,
+      earlier: week && next("max(span) AS week FROM bests WHERE span <> 'all' AND span < :week"),
+      later: week && (next("min(span) AS week FROM bests WHERE span <> 'all' AND span > :week") ?? (week < thisWeek ? thisWeek : null)),
+      total,
+      rows,
+      you,
+    };
+  }
+
+  top(span: string, most: number, from = 1): Row[] {
+    return this.all<Row>(`SELECT ${LINE} FROM bests WHERE span = :span ORDER BY ${IN_ORDER} LIMIT :most OFFSET :skip`, { span, most, skip: from - 1 });
+  }
+
+  // --- Players -----------------------------------------------------------------------
+
+  /** The player a key stands for. After a restore he may still be waiting there under the name an export gave him. */
+  playerOf(key: string): string {
+    const own = disguise(key);
+    const player = this.one<{ player: string }>('SELECT player FROM links WHERE key = :own', { own })?.player ?? own;
+    for (const { salt } of this.all<{ salt: string }>('SELECT salt FROM salts')) {
+      const owner = LOST + ownerOf(salt, player);
+      if (this.one('SELECT 1 FROM bests WHERE player = :owner LIMIT 1', { owner })) this.together(() => this.merge(owner, player));
+    }
+    return player;
+  }
+
+  nameOf(player: string): string | null {
+    return this.one<{ name: string }>('SELECT name FROM bests WHERE player = :player LIMIT 1', { player })?.name ?? null;
+  }
+
+  rename(player: string, name: string): number {
+    this.run('UPDATE trials SET name = :name WHERE player = :player', { name, player });
+    return this.run('UPDATE bests SET name = :name WHERE player = :player', { name, player });
+  }
+
+  /** Everything of one player becomes the other's. The better run of each board stays. */
+  private merge(from: string, to: string): void {
+    const name = this.nameOf(to) ?? this.nameOf(from);
+    for (const row of this.all<Row>(`SELECT ${LINE} FROM bests WHERE player = :from`, { from })) this.enter({ ...row, player: to });
+    this.run('DELETE FROM bests WHERE player = :from', { from });
+    for (const table of ['runs', 'trials', 'links']) this.run(`UPDATE ${table} SET player = :to WHERE player = :from`, { from, to });
+    if (name) this.rename(to, name);
+  }
+
+  /** A code with which another device can play for this player, or null if he has no line that it could play for. */
+  pass(player: string, now: number): Pass | null {
+    if (!this.nameOf(player)) return null;
+    const code = Array.from({ length: CODE.length }, () => CODE.letters[randomInt(CODE.letters.length)]).join('');
+    this.together(() => {
+      this.run('DELETE FROM passes WHERE until <= :now OR player = :player', { now, player });
+      this.run('INSERT INTO passes (code, player, until) VALUES (:code, :player, :until)', { code: disguise(code), player, until: now + PASS_LASTS });
+    });
+    return { code, lasts: PASS_LASTS / 1000 };
+  }
+
+  /** From now on this key stands for whoever got the code. Returns his name, or null if the code is no good. */
+  link(key: string, code: string, now: number): string | null {
+    const from = this.playerOf(key);
+    return this.together(() => {
+      const pass = this.one<{ player: string }>('SELECT player FROM passes WHERE code = :code AND until > :now', { code: disguise(code), now });
+      if (!pass) return null;
+      this.run('DELETE FROM passes WHERE code = :code', { code: disguise(code) });
+      const { player } = pass;
+      if (from !== player) {
+        this.merge(from, player);
+        const own = disguise(key);
+        // His own first key needs no link to himself.
+        if (own === player) this.run('DELETE FROM links WHERE key = :own', { own });
+        else this.run('INSERT INTO links (key, player) VALUES (:own, :player) ON CONFLICT (key) DO UPDATE SET player = excluded.player', { own, player });
+        if (from !== own) this.run('INSERT INTO links (key, player) VALUES (:from, :player) ON CONFLICT (key) DO UPDATE SET player = excluded.player', { from, player });
+      }
+      return this.nameOf(player);
+    });
+  }
+
+  /** Takes him off every board, with all that belongs to him. */
+  remove(player: string): number {
+    return this.together(() => {
+      for (const table of ['runs', 'trials', 'links', 'passes']) this.run(`DELETE FROM ${table} WHERE player = :player`, { player });
+      return this.run('DELETE FROM bests WHERE player = :player', { player });
+    });
   }
 
   // --- For whoever looks after it --------------------------------------------------
 
-  rename(player: string, name: string): number {
-    return this.run('UPDATE bests SET name = :name WHERE player = :player', { name, player });
+  doubts(): Doubt[] {
+    return this.all<Doubt>('SELECT id, name, wave, points, kills, time, at, rules, doubt FROM trials WHERE doubt IS NOT NULL ORDER BY at DESC');
   }
 
-  remove(player: string): number {
-    return this.run('DELETE FROM bests WHERE player = :player', { player });
+  tapeOf(id: string): Uint8Array | undefined {
+    return this.one<{ tape: Uint8Array }>('SELECT tape FROM trials WHERE id = :id', { id })?.tape;
   }
 
   /** A consistent copy, even while the server writes. */
   backup(file: string): void {
     this.run('VACUUM INTO :file', { file });
+  }
+
+  /** One copy a day, the last few of them. Returns the file if there is a new one. */
+  keepCopy(folder: string, now: number): string | null {
+    mkdirSync(folder, { recursive: true });
+    const file = join(folder, `board-${new Date(now).toISOString().slice(0, 10)}.sqlite`);
+    if (existsSync(file)) return null;
+    this.backup(file);
+    for (const old of readdirSync(folder).filter((name) => /^board-[\d-]+\.sqlite$/.test(name)).sort().slice(0, -COPIES_KEPT)) rmSync(join(folder, old));
+    return file;
+  }
+
+  /** What the boards show anyway, some lines at a time, with something in place of the player that only he can recognise. */
+  *export(): Generator<ExportLine[]> {
+    const salt = randomBytes(16).toString('hex');
+    let last = { player: '', span: '' };
+    for (;;) {
+      const rows = this.all<Row>(`SELECT ${LINE} FROM bests WHERE (player, span) > (:player, :span) ORDER BY player, span LIMIT :most`, { ...last, most: LINES_AT_ONCE });
+      if (rows.length === 0) return;
+      const { player, span } = rows[rows.length - 1];
+      last = { player, span };
+      yield rows.map(({ player: whose, details, ...row }) => ({
+        // Whoever has not come back since the last restore keeps the name he has.
+        owner: whose.startsWith(LOST) ? whose.slice(LOST.length) : ownerOf(salt, whose),
+        ...row,
+        details: details === null ? null : (JSON.parse(details) as RunDetails),
+      }));
+    }
+  }
+
+  /** Adds an export to what is there. Everyone gets his lines back the next time he shows up. */
+  restoreExport(lines: readonly ExportLine[]): number {
+    return this.together(() => {
+      for (const { owner, details, ...row } of lines) {
+        this.run('INSERT OR IGNORE INTO salts (salt) VALUES (:salt)', { salt: owner.split(':')[0] });
+        this.enter({ ...row, player: LOST + owner, details: details && JSON.stringify(details) });
+      }
+      return lines.length;
+    });
+  }
+
+  /** Adds a copy of the database to what is there. */
+  restoreCopy(file: string): number {
+    const copy = new DatabaseSync(file, { readOnly: true });
+    try {
+      const rows = copy.prepare('SELECT * FROM bests').all() as unknown as Row[];
+      const linked = copy.prepare("SELECT 1 FROM sqlite_master WHERE name = 'links'").get();
+      const links = linked ? (copy.prepare('SELECT key, player FROM links').all() as { key: string; player: string }[]) : [];
+      return this.together(() => {
+        for (const row of rows) this.enter(row);
+        for (const { key, player } of links) this.run('INSERT OR IGNORE INTO links (key, player) VALUES (:key, :player)', { key, player });
+        return rows.length;
+      });
+    } finally {
+      copy.close();
+    }
   }
 }

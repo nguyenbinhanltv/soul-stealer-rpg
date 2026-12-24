@@ -1,0 +1,27 @@
+# Keeps a copy of the leaderboard away from the one disk it lies on: every night, for 30 days.
+# It holds what the leaderboard shows to everybody anyway, and no key of any player.
+# How to put it back: docs/DEPLOYMENT.md.
+name: board copy
+on:
+  schedule:
+    - cron: '23 19 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch the leaderboard
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 120 -o board.ndjson https://soul-stealer.alandev.io.vn/api/export
+          # Every line has to be one of the leaderboard. An empty one is fine as long as nobody has played.
+          jq -es 'all(has("owner") and has("name") and has("wave"))' board.ndjson
+          echo "$(wc -l < board.ndjson) lines" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: board
+          path: board.ndjson
+          retention-days: 30

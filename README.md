@@ -30,7 +30,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **Ten thousand swords.** Everything he does well adds to his sword intent. Once it is full he raises two fingers, and *Vạn Kiếm Quy Tông* begins: every sword that ever sank in the pond rises, rains down on his enemies, and returns to one that falls from the sky.
 - **A book of souls.** *Vạn Hồn Lục* keeps everybody he has met and every blade he has forged. Each of them stands on the pond in 3D, to be turned about and looked at, and shows what it does without doing him any harm. Whoever he has only heard of is a drawing in ink.
 - **Duels.** *Luận Kiếm*: he can call anybody he has met out of the book, into a ring of old swords and against the clock, always with the same three blades. The book keeps his best time and three marks: won, swift and unscathed.
-- **A leaderboard**, for all time and for the week.
+- **A leaderboard**, for all time and for every week. It plays each run again before it counts, and shows with which blades and blessings it was done. Phone and computer can share one line.
 
 | | |
 |---|---|
@@ -111,7 +111,7 @@ For the browser check and the models, `bash scripts/setup.sh` also installs Chro
 
 ## How it is made
 
-The game is a static site built with Vite, Three.js, React and TypeScript. The rules run as a deterministic simulation at 60 ticks a second, apart from everything that is drawn. All sound is synthesised in the browser. Beside the site runs a small leaderboard server with nothing but Node.js and one SQLite file; without it the game plays the same and only the board stays closed.
+The game is a static site built with Vite, Three.js, React and TypeScript. The rules run as a deterministic simulation at 60 ticks a second, apart from everything that is drawn. All sound is synthesised in the browser. Beside the site runs a small leaderboard server with nothing but Node.js and one SQLite file. It plays every run again by the same rules and counts what that comes to, not what the browser says. Without it the game plays the same and only the board stays closed.
 
 | Folder | Contents |
 |---|---|
@@ -120,7 +120,7 @@ The game is a static site built with Vite, Three.js, React and TypeScript. The r
 | `src/ui` | React interface |
 | `src/engine` | Ties them together: loop, input, cleanup |
 | `src/net` | Talks to the leaderboard |
-| `server` | The leaderboard: rules, storage, HTTP |
+| `server` | The leaderboard: replays, storage, HTTP |
 | `scripts` | Setup, models, checks, deployment |
 | `deploy` | nginx, Kubernetes and Argo CD files |
 
@@ -142,7 +142,8 @@ Commit the GLB files together with the manifest. The game requests each model wi
 | [Deployment](docs/DEPLOYMENT.md) | The live site and its domain, releases, the cluster, the leaderboard's data |
 | [Status](docs/STATUS.md) | What is done, what is unverified, what comes next |
 | [Features](docs/feature-backlog.md) | Everything added since the first release, with the reasons |
-| [Endless waves and the leaderboard](docs/endless-plan.md) | Design of the difficulty curve and of the score server |
+| [Endless waves](docs/endless-plan.md) | Design of the difficulty curve and of the first leaderboard |
+| [The whole leaderboard](docs/leaderboard-plan.md) | Replay check, past weeks, the player's own line, copies |
 | [Flying blades](docs/flying-blades-plan.md) | Design of the nine weapons |
 | [Rebuild plan](docs/rebuild-plan.md) | How the ronin was made, and what is to follow |
 

@@ -1779,10 +1779,29 @@ async function playScreens(game) {
   check('the run goes on after the graphics card resets', waited, 'paused in between');
 }
 
-/** Waves without end, a fall, and the way on to the leaderboard. */
+/**
+ * A fall, the way on to the leaderboard, and waves without end. The run that goes on the board is one that he has
+ * played himself: the board plays it again, so a shortcut anywhere in it would show.
+ */
 async function playLadder(game) {
   const { page, until, shoot } = game;
   await page.keyboard.press('Enter');
+  await until((state) => state.phase === 'playing');
+  // His hands are off the keys. Left alone, his blade would keep him alive for more than a minute.
+  await until((state) => state.rank.points > 0, undefined, 60_000);
+  await page.evaluate(() => window.__HON_KIEM__.app.toggleAuto());
+  await until((_, api) => api.hud.get().screen === 'dead', undefined, 90_000);
+  const field = page.getByLabel(/your name/i);
+  await field.waitFor();
+  await page.waitForTimeout(1800);
+  await shoot('fallen');
+  const { kept, fell } = await page.evaluate(() => ({ kept: JSON.parse(localStorage.getItem('hon-kiem.record'))?.wave, fell: window.__HON_KIEM__.sim.state.wave.number }));
+  check('the farthest run is remembered', kept === fell, `wave ${kept}`);
+  // Entering a run in the real leaderboard is nothing for a check.
+  if (!values.url) await signIn(game, field);
+
+  // --- Waves without end ------------------------------------------------------------------
+  await page.getByRole('button', { name: 'Rise again' }).click();
   await until((state) => state.phase === 'playing');
   await page.evaluate(() => {
     const { debug } = window.__HON_KIEM__.sim;
@@ -1801,38 +1820,39 @@ async function playLadder(game) {
     return Math.round(late / husk());
   });
   check('waves go on without end, and enemies grow with them', strength > 50, `wave 44: ${strength} times the health of wave 1`);
+}
 
-  // --- He falls -------------------------------------------------------------------------
-  await until((state) => state.enemies.some((e) => e.anim === 'windup'));
-  await page.evaluate(() => {
-    const { debug, state } = window.__HON_KIEM__.sim;
-    debug.setInvulnerable(false);
-    state.player.hp = 1;
-  });
-  await until((_, api) => api.hud.get().screen === 'dead');
-  const field = page.getByLabel(/your name/i);
-  await field.waitFor();
-  await page.waitForTimeout(1800);
-  await shoot('fallen');
-  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('hon-kiem.record'))?.wave);
-  check('the farthest run is remembered', kept === 1, `wave ${kept}`);
-  // Entering a run in the real leaderboard is nothing for a check.
-  if (values.url) return;
-
-  // --- And signs. The letters are also keys of the game -------------------------------------
+async function signIn({ page, until, shoot }, field) {
+  // --- He signs. The letters are also keys of the game -------------------------------------
   const before = await page.evaluate(() => ({ biome: window.__HON_KIEM__.sim.state.biome, sound: window.__HON_KIEM__.hud.get().sound }));
   await field.click();
   await page.keyboard.type('Em 123 Kiếm');
   await page.keyboard.press('Enter');
-  await until((_, api) => ['placed', 'refused'].includes(api.hud.get().entry.state));
+  await until((_, api) => ['placed', 'refused'].includes(api.hud.get().entry.state), undefined, 60_000);
   const { entry, now } = await page.evaluate(() => ({ entry: window.__HON_KIEM__.hud.get().entry, now: { biome: window.__HON_KIEM__.sim.state.biome, sound: window.__HON_KIEM__.hud.get().sound } }));
-  check('a name puts the run on the leaderboard, and typing it plays nothing', entry.standing?.all.place === 1 && JSON.stringify(now) === JSON.stringify(before), JSON.stringify(entry));
+  check('the board plays the run again and gives it a place, and typing the name plays nothing', entry.standing?.all.place === 1 && JSON.stringify(now) === JSON.stringify(before), JSON.stringify(entry));
   await page.getByRole('button', { name: 'Leaderboard' }).click();
-  await page.locator('.ladder__row--you', { hasText: 'Em 123 Kiếm' }).waitFor();
+  await page.locator('.ladder__row--you', { hasText: 'Em 123 Kiếm' }).click();
+  await page.locator('.ladder__blades li').first().waitFor();
   await page.getByRole('button', { name: 'This week' }).click();
   await until((_, api) => api.hud.get().ladder.span === 'week' && api.hud.get().ladder.state === 'ready');
+  await page.locator('.ladder__row--you').click();
+  await page.locator('.ladder__details').waitFor();
+  await page.waitForTimeout(400);
   await shoot('leaderboard');
-  check('the leaderboard shows it for all time and for this week', await page.locator('.ladder__row--you').isVisible());
+  check('the leaderboard shows it for all time and for this week, with the blades he fell with', await page.locator('.ladder__row--you').isVisible());
+
+  // --- His own line -----------------------------------------------------------------------------
+  await page.getByRole('button', { name: 'Your line' }).click();
+  await field.fill('Em 124 Kiếm');
+  await page.getByRole('button', { name: 'Change it' }).click();
+  await until((_, api) => api.hud.get().own.state === 'done' && api.hud.get().ladder.board?.you?.name === 'Em 124 Kiếm');
+  await page.getByRole('button', { name: /get a code/i }).click();
+  await page.locator('.own__code').waitFor();
+  await shoot('own-line');
+  check('he can change his name and take his line to another device', true);
+  await page.keyboard.press('Escape');
+  await page.locator('.own').waitFor({ state: 'detached' });
   await page.keyboard.press('Escape');
   await page.locator('.ladder').waitFor({ state: 'detached' });
 
@@ -1840,6 +1860,7 @@ async function playLadder(game) {
   await page.keyboard.press('Enter');
   await until((state) => state.phase === 'playing');
   await until((state) => state.enemies.some((e) => e.anim === 'windup'));
+  // It is no better than the last, so the board does not play it again.
   await page.evaluate(() => void (window.__HON_KIEM__.sim.state.player.hp = 1));
   await until((_, api) => api.hud.get().entry.state === 'placed');
   check('the next run is entered by itself', true);
