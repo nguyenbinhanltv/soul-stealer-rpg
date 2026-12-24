@@ -396,6 +396,12 @@ export function createWater(ctx: RenderContext): SceneSystem {
         case 'bladeImpact':
           splash(event.x, event.z, event.archetype === 'crush' ? 1.3 : 0.6, event.archetype === 'crush' ? 4.5 : 2.4, 1.5, 4);
           break;
+        case 'boltTurned':
+          splash(event.x, event.z, 0.7, 3.6, 1.2, 4);
+          break;
+        case 'returnEnd':
+          if (event.hit) splash(event.x, event.z, 0.8, 3, 1.2, 4);
+          break;
         case 'crescent':
           splash(event.x, event.z, 1, 5, 1.1, 4);
           break;

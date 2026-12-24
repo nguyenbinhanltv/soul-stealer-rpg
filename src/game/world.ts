@@ -23,6 +23,7 @@ import type {
   OrbState,
   PlayerState,
   ProjectileState,
+  ReturnedState,
   RideState,
   RidgeState,
   RivalState,
@@ -41,6 +42,9 @@ export interface Player extends PlayerState {
   /** The part of `invulnLeft` that came from dashing. Attacks avoided during it count as dodges. */
   dodgeLeft: number;
   /** Seconds a key pressed slightly too early stays valid. */
+  /** The slash key was down in the last tick, and how long a fresh press still counts. */
+  slashHeld: boolean;
+  slashBuffer: number;
   dashBuffer: number;
   volleyBuffer: number;
   wheelBuffer: number;
@@ -156,9 +160,16 @@ export interface Orb extends OrbState {
 }
 
 export interface Projectile extends ProjectileState {
+  ownerId: number;
   damage: number;
   /** Already dodged, so it can no longer hurt. */
   spent: boolean;
+}
+
+export interface ReturnedBolt extends ReturnedState {
+  damage: number;
+  /** Whom it flies at, 0 if nobody was left. */
+  preyId: number;
 }
 
 export interface Shockwave extends ShockwaveState {
@@ -219,6 +230,7 @@ export interface State extends SimState {
   enemies: Enemy[];
   orbs: Orb[];
   projectiles: Projectile[];
+  returned: ReturnedBolt[];
   shockwaves: Shockwave[];
   billows: Billow[];
   crescents: Crescent[];
@@ -326,6 +338,8 @@ export function createPlayer(facing = 0): Player {
     dashX: 0,
     dashZ: 1,
     dodgeLeft: 0,
+    slashHeld: false,
+    slashBuffer: 0,
     dashBuffer: 0,
     volleyBuffer: 0,
     wheelBuffer: 0,
@@ -389,6 +403,7 @@ export function createWorld(): World {
       enemies: [],
       orbs: [],
       projectiles: [],
+      returned: [],
       telegraphs: [],
       shockwaves: [],
       billows: [],

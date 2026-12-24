@@ -33,6 +33,9 @@ export interface Skill {
   awareness: number;
 }
 
+/** Share of the fire it notices that it would rather strike than dodge. */
+const NERVE = 0.5;
+
 /** Someone who understands the game but does not play it perfectly. */
 export const SENSIBLE: Skill = { reaction: 0.26, awareness: 0.8 };
 
@@ -50,6 +53,7 @@ export class Bot {
   private readonly skill: Skill;
   private readonly formation: FormationId;
   private readonly threats = new Map<number, Threat>();
+  private readonly nerve = new Map<number, boolean>();
   private readonly input: PlayerInput = { ...IDLE };
   private circling: 1 | -1 = 1;
   private circleLeft = 0;
@@ -231,7 +235,9 @@ export class Bot {
     for (const bolt of state.projectiles) {
       // Bolts fired together are seen as one pattern. Negative, so as not to clash with ids.
       const pattern = -1 - Math.round((state.time - bolt.age) / TICK);
-      if (this.heeds(pattern, state)) this.sidestep(state, bolt);
+      if (!this.heeds(pattern, state)) continue;
+      if (this.duels(pattern)) this.sendBack(state, bolt);
+      else this.sidestep(state, bolt);
     }
     for (const warning of state.telegraphs) if (this.heeds(warning.id, state)) this.leave(state, warning);
     for (const ring of state.shockwaves) {
@@ -266,6 +272,24 @@ export class Bot {
       this.steer(-wall.dirX, -wall.dirZ);
       this.input.dash = true;
     }
+  }
+
+  /** Of the fire it sees, it meets some with its sword. The others it dodges. */
+  private duels(pattern: number): boolean {
+    let duels = this.nerve.get(pattern);
+    if (duels === undefined) this.nerve.set(pattern, (duels = this.rng.chance(this.skill.awareness * NERVE)));
+    return duels;
+  }
+
+  /** Waits for a bolt and slashes at it, a little early or late like everybody. */
+  private sendBack({ player }: SimState, bolt: SimState['projectiles'][number]): void {
+    const speed = Math.hypot(bolt.vx, bolt.vz);
+    const dx = player.x - bolt.x;
+    const dz = player.z - bolt.z;
+    const ahead = (dx * bolt.vx + dz * bolt.vz) / speed;
+    const aside = Math.abs(dx * bolt.vz - dz * bolt.vx) / speed;
+    if (ahead < 0 || aside > 1) return;
+    if (ahead < speed * (0.45 - this.skill.reaction * this.rng.range(0, 1))) this.input.slash = true;
   }
 
   /** Steps off the line of a bolt, or dashes if it is too close for that. */
@@ -371,7 +395,7 @@ export class Bot {
 
 // --- Rules that hold on every tick ------------------------------------------------
 
-const LIMITS = { enemies: 30, orbs: 140, projectiles: 140, telegraphs: 24, shockwaves: 24, billows: 5, crescents: 9, cores: 8, moons: 3, ridges: 2 };
+const LIMITS = { enemies: 30, orbs: 140, projectiles: 140, returned: 40, telegraphs: 24, shockwaves: 24, billows: 5, crescents: 9, cores: 8, moons: 3, ridges: 2 };
 const MELEE = new Set(['claw', 'slam', 'cleave', 'leap', 'cut', 'iai', 'pounce', 'bite', 'breach', 'coil', 'grasp']);
 
 /** Adds up every number in a list of objects: the sum is finite only if all of them are. */
@@ -384,9 +408,9 @@ function total(items: readonly object[]): number {
 }
 
 function totalOf(state: SimState): number {
-  const { player, soul, intent, myriad, volley, wheel, formation, wave, stats, rank, blades, enemies, orbs, projectiles, telegraphs, shockwaves, billows, crescents, cores, moons, ridges } = state;
+  const { player, soul, intent, myriad, volley, wheel, formation, wave, stats, rank, blades, enemies, orbs, projectiles, returned, telegraphs, shockwaves, billows, crescents, cores, moons, ridges } = state;
   const single = total([player, soul, intent, myriad, volley, wheel, formation, wave, stats, rank]);
-  return single + total(blades) + total(enemies) + total(orbs) + total(projectiles) + total(telegraphs) + total(shockwaves) + total(billows) + total(crescents) + total(cores) + total(moons) + total(ridges) + total(state.rival?.blades ?? []);
+  return single + total(blades) + total(enemies) + total(orbs) + total(projectiles) + total(returned) + total(telegraphs) + total(shockwaves) + total(billows) + total(crescents) + total(cores) + total(moons) + total(ridges) + total(state.rival?.blades ?? []);
 }
 
 /** Whether a point is within a distance of the centre. False for anything that is not a number. */
@@ -464,7 +488,7 @@ export function findViolation(state: SimState): string | null {
 }
 
 function findCrowdViolation(state: SimState): string | null {
-  const { enemies, orbs, projectiles, telegraphs, shockwaves, billows, crescents, cores, moons, ridges } = state;
+  const { enemies, orbs, projectiles, returned, telegraphs, shockwaves, billows, crescents, cores, moons, ridges } = state;
   let windups = 0;
   if (enemies.filter(({ kind, anim }) => kind === 'mada' && (anim === 'windup' || anim === 'attack')).length > 1) return 'two ghosts reach for the ronin at once';
   for (const enemy of enemies) {
@@ -488,6 +512,7 @@ function findCrowdViolation(state: SimState): string | null {
   }
   for (const orb of orbs) if (!within(orb.x, orb.z, ARENA.radius) || !between(orb.age, 0, 7)) return `an orb is ${orb.age.toFixed(1)} s old`;
   for (const bolt of projectiles) if (!within(bolt.x, bolt.z, ARENA.radius + 1)) return 'a bolt left the arena';
+  for (const bolt of returned) if (!within(bolt.x, bolt.z, ARENA.radius + 2)) return 'a returned bolt left the arena';
   for (const { x, z, flown, range } of crescents) {
     if (!within(x, z, ARENA.radius + 1.5) || !between(flown, 0, range)) return `a crescent flew ${flown} of ${range} m, to ${x}, ${z}`;
   }
@@ -504,6 +529,7 @@ function findCrowdViolation(state: SimState): string | null {
   if (enemies.length > LIMITS.enemies) return `${enemies.length} enemies`;
   if (orbs.length > LIMITS.orbs) return `${orbs.length} orbs`;
   if (projectiles.length > LIMITS.projectiles) return `${projectiles.length} bolts`;
+  if (returned.length > LIMITS.returned) return `${returned.length} returned bolts`;
   if (telegraphs.length > LIMITS.telegraphs) return `${telegraphs.length} warnings`;
   if (shockwaves.length > LIMITS.shockwaves) return `${shockwaves.length} shockwaves`;
   if (billows.length > LIMITS.billows) return `${billows.length} walls of water`;

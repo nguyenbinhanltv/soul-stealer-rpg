@@ -4,6 +4,18 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Đẩu Chuyển Tinh Di, the Dipper turns
+
+- A slash that meets a bolt sends it back, blue, three times as fast, to whoever spat it. Whoever it strikes reels and is open to *Nhất Thiểm*. A lantern wisp goes out in its own fire; an elite one loses half its life. The bolts of the stone warden shake his balance.
+  - A press of the slash key turns him to the bolt that arrives first, and there is about a third of a second to do it in. This works with auto-slash on too, where the key did nothing before.
+  - With his sword at home he draws at fire by himself. *Cư Hợp* reaches further, so it often turns two bolts at once.
+  - Whoever only holds the key down, or fights an enemy close by, turns what happens to fly into his cut.
+- Wisps are worth the trouble now: of the two bolts they throw from wave 6 to 15, one comes straight at him, and the other bars one side. Before, both missed whoever stood still.
+- New to see: he stands where the pole star is. The seven stars of the Dipper light up on the ground one after another, joined by lines, and wheel round him by a fifth of a turn, while all other stars draw arcs like on a plate left open all night.
+- Rules in `src/game/turning.ts`, numbers in `DIPPER` (`src/game/config.ts`), light in `src/render/vfx/dipper.ts` and `bolts.ts`, tests in `tests/turning.test.ts`, pictures from `pnpm verify:web --part turning`. No new models or sounds.
+- The bots have learnt it: they strike at half of the fire they notice. Over 400 runs each, the sensible one reaches wave 21.8 on average as before, and the expert 27.6 (27.3).
+- Chosen with 19 of 20 points for feel, looks, cost and scope.
+
 ### 2026-12-25: Cư Hợp, the drawn cut
 
 - Left alone for half a second and standing still, the ronin flicks the blood off his blade, brings the point round to the mouth of the scabbard and lets it slide home, slower and slower, until the guard clicks. If nobody is left on the pond, the camera comes down to watch.
@@ -323,5 +335,4 @@ What was added after the first release, newest first, and what may come next.
 
 ## Ideas
 
-- From wave 6 to 15 a lantern wisp throws two bolts that part to both sides of him, so whoever stands still is never hit. One of them should be aimed at him; that makes those waves harder, so it has to be measured over whole runs.
 - A sandbox with a combat inspector (11 of 20).

@@ -1,7 +1,7 @@
 /** The ronin: running, dashing, and the katana. */
 import { constrain } from './arena';
 import { strikeEnemy } from './combat';
-import { GIFTS, IAIDO, PLAYER, SLASH, TICK } from './config';
+import { DIPPER, GIFTS, IAIDO, PLAYER, SLASH, TICK } from './config';
 import { loose } from './crescent';
 import { isHeavy } from './enemies';
 import { isAlive, isAloft, isHittable } from './enemies/common';
@@ -17,6 +17,7 @@ import { refreshMultipliers } from './progression';
 import { isRiding, ride, stepOn } from './ride';
 import { isStill } from './still';
 import { callLightning } from './thunder';
+import { comingFire, turnBolts } from './turning';
 import type { PlayerInput } from './types';
 import { setAction } from './vitals';
 import { emit, findEnemy, type Enemy, type Player, type World } from './world';
@@ -45,6 +46,8 @@ export function updatePlayer(w: World, input: PlayerInput): void {
   if (input.toggleAuto) toggleAuto(w);
   if (input.formation) changeFormation(w);
   if (input.dash) player.dashBuffer = BUFFER;
+  if (input.slash && !player.slashHeld) player.slashBuffer = BUFFER;
+  player.slashHeld = input.slash;
   if (input.volley) player.volleyBuffer = BUFFER;
   if (input.wheel) player.wheelBuffer = BUFFER;
   heedCall(w, input.myriad);
@@ -66,6 +69,7 @@ function coolDown(player: Player): void {
   player.dashCooldownLeft = countDown(player.dashCooldownLeft);
   player.invulnLeft = countDown(player.invulnLeft);
   player.dodgeLeft = countDown(player.dodgeLeft);
+  player.slashBuffer = countDown(player.slashBuffer);
   player.dashBuffer = countDown(player.dashBuffer);
   player.volleyBuffer = countDown(player.volleyBuffer);
   player.wheelBuffer = countDown(player.wheelBuffer);
@@ -108,6 +112,7 @@ function startDash(w: World, input: PlayerInput): void {
 function progress(w: World, input: PlayerInput): void {
   const { player } = w.state;
   if (player.action === 'slash' && !player.slashLanded && player.actionTime >= landsAt(player) - EPSILON) landSlash(w);
+  if (player.action === 'slash' && player.slashLanded && player.actionTime < landsAt(player) + DIPPER.sweep) deflect(w);
   if (player.action === 'issen') landIssen(w);
   if (player.actionDuration > 0 && player.actionTime >= player.actionDuration - EPSILON) finishAction(w, input);
   if (player.action !== 'idle' && player.action !== 'run' && player.action !== 'sheathe') return;
@@ -154,15 +159,20 @@ function closestFoe(w: World, reach: number): Enemy | null {
 function trySlash(w: World, input: PlayerInput): boolean {
   const { player } = w.state;
   const burst = !player.autoSlash;
-  if (burst && !input.slash) return false;
-  const foe = closestFoe(w, cutOf(player, 0).trigger);
-  if (!foe && !burst) return false;
+  const asked = player.slashBuffer > 0;
+  if (burst && !input.slash && !asked) return false;
+  // Whoever strikes at the right moment means the fire. With the sword at home he does so by himself.
+  const fire = asked || (!burst && player.home) ? comingFire(w) : null;
+  const foe = fire ? null : closestFoe(w, cutOf(player, 0).trigger);
+  if (!foe && !fire && !burst && !asked) return false;
 
   player.combo = player.comboLeft > 0 && !player.home ? player.nextCombo : 0;
   player.nextCombo = ((player.combo + 1) % 3) as 0 | 1 | 2;
   player.slashLanded = false;
+  player.slashBuffer = 0;
   player.slashTarget = foe ? foe.id : 0;
-  if (foe) player.slashFacing = Math.atan2(foe.x - player.x, foe.z - player.z);
+  const mark = foe ?? fire;
+  if (mark) player.slashFacing = Math.atan2(mark.x - player.x, mark.z - player.z);
   else player.slashFacing = wantsToMove(input) ? Math.atan2(input.moveX, input.moveZ) : player.facing;
   const { range, halfAngle, lasts } = cutOf(player, player.combo);
   const duration = lasts / player.attackSpeed;
@@ -210,6 +220,12 @@ function landSlash(w: World): void {
   }
   callLightning(w, opened);
   if (player.combo === 2) loose(w, player.slashFacing);
+}
+
+function deflect(w: World): void {
+  const { player } = w.state;
+  const { range, halfAngle } = player.drawn ? IAIDO : SLASH;
+  turnBolts(w, player.slashFacing, range, halfAngle);
 }
 
 // --- Turning and moving ----------------------------------------------------------------------

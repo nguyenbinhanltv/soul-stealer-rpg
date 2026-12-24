@@ -31,6 +31,7 @@ const GAINS: Gains = {
   still: () => INTENT.gains.still,
   bellRing: () => INTENT.gains.bell,
   freed: ({ torn }) => (torn ? INTENT.gains.freed : 0),
+  boltTurned: () => INTENT.gains.turned,
   dredge: () => INTENT.gains.undone,
   spill: () => INTENT.gains.undone,
   crash: () => INTENT.gains.undone,

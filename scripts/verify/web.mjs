@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Twenty-two parts play side by side, a few at a time, each on a page of its own; the
+// Twenty-three parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, myriad, gate, ride, record, duel, crane, entrance, boss, rival, dragon, omens, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, turning, myriad, gate, ride, record, duel, crane, entrance, boss, rival, dragon, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -829,6 +829,69 @@ async function playIaido(game) {
   const after = await player();
   check('with somebody that close the sword stays in his hand', !after.home && after.action !== 'sheathe', after.action);
   await dispose(game, 'the drawn cut');
+}
+
+/** Fire that meets his cut goes back to whoever spat it. */
+async function playTurning(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const drain = sim.drainEvents;
+    // Nobody comes unless called, and fire can hurt him.
+    sim.state.wave.timer = 1e9;
+    sim.debug.setInvulnerable(false);
+    window.__FIRE__ = [];
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__FIRE__.push(...events.filter(({ type, source }) => ['boltTurned', 'returnEnd', 'slash', 'kill', 'playerHit'].includes(type) || (type === 'hit' && source === 'turned')));
+      return events;
+    };
+  });
+  const seen = (type) => page.evaluate((name) => window.__FIRE__.filter((e) => e.type === name), type);
+  /** They stay where they are; the wisps spit as soon as they can. */
+  const call = (foes) =>
+    page.evaluate((list) => {
+      const { state, debug } = window.__HON_KIEM__.sim;
+      window.__FIRE__.length = 0;
+      state.enemies.length = state.projectiles.length = 0;
+      Object.assign(state.player, { x: 0, z: 0, vx: 0, vz: 0, facing: 0.2, home: false, calm: 0 });
+      for (const [kind, x, z, hp] of list) {
+        const id = debug.spawn(kind, x, z);
+        Object.assign(state.enemies.find((e) => e.id === id), { anim: 'idle', animDuration: 0, speed: 0, cooldown: kind === 'wisp' ? 0 : 1e6, hp, maxHp: hp });
+      }
+    }, foes);
+  /** Whether a bolt will be upon him within this many seconds. */
+  const near = (state, _, seconds) => state.projectiles.some((bolt) => Math.hypot(bolt.x - state.player.x, bolt.z - state.player.z) < Math.hypot(bolt.vx, bolt.vz) * seconds);
+
+  // --- By hand ---------------------------------------------------------------------------------
+  const told = until(() => document.querySelector('.notes')?.textContent.includes('Đẩu Chuyển'), undefined, 30_000).then(() => true, () => false);
+  await call([['wisp', 1.2, 6.6, 50]]);
+  await freezeWhen(near, 0.36, 20_000);
+  await page.keyboard.press('KeyJ');
+  await thaw();
+  await freezeWhen((state) => state.returned.some(({ age }) => age > 0.09), undefined, 10_000);
+  await shoot('turned');
+  await thaw();
+  await until(() => window.__FIRE__.some(({ type }) => type === 'returnEnd'));
+  await page.waitForTimeout(60);
+  await shoot('turned-strikes');
+  const [turned, ended, killed, hurt] = [await seen('boltTurned'), await seen('returnEnd'), await seen('kill'), await seen('playerHit')];
+  check('a slash at the right moment sends the fire back, and the wisp goes out in it', turned.length === 1 && ended[0].hit && killed.length === 1 && killed[0].kind === 'wisp' && hurt.length === 0, `${turned.length} turned, ${killed.length} gone, ${hurt.length} wounds`);
+  check('the turning of the Dipper is explained once', await told);
+
+  // --- By the sword in its scabbard ----------------------------------------------------------------
+  await call([]);
+  await until((state) => state.player.home, undefined, 15_000);
+  await call([['wisp', -5.4, 4.6, 1e5], ['wisp', -4.4, 5.8, 1e5]]);
+  await page.evaluate(() => void (window.__HON_KIEM__.sim.state.player.home = true));
+  await freezeWhen((state) => state.returned.some(({ age }) => age > 0.13), undefined, 20_000);
+  await shoot('turned-drawn');
+  await thaw();
+  await until(() => window.__FIRE__.some(({ type }) => type === 'returnEnd'));
+  const [cut] = await seen('slash');
+  check('with his sword at home he answers fire by himself', cut.drawn && (await seen('hit')).length > 0, `drawn at ${(await seen('boltTurned'))[0].count} bolts`);
+  await dispose(game, 'the turning of fire');
 }
 
 async function playGhosts(game) {
@@ -2194,7 +2257,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['turning', playTurning], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);

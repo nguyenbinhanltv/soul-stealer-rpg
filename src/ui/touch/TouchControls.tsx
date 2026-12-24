@@ -115,6 +115,7 @@ function WheelButton({ input }: { input: TouchInput }) {
   );
 }
 
+/** Also there while he slashes by himself: fire only flies back if he is told when. */
 function SlashButton({ input }: { input: TouchInput }) {
   useEffect(() => () => input.setSlash(false), [input]);
   const tap = () => {
@@ -129,13 +130,12 @@ function SlashButton({ input }: { input: TouchInput }) {
 }
 
 export function TouchControls({ input }: { input: TouchInput }) {
-  const auto = useHud((s) => s.autoSlash);
   return (
     <div className="touch">
       <Stick input={input} />
       <div className="touch__buttons" role="group" aria-label="Actions">
         <WheelButton input={input} />
-        {!auto && <SlashButton input={input} />}
+        <SlashButton input={input} />
         <VolleyButton input={input} />
         <DashButton input={input} />
       </div>

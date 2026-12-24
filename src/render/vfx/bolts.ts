@@ -1,11 +1,11 @@
-/** Burning bolts thrown by wisps and the warden. */
+/** Burning bolts thrown by wisps and the warden, and those that his cut has sent back. */
 import { BufferGeometry, Float32BufferAttribute } from 'three';
-import type { GameEvent } from '../../game/types';
+import type { GameEvent, ProjectileState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { LiveBatch } from './batch';
 import type { Kit } from './kit';
 import { hash, smooth } from './math';
-import { COLORS, effectMaterial, EMBER_DEEP, ORDER } from './shading';
+import { COLORS, effectMaterial, EMBER_DEEP, ORDER, SOUL_DEEP } from './shading';
 import type { SparkRecipe } from './sparks';
 
 const MAX_BOLTS = 64;
@@ -19,16 +19,18 @@ const FLARE_GAP = 0.15;
 const VERTEX = /* glsl */ `
 attribute vec4 aPlace;  // position, radius
 attribute vec4 aMotion; // velocity, seed
-attribute vec2 aLook;   // seconds alive, size of the flame
+attribute vec3 aLook;   // seconds alive, size of the flame, 1 on its way back
 varying vec2 vAt;
 varying vec3 vLook;     // time, seed, length of the tail
 varying float vPower;
+varying float vHis;
 void main() {
   vec4 c = viewMatrix * vec4(aPlace.xyz, 1.0);
   vec3 v = normalize((viewMatrix * vec4(aMotion.xyz, 0.0)).xyz + vec3(1e-4, 0.0, 0.0));
   float seen = length(v.xy);
   vec2 axis = v.xy / max(seen, 1e-3);
-  float tail = max(5.2 * seen, 2.2) * aLook.y;
+  float tail = max(5.2 * seen, 2.2) * aLook.y * (1.0 + 1.1 * aLook.z);
+  vHis = aLook.z;
   vAt = vec2(position.x * 1.9, position.y > 0.0 ? position.y * 1.7 : position.y * tail);
   c.xy += (axis * vAt.y + vec2(axis.y, -axis.x) * vAt.x) * aPlace.w;
   vLook = vec3(aLook.x, aMotion.w, tail);
@@ -43,8 +45,11 @@ const FRAGMENT = /* glsl */ `
 varying vec2 vAt;
 varying vec3 vLook;
 varying float vPower;
+varying float vHis;
 uniform vec3 uTint;
 uniform vec3 uDeep;
+uniform vec3 uHis;
+uniform vec3 uHisDeep;
 void main() {
   float time = vLook.x;
   float seed = vLook.y;
@@ -62,9 +67,9 @@ void main() {
   float shape = smoothstep(-0.16, 0.06, heat);
   if (shape <= 0.0) discard;
   float core = exp(-dot(vAt, vAt) * 5.0);
-  vec3 c = mix(uDeep, uTint * 1.15, smoothstep(-0.05, 0.35, heat));
-  c = mix(c, vec3(1.0, 0.24, 0.045) * 1.7, smoothstep(0.35, 0.95, heat) * (0.55 + 0.45 * lick));
-  c += vec3(1.0, 0.62, 0.22) * core * 2.8;
+  vec3 c = mix(mix(uDeep, uHisDeep, vHis), mix(uTint, uHis, vHis) * 1.15, smoothstep(-0.05, 0.35, heat));
+  c = mix(c, mix(vec3(1.0, 0.24, 0.045) * 1.7, kindle(uHis) * 1.3, vHis), smoothstep(0.35, 0.95, heat) * (0.55 + 0.45 * lick));
+  c += mix(vec3(1.0, 0.62, 0.22), vec3(0.75, 0.95, 1.0), vHis) * core * 2.8;
   paint(c * shape * vPower, shape * (0.80 + 0.18 * core) * vPower);
 }
 `;
@@ -83,8 +88,8 @@ export function createBolts(kit: Kit): SceneSystem {
   const batch = new LiveBatch(ctx.scene, {
     name: 'bolts',
     shape: boltShape(),
-    material: effectMaterial('bolts', { uNoise: uniforms.uNoise, uTint: { value: COLORS.hostile }, uDeep: { value: EMBER_DEEP } }, VERTEX, FRAGMENT),
-    layout: { aPlace: 4, aMotion: 4, aLook: 2 },
+    material: effectMaterial('bolts', { uNoise: uniforms.uNoise, uTint: { value: COLORS.hostile }, uDeep: { value: EMBER_DEEP }, uHis: { value: COLORS.soul }, uHisDeep: { value: SOUL_DEEP } }, VERTEX, FRAGMENT),
+    layout: { aPlace: 4, aMotion: 4, aLook: 3 },
     capacity: MAX_BOLTS,
     order: ORDER.bolt,
     reflect: true,
@@ -123,6 +128,29 @@ export function createBolts(kit: Kit): SceneSystem {
     sparks.burst(SMOKE, 2, e.x, e.y, e.z, 0, 0, 0, COLORS.hostile);
   };
 
+  const draw = (bolt: Readonly<ProjectileState>, alpha: number, his: 0 | 1) => {
+    const x = bolt.px + (bolt.x - bolt.px) * alpha;
+    const y = bolt.py + (bolt.y - bolt.py) * alpha;
+    const z = bolt.pz + (bolt.z - bolt.pz) * alpha;
+    const grown = smooth(0, 0.14, bolt.age);
+    const { data } = batch;
+    let i = batch.next();
+    data[i++] = x;
+    data[i++] = y;
+    data[i++] = z;
+    // What he sends back sets off at its full size.
+    data[i++] = bolt.radius * (his ? 1.25 : 0.4 + 0.6 * grown);
+    data[i++] = bolt.vx;
+    data[i++] = 0;
+    data[i++] = bolt.vz;
+    data[i++] = hash(bolt.id);
+    data[i++] = bolt.age;
+    data[i++] = grown;
+    data[i++] = his;
+    // A patch of light on the ground tells where the bolt really is.
+    marks.glow(x, z, bolt.radius * 3.4, his ? COLORS.soul : COLORS.hostile, 0.42, 0.16);
+  };
+
   return {
     name: 'vfx.bolts',
     onEvent(event) {
@@ -130,27 +158,9 @@ export function createBolts(kit: Kit): SceneSystem {
       else if (event.type === 'projectileEnd') fizzle(event);
     },
     update(frame, sim) {
-      const { projectiles } = sim;
-      const { data } = batch;
-      for (const bolt of projectiles) {
-        const x = bolt.px + (bolt.x - bolt.px) * frame.foeAlpha;
-        const y = bolt.py + (bolt.y - bolt.py) * frame.foeAlpha;
-        const z = bolt.pz + (bolt.z - bolt.pz) * frame.foeAlpha;
-        const grown = smooth(0, 0.14, bolt.age);
-        let i = batch.next();
-        data[i++] = x;
-        data[i++] = y;
-        data[i++] = z;
-        data[i++] = bolt.radius * (0.4 + 0.6 * grown);
-        data[i++] = bolt.vx;
-        data[i++] = 0;
-        data[i++] = bolt.vz;
-        data[i++] = hash(bolt.id);
-        data[i++] = bolt.age;
-        data[i++] = grown;
-        // A patch of light on the ground tells where the bolt really is.
-        marks.glow(x, z, bolt.radius * 3.4, COLORS.hostile, 0.42, 0.16);
-      }
+      const { projectiles, returned } = sim;
+      for (const bolt of projectiles) draw(bolt, frame.foeAlpha, 0);
+      for (const bolt of returned) draw(bolt, frame.alpha, 1);
       embers += projectiles.length * EMBERS * clock.dt;
       for (; embers >= 1 && projectiles.length; embers--) {
         const bolt = projectiles[Math.floor(Math.random() * projectiles.length)];

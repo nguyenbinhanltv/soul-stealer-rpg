@@ -146,6 +146,27 @@ export const IAIDO = {
   poise: 10,
 } as const;
 
+/** Đẩu Chuyển Tinh Di: fire that meets his cut flies back to whoever spat it. */
+export const DIPPER = {
+  name: 'Đẩu Chuyển Tinh Di',
+  meaning: 'The Dipper turns',
+  /** He turns to the bolt that will be upon him within this many seconds, and draws at it if his sword is home. */
+  notice: 0.5,
+  /** The blade goes on turning bolts for this long after the cut has landed. */
+  sweep: 0.12,
+  /** On its way back: metres per second, radians per second it can still turn, and seconds it burns. */
+  speed: 17,
+  homing: 5,
+  lasts: 2.4,
+  /** Times the damage of a first slash, always critical, and what it does to the poise of a boss. */
+  damage: { wisp: 2.2, lantern: 0.7 },
+  poise: { wisp: 14, lantern: 3 },
+  push: 5,
+  stagger: 0.9,
+  /** At least this share of its life goes when a wisp is struck by fire. */
+  snuffs: { plain: 1, elite: 0.5 },
+} as const;
+
 /** The katana answers to the blades behind it: every tier in the fan beyond the first two adds this share to its damage. */
 export const RESONANCE = 0.09;
 
@@ -323,7 +344,7 @@ export const WHEEL = {
 export const INTENT = {
   name: 'Kiếm Ý',
   meaning: 'Sword intent',
-  gains: { issen: 0.12, still: 0.15, bell: 0.1, freed: 0.1, undone: 0.05, counter: 0.02, crescent: 0.05, cleave: 0.035, soul: 0.003, gate: 0.15 },
+  gains: { issen: 0.12, still: 0.15, bell: 0.1, freed: 0.1, undone: 0.05, turned: 0.05, counter: 0.02, crescent: 0.05, cleave: 0.035, soul: 0.003, gate: 0.15 },
   /** Seconds a key pressed too early still counts. */
   buffer: 0.35,
 } as const;

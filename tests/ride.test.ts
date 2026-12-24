@@ -175,7 +175,7 @@ describe('leaping off', () => {
     const fallen = mounted();
     fallen.field.run(0.3, HOLD);
     fallen.player.hp = 1;
-    fireBolt(Object.assign(world(fallen.field), { lastId: 1e6 }), 'wisp', 0, 1, fallen.player.z + 3, Math.PI, 6, 0.4, 50);
+    fireBolt(Object.assign(world(fallen.field), { lastId: 1e6 }), { id: 0 }, 'wisp', 0, 1, fallen.player.z + 3, Math.PI, 6, 0.4, 50);
     fallen.field.run(0.5, HOLD);
     expect(fallen.field.state.phase).toBe('dead');
     expect(fallen.field.state.blades.every(({ phase }) => phase === 'hold')).toBe(true);

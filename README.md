@@ -25,6 +25,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **Omens from wave 11 on.** Thunder rain, a blood moon and an eclipse each change one rule.
 - **Blessings.** Three lotuses open between waves, and he may take the gift of one. There are eight, with three levels each.
 - **The drawn cut.** Left in peace and standing still, he flicks the blood off his blade and takes it home. It stays in the scabbard while he runs, dashes and commands his swords, and the first cut from there is *Cư Hợp*: it reaches further than any other, and whoever survives it reels.
+- **Fire that turns round.** *Đẩu Chuyển Tinh Di*: slash as a bolt reaches him, and it flies back to whoever spat it, while the seven stars of the Dipper wheel round his feet. A lantern wisp goes out in its own fire. With his sword at home he answers by himself.
 - **Moments of skill.** A dash at an enemy that reels becomes *Nhất Thiểm*, one cut from the sheath that tells when the sword is home again. A dodge at the last instant slows every enemy, a katana full of souls lets its third cut fly, and high fervor turns the blades into a wheel.
 - **Riding the sword.** Hold on to a dash, and he steps on to his best blade: *Ngự Kiếm Phi Hành*. It carries him across the pond at twice his pace, over rings of water and out of reach of drowned hands, and throws aside whoever is in the way. Where he leaps off, the blade shoots on without him.
 - **A spirit crane.** Once his first boss has fallen, *Linh Hạc* flies in and circles above him. It watches his back: whoever winds up a blow where he cannot see it is struck down before the blow falls. Then it has to rest for a while.
@@ -67,6 +68,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Xuất Thế: the warden comes into the world | And so does the dragon |
 | ![The ronin alone on the stone circle, seen from close by, guiding the point of his sword into the scabbard](docs/images/iaido.jpg) | ![A broad blue stroke of light from side to side in front of the ronin, with three enemies struck at once](docs/images/iaido-draw.jpg) |
 | Cư Hợp: when it is quiet, the sword goes home | And comes out again |
+| ![The ronin striking a fire bolt, which flies back blue, inside circles of light with the seven stars of the Dipper on the stones](docs/images/turned.jpg) | ![Two blue bolts flying back side by side through the wide arc of a drawn cut](docs/images/turned-drawn.jpg) |
+| Đẩu Chuyển Tinh Di: fire flies back | Two at once, with the drawn cut |
 
 ## Controls
 
@@ -81,7 +84,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Next formation: peacock, bell, geese | C or I | Tap the blades |
 | Change target | Q | |
 | Auto-slash on or off | F | Auto |
-| Slash by hand | J or left mouse button | Turn Auto off, hold Slash |
+| Slash by hand | J or left mouse button, held with Auto-slash off | Turn Auto off, hold Slash |
+| Send fire back | J or left mouse button as it reaches you | Slash |
 | Change season | 1, 2, 3 | Buttons at the top right |
 | Performance panel | F3 or `` ` `` | Button at the top right |
 | Sound on or off | M | Button on the title, levels in the pause menu |

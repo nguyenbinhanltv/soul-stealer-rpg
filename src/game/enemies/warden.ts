@@ -348,7 +348,7 @@ function sendRing(w: World, warden: Enemy, mind: WardenMind): void {
 function shootAt(w: World, warden: Enemy, angle: number): void {
   const x = warden.x + Math.sin(angle) * BARRAGE.start;
   const z = warden.z + Math.cos(angle) * BARRAGE.start;
-  fireBolt(w, 'lantern', x, BARRAGE.height, z, angle, BARRAGE.speed, BARRAGE.radius, warden.damage * BARRAGE.damage);
+  fireBolt(w, warden, 'lantern', x, BARRAGE.height, z, angle, BARRAGE.speed, BARRAGE.radius, warden.damage * BARRAGE.damage);
 }
 
 const announceShot = (w: World, warden: Enemy) =>

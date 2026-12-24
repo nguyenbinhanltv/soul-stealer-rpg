@@ -179,6 +179,12 @@ Everything seen of it reads that state: the clip `issen` lasts as long as the ac
 
 While the sword is home, his torso plays `poised` and the legs go on by themselves (`Act.legs`), so there is no second set of clips for running, dashing or riding with it. In the clips the channel `home` puts the blade on the line through the mouth of the scabbard, `out` says how much of it still shows, and `dress.mjs` turns the scabbard along with it.
 
+## Turned fire
+
+A bolt that meets his cut leaves `state.projectiles` and goes on in `state.returned` (`turning.ts`). There it moves on his time, not on that of his enemies, so in still water it flies at full speed. It goes after its owner, or whoever is closest to the way it came, and strikes the first body it touches.
+
+The blade turns bolts from the moment the cut lands until `DIPPER.sweep` later. A fresh press of the slash key (`Player.slashBuffer`) turns him to the bolt that arrives first, also with auto-slash on; holding the key does not. With his sword at home `trySlash` treats a coming bolt like an enemy within reach. `vfx/dipper.ts` draws the sky he stands under, with the pole star where he is.
+
 ## Ten Thousand Swords
 
 `myriad.ts` holds the rule, and `MYRIAD` in `config.ts` says what happens when. Sword intent is fed by events alone: `play` in `sim.ts` remembers how many there were when the tick began, and `gatherIntent` weighs the ones that have come since. A new deed that should count needs one line in `GAINS`, and nothing else has to know.

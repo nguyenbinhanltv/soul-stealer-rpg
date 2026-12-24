@@ -8,6 +8,7 @@ import { createBolts } from './bolts';
 import { createCounters } from './counters';
 import { createCraneEffects } from './crane';
 import { createCrescents } from './crescents';
+import { createDipper } from './dipper';
 import { createDragonWaters } from './dragon';
 import { createFlourishes } from './flourishes';
 import { createFormation } from './formation';
@@ -73,6 +74,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createBeacon(kit),
     createSouls(kit),
     createBolts(kit),
+    createDipper(kit),
     createFlourishes(kit),
     createBars(kit),
     createNumbers(kit),

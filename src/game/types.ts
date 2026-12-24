@@ -303,6 +303,9 @@ export interface ProjectileState {
   age: number;
 }
 
+/** A bolt on its way back. */
+export type ReturnedState = ProjectileState;
+
 /** A warning painted on the ground. It is safe to stand in until `time` reaches `duration`. */
 export interface TelegraphState {
   id: number;
@@ -672,6 +675,8 @@ export interface SimState {
   enemies: EnemyState[];
   orbs: OrbState[];
   projectiles: ProjectileState[];
+  /** Those his cut has turned round. */
+  returned: ReturnedState[];
   telegraphs: TelegraphState[];
   shockwaves: ShockwaveState[];
   billows: BillowState[];
@@ -705,7 +710,7 @@ export interface SimState {
   stats: RunStats;
 }
 
-export type DamageSource = 'katana' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'myriad';
+export type DamageSource = 'katana' | 'turned' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'myriad';
 
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
@@ -805,6 +810,9 @@ export type GameEvent =
   | { type: 'fangRecall'; count: number; x: number; z: number }
   | { type: 'shoot'; x: number; y: number; z: number; kind: ProjectileState['kind'] }
   | { type: 'projectileEnd'; x: number; y: number; z: number; kind: ProjectileState['kind'] }
+  /** His cut has sent bolts back, and one of them is gone: into somebody, or burnt out. */
+  | { type: 'boltTurned'; x: number; z: number; facing: number; count: number }
+  | { type: 'returnEnd'; x: number; y: number; z: number; hit: boolean }
   /** The hands of a water ghost have come up there, whether he was in reach or not. */
   | { type: 'grasp'; enemyId: number; x: number; z: number }
   /** They have him, or he is free again: by a dash if `torn`, else because the ghost had to let go. */

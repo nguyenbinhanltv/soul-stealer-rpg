@@ -101,6 +101,7 @@ export function covers(w: World, { shape, x, z, facing, radius, halfAngle, width
 
 export function fireBolt(
   w: World,
+  owner: { id: number },
   kind: ProjectileState['kind'],
   x: number,
   y: number,
@@ -112,6 +113,7 @@ export function fireBolt(
 ): void {
   w.state.projectiles.push({
     id: nextId(w),
+    ownerId: owner.id,
     kind,
     x,
     y,

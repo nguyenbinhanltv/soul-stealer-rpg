@@ -21,7 +21,7 @@ export const PAGES: Record<EnemyKind, Page> = {
     name: 'Ma Trơi',
     meaning: 'Lantern wisp',
     tale: 'A paper lantern, set on the water for the dead. One of them moved in.',
-    advice: 'It keeps away from you and spits slow fire. A crescent or the wheel breaks its bolts.',
+    advice: 'It keeps away from you and spits slow fire. Slash as the fire reaches you, and it flies back.',
   },
   kasa: {
     name: 'Ô Quỷ',

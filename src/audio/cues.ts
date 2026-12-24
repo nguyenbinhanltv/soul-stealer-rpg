@@ -107,6 +107,10 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'brim' };
     case 'crescent':
       return { sound: 'crescent', x: event.x };
+    case 'boltTurned':
+      return { sound: 'catch', rate: 1.35, gain: 1.5, x: event.x };
+    case 'returnEnd':
+      return event.hit ? { sound: 'boom', rate: 1.8, gain: 0.5, x: event.x } : null;
     case 'bladeGained':
       return { sound: 'gain' };
     case 'bladeMerged':

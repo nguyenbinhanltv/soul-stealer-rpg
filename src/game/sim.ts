@@ -25,6 +25,7 @@ import { isRiding, leapOff } from './ride';
 import { Rng } from './rng';
 import { omenOf } from './signs';
 import { flow } from './still';
+import { updateReturned } from './turning';
 import type { BladeArchetype, BladeTier, EnemyKind, Exhibit, GameEvent, PlayerInput, RunOptions, Sim } from './types';
 import { setAction } from './vitals';
 import { beginVigil, keepVigil, updateBlades } from './volley';
@@ -75,6 +76,10 @@ function beginTick(w: World, foesMove: boolean): void {
   for (const crescent of state.crescents) {
     crescent.px = crescent.x;
     crescent.pz = crescent.z;
+  }
+  for (const bolt of state.returned) {
+    bolt.px = bolt.x;
+    bolt.pz = bolt.z;
   }
   state.wheel.px = state.wheel.x;
   state.wheel.pz = state.wheel.z;
@@ -130,6 +135,7 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
     return;
   }
   updateCrescents(w);
+  updateReturned(w);
   updateLock(w, input.cycleTarget);
   updateBlades(w);
   updateMyriad(w);
@@ -150,6 +156,7 @@ function mourn(w: World, foesMove: boolean): void {
   restInPeace(w);
   if (foesMove) moveFoes(w);
   updateCrescents(w);
+  updateReturned(w);
   updateRelics(w);
   mournFor(w);
   keepVigil(w);
@@ -190,6 +197,7 @@ function clearField(w: World): void {
   state.enemies.length = 0;
   state.orbs.length = 0;
   state.projectiles.length = 0;
+  state.returned.length = 0;
   state.telegraphs.length = 0;
   state.shockwaves.length = 0;
   state.billows.length = 0;

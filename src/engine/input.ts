@@ -1,7 +1,7 @@
 /** Keyboard, mouse and on-screen controls, merged into one PlayerInput per tick. */
 import type { PlayerInput } from '../game/types';
 
-type Edge = 'dash' | 'volley' | 'wheel' | 'myriad' | 'formation' | 'cycleTarget' | 'toggleAuto';
+type Edge = 'slash' | 'dash' | 'volley' | 'wheel' | 'myriad' | 'formation' | 'cycleTarget' | 'toggleAuto';
 
 const MOVE_KEYS: Record<string, readonly [number, number]> = {
   KeyW: [0, -1],
@@ -15,6 +15,7 @@ const MOVE_KEYS: Record<string, readonly [number, number]> = {
 };
 
 const EDGE_KEYS: Record<string, Edge> = {
+  KeyJ: 'slash',
   Space: 'dash',
   ShiftLeft: 'dash',
   ShiftRight: 'dash',
@@ -78,7 +79,7 @@ export class InputController {
           return;
         }
         if (!this.enabled) return;
-        if (event.code in MOVE_KEYS || event.code in EDGE_KEYS || event.code === 'KeyJ') event.preventDefault();
+        if (event.code in MOVE_KEYS || event.code in EDGE_KEYS) event.preventDefault();
         if (event.repeat) return;
         this.held.add(event.code);
         const edge = EDGE_KEYS[event.code];
@@ -102,7 +103,10 @@ export class InputController {
     const press = (event: PointerEvent) => {
       if (!this.enabled || event.pointerType === 'touch') return;
       const pressed = event.buttons & ~this.mouse;
-      if (pressed & LEFT) this.pointerSlash = true;
+      if (pressed & LEFT) {
+        this.pointerSlash = true;
+        this.edges.add('slash');
+      }
       if (pressed & RIGHT) this.edges.add('volley');
     };
     // On the window, and so after `press`: a button may be let go anywhere.
@@ -128,6 +132,7 @@ export class InputController {
   }
 
   setSlash(down: boolean): void {
+    if (down) this.press('slash');
     this.touchSlash = down;
   }
 
@@ -155,7 +160,7 @@ export class InputController {
     const input: PlayerInput = {
       moveX: x,
       moveZ: z,
-      slash: this.pointerSlash || this.touchSlash || this.held.has('KeyJ'),
+      slash: this.pointerSlash || this.touchSlash || this.held.has('KeyJ') || this.edges.has('slash'),
       dash: this.edges.has('dash'),
       dashHeld: this.touchDash || DASH_KEYS.some((code) => this.held.has(code)),
       volley: this.edges.has('volley'),
