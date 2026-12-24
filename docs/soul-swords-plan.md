@@ -205,13 +205,13 @@ Measured on 25 December 2026 with six mixed blades, facing eight ways, counting 
 
 | Formation | Hidden before | Hidden now, in spring, autumn and winter | Pixels of blades one sees |
 |---|---|---|---|
-| Peacock | 4 to 32 % | 0.6 to 3.5 % | 7,200 to 13,700 before, 17,200 to 20,900 now |
+| Peacock | 4 to 32 % | 0.5 to 3.6 % | 7,200 to 13,700 before, 17,200 to 21,800 now |
 | Golden bell | 0 | 0 to 1.6 % | |
 | Wild geese | 3 to 11 % | 0 to 3.5 % | |
 
 - The fan is not only wider. It never stands more than 40 degrees edge-on to the camera, and swings round to his other side when he turns.
 - It is a picture only. The simulation keeps its fan, a volley starts where it always did, and the rules the server replays are the same to the byte.
-- A blade at rest that covers an enemy in the middle of winding up lets two thirds of the picture behind it through. Other enemies it may hide. In runs played by the bot that happens to 3 % of the blades at rest, for a third of a second at a time, and in 92 % of all frames to none.
+- A blade at rest that covers an enemy in the middle of winding up lets two thirds of the picture behind it through. Other enemies it may hide. In runs played by the bot that happens to 3 to 4 % of the blades at rest, for a third of a second at a time, and in 87 to 92 % of all frames to none.
 - The family that undoes the enemy in sight still flares up and keeps an ember of its outline, because that tells the player something.
 - The powers of awakened blades are golden as before. They get their colours together with the brush strokes of step 4.
 

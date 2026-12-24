@@ -8,7 +8,7 @@ What was added after the first release, newest first, and what may come next.
 
 - The first of six steps in [soul-swords-plan.md](soul-swords-plan.md), on the models there are. At rest the blades are metal, no longer signs of light: steel mirrors a night sky and flashes when it turns, bronze and iron stay dark. The outline only burns in flight.
 - Light tells the family: moon silver, thunder blue, jade. Gold is kept for the fifth tier. How bright it is still tells the tier.
-- The fan opens wider, is drawn a fifth larger and never stands edge-on to the camera. At most 3.5 % of the blades are hidden by others, where it was up to 32 %. A wash of ink lies behind it instead of the drum, which now only shows when it flares.
+- The fan opens wider, is drawn a fifth larger and never stands edge-on to the camera. Less than 4 % of the blades are hidden by others, where it was up to 32 %. A wash of ink lies behind it instead of the drum, which now only shows when it flares.
 - A blade at rest that covers an enemy who is about to strike can be seen through.
 - Only the picture: rules, runs and the leaderboard are untouched. Where a blade is shown is decided in `src/render/stage.ts`, tests in `tests/stage.test.ts`.
 
