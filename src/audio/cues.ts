@@ -149,6 +149,13 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'volley', rate: 0.72, gain: 1.1, x: event.x };
     case 'rideEnd':
       return event.shoots ? { sound: 'launch', rate: 0.62, gain: 1.5, x: event.x } : { sound: 'dash', rate: 0.8, x: event.x };
+    // Wings over the pond; then it is on him, and a bell answers if it has saved the ronin a blow.
+    case 'craneCome':
+      return { sound: 'whirl', rate: 0.7, gain: 0.9, x: event.x };
+    case 'craneStoop':
+      return { sound: 'volley', rate: 1.5, gain: event.guards ? 0.8 : 0.45 };
+    case 'craneStrike':
+      return { sound: 'catch', rate: event.guards ? 1.35 : 1.1, gain: event.guards ? 0.9 : 0.5, x: event.x };
     case 'issen':
       return { sound: 'heavySlash', rate: 1.6, gain: 1.1, x: event.x };
     // The guard clicks home.

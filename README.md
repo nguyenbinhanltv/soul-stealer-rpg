@@ -26,6 +26,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **Blessings.** Three lotuses open between waves, and he may take the gift of one. There are eight, with three levels each.
 - **Moments of skill.** A dash at an enemy that reels becomes *Nhất Thiểm*, one cut from the sheath that tells when the sword is home again. A dodge at the last instant slows every enemy, a katana full of souls lets its third cut fly, and high fervor turns the blades into a wheel.
 - **Riding the sword.** Hold on to a dash, and he steps on to his best blade: *Ngự Kiếm Phi Hành*. It carries him across the pond at twice his pace, over rings of water and out of reach of drowned hands, and throws aside whoever is in the way. Where he leaps off, the blade shoots on without him.
+- **A spirit crane.** Once his first boss has fallen, *Linh Hạc* flies in and circles above him. It watches his back: whoever winds up a blow where he cannot see it is struck down before the blow falls. Then it has to rest for a while.
 - **Ten thousand swords.** Everything he does well adds to his sword intent. Once it is full he raises two fingers, and *Vạn Kiếm Quy Tông* begins: every sword that ever sank in the pond rises, rains down on his enemies, and returns to one that falls from the sky.
 - **A book of souls.** *Vạn Hồn Lục* keeps everybody he has met and every blade he has forged. Each of them stands on the pond in 3D, to be turned about and looked at, and shows what it does without doing him any harm. Whoever he has only heard of is a drawing in ink.
 - **A leaderboard**, for all time and for the week.
@@ -56,6 +57,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Riding the sword along the shore | He leaps off, and it shoots on |
 | ![A page of the book: the horned head of a blue dragon above dark water, a list of names on the left and its story on the right](docs/images/book.jpg) | ![The same page with a red strip across the water, along which the dragon will strike at the ronin](docs/images/book-moves.jpg) |
 | Vạn Hồn Lục, the book of souls | It shows what it does |
+| ![A white crane with black wing tips leaning into a turn beside the ronin and his fan of swords](docs/images/crane.jpg) | ![The crane, wings folded, falling on a husk that has raised its claw behind the ronin](docs/images/crane-stoops.jpg) |
+| Linh Hạc, the spirit crane, circles above him | It watches his back |
 
 ## Controls
 

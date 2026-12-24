@@ -8,6 +8,7 @@ import type {
   BillowState,
   BladeArchetype,
   BladeState,
+  CraneState,
   BlessingId,
   CoreState,
   CrescentState,
@@ -342,6 +343,27 @@ export const createFormation = (): FormationState => ({ id: 'peacock', time: 1, 
 export const createStill = (): StillState => ({ left: 0, restLeft: 0, span: 1, since: 0, clock: 0 });
 
 export const createRide = (): RideState => ({ bladeId: 0, headX: 0, headZ: 1, lean: 0, plean: 0 });
+export const createCrane = (): CraneState => ({
+  phase: 'away',
+  phaseTime: 0,
+  x: 0,
+  y: 0,
+  z: 0,
+  px: 0,
+  py: 0,
+  pz: 0,
+  heading: 0,
+  pheading: 0,
+  bank: 0,
+  pbank: 0,
+  speed: 0,
+  restLeft: 0,
+  idleFor: 0,
+  targetId: 0,
+  guards: false,
+  from: { x: 0, y: 0, z: 0 },
+  arrives: 0,
+});
 export const createIntent = (): IntentState => ({ charge: 0, ready: false });
 export const createMyriad = (): MyriadState => ({ active: false, time: 0, x: 0, z: 0, preyId: 0 });
 
@@ -372,6 +394,7 @@ export function createWorld(): World {
       wheel: { ready: false, presence: 0, x: 0, z: 0, px: 0, pz: 0, angle: 0, pangle: 0 },
       still: createStill(),
       ride: createRide(),
+      crane: createCrane(),
       intent: createIntent(),
       myriad: createMyriad(),
       lockId: 0,

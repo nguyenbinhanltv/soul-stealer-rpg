@@ -4,6 +4,17 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Linh Hạc, the spirit crane
+
+- Once his first boss has fallen, a white crane flies in over the water and stays with him for the rest of the run. It circles above him, leans into its turns, beats its wings to catch up when he rides away, and keeps circling over him when he falls.
+  - It watches his back. Whoever winds up a blow where he cannot see it is struck down before the blow falls, and reels for a second, which is long enough for *Nhất Thiểm*.
+  - It leaves everybody in front of him to him, and cannot stop a boss, the ghost gate or anybody who will not be interrupted.
+  - After a strike it rests for five seconds. If nobody threatens him for a while after that, it picks prey of its own, and lanterns that keep their distance come first.
+- New to see: the crane (`scripts/blender/models/crane.py`, 4,860 triangles, 279 KB) with single quills of light at the tips of its wings, and four movements: gliding, beating, stooping and striking. Two lines of light follow it down, and feathers drift where it strikes. No new sounds, only old ones at other pitches.
+- Rules in `src/game/crane.ts`, numbers in `CRANE` (`src/game/config.ts`), body in `src/render/actors/crane.ts`, effects in `src/render/vfx/crane.ts`, tests in `tests/crane.test.ts`, pictures from `pnpm verify:web --part crane`.
+- Over 24 bot runs each, beginners fall at wave 16.5 (16.5 before), sensible players at 22.0 (23.4) and experts at 30.2 (29.9), which is within the spread from one series to the next. It does less than half a percent of all damage: what it is worth lies in the blows that never fall.
+- Chosen with 17 of 20 points for feel, looks, cost and scope, ahead of a sandbox with a combat inspector (11).
+
 ### 2026-12-24: Vạn Hồn Lục, the record of ten thousand souls
 
 - A book on the title screen with ten foes and fifteen blades. One at a time stands on the real pond, in the real light, with the ronin beside it for its size. It can be turned with a drag and brought nearer with the wheel or two fingers.
@@ -269,5 +280,4 @@ What was added after the first release, newest first, and what may come next.
 ## Ideas
 
 - A duel out of the book: one foe he has met, no waves, blades of his choice, and the time it took.
-- A spirit crane that fights beside him (17 of 20).
 - A sandbox with a combat inspector (11 of 20).

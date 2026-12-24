@@ -123,6 +123,58 @@
         "stagger": 0.9
       }
     },
+    "crane": {
+      "file": "crane.glb",
+      "bytes": 285840,
+      "sha256": "781d0c2fd164492bb8025264fbd589348eb300a1abf18d82afc704e7609af8d8",
+      "triangles": 4860,
+      "vertices": 4630,
+      "drawCalls": 4,
+      "bounds": {
+        "min": [
+          -1.628,
+          -0.099,
+          -0.985
+        ],
+        "max": [
+          1.628,
+          0.13,
+          1.125
+        ]
+      },
+      "materials": [
+        "M_Cloth",
+        "M_Glow",
+        "M_Skin",
+        "M_Stone"
+      ],
+      "nodes": [
+        "crane_body",
+        "crane_rig"
+      ],
+      "bones": [
+        "arm_L",
+        "arm_R",
+        "body",
+        "fore_L",
+        "fore_R",
+        "hand_L",
+        "hand_R",
+        "head",
+        "legs",
+        "neck_a",
+        "neck_b",
+        "root",
+        "socket_core",
+        "tail"
+      ],
+      "clips": {
+        "flap": 0.9,
+        "glide": 3,
+        "stoop": 0.5,
+        "strike": 0.8
+      }
+    },
     "diorama": {
       "file": "diorama.glb",
       "bytes": 3466564,

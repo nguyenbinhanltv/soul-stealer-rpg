@@ -32,6 +32,30 @@ export const PLAYER = {
   hurtInvuln: 0.7,
 } as const;
 
+/** Linh Hạc: a crane that watches his back from the fall of his first boss on. */
+export const CRANE = {
+  name: 'Linh Hạc',
+  meaning: 'Spirit crane',
+  /** Where it sets out, in metres: beside him, just outside the picture, and above the pond. */
+  comes: { aside: 13, height: 5.4 },
+  /** It keeps to this circle round him: wide enough never to hide him, and low enough never to leave the picture. */
+  circle: { radius: 4.7, height: 3.4, bob: 0.25 },
+  /** Metres per second as a rule and at most, and radians per second. */
+  speed: 5.6,
+  hurries: 15,
+  turn: 2.3,
+  /** Cosine of the angle from which on somebody counts as behind him. */
+  eye: 0.2,
+  /** How fast it comes down, the seconds that takes at least and at most, what it wants to be early by, and how far away its own prey may be. */
+  stoop: { speed: 26, least: 0.3, most: 0.55, spare: 0.05, range: 12 },
+  /** One that is struck reels, unless it is a boss. */
+  strike: { damage: 42, push: 5, stagger: 1, poise: 12 },
+  /** Seconds until it is up again, from there until it can stoop again, and until it looks for prey of its own. */
+  rises: 0.8,
+  rest: 5,
+  patience: 2.5,
+} as const;
+
 /** Ngự Kiếm Phi Hành: he holds on to the dash, and rides the best blade at his side. */
 export const RIDE = {
   name: 'Ngự Kiếm Phi Hành',

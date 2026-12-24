@@ -1,13 +1,13 @@
 # Status
 
-As of 24 December 2026. The vertical slice is complete and live at https://soul-stealer.alandev.io.vn. Later additions are listed in [feature-backlog.md](feature-backlog.md).
+As of 25 December 2026. The vertical slice is complete and live at https://soul-stealer.alandev.io.vn. Later additions are listed in [feature-backlog.md](feature-backlog.md).
 
 ## Done
 
 | Part | State |
 | --- | --- |
-| Models | Fifteen GLB files, 18.6 MB in total, checked against `scripts/assets/contract.json`. Fourteen are built by Blender scripts, among them nine flying weapons in three families; the ronin comes from the workshop of AAA Studio |
-| Combat | Move, dash, auto-slash or manual burst, blades that lock on, fly and return in three formations, or form a wheel fed by fervor, and each family of them undoes one sort of enemy and awakens to a power of its own at the last tier; a dodge at the last moment slows every enemy, and a dash through one that reels cuts it down; a dash that is held turns into a ride on one of his blades; souls fill the katana until its third cut lets them fly; elites shield others, explode or slip behind the ronin; toads steal souls until someone fells them; ghosts hold him under water until he tears free; a gate lets the drowned out until someone brings it down; what he does well fills his sword intent, which calls ten thousand swords out of the pond |
+| Models | Sixteen GLB files, 18.9 MB in total, checked against `scripts/assets/contract.json`. Fifteen are built by Blender scripts, among them nine flying weapons in three families; the ronin comes from the workshop of AAA Studio |
+| Combat | Move, dash, auto-slash or manual burst, blades that lock on, fly and return in three formations, or form a wheel fed by fervor, and each family of them undoes one sort of enemy and awakens to a power of its own at the last tier; a dodge at the last moment slows every enemy, and a dash through one that reels cuts it down; a dash that is held turns into a ride on one of his blades; souls fill the katana until its third cut lets them fly; elites shield others, explode or slip behind the ronin; toads steal souls until someone fells them; ghosts hold him under water until he tears free; a gate lets the drowned out until someone brings it down; what he does well fills his sword intent, which calls ten thousand swords out of the pond; after the first boss a spirit crane circles above him and strikes down whoever is about to hit him from behind |
 | Souls | Orbs, fervor, blade tiers I to V, merging |
 | Progression | Waves without end, each harder than the last, every fifth with a boss: a warden who calls on the season in his second phase, the ronin's own reflection, and a dragon that floods the pond, in turn; an omen over every zone from wave 11 on; lasting strength for every wave survived, endless ranks, three seasons, a blessing out of three lotuses between waves |
 | Book of souls | Ten foes and fifteen blades to be turned about in 3D, with a tale, advice and a count of the fallen; foes he has met show what they do, and the others are drawn in ink. Kept in the browser |

@@ -139,6 +139,13 @@
     "maxDrawCalls": 10,
     "nodes": ["lantern_stone", "lantern_light", "lotus_pad", "lotus_flower", "reeds", "paper_scrap", "rubble", "stone_peak"]
   },
+  "crane": {
+    "maxTriangles": 9000,
+    "maxDrawCalls": 5,
+    "nodes": ["crane_body"],
+    "bones": ["root", "body", "head", "hand_L", "hand_R", "socket_core"],
+    "clips": { "glide": 3.0, "flap": 0.9, "stoop": 0.5, "strike": 0.8 }
+  },
   "trees": {
     "maxTriangles": 90000,
     "maxDrawCalls": 14,

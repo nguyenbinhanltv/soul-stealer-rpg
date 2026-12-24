@@ -6,6 +6,7 @@ import { createBeacon } from './beacon';
 import { createBell } from './bell';
 import { createBolts } from './bolts';
 import { createCounters } from './counters';
+import { createCraneEffects } from './crane';
 import { createCrescents } from './crescents';
 import { createDragonWaters } from './dragon';
 import { createFlourishes } from './flourishes';
@@ -58,6 +59,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createArts(kit),
     createMotions(kit),
     createRideEffects(kit),
+    createCraneEffects(kit),
     createTraits(kit),
     createRushes(kit),
     createToads(kit),

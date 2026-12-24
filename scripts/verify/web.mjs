@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Sixteen parts play side by side, a few at a time, each on a page of its own; the
+// Nineteen parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, myriad, gate, boss, rival, dragon, omens, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, myriad, gate, ride, record, crane, boss, rival, dragon, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -1232,6 +1232,111 @@ async function playRide(game) {
   await dispose(game, 'riding');
 }
 
+/** After his first boss a spirit crane comes, circles above him, and strikes down whoever is about to hit him from behind. */
+async function playCrane(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const drain = sim.drainEvents;
+    window.__CRANE__ = [];
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__CRANE__.push(...events.filter((e) => /^crane/.test(e.type) || (e.type === 'hit' && e.source === 'crane')));
+      return events;
+    };
+    sim.debug.setInvulnerable(true);
+    sim.state.wave.timer = 1e9;
+    sim.state.blades.length = 0;
+    for (const [family, tier] of [['pierce', 4], ['slash', 3], ['crush', 2]]) sim.debug.grantBlade(family, tier);
+    Object.assign(sim.state.player, { x: 0, z: 0, vx: 0, vz: 0, facing: 0, autoSlash: false });
+  });
+  await page.waitForTimeout(800);
+  const before = await page.evaluate(() => window.__HON_KIEM__.sim.state.crane.phase);
+
+  // --- It comes, and stays with him ------------------------------------------------------------
+  const told = until(() => document.querySelector('.notes')?.textContent.includes('Linh Hạc'), undefined, 20_000).then(() => true, () => false);
+  await page.evaluate(() => {
+    const { state } = window.__HON_KIEM__.sim;
+    state.stats.bossKills = 1;
+  });
+  await freezeWhen((state) => state.crane.phase === 'soars' && state.crane.x > -4.4, undefined, 15_000);
+  await shoot('crane-comes');
+  await thaw();
+  check('a crane comes when his first boss has fallen, and not before, and he is told', before === 'away' && (await told));
+  await page.evaluate(() => (window.__HON_KIEM__.sim.state.crane.restLeft = 1e6));
+  await until((state) => state.crane.y < 4.4, undefined, 15_000);
+  const round = await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const { app, sim } = window.__HON_KIEM__;
+        const { crane, player } = sim.state;
+        const from = sim.state.time;
+        const seen = { edge: 0, least: Infinity, most: 0, turned: 0 };
+        const spot = app.camera.position.clone();
+        let last = crane.heading;
+        const look = () => {
+          spot.set(crane.x, crane.y, crane.z).project(app.camera);
+          const away = Math.hypot(crane.x - player.x, crane.z - player.z);
+          Object.assign(seen, { edge: Math.max(seen.edge, Math.abs(spot.x), Math.abs(spot.y)), least: Math.min(seen.least, away), most: Math.max(seen.most, away), turned: seen.turned + Math.abs(crane.heading - last) });
+          last = crane.heading;
+          if (sim.state.time - from > 7) resolve(seen);
+          else requestAnimationFrame(look);
+        };
+        look();
+      }),
+  );
+  await shoot('crane');
+  check('it circles round him and never leaves the picture', round.edge < 1 && round.least > 2.5 && round.most < 7 && round.turned > 5, `${round.least.toFixed(1)} to ${round.most.toFixed(1)} m away, ${(round.edge * 100).toFixed(0)}% of the way to the edge`);
+
+  // --- Somebody at his back -----------------------------------------------------------------------
+  /** One husk there, that means to strike, and the crane rested. */
+  const threaten = (x, z) =>
+    page.evaluate(
+      ([atX, atZ]) => {
+        const { state, debug } = window.__HON_KIEM__.sim;
+        state.enemies.length = state.orbs.length = state.telegraphs.length = window.__CRANE__.length = state.blades.length = 0;
+        Object.assign(state.player, { x: 0, z: 0, vx: 0, vz: 0, facing: 0, autoSlash: false });
+        Object.assign(state.crane, { restLeft: 0, idleFor: 0 });
+        return debug.spawn('husk', atX, atZ);
+      },
+      [x, z],
+    );
+  const foe = await threaten(-0.8, -4.5);
+  await freezeWhen((state) => state.crane.phase === 'stoops' && state.crane.guards && state.crane.phaseTime > state.crane.arrives * 0.7, undefined, 20_000);
+  await shoot('crane-stoops');
+  await thaw();
+  await freezeWhen((state) => state.crane.phase === 'strikes' && state.crane.phaseTime > 0.06, undefined, 10_000);
+  await shoot('crane-strikes');
+  const saved = await page.evaluate((id) => {
+    const { enemies, telegraphs } = window.__HON_KIEM__.sim.state;
+    const husk = enemies.find((e) => e.id === id);
+    return { anim: husk?.anim ?? 'gone', warnings: telegraphs.length, hits: window.__CRANE__.filter((e) => e.type === 'hit' && e.enemyId === id).length, guards: window.__CRANE__.find(({ type }) => type === 'craneStrike')?.guards };
+  }, foe);
+  check('whoever winds up a blow at his back is struck down before it falls', saved.guards === true && saved.hits === 1 && ['stagger', 'death', 'gone'].includes(saved.anim), JSON.stringify(saved));
+  await thaw();
+  await until((state) => state.crane.phase === 'soars', undefined, 10_000);
+  const rests = await page.evaluate(() => window.__HON_KIEM__.sim.state.crane.restLeft);
+  check('then it is up again and rests', rests > 3, `${rests.toFixed(1)} s`);
+
+  // --- It goes where he goes ----------------------------------------------------------------------
+  await page.evaluate(() => {
+    const { state, debug } = window.__HON_KIEM__.sim;
+    state.enemies.length = state.orbs.length = state.telegraphs.length = 0;
+    debug.grantBlade('pierce', 4);
+    Object.assign(state.player, { x: -11, z: 1, vx: 0, vz: 0, facing: Math.PI / 2, dashCooldownLeft: 0 });
+    state.crane.restLeft = 1e6;
+  });
+  await page.keyboard.down('KeyD');
+  await page.keyboard.down('Space');
+  await until((state) => state.player.action === 'ride' && state.player.x > 8, undefined, 10_000);
+  await page.keyboard.up('Space');
+  await page.keyboard.up('KeyD');
+  await until((state) => Math.hypot(state.crane.x - state.player.x, state.crane.z - state.player.z) < 6.5, undefined, 10_000);
+  check('it keeps up with him when he rides away', true);
+  await dispose(game, 'the crane');
+}
+
 /** The Record of Ten Thousand Souls: a foe he knows, one he does not, what they do, his blades, and a run afterwards. */
 async function playRecord(game) {
   const { page, begin, until, freezeWhen, thaw, shoot } = game;
@@ -1819,7 +1924,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['crane', playCrane], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);

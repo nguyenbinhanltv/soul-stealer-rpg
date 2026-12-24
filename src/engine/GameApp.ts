@@ -2,7 +2,7 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, COUNTERS, CRESCENT, FORMATIONS, GATE, INTENT, ISSEN, MADA, MYRIAD, OFFER, OMENS, RELICS, RIDE, RUSH, SHADE, STILL, TEMPER, TICK, TOAD, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, COUNTERS, CRANE, CRESCENT, FORMATIONS, GATE, INTENT, ISSEN, MADA, MYRIAD, OFFER, OMENS, RELICS, RIDE, RUSH, SHADE, STILL, TEMPER, TICK, TOAD, VOLATILE, WHEEL } from '../game/config';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
 import { lastingPower } from '../game/progression';
@@ -583,6 +583,12 @@ export class GameApp implements GameCommands {
       case 'rideStart':
         this.told.add(RIDE.name);
         rig.kick(event.dirX, event.dirZ, 0.14);
+        break;
+      case 'craneCome':
+        this.announce('crane', CRANE.name, 'A spirit crane has come to watch your back');
+        break;
+      case 'craneStrike':
+        if (event.guards) rig.shake(0.12);
         break;
       case 'rideEnd':
         if (event.shoots) rig.kick(event.dirX, event.dirZ, 0.2);

@@ -128,6 +128,16 @@ Whatever else ends a ride, a blow, his fall or the ten thousand swords, simply c
 
 In the picture any blade grows to the same length under his feet (`sizeOf` in `palette.ts`) and turns its flat side up. `Lift` (`actors/mounted.ts`) raises him to it and lets him fall when he leaps off; until his feet touch the water he keeps the pose of the clip `ride`. `bankOf` tilts both by the same angle.
 
+## The spirit crane
+
+`src/game/crane.ts` holds the whole rule, and `SimState.crane` its state: `away`, `soars`, `stoops` or `strikes`. It comes once `stats.bossKills` is above zero and stays for the run. It uses no random numbers.
+
+While it soars it always flies at its own speed and only turns, towards a point a little further round its circle; that alone makes it lean, and lets it hurry after him when he rides. The circle is as wide and as low as it can be without hiding him or leaving the picture.
+
+`findMenace` asks the same question a player would: who is in a windup, whose warning covers him (`covers` in `hazards.ts`), who stands outside his view, and is there still time? Bosses, the gate and whoever cannot be interrupted are left out. The blow goes through `strikeEnemy` like any other, so shields, poise and the counts of the run hold for it. With nobody at his back for a while it picks prey of its own, lanterns first.
+
+`actors/crane.ts` blends four clips by what it does, and stretches the stoop to the time the way takes. `vfx/crane.ts` draws the lines behind its wings and the feathers.
+
 ## The book of souls
 
 A page of *Vạn Hồn Lục* is the game itself, not a second scene. `Sim.show(exhibit, acting)` clears the pond, changes the phase to `gallery` and hangs one foe or one blade there (`gallery.ts`). The views, the sky and the effects need not know about it.

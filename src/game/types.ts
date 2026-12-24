@@ -546,6 +546,41 @@ export interface RideState {
 }
 
 /**
+ * Linh Hạc, the spirit crane.
+ *
+ * away     he has not felled a boss yet
+ * soars    circles above him
+ * stoops   on its way down to somebody
+ * strikes  has struck, or missed, and beats itself up again
+ */
+export interface CraneState {
+  phase: 'away' | 'soars' | 'stoops' | 'strikes';
+  phaseTime: number;
+  x: number;
+  y: number;
+  z: number;
+  px: number;
+  py: number;
+  pz: number;
+  /** The way it flies. Grows without wrapping. */
+  heading: number;
+  pheading: number;
+  /** How far it leans into a turn, from -1 to its right to 1 to its left. */
+  bank: number;
+  pbank: number;
+  speed: number;
+  /** Seconds until it can stoop again, and how long it has been ready without a reason to. */
+  restLeft: number;
+  idleFor: number;
+  /** Whom it is after, or 0, and whether it does so to guard him. */
+  targetId: number;
+  guards: boolean;
+  /** Where it set out from, and the seconds it takes to get there. */
+  from: { x: number; y: number; z: number };
+  arrives: number;
+}
+
+/**
  * Still water. Enemies, their warnings, bolts and shockwaves take a step only
  * every `span` ticks, so views draw them on a clock of their own: see
  * `FrameInfo.foeAlpha`.
@@ -638,6 +673,7 @@ export interface SimState {
   wheel: WheelState;
   still: StillState;
   ride: RideState;
+  crane: CraneState;
   /** Enemy the blades are locked on, or 0. */
   lockId: number;
   wave: WaveState;
@@ -655,7 +691,7 @@ export interface SimState {
   stats: RunStats;
 }
 
-export type DamageSource = 'katana' | 'issen' | 'ride' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'myriad';
+export type DamageSource = 'katana' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'myriad';
 
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
@@ -708,6 +744,10 @@ export type GameEvent =
   /** He steps on to a blade, and off it again. `shoots`: it goes on ahead without him. */
   | { type: 'rideStart'; bladeId: number; archetype: BladeArchetype; x: number; z: number; dirX: number; dirZ: number }
   | { type: 'rideEnd'; bladeId: number; x: number; z: number; dirX: number; dirZ: number; shoots: boolean }
+  /** The spirit crane joins him, sets out for somebody, and strikes. `guards`: that one was about to strike him from behind. */
+  | { type: 'craneCome'; x: number; y: number; z: number }
+  | { type: 'craneStoop'; enemyId: number; guards: boolean }
+  | { type: 'craneStrike'; enemyId: number; x: number; y: number; z: number; dirX: number; dirZ: number; guards: boolean }
   /** One Flash: he sets off along this unit vector, through all of these, and will stand at the other point. */
   | { type: 'issen'; x: number; z: number; toX: number; toZ: number; dirX: number; dirZ: number; enemyIds: number[] }
   /** His sword is back in its sheath and the cut tells, on this many. */
@@ -798,6 +838,8 @@ export interface SimDebug {
   hurtBoss(fraction: number): void;
   /** Opens three lotuses at once. */
   offer(): void;
+  /** The spirit crane comes at once, without a boss having fallen. */
+  callCrane(): void;
   bless(blessing: BlessingId): void;
   /** Hangs an omen over the current season, or takes it away. */
   omen(id: OmenId | null): void;

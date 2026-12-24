@@ -4,6 +4,7 @@ import { createBlade, rememberPose, setBladePhase } from './blade';
 import { beginOffer, bless } from './blessings';
 import { MAX_BLADES, rankFrom, SOUL, TICK, VOLLEY } from './config';
 import { updateCores } from './cores';
+import { callCrane, mournFor, rememberCrane, updateCrane } from './crane';
 import { updateCrescents } from './crescent';
 import { raise, updateEnemies } from './enemies';
 import { defeat, isAlive } from './enemies/common';
@@ -27,7 +28,7 @@ import { setAction } from './vitals';
 import { beginVigil, keepVigil, updateBlades } from './volley';
 import { changeSeason, startWave, updateWaves } from './waves';
 import { weighFervor } from './wheel';
-import { createBlessings, createFormation, createIntent, createMyriad, createPlayer, createRide, createStill, createWorld, emit, findEnemy, type World } from './world';
+import { createBlessings, createCrane, createFormation, createIntent, createMyriad, createPlayer, createRide, createStill, createWorld, emit, findEnemy, type World } from './world';
 
 type BladeSet = readonly (readonly [BladeArchetype, BladeTier])[];
 
@@ -78,6 +79,7 @@ function beginTick(w: World, foesMove: boolean): void {
   state.wheel.pangle = state.wheel.angle;
   state.formation.pturn = state.formation.turn;
   state.ride.plean = state.ride.lean;
+  rememberCrane(state.crane);
   if (foesMove) beginStep(w);
 }
 
@@ -130,6 +132,7 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
   updateBlades(w);
   updateMyriad(w);
   updateRelics(w);
+  updateCrane(w);
   updateOrbs(w);
   updateArsenal(w);
   updateWaves(w);
@@ -145,6 +148,7 @@ function mourn(w: World, foesMove: boolean): void {
   if (foesMove) moveFoes(w);
   updateCrescents(w);
   updateRelics(w);
+  mournFor(w);
   keepVigil(w);
   freeOrbs(w);
 }
@@ -243,6 +247,7 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   Object.assign(state.soul, { gauge: 0, need: SOUL.baseNeed, fervor: 0, edge: 0, devoured: 0 });
   Object.assign(state.intent, createIntent());
   state.wheel.ready = false;
+  Object.assign(state.crane, createCrane());
   state.volley.cooldown = VOLLEY.cooldown;
   Object.assign(state.formation, createFormation());
   Object.assign(state.blessings, createBlessings());
@@ -335,6 +340,7 @@ export function createSim(): Sim {
       spawn: (kind, x, z, trait) => raise(w, kind, x, z, trait).id,
       hurtBoss: (fraction) => hurtBoss(w, fraction),
       offer: () => offerNow(w),
+      callCrane: () => callCrane(w),
       bless: (blessing) => bless(w, blessing),
       omen: (id) => changeSeason(w, w.state.biome, id),
     },

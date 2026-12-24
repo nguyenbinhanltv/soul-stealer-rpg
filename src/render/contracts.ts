@@ -57,6 +57,7 @@ export type AssetName =
   | 'gate'
   | 'warden'
   | 'dragon'
+  | 'crane'
   | 'diorama'
   | 'props'
   | 'trees';
