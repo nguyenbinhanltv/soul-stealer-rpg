@@ -5,6 +5,7 @@
  */
 import { ARENA, BELL, CRESCENT, DRAGON, ELITE, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, OFFER, PLAYER, RIVAL, SLASH, STILL, TICK, TOAD } from '../src/game/config';
 import { beforeBillow, besideGap } from '../src/game/hazards';
+import { isSunken } from '../src/game/enemies/common';
 import { isBare, isWithinFlash } from '../src/game/issen';
 import { Rng } from '../src/game/rng';
 import { createSim } from '../src/game/sim';
@@ -38,7 +39,8 @@ interface Threat {
   from: number;
 }
 
-const isUp = (enemy: EnemyState) => enemy.anim !== 'death' && enemy.anim !== 'spawn';
+/** Someone to go for: a ghost under water cannot be struck, and is only waited for. */
+const isUp = (enemy: EnemyState) => enemy.anim !== 'death' && enemy.anim !== 'spawn' && !isSunken(enemy);
 
 export class Bot {
   private readonly rng: Rng;
@@ -54,6 +56,8 @@ export class Bot {
   /** Whom it has seen reel, and when it will have made up its mind to dash at them. */
   private opening: Threat & { id: number } = { id: 0, heeded: false, from: 0 };
   private readLeft = 0;
+  /** The ghost that has him, and when it will have found out what to do about it. */
+  private grip = { id: 0, from: 0 };
 
   /** It takes up one formation and stays in it. */
   constructor(seed: number, skill: Skill = SENSIBLE, formation: FormationId = 'peacock') {
@@ -68,6 +72,7 @@ export class Bot {
     this.fight(state);
     this.pounce(state);
     this.evade(state);
+    this.struggle(state);
     this.command(state);
     return input;
   }
@@ -150,6 +155,16 @@ export class Bot {
     }
     if (!this.opening.heeded || time < this.opening.from || player.dashCooldownLeft > 0) return;
     this.steer(prey.x - player.x, prey.z - player.z);
+    this.input.dash = true;
+  }
+
+  /** Hands have him by the legs. Nobody misses that, but some need a moment to remember the way out. */
+  private struggle({ enemies, player, time }: SimState): void {
+    const { heldBy } = player;
+    if (heldBy !== this.grip.id) this.grip = { id: heldBy, from: time + this.skill.reaction * this.rng.range(1, 2) + (this.rng.chance(this.skill.awareness) ? 0 : 0.9) };
+    const ghost = heldBy === 0 ? undefined : enemies.find(({ id }) => id === heldBy);
+    if (!ghost || time < this.grip.from || player.dashCooldownLeft > 0) return;
+    this.steer(player.x - ghost.x, player.z - ghost.z);
     this.input.dash = true;
   }
 
@@ -310,7 +325,7 @@ export class Bot {
 // --- Rules that hold on every tick ------------------------------------------------
 
 const LIMITS = { enemies: 30, orbs: 140, projectiles: 140, telegraphs: 24, shockwaves: 24, billows: 5, crescents: 9, cores: 8, moons: 3, ridges: 2 };
-const MELEE = new Set(['claw', 'slam', 'cleave', 'leap', 'cut', 'iai', 'pounce', 'bite', 'breach', 'coil']);
+const MELEE = new Set(['claw', 'slam', 'cleave', 'leap', 'cut', 'iai', 'pounce', 'bite', 'breach', 'coil', 'grasp']);
 
 /** Adds up every number in a list of objects: the sum is finite only if all of them are. */
 function total(items: readonly object[]): number {
@@ -386,12 +401,19 @@ export function findViolation(state: SimState): string | null {
     if (dragon?.kind !== 'dragon') return 'the coils of the dragon have outlived it';
     if (!between(dragon.y, -DRAGON.depth, 2.5) || !between(grip, 0, 1)) return `the dragon is at a height of ${dragon.y} with a grip of ${grip}`;
   }
+  if (player.heldBy !== 0) {
+    const ghost = state.enemies.find(({ id }) => id === player.heldBy);
+    // Struck down or thrown off balance after he has moved, it lets go with his next step.
+    if (state.phase !== 'playing' || (ghost && ghost.kind !== 'mada')) return `a ${ghost?.kind} holds the ronin while the run is ${state.phase}`;
+    if (ghost && ghost.attack === 'drag' && !within(player.x - ghost.x, player.z - ghost.z, 3)) return 'the hands of a ghost are too long';
+  }
   return findCrowdViolation(state);
 }
 
 function findCrowdViolation(state: SimState): string | null {
   const { enemies, orbs, projectiles, telegraphs, shockwaves, billows, crescents, cores, moons, ridges } = state;
   let windups = 0;
+  if (enemies.filter(({ kind, anim }) => kind === 'mada' && (anim === 'windup' || anim === 'attack')).length > 1) return 'two ghosts reach for the ronin at once';
   for (const enemy of enemies) {
     const { kind, hp, maxHp, anim, attack, flash } = enemy;
     if (!within(enemy.x, enemy.z, ARENA.radius)) return `a ${kind} left the arena`;

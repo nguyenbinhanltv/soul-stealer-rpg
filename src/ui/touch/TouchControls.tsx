@@ -82,10 +82,11 @@ function TouchButton({ icon, children, className, ready = 1, onPress, onRelease,
 
 function DashButton({ input }: { input: TouchInput }) {
   const ready = useHud((s) => s.dash);
-  const cuts = useHud((s) => s.issen);
+  const held = useHud((s) => s.held);
+  const cuts = useHud((s) => s.issen || s.held);
   return (
-    <TouchButton icon={cuts ? 'slash' : 'dash'} className={cuts ? 'thumb--dash thumb--cuts' : 'thumb--dash'} ready={ready} onPress={() => input.press('dash')}>
-      {cuts ? ISSEN.meaning : 'Dash'}
+    <TouchButton icon={cuts && !held ? 'slash' : 'dash'} className={cuts ? 'thumb--dash thumb--cuts' : 'thumb--dash'} ready={ready} onPress={() => input.press('dash')}>
+      {held ? 'Tear free' : cuts ? ISSEN.meaning : 'Dash'}
     </TouchButton>
   );
 }

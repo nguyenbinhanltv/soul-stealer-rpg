@@ -15,7 +15,7 @@ import { setAction } from './vitals';
 import { emit, findEnemy, type Enemy, type Player, type World } from './world';
 
 /** The small ones fall to anything, so only those worth it are marked. */
-const WORTHY: ReadonlySet<EnemyKind> = new Set(['brute', 'kasa', 'toad', 'warden', 'rival', 'dragon']);
+const WORTHY: ReadonlySet<EnemyKind> = new Set(['brute', 'kasa', 'toad', 'mada', 'warden', 'rival', 'dragon']);
 /** Ways past somebody with their back to the rim or a lantern, as angles off the straight one. */
 const WAYS_PAST = [0, 0.5, -0.5, 1, -1, 1.5, -1.5];
 /** Metres that must lie between him and the edge of whoever he has passed. */

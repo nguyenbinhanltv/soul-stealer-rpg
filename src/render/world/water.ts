@@ -406,6 +406,10 @@ export function createWater(ctx: RenderContext): SceneSystem {
         case 'skyfall':
           splash(event.x, event.z, 1.5, 6, 1.8, 3);
           break;
+        case 'grasp':
+        case 'dredge':
+          splash(event.x, event.z, 1.1, 4, 1.6, 4);
+          break;
         case 'splash':
           splash(event.x, event.z, 1.5 * event.size, 5, 1.8, 3);
           break;
@@ -460,6 +464,7 @@ export function createWater(ctx: RenderContext): SceneSystem {
         for (const { x, z, anim, attack, kind } of sim.enemies) {
           if (anim === 'attack' && attack === 'rush') splash(x, z, 0.6, 2.8, 1.2, 6);
           else if (kind === 'dragon' && anim !== 'death') splash(x, z, 0.7, 2.6, 1.3, 5);
+          else if (kind === 'mada' && anim === 'move') splash(x, z, 0.35, 1.8, 1.2, 7);
         }
       }
       const shapes = material.uniforms.uRippleShape.value as Vector2[];

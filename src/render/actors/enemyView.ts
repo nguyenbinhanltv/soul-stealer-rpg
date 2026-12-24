@@ -29,6 +29,7 @@ const WINDUPS: Partial<Record<AttackId, string>> = {
   tongue: 'tongue_windup',
   pounce: 'pounce_windup',
   croak: 'croak_windup',
+  grasp: 'grasp_windup',
   slam: 'slam_windup',
   cleave: 'cleave_windup',
   leap: 'leap_windup',
@@ -68,6 +69,7 @@ const CHARACTERS: Record<CrowdKind, Character> = {
   wisp: { glow: 2.2, alarm: 6, heat: 1, flash: 0.3, burnsFrom: 0.15 },
   kasa: { glow: 1.9, alarm: 5, heat: 1.1, flash: 0.28, burnsFrom: 0.3 },
   toad: { glow: 1.9, alarm: 3.2, heat: 0.9, flash: 0.24, burnsFrom: 0.5 },
+  mada: { glow: 2.6, alarm: 6, heat: 0.7, flash: 0.26, burnsFrom: 0.35 },
   brute: { glow: 2.2, alarm: 6.5, heat: 0.9, flash: 0.2, burnsFrom: 0.35 },
   warden: { glow: 2.6, alarm: 6.5, heat: 0.5, flash: 0.1, burnsFrom: 0.5 },
 };
@@ -78,6 +80,7 @@ const FABRICS: Record<CrowdKind, Fabric> = {
   wisp: { height: 1.56, rim: PAPER, lit: true },
   kasa: { height: 1.72, rim: PAPER },
   toad: { height: 1.3, rim: 0.85 },
+  mada: { height: 1.35, rim: 0.85 },
   brute: { height: 2.5, rim: 0.7 },
   warden: { height: 4.2, rim: 0.7 },
 };

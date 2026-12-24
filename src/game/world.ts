@@ -308,6 +308,7 @@ export function createPlayer(facing = 0): Player {
     dashCooldownLeft: 0,
     dashCooldown: PLAYER.dashCooldown,
     invulnLeft: 0,
+    heldBy: 0,
     autoSlash: true,
     attackSpeed: 1,
     damageMul: 1,

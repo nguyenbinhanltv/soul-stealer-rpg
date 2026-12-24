@@ -4,6 +4,20 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-24: Ma Da, the water ghost
+
+- An enemy that no blade reaches. It swims beneath the ronin, and all that shows of it is black hair on the water. Then the ground under him turns red, and two hands come up.
+  - Whoever still stands there is held by the legs. He cannot walk, sinks a little deeper with every pull, and loses health each half second until it lets go of him after 2.4 seconds. He can still use his sword.
+  - A dash tears him free and drags the ghost up with him. It reels, so the next dash is *Nhất Thiểm*. While he is held, the label of the dash says *Tear free*.
+  - A moon sabre cuts its hands off. A mountain breaker that comes down near it throws it out of the water, the only way to get at one that hides.
+  - Hands that close on nothing grope about above the water for a while, and then it can be struck.
+- It comes from wave 8 on, one at first and never more than three in a wave. However many there are, only one reaches for him at a time.
+- New to see: a drowned woman in the white linen of mourning, with ten strands of hair that spread on the water by themselves (`scripts/blender/models/mada.py`, 6,790 triangles, 815 KB, 9 clips). No new sounds, only old ones at other pitches.
+- Rules in `src/game/enemies/mada.ts`, numbers in `MADA` (`src/game/config.ts`), effects in `src/render/vfx/ghosts.ts`, tests in `tests/mada.test.ts`, pictures from `pnpm verify:web --part ghosts`.
+- Over 24 bot runs each, beginners fall at wave 17.1 (16.2 before), sensible players at 20.7 (22.8) and experts at 30.0 (29.1), which is within chance. The souls and openings a ghost gives took everyone about a wave further at first, so the damage of enemies now grows by 12.5 % from wave to wave instead of 12 %.
+- The bots are caught once or twice in a run and hardly ever stay: they see every red ring. Somebody who stands still to fight will meet it more often.
+- Chosen with 16 of 20 points for feel, looks, cost and scope, ahead of a sandbox with a combat inspector (11).
+
 ### 2026-12-24: Giao Long, the flood dragon
 
 - A third boss, 18 metres long. When it comes, the pond rises over the platform and breaks its ice, and nobody has dry stone under his feet until it is dead. It never stands still: it swims round the ronin in arches, and only its head can be struck, and only above water.

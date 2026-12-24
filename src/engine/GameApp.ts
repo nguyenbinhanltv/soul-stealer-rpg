@@ -2,7 +2,7 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, COUNTERS, CRESCENT, FORMATIONS, ISSEN, OFFER, OMENS, RELICS, RUSH, SHADE, STILL, TEMPER, TICK, TOAD, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, COUNTERS, CRESCENT, FORMATIONS, ISSEN, MADA, OFFER, OMENS, RELICS, RUSH, SHADE, STILL, TEMPER, TICK, TOAD, VOLATILE, WHEEL } from '../game/config';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
 import { lastingPower } from '../game/progression';
@@ -462,6 +462,23 @@ export class GameApp implements GameCommands {
         else if (event.kind === 'kasa') this.explain('elite', RUSH.name, 'Lure it into a stone lantern, and it reels');
         else if (event.kind === 'toad') this.explain('elite', TOAD.name, 'It swallows loose souls. Fell it, and they come back');
         break;
+      case 'seized':
+        this.explain('elite', MADA.name, 'It has you by the legs: dash to tear free');
+        rig.shake(0.3);
+        break;
+      case 'drain':
+        rig.shake(0.16);
+        this.post.feedback.hurt = Math.max(this.post.feedback.hurt, 0.5);
+        break;
+      case 'freed':
+        if (!event.torn) break;
+        rig.shake(0.26);
+        this.freeze(0.05);
+        break;
+      case 'dredge':
+        this.explain('counter', 'Phá Sơn', 'A breaker on the water throws ghosts out of it');
+        rig.shake(0.24);
+        break;
       case 'crash':
         rig.shake(0.24);
         break;
@@ -682,6 +699,7 @@ export class GameApp implements GameCommands {
       autoSlash: player.autoSlash,
       dash: player.dashCooldown > 0 ? 1 - player.dashCooldownLeft / player.dashCooldown : 1,
       issen,
+      held: player.heldBy !== 0,
       volley: volley.phase,
       volleyReady: volley.phase === 'cooldown' && volley.cooldown > 0 ? 1 - volley.cooldownLeft / volley.cooldown : 1,
       formation: formation.id,

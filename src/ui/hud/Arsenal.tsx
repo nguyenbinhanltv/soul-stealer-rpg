@@ -140,8 +140,9 @@ function Ability({ label, hotkey, ready, className }: AbilityProps) {
 
 function Dash() {
   const ready = useHud((s) => s.dash);
-  const cuts = useHud((s) => s.issen);
-  return <Ability label={cuts ? ISSEN.meaning : 'Dash'} hotkey="Space" ready={ready} className={cuts ? 'ability--dash ability--cuts' : 'ability--dash'} />;
+  const held = useHud((s) => s.held);
+  const cuts = useHud((s) => s.issen || s.held);
+  return <Ability label={held ? 'Tear free' : cuts ? ISSEN.meaning : 'Dash'} hotkey="Space" ready={ready} className={cuts ? 'ability--dash ability--cuts' : 'ability--dash'} />;
 }
 
 export const VOLLEY_LABEL: Record<VolleyState['phase'], string> = {

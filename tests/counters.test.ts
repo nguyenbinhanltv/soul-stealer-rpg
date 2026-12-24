@@ -15,7 +15,8 @@ class Bench {
   readonly world = { state: this.field.state, lastId: 9000, events: [] as GameEvent[], director: {}, rng: { range: () => 0, sign: () => 1 } } as unknown as World;
 
   enemy(kind: EnemyKind, hp = 1e6): Enemy {
-    return Object.assign(this.field.enemy(kind, 0, 4), { hp, maxHp: hp });
+    // A ghost can only be struck while it is up.
+    return Object.assign(this.field.enemy(kind, 0, 4), { hp, maxHp: hp }, kind === 'mada' && { anim: 'recover', animDuration: 1 });
   }
 
   /** Lands one blow and returns what it did. `family` makes it one of a flying blade. */

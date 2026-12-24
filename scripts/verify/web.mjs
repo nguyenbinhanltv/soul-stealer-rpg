@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Twelve parts play side by side, a few at a time, each on a page of its own; the
+// Fourteen parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, issen, boss, rival, omens, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, boss, rival, dragon, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -703,11 +703,11 @@ async function playToads(game) {
   // --- It steals ---------------------------------------------------------------------------
   const told = until(() => document.querySelector('.notes')?.textContent.includes('Thiềm Thừ'), undefined, 15_000).then(() => true, () => false);
   await face(-0.6, 0.6);
-  // Souls of three husks that fell between the two of them.
+  // Souls of three husks that fell between the two of them. They stay long enough for a slow machine to see the toad get there first.
   await page.evaluate(() => {
     const { orbs } = window.__HON_KIEM__.sim.state;
     [[1.6, 1.2], [2.1, 0.2], [2.4, 1.9], [1.9, 0.9]].forEach(([x, z], i) =>
-      orbs.push({ id: 1e6 + i, phase: 'hover', age: 0.4, value: 1, x, y: 1.4, z, px: x, py: 1.4, pz: z, vx: 0, vy: 0, vz: 0, hoverFor: 2, homeFor: 0, phaseAge: 0, bend: 3, holderId: 0 }),
+      orbs.push({ id: 1e6 + i, phase: 'hover', age: 0.4, value: 1, x, y: 1.4, z, px: x, py: 1.4, pz: z, vx: 0, vy: 0, vz: 0, hoverFor: 9, homeFor: 0, phaseAge: 0, bend: 3, holderId: 0 }),
     );
   });
   await freezeWhen((state) => state.orbs.some(({ phase }) => phase === 'caught'), undefined, 10_000);
@@ -758,6 +758,108 @@ async function playToads(game) {
   await thaw();
   check('left alone it digests them, and mends', belly === 0 && hp > 6e4, `${hp} health`);
   await dispose(game, 'the toads');
+}
+
+/** Ma Da: hair on the water, hands that hold him fast, and three ways to get the better of it. */
+async function playGhosts(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  await until((state) => state.wave.phase === 'fighting');
+  await until(() => !document.querySelector('.headline'));
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const drain = sim.drainEvents;
+    // Whoever cannot be hurt cannot be held either.
+    sim.debug.setInvulnerable(false);
+    window.__GHOSTS__ = [];
+    sim.drainEvents = () => {
+      const events = drain();
+      // The husks of the wave stay where they rise.
+      for (const enemy of sim.state.enemies) if (enemy.kind === 'husk') Object.assign(enemy, { speed: 0, cooldown: 1e6 });
+      window.__GHOSTS__.push(...events.filter(({ type }) => ['grasp', 'seized', 'drain', 'freed', 'dredge', 'kill'].includes(type)));
+      return events;
+    };
+  });
+  /** One ghost, and nobody else but those given. */
+  const face = (x, z, more = {}, others = []) =>
+    page.evaluate(
+      ([atX, atZ, given, crowd]) => {
+        const { state, debug } = window.__HON_KIEM__.sim;
+        state.enemies.length = state.orbs.length = state.telegraphs.length = state.shockwaves.length = window.__GHOSTS__.length = 0;
+        Object.assign(state.player, { x: 0, z: 2, facing: Math.PI, autoSlash: false, hp: state.player.maxHp, heldBy: 0, dashCooldownLeft: 0 });
+        const add = (kind, px, pz, fields) => {
+          const id = debug.spawn(kind, px, pz);
+          Object.assign(state.enemies.find((e) => e.id === id), { anim: 'idle', animDuration: 0, ...fields });
+        };
+        for (const [kind, px, pz] of crowd) add(kind, px, pz, { hp: 1e5, maxHp: 1e5, speed: 0, cooldown: 1e6 });
+        add('mada', atX, atZ, { cooldown: 0, ...given });
+      },
+      [x, z, more, others],
+    );
+  const ghost = (test) => `(state) => { const g = state.enemies.find(({ kind }) => kind === 'mada'); return !!g && (${test}); }`;
+  const freezeAs = (test) => freezeWhen(new Function(`return ${ghost(test)}`)(), undefined, 12_000);
+  const events = (type) => page.evaluate((name) => window.__GHOSTS__.filter((e) => e.type === name), type);
+  const label = () => page.evaluate(() => document.querySelector('.ability--dash')?.textContent ?? '');
+
+  // --- It comes and takes hold ------------------------------------------------------------------
+  await face(-2.4, 1.4, { cooldown: 1e6, speed: 0.4 });
+  await page.waitForTimeout(500);
+  await freezeWhen(() => true);
+  await shoot('ghost-swims');
+  await thaw();
+  const told = until(() => document.querySelector('.notes')?.textContent.includes('Ma Da'), undefined, 15_000).then(() => true, () => false);
+  await face(3, 4.4);
+  await freezeAs("g.anim === 'windup' && g.animTime > 0.72");
+  await shoot('ghost-reaches');
+  await thaw();
+  await freezeAs("g.attack === 'drag' && g.animTime > 1.15");
+  await page.waitForTimeout(120);
+  await shoot('ghost-holds');
+  const held = await label();
+  const lost = (await events('drain')).length;
+  await thaw();
+  check('hands hold him fast, the HUD says how to get out, and the first time it is explained', held.includes('Tear free') && lost === 2 && (await told), `${held}, ${lost} pulls`);
+
+  // --- He tears free, and ends it ------------------------------------------------------------------
+  await page.keyboard.down('KeyA');
+  await page.keyboard.press('Space');
+  await freezeAs("g.anim === 'stagger' && g.animTime > 0.16");
+  await shoot('ghost-torn');
+  await thaw();
+  await page.keyboard.up('KeyA');
+  const [freed] = await events('freed');
+  await until((state) => state.player.dashCooldownLeft === 0);
+  await page.waitForTimeout(150);
+  const open = await label();
+  await page.keyboard.down('KeyD');
+  await page.keyboard.press('Space');
+  const ended = await until(() => window.__GHOSTS__.some(({ type }) => type === 'kill'), undefined, 5_000).then(() => true, () => false);
+  await page.keyboard.up('KeyD');
+  await freezeAs("g.anim === 'death' && g.animTime > 0.3");
+  await shoot('ghost-fades');
+  await thaw();
+  check('a dash tears him free, and the next one is one flash', freed?.torn === true && open.includes('One flash') && ended, open);
+
+  // --- Empty hands ----------------------------------------------------------------------------------
+  await face(2.2, 3.2);
+  await freezeAs("g.anim === 'windup' && g.animTime > 0.5");
+  await page.evaluate(() => Object.assign(window.__HON_KIEM__.sim.state.player, { x: -2.6, z: 0.4 }));
+  await thaw();
+  await freezeAs("g.anim === 'recover' && g.animTime > 0.55");
+  await shoot('ghost-gropes');
+  await thaw();
+
+  // --- A breaker throws it out of the water -----------------------------------------------------------
+  await until((state) => state.volley.phase === 'ready' && state.blades.every((b) => b.phase === 'orbit' && b.evolveLeft === 0), undefined, 15_000);
+  await page.evaluate(() => window.__HON_KIEM__.sim.state.blades.forEach((blade) => (blade.archetype = 'crush')));
+  await face(1.8, -1.6, { cooldown: 1e6, speed: 0, hp: 1e5, maxHp: 1e5 }, [['brute', 0, -2.4]]);
+  await until((state) => state.lockId !== 0);
+  await page.keyboard.press('KeyE');
+  await freezeAs("g.anim === 'stagger' && g.animTime > 0.7");
+  await shoot('ghost-dredged');
+  await thaw();
+  check('a mountain breaker throws it out of the water', (await events('dredge')).length > 0);
+  await dispose(game, 'the ghosts');
 }
 
 /** Whoever reels stands open, and a dash goes through them with one cut from the sheath. */
@@ -1333,7 +1435,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['issen', playIssen], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);

@@ -60,6 +60,8 @@ export interface HudState {
   dash: number;
   /** Somebody stands open within reach, and a dash would cut them down. */
   issen: boolean;
+  /** Hands have him by the legs, and a dash would tear him free. */
+  held: boolean;
   volley: VolleyState['phase'];
   volleyReady: number;
   formation: FormationId;
@@ -119,6 +121,7 @@ export const INITIAL_HUD: HudState = {
   autoSlash: true,
   dash: 1,
   issen: false,
+  held: false,
   volley: 'ready',
   volleyReady: 1,
   formation: 'peacock',

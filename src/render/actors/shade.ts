@@ -31,13 +31,14 @@ void main() {
 // Premultiplied, so it shows on pale snow as well as on dark armour.
 const FRAGMENT = /* glsl */ `
 uniform vec3 uColor;
+uniform float uSunk;
 varying vec3 vNormal;
 varying vec3 vView;
 varying float vHeight;
 void main() {
   float edge = pow(max(0.0, 1.0 - abs(dot(normalize(vNormal), normalize(vView)))), 1.5);
   // Hems and soles dip into the ground, which is not hiding him.
-  float body = (0.34 + 0.5 * edge) * smoothstep(0.06, 0.3, vHeight);
+  float body = (0.34 + 0.5 * edge) * smoothstep(0.06, 0.3, vHeight - uSunk);
   gl_FragColor = vec4(uColor * body, body * 0.8);
 }
 `;
@@ -49,7 +50,7 @@ export class Shade {
     const material = new ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
-      uniforms: { uColor: { value: new Color().copy(SOUL_COLOR) } },
+      uniforms: { uColor: { value: new Color().copy(SOUL_COLOR) }, uSunk: { value: 0 } },
       // Not marked transparent: it has to take its place among the solid things.
       depthFunc: GreaterDepth,
       depthWrite: false,
@@ -63,6 +64,11 @@ export class Shade {
     this.mesh.renderOrder = SHADE_ORDER;
     living.renderOrder = RONIN_ORDER;
     model.add(this.mesh);
+  }
+
+  /** Metres of him that are under water, where nothing should show. */
+  set sunk(depth: number) {
+    this.mesh.material.uniforms.uSunk.value = depth;
   }
 
   dispose(): void {

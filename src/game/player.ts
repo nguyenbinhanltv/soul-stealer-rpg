@@ -5,6 +5,7 @@ import { GIFTS, PLAYER, SLASH, TICK } from './config';
 import { loose } from './crescent';
 import { isHeavy } from './enemies';
 import { isAlive, isAloft, isHittable } from './enemies/common';
+import { captorOf, holdFast, tearFree } from './enemies/mada';
 import { changeFormation, swiftness } from './formation';
 import { isFlashing, landIssen, pass, tryIssen } from './issen';
 import { approach, clamp, countDown, EPSILON, length, lerp, share, smoothstep, turnBetween, turnTowards } from './math';
@@ -87,7 +88,9 @@ function startDash(w: World, input: PlayerInput): void {
   player.invulnLeft = Math.max(player.invulnLeft, PLAYER.dashInvuln);
   player.pushX = 0;
   player.pushZ = 0;
-  if (tryIssen(w, player.dashX, player.dashZ, moving)) return;
+  const cuts = tryIssen(w, player.dashX, player.dashZ, moving);
+  tearFree(w);
+  if (cuts) return;
   setAction(player, 'dash', PLAYER.dashDuration);
   const { x, z, dashX, dashZ } = player;
   emit(w, { type: 'dash', x, z, dirX: dashX, dirZ: dashZ, duration: PLAYER.dashDuration });
@@ -100,7 +103,7 @@ function progress(w: World, input: PlayerInput): void {
   if (player.actionDuration > 0 && player.actionTime >= player.actionDuration - EPSILON) finishAction(player);
   if (player.action !== 'idle' && player.action !== 'run') return;
   if (trySlash(w, input)) return;
-  const stance = wantsToMove(input) ? 'run' : 'idle';
+  const stance = wantsToMove(input) && player.heldBy === 0 ? 'run' : 'idle';
   if (player.action !== stance) setAction(player, stance);
 }
 
@@ -231,8 +234,12 @@ function move(w: World, input: PlayerInput): void {
     pass(player);
     if (w.state.blessings.gale > 0) cutThrough(w);
   } else {
-    steer(w, player, input);
-    giveWay(w);
+    const captor = captorOf(w);
+    if (captor) holdFast(w, captor);
+    else {
+      steer(w, player, input);
+      giveWay(w);
+    }
   }
   shift(player);
 }

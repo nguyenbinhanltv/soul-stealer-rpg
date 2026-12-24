@@ -17,7 +17,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **Up to six flying blades** in three families, moon sabres, thunder swords and mountain breakers. They lock on, strike and cut their way home. Two alike merge into one of the next tier, up to the fifth.
 - **Three formations.** The peacock throws all blades at one enemy, the golden bell takes a blow for him, and the wild geese sweep side by side while he runs faster.
 - **Thieves.** Moon toads snatch loose souls out of the air and hop away with them. Fell one before it has digested them, and they come back with interest.
-- **Counters.** Moon sabres cut a second soul out of a drowned husk and open a toad's belly, thunder swords tear lanterns and umbrellas out of whatever they are about to do, and mountain breakers crack stone until it gives way.
+- **Something in the water.** *Ma Da*, the ghost of somebody who drowned, swims where no blade reaches it, and takes the ronin by the legs. A dash tears him free and pulls it out into the open.
+- **Counters.** Moon sabres cut a second soul out of a drowned husk, open a toad's belly and take a ghost's hands off, thunder swords tear lanterns and umbrellas out of whatever they are about to do, and mountain breakers crack stone until it gives way.
 - **Divine weapons.** At the fifth tier a blade awakens. Where it strikes, a sabre leaves a moon in the pond that draws enemies in, a thunder sword calls lightning, and a breaker raises mountains.
 - **Waves without end**, each harder than the last, through spring, autumn and winter. Every fifth brings a boss: a stone warden with an art for each season, the ronin's own reflection, or a dragon that puts the whole pond under water.
 - **Omens from wave 11 on.** Thunder rain, a blood moon and an eclipse each change one rule.
@@ -41,6 +42,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | It reels and stands open | One flash |
 | ![A blue dragon rearing up over the ronin, its body rising out of dark water in arches](docs/images/dragon.jpg) | ![Walls of water crossing the pond, each with a gap in it](docs/images/billows.jpg) |
 | Giao Long, the flood dragon | It calls the flood: look for the gaps |
+| ![Black hair spread on the water beside the ronin, with a pale forehead in the middle](docs/images/ghost.jpg) | ![A pale woman with black hair risen to the waist, her hands round the legs of the ronin](docs/images/ghost-holds.jpg) |
+| Ma Da, the water ghost, on its way | It has him: dash to tear free |
 
 ## Controls
 
@@ -125,7 +128,7 @@ Commit the GLB files together with the manifest. The game requests each model wi
 
 - **The game says it could not start WebGL 2.** Turn on hardware acceleration in the browser, or try another one.
 - **The leaderboard is closed on your computer.** Node.js is older than 22.13.
-- **`manifest: 11 models, expected 12`.** A model has not been built. Run `pnpm assets:build`.
+- **`manifest: 12 models, expected 13`.** A model has not been built. Run `pnpm assets:build`.
 - **`Blender not found`.** Set `BLENDER_BIN` to the Blender executable.
 
 For releases and the cluster, see [Deployment](docs/DEPLOYMENT.md#troubleshooting). Anything else is welcome as an [issue](https://github.com/nguyenbinhanltv/soul-stealer-rpg/issues).

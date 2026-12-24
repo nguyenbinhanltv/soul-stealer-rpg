@@ -13,7 +13,7 @@
 export type BiomeId = 'spring' | 'autumn' | 'winter';
 export type BladeArchetype = 'slash' | 'pierce' | 'crush';
 export type BladeTier = 1 | 2 | 3 | 4 | 5;
-export type EnemyKind = 'husk' | 'wisp' | 'kasa' | 'toad' | 'brute' | 'warden' | 'rival' | 'dragon';
+export type EnemyKind = 'husk' | 'wisp' | 'kasa' | 'toad' | 'mada' | 'brute' | 'warden' | 'rival' | 'dragon';
 
 /**
  * How the blades stand around the ronin, how a volley leaves him, and what they do for him meanwhile.
@@ -82,6 +82,8 @@ export interface PlayerState {
   dashCooldown: number;
   /** Seconds of invulnerability left, from dashing or from having just been hit. */
   invulnLeft: number;
+  /** The water ghost that has him by the legs, or 0. */
+  heldBy: number;
   autoSlash: boolean;
   /** Multipliers after soul fervor, rank, mode and, for damage, the tiers in the fan. 1 = base. */
   attackSpeed: number;
@@ -157,6 +159,11 @@ export type EnemyAnim =
  * pounce  the leap onto the ronin, belly first
  * croak   it has digested what it swallowed, and a ring goes out from it
  *
+ * A water ghost has two:
+ *
+ * grasp   its hands come up out of the water
+ * drag    they have closed on him, and pull
+ *
  * The rival has the ronin's own:
  *
  * cut    one of the three slashes, see RivalState.combo
@@ -172,6 +179,8 @@ export type AttackId =
   | 'tongue'
   | 'pounce'
   | 'croak'
+  | 'grasp'
+  | 'drag'
   | 'slam'
   | 'cleave'
   | 'leap'
@@ -664,6 +673,15 @@ export type GameEvent =
   | { type: 'fangRecall'; count: number; x: number; z: number }
   | { type: 'shoot'; x: number; y: number; z: number; kind: ProjectileState['kind'] }
   | { type: 'projectileEnd'; x: number; y: number; z: number; kind: ProjectileState['kind'] }
+  /** The hands of a water ghost have come up there, whether he was in reach or not. */
+  | { type: 'grasp'; enemyId: number; x: number; z: number }
+  /** They have him, or he is free again: by a dash if `torn`, else because the ghost had to let go. */
+  | { type: 'seized'; enemyId: number; x: number; z: number }
+  | { type: 'freed'; enemyId: number; x: number; z: number; torn: boolean }
+  /** One pull has cost him this much. */
+  | { type: 'drain'; damage: number; x: number; z: number }
+  /** A mountain breaker has thrown it out of the water. */
+  | { type: 'dredge'; enemyId: number; x: number; z: number }
   | { type: 'groundImpact'; x: number; z: number; radius: number; hostile: boolean }
   /** The warden of a season draws a figure on the pond (the first as his sword goes in), and each strikes a moment later. */
   | { type: 'artDraw'; season: BiomeId; round: number; enemyId: number; x: number; z: number }

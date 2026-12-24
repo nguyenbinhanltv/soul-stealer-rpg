@@ -84,6 +84,12 @@ A toad (`enemies/toad.ts`) is the only enemy that touches souls. `isLoose` in `o
 
 The tip of the tongue has a position of its own in the simulation, with the one before it, so the picture can glide between them. `Gullet` (`actors/gullet.ts`) moves the bones of the tongue there after the clips have played, and does the same for belly and stars. To the clips those bones are at rest.
 
+## Water ghosts
+
+A ghost (`enemies/mada.ts`) is under water whenever it swims or waits. `isSunken` in `enemies/common.ts` says so from its animation alone, and `isHittable` asks it, so no blade, lightning or lock has to know about ghosts. Bodies pass over one that is sunken. Only `dredge`, called where a mountain breaker lands, looks for them there.
+
+`PlayerState.heldBy` is the id of the ghost that has him, or 0. The ghost does not have to let go when it is struck down, thrown off balance or cut: every tick `captorOf` looks whether the one with that id still holds, and sets him free if not. Damage while he is held goes through `drainPlayer`, which neither pushes him nor covers him afterwards. `startDash` calls `tearFree`. How deep he sinks is only a picture, in `actors/player.ts`.
+
 ## Divine weapons
 
 A blade of the last tier is awake (`isAwake` in `relics.ts`). `volley.ts` calls `letLoose` at the moment a blade strikes, or comes to rest in the air, which is all that a sabre of the wild geese ever does. `World.volley.spent` lists the families whose power is gone until the next volley, so a second awakened blade of a family adds strength instead of a second blow.
@@ -104,7 +110,7 @@ A result can still be made up by someone patient. [endless-plan.md](endless-plan
 
 ## One Flash
 
-`issen.ts` holds the whole rule. `isBare` says who stands open: elites, stone, umbrellas, toads and bosses while they stagger. `startDash` asks `tryIssen` first, and only if nobody bare is near the line of the dash does it become an ordinary one. What is due is written down at once (`Player.issen`: from where, to where, and through whom), so nothing on the way can change it.
+`issen.ts` holds the whole rule. `isBare` says who stands open: elites, stone, umbrellas, toads, ghosts and bosses while they stagger. `startDash` asks `tryIssen` first, and only if nobody bare is near the line of the dash does it become an ordinary one. What is due is written down at once (`Player.issen`: from where, to where, and through whom), so nothing on the way can change it.
 
 The cut lands late, at `ISSEN.lands`, when the sword is back in its sheath. Until then `isFlashing` is true: he cannot be hurt, cannot throw or call his blades, and enemies move as slowly as in still water. `EnemyState.severed` keeps an opening from being used twice; any new animation clears it, except for the stagger that the cut itself causes.
 

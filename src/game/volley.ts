@@ -4,6 +4,7 @@ import { pointAt, setBladePhase, settleRoll, springTo } from './blade';
 import { damageOf, strikeAround, strikeEnemy } from './combat';
 import { ARENA, BELL, BLADES, GEESE, PEACOCK, TICK, TIER_DAMAGE, TIER_SCALE, VOLLEY } from './config';
 import { isAlive, isHittable } from './enemies/common';
+import { dredge } from './enemies/mada';
 import { followFan, updateFan } from './fan';
 import { comeToRest, fly, flyHome, glide, linger, startFlight, startGlide, startReturn } from './flight';
 import { sendShockwave } from './hazards';
@@ -477,6 +478,7 @@ function impact(w: World, blade: Blade): void {
   if (archetype !== 'crush') return;
   emit(w, { type: 'groundImpact', x, z, radius, hostile: false });
   sendShockwave(w, x, z, radius * 1.25, RING_SPEED);
+  dredge(w, x, z, radius);
   for (const enemy of w.state.enemies) {
     const dirX = enemy.x - x;
     const dirZ = enemy.z - z;

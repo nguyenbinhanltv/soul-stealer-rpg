@@ -51,6 +51,7 @@ export type AssetName =
   | 'wisp'
   | 'kasa'
   | 'toad'
+  | 'mada'
   | 'brute'
   | 'warden'
   | 'dragon'

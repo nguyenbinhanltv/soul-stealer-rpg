@@ -6,11 +6,12 @@ import { countDown, length, removeWhere, share, turnTowards } from '../math';
 import type { EliteTrait, EnemyKind } from '../types';
 import { findEnemy, type Enemy, type World } from '../world';
 import { updateBrute } from './brute';
-import { animDone, halt, isAlive, isAloft, setAnim, showGait, spawnEnemy, walk } from './common';
+import { animDone, halt, isAlive, isAloft, isSunken, setAnim, showGait, spawnEnemy, walk } from './common';
 import { crownDragon, floatDragon, tickDragon, updateDragon } from './dragon';
 import { updateFangs } from './fangs';
 import { updateHusk } from './husk';
 import { updateKasa } from './kasa';
+import { updateMada } from './mada';
 import { crownRival, tickRival, updateRival } from './rival';
 import { updateToad } from './toad';
 import { maySlip, slip, slipOut, updateTraits } from './traits';
@@ -19,6 +20,8 @@ import { hover, updateWisp } from './wisp';
 
 const PUSH_DECAY = share(9);
 const FALL_SPEED = 9;
+/** Seconds a water ghost stays up once it has stopped reeling. */
+const GASP = 0.8;
 /** How far they go from the fallen ronin, at which share of their speed, and how fast they turn. */
 const PARTING = { distance: 5.5, pace: 0.38, turn: 3.2 };
 /** Extra room between two bodies, and how much of an overlap is resolved per tick. */
@@ -39,6 +42,7 @@ function act(w: World, enemy: Enemy): void {
   else if (enemy.kind === 'wisp') updateWisp(w, enemy);
   else if (enemy.kind === 'kasa') updateKasa(w, enemy);
   else if (enemy.kind === 'toad') updateToad(w, enemy);
+  else if (enemy.kind === 'mada') updateMada(w, enemy);
   else if (enemy.kind === 'brute') updateBrute(w, enemy);
   else if (enemy.mind?.who === 'warden') updateWarden(w, enemy, enemy.mind);
   else if (enemy.mind?.who === 'dragon') updateDragon(w, enemy, enemy.mind);
@@ -68,7 +72,10 @@ function updateEnemy(w: World, enemy: Enemy): void {
     case 'hurt':
     case 'stagger':
       halt(enemy);
-      if (animDone(enemy)) setAnim(enemy, 'idle');
+      if (!animDone(enemy)) break;
+      // A ghost needs a moment before it can go under again.
+      if (enemy.kind === 'mada' && enemy.anim === 'stagger') setAnim(enemy, 'recover', GASP);
+      else setAnim(enemy, 'idle');
       break;
     case 'slip':
       slip(enemy);
@@ -106,13 +113,16 @@ function loseInterest(w: World, enemy: Enemy): void {
   showGait(enemy);
 }
 
+/** Whoever is in the air, or deep in the water, gets in nobody's way. */
+const passesBy = (enemy: Enemy) => isAloft(enemy) || isSunken(enemy) || (enemy.kind === 'mada' && enemy.anim === 'attack');
+
 function separate(enemies: readonly Enemy[]): void {
   for (let i = 0; i < enemies.length; i++) {
     const a = enemies[i];
-    if (!isAlive(a) || isAloft(a)) continue;
+    if (!isAlive(a) || passesBy(a)) continue;
     for (let j = i + 1; j < enemies.length; j++) {
       const b = enemies[j];
-      if (!isAlive(b) || isAloft(b)) continue;
+      if (!isAlive(b) || passesBy(b)) continue;
       const dx = b.x - a.x;
       const dz = b.z - a.z;
       const room = a.radius + b.radius + ELBOW_ROOM;
@@ -153,7 +163,7 @@ function move(w: World, enemy: Enemy): void {
   enemy.z += (enemy.vz + enemy.pushZ) * TICK;
   enemy.pushX -= enemy.pushX * PUSH_DECAY;
   enemy.pushZ -= enemy.pushZ * PUSH_DECAY;
-  if (isAlive(enemy) && !isHeavy(enemy)) makeWay(w, enemy);
+  if (isAlive(enemy) && !isHeavy(enemy) && !passesBy(enemy)) makeWay(w, enemy);
   constrain(enemy, enemy.radius);
 }
 

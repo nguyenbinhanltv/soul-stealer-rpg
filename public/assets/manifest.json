@@ -467,6 +467,90 @@
         "stagger": 0.6
       }
     },
+    "mada": {
+      "file": "mada.glb",
+      "bytes": 834660,
+      "sha256": "fbdf6286bd0b79232c93ca8a87811cdb6db9a3f0aae98007f15a55aa0d096da1",
+      "triangles": 6790,
+      "vertices": 5426,
+      "drawCalls": 3,
+      "bounds": {
+        "min": [
+          -1.56,
+          -0.1,
+          -1.446
+        ],
+        "max": [
+          1.423,
+          1.313,
+          1.536
+        ]
+      },
+      "materials": [
+        "M_Cloth",
+        "M_Glow",
+        "M_Skin"
+      ],
+      "nodes": [
+        "mada_body",
+        "mada_rig"
+      ],
+      "bones": [
+        "body",
+        "chest",
+        "fingers_L",
+        "fingers_R",
+        "hair_B",
+        "hair_B2",
+        "hair_L",
+        "hair_R",
+        "hand_L",
+        "hand_R",
+        "head",
+        "lock_0a",
+        "lock_0b",
+        "lock_1a",
+        "lock_1b",
+        "lock_2a",
+        "lock_2b",
+        "lock_3a",
+        "lock_3b",
+        "lock_4a",
+        "lock_4b",
+        "lock_5a",
+        "lock_5b",
+        "lock_6a",
+        "lock_6b",
+        "lock_7a",
+        "lock_7b",
+        "lock_8a",
+        "lock_8b",
+        "lock_9a",
+        "lock_9b",
+        "lower_arm_L",
+        "lower_arm_R",
+        "neck",
+        "root",
+        "sleeve_L",
+        "sleeve_R",
+        "socket_core",
+        "spine",
+        "spread",
+        "upper_arm_L",
+        "upper_arm_R"
+      ],
+      "clips": {
+        "death": 0.8,
+        "drag": 2.4,
+        "grasp": 0.3,
+        "grasp_windup": 0.85,
+        "idle": 3,
+        "move": 1.2,
+        "recover": 1.6,
+        "spawn": 0.9,
+        "stagger": 1.3
+      }
+    },
     "props": {
       "file": "props.glb",
       "bytes": 271236,

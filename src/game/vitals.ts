@@ -19,18 +19,32 @@ export function setAction(player: Player, action: PlayerAction, duration = 0): v
   player.actionDuration = duration;
 }
 
+function dodge(w: World): void {
+  const { x, z } = w.state.player;
+  emit(w, { type: 'dodge', x, z });
+  addFervor(w, DODGE_FERVOR);
+  honourDodge(w);
+}
+
+/** Takes off what gets through his armour, and returns how much that was. */
+function lose(w: World, damage: number): number {
+  const { player, stats, blessings } = w.state;
+  const taken = Math.min(player.hp, Math.max(1, Math.round(damage * (1 - GIFTS.bones.armour * blessings.bones))));
+  player.hp -= taken;
+  stats.damageTaken += taken;
+  return taken;
+}
+
 /**
  * An attack reaches the ronin and pushes him along the given direction (any
  * length). Callers make sure each attack gets only one such chance, so a dash
  * through it counts as a single dodge.
  */
 export function strikePlayer(w: World, damage: number, dirX: number, dirZ: number): void {
-  const { player, stats, phase, blessings } = w.state;
+  const { player, phase } = w.state;
   if (phase !== 'playing') return;
   if (player.dodgeLeft > 0) {
-    emit(w, { type: 'dodge', x: player.x, z: player.z });
-    addFervor(w, DODGE_FERVOR);
-    honourDodge(w);
+    dodge(w);
     return;
   }
   if (player.invulnLeft > 0 || w.invulnerable) return;
@@ -39,9 +53,7 @@ export function strikePlayer(w: World, damage: number, dirX: number, dirZ: numbe
   const nx = size > 0 ? dirX / size : -Math.sin(player.facing);
   const nz = size > 0 ? dirZ / size : -Math.cos(player.facing);
   if (takeBlow(w, nx, nz)) return;
-  const taken = Math.min(player.hp, Math.max(1, Math.round(damage * (1 - GIFTS.bones.armour * blessings.bones))));
-  player.hp -= taken;
-  stats.damageTaken += taken;
+  const taken = lose(w, damage);
   player.pushX = nx * HURT_PUSH;
   player.pushZ = nz * HURT_PUSH;
   emit(w, { type: 'playerHit', damage: taken, dirX: nx, dirZ: nz });
@@ -51,6 +63,31 @@ export function strikePlayer(w: World, damage: number, dirX: number, dirZ: numbe
   }
   player.invulnLeft = PLAYER.hurtInvuln;
   setAction(player, 'hurt', HURT_TIME);
+}
+
+/** Hands close on him. Returns whether they have him: a dodge, a bell or a blow just taken keeps him free. */
+export function seizePlayer(w: World, enemyId: number, dirX: number, dirZ: number): boolean {
+  const { player, phase } = w.state;
+  if (phase !== 'playing' || player.heldBy !== 0) return false;
+  if (player.dodgeLeft > 0) {
+    dodge(w);
+    return false;
+  }
+  if (player.invulnLeft > 0 || w.invulnerable) return false;
+  const size = Math.max(1e-6, length(dirX, dirZ));
+  if (takeBlow(w, dirX / size, dirZ / size)) return false;
+  player.heldBy = enemyId;
+  emit(w, { type: 'seized', enemyId, x: player.x, z: player.z });
+  return true;
+}
+
+/** Takes health without pushing him about or giving him a moment's peace. */
+export function drainPlayer(w: World, damage: number): void {
+  const { player, phase } = w.state;
+  if (phase !== 'playing' || w.invulnerable) return;
+  const taken = lose(w, damage);
+  emit(w, { type: 'drain', damage: taken, x: player.x, z: player.z });
+  if (player.hp <= 0) fall(w);
 }
 
 export function healPlayer(w: World, amount: number): void {
@@ -66,6 +103,7 @@ function fall(w: World): void {
   state.phase = 'dead';
   state.player.hp = 0;
   state.player.invulnLeft = 0;
+  state.player.heldBy = 0;
   state.still.left = 0;
   state.offer = null;
   setAction(state.player, 'dead');

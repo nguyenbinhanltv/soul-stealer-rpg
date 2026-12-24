@@ -6,7 +6,7 @@ import { EPSILON, length, share, TAU, turnTowards } from '../math';
 import { releaseSouls } from '../orbs';
 import { addPoints } from '../progression';
 import { haste } from '../signs';
-import type { AttackId, EliteTrait, EnemyAnim, EnemyKind } from '../types';
+import type { AttackId, EliteTrait, EnemyAnim, EnemyKind, EnemyState } from '../types';
 import { strikePlayer } from '../vitals';
 import { emit, nextId, type Enemy, type World } from '../world';
 import { loosened } from '../wounds';
@@ -17,6 +17,7 @@ export const CLIPS: Record<EnemyKind, { spawn: number; hurt: number; death: numb
   wisp: { spawn: 0.9, hurt: 0.25, death: 0.7 },
   kasa: { spawn: 0.9, hurt: 0.25, death: 0.7 },
   toad: { spawn: 0.9, hurt: 0.25, death: 0.8 },
+  mada: { spawn: 0.9, hurt: 0.25, death: 0.8 },
   brute: { spawn: 1.1, hurt: 0.3, death: 1 },
   warden: { spawn: 2, hurt: 0.3, death: 2.4 },
   rival: { spawn: 2, hurt: 0.3, death: 2.4 },
@@ -41,8 +42,18 @@ export function setAnim(enemy: Enemy, anim: EnemyAnim, duration = 0): void {
 
 export const isAlive = (enemy: Enemy) => enemy.anim !== 'death';
 
+/** Share of its recovery after which a water ghost has gone under again. */
+const GOES_UNDER = 0.78;
+
+/** A water ghost of which only the hair can be seen. */
+export function isSunken({ kind, anim, animTime, animDuration }: Readonly<EnemyState>): boolean {
+  if (kind !== 'mada') return false;
+  return anim === 'spawn' || anim === 'idle' || anim === 'move' || anim === 'windup' || (anim === 'recover' && animTime > animDuration * GOES_UNDER);
+}
+
 /** Whether blades can touch it. While rising it becomes solid halfway up. */
 export function isHittable(enemy: Enemy): boolean {
+  if (isSunken(enemy)) return false;
   if (enemy.anim === 'death' || enemy.anim === 'slip') return false;
   if (enemy.anim === 'spawn') return enemy.animTime >= enemy.animDuration / 2;
   return enemy.y < OUT_OF_REACH && enemy.y > UNDER_WATER && !(enemy.attack === 'roar' && enemy.anim === 'attack') && !isAway(enemy);
@@ -182,7 +193,7 @@ export function showGait(enemy: Enemy): void {
 
 // --- Attacking --------------------------------------------------------------------
 
-const MELEE: ReadonlySet<AttackId | null> = new Set(['claw', 'slam', 'cleave', 'leap', 'cut', 'pounce']);
+const MELEE: ReadonlySet<AttackId | null> = new Set(['claw', 'slam', 'cleave', 'leap', 'cut', 'pounce', 'grasp']);
 
 /** Keeps crowds readable: only a few melee attackers may wind up at the same time. */
 export function mayWindUp(w: World, enemy: Enemy): boolean {

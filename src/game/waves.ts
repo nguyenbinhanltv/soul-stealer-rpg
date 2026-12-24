@@ -1,6 +1,6 @@
 /** The course of a run: groups rising from the water, the bosses, and the road from zone to zone. */
 import { beginOffer, updateOffer } from './blessings';
-import { ARENA, BIOME_ORDER, INTERMISSION, isBossWave, lordOf, OFFER, stepOf, TICK, ZONE_PAUSE, zoneOf } from './config';
+import { ARENA, BIOME_ORDER, INTERMISSION, isBossWave, lordOf, MADA, OFFER, stepOf, TICK, ZONE_PAUSE, zoneOf } from './config';
 import { raise } from './enemies';
 import { defeat, isAlive } from './enemies/common';
 import { countDown, length, removeWhere, TAU } from './math';
@@ -17,23 +17,27 @@ interface WavePlan {
   wisp: number;
   kasa: number;
   toad: number;
+  mada: number;
   brute: number;
   elites: number;
 }
 
 /** The first four waves. Every zone after the first adds GROWTH to each, up to a limit. */
 const PLANS: readonly WavePlan[] = [
-  { husk: 32, wisp: 0, kasa: 0, toad: 0, brute: 0, elites: 0 },
-  { husk: 33, wisp: 6, kasa: 0, toad: 0, brute: 0, elites: 0 },
-  { husk: 32, wisp: 6, kasa: 3, toad: 0, brute: 2, elites: 1 },
-  { husk: 33, wisp: 7, kasa: 5, toad: 0, brute: 3, elites: 2 },
+  { husk: 32, wisp: 0, kasa: 0, toad: 0, mada: 0, brute: 0, elites: 0 },
+  { husk: 33, wisp: 6, kasa: 0, toad: 0, mada: 0, brute: 0, elites: 0 },
+  { husk: 32, wisp: 6, kasa: 3, toad: 0, mada: 0, brute: 2, elites: 1 },
+  { husk: 33, wisp: 7, kasa: 5, toad: 0, mada: 0, brute: 3, elites: 2 },
 ];
-/** Toads are not seen before the second zone. */
-const GROWTH: WavePlan = { husk: 2, wisp: 1, kasa: 1, toad: 0.8, brute: 0.7, elites: 0.8 };
+/** Toads and ghosts are not seen before the second zone. */
+const GROWTH: WavePlan = { husk: 2, wisp: 1, kasa: 1, toad: 0.8, mada: 0.6, brute: 0.7, elites: 0.8 };
 const MAX_GROWTH = 5;
 
 /** Dealt out in turn, so that the elites of the first zone show one trait each. */
 const TRAITS: readonly EliteTrait[] = ['volatile', 'aegis', 'shade'];
+
+/** Never elites: a wisp is too light for it, and nobody would see it on a ghost under water. */
+const PLAIN: ReadonlySet<EnemyKind> = new Set(['wisp', 'mada']);
 
 const GROUP_SIZE = 5;
 /** The first group of a wave is this much smaller than the average, and the last one that much bigger. */
@@ -72,6 +76,8 @@ export function composeWave(number: number, rng: Rng): Recruit[][] {
   for (let i = 0; i < at(zone, plan, 'brute'); i++) others.push('brute');
   for (let i = 0; i < at(zone, plan, 'kasa'); i++) others.push('kasa');
   for (let i = 0; i < at(zone, plan, 'toad'); i++) others.push('toad');
+  // They come a little later than the toads, so that he meets one thing at a time.
+  if (number >= MADA.first) for (let i = 0; i < at(zone, plan, 'mada'); i++) others.push('mada');
   for (let i = 0; i < at(zone, plan, 'wisp'); i++) others.push('wisp');
   const total = at(zone, plan, 'husk') + others.length;
   const groups: Recruit[][] = sizesOf(total).map((size) => Array.from({ length: size }, () => ({ kind: 'husk', trait: null })));
@@ -83,7 +89,7 @@ export function composeWave(number: number, rng: Rng): Recruit[][] {
   });
   for (let i = 0; i < at(zone, plan, 'elites'); i++) {
     const group = groups[groups.length - 1 - (i % groups.length)];
-    const plain = group.filter((recruit) => !recruit.trait && recruit.kind !== 'wisp');
+    const plain = group.filter((recruit) => !recruit.trait && !PLAIN.has(recruit.kind));
     if (plain.length > 0) rng.pick(plain).trait = TRAITS[(zone - 1 + step + i) % TRAITS.length];
   }
   return groups;

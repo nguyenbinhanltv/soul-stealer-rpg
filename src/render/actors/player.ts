@@ -1,6 +1,6 @@
 /** The ronin: his body in the pose of the moment, his scarf, the selves he leaves behind, and the light of the souls in him. */
 import { Color, MathUtils, Vector3 } from 'three';
-import { PLAYER } from '../../game/config';
+import { MADA, PLAYER } from '../../game/config';
 import { isPassing } from '../../game/issen';
 import type { SimState } from '../../game/types';
 import type { PlayerAnchors, RenderContext, SceneSystem } from '../contracts';
@@ -37,6 +37,8 @@ const TURN = 24;
 const JUMP = 3;
 /** White-out when he is struck. */
 const FLASH = 0.5;
+/** How deep a water ghost pulls him at first and in the end, and how fast he goes down and comes up again. */
+const SINKS = { from: 0.24, to: 0.62, down: 7, up: 16 };
 /** Soft pulses per second while he cannot be hurt again. */
 const BLINK = 4;
 
@@ -87,6 +89,7 @@ export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {
   /** 1 on the title, where he stands for his portrait. */
   let show = 1;
   let fallen = false;
+  let sunk = 0;
 
   const perform = (sim: Readonly<SimState>, alpha: number) => {
     const { player } = sim;
@@ -131,6 +134,11 @@ export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {
       at.copy(next);
       facing = dampAngle(facing, player.facing, TURN, dt);
       model.position.copy(at);
+      const captor = player.heldBy === 0 ? undefined : sim.enemies.find(({ id }) => id === player.heldBy);
+      const depth = captor ? MathUtils.lerp(SINKS.from, SINKS.to, Math.min(1, captor.animTime / MADA.holds)) : 0;
+      sunk += (depth - sunk) * (1 - Math.exp(-(captor ? SINKS.down : SINKS.up) * dt));
+      model.position.y = -sunk;
+      shade.sunk = sunk;
       model.rotation.y = facing;
       motion.update(dt, perform(sim, frame.alpha), facing, moved);
       model.updateMatrixWorld(true);

@@ -165,6 +165,7 @@ export const UNDOING: Record<EnemyKind, { by: BladeArchetype | null; most: numbe
   wisp: { by: 'pierce', most: 3 },
   kasa: { by: 'pierce', most: 3 },
   toad: { by: 'slash', most: 2 },
+  mada: { by: 'slash', most: 2 },
   brute: { by: 'crush', most: 3 },
   warden: { by: 'crush', most: 10 },
   dragon: { by: 'pierce', most: 8 },
@@ -362,6 +363,7 @@ export const ENEMIES: Record<EnemyKind, EnemySpec> = {
   wisp: { name: 'Lantern Wisp', hp: 50, speed: 2.4, radius: 0.4, height: 1.9, damage: 9, souls: 2, points: 15 },
   kasa: { name: 'Paper Umbrella', hp: 105, speed: 3.3, radius: 0.5, height: 1.8, damage: 20, souls: 2, points: 20 },
   toad: { name: 'Moon Toad', hp: 190, speed: 5.4, radius: 0.68, height: 1.1, damage: 18, souls: 3, points: 30 },
+  mada: { name: 'Water Ghost', hp: 200, speed: 5, radius: 0.5, height: 1.35, damage: 10, souls: 3, points: 30 },
   brute: { name: 'Stone Brute', hp: 330, speed: 2.1, radius: 0.85, height: 2.5, damage: 22, souls: 5, points: 45 },
   warden: { name: 'Lantern Warden', hp: 4600, speed: 2.6, radius: 1.35, height: 4.2, damage: 9, souls: 24, points: 500 },
   dragon: { name: 'Flood Dragon', hp: 5200, speed: 5.2, radius: 1.05, height: 1.7, damage: 11, souls: 24, points: 500 },
@@ -373,6 +375,25 @@ export const ENEMIES: Record<EnemyKind, EnemySpec> = {
  * and for longer when a stone lantern stopped it.
  */
 export const RUSH = { name: 'Tán Quỷ', length: 8.5, width: 1.5, speed: 13, reel: 1.3, crash: 2.6 } as const;
+
+/**
+ * Ma Da, the ghost of somebody who drowned here and may only leave when another takes the place. Its hands come up `reach`
+ * metres in front of it and close on whoever stands within `grip` of that point.
+ */
+export const MADA = {
+  name: 'Ma Da',
+  meaning: 'Water Ghost',
+  /** The first wave that brings one. */
+  first: 8,
+  reach: 0.95,
+  grip: 1.45,
+  /** Seconds until it lets go by itself. It pulls `every` so many, each time for a share of its damage, and once more at the end. */
+  holds: 2.4,
+  pull: { every: 0.5, damage: 0.35, last: 1.1 },
+  /** Seconds it reels once he has torn himself free, a sabre has cut off its hands or a breaker has thrown it out of the water. */
+  reels: 1.3,
+  fervor: 0.05,
+} as const;
 
 /**
  * Thiềm Thừ, a toad that is after the souls he has earned. Its tongue goes for those that hang in the air, and it makes off
@@ -470,7 +491,7 @@ export function lordOf(wave: number): (typeof LORDS)[number] {
  * Enemy health and damage are multiplied by these for every wave after the first. From `full` on every blade
  * is at its best, and health grows by `late` instead. Damage never lets up, which is what ends a run.
  */
-export const WAVE_GROWTH = { hp: 1.2, full: 21, late: 1.08, damage: 1.12 } as const;
+export const WAVE_GROWTH = { hp: 1.2, full: 21, late: 1.08, damage: 1.125 } as const;
 
 export function foeHealth(wave: number): number {
   const early = Math.min(wave, WAVE_GROWTH.full) - 1;
