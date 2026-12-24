@@ -90,6 +90,16 @@ A ghost (`enemies/mada.ts`) is under water whenever it swims or waits. `isSunken
 
 `PlayerState.heldBy` is the id of the ghost that has him, or 0. The ghost does not have to let go when it is struck down, thrown off balance or cut: every tick `captorOf` looks whether the one with that id still holds, and sets him free if not. Damage while he is held goes through `drainPlayer`, which neither pushes him nor covers him afterwards. `startDash` calls `tearFree`. How deep he sinks is only a picture, in `actors/player.ts`.
 
+## The ghost gate
+
+A gate (`enemies/gate.ts`) is an enemy like the others, except that nothing moves it. `isBarred` says from its animation and its wounds whether its doors are shut; blows then lose most of their strength in `combat.ts`, and `lock.ts` sends blades elsewhere if anyone else is near. Four blows of a mountain breaker leave it open for good (`isBroken`).
+
+Whoever comes out carries the id of the gate in `EnemyState.bornOf`, and that one number is the whole difference. `defeat` gives such an enemy's soul to the gate (`claim`, counted in `belly`) instead of to the pond, and takes along everybody with that id when the gate falls. `waves.ts` does not count them, so a wave ends with its gate and cannot be kept going by it.
+
+`waves.ts` puts one into the second group of the fourth wave of every zone. `siteOf` picks one of three places at the far rim, because its doors have to face the camera, and `camera.ts` keeps gate and ronin in the picture as it does with a boss, only closer.
+
+`actors/gate.ts` moves doors, face and roof by bones, without clips. The flames on the ridge are one instanced mesh, as many as `belly` says; where they stand comes from the model (`lamps` in the extras of `gate_body`).
+
 ## Divine weapons
 
 A blade of the last tier is awake (`isAwake` in `relics.ts`). `volley.ts` calls `letLoose` at the moment a blade strikes, or comes to rest in the air, which is all that a sabre of the wild geese ever does. `World.volley.spent` lists the families whose power is gone until the next volley, so a second awakened blade of a family adds strength instead of a second blow.

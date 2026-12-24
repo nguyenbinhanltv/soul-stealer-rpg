@@ -16,6 +16,8 @@ interface Shot {
 
 const PLAY: Shot = { distance: 18.5, pitch: 0.82, yaw: 0, lift: 0.9, aside: 0, fov: 30 };
 const BOSS: Shot = { distance: 22, pitch: 0.78, yaw: 0, lift: 1.3, aside: 0, fov: 31 };
+/** A ghost gate stands at the rim and is as tall as a house, so a little of that. */
+const GATE: Shot = { distance: 20, pitch: 0.76, yaw: 0, lift: 1.2, aside: 0, fov: 31 };
 const TITLE: Shot = { distance: 8.2, pitch: 0.075, yaw: 0.42, lift: 1.62, aside: 0.26, fov: 32 };
 /** A new season is seen from further back and lower down, trees and all. */
 const SEASON: Shot = { distance: 27, pitch: 0.56, yaw: 0, lift: 1.4, aside: 0, fov: 33 };
@@ -33,6 +35,9 @@ const SAFE = { side: 0.8, top: 0.78, bottom: 0.6 };
 /** Height kept in frame above the boss's feet, and how far back the camera may go to manage it. */
 const BOSS_HEIGHT = 4;
 const BOSS_REACH = 30;
+/** The same for a gate. There is a crowd to be seen as well, so it stays closer. */
+const GATE_HEIGHT = 4.4;
+const GATE_REACH = 24.5;
 /** A leap goes this high and lands on the ronin. The camera steps back while it is wound up, so it is there in time. */
 const LEAP_HEIGHT = 4.6;
 const LEAP_REACH = 38;
@@ -96,7 +101,8 @@ export class CameraRig {
     const { dt, time } = frame;
     this.beheld = sim.phase === 'playing' ? Math.max(0, this.beheld - frame.simDt) : 0;
     const boss = sim.boss ? sim.enemies.find((e) => e.id === sim.boss?.enemyId) : undefined;
-    const want = sim.phase === 'title' ? TITLE : sim.phase === 'dead' ? DEAD : sim.myriad.active ? CALL : boss ? BOSS : this.beheld > 0 ? SEASON : PLAY;
+    const gate = boss ? undefined : sim.enemies.find((e) => e.kind === 'gate');
+    const want = sim.phase === 'title' ? TITLE : sim.phase === 'dead' ? DEAD : sim.myriad.active ? CALL : boss ? BOSS : gate ? GATE : this.beheld > 0 ? SEASON : PLAY;
     const damp = (from: number, to: number, rate: number) => (this.snapped ? MathUtils.damp(from, to, rate, dt) : to);
 
     this.fitLens(want);
@@ -129,7 +135,14 @@ export class CameraRig {
         // Halfway there it is highest. Past that point it is where it is.
         const ahead = boss.anim === 'windup' ? 0.5 : 1;
         const rising = boss.anim === 'windup' || boss.animTime < boss.animDuration / 2;
-        this.frameBoth(dx, dz, distance, leaping ? { x: dx * ahead, z: dz * ahead, height: rising ? LEAP_HEIGHT : boss.y } : null);
+        this.frameBoth(BOSS, BOSS_HEIGHT, leaping ? LEAP_REACH : BOSS_REACH, dx, dz, distance, leaping ? { x: dx * ahead, z: dz * ahead, height: rising ? LEAP_HEIGHT : boss.y } : null);
+        distance = this.fit.distance;
+        leanX += dx * this.fit.share;
+        leanZ += dz * this.fit.share;
+      } else if (gate && !myriad.active) {
+        const dx = gate.x - anchors.root.x;
+        const dz = gate.z - anchors.root.z;
+        this.frameBoth(GATE, GATE_HEIGHT, GATE_REACH, dx, dz, distance, null);
         distance = this.fit.distance;
         leanX += dx * this.fit.share;
         leanZ += dz * this.fit.share;
@@ -197,13 +210,13 @@ export class CameraRig {
   }
 
   /**
-   * Finds the point between the ronin and the boss from which both fit the safe
-   * part of the frame at the shortest distance. (dx, dz) leads from him to the boss,
-   * and so does `leap` to the top of its leap.
+   * Finds the point between the ronin and somebody of this height from which both fit the
+   * safe part of the frame at the shortest distance, up to `reach`. (dx, dz) leads from him
+   * to the other, and so does `leap` to the top of its leap.
    */
-  private frameBoth(dx: number, dz: number, shortest: number, leap: { x: number; z: number; height: number } | null): void {
-    const sin = Math.sin(BOSS.pitch);
-    const cos = Math.cos(BOSS.pitch);
+  private frameBoth(shot: Shot, height: number, reach: number, dx: number, dz: number, shortest: number, leap: { x: number; z: number; height: number } | null): void {
+    const sin = Math.sin(shot.pitch);
+    const cos = Math.cos(shot.pitch);
     const half = Math.tan(MathUtils.degToRad(this.lens.fov / 2));
     const side = half * this.camera.aspect * SAFE.side;
     // Camera distance at which a point (x, y, z) away from the focus touches the safe frame.
@@ -214,14 +227,14 @@ export class CameraRig {
     let best = Infinity;
     for (const share of SHARES) {
       const rest = 1 - share;
-      let distance = Math.max(shortest, needs(-dx * share, 0, -dz * share), needs(dx * rest, 0, dz * rest), needs(dx * rest, BOSS_HEIGHT, dz * rest));
-      if (leap) distance = Math.max(distance, needs(leap.x - dx * share, leap.height + BOSS_HEIGHT, leap.z - dz * share));
+      let distance = Math.max(shortest, needs(-dx * share, 0, -dz * share), needs(dx * rest, 0, dz * rest), needs(dx * rest, height, dz * rest));
+      if (leap) distance = Math.max(distance, needs(leap.x - dx * share, leap.height + height, leap.z - dz * share));
       // Between equals, prefer to look nearer the ronin.
       const cost = distance + Math.abs(share - 0.35);
       if (cost >= best) continue;
       best = cost;
       this.fit.share = share;
-      this.fit.distance = Math.min(distance, Math.max(shortest, (leap ? LEAP_REACH : BOSS_REACH) * (shortest / BOSS.distance)));
+      this.fit.distance = Math.min(distance, Math.max(shortest, reach * (shortest / shot.distance)));
     }
   }
 }

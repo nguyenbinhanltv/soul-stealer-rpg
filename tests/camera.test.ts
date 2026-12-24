@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { TICK } from '../src/game/config';
+import { ENEMIES, GATE, TICK } from '../src/game/config';
 import { CameraRig } from '../src/render/camera';
 import type { PlayerAnchors } from '../src/render/contracts';
 import { Field } from './field';
@@ -50,5 +50,28 @@ describe('camera', () => {
   ])('keeps the leaping warden in the picture on a %s', (_, aspect) => {
     const seen = [[0, -12], [9, -9], [12, 0], [9, 9], [0, 12], [-9, -9]].map(([dx, dz]) => leapFrom(dx, dz, aspect));
     for (const edge of seen) expect(edge).toBeLessThan(0.97);
+  });
+
+  it.each([
+    ['desktop', 16 / 9],
+    ['wide phone', 2.16],
+    ['upright phone', 0.46],
+  ])('shows all of a ghost gate, up to its ridge, to whoever fights it on a %s', (_, aspect) => {
+    for (const angle of GATE.angles) {
+      for (const away of [2.5, 5, 7]) {
+        const field = new Field();
+        const { state } = field;
+        const from = GATE.distance - away;
+        const gate = field.enemy('gate', Math.sin(angle) * GATE.distance, Math.cos(angle) * GATE.distance);
+        Object.assign(state.player, { x: Math.sin(angle) * from, z: Math.cos(angle) * from });
+        const camera = new PerspectiveCamera(30, aspect, 0.5, 140);
+        const rig = new CameraRig(camera);
+        const root = new Vector3(state.player.x, 0, state.player.z);
+        for (let i = 0; i < 3; i++) rig.update({ dt: TICK, simDt: TICK, time: 0, alpha: 1, foeAlpha: 1, foeDt: TICK }, state, { root } as PlayerAnchors);
+        const ridge = new Vector3(gate.x, ENEMIES.gate.height - 0.3, gate.z).project(camera);
+        const feet = root.clone().project(camera);
+        for (const point of [ridge, feet]) expect(Math.max(Math.abs(point.x), Math.abs(point.y)), `${angle.toFixed(1)} ${away}`).toBeLessThan(0.97);
+      }
+    }
   });
 });

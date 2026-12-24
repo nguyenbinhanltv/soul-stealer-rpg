@@ -3,9 +3,10 @@
  * threats late, misses some of them, keeps moving, and uses its blades. The
  * tests use it to check the rules on thousands of ticks and to judge balance.
  */
-import { ARENA, BELL, CRESCENT, DRAGON, ELITE, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, MYRIAD, OFFER, PLAYER, RIVAL, SLASH, STILL, TICK, TOAD } from '../src/game/config';
+import { ARENA, BELL, CRESCENT, DRAGON, ELITE, GATE, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, MYRIAD, OFFER, PLAYER, RIVAL, SLASH, STILL, TICK, TOAD } from '../src/game/config';
 import { beforeBillow, besideGap } from '../src/game/hazards';
 import { isSunken } from '../src/game/enemies/common';
+import { isBarred } from '../src/game/enemies/gate';
 import { isBare, isWithinFlash } from '../src/game/issen';
 import { Rng } from '../src/game/rng';
 import { createSim } from '../src/game/sim';
@@ -110,13 +111,17 @@ export class Bot {
     }
     let nearest: EnemyState | null = null;
     let gap = Infinity;
+    let least = Infinity;
     let crowd = 0;
     for (const enemy of enemies) {
       if (!isUp(enemy)) continue;
       const distance = Math.hypot(enemy.x - player.x, enemy.z - player.z) - enemy.radius;
       if (distance < 2.2) crowd++;
-      if (distance >= gap) continue;
+      // It turns to a gate when the doors open, and leaves it alone while they are shut.
+      const cost = distance + (enemy.kind !== 'gate' ? 0 : isBarred(enemy) ? 7 : -2.5);
+      if (cost >= least) continue;
       nearest = enemy;
+      least = cost;
       gap = distance;
     }
     if (!state.offer) this.taste = -1;
@@ -439,7 +444,7 @@ function findCrowdViolation(state: SimState): string | null {
     if (!between(hp, 0, maxHp) || !between(flash, 0, 1)) return `a ${kind} has ${hp} of ${maxHp} health and flash ${flash}`;
     if ((hp === 0) !== (anim === 'death')) return `a ${kind} with ${hp} health is in ${anim}`;
     if (enemy.wardedBy && (enemy.trait || !enemies.some(({ id, trait }) => id === enemy.wardedBy && trait === 'aegis'))) return `a ${kind} stands behind a shield that is not there`;
-    if (!between(enemy.belly, 0, kind === 'toad' ? TOAD.belly : 0)) return `a ${kind} has ${enemy.belly} souls in its belly`;
+    if (!between(enemy.belly, 0, kind === 'toad' ? TOAD.belly : kind === 'gate' ? GATE.holds : 0)) return `a ${kind} has ${enemy.belly} souls in its belly`;
     if (anim === 'death' && enemy.belly > 0) return `a ${kind} has kept ${enemy.belly} souls in death`;
     if (enemy.tongue && (attack !== 'tongue' || anim !== 'attack' || !within(enemy.tongue.x - enemy.x, enemy.tongue.z - enemy.z, TOAD.reach * ELITE.size + 1.5))) return `the tongue of a ${kind} is out in ${anim} ${attack}`;
     if (anim !== 'windup' || attack === null || !MELEE.has(attack)) continue;

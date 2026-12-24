@@ -13,7 +13,7 @@
 export type BiomeId = 'spring' | 'autumn' | 'winter';
 export type BladeArchetype = 'slash' | 'pierce' | 'crush';
 export type BladeTier = 1 | 2 | 3 | 4 | 5;
-export type EnemyKind = 'husk' | 'wisp' | 'kasa' | 'toad' | 'mada' | 'brute' | 'warden' | 'rival' | 'dragon';
+export type EnemyKind = 'husk' | 'wisp' | 'kasa' | 'toad' | 'mada' | 'brute' | 'gate' | 'warden' | 'rival' | 'dragon';
 
 /**
  * How the blades stand around the ronin, how a volley leaves him, and what they do for him meanwhile.
@@ -166,6 +166,10 @@ export type EnemyAnim =
  * grasp   its hands come up out of the water
  * drag    they have closed on him, and pull
  *
+ * A gate has one:
+ *
+ * exhale  its doors stand open: a cold wind, and then the drowned
+ *
  * The rival has the ronin's own:
  *
  * cut    one of the three slashes, see RivalState.combo
@@ -183,6 +187,7 @@ export type AttackId =
   | 'croak'
   | 'grasp'
   | 'drag'
+  | 'exhale'
   | 'slam'
   | 'cleave'
   | 'leap'
@@ -246,7 +251,9 @@ export interface EnemyState {
   flash: number;
   /** How often blades of the family that undoes it have struck it, up to UNDOING.most: cracks in stone, holes in paper. */
   wounds: number;
-  /** Souls in the belly of a toad, up to TOAD.belly, and the seconds until it has digested them. */
+  /** The ghost gate it has come through, or 0. */
+  bornOf: number;
+  /** Souls in the belly of a toad, up to TOAD.belly, or behind the doors of a gate, up to GATE.holds; and the seconds until a toad has digested them. */
   belly: number;
   digestLeft: number;
   /** Null for as long as it keeps its mouth shut. */
@@ -696,6 +703,8 @@ export type GameEvent =
   /** A toad has swallowed this many souls, and now holds `belly`; or they have come out again there, with interest. */
   | { type: 'swallow'; enemyId: number; x: number; y: number; z: number; souls: number; belly: number }
   | { type: 'spill'; enemyId: number; x: number; y: number; z: number; souls: number }
+  /** Somebody who came through a gate has fallen there. It takes the soul back, and now holds this many. */
+  | { type: 'claim'; enemyId: number; x: number; y: number; z: number; held: number }
   /** The rival, or one of its shadows, goes through everything on a strip in one step. */
   | { type: 'rivalCut'; x: number; z: number; facing: number; length: number; shadow: boolean }
   /** One of its blades leaves the fan, strikes the ground, or all of them set out for home. */

@@ -18,7 +18,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **Three formations.** The peacock throws all blades at one enemy, the golden bell takes a blow for him, and the wild geese sweep side by side while he runs faster.
 - **Thieves.** Moon toads snatch loose souls out of the air and hop away with them. Fell one before it has digested them, and they come back with interest.
 - **Something in the water.** *Ma Da*, the ghost of somebody who drowned, swims where no blade reaches it, and takes the ronin by the legs. A dash tears him free and pulls it out into the open.
-- **Counters.** Moon sabres cut a second soul out of a drowned husk, open a toad's belly and take a ghost's hands off, thunder swords tear lanterns and umbrellas out of whatever they are about to do, and mountain breakers crack stone until it gives way.
+- **A gate to the world below.** *Quỷ Môn* rises at the rim in the last wave before every boss and lets the drowned out. Nothing earned from them stays with the ronin: their souls go back to the gate, and burn on its ridge. Strike while its doors stand open, and it gives everything back when it falls.
+- **Counters.** Moon sabres cut a second soul out of a drowned husk, open a toad's belly and take a ghost's hands off, thunder swords tear lanterns and umbrellas out of whatever they are about to do, and mountain breakers crack stone until it gives way, and smash in the doors of a gate.
 - **Divine weapons.** At the fifth tier a blade awakens. Where it strikes, a sabre leaves a moon in the pond that draws enemies in, a thunder sword calls lightning, and a breaker raises mountains.
 - **Waves without end**, each harder than the last, through spring, autumn and winter. Every fifth brings a boss: a stone warden with an art for each season, the ronin's own reflection, or a dragon that puts the whole pond under water.
 - **Omens from wave 11 on.** Thunder rain, a blood moon and an eclipse each change one rule.
@@ -47,6 +48,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Ma Da, the water ghost, on its way | It has him: dash to tear free |
 | ![Hundreds of swords of light raining down on a crowd round the ronin](docs/images/myriad.jpg) | ![A sword of light as tall as a house, point down over the platform, with twelve small swords in a ring round its guard](docs/images/myriad-one.jpg) |
 | Ten thousand swords | Return to one |
+| ![A gate with a tiled roof and a bronze face above it, red light between its open doors, drowned husks coming down its steps](docs/images/gate.jpg) | ![The gate with cracked doors and small cyan flames in a row on its ridge](docs/images/gate-broken.jpg) |
+| Quỷ Môn, the ghost gate, stands open | Its doors smashed in, with stolen souls on the ridge |
 
 ## Controls
 
@@ -132,7 +135,7 @@ Commit the GLB files together with the manifest. The game requests each model wi
 
 - **The game says it could not start WebGL 2.** Turn on hardware acceleration in the browser, or try another one.
 - **The leaderboard is closed on your computer.** Node.js is older than 22.13.
-- **`manifest: 13 models, expected 14`.** A model has not been built. Run `pnpm assets:build`.
+- **`manifest: 14 models, expected 15`.** A model has not been built. Run `pnpm assets:build`.
 - **`Blender not found`.** Set `BLENDER_BIN` to the Blender executable.
 
 For releases and the cluster, see [Deployment](docs/DEPLOYMENT.md#troubleshooting). Anything else is welcome as an [issue](https://github.com/nguyenbinhanltv/soul-stealer-rpg/issues).

@@ -1,4 +1,4 @@
-/** Slim health bars over elites, and over others that were struck a moment ago. A boss has one in the interface. */
+/** Slim health bars over elites and gates, and over others that were struck a moment ago. A boss has one in the interface. */
 import { Color, PlaneGeometry } from 'three';
 import { isBoss } from '../../game/config';
 import type { SceneSystem } from '../contracts';
@@ -115,19 +115,20 @@ export function createBars(kit: Kit): SceneSystem {
         if (now - bar.struck > 0.18) bar.was += (health - bar.was) * (1 - Math.exp(-9 * dt));
         bar.was = Math.max(bar.was, health);
         const since = now - bar.struck;
-        const lasts = health > 0 && enemy.anim !== 'spawn' && enemy.anim !== 'slip' && enemy.trait;
+        const marked = enemy.trait !== null || enemy.kind === 'gate';
+        const lasts = marked && health > 0 && enemy.anim !== 'spawn' && enemy.anim !== 'slip';
         const want = lasts ? 1 : health > 0 && health < 1 ? 1 - smooth(LINGER, LINGER + LEAVE, since) : 0;
         bar.opacity += (want - bar.opacity) * (1 - Math.exp(-(want > bar.opacity ? 30 : 14) * dt));
         if (bar.opacity < 0.01) continue;
         let i = batch.next();
         data[i++] = enemy.px + (enemy.x - enemy.px) * frame.foeAlpha;
-        data[i++] = enemy.py + (enemy.y - enemy.py) * frame.foeAlpha + enemy.height + 0.3;
+        data[i++] = enemy.py + (enemy.y - enemy.py) * frame.foeAlpha + enemy.height + (enemy.kind === 'gate' ? 0.85 : 0.3);
         data[i++] = enemy.pz + (enemy.z - enemy.pz) * frame.foeAlpha;
         data[i++] = 0.3 + enemy.radius * 0.42;
         data[i++] = health;
         data[i++] = bar.was;
         data[i++] = bar.opacity;
-        data[i++] = THICKNESS * (enemy.trait ? 1.35 : 1);
+        data[i++] = THICKNESS * (marked ? 1.35 : 1);
         const fill = enemy.trait ? TRAIT_COLORS[enemy.trait] : IVORY;
         data[i++] = fill.r;
         data[i++] = fill.g;

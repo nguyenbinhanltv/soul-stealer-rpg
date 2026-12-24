@@ -1,6 +1,6 @@
 /** What every enemy shares: rising, turning, walking, winding up, being interrupted and dying. */
 import { bendRoundLanterns, freeSpot } from '../arena';
-import { ELITE, ENEMIES, foeDamage, foeHealth, TICK, TOAD } from '../config';
+import { ELITE, ENEMIES, foeDamage, foeHealth, GATE, TICK, TOAD } from '../config';
 import { dropWarning, isDue } from '../hazards';
 import { EPSILON, length, share, TAU, turnTowards } from '../math';
 import { releaseSouls } from '../orbs';
@@ -8,7 +8,7 @@ import { addPoints } from '../progression';
 import { haste } from '../signs';
 import type { AttackId, EliteTrait, EnemyAnim, EnemyKind, EnemyState } from '../types';
 import { strikePlayer } from '../vitals';
-import { emit, nextId, type Enemy, type World } from '../world';
+import { emit, findEnemy, nextId, type Enemy, type World } from '../world';
 import { loosened } from '../wounds';
 
 /** Clip lengths from scripts/assets/contract.json. */
@@ -19,6 +19,7 @@ export const CLIPS: Record<EnemyKind, { spawn: number; hurt: number; death: numb
   toad: { spawn: 0.9, hurt: 0.25, death: 0.8 },
   mada: { spawn: 0.9, hurt: 0.25, death: 0.8 },
   brute: { spawn: 1.1, hurt: 0.3, death: 1 },
+  gate: { spawn: 1.8, hurt: 0.3, death: 2.2 },
   warden: { spawn: 2, hurt: 0.3, death: 2.4 },
   rival: { spawn: 2, hurt: 0.3, death: 2.4 },
   dragon: { spawn: 2, hurt: 0.3, death: 2.6 },
@@ -106,6 +107,7 @@ export function spawnEnemy(w: World, kind: EnemyKind, x: number, z: number, trai
     severed: false,
     flash: 0,
     wounds: 0,
+    bornOf: 0,
     belly: 0,
     digestLeft: 0,
     tongue: null,
@@ -262,6 +264,24 @@ export function spill(w: World, enemy: Enemy): boolean {
   return true;
 }
 
+/** Everyone a gate has let out who is still about. */
+export const offspring = (w: World, gate: Enemy) => w.state.enemies.filter((enemy) => enemy.bornOf === gate.id && isAlive(enemy));
+
+/** One that came through a gate has fallen: its soul goes back behind the doors. */
+function claim(w: World, enemy: Enemy): void {
+  const gate = findEnemy(w, enemy.bornOf);
+  if (!gate || !isAlive(gate) || gate.belly >= GATE.holds) return;
+  gate.belly++;
+  emit(w, { type: 'claim', enemyId: gate.id, x: enemy.x, y: enemy.y + enemy.height * 0.5, z: enemy.z, held: gate.belly });
+}
+
+/** A gate has fallen: the souls behind it come free, and everyone it has let out goes with it. */
+function collapse(w: World, gate: Enemy): void {
+  gate.souls += gate.belly;
+  gate.belly = 0;
+  for (const enemy of offspring(w, gate)) defeat(w, enemy);
+}
+
 /** Starts its death and frees its souls. It stays in the list until the animation is over. */
 export function defeat(w: World, enemy: Enemy): void {
   dropWarning(w, enemy);
@@ -271,10 +291,13 @@ export function defeat(w: World, enemy: Enemy): void {
   setAnim(enemy, 'death', CLIPS[enemy.kind].death);
   const { stats } = w.state;
   const y = enemy.y + enemy.height * 0.5;
-  stats.kills++;
+  // Whoever came through a gate would never have been there without it.
+  if (enemy.bornOf === 0) stats.kills++;
   if (enemy.mind) stats.bossKills++;
   emit(w, { type: 'kill', enemyId: enemy.id, kind: enemy.kind, x: enemy.x, y, z: enemy.z, trait: enemy.trait });
-  releaseSouls(w, enemy.x, y, enemy.z, enemy.souls + loosened(enemy));
+  if (enemy.kind === 'gate') collapse(w, enemy);
+  if (enemy.bornOf === 0) releaseSouls(w, enemy.x, y, enemy.z, enemy.souls + loosened(enemy));
+  else claim(w, enemy);
   spill(w, enemy);
   addPoints(w, enemy.points);
 }

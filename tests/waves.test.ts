@@ -55,7 +55,7 @@ describe('the make-up of a wave', () => {
       expect(size(step + 5)).toBeGreaterThan(size(step));
       expect(size(step + 10)).toBeGreaterThan(size(step + 5));
       expect(size(step + 250)).toBe(size(step + 100));
-      expect(size(step + 250)).toBeLessThan(80);
+      expect(size(step + 250)).toBeLessThanOrEqual(80);
     }
   });
 });

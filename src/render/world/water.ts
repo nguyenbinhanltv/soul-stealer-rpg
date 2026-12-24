@@ -433,7 +433,8 @@ export function createWater(ctx: RenderContext): SceneSystem {
           splash(event.x, event.z, 0.5, 2.4, 1.4, 4);
           break;
         case 'enemySpawn':
-          splash(event.x, event.z, 0.8, 1.8, 1.8, 5);
+          if (event.kind === 'gate') splash(event.x, event.z, 2.4, 4, 2.4, 3);
+          else splash(event.x, event.z, 0.8, 1.8, 1.8, 5);
           break;
         case 'kill':
           splash(event.x, event.z, 0.6, 2.2, 1.4);

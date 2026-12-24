@@ -320,6 +320,49 @@
       ],
       "clips": {}
     },
+    "gate": {
+      "file": "gate.glb",
+      "bytes": 878860,
+      "sha256": "e801c0d6516a01dc77ffeaf2e743d8c28d121cfd8a451dc2eed0cd3e9bdac0c9",
+      "triangles": 17920,
+      "vertices": 19088,
+      "drawCalls": 6,
+      "bounds": {
+        "min": [
+          -2.382,
+          -0.5,
+          -1.138
+        ],
+        "max": [
+          2.382,
+          5.021,
+          1.52
+        ]
+      },
+      "materials": [
+        "M_Bronze",
+        "M_Cloth",
+        "M_Glow",
+        "M_Iron",
+        "M_Stone",
+        "M_Wood"
+      ],
+      "nodes": [
+        "gate_body",
+        "gate_rig"
+      ],
+      "bones": [
+        "door_L",
+        "door_R",
+        "mask",
+        "post_L",
+        "post_R",
+        "roof",
+        "root",
+        "socket_core"
+      ],
+      "clips": {}
+    },
     "husk": {
       "file": "husk.glb",
       "bytes": 499736,

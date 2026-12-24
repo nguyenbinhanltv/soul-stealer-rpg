@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { strikeEnemy } from '../src/game/combat';
-import { BLADES, COUNTER, COUNTERS, ENEMIES, RUSH, UNDOING } from '../src/game/config';
+import { BLADES, COUNTER, COUNTERS, ENEMIES, GATE, RUSH, UNDOING } from '../src/game/config';
 import type { BladeArchetype, DamageSource, EnemyKind, GameEvent } from '../src/game/types';
 import { answerTo } from '../src/game/wounds';
 import type { Enemy, World } from '../src/game/world';
@@ -8,6 +8,9 @@ import { Field, only } from './field';
 
 const FAMILIES = Object.keys(COUNTERS) as BladeArchetype[];
 const KINDS = Object.keys(ENEMIES) as EnemyKind[];
+
+/** What is left of a blow of 1000. A gate stands there with its doors shut. */
+const plain = (kind: EnemyKind) => 1000 * (kind === 'gate' ? GATE.through : 1);
 
 /** A world in which nothing moves, for single blows. */
 class Bench {
@@ -43,7 +46,7 @@ describe('what undoes what', () => {
       const undone = UNDOING[kind].by === family;
       const { damage, strong, counters } = bench.strike(enemy, family);
       expect({ damage, strong, counters: counters.length, wounds: enemy.wounds }, family).toEqual(
-        undone ? { damage: 1000 * COUNTER.edge, strong: true, counters: 1, wounds: 1 } : { damage: 1000, strong: false, counters: 0, wounds: 0 },
+        undone ? { damage: plain(kind) * COUNTER.edge, strong: true, counters: 1, wounds: 1 } : { damage: plain(kind), strong: false, counters: 0, wounds: 0 },
       );
     }
   });
@@ -52,7 +55,7 @@ describe('what undoes what', () => {
     const bench = new Bench();
     for (const kind of KINDS) {
       const enemy = bench.enemy(kind);
-      expect(bench.strike(enemy)).toMatchObject({ damage: 1000, strong: false, counters: [] });
+      expect(bench.strike(enemy)).toMatchObject({ damage: plain(kind), strong: false, counters: [] });
       expect(enemy.wounds).toBe(0);
     }
   });

@@ -54,6 +54,7 @@ export type AssetName =
   | 'toad'
   | 'mada'
   | 'brute'
+  | 'gate'
   | 'warden'
   | 'dragon'
   | 'diorama'

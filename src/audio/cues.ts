@@ -28,7 +28,7 @@ export function pitchOf(biome: BiomeId, step: number): number {
 }
 
 /** Heavy attacks are heard coming. The light ones are frequent and quick, and only seen. */
-const WARNINGS: Partial<Record<AttackId, SoundName>> = { rush: 'warn', pounce: 'warn', croak: 'warn', grasp: 'warn', slam: 'warn', cleave: 'warn', leap: 'warn', barrage: 'warn', summon: 'chimes', art: 'warn', cut: 'warn', iai: 'warn', swarm: 'chimes', reap: 'recall', bite: 'warn', breach: 'warn', coil: 'warn', jets: 'warn' };
+const WARNINGS: Partial<Record<AttackId, SoundName>> = { rush: 'warn', pounce: 'warn', croak: 'warn', grasp: 'warn', exhale: 'warn', slam: 'warn', cleave: 'warn', leap: 'warn', barrage: 'warn', summon: 'chimes', art: 'warn', cut: 'warn', iai: 'warn', swarm: 'chimes', reap: 'recall', bite: 'warn', breach: 'warn', coil: 'warn', jets: 'warn' };
 /** Seconds the warning takes to swell. A quicker attack sounds higher and more urgent. */
 const SWELL = 0.55;
 
@@ -38,6 +38,8 @@ const STRIKES: Partial<Record<AttackId, Omit<Cue, 'x'>>> = {
   pounce: { sound: 'dash', rate: 0.7, gain: 1.2 },
   croak: { sound: 'roar', rate: 1.25, gain: 0.8 },
   grasp: { sound: 'dash', rate: 0.45, gain: 1.3 },
+  // Two wings of oak hit the posts.
+  exhale: { sound: 'boom', rate: 0.85, gain: 1.2 },
   cleave: { sound: 'heavySlash', rate: 0.6, gain: 1.6 },
   leap: { sound: 'heavySlash', rate: 0.75, gain: 1.3 },
   roar: { sound: 'roar' },
@@ -78,10 +80,12 @@ export function cueFor(event: GameEvent): Cue | null {
     case 'counter':
       return { ...COUNTER_CUES[event.family][event.climax ? 1 : 0], x: event.x };
     case 'kill': {
+      if (event.kind === 'gate') return { sound: 'gong', rate: 0.6, gain: 1.5, x: event.x };
       const heavy = event.trait !== null || event.kind === 'brute';
       return { sound: 'ash', rate: heavy ? 0.62 : event.kind === 'wisp' ? 1.3 : 1, gain: heavy ? 1.4 : 1, x: event.x };
     }
     case 'enemySpawn':
+      if (event.kind === 'gate') return { sound: 'gong', rate: 0.85, gain: 1, x: event.x };
       return event.trait ? { sound: 'roar', rate: 1.7, gain: 0.35, x: event.x } : null;
     case 'wardBreak':
       return { sound: 'frost', rate: 1.35, gain: 0.8, x: event.x };
@@ -94,6 +98,8 @@ export function cueFor(event: GameEvent): Cue | null {
     // The sound of a soul, an octave down: that one was not for him.
     case 'swallow':
       return { sound: 'soul', rate: 0.5, gain: 1.6, x: event.x };
+    case 'claim':
+      return { sound: 'soul', rate: 0.4, gain: 1.4, x: event.x };
     case 'spill':
       return { sound: 'brim', rate: 0.75, gain: 1.1, x: event.x };
     case 'edgeFull':

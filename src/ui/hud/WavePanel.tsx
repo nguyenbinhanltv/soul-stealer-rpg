@@ -5,7 +5,7 @@ import { useHud } from '../store';
 
 const LORDS = { warden: 'Defeat the warden', rival: 'Defeat your reflection', dragon: 'Defeat the dragon' };
 
-function goal(wave: number, phase: WavePhase, remaining: number, offered: boolean): string {
+function goal(wave: number, phase: WavePhase, remaining: number, offered: boolean, gate: boolean): string {
   if (offered) return 'Choose a blessing';
   switch (phase) {
     case 'intermission':
@@ -15,6 +15,7 @@ function goal(wave: number, phase: WavePhase, remaining: number, offered: boolea
     case 'cleared':
       return 'Conquered';
     case 'fighting':
+      if (gate) return `Break the gate, ${remaining} left`;
       return remaining === 1 ? '1 enemy left' : `${remaining} enemies left`;
   }
 }
@@ -40,6 +41,7 @@ export function WavePanel() {
   const season = useHud((s) => BIOME_NAMES[s.biome].meaning);
   const remaining = useHud((s) => s.remaining);
   const offered = useHud((s) => s.offer !== null);
+  const gate = useHud((s) => s.gate);
   const step = stepOf(wave);
   const markState = (mark: number) => (mark < step || phase === 'cleared' ? 'done' : mark === step ? 'now' : 'ahead');
 
@@ -53,7 +55,7 @@ export function WavePanel() {
       </ol>
       <p className="wave__detail">
         <span className="wave__season display-italic">{season}</span>
-        <span>{goal(wave, phase, remaining, offered)}</span>
+        <span>{goal(wave, phase, remaining, offered, gate)}</span>
       </p>
       <Omen />
     </section>

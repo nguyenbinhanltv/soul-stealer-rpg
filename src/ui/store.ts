@@ -77,6 +77,8 @@ export interface HudState {
   wave: number;
   wavePhase: WavePhase;
   remaining: number;
+  /** A ghost gate stands. */
+  gate: boolean;
   /** What the open lotuses hold, from left to right, and which of them he stands at (-1 for none). */
   offer: readonly HudGift[] | null;
   near: number;
@@ -137,6 +139,7 @@ export const INITIAL_HUD: HudState = {
   wave: 1,
   wavePhase: 'intermission',
   remaining: 0,
+  gate: false,
   offer: null,
   near: -1,
   gifts: [],

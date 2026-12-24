@@ -37,6 +37,7 @@ const GAINS: Gains = {
   counter: ({ climax }) => (climax ? INTENT.gains.undone : INTENT.gains.counter),
   crescent: () => INTENT.gains.crescent,
   recallCleave: () => INTENT.gains.cleave,
+  kill: ({ kind }) => (kind === 'gate' ? INTENT.gains.gate : 0),
   devour: ({ value }) => value * INTENT.gains.soul,
 };
 

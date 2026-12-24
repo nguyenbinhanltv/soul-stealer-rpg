@@ -1,5 +1,5 @@
 /** Tương Khắc: a flying blade meets what it undoes. Sabres loosen the soul of a husk and cut toads open, thunder tears paper, the breaker cracks stone. */
-import { COUNTER, isBoss, RUSH, UNDOING } from './config';
+import { COUNTER, GATE, isBoss, RUSH, UNDOING } from './config';
 import { shakePoise } from './enemies/boss';
 import { interrupt, setAnim, spill } from './enemies/common';
 import { severHands } from './enemies/mada';
@@ -68,9 +68,9 @@ function cutOpen(w: World, enemy: Enemy): boolean {
   return true;
 }
 
-/** The last crack opens. */
+/** The last crack opens, or the doors of a gate break in, and never shut again. */
 function giveWay(w: World, enemy: Enemy): boolean {
   if (isBoss(enemy)) shakePoise(w, enemy, BREAKING);
-  else interrupt(w, enemy, 'stagger', COUNTER.collapse);
+  else interrupt(w, enemy, 'stagger', enemy.kind === 'gate' ? GATE.daze : COUNTER.collapse);
   return enemy.anim === 'stagger';
 }

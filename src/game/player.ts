@@ -5,6 +5,7 @@ import { GIFTS, PLAYER, SLASH, TICK } from './config';
 import { loose } from './crescent';
 import { isHeavy } from './enemies';
 import { isAlive, isAloft, isHittable } from './enemies/common';
+import { isBarred } from './enemies/gate';
 import { captorOf, holdFast, tearFree } from './enemies/mada';
 import { changeFormation, swiftness } from './formation';
 import { isFlashing, landIssen, pass, tryIssen } from './issen';
@@ -29,6 +30,8 @@ const SLASH_PUSH = [2.4, 2.4, 5] as const;
 /** Standing still, he steps into a slash until this close. */
 const STEP_IN = { gap: 1, speed: 1.8 };
 const PUSH_DECAY = share(10);
+/** He would rather cut anybody within reach than shut doors. */
+const BARRED = 5;
 /** Speed left at the end of a dash, as a share of the start. */
 const DASH_FADE = 0.35;
 
@@ -132,7 +135,7 @@ function closestFoe(w: World, reach: number): Enemy | null {
     const dz = enemy.z - player.z;
     const gap = length(dx, dz) - enemy.radius;
     if (gap > reach) continue;
-    const score = gap + 0.3 * Math.abs(turnBetween(player.facing, Math.atan2(dx, dz)));
+    const score = gap + 0.3 * Math.abs(turnBetween(player.facing, Math.atan2(dx, dz))) + (isBarred(enemy) ? BARRED : 0);
     if (score >= bestScore) continue;
     best = enemy;
     bestScore = score;

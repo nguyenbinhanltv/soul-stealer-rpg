@@ -167,6 +167,7 @@ export const UNDOING: Record<EnemyKind, { by: BladeArchetype | null; most: numbe
   toad: { by: 'slash', most: 2 },
   mada: { by: 'slash', most: 2 },
   brute: { by: 'crush', most: 3 },
+  gate: { by: 'crush', most: 4 },
   warden: { by: 'crush', most: 10 },
   dragon: { by: 'pierce', most: 8 },
   rival: { by: null, most: 0 },
@@ -226,7 +227,7 @@ export const WHEEL = {
 export const INTENT = {
   name: 'Kiếm Ý',
   meaning: 'Sword intent',
-  gains: { issen: 0.12, still: 0.15, bell: 0.1, freed: 0.1, undone: 0.05, counter: 0.02, crescent: 0.05, cleave: 0.035, soul: 0.003 },
+  gains: { issen: 0.12, still: 0.15, bell: 0.1, freed: 0.1, undone: 0.05, counter: 0.02, crescent: 0.05, cleave: 0.035, soul: 0.003, gate: 0.15 },
   /** Seconds a key pressed too early still counts. */
   buffer: 0.35,
 } as const;
@@ -284,7 +285,7 @@ export const ISSEN = {
   width: 0.8,
   /** Damage before his strength, and the least it takes as a share of full health. Everyone else it fells. */
   damage: 60,
-  share: { boss: 0.05, elite: 0.3, brute: 0.4 },
+  share: { boss: 0.05, gate: 0.2, elite: 0.3, brute: 0.4 },
   push: 3,
   /** Fervor for each of them. */
   fervor: 0.04,
@@ -395,6 +396,7 @@ export const ENEMIES: Record<EnemyKind, EnemySpec> = {
   toad: { name: 'Moon Toad', hp: 190, speed: 5.4, radius: 0.68, height: 1.1, damage: 18, souls: 3, points: 30 },
   mada: { name: 'Water Ghost', hp: 200, speed: 5, radius: 0.5, height: 1.35, damage: 10, souls: 3, points: 30 },
   brute: { name: 'Stone Brute', hp: 330, speed: 2.1, radius: 0.85, height: 2.5, damage: 22, souls: 5, points: 45 },
+  gate: { name: 'Ghost Gate', hp: 1300, speed: 0, radius: 1.5, height: 4.6, damage: 15, souls: 6, points: 90 },
   warden: { name: 'Lantern Warden', hp: 4600, speed: 2.6, radius: 1.35, height: 4.2, damage: 9, souls: 24, points: 500 },
   dragon: { name: 'Flood Dragon', hp: 5200, speed: 5.2, radius: 1.05, height: 1.7, damage: 11, souls: 24, points: 500 },
   rival: { name: 'Inner Demon', hp: 5000, speed: 4.6, radius: 0.5, height: 1.9, damage: 12, souls: 24, points: 500 },
@@ -423,6 +425,36 @@ export const MADA = {
   /** Seconds it reels once he has torn himself free, a sabre has cut off its hands or a breaker has thrown it out of the water. */
   reels: 1.3,
   fervor: 0.05,
+} as const;
+
+/**
+ * Quỷ Môn, the gate to the world below. It rises in the last wave before a boss, `distance` metres from the middle at one of
+ * these angles, and never closer than `clear` to the ronin.
+ */
+export const GATE = {
+  name: 'Quỷ Môn',
+  meaning: 'Ghost Gate',
+  step: 4,
+  angles: [Math.PI * 0.75, Math.PI, Math.PI * 1.25],
+  distance: 9.2,
+  clear: 6.4,
+  /** Seconds until its doors open for the first time, how long they take to, stay open, take to shut and then stay shut. */
+  first: 1.6,
+  opens: 1,
+  open: 3.8,
+  shuts: 0.7,
+  rest: [2.6, 3.6],
+  /** The strip on which the wind comes out. */
+  wind: { length: 8, width: 2.8 },
+  /** Those it lets out: how many each time in the first zone, more in every further one, how soon and how quickly, and at most how many are about. */
+  lets: { first: 3, more: 0.5, most: 5, from: 0.35, every: 0.5, about: 6 },
+  /** Share of a blow that goes through shut doors, and how many blows of a mountain breaker it takes to smash them in for good. */
+  through: 0.2,
+  cracks: 4,
+  /** Seconds in which nothing comes out of it after that. */
+  daze: 3,
+  /** Souls it takes back at most. */
+  holds: 12,
 } as const;
 
 /**

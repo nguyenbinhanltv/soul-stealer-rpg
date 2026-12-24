@@ -1,8 +1,9 @@
 /** The course of a run: groups rising from the water, the bosses, and the road from zone to zone. */
 import { beginOffer, updateOffer } from './blessings';
-import { ARENA, BIOME_ORDER, INTERMISSION, isBossWave, lordOf, MADA, OFFER, stepOf, TICK, ZONE_PAUSE, zoneOf } from './config';
+import { ARENA, BIOME_ORDER, GATE, INTERMISSION, isBossWave, lordOf, MADA, OFFER, stepOf, TICK, ZONE_PAUSE, zoneOf } from './config';
 import { raise } from './enemies';
 import { defeat, isAlive } from './enemies/common';
+import { siteOf } from './enemies/gate';
 import { countDown, length, removeWhere, TAU } from './math';
 import { beginOmen, dropStrikes } from './omens';
 import { addPoints, temper } from './progression';
@@ -92,6 +93,8 @@ export function composeWave(number: number, rng: Rng): Recruit[][] {
     const plain = group.filter((recruit) => !recruit.trait && !PLAIN.has(recruit.kind));
     if (plain.length > 0) rng.pick(plain).trait = TRAITS[(zone - 1 + step + i) % TRAITS.length];
   }
+  // It comes with the second group, once the first has had his attention.
+  if (step === GATE.step) groups[1].push({ kind: 'gate', trait: null });
   return groups;
 }
 
@@ -154,8 +157,10 @@ function countAlive(w: World): number {
   return count;
 }
 
+/** Whoever came through a gate goes when it goes, so only the gate itself counts. */
 function stillToDefeat(w: World): number {
-  let count = countAlive(w) + w.director.queue.length;
+  let count = w.director.queue.length;
+  for (const enemy of w.state.enemies) if (isAlive(enemy) && enemy.bornOf === 0) count++;
   for (const group of w.director.groups) count += group.length;
   return count;
 }
@@ -173,9 +178,14 @@ function releaseGroup(w: World): void {
   placeGroup(w, group);
 }
 
-/** Places the packs of a group around the ronin, away from him. */
-function placeGroup(w: World, group: readonly Recruit[]): void {
+/** Places the packs of a group around the ronin, away from him. A gate has places of its own. */
+function placeGroup(w: World, recruits: readonly Recruit[]): void {
   const { rng } = w;
+  const group = recruits.filter(({ kind }) => kind !== 'gate');
+  if (group.length < recruits.length) {
+    const { x, z } = siteOf(w);
+    raise(w, 'gate', x, z);
+  }
   const packs = Math.max(1, Math.round(group.length / PACK_SIZE));
   const start = rng.range(0, TAU);
   const turn = rng.sign() * PACK_ANGLE;

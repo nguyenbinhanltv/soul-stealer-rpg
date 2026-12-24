@@ -4,6 +4,20 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-24: Quỷ Môn, the ghost gate
+
+- A gate that rises at the rim of the pond in the fourth wave of every zone, and the first enemy that fights by letting others in.
+  - It draws breath, and a red strip shows where the wind will go. Then its doors burst open, and three drowned husks come out at a run, one more in every second zone and five at most.
+  - Whoever came through it owes it his soul. He leaves nothing on the pond, neither souls nor points; a small cyan flame goes back to the gate and burns on its ridge. When the gate falls, all of them come free at once, and everybody it let out falls with it.
+  - Behind shut doors only a fifth of a blow reaches it. The moment to strike is while they stand open, which is also when the husks come out.
+  - A mountain breaker smashes the doors in with four blows. After that they hang open for good, and the gate reels: a dash through it is *Nhất Thiểm*.
+- What it lets out does not count towards the wave, so nobody has to hunt it down. The line under the number of the wave says *Break the gate*, and a gate always shows its health.
+- New to see: the gate (`scripts/blender/models/gate.py`, 17,920 triangles, 858 KB) with a tiled roof, bronze bells, paper charms and the face of a *hổ phù* that snarls when it opens; doors that swing on springs; a fall in which the posts give way and the roof comes down into the water. The camera steps back until it is in the picture up to the ridge. No new sounds, only old ones at other pitches.
+- Rules in `src/game/enemies/gate.ts`, numbers in `GATE` (`src/game/config.ts`), body in `src/render/actors/gate.ts`, effects in `src/render/vfx/gate.ts`, tests in `tests/gate.test.ts`, pictures from `pnpm verify:web --part gate`.
+- Over 24 bot runs each, beginners fall at wave 17.5 (15.5 before), sensible players at 22.6 (22.7) and experts at 29.5 (29.0). A gate stands for about twelve seconds, opens once or twice, and has its doors smashed in almost every second time.
+- The dragon can no longer leave the pond: on its way round a ronin at the rim it now follows the shore.
+- Chosen with 18 of 20 points for feel, looks, cost and scope, ahead of a sandbox with a combat inspector (11).
+
 ### 2026-12-24: Vạn Kiếm Quy Tông, ten thousand swords return to one
 
 - An ultimate. Whatever he does well adds to his *Kiếm Ý*, his sword intent: One Flash, a dodge at the last moment, a blow the bell takes, tearing free, undoing an enemy, a crescent, a cut on the way home, and a little for every soul. A great sword lying on its side under the gauges fills with light. When it is bright to the point, *X* calls (on a phone, a tap on the words).

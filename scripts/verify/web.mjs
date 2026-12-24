@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Fifteen parts play side by side, a few at a time, each on a page of its own; the
+// Sixteen parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, myriad, boss, rival, dragon, omens, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, myriad, gate, boss, rival, dragon, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -1024,6 +1024,112 @@ async function playMyriad(game) {
   await dispose(game, 'the ten thousand swords');
 }
 
+/** Quỷ Môn: shut, open, broken in, and down with everything that came through it. */
+async function playGate(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  await until((state) => state.wave.phase === 'fighting');
+  await until(() => !document.querySelector('.headline'));
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const drain = sim.drainEvents;
+    window.__GATE__ = [];
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__GATE__.push(...events.filter(({ type }) => ['claim', 'kill', 'enemyHit', 'counter'].includes(type)));
+      return events;
+    };
+  });
+  /** One gate at the north end of the pond, and nobody else. */
+  const plant = (more = {}) =>
+    page.evaluate((given) => {
+      const { state, debug } = window.__HON_KIEM__.sim;
+      state.enemies.length = state.orbs.length = state.telegraphs.length = state.shockwaves.length = window.__GATE__.length = 0;
+      Object.assign(state.player, { x: 1.4, z: -3.4, facing: Math.PI, autoSlash: false, hp: state.player.maxHp });
+      const id = debug.spawn('gate', 0, -9.2);
+      Object.assign(state.enemies.find((e) => e.id === id), given);
+      window.__ID__ = id;
+    }, more);
+
+  // --- It rises ----------------------------------------------------------------------------
+  const told = until(() => document.querySelector('.notes')?.textContent.includes('Quỷ Môn'), undefined, 15_000).then(() => true, () => false);
+  await plant();
+  await freezeWhen((state) => state.enemies[0].anim === 'idle' && state.enemies[0].animTime > 0.4, undefined, 10_000);
+  await shoot('gate-shut');
+  // From the threshold to the ridge, whoever fights it has it in the picture.
+  const seen = await page.evaluate(() => {
+    const { app, sim } = window.__HON_KIEM__;
+    const { x, z, height } = sim.state.enemies[0];
+    const v = app.camera.matrixWorldInverse.elements;
+    const p = app.camera.projectionMatrix.elements;
+    return [0.3, height].map((y) => {
+      const [cx, cy, cz] = [0, 1, 2].map((i) => v[i] * x + v[i + 4] * y + v[i + 8] * z + v[i + 12]);
+      return Math.max(Math.abs(p[0] * cx + p[8] * cz), Math.abs(p[5] * cy + p[9] * cz)) / -cz;
+    });
+  });
+  const goal = await page.evaluate(() => document.querySelector('.wave__detail').textContent);
+  await thaw();
+  check('a ghost gate rises where it can be seen whole, and is explained', seen.every((edge) => edge < 1) && goal.includes('Break the gate') && (await told), `${seen.map((edge) => edge.toFixed(2))} of the frame, "${goal}"`);
+
+  // --- It opens ------------------------------------------------------------------------------
+  await freezeWhen((state) => state.enemies[0].anim === 'windup' && state.enemies[0].animTime > 0.7, undefined, 10_000);
+  await shoot('gate-draws-breath');
+  await thaw();
+  await freezeWhen((state) => state.enemies[0].anim === 'attack' && state.enemies[0].animTime > 0.12, undefined, 10_000);
+  await shoot('gate-exhales');
+  await thaw();
+  await freezeWhen((state) => state.enemies.filter(({ bornOf }) => bornOf !== 0).length >= 3, undefined, 10_000);
+  const drawCalls = await page.evaluate(() => window.__HON_KIEM__.hud.get().perf.calls);
+  await shoot('gate-open');
+  await thaw();
+  check('its doors open and husks come out', drawCalls <= MAX_DRAW_CALLS, `${drawCalls} draw calls`);
+
+  // --- It takes them back ------------------------------------------------------------------
+  await page.evaluate(() => {
+    const { state } = window.__HON_KIEM__.sim;
+    Object.assign(state.player, { x: 1.4, z: -3.4, autoSlash: true });
+    for (const enemy of state.enemies) if (enemy.bornOf) Object.assign(enemy, { hp: 1, x: 1.4 + 0.8 * Math.sin(enemy.id), z: -4.6 });
+  });
+  await until(() => window.__GATE__.some(({ type }) => type === 'claim'), undefined, 15_000);
+  await page.waitForTimeout(250);
+  await shoot('gate-claims');
+  const kept = await page.evaluate(() => ({ belly: window.__HON_KIEM__.sim.state.enemies.find((e) => e.kind === 'gate').belly, claims: window.__GATE__.filter(({ type }) => type === 'claim').length }));
+  check('what falls before it goes back to it', kept.belly > 0 && kept.belly === kept.claims, `${kept.belly} souls held`);
+
+  // --- A breaker smashes it in ---------------------------------------------------------------
+  await until((state) => state.volley.phase === 'ready' && state.blades.every((b) => b.phase === 'orbit' && b.evolveLeft === 0), undefined, 15_000);
+  await page.evaluate(() => window.__HON_KIEM__.sim.state.blades.forEach((blade) => (blade.archetype = 'crush')));
+  await plant({ anim: 'idle', animTime: 0, animDuration: 0, cooldown: 30, hp: 1e5, maxHp: 1e5, belly: 8 });
+  await until((state) => state.lockId !== 0, undefined, 10_000);
+  await page.keyboard.press('KeyE');
+  await freezeWhen((state) => state.enemies[0].anim === 'stagger' && state.enemies[0].animTime > 0.25, undefined, 15_000);
+  const { wounds } = await page.evaluate(() => window.__HON_KIEM__.sim.state.enemies[0]);
+  await shoot('gate-broken-in');
+  await thaw();
+  check('mountain breakers smash its doors in', wounds >= 4, `${wounds} cracks`);
+
+  // --- It falls ------------------------------------------------------------------------------
+  await page.evaluate(() => {
+    const { state, debug } = window.__HON_KIEM__.sim;
+    const gate = state.enemies.find((e) => e.kind === 'gate');
+    for (const at of [-2, 2]) debug.spawn('husk', at, -6);
+    for (const enemy of state.enemies) if (enemy !== gate) enemy.bornOf = gate.id;
+    gate.hp = 1;
+    Object.assign(state.player, { x: 0.3, z: -6.9, autoSlash: true });
+  });
+  await until(() => window.__GATE__.some(({ type, kind }) => type === 'kill' && kind === 'gate'), undefined, 15_000);
+  await freezeWhen((state) => state.enemies.some((e) => e.kind === 'gate' && e.anim === 'death' && e.animTime > 0.95), undefined, 10_000);
+  const fallen = await page.evaluate(() => {
+    const { state } = window.__HON_KIEM__.sim;
+    return { souls: state.orbs.length, standing: state.enemies.filter(({ bornOf, anim }) => bornOf !== 0 && anim !== 'death').length };
+  });
+  await shoot('gate-falls');
+  await thaw();
+  check('it falls, frees what it held, and takes along whoever it let out', fallen.standing === 0, JSON.stringify(fallen));
+  await until((state) => state.enemies.every((e) => e.kind !== 'gate'), undefined, 10_000);
+  await dispose(game, 'the gate');
+}
+
 /** The warden, from his first blow to his fall, and the season that passes after it. */
 async function playBoss(game) {
   const { page, begin, until, freezeWhen, thaw, shoot, framing } = game;
@@ -1518,7 +1624,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['myriad', playMyriad], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['myriad', playMyriad], ['gate', playGate], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);

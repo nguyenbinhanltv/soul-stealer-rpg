@@ -110,6 +110,14 @@
       "roar": 1.6, "stagger": 1.2, "death": 2.4
     }
   },
+  "gate": {
+    "maxTriangles": 18500,
+    "maxDrawCalls": 8,
+    "height": [4.4, 5.6],
+    "nodes": ["gate_body"],
+    "bones": ["root", "post_L", "post_R", "door_L", "door_R", "roof", "mask", "socket_core"],
+    "extras": { "prefix": "gate_body", "keys": ["lamps"] }
+  },
   "dragon": {
     "maxTriangles": 16000,
     "maxDrawCalls": 3,

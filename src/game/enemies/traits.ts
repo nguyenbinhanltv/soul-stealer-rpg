@@ -18,8 +18,8 @@ const BREATH = 0.3;
 
 const guards = (enemy: Enemy) => enemy.trait === 'aegis' && isAlive(enemy) && enemy.anim !== 'spawn';
 
-/** Elites and bosses look after themselves. */
-const needsWard = (enemy: Enemy) => enemy.trait === null && !isBoss(enemy) && isAlive(enemy);
+/** Elites and bosses look after themselves, and a gate has its doors. */
+const needsWard = (enemy: Enemy) => enemy.trait === null && enemy.kind !== 'gate' && !isBoss(enemy) && isAlive(enemy);
 
 function guardianOf(w: World, enemy: Enemy): number {
   let best = 0;

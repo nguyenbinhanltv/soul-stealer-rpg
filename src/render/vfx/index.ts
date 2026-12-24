@@ -10,6 +10,7 @@ import { createCrescents } from './crescents';
 import { createDragonWaters } from './dragon';
 import { createFlourishes } from './flourishes';
 import { createFormation } from './formation';
+import { createGateEffects } from './gate';
 import { createGhosts } from './ghosts';
 import { createImpacts } from './impacts';
 import { createClosing, createKit, createOpening } from './kit';
@@ -59,6 +60,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createRushes(kit),
     createToads(kit),
     createGhosts(kit),
+    createGateEffects(kit),
     createRivalry(kit),
     createDragonWaters(kit),
     createLotuses(kit),

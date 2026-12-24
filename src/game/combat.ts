@@ -1,8 +1,9 @@
 /** Blows against enemies: damage, knockback and whether they are thrown off balance. */
-import { AEGIS, BLADES, COUNTER, GIFTS, isBoss, TIER_DAMAGE } from './config';
+import { AEGIS, BLADES, COUNTER, GATE, GIFTS, isBoss, TIER_DAMAGE } from './config';
 import { undo } from './counters';
 import { shakePoise } from './enemies/boss';
 import { CLIPS, defeat, interrupt, isAloft, isHittable } from './enemies/common';
+import { isBarred } from './enemies/gate';
 import { length } from './math';
 import { powerOf } from './progression';
 import type { BladeArchetype, DamageSource, EnemyKind } from './types';
@@ -31,15 +32,15 @@ const HEAVY_STAGGER = 0.4;
 const BIG_HIT = 0.3;
 /** Blows do this much more to whoever is wide open. */
 const OPEN_BONUS = 1.35;
-const WEIGHT = { husk: 1, wisp: 0.9, kasa: 1.2, toad: 1.8, mada: Infinity, brute: 4, warden: Infinity, dragon: Infinity, rival: 9 } as const;
+const WEIGHT = { husk: 1, wisp: 0.9, kasa: 1.2, toad: 1.8, mada: Infinity, brute: 4, gate: Infinity, warden: Infinity, dragon: Infinity, rival: 9 } as const;
 
 /** What a flying blade does to whatever it strikes. */
 export const damageOf = (w: World, blade: Blade) =>
   BLADES[blade.archetype].damage * TIER_DAMAGE[blade.tier] * powerOf(w) * (1 + GIFTS.swords.damage * w.state.blessings.swords);
 
-/** Out of breath after an attack: an umbrella that has rushed, the rival, and the dragon. */
+/** Out of breath after an attack: an umbrella that has rushed, the rival, and the dragon. A gate is open as long as its doors are. */
 const PANTS: ReadonlySet<EnemyKind> = new Set(['kasa', 'rival', 'dragon']);
-const isOpen = (enemy: Enemy) => (enemy.anim === 'stagger' && isBoss(enemy)) || (enemy.anim === 'recover' && PANTS.has(enemy.kind));
+const isOpen = (enemy: Enemy) => (enemy.anim === 'stagger' && isBoss(enemy)) || (enemy.anim === 'recover' && PANTS.has(enemy.kind)) || (enemy.kind === 'gate' && !isBarred(enemy));
 
 /** Lands a blow. Returns false if the enemy cannot be touched right now. */
 export function strikeEnemy(w: World, enemy: Enemy, blow: Blow): boolean {
@@ -49,8 +50,9 @@ export function strikeEnemy(w: World, enemy: Enemy, blow: Blow): boolean {
   const dirZ = size > 0 ? blow.dirZ / size : 1;
   const { family } = blow;
   const strong = family !== undefined && undoes(family, enemy);
-  const warded = enemy.wardedBy !== 0;
-  const depth = (strong ? COUNTER.edge : 1) * brittle(enemy) * (isOpen(enemy) ? OPEN_BONUS : 1) * (warded ? AEGIS.through : 1);
+  const barred = isBarred(enemy);
+  const warded = barred || enemy.wardedBy !== 0;
+  const depth = (strong ? COUNTER.edge : 1) * brittle(enemy) * (isOpen(enemy) ? OPEN_BONUS : 1) * (barred ? GATE.through : warded ? AEGIS.through : 1);
   const damage = Math.max(1, Math.round(blow.damage * depth));
   const dealt = Math.min(enemy.hp, damage);
   enemy.hp -= dealt;
@@ -92,6 +94,7 @@ function unbalance(w: World, enemy: Enemy, blow: Blow, damage: number): void {
     shakePoise(w, enemy, blow.poise);
     return;
   }
+  if (enemy.kind === 'gate') return;
   // One that reels has lost its balance already, and a flinch would only bring it back sooner.
   if (enemy.steadyLeft > 0 || enemy.anim === 'spawn' || isOpen(enemy)) return;
   const heavy = blow.stagger >= HEAVY_STAGGER || (enemy.kind === 'brute' && damage >= enemy.maxHp * BIG_HIT);

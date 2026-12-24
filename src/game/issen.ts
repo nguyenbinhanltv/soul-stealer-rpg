@@ -15,7 +15,7 @@ import { setAction } from './vitals';
 import { emit, findEnemy, type Enemy, type Player, type World } from './world';
 
 /** The small ones fall to anything, so only those worth it are marked. */
-const WORTHY: ReadonlySet<EnemyKind> = new Set(['brute', 'kasa', 'toad', 'mada', 'warden', 'rival', 'dragon']);
+const WORTHY: ReadonlySet<EnemyKind> = new Set(['brute', 'gate', 'kasa', 'toad', 'mada', 'warden', 'rival', 'dragon']);
 /** Ways past somebody with their back to the rim or a lantern, as angles off the straight one. */
 const WAYS_PAST = [0, 0.5, -0.5, 1, -1, 1.5, -1.5];
 /** Metres that must lie between him and the edge of whoever he has passed. */
@@ -124,7 +124,7 @@ export function pass(player: Player): void {
 /** What it does to one of them: the lesser are cut in two, stone and lords lose a part of all they have. */
 function depthOf(enemy: Enemy, damageMul: number): number {
   const { share, damage } = ISSEN;
-  const part = isBoss(enemy) ? share.boss : enemy.trait ? share.elite : enemy.kind === 'brute' ? share.brute : 1;
+  const part = isBoss(enemy) ? share.boss : enemy.trait ? share.elite : enemy.kind === 'brute' ? share.brute : enemy.kind === 'gate' ? share.gate : 1;
   return Math.max(damage * damageMul, enemy.maxHp * part);
 }
 

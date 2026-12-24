@@ -2,7 +2,7 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, COUNTERS, CRESCENT, FORMATIONS, ISSEN, INTENT, MADA, MYRIAD, OFFER, OMENS, RELICS, RUSH, SHADE, STILL, TEMPER, TICK, TOAD, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, COUNTERS, CRESCENT, FORMATIONS, GATE, ISSEN, INTENT, MADA, MYRIAD, OFFER, OMENS, RELICS, RUSH, SHADE, STILL, TEMPER, TICK, TOAD, VOLATILE, WHEEL } from '../game/config';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
 import { lastingPower } from '../game/progression';
@@ -465,6 +465,10 @@ export class GameApp implements GameCommands {
         if (event.trait) this.explain('elite', ...ELITES[event.trait]);
         else if (event.kind === 'kasa') this.explain('elite', RUSH.name, 'Lure it into a stone lantern, and it reels');
         else if (event.kind === 'toad') this.explain('elite', TOAD.name, 'It swallows loose souls. Fell it, and they come back');
+        else if (event.kind === 'gate') {
+          this.explain('elite', GATE.name, 'Strike when its doors open, or smash them in');
+          rig.shake(0.4);
+        }
         break;
       case 'seized':
         this.explain('elite', MADA.name, 'It has you by the legs: dash to tear free');
@@ -485,6 +489,14 @@ export class GameApp implements GameCommands {
         break;
       case 'crash':
         rig.shake(0.24);
+        break;
+      case 'enemyAttack':
+        if (event.attack === 'exhale') rig.shake(0.3);
+        break;
+      case 'kill':
+        if (event.kind !== 'gate') break;
+        rig.shake(0.7);
+        this.freeze(0.12);
         break;
       case 'spill':
         rig.shake(0.14 + 0.02 * event.souls);
@@ -730,6 +742,7 @@ export class GameApp implements GameCommands {
       wave: wave.number,
       wavePhase: wave.phase,
       remaining: wave.remaining,
+      gate: enemies.some(({ kind, anim }) => kind === 'gate' && anim !== 'death'),
       offer: sameOffer ? current.offer : (offer?.lotuses.map(({ blessing, level }) => ({ blessing, level })) ?? null),
       near: offer ? offer.lotuses.findIndex(({ x, z }) => Math.hypot(x - player.x, z - player.z) < OFFER.radius * 1.6) : -1,
       gifts: sameGifts ? current.gifts : BLESSING_ORDER.filter((id) => blessings[id] > 0).map((id) => ({ blessing: id, level: blessings[id] })),

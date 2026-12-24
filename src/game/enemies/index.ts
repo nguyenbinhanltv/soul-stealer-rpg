@@ -9,6 +9,7 @@ import { updateBrute } from './brute';
 import { animDone, halt, isAlive, isAloft, isSunken, setAnim, showGait, spawnEnemy, walk } from './common';
 import { crownDragon, floatDragon, tickDragon, updateDragon } from './dragon';
 import { updateFangs } from './fangs';
+import { plantGate, updateGate } from './gate';
 import { updateHusk } from './husk';
 import { updateKasa } from './kasa';
 import { updateMada } from './mada';
@@ -34,6 +35,7 @@ export function raise(w: World, kind: EnemyKind, x: number, z: number, trait: El
   if (kind === 'warden') crownWarden(w, enemy);
   else if (kind === 'rival') crownRival(w, enemy);
   else if (kind === 'dragon') crownDragon(w, enemy);
+  else if (kind === 'gate') plantGate(enemy);
   return enemy;
 }
 
@@ -44,6 +46,7 @@ function act(w: World, enemy: Enemy): void {
   else if (enemy.kind === 'toad') updateToad(w, enemy);
   else if (enemy.kind === 'mada') updateMada(w, enemy);
   else if (enemy.kind === 'brute') updateBrute(w, enemy);
+  else if (enemy.kind === 'gate') updateGate(w, enemy);
   else if (enemy.mind?.who === 'warden') updateWarden(w, enemy, enemy.mind);
   else if (enemy.mind?.who === 'dragon') updateDragon(w, enemy, enemy.mind);
   else if (enemy.mind) updateRival(w, enemy, enemy.mind);
@@ -98,6 +101,8 @@ function loseInterest(w: World, enemy: Enemy): void {
     enemy.tongue = null;
     setAnim(enemy, 'idle');
   }
+  // A gate stays where it is, and shuts.
+  if (enemy.kind === 'gate') return;
   const { player } = w.state;
   const awayX = enemy.x - player.x;
   const awayZ = enemy.z - player.z;
@@ -113,8 +118,8 @@ function loseInterest(w: World, enemy: Enemy): void {
   showGait(enemy);
 }
 
-/** Whoever is in the air, or deep in the water, gets in nobody's way. */
-const passesBy = (enemy: Enemy) => isAloft(enemy) || isSunken(enemy) || (enemy.kind === 'mada' && enemy.anim === 'attack');
+/** Whoever is in the air, or deep in the water, gets in nobody's way, and the drowned walk through a gate. */
+const passesBy = (enemy: Enemy) => enemy.kind === 'gate' || isAloft(enemy) || isSunken(enemy) || (enemy.kind === 'mada' && enemy.anim === 'attack');
 
 function separate(enemies: readonly Enemy[]): void {
   for (let i = 0; i < enemies.length; i++) {
@@ -155,10 +160,10 @@ function makeWay(w: World, enemy: Enemy): void {
   enemy.z += (distance > 0 ? dz / distance : 1) * overlap * 0.3;
 }
 
-export const isHeavy = (enemy: Enemy) => enemy.kind === 'brute' || isBoss(enemy);
+export const isHeavy = (enemy: Enemy) => enemy.kind === 'brute' || enemy.kind === 'gate' || isBoss(enemy);
 
 function move(w: World, enemy: Enemy): void {
-  if (isAloft(enemy)) return;
+  if (isAloft(enemy) || enemy.kind === 'gate') return;
   enemy.x += (enemy.vx + enemy.pushX) * TICK;
   enemy.z += (enemy.vz + enemy.pushZ) * TICK;
   enemy.pushX -= enemy.pushX * PUSH_DECAY;
