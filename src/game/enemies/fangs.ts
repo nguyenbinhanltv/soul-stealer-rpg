@@ -1,8 +1,8 @@
 /** The blades of the rival: a fan like the ronin's, out along a strip each, and home again. They only show what rival.ts has decided. */
 import { createBlade, moveTo, pointAt, rememberPose, setBladePhase, settleRoll, springTo } from '../blade';
 import { RIVAL, TICK } from '../config';
-import { fanPose, type Bearer, type SlotPose } from '../fan';
 import { clamp, lerp, share, smoothstep, turnTowards } from '../math';
+import { fanPose, type Bearer, type SlotPose } from '../places';
 import type { BladeArchetype, BladeTier, TelegraphState } from '../types';
 import { emit, findEnemy, type Enemy, type Fang, type Rival, type World } from '../world';
 import { isAlive } from './common';
@@ -20,7 +20,7 @@ const FOLD = share(12);
 const SPARE: readonly BladeArchetype[] = ['slash', 'pierce', 'crush'];
 
 const place: SlotPose = { x: 0, y: 0, z: 0, dx: 0, dy: 1, dz: 0 };
-const bearer: Bearer = { x: 0, z: 0, yaw: 0, fold: 0 };
+const bearer: Bearer = { x: 0, z: 0, yaw: 0, fold: 0, turn: 0 };
 
 /** It carries what he carries, the best of it first. */
 function forge(w: World, slot: number): Fang {

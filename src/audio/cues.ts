@@ -89,6 +89,12 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'catch' };
     case 'recallCleave':
       return { sound: 'cleave' };
+    case 'formation':
+      return { sound: 'volley', rate: 1.45, gain: 0.7 };
+    case 'bellRing':
+      return { sound: 'gong', rate: 1.9, gain: 0.8 };
+    case 'bellReady':
+      return { sound: 'kindled', rate: 0.67, gain: 0.6 };
     case 'wheelReady':
       return { sound: 'kindled' };
     case 'wheelForm':

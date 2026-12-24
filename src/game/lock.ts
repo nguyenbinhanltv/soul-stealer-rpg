@@ -1,13 +1,17 @@
 /** Which enemy the flying blades are locked on. */
-import { VOLLEY } from './config';
+import { ARENA, VOLLEY } from './config';
 import { isHittable, isVanished } from './enemies/common';
-import { length, TAU } from './math';
-import { emit, findEnemy, type Enemy, type World } from './world';
+import { length, TAU, turnBetween } from './math';
+import { emit, findEnemy, type Blade, type Enemy, type World } from './world';
 
 /** A lock is kept a little beyond the range in which it can be made. */
 const GRACE = 1.5;
 /** Another enemy has to be this much closer to take the lock over. */
 const HYSTERESIS = 1.2;
+/** What it costs a blade that hunts for itself to pick prey that lies further round, further off, or is already taken. */
+const PREFER = { turn: 1, distance: 0.08, taken: 1.4, boss: -1.2 };
+/** Without prey it flies this far straight out. */
+const BLIND_RANGE = 7;
 
 const distanceTo = (w: World, enemy: Enemy) => length(enemy.x - w.state.player.x, enemy.z - w.state.player.z);
 const bearing = (w: World, enemy: Enemy) => Math.atan2(enemy.x - w.state.player.x, enemy.z - w.state.player.z);
@@ -73,4 +77,41 @@ export function updateLock(w: World, cycle: boolean): void {
   if (id === w.state.lockId) return;
   w.state.lockId = id;
   if (id !== 0) emit(w, { type: 'lock', enemyId: id });
+}
+
+/**
+ * Gives every blade prey of its own: the one that costs it the least turning,
+ * unless others have already picked it. The blades stand round (x, z), and each
+ * looks out along its heading.
+ */
+export function assignPrey(w: World, blades: readonly Blade[], x: number, z: number, headingOf: (blade: Blade) => number): void {
+  const { boss, enemies } = w.state;
+  const taken = new Map<number, number>();
+  for (const blade of blades) {
+    const heading = headingOf(blade);
+    let best: Enemy | null = null;
+    let bestCost = Infinity;
+    for (const enemy of enemies) {
+      const dx = enemy.x - x;
+      const dz = enemy.z - z;
+      const distance = length(dx, dz);
+      if (!isHittable(enemy) || distance > VOLLEY.lockRange) continue;
+      const cost =
+        Math.abs(turnBetween(heading, Math.atan2(dx, dz))) * PREFER.turn +
+        distance * PREFER.distance +
+        (taken.get(enemy.id) ?? 0) * PREFER.taken +
+        (enemy.id === boss?.enemyId ? PREFER.boss : 0);
+      if (cost >= bestCost) continue;
+      best = enemy;
+      bestCost = cost;
+    }
+    if (best) taken.set(best.id, (taken.get(best.id) ?? 0) + 1);
+    const farX = x + Math.sin(heading) * BLIND_RANGE;
+    const farZ = z + Math.cos(heading) * BLIND_RANGE;
+    const fit = Math.min(1, (ARENA.radius - 1) / length(farX, farZ));
+    blade.targetId = best ? best.id : 0;
+    blade.aimX = best ? best.x : farX * fit;
+    blade.aimZ = best ? best.z : farZ * fit;
+    blade.struck.length = 0;
+  }
 }

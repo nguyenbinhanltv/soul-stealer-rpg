@@ -30,6 +30,7 @@ For the browser check and the models, `bash scripts/setup.sh` also installs Chro
 | Dash through attacks; at the last moment it slows every enemy | Space or Shift | Dash |
 | Throw and recall blades | E, K or right mouse button | Volley |
 | Blade wheel, once fervor is high | R or L | Wheel |
+| Next formation: peacock, bell, geese | C or I | Tap the blades |
 | Change target | Q | |
 | Auto-slash on or off | F | Auto |
 | Slash by hand | J or left mouse button | Turn Auto off, hold Slash |

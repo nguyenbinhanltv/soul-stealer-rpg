@@ -1,5 +1,5 @@
 /** Tuning values shared by the simulation, the views and the HUD. */
-import type { BiomeId, BladeArchetype, BladeTier, BlessingId, EnemyKind, OmenId } from './types';
+import type { BiomeId, BladeArchetype, BladeTier, BlessingId, EnemyKind, FormationId, OmenId } from './types';
 
 export const TICK = 1 / 60;
 
@@ -96,6 +96,44 @@ export const VOLLEY = {
   cooldown: 2.2,
   lockRange: 13,
 } as const;
+
+/** Kiếm Trận: he can change at any time how his blades stand, and each formation has a volley of its own. */
+export const FORMATION_ORDER: readonly FormationId[] = ['peacock', 'bell', 'geese'];
+export const FORMATIONS: Record<FormationId, { name: string; meaning: string; rule: string }> = {
+  peacock: { name: 'Khổng Tước', meaning: 'Peacock', rule: 'All blades strike one enemy, each harder than the last' },
+  bell: { name: 'Kim Chung', meaning: 'Golden bell', rule: 'Once closed, the ring takes a blow for you. Each blade finds its own prey' },
+  geese: { name: 'Nhạn Hành', meaning: 'Wild geese', rule: 'You run faster. The blades sweep side by side' },
+};
+
+/** On the way out every blade does this much more to an enemy for each one that has struck it before in the same volley. */
+export const PEACOCK = { gather: 0.1 } as const;
+
+/**
+ * With at least `needs` blades around him the bell closes in `close` seconds. Then it takes a whole blow, throws back whoever stands
+ * within `reach`, and rests. Every volley opens it, so to be safe he has to hold his blades back.
+ */
+export const BELL = {
+  needs: 2,
+  close: 1.5,
+  rest: 12,
+  /** He cannot be hurt for this long afterwards, so that one attack is one blow. */
+  cover: 0.35,
+  reach: 3.2,
+  damage: 24,
+  push: 10,
+  stagger: 0.6,
+  poise: 10,
+  /** Radians per second, and the delay between one blade leaving it and the next. */
+  turn: 0.8,
+  gap: 0.04,
+} as const;
+
+/**
+ * He runs this much faster. The blades leave together, fly `range` metres at this speed and shove what they cut. They keep `lane` metres
+ * apart to sweep a crowd, and close up to `close` metres for a lone enemy.
+ * None of them turns after its prey, so they cut deeper: `edge` times their usual damage, and a heavy blade, which also comes down at the end, `heavy` times.
+ */
+export const GEESE = { haste: 1.1, range: 9.5, speed: 21, lane: 1.1, close: 0.45, push: 2.4, edge: 1.2, heavy: 0.9 } as const;
 
 /** Kiếm Luân: with enough fervor the blades form a wheel around the ronin, then each hunts prey of its own. */
 export const WHEEL = {

@@ -4,6 +4,17 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-24: Kiếm Trận, three sword formations
+
+- One key, C, changes how the blades stand around the ronin, how they leave him, and what they do for him meanwhile. On a touch screen he taps the blades.
+  - *Khổng Tước*, the peacock: the fan behind his back. All blades strike one enemy, and each does 10 % more for every one that struck it before.
+  - *Kim Chung*, the golden bell: a ring that turns around him, points down, under a bell of light. It closes a second and a half after the blades come home. Then it takes one whole blow and throws back whoever stands near. In a volley each blade finds prey of its own.
+  - *Nhạn Hành*, the wild geese: two wings from his shoulders. He runs 10 % faster. The blades sweep side by side and push along what they cut; for a lone enemy they close ranks.
+- New to see: the bell of light, which shows its cast bands and bosses when it is struck, a drum of light of its own for each formation, thin ribbons while the blades change places, the formation and its name on the HUD. No new models and no new sounds.
+- Rules in `src/game/formation.ts`, `places.ts` and `volley.ts`, numbers in `PEACOCK`, `BELL` and `GEESE` (`src/game/config.ts`), light in `src/render/vfx/formation.ts` and `bell.ts`, tests in `tests/formation.test.ts` and `balance.test.ts`, pictures from `pnpm verify:web --part formations`.
+- Mean wave of death over 24 bot runs each: 20.9 as the peacock, 22.9 as the bell, 21.0 as the geese. The bell helps the clumsy most: 17.4 against 15.5 and 15.2 for beginners, 30.3 against 30.2 and 28.5 for experts. At first it was good for four waves more, whatever its rest and however slowly he ran under it; that it has to close first is what put it right, for now it is worth holding the blades back.
+- Chosen with 17 of 20 points for feel, looks, cost and scope, ahead of *Tương Khắc* (16; slash, pierce and crush each strong against some enemies) and a sandbox with a combat inspector (11).
+
 ### 2026-12-24: Kiếm Linh, flying weapons with a spirit
 
 - Nine new weapons in the manner of wuxia and xianxia, in place of nine flat plates with neon signs: *Nguyệt Đao* (moon sabre), *Kinh Lôi* (thunder sword, a thunder spear until now) and *Phá Sơn* (mountain breaker), each in three forms. Their ornament comes from the bronze drums of Đông Sơn.
@@ -121,4 +132,4 @@ What was added after the first release, newest first, and what may come next.
 
 ## Ideas
 
-Nothing is noted down at the moment.
+- *Tương Khắc*, counters: slash, pierce and crush each strong against some enemies, with a cue that shows it, and a bell whose blades pick the prey that suits them.

@@ -5,10 +5,11 @@
  */
 import { moveTo, pointAt, setBladePhase, settleRoll } from './blade';
 import { damageOf, strikeEnemy } from './combat';
-import { ARENA, TICK, VOLLEY, WHEEL } from './config';
+import { TICK, WHEEL } from './config';
 import { isHeavy } from './enemies';
-import { isAlive, isAloft, isHittable } from './enemies/common';
+import { isAlive, isAloft } from './enemies/common';
 import { shatterBolts } from './hazards';
+import { assignPrey } from './lock';
 import { approach, clamp, countDown, length, lerp, share, smoothstep, TAU, turnBetween } from './math';
 import { addFervor } from './progression';
 import { emit, type Blade, type Enemy, type World } from './world';
@@ -34,10 +35,6 @@ const RISE = TICK / 0.3;
 const INWARDS = 0.55;
 const PUSH = 2.6;
 const PUSH_DECAY = share(9);
-/** What it costs a blade to pick prey that lies further round, further off, or is already taken. */
-const PREFER = { turn: 1, distance: 0.08, taken: 1.4, warden: -1.2 };
-/** Without prey a blade flies this far straight out. */
-const BLIND_RANGE = 7;
 
 /** A chance once taken up lapses only well below the point where it arose, so it does not flicker. */
 export function weighFervor(w: World): void {
@@ -48,12 +45,12 @@ export function weighFervor(w: World): void {
 }
 
 export function formWheel(w: World): void {
-  const { player, blades, wheel } = w.state;
+  const { player, blades, formation, wheel } = w.state;
   w.wheel.age = 0;
   wheel.x = wheel.px = player.x;
   wheel.z = wheel.pz = player.z;
-  // Starting on his left and going round behind him, the fan opens into the wheel without a blade crossing another.
-  wheel.angle = wheel.pangle = w.fan.yaw + Math.PI / 2;
+  // Starting on his left and going round behind him, the fan opens into the wheel without a blade crossing another. The bell is a ring already.
+  wheel.angle = wheel.pangle = formation.id === 'bell' ? formation.turn : w.fan.yaw + Math.PI / 2;
   w.wheel.heard = halfTurnsOf(wheel.angle);
   wheel.ready = false;
   for (const enemy of w.state.enemies) enemy.spared = 0;
@@ -161,42 +158,13 @@ export function ride(w: World, blade: Blade): void {
   settleRoll(blade);
 }
 
-/**
- * Gives every blade on the wheel prey of its own, the one that costs it the least
- * turning unless others have already picked it, and a moment to leave.
- */
+/** Gives every blade on the wheel prey of its own, and a moment to leave. */
 export function pickPrey(w: World): void {
-  const { blades, boss, enemies, wheel } = w.state;
-  const taken = new Map<number, number>();
-  let order = 0;
-  for (const blade of blades) {
-    if (blade.phase !== 'wheel') continue;
-    const heading = wheel.angle + blade.bearing;
-    let best: Enemy | null = null;
-    let bestCost = Infinity;
-    for (const enemy of enemies) {
-      const dx = enemy.x - wheel.x;
-      const dz = enemy.z - wheel.z;
-      const distance = length(dx, dz);
-      if (!isHittable(enemy) || distance > VOLLEY.lockRange) continue;
-      const cost =
-        Math.abs(turnBetween(heading, Math.atan2(dx, dz))) * PREFER.turn +
-        distance * PREFER.distance +
-        (taken.get(enemy.id) ?? 0) * PREFER.taken +
-        (enemy.id === boss?.enemyId ? PREFER.warden : 0);
-      if (cost >= bestCost) continue;
-      best = enemy;
-      bestCost = cost;
-    }
-    if (best) taken.set(best.id, (taken.get(best.id) ?? 0) + 1);
-    const farX = wheel.x + Math.sin(heading) * BLIND_RANGE;
-    const farZ = wheel.z + Math.cos(heading) * BLIND_RANGE;
-    const fit = Math.min(1, (ARENA.radius - 1) / length(farX, farZ));
-    blade.targetId = best ? best.id : 0;
-    blade.aimX = best ? best.x : farX * fit;
-    blade.aimZ = best ? best.z : farZ * fit;
-    blade.struck.length = 0;
-    blade.delay = blade.phaseTime + WHEEL.stagger * order++;
-  }
-  emit(w, { type: 'wheelRelease', x: wheel.x, z: wheel.z, count: order });
+  const { blades, wheel } = w.state;
+  const riding = blades.filter((blade) => blade.phase === 'wheel');
+  assignPrey(w, riding, wheel.x, wheel.z, (blade) => wheel.angle + blade.bearing);
+  riding.forEach((blade, order) => {
+    blade.delay = blade.phaseTime + WHEEL.stagger * order;
+  });
+  emit(w, { type: 'wheelRelease', x: wheel.x, z: wheel.z, count: riding.length });
 }

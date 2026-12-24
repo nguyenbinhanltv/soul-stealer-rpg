@@ -1,13 +1,14 @@
 /**
- * The paths of the flying blades: three ways out, one way home. Every function
+ * The paths of the flying blades: three ways out of their own, one for all of them abreast, one way home. Every function
  * here moves a blade by one tick. Targets move while a blade is under way, so
  * paths are bent towards them instead of being planned once.
  */
 import { distanceToRim } from './arena';
 import { bladeLength, moveTo, pointAt, settleRoll, spinAt, springTo } from './blade';
-import { ARENA, BLADES, TICK } from './config';
-import { slotPose, type SlotPose } from './fan';
-import { approach, clamp, length, lerp, smoothstep } from './math';
+import { ARENA, BLADES, GEESE, TICK } from './config';
+import { homeOf } from './fan';
+import { approach, clamp, length, lerp, smoothstep, TAU } from './math';
+import type { SlotPose } from './places';
 import type { Blade, World } from './world';
 
 const CHEST = 1.1;
@@ -22,6 +23,8 @@ const PIERCE = { takeoff: 0.07, level: 2.6, overshoot: 3.5, dip: 2.3, pitch: 0.7
 const SWING = { width: 0.42, min: 1.3, max: 3.6, lanes: [1, 0.6, 0.35], easeIn: 1.35, drift: 2.1, driftTime: 0.34, spin: 18 };
 /** Phá Sơn: up, over and straight down. */
 const LOB = { apex: 5, peak: 0.46, climb: 6.5, rise: 1.1, pitch: 1.4, easeIn: 1.15, spin: 6 };
+/** Nhạn Hành: a sabre lies across the way with its point swept back, a heavy blade turns end over end and needs more height for that. */
+const GLIDE = { takeoff: 0.1, level: 3, height: { slash: 1, pierce: 1, crush: 1.7 }, dip: 2.4, swept: 0.5, brake: 0.22, turnOver: 7 };
 /** The lanes home lie side by side: together the blades cleave a broad strip instead of circling round it. */
 const HOME = { speed: 24, pull: 0.32, min: 0.42, max: 0.85, width: 0.35, narrowest: 1.2, widest: 2.8, lanes: [0.45, 0.85, 1.25], spin: 22 };
 
@@ -183,6 +186,52 @@ function lob(blade: Blade): boolean {
   return blade.landed;
 }
 
+/** Sets out with the rest of the flock along a unit vector, into a lane this far to the left of where the blade is now. */
+export function startGlide(blade: Blade, dirX: number, dirZ: number, aside: number): void {
+  setOut(blade, blade.x + dirX, blade.z + dirZ);
+  const tip = blade.archetype === 'slash' ? 0 : bladeLength(blade);
+  const toRim = distanceToRim(blade.x + dirZ * aside, blade.z - dirX * aside, dirX, dirZ, ARENA.radius - RIM_MARGIN);
+  blade.aside = aside;
+  blade.span = clamp(toRim - tip, 0.5, GEESE.range);
+}
+
+/** One tick abreast with the others. Returns true on the tick the blade strikes the ground, which a sabre never does: it comes to rest in the air. */
+export function glide(blade: Blade): boolean {
+  const { archetype, headX, headZ, aside, span } = blade;
+  const floats = archetype === 'slash';
+  const step = GEESE.speed * Math.min(1, blade.phaseTime / GLIDE.takeoff) * TICK;
+  const go = Math.min(step, floats ? (span - blade.flown) * GLIDE.brake + 0.004 : Infinity, span - blade.flown);
+  blade.flown += go;
+  const left = span - blade.flown;
+  const out = smoothstep(blade.flown / GLIDE.level);
+  const x = blade.fromX + headX * blade.flown + headZ * aside * out;
+  const z = blade.fromZ + headZ * blade.flown - headX * aside * out;
+  const cruise = lerp(blade.fromY, GLIDE.height[archetype], out);
+  if (floats) {
+    moveTo(blade, x, cruise, z);
+    const across = Math.cos(GLIDE.swept) * blade.side;
+    const back = Math.sin(GLIDE.swept);
+    pointAt(blade, headZ * across - headX * back, 0.06, -headX * across - headZ * back, 0.35);
+    spinAt(blade, SWING.spin * Math.min(1, left));
+    blade.landed = left < 0.02;
+    return false;
+  }
+  const pitch = archetype === 'pierce' ? PIERCE.pitch : LOB.pitch;
+  const shown = bladeLength(blade) - BURIED;
+  const ground = Math.sin(pitch) * shown;
+  const dip = smoothstep(left / GLIDE.dip);
+  moveTo(blade, x, approach(blade.y, lerp(ground, cruise, dip), PIERCE.fall), z);
+  if (archetype === 'pierce') pointDown(blade, pitch * (1 - dip), 0.6);
+  else pointDown(blade, (pitch + TAU * Math.floor(span / GLIDE.turnOver)) * (blade.flown / span), 1);
+  spinAt(blade, archetype === 'pierce' ? PIERCE.spin : 0);
+  blade.landed = left <= 0 && blade.y <= ground;
+  if (blade.landed) {
+    blade.aimX = blade.x + headX * Math.cos(pitch) * shown;
+    blade.aimZ = blade.z + headZ * Math.cos(pitch) * shown;
+  }
+  return blade.landed;
+}
+
 function pointDown(blade: Blade, pitch: number, part: number): void {
   const flat = Math.cos(pitch);
   pointAt(blade, blade.headX * flat, -Math.sin(pitch), blade.headZ * flat, part);
@@ -212,14 +261,14 @@ export function comeToRest(blade: Blade): void {
 
 const home: SlotPose = { x: 0, y: 0, z: 0, dx: 0, dy: 1, dz: 0 };
 
-/** Pulls free, swings wide and slots back into the fan. Returns true on arrival. */
+/** Pulls free, swings wide and slots back into its place. Returns true on arrival. */
 export function flyHome(w: World, blade: Blade): boolean {
   const since = blade.phaseTime - blade.delay;
   if (since <= 0) {
     moveTo(blade, blade.x, blade.y, blade.z);
     return false;
   }
-  slotPose(w, blade.slot, home);
+  homeOf(w, blade, home);
   const t = Math.min(1, since / blade.duration);
   const u = t * t * (1.9 - 0.9 * t);
   const { headX, headZ } = blade;

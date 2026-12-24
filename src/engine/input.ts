@@ -1,7 +1,7 @@
 /** Keyboard, mouse and on-screen controls, merged into one PlayerInput per tick. */
 import type { PlayerInput } from '../game/types';
 
-type Edge = 'dash' | 'volley' | 'wheel' | 'cycleTarget' | 'toggleAuto';
+type Edge = 'dash' | 'volley' | 'wheel' | 'formation' | 'cycleTarget' | 'toggleAuto';
 
 const MOVE_KEYS: Record<string, readonly [number, number]> = {
   KeyW: [0, -1],
@@ -22,6 +22,8 @@ const EDGE_KEYS: Record<string, Edge> = {
   KeyK: 'volley',
   KeyR: 'wheel',
   KeyL: 'wheel',
+  KeyC: 'formation',
+  KeyI: 'formation',
   KeyQ: 'cycleTarget',
   KeyF: 'toggleAuto',
 };
@@ -146,6 +148,7 @@ export class InputController {
       dash: this.edges.has('dash'),
       volley: this.edges.has('volley'),
       wheel: this.edges.has('wheel'),
+      formation: this.edges.has('formation'),
       cycleTarget: this.edges.has('cycleTarget'),
       toggleAuto: this.edges.has('toggleAuto'),
     };

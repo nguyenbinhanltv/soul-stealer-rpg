@@ -3,6 +3,7 @@ import type { RenderContext, SceneSystem } from '../contracts';
 import { createArts } from './arts';
 import { createBars } from './bars';
 import { createBeacon } from './beacon';
+import { createBell } from './bell';
 import { createBolts } from './bolts';
 import { createCrescents } from './crescents';
 import { createFlourishes } from './flourishes';
@@ -36,6 +37,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createSlashes(kit),
     createTrails(kit),
     createFormation(kit),
+    createBell(kit),
     createMultitude(kit),
     createCrescents(kit),
     createWheel(kit),

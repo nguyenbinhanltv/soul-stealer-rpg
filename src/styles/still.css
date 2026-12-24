@@ -10,6 +10,7 @@
     animation: none;
   }
   .glyph,
+  .slot__blade,
   .button::after,
   .choice__option::after,
   .tool::after,

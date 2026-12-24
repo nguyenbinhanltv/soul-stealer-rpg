@@ -1,15 +1,17 @@
-/** The flying blades: lift out of the fan or break from the wheel, strike, wait, and cleave their way home. */
+/** The flying blades: leave their formation or break from the wheel, strike, wait, and cleave their way home. */
 import { finishMerge } from './arsenal';
 import { pointAt, setBladePhase, settleRoll, springTo } from './blade';
-import { damageOf, strikeEnemy } from './combat';
-import { ARENA, BLADES, TICK, TIER_DAMAGE, TIER_SCALE, VOLLEY } from './config';
+import { damageOf, strikeAround, strikeEnemy } from './combat';
+import { ARENA, BELL, BLADES, GEESE, PEACOCK, TICK, TIER_DAMAGE, TIER_SCALE, VOLLEY } from './config';
 import { isAlive, isHittable } from './enemies/common';
 import { followFan, updateFan } from './fan';
-import { comeToRest, fly, flyHome, linger, startFlight, startReturn } from './flight';
+import { comeToRest, fly, flyHome, glide, linger, startFlight, startGlide, startReturn } from './flight';
 import { sendShockwave } from './hazards';
-import { nearestEnemy } from './lock';
+import { assignPrey, nearestEnemy } from './lock';
 import { clamp, countDown, length, share, TAU } from './math';
+import { flockPose, placeIn, ringAngle, wingOf, type Bearer, type SlotPose } from './places';
 import { powerOf } from './progression';
+import type { BladeArchetype, FormationId } from './types';
 import { setAction } from './vitals';
 import { driveWheel, formWheel, mayRelease, pickPrey, ride, spinWheel } from './wheel';
 import { emit, findEnemy, type Blade, type Enemy, type World } from './world';
@@ -30,6 +32,10 @@ const SETTLE_TIME = 0.45;
 const RING_SPEED = 13;
 
 const AIM = { height: 2.05, spacing: 0.36, forward: 0.15, frequency: 21, damping: 0.85, turn: share(17) };
+/** The bell opens upwards before its blades burst from it; the geese draw back like a bow. */
+const DRAWN = { raise: 0.75, back: 0.5 };
+/** Ringing throws the blades of the bell outwards at this speed. */
+const SWELL = 13;
 const PUSH = { slash: 3.5, pierce: 3, crush: 6 } as const;
 /** Metres between the lines or landing spots of blades of the same kind. */
 const SPACING = { slash: 0, pierce: 0.5, crush: 0.9 } as const;
@@ -40,6 +46,7 @@ const poiseOf = (blade: Blade) => (blade.archetype === 'crush' ? POISE.base + PO
 
 export function updateBlades(w: World): void {
   updateFan(w);
+  ringOut(w);
   advanceVolley(w);
   spinWheel(w);
   for (const blade of w.state.blades) {
@@ -107,26 +114,43 @@ function advanceVolley(w: World): void {
   }
 }
 
+/** Seconds from one blade leaving to the next. */
+const GAP = { peacock: VOLLEY.stagger, bell: BELL.gap, geese: 0 } as const;
+
 function launch(w: World): void {
-  const { player, volley, blades } = w.state;
+  const { player, blades, formation } = w.state;
+  const { id } = formation;
   finishMerge(w);
   player.volleyBuffer = 0;
   const target = findEnemy(w, w.state.lockId) ?? nearestEnemy(w, player.x, player.z, VOLLEY.lockRange);
   const side = w.rng.sign();
+  if (id === 'bell') {
+    assignPrey(w, blades, player.x, player.z, (blade) => ringAngle(formation.turn, blade.slot, blades.length));
+    spreadHunters(w, blades, side);
+  }
   for (const blade of blades) {
     setBladePhase(blade, 'aim');
-    blade.delay = VOLLEY.aimTime + VOLLEY.stagger * blade.slot;
+    blade.delay = VOLLEY.aimTime + GAP[id] * blade.slot;
+    if (id === 'bell') continue;
     blade.struck.length = 0;
     blade.targetId = target ? target.id : 0;
     if (target) aimAt(blade, target.x, target.z);
     else aimAhead(w, blade);
-    spreadOut(blades, blade, side);
+    if (id === 'peacock') spreadOut(blades, blade, side);
+    else blade.side = wingOf(blade.slot, blades.length) < 0 ? -1 : 1;
   }
-  volley.phase = 'flying';
-  w.volley.age = 0;
-  w.volley.recallWanted = false;
+  beginVolley(w, id);
   setAction(player, 'cast', CAST_TIME);
   emit(w, { type: 'volleyLaunch', count: blades.length, targetId: target ? target.id : 0 });
+}
+
+/** `formation` decides how they fly and what they do on the way out. */
+function beginVolley(w: World, formation: FormationId): void {
+  w.state.volley.phase = 'flying';
+  w.volley.formation = formation;
+  w.volley.tally.clear();
+  w.volley.age = 0;
+  w.volley.recallWanted = false;
 }
 
 /** Fervor burns, and the fan opens into the wheel. */
@@ -141,20 +165,17 @@ function raiseWheel(w: World): void {
 
 /** The wheel breaks up, and what was one blow becomes a hunt. */
 function unleash(w: World): void {
-  const { player, volley, blades } = w.state;
+  const { player, blades } = w.state;
   const side = w.rng.sign();
   player.volleyBuffer = 0;
   player.wheelBuffer = 0;
-  volley.phase = 'flying';
-  w.volley.age = 0;
-  w.volley.recallWanted = false;
+  beginVolley(w, 'bell');
   pickPrey(w);
-  for (const blade of blades) {
-    if (blade.phase !== 'wheel') continue;
-    spreadOut(blades, blade, side);
-    // Alone at its prey it needs no room beside it.
-    if (!blades.some((other) => other !== blade && other.phase === 'wheel' && other.targetId === blade.targetId)) blade.aside = 0;
-  }
+  spreadHunters(
+    w,
+    blades.filter((blade) => blade.phase === 'wheel'),
+    side,
+  );
   if (player.action === 'idle' || player.action === 'run') setAction(player, 'cast', CAST_TIME);
 }
 
@@ -170,6 +191,14 @@ function spreadOut(blades: readonly Blade[], blade: Blade, firstSide: 1 | -1): v
   blade.side = place % 2 === 0 ? firstSide : firstSide === 1 ? -1 : 1;
   blade.lane = Math.floor(place / 2);
   blade.aside = SPACING[blade.archetype] * ((count - 1) / 2 - place);
+}
+
+/** Blades that hunt for themselves. Alone at its prey, one needs no room beside it. */
+function spreadHunters(w: World, hunters: readonly Blade[], side: 1 | -1): void {
+  for (const blade of hunters) {
+    spreadOut(w.state.blades, blade, side);
+    if (!hunters.some((other) => other !== blade && other.targetId === blade.targetId)) blade.aside = 0;
+  }
 }
 
 /** Blades swing home on the side their target is on, so that they cut it again; the others take turns. */
@@ -205,7 +234,7 @@ function recall(w: World): void {
 }
 
 function finishRecall(w: World): void {
-  const { volley, player, enemies } = w.state;
+  const { volley, player } = w.state;
   const { returning, power } = w.volley;
   volley.phase = 'cooldown';
   volley.cooldownLeft = volley.cooldown;
@@ -213,12 +242,35 @@ function finishRecall(w: World): void {
   emit(w, { type: 'recallCleave', x: player.x, z: player.z, radius: VOLLEY.cleaveRadius });
   // Grows with the blades that took part, but slower than they do.
   const damage = VOLLEY.cleaveDamage * Math.sqrt(power / returning) * powerOf(w);
-  for (const enemy of enemies) {
-    const dirX = enemy.x - player.x;
-    const dirZ = enemy.z - player.z;
-    if (length(dirX, dirZ) - enemy.radius > VOLLEY.cleaveRadius) continue;
-    strikeEnemy(w, enemy, { damage, dirX, dirZ, push: 6, stagger: 0.25, poise: 0, crit: false, source: 'cleave' });
+  strikeAround(w, player.x, player.z, VOLLEY.cleaveRadius, { damage, push: 6, stagger: 0.25, poise: 0, crit: false, source: 'cleave' });
+}
+
+/** Kim Chung has taken a blow: the blade closest to it answers, the whole ring swells, and whoever stands near is thrown back. */
+function ringOut(w: World): void {
+  const { bell } = w;
+  if (!bell) return;
+  w.bell = null;
+  const { player, blades } = w.state;
+  const { dirX, dirZ } = bell;
+  let bladeId = 0;
+  let closest = -Infinity;
+  for (const blade of blades) {
+    if (blade.phase !== 'orbit') continue;
+    const outX = blade.x - player.x;
+    const outZ = blade.z - player.z;
+    const size = Math.max(length(outX, outZ), 0.1);
+    blade.vx += (outX / size) * SWELL;
+    blade.vz += (outZ / size) * SWELL;
+    // The blow travels towards him, so it comes from the other side.
+    const facing = -(outX * dirX + outZ * dirZ) / size;
+    if (facing <= closest) continue;
+    closest = facing;
+    bladeId = blade.id;
   }
+  const { x, z } = player;
+  const { reach, damage, push, stagger, poise } = BELL;
+  emit(w, { type: 'bellRing', x, z, dirX, dirZ, radius: reach, bladeId });
+  strikeAround(w, x, z, reach, { damage: damage * powerOf(w), push, stagger, poise, crit: false, source: 'bell' });
 }
 
 // --- One blade ------------------------------------------------------------------------
@@ -247,30 +299,49 @@ function targetOf(w: World, blade: Blade): Enemy | null {
   return next;
 }
 
-/** Hovers above the ronin's shoulders and turns towards the target until its turn comes. */
+const bearer: Bearer = { x: 0, z: 0, yaw: 0, fold: 0, turn: 0 };
+const place: SlotPose = { x: 0, y: 0, z: 0, dx: 0, dy: 1, dz: 0 };
+
+/** Where a blade takes aim. (nx, nz) is the direction of its target, and for all but the bell the same for every blade. */
+function aimingPlace(w: World, { slot }: Blade, nx: number, nz: number): SlotPose {
+  const { player, blades, formation, time } = w.state;
+  const { x, z } = player;
+  const { length: count } = blades;
+  switch (w.volley.formation) {
+    case 'peacock': {
+      // Above the ronin's shoulders. The first blade hangs on the left, like its slot in the fan.
+      const aside = wingOf(slot, count) * AIM.spacing;
+      place.x = x + nz * aside + nx * AIM.forward;
+      place.y = AIM.height + 0.2 - 0.12 * aside * aside;
+      place.z = z - nx * aside + nz * AIM.forward;
+      return place;
+    }
+    case 'bell':
+      bearer.x = x;
+      bearer.z = z;
+      bearer.turn = formation.turn;
+      return placeIn('bell', bearer, slot, count, time, place, DRAWN.raise);
+    case 'geese':
+      return flockPose(x, z, nx, nz, slot, count, DRAWN.back, place);
+  }
+}
+
+/** Turns towards the target until its turn comes. */
 function takeAim(w: World, blade: Blade): void {
-  const { player, blades } = w.state;
+  const { player } = w.state;
+  const { formation } = w.volley;
   const target = targetOf(w, blade);
   if (target) aimAt(blade, target.x, target.z);
-  const toX = blade.aimX - player.x;
-  const toZ = blade.aimZ - player.z;
+  const from = formation === 'bell' ? blade : player;
+  const toX = blade.aimX - from.x;
+  const toZ = blade.aimZ - from.z;
   const distance = Math.max(0.5, length(toX, toZ));
   const nx = toX / distance;
   const nz = toZ / distance;
-  // The first blade hangs on the left, like its slot in the fan.
-  const aside = ((blades.length - 1) / 2 - blade.slot) * AIM.spacing;
-  springTo(
-    blade,
-    player.x + nz * aside + nx * AIM.forward,
-    AIM.height + 0.2 - 0.12 * aside * aside,
-    player.z - nx * aside + nz * AIM.forward,
-    AIM.frequency,
-    AIM.damping,
-    player.vx,
-    player.vz,
-  );
-  // A crush blade rears up for its lob.
-  const lift = blade.archetype === 'crush' ? 1.3 : clamp((1.1 - blade.y) / distance, -0.5, 0);
+  const { x, y, z } = aimingPlace(w, blade, nx, nz);
+  springTo(blade, x, y, z, AIM.frequency, AIM.damping, player.vx, player.vz);
+  // Alone, a crush blade rears up for its lob.
+  const lift = formation === 'geese' ? 0 : blade.archetype === 'crush' ? 1.3 : clamp((1.1 - blade.y) / distance, -0.5, 0);
   pointAt(blade, nx, lift, nz, AIM.turn);
   settleRoll(blade);
   if (blade.phaseTime >= blade.delay) letFly(w, blade, nx, nz);
@@ -288,10 +359,32 @@ function goRound(w: World, blade: Blade): void {
   letFly(w, blade, toX / distance, toZ / distance);
 }
 
+/** Metres between two geese on their way in the direction (nx, nz): wide enough for everyone in front of them, and no wider. */
+function closeRanks(w: World, nx: number, nz: number): number {
+  const { player, blades, enemies } = w.state;
+  const lanes = Math.max(1, (blades.length - 1) / 2);
+  const widest = lanes * GEESE.lane + BLADES.slash.reach;
+  let needed = 0;
+  for (const enemy of enemies) {
+    const dx = enemy.x - player.x;
+    const dz = enemy.z - player.z;
+    const ahead = dx * nx + dz * nz;
+    const aside = Math.abs(dx * nz - dz * nx);
+    if (isHittable(enemy) && ahead > 0 && ahead < GEESE.range && aside < widest) needed = Math.max(needed, aside);
+  }
+  return clamp(needed / lanes, GEESE.close, GEESE.lane);
+}
+
 /** Sets off towards its aim, which lies in the direction (nx, nz). */
 function letFly(w: World, blade: Blade, nx: number, nz: number): void {
-  aimAt(blade, blade.aimX + nz * blade.aside, blade.aimZ - nx * blade.aside);
-  startFlight(blade);
+  if (w.volley.formation === 'geese') {
+    const { player, blades } = w.state;
+    const lane = wingOf(blade.slot, blades.length) * closeRanks(w, nx, nz);
+    startGlide(blade, nx, nz, lane - (blade.x - player.x) * nz + (blade.z - player.z) * nx);
+  } else {
+    aimAt(blade, blade.aimX + nz * blade.aside, blade.aimZ - nx * blade.aside);
+    startFlight(blade);
+  }
   setBladePhase(blade, 'flight');
   emit(w, { type: 'bladeLaunch', bladeId: blade.id, archetype: blade.archetype });
 }
@@ -310,9 +403,12 @@ function track(w: World, blade: Blade): void {
 }
 
 function travel(w: World, blade: Blade): void {
-  if (blade.beyond < 0) track(w, blade);
-  const strikes = fly(blade);
-  if (blade.archetype !== 'crush') cutAlong(w, blade, 1, blade.archetype);
+  const abreast = w.volley.formation === 'geese';
+  if (!abreast && blade.beyond < 0) track(w, blade);
+  const strikes = abreast ? glide(blade) : fly(blade);
+  // A heavy blade goes over their heads, unless it mows its lane with the others.
+  if (abreast) cutAlong(w, blade, blade.archetype === 'crush' ? GEESE.heavy : GEESE.edge, blade.archetype, GEESE.push);
+  else if (blade.archetype !== 'crush') cutAlong(w, blade, 1, blade.archetype);
   if (strikes) impact(w, blade);
   if (!blade.landed) return;
   comeToRest(blade);
@@ -337,8 +433,17 @@ function distanceToPath(blade: Blade, x: number, z: number): number {
   return length(x - blade.px - sx * t, z - blade.pz - sz * t);
 }
 
+/** Khổng Tước: on the way out every blade does more to an enemy than the one that struck it before. */
+function gathered(w: World, enemy: Enemy): number {
+  const { formation, tally } = w.volley;
+  if (formation !== 'peacock') return 1;
+  const before = tally.get(enemy.id) ?? 0;
+  tally.set(enemy.id, before + 1);
+  return 1 + PEACOCK.gather * before;
+}
+
 /** Cuts everything close to the path, each enemy once per leg. */
-function cutAlong(w: World, blade: Blade, multiplier: number, source: 'slash' | 'pierce' | 'recall'): void {
+function cutAlong(w: World, blade: Blade, multiplier: number, source: BladeArchetype | 'recall', shove = 1): void {
   const { reach, stagger } = BLADES[blade.archetype];
   const width = reach * TIER_SCALE[blade.tier];
   for (const enemy of w.state.enemies) {
@@ -346,10 +451,10 @@ function cutAlong(w: World, blade: Blade, multiplier: number, source: 'slash' | 
     if (distanceToPath(blade, enemy.x, enemy.z) > width + enemy.radius) continue;
     blade.struck.push(enemy.id);
     strikeEnemy(w, enemy, {
-      damage: damageOf(w, blade) * multiplier,
+      damage: damageOf(w, blade) * multiplier * (source === 'recall' ? 1 : gathered(w, enemy)),
       dirX: blade.vx,
       dirZ: blade.vz,
-      push: PUSH[blade.archetype] * 0.8,
+      push: PUSH[blade.archetype] * 0.8 * shove,
       stagger: Math.min(stagger, 0.3),
       poise: poiseOf(blade) * POISE.recall,
       crit: false,
@@ -369,9 +474,9 @@ function impact(w: World, blade: Blade): void {
   for (const enemy of w.state.enemies) {
     const dirX = enemy.x - x;
     const dirZ = enemy.z - z;
-    if (length(dirX, dirZ) - enemy.radius > radius) continue;
+    if (!isHittable(enemy) || length(dirX, dirZ) - enemy.radius > radius) continue;
     strikeEnemy(w, enemy, {
-      damage: damageOf(w, blade),
+      damage: damageOf(w, blade) * gathered(w, enemy),
       dirX: dirX || blade.headX,
       dirZ: dirZ || blade.headZ,
       push: PUSH.crush,

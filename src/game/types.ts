@@ -15,6 +15,15 @@ export type BladeArchetype = 'slash' | 'pierce' | 'crush';
 export type BladeTier = 1 | 2 | 3 | 4 | 5;
 export type EnemyKind = 'husk' | 'wisp' | 'kasa' | 'brute' | 'warden' | 'rival';
 
+/**
+ * How the blades stand around the ronin, how a volley leaves him, and what they do for him meanwhile.
+ *
+ * peacock  a fan behind his back; all of them strike one enemy, each harder than the one before
+ * bell     a ring around him that takes a blow in his stead; each finds prey of its own
+ * geese    two wings that make him quicker; they sweep the pond side by side
+ */
+export type FormationId = 'peacock' | 'bell' | 'geese';
+
 /** One tick of player intent. Move axes are world-space and at most length 1. */
 export interface PlayerInput {
   moveX: number;
@@ -27,6 +36,8 @@ export interface PlayerInput {
   volley: boolean;
   /** True only on the tick the key went down. Forms the blade wheel, or lets it go. */
   wheel: boolean;
+  /** True only on the tick the key went down. Takes up the next formation. */
+  formation: boolean;
   /** True only on the tick the key went down. */
   cycleTarget: boolean;
   /** True only on the tick the key went down. */
@@ -77,9 +88,9 @@ export interface PlayerState {
 }
 
 /**
- * orbit   floating in the fan behind the ronin's back
+ * orbit   floating in its place in the formation around the ronin
  * wheel   going round the ronin as part of the blade wheel
- * aim     lifted out of the fan, turning towards the target
+ * aim     lifted out of its place, turning towards the target
  * flight  travelling to the target
  * hold    planted in the ground or hovering where it struck, waiting for recall
  * recall  cleaving its way back to the ronin
@@ -368,6 +379,19 @@ export interface VolleyState {
   cooldown: number;
 }
 
+export interface FormationState {
+  id: FormationId;
+  /** Seconds since it was taken up. */
+  time: number;
+  /** Radians the bell has turned. */
+  turn: number;
+  pturn: number;
+  /** Seconds until the bell can take a blow; 0 while it can. It does not get below the time it needs to close before the blades are back in the ring. */
+  restLeft: number;
+  /** It has taken a blow, and has not stood again since. */
+  spent: boolean;
+}
+
 /** The blade wheel. It turns while the volley is in its phase `wheel`, and for a moment longer as the blades leave it. */
 export interface WheelState {
   /** Fervor is high enough to form it. */
@@ -457,6 +481,7 @@ export interface SimState {
   cores: CoreState[];
   soul: SoulState;
   volley: VolleyState;
+  formation: FormationState;
   wheel: WheelState;
   still: StillState;
   /** Enemy the blades are locked on, or 0. */
@@ -473,7 +498,7 @@ export interface SimState {
   stats: RunStats;
 }
 
-export type DamageSource = 'katana' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky';
+export type DamageSource = 'katana' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky';
 
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
@@ -502,6 +527,12 @@ export type GameEvent =
   | { type: 'recallStart'; count: number }
   | { type: 'bladeReturn'; bladeId: number }
   | { type: 'recallCleave'; x: number; z: number; radius: number }
+  /** The blades take up another formation. */
+  | { type: 'formation'; formation: FormationId }
+  /** The bell takes a blow that comes along this unit vector: the blade on that side rings, and everyone near reels back. */
+  | { type: 'bellRing'; x: number; z: number; dirX: number; dirZ: number; radius: number; bladeId: number }
+  /** It can take another. */
+  | { type: 'bellReady' }
   | { type: 'wheelReady' }
   | { type: 'wheelForm'; x: number; z: number; count: number }
   /** Twice in every turn. */

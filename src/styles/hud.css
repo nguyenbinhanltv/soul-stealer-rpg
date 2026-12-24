@@ -443,6 +443,8 @@
 /* --- Bottom centre: the fan, between dash and volley ----------------------------------- */
 
 .arsenal {
+  /* Room for the name of the formation under the fan. */
+  --caption: 21px;
   display: flex;
   position: relative;
   grid-area: arsenal;
@@ -471,7 +473,7 @@
 .ability {
   width: 92px;
   /* Lines up with the ends of the rail, so the three read as one stroke. */
-  padding-bottom: 16px;
+  padding-bottom: calc(16px + var(--caption));
 }
 .ability__name {
   display: flex;
@@ -489,6 +491,7 @@
 /*
  * The fan turns about a point far below it, so the slots spread like the blades
  * behind the ronin's back. Lengths are multiples of --k, the size of the fan.
+ * In another formation the slots stay, and only the blades in them turn.
  */
 .fan {
   --k: 1px;
@@ -496,7 +499,7 @@
   width: calc(236 * var(--k));
   height: calc(106 * var(--k));
   /* The rail is shorter than the blades reach, so its neighbours may come closer. */
-  margin: 0 calc(-12 * var(--k));
+  margin: 0 calc(-12 * var(--k)) var(--caption);
   filter: drop-shadow(0 0 3px rgb(var(--ink) / 0.75));
 }
 .fan__rail {
@@ -535,6 +538,16 @@
   height: 100%;
   place-items: center;
   animation: forge 620ms var(--ease-out);
+  transition: rotate 460ms var(--ease-out);
+}
+/* The bell: points down and outwards. */
+.fan[data-formation='bell'] .slot__blade {
+  rotate: calc(180deg - 1.7 * var(--turn));
+}
+/* The geese: two wings, each feather lower and flatter than the one before. */
+.fan[data-formation='geese'] .slot__blade {
+  --side: clamp(-1, (var(--slot) - 2.5) * 9, 1);
+  rotate: calc(var(--side) * 26deg + var(--turn) * 0.9);
 }
 .glyph {
   display: block;
@@ -588,6 +601,32 @@
   border: 1px solid rgb(var(--paper) / 0.72);
   content: '';
   transform: rotate(45deg);
+}
+
+.formation {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-soft);
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.meter--bell {
+  position: absolute;
+  right: 0;
+  bottom: -6px;
+  left: 0;
+  height: 2px;
+}
+.fan__change {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
 }
 
 /* --- Performance panel ------------------------------------------------------------ */

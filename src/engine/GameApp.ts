@@ -2,7 +2,8 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSING_ORDER, BLESSINGS, CRESCENT, OFFER, OMENS, RUSH, SHADE, STILL, TEMPER, TICK, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSING_ORDER, BLESSINGS, CRESCENT, FORMATIONS, OFFER, OMENS, RUSH, SHADE, STILL, TEMPER, TICK, VOLATILE, WHEEL } from '../game/config';
+import { bellRested } from '../game/formation';
 import { lastingPower } from '../game/progression';
 import { omenOf } from '../game/signs';
 import { createSim } from '../game/sim';
@@ -35,7 +36,7 @@ const ELITES: Record<EliteTrait, readonly [string, string]> = {
   volatile: [VOLATILE.name, 'Its core bursts after death, and spares nobody'],
   shade: [SHADE.name, 'It turns to smoke and comes out behind you'],
 };
-const IDLE: PlayerInput = { moveX: 0, moveZ: 0, slash: false, dash: false, volley: false, wheel: false, cycleTarget: false, toggleAuto: false };
+const IDLE: PlayerInput = { moveX: 0, moveZ: 0, slash: false, dash: false, volley: false, wheel: false, formation: false, cycleTarget: false, toggleAuto: false };
 
 export class GameApp implements GameCommands {
   readonly sim: Sim = createSim();
@@ -295,6 +296,10 @@ export class GameApp implements GameCommands {
     this.input.press('toggleAuto');
   }
 
+  changeFormation(): void {
+    this.input.press('formation');
+  }
+
   sign(name: string): void {
     void this.ladder.sign(name);
   }
@@ -414,6 +419,21 @@ export class GameApp implements GameCommands {
       case 'recallCleave':
         rig.shake(0.3);
         this.freeze(0.06);
+        break;
+      case 'bladeReturn':
+        this.explain('formation', 'Kiếm Trận', 'Your blades know three formations');
+        break;
+      case 'formation': {
+        const { name, rule } = FORMATIONS[event.formation];
+        // Whoever has found them needs no telling.
+        this.told.add('Kiếm Trận');
+        this.announce('formation', name, rule);
+        break;
+      }
+      case 'bellRing':
+        rig.shake(0.32);
+        rig.kick(event.dirX, event.dirZ, 0.18);
+        this.freeze(0.07);
         break;
       case 'wheelReady':
         this.explain('wheel', WHEEL.name, 'Fervor can turn the blades into a wheel');
@@ -594,7 +614,7 @@ export class GameApp implements GameCommands {
     this.hudTimer -= dt;
     if (this.hudTimer > 0) return;
     this.hudTimer = HUD_INTERVAL;
-    const { player, soul, volley, wheel, wave, offer, blessings, rank, boss, blades, enemies, stats, biome, omen } = this.sim.state;
+    const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, biome, omen } = this.sim.state;
     const drawing = boss && enemies.some(({ id, attack, anim }) => id === boss.enemyId && attack === 'art' && anim !== 'recover');
     const current = this.hud.get();
     const sameBlades =
@@ -618,6 +638,8 @@ export class GameApp implements GameCommands {
       dash: player.dashCooldown > 0 ? 1 - player.dashCooldownLeft / player.dashCooldown : 1,
       volley: volley.phase,
       volleyReady: volley.phase === 'cooldown' && volley.cooldown > 0 ? 1 - volley.cooldownLeft / volley.cooldown : 1,
+      formation: formation.id,
+      bell: bellRested(formation),
       blades: sameBlades ? current.blades : blades.map(({ id, archetype, tier, phase }) => ({ id, archetype, tier, phase })),
       wave: wave.number,
       wavePhase: wave.phase,

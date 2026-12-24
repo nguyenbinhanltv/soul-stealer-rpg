@@ -23,7 +23,7 @@ import { setAction } from './vitals';
 import { beginVigil, keepVigil, updateBlades } from './volley';
 import { changeSeason, startWave, updateWaves } from './waves';
 import { weighFervor } from './wheel';
-import { createBlessings, createPlayer, createStill, createWorld, emit, findEnemy, type World } from './world';
+import { createBlessings, createFormation, createPlayer, createStill, createWorld, emit, findEnemy, type World } from './world';
 
 type BladeSet = readonly (readonly [BladeArchetype, BladeTier])[];
 
@@ -72,6 +72,7 @@ function beginTick(w: World, foesMove: boolean): void {
   state.wheel.px = state.wheel.x;
   state.wheel.pz = state.wheel.z;
   state.wheel.pangle = state.wheel.angle;
+  state.formation.pturn = state.formation.turn;
   if (foesMove) beginStep(w);
 }
 
@@ -159,6 +160,7 @@ function clearField(w: World): void {
   state.volley.phase = 'ready';
   state.volley.cooldownLeft = 0;
   state.wheel.presence = 0;
+  w.bell = null;
   Object.assign(state.still, createStill());
   w.volley.manualLock = false;
   w.arsenal.mergeLeft = 0;
@@ -198,6 +200,7 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   Object.assign(state.soul, { gauge: 0, need: SOUL.baseNeed, fervor: 0, edge: 0, devoured: 0 });
   state.wheel.ready = false;
   state.volley.cooldown = VOLLEY.cooldown;
+  Object.assign(state.formation, createFormation());
   Object.assign(state.blessings, createBlessings());
   Object.assign(state.rank, { index: 0, points: 0, floor: 0, next: rankFrom(1), tempered: 0 });
   Object.assign(state.stats, { time: 0, kills: 0, bossKills: 0, merges: 0, damageDealt: 0, damageTaken: 0 });

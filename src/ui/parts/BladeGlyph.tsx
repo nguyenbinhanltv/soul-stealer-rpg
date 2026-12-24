@@ -1,7 +1,7 @@
 /** Ink silhouettes of the three blade archetypes, tip up, after the first forms in blades.glb. */
 import type { BladeArchetype } from '../../game/types';
 
-/** Closed outlines, so a blade can be solid in the fan and hollow while it is away. */
+/** Closed outlines, so a blade can be solid at his side and hollow while it is away. */
 const OUTLINES: Record<BladeArchetype, string> = {
   // Moon sabre: a crescent, the pale rim of the dark moon behind it, and a ring pommel.
   slash:

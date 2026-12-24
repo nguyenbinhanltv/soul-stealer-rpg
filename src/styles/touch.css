@@ -136,3 +136,10 @@
 .ui[data-touch='true'] .choice--words .choice__option::after {
   bottom: 4px;
 }
+
+/* A phone on its side has room for four lines. The pause menu lists them all. */
+@media (max-height: 439px) {
+  .ui[data-touch='true'] .controls--compact .controls__row:nth-child(n + 5) {
+    display: none;
+  }
+}

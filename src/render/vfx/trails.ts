@@ -1,4 +1,4 @@
-/** Ribbons behind the katana and behind every blade in flight. */
+/** Ribbons behind the katana, behind every blade in flight, and behind those that take up a new formation. */
 import { Color, Vector3 } from 'three';
 import { CRESCENT, TIER_SCALE } from '../../game/config';
 import type { BladeArchetype } from '../../game/types';
@@ -20,6 +20,8 @@ const HAND: Record<BladeArchetype, { style: RibbonStyle; life: number; width?: n
 /** On the wheel they all cut alike, one behind the other, so each leaves a long sheet along its edge. */
 const WHEELING = { style: RIBBON.steel, life: 0.3, strength: 0.75 };
 const RECALL_STRENGTH = 1.4;
+/** A thread behind each blade on its way to a new place, which it reaches within `lasts` seconds. */
+const REGROUP = { style: RIBBON.whirl, life: 0.26, strength: 0.8, width: 0.16, lasts: 0.6 };
 const KATANA_LIFE = 0.1;
 /** Share of a slash's duration by which the katana's ribbon starts before the blade enters the arc. */
 const DRAW_IN = 0.08;
@@ -54,7 +56,8 @@ export function createTrails(kit: Kit): SceneSystem {
     update(_frame, sim) {
       const { now } = clock;
       const eye = camera.position;
-      const { player } = sim;
+      const { formation, player } = sim;
+      const regrouping = formation.time < REGROUP.lasts;
       if (player.action === 'slash' && player.actionTime > player.actionDuration * (SWINGS[player.combo].start - DRAW_IN)) {
         if (now - lastSwing > 0.05) katana.clear();
         katana.record(now, anchors.bladeBase, anchors.bladeTip);
@@ -96,6 +99,14 @@ export function createTrails(kit: Kit): SceneSystem {
           look.tint.copy(TIER_COLORS[pose.tier]);
           look.strength = (0.5 + TIER_GLOW[pose.tier] * 0.2) * WHEELING.strength;
           trail.record(now, pose.base, pose.tip);
+        } else if (regrouping && !hostile && pose.present && pose.phase === 'orbit') {
+          look.style = REGROUP.style;
+          look.life = REGROUP.life;
+          look.opens = 0;
+          look.facing = REGROUP.width * TIER_SCALE[pose.tier];
+          look.tint.copy(TIER_COLORS[pose.tier]);
+          look.strength = (0.5 + TIER_GLOW[pose.tier] * 0.2) * REGROUP.strength * (1 - smooth(REGROUP.lasts * 0.6, REGROUP.lasts, formation.time));
+          trail.record(now, pose.middle, pose.middle);
         } else if (moving) {
           const hand = HAND[pose.archetype];
           look.style = hand.style;

@@ -60,6 +60,14 @@ The simulation knows a blade as a point with an attitude, a family, a tier and a
 
 Tâm Ma carries the same weapons. Only the tint differs.
 
+## Formations
+
+`places.ts` says where blade `slot` of `count` belongs in each formation, as a pure function of the ronin's position, his heading and the time. `homeOf` in `fan.ts` asks it for blades at rest and on their way home, and glides from the old place to the new one after a change. The rival's fan uses the same functions and always stays in the fan.
+
+A volley keeps the formation it was thrown from (`World.volley.formation`), so changing while the blades are out alters nothing for them. A released wheel counts as the bell. What a formation does for the ronin meanwhile is in `formation.ts`: `swiftness` for the geese, `takeBlow` for the bell, which `strikePlayer` asks before any damage is done. The bell only notes the blow; it answers in `ringOut`, when the blades have their turn, so that enemies are never struck in the middle of their own.
+
+`formation.restLeft` is the only clock of the bell. It runs down from `BELL.rest` after a blow and does not get below `BELL.close` until the ring is together, and the picture and the HUD read it through `bellClosed` and `bellRested`.
+
 ## Leaderboard
 
 1. `POST /api/runs` when a run begins returns a ticket. `POST /api/scores` hands it in with the result when the ronin falls.

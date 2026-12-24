@@ -5,6 +5,7 @@ import { GIFTS, PLAYER, SLASH, TICK } from './config';
 import { loose } from './crescent';
 import { isHeavy } from './enemies';
 import { isAlive, isAloft, isHittable } from './enemies/common';
+import { changeFormation, swiftness } from './formation';
 import { approach, clamp, countDown, EPSILON, length, lerp, share, smoothstep, turnBetween, turnTowards } from './math';
 import { refreshMultipliers } from './progression';
 import { isStill } from './still';
@@ -33,6 +34,7 @@ export function updatePlayer(w: World, input: PlayerInput): void {
   const { player } = w.state;
   coolDown(player);
   if (input.toggleAuto) toggleAuto(w);
+  if (input.formation) changeFormation(w);
   if (input.dash) player.dashBuffer = BUFFER;
   if (input.volley) player.volleyBuffer = BUFFER;
   if (input.wheel) player.wheelBuffer = BUFFER;
@@ -251,7 +253,7 @@ function steer(w: World, player: Player, input: PlayerInput): void {
   let goalX = 0;
   let goalZ = 0;
   if (wantsToMove(input)) {
-    const speed = PLAYER.speed * PACE[player.action];
+    const speed = PLAYER.speed * PACE[player.action] * swiftness(w);
     goalX = input.moveX * speed;
     goalZ = input.moveZ * speed;
   } else if (player.action === 'slash' && !player.slashLanded) {

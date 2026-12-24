@@ -69,6 +69,15 @@ export function strikeEnemy(w: World, enemy: Enemy, blow: Blow): boolean {
   return true;
 }
 
+/** Lands the same blow on everyone within reach of a point, away from it. */
+export function strikeAround(w: World, x: number, z: number, radius: number, blow: Omit<Blow, 'dirX' | 'dirZ'>): void {
+  for (const enemy of w.state.enemies) {
+    const dirX = enemy.x - x;
+    const dirZ = enemy.z - z;
+    if (length(dirX, dirZ) - enemy.radius <= radius) strikeEnemy(w, enemy, { ...blow, dirX, dirZ });
+  }
+}
+
 function unbalance(w: World, enemy: Enemy, blow: Blow, damage: number): void {
   if (isBoss(enemy)) {
     shakePoise(w, enemy, blow.poise);

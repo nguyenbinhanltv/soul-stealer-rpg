@@ -41,7 +41,7 @@ export function Hud({ game, active, touch }: HudProps) {
       </div>
       <div className="hud__bottom">
         <Vitals />
-        <Arsenal touch={touch} />
+        <Arsenal game={game} touch={touch} />
       </div>
       <Announcer banner={spoken} />
     </div>

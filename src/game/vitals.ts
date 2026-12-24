@@ -1,5 +1,6 @@
 /** The ronin's health: being struck, dodging, healing and falling. */
 import { GIFTS, PLAYER } from './config';
+import { takeBlow } from './formation';
 import { length } from './math';
 import { addFervor } from './progression';
 import { honourDodge } from './still';
@@ -37,6 +38,7 @@ export function strikePlayer(w: World, damage: number, dirX: number, dirZ: numbe
   const size = length(dirX, dirZ);
   const nx = size > 0 ? dirX / size : -Math.sin(player.facing);
   const nz = size > 0 ? dirZ / size : -Math.cos(player.facing);
+  if (takeBlow(w, nx, nz)) return;
   const taken = Math.min(player.hp, Math.max(1, Math.round(damage * (1 - GIFTS.bones.armour * blessings.bones))));
   player.hp -= taken;
   stats.damageTaken += taken;

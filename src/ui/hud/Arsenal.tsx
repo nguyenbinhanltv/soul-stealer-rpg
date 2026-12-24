@@ -1,12 +1,18 @@
 /** The blade fan, with dash and volley readiness on either side. */
 import type { CSSProperties } from 'react';
-import { BLADES, MAX_BLADES, WHEEL } from '../../game/config';
+import { BLADES, FORMATIONS, MAX_BLADES, WHEEL } from '../../game/config';
 import type { BladePhase, VolleyState } from '../../game/types';
 import { percent, roman } from '../format';
 import { BladeGlyph } from '../parts/BladeGlyph';
 import { KeyHint } from '../parts/Button';
 import { Meter } from '../parts/Meter';
-import { useHud, type HudBlade } from '../store';
+import { tap } from '../parts/tap';
+import { useHud, type GameCommands, type HudBlade } from '../store';
+
+interface ArsenalProps {
+  game: GameCommands;
+  touch: boolean;
+}
 
 type Place = 'home' | 'away' | 'returning';
 
@@ -15,7 +21,7 @@ function placeOf(phase: BladePhase): Place {
   return phase === 'recall' ? 'returning' : 'away';
 }
 
-const PLACE_TEXT: Record<Place, string> = { home: 'in the fan', away: 'in the field', returning: 'coming back' };
+const PLACE_TEXT: Record<Place, string> = { home: 'at your side', away: 'in the field', returning: 'coming back' };
 
 function Slot({ blade, index }: { blade: HudBlade | undefined; index: number }) {
   const position = { '--slot': index } as CSSProperties;
@@ -57,17 +63,41 @@ function Rail() {
   );
 }
 
-function Fan() {
+/** The bell line fills until the bell can take another blow. */
+function BellLine() {
+  const rested = useHud((s) => s.bell);
+  return <Meter label="Bell" value={rested} text={rested >= 1 ? 'Ready' : percent(rested)} className="meter--bell" />;
+}
+
+/** The name of the formation under the middle of the fan. Fingers tap the fan itself to change it. */
+function Formation({ game, touch }: ArsenalProps) {
+  const id = useHud((s) => s.formation);
+  const { name } = FORMATIONS[id];
+  return (
+    <>
+      <div className="formation">
+        <KeyHint>C</KeyHint>
+        <span lang="vi">{name}</span>
+        {id === 'bell' && <BellLine />}
+      </div>
+      {touch && <button type="button" className="fan__change" aria-label="Change formation" {...tap(() => game.changeFormation())} />}
+    </>
+  );
+}
+
+function Fan({ game, touch }: ArsenalProps) {
   const blades = useHud((s) => s.blades);
   const volley = useHud((s) => s.volley);
+  const formation = useHud((s) => s.formation);
   return (
-    <div className="fan" data-volley={volley}>
+    <div className="fan" data-volley={volley} data-formation={formation}>
       <Rail />
       <ol aria-label="Spirit blades">
         {Array.from({ length: MAX_BLADES }, (_, i) => (
           <Slot key={blades[i]?.id ?? `empty-${i}`} blade={blades[i]} index={i} />
         ))}
       </ol>
+      <Formation game={game} touch={touch} />
     </div>
   );
 }
@@ -122,11 +152,11 @@ function WheelPrompt() {
   );
 }
 
-export function Arsenal({ touch }: { touch: boolean }) {
+export function Arsenal({ game, touch }: ArsenalProps) {
   return (
     <section className="arsenal" aria-label="Blades">
       {!touch && <Dash />}
-      <Fan />
+      <Fan game={game} touch={touch} />
       {!touch && <Volley />}
       {!touch && <WheelPrompt />}
     </section>

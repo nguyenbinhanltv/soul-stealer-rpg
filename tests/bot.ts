@@ -3,10 +3,10 @@
  * threats late, misses some of them, keeps moving, and uses its blades. The
  * tests use it to check the rules on thousands of ticks and to judge balance.
  */
-import { ARENA, CRESCENT, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, OFFER, PLAYER, RIVAL, SLASH, STILL, TICK } from '../src/game/config';
+import { ARENA, BELL, CRESCENT, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, OFFER, PLAYER, RIVAL, SLASH, STILL, TICK } from '../src/game/config';
 import { Rng } from '../src/game/rng';
 import { createSim } from '../src/game/sim';
-import type { BiomeId, EnemyState, GameEvent, PlayerInput, Sim, SimState, TelegraphState } from '../src/game/types';
+import type { BiomeId, EnemyState, FormationId, GameEvent, PlayerInput, Sim, SimState, TelegraphState } from '../src/game/types';
 
 export const IDLE: PlayerInput = {
   moveX: 0,
@@ -15,6 +15,7 @@ export const IDLE: PlayerInput = {
   dash: false,
   volley: false,
   wheel: false,
+  formation: false,
   cycleTarget: false,
   toggleAuto: false,
 };
@@ -40,6 +41,7 @@ const isUp = (enemy: EnemyState) => enemy.anim !== 'death' && enemy.anim !== 'sp
 export class Bot {
   private readonly rng: Rng;
   private readonly skill: Skill;
+  private readonly formation: FormationId;
   private readonly threats = new Map<number, Threat>();
   private readonly input: PlayerInput = { ...IDLE };
   private circling: 1 | -1 = 1;
@@ -49,9 +51,11 @@ export class Bot {
   private taste = -1;
   private readLeft = 0;
 
-  constructor(seed: number, skill: Skill = SENSIBLE) {
+  /** It takes up one formation and stays in it. */
+  constructor(seed: number, skill: Skill = SENSIBLE, formation: FormationId = 'peacock') {
     this.rng = new Rng(seed ^ 0x5bd1e995);
     this.skill = skill;
+    this.formation = formation;
   }
 
   decide(state: SimState): PlayerInput {
@@ -244,8 +248,9 @@ export class Bot {
 
   /** Sends the blades out when there is something to hit, and calls them back once they have struck. */
   private command(state: SimState): void {
-    const { volley, blades, lockId } = state;
+    const { volley, blades, formation, lockId } = state;
     this.volleyWait -= TICK;
+    if (formation.id !== this.formation) this.input.formation = true;
     if (volley.phase === 'ready' && state.wheel.ready && this.worthAWheel(state)) this.input.wheel = true;
     if (volley.phase === 'ready' && lockId !== 0) {
       if (this.volleyWait <= 0) this.input.volley = true;
@@ -274,8 +279,8 @@ function total(items: readonly object[]): number {
 }
 
 function totalOf(state: SimState): number {
-  const { player, soul, volley, wheel, wave, stats, rank, blades, enemies, orbs, projectiles, telegraphs, shockwaves, crescents, cores } = state;
-  const single = total([player, soul, volley, wheel, wave, stats, rank]);
+  const { player, soul, volley, wheel, formation, wave, stats, rank, blades, enemies, orbs, projectiles, telegraphs, shockwaves, crescents, cores } = state;
+  const single = total([player, soul, volley, wheel, formation, wave, stats, rank]);
   return single + total(blades) + total(enemies) + total(orbs) + total(projectiles) + total(telegraphs) + total(shockwaves) + total(crescents) + total(cores) + total(state.rival?.blades ?? []);
 }
 
@@ -291,7 +296,7 @@ const SCAN_EVERY = 6;
  * must be true, so that a number gone bad breaks it.
  */
 export function findViolation(state: SimState): string | null {
-  const { player, blades, soul, wave, rank, volley, wheel, still } = state;
+  const { player, blades, soul, wave, rank, volley, wheel, formation, still } = state;
   if (state.tick % SCAN_EVERY === 0 && !Number.isFinite(totalOf(state))) return `a number is not finite: ${JSON.stringify(state)}`;
   if (!within(player.x, player.z, ARENA.radius)) return 'the ronin left the arena';
   if (!between(player.hp, 0, player.maxHp)) return `health is ${player.hp} of ${player.maxHp}`;
@@ -305,6 +310,7 @@ export function findViolation(state: SimState): string | null {
   if (!between(rank.points, rank.floor, rank.next - 1)) return `rank ${rank.index} with ${rank.points} points`;
   if (!between(blades.length, 1, MAX_BLADES)) return `${blades.length} blades`;
   if (volley.phase === 'ready' && state.phase === 'playing' && blades.some((blade) => blade.phase !== 'orbit')) return 'a volley is ready while blades are out';
+  if (!between(formation.restLeft, 0, BELL.rest)) return `the bell rests for ${formation.restLeft} s`;
   if (!between(wheel.presence, 0, 1) || (volley.phase === 'wheel' && wheel.presence === 0)) return `the wheel is ${wheel.presence} there in phase ${volley.phase}`;
   if (volley.phase === 'wheel' && !within(wheel.x - player.x, wheel.z - player.z, 3)) return 'the wheel has lost the ronin';
   if (volley.phase !== 'wheel' && volley.phase !== 'flying' && blades.some((blade) => blade.phase === 'wheel')) return `a blade still turns in phase ${volley.phase}`;
@@ -378,6 +384,8 @@ export interface RunOptions {
   seed: number;
   biome?: BiomeId;
   skill?: Skill;
+  /** The formation the bot keeps. */
+  formation?: FormationId;
   /** Stops after conquering this many zones or after this much time. */
   zones?: number;
   maxSeconds?: number;
@@ -420,7 +428,7 @@ export function playRun(options: RunOptions): RunReport {
   const sim = createSim();
   const { state } = sim;
   sim.startRun({ seed, biome: options.biome });
-  const bot = new Bot(seed, skill);
+  const bot = new Bot(seed, skill, options.formation);
   const decide = options.decide ?? ((s: SimState) => bot.decide(s));
   const report: RunReport = {
     seed,

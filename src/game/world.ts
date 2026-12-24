@@ -1,5 +1,5 @@
 /** Everything the simulation modules share: the public state, plus bookkeeping the views never need. */
-import { PLAYER, rankFrom, SOUL, VOLLEY } from './config';
+import { BELL, PLAYER, rankFrom, SOUL, VOLLEY } from './config';
 import type { RivalMind } from './enemies/rival';
 import type { WardenMind } from './enemies/warden';
 import { Rng } from './rng';
@@ -11,6 +11,8 @@ import type {
   EliteTrait,
   EnemyKind,
   EnemyState,
+  FormationId,
+  FormationState,
   GameEvent,
   OmenState,
   OrbState,
@@ -198,9 +200,21 @@ export interface World {
   lastId: number;
   /** Debug switch: attacks connect but do nothing. */
   invulnerable: boolean;
-  /** The blade fan turns and folds as one, slightly behind the ronin. */
-  fan: { yaw: number; yawSpeed: number; fold: number };
+  /** The blades around him turn and fold as one, slightly behind the ronin. */
+  fan: {
+    yaw: number;
+    yawSpeed: number;
+    fold: number;
+    /** The formation they had until now. */
+    before: FormationId;
+  };
+  /** The blow that the bell has just taken, along this unit vector, until it answers. */
+  bell: { dirX: number; dirZ: number } | null;
   volley: {
+    /** The formation it set out from. After the blade wheel that counts as the bell: each blade hunts for itself. */
+    formation: FormationId;
+    /** How many blades have struck each enemy on the way out. */
+    tally: Map<number, number>;
     /** Seconds since the launch. */
     age: number;
     recallWanted: boolean;
@@ -275,6 +289,8 @@ export function createPlayer(facing = 0): Player {
 
 export const createBlessings = (): Record<BlessingId, number> => ({ gale: 0, thunder: 0, moons: 0, mirror: 0, ember: 0, lotus: 0, swords: 0, bones: 0 });
 
+export const createFormation = (): FormationState => ({ id: 'peacock', time: 1, turn: 0, pturn: 0, restLeft: BELL.close, spent: false });
+
 export const createStill = (): StillState => ({ left: 0, restLeft: 0, span: 1, since: 0, clock: 0 });
 
 export function createWorld(): World {
@@ -297,6 +313,7 @@ export function createWorld(): World {
       cores: [],
       soul: { gauge: 0, need: SOUL.baseNeed, fervor: 0, edge: 0, devoured: 0 },
       volley: { phase: 'ready', cooldownLeft: 0, cooldown: VOLLEY.cooldown },
+      formation: createFormation(),
       wheel: { ready: false, presence: 0, x: 0, z: 0, px: 0, pz: 0, angle: 0, pangle: 0 },
       still: createStill(),
       lockId: 0,
@@ -312,8 +329,9 @@ export function createWorld(): World {
     events: [],
     lastId: 0,
     invulnerable: false,
-    fan: { yaw: 0, yawSpeed: 0, fold: 0 },
-    volley: { age: 0, recallWanted: false, returning: 0, power: 0, manualLock: false },
+    fan: { yaw: 0, yawSpeed: 0, fold: 0, before: 'peacock' },
+    bell: null,
+    volley: { formation: 'peacock', tally: new Map(), age: 0, recallWanted: false, returning: 0, power: 0, manualLock: false },
     wheel: { age: 0, heard: 0 },
     arsenal: { gained: 0, surplus: 0, manifestLeft: -1, mergeLeft: 0 },
     director: { groups: [], queue: [], groupTimer: 0, triumph: 'fallen', grave: { x: 0, z: 0 } },

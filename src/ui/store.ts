@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import type { SoundLevel } from '../audio/Soundscape';
 import type { Span } from '../../server/protocol';
 import type { RunRecord } from '../engine/record';
-import type { BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, OmenId, VolleyState, WavePhase } from '../game/types';
+import type { BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, FormationId, OmenId, VolleyState, WavePhase } from '../game/types';
 import type { BoardView, Entry } from '../net/ladder';
 import type { QualityLevel } from '../render/contracts';
 
@@ -25,7 +25,7 @@ export interface HudGift {
 export interface HudBanner {
   /** Changes with every new banner, so it can key an animation. */
   id: number;
-  kind: 'wave' | 'boss' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'temper' | 'omen';
+  kind: 'wave' | 'boss' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'temper' | 'omen' | 'formation';
   title: string;
   sub: string;
 }
@@ -60,6 +60,9 @@ export interface HudState {
   dash: number;
   volley: VolleyState['phase'];
   volleyReady: number;
+  formation: FormationId;
+  /** 0..1: how far the bell has recovered from the last blow it took. */
+  bell: number;
   blades: readonly HudBlade[];
   wave: number;
   wavePhase: WavePhase;
@@ -112,6 +115,8 @@ export const INITIAL_HUD: HudState = {
   dash: 1,
   volley: 'ready',
   volleyReady: 1,
+  formation: 'peacock',
+  bell: 1,
   blades: [],
   wave: 1,
   wavePhase: 'intermission',
@@ -183,6 +188,7 @@ export interface GameCommands {
   setSound(level: SoundLevel): void;
   toggleSound(): void;
   toggleAuto(): void;
+  changeFormation(): void;
   toggleDebug(): void;
   /** Enters the last run in the leaderboard. */
   sign(name: string): void;

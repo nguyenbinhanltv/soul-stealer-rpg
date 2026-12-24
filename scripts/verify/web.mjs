@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Seven parts play side by side, each on a page of its own; the frame rate is
+// Eight parts play side by side, each on a page of its own; the frame rate is
 // measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, boss, rival, omens, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, boss, rival, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -391,6 +391,77 @@ async function playPowers(game) {
   await shoot('umbrella-crash');
   await thaw();
   check('an umbrella lured into a stone lantern is left reeling', reeling > 2, `for ${reeling.toFixed(1)} s`);
+}
+
+/** The three formations of the blades: the bell takes a blow, and the geese sweep a row of enemies. */
+async function playFormations(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const drain = sim.drainEvents;
+    window.__STRUCK__ = new Set();
+    sim.drainEvents = () => {
+      const events = drain();
+      for (const event of events) if (event.type === 'hit') window.__STRUCK__.add(event.enemyId);
+      return events;
+    };
+  });
+  /** Nobody but these around him, all of whom can take a lot. */
+  const face = (foes) =>
+    page.evaluate((list) => {
+      const { state, debug } = window.__HON_KIEM__.sim;
+      state.enemies.length = 0;
+      Object.assign(state.player, { x: 0, z: 5, facing: Math.PI, autoSlash: false });
+      for (const [kind, x, z] of list) {
+        const id = debug.spawn(kind, x, z);
+        Object.assign(state.enemies.find((e) => e.id === id), { anim: 'idle', animDuration: 0, cooldown: 0, hp: 1e5, maxHp: 1e5 });
+      }
+      window.__STRUCK__.clear();
+    }, foes);
+  const caption = () => page.locator('.formation').innerText();
+  const first = await caption();
+
+  // --- The bell --------------------------------------------------------------------------
+  await until((state) => state.volley.phase === 'ready' && state.blades.length > 3 && state.blades.every((b) => b.phase === 'orbit'));
+  await page.keyboard.press('KeyC');
+  await until((state) => state.formation.id === 'bell' && state.formation.restLeft === 0);
+  await page.waitForTimeout(200);
+  await shoot('formation-bell');
+  const second = await caption();
+  await face([['brute', 0.4, 2.8], ['husk', -1.9, 4.2], ['husk', 1.9, 4]]);
+  await page.evaluate(() => window.__HON_KIEM__.sim.debug.setInvulnerable(false));
+  await freezeWhen((state) => state.formation.spent && state.formation.restLeft < 11.9, undefined, 15_000);
+  const { hp, maxHp, answered } = await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    sim.debug.setInvulnerable(true);
+    return { hp: sim.state.player.hp, maxHp: sim.state.player.maxHp, answered: window.__STRUCK__.size };
+  });
+  await shoot('formation-bell-rings');
+  await thaw();
+  check('the bell takes a whole blow, and throws back whoever stands near', hp === maxHp && answered === 3, `${hp} of ${maxHp} health, ${answered} thrown back`);
+
+  // --- The geese --------------------------------------------------------------------------
+  await page.keyboard.press('KeyC');
+  await until((state) => state.formation.id === 'geese' && state.formation.time > 0.8);
+  await shoot('formation-geese');
+  const third = await caption();
+  await face([['husk', -2.6, -1], ['husk', -1.3, -1.6], ['husk', 0, -1.2], ['husk', 1.3, -1.6], ['husk', 2.6, -1]]);
+  await until((state) => state.lockId !== 0);
+  await page.keyboard.press('KeyE');
+  await freezeWhen((state) => state.blades.filter((b) => b.phase === 'flight' && b.phaseTime > 0.24).length > 3, undefined, 5_000);
+  await shoot('formation-geese-volley');
+  await thaw();
+  await until((state) => state.blades.every((b) => b.phase !== 'aim' && b.phase !== 'flight'));
+  const mown = await page.evaluate(() => window.__STRUCK__.size);
+  check('the geese mow a whole row', mown >= 4, `${mown} of 5`);
+  await until((state) => state.volley.phase === 'ready', undefined, 15_000);
+  await page.keyboard.press('KeyC');
+  await until((state) => state.formation.id === 'peacock');
+  await until((_, api) => api.hud.get().formation === 'peacock');
+  const names = [first, second, third, await caption()].map((text) => text.replace(/\s+/g, ' '));
+  check('one key goes round the three formations, and the HUD names them', ['Khổng Tước', 'Kim Chung', 'Nhạn Hành', 'Khổng Tước'].every((name, i) => names[i].includes(name)), names.join(', '));
+  await dispose(game, 'the formations');
 }
 
 /** The warden, from his first blow to his fall, and the season that passes after it. */
@@ -817,7 +888,7 @@ async function part(name, play) {
   }
 }
 
-await Promise.all([part('fight', playFight), part('powers', playPowers), part('boss', playBoss), part('rival', playRival), part('omens', playOmens), part('screens', playScreens), part('ladder', playLadder)]);
+await Promise.all([part('fight', playFight), part('powers', playPowers), part('formations', playFormations), part('boss', playBoss), part('rival', playRival), part('omens', playOmens), part('screens', playScreens), part('ladder', playLadder)]);
 await part('speed', judgeSpeed);
 await browser.close();
 await server?.close();
