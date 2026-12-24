@@ -1,0 +1,9 @@
+SHARED ART DIRECTION (same for every sheet of this set)
+- Prop and effect concept art for an original stylised fantasy action game in the spirit of wuxia and xianxia tales: enchanted flying relic swords that have a spirit of their own. They float by themselves; no hands, no people unless the brief asks for the hero.
+- Look: premium stylised anime game art, hand-painted materials with visible brush planes, bold readable shapes, crisp silhouettes, strong value contrast: near-black iron and lacquer against mirror-bright cutting edges. Dramatic cold rim light. It must be buildable as a real-time 3D model with separate material groups.
+- Materials: folded steel with a flowing temper line and a razor-bright edge; aged bronze with dark green patina in the recesses and polished high points; black lacquer; pale jade; raw silk.
+- Ornament comes from ancient Vietnamese Dong Son bronze drums: many-pointed star, concentric rings, sawtooth bands, long-billed Lac birds in flight. No kanji, no real writing of any kind.
+- Energy is never a neon outline. It is sword qi painted like calligraphy: a few wide, fast brush strokes with dry-brush, split, tapering ends, dark ink on the outside and light in the core.
+- Colours: each family has one light of its own. Moon sabre: moon silver, nearly white with a breath of cyan. Thunder sword: electric azure with a violet edge. Mountain breaker: deep jade green. Only the highest form of each also has molten gold, in small amounts. Never red or orange light: those belong to the enemies. Silk is ink black fading into the light of the family.
+- The game is seen from a high three-quarter camera where a sword is only about 110 pixels long, so each design must be recognisable by its silhouette alone: few, large, different shapes; no tiny clutter.
+- No text, no labels, no captions, no logo, no watermark, no signature, no user interface. Original designs only, resembling no existing game or film.

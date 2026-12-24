@@ -213,6 +213,7 @@ Commit the GLB files together with the manifest. The game requests each model wi
 | [Endless waves](docs/endless-plan.md) | Design of the difficulty curve and of the first leaderboard |
 | [The whole leaderboard](docs/leaderboard-plan.md) | Replay check, past weeks, the player's own line, copies |
 | [Flying blades](docs/flying-blades-plan.md) | Design of the nine weapons |
+| [Soul swords](docs/soul-swords-plan.md) | Plan for their next look: ink, bronze and three spirits |
 | [Rebuild plan](docs/rebuild-plan.md) | How the ronin was made, and what is to follow |
 
 ## Troubleshooting

@@ -1,0 +1,215 @@
+# Soul swords: ink, bronze and three spirits
+
+Plan of 25 December 2026. Nothing of it is built yet. It takes the look of the flying blades further than [flying-blades-plan.md](flying-blades-plan.md) did; families, forms, names and creatures stay. The rules of the game stay as they are, so old runs still replay for the leaderboard.
+
+![The target, painted over a picture of the running game](concepts/swords-ingame.jpg)
+
+## What is wrong today
+
+![Today, from the camera of the game](concepts/swords-today.jpg)
+
+| | What one sees | Why, measured |
+|---|---|---|
+| 1 | Six blades are one tangle behind his hat | The hilts stand 0.38 m from his back and 25 degrees apart. Half-way up that leaves 0.43 m for each, and the widest form takes 0.78 m. When he looks to the side, the camera sees the fan edge-on: 42 to 47 % of the swords is hidden by others |
+| 2 | Coloured outlines instead of steel | A thin bright band runs round every part, even at rest. At this size it is all that is left of the weapon |
+| 3 | A bag of sweets: mint, lavender, blue, gold | The colour tells the tier, so one fan holds up to five colours, and one family has a different one each time |
+| 4 | Milky grey steel | The steel is 25 % metal, and the surroundings are reflected at 42 %. There is hardly any black in it, and no flash |
+| 5 | Cut out of card | A weapon is 2 to 4 cm thick, its guard as well. Dragon, bird and turtle are flat pictures |
+| 6 | Details that nobody sees, or sees wrongly | The camera is 18.5 m away: 91 pixels a metre at 1600 x 900, and an upright sword is 70 to 105 pixels long. Whatever is narrower than 3 cm is noise. The harp strings of *Huyền Nguyệt* look like a ladder, the bands of *Liệt Sơn* like a strip of film |
+| 7 | The highest tier drowns | Weapon, drum, pillar and ground all shine in the same gold |
+
+The parts that float, the silk, the swords of light and the drum of the formation are sound. They stay and get better clothes.
+
+## The direction
+
+![Three ways to draw one sword](concepts/swords-directions.jpg)
+
+| | Strong | Weak |
+|---|---|---|
+| **Ink**, left | The most wuxia of the three. Nobody else's game looks like it. The brush is there already: `BRUSH_GLSL`, the crescents, the entrance of the bosses | The sword itself is plain |
+| **Bronze**, middle | Weight, age, and it is ours: the drums of Đông Sơn | Dark and heavy, little happens |
+| **Spirit light**, right | Shines from afar | Glass and glow again, as in many other games |
+
+**Proposal: bronze for the body, ink for the force, spirit light only for the fifth tier.** Steel and bronze are what one can touch. Everything that moves around them is written with a brush. Light is what a sword earns.
+
+Five rules follow, and every picture is held against them:
+
+1. **The shape tells the family.** A curve, a line, a slab. It has to work as a black spot 100 pixels high.
+2. **The colour tells the family, too.** One light for each, and only cold ones, because hot ones belong to the enemy.
+3. **The amount tells the tier.** More parts, more strokes, longer silk. Gold is only in the fifth, in small places.
+4. **No outline, ever.** What makes a sword stand out is a bright edge against black iron, and dark ink behind it.
+5. **At rest it is quiet.** Then a volley is an event.
+
+| Family | Its light | At rest | Metal |
+|---|---|---|---|
+| Nguyệt Đao | moon silver `#dcecff` | almost white | mirror steel, black lacquer |
+| Kinh Lôi | azure `#5b9bff`, violet at the ends `#8a6bff` | a thread in the steel | mirror steel, green bronze |
+| Phá Sơn | deep jade `#2fd08c` | glows in the cleft | black iron, stone |
+
+## The nine weapons
+
+![At the size they have in the game: today above, the drawings below](concepts/swords-size.jpg)
+
+The test that counts. Both rows are shrunk to the pixels of the game and enlarged again. The drawings have it easier, as they stand on dark ground. That is why the fan brings its own darkness, see below.
+
+### Nguyệt Đao, moon sabre, the Lạc bird
+
+![Moon sabre](concepts/swords-moon.jpg)
+
+| Form | Tiers | New |
+|---|---|---|
+| Tân Nguyệt | I, II | A slim curve with a black back. The moons along the blade go; a folded wing of bronze is the collar |
+| Huyền Nguyệt | III, IV | No more strings. The bird lies along the back, wing to one side, and three long feathers of steel float behind it |
+| Vọng Nguyệt | V | The curve nearly closes round a moon of pale jade with the star of the drums. Seven feathers are one wing: folded at rest, open when he takes aim |
+
+### Kinh Lôi, thunder sword, the dragon
+
+![Thunder sword](concepts/swords-thunder.jpg)
+
+| Form | Tiers | New |
+|---|---|---|
+| Thất Tinh | I, II | The straight sword of the tales: slender, bright, seven stars, whiskers of a dragon for a guard |
+| Tử Điện | III, IV | A dragon's head in the round holds the blade in its jaws. The steel is split, and the lightning is in the gap. A short sword at either side |
+| Thiên Cổ | V | Two tongues of steel, antlers that sweep forward, six swords of light behind it like a crown, a ring of six drums |
+
+### Phá Sơn, mountain breaker, the golden turtle
+
+![Mountain breaker](concepts/swords-mountain.jpg)
+
+| Form | Tiers | New |
+|---|---|---|
+| Trọng Kiếm | I, II | One broad piece of black iron, ground on one side only. The broken point floats above it |
+| Liệt Sơn | III, IV | One cleft from edge to edge instead of three blocks one above the other. Jade light in the depth of it |
+| Trấn Nhạc | V | A mountain with a cutting edge, a waterfall of light in the middle, a turtle in the round that carries it |
+
+### Guards
+
+![Guards, for the modeller](concepts/swords-guards.jpg)
+
+### What does not count in these drawings
+
+- The swords of light beside Kinh Lôi point down. They have to point the way the blade does.
+- The bill of the bird on *Huyền Nguyệt* crosses the cutting edge. It runs up the back, as on the sheet of the guards.
+- Trees and clouds on *Trấn Nhạc* are smaller than 3 cm. Peaks, edge and waterfall are enough.
+- In the target picture the swords are about twice as large as they can be, or they would hide the enemies behind him. It also shows a companion of the second sword as if it were a seventh.
+- The sixth panel of the sheet below joins two families. Only equals become one.
+- Pavilions, bridges and moons in the background are not our garden.
+
+## The fan
+
+- **Wider.** Hilts 0.62 m from his back instead of 0.38, the fan 150 degrees wide instead of 124.
+- **It turns to whoever looks.** The fan as drawn never stands more than 45 degrees away from the camera, whichever way he faces. This matters most, see the table.
+- **Larger to the eye.** At home a blade is drawn 1.2 times its size, and shrinks to its true one while he takes aim (0.28 s).
+- **Folded.** Floating parts lie close at rest, so that no form is wider than 0.55 m. They open when he takes aim.
+- **Its own night.** The lavender drum behind the fan becomes a wash of dark ink with a dry rim, and the drum is only a breath of light in it. Bright edges have something to stand against, on grey stone as on snow.
+
+How much of six swords is hidden by others, in percent, with every sword taken as a rectangle:
+
+| He looks | to the camera | half to the side | to the side | half away | away |
+|---|---|---|---|---|---|
+| Today | 12 | 15 to 17 | 42 to 47 | 17 to 20 | 11 |
+| Wider, larger, folded | 2 | 4 to 5 | 38 to 46 | 5 to 6 | 2 |
+| The same, and turned to the camera | 2 | 4 to 5 | 4 to 6 | 5 to 6 | 2 |
+
+All this is only drawn. `src/game/places.ts` does not change, so a volley starts where it always did and the balance is the same. For that, one function says where a blade is *shown* (`src/render/stage.ts`, new). `bladeView.ts` and `vfx/blades.ts` both ask it, or the trails would start beside the blades.
+
+## Metal that flashes
+
+- **Steel**: all metal, roughness 0.12 at the edge and 0.35 on the flat. It mirrors a small painted sky of its own, with one hard bright band on black, instead of the dim surroundings. So a flash runs over it whenever he turns or it moves. This is one texture lookup.
+- **Edge**: a ground face at least 2.5 cm wide, so that it is two pixels in the game.
+- **Volume**: blades have a ridge and are up to 6 cm thick, guards up to 16 cm. From above one sees their upper side, so this is worth more than it sounds.
+- **Bronze**: dark green in the depths, polished on the heights. Painted from the shape itself by the workshop (`scripts/blender/lib/paint.py`).
+- **Light sits inside**: the vein, the cleft, the moon. The band round the outline (`swordLight.ts`) is gone at rest and becomes a brush stroke in flight.
+
+## Force, written with a brush
+
+![Six moments](concepts/swords-qi.jpg)
+
+Six real brush strokes, drawn by Codex as one black and white picture (wet, dry, split, hooked, a ring, a splash), replace noise as the grain of the ribbons. Ink outside, light in the core. It works on snow, where pure light is lost.
+
+| Moment | Phase in the code | What happens | Lasts |
+|---|---|---|---|
+| At rest | `orbit` | One thin stroke for each tier breathes round the blade. A flash along the edge every 5 s | always |
+| Taking aim | `aim` | Parts open, the points hum and throw a short fan of light, rings run over the water | 0.28 s |
+| Thrust | `flight`, Kinh Lôi | One long stroke. From the third tier a dragon's head runs at its tip | the flight |
+| Sweep | `flight`, Nguyệt Đao | One crescent stroke, feathers come loose at its end | 0.4 s |
+| Fall | `flight`, Phá Sơn | A column of ink above, then a crown of stone, a black ring and cracks of jade in the ground. All of it lies under the red warnings | 0.6 s |
+| Coming home | `recall` | The stroke is wiped away backwards, dry | the flight |
+| Wheel | `wheel` | Six strokes make one ring of calligraphy | as today |
+| Riding | `ride` | The stroke lies on the water behind him | the ride |
+| Two become one | `evolveLeft` | Both run into ink, swirl, and the new form steps out of the swirl point first | as today |
+
+## Three spirits
+
+![Three spirits](concepts/swords-spirits.jpg)
+
+The moment to show others. When a blade reaches the fifth tier, its creature rises round it out of the pond, 7 m high, in brush strokes. Today there is a pillar of gold and the face of the drum.
+
+| | 0 to 0.3 s | 0.3 to 1.1 s | 1.1 to 1.6 s |
+|---|---|---|---|
+| **Lạc bird** | Wings of ink open behind him | One beat of the wings, feathers fly | It folds into the moon |
+| **Dragon** of the Lý, a smooth body in even waves | Winds up out of the water | Coils once round the blade, lightning at its head | It enters the jaws of the guard |
+| **Turtle** | The ground heaves, water runs off | It raises its head, the mountain on its back | It sinks into the cleft |
+
+- It is over in 1.6 s, never in front of him or of a red warning, and the game does not stop for it.
+- Each volley of an awakened blade shows the same creature at a third of the size, for half a second, where it strikes. It joins the powers that are there: *Thủy Nguyệt*, *Thiên Lôi* and the peaks.
+- Made of one painted picture and few surfaces: the dragon is a ribbon on a curve with a head, the bird a body with two wings, the turtle a dome with a head. No skeletons, at most 4 draw calls.
+- With reduced motion they stand still and only fade in and out.
+
+## Everything else that shows them
+
+- **HUD** (`BladeGlyph.tsx`): nine signs instead of three, one for each form, in the light of the family.
+- **The book**: a page of a blade shows the weapon turning slowly, its strokes, and from the fifth tier on its creature.
+- **Tâm Ma** carries the same nine weapons in ember red. This needs no work, but a look.
+- **The one sword** of *Vạn Kiếm Quy Tông* (`onesword.py`) gets the new metal, ink instead of its outline, and all three creatures on the guard.
+- **The katana** stays as it is. It is his, and not a spirit.
+- **Sound**: nothing new, the total length is at its limit.
+
+## Making it
+
+Blades, stone, drums, hilts and silk come from our own workshop in Blender, as now: free and repeatable. The three creatures do not. A dragon's head in the round is beyond scripts that cut plates.
+
+| Way for the three creatures | Cost | Result |
+|---|---|---|
+| **Meshy, from the sheet of the guards** (proposed) | 20 credits each without texture, so 60; at most 180 if every one needs three tries | Real sculpture. Bronze is painted by our own workshop, so it matches the rest |
+| By script, from lofted shapes | none | Simple heads like masks. Good enough from the game's camera, weak in the book |
+
+The smaller guards of the second form are made from the same three figures.
+
+| Limit | Today | Then |
+|---|---|---|
+| Triangles, all nine | 15,500 of 18,000 | at most 40,000, the heaviest weapon 7,000 |
+| `blades.glb` | 1.2 MB | at most 2.5 MB |
+| New pictures (strokes, creatures, painted sky) | | at most 0.7 MB |
+| Draw calls in the browser check | 118 to 189 of 400 | at most 230 |
+| Frame rate on an Apple M1, 1600 x 900 | 60 | 60, and never less than today's check allows |
+
+What must not change: `base`, `tip` and the length up to the point, the names `blade_<family>_<form>`, ten parts at most, everything in `src/game`.
+
+## Steps
+
+Each step is complete in itself and can go live alone.
+
+| | Step | One can see | Finished when |
+|---|---|---|---|
+| 1 | **Light and room.** Light of the family instead of the tier, no outline at rest, mirror steel, ink behind the fan, a wider fan that turns to the camera. On today's models | The largest jump for the least work | In all three formations and three seasons, facing eight ways, at most a tenth of the blades at rest is hidden by others, measured by script |
+| 2 | **One sword to the end**: *Tử Điện*, with dragon, split steel, strokes, flight and strike | What all of them will be like | Side by side with today's picture and the drawing. **Here you decide whether it goes on like this** |
+| 3 | **The other eight** | Three families that nobody mixes up | As black spots 100 pixels high all nine can be told apart. `tests/weapons.test.ts` passes |
+| 4 | **Brush strokes** for sweep, fall, way home, wheel, ride and merging | Every volley is written | Red warnings are as easy to see as before, on snow as well |
+| 5 | **Three spirits** | The moment to show others | 60 frames a second while one rises in a full wave |
+| 6 | **HUD, book, Tâm Ma, the one sword, pictures for the README** | All of a piece | The whole browser check passes |
+
+## Risks
+
+| Risk | What to do |
+|---|---|
+| A larger fan hides enemies behind him | 1.2 is the most. If a blade at rest covers an enemy that is about to strike, it fades to a third. Judged in step 1, before any model is made |
+| Colour no longer tells the tier | Form, number of strokes, the Roman numeral on the HUD, and gold for the fifth do. If it is missed in play, the silk can carry the colour of the tier |
+| Moon silver is lost on snow | Ink round the strokes and the dark wash behind the fan. Winter is checked in every step |
+| Jade is taken for the green of the pond | Phá Sơn is the darkest of the three: mostly iron, light only in the cleft |
+| A creature from Meshy is lumpy or has too many triangles | Three tries at most, reduced in our workshop, otherwise the way by script |
+| The other session changes the same files | Nothing here touches `src/game`. Each step starts from the newest `main` |
+
+## The drawings
+
+By Codex on 25 December 2026. The briefs are in [concepts/prompts](concepts/prompts); `swords-common.txt` was part of every one. Earlier Codex would not draw weapons. It does when the brief speaks of a relic from a tale that floats by itself.
