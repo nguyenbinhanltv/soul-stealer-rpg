@@ -1,5 +1,6 @@
 /** The ronin: running, dashing, and the katana. */
 import { constrain } from './arena';
+import { isBonded } from './bonds';
 import { strikeEnemy } from './combat';
 import { DIPPER, GIFTS, IAIDO, PLAYER, SLASH, TICK } from './config';
 import { loose } from './crescent';
@@ -17,7 +18,7 @@ import { keepsGuard, tryGuard, watchBlades } from './parry';
 import { refreshMultipliers } from './progression';
 import { isRiding, ride, stepOn } from './ride';
 import { isStill } from './still';
-import { callLightning } from './thunder';
+import { callDown, callLightning } from './thunder';
 import { comingFire, turnBolts } from './turning';
 import type { PlayerInput } from './types';
 import { setAction } from './vitals';
@@ -300,6 +301,8 @@ function cutThrough(w: World): void {
   const { player, enemies, blessings } = w.state;
   const { dashStruck, dashX, dashZ } = player;
   const { damage, reach, push, stagger, poise } = GIFTS.gale;
+  const untouched = dashStruck.length === 0;
+  let first: Enemy | null = null;
   for (const enemy of enemies) {
     const dx = enemy.x - player.x;
     const dz = enemy.z - player.z;
@@ -309,8 +312,11 @@ function cutThrough(w: World): void {
     const dirX = dashX * 0.4 + dashZ * aside;
     const dirZ = dashZ * 0.4 - dashX * aside;
     const struck = strikeEnemy(w, enemy, { damage: damage * blessings.gale * player.damageMul, dirX, dirZ, push, stagger, poise, crit: false, source: 'gale' });
-    if (struck) dashStruck.push(enemy.id);
+    if (!struck) continue;
+    dashStruck.push(enemy.id);
+    first ??= enemy;
   }
+  if (first && untouched && isBonded(blessings, 'storm')) callDown(w, first);
 }
 
 /** Accelerates towards the wanted velocity by the shortest way, so changes of direction feel immediate. */

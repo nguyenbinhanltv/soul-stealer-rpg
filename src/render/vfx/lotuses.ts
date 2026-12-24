@@ -1,6 +1,7 @@
 /** Three lotuses that open on the pond, each with the sign of its gift alight above it, and the moment one is taken. */
-import { CanvasTexture, Color, DoubleSide, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
+import { CanvasTexture, Color, DoubleSide, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, PlaneGeometry, ShaderMaterial, Vector3, type IUniform } from 'three';
 import { EMBLEMS } from '../../emblems';
+import { twinOf, wakenedBy } from '../../game/bonds';
 import { BLESSING_ORDER, OFFER } from '../../game/config';
 import type { BlessingId, GameEvent, LotusState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
@@ -75,6 +76,11 @@ void main() {
   gl_FragColor = vec4(lit + vLook.rgb * vLook.a * (inner * 0.95 + 0.05 + 0.28 * rim), 1.0);
 }
 `;
+
+export const petalMaterial = (uniforms: Record<string, IUniform>, name = 'vfx.lotus') =>
+  new ShaderMaterial({ name, uniforms: { ...uniforms }, vertexShader: PETAL_VERTEX, fragmentShader: PETAL_FRAGMENT, side: DoubleSide });
+
+export const petalLayout = { aRoot: 4, aBody: 4, aLook: 4 } as const;
 
 /** From the outermost ring to the heart: how many petals, how far they lean when open, and their height and girth. */
 const RINGS = [
@@ -231,10 +237,14 @@ const SIGN = { height: 1.86, size: 0.6 };
 /** Seconds in which a lotus breaks the surface, closes again, or comes apart; motes it sheds per second. */
 const TIME = { rises: 0.9, folds: 0.7, bursts: 0.75, flies: 0.42, lingers: 0.85 };
 const MOTES = 7;
+/** The sign of the twin, where a bond would wake: its size and way round the other, and how far apart both begin behind his back. */
+const TWIN = { size: 0.27, wide: 0.74, high: 0.2, turns: 1.5, apart: 1.05 };
 
 /** A lotus as it is drawn. It outlives the one in the simulation by the moment it takes to go. */
 interface Bloom {
   blessing: BlessingId;
+  /** The gift with which this one would wake a bond. */
+  twin: BlessingId | null;
   x: number;
   z: number;
   seed: number;
@@ -247,13 +257,13 @@ interface Bloom {
 
 export function createLotuses(kit: Kit): SceneSystem {
   const { ctx, clock, uniforms, walls, marks, glints, sparks, debris } = kit;
-  const { env, anchors } = ctx;
+  const { env, anchors, camera } = ctx;
   const signs = drawSigns();
   const petals = new LiveBatch(ctx.scene, {
     name: 'lotus',
     shape: petalShape(),
-    material: new ShaderMaterial({ name: 'vfx.lotus', uniforms: { ...uniforms }, vertexShader: PETAL_VERTEX, fragmentShader: PETAL_FRAGMENT, side: DoubleSide }),
-    layout: { aRoot: 4, aBody: 4, aLook: 4 },
+    material: petalMaterial(uniforms),
+    layout: petalLayout,
     // The last three may still be going while the next ones rise.
     capacity: PETALS * 6,
     order: 0,
@@ -272,18 +282,19 @@ export function createLotuses(kit: Kit): SceneSystem {
     shape: new PlaneGeometry(1, 1),
     material: effectMaterial('lotus.signs', { uNoise: uniforms.uNoise, uNow: uniforms.uNow, tSigns: { value: signs } }, SIGN_VERTEX, SIGN_FRAGMENT),
     layout: { aPlace: 4, aState: 4, aTint: 3 },
-    capacity: 7,
+    capacity: 12,
     order: ORDER.glint,
     reflect: true,
   });
   let blooms: Bloom[] = [];
   const at = new Vector3();
+  const right = new Vector3();
   let owed = 0;
 
   const open = (e: Event<'offer'>) => {
     for (const bloom of blooms) if (bloom.left < 0 && bloom.taken < 0) bloom.left = 0;
     for (const [i, { blessing, x, z }] of e.lotuses.entries()) {
-      blooms.push({ blessing, x, z, seed: hash(clock.now * 7 + i), age: -0.12 * i, held: 0, taken: -1, left: -1 });
+      blooms.push({ blessing, twin: null, x, z, seed: hash(clock.now * 7 + i), age: -0.12 * i, held: 0, taken: -1, left: -1 });
       const ring = marks.add('ring', clock.now, 0.9, x, z, 2.2);
       ring.born += 0.12 * i;
       ring.from = 0.3;
@@ -337,7 +348,10 @@ export function createLotuses(kit: Kit): SceneSystem {
   const drawPetals = (bloom: Bloom, tint: Color, rise: number, unfold: number, sink: number, burst: number) => {
     const { data } = petals;
     const thrown = easeOut(burst, 2);
+    const second = bloom.twin ? BLESSING_COLORS[bloom.twin] : tint;
     RINGS.forEach((ring, r) => {
+      // Two gifts in one flower: the heart has the colour of the other.
+      const { r: red, g: green, b: blue } = r === 0 ? tint : second;
       // The heart opens last.
       const spread_ = smooth(r * 0.14, 0.72 + r * 0.14, unfold);
       const sway = Math.sin(clock.now * 1.3 + bloom.seed * 6 + r) * 0.03;
@@ -355,25 +369,26 @@ export function createLotuses(kit: Kit): SceneSystem {
         data[i++] = ring.height * size;
         data[i++] = ring.girth * size;
         data[i++] = Math.max(burst, sink * 0.6);
-        data[i++] = tint.r;
-        data[i++] = tint.g;
-        data[i++] = tint.b;
+        data[i++] = red;
+        data[i++] = green;
+        data[i++] = blue;
         data[i++] = (0.35 + 0.5 * unfold + 0.9 * bloom.held) * (1 - sink) + burst;
       }
     });
   };
 
-  const drawSign = (bloom: Bloom, tint: Color, x: number, y: number, z: number, size: number, presence: number, heat: number) => {
+  const drawSign = (id: BlessingId, seed: number, x: number, y: number, z: number, size: number, presence: number, heat: number) => {
     const { data } = lights;
+    const tint = BLESSING_COLORS[id];
     let i = lights.next();
     data[i++] = x;
     data[i++] = y;
     data[i++] = z;
     data[i++] = size;
-    data[i++] = BLESSING_ORDER.indexOf(bloom.blessing);
+    data[i++] = BLESSING_ORDER.indexOf(id);
     data[i++] = presence;
     data[i++] = heat;
-    data[i++] = bloom.seed;
+    data[i++] = seed;
     data[i++] = tint.r;
     data[i++] = tint.g;
     data[i++] = tint.b;
@@ -395,7 +410,7 @@ export function createLotuses(kit: Kit): SceneSystem {
   };
 
   const draw = (bloom: Bloom, sheds: number) => {
-    const { age, x, z, taken, left } = bloom;
+    const { age, x, z, taken, left, blessing, twin, seed } = bloom;
     if (age < 0) return;
     const tint = BLESSING_COLORS[bloom.blessing];
     const rise = easeOut(age / TIME.rises, 2.2);
@@ -411,7 +426,16 @@ export function createLotuses(kit: Kit): SceneSystem {
     }
     if (taken < 0) {
       const bob = Math.sin(clock.now * 1.7 + bloom.seed * 6) * 0.05;
-      if (presence > 0) drawSign(bloom, tint, x, SIGN.height + bob, z, SIGN.size * (1 + 0.16 * bloom.held), presence, bloom.held);
+      if (presence > 0) {
+        drawSign(blessing, seed, x, SIGN.height + bob, z, SIGN.size * (1 + 0.16 * bloom.held), presence, bloom.held);
+        if (twin) {
+          // It circles the other, and closes in while the choice is made.
+          const angle = clock.now * TWIN.turns + seed * 6;
+          const reach = TWIN.wide * (1 - 0.4 * bloom.held);
+          at.set(x, SIGN.height + bob + Math.sin(angle) * TWIN.high, z).addScaledVector(right, Math.cos(angle) * reach);
+          drawSign(twin, seed + 0.5, at.x, at.y, at.z, TWIN.size * (1 + 0.12 * Math.sin(angle)), presence, bloom.held);
+        }
+      }
     } else {
       // Into him, and out again behind his back, large and pale.
       const flown = clamp01(taken / TIME.flies);
@@ -420,7 +444,15 @@ export function createLotuses(kit: Kit): SceneSystem {
       if (after > 0) at.copy(anchors.back).setY(anchors.back.y + 0.35);
       else at.lerp(anchors.chest, flown * flown);
       const size = after > 0 ? lerp(0.9, 1.75, easeOut(after, 3)) : SIGN.size * (1.16 - 0.8 * flown * flown);
-      if (after < 1) drawSign(bloom, tint, at.x, at.y, at.z, size, 1, after > 0 ? 1 - after * 1.6 : 1);
+      if (after >= 1) return;
+      const heat = after > 0 ? 1 - after * 1.6 : 1;
+      if (after > 0 && twin) {
+        // Side by side, and then one in the other.
+        const apart = TWIN.apart * (1 - smooth(0.1, 0.75, after));
+        drawSign(twin, seed + 0.5, at.x - right.x * apart, at.y - right.y * apart, at.z - right.z * apart, size, 1, heat);
+        at.addScaledVector(right, apart);
+      }
+      drawSign(blessing, seed, at.x, at.y, at.z, size, 1, heat);
     }
   };
 
@@ -437,14 +469,17 @@ export function createLotuses(kit: Kit): SceneSystem {
       const sheds = Math.floor(owed);
       owed -= sheds;
       const here: readonly LotusState[] = sim.offer?.lotuses ?? [];
+      right.setFromMatrixColumn(camera.matrixWorld, 0);
       for (const bloom of blooms) {
         bloom.age += dt;
         if (bloom.taken >= 0) bloom.taken += dt;
         else if (bloom.left >= 0) bloom.left += dt;
         else {
           const lotus = here.find((other) => other.blessing === bloom.blessing && other.x === bloom.x);
-          if (lotus) bloom.held = lotus.held;
-          else bloom.left = 0;
+          if (lotus) {
+            bloom.held = lotus.held;
+            bloom.twin = wakenedBy(sim.blessings, bloom.blessing) && twinOf(bloom.blessing);
+          } else bloom.left = 0;
         }
         draw(bloom, sheds);
       }

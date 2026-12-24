@@ -24,6 +24,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **Waves without end**, each harder than the last, through all four seasons. Every fifth brings a boss: a stone warden with an art for each season, the ronin's own reflection, or a dragon that puts the whole pond under water. When one of them rises, the camera goes down to meet it, and a brush writes its name.
 - **Omens from wave 11 on.** Thunder rain, a blood moon and an eclipse each change one rule.
 - **Blessings.** Three lotuses open between waves, and he may take the gift of one. There are eight, with three levels each.
+- **Twin lotuses.** Every blessing has a twin. Bring both to the second level and they wake *Song Liên*, a bond that does what neither does alone: a dash calls lightning down, the flying blades set out with the crescent, still water stirs his fervor, or healing beyond full health becomes a mail of petals.
 - **The drawn cut.** Left in peace and standing still, he flicks the blood off his blade and takes it home. It stays in the scabbard while he runs, dashes and commands his swords, and the first cut from there is *Cư Hợp*: it reaches further than any other, and whoever survives it reels.
 - **Fire that turns round.** *Đẩu Chuyển Tinh Di*: slash as a bolt reaches him, and it flies back to whoever spat it, while the seven stars of the Dipper wheel round his feet. A lantern wisp goes out in its own fire. With his sword at home he answers by himself.
 - **A sword in the way.** *Phản Kiếm*: a ring closes where a claw, a blade or a pair of jaws is about to meet him. Slash as it shuts, and the blow glances off. Whoever dealt it reels, and even a boss loses his balance. It takes one stroke at the right moment, not many.
@@ -78,6 +79,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | The ring closes: now | Phản Kiếm, sword against sword |
 | ![Three husks round the ronin, each falling apart along a glowing cut](docs/images/halves.jpg) | ![A stone brute split from the shoulder down, light pouring out of the stone](docs/images/halves-brute.jpg) |
 | One stroke, two halves | The third cut goes through stone |
+| ![The signs of wind and thunder, larger than a man, sliding into each other behind the ronin](docs/images/bonds.jpg) | ![Lightning coming down on a husk in the middle of a dash and leaping on to a brute](docs/images/bonds-storm.jpg) |
+| Song Liên: two gifts wake a bond | Phong Lôi, the dash that calls lightning |
 
 ## Controls
 

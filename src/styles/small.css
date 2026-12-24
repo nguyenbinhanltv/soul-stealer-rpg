@@ -116,6 +116,14 @@
   .health__max {
     font-size: 16px;
   }
+  .health__mail {
+    margin-left: 5px;
+    font-size: 15px;
+  }
+  .health__petals::before {
+    bottom: 9px;
+    height: 1.5px;
+  }
   .meter--health {
     height: 8px;
   }

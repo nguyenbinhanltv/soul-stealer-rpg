@@ -3,8 +3,10 @@
  * lasting gift. Standing in one for a moment takes it; the other two close.
  *
  * What a gift does is worked out where it matters, from its level in
- * `state.blessings` and the numbers in `GIFTS`. Lightning is in thunder.ts.
+ * `state.blessings` and the numbers in `GIFTS`. Lightning is in thunder.ts, and
+ * what two gifts wake together in bonds.ts.
  */
+import { isMissed, wakenedBy } from './bonds';
 import { BLESSING_ORDER, GIFTS, INTERMISSION, MAX_BLESSING, OFFER, PLAYER, TICK, VOLLEY } from './config';
 import { Math } from './exact';
 import { clamp, length } from './math';
@@ -16,12 +18,17 @@ import { emit, type World } from './world';
 const PLACES: readonly (readonly (-1 | 0 | 1)[])[] = [[], [0], [-1, 1], [-1, 0, 1]];
 const LOTUSES = 3;
 
-/** The gifts he can still receive, in random order, and no more than there are lotuses. */
+/**
+ * The gifts he can still receive, in random order, and no more than there are
+ * lotuses. One of them always brings him closer to a bond that is half awake.
+ */
 function draw(w: World): BlessingId[] {
   const { blessings } = w.state;
   const open = BLESSING_ORDER.filter((id) => blessings[id] < MAX_BLESSING);
   const drawn: BlessingId[] = [];
   while (drawn.length < LOTUSES && open.length > 0) drawn.push(...open.splice(w.rng.int(open.length), 1));
+  const missed = open.filter((id) => isMissed(blessings, id));
+  if (missed.length > 0 && !drawn.some((id) => isMissed(blessings, id))) drawn[w.rng.int(drawn.length)] = missed[w.rng.int(missed.length)];
   return drawn;
 }
 
@@ -72,6 +79,7 @@ export function updateOffer(w: World): void {
 export function bless(w: World, id: BlessingId, x = w.state.player.x, z = w.state.player.z): void {
   const { blessings, player, volley } = w.state;
   if (blessings[id] >= MAX_BLESSING) return;
+  const woken = wakenedBy(blessings, id);
   const level = ++blessings[id];
   if (id === 'gale') player.dashCooldown = PLAYER.dashCooldown * (1 - GIFTS.gale.haste * level);
   if (id === 'swords') volley.cooldown = VOLLEY.cooldown * (1 - GIFTS.swords.haste * level);
@@ -80,4 +88,5 @@ export function bless(w: World, id: BlessingId, x = w.state.player.x, z = w.stat
     healPlayer(w, GIFTS.bones.hp);
   }
   emit(w, { type: 'blessing', blessing: id, level, x, z });
+  if (woken) emit(w, { type: 'bond', bond: woken, x, z });
 }

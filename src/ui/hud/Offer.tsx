@@ -3,14 +3,14 @@
  * labels itself, frame by frame, so React only renders them once per offer.
  */
 import { useCallback } from 'react';
-import { BLESSINGS } from '../../game/config';
+import { BLESSINGS, BOND, BONDS } from '../../game/config';
 import { roman } from '../format';
 import { useLinger } from '../hooks';
 import { useHud, type GameCommands, type HudGift } from '../store';
 
 const FADE_MS = 320;
 
-function Label({ gift: { blessing, level }, index, game }: { gift: HudGift; index: number; game: GameCommands }) {
+function Label({ gift: { blessing, level, bond }, index, game }: { gift: HudGift; index: number; game: GameCommands }) {
   const near = useHud((s) => s.near === index);
   const { name, meaning, first, again } = BLESSINGS[blessing];
   const pin = useCallback(
@@ -22,13 +22,22 @@ function Label({ gift: { blessing, level }, index, game }: { gift: HudGift; inde
   );
   return (
     <li ref={pin} className="offer__pin" data-near={near}>
-      <div className="offer__label">
+      <div className="offer__label" data-bond={bond ?? undefined}>
         <p className="offer__name display">
           <span lang="vi">{name}</span>
           {level > 1 && ` ${roman(level)}`}
         </p>
         <p className="offer__meaning display-italic">{meaning}</p>
         <p className="offer__effect">{level > 1 ? again : first}</p>
+        {bond && (
+          <p className="offer__bond">
+            <span className="offer__twins display" lang="vi">
+              <span className="offer__song">{BOND.name}: </span>
+              {BONDS[bond].name}
+            </span>
+            {BONDS[bond].effect}
+          </p>
+        )}
       </div>
     </li>
   );

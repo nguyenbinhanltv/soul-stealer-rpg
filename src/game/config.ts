@@ -1,6 +1,6 @@
 /** Tuning values shared by the simulation, the views and the HUD. */
 import { Math } from './exact';
-import type { BiomeId, BladeArchetype, BladeTier, BlessingId, EnemyKind, FormationId, OmenId } from './types';
+import type { BiomeId, BladeArchetype, BladeTier, BlessingId, BondId, EnemyKind, FormationId, OmenId } from './types';
 
 export const TICK = 1 / 60;
 
@@ -472,7 +472,8 @@ export const OFFER = {
 
 /** Each gift can be received this many times and grows every time. */
 export const MAX_BLESSING = 3;
-export const BLESSING_ORDER: readonly BlessingId[] = ['gale', 'thunder', 'moons', 'mirror', 'ember', 'lotus', 'swords', 'bones'];
+/** Twins side by side. */
+export const BLESSING_ORDER: readonly BlessingId[] = ['gale', 'thunder', 'moons', 'swords', 'mirror', 'ember', 'lotus', 'bones'];
 
 export interface BlessingSpec {
   name: string;
@@ -492,6 +493,34 @@ export const BLESSINGS: Record<BlessingId, BlessingSpec> = {
   swords: { name: 'Ngự Kiếm', meaning: 'Sword command', first: 'Flying blades cut deeper and are ready sooner', again: 'Flying blades cut deeper and are ready sooner' },
   bones: { name: 'Thiết Cốt', meaning: 'Iron bones', first: 'More health, and every blow hurts less', again: 'More health, and every blow hurts less' },
 };
+
+/** Song Liên: every gift has a twin. Once both have reached this level they wake a bond. */
+export const BOND = { name: 'Song Liên', meaning: 'Twin lotuses', level: 2 } as const;
+export const BOND_ORDER: readonly BondId[] = ['storm', 'moonlit', 'tide', 'mail'];
+
+export interface BondSpec {
+  name: string;
+  meaning: string;
+  pair: readonly [BlessingId, BlessingId];
+  effect: string;
+}
+
+export const BONDS: Record<BondId, BondSpec> = {
+  storm: { name: 'Phong Lôi', meaning: 'Wind and thunder', pair: ['gale', 'thunder'], effect: 'Your dash calls lightning down on the first it cuts' },
+  moonlit: { name: 'Nguyệt Kiếm', meaning: 'Moonlit blades', pair: ['moons', 'swords'], effect: 'Your blades fly out with the crescent, at no cost' },
+  tide: { name: 'Thủy Hỏa', meaning: 'Water and fire', pair: ['mirror', 'ember'], effect: 'Still water stirs your fervor and keeps it alight' },
+  mail: { name: 'Liên Giáp', meaning: 'Lotus mail', pair: ['lotus', 'bones'], effect: 'Healing beyond full health becomes armour' },
+};
+
+/** What the bonds do, in numbers. */
+export const BOUND = {
+  /** Damage as a share of a critical cut of the katana, and metres above the pond from which the lightning comes. */
+  storm: { share: 1, sky: 11 },
+  /** Fervor. */
+  tide: { fervor: 0.35 },
+  /** Armour for each point of health too many, the most of it and what wears off per second as shares of full health. */
+  mail: { share: 1, most: 0.25, wears: 0.015 },
+} as const;
 
 /** What each level of a gift adds. Shares are of the value without it. */
 export const GIFTS = {

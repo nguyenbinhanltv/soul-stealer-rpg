@@ -6,10 +6,12 @@
  * Those steps are whole ticks as ever, only further apart, so no rule about
  * enemies has to know about it. One Flash and the rise of the ten thousand swords slow them in the same way.
  */
-import { GIFTS, PLAYER, STILL, TICK } from './config';
+import { isBonded } from './bonds';
+import { BOUND, GIFTS, PLAYER, STILL, TICK } from './config';
 import { isFlashing } from './issen';
 import { countDown, EPSILON } from './math';
 import { isAwed } from './myriad';
+import { addFervor } from './progression';
 import { emit, type World } from './world';
 
 /** Ticks per step while the pond wakes up again. */
@@ -25,6 +27,7 @@ export function honourDodge(w: World): void {
   still.left = STILL.lasts + GIFTS.mirror.lasts * blessings.mirror;
   still.restLeft = STILL.rest - GIFTS.mirror.rest * blessings.mirror;
   player.dashCooldownLeft = 0;
+  if (isBonded(blessings, 'tide')) addFervor(w, BOUND.tide.fervor);
   emit(w, { type: 'still', x: player.x, z: player.z, duration: still.left });
 }
 

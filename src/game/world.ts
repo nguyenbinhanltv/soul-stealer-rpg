@@ -282,6 +282,9 @@ export interface World {
     /** Seconds since the launch. */
     age: number;
     recallWanted: boolean;
+    /** A crescent has called for them, and whether they set out for one and owe no rest. */
+    called: boolean;
+    free: boolean;
     /** Blades on their way home, and the sum of their tier damage. */
     returning: number;
     power: number;
@@ -324,6 +327,7 @@ export function createPlayer(facing = 0): Player {
     facing,
     hp: PLAYER.maxHp,
     maxHp: PLAYER.maxHp,
+    mail: 0,
     action: 'idle',
     actionTime: 0,
     actionDuration: 0,
@@ -444,7 +448,7 @@ export function createWorld(): World {
     invulnerable: false,
     fan: { yaw: 0, yawSpeed: 0, fold: 0, before: 'peacock' },
     bell: null,
-    volley: { formation: 'peacock', tally: new Map(), spent: [], age: 0, recallWanted: false, returning: 0, power: 0, manualLock: false },
+    volley: { formation: 'peacock', tally: new Map(), spent: [], age: 0, recallWanted: false, called: false, free: false, returning: 0, power: 0, manualLock: false },
     wheel: { age: 0, heard: 0 },
     arsenal: { gained: 0, surplus: 0, manifestLeft: -1, mergeLeft: 0 },
     director: { groups: [], queue: [], groupTimer: 0, triumph: 'fallen', grave: { x: 0, z: 0 } },

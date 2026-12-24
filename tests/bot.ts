@@ -3,7 +3,8 @@
  * threats late, misses some of them, keeps moving, and uses its blades. The
  * tests use it to check the rules on thousands of ticks and to judge balance.
  */
-import { ARENA, BELL, CRESCENT, DRAGON, ELITE, GATE, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, MYRIAD, OFFER, PARRY, PLAYER, RIVAL, SLASH, STILL, TICK, TOAD } from '../src/game/config';
+import { isBonded } from '../src/game/bonds';
+import { ARENA, BELL, BOUND, CRESCENT, DRAGON, ELITE, GATE, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, MYRIAD, OFFER, PARRY, PLAYER, RIVAL, SLASH, STILL, TICK, TOAD } from '../src/game/config';
 import { beforeBillow, besideGap } from '../src/game/hazards';
 import { isSunken } from '../src/game/enemies/common';
 import { isBarred } from '../src/game/enemies/gate';
@@ -453,6 +454,7 @@ export function findViolation(state: SimState): string | null {
   if (state.tick % SCAN_EVERY === 0 && !Number.isFinite(totalOf(state))) return `a number is not finite: ${JSON.stringify(state)}`;
   if (!within(player.x, player.z, ARENA.radius)) return 'the ronin left the arena';
   if (!between(player.hp, 0, player.maxHp)) return `health is ${player.hp} of ${player.maxHp}`;
+  if (!between(player.mail, 0, player.maxHp * BOUND.mail.most) || (player.mail > 0 && !isBonded(state.blessings, 'mail'))) return `a mail of ${player.mail}`;
   if ((state.phase === 'dead') !== (player.hp === 0)) return `the run is ${state.phase} with ${player.hp} health`;
   for (const { x, z, radius } of LANTERNS) {
     if (within(player.x - x, player.z - z, radius + PLAYER.radius - 1e-5)) return 'the ronin stands inside a lantern';

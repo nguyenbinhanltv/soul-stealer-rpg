@@ -1,6 +1,6 @@
 /** Health, and the souls gathered towards the next blade. */
 import type { CSSProperties } from 'react';
-import { INTENT, WHEEL } from '../../game/config';
+import { BOUND, INTENT, WHEEL } from '../../game/config';
 import { clamp01, percent } from '../format';
 import { Meter } from '../parts/Meter';
 import { useHud } from '../store';
@@ -11,14 +11,19 @@ const LOW_HEALTH = 0.3;
 function Health() {
   const hp = useHud((s) => Math.ceil(s.hp));
   const max = useHud((s) => Math.ceil(s.maxHp));
+  const mail = useHud((s) => s.mail);
   const low = hp < max * LOW_HEALTH;
   return (
     <div className={low ? 'health health--low' : 'health'}>
       <p className="health__numbers display" aria-hidden="true">
-        <span className="health__now">{hp}</span>
+        <span>
+          <span className="health__now">{hp}</span>
+          {mail > 0 && <span className="health__mail">+{mail}</span>}
+        </span>
         <span className="health__max">{max}</span>
       </p>
-      <Meter label="Health" value={hp / max} text={`${hp} of ${max}`} className="meter--health" trail />
+      <Meter label="Health" value={hp / max} text={mail > 0 ? `${hp} of ${max}, and ${mail} of armour` : `${hp} of ${max}`} className="meter--health" trail />
+      <div className="health__petals" data-worn={mail > 0} style={{ '--mail': mail / (max * BOUND.mail.most) } as CSSProperties} />
     </div>
   );
 }

@@ -2,7 +2,8 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, IAIDO, INTENT, isBoss, ISSEN, MADA, MYRIAD, OFFER, OMENS, PARRY, RELICS, RIDE, RUSH, SHADE, STILL, TEMPER, TICK, TOAD, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, IAIDO, INTENT, isBoss, ISSEN, MADA, MYRIAD, OFFER, OMENS, PARRY, RELICS, RIDE, RUSH, SHADE, STILL, TEMPER, TICK, TOAD, VOLATILE, WHEEL } from '../game/config';
+import { bondOf, isBonded, wakenedBy } from '../game/bonds';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
 import { lastingPower } from '../game/progression';
@@ -789,6 +790,15 @@ export class GameApp implements GameCommands {
         this.announce('blessing', event.level > 1 ? `${name} ${roman(event.level)}` : name, event.level > 1 ? again : first);
         break;
       }
+      case 'bond': {
+        const { name, effect } = BONDS[event.bond];
+        rig.shake(0.4);
+        this.announce('bond', name, effect);
+        break;
+      }
+      case 'mailStruck':
+        rig.shake(0.24);
+        break;
       case 'rankUp': {
         const { name, meaning } = rankAt(event.index);
         this.announce('rank', name, meaning);
@@ -934,6 +944,7 @@ export class GameApp implements GameCommands {
     this.offer = offer;
     this.hud.set({
       hp: player.hp,
+      mail: Math.ceil(player.mail),
       maxHp: player.maxHp,
       gauge: soul.gauge,
       need: soul.need,
@@ -957,9 +968,9 @@ export class GameApp implements GameCommands {
       wavePhase: wave.phase,
       remaining: wave.remaining,
       gate: enemies.some(({ kind, anim }) => kind === 'gate' && anim !== 'death'),
-      offer: sameOffer ? current.offer : (offer?.lotuses.map(({ blessing, level }) => ({ blessing, level })) ?? null),
+      offer: sameOffer ? current.offer : (offer?.lotuses.map(({ blessing, level }) => ({ blessing, level, bond: wakenedBy(blessings, blessing) })) ?? null),
       near: offer ? offer.lotuses.findIndex(({ x, z }) => Math.hypot(x - player.x, z - player.z) < OFFER.radius * 1.6) : -1,
-      gifts: sameGifts ? current.gifts : BLESSING_ORDER.filter((id) => blessings[id] > 0).map((id) => ({ blessing: id, level: blessings[id] })),
+      gifts: sameGifts ? current.gifts : BLESSING_ORDER.filter((id) => blessings[id] > 0).map((id) => ({ blessing: id, level: blessings[id], bond: isBonded(blessings, bondOf(id)) ? bondOf(id) : null })),
       rank: rank.index,
       rankPoints: rank.points,
       rankFloor: rank.floor,

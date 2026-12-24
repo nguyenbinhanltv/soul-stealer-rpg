@@ -27,7 +27,7 @@ import { omenOf } from './signs';
 import { flow } from './still';
 import { updateReturned } from './turning';
 import type { BladeArchetype, BladeTier, EnemyKind, Exhibit, GameEvent, PlayerInput, RunOptions, Sim } from './types';
-import { setAction } from './vitals';
+import { setAction, wearMail } from './vitals';
 import { beginVigil, keepVigil, updateBlades } from './volley';
 import { changeSeason, startWave, updateWaves } from './waves';
 import { weighFervor } from './wheel';
@@ -146,6 +146,7 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
   if (w.state.duel) updateDuel(w);
   else updateWaves(w);
   drainFervor(w);
+  wearMail(w);
   weighFervor(w);
   refreshMultipliers(w);
   gatherIntent(w, heard);
@@ -222,6 +223,8 @@ function clearField(w: World): void {
   Object.assign(state.ride, createRide());
   Object.assign(state.myriad, createMyriad());
   w.volley.manualLock = false;
+  w.volley.called = false;
+  w.volley.free = false;
   w.arsenal.mergeLeft = 0;
   director.groups = [];
   director.queue.length = 0;

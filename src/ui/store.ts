@@ -5,7 +5,7 @@ import type { Span } from '../../server/protocol';
 import type { DuelRecord, Verdict } from '../engine/duels';
 import type { RunRecord } from '../engine/record';
 import { BLANK, type SoulRecord } from '../engine/souls';
-import type { BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, EnemyKind, Exhibit, FormationId, OmenId, VolleyState, WavePhase } from '../game/types';
+import type { BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, EnemyKind, Exhibit, FormationId, OmenId, VolleyState, WavePhase } from '../game/types';
 import type { BoardView, Entry, Own } from '../net/ladder';
 import type { QualityLevel } from '../render/contracts';
 
@@ -23,12 +23,14 @@ export interface HudBlade {
 export interface HudGift {
   blessing: BlessingId;
   level: number;
+  /** The bond it is part of, once that is awake, or would wake. */
+  bond: BondId | null;
 }
 
 export interface HudBanner {
   /** Changes with every new banner, so it can key an animation. */
   id: number;
-  kind: 'wave' | 'duel' | 'boss' | 'entrance' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'temper' | 'omen' | 'formation' | 'counter' | 'relic' | 'issen' | 'iaido' | 'turned' | 'ride' | 'crane' | 'myriad';
+  kind: 'wave' | 'duel' | 'boss' | 'entrance' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'bond' | 'temper' | 'omen' | 'formation' | 'counter' | 'relic' | 'issen' | 'iaido' | 'turned' | 'ride' | 'crane' | 'myriad';
   title: string;
   sub: string;
 }
@@ -50,6 +52,8 @@ export interface HudState {
   progress: number;
   error: string | null;
   hp: number;
+  /** Armour of petals over full health. */
+  mail: number;
   maxHp: number;
   gauge: number;
   need: number;
@@ -139,6 +143,7 @@ export const INITIAL_HUD: HudState = {
   progress: 0,
   error: null,
   hp: 1,
+  mail: 0,
   maxHp: 1,
   gauge: 0,
   need: 1,

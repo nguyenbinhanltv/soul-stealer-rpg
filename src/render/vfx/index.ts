@@ -5,6 +5,7 @@ import { createBars } from './bars';
 import { createBeacon } from './beacon';
 import { createBell } from './bell';
 import { createBolts } from './bolts';
+import { createBonds } from './bonds';
 import { createCounters } from './counters';
 import { createCraneEffects } from './crane';
 import { createCrescents } from './crescents';
@@ -72,6 +73,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createRivalry(kit),
     createDragonWaters(kit),
     createLotuses(kit),
+    createBonds(kit),
     createLightning(kit),
     createPassage(kit),
     createBeacon(kit),

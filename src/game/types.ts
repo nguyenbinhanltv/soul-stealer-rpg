@@ -65,6 +65,15 @@ export type PlayerAction = 'idle' | 'run' | 'sheathe' | 'dash' | 'ride' | 'issen
  */
 export type BlessingId = 'gale' | 'thunder' | 'moons' | 'mirror' | 'ember' | 'lotus' | 'swords' | 'bones';
 
+/**
+ * What two gifts wake together:
+ * storm    a dash calls lightning down on the first it cuts
+ * moonlit  the flying blades set out with the crescent, at no cost
+ * tide     still water stirs fervor, which does not burn out meanwhile
+ * mail     healing beyond full health becomes armour
+ */
+export type BondId = 'storm' | 'moonlit' | 'tide' | 'mail';
+
 export interface PlayerState {
   x: number;
   z: number;
@@ -75,6 +84,8 @@ export interface PlayerState {
   facing: number;
   hp: number;
   maxHp: number;
+  /** Health beyond the full, woven into a mail of petals. It takes a blow first, and wears off by itself. */
+  mail: number;
   action: PlayerAction;
   /** Seconds since `action` began. */
   actionTime: number;
@@ -794,6 +805,8 @@ export type GameEvent =
   | { type: 'still'; x: number; z: number; duration: number }
   | { type: 'playerHit'; damage: number; dirX: number; dirZ: number }
   | { type: 'playerHeal'; amount: number }
+  /** The mail has taken this much of a blow, and has this much left. */
+  | { type: 'mailStruck'; kept: number; left: number }
   | { type: 'playerDeath' }
   | { type: 'autoSlash'; enabled: boolean }
   | { type: 'enemySpawn'; enemyId: number; kind: EnemyKind; x: number; z: number; trait: EliteTrait | null }
@@ -851,6 +864,8 @@ export type GameEvent =
   | { type: 'rankUp'; index: number }
   | { type: 'offer'; lotuses: readonly Omit<LotusState, 'held'>[] }
   | { type: 'blessing'; blessing: BlessingId; level: number; x: number; z: number }
+  /** Two gifts wake what they hold together. */
+  | { type: 'bond'; bond: BondId; x: number; z: number }
   /** Lightning leaps from one enemy, or from an awakened thunder sword, to the next. */
   | { type: 'thunder'; divine: boolean; fromX: number; fromY: number; fromZ: number; x: number; y: number; z: number }
   /** Lightning out of a storm strikes the pond. */

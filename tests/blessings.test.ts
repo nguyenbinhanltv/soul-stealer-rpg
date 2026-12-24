@@ -100,7 +100,7 @@ describe('three lotuses', () => {
   });
 
   it('offer the next level of a gift he has, and nothing he has in full', () => {
-    const full = BLESSING_ORDER.slice(0, 6).flatMap((id) => Array<BlessingId>(MAX_BLESSING).fill(id));
+    const full = BLESSING_ORDER.filter((id) => id !== 'swords' && id !== 'bones').flatMap((id) => Array<BlessingId>(MAX_BLESSING).fill(id));
     const field = blessed(...full, 'swords');
     field.sim.debug.offer();
     expect(lotusesOf(field).map(({ blessing, level }) => `${blessing}${level}`).sort()).toEqual(['bones1', 'swords2']);

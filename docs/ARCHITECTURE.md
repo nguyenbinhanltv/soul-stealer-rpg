@@ -109,6 +109,17 @@ Lightning strikes at once. The moon (`SimState.moons`) and the ridge (`SimState.
 
 `vfx/relics.ts` draws what is there. The moon is one quad on the ground whose shader takes the share that is lit; the peaks are a `Growths` batch of their own, thrust out of the water one after another at the speed at which the ridge runs (`PEAKS.speed`), so that picture and blow agree. Below the water they are cut off in the shader, because the mirror pass would show them otherwise. The lightning is in `vfx/lightning.ts` with all other lightning; the event `thunder` says with `divine` whose it is.
 
+## Twin lotuses
+
+`BONDS` (`config.ts`) pairs the eight gifts. A bond is awake when both have reached `BOND.level`. Nothing stores that: `isBonded(levels, id)` in `bonds.ts` works it out from `state.blessings`, in the rules, the views and the HUD alike. `bless` reports the moment with a `bond` event.
+
+- `storm`: the first enemy a dash cuts gets a bolt from the sky (`callDown` in `thunder.ts`), which then leaps on as after a critical cut.
+- `moonlit`: `loose` sets `World.volley.called`, and the volley answers on the same tick (`heed` in `volley.ts`). A volley called in this way is `free`: no cooldown follows, and he does not interrupt his slash for it.
+- `tide`: fervor for each still water, and no drain while it lasts.
+- `mail`: `healPlayer` turns what is too much into `player.mail`, which `lose` spends before health. A blow that gets no further does not stagger him.
+
+As soon as one of a pair has reached the level, its twin is always among the three lotuses, so a bond is something to aim for. `vfx/bonds.ts` draws the awakening and the mail.
+
 ## Leaderboard
 
 1. The page fetches a ticket before a run begins (`POST /api/runs`) and names the version of its rules. The ticket brings the seed.

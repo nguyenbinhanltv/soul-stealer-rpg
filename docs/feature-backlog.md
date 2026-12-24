@@ -4,6 +4,19 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Song Liên, twin lotuses
+
+- Every blessing has a twin. Once both have reached level II they wake a bond:
+  - *Phong Lôi* (Phong Bộ and Lôi Ấn): the first enemy a dash cuts is struck by lightning out of the sky, which leaps on.
+  - *Nguyệt Kiếm* (Tam Nguyệt and Ngự Kiếm): the flying blades set out with the crescent, at no cost. Those that are out already come home.
+  - *Thủy Hỏa* (Minh Kính and Hồn Hỏa): still water stirs about a third of his fervor, and it does not burn out meanwhile.
+  - *Liên Giáp* (Huyết Liên and Thiết Cốt): healing beyond full health becomes armour, up to a quarter of his health. It takes blows first, and as long as it holds nothing staggers him. It wears off by itself.
+- A choice with a direction: as soon as one twin is ready, the other opens among the three lotuses every time. That lotus has the colours of both, the sign of the twin circles its own, and the label says what would wake.
+- New to see: both signs rise behind his back and slide into each other, rings and pillars in two colours, petals that circle him and are thrown apart by a blow. The HUD underlines twins that are awake, and shows the armour over his health.
+- Rules in `src/game/bonds.ts` and where they matter, numbers in `BOUND` (`src/game/config.ts`), light in `src/render/vfx/bonds.ts`, tests in `tests/bonds.test.ts`, pictures from `pnpm verify:web --part bonds`. No new models or sounds.
+- Bots that choose at random wake one in four runs out of five, the first around wave 14. Over 400 runs each, the sensible one reaches wave 22.3 on average (22.2 before), the expert 27.2 (27.0).
+- Chosen with 18 of 20 points for feel, looks, cost and scope.
+
 ### 2026-12-25: Nhất Đao Lưỡng Đoạn, one stroke, two halves
 
 - Whoever falls by the edge of a blade falls in two: by the katana, *Nhất Thiểm*, *Phản Kiếm*, the crescent of the third cut and the moon sabres. The body stands for a breath with a line of light through it. Then the upper half slides off along the cut, tips over and burns away from the cut outwards, while the lower half sinks the other way.

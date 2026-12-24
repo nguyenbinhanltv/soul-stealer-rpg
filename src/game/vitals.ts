@@ -1,5 +1,6 @@
 /** The ronin's health: being struck, dodging, healing and falling. */
-import { GIFTS, PLAYER } from './config';
+import { isBonded } from './bonds';
+import { BOUND, GIFTS, PLAYER, TICK } from './config';
 import { Math } from './exact';
 import { takeBlow } from './formation';
 import { length } from './math';
@@ -32,10 +33,16 @@ function dodge(w: World): void {
   honourDodge(w);
 }
 
-/** Takes off what gets through his armour, and returns how much that was. */
+/** Takes off what gets through his armour and his mail, and returns how much that was. */
 function lose(w: World, damage: number): number {
   const { player, stats, blessings } = w.state;
-  const taken = Math.min(player.hp, Math.max(1, Math.round(damage * (1 - GIFTS.bones.armour * blessings.bones))));
+  const blow = Math.max(1, Math.round(damage * (1 - GIFTS.bones.armour * blessings.bones)));
+  const kept = Math.min(player.mail, blow);
+  if (kept > 0) {
+    player.mail -= kept;
+    emit(w, { type: 'mailStruck', kept, left: player.mail });
+  }
+  const taken = Math.min(player.hp, blow - kept);
   player.hp -= taken;
   stats.damageTaken += taken;
   return taken;
@@ -60,6 +67,9 @@ export function strikePlayer(w: World, damage: number, dirX: number, dirZ: numbe
   const nz = size > 0 ? dirZ / size : -Math.cos(player.facing);
   if (takeBlow(w, nx, nz)) return;
   const taken = lose(w, damage);
+  player.invulnLeft = PLAYER.hurtInvuln;
+  // The petals have taken all of it, and he does not even break his stride.
+  if (taken === 0) return;
   player.pushX = nx * HURT_PUSH;
   player.pushZ = nz * HURT_PUSH;
   emit(w, { type: 'playerHit', damage: taken, dirX: nx, dirZ: nz });
@@ -67,7 +77,6 @@ export function strikePlayer(w: World, damage: number, dirX: number, dirZ: numbe
     fall(w);
     return;
   }
-  player.invulnLeft = PLAYER.hurtInvuln;
   setAction(player, 'hurt', HURT_TIME);
 }
 
@@ -93,6 +102,7 @@ export function drainPlayer(w: World, damage: number): void {
   const { player, phase } = w.state;
   if (phase !== 'playing' || w.invulnerable) return;
   const taken = lose(w, damage);
+  if (taken === 0) return;
   emit(w, { type: 'drain', damage: taken, x: player.x, z: player.z });
   if (player.hp <= 0) fall(w);
 }
@@ -100,9 +110,19 @@ export function drainPlayer(w: World, damage: number): void {
 export function healPlayer(w: World, amount: number): void {
   const { player } = w.state;
   const healed = Math.min(amount, player.maxHp - player.hp);
+  if (isBonded(w.state.blessings, 'mail')) {
+    const { share, most } = BOUND.mail;
+    player.mail = Math.min(player.maxHp * most, player.mail + (amount - healed) * share);
+  }
   if (healed <= 0) return;
   player.hp += healed;
   if (healed >= ANNOUNCED_HEAL) emit(w, { type: 'playerHeal', amount: healed });
+}
+
+/** The mail loses its petals one by one. */
+export function wearMail(w: World): void {
+  const { player } = w.state;
+  player.mail = Math.max(0, player.mail - player.maxHp * BOUND.mail.wears * TICK);
 }
 
 function fall(w: World): void {

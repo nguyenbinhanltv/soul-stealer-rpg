@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Twenty-six parts play side by side, a few at a time, each on a page of its own; the
+// Twenty-seven parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, turning, parry, halves, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, turning, parry, halves, bonds, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -1043,6 +1043,165 @@ async function playParry(game) {
   check('his reflection finds a sword in the way of its own', clash.attack === 'cut' || clash.attack === 'iai', clash.attack);
   await thaw();
   await dispose(game, 'the answering blade');
+}
+
+/** Song Liên: the lotus that wakes a bond, and what each of the four bonds does. */
+async function playBonds(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const { state, debug } = sim;
+    state.wave.timer = 1e9;
+    state.player.autoSlash = false;
+    debug.setInvulnerable(true);
+    const drain = sim.drainEvents;
+    window.__SEEN__ = [];
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__SEEN__.push(...events);
+      return events;
+    };
+    window.__ONLY__ = (...ids) => {
+      state.enemies.length = state.telegraphs.length = state.orbs.length = 0;
+      for (const id of Object.keys(state.blessings)) state.blessings[id] = 0;
+      for (const id of ids) debug.bless(id);
+      Object.assign(state.player, { x: 0, z: 0, vx: 0, vz: 0, facing: 0.5, action: 'idle', hp: state.player.maxHp, mail: 0 });
+      window.__SEEN__.length = 0;
+    };
+    window.__STAND__ = (kind, x, z, more = {}) => {
+      const id = debug.spawn(kind, x, z);
+      Object.assign(state.enemies.find((e) => e.id === id), { anim: 'idle', animTime: 0, animDuration: 0, cooldown: 1e6, y: 0, py: 0, hp: 1e4, maxHp: 1e4, speed: 0, ...more });
+    };
+  });
+  const seen = (type) => page.evaluate((name) => window.__SEEN__.filter((event) => event.type === name), type);
+
+  // --- The lotus with two gifts in it ----------------------------------------------------------------
+  await page.evaluate(() => {
+    window.__ONLY__('thunder', 'thunder', 'gale');
+    window.__HON_KIEM__.sim.debug.offer();
+  });
+  await freezeWhen((state) => state.offer?.time > 2.6);
+  await shoot('bond-offer');
+  const labels = await page.evaluate(() => {
+    const boxes = [...document.querySelectorAll('.offer__label')].map((label) => label.getBoundingClientRect());
+    const apart = boxes.every((a, i) => boxes.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+    const inside = boxes.every(({ left, right, top, bottom }) => left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight);
+    return { bonds: [...document.querySelectorAll('.offer__bond')].map((bond) => bond.textContent), fits: apart && inside };
+  });
+  check('one lotus tells which bond it would wake, and the labels still fit', labels.bonds.length === 1 && labels.bonds[0].includes('Phong Lôi') && labels.fits, labels.bonds.join());
+  await thaw();
+  await page.evaluate(() => {
+    const { state } = window.__HON_KIEM__.sim;
+    const { x, z } = state.offer.lotuses.find(({ blessing }) => blessing === 'gale');
+    Object.assign(state.player, { x, z });
+  });
+  await until(() => window.__SEEN__.some((event) => event.type === 'bond'), undefined, 6_000);
+  await page.evaluate(() => {
+    const { state } = window.__HON_KIEM__.sim;
+    window.__SINCE__ = state.time;
+    // The choice has called the next wave.
+    state.wave.timer = 1e9;
+  });
+  await freezeWhen((state) => state.time - window.__SINCE__ > 0.72);
+  await shoot('bond-wakes');
+  check('taking it wakes the bond', (await seen('bond'))[0]?.bond === 'storm' && (await page.locator('.hud .gift[data-bond]').count()) === 2);
+  await thaw();
+  await page.waitForTimeout(1500);
+
+  // --- Phong Lôi --------------------------------------------------------------------------------------
+  await page.evaluate(() => {
+    window.__ONLY__('gale', 'gale', 'thunder', 'thunder');
+    window.__STAND__('husk', 1.6, 2);
+    window.__STAND__('husk', 3.6, 3.8);
+    window.__STAND__('brute', -0.8, 4);
+    window.__HON_KIEM__.sim.state.player.home = true;
+  });
+  await page.waitForTimeout(900);
+  await page.keyboard.down('KeyS');
+  await page.keyboard.down('KeyD');
+  await page.keyboard.press('Space');
+  await freezeWhen(() => window.__SEEN__.some((event) => event.type === 'thunder' && event.fromY > 9), undefined, 10_000);
+  await shoot('bond-storm');
+  await page.keyboard.up('KeyS');
+  await page.keyboard.up('KeyD');
+  const bolts = await seen('thunder');
+  check('a dash calls lightning down, and it leaps on', bolts.length === 3 && bolts.filter(({ fromY }) => fromY > 9).length === 1, `${bolts.length} bolts`);
+  await thaw();
+  await page.waitForTimeout(600);
+
+  // --- Nguyệt Kiếm --------------------------------------------------------------------------------------
+  await page.evaluate(() => {
+    const { state, debug } = window.__HON_KIEM__.sim;
+    window.__ONLY__('moons', 'moons', 'swords', 'swords');
+    for (const [archetype, tier] of [['slash', 3], ['pierce', 3], ['crush', 2]]) debug.grantBlade(archetype, tier);
+    window.__STAND__('husk', 1, 2);
+    window.__STAND__('brute', 2.6, 5);
+    window.__STAND__('husk', -1.6, 4.6);
+  });
+  await page.waitForTimeout(1800);
+  await page.evaluate(() => {
+    const { state } = window.__HON_KIEM__.sim;
+    state.soul.edge = 12;
+    window.__SEEN__.length = 0;
+    Object.assign(state.player, { home: false, nextCombo: 2, comboLeft: 9 });
+  });
+  await page.keyboard.press('KeyJ');
+  await freezeWhen((state) => state.blades.filter(({ phase, phaseTime }) => phase === 'flight' && phaseTime > 0.14).length >= 2, undefined, 10_000);
+  await shoot('bond-moonlit');
+  check('the blades set out with the crescent', (await seen('crescent')).length === 1 && (await seen('volleyLaunch')).length === 1);
+  await thaw();
+  await until((state) => state.volley.phase === 'ready', undefined, 12_000);
+
+  // --- Thủy Hỏa -----------------------------------------------------------------------------------------
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    window.__ONLY__('mirror', 'mirror', 'ember', 'ember');
+    sim.state.blades.length = 0;
+    sim.state.soul.fervor = 0.1;
+    window.__STAND__('husk', 0.3, 1.2, { cooldown: 0, speed: 3 });
+    // He steps aside at the last moment.
+    const step = sim.step;
+    sim.step = (input) => {
+      const [foe] = sim.state.enemies;
+      const late = foe?.anim === 'windup' && foe.animDuration - foe.animTime < 0.09;
+      if (late && sim.state.still.restLeft === 0) Object.assign(sim.state.player, { dashBuffer: 0.2, dashCooldownLeft: 0 });
+      step(input);
+    };
+  });
+  await until((state) => state.still.left > 0, undefined, 20_000);
+  await page.evaluate(() => (window.__SINCE__ = window.__HON_KIEM__.sim.state.time));
+  await freezeWhen((state) => state.time - window.__SINCE__ > 0.42);
+  await shoot('bond-tide');
+  const fervor = await page.evaluate(() => window.__HON_KIEM__.sim.state.soul.fervor);
+  check('still water stirs his fervor', fervor > 0.4, fervor.toFixed(2));
+  await thaw();
+
+  // --- Liên Giáp ----------------------------------------------------------------------------------------
+  await page.evaluate(() => {
+    const { state, debug } = window.__HON_KIEM__.sim;
+    window.__ONLY__('lotus', 'lotus', 'bones', 'bones', 'bones');
+    state.still.left = 0;
+    state.still.restLeft = 1e6;
+    state.player.hp = state.player.maxHp;
+    state.player.mail = state.player.maxHp * 0.25;
+    window.__STAND__('husk', 0.4, 1.4, { cooldown: 0.9, speed: 3 });
+    debug.setInvulnerable(false);
+  });
+  await until((_, api) => api.hud.get().mail > 0);
+  await freezeWhen(() => window.__SEEN__.some((event) => event.type === 'mailStruck'), undefined, 20_000);
+  await shoot('bond-mail');
+  const { hp, maxHp, mail } = await page.evaluate(() => window.__HON_KIEM__.sim.state.player);
+  check('the petals take a blow, and his health is whole', hp === maxHp && mail > 0 && (await seen('playerHit')).length === 0, `${mail.toFixed(0)} left`);
+  await page.evaluate(() => window.__HON_KIEM__.sim.debug.setInvulnerable(true));
+  await thaw();
+  await page.keyboard.press('Escape');
+  await page.locator('.paused .bonds li').first().waitFor({ timeout: 5_000 });
+  await page.waitForTimeout(500);
+  await shoot('bond-paused');
+  const awake = await page.locator('.paused .bonds li').allTextContents();
+  check('the pause menu tells what is awake', awake.length === 1 && awake[0].startsWith('Liên Giáp'), awake.join());
+  await dispose(game, 'the bonds');
 }
 
 /** Nhất Đao Lưỡng Đoạn: whoever falls by the edge of a blade falls in two. */
@@ -2476,7 +2635,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);

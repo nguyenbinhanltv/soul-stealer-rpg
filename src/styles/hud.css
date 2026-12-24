@@ -384,6 +384,31 @@
   height: 10px;
   clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
 }
+.health__mail {
+  margin-left: 7px;
+  font-size: 21px;
+}
+/* Liên Giáp: a line over the bar, as long as the mail is strong. */
+.health__petals {
+  position: relative;
+  height: 0;
+}
+.health__petals::before {
+  position: absolute;
+  bottom: 12px;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: rgb(var(--paper));
+  opacity: 0;
+  transform: scaleX(clamp(0, var(--mail), 1));
+  transform-origin: left;
+  transition: opacity 200ms;
+  content: '';
+}
+.health__petals[data-worn='true']::before {
+  opacity: 0.92;
+}
 .health--low .meter__fill {
   background: rgb(var(--danger));
 }

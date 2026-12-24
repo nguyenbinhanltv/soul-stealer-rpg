@@ -1,4 +1,5 @@
 /** Soul fervor and Conquest Rank: what makes the ronin stronger as a run goes on. */
+import { isBonded } from './bonds';
 import { GIFTS, RANK_BONUS, rankFrom, RESONANCE, SLASH, SOUL, TEMPER, TICK } from './config';
 import { Math } from './exact';
 import { clamp, lerp } from './math';
@@ -18,7 +19,8 @@ export const stir = (w: World, souls: number) => addFervor(w, souls * SOUL.fervo
 const SLOWEST_DRAIN = 0.25;
 
 export function drainFervor(w: World): void {
-  const { soul, blessings } = w.state;
+  const { soul, blessings, still } = w.state;
+  if (still.left > 0 && isBonded(blessings, 'tide')) return;
   const slowed = 1 - GIFTS.ember.drain * blessings.ember;
   addFervor(w, -SOUL.fervorDecay * lerp(SLOWEST_DRAIN, 1, soul.fervor) * slowed * TICK);
 }

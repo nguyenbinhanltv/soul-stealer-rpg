@@ -259,6 +259,10 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'chimes', rate: 1.25 };
     case 'blessing':
       return { sound: 'rank', rate: 1.2, gain: 0.8 };
+    case 'bond':
+      return { sound: 'chimes', rate: 0.8, gain: 1.1 };
+    case 'mailStruck':
+      return { sound: 'catch', rate: event.left > 0 ? 1.35 : 0.8 };
     case 'thunder':
       // What an awakened sword calls down has a voice of its own.
       return event.divine ? null : { sound: 'crit', rate: 0.62, gain: 0.8, x: event.x };

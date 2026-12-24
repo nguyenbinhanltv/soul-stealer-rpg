@@ -98,6 +98,7 @@ function advanceVolley(w: World): void {
   const plan = w.volley;
   const pressed = player.volleyBuffer > 0;
   const wheelPressed = player.wheelBuffer > 0;
+  if (plan.called) heed(w);
   switch (volley.phase) {
     case 'ready':
       if (player.action === 'dash' || player.action === 'myriad' || isFlashing(player)) break;
@@ -129,7 +130,16 @@ function advanceVolley(w: World): void {
 /** Seconds from one blade leaving to the next. */
 const GAP = { peacock: VOLLEY.stagger, bell: BELL.gap, geese: 0 } as const;
 
-function launch(w: World): void {
+/** Nguyệt Kiếm: a crescent calls them. They set out at no cost, or come home if they are out already. */
+function heed(w: World): void {
+  const { volley } = w.state;
+  w.volley.called = false;
+  if (volley.phase === 'flying') w.volley.age = VOLLEY.autoRecall;
+  else if (volley.phase !== 'wheel' && volley.phase !== 'recalling') launch(w, true);
+}
+
+/** `free`: nobody has thrown them, so his hands stay on the sword, and they are ready again as soon as they are back. */
+function launch(w: World, free = false): void {
   const { player, formation } = w.state;
   const { id } = formation;
   finishMerge(w);
@@ -155,7 +165,8 @@ function launch(w: World): void {
     else blade.side = wingOf(blade.slot, w.state.blades.length) < 0 ? -1 : 1;
   }
   beginVolley(w, id);
-  setAction(player, 'cast', CAST_TIME);
+  w.volley.free = free;
+  if (!free) setAction(player, 'cast', CAST_TIME);
   emit(w, { type: 'volleyLaunch', count: blades.length, targetId: target ? target.id : 0 });
 }
 
@@ -167,6 +178,7 @@ function beginVolley(w: World, formation: FormationId): void {
   w.volley.spent.length = 0;
   w.volley.age = 0;
   w.volley.recallWanted = false;
+  w.volley.free = false;
 }
 
 /** Fervor burns, and the fan opens into the wheel. */
@@ -251,9 +263,9 @@ function recall(w: World): void {
 
 function finishRecall(w: World): void {
   const { volley, player } = w.state;
-  const { returning, power } = w.volley;
+  const { returning, power, free } = w.volley;
   volley.phase = 'cooldown';
-  volley.cooldownLeft = volley.cooldown;
+  volley.cooldownLeft = free ? 0 : volley.cooldown;
   if (returning < VOLLEY.cleaveMinBlades) return;
   emit(w, { type: 'recallCleave', x: player.x, z: player.z, radius: VOLLEY.cleaveRadius });
   // Grows with the blades that took part, but slower than they do.

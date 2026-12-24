@@ -3,6 +3,7 @@
  * edge is full, the next finishing cut lets them all go: a crescent that flies
  * straight on, through everyone in its way.
  */
+import { isBonded } from './bonds';
 import { strikeEnemy } from './combat';
 import { ARENA, CRESCENT, GIFTS, TICK } from './config';
 import { Math } from './exact';
@@ -30,6 +31,7 @@ export function loose(w: World, facing: number): void {
   const damage = CRESCENT.damage * player.damageMul;
   send(w, facing, damage);
   emit(w, { type: 'crescent', x: player.x + Math.sin(facing) * START, z: player.z + Math.cos(facing) * START, facing });
+  if (isBonded(blessings, 'moonlit')) w.volley.called = true;
   const { first, more, angle } = GIFTS.moons;
   if (blessings.moons === 0) return;
   for (const way of [-1, 1]) send(w, facing + way * angle, damage * (first + more * (blessings.moons - 1)));
