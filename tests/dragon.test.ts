@@ -162,6 +162,22 @@ describe('the dragon', () => {
     }
   });
 
+  it('swims along the shore when its way round him would lead out of the pond', () => {
+    // From one side of the pond to the other, wherever it goes down and whichever way it turns.
+    for (let seed = 1; seed <= 24; seed++) {
+      const angle = (seed / 24) * 2 * Math.PI;
+      const meeting = meet(Math.sin(angle) * 12, Math.cos(angle) * 12, seed);
+      const { field, dragon } = meeting;
+      const { player } = field.state;
+      Object.assign(player, { x: Math.sin(angle + 2.6) * 9, z: Math.cos(angle + 2.6) * 9 });
+      provoke(meeting, 'coil');
+      field.until(() => {
+        expect(Math.hypot(dragon.x, dragon.z)).toBeLessThanOrEqual(ARENA.radius - dragon.radius + 1e-6);
+        return dragon.anim === 'recover';
+      });
+    }
+  });
+
   it('keeps the coil inside the pond when he stands at the rim', () => {
     const meeting = meet(0, 4);
     const { field, dragon } = meeting;

@@ -334,8 +334,11 @@ function encircle(dragon: Enemy, mind: DragonMind, progress: number): void {
   else dragon.y = Math.max(dragon.y, lerp(-DEPTH, 0, smoothstep((progress - from) / (to - from))));
 }
 
-/** Along a path of its own, looking where it goes. */
-function goTo(dragon: Enemy, x: number, z: number): void {
+/** Along a path of its own, looking where it goes. Where that would lead out of the pond, it follows the shore. */
+function goTo(dragon: Enemy, wantedX: number, wantedZ: number): void {
+  const part = Math.min(1, (ARENA.radius - dragon.radius) / Math.max(0.001, length(wantedX, wantedZ)));
+  const x = wantedX * part;
+  const z = wantedZ * part;
   const dx = x - dragon.x;
   const dz = z - dragon.z;
   if (length(dx, dz) > 1e-3) dragon.facing = turnTowards(dragon.facing, Math.atan2(dx, dz), 0.35, 14 * TICK);
