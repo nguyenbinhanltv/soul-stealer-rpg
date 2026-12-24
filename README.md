@@ -122,7 +122,8 @@ For releases and the cluster, see [Deployment](docs/DEPLOYMENT.md#troubleshootin
 
 ## License
 
-[MIT](LICENSE) © 2026 [nguyenbinhanltv](https://github.com/nguyenbinhanltv). It covers the code, the documents and every model that scripts in this repository build. Two things have terms of their own:
+[MIT](LICENSE) © 2026 [nguyenbinhanltv](https://github.com/nguyenbinhanltv), for everything in this repository: code, documents, pictures and models.
 
-- The figure of the ronin (`scripts/ronin/figure.glb`, `scripts/ronin/figure.webp` and `public/assets/ronin.glb`) was generated with [Tripo](https://www.tripo3d.ai) and finished in [AAA Studio](https://github.com/nguyenbinhanltv/aaa-studio). Tripo's terms apply to it.
-- The fonts Be Vietnam Pro and Cormorant Garamond, which are installed as packages and shipped with the built game, are under the SIL Open Font License 1.1.
+The figure of the ronin was generated with [Tripo](https://www.tripo3d.ai) and finished in [AAA Studio](https://github.com/nguyenbinhanltv/aaa-studio). The other models are built by the scripts in `scripts/blender`.
+
+The fonts Be Vietnam Pro and Cormorant Garamond are not part of this repository. They are installed as packages, ship with the built game, and stay under the SIL Open Font License 1.1.
