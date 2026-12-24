@@ -27,6 +27,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **Moments of skill.** A dash at an enemy that reels becomes *Nhất Thiểm*, one cut from the sheath that tells when the sword is home again. A dodge at the last instant slows every enemy, a katana full of souls lets its third cut fly, and high fervor turns the blades into a wheel.
 - **Riding the sword.** Hold on to a dash, and he steps on to his best blade: *Ngự Kiếm Phi Hành*. It carries him across the pond at twice his pace, over rings of water and out of reach of drowned hands, and throws aside whoever is in the way. Where he leaps off, the blade shoots on without him.
 - **Ten thousand swords.** Everything he does well adds to his sword intent. Once it is full he raises two fingers, and *Vạn Kiếm Quy Tông* begins: every sword that ever sank in the pond rises, rains down on his enemies, and returns to one that falls from the sky.
+- **A book of souls.** *Vạn Hồn Lục* keeps everybody he has met and every blade he has forged. Each of them stands on the pond in 3D, to be turned about and looked at, and shows what it does without doing him any harm. Whoever he has only heard of is a drawing in ink.
 - **A leaderboard**, for all time and for the week.
 
 | | |
@@ -53,6 +54,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Quỷ Môn, the ghost gate, stands open | Its doors smashed in, with stolen souls on the ridge |
 | ![The ronin standing side-on upon a glowing sword that leaves two lines of light on the water, by the shore](docs/images/ride.jpg) | ![The ronin back on his feet, and the sword shooting ahead of him between streaks of light](docs/images/ride-dart.jpg) |
 | Riding the sword along the shore | He leaps off, and it shoots on |
+| ![A page of the book: the horned head of a blue dragon above dark water, a list of names on the left and its story on the right](docs/images/book.jpg) | ![The same page with a red strip across the water, along which the dragon will strike at the ronin](docs/images/book-moves.jpg) |
+| Vạn Hồn Lục, the book of souls | It shows what it does |
 
 ## Controls
 

@@ -324,6 +324,10 @@
   .title__start {
     margin: 6px 0 8px;
   }
+  /* Beside the seasons there is no room left for the controls. They are in the pause menu as well. */
+  .ui[data-touch='true'] .title .controls--compact {
+    display: none;
+  }
   .paused {
     gap: 20px;
   }
@@ -498,5 +502,15 @@
   }
   .fallen__wave {
     font-size: 72px;
+  }
+}
+
+/* The narrowest phones: what does not fit in one line takes two. */
+@media (max-width: 360px) {
+  .controls--compact .controls__row {
+    white-space: normal;
+  }
+  .controls dd {
+    flex: none;
   }
 }

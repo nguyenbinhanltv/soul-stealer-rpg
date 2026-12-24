@@ -69,7 +69,7 @@ export function strikePlayer(w: World, damage: number, dirX: number, dirZ: numbe
 export function seizePlayer(w: World, enemyId: number, dirX: number, dirZ: number): boolean {
   const { player, phase } = w.state;
   // No hands reach up to the blade he rides.
-  if (phase !== 'playing' || player.heldBy !== 0 || player.action === 'ride') return false;
+  if ((phase !== 'playing' && phase !== 'gallery') || player.heldBy !== 0 || player.action === 'ride') return false;
   if (player.dodgeLeft > 0) {
     dodge(w);
     return false;

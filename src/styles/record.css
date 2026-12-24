@@ -1,0 +1,375 @@
+/* The Record of Ten Thousand Souls: contents on the left, the page on the right, and between them whoever it tells of. */
+
+.record {
+  --margin: 52px;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / 300px minmax(0, 1fr) 340px;
+  column-gap: 32px;
+}
+.record::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgb(var(--ink) / 0.86), rgb(var(--ink) / 0.78) 13%, rgb(var(--ink) / 0.5) 22%, transparent 36%),
+    linear-gradient(270deg, rgb(var(--ink) / 0.86), rgb(var(--ink) / 0.78) 16%, rgb(var(--ink) / 0.44) 26%, transparent 40%);
+  content: '';
+  pointer-events: none;
+}
+.record__stage {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  cursor: grab;
+  touch-action: none;
+}
+.record__stage:active {
+  cursor: grabbing;
+}
+.record > :not(.record__stage) {
+  position: relative;
+  z-index: 1;
+}
+/* What lies between the words belongs to the picture. */
+.record__head,
+.record__page,
+.record__close {
+  pointer-events: none;
+}
+.record__page .button,
+.record__close .button {
+  pointer-events: auto;
+}
+
+.record__head {
+  grid-column: 1 / -1;
+}
+.record__head .menu__title {
+  font-size: 46px;
+}
+.record__motto {
+  margin-top: 4px;
+  color: var(--text-soft);
+  font-size: 19px;
+}
+
+.record__contents {
+  grid-column: 1;
+  align-self: center;
+  max-height: 100%;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.record__contents ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.record__entry {
+  display: grid;
+  grid-template-columns: 22px auto minmax(0, 1fr);
+  align-items: baseline;
+  align-content: center;
+  width: 100%;
+  min-height: 38px;
+  color: var(--text-soft);
+  text-align: left;
+  transition: color 160ms;
+}
+.record__entry .lozenge {
+  align-self: center;
+}
+.record__name {
+  font-size: 23px;
+  line-height: 1.25;
+}
+.record__meaning {
+  overflow: hidden;
+  margin-left: 12px;
+  color: var(--text-faint);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record__entry[data-known='false'],
+.record__tier[data-known='false'] {
+  color: rgb(var(--paper) / 0.5);
+}
+.record__entry:hover,
+.record__tier:hover,
+.record__entry[aria-current],
+.record__tier[aria-current] {
+  color: var(--text);
+}
+.record__entry[aria-current] .record__name,
+.record__tier[aria-current] {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 6px;
+}
+.record__entry:focus-visible,
+.record__tier:focus-visible {
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+.record__blades {
+  display: grid;
+  gap: 2px;
+  margin-top: 18px !important;
+}
+.record__family {
+  display: flex;
+  align-items: center;
+}
+.record__family .glyph {
+  width: 12px;
+  height: 34px;
+  margin: 0 12px 0 -2px;
+}
+.record__tier {
+  min-width: 44px;
+  min-height: 38px;
+  color: var(--text-soft);
+  font-size: 19px;
+}
+.record__tier[data-awake='true'] {
+  color: rgb(var(--divine));
+}
+
+.record__page {
+  grid-column: 3;
+  align-self: center;
+  animation: appear 420ms backwards;
+}
+.record__title {
+  font-size: 54px;
+  line-height: 1.02;
+}
+.record__rank {
+  color: var(--text-soft);
+}
+.record__sub {
+  margin: 6px 0 20px;
+  font-size: 25px;
+  line-height: 1.2;
+}
+.record__tale {
+  font-size: 17px;
+  line-height: 1.5;
+}
+.record__advice {
+  margin-top: 14px;
+  color: var(--text-soft);
+  font-size: 15px;
+}
+.record__advice--divine {
+  color: rgb(var(--divine));
+}
+.record__advice--divine b {
+  font-size: 19px;
+}
+.record__facts {
+  display: flex;
+  gap: 36px;
+  margin: 22px 0 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+.record__facts dd {
+  font-size: 23px;
+  line-height: 1.3;
+}
+.record__facts .record__prey {
+  font-size: 15px;
+}
+
+.record__close {
+  grid-column: 1;
+  margin-top: 20px;
+}
+
+@media (max-width: 1180px), (max-height: 760px) {
+  .record {
+    grid-template-columns: 260px minmax(0, 1fr) 280px;
+    column-gap: 20px;
+  }
+  .record__head .menu__title {
+    font-size: 36px;
+  }
+  .record__entry {
+    min-height: 32px;
+  }
+  .record__name {
+    font-size: 20px;
+  }
+  .record__tier {
+    min-height: 34px;
+  }
+  .record__title {
+    font-size: 42px;
+  }
+  .record__sub {
+    margin-bottom: 12px;
+    font-size: 21px;
+  }
+  .record__tale {
+    font-size: 15px;
+  }
+  .record__advice {
+    font-size: 14px;
+  }
+}
+
+/* Phones on their side: only the names, and the way out beside the heading. */
+@media (max-height: 560px) {
+  .record {
+    grid-template: auto minmax(0, 1fr) / 190px minmax(0, 1fr) 236px;
+    row-gap: 8px;
+  }
+  .record__head {
+    grid-column: 1 / 3;
+  }
+  .record__head .menu__title {
+    font-size: 26px;
+  }
+  .record__motto {
+    margin-top: 0;
+    font-size: 15px;
+  }
+  .record__contents {
+    align-self: stretch;
+    padding-bottom: 28px;
+    mask-image: linear-gradient(0deg, transparent, #000 36px);
+  }
+  .record__meaning {
+    display: none;
+  }
+  .record__entry {
+    min-height: 40px;
+  }
+  .record__tier {
+    min-width: 32px;
+    min-height: 40px;
+    font-size: 17px;
+  }
+  .record__family .glyph {
+    width: 9px;
+    height: 26px;
+    margin-right: 6px;
+  }
+  .record__page {
+    align-self: end;
+  }
+  .record__title {
+    font-size: 30px;
+  }
+  .record__sub {
+    margin: 0 0 6px;
+    font-size: 17px;
+  }
+  .record__tale {
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .record__advice {
+    margin-top: 6px;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .record__facts {
+    gap: 22px;
+    margin: 8px 0 0;
+    padding-top: 6px;
+  }
+  .record__facts dd {
+    font-size: 17px;
+  }
+  .record__facts .record__prey {
+    font-size: 13px;
+  }
+  .record__close {
+    grid-row: 1;
+    grid-column: 3;
+    justify-self: end;
+    margin-top: 0;
+  }
+}
+
+/* Upright: the contents become a strip along the bottom, with the page above it. */
+@media (max-width: 720px) and (min-height: 561px) {
+  .record {
+    grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr) auto;
+    row-gap: 12px;
+  }
+  .record::before {
+    background: linear-gradient(0deg, rgb(var(--ink) / 0.9), rgb(var(--ink) / 0.78) 38%, transparent 62%), linear-gradient(180deg, rgb(var(--ink) / 0.72), transparent 24%);
+  }
+  .record__head {
+    grid-column: 1;
+  }
+  .record__head .menu__title {
+    font-size: 30px;
+  }
+  .record__motto {
+    font-size: 16px;
+  }
+  .record__close {
+    grid-row: 1;
+    grid-column: 2;
+    margin-top: 0;
+  }
+  .record__page {
+    grid-row: 3;
+    grid-column: 1 / -1;
+  }
+  .record__title {
+    font-size: 36px;
+  }
+  .record__sub {
+    margin-bottom: 8px;
+    font-size: 19px;
+  }
+  .record__advice {
+    margin-top: 8px;
+  }
+  .record__facts {
+    margin: 12px 0 4px;
+    padding-top: 10px;
+  }
+  .record__contents {
+    grid-row: 4;
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    overflow: auto hidden;
+    /* A strip that runs on past the edge of the screen. */
+    margin: 0 calc(-1 * var(--right)) 0 calc(-1 * var(--left));
+    padding: 0 var(--right) 0 var(--left);
+  }
+  .record__foes,
+  .record__blades,
+  .record__family {
+    display: flex;
+    flex: none;
+    align-items: center;
+  }
+  .record__foes {
+    gap: 20px;
+  }
+  .record__blades {
+    gap: 14px;
+    margin-top: 0 !important;
+  }
+  .record__entry {
+    grid-template-columns: 16px auto;
+    min-height: 44px;
+  }
+  .record__meaning {
+    display: none;
+  }
+  .record__tier {
+    min-height: 44px;
+  }
+}

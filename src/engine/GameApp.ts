@@ -9,7 +9,7 @@ import { lastingPower } from '../game/progression';
 import { omenOf } from '../game/signs';
 import { createSim } from '../game/sim';
 import { answerTo } from '../game/wounds';
-import type { BiomeId, EliteTrait, GameEvent, LotusState, OfferState, PlayerInput, Sim } from '../game/types';
+import type { BiomeId, EliteTrait, Exhibit, GameEvent, LotusState, OfferState, PlayerInput, Sim } from '../game/types';
 import { Ladder } from '../net/ladder';
 import { createActorSystems } from '../render/actors';
 import { LoadedAssets } from '../render/assets';
@@ -25,6 +25,7 @@ import { rankAt, roman } from '../ui/format';
 import type { GameCommands, HudBanner, HudStore, Screen } from '../ui/store';
 import { InputController } from './input';
 import { readRecord, surpasses, writeRecord, type RunRecord } from './record';
+import { fell, forge, isKnown, meet, readSouls, writeSouls } from './souls';
 
 const MAX_STEPS = 5;
 const HUD_INTERVAL = 1 / 12;
@@ -175,7 +176,7 @@ export class GameApp implements GameCommands {
     };
     applyMotion();
     motion.addEventListener('change', applyMotion, options);
-    this.hud.set({ screen: 'loading', progress: 0, error: null, best: readRecord(), quality, sound: this.sound.level });
+    this.hud.set({ screen: 'loading', progress: 0, error: null, best: readRecord(), souls: readSouls(readRecord()), quality, sound: this.sound.level });
     this.ladder = new Ladder(this.hud);
     if (new URLSearchParams(location.search).has('automation')) {
       Object.assign(window, { __HON_KIEM__: { app: this, sim: this.sim, hud: this.hud } });
@@ -247,6 +248,7 @@ export class GameApp implements GameCommands {
     if (this.paused || this.lost || this.sim.state.phase !== 'playing' || !this.ctx) return;
     this.paused = true;
     // The tab may be closed from here.
+    writeSouls(this.hud.get().souls);
     this.saveBest();
     this.input.release();
     this.input.enabled = false;
@@ -311,6 +313,43 @@ export class GameApp implements GameCommands {
 
   sign(name: string): void {
     void this.ladder.sign(name);
+  }
+
+  openRecord(): void {
+    if (this.lost || this.sim.state.phase !== 'title') return;
+    this.input.release();
+    this.readPage(this.hud.get().page);
+    this.hud.set({ screen: 'record' });
+  }
+
+  readPage(page: Exhibit): void {
+    this.rig.face();
+    this.turnTo(page, false);
+  }
+
+  perform(on: boolean): void {
+    this.turnTo(this.hud.get().page, on);
+  }
+
+  closeRecord(): void {
+    if (this.sim.state.phase === 'gallery') this.toTitle();
+  }
+
+  turnPage(yaw: number, pitch: number): void {
+    this.rig.turn(yaw, pitch);
+  }
+
+  approachPage(factor: number): void {
+    this.rig.approach(factor);
+  }
+
+  private turnTo(page: Exhibit, acting: boolean): void {
+    if (this.lost || !this.ctx) return;
+    const known = isKnown(this.hud.get().souls, page);
+    this.stillness.hearsay = !known;
+    this.hitstop = 0;
+    this.sim.show(page, acting && known);
+    this.hud.set({ page, acting: this.sim.state.gallery.acting });
   }
 
   openLadder(span: Span): void {
@@ -385,6 +424,7 @@ export class GameApp implements GameCommands {
 
     for (const event of this.sim.drainEvents()) {
       this.react(event);
+      this.remember(event);
       this.sound.onEvent(event, state);
       for (const system of this.systems) system.onEvent?.(event, state);
     }
@@ -698,16 +738,37 @@ export class GameApp implements GameCommands {
     return { wave: wave.number, points: rank.points, kills: stats.kills, time: Math.round(stats.time * 10) / 10 };
   }
 
+  /** A run is under way, or has just ended. */
+  private get running(): boolean {
+    const { phase } = this.sim.state;
+    return phase === 'playing' || phase === 'dead';
+  }
+
+  /** Adds to the record what he meets, fells and forges, as long as it is in earnest. */
+  private remember(event: GameEvent): void {
+    if (this.sim.state.phase !== 'playing') return;
+    const { souls } = this.hud.get();
+    let next = souls;
+    if (event.type === 'enemySpawn') next = meet(souls, event.kind);
+    else if (event.type === 'kill') next = fell(souls, event.kind);
+    else if (event.type === 'bladeGained' || event.type === 'bladeMerged') next = forge(souls, event.archetype, event.tier);
+    if (next === souls) return;
+    this.hud.set({ souls: next });
+    // Whoever is new in it is written down at once, the count of the fallen only now and then.
+    if (event.type !== 'kill') writeSouls(next);
+  }
+
   private saveBest(): void {
     const { result } = this;
-    if (this.sim.state.phase === 'title' || !surpasses(result, this.hud.get().best)) return;
+    if (!this.running || !surpasses(result, this.hud.get().best)) return;
     writeRecord(result);
     this.hud.set({ best: result });
   }
 
   /** He has fallen or given up. Either way the run counts as far as it went. */
   private endRun(): void {
-    if (this.sim.state.phase === 'title') return;
+    if (!this.running) return;
+    writeSouls(this.hud.get().souls);
     this.saveBest();
     this.ladder.finish(this.result);
   }

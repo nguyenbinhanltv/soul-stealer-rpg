@@ -154,7 +154,8 @@ export function createSky(ctx: RenderContext): Sky {
     update(frame: FrameInfo, sim: Readonly<SimState>) {
       dome.position.set(ctx.anchors.root.x, 0, ctx.anchors.root.z);
       const direction = material.uniforms.uDiscDir.value as Vector3;
-      const title = sim.phase === 'title';
+      // Both are seen from low down, with the horizon in the picture.
+      const title = sim.phase === 'title' || sim.phase === 'gallery';
       const ease = 1 - Math.exp(-1.6 * frame.dt);
       direction.lerp(title ? TITLE_DIRECTION : PLAY_DIRECTION, ease).normalize();
       disc.lerp(title ? TITLE_DISC : PLAY_DISC, ease);

@@ -8,6 +8,7 @@ import { updateCrescents } from './crescent';
 import { raise, updateEnemies } from './enemies';
 import { defeat, isAlive } from './enemies/common';
 import { resetFan, snapToFan } from './fan';
+import { direct, giveGround, hang, holdStill, presentBlade } from './gallery';
 import { advanceWarnings, updateHazards } from './hazards';
 import { updateLock } from './lock';
 import { countDown } from './math';
@@ -21,7 +22,7 @@ import { isRiding, leapOff } from './ride';
 import { Rng } from './rng';
 import { omenOf } from './signs';
 import { flow } from './still';
-import type { BladeArchetype, BladeTier, GameEvent, PlayerInput, RunOptions, Sim } from './types';
+import type { BladeArchetype, BladeTier, Exhibit, GameEvent, PlayerInput, RunOptions, Sim } from './types';
 import { setAction } from './vitals';
 import { beginVigil, keepVigil, updateBlades } from './volley';
 import { changeSeason, startWave, updateWaves } from './waves';
@@ -148,11 +149,29 @@ function mourn(w: World, foesMove: boolean): void {
   freeOrbs(w);
 }
 
+/** One tick of an open page. */
+function exhibit(w: World): void {
+  const { blades, gallery } = w.state;
+  if (gallery.exhibit?.sort === 'blade') {
+    for (const blade of blades) presentBlade(blade);
+    return;
+  }
+  if (!gallery.acting) {
+    holdStill(w);
+    return;
+  }
+  updatePlayer(w, giveGround(w));
+  moveFoes(w);
+  updateOrbs(w);
+  direct(w);
+}
+
 function step(w: World, input: PlayerInput): void {
   const foesMove = flow(w);
   beginTick(w, foesMove);
   if (hasFallen(w)) mourn(w, foesMove);
   else if (w.state.phase === 'playing') play(w, input, foesMove);
+  else if (w.state.phase === 'gallery') exhibit(w);
   else updateBlades(w);
 }
 
@@ -174,6 +193,8 @@ function clearField(w: World): void {
   state.boss = null;
   state.rival = null;
   state.dragon = null;
+  state.gallery.exhibit = null;
+  state.gallery.acting = false;
   state.offer = null;
   state.lockId = 0;
   state.volley.phase = 'ready';
@@ -237,6 +258,12 @@ function showTitle(w: World): void {
   w.state.phase = 'title';
 }
 
+function show(w: World, page: Exhibit, acting: boolean): void {
+  reset(w, w.state.seed, page.sort === 'blade' ? [[page.archetype, page.tier]] : []);
+  w.state.phase = 'gallery';
+  hang(w, page, acting);
+}
+
 function startRun(w: World, options: RunOptions = {}): void {
   reset(w, options.seed ?? w.state.seed + 1, STARTING_BLADES);
   w.state.phase = 'playing';
@@ -297,6 +324,7 @@ export function createSim(): Sim {
     drainEvents: () => drain(w),
     startRun: (options) => startRun(w, options),
     toTitle: () => showTitle(w),
+    show: (page, acting) => show(w, page, acting),
     setBiome: (biome) => changeSeason(w, biome),
     debug: {
       setInvulnerable: (on) => {

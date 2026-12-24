@@ -94,7 +94,8 @@ function startDash(w: World, input: PlayerInput): void {
   player.invulnLeft = Math.max(player.invulnLeft, PLAYER.dashInvuln);
   player.pushX = 0;
   player.pushZ = 0;
-  const cuts = tryIssen(w, player.dashX, player.dashZ, moving);
+  // On a page of the record he does not strike.
+  const cuts = w.state.phase === 'playing' && tryIssen(w, player.dashX, player.dashZ, moving);
   tearFree(w);
   if (cuts) return;
   setAction(player, 'dash', PLAYER.dashDuration);
@@ -108,7 +109,7 @@ function progress(w: World, input: PlayerInput): void {
   if (player.action === 'issen') landIssen(w);
   if (player.actionDuration > 0 && player.actionTime >= player.actionDuration - EPSILON) finishAction(w, input);
   if (player.action !== 'idle' && player.action !== 'run') return;
-  if (trySlash(w, input)) return;
+  if (w.state.phase === 'playing' && trySlash(w, input)) return;
   const stance = wantsToMove(input) && player.heldBy === 0 ? 'run' : 'idle';
   if (player.action !== stance) setAction(player, stance);
 }

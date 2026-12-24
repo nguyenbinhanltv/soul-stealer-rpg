@@ -1,6 +1,6 @@
 /** Follow camera: a fixed three-quarter view with gentle lead, boss framing and a low title shot. */
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
-import type { SimState } from '../game/types';
+import type { EnemyKind, SimState } from '../game/types';
 import type { FrameInfo, PlayerAnchors } from './contracts';
 
 interface Shot {
@@ -28,6 +28,23 @@ const CALL: Shot = { distance: 26, pitch: 0.55, yaw: 0, lift: 3.5, aside: 0, fov
 /** How far it looks towards the place where that comes down, and how much faster it moves than usual. */
 const CALL_SHARE = 0.55;
 const CALL_HURRY = 1.5;
+/** A page of the record: whoever is on it fills the picture. While it shows what it can do, the ground has to be seen as well. */
+const PORTRAIT: Shot = { distance: 6, pitch: 0.17, yaw: 0.5, lift: 0.9, aside: 0, fov: 32 };
+const DISPLAY: Shot = { distance: 13, pitch: 0.52, yaw: 0.85, lift: 0.8, aside: 0, fov: 32 };
+/** Height in metres of what is on the page, where that is not the height of its body, and how wide it is for its height. */
+const STATURES: Partial<Record<EnemyKind, { height: number; room: number; yaw?: number }>> = {
+  wisp: { height: 2.2, room: 1.08 },
+  mada: { height: 1.6, room: 1.18 },
+  toad: { height: 1.3, room: 1.55 },
+  gate: { height: 5, room: 1.05 },
+  dragon: { height: 3, room: 1.2, yaw: 1.05 },
+  rival: { height: 2.3, room: 1.15 },
+};
+const BLADE_STATURE = { height: 2.1, room: 0.95 };
+/** On an upright screen the words take the lower half, so whoever is on the page moves up by this share of the height. */
+const RAISED = 0.17;
+/** How far it can be turned and tilted by hand, how near and how far it goes, and how it sways by itself until then. */
+const ORBIT = { low: 0.03, high: 1.15, near: 0.62, far: 1.6, sways: 0.32, every: 0.24 };
 const DEAD: Shot = { distance: 11, pitch: 0.6, yaw: 0.25, lift: 0.5, aside: 0, fov: 30 };
 
 /** Where the ronin and the boss must stay on screen, as fractions of the half frame; the rest belongs to the HUD. */
@@ -74,6 +91,10 @@ export class CameraRig {
   private readonly lens = { fov: 30, distance: 0 };
   private trauma = 0;
   private snapped = false;
+  /** What a hand has done to the view of a page, and 1 as long as none has touched it. */
+  private readonly orbit = { yaw: 0, pitch: 0, zoom: 1, sway: 1 };
+  private readonly page: Shot = { ...PORTRAIT };
+  private raised = 0;
   /** Seconds left of the look at a new season. */
   private beheld = 0;
 
@@ -95,6 +116,24 @@ export class CameraRig {
     if (this.shakeScale === 1) this.beheld = seconds;
   }
 
+  /** Turns the page about, in radians. */
+  turn(yaw: number, pitch: number): void {
+    const { orbit } = this;
+    orbit.yaw += yaw;
+    orbit.pitch = MathUtils.clamp(orbit.pitch + pitch, -1, 1);
+    orbit.sway = 0;
+  }
+
+  /** Goes nearer (below 1) or further away. */
+  approach(factor: number): void {
+    this.orbit.zoom = MathUtils.clamp(this.orbit.zoom * factor, ORBIT.near, ORBIT.far);
+  }
+
+  /** A new page is seen from the front. */
+  face(): void {
+    Object.assign(this.orbit, { yaw: 0, pitch: 0, zoom: 1, sway: 1 });
+  }
+
   /** Jumps to the current shot instead of easing into it. */
   snap(): void {
     this.snapped = false;
@@ -105,7 +144,7 @@ export class CameraRig {
     this.beheld = sim.phase === 'playing' ? Math.max(0, this.beheld - frame.simDt) : 0;
     const boss = sim.boss ? sim.enemies.find((e) => e.id === sim.boss?.enemyId) : undefined;
     const gate = boss ? undefined : sim.enemies.find((e) => e.kind === 'gate');
-    const want = sim.phase === 'title' ? TITLE : sim.phase === 'dead' ? DEAD : sim.myriad.active ? CALL : boss ? BOSS : gate ? GATE : this.beheld > 0 ? SEASON : PLAY;
+    const want = sim.phase === 'gallery' ? this.open(sim, time) : sim.phase === 'title' ? TITLE : sim.phase === 'dead' ? DEAD : sim.myriad.active ? CALL : boss ? BOSS : gate ? GATE : this.beheld > 0 ? SEASON : PLAY;
     const damp = (from: number, to: number, rate: number) => (this.snapped ? MathUtils.damp(from, to, rate, dt) : to);
 
     this.fitLens(want);
@@ -160,6 +199,7 @@ export class CameraRig {
     // Near the rim, look inwards a little so the pond stays in view, and much more when all of it is to be seen.
     if (sim.phase === 'playing') this.target.multiplyScalar(want === SEASON ? MathUtils.lerp(SEASON_SHARE.narrow, SEASON_SHARE.wide, MathUtils.clamp(this.camera.aspect - 0.6, 0, 1)) : 0.94);
     this.target.y = want.lift;
+    if (sim.phase === 'gallery') this.pointAt(sim);
 
     const yaw = sim.phase === 'title' ? want.yaw + Math.sin(time * 0.11) * 0.35 : want.yaw;
     const s = this.shot;
@@ -188,12 +228,39 @@ export class CameraRig {
     camera.rotateZ(wobble(3) * shake * 0.02);
     // Off-centre through the lens rather than by turning, so the horizon stays put.
     const width = camera.aspect * 1000;
-    camera.setViewOffset(width, 1000, -s.aside * width * 0.5, 0, width, 1000);
+    this.raised = damp(this.raised, sim.phase === 'gallery' && camera.aspect < 0.8 ? RAISED : 0, 2.6);
+    camera.setViewOffset(width, 1000, -s.aside * width * 0.5, this.raised * 1000, width, 1000);
     if (Math.abs(camera.fov - s.fov) > 1e-3) {
       camera.fov = s.fov;
       camera.updateProjectionMatrix();
     }
     camera.updateMatrixWorld();
+  }
+
+  /** The shot for the page that is open. */
+  private open({ gallery: { acting, exhibit }, enemies }: Readonly<SimState>, time: number): Shot {
+    const { orbit, page } = this;
+    const foe = exhibit?.sort === 'foe' ? enemies.find(({ kind }) => kind === exhibit.kind) : undefined;
+    const { height, room, yaw = PORTRAIT.yaw } = (foe ? STATURES[foe.kind] : { ...BLADE_STATURE, yaw: undefined }) ?? { height: foe?.height ?? 2, room: 1 };
+    const base = acting ? DISPLAY : PORTRAIT;
+    // Never closer than an arm's length to something small.
+    const distance = acting ? base.distance + Math.max(0, height - 1.6) * 1.9 : (1.7 + height * 2.35) * room;
+    page.distance = distance * orbit.zoom;
+    page.pitch = MathUtils.clamp(base.pitch + orbit.pitch, ORBIT.low, ORBIT.high);
+    page.yaw = (acting ? base.yaw : yaw) + orbit.yaw + Math.sin(time * ORBIT.every) * ORBIT.sways * orbit.sway;
+    page.lift = acting ? base.lift : height * 0.5 + 0.12;
+    page.fov = base.fov;
+    return page;
+  }
+
+  /** Looks at whoever is on the page, and at the ronin as well while the two face each other. */
+  private pointAt({ gallery: { acting, exhibit }, enemies, player }: Readonly<SimState>): void {
+    const foe = exhibit?.sort === 'foe' ? enemies.find(({ kind }) => kind === exhibit.kind) : undefined;
+    this.target.x = foe?.x ?? 0;
+    this.target.z = foe?.z ?? 0;
+    if (!acting) return;
+    this.target.x = (this.target.x + player.x) / 2;
+    this.target.z = (this.target.z + player.z) / 2;
   }
 
   /** Adapts a shot to the shape of the screen, so an upright phone still sees most of the width. */

@@ -4,6 +4,17 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-24: Vạn Hồn Lục, the record of ten thousand souls
+
+- A book on the title screen with ten foes and fifteen blades. One at a time stands on the real pond, in the real light, with the ronin beside it for its size. It can be turned with a drag and brought nearer with the wheel or two fingers.
+  - Every foe has its name, a tale, a word of advice, the family of blades that undoes it, and how many of it he has felled.
+  - *Show what it does* lets it fight as it always does. The ronin gets out of the way and never strikes back, nobody is hurt, and a boss shows its second half after eleven seconds. It is a place to learn the warnings in peace.
+  - Whoever he has not met is a drawing in ink with the wave it comes from, and a blade he has not forged says what it takes.
+- The record is kept in the browser, written as soon as somebody new turns up. Runs from before the book count: everybody up to the wave of the best run is known.
+- Rules in `src/game/gallery.ts`, memory in `src/engine/souls.ts`, words in `src/ui/screens/pages.ts`, screen in `src/ui/screens/Record.tsx`, tests in `tests/gallery.test.ts` and `tests/book.test.ts`, pictures from `pnpm verify:web --part record`.
+- Fixed on the way: on phones two lines of the controls ran off the title screen.
+- Chosen with 17 of 20 points for feel, looks, cost and scope, level with a crane that fights beside him (17), because it shows models and warnings that go by in a moment during a run.
+
 ### 2026-12-24: Ngự Kiếm Phi Hành, riding the sword
 
 - Whoever does not let go of the dash steps on to the best blade at his side, and crosses the pond on it for 2.2 seconds at most. It is twice as fast as running, and it turns like something with weight: he leans into the curve, and the shore and the lanterns lead him round instead of stopping him.
@@ -257,6 +268,6 @@ What was added after the first release, newest first, and what may come next.
 
 ## Ideas
 
-- A gallery in which every enemy met and every blade forged can be turned and looked at (17 of 20).
+- A duel out of the book: one foe he has met, no waves, blades of his choice, and the time it took.
 - A spirit crane that fights beside him (17 of 20).
 - A sandbox with a combat inspector (11 of 20).

@@ -115,7 +115,7 @@ export function createBars(kit: Kit): SceneSystem {
         if (now - bar.struck > 0.18) bar.was += (health - bar.was) * (1 - Math.exp(-9 * dt));
         bar.was = Math.max(bar.was, health);
         const since = now - bar.struck;
-        const marked = enemy.trait !== null || enemy.kind === 'gate';
+        const marked = (enemy.trait !== null || enemy.kind === 'gate') && sim.phase !== 'gallery';
         const lasts = marked && health > 0 && enemy.anim !== 'spawn' && enemy.anim !== 'slip';
         const want = lasts ? 1 : health > 0 && health < 1 ? 1 - smooth(LINGER, LINGER + LEAVE, since) : 0;
         bar.opacity += (want - bar.opacity) * (1 - Math.exp(-(want > bar.opacity ? 30 : 14) * dt));

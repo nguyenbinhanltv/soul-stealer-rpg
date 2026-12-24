@@ -3,11 +3,12 @@ import { useSyncExternalStore } from 'react';
 import type { SoundLevel } from '../audio/Soundscape';
 import type { Span } from '../../server/protocol';
 import type { RunRecord } from '../engine/record';
-import type { BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, FormationId, OmenId, VolleyState, WavePhase } from '../game/types';
+import { BLANK, type SoulRecord } from '../engine/souls';
+import type { BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, Exhibit, FormationId, OmenId, VolleyState, WavePhase } from '../game/types';
 import type { BoardView, Entry } from '../net/ladder';
 import type { QualityLevel } from '../render/contracts';
 
-export type Screen = 'loading' | 'title' | 'playing' | 'paused' | 'dead' | 'error';
+export type Screen = 'loading' | 'title' | 'record' | 'playing' | 'paused' | 'dead' | 'error';
 
 export interface HudBlade {
   id: number;
@@ -102,6 +103,11 @@ export interface HudState {
   time: number;
   /** The farthest run of this browser. */
   best: RunRecord | null;
+  /** Whom he has met and what he has forged, and the page of that record that is open. */
+  souls: SoulRecord;
+  page: Exhibit;
+  /** The foe on the page shows what it can do. */
+  acting: boolean;
   /** The name on the leaderboard, empty until he has signed once. */
   playerName: string;
   entry: Entry;
@@ -159,6 +165,9 @@ export const INITIAL_HUD: HudState = {
   bossKills: 0,
   time: 0,
   best: null,
+  souls: BLANK,
+  page: { sort: 'foe', kind: 'husk' },
+  acting: false,
   playerName: '',
   entry: { state: 'none' },
   ladder: { span: 'all', state: 'loading', board: null },
@@ -216,6 +225,14 @@ export interface GameCommands {
   toggleDebug(): void;
   /** Enters the last run in the leaderboard. */
   sign(name: string): void;
+  /** The Record of Ten Thousand Souls: opens it, turns to a page, lets the foe on it show what it can do, and closes it. */
+  openRecord(): void;
+  readPage(page: Exhibit): void;
+  perform(on: boolean): void;
+  closeRecord(): void;
+  /** Turns what is on the page, in radians, and goes nearer (below 1) or further away. */
+  turnPage(yaw: number, pitch: number): void;
+  approachPage(factor: number): void;
   openLadder(span: Span): void;
   closeLadder(): void;
   /** Hands over the label of an open lotus, or null when it is gone. The game keeps it in place from then on. */

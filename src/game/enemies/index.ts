@@ -175,8 +175,8 @@ function move(w: World, enemy: Enemy): void {
 const isGone = (enemy: Enemy) => enemy.anim === 'death' && animDone(enemy);
 
 export function updateEnemies(w: World): void {
-  const { enemies, phase } = w.state;
-  const calm = phase !== 'playing';
+  const { enemies, gallery, phase } = w.state;
+  const calm = phase !== 'playing' && !gallery.acting;
   // Minions called up during the loop wait for the next tick.
   const count = enemies.length;
   for (let i = 0; i < count; i++) {

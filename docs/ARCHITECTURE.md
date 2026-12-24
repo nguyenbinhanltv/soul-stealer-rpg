@@ -128,6 +128,16 @@ Whatever else ends a ride, a blow, his fall or the ten thousand swords, simply c
 
 In the picture any blade grows to the same length under his feet (`sizeOf` in `palette.ts`) and turns its flat side up. `Lift` (`actors/mounted.ts`) raises him to it and lets him fall when he leaps off; until his feet touch the water he keeps the pose of the clip `ride`. `bankOf` tilts both by the same angle.
 
+## The book of souls
+
+A page of *Vạn Hồn Lục* is the game itself, not a second scene. `Sim.show(exhibit, acting)` clears the pond, changes the phase to `gallery` and hangs one foe or one blade there (`gallery.ts`). The views, the sky and the effects need not know about it.
+
+While a foe holds still, `holdStill` keeps it in its pose. Once it is asked to act, its own behaviour runs as in any fight, and `giveGround` makes up the keys of a ronin who cannot be hurt, gets out of every warning at the last moment, and never strikes. `direct` sees to it that everything is shown: souls for the toad, the second phase of a boss, and no more than six companions. Nothing that happens there counts: `GameApp.remember` writes only while the phase is `playing`.
+
+`src/engine/souls.ts` is what he remembers, under `hon-kiem.souls` in the browser: who has been met, how many have fallen, and the highest tier of each family. `FIRST_MET` in `config.ts` says when each foe comes for the first time, and a test holds it against `composeWave`. Someone who played before there was a book is credited with everybody up to the wave he fell in.
+
+The camera has two shots for it, `PORTRAIT` and `DISPLAY` in `camera.ts`, and `turn` and `approach` add what the hand does. The ink of a page that is not known is the ink of still water (`stillness.hearsay`).
+
 ## One Flash
 
 `issen.ts` holds the whole rule. `isBare` says who stands open: elites, stone, umbrellas, toads, ghosts and bosses while they stagger. `startDash` asks `tryIssen` first, and only if nobody bare is near the line of the dash does it become an ordinary one. What is due is written down at once (`Player.issen`: from where, to where, and through whom), so nothing on the way can change it.

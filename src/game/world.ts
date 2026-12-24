@@ -382,6 +382,7 @@ export function createWorld(): World {
       boss: null,
       rival: null,
       dragon: null,
+      gallery: { exhibit: null, acting: false },
       stats: { time: 0, kills: 0, bossKills: 0, merges: 0, damageDealt: 0, damageTaken: 0 },
     },
     rng: new Rng(1),

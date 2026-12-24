@@ -144,6 +144,7 @@ export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {
       sunk += (depth - sunk) * (1 - Math.exp(-(captor ? SINKS.down : SINKS.up) * dt));
       model.position.y = lift.update(sim, frame.alpha, dt) - sunk;
       shade.sunk = sunk;
+      shade.visible = sim.phase !== 'gallery';
       model.rotation.set(0, facing, -bankOf(sim, frame.alpha));
       motion.update(dt, perform(sim, frame.alpha), facing, moved);
       model.updateMatrixWorld(true);

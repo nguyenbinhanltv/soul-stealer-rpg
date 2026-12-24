@@ -71,6 +71,11 @@ export class Shade {
     this.mesh.material.uniforms.uSunk.value = depth;
   }
 
+  /** Not where nobody has to keep an eye on him. */
+  set visible(on: boolean) {
+    this.mesh.visible = on;
+  }
+
   dispose(): void {
     this.mesh.removeFromParent();
     this.mesh.material.dispose();

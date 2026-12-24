@@ -61,6 +61,7 @@ export function Title({ game, open, touch }: MenuScreenProps<GameCommands>) {
           Begin
         </Button>
         <Button onClick={() => game.openLadder('all')}>Leaderboard</Button>
+        <Button onClick={() => game.openRecord()}>Book of souls</Button>
         <BestRun />
       </div>
       <SeasonChoice onChange={(biome) => game.setBiome(biome)} />

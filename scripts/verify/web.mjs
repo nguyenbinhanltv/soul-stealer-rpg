@@ -1232,6 +1232,99 @@ async function playRide(game) {
   await dispose(game, 'riding');
 }
 
+/** The Record of Ten Thousand Souls: a foe he knows, one he does not, what they do, his blades, and a run afterwards. */
+async function playRecord(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  const enter = async () => {
+    await page.getByRole('button', { name: /book of souls/i }).click();
+    await until((state, api) => state.phase === 'gallery' && api.hud.get().screen === 'record');
+  };
+  const turnTo = (name) => page.locator('.record__contents').getByRole('button', { name }).click();
+  const seat = () => page.evaluate(() => window.__HON_KIEM__.app.camera.position.toArray());
+  const span = (a, b) => Math.hypot(...a.map((value, i) => value - b[i]));
+
+  // --- Somebody who has been here before, but not far ------------------------------------------
+  await page.evaluate(() => localStorage.setItem('hon-kiem.souls', JSON.stringify({ foes: { husk: 41, wisp: 7, kasa: 3, mada: 0 }, blades: { slash: 5, pierce: 2, crush: 0 } })));
+  await page.reload({ waitUntil: 'load' });
+  await until((_, api) => api.hud.get().screen === 'title', undefined, 60_000);
+  await enter();
+  await page.waitForTimeout(2200);
+  await shoot('record');
+  const first = await page.evaluate(() => {
+    const { enemies, player } = window.__HON_KIEM__.sim.state;
+    return { foes: enemies.map(({ kind }) => kind).join(), apart: Math.hypot(enemies[0].x - player.x, enemies[0].z - player.z), text: document.querySelector('.record__page').textContent, known: document.querySelectorAll('.record__entry[data-known="true"]').length };
+  });
+  check('the record opens from the title, and a foe stands beside the ronin', first.foes === 'husk' && first.apart > 1.2 && first.text.includes('41') && first.known === 4, `${first.known} met`);
+
+  const front = await seat();
+  await page.mouse.move(780, 420);
+  await page.mouse.down();
+  await page.mouse.move(1000, 380, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(900);
+  const turned = await seat();
+  await page.mouse.wheel(0, -500);
+  await page.waitForTimeout(900);
+  const near = await seat();
+  check('it can be turned about and looked at from close by', span(front, turned) > 1.5 && Math.hypot(near[0], near[2]) < Math.hypot(turned[0], turned[2]) - 0.5, `${span(front, turned).toFixed(1)} m round`);
+
+  // --- What they do, and that it does him no harm ------------------------------------------------
+  await turnTo(/Ô Quỷ/);
+  await until((state) => state.enemies[0]?.kind === 'kasa');
+  await page.getByRole('button', { name: /show what it does/i }).click();
+  await freezeWhen((state) => state.telegraphs.length > 0 && state.enemies[0].anim === 'windup' && state.enemies[0].animTime > state.enemies[0].animDuration * 0.75, undefined, 20_000);
+  await shoot('record-moves');
+  await thaw();
+  await until((state) => state.enemies[0].anim === 'attack', undefined, 20_000);
+  await turnTo(/Ma Da/);
+  await page.getByRole('button', { name: /show what it does/i }).click();
+  await until((state) => state.player.heldBy !== 0, undefined, 20_000);
+  await until((state) => state.player.heldBy === 0, undefined, 10_000);
+  const bout = await page.evaluate(() => {
+    const { player, enemies, stats, phase } = window.__HON_KIEM__.sim.state;
+    return { hp: player.hp === player.maxHp, foe: enemies[0].hp === enemies[0].maxHp, kills: stats.kills, phase };
+  });
+  check('they show what they do: he gets out of the way, and nobody is hurt', bout.hp && bout.foe && bout.kills === 0 && bout.phase === 'gallery');
+
+  // --- Only heard of, and forged -------------------------------------------------------------------
+  await turnTo(/Thạch Đăng Vệ/);
+  await until((state, api) => state.enemies[0]?.kind === 'warden' && api.app.stillness.hearsay);
+  await page.waitForTimeout(2600);
+  await shoot('record-unknown');
+  const rumour = await page.locator('.record__page').textContent();
+  check('whoever he has not met is a drawing in ink, and does not show what it does', /wave 5/.test(rumour) && (await page.getByRole('button', { name: /show what it does/i }).count()) === 0);
+  await turnTo('Moon sabre V');
+  await until((state) => state.enemies.length === 0 && state.blades.length === 1 && state.blades[0].tier === 5);
+  await page.waitForTimeout(2200);
+  await shoot('record-blade');
+  const relic = await page.locator('.record__page').textContent();
+  check('a blade of tier V hangs over the pond, and its relic is named', /Thủy Nguyệt/.test(relic));
+
+  // --- Out again, and into a run --------------------------------------------------------------------
+  await page.keyboard.press('Escape');
+  await until((state, api) => state.phase === 'title' && api.hud.get().screen === 'title');
+  const left = await page.evaluate(() => {
+    const { state } = window.__HON_KIEM__.sim;
+    return state.enemies.length + state.telegraphs.length + state.orbs.length;
+  });
+  check('Escape closes the record and clears the pond', left === 0);
+  await page.waitForTimeout(700);
+  await begin();
+  await page.evaluate(() => {
+    const { state, debug } = window.__HON_KIEM__.sim;
+    state.wave.timer = 1e9;
+    debug.spawn('toad', 9, 0);
+    const id = debug.spawn('husk', state.player.x + 1.6, state.player.z);
+    state.enemies.find((e) => e.id === id).hp = 1;
+  });
+  await until((_, api) => api.hud.get().souls.foes.husk === 42, undefined, 20_000);
+  await page.keyboard.press('Escape');
+  await until((_, api) => api.hud.get().screen === 'paused');
+  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('hon-kiem.souls')));
+  check('a run adds to the record, and it is kept', kept.foes.husk === 42 && kept.foes.toad === 0 && kept.blades.slash === 5 && kept.blades.crush === 3, JSON.stringify(kept.blades));
+  await dispose(game, 'reading the record');
+}
+
 /** The warden, from his first blow to his fall, and the season that passes after it. */
 async function playBoss(game) {
   const { page, begin, until, freezeWhen, thaw, shoot, framing } = game;
@@ -1726,7 +1819,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);

@@ -596,8 +596,19 @@ export interface RunStats {
  * title    attract mode: the ronin idles, nothing attacks
  * playing  a run is under way
  * dead     the ronin fell; the world keeps animating
+ * gallery  a page of the Record of Ten Thousand Souls is open: one foe or one blade, to be looked at
  */
-export type RunPhase = 'title' | 'playing' | 'dead';
+export type RunPhase = 'title' | 'playing' | 'dead' | 'gallery';
+
+/** What a page of the record shows. */
+export type Exhibit = { readonly sort: 'foe'; readonly kind: EnemyKind } | { readonly sort: 'blade'; readonly archetype: BladeArchetype; readonly tier: BladeTier };
+
+export interface GalleryState {
+  /** Null unless the phase is `gallery`. */
+  exhibit: Exhibit | null;
+  /** The foe shows what it can do, instead of standing still. */
+  acting: boolean;
+}
 
 export interface SimState {
   phase: RunPhase;
@@ -640,6 +651,7 @@ export interface SimState {
   rival: RivalState | null;
   /** Set while the boss is the dragon. */
   dragon: DragonState | null;
+  gallery: GalleryState;
   stats: RunStats;
 }
 
@@ -800,6 +812,8 @@ export interface Sim {
   drainEvents(): GameEvent[];
   startRun(options?: RunOptions): void;
   toTitle(): void;
+  /** Opens a page of the record. `acting`: the foe on it shows what it can do. Any run is over. */
+  show(exhibit: Exhibit, acting: boolean): void;
   /** Changes the scenery only; the wave in progress carries on. */
   setBiome(biome: BiomeId): void;
   readonly debug: SimDebug;

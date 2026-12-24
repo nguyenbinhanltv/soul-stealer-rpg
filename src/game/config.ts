@@ -425,6 +425,12 @@ export const ENEMIES: Record<EnemyKind, EnemySpec> = {
   rival: { name: 'Inner Demon', hp: 5000, speed: 4.6, radius: 0.5, height: 1.9, damage: 12, souls: 24, points: 500 },
 };
 
+/** Vạn Hồn Lục: everybody he has met and every blade he has forged. `lingers`: seconds a water ghost holds her pose. */
+export const RECORD = { name: 'Vạn Hồn Lục', meaning: 'Record of ten thousand souls', lingers: 2.4 } as const;
+
+/** The first wave that brings each of them. */
+export const FIRST_MET: Record<EnemyKind, number> = { husk: 1, wisp: 2, kasa: 3, brute: 3, gate: 4, warden: 5, toad: 6, mada: 8, rival: 10, dragon: 15 };
+
 /**
  * What an umbrella does: a rush along a strip this long and wide. Afterwards it reels for a while, wide open,
  * and for longer when a stone lantern stopped it.

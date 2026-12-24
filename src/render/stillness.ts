@@ -3,6 +3,7 @@
  * and the air holds its breath. One Flash goes further, and for as long as it
  * takes to put a sword away the pond is ink. So it is while the ten thousand
  * swords rise, and while they become one; under their rain the colours come back.
+ * On a page of the record that is still to be written, everything is ink.
  */
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
 import { ISSEN, MYRIAD } from '../game/config';
@@ -15,6 +16,9 @@ const OPENS = 0.32;
 /** The same for the ink. */
 const FALLS = 0.05;
 const LIFTS = 0.24;
+/** How deep it is on a page of somebody he has never met, and how quickly it dries, per second. */
+const HEARSAY = 1;
+const DRIES = 5;
 /** How deep the ink is as the ten thousand swords rise, as they rain, and as they gather, and how fast it changes. */
 const CALL = { rising: 0.85, raining: 0.4, gathering: 0.9, rate: 4.5 };
 /** The ring in the picture: how long it runs, and how far in screen heights. */
@@ -29,6 +33,9 @@ export class Stillness {
   private ink = 0;
   /** The same for the ten thousand. */
   private call = 0;
+  /** The page that is open tells of somebody he has never met. */
+  hearsay = false;
+  private rumour = 0;
   private age: number = RING.life;
   private readonly from = new Vector3();
   private readonly seen = new Vector3();
@@ -52,13 +59,15 @@ export class Stillness {
     const { active, time } = sim.myriad;
     const called = !active || time >= MYRIAD.falls ? 0 : time < MYRIAD.rain.from ? CALL.rising : time < MYRIAD.gathers ? CALL.raining : CALL.gathering;
     this.call = MathUtils.damp(this.call, called, time >= MYRIAD.falls ? 3 * CALL.rate : CALL.rate, simDt);
+    this.rumour = MathUtils.damp(this.rumour, sim.phase === 'gallery' && this.hearsay ? HEARSAY : 0, DRIES, dt);
     this.age = Math.min(RING.life, this.age + simDt);
   }
 
   /** Runs once the camera is in place. `strength` 0 leaves the picture unbent, and the day as bright as it was. */
   show(feedback: Feedback, camera: PerspectiveCamera, strength: number): void {
     feedback.still = MathUtils.smoothstep(this.depth, 0, 1);
-    feedback.ink = Math.max(MathUtils.smoothstep(this.ink, 0, 1), this.call) * strength;
+    // Nothing moves on such a page, so it is ink for everybody.
+    feedback.ink = Math.max(Math.max(MathUtils.smoothstep(this.ink, 0, 1), this.call) * strength, this.rumour);
     const t = this.age / RING.life;
     const { ring } = feedback;
     if (t >= 1) {
