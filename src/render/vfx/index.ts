@@ -5,6 +5,7 @@ import { createBars } from './bars';
 import { createBeacon } from './beacon';
 import { createBell } from './bell';
 import { createBolts } from './bolts';
+import { createCounters } from './counters';
 import { createCrescents } from './crescents';
 import { createFlourishes } from './flourishes';
 import { createFormation } from './formation';
@@ -42,6 +43,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createCrescents(kit),
     createWheel(kit),
     createImpacts(kit),
+    createCounters(kit),
     createArts(kit),
     createMotions(kit),
     createTraits(kit),

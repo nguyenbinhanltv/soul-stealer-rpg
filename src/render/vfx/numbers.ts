@@ -4,7 +4,7 @@ import type { GameEvent } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { TRAIT_COLORS } from '../palette';
 import { LiveBatch } from './batch';
-import { CELL_HEIGHT, CELL_WIDTH, createGlyphs } from './glyphs';
+import { CELL_HEIGHT, CELL_WIDTH, CELLS, createGlyphs, STAR } from './glyphs';
 import type { Kit } from './kit';
 import { clamp01, easeOut, rand, smooth } from './math';
 import { Pool, progress, type Timed } from './pool';
@@ -19,6 +19,8 @@ const LIFE = 0.72;
 /** Height of a digit as a share of the view height. */
 const SIZE = 0.030;
 const CRIT_SIZE = 0.050;
+/** A blade that undoes what it strikes: the number is this much larger and has a star before it. */
+const STRONG = 1.22;
 const PLAYER = -1;
 
 const VERTEX = /* glsl */ `
@@ -32,7 +34,7 @@ void main() {
   vec4 c = viewMatrix * vec4(aPlace.xyz, 1.0);
   float unit = -c.z * uSpan * aPlace.w;
   c.xy += (position.xy * vec2(${(CELL_WIDTH / CELL_HEIGHT).toFixed(5)}, 1.0) + aGlyph.xy) * unit;
-  vUv = vec2((aGlyph.z + uv.x) * 0.1, uv.y);
+  vUv = vec2((aGlyph.z + uv.x) / ${CELLS.toFixed(1)}, uv.y);
   vTint = vec4(aTint, aGlyph.w);
   gl_Position = projectionMatrix * c;
 }
@@ -56,6 +58,7 @@ interface Floater extends Timed {
   value: number;
   text: string;
   crit: boolean;
+  strong: boolean;
   /** When the last blow was added; the number swells again. */
   struck: number;
   x: number;
@@ -81,22 +84,23 @@ export function createNumbers(kit: Kit): SceneSystem {
     shape: new PlaneGeometry(1, 1),
     material: effectMaterial('numbers', { uNoise: uniforms.uNoise, tGlyphs: { value: glyphs.texture }, uSpan: span }, VERTEX, FRAGMENT, { depthTest: false }),
     layout: { aPlace: 4, aGlyph: 4, aTint: 3 },
-    capacity: MAX_NUMBERS * MAX_DIGITS,
+    capacity: MAX_NUMBERS * (MAX_DIGITS + 1),
     order: ORDER.number,
   });
-  const pool = new Pool<Floater>(MAX_NUMBERS, () => ({ born: 0, life: LIFE, target: 0, value: 0, text: '', crit: false, struck: 0, x: 0, y: 0, z: 0, drift: 0, tint: new Color() }));
+  const pool = new Pool<Floater>(MAX_NUMBERS, () => ({ born: 0, life: LIFE, target: 0, value: 0, text: '', crit: false, strong: false, struck: 0, x: 0, y: 0, z: 0, drift: 0, tint: new Color() }));
 
   const write = (item: Floater, value: number) => {
     item.value = value;
     item.text = String(Math.min(MAX_VALUE, Math.max(1, Math.round(value))));
   };
 
-  const show = (target: number, damage: number, crit: boolean, x: number, y: number, z: number, side: number, tint: Color) => {
+  const show = (target: number, damage: number, crit: boolean, strong: boolean, x: number, y: number, z: number, side: number, tint: Color) => {
     const { now } = clock;
     for (const item of pool.items) {
       if (item.target !== target || progress(item, now) < 0 || now - item.struck > JOIN) continue;
       write(item, item.value + damage);
       item.crit ||= crit;
+      item.strong ||= strong;
       item.struck = now;
       // Stay readable for a moment after the last blow.
       item.born = Math.max(item.born, now - LIFE * 0.3);
@@ -106,6 +110,7 @@ export function createNumbers(kit: Kit): SceneSystem {
     item.target = target;
     write(item, damage);
     item.crit = crit;
+    item.strong = strong;
     item.struck = now;
     item.x = x;
     item.y = y;
@@ -115,14 +120,14 @@ export function createNumbers(kit: Kit): SceneSystem {
   };
 
   const hit = (e: Extract<GameEvent, { type: 'hit' }>) => {
-    show(e.enemyId, e.damage, e.crit, e.x, e.y + 0.45, e.z, e.dirX < 0 ? -1 : 1, e.warded ? WARD_FACE : e.source === 'katana' || e.source === 'crescent' ? FACE : BLADE_FACE);
+    show(e.enemyId, e.damage, e.crit, e.strong, e.x, e.y + 0.45, e.z, e.dirX < 0 ? -1 : 1, e.warded ? WARD_FACE : e.source === 'katana' || e.source === 'crescent' ? FACE : BLADE_FACE);
   };
 
   return {
     name: 'vfx.numbers',
     onEvent(event) {
       if (event.type === 'hit') hit(event);
-      else if (event.type === 'playerHit') show(PLAYER, event.damage, false, anchors.hat.x, anchors.hat.y + 0.35, anchors.hat.z, event.dirX < 0 ? -1 : 1, HURT_FACE);
+      else if (event.type === 'playerHit') show(PLAYER, event.damage, false, false, anchors.hat.x, anchors.hat.y + 0.35, anchors.hat.z, event.dirX < 0 ? -1 : 1, HURT_FACE);
     },
     update() {
       const { now } = clock;
@@ -133,16 +138,18 @@ export function createNumbers(kit: Kit): SceneSystem {
         if (t < 0) continue;
         const age = now - item.born;
         const punch = clamp01((now - item.struck) / 0.13);
-        const size = (item.crit ? CRIT_SIZE : SIZE) * (1 + (item.crit ? 0.75 : 0.45) * (1 - easeOut(punch))) * smooth(0, 0.03, age + 0.012);
+        const size = (item.crit ? CRIT_SIZE : SIZE) * (item.strong ? STRONG : 1) * (1 + (item.crit ? 0.75 : 0.45) * (1 - easeOut(punch))) * smooth(0, 0.03, age + 0.012);
         const opacity = 1 - smooth(0.62, 1, t);
         const x = item.x + item.drift * easeOut(age / 0.7, 2);
         const y = item.y + 2.1 * age - 1.9 * age * age;
         const { text } = item;
+        const first = item.strong ? -1 : 0;
+        const glyphAt = (d: number) => (d < 0 ? STAR : text.charCodeAt(d) - 48);
         let width = 0;
-        for (let d = 0; d < text.length; d++) width += glyphs.advance[text.charCodeAt(d) - 48];
+        for (let d = first; d < text.length; d++) width += glyphs.advance[glyphAt(d)];
         let pen = -width / 2;
-        for (let d = 0; d < text.length; d++) {
-          const digit = text.charCodeAt(d) - 48;
+        for (let d = first; d < text.length; d++) {
+          const digit = glyphAt(d);
           const advance = glyphs.advance[digit];
           let i = batch.next();
           data[i++] = x;

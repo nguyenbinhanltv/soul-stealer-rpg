@@ -1,6 +1,6 @@
 /** Which sound answers each event of the simulation. */
 import { BIOME_ORDER, LANTERNS } from '../game/config';
-import type { AttackId, BiomeId, GameEvent } from '../game/types';
+import type { AttackId, BiomeId, BladeArchetype, GameEvent } from '../game/types';
 import type { SoundName } from './sounds';
 
 export interface Cue {
@@ -44,6 +44,13 @@ const STRIKES: Partial<Record<AttackId, Omit<Cue, 'x'>>> = {
 /** They come from all over the pond at once. */
 const ART_STRIKES: Record<BiomeId, Cue> = { spring: { sound: 'bloom' }, autumn: { sound: 'flurry' }, winter: { sound: 'frost' } };
 
+/** A soul comes loose with a deep bell, paper rips, stone cracks. The second one is for the climax. Octaves and fourths, so the bells in them stay in tune. */
+const COUNTER_CUES: Record<BladeArchetype, readonly [Cue, Cue]> = {
+  slash: [{ sound: 'dodge', rate: 0.5, gain: 0.6 }, { sound: 'dodge', rate: 0.5, gain: 0.6 }],
+  pierce: [{ sound: 'slash', rate: 1.8, gain: 1.3 }, { sound: 'ash', rate: 1.9, gain: 1.2 }],
+  crush: [{ sound: 'frost', rate: 0.75, gain: 0.6 }, { sound: 'frost', rate: 0.5, gain: 1.4 }],
+};
+
 export function cueFor(event: GameEvent): Cue | null {
   switch (event.type) {
     case 'slash':
@@ -53,6 +60,8 @@ export function cueFor(event: GameEvent): Cue | null {
       if (event.warded) return { sound: 'catch', rate: 0.6, gain: 0.8, x: event.x };
       if (event.crit) return { sound: 'crit', x: event.x };
       return event.source === 'pierce' ? { sound: 'pierce', x: event.x } : { sound: 'cut', gain: event.source === 'katana' ? 1 : event.source === 'wheel' ? 0.5 : 0.75, x: event.x };
+    case 'counter':
+      return { ...COUNTER_CUES[event.family][event.climax ? 1 : 0], x: event.x };
     case 'kill': {
       const heavy = event.trait !== null || event.kind === 'brute';
       return { sound: 'ash', rate: heavy ? 0.62 : event.kind === 'wisp' ? 1.3 : 1, gain: heavy ? 1.4 : 1, x: event.x };

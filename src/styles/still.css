@@ -6,7 +6,9 @@
   .slot__blade {
     animation-name: appear;
   }
-  .headline__sub::before {
+  .headline__sub::before,
+  .boss__cracks path,
+  .slot__star {
     animation: none;
   }
   .glyph,

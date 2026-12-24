@@ -207,6 +207,8 @@ export interface EnemyState {
   encore: boolean;
   /** 1 on the tick it was hit, fading to 0. */
   flash: number;
+  /** How often blades of the family that undoes it have struck it, up to UNDOING.most: cracks in stone, holes in paper. */
+  wounds: number;
 }
 
 export type OrbPhase = 'burst' | 'hover' | 'homing';
@@ -504,7 +506,12 @@ export type DamageSource = 'katana' | BladeArchetype | 'recall' | 'cleave' | 'wh
 export type GameEvent =
   | { type: 'runStart' }
   | { type: 'slash'; x: number; z: number; facing: number; combo: 0 | 1 | 2; range: number; halfAngle: number; duration: number; burst: boolean }
-  | { type: 'hit'; enemyId: number; x: number; y: number; z: number; dirX: number; dirZ: number; damage: number; crit: boolean; warded: boolean; source: DamageSource }
+  | { type: 'hit'; enemyId: number; x: number; y: number; z: number; dirX: number; dirZ: number; damage: number; crit: boolean; warded: boolean; strong: boolean; source: DamageSource }
+  /**
+   * A flying blade has wounded what it undoes, along this unit vector; `depth` is the share of all the wounds it can bear.
+   * `climax`: that caught it in the middle of an attack, or its stone has given way.
+   */
+  | { type: 'counter'; enemyId: number; family: BladeArchetype; kind: EnemyKind; x: number; y: number; z: number; dirX: number; dirZ: number; depth: number; climax: boolean }
   | { type: 'kill'; enemyId: number; kind: EnemyKind; x: number; y: number; z: number; trait: EliteTrait | null }
   /** An aegis has fallen, and its shield with it. */
   | { type: 'wardBreak'; x: number; z: number; radius: number }

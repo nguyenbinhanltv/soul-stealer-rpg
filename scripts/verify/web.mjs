@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Eight parts play side by side, each on a page of its own; the frame rate is
-// measured afterwards, when nothing else is running.
+// Nine parts play side by side, a few at a time, each on a page of its own; the
+// frame rate is measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, boss, rival, omens, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, boss, rival, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -21,6 +21,8 @@ const { values } = parseArgs({
 });
 const OUT = resolve(ROOT, values.out ?? 'artifacts/verify');
 const MAX_DRAW_CALLS = 400;
+/** Pages that play at the same time. With more of them each one crawls, and what depends on the right moment fails. */
+const AT_ONCE = 5;
 mkdirSync(OUT, { recursive: true });
 
 let server = null;
@@ -43,7 +45,7 @@ const check = (name, ok, detail = '') => {
 };
 
 const problems = [];
-const report = { url: base, startedAt: new Date().toISOString(), screenshots: [], perf: {} };
+const report = { url: base, startedAt: new Date().toISOString(), screenshots: [], perf: {}, seconds: {} };
 const browser = await chromium.launch({ channel: 'chromium', args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
 
 /** Opens the game on a page of its own, up to the title screen, with helpers to wait for, stop and photograph what happens. */
@@ -380,7 +382,7 @@ async function playPowers(game) {
     const id = debug.spawn('kasa', -1.4, -4.6);
     Object.assign(state.enemies.find((e) => e.id === id), { anim: 'idle', animDuration: 0, cooldown: 0, speed: 0 });
   });
-  await freezeWhen((state) => state.enemies.some((e) => e.attack === 'rush' && e.anim === 'windup' && e.animTime > 0.2), undefined, 5_000);
+  await freezeWhen((state) => state.enemies.some((e) => e.attack === 'rush' && e.anim === 'windup'), undefined, 5_000);
   await page.evaluate(() => Object.assign(window.__HON_KIEM__.sim.state.player, { x: -4.25, z: -9.45 }));
   await thaw();
   await freezeWhen((state) => state.enemies.some((e) => e.attack === 'rush' && e.anim === 'attack' && e.animTime > 0.1));
@@ -462,6 +464,102 @@ async function playFormations(game) {
   const names = [first, second, third, await caption()].map((text) => text.replace(/\s+/g, ' '));
   check('one key goes round the three formations, and the HUD names them', ['Khổng Tước', 'Kim Chung', 'Nhạn Hành', 'Khổng Tước'].every((name, i) => names[i].includes(name)), names.join(', '));
   await dispose(game, 'the formations');
+}
+
+/** Tương Khắc: breakers crack stone, thunder swords tear a cast out of paper, and a sabre cuts a second soul loose. */
+async function playCounters(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const drain = sim.drainEvents;
+    window.__COUNTERS__ = [];
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__COUNTERS__.push(...events.filter(({ type }) => type === 'counter'));
+      return events;
+    };
+  });
+  /** Nobody but this one to begin with, who stands still and can take a lot. */
+  const face = async (kind, more = {}) => {
+    await until((state) => state.volley.phase === 'ready' && state.blades.every((b) => b.phase === 'orbit' && b.evolveLeft === 0), undefined, 15_000);
+    await page.evaluate(
+      ([name, given]) => {
+        const { state, debug } = window.__HON_KIEM__.sim;
+        state.enemies.length = state.orbs.length = window.__COUNTERS__.length = 0;
+        Object.assign(state.player, { x: 0, z: 5, facing: Math.PI, autoSlash: false });
+        const id = (window.__PREY__ = debug.spawn(name, 0, 0.8));
+        Object.assign(state.enemies.find((e) => e.id === id), { anim: 'idle', animDuration: 0, speed: 0, cooldown: 60, hp: 1e5, maxHp: 1e5, ...given });
+      },
+      [kind, more],
+    );
+    await until((state) => state.lockId === window.__PREY__);
+  };
+  /** What the blades did to it; others may have come by in the meantime. */
+  const met = () => page.evaluate(() => window.__COUNTERS__.filter(({ enemyId }) => enemyId === window.__PREY__).map(({ family, depth, climax }) => ({ family, depth, climax })));
+
+  // --- Breakers and stone ----------------------------------------------------------------
+  // The name of the wave would stand in front of it.
+  await until((state) => state.wave.phase === 'fighting');
+  await page.waitForTimeout(300);
+  await until(() => !document.querySelector('.headline'));
+  await face('brute');
+  await page.waitForTimeout(400);
+  const [stars, breakers] = [await page.locator('.slot__star').count(), await page.evaluate(() => window.__HON_KIEM__.sim.state.blades.filter((b) => b.archetype === 'crush').length)];
+  await shoot('counter-answer');
+  check('the blades that undo the enemy in sight have a star', stars === breakers && stars > 0, `${stars} of ${breakers}`);
+  // It does not stay long, and a screenshot can take a while.
+  const told = until(() => document.querySelector('.notes')?.textContent.includes('Toái Thạch'), undefined, 15_000).then(() => true, () => false);
+  await page.keyboard.press('KeyE');
+  await freezeWhen((state) => state.enemies[0].wounds > 1, undefined, 10_000);
+  await shoot('counter-stone');
+  await thaw();
+  await until((state) => state.volley.phase === 'ready', undefined, 15_000);
+  if (await page.evaluate(() => window.__HON_KIEM__.sim.state.enemies[0].wounds < 3)) await page.keyboard.press('KeyE');
+  await freezeWhen((state) => state.enemies[0].wounds === 3, undefined, 10_000);
+  const stone = await met();
+  await thaw();
+  check('breakers crack stone until it gives way', stone.length === 3 && stone.every(({ family }) => family === 'crush') && stone[2].climax, JSON.stringify(stone.map(({ depth }) => +depth.toFixed(2))));
+  check('the first counter is explained', await told);
+
+  // --- Thunder and paper -----------------------------------------------------------------
+  await face('wisp', { anim: 'windup', animDuration: 60, attack: 'bolt' });
+  await page.keyboard.press('KeyE');
+  await freezeWhen(() => window.__COUNTERS__.some(({ enemyId }) => enemyId === window.__PREY__), undefined, 10_000);
+  const [paper] = await met();
+  const { anim } = await page.evaluate(() => window.__HON_KIEM__.sim.state.enemies[0]);
+  await shoot('counter-paper');
+  await thaw();
+  check('a thunder sword tears a lantern out of its cast', paper.family === 'pierce' && paper.climax && anim === 'stagger', anim);
+
+  // --- Sabres and the drowned ------------------------------------------------------------
+  await face('husk');
+  await page.keyboard.press('KeyE');
+  await until((state) => state.enemies[0].wounds === 1, undefined, 10_000);
+  await page.evaluate(() => void (window.__HON_KIEM__.sim.state.enemies[0].hp = 1));
+  await freezeWhen((state) => state.orbs.length > 0, undefined, 10_000);
+  const loose = await page.evaluate(() => window.__HON_KIEM__.sim.state.orbs.reduce((sum, { value }) => sum + value, 0));
+  await shoot('counter-soul');
+  await thaw();
+  check('a husk that a sabre has cut gives two souls', loose === 2, `${loose}`);
+
+  // --- The warden's last crack -----------------------------------------------------------
+  await until((state) => state.volley.phase === 'ready', undefined, 15_000);
+  await page.evaluate(() => window.__HON_KIEM__.sim.debug.gotoWave(5));
+  await until((state) => state.boss !== null && state.enemies.some((e) => e.kind === 'warden' && e.anim !== 'spawn') && state.lockId !== 0, undefined, 20_000);
+  await page.evaluate(() => {
+    const warden = window.__HON_KIEM__.sim.state.enemies.find(({ kind }) => kind === 'warden');
+    window.__PREY__ = warden.id;
+    Object.assign(warden, { wounds: 9, hp: 1e5, maxHp: 1e5 });
+  });
+  await page.keyboard.press('KeyE');
+  await until(() => window.__COUNTERS__.some(({ enemyId }) => enemyId === window.__PREY__), undefined, 15_000);
+  await page.waitForTimeout(120);
+  await shoot('counter-warden');
+  const [last] = await met();
+  const cracks = await page.locator('.boss__cracks path').count();
+  check('the last crack brings the warden down, and his health bar is cracked like him', last.depth === 1 && last.climax && cracks === 10, `${cracks} cracks`);
+  await dispose(game, 'the counters');
 }
 
 /** The warden, from his first blow to his fall, and the season that passes after it. */
@@ -877,6 +975,7 @@ async function judgeSpeed(game) {
 async function part(name, play) {
   if (values.part && values.part !== name) return;
   let game = null;
+  const from = Date.now();
   try {
     game = await open();
     await play(game);
@@ -885,10 +984,16 @@ async function part(name, play) {
     await game?.page.screenshot({ path: join(OUT, `failure-${name}.png`) }).catch(() => {});
   } finally {
     await game?.page.close();
+    report.seconds[name] = Math.round((Date.now() - from) / 1000);
   }
 }
 
-await Promise.all([part('fight', playFight), part('powers', playPowers), part('formations', playFormations), part('boss', playBoss), part('rival', playRival), part('omens', playOmens), part('screens', playScreens), part('ladder', playLadder)]);
+const queue = [['rival', playRival], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['formations', playFormations], ['ladder', playLadder]];
+await Promise.all(
+  Array.from({ length: AT_ONCE }, async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) await part(...next);
+  }),
+);
 await part('speed', judgeSpeed);
 await browser.close();
 await server?.close();

@@ -4,6 +4,21 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-24: Tương Khắc, each family of blades undoes one sort of enemy
+
+- A flying blade that meets what it undoes cuts a quarter deeper, on its way out as on its way home, and leaves a wound that never closes.
+  - *Nhiếp Hồn*: the moon sabre cuts the soul of a drowned husk loose. Whoever fells it later, it gives up two.
+  - *Liệt Chỉ*: the thunder sword tears paper. A wisp loses the bolt it was about to spit, an umbrella falls out of its rush and reels as if it had run into a lantern. No other light blade stops that rush.
+  - *Toái Thạch*: the mountain breaker cracks stone. Every crack lets all blows go deeper, up to 36 % after the third in a brute and the tenth in the warden. The last one makes the stone give way, however steady it stands.
+  - The ronin's own reflection has no weakness.
+- He sees it before he throws. Blades that undo the enemy in sight flare up behind his back, and a small star stands over them on the HUD. The same star stands before the number of such a blow. The bar of the warden cracks with him, the first counter of each family is explained at the side, and the pause menu lists all three.
+- New to see: straight cracks of light through stone, which open further with every blow and burst when it falls; holes burnt through paper with glowing rims; a cut that the soul of a husk shines out of. Rubble and scraps of paper come from Blender (`scripts/blender/models/props.py`). No new sounds, only old ones at other pitches.
+- Blades that look for prey of their own prefer what they undo, unless it is much further round.
+- Souls are a little dearer in return: 0.5 health and 4 % fervor each instead of 0.6 and 4.5 %, and every blade costs five souls more than the last instead of four. Without that, bots came two and a half waves further. With it, over 42 runs each, beginners fall at wave 16.1 (16.9 before), sensible players at 22.4 (22.1) and experts at 30.2 (28.7): the counters pay for whoever uses them.
+- Rules in `src/game/counters.ts` and `wounds.ts`, numbers in `COUNTER`, `COUNTERS` and `UNDOING` (`src/game/config.ts`), wounds in `src/render/actors/wounds.ts`, effects in `src/render/vfx/counters.ts`, tests in `tests/counters.test.ts`, pictures from `pnpm verify:web --part counters`.
+- A frame costs no more than before, not even with the warden and four brutes cracked all over right before the camera. The first version of the cracks took two milliseconds there; looking at 8 blocks around each point instead of 27 made up for it.
+- Chosen with 18 of 20 points for feel, looks, cost and scope, ahead of *Thần Binh* (16; a weapon of the fifth tier awakens to a power of its own) and a sandbox with a combat inspector (11).
+
 ### 2026-12-24: Kiếm Trận, three sword formations
 
 - One key, C, changes how the blades stand around the ronin, how they leave him, and what they do for him meanwhile. On a touch screen he taps the blades.
@@ -132,4 +147,4 @@ What was added after the first release, newest first, and what may come next.
 
 ## Ideas
 
-- *Tương Khắc*, counters: slash, pierce and crush each strong against some enemies, with a cue that shows it, and a bell whose blades pick the prey that suits them.
+- *Thần Binh*: a weapon of the fifth tier awakens to a power of its own.

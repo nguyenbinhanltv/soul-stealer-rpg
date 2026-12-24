@@ -23,7 +23,14 @@ function placeOf(phase: BladePhase): Place {
 
 const PLACE_TEXT: Record<Place, string> = { home: 'at your side', away: 'in the field', returning: 'coming back' };
 
-function Slot({ blade, index }: { blade: HudBlade | undefined; index: number }) {
+interface SlotProps {
+  blade: HudBlade | undefined;
+  index: number;
+  /** It undoes the enemy in sight. */
+  answers: boolean;
+}
+
+function Slot({ blade, index, answers }: SlotProps) {
   const position = { '--slot': index } as CSSProperties;
   if (!blade) {
     return (
@@ -39,11 +46,13 @@ function Slot({ blade, index }: { blade: HudBlade | undefined; index: number }) 
       <span key={`${blade.id}-${blade.tier}`} className="slot__blade">
         <BladeGlyph archetype={blade.archetype} />
       </span>
+      {answers && <i className="slot__star" />}
       <span className="slot__tier display" aria-hidden="true">
         {roman(blade.tier)}
       </span>
       <span className="sr-only">
         <span lang="vi">{BLADES[blade.archetype].name}</span>, tier {blade.tier}, {PLACE_TEXT[place]}
+        {answers && ', undoes the enemy in sight'}
       </span>
     </li>
   );
@@ -89,12 +98,13 @@ function Fan({ game, touch }: ArsenalProps) {
   const blades = useHud((s) => s.blades);
   const volley = useHud((s) => s.volley);
   const formation = useHud((s) => s.formation);
+  const answer = useHud((s) => s.answer);
   return (
     <div className="fan" data-volley={volley} data-formation={formation}>
       <Rail />
       <ol aria-label="Spirit blades">
         {Array.from({ length: MAX_BLADES }, (_, i) => (
-          <Slot key={blades[i]?.id ?? `empty-${i}`} blade={blades[i]} index={i} />
+          <Slot key={blades[i]?.id ?? `empty-${i}`} blade={blades[i]} index={i} answers={blades[i]?.archetype === answer} />
         ))}
       </ol>
       <Formation game={game} touch={touch} />

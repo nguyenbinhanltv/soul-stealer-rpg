@@ -135,6 +135,40 @@ export const BELL = {
  */
 export const GEESE = { haste: 1.1, range: 9.5, speed: 21, lane: 1.1, close: 0.45, push: 2.4, edge: 1.2, heavy: 0.9 } as const;
 
+/**
+ * Tương Khắc: every family of flying blades undoes what some enemies are made of. There it cuts `edge` times as deep and leaves a
+ * wound that never closes.
+ */
+export const COUNTER = {
+  name: 'Tương Khắc',
+  edge: 1.25,
+  /** Souls that a husk gives up on top of its own, once a sabre has loosened them. */
+  souls: 1,
+  /** Torn paper is flung back. A wisp is dazed for this long and cannot spit for a while; how long an umbrella reels, see RUSH. */
+  push: 6,
+  daze: 0.9,
+  hush: 2,
+  /** How much deeper every blow goes into stone that is cracked all over, and how long a brute staggers when the last crack opens. */
+  crack: 0.36,
+  collapse: 1.8,
+} as const;
+
+export const COUNTERS: Record<BladeArchetype, { name: string; meaning: string; rule: string }> = {
+  slash: { name: 'Nhiếp Hồn', meaning: 'Soul harvest', rule: 'A husk cut by a moon sabre gives up one more soul' },
+  pierce: { name: 'Liệt Chỉ', meaning: 'Torn paper', rule: 'Thunder swords tear paper, whatever it is about to do' },
+  crush: { name: 'Toái Thạch', meaning: 'Broken stone', rule: 'Mountain breakers crack stone, and every blow goes deeper' },
+};
+
+/** The family that undoes an enemy, and how many wounds of that kind there is room for. His own reflection has no such weakness. */
+export const UNDOING: Record<EnemyKind, { by: BladeArchetype | null; most: number }> = {
+  husk: { by: 'slash', most: 1 },
+  wisp: { by: 'pierce', most: 3 },
+  kasa: { by: 'pierce', most: 3 },
+  brute: { by: 'crush', most: 3 },
+  warden: { by: 'crush', most: 10 },
+  rival: { by: null, most: 0 },
+};
+
 /** Kiếm Luân: with enough fervor the blades form a wheel around the ronin, then each hunts prey of its own. */
 export const WHEEL = {
   name: 'Kiếm Luân',
@@ -255,14 +289,14 @@ export const GIFTS = {
 export const SOUL = {
   /** Souls needed for the first blade; grows with each one gained. */
   baseNeed: 6,
-  needGrowth: 4,
+  needGrowth: 5,
   /** Each soul adds this much fervor. It drains at this rate per second when full, and more slowly as it falls. */
-  fervorPerSoul: 0.045,
+  fervorPerSoul: 0.04,
   fervorDecay: 0.11,
   /** Bonuses at full fervor. */
   attackSpeed: 0.55,
   damage: 0.6,
-  healPerSoul: 0.6,
+  healPerSoul: 0.5,
 } as const;
 
 export interface EnemySpec {

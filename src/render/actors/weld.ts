@@ -16,7 +16,7 @@ export type Part = Mesh<BufferGeometry, MeshStandardMaterial>;
 /** Strength of the rim light by material name. */
 export type Rims = Partial<Record<string, number>> & { default: number };
 /** The strongest of them; the vertices hold a share of it. */
-const RIM = 1.25;
+export const RIM = 1.25;
 
 /** Weights and joints of a vertex. */
 const JOINTS = 4;

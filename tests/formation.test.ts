@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARENA, BELL, BLADES, FORMATION_ORDER, GEESE, PEACOCK, PLAYER, TICK, TIER_DAMAGE, WHEEL } from '../src/game/config';
+import { ARENA, BELL, BLADES, COUNTER, FORMATION_ORDER, GEESE, PEACOCK, PLAYER, TICK, TIER_DAMAGE, WHEEL } from '../src/game/config';
 import { bellClosed } from '../src/game/formation';
 import { turnBetween } from '../src/game/math';
 import type { BladeArchetype, BladeTier, FormationId, GameEvent } from '../src/game/types';
@@ -94,7 +94,7 @@ describe('Khổng Tước, the peacock', () => {
     const strikes = (formation: FormationId) => {
       const field = prepare(formation, [['slash', 2], ['pierce', 2], ['crush', 2]]);
       field.dummy('brute', 0, 6);
-      return only(volley(field), 'hit').map(({ damage, source }) => damage / (BLADES[source as BladeArchetype].damage * TIER_DAMAGE[2]));
+      return only(volley(field), 'hit').map(({ damage, source, strong }) => damage / (BLADES[source as BladeArchetype].damage * TIER_DAMAGE[2] * (strong ? COUNTER.edge : 1)));
     };
     const gathered = strikes('peacock');
     expect(gathered.length).toBeGreaterThanOrEqual(3);

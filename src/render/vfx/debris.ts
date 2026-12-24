@@ -1,7 +1,8 @@
-/** Petals, maple leaves or flakes kicked up by a blow, using the season's own models. */
-import { DoubleSide, ShaderMaterial, type IUniform } from 'three';
+/** Light things that a blow throws up, and that sail and turn until they lie on the ground: petals, maple leaves or flakes, whatever the season has, and scraps of burnt paper. */
+import { DoubleSide, ShaderMaterial, type BufferGeometry, type Color, type IUniform } from 'three';
 import type { BiomeId } from '../../game/types';
 import type { RenderContext } from '../contracts';
+import { SOUL_COLOR } from '../palette';
 import { LOCAL_LIGHT_GLSL } from '../stylized';
 import { RingBatch } from './batch';
 import { rand } from './math';
@@ -18,6 +19,10 @@ const VERTEX = /* glsl */ `
 attribute vec4 aOrigin;   // position, birth
 attribute vec4 aVelocity; // metres per second, life
 attribute vec2 aBody;     // size, gravity
+#ifdef BURNT
+attribute vec3 aTint;
+varying float vEmber;
+#endif
 uniform float uNow;
 varying vec3 vColor;
 varying vec3 vNormalW;
@@ -46,7 +51,13 @@ void main() {
   float size = aBody.x * (0.8 + 0.5 * seed) * smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.8, 1.0, t));
   vec3 body = turnBy(position * size, axis, a);
   body.y *= 1.0 - 0.85 * lying;
+  #ifdef BURNT
+  // The model holds how light the paper is and how far its edge glows, see scripts/blender/models/props.py.
+  vColor = aTint * color.r;
+  vEmber = color.g * color.g * (1.0 - smoothstep(0.1, 0.8, t));
+  #else
   vColor = color.rgb;
+  #endif
   vNormalW = normalize(mix(turnBy(normal, axis, a), vec3(0.0, 1.0, 0.0), lying));
   vWorld = p + body;
   gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
@@ -62,16 +73,34 @@ uniform vec3 uHemi;
 varying vec3 vColor;
 varying vec3 vNormalW;
 varying vec3 vWorld;
+#ifdef BURNT
+uniform vec3 uEmber;
+varying float vEmber;
+#endif
 void main() {
   vec3 n = normalize(vNormalW) * (gl_FrontFacing ? 1.0 : -1.0);
   float wrap = dot(n, uKeyDir) * 0.5 + 0.5;
   vec3 light = uKey * (0.85 * wrap * wrap) + uHemi * (0.26 + 0.10 * n.y) + localLight(vWorld, n);
   gl_FragColor = vec4(min(vColor * light, vec3(0.96)), 1.0);
+  #ifdef BURNT
+  gl_FragColor.rgb += uEmber * vEmber * 2.4;
+  #endif
 }
 `;
 
 const LAYOUT = { aOrigin: 4, aVelocity: 4, aBody: 2 };
 const CAPACITY = 180;
+
+/** One model, many times over. */
+const flurry = ({ scene }: RenderContext, name: string, shape: BufferGeometry, uniforms: Record<string, IUniform>, burnt: boolean, capacity: number) =>
+  new RingBatch(scene, {
+    name: `debris.${name}`,
+    shape,
+    material: new ShaderMaterial({ name: 'vfx.debris', defines: burnt ? { BURNT: 1 } : {}, uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: DoubleSide, vertexColors: true }),
+    layout: burnt ? { ...LAYOUT, aTint: 3 } : LAYOUT,
+    capacity,
+    order: 0,
+  });
 
 export class Debris {
   private readonly batches: Record<BiomeId, RingBatch>;
@@ -81,15 +110,7 @@ export class Debris {
     private readonly ctx: RenderContext,
     uniforms: Record<string, IUniform>,
   ) {
-    const make = (season: BiomeId) =>
-      new RingBatch(ctx.scene, {
-        name: `debris.${season}`,
-        shape: ctx.assets.parts('trees', NODES[season].node)[0].geometry.clone(),
-        material: new ShaderMaterial({ name: 'vfx.debris', uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: DoubleSide, vertexColors: true }),
-        layout: LAYOUT,
-        capacity: CAPACITY,
-        order: 0,
-      });
+    const make = (season: BiomeId) => flurry(ctx, season, ctx.assets.parts('trees', NODES[season].node)[0].geometry.clone(), uniforms, false, CAPACITY);
     this.batches = { spring: make('spring'), autumn: make('autumn'), winter: make('winter') };
   }
 
@@ -129,5 +150,56 @@ export class Debris {
 
   dispose(): void {
     for (const season of SEASONS) this.batches[season].dispose();
+  }
+}
+
+/** What thunder tears out of paper. The fire that ate its edges is cold. */
+export class Scraps {
+  private readonly batch: RingBatch;
+  private now = 0;
+
+  constructor(
+    private readonly ctx: RenderContext,
+    uniforms: Record<string, IUniform>,
+  ) {
+    const shape = ctx.assets.parts('props', 'paper_scrap')[0].geometry.clone();
+    this.batch = flurry(ctx, 'scraps', shape, { ...uniforms, uEmber: { value: SOUL_COLOR } }, true, 96);
+  }
+
+  setTime(now: number): void {
+    this.now = now;
+  }
+
+  /** `size` is about how wide a scrap is, in metres. */
+  burst(count: number, x: number, y: number, z: number, dx: number, dy: number, dz: number, speed: number, size: number, tint: Color): void {
+    const { data } = this.batch;
+    for (let n = scaledCount(count, this.ctx.quality.particles); n > 0; n--) {
+      const life = rand(1.2, 2.2);
+      const to = scatterDirection(dx, dy, dz, 0.5);
+      const push = speed * rand(0.3, 1.1);
+      const shade = rand(0.75, 1.15);
+      let i = this.batch.next(this.now + life);
+      data[i++] = x + rand(-size, size);
+      data[i++] = Math.max(0.05, y + rand(-size, size));
+      data[i++] = z + rand(-size, size);
+      data[i++] = this.now;
+      data[i++] = to.x * push;
+      data[i++] = to.y * push;
+      data[i++] = to.z * push;
+      data[i++] = life;
+      data[i++] = size * rand(0.55, 1.1);
+      data[i++] = rand(2.6, 4);
+      data[i++] = tint.r * shade;
+      data[i++] = tint.g * shade;
+      data[i++] = tint.b * shade;
+    }
+  }
+
+  flush(): void {
+    this.batch.flush(this.now);
+  }
+
+  dispose(): void {
+    this.batch.dispose();
   }
 }

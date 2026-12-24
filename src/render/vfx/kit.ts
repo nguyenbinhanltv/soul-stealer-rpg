@@ -6,7 +6,7 @@ import type { FrameInfo, RenderContext, SceneSystem } from '../contracts';
 import { Arcs } from './arcs';
 import { BladePoses } from './blades';
 import { Clock } from './clock';
-import { Debris } from './debris';
+import { Debris, Scraps } from './debris';
 import { Glints } from './glints';
 import { Marks } from './marks';
 import { Phantoms } from './phantoms';
@@ -30,6 +30,9 @@ export interface Kit {
   readonly ribbons: Ribbons;
   readonly sparks: Sparks;
   readonly shards: Shards;
+  /** Blocks of stone, and scraps of paper. */
+  readonly rubble: Shards;
+  readonly scraps: Scraps;
   readonly debris: Debris;
   readonly blades: BladePoses;
   /** Those of the ronin's reflection. */
@@ -61,6 +64,8 @@ export function createKit(ctx: RenderContext): Kit {
     ribbons: new Ribbons(ctx, uniforms),
     sparks: new Sparks(ctx, uniforms),
     shards: new Shards(ctx, uniforms),
+    rubble: new Shards(ctx, uniforms, ctx.assets.parts('props', 'rubble')[0].geometry.clone()),
+    scraps: new Scraps(ctx, uniforms),
     debris: new Debris(ctx, uniforms),
     blades: new BladePoses(ctx.assets, MAX_BLADES),
     fangs: new BladePoses(ctx.assets, RIVAL.blades[1]),
@@ -74,10 +79,10 @@ const LEFTOVERS = 8;
 
 /** Runs before every other effect: moves the clock and the shared uniforms. */
 export function createOpening(kit: Kit): SceneSystem {
-  const { ctx, clock, uniforms, sparks, shards, debris, blades, fangs } = kit;
+  const { ctx, clock, uniforms, sparks, shards, rubble, scraps, debris, blades, fangs } = kit;
   const { palette } = ctx.env;
   const pixels = new Vector2();
-  const particles = [sparks, shards, debris];
+  const particles = [sparks, shards, rubble, scraps, debris];
   return {
     name: 'vfx.open',
     onEvent(event) {
@@ -101,9 +106,9 @@ export function createOpening(kit: Kit): SceneSystem {
 
 /** Runs after every other effect: hands what they wrote to the graphics card. */
 export function createClosing(kit: Kit): SceneSystem {
-  const { clock, arcs, walls, marks, glints, seals, phantoms, ribbons, sparks, shards, debris } = kit;
+  const { clock, arcs, walls, marks, glints, seals, phantoms, ribbons, sparks, shards, rubble, scraps, debris } = kit;
   const pools = [arcs, walls, marks, glints, seals, phantoms];
-  const streams = [ribbons, sparks, shards, debris];
+  const streams = [ribbons, sparks, shards, rubble, scraps, debris];
   return {
     name: 'vfx.close',
     update() {

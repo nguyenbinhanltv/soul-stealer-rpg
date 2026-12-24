@@ -1,6 +1,7 @@
-/** Solid splinters with real facets: ink-dark slivers, stone chips and the red shards of a wound. */
+/** Solid splinters with real facets: ink-dark slivers, stone chips and the red shards of a wound. Blocks out of a body of stone, too. */
 import { FrontSide, OctahedronGeometry, ShaderMaterial, type BufferGeometry, type Color, type IUniform } from 'three';
 import type { RenderContext } from '../contracts';
+import { SOUL_COLOR } from '../palette';
 import { LOCAL_LIGHT_GLSL } from '../stylized';
 import { RingBatch } from './batch';
 import { hash, pick, rand, type Range } from './math';
@@ -32,6 +33,9 @@ uniform float uNow;
 varying vec3 vNormalW;
 varying vec3 vWorld;
 varying vec4 vLook;
+#ifdef BROKEN
+varying float vHeat;
+#endif
 vec3 turnBy(vec3 v, vec3 axis, float a) {
   float c = cos(a);
   return v * c + cross(axis, v) * sin(a) + axis * dot(axis, v) * (1.0 - c);
@@ -81,6 +85,11 @@ void main() {
   vNormalW = n;
   vWorld = p + body;
   vLook = aLook;
+  #ifdef BROKEN
+  // The model holds how light the stone is and where the light that broke it still sits, see scripts/blender/models/props.py.
+  vLook.rgb *= color.r;
+  vHeat = color.g * color.g * (1.0 - smoothstep(0.1, 0.75, t));
+  #endif
   gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
 }
 `;
@@ -95,6 +104,10 @@ uniform vec3 uRimColor;
 varying vec3 vNormalW;
 varying vec3 vWorld;
 varying vec4 vLook;
+#ifdef BROKEN
+uniform vec3 uHeat;
+varying float vHeat;
+#endif
 void main() {
   vec3 n = normalize(vNormalW);
   vec3 view = normalize(cameraPosition - vWorld);
@@ -104,11 +117,15 @@ void main() {
   // Glowing shards keep their facets: brightest on the side towards the light.
   float facet = 0.5 + 0.5 * dot(n, uKeyDir);
   gl_FragColor = vec4(lit + vLook.rgb * vLook.a * (0.12 + 0.75 * facet * facet + 0.7 * rim), 1.0);
+  #ifdef BROKEN
+  gl_FragColor.rgb += uHeat * vHeat * 1.15;
+  #endif
 }
 `;
 
 const LAYOUT = { aOrigin: 4, aVelocity: 4, aBody: 4, aLook: 4 };
 const CAPACITY = 220;
+const BLOCKS = 56;
 
 /** An octahedron knocked out of shape. Corners shared between faces move together. */
 function shardShape(): BufferGeometry {
@@ -127,12 +144,19 @@ export class Shards {
   private readonly batch: RingBatch;
   private now = 0;
 
+  /** Splinters, or blocks of the shape given, whose broken side glows for a while. */
   constructor(
     private readonly ctx: RenderContext,
     uniforms: Record<string, IUniform>,
+    block?: BufferGeometry,
   ) {
     const material = new ShaderMaterial({ name: 'vfx.shards', uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: FrontSide });
-    this.batch = new RingBatch(ctx.scene, { name: 'shards', shape: shardShape(), material, layout: LAYOUT, capacity: CAPACITY, order: 0 });
+    if (block) {
+      material.defines = { BROKEN: 1 };
+      material.uniforms = { ...uniforms, uHeat: { value: SOUL_COLOR } };
+      material.vertexColors = true;
+    }
+    this.batch = new RingBatch(ctx.scene, { name: block ? 'rubble' : 'shards', shape: block ?? shardShape(), material, layout: LAYOUT, capacity: block ? BLOCKS : CAPACITY, order: 0 });
   }
 
   setTime(now: number): void {

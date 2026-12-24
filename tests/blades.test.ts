@@ -3,6 +3,7 @@ import { ARENA, BLADES, TICK, TIER_SCALE, VOLLEY } from '../src/game/config';
 import { Rng } from '../src/game/rng';
 import { createSim } from '../src/game/sim';
 import type { BladeArchetype, BladePhase } from '../src/game/types';
+import { undoes } from '../src/game/wounds';
 import { IDLE } from './bot';
 import { Field, only } from './field';
 
@@ -59,7 +60,8 @@ describe('a volley', () => {
     const field = new Field();
     field.arm([archetype, 1]);
     field.sheathe();
-    const target = field.dummy('brute', 0, 7);
+    // Someone it does nothing special to.
+    const target = field.dummy(undoes(archetype, { kind: 'brute' }) ? 'husk' : 'brute', 0, 7);
     field.tap();
     const [blade] = field.state.blades;
     const seen: BladePhase[] = [blade.phase];

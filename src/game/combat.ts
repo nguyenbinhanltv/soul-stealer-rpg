@@ -1,11 +1,13 @@
 /** Blows against enemies: damage, knockback and whether they are thrown off balance. */
-import { AEGIS, BLADES, GIFTS, isBoss, TIER_DAMAGE } from './config';
+import { AEGIS, BLADES, COUNTER, GIFTS, isBoss, TIER_DAMAGE } from './config';
+import { undo } from './counters';
 import { shakePoise } from './enemies/boss';
 import { CLIPS, defeat, interrupt, isAloft, isHittable } from './enemies/common';
 import { length } from './math';
 import { powerOf } from './progression';
-import type { DamageSource } from './types';
+import type { BladeArchetype, DamageSource } from './types';
 import { emit, type Blade, type Enemy, type World } from './world';
+import { brittle, undoes } from './wounds';
 
 interface Blow {
   damage: number;
@@ -19,6 +21,8 @@ interface Blow {
   poise: number;
   crit: boolean;
   source: DamageSource;
+  /** The family of the flying blade that strikes, if it is one. */
+  family?: BladeArchetype;
 }
 
 /** Longer staggers knock a target down instead of merely making it flinch. */
@@ -42,9 +46,11 @@ export function strikeEnemy(w: World, enemy: Enemy, blow: Blow): boolean {
   const size = length(blow.dirX, blow.dirZ);
   const dirX = size > 0 ? blow.dirX / size : 0;
   const dirZ = size > 0 ? blow.dirZ / size : 1;
-  const open = isOpen(enemy) ? OPEN_BONUS : 1;
+  const { family } = blow;
+  const strong = family !== undefined && undoes(family, enemy);
   const warded = enemy.wardedBy !== 0;
-  const damage = Math.max(1, Math.round(blow.damage * open * (warded ? AEGIS.through : 1)));
+  const depth = (strong ? COUNTER.edge : 1) * brittle(enemy) * (isOpen(enemy) ? OPEN_BONUS : 1) * (warded ? AEGIS.through : 1);
+  const damage = Math.max(1, Math.round(blow.damage * depth));
   const dealt = Math.min(enemy.hp, damage);
   enemy.hp -= dealt;
   enemy.flash = 1;
@@ -60,10 +66,12 @@ export function strikeEnemy(w: World, enemy: Enemy, blow: Blow): boolean {
     damage,
     crit: blow.crit,
     warded,
+    strong,
     source: blow.source,
   });
   enemy.pushX += (dirX * blow.push) / WEIGHT[enemy.kind];
   enemy.pushZ += (dirZ * blow.push) / WEIGHT[enemy.kind];
+  if (strong) undo(w, enemy, family, dirX, dirZ);
   if (enemy.hp <= 0) defeat(w, enemy);
   else unbalance(w, enemy, blow, damage);
   return true;

@@ -2,6 +2,8 @@
 
 A 3D action RPG for the browser. A lone ronin fights on a lantern pond with a fan of spirit blades that devour the souls of the fallen.
 
+Each family of blades undoes one sort of enemy. Moon sabres cut a second soul out of a drowned husk, thunder swords tear lanterns and umbrellas out of whatever they are about to do, and mountain breakers crack stone until it gives way. Blades that suit the enemy in sight flare up behind his back.
+
 The game is a static site: Vite, Three.js, React and TypeScript, with models built by Blender scripts. Beside it runs a small leaderboard server, `server/`, with nothing but Node and one SQLite file. Without it the game plays the same and only the board stays closed.
 
 ## Requirements

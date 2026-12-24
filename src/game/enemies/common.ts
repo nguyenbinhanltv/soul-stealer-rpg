@@ -9,6 +9,7 @@ import { haste } from '../signs';
 import type { AttackId, EliteTrait, EnemyAnim, EnemyKind } from '../types';
 import { strikePlayer } from '../vitals';
 import { emit, nextId, type Enemy, type World } from '../world';
+import { loosened } from '../wounds';
 
 /** Clip lengths from scripts/assets/contract.json. */
 export const CLIPS: Record<EnemyKind, { spawn: number; hurt: number; death: number }> = {
@@ -84,6 +85,7 @@ export function spawnEnemy(w: World, kind: EnemyKind, x: number, z: number, trai
     attack: null,
     encore: false,
     flash: 0,
+    wounds: 0,
     vx: 0,
     vz: 0,
     pushX: 0,
@@ -234,6 +236,6 @@ export function defeat(w: World, enemy: Enemy): void {
   stats.kills++;
   if (enemy.mind) stats.bossKills++;
   emit(w, { type: 'kill', enemyId: enemy.id, kind: enemy.kind, x: enemy.x, y, z: enemy.z, trait: enemy.trait });
-  releaseSouls(w, enemy.x, y, enemy.z, enemy.souls);
+  releaseSouls(w, enemy.x, y, enemy.z, enemy.souls + loosened(enemy));
   addPoints(w, enemy.points);
 }

@@ -68,6 +68,12 @@ A volley keeps the formation it was thrown from (`World.volley.formation`), so c
 
 `formation.restLeft` is the only clock of the bell. It runs down from `BELL.rest` after a blow and does not get below `BELL.close` until the ring is together, and the picture and the HUD read it through `bellClosed` and `bellRested`.
 
+## Counters
+
+`UNDOING` in `config.ts` says which family of blades undoes which enemy, and how many wounds it can bear. `wounds.ts` answers every question about that without changing anything, so the rules, the picture and the HUD can all ask it: `undoes`, `depthOf`, `brittle`, `loosened`, `answerTo`. `counters.ts` deals the wounds. `strikeEnemy` calls it only for blows that name a `family`. Those are the blows of a blade that flies out or home, and the ground that shakes where a breaker lands. The katana, the crescent, the bell and the turning wheel leave no wound.
+
+A wound is a count on the enemy (`EnemyState.wounds`), nothing more. `Wounds` (`actors/wounds.ts`) turns it into how far a crack has opened and how brightly it burns, and three pieces of shader draw it: seams between blocks for stone, holes for paper, one cut for a husk. They work in the coordinates of the body at rest, so wounds move with it. Which parts can be wounded is known by their rim light (`RIM` in `weld.ts`): the same number that makes stone look like stone lets it crack, and armour, rope and flames stay whole.
+
 ## Leaderboard
 
 1. `POST /api/runs` when a run begins returns a ticket. `POST /api/scores` hands it in with the result when the ronin falls.

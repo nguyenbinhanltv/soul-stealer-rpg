@@ -220,7 +220,7 @@
 .paused {
   display: grid;
   grid-template-columns: auto auto;
-  align-content: center;
+  align-content: safe center;
   justify-content: center;
   gap: 64px;
   overflow-y: auto;
@@ -249,6 +249,24 @@
 }
 .paused__side .controls {
   margin-top: 12px;
+}
+.counters {
+  margin-top: 34px;
+}
+.counters__row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 9px;
+}
+.counters .glyph {
+  width: 15px;
+  height: 40px;
+}
+.counters__name {
+  display: block;
+  font-size: 18px;
+  line-height: 1.2;
 }
 
 /* --- Results --------------------------------------------------------------------------- */

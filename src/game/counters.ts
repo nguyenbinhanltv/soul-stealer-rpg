@@ -1,0 +1,54 @@
+/** Tương Khắc: a flying blade meets what it undoes. Sabres loosen the soul of a husk, thunder tears paper, the breaker cracks stone. */
+import { COUNTER, isBoss, RUSH, UNDOING } from './config';
+import { shakePoise } from './enemies/boss';
+import { interrupt, setAnim } from './enemies/common';
+import { dropWarning } from './hazards';
+import type { BladeArchetype } from './types';
+import { emit, type Enemy, type World } from './world';
+import { depthOf } from './wounds';
+
+/** Enough to break the balance of any boss that can lose it right now. */
+const BREAKING = 100;
+
+/** Lands together with a blow of the family that undoes the enemy, whether it survives that or not. */
+export function undo(w: World, enemy: Enemy, family: BladeArchetype, dirX: number, dirZ: number): void {
+  const fresh = enemy.wounds < UNDOING[enemy.kind].most;
+  if (fresh) enemy.wounds++;
+  const depth = depthOf(enemy);
+  let climax = false;
+  if (enemy.hp > 0 && enemy.anim !== 'spawn') {
+    if (family === 'pierce') climax = tear(w, enemy, dirX, dirZ);
+    else if (family === 'crush' && fresh && depth === 1) climax = giveWay(w, enemy);
+  }
+  if (!fresh && !climax) return;
+  const { id, kind, x, y, z, height } = enemy;
+  emit(w, { type: 'counter', enemyId: id, family, kind, x, y: y + height * 0.55, z, dirX, dirZ, depth, climax });
+}
+
+/** Whatever paper was about to do is over, even the rush of an umbrella. Returns whether there was anything. */
+function tear(w: World, enemy: Enemy, dirX: number, dirZ: number): boolean {
+  const { kind, anim } = enemy;
+  const umbrella = kind === 'kasa';
+  // One that reels already goes on reeling.
+  if (umbrella && anim === 'recover') return false;
+  const caught = anim === 'windup' || (umbrella && anim === 'attack');
+  if (umbrella) {
+    dropWarning(w, enemy);
+    enemy.attack = null;
+    setAnim(enemy, 'recover', caught ? RUSH.crash : RUSH.reel);
+  } else {
+    interrupt(w, enemy, 'stagger', COUNTER.daze);
+    enemy.cooldown = Math.max(enemy.cooldown, COUNTER.hush);
+  }
+  enemy.vx = enemy.vz = 0;
+  enemy.pushX = dirX * COUNTER.push;
+  enemy.pushZ = dirZ * COUNTER.push;
+  return caught;
+}
+
+/** The last crack opens. */
+function giveWay(w: World, enemy: Enemy): boolean {
+  if (isBoss(enemy)) shakePoise(w, enemy, BREAKING);
+  else interrupt(w, enemy, 'stagger', COUNTER.collapse);
+  return enemy.anim === 'stagger';
+}

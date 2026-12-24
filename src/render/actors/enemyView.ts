@@ -11,9 +11,12 @@ import { Flinch } from './flinch';
 import { Motion } from './motion';
 import { strideOf } from './stride';
 import { dampAngle } from './turns';
-import type { Rims } from './weld';
+import { RIM, type Rims } from './weld';
+import { familyOf, woundable, Wounds, type Fabric } from './wounds';
 
 const RIMS: Rims = { default: 0.85, M_Stone: 0.7, M_Steel: 0.55, M_Glow: 0 };
+/** Paper takes a little more of it than anything else, by which holes know where they may be. */
+const PAPER = 0.88;
 
 /** Everyone but the ronin's reflection, which has a body like his: see rival.ts. */
 export type CrowdKind = Exclude<EnemyKind, 'rival'>;
@@ -64,6 +67,15 @@ const CHARACTERS: Record<CrowdKind, Character> = {
   warden: { glow: 2.6, alarm: 6.5, heat: 0.5, flash: 0.1, burnsFrom: 0.5 },
 };
 
+/** What of each can be wounded. */
+const FABRICS: Record<CrowdKind, Fabric> = {
+  husk: { height: 1.55, rim: 0.85 },
+  wisp: { height: 1.56, rim: PAPER, lit: true },
+  kasa: { height: 1.72, rim: PAPER },
+  brute: { height: 2.5, rim: 0.7 },
+  warden: { height: 4.2, rim: 0.7 },
+};
+
 const TURN = 14;
 /** Brightness of the burning edge. */
 export const EDGE = 3.2;
@@ -87,7 +99,7 @@ export class Species {
     { assets }: RenderContext,
     readonly kind: CrowdKind,
   ) {
-    this.shape = new Shape(assets, kind, RIMS);
+    this.shape = new Shape(assets, kind, familyOf(kind) === 'pierce' ? { ...RIMS, M_Cloth: PAPER } : RIMS);
     const { model } = this.shape.bones();
     const source = assets.clips(kind);
     this.clips = withoutRestTracks(source, model);
@@ -121,14 +133,17 @@ export class EnemyView {
   private alarm = 0;
   private ward = 0;
   private readonly flinch = new Flinch();
+  private readonly wounds = new Wounds();
 
   constructor(
     ctx: RenderContext,
     readonly species: Species,
   ) {
-    this.body = new Body(ctx, species.shape);
+    const { kind } = species;
+    const family = familyOf(kind);
+    this.body = new Body(ctx, species.shape, (material) => (family ? woundable(material, family, FABRICS[kind], RIM, this.wounds.controls) : material));
     this.model = this.body.model;
-    this.character = CHARACTERS[species.kind];
+    this.character = CHARACTERS[kind];
     this.motion = new Motion(this.model, [species.clips]);
   }
 
@@ -143,6 +158,7 @@ export class EnemyView {
     this.facing = enemy.facing;
     this.alarm = this.ward = 0;
     this.flinch.reset();
+    this.wounds.reset((enemy.id * 0.618) % 1);
     this.model.position.set(enemy.x, enemy.y, enemy.z);
     this.model.scale.setScalar(enemy.trait ? ELITE.size : 1);
   }
@@ -168,6 +184,7 @@ export class EnemyView {
     this.glow(enemy, progress, dt, frame.time, ember);
     // Blows fall at the pace of the ronin, whatever the enemies' own.
     this.flash(enemy, frame.simDt);
+    this.wounds.update(enemy, frame.simDt, enemy.anim === 'death' ? progress : 0);
     this.burn(enemy, progress);
   }
 

@@ -69,9 +69,10 @@ export class Body {
   readonly mesh: SkinnedMesh<BufferGeometry, MeshStandardMaterial>;
   readonly fx: FxUniforms;
 
-  constructor({ env }: RenderContext, shape: Shape) {
+  /** `finish` may add to the material, which belongs to this body alone. */
+  constructor({ env }: RenderContext, shape: Shape, finish: (material: MeshStandardMaterial) => MeshStandardMaterial = (material) => material) {
     const { model, skeleton } = shape.bones();
-    const material = riseWhenBurning(weldedMaterial(env, shape.look), shape.span);
+    const material = finish(riseWhenBurning(weldedMaterial(env, shape.look), shape.span));
     this.model = model;
     this.fx = fxOf(material);
     this.mesh = new SkinnedMesh(shape.geometry, material);

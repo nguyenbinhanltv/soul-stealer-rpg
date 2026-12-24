@@ -459,6 +459,7 @@ function cutAlong(w: World, blade: Blade, multiplier: number, source: BladeArche
       poise: poiseOf(blade) * POISE.recall,
       crit: false,
       source,
+      family: blade.archetype,
     });
   }
 }
@@ -484,6 +485,7 @@ function impact(w: World, blade: Blade): void {
       poise: poiseOf(blade),
       crit: false,
       source: 'crush',
+      family: 'crush',
     });
   }
 }

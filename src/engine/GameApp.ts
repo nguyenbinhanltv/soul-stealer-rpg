@@ -2,11 +2,12 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSING_ORDER, BLESSINGS, CRESCENT, FORMATIONS, OFFER, OMENS, RUSH, SHADE, STILL, TEMPER, TICK, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSING_ORDER, BLESSINGS, COUNTERS, CRESCENT, FORMATIONS, OFFER, OMENS, RUSH, SHADE, STILL, TEMPER, TICK, VOLATILE, WHEEL } from '../game/config';
 import { bellRested } from '../game/formation';
 import { lastingPower } from '../game/progression';
 import { omenOf } from '../game/signs';
 import { createSim } from '../game/sim';
+import { answerTo } from '../game/wounds';
 import type { BiomeId, EliteTrait, GameEvent, LotusState, OfferState, PlayerInput, Sim } from '../game/types';
 import { Ladder } from '../net/ladder';
 import { createActorSystems } from '../render/actors';
@@ -410,6 +411,14 @@ export class GameApp implements GameCommands {
         if (event.source === 'katana') rig.kick(event.dirX, event.dirZ, event.crit ? 0.14 : 0.06);
         if (event.crit) this.freeze(0.045);
         break;
+      case 'counter':
+        this.explain('counter', COUNTERS[event.family].name, COUNTERS[event.family].rule);
+        if (event.climax) {
+          rig.shake(event.family === 'crush' ? 0.46 : 0.2);
+          rig.kick(event.dirX, event.dirZ, 0.12);
+          this.freeze(0.06);
+        }
+        break;
       case 'bladeImpact':
         if (event.archetype === 'crush') {
           rig.shake(0.34);
@@ -615,7 +624,8 @@ export class GameApp implements GameCommands {
     if (this.hudTimer > 0) return;
     this.hudTimer = HUD_INTERVAL;
     const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, biome, omen } = this.sim.state;
-    const drawing = boss && enemies.some(({ id, attack, anim }) => id === boss.enemyId && attack === 'art' && anim !== 'recover');
+    const host = boss && enemies.find(({ id }) => id === boss.enemyId);
+    const drawing = boss && host?.attack === 'art' && host.anim !== 'recover';
     const current = this.hud.get();
     const sameBlades =
       current.blades.length === blades.length &&
@@ -641,6 +651,7 @@ export class GameApp implements GameCommands {
       formation: formation.id,
       bell: bellRested(formation),
       blades: sameBlades ? current.blades : blades.map(({ id, archetype, tier, phase }) => ({ id, archetype, tier, phase })),
+      answer: answerTo(this.sim.state),
       wave: wave.number,
       wavePhase: wave.phase,
       remaining: wave.remaining,
@@ -652,7 +663,7 @@ export class GameApp implements GameCommands {
       rankFloor: rank.floor,
       rankNext: rank.next,
       power: lastingPower(rank),
-      boss: boss && { name: boss.name, epithet: boss.epithet, hp: boss.hp / boss.maxHp, phase: boss.phase, art: drawing ? boss.art : null },
+      boss: boss && { name: boss.name, epithet: boss.epithet, hp: boss.hp / boss.maxHp, phase: boss.phase, cracks: host?.wounds ?? 0, art: drawing ? boss.art : null },
       biome,
       omen: omen?.id ?? null,
       lit: omen?.lit ?? false,

@@ -25,7 +25,7 @@ export interface HudGift {
 export interface HudBanner {
   /** Changes with every new banner, so it can key an animation. */
   id: number;
-  kind: 'wave' | 'boss' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'temper' | 'omen' | 'formation';
+  kind: 'wave' | 'boss' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'temper' | 'omen' | 'formation' | 'counter';
   title: string;
   sub: string;
 }
@@ -64,6 +64,8 @@ export interface HudState {
   /** 0..1: how far the bell has recovered from the last blow it took. */
   bell: number;
   blades: readonly HudBlade[];
+  /** The family of blades that undoes the enemy in sight. */
+  answer: BladeArchetype | null;
   wave: number;
   wavePhase: WavePhase;
   remaining: number;
@@ -77,7 +79,8 @@ export interface HudState {
   rankNext: number;
   /** What rank and tempering have made of his strength; 1 at the start. */
   power: number;
-  boss: { name: string; epithet: string; hp: number; phase: 1 | 2; art: { name: string; meaning: string } | null } | null;
+  /** `cracks`: how often breakers have split its stone. */
+  boss: { name: string; epithet: string; hp: number; phase: 1 | 2; cracks: number; art: { name: string; meaning: string } | null } | null;
   biome: BiomeId;
   omen: OmenId | null;
   /** During an eclipse: he stands in the light of the one lantern that burns. */
@@ -118,6 +121,7 @@ export const INITIAL_HUD: HudState = {
   formation: 'peacock',
   bell: 1,
   blades: [],
+  answer: null,
   wave: 1,
   wavePhase: 'intermission',
   remaining: 0,

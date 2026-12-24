@@ -87,7 +87,7 @@
   "props": {
     "maxTriangles": 14000,
     "maxDrawCalls": 10,
-    "nodes": ["lantern_stone", "lantern_light", "lotus_pad", "lotus_flower", "reeds"]
+    "nodes": ["lantern_stone", "lantern_light", "lotus_pad", "lotus_flower", "reeds", "paper_scrap", "rubble"]
   },
   "trees": {
     "maxTriangles": 90000,

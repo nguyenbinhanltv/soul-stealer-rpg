@@ -1,6 +1,6 @@
-"""Loose props for the pond: the stone lantern and its flame, lotus, and reeds.
+"""Loose props for the pond: the stone lantern and its flame, lotus, and reeds, and what blades break off paper and stone.
 
-Each stands on its own origin and is placed by the anchors in diorama.glb.
+Each stands on its own origin. All but the last two are placed by the anchors in diorama.glb.
 """
 
 import math
@@ -10,7 +10,7 @@ import random
 from mathutils import Matrix, Vector, noise
 
 from lib import scene
-from lib.geo import TAU, Geo, lathe, loft, mix, scale_color, srgb, tube
+from lib.geo import TAU, Geo, lathe, loft, mix, rock, scale_color, srgb, tube
 
 GRANITE, GRANITE_WARM, GRIME = srgb("#918f87"), srgb("#a3967f"), srgb("#45443c")
 MOSS_DARK, MOSS_LIGHT = srgb("#4f6130"), srgb("#7f8f4d")
@@ -348,10 +348,58 @@ def reeds():
     return geo.build("reeds", sharp=180)
 
 
+# --- What breaks off ------------------------------------------------------------
+#
+# Both are thrown about by the dozen and tinted by the game, so their vertex colours are no colours:
+# red holds how light a spot is, green how far it still glows from what broke it.
+
+SCRAP_EDGE = ((-0.52, -0.16), (-0.30, -0.42), (0.02, -0.27), (0.20, -0.44), (0.47, -0.22), (0.36, 0.02),
+              (0.55, 0.20), (0.24, 0.43), (0.06, 0.25), (-0.19, 0.46), (-0.34, 0.18), (-0.58, 0.13))
+
+
+def paper_scrap():
+    """Torn out of a lantern or an umbrella: curled, one crease across it, and eaten away by fire all the way round."""
+    def curl(x, z):
+        return 0.55 * x * x - 0.25 * z * z + 0.16 * abs(x + 0.4 * z)
+
+    rows = ((1.0, (0.04, 1.0)), (0.80, (0.45, 0.25)), (0.62, (1.0, 0.0)))
+    verts = [Vector((x * k, curl(x * k, z * k), z * k)) for k, _ in rows for x, z in SCRAP_EDGE] + [Vector((0, 0, 0))]
+    n = len(SCRAP_EDGE)
+    faces = [(a + i, a + (i + 1) % n, a + n + (i + 1) % n, a + n + i) for a in (0, n) for i in range(n)]
+    faces += [(2 * n + i, 2 * n + (i + 1) % n, 3 * n) for i in range(n)]
+    geo = Geo()
+    geo.add((verts, faces), mat="M_Leaf", closed=False)
+    geo.colors = [(shade * (0.9 + 0.1 * math.sin(7.0 * i)), glow, 0.0) for _, (shade, glow) in rows for i in range(n)] + [(0.92, 0.0, 0.0)]
+    return geo.build("paper_scrap", sharp=180)
+
+
+def rubble():
+    """A block out of a body of stone, about a metre in radius. Its lower side is where it broke off."""
+    verts, faces = rock((1.0, 0.84, 0.92), seed=23, subdivisions=2, roughness=0.18, cuts=10)
+    level = -0.30
+    fresh = [v.z < level for v in verts]
+    verts = [Vector((v.x, v.y, level + 0.16 * fbm(v, 1.7, 5))) if low else v for v, low in zip(verts, fresh)]
+    geo = Geo()
+    for broken in (False, True):
+        chosen = [f for f in faces if all(fresh[i] for i in f) == broken]
+        index = {old: new for new, old in enumerate(sorted({i for f in chosen for i in f}))}
+        shape = [verts[i] for i in index], [tuple(index[i] for i in f) for f in chosen]
+
+        def paint(p):
+            grain = 1.0 + 0.5 * fbm(p, 2.6, 8)
+            if broken:
+                return 0.5 * grain, ramp(0.95, 0.15, math.hypot(p.x, p.y)), 0.0
+            # Its edges are worn, and the light seeps over the one it broke along.
+            return 0.8 * grain * (0.82 + 0.25 * p.z), 0.45 * ramp(level + 0.22, level, p.z), 0.0
+
+        geo.add(shape, paint, "M_Stone", closed=False)
+    return geo.build("rubble", sharp=16)
+
+
 def build(out_dir):
     lantern = lantern_stone()
     scene.bake_ao([lantern], distance=0.35, strength=0.8, rays=48, floor=0.0)
     flower, clump = lotus_flower(), reeds()
     scene.bake_ao([flower], distance=0.1, strength=0.55, rays=32)
     scene.bake_ao([clump], distance=0.25, strength=0.55, rays=32)
-    scene.export_glb(os.path.join(out_dir, "props.glb"), [lantern, lantern_light(), lotus_pad(), flower, clump])
+    scene.export_glb(os.path.join(out_dir, "props.glb"), [lantern, lantern_light(), lotus_pad(), flower, clump, paper_scrap(), rubble()])

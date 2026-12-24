@@ -7,7 +7,7 @@ As of 24 December 2026. The vertical slice is complete and live at https://soul-
 | Part | State |
 | --- | --- |
 | Models | Ten GLB files, 15.3 MB in total, checked against `scripts/assets/contract.json`. Nine are built by Blender scripts, among them nine flying weapons in three families; the ronin comes from the workshop of AAA Studio |
-| Combat | Move, dash, auto-slash or manual burst, blades that lock on, fly and return in three formations, or form a wheel fed by fervor; a dodge at the last moment slows every enemy; souls fill the katana until its third cut lets them fly; elites shield others, explode or slip behind the ronin |
+| Combat | Move, dash, auto-slash or manual burst, blades that lock on, fly and return in three formations, or form a wheel fed by fervor, and each family of them undoes one sort of enemy; a dodge at the last moment slows every enemy; souls fill the katana until its third cut lets them fly; elites shield others, explode or slip behind the ronin |
 | Souls | Orbs, fervor, blade tiers I to V, merging |
 | Progression | Waves without end, each harder than the last, every fifth with a boss: a warden who calls on the season in his second phase, or the ronin's own reflection, in turn; an omen over every zone from wave 11 on; lasting strength for every wave survived, endless ranks, three seasons, a blessing out of three lotuses between waves |
 | Leaderboard | Best run of every player, for all time and for the week; server, screens and delivery in [endless-plan.md](endless-plan.md) |
@@ -21,7 +21,7 @@ An independent review before release reported 15 faults. All of them have been d
 
 - Real phones, iOS Safari and Firefox. Only Chromium on an Apple M1 was tested, with touch emulated.
 - The sound by ear. Levels, tuning and clipping were measured from a recording of the running game; nobody has judged how it feels.
-- Balance with people. Bots fall between waves 13 and 31, half of them by wave 20, after 13 minutes. In the bell they come about two waves further than in the other formations; whether people do is unknown.
+- Balance with people. Bots that play sensibly fall between waves 15 and 31, half of them by wave 21, after 13 minutes. In the bell they come two to four waves further than in the other formations; whether people do is unknown.
 
 ## Known limits
 

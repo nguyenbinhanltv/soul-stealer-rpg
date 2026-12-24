@@ -72,6 +72,12 @@ const MOOD: Record<BladePhase, { glow: number; aura: number; flame: number; open
   hold: { glow: 1.25, aura: 0.4, flame: 0.3, open: 1, whirl: 0.1 },
   recall: { glow: 1.8, aura: 1.1, flame: 0.8, open: 0.6, whirl: 0.8 },
 };
+/** What is added to a blade at his side that undoes the enemy he has locked on to: it flares up when it scents it, and then smoulders. */
+const CALLED = { glow: 0.9, aura: 1.05, flame: 0.9, open: 0.6, smoulder: 0.62 };
+/** Per second: how quickly it answers, and how quickly the flare dies down. */
+const ANSWER = 9;
+const CALM = 2.2;
+
 /** How far apart the parts of a new blade are at first, and how far a merge throws them. */
 const SCATTERED = 3.2;
 const TORN = 2;
@@ -164,6 +170,10 @@ export class BladeView {
   private aura = 0;
   private burning = 0;
   private leaving = 0;
+  /** How strongly it answers to the enemy, 0 to 1, and what is left of the flare. */
+  private answer = 0;
+  private flare = 0;
+  private wasCalled = false;
 
   /** `tint` replaces the colour of the tier, for blades that are not the ronin's. */
   constructor(
@@ -205,6 +215,8 @@ export class BladeView {
     this.size = TIER_SCALE[blade.tier];
     this.age = 0;
     this.leaving = 0;
+    this.answer = this.flare = 0;
+    this.wasCalled = false;
     this.roll = blade.proll;
     const mood = MOOD[blade.phase];
     this.glow = mood.glow;
@@ -222,8 +234,11 @@ export class BladeView {
     });
   }
 
-  /** `facing` is the heading of whoever carries it, `eye` where the camera is, and `veil` how much of it is hidden, 0 to 1. */
-  follow(blade: BladeState, dt: number, alpha: number, facing: number, eye: Vector3, veil: number): void {
+  /**
+   * `facing` is the heading of whoever carries it, `eye` where the camera is, and `veil` how much of it is hidden, 0 to 1.
+   * `called`: it undoes the enemy in sight.
+   */
+  follow(blade: BladeState, dt: number, alpha: number, facing: number, eye: Vector3, veil: number, called: boolean): void {
     const { last, mesh, direction } = this;
     this.age += dt;
     if (blade.tier !== this.tier) this.wear(blade);
@@ -242,7 +257,13 @@ export class BladeView {
     const mood = MOOD[blade.phase];
     speed.subVectors(mesh.position, last).divideScalar(Math.max(dt, 1e-3)).applyQuaternion(back.copy(mesh.quaternion).invert());
     last.copy(mesh.position);
-    this.pieces.update(dt, mood.open + TORN * evolving, mood.whirl, speed);
+    const answering = called && blade.phase === 'orbit';
+    if (answering && !this.wasCalled) this.flare = 1;
+    this.wasCalled = answering;
+    this.answer += ((answering ? 1 : 0) - this.answer) * (1 - Math.exp(-ANSWER * dt));
+    this.flare *= Math.exp(-CALM * dt);
+    const eager = this.answer * (CALLED.smoulder + (1 - CALLED.smoulder) * this.flare);
+    this.pieces.update(dt, mood.open + TORN * evolving + CALLED.open * eager, mood.whirl, speed);
 
     const ease = 1 - Math.exp(-14 * dt);
     this.glow += (mood.glow - this.glow) * ease;
@@ -252,7 +273,13 @@ export class BladeView {
     const forming = 1 - MathUtils.smoothstep(this.age, 0, FORMING);
     // Dissolving is only drawn, so a shadow has to go by itself.
     mesh.castShadow = veil < 0.55;
-    this.light(this.glow * (1 + 1.6 * evolving * evolving) + forming, this.aura + 1.3 * evolving, Math.max(forming, veil), HEAT * MathUtils.smoothstep(evolving, 0.45, 1), this.burning + evolving);
+    this.light(
+      this.glow * (1 + 1.6 * evolving * evolving) + forming + CALLED.glow * eager,
+      this.aura + 1.3 * evolving + CALLED.aura * eager,
+      Math.max(forming, veil),
+      HEAT * MathUtils.smoothstep(evolving, 0.45, 1),
+      this.burning + evolving + CALLED.flame * eager,
+    );
   }
 
   /** Lets its ribbons blow in the wind. Off the ronin's back they are kept by the lee behind him. */

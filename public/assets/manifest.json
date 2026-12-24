@@ -389,21 +389,21 @@
     },
     "props": {
       "file": "props.glb",
-      "bytes": 231364,
-      "sha256": "e0909bab8dabfeea8c78074a68cfe6266babf09aaadddb2450e253a176a2369b",
-      "triangles": 7530,
-      "vertices": 5529,
-      "drawCalls": 5,
+      "bytes": 239100,
+      "sha256": "48fcf7479cace3f4ef4dcdaaba3ae3000052e497bde3cc26d87992ff3f70f7d8",
+      "triangles": 7670,
+      "vertices": 5700,
+      "drawCalls": 7,
       "bounds": {
         "min": [
-          -0.579,
-          -0.04,
-          -0.467
+          -0.868,
+          -0.44,
+          -0.568
         ],
         "max": [
-          0.601,
+          0.916,
           1.905,
-          0.505
+          0.775
         ]
       },
       "materials": [
@@ -416,7 +416,9 @@
         "lantern_stone",
         "lotus_flower",
         "lotus_pad",
-        "reeds"
+        "paper_scrap",
+        "reeds",
+        "rubble"
       ],
       "bones": [],
       "clips": {}

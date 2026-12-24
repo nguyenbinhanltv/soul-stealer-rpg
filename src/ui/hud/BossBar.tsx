@@ -12,6 +12,33 @@ function BossHealth({ name }: { name: string }) {
   return <Meter label={`${name} health`} value={hp} text={percent(hp)} className="meter--boss" trail />;
 }
 
+/** Where the bar splits, one crack after another, in the units of `.boss__cracks`. The later ones branch off those before. */
+const CRACKS = [
+  'M181 0L190 3L186 4.500L201 8',
+  'M392 0L380 3.500L385 5L369 8',
+  'M58 0L70 4L66 5L78 8',
+  'M288 0L279 2.500L284 4.500L268 8',
+  'M190 3L211 4L225 1.500L238 0',
+  'M471 0L460 4L464 5.500L449 8',
+  'M380 3.500L357 4L346 6L331 8',
+  'M66 5L41 4L27 6L17 8',
+  'M279 2.500L257 5L246 4L243 8',
+  'M464 5.500L487 4L494 6L509 8',
+];
+
+/** The bar cracks like the stone it stands for. */
+function Cracks() {
+  const count = useHud((s) => s.boss?.cracks ?? 0);
+  if (!count) return null;
+  return (
+    <svg className="boss__cracks" viewBox="0 0 520 8" preserveAspectRatio="none" aria-hidden="true">
+      {CRACKS.slice(0, count).map((path) => (
+        <path key={path} d={path} />
+      ))}
+    </svg>
+  );
+}
+
 export function BossBar() {
   const name = useLinger(useHud((s) => s.boss?.name ?? null), FAREWELL_MS);
   const epithet = useLinger(useHud((s) => s.boss?.epithet ?? null), FAREWELL_MS);
@@ -24,7 +51,10 @@ export function BossBar() {
       <h2 className="boss__name display" lang="vi">
         {name.shown}
       </h2>
-      <BossHealth name={name.shown} />
+      <div className="boss__health">
+        <BossHealth name={name.shown} />
+        <Cracks />
+      </div>
       <p className="boss__line">
         {art ? (
           <span key={art.name} className="boss__epithet boss__art display-italic">
