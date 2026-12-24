@@ -27,6 +27,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **The drawn cut.** Left in peace and standing still, he flicks the blood off his blade and takes it home. It stays in the scabbard while he runs, dashes and commands his swords, and the first cut from there is *Cư Hợp*: it reaches further than any other, and whoever survives it reels.
 - **Fire that turns round.** *Đẩu Chuyển Tinh Di*: slash as a bolt reaches him, and it flies back to whoever spat it, while the seven stars of the Dipper wheel round his feet. A lantern wisp goes out in its own fire. With his sword at home he answers by himself.
 - **A sword in the way.** *Phản Kiếm*: a ring closes where a claw, a blade or a pair of jaws is about to meet him. Slash as it shuts, and the blow glances off. Whoever dealt it reels, and even a boss loses his balance. It takes one stroke at the right moment, not many.
+- **One stroke, two halves.** *Nhất Đao Lưỡng Đoạn*: whoever falls by the edge of a blade stands for a breath, and then one half slides off the other along the very line of the cut, with the light of the soul shining out between them.
 - **Moments of skill.** A dash at an enemy that reels becomes *Nhất Thiểm*, one cut from the sheath that tells when the sword is home again. A dodge at the last instant slows every enemy, a katana full of souls lets its third cut fly, and high fervor turns the blades into a wheel.
 - **Riding the sword.** Hold on to a dash, and he steps on to his best blade: *Ngự Kiếm Phi Hành*. It carries him across the pond at twice his pace, over rings of water and out of reach of drowned hands, and throws aside whoever is in the way. Where he leaps off, the blade shoots on without him.
 - **A spirit crane.** Once his first boss has fallen, *Linh Hạc* flies in and circles above him. It watches his back: whoever winds up a blow where he cannot see it is struck down before the blow falls. Then it has to rest for a while.
@@ -75,6 +76,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Đẩu Chuyển Tinh Di: fire flies back | Two at once, with the drawn cut |
 | ![A husk with its claws raised over the ronin, and a thin ring of light closing between them](docs/images/parry-ring.jpg) | ![The swords of the ronin and of his reflection meeting in a white star, with rings of light around it](docs/images/parry.jpg) |
 | The ring closes: now | Phản Kiếm, sword against sword |
+| ![Three husks round the ronin, each falling apart along a glowing cut](docs/images/halves.jpg) | ![A stone brute split from the shoulder down, light pouring out of the stone](docs/images/halves-brute.jpg) |
+| One stroke, two halves | The third cut goes through stone |
 
 ## Controls
 

@@ -4,6 +4,17 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Nhất Đao Lưỡng Đoạn, one stroke, two halves
+
+- Whoever falls by the edge of a blade falls in two: by the katana, *Nhất Thiểm*, *Phản Kiếm*, the crescent of the third cut and the moon sabres. The body stands for a breath with a line of light through it. Then the upper half slides off along the cut, tips over and burns away from the cut outwards, while the lower half sinks the other way.
+  - The plane is that of the stroke that dealt the blow: nearly level for the first two cuts and the drawn one, from the shoulder down for the third.
+  - Inside there is ink, and the light of the soul at its heart. Paper lanterns turn out to be hollow.
+  - Thunder swords pierce, mountain breakers crush and the wheel grinds, so these deaths look as before. Bosses and gates keep an end of their own, and *Ma Da* goes back under the water in peace: cut in two she was gruesome, not beautiful.
+- Only the picture has changed. The rules, the balance and the leaderboard are as they were.
+- Rules of the picture in `src/render/severed.ts`, bodies in `src/render/actors/halves.ts`, light in `src/render/vfx/severed.ts`, tests in `tests/severed.test.ts`, pictures from `pnpm verify:web --part halves`. No new models or sounds.
+- At most ten draw calls more in a crowd, and no measurable change of the frame time. Five more shaders to prepare while loading.
+- Chosen with 17 of 20 points for feel, looks, cost and scope.
+
 ### 2026-12-25: Phản Kiếm, the answering blade
 
 - One stroke at the right moment turns a blow aside: a claw, the rush of an umbrella, the sweep of the stone warden, the cuts and the drawn cut of Tâm Ma, the bite of the dragon. Nothing touches him, the attacker takes a critical blow and reels for more than a second, open to *Nhất Thiểm*, and his next slash is the third cut. It feeds fervor and sword intent.

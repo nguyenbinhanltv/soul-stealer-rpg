@@ -3,10 +3,13 @@ import { Color, Vector3 } from 'three';
 import type { AttackId, EnemyState } from '../../game/types';
 import type { RenderContext, SceneSystem } from '../contracts';
 import { HOSTILE_COLOR } from '../palette';
+import { Severed } from '../severed';
 import { EnemyView, Species, type CrowdKind } from './enemyView';
 
 /** The most of each kind the waves can put on the field at once. */
 const POOL: Record<CrowdKind, number> = { husk: 20, wisp: 9, kasa: 7, toad: 4, mada: 3, brute: 6, warden: 1 };
+/** How many of them can fall in two at the same time. */
+const HALVED: Record<CrowdKind, number> = { husk: 5, wisp: 2, kasa: 3, toad: 1, mada: 0, brute: 2, warden: 0 };
 const KINDS = Object.keys(POOL) as CrowdKind[];
 
 /** The fire in the warden's lantern, before and after he loses his temper. */
@@ -32,6 +35,7 @@ export function createEnemies(ctx: RenderContext): SceneSystem {
   const views = new Map<number, EnemyView>();
   const lantern = new Color();
   const at = new Vector3();
+  const severed = new Severed();
   let stamp = 0;
   let rage = 0;
   let frames = 0;
@@ -42,12 +46,13 @@ export function createEnemies(ctx: RenderContext): SceneSystem {
     return view;
   };
   for (const kind of KINDS) {
-    species[kind] = new Species(ctx, kind);
+    species[kind] = new Species(ctx, kind, HALVED[kind]);
     idle[kind] = Array.from({ length: POOL[kind] }, () => build(kind));
     // Drawn once at a size nobody can see, so the first of its kind arrives without a hitch.
-    for (const { model } of idle[kind]) {
-      model.scale.setScalar(1e-4);
-      scene.add(model);
+    for (const view of idle[kind]) {
+      view.rehearse();
+      view.model.scale.setScalar(1e-4);
+      scene.add(view.model);
     }
   }
 
@@ -72,7 +77,7 @@ export function createEnemies(ctx: RenderContext): SceneSystem {
       if (view.seen === stamp) continue;
       scene.remove(view.model);
       views.delete(view.id);
-      view.id = 0;
+      view.leave();
       idle[view.species.kind].push(view);
       active[i] = active[active.length - 1];
       active.pop();
@@ -81,7 +86,9 @@ export function createEnemies(ctx: RenderContext): SceneSystem {
 
   return {
     name: 'enemies',
-    onEvent(event) {
+    onEvent(event, sim) {
+      const cut = severed.read(event);
+      if (cut) views.get(cut.enemyId)?.sever(cut, sim.enemies.find(({ id }) => id === cut.enemyId)?.height ?? 1);
       if (event.type !== 'enemyAttack') return;
       const light = LAMPLIGHT[event.attack];
       const view = views.get(event.enemyId);
@@ -91,7 +98,12 @@ export function createEnemies(ctx: RenderContext): SceneSystem {
     },
     update(frame, sim) {
       // The first frame drew every body behind the loading screen; from the second on only those in use are in the scene.
-      if (frames++ === 1) for (const kind of KINDS) for (const { model } of idle[kind]) scene.remove(model);
+      if (frames++ === 1) for (const kind of KINDS) {
+        for (const view of idle[kind]) {
+          view.leave();
+          scene.remove(view.model);
+        }
+      }
       collect(sim.enemies);
       rage += ((sim.boss?.phase === 2 ? 1 : 0) - rage) * (1 - Math.exp(-3 * frame.simDt));
       lantern.copy(AMBER).lerp(env.palette.lantern, 0.22).lerp(RAGE, rage * 0.97);

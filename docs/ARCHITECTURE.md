@@ -173,6 +173,14 @@ The blade wheel follows him like something heavy, and `LEASH` in `wheel.ts` keep
 
 Everything seen of it reads that state: the clip `issen` lasts as long as the action, `Stillness` turns the picture to ink while the sword is out (`uInk` in `post.ts`, which spares souls and danger), and `vfx/issen.ts` draws the slit of light over whoever is open, the line that leads there, and the cut. The ring round the slit burns down with the stagger.
 
+## One stroke, two halves
+
+`Severed` (`render/severed.ts`) reads the events in order and says of each death whether it was the edge of a blade that dealt it, along which heading and how steeply. The simulation knows nothing of it. Whoever wants to answer such a death keeps a reader of its own, as `actors/enemies.ts` and `vfx/severed.ts` do.
+
+`Halves` (`actors/halves.ts`) takes the place of the body, on the same bones, which stop where they are. It draws the whole body twice. The shader works out on which side of the plane a point lies after skinning, leaves out the other side and moves the rest as one rigid piece, so the cut is flat whatever the pose. There is no geometry for the surface of the cut: what one sees through it is the inside of the skin, and the shader paints that as if it lay in the plane. The halves burn away from the cut outwards.
+
+Every kind has a few pairs ready (`HALVED` in `enemies.ts`). If they are all in use the next one dies whole, so a crowd costs ten draw calls more at most, and nobody will notice.
+
 ## The drawn cut
 
 `iaido.ts` decides when his sword goes home: `tendSword` counts the seconds he stands still with nobody within `IAIDO.clear`, and then starts the action `sheathe`, which any key and any enemy may interrupt. `PlayerState.home` holds from the click of the guard until `setAction` begins something that needs the sword in his hand. `cutOf` and `landsAt` say what the next slash is like, so `trySlash` and `landSlash` know no special case beyond `Player.drawn`.

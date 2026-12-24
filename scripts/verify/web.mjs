@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Twenty-five parts play side by side, a few at a time, each on a page of its own; the
+// Twenty-six parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, turning, parry, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, turning, parry, halves, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -1043,6 +1043,74 @@ async function playParry(game) {
   check('his reflection finds a sword in the way of its own', clash.attack === 'cut' || clash.attack === 'iai', clash.attack);
   await thaw();
   await dispose(game, 'the answering blade');
+}
+
+/** Nhất Đao Lưỡng Đoạn: whoever falls by the edge of a blade falls in two. */
+async function playHalves(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    sim.state.wave.timer = 1e9;
+    sim.state.blades.length = 0;
+    Object.assign(sim.state.player, { autoSlash: false });
+  });
+  await page.waitForTimeout(1500);
+  /** Puts them round him, on their last breath, and tells which of his three cuts comes next. */
+  const call = (kind, places, combo) =>
+    page.evaluate(([name, spots, next]) => {
+      const { state, debug } = window.__HON_KIEM__.sim;
+      state.enemies.length = state.telegraphs.length = state.blades.length = 0;
+      Object.assign(state.player, { x: 0, z: 0, vx: 0, vz: 0, facing: 0.35, action: 'idle', home: false, nextCombo: next, comboLeft: 9 });
+      for (const [x, z] of spots) {
+        const id = debug.spawn(name, x, z);
+        Object.assign(state.enemies.find((e) => e.id === id), { anim: 'idle', animTime: 0, animDuration: 0, cooldown: 9, hp: 1 });
+      }
+    }, [kind, places, combo]);
+  const halves = () =>
+    page.evaluate(() => {
+      let seen = 0;
+      window.__HON_KIEM__.app.scene.traverse((mesh) => {
+        if (mesh.isMesh && mesh.material.customProgramCacheKey?.().endsWith('+halves')) seen++;
+      });
+      return seen;
+    });
+  const falling = (state, _, [count, seconds]) => state.enemies.filter((e) => e.anim === 'death' && e.animTime > seconds).length >= count;
+
+  check('nobody is in two before the first cut', (await halves()) === 0);
+  await call('husk', [[-0.9, 1.7], [0.6, 1.9], [1.9, 1]], 1);
+  await page.waitForTimeout(250);
+  await page.keyboard.press('KeyJ');
+  await freezeWhen(falling, [3, 0.2], 10_000);
+  await shoot('halves');
+  const three = await halves();
+  check('three husks fall in six halves', three === 6, `${three} halves`);
+  await thaw();
+  await until((state) => state.enemies.length === 0, undefined, 10_000);
+  await page.waitForTimeout(200);
+  check('nothing of them is left', (await halves()) === 0);
+
+  await call('brute', [[0.8, 2]], 2);
+  await page.waitForTimeout(250);
+  await page.keyboard.press('KeyJ');
+  await freezeWhen(falling, [1, 0.38], 10_000);
+  await shoot('halves-brute');
+  check('and so does a brute, from the shoulder down', (await halves()) === 2);
+  await thaw();
+  await until((state) => state.enemies.length === 0, undefined, 10_000);
+
+  // --- More at once than there are halves for ----------------------------------------------------------
+  await call('husk', [[-1.6, 1.1], [-1, 1.8], [-0.3, 1.5], [0.2, 2.2], [0.6, 1.5], [1.1, 2], [1.4, 1.3], [1.9, 0.7]], 0);
+  await page.waitForTimeout(250);
+  await page.keyboard.press('KeyJ');
+  await freezeWhen(falling, [7, 0.12], 10_000);
+  const [crowd, drawCalls] = [await halves(), await page.evaluate(() => window.__HON_KIEM__.hud.get().perf.calls)];
+  await shoot('halves-crowd');
+  check('in a crowd five fall in two and the others whole', crowd === 10 && drawCalls <= MAX_DRAW_CALLS, `${crowd} halves, ${drawCalls} draw calls`);
+  await thaw();
+  // One of them may have stood just out of his reach.
+  await until((state) => state.enemies.every(({ anim }) => anim !== 'death'), undefined, 10_000);
+  await dispose(game, 'the halves');
 }
 
 async function playGhosts(game) {
@@ -2408,7 +2476,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['turning', playTurning], ['parry', playParry], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);
