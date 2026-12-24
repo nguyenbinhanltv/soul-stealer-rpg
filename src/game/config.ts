@@ -169,6 +169,25 @@ export const UNDOING: Record<EnemyKind, { by: BladeArchetype | null; most: numbe
   rival: { by: null, most: 0 },
 };
 
+/**
+ * Thần Binh: at the last tier a flying blade awakens to a power of its own. Each family lets its power loose once in every volley, where
+ * the first of its awakened blades strikes, and every further one of them makes it stronger by the share `more`.
+ */
+export const RELIC = { name: 'Thần Binh', meaning: 'Divine weapon', more: 0.3 } as const;
+
+export const RELICS: Record<BladeArchetype, { name: string; meaning: string; rule: string }> = {
+  slash: { name: 'Thủy Nguyệt', meaning: 'Moon in the water', rule: 'Where the moon sabre strikes, a moon rises and draws them in' },
+  pierce: { name: 'Thiên Lôi', meaning: 'Heaven’s thunder', rule: 'The thunder sword calls lightning that leaps to all around it' },
+  crush: { name: 'Thái Sơn', meaning: 'Mount Tai', rule: 'Where the mountain breaker lands, peaks burst from the pond' },
+};
+
+/** Damage is a share of that of the blade. The moon cuts everyone within `radius` every `beat` seconds, and draws in light enemies from `draw` metres. */
+export const MOON = { radius: 2.5, lasts: 2.1, beat: 0.3, damage: 0.2, draw: 5.2, pull: 2.6, poise: 2 } as const;
+/** Lightning leaps from the sword to the closest enemies within `reach`. */
+export const HEAVEN = { reach: 5.5, most: 8, damage: 0.5, push: 2, stagger: 0.3, poise: 12 } as const;
+/** The ridge runs on in the direction of the blow and throws everyone aside. */
+export const PEAKS = { length: 6.6, halfWidth: 1.15, speed: 22, damage: 0.7, push: 8, stagger: 0.8, poise: 18 } as const;
+
 /** Kiếm Luân: with enough fervor the blades form a wheel around the ronin, then each hunts prey of its own. */
 export const WHEEL = {
   name: 'Kiếm Luân',

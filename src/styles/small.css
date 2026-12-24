@@ -255,8 +255,13 @@
     width: 9px;
     height: 24px;
   }
-  .counters__name {
+  .counters__name,
+  .counters__rule {
     display: none;
+  }
+  .counters__relic {
+    margin-top: 0;
+    font-size: 11.5px;
   }
 
   .fallen {

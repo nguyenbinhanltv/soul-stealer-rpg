@@ -15,6 +15,7 @@ import { advanceOmen, seekLight } from './omens';
 import { freeOrbs, updateOrbs } from './orbs';
 import { restInPeace, updatePlayer } from './player';
 import { drainFervor, refreshMultipliers } from './progression';
+import { updateRelics } from './relics';
 import { Rng } from './rng';
 import { omenOf } from './signs';
 import { flow } from './still';
@@ -116,6 +117,7 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
   updateCrescents(w);
   updateLock(w, input.cycleTarget);
   updateBlades(w);
+  updateRelics(w);
   updateOrbs(w);
   updateArsenal(w);
   updateWaves(w);
@@ -129,6 +131,7 @@ function mourn(w: World, foesMove: boolean): void {
   restInPeace(w);
   if (foesMove) moveFoes(w);
   updateCrescents(w);
+  updateRelics(w);
   keepVigil(w);
   freeOrbs(w);
 }
@@ -152,6 +155,8 @@ function clearField(w: World): void {
   state.telegraphs.length = 0;
   state.shockwaves.length = 0;
   state.crescents.length = 0;
+  state.moons.length = 0;
+  state.ridges.length = 0;
   state.cores.length = 0;
   state.boss = null;
   state.rival = null;

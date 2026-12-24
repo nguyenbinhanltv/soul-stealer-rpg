@@ -1,6 +1,7 @@
-"""Loose props for the pond: the stone lantern and its flame, lotus, and reeds, and what blades break off paper and stone.
+"""Loose props for the pond: the stone lantern and its flame, lotus, and reeds, what blades break off paper and stone, and the peak that a
+divine weapon raises.
 
-Each stands on its own origin. All but the last two are placed by the anchors in diorama.glb.
+Each stands on its own origin. All but the last three are placed by the anchors in diorama.glb.
 """
 
 import math
@@ -396,10 +397,48 @@ def rubble():
     return geo.build("rubble", sharp=16)
 
 
+def crag(height, girth, seed, loc=(0, 0), lean=(0, 0), sides=9):
+    """One pinnacle of a cliff: ledges cut into it all the way up, and clefts that run down between its pillars."""
+    levels = (-0.16, 0.0, 0.13, 0.16, 0.33, 0.37, 0.55, 0.60, 0.76, 0.80, 0.92, 1.0)
+    girths = (1.12, 1.0, 0.93, 0.80, 0.75, 0.62, 0.56, 0.43, 0.38, 0.25, 0.17, 0.03)
+    rng = random.Random(seed)
+    # Every pillar keeps its depth from foot to top, or the clefts would not run down.
+    depth = [1.0 + (0.16 if i % 2 else -0.17) + rng.uniform(-0.10, 0.10) for i in range(sides)]
+    turn = [TAU * (i + rng.uniform(-0.22, 0.22)) / sides for i in range(sides)]
+    rows = []
+    for level, wide in zip(levels, girths):
+        row = []
+        for a, d in zip(turn, depth):
+            r = girth * wide * lerp(d, 1.0, 0.35 * max(0.0, level)) * rng.uniform(0.93, 1.07)
+            z = level + (rng.uniform(-0.025, 0.025) if 0.0 < level < 1.0 else 0.0)
+            row.append(Vector((loc[0] + math.cos(a) * r + lean[0] * z, loc[1] + math.sin(a) * r + lean[1] * z, z * height)))
+        rows.append(row)
+    return loft(rows)
+
+
+def stone_peak():
+    """A mountain in small, a metre high: one pinnacle and two lower ones that lean on it. The game thrusts it out of the pond."""
+    geo = Geo()
+    for i, (height, girth, loc, lean) in enumerate((
+            (1.0, 0.38, (0.0, 0.0), (0.05, -0.03)),
+            (0.62, 0.29, (0.31, 0.11), (0.12, 0.05)),
+            (0.44, 0.26, (-0.28, -0.17), (-0.12, -0.08)))):
+        def paint(p, height=height, girth=girth, loc=loc, lean=lean, seed=41 + i):
+            up = p.z / height
+            off = math.hypot(p.x - loc[0] - lean[0] * up, p.y - loc[1] - lean[1] * up)
+            cleft = ramp(0.0, -0.22, off / (girth * max(0.05, 1.0 - 0.95 * up)) - 1.0)
+            grain = 1.0 + 0.45 * fbm(p, 7.0, seed)
+            # Pale where the weather gets at it; what lifted it still glows deep in the clefts.
+            return (0.42 + 0.55 * ramp(0.05, 0.9, p.z)) * grain * (1.0 - 0.45 * cleft), cleft * ramp(0.85, 0.15, up), 0.0
+
+        geo.add(crag(height, girth, 11 + 7 * i, loc, lean), paint, "M_Stone")
+    return geo.build("stone_peak", sharp=22)
+
+
 def build(out_dir):
     lantern = lantern_stone()
     scene.bake_ao([lantern], distance=0.35, strength=0.8, rays=48, floor=0.0)
     flower, clump = lotus_flower(), reeds()
     scene.bake_ao([flower], distance=0.1, strength=0.55, rays=32)
     scene.bake_ao([clump], distance=0.25, strength=0.55, rays=32)
-    scene.export_glb(os.path.join(out_dir, "props.glb"), [lantern, lantern_light(), lotus_pad(), flower, clump, paper_scrap(), rubble()])
+    scene.export_glb(os.path.join(out_dir, "props.glb"), [lantern, lantern_light(), lotus_pad(), flower, clump, paper_scrap(), rubble(), stone_peak()])

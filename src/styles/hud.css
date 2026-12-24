@@ -611,6 +611,32 @@
   line-height: 1;
   transform: translateX(-50%) rotate(calc(-1 * var(--turn)));
 }
+/* A divine weapon: gilded, and its number stands between two sparks. */
+.slot[data-awake='true'] .slot__tier {
+  color: rgb(var(--divine));
+}
+.slot[data-awake='true'] .slot__tier::before,
+.slot[data-awake='true'] .slot__tier::after {
+  position: absolute;
+  top: calc(50% - 2px);
+  width: 4px;
+  height: 4px;
+  background: rgb(var(--divine));
+  content: '';
+  transform: rotate(45deg);
+}
+.slot[data-awake='true'] .slot__tier::before {
+  right: calc(100% + 3px);
+}
+.slot[data-awake='true'] .slot__tier::after {
+  left: calc(100% + 3px);
+}
+.slot[data-awake='true'] .glyph__body {
+  stroke: rgb(var(--divine));
+}
+.slot[data-awake='true']:is(.slot--home) .glyph__body {
+  fill: rgb(var(--divine));
+}
 /* The same star stands before the damage of a blade that undoes what it strikes. */
 .slot__star {
   position: absolute;

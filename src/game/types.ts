@@ -345,6 +345,29 @@ export interface CrescentState {
   range: number;
 }
 
+/** The moon that an awakened sabre leaves in the pond. */
+export interface MoonState {
+  id: number;
+  x: number;
+  z: number;
+  radius: number;
+  time: number;
+  duration: number;
+}
+
+/** Peaks that rise one behind the other from where an awakened breaker came down. (x, z) is where they begin. */
+export interface RidgeState {
+  id: number;
+  x: number;
+  z: number;
+  /** Unit vector it runs along. */
+  dirX: number;
+  dirZ: number;
+  /** How far it has come, and where it ends. */
+  run: number;
+  length: number;
+}
+
 /** What a volatile elite leaves behind. It bursts at the end of `duration`; the warning around it has its id as owner. */
 export interface CoreState {
   id: number;
@@ -480,6 +503,8 @@ export interface SimState {
   telegraphs: TelegraphState[];
   shockwaves: ShockwaveState[];
   crescents: CrescentState[];
+  moons: MoonState[];
+  ridges: RidgeState[];
   cores: CoreState[];
   soul: SoulState;
   volley: VolleyState;
@@ -500,7 +525,7 @@ export interface SimState {
   stats: RunStats;
 }
 
-export type DamageSource = 'katana' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky';
+export type DamageSource = 'katana' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky' | 'moon' | 'heaven' | 'peaks';
 
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
@@ -527,6 +552,10 @@ export type GameEvent =
   | { type: 'bladeGained'; bladeId: number; archetype: BladeArchetype; tier: BladeTier }
   /** `consumedId` equals `bladeId` when a full fan has no pair and souls raise one blade alone. */
   | { type: 'bladeMerged'; bladeId: number; consumedId: number; archetype: BladeArchetype; tier: BladeTier }
+  /** A blade has reached the last tier; `first` of its family. */
+  | { type: 'awaken'; bladeId: number; family: BladeArchetype; first: boolean }
+  /** An awakened blade has struck there on its way along this unit vector, and its power is loose. */
+  | { type: 'relic'; family: BladeArchetype; bladeId: number; x: number; z: number; dirX: number; dirZ: number }
   | { type: 'lock'; enemyId: number }
   | { type: 'volleyLaunch'; count: number; targetId: number }
   | { type: 'bladeLaunch'; bladeId: number; archetype: BladeArchetype }
@@ -581,8 +610,8 @@ export type GameEvent =
   | { type: 'rankUp'; index: number }
   | { type: 'offer'; lotuses: readonly Omit<LotusState, 'held'>[] }
   | { type: 'blessing'; blessing: BlessingId; level: number; x: number; z: number }
-  /** Lightning leaps from one enemy to the next. */
-  | { type: 'thunder'; fromX: number; fromY: number; fromZ: number; x: number; y: number; z: number }
+  /** Lightning leaps from one enemy, or from an awakened thunder sword, to the next. */
+  | { type: 'thunder'; divine: boolean; fromX: number; fromY: number; fromZ: number; x: number; y: number; z: number }
   /** Lightning out of a storm strikes the pond. */
   | { type: 'skyfall'; x: number; z: number; radius: number }
   /** During an eclipse the flame leaps from one lantern to another; `from` is -1 when it is first lit. */

@@ -4,6 +4,7 @@ import { GIFTS, MAX_BLADES, MAX_TIER, SOUL } from './config';
 import { whet } from './crescent';
 import { countDown, lerp } from './math';
 import { addFervor, stir } from './progression';
+import { isAwake } from './relics';
 import { mercy } from './signs';
 import type { BladeArchetype, BladeTier } from './types';
 import { healPlayer } from './vitals';
@@ -116,6 +117,7 @@ export function addBlade(w: World, archetype: BladeArchetype, tier: BladeTier): 
   rememberPose(blade);
   blades.push(blade);
   emit(w, { type: 'bladeGained', bladeId: blade.id, archetype, tier });
+  rouse(w, blade);
   return blade;
 }
 
@@ -186,6 +188,14 @@ function raiseTier(w: World, blade: Blade, consumedId: number): void {
   blade.evolveLeft = FLARE_TIME;
   blade.settleLeft = SHOW_TIME;
   emit(w, { type: 'bladeMerged', bladeId: blade.id, consumedId, archetype: blade.archetype, tier: blade.tier });
+  rouse(w, blade);
+}
+
+/** Tells of a blade that has come to the last tier. */
+function rouse(w: World, blade: Blade): void {
+  if (!isAwake(blade)) return;
+  const first = !w.state.blades.some((other) => other !== blade && other.archetype === blade.archetype && isAwake(other));
+  emit(w, { type: 'awaken', bladeId: blade.id, family: blade.archetype, first });
 }
 
 /** Raises the weakest blade by a tier, preferring one that then has a twin. It names itself as the blade consumed. */

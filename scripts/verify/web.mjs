@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Nine parts play side by side, a few at a time, each on a page of its own; the
+// Ten parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, boss, rival, omens, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, boss, rival, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -562,6 +562,110 @@ async function playCounters(game) {
   await dispose(game, 'the counters');
 }
 
+/** Blades of the last tier awaken, and each family lets its power loose. */
+async function playRelics(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  await until((state) => state.wave.phase === 'fighting');
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const drain = sim.drainEvents;
+    window.__RELICS__ = [];
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__RELICS__.push(...events.filter(({ type, source }) => type === 'relic' || type === 'awaken' || (type === 'hit' && ['moon', 'heaven', 'peaks'].includes(source))));
+      return events;
+    };
+  });
+  /** Only these blades, and a crowd that stands still and can take a lot. */
+  const face = async (family, crowd) => {
+    await until((state) => state.volley.phase === 'ready' && state.blades.every((b) => b.phase === 'orbit' && b.evolveLeft === 0), undefined, 15_000);
+    await page.evaluate(
+      ([name, given]) => {
+        const { state, debug } = window.__HON_KIEM__.sim;
+        state.enemies.length = state.orbs.length = state.telegraphs.length = window.__RELICS__.length = 0;
+        Object.assign(state.player, { x: 0, z: 5.5, facing: Math.PI, autoSlash: false, hp: state.player.maxHp });
+        for (const blade of state.blades) blade.archetype = name;
+        for (const [kind, x, z] of given) {
+          const id = debug.spawn(kind, x, z);
+          Object.assign(state.enemies.find((e) => e.id === id), { anim: 'idle', animDuration: 0, speed: 0, cooldown: 60, hp: 1e6, maxHp: 1e6 });
+        }
+      },
+      [family, crowd],
+    );
+    await until((state) => state.lockId !== 0);
+  };
+  const loosed = (family) => page.evaluate((name) => window.__RELICS__.filter((e) => e.type === 'relic' && e.family === name).length, family);
+  const struck = (source) => page.evaluate((name) => new Set(window.__RELICS__.filter((e) => e.source === name).map(({ enemyId }) => enemyId)).size, source);
+
+  // --- The awakening ---------------------------------------------------------------------
+  await until(() => !document.querySelector('.headline'));
+  await page.evaluate(() => {
+    const { state, debug } = window.__HON_KIEM__.sim;
+    state.enemies.length = state.telegraphs.length = state.blades.length = 0;
+    Object.assign(state.player, { x: 0, z: 5.5, facing: Math.PI, autoSlash: false });
+    for (let i = 0; i < 2; i++) debug.grantBlade('slash', 4);
+  });
+  const told = until(() => document.querySelector('.notes')?.textContent.includes('Thủy Nguyệt'), undefined, 15_000).then(() => true, () => false);
+  await freezeWhen(() => window.__RELICS__.some(({ type }) => type === 'awaken'), undefined, 15_000);
+  await thaw();
+  await page.waitForTimeout(420);
+  await shoot('relic-awakens');
+  const gilded = await page.locator(".slot[data-awake='true']").count();
+  check('two sabres of the fourth tier become a divine weapon, and the HUD says so', (await told) && gilded === 1, `${gilded} gilded`);
+  await page.evaluate(() => {
+    for (const family of ['slash', 'pierce']) window.__HON_KIEM__.sim.debug.grantBlade(family, 5);
+  });
+  await page.waitForTimeout(700);
+  await shoot('relic-rest');
+
+  // --- The moon --------------------------------------------------------------------------
+  const crowd = [['husk', 0, 0.4], ['husk', -1.6, -0.6], ['husk', 1.7, -0.4], ['husk', 0.6, -2], ['brute', -2.4, 1.6]];
+  await face('slash', [['husk', 0, 0.4], ['husk', -2.6, -1.4], ['husk', 2.4, -1.2], ['husk', 0.4, -2.6]]);
+  await page.keyboard.press('KeyE');
+  await freezeWhen((state) => state.moons.some(({ time }) => time > 0.5), undefined, 10_000);
+  await shoot('relic-moon');
+  await thaw();
+  await freezeWhen((state) => state.moons.some(({ time }) => time > 1.45), undefined, 10_000);
+  await shoot('relic-moon-wanes');
+  await thaw();
+  await until((state) => state.moons.length === 0 && state.volley.phase === 'ready', undefined, 15_000);
+  check('one moon a volley, and it cuts the crowd', (await loosed('slash')) === 1 && (await struck('moon')) >= 3, `${await struck('moon')} cut`);
+
+  // --- The thunder -----------------------------------------------------------------------
+  await face('pierce', crowd);
+  await page.keyboard.press('KeyE');
+  await freezeWhen(() => window.__RELICS__.some(({ type }) => type === 'relic'), undefined, 10_000);
+  await thaw();
+  await page.waitForTimeout(60);
+  await freezeWhen(() => true);
+  await shoot('relic-thunder');
+  await thaw();
+  await until((state) => state.volley.phase === 'ready', undefined, 15_000);
+  check('the thunder leaps from one to the next', (await loosed('pierce')) === 1 && (await struck('heaven')) >= crowd.length - 1, `${await struck('heaven')} of ${crowd.length}`);
+
+  // --- The mountains ---------------------------------------------------------------------
+  await face('crush', [['husk', 0, 1.6], ['husk', 0.5, -0.6], ['husk', -0.5, -1.9], ['brute', 0.2, -3.4], ['husk', 4.4, 0]]);
+  await page.keyboard.press('KeyE');
+  await freezeWhen((state) => state.ridges.some(({ run }) => run > 3), undefined, 10_000);
+  await shoot('relic-peaks-rise');
+  await thaw();
+  await page.waitForTimeout(260);
+  await freezeWhen(() => true);
+  await shoot('relic-peaks');
+  await thaw();
+  await until((state) => state.volley.phase === 'ready', undefined, 15_000);
+  check('mountains throw aside whoever stands behind the prey', (await loosed('crush')) === 1 && (await struck('peaks')) >= 3, `${await struck('peaks')} struck`);
+
+  await page.keyboard.press('Escape');
+  await until((_, api) => api.hud.get().screen === 'paused');
+  await page.waitForTimeout(500);
+  await shoot('relic-menu');
+  check('the pause menu tells what each family awakens to', (await page.locator('.counters__relic').allTextContents()).join().includes('Thái Sơn'));
+  await page.keyboard.press('Escape');
+  await dispose(game, 'the divine weapons');
+}
+
 /** The warden, from his first blow to his fall, and the season that passes after it. */
 async function playBoss(game) {
   const { page, begin, until, freezeWhen, thaw, shoot, framing } = game;
@@ -988,7 +1092,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);

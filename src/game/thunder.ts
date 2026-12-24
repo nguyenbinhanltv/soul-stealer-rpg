@@ -18,7 +18,7 @@ export function callLightning(w: World, opened: readonly Enemy[]): void {
       const next = nearestTo(w, from, struck);
       if (!next) break;
       struck.push(next.id);
-      emit(w, { type: 'thunder', fromX: from.x, fromY: heart(from), fromZ: from.z, x: next.x, y: heart(next), z: next.z });
+      emit(w, { type: 'thunder', divine: false, fromX: from.x, fromY: heart(from), fromZ: from.z, x: next.x, y: heart(next), z: next.z });
       strikeEnemy(w, next, { damage, dirX: next.x - from.x, dirZ: next.z - from.z, push, stagger, poise: 0, crit: false, source: 'thunder' });
       from = next;
     }

@@ -352,6 +352,9 @@ export function createWater(ctx: RenderContext): SceneSystem {
         case 'crescent':
           splash(event.x, event.z, 1, 5, 1.1, 4);
           break;
+        case 'relic':
+          splash(event.x, event.z, 1.4, 5, 1.8, 3);
+          break;
         case 'recallCleave':
           splash(event.x, event.z, 1.1, 6, 1.1, 3);
           break;
@@ -408,6 +411,7 @@ export function createWater(ctx: RenderContext): SceneSystem {
       if (furrow > 0.09) {
         furrow = 0;
         for (const { x, z } of sim.crescents) splash(x, z, 0.55, 2.6, 1.2, 6);
+        for (const { x, z, dirX, dirZ, run } of sim.ridges) splash(x + dirX * run, z + dirZ * run, 0.8, 3, 1.5, 4);
         for (const { x, z, anim, attack } of sim.enemies) if (anim === 'attack' && attack === 'rush') splash(x, z, 0.6, 2.8, 1.2, 6);
       }
       const shapes = material.uniforms.uRippleShape.value as Vector2[];

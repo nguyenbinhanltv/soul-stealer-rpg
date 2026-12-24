@@ -2,7 +2,7 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSING_ORDER, BLESSINGS, COUNTERS, CRESCENT, FORMATIONS, OFFER, OMENS, RUSH, SHADE, STILL, TEMPER, TICK, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, COUNTERS, CRESCENT, FORMATIONS, OFFER, OMENS, RELICS, RUSH, SHADE, STILL, TEMPER, TICK, VOLATILE, WHEEL } from '../game/config';
 import { bellRested } from '../game/formation';
 import { lastingPower } from '../game/progression';
 import { omenOf } from '../game/signs';
@@ -424,6 +424,15 @@ export class GameApp implements GameCommands {
           rig.shake(0.34);
           this.freeze(0.05);
         }
+        break;
+      case 'awaken':
+        this.explain('relic', RELICS[event.family].name, RELICS[event.family].rule);
+        rig.shake(event.first ? 0.4 : 0.2);
+        if (event.first) this.freeze(0.1);
+        break;
+      case 'relic':
+        rig.shake(event.family === 'crush' ? 0.5 : event.family === 'pierce' ? 0.38 : 0.16);
+        if (event.family === 'crush') rig.kick(event.dirX, event.dirZ, 0.16);
         break;
       case 'recallCleave':
         rig.shake(0.3);

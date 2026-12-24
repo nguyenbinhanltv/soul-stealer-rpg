@@ -1,6 +1,6 @@
 /** What happens where something is struck: sparks and ink, crossed flashes, cracked ground, and the end of an enemy. */
 import { Color } from 'three';
-import { BLADES, ENEMIES, isBoss, TIER_SCALE } from '../../game/config';
+import { BLADES, ENEMIES, isBoss, MAX_TIER, TIER_SCALE } from '../../game/config';
 import type { GameEvent, SimState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { TIER_COLORS, TIER_GLOW } from '../palette';
@@ -100,7 +100,16 @@ export function createImpacts(kit: Kit): SceneSystem {
         sparks.burst(NEEDLES, 6, e.x, e.y, e.z, e.dirX, 0.1, e.dirZ, COLORS.soul);
         spill(e, 1);
         break;
+      case 'heaven':
+        // The lightning itself is seen to elsewhere.
+        spill(e, 0.7);
+        break;
+      case 'peaks':
+        strike(e, SPARKS, 6, TIER_COLORS[MAX_TIER]);
+        spill(e, 1);
+        break;
       case 'wheel':
+      case 'moon':
         // Many a second, so each stays small.
         cut(e, 0.7, 0.055, true, 0.75);
         strike(e, SPARKS, 3, COLORS.soul);

@@ -18,6 +18,7 @@ import { createMotions } from './motions';
 import { createMultitude } from './multitude';
 import { createNumbers } from './numbers';
 import { createPassage } from './passage';
+import { createRelics } from './relics';
 import { createRivalry } from './rivalry';
 import { createRushes } from './rushes';
 import { createShockwaves } from './shockwaves';
@@ -44,6 +45,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createWheel(kit),
     createImpacts(kit),
     createCounters(kit),
+    createRelics(kit),
     createArts(kit),
     createMotions(kit),
     createTraits(kit),

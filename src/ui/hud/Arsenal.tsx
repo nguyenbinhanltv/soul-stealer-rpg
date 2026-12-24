@@ -1,6 +1,6 @@
 /** The blade fan, with dash and volley readiness on either side. */
 import type { CSSProperties } from 'react';
-import { BLADES, FORMATIONS, MAX_BLADES, WHEEL } from '../../game/config';
+import { BLADES, FORMATIONS, MAX_BLADES, MAX_TIER, RELICS, WHEEL } from '../../game/config';
 import type { BladePhase, VolleyState } from '../../game/types';
 import { percent, roman } from '../format';
 import { BladeGlyph } from '../parts/BladeGlyph';
@@ -40,8 +40,9 @@ function Slot({ blade, index, answers }: SlotProps) {
     );
   }
   const place = placeOf(blade.phase);
+  const awake = blade.tier === MAX_TIER;
   return (
-    <li className={`slot slot--${place}`} style={position}>
+    <li className={`slot slot--${place}`} data-awake={awake} style={position}>
       {/* Keyed by tier as well, so a merge draws the blade in again. */}
       <span key={`${blade.id}-${blade.tier}`} className="slot__blade">
         <BladeGlyph archetype={blade.archetype} />
@@ -52,6 +53,11 @@ function Slot({ blade, index, answers }: SlotProps) {
       </span>
       <span className="sr-only">
         <span lang="vi">{BLADES[blade.archetype].name}</span>, tier {blade.tier}, {PLACE_TEXT[place]}
+        {awake && (
+          <>
+            , awakened to <span lang="vi">{RELICS[blade.archetype].name}</span>
+          </>
+        )}
         {answers && ', undoes the enemy in sight'}
       </span>
     </li>

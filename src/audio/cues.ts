@@ -51,6 +51,13 @@ const COUNTER_CUES: Record<BladeArchetype, readonly [Cue, Cue]> = {
   crush: [{ sound: 'frost', rate: 0.75, gain: 0.6 }, { sound: 'frost', rate: 0.5, gain: 1.4 }],
 };
 
+/** A gong under water, thunder overhead, a mountain that breaks open. */
+const RELIC_CUES: Record<BladeArchetype, Cue> = {
+  slash: { sound: 'still', rate: 1.35, gain: 0.7 },
+  pierce: { sound: 'boom', rate: 0.72, gain: 1 },
+  crush: { sound: 'frost', rate: 0.5, gain: 1.3 },
+};
+
 export function cueFor(event: GameEvent): Cue | null {
   switch (event.type) {
     case 'slash':
@@ -84,6 +91,10 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'gain' };
     case 'bladeMerged':
       return { sound: 'merge', rate: 1 + (event.tier - 2) * 0.04 };
+    case 'awaken':
+      return event.first ? { sound: 'triumph', rate: 1.25, gain: 0.7 } : { sound: 'rank', rate: 0.8, gain: 0.8 };
+    case 'relic':
+      return { ...RELIC_CUES[event.family], x: event.x };
     case 'lock':
       return event.enemyId ? { sound: 'lock' } : null;
     case 'volleyLaunch':
@@ -167,7 +178,8 @@ export function cueFor(event: GameEvent): Cue | null {
     case 'blessing':
       return { sound: 'rank', rate: 1.2, gain: 0.8 };
     case 'thunder':
-      return { sound: 'crit', rate: 0.62, gain: 0.8, x: event.x };
+      // What an awakened sword calls down has a voice of its own.
+      return event.divine ? null : { sound: 'crit', rate: 0.62, gain: 0.8, x: event.x };
     case 'skyfall':
       return { sound: 'boom', rate: 0.6, gain: 1.35, x: event.x };
     case 'lightMoves':

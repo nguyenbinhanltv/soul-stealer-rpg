@@ -1,11 +1,12 @@
 /**
- * Lightning that leaps from one body to the next, or comes down out of a storm:
+ * Lightning that leaps from one body to the next, or comes down out of a storm or on an awakened sword:
  * a crooked line of light that jumps to another shape before it dies.
  */
 import { Color, PlaneGeometry, Vector3 } from 'three';
 import type { GameEvent, SimState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
-import { BLESSING_COLORS, STORM_COLOR } from '../palette';
+import { HEAVEN, MAX_TIER } from '../../game/config';
+import { BLESSING_COLORS, STORM_COLOR, TIER_COLORS } from '../palette';
 import { LiveBatch } from './batch';
 import type { Kit } from './kit';
 import { rand } from './math';
@@ -61,10 +62,12 @@ const STEAM: SparkRecipe = { kind: 'puff', life: [0.7, 1.4], size: [0.4, 0.9], s
 const STATIC: SparkRecipe = { kind: 'spark', life: [0.12, 0.3], size: [0.03, 0.05], speed: [1, 3], spread: 0.35, scatter: 1.5, drag: 2, gravity: -3, glow: 1.8, cover: 0.3 };
 const CRACKLES = 46;
 
-const MAX_BOLTS = 14;
+const MAX_BOLTS = 18;
 const MAX_JOINTS = 12;
 /** Height of the clouds, half width of a bolt at its foot, and how long it is seen. */
 const STORM = { height: 11, width: 0.5, life: 0.42 };
+/** The one that a sword calls down meets it at its pommel, and those that leap from there are a little stronger than others. */
+const CALLED = { foot: 1.3, width: 0.46, leaps: 0.38 };
 /** Metres between two bends, and how far they stray, as a share of the length up to a limit. */
 const BEND = { every: 0.55, share: 0.13, most: 0.42 };
 /** Shapes a bolt takes one after another, and its side branch. */
@@ -88,9 +91,8 @@ interface Bolt extends Timed {
 }
 
 export function createLightning(kit: Kit): SceneSystem {
-  const { ctx, clock, uniforms, glints, marks, sparks, walls } = kit;
+  const { ctx, clock, uniforms, glints, marks, seals, sparks, walls } = kit;
   const { env } = ctx;
-  const tint = BLESSING_COLORS.thunder;
   const batch = new LiveBatch(ctx.scene, {
     name: 'lightning',
     shape: new PlaneGeometry(1, 1),
@@ -134,12 +136,13 @@ export function createLightning(kit: Kit): SceneSystem {
   };
 
   const strike = (e: Extract<GameEvent, { type: 'thunder' }>) => {
+    const tint = e.divine ? TIER_COLORS[MAX_TIER] : BLESSING_COLORS.thunder;
     const bolt = pool.take(clock.now, LIFE);
     bolt.from.set(e.fromX, e.fromY, e.fromZ);
     bolt.to.set(e.x, e.y, e.z);
     bolt.joints = Math.min(MAX_JOINTS, Math.max(3, Math.round(bolt.from.distanceTo(bolt.to) / BEND.every)));
     bolt.shape = -1;
-    bolt.width = 0.3;
+    bolt.width = e.divine ? CALLED.leaps : 0.3;
     bolt.falls = false;
     bolt.tint.copy(tint);
     const star = glints.add('star', clock.now, 0.24, e.x, e.y, e.z, 1.2);
@@ -151,17 +154,45 @@ export function createLightning(kit: Kit): SceneSystem {
     env.flash(e.x, e.y + 0.4, e.z, tint, 1.2, 0.24, 5);
   };
 
-  const fall = ({ x, z, radius }: Extract<GameEvent, { type: 'skyfall' }>) => {
-    const { now } = clock;
-    const bolt = pool.take(now, STORM.life);
+  const descend = (x: number, y: number, z: number, width: number, tint: Color) => {
+    const bolt = pool.take(clock.now, STORM.life);
     // Leaning away from the camera, or it would pass right in front of it.
     bolt.from.set(x + rand(-4, 4), STORM.height, z - rand(6, 9));
-    bolt.to.set(x, 0.05, z);
+    bolt.to.set(x, y, z);
     bolt.joints = MAX_JOINTS;
     bolt.shape = -1;
-    bolt.width = STORM.width;
+    bolt.width = width;
     bolt.falls = true;
-    bolt.tint.copy(STORM_COLOR);
+    bolt.tint.copy(tint);
+  };
+
+  /** The sword stands in the ground, and heaven answers it. */
+  const answer = ({ x, z }: Extract<GameEvent, { type: 'relic' }>) => {
+    const { now } = clock;
+    const tint = TIER_COLORS[MAX_TIER];
+    descend(x, CALLED.foot, z, CALLED.width, tint);
+    const star = glints.add('star', now, 0.36, x, CALLED.foot, z, 3);
+    star.turn = rand(0, 3);
+    star.tint.copy(tint);
+    star.power = 1.7;
+    star.pull = 1;
+    const ring = marks.add('ring', now, 0.5, x, z, HEAVEN.reach);
+    ring.from = 0.5;
+    ring.line = 0.24;
+    ring.tint.copy(tint);
+    ring.power = 0.7;
+    const brand = seals.stamp(now, 1.2, x, z, 1.9);
+    brand.tint.copy(tint);
+    brand.cover = 0.3;
+    sparks.burst(SPLINTERS, 22, x, CALLED.foot, z, 0, 0.4, 0, tint);
+    sparks.burst(SPRAY, 14, x, 0.05, z, 0, 1, 0, env.palette.rim);
+    env.flash(x, 1.8, z, tint, 2.2, 0.4, 8);
+    env.glare(0.45);
+  };
+
+  const fall = ({ x, z, radius }: Extract<GameEvent, { type: 'skyfall' }>) => {
+    const { now } = clock;
+    descend(x, 0.05, z, STORM.width, STORM_COLOR);
     const star = glints.add('star', now, 0.3, x, 0.5, z, 3.2);
     star.turn = rand(0, 3);
     star.tint.copy(STORM_COLOR);
@@ -220,6 +251,7 @@ export function createLightning(kit: Kit): SceneSystem {
     onEvent(event) {
       if (event.type === 'thunder') strike(event);
       else if (event.type === 'skyfall') fall(event);
+      else if (event.type === 'relic' && event.family === 'pierce') answer(event);
     },
     update(frame, sim) {
       gather(sim, frame.foeDt);

@@ -112,7 +112,7 @@ function cutAround(w: World): void {
     const dx = wheel.x - enemy.x;
     const dz = wheel.z - enemy.z;
     const distance = length(dx, dz);
-    drawIn(enemy, dx, dz, distance);
+    drawIn(enemy, dx, dz, distance, WHEEL.reach * 0.7, WHEEL.draw, WHEEL.pull);
     if (enemy.spared > 0 || distance - enemy.radius > WHEEL.reach) continue;
     const size = Math.max(distance, 0.1);
     const struck = strikeEnemy(w, enemy, {
@@ -129,12 +129,12 @@ function cutAround(w: World): void {
   }
 }
 
-/** Light enemies further out are pulled towards the edge of the wheel. */
-function drawIn(enemy: Enemy, dx: number, dz: number, distance: number): void {
+/** Pulls a light enemy that is between `near` and `far` metres away along (dx, dz), which leads from it to whatever draws it in. */
+export function drawIn(enemy: Enemy, dx: number, dz: number, distance: number, near: number, far: number, speed: number): void {
   if (isHeavy(enemy) || !isAlive(enemy) || isAloft(enemy) || enemy.anim === 'spawn') return;
-  if (distance > WHEEL.draw || distance < WHEEL.reach * 0.7) return;
+  if (distance > far || distance < near) return;
   // As much as the push loses in a tick, so that it settles at the speed wanted.
-  const pull = (WHEEL.pull * PUSH_DECAY) / distance;
+  const pull = (speed * PUSH_DECAY) / distance;
   enemy.pushX += dx * pull;
   enemy.pushZ += dz * pull;
 }

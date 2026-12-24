@@ -266,7 +266,7 @@ export class Bot {
 
 // --- Rules that hold on every tick ------------------------------------------------
 
-const LIMITS = { enemies: 30, orbs: 140, projectiles: 140, telegraphs: 24, shockwaves: 24, crescents: 9, cores: 8 };
+const LIMITS = { enemies: 30, orbs: 140, projectiles: 140, telegraphs: 24, shockwaves: 24, crescents: 9, cores: 8, moons: 3, ridges: 2 };
 const MELEE = new Set(['claw', 'slam', 'cleave', 'leap', 'cut', 'iai']);
 
 /** Adds up every number in a list of objects: the sum is finite only if all of them are. */
@@ -279,9 +279,9 @@ function total(items: readonly object[]): number {
 }
 
 function totalOf(state: SimState): number {
-  const { player, soul, volley, wheel, formation, wave, stats, rank, blades, enemies, orbs, projectiles, telegraphs, shockwaves, crescents, cores } = state;
+  const { player, soul, volley, wheel, formation, wave, stats, rank, blades, enemies, orbs, projectiles, telegraphs, shockwaves, crescents, cores, moons, ridges } = state;
   const single = total([player, soul, volley, wheel, formation, wave, stats, rank]);
-  return single + total(blades) + total(enemies) + total(orbs) + total(projectiles) + total(telegraphs) + total(shockwaves) + total(crescents) + total(cores) + total(state.rival?.blades ?? []);
+  return single + total(blades) + total(enemies) + total(orbs) + total(projectiles) + total(telegraphs) + total(shockwaves) + total(crescents) + total(cores) + total(moons) + total(ridges) + total(state.rival?.blades ?? []);
 }
 
 /** Whether a point is within a distance of the centre. False for anything that is not a number. */
@@ -341,7 +341,7 @@ export function findViolation(state: SimState): string | null {
 }
 
 function findCrowdViolation(state: SimState): string | null {
-  const { enemies, orbs, projectiles, telegraphs, shockwaves, crescents, cores } = state;
+  const { enemies, orbs, projectiles, telegraphs, shockwaves, crescents, cores, moons, ridges } = state;
   let windups = 0;
   for (const enemy of enemies) {
     const { kind, hp, maxHp, anim, attack, flash } = enemy;
@@ -368,6 +368,12 @@ function findCrowdViolation(state: SimState): string | null {
     if (!within(x, z, ARENA.radius) || !between(time, 0, duration)) return `a core at ${x}, ${z} has burned for ${time} of ${duration} s`;
     if (!telegraphs.some(({ ownerId }) => ownerId === id)) return 'a core burns without a warning';
   }
+  for (const { x, z, time, duration } of moons) {
+    if (!within(x, z, ARENA.radius) || !between(time, 0, duration)) return `a moon at ${x}, ${z} has shone for ${time} of ${duration} s`;
+  }
+  for (const { x, z, dirX, dirZ, run, length } of ridges) {
+    if (!within(x + dirX * run, z + dirZ * run, ARENA.radius + 0.5) || !between(run, 0, length)) return `a ridge from ${x}, ${z} has come ${run} of ${length} m`;
+  }
   if (enemies.length > LIMITS.enemies) return `${enemies.length} enemies`;
   if (orbs.length > LIMITS.orbs) return `${orbs.length} orbs`;
   if (projectiles.length > LIMITS.projectiles) return `${projectiles.length} bolts`;
@@ -375,6 +381,8 @@ function findCrowdViolation(state: SimState): string | null {
   if (shockwaves.length > LIMITS.shockwaves) return `${shockwaves.length} shockwaves`;
   if (crescents.length > LIMITS.crescents) return `${crescents.length} crescents`;
   if (cores.length > LIMITS.cores) return `${cores.length} cores`;
+  if (moons.length > LIMITS.moons) return `${moons.length} moons`;
+  if (ridges.length > LIMITS.ridges) return `${ridges.length} ridges`;
   return null;
 }
 

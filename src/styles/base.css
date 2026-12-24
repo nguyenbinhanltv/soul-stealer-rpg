@@ -5,6 +5,8 @@
   /* Muted vermilion: low health and the boss's second phase, nothing else. */
   --danger: 206 84 58;
   --danger-text: 244 158 137;
+  /* The gold of the last tier: blades that have awakened, nothing else. */
+  --divine: 255 206 128;
 
   --text: rgb(var(--paper));
   --text-soft: rgb(var(--paper) / 0.82);

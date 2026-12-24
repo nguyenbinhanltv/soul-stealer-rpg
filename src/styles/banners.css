@@ -79,6 +79,12 @@
   white-space: nowrap;
   animation: hold both;
 }
+.note[data-kind='relic'] {
+  border-left-color: rgb(var(--divine));
+}
+.note[data-kind='relic'] .note__title {
+  color: rgb(var(--divine));
+}
 .note__title {
   font-size: 20px;
   line-height: 1.2;

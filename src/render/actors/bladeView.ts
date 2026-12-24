@@ -1,6 +1,6 @@
 /** One flying blade on screen: steel that turns without ever flipping, parts that float beside it, and light in the colour of its tier. */
 import { Color, MathUtils, Mesh, MeshDepthMaterial, Quaternion, Vector2, Vector3, type BufferGeometry, type IUniform, type MeshStandardMaterial, type Texture } from 'three';
-import { TIER_SCALE } from '../../game/config';
+import { MAX_TIER, TIER_SCALE } from '../../game/config';
 import type { BladeArchetype, BladePhase, BladeState, BladeTier } from '../../game/types';
 import { LAYER_REFLECT, type AssetLibrary } from '../contracts';
 import type { Environment } from '../environment';
@@ -74,6 +74,8 @@ const MOOD: Record<BladePhase, { glow: number; aura: number; flame: number; open
 };
 /** What is added to a blade at his side that undoes the enemy he has locked on to: it flares up when it scents it, and then smoulders. */
 const CALLED = { glow: 0.9, aura: 1.05, flame: 0.9, open: 0.6, smoulder: 0.62 };
+/** What a blade that has awakened has more than others, whatever it does. */
+const AWAKE = { glow: 0.2, aura: 0.3, flame: 0.32 };
 /** Per second: how quickly it answers, and how quickly the flare dies down. */
 const ANSWER = 9;
 const CALM = 2.2;
@@ -273,12 +275,14 @@ export class BladeView {
     const forming = 1 - MathUtils.smoothstep(this.age, 0, FORMING);
     // Dissolving is only drawn, so a shadow has to go by itself.
     mesh.castShadow = veil < 0.55;
+    // It breathes, so that it seems alive next to the others.
+    const awake = this.tier === MAX_TIER ? 0.75 + 0.25 * Math.sin(this.clock.value * 2.1) : 0;
     this.light(
-      this.glow * (1 + 1.6 * evolving * evolving) + forming + CALLED.glow * eager,
-      this.aura + 1.3 * evolving + CALLED.aura * eager,
+      this.glow * (1 + 1.6 * evolving * evolving) + forming + CALLED.glow * eager + AWAKE.glow * awake,
+      this.aura + 1.3 * evolving + CALLED.aura * eager + AWAKE.aura * awake,
       Math.max(forming, veil),
       HEAT * MathUtils.smoothstep(evolving, 0.45, 1),
-      this.burning + evolving + CALLED.flame * eager,
+      this.burning + evolving + CALLED.flame * eager + AWAKE.flame * awake,
     );
   }
 

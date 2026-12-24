@@ -4,6 +4,7 @@ import type { RivalMind } from './enemies/rival';
 import type { WardenMind } from './enemies/warden';
 import { Rng } from './rng';
 import type {
+  BladeArchetype,
   BladeState,
   BlessingId,
   CoreState,
@@ -14,10 +15,12 @@ import type {
   FormationId,
   FormationState,
   GameEvent,
+  MoonState,
   OmenState,
   OrbState,
   PlayerState,
   ProjectileState,
+  RidgeState,
   RivalState,
   ShockwaveState,
   SimState,
@@ -146,6 +149,18 @@ export interface Crescent extends CrescentState {
   struck: number[];
 }
 
+export interface Moon extends MoonState {
+  damage: number;
+  /** Seconds until it cuts again. */
+  rest: number;
+}
+
+export interface Ridge extends RidgeState {
+  damage: number;
+  /** Enemies it has already thrown aside. */
+  struck: number[];
+}
+
 export interface Core extends CoreState {
   /** What it does to the ronin, and to enemies. */
   harm: number;
@@ -178,6 +193,8 @@ export interface State extends SimState {
   projectiles: Projectile[];
   shockwaves: Shockwave[];
   crescents: Crescent[];
+  moons: Moon[];
+  ridges: Ridge[];
   cores: Core[];
   rival: Rival | null;
 }
@@ -215,6 +232,8 @@ export interface World {
     formation: FormationId;
     /** How many blades have struck each enemy on the way out. */
     tally: Map<number, number>;
+    /** Families whose power has been let loose. */
+    spent: BladeArchetype[];
     /** Seconds since the launch. */
     age: number;
     recallWanted: boolean;
@@ -310,6 +329,8 @@ export function createWorld(): World {
       telegraphs: [],
       shockwaves: [],
       crescents: [],
+      moons: [],
+      ridges: [],
       cores: [],
       soul: { gauge: 0, need: SOUL.baseNeed, fervor: 0, edge: 0, devoured: 0 },
       volley: { phase: 'ready', cooldownLeft: 0, cooldown: VOLLEY.cooldown },
@@ -331,7 +352,7 @@ export function createWorld(): World {
     invulnerable: false,
     fan: { yaw: 0, yawSpeed: 0, fold: 0, before: 'peacock' },
     bell: null,
-    volley: { formation: 'peacock', tally: new Map(), age: 0, recallWanted: false, returning: 0, power: 0, manualLock: false },
+    volley: { formation: 'peacock', tally: new Map(), spent: [], age: 0, recallWanted: false, returning: 0, power: 0, manualLock: false },
     wheel: { age: 0, heard: 0 },
     arsenal: { gained: 0, surplus: 0, manifestLeft: -1, mergeLeft: 0 },
     director: { groups: [], queue: [], groupTimer: 0, triumph: 'fallen', grave: { x: 0, z: 0 } },

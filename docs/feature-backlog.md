@@ -2,6 +2,18 @@
 
 What was added after the first release, newest first, and what may come next.
 
+## In progress
+
+### Thần Binh, divine weapons (16 of 20 points; not released)
+
+- A flying blade that reaches the fifth tier awakens. Each family lets its power loose once in every volley, where the first of its awakened blades strikes; every further one makes it 30 % stronger.
+  - *Thủy Nguyệt*: the moon sabre leaves a moon in the pond that draws light enemies in, cuts whoever stands in it, and wanes.
+  - *Thiên Lôi*: the thunder sword calls lightning that leaps to the eight closest enemies.
+  - *Thái Sơn*: where the mountain breaker lands, a ridge of stone bursts out and throws enemies aside.
+- Rules in `src/game/relics.ts`, numbers in `RELIC`, `RELICS`, `MOON`, `HEAVEN` and `PEAKS` (`src/game/config.ts`), effects in `src/render/vfx/relics.ts` and `lightning.ts`, the peak in `scripts/blender/models/props.py`, tests in `tests/relics.test.ts`, pictures from `pnpm verify:web --part relics`.
+- Over 24 bot runs each, measured before the moon was kept inside the pond: beginners fall at wave 16.3 (16.2 without the powers), sensible players at 22.4 (23.6), experts at 31.4 (30.4). Nothing had to be tuned.
+- Left to do: the last change to the look of the moon has not been seen in a browser; the other parts of `pnpm verify:web`, the frame rate among them, have not run with this feature; README, STATUS and ARCHITECTURE do not mention it yet.
+
 ## Done
 
 ### 2026-12-24: Tương Khắc, each family of blades undoes one sort of enemy
@@ -147,4 +159,4 @@ What was added after the first release, newest first, and what may come next.
 
 ## Ideas
 
-- *Thần Binh*: a weapon of the fifth tier awakens to a power of its own.
+- A sandbox with a combat inspector (11 of 20).

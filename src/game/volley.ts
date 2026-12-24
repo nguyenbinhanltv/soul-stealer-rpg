@@ -11,6 +11,7 @@ import { assignPrey, nearestEnemy } from './lock';
 import { clamp, countDown, length, share, TAU } from './math';
 import { flockPose, placeIn, ringAngle, wingOf, type Bearer, type SlotPose } from './places';
 import { powerOf } from './progression';
+import { letLoose } from './relics';
 import type { BladeArchetype, FormationId } from './types';
 import { setAction } from './vitals';
 import { driveWheel, formWheel, mayRelease, pickPrey, ride, spinWheel } from './wheel';
@@ -149,6 +150,7 @@ function beginVolley(w: World, formation: FormationId): void {
   w.state.volley.phase = 'flying';
   w.volley.formation = formation;
   w.volley.tally.clear();
+  w.volley.spent.length = 0;
   w.volley.age = 0;
   w.volley.recallWanted = false;
 }
@@ -410,6 +412,8 @@ function travel(w: World, blade: Blade): void {
   if (abreast) cutAlong(w, blade, blade.archetype === 'crush' ? GEESE.heavy : GEESE.edge, blade.archetype, GEESE.push);
   else if (blade.archetype !== 'crush') cutAlong(w, blade, 1, blade.archetype);
   if (strikes) impact(w, blade);
+  // Side by side with the others a sabre never strikes, but it comes to rest.
+  if (strikes || blade.landed) letLoose(w, blade);
   if (!blade.landed) return;
   comeToRest(blade);
   setBladePhase(blade, 'hold');
