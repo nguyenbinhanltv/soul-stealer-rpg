@@ -22,7 +22,7 @@ An independent review before release reported 15 faults. All of them have been d
 
 - Real phones, iOS Safari and Firefox. Only Chromium on an Apple M1 was tested, with touch emulated.
 - The sound by ear. Levels, tuning and clipping were measured from a recording of the running game; nobody has judged how it feels.
-- Balance with people. Bots that play sensibly fall between waves 14 and 33, half of them by wave 23, after 14 minutes. In the bell they come up to six waves further than in the other formations; whether people do is unknown.
+- Balance with people. Bots that play sensibly fall between waves 14 and 29, half of them by wave 20, after 12 minutes. In the bell they come up to six waves further than in the other formations; whether people do is unknown.
 
 ## Known limits
 

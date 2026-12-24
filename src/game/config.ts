@@ -606,7 +606,7 @@ export function lordOf(wave: number): (typeof LORDS)[number] {
  * Enemy health and damage are multiplied by these for every wave after the first. From `full` on every blade
  * is at its best, and health grows by `late` instead. Damage never lets up, which is what ends a run.
  */
-export const WAVE_GROWTH = { hp: 1.2, full: 21, late: 1.08, damage: 1.13 } as const;
+export const WAVE_GROWTH = { hp: 1.2, full: 21, late: 1.08, damage: 1.14 } as const;
 
 export function foeHealth(wave: number): number {
   const early = Math.min(wave, WAVE_GROWTH.full) - 1;

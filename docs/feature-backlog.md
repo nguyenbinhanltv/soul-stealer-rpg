@@ -13,6 +13,7 @@ What was added after the first release, newest first, and what may come next.
 - New to see: the crane (`scripts/blender/models/crane.py`, 4,860 triangles, 279 KB) with single quills of light at the tips of its wings, and four movements: gliding, beating, stooping and striking. Two lines of light follow it down, and feathers drift where it strikes. No new sounds, only old ones at other pitches.
 - Rules in `src/game/crane.ts`, numbers in `CRANE` (`src/game/config.ts`), body in `src/render/actors/crane.ts`, effects in `src/render/vfx/crane.ts`, tests in `tests/crane.test.ts`, pictures from `pnpm verify:web --part crane`.
 - Over 24 bot runs each, beginners fall at wave 16.5 (16.5 before), sensible players at 22.0 (23.4) and experts at 30.2 (29.9), which is within the spread from one series to the next. It does less than half a percent of all damage: what it is worth lies in the blows that never fall.
+- Over the last rounds he had become a little too strong for the waves: 96 runs of a sensible player ended at wave 23.0, with or without the crane (0.35 ± 0.5 apart), close to the limit of 24 that the tests set. The blows of the enemies now grow by 14 instead of 13 percent a wave, and those runs end at wave 21.0, after twelve minutes. The first waves feel the same.
 - Chosen with 17 of 20 points for feel, looks, cost and scope, ahead of a sandbox with a combat inspector (11).
 
 ### 2026-12-24: Vạn Hồn Lục, the record of ten thousand souls
