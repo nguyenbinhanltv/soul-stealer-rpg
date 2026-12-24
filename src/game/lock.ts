@@ -2,6 +2,7 @@
 import { ARENA, VOLLEY } from './config';
 import { isHittable, isVanished } from './enemies/common';
 import { isBarred } from './enemies/gate';
+import { Math } from './exact';
 import { length, TAU, turnBetween } from './math';
 import { emit, findEnemy, type Blade, type Enemy, type World } from './world';
 import { undoes } from './wounds';

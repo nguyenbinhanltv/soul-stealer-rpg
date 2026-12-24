@@ -1,5 +1,6 @@
 /** Soul fervor and Conquest Rank: what makes the ronin stronger as a run goes on. */
 import { GIFTS, RANK_BONUS, rankFrom, RESONANCE, SLASH, SOUL, TEMPER, TICK } from './config';
+import { Math } from './exact';
 import { clamp, lerp } from './math';
 import { guidance } from './signs';
 import type { RankState } from './types';

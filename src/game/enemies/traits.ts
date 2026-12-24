@@ -2,6 +2,7 @@
 import { freeSpot } from '../arena';
 import { AEGIS, isBoss, SHADE } from '../config';
 import { leaveCore } from '../cores';
+import { Math } from '../exact';
 import { countDown, length } from '../math';
 import { emit, type Enemy, type World } from '../world';
 import { animDone, distanceToPlayer, interrupt, isAlive, isHittable, setAnim } from './common';

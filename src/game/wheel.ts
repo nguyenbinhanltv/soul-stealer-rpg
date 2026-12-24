@@ -8,6 +8,7 @@ import { damageOf, strikeEnemy } from './combat';
 import { TICK, WHEEL } from './config';
 import { isHeavy } from './enemies';
 import { isAlive, isAloft } from './enemies/common';
+import { Math } from './exact';
 import { shatterBolts } from './hazards';
 import { assignPrey } from './lock';
 import { approach, clamp, countDown, length, lerp, share, smoothstep, TAU, turnBetween } from './math';

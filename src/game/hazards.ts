@@ -1,5 +1,6 @@
 /** Things on the field that can hurt the ronin: painted warnings, bolts, shockwaves and walls of water. */
 import { ARENA, DRAGON, LANTERNS, PLAYER, TICK } from './config';
+import { Math } from './exact';
 import { EPSILON, length, removeWhere } from './math';
 import { isRiding } from './ride';
 import type { BillowState, ProjectileState, TelegraphState } from './types';

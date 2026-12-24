@@ -1,5 +1,6 @@
 /** Stone Brute: slow, heavy, and hard to interrupt. Its slam cracks the ground ahead of it. */
 import { TICK } from '../config';
+import { Math } from '../exact';
 import { inCircle, sendShockwave, warn } from '../hazards';
 import { emit, type Enemy, type World } from '../world';
 import {

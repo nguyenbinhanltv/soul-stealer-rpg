@@ -1,4 +1,5 @@
 /** Where every blade of a formation has its place. Pure geometry: nothing here changes the world. */
+import { Math } from './exact';
 import { lerp, TAU } from './math';
 import type { FormationId } from './types';
 
@@ -94,7 +95,7 @@ function wingPose({ x, z, yaw, fold }: Bearer, slot: number, count: number, time
   const dirZ = fz * ahead - fx * aside;
   // The points of the wings beat after their roots.
   const slope = WINGS.slope * (1 - 0.6 * fold) + WINGS.beat * Math.sin(time * 2.3 - step * 0.8) + raise * WINGS.raised;
-  const level = Math.sqrt(1 - Math.min(slope, 0.95) ** 2);
+  const level = Math.sqrt(1 - Math.pow(Math.min(slope, 0.95), 2));
   out.x = x - fx * WINGS.behind + dirX * WINGS.root;
   out.y = WINGS.height + 0.3 * slope;
   out.z = z - fz * WINGS.behind + dirZ * WINGS.root;

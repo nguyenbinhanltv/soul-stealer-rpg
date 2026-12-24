@@ -8,6 +8,7 @@ import { distanceToPath, moveTo, pointAt, setBladePhase, settleRoll, spinAt, spr
 import { damageOf, strikeEnemy } from './combat';
 import { ARENA, BLADES, PLAYER, RIDE, TICK, TIER_SCALE } from './config';
 import { isHittable } from './enemies/common';
+import { Math } from './exact';
 import { startReturn } from './flight';
 import { approach, clamp, EPSILON, length, lerp, share, smoothstep, turnBetween } from './math';
 import type { PlayerInput, PlayerState } from './types';

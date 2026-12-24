@@ -4,6 +4,7 @@ import { ARENA, BIOME_ORDER, GATE, INTERMISSION, isBossWave, lordOf, MADA, OFFER
 import { raise } from './enemies';
 import { defeat, isAlive } from './enemies/common';
 import { siteOf } from './enemies/gate';
+import { Math } from './exact';
 import { countDown, length, removeWhere, TAU } from './math';
 import { beginOmen, dropStrikes } from './omens';
 import { addPoints, temper } from './progression';

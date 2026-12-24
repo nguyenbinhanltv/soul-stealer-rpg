@@ -1,5 +1,6 @@
 /** Where bodies may stand: inside the pond and outside the stone lanterns. */
 import { ARENA, LANTERNS } from './config';
+import { Math } from './exact';
 import { length } from './math';
 
 interface Body {

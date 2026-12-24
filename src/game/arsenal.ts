@@ -2,6 +2,7 @@
 import { createBlade, rememberPose } from './blade';
 import { GIFTS, MAX_BLADES, MAX_TIER, SOUL } from './config';
 import { whet } from './crescent';
+import { Math } from './exact';
 import { countDown, lerp } from './math';
 import { addFervor, stir } from './progression';
 import { isAwake } from './relics';

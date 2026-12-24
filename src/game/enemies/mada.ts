@@ -3,6 +3,7 @@
  * hands come up. Whoever they close on stands still, and is pulled under bit by bit until he tears free, or until it lets go.
  */
 import { MADA, TICK } from '../config';
+import { Math } from '../exact';
 import { inCircle, warn } from '../hazards';
 import { countDown, length } from '../math';
 import { addFervor } from '../progression';

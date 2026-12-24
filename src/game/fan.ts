@@ -1,6 +1,7 @@
 /** How the blades keep their places around the ronin while they are home. */
 import { pointAt, rememberPose, settleRoll, springTo } from './blade';
 import { TICK } from './config';
+import { Math } from './exact';
 import { advanceFormation } from './formation';
 import { isFlashing } from './issen';
 import { lerp, share, smoothstep, turnBetween } from './math';

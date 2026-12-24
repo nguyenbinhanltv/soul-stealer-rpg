@@ -2,6 +2,8 @@
  * A small seeded generator (mulberry32). Every random choice in a run comes
  * from one instance, so the same seed and inputs replay the same fight.
  */
+import { Math } from './exact';
+
 export class Rng {
   private state: number;
 

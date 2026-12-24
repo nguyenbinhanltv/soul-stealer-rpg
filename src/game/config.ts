@@ -1,4 +1,5 @@
 /** Tuning values shared by the simulation, the views and the HUD. */
+import { Math } from './exact';
 import type { BiomeId, BladeArchetype, BladeTier, BlessingId, EnemyKind, FormationId, OmenId } from './types';
 
 export const TICK = 1 / 60;
@@ -636,9 +637,9 @@ export const WAVE_GROWTH = { hp: 1.2, full: 21, late: 1.08, damage: 1.14 } as co
 
 export function foeHealth(wave: number): number {
   const early = Math.min(wave, WAVE_GROWTH.full) - 1;
-  return WAVE_GROWTH.hp ** early * WAVE_GROWTH.late ** (wave - 1 - early);
+  return Math.pow(WAVE_GROWTH.hp, early) * Math.pow(WAVE_GROWTH.late, wave - 1 - early);
 }
-export const foeDamage = (wave: number) => WAVE_GROWTH.damage ** (wave - 1);
+export const foeDamage = (wave: number) => Math.pow(WAVE_GROWTH.damage, wave - 1);
 
 /** Tôi Luyện: every wave he survives adds this much health, and damage as a share of the base value. */
 export const TEMPER = { name: 'Tôi Luyện', meaning: 'Tempering', hp: 3, damage: 0.03 } as const;

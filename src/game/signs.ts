@@ -1,5 +1,6 @@
 /** Which omen hangs over a wave, and what it changes for those who ask. How each runs its course is told in omens.ts. */
 import { BLOOD, ECLIPSE, OMEN_ORDER, OMENS_FROM, zoneOf } from './config';
+import { Math } from './exact';
 import type { OmenId } from './types';
 import type { World } from './world';
 

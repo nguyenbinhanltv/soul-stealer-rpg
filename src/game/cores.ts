@@ -1,6 +1,7 @@
 /** What volatile elites leave behind: a core that swells and bursts, and spares neither side. */
 import { strikeEnemy } from './combat';
 import { foeDamage, foeHealth, TICK, VOLATILE } from './config';
+import { Math } from './exact';
 import { inCircle, paint, wipe } from './hazards';
 import { EPSILON, length } from './math';
 import { strikePlayer } from './vitals';

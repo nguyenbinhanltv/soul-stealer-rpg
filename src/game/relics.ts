@@ -7,6 +7,7 @@ import { bladeLength } from './blade';
 import { damageOf, strikeEnemy } from './combat';
 import { ARENA, HEAVEN, MAX_TIER, MOON, PEAKS, RELIC, TICK } from './config';
 import { isHittable } from './enemies/common';
+import { Math } from './exact';
 import { EPSILON, length } from './math';
 import type { BladeState } from './types';
 import { drawIn } from './wheel';

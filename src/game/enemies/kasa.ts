@@ -1,6 +1,7 @@
 /** Paper Umbrella: hops about out of reach, then throws itself open and skims over the water as a spinning blade. */
 import { freeRun } from '../arena';
 import { RUSH, TICK } from '../config';
+import { Math } from '../exact';
 import { covers, dropWarning, inCircle, warn } from '../hazards';
 import { emit, type Enemy, type World } from '../world';
 import {

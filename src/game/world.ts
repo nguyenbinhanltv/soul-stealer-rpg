@@ -242,6 +242,8 @@ export interface World {
   rng: Rng;
   events: GameEvent[];
   lastId: number;
+  /** The last id before this run began. */
+  before: number;
   /** Debug switch: attacks connect but do nothing. */
   invulnerable: boolean;
   /** The blades around him turn and fold as one, slightly behind the ronin. */
@@ -412,6 +414,7 @@ export function createWorld(): World {
     rng: new Rng(1),
     events: [],
     lastId: 0,
+    before: 0,
     invulnerable: false,
     fan: { yaw: 0, yawSpeed: 0, fold: 0, before: 'peacock' },
     bell: null,
@@ -424,6 +427,9 @@ export function createWorld(): World {
 
 /** Ids are never reused, not even across runs, so a view can key its objects by them. */
 export const nextId = (w: World) => ++w.lastId;
+
+/** Which one it is within this run. No rule may go by the id itself: the board replays a run without those before it. */
+export const numberOf = (w: World, id: number) => id - w.before;
 
 export function emit(w: World, event: GameEvent): void {
   w.events.push(event);

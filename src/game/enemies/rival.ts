@@ -7,6 +7,7 @@
  */
 import { distanceToRim, freeRun, freeSpot } from '../arena';
 import { ARENA, RIVAL, TICK } from '../config';
+import { Math } from '../exact';
 import { covers, dropWarning, erase, isDue, paint, warn } from '../hazards';
 import { clamp, countDown, length, turnTowards, wholeTicks } from '../math';
 import type { TelegraphState } from '../types';

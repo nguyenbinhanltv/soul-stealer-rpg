@@ -9,6 +9,7 @@ import { updateCrescents } from './crescent';
 import { raise, updateEnemies } from './enemies';
 import { defeat, isAlive } from './enemies/common';
 import { callOut, updateDuel } from './duel';
+import { Math } from './exact';
 import { resetFan, snapToFan } from './fan';
 import { direct, giveGround, hang, holdStill, presentBlade } from './gallery';
 import { advanceWarnings, updateHazards } from './hazards';
@@ -238,6 +239,7 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   const { state } = w;
   forgetEvents(w);
   w.rng = new Rng(seed);
+  w.before = w.lastId;
   w.invulnerable = false;
   w.arsenal = { gained: 0, surplus: 0, manifestLeft: -1, mergeLeft: 0 };
   state.seed = seed;

@@ -5,6 +5,7 @@ import { damageOf, strikeAround, strikeEnemy } from './combat';
 import { ARENA, BELL, BLADES, GEESE, PEACOCK, TICK, TIER_DAMAGE, TIER_SCALE, VOLLEY } from './config';
 import { isAlive, isHittable } from './enemies/common';
 import { dredge } from './enemies/mada';
+import { Math } from './exact';
 import { followFan, updateFan } from './fan';
 import { comeToRest, fly, flyHome, glide, linger, startFlight, startGlide, startReturn } from './flight';
 import { sendShockwave } from './hazards';

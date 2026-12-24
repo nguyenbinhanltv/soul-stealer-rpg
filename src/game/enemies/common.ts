@@ -1,6 +1,7 @@
 /** What every enemy shares: rising, turning, walking, winding up, being interrupted and dying. */
 import { bendRoundLanterns, freeSpot } from '../arena';
 import { ELITE, ENEMIES, foeDamage, foeHealth, GATE, TICK, TOAD } from '../config';
+import { Math } from '../exact';
 import { dropWarning, isDue } from '../hazards';
 import { EPSILON, length, share, TAU, turnTowards } from '../math';
 import { releaseSouls } from '../orbs';

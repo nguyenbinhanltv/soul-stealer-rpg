@@ -4,6 +4,7 @@
  * open it can be struck. Whoever has come through it owes it his soul: that goes back behind the doors, until the gate falls.
  */
 import { GATE, TICK, zoneOf } from '../config';
+import { Math } from '../exact';
 import { inLine, paint } from '../hazards';
 import { EPSILON, length } from '../math';
 import type { EnemyState } from '../types';

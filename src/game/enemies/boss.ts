@@ -1,5 +1,6 @@
 /** What the two lords of a zone have in common: a name over the pond, a mind that varies its attacks, and a balance that can be broken. */
 import { TICK } from '../config';
+import { Math } from '../exact';
 import { approach } from '../math';
 import { emit, type Enemy, type World } from '../world';
 import { interrupt } from './common';

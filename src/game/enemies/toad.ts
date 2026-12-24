@@ -4,6 +4,7 @@
  */
 import { bendRoundLanterns, freeRun, freeSpot } from '../arena';
 import { ARENA, TICK, TOAD } from '../config';
+import { Math } from '../exact';
 import { inCircle, sendShockwave, warn } from '../hazards';
 import { countDown, length, TAU, turnBetween, turnTowards } from '../math';
 import { isLoose } from '../orbs';

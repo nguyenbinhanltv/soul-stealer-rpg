@@ -1,8 +1,9 @@
 /** Souls: they burst out of a defeated enemy, hang for a moment, then stream into the ronin's sheath. */
 import { ARENA, TICK } from './config';
 import { devour } from './arsenal';
+import { Math } from './exact';
 import { clamp, length, removeWhere, share, TAU } from './math';
-import { findEnemy, nextId, type Orb, type World } from './world';
+import { findEnemy, nextId, numberOf, type Orb, type World } from './world';
 
 const MAX_ORBS = 14;
 const GRAVITY = 12;
@@ -119,9 +120,10 @@ function stick(w: World, orb: Orb): void {
     return;
   }
   // Several of them crowd round the tip.
-  orb.x += (tongue.x + 0.13 * Math.sin(orb.id * 2.4) - orb.x) * CLING;
+  const place = numberOf(w, orb.id) * 2.4;
+  orb.x += (tongue.x + 0.13 * Math.sin(place) - orb.x) * CLING;
   orb.y += (tongue.y + 0.1 - orb.y) * CLING;
-  orb.z += (tongue.z + 0.13 * Math.cos(orb.id * 2.4) - orb.z) * CLING;
+  orb.z += (tongue.z + 0.13 * Math.cos(place) - orb.z) * CLING;
 }
 
 /** Whether a tongue can still get hold of it. In its last moments before the sheath nothing can. */

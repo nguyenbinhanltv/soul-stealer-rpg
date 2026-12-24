@@ -1,5 +1,6 @@
 /** Drowned Husk: runs in, rakes with its claws, and circles while others have their turn. */
 import { TICK } from '../config';
+import { Math } from '../exact';
 import { inSector, warn } from '../hazards';
 import type { Enemy, World } from '../world';
 import {

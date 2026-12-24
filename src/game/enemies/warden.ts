@@ -4,6 +4,7 @@
  */
 import { freeSpot } from '../arena';
 import { BOSS_ARTS, BOSS_NAMES, TICK, zoneOf } from '../config';
+import { Math } from '../exact';
 import { dropWarning, fireBolt, inCircle, inSector, sendShockwave, warn } from '../hazards';
 import { countDown, lerp, TAU, wholeTicks } from '../math';
 import type { BiomeId } from '../types';

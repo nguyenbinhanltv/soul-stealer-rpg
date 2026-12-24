@@ -1,4 +1,5 @@
 import { TICK } from './config';
+import { Math } from './exact';
 
 export const TAU = Math.PI * 2;
 

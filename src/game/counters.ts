@@ -3,6 +3,7 @@ import { COUNTER, GATE, isBoss, RUSH, UNDOING } from './config';
 import { shakePoise } from './enemies/boss';
 import { interrupt, setAnim, spill } from './enemies/common';
 import { severHands } from './enemies/mada';
+import { Math } from './exact';
 import { dropWarning } from './hazards';
 import type { BladeArchetype } from './types';
 import { emit, type Enemy, type World } from './world';

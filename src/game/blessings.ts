@@ -6,6 +6,7 @@
  * `state.blessings` and the numbers in `GIFTS`. Lightning is in thunder.ts.
  */
 import { BLESSING_ORDER, GIFTS, INTERMISSION, MAX_BLESSING, OFFER, PLAYER, TICK, VOLLEY } from './config';
+import { Math } from './exact';
 import { clamp, length } from './math';
 import type { BlessingId, LotusState } from './types';
 import { healPlayer } from './vitals';

@@ -1,6 +1,7 @@
 /** Runs every enemy: who thinks for whom, how they keep apart, and when the fallen are cleared away. */
 import { constrain } from '../arena';
 import { ARENA, isBoss, PLAYER, TICK } from '../config';
+import { Math } from '../exact';
 import { dropWarning } from '../hazards';
 import { countDown, length, removeWhere, share, turnTowards } from '../math';
 import type { EliteTrait, EnemyKind } from '../types';

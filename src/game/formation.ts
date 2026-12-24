@@ -1,5 +1,6 @@
 /** Kiếm Trận: taking up a formation, and what each of them does for the ronin while his blades are home. */
 import { BELL, FORMATION_ORDER, GEESE, TICK } from './config';
+import { Math } from './exact';
 import { countDown } from './math';
 import type { FormationId, FormationState, SimState } from './types';
 import { emit, type World } from './world';

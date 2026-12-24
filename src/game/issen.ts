@@ -7,6 +7,7 @@ import { freeSpot } from './arena';
 import { strikeEnemy } from './combat';
 import { isBoss, ISSEN, PLAYER, TICK } from './config';
 import { isHittable } from './enemies/common';
+import { Math } from './exact';
 import { clamp, EPSILON, length, lerp, turnBetween } from './math';
 import { addFervor } from './progression';
 import { callLightning } from './thunder';

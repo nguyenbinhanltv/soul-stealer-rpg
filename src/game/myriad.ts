@@ -10,10 +10,11 @@ import { damageOf, strikeEnemy } from './combat';
 import { ARENA, INTENT, MYRIAD, TICK } from './config';
 import { isAlive, isHittable } from './enemies/common';
 import { dredge, tearFree } from './enemies/mada';
+import { Math } from './exact';
 import { clamp, countDown, EPSILON, length } from './math';
 import type { GameEvent } from './types';
 import { setAction } from './vitals';
-import { emit, findEnemy, type Enemy, type World } from './world';
+import { emit, findEnemy, numberOf, type Enemy, type World } from './world';
 
 /** With nobody about, the great sword comes down this far in front of him. */
 const AHEAD = 4;
@@ -124,7 +125,7 @@ function rain(w: World, beat: number): void {
   const damage = powerOfAll(w) * MYRIAD.rain.damage;
   const { push, stagger, poise, reach } = MYRIAD.rain;
   for (const enemy of enemies) {
-    if ((enemy.id + beat) % 2 !== 0) continue;
+    if ((numberOf(w, enemy.id) + beat) % 2 !== 0) continue;
     const dirX = enemy.x - player.x;
     const dirZ = enemy.z - player.z;
     if (length(dirX, dirZ) - enemy.radius > reach) continue;

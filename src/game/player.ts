@@ -7,6 +7,7 @@ import { isHeavy } from './enemies';
 import { isAlive, isAloft, isHittable } from './enemies/common';
 import { isBarred } from './enemies/gate';
 import { captorOf, holdFast, tearFree } from './enemies/mada';
+import { Math } from './exact';
 import { changeFormation, swiftness } from './formation';
 import { isFlashing, landIssen, pass, tryIssen } from './issen';
 import { heedCall, isCalling } from './myriad';

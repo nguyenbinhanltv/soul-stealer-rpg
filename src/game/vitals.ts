@@ -1,5 +1,6 @@
 /** The ronin's health: being struck, dodging, healing and falling. */
 import { GIFTS, PLAYER } from './config';
+import { Math } from './exact';
 import { takeBlow } from './formation';
 import { length } from './math';
 import { addFervor } from './progression';

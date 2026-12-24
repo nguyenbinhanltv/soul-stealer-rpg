@@ -3,6 +3,7 @@
  * blade goes through these functions, and none of them can make it jump or flip.
  */
 import { BLADES, TICK, TIER_SCALE } from './config';
+import { Math } from './exact';
 import { clamp, length, share, TAU } from './math';
 import type { BladeArchetype, BladePhase, BladeTier } from './types';
 import { nextId, type Blade, type World } from './world';

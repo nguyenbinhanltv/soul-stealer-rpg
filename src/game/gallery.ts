@@ -10,6 +10,7 @@ import { animDone, defeat, isAlive, setAnim } from './enemies/common';
 import { floatDragon } from './enemies/dragon';
 import { updateFangs } from './enemies/fangs';
 import { hover } from './enemies/wisp';
+import { Math } from './exact';
 import { covers } from './hazards';
 import { length, turnTowards } from './math';
 import { isLoose, releaseSouls } from './orbs';

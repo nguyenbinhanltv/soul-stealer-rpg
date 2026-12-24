@@ -6,6 +6,7 @@
 import { distanceToRim } from './arena';
 import { bladeLength, moveTo, pointAt, settleRoll, spinAt, springTo } from './blade';
 import { ARENA, BLADES, GEESE, TICK } from './config';
+import { Math } from './exact';
 import { homeOf } from './fan';
 import { approach, clamp, length, lerp, smoothstep, TAU } from './math';
 import type { SlotPose } from './places';
@@ -143,7 +144,7 @@ function swing(blade: Blade): boolean {
   spinAt(blade, blade.beyond < 0 ? SWING.spin : 0);
 
   if (t < 1) {
-    const u = t ** SWING.easeIn;
+    const u = Math.pow(t, SWING.easeIn);
     const x = bezier(blade.fromX, blade.fromX + asideX * 1.15 + headX * span * 0.1, blade.aimX + nearX, blade.aimX, u);
     const y = bezier(blade.fromY, blade.fromY + 0.15, CHEST + 0.3, CHEST, u);
     const z = bezier(blade.fromZ, blade.fromZ + asideZ * 1.15 + headZ * span * 0.1, blade.aimZ + nearZ, blade.aimZ, u);
@@ -171,7 +172,7 @@ function swing(blade: Blade): boolean {
 function lob(blade: Blade): boolean {
   const { headX, headZ } = blade;
   const t = Math.min(1, blade.phaseTime / blade.duration);
-  const u = t ** LOB.easeIn;
+  const u = Math.pow(t, LOB.easeIn);
   const shown = bladeLength(blade) - BURIED;
   const grip = Math.cos(LOB.pitch) * shown;
   const ground = Math.sin(LOB.pitch) * shown;

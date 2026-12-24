@@ -5,6 +5,7 @@
  */
 import { strikeEnemy } from './combat';
 import { ARENA, CRESCENT, GIFTS, TICK } from './config';
+import { Math } from './exact';
 import { shatterBolts } from './hazards';
 import { emit, nextId, type Crescent, type World } from './world';
 

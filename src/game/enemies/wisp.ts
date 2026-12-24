@@ -1,5 +1,6 @@
 /** Lantern Wisp: keeps its distance, drifts sideways and spits slow bolts. */
 import { TICK } from '../config';
+import { Math } from '../exact';
 import { fireBolt } from '../hazards';
 import { smoothstep } from '../math';
 import { emit, type Enemy, type World } from '../world';

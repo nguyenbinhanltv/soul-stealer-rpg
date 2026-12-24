@@ -6,6 +6,7 @@
  */
 import { distanceToRim, freeRun, freeSpot } from '../arena';
 import { ARENA, DRAGON, TICK } from '../config';
+import { Math } from '../exact';
 import { covers, dropWarning, inCircle, isDue, paint, sendBillow, sendShockwave } from '../hazards';
 import { approach, clamp, countDown, length, lerp, smoothstep, TAU, turnBetween, turnTowards, wholeTicks } from '../math';
 import type { TelegraphState } from '../types';
@@ -450,7 +451,7 @@ function leap(w: World, dragon: Enemy, mind: DragonMind): void {
   const t = Math.min(1, dragon.animTime / dragon.animDuration);
   dragon.x = lerp(mind.fromX, mind.toX, t);
   dragon.z = lerp(mind.fromZ, mind.toZ, t);
-  dragon.y = (DEPTH + BREACH.height) * Math.sin(Math.PI * t) ** 0.62 - DEPTH;
+  dragon.y = (DEPTH + BREACH.height) * Math.pow(Math.sin(Math.PI * t), 0.62) - DEPTH;
   dragon.vx = dragon.vz = 0;
   const { warning } = dragon;
   if (!warning || dragon.struck) return;

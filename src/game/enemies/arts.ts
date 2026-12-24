@@ -4,6 +4,7 @@
  * figure leaves room to stand in, and he is wide open while it lasts.
  */
 import { ARENA, TICK } from '../config';
+import { Math } from '../exact';
 import { covers, isDue, paint } from '../hazards';
 import { length, TAU } from '../math';
 import type { BiomeId, TelegraphState } from '../types';

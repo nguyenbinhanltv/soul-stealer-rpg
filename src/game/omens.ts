@@ -4,6 +4,7 @@
  */
 import { strikeEnemy } from './combat';
 import { ARENA, ECLIPSE, foeDamage, foeHealth, isBossWave, LANTERNS, STORM, TICK } from './config';
+import { Math } from './exact';
 import { erase, inCircle, isDue, paint, wipe } from './hazards';
 import { countDown, length } from './math';
 import type { OmenId, TelegraphState } from './types';

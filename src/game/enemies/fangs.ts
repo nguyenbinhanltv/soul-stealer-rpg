@@ -1,6 +1,7 @@
 /** The blades of the rival: a fan like the ronin's, out along a strip each, and home again. They only show what rival.ts has decided. */
 import { createBlade, moveTo, pointAt, rememberPose, setBladePhase, settleRoll, springTo } from '../blade';
 import { RIVAL, TICK } from '../config';
+import { Math } from '../exact';
 import { clamp, lerp, share, smoothstep, turnTowards } from '../math';
 import { fanPose, type Bearer, type SlotPose } from '../places';
 import type { BladeArchetype, BladeTier, TelegraphState } from '../types';

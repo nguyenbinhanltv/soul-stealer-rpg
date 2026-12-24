@@ -4,6 +4,7 @@ import { undo } from './counters';
 import { shakePoise } from './enemies/boss';
 import { CLIPS, defeat, interrupt, isAloft, isHittable } from './enemies/common';
 import { isBarred } from './enemies/gate';
+import { Math } from './exact';
 import { length } from './math';
 import { powerOf } from './progression';
 import type { BladeArchetype, DamageSource, EnemyKind } from './types';
