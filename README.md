@@ -1,28 +1,36 @@
 # Hồn Kiếm
 
-A 3D action RPG for the browser. A lone ronin fights on a lantern pond with a fan of spirit blades that devour the souls of the fallen.
+**A 3D action RPG that runs in the browser. A lone ronin fights on a lantern pond, and his flying blades devour the souls of the fallen.**
 
-Each family of blades undoes one sort of enemy. Moon sabres cut a second soul out of a drowned husk, thunder swords tear lanterns and umbrellas out of whatever they are about to do, and mountain breakers crack stone until it gives way. Blades that suit the enemy in sight flare up behind his back.
+### [Play it at soul-stealer.alandev.io.vn](https://soul-stealer.alandev.io.vn)
 
-The game is a static site: Vite, Three.js, React and TypeScript, with models built by Blender scripts. Beside it runs a small leaderboard server, `server/`, with nothing but Node and one SQLite file. Without it the game plays the same and only the board stays closed.
+Nothing to install and no account. It needs WebGL 2 with hardware acceleration, and plays with keyboard and mouse or by touch.
 
-## Requirements
+[![The title screen: the ronin on the stone platform, his blades fanned out behind him](docs/images/title.jpg)](https://soul-stealer.alandev.io.vn)
 
-- Node.js 20.19+, or 22.12 and newer. The leaderboard and its tests need 22.13
-- pnpm 9 (`corepack enable pnpm`, or `npm install --global pnpm@9`)
-- A browser with WebGL 2 and hardware acceleration
-- Only to rebuild the models: Blender 5.2
+*Hồn Kiếm* means "soul sword" in Vietnamese. `soul-stealer-rpg` is the name of the repository and of its deployment.
 
-## Quick start
+## The game
 
-```sh
-pnpm install
-pnpm dev
-```
+The ronin slashes by himself. You decide where he stands, when he dashes, and when his blades fly. Every kill leaves souls. They heal him, quicken his sword and forge new blades.
 
-Open the address it prints. The models are already in the repository, so Blender is not needed to play or to change the code. The leaderboard works here too, with a file of its own: `.data/board.sqlite`.
+- **Up to six flying blades** in three families, moon sabres, thunder swords and mountain breakers. They lock on, strike and cut their way home. Two alike merge into one of the next tier, up to the fifth.
+- **Three formations.** The peacock throws all blades at one enemy, the golden bell takes a blow for him, and the wild geese sweep side by side while he runs faster.
+- **Counters.** Moon sabres cut a second soul out of a drowned husk, thunder swords tear lanterns and umbrellas out of whatever they are about to do, and mountain breakers crack stone until it gives way.
+- **Waves without end**, each harder than the last, through spring, autumn and winter. Every fifth brings a boss: a stone warden with an art for each season, or the ronin's own reflection.
+- **Omens from wave 11 on.** Thunder rain, a blood moon and an eclipse each change one rule.
+- **Blessings.** Three lotuses open between waves, and he may take the gift of one. There are eight, with three levels each.
+- **Moments of skill.** A dodge at the last instant slows every enemy, a katana full of souls lets its third cut fly, and high fervor turns the blades into a wheel.
+- **A leaderboard**, for all time and for the week.
 
-For the browser check and the models, `bash scripts/setup.sh` also installs Chromium and, on Apple silicon Macs, Blender. On other systems it stops if Blender is missing: install that yourself and set `BLENDER_BIN`, or leave it out and run `pnpm exec playwright install chromium`.
+| | |
+|---|---|
+| ![Blades circling the ronin as a wheel of light](docs/images/blade-wheel.jpg) | ![The stone warden calling giant blossoms down on the pond](docs/images/warden.jpg) |
+| The blade wheel | The warden's art of spring |
+| ![A stone brute bursting along glowing cracks](docs/images/counter.jpg) | ![Red strips on the ground showing where the reflection will cut](docs/images/reflection.jpg) |
+| A mountain breaker undoes stone | Tâm Ma, his own reflection |
+| ![The pond in autumn, in red and amber light](docs/images/autumn.jpg) | ![The pond in winter, frozen and covered in snow](docs/images/winter.jpg) |
+| Autumn | Winter |
 
 ## Controls
 
@@ -41,7 +49,18 @@ For the browser check and the models, `bash scripts/setup.sh` also installs Chro
 | Sound on or off | M | Button on the title, levels in the pause menu |
 | Pause | Esc or P | Button at the top right |
 
-## Commands
+## Run it yourself
+
+You need Node.js 20.19 or newer (22.12 or newer on version 22) and pnpm 9 (`corepack enable pnpm`, or `npm install --global pnpm@9`).
+
+```sh
+git clone https://github.com/nguyenbinhanltv/soul-stealer-rpg.git
+cd soul-stealer-rpg
+pnpm install
+pnpm dev
+```
+
+Open the address it prints. The models are already in the repository, so Blender is not needed to play or to change the code. The leaderboard works here too, with a file of its own, `.data/board.sqlite`; it and its tests need Node.js 22.13.
 
 | Command | What it does |
 |---|---|
@@ -53,17 +72,11 @@ For the browser check and the models, `bash scripts/setup.sh` also installs Chro
 | `pnpm start` | Builds a release and serves it on this computer |
 | `pnpm assets:build`, `pnpm assets:check` | Rebuild the models; check them against their contract |
 
-## Models
+For the browser check and the models, `bash scripts/setup.sh` also installs Chromium and, on Apple silicon Macs, Blender 5.2. On other systems it stops if Blender is missing: install that yourself and set `BLENDER_BIN`, or leave it out and run `pnpm exec playwright install chromium`.
 
-`scripts/blender/models/*.py` describe the models in code. `pnpm assets:build` runs them in Blender, optimises the result and writes `public/assets/*.glb` and `manifest.json`. Use `--only blades,husk` to build just some. `pnpm assets:check` compares names, clips and budgets with `scripts/assets/contract.json`.
+## How it is made
 
-The nine flying weapons are painted by code as well: `scripts/blender/models/blades.py` describes each of them once, and both the mesh and its picture come from that description. [docs/flying-blades-plan.md](docs/flying-blades-plan.md) tells what they mean.
-
-The ronin is made differently. His figure comes from the Character workshop of AAA Studio and lies finished in `scripts/ronin/figure.glb`; his fifteen clips are written in code beside it. `pnpm assets:build --only ronin` puts both together without Blender.
-
-Commit the GLB files together with the manifest. The game requests each model with its hash from the manifest, so browsers fetch a changed model again.
-
-## Layout
+The game is a static site built with Vite, Three.js, React and TypeScript. The rules run as a deterministic simulation at 60 ticks a second, apart from everything that is drawn. All sound is synthesised in the browser. Beside the site runs a small leaderboard server with nothing but Node.js and one SQLite file; without it the game plays the same and only the board stays closed.
 
 | Folder | Contents |
 |---|---|
@@ -76,84 +89,40 @@ Commit the GLB files together with the manifest. The game requests each model wi
 | `scripts` | Setup, models, checks, deployment |
 | `deploy` | nginx, Kubernetes and Argo CD files |
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the parts depend on each other. [docs/STATUS.md](docs/STATUS.md) lists what is done, what is unverified and what comes next.
+### Models
 
-## Run a release on this computer
+`scripts/blender/models/*.py` describe the models in code. `pnpm assets:build` runs them in Blender, optimises the result and writes `public/assets/*.glb` and `manifest.json`. Use `--only blades,husk` to build just some. `pnpm assets:check` compares names, clips and budgets with `scripts/assets/contract.json`.
 
-```sh
-bash scripts/deploy.sh local --port 8080    # vite preview, reachable from this computer only
-bash scripts/deploy.sh docker --port 8080   # nginx in a container, reachable from your network too
-bash scripts/deploy.sh status
-bash scripts/deploy.sh rollback             # run it again to undo the rollback
-bash scripts/deploy.sh stop
-```
+The nine flying weapons are painted by code as well: `scripts/blender/models/blades.py` describes each of them once, and both the mesh and its picture come from that description. [docs/flying-blades-plan.md](docs/flying-blades-plan.md) tells what they mean.
 
-Each release is checked before it counts: the page, its scripts and styles, every model and the security headers. If the check fails, the release that was running comes back. The last five are kept, in `releases/` or as Docker images. State and logs are in `.deploy/`.
+The ronin is made differently. His figure comes from the Character workshop of AAA Studio and lies finished in `scripts/ronin/figure.glb`; his fifteen clips are written in code beside it. `pnpm assets:build --only ronin` puts both together without Blender.
 
-## Deploy to the k3s cluster
+Commit the GLB files together with the manifest. The game requests each model with its hash from the manifest, so browsers fetch a changed model again.
 
-The game runs at https://soul-stealer.alandev.io.vn, in the namespace `indie-game-libraries`, which it shares with other games. Argo CD keeps it in step with the branch `deploy` of this repository.
+## Documentation
 
-**To deploy, push to `main`.** The `image` workflow under Actions then:
-
-1. runs the checks, builds two images, the game and the leaderboard, tries them together and publishes them to GitHub's registry as `<commit id>` and `<commit id>-board`;
-2. writes `deploy/k3s/app.yaml` with that commit id to the branch `deploy`.
-
-Argo CD notices the branch within about three minutes and starts the new pod before it stops the old one. A version that does not become ready never receives a player: the previous pod keeps running.
-
-Do not change the game with `kubectl`. Argo CD puts back whatever the branch says.
-
-### From this computer
-
-```sh
-bash scripts/k3s.sh deploy      # do not wait for Argo CD: run the current commit now and check it
-bash scripts/k3s.sh deploy <commit>    # any other version that was built
-bash scripts/k3s.sh rollback    # the previous version; run it again to undo the rollback
-bash scripts/k3s.sh status
-bash scripts/k3s.sh check       # inside the cluster, then on the domain
-```
-
-`deploy` and `rollback` push to the branch `deploy`, so they need write access to the repository. `deploy` returns to the previous version if the new one fails its check. A domain that does not answer yet is reported but does not undo a deployment. The next push to `main` deploys that version, also after a rollback.
-
-These commands need access to the cluster. Give it once with a kubeconfig, for example the one Rancher offers for download:
-
-```sh
-bash scripts/k3s.sh kubeconfig <file>
-```
-
-The file on the k3s server itself, `/etc/rancher/k3s/k3s.yaml`, names the server as `127.0.0.1`. With that one, add `--server https://<address>:6443`.
-
-It is added to `~/.kube/config` as the context `k3s`, next to any clusters already there, so `kubectl` works everywhere on this computer. **A kubeconfig is a password to the cluster. Never put one in this repository, which is public.** Delete the file you copied from once this works.
-
-### The leaderboard
-
-It runs in the same pod as the game and keeps its file on the volume `soul-stealer-rpg-board`, which Argo CD never removes. `server/admin.ts` lists entries, renames and removes them:
-
-```sh
-kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg -c board -- node server/admin.ts list
-```
-
-Fetch a copy now and then. The volume lives on one node and is lost with it:
-
-```sh
-kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg -c board -- sh -c 'node server/admin.ts backup /data/copy >&2 && cat /data/copy && rm /data/copy' > board.sqlite
-```
-
-### On a new cluster
-
-It needs Argo CD, ingress-nginx, and cert-manager with an issuer named `letsencrypt-prod`. The package must be public in its settings on GitHub, because the cluster pulls it without a password. Point a DNS record for the domain at the cluster, then register the game once:
-
-```sh
-kubectl apply -f deploy/k3s/argocd-application.yaml
-```
+| Document | What it tells |
+|---|---|
+| [Architecture](docs/ARCHITECTURE.md) | How the parts depend on each other, and the conventions they share |
+| [Deployment](docs/DEPLOYMENT.md) | The live site and its domain, releases, the cluster, the leaderboard's data |
+| [Status](docs/STATUS.md) | What is done, what is unverified, what comes next |
+| [Features](docs/feature-backlog.md) | Everything added since the first release, with the reasons |
+| [Endless waves and the leaderboard](docs/endless-plan.md) | Design of the difficulty curve and of the score server |
+| [Flying blades](docs/flying-blades-plan.md) | Design of the nine weapons |
+| [Rebuild plan](docs/rebuild-plan.md) | How the ronin was made, and what is to follow |
 
 ## Troubleshooting
 
 - **The game says it could not start WebGL 2.** Turn on hardware acceleration in the browser, or try another one.
-- **`port 8080 is used by another program`.** Pass `--port` with another number. The message includes the command that shows what is using it.
-- **`FAIL nothing answers on ...`** The server did not start. See `.deploy/local/server.log`, or `docker logs soul-stealer-rpg-web`.
+- **The leaderboard is closed on your computer.** Node.js is older than 22.13.
 - **`manifest: 9 models, expected 10`.** A model has not been built. Run `pnpm assets:build`.
-- **The leaderboard is closed.** Locally: Node is older than 22.13. On the cluster: see `kubectl -n indie-game-libraries logs deploy/soul-stealer-rpg -c board`.
 - **`Blender not found`.** Set `BLENDER_BIN` to the Blender executable.
-- **`no image for commit ...`** The workflow for that commit has not finished, failed, or the commit was never pushed.
-- **`the server certificate does not cover this address`.** On the k3s server, add the address as `tls-san` in `/etc/rancher/k3s/config.yaml` and restart k3s.
+
+For releases and the cluster, see [Deployment](docs/DEPLOYMENT.md#troubleshooting). Anything else is welcome as an [issue](https://github.com/nguyenbinhanltv/soul-stealer-rpg/issues).
+
+## License
+
+[MIT](LICENSE) © 2026 [nguyenbinhanltv](https://github.com/nguyenbinhanltv). It covers the code, the documents and every model that scripts in this repository build. Two things have terms of their own:
+
+- The figure of the ronin (`scripts/ronin/figure.glb`, `scripts/ronin/figure.webp` and `public/assets/ronin.glb`) was generated with [Tripo](https://www.tripo3d.ai) and finished in [AAA Studio](https://github.com/nguyenbinhanltv/aaa-studio). Tripo's terms apply to it.
+- The fonts Be Vietnam Pro and Cormorant Garamond, which are installed as packages and shipped with the built game, are under the SIL Open Font License 1.1.

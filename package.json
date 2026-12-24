@@ -3,6 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "description": "Hồn Kiếm: a 3D web action RPG about a lone ronin and the blades that devour souls.",
+  "homepage": "https://soul-stealer.alandev.io.vn",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nguyenbinhanltv/soul-stealer-rpg.git"
+  },
+  "bugs": "https://github.com/nguyenbinhanltv/soul-stealer-rpg/issues",
+  "license": "MIT",
+  "author": "nguyenbinhanltv (https://github.com/nguyenbinhanltv)",
   "type": "module",
   "packageManager": "pnpm@9.15.9",
   "engines": {

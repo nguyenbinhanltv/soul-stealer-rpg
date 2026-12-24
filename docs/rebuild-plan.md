@@ -1,6 +1,6 @@
 # Rebuild plan: characters, weapons, rigs, animation, effects
 
-Written on 23 December 2026. The first part is under way: the ronin himself and his nine flying weapons are in the game since 24 December, his other effects follow.
+Written on 23 December 2026. The first part is under way: the ronin himself and his nine flying weapons are live since 24 December, his other effects follow. *State* below tells what has happened; everything after it is the plan as it was first written.
 
 The rules of the game stay as they are. What changes is everything that is seen of the ronin and his blades, later of the enemies and the bosses, made with the workflows of [AAA Studio](https://github.com/nguyenbinhanltv/aaa-studio) and reviewed there.
 

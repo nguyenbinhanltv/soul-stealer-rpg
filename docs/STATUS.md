@@ -13,7 +13,7 @@ As of 24 December 2026. The vertical slice is complete and live at https://soul-
 | Leaderboard | Best run of every player, for all time and for the week; server, screens and delivery in [endless-plan.md](endless-plan.md) |
 | Sound | 44 synthesised effects and instruments, music for each season, for fights and for the boss, three volume levels |
 | Interface | HUD, touch controls, pause, quality levels, performance panel |
-| Delivery | A push to `main` builds and tests the image, and Argo CD rolls it out |
+| Delivery | A push to `main` builds and tests the image, and Argo CD rolls it out: [DEPLOYMENT.md](DEPLOYMENT.md) |
 
 An independent review before release reported 15 faults. All of them have been dealt with.
 
