@@ -252,6 +252,17 @@ From the raised hand to the last blow `isCalling` is true: he cannot be hurt, mo
 
 `vfx/myriad.ts` draws the swords of light, one instanced draw call for all of them. Each knows from the start when it rises, on which beat it flies and where it lands, so its place follows from the clock and nothing has to be simulated. The great sword (`actors/greatSword.ts`, model `onesword`) is a blade like the nine others and uses their material. It is drawn once, invisibly small, in the first frame of the game, so that its shader is ready when it is called.
 
+## Input
+
+`InputController` (`engine/input.ts`) merges keyboard, mouse, glass and gamepad into one `PlayerInput` per tick, so the simulation, its tape and the server never learn what was in his hand.
+
+Browsers send no events for a gamepad. `PadReader` (`engine/gamepad.ts`) asks for its state once a frame, takes the dead middle out of the stick, and tells a fresh press from one that lasts. It listens to whichever gamepad was touched last, and only to those in the standard layout.
+
+- In a fight buttons become the same edges as keys. In a menu the stick sends arrow keys to the focused element and B sends Escape, so a screen that works with a keyboard works with a gamepad.
+- A button that closes a menu counts again only once it has been let go, and a menu that has just come up does not listen for a third of a second. Nobody dashes out of a pause, or into a new run.
+- `HudState.pad` says which gamepad is in hand, if any. `KeyHint` and `ControlList` then draw its buttons instead of keys, and the buttons on the glass go away. Any key or touch turns that back.
+- The camera remembers its hardest shake (`takeJolt`), and the gamepad gets the same.
+
 ## Look
 
 - Lit materials go through `stylize()` in `src/render/stylized.ts`: rim light, stone grain, wet edges, snow cover, hit flash, dissolve.

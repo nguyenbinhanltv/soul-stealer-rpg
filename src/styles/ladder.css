@@ -65,7 +65,7 @@
   scrollbar-color: rgb(var(--paper) / 0.4) transparent;
   scrollbar-width: thin;
 }
-.ladder__list:focus-visible {
+.ladder__list:is(:focus-visible, :where([data-pad]) :focus) {
   outline-offset: -2px;
   box-shadow: none;
 }
@@ -119,7 +119,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ladder__open:focus-visible {
+.ladder__open:is(:focus-visible, :where([data-pad]) :focus) {
   outline-offset: -1px;
 }
 /* What a line opens to. */

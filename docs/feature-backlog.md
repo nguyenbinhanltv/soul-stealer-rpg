@@ -4,6 +4,16 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: A gamepad in hand
+
+- The whole game can be played with a gamepad, from the title to the leaderboard: move with the stick (as slowly as he likes) or the d-pad, dash and ride with A, cut with X, blades with RB or RT, formation B, wheel Y, the ten thousand swords LT, target LB, auto-slash with the right stick.
+- Menus walk with the stick or the d-pad, with repeats while it is held. A presses, B goes back, Menu presses the main button or pauses.
+- Every key cap on the screen changes to the button of the gamepad that was touched last, with letters for Xbox and shapes for PlayStation, and back to keys at the first key. On a phone with a gamepad the buttons on the glass go away.
+- It shakes with the heavy blows, as hard as the camera does. If its battery dies the game pauses.
+- The dead middle of the stick is a fifth of its way. Only gamepads in the standard layout count; others are left alone rather than guessed at.
+- In `src/engine/gamepad.ts` and `src/engine/input.ts`, tests in `tests/gamepad.test.ts`, pictures from `pnpm verify:web --part gamepad`. No real gamepad was at hand: it was checked with one that the page makes up.
+- Chosen with 17 of 20 points for feel, looks, cost and scope.
+
 ### 2026-12-25: Kiếm Ngân, scars on the stone
 
 - What hits the ground stays to be seen: a furrow where a third or a drawn cut went, long for the lunge and round for the whirl; a crater with cracks for a breaker, a small one for a spear; burnt veins where lightning came down; a line behind *Nhất Thiểm*; and the craters of the bosses.

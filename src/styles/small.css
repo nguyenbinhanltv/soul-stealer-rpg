@@ -234,7 +234,7 @@
     line-height: 1.35;
     text-wrap: balance;
   }
-  .ui[data-touch='true'] .controls--compact .controls__row {
+  .ui:is([data-touch='true'], [data-pad]) .controls--compact .controls__row {
     min-height: 0;
   }
 
@@ -334,7 +334,7 @@
     margin: 6px 0 8px;
   }
   /* Beside the seasons there is no room left for the controls. They are in the pause menu as well. */
-  .ui[data-touch='true'] .title .controls--compact {
+  .ui:is([data-touch='true'], [data-pad]) .title .controls--compact {
     display: none;
   }
   .paused {

@@ -162,7 +162,12 @@
 
 /* A phone on its side has room for four lines. The pause menu lists them all. */
 @media (max-height: 439px) {
-  .ui[data-touch='true'] .controls--compact .controls__row:nth-child(n + 5) {
+  .ui[data-pad] .controls--compact {
+    grid-template-columns: auto;
+  }
+  .ui[data-touch='true'] .controls--compact .controls__row:nth-child(n + 5),
+  /* The caps make these lines taller. */
+  .ui[data-pad] .controls--compact .controls__row:nth-child(n + 4) {
     display: none;
   }
 }

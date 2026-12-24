@@ -89,6 +89,7 @@ export class CameraRig {
   private readonly fit = { share: 0.35, distance: 0 };
   private readonly lens = { fov: 30, distance: 0 };
   private trauma = 0;
+  private jolt = 0;
   private snapped = false;
   /** What a hand has done to the view of a page, and 1 as long as none has touched it. */
   private readonly orbit = { yaw: 0, pitch: 0, zoom: 1, sway: 1 };
@@ -108,6 +109,14 @@ export class CameraRig {
   /** 0.2 is a tap, 0.6 a heavy impact. Adds up and saturates at 1. */
   shake(amount: number): void {
     this.trauma = Math.min(1, this.trauma + amount);
+    this.jolt = Math.max(this.jolt, amount);
+  }
+
+  /** The hardest shake since this was last asked. */
+  takeJolt(): number {
+    const { jolt } = this;
+    this.jolt = 0;
+    return jolt;
   }
 
   /** Nudges the view along a direction on the ground. */

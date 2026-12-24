@@ -14,7 +14,7 @@ As of 25 December 2026. The vertical slice is complete and live at https://soul-
 | Duels | Anybody in the book he has met, called out alone or in a group of up to fourteen, with the same three blades every time; best time and three marks for each |
 | Leaderboard | Best run of every player, for all time and for every week of the last year. The server plays each run again before it counts. Pages, details of a run, another name, a second device, and the way off it; daily copies: [leaderboard-plan.md](leaderboard-plan.md) |
 | Sound | 44 synthesised effects and instruments, music for each season, for fights and for the boss, three volume levels |
-| Interface | HUD, touch controls, pause, quality levels, performance panel |
+| Interface | HUD, touch controls, gamepads with their own key caps and vibration, pause, quality levels, performance panel |
 | Delivery | A push to `main` builds and tests the image, and Argo CD rolls it out: [DEPLOYMENT.md](DEPLOYMENT.md) |
 
 An independent review before release reported 15 faults. All of them have been dealt with.
@@ -22,7 +22,7 @@ An independent review before release reported 15 faults. All of them have been d
 ## Not verified
 
 - That a run in Firefox or on a real phone replays to the same result. WebKit, Chromium and Node agree.
-- Real phones, iOS Safari and Firefox. Only Chromium on an Apple M1 was tested, with touch emulated.
+- Real phones, iOS Safari and Firefox. Only Chromium on an Apple M1 was tested, with touch and gamepads emulated.
 - The sound by ear. Levels, tuning and clipping were measured from a recording of the running game; nobody has judged how it feels.
 - Balance with people. Bots that play sensibly fall between waves 14 and 32, half of them by wave 23, after 13 minutes. In the bell they come up to six waves further than in the other formations; whether people do is unknown.
 

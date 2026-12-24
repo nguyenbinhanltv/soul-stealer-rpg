@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import type { SoundLevel } from '../audio/Soundscape';
 import type { Span } from '../../server/protocol';
 import type { DuelRecord, Verdict } from '../engine/duels';
+import type { PadBrand } from '../engine/gamepad';
 import type { RunRecord } from '../engine/record';
 import { BLANK, type SoulRecord } from '../engine/souls';
 import type { BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, EnemyKind, Exhibit, FormationId, OathId, OmenId, VolleyState, WavePhase } from '../game/types';
@@ -54,6 +55,8 @@ export interface HudState {
   /** 0..1 while loading. */
   progress: number;
   error: string | null;
+  /** The gamepad he plays with, if he does. */
+  pad: PadBrand | null;
   hp: number;
   /** Armour of petals over full health. */
   mail: number;
@@ -148,6 +151,7 @@ export const INITIAL_HUD: HudState = {
   screen: 'loading',
   progress: 0,
   error: null,
+  pad: null,
   hp: 1,
   mail: 0,
   maxHp: 1,

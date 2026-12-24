@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Thirty-one parts play side by side, a few at a time, each on a page of its own; the
+// Thirty-two parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -1068,6 +1068,115 @@ async function playOath(game) {
   check('its sign stays with him, and the pause says what he swore', sign === 1 && words.includes('health'), words.replaceAll('\n', ' '));
   await page.keyboard.press('Escape');
   await dispose(game, 'the oath');
+}
+
+/** A whole visit with a gamepad in hand: menus, a fight, a pause, and the moment its battery dies. */
+async function playGamepad(game) {
+  const { page, until, freezeWhen, thaw, shoot } = game;
+  const NAMES = { south: 0, east: 1, west: 2, north: 3, l1: 4, r1: 5, l2: 6, r2: 7, start: 9, r3: 11, up: 12, down: 13 };
+  // Chromium has no gamepad to plug in, so the page gets one that does as it is told.
+  await page.evaluate(() => {
+    const button = () => ({ pressed: false, touched: false, value: 0 });
+    window.__RUMBLES__ = 0;
+    window.__PAD__ = {
+      id: 'Xbox Wireless Controller (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 0,
+      axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, button),
+      vibrationActuator: { playEffect: async () => void window.__RUMBLES__++ },
+    };
+    navigator.getGamepads = () => [window.__PAD__, null, null, null];
+  });
+  const hold = (name, down) => page.evaluate(([at, pressed]) => void Object.assign(window.__PAD__.buttons[at], { pressed, value: Number(pressed) }), [NAMES[name], down]);
+  const lean = (x, z) => page.evaluate((axes) => void (window.__PAD__.axes = axes), [x, z, 0, 0]);
+  /** Long enough for a page that plays beside others to notice. */
+  const press = async (name) => {
+    await hold(name, true);
+    await page.waitForTimeout(160);
+    await hold(name, false);
+    await page.waitForTimeout(160);
+  };
+  const caps = () => page.evaluate(() => [...document.querySelectorAll('.key')].filter((key) => key.checkVisibility()).map((key) => key.textContent.trim() || key.getAttribute('aria-label')));
+  const screen = () => page.evaluate(() => window.__HON_KIEM__.app.hud.get().screen);
+
+  // --- The title -----------------------------------------------------------------------------------------
+  await page.waitForTimeout(600);
+  const keys = await caps();
+  await press('down');
+  const second = await page.evaluate(() => document.activeElement?.textContent);
+  await shoot('gamepad-title');
+  const named = await caps();
+  check('a gamepad walks the title, and the caps change to its buttons', keys.includes('Space') && second === 'Leaderboard' && named.includes('RB') && named.includes('Menu') && !named.includes('Space'), `${second}; ${named.join(' ')}`);
+  await press('up');
+  await press('south');
+  await until((state) => state.phase === 'playing');
+  await page.evaluate(() => {
+    const { state, debug } = window.__HON_KIEM__.sim;
+    state.wave.timer = 1e9;
+    debug.setInvulnerable(true);
+    for (const [archetype, tier] of [['crush', 3], ['slash', 4], ['pierce', 2]]) debug.grantBlade(archetype, tier);
+  });
+
+  // --- The fight -----------------------------------------------------------------------------------------
+  const from = await page.evaluate(() => ({ x: window.__HON_KIEM__.sim.state.player.x, z: window.__HON_KIEM__.sim.state.player.z }));
+  await lean(0.45, 0);
+  await until((state, _, x) => state.player.x > x + 0.8, from.x);
+  const strolls = await page.evaluate(() => Math.hypot(window.__HON_KIEM__.sim.state.player.vx, window.__HON_KIEM__.sim.state.player.vz));
+  await lean(1, 0);
+  await until((state, _, slow) => Math.hypot(state.player.vx, state.player.vz) > slow * 1.5, strolls);
+  await lean(0, 0);
+  check('the stick leads him, slowly or fast', strolls > 0.5, `${strolls.toFixed(1)} m/s at half way`);
+  await hold('south', true);
+  await until((state) => state.player.action === 'dash');
+  await hold('south', false);
+  await until((state) => state.player.action !== 'dash');
+  const auto = await page.evaluate(() => window.__HON_KIEM__.sim.state.player.autoSlash);
+  await press('r3');
+  await until((state, _, was) => state.player.autoSlash !== was, auto);
+  const formation = await page.evaluate(() => window.__HON_KIEM__.sim.state.formation);
+  await press('east');
+  await until((state, _, was) => state.formation !== was, formation);
+  await page.evaluate(() => {
+    const { debug, state } = window.__HON_KIEM__.sim;
+    for (const side of [-1, 1]) debug.spawn('brute', state.player.x + side * 1.8, state.player.z - 1.2);
+  });
+  await hold('west', true);
+  await until((state) => state.player.action === 'slash');
+  await hold('west', false);
+  await press('r1');
+  await until((state) => state.volley.phase !== 'ready');
+  await freezeWhen((state) => state.volley.phase !== 'ready' && state.enemies.length > 0);
+  await shoot('gamepad-fight');
+  await thaw();
+  await page.waitForFunction(() => window.__RUMBLES__ > 0);
+  check('its buttons dash, cut, throw the blades and change the formation, and it shakes with the blows', true, `${await page.evaluate(() => window.__RUMBLES__)} shakes`);
+
+  // --- The pause ----------------------------------------------------------------------------------------
+  await press('start');
+  await page.locator('.paused').waitFor();
+  await page.waitForTimeout(700);
+  await shoot('gamepad-pause');
+  const dashes = await page.evaluate(() => window.__HON_KIEM__.sim.state.player.action);
+  await hold('south', true);
+  await until((_, api) => api.app.hud.get().screen === 'playing');
+  await page.waitForTimeout(250);
+  const after = await page.evaluate(() => window.__HON_KIEM__.sim.state.player.action);
+  await hold('south', false);
+  check('the button that closes the pause does not dash', after !== 'dash', `${dashes}, then ${after}`);
+  await page.keyboard.press('KeyF');
+  const back = (await caps()).includes('Space');
+  await press('r3');
+  const again = (await caps()).includes('RB');
+  check('the caps follow whatever he plays with', back && again);
+  await page.evaluate(() => void (window.__PAD__.connected = false));
+  await page.waitForTimeout(400);
+  check('the game stops when the gamepad is gone', (await screen()) === 'paused' && (await caps()).includes('Esc'));
+
+  // --- The other maker -----------------------------------------------------------------------------------
+  await page.evaluate(() => void Object.assign(window.__PAD__, { connected: true, index: 1, id: 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)' }));
+  await press('down');
+  await shoot('gamepad-shapes');
+  const shapes = await caps();
+  check('a PlayStation gamepad shows its own shapes', ['Cross', 'Square', 'Circle', 'Triangle', 'R1', 'Options'].every((name) => shapes.includes(name)), shapes.join(' '));
+  await dispose(game, 'the gamepad');
 }
 
 /** What the fight leaves on the stone, and how it wears away. */
@@ -2934,7 +3043,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);

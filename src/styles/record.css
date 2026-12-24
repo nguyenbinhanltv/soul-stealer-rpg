@@ -107,8 +107,8 @@
   text-decoration-thickness: 1px;
   text-underline-offset: 6px;
 }
-.record__entry:focus-visible,
-.record__tier:focus-visible {
+.record__entry:is(:focus-visible, :where([data-pad]) :focus),
+.record__tier:is(:focus-visible, :where([data-pad]) :focus) {
   outline-offset: -2px;
   box-shadow: none;
 }

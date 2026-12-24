@@ -196,7 +196,8 @@ export class Soundscape {
     this.samples.clear();
   }
 
-  private readonly wake = (): void => {
+  /** On any touch of the page: browsers let nothing sound before. */
+  readonly wake = (): void => {
     if (this.volume === 'off' || !this.ready || navigator.userActivation?.hasBeenActive === false) return;
     this.mixer ??= this.createMixer();
     // A phone call or another app can also stop the context, so every touch checks.

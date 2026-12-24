@@ -40,6 +40,8 @@ const VERDICT = { boss: 3, others: 1.5 };
 /** Metres above the water at which the label of a lotus ends, just over its sign. */
 const LABEL_HEIGHT = 2.55;
 const SIGN_HEIGHT = 1.5;
+/** From this shake of the camera on, a gamepad shakes as well. */
+const FELT = 0.18;
 /** Name of each trait, and what to know about it. */
 const ELITES: Record<EliteTrait, readonly [string, string]> = {
   aegis: [AEGIS.name, 'It shields the others: bring it down first'],
@@ -149,6 +151,9 @@ export class GameApp implements GameCommands {
       onDebug: () => this.toggleDebug(),
       onBiome: (index) => this.setBiome(BIOME_ORDER[index]),
       onSound: () => this.toggleSound(),
+      onDevice: (pad) => this.hud.set({ pad }),
+      onPadPress: () => this.sound.wake(),
+      onPadLost: () => this.pause(),
     });
     const options = { signal: this.abort.signal };
     canvas.addEventListener(
@@ -472,6 +477,7 @@ export class GameApp implements GameCommands {
   private frame(dt: number): void {
     if (!this.ctx) return;
     this.time += dt;
+    this.input.poll(dt);
     this.hitstopRest = Math.max(0, this.hitstopRest - dt);
 
     let steps = 0;
@@ -508,6 +514,8 @@ export class GameApp implements GameCommands {
       this.sound.onEvent(event, state);
       for (const system of this.systems) system.onEvent?.(event, state);
     }
+    const jolt = this.rig.takeJolt();
+    if (jolt >= FELT) this.input.rumble(jolt);
     this.sound.setPaused(this.paused);
     this.sound.update(state);
     this.stillness.update(dt, simDt, state);

@@ -4,7 +4,7 @@
 
 ### [Play it at soul-stealer.alandev.io.vn](https://soul-stealer.alandev.io.vn)
 
-Nothing to install and no account. It needs WebGL 2 with hardware acceleration, and plays with keyboard and mouse or by touch.
+Nothing to install and no account. It needs WebGL 2 with hardware acceleration, and plays with keyboard and mouse, with a gamepad or by touch.
 
 [![The title screen: the ronin on the stone platform, his blades fanned out behind him](docs/images/title.jpg)](https://soul-stealer.alandev.io.vn)
 
@@ -93,27 +93,31 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Huyết Thệ: the black lotus gives and takes | Sworn, for the rest of the run |
 | ![Glowing furrows and craters in the round stone floor, blue where the ronin struck and red where a foe did](docs/images/scars-fresh.jpg) | ![The same furrows and craters, cold and dark, with light catching their edges](docs/images/scars.jpg) |
 | Kiếm Ngân: the stone remembers | For a while |
+| ![The title with the controls listed as gamepad buttons](docs/images/gamepad-title.jpg) | ![The pause menu with the shapes of a PlayStation controller](docs/images/gamepad.jpg) |
+| With a gamepad in hand | Every maker's own names |
 
 ## Controls
 
-| Action | Keyboard and mouse | Touch |
-|---|---|---|
-| Move | W A S D or arrow keys | Drag on the left side |
-| Dash through attacks; at the last moment it slows every enemy, and through one that reels it cuts | Space or Shift | Dash |
-| Ride a blade; let go to leap off | Hold Space or Shift | Hold Dash |
-| Throw and recall blades | E, K or right mouse button | Volley |
-| Blade wheel, once fervor is high | R or L | Wheel |
-| Ten thousand swords, once sword intent is full | X or O | Tap their name |
-| Next formation: peacock, bell, geese | C or I | Tap the blades |
-| Change target | Q | |
-| Auto-slash on or off | F | Auto |
-| Slash by hand | J or left mouse button, held with Auto-slash off | Turn Auto off, hold Slash |
-| Send fire back | J or left mouse button as it reaches you | Slash |
-| Turn a blow aside | J or left mouse button, once, as the ring closes | Slash |
-| Change season | 1, 2, 3, 4 | Buttons at the top right |
-| Performance panel | F3 or `` ` `` | Button at the top right |
-| Sound on or off | M | Button on the title, levels in the pause menu |
-| Pause | Esc or P | Button at the top right |
+| Action | Keyboard and mouse | Gamepad | Touch |
+|---|---|---|---|
+| Move | W A S D or arrow keys | Left stick or d-pad | Drag on the left side |
+| Dash through attacks; at the last moment it slows every enemy, and through one that reels it cuts | Space or Shift | A | Dash |
+| Ride a blade; let go to leap off | Hold Space or Shift | Hold A | Hold Dash |
+| Throw and recall blades | E, K or right mouse button | RB or RT | Volley |
+| Blade wheel, once fervor is high | R or L | Y | Wheel |
+| Ten thousand swords, once sword intent is full | X or O | LT | Tap their name |
+| Next formation: peacock, bell, geese | C or I | B | Tap the blades |
+| Change target | Q | LB |  |
+| Auto-slash on or off | F | Right stick, pressed | Auto |
+| Slash by hand | J or left mouse button, held with Auto-slash off | X, held with Auto-slash off | Turn Auto off, hold Slash |
+| Send fire back | J or left mouse button as it reaches you | X as it reaches you | Slash |
+| Turn a blow aside | J or left mouse button, once, as the ring closes | X, once, as the ring closes | Slash |
+| Change season | 1, 2, 3, 4 |  | Buttons at the top right |
+| Performance panel | F3 or `` ` `` |  | Button at the top right |
+| Sound on or off | M |  | Button on the title, levels in the pause menu |
+| Pause | Esc or P | Menu | Button at the top right |
+
+The gamepad's buttons are named after an Xbox controller. On a PlayStation controller the same places count, and the game shows its shapes. In the menus the stick or the d-pad walks, A presses, B goes back and Menu presses the main button.
 
 ## Run it yourself
 
