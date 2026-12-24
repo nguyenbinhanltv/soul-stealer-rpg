@@ -112,7 +112,7 @@ export function createRushes(kit: Kit): SceneSystem {
     }
   };
 
-  const crash = (e: Event<'crash'>) => {
+  const crash = (e: Pick<Event<'crash'>, 'x' | 'z' | 'dirX' | 'dirZ'>) => {
     const { now } = clock;
     const y = 0.85;
     const star = glints.add('star', now, 0.24, e.x, y, e.z, 1.5);
@@ -155,7 +155,7 @@ export function createRushes(kit: Kit): SceneSystem {
     name: 'vfx.rushes',
     onEvent(event) {
       if (event.type === 'enemyWindup' && event.attack === 'rush') shake(event);
-      else if (event.type === 'crash') crash(event);
+      else if (event.type === 'crash' || (event.type === 'collide' && event.otherId === 0)) crash(event);
     },
     update(frame: FrameInfo, sim) {
       // Everything here goes at the pace of the enemies.

@@ -88,6 +88,8 @@ const FABRICS: Record<CrowdKind, Fabric> = {
 };
 
 const TURN = 14;
+/** How far a body leans the way it flies, in radians at full speed, and how fast it gives in and comes up again. */
+const LEAN = { most: 0.55, at: 6, gives: 26, rises: 9 };
 /** Seconds in which a hop, and the gulp after a leap or a catch, take over from what came before. */
 const HOPS = 0.05;
 const GULPS = 0.07;
@@ -177,6 +179,8 @@ export class EnemyView {
   private facing = 0;
   private alarm = 0;
   private ward = 0;
+  private leanX = 0;
+  private leanZ = 0;
   private readonly flinch = new Flinch();
   private readonly wounds = new Wounds();
   /** What is left of it after a cut. */
@@ -207,6 +211,7 @@ export class EnemyView {
     this.gait = (enemy.id * 0.382) % 1;
     this.facing = enemy.facing;
     this.alarm = this.ward = 0;
+    this.leanX = this.leanZ = 0;
     this.flinch.reset();
     this.wounds.reset((enemy.id * 0.618) % 1);
     this.gullet?.reset();
@@ -253,6 +258,7 @@ export class EnemyView {
     model.position.set(x, y, z);
     model.rotation.y = this.facing;
     this.tumble(enemy, alpha);
+    this.lean(enemy, dt);
 
     const progress = enemy.animDuration > 0 ? Math.min(1, drawnAge(enemy.animTime, alpha) / enemy.animDuration) : 0;
     if (!halves) {
@@ -293,6 +299,20 @@ export class EnemyView {
     position.x += Math.sin(this.facing) * ahead;
     position.z += Math.cos(this.facing) * ahead;
     position.y += middle * (1 - Math.cos(rotation.x));
+  }
+
+  /** Sent flying, it hangs back in the air, head first. */
+  private lean({ pushX, pushZ, surge }: EnemyState, dt: number): void {
+    const flies = surge !== null && !this.halves;
+    const amount = flies ? LEAN.most / Math.max(LEAN.at, Math.hypot(pushX, pushZ)) : 0;
+    const share = 1 - Math.exp(-(flies ? LEAN.gives : LEAN.rises) * dt);
+    this.leanX += (pushX * amount - this.leanX) * share;
+    this.leanZ += (pushZ * amount - this.leanZ) * share;
+    const sin = Math.sin(this.facing);
+    const cos = Math.cos(this.facing);
+    const { rotation } = this.model;
+    rotation.x += this.leanX * sin + this.leanZ * cos;
+    rotation.z = this.leanZ * sin - this.leanX * cos;
   }
 
   private animate(enemy: EnemyState, progress: number): void {

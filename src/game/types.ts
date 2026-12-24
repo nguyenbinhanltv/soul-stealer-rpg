@@ -250,6 +250,12 @@ export interface TongueState {
   pz: number;
 }
 
+/** What one hard blow has set off: how many more it can strike, and whom it has struck. */
+export interface SurgeState {
+  left: number;
+  struck: number[];
+}
+
 export interface EnemyState {
   id: number;
   kind: EnemyKind;
@@ -284,6 +290,10 @@ export interface EnemyState {
   severed: boolean;
   /** Seconds since a rising cut threw it into the air, or 0. */
   thrown: number;
+  /** Knockback velocity, and the wave it belongs to while it flies across the water from a hard blow. */
+  pushX: number;
+  pushZ: number;
+  surge: Readonly<SurgeState> | null;
   /** 1 on the tick it was hit, fading to 0. */
   flash: number;
   /** How often blades of the family that undoes it have struck it, up to UNDOING.most: cracks in stone, holes in paper. */
@@ -739,7 +749,7 @@ export interface SimState {
   stats: RunStats;
 }
 
-export type DamageSource = 'katana' | 'turned' | 'parry' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'myriad';
+export type DamageSource = 'katana' | 'hurl' | 'turned' | 'parry' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'myriad';
 
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
@@ -748,6 +758,11 @@ export type GameEvent =
   /** A rising cut has thrown somebody into the air; and there they come down again. */
   | { type: 'tossed'; enemyId: number; x: number; z: number }
   | { type: 'landed'; enemyId: number; x: number; z: number; radius: number; alive: boolean }
+  /**
+   * Somebody who flies has struck somebody else, or a stone lantern (0), along this unit vector.
+   * `count` says how many this wave has struck by now.
+   */
+  | { type: 'collide'; enemyId: number; otherId: number; x: number; z: number; dirX: number; dirZ: number; count: number }
   /** Left in peace, he begins to take his sword home. */
   | { type: 'sheathe'; x: number; z: number; facing: number; duration: number }
   /** The sword is home in its scabbard, and the next cut will be drawn from there. */

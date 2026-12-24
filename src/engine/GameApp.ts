@@ -2,7 +2,7 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, IAIDO, INTENT, isBoss, ISSEN, MADA, MYRIAD, OFFER, OMENS, PARRY, RELICS, RIDE, RUSH, SHADE, STILL, TAM_THUC, TEMPER, TICK, TOAD, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, IAIDO, INTENT, isBoss, ISSEN, MADA, MYRIAD, OFFER, OMENS, PARRY, RELICS, RIDE, RUSH, SHADE, STILL, TAM_THUC, TEMPER, TICK, TOAD, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
 import { bondOf, isBonded, wakenedBy } from '../game/bonds';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
@@ -603,6 +603,11 @@ export class GameApp implements GameCommands {
         break;
       case 'crash':
         rig.shake(0.24);
+        break;
+      case 'collide':
+        rig.shake(event.otherId ? 0.08 + 0.06 * event.count : 0.2);
+        if (event.otherId) this.explain('counter', TRUNG_LANG.name, TRUNG_LANG.rule);
+        if (event.count > 1) this.freeze(0.04);
         break;
       case 'enemyWindup':
         if (event.attack === 'claw' && ++this.claws === 5) this.explain('turned', PARRY.name, 'Slash as the ring closes, and the blow turns aside');

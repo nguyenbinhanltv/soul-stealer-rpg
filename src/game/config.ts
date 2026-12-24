@@ -150,6 +150,36 @@ export const FORMS: Record<CutForm, FormSpec> = {
   rise: { range: 2.8, halfAngle: 1.05, halfWidth: 0, damage: 1.5, push: 1.6, stagger: 0, stride: 0 },
 };
 
+/** Trùng Lãng: whoever is struck hard enough flies across the water and takes others along. */
+export const TRUNG_LANG = { name: 'Trùng Lãng', meaning: 'Wave upon wave', rule: 'Whoever you send flying knocks over the next' } as const;
+
+export const HURL = {
+  /** Knockback speed from which somebody flies, and at which it stands again; the water slows it at this rate. */
+  from: 4.9,
+  until: 1.5,
+  drag: 3,
+  /** Collisions in one wave, all in all. */
+  most: 3,
+  /** Metres between two bodies that count as touching, and how squarely one has to meet the other (1: head on). */
+  slack: 0.3,
+  square: 0.2,
+  /** What it does to the first one struck, times the power of the blades, how much more to each after that, and which share of it to the one that flies. */
+  damage: 28,
+  swells: 0.4,
+  own: 0.5,
+  poise: 8,
+  stagger: 0.6,
+  /** Seconds before it can be knocked over again in the middle of whatever it does. */
+  rest: 2,
+  /** Shares of its speed that it hands on and that it keeps. */
+  passes: 0.95,
+  keeps: 0.5,
+  /** Against a lantern: how much worse that is, how long it reels, and how fast it comes back. */
+  stone: 1.5,
+  reels: 1.1,
+  rebound: 1.6,
+} as const;
+
 /** Whoever the rising dragon throws: how high, how long they are in the air, how long they reel in all, and how long before it can happen to them again. */
 export const TOSS = { height: 1.35, lasts: 0.62, reels: 0.95, rest: 3 } as const;
 

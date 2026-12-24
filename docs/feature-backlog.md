@@ -4,6 +4,17 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Trùng Lãng, wave upon wave
+
+- Whoever is pushed at 4.9 m/s or more flies across the water and strikes whoever stands in the way. That one flies on, and the third blow is 1.8 times as strong as the first. One blow knocks over three at most, and nobody twice.
+- The dead fly as well. A rock, a gate or a boss takes the hit and stays where it is. A stone lantern ends the flight: one and a half times the damage, and 1.1 s of reeling.
+- A breaker nails down whoever is right under it, so that the recall finds that one again, and sends everyone around flying.
+- Any blow that pushes hard enough will do: the third cut (all but the rising form), a crescent, a breaker, the cleave of a recall, the bell, a turned blow, an elite that bursts. Where he stands decides who is hit, which gives the lunge and the whirl of *Tam Thức* a second use.
+- New to see: a furrow and spray behind the body, which leans the way it flies; a star, a ring and a crown of water where two meet, higher for each one in the row. No new sounds: the boom of a breaker, deeper each time.
+- Rules in `src/game/hurl.ts`, numbers in `HURL`, light in `src/render/vfx/hurls.ts`, tests in `tests/hurl.test.ts`, pictures from `pnpm verify:web --part hurl`.
+- Over 400 runs each, the sensible bot reaches wave 22.4 on average (22.3 before), the expert 27.4 (27.3). A bot, which does not aim for it, sees about eight collisions a minute.
+- Chosen with 17 of 20 points for feel, looks, cost and scope.
+
 ### 2026-12-25: Tam Thức, three forms
 
 - His step decides what becomes of the third cut, seen from whom he cuts. Standing still he cuts straight down, as before.

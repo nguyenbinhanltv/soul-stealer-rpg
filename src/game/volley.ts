@@ -42,6 +42,8 @@ const DRAWN = { raise: 0.75, back: 0.5 };
 /** Ringing throws the blades of the bell outwards at this speed. */
 const SWELL = 13;
 const PUSH = { slash: 3.5, pierce: 3, crush: 6 } as const;
+/** Whoever stands right under a breaker is nailed to the spot, and still there when it comes home. */
+const NAILED = { within: 0.6, push: 3.5 } as const;
 /** Metres between the lines or landing spots of blades of the same kind. */
 const SPACING = { slash: 0, pierce: 0.5, crush: 0.9 } as const;
 /** How much a landing crush blade shakes a boss: a base, more per tier, and less on the way home. */
@@ -502,7 +504,7 @@ function impact(w: World, blade: Blade): void {
       damage: damageOf(w, blade) * gathered(w, enemy),
       dirX: dirX || blade.headX,
       dirZ: dirZ || blade.headZ,
-      push: PUSH.crush,
+      push: length(dirX, dirZ) < NAILED.within ? NAILED.push : PUSH.crush,
       stagger: BLADES.crush.stagger,
       poise: poiseOf(blade),
       crit: false,

@@ -15,6 +15,7 @@ import { createFlourishes } from './flourishes';
 import { createFormation } from './formation';
 import { createGateEffects } from './gate';
 import { createGhosts } from './ghosts';
+import { createHurls } from './hurls';
 import { createImpacts } from './impacts';
 import { createClosing, createKit, createOpening } from './kit';
 import { createIssen } from './issen';
@@ -67,6 +68,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createCraneEffects(kit),
     createTraits(kit),
     createRushes(kit),
+    createHurls(kit),
     createToads(kit),
     createGhosts(kit),
     createGateEffects(kit),

@@ -26,6 +26,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **Blessings.** Three lotuses open between waves, and he may take the gift of one. There are eight, with three levels each.
 - **Twin lotuses.** Every blessing has a twin. Bring both to the second level and they wake *Song Liên*, a bond that does what neither does alone: a dash calls lightning down, the flying blades set out with the crescent, still water stirs his fervor, or healing beyond full health becomes a mail of petals.
 - **Three forms.** *Tam Thức*: his step decides what becomes of the third cut. On the way in he runs everyone in a line through, on the way out he sweeps the whole circle and leaps back, and to the side the blade comes up from the water and throws light foes head over heels into the air. Standing still he cuts straight down.
+- **Wave upon wave.** *Trùng Lãng*: whoever a hard blow sends flying takes along whoever stands in the way, three in a row at most, each struck harder than the last. The dead do so too. A stone lantern stops them for good, and they reel.
 - **The drawn cut.** Left in peace and standing still, he flicks the blood off his blade and takes it home. It stays in the scabbard while he runs, dashes and commands his swords, and the first cut from there is *Cư Hợp*: it reaches further than any other, and whoever survives it reels.
 - **Fire that turns round.** *Đẩu Chuyển Tinh Di*: slash as a bolt reaches him, and it flies back to whoever spat it, while the seven stars of the Dipper wheel round his feet. A lantern wisp goes out in its own fire. With his sword at home he answers by himself.
 - **A sword in the way.** *Phản Kiếm*: a ring closes where a claw, a blade or a pair of jaws is about to meet him. Slash as it shuts, and the blow glances off. Whoever dealt it reels, and even a boss loses his balance. It takes one stroke at the right moment, not many.
@@ -84,6 +85,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Song Liên: two gifts wake a bond | Phong Lôi, the dash that calls lightning |
 | ![The ronin in the middle of a leap, a circle of light all round him and foes on every side](docs/images/form-whirl.jpg) | ![An umbrella and a husk turning over in the air above the ronin, whose blade has come up from the water](docs/images/form-rise.jpg) |
 | Tam Thức, the third cut on the way out | And to the side |
+| ![A whirl has sent foes flying on every side, and each has run into the next one behind it](docs/images/hurl-whirl.jpg) | ![One husk after the other is knocked over in a line that leads away from the ronin](docs/images/hurl-line.jpg) |
+| Trùng Lãng, wave upon wave | One takes the next along |
 
 ## Controls
 

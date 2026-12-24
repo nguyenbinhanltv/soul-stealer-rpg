@@ -451,6 +451,9 @@ export function createWater(ctx: RenderContext): SceneSystem {
         case 'groundImpact':
           splash(event.x, event.z, 1.2, 5, 1.6, 3);
           break;
+        case 'collide':
+          splash(event.x, event.z, 0.8, 3 + event.count, 1.3, 4);
+          break;
         case 'crash':
         case 'slip':
           splash(event.x, event.z, 0.5, 2.4, 1.4, 4);

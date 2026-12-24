@@ -82,11 +82,16 @@ export function cueFor(event: GameEvent): Cue | null {
       if (event.drawn) return { sound: 'heavySlash', rate: 1.45, gain: 1.15, x: event.x };
       if (event.combo === 2) return { ...THIRD_CUES[event.form], x: event.x };
       return { sound: 'slash', rate: event.combo ? 1.12 : 1, x: event.x };
+    // Each one that a wave takes along sounds deeper.
+    case 'collide':
+      return event.otherId ? { sound: 'boom', rate: 2.1 - 0.25 * event.count, gain: 0.45 + 0.1 * event.count, x: event.x } : { sound: 'boom', rate: 1.45, gain: 0.8, x: event.x };
     case 'landed':
       return { sound: 'dash', rate: 0.55, gain: 0.7, x: event.x };
     case 'hit':
       // A shield rings instead of giving way.
       if (event.warded) return { sound: 'catch', rate: 0.6, gain: 0.8, x: event.x };
+      // Two bodies that meet have a sound of their own.
+      if (event.source === 'hurl') return null;
       if (event.source === 'parry') return { sound: 'boom', rate: 2, gain: 0.5, x: event.x };
       if (event.source === 'issen') return { sound: 'crescent', rate: 0.8, gain: 1.1, x: event.x };
       if (event.crit) return { sound: 'crit', x: event.x };

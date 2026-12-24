@@ -151,7 +151,8 @@ describe('a volley', () => {
       field.arm(...ARCHETYPES.slice(0, count).map((archetype) => [archetype, 2] as const));
       field.sheathe();
       field.dummy('brute', 0, 7);
-      const close = field.dummy('husk', 0, -2);
+      // Too heavy to be sent flying by the blades on their way home.
+      const close = field.dummy('brute', 0, -2);
       field.tap({ volley: true });
       const events = field.until(() => field.state.volley.phase === 'cooldown');
       return { cleaves: only(events, 'recallCleave').length, hit: only(events, 'hit').some((hit) => hit.source === 'cleave' && hit.enemyId === close.id) };

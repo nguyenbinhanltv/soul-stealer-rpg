@@ -100,11 +100,12 @@ export function createImpacts(kit: Kit): SceneSystem {
         sparks.burst(NEEDLES, 6, e.x, e.y, e.z, e.dirX, 0.1, e.dirZ, COLORS.soul);
         spill(e, 1);
         break;
+      case 'hurl':
       case 'issen':
       case 'parry':
       case 'heaven':
       case 'myriad':
-        // The cut, the lightning and the swords are seen to elsewhere.
+        // The collision, the cut, the lightning and the swords are seen to elsewhere.
         spill(e, 0.7);
         break;
       case 'peaks':

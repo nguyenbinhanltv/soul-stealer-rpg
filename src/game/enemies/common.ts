@@ -1,6 +1,6 @@
 /** What every enemy shares: rising, turning, walking, winding up, being interrupted and dying. */
 import { bendRoundLanterns, freeSpot } from '../arena';
-import { ELITE, ENEMIES, foeDamage, foeHealth, GATE, TICK, TOAD } from '../config';
+import { ELITE, ENEMIES, foeDamage, foeHealth, GATE, isBoss, TICK, TOAD } from '../config';
 import { Math } from '../exact';
 import { dropWarning, isDue } from '../hazards';
 import { EPSILON, length, share, TAU, turnTowards } from '../math';
@@ -62,6 +62,9 @@ export function isHittable(enemy: Enemy): boolean {
   return enemy.y < OUT_OF_REACH && enemy.y > UNDER_WATER && !(enemy.attack === 'roar' && enemy.anim === 'attack') && !isAway(enemy);
 }
 
+/** Nobody shoulders these aside, or knocks them over. */
+export const isHeavy = (enemy: Enemy) => enemy.kind === 'brute' || enemy.kind === 'gate' || isBoss(enemy);
+
 /** The rival while it dashes, or while only its shadows are about. */
 /** Gone altogether, while its shadows strike. */
 export const isVanished = ({ kind, anim, attack }: Enemy) => kind === 'rival' && anim === 'attack' && attack === 'art';
@@ -118,6 +121,7 @@ export function spawnEnemy(w: World, kind: EnemyKind, x: number, z: number, trai
     vz: 0,
     pushX: 0,
     pushZ: 0,
+    surge: null,
     speed: spec.speed * (elite ? ELITE.speed : 1) * haste(w),
     damage: spec.damage * foeDamage(wave.number) * (elite ? ELITE.damage : 1),
     souls: spec.souls * (elite ? ELITE.souls : 1),

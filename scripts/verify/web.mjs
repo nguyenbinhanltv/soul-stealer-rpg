@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Twenty-eight parts play side by side, a few at a time, each on a page of its own; the
+// Twenty-nine parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, turning, parry, halves, bonds, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -918,6 +918,82 @@ async function playForms(game) {
   form = (await heard('slash'))[0]?.form;
   check('standing still he cuts straight down as ever, and the forms are explained once', form === 'fall' && (await told), form);
   await dispose(game, 'the three forms');
+}
+
+/** Trùng Lãng: whoever a hard blow sends flying takes others along, and a stone lantern stops them. */
+async function playHurl(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const drain = sim.drainEvents;
+    sim.state.wave.timer = 1e9;
+    // Nothing but the katana.
+    sim.state.blades.length = 0;
+    sim.state.player.autoSlash = false;
+    window.__HURL__ = [];
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__HURL__.push(...events.filter(({ type }) => type === 'collide'));
+      return events;
+    };
+  });
+  const told = until(() => document.querySelector('.notes')?.textContent.includes('Trùng Lãng'), undefined, 60_000).then(() => true, () => false);
+
+  /** Stands them where they are wanted, him at (x, z) looking up the screen, and strikes the third cut once. */
+  const strike = async (x, z, key, foes) => {
+    const ids = await page.evaluate(([x, z, list]) => {
+      const { state, debug } = window.__HON_KIEM__.sim;
+      state.enemies.length = 0;
+      window.__HURL__.length = 0;
+      Object.assign(state.player, { x, z, px: x, pz: z, vx: 0, vz: 0, facing: Math.PI, home: false, action: 'idle', actionTime: 0, actionDuration: 0, combo: 1, nextCombo: 2, comboLeft: 30, calm: 0 });
+      return list.map(([kind, ex, ez, hp]) => {
+        const id = debug.spawn(kind, ex, ez);
+        Object.assign(state.enemies.find((e) => e.id === id), { anim: 'idle', animTime: 0, animDuration: 0, cooldown: 1e6, speed: 0, hp, maxHp: Math.max(hp, 60) });
+        return id;
+      });
+    }, [x, z, foes]);
+    await page.waitForTimeout(250);
+    if (key) await page.keyboard.down(key);
+    await page.keyboard.press('KeyJ', { delay: 60 });
+    return ids;
+  };
+  const over = async (key) => {
+    await thaw();
+    if (key) await page.keyboard.up(key);
+    await until((state) => state.player.action !== 'slash' && state.enemies.every(({ surge }) => surge === null));
+    return page.evaluate(() => window.__HURL__);
+  };
+  const collisions = (count) => freezeWhen((_, __, wanted) => window.__HURL__.length >= wanted, count, 10_000);
+
+  // --- One after the other ------------------------------------------------------------------------
+  let ids = await strike(0, 3, null, [['husk', 0, 1.4, 1e5], ['husk', 0.05, -0.4, 1e5], ['husk', -0.05, -1.75, 1e5], ['kasa', 0, -3, 1e5]]);
+  await collisions(2);
+  await shoot('hurl-line');
+  let met = await over(null);
+  const line = met.map(({ enemyId, otherId, count }) => `${ids.indexOf(enemyId)}>${ids.indexOf(otherId)} (${count})`).join(', ');
+  check('whoever the third cut sends flying knocks over the next, and that one the one after', met.length >= 2 && met.every(({ count }, i) => count === i + 1) && ids.indexOf(met[1].enemyId) === 1, line);
+
+  // --- All round ----------------------------------------------------------------------------------
+  ids = await strike(0, 0, 'KeyS', [['husk', 0.3, -1.7, 1], ['husk', 0.4, -3.5, 1e5], ['husk', -2.2, -0.4, 1e5], ['kasa', -3.9, -0.7, 1e5], ['husk', 2.2, 0.6, 1], ['husk', 3.9, 1, 1e5], ['husk', -1.3, 2.4, 1e5]]);
+  await collisions(3);
+  await shoot('hurl-whirl');
+  const states = await page.evaluate((all) => all.map((id) => window.__HON_KIEM__.sim.state.enemies.find((e) => e.id === id)?.anim), ids);
+  met = await over('KeyS');
+  const fallen = met.filter(({ enemyId }) => [ids[0], ids[4]].includes(enemyId)).length;
+  check('a whirl does so on every side, and even the dead take others along', new Set(met.map(({ otherId }) => otherId)).size >= 3 && fallen === 2 && [1, 3, 5].filter((i) => states[i] === 'stagger').length >= 2, `${met.length} struck, ${fallen} of them by the fallen, ${states.join(' ')}`);
+
+  // --- Against stone ------------------------------------------------------------------------------
+  // The lantern up the screen, to the right.
+  const [x, z] = [Math.sin(Math.PI * 0.875) * 8.2, Math.cos(Math.PI * 0.875) * 8.2];
+  ids = await strike(x, z + 3.5, null, [['husk', x, z + 1.7, 1e5]]);
+  await freezeWhen(() => window.__HURL__.some(({ otherId }) => otherId === 0), undefined, 10_000);
+  await shoot('hurl-stone');
+  const reels = await page.evaluate(() => window.__HON_KIEM__.sim.state.enemies[0].animDuration);
+  met = await over(null);
+  check('a stone lantern stops them, and they reel', met.length === 1 && met[0].otherId === 0 && reels > 1, `reels for ${reels} s`);
+  check('the wave is explained once', await told);
+  await dispose(game, 'the flying foes');
 }
 
 /** Fire that meets his cut goes back to whoever spat it. */
@@ -2724,7 +2800,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);

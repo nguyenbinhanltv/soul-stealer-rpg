@@ -50,7 +50,8 @@ describe('moving', () => {
 describe('katana', () => {
   it('starts by itself when an enemy comes close and chains three slashes', () => {
     const field = new Field();
-    field.dummy('husk', 0, 2);
+    // Too heavy for the third to send it flying.
+    field.dummy('brute', 0, 2);
     const slashes = only(field.run(2), 'slash');
     expect(slashes.map((slash) => slash.combo).slice(0, 4)).toEqual([0, 1, 2, 0]);
     expect(slashes.every((slash) => !slash.burst)).toBe(true);
@@ -105,7 +106,7 @@ describe('katana', () => {
 
   it('deals the damage its multiplier promises, twice that on a critical hit', () => {
     const field = new Field({ seed: 5 });
-    field.dummy('husk', 0, 2);
+    field.dummy('brute', 0, 2);
     const hits = only(field.run(30), 'hit');
     const normal = new Set(hits.filter((hit) => !hit.crit).map((hit) => hit.damage));
     const critical = new Set(hits.filter((hit) => hit.crit).map((hit) => hit.damage));

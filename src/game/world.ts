@@ -29,6 +29,7 @@ import type {
   RivalState,
   ShockwaveState,
   SimState,
+  SurgeState,
   StillState,
   IntentState,
   MyriadState,
@@ -117,8 +118,7 @@ export interface Enemy extends EnemyState {
   tongue: Tongue | null;
   vx: number;
   vz: number;
-  pushX: number;
-  pushZ: number;
+  surge: SurgeState | null;
   speed: number;
   damage: number;
   souls: number;
@@ -141,7 +141,7 @@ export interface Enemy extends EnemyState {
   circleLeft: number;
   /** Random offset that keeps hovering enemies from bobbing in step. */
   sway: number;
-  /** Seconds until a rising cut may throw it into the air again. */
+  /** Seconds until it may be thrown into the air, or knocked over in the middle of whatever it does, once more. */
   groundedLeft: number;
   /** Seconds until a shade may slip away again. */
   slipRest: number;

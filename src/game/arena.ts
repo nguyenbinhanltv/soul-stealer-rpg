@@ -22,8 +22,12 @@ function slide(body: Body, intoX: number, intoZ: number): void {
   body.vz -= speed * intoZ;
 }
 
-/** Pushes a body out of the lanterns and back inside the rim. */
-export function constrain(body: Body, radius: number): void {
+/** The way to the lantern a body has just been pushed out of. */
+const against = { x: 0, z: 0 };
+
+/** Pushes a body out of the lanterns and back inside the rim. Returns the direction in which a lantern stopped it, or null. */
+export function constrain(body: Body, radius: number): Readonly<{ x: number; z: number }> | null {
+  let stopped = false;
   for (const lantern of LANTERNS) {
     const dx = body.x - lantern.x;
     const dz = body.z - lantern.z;
@@ -35,6 +39,9 @@ export function constrain(body: Body, radius: number): void {
     body.x = lantern.x + nx * min;
     body.z = lantern.z + nz * min;
     slide(body, -nx, -nz);
+    against.x = -nx;
+    against.z = -nz;
+    stopped = true;
   }
   const limit = ARENA.radius - radius;
   const distance = length(body.x, body.z);
@@ -45,6 +52,7 @@ export function constrain(body: Body, radius: number): void {
     body.z = nz * limit;
     slide(body, nx, nz);
   }
+  return stopped ? against : null;
 }
 
 /** The nearest place to a point where a body of this size can stand. */

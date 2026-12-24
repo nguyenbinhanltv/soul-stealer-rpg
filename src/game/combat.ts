@@ -5,6 +5,7 @@ import { shakePoise } from './enemies/boss';
 import { CLIPS, defeat, interrupt, isAloft, isHittable } from './enemies/common';
 import { isBarred } from './enemies/gate';
 import { Math } from './exact';
+import { hurl } from './hurl';
 import { length } from './math';
 import { powerOf } from './progression';
 import type { BladeArchetype, DamageSource, EnemyKind } from './types';
@@ -76,6 +77,7 @@ export function strikeEnemy(w: World, enemy: Enemy, blow: Blow): boolean {
   enemy.pushX += (dirX * blow.push) / WEIGHT[enemy.kind];
   enemy.pushZ += (dirZ * blow.push) / WEIGHT[enemy.kind];
   if (strong) undo(w, enemy, family, dirX, dirZ);
+  hurl(enemy);
   if (enemy.hp <= 0) defeat(w, enemy);
   else unbalance(w, enemy, blow, damage);
   return true;

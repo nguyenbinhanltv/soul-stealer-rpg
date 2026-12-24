@@ -200,6 +200,14 @@ The rising cut calls `toss`. Whoever is light, stands on the water and belongs t
 
 The clips `thrust`, `whirl` and `rise` begin where `slash_2` ends, so each is solved together with the two cuts before it (`GROUPS` in `clips.mjs`). The channel `whirl` turns the whole figure, feet and sword included, and `aim` keeps the point of the blade on its line against the wish of the wrist. A lunge and a leap take the legs along until the feet are down again (`STRIDES` in `actors/player.ts`); after that they may run.
 
+## Foes knocked into foes
+
+`strikeEnemy` hands every push to `hurl` (`hurl.ts`). From `HURL.from` metres per second on, the foe gets `EnemyState.surge`, an object that holds how many more this blow can knock over and who has been struck already. Whoever is hit shares the same object, so a chain has one budget, never strikes anybody twice, and always ends. While `surge` is set, the water slows a body less than usual, dead or alive.
+
+`rollOn` looks for collisions once per tick, before `separate` pushes bodies apart. `constrain` (`arena.ts`) reports the lantern that has stopped a body, and `smash` deals with that. `knockOver` makes light foes reel even if the blow has made them flinch a moment before, but shares its rest with the rising cut (`Enemy.groundedLeft`), so that nobody is kept down.
+
+Both send the event `collide`, with `otherId` 0 for a lantern. Light and spray are in `vfx/hurls.ts`; `EnemyView.lean` tips the body the way it flies.
+
 ## The drawn cut
 
 `iaido.ts` decides when his sword goes home: `tendSword` counts the seconds he stands still with nobody within `IAIDO.clear`, and then starts the action `sheathe`, which any key and any enemy may interrupt. `PlayerState.home` holds from the click of the guard until `setAction` begins something that needs the sword in his hand. `cutOf` and `landsAt` say what the next slash is like, so `trySlash` and `landSlash` know no special case beyond `Player.drawn`.
