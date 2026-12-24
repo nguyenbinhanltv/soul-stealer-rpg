@@ -18,7 +18,7 @@ const TORSO = 1;
 
 export const SLASHES = ['slash_1', 'slash_2', 'slash_3'] as const;
 export type Gait = 'run' | 'prowl';
-export type Clip = (typeof SLASHES)[number] | Gait | 'title' | 'idle' | 'dash' | 'cast' | 'recall' | 'hurt' | 'death' | 'iai_windup' | 'iai' | 'issen' | 'myriad' | 'awaken';
+export type Clip = (typeof SLASHES)[number] | Gait | 'title' | 'idle' | 'dash' | 'ride' | 'cast' | 'recall' | 'hurt' | 'death' | 'iai_windup' | 'iai' | 'issen' | 'myriad' | 'awaken';
 
 /** What the skeleton is to show. */
 export interface Act {
@@ -49,6 +49,7 @@ const FADE: Record<Clip, number> = {
   slash_2: 0.07,
   slash_3: 0.08,
   dash: 0.06,
+  ride: 0.14,
   cast: 0.08,
   recall: 0.08,
   hurt: 0.05,
@@ -59,7 +60,7 @@ const FADE: Record<Clip, number> = {
   myriad: 0.12,
   awaken: 0.12,
 };
-const LOOPS: ReadonlySet<Clip> = new Set<Clip>(['title', 'idle', 'run', 'prowl']);
+const LOOPS: ReadonlySet<Clip> = new Set<Clip>(['title', 'idle', 'run', 'prowl', 'ride']);
 /** Clips that last exactly as long as the action they show. */
 const TIMED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, 'dash', 'cast', 'recall', 'hurt', 'iai', 'issen', 'myriad']);
 /** Clips the torso can play while the legs keep running. */
@@ -214,8 +215,8 @@ export class RoninMotion {
     this.usedZ += (vz - this.usedZ) * share;
     const x = vx - this.usedX;
     const z = vz - this.usedZ;
-    // Speed can change within a tick, a body cannot. A dash and a fall bring their own weight.
-    const wanted = this.torso === 'dash' || this.torso === 'iai' || this.torso === 'issen' || this.torso === 'myriad' || this.torso === 'death' ? 0 : Math.min(LEAN, MAX_LEAN / Math.max(1e-3, Math.hypot(x, z)));
+    // Speed can change within a tick, a body cannot. A dash and a fall bring their own weight, and a blade leans with him.
+    const wanted = this.torso === 'dash' || this.torso === 'ride' || this.torso === 'iai' || this.torso === 'issen' || this.torso === 'myriad' || this.torso === 'death' ? 0 : Math.min(LEAN, MAX_LEAN / Math.max(1e-3, Math.hypot(x, z)));
     const ease = 1 - Math.exp(-15 * dt);
     this.leanX += (x * wanted - this.leanX) * ease;
     this.leanZ += (z * wanted - this.leanZ) * ease;
@@ -228,7 +229,7 @@ export class RoninMotion {
   }
 
   private look(dt: number, wanted: number): void {
-    const free = this.torso === 'idle' || this.torso === 'run' || this.torso === 'cast' || this.torso === 'recall';
+    const free = this.torso === 'idle' || this.torso === 'run' || this.torso === 'ride' || this.torso === 'cast' || this.torso === 'recall';
     this.gaze = dampAngle(this.gaze, free ? MathUtils.clamp(wanted, -0.8, 0.8) : 0, 9, dt);
     turnBone(this.neck, this.turn.setFromAxisAngle(UP, this.gaze * 0.4), this.body.model);
     turnBone(this.head, this.turn.setFromAxisAngle(UP, this.gaze * 0.6), this.body.model);

@@ -12,6 +12,7 @@ import { isFlashing, landIssen, pass, tryIssen } from './issen';
 import { heedCall, isCalling } from './myriad';
 import { approach, clamp, countDown, EPSILON, length, lerp, share, smoothstep, turnBetween, turnTowards } from './math';
 import { refreshMultipliers } from './progression';
+import { isRiding, ride, stepOn } from './ride';
 import { isStill } from './still';
 import { callLightning } from './thunder';
 import type { PlayerInput } from './types';
@@ -23,7 +24,7 @@ const BUFFER = 0.2;
 /** The combo goes on if the next slash starts within this pause. */
 const COMBO_PAUSE = 0.55;
 /** Share of the running speed left during each action. */
-const PACE = { idle: 1, run: 1, dash: 1, issen: 0.6, myriad: 0, slash: 0.5, cast: 0.5, recall: 1, hurt: 0.5, dead: 0 } as const;
+const PACE = { idle: 1, run: 1, dash: 1, ride: 1, issen: 0.6, myriad: 0, slash: 0.5, cast: 0.5, recall: 1, hurt: 0.5, dead: 0 } as const;
 const TURN = { run: share(17), slash: share(32), maxRun: 0.3, maxSlash: 0.6 };
 /** Knockback speed of the three slashes for something as light as a husk. */
 const SLASH_PUSH = [2.4, 2.4, 5] as const;
@@ -105,14 +106,17 @@ function progress(w: World, input: PlayerInput): void {
   const { player } = w.state;
   if (player.action === 'slash' && !player.slashLanded && player.actionTime >= player.actionDuration * SLASH.hitAt - EPSILON) landSlash(w);
   if (player.action === 'issen') landIssen(w);
-  if (player.actionDuration > 0 && player.actionTime >= player.actionDuration - EPSILON) finishAction(player);
+  if (player.actionDuration > 0 && player.actionTime >= player.actionDuration - EPSILON) finishAction(w, input);
   if (player.action !== 'idle' && player.action !== 'run') return;
   if (trySlash(w, input)) return;
   const stance = wantsToMove(input) && player.heldBy === 0 ? 'run' : 'idle';
   if (player.action !== stance) setAction(player, stance);
 }
 
-function finishAction(player: Player): void {
+function finishAction(w: World, input: PlayerInput): void {
+  const { player } = w.state;
+  // Riding ends by itself, see ride().
+  if (isRiding(player) || (player.action === 'dash' && input.dashHeld && stepOn(w))) return;
   if (player.action === 'slash') player.comboLeft = COMBO_PAUSE;
   if (player.action === 'dash') {
     // Leaves the dash at running speed instead of sliding on.
@@ -216,6 +220,9 @@ function turn(w: World, input: PlayerInput): void {
       if (target) face(player, target.x - player.x, target.z - player.z);
       return;
     }
+    case 'ride':
+      face(player, player.vx, player.vz);
+      return;
     case 'hurt':
     case 'myriad':
       return;
@@ -236,6 +243,9 @@ function move(w: World, input: PlayerInput): void {
     player.vx = player.dashX * speed;
     player.vz = player.dashZ * speed;
     if (w.state.blessings.gale > 0) cutThrough(w);
+  } else if (isRiding(player)) {
+    ride(w, input);
+    giveWay(w);
   } else if (isFlashing(player)) {
     pass(player);
     if (w.state.blessings.gale > 0) cutThrough(w);

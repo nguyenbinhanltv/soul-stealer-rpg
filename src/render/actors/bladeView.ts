@@ -4,7 +4,7 @@ import { MAX_TIER, TIER_SCALE } from '../../game/config';
 import type { BladeArchetype, BladePhase, BladeState, BladeTier } from '../../game/types';
 import { LAYER_REFLECT, type AssetLibrary } from '../contracts';
 import type { Environment } from '../environment';
-import { formOf, TIER_COLORS, TIER_GLOW } from '../palette';
+import { formOf, TIER_COLORS, TIER_GLOW, sizeOf } from '../palette';
 import { fxOf, type FxUniforms } from '../stylized';
 import { flatParts, floating, habitsOf, Pieces, type Habit, type Places } from './living';
 import { addAfter, extendShader } from './patch';
@@ -70,6 +70,8 @@ const MOOD: Record<BladePhase, { glow: number; aura: number; flame: number; open
   flight: { glow: 2, aura: 1.3, flame: 1, open: 0, whirl: 1 },
   hold: { glow: 1.25, aura: 0.4, flame: 0.3, open: 1, whirl: 0.1 },
   recall: { glow: 1.8, aura: 1.1, flame: 0.8, open: 0.6, whirl: 0.8 },
+  ride: { glow: 1.7, aura: 0.8, flame: 0.7, open: 0.2, whirl: 0.4 },
+  dart: { glow: 2.1, aura: 1.4, flame: 1, open: 0, whirl: 1 },
 };
 /** What is added to a blade at his side that undoes the enemy he has locked on to: it flares up when it scents it, and then smoulders. */
 const CALLED = { glow: 0.9, aura: 1.05, flame: 0.9, open: 0.6, smoulder: 0.62 };
@@ -97,6 +99,9 @@ const SETTLE = 7;
 const ROLL = 6;
 /** How much a blade in the fan minds the camera. When he stands side-on, only this keeps the fan from thinning to lines. */
 const SHOW = 0.45;
+/** The same for one that turns its flat side up for him, and how quickly it grows as he steps on to it. */
+const LEVELS = 26;
+const GROWS = 20;
 /** Blades that lean less than this to one side have no outer edge. */
 const LEANING = 0.1;
 
@@ -249,9 +254,9 @@ export class BladeView {
 
   /**
    * `facing` is the heading of whoever carries it, `eye` where the camera is, and `veil` how much of it is hidden, 0 to 1.
-   * `called`: it undoes the enemy in sight.
+   * `called`: it undoes the enemy in sight. `bank`: how far whoever rides it leans to the left, in radians.
    */
-  follow(blade: BladeState, dt: number, alpha: number, facing: number, eye: Vector3, veil: number, called: boolean): void {
+  follow(blade: BladeState, dt: number, alpha: number, facing: number, eye: Vector3, veil: number, called: boolean, bank = 0): void {
     const { last, mesh, direction } = this;
     this.age += dt;
     if (blade.tier !== this.tier) this.wear(blade);
@@ -261,10 +266,11 @@ export class BladeView {
     this.turn(roll - this.roll);
     this.roll = roll;
     if (blade.phase === 'orbit') this.settle(roll, dt, facing, eye);
+    else if (blade.phase === 'ride') this.level(bank, dt);
 
     // A merge happens inside a flare: the blade turns to light, swells, and cools down in its new shape.
     const evolving = blade.evolveLeft;
-    this.size += (TIER_SCALE[blade.tier] - this.size) * (1 - Math.exp(-9 * dt));
+    this.size += (sizeOf(blade) - this.size) * (1 - Math.exp(-(blade.phase === 'ride' ? GROWS : 9) * dt));
     mesh.scale.setScalar(this.size * (1 + 0.3 * Math.sin(Math.PI * MathUtils.smoothstep(evolving, 0.35, 1))));
 
     const mood = MOOD[blade.phase];
@@ -382,6 +388,18 @@ export class BladeView {
     const off = Math.atan2(along.crossVectors(edge, wanted).dot(direction), edge.dot(wanted));
     const roll = turnBetween(0, off + turnBetween(0, sway)) * (1 - Math.exp(-SETTLE * dt));
     quaternion.premultiply(arc.setFromAxisAngle(direction, MathUtils.clamp(roll, -ROLL * dt, ROLL * dt))).normalize();
+  }
+
+  /** Under his feet the flat of the blade carries him, and tilts with him. */
+  private level(bank: number, dt: number): void {
+    const { direction } = this;
+    const { quaternion } = this.mesh;
+    // To his left when it lies level.
+    wanted.set(direction.z, 0, -direction.x).normalize().applyQuaternion(arc.setFromAxisAngle(direction, -bank));
+    edge.set(1, 0, 0).applyQuaternion(quaternion);
+    if (wanted.dot(edge) < 0) wanted.negate();
+    const off = Math.atan2(along.crossVectors(edge, wanted).dot(direction), edge.dot(wanted));
+    quaternion.premultiply(arc.setFromAxisAngle(direction, off * (1 - Math.exp(-LEVELS * dt)))).normalize();
   }
 
   private light(glow: number, aura: number, dissolve: number, heat: number, flame: number): void {

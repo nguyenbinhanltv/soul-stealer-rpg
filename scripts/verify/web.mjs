@@ -1130,6 +1130,108 @@ async function playGate(game) {
   await dispose(game, 'the gate');
 }
 
+/** Whoever holds on to the dash rides a blade across the pond, and it shoots on when he leaps off. */
+async function playRide(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const drain = sim.drainEvents;
+    window.__RIDE__ = [];
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__RIDE__.push(...events.filter((e) => ['dash', 'rideStart', 'rideEnd', 'bladeReturn', 'volleyLaunch'].includes(e.type) || (e.type === 'hit' && e.source === 'ride')));
+      return events;
+    };
+    sim.debug.setInvulnerable(true);
+    // The first wave never comes: only who is set in his way.
+    sim.state.wave.timer = 1e9;
+    sim.state.blades.length = 0;
+    for (const [family, tier] of [['pierce', 4], ['slash', 3], ['crush', 2], ['slash', 1], ['pierce', 2]]) sim.debug.grantBlade(family, tier);
+  });
+  /** At the west end of the pond, with these husks between him and the east. */
+  const stand = (...husks) =>
+    page.evaluate((list) => {
+      const { state, debug } = window.__HON_KIEM__.sim;
+      state.enemies.length = state.orbs.length = state.telegraphs.length = window.__RIDE__.length = 0;
+      Object.assign(state.player, { x: -11, z: 1, vx: 0, vz: 0, facing: Math.PI / 2, autoSlash: false, hp: state.player.maxHp, dashCooldownLeft: 0 });
+      window.__PREY__ = list.map(([x, z]) => {
+        const id = debug.spawn('husk', x, z);
+        Object.assign(state.enemies.find((e) => e.id === id), { anim: 'idle', animTime: 0, animDuration: 0, speed: 0, cooldown: 60, y: 0, hp: 1e5, maxHp: 1e5 });
+        return id;
+      });
+    }, husks);
+  const seen = (type) => page.evaluate((name) => window.__RIDE__.filter((e) => e.type === name), type);
+  const label = () => page.locator('.ability--dash .ability__name').textContent();
+  await page.waitForTimeout(1200);
+
+  // --- A dash, and a dash that is held ----------------------------------------------------------
+  const told = until(() => document.querySelector('.notes')?.textContent.includes('Ngự Kiếm Phi Hành'), undefined, 20_000).then(() => true, () => false);
+  await stand();
+  await page.keyboard.down('KeyD');
+  for (let i = 1; i <= 3; i++) {
+    await page.evaluate(() => Object.assign(window.__HON_KIEM__.sim.state.player, { x: -11, dashCooldownLeft: 0 }));
+    await page.keyboard.press('Space');
+    await until((_state, _api, wanted) => window.__RIDE__.filter(({ type }) => type === 'dash').length >= wanted, i, 10_000);
+    await until((state) => state.player.action !== 'dash', undefined, 10_000);
+  }
+  check('a dash that is let go stays a dash, and he is told what holding it does', (await seen('rideStart')).length === 0 && (await told));
+
+  await stand([-2.5, 1.5], [6.5, 1.2]);
+  await page.keyboard.down('Space');
+  await freezeWhen((state) => state.player.action === 'ride' && state.player.actionTime > 0.1, undefined, 10_000);
+  await shoot('ride-mount');
+  await thaw();
+  await freezeWhen((state) => state.player.action === 'ride' && state.player.x > -3.6, undefined, 10_000);
+  const on = await page.evaluate(() => {
+    const { player, blades, ride } = window.__HON_KIEM__.sim.state;
+    const blade = blades.find(({ id }) => id === ride.bladeId);
+    return { best: Math.max(...blades.map(({ tier }) => tier)) === blade.tier, under: Math.hypot(blade.x + blade.dx - player.x, blade.z + blade.dz - player.z), height: blade.y, speed: Math.hypot(player.vx, player.vz) };
+  });
+  await shoot('ride');
+  check('he stands on his best blade, over the water and faster than he runs', on.best && on.under < 0.3 && on.height > 0.3 && on.speed > 10, `${on.speed.toFixed(1)} m/s, ${on.height.toFixed(2)} m up`);
+  check('the HUD says that he rides', (await label()).includes('Riding'), await label());
+  await thaw();
+
+  // --- Through one, and at the next --------------------------------------------------------------
+  await until((state) => state.player.action === 'ride' && state.player.x > -0.5, undefined, 10_000);
+  const rammed = await page.evaluate(() => {
+    const [first] = window.__PREY__;
+    return { hits: window.__RIDE__.filter((e) => e.type === 'hit' && e.enemyId === first).length, aside: window.__HON_KIEM__.sim.state.enemies.find(({ id }) => id === first).z - 1.5 };
+  });
+  check('whoever is in his way is struck once and thrown aside', rammed.hits === 1 && rammed.aside > 0.4, `${rammed.aside.toFixed(1)} m`);
+  await page.keyboard.up('Space');
+  await freezeWhen((state) => state.blades.some(({ phase, phaseTime }) => phase === 'dart' && phaseTime > 0.13), undefined, 10_000);
+  await shoot('ride-dart');
+  await thaw();
+  await until(() => window.__RIDE__.some(({ type }) => type === 'bladeReturn'), undefined, 10_000);
+  const pierced = await page.evaluate(() => window.__RIDE__.filter((e) => e.type === 'hit' && e.enemyId === window.__PREY__[1]).length);
+  const home = await page.evaluate(() => window.__HON_KIEM__.sim.state.blades.every(({ phase }) => phase === 'orbit'));
+  check('the blade shoots on through the next one and comes home', pierced === 1 && home && (await seen('rideEnd'))[0]?.shoots === true);
+
+  // --- Along the shore, and out of it into a volley -----------------------------------------------
+  await stand([0, -4]);
+  await page.keyboard.up('KeyD');
+  await page.keyboard.down('KeyW');
+  await page.keyboard.down('Space');
+  await freezeWhen((state) => Math.abs(state.ride.lean) > 0.7 && Math.hypot(state.player.x, state.player.z) > 12, undefined, 10_000);
+  await shoot('ride-shore');
+  await thaw();
+  await until((state) => state.player.action === 'ride' && state.player.actionTime > 1.3, undefined, 10_000);
+  const shore = await page.evaluate(() => {
+    const { vx, vz, x, z } = window.__HON_KIEM__.sim.state.player;
+    return { speed: Math.hypot(vx, vz), out: Math.hypot(x, z) };
+  });
+  check('the shore turns him and does not stop him', shore.speed > 9 && shore.out < 15, `${shore.speed.toFixed(1)} m/s, ${shore.out.toFixed(1)} m out`);
+  await page.keyboard.press('KeyE');
+  await until(() => window.__RIDE__.some(({ type }) => type === 'volleyLaunch'), undefined, 10_000);
+  const [volley] = await seen('volleyLaunch');
+  await page.keyboard.up('Space');
+  await page.keyboard.up('KeyW');
+  check('a volley takes the blade from under his feet along', volley.count === 5 && (await seen('rideEnd'))[0]?.shoots === false, `${volley.count} blades`);
+  await dispose(game, 'riding');
+}
+
 /** The warden, from his first blow to his fall, and the season that passes after it. */
 async function playBoss(game) {
   const { page, begin, until, freezeWhen, thaw, shoot, framing } = game;
@@ -1624,7 +1726,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['myriad', playMyriad], ['gate', playGate], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);

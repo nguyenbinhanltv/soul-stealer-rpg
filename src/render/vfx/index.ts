@@ -24,6 +24,7 @@ import { createMyriad } from './myriad';
 import { createNumbers } from './numbers';
 import { createPassage } from './passage';
 import { createRelics } from './relics';
+import { createRideEffects } from './ride';
 import { createRivalry } from './rivalry';
 import { createRushes } from './rushes';
 import { createShockwaves } from './shockwaves';
@@ -56,6 +57,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createRelics(kit),
     createArts(kit),
     createMotions(kit),
+    createRideEffects(kit),
     createTraits(kit),
     createRushes(kit),
     createToads(kit),

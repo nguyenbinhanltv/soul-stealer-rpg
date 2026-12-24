@@ -666,8 +666,8 @@
     },
     "ronin": {
       "file": "ronin.glb",
-      "bytes": 2566728,
-      "sha256": "24aa3fc49452bdda16a5c9da782a72bbbcc8453ded737ece6a34f5b7bfabe45f",
+      "bytes": 2592448,
+      "sha256": "848675bbe151a675dd5fe2963a8dca097784391c40878ed888238a199f08fc1a",
       "triangles": 33428,
       "vertices": 26215,
       "drawCalls": 14,
@@ -830,6 +830,7 @@
         "idle": 2.4,
         "run": 0.633,
         "prowl": 0.567,
+        "ride": 1.2,
         "dash": 0.233,
         "cast": 0.45,
         "recall": 0.45,

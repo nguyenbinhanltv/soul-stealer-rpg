@@ -144,6 +144,11 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'cleave', rate: 1.25 };
     case 'dash':
       return { sound: 'dash' };
+    // The breath of a volley, and underneath it the water that he leaves.
+    case 'rideStart':
+      return { sound: 'volley', rate: 0.72, gain: 1.1, x: event.x };
+    case 'rideEnd':
+      return event.shoots ? { sound: 'launch', rate: 0.62, gain: 1.5, x: event.x } : { sound: 'dash', rate: 0.8, x: event.x };
     case 'issen':
       return { sound: 'heavySlash', rate: 1.6, gain: 1.1, x: event.x };
     // The guard clicks home.

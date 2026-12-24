@@ -15,7 +15,7 @@
       "title": 4.0, "idle": 2.4, "run": 0.64,
       "slash_1": 0.4, "slash_2": 0.4, "slash_3": 0.52,
       "dash": 0.24, "cast": 0.45, "recall": 0.45, "hurt": 0.3, "death": 1.4,
-      "prowl": 0.56, "iai_windup": 0.7, "iai": 1.2, "issen": 0.52, "awaken": 1.6, "myriad": 4.05
+      "prowl": 0.56, "ride": 1.2, "iai_windup": 0.7, "iai": 1.2, "issen": 0.52, "awaken": 1.6, "myriad": 4.05
     }
   },
   "blades": {

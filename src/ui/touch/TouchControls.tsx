@@ -7,7 +7,7 @@ import { Icon, type IconName } from '../parts/icons';
 import { useHud } from '../store';
 import { follow, tilt, type Grip } from './stick';
 
-export type TouchInput = Pick<InputController, 'setStick' | 'press' | 'setSlash'>;
+export type TouchInput = Pick<InputController, 'setStick' | 'press' | 'setSlash' | 'setDash'>;
 
 /** One swing, for assistive technology that can click but not hold. */
 const TAP_SLASH_MS = 400;
@@ -80,13 +80,16 @@ function TouchButton({ icon, children, className, ready = 1, onPress, onRelease,
   );
 }
 
+/** Held on to, it takes him on to a blade; then it shows how long that will carry him. */
 function DashButton({ input }: { input: TouchInput }) {
-  const ready = useHud((s) => s.dash);
+  useEffect(() => () => input.setDash(false), [input]);
+  const rides = useHud((s) => s.ride > 0);
+  const ready = useHud((s) => (s.ride > 0 ? Math.min(0.99, s.ride) : s.dash));
   const held = useHud((s) => s.held);
   const cuts = useHud((s) => s.issen || s.held);
   return (
-    <TouchButton icon={cuts && !held ? 'slash' : 'dash'} className={cuts ? 'thumb--dash thumb--cuts' : 'thumb--dash'} ready={ready} onPress={() => input.press('dash')}>
-      {held ? 'Tear free' : cuts ? ISSEN.meaning : 'Dash'}
+    <TouchButton icon={cuts && !held ? 'slash' : 'dash'} className={cuts ? 'thumb--dash thumb--cuts' : 'thumb--dash'} ready={ready} onPress={() => input.setDash(true)} onRelease={() => input.setDash(false)} onTap={() => input.press('dash')}>
+      {held ? 'Tear free' : cuts ? ISSEN.meaning : rides ? 'Riding' : 'Dash'}
     </TouchButton>
   );
 }

@@ -7,6 +7,7 @@ import type { RenderContext, SceneSystem } from '../contracts';
 import { HOSTILE_COLOR } from '../palette';
 import { BladeView, Forms } from './bladeView';
 import { DrawnClock } from './clock';
+import { bankOf } from './mounted';
 import { missingShare } from './rival';
 import { Silks } from './silks';
 
@@ -24,8 +25,8 @@ class Fan {
     private readonly silks: Silks,
   ) {}
 
-  /** `answer` is the family that undoes the enemy in sight. */
-  show(blades: readonly BladeState[], dt: number, alpha: number, facing: number, eye: Vector3, wind: Vector3, answer: BladeArchetype | null, veil = 0): void {
+  /** `answer` is the family that undoes the enemy in sight, `bank` the tilt of the one that is ridden. */
+  show(blades: readonly BladeState[], dt: number, alpha: number, facing: number, eye: Vector3, wind: Vector3, answer: BladeArchetype | null, veil = 0, bank = 0): void {
     const { consumed, views } = this;
     const stamp = ++this.stamp;
     for (const { id } of blades) {
@@ -41,7 +42,7 @@ class Fan {
         if (!view) continue;
         view.take(blade);
       }
-      view.follow(blade, dt, alpha, facing, eye, veil, blade.archetype === answer);
+      view.follow(blade, dt, alpha, facing, eye, veil, blade.archetype === answer, bank);
     }
     for (const view of views) {
       if (view.id === 0 && view.busy) view.fade(dt);
@@ -93,7 +94,7 @@ export function createBlades(ctx: RenderContext): SceneSystem {
       const { x, y: gust, z } = env.uniforms.uWind.value;
       wind.set(x, 0.5 * gust, z);
       silks.begin(env, time);
-      fan.show(sim.blades, dt, frame.alpha, sim.player.facing, camera.position, wind, answerTo(sim));
+      fan.show(sim.blades, dt, frame.alpha, sim.player.facing, camera.position, wind, answerTo(sim), 0, bankOf(sim, frame.alpha));
       const host = sim.rival && sim.enemies.find(({ id }) => id === sim.rival?.enemyId);
       rival.show(sim.rival?.blades ?? NONE, frame.foeDt, frame.foeAlpha, host?.facing ?? 0, camera.position, wind, null, host ? missingShare(host, frame.foeAlpha) : 0);
       silks.flush();

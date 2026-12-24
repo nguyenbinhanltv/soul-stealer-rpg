@@ -32,6 +32,8 @@ export interface PlayerInput {
   slash: boolean;
   /** True only on the tick the key went down. */
   dash: boolean;
+  /** For as long as that key is down: whoever holds on after a dash rides one of his blades. */
+  dashHeld: boolean;
   /** True only on the tick the key went down. Launches, or recalls when blades are out. */
   volley: boolean;
   /** True only on the tick the key went down. Forms the blade wheel, or lets it go. */
@@ -46,8 +48,8 @@ export interface PlayerInput {
   toggleAuto: boolean;
 }
 
-/** `issen`: One Flash, a dash through somebody who reels. `myriad`: he calls the ten thousand swords. */
-export type PlayerAction = 'idle' | 'run' | 'dash' | 'issen' | 'myriad' | 'slash' | 'cast' | 'recall' | 'hurt' | 'dead';
+/** `ride`: he stands on one of his blades. `issen`: One Flash, a dash through somebody who reels. `myriad`: he calls the ten thousand swords. */
+export type PlayerAction = 'idle' | 'run' | 'dash' | 'ride' | 'issen' | 'myriad' | 'slash' | 'cast' | 'recall' | 'hurt' | 'dead';
 
 /**
  * Lasting gifts, one of three at a time.
@@ -99,8 +101,10 @@ export interface PlayerState {
  * flight  travelling to the target
  * hold    planted in the ground or hovering where it struck, waiting for recall
  * recall  cleaving its way back to the ronin
+ * ride    flat under his feet
+ * dart    shooting on ahead after he has leapt off
  */
-export type BladePhase = 'orbit' | 'wheel' | 'aim' | 'flight' | 'hold' | 'recall';
+export type BladePhase = 'orbit' | 'wheel' | 'aim' | 'flight' | 'hold' | 'recall' | 'ride' | 'dart';
 
 /** The simulation owns the full pose in every phase, so views only interpolate it. */
 export interface BladeState {
@@ -529,6 +533,18 @@ export interface WheelState {
   pangle: number;
 }
 
+/** Ngự Kiếm Phi Hành: he rides one of his blades across the pond. */
+export interface RideState {
+  /** The blade under his feet, or 0. */
+  bladeId: number;
+  /** The way it carries him, a unit vector. It stays what it was after he has leapt off. */
+  headX: number;
+  headZ: number;
+  /** How far he leans into a turn, from -1 to his right to 1 to his left. */
+  lean: number;
+  plean: number;
+}
+
 /**
  * Still water. Enemies, their warnings, bolts and shockwaves take a step only
  * every `span` ticks, so views draw them on a clock of their own: see
@@ -610,6 +626,7 @@ export interface SimState {
   formation: FormationState;
   wheel: WheelState;
   still: StillState;
+  ride: RideState;
   /** Enemy the blades are locked on, or 0. */
   lockId: number;
   wave: WaveState;
@@ -626,7 +643,7 @@ export interface SimState {
   stats: RunStats;
 }
 
-export type DamageSource = 'katana' | 'issen' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'myriad';
+export type DamageSource = 'katana' | 'issen' | 'ride' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'myriad';
 
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
@@ -676,6 +693,9 @@ export type GameEvent =
   | { type: 'wheelTurn'; x: number; z: number }
   | { type: 'wheelRelease'; x: number; z: number; count: number }
   | { type: 'dash'; x: number; z: number; dirX: number; dirZ: number; duration: number }
+  /** He steps on to a blade, and off it again. `shoots`: it goes on ahead without him. */
+  | { type: 'rideStart'; bladeId: number; archetype: BladeArchetype; x: number; z: number; dirX: number; dirZ: number }
+  | { type: 'rideEnd'; bladeId: number; x: number; z: number; dirX: number; dirZ: number; shoots: boolean }
   /** One Flash: he sets off along this unit vector, through all of these, and will stand at the other point. */
   | { type: 'issen'; x: number; z: number; toX: number; toZ: number; dirX: number; dirZ: number; enemyIds: number[] }
   /** His sword is back in its sheath and the cut tells, on this many. */

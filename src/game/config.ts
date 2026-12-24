@@ -32,6 +32,29 @@ export const PLAYER = {
   hurtInvuln: 0.7,
 } as const;
 
+/** Ngự Kiếm Phi Hành: he holds on to the dash, and rides the best blade at his side. */
+export const RIDE = {
+  name: 'Ngự Kiếm Phi Hành',
+  meaning: 'Riding the sword',
+  /** Seconds the blade carries him at most, and at least once he has stepped on to it. */
+  lasts: 2.2,
+  least: 0.22,
+  /** Metres per second, the share of that at which he sets off, and the seconds until he is at full speed. */
+  speed: 13,
+  sets: 0.7,
+  gathers: 0.3,
+  /** Radians per second. */
+  turn: 4.4,
+  /** Metres: how long the blade grows under his feet, how high it flies, and where on it he stands, as a share from grip to point. */
+  length: 2.3,
+  height: 0.42,
+  stands: 0.44,
+  /** What those in his way feel: a share of the blow of that blade. */
+  ram: { reach: 0.75, harm: 1, push: 8, stagger: 0.4 },
+  /** The blade on its own, after he has leapt off. */
+  dart: { speed: 32, range: 10, harm: 2, push: 6, stagger: 0.4 },
+} as const;
+
 export const SLASH = {
   /** Auto-slash starts when an enemy's edge is this close. */
   triggerRange: 2.2,

@@ -14,6 +14,7 @@ interface Control {
 const CONTROLS: readonly Control[] = [
   { action: 'Move', keys: [['W', 'A', 'S', 'D'], ['Arrows']], touch: 'Drag on the left side' },
   { action: 'Dash through attacks and reeling foes', keys: [['Space'], ['Shift']], touch: 'Dash' },
+  { action: 'Ride a blade: hold on to the dash', keys: [['Hold Space'], ['Hold Shift']], touch: 'Hold Dash' },
   { action: 'Throw and recall blades', keys: [['E'], ['Right mouse']], touch: 'Volley' },
   { action: 'Blade wheel, once fervor is high', keys: [['R'], ['L']], touch: 'Wheel' },
   { action: 'Ten thousand swords, once sword intent is full', keys: [['X'], ['O']], touch: 'Tap their name' },

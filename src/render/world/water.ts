@@ -306,6 +306,7 @@ export function createWater(ctx: RenderContext): SceneSystem {
   let stride = 0;
   let dashTrail = 0;
   let furrow = 0;
+  let wake: 1 | -1 = 1;
 
   // --- Mirror ---
   const mirror = new PerspectiveCamera();
@@ -373,6 +374,10 @@ export function createWater(ctx: RenderContext): SceneSystem {
         case 'dash':
           splash(event.x, event.z, 0.75, 2.6, 1.1);
           dashTrail = event.duration;
+          break;
+        case 'rideStart':
+        case 'rideEnd':
+          splash(event.x, event.z, 0.8, 3, 1.2, 5);
           break;
         case 'issen':
           splash(event.x, event.z, 0.9, 3.4, 1.2);
@@ -468,6 +473,12 @@ export function createWater(ctx: RenderContext): SceneSystem {
       furrow += frame.simDt;
       if (furrow > 0.09) {
         furrow = 0;
+        if (player.action === 'ride') {
+          // Two lines of ripples that part behind the blade.
+          const { headX, headZ } = sim.ride;
+          wake = wake === 1 ? -1 : 1;
+          splash(anchors.root.x - headX * 0.6 + headZ * wake * 0.45, anchors.root.z - headZ * 0.6 - headX * wake * 0.45, 0.6, 2.6, 1.2, 6);
+        }
         for (const { x, z } of sim.crescents) splash(x, z, 0.55, 2.6, 1.2, 6);
         for (const { x, z, dirX, dirZ, run } of sim.ridges) splash(x + dirX * run, z + dirZ * run, 0.8, 3, 1.5, 4);
         for (const { x, z, anim, attack, kind } of sim.enemies) {

@@ -25,6 +25,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **Omens from wave 11 on.** Thunder rain, a blood moon and an eclipse each change one rule.
 - **Blessings.** Three lotuses open between waves, and he may take the gift of one. There are eight, with three levels each.
 - **Moments of skill.** A dash at an enemy that reels becomes *Nhất Thiểm*, one cut from the sheath that tells when the sword is home again. A dodge at the last instant slows every enemy, a katana full of souls lets its third cut fly, and high fervor turns the blades into a wheel.
+- **Riding the sword.** Hold on to a dash, and he steps on to his best blade: *Ngự Kiếm Phi Hành*. It carries him across the pond at twice his pace, over rings of water and out of reach of drowned hands, and throws aside whoever is in the way. Where he leaps off, the blade shoots on without him.
 - **Ten thousand swords.** Everything he does well adds to his sword intent. Once it is full he raises two fingers, and *Vạn Kiếm Quy Tông* begins: every sword that ever sank in the pond rises, rains down on his enemies, and returns to one that falls from the sky.
 - **A leaderboard**, for all time and for the week.
 
@@ -50,6 +51,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Ten thousand swords | Return to one |
 | ![A gate with a tiled roof and a bronze face above it, red light between its open doors, drowned husks coming down its steps](docs/images/gate.jpg) | ![The gate with cracked doors and small cyan flames in a row on its ridge](docs/images/gate-broken.jpg) |
 | Quỷ Môn, the ghost gate, stands open | Its doors smashed in, with stolen souls on the ridge |
+| ![The ronin standing side-on upon a glowing sword that leaves two lines of light on the water, by the shore](docs/images/ride.jpg) | ![The ronin back on his feet, and the sword shooting ahead of him between streaks of light](docs/images/ride-dart.jpg) |
+| Riding the sword along the shore | He leaps off, and it shoots on |
 
 ## Controls
 
@@ -57,6 +60,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 |---|---|---|
 | Move | W A S D or arrow keys | Drag on the left side |
 | Dash through attacks; at the last moment it slows every enemy, and through one that reels it cuts | Space or Shift | Dash |
+| Ride a blade; let go to leap off | Hold Space or Shift | Hold Dash |
 | Throw and recall blades | E, K or right mouse button | Volley |
 | Blade wheel, once fervor is high | R or L | Wheel |
 | Ten thousand swords, once sword intent is full | X or O | Tap their name |
@@ -115,7 +119,7 @@ The game is a static site built with Vite, Three.js, React and TypeScript. The r
 
 The nine flying weapons are painted by code as well: `scripts/blender/models/blades.py` describes each of them once, and both the mesh and its picture come from that description. [docs/flying-blades-plan.md](docs/flying-blades-plan.md) tells what they mean.
 
-The ronin is made differently. His figure comes from the Character workshop of AAA Studio and lies finished in `scripts/ronin/figure.glb`; his seventeen clips are written in code beside it. `pnpm assets:build --only ronin` puts both together without Blender.
+The ronin is made differently. His figure comes from the Character workshop of AAA Studio and lies finished in `scripts/ronin/figure.glb`; his eighteen clips are written in code beside it. `pnpm assets:build --only ronin` puts both together without Blender.
 
 Commit the GLB files together with the manifest. The game requests each model with its hash from the manifest, so browsers fetch a changed model again.
 

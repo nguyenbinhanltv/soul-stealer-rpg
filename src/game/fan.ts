@@ -53,7 +53,7 @@ export function updateFan(w: World): void {
   const { player } = w.state;
   fan.yawSpeed += (YAW_STIFFNESS * turnBetween(fan.yaw, player.facing) - YAW_DAMPING * fan.yawSpeed) * TICK;
   fan.yaw += fan.yawSpeed * TICK;
-  fan.fold += ((player.action === 'dash' || isFlashing(player) ? 1 : 0) - fan.fold) * FOLD_RATE;
+  fan.fold += ((player.action === 'dash' || player.action === 'ride' || isFlashing(player) ? 1 : 0) - fan.fold) * FOLD_RATE;
   advanceFormation(w);
 }
 

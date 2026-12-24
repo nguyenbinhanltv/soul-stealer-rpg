@@ -1,6 +1,7 @@
 /** Things on the field that can hurt the ronin: painted warnings, bolts, shockwaves and walls of water. */
 import { ARENA, DRAGON, LANTERNS, PLAYER, TICK } from './config';
 import { EPSILON, length, removeWhere } from './math';
+import { isRiding } from './ride';
 import type { BillowState, ProjectileState, TelegraphState } from './types';
 import { strikePlayer } from './vitals';
 import { emit, nextId, type Billow, type Enemy, type Projectile, type Shockwave, type World } from './world';
@@ -196,7 +197,8 @@ function updateShockwaves(w: World): void {
     if (ring.spent) continue;
     const dx = player.x - ring.x;
     const dz = player.z - ring.z;
-    if (Math.abs(length(dx, dz) - ring.radius) > ring.width / 2 + PLAYER.radius * 0.4) continue;
+    // It passes beneath whoever rides a blade.
+    if (isRiding(player) || Math.abs(length(dx, dz) - ring.radius) > ring.width / 2 + PLAYER.radius * 0.4) continue;
     ring.spent = true;
     strikePlayer(w, ring.damage, dx, dz);
   }

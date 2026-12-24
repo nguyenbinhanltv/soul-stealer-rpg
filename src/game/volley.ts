@@ -1,6 +1,6 @@
 /** The flying blades: leave their formation or break from the wheel, strike, wait, and cleave their way home. */
 import { finishMerge } from './arsenal';
-import { pointAt, setBladePhase, settleRoll, springTo } from './blade';
+import { distanceToPath, isHome, pointAt, setBladePhase, settleRoll, springTo } from './blade';
 import { damageOf, strikeAround, strikeEnemy } from './combat';
 import { ARENA, BELL, BLADES, GEESE, PEACOCK, TICK, TIER_DAMAGE, TIER_SCALE, VOLLEY } from './config';
 import { isAlive, isHittable } from './enemies/common';
@@ -14,6 +14,7 @@ import { clamp, countDown, length, share, TAU } from './math';
 import { flockPose, placeIn, ringAngle, wingOf, type Bearer, type SlotPose } from './places';
 import { powerOf } from './progression';
 import { letLoose } from './relics';
+import { carry, dart, watchRide } from './ride';
 import type { BladeArchetype, FormationId } from './types';
 import { setAction } from './vitals';
 import { driveWheel, formWheel, mayRelease, pickPrey, ride, spinWheel } from './wheel';
@@ -48,6 +49,7 @@ const POISE = { base: 26, perTier: 7, recall: 0.4 };
 const poiseOf = (blade: Blade) => (blade.archetype === 'crush' ? POISE.base + POISE.perTier * blade.tier : 0);
 
 export function updateBlades(w: World): void {
+  watchRide(w);
   updateFan(w);
   ringOut(w);
   advanceVolley(w);
@@ -71,6 +73,12 @@ export function updateBlades(w: World): void {
         break;
       case 'recall':
         comeBack(w, blade);
+        break;
+      case 'ride':
+        carry(w, blade);
+        break;
+      case 'dart':
+        dart(w, blade);
         break;
     }
   }
@@ -121,14 +129,17 @@ function advanceVolley(w: World): void {
 const GAP = { peacock: VOLLEY.stagger, bell: BELL.gap, geese: 0 } as const;
 
 function launch(w: World): void {
-  const { player, blades, formation } = w.state;
+  const { player, formation } = w.state;
   const { id } = formation;
   finishMerge(w);
+  // One that he has leapt off is still on its way.
+  const blades = w.state.blades.filter(isHome);
+  if (blades.length === 0) return;
   player.volleyBuffer = 0;
   const target = findEnemy(w, w.state.lockId) ?? nearestEnemy(w, player.x, player.z, VOLLEY.lockRange);
   const side = w.rng.sign();
   if (id === 'bell') {
-    assignPrey(w, blades, player.x, player.z, (blade) => ringAngle(formation.turn, blade.slot, blades.length));
+    assignPrey(w, blades, player.x, player.z, (blade) => ringAngle(formation.turn, blade.slot, w.state.blades.length));
     spreadHunters(w, blades, side);
   }
   for (const blade of blades) {
@@ -140,7 +151,7 @@ function launch(w: World): void {
     if (target) aimAt(blade, target.x, target.z);
     else aimAhead(w, blade);
     if (id === 'peacock') spreadOut(blades, blade, side);
-    else blade.side = wingOf(blade.slot, blades.length) < 0 ? -1 : 1;
+    else blade.side = wingOf(blade.slot, w.state.blades.length) < 0 ? -1 : 1;
   }
   beginVolley(w, id);
   setAction(player, 'cast', CAST_TIME);
@@ -233,7 +244,7 @@ function recall(w: World): void {
   volley.phase = 'recalling';
   // Blades that come back on their own must not break the ronin's stride.
   const free = player.action === 'idle' || player.action === 'run';
-  if (free || (plan.recallWanted && player.action !== 'dash' && player.action !== 'myriad' && !isFlashing(player))) setAction(player, 'recall', CAST_TIME);
+  if (free || (plan.recallWanted && player.action !== 'dash' && player.action !== 'ride' && player.action !== 'myriad' && !isFlashing(player))) setAction(player, 'recall', CAST_TIME);
   emit(w, { type: 'recallStart', count: order });
 }
 
@@ -430,15 +441,6 @@ function comeBack(w: World, blade: Blade): void {
   emit(w, { type: 'bladeReturn', bladeId: blade.id });
 }
 
-/** Distance on the ground from a point to the stretch a blade covered this tick. */
-function distanceToPath(blade: Blade, x: number, z: number): number {
-  const sx = blade.x - blade.px;
-  const sz = blade.z - blade.pz;
-  const size = sx * sx + sz * sz;
-  const t = size > 0 ? clamp(((x - blade.px) * sx + (z - blade.pz) * sz) / size, 0, 1) : 0;
-  return length(x - blade.px - sx * t, z - blade.pz - sz * t);
-}
-
 /** Khổng Tước: on the way out every blade does more to an enemy than the one that struck it before. */
 function gathered(w: World, enemy: Enemy): number {
   const { formation, tally } = w.volley;
@@ -503,7 +505,8 @@ const VIGIL = { radius: 1.6, height: 2.3, wait: 0.9, stagger: 0.14, hover: 0.9 }
 
 /** The ronin has fallen: wherever they are, his blades come and stand guard around him. */
 export function beginVigil(w: World): void {
-  const { blades, volley, wheel } = w.state;
+  const { blades, ride, volley, wheel } = w.state;
+  ride.bladeId = ride.lean = 0;
   wheel.presence = 0;
   wheel.ready = false;
   for (const blade of blades) {

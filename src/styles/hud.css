@@ -656,6 +656,7 @@
   stroke-linejoin: round;
 }
 .slot--away .glyph,
+.slot--under .glyph,
 .slot--returning .glyph {
   transform: translateY(-8%);
 }

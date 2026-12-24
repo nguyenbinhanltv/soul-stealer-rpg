@@ -1,9 +1,8 @@
 /** Where every blade of one fan is this frame, for the trails and flourishes that belong to it. */
 import { Vector3 } from 'three';
-import { TIER_SCALE } from '../../game/config';
 import type { BladeArchetype, BladePhase, BladeState, BladeTier } from '../../game/types';
 import type { AssetLibrary } from '../contracts';
-import { formOf } from '../palette';
+import { formOf, sizeOf } from '../palette';
 
 const ARCHETYPES: readonly BladeArchetype[] = ['slash', 'pierce', 'crush'];
 
@@ -83,7 +82,7 @@ export class BladePoses {
     pose.grip.set(blade.px + (blade.x - blade.px) * alpha, blade.py + (blade.y - blade.py) * alpha, blade.pz + (blade.z - blade.pz) * alpha);
     pose.direction.set(blade.pdx + (blade.dx - blade.pdx) * alpha, blade.pdy + (blade.dy - blade.pdy) * alpha, blade.pdz + (blade.dz - blade.pdz) * alpha).normalize();
     const { base, tip } = this.edges[blade.archetype][formOf(blade.tier)];
-    const scale = TIER_SCALE[blade.tier];
+    const scale = sizeOf(blade);
     pose.base.copy(pose.grip).addScaledVector(pose.direction, base * scale);
     pose.tip.copy(pose.grip).addScaledVector(pose.direction, tip * scale);
     pose.middle.copy(pose.base).add(pose.tip).multiplyScalar(0.5);

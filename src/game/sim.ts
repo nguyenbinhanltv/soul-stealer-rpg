@@ -17,6 +17,7 @@ import { restInPeace, updatePlayer } from './player';
 import { drainFervor, refreshMultipliers } from './progression';
 import { gatherIntent, updateMyriad } from './myriad';
 import { updateRelics } from './relics';
+import { isRiding, leapOff } from './ride';
 import { Rng } from './rng';
 import { omenOf } from './signs';
 import { flow } from './still';
@@ -25,7 +26,7 @@ import { setAction } from './vitals';
 import { beginVigil, keepVigil, updateBlades } from './volley';
 import { changeSeason, startWave, updateWaves } from './waves';
 import { weighFervor } from './wheel';
-import { createBlessings, createFormation, createIntent, createMyriad, createPlayer, createStill, createWorld, emit, findEnemy, type World } from './world';
+import { createBlessings, createFormation, createIntent, createMyriad, createPlayer, createRide, createStill, createWorld, emit, findEnemy, type World } from './world';
 
 type BladeSet = readonly (readonly [BladeArchetype, BladeTier])[];
 
@@ -75,6 +76,7 @@ function beginTick(w: World, foesMove: boolean): void {
   state.wheel.pz = state.wheel.z;
   state.wheel.pangle = state.wheel.angle;
   state.formation.pturn = state.formation.turn;
+  state.ride.plean = state.ride.lean;
   if (foesMove) beginStep(w);
 }
 
@@ -178,7 +180,9 @@ function clearField(w: World): void {
   state.volley.cooldownLeft = 0;
   state.wheel.presence = 0;
   w.bell = null;
+  if (isRiding(state.player)) setAction(state.player, 'idle');
   Object.assign(state.still, createStill());
+  Object.assign(state.ride, createRide());
   Object.assign(state.myriad, createMyriad());
   w.volley.manualLock = false;
   w.arsenal.mergeLeft = 0;
@@ -260,7 +264,11 @@ function gotoWave(w: World, number: number): void {
 }
 
 function grantBlade(w: World, archetype: BladeArchetype, tier: BladeTier): void {
-  if (w.state.blades.length >= MAX_BLADES) dropWeakest(w);
+  if (w.state.blades.length >= MAX_BLADES) {
+    // It may be the one he stands on.
+    if (isRiding(w.state.player)) leapOff(w, false);
+    dropWeakest(w);
+  }
   addBlade(w, archetype, tier);
 }
 

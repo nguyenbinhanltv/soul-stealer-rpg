@@ -8,6 +8,7 @@ import { SOUL_COLOR } from '../palette';
 import { Afterimages, SOUL_GHOSTS } from './afterimages';
 import { Body, type Shape } from './body';
 import { drawnAge, DrawnClock } from './clock';
+import { bankOf, Lift } from './mounted';
 import { HAT, Outfit } from './outfit';
 import { RoninMotion, SLASHES, type Act, type Clip } from './roninMotion';
 import { RONIN_ORDER, Shade } from './shade';
@@ -90,11 +91,14 @@ export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {
   let show = 1;
   let fallen = false;
   let sunk = 0;
+  const lift = new Lift();
 
   const perform = (sim: Readonly<SimState>, alpha: number) => {
     const { player } = sim;
     const age = drawnAge(player.actionTime, alpha);
     act.clip = clipFor(sim);
+    // He keeps his balance until his feet are back on the water.
+    if (lift.aloft && (act.clip === 'idle' || act.clip === 'run')) act.clip = 'ride';
     act.duration = act.clip === 'death' ? motion.secondsOf('death') : player.actionDuration;
     act.progress = act.duration > 0 ? Math.min(1, age / act.duration) : 0;
     act.again = player.actionDuration > 0 && player.actionTime < actionTime;
@@ -128,6 +132,7 @@ export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {
         moved = 0;
         facing = player.facing;
         motion.settle();
+        lift.settle();
         ghosts.clear();
         if (risen) outfit.hang();
       }
@@ -137,9 +142,9 @@ export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {
       const captor = player.heldBy === 0 ? undefined : sim.enemies.find(({ id }) => id === player.heldBy);
       const depth = captor ? MathUtils.lerp(SINKS.from, SINKS.to, Math.min(1, captor.animTime / MADA.holds)) : 0;
       sunk += (depth - sunk) * (1 - Math.exp(-(captor ? SINKS.down : SINKS.up) * dt));
-      model.position.y = -sunk;
+      model.position.y = lift.update(sim, frame.alpha, dt) - sunk;
       shade.sunk = sunk;
-      model.rotation.y = facing;
+      model.rotation.set(0, facing, -bankOf(sim, frame.alpha));
       motion.update(dt, perform(sim, frame.alpha), facing, moved);
       model.updateMatrixWorld(true);
 

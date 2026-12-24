@@ -30,6 +30,8 @@ const EDGE_KEYS: Record<string, Edge> = {
   KeyF: 'toggleAuto',
 };
 
+const DASH_KEYS = Object.keys(EDGE_KEYS).filter((code) => EDGE_KEYS[code] === 'dash');
+
 /** Bits of `event.buttons`. */
 const LEFT = 1;
 const RIGHT = 2;
@@ -52,6 +54,7 @@ export class InputController {
   /** Mouse buttons that are down, as in `event.buttons`. */
   private mouse = 0;
   private touchSlash = false;
+  private touchDash = false;
   private readonly abort = new AbortController();
 
   constructor(surface: HTMLElement, handlers: InputHandlers) {
@@ -128,6 +131,12 @@ export class InputController {
     this.touchSlash = down;
   }
 
+  /** A finger on the button dashes, and rides on for as long as it stays there. */
+  setDash(down: boolean): void {
+    if (down) this.press('dash');
+    this.touchDash = down && this.enabled;
+  }
+
   /** Reads the input for one tick. One-shot presses are consumed. */
   sample(): PlayerInput {
     let x = this.stick.x;
@@ -148,6 +157,7 @@ export class InputController {
       moveZ: z,
       slash: this.pointerSlash || this.touchSlash || this.held.has('KeyJ'),
       dash: this.edges.has('dash'),
+      dashHeld: this.touchDash || DASH_KEYS.some((code) => this.held.has(code)),
       volley: this.edges.has('volley'),
       wheel: this.edges.has('wheel'),
       myriad: this.edges.has('myriad'),
@@ -165,6 +175,7 @@ export class InputController {
     this.edges.clear();
     this.pointerSlash = false;
     this.touchSlash = false;
+    this.touchDash = false;
     this.setStick(0, 0);
   }
 

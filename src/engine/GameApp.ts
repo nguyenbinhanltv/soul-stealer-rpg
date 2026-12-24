@@ -2,7 +2,7 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, COUNTERS, CRESCENT, FORMATIONS, GATE, ISSEN, INTENT, MADA, MYRIAD, OFFER, OMENS, RELICS, RUSH, SHADE, STILL, TEMPER, TICK, TOAD, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, COUNTERS, CRESCENT, FORMATIONS, GATE, INTENT, ISSEN, MADA, MYRIAD, OFFER, OMENS, RELICS, RIDE, RUSH, SHADE, STILL, TEMPER, TICK, TOAD, VOLATILE, WHEEL } from '../game/config';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
 import { lastingPower } from '../game/progression';
@@ -38,7 +38,7 @@ const ELITES: Record<EliteTrait, readonly [string, string]> = {
   volatile: [VOLATILE.name, 'Its core bursts after death, and spares nobody'],
   shade: [SHADE.name, 'It turns to smoke and comes out behind you'],
 };
-const IDLE: PlayerInput = { moveX: 0, moveZ: 0, slash: false, dash: false, volley: false, wheel: false, myriad: false, formation: false, cycleTarget: false, toggleAuto: false };
+const IDLE: PlayerInput = { moveX: 0, moveZ: 0, slash: false, dash: false, dashHeld: false, volley: false, wheel: false, myriad: false, formation: false, cycleTarget: false, toggleAuto: false };
 
 export class GameApp implements GameCommands {
   readonly sim: Sim = createSim();
@@ -76,6 +76,8 @@ export class GameApp implements GameCommands {
   private hitstopRest = 0;
   /** What has been explained in this run. Once is enough. */
   private readonly told = new Set<string>();
+  /** How often he has dashed in this run. */
+  private dashes = 0;
   /** The record this run has to beat. */
   private toBeat: RunRecord | null = null;
   private readonly stillness = new Stillness();
@@ -234,6 +236,7 @@ export class GameApp implements GameCommands {
     this.paused = false;
     this.hitstop = 0;
     this.told.clear();
+    this.dashes = 0;
     this.slowLeft = 0;
     this.input.release();
     this.input.enabled = true;
@@ -533,6 +536,17 @@ export class GameApp implements GameCommands {
         rig.shake(1);
         this.freeze(0.13);
         break;
+      case 'dash':
+        // Told once he has the hang of dashing, and only if he has not found out by himself.
+        if (++this.dashes === 3) this.explain('ride', RIDE.name, 'Hold the dash: step on to a blade and ride it');
+        break;
+      case 'rideStart':
+        this.told.add(RIDE.name);
+        rig.kick(event.dirX, event.dirZ, 0.14);
+        break;
+      case 'rideEnd':
+        if (event.shoots) rig.kick(event.dirX, event.dirZ, 0.2);
+        break;
       case 'issen':
         rig.kick(event.dirX, event.dirZ, 0.2);
         break;
@@ -732,6 +746,7 @@ export class GameApp implements GameCommands {
       autoSlash: player.autoSlash,
       dash: player.dashCooldown > 0 ? 1 - player.dashCooldownLeft / player.dashCooldown : 1,
       issen,
+      ride: player.action === 'ride' ? 1 - player.actionTime / player.actionDuration : 0,
       held: player.heldBy !== 0,
       volley: volley.phase,
       volleyReady: volley.phase === 'cooldown' && volley.cooldown > 0 ? 1 - volley.cooldownLeft / volley.cooldown : 1,

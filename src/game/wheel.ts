@@ -3,7 +3,7 @@
  * around the ronin that cuts and draws in what is near and shatters bolts. It
  * burns the fervor away, and every soul devoured meanwhile keeps it turning.
  */
-import { moveTo, pointAt, setBladePhase, settleRoll } from './blade';
+import { isHome, moveTo, pointAt, setBladePhase, settleRoll } from './blade';
 import { damageOf, strikeEnemy } from './combat';
 import { TICK, WHEEL } from './config';
 import { isHeavy } from './enemies';
@@ -56,8 +56,10 @@ export function formWheel(w: World): void {
   w.wheel.heard = halfTurnsOf(wheel.angle);
   wheel.ready = false;
   for (const enemy of w.state.enemies) enemy.spared = 0;
-  for (const blade of blades) mount(w, blade);
-  emit(w, { type: 'wheelForm', x: player.x, z: player.z, count: blades.length });
+  // One that he has leapt off is still on its way, and joins them later.
+  const ready = blades.filter(isHome);
+  for (const blade of ready) mount(w, blade);
+  emit(w, { type: 'wheelForm', x: player.x, z: player.z, count: ready.length });
 }
 
 const halfTurnsOf = (angle: number) => Math.floor(angle / Math.PI);

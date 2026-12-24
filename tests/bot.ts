@@ -10,13 +10,14 @@ import { isBarred } from '../src/game/enemies/gate';
 import { isBare, isWithinFlash } from '../src/game/issen';
 import { Rng } from '../src/game/rng';
 import { createSim } from '../src/game/sim';
-import type { BillowState, BiomeId, EnemyState, FormationId, GameEvent, PlayerInput, Sim, SimState, TelegraphState } from '../src/game/types';
+import type { BillowState, BiomeId, BladePhase, EnemyState, FormationId, GameEvent, PlayerInput, Sim, SimState, TelegraphState } from '../src/game/types';
 
 export const IDLE: PlayerInput = {
   moveX: 0,
   moveZ: 0,
   slash: false,
   dash: false,
+  dashHeld: false,
   volley: false,
   myriad: false,
   wheel: false,
@@ -60,6 +61,8 @@ export class Bot {
   private readLeft = 0;
   /** The ghost that has him, and when it will have found out what to do about it. */
   private grip = { id: 0, from: 0 };
+  /** Simulation time until which it holds on to a dash, to ride a blade. */
+  private rideUntil = 0;
   /** Seconds until it raises its hand, once that is worth it. */
   private callWait = 0;
 
@@ -79,6 +82,7 @@ export class Bot {
     this.struggle(state);
     this.command(state);
     this.call(state);
+    this.mount(state);
     return input;
   }
 
@@ -175,6 +179,27 @@ export class Bot {
     if (!ghost || time < this.grip.from || player.dashCooldownLeft > 0) return;
     this.steer(player.x - ghost.x, player.z - ghost.z);
     this.input.dash = true;
+  }
+
+  /** Holds on to a dash that leads out of a crowd, or while it is hurt, and lets go once somebody stands ahead of the blade. */
+  private mount({ player, enemies, time }: SimState): void {
+    const { input } = this;
+    if (input.dash && player.dashCooldownLeft === 0) {
+      const near = enemies.filter((enemy) => isUp(enemy) && Math.hypot(enemy.x - player.x, enemy.z - player.z) < 4.5).length;
+      const wants = near >= 3 || player.hp < player.maxHp * 0.35;
+      this.rideUntil = wants && this.rng.chance(this.skill.awareness) ? time + PLAYER.dashDuration + this.rng.range(0.5, 1.9) : 0;
+    }
+    if (player.action !== 'ride' && player.action !== 'dash') return;
+    input.dashHeld = time < this.rideUntil;
+    if (player.action !== 'ride' || player.actionTime < 0.45) return;
+    const speed = Math.hypot(player.vx, player.vz) || 1;
+    const target = enemies.some((enemy) => {
+      const dx = enemy.x - player.x;
+      const dz = enemy.z - player.z;
+      const ahead = (dx * player.vx + dz * player.vz) / speed;
+      return isUp(enemy) && ahead > 2 && ahead < 9 && Math.abs(dx * player.vz - dz * player.vx) / speed < 0.8;
+    });
+    if (target) input.dashHeld = false;
   }
 
   /** The ten thousand swords are for a boss, a crowd, or the last moment. */
@@ -368,6 +393,9 @@ function totalOf(state: SimState): number {
 const within = (x: number, z: number, limit: number) => x * x + z * z <= (limit + 1e-6) ** 2;
 const between = (value: number, min: number, max: number) => value >= min && value <= max;
 
+/** At his side, or under his feet, or on the way home from there. */
+const AT_REST: ReadonlySet<BladePhase> = new Set(['orbit', 'ride', 'dart', 'recall']);
+
 /** Something that is not a number stays that way, so looking everywhere ten times a second is enough. */
 const SCAN_EVERY = 6;
 
@@ -391,7 +419,8 @@ export function findViolation(state: SimState): string | null {
   if (!Number.isInteger(wave.number) || !(wave.number >= 1) || !(wave.remaining >= 0) || !(wave.timer >= 0)) return `wave ${wave.number} with ${wave.remaining} left`;
   if (!between(rank.points, rank.floor, rank.next - 1)) return `rank ${rank.index} with ${rank.points} points`;
   if (!between(blades.length, 1, MAX_BLADES)) return `${blades.length} blades`;
-  if (volley.phase === 'ready' && state.phase === 'playing' && blades.some((blade) => blade.phase !== 'orbit')) return 'a volley is ready while blades are out';
+  if (volley.phase === 'ready' && state.phase === 'playing' && blades.some(({ phase }) => !AT_REST.has(phase))) return 'a volley is ready while blades are out';
+  if (blades.filter(({ phase }) => phase === 'ride').length !== (player.action === 'ride' ? 1 : 0)) return `he is in ${player.action} while the blades are in ${blades.map(({ phase }) => phase).join()}`;
   if (!between(formation.restLeft, 0, BELL.rest)) return `the bell rests for ${formation.restLeft} s`;
   if (!between(wheel.presence, 0, 1) || (volley.phase === 'wheel' && wheel.presence === 0)) return `the wheel is ${wheel.presence} there in phase ${volley.phase}`;
   if (volley.phase === 'wheel' && !within(wheel.x - player.x, wheel.z - player.z, 3)) return 'the wheel has lost the ronin';

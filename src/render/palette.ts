@@ -1,6 +1,7 @@
 /** Art direction: one palette per season, plus the colours that never change. */
 import { Color, Vector3 } from 'three';
-import type { BiomeId, BladeTier, BlessingId, EliteTrait, OmenId } from '../game/types';
+import { BLADES, RIDE, TIER_SCALE } from '../game/config';
+import type { BiomeId, BladeState, BladeTier, BlessingId, EliteTrait, OmenId } from '../game/types';
 
 export interface BiomePalette {
   skyTop: Color;
@@ -237,3 +238,12 @@ export const tierColor = (tier: BladeTier) => TIER_COLORS[tier];
 
 /** Which of its three shapes a blade wears: it changes at the third and at the last tier. */
 export const formOf = (tier: BladeTier) => (tier <= 2 ? 0 : tier <= 4 ? 1 : 2);
+
+/** How much larger a blade stays while it shoots on without him. */
+const SHOT = 1.35;
+
+/** How large a blade is drawn: under his feet any of them is as long as he needs it. */
+export function sizeOf({ archetype, phase, tier }: Pick<BladeState, 'archetype' | 'phase' | 'tier'>): number {
+  if (phase === 'ride') return RIDE.length / BLADES[archetype].length;
+  return TIER_SCALE[tier] * (phase === 'dart' ? SHOT : 1);
+}

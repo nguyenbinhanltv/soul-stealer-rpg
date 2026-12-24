@@ -3,7 +3,7 @@
  * blade goes through these functions, and none of them can make it jump or flip.
  */
 import { BLADES, TICK, TIER_SCALE } from './config';
-import { clamp, share, TAU } from './math';
+import { clamp, length, share, TAU } from './math';
 import type { BladeArchetype, BladePhase, BladeTier } from './types';
 import { nextId, type Blade, type World } from './world';
 
@@ -161,3 +161,14 @@ export function settleRoll(blade: Blade, sway = 0): void {
   blade.spin += (ROLL_FREQUENCY * ROLL_FREQUENCY * (rest - blade.roll) - 2 * ROLL_DAMPING * ROLL_FREQUENCY * blade.spin) * TICK;
   blade.roll += blade.spin * TICK;
 }
+
+/** Distance on the ground from a point to the stretch a blade covered this tick. */
+export function distanceToPath(blade: Blade, x: number, z: number): number {
+  const sx = blade.x - blade.px;
+  const sz = blade.z - blade.pz;
+  const size = sx * sx + sz * sz;
+  const t = size > 0 ? clamp(((x - blade.px) * sx + (z - blade.pz) * sz) / size, 0, 1) : 0;
+  return length(x - blade.px - sx * t, z - blade.pz - sz * t);
+}
+
+export const isHome = ({ phase }: Pick<Blade, 'phase'>): boolean => phase === 'orbit';

@@ -14,14 +14,15 @@ interface ArsenalProps {
   touch: boolean;
 }
 
-type Place = 'home' | 'away' | 'returning';
+type Place = 'home' | 'away' | 'returning' | 'under';
 
 function placeOf(phase: BladePhase): Place {
   if (phase === 'orbit') return 'home';
+  if (phase === 'ride') return 'under';
   return phase === 'recall' ? 'returning' : 'away';
 }
 
-const PLACE_TEXT: Record<Place, string> = { home: 'at your side', away: 'in the field', returning: 'coming back' };
+const PLACE_TEXT: Record<Place, string> = { home: 'at your side', away: 'in the field', returning: 'coming back', under: 'under your feet' };
 
 interface SlotProps {
   blade: HudBlade | undefined;
@@ -139,10 +140,11 @@ function Ability({ label, hotkey, ready, className }: AbilityProps) {
 }
 
 function Dash() {
-  const ready = useHud((s) => s.dash);
+  const rides = useHud((s) => s.ride > 0);
+  const ready = useHud((s) => (s.ride > 0 ? s.ride : s.dash));
   const held = useHud((s) => s.held);
   const cuts = useHud((s) => s.issen || s.held);
-  return <Ability label={held ? 'Tear free' : cuts ? ISSEN.meaning : 'Dash'} hotkey="Space" ready={ready} className={cuts ? 'ability--dash ability--cuts' : 'ability--dash'} />;
+  return <Ability label={held ? 'Tear free' : cuts ? ISSEN.meaning : rides ? 'Riding' : 'Dash'} hotkey="Space" ready={ready} className={cuts ? 'ability--dash ability--cuts' : 'ability--dash'} />;
 }
 
 export const VOLLEY_LABEL: Record<VolleyState['phase'], string> = {

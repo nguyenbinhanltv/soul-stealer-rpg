@@ -92,7 +92,7 @@ export function createTrails(kit: Kit): SceneSystem {
           entry.wheeling = wheeling;
           if (pose.archetype !== 'slash') trail.clear();
         }
-        const moving = pose.present && (pose.phase === 'flight' || pose.phase === 'recall');
+        const moving = pose.present && (pose.phase === 'flight' || pose.phase === 'dart' || pose.phase === 'recall');
         if (wheeling) {
           look.style = WHEELING.style;
           look.life = WHEELING.life;
@@ -124,7 +124,7 @@ export function createTrails(kit: Kit): SceneSystem {
           if (pose.archetype === 'slash') trail.record(now, pose.base, pose.tip);
           else {
             // A thrust is drawn by the point; on the way home the point only swings about.
-            const pen = pose.archetype === 'pierce' && pose.phase === 'flight' ? pose.tip : pose.middle;
+            const pen = pose.archetype === 'pierce' && pose.phase !== 'recall' ? pose.tip : pose.middle;
             trail.record(now, pen, pen);
           }
         }

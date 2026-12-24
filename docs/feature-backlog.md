@@ -4,6 +4,20 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-24: Ngự Kiếm Phi Hành, riding the sword
+
+- Whoever does not let go of the dash steps on to the best blade at his side, and crosses the pond on it for 2.2 seconds at most. It is twice as fast as running, and it turns like something with weight: he leans into the curve, and the shore and the lanterns lead him round instead of stopping him.
+  - Rings of water pass beneath him, and the hands of drowned ghosts do not reach him. Everything else does, and a blow throws him off.
+  - Whoever is in his way feels the full blow of that blade, once in each ride, and is thrown aside. It counts as a blow of its family, so a breaker still cracks stone.
+  - When he lets go of the key he leaps off, and the blade shoots on ahead for ten metres, twice as hard, through everybody. Then it comes home by itself.
+  - The price: he cannot slash meanwhile, the blade is missing from his formation, and the dash only starts to recover once he is off.
+  - Calling a volley or the wheel ends the ride at once, and the blade under his feet goes along.
+- New to see: an eighteenth clip for the ronin, side-on with bent knees and the seal pointing ahead (`RIDE` in `scripts/ronin/clips.mjs`); two lines of light and ripples that part behind him, spray that is thrown up on the side he leans to, wind in the air, a leap with a splash at the end. The camera steps back a little and looks further ahead. No new sounds.
+- A note explains it after the third dash of a run, unless he has found out by himself. On a phone it is the Dash button, held.
+- Rules in `src/game/ride.ts`, numbers in `RIDE` (`src/game/config.ts`), pose in `src/render/actors/mounted.ts`, effects in `src/render/vfx/ride.ts`, tests in `tests/ride.test.ts`, pictures from `pnpm verify:web --part ride`.
+- Over 24 bot runs each, beginners fall at wave 16.5 (17.5 before), sensible players at 23.4 (22.6) and experts at 29.9 (29.5). It does less than half a percent of all damage: it is a way to be somewhere else.
+- Chosen with 19 of 20 points for feel, looks, cost and scope, ahead of a gallery of everything met and forged (17) and a crane that fights beside him (17).
+
 ### 2026-12-24: Quỷ Môn, the ghost gate
 
 - A gate that rises at the rim of the pond in the fourth wave of every zone, and the first enemy that fights by letting others in.
@@ -243,4 +257,6 @@ What was added after the first release, newest first, and what may come next.
 
 ## Ideas
 
+- A gallery in which every enemy met and every blade forged can be turned and looked at (17 of 20).
+- A spirit crane that fights beside him (17 of 20).
 - A sandbox with a combat inspector (11 of 20).

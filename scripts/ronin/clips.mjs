@@ -1,5 +1,5 @@
 /**
- * The ronin's seventeen clips, as keys for the channels of a stance (see GUARD in stance.mjs).
+ * The ronin's eighteen clips, as keys for the channels of a stance (see GUARD in stance.mjs).
  * Key times are shares of the clip. Channels a clip leaves out stay on guard.
  */
 import { GUARD, perform, tracksOf } from './stance.mjs';
@@ -199,6 +199,27 @@ const DASH = {
   knee_L: [[0, 8]],
   knee_R: [[0, -10]],
   curl: [[0, 0.45], [0.24, 0.05], [0.8, 0.05], [1, 0.3]],
+};
+
+/** Side-on upon a flying blade, left foot ahead: the knees take up its swaying, the seal points the way, the sword trails. */
+const RIDE = {
+  hips: wave([0, 0.02, -0.15], [0.006, 0.006, 0.014], 0, 1),
+  hips_turn: wave([9, 0, -58], [0.8, 1, 2], 0.08),
+  spine: wave([6, 0, 10], [-1, 0.5, 1], 0.12),
+  chest: wave([5, 0, 14], [-1.4, 0.4, 1.4], 0.17),
+  look: wave([6, 0, -2], [0.8, 0.4, 0.6], 0.24),
+  shoulder_L: wave([-0.008, -0.03, 0.004], [0.001, 0, 0.004], 0.2),
+  shoulder_R: wave([0, 0.03, 0.004], [-0.001, 0, 0.004], 0.2),
+  sword: wave([-150, -22, 0.93], [2, 2.4, 0.004], 0.26),
+  blade: wave([-168, -6], [2.4, 3.2], 0.34),
+  hand: wave([8, 0, 0.9], [1.6, 2, 0.008], 0.24),
+  fingers: wave([4, 8, 40], [1, 2.4, 1.5], 0.32),
+  seal: still(1),
+  curl: still(0.2),
+  foot_L: still([0.02, -0.33, 0, -52, 0]),
+  foot_R: still([-0.02, 0.32, 0, -84, 0]),
+  knee_L: still(4),
+  knee_R: still(-4),
 };
 
 const CAST = {
@@ -424,6 +445,7 @@ const SOLO = {
   idle: [2.4, IDLE, true],
   run: [0.64, RUN, true],
   prowl: [0.56, PROWL, true],
+  ride: [1.2, RIDE, true],
   dash: [0.24, DASH],
   cast: [0.45, CAST],
   recall: [0.45, RECALL],

@@ -49,6 +49,9 @@ const WHEEL_ROOM = 0.12;
 const ART_ROOM = 0.1;
 /** The same while three lotuses are open, and how far it leans towards them. */
 const OFFER_ROOM = 0.08;
+/** Room in front of one who rides, and how far ahead the view runs, in seconds of his way. */
+const RIDE_ROOM = 0.07;
+const RIDE_AHEAD = 0.2;
 const OFFER_SHARE = 0.5;
 /** Candidate points to look at, from close to the ronin to past the middle. */
 const SHARES = [0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6];
@@ -108,13 +111,13 @@ export class CameraRig {
     this.fitLens(want);
     const { fov } = this.lens;
     const drawing = boss?.attack === 'art' ? ART_ROOM : 0;
-    let distance = this.lens.distance * (sim.phase === 'playing' ? 1 + Math.max(drawing, sim.offer ? OFFER_ROOM : 0, WHEEL_ROOM * sim.wheel.presence) : 1);
+    let distance = this.lens.distance * (sim.phase === 'playing' ? 1 + Math.max(drawing, sim.offer ? OFFER_ROOM : 0, sim.player.action === 'ride' ? RIDE_ROOM : 0, WHEEL_ROOM * sim.wheel.presence) : 1);
     let leanX = 0;
     let leanZ = 0;
     const leaping = boss?.attack === 'leap' && (boss.anim === 'windup' || boss.anim === 'attack');
     if (sim.phase === 'playing') {
       // One Flash is too fast to look ahead of.
-      const ahead = sim.player.action === 'issen' ? 0 : 0.16;
+      const ahead = sim.player.action === 'issen' ? 0 : sim.player.action === 'ride' ? RIDE_AHEAD : 0.16;
       leanX = sim.player.vx * ahead;
       leanZ = sim.player.vz * ahead;
       const { myriad } = sim;

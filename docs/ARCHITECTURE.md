@@ -118,6 +118,16 @@ Lightning strikes at once. The moon (`SimState.moons`) and the ridge (`SimState.
 
 A result can still be made up by someone patient. [endless-plan.md](endless-plan.md) describes the replay check that would end that.
 
+## Riding the sword
+
+`ride.ts` holds the whole rule. A dash ends in `finishAction`; if its key is still held (`PlayerInput.dashHeld`), `stepOn` puts him on the best blade at his side. From then on `SimState.ride` says which blade that is, which way it carries him and how far he leans, and `ride` steers him instead of `updatePlayer`: the shore and the lanterns turn him, so nothing stops him.
+
+The blade has two phases of its own. In `ride` it is sprung to a place under his feet, a little early, because he has already moved in that tick. In `dart` it flies straight on after he has leapt off, then takes the ordinary way home (`recall`). A volley or the wheel therefore takes only blades that are at his side (`isHome`), and the volley can be ready while one is still on its way.
+
+Whatever else ends a ride, a blow, his fall or the ten thousand swords, simply changes his action. `watchRide` runs before the blades move, sees that he no longer rides, and lets go of the blade.
+
+In the picture any blade grows to the same length under his feet (`sizeOf` in `palette.ts`) and turns its flat side up. `Lift` (`actors/mounted.ts`) raises him to it and lets him fall when he leaps off; until his feet touch the water he keeps the pose of the clip `ride`. `bankOf` tilts both by the same angle.
+
 ## One Flash
 
 `issen.ts` holds the whole rule. `isBare` says who stands open: elites, stone, umbrellas, toads, ghosts and bosses while they stagger. `startDash` asks `tryIssen` first, and only if nobody bare is near the line of the dash does it become an ordinary one. What is due is written down at once (`Player.issen`: from where, to where, and through whom), so nothing on the way can change it.
