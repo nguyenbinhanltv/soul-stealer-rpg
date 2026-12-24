@@ -118,6 +118,14 @@ The blade wheel follows him like something heavy, and `LEASH` in `wheel.ts` keep
 
 Everything seen of it reads that state: the clip `issen` lasts as long as the action, `Stillness` turns the picture to ink while the sword is out (`uInk` in `post.ts`, which spares souls and danger), and `vfx/issen.ts` draws the slit of light over whoever is open, the line that leads there, and the cut. The ring round the slit burns down with the stagger.
 
+## Ten Thousand Swords
+
+`myriad.ts` holds the rule, and `MYRIAD` in `config.ts` says what happens when. Sword intent is fed by events alone: `play` in `sim.ts` remembers how many there were when the tick began, and `gatherIntent` weighs the ones that have come since. A new deed that should count needs one line in `GAINS`, and nothing else has to know.
+
+From the raised hand to the last blow `isCalling` is true: he cannot be hurt, moved, or do anything else. While the swords rise `isAwed` is true, and `flow` in `still.ts` slows his enemies as still water does. The rain strikes everybody within reach on every other beat. The great sword picks the place where most health stands together, follows whoever stands in the middle of it until `MYRIAD.settles`, and then falls where it is.
+
+`vfx/myriad.ts` draws the swords of light, one instanced draw call for all of them. Each knows from the start when it rises, on which beat it flies and where it lands, so its place follows from the clock and nothing has to be simulated. The great sword (`actors/greatSword.ts`, model `onesword`) is a blade like the nine others and uses their material. It is drawn once, invisibly small, in the first frame of the game, so that its shader is ready when it is called.
+
 ## Look
 
 - Lit materials go through `stylize()` in `src/render/stylized.ts`: rim light, stone grain, wet edges, snow cover, hit flash, dissolve.

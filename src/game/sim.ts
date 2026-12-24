@@ -15,6 +15,7 @@ import { advanceOmen, seekLight } from './omens';
 import { freeOrbs, updateOrbs } from './orbs';
 import { restInPeace, updatePlayer } from './player';
 import { drainFervor, refreshMultipliers } from './progression';
+import { gatherIntent, updateMyriad } from './myriad';
 import { updateRelics } from './relics';
 import { Rng } from './rng';
 import { omenOf } from './signs';
@@ -24,7 +25,7 @@ import { setAction } from './vitals';
 import { beginVigil, keepVigil, updateBlades } from './volley';
 import { changeSeason, startWave, updateWaves } from './waves';
 import { weighFervor } from './wheel';
-import { createBlessings, createFormation, createPlayer, createStill, createWorld, emit, findEnemy, type World } from './world';
+import { createBlessings, createFormation, createIntent, createMyriad, createPlayer, createStill, createWorld, emit, findEnemy, type World } from './world';
 
 type BladeSet = readonly (readonly [BladeArchetype, BladeTier])[];
 
@@ -112,6 +113,7 @@ function moveFoes(w: World): void {
 const hasFallen = (w: World) => w.state.phase === 'dead';
 
 function play(w: World, input: PlayerInput, foesMove: boolean): void {
+  const heard = w.events.length;
   w.state.stats.time += TICK;
   seekLight(w);
   updatePlayer(w, input);
@@ -123,6 +125,7 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
   updateCrescents(w);
   updateLock(w, input.cycleTarget);
   updateBlades(w);
+  updateMyriad(w);
   updateRelics(w);
   updateOrbs(w);
   updateArsenal(w);
@@ -130,6 +133,7 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
   drainFervor(w);
   weighFervor(w);
   refreshMultipliers(w);
+  gatherIntent(w, heard);
 }
 
 /** After the fall the pond goes on living without its ronin. */
@@ -175,6 +179,7 @@ function clearField(w: World): void {
   state.wheel.presence = 0;
   w.bell = null;
   Object.assign(state.still, createStill());
+  Object.assign(state.myriad, createMyriad());
   w.volley.manualLock = false;
   w.arsenal.mergeLeft = 0;
   director.groups = [];
@@ -211,6 +216,7 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   state.blades.length = 0;
   for (const [archetype, tier] of blades) state.blades.push(createBlade(w, archetype, tier, state.blades.length));
   Object.assign(state.soul, { gauge: 0, need: SOUL.baseNeed, fervor: 0, edge: 0, devoured: 0 });
+  Object.assign(state.intent, createIntent());
   state.wheel.ready = false;
   state.volley.cooldown = VOLLEY.cooldown;
   Object.assign(state.formation, createFormation());
@@ -247,7 +253,7 @@ function gotoWave(w: World, number: number): void {
   if (w.state.phase !== 'playing') startRun(w);
   const { player, wave } = w.state;
   clearField(w);
-  if (player.action === 'cast' || player.action === 'recall') setAction(player, 'idle');
+  if (player.action === 'cast' || player.action === 'recall' || player.action === 'myriad') setAction(player, 'idle');
   wave.number = Math.max(1, Math.round(number));
   changeSeason(w, w.state.biome, omenOf(w.state.seed, wave.number));
   startWave(w);

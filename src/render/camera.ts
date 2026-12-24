@@ -21,6 +21,11 @@ const TITLE: Shot = { distance: 8.2, pitch: 0.075, yaw: 0.42, lift: 1.62, aside:
 const SEASON: Shot = { distance: 27, pitch: 0.56, yaw: 0, lift: 1.4, aside: 0, fov: 33 };
 /** How far it follows the ronin meanwhile, on an upright phone and on a wide screen. */
 const SEASON_SHARE = { narrow: 0.8, wide: 0.4 };
+/** The ten thousand swords: further back and lower, so that the one they become has room to fall. */
+const CALL: Shot = { distance: 26, pitch: 0.55, yaw: 0, lift: 3.5, aside: 0, fov: 33 };
+/** How far it looks towards the place where that comes down, and how much faster it moves than usual. */
+const CALL_SHARE = 0.55;
+const CALL_HURRY = 1.5;
 const DEAD: Shot = { distance: 11, pitch: 0.6, yaw: 0.25, lift: 0.5, aside: 0, fov: 30 };
 
 /** Where the ronin and the boss must stay on screen, as fractions of the half frame; the rest belongs to the HUD. */
@@ -91,7 +96,7 @@ export class CameraRig {
     const { dt, time } = frame;
     this.beheld = sim.phase === 'playing' ? Math.max(0, this.beheld - frame.simDt) : 0;
     const boss = sim.boss ? sim.enemies.find((e) => e.id === sim.boss?.enemyId) : undefined;
-    const want = sim.phase === 'title' ? TITLE : sim.phase === 'dead' ? DEAD : boss ? BOSS : this.beheld > 0 ? SEASON : PLAY;
+    const want = sim.phase === 'title' ? TITLE : sim.phase === 'dead' ? DEAD : sim.myriad.active ? CALL : boss ? BOSS : this.beheld > 0 ? SEASON : PLAY;
     const damp = (from: number, to: number, rate: number) => (this.snapped ? MathUtils.damp(from, to, rate, dt) : to);
 
     this.fitLens(want);
@@ -106,6 +111,11 @@ export class CameraRig {
       const ahead = sim.player.action === 'issen' ? 0 : 0.16;
       leanX = sim.player.vx * ahead;
       leanZ = sim.player.vz * ahead;
+      const { myriad } = sim;
+      if (myriad.active) {
+        leanX = (myriad.x - anchors.root.x) * CALL_SHARE;
+        leanZ = (myriad.z - anchors.root.z) * CALL_SHARE;
+      }
       if (sim.offer) {
         const { lotuses } = sim.offer;
         for (const { x, z } of lotuses) {
@@ -113,7 +123,7 @@ export class CameraRig {
           leanZ += ((z - anchors.root.z) / lotuses.length) * OFFER_SHARE;
         }
       }
-      if (boss) {
+      if (boss && !myriad.active) {
         const dx = boss.x - anchors.root.x;
         const dz = boss.z - anchors.root.z;
         // Halfway there it is highest. Past that point it is where it is.
@@ -128,7 +138,8 @@ export class CameraRig {
     // Slower than the ronin himself, so a leaping boss does not yank the view along.
     this.lean.x = damp(this.lean.x, leanX, 3.2);
     this.lean.z = damp(this.lean.z, leanZ, 3.2);
-    const hurry = leaping ? LEAP_HURRY : 1;
+    const calling = want === CALL ? CALL_HURRY : 1;
+    const hurry = leaping ? LEAP_HURRY : calling;
     this.target.copy(anchors.root).add(this.lean);
     // Near the rim, look inwards a little so the pond stays in view, and much more when all of it is to be seen.
     if (sim.phase === 'playing') this.target.multiplyScalar(want === SEASON ? MathUtils.lerp(SEASON_SHARE.narrow, SEASON_SHARE.wide, MathUtils.clamp(this.camera.aspect - 0.6, 0, 1)) : 0.94);
@@ -137,9 +148,9 @@ export class CameraRig {
     const yaw = sim.phase === 'title' ? want.yaw + Math.sin(time * 0.11) * 0.35 : want.yaw;
     const s = this.shot;
     s.distance = damp(s.distance, distance, 2.6 * hurry);
-    s.pitch = damp(s.pitch, want.pitch, 2.6);
+    s.pitch = damp(s.pitch, want.pitch, 2.6 * calling);
     s.yaw = damp(s.yaw, yaw, 2.6);
-    s.fov = damp(s.fov, fov, 2.6);
+    s.fov = damp(s.fov, fov, 2.6 * calling);
     s.aside = damp(s.aside, this.camera.aspect > 1.2 ? want.aside : 0, 2.6);
     this.focus.x = damp(this.focus.x, this.target.x, 7);
     this.focus.y = damp(this.focus.y, this.target.y, 3);

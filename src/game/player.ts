@@ -8,6 +8,7 @@ import { isAlive, isAloft, isHittable } from './enemies/common';
 import { captorOf, holdFast, tearFree } from './enemies/mada';
 import { changeFormation, swiftness } from './formation';
 import { isFlashing, landIssen, pass, tryIssen } from './issen';
+import { heedCall, isCalling } from './myriad';
 import { approach, clamp, countDown, EPSILON, length, lerp, share, smoothstep, turnBetween, turnTowards } from './math';
 import { refreshMultipliers } from './progression';
 import { isStill } from './still';
@@ -21,7 +22,7 @@ const BUFFER = 0.2;
 /** The combo goes on if the next slash starts within this pause. */
 const COMBO_PAUSE = 0.55;
 /** Share of the running speed left during each action. */
-const PACE = { idle: 1, run: 1, dash: 1, issen: 0.6, slash: 0.5, cast: 0.5, recall: 1, hurt: 0.5, dead: 0 } as const;
+const PACE = { idle: 1, run: 1, dash: 1, issen: 0.6, myriad: 0, slash: 0.5, cast: 0.5, recall: 1, hurt: 0.5, dead: 0 } as const;
 const TURN = { run: share(17), slash: share(32), maxRun: 0.3, maxSlash: 0.6 };
 /** Knockback speed of the three slashes for something as light as a husk. */
 const SLASH_PUSH = [2.4, 2.4, 5] as const;
@@ -40,7 +41,8 @@ export function updatePlayer(w: World, input: PlayerInput): void {
   if (input.dash) player.dashBuffer = BUFFER;
   if (input.volley) player.volleyBuffer = BUFFER;
   if (input.wheel) player.wheelBuffer = BUFFER;
-  if (player.dashBuffer > 0 && player.dashCooldownLeft === 0 && !isFlashing(player)) startDash(w, input);
+  heedCall(w, input.myriad);
+  if (player.dashBuffer > 0 && player.dashCooldownLeft === 0 && !isFlashing(player) && !isCalling(w)) startDash(w, input);
   progress(w, input);
   turn(w, input);
   move(w, input);
@@ -212,6 +214,7 @@ function turn(w: World, input: PlayerInput): void {
       return;
     }
     case 'hurt':
+    case 'myriad':
       return;
     default:
       if (wantsToMove(input)) face(player, input.moveX, input.moveZ);

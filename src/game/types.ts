@@ -36,6 +36,8 @@ export interface PlayerInput {
   volley: boolean;
   /** True only on the tick the key went down. Forms the blade wheel, or lets it go. */
   wheel: boolean;
+  /** True only on the tick the key went down. Calls the ten thousand swords, once his intent is full. */
+  myriad: boolean;
   /** True only on the tick the key went down. Takes up the next formation. */
   formation: boolean;
   /** True only on the tick the key went down. */
@@ -44,8 +46,8 @@ export interface PlayerInput {
   toggleAuto: boolean;
 }
 
-/** `issen`: One Flash, a dash through somebody who reels. */
-export type PlayerAction = 'idle' | 'run' | 'dash' | 'issen' | 'slash' | 'cast' | 'recall' | 'hurt' | 'dead';
+/** `issen`: One Flash, a dash through somebody who reels. `myriad`: he calls the ten thousand swords. */
+export type PlayerAction = 'idle' | 'run' | 'dash' | 'issen' | 'myriad' | 'slash' | 'cast' | 'recall' | 'hurt' | 'dead';
 
 /**
  * Lasting gifts, one of three at a time.
@@ -397,6 +399,26 @@ export interface SoulState {
   devoured: number;
 }
 
+/** Kiếm Ý, what skill leaves in him. */
+export interface IntentState {
+  /** 0..1 */
+  charge: number;
+  /** It is full, and the ten thousand swords wait for him to raise his hand. */
+  ready: boolean;
+}
+
+/** Vạn Kiếm Quy Tông, while it lasts. */
+export interface MyriadState {
+  active: boolean;
+  /** Seconds since he raised his hand; MYRIAD says what happens when. */
+  time: number;
+  /** Where the great sword comes down, known once they gather. */
+  x: number;
+  z: number;
+  /** For whom it is meant, or 0. */
+  preyId: number;
+}
+
 /** What a full edge lets fly with the finishing cut. (x, z) is the middle of its leading edge. */
 export interface CrescentState {
   id: number;
@@ -575,6 +597,8 @@ export interface SimState {
   ridges: RidgeState[];
   cores: CoreState[];
   soul: SoulState;
+  intent: IntentState;
+  myriad: MyriadState;
   volley: VolleyState;
   formation: FormationState;
   wheel: WheelState;
@@ -595,7 +619,7 @@ export interface SimState {
   stats: RunStats;
 }
 
-export type DamageSource = 'katana' | 'issen' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky' | 'moon' | 'heaven' | 'peaks';
+export type DamageSource = 'katana' | 'issen' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'myriad';
 
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
@@ -649,6 +673,13 @@ export type GameEvent =
   | { type: 'issen'; x: number; z: number; toX: number; toZ: number; dirX: number; dirZ: number; enemyIds: number[] }
   /** His sword is back in its sheath and the cut tells, on this many. */
   | { type: 'issenLand'; x: number; z: number; dirX: number; dirZ: number; count: number }
+  /** His sword intent is full. */
+  | { type: 'intentReady' }
+  /** He raises his hand; the swords come out of the water; they become one over there; and it comes down. */
+  | { type: 'myriad'; x: number; z: number }
+  | { type: 'myriadRise'; x: number; z: number }
+  | { type: 'myriadGather'; x: number; z: number; radius: number }
+  | { type: 'myriadFall'; x: number; z: number; radius: number }
   | { type: 'dodge'; x: number; z: number }
   /** That dodge came at the last moment, and the pond goes still. */
   | { type: 'still'; x: number; z: number; duration: number }

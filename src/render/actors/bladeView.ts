@@ -6,7 +6,7 @@ import { LAYER_REFLECT, type AssetLibrary } from '../contracts';
 import type { Environment } from '../environment';
 import { formOf, TIER_COLORS, TIER_GLOW } from '../palette';
 import { fxOf, type FxUniforms } from '../stylized';
-import { flatParts, floating, habitsOf, Pieces, type Habit } from './living';
+import { flatParts, floating, habitsOf, Pieces, type Habit, type Places } from './living';
 import { addAfter, extendShader } from './patch';
 import { riseWhenBurning } from './rise';
 import { RONIN_ORDER } from './shade';
@@ -16,7 +16,6 @@ import { turnBetween } from './turns';
 import { weld, weldedMaterial, type Part, type Rims } from './weld';
 
 const ARCHETYPES: readonly BladeArchetype[] = ['slash', 'pierce', 'crush'];
-const RIMS: Rims = { default: 0.45, M_Silver: 0.75, M_Cloth: 0.2 };
 
 /** One shape a blade can have. */
 interface Form {
@@ -37,7 +36,7 @@ export class Forms {
     for (const archetype of ARCHETYPES) {
       this.of[archetype] = [1, 2, 3].map((n) => {
         const name = `blade_${archetype}_${n}`;
-        const { geometry: steel, picture: paint } = weld(assets.parts('blades', name) as Part[], RIMS);
+        const { geometry: steel, picture: paint } = weld(assets.parts('blades', name) as Part[], BLADE_RIMS);
         steel.computeBoundingBox();
         picture = paint;
         const light = flatParts(assets.parts('blades', `light_${archetype}_${n}`)[0].geometry);
@@ -143,8 +142,24 @@ const forge = (material: MeshStandardMaterial, heat: IUniform<Color>, gleam: IUn
     );
   });
 
+/** What moves in the material of a forged blade, see `forge` and `riseWhenBurning`. */
+export interface Embers {
+  span: IUniform<Vector2>;
+  heat: IUniform<Color>;
+  gleam: IUniform<number>;
+  clock: IUniform<number>;
+}
+
+export const embers = (): Embers => ({ span: { value: new Vector2() }, heat: { value: new Color() }, gleam: { value: -1 }, clock: { value: 0 } });
+
+/** Painted steel whose parts float, whose inlays burn, and which comes and goes from one end to the other. */
+export const forgedMaterial = (env: Environment, picture: Texture | null, places: Places, { clock, gleam, heat, span }: Embers): MeshStandardMaterial =>
+  floating(forge(riseWhenBurning(weldedMaterial(env, { picture, thin: false }), span), heat, gleam, clock), places);
+
+export const BLADE_RIMS: Rims = { default: 0.45, M_Silver: 0.75, M_Cloth: 0.2 };
+
 /** Seconds between two gleams, and how long one takes to run from grip to point. */
-const GLEAM = { every: 5.5, takes: 0.9 };
+export const GLEAM = { every: 5.5, takes: 0.9 };
 
 export class BladeView {
   /** The blade shown, or 0. */
@@ -157,10 +172,7 @@ export class BladeView {
   private readonly shadow: MeshDepthMaterial;
   private readonly ribbons: readonly Silk[];
   /** Blades form from the grip to the tip and fade the other way round. */
-  private readonly span = { value: new Vector2() };
-  private readonly heat = { value: new Color() };
-  private readonly gleam = { value: -1 };
-  private readonly clock = { value: 0 };
+  private readonly embers = embers();
   private readonly direction = new Vector3(0, 1, 0);
   private readonly last = new Vector3();
   private form: Form;
@@ -186,8 +198,7 @@ export class BladeView {
   ) {
     const { places } = this.pieces;
     this.form = forms.of.slash[0];
-    const painted = weldedMaterial(env, { picture: forms.picture, thin: false });
-    const material = floating(forge(riseWhenBurning(painted, this.span), this.heat, this.gleam, this.clock), places);
+    const material = forgedMaterial(env, forms.picture, places, this.embers);
     this.fx = fxOf(material);
     this.mesh = new Mesh(this.form.steel, material);
     this.mesh.castShadow = this.mesh.receiveShadow = true;
@@ -198,7 +209,7 @@ export class BladeView {
     this.flame = new SwordLight(env, places);
     this.mesh.add(this.flame.mesh);
     this.ribbons = Array.from({ length: RIBBONS }, (_, i) => new Silk((seed * 0.381966 + i * 0.27) % 1));
-    this.clock.value = seed * 1.7;
+    this.embers.clock.value = seed * 1.7;
   }
 
   get busy(): boolean {
@@ -276,7 +287,7 @@ export class BladeView {
     // Dissolving is only drawn, so a shadow has to go by itself.
     mesh.castShadow = veil < 0.55;
     // It breathes, so that it seems alive next to the others.
-    const awake = this.tier === MAX_TIER ? 0.75 + 0.25 * Math.sin(this.clock.value * 2.1) : 0;
+    const awake = this.tier === MAX_TIER ? 0.75 + 0.25 * Math.sin(this.embers.clock.value * 2.1) : 0;
     this.light(
       this.glow * (1 + 1.6 * evolving * evolving) + forming + CALLED.glow * eager + AWAKE.glow * awake,
       this.aura + 1.3 * evolving + CALLED.aura * eager + AWAKE.aura * awake,
@@ -336,12 +347,13 @@ export class BladeView {
     this.mesh.geometry = form.steel;
     this.flame.mesh.geometry = form.light;
     this.pieces.wear(form.habits);
-    this.span.value.set(max.y, min.y - max.y);
+    this.embers.span.value.set(max.y, min.y - max.y);
   }
 
   private shimmer(dt: number): void {
-    this.clock.value += dt;
-    this.gleam.value = -0.25 + (1.5 * (this.clock.value % GLEAM.every)) / GLEAM.takes;
+    const { clock, gleam } = this.embers;
+    clock.value += dt;
+    gleam.value = -0.25 + (1.5 * (clock.value % GLEAM.every)) / GLEAM.takes;
   }
 
   /** Carries the last orientation over to the new direction by the shortest arc, then adds what the blade has rolled. */
@@ -379,9 +391,9 @@ export class BladeView {
     material.emissive.copy(color);
     material.emissiveIntensity = TIER_GLOW[tier] * glow;
     fx.dissolve.value = dissolve;
-    this.heat.value.copy(color).multiplyScalar(heat);
+    this.embers.heat.value.copy(color).multiplyScalar(heat);
     fx.aura.value.copy(color).multiplyScalar(aura);
     fx.edge.value.copy(color).multiplyScalar(4);
-    this.flame.burn(color, (0.3 + flame * (0.75 + TIER_GLOW[tier] * 0.13)) * (1 - dissolve) ** 2, Math.min(1, flame), this.clock.value);
+    this.flame.burn(color, (0.3 + flame * (0.75 + TIER_GLOW[tier] * 0.13)) * (1 - dissolve) ** 2, Math.min(1, flame), this.embers.clock.value);
   }
 }

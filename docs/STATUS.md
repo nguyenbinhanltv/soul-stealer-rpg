@@ -6,8 +6,8 @@ As of 24 December 2026. The vertical slice is complete and live at https://soul-
 
 | Part | State |
 | --- | --- |
-| Models | Thirteen GLB files, 17.4 MB in total, checked against `scripts/assets/contract.json`. Twelve are built by Blender scripts, among them nine flying weapons in three families; the ronin comes from the workshop of AAA Studio |
-| Combat | Move, dash, auto-slash or manual burst, blades that lock on, fly and return in three formations, or form a wheel fed by fervor, and each family of them undoes one sort of enemy and awakens to a power of its own at the last tier; a dodge at the last moment slows every enemy, and a dash through one that reels cuts it down; souls fill the katana until its third cut lets them fly; elites shield others, explode or slip behind the ronin; toads steal souls until someone fells them; ghosts hold him under water until he tears free |
+| Models | Fourteen GLB files, 17.8 MB in total, checked against `scripts/assets/contract.json`. Thirteen are built by Blender scripts, among them nine flying weapons in three families; the ronin comes from the workshop of AAA Studio |
+| Combat | Move, dash, auto-slash or manual burst, blades that lock on, fly and return in three formations, or form a wheel fed by fervor, and each family of them undoes one sort of enemy and awakens to a power of its own at the last tier; a dodge at the last moment slows every enemy, and a dash through one that reels cuts it down; souls fill the katana until its third cut lets them fly; elites shield others, explode or slip behind the ronin; toads steal souls until someone fells them; ghosts hold him under water until he tears free; what he does well fills his sword intent, which calls ten thousand swords out of the pond |
 | Souls | Orbs, fervor, blade tiers I to V, merging |
 | Progression | Waves without end, each harder than the last, every fifth with a boss: a warden who calls on the season in his second phase, the ronin's own reflection, and a dragon that floods the pond, in turn; an omen over every zone from wave 11 on; lasting strength for every wave survived, endless ranks, three seasons, a blessing out of three lotuses between waves |
 | Leaderboard | Best run of every player, for all time and for the week; server, screens and delivery in [endless-plan.md](endless-plan.md) |
@@ -21,7 +21,7 @@ An independent review before release reported 15 faults. All of them have been d
 
 - Real phones, iOS Safari and Firefox. Only Chromium on an Apple M1 was tested, with touch emulated.
 - The sound by ear. Levels, tuning and clipping were measured from a recording of the running game; nobody has judged how it feels.
-- Balance with people. Bots that play sensibly fall between waves 15 and 30, half of them by wave 23, after 14 minutes. In the bell they come up to six waves further than in the other formations; whether people do is unknown.
+- Balance with people. Bots that play sensibly fall between waves 14 and 33, half of them by wave 23, after 14 minutes. In the bell they come up to six waves further than in the other formations; whether people do is unknown.
 
 ## Known limits
 
@@ -33,5 +33,5 @@ An independent review before release reported 15 faults. All of them have been d
 
 1. Play on a real phone, then tune difficulty and controls.
 2. Listen to it on phone speakers and headphones, then adjust the mix in `src/audio/sounds.ts`.
-3. New models, rigs, clips and effects, the ronin first: [rebuild-plan.md](rebuild-plan.md). He is in the game with all sixteen clips, and so are his flying weapons ([flying-blades-plan.md](flying-blades-plan.md)). His other effects come next, then the enemies.
+3. New models, rigs, clips and effects, the ronin first: [rebuild-plan.md](rebuild-plan.md). He is in the game with all seventeen clips, and so are his flying weapons ([flying-blades-plan.md](flying-blades-plan.md)). His other effects come next, then the enemies.
 4. Stage 4 of [endless-plan.md](endless-plan.md): the replay check against made-up scores.

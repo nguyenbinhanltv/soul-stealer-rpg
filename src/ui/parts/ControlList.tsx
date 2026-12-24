@@ -16,6 +16,7 @@ const CONTROLS: readonly Control[] = [
   { action: 'Dash through attacks and reeling foes', keys: [['Space'], ['Shift']], touch: 'Dash' },
   { action: 'Throw and recall blades', keys: [['E'], ['Right mouse']], touch: 'Volley' },
   { action: 'Blade wheel, once fervor is high', keys: [['R'], ['L']], touch: 'Wheel' },
+  { action: 'Ten thousand swords, once sword intent is full', keys: [['X'], ['O']], touch: 'Tap their name' },
   { action: 'Change formation', keys: [['C'], ['I']], touch: 'Tap the blades' },
   { action: 'Change target', keys: [['Q']], extra: true },
   { action: 'Auto-slash', keys: [['F']], touch: 'Auto', extra: true },

@@ -1,6 +1,6 @@
 /** The blade fan, with dash and volley readiness on either side. */
 import type { CSSProperties } from 'react';
-import { BLADES, FORMATIONS, ISSEN, MAX_BLADES, MAX_TIER, RELICS, WHEEL } from '../../game/config';
+import { BLADES, FORMATIONS, ISSEN, MAX_BLADES, MAX_TIER, MYRIAD, RELICS, WHEEL } from '../../game/config';
 import type { BladePhase, VolleyState } from '../../game/types';
 import { percent, roman } from '../format';
 import { BladeGlyph } from '../parts/BladeGlyph';
@@ -170,6 +170,24 @@ function WheelPrompt() {
   );
 }
 
+/** The ten thousand swords can be called. Fingers tap the words themselves. */
+function CallPrompt({ game, touch }: ArsenalProps) {
+  const ready = useHud((s) => s.calls);
+  if (touch) {
+    return (
+      <button type="button" className="call-prompt" data-ready={ready} disabled={!ready} {...tap(() => game.callSwords())}>
+        <span lang="vi">{MYRIAD.name}</span>
+      </button>
+    );
+  }
+  return (
+    <p className="call-prompt" data-ready={ready} aria-hidden="true">
+      <KeyHint>X</KeyHint>
+      <span lang="vi">{MYRIAD.name}</span>
+    </p>
+  );
+}
+
 export function Arsenal({ game, touch }: ArsenalProps) {
   return (
     <section className="arsenal" aria-label="Blades">
@@ -177,6 +195,7 @@ export function Arsenal({ game, touch }: ArsenalProps) {
       <Fan game={game} touch={touch} />
       {!touch && <Volley />}
       {!touch && <WheelPrompt />}
+      <CallPrompt game={game} touch={touch} />
     </section>
   );
 }

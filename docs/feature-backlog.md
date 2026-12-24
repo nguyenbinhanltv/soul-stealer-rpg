@@ -4,6 +4,19 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-24: Vạn Kiếm Quy Tông, ten thousand swords return to one
+
+- An ultimate. Whatever he does well adds to his *Kiếm Ý*, his sword intent: One Flash, a dodge at the last moment, a blow the bell takes, tearing free, undoing an enemy, a crescent, a cut on the way home, and a little for every soul. A great sword lying on its side under the gauges fills with light. When it is bright to the point, *X* calls (on a phone, a tap on the words).
+  - He raises two fingers. The pond turns to ink, his enemies stand in awe, and 216 swords of light rise out of the water round him, with everything that hides in it.
+  - They rain down for a second and a half on everybody within 15 metres.
+  - Then they pull themselves out of the ground and stream together into one sword as tall as a house. It comes down where most health stands together, on a boss if there is one.
+  - Nothing can touch him from the raised hand to the last blow.
+- It is worth what his blades are worth: the damage is that of all of them together, so it grows with every merge. One call takes about a quarter of a boss.
+- New to see: the great sword (`scripts/blender/models/onesword.py`, 4,137 triangles, 282 KB) with a bronze guard, and twelve small swords in a ring that turns round it; a gesture of the ronin (his seventeenth clip); a camera that steps back for it. No new sounds, only old ones at other pitches.
+- Rules in `src/game/myriad.ts`, numbers in `INTENT` and `MYRIAD` (`src/game/config.ts`), effects in `src/render/vfx/myriad.ts` and `src/render/actors/greatSword.ts`, tests in `tests/myriad.test.ts`, pictures from `pnpm verify:web --part myriad`.
+- Bots call it about every two minutes: four times in a run of a beginner, seven times for a sensible player, twelve times for an expert. Over 24 runs each, beginners fall at wave 15.5 (17.1 before), sensible players at 22.7 (20.7) and experts at 29.0 (30.0). Without a counterweight sensible players came to wave 24.2, so the damage of enemies now grows by 13 % from wave to wave instead of 12.5 %. That costs beginners a little, because they call less often.
+- Chosen with 18 of 20 points for feel, looks, cost and scope, ahead of a sandbox with a combat inspector (11).
+
 ### 2026-12-24: Ma Da, the water ghost
 
 - An enemy that no blade reaches. It swims beneath the ronin, and all that shows of it is black hair on the water. Then the ground under him turns red, and two hands come up.

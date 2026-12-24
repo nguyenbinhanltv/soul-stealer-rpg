@@ -132,6 +132,24 @@
   display: none;
 }
 
+/* Here the words are the button. */
+.ui[data-touch='true'] .call-prompt {
+  /* Ends where the blades do, so it stays off the thumb buttons and on the screen. */
+  right: 0;
+  left: auto;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 1.5px solid rgb(var(--paper));
+  border-radius: 24px;
+  background: rgb(var(--ink) / 0.62);
+  pointer-events: none;
+  transform: translateY(8px);
+}
+.ui[data-touch='true'] .call-prompt[data-ready='true'] {
+  pointer-events: auto;
+  transform: none;
+}
+
 /* Fingers need more room than a pointer does, but the underline stays close to its word. */
 .ui[data-touch='true'] .tool,
 .ui[data-touch='true'] .choice__option {

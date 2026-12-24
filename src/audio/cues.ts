@@ -74,7 +74,7 @@ export function cueFor(event: GameEvent): Cue | null {
       if (event.warded) return { sound: 'catch', rate: 0.6, gain: 0.8, x: event.x };
       if (event.source === 'issen') return { sound: 'crescent', rate: 0.8, gain: 1.1, x: event.x };
       if (event.crit) return { sound: 'crit', x: event.x };
-      return event.source === 'pierce' ? { sound: 'pierce', x: event.x } : { sound: 'cut', gain: event.source === 'katana' ? 1 : event.source === 'wheel' ? 0.5 : 0.75, x: event.x };
+      return event.source === 'pierce' ? { sound: 'pierce', x: event.x } : { sound: 'cut', gain: event.source === 'katana' ? 1 : event.source === 'wheel' || event.source === 'myriad' ? 0.5 : 0.75, x: event.x };
     case 'counter':
       return { ...COUNTER_CUES[event.family][event.climax ? 1 : 0], x: event.x };
     case 'kill': {
@@ -143,6 +143,17 @@ export function cueFor(event: GameEvent): Cue | null {
     // The guard clicks home.
     case 'issenLand':
       return { sound: 'catch', rate: 1.7, gain: 1.1 };
+    // A bell under the pond; it tolls when he calls, and everything that sank there answers.
+    case 'intentReady':
+      return { sound: 'still', rate: 1.5, gain: 0.8 };
+    case 'myriad':
+      return { sound: 'gong', rate: 0.75, gain: 1.1 };
+    case 'myriadRise':
+      return { sound: 'flurry', rate: 0.8, gain: 1.2 };
+    case 'myriadGather':
+      return { sound: 'recall', rate: 0.6, gain: 1.4 };
+    case 'myriadFall':
+      return { sound: 'boom', rate: 0.6, gain: 1.7, x: event.x };
     case 'dodge':
       return { sound: 'dodge' };
     case 'still':

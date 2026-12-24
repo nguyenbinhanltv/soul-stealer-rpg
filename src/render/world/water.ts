@@ -408,7 +408,15 @@ export function createWater(ctx: RenderContext): SceneSystem {
           break;
         case 'grasp':
         case 'dredge':
+        case 'myriad':
           splash(event.x, event.z, 1.1, 4, 1.6, 4);
+          break;
+        case 'myriadRise':
+        case 'myriadFall':
+          splash(event.x, event.z, event.type === 'myriadFall' ? 3.4 : 2, 7, 2.4, 2);
+          break;
+        case 'hit':
+          if (event.source === 'myriad' && !event.crit) splash(event.x, event.z, 0.5, 2.4, 0.9, 5);
           break;
         case 'splash':
           splash(event.x, event.z, 1.5 * event.size, 5, 1.8, 3);

@@ -91,7 +91,7 @@ function advanceVolley(w: World): void {
   const wheelPressed = player.wheelBuffer > 0;
   switch (volley.phase) {
     case 'ready':
-      if (player.action === 'dash' || isFlashing(player)) break;
+      if (player.action === 'dash' || player.action === 'myriad' || isFlashing(player)) break;
       if (wheelPressed && w.state.wheel.ready) raiseWheel(w);
       else if (pressed) launch(w);
       break;
@@ -233,7 +233,7 @@ function recall(w: World): void {
   volley.phase = 'recalling';
   // Blades that come back on their own must not break the ronin's stride.
   const free = player.action === 'idle' || player.action === 'run';
-  if (free || (plan.recallWanted && player.action !== 'dash' && !isFlashing(player))) setAction(player, 'recall', CAST_TIME);
+  if (free || (plan.recallWanted && player.action !== 'dash' && player.action !== 'myriad' && !isFlashing(player))) setAction(player, 'recall', CAST_TIME);
   emit(w, { type: 'recallStart', count: order });
 }
 

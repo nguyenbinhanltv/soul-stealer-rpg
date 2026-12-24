@@ -2,7 +2,7 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, COUNTERS, CRESCENT, FORMATIONS, ISSEN, MADA, OFFER, OMENS, RELICS, RUSH, SHADE, STILL, TEMPER, TICK, TOAD, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, COUNTERS, CRESCENT, FORMATIONS, ISSEN, INTENT, MADA, MYRIAD, OFFER, OMENS, RELICS, RUSH, SHADE, STILL, TEMPER, TICK, TOAD, VOLATILE, WHEEL } from '../game/config';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
 import { lastingPower } from '../game/progression';
@@ -38,7 +38,7 @@ const ELITES: Record<EliteTrait, readonly [string, string]> = {
   volatile: [VOLATILE.name, 'Its core bursts after death, and spares nobody'],
   shade: [SHADE.name, 'It turns to smoke and comes out behind you'],
 };
-const IDLE: PlayerInput = { moveX: 0, moveZ: 0, slash: false, dash: false, volley: false, wheel: false, formation: false, cycleTarget: false, toggleAuto: false };
+const IDLE: PlayerInput = { moveX: 0, moveZ: 0, slash: false, dash: false, volley: false, wheel: false, myriad: false, formation: false, cycleTarget: false, toggleAuto: false };
 
 export class GameApp implements GameCommands {
   readonly sim: Sim = createSim();
@@ -302,6 +302,10 @@ export class GameApp implements GameCommands {
     this.input.press('formation');
   }
 
+  callSwords(): void {
+    this.input.press('myriad');
+  }
+
   sign(name: string): void {
     void this.ladder.sign(name);
   }
@@ -502,6 +506,21 @@ export class GameApp implements GameCommands {
         this.freeze(0.1);
         this.explain('still', STILL.name, 'A dodge at the last moment stills the pond');
         break;
+      case 'intentReady':
+        this.explain('myriad', INTENT.name, 'Your sword intent is full: call the ten thousand swords');
+        break;
+      case 'myriad':
+        this.stillness.begin(event.x, event.z);
+        this.announce('myriad', MYRIAD.name, MYRIAD.meaning);
+        rig.shake(0.3);
+        break;
+      case 'myriadRise':
+        rig.shake(0.36);
+        break;
+      case 'myriadFall':
+        rig.shake(1);
+        this.freeze(0.13);
+        break;
       case 'issen':
         rig.kick(event.dirX, event.dirZ, 0.2);
         break;
@@ -673,7 +692,7 @@ export class GameApp implements GameCommands {
     this.hudTimer -= dt;
     if (this.hudTimer > 0) return;
     this.hudTimer = HUD_INTERVAL;
-    const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, biome, omen } = this.sim.state;
+    const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, biome, omen, intent, myriad } = this.sim.state;
     const host = boss && enemies.find(({ id }) => id === boss.enemyId);
     const drawing = boss && host?.attack === 'art' && host.anim !== 'recover';
     const issen = isCutReady(player, enemies);
@@ -696,6 +715,8 @@ export class GameApp implements GameCommands {
       fervor: soul.fervor,
       edge: soul.edge / CRESCENT.souls,
       wheelReady: wheel.ready,
+      intent: intent.charge,
+      calls: intent.ready && !myriad.active,
       autoSlash: player.autoSlash,
       dash: player.dashCooldown > 0 ? 1 - player.dashCooldownLeft / player.dashCooldown : 1,
       issen,

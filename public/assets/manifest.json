@@ -551,6 +551,39 @@
         "stagger": 1.3
       }
     },
+    "onesword": {
+      "file": "onesword.glb",
+      "bytes": 288820,
+      "sha256": "04e88fd15513e36ce4b5756cac27a2090654041479e984b0fb151bc43be7a852",
+      "triangles": 4137,
+      "vertices": 4747,
+      "drawCalls": 5,
+      "bounds": {
+        "min": [
+          -0.466,
+          -0.313,
+          -0.046
+        ],
+        "max": [
+          0.466,
+          1.515,
+          0.046
+        ]
+      },
+      "materials": [
+        "M_Bronze",
+        "M_Cloth",
+        "M_Jade",
+        "M_Silver"
+      ],
+      "nodes": [
+        "blade_one",
+        "ghosts",
+        "light_one"
+      ],
+      "bones": [],
+      "clips": {}
+    },
     "props": {
       "file": "props.glb",
       "bytes": 271236,
@@ -590,8 +623,8 @@
     },
     "ronin": {
       "file": "ronin.glb",
-      "bytes": 2457536,
-      "sha256": "785f6a43b582c3eed66b58297554e439776b00be23bba21129a96800cae35a89",
+      "bytes": 2566728,
+      "sha256": "24aa3fc49452bdda16a5c9da782a72bbbcc8453ded737ece6a34f5b7bfabe45f",
       "triangles": 33428,
       "vertices": 26215,
       "drawCalls": 14,
@@ -761,6 +794,7 @@
         "death": 1.4,
         "awaken": 1.6,
         "issen": 0.517,
+        "myriad": 4.05,
         "slash_1": 0.4,
         "slash_2": 0.4,
         "slash_3": 0.517,

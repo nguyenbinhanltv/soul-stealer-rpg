@@ -595,7 +595,7 @@ def build_ghosts(families, reach=0.055):
     Flat shapes of the families for swords made of light. Each vertex knows how
     far along the sword it is, and how deep: 0 on the outline, 1 within, and -1
     where the light around it ends. `families` holds outlines and the width of
-    their bright border.
+    their bright border, or None where every stretch brings its own.
     """
     geo, piece = Geo(), []
 
@@ -606,7 +606,7 @@ def build_ghosts(families, reach=0.055):
         piece.extend([index] * len(points))
 
     for index, (spans, border) in enumerate(families):
-        loop = trace([s._replace(bevel=border) for s in spans])
+        loop = trace([s._replace(bevel=border) for s in spans] if border else spans)
         crest = [q for q, _ in inset(loop)]
         n = len(loop)
         band = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]

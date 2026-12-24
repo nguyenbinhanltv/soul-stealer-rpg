@@ -105,6 +105,8 @@ function fall(w: World): void {
   state.player.invulnLeft = 0;
   state.player.heldBy = 0;
   state.still.left = 0;
+  // He can only fall once the great sword is down. What is left of the gesture goes with him.
+  state.myriad.active = false;
   state.offer = null;
   setAction(state.player, 'dead');
   emit(w, { type: 'playerDeath' });

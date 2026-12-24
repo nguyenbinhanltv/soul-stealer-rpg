@@ -25,7 +25,7 @@ export interface HudGift {
 export interface HudBanner {
   /** Changes with every new banner, so it can key an animation. */
   id: number;
-  kind: 'wave' | 'boss' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'temper' | 'omen' | 'formation' | 'counter' | 'relic' | 'issen';
+  kind: 'wave' | 'boss' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'temper' | 'omen' | 'formation' | 'counter' | 'relic' | 'issen' | 'myriad';
   title: string;
   sub: string;
 }
@@ -55,6 +55,10 @@ export interface HudState {
   edge: number;
   /** Fervor is high enough for the blade wheel. */
   wheelReady: boolean;
+  /** Sword intent, 0 to 1. */
+  intent: number;
+  /** It is full, and the ten thousand swords wait for his call. */
+  calls: boolean;
   autoSlash: boolean;
   /** 0..1, 1 = ready. */
   dash: number;
@@ -118,6 +122,8 @@ export const INITIAL_HUD: HudState = {
   fervor: 0,
   edge: 0,
   wheelReady: false,
+  intent: 0,
+  calls: false,
   autoSlash: true,
   dash: 1,
   issen: false,
@@ -199,6 +205,8 @@ export interface GameCommands {
   toggleSound(): void;
   toggleAuto(): void;
   changeFormation(): void;
+  /** The ten thousand swords. */
+  callSwords(): void;
   toggleDebug(): void;
   /** Enters the last run in the leaderboard. */
   sign(name: string): void;

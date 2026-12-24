@@ -27,6 +27,8 @@ import type {
   ShockwaveState,
   SimState,
   StillState,
+  IntentState,
+  MyriadState,
   TelegraphState,
   TongueState,
 } from './types';
@@ -40,6 +42,7 @@ export interface Player extends PlayerState {
   dashBuffer: number;
   volleyBuffer: number;
   wheelBuffer: number;
+  myriadBuffer: number;
   nextCombo: 0 | 1 | 2;
   /** Seconds left in which the next slash continues the combo. */
   comboLeft: number;
@@ -318,6 +321,7 @@ export function createPlayer(facing = 0): Player {
     dashBuffer: 0,
     volleyBuffer: 0,
     wheelBuffer: 0,
+    myriadBuffer: 0,
     nextCombo: 0,
     comboLeft: 0,
     slashFacing: facing,
@@ -335,6 +339,9 @@ export const createBlessings = (): Record<BlessingId, number> => ({ gale: 0, thu
 export const createFormation = (): FormationState => ({ id: 'peacock', time: 1, turn: 0, pturn: 0, restLeft: BELL.close, spent: false });
 
 export const createStill = (): StillState => ({ left: 0, restLeft: 0, span: 1, since: 0, clock: 0 });
+
+export const createIntent = (): IntentState => ({ charge: 0, ready: false });
+export const createMyriad = (): MyriadState => ({ active: false, time: 0, x: 0, z: 0, preyId: 0 });
 
 export function createWorld(): World {
   return {
@@ -362,6 +369,8 @@ export function createWorld(): World {
       formation: createFormation(),
       wheel: { ready: false, presence: 0, x: 0, z: 0, px: 0, pz: 0, angle: 0, pangle: 0 },
       still: createStill(),
+      intent: createIntent(),
+      myriad: createMyriad(),
       lockId: 0,
       wave: { number: 1, remaining: 0, phase: 'intermission', timer: 0 },
       offer: null,

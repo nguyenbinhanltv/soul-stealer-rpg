@@ -19,6 +19,7 @@ import { createLockOn } from './lockon';
 import { createLotuses } from './lotuses';
 import { createMotions } from './motions';
 import { createMultitude } from './multitude';
+import { createMyriad } from './myriad';
 import { createNumbers } from './numbers';
 import { createPassage } from './passage';
 import { createRelics } from './relics';
@@ -49,6 +50,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createWheel(kit),
     createImpacts(kit),
     createIssen(kit),
+    createMyriad(kit),
     createCounters(kit),
     createRelics(kit),
     createArts(kit),

@@ -2,7 +2,7 @@
 import { Color, type IUniform, type Vector3 } from 'three';
 import type { BladeArchetype } from '../../game/types';
 import { flatParts } from '../actors/living';
-import type { RenderContext } from '../contracts';
+import type { AssetName, RenderContext } from '../contracts';
 import { LiveBatch } from './batch';
 import { Pool, progress, type Timed } from './pool';
 import { effectMaterial, ORDER } from './shading';
@@ -67,17 +67,28 @@ export interface Phantom extends Timed {
   readonly tint: Color;
 }
 
+/** Whose shapes they have, how many are left behind at most, and how many are shown at a time besides. */
+export interface Host {
+  name: string;
+  model: AssetName;
+  left: number;
+  shown: number;
+}
+
+const USUAL: Host = { name: 'phantoms', model: 'blades', left: 40, shown: 48 };
+
 export class Phantoms {
   private readonly batch: LiveBatch;
-  private readonly pool = new Pool<Phantom>(40, () => ({ born: 0, life: 1, archetype: 'pierce', size: 1, x: 0, y: 0, z: 0, ax: 0, ay: 1, az: 0, sx: 1, sy: 0, sz: 0, power: 1, cover: 0.3, tint: new Color() }));
+  private readonly pool: Pool<Phantom>;
 
-  constructor(ctx: RenderContext, uniforms: Record<string, IUniform>) {
+  constructor(ctx: RenderContext, uniforms: Record<string, IUniform>, { left, model, name, shown }: Host = USUAL) {
+    this.pool = new Pool<Phantom>(left, () => ({ born: 0, life: 1, archetype: 'pierce', size: 1, x: 0, y: 0, z: 0, ax: 0, ay: 1, az: 0, sx: 1, sy: 0, sz: 0, power: 1, cover: 0.3, tint: new Color() }));
     this.batch = new LiveBatch(ctx.scene, {
-      name: 'phantoms',
-      shape: flatParts(ctx.assets.parts('blades', 'ghosts')[0].geometry),
+      name,
+      shape: flatParts(ctx.assets.parts(model, 'ghosts')[0].geometry),
       material: effectMaterial('phantoms', { uNoise: uniforms.uNoise, uNow: uniforms.uNow }, VERTEX, FRAGMENT),
       layout: { aGrip: 4, aAlong: 4, aSide: 4, aTint: 4 },
-      capacity: this.pool.items.length + 48,
+      capacity: left + shown,
       order: ORDER.ribbon,
       reflect: true,
     });

@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Fourteen parts play side by side, a few at a time, each on a page of its own; the
+// Fifteen parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, boss, rival, dragon, omens, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, myriad, boss, rival, dragon, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -947,6 +947,83 @@ async function playIssen(game) {
   await dispose(game, 'the flashes');
 }
 
+/** Sword intent, and the ten thousand swords it calls: they rise, rain, and fall as one. */
+async function playMyriad(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  await until((state) => state.wave.phase === 'fighting');
+  await until(() => !document.querySelector('.headline'));
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const drain = sim.drainEvents;
+    window.__CALLS__ = [];
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__CALLS__.push(...events.filter((e) => /^(myriad|intentReady|playerHit)/.test(e.type) || (e.type === 'hit' && e.source === 'myriad')));
+      return events;
+    };
+    const { state, debug } = sim;
+    state.enemies.length = state.orbs.length = state.telegraphs.length = window.__CALLS__.length = 0;
+    Object.assign(state.player, { x: 0, z: 2, facing: Math.PI, autoSlash: false, hp: state.player.maxHp });
+    const crowd = [['brute', 1.4, -3.4], ['husk', -0.4, -4.6], ['husk', 3, -4.4], ['kasa', -3.2, -2], ['husk', 4.4, 0.4], ['toad', -4.6, 2.6], ['husk', -1.8, 5.4], ['husk', 2.6, 5]];
+    for (const [kind, x, z] of crowd) {
+      const id = debug.spawn(kind, x, z);
+      Object.assign(state.enemies.find((e) => e.id === id), { anim: 'idle', animDuration: 0, speed: 0.3, cooldown: 1e6, hp: 5e3, maxHp: 5e3 });
+    }
+  });
+  const events = (type) => page.evaluate((name) => window.__CALLS__.filter((e) => e.type === name), type);
+  const prompt = () => page.evaluate(() => document.querySelector('.call-prompt').dataset.ready);
+  const gauge = () => page.locator('.intent svg').getAttribute('aria-valuetext');
+
+  // --- Not yet, and then full ----------------------------------------------------------------------
+  await page.evaluate(() => void (window.__HON_KIEM__.sim.state.intent.charge = 0.6));
+  await page.keyboard.press('KeyX');
+  await page.waitForTimeout(500);
+  check('no sword answers before his intent is full', (await events('myriad')).length === 0 && (await prompt()) === 'false' && (await gauge()) === '60%', await gauge());
+  const told = until(() => document.querySelector('.notes')?.textContent.includes('Kiếm Ý'), undefined, 15_000).then(() => true, () => false);
+  // One soul is enough for the rest.
+  await page.evaluate(() => {
+    const { state, debug } = window.__HON_KIEM__.sim;
+    state.intent.charge = 0.9999;
+    const id = debug.spawn('husk', 0.4, 0.6);
+    Object.assign(state.enemies.find((e) => e.id === id), { anim: 'idle', animDuration: 0, speed: 0, cooldown: 1e6, hp: 1 });
+    state.player.autoSlash = true;
+  });
+  await until(() => window.__HON_KIEM__.hud.get().calls, undefined, 20_000);
+  await page.evaluate(() => void (window.__HON_KIEM__.sim.state.player.autoSlash = false));
+  await page.waitForTimeout(400);
+  await shoot('myriad-ready');
+  check('the last soul fills it, the HUD offers the call, and the first time it is explained', (await prompt()) === 'true' && (await gauge()) === 'Full' && (await told), await gauge());
+
+  // --- They rise, rain, gather and fall ---------------------------------------------------------------
+  // Without that protection, only the call itself keeps him safe.
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    sim.debug.setInvulnerable(false);
+    window.__CALLS__.length = 0;
+    for (const e of sim.state.enemies) if (e.kind !== 'toad') Object.assign(e, { cooldown: 0, speed: 1 });
+  });
+  await page.keyboard.press('KeyX');
+  for (const [name, at] of [['rise', 0.6], ['rain', 1.9], ['gather', 3.3], ['fall', 3.55]]) {
+    await freezeWhen((state, api, time) => state.myriad.time >= time, at, 15_000);
+    await shoot(`myriad-${name}`);
+    await thaw();
+  }
+  await until((state) => !state.myriad.active, undefined, 10_000);
+  const [hits, falls] = [await events('hit'), await events('myriadFall')];
+  const struck = new Set(hits.filter((e) => !e.crit).map((e) => e.enemyId)).size;
+  const crushed = hits.filter((e) => e.crit).length;
+  const before = await page.evaluate(() => {
+    const calls = window.__CALLS__;
+    const at = calls.findIndex((e) => e.type === 'myriadFall');
+    return calls.slice(0, at).filter((e) => e.type === 'playerHit').length;
+  });
+  check('the rain finds everyone, and the great sword falls on the thick of them', struck >= 8 && falls.length === 1 && crushed >= 2, `${struck} struck by the rain, ${crushed} by the great sword`);
+  check('nothing touches him while he calls', before === 0);
+  check('his intent is spent, and the call is gone from the HUD', (await prompt()) === 'false' && (await page.evaluate(() => window.__HON_KIEM__.sim.state.intent.charge)) < 0.6);
+  await dispose(game, 'the ten thousand swords');
+}
+
 /** The warden, from his first blow to his fall, and the season that passes after it. */
 async function playBoss(game) {
   const { page, begin, until, freezeWhen, thaw, shoot, framing } = game;
@@ -1410,12 +1487,18 @@ async function judgeSpeed(game) {
   await until((_, api) => api.app.env.blend === 1);
   report.perf.storm = await measure(3);
 
-  const { fight, season, boss, rival, dragon, storm } = report.perf;
-  const calls = Math.max(fight.calls, season.calls, boss.calls, rival.calls, dragon.calls, storm.calls);
+  // The ten thousand swords on top of all that, from the first to the great one.
+  await page.evaluate(() => void Object.assign(window.__HON_KIEM__.sim.state.intent, { charge: 1, ready: true }));
+  await page.keyboard.press('KeyX');
+  await until((state) => state.myriad.active);
+  report.perf.call = await measure(3.6);
+
+  const { fight, season, boss, rival, dragon, storm, call } = report.perf;
+  const calls = Math.max(fight.calls, season.calls, boss.calls, rival.calls, dragon.calls, storm.calls, call.calls);
   check('draw calls stay in budget', calls <= MAX_DRAW_CALLS, `${calls} of ${MAX_DRAW_CALLS}, including shadow, reflection and post passes`);
   const software = /swiftshader|llvmpipe|software/i.test(report.gpu);
-  const slowest = Math.min(fight.fps, season.fps, boss.fps, rival.fps, dragon.fps, storm.fps);
-  check('frame rate', software || slowest >= 45, `${fight.fps} fps in a fight, ${season.fps} while the season passes, ${boss.fps} with the warden, ${rival.fps} with the rival, ${dragon.fps} with the dragon, ${storm.fps} in a storm${software ? ' (software rendering, not judged)' : ''}`);
+  const slowest = Math.min(fight.fps, season.fps, boss.fps, rival.fps, dragon.fps, storm.fps, call.fps);
+  check('frame rate', software || slowest >= 45, `${fight.fps} fps in a fight, ${season.fps} while the season passes, ${boss.fps} with the warden, ${rival.fps} with the rival, ${dragon.fps} with the dragon, ${storm.fps} in a storm, ${call.fps} under ten thousand swords${software ? ' (software rendering, not judged)' : ''}`);
 }
 
 /** Plays one part from a fresh page to its end. */
@@ -1435,7 +1518,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['myriad', playMyriad], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);

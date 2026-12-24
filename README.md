@@ -24,6 +24,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **Omens from wave 11 on.** Thunder rain, a blood moon and an eclipse each change one rule.
 - **Blessings.** Three lotuses open between waves, and he may take the gift of one. There are eight, with three levels each.
 - **Moments of skill.** A dash at an enemy that reels becomes *Nhất Thiểm*, one cut from the sheath that tells when the sword is home again. A dodge at the last instant slows every enemy, a katana full of souls lets its third cut fly, and high fervor turns the blades into a wheel.
+- **Ten thousand swords.** Everything he does well adds to his sword intent. Once it is full he raises two fingers, and *Vạn Kiếm Quy Tông* begins: every sword that ever sank in the pond rises, rains down on his enemies, and returns to one that falls from the sky.
 - **A leaderboard**, for all time and for the week.
 
 | | |
@@ -44,6 +45,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Giao Long, the flood dragon | It calls the flood: look for the gaps |
 | ![Black hair spread on the water beside the ronin, with a pale forehead in the middle](docs/images/ghost.jpg) | ![A pale woman with black hair risen to the waist, her hands round the legs of the ronin](docs/images/ghost-holds.jpg) |
 | Ma Da, the water ghost, on its way | It has him: dash to tear free |
+| ![Hundreds of swords of light raining down on a crowd round the ronin](docs/images/myriad.jpg) | ![A sword of light as tall as a house, point down over the platform, with twelve small swords in a ring round its guard](docs/images/myriad-one.jpg) |
+| Ten thousand swords | Return to one |
 
 ## Controls
 
@@ -53,6 +56,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Dash through attacks; at the last moment it slows every enemy, and through one that reels it cuts | Space or Shift | Dash |
 | Throw and recall blades | E, K or right mouse button | Volley |
 | Blade wheel, once fervor is high | R or L | Wheel |
+| Ten thousand swords, once sword intent is full | X or O | Tap their name |
 | Next formation: peacock, bell, geese | C or I | Tap the blades |
 | Change target | Q | |
 | Auto-slash on or off | F | Auto |
@@ -108,7 +112,7 @@ The game is a static site built with Vite, Three.js, React and TypeScript. The r
 
 The nine flying weapons are painted by code as well: `scripts/blender/models/blades.py` describes each of them once, and both the mesh and its picture come from that description. [docs/flying-blades-plan.md](docs/flying-blades-plan.md) tells what they mean.
 
-The ronin is made differently. His figure comes from the Character workshop of AAA Studio and lies finished in `scripts/ronin/figure.glb`; his sixteen clips are written in code beside it. `pnpm assets:build --only ronin` puts both together without Blender.
+The ronin is made differently. His figure comes from the Character workshop of AAA Studio and lies finished in `scripts/ronin/figure.glb`; his seventeen clips are written in code beside it. `pnpm assets:build --only ronin` puts both together without Blender.
 
 Commit the GLB files together with the manifest. The game requests each model with its hash from the manifest, so browsers fetch a changed model again.
 
@@ -128,7 +132,7 @@ Commit the GLB files together with the manifest. The game requests each model wi
 
 - **The game says it could not start WebGL 2.** Turn on hardware acceleration in the browser, or try another one.
 - **The leaderboard is closed on your computer.** Node.js is older than 22.13.
-- **`manifest: 12 models, expected 13`.** A model has not been built. Run `pnpm assets:build`.
+- **`manifest: 13 models, expected 14`.** A model has not been built. Run `pnpm assets:build`.
 - **`Blender not found`.** Set `BLENDER_BIN` to the Blender executable.
 
 For releases and the cluster, see [Deployment](docs/DEPLOYMENT.md#troubleshooting). Anything else is welcome as an [issue](https://github.com/nguyenbinhanltv/soul-stealer-rpg/issues).

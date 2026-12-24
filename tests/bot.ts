@@ -3,7 +3,7 @@
  * threats late, misses some of them, keeps moving, and uses its blades. The
  * tests use it to check the rules on thousands of ticks and to judge balance.
  */
-import { ARENA, BELL, CRESCENT, DRAGON, ELITE, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, OFFER, PLAYER, RIVAL, SLASH, STILL, TICK, TOAD } from '../src/game/config';
+import { ARENA, BELL, CRESCENT, DRAGON, ELITE, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, MYRIAD, OFFER, PLAYER, RIVAL, SLASH, STILL, TICK, TOAD } from '../src/game/config';
 import { beforeBillow, besideGap } from '../src/game/hazards';
 import { isSunken } from '../src/game/enemies/common';
 import { isBare, isWithinFlash } from '../src/game/issen';
@@ -17,6 +17,7 @@ export const IDLE: PlayerInput = {
   slash: false,
   dash: false,
   volley: false,
+  myriad: false,
   wheel: false,
   formation: false,
   cycleTarget: false,
@@ -58,6 +59,8 @@ export class Bot {
   private readLeft = 0;
   /** The ghost that has him, and when it will have found out what to do about it. */
   private grip = { id: 0, from: 0 };
+  /** Seconds until it raises its hand, once that is worth it. */
+  private callWait = 0;
 
   /** It takes up one formation and stays in it. */
   constructor(seed: number, skill: Skill = SENSIBLE, formation: FormationId = 'peacock') {
@@ -74,6 +77,7 @@ export class Bot {
     this.evade(state);
     this.struggle(state);
     this.command(state);
+    this.call(state);
     return input;
   }
 
@@ -166,6 +170,19 @@ export class Bot {
     if (!ghost || time < this.grip.from || player.dashCooldownLeft > 0) return;
     this.steer(player.x - ghost.x, player.z - ghost.z);
     this.input.dash = true;
+  }
+
+  /** The ten thousand swords are for a boss, a crowd, or the last moment. */
+  private call({ intent, player, enemies, boss }: SimState): void {
+    if (!intent.ready) {
+      this.callWait = this.rng.range(0.3, 1.2) + this.skill.reaction * 4;
+      return;
+    }
+    const near = enemies.filter((enemy) => isUp(enemy) && Math.hypot(enemy.x - player.x, enemy.z - player.z) < 10);
+    const lord = near.some(({ id, hp, maxHp }) => id === boss?.enemyId && hp > maxHp * 0.1);
+    if (!lord && near.length < (player.hp < player.maxHp * 0.4 ? 2 : 7)) return;
+    this.callWait -= TICK;
+    if (this.callWait <= 0) this.input.myriad = true;
   }
 
   /** Has no favourites, so the balance is that of any three gifts. */
@@ -337,8 +354,8 @@ function total(items: readonly object[]): number {
 }
 
 function totalOf(state: SimState): number {
-  const { player, soul, volley, wheel, formation, wave, stats, rank, blades, enemies, orbs, projectiles, telegraphs, shockwaves, billows, crescents, cores, moons, ridges } = state;
-  const single = total([player, soul, volley, wheel, formation, wave, stats, rank]);
+  const { player, soul, intent, myriad, volley, wheel, formation, wave, stats, rank, blades, enemies, orbs, projectiles, telegraphs, shockwaves, billows, crescents, cores, moons, ridges } = state;
+  const single = total([player, soul, intent, myriad, volley, wheel, formation, wave, stats, rank]);
   return single + total(blades) + total(enemies) + total(orbs) + total(projectiles) + total(telegraphs) + total(shockwaves) + total(billows) + total(crescents) + total(cores) + total(moons) + total(ridges) + total(state.rival?.blades ?? []);
 }
 
@@ -354,7 +371,7 @@ const SCAN_EVERY = 6;
  * must be true, so that a number gone bad breaks it.
  */
 export function findViolation(state: SimState): string | null {
-  const { player, blades, soul, wave, rank, volley, wheel, formation, still } = state;
+  const { player, blades, soul, wave, rank, volley, wheel, formation, still, intent, myriad } = state;
   if (state.tick % SCAN_EVERY === 0 && !Number.isFinite(totalOf(state))) return `a number is not finite: ${JSON.stringify(state)}`;
   if (!within(player.x, player.z, ARENA.radius)) return 'the ronin left the arena';
   if (!between(player.hp, 0, player.maxHp)) return `health is ${player.hp} of ${player.maxHp}`;
@@ -364,6 +381,8 @@ export function findViolation(state: SimState): string | null {
   }
   if (!between(soul.gauge, 0, soul.need) || !between(soul.fervor, 0, 1)) return `gauge ${soul.gauge}/${soul.need}, fervor ${soul.fervor}`;
   if (!between(soul.edge, 0, CRESCENT.souls)) return `${soul.edge} souls in the edge of the katana`;
+  if (!between(intent.charge, 0, 1) || intent.ready !== (intent.charge === 1)) return `sword intent is ${intent.charge}, ${intent.ready}`;
+  if (myriad.active && (state.phase !== 'playing' || !between(myriad.time, 0, MYRIAD.ends) || !within(myriad.x, myriad.z, ARENA.radius))) return `the swords are called at ${myriad.time} s, ${myriad.x}, ${myriad.z}, while the run is ${state.phase}`;
   if (!Number.isInteger(wave.number) || !(wave.number >= 1) || !(wave.remaining >= 0) || !(wave.timer >= 0)) return `wave ${wave.number} with ${wave.remaining} left`;
   if (!between(rank.points, rank.floor, rank.next - 1)) return `rank ${rank.index} with ${rank.points} points`;
   if (!between(blades.length, 1, MAX_BLADES)) return `${blades.length} blades`;

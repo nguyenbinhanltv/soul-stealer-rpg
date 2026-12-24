@@ -219,6 +219,36 @@ export const WHEEL = {
   stagger: 0.05,
 } as const;
 
+/**
+ * Kiếm Ý: what skill leaves in him, as opposed to what souls do. It lasts for as long as the run, and each
+ * deed adds this share of a full one.
+ */
+export const INTENT = {
+  name: 'Kiếm Ý',
+  meaning: 'Sword intent',
+  gains: { issen: 0.12, still: 0.15, bell: 0.1, freed: 0.1, undone: 0.05, counter: 0.02, crescent: 0.05, cleave: 0.035, soul: 0.003 },
+  /** Seconds a key pressed too early still counts. */
+  buffer: 0.35,
+} as const;
+
+/** Vạn Kiếm Quy Tông: with a full intent, every sword in the pond answers him. All times are seconds from the raising of his hand. */
+export const MYRIAD = {
+  name: 'Vạn Kiếm Quy Tông',
+  meaning: 'Ten thousand swords return to one',
+  /** They come out of the water. Until then his enemies stand in awe. */
+  rises: 0.75,
+  /** Everyone this close is struck on every other beat, by this share of the damage of all his blades. */
+  rain: { from: 1.15, beats: 8, every: 0.2, reach: 15, damage: 0.45, push: 1.2, stagger: 0.2, poise: 5 },
+  /** They leave their prey and become one, over a place that is settled a little later. Then it comes down. */
+  gathers: 2.75,
+  settles: 3.2,
+  falls: 3.45,
+  /** He lowers his hand, and can dash again from the last blow on. */
+  ends: 4.05,
+  /** All of `damage` in the middle, and `edge` of that at the rim. */
+  great: { radius: 4.6, damage: 3, edge: 0.45, push: 9, stagger: 1.5, poise: 60 },
+} as const;
+
 /** Tĩnh Thủy: a dodge at the last moment stills the pond, and with it every enemy. */
 export const STILL = {
   name: 'Tĩnh Thủy',
@@ -491,7 +521,7 @@ export function lordOf(wave: number): (typeof LORDS)[number] {
  * Enemy health and damage are multiplied by these for every wave after the first. From `full` on every blade
  * is at its best, and health grows by `late` instead. Damage never lets up, which is what ends a run.
  */
-export const WAVE_GROWTH = { hp: 1.2, full: 21, late: 1.08, damage: 1.125 } as const;
+export const WAVE_GROWTH = { hp: 1.2, full: 21, late: 1.08, damage: 1.13 } as const;
 
 export function foeHealth(wave: number): number {
   const early = Math.min(wave, WAVE_GROWTH.full) - 1;

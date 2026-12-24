@@ -1,6 +1,6 @@
 /**
  * Puts the ronin of the game together: the figure from the workshop (see figure.py),
- * the sockets the game looks for, what sways on him, and his sixteen clips.
+ * the sockets the game looks for, what sways on him, and his seventeen clips.
  */
 import { readFileSync } from 'node:fs';
 import { EXTTextureWebP } from '@gltf-transform/extensions';

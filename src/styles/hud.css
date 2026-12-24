@@ -459,6 +459,38 @@
   opacity: calc(0.78 + var(--fervor) * 0.22);
 }
 
+/* The great sword on its side: it lights up from the guard to the point. */
+.intent {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 10px;
+  margin-top: 7px;
+}
+.intent svg {
+  flex: 1;
+  min-width: 0;
+  overflow: visible;
+  filter: drop-shadow(0 0 2px rgb(var(--ink) / 0.75));
+}
+.intent__hilt {
+  fill: none;
+  stroke: rgb(var(--paper) / 0.78);
+  stroke-width: 2;
+}
+.intent__blade {
+  fill: rgb(62 63 66 / 0.9);
+  stroke: rgb(var(--paper) / 0.4);
+}
+.intent__light {
+  fill: rgb(var(--paper));
+  stroke: none;
+  transition: clip-path 160ms linear;
+}
+.intent[data-ready='true'] svg {
+  filter: drop-shadow(0 0 5px rgb(var(--paper) / 0.8));
+}
+
 /* --- Bottom centre: the fan, between dash and volley ----------------------------------- */
 
 .arsenal {
@@ -487,6 +519,37 @@
 }
 .wheel-prompt[data-ready='true'] {
   opacity: 1;
+  transform: translate(-50%, 0);
+}
+/* The words glow for as long as the swords wait. */
+.call-prompt {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: rgb(var(--paper));
+  font-size: 17px;
+  white-space: nowrap;
+  opacity: 0;
+  text-shadow:
+    0 0 3px rgb(var(--ink)),
+    0 0 14px rgb(var(--paper) / 0.75);
+  visibility: hidden;
+  transform: translate(-50%, 8px);
+  transition:
+    opacity 180ms,
+    visibility 180ms,
+    transform 260ms var(--ease-out);
+}
+/* It makes room for the wheel. */
+.wheel-prompt[data-ready='true'] + .call-prompt {
+  bottom: calc(100% + 38px);
+}
+.call-prompt[data-ready='true'] {
+  opacity: 1;
+  visibility: visible;
   transform: translate(-50%, 0);
 }
 .ability {
