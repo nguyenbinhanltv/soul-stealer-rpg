@@ -718,8 +718,8 @@
     },
     "ronin": {
       "file": "ronin.glb",
-      "bytes": 2760360,
-      "sha256": "c1a0c48d8a4b3bd24f2b641873947080ed1240962732bd8612e291d52a3b6720",
+      "bytes": 2849248,
+      "sha256": "8383133c5be18d3b107d60faadf53695a0178feb03a22ef0a4a103763743e935",
       "triangles": 33428,
       "vertices": 26215,
       "drawCalls": 14,
@@ -900,6 +900,9 @@
         "slash_1": 0.4,
         "slash_2": 0.4,
         "slash_3": 0.517,
+        "thrust": 0.517,
+        "whirl": 0.517,
+        "rise": 0.517,
         "iai_windup": 0.7,
         "iai": 1.2
       }

@@ -141,6 +141,8 @@ export interface Enemy extends EnemyState {
   circleLeft: number;
   /** Random offset that keeps hovering enemies from bobbing in step. */
   sway: number;
+  /** Seconds until a rising cut may throw it into the air again. */
+  groundedLeft: number;
   /** Seconds until a shade may slip away again. */
   slipRest: number;
   /** Its trait has had the last word after its death. */
@@ -332,6 +334,7 @@ export function createPlayer(facing = 0): Player {
     actionTime: 0,
     actionDuration: 0,
     combo: 0,
+    form: 'fall',
     home: false,
     drawn: false,
     dashCooldownLeft: 0,

@@ -391,7 +391,12 @@ export function createWater(ctx: RenderContext): SceneSystem {
           break;
         case 'slash':
           if (event.drawn) splash(event.x + Math.sin(event.facing) * 1.8, event.z + Math.cos(event.facing) * 1.8, 0.9, 5.5, 1.1, 4);
-          splash(event.x + Math.sin(event.facing) * 1.4, event.z + Math.cos(event.facing) * 1.4, 0.28, 3, 0.8, 5);
+          if (event.form === 'whirl') splash(event.x, event.z, 0.8, 5.5, 1, 4);
+          else if (event.form === 'rise') splash(event.x + Math.sin(event.facing) * 1.3, event.z + Math.cos(event.facing) * 1.3, 0.8, 3.4, 1.1, 4);
+          else splash(event.x + Math.sin(event.facing) * 1.4, event.z + Math.cos(event.facing) * 1.4, 0.28, 3, 0.8, 5);
+          break;
+        case 'landed':
+          splash(event.x, event.z, 1, 3.6, 1.4, 4);
           break;
         case 'bladeImpact':
           splash(event.x, event.z, event.archetype === 'crush' ? 1.3 : 0.6, event.archetype === 'crush' ? 4.5 : 2.4, 1.5, 4);

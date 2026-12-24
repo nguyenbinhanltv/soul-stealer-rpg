@@ -2,6 +2,7 @@
 import { constrain } from '../arena';
 import { ARENA, isBoss, PLAYER, TICK } from '../config';
 import { Math } from '../exact';
+import { soar } from '../forms';
 import { dropWarning } from '../hazards';
 import { countDown, length, removeWhere, share, turnTowards } from '../math';
 import type { EliteTrait, EnemyKind } from '../types';
@@ -66,7 +67,7 @@ const fall = (enemy: Enemy) => {
 
 function updateEnemy(w: World, enemy: Enemy): void {
   // Struck in the middle of a leap it comes down where it is.
-  if (enemy.kind === 'toad' && enemy.anim !== 'attack') fall(enemy);
+  if (enemy.kind === 'toad' && enemy.anim !== 'attack' && enemy.thrown === 0) fall(enemy);
   switch (enemy.anim) {
     case 'death':
       halt(enemy);
@@ -92,7 +93,7 @@ function updateEnemy(w: World, enemy: Enemy): void {
 
 /** With the ronin fallen they finish rising, landing or dying; then they turn away and drift off. */
 function loseInterest(w: World, enemy: Enemy): void {
-  if (enemy.anim === 'spawn' || enemy.anim === 'death' || (isAloft(enemy) && enemy.attack !== 'art')) {
+  if (enemy.anim === 'spawn' || enemy.anim === 'death' || enemy.thrown > 0 || (isAloft(enemy) && enemy.attack !== 'art')) {
     updateEnemy(w, enemy);
     return;
   }
@@ -120,7 +121,7 @@ function loseInterest(w: World, enemy: Enemy): void {
 }
 
 /** Whoever is in the air, or deep in the water, gets in nobody's way, and the drowned walk through a gate. */
-const passesBy = (enemy: Enemy) => enemy.kind === 'gate' || isAloft(enemy) || isSunken(enemy) || (enemy.kind === 'mada' && enemy.anim === 'attack');
+const passesBy = (enemy: Enemy) => enemy.kind === 'gate' || enemy.thrown > 0 || isAloft(enemy) || isSunken(enemy) || (enemy.kind === 'mada' && enemy.anim === 'attack');
 
 function separate(enemies: readonly Enemy[]): void {
   for (let i = 0; i < enemies.length; i++) {
@@ -183,9 +184,11 @@ export function updateEnemies(w: World): void {
   for (let i = 0; i < count; i++) {
     const enemy = enemies[i];
     enemy.steadyLeft = countDown(enemy.steadyLeft);
+    enemy.groundedLeft = countDown(enemy.groundedLeft);
     if (isAlive(enemy) && !calm) tickMind(w, enemy);
     if (calm) loseInterest(w, enemy);
     else updateEnemy(w, enemy);
+    soar(w, enemy);
     if (enemy.kind === 'wisp') hover(w, enemy);
     else if (enemy.kind === 'dragon') floatDragon(w, enemy);
   }

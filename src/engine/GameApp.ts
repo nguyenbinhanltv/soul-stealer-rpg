@@ -2,7 +2,7 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, IAIDO, INTENT, isBoss, ISSEN, MADA, MYRIAD, OFFER, OMENS, PARRY, RELICS, RIDE, RUSH, SHADE, STILL, TEMPER, TICK, TOAD, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, IAIDO, INTENT, isBoss, ISSEN, MADA, MYRIAD, OFFER, OMENS, PARRY, RELICS, RIDE, RUSH, SHADE, STILL, TAM_THUC, TEMPER, TICK, TOAD, VOLATILE, WHEEL } from '../game/config';
 import { bondOf, isBonded, wakenedBy } from '../game/bonds';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
@@ -626,7 +626,10 @@ export class GameApp implements GameCommands {
         this.explain('edge', CRESCENT.name, 'The katana is full of souls: its third cut lets them fly');
         break;
       case 'slash':
-        if (!event.drawn) break;
+        if (!event.drawn) {
+          if (event.form !== 'fall') this.explain('iaido', TAM_THUC.name, TAM_THUC.rule);
+          break;
+        }
         rig.shake(0.22);
         rig.kick(Math.sin(event.facing), Math.cos(event.facing), 0.22);
         this.explain('iaido', IAIDO.name, 'Stand still, out of reach, and your next cut is drawn');

@@ -4,6 +4,18 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Tam Thức, three forms
+
+- His step decides what becomes of the third cut, seen from whom he cuts. Standing still he cuts straight down, as before.
+  - Towards them, *Xuyên Vân*: a lunge that goes through everyone in a line of 4.6 m and carries him in, up to a sword's length from his mark.
+  - Away from them, *Hồi Phong*: he leaps back and turns once round himself, and the blade sweeps the whole circle. It turns fire from every side.
+  - To the side, *Thăng Long*: the blade scoops through the water behind him and comes up under them. Husks, umbrellas and toads turn over in the air, come down with a splash and reel. An umbrella or a toad is open to *Nhất Thiểm* meanwhile. The same one cannot be thrown again for three seconds.
+- Against one foe none of them does as much as the cut from above (85 to 97 % of it). What they add is reach, room and time.
+- New to see: three movements of the ronin with the whole body in them (`thrust`, `whirl`, `rise` in `scripts/ronin/clips.mjs`), a needle of light with rings, a full circle, a stroke that rises out of the water, and the somersault. Whoever falls to a thrust does not fall in two.
+- Rules in `src/game/forms.ts`, numbers in `FORMS` and `TOSS` (`src/game/config.ts`), light in `src/render/vfx/slashes.ts`, tests in `tests/forms.test.ts`, pictures from `pnpm verify:web --part forms`. No new sounds.
+- Over 400 runs each, the sensible bot reaches wave 22.3 on average (22.3 before), the expert 27.3 (27.2).
+- Chosen with 18 of 20 points for feel, looks, cost and scope.
+
 ### 2026-12-25: Song Liên, twin lotuses
 
 - Every blessing has a twin. Once both have reached level II they wake a bond:

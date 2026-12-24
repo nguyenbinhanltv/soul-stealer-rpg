@@ -1,6 +1,6 @@
 /** Which sound answers each event of the simulation. */
 import { BIOME_ORDER, isBoss, LANTERNS } from '../game/config';
-import type { AttackId, BiomeId, BladeArchetype, GameEvent } from '../game/types';
+import type { AttackId, BiomeId, BladeArchetype, CutForm, GameEvent } from '../game/types';
 import type { SoundName } from './sounds';
 
 export interface Cue {
@@ -68,11 +68,22 @@ const RELIC_CUES: Record<BladeArchetype, Cue> = {
   crush: { sound: 'frost', rate: 0.5, gain: 1.3 },
 };
 
+/** The third cut by its form: down, through, round and up. */
+const THIRD_CUES: Record<CutForm, Cue> = {
+  fall: { sound: 'heavySlash' },
+  thrust: { sound: 'pierce', rate: 0.72, gain: 1.5 },
+  whirl: { sound: 'heavySlash', rate: 0.84, gain: 1.05 },
+  rise: { sound: 'heavySlash', rate: 1.28 },
+};
+
 export function cueFor(event: GameEvent): Cue | null {
   switch (event.type) {
     case 'slash':
       if (event.drawn) return { sound: 'heavySlash', rate: 1.45, gain: 1.15, x: event.x };
-      return event.combo === 2 ? { sound: 'heavySlash', x: event.x } : { sound: 'slash', rate: event.combo ? 1.12 : 1, x: event.x };
+      if (event.combo === 2) return { ...THIRD_CUES[event.form], x: event.x };
+      return { sound: 'slash', rate: event.combo ? 1.12 : 1, x: event.x };
+    case 'landed':
+      return { sound: 'dash', rate: 0.55, gain: 0.7, x: event.x };
     case 'hit':
       // A shield rings instead of giving way.
       if (event.warded) return { sound: 'catch', rate: 0.6, gain: 0.8, x: event.x };

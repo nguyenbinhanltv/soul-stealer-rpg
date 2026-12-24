@@ -192,6 +192,14 @@ Everything seen of it reads that state: the clip `issen` lasts as long as the ac
 
 Every kind has a few pairs ready (`HALVED` in `enemies.ts`). If they are all in use the next one dies whole, so a crowd costs ten draw calls more at most, and nobody will notice.
 
+## Three forms of the third cut
+
+`formOf` (`forms.ts`) turns the angle between his step and whom he cuts into a `CutForm`, once, when the third cut begins. `FORMS` (`config.ts`) holds the numbers of each: a sector or a straight strip, damage, push, and `stride`, the speed at which he goes with the cut until it lands. `strideIn` stops a thrust short of its mark. The first two cuts and the drawn one always have the form `fall`.
+
+The rising cut calls `toss`. Whoever is light, stands on the water and belongs to nobody's shield reels and gets `EnemyState.thrown`, the seconds since. `soar` moves it along its arc on every tick, dead or alive, and `groundedLeft` keeps the same foe from being juggled. The view only adds the somersault about its middle (`EnemyView.tumble`).
+
+The clips `thrust`, `whirl` and `rise` begin where `slash_2` ends, so each is solved together with the two cuts before it (`GROUPS` in `clips.mjs`). The channel `whirl` turns the whole figure, feet and sword included, and `aim` keeps the point of the blade on its line against the wish of the wrist. A lunge and a leap take the legs along until the feet are down again (`STRIDES` in `actors/player.ts`); after that they may run.
+
 ## The drawn cut
 
 `iaido.ts` decides when his sword goes home: `tendSword` counts the seconds he stands still with nobody within `IAIDO.clear`, and then starts the action `sheathe`, which any key and any enemy may interrupt. `PlayerState.home` holds from the click of the guard until `setAction` begins something that needs the sword in his hand. `cutOf` and `landsAt` say what the next slash is like, so `trySlash` and `landSlash` know no special case beyond `Player.drawn`.

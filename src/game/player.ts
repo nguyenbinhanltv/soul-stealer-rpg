@@ -2,7 +2,7 @@
 import { constrain } from './arena';
 import { isBonded } from './bonds';
 import { strikeEnemy } from './combat';
-import { DIPPER, GIFTS, IAIDO, PLAYER, SLASH, TICK } from './config';
+import { DIPPER, FORMS, GIFTS, IAIDO, PLAYER, SLASH, TICK } from './config';
 import { loose } from './crescent';
 import { isHeavy } from './enemies';
 import { isAlive, isAloft, isHittable } from './enemies/common';
@@ -10,6 +10,7 @@ import { isBarred } from './enemies/gate';
 import { captorOf, holdFast, tearFree } from './enemies/mada';
 import { Math } from './exact';
 import { changeFormation, swiftness } from './formation';
+import { formIn, formOf, strideIn, toss, within } from './forms';
 import { bringHome, cutOf, landsAt, tendSword } from './iaido';
 import { isFlashing, landIssen, pass, tryIssen } from './issen';
 import { heedCall, isCalling } from './myriad';
@@ -31,8 +32,8 @@ const COMBO_PAUSE = 0.55;
 /** Share of the running speed left during each action. */
 const PACE = { idle: 1, run: 1, sheathe: 1, dash: 1, ride: 1, issen: 0.6, myriad: 0, slash: 0.5, guard: 0.3, parry: 0.3, cast: 0.5, recall: 1, hurt: 0.5, dead: 0 } as const;
 const TURN = { run: share(17), slash: share(32), maxRun: 0.3, maxSlash: 0.6 };
-/** Knockback speed of the three slashes for something as light as a husk. */
-const SLASH_PUSH = [2.4, 2.4, 5] as const;
+/** Knockback speed of the first two slashes for something as light as a husk. */
+const SLASH_PUSH = 2.4;
 /** Standing still, he steps into a slash until this close. */
 const STEP_IN = { gap: 1, speed: 1.8 };
 const PUSH_DECAY = share(10);
@@ -178,6 +179,8 @@ function trySlash(w: World, input: PlayerInput): boolean {
   const mark = foe ?? fire;
   if (mark) player.slashFacing = Math.atan2(mark.x - player.x, mark.z - player.z);
   else player.slashFacing = wantsToMove(input) ? Math.atan2(input.moveX, input.moveZ) : player.facing;
+  // Fire has to come to him, and with somebody holding his legs he cannot step.
+  player.form = player.combo === 2 && !fire && player.heldBy === 0 ? formOf(input, player.slashFacing) : 'fall';
   const { range, halfAngle, lasts } = cutOf(player, player.combo);
   const duration = lasts / player.attackSpeed;
   player.drawn = player.home;
@@ -188,6 +191,7 @@ function trySlash(w: World, input: PlayerInput): boolean {
     z: player.z,
     facing: player.slashFacing,
     combo: player.combo,
+    form: player.form,
     range,
     halfAngle,
     duration,
@@ -201,9 +205,9 @@ function landSlash(w: World): void {
   const { player, enemies, blessings } = w.state;
   const { drawn } = player;
   const { range, halfAngle } = drawn ? IAIDO : SLASH;
-  const power = drawn ? IAIDO.damage : SLASH.comboMul[player.combo];
-  const push = drawn ? IAIDO.push : SLASH_PUSH[player.combo];
-  const { stagger, poise } = drawn ? IAIDO : { stagger: 0, poise: 0 };
+  const form = formIn(player);
+  const { damage: power, push, stagger } = drawn ? IAIDO : (form ?? { damage: SLASH.comboMul[player.combo], push: SLASH_PUSH, stagger: 0 });
+  const poise = drawn ? IAIDO.poise : 0;
   const opening = SLASH.critChance + GIFTS.thunder.crit * blessings.thunder;
   const opened: Enemy[] = [];
   player.slashLanded = true;
@@ -212,14 +216,12 @@ function landSlash(w: World): void {
     const dirX = enemy.x - player.x;
     const dirZ = enemy.z - player.z;
     const distance = length(dirX, dirZ);
-    if (distance - enemy.radius > range) continue;
-    // Wide bodies count as soon as the arc touches their side.
-    const slack = distance > enemy.radius ? Math.asin(enemy.radius / distance) : Math.PI;
-    if (Math.abs(turnBetween(player.slashFacing, Math.atan2(dirX, dirZ))) > halfAngle + slack) continue;
+    const aside = turnBetween(player.slashFacing, Math.atan2(dirX, dirZ));
+    if (!within(form ?? { range, halfAngle, halfWidth: 0 }, distance, aside, enemy.radius)) continue;
     // In still water he sees every opening.
     const crit = w.rng.chance(opening) || drawn || isStill(w);
     const damage = SLASH.damage * power * player.damageMul * (crit ? SLASH.critMul : 1);
-    strikeEnemy(w, enemy, { damage, dirX, dirZ, push, stagger, poise, crit, source: 'katana' });
+    if (strikeEnemy(w, enemy, { damage, dirX, dirZ, push, stagger, poise, crit, source: 'katana' }) && form === FORMS.rise) toss(w, enemy);
     if (crit) opened.push(enemy);
   }
   callLightning(w, opened);
@@ -228,7 +230,7 @@ function landSlash(w: World): void {
 
 function deflect(w: World): void {
   const { player } = w.state;
-  const { range, halfAngle } = player.drawn ? IAIDO : SLASH;
+  const { range, halfAngle } = player.drawn ? IAIDO : formIn(player) === FORMS.whirl ? FORMS.whirl : SLASH;
   turnBolts(w, player.slashFacing, range, halfAngle);
 }
 
@@ -321,6 +323,12 @@ function cutThrough(w: World): void {
 
 /** Accelerates towards the wanted velocity by the shortest way, so changes of direction feel immediate. */
 function steer(w: World, player: Player, input: PlayerInput): void {
+  const stride = strideIn(w);
+  if (stride !== 0) {
+    player.vx = Math.sin(player.slashFacing) * stride;
+    player.vz = Math.cos(player.slashFacing) * stride;
+    return;
+  }
   let goalX = 0;
   let goalZ = 0;
   if (wantsToMove(input)) {

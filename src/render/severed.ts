@@ -1,5 +1,5 @@
 /** Nhất Đao Lưỡng Đoạn, one stroke, two halves: tells which deaths were dealt by the edge of a blade, and how it went through. */
-import type { DamageSource, EnemyKind, GameEvent } from '../game/types';
+import type { CutForm, DamageSource, EnemyKind, GameEvent } from '../game/types';
 
 /** A plane through a body. `front` is the heading of the blow, and `roll` turns the plane about it: 0 lies flat, a quarter turn stands upright. */
 export interface Cut {
@@ -19,7 +19,9 @@ export const STANDS = 0.07;
 const WHOLE: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['mada', 'warden', 'rival', 'dragon', 'gate']);
 
 /** The ronin's three cuts as they are seen, a little steeper, so that one half slides off the other; and the one he draws. */
-const KATANA = [-0.34, -0.6, 1.12] as const;
+const KATANA = [-0.34, -0.6] as const;
+/** The third by its form. A thrust runs them through, and nobody falls in two from that. */
+const THIRD: Record<CutForm, number | null> = { fall: 1.12, thrust: null, whirl: -0.16, rise: 1.3 };
 const DRAWN = -0.24;
 
 /** Cuts of one sort that come one after another do not all lie the same way. */
@@ -29,14 +31,14 @@ const vary = (id: number, least: number, most: number) => {
 };
 
 export class Severed {
-  private roll = 0;
+  private roll: number | null = 0;
   private struck = 0;
   private source: DamageSource | null = null;
   private front = 0;
 
   /** Every event has to pass through here, in order. Returns the cut if this one is a body falling in two. */
   read(event: GameEvent): Cut | null {
-    if (event.type === 'slash') this.roll = event.drawn ? DRAWN : KATANA[event.combo];
+    if (event.type === 'slash') this.roll = event.drawn ? DRAWN : event.combo === 2 ? THIRD[event.form] : KATANA[event.combo];
     else if (event.type === 'hit') {
       this.struck = event.enemyId;
       this.source = event.source;

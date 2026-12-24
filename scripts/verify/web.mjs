@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Twenty-seven parts play side by side, a few at a time, each on a page of its own; the
+// Twenty-eight parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, turning, parry, halves, bonds, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, turning, parry, halves, bonds, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -829,6 +829,95 @@ async function playIaido(game) {
   const after = await player();
   check('with somebody that close the sword stays in his hand', !after.home && after.action !== 'sheathe', after.action);
   await dispose(game, 'the drawn cut');
+}
+
+/** The third cut goes where he steps: through them, all round, or up from the water. */
+async function playForms(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const drain = sim.drainEvents;
+    const heard = new Set(['slash', 'hit', 'tossed', 'landed']);
+    sim.state.wave.timer = 1e9;
+    // Nothing but the katana.
+    sim.state.blades.length = 0;
+    sim.state.player.autoSlash = false;
+    window.__FORMS__ = [];
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__FORMS__.push(...events.filter(({ type }) => heard.has(type)));
+      return events;
+    };
+  });
+  const told = until(() => document.querySelector('.notes')?.textContent.includes('Tam Thức'), undefined, 60_000).then(() => true, () => false);
+
+  /** Stands them round him, holds a key for his step and strikes once. He looks up the screen. */
+  const strike = async (key, foes) => {
+    const ids = await page.evaluate((list) => {
+      const { state, debug } = window.__HON_KIEM__.sim;
+      state.enemies.length = 0;
+      window.__FORMS__.length = 0;
+      Object.assign(state.player, { x: 0, z: 1, px: 0, pz: 1, vx: 0, vz: 0, facing: Math.PI, home: false, action: 'idle', actionTime: 0, actionDuration: 0, combo: 1, nextCombo: 2, comboLeft: 30, calm: 0 });
+      return list.map(([kind, aside, ahead, hp]) => {
+        const id = debug.spawn(kind, aside, 1 - ahead);
+        Object.assign(state.enemies.find((e) => e.id === id), { anim: 'idle', animTime: 0, animDuration: 0, cooldown: 1e6, speed: 0, hp, maxHp: Math.max(hp, 60) });
+        return id;
+      });
+    }, foes);
+    await page.waitForTimeout(250);
+    if (key) await page.keyboard.down(key);
+    await page.keyboard.press('KeyJ', { delay: 60 });
+    return ids;
+  };
+  const heard = (type) => page.evaluate((name) => window.__FORMS__.filter((e) => e.type === name), type);
+  const during = (from) => freezeWhen((state, _, at) => state.player.action === 'slash' && state.player.combo === 2 && state.player.actionTime > at, from, 10_000);
+  const over = async (key) => {
+    await thaw();
+    if (key) await page.keyboard.up(key);
+    await until((state) => state.player.action !== 'slash');
+  };
+  const struck = async (ids) => {
+    const hits = (await heard('hit')).filter(({ source }) => source === 'katana');
+    return ids.map((id) => hits.filter(({ enemyId }) => enemyId === id).length).join('');
+  };
+
+  // --- On the way in ------------------------------------------------------------------------------
+  let ids = await strike('KeyW', [['husk', 0.05, 1.9, 1e5], ['kasa', -0.1, 3.1, 1e5], ['husk', 0.1, 4.4, 1e5], ['brute', -2.7, 2.6, 1e5]]);
+  await during(0.2);
+  await shoot('form-thrust');
+  const lunge = await page.evaluate(() => 1 - window.__HON_KIEM__.sim.state.player.z);
+  await over('KeyW');
+  let form = (await heard('slash'))[0]?.form;
+  check('towards them, the third cut runs them through: everyone in the line, and nobody beside it', form === 'thrust' && (await struck(ids)) === '1110', `${form}, ${await struck(ids)}, ${lunge.toFixed(2)} m`);
+
+  // --- On the way out -----------------------------------------------------------------------------
+  ids = await strike('KeyS', [['husk', 0.2, 1.7, 1e5], ['husk', -2.2, 0.5, 1e5], ['kasa', 1.5, -2.6, 1e5], ['husk', -1.1, -3, 1e5]]);
+  await during(0.24);
+  await shoot('form-whirl');
+  await over('KeyS');
+  form = (await heard('slash'))[0]?.form;
+  const back = await page.evaluate(() => window.__HON_KIEM__.sim.state.player.z - 1);
+  check('away from them, it goes all the way round, and takes him back a step', form === 'whirl' && (await struck(ids)) === '1111' && back > 0.7, `${form}, ${await struck(ids)}, ${back.toFixed(2)} m`);
+
+  // --- And to the side ----------------------------------------------------------------------------
+  ids = await strike('KeyD', [['husk', -0.2, 1.7, 1e5], ['kasa', 1, 1.8, 1e5], ['brute', -1.9, 1.7, 1e5]]);
+  await freezeWhen((state) => state.enemies.some(({ thrown }) => thrown > 0.2), undefined, 10_000);
+  await shoot('form-rise');
+  const high = await page.evaluate(() => window.__HON_KIEM__.sim.state.enemies.map(({ y }) => Number(y.toFixed(2))));
+  await over('KeyD');
+  await until((state) => state.enemies.every(({ thrown }) => thrown === 0));
+  form = (await heard('slash'))[0]?.form;
+  const flights = [(await heard('tossed')).length, (await heard('landed')).length];
+  check('to the side, it comes up from the water and throws the light ones into the air', form === 'rise' && high[0] > 0.6 && high[1] > 0.6 && high[2] === 0 && flights.join() === '2,2', `${form}, ${high.join(', ')} m up`);
+
+  // --- Or none of them ----------------------------------------------------------------------------
+  await strike(null, [['brute', 0, 2.2, 1e5]]);
+  await during(0.2);
+  await over(null);
+  form = (await heard('slash'))[0]?.form;
+  check('standing still he cuts straight down as ever, and the forms are explained once', form === 'fall' && (await told), form);
+  await dispose(game, 'the three forms');
 }
 
 /** Fire that meets his cut goes back to whoever spat it. */
@@ -2635,7 +2724,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);

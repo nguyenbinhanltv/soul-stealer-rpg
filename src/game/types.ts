@@ -74,6 +74,15 @@ export type BlessingId = 'gale' | 'thunder' | 'moons' | 'mirror' | 'ember' | 'lo
  */
 export type BondId = 'storm' | 'moonlit' | 'tide' | 'mail';
 
+/**
+ * What becomes of the third cut:
+ * fall    straight down over the hat, when he stands
+ * thrust  through everyone in a line, on the way in
+ * whirl   all round him, on the way out
+ * rise    from below, to the side; it throws light foes into the air
+ */
+export type CutForm = 'fall' | 'thrust' | 'whirl' | 'rise';
+
 export interface PlayerState {
   x: number;
   z: number;
@@ -93,6 +102,8 @@ export interface PlayerState {
   actionDuration: number;
   /** Which of the three slashes is playing. */
   combo: 0 | 1 | 2;
+  /** What the third of them is like. The others have only one form. */
+  form: CutForm;
   /** His sword is in its scabbard. */
   home: boolean;
   /** The slash that is playing came from there. */
@@ -271,6 +282,8 @@ export interface EnemyState {
   encore: boolean;
   /** One Flash has cut it already while it reels like this. */
   severed: boolean;
+  /** Seconds since a rising cut threw it into the air, or 0. */
+  thrown: number;
   /** 1 on the tick it was hit, fading to 0. */
   flash: number;
   /** How often blades of the family that undoes it have struck it, up to UNDOING.most: cracks in stone, holes in paper. */
@@ -731,7 +744,10 @@ export type DamageSource = 'katana' | 'turned' | 'parry' | 'issen' | 'ride' | 'c
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
   | { type: 'runStart' }
-  | { type: 'slash'; x: number; z: number; facing: number; combo: 0 | 1 | 2; range: number; halfAngle: number; duration: number; burst: boolean; drawn: boolean }
+  | { type: 'slash'; x: number; z: number; facing: number; combo: 0 | 1 | 2; form: CutForm; range: number; halfAngle: number; duration: number; burst: boolean; drawn: boolean }
+  /** A rising cut has thrown somebody into the air; and there they come down again. */
+  | { type: 'tossed'; enemyId: number; x: number; z: number }
+  | { type: 'landed'; enemyId: number; x: number; z: number; radius: number; alive: boolean }
   /** Left in peace, he begins to take his sword home. */
   | { type: 'sheathe'; x: number; z: number; facing: number; duration: number }
   /** The sword is home in its scabbard, and the next cut will be drawn from there. */

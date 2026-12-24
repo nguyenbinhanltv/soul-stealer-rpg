@@ -29,7 +29,7 @@ describe('one stroke, two halves', () => {
   });
 
   it('goes the way of the blow, and as steep as the cut that dealt it', () => {
-    const swing = (combo: 0 | 1 | 2, drawn = false): GameEvent => ({ type: 'slash', x: 0, z: 0, facing: 0, combo, range: 3, halfAngle: 1, duration: 0.3, burst: false, drawn });
+    const swing = (combo: 0 | 1 | 2, drawn = false): GameEvent => ({ type: 'slash', x: 0, z: 0, facing: 0, combo, form: 'fall', range: 3, halfAngle: 1, duration: 0.3, burst: false, drawn });
     const roll = (...swings: GameEvent[]) => read(...swings, hit(1, 'katana', 1, 0), kill(1))[0];
     expect(roll(swing(0)).front).toBeCloseTo(Math.PI / 2);
     expect(Math.abs(roll(swing(0)).roll)).toBeLessThan(0.5);

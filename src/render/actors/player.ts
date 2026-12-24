@@ -2,7 +2,7 @@
 import { Color, MathUtils, Vector3 } from 'three';
 import { MADA, PLAYER } from '../../game/config';
 import { isPassing } from '../../game/issen';
-import type { PlayerState, SimState } from '../../game/types';
+import type { CutForm, PlayerState, SimState } from '../../game/types';
 import type { PlayerAnchors, RenderContext, SceneSystem } from '../contracts';
 import { SOUL_COLOR } from '../palette';
 import { Afterimages, SOUL_GHOSTS } from './afterimages';
@@ -10,7 +10,7 @@ import { Body, type Shape } from './body';
 import { drawnAge, DrawnClock } from './clock';
 import { bankOf, Lift } from './mounted';
 import { HAT, Outfit } from './outfit';
-import { PARRIES, RoninMotion, SLASHES, type Act, type Clip } from './roninMotion';
+import { PARRIES, RoninMotion, SLASHES, THIRDS, type Act, type Clip } from './roninMotion';
 import { RONIN_ORDER, Shade } from './shade';
 import { dampAngle, turnBetween } from './turns';
 import type { Rims } from './weld';
@@ -47,14 +47,20 @@ function clipFor({ phase, player }: Readonly<SimState>): Clip {
   if (phase === 'title') return 'title';
   if (player.action === 'dead') return 'death';
   if (player.action === 'parry') return PARRIES[player.parrySide];
-  if (player.action === 'slash') return player.drawn ? 'draw' : SLASHES[player.combo];
+  if (player.action === 'slash') return player.drawn ? 'draw' : player.combo === 2 ? THIRDS[player.form] : SLASHES[player.combo];
   // With the sword at home his hand stays on the hilt, whatever his legs do.
   if (player.home && player.action !== 'issen') return 'poised';
   return player.action;
 }
 
-/** Legs have their own part in these two, even under a torso that waits. */
-const legsFor = ({ action, home }: Readonly<PlayerState>): Clip | null => (home && (action === 'dash' || action === 'ride') ? action : null);
+/** A lunge and a leap take the legs along until his feet are down again, as a share of the cut. */
+const STRIDES: Partial<Record<CutForm, number>> = { thrust: 0.6, whirl: 0.56 };
+
+/** What the legs do for themselves, or with a torso that would leave them running. */
+function legsFor({ action, home, combo, drawn, form, actionTime, actionDuration }: Readonly<PlayerState>): Clip | null {
+  if (home && (action === 'dash' || action === 'ride')) return action;
+  return action === 'slash' && combo === 2 && !drawn && actionTime < actionDuration * (STRIDES[form] ?? 0) ? THIRDS[form] : null;
+}
 
 /** Keeps an eye on the enemy his blades are locked on; without one the head leads into a turn. */
 function gazeOf({ enemies, lockId, player }: Readonly<SimState>, x: number, z: number, facing: number): number {

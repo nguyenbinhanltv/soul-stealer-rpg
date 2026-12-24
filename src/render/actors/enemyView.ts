@@ -1,6 +1,6 @@
 /** One enemy on screen. The simulation says what it does; this finds the clip, the glow and the way to die that go with it. */
 import { Color, MathUtils, Vector3, type AnimationClip, type MeshStandardMaterial, type Object3D } from 'three';
-import { ELITE, ENEMIES } from '../../game/config';
+import { ELITE, ENEMIES, TOSS } from '../../game/config';
 import type { AttackId, EnemyAnim, EnemyKind, EnemyState } from '../../game/types';
 import type { FrameInfo, RenderContext } from '../contracts';
 import { SOUL_COLOR, TRAIT_COLORS } from '../palette';
@@ -191,6 +191,7 @@ export class EnemyView {
     const { kind } = species;
     this.body = new Body(ctx, species.shape, (material) => species.finish(material, this.wounds.controls));
     this.model = this.body.model;
+    this.model.rotation.order = 'YXZ';
     this.character = CHARACTERS[kind];
     this.motion = new Motion(this.model, [species.clips]);
     this.gullet = kind === 'toad' ? new Gullet(this.model) : null;
@@ -251,6 +252,7 @@ export class EnemyView {
     if (!halves) this.facing = dampAngle(this.facing, enemy.facing, TURN, dt);
     model.position.set(x, y, z);
     model.rotation.y = this.facing;
+    this.tumble(enemy, alpha);
 
     const progress = enemy.animDuration > 0 ? Math.min(1, drawnAge(enemy.animTime, alpha) / enemy.animDuration) : 0;
     if (!halves) {
@@ -278,6 +280,19 @@ export class EnemyView {
   dispose(): void {
     this.leave();
     this.body.dispose();
+  }
+
+  /** Thrown into the air, it goes once head over heels about its middle. */
+  private tumble({ thrown, height }: EnemyState, alpha: number): void {
+    const { position, rotation } = this.model;
+    const share = thrown > 0 && !this.halves ? Math.min(1, drawnAge(thrown, alpha) / TOSS.lasts) : 0;
+    rotation.x = -2 * Math.PI * MathUtils.lerp(share, MathUtils.smootherstep(share, 0, 1), 0.4);
+    if (share === 0) return;
+    const middle = height * 0.5;
+    const ahead = -Math.sin(rotation.x) * middle;
+    position.x += Math.sin(this.facing) * ahead;
+    position.z += Math.cos(this.facing) * ahead;
+    position.y += middle * (1 - Math.cos(rotation.x));
   }
 
   private animate(enemy: EnemyState, progress: number): void {

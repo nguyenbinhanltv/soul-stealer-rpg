@@ -6,6 +6,7 @@
  */
 import { MathUtils, Quaternion, Vector3, type AnimationClip, type Object3D } from 'three';
 import { PLAYER } from '../../game/config';
+import type { CutForm } from '../../game/types';
 import type { Body } from './body';
 import { detachedFromParent, onlyBones, withoutRestTracks } from './clips';
 import { Lead } from './lead';
@@ -19,8 +20,10 @@ const TORSO = 1;
 export const SLASHES = ['slash_1', 'slash_2', 'slash_3'] as const;
 /** By the side to which the sword swings. */
 export const PARRIES = ['parry_1', 'parry_2'] as const;
+/** The third of them by its form. */
+export const THIRDS = { fall: 'slash_3', thrust: 'thrust', whirl: 'whirl', rise: 'rise' } as const satisfies Record<CutForm, string>;
 export type Gait = 'run' | 'prowl';
-export type Clip = (typeof SLASHES)[number] | Gait | 'title' | 'idle' | 'dash' | 'ride' | 'cast' | 'recall' | 'hurt' | 'death' | 'iai_windup' | 'iai' | 'issen' | 'myriad' | 'awaken' | 'sheathe' | 'poised' | 'draw' | 'guard' | (typeof PARRIES)[number];
+export type Clip = (typeof SLASHES)[number] | (typeof THIRDS)[CutForm] | Gait | 'title' | 'idle' | 'dash' | 'ride' | 'cast' | 'recall' | 'hurt' | 'death' | 'iai_windup' | 'iai' | 'issen' | 'myriad' | 'awaken' | 'sheathe' | 'poised' | 'draw' | 'guard' | (typeof PARRIES)[number];
 
 /** What the skeleton is to show. */
 export interface Act {
@@ -52,6 +55,9 @@ const FADE: Record<Clip, number> = {
   slash_1: 0.07,
   slash_2: 0.07,
   slash_3: 0.08,
+  thrust: 0.06,
+  whirl: 0.06,
+  rise: 0.07,
   dash: 0.06,
   ride: 0.14,
   cast: 0.08,
@@ -72,9 +78,9 @@ const FADE: Record<Clip, number> = {
 };
 const LOOPS: ReadonlySet<Clip> = new Set<Clip>(['title', 'idle', 'run', 'prowl', 'ride', 'poised']);
 /** Clips that last exactly as long as the action they show. */
-const TIMED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, 'dash', 'cast', 'recall', 'hurt', 'iai', 'issen', 'myriad', 'draw', 'guard', ...PARRIES]);
+const TIMED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, ...Object.values(THIRDS), 'dash', 'cast', 'recall', 'hurt', 'iai', 'issen', 'myriad', 'draw', 'guard', ...PARRIES]);
 /** Clips the torso can play while the legs keep running. */
-const LAYERED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, 'cast', 'recall', 'hurt', 'poised', 'draw', 'guard', ...PARRIES]);
+const LAYERED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, ...Object.values(THIRDS), 'cast', 'recall', 'hurt', 'poised', 'draw', 'guard', ...PARRIES]);
 
 /** Metres per second at which the legs start and stop running under another action. */
 const SET_OFF = 1.2;

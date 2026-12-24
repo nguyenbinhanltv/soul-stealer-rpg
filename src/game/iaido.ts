@@ -3,7 +3,7 @@
  * home. It stays there while he walks, dashes and commands his blades, and the
  * first cut from the scabbard goes out wider and deeper than any other.
  */
-import { IAIDO, SLASH, TICK } from './config';
+import { FORMS, IAIDO, SLASH, TICK } from './config';
 import { isHittable } from './enemies/common';
 import { length } from './math';
 import type { PlayerState } from './types';
@@ -40,10 +40,11 @@ export function bringHome(w: World): void {
 }
 
 /** What the cut that begins now is like: how close they have to be, how far it reaches and how long it takes. */
-export const cutOf = ({ home }: Readonly<PlayerState>, combo: 0 | 1 | 2) =>
-  home
-    ? { trigger: IAIDO.trigger, range: IAIDO.range, halfAngle: IAIDO.halfAngle, lasts: IAIDO.lasts }
-    : { trigger: SLASH.triggerRange, range: SLASH.range, halfAngle: SLASH.halfAngle, lasts: SLASH.duration[combo] };
+export const cutOf = ({ home, form }: Readonly<PlayerState>, combo: 0 | 1 | 2) => {
+  if (home) return { trigger: IAIDO.trigger, range: IAIDO.range, halfAngle: IAIDO.halfAngle, lasts: IAIDO.lasts };
+  const { range, halfAngle } = combo === 2 ? FORMS[form] : SLASH;
+  return { trigger: SLASH.triggerRange, range, halfAngle, lasts: SLASH.duration[combo] };
+};
 
 /** Seconds into the cut at which it lands. */
 export const landsAt = (player: Player) => player.actionDuration * (player.drawn ? IAIDO.hitAt : SLASH.hitAt);

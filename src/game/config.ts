@@ -1,6 +1,6 @@
 /** Tuning values shared by the simulation, the views and the HUD. */
 import { Math } from './exact';
-import type { BiomeId, BladeArchetype, BladeTier, BlessingId, BondId, EnemyKind, FormationId, OmenId } from './types';
+import type { BiomeId, BladeArchetype, BladeTier, BlessingId, BondId, CutForm, EnemyKind, FormationId, OmenId } from './types';
 
 export const TICK = 1 / 60;
 
@@ -123,6 +123,35 @@ export const SLASH = {
   burstSpeed: 1.25,
   burstDamage: 1.3,
 } as const;
+
+/** Tam Thức: his step decides what becomes of the third cut. */
+export const TAM_THUC = { name: 'Tam Thức', meaning: 'Three forms', rule: 'Your third cut follows your step: in, out or aside' } as const;
+
+export interface FormSpec {
+  /** Metres it reaches, and either how wide it opens to both sides or half the width of a straight strip. */
+  range: number;
+  halfAngle: number;
+  halfWidth: number;
+  /** Times the damage of a first slash. */
+  damage: number;
+  push: number;
+  stagger: number;
+  /** Metres per second along the cut with which he goes with it until it lands. */
+  stride: number;
+}
+
+export const FORMS: Record<CutForm, FormSpec> = {
+  fall: { range: SLASH.range, halfAngle: SLASH.halfAngle, halfWidth: 0, damage: SLASH.comboMul[2], push: 5, stagger: 0, stride: 0 },
+  /** Xuyên Vân, through the clouds. */
+  thrust: { range: 4.6, halfAngle: 0, halfWidth: 0.55, damage: 1.6, push: 7.5, stagger: 0.25, stride: 6 },
+  /** Hồi Phong, the returning wind. */
+  whirl: { range: 3, halfAngle: 3.15, halfWidth: 0, damage: 1.4, push: 6.5, stagger: 0.3, stride: -5.5 },
+  /** Thăng Long, the rising dragon. */
+  rise: { range: 2.8, halfAngle: 1.05, halfWidth: 0, damage: 1.5, push: 1.6, stagger: 0, stride: 0 },
+};
+
+/** Whoever the rising dragon throws: how high, how long they are in the air, how long they reel in all, and how long before it can happen to them again. */
+export const TOSS = { height: 1.35, lasts: 0.62, reels: 0.95, rest: 3 } as const;
 
 /** Cư Hợp: left alone and standing still, he takes the sword home, and the first cut from there is like no other. */
 export const IAIDO = {
