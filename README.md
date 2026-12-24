@@ -21,7 +21,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **A gate to the world below.** *Quỷ Môn* rises at the rim in the last wave before every boss and lets the drowned out. Nothing earned from them stays with the ronin: their souls go back to the gate, and burn on its ridge. Strike while its doors stand open, and it gives everything back when it falls.
 - **Counters.** Moon sabres cut a second soul out of a drowned husk, open a toad's belly and take a ghost's hands off, thunder swords tear lanterns and umbrellas out of whatever they are about to do, and mountain breakers crack stone until it gives way, and smash in the doors of a gate.
 - **Divine weapons.** At the fifth tier a blade awakens. Where it strikes, a sabre leaves a moon in the pond that draws enemies in, a thunder sword calls lightning, and a breaker raises mountains.
-- **Waves without end**, each harder than the last, through spring, autumn and winter. Every fifth brings a boss: a stone warden with an art for each season, the ronin's own reflection, or a dragon that puts the whole pond under water.
+- **Waves without end**, each harder than the last, through spring, autumn and winter. Every fifth brings a boss: a stone warden with an art for each season, the ronin's own reflection, or a dragon that puts the whole pond under water. When one of them rises, the camera goes down to meet it, and a brush writes its name.
 - **Omens from wave 11 on.** Thunder rain, a blood moon and an eclipse each change one rule.
 - **Blessings.** Three lotuses open between waves, and he may take the gift of one. There are eight, with three levels each.
 - **Moments of skill.** A dash at an enemy that reels becomes *Nhất Thiểm*, one cut from the sheath that tells when the sword is home again. A dodge at the last instant slows every enemy, a katana full of souls lets its third cut fly, and high fervor turns the blades into a wheel.
@@ -62,6 +62,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Linh Hạc, the spirit crane, circles above him | It watches his back |
 | ![Old swords standing point down in the dark water in a wide ring, with the dragon and the ronin in the middle and three red strips across the pond](docs/images/duel.jpg) | ![The end of a duel: the time in large figures, and below it three marks for winning, for a good time and for not being hit](docs/images/duel-won.jpg) |
 | Luận Kiếm: a duel in the ring of swords | Time and marks go into the book |
+| ![The stone warden rising behind a black brush stroke with his name on it, cherry trees and a pagoda in the background](docs/images/entrance.jpg) | ![The dragon tearing its mouth open in the rain, its name on a brush stroke below](docs/images/entrance-dragon.jpg) |
+| Xuất Thế: the warden comes into the world | And so does the dragon |
 
 ## Controls
 

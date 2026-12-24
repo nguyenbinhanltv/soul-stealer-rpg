@@ -58,6 +58,7 @@
   animation: open 900ms 80ms var(--ease-out) backwards;
 }
 .headline[data-kind='boss'] .headline__title,
+.headline[data-kind='entrance'] .headline__title,
 .headline[data-kind='zone'] .headline__title {
   font-size: clamp(38px, 8vmin, 76px);
 }

@@ -80,11 +80,14 @@ void main() {
   }
 
   // Three ridges, paler with distance.
-  float azimuth = atan(d.x, -d.z) * 0.3183;
+  // Behind the camera of old the two ends of the skyline meet, so there it passes from one into the other.
+  float astern = atan(-d.x, d.z) * 0.3183;
+  vec2 way = d.z < 0.0 ? vec2(atan(d.x, -d.z) * 0.3183) : astern + vec2(1.0, -1.0);
+  float seam = smoothstep(-0.2, 0.2, astern);
   float soft = fwidth(h) * 1.5 + 1e-4;
   for (int i = 0; i < 3; i++) {
     float f = float(i);
-    float top = 0.145 - f * 0.038 + (ridge(azimuth, 0.42 + f * 0.22, 3.1 + f * 1.7) - 0.5) * (0.24 - f * 0.05);
+    float top = 0.145 - f * 0.038 + (mix(ridge(way.x, 0.42 + f * 0.22, 3.1 + f * 1.7), ridge(way.y, 0.42 + f * 0.22, 3.1 + f * 1.7), seam) - 0.5) * (0.24 - f * 0.05);
     vec3 tone = mix(mix(uHorizon, uFog, 0.35 + f * 0.24), uTop, 0.12 + f * 0.14);
     // Mist pools at their feet. It depends on height alone, or the skyline would streak downwards.
     tone = mix(tone, mix(uHorizon, uFog, 0.5), (1.0 - smoothstep(-0.02, 0.09, h)) * 0.6);

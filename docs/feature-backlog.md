@@ -4,6 +4,16 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Xuất Thế, a lord comes into the world
+
+- When a boss rises, the camera leaves the ronin for two seconds and stands low before whoever comes, with the shore and the sky behind. Bars close in, the panels step back, and a broad brush writes the name on a stroke of ink that runs dry.
+  - Each has a scene of its own: the view climbs from the warden's knees to the lantern in his chest, goes up to the reflection as close as to a mirror, and waits low over the water for the dragon to break through.
+  - It costs him nothing. No boss strikes before the picture is his again, and his keys do nothing meanwhile, so nobody dashes blindly. A dash or a volley cuts it short at any moment, and a pause holds it.
+  - It is shown once in a run for each boss, and once for a duel however often he tries again. After that the brush writes the name over the fight. Whoever has asked the system for less motion keeps the camera where it is.
+- Fixed on the way: the skyline had a step behind the camera, which nobody had looked at before. The ring under a target waits until a boss stands.
+- Shots in `src/render/entrance.ts`, mixed into the picture by `CameraRig.enter` (`src/render/camera.ts`), stroke in `src/ui/parts/Brush.tsx`, tests in `tests/entrance.test.ts`, pictures from `pnpm verify:web --part entrance`. No new models or sounds, and no change to the rules.
+- Chosen with 18 of 20 points for feel, looks, cost and scope.
+
 ### 2026-12-25: Luận Kiếm, crossing swords
 
 - A duel out of the book. On the page of anybody he has met, *Cross swords* calls that foe out: no waves, no gifts, the same three blades of the third tier every time, and a clock.
@@ -291,6 +301,5 @@ What was added after the first release, newest first, and what may come next.
 
 ## Ideas
 
-- Entrances for the bosses: a sweep of the camera and the name in brush strokes (18 of 20).
 - From wave 6 to 15 a lantern wisp throws two bolts that part to both sides of him, so whoever stands still is never hit. One of them should be aimed at him; that makes those waves harder, so it has to be measured over whole runs.
 - A sandbox with a combat inspector (11 of 20).

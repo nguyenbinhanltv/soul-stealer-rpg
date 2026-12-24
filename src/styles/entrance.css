@@ -1,0 +1,103 @@
+/* A boss makes its entrance: the panels step back, bars close in, and a brush writes the name. */
+
+.bars::before,
+.bars::after {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 11vh;
+  background: rgb(var(--ink));
+  content: '';
+  transition: transform 420ms var(--ease-out);
+}
+.bars::before {
+  top: 0;
+  transform: translateY(-101%);
+}
+.bars::after {
+  bottom: 0;
+  transform: translateY(101%);
+}
+[data-entrance='true'] .bars::before,
+[data-entrance='true'] .bars::after {
+  transform: none;
+}
+.hud__top,
+.hud__bottom,
+.touch {
+  transition: opacity 320ms;
+}
+/* The keys under the thumbs still work: they let him go on at once. */
+[data-entrance='true'] :is(.hud__top, .hud__bottom, .touch) {
+  opacity: 0;
+}
+
+.headline[data-kind='entrance'] {
+  position: fixed;
+  top: auto;
+  right: 0;
+  bottom: calc(11vh + 4vh);
+  left: 0;
+}
+.headline[data-kind='entrance'] .headline__sub {
+  margin-top: 0.85em;
+  font-size: clamp(18px, 2.8vmin, 26px);
+  text-shadow:
+    0 0 10px rgb(var(--ink)),
+    0 0 3px rgb(var(--ink) / 0.8);
+}
+/* The stroke is all the shade that a name written on it needs. */
+.headline:is([data-kind='boss'], [data-kind='entrance'])::before {
+  opacity: 0.45;
+}
+.brush {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: min(94%, 13.5em);
+  height: 2.9em;
+  margin-top: -0.32em;
+  fill: rgb(var(--ink) / 0.93);
+  font-size: clamp(38px, 8vmin, 76px);
+  transform: translate(-50%, -50%) rotate(-1.6deg);
+  animation: stroke 620ms 60ms cubic-bezier(0.5, 0, 0.15, 1) both;
+}
+@keyframes stroke {
+  from {
+    clip-path: inset(-10% 100% -10% 0);
+  }
+  to {
+    clip-path: inset(-10% 0 -10% 0);
+  }
+}
+/* The name follows the brush, wet at the edge. */
+.headline:is([data-kind='boss'], [data-kind='entrance']) .headline__title {
+  mask: linear-gradient(100deg, #000 46%, transparent 58%) no-repeat;
+  mask-size: 240% 100%;
+  animation: written 900ms 300ms cubic-bezier(0.35, 0, 0.3, 1) both;
+}
+@keyframes written {
+  from {
+    mask-position: 100% 0;
+  }
+  to {
+    mask-position: 0 0;
+  }
+}
+.headline:is([data-kind='boss'], [data-kind='entrance']) .headline__sub {
+  animation-delay: 800ms;
+}
+.headline:is([data-kind='boss'], [data-kind='entrance']) .headline__sub::before {
+  height: 2px;
+  background: linear-gradient(90deg, transparent, rgb(var(--danger)), transparent);
+  animation-delay: 800ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brush,
+  .headline:is([data-kind='boss'], [data-kind='entrance']) .headline__title {
+    mask: none;
+    animation-name: appear;
+  }
+}

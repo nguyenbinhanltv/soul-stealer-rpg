@@ -29,6 +29,7 @@ export function Hud({ game, active, touch }: HudProps) {
 
   return (
     <div ref={root} className="hud" role="region" aria-label="Run" tabIndex={-1} inert={!active}>
+      <div className="bars" aria-hidden="true" />
       <Offer game={game} />
       <Headline banner={headline} dispatch={dispatch} />
       <div className="hud__top">

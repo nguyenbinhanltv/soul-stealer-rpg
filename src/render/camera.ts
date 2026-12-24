@@ -2,17 +2,8 @@
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
 import type { EnemyKind, SimState } from '../game/types';
 import type { FrameInfo, PlayerAnchors } from './contracts';
-
-interface Shot {
-  distance: number;
-  pitch: number;
-  yaw: number;
-  /** Height of the point looked at. */
-  lift: number;
-  /** Moves the ronin right of centre, as a fraction of the half width, to leave room for text. */
-  aside: number;
-  fov: number;
-}
+import { Entrance, hasEntrance, stage, towards } from './entrance';
+import type { Shot } from './shot';
 
 const PLAY: Shot = { distance: 18.5, pitch: 0.82, yaw: 0, lift: 0.9, aside: 0, fov: 30 };
 const BOSS: Shot = { distance: 22, pitch: 0.78, yaw: 0, lift: 1.3, aside: 0, fov: 31 };
@@ -97,6 +88,12 @@ export class CameraRig {
   private raised = 0;
   /** Seconds left of the look at a new season. */
   private beheld = 0;
+  /** The entrance a boss makes, and the shot of it. */
+  private rising: Entrance | null = null;
+  private readonly scene: Shot = { ...TITLE };
+  /** What is drawn in the end: the shot and the point looked at, mixed with those of an entrance. */
+  private readonly view: Shot = { ...TITLE };
+  private readonly eye = new Vector3();
 
   constructor(private readonly camera: PerspectiveCamera) {}
 
@@ -114,6 +111,23 @@ export class CameraRig {
   /** Steps back for a while, unless motion is to be kept low. */
   behold(seconds: number): void {
     if (this.shakeScale === 1) this.beheld = seconds;
+  }
+
+  /** Leaves the ronin for a moment and shows how a boss rises, unless motion is to be kept low. Says whether it does. */
+  present(id: number, kind: EnemyKind): boolean {
+    if (this.shakeScale !== 1 || !hasEntrance(kind)) return false;
+    this.rising = new Entrance(id);
+    return true;
+  }
+
+  /** As long as this holds, he cannot be seen, and should not have to act. */
+  get presenting(): boolean {
+    return this.rising?.stays ?? false;
+  }
+
+  /** Goes back to him at once. */
+  dismiss(): void {
+    this.rising?.leave();
   }
 
   /** Turns the page about, in radians. */
@@ -215,12 +229,12 @@ export class CameraRig {
 
     this.punch.multiplyScalar(Math.exp(-9 * dt));
     this.trauma = Math.max(0, this.trauma - dt * 1.7);
-    const shake = this.trauma * this.trauma * this.shakeScale;
+    const shake = this.trauma * this.trauma * this.shakeScale * this.enter(frame, sim);
     const wobble = (seed: number) => Math.sin(time * 41 + seed * 17) * 0.6 + Math.sin(time * 67 + seed * 31) * 0.4;
 
-    const flat = Math.cos(s.pitch) * s.distance;
-    const { camera, focus, punch } = this;
-    camera.position.set(focus.x + Math.sin(s.yaw) * flat, focus.y + Math.sin(s.pitch) * s.distance, focus.z + Math.cos(s.yaw) * flat);
+    const { camera, eye: focus, punch, view } = this;
+    const flat = Math.cos(view.pitch) * view.distance;
+    camera.position.set(focus.x + Math.sin(view.yaw) * flat, focus.y + Math.sin(view.pitch) * view.distance, focus.z + Math.cos(view.yaw) * flat);
     camera.position.x += wobble(1) * shake * 0.45 + punch.x * this.shakeScale;
     camera.position.y += wobble(2) * shake * 0.35;
     camera.position.z += punch.z * this.shakeScale;
@@ -230,11 +244,34 @@ export class CameraRig {
     const width = camera.aspect * 1000;
     this.raised = damp(this.raised, sim.phase === 'gallery' && camera.aspect < 0.8 ? RAISED : 0, 2.6);
     camera.setViewOffset(width, 1000, -s.aside * width * 0.5, this.raised * 1000, width, 1000);
-    if (Math.abs(camera.fov - s.fov) > 1e-3) {
-      camera.fov = s.fov;
+    if (Math.abs(camera.fov - view.fov) > 1e-3) {
+      camera.fov = view.fov;
       camera.updateProjectionMatrix();
     }
     camera.updateMatrixWorld();
+  }
+
+  /** Mixes the entrance of a boss into the picture. Returns how much of a shake is left for the closer view. */
+  private enter({ simDt }: FrameInfo, { enemies, phase }: Readonly<SimState>): number {
+    const { eye, focus, scene, shot, view } = this;
+    Object.assign(view, shot);
+    eye.copy(focus);
+    const { rising } = this;
+    if (!rising) return 1;
+    rising.advance(simDt);
+    const boss = enemies.find(({ id }) => id === rising.id);
+    if (!boss || phase !== 'playing' || rising.over) {
+      this.rising = null;
+      return 1;
+    }
+    const share = rising.presence;
+    this.fitLens(stage(boss.kind, boss.facing, rising.time, scene));
+    view.distance = MathUtils.lerp(shot.distance, this.lens.distance, share);
+    view.fov = MathUtils.lerp(shot.fov, this.lens.fov, share);
+    view.pitch = MathUtils.lerp(shot.pitch, scene.pitch, share);
+    view.yaw = towards(shot.yaw, scene.yaw, share);
+    eye.set(MathUtils.lerp(focus.x, boss.x, share), MathUtils.lerp(focus.y, scene.lift, share), MathUtils.lerp(focus.z, boss.z, share));
+    return 1 - 0.65 * share;
   }
 
   /** The shot for the page that is open. */

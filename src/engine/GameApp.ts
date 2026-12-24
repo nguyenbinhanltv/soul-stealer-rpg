@@ -89,6 +89,8 @@ export class GameApp implements GameCommands {
   private foeNow = 0;
   /** Real seconds of slow motion left. */
   private slowLeft = 0;
+  /** The bosses whose entrance he has seen in this run. */
+  private readonly presented = new Set<EnemyKind>();
   /** Seconds until the end of a duel is announced, and how it was won. */
   private verdictLeft = 0;
   private won: { unscathed: boolean } | null = null;
@@ -239,6 +241,7 @@ export class GameApp implements GameCommands {
     this.endRun();
     this.toBeat = this.hud.get().best;
     this.ladder.begin();
+    this.presented.clear();
     this.sim.startRun({ seed: Math.floor(Math.random() * 2 ** 31), biome: this.sim.state.biome });
     this.setOut();
   }
@@ -248,6 +251,8 @@ export class GameApp implements GameCommands {
     if (!this.ctx || this.lost) return;
     this.endRun();
     this.stillness.hearsay = false;
+    // Whoever tries the same one again has seen how it comes.
+    if (this.sim.state.duel?.kind !== kind) this.presented.clear();
     this.sim.startDuel(kind, Math.floor(Math.random() * 2 ** 31));
     this.setOut();
     if (!isBoss({ kind })) this.announce('duel', DUEL.name, `${count(DUEL.foes[kind].count)} at once, against the clock`);
@@ -272,7 +277,7 @@ export class GameApp implements GameCommands {
     this.input.release();
     this.input.enabled = true;
     this.verdictLeft = 0;
-    this.hud.set({ screen: 'playing', banner: null, ladderOpen: false, duel: this.sim.state.duel?.kind ?? null, duelTime: 0, verdict: null });
+    this.hud.set({ screen: 'playing', banner: null, ladderOpen: false, duel: this.sim.state.duel?.kind ?? null, duelTime: 0, verdict: null, entrance: false });
   }
 
   pause(): void {
@@ -438,7 +443,7 @@ export class GameApp implements GameCommands {
         this.accumulator += dt * (1 - 0.7 * MathUtils.smoothstep(this.slowLeft, 0, 0.5));
       }
       while (this.accumulator >= TICK && steps < MAX_STEPS) {
-        this.sim.step(this.input.enabled ? this.input.sample() : IDLE);
+        this.sim.step(this.nextInput());
         this.accumulator -= TICK;
         steps++;
       }
@@ -470,6 +475,7 @@ export class GameApp implements GameCommands {
     this.env.update(dt, this.stillness.pace);
     for (const system of this.systems) system.update(frame, state);
     this.rig.update(frame, state, this.anchors);
+    if (this.hud.get().entrance && !this.rig.presenting) this.hud.set({ entrance: false });
     if (state.offer) this.lotuses = state.offer.lotuses;
     for (let i = 0; i < this.labels.length; i++) this.placeLabel(i);
     this.stillness.show(this.post.feedback, this.camera, this.rig.shakeScale);
@@ -703,7 +709,8 @@ export class GameApp implements GameCommands {
         break;
       case 'bossSpawn':
         rig.shake(0.6);
-        this.announce('boss', event.name, event.epithet);
+        this.present(event.enemyId);
+        this.announce(rig.presenting ? 'entrance' : 'boss', event.name, event.epithet);
         break;
       case 'bossPhase':
         rig.shake(0.7);
@@ -762,6 +769,23 @@ export class GameApp implements GameCommands {
     if (this.hitstopRest > 0 && seconds < 0.1) return;
     this.hitstop = Math.max(this.hitstop, seconds);
     this.hitstopRest = 0.28;
+  }
+
+  /** Shows how a boss rises, the first time in a run that this one does. */
+  private present(id: number): void {
+    const boss = this.sim.state.enemies.find((enemy) => enemy.id === id);
+    if (!boss || this.presented.has(boss.kind) || !this.rig.present(id, boss.kind)) return;
+    this.presented.add(boss.kind);
+    this.hud.set({ entrance: true });
+  }
+
+  /** While a boss makes its entrance the keys do nothing, except that whoever is in a hurry can go on. */
+  private nextInput(): PlayerInput {
+    if (!this.input.enabled) return IDLE;
+    const input = this.input.sample();
+    if (!this.rig.presenting) return input;
+    if (input.dash || input.volley) this.rig.dismiss();
+    return IDLE;
   }
 
   private announce(kind: HudBanner['kind'], title: string, sub: string): void {

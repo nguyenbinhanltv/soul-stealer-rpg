@@ -38,12 +38,13 @@ const PLAY_GUARDS = {
 export function Interface({ game }: { game: PlayableGame | null }) {
   const screen = useHud((s) => s.screen);
   const ladder = useHud((s) => s.ladderOpen);
+  const entrance = useHud((s) => s.entrance);
   const touch = useMediaQuery('(pointer: coarse)');
   const playing = screen === 'playing';
   const menu = { touch, open: true };
 
   return (
-    <div className="ui" data-touch={touch} data-ladder={ladder} {...(playing ? PLAY_GUARDS : {})}>
+    <div className="ui" data-touch={touch} data-ladder={ladder} data-entrance={entrance} {...(playing ? PLAY_GUARDS : {})}>
       {game && (
         <>
           <Fading when={playing || screen === 'paused' || screen === 'dead' || screen === 'verdict'}>{() => <Hud game={game} active={playing} touch={touch} />}</Fading>

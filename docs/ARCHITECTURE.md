@@ -187,6 +187,7 @@ From the raised hand to the last blow `isCalling` is true: he cannot be hurt, mo
 - In a boss fight it looks at a point between ronin and boss, from the shortest distance that keeps both inside the part of the frame the HUD leaves free.
 - On screens narrower than 1.45:1 the lens widens and the camera steps back. The title only widens, because a ring of lanterns stands right behind it.
 - When the boss winds up a leap, the camera steps back at once to where the top of the leap fits in. `tests/camera.test.ts` checks this from six directions and on three shapes of screen.
+- When a boss rises, `present` lays an entrance over the shot of the moment (`src/render/entrance.ts`): the usual camera goes on underneath, and `enter` mixes the two by how much of the entrance there is, so it can end at any time without a jump. `GameApp` hands the simulation empty input as long as `presenting` holds. The simulation knows nothing of it; `tests/entrance.test.ts` makes sure that no boss strikes before the camera is back.
 - The haze thins as the camera steps back, so distant views stay clear.
 
 ## Sound

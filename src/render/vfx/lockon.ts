@@ -1,5 +1,6 @@
 /** The mark under the enemy the blades are aimed at. */
 import { PlaneGeometry } from 'three';
+import { isBoss } from '../../game/config';
 import type { SceneSystem } from '../contracts';
 import { LiveBatch } from './batch';
 import type { Kit } from './kit';
@@ -88,7 +89,8 @@ export function createLockOn(kit: Kit): SceneSystem {
       const { dt } = clock;
       const ease = (rate: number) => 1 - Math.exp(-rate * dt);
       let enemy = null;
-      for (const e of sim.enemies) if (e.id === sim.lockId) enemy = e;
+      // Nobody aims at a boss before it stands there.
+      for (const e of sim.enemies) if (e.id === sim.lockId && !(e.anim === 'spawn' && isBoss(e))) enemy = e;
       if (enemy) {
         const ex = enemy.px + (enemy.x - enemy.px) * frame.foeAlpha;
         const ez = enemy.pz + (enemy.z - enemy.pz) * frame.foeAlpha;

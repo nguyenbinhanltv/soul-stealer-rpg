@@ -28,7 +28,7 @@ export interface HudGift {
 export interface HudBanner {
   /** Changes with every new banner, so it can key an animation. */
   id: number;
-  kind: 'wave' | 'duel' | 'boss' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'temper' | 'omen' | 'formation' | 'counter' | 'relic' | 'issen' | 'ride' | 'crane' | 'myriad';
+  kind: 'wave' | 'duel' | 'boss' | 'entrance' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'temper' | 'omen' | 'formation' | 'counter' | 'relic' | 'issen' | 'ride' | 'crane' | 'myriad';
   title: string;
   sub: string;
 }
@@ -110,6 +110,8 @@ export interface HudState {
   page: Exhibit;
   /** The foe on the page shows what it can do. */
   acting: boolean;
+  /** The camera is with a boss that rises, and everything else on the screen steps back. */
+  entrance: boolean;
   /** Whom he fights in a duel, or null in a run; the seconds it has taken, what he has shown in duels, and how the last one ended. */
   duel: EnemyKind | null;
   duelTime: number;
@@ -175,6 +177,7 @@ export const INITIAL_HUD: HudState = {
   souls: BLANK,
   page: { sort: 'foe', kind: 'husk' },
   acting: false,
+  entrance: false,
   duel: null,
   duelTime: 0,
   duels: {},

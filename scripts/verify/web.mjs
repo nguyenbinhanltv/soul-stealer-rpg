@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Twenty parts play side by side, a few at a time, each on a page of its own; the
+// Twenty-one parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, myriad, gate, ride, record, duel, crane, boss, rival, dragon, omens, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, myriad, gate, ride, record, duel, crane, entrance, boss, rival, dragon, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -2001,6 +2001,92 @@ async function playDuel(game) {
   await dispose(game, 'the duels');
 }
 
+/** A boss rises, and for two seconds the camera is with it instead of with him. */
+async function playEntrance(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  const call = (wave) => page.evaluate((number) => window.__HON_KIEM__.sim.debug.gotoWave(number), wave);
+  const look = () =>
+    page.evaluate(() => {
+      const { app, hud, sim } = window.__HON_KIEM__;
+      const { player, boss, enemies } = sim.state;
+      const lord = enemies.find(({ id }) => id === boss?.enemyId);
+      const { x, y, z } = app.camera.position;
+      const seen = (selector) => Number(getComputedStyle(document.querySelector(selector)).opacity);
+      return { on: hud.get().entrance, high: y, near: lord ? Math.hypot(x - lord.x, z - lord.z) : Infinity, x: player.x, z: player.z, action: player.action, name: document.querySelector('.headline__title')?.textContent ?? '', brush: document.querySelectorAll('.brush').length, panels: seen('.hud__top'), kind: lord?.kind };
+    });
+  const risen = (time) => freezeWhen((state, _, at) => state.enemies.some((e) => e.id === state.boss?.enemyId && (e.animTime > at || e.anim !== 'spawn')), time, 20_000);
+  const back = () => until((_, api) => !api.hud.get().entrance && api.app.camera.position.y > 10, undefined, 20_000);
+  await begin();
+
+  // --- The warden, and keys that do nothing meanwhile ----------------------------------------------
+  const before = await look();
+  await call(5);
+  await page.keyboard.down('KeyD');
+  await risen(1.05);
+  const shown = await look();
+  await shoot('entrance-warden');
+  await thaw();
+  check('the camera goes down to the boss that rises, its name is written, and the panels step back', shown.on && shown.high < 4 && shown.near < 9.5 && shown.name === 'Thạch Đăng Vệ' && shown.brush === 1 && shown.panels < 0.1, `${shown.near.toFixed(1)} m away, ${shown.high.toFixed(1)} m high`);
+  check('he stands still until it is over', Math.hypot(shown.x - before.x, shown.z - before.z) < 0.6);
+  await until((state, _, x) => state.player.x > x + 1, shown.x, 15_000);
+  await page.keyboard.up('KeyD');
+  await back();
+  await page.waitForTimeout(500);
+  const after = await look();
+  check('then the picture and the keys are his again', !after.on && after.panels > 0.9 && after.high > 10);
+
+  // --- His reflection, for somebody in a hurry --------------------------------------------------------
+  await call(10);
+  await risen(0.95);
+  await shoot('entrance-rival');
+  await thaw();
+  await page.keyboard.press('Space');
+  await until((_, api) => !api.hud.get().entrance, undefined, 3000);
+  const cut = await page.evaluate(() => {
+    const { state } = window.__HON_KIEM__.sim;
+    return { left: state.enemies[0].anim === 'spawn', action: state.player.action };
+  });
+  check('a dash cuts it short, and is not a dash', cut.left && cut.action !== 'dash', cut.action);
+  await back();
+
+  // --- The dragon, and a pause in the middle -------------------------------------------------------------
+  await call(15);
+  await risen(1.15);
+  await shoot('entrance-dragon');
+  await thaw();
+  await page.keyboard.press('Escape');
+  await until((_, api) => api.hud.get().screen === 'paused');
+  const held = await look();
+  await page.waitForTimeout(900);
+  const still = await look();
+  check('it waits while he pauses', held.on && still.on && Math.abs(still.near - held.near) < 0.4, `${still.near.toFixed(1)} m`);
+  await page.keyboard.press('Escape');
+  await back();
+
+  // --- Nothing twice, and nothing for whoever asked for calm --------------------------------------------------
+  const calm = async (wave) => {
+    await call(wave);
+    let on = false;
+    let low = Infinity;
+    for (let i = 0; i < 8; i++) {
+      await page.waitForTimeout(120);
+      const now = await look();
+      on ||= now.on;
+      low = Math.min(low, now.high);
+    }
+    return { on, low, ...(await page.evaluate(() => ({ name: document.querySelector('.headline__title')?.textContent ?? '', brush: document.querySelectorAll('.brush').length, lord: window.__HON_KIEM__.sim.state.boss.name }))) };
+  };
+  const again = await calm(20);
+  check('a boss he has met in this run is only named', !again.on && again.low > 8 && again.name === again.lord && again.brush === 1, `${again.name}, camera ${again.low.toFixed(1)} m high`);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(() => window.__HON_KIEM__.app.start());
+  await until((state) => state.wave.number === 1);
+  await page.waitForTimeout(1200);
+  const quiet = await calm(5);
+  check('whoever wants less motion keeps the camera, and reads the name', !quiet.on && quiet.low > 8 && quiet.name === quiet.lord);
+  await dispose(game, 'the entrances');
+}
+
 async function part(name, play) {
   if (values.part && values.part !== name) return;
   let game = null;
@@ -2017,7 +2103,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);
