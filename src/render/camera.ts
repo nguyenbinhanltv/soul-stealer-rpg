@@ -9,6 +9,8 @@ const PLAY: Shot = { distance: 18.5, pitch: 0.82, yaw: 0, lift: 0.9, aside: 0, f
 const BOSS: Shot = { distance: 22, pitch: 0.78, yaw: 0, lift: 1.3, aside: 0, fov: 31 };
 /** Nobody is left, and he puts his sword away: close enough to see his hands. */
 const HUSH: Shot = { distance: 11.5, pitch: 0.52, yaw: 0, lift: 1.05, aside: 0, fov: 30 };
+/** The same with his crane above him, which wants to be in the picture. */
+const HUSH_WINGED: Shot = { distance: 14.2, pitch: 0.55, yaw: 0, lift: 1.6, aside: 0, fov: 30 };
 /** A ghost gate stands at the rim and is as tall as a house, so a little of that. */
 const GATE: Shot = { distance: 20, pitch: 0.76, yaw: 0, lift: 1.2, aside: 0, fov: 31 };
 const TITLE: Shot = { distance: 8.2, pitch: 0.075, yaw: 0.42, lift: 1.62, aside: 0.26, fov: 32 };
@@ -164,7 +166,7 @@ export class CameraRig {
     this.beheld = sim.phase === 'playing' ? Math.max(0, this.beheld - frame.simDt) : 0;
     const boss = sim.boss ? sim.enemies.find((e) => e.id === sim.boss?.enemyId) : undefined;
     const gate = boss ? undefined : sim.enemies.find((e) => e.kind === 'gate');
-    const want = sim.phase === 'gallery' ? this.open(sim, time) : sim.phase === 'title' ? TITLE : sim.phase === 'dead' ? DEAD : sim.myriad.active ? CALL : boss ? BOSS : gate ? GATE : this.beheld > 0 ? SEASON : this.shakeScale === 1 && isHushed(sim) ? HUSH : PLAY;
+    const want = sim.phase === 'gallery' ? this.open(sim, time) : sim.phase === 'title' ? TITLE : sim.phase === 'dead' ? DEAD : sim.myriad.active ? CALL : boss ? BOSS : gate ? GATE : this.beheld > 0 ? SEASON : this.shakeScale === 1 && isHushed(sim) ? (sim.crane.phase === 'away' ? HUSH : HUSH_WINGED) : PLAY;
     const damp = (from: number, to: number, rate: number) => (this.snapped ? MathUtils.damp(from, to, rate, dt) : to);
 
     this.fitLens(want);

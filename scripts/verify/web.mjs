@@ -550,7 +550,8 @@ async function playCounters(game) {
   // --- The warden's last crack -----------------------------------------------------------
   await until((state) => state.volley.phase === 'ready', undefined, 15_000);
   await page.evaluate(() => window.__HON_KIEM__.sim.debug.gotoWave(5));
-  await until((state) => state.boss !== null && state.enemies.some((e) => e.kind === 'warden' && e.anim !== 'spawn') && state.lockId !== 0, undefined, 20_000);
+  // As long as he makes his entrance, the key would only cut that short.
+  await until((state, api) => state.boss !== null && !api.hud.get().entrance && state.enemies.some((e) => e.kind === 'warden' && e.anim !== 'spawn') && state.lockId !== 0, undefined, 20_000);
   await page.evaluate(() => {
     const warden = window.__HON_KIEM__.sim.state.enemies.find(({ kind }) => kind === 'warden');
     window.__PREY__ = warden.id;
