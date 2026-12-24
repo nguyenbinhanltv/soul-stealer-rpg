@@ -2,7 +2,7 @@
 import type { BiomeId } from '../../game/types';
 
 /** Outer edge of the dais in diorama.glb, in metres. */
-const DAIS = 6.1;
+export const DAIS = 6.1;
 
 export type Ground = 'stone' | 'water' | 'ice';
 

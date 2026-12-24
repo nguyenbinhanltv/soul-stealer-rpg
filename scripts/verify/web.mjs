@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Thirty parts play side by side, a few at a time, each on a page of its own; the
+// Thirty-one parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -1068,6 +1068,66 @@ async function playOath(game) {
   check('its sign stays with him, and the pause says what he swore', sign === 1 && words.includes('health'), words.replaceAll('\n', ' '));
   await page.keyboard.press('Escape');
   await dispose(game, 'the oath');
+}
+
+/** What the fight leaves on the stone, and how it wears away. */
+async function playScars(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const drain = sim.drainEvents;
+    sim.state.wave.timer = 1e9;
+    sim.state.player.autoSlash = false;
+    sim.debug.setInvulnerable(true);
+    window.__FAKE__ = [];
+    sim.drainEvents = () => [...drain(), ...window.__FAKE__.splice(0)];
+    // Someone who only looks on, so that the camera keeps its distance.
+    const id = sim.debug.spawn('brute', -3, -11);
+    Object.assign(sim.state.enemies.find((e) => e.id === id), { speed: 0, cooldown: 1e6, hp: 1e6, maxHp: 1e6 });
+  });
+  await page.waitForTimeout(1500);
+  /** Whether anything is on the ground, and how light and dark the stone is where the scars lie. */
+  const lies = () => page.evaluate(() => window.__HON_KIEM__.app.ctx.scene.getObjectByName('vfx.scars').visible);
+  const since = (seconds) => freezeWhen((state, _, wanted) => state.time - window.__SINCE__ > wanted, seconds, 60_000);
+  const before = await lies();
+
+  // --- By his own hand -------------------------------------------------------------------------------
+  await page.evaluate(() => {
+    const { state } = window.__HON_KIEM__.sim;
+    Object.assign(state.player, { x: 1.5, z: 1, px: 1.5, pz: 1, vx: 0, vz: 0, facing: -1.2, home: false, action: 'idle', actionTime: 0, actionDuration: 0, combo: 1, nextCombo: 2, comboLeft: 30, calm: 0 });
+  });
+  await page.keyboard.press('KeyJ', { delay: 60 });
+  await until((state) => state.player.action === 'slash');
+  await until((state) => state.player.action !== 'slash');
+  const cut = await lies();
+  check('a third cut leaves a scar on the stone', !before && cut);
+
+  // --- And by all the others --------------------------------------------------------------------------
+  await page.evaluate(() => {
+    const slash = (x, z, facing, form, range) => ({ type: 'slash', x, z, facing, combo: 2, form, range, halfAngle: 1.45, duration: 0.42, burst: false, drawn: false });
+    window.__FAKE__.push(
+      slash(-3.6, 2.4, 0.7, 'fall', 2.7),
+      slash(3, -2.4, 0.4, 'whirl', 2.6),
+      { type: 'bladeImpact', bladeId: 1, archetype: 'crush', x: 3.4, y: 0, z: 2.4, radius: 2.3 },
+      { type: 'thunder', divine: true, fromX: -4, fromY: 14, fromZ: -1, x: -4, y: 0, z: -0.6 },
+      { type: 'groundImpact', x: 0.2, z: 3.8, radius: 2.4, hostile: true },
+    );
+    window.__SINCE__ = window.__HON_KIEM__.sim.state.time;
+  });
+  await since(0.8);
+  await shoot('scars-fresh');
+  await thaw();
+  await since(6);
+  await shoot('scars-cold');
+  const calls = await page.evaluate(() => window.__HON_KIEM__.app.ctx.scene.getObjectByName('vfx.scars').geometry.instanceCount);
+  await thaw();
+  await since(23);
+  await thaw();
+  await page.waitForTimeout(200);
+  const after = await lies();
+  check('scars cool, stay for a while and wear away', calls === 48 && !after);
+  await dispose(game, 'the scars');
 }
 
 /** Fire that meets his cut goes back to whoever spat it. */
@@ -2874,7 +2934,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);

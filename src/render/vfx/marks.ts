@@ -18,6 +18,31 @@ export type MarkKind = keyof typeof KIND;
 /** Height above the walkable surface. Telegraphs lie just below. */
 const LIFT = 0.045;
 
+/** Broken ground, for whatever leaves some. `p` is in metres around the middle. */
+export const CRACKS_GLSL = /* glsl */ `
+float dice(float a, float b) { return fract(sin(a * 91.7 + b * 47.3) * 4375.5); }
+
+/** Fissures that run outwards in straight pieces, wide in the middle and pointed at their ends. */
+float cracks(vec2 p, float radius, float wide, float count, float start, float seed) {
+  float l = length(p);
+  float cell = (atan(p.y, p.x) / 6.28318 + 0.5) * count;
+  float px = fwidth(p.x) + fwidth(p.y);
+  float found = 0.0;
+  for (int i = -1; i <= 1; i++) {
+    float place = floor(cell) + float(i);
+    float id = mod(place, count) + seed * 13.0;
+    float reach = radius * (0.55 + 0.45 * dice(id, 1.0));
+    float s = l / radius * 7.0 + dice(id, 2.0);
+    float piece = floor(s);
+    float zig = mix(dice(id, piece + 5.0), dice(id, piece + 6.0), fract(s)) - 0.5;
+    float off = abs(cell - place - 0.5 - (dice(id, 3.0) - 0.5) * 0.45 - zig * 0.5) / count * 6.28318 * l;
+    float w = wide * (0.45 + 1.1 * dice(id, piece + 20.0)) * max(0.0, 1.0 - l / reach) * step(start * radius, l);
+    found = max(found, (1.0 - smoothstep(w - px * 0.7, w + px * 0.7, off)) * step(1e-3, w));
+  }
+  return found;
+}
+`;
+
 const VERTEX = /* glsl */ `
 attribute vec4 aPlace;  // x, z, yaw, kind
 attribute vec4 aSize;   // half width, half length, line width, seed
@@ -50,28 +75,7 @@ varying vec3 vPhase;
 varying float vKind;
 
 ${BRUSH_GLSL}
-float dice(float a, float b) { return fract(sin(a * 91.7 + b * 47.3) * 4375.5); }
-
-/** Fissures that run outwards in straight pieces, wide in the middle and pointed at their ends. */
-float cracks(vec2 p, float radius, float wide, float count, float start, float seed) {
-  float l = length(p);
-  float cell = (atan(p.y, p.x) / 6.28318 + 0.5) * count;
-  float px = fwidth(p.x) + fwidth(p.y);
-  float found = 0.0;
-  for (int i = -1; i <= 1; i++) {
-    float place = floor(cell) + float(i);
-    float id = mod(place, count) + seed * 13.0;
-    float reach = radius * (0.55 + 0.45 * dice(id, 1.0));
-    float s = l / radius * 7.0 + dice(id, 2.0);
-    float piece = floor(s);
-    float zig = mix(dice(id, piece + 5.0), dice(id, piece + 6.0), fract(s)) - 0.5;
-    float off = abs(cell - place - 0.5 - (dice(id, 3.0) - 0.5) * 0.45 - zig * 0.5) / count * 6.28318 * l;
-    float w = wide * (0.45 + 1.1 * dice(id, piece + 20.0)) * max(0.0, 1.0 - l / reach) * step(start * radius, l);
-    found = max(found, (1.0 - smoothstep(w - px * 0.7, w + px * 0.7, off)) * step(1e-3, w));
-  }
-  return found;
-}
-
+${CRACKS_GLSL}
 void main() {
   vec3 tint = vTint.rgb;
   vec3 hot = kindle(tint);

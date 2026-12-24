@@ -32,6 +32,7 @@ import { createRelics } from './relics';
 import { createRideEffects } from './ride';
 import { createRivalry } from './rivalry';
 import { createRushes } from './rushes';
+import { createScars } from './scars';
 import { createSevered } from './severed';
 import { createShockwaves } from './shockwaves';
 import { createSlashes } from './slashes';
@@ -57,6 +58,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createCrescents(kit),
     createWheel(kit),
     createImpacts(kit),
+    createScars(kit),
     createSevered(kit),
     createIssen(kit),
     createMyriad(kit),

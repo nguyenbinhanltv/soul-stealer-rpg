@@ -28,6 +28,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **The blood oath.** From wave 9 on a black lotus sometimes opens beside the three. It holds *Huyết Thệ*, one strength and one burden, both for the rest of the run: deeper cuts, but souls hardly heal; shorter waits for everything, but a third of his health is gone; or twice the souls for his blades, but every foe is quicker and hits harder. He may swear once, or walk past it.
 - **Three forms.** *Tam Thức*: his step decides what becomes of the third cut. On the way in he runs everyone in a line through, on the way out he sweeps the whole circle and leaps back, and to the side the blade comes up from the water and throws light foes head over heels into the air. Standing still he cuts straight down.
 - **Wave upon wave.** *Trùng Lãng*: whoever a hard blow sends flying takes along whoever stands in the way, three in a row at most, each struck harder than the last. The dead do so too. A stone lantern stops them for good, and they reel.
+- **Scars on the stone.** *Kiếm Ngân*: third cuts leave furrows, breakers craters and lightning burnt veins. They glow, go cold and wear away after some twenty seconds. In winter the ice keeps them too, and water never does.
 - **The drawn cut.** Left in peace and standing still, he flicks the blood off his blade and takes it home. It stays in the scabbard while he runs, dashes and commands his swords, and the first cut from there is *Cư Hợp*: it reaches further than any other, and whoever survives it reels.
 - **Fire that turns round.** *Đẩu Chuyển Tinh Di*: slash as a bolt reaches him, and it flies back to whoever spat it, while the seven stars of the Dipper wheel round his feet. A lantern wisp goes out in its own fire. With his sword at home he answers by himself.
 - **A sword in the way.** *Phản Kiếm*: a ring closes where a claw, a blade or a pair of jaws is about to meet him. Slash as it shuts, and the blow glances off. Whoever dealt it reels, and even a boss loses his balance. It takes one stroke at the right moment, not many.
@@ -90,6 +91,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Trùng Lãng, wave upon wave | One takes the next along |
 | ![Three white lotuses open before the ronin, and beside him a black one with glowing red veins and an hourglass above it](docs/images/oath.jpg) | ![The sign of the oath burning large behind the ronin while red petals scatter](docs/images/oath-sworn.jpg) |
 | Huyết Thệ: the black lotus gives and takes | Sworn, for the rest of the run |
+| ![Glowing furrows and craters in the round stone floor, blue where the ronin struck and red where a foe did](docs/images/scars-fresh.jpg) | ![The same furrows and craters, cold and dark, with light catching their edges](docs/images/scars.jpg) |
+| Kiếm Ngân: the stone remembers | For a while |
 
 ## Controls
 

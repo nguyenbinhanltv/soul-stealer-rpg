@@ -4,6 +4,15 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Kiếm Ngân, scars on the stone
+
+- What hits the ground stays to be seen: a furrow where a third or a drawn cut went, long for the lunge and round for the whirl; a crater with cracks for a breaker, a small one for a spear; burnt veins where lightning came down; a line behind *Nhất Thiểm*; and the craters of the bosses.
+- A scar glows in the colour of whoever struck it for about a second, cools in patches, lies there dark with a lit and a shaded lip, and wears away from the edges after 17 to 22 seconds. Forty-eight at most.
+- On stone, and in winter on the ice, where they are white. Water keeps none, and a new season or the flood of the dragon wipes them away.
+- For the eye only: nothing in the simulation has changed. One more draw call while there is a scar, no texture, no new models or sounds.
+- In `src/render/vfx/scars.ts`, pictures from `pnpm verify:web --part scars`.
+- Chosen with 16 of 20 points for feel, looks, cost and scope.
+
 ### 2026-12-25: Huyết Thệ, the blood oath
 
 - From wave 9 on a black lotus opens beside the three, in every second offer, until he has sworn. It holds one strength and one burden, both for the rest of the run:

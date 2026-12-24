@@ -212,6 +212,12 @@ The rising cut calls `toss`. Whoever is light, stands on the water and belongs t
 
 The clips `thrust`, `whirl` and `rise` begin where `slash_2` ends, so each is solved together with the two cuts before it (`GROUPS` in `clips.mjs`). The channel `whirl` turns the whole figure, feet and sword included, and `aim` keeps the point of the blade on its line against the wish of the wrist. A lunge and a leap take the legs along until the feet are down again (`STRIDES` in `actors/player.ts`); after that they may run.
 
+## Scars on the stone
+
+`vfx/scars.ts` listens to the events that already tell of deep blows (`slash` with a third or drawn cut, `bladeImpact`, `recallCleave`, `issen`, `thunder` from the sky, hostile `groundImpact`) and writes one instance each into a `RingBatch` of 48: the oldest gives way, and the shader works out everything else from the time of birth. The simulation knows nothing of it.
+
+One function, `carved`, says where the ground is missing: a furrow along a line or a circle, or the cracks of `marks.ts` (`CRACKS_GLSL`). It is asked three times, a step towards the light and a step away from it, which gives the lit lip and the shaded one without a normal map. Fragments beyond the dais (`DAIS` in `ground.ts`) are dropped, except in winter, when the ice takes the marks in white. A new season, a new run and the flood of the dragon clear them (`uCleared`).
+
 ## Foes knocked into foes
 
 `strikeEnemy` hands every push to `hurl` (`hurl.ts`). From `HURL.from` metres per second on, the foe gets `EnemyState.surge`, an object that holds how many more this blow can knock over and who has been struck already. Whoever is hit shares the same object, so a chain has one budget, never strikes anybody twice, and always ends. While `surge` is set, the water slows a body less than usual, dead or alive.
