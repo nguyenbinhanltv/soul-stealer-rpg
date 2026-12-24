@@ -1,5 +1,5 @@
 /**
- * The ronin's twenty-one clips, as keys for the channels of a stance (see GUARD in stance.mjs).
+ * The ronin's twenty-four clips, as keys for the channels of a stance (see GUARD in stance.mjs).
  * Key times are shares of the clip. Channels a clip leaves out stay on guard.
  */
 import { GUARD, perform, tracksOf } from './stance.mjs';
@@ -501,6 +501,66 @@ const MYRIAD = {
   curl: [[0, 0.45], [0.08, 0.2], [0.93, 0.2], [1, 0.45]],
   foot_R: [[0, [-0.253, 0.101, 0, -43, 0]], [0.1, [-0.253, 0.101, 0, -37, 11]], [0.2, [-0.253, 0.101, 0, -40, 6]], [0.34, [-0.253, 0.101, 0, -36, 12]], [0.67, [-0.253, 0.101, 0, -36, 12]], [0.79, [-0.253, 0.101, 0, -40, 4]], [0.85, [-0.253, 0.101, 0, -34, 22]], [0.92, [-0.253, 0.101, 0, -34, 20]], [1, [-0.253, 0.101, 0, -43, 0]]],
 };
+/** He sinks back behind his sword: it stands slantwise before his face, and the flat of his left hand is on its back. */
+const BRACE = {
+  hips: [0.012, 0.05, -0.15],
+  hips_turn: [5, 0, -20],
+  spine: [6, 0, -6],
+  chest: [5, 0, -10],
+  look: [6, 0, 16],
+  shoulder_R: [0, 0.01, 0.03],
+  shoulder_L: [0, -0.02, 0.03],
+  sword: [-46, 2, 0.6],
+  blade: [74, 40],
+  hand: [22, 21, 0.72],
+  fingers: [40, 78, 0],
+  curl: 0.05,
+  elbow_R: 22,
+  elbow_L: 10,
+};
+/** Keys that start from there. */
+const braced = (keys) => Object.fromEntries(Object.entries({ ...Object.fromEntries(Object.keys(BRACE).map((name) => [name, []])), ...keys }).map(([name, list]) => [name, [[0, BRACE[name] ?? GUARD[name]], ...list]]));
+const GUARDS = {
+  ...Object.fromEntries(Object.entries(BRACE).map(([name, value]) => [name, [[0, GUARD[name]], [0.2, value], [1, value]]])),
+  // The sword is there first, then the hand on it.
+  sword: [[0, GUARD.sword], [0.15, BRACE.sword], [1, BRACE.sword]],
+  blade: [[0, GUARD.blade], [0.08, [20, 30]], [0.17, BRACE.blade], [1, BRACE.blade]],
+  hand: [[0, GUARD.hand], [0.23, BRACE.hand], [1, BRACE.hand]],
+};
+/** The blow meets his sword and is led off to his right. He gives a little, and the blade rings on. */
+const PARRY_1 = braced({
+  hips: [[0.12, [0.02, 0.095, -0.17]], [0.4, [0.006, 0.06, -0.12]], [1, GUARD.hips]],
+  hips_turn: [[0.16, [2, 0, -34]], [0.45, [3, 0, -32]], [1, GUARD.hips_turn]],
+  spine: [[0.14, [0, 0, -14]], [0.45, [2, 0, -12]], [1, GUARD.spine]],
+  chest: [[0.17, [-3, 3, -26]], [0.45, [1, 2, -22]], [1, GUARD.chest]],
+  look: [[0.2, [6, 0, 22]], [0.5, [5, 0, 18]], [1, GUARD.look]],
+  shoulder_R: [[0.18, [-0.01, 0.02, 0.03]], [1, [0, 0, 0]]],
+  shoulder_L: [[0.18, [0, 0.01, 0]], [1, [0, 0, 0]]],
+  sword: [[0.13, [-72, 10, 0.78]], [0.26, [-84, 4, 0.85]], [0.5, [-84, -14, 0.86]], [1, GUARD.sword]],
+  blade: [[0.09, [18, 66]], [0.17, [-52, 52]], [0.28, [-84, 34]], [0.36, [-74, 38]], [0.46, [-80, 31]], [0.7, [-52, 8]], [1, GUARD.blade]],
+  hand: [[0.2, [40, 4, 0.8]], [0.5, [52, -16, 0.82]], [1, GUARD.hand]],
+  fingers: [[0.25, [30, 30, 0]], [0.6, [14, 0, 10]], [1, GUARD.fingers]],
+  curl: [[0.4, 0.2], [1, GUARD.curl]],
+  elbow_R: [[0.4, 8], [1, 0]],
+  elbow_L: [[0.4, 4], [1, 0]],
+});
+/** The same to his left, across his body. */
+const PARRY_2 = braced({
+  hips: [[0.12, [-0.02, 0.09, -0.18]], [0.4, [0.01, 0.05, -0.135]], [1, GUARD.hips]],
+  hips_turn: [[0.16, [7, 0, 8]], [0.45, [6, 0, 6]], [1, GUARD.hips_turn]],
+  spine: [[0.14, [6, 0, 10]], [0.45, [5, 0, 8]], [1, GUARD.spine]],
+  chest: [[0.17, [6, -3, 24]], [0.45, [6, -2, 20]], [1, GUARD.chest]],
+  look: [[0.2, [6, 0, -16]], [0.5, [5, 0, -12]], [1, GUARD.look]],
+  shoulder_R: [[0.18, [0.02, -0.03, 0.01]], [1, [0, 0, 0]]],
+  shoulder_L: [[0.18, [0, 0.02, 0]], [1, [0, 0, 0]]],
+  sword: [[0.13, [14, -2, 0.72]], [0.26, [38, -10, 0.78]], [0.5, [34, -24, 0.78]], [1, GUARD.sword]],
+  blade: [[0.09, [96, 28]], [0.17, [122, 14]], [0.28, [142, 6]], [0.36, [134, 10]], [0.46, [139, 4]], [0.7, [70, -4]], [1, GUARD.blade]],
+  hand: [[0.2, [70, -8, 0.76]], [0.5, [84, -30, 0.76]], [1, GUARD.hand]],
+  fingers: [[0.25, [60, 10, 0]], [0.6, [40, -20, 10]], [1, GUARD.fingers]],
+  curl: [[0.4, 0.2], [1, GUARD.curl]],
+  elbow_R: [[0.4, 10], [1, 0]],
+  elbow_L: [[0.4, 4], [1, 0]],
+});
 /** The same direction, reached by going over the top: for cuts that follow on from one behind his back. */
 const over = (keys) => keys.map(([t, [azimuth, rise]]) => [t, [azimuth + 180, 180 - rise]]);
 
@@ -521,6 +581,9 @@ const SOLO = {
   sheathe: [1.1, SHEATHE],
   poised: [2.6, POISED, true],
   draw: [0.56, DRAW],
+  guard: [0.32, GUARDS],
+  parry_1: [0.4, PARRY_1],
+  parry_2: [0.4, PARRY_2],
   myriad: [4.05, MYRIAD],
 };
 const GROUPS = [

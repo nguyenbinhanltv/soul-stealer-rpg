@@ -20,6 +20,7 @@ import {
   finishAttack,
   halt,
   hurtPlayer,
+  isAlive,
   isAloft,
   release,
   setAnim,
@@ -378,6 +379,8 @@ function goThrough(w: World, rival: Enemy): void {
     const { x, z, facing, radius } = warning;
     emit(w, { type: 'rivalCut', x, z, facing, length: radius, shadow: false });
     if (covers(w, warning)) hurtPlayer(w, rival, IAI.harm);
+    // One blow too many has met the other sword.
+    if (rival.anim === 'stagger' || !isAlive(rival)) return;
   }
   dropWarning(w, rival);
   release(w, rival, 'iai', IAI.attack);

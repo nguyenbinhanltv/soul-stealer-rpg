@@ -185,6 +185,12 @@ A bolt that meets his cut leaves `state.projectiles` and goes on in `state.retur
 
 The blade turns bolts from the moment the cut lands until `DIPPER.sweep` later. A fresh press of the slash key (`Player.slashBuffer`) turns him to the bolt that arrives first, also with auto-slash on; holding the key does not. With his sword at home `trySlash` treats a coming bolt like an enemy within reach. `vfx/dipper.ts` draws the sky he stands under, with the pole star where he is.
 
+## The answering blade
+
+`parry.ts` asks one question of every enemy: when is its blow upon him? `dueIn` reads the answer from the warning on the ground and the way that is still left, so the picture, the rule and the bots of the tests go by the same number. `watchBlades` keeps the soonest one in `PlayerState.threatId` and `threatIn` for `vfx/parry.ts`, whose ring closes as slowly as the blow falls, also in still water.
+
+A fresh press of the slash key within `PARRY.notice` of a blow starts the action `guard` instead of a slash, unless he pressed within the last `PARRY.calm` seconds (`Player.restless`). `hurtPlayer` asks `turnsAside` before it does any harm. An attack with a blow still to come has to ask afterwards whether it was thrown off balance, as `husk.ts`, `kasa.ts` and `rival.ts` do. What comes down on the ground, the arts of the bosses and the hands of the drowned never ask.
+
 ## Ten Thousand Swords
 
 `myriad.ts` holds the rule, and `MYRIAD` in `config.ts` says what happens when. Sword intent is fed by events alone: `play` in `sim.ts` remembers how many there were when the tick began, and `gatherIntent` weighs the ones that have come since. A new deed that should count needs one line in `GAINS`, and nothing else has to know.

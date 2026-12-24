@@ -399,6 +399,9 @@ export function createWater(ctx: RenderContext): SceneSystem {
         case 'boltTurned':
           splash(event.x, event.z, 0.7, 3.6, 1.2, 4);
           break;
+        case 'parry':
+          splash(event.x, event.z, 1.1, 4.4, 1.3, 4);
+          break;
         case 'returnEnd':
           if (event.hit) splash(event.x, event.z, 0.8, 3, 1.2, 4);
           break;

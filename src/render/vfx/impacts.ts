@@ -101,6 +101,7 @@ export function createImpacts(kit: Kit): SceneSystem {
         spill(e, 1);
         break;
       case 'issen':
+      case 'parry':
       case 'heaven':
       case 'myriad':
         // The cut, the lightning and the swords are seen to elsewhere.

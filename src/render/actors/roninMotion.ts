@@ -17,8 +17,10 @@ const LEGS = 0;
 const TORSO = 1;
 
 export const SLASHES = ['slash_1', 'slash_2', 'slash_3'] as const;
+/** By the side to which the sword swings. */
+export const PARRIES = ['parry_1', 'parry_2'] as const;
 export type Gait = 'run' | 'prowl';
-export type Clip = (typeof SLASHES)[number] | Gait | 'title' | 'idle' | 'dash' | 'ride' | 'cast' | 'recall' | 'hurt' | 'death' | 'iai_windup' | 'iai' | 'issen' | 'myriad' | 'awaken' | 'sheathe' | 'poised' | 'draw';
+export type Clip = (typeof SLASHES)[number] | Gait | 'title' | 'idle' | 'dash' | 'ride' | 'cast' | 'recall' | 'hurt' | 'death' | 'iai_windup' | 'iai' | 'issen' | 'myriad' | 'awaken' | 'sheathe' | 'poised' | 'draw' | 'guard' | (typeof PARRIES)[number];
 
 /** What the skeleton is to show. */
 export interface Act {
@@ -64,12 +66,15 @@ const FADE: Record<Clip, number> = {
   sheathe: 0.14,
   poised: 0.14,
   draw: 0.04,
+  guard: 0.03,
+  parry_1: 0.02,
+  parry_2: 0.02,
 };
 const LOOPS: ReadonlySet<Clip> = new Set<Clip>(['title', 'idle', 'run', 'prowl', 'ride', 'poised']);
 /** Clips that last exactly as long as the action they show. */
-const TIMED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, 'dash', 'cast', 'recall', 'hurt', 'iai', 'issen', 'myriad', 'draw']);
+const TIMED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, 'dash', 'cast', 'recall', 'hurt', 'iai', 'issen', 'myriad', 'draw', 'guard', ...PARRIES]);
 /** Clips the torso can play while the legs keep running. */
-const LAYERED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, 'cast', 'recall', 'hurt', 'poised', 'draw']);
+const LAYERED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, 'cast', 'recall', 'hurt', 'poised', 'draw', 'guard', ...PARRIES]);
 
 /** Metres per second at which the legs start and stop running under another action. */
 const SET_OFF = 1.2;

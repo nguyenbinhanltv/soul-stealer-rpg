@@ -53,6 +53,8 @@ export function updateHusk(w: World, husk: Enemy): void {
     case 'attack':
       if (strikesNow(w, husk)) {
         if (inSector(w, husk.x, husk.z, husk.facing, CLAW.radius * sizeOf(husk), CLAW.halfAngle)) hurtPlayer(w, husk);
+        // His sword may have met them.
+        if (husk.anim !== 'attack') return;
         husk.vx = Math.sin(husk.facing) * CLAW.lunge;
         husk.vz = Math.cos(husk.facing) * CLAW.lunge;
       } else halt(husk);

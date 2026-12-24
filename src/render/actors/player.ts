@@ -10,7 +10,7 @@ import { Body, type Shape } from './body';
 import { drawnAge, DrawnClock } from './clock';
 import { bankOf, Lift } from './mounted';
 import { HAT, Outfit } from './outfit';
-import { RoninMotion, SLASHES, type Act, type Clip } from './roninMotion';
+import { PARRIES, RoninMotion, SLASHES, type Act, type Clip } from './roninMotion';
 import { RONIN_ORDER, Shade } from './shade';
 import { dampAngle, turnBetween } from './turns';
 import type { Rims } from './weld';
@@ -46,6 +46,7 @@ const BLINK = 4;
 function clipFor({ phase, player }: Readonly<SimState>): Clip {
   if (phase === 'title') return 'title';
   if (player.action === 'dead') return 'death';
+  if (player.action === 'parry') return PARRIES[player.parrySide];
   if (player.action === 'slash') return player.drawn ? 'draw' : SLASHES[player.combo];
   // With the sword at home his hand stays on the hilt, whatever his legs do.
   if (player.home && player.action !== 'issen') return 'poised';

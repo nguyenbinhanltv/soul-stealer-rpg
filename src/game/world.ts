@@ -45,6 +45,8 @@ export interface Player extends PlayerState {
   /** The slash key was down in the last tick, and how long a fresh press still counts. */
   slashHeld: boolean;
   slashBuffer: number;
+  /** Seconds until a press is deliberate again. */
+  restless: number;
   dashBuffer: number;
   volleyBuffer: number;
   wheelBuffer: number;
@@ -332,6 +334,9 @@ export function createPlayer(facing = 0): Player {
     dashCooldown: PLAYER.dashCooldown,
     invulnLeft: 0,
     heldBy: 0,
+    threatId: 0,
+    threatIn: 0,
+    parrySide: 0,
     autoSlash: true,
     attackSpeed: 1,
     damageMul: 1,
@@ -340,6 +345,7 @@ export function createPlayer(facing = 0): Player {
     dodgeLeft: 0,
     slashHeld: false,
     slashBuffer: 0,
+    restless: 0,
     dashBuffer: 0,
     volleyBuffer: 0,
     wheelBuffer: 0,

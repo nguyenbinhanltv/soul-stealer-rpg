@@ -266,7 +266,9 @@ it('keeps every rule in a fight that never lets up', () => {
     for (let i = 0; i < 90 / TICK; i++) {
       if (i % 600 === 0 && !field.state.myriad.active) Object.assign(field.state.intent, { charge: 1, ready: true });
       field.state.player.hp = field.state.player.maxHp;
-      calls += only(field.tap(bot.decide(field.state)), 'myriad').length;
+      // He calls them whenever he can, not only when he thinks it wise.
+      const input = { ...bot.decide(field.state), myriad: field.state.intent.ready };
+      calls += only(field.tap(input), 'myriad').length;
       expect(findViolation(field.state)).toBeNull();
     }
     expect(calls).toBeGreaterThan(3);

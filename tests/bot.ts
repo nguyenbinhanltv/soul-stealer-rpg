@@ -3,7 +3,7 @@
  * threats late, misses some of them, keeps moving, and uses its blades. The
  * tests use it to check the rules on thousands of ticks and to judge balance.
  */
-import { ARENA, BELL, CRESCENT, DRAGON, ELITE, GATE, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, MYRIAD, OFFER, PLAYER, RIVAL, SLASH, STILL, TICK, TOAD } from '../src/game/config';
+import { ARENA, BELL, CRESCENT, DRAGON, ELITE, GATE, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, MYRIAD, OFFER, PARRY, PLAYER, RIVAL, SLASH, STILL, TICK, TOAD } from '../src/game/config';
 import { beforeBillow, besideGap } from '../src/game/hazards';
 import { isSunken } from '../src/game/enemies/common';
 import { isBarred } from '../src/game/enemies/gate';
@@ -33,7 +33,7 @@ export interface Skill {
   awareness: number;
 }
 
-/** Share of the fire it notices that it would rather strike than dodge. */
+/** Share of the fire and the blows it notices that it would rather meet with its sword than dodge. */
 const NERVE = 0.5;
 
 /** Someone who understands the game but does not play it perfectly. */
@@ -54,6 +54,8 @@ export class Bot {
   private readonly formation: FormationId;
   private readonly threats = new Map<number, Threat>();
   private readonly nerve = new Map<number, boolean>();
+  /** Seconds before a blow at which it will strike, or less than nothing once it has. */
+  private readonly moments = new Map<number, number>();
   private readonly input: PlayerInput = { ...IDLE };
   private circling: 1 | -1 = 1;
   private circleLeft = 0;
@@ -239,7 +241,11 @@ export class Bot {
       if (this.duels(pattern)) this.sendBack(state, bolt);
       else this.sidestep(state, bolt);
     }
-    for (const warning of state.telegraphs) if (this.heeds(warning.id, state)) this.leave(state, warning);
+    for (const warning of state.telegraphs) {
+      if (!this.heeds(warning.id, state)) continue;
+      if (this.canMeet(state, warning) && this.duels(warning.id)) this.meet(state, warning);
+      else this.leave(state, warning);
+    }
     for (const ring of state.shockwaves) {
       if (!ring.hostile || !this.heeds(ring.id, state)) continue;
       const dx = ring.x - state.player.x;
@@ -279,6 +285,21 @@ export class Bot {
     let duels = this.nerve.get(pattern);
     if (duels === undefined) this.nerve.set(pattern, (duels = this.rng.chance(this.skill.awareness * NERVE)));
     return duels;
+  }
+
+  private canMeet({ enemies }: SimState, { ownerId }: TelegraphState): boolean {
+    const attack = enemies.find(({ id }) => id === ownerId)?.attack;
+    return attack === 'claw' || attack === 'rush' || attack === 'cut' || attack === 'iai' || attack === 'cleave' || attack === 'bite';
+  }
+
+  /** Stands its ground and strikes once as the blow lands, more or less. */
+  private meet({ player }: SimState, { id, ownerId }: TelegraphState): void {
+    if (player.threatId !== ownerId) return;
+    let moment = this.moments.get(id);
+    if (moment === undefined) this.moments.set(id, (moment = PARRY.notice / 2 + this.skill.reaction * this.rng.range(-0.7, 0.7)));
+    if (player.threatIn > moment || moment < 0) return;
+    this.input.slash = true;
+    this.moments.set(id, -1);
   }
 
   /** Waits for a bolt and slashes at it, a little early or late like everybody. */

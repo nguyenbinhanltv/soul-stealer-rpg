@@ -13,6 +13,7 @@ import { bringHome, cutOf, landsAt, tendSword } from './iaido';
 import { isFlashing, landIssen, pass, tryIssen } from './issen';
 import { heedCall, isCalling } from './myriad';
 import { approach, clamp, countDown, EPSILON, length, lerp, share, smoothstep, turnBetween, turnTowards } from './math';
+import { keepsGuard, tryGuard, watchBlades } from './parry';
 import { refreshMultipliers } from './progression';
 import { isRiding, ride, stepOn } from './ride';
 import { isStill } from './still';
@@ -27,7 +28,7 @@ const BUFFER = 0.2;
 /** The combo goes on if the next slash starts within this pause. */
 const COMBO_PAUSE = 0.55;
 /** Share of the running speed left during each action. */
-const PACE = { idle: 1, run: 1, sheathe: 1, dash: 1, ride: 1, issen: 0.6, myriad: 0, slash: 0.5, cast: 0.5, recall: 1, hurt: 0.5, dead: 0 } as const;
+const PACE = { idle: 1, run: 1, sheathe: 1, dash: 1, ride: 1, issen: 0.6, myriad: 0, slash: 0.5, guard: 0.3, parry: 0.3, cast: 0.5, recall: 1, hurt: 0.5, dead: 0 } as const;
 const TURN = { run: share(17), slash: share(32), maxRun: 0.3, maxSlash: 0.6 };
 /** Knockback speed of the three slashes for something as light as a husk. */
 const SLASH_PUSH = [2.4, 2.4, 5] as const;
@@ -46,7 +47,7 @@ export function updatePlayer(w: World, input: PlayerInput): void {
   if (input.toggleAuto) toggleAuto(w);
   if (input.formation) changeFormation(w);
   if (input.dash) player.dashBuffer = BUFFER;
-  if (input.slash && !player.slashHeld) player.slashBuffer = BUFFER;
+  if (input.slash && !player.slashHeld && !tryGuard(w)) player.slashBuffer = BUFFER;
   player.slashHeld = input.slash;
   if (input.volley) player.volleyBuffer = BUFFER;
   if (input.wheel) player.wheelBuffer = BUFFER;
@@ -55,6 +56,7 @@ export function updatePlayer(w: World, input: PlayerInput): void {
   progress(w, input);
   turn(w, input);
   move(w, input);
+  watchBlades(w);
 }
 
 /** The fallen ronin only slides to a stop. */
@@ -70,6 +72,7 @@ function coolDown(player: Player): void {
   player.invulnLeft = countDown(player.invulnLeft);
   player.dodgeLeft = countDown(player.dodgeLeft);
   player.slashBuffer = countDown(player.slashBuffer);
+  player.restless = countDown(player.restless);
   player.dashBuffer = countDown(player.dashBuffer);
   player.volleyBuffer = countDown(player.volleyBuffer);
   player.wheelBuffer = countDown(player.wheelBuffer);
@@ -124,7 +127,7 @@ function progress(w: World, input: PlayerInput): void {
 function finishAction(w: World, input: PlayerInput): void {
   const { player } = w.state;
   // Riding ends by itself, see ride().
-  if (isRiding(player) || (player.action === 'dash' && input.dashHeld && stepOn(w))) return;
+  if (isRiding(player) || (player.action === 'guard' && keepsGuard(w)) || (player.action === 'dash' && input.dashHeld && stepOn(w))) return;
   if (player.action === 'slash') player.comboLeft = COMBO_PAUSE;
   if (player.action === 'sheathe') bringHome(w);
   if (player.action === 'dash') {
@@ -239,6 +242,10 @@ function turn(w: World, input: PlayerInput): void {
       player.facing = turnTowards(player.facing, player.slashFacing, TURN.slash, TURN.maxSlash);
       return;
     }
+    case 'guard':
+    case 'parry':
+      player.facing = turnTowards(player.facing, player.slashFacing, TURN.slash, TURN.maxSlash);
+      return;
     case 'dash':
     case 'issen':
       face(player, player.dashX, player.dashZ);

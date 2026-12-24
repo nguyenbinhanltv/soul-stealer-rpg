@@ -49,7 +49,7 @@ export interface PlayerInput {
 }
 
 /** `ride`: he stands on one of his blades. `issen`: One Flash, a dash through somebody who reels. `myriad`: he calls the ten thousand swords. */
-export type PlayerAction = 'idle' | 'run' | 'sheathe' | 'dash' | 'ride' | 'issen' | 'myriad' | 'slash' | 'cast' | 'recall' | 'hurt' | 'dead';
+export type PlayerAction = 'idle' | 'run' | 'sheathe' | 'dash' | 'ride' | 'issen' | 'myriad' | 'slash' | 'guard' | 'parry' | 'cast' | 'recall' | 'hurt' | 'dead';
 
 /**
  * Lasting gifts, one of three at a time.
@@ -92,6 +92,11 @@ export interface PlayerState {
   invulnLeft: number;
   /** The water ghost that has him by the legs, or 0. */
   heldBy: number;
+  /** Whoever is about to strike him with something his sword can turn, 0 for nobody, and the seconds until it lands. */
+  threatId: number;
+  threatIn: number;
+  /** The side to which his sword swung with the last blow it met. */
+  parrySide: 0 | 1;
   autoSlash: boolean;
   /** Multipliers after soul fervor, rank, mode and, for damage, the tiers in the fan. 1 = base. */
   attackSpeed: number;
@@ -710,7 +715,7 @@ export interface SimState {
   stats: RunStats;
 }
 
-export type DamageSource = 'katana' | 'turned' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'myriad';
+export type DamageSource = 'katana' | 'turned' | 'parry' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'myriad';
 
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
@@ -811,6 +816,10 @@ export type GameEvent =
   | { type: 'shoot'; x: number; y: number; z: number; kind: ProjectileState['kind'] }
   | { type: 'projectileEnd'; x: number; y: number; z: number; kind: ProjectileState['kind'] }
   /** His cut has sent bolts back, and one of them is gone: into somebody, or burnt out. */
+  /** He raises his sword against a blow that is about to land. */
+  | { type: 'guard'; x: number; z: number; facing: number; enemyId: number }
+  /** It has met his sword at this point, and swings off to one side or the other. */
+  | { type: 'parry'; enemyId: number; attack: AttackId; x: number; z: number; facing: number; side: 0 | 1 }
   | { type: 'boltTurned'; x: number; z: number; facing: number; count: number }
   | { type: 'returnEnd'; x: number; y: number; z: number; hit: boolean }
   /** The hands of a water ghost have come up there, whether he was in reach or not. */

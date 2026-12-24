@@ -24,6 +24,7 @@ import { createMotions } from './motions';
 import { createMultitude } from './multitude';
 import { createMyriad } from './myriad';
 import { createNumbers } from './numbers';
+import { createParry } from './parry';
 import { createPassage } from './passage';
 import { createRelics } from './relics';
 import { createRideEffects } from './ride';
@@ -75,6 +76,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createSouls(kit),
     createBolts(kit),
     createDipper(kit),
+    createParry(kit),
     createFlourishes(kit),
     createBars(kit),
     createNumbers(kit),

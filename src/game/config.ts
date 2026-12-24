@@ -167,6 +167,32 @@ export const DIPPER = {
   snuffs: { plain: 1, elite: 0.5 },
 } as const;
 
+/** Phản Kiếm: a blow that meets his sword at the right moment is turned aside, and whoever dealt it reels. */
+export const PARRY = {
+  name: 'Phản Kiếm',
+  meaning: 'Answering blade',
+  /** A press counts if the blow is due within `notice` seconds. The picture gives a sign `shows` seconds ahead. */
+  notice: 0.28,
+  shows: 0.5,
+  /** A press counts only after this many seconds without one. */
+  calm: 0.4,
+  /** Seconds the sword stays up, and those it takes to swing aside with a blow. */
+  holds: 0.32,
+  lasts: 0.34,
+  /** His next slash is the third cut if it comes within this time. */
+  answer: 0.5,
+  /** Metres in front of him where the blades meet, and how fast he is pushed back. */
+  reach: 0.95,
+  recoil: 2.6,
+  /** Times the damage of a first slash, always critical, and the seconds for which whoever dealt the blow reels. */
+  damage: 1.2,
+  push: 5,
+  stagger: 1.15,
+  /** What it does to the balance of a boss: the more, the heavier and rarer the blow. */
+  poise: { cut: 20, iai: 30, bite: 34, cleave: 45 },
+  fervor: 0.05,
+} as const;
+
 /** The katana answers to the blades behind it: every tier in the fan beyond the first two adds this share to its damage. */
 export const RESONANCE = 0.09;
 
@@ -344,7 +370,7 @@ export const WHEEL = {
 export const INTENT = {
   name: 'Kiếm Ý',
   meaning: 'Sword intent',
-  gains: { issen: 0.12, still: 0.15, bell: 0.1, freed: 0.1, undone: 0.05, turned: 0.05, counter: 0.02, crescent: 0.05, cleave: 0.035, soul: 0.003, gate: 0.15 },
+  gains: { issen: 0.12, still: 0.15, bell: 0.1, freed: 0.1, undone: 0.05, turned: 0.05, parry: 0.06, counter: 0.02, crescent: 0.05, cleave: 0.035, soul: 0.003, gate: 0.15 },
   /** Seconds a key pressed too early still counts. */
   buffer: 0.35,
 } as const;

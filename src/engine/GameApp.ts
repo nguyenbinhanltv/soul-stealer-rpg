@@ -2,7 +2,7 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, IAIDO, INTENT, isBoss, ISSEN, MADA, MYRIAD, OFFER, OMENS, RELICS, RIDE, RUSH, SHADE, STILL, TEMPER, TICK, TOAD, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, IAIDO, INTENT, isBoss, ISSEN, MADA, MYRIAD, OFFER, OMENS, PARRY, RELICS, RIDE, RUSH, SHADE, STILL, TEMPER, TICK, TOAD, VOLATILE, WHEEL } from '../game/config';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
 import { lastingPower } from '../game/progression';
@@ -84,6 +84,8 @@ export class GameApp implements GameCommands {
   private readonly told = new Set<string>();
   /** How often he has dashed in this run. */
   private dashes = 0;
+  /** Claws raised against him, until he has heard what his sword can do about them. */
+  private claws = 0;
   /** The record this run has to beat. */
   private toBeat: RunRecord | null = null;
   private readonly stillness = new Stillness();
@@ -273,7 +275,7 @@ export class GameApp implements GameCommands {
     this.paused = false;
     this.hitstop = 0;
     this.told.clear();
-    this.dashes = 0;
+    this.dashes = this.claws = 0;
     this.slowLeft = 0;
     this.input.release();
     this.input.enabled = true;
@@ -601,6 +603,9 @@ export class GameApp implements GameCommands {
       case 'crash':
         rig.shake(0.24);
         break;
+      case 'enemyWindup':
+        if (event.attack === 'claw' && ++this.claws === 5) this.explain('turned', PARRY.name, 'Slash as the ring closes, and the blow turns aside');
+        break;
       case 'enemyAttack':
         if (event.attack === 'exhale') rig.shake(0.3);
         break;
@@ -630,6 +635,11 @@ export class GameApp implements GameCommands {
         rig.kick(Math.sin(event.facing), Math.cos(event.facing), 0.16);
         this.freeze(0.06);
         this.explain('turned', DIPPER.name, 'Slash as fire reaches you, and it flies back');
+        break;
+      case 'parry':
+        rig.shake(0.34);
+        rig.kick(-Math.sin(event.facing), -Math.cos(event.facing), 0.24);
+        this.freeze(0.1);
         break;
       case 'returnEnd':
         if (event.hit) rig.shake(0.14);

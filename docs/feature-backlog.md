@@ -4,6 +4,18 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Phản Kiếm, the answering blade
+
+- One stroke at the right moment turns a blow aside: a claw, the rush of an umbrella, the sweep of the stone warden, the cuts and the drawn cut of Tâm Ma, the bite of the dragon. Nothing touches him, the attacker takes a critical blow and reels for more than a second, open to *Nhất Thiểm*, and his next slash is the third cut. It feeds fervor and sword intent.
+  - Half a second before such a blow a ring of light closes between the two, and a star lights up in it once it is time: there is a little more than a quarter of a second to strike in. In still water the ring closes as slowly as the blow falls.
+  - Only a single press counts, after 0.4 seconds without one, so hammering on the key is no help. This works with auto-slash on too.
+  - A boss does not reel at once. Each blow turned aside costs him part of his balance: a cut a fifth, the sweep of the warden almost half.
+  - Slams, leaps, arts, bolts and the hands of the drowned are not for the sword. For those there are the dash and *Đẩu Chuyển Tinh Di*.
+- New to see: he raises the blade across his chest with the other hand behind it, and throws the blow off to his right or his left, in turn. A white star, two crossing cuts, a sheet of sparks along his blade, and the water between them gives way.
+- Rules in `src/game/parry.ts`, numbers in `PARRY` (`src/game/config.ts`), three new clips in `scripts/ronin/clips.mjs`, light in `src/render/vfx/parry.ts`, tests in `tests/parry.test.ts`, pictures from `pnpm verify:web --part parry`. The clash is made of sounds the game already had.
+- The bots have learnt it: they stand their ground for half of the blows they notice. Over 400 runs each, the sensible one reaches wave 22.2 on average (22.3 before), the expert 27.0 (27.2).
+- Chosen with 18 of 20 points for feel, looks, cost and scope.
+
 ### 2026-12-25: Hạ, summer
 
 - The year has its fourth season, between spring and autumn. Weeping willows hang down to the water, ten lotuses open on the lily pads, and at dusk the air is full of fireflies. Leaves drift, the light is warm and the pond jade green. Summer has a scale and phrases of its own.

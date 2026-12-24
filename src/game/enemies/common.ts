@@ -5,6 +5,7 @@ import { Math } from '../exact';
 import { dropWarning, isDue } from '../hazards';
 import { EPSILON, length, share, TAU, turnTowards } from '../math';
 import { releaseSouls } from '../orbs';
+import { turnsAside } from '../parry';
 import { addPoints } from '../progression';
 import { haste } from '../signs';
 import type { AttackId, EliteTrait, EnemyAnim, EnemyKind, EnemyState } from '../types';
@@ -239,6 +240,7 @@ export function finishAttack(w: World, enemy: Enemy, rest: number): void {
 
 export function hurtPlayer(w: World, enemy: Enemy, share = 1): void {
   const { player } = w.state;
+  if (player.dodgeLeft === 0 && turnsAside(w, enemy)) return;
   strikePlayer(w, enemy.damage * share, player.x - enemy.x, player.z - enemy.z);
 }
 

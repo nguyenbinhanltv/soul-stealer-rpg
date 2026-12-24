@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Twenty-four parts play side by side, a few at a time, each on a page of its own; the
+// Twenty-five parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, turning, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, turning, parry, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -950,6 +950,99 @@ async function playSummer(game) {
   check('the warden of summer calls rows of bamboo out of the pond', strike.season === 'summer' && strike.rows > 2, `${strike.rows} rows`);
   await thaw();
   await dispose(game, 'summer');
+}
+
+/** Phản Kiếm: one stroke as a blow falls turns it aside, from a claw to the sword of his own reflection. */
+async function playParry(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const drain = sim.drainEvents;
+    sim.state.wave.timer = 1e9;
+    sim.debug.setInvulnerable(false);
+    // Nothing but his sword, and only when told to.
+    Object.assign(sim.state.player, { autoSlash: false });
+    window.__CLASH__ = [];
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__CLASH__.push(...events.filter(({ type }) => ['guard', 'parry', 'playerHit', 'slash'].includes(type)));
+      return events;
+    };
+  });
+  const seen = (type) => page.evaluate((name) => window.__CLASH__.filter((e) => e.type === name), type);
+  const call = (kind, x, z) =>
+    page.evaluate(([name, atX, atZ]) => {
+      const { state, debug } = window.__HON_KIEM__.sim;
+      window.__CLASH__.length = 0;
+      state.enemies.length = state.telegraphs.length = state.blades.length = 0;
+      Object.assign(state.player, { x: 0, z: 0, vx: 0, vz: 0, facing: Math.atan2(atX, atZ), home: false, hp: state.player.maxHp });
+      const id = debug.spawn(name, atX, atZ);
+      Object.assign(state.enemies.find((e) => e.id === id), { anim: 'idle', animTime: 0, animDuration: 0, cooldown: 0, hp: 1e6, maxHp: 1e6 });
+    }, [kind, x, z]);
+  const due = (state, _, seconds) => state.player.threatId !== 0 && state.player.threatIn < seconds;
+
+  // The light of the blades he has just lost goes out first.
+  await page.evaluate(() => (window.__HON_KIEM__.sim.state.blades.length = 0));
+  await page.waitForTimeout(1500);
+  await call('husk', 1.1, 1.4);
+  await freezeWhen(due, 0.36, 20_000);
+  await shoot('parry-ring');
+  await thaw();
+  await freezeWhen(due, 0.14, 20_000);
+  await page.keyboard.press('KeyJ');
+  await thaw();
+  await freezeWhen((state) => state.player.action === 'parry' && state.player.actionTime > 0.03, undefined, 10_000);
+  await shoot('parry');
+  const reels = await page.evaluate(() => window.__HON_KIEM__.sim.state.enemies[0].anim);
+  const [turned, wounds] = [await seen('parry'), await seen('playerHit')];
+  check('a stroke as the claw falls turns it aside, and the husk reels', turned.length === 1 && turned[0].attack === 'claw' && wounds.length === 0 && reels === 'stagger', `${turned.length} turned, ${wounds.length} wounds, ${reels}`);
+  await thaw();
+  await until((state) => state.player.action !== 'parry');
+
+  await call('kasa', -3.4, 3.4);
+  await freezeWhen((state) => state.enemies[0].attack === 'rush' && state.player.threatId !== 0 && state.player.threatIn < 0.14, undefined, 30_000);
+  await page.keyboard.press('KeyJ');
+  await thaw();
+  await until(() => window.__CLASH__.some(({ type }) => type === 'parry' || type === 'playerHit'), undefined, 10_000);
+  const [rush] = await seen('parry');
+  check('and breaks the rush of an umbrella', rush?.attack === 'rush' && (await seen('playerHit')).length === 0);
+
+  // --- Sword against sword ------------------------------------------------------------------------
+  await until((state) => state.player.action !== 'parry');
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    sim.state.enemies.length = sim.state.blades.length = 0;
+    sim.debug.gotoWave(10);
+    sim.debug.omen(null);
+  });
+  await until((_, api) => api.hud.get().entrance, undefined, 30_000);
+  await until((state, api) => state.boss !== null && !api.hud.get().entrance, undefined, 60_000);
+  await page.evaluate(() => {
+    const { state } = window.__HON_KIEM__.sim;
+    window.__CLASH__.length = 0;
+    const lord = state.enemies.find((e) => e.id === state.boss.enemyId);
+    Object.assign(lord, { hp: 1e7, maxHp: 1e7 });
+    // Close by, so that he uses his sword.
+    const follow = () => {
+      if (window.__CLASH__.some(({ type }) => type === 'parry')) return;
+      const away = Math.hypot(lord.x - state.player.x, lord.z - state.player.z);
+      if (lord.attack === null && away > 2.2 && Math.hypot(lord.x, lord.z) < 12) Object.assign(state.player, { x: lord.x - ((lord.x - state.player.x) / away) * 2, z: lord.z - ((lord.z - state.player.z) / away) * 2 });
+      state.player.hp = state.player.maxHp;
+      state.blades.length = 0;
+      requestAnimationFrame(follow);
+    };
+    follow();
+  });
+  await freezeWhen(due, 0.14, 60_000);
+  await page.keyboard.press('KeyJ');
+  await thaw();
+  await freezeWhen((state) => state.player.action === 'parry' && state.player.actionTime > 0.03, undefined, 20_000);
+  await shoot('parry-rival');
+  const [clash] = await seen('parry');
+  check('his reflection finds a sword in the way of its own', clash.attack === 'cut' || clash.attack === 'iai', clash.attack);
+  await thaw();
+  await dispose(game, 'the answering blade');
 }
 
 async function playGhosts(game) {
@@ -2315,7 +2408,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['turning', playTurning], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['turning', playTurning], ['parry', playParry], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);
