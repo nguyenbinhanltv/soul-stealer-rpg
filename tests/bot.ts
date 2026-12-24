@@ -3,7 +3,7 @@
  * threats late, misses some of them, keeps moving, and uses its blades. The
  * tests use it to check the rules on thousands of ticks and to judge balance.
  */
-import { ARENA, BELL, CRESCENT, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, OFFER, PLAYER, RIVAL, SLASH, STILL, TICK } from '../src/game/config';
+import { ARENA, BELL, CRESCENT, ELITE, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, OFFER, PLAYER, RIVAL, SLASH, STILL, TICK, TOAD } from '../src/game/config';
 import { Rng } from '../src/game/rng';
 import { createSim } from '../src/game/sim';
 import type { BiomeId, EnemyState, FormationId, GameEvent, PlayerInput, Sim, SimState, TelegraphState } from '../src/game/types';
@@ -267,7 +267,7 @@ export class Bot {
 // --- Rules that hold on every tick ------------------------------------------------
 
 const LIMITS = { enemies: 30, orbs: 140, projectiles: 140, telegraphs: 24, shockwaves: 24, crescents: 9, cores: 8, moons: 3, ridges: 2 };
-const MELEE = new Set(['claw', 'slam', 'cleave', 'leap', 'cut', 'iai']);
+const MELEE = new Set(['claw', 'slam', 'cleave', 'leap', 'cut', 'iai', 'pounce']);
 
 /** Adds up every number in a list of objects: the sum is finite only if all of them are. */
 function total(items: readonly object[]): number {
@@ -349,6 +349,9 @@ function findCrowdViolation(state: SimState): string | null {
     if (!between(hp, 0, maxHp) || !between(flash, 0, 1)) return `a ${kind} has ${hp} of ${maxHp} health and flash ${flash}`;
     if ((hp === 0) !== (anim === 'death')) return `a ${kind} with ${hp} health is in ${anim}`;
     if (enemy.wardedBy && (enemy.trait || !enemies.some(({ id, trait }) => id === enemy.wardedBy && trait === 'aegis'))) return `a ${kind} stands behind a shield that is not there`;
+    if (!between(enemy.belly, 0, kind === 'toad' ? TOAD.belly : 0)) return `a ${kind} has ${enemy.belly} souls in its belly`;
+    if (anim === 'death' && enemy.belly > 0) return `a ${kind} has kept ${enemy.belly} souls in death`;
+    if (enemy.tongue && (attack !== 'tongue' || anim !== 'attack' || !within(enemy.tongue.x - enemy.x, enemy.tongue.z - enemy.z, TOAD.reach * ELITE.size + 1.5))) return `the tongue of a ${kind} is out in ${anim} ${attack}`;
     if (anim !== 'windup' || attack === null || !MELEE.has(attack)) continue;
     windups++;
     if (!telegraphs.some((warning) => warning.ownerId === enemy.id)) return `a ${kind} winds up ${attack} without a warning`;
@@ -359,7 +362,7 @@ function findCrowdViolation(state: SimState): string | null {
     if (!owned) return 'a warning has outlived its owner';
     if (!between(time, 0, duration + 1e-6)) return 'a warning is overdue';
   }
-  for (const orb of orbs) if (!within(orb.x, orb.z, ARENA.radius) || !between(orb.age, 0, 4)) return `an orb is ${orb.age.toFixed(1)} s old`;
+  for (const orb of orbs) if (!within(orb.x, orb.z, ARENA.radius) || !between(orb.age, 0, 7)) return `an orb is ${orb.age.toFixed(1)} s old`;
   for (const bolt of projectiles) if (!within(bolt.x, bolt.z, ARENA.radius + 1)) return 'a bolt left the arena';
   for (const { x, z, flown, range } of crescents) {
     if (!within(x, z, ARENA.radius + 1.5) || !between(flown, 0, range)) return `a crescent flew ${flown} of ${range} m, to ${x}, ${z}`;

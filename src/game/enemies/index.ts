@@ -11,6 +11,7 @@ import { updateFangs } from './fangs';
 import { updateHusk } from './husk';
 import { updateKasa } from './kasa';
 import { crownRival, tickRival, updateRival } from './rival';
+import { updateToad } from './toad';
 import { maySlip, slip, slipOut, updateTraits } from './traits';
 import { crownWarden, tickWarden, updateWarden } from './warden';
 import { hover, updateWisp } from './wisp';
@@ -35,6 +36,7 @@ function act(w: World, enemy: Enemy): void {
   if (enemy.kind === 'husk') updateHusk(w, enemy);
   else if (enemy.kind === 'wisp') updateWisp(w, enemy);
   else if (enemy.kind === 'kasa') updateKasa(w, enemy);
+  else if (enemy.kind === 'toad') updateToad(w, enemy);
   else if (enemy.kind === 'brute') updateBrute(w, enemy);
   else if (enemy.mind?.who === 'warden') updateWarden(w, enemy, enemy.mind);
   else if (enemy.mind) updateRival(w, enemy, enemy.mind);
@@ -46,11 +48,17 @@ function tickMind(w: World, enemy: Enemy): void {
   else if (enemy.mind) tickRival(enemy.mind);
 }
 
+const fall = (enemy: Enemy) => {
+  enemy.y = Math.max(0, enemy.y - FALL_SPEED * TICK);
+};
+
 function updateEnemy(w: World, enemy: Enemy): void {
+  // Struck in the middle of a leap it comes down where it is.
+  if (enemy.kind === 'toad' && enemy.anim !== 'attack') fall(enemy);
   switch (enemy.anim) {
     case 'death':
       halt(enemy);
-      if (enemy.kind === 'warden') enemy.y = Math.max(0, enemy.y - FALL_SPEED * TICK);
+      if (enemy.kind === 'warden') fall(enemy);
       break;
     case 'spawn':
     case 'hurt':
@@ -76,6 +84,7 @@ function loseInterest(w: World, enemy: Enemy): void {
   if (enemy.anim !== 'idle' && enemy.anim !== 'move') {
     dropWarning(w, enemy);
     enemy.attack = null;
+    enemy.tongue = null;
     setAnim(enemy, 'idle');
   }
   const { player } = w.state;

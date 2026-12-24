@@ -16,18 +16,20 @@ interface WavePlan {
   husk: number;
   wisp: number;
   kasa: number;
+  toad: number;
   brute: number;
   elites: number;
 }
 
 /** The first four waves. Every zone after the first adds GROWTH to each, up to a limit. */
 const PLANS: readonly WavePlan[] = [
-  { husk: 32, wisp: 0, kasa: 0, brute: 0, elites: 0 },
-  { husk: 33, wisp: 6, kasa: 0, brute: 0, elites: 0 },
-  { husk: 32, wisp: 6, kasa: 3, brute: 2, elites: 1 },
-  { husk: 33, wisp: 7, kasa: 5, brute: 3, elites: 2 },
+  { husk: 32, wisp: 0, kasa: 0, toad: 0, brute: 0, elites: 0 },
+  { husk: 33, wisp: 6, kasa: 0, toad: 0, brute: 0, elites: 0 },
+  { husk: 32, wisp: 6, kasa: 3, toad: 0, brute: 2, elites: 1 },
+  { husk: 33, wisp: 7, kasa: 5, toad: 0, brute: 3, elites: 2 },
 ];
-const GROWTH: WavePlan = { husk: 2, wisp: 1, kasa: 1, brute: 0.7, elites: 0.8 };
+/** Toads are not seen before the second zone. */
+const GROWTH: WavePlan = { husk: 2, wisp: 1, kasa: 1, toad: 0.8, brute: 0.7, elites: 0.8 };
 const MAX_GROWTH = 5;
 
 /** Dealt out in turn, so that the elites of the first zone show one trait each. */
@@ -45,6 +47,8 @@ const PACK_SIZE = 3;
 const PACK_ANGLE = 1.9;
 /** They rise at least this far from the ronin, one body after another. */
 const SAFE_DISTANCE = 6.5;
+/** He may have walked there since the place was chosen. Closer than this to him nobody rises, but across the pond. */
+const TOO_CLOSE = 5;
 const RISE_STAGGER = 0.14;
 
 const WAVE_POINTS = 25;
@@ -67,6 +71,7 @@ export function composeWave(number: number, rng: Rng): Recruit[][] {
   const others: EnemyKind[] = [];
   for (let i = 0; i < at(zone, plan, 'brute'); i++) others.push('brute');
   for (let i = 0; i < at(zone, plan, 'kasa'); i++) others.push('kasa');
+  for (let i = 0; i < at(zone, plan, 'toad'); i++) others.push('toad');
   for (let i = 0; i < at(zone, plan, 'wisp'); i++) others.push('wisp');
   const total = at(zone, plan, 'husk') + others.length;
   const groups: Recruit[][] = sizesOf(total).map((size) => Array.from({ length: size }, () => ({ kind: 'husk', trait: null })));
@@ -201,9 +206,12 @@ const hasRisen = (spawn: PendingSpawn) => spawn.delay <= 0;
 function riseQueued(w: World): void {
   const { queue } = w.director;
   if (queue.length === 0) return;
+  const { player } = w.state;
   for (const spawn of queue) {
     spawn.delay -= TICK;
-    if (hasRisen(spawn)) raise(w, spawn.kind, spawn.x, spawn.z, spawn.trait);
+    if (!hasRisen(spawn)) continue;
+    const side = length(spawn.x - player.x, spawn.z - player.z) < TOO_CLOSE ? -1 : 1;
+    raise(w, spawn.kind, spawn.x * side, spawn.z * side, spawn.trait);
   }
   removeWhere(queue, hasRisen);
 }

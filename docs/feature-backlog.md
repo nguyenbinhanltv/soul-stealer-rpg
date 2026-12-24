@@ -4,6 +4,20 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-24: Thiềm Thừ, the moon toad
+
+- An enemy that is after his souls, not after him. It squats near the fight, and as soon as souls come loose its tongue snatches them out of the air. One of the seven stars on its back lights up for each, its belly swells, and it hops away with them, glowing like what it has stolen.
+  - Whoever fells it gets everything back and half as much again. A moon sabre cuts it open at once, even while its tongue is out. A blow makes it let go of what sticks to its tongue.
+  - After eleven seconds it has digested them. It swells up, croaks, sends out a ring and is healed by a third. Those souls are gone.
+  - With an empty belly it has nothing to lose, and throws itself onto the ronin. Where it will land is painted on the ground. The tongue does him no harm, so it needs no warning.
+- It comes from wave 6 on, one at first and never more than four in a wave.
+- New to see: a bronze toad off the rim of the drums of Đông Sơn, on three legs like the one that brings wealth, with the Plough on its back and a coin round its neck (`scripts/blender/models/toad.py`, 9,403 triangles, 560 KB, 13 clips). Belly, stars and tongue are bones that the game moves by itself. No new sounds, only old ones at other pitches.
+- Rules in `src/game/enemies/toad.ts`, numbers in `TOAD` (`src/game/config.ts`), body in `src/render/actors/gullet.ts`, effects in `src/render/vfx/toads.ts`, tests in `tests/toad.test.ts`, pictures from `pnpm verify:web --part toads`.
+- Over 24 bot runs each, beginners fall at wave 17.3 (16.3 before), sensible players at 22.6 (22.4) and experts at 30.6 (31.4), which is within chance.
+- Four toads on the platform cost no more than four stone brutes: 56 to 60 frames a second at 1600 × 900 with either, and with neither.
+- The tests found an old fault on the way: enemies could rise two and a half metres from the ronin if he walked to where they were due. Now they rise across the pond instead.
+- Chosen with 17 of 20 points for feel, looks, cost and scope, ahead of a sandbox with a combat inspector (11).
+
 ### 2026-12-24: Thần Binh, divine weapons
 
 - A flying blade that reaches the fifth tier awakens. Each family lets its power loose once in every volley, where the first of its awakened blades strikes; every further one makes it 30 % stronger.

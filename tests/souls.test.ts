@@ -19,7 +19,7 @@ function fillGauge(field: Field) {
   const need = soul.need - soul.gauge;
   field.state.orbs.push({
     id: 0, phase: 'homing', age: 0, value: need, x: player.x, y: 1, z: player.z, px: player.x, py: 1, pz: player.z,
-    vx: 0, vy: 0, vz: 0, hoverFor: 0, homeFor: 0, phaseAge: 0, bend: 0,
+    vx: 0, vy: 0, vz: 0, hoverFor: 0, homeFor: 0, phaseAge: 0, bend: 0, holderId: 0,
   });
 }
 

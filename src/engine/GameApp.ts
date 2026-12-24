@@ -2,7 +2,7 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, COUNTERS, CRESCENT, FORMATIONS, OFFER, OMENS, RELICS, RUSH, SHADE, STILL, TEMPER, TICK, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, COUNTERS, CRESCENT, FORMATIONS, OFFER, OMENS, RELICS, RUSH, SHADE, STILL, TEMPER, TICK, TOAD, VOLATILE, WHEEL } from '../game/config';
 import { bellRested } from '../game/formation';
 import { lastingPower } from '../game/progression';
 import { omenOf } from '../game/signs';
@@ -459,9 +459,14 @@ export class GameApp implements GameCommands {
       case 'enemySpawn':
         if (event.trait) this.explain('elite', ...ELITES[event.trait]);
         else if (event.kind === 'kasa') this.explain('elite', RUSH.name, 'Lure it into a stone lantern, and it reels');
+        else if (event.kind === 'toad') this.explain('elite', TOAD.name, 'It swallows loose souls. Fell it, and they come back');
         break;
       case 'crash':
         rig.shake(0.24);
+        break;
+      case 'spill':
+        rig.shake(0.14 + 0.02 * event.souls);
+        this.freeze(0.05);
         break;
       case 'wardBreak':
         rig.shake(0.2);

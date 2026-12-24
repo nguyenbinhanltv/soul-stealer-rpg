@@ -25,6 +25,7 @@ import { createShockwaves } from './shockwaves';
 import { createSlashes } from './slashes';
 import { createSouls } from './souls';
 import { createTelegraphs } from './telegraphs';
+import { createToads } from './toads';
 import { createTrails } from './trails';
 import { createTraits } from './traits';
 import { createWheel } from './wheel';
@@ -50,6 +51,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createMotions(kit),
     createTraits(kit),
     createRushes(kit),
+    createToads(kit),
     createRivalry(kit),
     createLotuses(kit),
     createLightning(kit),

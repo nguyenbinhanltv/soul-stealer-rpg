@@ -6,7 +6,7 @@ import { HOSTILE_COLOR } from '../palette';
 import { EnemyView, Species, type CrowdKind } from './enemyView';
 
 /** The most of each kind the waves can put on the field at once. */
-const POOL: Record<CrowdKind, number> = { husk: 20, wisp: 9, kasa: 7, brute: 6, warden: 1 };
+const POOL: Record<CrowdKind, number> = { husk: 20, wisp: 9, kasa: 7, toad: 4, brute: 6, warden: 1 };
 const KINDS = Object.keys(POOL) as CrowdKind[];
 
 /** The fire in the warden's lantern, before and after he loses his temper. */

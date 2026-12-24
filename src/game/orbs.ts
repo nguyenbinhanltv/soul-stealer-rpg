@@ -2,7 +2,7 @@
 import { ARENA, TICK } from './config';
 import { devour } from './arsenal';
 import { clamp, length, removeWhere, share, TAU } from './math';
-import { nextId, type Orb, type World } from './world';
+import { findEnemy, nextId, type Orb, type World } from './world';
 
 const MAX_ORBS = 14;
 const GRAVITY = 12;
@@ -15,6 +15,9 @@ const SHEATH_HEIGHT = 0.95;
 const SHEATH_ASIDE = 0.18;
 /** An orb that would need to go faster than this to be on time takes longer instead. */
 const TOP_SPEED = 24;
+/** Seconds a soul hangs in the air after a toad has let go of it, and how quickly it follows a tongue. */
+const LET_GO = 0.25;
+const CLING = share(40);
 /** Freed souls rise and are gone at this height. */
 const SKY = 7;
 
@@ -43,6 +46,7 @@ export function releaseSouls(w: World, x: number, y: number, z: number, souls: n
       hoverFor: 0.12 + i * 0.045 + rng.range(0, 0.14),
       homeFor: 0,
       bend: rng.sign() * rng.range(2.4, 4.2),
+      holderId: 0,
     });
   }
 }
@@ -105,6 +109,24 @@ function flyHome(w: World, orb: Orb): boolean {
   return false;
 }
 
+/** Goes where the tongue goes. Once that is gone, the soul hangs in the air again for a moment. */
+function stick(w: World, orb: Orb): void {
+  const tongue = findEnemy(w, orb.holderId)?.tongue;
+  if (!tongue) {
+    orb.holderId = 0;
+    orb.hoverFor = LET_GO;
+    setPhase(orb, 'hover');
+    return;
+  }
+  // Several of them crowd round the tip.
+  orb.x += (tongue.x + 0.13 * Math.sin(orb.id * 2.4) - orb.x) * CLING;
+  orb.y += (tongue.y + 0.1 - orb.y) * CLING;
+  orb.z += (tongue.z + 0.13 * Math.cos(orb.id * 2.4) - orb.z) * CLING;
+}
+
+/** Whether a tongue can still get hold of it. In its last moments before the sheath nothing can. */
+export const isLoose = ({ phase, age, homeFor, phaseAge }: Orb) => age > 0.12 && phase !== 'caught' && (phase !== 'homing' || homeFor - phaseAge > 0.3);
+
 /** Moves an orb and returns true once it has been devoured. */
 function updateOrb(w: World, orb: Orb): boolean {
   orb.age += TICK;
@@ -123,6 +145,9 @@ function updateOrb(w: World, orb: Orb): boolean {
       return false;
     case 'homing':
       return flyHome(w, orb);
+    case 'caught':
+      stick(w, orb);
+      return false;
   }
 }
 
@@ -143,6 +168,7 @@ export function freeOrbs(w: World): void {
   for (const orb of w.state.orbs) {
     orb.age += TICK;
     orb.phase = 'hover';
+    orb.holderId = 0;
     drag(orb, HOVER_DRAG / 3);
     orb.vy += 3 * TICK;
     move(orb);

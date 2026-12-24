@@ -28,12 +28,15 @@ export function pitchOf(biome: BiomeId, step: number): number {
 }
 
 /** Heavy attacks are heard coming. The light ones are frequent and quick, and only seen. */
-const WARNINGS: Partial<Record<AttackId, SoundName>> = { rush: 'warn', slam: 'warn', cleave: 'warn', leap: 'warn', barrage: 'warn', summon: 'chimes', art: 'warn', cut: 'warn', iai: 'warn', swarm: 'chimes', reap: 'recall' };
+const WARNINGS: Partial<Record<AttackId, SoundName>> = { rush: 'warn', pounce: 'warn', croak: 'warn', slam: 'warn', cleave: 'warn', leap: 'warn', barrage: 'warn', summon: 'chimes', art: 'warn', cut: 'warn', iai: 'warn', swarm: 'chimes', reap: 'recall' };
 /** Seconds the warning takes to swell. A quicker attack sounds higher and more urgent. */
 const SWELL = 0.55;
 
 const STRIKES: Partial<Record<AttackId, Omit<Cue, 'x'>>> = {
   rush: { sound: 'whirl', rate: 0.75, gain: 1.5 },
+  tongue: { sound: 'slash', rate: 0.7, gain: 1.2 },
+  pounce: { sound: 'dash', rate: 0.7, gain: 1.2 },
+  croak: { sound: 'roar', rate: 1.25, gain: 0.8 },
   cleave: { sound: 'heavySlash', rate: 0.6, gain: 1.6 },
   leap: { sound: 'heavySlash', rate: 0.75, gain: 1.3 },
   roar: { sound: 'roar' },
@@ -83,6 +86,11 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'dash', rate: 0.6, gain: 1.2, x: event.x };
     case 'devour':
       return { sound: 'soul' };
+    // The sound of a soul, an octave down: that one was not for him.
+    case 'swallow':
+      return { sound: 'soul', rate: 0.5, gain: 1.6, x: event.x };
+    case 'spill':
+      return { sound: 'brim', rate: 0.75, gain: 1.1, x: event.x };
     case 'edgeFull':
       return { sound: 'brim' };
     case 'crescent':

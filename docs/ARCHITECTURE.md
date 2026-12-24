@@ -74,6 +74,12 @@ A volley keeps the formation it was thrown from (`World.volley.formation`), so c
 
 A wound is a count on the enemy (`EnemyState.wounds`), nothing more. `Wounds` (`actors/wounds.ts`) turns it into how far a crack has opened and how brightly it burns, and three pieces of shader draw it: seams between blocks for stone, holes for paper, one cut for a husk. They work in the coordinates of the body at rest, so wounds move with it. Which parts can be wounded is known by their rim light (`RIM` in `weld.ts`): the same number that makes stone look like stone lets it crack, and armour, rope and flames stay whole.
 
+## Moon toads
+
+A toad (`enemies/toad.ts`) is the only enemy that touches souls. `isLoose` in `orbs.ts` says which ones it can still get hold of. One that sticks to its tongue is in the phase `caught` and carries the id of the toad (`Orb.holderId`); it follows the tip for as long as there is a tongue, and hangs in the air again once there is none. So nothing has to hand souls back when a toad is struck: `interrupt`, `defeat` and `loseInterest` set `tongue` to null, and that is all. What has been swallowed is a number, `EnemyState.belly`, and `spill` turns it into souls again.
+
+The tip of the tongue has a position of its own in the simulation, with the one before it, so the picture can glide between them. `Gullet` (`actors/gullet.ts`) moves the bones of the tongue there after the clips have played, and does the same for belly and stars. To the clips those bones are at rest.
+
 ## Divine weapons
 
 A blade of the last tier is awake (`isAwake` in `relics.ts`). `volley.ts` calls `letLoose` at the moment a blade strikes, or comes to rest in the air, which is all that a sabre of the wild geese ever does. `World.volley.spent` lists the families whose power is gone until the next volley, so a second awakened blade of a family adds strength instead of a second blow.

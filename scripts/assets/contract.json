@@ -56,6 +56,21 @@
     "bones": ["root", "socket_core"],
     "clips": { "spawn": 0.9, "idle": 2.0, "move": 0.62, "rush_windup": 0.9, "rush": 0.6, "recover": 1.2, "hurt": 0.25, "stagger": 0.6, "death": 0.7 }
   },
+  "toad": {
+    "maxTriangles": 9500,
+    "maxDrawCalls": 3,
+    "height": [0.9, 1.4],
+    "nodes": ["toad_body"],
+    "bones": [
+      "root", "belly", "tongue_mid", "tongue_tip", "socket_core", "socket_mouth",
+      "star_1", "star_2", "star_3", "star_4", "star_5", "star_6", "star_7"
+    ],
+    "clips": {
+      "spawn": 0.9, "idle": 2.0, "move": 0.46,
+      "tongue_windup": 0.3, "tongue": 0.5, "pounce_windup": 0.8, "pounce": 0.55, "croak_windup": 1.0, "croak": 0.45,
+      "recover": 0.45, "hurt": 0.25, "stagger": 0.7, "death": 0.8
+    }
+  },
   "brute": {
     "maxTriangles": 9000,
     "maxDrawCalls": 3,

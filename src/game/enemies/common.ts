@@ -1,6 +1,6 @@
 /** What every enemy shares: rising, turning, walking, winding up, being interrupted and dying. */
 import { bendRoundLanterns, freeSpot } from '../arena';
-import { ELITE, ENEMIES, foeDamage, foeHealth, TICK } from '../config';
+import { ELITE, ENEMIES, foeDamage, foeHealth, TICK, TOAD } from '../config';
 import { dropWarning, isDue } from '../hazards';
 import { EPSILON, length, share, TAU, turnTowards } from '../math';
 import { releaseSouls } from '../orbs';
@@ -16,6 +16,7 @@ export const CLIPS: Record<EnemyKind, { spawn: number; hurt: number; death: numb
   husk: { spawn: 0.9, hurt: 0.25, death: 0.7 },
   wisp: { spawn: 0.9, hurt: 0.25, death: 0.7 },
   kasa: { spawn: 0.9, hurt: 0.25, death: 0.7 },
+  toad: { spawn: 0.9, hurt: 0.25, death: 0.8 },
   brute: { spawn: 1.1, hurt: 0.3, death: 1 },
   warden: { spawn: 2, hurt: 0.3, death: 2.4 },
   rival: { spawn: 2, hurt: 0.3, death: 2.4 },
@@ -48,7 +49,7 @@ export function isHittable(enemy: Enemy): boolean {
 export const isVanished = ({ kind, anim, attack }: Enemy) => kind === 'rival' && anim === 'attack' && attack === 'art';
 const isAway = (enemy: Enemy) => isVanished(enemy) || (enemy.kind === 'rival' && enemy.anim === 'attack' && enemy.attack === 'evade');
 
-const OWN_PATH: ReadonlySet<AttackId | null> = new Set(['leap', 'rush', 'iai']);
+const OWN_PATH: ReadonlySet<AttackId | null> = new Set(['leap', 'rush', 'pounce', 'iai']);
 
 /** Mid-leap, mid-rush, or nothing but smoke: nobody shoulders it aside, and its path is its own. */
 export const isAloft = (enemy: Enemy) => enemy.anim === 'slip' || (enemy.anim === 'attack' && OWN_PATH.has(enemy.attack)) || isAway(enemy);
@@ -86,6 +87,9 @@ export function spawnEnemy(w: World, kind: EnemyKind, x: number, z: number, trai
     encore: false,
     flash: 0,
     wounds: 0,
+    belly: 0,
+    digestLeft: 0,
+    tongue: null,
     vx: 0,
     vz: 0,
     pushX: 0,
@@ -100,6 +104,7 @@ export function spawnEnemy(w: World, kind: EnemyKind, x: number, z: number, trai
     struck: false,
     spared: 0,
     way: 0,
+    restLeft: 0,
     circle: w.rng.sign(),
     circleLeft: w.rng.range(1.5, 3.5),
     sway: w.rng.range(0, TAU),
@@ -169,7 +174,7 @@ export function showGait(enemy: Enemy): void {
 
 // --- Attacking --------------------------------------------------------------------
 
-const MELEE: ReadonlySet<AttackId | null> = new Set(['claw', 'slam', 'cleave', 'leap', 'cut']);
+const MELEE: ReadonlySet<AttackId | null> = new Set(['claw', 'slam', 'cleave', 'leap', 'cut', 'pounce']);
 
 /** Keeps crowds readable: only a few melee attackers may wind up at the same time. */
 export function mayWindUp(w: World, enemy: Enemy): boolean {
@@ -221,8 +226,21 @@ export function hurtPlayer(w: World, enemy: Enemy, share = 1): void {
 export function interrupt(w: World, enemy: Enemy, anim: 'hurt' | 'stagger', duration: number): void {
   dropWarning(w, enemy);
   enemy.attack = null;
+  enemy.tongue = null;
   enemy.steadyLeft = duration + (anim === 'hurt' ? STEADY_AFTER_HURT : STEADY_AFTER_STAGGER);
   setAnim(enemy, anim, duration);
+}
+
+/** Whatever a toad has swallowed comes out again, with interest. Returns whether there was anything. */
+export function spill(w: World, enemy: Enemy): boolean {
+  const { belly, id, x, z } = enemy;
+  if (belly === 0) return false;
+  const souls = Math.ceil(belly * (1 + TOAD.interest));
+  const y = enemy.y + enemy.height * 0.6;
+  enemy.belly = enemy.digestLeft = 0;
+  releaseSouls(w, x, y, z, souls);
+  emit(w, { type: 'spill', enemyId: id, x, y, z, souls });
+  return true;
 }
 
 /** Starts its death and frees its souls. It stays in the list until the animation is over. */
@@ -230,6 +248,7 @@ export function defeat(w: World, enemy: Enemy): void {
   dropWarning(w, enemy);
   enemy.hp = 0;
   enemy.attack = null;
+  enemy.tongue = null;
   setAnim(enemy, 'death', CLIPS[enemy.kind].death);
   const { stats } = w.state;
   const y = enemy.y + enemy.height * 0.5;
@@ -237,5 +256,6 @@ export function defeat(w: World, enemy: Enemy): void {
   if (enemy.mind) stats.bossKills++;
   emit(w, { type: 'kill', enemyId: enemy.id, kind: enemy.kind, x: enemy.x, y, z: enemy.z, trait: enemy.trait });
   releaseSouls(w, enemy.x, y, enemy.z, enemy.souls + loosened(enemy));
+  spill(w, enemy);
   addPoints(w, enemy.points);
 }

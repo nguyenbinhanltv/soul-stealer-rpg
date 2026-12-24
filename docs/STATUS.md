@@ -6,8 +6,8 @@ As of 24 December 2026. The vertical slice is complete and live at https://soul-
 
 | Part | State |
 | --- | --- |
-| Models | Ten GLB files, 15.3 MB in total, checked against `scripts/assets/contract.json`. Nine are built by Blender scripts, among them nine flying weapons in three families; the ronin comes from the workshop of AAA Studio |
-| Combat | Move, dash, auto-slash or manual burst, blades that lock on, fly and return in three formations, or form a wheel fed by fervor, and each family of them undoes one sort of enemy and awakens to a power of its own at the last tier; a dodge at the last moment slows every enemy; souls fill the katana until its third cut lets them fly; elites shield others, explode or slip behind the ronin |
+| Models | Eleven GLB files, 15.9 MB in total, checked against `scripts/assets/contract.json`. Ten are built by Blender scripts, among them nine flying weapons in three families; the ronin comes from the workshop of AAA Studio |
+| Combat | Move, dash, auto-slash or manual burst, blades that lock on, fly and return in three formations, or form a wheel fed by fervor, and each family of them undoes one sort of enemy and awakens to a power of its own at the last tier; a dodge at the last moment slows every enemy; souls fill the katana until its third cut lets them fly; elites shield others, explode or slip behind the ronin; toads steal souls until someone fells them |
 | Souls | Orbs, fervor, blade tiers I to V, merging |
 | Progression | Waves without end, each harder than the last, every fifth with a boss: a warden who calls on the season in his second phase, or the ronin's own reflection, in turn; an omen over every zone from wave 11 on; lasting strength for every wave survived, endless ranks, three seasons, a blessing out of three lotuses between waves |
 | Leaderboard | Best run of every player, for all time and for the week; server, screens and delivery in [endless-plan.md](endless-plan.md) |

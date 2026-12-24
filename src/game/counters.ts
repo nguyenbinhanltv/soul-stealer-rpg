@@ -1,7 +1,7 @@
-/** Tương Khắc: a flying blade meets what it undoes. Sabres loosen the soul of a husk, thunder tears paper, the breaker cracks stone. */
+/** Tương Khắc: a flying blade meets what it undoes. Sabres loosen the soul of a husk and cut toads open, thunder tears paper, the breaker cracks stone. */
 import { COUNTER, isBoss, RUSH, UNDOING } from './config';
 import { shakePoise } from './enemies/boss';
-import { interrupt, setAnim } from './enemies/common';
+import { interrupt, setAnim, spill } from './enemies/common';
 import { dropWarning } from './hazards';
 import type { BladeArchetype } from './types';
 import { emit, type Enemy, type World } from './world';
@@ -18,6 +18,7 @@ export function undo(w: World, enemy: Enemy, family: BladeArchetype, dirX: numbe
   let climax = false;
   if (enemy.hp > 0 && enemy.anim !== 'spawn') {
     if (family === 'pierce') climax = tear(w, enemy, dirX, dirZ);
+    else if (family === 'slash') climax = cutOpen(w, enemy);
     else if (family === 'crush' && fresh && depth === 1) climax = giveWay(w, enemy);
   }
   if (!fresh && !climax) return;
@@ -44,6 +45,15 @@ function tear(w: World, enemy: Enemy, dirX: number, dirZ: number): boolean {
   enemy.pushX = dirX * COUNTER.push;
   enemy.pushZ = dirZ * COUNTER.push;
   return caught;
+}
+
+/** A toad gives back what it has swallowed, or what sticks to its tongue. A husk has nothing but its own soul. */
+function cutOpen(w: World, enemy: Enemy): boolean {
+  if (enemy.kind !== 'toad' || !(enemy.tongue || enemy.belly > 0)) return false;
+  spill(w, enemy);
+  interrupt(w, enemy, 'stagger', COUNTER.daze);
+  enemy.cooldown = Math.max(enemy.cooldown, COUNTER.hush);
+  return true;
 }
 
 /** The last crack opens. */

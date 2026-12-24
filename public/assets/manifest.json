@@ -603,6 +603,78 @@
         "iai": 1.2
       }
     },
+    "toad": {
+      "file": "toad.glb",
+      "bytes": 573220,
+      "sha256": "9f950321d663b827266254fbe3dab6d06f44e9862bc403eea99c4e5d698e72a8",
+      "triangles": 9403,
+      "vertices": 6037,
+      "drawCalls": 3,
+      "bounds": {
+        "min": [
+          -0.964,
+          0.001,
+          -1.222
+        ],
+        "max": [
+          0.964,
+          1.071,
+          0.92
+        ]
+      },
+      "materials": [
+        "M_Bronze",
+        "M_Glow",
+        "M_Skin"
+      ],
+      "nodes": [
+        "toad_body",
+        "toad_rig"
+      ],
+      "bones": [
+        "arm_L",
+        "arm_R",
+        "belly",
+        "body",
+        "foot",
+        "fore_L",
+        "fore_R",
+        "hand_L",
+        "hand_R",
+        "head",
+        "jaw",
+        "root",
+        "shin",
+        "socket_core",
+        "socket_mouth",
+        "star_1",
+        "star_2",
+        "star_3",
+        "star_4",
+        "star_5",
+        "star_6",
+        "star_7",
+        "thigh",
+        "throat",
+        "tongue_mid",
+        "tongue_tip"
+      ],
+      "clips": {
+        "croak": 0.45,
+        "croak_windup": 1,
+        "death": 0.8,
+        "hurt": 0.25,
+        "idle": 2,
+        "move": 0.45,
+        "pounce": 0.55,
+        "pounce_windup": 0.8,
+        "recover": 0.45,
+        "spawn": 0.9,
+        "stagger": 0.7,
+        "tongue": 0.5,
+        "tongue_windup": 0.3
+      }
+    },
     "trees": {
       "file": "trees.glb",
       "bytes": 3466444,

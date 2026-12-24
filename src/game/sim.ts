@@ -85,6 +85,8 @@ function beginStep(w: World): void {
     enemy.py = enemy.y;
     enemy.pz = enemy.z;
     enemy.animTime += TICK;
+    const { tongue } = enemy;
+    if (tongue) Object.assign(tongue, { px: tongue.x, py: tongue.y, pz: tongue.z });
   }
   for (const fang of state.rival?.blades ?? []) rememberPose(fang);
   for (const bolt of state.projectiles) {

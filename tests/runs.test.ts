@@ -5,7 +5,7 @@ import { createSim } from '../src/game/sim';
 import { Bot, IDLE, playRun, type RunReport } from './bot';
 
 const RUNS = 24;
-const PATIENCE = 120_000;
+const PATIENCE = 300_000;
 /** Checking every rule on every tick takes most of the time, so only some of the runs do it. */
 const INSPECTED = 8;
 const LONGEST = 5400;

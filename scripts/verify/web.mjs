@@ -666,6 +666,96 @@ async function playRelics(game) {
   await dispose(game, 'the divine weapons');
 }
 
+/** Thiềm Thừ: a toad that steals souls out of the air, and what becomes of them. */
+async function playToads(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  await until((state) => state.wave.phase === 'fighting');
+  await until(() => !document.querySelector('.headline'));
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const drain = sim.drainEvents;
+    window.__TOADS__ = [];
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__TOADS__.push(...events.filter(({ type }) => ['swallow', 'spill', 'counter'].includes(type)));
+      return events;
+    };
+  });
+  /** One toad, and nobody else. */
+  const face = (x, z, more = {}) =>
+    page.evaluate(
+      ([atX, atZ, given]) => {
+        const { state, debug } = window.__HON_KIEM__.sim;
+        state.enemies.length = state.orbs.length = state.telegraphs.length = state.shockwaves.length = window.__TOADS__.length = 0;
+        Object.assign(state.player, { x: 0, z: 5, facing: Math.PI, autoSlash: false, hp: state.player.maxHp });
+        const id = debug.spawn('toad', atX, atZ);
+        Object.assign(state.enemies.find((e) => e.id === id), { anim: 'idle', animDuration: 0, cooldown: 0.2, hp: 1e5, maxHp: 1e5, facing: 0, ...given });
+      },
+      [x, z, more],
+    );
+  const count = (type) => page.evaluate((name) => window.__TOADS__.filter((e) => e.type === name).length, type);
+
+  // --- It steals ---------------------------------------------------------------------------
+  const told = until(() => document.querySelector('.notes')?.textContent.includes('Thiềm Thừ'), undefined, 15_000).then(() => true, () => false);
+  await face(-0.6, 0.6);
+  // Souls of three husks that fell between the two of them.
+  await page.evaluate(() => {
+    const { orbs } = window.__HON_KIEM__.sim.state;
+    [[1.6, 1.2], [2.1, 0.2], [2.4, 1.9], [1.9, 0.9]].forEach(([x, z], i) =>
+      orbs.push({ id: 1e6 + i, phase: 'hover', age: 0.4, value: 1, x, y: 1.4, z, px: x, py: 1.4, pz: z, vx: 0, vy: 0, vz: 0, hoverFor: 2, homeFor: 0, phaseAge: 0, bend: 3, holderId: 0 }),
+    );
+  });
+  await freezeWhen((state) => state.orbs.some(({ phase }) => phase === 'caught'), undefined, 10_000);
+  await shoot('toad-tongue');
+  await thaw();
+  await until(() => window.__TOADS__.some(({ type }) => type === 'swallow'), undefined, 10_000);
+  await page.waitForTimeout(150);
+  await shoot('toad-swallows');
+  check('a toad snatches loose souls, and the first one is explained', (await count('swallow')) > 0 && (await told), `${await count('swallow')} gulps`);
+
+  // --- It makes off with them ----------------------------------------------------------------
+  await face(1.2, 1.5, { belly: 6, digestLeft: 60, facing: 2.4 });
+  await freezeWhen((state) => state.enemies[0].anim === 'move' && state.enemies[0].animTime > 0.22, undefined, 10_000);
+  await page.waitForTimeout(500);
+  await shoot('toad-full');
+  await thaw();
+
+  // --- It leaps --------------------------------------------------------------------------------
+  await face(0.4, 0.6);
+  await freezeWhen((state) => state.enemies[0].attack === 'pounce' && state.enemies[0].anim === 'attack' && state.enemies[0].y > 1.2, undefined, 10_000);
+  await shoot('toad-pounce');
+  await thaw();
+
+  // --- A sabre cuts it open -----------------------------------------------------------------
+  await until((state) => state.volley.phase === 'ready' && state.blades.every((b) => b.phase === 'orbit' && b.evolveLeft === 0), undefined, 15_000);
+  await page.evaluate(() => window.__HON_KIEM__.sim.state.blades.forEach((blade) => (blade.archetype = 'slash')));
+  await face(0, 0.4, { belly: 6, digestLeft: 60, speed: 0 });
+  await until((state) => state.lockId !== 0);
+  await page.keyboard.press('KeyE');
+  await freezeWhen(() => window.__TOADS__.some(({ type }) => type === 'spill'), undefined, 10_000);
+  await thaw();
+  await page.waitForTimeout(90);
+  await freezeWhen(() => true);
+  await shoot('toad-cut-open');
+  const [spilt] = await page.evaluate(() => window.__TOADS__.filter(({ type }) => type === 'spill'));
+  await thaw();
+  check('a moon sabre cuts it open, and nine souls come out for six', spilt.souls === 9, `${spilt.souls} souls`);
+
+  // --- Too late --------------------------------------------------------------------------------
+  await until((state) => state.volley.phase === 'ready', undefined, 15_000);
+  await face(0.5, 0.5, { belly: 7, digestLeft: 0, speed: 0, hp: 5e4 });
+  await freezeWhen((state) => state.enemies[0].attack === 'croak' && state.enemies[0].anim === 'windup' && state.enemies[0].animTime > 0.75, undefined, 10_000);
+  await shoot('toad-swells');
+  await thaw();
+  await freezeWhen((state) => state.shockwaves.some(({ radius }) => radius > 1.5), undefined, 10_000);
+  await shoot('toad-croaks');
+  const { belly, hp } = await page.evaluate(() => window.__HON_KIEM__.sim.state.enemies[0]);
+  await thaw();
+  check('left alone it digests them, and mends', belly === 0 && hp > 6e4, `${hp} health`);
+  await dispose(game, 'the toads');
+}
+
 /** The warden, from his first blow to his fall, and the season that passes after it. */
 async function playBoss(game) {
   const { page, begin, until, freezeWhen, thaw, shoot, framing } = game;
@@ -1037,6 +1127,7 @@ async function judgeSpeed(game) {
     const { sim } = window.__HON_KIEM__;
     const { x, z } = sim.state.player;
     for (let i = 0; i < 14; i++) sim.debug.spawn(i % 5 === 4 ? 'wisp' : i % 7 === 6 ? 'brute' : 'husk', x + Math.sin(i * 2.4) * 7, z + Math.cos(i * 2.4) * 7, ['aegis', 'volatile', 'shade'][i]);
+    for (const side of [-3, 3]) sim.debug.spawn('toad', x + side, z - 5);
   });
   await page.waitForTimeout(1500);
   report.perf.fight = await measure(3);
@@ -1092,7 +1183,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);

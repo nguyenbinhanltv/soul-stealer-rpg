@@ -26,6 +26,7 @@ import type {
   SimState,
   StillState,
   TelegraphState,
+  TongueState,
 } from './types';
 
 export interface Player extends PlayerState {
@@ -88,7 +89,15 @@ export interface Blade extends BladeState {
   partnerId: number;
 }
 
+export interface Tongue extends TongueState {
+  /** The soul it goes for. */
+  orbId: number;
+  /** On its way back into the mouth. */
+  home: boolean;
+}
+
 export interface Enemy extends EnemyState {
+  tongue: Tongue | null;
   vx: number;
   vz: number;
   pushX: number;
@@ -108,6 +117,8 @@ export interface Enemy extends EnemyState {
   spared: number;
   /** Metres left of the rush of an umbrella. */
   way: number;
+  /** Seconds until a toad hops again. */
+  restLeft: number;
   /** Which way it circles the ronin, and for how much longer. */
   circle: 1 | -1;
   circleLeft: number;
@@ -129,6 +140,8 @@ export interface Orb extends OrbState {
   phaseAge: number;
   /** Sideways speed it sets off with, so the path arcs. */
   bend: number;
+  /** The toad on whose tongue it sticks, or 0. */
+  holderId: number;
 }
 
 export interface Projectile extends ProjectileState {

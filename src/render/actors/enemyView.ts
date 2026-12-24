@@ -8,6 +8,7 @@ import { Body, Shape } from './body';
 import { withoutRestTracks } from './clips';
 import { drawnAge } from './clock';
 import { Flinch } from './flinch';
+import { Gullet } from './gullet';
 import { Motion } from './motion';
 import { strideOf } from './stride';
 import { dampAngle } from './turns';
@@ -25,6 +26,9 @@ const WINDUPS: Partial<Record<AttackId, string>> = {
   claw: 'claw_windup',
   bolt: 'bolt_windup',
   rush: 'rush_windup',
+  tongue: 'tongue_windup',
+  pounce: 'pounce_windup',
+  croak: 'croak_windup',
   slam: 'slam_windup',
   cleave: 'cleave_windup',
   leap: 'leap_windup',
@@ -63,6 +67,7 @@ const CHARACTERS: Record<CrowdKind, Character> = {
   husk: { glow: 2.4, alarm: 7, heat: 1.2, flash: 0.3, burnsFrom: 0.2 },
   wisp: { glow: 2.2, alarm: 6, heat: 1, flash: 0.3, burnsFrom: 0.15 },
   kasa: { glow: 1.9, alarm: 5, heat: 1.1, flash: 0.28, burnsFrom: 0.3 },
+  toad: { glow: 1.9, alarm: 3.2, heat: 0.9, flash: 0.24, burnsFrom: 0.5 },
   brute: { glow: 2.2, alarm: 6.5, heat: 0.9, flash: 0.2, burnsFrom: 0.35 },
   warden: { glow: 2.6, alarm: 6.5, heat: 0.5, flash: 0.1, burnsFrom: 0.5 },
 };
@@ -72,11 +77,15 @@ const FABRICS: Record<CrowdKind, Fabric> = {
   husk: { height: 1.55, rim: 0.85 },
   wisp: { height: 1.56, rim: PAPER, lit: true },
   kasa: { height: 1.72, rim: PAPER },
+  toad: { height: 1.3, rim: 0.85 },
   brute: { height: 2.5, rim: 0.7 },
   warden: { height: 4.2, rim: 0.7 },
 };
 
 const TURN = 14;
+/** Seconds in which a hop, and the gulp after a leap or a catch, take over from what came before. */
+const HOPS = 0.05;
+const GULPS = 0.07;
 /** Brightness of the burning edge. */
 export const EDGE = 3.2;
 /** White light on the silhouette of whoever is struck, which leaves the shape of the body readable. */
@@ -134,6 +143,8 @@ export class EnemyView {
   private ward = 0;
   private readonly flinch = new Flinch();
   private readonly wounds = new Wounds();
+  /** Only toads have one. */
+  private readonly gullet: Gullet | null;
 
   constructor(
     ctx: RenderContext,
@@ -145,6 +156,7 @@ export class EnemyView {
     this.model = this.body.model;
     this.character = CHARACTERS[kind];
     this.motion = new Motion(this.model, [species.clips]);
+    this.gullet = kind === 'toad' ? new Gullet(this.model) : null;
   }
 
   /** Becomes the body of an enemy that has just risen. */
@@ -159,6 +171,7 @@ export class EnemyView {
     this.alarm = this.ward = 0;
     this.flinch.reset();
     this.wounds.reset((enemy.id * 0.618) % 1);
+    this.gullet?.reset();
     this.model.position.set(enemy.x, enemy.y, enemy.z);
     this.model.scale.setScalar(enemy.trait ? ELITE.size : 1);
   }
@@ -180,6 +193,7 @@ export class EnemyView {
     const progress = enemy.animDuration > 0 ? Math.min(1, drawnAge(enemy.animTime, alpha) / enemy.animDuration) : 0;
     this.animate(enemy, progress);
     motion.update(dt);
+    this.gullet?.update(enemy, dt, alpha);
 
     this.glow(enemy, progress, dt, frame.time, ember);
     // Blows fall at the pace of the ronin, whatever the enemies' own.
@@ -207,12 +221,17 @@ export class EnemyView {
     // Most have nothing to recover from; the warden shrugs off light hits and roars without warning.
     if (!motion.has(clip)) clip = 'idle';
 
-    const loops = clip === 'idle' || clip === 'move';
-    if (clip !== this.clip || (!loops && enemy.animTime < this.animTime)) motion.play(clip, anim === 'recover' && loops ? enemy.animDuration * 0.9 : FADE[anim]);
+    // Most walk for as long as they like. A hop is an action of its own.
+    const hops = clip === 'move' && enemy.animDuration > 0;
+    const loops = clip === 'idle' || (clip === 'move' && !hops);
+    if (clip !== this.clip || (!loops && enemy.animTime < this.animTime)) {
+      const fade = anim === 'recover' && loops ? enemy.animDuration * 0.9 : hops ? HOPS : anim === 'recover' && this.gullet ? GULPS : FADE[anim];
+      motion.play(clip, fade);
+    }
     this.clip = clip;
     this.animTime = enemy.animTime;
     const duration = motion.duration(clip);
-    motion.seek(clip === 'idle' ? this.age % duration : clip === 'move' ? this.gait * duration : progress * duration);
+    motion.seek(clip === 'idle' ? this.age % duration : clip === 'move' && !hops ? this.gait * duration : progress * duration);
   }
 
   /** Breathes slowly at rest and swells while a blow is on its way. */
@@ -227,6 +246,12 @@ export class EnemyView {
     // An elite shows the colour of its trait until it goes over to the attack.
     this.ember.copy(ember);
     if (trait) this.ember.lerp(TRAIT_COLORS[trait], 1 - this.alarm);
+    if (this.gullet) {
+      // With souls inside it shines like one, except in anger. Halfway between the two colours lies white, so it changes over fast.
+      const { fill } = this.gullet;
+      this.ember.lerp(SOUL_COLOR, Math.min(1, 12 * fill) * Math.max(0, 1 - 4 * this.alarm));
+      strength *= 1 + 0.7 * fill * (1 - this.alarm);
+    }
     if (anim === 'stagger') strength *= 0.45 + 0.25 * Math.sin(time * 31);
     if (anim === 'death') {
       // The fire goes out of it and the soul comes free.

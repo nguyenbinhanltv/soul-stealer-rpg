@@ -13,7 +13,7 @@
 export type BiomeId = 'spring' | 'autumn' | 'winter';
 export type BladeArchetype = 'slash' | 'pierce' | 'crush';
 export type BladeTier = 1 | 2 | 3 | 4 | 5;
-export type EnemyKind = 'husk' | 'wisp' | 'kasa' | 'brute' | 'warden' | 'rival';
+export type EnemyKind = 'husk' | 'wisp' | 'kasa' | 'toad' | 'brute' | 'warden' | 'rival';
 
 /**
  * How the blades stand around the ronin, how a volley leaves him, and what they do for him meanwhile.
@@ -150,7 +150,13 @@ export type EnemyAnim =
   | 'death';
 
 /**
- * Which attack a windup/attack/recover belongs to. The rival has the ronin's own:
+ * Which attack a windup/attack/recover belongs to. A toad has three:
+ *
+ * tongue  shoots out for the souls that hang in the air
+ * pounce  the leap onto the ronin, belly first
+ * croak   it has digested what it swallowed, and a ring goes out from it
+ *
+ * The rival has the ronin's own:
  *
  * cut    one of the three slashes, see RivalState.combo
  * iai    drawn and through in one step, along a strip
@@ -162,6 +168,9 @@ export type AttackId =
   | 'claw'
   | 'bolt'
   | 'rush'
+  | 'tongue'
+  | 'pounce'
+  | 'croak'
   | 'slam'
   | 'cleave'
   | 'leap'
@@ -174,6 +183,16 @@ export type AttackId =
   | 'swarm'
   | 'reap'
   | 'evade';
+
+/** The tip of a tongue that is out. */
+export interface TongueState {
+  x: number;
+  y: number;
+  z: number;
+  px: number;
+  py: number;
+  pz: number;
+}
 
 export interface EnemyState {
   id: number;
@@ -209,9 +228,15 @@ export interface EnemyState {
   flash: number;
   /** How often blades of the family that undoes it have struck it, up to UNDOING.most: cracks in stone, holes in paper. */
   wounds: number;
+  /** Souls in the belly of a toad, up to TOAD.belly, and the seconds until it has digested them. */
+  belly: number;
+  digestLeft: number;
+  /** Null for as long as it keeps its mouth shut. */
+  tongue: TongueState | null;
 }
 
-export type OrbPhase = 'burst' | 'hover' | 'homing';
+/** `caught`: it sticks to the tongue of a toad. */
+export type OrbPhase = 'burst' | 'hover' | 'homing' | 'caught';
 
 export interface OrbState {
   id: number;
@@ -588,6 +613,9 @@ export type GameEvent =
   | { type: 'enemyAttack'; enemyId: number; attack: AttackId; x: number; z: number }
   /** An umbrella has run into a stone lantern, there, along this unit vector. */
   | { type: 'crash'; enemyId: number; x: number; z: number; dirX: number; dirZ: number }
+  /** A toad has swallowed this many souls, and now holds `belly`; or they have come out again there, with interest. */
+  | { type: 'swallow'; enemyId: number; x: number; y: number; z: number; souls: number; belly: number }
+  | { type: 'spill'; enemyId: number; x: number; y: number; z: number; souls: number }
   /** The rival, or one of its shadows, goes through everything on a strip in one step. */
   | { type: 'rivalCut'; x: number; z: number; facing: number; length: number; shadow: boolean }
   /** One of its blades leaves the fan, strikes the ground, or all of them set out for home. */

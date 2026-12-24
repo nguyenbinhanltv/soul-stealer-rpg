@@ -13,7 +13,7 @@ import type { SparkRecipe } from './sparks';
 type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
 
 const REAPED: SparkRecipe = { kind: 'wisp', life: [0.5, 1], size: [0.22, 0.4], speed: [1.5, 4], spread: 0.22, lift: [0.3, 1.2], scatter: 0.18, drag: 2.4, gravity: -0.8, glow: 1.3, cover: 0.35 };
-/** Out of a husk that has been cut, for as long as it stands. */
+/** Out of a husk or a toad that has been cut, for as long as it stands. */
 const SEEPING: SparkRecipe = { kind: 'wisp', life: [0.7, 1.2], size: [0.1, 0.18], speed: [0.1, 0.5], spread: 0.8, lift: [0.5, 1.1], scatter: 0.14, drag: 1.2, gravity: -0.5, glow: 1.1, cover: 0.25 };
 const SEEPS = 5;
 const LIGHTS: SparkRecipe = { kind: 'mote', life: [0.45, 1], size: [0.03, 0.06], speed: [0.8, 3.4], spread: 0.55, lift: [0.4, 2], scatter: 0.25, drag: 1.8, gravity: -0.5, glow: 2.2, cover: 0.4 };
@@ -136,7 +136,7 @@ export function createCounters(kit: Kit): SceneSystem {
       owed -= count;
       if (!count) return;
       for (const enemy of enemies) {
-        if (enemy.kind !== 'husk' || enemy.wounds === 0 || enemy.hp <= 0) continue;
+        if (!undoes('slash', enemy) || enemy.wounds === 0 || enemy.hp <= 0) continue;
         sparks.burst(SEEPING, count, lerp(enemy.px, enemy.x, foeAlpha), enemy.y + enemy.height * 0.66, lerp(enemy.pz, enemy.z, foeAlpha), 0, 1, 0, COLORS.soul);
       }
     },

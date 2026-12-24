@@ -86,8 +86,8 @@ describe('the course of a run', () => {
     expect(kills).toBe(total);
   });
 
-  it('sends everyone up from the water at a distance from him', () => {
-    const field = new Field({ waves: true });
+  it.each([1, 2, 3, 4, 5, 6])('sends everyone up from the water at a distance from him (seed %i)', (seed) => {
+    const field = new Field({ waves: true, seed });
     const { player } = field.state;
     for (let i = 0; i < 60 * 30; i++) {
       for (const spawn of only(field.tap({ moveX: Math.sin(i / 90), moveZ: Math.cos(i / 90) }), 'enemySpawn')) {

@@ -154,7 +154,7 @@ export const COUNTER = {
 } as const;
 
 export const COUNTERS: Record<BladeArchetype, { name: string; meaning: string; rule: string }> = {
-  slash: { name: 'Nhiếp Hồn', meaning: 'Soul harvest', rule: 'A husk cut by a moon sabre gives up one more soul' },
+  slash: { name: 'Nhiếp Hồn', meaning: 'Soul harvest', rule: 'Moon sabres cut souls loose, even out of a belly' },
   pierce: { name: 'Liệt Chỉ', meaning: 'Torn paper', rule: 'Thunder swords tear paper, whatever it is about to do' },
   crush: { name: 'Toái Thạch', meaning: 'Broken stone', rule: 'Mountain breakers crack stone, and every blow goes deeper' },
 };
@@ -164,6 +164,7 @@ export const UNDOING: Record<EnemyKind, { by: BladeArchetype | null; most: numbe
   husk: { by: 'slash', most: 1 },
   wisp: { by: 'pierce', most: 3 },
   kasa: { by: 'pierce', most: 3 },
+  toad: { by: 'slash', most: 2 },
   brute: { by: 'crush', most: 3 },
   warden: { by: 'crush', most: 10 },
   rival: { by: null, most: 0 },
@@ -333,6 +334,7 @@ export const ENEMIES: Record<EnemyKind, EnemySpec> = {
   husk: { name: 'Drowned Husk', hp: 66, speed: 3.9, radius: 0.45, height: 1.6, damage: 10, souls: 1, points: 10 },
   wisp: { name: 'Lantern Wisp', hp: 50, speed: 2.4, radius: 0.4, height: 1.9, damage: 9, souls: 2, points: 15 },
   kasa: { name: 'Paper Umbrella', hp: 105, speed: 3.3, radius: 0.5, height: 1.8, damage: 20, souls: 2, points: 20 },
+  toad: { name: 'Moon Toad', hp: 190, speed: 5.4, radius: 0.68, height: 1.1, damage: 18, souls: 3, points: 30 },
   brute: { name: 'Stone Brute', hp: 330, speed: 2.1, radius: 0.85, height: 2.5, damage: 22, souls: 5, points: 45 },
   warden: { name: 'Lantern Warden', hp: 4600, speed: 2.6, radius: 1.35, height: 4.2, damage: 9, souls: 24, points: 500 },
   rival: { name: 'Inner Demon', hp: 5000, speed: 4.6, radius: 0.5, height: 1.9, damage: 12, souls: 24, points: 500 },
@@ -343,6 +345,30 @@ export const ENEMIES: Record<EnemyKind, EnemySpec> = {
  * and for longer when a stone lantern stopped it.
  */
 export const RUSH = { name: 'Tán Quỷ', length: 8.5, width: 1.5, speed: 13, reel: 1.3, crash: 2.6 } as const;
+
+/**
+ * Thiềm Thừ, a toad that is after the souls he has earned. Its tongue goes for those that hang in the air, and it makes off
+ * with them. Whoever fells it, or cuts it open with a moon sabre, gets them back with interest.
+ */
+export const TOAD = {
+  name: 'Thiềm Thừ',
+  meaning: 'Moon Toad',
+  /** Souls that fit into its belly: one for each star on its back. */
+  belly: 7,
+  interest: 0.5,
+  /** Metres the tongue reaches, its speed on the way out and home, and how close to its tip a soul sticks to it. */
+  reach: 6,
+  out: 24,
+  home: 15,
+  sticky: 0.85,
+  /** Seconds from the first soul swallowed until it croaks, and they are gone for good. That mends this share of its health. */
+  digests: 11,
+  mends: 0.35,
+  /** Radius of the place it lands on and of the one around it when it croaks, and the ring that goes out from there. */
+  pounce: 1.75,
+  croak: 2.4,
+  ring: { radius: 6, speed: 7.5, damage: 0.6 },
+} as const;
 
 /**
  * Tâm Ma, the ronin's own reflection, waits at the end of every second zone. The three figures of its art are spread over
