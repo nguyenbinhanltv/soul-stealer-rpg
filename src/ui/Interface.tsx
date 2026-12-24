@@ -10,6 +10,7 @@ import { Loading } from './screens/Loading';
 import { Paused } from './screens/Paused';
 import { Record } from './screens/Record';
 import { Title } from './screens/Title';
+import { Verdict } from './screens/Verdict';
 import { useHud, type GameCommands } from './store';
 import { TouchControls, type TouchInput } from './touch/TouchControls';
 
@@ -45,13 +46,14 @@ export function Interface({ game }: { game: PlayableGame | null }) {
     <div className="ui" data-touch={touch} data-ladder={ladder} {...(playing ? PLAY_GUARDS : {})}>
       {game && (
         <>
-          <Fading when={playing || screen === 'paused' || screen === 'dead'}>{() => <Hud game={game} active={playing} touch={touch} />}</Fading>
+          <Fading when={playing || screen === 'paused' || screen === 'dead' || screen === 'verdict'}>{() => <Hud game={game} active={playing} touch={touch} />}</Fading>
           {playing && touch && <TouchControls input={game.input} />}
           <PerfPanel game={game} active={playing || screen === 'title'} />
           <Fading when={screen === 'title'}>{(open) => <Title {...menu} game={game} open={open} />}</Fading>
           <Fading when={screen === 'record'}>{(open) => <Record {...menu} game={game} open={open} />}</Fading>
           <Fading when={screen === 'paused'}>{(open) => <Paused {...menu} game={game} open={open} />}</Fading>
           <Fading when={screen === 'dead'}>{(open) => <Fallen {...menu} game={game} open={open} />}</Fading>
+          <Fading when={screen === 'verdict'}>{(open) => <Verdict {...menu} game={game} open={open} />}</Fading>
           <Fading when={ladder}>{(open) => <Ladder {...menu} game={game} open={open} />}</Fading>
         </>
       )}

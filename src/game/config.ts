@@ -56,6 +56,32 @@ export const CRANE = {
   patience: 2.5,
 } as const;
 
+/**
+ * Luận Kiếm: a foe out of the book, fought alone and against the clock. How many of them rise at once, as strong as in which wave,
+ * and the seconds in which a good fight is over. The blades are always these.
+ */
+export const DUEL = {
+  name: 'Luận Kiếm',
+  meaning: 'Crossing swords',
+  blades: [
+    ['slash', 3],
+    ['pierce', 3],
+    ['crush', 3],
+  ],
+  foes: {
+    husk: { count: 14, wave: 17, par: 11 },
+    wisp: { count: 5, wave: 16, par: 9 },
+    kasa: { count: 5, wave: 16, par: 9 },
+    brute: { count: 3, wave: 11, par: 5 },
+    gate: { count: 1, wave: 15, par: 22 },
+    warden: { count: 1, wave: 8, par: 32 },
+    toad: { count: 4, wave: 15, par: 14 },
+    mada: { count: 4, wave: 18, par: 6 },
+    rival: { count: 1, wave: 6, par: 46 },
+    dragon: { count: 1, wave: 6, par: 40 },
+  },
+} as const satisfies { name: string; meaning: string; blades: readonly (readonly [BladeArchetype, BladeTier])[]; foes: Record<EnemyKind, { count: number; wave: number; par: number }> };
+
 /** Ngự Kiếm Phi Hành: he holds on to the dash, and rides the best blade at his side. */
 export const RIDE = {
   name: 'Ngự Kiếm Phi Hành',

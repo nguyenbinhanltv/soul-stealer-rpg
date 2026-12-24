@@ -29,6 +29,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **A spirit crane.** Once his first boss has fallen, *Linh Hạc* flies in and circles above him. It watches his back: whoever winds up a blow where he cannot see it is struck down before the blow falls. Then it has to rest for a while.
 - **Ten thousand swords.** Everything he does well adds to his sword intent. Once it is full he raises two fingers, and *Vạn Kiếm Quy Tông* begins: every sword that ever sank in the pond rises, rains down on his enemies, and returns to one that falls from the sky.
 - **A book of souls.** *Vạn Hồn Lục* keeps everybody he has met and every blade he has forged. Each of them stands on the pond in 3D, to be turned about and looked at, and shows what it does without doing him any harm. Whoever he has only heard of is a drawing in ink.
+- **Duels.** *Luận Kiếm*: he can call anybody he has met out of the book, into a ring of old swords and against the clock, always with the same three blades. The book keeps his best time and three marks: won, swift and unscathed.
 - **A leaderboard**, for all time and for the week.
 
 | | |
@@ -59,6 +60,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Vạn Hồn Lục, the book of souls | It shows what it does |
 | ![A white crane with black wing tips leaning into a turn beside the ronin and his fan of swords](docs/images/crane.jpg) | ![The crane, wings folded, falling on a husk that has raised its claw behind the ronin](docs/images/crane-stoops.jpg) |
 | Linh Hạc, the spirit crane, circles above him | It watches his back |
+| ![Old swords standing point down in the dark water in a wide ring, with the dragon and the ronin in the middle and three red strips across the pond](docs/images/duel.jpg) | ![The end of a duel: the time in large figures, and below it three marks for winning, for a good time and for not being hit](docs/images/duel-won.jpg) |
+| Luận Kiếm: a duel in the ring of swords | Time and marks go into the book |
 
 ## Controls
 

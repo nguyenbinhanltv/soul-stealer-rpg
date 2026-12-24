@@ -67,7 +67,7 @@
 }
 .record__entry {
   display: grid;
-  grid-template-columns: 22px auto minmax(0, 1fr);
+  grid-template-columns: 22px auto minmax(0, 1fr) auto;
   align-items: baseline;
   align-content: center;
   width: 100%;

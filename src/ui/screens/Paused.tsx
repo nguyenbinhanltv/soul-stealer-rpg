@@ -1,5 +1,6 @@
 import { useRef } from 'react';
-import { BIOME_NAMES } from '../../game/config';
+import { BIOME_NAMES, DUEL } from '../../game/config';
+import type { EnemyKind } from '../../game/types';
 import { rankAt } from '../format';
 import { useFocusWhen } from '../hooks';
 import { Button } from '../parts/Button';
@@ -9,6 +10,19 @@ import { Counters } from '../parts/Counters';
 import { Gifts } from '../parts/Gifts';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
+import { PAGES } from './pages';
+
+function DuelSummary({ kind }: { kind: EnemyKind }) {
+  const { name, meaning } = PAGES[kind];
+  return (
+    <p className="paused__run display-italic">
+      {DUEL.meaning}: <span className="display" lang="vi">
+        {name}
+      </span>
+      , {meaning.toLowerCase()}
+    </p>
+  );
+}
 
 function RunSummary() {
   const wave = useHud((s) => s.wave);
@@ -25,6 +39,7 @@ function RunSummary() {
 
 export function Paused({ game, open, touch }: MenuScreenProps<GameCommands>) {
   const resume = useRef<HTMLButtonElement>(null);
+  const duel = useHud((s) => s.duel);
   useFocusWhen(open, resume);
 
   return (
@@ -33,12 +48,13 @@ export function Paused({ game, open, touch }: MenuScreenProps<GameCommands>) {
         <h2 id="paused-title" className="menu__title display">
           Paused
         </h2>
-        <RunSummary />
+        {duel ? <DuelSummary kind={duel} /> : <RunSummary />}
         <div className="menu__actions">
           <Button ref={resume} primary hint={touch ? undefined : 'Esc'} onClick={() => game.resume()}>
             Resume
           </Button>
-          <Button onClick={() => game.start()}>Restart</Button>
+          <Button onClick={() => (duel ? game.duel(duel) : game.start())}>Restart</Button>
+          {duel && <Button onClick={() => game.leaveDuel()}>Back to the book</Button>}
           <Button onClick={() => game.toTitle()}>Back to title</Button>
         </div>
         <Gifts named />

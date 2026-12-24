@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Nineteen parts play side by side, a few at a time, each on a page of its own; the
+// Twenty parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, myriad, gate, ride, record, crane, boss, rival, dragon, omens, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, myriad, gate, ride, record, duel, crane, boss, rival, dragon, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -1908,6 +1908,99 @@ async function judgeSpeed(game) {
 }
 
 /** Plays one part from a fresh page to its end. */
+/** A foe is called out of the book: alone, against the clock, and nothing else comes of it. */
+async function playDuel(game) {
+  const { page, until, shoot } = game;
+  const hud = (key) => page.evaluate((name) => window.__HON_KIEM__.hud.get()[name], key);
+  const enter = async (name) => {
+    await page.locator('.record__contents').getByRole('button', { name }).click();
+    await page.getByRole('button', { name: /cross swords/i }).click();
+    await until((state, api) => state.duel !== null && api.hud.get().screen === 'playing');
+  };
+  await page.evaluate(() => {
+    localStorage.setItem('hon-kiem.souls', JSON.stringify({ foes: { husk: 41, brute: 7, dragon: 1 }, blades: { slash: 3, pierce: 3, crush: 3 } }));
+    localStorage.setItem('hon-kiem.record', JSON.stringify({ wave: 4, points: 60, time: 200 }));
+  });
+  await page.reload({ waitUntil: 'load' });
+  await until((_, api) => api.hud.get().screen === 'title', undefined, 60_000);
+  await page.getByRole('button', { name: /book of souls/i }).click();
+  await until((_, api) => api.hud.get().screen === 'record');
+
+  // --- Three stone brutes, and a clock ------------------------------------------------------------
+  await enter(/Thạch Quỷ/);
+  await until((state) => state.enemies.every(({ anim }) => anim !== 'spawn'));
+  await page.evaluate(() => window.__HON_KIEM__.sim.debug.setInvulnerable(true));
+  await page.waitForTimeout(1600);
+  await shoot('duel');
+  const begun = await page.evaluate(() => {
+    const { app, sim } = window.__HON_KIEM__;
+    const swords = [];
+    app.scene.traverse((o) => o.name.startsWith('ring ') && swords.push(o.visible));
+    return { foes: sim.state.enemies.map(({ kind }) => kind).join(), time: sim.state.duel.time, panel: document.querySelector('.duel')?.textContent ?? '', rank: document.querySelectorAll('.rank').length, swords: swords.length > 0 && swords.every(Boolean) };
+  });
+  check('those he calls out stand round him in a ring of swords, and the clock runs', /^brute(,brute)*$/.test(begun.foes) && begun.time > 0.5 && /Thạch Quỷ.*Good time/.test(begun.panel) && begun.rank === 0 && begun.swords, `${begun.foes}, ${begun.time.toFixed(1)} s`);
+
+  await page.keyboard.press('Escape');
+  await until((_, api) => api.hud.get().screen === 'paused');
+  const stopped = await page.evaluate(() => window.__HON_KIEM__.sim.state.duel.time);
+  await page.waitForTimeout(700);
+  const still = await page.evaluate(() => window.__HON_KIEM__.sim.state.duel.time);
+  check('the clock stands still while he pauses', still === stopped && (await page.getByRole('button', { name: /back to the book/i }).count()) === 1);
+  await page.keyboard.press('Escape');
+
+  // --- Won ---------------------------------------------------------------------------------------
+  await page.evaluate(() => {
+    for (const foe of window.__HON_KIEM__.sim.state.enemies) foe.hp = 1;
+  });
+  await until((_, api) => api.hud.get().screen === 'verdict', undefined, 30_000);
+  await page.waitForTimeout(1500);
+  await shoot('duel-won');
+  const won = await page.evaluate(() => {
+    const api = window.__HON_KIEM__;
+    return { verdict: api.hud.get().verdict, kept: JSON.parse(localStorage.getItem('hon-kiem.duels') ?? '{}'), best: JSON.parse(localStorage.getItem('hon-kiem.record')), shown: api.hud.get().best.wave, text: document.querySelector('.verdict').textContent };
+  });
+  check('the last blow stops it, and time and marks are written down', won.verdict.marks.won && won.kept.brute?.time === won.verdict.time && /The duel is yours.*first time/.test(won.text), `${won.verdict.time} s`);
+  check('a duel is no run: his farthest wave stays what it was', won.best.wave === 4 && won.best.points === 60 && won.shown === 4);
+
+  // --- Again, and lost ----------------------------------------------------------------------------
+  await page.getByRole('button', { name: 'Again', exact: true }).click();
+  await until((state, api) => api.hud.get().screen === 'playing' && state.duel?.won === false && state.enemies.length === 3);
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    sim.debug.setInvulnerable(false);
+    sim.state.player.hp = 1;
+    sim.state.player.autoSlash = false;
+  });
+  await until((_, api) => api.hud.get().screen === 'verdict', undefined, 40_000);
+  const lost = await hud('verdict');
+  check('whoever falls keeps what he had shown', !lost.marks.won && lost.before.won && lost.best === won.verdict.time && (await hud('duels')).brute.time === won.verdict.time);
+  await page.waitForTimeout(900);
+  await page.getByRole('button', { name: /back to the book/i }).click();
+  await until((state, api) => api.hud.get().screen === 'record' && state.enemies[0]?.kind === 'brute');
+  const tally = await page.locator('.record__entry', { hasText: 'Thạch Quỷ' }).locator('.record__tally i[data-on="true"]').count();
+  check('back on his page the book shows the marks', tally >= 1 && (await page.locator('.record__page').textContent()).includes('Best duel'), `${tally} of 3`);
+
+  // --- A boss out of the book, and then an ordinary run ----------------------------------------------
+  await enter(/Giao Long/);
+  await until((state) => state.boss !== null && state.duel.time > 1.5, undefined, 20_000);
+  await shoot('duel-dragon');
+  await page.evaluate(() => window.__HON_KIEM__.app.toTitle());
+  await until((state, api) => state.duel === null && state.enemies.length === 0 && api.hud.get().screen === 'title');
+  await page.waitForTimeout(2200);
+  const swords = await page.evaluate(() => {
+    let shown = 0;
+    window.__HON_KIEM__.app.scene.traverse((o) => o.name.startsWith('ring ') && o.visible && shown++);
+    return shown;
+  });
+  // The page closes right after this, which would cut the request off.
+  const registered = page.waitForResponse(/\/api\/runs$/);
+  await page.keyboard.press('Enter');
+  await until((state, api) => state.phase === 'playing' && state.duel === null && api.hud.get().duel === null);
+  await registered;
+  check('the swords sink, and the next run begins with its first wave', swords === 0 && (await page.locator('.rank').count()) === 1);
+  await dispose(game, 'the duels');
+}
+
 async function part(name, play) {
   if (values.part && values.part !== name) return;
   let game = null;
@@ -1924,7 +2017,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['crane', playCrane], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);

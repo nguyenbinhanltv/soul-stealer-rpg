@@ -27,6 +27,14 @@ export function clock(seconds: number): string {
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(whole % 60)}` : `${minutes}:${pad(whole % 60)}`;
 }
 
+/** 12.4 s, or 1:05.3 beyond a minute. */
+export function stopwatch(seconds: number): string {
+  const tenths = Math.floor(Math.max(0, seconds) * 10 + 1e-6);
+  const minutes = Math.floor(tenths / 600);
+  const rest = ((tenths % 600) / 10).toFixed(1);
+  return minutes > 0 ? `${minutes}:${rest.padStart(4, '0')}` : `${rest} s`;
+}
+
 /** A rank by its index. Past the last name they are numbered: Hồn Chủ, Hồn Chủ II, and so on. */
 export function rankAt(index: number): { name: string; meaning: string } {
   const beyond = index - (RANKS.length - 1);

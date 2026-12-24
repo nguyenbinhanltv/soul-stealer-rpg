@@ -645,8 +645,18 @@ export interface GalleryState {
   acting: boolean;
 }
 
+/** One sort of foe, called out of the book to be fought alone. */
+export interface DuelState {
+  readonly kind: EnemyKind;
+  /** Seconds since they stood on the water, until the last of them fell. */
+  time: number;
+  won: boolean;
+}
+
 export interface SimState {
   phase: RunPhase;
+  /** Null in an ordinary run. */
+  duel: DuelState | null;
   seed: number;
   tick: number;
   time: number;
@@ -744,6 +754,8 @@ export type GameEvent =
   /** He steps on to a blade, and off it again. `shoots`: it goes on ahead without him. */
   | { type: 'rideStart'; bladeId: number; archetype: BladeArchetype; x: number; z: number; dirX: number; dirZ: number }
   | { type: 'rideEnd'; bladeId: number; x: number; z: number; dirX: number; dirZ: number; shoots: boolean }
+  /** The last of those he called out has fallen. `unscathed`: he did not lose a drop of blood. */
+  | { type: 'duelWon'; kind: EnemyKind; time: number; unscathed: boolean }
   /** The spirit crane joins him, sets out for somebody, and strikes. `guards`: that one was about to strike him from behind. */
   | { type: 'craneCome'; x: number; y: number; z: number }
   | { type: 'craneStoop'; enemyId: number; guards: boolean }
@@ -853,6 +865,8 @@ export interface Sim {
   /** Returns the events since the last call, oldest first, and clears them. */
   drainEvents(): GameEvent[];
   startRun(options?: RunOptions): void;
+  /** Begins a duel with a foe out of the book, in the season that reigns. */
+  startDuel(kind: EnemyKind, seed?: number): void;
   toTitle(): void;
   /** Opens a page of the record. `acting`: the foe on it shows what it can do. Any run is over. */
   show(exhibit: Exhibit, acting: boolean): void;

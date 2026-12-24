@@ -148,6 +148,14 @@ While a foe holds still, `holdStill` keeps it in its pose. Once it is asked to a
 
 The camera has two shots for it, `PORTRAIT` and `DISPLAY` in `camera.ts`, and `turn` and `approach` add what the hand does. The ink of a page that is not known is the ink of still water (`stillness.hearsay`).
 
+## Duels
+
+*Luận Kiếm* is a run without waves. `Sim.startDuel(kind, seed)` resets the world with the blades in `DUEL.blades`, sets `SimState.duel`, and `callOut` (`duel.ts`) raises as many as `DUEL.foes` says, as strong as in the wave named there. From then on `updateDuel` takes the place of `updateWaves`. Everything else, fervor, sword intent and all his skills included, works as ever; there are only no points, no omens, no lotuses and no crane.
+
+The clock starts when the last of them has risen and stops with the last blow. Companions that a toad's belly or a gate lets out do not count, and go down with whoever brought them (`sweep`, which a won zone uses as well). After that nothing can hurt him.
+
+`GameApp` tells a duel from a run by `state.duel`: no best run, no leaderboard. `src/engine/duels.ts` holds the best times and marks under `hon-kiem.duels` in the browser; `judge` makes the verdict and `enter` writes it down. The ring of swords (`render/world/ring.ts`) is the steel of his own first blades, instanced, and is hidden outside a duel.
+
 ## One Flash
 
 `issen.ts` holds the whole rule. `isBare` says who stands open: elites, stone, umbrellas, toads, ghosts and bosses while they stagger. `startDash` asks `tryIssen` first, and only if nobody bare is near the line of the dash does it become an ordinary one. What is due is written down at once (`Player.issen`: from where, to where, and through whom), so nothing on the way can change it.

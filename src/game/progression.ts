@@ -44,7 +44,9 @@ export function refreshMultipliers(w: World): void {
   player.damageMul = powerOf(w) * resonanceOf(w) * (burst ? SLASH.burstDamage : 1);
 }
 
+/** A duel earns him nothing but its time. */
 export function addPoints(w: World, points: number): void {
+  if (w.state.duel) return;
   const { rank } = w.state;
   rank.points += points;
   while (rank.points >= rank.next) promote(w);

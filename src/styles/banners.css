@@ -14,8 +14,9 @@
   text-wrap: balance;
   animation: hold both;
 }
-/* No boss is about when a wave begins. */
-.headline[data-kind='wave'] {
+/* No boss is about when a wave begins, nor when a duel against others does. */
+.headline[data-kind='wave'],
+.headline[data-kind='duel'] {
   top: clamp(56px, 9vh, 96px);
 }
 /* Wide and soft enough to pass for part of the shade along the top edge. */

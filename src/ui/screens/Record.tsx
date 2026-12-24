@@ -1,12 +1,14 @@
 /** Vạn Hồn Lục, the Record of Ten Thousand Souls: everybody he has met and every blade he has forged, to be turned about and looked at. */
 import { useEffect, useRef, type PointerEvent } from 'react';
+import { countMarks, marksOf } from '../../engine/duels';
 import { FAMILIES, isKnown, KINDS } from '../../engine/souls';
 import { BLADES, COUNTERS, FIRST_MET, MAX_TIER, RECORD, RELICS, UNDOING } from '../../game/config';
 import type { BladeArchetype, BladeTier, EnemyKind, Exhibit } from '../../game/types';
-import { count, roman } from '../format';
+import { count, roman, stopwatch } from '../format';
 import { useFocusWhen } from '../hooks';
 import { BladeGlyph } from '../parts/BladeGlyph';
 import { Button } from '../parts/Button';
+import { Laurels } from '../parts/Laurels';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
 import { PAGES } from './pages';
@@ -60,10 +62,21 @@ function Stage({ game }: { game: GameCommands }) {
   return <div ref={stage} className="record__stage" onPointerDown={grasp} onPointerMove={drag} onPointerUp={letGo} onPointerCancel={letGo} />;
 }
 
+/** How many of the three marks he has earned in duels with somebody. */
+const Tally = ({ shown }: { shown: number }) =>
+  shown > 0 && (
+    <span className="record__tally" role="img" aria-label={`${shown} of 3 marks`}>
+      {Array.from({ length: 3 }, (_, i) => (
+        <i key={i} data-on={i < shown} />
+      ))}
+    </span>
+  );
+
 /** All there is to be found, whether he has found it or not. */
 function Contents({ game }: { game: GameCommands }) {
   const souls = useHud((s) => s.souls);
   const page = useHud((s) => s.page);
+  const duels = useHud((s) => s.duels);
   const read = (next: Exhibit) => () => game.readPage(next);
   return (
     <nav className="record__contents" aria-label="Pages">
@@ -80,6 +93,7 @@ function Contents({ game }: { game: GameCommands }) {
                   {name}
                 </span>
                 <span className="record__meaning">{known ? meaning : 'Not met yet'}</span>
+                <Tally shown={countMarks(marksOf(duels, kind))} />
               </button>
             </li>
           );
@@ -109,6 +123,8 @@ function Contents({ game }: { game: GameCommands }) {
 function FoePage({ kind, game }: { kind: EnemyKind; game: GameCommands }) {
   const felled = useHud((s) => s.souls.foes[kind]);
   const acting = useHud((s) => s.acting);
+  const duels = useHud((s) => s.duels);
+  const best = duels[kind];
   const { name, meaning, tale, advice } = PAGES[kind];
   const { by } = UNDOING[kind];
   const known = felled !== undefined;
@@ -131,8 +147,18 @@ function FoePage({ kind, game }: { kind: EnemyKind; game: GameCommands }) {
               <dt className="menu__label">Undone by</dt>
               <dd className="display">{by ? BLADES[by].meaning : 'Nothing but you'}</dd>
             </div>
+            {best && (
+              <div>
+                <dt className="menu__label">Best duel</dt>
+                <dd className="display">{stopwatch(best.time)}</dd>
+              </div>
+            )}
           </dl>
-          <Button onClick={() => game.perform(!acting)}>{acting ? 'Hold still' : 'Show what it does'}</Button>
+          <div className="record__acts">
+            <Button onClick={() => game.perform(!acting)}>{acting ? 'Hold still' : 'Show what it does'}</Button>
+            <Button onClick={() => game.duel(kind)}>Cross swords</Button>
+          </div>
+          <Laurels kind={kind} marks={marksOf(duels, kind)} />
         </>
       ) : (
         <p className="record__advice">You have only heard of it. They say it comes from wave {FIRST_MET[kind]} on.</p>

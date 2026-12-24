@@ -2,12 +2,13 @@
 import { addBlade, dropWeakest, updateArsenal } from './arsenal';
 import { createBlade, rememberPose, setBladePhase } from './blade';
 import { beginOffer, bless } from './blessings';
-import { MAX_BLADES, rankFrom, SOUL, TICK, VOLLEY } from './config';
+import { DUEL, MAX_BLADES, rankFrom, SOUL, TICK, VOLLEY } from './config';
 import { updateCores } from './cores';
 import { callCrane, mournFor, rememberCrane, updateCrane } from './crane';
 import { updateCrescents } from './crescent';
 import { raise, updateEnemies } from './enemies';
 import { defeat, isAlive } from './enemies/common';
+import { callOut, updateDuel } from './duel';
 import { resetFan, snapToFan } from './fan';
 import { direct, giveGround, hang, holdStill, presentBlade } from './gallery';
 import { advanceWarnings, updateHazards } from './hazards';
@@ -23,7 +24,7 @@ import { isRiding, leapOff } from './ride';
 import { Rng } from './rng';
 import { omenOf } from './signs';
 import { flow } from './still';
-import type { BladeArchetype, BladeTier, Exhibit, GameEvent, PlayerInput, RunOptions, Sim } from './types';
+import type { BladeArchetype, BladeTier, EnemyKind, Exhibit, GameEvent, PlayerInput, RunOptions, Sim } from './types';
 import { setAction } from './vitals';
 import { beginVigil, keepVigil, updateBlades } from './volley';
 import { changeSeason, startWave, updateWaves } from './waves';
@@ -135,7 +136,8 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
   updateCrane(w);
   updateOrbs(w);
   updateArsenal(w);
-  updateWaves(w);
+  if (w.state.duel) updateDuel(w);
+  else updateWaves(w);
   drainFervor(w);
   weighFervor(w);
   refreshMultipliers(w);
@@ -199,6 +201,7 @@ function clearField(w: World): void {
   state.dragon = null;
   state.gallery.exhibit = null;
   state.gallery.acting = false;
+  state.duel = null;
   state.offer = null;
   state.lockId = 0;
   state.volley.phase = 'ready';
@@ -277,6 +280,14 @@ function startRun(w: World, options: RunOptions = {}): void {
   if (options.biome) changeSeason(w, options.biome);
 }
 
+/** The season stays as it is, and no omen hangs over it. */
+function startDuel(w: World, kind: EnemyKind, seed = w.state.seed + 1): void {
+  reset(w, seed, DUEL.blades);
+  w.state.phase = 'playing';
+  emit(w, { type: 'runStart' });
+  callOut(w, kind);
+}
+
 function drain(w: World): GameEvent[] {
   const { events } = w;
   w.events = [];
@@ -328,6 +339,7 @@ export function createSim(): Sim {
     step: (input) => step(w, input),
     drainEvents: () => drain(w),
     startRun: (options) => startRun(w, options),
+    startDuel: (kind, seed) => startDuel(w, kind, seed),
     toTitle: () => showTitle(w),
     show: (page, acting) => show(w, page, acting),
     setBiome: (biome) => changeSeason(w, biome),

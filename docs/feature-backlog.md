@@ -4,6 +4,17 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Luận Kiếm, crossing swords
+
+- A duel out of the book. On the page of anybody he has met, *Cross swords* calls that foe out: no waves, no gifts, the same three blades of the third tier every time, and a clock.
+  - Bosses come alone, and so does the ghost gate. The others come in as many as make a fight of it, from three stone brutes to fourteen drowned husks in a circle round him.
+  - Each of the ten has three marks to earn: win, win within a set time, and win without a scratch. They need not be earned in one duel. The book shows them beside the names, with the best time on the page.
+  - Whoever loses keeps what he had, and is one key away from trying again. A duel never touches the best run or the leaderboard.
+- New to see: a ring of 36 old swords that rise out of the pond one after another and stand there point down as long as the duel lasts; a panel with a stopwatch instead of wave and rank; a screen for how it ended. No new models or sounds.
+- Rules in `src/game/duel.ts`, numbers in `DUEL` (`src/game/config.ts`), memory in `src/engine/duels.ts`, ring in `src/render/world/ring.ts`, screens in `src/ui/screens/Verdict.tsx` and `src/ui/hud/DuelPanel.tsx`, tests in `tests/duel.test.ts`, pictures from `pnpm verify:web --part duel`.
+- Over 36 bot duels with each foe, beginners win between 39 and 89 percent, sensible players between 78 and 100, experts nearly always. The set times lie a little below what a sensible player usually needs.
+- Chosen with 17 of 20 points for feel, looks, cost and scope, ahead of a sandbox with a combat inspector (11).
+
 ### 2026-12-25: Linh Hạc, the spirit crane
 
 - Once his first boss has fallen, a white crane flies in over the water and stays with him for the rest of the run. It circles above him, leans into its turns, beats its wings to catch up when he rides away, and keeps circling over him when he falls.
@@ -280,5 +291,6 @@ What was added after the first release, newest first, and what may come next.
 
 ## Ideas
 
-- A duel out of the book: one foe he has met, no waves, blades of his choice, and the time it took.
+- Entrances for the bosses: a sweep of the camera and the name in brush strokes (18 of 20).
+- From wave 6 to 15 a lantern wisp throws two bolts that part to both sides of him, so whoever stands still is never hit. One of them should be aimed at him; that makes those waves harder, so it has to be measured over whole runs.
 - A sandbox with a combat inspector (11 of 20).

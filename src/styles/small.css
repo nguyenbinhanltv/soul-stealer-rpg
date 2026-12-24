@@ -186,7 +186,8 @@
   .headline {
     top: 88px;
   }
-  .headline[data-kind='wave'] {
+  .headline[data-kind='wave'],
+  .headline[data-kind='duel'] {
     top: 20px;
   }
   .headline .headline__title {
@@ -385,7 +386,8 @@
     top: calc(var(--top) + 212px);
     padding: 0 16px;
   }
-  .headline[data-kind='wave'] {
+  .headline[data-kind='wave'],
+  .headline[data-kind='duel'] {
     top: calc(var(--top) + 156px);
   }
 

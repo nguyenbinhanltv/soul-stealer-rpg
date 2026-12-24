@@ -1,0 +1,105 @@
+/* Duels: the panel while one lasts, the marks earned in them, and how one has ended. */
+
+.duel__time {
+  margin-top: 14px;
+  font-size: 44px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.duel__goal {
+  margin-top: 6px;
+  color: var(--text-soft);
+  font-size: 14px;
+}
+
+.laurels {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.laurels__one {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding-left: 3px;
+  color: rgb(var(--paper) / 0.55);
+  font-size: 15px;
+}
+.laurels__one[data-on='true'] {
+  color: var(--text);
+}
+/* What is new is written while he looks on. */
+.laurels__one[data-fresh='true'] {
+  animation: appear 700ms 500ms backwards;
+}
+.laurels__one[data-fresh='true'] .lozenge {
+  animation: earned 900ms 700ms backwards;
+}
+@keyframes earned {
+  from {
+    background: transparent;
+    box-shadow: 0 0 0 14px rgb(var(--paper) / 0);
+  }
+  40% {
+    box-shadow: 0 0 16px 6px rgb(var(--paper) / 0.6);
+  }
+}
+
+.verdict .laurels {
+  width: 320px;
+  max-width: 100%;
+  padding: 16px 0;
+  border: solid var(--rule);
+  border-width: 1px 0;
+}
+.verdict .laurels__one {
+  font-size: 17px;
+}
+
+.record__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 26px;
+  margin-bottom: 14px;
+}
+.record__tally {
+  display: inline-flex;
+  align-self: center;
+  gap: 5px;
+  margin-left: 10px;
+}
+.record__tally i {
+  width: 5px;
+  height: 5px;
+  border: 1px solid currentColor;
+  transform: rotate(45deg);
+}
+.record__tally i[data-on='true'] {
+  background: currentColor;
+}
+
+@media (max-height: 820px) and (orientation: landscape) {
+  .verdict .laurels {
+    grid-area: figures;
+    align-self: end;
+  }
+}
+@media (max-width: 700px), (max-height: 500px) {
+  .duel__time {
+    margin-top: 6px;
+    font-size: 30px;
+  }
+  .duel__goal {
+    margin-top: 2px;
+    font-size: 12px;
+  }
+  .laurels__one,
+  .verdict .laurels__one {
+    font-size: 14px;
+  }
+  .record .laurels {
+    display: none;
+  }
+}

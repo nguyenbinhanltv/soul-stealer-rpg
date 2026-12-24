@@ -2,13 +2,15 @@
 import { useSyncExternalStore } from 'react';
 import type { SoundLevel } from '../audio/Soundscape';
 import type { Span } from '../../server/protocol';
+import type { DuelRecord, Verdict } from '../engine/duels';
 import type { RunRecord } from '../engine/record';
 import { BLANK, type SoulRecord } from '../engine/souls';
-import type { BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, Exhibit, FormationId, OmenId, VolleyState, WavePhase } from '../game/types';
+import type { BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, EnemyKind, Exhibit, FormationId, OmenId, VolleyState, WavePhase } from '../game/types';
 import type { BoardView, Entry } from '../net/ladder';
 import type { QualityLevel } from '../render/contracts';
 
-export type Screen = 'loading' | 'title' | 'record' | 'playing' | 'paused' | 'dead' | 'error';
+/** `dead` is the end of a run, `verdict` that of a duel. */
+export type Screen = 'loading' | 'title' | 'record' | 'playing' | 'paused' | 'dead' | 'verdict' | 'error';
 
 export interface HudBlade {
   id: number;
@@ -26,7 +28,7 @@ export interface HudGift {
 export interface HudBanner {
   /** Changes with every new banner, so it can key an animation. */
   id: number;
-  kind: 'wave' | 'boss' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'temper' | 'omen' | 'formation' | 'counter' | 'relic' | 'issen' | 'ride' | 'crane' | 'myriad';
+  kind: 'wave' | 'duel' | 'boss' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'temper' | 'omen' | 'formation' | 'counter' | 'relic' | 'issen' | 'ride' | 'crane' | 'myriad';
   title: string;
   sub: string;
 }
@@ -108,6 +110,11 @@ export interface HudState {
   page: Exhibit;
   /** The foe on the page shows what it can do. */
   acting: boolean;
+  /** Whom he fights in a duel, or null in a run; the seconds it has taken, what he has shown in duels, and how the last one ended. */
+  duel: EnemyKind | null;
+  duelTime: number;
+  duels: DuelRecord;
+  verdict: Verdict | null;
   /** The name on the leaderboard, empty until he has signed once. */
   playerName: string;
   entry: Entry;
@@ -168,6 +175,10 @@ export const INITIAL_HUD: HudState = {
   souls: BLANK,
   page: { sort: 'foe', kind: 'husk' },
   acting: false,
+  duel: null,
+  duelTime: 0,
+  duels: {},
+  verdict: null,
   playerName: '',
   entry: { state: 'none' },
   ladder: { span: 'all', state: 'loading', board: null },
@@ -230,6 +241,9 @@ export interface GameCommands {
   readPage(page: Exhibit): void;
   perform(on: boolean): void;
   closeRecord(): void;
+  /** Calls a foe out of the book, now or once more, and goes back to its page. */
+  duel(kind: EnemyKind): void;
+  leaveDuel(): void;
   /** Turns what is on the page, in radians, and goes nearer (below 1) or further away. */
   turnPage(yaw: number, pitch: number): void;
   approachPage(factor: number): void;

@@ -371,6 +371,7 @@ export function createWorld(): World {
   return {
     state: {
       phase: 'title',
+      duel: null,
       seed: 1,
       tick: 0,
       time: 0,

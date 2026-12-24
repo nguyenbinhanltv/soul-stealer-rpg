@@ -1,0 +1,62 @@
+/** How a duel has ended. */
+import { useEffect, useRef, useState } from 'react';
+import { stopwatch } from '../format';
+import { useFocusWhen } from '../hooks';
+import { Button } from '../parts/Button';
+import { Laurels } from '../parts/Laurels';
+import { useHud, type GameCommands } from '../store';
+import { Menu, type MenuScreenProps } from './Menu';
+import { PAGES } from './pages';
+
+/** The last blow often lands mid-mash, so the buttons wait until the result has been seen. */
+const ARM_MS = 700;
+
+export function Verdict({ game, open }: MenuScreenProps<GameCommands>) {
+  const root = useRef<HTMLElement>(null);
+  const again = useRef<HTMLButtonElement>(null);
+  const [armed, setArmed] = useState(false);
+  const verdict = useHud((s) => s.verdict);
+  useEffect(() => {
+    const timer = setTimeout(() => setArmed(true), ARM_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  useFocusWhen(open, root);
+  useFocusWhen(open && armed, again);
+  // It keeps its words while it fades out.
+  const last = useRef(verdict);
+  if (verdict) last.current = verdict;
+  if (!last.current) return null;
+  const { kind, time, marks, before, best } = last.current;
+  const { name, meaning } = PAGES[kind];
+  const faster = marks.won && best !== null && time < best;
+
+  return (
+    <Menu ref={root} className="fallen verdict" labelledBy="verdict-title" open={open} modal>
+      <h2 id="verdict-title" className="menu__title display">
+        {marks.won ? 'The duel is yours' : 'You have fallen'}
+      </h2>
+      <div className="fallen__result">
+        <p className="fallen__wave display">{stopwatch(time)}</p>
+        <p className="fallen__best">
+          {!marks.won ? 'Nothing is lost but the duel' : best === null ? 'Your first time' : faster ? `Faster than ever, by ${stopwatch(best - time)}` : `Your best time: ${stopwatch(best)}`}
+        </p>
+        <p className="fallen__rank">
+          <span className="display" lang="vi">
+            {name}
+          </span>{' '}
+          <span className="display-italic">{meaning}</span>
+        </p>
+      </div>
+      <Laurels kind={kind} marks={marks} before={before} />
+      <div className="menu__actions" inert={!armed}>
+        <Button ref={again} primary onClick={() => game.duel(kind)}>
+          Again
+        </Button>
+        <div className="fallen__others">
+          <Button onClick={() => game.leaveDuel()}>Back to the book</Button>
+          <Button onClick={() => game.toTitle()}>Back to title</Button>
+        </div>
+      </div>
+    </Menu>
+  );
+}

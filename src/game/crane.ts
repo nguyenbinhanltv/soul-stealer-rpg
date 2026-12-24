@@ -54,9 +54,10 @@ export function rememberCrane(crane: CraneState): void {
 }
 
 export function updateCrane(w: World): void {
-  const { crane, stats } = w.state;
+  const { crane, duel, stats } = w.state;
   if (!isHere(crane)) {
-    if (stats.bossKills > 0) callCrane(w);
+    // A duel is his alone.
+    if (stats.bossKills > 0 && !duel) callCrane(w);
     return;
   }
   crane.restLeft = countDown(crane.restLeft);

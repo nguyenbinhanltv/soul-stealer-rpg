@@ -1,5 +1,5 @@
 /** Which sound answers each event of the simulation. */
-import { BIOME_ORDER, LANTERNS } from '../game/config';
+import { BIOME_ORDER, isBoss, LANTERNS } from '../game/config';
 import type { AttackId, BiomeId, BladeArchetype, GameEvent } from '../game/types';
 import type { SoundName } from './sounds';
 
@@ -227,6 +227,9 @@ export function cueFor(event: GameEvent): Cue | null {
       return event.boss ? null : { sound: 'wave' };
     case 'waveClear':
       return { sound: 'clear' };
+    case 'duelWon':
+      // The fall of a boss has a sound of its own.
+      return isBoss(event) ? null : { sound: 'clear', rate: event.unscathed ? 1.12 : 1 };
     case 'bossSpawn':
       return { sound: 'gong' };
     case 'bossPhase':

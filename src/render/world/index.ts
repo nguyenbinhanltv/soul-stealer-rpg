@@ -8,6 +8,7 @@ import { createLights } from './lights';
 import { createMist } from './mist';
 import { createRain } from './rain';
 import { createReflections } from './reflections';
+import { createRing } from './ring';
 import { createSky } from './sky';
 import { createWater } from './water';
 import { createWeather } from './weather';
@@ -20,6 +21,7 @@ export function createWorldSystems(ctx: RenderContext): SceneSystem[] {
     createLights(ctx),
     createDiorama(ctx),
     createLanterns(ctx),
+    createRing(ctx),
     createFoliage(ctx),
     createFlora(ctx),
     createWeather(ctx),

@@ -233,6 +233,7 @@ export function createFlourishes(kit: Kit): SceneSystem {
         ascend(0.85, 1.8, 9);
         break;
       case 'zoneClear':
+      case 'duelWon':
         ascend(1.2, 2.8, 16);
         break;
       case 'bossSpawn': {

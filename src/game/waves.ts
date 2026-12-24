@@ -257,18 +257,24 @@ function clearWave(w: World): void {
   pause(w);
 }
 
-/** The boss has fallen: whatever it brought along falls too. */
-function conquerZone(w: World): void {
-  const { wave, boss, enemies, projectiles, shockwaves, billows } = w.state;
-  const warden = boss ? findEnemy(w, boss.enemyId) : null;
-  const grave = { x: warden ? warden.x : 0, z: warden ? warden.z : 0 };
-  emit(w, { type: 'bossDefeated', ...grave });
-  survive(w);
+/** Whoever is left falls, and whatever is on its way to him comes to nothing. */
+export function sweep(w: World): void {
+  const { enemies, projectiles, shockwaves, billows } = w.state;
   for (const enemy of enemies) if (isAlive(enemy)) defeat(w, enemy);
   for (const { x, y, z, kind } of projectiles) emit(w, { type: 'projectileEnd', x, y, z, kind });
   projectiles.length = 0;
   for (const ring of shockwaves) ring.spent = true;
   for (const wall of billows) wall.spent = true;
+}
+
+/** The boss has fallen: whatever it brought along falls too. */
+function conquerZone(w: World): void {
+  const { wave, boss } = w.state;
+  const warden = boss ? findEnemy(w, boss.enemyId) : null;
+  const grave = { x: warden ? warden.x : 0, z: warden ? warden.z : 0 };
+  emit(w, { type: 'bossDefeated', ...grave });
+  survive(w);
+  sweep(w);
   wave.phase = 'cleared';
   wave.remaining = 0;
   wave.timer = ZONE_PAUSE;

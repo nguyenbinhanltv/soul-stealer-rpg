@@ -2,14 +2,14 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, COUNTERS, CRANE, CRESCENT, FORMATIONS, GATE, INTENT, ISSEN, MADA, MYRIAD, OFFER, OMENS, RELICS, RIDE, RUSH, SHADE, STILL, TEMPER, TICK, TOAD, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, COUNTERS, CRANE, CRESCENT, DUEL, FORMATIONS, GATE, INTENT, isBoss, ISSEN, MADA, MYRIAD, OFFER, OMENS, RELICS, RIDE, RUSH, SHADE, STILL, TEMPER, TICK, TOAD, VOLATILE, WHEEL } from '../game/config';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
 import { lastingPower } from '../game/progression';
 import { omenOf } from '../game/signs';
 import { createSim } from '../game/sim';
 import { answerTo } from '../game/wounds';
-import type { BiomeId, EliteTrait, Exhibit, GameEvent, LotusState, OfferState, PlayerInput, Sim } from '../game/types';
+import type { BiomeId, EliteTrait, EnemyKind, Exhibit, GameEvent, LotusState, OfferState, PlayerInput, Sim } from '../game/types';
 import { Ladder } from '../net/ladder';
 import { createActorSystems } from '../render/actors';
 import { LoadedAssets } from '../render/assets';
@@ -21,8 +21,9 @@ import { defaultQuality, QUALITY, ResolutionGovernor } from '../render/quality';
 import { Stillness } from '../render/stillness';
 import { createVfxSystems } from '../render/vfx';
 import { createWorldSystems } from '../render/world';
-import { rankAt, roman } from '../ui/format';
+import { count, rankAt, roman } from '../ui/format';
 import type { GameCommands, HudBanner, HudStore, Screen } from '../ui/store';
+import { enter, judge, readDuels, writeDuels } from './duels';
 import { InputController } from './input';
 import { readRecord, surpasses, writeRecord, type RunRecord } from './record';
 import { fell, forge, isKnown, meet, readSouls, writeSouls } from './souls';
@@ -31,6 +32,8 @@ const MAX_STEPS = 5;
 const HUD_INTERVAL = 1 / 12;
 /** Seconds for which the camera stands back when a zone ends and its season goes. */
 const BEHOLD = 2.4;
+/** Seconds between the last blow of a duel and the word about it. A boss takes longer to fall. */
+const VERDICT = { boss: 3, others: 1.5 };
 /** Metres above the water at which the label of a lotus ends, just over its sign. */
 const LABEL_HEIGHT = 2.55;
 /** Name of each trait, and what to know about it. */
@@ -86,6 +89,9 @@ export class GameApp implements GameCommands {
   private foeNow = 0;
   /** Real seconds of slow motion left. */
   private slowLeft = 0;
+  /** Seconds until the end of a duel is announced, and how it was won. */
+  private verdictLeft = 0;
+  private won: { unscathed: boolean } | null = null;
   private paused = false;
   /** The graphics context is gone, and with it everything on the graphics card. */
   private lost = false;
@@ -176,7 +182,7 @@ export class GameApp implements GameCommands {
     };
     applyMotion();
     motion.addEventListener('change', applyMotion, options);
-    this.hud.set({ screen: 'loading', progress: 0, error: null, best: readRecord(), souls: readSouls(readRecord()), quality, sound: this.sound.level });
+    this.hud.set({ screen: 'loading', progress: 0, error: null, best: readRecord(), souls: readSouls(readRecord()), duels: readDuels(), quality, sound: this.sound.level });
     this.ladder = new Ladder(this.hud);
     if (new URLSearchParams(location.search).has('automation')) {
       Object.assign(window, { __HON_KIEM__: { app: this, sim: this.sim, hud: this.hud } });
@@ -234,6 +240,30 @@ export class GameApp implements GameCommands {
     this.toBeat = this.hud.get().best;
     this.ladder.begin();
     this.sim.startRun({ seed: Math.floor(Math.random() * 2 ** 31), biome: this.sim.state.biome });
+    this.setOut();
+  }
+
+  /** Calls a foe out of the book. */
+  duel(kind: EnemyKind): void {
+    if (!this.ctx || this.lost) return;
+    this.endRun();
+    this.stillness.hearsay = false;
+    this.sim.startDuel(kind, Math.floor(Math.random() * 2 ** 31));
+    this.setOut();
+    if (!isBoss({ kind })) this.announce('duel', DUEL.name, `${count(DUEL.foes[kind].count)} at once, against the clock`);
+  }
+
+  /** Back to the page he was called from. */
+  leaveDuel(): void {
+    const { duel } = this.sim.state;
+    if (this.lost || !duel) return;
+    this.toTitle();
+    this.hud.set({ page: { sort: 'foe', kind: duel.kind } });
+    this.openRecord();
+  }
+
+  /** Whatever it is that begins, he begins it fresh. */
+  private setOut(): void {
     this.paused = false;
     this.hitstop = 0;
     this.told.clear();
@@ -241,11 +271,12 @@ export class GameApp implements GameCommands {
     this.slowLeft = 0;
     this.input.release();
     this.input.enabled = true;
-    this.hud.set({ screen: 'playing', banner: null, ladderOpen: false });
+    this.verdictLeft = 0;
+    this.hud.set({ screen: 'playing', banner: null, ladderOpen: false, duel: this.sim.state.duel?.kind ?? null, duelTime: 0, verdict: null });
   }
 
   pause(): void {
-    if (this.paused || this.lost || this.sim.state.phase !== 'playing' || !this.ctx) return;
+    if (this.paused || this.lost || this.hud.get().screen !== 'playing' || this.sim.state.phase !== 'playing' || !this.ctx) return;
     this.paused = true;
     // The tab may be closed from here.
     writeSouls(this.hud.get().souls);
@@ -268,8 +299,9 @@ export class GameApp implements GameCommands {
     this.paused = false;
     this.input.release();
     this.input.enabled = false;
+    this.verdictLeft = 0;
     this.sim.toTitle();
-    this.hud.set({ screen: 'title', banner: null, ladderOpen: false });
+    this.hud.set({ screen: 'title', banner: null, ladderOpen: false, duel: null });
   }
 
   setBiome(biome: BiomeId): void {
@@ -412,6 +444,10 @@ export class GameApp implements GameCommands {
       }
       // Too slow to keep up: drop the backlog rather than spiral.
       if (steps === MAX_STEPS) this.accumulator = 0;
+      if (this.verdictLeft > 0) {
+        this.verdictLeft -= dt;
+        if (this.verdictLeft <= 0) this.settle(this.won);
+      }
     }
     const { state } = this.sim;
     const { still } = state;
@@ -649,7 +685,15 @@ export class GameApp implements GameCommands {
         this.slowLeft = 1.1;
         this.input.enabled = false;
         this.endRun();
-        this.hud.set({ screen: 'dead', banner: null });
+        if (this.sim.state.duel) this.settle(null);
+        else this.hud.set({ screen: 'dead', banner: null });
+        break;
+      case 'duelWon':
+        writeSouls(this.hud.get().souls);
+        this.slowLeft = Math.max(this.slowLeft, 0.9);
+        this.verdictLeft = isBoss(event) ? VERDICT.boss : VERDICT.others;
+        this.input.enabled = false;
+        this.won = { unscathed: event.unscathed };
         break;
       case 'waveStart':
         if (!event.boss) this.announce('wave', `Wave ${event.number}`, this.toBeat && event.number === this.toBeat.wave + 1 ? 'Farther than ever before' : this.setting);
@@ -766,7 +810,7 @@ export class GameApp implements GameCommands {
 
   private saveBest(): void {
     const { result } = this;
-    if (!this.running || !surpasses(result, this.hud.get().best)) return;
+    if (!this.running || this.sim.state.duel || !surpasses(result, this.hud.get().best)) return;
     writeRecord(result);
     this.hud.set({ best: result });
   }
@@ -775,8 +819,22 @@ export class GameApp implements GameCommands {
   private endRun(): void {
     if (!this.running) return;
     writeSouls(this.hud.get().souls);
+    // A duel is between the two of them.
+    if (this.sim.state.duel) return;
     this.saveBest();
     this.ladder.finish(this.result);
+  }
+
+  /** Writes down how a duel has ended, and says so. */
+  private settle(won: { unscathed: boolean } | null): void {
+    const { duel } = this.sim.state;
+    if (!duel) return;
+    const { duels } = this.hud.get();
+    const verdict = judge(duels, duel.kind, duel.time, won);
+    const next = enter(duels, verdict);
+    if (next !== duels) writeDuels(next);
+    this.input.release();
+    this.hud.set({ screen: 'verdict', banner: null, duels: next, duelTime: duel.time, verdict });
   }
 
   private publish(dt: number): void {
@@ -785,7 +843,7 @@ export class GameApp implements GameCommands {
     this.hudTimer -= dt;
     if (this.hudTimer > 0) return;
     this.hudTimer = HUD_INTERVAL;
-    const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, biome, omen, intent, myriad } = this.sim.state;
+    const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, biome, omen, intent, myriad, duel } = this.sim.state;
     const host = boss && enemies.find(({ id }) => id === boss.enemyId);
     const drawing = boss && host?.attack === 'art' && host.anim !== 'recover';
     const issen = isCutReady(player, enemies);
@@ -840,6 +898,7 @@ export class GameApp implements GameCommands {
       kills: stats.kills,
       bossKills: stats.bossKills,
       time: stats.time,
+      duelTime: duel ? Math.floor(duel.time * 10) / 10 : 0,
     });
     if (this.perfTime >= 0.5) {
       const { render, memory, programs } = this.renderer.info;

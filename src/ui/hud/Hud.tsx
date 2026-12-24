@@ -1,11 +1,12 @@
 /** Everything on screen during a run. It stays mounted under the menus and only fades. */
 import { useRef } from 'react';
 import { useFocusWhen } from '../hooks';
-import type { GameCommands } from '../store';
+import { useHud, type GameCommands } from '../store';
 import { Arsenal } from './Arsenal';
 import { Announcer, Headline, Notes, useBanners } from './Banners';
 import { Gifts } from '../parts/Gifts';
 import { BossBar } from './BossBar';
+import { DuelPanel } from './DuelPanel';
 import { Offer } from './Offer';
 import { QuickControls } from './QuickControls';
 import { RankPanel } from './RankPanel';
@@ -21,6 +22,7 @@ interface HudProps {
 
 export function Hud({ game, active, touch }: HudProps) {
   const root = useRef<HTMLDivElement>(null);
+  const duel = useHud((s) => s.duel);
   const { headline, notes, spoken, dispatch } = useBanners();
   // Buttons of the menu that just closed take the focus with them; keys and Tab should start here.
   useFocusWhen(active, root);
@@ -31,9 +33,15 @@ export function Hud({ game, active, touch }: HudProps) {
       <Headline banner={headline} dispatch={dispatch} />
       <div className="hud__top">
         <div className="hud__status">
-          <WavePanel />
-          <RankPanel />
-          <Gifts />
+          {duel ? (
+            <DuelPanel kind={duel} />
+          ) : (
+            <>
+              <WavePanel />
+              <RankPanel />
+              <Gifts />
+            </>
+          )}
         </div>
         <BossBar />
         <QuickControls game={game} />
