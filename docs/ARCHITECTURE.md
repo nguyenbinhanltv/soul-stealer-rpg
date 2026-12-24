@@ -74,6 +74,14 @@ A volley keeps the formation it was thrown from (`World.volley.formation`), so c
 
 A wound is a count on the enemy (`EnemyState.wounds`), nothing more. `Wounds` (`actors/wounds.ts`) turns it into how far a crack has opened and how brightly it burns, and three pieces of shader draw it: seams between blocks for stone, holes for paper, one cut for a husk. They work in the coordinates of the body at rest, so wounds move with it. Which parts can be wounded is known by their rim light (`RIM` in `weld.ts`): the same number that makes stone look like stone lets it crack, and armour, rope and flames stay whole.
 
+## Divine weapons
+
+A blade of the last tier is awake (`isAwake` in `relics.ts`). `volley.ts` calls `letLoose` at the moment a blade strikes, or comes to rest in the air, which is all that a sabre of the wild geese ever does. `World.volley.spent` lists the families whose power is gone until the next volley, so a second awakened blade of a family adds strength instead of a second blow.
+
+Lightning strikes at once. The moon (`SimState.moons`) and the ridge (`SimState.ridges`) stay on the field, and `updateRelics` moves them on every tick. Both belong to the ronin, so Tĩnh Thủy does not slow them. Their blows name a family, so they leave wounds like the blades themselves.
+
+`vfx/relics.ts` draws what is there. The moon is one quad on the ground whose shader takes the share that is lit; the peaks are a `Growths` batch of their own, thrust out of the water one after another at the speed at which the ridge runs (`PEAKS.speed`), so that picture and blow agree. Below the water they are cut off in the shader, because the mirror pass would show them otherwise. The lightning is in `vfx/lightning.ts` with all other lightning; the event `thunder` says with `divine` whose it is.
+
 ## Leaderboard
 
 1. `POST /api/runs` when a run begins returns a ticket. `POST /api/scores` hands it in with the result when the ronin falls.

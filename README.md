@@ -17,6 +17,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **Up to six flying blades** in three families, moon sabres, thunder swords and mountain breakers. They lock on, strike and cut their way home. Two alike merge into one of the next tier, up to the fifth.
 - **Three formations.** The peacock throws all blades at one enemy, the golden bell takes a blow for him, and the wild geese sweep side by side while he runs faster.
 - **Counters.** Moon sabres cut a second soul out of a drowned husk, thunder swords tear lanterns and umbrellas out of whatever they are about to do, and mountain breakers crack stone until it gives way.
+- **Divine weapons.** At the fifth tier a blade awakens. Where it strikes, a sabre leaves a moon in the pond that draws enemies in, a thunder sword calls lightning, and a breaker raises mountains.
 - **Waves without end**, each harder than the last, through spring, autumn and winter. Every fifth brings a boss: a stone warden with an art for each season, or the ronin's own reflection.
 - **Omens from wave 11 on.** Thunder rain, a blood moon and an eclipse each change one rule.
 - **Blessings.** Three lotuses open between waves, and he may take the gift of one. There are eight, with three levels each.
@@ -31,6 +32,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | A mountain breaker undoes stone | Tâm Ma, his own reflection |
 | ![The pond in autumn, in red and amber light](docs/images/autumn.jpg) | ![The pond in winter, frozen and covered in snow](docs/images/winter.jpg) |
 | Autumn | Winter |
+| ![A waning moon in the pond, with enemies drawn into it](docs/images/moon.jpg) | ![Golden lightning leaping from a sword to a crowd](docs/images/thunder.jpg) |
+| An awakened moon sabre | An awakened thunder sword |
 
 ## Controls
 

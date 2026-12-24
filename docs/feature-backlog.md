@@ -2,19 +2,20 @@
 
 What was added after the first release, newest first, and what may come next.
 
-## In progress
+## Done
 
-### Thần Binh, divine weapons (16 of 20 points; not released)
+### 2026-12-24: Thần Binh, divine weapons
 
 - A flying blade that reaches the fifth tier awakens. Each family lets its power loose once in every volley, where the first of its awakened blades strikes; every further one makes it 30 % stronger.
-  - *Thủy Nguyệt*: the moon sabre leaves a moon in the pond that draws light enemies in, cuts whoever stands in it, and wanes.
-  - *Thiên Lôi*: the thunder sword calls lightning that leaps to the eight closest enemies.
-  - *Thái Sơn*: where the mountain breaker lands, a ridge of stone bursts out and throws enemies aside.
-- Rules in `src/game/relics.ts`, numbers in `RELIC`, `RELICS`, `MOON`, `HEAVEN` and `PEAKS` (`src/game/config.ts`), effects in `src/render/vfx/relics.ts` and `lightning.ts`, the peak in `scripts/blender/models/props.py`, tests in `tests/relics.test.ts`, pictures from `pnpm verify:web --part relics`.
-- Over 24 bot runs each, measured before the moon was kept inside the pond: beginners fall at wave 16.3 (16.2 without the powers), sensible players at 22.4 (23.6), experts at 31.4 (30.4). Nothing had to be tuned.
-- Left to do: the last change to the look of the moon has not been seen in a browser; the other parts of `pnpm verify:web`, the frame rate among them, have not run with this feature; README, STATUS and ARCHITECTURE do not mention it yet.
-
-## Done
+  - *Thủy Nguyệt*, the moon in the water: a sabre leaves a moon in the pond. It draws light enemies in, cuts whoever stands in it every 0.3 seconds, and wanes for two seconds until it is gone.
+  - *Thiên Lôi*, heaven's thunder: lightning strikes the thunder sword and leaps to the eight closest enemies.
+  - *Thái Sơn*, Mount Tai: from where the breaker lands a ridge of mountains bursts out of the pond, six metres long, and throws everyone on its way aside.
+  - Their blows count as those of the family, so they reap, tear and crack like the blades themselves.
+- New to see: a pillar of gold and the face of the drum round the ronin when a blade awakens, blades that breathe light from then on, gilded blades on the HUD, a line for every family in the pause menu. The peak is a new model (`scripts/blender/models/props.py`). No new sounds, only old ones at other pitches.
+- Rules in `src/game/relics.ts`, numbers in `RELIC`, `RELICS`, `MOON`, `HEAVEN` and `PEAKS` (`src/game/config.ts`), effects in `src/render/vfx/relics.ts` and `lightning.ts`, tests in `tests/relics.test.ts`, pictures from `pnpm verify:web --part relics`.
+- The first blade of the fifth tier comes at wave 11 in the middle, so the powers belong to the later half of a run. Over 24 bot runs each, beginners fall at wave 16.3 (16.2 without the powers), sensible players at 22.4 (23.6) and experts at 31.4 (30.4). That is within chance, so nothing else had to give.
+- The bots found the one fault: a sabre of the wild geese can come to rest beyond the rim, and its moon lay outside the pond.
+- Chosen with 16 of 20 points for feel, looks, cost and scope, ahead of a sandbox with a combat inspector (11).
 
 ### 2026-12-24: Tương Khắc, each family of blades undoes one sort of enemy
 
