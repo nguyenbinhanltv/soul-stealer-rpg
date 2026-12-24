@@ -3,9 +3,11 @@
  * footsteps, blades and shockwaves; foam where it meets stone; ice in winter.
  */
 import {
+  CircleGeometry,
   HalfFloatType,
   LinearFilter,
   LinearMipmapLinearFilter,
+  MathUtils,
   Matrix4,
   Mesh,
   PerspectiveCamera,
@@ -25,6 +27,8 @@ import { SEASON_GLSL, WATER_LEVEL } from '../environment';
 import { LOCAL_LIGHT_GLSL } from '../stylized';
 
 const RIPPLES = 14;
+/** How high the water stands over the stones while the dragon is about, hardly higher than their tops; seconds to rise and to ebb, and how far the sheet reaches. */
+const FLOOD = { level: 0.019, rises: 2.4, ebbs: 3.4, reach: 9.6, under: 0.0025 };
 
 const VERTEX = /* glsl */ `
 #include <common>
@@ -64,6 +68,7 @@ uniform vec3 uKey;
 uniform vec3 uKeyDir;
 uniform vec3 uSkyTint;
 uniform float uTime;
+uniform float uFlood;
 ${SEASON_GLSL}
 uniform vec4 uRipples[RIPPLES];
 uniform vec2 uRippleShape[RIPPLES];
@@ -122,13 +127,18 @@ void main() {
   vec3 deep = mix(uDeep[0], uDeep[1], come);
   vec3 shallow = mix(uShallow[0], uShallow[1], come);
   vec3 view = normalize(cameraPosition - vWorld);
-  float shore = vData.x;
+  // With the flood over the stones in the middle there is no shore there any more, and nothing to see but deep water.
+  float drowned = uFlood * (1.0 - smoothstep(9.5, 11.5, length(p)));
+  float shore = vData.x * (1.0 - drowned);
+  float depth = mix(vData.y, 0.9, drowned);
   float shadow = getShadowMask();
 
   float grit = texture2D(uNoise, p * 0.047 + 0.13).r;
   float fine = texture2D(uNoise, p * 0.31).r;
   // Ice grows out from the banks and leaves the middle of the pond open.
-  float ice = smoothstep(0.50, 0.54, grit * 0.80 + fine * 0.12 + shore * 0.22 + 0.06 * (1.0 - smoothstep(0.0, 0.7, vData.y))) * mix(uSnow.x, uSnow.y, come);
+  // A flood breaks it up from the middle to the banks.
+  float breaks = uFlood * 0.62;
+  float ice = smoothstep(0.50 + breaks, 0.54 + breaks, grit * 0.80 + fine * 0.12 + shore * 0.22 + 0.06 * (1.0 - smoothstep(0.0, 0.7, depth))) * mix(uSnow.x, uSnow.y, come);
 
   vec2 slope = drift(p) * mix(1.0, 0.18, ice);
   float crest = 0.0;
@@ -164,7 +174,7 @@ void main() {
   float facing = saturate(dot(n, view));
   float fresnel = 0.3 + 0.7 * pow(1.0 - facing, 3.0);
 
-  vec3 body = mix(shallow, deep, smoothstep(0.05, 0.85, vData.y));
+  vec3 body = mix(shallow, deep, smoothstep(0.05, 0.85, depth));
   body *= 0.72 + 0.28 * shadow;
   body += body * uKey * 0.10 * shadow;
   vec3 lamp = localLight(vWorld, n);
@@ -244,6 +254,7 @@ export function createWater(ctx: RenderContext): SceneSystem {
     uKey: { value: palette.key },
     uKeyDir: { value: palette.keyDirection },
     uSkyTint: { value: palette.skyMid },
+    uFlood: { value: 0 },
     uRipples: { value: Array.from({ length: RIPPLES }, () => new Vector4()) },
     uRippleShape: { value: Array.from({ length: RIPPLES }, () => new Vector2(1, 1)) },
   });
@@ -259,6 +270,14 @@ export function createWater(ctx: RenderContext): SceneSystem {
   water.name = 'water';
   water.receiveShadow = true;
   scene.add(water);
+  // The pond has a hole where the stones are. When the dragon brings the flood, a sheet of water covers them.
+  const sheet = new Mesh(new CircleGeometry(FLOOD.reach, 72).rotateX(-Math.PI / 2), material);
+  const data = sheet.geometry.attributes.uv;
+  for (let i = 0; i < data.count; i++) data.setXY(i, 0, 0.9);
+  sheet.name = 'flood';
+  sheet.receiveShadow = true;
+  scene.add(sheet);
+  let flood = 0;
 
   // --- Ripples ---
   const ripples: Ripple[] = Array.from({ length: RIPPLES }, () => ({ x: 0, z: 0, age: 0, strength: 0, speed: 1, life: 0, sharp: 6 }));
@@ -272,6 +291,17 @@ export function createWater(ctx: RenderContext): SceneSystem {
       if (r.strength * (1 - r.age / r.life) < slot.strength * (1 - slot.age / slot.life)) slot = r;
     }
     Object.assign(slot, { x, z, age: 0, strength, speed, life, sharp });
+  };
+  /** Lets the flood in or out. Everything that knows the level of the water hears of it. */
+  const swell = (dt: number, called: boolean) => {
+    flood = MathUtils.clamp(flood + (called ? dt / FLOOD.rises : -dt / FLOOD.ebbs), 0, 1);
+    const risen = MathUtils.smoothstep(flood, 0, 1);
+    const level = MathUtils.lerp(WATER_LEVEL, FLOOD.level, risen);
+    env.uniforms.uWaterLevel.value = SURFACE.y = level;
+    water.position.y = level - WATER_LEVEL;
+    sheet.position.y = level - FLOOD.under;
+    sheet.visible = flood > 0;
+    material.uniforms.uFlood.value = risen;
   };
   let stride = 0;
   let dashTrail = 0;
@@ -299,7 +329,7 @@ export function createWater(ctx: RenderContext): SceneSystem {
     // Mirror the camera across the surface.
     position.setFromMatrixPosition(camera.matrixWorld);
     look.set(0, 0, -1).transformDirection(camera.matrixWorld);
-    mirror.position.set(position.x, 2 * WATER_LEVEL - position.y, position.z);
+    mirror.position.set(position.x, 2 * SURFACE.y - position.y, position.z);
     mirror.up.set(0, 1, 0).transformDirection(camera.matrixWorld);
     mirror.up.y *= -1;
     look.y *= -1;
@@ -376,6 +406,12 @@ export function createWater(ctx: RenderContext): SceneSystem {
         case 'skyfall':
           splash(event.x, event.z, 1.5, 6, 1.8, 3);
           break;
+        case 'splash':
+          splash(event.x, event.z, 1.5 * event.size, 5, 1.8, 3);
+          break;
+        case 'jet':
+          splash(event.x + Math.sin(event.facing) * event.length * 0.5, event.z + Math.cos(event.facing) * event.length * 0.5, 1.1, 6, 1.4, 3);
+          break;
         case 'artDraw':
         case 'groundImpact':
           splash(event.x, event.z, 1.2, 5, 1.6, 3);
@@ -399,6 +435,7 @@ export function createWater(ctx: RenderContext): SceneSystem {
     },
     update(frame: FrameInfo, sim: Readonly<SimState>) {
       const { player } = sim;
+      swell(frame.simDt, sim.dragon !== null);
       const speed = Math.hypot(player.vx, player.vz);
       if (player.action === 'run' && speed > 1) {
         stride += speed * frame.simDt;
@@ -420,7 +457,10 @@ export function createWater(ctx: RenderContext): SceneSystem {
         furrow = 0;
         for (const { x, z } of sim.crescents) splash(x, z, 0.55, 2.6, 1.2, 6);
         for (const { x, z, dirX, dirZ, run } of sim.ridges) splash(x + dirX * run, z + dirZ * run, 0.8, 3, 1.5, 4);
-        for (const { x, z, anim, attack } of sim.enemies) if (anim === 'attack' && attack === 'rush') splash(x, z, 0.6, 2.8, 1.2, 6);
+        for (const { x, z, anim, attack, kind } of sim.enemies) {
+          if (anim === 'attack' && attack === 'rush') splash(x, z, 0.6, 2.8, 1.2, 6);
+          else if (kind === 'dragon' && anim !== 'death') splash(x, z, 0.7, 2.6, 1.3, 5);
+        }
       }
       const shapes = material.uniforms.uRippleShape.value as Vector2[];
       const values = material.uniforms.uRipples.value as Vector4[];
@@ -443,6 +483,8 @@ export function createWater(ctx: RenderContext): SceneSystem {
     },
     dispose() {
       water.removeFromParent();
+      sheet.removeFromParent();
+      sheet.geometry.dispose();
       material.dispose();
       target.dispose();
     },

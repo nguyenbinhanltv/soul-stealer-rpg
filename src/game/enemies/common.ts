@@ -20,10 +20,13 @@ export const CLIPS: Record<EnemyKind, { spawn: number; hurt: number; death: numb
   brute: { spawn: 1.1, hurt: 0.3, death: 1 },
   warden: { spawn: 2, hurt: 0.3, death: 2.4 },
   rival: { spawn: 2, hurt: 0.3, death: 2.4 },
+  dragon: { spawn: 2, hurt: 0.3, death: 2.6 },
 };
 
 /** Feet higher than this are out of reach of every blade. */
 const OUT_OF_REACH = 1.6;
+/** So is whoever has gone deeper than this. */
+const UNDER_WATER = -0.9;
 /** Most melee attackers winding up at once. A boss always has a place of its own. */
 const MAX_WINDUPS = 3;
 const STEADY_AFTER_HURT = 1;
@@ -42,7 +45,7 @@ export const isAlive = (enemy: Enemy) => enemy.anim !== 'death';
 export function isHittable(enemy: Enemy): boolean {
   if (enemy.anim === 'death' || enemy.anim === 'slip') return false;
   if (enemy.anim === 'spawn') return enemy.animTime >= enemy.animDuration / 2;
-  return enemy.y < OUT_OF_REACH && !(enemy.attack === 'roar' && enemy.anim === 'attack') && !isAway(enemy);
+  return enemy.y < OUT_OF_REACH && enemy.y > UNDER_WATER && !(enemy.attack === 'roar' && enemy.anim === 'attack') && !isAway(enemy);
 }
 
 /** The rival while it dashes, or while only its shadows are about. */
@@ -50,10 +53,13 @@ export function isHittable(enemy: Enemy): boolean {
 export const isVanished = ({ kind, anim, attack }: Enemy) => kind === 'rival' && anim === 'attack' && attack === 'art';
 const isAway = (enemy: Enemy) => isVanished(enemy) || (enemy.kind === 'rival' && enemy.anim === 'attack' && enemy.attack === 'evade');
 
-const OWN_PATH: ReadonlySet<AttackId | null> = new Set(['leap', 'rush', 'pounce', 'iai']);
+const OWN_PATH: ReadonlySet<AttackId | null> = new Set(['leap', 'rush', 'pounce', 'iai', 'bite', 'breach', 'coil']);
+/** The dragon is on its way as soon as it goes under. */
+const DIVES: ReadonlySet<AttackId | null> = new Set(['breach', 'coil', 'art']);
+const hasDived = ({ kind, anim, attack, y }: Enemy) => kind === 'dragon' && (y < UNDER_WATER || (anim === 'windup' && DIVES.has(attack)));
 
 /** Mid-leap, mid-rush, or nothing but smoke: nobody shoulders it aside, and its path is its own. */
-export const isAloft = (enemy: Enemy) => enemy.anim === 'slip' || (enemy.anim === 'attack' && OWN_PATH.has(enemy.attack)) || isAway(enemy);
+export const isAloft = (enemy: Enemy) => enemy.anim === 'slip' || (enemy.anim === 'attack' && OWN_PATH.has(enemy.attack)) || isAway(enemy) || hasDived(enemy);
 
 export const animDone = (enemy: Enemy) => enemy.animDuration > 0 && enemy.animTime >= enemy.animDuration - EPSILON;
 

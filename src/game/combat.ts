@@ -5,7 +5,7 @@ import { shakePoise } from './enemies/boss';
 import { CLIPS, defeat, interrupt, isAloft, isHittable } from './enemies/common';
 import { length } from './math';
 import { powerOf } from './progression';
-import type { BladeArchetype, DamageSource } from './types';
+import type { BladeArchetype, DamageSource, EnemyKind } from './types';
 import { emit, type Blade, type Enemy, type World } from './world';
 import { brittle, undoes } from './wounds';
 
@@ -31,14 +31,15 @@ const HEAVY_STAGGER = 0.4;
 const BIG_HIT = 0.3;
 /** Blows do this much more to whoever is wide open. */
 const OPEN_BONUS = 1.35;
-const WEIGHT = { husk: 1, wisp: 0.9, kasa: 1.2, toad: 1.8, brute: 4, warden: Infinity, rival: 9 } as const;
+const WEIGHT = { husk: 1, wisp: 0.9, kasa: 1.2, toad: 1.8, brute: 4, warden: Infinity, dragon: Infinity, rival: 9 } as const;
 
 /** What a flying blade does to whatever it strikes. */
 export const damageOf = (w: World, blade: Blade) =>
   BLADES[blade.archetype].damage * TIER_DAMAGE[blade.tier] * powerOf(w) * (1 + GIFTS.swords.damage * w.state.blessings.swords);
 
-/** A staggered boss, an umbrella that reels after its rush, and the rival whenever an attack is behind it. */
-const isOpen = ({ kind, anim }: Enemy) => (anim === 'stagger' && (kind === 'warden' || kind === 'rival')) || (anim === 'recover' && (kind === 'kasa' || kind === 'rival'));
+/** Out of breath after an attack: an umbrella that has rushed, the rival, and the dragon. */
+const PANTS: ReadonlySet<EnemyKind> = new Set(['kasa', 'rival', 'dragon']);
+const isOpen = (enemy: Enemy) => (enemy.anim === 'stagger' && isBoss(enemy)) || (enemy.anim === 'recover' && PANTS.has(enemy.kind));
 
 /** Lands a blow. Returns false if the enemy cannot be touched right now. */
 export function strikeEnemy(w: World, enemy: Enemy, blow: Blow): boolean {

@@ -7,6 +7,7 @@ import type { EliteTrait, EnemyKind } from '../types';
 import { findEnemy, type Enemy, type World } from '../world';
 import { updateBrute } from './brute';
 import { animDone, halt, isAlive, isAloft, setAnim, showGait, spawnEnemy, walk } from './common';
+import { crownDragon, floatDragon, tickDragon, updateDragon } from './dragon';
 import { updateFangs } from './fangs';
 import { updateHusk } from './husk';
 import { updateKasa } from './kasa';
@@ -29,6 +30,7 @@ export function raise(w: World, kind: EnemyKind, x: number, z: number, trait: El
   const enemy = spawnEnemy(w, kind, x, z, trait);
   if (kind === 'warden') crownWarden(w, enemy);
   else if (kind === 'rival') crownRival(w, enemy);
+  else if (kind === 'dragon') crownDragon(w, enemy);
   return enemy;
 }
 
@@ -39,12 +41,14 @@ function act(w: World, enemy: Enemy): void {
   else if (enemy.kind === 'toad') updateToad(w, enemy);
   else if (enemy.kind === 'brute') updateBrute(w, enemy);
   else if (enemy.mind?.who === 'warden') updateWarden(w, enemy, enemy.mind);
+  else if (enemy.mind?.who === 'dragon') updateDragon(w, enemy, enemy.mind);
   else if (enemy.mind) updateRival(w, enemy, enemy.mind);
 }
 
 /** What goes on in a boss whatever it is doing. */
 function tickMind(w: World, enemy: Enemy): void {
   if (enemy.mind?.who === 'warden') tickWarden(w, enemy, enemy.mind);
+  else if (enemy.mind?.who === 'dragon') tickDragon(enemy.mind);
   else if (enemy.mind) tickRival(enemy.mind);
 }
 
@@ -167,6 +171,7 @@ export function updateEnemies(w: World): void {
     if (calm) loseInterest(w, enemy);
     else updateEnemy(w, enemy);
     if (enemy.kind === 'wisp') hover(w, enemy);
+    else if (enemy.kind === 'dragon') floatDragon(w, enemy);
   }
   updateTraits(w);
   separate(enemies);
@@ -178,7 +183,8 @@ export function updateEnemies(w: World): void {
 
 /** Mirrors the boss's health for the HUD; the bar goes once its death has played out. */
 function updateBossState(w: World): void {
-  const { boss } = w.state;
+  const { boss, dragon } = w.state;
+  if (dragon && !findEnemy(w, dragon.enemyId)) w.state.dragon = null;
   if (!boss) return;
   const enemy = findEnemy(w, boss.enemyId);
   if (enemy) boss.hp = enemy.hp;

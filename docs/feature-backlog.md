@@ -4,6 +4,21 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-24: Giao Long, the flood dragon
+
+- A third boss, 18 metres long. When it comes, the pond rises over the platform and breaks its ice, and nobody has dry stone under his feet until it is dead. It never stands still: it swims round the ronin in arches, and only its head can be struck, and only above water.
+  - **Bite.** It rears up, turns, and its jaws go along a red strip.
+  - **Breach.** It dives, comes up on the far side of him in a leap that ends in a ring on the water, and the rest of the body follows over his head.
+  - **Coil.** It winds itself round him under water, comes up as a ring and draws tight. Whoever is out in time finds it out of breath, and wide open.
+  - **Jets.** Three strips from its mouth, later five, one after the other.
+  - **Nộ Đào, raging billows.** At half its health the flood obeys it. Three walls of water cross the pond from three sides, each with one gap that he can always reach. A dash through the wall works as well.
+- A thunder sword that hits it while it draws breath chokes it.
+- The three bosses now move on by one season every time round. Until now each of two had every second zone. Wave 15 is the first of the dragon.
+- New to see: the dragon (`scripts/blender/models/dragon.py`, 13,236 triangles, 634 KB, 48 bones), with the antlers, whiskers and pearl of the Vietnamese *rồng*. It has no clips; its body follows the way its head has come. Water that rises and ebbs, walls and jets of water, foam along its back. No new sounds, only old ones at other pitches.
+- Rules in `src/game/enemies/dragon.ts`, numbers in `DRAGON` (`src/game/config.ts`), body in `src/render/actors/dragon.ts` and `wake.ts`, effects in `src/render/vfx/dragon.ts` and `billows.ts`, flood in `src/render/world/water.ts`, tests in `tests/dragon.test.ts`, pictures from `pnpm verify:web --part dragon`.
+- Over 24 bot runs each, beginners fall at wave 16.2 (17.1 before), sensible players at 22.8 (23.4) and experts at 29.1 (32.7). It costs a sensible player a quarter of his health, a little more than the reflection does.
+- Chosen with 15 of 20 points for feel, looks, cost and scope, ahead of a sandbox with a combat inspector (11).
+
 ### 2026-12-24: Nhất Thiểm, one flash
 
 - An enemy that reels stands open, and a dash at it becomes one cut from the sheath. He is behind it before anything is seen, puts the sword away with his back to it, and only when the guard clicks home does the cut tell.
@@ -187,5 +202,4 @@ What was added after the first release, newest first, and what may come next.
 
 ## Ideas
 
-- A water dragon as a third boss (15 of 20).
 - A sandbox with a combat inspector (11 of 20).

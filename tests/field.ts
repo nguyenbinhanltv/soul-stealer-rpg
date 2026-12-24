@@ -55,7 +55,7 @@ export class Field {
     const id = this.sim.debug.spawn(kind, x, z, trait);
     const enemy = this.state.enemies.find((other) => other.id === id);
     if (!enemy) expect.fail('the enemy did not rise');
-    Object.assign(enemy, { anim: 'idle', animTime: 0, animDuration: 0, cooldown: 0 });
+    Object.assign(enemy, { anim: 'idle', animTime: 0, animDuration: 0, cooldown: 0, y: 0, py: 0 });
     return enemy;
   }
 

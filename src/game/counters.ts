@@ -9,6 +9,8 @@ import { depthOf } from './wounds';
 
 /** Enough to break the balance of any boss that can lose it right now. */
 const BREAKING = 100;
+/** What any other thunder sword takes from the balance of the dragon. */
+const SHOCK = 7;
 
 /** Lands together with a blow of the family that undoes the enemy, whether it survives that or not. */
 export function undo(w: World, enemy: Enemy, family: BladeArchetype, dirX: number, dirZ: number): void {
@@ -29,6 +31,7 @@ export function undo(w: World, enemy: Enemy, family: BladeArchetype, dirX: numbe
 /** Whatever paper was about to do is over, even the rush of an umbrella. Returns whether there was anything. */
 function tear(w: World, enemy: Enemy, dirX: number, dirZ: number): boolean {
   const { kind, anim } = enemy;
+  if (kind === 'dragon') return choke(w, enemy);
   const umbrella = kind === 'kasa';
   // One that reels already goes on reeling.
   if (umbrella && anim === 'recover') return false;
@@ -45,6 +48,13 @@ function tear(w: World, enemy: Enemy, dirX: number, dirZ: number): boolean {
   enemy.pushX = dirX * COUNTER.push;
   enemy.pushZ = dirZ * COUNTER.push;
   return caught;
+}
+
+/** Thunder runs through water: a dragon about to spit it loses its balance, unless it has only just got it back. */
+function choke(w: World, dragon: Enemy): boolean {
+  const spitting = dragon.anim === 'windup' && dragon.attack === 'jets';
+  shakePoise(w, dragon, spitting ? BREAKING : SHOCK);
+  return spitting && dragon.anim === 'stagger';
 }
 
 /** A toad gives back what it has swallowed, or what sticks to its tongue. A husk has nothing but its own soul. */

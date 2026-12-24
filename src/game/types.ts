@@ -13,7 +13,7 @@
 export type BiomeId = 'spring' | 'autumn' | 'winter';
 export type BladeArchetype = 'slash' | 'pierce' | 'crush';
 export type BladeTier = 1 | 2 | 3 | 4 | 5;
-export type EnemyKind = 'husk' | 'wisp' | 'kasa' | 'toad' | 'brute' | 'warden' | 'rival';
+export type EnemyKind = 'husk' | 'wisp' | 'kasa' | 'toad' | 'brute' | 'warden' | 'rival' | 'dragon';
 
 /**
  * How the blades stand around the ronin, how a volley leaves him, and what they do for him meanwhile.
@@ -183,7 +183,11 @@ export type AttackId =
   | 'iai'
   | 'swarm'
   | 'reap'
-  | 'evade';
+  | 'evade'
+  | 'bite'
+  | 'breach'
+  | 'coil'
+  | 'jets';
 
 /** The tip of a tongue that is out. */
 export interface TongueState {
@@ -199,7 +203,7 @@ export interface EnemyState {
   id: number;
   kind: EnemyKind;
   x: number;
-  /** Height of the feet above the water; wisps hover and the warden leaps. */
+  /** Height of the feet above the water; wisps hover, the warden leaps, and the dragon is below it when it dives. */
   y: number;
   z: number;
   px: number;
@@ -322,6 +326,32 @@ export interface RivalState {
   combo: 0 | 1 | 2;
   /** A fan like the ronin's, with the best of his blades in it. They live on the clock of the enemies. */
   blades: BladeState[];
+}
+
+/** What only the dragon has. `grip` is how tight its body has drawn round that point: 0 to 1. */
+export interface DragonState {
+  enemyId: number;
+  coilX: number;
+  coilZ: number;
+  grip: number;
+}
+
+/**
+ * A wall of water that crosses the pond along a unit vector. (x, z) is its middle, on a line through the middle of the pond.
+ * There is a gap in it: `gap` metres to the left of that point, as one looks along the way it goes, and `opening` to either side.
+ */
+export interface BillowState {
+  id: number;
+  x: number;
+  z: number;
+  px: number;
+  pz: number;
+  dirX: number;
+  dirZ: number;
+  gap: number;
+  opening: number;
+  /** Whoever called it has fallen, or it has had its chance: it does no more harm. */
+  spent: boolean;
 }
 
 export type WavePhase = 'intermission' | 'fighting' | 'boss' | 'cleared';
@@ -530,6 +560,7 @@ export interface SimState {
   projectiles: ProjectileState[];
   telegraphs: TelegraphState[];
   shockwaves: ShockwaveState[];
+  billows: BillowState[];
   crescents: CrescentState[];
   moons: MoonState[];
   ridges: RidgeState[];
@@ -550,6 +581,8 @@ export interface SimState {
   boss: BossState | null;
   /** Set while the boss is the ronin's reflection. */
   rival: RivalState | null;
+  /** Set while the boss is the dragon. */
+  dragon: DragonState | null;
   stats: RunStats;
 }
 
@@ -635,6 +668,12 @@ export type GameEvent =
   /** The warden of a season draws a figure on the pond (the first as his sword goes in), and each strikes a moment later. */
   | { type: 'artDraw'; season: BiomeId; round: number; enemyId: number; x: number; z: number }
   | { type: 'artStrike'; season: BiomeId; x: number; z: number; figures: readonly TelegraphState[] }
+  /** The dragon goes through the face of the water, on its way up or down. */
+  | { type: 'splash'; x: number; z: number; up: boolean; size: number }
+  /** It spits water along a strip. */
+  | { type: 'jet'; x: number; z: number; facing: number; length: number; width: number }
+  /** A wall of water sets out. */
+  | { type: 'billow'; x: number; z: number; dirX: number; dirZ: number }
   | { type: 'waveStart'; number: number; boss: boolean }
   | { type: 'waveClear'; number: number }
   | { type: 'bossSpawn'; enemyId: number; name: string; epithet: string }

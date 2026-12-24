@@ -2,7 +2,6 @@
 import { Color, DoubleSide, InstancedMesh, MathUtils, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import type { BiomeId } from '../../game/types';
 import { LAYER_REFLECT, type Anchor, type RenderContext, type SceneSystem } from '../contracts';
-import { WATER_LEVEL } from '../environment';
 import { stylize } from '../stylized';
 
 const UP = new Vector3(0, 1, 0);
@@ -61,7 +60,7 @@ export function createFlora(ctx: RenderContext): SceneSystem {
       const bob = floats ? Math.sin(time * 0.9 + i * 2.1) * 0.006 : 0;
       const turn = floats ? Math.sin(time * 0.23 + i * 1.7) * 0.12 : 0;
       position.copy(place.position);
-      if (floats) position.y = WATER_LEVEL + lift + bob;
+      if (floats) position.y = env.uniforms.uWaterLevel.value + lift + bob;
       rotation.setFromAxisAngle(UP, place.yaw + turn);
       matrix.compose(position, rotation, scale.setScalar(Math.max(1e-4, place.scale * size)));
       mesh.setMatrixAt(i, matrix);

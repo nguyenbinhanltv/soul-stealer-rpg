@@ -1,9 +1,11 @@
 /** Everything the simulation modules share: the public state, plus bookkeeping the views never need. */
 import { BELL, PLAYER, rankFrom, SOUL, VOLLEY } from './config';
+import type { DragonMind } from './enemies/dragon';
 import type { RivalMind } from './enemies/rival';
 import type { WardenMind } from './enemies/warden';
 import { Rng } from './rng';
 import type {
+  BillowState,
   BladeArchetype,
   BladeState,
   BlessingId,
@@ -132,7 +134,7 @@ export interface Enemy extends EnemyState {
   settled: boolean;
   /** Called up by the warden: it falls with him and does not count towards the wave. */
   summoned: boolean;
-  mind: WardenMind | RivalMind | null;
+  mind: WardenMind | RivalMind | DragonMind | null;
 }
 
 export interface Orb extends OrbState {
@@ -156,6 +158,10 @@ export interface Shockwave extends ShockwaveState {
   speed: number;
   damage: number;
   spent: boolean;
+}
+
+export interface Billow extends BillowState {
+  damage: number;
 }
 
 export interface Crescent extends CrescentState {
@@ -207,6 +213,7 @@ export interface State extends SimState {
   orbs: Orb[];
   projectiles: Projectile[];
   shockwaves: Shockwave[];
+  billows: Billow[];
   crescents: Crescent[];
   moons: Moon[];
   ridges: Ridge[];
@@ -344,6 +351,7 @@ export function createWorld(): World {
       projectiles: [],
       telegraphs: [],
       shockwaves: [],
+      billows: [],
       crescents: [],
       moons: [],
       ridges: [],
@@ -360,6 +368,7 @@ export function createWorld(): World {
       rank: { index: 0, points: 0, floor: 0, next: rankFrom(1), tempered: 0 },
       boss: null,
       rival: null,
+      dragon: null,
       stats: { time: 0, kills: 0, bossKills: 0, merges: 0, damageDealt: 0, damageTaken: 0 },
     },
     rng: new Rng(1),

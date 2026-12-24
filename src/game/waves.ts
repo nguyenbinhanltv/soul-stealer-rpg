@@ -1,6 +1,6 @@
 /** The course of a run: groups rising from the water, the bosses, and the road from zone to zone. */
 import { beginOffer, updateOffer } from './blessings';
-import { ARENA, BIOME_ORDER, INTERMISSION, isBossWave, OFFER, rivalHolds, stepOf, TICK, ZONE_PAUSE, zoneOf } from './config';
+import { ARENA, BIOME_ORDER, INTERMISSION, isBossWave, lordOf, OFFER, stepOf, TICK, ZONE_PAUSE, zoneOf } from './config';
 import { raise } from './enemies';
 import { defeat, isAlive } from './enemies/common';
 import { countDown, length, removeWhere, TAU } from './math';
@@ -134,7 +134,7 @@ export function startWave(w: World): void {
 /** Whoever holds the zone rises across the pond from the ronin. */
 function raiseBoss(w: World): void {
   const { x, z } = w.state.player;
-  const kind = rivalHolds(w.state.wave.number) ? 'rival' : 'warden';
+  const kind = lordOf(w.state.wave.number);
   const distance = length(x, z);
   if (distance > 1.5) raise(w, kind, (-x / distance) * 6, (-z / distance) * 6);
   else raise(w, kind, 0, -7.5);
@@ -243,7 +243,7 @@ function clearWave(w: World): void {
 
 /** The boss has fallen: whatever it brought along falls too. */
 function conquerZone(w: World): void {
-  const { wave, boss, enemies, projectiles, shockwaves } = w.state;
+  const { wave, boss, enemies, projectiles, shockwaves, billows } = w.state;
   const warden = boss ? findEnemy(w, boss.enemyId) : null;
   const grave = { x: warden ? warden.x : 0, z: warden ? warden.z : 0 };
   emit(w, { type: 'bossDefeated', ...grave });
@@ -252,6 +252,7 @@ function conquerZone(w: World): void {
   for (const { x, y, z, kind } of projectiles) emit(w, { type: 'projectileEnd', x, y, z, kind });
   projectiles.length = 0;
   for (const ring of shockwaves) ring.spent = true;
+  for (const wall of billows) wall.spent = true;
   wave.phase = 'cleared';
   wave.remaining = 0;
   wave.timer = ZONE_PAUSE;

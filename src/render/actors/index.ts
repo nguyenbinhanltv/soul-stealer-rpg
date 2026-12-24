@@ -2,6 +2,7 @@
 import type { RenderContext, SceneSystem } from '../contracts';
 import { createBlades } from './blades';
 import { Shape } from './body';
+import { createDragon } from './dragon';
 import { createEnemies } from './enemies';
 import { createPlayer, RONIN_RIMS } from './player';
 import { createRival } from './rival';
@@ -9,5 +10,5 @@ import { createRival } from './rival';
 /** The ronin comes first: the systems after him read his anchors. */
 export function createActorSystems(ctx: RenderContext): SceneSystem[] {
   const ronin = new Shape(ctx.assets, 'ronin', RONIN_RIMS);
-  return [createPlayer(ctx, ronin), createEnemies(ctx), createRival(ctx, ronin), createBlades(ctx)];
+  return [createPlayer(ctx, ronin), createEnemies(ctx), createRival(ctx, ronin), createDragon(ctx), createBlades(ctx)];
 }

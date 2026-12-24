@@ -1,6 +1,6 @@
 /** The ronin's reflection: when it comes, what it warns of, when it stands open, and what becomes of its blades. */
 import { describe, expect, it } from 'vitest';
-import { isBossWave, RIVAL, rivalHolds } from '../src/game/config';
+import { isBossWave, lordOf, RIVAL } from '../src/game/config';
 import { interrupt, isHittable } from '../src/game/enemies/common';
 import type { AttackId, GameEvent, TelegraphState } from '../src/game/types';
 import type { World } from '../src/game/world';
@@ -36,17 +36,17 @@ function isOn({ shape, x, z, facing, radius, width }: TelegraphState, point: { x
 }
 
 describe('the rival', () => {
-  it('holds every second zone, and the warden the others', () => {
-    const lords = [5, 10, 15, 20, 25, 30].map((wave) => {
+  it('takes turns with the warden and the dragon', () => {
+    const lords = [5, 10, 15, 20, 25, 30, 35].map((wave) => {
       const field = new Field({ waves: true });
       field.sim.debug.gotoWave(wave);
       field.run(0.1);
       expect(isBossWave(wave)).toBe(true);
       expect(field.state.enemies).toHaveLength(1);
-      expect(field.state.rival !== null).toBe(rivalHolds(wave));
+      expect(field.state.rival !== null).toBe(lordOf(wave) === 'rival');
       return field.state.enemies[0].kind;
     });
-    expect(lords).toEqual(['warden', 'rival', 'warden', 'rival', 'warden', 'rival']);
+    expect(lords).toEqual(['warden', 'rival', 'dragon', 'rival', 'dragon', 'warden', 'dragon']);
   });
 
   it('bears his name on the bar and his best blades on its back', () => {

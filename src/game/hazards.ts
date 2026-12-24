@@ -1,9 +1,9 @@
-/** Things on the field that can hurt the ronin: painted warnings, bolts and shockwaves. */
-import { ARENA, LANTERNS, PLAYER, TICK } from './config';
+/** Things on the field that can hurt the ronin: painted warnings, bolts, shockwaves and walls of water. */
+import { ARENA, DRAGON, LANTERNS, PLAYER, TICK } from './config';
 import { EPSILON, length, removeWhere } from './math';
-import type { ProjectileState, TelegraphState } from './types';
+import type { BillowState, ProjectileState, TelegraphState } from './types';
 import { strikePlayer } from './vitals';
-import { emit, nextId, type Enemy, type Projectile, type Shockwave, type World } from './world';
+import { emit, nextId, type Billow, type Enemy, type Projectile, type Shockwave, type World } from './world';
 
 /** Warnings are honest: only standing inside the painted shape counts, give or take a toe. */
 const TOLERANCE = 0.15;
@@ -203,7 +203,42 @@ function updateShockwaves(w: World): void {
   removeWhere(shockwaves, hasFaded);
 }
 
+// --- Walls of water ---------------------------------------------------------------
+
+/** Sets out from beyond the rim, towards `facing`, with its gap so many metres to the left of its middle. */
+export function sendBillow(w: World, facing: number, gap: number, damage: number): void {
+  const { starts, opening } = DRAGON.billow;
+  const dirX = Math.sin(facing);
+  const dirZ = Math.cos(facing);
+  const x = -dirX * starts;
+  const z = -dirZ * starts;
+  w.state.billows.push({ id: nextId(w), x, z, px: x, pz: z, dirX, dirZ, gap, opening, spent: false, damage });
+  emit(w, { type: 'billow', x, z, dirX, dirZ });
+}
+
+const hasBroken = ({ x, z, dirX, dirZ }: Billow) => x * dirX + z * dirZ >= DRAGON.billow.starts;
+
+/** How far in front of a wall a point lies, and how far to the left of its gap. */
+export const beforeBillow = ({ x, z, dirX, dirZ }: BillowState, px: number, pz: number) => (px - x) * dirX + (pz - z) * dirZ;
+export const besideGap = ({ dirX, dirZ, gap }: BillowState, px: number, pz: number) => px * dirZ - pz * dirX - gap;
+
+function updateBillows(w: World): void {
+  const { billows, player } = w.state;
+  const { speed, thick } = DRAGON.billow;
+  for (const wall of billows) {
+    wall.x += wall.dirX * speed * TICK;
+    wall.z += wall.dirZ * speed * TICK;
+    if (wall.spent || Math.abs(beforeBillow(wall, player.x, player.z)) > thick / 2 + PLAYER.radius * 0.4) continue;
+    // Whoever is in the gap has it on both sides for as long as it takes to pass.
+    if (Math.abs(besideGap(wall, player.x, player.z)) <= wall.opening + TOLERANCE) continue;
+    wall.spent = true;
+    strikePlayer(w, wall.damage, wall.dirX, wall.dirZ);
+  }
+  removeWhere(billows, hasBroken);
+}
+
 export function updateHazards(w: World): void {
   updateBolts(w);
   updateShockwaves(w);
+  updateBillows(w);
 }

@@ -240,6 +240,86 @@
       "bones": [],
       "clips": {}
     },
+    "dragon": {
+      "file": "dragon.glb",
+      "bytes": 649028,
+      "sha256": "e298ee7f71aa26b310b4311320249b101949e27c9160ea306b10bc9c7d87be53",
+      "triangles": 13236,
+      "vertices": 13899,
+      "drawCalls": 3,
+      "bounds": {
+        "min": [
+          -1.475,
+          -0.71,
+          -18.03
+        ],
+        "max": [
+          1.475,
+          1.346,
+          1.578
+        ]
+      },
+      "materials": [
+        "M_Glow",
+        "M_Iron",
+        "M_Skin"
+      ],
+      "nodes": [
+        "dragon_body",
+        "dragon_rig"
+      ],
+      "bones": [
+        "head",
+        "jaw",
+        "leg_BL",
+        "leg_BR",
+        "leg_FL",
+        "leg_FR",
+        "pearl",
+        "root",
+        "socket_core",
+        "socket_mouth",
+        "spine_0",
+        "spine_1",
+        "spine_10",
+        "spine_11",
+        "spine_12",
+        "spine_13",
+        "spine_14",
+        "spine_15",
+        "spine_16",
+        "spine_17",
+        "spine_18",
+        "spine_19",
+        "spine_2",
+        "spine_20",
+        "spine_21",
+        "spine_22",
+        "spine_23",
+        "spine_24",
+        "spine_25",
+        "spine_26",
+        "spine_27",
+        "spine_28",
+        "spine_29",
+        "spine_3",
+        "spine_4",
+        "spine_5",
+        "spine_6",
+        "spine_7",
+        "spine_8",
+        "spine_9",
+        "whisker_L0",
+        "whisker_L1",
+        "whisker_L2",
+        "whisker_L3",
+        "whisker_R0",
+        "whisker_R1",
+        "whisker_R2",
+        "whisker_R3"
+      ],
+      "clips": {}
+    },
     "husk": {
       "file": "husk.glb",
       "bytes": 499736,

@@ -174,7 +174,7 @@ export function createImpacts(kit: Kit): SceneSystem {
   /** The ground gives way: stone cracks and throws dust and chips, the open pond leaps up in a crown. */
   const quake = (x: number, z: number, radius: number, color: Color, glow: number, amount: number) => {
     const { now } = clock;
-    const ground = groundAt(x, z, env.biome);
+    const ground = groundAt(x, z, env.biome, ctx.dragon.present);
     const wave = marks.add('ring', now, 0.4, x, z, radius * 1.12);
     wave.from = 0.3;
     wave.line = 0.26;

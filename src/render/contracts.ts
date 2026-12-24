@@ -53,6 +53,7 @@ export type AssetName =
   | 'toad'
   | 'brute'
   | 'warden'
+  | 'dragon'
   | 'diorama'
   | 'props'
   | 'trees';
@@ -95,6 +96,16 @@ export interface PlayerAnchors {
   bladeTip: Vector3;
 }
 
+/** World-space points on the dragon, refreshed by its view every frame before the VFX code runs. */
+export interface DragonAnchors {
+  /** It is about, and all there. The rest means nothing when it is not. */
+  present: boolean;
+  /** Between its jaws. */
+  mouth: Vector3;
+  /** The middle of its body, from the nape to the tail. */
+  spine: Vector3[];
+}
+
 export interface RenderContext {
   readonly renderer: WebGLRenderer;
   readonly scene: Scene;
@@ -102,6 +113,7 @@ export interface RenderContext {
   readonly assets: AssetLibrary;
   readonly env: Environment;
   readonly anchors: PlayerAnchors;
+  readonly dragon: DragonAnchors;
   /** Replaced, never mutated, when the quality level changes. */
   quality: QualitySettings;
 }

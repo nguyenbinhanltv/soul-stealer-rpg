@@ -106,7 +106,7 @@ A patient forger still gets through. The real answer is stage 4 below.
 | 2 | Board server, client, screens, tests | built |
 | 3 | Two containers, volume, CI, checks. Goes live with a push to `main` | live since 23 December 2026 |
 | 4 | Replay check: the browser records its input, the server plays the run again with the same seed and compares. The simulation is deterministic and a run takes a second or two to replay. It needs `sin`, `cos`, `atan2`, `exp` and `**` of its own first, because browsers disagree in the last digit | later |
-| 5 | Variety for long runs: Tâm Ma, a second boss, and omens, one changed rule per season from wave 11 on | built |
+| 5 | Variety for long runs: Tâm Ma, a second boss, Giao Long, a third, and omens, one changed rule per season from wave 11 on | built |
 
 ## Risks
 

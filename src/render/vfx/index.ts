@@ -7,6 +7,7 @@ import { createBell } from './bell';
 import { createBolts } from './bolts';
 import { createCounters } from './counters';
 import { createCrescents } from './crescents';
+import { createDragonWaters } from './dragon';
 import { createFlourishes } from './flourishes';
 import { createFormation } from './formation';
 import { createImpacts } from './impacts';
@@ -55,6 +56,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createRushes(kit),
     createToads(kit),
     createRivalry(kit),
+    createDragonWaters(kit),
     createLotuses(kit),
     createLightning(kit),
     createPassage(kit),

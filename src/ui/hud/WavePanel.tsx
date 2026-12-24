@@ -1,7 +1,9 @@
 /** The number of the wave, the way to the next boss, what is left to do, and the omen over it all. */
-import { BIOME_NAMES, OMENS, rivalHolds, stepOf, WAVES_PER_ZONE } from '../../game/config';
+import { BIOME_NAMES, lordOf, OMENS, stepOf, WAVES_PER_ZONE } from '../../game/config';
 import type { WavePhase } from '../../game/types';
 import { useHud } from '../store';
+
+const LORDS = { warden: 'Defeat the warden', rival: 'Defeat your reflection', dragon: 'Defeat the dragon' };
 
 function goal(wave: number, phase: WavePhase, remaining: number, offered: boolean): string {
   if (offered) return 'Choose a blessing';
@@ -9,7 +11,7 @@ function goal(wave: number, phase: WavePhase, remaining: number, offered: boolea
     case 'intermission':
       return 'Next wave is near';
     case 'boss':
-      return rivalHolds(wave) ? 'Defeat your reflection' : 'Defeat the warden';
+      return LORDS[lordOf(wave)];
     case 'cleared':
       return 'Conquered';
     case 'fighting':

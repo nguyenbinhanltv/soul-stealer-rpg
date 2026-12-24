@@ -42,9 +42,13 @@ Views interpolate positions between `px/py/pz` and `x/y/z` by `frame.alpha`, so 
 
 ## Waves
 
-One number, `wave.number`, counts without end. `zoneOf`, `stepOf`, `isBossWave`, `rivalHolds`, `foeHealth` and `foeDamage` in `src/game/config.ts` derive everything else from it.
+One number, `wave.number`, counts without end. `zoneOf`, `stepOf`, `isBossWave`, `lordOf`, `foeHealth` and `foeDamage` in `src/game/config.ts` derive everything else from it.
 
-Two bosses take turns: `enemies/warden.ts` and `enemies/rival.ts`. `enemies/boss.ts` holds what they share: the name over the pond, attacks that do not repeat, a balance that breaks, the second phase. The rival wears the ronin's body (`actors/roninMotion.ts` and `outfit.ts` move and dress them both), tinted like ink, with a fan of its own from `enemies/fangs.ts`.
+Three bosses take turns: `enemies/warden.ts`, `enemies/rival.ts` and `enemies/dragon.ts`. `lordOf` moves them on by one season every time round, so that everyone is met in every season. `enemies/boss.ts` holds what they share: the name over the pond, attacks that do not repeat, a balance that breaks, the second phase. The rival wears the ronin's body (`actors/roninMotion.ts` and `outfit.ts` move and dress them both), tinted like ink, with a fan of its own from `enemies/fangs.ts`.
+
+The dragon is 18 metres long, but to the rules it is only its head, which can be struck wherever it is above water. `SimState.dragon` holds what the picture needs beyond that: where the ring it lies in has its middle, and how tight it is drawn. It has no clips. `actors/wake.ts` remembers the way the head has come, and `actors/dragon.ts` lays thirty bones along it, in arches that stand still while the body swims through them; near the ronin they go under his feet. `SimState.billows` are its walls of water, straight lines with a gap that cross the pond. `vfx/billows.ts` draws them exactly there.
+
+While it is about, `world/water.ts` lifts the pond by eight centimetres, just over the top of the stones. A sheet covers the hole the platform leaves in the water, ice breaks up, and whoever reads `uWaterLevel` follows: wet edges, lily pads, the mirror.
 
 From wave 11 on each zone has an omen (`omens.ts`). It belongs to the clock of the enemies, so still water slows it as well. What it changes for others is asked for in `signs.ts`: `haste`, `mercy` and `guidance` are 1 without one. The picture follows through `paletteOf(biome, omen)`, which lays a veil over the season; leaves and flowers stay as they are.
 

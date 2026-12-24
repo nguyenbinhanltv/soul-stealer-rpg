@@ -3,11 +3,12 @@
  * threats late, misses some of them, keeps moving, and uses its blades. The
  * tests use it to check the rules on thousands of ticks and to judge balance.
  */
-import { ARENA, BELL, CRESCENT, ELITE, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, OFFER, PLAYER, RIVAL, SLASH, STILL, TICK, TOAD } from '../src/game/config';
+import { ARENA, BELL, CRESCENT, DRAGON, ELITE, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, OFFER, PLAYER, RIVAL, SLASH, STILL, TICK, TOAD } from '../src/game/config';
+import { beforeBillow, besideGap } from '../src/game/hazards';
 import { isBare, isWithinFlash } from '../src/game/issen';
 import { Rng } from '../src/game/rng';
 import { createSim } from '../src/game/sim';
-import type { BiomeId, EnemyState, FormationId, GameEvent, PlayerInput, Sim, SimState, TelegraphState } from '../src/game/types';
+import type { BillowState, BiomeId, EnemyState, FormationId, GameEvent, PlayerInput, Sim, SimState, TelegraphState } from '../src/game/types';
 
 export const IDLE: PlayerInput = {
   moveX: 0,
@@ -180,6 +181,29 @@ export class Bot {
       this.steer(dx, dz);
       this.input.dash = true;
     }
+    let first: BillowState | null = null;
+    for (const wall of state.billows) {
+      const ahead = beforeBillow(wall, state.player.x, state.player.z);
+      if (wall.spent || ahead < 0 || !this.heeds(wall.id, state)) continue;
+      if (!first || ahead < beforeBillow(first, state.player.x, state.player.z)) first = wall;
+    }
+    if (first) this.slipThrough(state, first);
+  }
+
+  /** Runs for the gap in a wall of water, and dashes through the wall itself if it does not get there. */
+  private slipThrough({ player }: SimState, wall: BillowState): void {
+    const aside = besideGap(wall, player.x, player.z);
+    if (Math.abs(aside) < wall.opening - 0.6) {
+      // Right where it should be: stay, whatever else there is to do.
+      if (beforeBillow(wall, player.x, player.z) < 5) this.steer(0, 0);
+      return;
+    }
+    const way = aside > 0 ? -1 : 1;
+    this.steer(wall.dirZ * way, -wall.dirX * way);
+    if (Math.abs(aside) > wall.opening && beforeBillow(wall, player.x, player.z) < 1.9) {
+      this.steer(-wall.dirX, -wall.dirZ);
+      this.input.dash = true;
+    }
   }
 
   /** Steps off the line of a bolt, or dashes if it is too close for that. */
@@ -285,8 +309,8 @@ export class Bot {
 
 // --- Rules that hold on every tick ------------------------------------------------
 
-const LIMITS = { enemies: 30, orbs: 140, projectiles: 140, telegraphs: 24, shockwaves: 24, crescents: 9, cores: 8, moons: 3, ridges: 2 };
-const MELEE = new Set(['claw', 'slam', 'cleave', 'leap', 'cut', 'iai', 'pounce']);
+const LIMITS = { enemies: 30, orbs: 140, projectiles: 140, telegraphs: 24, shockwaves: 24, billows: 5, crescents: 9, cores: 8, moons: 3, ridges: 2 };
+const MELEE = new Set(['claw', 'slam', 'cleave', 'leap', 'cut', 'iai', 'pounce', 'bite', 'breach', 'coil']);
 
 /** Adds up every number in a list of objects: the sum is finite only if all of them are. */
 function total(items: readonly object[]): number {
@@ -298,9 +322,9 @@ function total(items: readonly object[]): number {
 }
 
 function totalOf(state: SimState): number {
-  const { player, soul, volley, wheel, formation, wave, stats, rank, blades, enemies, orbs, projectiles, telegraphs, shockwaves, crescents, cores, moons, ridges } = state;
+  const { player, soul, volley, wheel, formation, wave, stats, rank, blades, enemies, orbs, projectiles, telegraphs, shockwaves, billows, crescents, cores, moons, ridges } = state;
   const single = total([player, soul, volley, wheel, formation, wave, stats, rank]);
-  return single + total(blades) + total(enemies) + total(orbs) + total(projectiles) + total(telegraphs) + total(shockwaves) + total(crescents) + total(cores) + total(moons) + total(ridges) + total(state.rival?.blades ?? []);
+  return single + total(blades) + total(enemies) + total(orbs) + total(projectiles) + total(telegraphs) + total(shockwaves) + total(billows) + total(crescents) + total(cores) + total(moons) + total(ridges) + total(state.rival?.blades ?? []);
 }
 
 /** Whether a point is within a distance of the centre. False for anything that is not a number. */
@@ -356,11 +380,17 @@ export function findViolation(state: SimState): string | null {
       if (!within(x, z, ARENA.radius + 4) || !between(y, 0.05, 6)) return `a fang in ${phase} is at ${x}, ${y}, ${z}`;
     }
   }
+  if (state.dragon) {
+    const { enemyId, grip } = state.dragon;
+    const dragon = state.enemies.find(({ id }) => id === enemyId);
+    if (dragon?.kind !== 'dragon') return 'the coils of the dragon have outlived it';
+    if (!between(dragon.y, -DRAGON.depth, 2.5) || !between(grip, 0, 1)) return `the dragon is at a height of ${dragon.y} with a grip of ${grip}`;
+  }
   return findCrowdViolation(state);
 }
 
 function findCrowdViolation(state: SimState): string | null {
-  const { enemies, orbs, projectiles, telegraphs, shockwaves, crescents, cores, moons, ridges } = state;
+  const { enemies, orbs, projectiles, telegraphs, shockwaves, billows, crescents, cores, moons, ridges } = state;
   let windups = 0;
   for (const enemy of enemies) {
     const { kind, hp, maxHp, anim, attack, flash } = enemy;
@@ -401,6 +431,7 @@ function findCrowdViolation(state: SimState): string | null {
   if (projectiles.length > LIMITS.projectiles) return `${projectiles.length} bolts`;
   if (telegraphs.length > LIMITS.telegraphs) return `${telegraphs.length} warnings`;
   if (shockwaves.length > LIMITS.shockwaves) return `${shockwaves.length} shockwaves`;
+  if (billows.length > LIMITS.billows) return `${billows.length} walls of water`;
   if (crescents.length > LIMITS.crescents) return `${crescents.length} crescents`;
   if (cores.length > LIMITS.cores) return `${cores.length} cores`;
   if (moons.length > LIMITS.moons) return `${moons.length} moons`;

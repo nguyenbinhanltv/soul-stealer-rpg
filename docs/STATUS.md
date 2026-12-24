@@ -6,10 +6,10 @@ As of 24 December 2026. The vertical slice is complete and live at https://soul-
 
 | Part | State |
 | --- | --- |
-| Models | Eleven GLB files, 15.9 MB in total, checked against `scripts/assets/contract.json`. Ten are built by Blender scripts, among them nine flying weapons in three families; the ronin comes from the workshop of AAA Studio |
+| Models | Twelve GLB files, 16.6 MB in total, checked against `scripts/assets/contract.json`. Eleven are built by Blender scripts, among them nine flying weapons in three families; the ronin comes from the workshop of AAA Studio |
 | Combat | Move, dash, auto-slash or manual burst, blades that lock on, fly and return in three formations, or form a wheel fed by fervor, and each family of them undoes one sort of enemy and awakens to a power of its own at the last tier; a dodge at the last moment slows every enemy, and a dash through one that reels cuts it down; souls fill the katana until its third cut lets them fly; elites shield others, explode or slip behind the ronin; toads steal souls until someone fells them |
 | Souls | Orbs, fervor, blade tiers I to V, merging |
-| Progression | Waves without end, each harder than the last, every fifth with a boss: a warden who calls on the season in his second phase, or the ronin's own reflection, in turn; an omen over every zone from wave 11 on; lasting strength for every wave survived, endless ranks, three seasons, a blessing out of three lotuses between waves |
+| Progression | Waves without end, each harder than the last, every fifth with a boss: a warden who calls on the season in his second phase, the ronin's own reflection, and a dragon that floods the pond, in turn; an omen over every zone from wave 11 on; lasting strength for every wave survived, endless ranks, three seasons, a blessing out of three lotuses between waves |
 | Leaderboard | Best run of every player, for all time and for the week; server, screens and delivery in [endless-plan.md](endless-plan.md) |
 | Sound | 44 synthesised effects and instruments, music for each season, for fights and for the boss, three volume levels |
 | Interface | HUD, touch controls, pause, quality levels, performance panel |
@@ -21,7 +21,7 @@ An independent review before release reported 15 faults. All of them have been d
 
 - Real phones, iOS Safari and Firefox. Only Chromium on an Apple M1 was tested, with touch emulated.
 - The sound by ear. Levels, tuning and clipping were measured from a recording of the running game; nobody has judged how it feels.
-- Balance with people. Bots that play sensibly fall between waves 15 and 31, half of them by wave 21, after 13 minutes. In the bell they come two to four waves further than in the other formations; whether people do is unknown.
+- Balance with people. Bots that play sensibly fall between waves 15 and 30, half of them by wave 23, after 14 minutes. In the bell they come up to six waves further than in the other formations; whether people do is unknown.
 
 ## Known limits
 

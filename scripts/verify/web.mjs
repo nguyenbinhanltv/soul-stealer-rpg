@@ -342,14 +342,18 @@ async function playPowers(game) {
   await until((state, _, before) => state.soul.devoured > before + 2, devoured, 40_000);
   check('defeated enemies are devoured as souls', true);
   // One soul short of a full katana: the next one fills it, and the third cut lets them all go.
+  // A crescent that is already on its way must not be taken for that one.
+  await until((state) => state.crescents.length === 0);
   await page.evaluate(() => {
     const { soul } = window.__HON_KIEM__.sim.state;
     soul.edge = Math.max(soul.edge, 11);
   });
   await page.locator('.edge[data-full="true"]').waitFor({ timeout: 40_000 });
+  // Whatever it cuts on its way gives new souls, so the edge is read as soon as it has flown.
+  await until((state) => state.crescents.length > 0 && (window.__EDGE__ ??= state.soul.edge) >= 0, undefined, 40_000);
   await freezeWhen((state) => state.crescents.some((crescent) => crescent.flown > 3.5), undefined, 40_000);
   await shoot('crescent');
-  const left = await page.evaluate(() => window.__HON_KIEM__.sim.state.soul.edge);
+  const left = await page.evaluate(() => window.__EDGE__);
   await thaw();
   await until((state) => state.crescents.length === 0);
   check('a katana full of souls lets them fly as a crescent', left < 12, `${left} souls left in its edge`);
@@ -892,7 +896,7 @@ async function playBoss(game) {
   await dispose(game, 'the boss');
 }
 
-/** The ronin's reflection, which holds every second zone: its strip, its blades, its shadows and its fall. */
+/** The ronin's reflection, which holds one zone in three: its strip, its blades, its shadows and its fall. */
 async function playRival(game) {
   const { page, begin, until, freezeWhen, thaw, shoot, framing } = game;
   await begin();
@@ -936,6 +940,58 @@ async function playRival(game) {
   await thaw();
   await until((state) => state.wave.phase === 'cleared' && state.rival === null);
   await dispose(game, 'the rival');
+}
+
+/** Giao Long: it comes with a flood that breaks the ice, and calls up walls of water with one gap in each. */
+async function playDragon(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot, framing } = game;
+  await begin();
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    sim.setBiome('winter');
+    sim.debug.gotoWave(15);
+    sim.debug.omen(null);
+  });
+  await until((state) => state.dragon !== null);
+  const level = () => page.evaluate(() => window.__HON_KIEM__.app.env.uniforms.uWaterLevel.value);
+  const dry = await level();
+  const is = (state, _, [anim, attack, after]) => state.enemies.some((e) => e.kind === 'dragon' && e.anim === anim && (!attack || e.attack === attack) && e.animTime > after);
+  const picture = async (name, ...moment) => {
+    await freezeWhen(is, moment, 60_000);
+    await shoot(name);
+    await thaw();
+  };
+  await picture('dragon-rises', 'spawn', null, 1.5);
+  await picture('dragon-swims', 'move', null, 0.4);
+  const flooded = await level();
+  // It is asked for its attacks one by one, by letting it long for just that one.
+  const ask = (choice) =>
+    page.evaluate((choice) => {
+      const { state } = window.__HON_KIEM__.sim;
+      const { mind } = state.enemies.find((e) => e.kind === 'dragon');
+      mind.waited = ['bite', 'breach', 'coil', 'jets'].map((name) => (name === choice ? 1e6 : 1e-6));
+    }, choice);
+  await ask('bite');
+  await picture('dragon-bites', 'windup', 'bite', 0.6);
+  await ask('breach');
+  await picture('dragon-breaches', 'attack', 'breach', 0.34);
+  await ask('coil');
+  await picture('dragon-coils', 'windup', 'coil', 1.2);
+  await picture('dragon-winded', 'recover', 'coil', 0.5);
+  await ask('jets');
+  await picture('dragon-jets', 'attack', 'jets', 0.3);
+  const framed = await framing(4);
+  check('camera keeps ronin and dragon in view', framed > 0.95, `${Math.round(framed * 100)}% of frames`);
+  await page.evaluate(() => window.__HON_KIEM__.sim.debug.hurtBoss(0.55));
+  await picture('dragon-awakens', 'attack', 'roar', 0.7);
+  await picture('dragon-floods', 'attack', 'art', 1.1);
+  await picture('dragon-billows', 'attack', 'art', 2.3);
+  await page.evaluate(() => window.__HON_KIEM__.sim.debug.hurtBoss(1));
+  await picture('dragon-falls', 'death', null, 1.2);
+  await until((state) => state.wave.phase === 'cleared' && state.dragon === null && state.billows.length === 0);
+  await until((_, api, dry) => Math.abs(api.app.env.uniforms.uWaterLevel.value - dry) < 1e-3, dry);
+  check('the flood comes and goes with the dragon', flooded > 0 && dry < 0, `${dry.toFixed(3)} m before, ${flooded.toFixed(3)} m with it`);
+  await dispose(game, 'the dragon');
 }
 
 /** The three omens: lightning that is led onto enemies, a red moon, and a lantern that burns for the ronin alone. */
@@ -1233,6 +1289,15 @@ async function judgeSpeed(game) {
   await until((state) => state.enemies.some((e) => e.anim === 'attack' && e.attack === 'art'));
   report.perf.rival = await measure(3);
 
+  // The dragon with its flood, three walls of water and the splashes they throw up.
+  await page.evaluate(() => {
+    const { debug } = window.__HON_KIEM__.sim;
+    debug.gotoWave(15);
+    debug.hurtBoss(0.55);
+  });
+  await until((state) => state.billows.length > 0);
+  report.perf.dragon = await measure(3);
+
   // Rain over a crowd, with lightning among it.
   await page.evaluate(() => {
     const { sim } = window.__HON_KIEM__;
@@ -1243,12 +1308,12 @@ async function judgeSpeed(game) {
   await until((_, api) => api.app.env.blend === 1);
   report.perf.storm = await measure(3);
 
-  const { fight, season, boss, rival, storm } = report.perf;
-  const calls = Math.max(fight.calls, season.calls, boss.calls, rival.calls, storm.calls);
+  const { fight, season, boss, rival, dragon, storm } = report.perf;
+  const calls = Math.max(fight.calls, season.calls, boss.calls, rival.calls, dragon.calls, storm.calls);
   check('draw calls stay in budget', calls <= MAX_DRAW_CALLS, `${calls} of ${MAX_DRAW_CALLS}, including shadow, reflection and post passes`);
   const software = /swiftshader|llvmpipe|software/i.test(report.gpu);
-  const slowest = Math.min(fight.fps, season.fps, boss.fps, rival.fps, storm.fps);
-  check('frame rate', software || slowest >= 45, `${fight.fps} fps in a fight, ${season.fps} while the season passes, ${boss.fps} with the warden, ${rival.fps} with the rival, ${storm.fps} in a storm${software ? ' (software rendering, not judged)' : ''}`);
+  const slowest = Math.min(fight.fps, season.fps, boss.fps, rival.fps, dragon.fps, storm.fps);
+  check('frame rate', software || slowest >= 45, `${fight.fps} fps in a fight, ${season.fps} while the season passes, ${boss.fps} with the warden, ${rival.fps} with the rival, ${dragon.fps} with the dragon, ${storm.fps} in a storm${software ? ' (software rendering, not judged)' : ''}`);
 }
 
 /** Plays one part from a fresh page to its end. */
@@ -1268,7 +1333,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['issen', playIssen], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['issen', playIssen], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);

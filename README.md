@@ -19,7 +19,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **Thieves.** Moon toads snatch loose souls out of the air and hop away with them. Fell one before it has digested them, and they come back with interest.
 - **Counters.** Moon sabres cut a second soul out of a drowned husk and open a toad's belly, thunder swords tear lanterns and umbrellas out of whatever they are about to do, and mountain breakers crack stone until it gives way.
 - **Divine weapons.** At the fifth tier a blade awakens. Where it strikes, a sabre leaves a moon in the pond that draws enemies in, a thunder sword calls lightning, and a breaker raises mountains.
-- **Waves without end**, each harder than the last, through spring, autumn and winter. Every fifth brings a boss: a stone warden with an art for each season, or the ronin's own reflection.
+- **Waves without end**, each harder than the last, through spring, autumn and winter. Every fifth brings a boss: a stone warden with an art for each season, the ronin's own reflection, or a dragon that puts the whole pond under water.
 - **Omens from wave 11 on.** Thunder rain, a blood moon and an eclipse each change one rule.
 - **Blessings.** Three lotuses open between waves, and he may take the gift of one. There are eight, with three levels each.
 - **Moments of skill.** A dash at an enemy that reels becomes *Nhất Thiểm*, one cut from the sheath that tells when the sword is home again. A dodge at the last instant slows every enemy, a katana full of souls lets its third cut fly, and high fervor turns the blades into a wheel.
@@ -39,6 +39,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | A moon toad on the run with stolen souls | It leaps, and the ground shows where |
 | ![A stone brute that reels, with a slit of cyan light over it and a dashed line leading there from the ronin](docs/images/issen-open.jpg) | ![The ronin on one knee behind the brute, a long cut of light through both](docs/images/issen.jpg) |
 | It reels and stands open | One flash |
+| ![A blue dragon rearing up over the ronin, its body rising out of dark water in arches](docs/images/dragon.jpg) | ![Walls of water crossing the pond, each with a gap in it](docs/images/billows.jpg) |
+| Giao Long, the flood dragon | It calls the flood: look for the gaps |
 
 ## Controls
 
@@ -123,7 +125,7 @@ Commit the GLB files together with the manifest. The game requests each model wi
 
 - **The game says it could not start WebGL 2.** Turn on hardware acceleration in the browser, or try another one.
 - **The leaderboard is closed on your computer.** Node.js is older than 22.13.
-- **`manifest: 9 models, expected 10`.** A model has not been built. Run `pnpm assets:build`.
+- **`manifest: 11 models, expected 12`.** A model has not been built. Run `pnpm assets:build`.
 - **`Blender not found`.** Set `BLENDER_BIN` to the Blender executable.
 
 For releases and the cluster, see [Deployment](docs/DEPLOYMENT.md#troubleshooting). Anything else is welcome as an [issue](https://github.com/nguyenbinhanltv/soul-stealer-rpg/issues).

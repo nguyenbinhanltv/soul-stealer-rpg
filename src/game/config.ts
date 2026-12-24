@@ -167,6 +167,7 @@ export const UNDOING: Record<EnemyKind, { by: BladeArchetype | null; most: numbe
   toad: { by: 'slash', most: 2 },
   brute: { by: 'crush', most: 3 },
   warden: { by: 'crush', most: 10 },
+  dragon: { by: 'pierce', most: 8 },
   rival: { by: null, most: 0 },
 };
 
@@ -363,6 +364,7 @@ export const ENEMIES: Record<EnemyKind, EnemySpec> = {
   toad: { name: 'Moon Toad', hp: 190, speed: 5.4, radius: 0.68, height: 1.1, damage: 18, souls: 3, points: 30 },
   brute: { name: 'Stone Brute', hp: 330, speed: 2.1, radius: 0.85, height: 2.5, damage: 22, souls: 5, points: 45 },
   warden: { name: 'Lantern Warden', hp: 4600, speed: 2.6, radius: 1.35, height: 4.2, damage: 9, souls: 24, points: 500 },
+  dragon: { name: 'Flood Dragon', hp: 5200, speed: 5.2, radius: 1.05, height: 1.7, damage: 11, souls: 24, points: 500 },
   rival: { name: 'Inner Demon', hp: 5000, speed: 4.6, radius: 0.5, height: 1.9, damage: 12, souls: 24, points: 500 },
 };
 
@@ -397,7 +399,7 @@ export const TOAD = {
 } as const;
 
 /**
- * Tâm Ma, the ronin's own reflection, waits at the end of every second zone. The three figures of its art are spread over
+ * Tâm Ma, the ronin's own reflection, holds one zone in three. The three figures of its art are spread over
  * `shadows` strips: the first after `first` seconds, then one `every` so often, each to be seen for `notice` seconds.
  * The last of them is no shadow.
  */
@@ -410,6 +412,26 @@ export const RIVAL = {
   /** Seconds it takes to go through a strip, and to dash aside. */
   iai: 0.16,
   evade: 0.24,
+} as const;
+
+/**
+ * Giao Long, the dragon that rises with the flood. Its body follows wherever its head has been, laid over this many `points` of a
+ * spine with `step` metres between them (scripts/blender/models/dragon.py has the same numbers). `depth` is how deep it dives.
+ */
+export const DRAGON = {
+  name: 'Giao Long',
+  epithet: 'Dragon of the Rising Flood',
+  art: { name: 'Nộ Đào', meaning: 'Raging Billows' },
+  spine: { points: 30, step: 0.6 },
+  depth: 3,
+  /** Its body lies in a `ring` round whoever stands in the painted circle, and draws together by the share `squeeze`. */
+  coil: { radius: 3.4, ring: 3.9, squeeze: 0.42 },
+  /**
+   * Walls of water that cross the whole pond, one `every` so many seconds. `opening` is half the width of the gap, which lies
+   * between `strays` metres to one side of him and never more than `widest` from the middle. When the dragon dies they are
+   * harmless at once, and gone after `falls` seconds.
+   */
+  billow: { count: 3, every: 1.3, speed: 9.5, starts: 17, opening: 1.75, strays: [2.6, 5], widest: 8.5, thick: 0.9, damage: 1.1, falls: 0.7 },
 } as const;
 
 /** Elites are sturdier copies of the smaller enemies. `size` scales their radius and height. */
@@ -430,12 +452,19 @@ export const WAVES_PER_ZONE = 5;
 export const zoneOf = (wave: number) => Math.ceil(wave / WAVES_PER_ZONE);
 /** 1 to 5: the place of a wave in its zone. */
 export const stepOf = (wave: number) => ((wave - 1) % WAVES_PER_ZONE) + 1;
-/** The two that hold the last wave of a zone. */
-export const isBoss = ({ kind }: { kind: EnemyKind }) => kind === 'warden' || kind === 'rival';
+/** Those who hold the last wave of a zone. */
+export const isBoss = ({ kind }: { kind: EnemyKind }) => kind === 'warden' || kind === 'rival' || kind === 'dragon';
 
 export const isBossWave = (wave: number) => stepOf(wave) === WAVES_PER_ZONE;
-/** The warden and the ronin's own reflection take turns. */
-export const rivalHolds = (wave: number) => zoneOf(wave) % 2 === 0;
+/**
+ * Three zones, three seasons, three lords: each holds one of the three, and they move on by one season every time round,
+ * so that in the long run everyone is met in every season, and nobody twice in a row.
+ */
+const LORDS = ['warden', 'rival', 'dragon'] as const;
+export function lordOf(wave: number): (typeof LORDS)[number] {
+  const zone = zoneOf(wave) - 1;
+  return LORDS[(zone + Math.floor(zone / LORDS.length)) % LORDS.length];
+}
 
 /**
  * Enemy health and damage are multiplied by these for every wave after the first. From `full` on every blade

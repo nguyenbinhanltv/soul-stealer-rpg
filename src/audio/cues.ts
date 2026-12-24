@@ -28,7 +28,7 @@ export function pitchOf(biome: BiomeId, step: number): number {
 }
 
 /** Heavy attacks are heard coming. The light ones are frequent and quick, and only seen. */
-const WARNINGS: Partial<Record<AttackId, SoundName>> = { rush: 'warn', pounce: 'warn', croak: 'warn', slam: 'warn', cleave: 'warn', leap: 'warn', barrage: 'warn', summon: 'chimes', art: 'warn', cut: 'warn', iai: 'warn', swarm: 'chimes', reap: 'recall' };
+const WARNINGS: Partial<Record<AttackId, SoundName>> = { rush: 'warn', pounce: 'warn', croak: 'warn', slam: 'warn', cleave: 'warn', leap: 'warn', barrage: 'warn', summon: 'chimes', art: 'warn', cut: 'warn', iai: 'warn', swarm: 'chimes', reap: 'recall', bite: 'warn', breach: 'warn', coil: 'warn', jets: 'warn' };
 /** Seconds the warning takes to swell. A quicker attack sounds higher and more urgent. */
 const SWELL = 0.55;
 
@@ -42,6 +42,9 @@ const STRIKES: Partial<Record<AttackId, Omit<Cue, 'x'>>> = {
   roar: { sound: 'roar' },
   cut: { sound: 'heavySlash', rate: 1.15, gain: 1.2 },
   evade: { sound: 'dash', rate: 0.8 },
+  bite: { sound: 'heavySlash', rate: 0.7, gain: 1.4 },
+  breach: { sound: 'roar', rate: 1.35, gain: 0.8 },
+  coil: { sound: 'whirl', rate: 0.55, gain: 1.5 },
 };
 
 /** They come from all over the pond at once. */
@@ -165,6 +168,12 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'catch', rate: 0.6, x: event.x };
     case 'fangRecall':
       return { sound: 'cleave', rate: 1.15, x: event.x };
+    case 'splash':
+      return { sound: 'dash', rate: event.up ? 0.5 : 0.62, gain: 0.9 * event.size, x: event.x };
+    case 'jet':
+      return { sound: 'crescent', rate: 0.72, gain: 0.8, x: event.x };
+    case 'billow':
+      return { sound: 'wave', rate: 0.62, gain: 1.2, x: event.x };
     case 'crash':
       return { sound: 'boom', rate: 1.45, gain: 0.8, x: event.x };
     case 'shoot':

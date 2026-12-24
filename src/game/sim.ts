@@ -95,6 +95,10 @@ function beginStep(w: World): void {
     bolt.pz = bolt.z;
   }
   for (const ring of state.shockwaves) ring.pradius = ring.radius;
+  for (const wall of state.billows) {
+    wall.px = wall.x;
+    wall.pz = wall.z;
+  }
   advanceWarnings(w);
 }
 
@@ -156,12 +160,14 @@ function clearField(w: World): void {
   state.projectiles.length = 0;
   state.telegraphs.length = 0;
   state.shockwaves.length = 0;
+  state.billows.length = 0;
   state.crescents.length = 0;
   state.moons.length = 0;
   state.ridges.length = 0;
   state.cores.length = 0;
   state.boss = null;
   state.rival = null;
+  state.dragon = null;
   state.offer = null;
   state.lockId = 0;
   state.volley.phase = 'ready';

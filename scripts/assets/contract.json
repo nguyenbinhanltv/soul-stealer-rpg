@@ -93,6 +93,16 @@
       "roar": 1.6, "stagger": 1.2, "death": 2.4
     }
   },
+  "dragon": {
+    "maxTriangles": 16000,
+    "maxDrawCalls": 3,
+    "height": [1.0, 1.7],
+    "nodes": ["dragon_body"],
+    "bones": [
+      "root", "spine_0", "spine_29", "head", "jaw", "pearl", "leg_FL", "leg_FR", "leg_BL", "leg_BR",
+      "whisker_L0", "whisker_L3", "whisker_R0", "whisker_R3", "socket_core", "socket_mouth"
+    ]
+  },
   "diorama": {
     "maxTriangles": 90000,
     "maxDrawCalls": 14,

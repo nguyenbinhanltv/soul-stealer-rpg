@@ -189,7 +189,7 @@ export class GameApp implements GameCommands {
       }
       this.assets = assets;
       const { renderer, scene, camera, env, anchors } = this;
-      const ctx: RenderContext = { renderer, scene, camera, env, anchors, assets, quality: QUALITY[this.quality] };
+      const ctx: RenderContext = { renderer, scene, camera, env, anchors, dragon: { present: false, mouth: new Vector3(), spine: [] }, assets, quality: QUALITY[this.quality] };
       this.ctx = ctx;
       this.systems = [...createWorldSystems(ctx), ...createActorSystems(ctx), ...createVfxSystems(ctx)];
       this.applySize();
@@ -520,6 +520,15 @@ export class GameApp implements GameCommands {
       case 'fangRecall':
         rig.shake(0.24);
         break;
+      case 'splash':
+        rig.shake(0.16 * event.size);
+        break;
+      case 'jet':
+        rig.shake(0.22);
+        break;
+      case 'billow':
+        rig.shake(0.34);
+        break;
       case 'playerHit':
         rig.shake(0.5);
         rig.kick(event.dirX, event.dirZ, 0.3);
@@ -547,6 +556,7 @@ export class GameApp implements GameCommands {
       case 'bossPhase':
         rig.shake(0.7);
         if (this.sim.state.rival) this.announce('phase', 'It remembers everything', 'Its shadows strike with it');
+        else if (this.sim.state.dragon) this.announce('phase', 'The flood obeys it', 'Look for the gap in every wall of water');
         else this.announce('phase', 'The lantern burns red', 'Its strikes come faster');
         break;
       case 'bossDefeated':
