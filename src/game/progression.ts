@@ -1,6 +1,6 @@
 /** Soul fervor and Conquest Rank: what makes the ronin stronger as a run goes on. */
 import { isBonded } from './bonds';
-import { GIFTS, RANK_BONUS, rankFrom, RESONANCE, SLASH, SOUL, TEMPER, TICK } from './config';
+import { GIFTS, PLAYER, RANK_BONUS, rankFrom, RESONANCE, SLASH, SOUL, SWORN, TEMPER, TICK, VOLLEY } from './config';
 import { Math } from './exact';
 import { clamp, lerp } from './math';
 import { guidance } from './signs';
@@ -30,7 +30,7 @@ export const lastingPower = ({ index, tempered }: Pick<RankState, 'index' | 'tem
   (1 + index * RANK_BONUS.damage) * (1 + tempered * TEMPER.damage);
 
 /** Damage bonus shared by the katana and the flying blades. */
-export const powerOf = (w: World) => (1 + w.state.soul.fervor * SOUL.damage) * lastingPower(w.state.rank) * guidance(w);
+export const powerOf = (w: World) => (1 + w.state.soul.fervor * SOUL.damage) * lastingPower(w.state.rank) * guidance(w) * (w.state.oath === 'soulless' ? SWORN.soulless.damage : 1);
 
 /** How much stronger the katana is for the blades in the fan. The two a run starts with count for nothing. */
 function resonanceOf(w: World): number {
@@ -41,10 +41,18 @@ function resonanceOf(w: World): number {
 
 /** Brings the katana's multipliers up to date. */
 export function refreshMultipliers(w: World): void {
-  const { player, soul } = w.state;
+  const { player, soul, oath } = w.state;
   const burst = !player.autoSlash;
-  player.attackSpeed = (1 + soul.fervor * SOUL.attackSpeed) * (burst ? SLASH.burstSpeed : 1);
+  player.attackSpeed = (1 + soul.fervor * SOUL.attackSpeed) * (burst ? SLASH.burstSpeed : 1) * (oath === 'frail' ? SWORN.frail.attackSpeed : 1);
   player.damageMul = powerOf(w) * resonanceOf(w) * (burst ? SLASH.burstDamage : 1);
+}
+
+/** How long he waits for the next dash and the next volley, after a gift or an oath. */
+export function refreshCooldowns(w: World): void {
+  const { player, volley, blessings, oath } = w.state;
+  const swift = oath === 'frail' ? SWORN.frail.cooldown : 1;
+  player.dashCooldown = PLAYER.dashCooldown * (1 - GIFTS.gale.haste * blessings.gale) * swift;
+  volley.cooldown = VOLLEY.cooldown * (1 - GIFTS.swords.haste * blessings.swords) * swift;
 }
 
 /** A duel earns him nothing but its time. */

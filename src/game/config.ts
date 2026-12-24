@@ -1,6 +1,6 @@
 /** Tuning values shared by the simulation, the views and the HUD. */
 import { Math } from './exact';
-import type { BiomeId, BladeArchetype, BladeTier, BlessingId, BondId, CutForm, EnemyKind, FormationId, OmenId } from './types';
+import type { BiomeId, BladeArchetype, BladeTier, BlessingId, BondId, CutForm, EnemyKind, FormationId, OathId, OmenId } from './types';
 
 export const TICK = 1 / 60;
 
@@ -552,6 +552,44 @@ export const BLESSINGS: Record<BlessingId, BlessingSpec> = {
   swords: { name: 'Ngự Kiếm', meaning: 'Sword command', first: 'Flying blades cut deeper and are ready sooner', again: 'Flying blades cut deeper and are ready sooner' },
   bones: { name: 'Thiết Cốt', meaning: 'Iron bones', first: 'More health, and every blow hurts less', again: 'More health, and every blow hurts less' },
 };
+
+/** Huyết Thệ: from some wave on a black lotus may open at his back. What it holds makes him stronger and costs him something, for the rest of the run. */
+export const OATH = {
+  name: 'Huyết Thệ',
+  meaning: 'Blood oath',
+  /** The first wave before which it can open, and how likely it is each time until he has sworn. */
+  from: 9,
+  chance: 0.5,
+  /** How far it stands from the middle of the offer, on the side without lotuses, and at which angles from the middle one: the first that is this clear of him. */
+  reach: 3.3,
+  angles: [2.1, -2.1, Math.PI],
+  clear: 2.4,
+  /** Seconds he has to stand in it: twice as long as in the others. An oath is not sworn in passing. */
+  hold: 1.1,
+  /** At least this many seconds are left afterwards to choose one of the others. */
+  leaves: 7,
+} as const;
+export const OATH_ORDER: readonly OathId[] = ['soulless', 'frail', 'hunted'];
+
+export interface OathSpec {
+  name: string;
+  meaning: string;
+  gives: string;
+  takes: string;
+}
+
+export const OATHS: Record<OathId, OathSpec> = {
+  soulless: { name: 'Tuyệt Hồn', meaning: 'Severed soul', gives: 'Every blow cuts far deeper', takes: 'Souls hardly heal you' },
+  frail: { name: 'Khinh Sinh', meaning: 'Life held lightly', gives: 'Cuts, dash and blades come sooner', takes: 'A third of your health is gone' },
+  hunted: { name: 'Chiêu Ma', meaning: 'Call of demons', gives: 'Souls count twice for your blades', takes: 'Foes are quicker and hit harder' },
+};
+
+/** What the oaths do, in numbers. */
+export const SWORN = {
+  soulless: { damage: 1.45, heal: 0.35 },
+  frail: { health: 0.67, attackSpeed: 1.2, cooldown: 0.72 },
+  hunted: { haste: 1.2, wounds: 1.2, souls: 2 },
+} as const;
 
 /** Song Liên: every gift has a twin. Once both have reached this level they wake a bond. */
 export const BOND = { name: 'Song Liên', meaning: 'Twin lotuses', level: 2 } as const;

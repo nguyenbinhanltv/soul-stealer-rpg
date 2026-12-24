@@ -1,6 +1,6 @@
 /** The ronin's health: being struck, dodging, healing and falling. */
 import { isBonded } from './bonds';
-import { BOUND, GIFTS, PLAYER, TICK } from './config';
+import { BOUND, GIFTS, PLAYER, SWORN, TICK } from './config';
 import { Math } from './exact';
 import { takeBlow } from './formation';
 import { length } from './math';
@@ -35,8 +35,9 @@ function dodge(w: World): void {
 
 /** Takes off what gets through his armour and his mail, and returns how much that was. */
 function lose(w: World, damage: number): number {
-  const { player, stats, blessings } = w.state;
-  const blow = Math.max(1, Math.round(damage * (1 - GIFTS.bones.armour * blessings.bones)));
+  const { player, stats, blessings, oath } = w.state;
+  const force = oath === 'hunted' ? SWORN.hunted.wounds : 1;
+  const blow = Math.max(1, Math.round(damage * force * (1 - GIFTS.bones.armour * blessings.bones)));
   const kept = Math.min(player.mail, blow);
   if (kept > 0) {
     player.mail -= kept;

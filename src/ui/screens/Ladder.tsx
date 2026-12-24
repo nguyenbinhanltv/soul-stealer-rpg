@@ -46,7 +46,7 @@ function Kit({ blades, blessings }: RunDetails) {
         <ul className="gifts gifts--named" aria-label="Blessings">
           {gifts.map(([id, level]) => (
             <li key={id} className="gift">
-              <Emblem blessing={id} />
+              <Emblem sign={id} />
               <span className="gift__name display" lang="vi">
                 {BLESSINGS[id].name}
               </span>

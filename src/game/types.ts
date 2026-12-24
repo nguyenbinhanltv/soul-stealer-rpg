@@ -66,6 +66,14 @@ export type PlayerAction = 'idle' | 'run' | 'sheathe' | 'dash' | 'ride' | 'issen
 export type BlessingId = 'gale' | 'thunder' | 'moons' | 'mirror' | 'ember' | 'lotus' | 'swords' | 'bones';
 
 /**
+ * What a black lotus holds:
+ * soulless  deeper cuts, and souls hardly heal
+ * frail     everything is ready sooner, and a third of his health is gone
+ * hunted    souls count twice for the blades, and foes are quicker and hit harder
+ */
+export type OathId = 'soulless' | 'frail' | 'hunted';
+
+/**
  * What two gifts wake together:
  * storm    a dash calls lightning down on the first it cuts
  * moonlit  the flying blades set out with the crescent, at no cost
@@ -541,6 +549,16 @@ export interface OfferState {
   time: number;
   /** From left to right on the screen. */
   lotuses: LotusState[];
+  /** The black one, as long as he has not sworn. */
+  oath: PledgeState | null;
+}
+
+export interface PledgeState {
+  id: OathId;
+  x: number;
+  z: number;
+  /** 0..1: how long he has been standing in it. */
+  held: number;
 }
 
 export interface VolleyState {
@@ -739,6 +757,8 @@ export interface SimState {
   offer: OfferState | null;
   /** Level of every gift received in this run. */
   blessings: Record<BlessingId, number>;
+  /** What he has sworn in this run. */
+  oath: OathId | null;
   rank: RankState;
   boss: BossState | null;
   /** Set while the boss is the ronin's reflection. */
@@ -893,7 +913,8 @@ export type GameEvent =
   /** The boss of this wave is gone, and with it its season. */
   | { type: 'zoneClear'; number: number; nextBiome: BiomeId }
   | { type: 'rankUp'; index: number }
-  | { type: 'offer'; lotuses: readonly Omit<LotusState, 'held'>[] }
+  | { type: 'offer'; lotuses: readonly Omit<LotusState, 'held'>[]; oath: Omit<PledgeState, 'held'> | null }
+  | { type: 'sworn'; oath: OathId; x: number; z: number }
   | { type: 'blessing'; blessing: BlessingId; level: number; x: number; z: number }
   /** Two gifts wake what they hold together. */
   | { type: 'bond'; bond: BondId; x: number; z: number }
@@ -920,10 +941,11 @@ export interface SimDebug {
   spawn(kind: EnemyKind, x: number, z: number, trait?: EliteTrait): number;
   hurtBoss(fraction: number): void;
   /** Opens three lotuses at once. */
-  offer(): void;
+  offer(oath?: OathId): void;
   /** The spirit crane comes at once, without a boss having fallen. */
   callCrane(): void;
   bless(blessing: BlessingId): void;
+  swear(oath: OathId): void;
   /** Hangs an omen over the current season, or takes it away. */
   omen(id: OmenId | null): void;
 }

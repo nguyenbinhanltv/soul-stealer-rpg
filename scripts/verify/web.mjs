@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Twenty-nine parts play side by side, a few at a time, each on a page of its own; the
+// Thirty parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -994,6 +994,80 @@ async function playHurl(game) {
   check('a stone lantern stops them, and they reel', met.length === 1 && met[0].otherId === 0 && reels > 1, `reels for ${reels} s`);
   check('the wave is explained once', await told);
   await dispose(game, 'the flying foes');
+}
+
+/** The black lotus: an oath gives and takes, once in a run. */
+async function playOath(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  const told = until(() => document.querySelector('.notes')?.textContent.includes('Huyết Thệ'), undefined, 60_000).then(() => true, () => false);
+  await page.evaluate(() => {
+    const { state, debug } = window.__HON_KIEM__.sim;
+    state.wave.timer = 1e9;
+    state.player.autoSlash = false;
+    Object.assign(state.player, { x: 0, z: 0, vx: 0, vz: 0, facing: 0.5 });
+    debug.bless('gale');
+    debug.offer('frail');
+  });
+  const stand = (which) =>
+    page.evaluate((index) => {
+      const { player, offer } = window.__HON_KIEM__.sim.state;
+      const { x, z } = index < 0 ? offer.oath : offer.lotuses[index];
+      Object.assign(player, { x, z, px: x, pz: z, vx: 0, vz: 0 });
+    }, which);
+  const look = () =>
+    page.evaluate(() => {
+      const { player, volley, oath, blessings } = window.__HON_KIEM__.sim.state;
+      return { oath, maxHp: player.maxHp, dash: player.dashCooldown, volley: volley.cooldown, gifts: Object.values(blessings).reduce((a, b) => a + b) };
+    });
+
+  // --- Four lotuses ----------------------------------------------------------------------------------
+  await freezeWhen((state) => state.offer?.time > 2.6);
+  await shoot('oath-offer');
+  const labels = await page.evaluate(() => {
+    const boxes = [...document.querySelectorAll('.offer__label')].map((label) => label.getBoundingClientRect());
+    const apart = boxes.every((a, i) => boxes.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+    const inside = boxes.every(({ left, right, top, bottom }) => left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight);
+    return { count: boxes.length, fits: apart && inside, oath: document.querySelector('.offer__label--oath')?.innerText.replaceAll('\n', ' / ') };
+  });
+  check('a black lotus stands beside the three, and says what it gives and what it takes', labels.count === 4 && labels.fits && labels.oath?.includes('Khinh Sinh') && labels.oath.includes('health'), labels.oath);
+
+  // --- Sworn -----------------------------------------------------------------------------------------
+  const before = await look();
+  await stand(-1);
+  await thaw();
+  await freezeWhen((state) => state.offer?.oath?.held > 0.6, undefined, 10_000);
+  const early = await look();
+  await thaw();
+  await until((state) => state.oath !== null, undefined, 10_000);
+  await page.evaluate(() => {
+    window.__SINCE__ = window.__HON_KIEM__.sim.state.time;
+  });
+  await freezeWhen((state) => state.time - window.__SINCE__ > 0.75);
+  await shoot('oath-sworn');
+  const after = await look();
+  check('standing in it for a second swears it, for less health and shorter waits', early.oath === null && after.oath === 'frail' && after.maxHp < before.maxHp * 0.7 && after.dash < before.dash && after.volley < before.volley, `${before.maxHp} to ${after.maxHp} health, volley every ${before.volley} to ${after.volley.toFixed(2)} s`);
+  await thaw();
+  await until(() => !document.querySelector('.offer__label--oath'), undefined, 5_000);
+  const left = await page.locator('.offer__label').count();
+  await stand(1);
+  await until((state) => state.offer === null, undefined, 10_000);
+  await page.evaluate(() => {
+    window.__HON_KIEM__.sim.state.wave.timer = 1e9;
+  });
+  check('a gift can still be taken after it', left === 3 && (await look()).gifts === before.gifts + 1);
+  check('the oath is explained once', await told);
+
+  // --- And kept in sight -----------------------------------------------------------------------------
+  const sign = await page.locator('.hud .gift--oath').count();
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('.oath');
+  await page.waitForTimeout(500);
+  await shoot('oath-paused');
+  const words = await page.locator('.oath').innerText();
+  check('its sign stays with him, and the pause says what he swore', sign === 1 && words.includes('health'), words.replaceAll('\n', ' '));
+  await page.keyboard.press('Escape');
+  await dispose(game, 'the oath');
 }
 
 /** Fire that meets his cut goes back to whoever spat it. */
@@ -2800,7 +2874,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);

@@ -3,14 +3,16 @@
  * lasting gift. Standing in one for a moment takes it; the other two close.
  *
  * What a gift does is worked out where it matters, from its level in
- * `state.blessings` and the numbers in `GIFTS`. Lightning is in thunder.ts, and
- * what two gifts wake together in bonds.ts.
+ * `state.blessings` and the numbers in `GIFTS`. Lightning is in thunder.ts, what
+ * two gifts wake together in bonds.ts, and the black lotus in oaths.ts.
  */
 import { isMissed, wakenedBy } from './bonds';
-import { BLESSING_ORDER, GIFTS, INTERMISSION, MAX_BLESSING, OFFER, PLAYER, TICK, VOLLEY } from './config';
+import { BLESSING_ORDER, GIFTS, INTERMISSION, MAX_BLESSING, OFFER, TICK } from './config';
 import { Math } from './exact';
 import { clamp, length } from './math';
-import type { BlessingId, LotusState } from './types';
+import { pledge, updatePledge } from './oaths';
+import { refreshCooldowns } from './progression';
+import type { BlessingId, LotusState, OathId } from './types';
 import { healPlayer } from './vitals';
 import { emit, type World } from './world';
 
@@ -23,8 +25,9 @@ const LOTUSES = 3;
  * lotuses. One of them always brings him closer to a bond that is half awake.
  */
 function draw(w: World): BlessingId[] {
-  const { blessings } = w.state;
-  const open = BLESSING_ORDER.filter((id) => blessings[id] < MAX_BLESSING);
+  const { blessings, oath } = w.state;
+  // Whoever has sworn away what souls heal is not offered more of it.
+  const open = BLESSING_ORDER.filter((id) => blessings[id] < MAX_BLESSING && !(id === 'lotus' && oath === 'soulless'));
   const drawn: BlessingId[] = [];
   while (drawn.length < LOTUSES && open.length > 0) drawn.push(...open.splice(w.rng.int(open.length), 1));
   const missed = open.filter((id) => isMissed(blessings, id));
@@ -36,7 +39,7 @@ function draw(w: World): BlessingId[] {
  * Three lotuses rise in an arc between the lanterns: up the screen from the
  * ronin, or down if he is near the upper rim, so that none opens under his feet.
  */
-export function beginOffer(w: World): void {
+export function beginOffer(w: World, asked?: OathId): void {
   const { player, blessings } = w.state;
   const drawn = draw(w);
   if (drawn.length === 0) return;
@@ -49,8 +52,9 @@ export function beginOffer(w: World): void {
     const reach = side === 0 ? OFFER.middle : OFFER.reach;
     return { blessing: id, level: blessings[id] + 1, x: x + Math.sin(side * OFFER.angle) * reach, z: z + way * Math.cos(side * OFFER.angle) * reach, held: 0 };
   });
-  w.state.offer = { time: 0, lotuses };
-  emit(w, { type: 'offer', lotuses: lotuses.map(({ blessing, level, x, z }) => ({ blessing, level, x, z })) });
+  const oath = pledge(w, x, z, way, asked);
+  w.state.offer = { time: 0, lotuses, oath };
+  emit(w, { type: 'offer', lotuses: lotuses.map(({ blessing, level, x, z }) => ({ blessing, level, x, z })), oath: oath && { id: oath.id, x: oath.x, z: oath.z } });
 }
 
 /** The wave waits meanwhile. Its countdown goes on once he has chosen, or let them close. */
@@ -70,6 +74,7 @@ export function updateOffer(w: World): void {
     bless(w, lotus.blessing, lotus.x, lotus.z);
     return;
   }
+  updatePledge(w);
   if (offer.time < OFFER.closes) return;
   state.offer = null;
   wave.timer = INTERMISSION;
@@ -77,12 +82,11 @@ export function updateOffer(w: World): void {
 
 /** Raises a gift by one level. */
 export function bless(w: World, id: BlessingId, x = w.state.player.x, z = w.state.player.z): void {
-  const { blessings, player, volley } = w.state;
+  const { blessings, player } = w.state;
   if (blessings[id] >= MAX_BLESSING) return;
   const woken = wakenedBy(blessings, id);
   const level = ++blessings[id];
-  if (id === 'gale') player.dashCooldown = PLAYER.dashCooldown * (1 - GIFTS.gale.haste * level);
-  if (id === 'swords') volley.cooldown = VOLLEY.cooldown * (1 - GIFTS.swords.haste * level);
+  refreshCooldowns(w);
   if (id === 'bones') {
     player.maxHp += GIFTS.bones.hp;
     healPlayer(w, GIFTS.bones.hp);

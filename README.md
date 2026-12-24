@@ -25,6 +25,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **Omens from wave 11 on.** Thunder rain, a blood moon and an eclipse each change one rule.
 - **Blessings.** Three lotuses open between waves, and he may take the gift of one. There are eight, with three levels each.
 - **Twin lotuses.** Every blessing has a twin. Bring both to the second level and they wake *Song Liên*, a bond that does what neither does alone: a dash calls lightning down, the flying blades set out with the crescent, still water stirs his fervor, or healing beyond full health becomes a mail of petals.
+- **The blood oath.** From wave 9 on a black lotus sometimes opens beside the three. It holds *Huyết Thệ*, one strength and one burden, both for the rest of the run: deeper cuts, but souls hardly heal; shorter waits for everything, but a third of his health is gone; or twice the souls for his blades, but every foe is quicker and hits harder. He may swear once, or walk past it.
 - **Three forms.** *Tam Thức*: his step decides what becomes of the third cut. On the way in he runs everyone in a line through, on the way out he sweeps the whole circle and leaps back, and to the side the blade comes up from the water and throws light foes head over heels into the air. Standing still he cuts straight down.
 - **Wave upon wave.** *Trùng Lãng*: whoever a hard blow sends flying takes along whoever stands in the way, three in a row at most, each struck harder than the last. The dead do so too. A stone lantern stops them for good, and they reel.
 - **The drawn cut.** Left in peace and standing still, he flicks the blood off his blade and takes it home. It stays in the scabbard while he runs, dashes and commands his swords, and the first cut from there is *Cư Hợp*: it reaches further than any other, and whoever survives it reels.
@@ -87,6 +88,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Tam Thức, the third cut on the way out | And to the side |
 | ![A whirl has sent foes flying on every side, and each has run into the next one behind it](docs/images/hurl-whirl.jpg) | ![One husk after the other is knocked over in a line that leads away from the ronin](docs/images/hurl-line.jpg) |
 | Trùng Lãng, wave upon wave | One takes the next along |
+| ![Three white lotuses open before the ronin, and beside him a black one with glowing red veins and an hourglass above it](docs/images/oath.jpg) | ![The sign of the oath burning large behind the ronin while red petals scatter](docs/images/oath-sworn.jpg) |
+| Huyết Thệ: the black lotus gives and takes | Sworn, for the rest of the run |
 
 ## Controls
 

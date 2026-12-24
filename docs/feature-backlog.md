@@ -4,6 +4,19 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Huyết Thệ, the blood oath
+
+- From wave 9 on a black lotus opens beside the three, in every second offer, until he has sworn. It holds one strength and one burden, both for the rest of the run:
+  - *Tuyệt Hồn*: everything cuts 45 % deeper, and souls heal about a third of what they did.
+  - *Khinh Sinh*: cuts, dash and volleys come sooner, and a third of his health is gone.
+  - *Chiêu Ma*: souls count twice for his blades, and foes are a fifth quicker and hit a fifth harder.
+- He has to stand in it for more than a second, twice as long as in the others, so nobody swears in passing. The three stay open afterwards, for at least seven seconds. One oath in a run, and he may walk past it.
+- The label says what it gives and, in the colour of danger, what it takes. The sign of the oath stays in the HUD, and the pause and the end of the run spell it out.
+- New to see: charred petals with glowing veins, a sign that burns behind his back, and embers that come off him from then on. The roar of a boss, slower, is its sound; no new models or sounds.
+- Rules in `src/game/oaths.ts`, numbers in `OATH` and `SWORN` (`src/game/config.ts`), light in `src/render/vfx/lotuses.ts`, tests in `tests/oaths.test.ts`, pictures from `pnpm verify:web --part oath`.
+- Bots that swear a given oath at wave 9 come about as far as those that never do (240 runs each): the sensible one reaches wave 21.6, 21.7 and 22.2 on average (22.4 without), the expert 27.0, 28.0 and 26.3 (27.4). Left to choose, they swear every second time they are asked, and reach 21.8 and 27.2.
+- Chosen with 17 of 20 points for feel, looks, cost and scope.
+
 ### 2026-12-25: Trùng Lãng, wave upon wave
 
 - Whoever is pushed at 4.9 m/s or more flies across the water and strikes whoever stands in the way. That one flies on, and the third blow is 1.8 times as strong as the first. One blow knocks over three at most, and nobody twice.

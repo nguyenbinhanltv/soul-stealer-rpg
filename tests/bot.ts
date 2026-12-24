@@ -36,6 +36,8 @@ export interface Skill {
 
 /** Share of the fire and the blows it notices that it would rather meet with its sword than dodge. */
 const NERVE = 0.5;
+/** How often it takes an oath it is offered. */
+const DARING = 0.5;
 
 /** Someone who understands the game but does not play it perfectly. */
 export const SENSIBLE: Skill = { reaction: 0.26, awareness: 0.8 };
@@ -63,6 +65,8 @@ export class Bot {
   private volleyWait = 0;
   /** Which lotus it goes for, as a share of the row; it takes some time to read what they hold. */
   private taste = -1;
+  /** Whether it swears when it is asked. */
+  private daring = false;
   /** Whom it has seen reel, and when it will have made up its mind to dash at them. */
   private opening: Threat & { id: number } = { id: 0, heeded: false, from: 0 };
   private readLeft = 0;
@@ -223,14 +227,15 @@ export class Bot {
   }
 
   /** Has no favourites, so the balance is that of any three gifts. */
-  private choose({ player }: SimState, lotuses: readonly { x: number; z: number }[]): void {
+  private choose({ player, offer }: SimState, lotuses: readonly { x: number; z: number }[]): void {
     if (this.taste < 0) {
       this.taste = this.rng.next();
+      this.daring = this.rng.chance(DARING);
       this.readLeft = this.rng.range(1, 3.5);
     }
     this.readLeft -= TICK;
     if (this.readLeft > 0) return;
-    const { x, z } = lotuses[Math.floor(this.taste * lotuses.length)];
+    const { x, z } = (this.daring && offer?.oath) || lotuses[Math.floor(this.taste * lotuses.length)];
     if (Math.hypot(x - player.x, z - player.z) > OFFER.radius * 0.5) this.steer(x - player.x, z - player.z);
   }
 

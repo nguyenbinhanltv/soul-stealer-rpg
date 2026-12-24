@@ -5,7 +5,7 @@ import type { Span } from '../../server/protocol';
 import type { DuelRecord, Verdict } from '../engine/duels';
 import type { RunRecord } from '../engine/record';
 import { BLANK, type SoulRecord } from '../engine/souls';
-import type { BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, EnemyKind, Exhibit, FormationId, OmenId, VolleyState, WavePhase } from '../game/types';
+import type { BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, EnemyKind, Exhibit, FormationId, OathId, OmenId, VolleyState, WavePhase } from '../game/types';
 import type { BoardView, Entry, Own } from '../net/ladder';
 import type { QualityLevel } from '../render/contracts';
 
@@ -19,6 +19,9 @@ export interface HudBlade {
   phase: BladePhase;
 }
 
+/** The number of the black lotus, after those of the three. */
+export const PLEDGE = 3;
+
 /** A blessing with the level it has, or would rise to. */
 export interface HudGift {
   blessing: BlessingId;
@@ -30,7 +33,7 @@ export interface HudGift {
 export interface HudBanner {
   /** Changes with every new banner, so it can key an animation. */
   id: number;
-  kind: 'wave' | 'duel' | 'boss' | 'entrance' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'bond' | 'temper' | 'omen' | 'formation' | 'counter' | 'relic' | 'issen' | 'iaido' | 'turned' | 'ride' | 'crane' | 'myriad';
+  kind: 'wave' | 'duel' | 'boss' | 'entrance' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'bond' | 'oath' | 'temper' | 'omen' | 'formation' | 'counter' | 'relic' | 'issen' | 'iaido' | 'turned' | 'ride' | 'crane' | 'myriad';
   title: string;
   sub: string;
 }
@@ -92,6 +95,9 @@ export interface HudState {
   offer: readonly HudGift[] | null;
   near: number;
   gifts: readonly HudGift[];
+  /** What the black lotus beside them holds, whose number is `PLEDGE`, and what he has sworn. */
+  pledge: OathId | null;
+  oath: OathId | null;
   rank: number;
   rankPoints: number;
   rankFloor: number;
@@ -170,6 +176,8 @@ export const INITIAL_HUD: HudState = {
   offer: null,
   near: -1,
   gifts: [],
+  pledge: null,
+  oath: null,
   rank: 0,
   rankPoints: 0,
   rankFloor: 0,

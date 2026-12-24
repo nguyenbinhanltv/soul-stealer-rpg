@@ -2,7 +2,7 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, IAIDO, INTENT, isBoss, ISSEN, MADA, MYRIAD, OFFER, OMENS, PARRY, RELICS, RIDE, RUSH, SHADE, STILL, TAM_THUC, TEMPER, TICK, TOAD, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, IAIDO, INTENT, isBoss, ISSEN, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, PARRY, RELICS, RIDE, RUSH, SHADE, STILL, TAM_THUC, TEMPER, TICK, TOAD, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
 import { bondOf, isBonded, wakenedBy } from '../game/bonds';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
@@ -12,7 +12,7 @@ import { outcomeOf } from '../game/replay';
 import { createSim } from '../game/sim';
 import { recorded } from '../game/tape';
 import { answerTo } from '../game/wounds';
-import type { BiomeId, EliteTrait, EnemyKind, Exhibit, GameEvent, LotusState, OfferState, PlayerInput } from '../game/types';
+import type { BiomeId, EliteTrait, EnemyKind, Exhibit, GameEvent, OfferState, PlayerInput } from '../game/types';
 import { Ladder } from '../net/ladder';
 import { createActorSystems } from '../render/actors';
 import { LoadedAssets } from '../render/assets';
@@ -25,7 +25,7 @@ import { Stillness } from '../render/stillness';
 import { createVfxSystems } from '../render/vfx';
 import { createWorldSystems } from '../render/world';
 import { count, rankAt, roman } from '../ui/format';
-import type { GameCommands, HudBanner, HudStore, Screen } from '../ui/store';
+import { PLEDGE, type GameCommands, type HudBanner, type HudStore, type Screen } from '../ui/store';
 import { enter, judge, readDuels, writeDuels } from './duels';
 import { InputController } from './input';
 import { readRecord, surpasses, writeRecord, type RunRecord } from './record';
@@ -39,6 +39,7 @@ const BEHOLD = 2.4;
 const VERDICT = { boss: 3, others: 1.5 };
 /** Metres above the water at which the label of a lotus ends, just over its sign. */
 const LABEL_HEIGHT = 2.55;
+const SIGN_HEIGHT = 1.5;
 /** Name of each trait, and what to know about it. */
 const ELITES: Record<EliteTrait, readonly [string, string]> = {
   aegis: [AEGIS.name, 'It shields the others: bring it down first'],
@@ -110,7 +111,7 @@ export class GameApp implements GameCommands {
   private hudTimer = 0;
   /** The labels over the lotuses, the lotuses they belong to, and the offer the interface knows about. */
   private readonly labels: (HTMLElement | null)[] = [];
-  private lotuses: readonly LotusState[] = [];
+  private lotuses: readonly { x: number; z: number }[] = [];
   private offer: OfferState | null = null;
   private readonly spot = new Vector3();
   private bannerId = 0;
@@ -436,14 +437,23 @@ export class GameApp implements GameCommands {
     if (label) this.placeLabel(index);
   }
 
+  /** Where the lotuses stand, by number. The black one keeps its place while its label fades. */
+  private placesOf({ lotuses, oath }: OfferState): readonly { x: number; z: number }[] {
+    const places: { x: number; z: number }[] = [...lotuses];
+    places[PLEDGE] = oath ?? this.lotuses[PLEDGE];
+    return places;
+  }
+
   /** Straight to the element: this happens every frame. Shares of its own size, which is that of the screen. */
   private placeLabel(index: number): void {
     const lotus = this.lotuses[index];
     const label = this.labels[index];
     if (!lotus || !label) return;
-    const { x, y } = this.spot.set(lotus.x, LABEL_HEIGHT, lotus.z).project(this.camera);
+    // That of the black one stands beside it, clear of the ronin.
+    const { x, y } = this.spot.set(lotus.x, index === PLEDGE ? SIGN_HEIGHT : LABEL_HEIGHT, lotus.z).project(this.camera);
     const left = MathUtils.clamp(x * 50 + 50, 8, 92);
     const top = MathUtils.clamp(50 - y * 50, 20, 78);
+    if (index === PLEDGE) label.dataset.side = left < 50 ? 'left' : 'right';
     label.style.transform = `translate(${left.toFixed(3)}%, ${top.toFixed(3)}%)`;
   }
 
@@ -505,7 +515,7 @@ export class GameApp implements GameCommands {
     for (const system of this.systems) system.update(frame, state);
     this.rig.update(frame, state, this.anchors);
     if (this.hud.get().entrance && !this.rig.presenting) this.hud.set({ entrance: false });
-    if (state.offer) this.lotuses = state.offer.lotuses;
+    if (state.offer) this.lotuses = this.placesOf(state.offer);
     for (let i = 0; i < this.labels.length; i++) this.placeLabel(i);
     this.stillness.show(this.post.feedback, this.camera, this.rig.shakeScale);
 
@@ -790,8 +800,17 @@ export class GameApp implements GameCommands {
         break;
       }
       case 'offer':
-        this.explain('offer', 'Three lotuses open', 'Stand in one to take its blessing');
+        // The last word is the one that is read.
+        if (event.oath) this.explain('oath', OATH.name, 'A black lotus gives and takes. You swear only once');
+        else this.explain('offer', 'Three lotuses open', 'Stand in one to take its blessing');
         break;
+      case 'sworn': {
+        const { name, gives, takes } = OATHS[event.oath];
+        rig.shake(0.4);
+        this.freeze(0.08);
+        this.announce('oath', name, `${gives}. ${takes}`);
+        break;
+      }
       case 'blessing': {
         const { name, first, again } = BLESSINGS[event.blessing];
         rig.shake(0.24);
@@ -977,7 +996,9 @@ export class GameApp implements GameCommands {
       remaining: wave.remaining,
       gate: enemies.some(({ kind, anim }) => kind === 'gate' && anim !== 'death'),
       offer: sameOffer ? current.offer : (offer?.lotuses.map(({ blessing, level }) => ({ blessing, level, bond: wakenedBy(blessings, blessing) })) ?? null),
-      near: offer ? offer.lotuses.findIndex(({ x, z }) => Math.hypot(x - player.x, z - player.z) < OFFER.radius * 1.6) : -1,
+      near: offer ? this.lotuses.findIndex((place) => place && Math.hypot(place.x - player.x, place.z - player.z) < OFFER.radius * 1.6) : -1,
+      pledge: offer?.oath?.id ?? null,
+      oath: this.sim.state.oath,
       gifts: sameGifts ? current.gifts : BLESSING_ORDER.filter((id) => blessings[id] > 0).map((id) => ({ blessing: id, level: blessings[id], bond: isBonded(blessings, bondOf(id)) ? bondOf(id) : null })),
       rank: rank.index,
       rankPoints: rank.points,

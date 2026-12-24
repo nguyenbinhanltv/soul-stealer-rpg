@@ -71,6 +71,43 @@
   font-size: 18px;
   line-height: 1.2;
 }
+/* The oath stands beside its lotus, on the outer side. */
+.offer__label--oath {
+  --beside: 92px;
+  bottom: auto;
+  left: var(--beside);
+  margin-left: 0;
+  text-align: left;
+  opacity: 1;
+  translate: 0 -50%;
+}
+.offer__pin[data-side='left'] .offer__label--oath {
+  left: calc(-190px - var(--beside));
+  text-align: right;
+}
+.offer__label--oath::before {
+  background: radial-gradient(closest-side, rgb(var(--ink) / 0.84), rgb(var(--ink) / 0.78) 50%, rgb(var(--ink) / 0.4) 80%, transparent);
+}
+.offer__oath {
+  font-size: 16px;
+  line-height: 1.2;
+}
+.offer__oath,
+.offer__effect--takes,
+.gift--oath,
+.oath .bonds__name,
+.oath__takes {
+  color: rgb(var(--danger-text));
+}
+.offer__effect--takes {
+  margin-top: 1px;
+}
+.oath {
+  max-width: 340px;
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.35;
+}
 
 .gifts {
   display: flex;
@@ -170,6 +207,16 @@
   .offer__song {
     display: none;
   }
+  .offer__label--oath {
+    --beside: 56px;
+    margin-left: 0;
+  }
+  .offer__pin[data-side='left'] .offer__label--oath {
+    left: calc(-132px - var(--beside));
+  }
+  .offer__oath {
+    font-size: 14px;
+  }
   .gifts {
     margin-top: 7px;
     gap: 4px 9px;
@@ -204,5 +251,15 @@
     height: 60px;
     background: linear-gradient(rgb(var(--paper) / 0.75), transparent);
     content: '';
+  }
+  /* Nor beyond the lotuses: here the oath stands on the inner side of its own. */
+  .offer__pin .offer__label--oath {
+    left: calc(-132px - var(--beside));
+    text-align: right;
+    translate: 0 -12%;
+  }
+  .offer__pin[data-side='left'] .offer__label--oath {
+    left: var(--beside);
+    text-align: left;
   }
 }

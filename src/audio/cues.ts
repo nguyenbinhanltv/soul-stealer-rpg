@@ -275,6 +275,8 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'chimes', rate: 1.25 };
     case 'blessing':
       return { sound: 'rank', rate: 1.2, gain: 0.8 };
+    case 'sworn':
+      return { sound: 'roar', rate: 0.62, gain: 0.9 };
     case 'bond':
       return { sound: 'chimes', rate: 0.8, gain: 1.1 };
     case 'mailStruck':

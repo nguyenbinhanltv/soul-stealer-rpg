@@ -16,6 +16,7 @@ import { advanceWarnings, updateHazards } from './hazards';
 import { updateLock } from './lock';
 import { countDown } from './math';
 import { advanceOmen, seekLight } from './omens';
+import { swear } from './oaths';
 import { freeOrbs, updateOrbs } from './orbs';
 import { restInPeace, updatePlayer } from './player';
 import { drainFervor, refreshMultipliers } from './progression';
@@ -26,7 +27,7 @@ import { Rng } from './rng';
 import { omenOf } from './signs';
 import { flow } from './still';
 import { updateReturned } from './turning';
-import type { BladeArchetype, BladeTier, EnemyKind, Exhibit, GameEvent, PlayerInput, RunOptions, Sim } from './types';
+import type { BladeArchetype, BladeTier, EnemyKind, Exhibit, GameEvent, OathId, PlayerInput, RunOptions, Sim } from './types';
 import { setAction, wearMail } from './vitals';
 import { beginVigil, keepVigil, updateBlades } from './volley';
 import { changeSeason, startWave, updateWaves } from './waves';
@@ -267,6 +268,7 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   state.volley.cooldown = VOLLEY.cooldown;
   Object.assign(state.formation, createFormation());
   Object.assign(state.blessings, createBlessings());
+  state.oath = null;
   Object.assign(state.rank, { index: 0, points: 0, floor: 0, next: rankFrom(1), tempered: 0 });
   Object.assign(state.stats, { time: 0, kills: 0, bossKills: 0, merges: 0, damageDealt: 0, damageTaken: 0 });
   Object.assign(state.wave, { number: 1, remaining: 0, phase: 'intermission', timer: 0 });
@@ -337,11 +339,11 @@ function hurtBoss(w: World, fraction: number): void {
   if (warden.hp === 0) defeat(w, warden);
 }
 
-function offerNow(w: World): void {
+function offerNow(w: World, oath?: OathId): void {
   if (w.state.phase !== 'playing') return;
   clearField(w);
   w.state.wave.phase = 'intermission';
-  beginOffer(w);
+  beginOffer(w, oath);
 }
 
 export function createSim(): Sim {
@@ -364,9 +366,10 @@ export function createSim(): Sim {
       gotoWave: (number) => gotoWave(w, number),
       spawn: (kind, x, z, trait) => raise(w, kind, x, z, trait).id,
       hurtBoss: (fraction) => hurtBoss(w, fraction),
-      offer: () => offerNow(w),
+      offer: (oath) => offerNow(w, oath),
       callCrane: () => callCrane(w),
       bless: (blessing) => bless(w, blessing),
+      swear: (oath) => swear(w, oath),
       omen: (id) => changeSeason(w, w.state.biome, id),
     },
   };

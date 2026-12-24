@@ -120,6 +120,18 @@ Lightning strikes at once. The moon (`SimState.moons`) and the ridge (`SimState.
 
 As soon as one of a pair has reached the level, its twin is always among the three lotuses, so a bond is something to aim for. `vfx/bonds.ts` draws the awakening and the mail.
 
+## The black lotus
+
+`beginOffer` asks `pledge` (`oaths.ts`) for a fourth lotus: from wave `OATH.from` on, with the chance `OATH.chance`, until he has sworn. It stands at the first of `OATH.angles` that is clear of him. `OfferState.oath` holds it, apart from `lotuses`, because it does not end the offer: once it is sworn, at least `OATH.leaves` seconds remain to choose a gift.
+
+`SimState.oath` names the oath for the rest of the run, and `SWORN` has the numbers. Each is read where it matters:
+
+- `soulless`: `powerOf`, and `devour`, which heals about a third. The blood lotus is not offered any longer, and whoever holds it is never asked for this oath.
+- `frail`: `swear` lowers `maxHp` once; `refreshCooldowns` works out both waits from gifts and oath together, so that their order does not matter.
+- `hunted`: `haste` in `signs.ts`, on top of a blood moon, `lose` in `vitals.ts`, and `feed`.
+
+`debug.offer(oath)` opens a black lotus at any time, `debug.swear(oath)` swears it. `vfx/lotuses.ts` draws it with the petals of the others: a girth below zero makes a petal black.
+
 ## Leaderboard
 
 1. The page fetches a ticket before a run begins (`POST /api/runs`) and names the version of its rules. The ticket brings the seed.
