@@ -98,6 +98,16 @@ Lightning strikes at once. The moon (`SimState.moons`) and the ridge (`SimState.
 
 A result can still be made up by someone patient. [endless-plan.md](endless-plan.md) describes the replay check that would end that.
 
+## One Flash
+
+`issen.ts` holds the whole rule. `isBare` says who stands open: elites, stone, umbrellas, toads and bosses while they stagger. `startDash` asks `tryIssen` first, and only if nobody bare is near the line of the dash does it become an ordinary one. What is due is written down at once (`Player.issen`: from where, to where, and through whom), so nothing on the way can change it.
+
+The cut lands late, at `ISSEN.lands`, when the sword is back in its sheath. Until then `isFlashing` is true: he cannot be hurt, cannot throw or call his blades, and enemies move as slowly as in still water. `EnemyState.severed` keeps an opening from being used twice; any new animation clears it, except for the stagger that the cut itself causes.
+
+The blade wheel follows him like something heavy, and `LEASH` in `wheel.ts` keeps it from being left behind.
+
+Everything seen of it reads that state: the clip `issen` lasts as long as the action, `Stillness` turns the picture to ink while the sword is out (`uInk` in `post.ts`, which spares souls and danger), and `vfx/issen.ts` draws the slit of light over whoever is open, the line that leads there, and the cut. The ring round the slit burns down with the stagger.
+
 ## Look
 
 - Lit materials go through `stylize()` in `src/render/stylized.ts`: rim light, stone grain, wet edges, snow cover, hit flash, dissolve.

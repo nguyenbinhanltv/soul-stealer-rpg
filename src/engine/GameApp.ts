@@ -2,8 +2,9 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, COUNTERS, CRESCENT, FORMATIONS, OFFER, OMENS, RELICS, RUSH, SHADE, STILL, TEMPER, TICK, TOAD, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, COUNTERS, CRESCENT, FORMATIONS, ISSEN, OFFER, OMENS, RELICS, RUSH, SHADE, STILL, TEMPER, TICK, TOAD, VOLATILE, WHEEL } from '../game/config';
 import { bellRested } from '../game/formation';
+import { isCutReady } from '../game/issen';
 import { lastingPower } from '../game/progression';
 import { omenOf } from '../game/signs';
 import { createSim } from '../game/sim';
@@ -484,6 +485,14 @@ export class GameApp implements GameCommands {
         this.freeze(0.1);
         this.explain('still', STILL.name, 'A dodge at the last moment stills the pond');
         break;
+      case 'issen':
+        rig.kick(event.dirX, event.dirZ, 0.2);
+        break;
+      case 'issenLand':
+        rig.shake(0.36);
+        rig.kick(event.dirX, event.dirZ, -0.22);
+        this.freeze(0.1);
+        break;
       case 'wheelForm':
         rig.shake(0.25);
         break;
@@ -640,6 +649,8 @@ export class GameApp implements GameCommands {
     const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, biome, omen } = this.sim.state;
     const host = boss && enemies.find(({ id }) => id === boss.enemyId);
     const drawing = boss && host?.attack === 'art' && host.anim !== 'recover';
+    const issen = isCutReady(player, enemies);
+    if (issen) this.explain('issen', ISSEN.name, 'It reels, wide open: dash through it');
     const current = this.hud.get();
     const sameBlades =
       current.blades.length === blades.length &&
@@ -660,6 +671,7 @@ export class GameApp implements GameCommands {
       wheelReady: wheel.ready,
       autoSlash: player.autoSlash,
       dash: player.dashCooldown > 0 ? 1 - player.dashCooldownLeft / player.dashCooldown : 1,
+      issen,
       volley: volley.phase,
       volleyReady: volley.phase === 'cooldown' && volley.cooldown > 0 ? 1 - volley.cooldownLeft / volley.cooldown : 1,
       formation: formation.id,

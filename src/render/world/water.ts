@@ -18,6 +18,7 @@ import {
   Vector4,
   WebGLRenderTarget,
 } from 'three';
+import { ISSEN } from '../../game/config';
 import type { GameEvent, SimState } from '../../game/types';
 import { LAYER_REFLECT, type FrameInfo, type RenderContext, type SceneSystem } from '../contracts';
 import { SEASON_GLSL, WATER_LEVEL } from '../environment';
@@ -342,6 +343,13 @@ export function createWater(ctx: RenderContext): SceneSystem {
         case 'dash':
           splash(event.x, event.z, 0.75, 2.6, 1.1);
           dashTrail = event.duration;
+          break;
+        case 'issen':
+          splash(event.x, event.z, 0.9, 3.4, 1.2);
+          dashTrail = ISSEN.lands;
+          break;
+        case 'issenLand':
+          splash(event.x, event.z, 1.3, 5, 1.6, 3);
           break;
         case 'slash':
           splash(event.x + Math.sin(event.facing) * 1.4, event.z + Math.cos(event.facing) * 1.4, 0.28, 3, 0.8, 5);

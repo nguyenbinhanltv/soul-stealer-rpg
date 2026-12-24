@@ -503,6 +503,9 @@
 .ability--dash .ability__name {
   justify-content: flex-end;
 }
+.ability--cuts .ability__name {
+  white-space: nowrap;
+}
 .ability[data-ready='false'] .ability__name {
   color: var(--text-soft);
 }

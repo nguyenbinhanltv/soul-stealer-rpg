@@ -18,7 +18,7 @@ const TORSO = 1;
 
 export const SLASHES = ['slash_1', 'slash_2', 'slash_3'] as const;
 export type Gait = 'run' | 'prowl';
-export type Clip = (typeof SLASHES)[number] | Gait | 'title' | 'idle' | 'dash' | 'cast' | 'recall' | 'hurt' | 'death' | 'iai_windup' | 'iai' | 'awaken';
+export type Clip = (typeof SLASHES)[number] | Gait | 'title' | 'idle' | 'dash' | 'cast' | 'recall' | 'hurt' | 'death' | 'iai_windup' | 'iai' | 'issen' | 'awaken';
 
 /** What the skeleton is to show. */
 export interface Act {
@@ -55,11 +55,12 @@ const FADE: Record<Clip, number> = {
   death: 0.1,
   iai_windup: 0.12,
   iai: 0.03,
+  issen: 0.05,
   awaken: 0.12,
 };
 const LOOPS: ReadonlySet<Clip> = new Set<Clip>(['title', 'idle', 'run', 'prowl']);
 /** Clips that last exactly as long as the action they show. */
-const TIMED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, 'dash', 'cast', 'recall', 'hurt', 'iai']);
+const TIMED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, 'dash', 'cast', 'recall', 'hurt', 'iai', 'issen']);
 /** Clips the torso can play while the legs keep running. */
 const LAYERED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, 'cast', 'recall', 'hurt']);
 
@@ -213,7 +214,7 @@ export class RoninMotion {
     const x = vx - this.usedX;
     const z = vz - this.usedZ;
     // Speed can change within a tick, a body cannot. A dash and a fall bring their own weight.
-    const wanted = this.torso === 'dash' || this.torso === 'iai' || this.torso === 'death' ? 0 : Math.min(LEAN, MAX_LEAN / Math.max(1e-3, Math.hypot(x, z)));
+    const wanted = this.torso === 'dash' || this.torso === 'iai' || this.torso === 'issen' || this.torso === 'death' ? 0 : Math.min(LEAN, MAX_LEAN / Math.max(1e-3, Math.hypot(x, z)));
     const ease = 1 - Math.exp(-15 * dt);
     this.leanX += (x * wanted - this.leanX) * ease;
     this.leanZ += (z * wanted - this.leanZ) * ease;

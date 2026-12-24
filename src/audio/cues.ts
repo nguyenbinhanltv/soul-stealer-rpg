@@ -68,6 +68,7 @@ export function cueFor(event: GameEvent): Cue | null {
     case 'hit':
       // A shield rings instead of giving way.
       if (event.warded) return { sound: 'catch', rate: 0.6, gain: 0.8, x: event.x };
+      if (event.source === 'issen') return { sound: 'crescent', rate: 0.8, gain: 1.1, x: event.x };
       if (event.crit) return { sound: 'crit', x: event.x };
       return event.source === 'pierce' ? { sound: 'pierce', x: event.x } : { sound: 'cut', gain: event.source === 'katana' ? 1 : event.source === 'wheel' ? 0.5 : 0.75, x: event.x };
     case 'counter':
@@ -133,6 +134,11 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'cleave', rate: 1.25 };
     case 'dash':
       return { sound: 'dash' };
+    case 'issen':
+      return { sound: 'heavySlash', rate: 1.6, gain: 1.1, x: event.x };
+    // The guard clicks home.
+    case 'issenLand':
+      return { sound: 'catch', rate: 1.7, gain: 1.1 };
     case 'dodge':
       return { sound: 'dodge' };
     case 'still':

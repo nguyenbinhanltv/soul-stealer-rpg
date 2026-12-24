@@ -2,6 +2,7 @@
 import { pointAt, rememberPose, settleRoll, springTo } from './blade';
 import { TICK } from './config';
 import { advanceFormation } from './formation';
+import { isFlashing } from './issen';
 import { lerp, share, smoothstep, turnBetween } from './math';
 import { between, placeIn, type Bearer, type SlotPose } from './places';
 import { findBlade, type Blade, type World } from './world';
@@ -52,7 +53,7 @@ export function updateFan(w: World): void {
   const { player } = w.state;
   fan.yawSpeed += (YAW_STIFFNESS * turnBetween(fan.yaw, player.facing) - YAW_DAMPING * fan.yawSpeed) * TICK;
   fan.yaw += fan.yawSpeed * TICK;
-  fan.fold += ((player.action === 'dash' ? 1 : 0) - fan.fold) * FOLD_RATE;
+  fan.fold += ((player.action === 'dash' || isFlashing(player) ? 1 : 0) - fan.fold) * FOLD_RATE;
   advanceFormation(w);
 }
 

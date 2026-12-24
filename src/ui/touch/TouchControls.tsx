@@ -1,7 +1,7 @@
 /** Thumb controls: a joystick wherever the left thumb lands, and buttons under the right one. */
 import { useEffect, useState, type PointerEvent, type ReactNode } from 'react';
 import type { InputController } from '../../engine/input';
-import { WHEEL } from '../../game/config';
+import { ISSEN, WHEEL } from '../../game/config';
 import { VOLLEY_LABEL } from '../hud/Arsenal';
 import { Icon, type IconName } from '../parts/icons';
 import { useHud } from '../store';
@@ -82,9 +82,10 @@ function TouchButton({ icon, children, className, ready = 1, onPress, onRelease,
 
 function DashButton({ input }: { input: TouchInput }) {
   const ready = useHud((s) => s.dash);
+  const cuts = useHud((s) => s.issen);
   return (
-    <TouchButton icon="dash" className="thumb--dash" ready={ready} onPress={() => input.press('dash')}>
-      Dash
+    <TouchButton icon={cuts ? 'slash' : 'dash'} className={cuts ? 'thumb--dash thumb--cuts' : 'thumb--dash'} ready={ready} onPress={() => input.press('dash')}>
+      {cuts ? ISSEN.meaning : 'Dash'}
     </TouchButton>
   );
 }

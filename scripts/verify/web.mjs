@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Ten parts play side by side, a few at a time, each on a page of its own; the
+// Twelve parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, boss, rival, omens, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, issen, boss, rival, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -756,6 +756,91 @@ async function playToads(game) {
   await dispose(game, 'the toads');
 }
 
+/** Whoever reels stands open, and a dash goes through them with one cut from the sheath. */
+async function playIssen(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  await until((state) => state.wave.phase === 'fighting');
+  await until(() => !document.querySelector('.headline'));
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const drain = sim.drainEvents;
+    window.__FLASHES__ = [];
+    sim.drainEvents = () => {
+      const events = drain();
+      const told = events.filter((e) => e.type === 'issen' || e.type === 'issenLand' || e.type === 'dash' || (e.type === 'hit' && e.source === 'issen'));
+      window.__FLASHES__.push(...told.map((e) => ({ ...e, at: sim.state.stats.time })));
+      return events;
+    };
+  });
+  /** Only these, and all of them reel. */
+  const face = (prey) =>
+    page.evaluate((list) => {
+      const { state, debug } = window.__HON_KIEM__.sim;
+      state.enemies.length = state.orbs.length = state.telegraphs.length = window.__FLASHES__.length = 0;
+      Object.assign(state.player, { x: -1.5, z: 4.6, facing: 2.4, autoSlash: false, hp: state.player.maxHp, dashCooldownLeft: 0 });
+      window.__PREY__ = list.map(([kind, x, z, seconds]) => {
+        const id = debug.spawn(kind, x, z);
+        Object.assign(state.enemies.find((e) => e.id === id), { anim: 'stagger', animTime: 0, animDuration: seconds, speed: 0, cooldown: 60 });
+        return id;
+      });
+    }, prey);
+  const flashes = (type) => page.evaluate((name) => window.__FLASHES__.filter((e) => e.type === name), type);
+  const label = () => page.locator('.ability--dash .ability__name').textContent();
+
+  // --- An opening ----------------------------------------------------------------------------
+  check('a dash is a dash as long as nobody reels', (await label()).includes('Dash'));
+  const told = until(() => document.querySelector('.notes')?.textContent.includes('Nhất Thiểm'), undefined, 15_000).then(() => true, () => false);
+  await face([['brute', 1.2, 2.4, 60]]);
+  await until(() => window.__HON_KIEM__.hud.get().issen);
+  await page.waitForTimeout(400);
+  await shoot('issen-open');
+  check('the HUD says when a dash would cut, and the first opening is explained', (await label()).includes('One flash') && (await told), await label());
+
+  // --- Through it ----------------------------------------------------------------------------
+  const { x, z } = await page.evaluate(() => window.__HON_KIEM__.sim.state.enemies[0]);
+  await page.keyboard.press('Space');
+  await freezeWhen((state) => state.player.action === 'issen' && state.player.actionTime > 0.13, undefined, 10_000);
+  await shoot('issen-through');
+  await thaw();
+  await freezeWhen((state) => state.player.action === 'issen' && state.player.actionTime > 0.24, undefined, 10_000);
+  await shoot('issen-sheath');
+  await thaw();
+  await until(() => window.__FLASHES__.some(({ type }) => type === 'issenLand'), undefined, 10_000);
+  await page.waitForTimeout(190);
+  await freezeWhen(() => true);
+  await shoot('issen-lands');
+  const after = await page.evaluate(() => {
+    const { player, enemies } = window.__HON_KIEM__.sim.state;
+    const prey = enemies.find((e) => e.id === window.__PREY__[0]);
+    return { x: player.x, z: player.z, cooldown: player.dashCooldownLeft, severed: prey.severed, health: prey.hp / prey.maxHp };
+  });
+  await thaw();
+  const [[off], [cut]] = [await flashes('issen'), await flashes('hit')];
+  const beyond = Math.hypot(after.x - x, after.z - z);
+  const past = (after.x + 1.5) * (x + 1.5) + (after.z - 4.6) * (z - 4.6) > (x + 1.5) ** 2 + (z - 4.6) ** 2;
+  // The page may draw only now and then, so both times can be late by a frame.
+  const wait = cut.at - off.at;
+  check('he stands behind it before the cut tells', wait > 0.2 && past && beyond > 1.5, `${beyond.toFixed(1)} m past it, ${wait.toFixed(2)} s later`);
+  check('the cut takes two fifths of a brute, and the dash is his again', after.health <= 0.61 && after.cooldown === 0 && after.severed, `${Math.round(after.health * 100)} % left`);
+
+  // --- From one to the next --------------------------------------------------------------------
+  await page.waitForTimeout(700);
+  await face([['kasa', 0.4, 2.2, 60], ['toad', 2.4, -1.6, 60], ['kasa', 0.2, -6, 60]]);
+  await page.waitForTimeout(250);
+  // Whoever keeps pressing goes on as soon as the sword is home.
+  for (let i = 0; i < 40 && (await flashes('issen')).length < 3; i++) {
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(60);
+  }
+  await until(() => window.__FLASHES__.filter(({ type }) => type === 'issenLand').length >= 3, undefined, 10_000);
+  await page.waitForTimeout(120);
+  await shoot('issen-three');
+  const fallen = await page.evaluate(() => window.__PREY__.filter((id) => !window.__HON_KIEM__.sim.state.enemies.some((e) => e.id === id && e.anim !== 'death')).length);
+  check('one flash runs into the next, and fells umbrellas and toads', fallen === 3 && (await flashes('dash')).length === 0, `${fallen} of 3`);
+  await dispose(game, 'the flashes');
+}
+
 /** The warden, from his first blow to his fall, and the season that passes after it. */
 async function playBoss(game) {
   const { page, begin, until, freezeWhen, thaw, shoot, framing } = game;
@@ -1183,7 +1268,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['issen', playIssen], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);

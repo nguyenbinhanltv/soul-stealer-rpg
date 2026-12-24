@@ -33,6 +33,7 @@ export function setAnim(enemy: Enemy, anim: EnemyAnim, duration = 0): void {
   enemy.anim = anim;
   enemy.animTime = 0;
   enemy.animDuration = duration;
+  enemy.severed = false;
 }
 
 export const isAlive = (enemy: Enemy) => enemy.anim !== 'death';
@@ -85,6 +86,7 @@ export function spawnEnemy(w: World, kind: EnemyKind, x: number, z: number, trai
     animDuration: CLIPS[kind].spawn,
     attack: null,
     encore: false,
+    severed: false,
     flash: 0,
     wounds: 0,
     belly: 0,

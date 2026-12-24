@@ -46,6 +46,8 @@ export interface Player extends PlayerState {
   slashLanded: boolean;
   /** Enemies the current dash has already cut. */
   dashStruck: number[];
+  /** One Flash: its way, whom it goes through, and whether the cut has told. */
+  issen: { fromX: number; fromZ: number; toX: number; toZ: number; prey: number[]; landed: boolean };
   /** Knockback velocity. */
   pushX: number;
   pushZ: number;
@@ -314,6 +316,7 @@ export function createPlayer(facing = 0): Player {
     slashTarget: 0,
     slashLanded: false,
     dashStruck: [],
+    issen: { fromX: 0, fromZ: 0, toX: 0, toZ: 0, prey: [], landed: true },
     pushX: 0,
     pushZ: 0,
   };

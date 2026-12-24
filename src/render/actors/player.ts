@@ -1,6 +1,7 @@
 /** The ronin: his body in the pose of the moment, his scarf, the selves he leaves behind, and the light of the souls in him. */
 import { Color, MathUtils, Vector3 } from 'three';
 import { PLAYER } from '../../game/config';
+import { isPassing } from '../../game/issen';
 import type { SimState } from '../../game/types';
 import type { PlayerAnchors, RenderContext, SceneSystem } from '../contracts';
 import { SOUL_COLOR } from '../palette';
@@ -32,7 +33,7 @@ const SOCKETS: readonly [keyof PlayerAnchors, string][] = [
 
 /** How fast the body follows the heading the simulation wants, per second. */
 const TURN = 24;
-/** Metres in one frame that no motion can explain. */
+/** Metres in one frame that no motion can explain, One Flash aside. */
 const JUMP = 3;
 /** White-out when he is struck. */
 const FLASH = 0.5;
@@ -120,7 +121,7 @@ export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {
       let moved = at.distanceTo(next);
       const risen = fallen && player.action !== 'dead';
       fallen = player.action === 'dead';
-      if (moved > JUMP || risen) {
+      if ((moved > JUMP && player.action !== 'issen') || risen) {
         moved = 0;
         facing = player.facing;
         motion.settle();
@@ -138,7 +139,7 @@ export function createPlayer(ctx: RenderContext, shape: Shape): SceneSystem {
       for (const { to, bone } of sockets) to.setFromMatrixPosition(bone.matrixWorld);
       show += ((sim.phase === 'title' ? 1 : 0) - show) * (1 - Math.exp(-3 * dt));
       outfit.update(dt, facing, show);
-      ghosts.update(dt, player.action === 'dash', at);
+      ghosts.update(dt, player.action === 'dash' || isPassing(player), at);
 
       flash = Math.max(0, flash - dt * 5);
       blink = player.invulnLeft > 0 ? Math.max(0, blink - dt) : 0;

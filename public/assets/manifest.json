@@ -426,8 +426,8 @@
     },
     "ronin": {
       "file": "ronin.glb",
-      "bytes": 2429376,
-      "sha256": "f0c049a917a0b10fc46a5978db6111b2a66cd63ea7f3d0c6c7db384f32cfb470",
+      "bytes": 2457536,
+      "sha256": "785f6a43b582c3eed66b58297554e439776b00be23bba21129a96800cae35a89",
       "triangles": 33428,
       "vertices": 26215,
       "drawCalls": 14,
@@ -596,6 +596,7 @@
         "hurt": 0.3,
         "death": 1.4,
         "awaken": 1.6,
+        "issen": 0.517,
         "slash_1": 0.4,
         "slash_2": 0.4,
         "slash_3": 0.517,

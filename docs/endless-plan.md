@@ -25,7 +25,7 @@ Plan of 23 December 2026. Goal: one run is one unbroken count of waves. Every wa
 | Per wave | Rule |
 |---|---|
 | Health | x1.2 up to wave 21, by which every blade is at its best, then x1.08 |
-| Damage | x1.115 without end. This is what finishes every run sooner or later |
+| Damage | x1.12 without end (x1.115 until One Flash came). This is what finishes every run sooner or later |
 | Numbers | as before: more of each kind with every season, up to a limit the renderer can draw |
 | Behaviour | the rings of the brutes set in at wave 6, the second rush of the umbrellas at 11; wisps spit one bolt, two from wave 6, three from 16 |
 

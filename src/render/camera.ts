@@ -102,8 +102,10 @@ export class CameraRig {
     let leanZ = 0;
     const leaping = boss?.attack === 'leap' && (boss.anim === 'windup' || boss.anim === 'attack');
     if (sim.phase === 'playing') {
-      leanX = sim.player.vx * 0.16;
-      leanZ = sim.player.vz * 0.16;
+      // One Flash is too fast to look ahead of.
+      const ahead = sim.player.action === 'issen' ? 0 : 0.16;
+      leanX = sim.player.vx * ahead;
+      leanZ = sim.player.vz * ahead;
       if (sim.offer) {
         const { lotuses } = sim.offer;
         for (const { x, z } of lotuses) {

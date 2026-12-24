@@ -13,7 +13,7 @@ interface Control {
 
 const CONTROLS: readonly Control[] = [
   { action: 'Move', keys: [['W', 'A', 'S', 'D'], ['Arrows']], touch: 'Drag on the left side' },
-  { action: 'Dash through attacks', keys: [['Space'], ['Shift']], touch: 'Dash' },
+  { action: 'Dash through attacks and reeling foes', keys: [['Space'], ['Shift']], touch: 'Dash' },
   { action: 'Throw and recall blades', keys: [['E'], ['Right mouse']], touch: 'Volley' },
   { action: 'Blade wheel, once fervor is high', keys: [['R'], ['L']], touch: 'Wheel' },
   { action: 'Change formation', keys: [['C'], ['I']], touch: 'Tap the blades' },

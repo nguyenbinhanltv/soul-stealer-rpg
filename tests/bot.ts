@@ -4,6 +4,7 @@
  * tests use it to check the rules on thousands of ticks and to judge balance.
  */
 import { ARENA, BELL, CRESCENT, ELITE, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, OFFER, PLAYER, RIVAL, SLASH, STILL, TICK, TOAD } from '../src/game/config';
+import { isBare, isWithinFlash } from '../src/game/issen';
 import { Rng } from '../src/game/rng';
 import { createSim } from '../src/game/sim';
 import type { BiomeId, EnemyState, FormationId, GameEvent, PlayerInput, Sim, SimState, TelegraphState } from '../src/game/types';
@@ -49,6 +50,8 @@ export class Bot {
   private volleyWait = 0;
   /** Which lotus it goes for, as a share of the row; it takes some time to read what they hold. */
   private taste = -1;
+  /** Whom it has seen reel, and when it will have made up its mind to dash at them. */
+  private opening: Threat & { id: number } = { id: 0, heeded: false, from: 0 };
   private readLeft = 0;
 
   /** It takes up one formation and stays in it. */
@@ -62,6 +65,7 @@ export class Bot {
     const { input } = this;
     Object.assign(input, IDLE);
     this.fight(state);
+    this.pounce(state);
     this.evade(state);
     this.command(state);
     return input;
@@ -131,6 +135,21 @@ export class Bot {
       dx * inwards + dz * this.circling * 0.7 - (player.x / ARENA.radius) * home + (lamp ? (lamp.x - player.x) * towards : 0),
       dz * inwards - dx * this.circling * 0.7 - (player.z / ARENA.radius) * home + (lamp ? (lamp.z - player.z) * towards : 0),
     );
+  }
+
+  /** Goes for whoever reels, if it sees that in time. */
+  private pounce({ enemies, player, time }: SimState): void {
+    const prey = enemies.find((enemy) => isBare(enemy) && isWithinFlash(player, enemy));
+    if (!prey) {
+      this.opening.id = 0;
+      return;
+    }
+    if (this.opening.id !== prey.id) {
+      this.opening = { id: prey.id, heeded: this.rng.chance(this.skill.awareness), from: time + this.skill.reaction * this.rng.range(0.9, 1.8) };
+    }
+    if (!this.opening.heeded || time < this.opening.from || player.dashCooldownLeft > 0) return;
+    this.steer(prey.x - player.x, prey.z - player.z);
+    this.input.dash = true;
   }
 
   /** Has no favourites, so the balance is that of any three gifts. */

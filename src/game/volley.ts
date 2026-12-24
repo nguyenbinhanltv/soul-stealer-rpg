@@ -7,6 +7,7 @@ import { isAlive, isHittable } from './enemies/common';
 import { followFan, updateFan } from './fan';
 import { comeToRest, fly, flyHome, glide, linger, startFlight, startGlide, startReturn } from './flight';
 import { sendShockwave } from './hazards';
+import { isFlashing } from './issen';
 import { assignPrey, nearestEnemy } from './lock';
 import { clamp, countDown, length, share, TAU } from './math';
 import { flockPose, placeIn, ringAngle, wingOf, type Bearer, type SlotPose } from './places';
@@ -89,7 +90,7 @@ function advanceVolley(w: World): void {
   const wheelPressed = player.wheelBuffer > 0;
   switch (volley.phase) {
     case 'ready':
-      if (player.action === 'dash') break;
+      if (player.action === 'dash' || isFlashing(player)) break;
       if (wheelPressed && w.state.wheel.ready) raiseWheel(w);
       else if (pressed) launch(w);
       break;
@@ -231,7 +232,7 @@ function recall(w: World): void {
   volley.phase = 'recalling';
   // Blades that come back on their own must not break the ronin's stride.
   const free = player.action === 'idle' || player.action === 'run';
-  if (free || (plan.recallWanted && player.action !== 'dash')) setAction(player, 'recall', CAST_TIME);
+  if (free || (plan.recallWanted && player.action !== 'dash' && !isFlashing(player))) setAction(player, 'recall', CAST_TIME);
   emit(w, { type: 'recallStart', count: order });
 }
 

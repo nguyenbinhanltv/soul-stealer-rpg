@@ -20,6 +20,8 @@ const WIND_UP = 0.6;
 const START_SPIN = 3;
 /** The hub follows the ronin like something heavy, so a dash pulls the wheel along behind him. */
 const FOLLOW = share(15);
+/** The most metres it may fall behind: One Flash would leave it standing. */
+const LEASH = 2.4;
 const HEIGHT = 1.05;
 /** The far side rides higher than the near one, which shows the camera more of the wheel. */
 const TILT = 0.1;
@@ -79,8 +81,11 @@ export function spinWheel(w: World): void {
   wheel.presence = approach(wheel.presence, turning ? 1 : 0, RISE);
   if (wheel.presence === 0) return;
   w.wheel.age += TICK;
-  wheel.x += (player.x - wheel.x) * FOLLOW;
-  wheel.z += (player.z - wheel.z) * FOLLOW;
+  const gapX = player.x - wheel.x;
+  const gapZ = player.z - wheel.z;
+  const pull = Math.max(FOLLOW, 1 - LEASH / Math.max(LEASH, length(gapX, gapZ)));
+  wheel.x += gapX * pull;
+  wheel.z += gapZ * pull;
   wheel.angle += lerp(START_SPIN, WHEEL.spin, smoothstep(w.wheel.age / WIND_UP)) * TICK;
 }
 

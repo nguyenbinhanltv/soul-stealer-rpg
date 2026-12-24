@@ -1,6 +1,6 @@
 /** The blade fan, with dash and volley readiness on either side. */
 import type { CSSProperties } from 'react';
-import { BLADES, FORMATIONS, MAX_BLADES, MAX_TIER, RELICS, WHEEL } from '../../game/config';
+import { BLADES, FORMATIONS, ISSEN, MAX_BLADES, MAX_TIER, RELICS, WHEEL } from '../../game/config';
 import type { BladePhase, VolleyState } from '../../game/types';
 import { percent, roman } from '../format';
 import { BladeGlyph } from '../parts/BladeGlyph';
@@ -140,7 +140,8 @@ function Ability({ label, hotkey, ready, className }: AbilityProps) {
 
 function Dash() {
   const ready = useHud((s) => s.dash);
-  return <Ability label="Dash" hotkey="Space" ready={ready} className="ability--dash" />;
+  const cuts = useHud((s) => s.issen);
+  return <Ability label={cuts ? ISSEN.meaning : 'Dash'} hotkey="Space" ready={ready} className={cuts ? 'ability--dash ability--cuts' : 'ability--dash'} />;
 }
 
 export const VOLLEY_LABEL: Record<VolleyState['phase'], string> = {

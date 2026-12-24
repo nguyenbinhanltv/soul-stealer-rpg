@@ -4,6 +4,19 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-24: Nhất Thiểm, one flash
+
+- An enemy that reels stands open, and a dash at it becomes one cut from the sheath. He is behind it before anything is seen, puts the sword away with his back to it, and only when the guard clicks home does the cut tell.
+  - It fells umbrellas and toads, takes two fifths of a stone brute, 30 % of an elite and 5 % of a boss. Others who reel on the way are cut as well.
+  - The dash is ready again at once, so whoever finds the next opening goes from one to the next. Each stagger can be used once.
+  - Until now a stagger only gave time to hit harder. Breakers that crack stone, thunder swords that tear umbrellas down, lanterns they run into and a boss whose balance breaks all lead to it.
+- He sees it coming: a slit of light over whoever is open, with a ring that burns down as the chance runs out, and a dashed line to the one a dash would reach. The label of the dash says *One flash*.
+- New to see: the pond turns to ink while the sword is out, and only souls and danger keep their colour; a hair of light on the way, a long cut at the end. A clip of his own, `issen`: hand to the hilt, draw, cut, and the sword goes home (`scripts/ronin/clips.mjs`). No new sounds, only old ones at other pitches.
+- Rules in `src/game/issen.ts`, numbers in `ISSEN` (`src/game/config.ts`), effects in `src/render/vfx/issen.ts`, ink in `src/render/stillness.ts` and `post.ts`, tests in `tests/issen.test.ts`, pictures from `pnpm verify:web --part issen`.
+- Over 24 bot runs each, beginners fall at wave 17.1 (17.3 before), sensible players at 23.4 (22.6) and experts at 32.7 (30.6). At first the cut took more and could open an enemy again by itself, and everyone came two to three waves further. Enemies hit a little harder in return: their damage grows by 12 % from wave to wave instead of 11.5 %.
+- The bots found a fault on the way: the turning blade wheel was left standing where he set off. Now he drags it along.
+- Chosen with 18 of 20 points for feel, looks, cost and scope, ahead of a water dragon as a third boss (15) and a sandbox with a combat inspector (11).
+
 ### 2026-12-24: Thiềm Thừ, the moon toad
 
 - An enemy that is after his souls, not after him. It squats near the fight, and as soon as souls come loose its tongue snatches them out of the air. One of the seven stars on its back lights up for each, its belly swells, and it hops away with them, glowing like what it has stolen.
@@ -174,4 +187,5 @@ What was added after the first release, newest first, and what may come next.
 
 ## Ideas
 
+- A water dragon as a third boss (15 of 20).
 - A sandbox with a combat inspector (11 of 20).

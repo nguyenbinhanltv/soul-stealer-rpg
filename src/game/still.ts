@@ -4,9 +4,10 @@
  * used to take several, while the ronin and his blades go on as before.
  *
  * Those steps are whole ticks as ever, only further apart, so no rule about
- * enemies has to know about it.
+ * enemies has to know about it. One Flash slows them in the same way.
  */
 import { GIFTS, PLAYER, STILL, TICK } from './config';
+import { isFlashing } from './issen';
 import { countDown, EPSILON } from './math';
 import { emit, type World } from './world';
 
@@ -34,7 +35,7 @@ export function flow(w: World): boolean {
   still.since++;
   if (still.since < still.span) return false;
   still.since = 0;
-  still.span = still.left > STILL.waking ? STILL.span : still.left > 0 ? WAKING_SPAN : 1;
+  still.span = still.left > STILL.waking || isFlashing(w.state.player) ? STILL.span : still.left > 0 ? WAKING_SPAN : 1;
   still.clock += TICK;
   return true;
 }

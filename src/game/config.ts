@@ -232,6 +232,32 @@ export const STILL = {
   span: 4,
 } as const;
 
+/** Nhất Thiểm: a dash at an enemy that reels becomes one cut from the sheath, and he comes to a stand behind it. */
+export const ISSEN = {
+  name: 'Nhất Thiểm',
+  meaning: 'One flash',
+  /** Metres to the edge of whoever it is meant for, and how far off the line of the dash they may stand, in radians: with a direction, and without. */
+  reach: 5.4,
+  cone: 0.75,
+  wide: 1.6,
+  /** Seconds until he goes, those he takes to go through them, and when the cut tells. */
+  draw: 0.07,
+  pass: 0.11,
+  lands: 0.36,
+  lasts: 0.52,
+  /** Seconds afterwards in which he still cannot be hurt. */
+  cover: 0.12,
+  /** Metres he stands beyond their edge, and how far to the side of his way others who reel are cut as well. */
+  beyond: 1.7,
+  width: 0.8,
+  /** Damage before his strength, and the least it takes as a share of full health. Everyone else it fells. */
+  damage: 60,
+  share: { boss: 0.05, elite: 0.3, brute: 0.4 },
+  push: 3,
+  /** Fervor for each of them. */
+  fervor: 0.04,
+} as const;
+
 /** Phệ Hồn Trảm: once souls have filled the katana's edge, the finishing cut lets them fly as a crescent. */
 export const CRESCENT = {
   name: 'Phệ Hồn Trảm',
@@ -415,7 +441,7 @@ export const rivalHolds = (wave: number) => zoneOf(wave) % 2 === 0;
  * Enemy health and damage are multiplied by these for every wave after the first. From `full` on every blade
  * is at its best, and health grows by `late` instead. Damage never lets up, which is what ends a run.
  */
-export const WAVE_GROWTH = { hp: 1.2, full: 21, late: 1.08, damage: 1.115 } as const;
+export const WAVE_GROWTH = { hp: 1.2, full: 21, late: 1.08, damage: 1.12 } as const;
 
 export function foeHealth(wave: number): number {
   const early = Math.min(wave, WAVE_GROWTH.full) - 1;

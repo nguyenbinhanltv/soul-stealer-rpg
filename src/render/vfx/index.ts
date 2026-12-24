@@ -11,6 +11,7 @@ import { createFlourishes } from './flourishes';
 import { createFormation } from './formation';
 import { createImpacts } from './impacts';
 import { createClosing, createKit, createOpening } from './kit';
+import { createIssen } from './issen';
 import { createLightning } from './lightning';
 import { createLockOn } from './lockon';
 import { createLotuses } from './lotuses';
@@ -45,6 +46,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createCrescents(kit),
     createWheel(kit),
     createImpacts(kit),
+    createIssen(kit),
     createCounters(kit),
     createRelics(kit),
     createArts(kit),

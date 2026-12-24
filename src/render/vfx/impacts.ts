@@ -100,8 +100,9 @@ export function createImpacts(kit: Kit): SceneSystem {
         sparks.burst(NEEDLES, 6, e.x, e.y, e.z, e.dirX, 0.1, e.dirZ, COLORS.soul);
         spill(e, 1);
         break;
+      case 'issen':
       case 'heaven':
-        // The lightning itself is seen to elsewhere.
+        // The cut and the lightning are seen to elsewhere.
         spill(e, 0.7);
         break;
       case 'peaks':

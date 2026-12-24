@@ -25,7 +25,7 @@ export interface HudGift {
 export interface HudBanner {
   /** Changes with every new banner, so it can key an animation. */
   id: number;
-  kind: 'wave' | 'boss' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'temper' | 'omen' | 'formation' | 'counter' | 'relic';
+  kind: 'wave' | 'boss' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'temper' | 'omen' | 'formation' | 'counter' | 'relic' | 'issen';
   title: string;
   sub: string;
 }
@@ -58,6 +58,8 @@ export interface HudState {
   autoSlash: boolean;
   /** 0..1, 1 = ready. */
   dash: number;
+  /** Somebody stands open within reach, and a dash would cut them down. */
+  issen: boolean;
   volley: VolleyState['phase'];
   volleyReady: number;
   formation: FormationId;
@@ -116,6 +118,7 @@ export const INITIAL_HUD: HudState = {
   wheelReady: false,
   autoSlash: true,
   dash: 1,
+  issen: false,
   volley: 'ready',
   volleyReady: 1,
   formation: 'peacock',

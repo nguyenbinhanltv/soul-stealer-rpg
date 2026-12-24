@@ -1,11 +1,19 @@
-/** What still water does to the picture: a ring runs through it, the colours sink, and the air holds its breath. */
+/**
+ * What still water does to the picture: a ring runs through it, the colours sink,
+ * and the air holds its breath. One Flash goes further, and for as long as it
+ * takes to put a sword away the pond is ink.
+ */
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
+import { ISSEN } from '../game/config';
 import type { SimState } from '../game/types';
 import type { Feedback } from './post';
 
 /** Seconds in which it closes in and lets go again. */
 const CLOSES = 0.09;
 const OPENS = 0.32;
+/** The same for the ink. */
+const FALLS = 0.05;
+const LIFTS = 0.24;
 /** The ring in the picture: how long it runs, and how far in screen heights. */
 const RING = { life: 0.75, from: 0.03, reach: 1.25 };
 /** Pace left to petals, snow, wind and water. */
@@ -14,13 +22,15 @@ const HUSH = 0.1;
 export class Stillness {
   /** 0 as usual, 1 while the pond is still. */
   private depth = 0;
+  /** 1 while the sword is out. */
+  private ink = 0;
   private age: number = RING.life;
   private readonly from = new Vector3();
   private readonly seen = new Vector3();
 
   /** How fast the season moves. */
   get pace(): number {
-    return MathUtils.lerp(1, HUSH, this.depth);
+    return MathUtils.lerp(1, HUSH, Math.max(this.depth, this.ink));
   }
 
   begin(x: number, z: number): void {
@@ -32,12 +42,15 @@ export class Stillness {
   update(dt: number, simDt: number, sim: Readonly<SimState>): void {
     const goal = sim.still.left > 0 ? 1 : 0;
     this.depth = MathUtils.clamp(this.depth + (goal ? dt / CLOSES : -dt / OPENS), 0, 1);
+    const drawn = sim.player.action === 'issen' && sim.player.actionTime < ISSEN.lands;
+    this.ink = MathUtils.clamp(this.ink + (drawn ? dt / FALLS : -dt / LIFTS), 0, 1);
     this.age = Math.min(RING.life, this.age + simDt);
   }
 
-  /** Runs once the camera is in place. `strength` 0 leaves the picture unbent. */
+  /** Runs once the camera is in place. `strength` 0 leaves the picture unbent, and the day as bright as it was. */
   show(feedback: Feedback, camera: PerspectiveCamera, strength: number): void {
     feedback.still = MathUtils.smoothstep(this.depth, 0, 1);
+    feedback.ink = MathUtils.smoothstep(this.ink, 0, 1) * strength;
     const t = this.age / RING.life;
     const { ring } = feedback;
     if (t >= 1) {

@@ -6,6 +6,7 @@ import { loose } from './crescent';
 import { isHeavy } from './enemies';
 import { isAlive, isAloft, isHittable } from './enemies/common';
 import { changeFormation, swiftness } from './formation';
+import { isFlashing, landIssen, pass, tryIssen } from './issen';
 import { approach, clamp, countDown, EPSILON, length, lerp, share, smoothstep, turnBetween, turnTowards } from './math';
 import { refreshMultipliers } from './progression';
 import { isStill } from './still';
@@ -19,7 +20,7 @@ const BUFFER = 0.2;
 /** The combo goes on if the next slash starts within this pause. */
 const COMBO_PAUSE = 0.55;
 /** Share of the running speed left during each action. */
-const PACE = { idle: 1, run: 1, dash: 1, slash: 0.5, cast: 0.5, recall: 1, hurt: 0.5, dead: 0 } as const;
+const PACE = { idle: 1, run: 1, dash: 1, issen: 0.6, slash: 0.5, cast: 0.5, recall: 1, hurt: 0.5, dead: 0 } as const;
 const TURN = { run: share(17), slash: share(32), maxRun: 0.3, maxSlash: 0.6 };
 /** Knockback speed of the three slashes for something as light as a husk. */
 const SLASH_PUSH = [2.4, 2.4, 5] as const;
@@ -38,7 +39,7 @@ export function updatePlayer(w: World, input: PlayerInput): void {
   if (input.dash) player.dashBuffer = BUFFER;
   if (input.volley) player.volleyBuffer = BUFFER;
   if (input.wheel) player.wheelBuffer = BUFFER;
-  if (player.dashBuffer > 0 && player.dashCooldownLeft === 0) startDash(w, input);
+  if (player.dashBuffer > 0 && player.dashCooldownLeft === 0 && !isFlashing(player)) startDash(w, input);
   progress(w, input);
   turn(w, input);
   move(w, input);
@@ -86,6 +87,7 @@ function startDash(w: World, input: PlayerInput): void {
   player.invulnLeft = Math.max(player.invulnLeft, PLAYER.dashInvuln);
   player.pushX = 0;
   player.pushZ = 0;
+  if (tryIssen(w, player.dashX, player.dashZ, moving)) return;
   setAction(player, 'dash', PLAYER.dashDuration);
   const { x, z, dashX, dashZ } = player;
   emit(w, { type: 'dash', x, z, dirX: dashX, dirZ: dashZ, duration: PLAYER.dashDuration });
@@ -94,6 +96,7 @@ function startDash(w: World, input: PlayerInput): void {
 function progress(w: World, input: PlayerInput): void {
   const { player } = w.state;
   if (player.action === 'slash' && !player.slashLanded && player.actionTime >= player.actionDuration * SLASH.hitAt - EPSILON) landSlash(w);
+  if (player.action === 'issen') landIssen(w);
   if (player.actionDuration > 0 && player.actionTime >= player.actionDuration - EPSILON) finishAction(player);
   if (player.action !== 'idle' && player.action !== 'run') return;
   if (trySlash(w, input)) return;
@@ -197,6 +200,7 @@ function turn(w: World, input: PlayerInput): void {
       return;
     }
     case 'dash':
+    case 'issen':
       face(player, player.dashX, player.dashZ);
       return;
     case 'cast': {
@@ -222,6 +226,9 @@ function move(w: World, input: PlayerInput): void {
     const speed = PLAYER.dashSpeed * lerp(1, DASH_FADE, smoothstep((t - 0.6) / 0.4));
     player.vx = player.dashX * speed;
     player.vz = player.dashZ * speed;
+    if (w.state.blessings.gale > 0) cutThrough(w);
+  } else if (isFlashing(player)) {
+    pass(player);
     if (w.state.blessings.gale > 0) cutThrough(w);
   } else {
     steer(w, player, input);

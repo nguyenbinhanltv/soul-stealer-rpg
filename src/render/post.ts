@@ -76,6 +76,7 @@ uniform float uHurt;
 uniform float uDrain;
 uniform float uFade;
 uniform float uStill;
+uniform float uInk;
 uniform vec4 uRing; // centre, radius in screen heights, strength
 uniform vec3 uShadowTint;
 uniform vec3 uHighlightTint;
@@ -97,7 +98,7 @@ vec3 hush(vec3 c) {
   float peak = max(max(c.r, c.g), max(c.b, 1e-3));
   float danger = smoothstep(0.5, 0.74, (c.r - max(c.g, c.b)) / peak) * smoothstep(0.4, 0.75, peak);
   float soul = smoothstep(0.34, 0.62, (min(c.g, c.b) - c.r) / peak) * smoothstep(0.25, 0.6, peak);
-  vec3 ink = dot(c, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.7, 0.9, 1.1);
+  vec3 ink = dot(c, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.7, 0.9, 1.1) * (1.0 - 0.72 * uInk);
   return mix(c, ink, 0.8 * (1.0 - max(danger, soul)));
 }
 
@@ -121,7 +122,7 @@ void main() {
 
   vec2 q = vUv - 0.5;
   float edge = dot(q, q);
-  c = mix(c, hush(c) * (1.0 - 0.5 * smoothstep(0.03, 0.42, edge)), uStill);
+  c = mix(c, hush(c) * (1.0 - 0.5 * smoothstep(0.03, 0.42, edge)), max(uStill, uInk));
   c *= 1.0 - smoothstep(0.12, 0.62, edge) * 0.62;
   c += vec3(0.16, 0.42, 0.5) * crest * 0.35;
   c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), uDrain);
@@ -146,12 +147,14 @@ export interface Feedback {
   drain: number;
   fade: number;
   still: number;
+  /** Night falls on everything that is neither soul nor danger. */
+  ink: number;
   /** A ring of bent light: its centre on the screen, its radius in screen heights, its strength. */
   readonly ring: Vector4;
 }
 
 export class PostPipeline {
-  readonly feedback: Feedback = { hurt: 0, drain: 0, fade: 0, still: 0, ring: new Vector4() };
+  readonly feedback: Feedback = { hurt: 0, drain: 0, fade: 0, still: 0, ink: 0, ring: new Vector4() };
 
   private sceneTarget: WebGLRenderTarget;
   private readonly mips: WebGLRenderTarget[] = [];
@@ -192,6 +195,7 @@ export class PostPipeline {
       uDrain: { value: 0 },
       uFade: { value: 0 },
       uStill: { value: 0 },
+      uInk: { value: 0 },
       uRing: { value: this.feedback.ring },
       uShadowTint: { value: new Color() },
       uHighlightTint: { value: new Color(1, 1, 1) },
@@ -253,6 +257,7 @@ export class PostPipeline {
     u.uDrain.value = this.feedback.drain;
     u.uFade.value = this.feedback.fade;
     u.uStill.value = this.feedback.still;
+    u.uInk.value = this.feedback.ink;
     u.uShadowTint.value.copy(palette.shadowTint);
     u.uHighlightTint.value.copy(palette.highlightTint);
     u.uExposure.value = palette.exposure;

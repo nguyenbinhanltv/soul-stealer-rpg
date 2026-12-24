@@ -44,7 +44,8 @@ export interface PlayerInput {
   toggleAuto: boolean;
 }
 
-export type PlayerAction = 'idle' | 'run' | 'dash' | 'slash' | 'cast' | 'recall' | 'hurt' | 'dead';
+/** `issen`: One Flash, a dash through somebody who reels. */
+export type PlayerAction = 'idle' | 'run' | 'dash' | 'issen' | 'slash' | 'cast' | 'recall' | 'hurt' | 'dead';
 
 /**
  * Lasting gifts, one of three at a time.
@@ -224,6 +225,8 @@ export interface EnemyState {
   attack: AttackId | null;
   /** The attack follows straight on from another of its kind: the mirrored second cut, or the full leap after the hop. */
   encore: boolean;
+  /** One Flash has cut it already while it reels like this. */
+  severed: boolean;
   /** 1 on the tick it was hit, fading to 0. */
   flash: number;
   /** How often blades of the family that undoes it have struck it, up to UNDOING.most: cracks in stone, holes in paper. */
@@ -550,7 +553,7 @@ export interface SimState {
   stats: RunStats;
 }
 
-export type DamageSource = 'katana' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky' | 'moon' | 'heaven' | 'peaks';
+export type DamageSource = 'katana' | 'issen' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky' | 'moon' | 'heaven' | 'peaks';
 
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
@@ -600,6 +603,10 @@ export type GameEvent =
   | { type: 'wheelTurn'; x: number; z: number }
   | { type: 'wheelRelease'; x: number; z: number; count: number }
   | { type: 'dash'; x: number; z: number; dirX: number; dirZ: number; duration: number }
+  /** One Flash: he sets off along this unit vector, through all of these, and will stand at the other point. */
+  | { type: 'issen'; x: number; z: number; toX: number; toZ: number; dirX: number; dirZ: number; enemyIds: number[] }
+  /** His sword is back in its sheath and the cut tells, on this many. */
+  | { type: 'issenLand'; x: number; z: number; dirX: number; dirZ: number; count: number }
   | { type: 'dodge'; x: number; z: number }
   /** That dodge came at the last moment, and the pond goes still. */
   | { type: 'still'; x: number; z: number; duration: number }

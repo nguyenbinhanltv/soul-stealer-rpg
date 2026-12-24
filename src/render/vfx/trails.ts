@@ -1,6 +1,7 @@
 /** Ribbons behind the katana, behind every blade in flight, and behind those that take up a new formation. */
 import { Color, Vector3 } from 'three';
 import { CRESCENT, TIER_SCALE } from '../../game/config';
+import { isPassing } from '../../game/issen';
 import type { BladeArchetype } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { TIER_COLORS, TIER_GLOW } from '../palette';
@@ -70,7 +71,7 @@ export function createTrails(kit: Kit): SceneSystem {
       katana.expire(now, KATANA_LIFE);
       katana.draw(ribbons, now, eye, katanaLook);
 
-      if (player.action === 'dash') {
+      if (player.action === 'dash' || isPassing(player)) {
         if (now - lastDash > 0.05) rush.clear();
         body.copy(anchors.root).setY(RUSH.height);
         rush.record(now, body, body);

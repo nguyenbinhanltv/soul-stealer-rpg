@@ -100,6 +100,11 @@
 .thumb:active .thumb__disc {
   background: rgb(var(--paper) / 0.4);
 }
+/* A dash would be the cut: the disc lights up. */
+.thumb--cuts .thumb__disc {
+  background: rgb(var(--paper) / 0.34);
+  box-shadow: 0 0 0 4px rgb(var(--paper) / 0.3);
+}
 .thumb--volley .icon {
   transition: transform 300ms var(--ease-out);
 }

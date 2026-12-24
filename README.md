@@ -22,7 +22,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **Waves without end**, each harder than the last, through spring, autumn and winter. Every fifth brings a boss: a stone warden with an art for each season, or the ronin's own reflection.
 - **Omens from wave 11 on.** Thunder rain, a blood moon and an eclipse each change one rule.
 - **Blessings.** Three lotuses open between waves, and he may take the gift of one. There are eight, with three levels each.
-- **Moments of skill.** A dodge at the last instant slows every enemy, a katana full of souls lets its third cut fly, and high fervor turns the blades into a wheel.
+- **Moments of skill.** A dash at an enemy that reels becomes *Nhất Thiểm*, one cut from the sheath that tells when the sword is home again. A dodge at the last instant slows every enemy, a katana full of souls lets its third cut fly, and high fervor turns the blades into a wheel.
 - **A leaderboard**, for all time and for the week.
 
 | | |
@@ -37,13 +37,15 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | An awakened moon sabre | An awakened thunder sword |
 | ![A bronze toad with seven glowing stars on its back, hopping away](docs/images/toad.jpg) | ![The toad in the air above a red circle on the ground](docs/images/toad-leap.jpg) |
 | A moon toad on the run with stolen souls | It leaps, and the ground shows where |
+| ![A stone brute that reels, with a slit of cyan light over it and a dashed line leading there from the ronin](docs/images/issen-open.jpg) | ![The ronin on one knee behind the brute, a long cut of light through both](docs/images/issen.jpg) |
+| It reels and stands open | One flash |
 
 ## Controls
 
 | Action | Keyboard and mouse | Touch |
 |---|---|---|
 | Move | W A S D or arrow keys | Drag on the left side |
-| Dash through attacks; at the last moment it slows every enemy | Space or Shift | Dash |
+| Dash through attacks; at the last moment it slows every enemy, and through one that reels it cuts | Space or Shift | Dash |
 | Throw and recall blades | E, K or right mouse button | Volley |
 | Blade wheel, once fervor is high | R or L | Wheel |
 | Next formation: peacock, bell, geese | C or I | Tap the blades |
@@ -101,7 +103,7 @@ The game is a static site built with Vite, Three.js, React and TypeScript. The r
 
 The nine flying weapons are painted by code as well: `scripts/blender/models/blades.py` describes each of them once, and both the mesh and its picture come from that description. [docs/flying-blades-plan.md](docs/flying-blades-plan.md) tells what they mean.
 
-The ronin is made differently. His figure comes from the Character workshop of AAA Studio and lies finished in `scripts/ronin/figure.glb`; his fifteen clips are written in code beside it. `pnpm assets:build --only ronin` puts both together without Blender.
+The ronin is made differently. His figure comes from the Character workshop of AAA Studio and lies finished in `scripts/ronin/figure.glb`; his sixteen clips are written in code beside it. `pnpm assets:build --only ronin` puts both together without Blender.
 
 Commit the GLB files together with the manifest. The game requests each model with its hash from the manifest, so browsers fetch a changed model again.
 
