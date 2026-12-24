@@ -67,8 +67,8 @@ export function createKit(ctx: RenderContext): Kit {
     rubble: new Shards(ctx, uniforms, ctx.assets.parts('props', 'rubble')[0].geometry.clone()),
     scraps: new Scraps(ctx, uniforms),
     debris: new Debris(ctx, uniforms),
-    blades: new BladePoses(ctx.assets, MAX_BLADES),
-    fangs: new BladePoses(ctx.assets, RIVAL.blades[1]),
+    blades: new BladePoses(ctx.assets, ctx.stages.own, MAX_BLADES),
+    fangs: new BladePoses(ctx.assets, ctx.stages.rival, RIVAL.blades[1]),
   };
 }
 

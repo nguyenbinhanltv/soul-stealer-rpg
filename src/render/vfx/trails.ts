@@ -4,7 +4,7 @@ import { CRESCENT, TIER_SCALE } from '../../game/config';
 import { isPassing } from '../../game/issen';
 import type { BladeArchetype } from '../../game/types';
 import type { SceneSystem } from '../contracts';
-import { TIER_COLORS, TIER_GLOW } from '../palette';
+import { FAMILY_COLORS, TIER_GLOW } from '../palette';
 import { smooth } from './math';
 import type { Kit } from './kit';
 import { RIBBON, type RibbonStyle } from './ribbons';
@@ -97,7 +97,7 @@ export function createTrails(kit: Kit): SceneSystem {
           look.style = WHEELING.style;
           look.life = WHEELING.life;
           look.facing = 0;
-          look.tint.copy(TIER_COLORS[pose.tier]);
+          look.tint.copy(FAMILY_COLORS[pose.archetype]);
           look.strength = (0.5 + TIER_GLOW[pose.tier] * 0.2) * WHEELING.strength;
           trail.record(now, pose.base, pose.tip);
         } else if (regrouping && !hostile && pose.present && pose.phase === 'orbit') {
@@ -105,7 +105,7 @@ export function createTrails(kit: Kit): SceneSystem {
           look.life = REGROUP.life;
           look.opens = 0;
           look.facing = REGROUP.width * TIER_SCALE[pose.tier];
-          look.tint.copy(TIER_COLORS[pose.tier]);
+          look.tint.copy(FAMILY_COLORS[pose.archetype]);
           look.strength = (0.5 + TIER_GLOW[pose.tier] * 0.2) * REGROUP.strength * (1 - smooth(REGROUP.lasts * 0.6, REGROUP.lasts, formation.time));
           trail.record(now, pose.middle, pose.middle);
         } else if (moving) {
@@ -114,7 +114,7 @@ export function createTrails(kit: Kit): SceneSystem {
           look.life = hand.life;
           look.opens = hand.opens;
           look.facing = hand.width ? hand.width * TIER_SCALE[pose.tier] : pose.base.distanceTo(pose.tip) / 2;
-          look.tint.copy(hostile ? COLORS.hostile : TIER_COLORS[pose.tier]);
+          look.tint.copy(hostile ? COLORS.hostile : FAMILY_COLORS[pose.archetype]);
           // Dims as the blade slips back into the fan, so six of them do not flood the ronin.
           const home = pose.phase === 'recall' && !hostile ? smooth(0.5, 2.6, pose.middle.distanceTo(anchors.back)) : 1;
           const falls = pose.archetype !== 'crush' || pose.phase === 'recall' || pose.middle.y < entry.height;

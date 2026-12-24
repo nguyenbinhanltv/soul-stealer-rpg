@@ -4,7 +4,8 @@ import { MAX_TIER, TIER_SCALE } from '../../game/config';
 import type { BladeArchetype, BladePhase, BladeState, BladeTier } from '../../game/types';
 import { LAYER_REFLECT, type AssetLibrary } from '../contracts';
 import type { Environment } from '../environment';
-import { formOf, TIER_COLORS, TIER_GLOW, sizeOf } from '../palette';
+import { FAMILY_COLORS, formOf, GOLD, TIER_GLOW, sizeOf } from '../palette';
+import type { Shown } from '../stage';
 import { fxOf, type FxUniforms } from '../stylized';
 import { flatParts, floating, habitsOf, Pieces, type Habit, type Places } from './living';
 import { addAfter, extendShader } from './patch';
@@ -13,7 +14,7 @@ import { RONIN_ORDER } from './shade';
 import { hemsOf, Silk, type Hem, type Silks } from './silks';
 import { SwordLight } from './swordLight';
 import { turnBetween } from './turns';
-import { weld, weldedMaterial, type Part, type Rims } from './weld';
+import { weld, weldedMaterial, type Metals, type Part, type Rims } from './weld';
 
 const ARCHETYPES: readonly BladeArchetype[] = ['slash', 'pierce', 'crush'];
 
@@ -36,7 +37,7 @@ export class Forms {
     for (const archetype of ARCHETYPES) {
       this.of[archetype] = [1, 2, 3].map((n) => {
         const name = `blade_${archetype}_${n}`;
-        const { geometry: steel, picture: paint } = weld(assets.parts('blades', name) as Part[], BLADE_RIMS);
+        const { geometry: steel, picture: paint } = weld(assets.parts('blades', name) as Part[], BLADE_RIMS, undefined, BLADE_METALS);
         steel.computeBoundingBox();
         picture = paint;
         const light = flatParts(assets.parts('blades', `light_${archetype}_${n}`)[0].geometry);
@@ -64,19 +65,20 @@ export class Forms {
  * flame along its outline burns, how far its parts spread, and how fast they whirl.
  */
 const MOOD: Record<BladePhase, { glow: number; aura: number; flame: number; open: number; whirl: number }> = {
-  orbit: { glow: 1, aura: 0.15, flame: 0.08, open: 0.5, whirl: 0 },
-  wheel: { glow: 1.7, aura: 0.9, flame: 0.75, open: 0.25, whirl: 1 },
-  aim: { glow: 1.6, aura: 0.8, flame: 0.55, open: 1.35, whirl: 0.3 },
-  flight: { glow: 2, aura: 1.3, flame: 1, open: 0, whirl: 1 },
-  hold: { glow: 1.25, aura: 0.4, flame: 0.3, open: 1, whirl: 0.1 },
-  recall: { glow: 1.8, aura: 1.1, flame: 0.8, open: 0.6, whirl: 0.8 },
-  ride: { glow: 1.7, aura: 0.8, flame: 0.7, open: 0.2, whirl: 0.4 },
-  dart: { glow: 2.1, aura: 1.4, flame: 1, open: 0, whirl: 1 },
+  // At rest there is only metal, with the light inside it, and all parts are folded.
+  orbit: { glow: 1, aura: 0, flame: 0, open: 0, whirl: 0 },
+  wheel: { glow: 1.7, aura: 0.4, flame: 0.75, open: 0.25, whirl: 1 },
+  aim: { glow: 1.6, aura: 0.3, flame: 0.55, open: 1.35, whirl: 0.3 },
+  flight: { glow: 2, aura: 0.6, flame: 1, open: 0, whirl: 1 },
+  hold: { glow: 1.25, aura: 0.1, flame: 0.2, open: 1, whirl: 0.1 },
+  recall: { glow: 1.8, aura: 0.45, flame: 0.8, open: 0.6, whirl: 0.8 },
+  ride: { glow: 1.7, aura: 0.35, flame: 0.7, open: 0.2, whirl: 0.4 },
+  dart: { glow: 2.1, aura: 0.7, flame: 1, open: 0, whirl: 1 },
 };
-/** What is added to a blade at his side that undoes the enemy he has locked on to: it flares up when it scents it, and then smoulders. */
-const CALLED = { glow: 0.9, aura: 1.05, flame: 0.9, open: 0.6, smoulder: 0.62 };
+/** What is added to a blade at his side that undoes the enemy he has locked on to: it flares up when it scents it, and then smoulders. Of the flame hardly an ember is left. */
+const CALLED = { glow: 0.9, aura: 0.5, flame: 0.9, open: 0.6, smoulder: 0.62, ember: 0.16 };
 /** What a blade that has awakened has more than others, whatever it does. */
-const AWAKE = { glow: 0.2, aura: 0.3, flame: 0.32 };
+const AWAKE = { glow: 0.2, aura: 0.1, flame: 0.32 };
 /** Per second: how quickly it answers, and how quickly the flare dies down. */
 const ANSWER = 9;
 const CALM = 2.2;
@@ -105,6 +107,10 @@ const GROWS = 20;
 /** Blades that lean less than this to one side have no outer edge. */
 const LEANING = 0.1;
 
+const NONE = new Color(0, 0, 0);
+/** Silver is so much paler than the other lights that little of it does. */
+const PALE = 0.5;
+
 const along = new Vector3();
 const edge = new Vector3();
 const wanted = new Vector3();
@@ -120,14 +126,42 @@ const air = new Vector3();
 const THINNEST = 0.06;
 
 /**
- * Lets the inlays burn, a gleam run over the steel now and then, and the whole
- * blade shine like iron from the forge, in the colour given. `gleam` is where on
- * the way from grip to point the gleam is, `clock` the age of the blade.
+ * What polished metal mirrors: a night sky with one bright gap between the clouds, low over the water, a thin one overhead, and the shimmer of the pond below.
+ * The surroundings themselves are far too even to flash. `e` is how high it looks, `soft` how blurred it is.
  */
-const forge = (material: MeshStandardMaterial, heat: IUniform<Color>, gleam: IUniform<number>, clock: IUniform<number>) =>
+const NIGHT = /* glsl */ `
+uniform vec3 uHeat;
+uniform vec3 uGold;
+uniform float uGleam;
+uniform float uClock;
+uniform float uThin;
+varying vec3 vSpine;
+float night(float e, float soft) {
+  float low = smoothstep(0.05 - soft, 0.05 + soft, e) * (1.0 - smoothstep(0.24 - soft, 0.24 + soft * 1.5, e));
+  float high = smoothstep(0.60 - soft, 0.60 + soft, e) * (1.0 - smoothstep(0.68 - soft, 0.68 + soft, e));
+  float pond = smoothstep(-0.30 + soft, -0.36 - soft, e) * (1.0 - smoothstep(-0.52 + soft, -0.60 - soft, e));
+  return low + 0.4 * high + 0.35 * pond + 0.05 + 0.10 * saturate(e);
+}`;
+
+/** Clean steel has no colour of its own, and bronze and iron are dark where nobody polishes them. */
+const METAL = /* glsl */ `
+float clean = smoothstep(0.9, 1.0, vSurface.y);
+if (metalnessFactor > 0.0) diffuseColor.rgb = mix(pow(diffuseColor.rgb, vec3(1.45)), vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))) * vec3(0.90, 0.97, 1.06), clean);`;
+
+/**
+ * Lets the inlays burn, the steel mirror a sky of its own, a gleam run over it now and then, and the whole
+ * blade shine like iron from the forge, in the colour given. `gleam` is where on
+ * the way from grip to point the gleam is, `clock` the age of the blade, `thin` the share of it one can see through.
+ */
+const forge = (material: MeshStandardMaterial, { clock, gleam, gold, heat, thin }: Embers) =>
   extendShader(material, 'forge', (shader) => {
-    Object.assign(shader.uniforms, { uHeat: heat, uGleam: gleam, uClock: clock });
-    addAfter(shader, 'fragmentShader', '#include <common>', 'uniform vec3 uHeat;\nuniform float uGleam;\nuniform float uClock;');
+    Object.assign(shader.uniforms, { uHeat: heat, uGold: gold, uGleam: gleam, uClock: clock, uThin: thin });
+    addAfter(shader, 'vertexShader', '#include <common>', 'varying vec3 vSpine;');
+    addAfter(shader, 'vertexShader', '#include <begin_vertex>', 'vSpine = normalize(mat3(modelMatrix) * vec3(0.0, 1.0, 0.0));');
+    addAfter(shader, 'fragmentShader', '#include <common>', NIGHT);
+    addAfter(shader, 'fragmentShader', '#include <metalnessmap_fragment>', METAL);
+    // A veil of single points: whatever is behind shows through, and nothing has to be sorted.
+    addAfter(shader, 'fragmentShader', '#include <clipping_planes_fragment>', 'if (uThin > 0.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < uThin) discard;');
     addAfter(
       shader,
       'fragmentShader',
@@ -140,8 +174,17 @@ const forge = (material: MeshStandardMaterial, heat: IUniform<Color>, gleam: IUn
         float peak = max(emissive.r, max(emissive.g, emissive.b));
         totalEmissiveRadiance += mix(emissive, vec3(peak), 0.45 * shine * shine * wave) * (shine * wave * 0.62);
         float band = up + (vStWorld.x + vStWorld.z) * 0.12 - uGleam;
-        // It never quite lies in the dark, or six of them would be lost against the night.
-        totalEmissiveRadiance += diffuseColor.rgb * ((0.10 + exp(-band * band * 170.0) * 1.5) * (1.0 - shine));
+        totalEmissiveRadiance += (diffuseColor.rgb * 1.5 + uGold * 0.35) * (exp(-band * band * 420.0) * (1.0 - shine));
+        // Blades are hollow ground, so the gap in the sky runs along them when they turn, instead of lighting all of one at once.
+        vec3 spine = normalize(vSpine);
+        vec3 hollow = normalize(stNormal + spine * ((up - 0.5) * 0.55));
+        vec3 mirrored = reflect(normalize(vStWorld - cameraPosition), hollow);
+        float seen = night(dot(mirrored, normalize(vec3(0.0, 1.0, 0.0) + spine * 0.7)), 0.02 + 0.45 * roughnessFactor * roughnessFactor);
+        float dull = 1.0 - shine;
+        reflectedLight.indirectSpecular *= 1.0 - 0.6 * clean;
+        reflectedLight.directSpecular += diffuseColor.rgb * (seen * metalnessFactor * 2.1 * dull);
+        // The middle of the flash is brighter than anything that is merely lit.
+        totalEmissiveRadiance += diffuseColor.rgb * (clean * dull * 0.9 * smoothstep(0.75, 1.1, seen));
         totalEmissiveRadiance += uHeat * (0.4 + 0.6 * pow2(dot(normal, normalize(vViewPosition))));
       }`,
     );
@@ -151,17 +194,28 @@ const forge = (material: MeshStandardMaterial, heat: IUniform<Color>, gleam: IUn
 export interface Embers {
   span: IUniform<Vector2>;
   heat: IUniform<Color>;
+  /** The colour of the gleam, or black for that of the metal. */
+  gold: IUniform<Color>;
   gleam: IUniform<number>;
   clock: IUniform<number>;
+  thin: IUniform<number>;
 }
 
-export const embers = (): Embers => ({ span: { value: new Vector2() }, heat: { value: new Color() }, gleam: { value: -1 }, clock: { value: 0 } });
+export const embers = (): Embers => ({
+  span: { value: new Vector2() }, heat: { value: new Color() }, gold: { value: new Color(0, 0, 0) }, gleam: { value: -1 }, clock: { value: 0 }, thin: { value: 0 },
+});
 
 /** Painted steel whose parts float, whose inlays burn, and which comes and goes from one end to the other. */
-export const forgedMaterial = (env: Environment, picture: Texture | null, places: Places, { clock, gleam, heat, span }: Embers): MeshStandardMaterial =>
-  floating(forge(riseWhenBurning(weldedMaterial(env, { picture, thin: false }), span), heat, gleam, clock), places);
+export const forgedMaterial = (env: Environment, picture: Texture | null, places: Places, embers: Embers): MeshStandardMaterial =>
+  floating(forge(riseWhenBurning(weldedMaterial(env, { picture, thin: false }), embers.span), embers), places);
 
 export const BLADE_RIMS: Rims = { default: 0.45, M_Silver: 0.75, M_Cloth: 0.2 };
+/** Steel is a mirror, bronze and iron are polished where hands and years have been at them. */
+export const BLADE_METALS: Metals = {
+  M_Silver: { roughness: 0.2, metalness: 1 },
+  M_Bronze: { roughness: 0.4, metalness: 0.7 },
+  M_Iron: { roughness: 0.42, metalness: 0.7 },
+};
 
 /** Seconds between two gleams, and how long one takes to run from grip to point. */
 export const GLEAM = { every: 5.5, takes: 0.9 };
@@ -183,8 +237,11 @@ export class BladeView {
   private form: Form;
   private roll = 0;
   private tier: BladeTier = 1;
+  private color = FAMILY_COLORS.slash;
   private age = 0;
   private size = 1;
+  /** How much larger it is shown than it is, see stage.ts. */
+  private shown = 1;
   private glow = 1;
   private aura = 0;
   private burning = 0;
@@ -224,13 +281,14 @@ export class BladeView {
   /** Shows any shape at a size nobody can see, so that everything it needs is uploaded. */
   rehearse(n: number): void {
     this.put(this.forms.of[ARCHETYPES[n % 3]][Math.floor(n / 3) % 3]);
-    this.flame.burn(TIER_COLORS[1], 1, 0, 0);
+    this.flame.burn(FAMILY_COLORS.slash, 1, 0, 0);
     this.mesh.scale.setScalar(1e-4);
   }
 
-  take(blade: BladeState): void {
+  take(blade: BladeState, { at, direction, size }: Shown): void {
     this.id = blade.id;
     this.size = TIER_SCALE[blade.tier];
+    this.shown = size;
     this.age = 0;
     this.leaving = 0;
     this.answer = this.flare = 0;
@@ -240,9 +298,9 @@ export class BladeView {
     this.glow = mood.glow;
     this.aura = mood.aura;
     this.burning = mood.flame;
-    this.direction.set(blade.pdx, blade.pdy, blade.pdz);
+    this.direction.copy(direction);
     this.mesh.quaternion.setFromUnitVectors(along.set(0, 1, 0), this.direction);
-    this.last.set(blade.px, blade.py, blade.pz);
+    this.last.copy(at);
     this.pieces.scatter(SCATTERED);
     this.wear(blade);
     this.mesh.position.copy(this.last);
@@ -253,15 +311,17 @@ export class BladeView {
   }
 
   /**
-   * `facing` is the heading of whoever carries it, `eye` where the camera is, and `veil` how much of it is hidden, 0 to 1.
+   * `shown` is where the stage wants it, `facing` the heading of the fan, `eye` where the camera is, and `veil` how much of it is hidden, 0 to 1.
    * `called`: it undoes the enemy in sight. `bank`: how far whoever rides it leans to the left, in radians.
    */
-  follow(blade: BladeState, dt: number, alpha: number, facing: number, eye: Vector3, veil: number, called: boolean, bank = 0): void {
+  follow(blade: BladeState, shown: Shown, dt: number, alpha: number, facing: number, eye: Vector3, veil: number, called: boolean, bank = 0): void {
     const { last, mesh, direction } = this;
     this.age += dt;
     if (blade.tier !== this.tier) this.wear(blade);
-    mesh.position.set(MathUtils.lerp(blade.px, blade.x, alpha), MathUtils.lerp(blade.py, blade.y, alpha), MathUtils.lerp(blade.pz, blade.z, alpha));
-    direction.set(MathUtils.lerp(blade.pdx, blade.dx, alpha), MathUtils.lerp(blade.pdy, blade.dy, alpha), MathUtils.lerp(blade.pdz, blade.dz, alpha)).normalize();
+    mesh.position.copy(shown.at);
+    direction.copy(shown.direction);
+    this.shown = shown.size;
+    this.embers.thin.value = shown.thin;
     const roll = MathUtils.lerp(blade.proll, blade.roll, alpha);
     this.turn(roll - this.roll);
     this.roll = roll;
@@ -271,7 +331,7 @@ export class BladeView {
     // A merge happens inside a flare: the blade turns to light, swells, and cools down in its new shape.
     const evolving = blade.evolveLeft;
     this.size += (sizeOf(blade) - this.size) * (1 - Math.exp(-(blade.phase === 'ride' ? GROWS : 9) * dt));
-    mesh.scale.setScalar(this.size * (1 + 0.3 * Math.sin(Math.PI * MathUtils.smoothstep(evolving, 0.35, 1))));
+    mesh.scale.setScalar(this.size * this.shown * (1 + 0.3 * Math.sin(Math.PI * MathUtils.smoothstep(evolving, 0.35, 1))));
 
     const mood = MOOD[blade.phase];
     speed.subVectors(mesh.position, last).divideScalar(Math.max(dt, 1e-3)).applyQuaternion(back.copy(mesh.quaternion).invert());
@@ -299,7 +359,7 @@ export class BladeView {
       this.aura + 1.3 * evolving + CALLED.aura * eager + AWAKE.aura * awake,
       Math.max(forming, veil),
       HEAT * MathUtils.smoothstep(evolving, 0.45, 1),
-      this.burning + evolving + CALLED.flame * eager + AWAKE.flame * awake,
+      this.burning + evolving + CALLED.flame * this.answer * (CALLED.ember + (1 - CALLED.ember) * this.flare) + (blade.phase === 'orbit' ? 0 : AWAKE.flame * awake),
     );
   }
 
@@ -318,7 +378,7 @@ export class BladeView {
       if (!silk.hem) silk.hang(hem, knot);
       silk.hem = hem;
       silk.update(dt, knot, air);
-      silks.draw(silk, this.tint ?? TIER_COLORS[this.tier], mesh.scale.x, here);
+      silks.draw(silk, this.tint ?? (this.tier === MAX_TIER ? GOLD : this.color), mesh.scale.x, here);
     }
   }
 
@@ -343,6 +403,8 @@ export class BladeView {
   /** Puts on the shape that belongs to the blade's tier. */
   private wear({ archetype, tier }: BladeState): void {
     this.tier = tier;
+    this.color = this.tint ?? FAMILY_COLORS[archetype];
+    this.embers.gold.value.copy(tier === MAX_TIER && !this.tint ? GOLD : NONE);
     this.put(this.forms.of[archetype][formOf(tier)]);
   }
 
@@ -405,13 +467,13 @@ export class BladeView {
   private light(glow: number, aura: number, dissolve: number, heat: number, flame: number): void {
     const { fx, tier } = this;
     const { material } = this.mesh;
-    const color = this.tint ?? TIER_COLORS[tier];
+    const { color } = this;
     material.emissive.copy(color);
-    material.emissiveIntensity = TIER_GLOW[tier] * glow;
+    material.emissiveIntensity = TIER_GLOW[tier] * glow * (color === FAMILY_COLORS.slash ? PALE : 1);
     fx.dissolve.value = dissolve;
     this.embers.heat.value.copy(color).multiplyScalar(heat);
     fx.aura.value.copy(color).multiplyScalar(aura);
     fx.edge.value.copy(color).multiplyScalar(4);
-    this.flame.burn(color, (0.3 + flame * (0.75 + TIER_GLOW[tier] * 0.13)) * (1 - dissolve) ** 2, Math.min(1, flame), this.embers.clock.value);
+    this.flame.burn(color, (0.3 * Math.min(1, flame * 4) + flame * (0.75 + TIER_GLOW[tier] * 0.13)) * (1 - dissolve) ** 2, Math.min(1, flame), this.embers.clock.value);
   }
 }

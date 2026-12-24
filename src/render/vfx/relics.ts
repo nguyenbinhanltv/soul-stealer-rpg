@@ -7,7 +7,7 @@ import { Color, PlaneGeometry, Vector3 } from 'three';
 import { MAX_TIER, MOON, PEAKS } from '../../game/config';
 import type { BladeArchetype, GameEvent, MoonState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
-import { STORM_COLOR, TIER_COLORS } from '../palette';
+import { GOLD, STORM_COLOR } from '../palette';
 import { LiveBatch } from './batch';
 import type { BladePose } from './blades';
 import { groundAt } from './ground';
@@ -20,7 +20,6 @@ import type { SparkRecipe } from './sparks';
 
 type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
 
-const GOLD = TIER_COLORS[MAX_TIER];
 /** Moonlight on water: hardly any colour of its own. */
 const PALE = new Color('#f4ecd8');
 const STONE = new Color('#8b8e8d');

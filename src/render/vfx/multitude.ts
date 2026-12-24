@@ -7,7 +7,7 @@ import { Vector3 } from 'three';
 import { TIER_SCALE } from '../../game/config';
 import type { GameEvent } from '../../game/types';
 import type { SceneSystem } from '../contracts';
-import { formOf, TIER_COLORS, TIER_GLOW } from '../palette';
+import { FAMILY_COLORS, formOf, TIER_GLOW } from '../palette';
 import type { BladePose } from './blades';
 import type { Kit } from './kit';
 import { clamp01, easeOut, hash, rand, smooth } from './math';
@@ -56,7 +56,7 @@ export function createMultitude(kit: Kit): SceneSystem {
       grip.copy(pose.grip).addScaledVector(across, x * radius).addScaledVector(lift, y * radius).addScaledVector(direction, 0.35 - 0.5 * hash(k + pose.id));
       // They look at the same mark, so they close in on it.
       along.copy(direction).addScaledVector(across, -x * radius * 0.16).addScaledVector(lift, -y * radius * 0.16).normalize();
-      phantoms.show('pierce', grip, along, face(grip, along), TIER_SCALE[tier] * ESCORT.size, TIER_COLORS[tier], power * strength(pose), ESCORT.cover * clamp01(power), 0);
+      phantoms.show('pierce', grip, along, face(grip, along), TIER_SCALE[tier] * ESCORT.size, FAMILY_COLORS.pierce, power * strength(pose), ESCORT.cover * clamp01(power), 0);
     }
   };
 
@@ -78,7 +78,7 @@ export function createMultitude(kit: Kit): SceneSystem {
       along.set(-x * RAIN.lean, -1, -z * RAIN.lean).normalize();
       grip.set(e.x + x * radius, 0, e.z + z * radius).addScaledVector(along, -(TIP.pierce * size - RAIN.buried));
       const sword = phantoms.leave(clock.now + k * RAIN.stagger, RAIN.life, 'pierce', grip, along, face(grip, along), size);
-      sword.tint.copy(TIER_COLORS[pose.tier]);
+      sword.tint.copy(FAMILY_COLORS[pose.archetype]);
       sword.power = RAIN.power * strength(pose);
       sword.cover = ESCORT.cover;
     }
@@ -95,7 +95,7 @@ export function createMultitude(kit: Kit): SceneSystem {
         const size = TIER_SCALE[pose.tier] * GIANT.size;
         const broad = giant(pose, size);
         const ghost = phantoms.leave(clock.now, GIANT.life, 'crush', grip, pose.direction, broad, size);
-        ghost.tint.copy(TIER_COLORS[pose.tier]);
+        ghost.tint.copy(FAMILY_COLORS[pose.archetype]);
         ghost.power = GIANT.power * strength(pose);
         ghost.cover = GIANT.cover;
       }
@@ -112,12 +112,12 @@ export function createMultitude(kit: Kit): SceneSystem {
           const falling = phase === 'flight' ? smooth(-0.2, 0.85, -direction.y) : 0;
           if (falling <= 0) continue;
           const size = TIER_SCALE[tier] * (1 + (GIANT.size - 1) * falling);
-          phantoms.show('crush', grip, direction, giant(pose, size), size, TIER_COLORS[tier], GIANT.power * falling * strength(pose), GIANT.cover * falling, 0);
+          phantoms.show('crush', grip, direction, giant(pose, size), size, FAMILY_COLORS.crush, GIANT.power * falling * strength(pose), GIANT.cover * falling, 0);
         } else if (phase === 'flight' || phase === 'recall') {
           if (echoed.distanceToSquared(pose.grip) < ECHO.every ** 2) continue;
           echoed.copy(pose.grip);
           const echo = phantoms.leave(clock.now, ECHO.life, 'slash', pose.grip, direction, face(pose.grip, direction), TIER_SCALE[tier]);
-          echo.tint.copy(TIER_COLORS[tier]);
+          echo.tint.copy(FAMILY_COLORS.slash);
           echo.power = ECHO.power * strength(pose);
           echo.cover = ECHO.cover;
         }

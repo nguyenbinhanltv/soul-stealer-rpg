@@ -1,7 +1,7 @@
 /** Art direction: one palette per season, plus the colours that never change. */
 import { Color, Vector3 } from 'three';
 import { BLADES, RIDE, TIER_SCALE } from '../game/config';
-import type { BiomeId, BladeState, BladeTier, BlessingId, EliteTrait, OmenId } from '../game/types';
+import type { BiomeId, BladeArchetype, BladeState, BladeTier, BlessingId, EliteTrait, OmenId } from '../game/types';
 
 export interface BiomePalette {
   skyTop: Color;
@@ -260,20 +260,19 @@ export const BLESSING_COLORS: Record<BlessingId, Color> = {
 /** Lightning belongs to nobody, so it is neither cold nor warm. */
 export const STORM_COLOR = c('#d9ccff');
 
-/** Glow of a flying blade by tier, index 0 unused. */
-export const TIER_COLORS: readonly Color[] = [
-  c('#000000'),
-  c('#9fc6d6'),
-  c('#4fe0c0'),
-  c('#4aa8ff'),
-  c('#a86bff'),
-  // Gold, not red: red means danger.
-  c('#ffb52e'),
-];
-/** HDR strength of that glow. Above 1 blooms. */
+/** The light of a flying blade tells its family: moon silver, the blue of a storm, deep jade. How far it has come shows in how much of it there is. */
+export const FAMILY_COLORS: Record<BladeArchetype, Color> = { slash: c('#dcecff'), pierce: c('#5b9bff'), crush: c('#2fd08c') };
+/** Only what belongs to the last tier is golden. Not red: red means danger. */
+export const GOLD = c('#ffb52e');
+/** HDR strength of a blade's light by tier, index 0 unused. Above 1 blooms. */
 export const TIER_GLOW: readonly number[] = [0, 1.6, 2.4, 3.2, 4.2, 5.5];
 
-export const tierColor = (tier: BladeTier) => TIER_COLORS[tier];
+/** The light of a whole formation is that of its best blade, mixed with the light of souls: `share` of it, and more as long as that blade is a plain one. */
+export function lightOf(blades: readonly BladeState[], share: number, out: Color): Color {
+  let best: BladeState | null = null;
+  for (const blade of blades) if (!best || blade.tier > best.tier) best = blade;
+  return out.copy(best ? FAMILY_COLORS[best.archetype] : SOUL_COLOR).lerp(SOUL_COLOR, best && best.tier > 1 ? share : 0.6);
+}
 
 /** Which of its three shapes a blade wears: it changes at the third and at the last tier. */
 export const formOf = (tier: BladeTier) => (tier <= 2 ? 0 : tier <= 4 ? 1 : 2);

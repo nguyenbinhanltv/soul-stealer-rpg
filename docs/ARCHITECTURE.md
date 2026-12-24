@@ -64,10 +64,12 @@ The simulation knows a blade as a point with an attitude, a family, a tier and a
 1. `scripts/blender/lib/forge.py` numbers the parts of a weapon and writes that number into every vertex (`_PIECE`), and how each part moves into the extras of the node: `pieces` holds 13 numbers per part, `silks` five per ribbon. `src/render/actors/living.ts` and `silks.ts` read them in the same order. `tests/weapons.test.ts` checks that model and shader agree.
 2. `Pieces` (`living.ts`) works out ten matrices per weapon, and the vertex shader moves the parts. A weapon stays one draw call for its steel and one for its light, however many parts it has.
 3. The picture's alpha is not transparency. It is 1 on plain steel and lower where the paint glows, so `assets.ts` decodes pictures without multiplying colours by it.
-4. `BladeView` (`bladeView.ts`) turns the phase of a blade into a mood: how brightly it burns, how far its parts spread, how fast they whirl. The table `MOOD` is the place to tune that.
+4. `BladeView` (`bladeView.ts`) turns the phase of a blade into a mood: how brightly it burns, how far its parts spread, how fast they whirl. The table `MOOD` is the place to tune that. The light of a blade tells its family (`FAMILY_COLORS` in `palette.ts`), its strength the tier (`TIER_GLOW`), and gold belongs to the last one. At rest there is no outline; it burns only in flight, and as an ember on the family that undoes the enemy in sight.
 5. What is made of light and shared by several effects comes from two pools in the kit: `kit.seals`, the face of a bronze drum (behind the fan, under the wheel, where a heavy blade lands), and `kit.phantoms`, swords of light (`vfx/multitude.ts`). Each is one draw call for all it shows. The drum is drawn beneath the enemies' warnings, never over them.
+6. Metal mirrors a sky of its own (`night` in `bladeView.ts`): one hard bright band on black, bent along the blade, so that a flash runs over it when it turns. `BLADE_METALS` says how polished each material is.
+7. **Where a blade is shown is not where it is.** The simulation keeps the fan close to his back, and volleys start from there. `src/render/stage.ts` opens it wider, draws it larger, and turns it so that it never stands more than 40 degrees edge-on to the camera. A blade that takes aim slips back to its true place within 0.2 seconds, and one on its way is never moved. A blade at rest that hides an enemy who is about to strike lets two thirds of the picture behind it through. `createBlades` brings `ctx.stages` up to date once a frame; whoever draws a blade or something at it asks `Stage.show`, never the state. Behind the blades at rest lies a wash of ink (`vfx/wash.ts`), and under the wild geese it lies on the ground.
 
-Tâm Ma carries the same weapons. Only the tint differs.
+Tâm Ma carries the same weapons, on a stage of its own, where none of them may hide the ronin. Only the tint differs.
 
 ## Formations
 

@@ -1,6 +1,6 @@
 # Soul swords: ink, bronze and three spirits
 
-Plan of 25 December 2026. Nothing of it is built yet. It takes the look of the flying blades further than [flying-blades-plan.md](flying-blades-plan.md) did; families, forms, names and creatures stay. The rules of the game stay as they are, so old runs still replay for the leaderboard.
+Plan of 25 December 2026. Step 1 is built, the others are not. It takes the look of the flying blades further than [flying-blades-plan.md](flying-blades-plan.md) did; families, forms, names and creatures stay. The rules of the game stay as they are, so old runs still replay for the leaderboard.
 
 ![The target, painted over a picture of the running game](concepts/swords-ingame.jpg)
 
@@ -198,6 +198,22 @@ Each step is complete in itself and can go live alone.
 | 4 | **Brush strokes** for sweep, fall, way home, wheel, ride and merging | Every volley is written | Red warnings are as easy to see as before, on snow as well |
 | 5 | **Three spirits** | The moment to show others | 60 frames a second while one rises in a full wave |
 | 6 | **HUD, book, Tâm Ma, the one sword, pictures for the README** | All of a piece | The whole browser check passes |
+
+### Step 1, as built
+
+Measured on 25 December 2026 with six mixed blades, facing eight ways, counting the pixels of the real models on a picture of 1040 x 840:
+
+| Formation | Hidden before | Hidden now, in spring, autumn and winter | Pixels of blades one sees |
+|---|---|---|---|
+| Peacock | 4 to 32 % | 0.6 to 3.5 % | 7,200 to 13,700 before, 17,200 to 20,900 now |
+| Golden bell | 0 | 0 to 1.6 % | |
+| Wild geese | 3 to 11 % | 0 to 3.5 % | |
+
+- The fan is not only wider. It never stands more than 40 degrees edge-on to the camera, and swings round to his other side when he turns.
+- It is a picture only. The simulation keeps its fan, a volley starts where it always did, and the rules the server replays are the same to the byte.
+- A blade at rest that covers an enemy in the middle of winding up lets two thirds of the picture behind it through. Other enemies it may hide. In runs played by the bot that happens to 3 % of the blades at rest, for a third of a second at a time, and in 92 % of all frames to none.
+- The family that undoes the enemy in sight still flares up and keeps an ember of its outline, because that tells the player something.
+- The powers of awakened blades are golden as before. They get their colours together with the brush strokes of step 4.
 
 ## Risks
 

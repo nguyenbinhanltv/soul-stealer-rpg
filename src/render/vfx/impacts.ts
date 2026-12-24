@@ -1,9 +1,9 @@
 /** What happens where something is struck: sparks and ink, crossed flashes, cracked ground, and the end of an enemy. */
 import { Color } from 'three';
-import { BLADES, ENEMIES, isBoss, MAX_TIER, TIER_SCALE } from '../../game/config';
+import { BLADES, ENEMIES, isBoss, TIER_SCALE } from '../../game/config';
 import type { GameEvent, SimState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
-import { TIER_COLORS, TIER_GLOW } from '../palette';
+import { FAMILY_COLORS, GOLD, TIER_GLOW } from '../palette';
 import { groundAt } from './ground';
 import type { Kit } from './kit';
 import { rand } from './math';
@@ -114,7 +114,7 @@ export function createImpacts(kit: Kit): SceneSystem {
         spill(e, 0.7);
         break;
       case 'peaks':
-        strike(e, SPARKS, 6, TIER_COLORS[MAX_TIER]);
+        strike(e, SPARKS, 6, GOLD);
         spill(e, 1);
         break;
       case 'wheel':
@@ -207,7 +207,7 @@ export function createImpacts(kit: Kit): SceneSystem {
     const { now } = clock;
     const pose = blades.find(e.bladeId);
     const tier = pose?.tier ?? 1;
-    tint.copy(TIER_COLORS[tier]);
+    tint.copy(FAMILY_COLORS[e.archetype]);
     const glow = 0.7 + TIER_GLOW[tier] * 0.16;
     if (e.archetype === 'crush') {
       crushedAt = now;

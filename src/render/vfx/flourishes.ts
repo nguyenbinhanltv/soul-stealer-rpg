@@ -2,7 +2,7 @@
 import type { Color, Vector3 } from 'three';
 import type { BladeTier, GameEvent, SimState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
-import { TIER_COLORS, TIER_GLOW } from '../palette';
+import { FAMILY_COLORS, TIER_GLOW } from '../palette';
 import type { BladePose } from './blades';
 import type { Kit } from './kit';
 import { rand } from './math';
@@ -105,7 +105,7 @@ export function createFlourishes(kit: Kit): SceneSystem {
   };
 
   const gained = (pose: BladePose) => {
-    const tint = TIER_COLORS[pose.tier];
+    const tint = FAMILY_COLORS[pose.archetype];
     gather(pose.middle, 5, 1, 0.22, 0.05, COLORS.soul, 0.7);
     const star = glints.add('star', clock.now, 0.4, 0, 0, 0, 0.85);
     star.born += 0.22;
@@ -119,7 +119,7 @@ export function createFlourishes(kit: Kit): SceneSystem {
 
   /** Two blades have become one, or souls have tempered a single one. */
   const merged = (pose: BladePose, tier: BladeTier) => {
-    gather(pose.middle, 9, 1.6, GATHER, 0.075, TIER_COLORS[tier], 1.1);
+    gather(pose.middle, 9, 1.6, GATHER, 0.075, FAMILY_COLORS[pose.archetype], 1.1);
     let slot = due[0];
     for (const entry of due) if (entry.at < slot.at) slot = entry;
     slot.at = clock.now + GATHER;
@@ -127,11 +127,11 @@ export function createFlourishes(kit: Kit): SceneSystem {
     slot.tier = tier;
   };
 
-  /** The moment itself: a flash in the colour of the new tier, a brush circle around the blade, and a shower that falls. */
+  /** The moment itself: a flash in the light of its family, a brush circle around the blade, and a shower that falls. */
   const evolve = (pose: BladePose, tier: BladeTier) => {
     const { now } = clock;
     const { grip, middle, tip } = pose;
-    const tint = TIER_COLORS[tier];
+    const tint = FAMILY_COLORS[pose.archetype];
     const strength = 0.85 + TIER_GLOW[tier] * 0.1;
     const star = glints.add('star', now, 0.5, 0, 0, 0, 1.55);
     star.follow = middle;

@@ -7,7 +7,7 @@ import { PlaneGeometry, type Color } from 'three';
 import { BLADES } from '../../game/config';
 import type { GameEvent } from '../../game/types';
 import type { SceneSystem } from '../contracts';
-import { STORM_COLOR, TIER_COLORS } from '../palette';
+import { FAMILY_COLORS, STORM_COLOR } from '../palette';
 import { RingBatch } from './batch';
 import { DAIS } from './ground';
 import type { Kit } from './kit';
@@ -227,7 +227,7 @@ export function createScars(kit: Kit): SceneSystem {
   const landed = (e: Event<'bladeImpact'>) => {
     const { archetype, x, z } = e;
     if (archetype === 'slash') return;
-    const tint = TIER_COLORS[kit.blades.find(e.bladeId)?.tier ?? 1];
+    const tint = FAMILY_COLORS[archetype];
     const crush = archetype === 'crush';
     leave({ kind: 'web', x, z, size: crush ? (e.radius || BLADES.crush.impactRadius) * 0.72 : 0.62, wide: crush ? 0.05 : 0.026, tint, glow: crush ? 1 : 0.8 });
   };

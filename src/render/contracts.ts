@@ -3,6 +3,7 @@ import type { AnimationClip, Group, Mesh, Object3D, PerspectiveCamera, Scene, Ve
 import type { GameEvent, SimState } from '../game/types';
 import type { Environment } from './environment';
 import type { PassMeter } from './meter';
+import type { Stage } from './stage';
 
 /**
  * Objects are drawn by the main camera on layer 0. Those that should also show
@@ -127,6 +128,12 @@ export interface GiantAnchors {
   splashes: { x: number; z: number; size: number }[];
 }
 
+/** Where blades are shown, refreshed by their view every frame before the VFX code runs: the ronin's, and those of his reflection. */
+export interface Stages {
+  readonly own: Stage;
+  readonly rival: Stage;
+}
+
 export interface RenderContext {
   readonly renderer: WebGLRenderer;
   readonly scene: Scene;
@@ -138,6 +145,7 @@ export interface RenderContext {
   readonly giant: GiantAnchors;
   /** Whoever draws outside the main pass says so here. */
   readonly meter: PassMeter;
+  readonly stages: Stages;
   /** Replaced, never mutated, when the quality level changes. */
   quality: QualitySettings;
 }

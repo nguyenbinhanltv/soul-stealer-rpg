@@ -18,6 +18,9 @@ export type Rims = Partial<Record<string, number>> & { default: number };
 /** The strongest of them; the vertices hold a share of it. */
 export const RIM = 1.25;
 
+/** Other shares of roughness and metal than the model came with, by material name. */
+export type Metals = Partial<Record<string, { roughness: number; metalness: number }>>;
+
 /** Weights and joints of a vertex. */
 const JOINTS = 4;
 
@@ -36,7 +39,7 @@ export interface Weld extends Look {
 }
 
 /** With a skeleton, parts that merely hang from a bone become skin of that bone. */
-export function weld(parts: readonly Part[], rims: Rims, skeleton?: Skeleton): Weld {
+export function weld(parts: readonly Part[], rims: Rims, skeleton?: Skeleton, metals: Metals = {}): Weld {
   const count = parts.reduce((sum, { geometry }) => sum + geometry.attributes.position.count, 0);
   const position = new Float32Array(count * 3);
   const normal = new Float32Array(count * 3);
@@ -64,7 +67,8 @@ export function weld(parts: readonly Part[], rims: Rims, skeleton?: Skeleton): W
     turn.getNormalMatrix(place);
     const { r, g, b } = material.color;
     const glows = material.name === GLOW;
-    const kind = [material.roughness, material.metalness, (rims[material.name] ?? rims.default) / RIM, glows ? 1 : 0].map((share) => Math.round(share * 255));
+    const { metalness, roughness } = metals[material.name] ?? material;
+    const kind = [roughness, metalness, (rims[material.name] ?? rims.default) / RIM, glows ? 1 : 0].map((share) => Math.round(share * 255));
     for (let i = 0; i < from.count; i++) {
       const to = start + i;
       v.fromBufferAttribute(from, i).applyMatrix4(place).toArray(position, to * 3);

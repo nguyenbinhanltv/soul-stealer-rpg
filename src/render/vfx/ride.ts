@@ -1,9 +1,9 @@
 /** Ngự Kiếm Phi Hành: the light a blade gives off as he steps on to it, the wake it draws across the pond, and what is left when he leaps off. */
 import { Color, Vector3 } from 'three';
 import { PLAYER, RIDE } from '../../game/config';
-import type { BladeTier, GameEvent } from '../../game/types';
+import type { BladeState, BladeTier, GameEvent } from '../../game/types';
 import type { SceneSystem } from '../contracts';
-import { TIER_COLORS, TIER_GLOW } from '../palette';
+import { FAMILY_COLORS, TIER_GLOW } from '../palette';
 import type { Kit } from './kit';
 import { rand } from './math';
 import { RIBBON } from './ribbons';
@@ -72,9 +72,9 @@ export function createRideEffects(kit: Kit): SceneSystem {
   };
 
   /** The water jumps as the blade takes his weight. */
-  const mount = (e: Event<'rideStart'>, of: BladeTier) => {
-    tier = of;
-    tint.copy(TIER_COLORS[tier]);
+  const mount = (e: Event<'rideStart'>, blade: BladeState | undefined) => {
+    tier = blade?.tier ?? 1;
+    tint.copy(FAMILY_COLORS[blade?.archetype ?? 'slash']);
     for (const { trail } of lines) trail.clear();
     track.trail.clear();
     crown(e.x, e.z, 0.8, 0.8, 0.95);
@@ -158,7 +158,7 @@ export function createRideEffects(kit: Kit): SceneSystem {
   return {
     name: 'vfx.ride',
     onEvent(event, sim) {
-      if (event.type === 'rideStart') mount(event, sim.blades.find(({ id }) => id === event.bladeId)?.tier ?? 1);
+      if (event.type === 'rideStart') mount(event, sim.blades.find(({ id }) => id === event.bladeId));
       else if (event.type === 'rideEnd') leap(event);
       else if (event.type === 'runStart') landing = 0;
     },

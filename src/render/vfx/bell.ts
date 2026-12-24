@@ -8,7 +8,7 @@ import { BufferGeometry, Color, Float32BufferAttribute } from 'three';
 import { bellClosed } from '../../game/formation';
 import type { GameEvent } from '../../game/types';
 import type { SceneSystem } from '../contracts';
-import { TIER_COLORS } from '../palette';
+import { lightOf } from '../palette';
 import { LiveBatch } from './batch';
 import type { Kit } from './kit';
 import { COLORS, effectMaterial, ORDER } from './shading';
@@ -218,9 +218,7 @@ export function createBell(kit: Kit): SceneSystem {
       const { dt, now } = clock;
       const closed = state.phase === 'playing' && state.player.action !== 'dead' ? bellClosed(state) : 0;
       stands = Math.max(closed, stands - OPENS * dt);
-      let best = 1;
-      for (const { tier } of state.blades) best = Math.max(best, tier);
-      tint.lerp(wanted.copy(TIER_COLORS[best]).lerp(COLORS.soul, best === 1 ? 0.6 : 0.3), 1 - Math.exp(-4 * dt));
+      tint.lerp(lightOf(state.blades, 0.3, wanted), 1 - Math.exp(-4 * dt));
       const age = now - struckAt;
       const struck = age < LIFE;
       if (stands > 0 || struck) {

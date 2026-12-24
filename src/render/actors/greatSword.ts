@@ -3,7 +3,7 @@ import { Color, Mesh, MeshDepthMaterial, Vector3, type BufferGeometry, type Mesh
 import { LAYER_REFLECT, type RenderContext } from '../contracts';
 import { SOUL_COLOR } from '../palette';
 import { fxOf, type FxUniforms } from '../stylized';
-import { BLADE_RIMS, embers, forgedMaterial } from './bladeView';
+import { BLADE_METALS, BLADE_RIMS, embers, forgedMaterial } from './bladeView';
 import { flatParts, floating, habitsOf, Pieces } from './living';
 import { SwordLight } from './swordLight';
 import { weld, type Part } from './weld';
@@ -40,7 +40,7 @@ export class GreatSword {
 
   constructor({ assets, env, scene }: RenderContext) {
     const { places } = this.pieces;
-    const { geometry, picture } = weld(assets.parts('onesword', 'blade_one') as Part[], BLADE_RIMS);
+    const { geometry, picture } = weld(assets.parts('onesword', 'blade_one') as Part[], BLADE_RIMS, undefined, BLADE_METALS);
     geometry.computeBoundingBox();
     const { min, max } = geometry.boundingBox!;
     this.reach = max.y;

@@ -3,6 +3,7 @@ import { Vector3 } from 'three';
 import type { BladeArchetype, BladePhase, BladeState, BladeTier } from '../../game/types';
 import type { AssetLibrary } from '../contracts';
 import { formOf, sizeOf } from '../palette';
+import type { Stage } from '../stage';
 
 const ARCHETYPES: readonly BladeArchetype[] = ['slash', 'pierce', 'crush'];
 
@@ -32,8 +33,8 @@ export class BladePoses {
   readonly list: readonly BladePose[];
   private readonly edges = {} as Record<BladeArchetype, readonly Edge[]>;
 
-  /** `most` is how many blades the fan can hold. */
-  constructor(assets: AssetLibrary, most: number) {
+  /** `most` is how many blades the fan can hold, `stage` where they are shown. */
+  constructor(assets: AssetLibrary, private readonly stage: Stage, most: number) {
     for (const archetype of ARCHETYPES) {
       this.edges[archetype] = [1, 2, 3].map((form) => {
         const { base, tip } = assets.node('blades', `blade_${archetype}_${form}`).userData as Edge;
@@ -79,10 +80,11 @@ export class BladePoses {
     pose.phase = blade.phase;
     pose.time = blade.phaseTime;
     pose.present = true;
-    pose.grip.set(blade.px + (blade.x - blade.px) * alpha, blade.py + (blade.y - blade.py) * alpha, blade.pz + (blade.z - blade.pz) * alpha);
-    pose.direction.set(blade.pdx + (blade.dx - blade.pdx) * alpha, blade.pdy + (blade.dy - blade.pdy) * alpha, blade.pdz + (blade.dz - blade.pdz) * alpha).normalize();
+    const { at, direction, size } = this.stage.show(blade, alpha);
+    pose.grip.copy(at);
+    pose.direction.copy(direction);
     const { base, tip } = this.edges[blade.archetype][formOf(blade.tier)];
-    const scale = sizeOf(blade);
+    const scale = sizeOf(blade) * size;
     pose.base.copy(pose.grip).addScaledVector(pose.direction, base * scale);
     pose.tip.copy(pose.grip).addScaledVector(pose.direction, tip * scale);
     pose.middle.copy(pose.base).add(pose.tip).multiplyScalar(0.5);

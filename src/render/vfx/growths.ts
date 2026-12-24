@@ -1,7 +1,6 @@
 /** Solid things that shoot out of the pond, stand for a moment and go again: crystals of ice, the petals of great blossoms, bamboo, and mountains. */
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, ShaderMaterial, type IUniform } from 'three';
-import { HOSTILE_COLOR, TIER_COLORS } from '../palette';
-import { MAX_TIER } from '../../game/config';
+import { GOLD, HOSTILE_COLOR } from '../palette';
 import type { RenderContext } from '../contracts';
 import { LOCAL_LIGHT_GLSL } from '../stylized';
 import { RingBatch } from './batch';
@@ -48,7 +47,7 @@ const MOTION: Record<GrowthKind, string> = {
 };
 
 /** The light in which each comes up: what hurts the ronin is red, what he sends out is not. */
-const HEAT: Record<GrowthKind, Color> = { crystal: HOSTILE_COLOR, petal: HOSTILE_COLOR, stalk: HOSTILE_COLOR, peak: TIER_COLORS[MAX_TIER] };
+const HEAT: Record<GrowthKind, Color> = { crystal: HOSTILE_COLOR, petal: HOSTILE_COLOR, stalk: HOSTILE_COLOR, peak: GOLD };
 
 const VERTEX = /* glsl */ `
 attribute vec4 aRoot; // x, z, birth, life
