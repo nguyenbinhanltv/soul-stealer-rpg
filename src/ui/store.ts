@@ -36,7 +36,7 @@ export interface HudGift {
 export interface HudBanner {
   /** Changes with every new banner, so it can key an animation. */
   id: number;
-  kind: 'wave' | 'ordeal' | 'duel' | 'boss' | 'entrance' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'bond' | 'oath' | 'temper' | 'omen' | 'formation' | 'point' | 'counter' | 'relic' | 'issen' | 'iaido' | 'turned' | 'ride' | 'crane' | 'toll' | 'grove' | 'ferry' | 'army' | 'ice' | 'last' | 'guard' | 'myriad' | 'beyond';
+  kind: 'wave' | 'ordeal' | 'duel' | 'boss' | 'entrance' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'bond' | 'oath' | 'temper' | 'omen' | 'formation' | 'point' | 'counter' | 'relic' | 'issen' | 'iaido' | 'turned' | 'ride' | 'crane' | 'toll' | 'grove' | 'ferry' | 'army' | 'ice' | 'wind' | 'last' | 'guard' | 'myriad' | 'beyond';
   title: string;
   sub: string;
 }

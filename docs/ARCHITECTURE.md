@@ -199,6 +199,12 @@ The gong counts down in `lifts`, then `gazes` counts up. Meanwhile `flow` in `st
 
 `actors/army.ts` draws each part of the model as one instanced mesh, eleven draw calls for all of them, with number, presence and the glow of the eyes as attributes of the instance. They have no clips: steps, turned heads, lowered spears, the horse and the bow are worked out from the same few numbers. Below the knees they are thinned out into mist. `camera.ts` goes lower and leans towards whoever of them is closest to him.
 
+## The wind of autumn
+
+`wind.ts` owns `SimState.wind` and `SimState.whirls`. A gust goes from `calm` over `rising` to `blowing`, and `plan` draws rest, heading and the place of the whirl from a generator of its own, made from the seed and the number of the gust, so nothing else in a run changes with it. `hasWind` says when it may blow at all: only in autumn and in a fight, and not while the dragon, the maze, an ordeal or the soldiers of the night are there. The others ask how strong it is: `gainOf` in `combat.ts`, `dashIn` and `paceIn` in `player.ts`, `carryOf` in `enemies/index.ts`. Whoever is about to strike is not carried, so the warnings on the ground stay true.
+
+`world/gale.ts` draws leaves and threads and tells the environment through `env.gale`, which bends trees, scarf and falling leaves the same way. `actors/whirls.ts` draws up to four whirls, two of them falling apart, with two draw calls. `Soundscape.ts` lets the wind swell; there is no sample for it.
+
 ## The frozen pond
 
 `ice.ts` owns `SimState.holes`. `updateIce` reads the events of the tick from number `heard` on, as webs and the grove do: a `groundImpact`, a `myriadFall` or a `landed` breaks the ice where it stands, and a `kill` of somebody sealed in makes it burst. Bursting strikes others, so the list of events grows while it is read, and a whole row goes in one tick. `hasIce` says when there is any at all, `isOnIce` where, and `openness` how wide a hole still is; rules, bot and views ask the same functions. Holes age in the time of the foes.

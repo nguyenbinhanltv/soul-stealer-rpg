@@ -2,7 +2,7 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, ARMY, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FERRY, FORMATIONS, FOX, GATE, GROVE, GUARD, IAIDO, ICE, INTENT, isBoss, isBossWave, isLord, ISSEN, LAST, LEVIN, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, ORDEAL, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, SPIDER, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, ARMY, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FERRY, FORMATIONS, FOX, GATE, GROVE, GUARD, IAIDO, ICE, INTENT, isBoss, isBossWave, isLord, ISSEN, LAST, LEVIN, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, ORDEAL, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, SPIDER, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL, WIND } from '../game/config';
 import { bondOf, isBonded, wakenedBy } from '../game/bonds';
 import { isDaily } from '../game/daily';
 import { bellRested } from '../game/formation';
@@ -857,6 +857,12 @@ export class GameApp implements GameCommands {
         break;
       case 'iced':
         this.explain('ice', ICE.frost.name, 'Fell it while it is sealed in: it bursts over the others');
+        break;
+      case 'windRise':
+        this.explain('wind', WIND.name, 'With the wind at your back you dash and throw further');
+        break;
+      case 'whirl':
+        this.explain('wind', WIND.whirl.name, 'Cut a whirl of leaves, or dash through it: off it goes');
         break;
       case 'chilled':
         this.explain('ice', ICE.chill.name, 'The ice has you by the feet: dash to break loose');

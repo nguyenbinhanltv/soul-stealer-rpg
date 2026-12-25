@@ -17,8 +17,11 @@ const PASSAGE = { seconds: 3.3, gust: 1 };
 const CHANGE = { seconds: 2.2, gust: 0.6 };
 /** Metres it runs, which takes it past the last tree from anywhere on the pond, and the place it counts as gone. */
 const FRONT = { from: -2, reach: 52, gone: 1e4 };
-/** How much stronger the wind blows meanwhile. */
+/** How much stronger the wind blows meanwhile, and how strong the wind of autumn is. */
 const GUST_WIND = 1.6;
+const GALE_WIND = 2.1;
+/** Metres a second at which leaves in the air fly with it. */
+const BLOWN = 6.5;
 
 /**
  * The clouds of an ordeal wind up about an eye, which the pond mirrors right behind him, see the camera.
@@ -99,6 +102,8 @@ export interface EnvironmentUniforms {
   uHeaven: IUniform<number>;
   /** xz: wind direction times strength; y: current gust 0..1. */
   uWind: IUniform<Vector3>;
+  /** Metres by which the wind of autumn has carried everything light so far, along x and z. */
+  uBlown: IUniform<Vector2>;
   uWaterLevel: IUniform<number>;
   /** Holes in the ice of winter: x, z, radius, and how far open each of them is, 0 to 1. */
   uHoles: IUniform<Vector4[]>;
@@ -131,6 +136,8 @@ export class Environment {
   readonly after: BiomePalette;
   /** Share of the glare that is let through; the app lowers it for people who prefer reduced motion. */
   glareScale = 1;
+  /** The wind of autumn: its direction on the ground times its force. Set by whatever draws it. */
+  readonly gale = new Vector2();
   private pace = CHANGE;
   /** Asked for while another change was still under way. */
   private queued: Parameters<Environment['setBiome']> | null = null;
@@ -152,6 +159,7 @@ export class Environment {
       uGlare: { value: 0 },
       uHeaven: { value: 0 },
       uWind: { value: new Vector3() },
+      uBlown: { value: new Vector2() },
       uWaterLevel: { value: WATER_LEVEL },
       uHoles: { value: Array.from({ length: ICE.hole.most }, () => new Vector4()) },
       uNoise: { value: createNoiseTexture() },
@@ -233,7 +241,11 @@ export class Environment {
     const t = u.uTime.value;
     const gust = 0.5 + 0.5 * Math.sin(t * 0.37) * Math.sin(t * 0.83 + 1.7);
     const strength = this.palette.wind * (0.55 + 0.9 * gust) + GUST_WIND * u.uFront.value.w;
-    u.uWind.value.set(strength * 0.86, gust, strength * 0.51);
+    // It has a direction of its own, and nothing else blows beside it.
+    const { gale } = this;
+    const force = Math.min(1, gale.length());
+    u.uWind.value.set(strength * 0.86 * (1 - force) + gale.x * GALE_WIND, Math.max(gust, force), strength * 0.51 * (1 - force) + gale.y * GALE_WIND);
+    u.uBlown.value.addScaledVector(gale, BLOWN * dt * pace);
     for (let i = 0; i < FLASH_LIGHTS; i++) {
       const f = this.flashes[i];
       f.left = Math.max(0, f.left - dt);

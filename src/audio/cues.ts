@@ -210,6 +210,11 @@ export function cueFor(event: GameEvent, unseen = false): Cue | null {
       return { sound: 'frost', rate: 1.5, gain: 0.7, x: event.x };
     case 'iceBurst':
       return { sound: 'frost', rate: 1.15, gain: 1.2, x: event.x };
+    // The wind itself is in Soundscape.ts. A whirl hisses as he sends it off, and dies away.
+    case 'whirlRuns':
+      return { sound: 'whirl', rate: 0.8, gain: 1.4, x: event.x };
+    case 'whirlSpent':
+      return { sound: 'ash', rate: 0.7, gain: 0.5, x: event.x };
     case 'chilled':
       return { sound: 'frost', rate: 1.25, gain: 1, x: event.x };
     // Drums from the far side; the mallet is drawn back with a breath, and the gong is lower than any bell of this pond.

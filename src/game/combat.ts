@@ -11,6 +11,7 @@ import { footing, stiffness } from './ice';
 import { length } from './math';
 import { powerOf } from './progression';
 import type { BladeArchetype, DamageSource, EnemyKind } from './types';
+import { gainOf } from './wind';
 import { emit, type Blade, type Enemy, type World } from './world';
 import { brittle, undoes } from './wounds';
 
@@ -85,7 +86,7 @@ export function strikeEnemy(w: World, enemy: Enemy, blow: Blow): boolean {
     strong,
     source: blow.source,
   });
-  const push = (blow.push / WEIGHT[enemy.kind]) * footing(w.state, enemy);
+  const push = (blow.push / WEIGHT[enemy.kind]) * footing(w.state, enemy) * gainOf(w.state, dirX, dirZ);
   enemy.pushX += dirX * push;
   enemy.pushZ += dirZ * push;
   if (strong) undo(w, enemy, family, dirX, dirZ);

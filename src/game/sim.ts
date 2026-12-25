@@ -43,7 +43,8 @@ import { changeSeason, startWave, updateWaves } from './waves';
 import { weighFervor } from './wheel';
 import { updateFox } from './maze';
 import { ageWebs, updateWebs } from './webs';
-import { createBlessings, createCrane, createFormation, createGuard, createIntent, createMyriad, createPlayer, createRide, createStill, createToll, createWorld, emit, findEnemy, type World } from './world';
+import { ageWind, updateWind } from './wind';
+import { createBlessings, createCrane, createFormation, createGuard, createIntent, createMyriad, createPlayer, createRide, createStill, createToll, createWind, createWorld, emit, findEnemy, type World } from './world';
 
 type BladeSet = readonly (readonly [BladeArchetype, BladeTier])[];
 
@@ -160,6 +161,7 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
   updateFox(w, foesMove);
   updateWebs(w, heard, foesMove);
   updateIce(w, heard, foesMove);
+  updateWind(w, foesMove);
   // Bamboo, a pole and spears fell him as well.
   if (hasFallen(w)) {
     beginVigil(w);
@@ -190,6 +192,7 @@ function mourn(w: World, foesMove: boolean): void {
   updateFox(w, foesMove);
   ageWebs(w, foesMove);
   ageIce(w, foesMove);
+  ageWind(w, foesMove);
   mournFor(w);
   dismiss(w);
   keepVigil(w);
@@ -267,6 +270,8 @@ function clearField(w: World): void {
   director.gift = false;
   state.webs.length = 0;
   state.holes.length = 0;
+  state.whirls.length = 0;
+  Object.assign(state.wind, createWind());
   state.player.chilled = 0;
   if (isRiding(state.player)) setAction(state.player, 'idle');
   Object.assign(state.still, createStill());

@@ -4,7 +4,7 @@
  * tests use it to check the rules on thousands of ticks and to judge balance.
  */
 import { isBonded } from '../src/game/bonds';
-import { ARENA, ARMY, BELL, BOUND, CRESCENT, DRAGON, ELITE, FERRY, FOX, GATE, GIANT, GIFTS, GROVE, ICE, LANTERNS, MAX_BLADES, MAX_BLESSING, LEVIN, MYRIAD, OBSTACLES, ORDEAL, OFFER, PARRY, PLAYER, POINT, RIVAL, SLASH, SPIDER, STILL, TICK, TOAD, TOLL } from '../src/game/config';
+import { ARENA, ARMY, BELL, BOUND, CRESCENT, DRAGON, ELITE, FERRY, FOX, GATE, GIANT, GIFTS, GROVE, ICE, LANTERNS, MAX_BLADES, MAX_BLESSING, LEVIN, MYRIAD, OBSTACLES, ORDEAL, OFFER, PARRY, PLAYER, POINT, RIVAL, SLASH, SPIDER, STILL, TICK, TOAD, TOLL, WIND } from '../src/game/config';
 import { beforeBillow, besideGap } from '../src/game/hazards';
 import { isSunken } from '../src/game/enemies/common';
 import { isBarred } from '../src/game/enemies/gate';
@@ -690,6 +690,10 @@ function findCrowdViolation(state: SimState): string | null {
   if (holes.length > ICE.hole.most) return `${holes.length} holes are open in the ice at once`;
   for (const { age, radius, x, z } of holes) if (!within(x, z, ARENA.radius) || !between(radius, ICE.hole.least, ICE.hole.widest) || !between(age, 0, ICE.hole.stays + ICE.hole.closes + TICK)) return `a hole of ${radius} m is open at ${x}, ${z}, ${age} s old`;
   for (const { iced, kind } of enemies) if (!between(iced, 0, ICE.frost.lasts)) return `a ${kind} is sealed in ice for ${iced} s`;
+  const { biome, whirls, wind } = state;
+  if (!between(wind.force, 0, 1) || (wind.force > 0 && biome !== 'autumn')) return `the wind blows at ${wind.force} in ${biome}`;
+  if (whirls.length > WIND.whirl.most) return `${whirls.length} whirls of leaves are on the pond at once`;
+  for (const { left, x, z } of whirls) if (!within(x, z, ARENA.radius) || !between(left, 0, WIND.whirl.lives)) return `a whirl of leaves is at ${x}, ${z} for ${left} s more`;
   const { ordeal } = state;
   if (ordeal && (state.wave.phase !== 'intermission' || state.offer || ordeal.fates.length > ordeal.bolts || !between(ordeal.bolts, ORDEAL.bolts.first, ORDEAL.bolts.most))) return `an ordeal of ${ordeal.bolts} bolts, ${ordeal.fates.join()}, in phase ${state.wave.phase}`;
   if (!Number.isInteger(state.laden) || !between(state.laden, 0, LEVIN.most)) return `${state.laden} blows of thunder`;

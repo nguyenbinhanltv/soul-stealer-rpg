@@ -6,6 +6,7 @@ import { soar } from '../forms';
 import { dropWarning } from '../hazards';
 import { rollOn, smash } from '../hurl';
 import { isOnIce, isWading } from '../ice';
+import { carryOf, paceIn } from '../wind';
 import { countDown, length, removeWhere, share, turnTowards } from '../math';
 import type { EliteTrait, EnemyKind } from '../types';
 import { findEnemy, type Enemy, type World } from '../world';
@@ -197,15 +198,17 @@ function makeWay(w: World, enemy: Enemy): void {
 }
 
 function move(w: World, enemy: Enemy): void {
+  const { wind } = w.state;
   if (isAloft(enemy) || enemy.kind === 'gate' || enemy.kind === 'giant') return;
   if (enemy.iced > 0) {
     enemy.x = enemy.px;
     enemy.z = enemy.pz;
     return;
   }
-  const pace = isWading(w.state, enemy) ? ICE.hole.wades : 1;
-  enemy.x += (enemy.vx * pace + enemy.pushX) * TICK;
-  enemy.z += (enemy.vz * pace + enemy.pushZ) * TICK;
+  const pace = isWading(w.state, enemy) ? ICE.hole.wades : paceIn(w.state, enemy.vx, enemy.vz);
+  const carried = carryOf(w.state, enemy);
+  enemy.x += (enemy.vx * pace + enemy.pushX + Math.sin(wind.heading) * carried) * TICK;
+  enemy.z += (enemy.vz * pace + enemy.pushZ + Math.cos(wind.heading) * carried) * TICK;
   const slows = enemy.surge ? GLIDE : isOnIce(w.state, enemy.x, enemy.z) ? SLIDE : PUSH_DECAY;
   enemy.pushX -= enemy.pushX * slows;
   enemy.pushZ -= enemy.pushZ * slows;

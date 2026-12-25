@@ -3,7 +3,7 @@ import { constrain } from './arena';
 import { isWatched } from './army';
 import { isBonded } from './bonds';
 import { strikeEnemy } from './combat';
-import { DIPPER, FORMS, GIFTS, IAIDO, ICE, PLAYER, SLASH, TICK, TOLL } from './config';
+import { DIPPER, FORMS, GIFTS, IAIDO, ICE, PLAYER, SLASH, TICK, TOLL, WIND } from './config';
 import { loose } from './crescent';
 import { isAlive, isAloft, isHeavy, isHittable } from './enemies/common';
 import { isBarred } from './enemies/gate';
@@ -29,6 +29,7 @@ import type { PlayerInput } from './types';
 import { setAction } from './vitals';
 import { cutDens, denInReach } from './maze';
 import { cutWebs, silkPace, webInReach } from './webs';
+import { cutWhirls, dashIn, paceIn, whirlInReach } from './wind';
 import { emit, findEnemy, type Enemy, type Player, type World } from './world';
 
 /** A key pressed this much too early still counts. */
@@ -191,9 +192,9 @@ function trySlash(w: World, input: PlayerInput): boolean {
   player.slashLanded = false;
   player.slashBuffer = 0;
   player.slashTarget = foe ? foe.id : 0;
-  // A slash that is meant for nobody may be meant for one of the foxes, a lantern of the ferry, a web, or the bamboo beside him.
+  // A slash that is meant for nobody may be meant for one of the foxes, a lantern of the ferry, a web, a whirl of leaves, or the bamboo beside him.
   const way = wantsToMove(input) ? Math.atan2(input.moveX, input.moveZ) : player.facing;
-  const mark = foe ?? fire ?? denInReach(w) ?? lampInReach(w, SLASH.triggerRange) ?? webInReach(w, SLASH.triggerRange, way) ?? stalkInReach(w, SLASH.triggerRange, way);
+  const mark = foe ?? fire ?? denInReach(w) ?? lampInReach(w, SLASH.triggerRange) ?? webInReach(w, SLASH.triggerRange, way) ?? whirlInReach(w, SLASH.triggerRange, way) ?? stalkInReach(w, SLASH.triggerRange, way);
   if (mark) player.slashFacing = Math.atan2(mark.x - player.x, mark.z - player.z);
   else player.slashFacing = way;
   // Fire has to come to him, and with somebody holding his legs he cannot step.
@@ -252,6 +253,7 @@ function landSlash(w: World): void {
   cutLamps(w, player.slashFacing, arc);
   cutWebs(w, player.slashFacing, arc);
   cutDens(w, player.slashFacing, arc);
+  cutWhirls(w, player.slashFacing, arc);
 }
 
 function deflect(w: World): void {
@@ -309,7 +311,7 @@ function move(w: World, input: PlayerInput): void {
   const { player } = w.state;
   if (player.action === 'dash') {
     const t = clamp(player.actionTime / player.actionDuration, 0, 1);
-    const speed = PLAYER.dashSpeed * lerp(1, DASH_FADE, smoothstep((t - 0.6) / 0.4));
+    const speed = PLAYER.dashSpeed * lerp(1, DASH_FADE, smoothstep((t - 0.6) / 0.4)) * dashIn(w.state, player.dashX, player.dashZ);
     player.vx = player.dashX * speed;
     player.vz = player.dashZ * speed;
     if (w.state.blessings.gale > 0) cutThrough(w);
@@ -364,7 +366,7 @@ function steer(w: World, player: Player, input: PlayerInput): void {
   let goalX = 0;
   let goalZ = 0;
   if (wantsToMove(input)) {
-    const speed = PLAYER.speed * PACE[player.action] * swiftness(w) * silkPace(w) * coldPace(w);
+    const speed = PLAYER.speed * PACE[player.action] * swiftness(w) * silkPace(w) * coldPace(w) * paceIn(w.state, input.moveX, input.moveZ);
     goalX = input.moveX * speed;
     goalZ = input.moveZ * speed;
   } else if (player.action === 'slash' && !player.slashLanded) {
@@ -401,10 +403,11 @@ function giveWay(w: World): void {
 }
 
 function shift(w: World): void {
-  const { player } = w.state;
+  const { player, wind } = w.state;
   const slows = isOnIce(w.state, player.x, player.z) ? SLIDE : PUSH_DECAY;
-  player.x += (player.vx + player.pushX) * TICK;
-  player.z += (player.vz + player.pushZ) * TICK;
+  const carried = WIND.carries * wind.force;
+  player.x += (player.vx + player.pushX + Math.sin(wind.heading) * carried) * TICK;
+  player.z += (player.vz + player.pushZ + Math.cos(wind.heading) * carried) * TICK;
   player.pushX -= player.pushX * slows;
   player.pushZ -= player.pushZ * slows;
   constrain(player, PLAYER.radius);

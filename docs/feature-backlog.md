@@ -4,6 +4,18 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-26: Thu Phong, the wind of autumn
+
+- After winter, autumn has a law of its own as well. Every six to nine seconds a gust rises. For 1.4 seconds only the leaves run ahead of it, in a front that comes in from where the wind does, and then it blows for 3.4.
+- It takes sides with whoever has it at his back: a dash goes a third further, whoever is struck flies up to 70 % further (and a third less far against it), and everybody walks a fifth faster or slower. Umbrellas are carried off two metres a second, husks not half as fast, brutes hardly at all. It hurts nobody.
+- *Lốc Lá*: behind each gust a whirl of leaves stays on the pond for up to twelve seconds, two at most. It lifts whoever is light and gets into it. A cut or a dash sends it off that way at nine metres a second: it strikes and lifts everybody on its way, puts out fire in the air, and runs further with the wind.
+- The air stands still between waves, in the flood of the dragon, in the maze of the fox, under the clouds of an ordeal and before the soldiers of the night, for whoever moves there is seen.
+- New to see: 1,500 leaves over the stone and pale threads of wind, trees and scarf that bend with it, and funnels of leaves and dust that light up once he has sent them off. No new model: the leaves are those of the maples. The wind can be heard to swell.
+- Rules in `src/game/wind.ts`, numbers in `WIND` (`src/game/config.ts`), views in `src/render/world/gale.ts`, `src/render/actors/whirls.ts` and `src/render/vfx/wind.ts`, tests in `tests/wind.test.ts`, pictures from `pnpm verify:web --part wind`.
+- Over 400 bot runs each, the sensible one comes to wave 20.6 on average (21.1 without), the expert to 26.7 (26.3). The wave that ends most runs of the sensible one, the eighteenth, ends 15 % of them.
+- The bots found one mistake: who changed the season while time stood still kept the wind of autumn. Now it goes with its season at once.
+- Chosen with 17 of 20 points: full marks for feel and for cost, four for looks, three for scope.
+
 ### 2026-12-25: Băng Hồ, the frozen pond
 
 - Until now winter was something to look at. Now its ice is part of the fight: whatever is pushed slides nearly twice as far on it, and a dash carries him on a little.

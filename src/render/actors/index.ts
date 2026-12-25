@@ -18,6 +18,7 @@ import { createIce } from './ice';
 import { createOssuary } from './ossuary';
 import { createPlayer, RONIN_RIMS } from './player';
 import { createRival } from './rival';
+import { createWhirls } from './whirls';
 
 /** The ronin comes first: the systems after him read his anchors. Those who are met later in a run come after the title. */
 export function createActorSystems(ctx: RenderContext): SceneSystem[] {
@@ -42,6 +43,7 @@ export function createActorSystems(ctx: RenderContext): SceneSystem[] {
     late('ferry', createFerry),
     late('army', createArmy),
     createIce(ctx),
+    createWhirls(ctx),
     late('crane', createCrane),
     createBlades(ctx),
   ];

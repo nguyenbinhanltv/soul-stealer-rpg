@@ -93,6 +93,8 @@ export class Feeling {
         return { kick: [event.dirX, event.dirZ, 0.07], ...(event.left === 0 ? { stop: 0.07 } : null) };
       case 'iceBurst':
         return { shake: 0.2 };
+      case 'whirlRuns':
+        return { kick: along(event.heading, 0.08) };
       case 'poleStrike':
         return { shake: 0.2 };
       case 'webTorn':

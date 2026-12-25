@@ -981,6 +981,32 @@ export const ICE = {
   glides: 4.5,
 } as const;
 
+/**
+ * Thu Phong, the wind of autumn. It is told by the leaves that run ahead of it, blows, and leaves a whirl of leaves behind.
+ * It never hurts the ronin: all it does is take sides with whoever has it at his back.
+ */
+export const WIND = {
+  name: 'Thu Phong',
+  meaning: 'The wind of autumn',
+  /** Seconds of calm between two gusts, those in which one rises, with only a breath of its force, and those for which it blows. It swells and fades in so many of them. */
+  rests: [6, 9],
+  rises: 1.4,
+  breath: 0.15,
+  blows: 3.4,
+  swells: 0.35,
+  fades: 0.7,
+  /** Metres a second by which it moves him, and how much faster everybody walks with it, or slower against it. */
+  carries: 0.5,
+  pace: 0.2,
+  /** How much further a dash goes with it, and somebody who is struck; and how much less far against it. */
+  dash: 0.35,
+  throws: { with: 0.7, against: 0.35 },
+  /** At most so many whirls, so wide and so long on the pond, and how far from the middle and from him they begin. They need a moment to wind up. Each one they lift costs them so many seconds, and reels for so long. */
+  whirl: { name: 'Lốc Lá', meaning: 'Whirl of leaves', most: 2, radius: 1, lives: 12, from: 3.5, to: 9, clear: 3, winds: 0.8, wanders: 0.7, costs: 3, reels: 0.95, behind: 1.9 },
+  /** Set off, it runs so fast for so long, further with the wind, and takes along whoever is this close. */
+  runs: { speed: 9, lasts: 1.2, further: 0.35, reach: 1.5, damage: 20, push: 6, stagger: 0.5, poise: 12 },
+} as const;
+
 /** Who marches with the soldiers of the night: with a flag, under the yoke of the gong, with its mallet, with a spear, or on the horse. The gong and the horse take room as well. */
 export type Marcher = 'flag' | 'bearer' | 'gong' | 'mallet' | 'spear' | 'lord' | 'horse';
 

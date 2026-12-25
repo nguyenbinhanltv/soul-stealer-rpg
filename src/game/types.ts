@@ -969,6 +969,39 @@ export interface FerryState {
   mark: { x: number; z: number };
 }
 
+/** The wind of autumn. */
+export interface WindState {
+  /** Nothing yet, only the leaves that run ahead of it, or the wind itself. */
+  phase: 'calm' | 'rising' | 'blowing';
+  /** Seconds since this phase began. */
+  age: number;
+  /** Where it blows to. In a calm, where the last one went. */
+  heading: number;
+  /** Gusts that are over. */
+  count: number;
+  /** 0 calm to 1 at its strongest. */
+  force: number;
+}
+
+/** A whirl of leaves that the wind has left behind. */
+export interface WhirlState {
+  id: number;
+  x: number;
+  z: number;
+  px: number;
+  pz: number;
+  heading: number;
+  /** Where in its turning this way and that it began. */
+  sways: number;
+  age: number;
+  /** Seconds until it has spent itself. */
+  left: number;
+  /** Seconds since he has set it off; negative while it only wanders about. */
+  runs: number;
+  /** Whom it has struck on its way. */
+  caught: number[];
+}
+
 /** A hole in the ice of winter. */
 export interface HoleState {
   id: number;
@@ -1051,6 +1084,9 @@ export interface SimState {
   army: ArmyState | null;
   /** Where the ice of winter is broken. */
   holes: HoleState[];
+  /** What blows over the pond in autumn, and what it has left behind. */
+  wind: WindState;
+  whirls: WhirlState[];
   /** Enemy the blades are locked on, or 0. */
   lockId: number;
   wave: WaveState;
@@ -1076,7 +1112,7 @@ export interface SimState {
   stats: RunStats;
 }
 
-export type DamageSource = 'katana' | 'hurl' | 'turned' | 'parry' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'levin' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'guard' | 'myriad' | 'bamboo' | 'army' | 'ice';
+export type DamageSource = 'katana' | 'hurl' | 'turned' | 'parry' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'levin' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'guard' | 'myriad' | 'bamboo' | 'army' | 'ice' | 'wind';
 
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
@@ -1238,6 +1274,13 @@ export type GameEvent =
   /** This one is sealed in ice; and it has fallen like that, and bursts. */
   | { type: 'iced'; enemyId: number; x: number; z: number; duration: number }
   | { type: 'iceBurst'; enemyId: number; x: number; z: number; height: number }
+  /** The leaves run ahead of the wind; and there it is. */
+  | { type: 'windRise'; heading: number; duration: number }
+  | { type: 'windBlow'; heading: number; duration: number }
+  /** A whirl of leaves winds up, is set off by him, and falls apart. */
+  | { type: 'whirl'; whirlId: number; x: number; z: number }
+  | { type: 'whirlRuns'; whirlId: number; x: number; z: number; heading: number; duration: number }
+  | { type: 'whirlSpent'; whirlId: number; x: number; z: number }
   /** The soldiers of the night come out of the mist here. */
   | { type: 'armyCome'; x: number; z: number; heading: number }
   /** The mallet is raised. The gong sounds after so many seconds; and now it does, and they look at him. */

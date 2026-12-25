@@ -48,6 +48,7 @@ import type {
   TollState,
   TongueState,
   WebState,
+  WindState,
 } from './types';
 
 export interface Player extends PlayerState {
@@ -497,6 +498,8 @@ export const createCrane = (): CraneState => ({
 });
 export const createToll = (): TollState => ({ charge: 1, age: -1 });
 /** The list is refilled, not shared. */
+export const createWind = (): WindState => ({ phase: 'calm', age: 0, heading: 0, count: 0, force: 0 });
+
 export const createGrove = (): Grove => ({ stalks: [], fades: -1 });
 /** The list is refilled, not shared. */
 export const createGuard = (): GuardState => ({ lords: [], next: 0, restLeft: 0, rest: 1, guardian: null });
@@ -543,6 +546,8 @@ export function createWorld(): World {
       army: null,
       webs: [],
       holes: [],
+      wind: createWind(),
+      whirls: [],
       guard: createGuard(),
       lockId: 0,
       wave: { number: 1, remaining: 0, phase: 'intermission', timer: 0 },

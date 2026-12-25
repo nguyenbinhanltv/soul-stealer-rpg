@@ -16,6 +16,7 @@ import type { Rng } from './rng';
 import { lordOf, omenOf } from './signs';
 import type { BiomeId, EliteTrait, EnemyKind } from './types';
 import { healPlayer } from './vitals';
+import { calmDown } from './wind';
 import { emit, findEnemy, type PendingSpawn, type Recruit, type World } from './world';
 
 interface WavePlan {
@@ -127,6 +128,7 @@ export function changeSeason(w: World, biome: BiomeId, omen = w.state.omen?.id ?
   const signs = omen !== (state.omen?.id ?? null);
   if (state.biome === biome && !signs) return;
   state.biome = biome;
+  if (biome !== 'autumn') calmDown(w);
   emit(w, { type: 'biome', biome, omen, x, z, passage });
   if (signs) beginOmen(w, omen);
 }

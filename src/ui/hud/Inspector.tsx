@@ -49,6 +49,7 @@ const SOURCES: Record<DamageSource, string> = {
   bamboo: 'Bamboo',
   army: nameOf('army'),
   ice: 'Bursting ice',
+  wind: 'Whirl of leaves',
 };
 
 const ms = (value: number) => `${value.toFixed(1)} ms`;

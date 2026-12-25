@@ -58,6 +58,7 @@ import { createTollEffects } from './toll';
 import { createTrails } from './trails';
 import { createTraits } from './traits';
 import { createWebs } from './webs';
+import { createWindEffects } from './wind';
 import { createWheel } from './wheel';
 
 export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
@@ -105,6 +106,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createFerryEffects(kit),
     createArmyEffects(kit),
     createIceEffects(kit),
+    createWindEffects(kit),
     createRivalry(kit),
     createDragonWaters(kit),
     createGiantEffects(kit),

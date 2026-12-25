@@ -19,7 +19,7 @@ import {
 } from 'three';
 import type { BiomeId } from '../../game/types';
 import type { RenderContext, SceneSystem } from '../contracts';
-import { SEASON_GLSL, WATER_LEVEL } from '../environment';
+import { SEASON_GLSL, WATER_LEVEL, type Environment } from '../environment';
 import { LOCAL_LIGHT_GLSL } from '../stylized';
 
 interface Kind {
@@ -49,7 +49,7 @@ const KINDS: readonly Kind[] = [
 const EMBERS = 70;
 const MOTES = 190;
 
-const ROTATE = /* glsl */ `
+export const ROTATE = /* glsl */ `
 vec3 turn(vec3 v, vec3 axis, float a) {
   float c = cos(a);
   return v * c + cross(axis, v) * sin(a) + axis * dot(axis, v) * (1.0 - c);
@@ -73,7 +73,8 @@ vec2 sweep(inout vec3 p, float seed) {
 }
 `;
 
-const SHADE = /* glsl */ `
+/** The light on a leaf. */
+export const SHADE = /* glsl */ `
 uniform vec3 uKey;
 uniform vec3 uKeyDir;
 uniform vec3 uHemi;
@@ -101,7 +102,7 @@ const FALLING = /* glsl */ `
 attribute vec4 aSeed;
 attribute vec4 aSpin;
 uniform float uTime;
-uniform vec3 uWind;
+uniform vec2 uBlown;
 uniform vec3 uCenter;
 uniform vec3 uBox;
 uniform vec4 uMotion; // fall, drift, spin, size
@@ -119,6 +120,7 @@ void main() {
   float t = uTime;
   p.y -= t * uMotion.x * (0.7 + 0.6 * aSeed.w);
   p.xz += vec2(0.86, 0.51) * t * uMotion.y * (0.6 + 0.5 * aSeed.w);
+  p.xz += uBlown * (0.7 + 0.6 * aSeed.w);
   p.x += sin(t * 0.9 + aSeed.w * 40.0) * 0.55;
   p.z += cos(t * 0.7 + aSeed.x * 40.0) * 0.55;
   // Wrap around the area in view, so it never empties however far the ronin runs.
@@ -248,7 +250,7 @@ void main() {
 }
 `;
 
-function seeds(count: number, salt: number): InstancedBufferAttribute {
+export function seeds(count: number, salt: number): InstancedBufferAttribute {
   const data = new Float32Array(count * 4);
   for (let i = 0; i < data.length; i++) {
     const v = Math.sin((i + 1) * 12.9898 + salt * 78.233) * 43758.5453;
@@ -258,10 +260,25 @@ function seeds(count: number, salt: number): InstancedBufferAttribute {
 }
 
 /** Shares the vertex data of an asset but carries its own per-instance attributes. */
-function instanced(source: BufferGeometry, attributes: Record<string, InstancedBufferAttribute>): BufferGeometry {
+export function instanced(source: BufferGeometry, attributes: Record<string, InstancedBufferAttribute>): BufferGeometry {
   const geometry = source.clone();
   for (const [name, attribute] of Object.entries(attributes)) geometry.setAttribute(name, attribute);
   return geometry;
+}
+
+/** What `SHADE` needs, beside the fog. The two powers are to be set every frame, see `lightLeaves`. */
+export const leafLight = ({ palette, uniforms }: Environment): Record<string, IUniform> => ({
+  ...uniforms,
+  uKey: { value: palette.key },
+  uKeyDir: { value: palette.keyDirection },
+  uHemi: { value: palette.hemiSky },
+  uKeyPower: { value: 1 },
+  uHemiPower: { value: 1 },
+});
+
+export function lightLeaves(uniforms: Record<string, IUniform>, { palette }: Environment): void {
+  uniforms.uKeyPower.value = palette.keyIntensity;
+  uniforms.uHemiPower.value = palette.hemiIntensity;
 }
 
 export function createWeather(ctx: RenderContext): SceneSystem {
@@ -269,12 +286,7 @@ export function createWeather(ctx: RenderContext): SceneSystem {
   const { palette } = env;
   const identity = new Matrix4();
   const shared: Record<string, IUniform> = {
-    ...env.uniforms,
-    uKey: { value: palette.key },
-    uKeyDir: { value: palette.keyDirection },
-    uHemi: { value: palette.hemiSky },
-    uKeyPower: { value: 1 },
-    uHemiPower: { value: 1 },
+    ...leafLight(env),
     uCenter: { value: new Vector3() },
     uBox: { value: new Vector3(38, 11, 36) },
   };
@@ -330,8 +342,7 @@ export function createWeather(ctx: RenderContext): SceneSystem {
   return {
     name: 'weather',
     update() {
-      shared.uKeyPower.value = palette.keyIntensity;
-      shared.uHemiPower.value = palette.hemiIntensity;
+      lightLeaves(shared, env);
       (shared.uCenter.value as Vector3).set(anchors.root.x, 0, anchors.root.z + 1);
       const changing = env.turning;
       for (const { biome, way, mesh, turn, full } of layers) {

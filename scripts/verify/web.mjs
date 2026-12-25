@@ -4525,6 +4525,85 @@ async function playIce(game) {
   await dispose(game, 'ice');
 }
 
+/** Thu Phong: leaves run ahead of the wind, it blows, and he sends off the whirl that it leaves behind. */
+async function playWind(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  const told = (title) => until((_, __, title) => document.querySelector('.notes')?.textContent.includes(title), title, 60_000).then(() => true, () => false);
+  const [named, whirled] = ['Thu Phong', 'Lốc Lá'].map(told);
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const { state } = sim;
+    state.seed = 0;
+    sim.debug.setInvulnerable(true);
+    sim.debug.gotoWave(7);
+    sim.setBiome('autumn');
+    Object.assign(state, { omen: null, ferry: null, army: null });
+    state.grove.stalks.length = 0;
+    state.enemies.length = 0;
+    window.__WIND__ = [];
+    const drain = sim.drainEvents.bind(sim);
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__WIND__.push(...events.filter(({ type, source }) => ['windRise', 'windBlow', 'whirl', 'whirlRuns', 'whirlSpent', 'tossed'].includes(type) || (type === 'hit' && source === 'wind')));
+      // Whoever comes by himself is not part of this.
+      sim.state.enemies.splice(0, sim.state.enemies.length, ...sim.state.enemies.filter(({ cooldown }) => cooldown > 1e5));
+      return events;
+    };
+  });
+  const heard = (type) => page.evaluate((type) => window.__WIND__.filter((event) => event.type === type), type);
+  const stand = (x, z, facing) => page.evaluate(([x, z, facing]) => void Object.assign(window.__HON_KIEM__.sim.state.player, { x, z, px: x, pz: z, vx: 0, vz: 0, facing, action: 'idle', actionTime: 0, actionDuration: 0, autoSlash: false, home: false }), [x, z, facing]);
+  /** These instead of whoever is there: the wave goes on, for without anybody left the air would stand still. */
+  const foes = (list) => page.evaluate((list) => {
+    const { sim } = window.__HON_KIEM__;
+    sim.state.enemies.length = 0;
+    sim.state.wave.phase = 'fighting';
+    for (const [kind, x, z] of list) {
+      const id = sim.debug.spawn(kind, x, z);
+      Object.assign(sim.state.enemies.find((e) => e.id === id), { hp: 1e6, maxHp: 1e6, speed: 0, cooldown: 1e6, anim: 'idle', animTime: 0, animDuration: 0, y: 0, py: 0 });
+    }
+  }, list);
+  // The season comes over the pond as a front.
+  const from = await page.evaluate(() => window.__HON_KIEM__.sim.state.time);
+  await until((state, _, from) => state.time > from + 3.5, from);
+
+  // --- A gust ---------------------------------------------------------------------------------------------
+  await stand(0, 3, 0.4);
+  await foes([['kasa', -4, -2], ['husk', 3.5, -3], ['brute', 7, 3]]);
+  // Another one may be blowing already.
+  await page.evaluate(() => void Object.assign(window.__HON_KIEM__.sim.state.wind, { phase: 'rising', age: 0, heading: 1.9 }));
+  await freezeWhen(({ wind }) => wind.phase === 'rising' && wind.age > 0.9);
+  await shoot('wind-rise');
+  const before = await page.evaluate(() => window.__HON_KIEM__.sim.state.enemies.map(({ kind, x, z }) => ({ kind, x, z })));
+  await thaw();
+  await freezeWhen(({ wind }) => wind.phase === 'blowing' && wind.age > 1.6);
+  await shoot('wind-blow');
+  const carried = await page.evaluate((before) => window.__HON_KIEM__.sim.state.enemies.slice(0, 3).map(({ x, z }, i) => (x - before[i].x) * Math.sin(1.9) + (z - before[i].z) * Math.cos(1.9)), before);
+  const bent = await page.evaluate(() => window.__HON_KIEM__.app.env.gale.length());
+  await thaw();
+  check('leaves run ahead of the wind of autumn, and he is told what it is good for', await named, `force ${bent.toFixed(2)}`);
+  check('it carries off an umbrella, a husk less, and hardly a brute', bent > 0.8 && carried[0] > carried[1] && carried[1] > carried[2] && carried[2] < 0.6, carried.map((way) => `${way.toFixed(2)} m`).join(', '));
+  await until(({ whirls }) => whirls.length > 0, undefined, 30_000);
+  check('behind it a whirl of leaves stays on the pond', (await heard('whirl')).length >= 1 && (await whirled));
+
+  // --- The whirl -----------------------------------------------------------------------------------------
+  await page.evaluate(() => void Object.assign(window.__HON_KIEM__.sim.state.whirls[0], { x: 2.4, z: 1, px: 2.4, pz: 1, heading: 1, sways: 0, age: 0.5, left: 12 }));
+  await stand(0.4, 1, Math.PI / 2);
+  await foes([['husk', 5.2, 0.6], ['husk', 6.4, 1.6], ['kasa', 7.2, 0.4], ['brute', 9, 1.8]]);
+  await freezeWhen(({ whirls }) => whirls[0]?.age > 1);
+  await shoot('whirl-idle');
+  await thaw();
+  await page.keyboard.press('KeyJ', { delay: 60 });
+  await freezeWhen(({ whirls }) => whirls[0]?.runs > 0.32);
+  await shoot('whirl-runs');
+  await thaw();
+  await until(() => window.__WIND__.some(({ type }) => type === 'whirlSpent'), undefined, 20_000);
+  const [set] = await heard('whirlRuns');
+  const [struck, tossed] = [await heard('hit'), await heard('tossed')];
+  check('his cut sends it off, and it takes everybody along and lifts the light', Boolean(set) && struck.length >= 3 && tossed.length >= 2, `${struck.length} struck, ${tossed.length} lifted`);
+  await dispose(game, 'wind');
+}
+
 async function playOrdeal(game) {
   const { page, begin, until, freezeWhen, thaw, shoot } = game;
   await begin();
@@ -5440,7 +5519,7 @@ async function part(name, play, { beside, ...options } = {}) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['fox', playFox], ['boss', playBoss], ['beyond', playBeyond], ['siege', playSiege], ['arms', playArms], ['daily', playDaily], ['settings', playSettings], ['keys', playKeys], ['late', playLate], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['army', playArmy], ['ice', playIce], ['ordeal', playOrdeal], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['fox', playFox], ['boss', playBoss], ['beyond', playBeyond], ['siege', playSiege], ['arms', playArms], ['daily', playDaily], ['settings', playSettings], ['keys', playKeys], ['late', playLate], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['army', playArmy], ['ice', playIce], ['wind', playWind], ['ordeal', playOrdeal], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 const only = values.part?.split(',');
 const unknown = only?.filter((name) => ![...queue.map(([each]) => each), 'speed', 'sharp'].includes(name));
 if (unknown?.length) {

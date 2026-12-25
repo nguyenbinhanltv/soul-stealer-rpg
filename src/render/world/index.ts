@@ -3,6 +3,7 @@ import type { RenderContext, SceneSystem } from '../contracts';
 import { createDiorama } from './diorama';
 import { createFlora } from './flora';
 import { createFoliage } from './foliage';
+import { createGale } from './gale';
 import { createGreatBell } from './greatBell';
 import { createLanterns } from './lanterns';
 import { createLights } from './lights';
@@ -27,6 +28,7 @@ export function createWorldSystems(ctx: RenderContext): SceneSystem[] {
     createFoliage(ctx),
     createFlora(ctx),
     createWeather(ctx),
+    createGale(ctx),
     createRain(ctx),
     createWater(ctx),
     createMist(ctx),

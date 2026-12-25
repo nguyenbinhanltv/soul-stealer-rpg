@@ -49,6 +49,8 @@ const RAIN = 0.05;
 /** Loudest point of the wind, and how long it blows, when a season passes at the end of a zone or is only switched. */
 const GUST = [0.34, 3.3] as const;
 const BREATH = [0.14, 2.2] as const;
+/** How loud the wind of autumn is at its strongest. */
+const GALE = 0.24;
 
 /** Anything a player does that browsers may count as consent to sound. */
 const GESTURES = ['pointerup', 'touchend', 'keydown', 'click'] as const;
@@ -149,6 +151,7 @@ export class Soundscape {
     const { mixer } = this;
     if (!mixer || mixer.context.state !== 'running') return;
     if (event.type === 'biome') this.gust(mixer, event.biome, event.passage, mixer.context.currentTime);
+    if (event.type === 'windRise' || event.type === 'windBlow') this.blow(mixer, sim.biome, event.type === 'windBlow', event.duration, mixer.context.currentTime);
     const cue = cueFor(event, unseen);
     if (!cue) return;
     const now = mixer.context.currentTime;
@@ -265,6 +268,20 @@ export class Soundscape {
     wind.band.frequency.setTargetAtTime(pitch * 1.9, now, seconds * 0.2);
     wind.band.frequency.setTargetAtTime(pitch, now + seconds * 0.45, seconds * 0.35);
     this.biome = biome;
+  }
+
+  /** The wind of autumn rises with the leaves, blows, and lies down again. */
+  private blow({ wind }: Mixer, biome: BiomeId, hard: boolean, seconds: number, now: number): void {
+    const [level, pitch] = WIND[biome];
+    const swells = seconds * (hard ? 0.09 : 0.45);
+    const { gain } = wind.gain;
+    const { frequency } = wind.band;
+    for (const [param, peak, calm] of [[gain, hard ? GALE : GALE * 0.4, level], [frequency, pitch * (hard ? 2 : 1.35), pitch]] as const) {
+      param.cancelScheduledValues(now);
+      param.setTargetAtTime(peak, now, swells);
+      // Should nothing follow, it lies down by itself.
+      param.setTargetAtTime(calm, now + seconds * (hard ? 0.8 : 1.3), 0.5);
+    }
   }
 
   /** Wind and drone change with the season, and darken for a boss. */
