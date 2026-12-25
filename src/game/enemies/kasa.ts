@@ -19,6 +19,7 @@ import {
   wander,
   windUp,
 } from './common';
+import { mayShoot } from './director';
 
 const NEAR = 4.2;
 const FAR = 6.2;
@@ -115,7 +116,7 @@ function land(w: World, kasa: Enemy): void {
     kasa.pushX = -dirX * REBOUND;
     kasa.pushZ = -dirZ * REBOUND;
     emit(w, { type: 'crash', enemyId: kasa.id, x: kasa.x + dirX * kasa.radius, z: kasa.z + dirZ * kasa.radius, dirX, dirZ });
-  } else if (!kasa.encore && w.state.wave.number >= RETURN_WAVE) {
+  } else if (!kasa.encore && w.state.wave.number >= RETURN_WAVE && mayShoot(w, REOPENING)) {
     open(w, kasa, true);
     return;
   }
@@ -130,7 +131,7 @@ function prowl(w: World, kasa: Enemy): void {
   const dx = (player.x - kasa.x) / distance;
   const dz = (player.z - kasa.z) / distance;
   facePlayer(w, kasa, TURN);
-  if (kasa.cooldown <= 0 && distance >= RANGE.min && distance <= RANGE.max && mayRush(w)) {
+  if (kasa.cooldown <= 0 && distance >= RANGE.min && distance <= RANGE.max && mayRush(w) && mayShoot(w, OPENING)) {
     // It never sets out against a lantern of its own accord. Someone has to step behind one while it opens.
     if (!freeRun(kasa.x, kasa.z, dx, dz, kasa.radius, distance).stone) {
       open(w, kasa, false);

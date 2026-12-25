@@ -10,7 +10,6 @@ import {
   finishAttack,
   halt,
   hurtPlayer,
-  mayWindUp,
   release,
   setAnim,
   showGait,
@@ -20,6 +19,7 @@ import {
   wander,
   windUp,
 } from './common';
+import { goesRound, mayWindUp } from './director';
 
 const CLAW = {
   /** Starts an attack from this close, measured between centres, and closes in to `near` while it draws back. */
@@ -98,6 +98,10 @@ function hunt(w: World, husk: Enemy): void {
   }
   const dx = player.x - husk.x;
   const dz = player.z - husk.z;
+  if (goesRound(w, husk)) {
+    showGait(husk);
+    return;
+  }
   if (ready || distance > WAIT + 1.2) {
     // Aim a little ahead of a running ronin, and stop short of bumping into him.
     if (distance > range * 0.85) walk(husk, dx + player.vx * 0.35, dz + player.vz * 0.35, husk.speed, 7, distance);

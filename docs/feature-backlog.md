@@ -4,6 +4,13 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Vi Công, a siege that takes turns
+
+- Shots come one after the other: at most two are in the making at once, bolts and umbrellas together, and they set out at least 0.35 s apart. So each of them can be cut, turned or stepped round, however many lanterns there are.
+- While a brute or a husk keeps him busy from the front, up to two other husks go round him and strike from behind. If he turns to them, others go. Nobody waits longer than a second and a half for his back, and one alone still comes straight at him.
+- Whoever strikes from outside the picture is announced by *Sát Khí*.
+- Who may strike next is decided in `src/game/enemies/director.ts`, tests in `tests/director.test.ts`, and the bots count shots on every tick now. Balance: over 100 runs with the same seeds the sensible bot falls in wave 21.7 on average instead of 21.3, and in wave 22 in the middle as before; the expert, over 60 runs, in 27.5. Pictures from `pnpm verify:web --part siege`.
+
 ### 2026-12-25: quality that follows the pixels
 
 - How finely edges are smoothed now depends on how small the pixels are: four samples on ordinary screens, two on fine ones, where nobody can tell the difference. On High at twice the pixels a frame takes 14 to 29 % less time, depending on the scene, measured twice beside the build before.

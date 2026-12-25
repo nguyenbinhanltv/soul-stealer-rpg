@@ -57,6 +57,14 @@ While the dragon is about, `world/water.ts` lifts the pond by eight centimetres,
 
 From wave 11 on each zone has an omen (`omens.ts`). It belongs to the clock of the enemies, so still water slows it as well. What it changes for others is asked for in `signs.ts`: `haste`, `mercy` and `guidance` are 1 without one. The picture follows through `paletteOf(biome, omen)`, which lays a veil over the season; leaves and flowers stay as they are.
 
+## Who strikes next
+
+`enemies/director.ts` keeps a crowd readable. All of it is worked out from the state of the moment, so there is nothing to keep or to clean up.
+
+- `mayWindUp`: at most three melee attackers wind up at once, two beside the warden. Bosses have a place of their own.
+- `mayShoot`: at most two shots are in the making, and a new one may begin only if it sets out 0.35 s before or after every other one. Bolts and the rush of an umbrella count alike. A new attack from afar goes into `RANGED`.
+- `goesRound`: of the husks around him the two closest to his back go there, as long as somebody stands before him. `cooldown` runs on below zero while a husk waits, and that is its patience.
+
 ## Flying weapons
 
 The simulation knows a blade as a point with an attitude, a family, a tier and a phase. Everything alive about it belongs to the picture.
