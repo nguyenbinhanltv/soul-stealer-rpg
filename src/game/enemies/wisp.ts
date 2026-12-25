@@ -17,6 +17,7 @@ import {
   wander,
   windUp,
 } from './common';
+import { mayShoot } from './director';
 
 const NEAR = 6;
 const FAR = 8;
@@ -61,7 +62,7 @@ function drift(w: World, wisp: Enemy): void {
   const { player } = w.state;
   const distance = distanceToPlayer(w, wisp);
   facePlayer(w, wisp, 5);
-  if (wisp.cooldown <= 0 && distance < FAR + 3) {
+  if (wisp.cooldown <= 0 && distance < FAR + 3 && mayShoot(w, BOLT.windup)) {
     windUp(w, wisp, 'bolt', BOLT.windup);
     return;
   }

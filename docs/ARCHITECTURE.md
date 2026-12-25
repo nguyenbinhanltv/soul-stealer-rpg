@@ -73,6 +73,14 @@ From wave 11 on each zone has an omen (`omens.ts`). It belongs to the clock of t
 
 The picture hangs on one uniform, `uHeaven`. The sky dome winds its clouds about an eye (`HEAVEN_GLSL` in `environment.ts`), placed so that the mirror shows it right behind him, `lights.ts` takes the light back, and `water.ts` lets the pond well up over the stones and lie almost still. On the lowest quality there is no mirror. There the water asks `heavenAt` by itself which clouds it looks up to.
 
+## Who strikes next
+
+`enemies/director.ts` keeps a crowd readable. All of it is worked out from the state of the moment, so there is nothing to keep or to clean up.
+
+- `mayWindUp`: at most three melee attackers wind up at once, two beside the warden. Bosses have a place of their own.
+- `mayShoot`: at most two shots are in the making, and a new one may begin only if it sets out 0.35 s before or after every other one. Bolts and the rush of an umbrella count alike. A new attack from afar goes into `RANGED`.
+- `goesRound`: of the husks around him the two closest to his back go there, as long as somebody stands before him. `cooldown` runs on below zero while a husk waits, and that is its patience.
+
 ## Flying weapons
 
 The simulation knows a blade as a point with an attitude, a family, a tier and a phase. Everything alive about it belongs to the picture.

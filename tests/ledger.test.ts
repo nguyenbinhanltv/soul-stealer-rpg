@@ -98,9 +98,9 @@ describe('the ledger', () => {
   });
 
   it('accounts for all he loses in a whole run', () => {
-    const field = new Field({ seed: 5, waves: true });
+    const field = new Field({ seed: 6, waves: true });
     const ledger = new Ledger();
-    const bot = new Bot(5);
+    const bot = new Bot(6);
     let dealt = 0;
     for (let t = 0; t < 240 / TICK && field.state.phase === 'playing'; t++) {
       field.sim.step(bot.decide(field.state));

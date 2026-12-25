@@ -9,7 +9,8 @@ import { countDown, length } from '../math';
 import { addFervor } from '../progression';
 import { drainPlayer, seizePlayer, strikePlayer } from '../vitals';
 import { emit, findEnemy, type Enemy, type World } from '../world';
-import { animDone, distanceToPlayer, facePlayer, finishAttack, halt, interrupt, isAlive, isSunken, mayWindUp, release, setAnim, showGait, strikesNow, walk, wander, windUp } from './common';
+import { animDone, distanceToPlayer, facePlayer, finishAttack, halt, interrupt, isAlive, isSunken, release, setAnim, showGait, strikesNow, walk, wander, windUp } from './common';
+import { mayWindUp } from './director';
 
 /** It keeps this far away while it waits, and comes up as soon as it is this close. */
 const SWIM = { lurks: 4.6, strikes: 1.7, turn: 6, agility: 5 };

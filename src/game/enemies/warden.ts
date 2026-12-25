@@ -20,7 +20,6 @@ import {
   hurtPlayer,
   isAlive,
   isAloft,
-  mayWindUp,
   release,
   setAnim,
   showGait,
@@ -29,6 +28,7 @@ import {
   walk,
   windUp,
 } from './common';
+import { mayWindUp } from './director';
 
 type Choice = 'cleave' | 'leap' | 'barrage' | 'summon' | 'art';
 /** What he picks from by weight. The art of his season comes in its own time instead. */

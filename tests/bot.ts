@@ -509,6 +509,7 @@ export class Bot {
 
 const LIMITS = { enemies: 30, orbs: 140, projectiles: 140, returned: 40, telegraphs: 24, shockwaves: 24, billows: 5, crescents: 9, cores: 8, moons: 3, ridges: 2, stalks: 15 };
 const MELEE = new Set(['claw', 'slam', 'cleave', 'leap', 'cut', 'iai', 'pounce', 'bite', 'breach', 'coil', 'grasp', 'palm', 'dig', 'sweep', 'clap', 'gnaw']);
+const RANGED = new Set(['bolt', 'rush']);
 
 /** Adds up every number in a list of objects: the sum is finite only if all of them are. */
 function total(items: readonly object[]): number {
@@ -613,6 +614,7 @@ export function findViolation(state: SimState): string | null {
 function findCrowdViolation(state: SimState): string | null {
   const { enemies, orbs, projectiles, returned, telegraphs, shockwaves, billows, crescents, cores, moons, ridges } = state;
   let windups = 0;
+  let shots = 0;
   if (enemies.filter(({ kind, anim }) => kind === 'mada' && (anim === 'windup' || anim === 'attack')).length > 1) return 'two ghosts reach for the ronin at once';
   for (const enemy of enemies) {
     const { kind, hp, maxHp, anim, attack, flash } = enemy;
@@ -623,6 +625,7 @@ function findCrowdViolation(state: SimState): string | null {
     if (!between(enemy.belly, 0, kind === 'toad' ? TOAD.belly : kind === 'gate' ? GATE.holds : 0)) return `a ${kind} has ${enemy.belly} souls in its belly`;
     if (anim === 'death' && enemy.belly > 0) return `a ${kind} has kept ${enemy.belly} souls in death`;
     if (enemy.tongue && (attack !== 'tongue' || anim !== 'attack' || !within(enemy.tongue.x - enemy.x, enemy.tongue.z - enemy.z, TOAD.reach * ELITE.size + 1.5))) return `the tongue of a ${kind} is out in ${anim} ${attack}`;
+    if (anim === 'windup' && attack !== null && RANGED.has(attack)) shots++;
     if (anim !== 'windup' || attack === null || !MELEE.has(attack)) continue;
     windups++;
     if (!telegraphs.some((warning) => warning.ownerId === enemy.id)) return `a ${kind} winds up ${attack} without a warning`;
@@ -647,6 +650,7 @@ function findCrowdViolation(state: SimState): string | null {
   if (ordeal && (state.wave.phase !== 'intermission' || state.offer || ordeal.fates.length > ordeal.bolts || !between(ordeal.bolts, ORDEAL.bolts.first, ORDEAL.bolts.most))) return `an ordeal of ${ordeal.bolts} bolts, ${ordeal.fates.join()}, in phase ${state.wave.phase}`;
   if (!Number.isInteger(state.laden) || !between(state.laden, 0, LEVIN.most)) return `${state.laden} blows of thunder`;
   if (windups > 3) return `${windups} melee attackers wind up at once`;
+  if (shots > 2) return `${shots} shots are in the making at once`;
   for (const { ownerId, time, duration } of telegraphs) {
     const owned = enemies.some((enemy) => enemy.id === ownerId && enemy.anim !== 'death') || fox?.maze?.dens.some(({ id }) => id === ownerId) || cores.some((core) => core.id === ownerId) || state.omen?.ownerId === ownerId || state.ordeal?.ownerId === ownerId || state.grove.stalks.some(({ id, by, cut, lands }) => id === ownerId && by === 'foe' && between(cut, 0, lands)) || (state.ferry?.id === ownerId && between(state.ferry.strikes, 0, FERRY.pole.winds));
     if (!owned) return 'a warning has outlived its owner';

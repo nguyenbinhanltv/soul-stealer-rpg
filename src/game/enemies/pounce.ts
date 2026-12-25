@@ -4,7 +4,8 @@ import { TICK } from '../config';
 import { Math } from '../exact';
 import { inCircle, warn } from '../hazards';
 import { emit, type Enemy, type World } from '../world';
-import { animDone, distanceToPlayer, facePlayer, hurtPlayer, mayWindUp, release, setAnim, sizeOf, strikesNow, windUp } from './common';
+import { animDone, distanceToPlayer, facePlayer, hurtPlayer, release, setAnim, sizeOf, strikesNow, windUp } from './common';
+import { mayWindUp } from './director';
 
 export interface PounceSpec {
   /** Metres it may be away from him, at least and at most. */

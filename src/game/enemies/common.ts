@@ -34,8 +34,6 @@ export const CLIPS: Record<EnemyKind, { spawn: number; hurt: number; death: numb
 const OUT_OF_REACH = 1.6;
 /** So is whoever has gone deeper than this. */
 const UNDER_WATER = -0.9;
-/** Most melee attackers winding up at once. A boss always has a place of its own. */
-const MAX_WINDUPS = 3;
 const STEADY_AFTER_HURT = 1;
 const STEADY_AFTER_STAGGER = 1.3;
 
@@ -210,19 +208,6 @@ export function showGait(enemy: Enemy): void {
 }
 
 // --- Attacking --------------------------------------------------------------------
-
-const MELEE: ReadonlySet<AttackId | null> = new Set(['claw', 'slam', 'cleave', 'leap', 'cut', 'pounce', 'grasp']);
-
-/** Keeps crowds readable: only a few melee attackers may wind up at the same time. */
-export function mayWindUp(w: World, enemy: Enemy): boolean {
-  let busy = 0;
-  let wardenPresent = false;
-  for (const other of w.state.enemies) {
-    if (other.anim === 'windup' && MELEE.has(other.attack)) busy++;
-    if (other.kind === 'warden' && isAlive(other)) wardenPresent = true;
-  }
-  return busy < (wardenPresent && enemy.kind !== 'warden' ? MAX_WINDUPS - 1 : MAX_WINDUPS);
-}
 
 export function windUp(w: World, enemy: Enemy, attack: AttackId, duration: number): void {
   enemy.attack = attack;

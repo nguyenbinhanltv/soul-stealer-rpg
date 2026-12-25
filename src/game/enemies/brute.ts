@@ -10,7 +10,6 @@ import {
   finishAttack,
   halt,
   hurtPlayer,
-  mayWindUp,
   release,
   setAnim,
   showGait,
@@ -18,6 +17,7 @@ import {
   walk,
   windUp,
 } from './common';
+import { mayWindUp } from './director';
 
 const SLAM = {
   range: 3.3,
