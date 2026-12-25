@@ -4,6 +4,13 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: foes with a skin
+
+- The husk and the stone brute are painted all over now, where they had a colour for every corner of their mesh. The cloth of the husk has waves in it, seams and the marks of the tide, and its mask has cracked. The brute is grainy stone with lichen, and somebody carved it once: the sun of a bronze drum on its shoulders, thunder bands round its arms. Its charms can be read.
+- The picture also says how rough every place is, so wet stone and old cloth do not shine alike.
+- Nothing about their shapes, movements or draw calls has changed. Each has one picture of 1024 pixels, 226 and 267 KB, which adds half a megabyte to what a visitor loads.
+- They are painted by scripts like everything else (`scripts/blender/lib/skin.py`), so the other foes can follow: the script of a model only says what goes where.
+
 ### 2026-12-25: a title that does not wait for everybody
 
 - The toad, the spider, Tâm Ma, the gate, the warden, the dragon, the giant, the crane and the boat of the dead, more than a quarter of the download, come while he looks at the title or fights the first waves. On a line of 10 Mbit/s the title stands after 10 seconds instead of 14, three loads each of both builds side by side on a busy machine.

@@ -9,11 +9,14 @@ import math
 import os
 import random
 
+import numpy as np
 from mathutils import Matrix, Quaternion, Vector, noise
 from mathutils.geometry import convex_hull_2d
 
 from lib import rig, scene
 from lib.geo import TAU, Geo, mix, scale_color, speckle, srgb, trs
+from lib.paint import teeth, thunder
+from lib.skin import Skin, cells, noise3, ridges, smoothstep
 from models.husk import SwayClip, degrees, rotation, smooth
 
 SLATE = srgb("#435055")
@@ -42,6 +45,9 @@ FIST = Vector((0.99, -0.26, 0.41))
 HIP = Vector((0.31, 0.05, 0.80))
 ANKLE = Vector((0.37, 0.03, 0.27))
 HEAD = Vector((0.0, -0.42, 2.02))
+
+# What the painter tells apart.
+STONE, GREEN, LEAF, ROPE, SCROLL = range(5)
 
 # Walk: how far a foot reaches ahead and behind, and the share of the cycle it stands.
 STEP = 0.48
@@ -231,6 +237,7 @@ def add_stone(geo, planes, bone, seed, width=0.034, shade=1.0, cuts=(), fine=Fal
     offset = Vector((seed * 1.3, 0, 0))
     lit = mix(SLATE, UMBER, rng.uniform(0.0, 0.55))
     start = len(geo.verts)
+    geo.part = STONE
     geo.add(shape, mat="M_Stone", weight=bone, normals=normals)
     for k, (p, i, d) in enumerate(zip(shape[0], owner, depth), start):
         n = planes[i][0]
@@ -240,6 +247,8 @@ def add_stone(geo, planes, bone, seed, width=0.034, shade=1.0, cuts=(), fine=Fal
         if i in cuts:
             color = mix(color, CHARRED, 0.60)
         geo.colors[k] = scale_color(color, tones[i] * (1.38 - 0.55 * d) * (1 + 0.45 * noise.noise(p * 7 + offset)))
+        # For the painter: how far it is from a worn edge, and whether the fire is behind it.
+        geo.data[k] = (max(d, 1e-3), 1.0 if i in cuts else 0.0)
     return planes
 
 
@@ -283,6 +292,7 @@ def add_moss(geo, planes, center, axis, spread, seed, bone, thickness=0.050):
             else:
                 faces += [(a + c, b + c, b + d), (a + c, b + d, a + d)]
     tone = speckle(MOSS, 0.9, 13, seed)
+    geo.part = GREEN
     geo.add((verts, faces), lambda p: mix(MOSS_DARK, tone(p), 0.35 + 0.65 * smooth(-0.3, 0.4, noise.noise(p * 9 + offset))), "M_Stone", bone, closed=False)
 
 
@@ -290,7 +300,8 @@ def add_fern(geo, root, axis, size, seed, bone, fronds=7):
     """A rosette of arching fronds, each a rib with a row of teeth on either side."""
     rng = random.Random(seed)
     axis, side, up = basis(axis)
-    teeth = 7
+    geo.part = LEAF
+    pairs = 7
     for f in range(fronds):
         turn = TAU * (f + rng.uniform(-0.25, 0.25)) / fronds
         out = side * math.cos(turn) + up * math.sin(turn)
@@ -298,21 +309,21 @@ def add_fern(geo, root, axis, size, seed, bone, fronds=7):
         length = size * rng.uniform(0.75, 1.1)
         rise = rng.uniform(0.85, 1.35)
         rib = []
-        for k in range(teeth + 1):
-            t = k / teeth
+        for k in range(pairs + 1):
+            t = k / pairs
             rib.append(Vector(root) + (out * (0.90 * t) + axis * (rise * t - 1.05 * t * t)) * length)
         tone = rng.uniform(0.75, 1.25)
 
         def color(p, tone=tone):
             return scale_color(mix(FERN_DARK, FERN, smooth(0.0, 0.75 * size, (p - Vector(root)).length)), tone)
 
-        arch = [across.cross((rib[min(teeth, k + 1)] - rib[max(0, k - 1)]).normalized()) for k in range(teeth + 1)]
+        arch = [across.cross((rib[min(pairs, k + 1)] - rib[max(0, k - 1)]).normalized()) for k in range(pairs + 1)]
         arch = [n if n.dot(axis) > 0 else -n for n in arch]
         for face in (1, -1):
             verts, faces, normals = list(rib), [], [n * face for n in arch]
             for s in (1, -1):
-                for k in range(teeth):
-                    t = (k + 0.6) / teeth
+                for k in range(pairs):
+                    t = (k + 0.6) / pairs
                     reach = length * 0.34 * math.sin(math.pi * min(1.0, 0.16 + 0.84 * t)) ** 0.7
                     tip = rib[k].lerp(rib[k + 1], 0.5) + across * (s * reach) + (rib[k + 1] - rib[k]) * 0.9 - axis * (0.22 * reach)
                     n = (arch[k] + across * (0.45 * s)).normalized() * face
@@ -375,12 +386,13 @@ def add_cord(geo, points, outs, radius, twist, weight, taper=None):
             faces += [(a + k, a + (k + 1) % 6, b + (k + 1) % 6, b + k) for k in range(6)]
     faces += [tuple(range(5, -1, -1)), tuple(last * 6 + k for k in range(6))]
     start = len(geo.verts)
+    geo.part = ROPE
     geo.add((verts, faces), mat="M_Straw", weight=weight)
     geo.colors[start:] = colors
 
 
 def add_talisman(geo, top, out, along, length, bone, seed):
-    """A paper charm folded over the rope, with a few strokes of red ink."""
+    """A paper charm folded over the rope. What is written on it is painted later."""
     rng = random.Random(seed)
     down = Vector((0, 0, -1))
     half = 0.056
@@ -402,22 +414,14 @@ def add_talisman(geo, top, out, along, length, bone, seed):
     def color(p):
         return mix(PAPER_OLD, tone(p), smooth(top.z - length * 1.05, top.z - length * 0.6, p.z))
 
+    geo.part = SCROLL
     faces = [(3 * k + s, 3 * k + s + 1, 3 * k + s + 4, 3 * k + s + 3) for k in range(len(rows) - 1) for s in (0, 1)]
     flip = (rows[3][1] - rows[3][0]).cross(rows[4][0] - rows[3][0]).dot(out) < 0
     for front in (True, False):
         shape = [p for row in rows for p in row], [f if front != flip else f[::-1] for f in faces]
+        start = len(geo.verts)
         geo.add(shape, color, "M_Straw", bone, closed=False, normals=[n if front else -n for n in normals for _ in range(3)])
-    for a, b, w in ((2.35, 2.75, 0.55), (3.05, 3.95, 0.16), (3.35, 3.55, 0.62), (4.15, 4.7, 0.34), (4.95, 5.35, 0.5)):
-        def at(row, s):
-            k = min(len(rows) - 2, int(row))
-            p, q = rows[k], rows[k + 1]
-            f = row - k
-            return p[1].lerp(q[1], f) + (p[2] - p[0]).normalized() * (half * w * s) + normals[k] * (0.005 - 0.012 * w * 0.5)
-        quad = [at(a, -1), at(a, 1), at(b, 1), at(b, -1)]
-        face = (0, 1, 2, 3)
-        if (quad[1] - quad[0]).cross(quad[3] - quad[0]).dot(out) < 0:
-            face = face[::-1]
-        geo.add((quad, [face]), INK, "M_Straw", bone, closed=False, normals=[normals[int(a)]] * 4)
+        geo.data[start:] = [(s, k / (len(rows) - 1)) for k in range(len(rows)) for s in (-1.0, 0.0, 1.0)]
 
 
 # --- Body -------------------------------------------------------------------------
@@ -829,6 +833,158 @@ def collapse(arm, death, stones, rest, last):
     death.done()
 
 
+# --- Paint -------------------------------------------------------------------------
+
+# What the charms say: strokes of a brush, across from -1 to 1 and down from 0 to 1.
+CHARM = (
+    ((0.0, 0.34), (0.0, 0.70)), ((-0.42, 0.385), (0.42, 0.372)), ((-0.55, 0.455), (0.55, 0.440)), ((-0.30, 0.385), (-0.46, 0.50)),
+    ((0.30, 0.375), (0.48, 0.50)), ((-0.38, 0.535), (0.38, 0.522)), ((-0.50, 0.60), (0.0, 0.585), (0.50, 0.605)),
+    ((0.0, 0.70), (0.34, 0.725), (0.40, 0.775), (0.05, 0.805), (-0.38, 0.79), (-0.44, 0.735), (-0.12, 0.745), (0.10, 0.765)),
+    ((-0.10, 0.83), (0.06, 0.94)), ((0.36, 0.83), (0.20, 0.90)), ((-0.36, 0.83), (-0.24, 0.89)),
+)
+
+
+def stroke(x, y, points):
+    """Distance to a line, and how far along it that is, 0 to 1."""
+    best, along = np.full(x.shape, 9.0, np.float32), np.zeros_like(x)
+    lengths = [math.dist(a, b) for a, b in zip(points, points[1:])]
+    run = 0.0
+    for (ax, ay), (bx, by), size in zip(points, points[1:], lengths):
+        t = np.clip(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / (size * size), 0, 1)
+        d = np.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay))
+        along = np.where(d < best, (run + t * size) / sum(lengths), along)
+        best = np.minimum(best, d)
+        run += size
+    return best, along
+
+
+def drum(r, turn):
+    """The face of a bronze drum, cut into the stone: a sun, and sawteeth around it. `r` in metres; 1 is cut out."""
+    peak = 1 - np.abs(2 * np.mod(turn / TAU * 10, 1) - 1)
+    out = smoothstep(r - (0.050 + 0.075 * peak ** 1.5), 0.006, -0.006)
+    for at in (0.165, 0.275):
+        out = np.maximum(out, smoothstep(np.abs(r - at), 0.013, 0.007))
+    count = 18
+    return np.maximum(out, teeth(turn / TAU * count * 0.62, np.clip((r - 0.185) / 0.070, 0, 1), 0.10) * (r > 0.182) * (r < 0.258))
+
+
+# How wide one figure of the girdle is, and how high.
+SPIRAL = 0.21, 0.15
+
+
+def girdle(around, height):
+    """A band of the squared spirals that mean thunder. Both in metres."""
+    key = thunder(around / SPIRAL[1], height / SPIRAL[1] + 0.5, 0.08) * (np.abs(height) < SPIRAL[1] / 2)
+    return np.maximum(key, smoothstep(np.abs(np.abs(height) - 0.105), 0.014, 0.008))
+
+
+def paint(body, parts, path):
+    """A sacred rock: grain and layers, cracks, lichen, streaks of rain, and carvings that somebody made long ago."""
+    skin = Skin(body, parts, {SCROLL: 1.7, ROPE: 0.5, LEAF: 0.5, GREEN: 0.75})
+    p, n, z = skin.p, skin.n, skin.p[:, 2]
+    stone, moss, fern, rope, scroll = (skin.part == each for each in (STONE, GREEN, LEAF, ROPE, SCROLL))
+
+    def only(where, amount):
+        return np.where(where, amount, 0).astype(np.float32)
+
+    def shade(where, factor):
+        skin.tone(np.where(where, factor, 1).astype(np.float32))
+
+    # Grain, and the layers the rock once settled in.
+    shade(stone, 0.86 + 0.58 * noise3(p, 22, 1, 4) + 0.18 * noise3(p, 110, 2, 1))
+    slant = p + 0.10 * noise3(p, 3, 3)[:, None]
+    shade(stone, 0.80 + 0.40 * noise3(slant, (1.8, 1.8, 30), 4, 2))
+    depth, burnt = skin.data[:, 0], skin.data[:, 1]
+
+    # Carved: a drum on each shoulder, a girdle of thunder round each forearm. Rain has taken some of it.
+    kept = smoothstep(noise3(p, 7, 5), 0.30, 0.46)
+    for side in (1, -1):
+        at = p - np.array(mirror(SHOULDER, side), np.float32)
+        mine = stone & (np.abs(at) < (0.44, 0.44, 0.44)).all(-1) & (at[:, 2] > -0.12)
+        spin = np.arctan2(at[:, 0], at[:, 1])
+        far = np.arctan2(np.hypot(at[:, 0], at[:, 1]), at[:, 2]) * 0.36
+        arm = p - np.array(mirror((1.00, -0.12, 0.98), side), np.float32)
+        low = stone & (np.abs(arm) < (0.40, 0.42, 0.24)).all(-1) & (np.abs(p[:, 0]) > 0.62)
+        tilt = math.radians(14)
+        height = arm[:, 2] * math.cos(tilt) + arm[:, 1] * math.sin(tilt)
+        turn = np.arctan2(arm[:, 0], -arm[:, 1])
+        # Whole figures all the way round.
+        along = turn / TAU * round(TAU * 0.31 / SPIRAL[0]) * SPIRAL[0]
+        for where, cut, lit in ((mine, drum(far, spin), drum(far - 0.008, spin)), (low, girdle(along, height - 0.04), girdle(along, height - 0.032))):
+            shade(where, 1 - 0.62 * cut * kept)
+            skin.lay(only(where, 0.34 * np.clip(lit - cut, 0, 1) * kept), srgb("#9fb0ac"))
+
+    # Cracks, each with a lit lip, and small holes.
+    warped = p + 0.05 * (noise3(p, 9, 6)[:, None] - 0.5)
+    for shift, amount in ((0.0, -0.72), (0.006, 0.40)):
+        line = smoothstep(ridges(warped + (0, 0, shift), 2.6, 7, 2), 0.972, 0.990) * smoothstep(noise3(p, 4, 8), 0.40, 0.55)
+        if amount < 0:
+            shade(stone, 1 + amount * line)
+            cracked = line
+        else:
+            skin.lay(only(stone, amount * np.clip(line - cracked, 0, 1)), srgb("#8d9c98"))
+    hole, _, own = cells(p, 26, 9)
+    shade(stone, 1 - 0.55 * smoothstep(hole, 0.30, 0.16) * (own > 0.62))
+
+    # Edges are worn pale, faces that look down stay damp.
+    skin.lay(only(stone & (burnt < 0.5), 0.30 * smoothstep(depth, 0.05, 0.0) * smoothstep(noise3(p, 15, 10), 0.46, 0.68)), srgb("#84918f"))
+    skin.gloss(only(stone, smoothstep(n[:, 2], 0.1, -0.6)), 0.6)
+
+    # Lichen grows outwards in rings, where rain falls.
+    spot, _, own = cells(p + 0.03 * (noise3(p, 22, 11)[:, None] - 0.5), 5.2, 12)
+    size = 0.16 + 0.34 * np.mod(own * 7.3, 1)
+    ring = smoothstep(spot, size, size - 0.05) * (0.45 + 0.55 * smoothstep(np.abs(spot - size + 0.05), 0.07, 0.01)) * (own > 0.42)
+    ring = ring * smoothstep(n[:, 2], -0.35, 0.25) * smoothstep(z, 0.35, 0.8) * (0.5 + 0.8 * noise3(p, 70, 13, 1))
+    ochre = np.mod(own * 13.7, 1) > 0.66
+    skin.lay(only(stone & ochre & (burnt < 0.5), 0.60 * ring), srgb("#a58a45"))
+    skin.lay(only(stone & ~ochre & (burnt < 0.5), 0.62 * ring), srgb("#8ea394"))
+
+    # Rain has drawn dark streaks down the sides, and the pond stands in the lowest stones.
+    streak = smoothstep(noise3(p, (17, 17, 1.3), 14, 2), 0.55, 0.72) * smoothstep(np.abs(n[:, 2]), 0.75, 0.35)
+    shade(stone, 1 - 0.32 * streak)
+    skin.gloss(only(stone, streak), 0.6)
+    skin.gloss(only(stone, smoothstep(z, 0.55, 0.15)), 0.5)
+    slime = smoothstep(noise3(p, 8, 15), 0.48, 0.66) * smoothstep(z, 0.75, 0.30)
+    skin.lay(only(stone, 0.65 * slime), srgb("#2a3f22"))
+
+    # Beside the clefts of the chest the fire has blackened it.
+    seeds = np.array([CHEST + each for each in SHARDS], np.float32)
+    near = np.sort(np.linalg.norm(p[:, None] - seeds[None], axis=-1), axis=1)
+    chest = stone & (np.abs(p - np.array(CHEST, np.float32)) < (0.70, 0.52, 0.47)).all(-1) & (burnt < 0.5)
+    soot = smoothstep(near[:, 1] - near[:, 0] + 0.05 * (noise3(p, 24, 16) - 0.5), 0.13, 0.03) * smoothstep(n[:, 1], 0.4, -0.2)
+    skin.lay(only(chest, 0.75 * soot), srgb("#1c1513"))
+    glow = smoothstep(ridges(p, 16, 17), 0.80, 0.97)
+    skin.lay(only(stone & (burnt > 0.5), 0.80 * glow), srgb("#b04a1c"))
+
+    # Green: cushions of small stars, and leaves with a rib.
+    star, _, own = cells(p, 42, 18)
+    shade(moss, 0.45 + 0.95 * smoothstep(star, 0.72, 0.10) + 0.25 * own)
+    skin.lay(only(moss, 0.55 * smoothstep(noise3(p, 9, 19), 0.55, 0.72)), srgb("#8a8f35"))
+    shade(fern, 0.72 + 0.55 * smoothstep(skin.border, 0.001, 0.010) + 0.25 * noise3(p, 60, 20, 1))
+    skin.lay(only(fern, 0.5 * smoothstep(noise3(p, 7, 21), 0.60, 0.74)), srgb("#8a6a2c"))
+    skin.gloss(only(fern, 1.0), 0.7)
+
+    # Straw, frayed and grey with age.
+    shade(rope, 0.55 + 0.85 * noise3(p, (95, 95, 150), 22, 2))
+    skin.lay(only(rope, 0.55 * smoothstep(noise3(p, 6, 23), 0.50, 0.68)), srgb("#6a5a3c"))
+
+    # Paper: fibres, stains of rain, singed at the end, and what the monk wrote.
+    across, down = skin.data[:, 0], skin.data[:, 1]
+    shade(scroll, 0.86 + 0.24 * noise3(p, (60, 60, 14), 25, 2))
+    stain = noise3(p, 11, 26)
+    skin.lay(only(scroll, 0.55 * smoothstep(np.abs(stain - 0.56), 0.030, 0.006) + 0.22 * (stain > 0.56)), srgb("#8a7146"))
+    skin.lay(only(scroll, 0.85 * smoothstep(down + 0.10 * (noise3(p, 26, 27) - 0.5), 0.955, 1.0)), srgb("#2a1c12"))
+    ink = np.zeros_like(across)
+    for points in CHARM:
+        # A sheet is three and a half times as long as it is wide.
+        far, along = stroke(across, down * 7, [(x, y * 7) for x, y in points])
+        ink = np.maximum(ink, smoothstep(far, 0.085 * (1.15 - 0.55 * along) + 0.02, 0.085 * (1.15 - 0.55 * along) - 0.02))
+    frame = np.maximum(smoothstep(np.abs(np.abs(across) - 0.83), 0.05, 0.02) * (down > 0.31), smoothstep(np.abs(down - 0.31), 0.008, 0.003) * (np.abs(across) < 0.85))
+    ink = np.maximum(ink, 0.7 * frame) * smoothstep(noise3(p, 85, 28, 1), 0.10, 0.34)
+    skin.lay(only(scroll, 0.92 * ink), INK)
+    skin.save(path)
+
+
 def build(out_dir):
     geo, plants = Geo(), Geo()
     charms = add_torso(geo, plants)
@@ -843,6 +999,7 @@ def build(out_dir):
 
     body = geo.build("brute_body")
     scene.bake_ao([body], distance=0.45, strength=0.8)
+    paint(body, geo.parts, os.path.join(out_dir, "brute.webp"))
     arm = rig.armature("brute_rig", bones(charms))
     rig.skin(body, arm)
     animate(arm, stones)

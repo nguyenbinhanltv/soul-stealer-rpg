@@ -33,6 +33,8 @@ export interface Look {
   picture: Texture | null;
   /** Some of it is as thin as a sheet and shows from behind. */
   thin: boolean;
+  /** How opaque the picture is tells how rough a place is, as a share of what its material has. */
+  worn?: boolean;
 }
 
 export interface Weld extends Look {
@@ -104,7 +106,7 @@ export function weld(parts: readonly Part[], rims: Rims, skeleton?: Skeleton, me
     welded.setAttribute('skinWeight', new BufferAttribute(skinWeight, JOINTS));
   }
   welded.setIndex(index);
-  return { geometry: welded, starts, picture, thin: parts.some(({ material }) => material.side === DoubleSide) };
+  return { geometry: welded, starts, picture, thin: parts.some(({ material }) => material.side === DoubleSide), worn: parts.some(({ material }) => material.userData.wear) };
 }
 
 /** Flames and lit paper are hottest where they face the eye, or they would look flat. A red fire turns to orange there. */
@@ -122,14 +124,14 @@ const RIM_AND_VEIL = /* glsl */ `stLit += uRimColor * (stRim * uStRim * vSurface
   stLit *= 1.0 - 0.9 * saturate(1.6 * max(uStAura.r, max(uStAura.g, uStAura.b)) * pow(1.0 - stFacing, 2.5));`;
 
 /** The house material for welded parts. `emissive` lights only those that glow. */
-export function weldedMaterial(env: Environment, { picture, thin }: Look = { picture: null, thin: false }): MeshStandardMaterial {
+export function weldedMaterial(env: Environment, { picture, thin, worn }: Look = { picture: null, thin: false }): MeshStandardMaterial {
   const plain = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, map: picture, side: thin ? DoubleSide : FrontSide });
   const material = stylize(plain, env, { rim: RIM, fx: true });
-  return extendShader(material, 'welded', (shader) => {
+  return extendShader(material, worn ? 'welded and worn' : 'welded', (shader) => {
     addAfter(shader, 'vertexShader', '#include <common>', 'attribute vec4 surface;\nvarying vec4 vSurface;');
     addAfter(shader, 'vertexShader', '#include <begin_vertex>', 'vSurface = surface;');
     addAfter(shader, 'fragmentShader', '#include <common>', '// Roughness, metalness, share of the rim light, and 1 for what glows or half of it where lightning runs.\nvarying vec4 vSurface;');
-    addAfter(shader, 'fragmentShader', '#include <roughnessmap_fragment>', 'roughnessFactor *= vSurface.x;');
+    addAfter(shader, 'fragmentShader', '#include <roughnessmap_fragment>', worn ? 'roughnessFactor *= vSurface.x * sampledDiffuseColor.a;' : 'roughnessFactor *= vSurface.x;');
     addAfter(shader, 'fragmentShader', '#include <metalnessmap_fragment>', 'metalnessFactor *= vSurface.y;');
     addAfter(shader, 'fragmentShader', '#include <emissivemap_fragment>', EMBERS);
     rewrite(shader, 'fragmentShader', RIM_LINE, RIM_AND_VEIL);

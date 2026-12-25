@@ -451,6 +451,16 @@ What is welded (`weld.ts`) becomes full numbers again on its way to the graphics
 
 Pictures inside a GLB are decoded from their bytes (`assets.ts`), because the page's security policy allows no `blob:` addresses.
 
+### Painted foes
+
+Most models carry their colours in their vertices. The husk and the brute have a picture instead, made by `scripts/blender/lib/skin.py` when they are built:
+
+1. `Skin` unwraps the finished mesh, with more room for the parts that matter (`share`), and works out for every pixel where on the model it lies, which way that place faces, which part it belongs to (`Geo.part`) and how far it is to the nearest edge.
+2. `paint()` in the script of the model lays colours over that (`lay`, `tone`, `gloss`). Patterns follow places in space, so they run on over every seam.
+3. `save` writes the colours, and into the alpha channel how rough each place is, as a share of what its material has. The vertices turn white, and the material gets `wear` among its extras. `weld.ts` reads that and lets the shader look at the alpha.
+
+A picture should stay under 400 KB. Roughness comes in eight steps, because a smooth alpha channel is what costs most.
+
 ### Who comes later
 
 `LoadedAssets.load` fetches what the title and the first waves need. The nine models in `LATE_MODELS` (`src/render/late.ts`) follow through `loadLate`, which keeps what has arrived and is called again after a pause if the line breaks.

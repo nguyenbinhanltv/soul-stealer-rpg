@@ -117,16 +117,16 @@
     },
     "brute": {
       "file": "brute.glb",
-      "bytes": 447744,
-      "sha256": "42b5752fb9ed8eb15e78e2695b33054a43f102a0309821985cb6215320662de7",
-      "triangles": 8520,
-      "vertices": 5148,
+      "bytes": 845680,
+      "sha256": "8804662e7a94fe170fda63fbfa129a1f747381c0c34d52b5e44ccb787bf643f7",
+      "triangles": 8470,
+      "vertices": 8016,
       "drawCalls": 3,
       "bounds": {
         "min": [
           -1.387,
           -0.012,
-          -0.833
+          -0.829
         ],
         "max": [
           1.357,
@@ -657,10 +657,10 @@
     },
     "husk": {
       "file": "husk.glb",
-      "bytes": 380292,
-      "sha256": "41e73e55b4be1325189aaef4b1bc94ec4ad3d78fe1361ac1c8b515a780e2df97",
+      "bytes": 674388,
+      "sha256": "935337300b9ea9b360fa6db00e0dd606d96364d065252e1ef7a2574cafce839e",
       "triangles": 4964,
-      "vertices": 3960,
+      "vertices": 5218,
       "drawCalls": 3,
       "bounds": {
         "min": [

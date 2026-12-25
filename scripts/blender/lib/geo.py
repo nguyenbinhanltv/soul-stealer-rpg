@@ -270,6 +270,8 @@ class Geo:
         self.normals = []  # Vector or None per vertex
         self.mats = []     # material name per face
         self.smooth = []   # bool per face
+        self.parts = []    # number per face, for whoever paints it
+        self.part = 0      # what the next shapes belong to
 
     def add(self, shape, color=(0.8, 0.8, 0.8), mat="M_Cloth", weight=None, smooth=True,
             closed=True, data=None, normals=None):
@@ -297,6 +299,7 @@ class Geo:
             self.faces.append(tuple(base + i for i in f))
             self.mats.append(mat)
             self.smooth.append(smooth)
+            self.parts.append(self.part)
         return self
 
     def merge(self, other, matrix=None):
@@ -314,6 +317,7 @@ class Geo:
             self.faces.append(tuple(reversed(f)) if flip else f)
         self.mats += other.mats
         self.smooth += other.smooth
+        self.parts += other.parts
         return self
 
     def mirrored(self):

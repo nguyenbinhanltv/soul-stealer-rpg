@@ -10,11 +10,13 @@ import os
 import random
 
 import bpy
+import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 from mathutils.geometry import delaunay_2d_cdt
 
 from lib import rig, scene
 from lib.geo import TAU, Geo, loft, mix, place, ring, scale_color, speckle, sphere, srgb, tube
+from lib.skin import Skin, cells, noise3, ridges, smoothstep
 
 MANTLE = srgb("#48706f")
 ROBE = srgb("#27525a")
@@ -35,6 +37,9 @@ WHITE = (1.0, 1.0, 1.0)
 HIPS_Z = 0.66
 KNEE_Z = 0.38
 HEM_Z = 0.08
+
+# What the painter tells apart.
+CLOTH, WEEDS, WOOD, HAIRS, FACE, ARMS, INSIDE = range(7)
 
 SHOULDER = Vector((0.215, 0.00, 1.33))
 ELBOW = Vector((0.455, 0.07, 1.03))
@@ -257,7 +262,9 @@ def add_robe(geo, rng):
     # The darkness inside: it stops the eye from seeing water through the gaps.
     core = [ring((0, y, z), rx, ry, n=12) for z, y, rx, ry in
             ((0.12, 0.05, 0.012, 0.012), (0.24, 0.045, 0.11, 0.10), (0.42, 0.045, 0.16, 0.145), (0.64, 0.05, 0.15, 0.125))]
+    geo.part = INSIDE
     geo.add(loft(core), VOID, weight=core_weight)
+    geo.part = CLOTH
     torso = ((0.62, 0.050, 0.152, 0.126, 0.0), (0.76, 0.060, 0.146, 0.120, 0.0), (0.84, 0.066, 0.142, 0.116, 0.0),
              (0.97, 0.064, 0.185, 0.152, 0.02), (1.12, 0.050, 0.238, 0.180, 0.07), (1.24, 0.028, 0.252, 0.178, 0.12),
              (1.335, -0.012, 0.215, 0.150, 0.145), (1.385, -0.060, 0.150, 0.100, 0.140), (1.40, -0.115, 0.066, 0.050, 0.10))
@@ -274,6 +281,7 @@ def add_robe(geo, rng):
 
 def add_pondweed(geo, rng):
     """Weed the pond left on its back: thin green lines that break up the dark cloth from above."""
+    geo.part = WEEDS
     for angle, start, end in ((122, 1.0, 4.2), (140, 1.3, 5.4), (156, 1.0, 3.4), (198, 1.0, 4.9), (216, 1.3, 3.6), (240, 1.2, 4.6)):
         wander = rng.uniform(-16, 16)
         rows = [start + (end - start) * k / 6 for k in range(7)]
@@ -464,6 +472,7 @@ def add_head(geo, rng):
 
 def left_arm(rng):
     geo = Geo()
+    geo.part = ARMS
     joints = rig.chain([("upper_arm_L", SHOULDER), ("lower_arm_L", ELBOW), ("hand_L", WRIST), (None, PALM)], 0.05)
     upper, lower = ELBOW - SHOULDER, WRIST - ELBOW
     points = [SHOULDER + upper * 0.55, ELBOW - upper * 0.12, ELBOW + Vector((0.010, 0.018, -0.002)), ELBOW + lower * 0.14,
@@ -505,6 +514,7 @@ def add_claws(geo, flesh):
 
 
 def add_sleeve(geo, rng, joints):
+    geo.part = CLOTH
     axis = ELBOW - SHOULDER
     tone = cloth_tone(ROBE, 1.30, 0.70, 5, 1.0)
     rings = [ring(SHOULDER + axis * t, r, r * 0.92, n=12, z_axis=axis) for t, r in ((-0.15, 0.060), (0.05, 0.088), (0.45, 0.080), (0.85, 0.082), (0.98, 0.060))]
@@ -835,12 +845,121 @@ def animate(arm):
     spawn.done()
 
 
+# --- Paint ------------------------------------------------------------------------
+
+
+
+def waves(angle, height, size=0.105):
+    """Rows of overlapping arcs, the old pattern for a calm sea: 1 on a line, 0 between."""
+    best = np.zeros_like(angle)
+    done = np.zeros(angle.shape, bool)
+    # Every row lies on the one above it, so the lowest one that reaches a place is the one to be seen.
+    row = np.floor(height / (size * 0.5))
+    for k in (-1, 0, 1):
+        j = row + k
+        shift = (np.mod(j, 2) * 0.5) * size
+        x = np.mod(angle - shift + size / 2, size) - size / 2
+        far = np.hypot(x, height - j * size * 0.5) / size
+        arcs = np.maximum.reduce([smoothstep(np.abs(far - r), 0.055, 0.02) for r in (0.46, 0.31, 0.16)])
+        mine = (far < 0.5) & ~done
+        best = np.where(mine, arcs, best)
+        done |= mine
+    return best
+
+
+def paint(body, parts, path):
+    """What water and years have done to it: a robe with a faded pattern of waves, tide marks and torn threads, a mask that has cracked."""
+    skin = Skin(body, parts, {FACE: 2.6, ARMS: 1.25, HAIRS: 0.7, WEEDS: 0.7, WOOD: 0.8, INSIDE: 0.1})
+    p, z = skin.p, skin.p[:, 2]
+    turn = np.arctan2(p[:, 0], -(p[:, 1] - 0.05))
+    cloth, hair, weed = skin.part == CLOTH, skin.part == HAIRS, skin.part == WEEDS
+    flesh, wood, face = skin.part == ARMS, skin.part == WOOD, skin.part == FACE
+    sleeve = cloth & (np.abs(p[:, 0]) > 0.27)
+
+    # Cloth: threads that hang, folds worn pale on their ridges, the pattern where it has not been washed out.
+    threads = noise3(p, (150, 150, 16), 1, 2)
+    folds = noise3(p, (15, 15, 2.2), 2, 3)
+    lit = skin.rgb.sum(-1) > 0.012
+    tone = 0.50 + 0.55 * threads + 1.05 * smoothstep(folds, 0.36, 0.72)
+    skin.tone(np.where(cloth, tone, 1.0).astype(np.float32))
+    worn = smoothstep(noise3(p, 4.5, 3), 0.42, 0.62)
+    around_body = turn * 0.27
+    lines = waves(around_body, z + 0.012 * (noise3(p, 9, 4) - 0.5)) * worn * smoothstep(z, 0.22, 0.42) * smoothstep(z, 1.34, 1.18)
+    skin.lay(np.where(cloth & lit & ~sleeve, 0.62 * lines, 0).astype(np.float32), srgb("#8fb0a6"))
+    # Each time the pond fell, it left a line of salt.
+    level = z + 0.10 * (noise3(p, 5, 5) - 0.5)
+    for height, strength in ((0.66, 0.5), (0.43, 0.75), (0.31, 0.45)):
+        line = smoothstep(np.abs(level - height), 0.011, 0.003) + 0.35 * smoothstep(level, height - 0.10, height) * (level < height)
+        skin.lay(np.where(cloth, strength * line * smoothstep(noise3(p, 21, 6), 0.3, 0.6), 0).astype(np.float32), srgb("#7f9c94"))
+    slime = smoothstep(noise3(p, 6.5, 7), 0.54, 0.70) * smoothstep(z, 0.95, 0.35)
+    skin.lay(np.where(cloth, 0.75 * slime, 0).astype(np.float32), srgb("#2c4526"))
+    # Torn borders: a dark wet seam, and beyond it the pale ends of threads. Lying cloth shows none, or it would look like snow.
+    hanging = cloth & lit & (np.abs(skin.n[:, 2]) < 0.75)
+    skin.tone(np.where(cloth, 1 - 0.5 * smoothstep(np.abs(skin.border - 0.011), 0.008, 0.002), 1.0).astype(np.float32))
+    ends = smoothstep(skin.border, 0.016 * noise3(p, (120, 120, 9), 8, 1) + 0.001, 0.001)
+    skin.lay(np.where(hanging, 0.45 * ends, 0).astype(np.float32), srgb("#6f8f8a"))
+    skin.gloss(np.where(cloth, smoothstep(z, 0.62, 0.15), 0).astype(np.float32), 0.45)
+
+    # Hair: wet strands with a cold shine between black ones.
+    strands = noise3(p, (170, 170, 7), 9, 2)
+    skin.tone(np.where(hair, 0.35 + 2.3 * smoothstep(strands, 0.42, 0.78), 1.0).astype(np.float32))
+    skin.lay(np.where(hair, 0.45 * smoothstep(strands, 0.66, 0.80), 0).astype(np.float32), srgb("#5f7d78"))
+    skin.tone(np.where(weed, 0.55 + 0.95 * noise3(p, (90, 90, 30), 10, 2), 1.0).astype(np.float32))
+
+    skin.gloss(np.where(hair | weed, 1.0, 0).astype(np.float32), 0.5)
+
+    # Drowned flesh: blotches, and veins that run towards the claws.
+    blotch = noise3(p, 17, 11)
+    skin.tone(np.where(flesh, 0.62 + 0.80 * blotch, 1.0).astype(np.float32))
+    nail = skin.rgb.sum(-1) > 1.15
+    veins = smoothstep(ridges(p, (34, 34, 15), 12), 0.88, 0.97)
+    skin.lay(np.where(flesh & ~nail, 0.70 * veins, 0).astype(np.float32), srgb("#24423f"))
+    grooves = smoothstep(ridges(p, (60, 60, 26), 13), 0.86, 0.96)
+    skin.lay(np.where(flesh & nail, 0.55 * grooves, 0).astype(np.float32), srgb("#6d6047"))
+
+    skin.gloss(np.where(flesh, smoothstep(blotch, 0.4, 0.7), 0).astype(np.float32), 0.6)
+
+    # The scabbard has lost most of its lacquer.
+    chipped = smoothstep(noise3(p, 30, 14), 0.54, 0.60)
+    skin.lay(np.where(wood, 0.85 * chipped, 0).astype(np.float32), srgb("#54463a"))
+    skin.lay(np.where(wood, 0.6 * smoothstep(np.abs(noise3(p, 30, 14) - 0.545), 0.022, 0.006), 0).astype(np.float32), srgb("#8a6a4c"))
+
+    # The mask, seen from its own side: cracks like old ivory, two strokes of ink over the brow, tears.
+    seat = (Matrix.Translation(MASK) @ Matrix.Rotation(math.radians(MASK_TILT), 4, "X")).inverted()
+    m = np.array(seat.to_3x3(), np.float32)
+    q = p @ m.T + np.array(seat.translation, np.float32)
+    x, up = q[:, 0], q[:, 2]
+    bone = face & (skin.rgb.sum(-1) > 0.05)
+    skin.tone(np.where(face, 0.96 + 0.26 * noise3(q, (40, 40, 12), 15), 1.0).astype(np.float32))
+    _, gap, _ = cells(q + 0.02 * (noise3(q, 22, 16)[:, None] - 0.5), (27, 1, 21), 17)
+    crackle = smoothstep(gap, 0.075, 0.012) * smoothstep(noise3(q, 13, 18), 0.40, 0.58)
+    skin.lay(np.where(bone, 0.85 * crackle, 0).astype(np.float32), srgb("#3d3527"))
+    for side in (1, -1):
+        s = x * side
+        brow = np.abs(up - (0.084 + 0.52 * (s - 0.028) - 1.9 * (s - 0.03) ** 2)) - 0.0115 * smoothstep(s, 0.022, 0.050) * smoothstep(s, 0.132, 0.085)
+        skin.lay(np.where(bone & (s > 0.018) & (s < 0.134), 0.9 * smoothstep(brow, 0.0035, -0.002) * smoothstep(noise3(q, (90, 90, 90), 19, 1), 0.22, 0.42), 0).astype(np.float32), srgb("#1b2a33"))
+        for at, width, end in ((0.052, 0.0052, -0.150), (0.071, 0.0036, -0.092), (0.083, 0.0028, -0.128)):
+            wander = at + 0.006 * np.sin(up * 34 + at * 90)
+            tear = smoothstep(np.abs(s - wander), width, width * 0.35) * smoothstep(up, end, end + 0.05) * (up < 0.018)
+            skin.lay(np.where(bone, 0.85 * tear, 0).astype(np.float32), srgb("#20302f"))
+    skin.gloss(np.where(bone, 0.8 * smoothstep(noise3(q, 15, 21), 0.35, 0.6), 0).astype(np.float32), 0.55)
+    # A ring of ink with a dot on the forehead, the seal that should have held it down.
+    mark = np.hypot(x, up - 0.135)
+    seal = np.maximum(smoothstep(np.abs(mark - 0.020), 0.0042, 0.0015), smoothstep(mark, 0.0085, 0.0055))
+    skin.lay(np.where(bone, 0.80 * seal * smoothstep(noise3(q, 70, 20, 1), 0.25, 0.45), 0).astype(np.float32), srgb("#1b2a33"))
+    skin.save(path)
+
+
 def build(out_dir):
     rng = random.Random(7)
     geo = Geo()
+    geo.part = CLOTH
     add_robe(geo, rng)
+    geo.part = WOOD
     add_scabbard(geo)
+    geo.part = HAIRS
     add_head(geo, rng)
+    geo.part = FACE
     add_mask(geo)
     left = left_arm(rng)
     geo.merge(left)
@@ -848,6 +967,7 @@ def build(out_dir):
 
     body = geo.build("husk_body", sharp=64)
     scene.bake_ao([body], distance=0.55, strength=0.7)
+    paint(body, geo.parts, os.path.join(out_dir, "husk.webp"))
     bend_shading(
         body.data,
         M_Cloth=lambda p: Vector((0, 0, 0.25 + 0.75 * smooth(1.10, 0.35, p.z))),
