@@ -30,7 +30,7 @@
       "light_crush_1", "light_crush_2", "light_crush_3",
       "ghosts", "seal"
     ],
-    "extras": { "prefix": "blade_", "keys": ["base", "tip", "pieces", "silks"] }
+    "extras": { "prefix": "blade_", "keys": ["base", "tip", "silks"] }
   },
   "onesword": {
     "maxTriangles": 9000,
@@ -42,7 +42,7 @@
     "maxTriangles": 2,
     "maxDrawCalls": 1,
     "nodes": ["brush"],
-    "extras": { "prefix": "brush", "keys": ["wet", "dry", "split", "breath", "torn", "hook", "body", "hairs", "head", "star", "blot", "spray", "vein"] }
+    "extras": { "prefix": "brush", "keys": ["wet", "dry", "split", "breath", "torn", "hook", "body", "hairs", "head", "star", "blot", "spray", "vein", "plume", "curl", "quill", "crown", "swirl", "turtle", "bird", "wing"] }
   },
   "husk": {
     "maxTriangles": 5000,

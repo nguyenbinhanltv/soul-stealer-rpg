@@ -1,14 +1,14 @@
-/** Single pictures from the brush that face the camera: a dragon's head, lightning, ink that is thrown. Beneath the warnings, like all ink. */
+/** Single pictures from the brush that face the camera or lie on the ground: a dragon's head, lightning, ink that is thrown. Beneath the warnings, like all ink. */
 import { Color, PlaneGeometry, Vector3, type IUniform } from 'three';
 import type { RenderContext } from '../contracts';
 import { LiveBatch } from './batch';
 import { inkGlsl, marksGlsl, type Brush, type BrushMark } from './brush';
 import { effectMaterial, ORDER } from './shading';
 
-const SHOWN = ['head', 'blot', 'spray', 'vein'] as const satisfies readonly BrushMark[];
+const SHOWN = ['head', 'star', 'blot', 'spray', 'vein', 'plume', 'curl', 'quill', 'crown', 'swirl', 'turtle', 'bird', 'wing'] as const satisfies readonly BrushMark[];
 export type Shown = (typeof SHOWN)[number];
-/** Enough for three swords that go through five enemies each. */
-const MOST = 112;
+/** Enough for three swords that go through five enemies each, and for what the others leave. */
+const MOST = 240;
 
 /**
  * The head of the dragon, from the left and from the top of its mark, and its height for its width. What it runs along goes
@@ -40,7 +40,7 @@ attribute vec4 aWay;    // where its right end points, in the world, and which m
 attribute vec4 aTint;   // rgb, cover
 attribute vec4 aLight;  // of the ink itself, between its lines, pull towards the eye, seed
 attribute vec4 aState;  // how much of it is gone, whether that begins at its edges, 0, or at its left end, 1, how far its jaws are shut, and which part of it its root is, from its left end, 0, to its right end, 1
-attribute float aHand;  // which side of it is up, 1 or -1, see handOf in trail.ts
+attribute float aHand;  // which side of it is up, 1 or -1, see handOf in trail.ts, and twice that if it lies on the ground
 varying vec2 vAt;
 varying vec4 vPlace;
 varying vec4 vTint;
@@ -51,7 +51,7 @@ ${marksGlsl(brush, SHOWN)}
 void main() {
   vPlace = MARKS[int(aWay.w + 0.5)];
   float head = step(aWay.w, 0.5);
-  float flat_ = (vPlace.w - vPlace.y) / (vPlace.z - vPlace.x);
+  float flat_ = (vPlace.w - vPlace.y) / (vPlace.z - vPlace.x) * ${brush.tall.toFixed(3)};
   // With its jaws shut the snout reaches beyond the end of its mark.
   float x = (position.x + 0.5) * (1.0 + 0.06 * head);
   vec2 p = vec2(x - aState.w, position.y * flat_);
@@ -77,6 +77,10 @@ void main() {
   // In the pond the eye lies below the water, and whatever slides into that is cut off.
   float pull = cameraPosition.y < 0.0 ? min(aLight.z, far * max(aPlace.y - 0.3 * aPlace.w, 0.0) / (aPlace.y - cameraPosition.y)) : aLight.z;
   c.xyz *= 1.0 - min(pull, 0.5 * far) / max(far, 1e-3);
+  if (abs(aHand) > 1.5) {
+    vec2 on = normalize(aWay.xz);
+    c = viewMatrix * vec4(aPlace.xyz + vec3(on.x, 0.0, on.y) * p.x + vec3(on.y, 0.0, -on.x) * (p.y * sign(aHand)), 1.0);
+  }
   vAt = vec2(x, 0.5 - position.y);
   vTint = aTint;
   vLight = aLight;
@@ -150,6 +154,8 @@ export interface Print {
   /** Where its right end points, in the world, and which of its sides is up, see `handOf`. That matters for a head only. */
   readonly way: Vector3;
   hand: number;
+  /** It lies on the ground. */
+  flat: boolean;
   /** Metres from its left to its right end. */
   size: number;
   readonly tint: Color;
@@ -168,7 +174,7 @@ export interface Print {
   seed: number;
 }
 
-export const newPrint = (mark: Shown): Print => ({ mark, at: new Vector3(), root: 0.5, way: new Vector3(1, 0, 0), hand: 1, size: 1, tint: new Color(), cover: 0.8, fill: 0, seams: 0, pull: 0, worn: 0, sweeps: false, shut: 0, seed: 0 });
+export const newPrint = (mark: Shown): Print => ({ mark, at: new Vector3(), root: 0.5, way: new Vector3(1, 0, 0), hand: 1, flat: false, size: 1, tint: new Color(), cover: 0.8, fill: 0, seams: 0, pull: 0, worn: 0, sweeps: false, shut: 0, seed: 0 });
 
 export class Inks {
   private readonly batch: LiveBatch;
@@ -185,7 +191,7 @@ export class Inks {
     });
   }
 
-  draw({ mark, at, root, way, hand, size, tint, cover, fill, seams, pull, worn, sweeps, shut, seed }: Print): void {
+  draw({ mark, at, root, way, hand, flat, size, tint, cover, fill, seams, pull, worn, sweeps, shut, seed }: Print): void {
     if (worn >= 1 || cover < 0.01) return;
     const { data } = this.batch;
     let i = this.batch.next();
@@ -209,7 +215,7 @@ export class Inks {
     data[i++] = sweeps ? 1 : 0;
     data[i++] = shut;
     data[i++] = root;
-    data[i++] = hand;
+    data[i++] = flat ? 2 * hand : hand;
   }
 
   flush(): void {

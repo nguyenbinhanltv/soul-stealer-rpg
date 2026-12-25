@@ -14,7 +14,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-from .geo import TAU, Geo, lathe, loft, place, ring, rock, sphere, srgb
+from .geo import TAU, Geo, lathe, loft, place, ring, rock, sphere, srgb, tube
 from .paint import Area, Canvas, bird_at, blend, blurred, cloud, comb, fract, plain, rings, rope, smoothstep, teeth
 from .plates import WHITE, blunt, curve, cut, even, fill, halo, inset, plate, trace
 from .sculpt import relief
@@ -149,19 +149,47 @@ class Blade:
         deep = blend(BRONZE_DARK, PATINA, np.clip((cloud(a.x * 17, a.z * 17, 2, seed + 2) - 0.42) * 3.2, 0, 1) * (1 - 0.8 * gold))
         return blend(deep, np.asarray(BRONZE, np.float32) * (0.80 + 0.42 * worn)[..., None], np.clip(raised, 0, 1))
 
-    def iron(self, spans, half, seed=0, low="#2e3641", high="#738297", level=0.0, edge=0.016):
-        """Black iron from a fallen star: the grain of rock, a polished edge."""
+    def iron(self, spans, half, seed=0, low="#2e3641", high="#738297", level=0.0, edge=0.016, hewn=0.0, gilt=0.0):
+        """Black iron from a fallen star: the grain of rock, a polished edge. `hewn` is the size of the faces a chisel left, `gilt` how far the crests of a mountain catch the sun."""
         loop = plate(self.geo, spans, half, "M_Iron")
         a, d, mask = self._base(loop)
         color, grain, pits = self._ore(a, seed, low, high)
+        height = 2.6 * (grain - 0.5) - 1.2 * pits
+        if hewn:
+            face, tilt, seam = self._faces(a, hewn, seed)
+            color = color * (0.40 + 1.15 * face ** 1.5)[..., None] * (1 + 0.5 * seam)[..., None]
+            height = 0.35 * height + tilt
+        if gilt:
+            color = blend(color, self._metal(a, np.ones_like(d), seed, 1.0), np.clip(1 - d / (gilt * (0.4 + 1.2 * grain)), 0, 1) ** 0.7 * smoothstep(-np.gradient(d, axis=0) * self.canvas.fineness, 0.25, 0.60))
         e = self._edge(a, spans)
-        chips = edge * (0.55 + 0.9 * cloud(a.x * 55, a.z * 55, 2, seed + 9))
-        color = blend(color, srgb("#b9c7d6"), 0.85 * (1 - smoothstep(e, chips * 0.75, chips)))
+        chips = edge * (0.70 + 0.6 * cloud(a.x * 30, a.z * 30, 2, seed + 9))
+        ground = 1 - smoothstep(e, chips * 0.88, chips)
+        color = blend(color, np.asarray(srgb("#b9c7d6"), np.float32) * (0.86 + 0.28 * cloud(a.x * 60, a.z * 9, 2, seed + 3))[..., None], (0.94 if hewn else 0.85) * ground)
         keen = 1 - smoothstep(e, 0.0020, 0.0065)
         color = blend(color, SHINE, keen)
         self.canvas.shade_under(a, mask)
-        self.canvas.lay(a, mask, color, height=level + 2.6 * (grain - 0.5) - 1.2 * pits + 2.2 * smoothstep(d, 0, 0.012), glow=0.20 * keen)
+        self.canvas.lay(a, mask, color, height=level + height * (1 - 0.85 * ground * bool(hewn)) + 2.2 * smoothstep(d, 0, 0.012), glow=0.20 * keen)
         return loop
+
+    def _faces(self, a, size, seed):
+        """What a chisel leaves of a rock, long faces that run with the blade: for every place how light its face is, 0 to 1, how high it lies in millimetres, and how close it is to the next face."""
+        table = np.random.RandomState(seed + 77).rand(4, 61, 53).astype(np.float32)
+        bent = 0.5 * (cloud(a.x * 9, a.z * 5, 2, seed + 12) - 0.5)
+        x, z = a.x / size + 0.55 * a.z / size * 0.35 + bent + 20, a.z / (size * 2.3) - 0.45 * a.x / size + 20
+        i, j = np.floor(x).astype(int), np.floor(z).astype(int)
+        near, second = np.full(x.shape, 9.0, np.float32), np.full(x.shape, 9.0, np.float32)
+        face, tilt = np.zeros_like(near), np.zeros_like(near)
+        for di in (-1, 0, 1):
+            for dj in (-1, 0, 1):
+                u, v = (i + di) % 61, (j + dj) % 53
+                dx, dz = x - (i + di + 0.1 + 0.8 * table[0, u, v]), z - (j + dj + 0.1 + 0.8 * table[1, u, v])
+                far = np.abs(dx) + np.abs(dz)
+                closer = far < near
+                second = np.where(closer, near, np.minimum(second, far))
+                face = np.where(closer, table[2, u, v], face)
+                tilt = np.where(closer, 1000 * size * 0.55 * ((table[2, u, v] - 0.5) * dx + 1.4 * (table[3, u, v] - 0.5) * dz), tilt)
+                near = np.where(closer, far, near)
+        return face, tilt, 1 - smoothstep(second - near, 0.0, 0.055)
 
     def _ore(self, a, seed, low="#2e3641", high="#738297"):
         """Colour of rock, its grain and its pits."""
@@ -178,6 +206,25 @@ class Blade:
         milk = cloud(a.x * 13, a.z * 8, 4, seed)
         color = blend(srgb(low), srgb(high), np.clip(0.35 + 1.5 * (milk - 0.35) + 0.5 * (1 - smoothstep(d, 0.0, 0.010)), 0, 1))
         self.canvas.lay(a, mask, color, height=level + 1.4 * smoothstep(d, 0, 0.010), glow=glow)
+        return loop
+
+    def moon(self, centre, radius, half, seed=0, n=26):
+        """The full moon: a disc of pale jade that shines by itself, with the star of the drums and four birds that circle it."""
+        loop = [Vector((centre[0] + radius * math.sin(TAU * i / n), centre[1] + radius * math.cos(TAU * i / n))) for i in range(n)][::-1]
+        plate(self.geo, [blunt([loop[i], loop[(i + 1) % n]], radius * 0.06, 0.5) for i in range(n)], half, "M_Jade")
+        a = self.canvas.around([centre], radius * 1.1)
+        r, angle = a.polar(centre)
+        ray = np.abs(2 * fract(angle / TAU * 12 + 0.5) - 1)
+        star = a.ink(radius * (0.13 + 0.30 * (1 - ray) ** 1.25) - r)
+        marks = np.maximum.reduce([a.ink(radius * 0.022 - np.abs(r - radius * 0.49)), a.ink(radius * 0.022 - np.abs(r - radius * 0.86)), a.ink(r - radius * 0.94)])
+        for k in range(4):
+            t = TAU * (k + 0.5) / 4
+            bird = bird_at((centre[0] + math.sin(t) * radius * 0.675, centre[1] + math.cos(t) * radius * 0.675), -t, radius * 0.52)
+            marks = np.maximum(marks, a.ink(a.shape(bird)))
+        milk = cloud(a.x * 16, a.z * 16, 4, seed)
+        mask = a.ink(radius - r)
+        color = blend(srgb("#86b8a4"), srgb("#eafcf3"), np.clip(0.15 + 0.7 * milk + 0.6 * np.maximum(star, marks), 0, 1))
+        self.canvas.lay(a, mask, color, height=2 + 1.3 * np.maximum(star, marks), glow=0.20 + 0.16 * milk + 0.26 * marks + 0.62 * star)
         return loop
 
     def light(self, spans, half):
@@ -328,11 +375,11 @@ class Blade:
             else:
                 self.canvas.lay(a, mask, self._metal(a, np.ones_like(a.x), seed), lift=1.5)
 
-    def turtle_shell(self, loop, cell, seed=0, glow=0.0):
-        """Six-cornered plates over an area, with light in the seams if wanted."""
+    def turtle_shell(self, loop, cell, seed=0, glow=0.0, old=False, at=(0.0, 0.0)):
+        """Six-cornered plates over an area, one of them `at` its middle, with light in the seams if wanted. If it is `old`, the plates are green and what frames them is worn."""
         a = self.canvas.around(loop)
         d = a.shape(loop)
-        x, z = a.x / cell, a.z / cell
+        x, z = (a.x - at[0]) / cell, (a.z - at[1]) / cell
         q, r = x * 2 / 3, -x / 3 + z * math.sqrt(3) / 3
         s = -q - r
         rq, rr, rs = np.round(q), np.round(r), np.round(s)
@@ -345,6 +392,11 @@ class Blade:
         seam = 1 - smoothstep(rim, 0.07, 0.15)
         nest = smoothstep(rim, 0.36, 0.44) * (1 - smoothstep(rim, 0.50, 0.58))
         mask = a.ink(d - 0.006)
+        if old:
+            frame = 1 - smoothstep(rim, 0.10, 0.17)
+            color = blend(self._aged(a, 0.45 + 0.35 * smoothstep(rim, 0.5, 0.15), seed), self._metal(a, np.ones_like(rim), seed, 1.0), frame)
+            self.canvas.lay(a, mask, color, lift=1.8 * frame + 1.4 * smoothstep(rim, 0.2, 0.7))
+            return
         self.canvas.lay(a, mask, self._metal(a, 0.95 - 0.95 * seam - 0.5 * nest, seed, 0.7), lift=2.2 * smoothstep(rim, 0.05, 0.6) - 0.6 * nest,
                         glow=glow * seam if glow else None)
 
@@ -414,6 +466,52 @@ class Blade:
         self.canvas.shade_under(area, mask, radius=0.008)
         self.canvas.lay(area, mask, self._metal(area, raised, seed), height=level + 2.5 * np.sqrt(np.clip(4 * across * (1 - across), 0, 1)))
 
+    def strand(self, points, radii, n=7, steps=12, level=5.0, seed=0, gold=1.0):
+        """A round rod of bronze along a curve, `radii` spread evenly along it: whiskers, tails, rings."""
+        line = even(curve(points), steps)
+        rs = [float(r) for r in np.interp(np.linspace(0, 1, steps + 1), np.linspace(0, 1, len(radii)), radii)]
+        self.geo.add(tube([(p.x, 0, p.y) for p in line], rs, n), WHITE, "M_Bronze")
+        flat = [(p.x, p.y) for p in line]
+        a = self.canvas.around(flat, max(rs) * 1.4)
+        d, along, _ = a.line(flat)
+        total = sum(math.dist(p, q) for p, q in zip(flat, flat[1:]))
+        thick = np.interp(along / total, np.linspace(0, 1, len(rs)), rs).astype(np.float32)
+        across = np.clip(1 - d / thick, 0, 1)
+        mask = a.ink(thick * 1.1 - d)
+        self.canvas.shade_under(a, mask, radius=0.008)
+        self.canvas.lay(a, mask, self._metal(a, 0.25 + 0.9 * across, seed, gold), height=level + 4 * np.sqrt(across))
+
+    def crescent(self, centre, radius):
+        """A pommel like a ring, and in it the thin moon of the first night, in jade."""
+        x, z = centre
+        self.strand([(x + radius * math.sin(TAU * i / 12), z + radius * math.cos(TAU * i / 12)) for i in range(13)], [radius * 0.21], n=6, steps=18)
+
+        def bow(r, up, lo, hi, count=5):
+            return [(x + r * math.cos(math.radians(lo + (hi - lo) * i / count)), z + up + r * math.sin(math.radians(lo + (hi - lo) * i / count))) for i in range(count + 1)]
+
+        outer, inner = bow(radius * 0.86, 0, 186, 354), bow(radius * 0.70, radius * 0.34, 348, 192)
+        self.jade([blunt(outer, 0.006), blunt([outer[-1], inner[0]], 0.004), blunt(inner, 0.006), blunt([inner[-1], outer[0]], 0.004)], radius * 0.17, seed=3, glow=0.12)
+
+    def stone(self, centre, size, half, seed=0):
+        """The seal of a governor for a pommel: jade in a frame of bronze, and on it the star of the drums."""
+        x, z = centre
+        c = size * 0.78
+        frame = [(x - c, z - size), (x + c, z - size), (x + size, z - c), (x + size, z + c), (x + c, z + size), (x - c, z + size), (x - size, z + c), (x - size, z - c)]
+        self.bronze([blunt([frame[i], frame[(i + 1) % 8]], size * 0.16, 0.7) for i in range(8)], half, border=size * 0.20, gold=1.0, old=True)
+        a = self.canvas.around([centre], size)
+        inner = size * 0.74 - np.maximum(np.abs(a.x - x), np.abs(a.z - z))
+        milk = cloud(a.x * 22, a.z * 22, 3, seed)
+        self.canvas.lay(a, a.ink(inner), blend(srgb("#2e7a62"), srgb("#a9e4c8"), milk), height=4 + 2 * smoothstep(inner, 0, 0.006), glow=0.05)
+        self.star(centre, size * 0.60)
+
+    def star(self, centre, radius, rays=8, seed=0):
+        """The sun of the drums, raised in worn bronze on whatever is there."""
+        a = self.canvas.around([centre], radius * 1.1)
+        r, angle = a.polar(centre)
+        ray = np.abs(2 * fract(angle / TAU * rays + 0.5) - 1)
+        mask = a.ink(radius * (0.24 + 0.76 * (1 - ray) ** 1.4) - r)
+        self.canvas.lay(a, mask, self._metal(a, np.ones_like(r), seed, 1.0), lift=1.6)
+
     def bead(self, centre, radius, color="#dffbee", glow=0.45, mat="M_Jade", deep=1.0, tall=1.0, n=8, level=6.0):
         """A ball of jade or of light."""
         self.geo.add(place(sphere(radius, n, max(4, n // 2 + 1)), (centre[0], 0, centre[1]), scale=(1, deep, tall)), WHITE, mat)
@@ -425,13 +523,17 @@ class Blade:
         ball = np.asarray(srgb(color), np.float32) * (0.55 + 0.55 * np.sqrt(np.clip(1 - (r / radius) ** 2, 0, 1)))[..., None]
         self.canvas.lay(a, mask, blend(ball, SHINE, 0.8 * spark), height=level, glow=glow)
 
-    def turned(self, z, profile, n=10, level=6.0, seed=0, raised=0.85):
-        """A pommel or spike from (radius, height) pairs, lowest first."""
+    def turned(self, z, profile, n=10, level=6.0, seed=0, raised=0.85, old=False):
+        """A pommel or spike from (radius, height) pairs, lowest first. If it is `old`, only its borders are worn bright."""
         self.geo.add(place(lathe(profile, n), (0, 0, z)), WHITE, "M_Bronze")
         right = [(r, z + h) for r, h in profile]
         loop = right + [(-x, h) for x, h in reversed(right)]
         self._drawn(loop, level, seed, raised)
         a = self.canvas.around(loop)
+        if old:
+            low, high = loop[0][1], right[-1][1]
+            band = np.minimum(a.z - low, high - a.z) / (high - low)
+            self.canvas.lay(a, a.ink(a.shape(loop)) * smoothstep(band, 0.14, 0.17), self._aged(a, np.full_like(a.x, 0.5), seed))
         wide = np.interp(a.z, [h for _, h in right], [r for r, _ in right]).astype(np.float32)
         self.canvas.lay(a, 0.6 * a.ink(a.shape(loop)) * np.clip(np.abs(a.x) / wide, 0, 1) ** 2.5, BRONZE_DARK)
         # Two grooves where it is widest.

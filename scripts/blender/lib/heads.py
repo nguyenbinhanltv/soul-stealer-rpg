@@ -1,8 +1,9 @@
-"""The beasts whose heads guard the swords, as moulds to be cast, see sculpt.py.
+"""The beasts that guard the swords, as moulds to be cast, see sculpt.py.
 
-Only the right half of the front is described. Places are (x, f, z): to the
-right, to the front and up, in metres, with the space between the eyes at the
-origin. The dyes say what a surface is, whatever lies next to it.
+The dragon looks at whoever faces the blade, so only the right half of its front
+is described. Bird and turtle are seen from the side. Places are (x, f, z): to
+the right, to the front and up, in metres, with the space between the eyes at
+the origin, and that of the turtle in the middle of its shell. The dyes say what a surface is, whatever lies next to it.
 """
 
 import numpy as np
@@ -50,9 +51,23 @@ HIND_LOCKS = (
 )
 
 
-def dragon(step=0.0012):
+# The antlers: a beam, and the tines that leave it, each with its thickness.
+DEER = (
+    (((0.040, 0.012, 0.050), (0.078, 0.014, 0.082), (0.112, 0.010, 0.118), (0.118, 0.006, 0.166), (0.102, 0.003, 0.202), (0.114, 0.000, 0.244)), (0.0150, 0.0140, 0.0122, 0.0098, 0.0064, 0.0010)),
+    (((0.096, 0.011, 0.098), (0.134, 0.008, 0.112), (0.146, 0.004, 0.142), (0.139, 0.000, 0.172)), (0.0105, 0.0092, 0.0062, 0.0009)),
+)
+# Those of an old one sweep out and forward, and have a tine more.
+STAG = (
+    (((0.040, 0.014, 0.050), (0.092, 0.018, 0.076), (0.150, 0.014, 0.112), (0.178, 0.008, 0.176), (0.158, 0.004, 0.240), (0.176, 0.000, 0.316)), (0.0180, 0.0172, 0.0156, 0.0132, 0.0090, 0.0010)),
+    (((0.126, 0.014, 0.094), (0.180, 0.010, 0.100), (0.216, 0.004, 0.134), (0.214, 0.000, 0.184)), (0.0130, 0.0118, 0.0080, 0.0009)),
+    (((0.172, 0.009, 0.160), (0.138, 0.010, 0.176), (0.112, 0.006, 0.206), (0.112, 0.000, 0.252)), (0.0110, 0.0100, 0.0074, 0.0009)),
+)
+
+
+def dragon(antlers=DEER, step=0.0012):
     """The dragon of the Lý: a mask with open jaws, a mane like a wheel of flames, and the antlers of a deer."""
-    m = Mould(0.180, 0.088, -0.170, 0.262, step)
+    ends = [p for points, _ in antlers for p in points]
+    m = Mould(max(0.180, max(p[0] for p in ends) + 0.014), 0.088, -0.170, max(p[2] for p in ends) + 0.018, step)
 
     for row, width in ((HIND_LOCKS, (0.012, 0.0165, 0.012, 0.0008)), (FRONT_LOCKS, (0.014, 0.0185, 0.0125, 0.0008))):
         for points in row:
@@ -103,7 +118,95 @@ def dragon(step=0.0012):
     m.add(rope(turns, (0.0030, 0.0026), 36), 0.0010, GOLD)
 
     # Antlers in the plane of the blade, far enough aside to leave it free.
-    horn = ((0.040, 0.012, 0.050), (0.078, 0.014, 0.082), (0.112, 0.010, 0.118), (0.118, 0.006, 0.166), (0.102, 0.003, 0.202), (0.114, 0.000, 0.244))
-    m.add(rope(horn, (0.0150, 0.0140, 0.0122, 0.0098, 0.0064, 0.0010), 18), 0.003, GOLD)
-    m.add(rope(((0.096, 0.011, 0.098), (0.134, 0.008, 0.112), (0.146, 0.004, 0.142), (0.139, 0.000, 0.172)), (0.0105, 0.0092, 0.0062, 0.0009), 12), 0.004, GOLD)
+    for i, (points, thick) in enumerate(antlers):
+        m.add(rope(points, thick, 12 if i else 18), 0.004 if i else 0.003, GOLD)
+    return m
+
+
+def bird(neck, bill, step=0.0014):
+    """
+    The Lạc bird of the drums from the side: a long neck, a longer bill, and a crest that streams away behind.
+    `neck` are the places (x, z) through which the neck runs up to the head, `bill` is where the bill ends.
+    """
+    way = np.array(bill, float) / np.hypot(*bill)
+    over = np.array((-way[1], way[0])) * (1 if way[0] > 0 else -1)  # what is up for the bird
+
+    def at(ahead, up, front=0.0):
+        x, z = way * ahead + over * up
+        return (float(x), front, float(z))
+
+    crest = [((-0.004, 0.012), (-0.050, 0.040), (-0.105, 0.036), (-0.165, 0.064)), ((-0.010, 0.002), (-0.052, 0.012), (-0.092, -0.004), (-0.136, 0.010))]
+    places = [*((p[0], p[1]) for p in neck), tuple(bill), *(at(*p)[::2] for lock in crest for p in lock)]
+    wide = max(abs(x) for x, _ in places) + 0.042
+    m = Mould(wide, 0.050, min(z for _, z in places) - 0.040, max(z for _, z in places) + 0.040, step, whole=True)
+
+    spine = [*((x, 0.0, z) for x, z in neck), at(-0.004, -0.002)]
+    m.add(leaf(spine, (0.040, 0.036, 0.029, 0.0255, 0.0260), (0.030, 0.026, 0.023, 0.021, 0.021), 18, 1.7), 0.004)
+    # Feathers lie on the neck like scales, each with a hem of gold.
+    line = np.array([tuple(p) for p in even(curve(spine), 14)])
+    for i in range(1, 12, 2):
+        a, b = line[i], line[min(14, i + 3)]
+        side = 1 if i % 4 == 1 else -1
+        aside = np.array((-(b - a)[2], 0, (b - a)[0])) / max(1e-6, np.hypot((b - a)[0], (b - a)[2])) * side
+        m.add(leaf([tuple(b + aside * 0.002 + (0, 0.018, 0)), tuple((a + b) / 2 + aside * 0.014 + (0, 0.023, 0)), tuple(a + aside * 0.019 + (0, 0.015, 0))], (0.005, 0.0150, 0.001), (0.006, 0.008, 0.002), 8, 1.3), 0.0015, GOLD if i % 4 == 1 else SKIN)
+
+    m.add(ball((0, 0, 0), (0.0350, 0.0255, 0.0320)), 0.006)
+    # The bill: a ridge above, a line where it opens.
+    m.add(leaf([at(0.006, -0.001), at(0.5 * np.hypot(*bill), 0.004), (bill[0], 0.0, bill[1])], (0.0240, 0.0135, 0.0010), (0.0190, 0.0115, 0.0012), 14, 1.5), 0.005, GOLD)
+    m.carve(leaf([at(0.022, -0.004, 0.018), at(0.62 * np.hypot(*bill), 0.000, 0.010)], (0.0017, 0.0010), (0.0070, 0.0040), 10, 2.0), 0.0008, THROAT)
+    for points, width in zip(crest, ((0.0130, 0.0190, 0.0140, 0.0008), (0.0110, 0.0150, 0.0115, 0.0008))):
+        _flame(m, [at(x, z, 0.006) for x, z in points], width, (0.010, 0.011, 0.007, 0.0018), 1.2, 0.002)
+    m.add(ball(at(0.006, 0.004, 0.0215), 0.0125), 0.001, GOLD)
+    m.add(ball(at(0.006, 0.004, 0.0290), (0.0080, 0.0080, 0.0080)), 0.0004, EYE)
+    return m
+
+
+def turtle(step=0.0017):
+    """The golden turtle, seen from the side, on its way to the right: shell, three legs, a head like that of a dragon, held high, and a tail of flames."""
+    m = Mould(0.292, 0.112, -0.140, 0.262, step, whole=True)
+
+    # Belly and legs first; the shell lies over them.
+    m.add(ball((-0.010, 0.000, -0.032), (0.150, 0.070, 0.036)), 0.004)
+    for hip, knee, foot, thick in (((-0.112, 0.040, -0.030), (-0.146, 0.062, -0.062), (-0.140, 0.066, -0.092), (0.032, 0.028, 0.023)),
+                                   ((0.078, 0.046, -0.030), (0.098, 0.074, -0.066), (0.090, 0.080, -0.100), (0.038, 0.032, 0.026)),
+                                   ((0.142, 0.020, -0.026), (0.176, 0.036, -0.056), (0.182, 0.040, -0.084), (0.032, 0.027, 0.021))):
+        m.add(rope((hip, knee, foot), thick, 8), 0.004)
+        m.add(ball((foot[0] + 0.010, foot[1], foot[2] - 0.008), (thick[2] * 1.45, thick[2] * 1.05, 0.0165)), 0.004)
+        for k in (-1, 0, 1):
+            x, f = foot[0] + 0.012 + 0.0165 * k, foot[1] + 0.022 - 0.004 * abs(k)
+            m.add(rope(((x - 0.002, f - 0.010, foot[2] - 0.004), (x + 0.003, f + 0.002, foot[2] - 0.010), (x + 0.006, f + 0.004, foot[2] - 0.024)), (0.0085, 0.0066, 0.0010), 5), 0.001, GOLD)
+        # Scales down the leg.
+        for k in range(3):
+            t = 0.18 + 0.30 * k
+            p = np.array(hip) * (1 - t) + np.array(foot) * t
+            m.add(ball((p[0], p[1] + thick[1] * 0.80, p[2]), (0.0145, 0.0090, 0.0115)), 0.0015, GOLD if k % 2 else SKIN)
+
+    # The shell, cut off below, and its rim.
+    dome = Mould(0.292, 0.112, -0.140, 0.262, step, whole=True)
+    dome.add(ball((-0.022, 0.000, -0.020), (0.180, 0.094, 0.142)), 0.0001)
+    dome.carve(ball((-0.022, 0.000, -1.020), (1.020, 1.020, 1.004)), 0.004)
+    lower = dome.far < m.far
+    m.far = np.minimum(m.far, dome.far)
+    m.dye[lower] = SKIN
+    rim = [(-0.202, 0.000, -0.006), (-0.172, 0.054, -0.017), (-0.100, 0.088, -0.024), (-0.022, 0.097, -0.026), (0.056, 0.088, -0.024), (0.128, 0.054, -0.015), (0.160, 0.000, 0.000)]
+    m.add(rope(rim, 0.0120, 24), 0.002, GOLD)
+
+    # Neck and head.
+    neck = ((0.112, 0.000, -0.006), (0.172, 0.000, 0.016), (0.200, 0.000, 0.070), (0.190, 0.000, 0.124), (0.202, 0.000, 0.160))
+    m.add(rope(neck, (0.060, 0.056, 0.046, 0.040, 0.036), 16), 0.005)
+    for x, z in ((0.206, -0.004), (0.232, 0.026), (0.240, 0.060), (0.234, 0.092), (0.230, 0.122)):
+        m.add(leaf(((x - 0.046, 0.040, z + 0.006), (x - 0.018, 0.034, z - 0.002), (x + 0.004, 0.012, z - 0.004)), (0.0095, 0.0120, 0.0070), (0.008, 0.009, 0.007), 6, 1.6), 0.0015, GOLD)
+    m.add(ball((0.204, 0.000, 0.178), (0.048, 0.037, 0.037)), 0.006)
+    m.add(ball((0.244, 0.000, 0.186), (0.034, 0.027, 0.024)), 0.008)
+    m.add(leaf(((0.226, 0.000, 0.204), (0.262, 0.000, 0.206), (0.283, 0.000, 0.188), (0.279, 0.000, 0.164)), (0.0145, 0.0130, 0.0095, 0.0010), (0.022, 0.019, 0.012, 0.002), 10, 1.7), 0.003, GOLD)
+    m.add(leaf(((0.204, 0.000, 0.154), (0.240, 0.000, 0.156), (0.264, 0.000, 0.162)), (0.0135, 0.0110, 0.0055), (0.024, 0.019, 0.010), 8, 1.8), 0.002, GOLD)
+    m.carve(leaf(((0.214, 0.030, 0.170), (0.246, 0.024, 0.171), (0.272, 0.012, 0.168)), (0.0026, 0.0036, 0.0036), (0.014, 0.014, 0.014), 8, 2.0), 0.001, THROAT)
+    m.add(ball((0.216, 0.0320, 0.192), (0.0100, 0.0080, 0.0088)), 0.0006, EYE)
+    m.add(leaf(((0.240, 0.026, 0.200), (0.214, 0.036, 0.207), (0.186, 0.030, 0.222), (0.162, 0.014, 0.246)), (0.0055, 0.0084, 0.0076, 0.0008), (0.009, 0.010, 0.009, 0.002), 10, 1.5), 0.0015, GOLD)
+    # Locks behind the cheek, and the flames of the tail.
+    for points, width in ((((0.190, 0.030, 0.180), (0.156, 0.032, 0.184), (0.120, 0.012, 0.212)), (0.012, 0.016, 0.0008)), (((0.186, 0.032, 0.160), (0.152, 0.034, 0.152), (0.114, 0.012, 0.164)), (0.012, 0.016, 0.0008)), (((0.182, 0.032, 0.138), (0.156, 0.034, 0.120), (0.124, 0.012, 0.120)), (0.011, 0.014, 0.0008))):
+        _flame(m, points, width, (0.010, 0.010, 0.003), 1.25, 0.002)
+    for points, width in ((((-0.180, 0.004, -0.018), (-0.228, 0.006, 0.000), (-0.262, 0.004, 0.044), (-0.244, 0.000, 0.090), (-0.214, 0.000, 0.080), (-0.220, 0.000, 0.058)), (0.0170, 0.0165, 0.0140, 0.0110, 0.0090, 0.0060)),
+                          (((-0.206, 0.004, -0.014), (-0.246, 0.004, -0.030), (-0.272, 0.000, -0.010)), (0.0120, 0.0100, 0.0010))):
+        m.add(rope(points, width, 18), 0.003, GOLD)
     return m

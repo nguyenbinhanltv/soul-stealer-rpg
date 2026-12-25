@@ -493,9 +493,12 @@ const extrasOf = (model: string) => {
   return new Map(nodes.flatMap(({ name, extras }) => (extras ? [[name, extras] as const] : [])));
 };
 
+/** Of the picture, in pixels. */
+const SIZE = [1024, 2048];
+
 describe('The picture of the brush', () => {
   it('keeps its marks apart, for small copies of it mix what lies close together', () => {
-    const marks = Object.entries(extrasOf('brush').get('brush')!).map(([name, place]) => ({ name, place: place.map((v) => Math.round(v * 1024)) }));
+    const marks = Object.entries(extrasOf('brush').get('brush')!).map(([name, place]) => ({ name, place: place.map((v, axis) => Math.round(v * SIZE[axis % 2])) }));
     expect(marks.length).toBeGreaterThan(10);
     for (const [i, a] of marks.entries()) {
       for (const b of marks.slice(i + 1)) {
@@ -508,14 +511,17 @@ describe('The picture of the brush', () => {
 });
 
 describe('The split steel', () => {
-  it('says where its cleft is, and only the thunder sword in its second shape has one', () => {
+  it('says where its cleft is, and only the thunder sword has one, from its second shape on', () => {
     const split = [...extrasOf('blades')].filter(([, { cleft }]) => cleft);
-    expect(split.map(([name]) => name)).toEqual(['blade_pierce_2']);
-    // Half its width, and between which heights it closes.
-    const [half, from, to] = split[0][1].cleft;
-    expect(half).toBeGreaterThan(0.005);
-    expect(from).toBeGreaterThan(split[0][1].base as unknown as number);
-    expect(to).toBeGreaterThan(from);
-    expect(to).toBeLessThan(split[0][1].tip as unknown as number);
+    expect(split.map(([name]) => name)).toEqual(['blade_pierce_2', 'blade_pierce_3']);
+    for (const [name, extras] of split) {
+      const { base, tip } = extras as unknown as { base: number; tip: number };
+      // Half its width, and between which heights it closes.
+      const [half, from, to] = extras.cleft;
+      expect(half, name).toBeGreaterThan(0.005);
+      expect(from, name).toBeGreaterThan(base);
+      expect(to, name).toBeGreaterThan(from);
+      expect(to, name).toBeLessThan(tip);
+    }
   });
 });

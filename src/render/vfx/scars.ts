@@ -9,7 +9,6 @@ import type { GameEvent } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { FAMILY_COLORS, STORM_COLOR } from '../palette';
 import { RingBatch } from './batch';
-import { writesInInk } from './blades';
 import { placeOf } from './brush';
 import { DAIS } from './ground';
 import type { Kit } from './kit';
@@ -74,7 +73,7 @@ void main() {
 }
 `;
 
-const fragment = (vein: string) => /* glsl */ `
+const fragment = (vein: string, tall: number) => /* glsl */ `
 uniform sampler2D uBrush;
 uniform vec3 uKey;
 uniform vec3 uKeyDir;
@@ -122,7 +121,7 @@ float carved(vec2 p) {
   if (vState.x < 3.5) return max(cracks(p, vSize.x, wide, 5.0, 0.0, seed), cracks(p, vSize.x * 0.9, wide * 0.55, 13.0, 0.16, seed + 0.61));
   // Drawn with the brush, and mirrored for every other one. It runs from the point outwards.
   vec4 place = ${vein};
-  vec2 at = vec2(p.y / vSize.x * 0.5 + 0.5, 0.5 + (seed < 0.5 ? 1.0 : -1.0) * p.x / vSize.x * 0.5 * (place.z - place.x) / (place.w - place.y));
+  vec2 at = vec2(p.y / vSize.x * 0.5 + 0.5, 0.5 + (seed < 0.5 ? 1.0 : -1.0) * p.x / vSize.x * 0.5 * (place.z - place.x) / (place.w - place.y) / ${tall.toFixed(3)});
   if (at.y < 0.0 || at.y > 1.0 || at.x < 0.0 || at.x > vState.z) return 0.0;
   return smoothstep(0.25, 0.6, textureLod(uBrush, mix(place.xy, place.zw, at), 0.0).r);
 }
@@ -173,7 +172,7 @@ export function createScars(kit: Kit): SceneSystem {
   const batch = new RingBatch(ctx.scene, {
     name: 'scars',
     shape: new PlaneGeometry(1, 1),
-    material: effectMaterial('scars', { uNoise: uniforms.uNoise, uNow: uniforms.uNow, uKey: uniforms.uKey, uKeyDir: uniforms.uKeyDir, uHemi: uniforms.uHemi, uCleared: cleared, uIce: ice, uBrush: brush.uniform }, VERTEX, fragment(placeOf(brush, 'vein'))),
+    material: effectMaterial('scars', { uNoise: uniforms.uNoise, uNow: uniforms.uNow, uKey: uniforms.uKey, uKeyDir: uniforms.uKeyDir, uHemi: uniforms.uHemi, uCleared: cleared, uIce: ice, uBrush: brush.uniform }, VERTEX, fragment(placeOf(brush, 'vein'), brush.tall)),
     layout: LAYOUT,
     capacity: MOST,
     order: ORDER.scar,
@@ -246,7 +245,7 @@ export function createScars(kit: Kit): SceneSystem {
     if (archetype === 'slash') return;
     const tint = FAMILY_COLORS[archetype];
     const pose = blades.find(e.bladeId);
-    if (pose && writesInInk(pose)) {
+    if (pose && archetype === 'pierce') {
       if (crowded(x, z)) return;
       latest = (latest + 1) % veins.length;
       Object.assign(veins[latest], { x, z, born: clock.now });

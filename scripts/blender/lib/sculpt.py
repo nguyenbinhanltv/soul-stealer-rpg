@@ -4,7 +4,8 @@ A Mould is a block of space that knows for each of its points how far away the
 surface is, in metres and negative inside. Shapes are melted on or carved out of
 it one after the other. Only a quarter is described: `x` runs from the middle to
 the right and `f` from the middle to the front, which is -Y. The rest is its
-reflection, so a cast has the same face on both sides of the blade.
+reflection, so a cast has the same face on both sides of the blade. A beast in
+profile is the same only in front and behind: its mould is `whole`.
 
 Every shape is a function of (x, f, z) with the box it lies in.
 """
@@ -76,14 +77,15 @@ def leaf(points, width, height, steps=10, keel=1.35):
 # --- The mould ----------------------------------------------------------------
 
 class Mould:
-    """`width` to the right, `depth` to the front, and from `low` to `high`. `step` is the size of its grain."""
+    """`width` to the right, `depth` to the front, and from `low` to `high`. `step` is the size of its grain. If it is `whole`, it reaches as far to the left."""
 
-    def __init__(self, width, depth, low, high, step=0.0014):
-        self.step, self.low = step, low
-        self.size = tuple(math.ceil(v / step) for v in (width, depth, high - low))
+    def __init__(self, width, depth, low, high, step=0.0014, whole=False):
+        self.step, self.low, self.whole = step, low, whole
+        self.size = tuple(math.ceil(v / step) for v in (width * (1 + whole), depth, high - low))
+        self.left = -self.size[0] * step / 2 if whole else 0.0
         # The grain lies half a step beside the mirrors, so that the surface meets them exactly.
         self.x, self.f, self.z = ((np.arange(n, dtype=np.float32) + 0.5) * step for n in self.size)
-        self.z = self.z + low
+        self.x, self.z = self.x + self.left, self.z + low
         self.far = np.full(self.size, 1.0, np.float32)
         self.dye = np.zeros(self.size, np.uint8)
 
@@ -120,18 +122,20 @@ class Mould:
         """The cast as (points, faces, normals), in Blender's axes, with about this many triangles."""
         # One quarter is enough, and a little of what is behind the mirrors, so that the surface runs on through them.
         some = 3
-        field = np.concatenate([self.far[some - 1::-1], self.far], axis=0)
+        aside = 0 if self.whole else some
+        field = np.concatenate([self.far[some - 1::-1], self.far], axis=0) if aside else self.far
         field = np.concatenate([field[:, some - 1::-1], field], axis=1)
         grid = openvdb.FloatGrid(1.0)
         grid.copyFromArray(field)
         points, quads = grid.convertToQuads(isovalue=0.0)
-        points = (points - (some - 0.5, some - 0.5, -0.5)) * self.step + (0, 0, self.low)
+        points = (points - (aside - 0.5, some - 0.5, -0.5)) * self.step + (self.left, 0, self.low)
         points[:, 1] *= -1
         slack = self.step * 0.05
-        kept = np.all((points[quads][..., 0] > -slack) & (points[quads][..., 1] < slack), axis=1)
-        verts, faces = _thinned(points, quads[kept][:, ::-1], triangles / 4, slack * 4)
-        verts, faces = _mirrored(verts, faces, 1, slack * 4)
-        verts, faces = _mirrored(verts, faces, 0, slack * 4)
+        kept = np.all((points[quads][..., 0] > -slack - (9 if self.whole else 0)) & (points[quads][..., 1] < slack), axis=1)
+        mirrors = (1,) if self.whole else (1, 0)
+        verts, faces = _thinned(points, quads[kept][:, ::-1], triangles / 2 ** len(mirrors), slack * 4, mirrors)
+        for axis in mirrors:
+            verts, faces = _mirrored(verts, faces, axis, slack * 4)
         normals = self._normals(np.array(verts, np.float32))
         # Whatever way round the quads came: a face looks where its corners do.
         a, b, c = (np.array([verts[f[k]] for f in faces]) for k in range(3))
@@ -148,9 +152,13 @@ class Mould:
             out[:, axis] = self._at(points + step) - self._at(points - step)
         return out / np.maximum(1e-9, np.linalg.norm(out, axis=1))[:, None]
 
+    def _aside(self, x):
+        """How far from its first grain a place is, across."""
+        return x - self.left if self.whole else np.abs(x)
+
     def _at(self, points):
         """The distance at any point, read between the grains."""
-        where = np.stack([np.abs(points[:, 0]), np.abs(points[:, 1]), points[:, 2] - self.low], 1) / self.step - 0.5
+        where = np.stack([self._aside(points[:, 0]), np.abs(points[:, 1]), points[:, 2] - self.low], 1) / self.step - 0.5
         where = np.clip(where, 0, np.array(self.size) - 1.001)
         i = where.astype(int)
         t = where - i
@@ -173,7 +181,7 @@ class Mould:
         depth = np.where(there, (last + 0.5 + near / np.minimum(near - beyond, -1e-6)) * self.step, 0)
         dye = self.dye[i, last, k]
 
-        u = np.clip(np.abs(x) / self.step - 0.5, 0, self.size[0] - 1.001)
+        u = np.clip(self._aside(x) / self.step - 0.5, 0, self.size[0] - 1.001)
         v = np.clip((z - self.low) / self.step - 0.5, 0, self.size[2] - 1.001)
         a, b = u.astype(int), v.astype(int)
         s, t = u - a, v - b
@@ -188,7 +196,7 @@ class Mould:
         return np.where(outside, 0, cover), depth, [read(there & (dye == n)) for n in range(dyes)]
 
 
-def _thinned(points, quads, triangles, slack):
+def _thinned(points, quads, triangles, slack, mirrors=(0, 1)):
     """Fewer triangles with the same shape. What lies on a mirror stays on it."""
     used, quads = np.unique(quads, return_inverse=True)
     points, quads = points[used], quads.reshape(-1, 4)
@@ -202,7 +210,7 @@ def _thinned(points, quads, triangles, slack):
     out = bpy.data.meshes.new_from_object(obj.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     verts = np.array([v.co for v in out.vertices])
     faces = [tuple(p.vertices) for p in out.polygons]
-    for axis in (0, 1):
+    for axis in mirrors:
         verts[np.abs(verts[:, axis]) < slack * 5, axis] = 0
     bpy.data.objects.remove(obj)
     for m in (mesh, out):

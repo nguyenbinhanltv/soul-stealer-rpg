@@ -12,8 +12,12 @@ import { INK } from './shading';
  * head                                 a dragon's head in profile that looks to the right, its neck runs out at the left
  * star, blot, spray                    lightning and ink in all directions, and ink thrown to the right
  * vein                                 a crack that runs to the right
+ * plume, curl, quill                   feathers with their quills on the left
+ * crown                                stone and water that a blow throws up from its lower edge
+ * swirl                                a stroke wound up
+ * turtle, bird, wing                   the golden turtle and the Lac bird, which look to the right, and her left wing
  */
-const MARKS = ['wet', 'dry', 'split', 'breath', 'torn', 'hook', 'body', 'hairs', 'head', 'star', 'blot', 'spray', 'vein'] as const;
+const MARKS = ['wet', 'dry', 'split', 'breath', 'torn', 'hook', 'body', 'hairs', 'head', 'star', 'blot', 'spray', 'vein', 'plume', 'curl', 'quill', 'crown', 'swirl', 'turtle', 'bird', 'wing'] as const;
 export type BrushMark = (typeof MARKS)[number];
 
 /** Its place on the picture, from the left and from the top, 0 to 1. */
@@ -22,6 +26,8 @@ export type Place = readonly [left: number, top: number, right: number, bottom: 
 export interface Brush {
   readonly uniform: IUniform<Texture>;
   readonly places: Readonly<Record<BrushMark, Place>>;
+  /** Height of the whole picture for its width. */
+  readonly tall: number;
 }
 
 export function readBrush(assets: AssetLibrary): Brush {
@@ -34,7 +40,8 @@ export function readBrush(assets: AssetLibrary): Brush {
   picture.wrapS = RepeatWrapping;
   picture.needsUpdate = true;
   const places = assets.node('brush', 'brush').userData as Record<BrushMark, Place>;
-  return { uniform: { value: picture }, places };
+  const { height, width } = picture.image as { height: number; width: number };
+  return { uniform: { value: picture }, places, tall: height / width };
 }
 
 /** A mark as GLSL writes it. */

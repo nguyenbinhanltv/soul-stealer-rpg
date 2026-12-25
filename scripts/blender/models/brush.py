@@ -13,7 +13,7 @@ import numpy as np
 from lib.forge import strip_profile
 
 SHEETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ink")
-SIZE = 1024
+WIDE, HIGH = 1024, 2048
 # What a picture of paper and ink has at its ends is neither white nor black.
 PAPER, INK = 0.03, 0.95
 
@@ -38,6 +38,19 @@ MARKS = {
     "spray": ("splashes", (836, 30, 676, 464), (848, 876, 168, 140)),
     # A crack that runs to the right and branches.
     "vein": ("splashes", (786, 540, 750, 452), (628, 868, 208, 148)),
+    # The golden turtle with a mountain on its back, looking to the right.
+    "turtle": ("turtle", (4, 0, 1528, 1016), (0, 1030, 768, 511)),
+    # What is left where two become one: a stroke wound up.
+    "swirl": ("feathers", (1028, 456, 488, 480), (784, 1030, 236, 232)),
+    # Feathers with their quills on the left: a full one, one that curls and a slim one.
+    "plume": ("feathers", (26, 82, 484, 216), (784, 1278, 200, 89)),
+    "curl": ("feathers", (1054, 92, 452, 216), (784, 1382, 188, 90)),
+    "quill": ("feathers", (524, 174, 500, 80), (784, 1488, 236, 38)),
+    # The Lac bird: its left wing, whose shoulder is at the lower right, and its body with the bill to the right.
+    "wing": ("bird", (20, 4, 716, 1008), (0, 1556, 341, 480)),
+    "bird": ("bird", (890, 28, 632, 984), (356, 1556, 308, 480)),
+    # Stone and water that a blow throws up from the ground, which is its lower edge.
+    "crown": ("feathers", (20, 346, 1012, 612), (680, 1556, 344, 208)),
 }
 # These are blended with themselves over this share of their width, so that nobody finds the seam.
 ENDLESS = {"hairs": 0.25}
@@ -79,7 +92,7 @@ def endless(ink, share):
 
 
 def build(out):
-    picture = np.zeros((SIZE, SIZE), np.float32)
+    picture = np.zeros((HIGH, WIDE), np.float32)
     sheets = {}
     places = {}
     for mark, (name, (left, top, width, height), (x, y, w, h)) in MARKS.items():
@@ -91,11 +104,11 @@ def build(out):
         if picture[y:y + h, x:x + w].any():
             raise ValueError(f"the mark {mark} lies on another one")
         picture[y:y + h, x:x + w] = resized(ink, w, h)
-        places[mark] = [round(v / SIZE, 6) for v in (x, y, x + w, y + h)]
+        places[mark] = [round(v, 6) for v in (x / WIDE, y / HIGH, (x + w) / WIDE, (y + h) / HIGH)]
 
-    image = bpy.data.images.new("brush", SIZE, SIZE)
+    image = bpy.data.images.new("brush", WIDE, HIGH)
     image.colorspace_settings.name = "Non-Color"
-    pixels = np.ones((SIZE, SIZE, 4), np.float32)
+    pixels = np.ones((HIGH, WIDE, 4), np.float32)
     pixels[..., :3] = picture[::-1, :, None]
     image.pixels.foreach_set(pixels.ravel())
     image.filepath_raw = os.path.join(out, "brush.webp")
