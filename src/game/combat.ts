@@ -1,7 +1,7 @@
 /** Blows against enemies: damage, knockback and whether they are thrown off balance. */
-import { AEGIS, BLADES, COUNTER, GATE, GIFTS, isBoss, TIER_DAMAGE } from './config';
+import { AEGIS, BLADES, COUNTER, GATE, GIFTS, isBoss, LAST, TIER_DAMAGE } from './config';
 import { undo } from './counters';
-import { shakePoise } from './enemies/boss';
+import { kneel, shakePoise } from './enemies/boss';
 import { CLIPS, defeat, interrupt, isAloft, isHittable } from './enemies/common';
 import { isBarred } from './enemies/gate';
 import { Math } from './exact';
@@ -46,7 +46,8 @@ const isOpen = (enemy: Enemy) => (enemy.anim === 'stagger' && isBoss(enemy)) || 
 
 /** Lands a blow. Returns false if the enemy cannot be touched right now. */
 export function strikeEnemy(w: World, enemy: Enemy, blow: Blow): boolean {
-  if (!isHittable(enemy)) return false;
+  const last = blow.source === 'issen' && isBoss(enemy);
+  if (!isHittable(enemy) && !(last && enemy.kneels > 0)) return false;
   const size = length(blow.dirX, blow.dirZ);
   const dirX = size > 0 ? blow.dirX / size : 0;
   const dirZ = size > 0 ? blow.dirZ / size : 1;
@@ -78,8 +79,14 @@ export function strikeEnemy(w: World, enemy: Enemy, blow: Blow): boolean {
   enemy.pushZ += (dirZ * blow.push) / WEIGHT[enemy.kind];
   if (strong) undo(w, enemy, family, dirX, dirZ);
   hurl(enemy);
-  if (enemy.hp <= 0) defeat(w, enemy);
-  else unbalance(w, enemy, blow, damage);
+  if (enemy.hp > 0) unbalance(w, enemy, blow, damage);
+  else if (!kneel(w, enemy, blow.source)) {
+    if (last) {
+      enemy.souls += LAST.souls;
+      emit(w, { type: 'lastStroke', enemyId: enemy.id, kind: enemy.kind, x: enemy.x, y: enemy.y + enemy.height * 0.5, z: enemy.z, dirX, dirZ });
+    }
+    defeat(w, enemy);
+  }
   return true;
 }
 

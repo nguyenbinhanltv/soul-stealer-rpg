@@ -9,6 +9,7 @@ import { countDown, length, removeWhere, share, turnTowards } from '../math';
 import type { EliteTrait, EnemyKind } from '../types';
 import { findEnemy, type Enemy, type World } from '../world';
 import { updateBrute } from './brute';
+import { tickKneeling } from './boss';
 import { animDone, halt, isAlive, isAloft, isHeavy, isSunken, setAnim, showGait, spawnEnemy, walk } from './common';
 import { crownDragon, floatDragon, tickDragon, updateDragon } from './dragon';
 import { updateFangs } from './fangs';
@@ -80,7 +81,9 @@ function updateEnemy(w: World, enemy: Enemy): void {
     case 'hurt':
     case 'stagger':
       halt(enemy);
-      if (!animDone(enemy)) break;
+      // Struck down in the middle of a leap, he comes down where he is.
+      if (enemy.kneels > 0 && enemy.kind === 'warden') fall(enemy);
+      if (enemy.kneels > 0 || !animDone(enemy)) break;
       // A ghost needs a moment before it can go under again.
       if (enemy.kind === 'mada' && enemy.anim === 'stagger') setAnim(enemy, 'recover', GASP);
       else setAnim(enemy, 'idle');
@@ -94,9 +97,9 @@ function updateEnemy(w: World, enemy: Enemy): void {
   }
 }
 
-/** With the ronin fallen they finish rising, landing or dying; then they turn away and drift off. */
+/** With the ronin fallen they finish rising, landing or dying; then they turn away and drift off. A lord on his knees stays there. */
 function loseInterest(w: World, enemy: Enemy): void {
-  if (enemy.anim === 'spawn' || enemy.anim === 'death' || enemy.thrown > 0 || (isAloft(enemy) && enemy.attack !== 'art')) {
+  if (enemy.anim === 'spawn' || enemy.anim === 'death' || enemy.kneels > 0 || enemy.thrown > 0 || (isAloft(enemy) && enemy.attack !== 'art')) {
     updateEnemy(w, enemy);
     return;
   }
@@ -188,7 +191,9 @@ export function updateEnemies(w: World): void {
     const enemy = enemies[i];
     enemy.steadyLeft = countDown(enemy.steadyLeft);
     enemy.groundedLeft = countDown(enemy.groundedLeft);
-    if (isAlive(enemy) && !calm) tickMind(w, enemy);
+    if (enemy.kneels > 0) {
+      if (!calm) tickKneeling(w, enemy);
+    } else if (isAlive(enemy) && !calm) tickMind(w, enemy);
     if (calm) loseInterest(w, enemy);
     else updateEnemy(w, enemy);
     soar(w, enemy);

@@ -1,5 +1,6 @@
 /** Damage numbers. Quick blows on one target add up in a single number, so the screen never fills with digits. */
 import { Color, PlaneGeometry } from 'three';
+import { isBoss } from '../../game/config';
 import type { GameEvent } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { TRAIT_COLORS } from '../palette';
@@ -125,7 +126,9 @@ export function createNumbers(kit: Kit): SceneSystem {
 
   return {
     name: 'vfx.numbers',
-    onEvent(event) {
+    onEvent(event, sim) {
+      // The last stroke is not one that could be counted.
+      if (event.type === 'hit' && event.source === 'issen' && sim.enemies.some((enemy) => enemy.id === event.enemyId && isBoss(enemy) && enemy.anim === 'death')) return;
       if (event.type === 'hit') hit(event);
       else if (event.type === 'playerHit') show(PLAYER, event.damage, false, false, anchors.hat.x, anchors.hat.y + 0.35, anchors.hat.z, event.dirX < 0 ? -1 : 1, HURT_FACE);
     },

@@ -1,8 +1,9 @@
 /** Follow camera: a fixed three-quarter view with gentle lead, boss framing and a low title shot. */
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
-import type { EnemyKind, SimState } from '../game/types';
+import type { EnemyKind, EnemyState, SimState } from '../game/types';
 import type { FrameInfo, PlayerAnchors } from './contracts';
 import { Entrance, hasEntrance, stage, towards } from './entrance';
+import { Finale } from './finale';
 import type { Shot } from './shot';
 
 const PLAY: Shot = { distance: 18.5, pitch: 0.82, yaw: 0, lift: 0.9, aside: 0, fov: 30 };
@@ -110,6 +111,8 @@ export class CameraRig {
   private beheld = 0;
   /** The entrance a boss makes, and the shot of it. */
   private rising: Entrance | null = null;
+  /** The last stroke against one, seen from the side. */
+  private finale: Finale | null = null;
   private readonly scene: Shot = { ...TITLE };
   /** What is drawn in the end: the shot and the point looked at, mixed with those of an entrance. */
   private readonly view: Shot = { ...TITLE };
@@ -150,14 +153,23 @@ export class CameraRig {
     return true;
   }
 
-  /** As long as this holds, he cannot be seen, and should not have to act. */
+  /** Cuts to the last stroke against a lord, unless motion is to be kept low. He comes to a stand at (x, z). Says whether it does. */
+  conclude(lord: Readonly<EnemyState>, x: number, z: number): boolean {
+    if (this.shakeScale !== 1) return false;
+    this.rising = null;
+    this.finale = new Finale(lord, { x, z }, Math.max(1.05, lord.height * 0.38), this.view.yaw);
+    return true;
+  }
+
+  /** As long as this holds, he cannot be seen, or has nothing left to do, and should not have to act. */
   get presenting(): boolean {
-    return this.rising?.stays ?? false;
+    return (this.rising?.stays ?? false) || (this.finale?.stays ?? false);
   }
 
   /** Goes back to him at once. */
   dismiss(): void {
     this.rising?.leave();
+    this.finale?.leave();
   }
 
   /** Gives the camera away, from where it stands, for as long as the game waits; and takes it back. */
@@ -338,12 +350,17 @@ export class CameraRig {
     camera.updateMatrixWorld();
   }
 
-  /** Mixes the entrance of a boss into the picture. Returns how much of a shake is left for the closer view. */
+  /** Mixes the entrance of a boss, or its end, into the picture. Returns how much of a shake is left for the closer view. */
   private enter({ simDt }: FrameInfo, { enemies, phase }: Readonly<SimState>): number {
     const { eye, focus, scene, shot, view } = this;
     Object.assign(view, shot);
     eye.copy(focus);
-    const { rising } = this;
+    const { finale, rising } = this;
+    if (finale) {
+      finale.advance(simDt);
+      if (phase === 'playing' && !finale.over) return this.mix(finale.stage(scene), finale.presence, finale.x, finale.z);
+      this.finale = null;
+    }
     if (!rising) return 1;
     rising.advance(simDt);
     const boss = enemies.find(({ id }) => id === rising.id);
@@ -351,13 +368,18 @@ export class CameraRig {
       this.rising = null;
       return 1;
     }
-    const share = rising.presence;
-    this.fitLens(stage(boss.kind, boss.facing, rising.time, scene));
+    return this.mix(stage(boss.kind, boss.facing, rising.time, scene), rising.presence, boss.x, boss.z);
+  }
+
+  /** So much of a shot that looks at (x, z), and the rest as it would have been. */
+  private mix(scene: Shot, share: number, x: number, z: number): number {
+    const { eye, focus, shot, view } = this;
+    this.fitLens(scene);
     view.distance = MathUtils.lerp(shot.distance, this.lens.distance, share);
     view.fov = MathUtils.lerp(shot.fov, this.lens.fov, share);
     view.pitch = MathUtils.lerp(shot.pitch, scene.pitch, share);
     view.yaw = towards(shot.yaw, scene.yaw, share);
-    eye.set(MathUtils.lerp(focus.x, boss.x, share), MathUtils.lerp(focus.y, scene.lift, share), MathUtils.lerp(focus.z, boss.z, share));
+    eye.set(MathUtils.lerp(focus.x, x, share), MathUtils.lerp(focus.y, scene.lift, share), MathUtils.lerp(focus.z, z, share));
     return 1 - 0.65 * share;
   }
 

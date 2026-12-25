@@ -1,14 +1,14 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Thirty-five parts play side by side, a few at a time, each on a page of its own; the
+// Thirty-six parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running. The part `sharp`
 // draws four of the same scenes with twice the pixels. It has to be asked for, and it
 // judges only next to another build, because what else runs on a machine changes daily.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder, speed or sharp
+//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder, speed or sharp
 //   pnpm verify:web --against <build>    adds `sharp`, which fails if a scene takes 10 % longer than in the other build: a dist folder or an address
 //   pnpm verify:web --software           for machines without a graphics card: a small window, low quality, more patience, no verdict on speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
@@ -3406,6 +3406,113 @@ async function playToll(game) {
   await dispose(game, 'the great bell');
 }
 
+/** Đoạn Hồn: a lord whose strength is spent goes down on his knees, and a dash ends it, seen from the edge of the water. */
+async function playLast(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const drain = sim.drainEvents;
+    window.__LAST__ = [];
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__LAST__.push(...events.filter(({ type }) => type === 'kneel' || type === 'lastStroke' || type === 'bossDefeated' || type === 'issen'));
+      return events;
+    };
+    sim.state.wave.timer = 1e9;
+    sim.debug.setInvulnerable(true);
+  });
+  const lordOf = () => page.evaluate(() => window.__HON_KIEM__.sim.state.enemies.find(({ id }) => id === window.__LORD__) ?? null);
+  /** One of them with next to nothing left, struck by the katana, and the ronin some way off again. */
+  const humble = async (kind, x, z, from) => {
+    await page.evaluate(
+      ([kind, x, z]) => {
+        const { sim } = window.__HON_KIEM__;
+        const { state } = sim;
+        state.enemies.length = state.telegraphs.length = window.__LAST__.length = 0;
+        const id = (window.__LORD__ = sim.debug.spawn(kind, x, z));
+        const lord = state.enemies.find((e) => e.id === id);
+        Object.assign(lord, { hp: 1, speed: 0, cooldown: 1e6, anim: 'idle', animTime: 0, animDuration: 0, y: 0, py: 0 });
+        const d = Math.hypot(x, z);
+        Object.assign(state.player, { x: x - (x / d) * (lord.radius + 1), z: z - (z / d) * (lord.radius + 1), facing: Math.atan2(x, z), autoSlash: false, home: false });
+      },
+      [kind, x, z],
+    );
+    await page.keyboard.down('KeyJ');
+    await until((state, _, kind) => state.enemies.some((e) => e.kind === kind && e.kneels > 0), kind);
+    await page.keyboard.up('KeyJ');
+    await page.evaluate(([x, z]) => Object.assign(window.__HON_KIEM__.sim.state.player, { x, z, px: x, pz: z, vx: 0, vz: 0 }), from);
+  };
+  const eye = () => page.evaluate(() => window.__HON_KIEM__.app.camera.position.y);
+
+  // --- On his knees ----------------------------------------------------------------------------
+  const told = until(() => document.querySelector('.notes')?.textContent.includes('Đoạn Hồn'), undefined, 15_000).then(() => true, () => false);
+  await humble('warden', 1.5, -1.5, [-3.4, 2.4]);
+  await freezeWhen((state) => state.enemies.some((e) => e.kneels > 0 && e.kneels < 3.9), undefined, 10_000);
+  const waiting = await lordOf();
+  const label = await page.locator('.ability--dash .ability__name').textContent();
+  await shoot('last-kneels');
+  const above = await eye();
+  check('a lord whose strength is spent kneels and waits, and the HUD names the stroke', waiting.anim === 'stagger' && waiting.hp === 1 && label.includes('last stroke'), label);
+  await thaw();
+  check('the first time it is explained', await told);
+
+  // --- The stroke ------------------------------------------------------------------------------
+  await page.keyboard.down('KeyD');
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(30);
+  await page.keyboard.press('Space');
+  await page.keyboard.up('KeyD');
+  await page.keyboard.up('KeyW');
+  await freezeWhen((state) => state.player.action === 'issen' && state.player.actionTime > 0.27, undefined, 10_000);
+  const low = await eye();
+  await shoot('last-past');
+  const bars = await page.evaluate(() => window.__HON_KIEM__.hud.get().entrance);
+  await thaw();
+  check('the picture cuts to the edge of the water', low < above * 0.4 && bars, `${above.toFixed(1)} m high, then ${low.toFixed(1)} m`);
+  await freezeWhen((state) => state.enemies.some((e) => e.kind === 'warden' && e.anim === 'death' && e.animTime > 0.38), undefined, 10_000);
+  await shoot('last-falls');
+  const parted = await page.evaluate(() => {
+    let halves = 0;
+    window.__HON_KIEM__.app.scene.traverse((o) => {
+      if (o.isSkinnedMesh && o.visible && o.parent?.scale.x === 1 && o.material.customProgramCacheKey().includes('halves')) halves++;
+    });
+    return halves;
+  });
+  const events = await page.evaluate(() => window.__LAST__.map(({ type }) => type));
+  await thaw();
+  check('he falls in two as the sword goes home', parted === 2 && events.filter((type) => type === 'lastStroke').length === 1, `${parted} halves`);
+  await until((_, api) => !api.hud.get().entrance, undefined, 10_000);
+  await page.waitForTimeout(1800);
+  check('then the view is that of the fight again', Math.abs((await eye()) - above) < above * 0.4, `${(await eye()).toFixed(1)} m high`);
+
+  // --- The other two -----------------------------------------------------------------------------
+  for (const [kind, x, z, from, keys] of [['rival', -4, 5.5, [-0.5, 2], ['KeyA', 'KeyS']], ['dragon', 3, 4, [-2, 1], ['KeyD', 'KeyS']]]) {
+    await until((state) => state.enemies.length === 0);
+    await humble(kind, x, z, from);
+    await freezeWhen((state) => state.enemies.some((e) => e.kneels > 0 && e.kneels < 4), undefined, 10_000);
+    await shoot(`last-${kind}-kneels`);
+    await thaw();
+    for (const key of keys) await page.keyboard.down(key);
+    await page.waitForTimeout(30);
+    await page.keyboard.press('Space');
+    for (const key of keys) await page.keyboard.up(key);
+    await freezeWhen((state, _, kind) => state.enemies.some((e) => e.kind === kind && e.anim === 'death' && e.animTime > 0.36), kind, 10_000);
+    await shoot(`last-${kind}-falls`);
+    const struck = await page.evaluate(() => window.__LAST__.some(({ type }) => type === 'lastStroke'));
+    await thaw();
+    check(`so it ends for the ${kind}`, struck);
+  }
+
+  // --- Nobody comes ------------------------------------------------------------------------------
+  await until((state) => state.enemies.length === 0);
+  await humble('warden', 2, -2, [-6, 6]);
+  await until((state) => state.enemies.some((e) => e.kind === 'warden' && e.anim === 'death'), undefined, 20_000);
+  const alone = await page.evaluate(() => window.__LAST__.map(({ type }) => type));
+  check('left alone, he falls by himself', alone.includes('kneel') && !alone.includes('lastStroke'));
+  await dispose(game, 'the last stroke');
+}
+
 /** Plays one part from a fresh page to its end, with the build at the address `beside` open next to it if there is one. */
 async function part(name, play, { beside, ...options } = {}) {
   if (only && !only.includes(name)) return;
@@ -3424,7 +3531,7 @@ async function part(name, play, { beside, ...options } = {}) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 const only = values.part?.split(',');
 const unknown = only?.filter((name) => ![...queue.map(([each]) => each), 'speed', 'sharp'].includes(name));
 if (unknown?.length) {

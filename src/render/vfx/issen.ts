@@ -1,6 +1,6 @@
 /** Nhất Thiểm: a slit of light over whoever stands open, a thread that shows the way through them, and the cut that opens once he is past. */
 import { PlaneGeometry, Vector3 } from 'three';
-import { ISSEN } from '../../game/config';
+import { ISSEN, LAST } from '../../game/config';
 import { isBare, isWithinFlash } from '../../game/issen';
 import type { EnemyState, GameEvent, SimState } from '../../game/types';
 import type { FrameInfo, SceneSystem } from '../contracts';
@@ -220,7 +220,7 @@ export function createIssen(kit: Kit): SceneSystem {
     sign.y = lerp(enemy.py, enemy.y, alpha) + enemy.height * 0.55;
     sign.z = lerp(enemy.pz, enemy.z, alpha);
     sign.size = SIGN.least + SIGN.size * enemy.radius;
-    sign.left = clamp01(1 - enemy.animTime / Math.max(0.01, enemy.animDuration));
+    sign.left = clamp01(enemy.kneels > 0 ? enemy.kneels / LAST.waits : 1 - enemy.animTime / Math.max(0.01, enemy.animDuration));
     sign.presence = clamp01(sign.presence + (dt / SIGN.comes) * 2);
     const near = player.dashCooldownLeft === 0 && isWithinFlash(player, enemy);
     sign.bright += ((near ? 1 : DIM) - sign.bright) * (1 - Math.exp(-18 * dt));

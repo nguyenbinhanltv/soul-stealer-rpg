@@ -35,6 +35,7 @@ import { createRivalry } from './rivalry';
 import { createRushes } from './rushes';
 import { createScars } from './scars';
 import { createSevered } from './severed';
+import { createLastStroke } from './last';
 import { createShockwaves } from './shockwaves';
 import { createSlashes } from './slashes';
 import { createSouls } from './souls';
@@ -64,6 +65,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createImpacts(kit),
     createScars(kit),
     createSevered(kit),
+    createLastStroke(kit),
     createIssen(kit),
     createMyriad(kit),
     createCounters(kit),

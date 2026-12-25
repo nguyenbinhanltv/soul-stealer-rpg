@@ -11,6 +11,17 @@ What was added after the first release, newest first, and what may come next.
 - `pnpm verify:web --against <build>` draws four busy scenes with twice the pixels in this build and in another, taking turns, and fails if one of them takes 10 % longer. `--software` plays without a graphics card. CI plays the parts `fight` and `screens` that way; a release does not wait for them yet.
 - No change to the rules. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#the-inspector). Tests in `tests/ledger.test.ts` and `tests/meter.test.ts`, pictures from `pnpm verify:web --part screens,ladder`.
 
+### 2026-12-25: Đoạn Hồn, the last stroke
+
+- A boss whose health is gone does not fall any more. It goes down on its knees and waits for five seconds while souls work loose from it and its fire gutters. Nothing else can touch it, and it does nothing. A dash through it, from up to nine metres away, is the last stroke: it falls as the sword goes home and leaves eight souls more than otherwise. If nobody comes, it falls by itself. One Flash that takes the last of its health is the last stroke at once.
+- For the stroke the picture cuts to the edge of the water, ahead of the ronin and to one side, where neither a lantern nor a tree stands in the way. Time runs at a third of its pace, everything turns to ink, he passes, the guard clicks, and the colours come back as the body parts. Dash or volley cut the shot short once that has been seen; with motion reduced the camera stays where it is.
+- The warden and the reflection come apart in two halves, like lesser foes. The dragon is too long for that: its head lies on the water while it waits, and it rears up once more before it sinks. He never comes to a stand on its neck any more, not after an ordinary One Flash either.
+- The dash key says "The last stroke" meanwhile, and a note explains it the first time in a run. In a duel the clock stops as the boss goes down, so times can still be held against older ones.
+- On narrow upright screens the notes at the side no longer lie over the health number.
+- Rules in `src/game/enemies/boss.ts` (`kneel`), `combat.ts` and `issen.ts`, numbers in `LAST` (`src/game/config.ts`), the shot in `src/render/finale.ts`, light in `src/render/vfx/last.ts`, tests in `tests/last.test.ts`, pictures from `pnpm verify:web --part last`. No new model and no new sound.
+- Over 400 bot runs each, the sensible one comes to wave 21.9 on average (22.0 without), the expert to 27.2 (27.0).
+- Chosen with 18 of 20 points for feel, looks, cost and scope.
+
 ### 2026-12-25: Hồng Chung, the great bell
 
 - A bronze bell hangs in a rack of dark lacquer at the head of the right-hand stepping stones, between two lanterns. It stands in the way like they do, and whatever hits it hard makes it sound: his cut, a dash into it, a foe thrown against it, a breaker or the fist of a giant that comes down beside it.

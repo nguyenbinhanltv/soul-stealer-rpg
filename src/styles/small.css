@@ -364,7 +364,7 @@
 @media (max-width: 620px) and (min-height: 440px), (max-width: 1000px) and (orientation: portrait) {
   .hud {
     /* How far the row at the bottom reaches up. */
-    --deck: calc(var(--bottom) + 158px);
+    --deck: calc(var(--bottom) + 190px);
   }
   .hud::before {
     background-size:
@@ -440,11 +440,11 @@
 
   /* Hands take the whole width here, so the row moves up above them. */
   .ui[data-touch='true'] .hud {
-    --deck: calc(var(--bottom) + 2 * var(--thumb) + var(--thumb-gap) + 90px);
+    --deck: calc(var(--bottom) + 2 * var(--thumb) + var(--thumb-gap) + 98px);
   }
   .ui[data-touch='true'] .hud__bottom {
     right: var(--right);
-    bottom: calc(var(--deck) - 74px);
+    bottom: calc(var(--deck) - 82px);
     left: var(--left);
     grid-template: 'vitals arsenal' auto / minmax(0, 400px) auto;
     justify-content: center;

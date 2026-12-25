@@ -250,6 +250,14 @@ Both send the event `collide`, with `otherId` 0 for a lantern. Light and spray a
 
 In `bell.glb` the bronze and the light in its words are two meshes round the point they hang from. The first texture coordinate of the light is its height on the bell, which is how `world/greatBell.ts` fills it. The swing is a pendulum of the view alone: the rules know nothing of it.
 
+## The last stroke
+
+`strikeEnemy` asks `kneel` (`enemies/boss.ts`) before a lord may fall. It refuses for whoever has no mind of a lord, and for blows that nothing could follow (`FINAL`). Otherwise the lord keeps one point of health and gets `EnemyState.kneels`, the seconds he still waits, with the animation `stagger` for as long. `isHittable` is false for him, which keeps blades, bolts, locks and the crane away from him; only a cut with the source `issen` gets through. `tickKneeling` lets him fall when the time is up, and `holdOut` gives a stroke that is on its way the time to arrive.
+
+The stroke is One Flash with a longer reach. `strikeEnemy` sends `lastStroke` just before `kill`, and `Severed` turns that into a cut. `EnemyView` and `rival.ts` remember that a body has knelt, so that its death goes on from there.
+
+`Finale` (`render/finale.ts`) is the shot. It is chosen once, as the dash begins, from ten headings: a lantern or the bell in the line of sight, trees behind the camera and a long way round cost points. It runs on simulated time, like everything that has to wait during a pause, while `GameApp` slows the game down. `CameraRig.presenting` holds the keys back meanwhile, as in the entrance of a boss.
+
 ## The drawn cut
 
 `iaido.ts` decides when his sword goes home: `tendSword` counts the seconds he stands still with nobody within `IAIDO.clear`, and then starts the action `sheathe`, which any key and any enemy may interrupt. `PlayerState.home` holds from the click of the guard until `setAction` begins something that needs the sword in his hand. `cutOf` and `landsAt` say what the next slash is like, so `trySlash` and `landSlash` know no special case beyond `Player.drawn`.

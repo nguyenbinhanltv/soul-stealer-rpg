@@ -317,6 +317,8 @@ export interface EnemyState {
   bornOf: number;
   /** Seconds the great bell still rings in its ears. */
   tolled: number;
+  /** Seconds for which a lord whose strength is spent still waits on his knees for the last stroke. */
+  kneels: number;
   /** Souls in the belly of a toad, up to TOAD.belly, or behind the doors of a gate, up to GATE.holds; and the seconds until a toad has digested them. */
   belly: number;
   digestLeft: number;
@@ -814,6 +816,9 @@ export type GameEvent =
    * `climax`: that caught it in the middle of an attack, or its stone has given way.
    */
   | { type: 'counter'; enemyId: number; family: BladeArchetype; kind: EnemyKind; x: number; y: number; z: number; dirX: number; dirZ: number; depth: number; climax: boolean }
+  /** A lord goes down on his knees, for so many seconds; and somebody has dealt him the last stroke along (dirX, dirZ). */
+  | { type: 'kneel'; enemyId: number; kind: EnemyKind; x: number; z: number; seconds: number }
+  | { type: 'lastStroke'; enemyId: number; kind: EnemyKind; x: number; y: number; z: number; dirX: number; dirZ: number }
   | { type: 'kill'; enemyId: number; kind: EnemyKind; x: number; y: number; z: number; trait: EliteTrait | null }
   /** An aegis has fallen, and its shield with it. */
   | { type: 'wardBreak'; x: number; z: number; radius: number }

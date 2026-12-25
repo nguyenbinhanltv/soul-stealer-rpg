@@ -5,7 +5,8 @@
  */
 import { freeSpot } from './arena';
 import { strikeEnemy } from './combat';
-import { isBoss, ISSEN, PLAYER, TICK } from './config';
+import { isBoss, ISSEN, LAST, PLAYER, TICK } from './config';
+import { holdOut } from './enemies/boss';
 import { isHittable } from './enemies/common';
 import { Math } from './exact';
 import { clamp, EPSILON, length, lerp, turnBetween } from './math';
@@ -21,6 +22,8 @@ const WORTHY: ReadonlySet<EnemyKind> = new Set(['brute', 'gate', 'kasa', 'toad',
 const WAYS_PAST = [0, 0.5, -0.5, 1, -1, 1.5, -1.5];
 /** Metres that must lie between him and the edge of whoever he has passed. */
 const CLEAR = 0.5;
+/** The neck of a dragon lies on the water behind its head. So far off it, in radians, he has to come to a stand. */
+const OFF_THE_NECK = 0.85;
 /** Seconds for which their stagger goes on after the cut, at least. */
 const LINGERS = 0.25;
 
@@ -32,7 +35,10 @@ export const isBare = ({ kind, trait, anim, severed }: Readonly<EnemyState>) =>
 const gapTo = (player: Readonly<PlayerState>, enemy: Readonly<EnemyState>) => length(enemy.x - player.x, enemy.z - player.z) - enemy.radius;
 
 /** Close enough for a dash to reach it. */
-export const isWithinFlash = (player: Readonly<PlayerState>, enemy: Readonly<EnemyState>) => gapTo(player, enemy) <= ISSEN.reach;
+export const isWithinFlash = (player: Readonly<PlayerState>, enemy: Readonly<EnemyState>) => gapTo(player, enemy) <= (enemy.kneels > 0 ? LAST.reach : ISSEN.reach);
+
+/** Whether the sword would find it. Nothing else touches a lord on his knees. */
+const isOpen = (enemy: Enemy) => isBare(enemy) && (isHittable(enemy) || enemy.kneels > 0);
 
 /** On his way, and the cut has not told yet: nothing holds him up or hurts him. */
 export const isFlashing = (player: Player) => player.action === 'issen' && !player.issen.landed;
@@ -51,7 +57,7 @@ function preyOf(w: World, dirX: number, dirZ: number, cone: number): Enemy | nul
   let best: Enemy | null = null;
   let closest = Infinity;
   for (const enemy of enemies) {
-    if (!isBare(enemy) || !isHittable(enemy) || !isWithinFlash(player, enemy)) continue;
+    if (!isOpen(enemy) || !isWithinFlash(player, enemy)) continue;
     const off = Math.abs(turnBetween(heading, Math.atan2(enemy.x - player.x, enemy.z - player.z)));
     // Next to him, any direction that is not straight away from it will do.
     if (off > cone && !(gapTo(player, enemy) < 0.6 && off < ISSEN.wide)) continue;
@@ -63,6 +69,9 @@ function preyOf(w: World, dirX: number, dirZ: number, cone: number): Enemy | nul
   return best;
 }
 
+const isOnNeck = ({ kind, facing, x, z }: Enemy, spot: { x: number; z: number }) =>
+  kind === 'dragon' && Math.abs(turnBetween(facing + Math.PI, Math.atan2(spot.x - x, spot.z - z))) < OFF_THE_NECK;
+
 /** Where he comes to a stand behind it. */
 function wayPast({ x, z }: Player, prey: Enemy): { x: number; z: number } {
   const heading = Math.atan2(prey.x - x, prey.z - z);
@@ -70,7 +79,7 @@ function wayPast({ x, z }: Player, prey: Enemy): { x: number; z: number } {
   let spot = { x, z };
   for (const turn of WAYS_PAST) {
     spot = freeSpot(prey.x + Math.sin(heading + turn) * beyond, prey.z + Math.cos(heading + turn) * beyond, PLAYER.radius);
-    if (length(spot.x - prey.x, spot.z - prey.z) >= prey.radius + CLEAR) break;
+    if (length(spot.x - prey.x, spot.z - prey.z) >= prey.radius + CLEAR && !isOnNeck(prey, spot)) break;
   }
   return spot;
 }
@@ -97,9 +106,10 @@ export function tryIssen(w: World, dirX: number, dirZ: number, aimed: boolean): 
   issen.landed = false;
   issen.prey.length = 0;
   for (const enemy of enemies) {
-    if (enemy !== prey && !(isBare(enemy) && isHittable(enemy) && isInTheWay(enemy, player.x, player.z, to.x, to.z))) continue;
+    if (enemy !== prey && !(isOpen(enemy) && isInTheWay(enemy, player.x, player.z, to.x, to.z))) continue;
     issen.prey.push(enemy.id);
     enemy.severed = true;
+    holdOut(enemy);
     enemy.animDuration = Math.max(enemy.animDuration, enemy.animTime + ISSEN.lands + LINGERS);
   }
   const size = Math.max(EPSILON, length(prey.x - player.x, prey.z - player.z));

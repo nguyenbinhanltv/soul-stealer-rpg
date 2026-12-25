@@ -23,6 +23,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **Counters.** Moon sabres cut a second soul out of a drowned husk, open a toad's belly and take a ghost's hands off, thunder swords tear lanterns and umbrellas out of whatever they are about to do, and mountain breakers crack stone until it gives way, and smash in the doors of a gate.
 - **Divine weapons.** At the fifth tier a blade awakens. Where it strikes, a sabre leaves a moon in the pond that draws enemies in, a thunder sword calls lightning, and a breaker raises mountains.
 - **Waves without end**, each harder than the last, through all four seasons. Every fifth brings a boss: a stone warden with an art for each season, the ronin's own reflection, or a dragon that puts the whole pond under water. When one of them rises, the camera goes down to meet it, and a brush writes its name.
+- **The last stroke.** *Đoạn Hồn*: a boss whose strength is spent does not fall. It goes down on its knees and waits for five seconds, its fire guttering. Dash through it, from as far as nine metres, and the picture cuts to the edge of the water: everything turns to ink, the sword goes home, and behind his back the giant slides apart in two halves. The dragon rears up for one last cry.
 - **Omens from wave 11 on.** Thunder rain, a blood moon and an eclipse each change one rule.
 - **Blessings.** Three lotuses open between waves, and he may take the gift of one. There are eight, with three levels each.
 - **Twin lotuses.** Every blessing has a twin. Bring both to the second level and they wake *Song Liên*, a bond that does what neither does alone: a dash calls lightning down, the flying blades set out with the crescent, still water stirs his fervor, or healing beyond full health becomes a mail of petals.
@@ -104,6 +105,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Họa Quyển: a moment in ink | Or cut in wood |
 | ![A great bronze bell with glowing words hangs in a lacquered rack on a stone in the pond, and the ronin stands before it](docs/images/toll-waits.jpg) | ![Three rings of light run out over the pond from the bell, and the ronin has just dashed into it](docs/images/toll.jpg) |
 | Hồng Chung: the bell is full of light | And the whole pond hears it |
+| ![Seen from the edge of the water and all in ink: the ronin has dashed past a kneeling stone giant and stands with his back to it](docs/images/last.jpg) | ![The colours are back, and behind the ronin the upper half of the giant slides off the lower one while souls rise from the cut](docs/images/last-falls.jpg) |
+| Đoạn Hồn: the last stroke | And what comes of it |
 
 ## Controls
 

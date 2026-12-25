@@ -32,7 +32,7 @@ export function callOut(w: World, kind: EnemyKind): void {
   }
 }
 
-/** Takes the place of the waves. The clock starts when they stand on the water, and stops when the last of them falls. */
+/** Takes the place of the waves. The clock starts when they stand on the water, and stops when the last of them falls, or goes down on his knees. */
 export function updateDuel(w: World): void {
   const { boss, duel, enemies, stats, wave } = w.state;
   if (!duel || duel.won) return;
@@ -40,7 +40,7 @@ export function updateDuel(w: World): void {
   const foes = enemies.filter((enemy) => enemy.kind === duel.kind && enemy.bornOf === 0 && isAlive(enemy));
   wave.remaining = foes.length;
   if (duel.time === 0 && foes.some(({ anim }) => anim === 'spawn')) return;
-  duel.time += TICK;
+  if (foes.length === 0 || foes.some(({ kneels }) => kneels === 0)) duel.time += TICK;
   if (foes.length > 0) return;
   duel.won = true;
   const lord = boss && findEnemy(w, boss.enemyId);

@@ -4,15 +4,17 @@
  * where it dashes, and sends its shadows through him from all sides.
  */
 import { Color, MathUtils, Vector3 } from 'three';
-import { RIVAL } from '../../game/config';
+import { ENEMIES, RIVAL } from '../../game/config';
 import type { EnemyState, SimState } from '../../game/types';
 import type { FrameInfo, RenderContext, SceneSystem } from '../contracts';
 import { HOSTILE_COLOR, SOUL_COLOR } from '../palette';
+import { Severed } from '../severed';
 import { Afterimages, INK_GHOSTS, type Pose } from './afterimages';
 import { Body, type Shape } from './body';
 import { drawnAge } from './clock';
-import { EDGE, FLASH_RIM } from './enemyView';
+import { EDGE, FLASH_RIM, gutter } from './enemyView';
 import { Flinch } from './flinch';
+import { Halves } from './halves';
 import { HAT, Outfit } from './outfit';
 import { RoninMotion, SLASHES, type Act, type Clip } from './roninMotion';
 import { dampAngle, turnBetween } from './turns';
@@ -46,6 +48,13 @@ const RECALL = { pulling: 0.19, caught: 0.68 };
 const KNEEL = { down: 0.44, still: 0.5 };
 /** Seconds it takes to fall for good; the rest of its death it burns. */
 const FALL = 1.4;
+/** Seconds in which it goes down once its strength is spent, those a breath takes on its knees, and those until it lies there. */
+const SPENT = { down: 0.4, breath: 3, falls: 0.9 };
+/** Height of the cut through it as it kneels, and seconds after which its scarf has burnt. */
+const KNEELS = 0.86;
+const SCARF_BURNS = 0.3;
+/** Point in the death at which two halves start to burn away. */
+const HALVES_BURN = 0.45;
 const BURNS_FROM = 0.5;
 
 /** Seconds into the art at which it takes shape again, where the last strip begins. */
@@ -61,7 +70,7 @@ const smooth = MathUtils.smoothstep;
 const lerp = MathUtils.lerp;
 
 /** The clip and the place in it that go with what the rules say. */
-function direct({ anim, attack, animTime }: EnemyState, combo: 0 | 1 | 2, t: number, age: number, act: Act): void {
+function direct({ anim, attack, animTime, kneels }: EnemyState, combo: 0 | 1 | 2, t: number, age: number, knelt: boolean, act: Act): void {
   const cut = CUTS[combo];
   const show = (clip: Clip, progress: number) => {
     act.clip = clip;
@@ -91,10 +100,11 @@ function direct({ anim, attack, animTime }: EnemyState, combo: 0 | 1 | 2, t: num
     case 'hurt':
       return show('hurt', t);
     case 'stagger':
+      if (kneels > 0) return show('death', age < SPENT.down ? KNEEL.down * smooth(age, 0, SPENT.down) : lerp(KNEEL.down, KNEEL.still, 0.5 - 0.5 * Math.cos(((age - SPENT.down) / SPENT.breath) * 2 * Math.PI)));
       if (t < 0.25) return show('death', KNEEL.down * smooth(t, 0, 0.25));
       return show('death', t < 0.75 ? lerp(KNEEL.down, KNEEL.still, (t - 0.25) / 0.5) : lerp(KNEEL.still, 0.1, smooth(t, 0.75, 1)));
     case 'death':
-      return show('death', Math.min(1, animTime / FALL));
+      return show('death', knelt ? lerp(KNEEL.still, 1, Math.min(1, animTime / SPENT.falls)) : Math.min(1, animTime / FALL));
     default:
       return show('idle', 0);
   }
@@ -120,6 +130,11 @@ export function createRival(ctx: RenderContext, shape: Shape): SceneSystem {
   const body = new Body(ctx, shape);
   const { model, mesh } = body;
   mesh.material.color.copy(INKED);
+  const halves = new Halves(ctx, shape, (material) => {
+    material.color.copy(INKED);
+    return material;
+  });
+  const severed = new Severed();
   const motion = new RoninMotion(body, assets.clips('ronin'));
   const outfit = new Outfit(ctx, body, SCARF_TINT);
   const { scarf } = outfit;
@@ -134,6 +149,9 @@ export function createRival(ctx: RenderContext, shape: Shape): SceneSystem {
   let heat = 0;
   let alarm = 0;
   let rehearsed = false;
+  /** It has gone down for good, and it has fallen in two. */
+  let knelt = false;
+  let parted = false;
 
   const poseOf = (clip: Clip, progress: number): Pose => {
     Object.assign(act, { clip, progress, again: true });
@@ -146,7 +164,9 @@ export function createRival(ctx: RenderContext, shape: Shape): SceneSystem {
   const gone = poseOf('iai', 0.2);
   act.again = false;
 
-  // Drawn once at a size nobody can see, so it does not arrive with a hitch.
+  // Drawn once at a size nobody can see, so it does not arrive with a hitch, and neither do its halves.
+  halves.show(body);
+  mesh.visible = true;
   model.scale.setScalar(1e-4);
   scene.add(model, scarf.mesh, ghosts.group);
 
@@ -159,12 +179,16 @@ export function createRival(ctx: RenderContext, shape: Shape): SceneSystem {
     outfit.hang();
     flinch.reset();
     heat = alarm = 0;
+    knelt = parted = false;
+    halves.release();
     scene.add(model, scarf.mesh);
   };
 
   const leave = () => {
     id = 0;
     cast.clear();
+    parted = false;
+    halves.release();
     scene.remove(model, scarf.mesh);
   };
 
@@ -200,7 +224,8 @@ export function createRival(ctx: RenderContext, shape: Shape): SceneSystem {
     heat += ((awake ? HEAT.awake : HEAT.calm) - heat) * (1 - Math.exp(-3 * dt));
     let strength = heat * (0.85 + 0.25 * Math.sin(time * (awake ? 4.6 : 2.2))) + HEAT.alarm * alarm;
     // Down on one knee it has nothing left to burn.
-    if (anim === 'stagger') strength *= 0.3 + 0.15 * Math.sin(time * 31);
+    if (rival.kneels > 0) strength *= gutter(rival.kneels, time);
+    else if (anim === 'stagger') strength *= 0.3 + 0.15 * Math.sin(time * 31);
     const dying = anim === 'death';
     if (dying) strength *= 1.4 - t;
     const struck = flinch.update(rival.flash, frame.simDt);
@@ -216,6 +241,7 @@ export function createRival(ctx: RenderContext, shape: Shape): SceneSystem {
     }
     body.setGlow(dying ? SOUL_COLOR : HOSTILE_COLOR, 1.2 + 2 * strength);
     mesh.castShadow = scarf.mesh.castShadow = less < 0.55;
+    if (parted) outfit.fx.dissolve.value = smooth(rival.animTime, 0.05, SCARF_BURNS);
   };
 
   return {
@@ -223,6 +249,10 @@ export function createRival(ctx: RenderContext, shape: Shape): SceneSystem {
     onEvent(event) {
       if (event.type === 'rivalCut' && event.shadow) rush(event.x, event.z, event.facing, event.length);
       else if (event.type === 'runStart') ghosts.clear();
+      const cut = severed.read(event);
+      if (!cut || cut.enemyId !== id || parted) return;
+      parted = true;
+      halves.replace(body, cut, facing, ENEMIES.rival.height * (knelt ? KNEELS : 1));
     },
     update(frame, sim) {
       const { foeAlpha: alpha, foeDt: dt } = frame;
@@ -239,26 +269,32 @@ export function createRival(ctx: RenderContext, shape: Shape): SceneSystem {
       const z = lerp(rival.pz, rival.z, alpha);
       const moved = Math.hypot(x - at.x, z - at.z);
       at.set(x, 0, z);
-      facing = dampAngle(facing, rival.facing, TURN, dt);
+      knelt ||= rival.kneels > 0;
+      if (!parted) facing = dampAngle(facing, rival.facing, TURN, dt);
       model.position.copy(at);
       model.rotation.y = facing;
 
       const age = drawnAge(rival.animTime, alpha);
       const t = shareOf(rival, age);
-      direct(rival, sim.rival?.combo ?? 0, t, age, act);
+      direct(rival, sim.rival?.combo ?? 0, t, age, knelt, act);
       act.vx = dt > 0 ? (rival.x - rival.px) * 60 : 0;
       act.vz = dt > 0 ? (rival.z - rival.pz) * 60 : 0;
       act.gaze = turnBetween(facing, Math.atan2(sim.player.x - x, sim.player.z - z));
-      motion.update(dt, act, facing, moved);
+      // Two halves keep the pose in which they were one.
+      if (!parted) motion.update(dt, act, facing, moved);
       model.updateMatrixWorld(true);
       outfit.update(dt, facing, 0);
       castShadows(rival, sim);
       ghosts.update(dt, rival.anim === 'attack' && (rival.attack === 'iai' || rival.attack === 'evade') && age < RIVAL.evade, at);
       light(rival, sim, frame, t);
+      if (!parted) return;
+      halves.fall(age);
+      halves.follow(smooth(t, HALVES_BURN, 1));
     },
     dispose() {
       ghosts.dispose();
       outfit.dispose();
+      halves.dispose();
       body.dispose();
     },
   };

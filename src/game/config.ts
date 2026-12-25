@@ -536,6 +536,18 @@ export const ISSEN = {
   fervor: 0.04,
 } as const;
 
+/** Đoạn Hồn: a lord whose strength is spent goes down on his knees and waits for the last stroke. */
+export const LAST = {
+  name: 'Đoạn Hồn',
+  meaning: 'The last stroke',
+  /** Seconds he waits. If nobody comes for him, he falls by himself. */
+  waits: 5,
+  /** Metres to his edge from which a dash becomes the stroke. */
+  reach: 9,
+  /** Souls that it frees on top of his own. */
+  souls: 8,
+} as const;
+
 /** Phệ Hồn Trảm: once souls have filled the katana's edge, the finishing cut lets them fly as a crescent. */
 export const CRESCENT = {
   name: 'Phệ Hồn Trảm',

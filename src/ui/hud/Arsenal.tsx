@@ -1,7 +1,7 @@
 /** The blade fan, with dash and volley readiness on either side. */
 import type { CSSProperties } from 'react';
 import type { PadButton } from '../../engine/gamepad';
-import { BLADES, FORMATIONS, ISSEN, MAX_BLADES, MAX_TIER, MYRIAD, RELICS, WHEEL } from '../../game/config';
+import { BLADES, FORMATIONS, ISSEN, LAST, MAX_BLADES, MAX_TIER, MYRIAD, RELICS, WHEEL } from '../../game/config';
 import type { BladePhase, VolleyState } from '../../game/types';
 import { percent, roman } from '../format';
 import { BladeGlyph } from '../parts/BladeGlyph';
@@ -146,7 +146,8 @@ function Dash() {
   const ready = useHud((s) => (s.ride > 0 ? s.ride : s.dash));
   const held = useHud((s) => s.held);
   const cuts = useHud((s) => s.issen || s.held);
-  return <Ability label={held ? 'Tear free' : cuts ? ISSEN.meaning : rides ? 'Riding' : 'Dash'} hotkey="Space" pad="south" ready={ready} className={cuts ? 'ability--dash ability--cuts' : 'ability--dash'} />;
+  const last = useHud((s) => s.last);
+  return <Ability label={held ? 'Tear free' : last ? LAST.meaning : cuts ? ISSEN.meaning : rides ? 'Riding' : 'Dash'} hotkey="Space" pad="south" ready={ready} className={cuts ? 'ability--dash ability--cuts' : 'ability--dash'} />;
 }
 
 export const VOLLEY_LABEL: Record<VolleyState['phase'], string> = {
