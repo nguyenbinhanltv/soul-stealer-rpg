@@ -1,14 +1,14 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Forty-eight parts play side by side, a few at a time, each on a page of its own; the
+// Forty-nine parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running. The part `sharp`
 // draws four of the same scenes at twice the pixel density. It has to be asked for, and
 // it judges only next to another build, because what else runs on a machine changes daily.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, music, kills, ride, record, duel, crane, entrance, summer, beyond, siege, arms, daily, settings, boss, rival, dragon, giant, omens, screens, ladder, speed or sharp
+//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, music, kills, ride, record, duel, crane, entrance, summer, beyond, siege, arms, daily, settings, keys, boss, rival, dragon, giant, omens, screens, ladder, speed or sharp
 //   pnpm verify:web --against <build>    adds `sharp`, which fails if a scene takes 10 % longer than in the other build: a dist folder or an address
 //   pnpm verify:web --software           for machines without a graphics card: a small window, low quality, more patience, no verdict on speed
 //   pnpm verify:web --patience 4         waits four times as long for everything, on a machine that is busy with something else
@@ -4771,6 +4771,73 @@ async function playSettings(game) {
   await dispose(game, 'the settings');
 }
 
+/** The keys he fights with: chosen on the page of settings, shown wherever a key is named, and still his after a reload. */
+async function playKeys(game) {
+  const { page, until, shoot } = game;
+  const upright = await open({ phone: [390, 844] });
+  const row = (name) => page.locator('.keys__one', { hasText: name });
+  const cap = async (name) => (await row(name).locator('.key').textContent()).trim();
+  const chosen = async () => JSON.stringify(Object.entries(await page.evaluate(() => window.__HON_KIEM__.hud.get().settings.keys)).sort());
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.locator('.settings').waitFor();
+  await page.waitForTimeout(400);
+
+  await row('Dash').click();
+  await row('Dash').scrollIntoViewIfNeeded();
+  await shoot('keys-ask');
+  await page.keyboard.press('KeyE');
+  await until((_, api) => api.hud.get().settings.keys.dash === 'KeyE');
+  check('a key that is in use changes places with the old one', (await cap('Dash')) === 'E' && (await cap('Volley')) === 'Space' && /Volley is on Space/.test(await page.locator('.settings [role="status"]').textContent()), await chosen());
+  await row('Formation').click();
+  await page.keyboard.press('KeyM');
+  const refused = await page.locator('.settings [role="status"]').textContent();
+  const quiet = await page.evaluate(() => window.__HON_KIEM__.hud.get().settings.sound);
+  await page.keyboard.press('Escape');
+  check('a key that menus need is refused, and Escape keeps the old one without closing the page', /taken/.test(refused) && quiet === 'full' && (await cap('Formation')) === 'C' && (await page.locator('.settings').isVisible()));
+  await row('Forward').click();
+  await page.keyboard.press('KeyT');
+  await until((_, api) => api.hud.get().settings.keys.up === 'KeyT');
+  await shoot('keys');
+
+  await page.reload();
+  await until((_, api) => api.hud.get().screen === 'title');
+  check('his keys are there again after a reload', (await chosen()) === JSON.stringify([['dash', 'KeyE'], ['up', 'KeyT'], ['volley', 'Space']]), await chosen());
+  const listed = await page.locator('.title .controls').innerText();
+  check('the list of controls names them', /T\s*A\s*S\s*D/.test(listed), listed.replaceAll('\n', ' ').slice(0, 120));
+  await page.keyboard.press('Enter');
+  await until((state) => state.phase === 'playing');
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    sim.debug.setInvulnerable(true);
+    Object.assign(sim.state.player, { x: 0, z: 0, px: 0, pz: 0 });
+  });
+  check('and so do the hints in the fight', (await page.locator('.ability--dash .key').textContent()) === 'E' && (await page.locator('.ability--volley .key').textContent()) === 'Space');
+  await page.keyboard.down('KeyT');
+  await until((state) => state.player.z < -0.6);
+  check('he runs with the key he has chosen', true);
+  await page.keyboard.down('KeyE');
+  await until((state) => state.player.action === 'dash' || state.player.action === 'ride');
+  check('and dashes', true);
+  await page.keyboard.up('KeyE');
+  await page.keyboard.up('KeyT');
+  await until((state) => ['idle', 'run'].includes(state.player.action));
+  await page.keyboard.press('Space');
+  await until((state) => state.volley.phase !== 'ready');
+  check('and throws', true);
+  const before = await page.evaluate(() => window.__HON_KIEM__.sim.state.player.z);
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(500);
+  await page.keyboard.up('KeyW');
+  const after = await page.evaluate(() => window.__HON_KIEM__.sim.state.player.z);
+  check('the old key does nothing any more', Math.abs(after - before) < 0.4, `${before.toFixed(2)} to ${after.toFixed(2)}`);
+
+  await upright.page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await upright.page.locator('.settings').waitFor();
+  check('a phone, which has no keys, is not asked for any', (await upright.page.locator('.keys').count()) === 0);
+  await upright.page.close();
+  await dispose(game, 'his own keys');
+}
+
 /** Plays one part from a fresh page to its end, with the build at the address `beside` open next to it if there is one. */
 async function part(name, play, { beside, ...options } = {}) {
   if (only && !only.includes(name)) return;
@@ -4789,7 +4856,7 @@ async function part(name, play, { beside, ...options } = {}) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['boss', playBoss], ['beyond', playBeyond], ['siege', playSiege], ['arms', playArms], ['daily', playDaily], ['settings', playSettings], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['boss', playBoss], ['beyond', playBeyond], ['siege', playSiege], ['arms', playArms], ['daily', playDaily], ['settings', playSettings], ['keys', playKeys], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 const only = values.part?.split(',');
 const unknown = only?.filter((name) => ![...queue.map(([each]) => each), 'speed', 'sharp'].includes(name));
 if (unknown?.length) {

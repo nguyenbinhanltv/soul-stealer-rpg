@@ -4,6 +4,14 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: keys of his own
+
+- He may choose the key for everything he does in a fight, on the page of settings: press the one on the list, then the one he would rather have. If that is in use, the two change places, so nothing is ever left without a key. Second keys such as the arrows and Shift stay where they are until he needs them for something else.
+- Pause, sound, picture, seasons and what the browser needs cannot be taken. Escape while choosing keeps the old key.
+- The hints in the fight, the lists of controls and the keys that move a picture all follow, and where the browser tells what is written on the keyboard, keys are called by that: on a French one, Z and not W.
+- Heavy blows are felt on a phone as well, where the browser can do it, and vibration can be switched off.
+- The map from keys to actions is in `src/engine/keys.ts`, plain functions, with tests in `tests/keys.test.ts`, pictures from `pnpm verify:web --part keys`.
+
 ### 2026-12-25: settings that are kept
 
 - One page for all that can be set, over the title and over the pause: auto-slash, whether heavy hits stop time, quality, shake of the camera, whether it may leave him, flashes, and the volume of everything, of the music, and of blades, foes and signals. A change is seen and heard at once.

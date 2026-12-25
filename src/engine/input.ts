@@ -1,40 +1,14 @@
 /** Keyboard, mouse, gamepad and on-screen controls, merged into one PlayerInput per tick. */
 import type { PlayerInput } from '../game/types';
 import { browserPads, PadReader, type PadBrand, type PadButton } from './gamepad';
+import { ACTIONS, keysOf, type Action, type KeyChoice } from './keys';
 
-type Edge = 'slash' | 'dash' | 'volley' | 'wheel' | 'myriad' | 'formation' | 'cycleTarget' | 'toggleAuto';
+/** Directions are held, everything else is pressed. */
+const AXES = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] } as const;
+type Direction = keyof typeof AXES;
+type Edge = Exclude<Action, Direction>;
 
-const MOVE_KEYS: Record<string, readonly [number, number]> = {
-  KeyW: [0, -1],
-  ArrowUp: [0, -1],
-  KeyS: [0, 1],
-  ArrowDown: [0, 1],
-  KeyA: [-1, 0],
-  ArrowLeft: [-1, 0],
-  KeyD: [1, 0],
-  ArrowRight: [1, 0],
-};
-
-const EDGE_KEYS: Record<string, Edge> = {
-  KeyJ: 'slash',
-  Space: 'dash',
-  ShiftLeft: 'dash',
-  ShiftRight: 'dash',
-  KeyE: 'volley',
-  KeyK: 'volley',
-  KeyR: 'wheel',
-  KeyL: 'wheel',
-  KeyX: 'myriad',
-  KeyO: 'myriad',
-  KeyC: 'formation',
-  KeyI: 'formation',
-  KeyQ: 'cycleTarget',
-  KeyF: 'toggleAuto',
-};
-
-const keysOf = (edge: Edge) => Object.keys(EDGE_KEYS).filter((code) => EDGE_KEYS[code] === edge);
-const DASH_KEYS = keysOf('dash');
-const VOLLEY_KEYS = keysOf('volley');
+const isDirection = (action: Action): action is Direction => action in AXES;
 
 const EDGE_BUTTONS: Partial<Record<PadButton, Edge>> = {
   west: 'slash',
@@ -76,12 +50,16 @@ export class InputController {
   /** Off on menus, so keys reach buttons and nothing is queued for the run. */
   enabled = false;
 
+  /** What every key does, by its code. */
+  private readonly actions = new Map<string, Action>();
   private readonly held = new Set<string>();
   private readonly edges = new Set<Edge>();
   private readonly stick = { x: 0, z: 0 };
   private pointerSlash = false;
   /** Mouse buttons that are down, as in `event.buttons`. */
   private mouse = 0;
+  /** He plays on the glass. */
+  private fingers = false;
   private touchSlash = false;
   private touchDash = false;
   private touchVolley = false;
@@ -99,6 +77,7 @@ export class InputController {
     surface: HTMLElement,
     private readonly handlers: InputHandlers,
   ) {
+    this.bind({});
     const options = { signal: this.abort.signal };
     window.addEventListener(
       'keydown',
@@ -125,11 +104,11 @@ export class InputController {
           return;
         }
         if (!this.enabled) return;
-        if (event.code in MOVE_KEYS || event.code in EDGE_KEYS) event.preventDefault();
+        const action = this.actions.get(event.code);
+        if (action) event.preventDefault();
         if (event.repeat) return;
         this.held.add(event.code);
-        const edge = EDGE_KEYS[event.code];
-        if (edge) this.edges.add(edge);
+        if (action && !isDirection(action)) this.edges.add(action);
         const digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(event.code);
         if (digit >= 0) handlers.onBiome(digit);
       },
@@ -145,7 +124,14 @@ export class InputController {
       options,
     );
     window.addEventListener('blur', () => this.release(), options);
-    window.addEventListener('pointerdown', () => this.turnTo(null), options);
+    window.addEventListener(
+      'pointerdown',
+      (event) => {
+        this.fingers = event.pointerType === 'touch';
+        this.turnTo(null);
+      },
+      options,
+    );
     // With one mouse button down, a second one is reported as a move, so every event is compared with the last.
     const press = (event: PointerEvent) => {
       if (!this.enabled || event.pointerType === 'touch') return;
@@ -169,6 +155,18 @@ export class InputController {
     for (const type of ['pointerdown', 'pointermove'] as const) surface.addEventListener(type, press, options);
     for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const) window.addEventListener(type, track, options);
     surface.addEventListener('contextmenu', (event) => event.preventDefault(), options);
+  }
+
+  /** Goes by the keys the player has chosen. */
+  bind(choice: KeyChoice): void {
+    this.actions.clear();
+    for (const action of ACTIONS) for (const code of keysOf(choice, action)) this.actions.set(code, action);
+    this.release();
+  }
+
+  private holds(action: Action): boolean {
+    for (const code of this.held) if (this.actions.get(code) === action) return true;
+    return false;
   }
 
   /** A finger on the button throws the blades, or marks foes for them until it is lifted. */
@@ -213,9 +211,10 @@ export class InputController {
     else if (pad.pressed('start')) menu.querySelector<HTMLElement>('.button--primary')?.click();
   }
 
-  /** Lets a blow be felt by whoever plays with a gamepad. */
+  /** Lets a blow be felt in the hand, by a gamepad or by the glass. Not every browser can. */
   rumble(strength: number): void {
     if (this.device) this.pad.rumble(strength);
+    else if (this.fingers) navigator.vibrate?.(Math.round(12 + 48 * Math.min(1, strength)));
   }
 
   private keeps(button: PadButton): boolean {
@@ -255,10 +254,10 @@ export class InputController {
     let x = this.stick.x + this.pad.x;
     let z = this.stick.z + this.pad.z;
     for (const code of this.held) {
-      const axis = MOVE_KEYS[code];
-      if (!axis) continue;
-      x += axis[0];
-      z += axis[1];
+      const action = this.actions.get(code);
+      if (!action || !isDirection(action)) continue;
+      x += AXES[action][0];
+      z += AXES[action][1];
     }
     const length = Math.hypot(x, z);
     if (length > 1) {
@@ -268,11 +267,11 @@ export class InputController {
     const input: PlayerInput = {
       moveX: x,
       moveZ: z,
-      slash: this.pointerSlash || this.touchSlash || this.held.has('KeyJ') || this.keeps('west') || this.edges.has('slash'),
+      slash: this.pointerSlash || this.touchSlash || this.holds('slash') || this.keeps('west') || this.edges.has('slash'),
       dash: this.edges.has('dash'),
-      dashHeld: this.touchDash || this.keeps('south') || DASH_KEYS.some((code) => this.held.has(code)),
+      dashHeld: this.touchDash || this.keeps('south') || this.holds('dash'),
       volley: this.edges.has('volley'),
-      volleyHeld: this.touchVolley || this.pointerVolley || this.keeps('r1') || this.keeps('r2') || VOLLEY_KEYS.some((code) => this.held.has(code)),
+      volleyHeld: this.touchVolley || this.pointerVolley || this.keeps('r1') || this.keeps('r2') || this.holds('volley'),
       wheel: this.edges.has('wheel'),
       myriad: this.edges.has('myriad'),
       formation: this.edges.has('formation'),
