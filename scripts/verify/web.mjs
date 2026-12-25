@@ -3098,7 +3098,11 @@ const ROUNDS = 12;
 /** With this seed the dragon comes under a red moon, so that only one of the scenes lies in the rain. */
 const SHARP = { dpr: 2, seed: 2, scenes: ['fight', 'boss', 'dragon', 'storm'] };
 const percent = (ratio) => `${ratio < 1 ? '' : '+'}${Math.round((ratio - 1) * 100)} %`;
-const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
+const median = (list) => {
+  const sorted = [...list].sort((a, b) => a - b);
+  // Of an even number the two in the middle, or a busy machine would count against whoever is judged.
+  return (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2;
+};
 
 /**
  * Some of these scenes on a sharp screen, where the pixels set the pace, and with no limit from the screen on top. How
