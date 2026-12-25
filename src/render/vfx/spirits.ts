@@ -221,6 +221,9 @@ export function createSpirits(kit: Kit): SceneSystem {
     put(turtle.at, base, trembles, (high * size) / 2);
     turn(turtle.way, Math.cos(bows), Math.sin(bows));
     turtle.hand = -1;
+    // As long as it comes out of the ground, its lower edge is no straight line.
+    turtle.shut = 1 - Math.max(0, (high * size) / 2 - turtle.at.y / up.y) / Math.max(high * size, 0.01);
+    if (turtle.shut > 0.92) turtle.shut = 0;
     turtle.tint.copy(FAMILY_COLORS[family]);
     turtle.seed = seed;
     lay(turtle, share, 0.94, 0.9 + 0.8 * Math.exp(-7 * Math.abs(share - 0.42)), 0.02);

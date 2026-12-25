@@ -126,6 +126,8 @@ void main() {
   float last = mix(hair, vAt.x * 0.7 + hair * 0.3, vState.y);
   // The neck ends in hairs and not in a cut.
   if (vState.w > 0.5) last -= 1.0 - smoothstep(0.0, 0.16, vAt.x);
+  // Nor does a crown, which was drawn on a line, or a body where the ground cuts it off.
+  else if (jaws > 0.0) last -= 1.15 * (1.0 - smoothstep(0.0, jaws > 0.99 ? 0.3 : 0.6 * (1.0 - jaws), jaws - vAt.y));
   float left_ = stays(last, vState.x);
   written(s, vTint.rgb, vTint.a * (1.0 - 0.15 * uSnow.y), vLight.y, vLight.x, left_);
   if (vState.w > 0.5) {
@@ -169,7 +171,7 @@ export interface Print {
   worn: number;
   /** It wears away from its left end on, and not from its edges. */
   sweeps: boolean;
-  /** A head: how far its jaws are shut, from `AGAPE` to 1. */
+  /** A head: how far its jaws are shut, from `AGAPE` to 1. Anything else: where the ground cuts it off, as a share of its height from the top, or 0. */
   shut: number;
   seed: number;
 }
@@ -213,7 +215,7 @@ export class Inks {
     data[i++] = seed;
     data[i++] = worn;
     data[i++] = sweeps ? 1 : 0;
-    data[i++] = shut;
+    data[i++] = mark === 'crown' ? 1 : shut;
     data[i++] = root;
     data[i++] = flat ? 2 * hand : hand;
   }
