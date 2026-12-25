@@ -7,6 +7,7 @@ import { isBarred } from './enemies/gate';
 import { throughRibs } from './enemies/giant';
 import { Math } from './exact';
 import { hurl } from './hurl';
+import { footing, stiffness } from './ice';
 import { length } from './math';
 import { powerOf } from './progression';
 import type { BladeArchetype, DamageSource, EnemyKind } from './types';
@@ -64,7 +65,7 @@ export function strikeEnemy(w: World, enemy: Enemy, blow: Blow): boolean {
   const barred = isBarred(enemy);
   const ribs = throughRibs(w, enemy);
   const warded = barred || enemy.wardedBy !== 0 || ribs < 1;
-  const depth = (strong ? COUNTER.edge : 1) * brittle(enemy) * (isOpen(enemy) ? OPEN_BONUS : 1) * ribs * (barred ? GATE.through : enemy.wardedBy !== 0 ? AEGIS.through : 1);
+  const depth = (strong ? COUNTER.edge : 1) * brittle(enemy) * (isOpen(enemy) ? OPEN_BONUS : 1) * stiffness(enemy) * ribs * (barred ? GATE.through : enemy.wardedBy !== 0 ? AEGIS.through : 1);
   const damage = Math.max(1, Math.round(blow.damage * depth));
   const dealt = Math.min(enemy.hp, damage);
   enemy.hp -= dealt;
@@ -84,8 +85,9 @@ export function strikeEnemy(w: World, enemy: Enemy, blow: Blow): boolean {
     strong,
     source: blow.source,
   });
-  enemy.pushX += (dirX * blow.push) / WEIGHT[enemy.kind];
-  enemy.pushZ += (dirZ * blow.push) / WEIGHT[enemy.kind];
+  const push = (blow.push / WEIGHT[enemy.kind]) * footing(w.state, enemy);
+  enemy.pushX += dirX * push;
+  enemy.pushZ += dirZ * push;
   if (strong) undo(w, enemy, family, dirX, dirZ);
   hurl(enemy);
   if (enemy.hp > 0) unbalance(w, enemy, blow, damage);

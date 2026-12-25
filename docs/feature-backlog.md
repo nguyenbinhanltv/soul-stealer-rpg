@@ -4,6 +4,18 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Băng Hồ, the frozen pond
+
+- Until now winter was something to look at. Now its ice is part of the fight: whatever is pushed slides nearly twice as far on it, and a dash carries him on a little.
+- Every blow that shakes the ground breaks a hole: his breakers, the slam of a brute, the spear of a lord, and a foe that he has thrown into the air with a rising cut. Foes who stand there go in up to their thighs, are not thrown about any more, and hardly get on, so a hole between him and a crowd is a trap.
+- *Băng Phong*: after three seconds the hole freezes over from its rim inwards, and whoever is still in it is sealed in for 2.6 seconds (brutes and elites 1.6). Blows go a third deeper meanwhile. If one of them falls it bursts, and its splinters strike everybody within two metres, who may burst in turn.
+- *Hàn Băng*: he can stand in a hole as well as they, but then the ice has him by the feet for a second. The rim turns red while he stands inside it, a dash tears him loose, and nobody is hurt by it.
+- Lords, stone gates, wisps and water ghosts are not held. There is no ice round the giant, in the flood of the dragon, in the maze of the fox and under the clouds of an ordeal.
+- New to see: clear black ice with long cracks where no snow lies, open water with a torn white rim, slabs that are thrown up and then float (Blender, `scripts/blender/models/ice.py`, 976 triangles, 40 KB), crystals round whoever is caught, and splinters. Scars in the ice are gone with it. Known sounds at other pitches.
+- Rules in `src/game/ice.ts`, numbers in `ICE` (`src/game/config.ts`), views in `src/render/world/water.ts`, `src/render/actors/ice.ts` and `src/render/vfx/ice.ts`, tests in `tests/ice.test.ts`, pictures from `pnpm verify:web --part ice`.
+- BALANCE
+- Chosen with 17 of 20 points: full marks for feel and for cost, four for looks, three for scope.
+
 ### 2026-12-25: Âm Binh Quá Lộ, the soldiers of the night
 
 - An old belief: at night the armies of the dead go their way, and whoever meets them had better stand aside and keep still. In the third wave of every zone from the eighth wave on, five seconds after it has begun, a column of ghosts comes out of the mist and marches straight across the pond, over the dais, from the upper left in one zone and from the upper right in the next.

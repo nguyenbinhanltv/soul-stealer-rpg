@@ -4429,6 +4429,102 @@ async function playArmy(game) {
   await dispose(game, 'army');
 }
 
+// --- The frozen pond ---------------------------------------------------------------------------------------
+
+async function playIce(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  const told = (title) => until((_, __, title) => document.querySelector('.notes')?.textContent.includes(title), title, 60_000).then(() => true, () => false);
+  const [named, sealed, cold] = ['Băng Hồ', 'Băng Phong', 'Hàn Băng'].map(told);
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    sim.state.seed = 0;
+    sim.debug.setInvulnerable(true);
+    sim.debug.gotoWave(17);
+    sim.setBiome('winter');
+    sim.state.omen = null;
+    sim.state.grove.stalks.length = 0;
+    // Nobody else comes, and the wave does not end.
+    Object.assign(sim.state.wave, { phase: 'intermission', timer: 1e9 });
+    sim.state.enemies.length = 0;
+    sim.state.blades.length = 0;
+    sim.debug.grantBlade('crush', 2);
+    window.__ICE__ = [];
+    const drain = sim.drainEvents.bind(sim);
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__ICE__.push(...events.filter(({ type, source }) => ['iceBreak', 'iceSealed', 'iced', 'iceBurst', 'chilled', 'dash'].includes(type) || (type === 'hit' && source === 'ice')));
+      return events;
+    };
+  });
+  const heard = (type) => page.evaluate((type) => window.__ICE__.filter((event) => event.type === type), type);
+  const stand = (x, z, facing) => page.evaluate(([x, z, facing]) => void Object.assign(window.__HON_KIEM__.sim.state.player, { x, z, px: x, pz: z, vx: 0, vz: 0, facing, action: 'idle', actionTime: 0, actionDuration: 0, autoSlash: false, home: false }), [x, z, facing]);
+  const winter = await page.evaluate(() => window.__HON_KIEM__.sim.state.biome);
+  // The season comes over the pond as a front.
+  const from = await page.evaluate(() => window.__HON_KIEM__.sim.state.time);
+  await until((state, _, from) => state.time > from + 3.5, from);
+
+  // --- A breaker comes down among them -------------------------------------------------------------------
+  await stand(9.6, 1.4, 0);
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    for (const [kind, x, z] of [['husk', 9.6, 5.2], ['kasa', 10.9, 5.6], ['husk', 8.5, 6]]) {
+      const id = sim.debug.spawn(kind, x, z);
+      Object.assign(sim.state.enemies.find((e) => e.id === id), { hp: 1e6, maxHp: 1e6, speed: 0, cooldown: 1e6, anim: 'idle', animTime: 0, animDuration: 0, y: 0, py: 0 });
+    }
+  });
+  await page.keyboard.press('KeyE', { delay: 60 });
+  await freezeWhen(({ holes }) => holes[0]?.age > 0.2);
+  await shoot('ice-break');
+  await thaw();
+  const [hole] = await heard('iceBreak');
+  check('in winter a breaker breaks a hole in the ice, and he is told what that means', winter === 'winter' && Boolean(hole) && (await named), `${hole?.radius.toFixed(1)} m`);
+  await freezeWhen(({ holes }) => holes[0]?.age > 2.4);
+  await shoot('ice-wade');
+  await thaw();
+
+  // --- The hole freezes over -----------------------------------------------------------------------------
+  await freezeWhen(({ enemies }) => enemies.some(({ iced }) => iced > 0 && iced < 2.3));
+  await shoot('ice-sealed');
+  const held = await page.evaluate(() => {
+    const { enemies, player } = window.__HON_KIEM__.sim.state;
+    const caught = enemies.filter(({ iced }) => iced > 0);
+    // One cut is enough for the first, but not for the others.
+    caught.forEach((enemy, i) => Object.assign(enemy, { hp: i === 0 ? 1 : 55, iced: 2.5 }));
+    const [first] = caught;
+    // He stands in front of the first of them.
+    Object.assign(player, { x: first.x, z: first.z - 1.9, px: first.x, pz: first.z - 1.9, facing: 0 });
+    return caught.length;
+  });
+  check('it freezes over again, and whoever stood in it is sealed in', held >= 2 && (await sealed), `${held} of 3`);
+  await thaw();
+  await page.keyboard.press('KeyJ', { delay: 60 });
+  await until(() => window.__ICE__.some(({ type }) => type === 'iceBurst'), undefined, 20_000);
+  await freezeWhen(() => true);
+  await shoot('ice-burst');
+  await thaw();
+  await page.waitForTimeout(400);
+  const bursts = await heard('iceBurst');
+  const splinters = await heard('hit');
+  check('one of them falls, bursts, and takes the next along', bursts.length >= 2 && splinters.length > 0, `${bursts.length} of ${held} burst, ${splinters.length} struck by splinters`);
+
+  // --- He stands in one himself --------------------------------------------------------------------------
+  await stand(-9.5, 2, 0);
+  await page.evaluate(() => void window.__HON_KIEM__.sim.state.holes.push({ id: 9e6, x: -9.5, z: 2, radius: 2.4, age: 2.2 }));
+  await freezeWhen(({ holes }) => holes[0]?.age > 3.15);
+  await shoot('ice-closing');
+  await thaw();
+  // On a slow machine the cold may have let go of him before the key arrives.
+  await freezeWhen(({ player }) => player.chilled > 0);
+  await page.evaluate(() => void (window.__HON_KIEM__.sim.state.player.chilled = 60));
+  await thaw();
+  await page.keyboard.press('Space', { delay: 60 });
+  await until(() => window.__ICE__.some(({ type }) => type === 'dash'), undefined, 20_000);
+  const loose = await page.evaluate(() => window.__HON_KIEM__.sim.state.player.chilled === 0);
+  check('it has him by the feet as well, and a dash tears him loose', (await heard('chilled')).length === 1 && loose && (await cold));
+  await dispose(game, 'ice');
+}
+
 async function playOrdeal(game) {
   const { page, begin, until, freezeWhen, thaw, shoot } = game;
   await begin();
@@ -5335,7 +5431,7 @@ async function part(name, play, { beside, ...options } = {}) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['fox', playFox], ['boss', playBoss], ['beyond', playBeyond], ['siege', playSiege], ['arms', playArms], ['daily', playDaily], ['settings', playSettings], ['keys', playKeys], ['late', playLate], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['army', playArmy], ['ordeal', playOrdeal], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['fox', playFox], ['boss', playBoss], ['beyond', playBeyond], ['siege', playSiege], ['arms', playArms], ['daily', playDaily], ['settings', playSettings], ['keys', playKeys], ['late', playLate], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['army', playArmy], ['ice', playIce], ['ordeal', playOrdeal], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 const only = values.part?.split(',');
 const unknown = only?.filter((name) => ![...queue.map(([each]) => each), 'speed', 'sharp'].includes(name));
 if (unknown?.length) {

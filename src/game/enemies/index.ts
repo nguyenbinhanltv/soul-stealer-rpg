@@ -1,10 +1,11 @@
 /** Runs every enemy: who thinks for whom, how they keep apart, and when the fallen are cleared away. */
 import { constrain } from '../arena';
-import { ARENA, GIANT, HURL, PLAYER, TICK } from '../config';
+import { ARENA, GIANT, HURL, ICE, PLAYER, TICK } from '../config';
 import { Math } from '../exact';
 import { soar } from '../forms';
 import { dropWarning } from '../hazards';
 import { rollOn, smash } from '../hurl';
+import { isOnIce, isWading } from '../ice';
 import { countDown, length, removeWhere, share, turnTowards } from '../math';
 import type { EliteTrait, EnemyKind } from '../types';
 import { findEnemy, type Enemy, type World } from '../world';
@@ -29,9 +30,13 @@ import { hover, updateWisp } from './wisp';
 /** Who flies glides on over the water; anyone else digs in. */
 const PUSH_DECAY = share(9);
 const GLIDE = share(HURL.drag);
+/** On ice nobody can dig in. */
+const SLIDE = share(9 * ICE.slides);
 const FALL_SPEED = 9;
 /** Seconds a water ghost stays up once it has stopped reeling. */
 const GASP = 0.8;
+/** Seconds into its reeling at which somebody is caught in the ice. */
+const ICE_POSE = 0.16;
 /** How far they go from the fallen ronin, at which share of their speed, and how fast they turn. */
 const PARTING = { distance: 5.5, pace: 0.38, turn: 3.2 };
 /** Extra room between two bodies, and how much of an overlap is resolved per tick. */
@@ -81,7 +86,18 @@ const fall = (enemy: Enemy) => {
   enemy.y = Math.max(0, enemy.y - FALL_SPEED * TICK);
 };
 
+/** Sealed in ice it does not move a finger, whatever a blow would have it do, until it breaks out by itself. */
+function standFrozen(enemy: Enemy): void {
+  enemy.iced = countDown(enemy.iced);
+  if (enemy.anim !== 'stagger') setAnim(enemy, 'stagger', ICE_POSE);
+  enemy.animTime = enemy.iced > 0 ? Math.min(enemy.animTime, ICE_POSE) : enemy.animDuration;
+}
+
 function updateEnemy(w: World, enemy: Enemy): void {
+  if (enemy.iced > 0 && enemy.anim !== 'death') {
+    standFrozen(enemy);
+    return;
+  }
   // Struck in the middle of a leap it comes down where it is.
   if ((enemy.kind === 'toad' || enemy.kind === 'spider' || enemy.kind === 'fox') && enemy.anim !== 'attack' && enemy.thrown === 0) fall(enemy);
   switch (enemy.anim) {
@@ -182,9 +198,15 @@ function makeWay(w: World, enemy: Enemy): void {
 
 function move(w: World, enemy: Enemy): void {
   if (isAloft(enemy) || enemy.kind === 'gate' || enemy.kind === 'giant') return;
-  enemy.x += (enemy.vx + enemy.pushX) * TICK;
-  enemy.z += (enemy.vz + enemy.pushZ) * TICK;
-  const slows = enemy.surge ? GLIDE : PUSH_DECAY;
+  if (enemy.iced > 0) {
+    enemy.x = enemy.px;
+    enemy.z = enemy.pz;
+    return;
+  }
+  const pace = isWading(w.state, enemy) ? ICE.hole.wades : 1;
+  enemy.x += (enemy.vx * pace + enemy.pushX) * TICK;
+  enemy.z += (enemy.vz * pace + enemy.pushZ) * TICK;
+  const slows = enemy.surge ? GLIDE : isOnIce(w.state, enemy.x, enemy.z) ? SLIDE : PUSH_DECAY;
   enemy.pushX -= enemy.pushX * slows;
   enemy.pushZ -= enemy.pushZ * slows;
   if (isAlive(enemy) && !isHeavy(enemy) && !passesBy(enemy)) makeWay(w, enemy);

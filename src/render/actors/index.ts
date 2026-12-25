@@ -14,6 +14,7 @@ import { createGate } from './gate';
 import { createGiant, GIANT_RIMS } from './giant';
 import { createGrove } from './grove';
 import { createGuardians } from './guardian';
+import { createIce } from './ice';
 import { createOssuary } from './ossuary';
 import { createPlayer, RONIN_RIMS } from './player';
 import { createRival } from './rival';
@@ -40,6 +41,7 @@ export function createActorSystems(ctx: RenderContext): SceneSystem[] {
     createGrove(ctx),
     late('ferry', createFerry),
     late('army', createArmy),
+    createIce(ctx),
     late('crane', createCrane),
     createBlades(ctx),
   ];

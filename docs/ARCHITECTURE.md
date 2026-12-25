@@ -199,6 +199,14 @@ The gong counts down in `lifts`, then `gazes` counts up. Meanwhile `flow` in `st
 
 `actors/army.ts` draws each part of the model as one instanced mesh, eleven draw calls for all of them, with number, presence and the glow of the eyes as attributes of the instance. They have no clips: steps, turned heads, lowered spears, the horse and the bow are worked out from the same few numbers. Below the knees they are thinned out into mist. `camera.ts` goes lower and leans towards whoever of them is closest to him.
 
+## The frozen pond
+
+`ice.ts` owns `SimState.holes`. `updateIce` reads the events of the tick from number `heard` on, as webs and the grove do: a `groundImpact`, a `myriadFall` or a `landed` breaks the ice where it stands, and a `kill` of somebody sealed in makes it burst. Bursting strikes others, so the list of events grows while it is read, and a whole row goes in one tick. `hasIce` says when there is any at all, `isOnIce` where, and `openness` how wide a hole still is; rules, bot and views ask the same functions. Holes age in the time of the foes.
+
+A foe with `iced` above zero is held by `standFrozen` in `enemies/index.ts` before anything else moves it, and `footing` and `stiffness` tell `combat.ts` how far it can be pushed and how deep blows go. `isWading` slows it down in a hole, and `EnemyView` lets it stand as deep in the water as that looks.
+
+`water.ts` writes the holes into the shared uniform `uHoles`. The shader of the water draws rim and open water from it, and that of the scars leaves them out there. `actors/ice.ts` draws crystals and slabs as two instanced meshes.
+
 ## Divine weapons
 
 A blade of the last tier is awake (`isAwake` in `relics.ts`). `volley.ts` calls `letLoose` at the moment a blade strikes, or comes to rest in the air, which is all that a sabre of the wild geese ever does. `World.volley.spent` lists the families whose power is gone until the next volley, so a second awakened blade of a family adds strength instead of a second blow.

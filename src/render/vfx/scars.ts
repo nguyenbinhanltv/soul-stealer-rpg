@@ -1,10 +1,11 @@
 /**
  * Kiếm Ngân: what the fight leaves on the stone, and on the ice in winter.
  * Third cuts, breakers, spears and lightning carve the ground. A scar glows for
- * a moment, stays for a while and wears away. Water keeps none.
+ * a moment, stays for a while and wears away. Water keeps none, and where the ice
+ * breaks they are gone with it.
  */
 import { PlaneGeometry, type Color } from 'three';
-import { BLADES } from '../../game/config';
+import { BLADES, ICE } from '../../game/config';
 import type { GameEvent } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { FAMILY_COLORS, STORM_COLOR } from '../palette';
@@ -79,6 +80,7 @@ uniform vec3 uKey;
 uniform vec3 uKeyDir;
 uniform vec3 uHemi;
 uniform float uIce;
+uniform vec4 uHoles[${ICE.hole.most}];
 varying vec2 vAt;
 varying vec2 vWorld;
 varying vec2 vToKey;
@@ -131,6 +133,9 @@ void main() {
   float stone = 1.0 - smoothstep(${(EDGE - 0.04).toFixed(3)}, ${EDGE.toFixed(3)}, far);
   float ground = max(stone, uIce);
   if (ground <= 0.0) discard;
+  if (uIce > 0.0) {
+    for (int i = 0; i < ${ICE.hole.most}; i++) if (length(vWorld - uHoles[i].xy) < uHoles[i].z * uHoles[i].w) discard;
+  }
   float hole = carved(vAt);
   // The lip that faces the light catches it, the other one lies in the shade.
   float lip = clamp(vSize.z * 0.45, 0.011, 0.022);
@@ -161,6 +166,8 @@ void main() {
 `;
 
 const LAYOUT = { aPlace: 4, aSize: 4, aGlow: 4, aTime: 2 } as const;
+/** Where the time of its birth stands in the numbers of a scar. */
+const BORN = LAYOUT.aPlace + LAYOUT.aSize + LAYOUT.aGlow;
 /** A new scar shines so many times as brightly as its glow says: its heat and its flare. */
 const FLARES = 1.8;
 
@@ -172,7 +179,7 @@ export function createScars(kit: Kit): SceneSystem {
   const batch = new RingBatch(ctx.scene, {
     name: 'scars',
     shape: new PlaneGeometry(1, 1),
-    material: effectMaterial('scars', { uNoise: uniforms.uNoise, uNow: uniforms.uNow, uKey: uniforms.uKey, uKeyDir: uniforms.uKeyDir, uHemi: uniforms.uHemi, uCleared: cleared, uIce: ice, uBrush: brush.uniform }, VERTEX, fragment(placeOf(brush, 'vein'), brush.tall)),
+    material: effectMaterial('scars', { uNoise: uniforms.uNoise, uNow: uniforms.uNow, uKey: uniforms.uKey, uKeyDir: uniforms.uKeyDir, uHemi: uniforms.uHemi, uCleared: cleared, uIce: ice, uHoles: env.uniforms.uHoles, uBrush: brush.uniform }, VERTEX, fragment(placeOf(brush, 'vein'), brush.tall)),
     layout: LAYOUT,
     capacity: MOST,
     order: ORDER.scar,
@@ -198,6 +205,7 @@ export function createScars(kit: Kit): SceneSystem {
   /** None on open water. */
   const leave = ({ kind, x, z, yaw = 0, size, angle = 0, wide, delay = 0, drawn = 0, tint, glow }: Scar): void => {
     if (ctx.dragon.present || (env.biome !== 'winter' && Math.hypot(x, z) - size > EDGE)) return;
+    if (env.uniforms.uHoles.value.some((hole) => hole.w > 0 && Math.hypot(x - hole.x, z - hole.y) < hole.z)) return;
     const born = clock.now + delay;
     const { data } = batch;
     let i = batch.next(born + LASTS + WEARS);
@@ -215,6 +223,13 @@ export function createScars(kit: Kit): SceneSystem {
     data[i++] = glow;
     data[i++] = born;
     data[i++] = drawn;
+  };
+
+  /** The ice they were in is no more. */
+  const lose = ({ radius, x, z }: Event<'iceBreak'>) => {
+    const { data } = batch;
+    for (let i = 0; i < data.length; i += batch.stride) if (Math.hypot(data[i] - x, data[i + 1] - z) < radius) data[i + BORN] = -1e4;
+    batch.touch();
   };
 
   /** Where the last veins began. Swords that come down side by side leave one of them and not a sheaf. */
@@ -280,6 +295,8 @@ export function createScars(kit: Kit): SceneSystem {
           // Those of his own breakers are told by `bladeImpact`.
           if (event.hostile) leave({ kind: 'web', x: event.x, z: event.z, size: Math.min(3.2, event.radius * 0.8), wide: 0.055, tint: COLORS.hostile, glow: 1 });
           return;
+        case 'iceBreak':
+          return lose(event);
         case 'biome':
         case 'runStart':
           cleared.value = clock.now;

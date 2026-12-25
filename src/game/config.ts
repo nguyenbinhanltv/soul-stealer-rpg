@@ -960,6 +960,27 @@ export const FERRY = {
   thanks: 0.15,
 } as const;
 
+/**
+ * Băng Hồ, the frozen pond. In winter whatever is pushed slides further. Heavy blows break the ice, and a moment later it freezes over
+ * again, together with whoever stands in it.
+ */
+export const ICE = {
+  name: 'Băng Hồ',
+  meaning: 'The frozen pond',
+  /** Metres from the middle to the edge of the dais, where the ice begins, and how far round the giant none holds. */
+  inner: 6.1,
+  thaws: 7,
+  /** At most so many holes, so wide; seconds they stay open, and then freeze over from the rim. Whoever goes in keeps only so much of what the blow gave him, and wades at so much of his pace. */
+  hole: { most: 6, least: 1.4, widest: 3.2, stays: 3, closes: 0.7, drags: 0.2, wades: 0.15 },
+  /** Whoever is caught stands still for so many seconds, elites and brutes not as long, and blows go deeper. If it falls it is `gone` at once, and its splinters strike all around. */
+  frost: { name: 'Băng Phong', meaning: 'Sealed in ice', lasts: 2.6, heavy: 1.6, deeper: 1.3, gone: 0.12, burst: { radius: 2, damage: 34, push: 3.5, stagger: 0.3, poise: 4 } },
+  /** The ronin only comes away more slowly, unless he dashes. */
+  chill: { name: 'Hàn Băng', meaning: 'Cold feet', lasts: 1.1, pace: 0.4 },
+  /** Whatever is pushed loses its speed so much more slowly, and a dash carries him on at this speed. */
+  slides: 0.55,
+  glides: 4.5,
+} as const;
+
 /** Who marches with the soldiers of the night: with a flag, under the yoke of the gong, with its mallet, with a spear, or on the horse. The gong and the horse take room as well. */
 export type Marcher = 'flag' | 'bearer' | 'gong' | 'mallet' | 'spear' | 'lord' | 'horse';
 

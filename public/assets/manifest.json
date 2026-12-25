@@ -888,6 +888,35 @@
         "stagger": 0.6
       }
     },
+    "ice": {
+      "file": "ice.glb",
+      "bytes": 41112,
+      "sha256": "b2b6097846b4e2b21a14dec9801c0e3619ae47c1b05e1053e50288d19fa08374",
+      "triangles": 976,
+      "vertices": 1377,
+      "drawCalls": 2,
+      "bounds": {
+        "min": [
+          -1.372,
+          -0.16,
+          -1.341
+        ],
+        "max": [
+          1.284,
+          0.94,
+          1.321
+        ]
+      },
+      "materials": [
+        "M_Stone"
+      ],
+      "nodes": [
+        "ice_floe",
+        "ice_shell"
+      ],
+      "bones": [],
+      "clips": {}
+    },
     "kasa": {
       "file": "kasa.glb",
       "bytes": 399364,

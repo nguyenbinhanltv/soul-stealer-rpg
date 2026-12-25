@@ -1,5 +1,6 @@
 /** Puts the simulation together: one step per tick, resets, and the debug shortcuts. */
 import { updateArmy } from './army';
+import { ageIce, updateIce } from './ice';
 import { addBlade, dropWeakest, updateArsenal } from './arsenal';
 import { letFly } from './bolts';
 import { createBlade, rememberPose, setBladePhase } from './blade';
@@ -158,6 +159,7 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
   updateArmy(w, foesMove);
   updateFox(w, foesMove);
   updateWebs(w, heard, foesMove);
+  updateIce(w, heard, foesMove);
   // Bamboo, a pole and spears fell him as well.
   if (hasFallen(w)) {
     beginVigil(w);
@@ -187,6 +189,7 @@ function mourn(w: World, foesMove: boolean): void {
   updateArmy(w, foesMove);
   updateFox(w, foesMove);
   ageWebs(w, foesMove);
+  ageIce(w, foesMove);
   mournFor(w);
   dismiss(w);
   keepVigil(w);
@@ -263,6 +266,8 @@ function clearField(w: World): void {
   director.trial = 0;
   director.gift = false;
   state.webs.length = 0;
+  state.holes.length = 0;
+  state.player.chilled = 0;
   if (isRiding(state.player)) setAction(state.player, 'idle');
   Object.assign(state.still, createStill());
   Object.assign(state.ride, createRide());

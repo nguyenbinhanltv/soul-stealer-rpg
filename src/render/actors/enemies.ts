@@ -1,5 +1,6 @@
 /** Gives every enemy a body from a pool built up front, and lights the pond when the warden strikes. */
 import { Color, Vector3 } from 'three';
+import { isWading } from '../../game/ice';
 import type { AttackId, EnemyKind, EnemyState } from '../../game/types';
 import type { RenderContext, SceneSystem } from '../contracts';
 import { HOSTILE_COLOR } from '../palette';
@@ -112,7 +113,7 @@ export function createEnemies(ctx: RenderContext, kinds: readonly CrowdKind[], w
       for (const enemy of sim.enemies) {
         if (!isMine(enemy.kind)) continue;
         const view = views.get(enemy.id) ?? take(enemy, enemy.kind);
-        view.show(enemy, frame, enemy.kind === 'warden' ? lantern : HOSTILE_COLOR);
+        view.show(enemy, frame, enemy.kind === 'warden' ? lantern : HOSTILE_COLOR, isWading(sim, enemy));
       }
     },
     dispose() {

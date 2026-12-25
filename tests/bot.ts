@@ -4,7 +4,7 @@
  * tests use it to check the rules on thousands of ticks and to judge balance.
  */
 import { isBonded } from '../src/game/bonds';
-import { ARENA, ARMY, BELL, BOUND, CRESCENT, DRAGON, ELITE, FERRY, FOX, GATE, GIANT, GIFTS, GROVE, LANTERNS, MAX_BLADES, MAX_BLESSING, LEVIN, MYRIAD, OBSTACLES, ORDEAL, OFFER, PARRY, PLAYER, POINT, RIVAL, SLASH, SPIDER, STILL, TICK, TOAD, TOLL } from '../src/game/config';
+import { ARENA, ARMY, BELL, BOUND, CRESCENT, DRAGON, ELITE, FERRY, FOX, GATE, GIANT, GIFTS, GROVE, ICE, LANTERNS, MAX_BLADES, MAX_BLESSING, LEVIN, MYRIAD, OBSTACLES, ORDEAL, OFFER, PARRY, PLAYER, POINT, RIVAL, SLASH, SPIDER, STILL, TICK, TOAD, TOLL } from '../src/game/config';
 import { beforeBillow, besideGap } from '../src/game/hazards';
 import { isSunken } from '../src/game/enemies/common';
 import { isBarred } from '../src/game/enemies/gate';
@@ -112,6 +112,7 @@ export class Bot {
     if (!this.seek(state)) this.fight(state);
     this.pounce(state);
     this.ring(state);
+    this.climbOut(state);
     this.giveWay(state);
     this.evade(state);
     this.struggle(state);
@@ -120,6 +121,15 @@ export class Bot {
     this.mount(state);
     this.freeze(state);
     return input;
+  }
+
+  /** Out of a hole in the ice before it closes, by the nearest edge. */
+  private climbOut({ holes, player }: SimState): void {
+    const hole = holes.find(({ radius, x, z }) => Math.hypot(player.x - x, player.z - z) < radius + 0.3);
+    if (!hole || hole.age < this.skill.reaction || !this.rng.chance(this.skill.awareness)) return;
+    const [dx, dz] = [player.x - hole.x, player.z - hole.z];
+    const far = Math.hypot(dx, dz) || 1;
+    this.steer(dx / far, far > 0.01 ? dz / far : 1);
   }
 
   /** Out of the way of the soldiers of the night, by the shorter way. */
@@ -676,6 +686,10 @@ function findCrowdViolation(state: SimState): string | null {
   }
   const held = webs.flatMap((web) => web.held);
   if (new Set(held).size !== held.length || !state.blades.every(({ id, phase }) => (phase === 'snared') === held.includes(id))) return `webs hold ${held.join()} of ${state.blades.map(({ id, phase }) => `${id} ${phase}`).join()}`;
+  const { holes } = state;
+  if (holes.length > ICE.hole.most) return `${holes.length} holes are open in the ice at once`;
+  for (const { age, radius, x, z } of holes) if (!within(x, z, ARENA.radius) || !between(radius, ICE.hole.least, ICE.hole.widest) || !between(age, 0, ICE.hole.stays + ICE.hole.closes + TICK)) return `a hole of ${radius} m is open at ${x}, ${z}, ${age} s old`;
+  for (const { iced, kind } of enemies) if (!between(iced, 0, ICE.frost.lasts)) return `a ${kind} is sealed in ice for ${iced} s`;
   const { ordeal } = state;
   if (ordeal && (state.wave.phase !== 'intermission' || state.offer || ordeal.fates.length > ordeal.bolts || !between(ordeal.bolts, ORDEAL.bolts.first, ORDEAL.bolts.most))) return `an ordeal of ${ordeal.bolts} bolts, ${ordeal.fates.join()}, in phase ${state.wave.phase}`;
   if (!Number.isInteger(state.laden) || !between(state.laden, 0, LEVIN.most)) return `${state.laden} blows of thunder`;

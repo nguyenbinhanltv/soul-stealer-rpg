@@ -25,6 +25,7 @@ import { createGroveEffects } from './grove';
 import { createGuardEffects } from './guard';
 import { createHomeward } from './homeward';
 import { createHurls } from './hurls';
+import { createIceEffects } from './ice';
 import { createImpacts } from './impacts';
 import { createClosing, createKit, createOpening } from './kit';
 import { createIssen } from './issen';
@@ -103,6 +104,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createGroveEffects(kit),
     createFerryEffects(kit),
     createArmyEffects(kit),
+    createIceEffects(kit),
     createRivalry(kit),
     createDragonWaters(kit),
     createGiantEffects(kit),

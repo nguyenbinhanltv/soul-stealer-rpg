@@ -203,6 +203,15 @@ export function cueFor(event: GameEvent, unseen = false): Cue | null {
       return { sound: 'frost', rate: 0.6, gain: 0.6, x: event.x };
     case 'poleStrike':
       return { sound: 'boom', rate: 1.4, gain: 0.6, x: event.x };
+    // Ice cracks low and dull, closes with a creak, and rings like glass when somebody bursts in it.
+    case 'iceBreak':
+      return { sound: 'frost', rate: 0.72, gain: 0.8, x: event.x };
+    case 'iced':
+      return { sound: 'frost', rate: 1.5, gain: 0.7, x: event.x };
+    case 'iceBurst':
+      return { sound: 'frost', rate: 1.15, gain: 1.2, x: event.x };
+    case 'chilled':
+      return { sound: 'frost', rate: 1.25, gain: 1, x: event.x };
     // Drums from the far side; the mallet is drawn back with a breath, and the gong is lower than any bell of this pond.
     case 'armyCome':
       return { sound: 'boom', rate: 0.5, gain: 1.1, x: event.x };

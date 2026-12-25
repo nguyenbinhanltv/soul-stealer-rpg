@@ -3,7 +3,7 @@ import { constrain } from './arena';
 import { isWatched } from './army';
 import { isBonded } from './bonds';
 import { strikeEnemy } from './combat';
-import { DIPPER, FORMS, GIFTS, IAIDO, PLAYER, SLASH, TICK, TOLL } from './config';
+import { DIPPER, FORMS, GIFTS, IAIDO, ICE, PLAYER, SLASH, TICK, TOLL } from './config';
 import { loose } from './crescent';
 import { isAlive, isAloft, isHeavy, isHittable } from './enemies/common';
 import { isBarred } from './enemies/gate';
@@ -14,6 +14,7 @@ import { formIn, formOf, strideIn, toss, within } from './forms';
 import { cutLamps, lampInReach } from './ferry';
 import { cutStalks, stalkInReach } from './grove';
 import { bringHome, cutOf, landsAt, tendSword } from './iaido';
+import { coldPace, isOnIce } from './ice';
 import { isFlashing, landIssen, pass, tryIssen } from './issen';
 import { heedCall, isCalling } from './myriad';
 import { approach, clamp, countDown, EPSILON, length, lerp, share, smoothstep, turnBetween, turnTowards } from './math';
@@ -42,6 +43,7 @@ const SLASH_PUSH = 2.4;
 /** Standing still, he steps into a slash until this close. */
 const STEP_IN = { gap: 1, speed: 1.8 };
 const PUSH_DECAY = share(10);
+const SLIDE = share(10 * ICE.slides);
 /** He would rather cut anybody within reach than shut doors. */
 const BARRED = 5;
 /** Speed left at the end of a dash, as a share of the start. */
@@ -72,7 +74,7 @@ export function restInPeace(w: World): void {
   const { player } = w.state;
   player.vx = approach(player.vx, 0, PLAYER.accel * TICK);
   player.vz = approach(player.vz, 0, PLAYER.accel * TICK);
-  shift(player);
+  shift(w);
 }
 
 function coolDown(player: Player): void {
@@ -142,6 +144,11 @@ function finishAction(w: World, input: PlayerInput): void {
     // Leaves the dash at running speed instead of sliding on.
     player.vx = player.dashX * PLAYER.speed;
     player.vz = player.dashZ * PLAYER.speed;
+    // Except on ice.
+    if (isOnIce(w.state, player.x, player.z)) {
+      player.pushX += player.dashX * ICE.glides;
+      player.pushZ += player.dashZ * ICE.glides;
+    }
   }
   setAction(player, 'idle');
 }
@@ -320,7 +327,7 @@ function move(w: World, input: PlayerInput): void {
       giveWay(w);
     }
   }
-  shift(player);
+  shift(w);
 }
 
 /** With the gift of the wind, a dash is a cut as well. Each enemy in its way feels it once. */
@@ -357,7 +364,7 @@ function steer(w: World, player: Player, input: PlayerInput): void {
   let goalX = 0;
   let goalZ = 0;
   if (wantsToMove(input)) {
-    const speed = PLAYER.speed * PACE[player.action] * swiftness(w) * silkPace(w);
+    const speed = PLAYER.speed * PACE[player.action] * swiftness(w) * silkPace(w) * coldPace(w);
     goalX = input.moveX * speed;
     goalZ = input.moveZ * speed;
   } else if (player.action === 'slash' && !player.slashLanded) {
@@ -393,10 +400,12 @@ function giveWay(w: World): void {
   }
 }
 
-function shift(player: Player): void {
+function shift(w: World): void {
+  const { player } = w.state;
+  const slows = isOnIce(w.state, player.x, player.z) ? SLIDE : PUSH_DECAY;
   player.x += (player.vx + player.pushX) * TICK;
   player.z += (player.vz + player.pushZ) * TICK;
-  player.pushX -= player.pushX * PUSH_DECAY;
-  player.pushZ -= player.pushZ * PUSH_DECAY;
+  player.pushX -= player.pushX * slows;
+  player.pushZ -= player.pushZ * slows;
   constrain(player, PLAYER.radius);
 }

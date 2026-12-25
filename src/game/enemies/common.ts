@@ -119,6 +119,7 @@ export function spawnEnemy(w: World, kind: EnemyKind, x: number, z: number, trai
     wounds: 0,
     bornOf: 0,
     tolled: 0,
+    iced: 0,
     kneels: 0,
     belly: 0,
     digestLeft: 0,

@@ -1,5 +1,6 @@
 /** The current season as numbers: blends palettes over time and feeds the shared shader uniforms. */
 import { Color, MathUtils, Vector2, Vector3, Vector4, type DataTexture, type IUniform } from 'three';
+import { ICE } from '../game/config';
 import type { BiomeId, OmenId } from '../game/types';
 import { createNoiseTexture } from './noise';
 import { copyPalette, paletteOf, PALETTES, type BiomePalette } from './palette';
@@ -99,6 +100,8 @@ export interface EnvironmentUniforms {
   /** xz: wind direction times strength; y: current gust 0..1. */
   uWind: IUniform<Vector3>;
   uWaterLevel: IUniform<number>;
+  /** Holes in the ice of winter: x, z, radius, and how far open each of them is, 0 to 1. */
+  uHoles: IUniform<Vector4[]>;
   uNoise: IUniform<DataTexture>;
   /** xyz position, w reach in metres. */
   uLightPosition: IUniform<Vector4[]>;
@@ -150,6 +153,7 @@ export class Environment {
       uHeaven: { value: 0 },
       uWind: { value: new Vector3() },
       uWaterLevel: { value: WATER_LEVEL },
+      uHoles: { value: Array.from({ length: ICE.hole.most }, () => new Vector4()) },
       uNoise: { value: createNoiseTexture() },
       uLightPosition: { value: Array.from({ length: LOCAL_LIGHTS }, () => new Vector4(0, -100, 0, 1)) },
       uLightColor: { value: Array.from({ length: LOCAL_LIGHTS }, () => new Color(0, 0, 0)) },

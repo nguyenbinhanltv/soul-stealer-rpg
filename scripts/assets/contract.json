@@ -204,6 +204,11 @@
     "maxDrawCalls": 14,
     "nodes": ["ferry_body", "ferry_man", "ferry_pole", "ferry_lamp"]
   },
+  "ice": {
+    "maxTriangles": 1200,
+    "maxDrawCalls": 2,
+    "nodes": ["ice_shell", "ice_floe"]
+  },
   "army": {
     "maxTriangles": 18000,
     "maxDrawCalls": 36,

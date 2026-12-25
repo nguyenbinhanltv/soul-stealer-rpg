@@ -111,6 +111,11 @@ export class RingBatch extends InstancedDraw {
     return at;
   }
 
+  /** Something has been changed in instances that were there already. */
+  touch(): void {
+    this.fresh = this.capacity;
+  }
+
   flush(now: number): void {
     if (this.fresh) {
       const first = this.head - this.fresh;

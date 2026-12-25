@@ -137,6 +137,8 @@ export interface PlayerState {
   heldBy: number;
   /** Seconds for which the silk of a web he has walked into still clings to him. */
   webbed: number;
+  /** Seconds for which the ice that has closed round his feet still holds him back. */
+  chilled: number;
   /** Whoever is about to strike him with something his sword can turn, 0 for nobody, and the seconds until it lands. */
   threatId: number;
   threatIn: number;
@@ -349,6 +351,8 @@ export interface EnemyState {
   bornOf: number;
   /** Seconds the great bell still rings in its ears. */
   tolled: number;
+  /** Seconds for which it is still sealed in ice. */
+  iced: number;
   /** Seconds for which a lord whose strength is spent still waits on his knees for the last stroke. */
   kneels: number;
   /** Souls in the belly of a toad, up to TOAD.belly, or behind the doors of a gate, up to GATE.holds; and the seconds until a toad has digested them. */
@@ -965,6 +969,16 @@ export interface FerryState {
   mark: { x: number; z: number };
 }
 
+/** A hole in the ice of winter. */
+export interface HoleState {
+  id: number;
+  x: number;
+  z: number;
+  radius: number;
+  /** Seconds since it was broken. */
+  age: number;
+}
+
 /** Âm Binh, the soldiers of the night, on their way straight across the pond. */
 export interface ArmyState {
   id: number;
@@ -1035,6 +1049,8 @@ export interface SimState {
   webs: WebState[];
   ferry: FerryState | null;
   army: ArmyState | null;
+  /** Where the ice of winter is broken. */
+  holes: HoleState[];
   /** Enemy the blades are locked on, or 0. */
   lockId: number;
   wave: WaveState;
@@ -1060,7 +1076,7 @@ export interface SimState {
   stats: RunStats;
 }
 
-export type DamageSource = 'katana' | 'hurl' | 'turned' | 'parry' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'levin' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'guard' | 'myriad' | 'bamboo' | 'army';
+export type DamageSource = 'katana' | 'hurl' | 'turned' | 'parry' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'levin' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'guard' | 'myriad' | 'bamboo' | 'army' | 'ice';
 
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
@@ -1215,6 +1231,13 @@ export type GameEvent =
   | { type: 'poleStrike'; x: number; z: number; radius: number }
   /** It has reached the far side, with so many lanterns. */
   | { type: 'ferryGone'; left: number }
+  /** The ice breaks, freezes over again with so many foes in it, and has him by the feet as well. */
+  | { type: 'iceBreak'; holeId: number; x: number; z: number; radius: number }
+  | { type: 'iceSealed'; holeId: number; x: number; z: number; radius: number; caught: number }
+  | { type: 'chilled'; x: number; z: number }
+  /** This one is sealed in ice; and it has fallen like that, and bursts. */
+  | { type: 'iced'; enemyId: number; x: number; z: number; duration: number }
+  | { type: 'iceBurst'; enemyId: number; x: number; z: number; height: number }
   /** The soldiers of the night come out of the mist here. */
   | { type: 'armyCome'; x: number; z: number; heading: number }
   /** The mallet is raised. The gong sounds after so many seconds; and now it does, and they look at him. */

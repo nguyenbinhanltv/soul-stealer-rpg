@@ -91,6 +91,8 @@ const FABRICS: Record<CrowdKind, Fabric> = {
 };
 
 const TURN = 14;
+/** Share of its height that is under water in a hole of the ice. */
+const WADES = 0.27;
 /** How far a body leans the way it flies, in radians at full speed, and how fast it gives in and comes up again. */
 const LEAN = { most: 0.55, at: 6, gives: 26, rises: 9 };
 /** Seconds in which a hop, and the gulp after a leap or a catch, take over from what came before. */
@@ -197,6 +199,8 @@ export class EnemyView {
   private ward = 0;
   /** It has gone down on its knees, and will not get up any more. */
   private kneels = false;
+  /** Metres it stands in the water. */
+  private depth = 0;
   private leanX = 0;
   private leanZ = 0;
   private readonly flinch = new Flinch();
@@ -230,7 +234,7 @@ export class EnemyView {
     this.facing = enemy.facing;
     this.alarm = this.ward = 0;
     this.kneels = false;
-    this.leanX = this.leanZ = 0;
+    this.leanX = this.leanZ = this.depth = 0;
     this.flinch.reset();
     this.wounds.reset((enemy.id * 0.618) % 1);
     this.gullet?.reset();
@@ -261,8 +265,8 @@ export class EnemyView {
     this.halves = null;
   }
 
-  /** `ember` is the colour its glow has while it lives. */
-  show(enemy: EnemyState, frame: FrameInfo, ember: Color): void {
+  /** `ember` is the colour its glow has while it lives, and `wades` whether it stands in the water. */
+  show(enemy: EnemyState, frame: FrameInfo, ember: Color, wades: boolean): void {
     const { model, motion } = this;
     const { foeAlpha: alpha, foeDt: dt } = frame;
     const x = MathUtils.lerp(enemy.px, enemy.x, alpha);
@@ -274,7 +278,9 @@ export class EnemyView {
     // Two halves know no more of what the whole was about to do.
     const { halves } = this;
     if (!halves) this.facing = dampAngle(this.facing, enemy.facing, TURN, dt);
-    model.position.set(x, y, z);
+    // Whoever has been sealed in stays as deep as the ice has caught it.
+    if (enemy.iced === 0) this.depth = MathUtils.damp(this.depth, wades ? enemy.height * WADES : 0, wades ? 11 : 5, dt);
+    model.position.set(x, y - this.depth, z);
     model.rotation.y = this.facing;
     this.tumble(enemy, alpha);
     this.lean(enemy, dt);

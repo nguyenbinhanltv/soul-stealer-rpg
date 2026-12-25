@@ -20,7 +20,8 @@ import {
   Vector4,
   WebGLRenderTarget,
 } from 'three';
-import { GIANT, ISSEN } from '../../game/config';
+import { GIANT, ICE, ISSEN } from '../../game/config';
+import { openness } from '../../game/ice';
 import type { GameEvent, SimState } from '../../game/types';
 import { LAYER_REFLECT, type FrameInfo, type RenderContext, type SceneSystem } from '../contracts';
 import { HEAVEN_GLSL, SEASON_GLSL, WATER_LEVEL } from '../environment';
@@ -37,6 +38,8 @@ const TRIED: Tide = { rises: 1.8, ebbs: 1.8 };
 const TRIED_CALM = 0.55;
 /** Where the giant stands no ice holds: how far round him, and seconds in which it breaks and closes again. */
 const HOLE = { radius: 9, breaks: 1.2, heals: 5 };
+/** Seconds in which a hole opens under a blow. */
+const OPENS = 0.07;
 
 const VERTEX = /* glsl */ `
 #include <common>
@@ -80,6 +83,7 @@ ${HEAVEN_GLSL}
 uniform float uFlood;
 uniform float uStill;     // the maze of the fox, and partly an ordeal: nothing stirs, and the pond is all mirror
 uniform vec4 uHole;       // x, z, radius, how far it is open
+uniform vec4 uHoles[HOLES]; // the same for those that blows have broken
 ${SEASON_GLSL}
 uniform vec4 uRipples[RIPPLES];
 uniform vec2 uRippleShape[RIPPLES];
@@ -149,9 +153,28 @@ void main() {
   // Ice grows out from the banks and leaves the middle of the pond open.
   // A flood breaks it up from the middle to the banks.
   float breaks = uFlood * 0.62 + uStill * 0.7 + uHole.w * 0.7 * (1.0 - smoothstep(uHole.z * 0.55, uHole.z, length(p - uHole.xy)));
-  float ice = smoothstep(0.50 + breaks, 0.54 + breaks, grit * 0.80 + fine * 0.12 + shore * 0.22 + 0.06 * (1.0 - smoothstep(0.0, 0.7, depth))) * mix(uSnow.x, uSnow.y, come);
+  float winter = mix(uSnow.x, uSnow.y, come);
+  // Blows break it as well: open water with a torn edge, and a pale lip round it.
+  float torn = 0.0;
+  float lip = 0.0;
+  float under = 0.0;
+  if (winter > 0.0) {
+    for (int i = 0; i < HOLES; i++) {
+      if (uHoles[i].w <= 0.0) continue;
+      vec2 d = p - uHoles[i].xy;
+      float r = uHoles[i].z * uHoles[i].w;
+      float bent = length(d) + (fine - 0.5) * 0.55 + 0.10 * sin(atan(d.y, d.x) * 7.0 + uHoles[i].x * 3.0);
+      torn = max(torn, 1.0 - smoothstep(r - 0.09, r, bent));
+      under = max(under, step(bent, r) * exp((bent - r) * 3.2));
+      // Broken ice stands up a little all round: white at the edge, and fading into what still holds.
+      lip = max(lip, (step(r, bent) * exp(-(bent - r) * 5.0) * (0.45 + 0.75 * grit) + 0.35 * exp(-pow((bent - r) * 16.0, 2.0))) * smoothstep(0.0, 0.25, uHoles[i].w));
+    }
+  }
+  float ice = smoothstep(0.50 + breaks, 0.54 + breaks, grit * 0.80 + fine * 0.12 + shore * 0.22 + 0.06 * (1.0 - smoothstep(0.0, 0.7, depth))) * winter * (1.0 - torn);
+  // Where no snow lies on it the ice is clear: black, still, and split by a few long cracks.
+  float glass = winter * (1.0 - ice) * (1.0 - torn) * (1.0 - smoothstep(0.0, 0.25, breaks));
 
-  vec2 slope = drift(p) * mix(1.0, 0.18, ice);
+  vec2 slope = drift(p) * mix(1.0, 0.18, max(ice, glass * 0.92));
   float crest = 0.0;
   for (int i = 0; i < RIPPLES; i++) {
     float strength = uRipples[i].w;
@@ -174,6 +197,8 @@ void main() {
     slope += away * (cos(past * 3.2) * surge * 0.8 + sin(past * 5.5 + fine * 5.0) * wake * 0.22);
     crest += surge * 0.7 + wake * 0.18 * fine;
   }
+  crest *= 1.0 - glass * 0.7;
+  slope *= 1.0 - glass * 0.55;
   float rain = rainAt(p) * (1.0 - ice);
   if (rain > 0.0) {
     vec3 rings = rainRings(p, 1.7, 0.0) + rainRings(p.yx + 3.7, 2.6, 5.0);
@@ -210,16 +235,24 @@ void main() {
   vec2 fineSlope = slope * 1.6 + (texture2D(uNoise, p * 0.9 + vec2(uTime * 0.02, uTime * 0.013)).ba - 0.5) * 0.55;
   vec3 sparkleN = normalize(vec3(-fineSlope.x, 1.0, -fineSlope.y));
   float glint = pow(saturate(dot(sparkleN, normalize(view + uKeyDir))), 260.0);
-  c += uKey * glint * 0.32 * shadow * (1.0 - ice);
+  c += uKey * glint * 0.32 * shadow * (1.0 - ice) * (1.0 - 0.6 * glass);
 
   // Thin bright lines that lap at stone, broken up so they never look stamped.
   float lap = sin(shore * 13.0 - uTime * 1.15 + grit * 11.0);
   float foam = smoothstep(0.80, 0.98, lap) * smoothstep(0.12, 0.55, shore) * smoothstep(0.34, 0.62, fine);
   foam = max(foam * 0.42, smoothstep(0.80, 0.98, shore) * 0.6);
   vec3 foamLight = (shallow * 1.6 + 0.10) * (0.55 + 0.45 * shadow) + lamp * 0.12;
-  c = mix(c, foamLight, foam * 0.55 * (1.0 - ice));
+  c = mix(c, foamLight, foam * 0.55 * (1.0 - ice) * (1.0 - glass));
   c += (shallow * 0.9 + 0.05 + lamp * 0.1) * crest * 0.55;
 
+  if (glass > 0.0) {
+    float veil = texture2D(uNoise, p * 0.11 + 0.37).r;
+    vec2 bent = p + vec2(veil, grit) * 1.6;
+    float split = (1.0 - smoothstep(0.0, 0.035, cellEdge(bent * 0.31 + 4.0))) * smoothstep(0.34, 0.6, veil);
+    split = max(split, (1.0 - smoothstep(0.0, 0.03, cellEdge(bent * 0.8 + 2.0))) * 0.4 * smoothstep(0.5, 0.7, grit));
+    vec3 frost = vec3(0.44, 0.58, 0.70) * (uKey * 0.24 * (0.4 + 0.6 * shadow) + 0.30 + lamp * 0.8);
+    c = mix(c, frost, glass * (split * 0.62 + smoothstep(0.46, 0.80, veil) * 0.16 + 0.05));
+  }
   if (ice > 0.0) {
     // Clear dark sheets split by cracks, dusted with snow towards the banks.
     float faint = texture2D(uNoise, p * 0.057 + 0.61).r;
@@ -236,6 +269,10 @@ void main() {
     sheet += lamp * sheet * 0.8;
     c = mix(c, sheet + mirror * fresnel * mix(0.55, 0.12, dust), ice);
   }
+
+  // Black water: the sky hardly shows in so small an opening, and not at all under the edge.
+  c *= mix(vec3(1.0), vec3(0.30, 0.38, 0.44) * (1.0 - 0.65 * under), torn * winter);
+  c = mix(c, vec3(0.72, 0.84, 0.94) * (uKey * 0.24 * (0.4 + 0.6 * shadow) + 0.34 + lamp * 0.8), min(lip, 1.0) * winter * 0.62);
 
   gl_FragColor = vec4(c, 1.0);
   #include <fog_fragment>
@@ -284,7 +321,7 @@ export function createWater(ctx: RenderContext): SceneSystem {
     uniforms,
     lights: true,
     fog: true,
-    defines: { RIPPLES, ...(ctx.quality.reflection > 0 ? { REFLECT: '' } : {}) },
+    defines: { RIPPLES, HOLES: ICE.hole.most, ...(ctx.quality.reflection > 0 ? { REFLECT: '' } : {}) },
   });
   const water = new Mesh(ctx.assets.parts('diorama', 'water')[0].geometry, material);
   water.name = 'water';
@@ -533,6 +570,11 @@ export function createWater(ctx: RenderContext): SceneSystem {
       const tried = sim.ordeal !== null && sim.ordeal.phase !== 'passes';
       swell(frame.simDt, sim.dragon !== null || still > 0 || tried, sim.fox ? HUSHED : sim.ordeal ? TRIED : FLOOD);
       breakIce(frame.simDt, sim.giant !== null);
+      env.uniforms.uHoles.value.forEach((value, i) => {
+        const broken = sim.holes[i];
+        if (broken) value.set(broken.x, broken.z, broken.radius, openness(broken) * Math.min(1, broken.age / OPENS));
+        else value.w = 0;
+      });
       material.uniforms.uStill.value = Math.max(MathUtils.smoothstep(still, 0, 1), env.uniforms.uHeaven.value * TRIED_CALM);
       const speed = Math.hypot(player.vx, player.vz);
       if (player.action === 'run' && speed > 1) {
