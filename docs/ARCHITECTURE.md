@@ -36,7 +36,7 @@ Hồn Kiếm is split into layers that only depend downwards. Each can be worked
 2. Events from those ticks go to the sound and to every system's `onEvent`, in order.
 3. `Environment` blends the season palette. Each system's `update` runs: world, then actors, then effects.
 4. The camera moves. `beforeRender` runs, for off-screen passes such as the pond reflection.
-5. `PostPipeline` renders the HDR scene, the bloom chain and the final grade.
+5. `PostPipeline` renders the HDR scene, the bloom chain and the final grade. Each pass is enclosed in `ctx.meter.begin` and `end`, which count what it draws.
 6. About 12 times a second, a snapshot goes to the HUD store.
 
 Views interpolate positions between `px/py/pz` and `x/y/z` by `frame.alpha`, so motion stays smooth on displays faster than 60 Hz. Enemies, warnings, bolts and shockwaves are drawn with `frame.foeAlpha` instead: in still water they take one step in four ticks, and the picture has to spread that step over all four.
@@ -218,6 +218,16 @@ Nothing is downloaded. `sounds.ts` builds each sound from the blocks in `dsp.ts`
 In the game, `actors/motion.ts` blends one movement into the next. Into a loop the difference is eased away. Into an action every joint heads straight for the pose at the end of the blend, and `lead.ts` sees to it that the sword takes the shortest way there, not each joint by itself. `sway.ts` lets hair, hems and tassels swing, and `scarf.ts` draws the torn ends of the scarf over two simulated strips of cloth.
 
 Pictures inside a GLB are decoded from their bytes (`assets.ts`), because the page's security policy allows no `blob:` addresses.
+
+## The inspector
+
+F3 opens a panel for whoever works on the game (`ui/hud/PerfPanel.tsx`). What is in it, `Inspector.tsx`, is a file of its own that is loaded when it is first opened.
+
+- **Passes** (`render/meter.ts`): draw calls and triangles of the reflection, the shadows, the scene, the bloom and the grading. They always add up to what the renderer counts. Whoever adds a pass encloses it in `begin` and `end` and gives it a name in `PASSES`.
+- **Time on the graphics card** is measured only while the panel is open. A card works on several passes at once, so a clock for each of them counts the same moment more than once. Instead one frame in six is timed by a single clock, which starts once the card is idle and stops after another pass every time; what a pass costs is the difference. Waiting for the card holds up that frame, so frame rates are to be read with the panel closed, as `verify:web` does. The figures include whatever other programs have the card do meanwhile. Browsers without `EXT_disjoint_timer_query_webgl2` show a dash.
+- **The fight** (`engine/ledger.ts`): hit-stop, attacks being wound up, damage a second by source over the last five seconds, and the harm done to the ronin by whom. It listens to the events, as the sound does.
+
+`playerHit` and `drain` name in `by` whom the harm comes from: a kind of enemy, a bursting `core` or the `sky`. Bolts, rings and walls of water carry the name of whoever sent them. The screen after a fall reads the same ledger. None of it reaches back into the rules, so it changes nothing about how a run is replayed.
 
 ## Cleanup
 

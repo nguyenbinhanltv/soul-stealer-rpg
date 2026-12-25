@@ -1,0 +1,129 @@
+/** What a frame costs, pass by pass, and what goes on in the fight. For whoever works on the game. */
+import type { DamageSource } from '../../game/types';
+import type { PassCost, PassName } from '../../render/meter';
+import { count, percent } from '../format';
+import { QualityChoice } from '../parts/Choice';
+import { nameOf, PAGES } from '../screens/pages';
+import { useHud, type GameCommands, type PerfSample } from '../store';
+
+const FIGURES: readonly [label: string, read: (perf: PerfSample) => string][] = [
+  ['Frames per second', (p) => count(p.fps)],
+  ['Frame time', (p) => ms(p.frameMs)],
+  ['Script', (p) => ms(p.scriptMs)],
+  ['Pixel ratio', (p) => p.dpr.toFixed(2)],
+  ['Geometries', (p) => count(p.geometries)],
+  ['Textures', (p) => count(p.textures)],
+  ['Programs', (p) => count(p.programs)],
+];
+
+/** In the order in which they are shown. */
+const PASS_NAMES: Record<PassName, string> = { mirror: 'Reflection', shadow: 'Shadows', scene: 'Scene', bloom: 'Bloom', grade: 'Grading' };
+const PASSES = Object.keys(PASS_NAMES) as PassName[];
+
+const SOURCES: Record<DamageSource, string> = {
+  katana: 'Katana',
+  issen: 'Nhất Thiểm',
+  ride: 'Riding',
+  crane: 'Crane',
+  slash: 'Moon sabres',
+  pierce: 'Thunder swords',
+  crush: 'Breakers',
+  recall: 'Recall',
+  cleave: 'Recall, cleave',
+  wheel: 'Wheel',
+  bell: 'Golden bell',
+  crescent: 'Crescent',
+  core: 'Bursting cores',
+  gale: 'Wind step',
+  thunder: 'Thunder seal',
+  sky: 'Storm',
+  moon: 'Moon',
+  heaven: 'Heaven’s bolt',
+  peaks: 'Peaks',
+  myriad: 'Ten thousand swords',
+};
+
+const ms = (value: number) => `${value.toFixed(1)} ms`;
+const short = (value: number) => (value < 1000 ? count(value) : `${count(value / 1000)}k`);
+
+type Row = readonly [label: string, value: string];
+
+const Rows = ({ rows }: { rows: readonly Row[] }) => (
+  <dl className="perf__figures">
+    {rows.map(([label, value], i) => (
+      <div key={i} className="perf__row">
+        <dt>{label}</dt>
+        <dd>{value}</dd>
+      </div>
+    ))}
+  </dl>
+);
+
+/** Always as long as `length`, so that nothing below it jumps. */
+function List({ title, rows, length }: { title: string; rows: readonly Row[]; length: number }) {
+  return (
+    <div className="perf__list" style={{ minHeight: `calc(${length + 1} * (1lh + 3px))` }}>
+      <h3>{title}</h3>
+      <Rows rows={rows.slice(0, length)} />
+    </div>
+  );
+}
+
+function Passes() {
+  const { passes, calls, triangles } = useHud((s) => s.perf);
+  if (!passes) return null;
+  const clocked = passes.scene.gpuMs !== null;
+  const line = (name: string, cost: PassCost) => (
+    <tr key={name}>
+      <th scope="row">{name}</th>
+      <td>{count(cost.calls)}</td>
+      <td>{short(cost.triangles)}</td>
+      <td>{cost.gpuMs === null ? '–' : cost.gpuMs.toFixed(1)}</td>
+    </tr>
+  );
+  return (
+    <table className="perf__passes">
+      <thead>
+        <tr>
+          <th scope="col">Pass</th>
+          <th scope="col">Calls</th>
+          <th scope="col">Triangles</th>
+          <th scope="col">GPU ms</th>
+        </tr>
+      </thead>
+      <tbody>{PASSES.map((pass) => line(PASS_NAMES[pass], passes[pass]))}</tbody>
+      <tfoot>{line('Together', { calls, triangles, gpuMs: clocked ? PASSES.reduce((sum, pass) => sum + (passes[pass].gpuMs ?? 0), 0) : null })}</tfoot>
+    </table>
+  );
+}
+
+function Fight() {
+  const fight = useHud((s) => s.fight);
+  if (!fight) return null;
+  const { windups, hitstop, halted, dealt, suffered } = fight;
+  return (
+    <div className="perf__fight">
+      <Rows
+        rows={[
+          ['Hit-stop left', ms(hitstop * 1000)],
+          ['Hit-stop, last 5 s', percent(halted)],
+        ]}
+      />
+      <List title={`Winding up: ${windups.length}`} length={3} rows={windups.map(({ kind, attack, left }) => [`${PAGES[kind].meaning}, ${attack}`, `${left.toFixed(1)} s`])} />
+      <List title="Damage a second" length={4} rows={dealt.map(([source, rate]) => [SOURCES[source], count(rate)])} />
+      <List title="Damage taken in this run" length={3} rows={suffered.map(([by, damage]) => [nameOf(by), count(damage)])} />
+    </div>
+  );
+}
+
+export function Inspector({ game }: { game: GameCommands }) {
+  const perf = useHud((s) => s.perf);
+  return (
+    <>
+      <Rows rows={FIGURES.map(([label, read]) => [label, read(perf)])} />
+      <Passes />
+      <QualityChoice onChange={(level) => game.setQuality(level)} />
+      <Fight />
+    </>
+  );
+}

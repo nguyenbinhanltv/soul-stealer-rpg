@@ -5,7 +5,7 @@ import { takeBlow } from './formation';
 import { length } from './math';
 import { addFervor } from './progression';
 import { honourDodge } from './still';
-import type { PlayerAction } from './types';
+import type { Bane, PlayerAction } from './types';
 import { emit, type Player, type World } from './world';
 
 const HURT_TIME = 0.3;
@@ -41,7 +41,7 @@ function lose(w: World, damage: number): number {
  * length). Callers make sure each attack gets only one such chance, so a dash
  * through it counts as a single dodge.
  */
-export function strikePlayer(w: World, damage: number, dirX: number, dirZ: number): void {
+export function strikePlayer(w: World, by: Bane, damage: number, dirX: number, dirZ: number): void {
   const { player, phase } = w.state;
   if (phase !== 'playing') return;
   if (player.dodgeLeft > 0) {
@@ -57,7 +57,7 @@ export function strikePlayer(w: World, damage: number, dirX: number, dirZ: numbe
   const taken = lose(w, damage);
   player.pushX = nx * HURT_PUSH;
   player.pushZ = nz * HURT_PUSH;
-  emit(w, { type: 'playerHit', damage: taken, dirX: nx, dirZ: nz });
+  emit(w, { type: 'playerHit', by, damage: taken, dirX: nx, dirZ: nz });
   if (player.hp <= 0) {
     fall(w);
     return;
@@ -84,11 +84,11 @@ export function seizePlayer(w: World, enemyId: number, dirX: number, dirZ: numbe
 }
 
 /** Takes health without pushing him about or giving him a moment's peace. */
-export function drainPlayer(w: World, damage: number): void {
+export function drainPlayer(w: World, by: Bane, damage: number): void {
   const { player, phase } = w.state;
   if (phase !== 'playing' || w.invulnerable) return;
   const taken = lose(w, damage);
-  emit(w, { type: 'drain', damage: taken, x: player.x, z: player.z });
+  emit(w, { type: 'drain', by, damage: taken, x: player.x, z: player.z });
   if (player.hp <= 0) fall(w);
 }
 

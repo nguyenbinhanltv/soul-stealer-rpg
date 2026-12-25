@@ -18,15 +18,17 @@ import { LoadedAssets } from '../render/assets';
 import { CameraRig } from '../render/camera';
 import type { FrameInfo, PlayerAnchors, QualityLevel, RenderContext, SceneSystem } from '../render/contracts';
 import { Environment } from '../render/environment';
+import { PassMeter } from '../render/meter';
 import { PostPipeline } from '../render/post';
 import { defaultQuality, QUALITY, ResolutionGovernor } from '../render/quality';
 import { Stillness } from '../render/stillness';
 import { createVfxSystems } from '../render/vfx';
 import { createWorldSystems } from '../render/world';
 import { count, rankAt, roman } from '../ui/format';
-import type { GameCommands, HudBanner, HudStore, Screen } from '../ui/store';
+import type { FightSample, GameCommands, HudBanner, HudStore, Screen } from '../ui/store';
 import { enter, judge, readDuels, writeDuels } from './duels';
 import { InputController } from './input';
+import { Ledger, Recent, windupsOf } from './ledger';
 import { readRecord, surpasses, writeRecord, type RunRecord } from './record';
 import { fell, forge, isKnown, meet, readSouls, writeSouls } from './souls';
 
@@ -56,6 +58,10 @@ export class GameApp implements GameCommands {
   private readonly env = new Environment('spring');
   private readonly rig = new CameraRig(this.camera);
   private readonly post: PostPipeline;
+  readonly meter: PassMeter;
+  private readonly ledger = new Ledger();
+  /** The seconds that went to hit-stop. */
+  private readonly halts = new Recent<'hitstop'>();
   private readonly governor = new ResolutionGovernor();
   readonly sound = new Soundscape();
   private readonly ladder: Ladder;
@@ -114,6 +120,8 @@ export class GameApp implements GameCommands {
   private audible: Exclude<SoundLevel, 'off'> = 'full';
   private perfTime = 0;
   private perfFrames = 0;
+  /** Milliseconds the page has been at work since the last sample. */
+  private perfBusy = 0;
   private quality: QualityLevel;
   /** Turned off by the automated check, which needs a stable resolution. */
   adaptive = true;
@@ -138,7 +146,8 @@ export class GameApp implements GameCommands {
     canvas.style.cssText = 'display:block;width:100%;height:100%';
     canvas.setAttribute('aria-hidden', 'true');
     host.appendChild(canvas);
-    this.post = new PostPipeline(this.renderer, settings);
+    this.meter = new PassMeter(this.renderer);
+    this.post = new PostPipeline(this.renderer, this.meter, settings);
 
     this.input = new InputController(host, {
       onPause: () => (this.paused ? this.resume() : this.pause()),
@@ -202,7 +211,7 @@ export class GameApp implements GameCommands {
       }
       this.assets = assets;
       const { renderer, scene, camera, env, anchors } = this;
-      const ctx: RenderContext = { renderer, scene, camera, env, anchors, dragon: { present: false, mouth: new Vector3(), spine: [] }, assets, quality: QUALITY[this.quality] };
+      const ctx: RenderContext = { renderer, scene, camera, env, anchors, dragon: { present: false, mouth: new Vector3(), spine: [] }, meter: this.meter, assets, quality: QUALITY[this.quality] };
       this.ctx = ctx;
       this.systems = [...createWorldSystems(ctx), ...createActorSystems(ctx), ...createVfxSystems(ctx)];
       this.applySize();
@@ -224,6 +233,7 @@ export class GameApp implements GameCommands {
   private async recover(): Promise<void> {
     const { interrupted } = this;
     if (!interrupted || this.disposed) return;
+    this.meter.onContextRestored();
     for (const system of this.systems) system.onContextRestored?.();
     this.lost = false;
     this.frame(0);
@@ -320,6 +330,7 @@ export class GameApp implements GameCommands {
     const settings = QUALITY[level];
     if (this.ctx) this.ctx.quality = settings;
     this.post.setQuality(settings);
+    this.meter.restart();
     for (const system of this.systems) system.setQuality?.(settings);
     this.governor.reset();
     this.resized = true;
@@ -425,7 +436,9 @@ export class GameApp implements GameCommands {
   }
 
   toggleDebug(): void {
-    this.hud.set({ debug: !this.hud.get().debug });
+    const debug = !this.hud.get().debug;
+    this.meter.timing = debug;
+    this.hud.set({ debug, fight: debug ? this.observe() : null });
   }
 
   pin(index: number, label: HTMLElement | null): void {
@@ -453,7 +466,9 @@ export class GameApp implements GameCommands {
     if (this.adaptive && this.governor.update(dt)) this.resized = true;
     // A window dragged to another screen changes its pixel ratio without changing size.
     if (this.resized || window.devicePixelRatio !== this.screenRatio) this.applySize();
+    const from = performance.now();
     this.frame(dt);
+    this.perfBusy += performance.now() - from - this.meter.waited;
   };
 
   private frame(dt: number): void {
@@ -463,8 +478,11 @@ export class GameApp implements GameCommands {
 
     let steps = 0;
     if (!this.paused && !this.frozen) {
-      if (this.hitstop > 0) this.hitstop = Math.max(0, this.hitstop - dt);
-      else {
+      this.halts.advance(dt);
+      if (this.hitstop > 0) {
+        this.halts.add('hitstop', Math.min(dt, this.hitstop));
+        this.hitstop = Math.max(0, this.hitstop - dt);
+      } else {
         this.slowLeft = Math.max(0, this.slowLeft - dt);
         this.accumulator += dt * (1 - 0.7 * MathUtils.smoothstep(this.slowLeft, 0, 0.5));
       }
@@ -489,7 +507,9 @@ export class GameApp implements GameCommands {
     const frame: FrameInfo = { dt, simDt, time: this.time, alpha, foeAlpha, foeDt: Math.max(0, foeNow - this.foeNow) };
     this.foeNow = foeNow;
 
+    this.ledger.advance(simDt);
     for (const event of this.sim.drainEvents()) {
+      this.ledger.onEvent(event);
       this.react(event);
       this.remember(event);
       this.sound.onEvent(event, state);
@@ -512,7 +532,7 @@ export class GameApp implements GameCommands {
     const drain = state.phase === 'dead' ? 0.75 : state.phase === 'playing' && hp < 0.3 ? (0.3 - hp) * 1.4 : 0;
     feedback.drain += (drain - feedback.drain) * Math.min(1, dt * 3);
 
-    this.renderer.info.reset();
+    this.meter.startFrame();
     for (const system of this.systems) system.beforeRender?.(frame);
     this.post.render(this.scene, this.camera, this.env.palette, this.time);
 
@@ -718,7 +738,7 @@ export class GameApp implements GameCommands {
         this.input.enabled = false;
         this.endRun();
         if (this.sim.state.duel) this.settle(null);
-        else this.hud.set({ screen: 'dead', banner: null });
+        else this.hud.set({ screen: 'dead', banner: null, downfall: this.ledger.downfall });
         break;
       case 'duelWon':
         writeSouls(this.hud.get().souls);
@@ -949,23 +969,33 @@ export class GameApp implements GameCommands {
       time: stats.time,
       duelTime: duel ? Math.floor(duel.time * 10) / 10 : 0,
     });
+    if (current.debug) this.hud.set({ fight: this.observe() });
     if (this.perfTime >= 0.5) {
       const { render, memory, programs } = this.renderer.info;
       this.hud.set({
         perf: {
           fps: Math.round(this.perfFrames / this.perfTime),
           frameMs: Math.round((this.perfTime / this.perfFrames) * 10000) / 10,
+          scriptMs: Math.round((this.perfBusy / this.perfFrames) * 10) / 10,
           calls: render.calls,
           triangles: render.triangles,
           geometries: memory.geometries,
           textures: memory.textures,
           programs: programs?.length ?? 0,
           dpr: Math.round(this.renderer.getPixelRatio() * 100) / 100,
+          passes: this.meter.report(),
         },
       });
       this.perfTime = 0;
       this.perfFrames = 0;
+      this.perfBusy = 0;
     }
+  }
+
+  /** What the inspector wants to know of the fight. */
+  private observe(): FightSample {
+    const { ledger, hitstop } = this;
+    return { windups: windupsOf(this.sim.state), hitstop, halted: this.halts.rates()[0]?.[1] ?? 0, dealt: ledger.rates, suffered: ledger.suffered };
   }
 
   private applySize(): void {
@@ -993,6 +1023,7 @@ export class GameApp implements GameCommands {
     for (const system of this.systems.reverse()) system.dispose();
     this.systems = [];
     this.post.dispose();
+    this.meter.dispose();
     this.env.dispose();
     this.assets?.dispose();
     this.scene.clear();

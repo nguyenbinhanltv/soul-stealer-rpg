@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { surpasses } from '../../engine/record';
-import { clock, count, rankAt, times } from '../format';
+import { clock, count, percent, rankAt, times } from '../format';
 import { useFocusWhen } from '../hooks';
 import { Button } from '../parts/Button';
 import { Gifts } from '../parts/Gifts';
 import { Signature } from '../parts/Signature';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
+import { nameOf } from './pages';
 
 /** The last blow often lands mid-mash, so the buttons wait until the result has been seen. */
 const ARM_MS = 1100;
@@ -40,6 +41,7 @@ function RunFigures() {
   const power = useHud((s) => times(s.power));
   const kills = useHud((s) => s.kills);
   const bosses = useHud((s) => s.bossKills);
+  const downfall = useHud((s) => s.downfall);
   const figures = [
     ['Points', count(points)],
     ['Time', time],
@@ -47,6 +49,12 @@ function RunFigures() {
     ['Bosses defeated', count(bosses)],
     ['Power', power],
   ];
+  if (downfall) {
+    const { by, worst, share } = downfall;
+    figures.push(['Felled by', nameOf(by)]);
+    // Nobody needs to be told twice.
+    if (share < 1) figures.push(['Hurt most by', `${nameOf(worst)}, ${percent(share)}`]);
+  }
   return (
     <dl className="fallen__figures">
       {figures.map(([label, value]) => (

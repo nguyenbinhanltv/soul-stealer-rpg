@@ -90,7 +90,7 @@ function strike(w: World, { x, z, radius }: TelegraphState): void {
   const { player, enemies, wave, phase } = w.state;
   emit(w, { type: 'skyfall', x, z, radius });
   if (phase !== 'playing') return;
-  if (inCircle(w, x, z, radius)) strikePlayer(w, STORM.harm * foeDamage(wave.number), player.x - x, player.z - z);
+  if (inCircle(w, x, z, radius)) strikePlayer(w, 'sky', STORM.harm * foeDamage(wave.number), player.x - x, player.z - z);
   const { push, stagger, poise } = STORM;
   const damage = STORM.damage * foeHealth(wave.number);
   for (const enemy of enemies) {

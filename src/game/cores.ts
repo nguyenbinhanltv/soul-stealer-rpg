@@ -33,7 +33,7 @@ function burst(w: World, { id, x, y, z, radius, harm, damage }: Core): void {
   emit(w, { type: 'coreBurst', x, y, z, radius });
   emit(w, { type: 'groundImpact', x, z, radius, hostile: true });
   if (phase !== 'playing') return;
-  if (inCircle(w, x, z, radius)) strikePlayer(w, harm, player.x - x, player.z - z);
+  if (inCircle(w, x, z, radius)) strikePlayer(w, 'core', harm, player.x - x, player.z - z);
   const { push, stagger } = VOLATILE;
   for (const enemy of enemies) {
     const dirX = enemy.x - x;

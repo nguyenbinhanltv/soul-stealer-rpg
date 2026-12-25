@@ -140,6 +140,16 @@
     grid-auto-flow: column;
     gap: 1px 20px;
   }
+  .perf__passes {
+    margin-top: 5px;
+  }
+  .perf__passes :is(th, td) {
+    padding-top: 1px;
+  }
+  /* There is no room for the fight next to the fight. */
+  .perf__fight {
+    display: none;
+  }
   .perf .choice {
     justify-content: flex-start;
     margin-top: 0;

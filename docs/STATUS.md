@@ -14,7 +14,7 @@ As of 25 December 2026. The vertical slice is complete and live at https://soul-
 | Duels | Anybody in the book he has met, called out alone or in a group of up to fourteen, with the same three blades every time; best time and three marks for each |
 | Leaderboard | Best run of every player, for all time and for every week of the last year. The server plays each run again before it counts. Pages, details of a run, another name, a second device, and the way off it; daily copies: [leaderboard-plan.md](leaderboard-plan.md) |
 | Sound | 44 synthesised effects and instruments, music for each season, for fights and for the boss, three volume levels |
-| Interface | HUD, touch controls, pause, quality levels, performance panel |
+| Interface | HUD, touch controls, pause, quality levels, who felled him and who hurt him most, and an inspector for what a frame costs and what goes on in the fight |
 | Delivery | A push to `main` builds and tests the image, and Argo CD rolls it out: [DEPLOYMENT.md](DEPLOYMENT.md) |
 
 An independent review before release reported 15 faults. All of them have been dealt with.

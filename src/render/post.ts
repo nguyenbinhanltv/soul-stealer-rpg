@@ -15,6 +15,7 @@ import {
 } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { QualitySettings } from './contracts';
+import type { PassMeter } from './meter';
 import type { BiomePalette } from './palette';
 
 const MIPS = 6;
@@ -169,6 +170,7 @@ export class PostPipeline {
 
   constructor(
     private readonly renderer: WebGLRenderer,
+    private readonly meter: PassMeter,
     quality: QualitySettings,
   ) {
     this.bloom = quality.bloom;
@@ -236,18 +238,23 @@ export class PostPipeline {
   }
 
   render(scene: Scene, camera: Camera, palette: BiomePalette, time: number): void {
-    const { renderer } = this;
+    const { renderer, meter } = this;
+    meter.begin('scene');
     renderer.setRenderTarget(this.sceneTarget);
     renderer.clear();
     renderer.render(scene, camera);
+    meter.end();
 
     if (this.bloom) {
+      meter.begin('bloom');
       this.blit(this.prefilter, this.sceneTarget, this.mips[0]);
       for (let i = 1; i < MIPS; i++) this.blit(this.down, this.mips[i - 1], this.mips[i]);
       this.up.uniforms.uWeight.value = 0.8;
       for (let i = MIPS - 1; i > 0; i--) this.blit(this.up, this.mips[i], this.mips[i - 1], false);
+      meter.end();
     }
 
+    meter.begin('grade');
     const u = this.final.uniforms;
     u.tScene.value = this.sceneTarget.texture;
     u.tBloom.value = this.bloom ? this.mips[0].texture : null;
@@ -264,6 +271,7 @@ export class PostPipeline {
     renderer.setRenderTarget(null);
     this.quad.material = this.final;
     this.quad.render(renderer);
+    meter.end();
   }
 
   dispose(): void {

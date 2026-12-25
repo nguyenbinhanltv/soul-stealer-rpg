@@ -466,7 +466,7 @@ function plunge(w: World, dragon: Enemy, mind: DragonMind): void {
   dropWarning(w, dragon);
   const { radius, speed, damage } = BREACH.ring;
   emit(w, { type: 'groundImpact', x: dragon.x, z: dragon.z, radius: 1.8, hostile: true });
-  sendShockwave(w, dragon.x, dragon.z, radius, speed, dragon.damage * damage);
+  sendShockwave(w, dragon.x, dragon.z, radius, speed, { by: dragon.kind, damage: dragon.damage * damage });
   follow(w, dragon, mind, BREACH.recover);
 }
 

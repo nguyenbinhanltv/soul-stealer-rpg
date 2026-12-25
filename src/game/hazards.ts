@@ -3,7 +3,7 @@ import { ARENA, DRAGON, LANTERNS, PLAYER, TICK } from './config';
 import { Math } from './exact';
 import { EPSILON, length, removeWhere } from './math';
 import { isRiding } from './ride';
-import type { BillowState, ProjectileState, TelegraphState } from './types';
+import type { Bane, BillowState, ProjectileState, TelegraphState } from './types';
 import { strikePlayer } from './vitals';
 import { emit, nextId, type Billow, type Enemy, type Projectile, type Shockwave, type World } from './world';
 
@@ -99,6 +99,8 @@ export function covers(w: World, { shape, x, z, facing, radius, halfAngle, width
 
 // --- Bolts --------------------------------------------------------------------
 
+const SPAT_BY: Record<ProjectileState['kind'], Bane> = { wisp: 'wisp', lantern: 'warden' };
+
 export function fireBolt(
   w: World,
   kind: ProjectileState['kind'],
@@ -146,7 +148,7 @@ function moveBolt(w: World, bolt: Projectile): boolean {
   if (length(player.x - bolt.x, player.z - bolt.z) > bolt.radius + PLAYER.radius * 0.8) return false;
   // A dodged bolt flies on, but it has had its chance.
   bolt.spent = player.dodgeLeft > 0;
-  strikePlayer(w, bolt.damage, bolt.vx, bolt.vz);
+  strikePlayer(w, SPAT_BY[bolt.kind], bolt.damage, bolt.vx, bolt.vz);
   return !bolt.spent;
 }
 
@@ -173,7 +175,8 @@ export function shatterBolts(w: World, x: number, z: number, reach: number): voi
 
 // --- Shockwaves -----------------------------------------------------------------
 
-export function sendShockwave(w: World, x: number, z: number, maxRadius: number, speed: number, damage = 0): void {
+/** `blow`: whom it comes from and what it does to the ronin. Without one it does him no harm. */
+export function sendShockwave(w: World, x: number, z: number, maxRadius: number, speed: number, blow: Shockwave['blow'] = null): void {
   w.state.shockwaves.push({
     id: nextId(w),
     x,
@@ -182,10 +185,9 @@ export function sendShockwave(w: World, x: number, z: number, maxRadius: number,
     pradius: 0.4,
     maxRadius,
     width: RING_WIDTH,
-    hostile: damage > 0,
+    hostile: blow !== null,
     speed,
-    damage,
-    spent: damage <= 0,
+    blow,
   });
 }
 
@@ -195,13 +197,14 @@ function updateShockwaves(w: World): void {
   const { shockwaves, player } = w.state;
   for (const ring of shockwaves) {
     ring.radius = Math.min(ring.maxRadius, ring.radius + ring.speed * TICK);
-    if (ring.spent) continue;
+    if (!ring.blow) continue;
     const dx = player.x - ring.x;
     const dz = player.z - ring.z;
     // It passes beneath whoever rides a blade.
     if (isRiding(player) || Math.abs(length(dx, dz) - ring.radius) > ring.width / 2 + PLAYER.radius * 0.4) continue;
-    ring.spent = true;
-    strikePlayer(w, ring.damage, dx, dz);
+    const { by, damage } = ring.blow;
+    ring.blow = null;
+    strikePlayer(w, by, damage, dx, dz);
   }
   removeWhere(shockwaves, hasFaded);
 }
@@ -235,7 +238,7 @@ function updateBillows(w: World): void {
     // Whoever is in the gap has it on both sides for as long as it takes to pass.
     if (Math.abs(besideGap(wall, player.x, player.z)) <= wall.opening + TOLERANCE) continue;
     wall.spent = true;
-    strikePlayer(w, wall.damage, wall.dirX, wall.dirZ);
+    strikePlayer(w, 'dragon', wall.damage, wall.dirX, wall.dirZ);
   }
   removeWhere(billows, hasBroken);
 }

@@ -2,11 +2,15 @@
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
 // Twenty-one parts play side by side, a few at a time, each on a page of its own; the
-// frame rate is measured afterwards, when nothing else is running.
+// frame rate is measured afterwards, when nothing else is running. The part `sharp`
+// draws four of the same scenes with twice the pixels. It has to be asked for, and it
+// judges only next to another build, because what else runs on a machine changes daily.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, myriad, gate, ride, record, duel, crane, entrance, boss, rival, dragon, omens, screens, ladder or speed
+//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, ghosts, issen, myriad, gate, ride, record, duel, crane, entrance, boss, rival, dragon, omens, screens, ladder, speed or sharp
+//   pnpm verify:web --against <build>    adds `sharp`, which fails if a scene takes 10 % longer than in the other build: a dist folder or an address
+//   pnpm verify:web --software           for machines without a graphics card: a small window, low quality, more patience, no verdict on speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -17,26 +21,34 @@ import { preview } from 'vite';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const { values } = parseArgs({
-  options: { url: { type: 'string' }, out: { type: 'string' }, part: { type: 'string' }, width: { type: 'string' }, height: { type: 'string' }, dpr: { type: 'string' } },
+  options: { url: { type: 'string' }, out: { type: 'string' }, part: { type: 'string' }, against: { type: 'string' }, software: { type: 'boolean' }, width: { type: 'string' }, height: { type: 'string' }, dpr: { type: 'string' } },
 });
 const OUT = resolve(ROOT, values.out ?? 'artifacts/verify');
 const MAX_DRAW_CALLS = 400;
 /** Pages that play at the same time. With more of them each one crawls, and what depends on the right moment fails. */
-const AT_ONCE = 5;
+const AT_ONCE = values.software ? 1 : 5;
+/** Without a graphics card everything takes longer. */
+const PATIENCE = values.software ? 10 : 1;
+const VIEWPORT = values.software ? [800, 450] : [1600, 900];
+/** A scene may take so much longer to draw than in the build it is compared with. */
+const SLOWER = 1.1;
 mkdirSync(OUT, { recursive: true });
 
-let server = null;
-let base = values.url;
-if (!base) {
-  if (!existsSync(join(ROOT, 'dist/index.html'))) {
-    console.error('dist/ is missing. Run pnpm build first, or pass --url.');
+const servers = [];
+/** The address of a build that lies in this folder. */
+async function serve(folder, hint) {
+  if (!existsSync(join(folder, 'index.html'))) {
+    console.error(`${folder} is not a build. ${hint}`);
     process.exit(2);
   }
   // A leaderboard of its own, which is gone afterwards.
   process.env.BOARD_FILE = ':memory:';
-  server = await preview({ root: ROOT, logLevel: 'error', preview: { port: 4390, strictPort: false, open: false } });
-  base = server.resolvedUrls.local[0];
+  const server = await preview({ root: ROOT, logLevel: 'error', build: { outDir: folder }, preview: { port: 4390, strictPort: false, open: false } });
+  servers.push(server);
+  return server.resolvedUrls.local[0];
 }
+const base = values.url ?? (await serve(join(ROOT, 'dist'), 'Run pnpm build first, or pass --url.'));
+const rival = values.against && (/^https?:/.test(values.against) ? values.against : await serve(resolve(values.against), 'Pass a dist folder or an address to --against.'));
 
 const checks = [];
 const check = (name, ok, detail = '') => {
@@ -46,20 +58,24 @@ const check = (name, ok, detail = '') => {
 
 const problems = [];
 const report = { url: base, startedAt: new Date().toISOString(), screenshots: [], perf: {}, seconds: {} };
-const browser = await chromium.launch({ channel: 'chromium', args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
+const isSoftware = () => /swiftshader|llvmpipe|software/i.test(report.gpu);
+const launch = (...args) => chromium.launch({ channel: 'chromium', args: [...(values.software ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-gpu', '--ignore-gpu-blocklist']), ...args] });
+const browser = await launch();
 
 /** Opens the game on a page of its own, up to the title screen, with helpers to wait for, stop and photograph what happens. */
-async function open() {
-  const page = await browser.newPage({
-    viewport: { width: Number(values.width ?? 1600), height: Number(values.height ?? 900) },
-    deviceScaleFactor: Number(values.dpr ?? 1),
+async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1) } = {}) {
+  const page = await from.newPage({
+    viewport: { width: Number(values.width ?? VIEWPORT[0]), height: Number(values.height ?? VIEWPORT[1]) },
+    deviceScaleFactor: dpr,
   });
-  page.setDefaultTimeout(30_000);
+  page.setDefaultTimeout(30_000 * PATIENCE);
   page.on('console', (message) => {
     if (!['error', 'warning'].includes(message.type())) return;
     const text = message.text();
-    // Chromium reports the readback of the screenshot itself; the game never reads pixels.
+    // Chromium reports the readback of the screenshot itself. The game reads a pixel only while the inspector is open.
     if (/GPU stall due to ReadPixels/.test(text)) return;
+    // Nor can software compile several shaders at once. three makes do without.
+    if (values.software && /KHR_parallel_shader_compile/.test(text)) return;
     problems.push(`console ${message.type()}: ${text.slice(0, 600)}`);
   });
   page.on('pageerror', (error) => problems.push(`page error: ${error.stack ?? error.message}`));
@@ -77,7 +93,7 @@ async function open() {
         return api && compiled[source](api.sim.state, api, value);
       },
       [test.toString(), arg],
-      { polling: 'raf', timeout },
+      { polling: 'raf', timeout: timeout * PATIENCE },
     );
   /** Same, but stops the simulation on that very frame. */
   const freezeWhen = async (test, arg, timeout) => {
@@ -152,7 +168,12 @@ async function open() {
     );
 
   const loadStart = Date.now();
-  await page.goto(new URL('?automation', base).href, { waitUntil: 'load' });
+  await page.goto(new URL('?automation', url).href, { waitUntil: 'load' });
+  if (values.software) {
+    // Before the first picture is drawn: the high quality would take minutes.
+    await page.waitForFunction(() => window.__HON_KIEM__);
+    await page.evaluate(() => window.__HON_KIEM__.app.setQuality('low'));
+  }
   await until((_, api) => ['title', 'error'].includes(api.hud.get().screen), undefined, 60_000);
   const failure = await page.evaluate(() => window.__HON_KIEM__.hud.get().error);
   if (failure) throw new Error(`the game reported: ${failure}`);
@@ -550,7 +571,8 @@ async function playCounters(game) {
   // --- The warden's last crack -----------------------------------------------------------
   await until((state) => state.volley.phase === 'ready', undefined, 15_000);
   await page.evaluate(() => window.__HON_KIEM__.sim.debug.gotoWave(5));
-  await until((state) => state.boss !== null && state.enemies.some((e) => e.kind === 'warden' && e.anim !== 'spawn') && state.lockId !== 0, undefined, 20_000);
+  // During his entrance the key would only cut that short.
+  await until((state, api) => !api.hud.get().entrance && state.boss !== null && state.enemies.some((e) => e.kind === 'warden' && e.anim !== 'spawn') && state.lockId !== 0, undefined, 20_000);
   await page.evaluate(() => {
     const warden = window.__HON_KIEM__.sim.state.enemies.find(({ kind }) => kind === 'warden');
     window.__PREY__ = warden.id;
@@ -1752,9 +1774,22 @@ async function playScreens(game) {
 
   // --- Interface -----------------------------------------------------------------------
   await page.keyboard.press('Backquote');
-  await until((_, api) => api.hud.get().debug);
-  await page.waitForTimeout(700);
+  await page.locator('.perf__fight').waitFor({ state: 'attached' });
+  /** The panel, once every pass has been timed, or once it is clear that none will be. */
+  const inspect = async () => {
+    await until((_, api) => api.hud.get().perf.passes?.shadow.calls > 0 && (api.hud.get().perf.passes.scene.gpuMs !== null || !api.app.meter.timing));
+    return page.evaluate(() => {
+      const { perf, fight } = window.__HON_KIEM__.hud.get();
+      const passes = Object.values(perf.passes);
+      const sum = (key) => passes.reduce((total, pass) => total + pass[key], 0);
+      return { ...perf, summed: { calls: sum('calls'), triangles: sum('triangles') }, gpuMs: perf.passes.scene.gpuMs === null ? null : sum('gpuMs'), rows: document.querySelectorAll('.perf__passes tbody tr').length, passes: passes.length, fight };
+    });
+  };
+  const adds = ({ calls, triangles, summed, rows, passes }) => calls === summed.calls && triangles === summed.triangles && rows === passes;
+  const told = ({ calls, triangles, passes, gpuMs }) => `${calls} calls and ${triangles} triangles in ${passes} passes, ${gpuMs === null ? 'no clock on this card' : `${gpuMs.toFixed(1)} ms on the card`}`;
+  const inspected = await inspect();
   await shoot('performance-panel');
+  check('the inspector knows what each pass costs, and together they are the whole frame', adds(inspected) && inspected.fight !== null, told(inspected));
   await page.keyboard.press('Escape');
   await until((_, api) => api.hud.get().screen === 'paused');
   const tick = await page.evaluate(() => window.__HON_KIEM__.sim.state.tick);
@@ -1777,6 +1812,8 @@ async function playScreens(game) {
   await until((state, _, from) => state.tick > from + 60, held);
   await shoot('graphics-back');
   check('the run goes on after the graphics card resets', waited, 'paused in between');
+  const again = await inspect();
+  check('the inspector goes on as well', adds(again), told(again));
 }
 
 /**
@@ -1797,6 +1834,9 @@ async function playLadder(game) {
   await shoot('fallen');
   const { kept, fell } = await page.evaluate(() => ({ kept: JSON.parse(localStorage.getItem('hon-kiem.record'))?.wave, fell: window.__HON_KIEM__.sim.state.wave.number }));
   check('the farthest run is remembered', kept === fell, `wave ${kept}`);
+  const downfall = await page.evaluate(() => window.__HON_KIEM__.hud.get().downfall);
+  const recap = await page.locator('.fallen__figures').textContent();
+  check('he is told who felled him', downfall?.share > 0 && /Felled by.*\w/.test(recap) && /Hurt most by/.test(recap) === downfall.share < 1, `${downfall?.by}, and ${downfall?.worst} did ${Math.round(downfall?.share * 100)} % of the harm`);
   // Entering a run in the real leaderboard is nothing for a check.
   if (!values.url) await signIn(game, field);
 
@@ -1866,69 +1906,161 @@ async function signIn({ page, until, shoot }, field) {
   check('the next run is entered by itself', true);
 }
 
+/** The busiest moments of the game, in the order in which they are reached, and how many seconds each is looked at. */
+const SCENES = {
+  fight: {
+    seconds: 3,
+    async enter({ page }) {
+      await page.evaluate(() => {
+        const { sim } = window.__HON_KIEM__;
+        const { x, z } = sim.state.player;
+        for (let i = 0; i < 14; i++) sim.debug.spawn(i % 5 === 4 ? 'wisp' : i % 7 === 6 ? 'brute' : 'husk', x + Math.sin(i * 2.4) * 7, z + Math.cos(i * 2.4) * 7, ['aegis', 'volatile', 'shade'][i]);
+        for (const side of [-3, 3]) sim.debug.spawn('toad', x + side, z - 5);
+      });
+      await page.waitForTimeout(1500);
+    },
+  },
+  season: {
+    seconds: 2,
+    enter: ({ page }) =>
+      page.evaluate(() => {
+        const { biome } = window.__HON_KIEM__.sim.state;
+        window.__HON_KIEM__.sim.setBiome(biome === 'winter' ? 'spring' : 'winter');
+      }),
+  },
+  boss: {
+    seconds: 3,
+    async enter({ page, until }) {
+      await page.evaluate(() => window.__HON_KIEM__.sim.debug.gotoWave(5));
+      await until((state) => state.boss !== null && state.enemies.some((e) => e.anim === 'windup'));
+    },
+  },
+  // At its busiest: in its second phase, with shadows all over the pond.
+  rival: {
+    seconds: 3,
+    async enter({ page, until }) {
+      await page.evaluate(() => {
+        const { debug } = window.__HON_KIEM__.sim;
+        debug.gotoWave(10);
+        debug.hurtBoss(0.55);
+      });
+      await until((state) => state.enemies.some((e) => e.anim === 'attack' && e.attack === 'art'));
+    },
+  },
+  // With its flood, three walls of water and the splashes they throw up.
+  dragon: {
+    seconds: 3,
+    async enter({ page, until }) {
+      await page.evaluate(() => {
+        const { debug } = window.__HON_KIEM__.sim;
+        debug.gotoWave(15);
+        debug.hurtBoss(0.55);
+      });
+      await until((state) => state.billows.length > 0);
+    },
+  },
+  // Rain over a crowd, with lightning among it.
+  storm: {
+    seconds: 3,
+    async enter({ page, until }) {
+      await page.evaluate(() => {
+        const { sim } = window.__HON_KIEM__;
+        sim.debug.gotoWave(12);
+        sim.debug.omen('storm');
+        for (let i = 0; i < 10; i++) sim.debug.spawn(i % 5 === 4 ? 'wisp' : 'husk', Math.sin(i * 2.4) * 8, Math.cos(i * 2.4) * 8);
+      });
+      await until((_, api) => api.app.env.blend === 1);
+    },
+  },
+  // The ten thousand swords on top of all that, from the first to the great one.
+  call: {
+    seconds: 3.6,
+    async enter({ page, until }) {
+      await page.evaluate(() => void Object.assign(window.__HON_KIEM__.sim.state.intent, { charge: 1, ready: true }));
+      await page.keyboard.press('KeyX');
+      await until((state) => state.myriad.active);
+    },
+  },
+};
+
 /** Frame rate and draw calls in the thick of it. */
 async function judgeSpeed(game) {
-  const { page, begin, until, measure } = game;
-  await begin();
-  await page.evaluate(() => {
-    const { sim } = window.__HON_KIEM__;
-    const { x, z } = sim.state.player;
-    for (let i = 0; i < 14; i++) sim.debug.spawn(i % 5 === 4 ? 'wisp' : i % 7 === 6 ? 'brute' : 'husk', x + Math.sin(i * 2.4) * 7, z + Math.cos(i * 2.4) * 7, ['aegis', 'volatile', 'shade'][i]);
-    for (const side of [-3, 3]) sim.debug.spawn('toad', x + side, z - 5);
-  });
-  await page.waitForTimeout(1500);
-  report.perf.fight = await measure(3);
-  await page.evaluate(() => {
-    const { biome } = window.__HON_KIEM__.sim.state;
-    window.__HON_KIEM__.sim.setBiome(biome === 'winter' ? 'spring' : 'winter');
-  });
-  report.perf.season = await measure(2);
-  await page.evaluate(() => window.__HON_KIEM__.sim.debug.gotoWave(5));
-  await until((state) => state.boss !== null && state.enemies.some((e) => e.anim === 'windup'));
-  report.perf.boss = await measure(3);
-  // The rival at its busiest: in its second phase, with shadows all over the pond.
-  await page.evaluate(() => {
-    const { debug } = window.__HON_KIEM__.sim;
-    debug.gotoWave(10);
-    debug.hurtBoss(0.55);
-  });
-  await until((state) => state.enemies.some((e) => e.anim === 'attack' && e.attack === 'art'));
-  report.perf.rival = await measure(3);
-
-  // The dragon with its flood, three walls of water and the splashes they throw up.
-  await page.evaluate(() => {
-    const { debug } = window.__HON_KIEM__.sim;
-    debug.gotoWave(15);
-    debug.hurtBoss(0.55);
-  });
-  await until((state) => state.billows.length > 0);
-  report.perf.dragon = await measure(3);
-
-  // Rain over a crowd, with lightning among it.
-  await page.evaluate(() => {
-    const { sim } = window.__HON_KIEM__;
-    sim.debug.gotoWave(12);
-    sim.debug.omen('storm');
-    for (let i = 0; i < 10; i++) sim.debug.spawn(i % 5 === 4 ? 'wisp' : 'husk', Math.sin(i * 2.4) * 8, Math.cos(i * 2.4) * 8);
-  });
-  await until((_, api) => api.app.env.blend === 1);
-  report.perf.storm = await measure(3);
-
-  // The ten thousand swords on top of all that, from the first to the great one.
-  await page.evaluate(() => void Object.assign(window.__HON_KIEM__.sim.state.intent, { charge: 1, ready: true }));
-  await page.keyboard.press('KeyX');
-  await until((state) => state.myriad.active);
-  report.perf.call = await measure(3.6);
-
+  await game.begin();
+  for (const [name, { seconds, enter }] of Object.entries(SCENES)) {
+    await enter(game);
+    report.perf[name] = await game.measure(seconds);
+  }
   const { fight, season, boss, rival, dragon, storm, call } = report.perf;
-  const calls = Math.max(fight.calls, season.calls, boss.calls, rival.calls, dragon.calls, storm.calls, call.calls);
+  const all = Object.values(report.perf);
+  const calls = Math.max(...all.map((perf) => perf.calls));
   check('draw calls stay in budget', calls <= MAX_DRAW_CALLS, `${calls} of ${MAX_DRAW_CALLS}, including shadow, reflection and post passes`);
-  const software = /swiftshader|llvmpipe|software/i.test(report.gpu);
-  const slowest = Math.min(fight.fps, season.fps, boss.fps, rival.fps, dragon.fps, storm.fps, call.fps);
+  const software = isSoftware();
+  const slowest = Math.min(...all.map((perf) => perf.fps));
   check('frame rate', software || slowest >= 45, `${fight.fps} fps in a fight, ${season.fps} while the season passes, ${boss.fps} with the warden, ${rival.fps} with the rival, ${dragon.fps} with the dragon, ${storm.fps} in a storm, ${call.fps} under ten thousand swords${software ? ' (software rendering, not judged)' : ''}`);
 }
 
-/** Plays one part from a fresh page to its end. */
+const ROUNDS = 12;
+const SHARP = { dpr: 2, scenes: ['fight', 'boss', 'dragon', 'storm'] };
+const percent = (ratio) => `${ratio < 1 ? '' : '+'}${Math.round((ratio - 1) * 100)} %`;
+const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
+
+/**
+ * Some of these scenes on a sharp screen, where the pixels set the pace, and with no limit from the screen on top. How
+ * long a frame takes there depends on whatever else uses the graphics card in that moment. So the other build is played
+ * next to this one: in every scene the two take turns, a few frames each, and only what lies between them counts.
+ */
+async function judgeSharp(...played) {
+  const games = played.filter(Boolean);
+  const halt = ({ page }) => page.evaluate(() => cancelAnimationFrame(window.__HON_KIEM__.app.raf));
+  const goOn = ({ page }) => page.evaluate(() => void (window.__HON_KIEM__.app.raf = requestAnimationFrame(window.__HON_KIEM__.app.tick)));
+  /** Lets one of them go on for a moment, and says how long the card was busy with each frame. */
+  const turn = ({ page }) =>
+    page.evaluate(async () => {
+      const { app } = window.__HON_KIEM__;
+      const gl = app.renderer.getContext();
+      // Reading a pixel back takes until everything before it is drawn. `gl.finish()` returns sooner in Chromium.
+      const drawn = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      drawn();
+      const from = performance.now();
+      app.raf = requestAnimationFrame(app.tick);
+      let frames = 0;
+      while (frames < 5 || performance.now() - from < 200) {
+        await new Promise(requestAnimationFrame);
+        frames++;
+      }
+      cancelAnimationFrame(app.raf);
+      drawn();
+      return (performance.now() - from) / frames;
+    });
+  report.sharp = {};
+  await Promise.all(games.map((each) => each.begin()));
+  await Promise.all(games.map(halt));
+  for (const name of SHARP.scenes) {
+    for (const each of games) {
+      await goOn(each);
+      await SCENES[name].enter(each);
+      await halt(each);
+    }
+    // Whoever has stood still for a while needs a moment to get going again.
+    for (const each of games) await turn(each);
+    const rounds = [];
+    const ratio = () => (games[1] ? median(rounds.map(([own, other]) => own / other)) : null);
+    // What looks too slow is looked at twice.
+    while (rounds.length < ROUNDS || (rounds.length < ROUNDS * 2 && ratio() > SLOWER)) {
+      const round = [];
+      // Whoever comes second finds the card warmer, so they swap places.
+      for (const which of rounds.length % 2 ? [1, 0] : [0, 1]) if (games[which]) round[which] = await turn(games[which]);
+      rounds.push(round);
+    }
+    const [frameMs, againstMs] = [0, 1].map((which) => (games[which] ? median(rounds.map((round) => round[which])) : null));
+    report.sharp[name] = { frameMs, againstMs, ratio: ratio(), rounds };
+    console.log(`     ${name}: ${frameMs.toFixed(1)} ms a frame${games[1] ? ` against ${againstMs.toFixed(1)}, ${percent(ratio())}` : ''}`);
+  }
+  const all = Object.entries(report.sharp);
+  const judged = Boolean(rival) && !isSoftware();
+  check('a sharp screen is drawn no slower than before', !judged || all.every(([, { ratio }]) => ratio <= SLOWER), `${all.map(([name, { frameMs, ratio }]) => `${name} ${ratio ? percent(ratio) : `${frameMs.toFixed(1)} ms`}`).join(', ')}${judged ? '' : rival ? ' (software rendering, not judged)' : ' (nothing to compare it with, not judged)'}`);
+}
+
 /** A foe is called out of the book: alone, against the clock, and nothing else comes of it. */
 async function playDuel(game) {
   const { page, until, shoot } = game;
@@ -2108,13 +2240,15 @@ async function playEntrance(game) {
   await dispose(game, 'the entrances');
 }
 
-async function part(name, play) {
-  if (values.part && values.part !== name) return;
+/** Plays one part from a fresh page to its end, with the build at the address `beside` open next to it if there is one. */
+async function part(name, play, { beside, ...options } = {}) {
+  if (only && !only.includes(name)) return;
   let game = null;
   const from = Date.now();
   try {
-    game = await open();
-    await play(game);
+    const both = await Promise.all([open(options), beside && open({ ...options, url: beside })]);
+    game = both[0];
+    await play(...both);
   } catch (error) {
     check(`${name} completes`, false, error.message.split('\n')[0]);
     await game?.page.screenshot({ path: join(OUT, `failure-${name}.png`) }).catch(() => {});
@@ -2125,6 +2259,12 @@ async function part(name, play) {
 }
 
 const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['formations', playFormations], ['ladder', playLadder]];
+const only = values.part?.split(',');
+const unknown = only?.filter((name) => ![...queue.map(([each]) => each), 'speed', 'sharp'].includes(name));
+if (unknown?.length) {
+  console.error(`There is no part ${unknown.join(', ')}. The first lines of this script name them all.`);
+  process.exit(2);
+}
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);
@@ -2132,7 +2272,12 @@ await Promise.all(
 );
 await part('speed', judgeSpeed);
 await browser.close();
-await server?.close();
+if (rival || only?.includes('sharp')) {
+  const unlimited = await launch('--disable-gpu-vsync', '--disable-frame-rate-limit');
+  await part('sharp', judgeSharp, { from: unlimited, dpr: SHARP.dpr, beside: rival });
+  await unlimited.close();
+}
+for (const server of servers) await server.close();
 
 check('no console errors, page errors or failed requests', problems.length === 0, problems.length ? `${problems.length} found` : '');
 for (const problem of [...new Set(problems)].slice(0, 20)) console.log(`     ${problem}`);

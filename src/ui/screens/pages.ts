@@ -1,5 +1,5 @@
 /** What the Record of Ten Thousand Souls has to say about each foe. */
-import type { EnemyKind } from '../../game/types';
+import type { Bane, EnemyKind } from '../../game/types';
 
 export interface Page {
   name: string;
@@ -72,3 +72,6 @@ export const PAGES: Record<EnemyKind, Page> = {
     advice: 'Nothing touches it under water. When it calls the flood, look for the gap in every wall.',
   },
 };
+
+/** Whatever can hurt him, in a word or two. */
+export const nameOf = (bane: Bane): string => (bane === 'core' ? 'Bursting core' : bane === 'sky' ? 'Lightning' : PAGES[bane].meaning);

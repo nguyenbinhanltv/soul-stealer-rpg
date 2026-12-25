@@ -1,18 +1,11 @@
-/** Live renderer figures and the quality setting. */
-import { count } from '../format';
-import { QualityChoice } from '../parts/Choice';
-import { useHud, type GameCommands, type PerfSample } from '../store';
+/** The panel behind F3. What it shows comes in a file of its own, so whoever never opens it does not fetch it. */
+import { lazy, Suspense } from 'react';
+import { useHud, type GameCommands } from '../store';
 
-const FIGURES: readonly [label: string, read: (perf: PerfSample) => string][] = [
-  ['Frames per second', (p) => count(p.fps)],
-  ['Frame time', (p) => `${p.frameMs.toFixed(1)} ms`],
-  ['Draw calls', (p) => count(p.calls)],
-  ['Triangles', (p) => count(p.triangles)],
-  ['Geometries', (p) => count(p.geometries)],
-  ['Textures', (p) => count(p.textures)],
-  ['Programs', (p) => count(p.programs)],
-  ['Pixel ratio', (p) => p.dpr.toFixed(2)],
-];
+/** After a release the old files are gone, and a page from before cannot fetch them any more. */
+const Missing = () => <p className="perf__note">Reload the page to see this panel.</p>;
+
+const Inspector = lazy(() => import('./Inspector').then(({ Inspector }) => ({ default: Inspector })).catch(() => ({ default: Missing })));
 
 interface PerfPanelProps {
   game: GameCommands;
@@ -22,19 +15,12 @@ interface PerfPanelProps {
 
 export function PerfPanel({ game, active }: PerfPanelProps) {
   const open = useHud((s) => s.debug);
-  const perf = useHud((s) => s.perf);
   if (!open) return null;
   return (
     <section className="perf" aria-label="Performance" inert={!active}>
-      <dl className="perf__figures">
-        {FIGURES.map(([label, read]) => (
-          <div key={label} className="perf__row">
-            <dt>{label}</dt>
-            <dd>{read(perf)}</dd>
-          </div>
-        ))}
-      </dl>
-      <QualityChoice onChange={(level) => game.setQuality(level)} />
+      <Suspense fallback={null}>
+        <Inspector game={game} />
+      </Suspense>
     </section>
   );
 }

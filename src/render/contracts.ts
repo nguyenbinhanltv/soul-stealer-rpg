@@ -2,6 +2,7 @@
 import type { AnimationClip, Group, Mesh, Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import type { GameEvent, SimState } from '../game/types';
 import type { Environment } from './environment';
+import type { PassMeter } from './meter';
 
 /**
  * Objects are drawn by the main camera on layer 0. Those that should also show
@@ -118,6 +119,8 @@ export interface RenderContext {
   readonly env: Environment;
   readonly anchors: PlayerAnchors;
   readonly dragon: DragonAnchors;
+  /** Whoever draws outside the main pass says so here. */
+  readonly meter: PassMeter;
   /** Replaced, never mutated, when the quality level changes. */
   quality: QualitySettings;
 }

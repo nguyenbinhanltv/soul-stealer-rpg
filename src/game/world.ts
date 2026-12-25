@@ -5,6 +5,7 @@ import type { RivalMind } from './enemies/rival';
 import type { WardenMind } from './enemies/warden';
 import { Rng } from './rng';
 import type {
+  Bane,
   BillowState,
   BladeArchetype,
   BladeState,
@@ -161,8 +162,8 @@ export interface Projectile extends ProjectileState {
 
 export interface Shockwave extends ShockwaveState {
   speed: number;
-  damage: number;
-  spent: boolean;
+  /** What it still has in store for him; null once it has reached him, and for his own. */
+  blow: { readonly by: Bane; readonly damage: number } | null;
 }
 
 export interface Billow extends BillowState {

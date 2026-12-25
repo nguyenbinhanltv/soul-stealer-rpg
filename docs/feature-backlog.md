@@ -4,6 +4,13 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: an inspector, and who felled him
+
+- After a fall he is told who felled him, and who hurt him most if that was somebody else.
+- The performance panel (F3) says what each pass of a frame costs in draw calls, triangles and time on the graphics card. On a wide screen it also shows the fight: hit-stop, who is about to strike, damage a second by source, harm done by whom. Players load none of it before they open it.
+- `pnpm verify:web --against <build>` draws four busy scenes with twice the pixels in this build and in another, taking turns, and fails if one of them takes 10 % longer. `--software` plays without a graphics card. CI plays the parts `fight` and `screens` that way; a release does not wait for them yet.
+- No change to the rules. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#the-inspector). Tests in `tests/ledger.test.ts` and `tests/meter.test.ts`, pictures from `pnpm verify:web --part screens,ladder`.
+
 ### 2026-12-25: the whole leaderboard
 
 - The board plays every run again before it counts. The page writes down what was pressed, the board deals the seed, and the server plays it all once more by the very rules the run was played with. A made-up score or somebody else's run no longer gets in.
@@ -312,4 +319,4 @@ What was added after the first release, newest first, and what may come next.
 ## Ideas
 
 - From wave 6 to 15 a lantern wisp throws two bolts that part to both sides of him, so whoever stands still is never hit. One of them should be aimed at him; that makes those waves harder, so it has to be measured over whole runs.
-- A sandbox with a combat inspector (11 of 20).
+- A sandbox to try things out in (11 of 20). The inspector that was to go with it is there.

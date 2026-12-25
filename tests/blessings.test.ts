@@ -124,7 +124,7 @@ describe('three lotuses', () => {
   it('close when he falls', () => {
     const field = offered();
     field.state.player.hp = 1;
-    strikePlayer(worldOf(field), 10, 1, 0);
+    strikePlayer(worldOf(field), 'husk', 10, 1, 0);
     field.run(0.1);
     expect(field.state).toMatchObject({ phase: 'dead', offer: null });
   });
@@ -188,7 +188,7 @@ describe('the gifts', () => {
     const field = blessed('mirror', 'mirror');
     const w = worldOf(field);
     field.tap({ dash: true });
-    strikePlayer(w, 10, 0, 1);
+    strikePlayer(w, 'husk', 10, 0, 1);
     expect(field.state.still.left).toBeCloseTo(STILL.lasts + 2 * GIFTS.mirror.lasts);
     expect(field.state.still.restLeft).toBeCloseTo(STILL.rest - 2 * GIFTS.mirror.rest);
     expect(only(w.events, 'still')).toMatchObject([{ duration: field.state.still.left }]);
@@ -230,7 +230,7 @@ describe('the gifts', () => {
     const field = blessed('bones', 'bones');
     const { player } = field.state;
     expect(player).toMatchObject({ maxHp: PLAYER.maxHp + 2 * GIFTS.bones.hp, hp: PLAYER.maxHp + 2 * GIFTS.bones.hp });
-    strikePlayer(worldOf(field), 50, 1, 0);
+    strikePlayer(worldOf(field), 'husk', 50, 1, 0);
     expect(player.maxHp - player.hp).toBe(Math.round(50 * (1 - 2 * GIFTS.bones.armour)));
   });
 });
