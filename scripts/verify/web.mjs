@@ -1,14 +1,14 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Forty-two parts play side by side, a few at a time, each on a page of its own; the
+// Forty-four parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running. The part `sharp`
 // draws four of the same scenes at twice the pixel density. It has to be asked for, and
 // it judges only next to another build, because what else runs on a machine changes daily.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, music, kills, ride, record, duel, crane, entrance, summer, boss, rival, dragon, giant, omens, screens, ladder, speed or sharp
+//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, music, kills, ride, record, duel, crane, entrance, summer, beyond, boss, rival, dragon, giant, omens, screens, ladder, speed or sharp
 //   pnpm verify:web --against <build>    adds `sharp`, which fails if a scene takes 10 % longer than in the other build: a dist folder or an address
 //   pnpm verify:web --software           for machines without a graphics card: a small window, low quality, more patience, no verdict on speed
 //   pnpm verify:web --patience 4         waits four times as long for everything, on a machine that is busy with something else
@@ -70,10 +70,12 @@ const spot = (page, x, y) => {
 };
 
 /** Opens the game on a page of its own, up to the title screen, with helpers to wait for, stop and photograph what happens. */
-async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1) } = {}) {
+/** `phone`: width and height of one that is touched, instead of a window. */
+async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1), phone = null } = {}) {
   const page = await from.newPage({
-    viewport: { width: Number(values.width ?? VIEWPORT[0]), height: Number(values.height ?? VIEWPORT[1]) },
+    viewport: { width: phone?.[0] ?? Number(values.width ?? VIEWPORT[0]), height: phone?.[1] ?? Number(values.height ?? VIEWPORT[1]) },
     deviceScaleFactor: dpr,
+    ...(phone && { hasTouch: true, isMobile: true }),
   });
   page.setDefaultTimeout(30_000 * PATIENCE);
   page.on('console', (message) => {
@@ -4376,6 +4378,80 @@ async function playGuard(game) {
   await dispose(game, 'the guardians');
 }
 
+/** What strikes from beyond the edge of the picture is pointed at, on a wide screen and on phones, and nothing lies over the arrows. */
+async function playBeyond(game) {
+  const others = await Promise.all([open({ phone: [844, 390] }), open({ phone: [390, 844] })]);
+  /** Foes that wind up at these places and never come to an end with it, and what of the picture belongs to the interface. */
+  const crowd = async ({ page, until }, foes) => {
+    await page.evaluate((list) => {
+      const { app, sim } = window.__HON_KIEM__;
+      const { state, debug } = sim;
+      if (state.phase !== 'playing') app.start();
+      debug.setInvulnerable(true);
+      Object.assign(state.wave, { timer: 1e9 });
+      state.player.autoSlash = false;
+      state.enemies.length = state.telegraphs.length = 0;
+      Object.assign(state.player, { x: 0, z: 0, px: 0, pz: 0, vx: 0, vz: 0, facing: Math.PI });
+      for (const [kind, x, z, left] of list) {
+        const id = debug.spawn(kind, x, z);
+        const enemy = state.enemies.find((e) => e.id === id);
+        Object.assign(enemy, { x, z, px: x, pz: z, anim: 'idle', animTime: 0, animDuration: 0, cooldown: 1e6, speed: 0, hp: 1e5, maxHp: 1e5 });
+        // Time stands still for them just before the blow.
+        if (left !== undefined) Object.defineProperties(enemy, { anim: { get: () => 'windup', set() {} }, attack: { get: () => 'claw', set() {} }, animDuration: { get: () => 1, set() {} }, animTime: { get: () => 1 - left, set() {} } });
+      }
+    }, foes);
+    await until((state, api) => api.hud.get().screen === 'playing' && state.enemies.length > 0);
+    await page.waitForTimeout(1600 * PATIENCE);
+    // The simulation goes on; only what is in the batch counts.
+    return page.evaluate(() => {
+      const { app } = window.__HON_KIEM__;
+      const { geometry, visible } = app.scene.getObjectByName('vfx.beyond');
+      const { array, stride } = geometry.attributes.aPlace.data;
+      const arrows = [];
+      for (let i = 0; visible && i < geometry.instanceCount; i++) {
+        const [x, y, angle, size, full, presence, sharp] = array.slice(i * stride, (i + 1) * stride);
+        arrows.push({ x: (x + 1) * 0.5 * innerWidth, y: (1 - y) * 0.5 * innerHeight, angle, size, full, presence, sharp });
+      }
+      const lies = [...document.querySelectorAll('.hud__status, .boss, .quick, .note, .vitals, .arsenal, .thumb, .stick__base')].map((element) => element.getBoundingClientRect());
+      const hidden = arrows.filter(({ x, y, size }) => x < size || y < size || x > innerWidth - size || y > innerHeight - size || lies.some(({ left, top, right, bottom }) => x > left - size * 0.5 && x < right + size * 0.5 && y > top - size * 0.5 && y < bottom + size * 0.5));
+      return { arrows, hidden: hidden.length };
+    });
+  };
+  const AROUND = [['husk', 13, 1, 0.1], ['kasa', -12, 5, 0.45], ['wisp', 1.5, 13, 0.7], ['wisp', 4, 12.5, 0.25], ['brute', -11, -9.5, 0.6], ['husk', 2, -2.5, 0.3]];
+
+  // --- A wide screen ------------------------------------------------------------------------------------
+  await game.begin();
+  const told = game.until(() => document.querySelector('.notes')?.textContent.includes('Sát Khí'), undefined, 60_000).then(() => true, () => false);
+  await game.page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    Object.assign(sim.state.wave, { timer: 1e9 });
+    sim.state.enemies.length = 0;
+    sim.debug.spawn('wisp', 2, 10);
+  });
+  check('a blow from beyond the edge is explained once', await told);
+  const wide = await crowd(game, AROUND);
+  await game.shoot('beyond');
+  const sizes = [...wide.arrows].sort((a, b) => a.full - b.full).map(({ size }) => size);
+  check('everybody who winds up beyond the edge has an arrow, and nobody else', wide.arrows.length === 5 && wide.arrows.every(({ sharp }) => sharp > 0.9), `${wide.arrows.length} arrows`);
+  check('which grows until the blow falls', sizes.every((size, i) => !i || size > sizes[i - 1]), sizes.map((size) => size.toFixed(0)).join(', '));
+  check('and lies clear of everything else', wide.hidden === 0, `${wide.hidden} hidden`);
+
+  // --- The last of a wave ---------------------------------------------------------------------------------
+  await game.page.evaluate(() => Object.assign(window.__HON_KIEM__.sim.state.wave, { phase: 'fighting', remaining: 3 }));
+  const few = await crowd(game, [['husk', 13, -3], ['wisp', -3, 13], ['husk', -2, -3]]);
+  await game.shoot('beyond-last');
+  check('the last few of a wave have one too, and a faint one', few.arrows.length === 2 && few.arrows.every(({ sharp, presence }) => sharp < 0.1 && presence < 0.7), `${few.arrows.length} arrows`);
+
+  // --- In somebody's hands ----------------------------------------------------------------------------------
+  for (const [i, name] of ['beyond-phone', 'beyond-upright'].entries()) {
+    const seen = await crowd(others[i], AROUND);
+    await others[i].shoot(name);
+    check(`${i ? 'an upright phone' : 'a phone on its side'} shows them clear of the thumbs`, seen.arrows.length >= 3 && seen.hidden === 0, `${seen.arrows.length} arrows, ${seen.hidden} hidden`);
+    await others[i].page.close();
+  }
+  await dispose(game, 'blows from beyond the edge');
+}
+
 /** Plays one part from a fresh page to its end, with the build at the address `beside` open next to it if there is one. */
 async function part(name, play, { beside, ...options } = {}) {
   if (only && !only.includes(name)) return;
@@ -4394,7 +4470,7 @@ async function part(name, play, { beside, ...options } = {}) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['boss', playBoss], ['beyond', playBeyond], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 const only = values.part?.split(',');
 const unknown = only?.filter((name) => ![...queue.map(([each]) => each), 'speed', 'sharp'].includes(name));
 if (unknown?.length) {

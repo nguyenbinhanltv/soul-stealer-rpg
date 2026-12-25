@@ -348,6 +348,14 @@ Browsers send no events for a gamepad. `PadReader` (`engine/gamepad.ts`) asks fo
 - `HudState.pad` says which gamepad is in hand, if any. `KeyHint` and `ControlList` then draw its buttons instead of keys, and the buttons on the glass go away. Any key or touch turns that back.
 - The camera remembers its hardest shake (`takeJolt`), and the gamepad gets the same.
 
+## Beyond the edge
+
+`Sight` (`render/beyond.ts`) knows the picture as the camera has it. `isBeyond` says whether a place is outside of it or under a panel, and `wayTo` which way it lies from the ronin, also for whoever stands behind the camera: a straight line over the water stays one in the picture, so its direction follows from both ends without dividing by the depth.
+
+`threatsOf` picks who gets an arrow: whoever winds up or strikes out there, a bolt under the name of its owner, and the last few of a wave. `reachOf` goes from the ronin towards the edge until it meets the frame or a panel, and `spread` turns arrows apart that would lie on each other. All three are plain functions. `vfx/beyond.ts` draws the outcome in one batch, straight on the screen.
+
+Where the interface lies is asked of the page itself (`ui/panels.ts`), about twice a second, and handed on as `RenderContext.panels`. A new panel that stays has to be named there.
+
 ## Look
 
 - Lit materials go through `stylize()` in `src/render/stylized.ts`: rim light, stone grain, wet edges, snow cover, hit flash, dissolve.

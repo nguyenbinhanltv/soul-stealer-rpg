@@ -32,6 +32,8 @@ export function pitchOf(biome: BiomeId, step: number): number {
 const WARNINGS: Partial<Record<AttackId, SoundName>> = { rush: 'warn', pounce: 'warn', croak: 'warn', grasp: 'warn', exhale: 'warn', slam: 'warn', cleave: 'warn', leap: 'warn', barrage: 'warn', summon: 'chimes', art: 'warn', cut: 'warn', iai: 'warn', swarm: 'chimes', reap: 'recall', bite: 'warn', breach: 'warn', coil: 'warn', jets: 'warn', palm: 'warn', dig: 'warn', sweep: 'warn', clap: 'warn', gnaw: 'warn', spit: 'warn' };
 /** Seconds the warning takes to swell. A quicker attack sounds higher and more urgent. */
 const SWELL = 0.55;
+/** How much louder a heavy attack is that nobody can see, and how loud a light one, which is silent otherwise. */
+const UNSEEN = { heavy: 1.7, light: 0.8 };
 
 const STRIKES: Partial<Record<AttackId, Omit<Cue, 'x'>>> = {
   rush: { sound: 'whirl', rate: 0.75, gain: 1.5 },
@@ -88,7 +90,8 @@ const THIRD_CUES: Record<CutForm, Cue> = {
   rise: { sound: 'heavySlash', rate: 1.28 },
 };
 
-export function cueFor(event: GameEvent): Cue | null {
+/** `unseen`: it happens beyond the edge of the picture. */
+export function cueFor(event: GameEvent, unseen = false): Cue | null {
   switch (event.type) {
     case 'slash':
       if (event.drawn) return { sound: 'heavySlash', rate: 1.45, gain: 1.15, x: event.x };
@@ -280,8 +283,11 @@ export function cueFor(event: GameEvent): Cue | null {
     case 'autoSlash':
       return { sound: 'toggle', rate: event.enabled ? 1 : 0.75 };
     case 'enemyWindup': {
-      const sound = WARNINGS[event.attack];
-      return sound ? { sound, rate: sound === 'warn' ? Math.min(1.6, Math.max(0.6, SWELL / event.duration)) : 0.5, x: event.x } : null;
+      // What he cannot see he has to hear, the light ones as well.
+      const sound = WARNINGS[event.attack] ?? (unseen ? 'warn' : undefined);
+      if (!sound) return null;
+      const cue: Cue = { sound, rate: sound === 'warn' ? Math.min(1.6, Math.max(0.6, SWELL / event.duration)) : 0.5, x: event.x };
+      return unseen ? { ...cue, gain: WARNINGS[event.attack] ? UNSEEN.heavy : UNSEEN.light } : cue;
     }
     case 'enemyAttack': {
       const strike = STRIKES[event.attack];

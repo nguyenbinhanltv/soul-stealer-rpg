@@ -1,6 +1,6 @@
 /** Burning bolts thrown by wisps and the warden, the flames of the skulls that the giant spits, and those that his cut has sent back. */
 import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three';
-import type { GameEvent, ProjectileState } from '../../game/types';
+import type { GameEvent, ReturnedState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { seenAt } from '../flight';
 import { LiveBatch } from './batch';
@@ -143,7 +143,7 @@ export function createBolts(kit: Kit): SceneSystem {
     sparks.burst(SMOKE, 2, e.x, e.y, e.z, 0, 0, 0, COLORS.hostile);
   };
 
-  const draw = (bolt: Readonly<ProjectileState>, alpha: number, his: 0 | 1) => {
+  const draw = (bolt: Readonly<ReturnedState>, alpha: number, his: 0 | 1) => {
     const { x, y, z } = seenAt(bolt, alpha, his === 1, ctx.giant, at);
     const back = bolt.kind === 'skull' ? BEHIND / Math.hypot(bolt.vx, bolt.vz) : 0;
     const grown = smooth(0, 0.14, bolt.age);

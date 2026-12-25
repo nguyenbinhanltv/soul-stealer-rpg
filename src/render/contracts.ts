@@ -1,6 +1,7 @@
 /** What every visual system receives and implements. */
 import type { AnimationClip, Group, Mesh, Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import type { GameEvent, SimState } from '../game/types';
+import type { Panel } from './beyond';
 import type { Environment } from './environment';
 import type { PassMeter } from './meter';
 import type { Stage } from './stage';
@@ -149,6 +150,8 @@ export interface RenderContext {
   /** Whoever draws outside the main pass says so here. */
   readonly meter: PassMeter;
   readonly stages: Stages;
+  /** Where the interface lies over the picture. Replaced, never mutated, a few times a second. */
+  panels: readonly Panel[];
   /** Replaced, never mutated, when the quality level changes. */
   quality: QualitySettings;
 }

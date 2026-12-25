@@ -153,11 +153,12 @@ export class Soundscape {
     this.paused = on;
   }
 
-  onEvent(event: GameEvent, sim: Readonly<SimState>): void {
+  /** `unseen`: it happens beyond the edge of the picture. */
+  onEvent(event: GameEvent, sim: Readonly<SimState>, unseen = false): void {
     const { mixer } = this;
     if (!mixer || mixer.context.state !== 'running') return;
     if (event.type === 'biome') this.gust(mixer, event.biome, event.passage, mixer.context.currentTime);
-    const cue = cueFor(event);
+    const cue = cueFor(event, unseen);
     if (!cue) return;
     const now = mixer.context.currentTime;
     const { sound } = cue;

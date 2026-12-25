@@ -4,6 +4,7 @@ import { createArts } from './arts';
 import { createBars } from './bars';
 import { createBeacon } from './beacon';
 import { createBell } from './bell';
+import { createBeyond } from './beyond';
 import { createBolts } from './bolts';
 import { createBonds } from './bonds';
 import { createCoils } from './coils';
@@ -108,6 +109,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createFlourishes(kit),
     createBars(kit),
     createNumbers(kit),
+    createBeyond(kit),
     createClosing(kit),
   ];
 }
