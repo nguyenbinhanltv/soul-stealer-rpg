@@ -81,8 +81,8 @@ try {
     };
     const { answer: ticket } = await ask('/api/runs', { rules: version });
     expect(ticket.run, `/api/runs: ${JSON.stringify(ticket)}`);
-    // Ten seconds in the first season with hands off, as src/game/tape.ts writes them: 600 ticks are 88 and 4 times 128.
-    const tape = Buffer.from([0, 1, 0, 88 | 128, 4]);
+    // Ten seconds in the first season with the first arms and hands off, as src/game/tape.ts writes them: 600 ticks are 88 and 4 times 128.
+    const tape = Buffer.from([0, 1, 0, 0, 88 | 128, 4]);
     const { replay } = await import(`data:text/javascript;base64,${rules.body.toString('base64')}`);
     const { details, ...result } = replay(tape, Number.parseInt(ticket.run.slice(0, 8), 16), 600);
     let entry = await ask('/api/scores', { run: ticket.run, name: 'Kiếm Khách', ...result, tape: deflateRawSync(tape).toString('base64') });
