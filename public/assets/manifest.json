@@ -4,8 +4,8 @@
   "assets": {
     "bell": {
       "file": "bell.glb",
-      "bytes": 282336,
-      "sha256": "be740bf2ef43bb3bc6bf840f0cab1873eb57644dfa71186a70b3b35d1f53aec8",
+      "bytes": 222688,
+      "sha256": "f833af65a1532367e671c0050c8a1a6b8254c6c445a666ab0214ed810dbcec18",
       "triangles": 7310,
       "vertices": 7056,
       "drawCalls": 5,
@@ -88,8 +88,8 @@
     },
     "brute": {
       "file": "brute.glb",
-      "bytes": 555440,
-      "sha256": "3e2e68238ed07cee4466d085b478d638f50ae896ff3e345aea7461126599ecb9",
+      "bytes": 447744,
+      "sha256": "42b5752fb9ed8eb15e78e2695b33054a43f102a0309821985cb6215320662de7",
       "triangles": 8520,
       "vertices": 5148,
       "drawCalls": 3,
@@ -97,7 +97,7 @@
         "min": [
           -1.387,
           -0.012,
-          -0.832
+          -0.833
         ],
         "max": [
           1.357,
@@ -158,8 +158,8 @@
     },
     "crane": {
       "file": "crane.glb",
-      "bytes": 285840,
-      "sha256": "781d0c2fd164492bb8025264fbd589348eb300a1abf18d82afc704e7609af8d8",
+      "bytes": 233092,
+      "sha256": "3f8070c21c4a40ae54cfe986ec5567172285d78ad5f920fd7e6c0170308f7946",
       "triangles": 4860,
       "vertices": 4630,
       "drawCalls": 4,
@@ -210,8 +210,8 @@
     },
     "diorama": {
       "file": "diorama.glb",
-      "bytes": 3466564,
-      "sha256": "1cc61adf7927430f0f34d09b10fd9094143265edb0992c201d467e0f9fe34455",
+      "bytes": 2726408,
+      "sha256": "7e01926a3c41033e6c17fafc02c93207a98bcac2b306b1b0925881ff316d3658",
       "triangles": 84197,
       "vertices": 90843,
       "drawCalls": 9,
@@ -327,8 +327,8 @@
     },
     "dragon": {
       "file": "dragon.glb",
-      "bytes": 649028,
-      "sha256": "e298ee7f71aa26b310b4311320249b101949e27c9160ea306b10bc9c7d87be53",
+      "bytes": 538868,
+      "sha256": "b8cfa484eadca7210e6042110e549f88389604e4bedea5a991d71385c105dabb",
       "triangles": 13236,
       "vertices": 13899,
       "drawCalls": 3,
@@ -407,8 +407,8 @@
     },
     "gate": {
       "file": "gate.glb",
-      "bytes": 878860,
-      "sha256": "e801c0d6516a01dc77ffeaf2e743d8c28d121cfd8a451dc2eed0cd3e9bdac0c9",
+      "bytes": 728140,
+      "sha256": "d83c357d7e030c5144c5cd02a5b9d4e92489afcba3ff2c8d69bcb4d88ef4daa5",
       "triangles": 17920,
       "vertices": 19088,
       "drawCalls": 6,
@@ -450,8 +450,8 @@
     },
     "husk": {
       "file": "husk.glb",
-      "bytes": 499736,
-      "sha256": "f3429cb1aa858687d18612e0a9f90ac5b0d381c3f2d03fec61217feb0503a29f",
+      "bytes": 380292,
+      "sha256": "41e73e55b4be1325189aaef4b1bc94ec4ad3d78fe1361ac1c8b515a780e2df97",
       "triangles": 4964,
       "vertices": 3960,
       "drawCalls": 3,
@@ -523,8 +523,8 @@
     },
     "kasa": {
       "file": "kasa.glb",
-      "bytes": 525280,
-      "sha256": "c944f5267d006f34ed6cc58b0ad343163f0416e342861bb5e00e9252d21b8091",
+      "bytes": 399364,
+      "sha256": "7c569f2a6e31dac31bd0cfae9f2101fe3a6a73cbf3de331adae9ae2ef10711f4",
       "triangles": 4499,
       "vertices": 4310,
       "drawCalls": 6,
@@ -597,8 +597,8 @@
     },
     "mada": {
       "file": "mada.glb",
-      "bytes": 834660,
-      "sha256": "fbdf6286bd0b79232c93ca8a87811cdb6db9a3f0aae98007f15a55aa0d096da1",
+      "bytes": 606280,
+      "sha256": "c1588f6463c42fd662cac66cd22d5d2dce606bf77bdb9d62ab0b18a935547775",
       "triangles": 6790,
       "vertices": 5426,
       "drawCalls": 3,
@@ -714,8 +714,8 @@
     },
     "props": {
       "file": "props.glb",
-      "bytes": 271236,
-      "sha256": "8b9bfbdcd0647decebcf46edcc03146819eee04a998f76d451fe49bfe32dd691",
+      "bytes": 217712,
+      "sha256": "4768d469a2ff76ba6cbdab39c54979da37dfb163284749fd7de86607319e5f41",
       "triangles": 8306,
       "vertices": 6563,
       "drawCalls": 8,
@@ -751,8 +751,8 @@
     },
     "ronin": {
       "file": "ronin.glb",
-      "bytes": 2896040,
-      "sha256": "ce1166b0507919297417665d8ec006702830ea5451daed52b8825bd4ba809455",
+      "bytes": 2299088,
+      "sha256": "b5bf37e5a1aa219ae1414bcbe8a0b5d3606cd791d04b5b6afe7dd705e6954f5e",
       "triangles": 33428,
       "vertices": 26215,
       "drawCalls": 14,
@@ -944,8 +944,8 @@
     },
     "toad": {
       "file": "toad.glb",
-      "bytes": 573220,
-      "sha256": "9f950321d663b827266254fbe3dab6d06f44e9862bc403eea99c4e5d698e72a8",
+      "bytes": 456684,
+      "sha256": "30ddd72f5a6a88a1047bdb415076844896bac8fbd74c9df79b1d3e59eb0ada69",
       "triangles": 9403,
       "vertices": 6037,
       "drawCalls": 3,
@@ -1016,8 +1016,8 @@
     },
     "trees": {
       "file": "trees.glb",
-      "bytes": 4336468,
-      "sha256": "b2b98db22070d20d4d38d854b29e1b1ed3155eaed20b1c063a63afd15334472b",
+      "bytes": 3164772,
+      "sha256": "868ace1c803a402f1cfe7097e28819b9d8b6ef610ce8015219d3605c1f781fa1",
       "triangles": 64115,
       "vertices": 99364,
       "drawCalls": 15,
@@ -1059,8 +1059,8 @@
     },
     "warden": {
       "file": "warden.glb",
-      "bytes": 2851348,
-      "sha256": "b1dafda7e5c74787894ebb5458393e4fef06130d2f52d8a0967e1ab97577538c",
+      "bytes": 2100748,
+      "sha256": "7275fd5d0e5b408e115ba1d8dfd636b49060e88058d7ed1c0575646cc7d17d1a",
       "triangles": 23820,
       "vertices": 29425,
       "drawCalls": 5,
@@ -1163,8 +1163,8 @@
     },
     "wisp": {
       "file": "wisp.glb",
-      "bytes": 465388,
-      "sha256": "7f77f5e41b61cadc695d438351734eda201ae08909d020993dddb6108f9f3404",
+      "bytes": 344064,
+      "sha256": "3e8c33e19bbba1a61055274cedb5c918d8acc577cdd5bd8db46a8ad80093a544",
       "triangles": 3444,
       "vertices": 3146,
       "drawCalls": 3,
