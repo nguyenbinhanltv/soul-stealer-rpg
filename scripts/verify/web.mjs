@@ -1,14 +1,14 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Thirty-nine parts play side by side, a few at a time, each on a page of its own; the
+// Forty parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running. The part `sharp`
 // draws four of the same scenes at twice the pixel density. It has to be asked for, and
 // it judges only next to another build, because what else runs on a machine changes daily.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, ride, record, duel, crane, entrance, summer, boss, rival, dragon, giant, omens, screens, ladder, speed or sharp
+//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, music, ride, record, duel, crane, entrance, summer, boss, rival, dragon, giant, omens, screens, ladder, speed or sharp
 //   pnpm verify:web --against <build>    adds `sharp`, which fails if a scene takes 10 % longer than in the other build: a dist folder or an address
 //   pnpm verify:web --software           for machines without a graphics card: a small window, low quality, more patience, no verdict on speed
 //   pnpm verify:web --patience 4         waits four times as long for everything, on a machine that is busy with something else
@@ -3579,6 +3579,107 @@ async function playToll(game) {
   await dispose(game, 'the great bell');
 }
 
+/** The score follows the fight: how hot it is, whose turn it is, his knees, the end, and how much life is left. */
+async function playMusic(game) {
+  const { page, begin, until } = game;
+  await begin();
+  await page.evaluate(() => {
+    const { app } = window.__HON_KIEM__;
+    const { composer, mixer } = app.sound;
+    const heard = (window.__SCORE__ = []);
+    const next = composer.next.bind(composer);
+    composer.next = (scene) => {
+      const step = next(scene);
+      heard.push({ ...scene, length: step.length, drums: step.notes.filter(({ sound }) => sound === 'taiko' || sound === 'rim').length, breaths: step.breaths.length });
+      return step;
+    };
+    const ear = (window.__EAR__ = mixer.context.createAnalyser());
+    ear.fftSize = 32768;
+    mixer.music.dry.connect(ear);
+    // Whoever else the wave sends for is turned away, or there would soon be a crowd.
+    const { sim } = window.__HON_KIEM__;
+    const drain = sim.drainEvents.bind(sim);
+    window.__CROWD__ = Infinity;
+    sim.drainEvents = () => {
+      sim.state.enemies.length = Math.min(sim.state.enemies.length, window.__CROWD__);
+      return drain();
+    };
+  });
+  /** Listens for so many steps, and to nothing that was played before. */
+  const listen = async (steps, wanted) => {
+    await page.evaluate(() => void (window.__SCORE__.length = 0));
+    await until((_, __, [steps, wanted]) => window.__SCORE__.filter((step) => Object.entries(wanted).every(([key, value]) => step[key] === value)).length >= steps, [steps, wanted], 60_000);
+    return page.evaluate((wanted) => {
+      const heard = window.__SCORE__.filter((step) => Object.entries(wanted).every(([key, value]) => step[key] === value));
+      const sum = (key) => heard.reduce((all, step) => all + step[key], 0);
+      return { drums: sum('drums') / heard.length, breaths: sum('breaths'), pace: heard[0].length };
+    }, wanted);
+  };
+  const volume = () =>
+    page.evaluate(() => {
+      const wave = new Float32Array(window.__EAR__.fftSize);
+      window.__EAR__.getFloatTimeDomainData(wave);
+      return 10 * Math.log10(wave.reduce((sum, value) => sum + value * value, 0) / wave.length);
+    });
+  const crowd = (count) =>
+    page.evaluate((count) => {
+      const { sim } = window.__HON_KIEM__;
+      window.__CROWD__ = count;
+      sim.debug.gotoWave(2);
+      sim.state.enemies.length = 0;
+      sim.state.soul.fervor = 0;
+      Object.assign(sim.state.player, { x: 0, z: 0, px: 0, pz: 0, autoSlash: false, home: false });
+      for (let i = 0; i < count; i++) {
+        const id = sim.debug.spawn('husk', 4 * Math.sin((i / count) * 6.28), 4 * Math.cos((i / count) * 6.28));
+        Object.assign(sim.state.enemies.find((enemy) => enemy.id === id), { speed: 0, cooldown: 1e6, hp: 1e6, maxHp: 1e6 });
+      }
+    }, count);
+
+  // --- A few, and a crowd ------------------------------------------------------------------
+  await crowd(2);
+  const few = await listen(16, { mood: 'fight', heat: 0 });
+  await crowd(12);
+  const many = await listen(48, { mood: 'fight', heat: 2 });
+  check('the drums are thicker when he is surrounded', many.drums > few.drums * 1.8, `${few.drums.toFixed(2)} strokes a step with two foes, ${many.drums.toFixed(2)} with twelve`);
+
+  // --- Four lords, four themes -------------------------------------------------------------
+  const paces = [];
+  await page.evaluate(() => void (window.__CROWD__ = Infinity));
+  for (const [wave, lord] of [[5, 'warden'], [10, 'rival'], [15, 'dragon'], [20, 'giant']]) {
+    await holds(page, wave);
+    const { pace } = await listen(4, { mood: 'boss', lord });
+    paces.push(pace);
+  }
+  const level = await volume();
+  check('every lord has a theme of his own', new Set(paces).size >= 3 && level > -45, `${paces.map((pace) => pace.toFixed(2)).join(', ')} s a step, ${level.toFixed(0)} dB`);
+  await until((state) => state.boss !== null && state.enemies.some((e) => e.id === state.boss.enemyId && e.anim !== 'spawn'));
+  await page.evaluate(() => window.__HON_KIEM__.sim.debug.hurtBoss(0.55));
+  const late = await listen(8, { mood: 'boss', lord: 'giant', late: true });
+  check('it presses on once he has lost half his strength', late.pace < paces[3], `${late.pace.toFixed(2)} s a step`);
+
+  // --- His knees, and the end -------------------------------------------------------------------
+  await page.evaluate(() => {
+    const { boss, enemies } = window.__HON_KIEM__.sim.state;
+    Object.assign(enemies.find((e) => e.id === boss.enemyId), { hp: 1, anim: 'stagger', animTime: 0, animDuration: 9, attack: null, kneels: 4 });
+  });
+  const hush = await listen(6, { mood: 'hush' });
+  check('while he waits on his knees there is only a heart that beats', hush.drums < 0.7, `${hush.drums.toFixed(2)} strokes a step`);
+  const home = await listen(12, { mood: 'calm', ending: 'won' });
+  check('and the flute brings the tune home', home.breaths === 5, `${home.breaths} notes`);
+
+  // --- Little life left ----------------------------------------------------------------------------
+  const clear = await page.evaluate(() => window.__HON_KIEM__.app.sound.mixer.veil.frequency.value);
+  await crowd(4);
+  await page.evaluate(() => {
+    const { player } = window.__HON_KIEM__.sim.state;
+    player.hp = player.maxHp * 0.12;
+  });
+  await listen(8, { faint: true });
+  const dim = await page.evaluate(() => window.__HON_KIEM__.app.sound.mixer.veil.frequency.value);
+  check('with little life left it comes from far away', clear > 15_000 && dim < 4000, `${clear.toFixed(0)} Hz, then ${dim.toFixed(0)} Hz`);
+  await dispose(game, 'the music');
+}
+
 /** Trúc Lâm: bamboo that comes out of the pond, falls the way he strikes, is broken by whoever is heavy, and throws him on. */
 async function playGrove(game) {
   const { page, begin, until, freezeWhen, thaw, shoot } = game;
@@ -3977,7 +4078,7 @@ async function part(name, play, { beside, ...options } = {}) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['music', playMusic], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 const only = values.part?.split(',');
 const unknown = only?.filter((name) => ![...queue.map(([each]) => each), 'speed', 'sharp'].includes(name));
 if (unknown?.length) {

@@ -4,6 +4,16 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Chiến Khúc, music that follows the fight
+
+- Every lord has a theme of his own. The warden marches, stone on stone, with a low bell for a tune. The reflection is a duel for one string: each phrase is answered by the same one upside down, first when it is over and later while it still sounds. The dragon comes in waves of three and three and two, with a flute high above the water. The giant takes two steps, rattles its bones and cries. All of them press on once half the lord's strength is gone.
+- In every other wave the music listens to how many are about, how close they are, who among them is an elite, and how high his fervor burns. A few foes get a drum now and then, a crowd drives the drums and the bass, and when he is surrounded the string strikes every note twice. It heats up with the next bar and cools down only after a while.
+- While a lord waits on his knees there is nothing but a heart that beats and one long breath. When he falls, the flute brings the tune home. When the ronin falls, it laments.
+- With little life left he hears his own pulse, and the music only from far away. It also steps aside for a moment when a warning, a bell or a roar matters more.
+- New: a bamboo flute, *sáo trúc*, blown while it sounds, because what makes it a flute lies between the notes. It slides into a pitch, swells, and begins to tremble when it is held. Nothing is downloaded for it, and the sounds take half the memory they took.
+- The tunes and themes are in `src/audio/themes.ts`, who plays what and when in `music.ts`, the flute in `flute.ts`, tests in `tests/audio.test.ts`, and `pnpm verify:web --part music` listens to the running game. No change to the rules.
+- Chosen with 15 of 20 points: full marks for feel and cost, few for looks, because there are none.
+
 ### 2026-12-25: Trúc Lâm, the bamboo grove
 
 - In the second wave of a zone three clumps of bamboo break out of the pond, brown shoots first and then stalks of six metres, and in the fourth whatever has been cut grows again. Before a lord everything that still stands bows down.

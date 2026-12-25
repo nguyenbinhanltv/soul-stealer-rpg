@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { cueFor, pitchOf, SCALES } from '../src/audio/cues';
 import { RATE } from '../src/audio/dsp';
-import { BOSS_BASS, Composer, DRUMS, SEASONS, type Mood } from '../src/audio/music';
+import { Composer, heatOf, sceneOf, type Scene, type Step } from '../src/audio/music';
 import { SOUND_NAMES, SOUNDS, soundOf } from '../src/audio/sounds';
+import { FIGHT, HOMECOMING, LAMENT, SEASONS, THEMES } from '../src/audio/themes';
 import { BIOME_ORDER } from '../src/game/config';
+import type { LordKind } from '../src/game/types';
 import { Field } from './field';
 
 const rendered = new Map(SOUND_NAMES.map((name) => [name, soundOf(name).build()]));
@@ -88,36 +90,184 @@ describe('cues', () => {
   });
 });
 
-describe('music', () => {
-  it('every pattern fills its two bars', () => {
-    for (const { phrases } of Object.values(SEASONS)) for (const phrase of phrases) expect(phrase).toHaveLength(16);
-    expect(BOSS_BASS).toHaveLength(16);
-    expect(DRUMS.fight).toHaveLength(16);
-    expect(DRUMS.boss).toHaveLength(16);
+const LORDS = Object.keys(THEMES) as LordKind[];
+const CALM: Scene = { biome: 'spring', mood: 'calm', lord: 'warden', late: false, heat: 0, faint: false, ending: null };
+const composer = (seed = 7) => new Composer(() => (seed = (seed * 16807) % 2147483647) / 2147483647);
+/** So many bars of two, from a composer of its own unless one is given. */
+const play = (scene: Partial<Scene>, rounds = 1, by = composer()): Step[] => Array.from({ length: 16 * rounds }, () => by.next({ ...CALM, ...scene }));
+const notesOf = (steps: readonly Step[], ...sounds: string[]) => steps.flatMap(({ notes }) => notes).filter(({ sound }) => sounds.includes(sound));
+const breathsOf = (steps: readonly Step[]) => steps.flatMap(({ breaths }) => breaths);
+
+describe('the score', () => {
+  it('every pattern fills its two bars, and every phrase of the reflection half of them', () => {
+    const phrases = [...Object.values(SEASONS).flatMap((season) => season.phrases), ...FIGHT.map(({ bass }) => bass), ...LORDS.flatMap((lord) => [...THEMES[lord].bass, ...(THEMES[lord].mirror ? [] : THEMES[lord].tune)])];
+    for (const phrase of phrases) expect(phrase).toHaveLength(16);
+    for (const phrase of THEMES.rival.tune) expect(phrase).toHaveLength(8);
+    for (const beat of [...FIGHT.map(({ drums }) => drums), ...LORDS.flatMap((lord) => THEMES[lord].drums)]) expect(beat).toMatch(/^[Oox.]{32}$/);
   });
 
-  const play = (mood: Mood, steps = 16 * 40) => {
-    let seed = 7;
-    const composer = new Composer(() => (seed = (seed * 16807) % 2147483647) / 2147483647);
-    return BIOME_ORDER.map((biome) => Array.from({ length: steps }, () => composer.next(biome, mood)));
-  };
-
-  it('drums only when there is a fight', () => {
-    const drums = (mood: Mood) => play(mood).flat().flatMap(({ notes }) => notes).filter(({ sound }) => sound === 'taiko').length;
-    expect(drums('calm')).toBe(0);
-    expect(drums('fight')).toBeGreaterThan(0);
-    expect(drums('boss')).toBeGreaterThan(drums('fight'));
+  it('no tune asks for two breaths at once', () => {
+    const airs = [HOMECOMING, LAMENT, ...Object.values(SEASONS).flatMap((season) => season.airs), ...LORDS.flatMap((lord) => THEMES[lord].airs)];
+    for (const air of airs) air.forEach(([at, , steps], i) => expect(at + steps, JSON.stringify(air)).toBeLessThanOrEqual(i + 1 < air.length ? air[i + 1][0] : 16));
   });
 
-  it('leaves silence between the notes and keeps them in reach of the instruments', () => {
-    for (const season of play('calm')) {
-      const melody = season.flatMap(({ notes }) => notes).filter(({ sound }) => sound === 'string' || sound === 'bell');
-      expect(melody.length).toBeGreaterThan(season.length * 0.08);
-      expect(melody.length).toBeLessThan(season.length * 0.4);
-      for (const { rate = 1 } of melody) {
-        expect(rate).toBeGreaterThanOrEqual(0.5);
-        expect(rate).toBeLessThanOrEqual(4);
+  it('stays in reach of every instrument, whoever is there and whatever the season', () => {
+    for (const biome of BIOME_ORDER) {
+      const scenes: Partial<Scene>[] = [{}, ...[0, 1, 2].map((heat) => ({ mood: 'fight', heat }) as const), { mood: 'hush' }, ...LORDS.flatMap((lord) => [false, true].map((late) => ({ mood: 'boss', lord, late }) as const))];
+      for (const scene of scenes) {
+        const steps = play({ biome, faint: scene.late, ...scene }, 24);
+        for (const { rate = 1, gain = 1, delay } of steps.flatMap(({ notes }) => notes)) {
+          expect(rate).toBeGreaterThanOrEqual(0.4);
+          expect(rate).toBeLessThanOrEqual(4.5);
+          expect(gain).toBeLessThanOrEqual(1.25);
+          expect(delay).toBeGreaterThanOrEqual(0);
+        }
+        // A flute as long as an arm has nothing below D4, and only squeaks far above D7.
+        for (const { rate, seconds } of breathsOf(steps)) {
+          expect(rate).toBeGreaterThanOrEqual(1);
+          expect(rate).toBeLessThanOrEqual(8);
+          expect(seconds).toBeGreaterThan(0.15);
+        }
       }
     }
+  });
+});
+
+describe('the seasons', () => {
+  it('leave silence between the notes, and the string and the flute take turns', () => {
+    for (const biome of BIOME_ORDER) {
+      const steps = play({ biome }, 60);
+      const melody = notesOf(steps, 'string', 'bell');
+      expect(melody.length).toBeGreaterThan(steps.length * 0.05);
+      expect(melody.length + breathsOf(steps).length).toBeLessThan(steps.length * 0.4);
+      expect(breathsOf(steps).length).toBeGreaterThan(steps.length * 0.02);
+      // Never both at once.
+      for (let bar = 0; bar < steps.length; bar += 16) {
+        const round = steps.slice(bar, bar + 16);
+        expect(Math.min(notesOf(round, 'string', 'bell').length, breathsOf(round).length)).toBe(0);
+      }
+      expect(notesOf(steps, 'taiko', 'rim')).toHaveLength(0);
+    }
+  });
+
+  it('drum in a fight, harder as it gets hotter', () => {
+    const strokes = [0, 1, 2].map((heat) => notesOf(play({ mood: 'fight', heat }, 8), 'taiko', 'rim').length);
+    expect(strokes[0]).toBeGreaterThan(0);
+    expect(strokes[1]).toBeGreaterThan(strokes[0] * 1.4);
+    expect(strokes[2]).toBeGreaterThan(strokes[1] * 1.3);
+  });
+
+  it('heat up with the next bar, and cool down only after a while', () => {
+    const by = composer();
+    const bars = (heat: number, rounds: number) => Array.from({ length: rounds }, () => notesOf(play({ mood: 'fight', heat }, 1, by), 'taiko').length);
+    const [quiet] = bars(0, 1);
+    const [hot] = bars(2, 1);
+    expect(hot).toBeGreaterThan(quiet * 2);
+    // One bar with fewer foes about changes nothing.
+    expect(bars(0, 1)).toEqual([hot]);
+    const cooling = bars(0, 5);
+    expect(cooling[0]).toBeLessThan(hot);
+    expect(cooling.at(-1)).toBe(quiet);
+  });
+
+  it('a fight does not wait for the bar to end', () => {
+    const by = composer();
+    for (let i = 0; i < 5; i++) by.next(CALM);
+    expect(notesOf([by.next({ ...CALM, mood: 'fight' })], 'taiko')).toHaveLength(1);
+  });
+
+  it('his pulse is heard when there is little life left in him', () => {
+    const steps = (faint: boolean) => notesOf(play({ mood: 'fight', faint }, 4), 'taiko');
+    expect(steps(true).length - steps(false).length).toBe(4 * 4);
+  });
+});
+
+describe('the lords', () => {
+  it('each has a theme of its own, and drives harder once he has lost half his strength', () => {
+    const themes = LORDS.map((lord) => play({ mood: 'boss', lord }, 6));
+    const print = (steps: readonly Step[]) => JSON.stringify(steps.map(({ notes, length }) => [length, notes.filter(({ sound }) => sound !== 'rim').map(({ sound, rate }) => [sound, rate])]));
+    expect(new Set(themes.map(print)).size).toBe(LORDS.length);
+    LORDS.forEach((lord, i) => {
+      const late = play({ mood: 'boss', lord, late: true }, 6);
+      expect(late[0].length, lord).toBeLessThan(themes[i][0].length);
+      expect(notesOf(late, 'taiko', 'rim').length, lord).toBeGreaterThan(notesOf(themes[i], 'taiko', 'rim').length * 1.2);
+    });
+  });
+
+  it('the reflection answers with the same tune upside down', () => {
+    const degrees = (steps: readonly Step[]) => steps.map(({ notes }) => notes.filter(({ sound }) => sound === 'string').map(({ rate = 1 }) => Array.from({ length: 30 }, (_, i) => i - 10).find((degree) => Math.abs(pitchOf('spring', degree) - rate) < 1e-6)!));
+    const early = degrees(play({ mood: 'boss', lord: 'rival' }));
+    for (let step = 0; step < 8; step++) {
+      expect(early[step + 8]).toHaveLength(early[step].length);
+      // As far below the middle as he was above it, and an octave lower.
+      if (early[step].length) expect(early[step + 8][0]).toBe(5 - early[step][0]);
+    }
+    // Later it does not let him finish.
+    const late = degrees(play({ mood: 'boss', lord: 'rival', late: true }));
+    expect(late.some((notes) => notes.length === 2)).toBe(true);
+  });
+
+  it('on his knees there is only a heart that beats, and one long breath', () => {
+    const steps = play({ mood: 'hush' });
+    expect(notesOf(steps, 'string', 'bell', 'bassString', 'rim')).toHaveLength(0);
+    expect(notesOf(steps, 'taiko').length).toBeGreaterThan(4);
+    expect(breathsOf(steps)).toHaveLength(1);
+    expect(breathsOf(steps)[0].seconds).toBeGreaterThan(3);
+  });
+
+  it('the tune comes home once when he is down, and there is a lament for the ronin', () => {
+    const after = (before: Partial<Scene>, then: Partial<Scene>) => {
+      const by = composer();
+      play(before, 1, by);
+      return breathsOf(play(then, 1, by));
+    };
+    const home = after({ mood: 'hush' }, { ending: 'won' });
+    expect(home).toHaveLength(HOMECOMING.length);
+    expect(home.at(-1)!.rate).toBeCloseTo(2);
+    expect(after({ mood: 'boss' }, { ending: 'lost' })).toHaveLength(LAMENT.length);
+    // Neither when the game is only paused, nor again two bars later.
+    expect(after({ mood: 'boss' }, {})).not.toHaveLength(HOMECOMING.length);
+    const by = composer();
+    play({ mood: 'boss' }, 1, by);
+    const rounds = Array.from({ length: 8 }, () => JSON.stringify(breathsOf(play({ ending: 'won' }, 1, by)).map(({ rate }) => rate)));
+    expect(rounds.filter((round) => round === rounds[0])).toHaveLength(1);
+  });
+});
+
+describe('what the music hears', () => {
+  it('counts who is close, who is an elite, and how high his fervor burns', () => {
+    const field = new Field();
+    const heat = () => heatOf(field.state);
+    expect(heat()).toBe(0);
+    for (let i = 0; i < 4; i++) field.dummy('husk', 11, i - 2);
+    // Four of them, but far away.
+    expect(heat()).toBe(0);
+    for (let i = 0; i < 4; i++) field.dummy('husk', 2, i - 2);
+    expect(heat()).toBe(1);
+    field.state.soul.fervor = 1;
+    expect(heat()).toBe(2);
+    field.state.enemies.forEach((enemy) => (enemy.hp = 0));
+    field.state.soul.fervor = 0;
+    expect(heat()).toBe(0);
+  });
+
+  it('knows whose turn it is, his second half, his knees, and how the ronin is', () => {
+    const field = new Field();
+    const { sim, state } = field;
+    expect(sceneOf(state)).toMatchObject({ mood: 'calm', faint: false, ending: null });
+    state.seed = 0;
+    for (const [wave, lord] of [[5, 'warden'], [10, 'rival'], [15, 'dragon'], [20, 'giant']] as const) {
+      sim.debug.gotoWave(wave);
+      field.until(() => state.boss !== null);
+      expect(sceneOf(state)).toMatchObject({ mood: 'boss', lord, late: false });
+    }
+    state.boss!.phase = 2;
+    expect(sceneOf(state).late).toBe(true);
+    state.enemies.find(({ id }) => id === state.boss!.enemyId)!.kneels = 3;
+    expect(sceneOf(state).mood).toBe('hush');
+    state.player.hp = state.player.maxHp * 0.2;
+    expect(sceneOf(state).faint).toBe(true);
+    state.phase = 'dead';
+    expect(sceneOf(state)).toMatchObject({ mood: 'calm', faint: false, ending: 'lost' });
   });
 });

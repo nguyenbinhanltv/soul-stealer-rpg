@@ -336,7 +336,11 @@ Browsers send no events for a gamepad. `PadReader` (`engine/gamepad.ts`) asks fo
 
 Nothing is downloaded. `sounds.ts` builds each sound from the blocks in `dsp.ts` while the loading screen is up.
 
-- `cues.ts` says which sound answers which event. `music.ts` writes the score step by step: a scale and phrases for each season, drums in a fight, a bass figure for a boss. Both are plain functions without audio, so the tests cover them.
+- `cues.ts` says which sound answers which event. It is a plain function without audio, and so is the score, so the tests cover both.
+- The score has three parts. `sceneOf` in `music.ts` boils the state of the game down to what the music hears: season, mood, which lord, his second half, how hot the fight is, how much life is left. `Composer` turns that into notes, step by step, sixteen steps to a round. `themes.ts` holds what is played: phrases, bass, drums and tunes for the flute, all written in steps of the season's scale. A new lord needs an entry in `THEMES`, and TypeScript asks for it.
+- A change of mood starts at once, heat only with the next round. The music cools down one step at a time, after two rounds that were quieter.
+- The flute (`flute.ts`) is the one instrument that is not a recording made in advance. Every note is an oscillator and a band of noise that share one envelope, and the nodes are gone when it ends.
+- `MATTERS` in `Soundscape` names the sounds for which the music steps aside, and for how long.
 - Everything pitched is tuned to D, and souls climb the scale of the season, so effects and music never clash.
 - `Soundscape` owns the audio context. Browsers allow one only after a touch or a key, so it is created then. It stops while the page is hidden or the sound is off.
 - Heavy attacks swell while they wind up (`enemyWindup`): they can be heard coming from off screen.

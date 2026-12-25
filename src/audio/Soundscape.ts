@@ -7,7 +7,8 @@
 import type { BiomeId, GameEvent, SimState } from '../game/types';
 import { cueFor, pitchOf, type Cue } from './cues';
 import { noiseSource, RATE } from './dsp';
-import { Composer, moodOf } from './music';
+import { createFlute, type Flute } from './flute';
+import { Composer, sceneOf } from './music';
 import { ROOT, SOUND_NAMES, soundOf, type SoundName } from './sounds';
 
 export type SoundLevel = 'off' | 'soft' | 'full';
@@ -15,11 +16,15 @@ export type SoundLevel = 'off' | 'soft' | 'full';
 const LEVEL_KEY = 'hon-kiem.sound';
 const MASTER: Record<SoundLevel, number> = { off: 0, soft: 0.32, full: 1 };
 const MUSIC = 0.75;
-/** The music hears still water from below: highest pitch that gets through, in hertz, and with nothing in the way. */
+/** The music hears still water from below: highest pitch that gets through, in hertz, then when he hardly hears it himself, and with nothing in the way. */
 const BELOW = 340;
+const DIM = 2100;
 const ABOVE = 20000;
-/** Share of the music left while the game is paused. */
+/** Share of the music left while the game is paused, and while something is heard that matters more. */
 const PAUSED = 0.4;
+const ASIDE = 0.55;
+/** For so many seconds the music steps aside for these. */
+const MATTERS: Partial<Record<SoundName, number>> = { warn: 0.6, chimes: 0.8, roar: 1.2, gong: 2.4, triumph: 3, death: 3, gain: 1.2, merge: 1.6, dodge: 0.5 };
 /** Effects playing at once before the less important ones are dropped. */
 const CROWD = 24;
 /** Notes are handed to the audio clock this many seconds early, so a slow frame does not break the beat. */
@@ -80,6 +85,7 @@ interface Mixer {
   music: Bus;
   /** Lies over the music and all that sounds with it. */
   veil: BiquadFilterNode;
+  flute: Flute;
   wind: { gain: GainNode; band: BiquadFilterNode };
   drone: { gain: GainNode; tone: BiquadFilterNode };
   rain: GainNode;
@@ -99,8 +105,10 @@ export class Soundscape {
   private biome: BiomeId | null = null;
   private tense: boolean | null = null;
   private raining = false;
-  private sunk = false;
+  private heardTo = ABOVE;
   private paused = false;
+  private loudness = MUSIC;
+  private asideUntil = 0;
   private asleep = false;
   private soulStep = 0;
   private lastSoul = 0;
@@ -142,11 +150,7 @@ export class Soundscape {
   }
 
   setPaused(on: boolean): void {
-    if (this.paused === on) return;
     this.paused = on;
-    const { mixer } = this;
-    if (!mixer) return;
-    for (const { gain } of [mixer.music.dry, mixer.music.wet]) gain.setTargetAtTime(MUSIC * (on ? PAUSED : 1), mixer.context.currentTime, 0.2);
   }
 
   onEvent(event: GameEvent, sim: Readonly<SimState>): void {
@@ -160,6 +164,7 @@ export class Soundscape {
     if (now - (this.lastPlayed.get(sound) ?? -1) < soundOf(sound).rest) return;
     if (this.playing >= CROWD && !soundOf(sound).vital) return;
     this.lastPlayed.set(sound, now);
+    this.asideUntil = Math.max(this.asideUntil, now + (MATTERS[sound] ?? 0));
     if (sound === 'soul') {
       this.soulStep = now - this.lastSoul < SOUL_CHAIN ? Math.min(SOUL_TOP, this.soulStep + 1) : 0;
       this.lastSoul = now;
@@ -173,15 +178,18 @@ export class Soundscape {
     const { mixer } = this;
     if (!mixer || mixer.context.state !== 'running') return;
     const now = mixer.context.currentTime;
-    const mood = this.paused ? 'calm' : moodOf(sim);
-    this.follow(mixer, sim.biome, mood === 'boss', now);
+    const scene = sceneOf(sim);
+    if (this.paused) Object.assign(scene, { mood: 'calm', ending: null });
+    this.follow(mixer, sim.biome, scene.mood === 'boss' || scene.mood === 'hush', now);
     this.pour(mixer, sim.omen?.id === 'storm', now);
-    this.sink(mixer, sim.still.left > 0, now);
+    this.hear(mixer, sim.still.left > 0 ? BELOW : scene.faint && !this.paused ? DIM : ABOVE, now);
+    this.stepAside(mixer, now);
     // After a long stop, carry on from here instead of catching up.
     if (this.nextStep < now) this.nextStep = now + 0.06;
     while (this.nextStep < now + AHEAD) {
-      const { notes, length } = this.composer.next(sim.biome, mood);
+      const { breaths, length, notes } = this.composer.next(scene);
       for (const note of notes) this.play(mixer, mixer.music, note, this.nextStep + note.delay, 0, note.held);
+      for (const breath of breaths) mixer.flute.blow(breath, this.nextStep + breath.delay);
       this.nextStep += length;
     }
   }
@@ -249,6 +257,7 @@ export class Soundscape {
       buffer = context.createBuffer(1, samples.length, RATE);
       buffer.copyToChannel(samples, 0);
       this.buffers.set(sound, buffer);
+      this.samples.delete(sound);
     }
     return buffer;
   }
@@ -285,11 +294,20 @@ export class Soundscape {
     rain.gain.setTargetAtTime(on ? RAIN : 0, now, 0.9);
   }
 
-  /** In still water the music comes from far below, and rises with the pond. */
-  private sink({ veil }: Mixer, on: boolean, now: number): void {
-    if (on === this.sunk) return;
-    this.sunk = on;
-    veil.frequency.setTargetAtTime(on ? BELOW : ABOVE, now, on ? 0.03 : 0.16);
+  /** In still water the music comes from far below, and rises with the pond. With little life left it is muffled. */
+  private hear({ veil }: Mixer, highest: number, now: number): void {
+    if (highest === this.heardTo) return;
+    veil.frequency.setTargetAtTime(highest, now, highest === BELOW ? 0.03 : highest === DIM ? 0.5 : 0.16);
+    this.heardTo = highest;
+  }
+
+  /** The music makes room for what matters more, and comes back slowly. */
+  private stepAside({ music }: Mixer, now: number): void {
+    const aside = now < this.asideUntil;
+    const loudness = MUSIC * (this.paused ? PAUSED : 1) * (aside ? ASIDE : 1);
+    if (loudness === this.loudness) return;
+    for (const { gain } of [music.dry, music.wet]) gain.setTargetAtTime(loudness, now, aside ? 0.06 : 0.3);
+    this.loudness = loudness;
   }
 
   private createMixer(): Mixer {
@@ -310,7 +328,7 @@ export class Soundscape {
       return faders;
     };
     const effects = bus(1, output);
-    const music = bus(MUSIC * (this.paused ? PAUSED : 1), veil);
+    const music = bus(MUSIC, veil);
 
     // Wind: endless noise through a band that slowly wanders.
     const air = new AudioBufferSourceNode(context, { buffer: noiseLoop(context), loop: true });
@@ -337,10 +355,13 @@ export class Soundscape {
 
     // Everything set before belongs to the old silence.
     this.biome = null;
-    this.sunk = false;
+    this.heardTo = ABOVE;
+    this.loudness = MUSIC;
+    this.asideUntil = 0;
     this.raining = false;
     this.nextStep = 0;
-    return { context, output, effects, music, veil, rain, wind: { gain: windGain, band }, drone: { gain: droneGain, tone: low } };
+    const flute = createFlute(context, air, music.dry, music.wet);
+    return { context, output, effects, music, veil, flute, rain, wind: { gain: windGain, band }, drone: { gain: droneGain, tone: low } };
   }
 }
 
