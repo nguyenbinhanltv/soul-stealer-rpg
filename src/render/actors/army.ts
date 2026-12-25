@@ -192,7 +192,7 @@ export function createArmy(ctx: RenderContext): SceneSystem {
   const base = new Matrix4();
   const joint = new Matrix4();
   const calm = DEAD_COLOR.clone().multiplyScalar(1.1);
-  const wild = HOSTILE_COLOR.clone().multiplyScalar(3.4);
+  const wild = new Color();
   let id = 0;
   /** How far the heads have turned, how far the spears have come down, and how they burn. */
   let looks = 0;
@@ -355,7 +355,7 @@ export function createArmy(ctx: RenderContext): SceneSystem {
         const lifted = army.lifts < 0 ? 0 : 1 - army.lifts / gong.lifts;
         const wants = army.lifts >= 0 ? (army.lifts < 0.1 ? MALLET.strikes : lerp(MALLET.rests, MALLET.back, smooth(lifted, 0, 0.75))) : MALLET.rests;
         mallet = rung < 0.05 ? MALLET.strikes : damp(mallet, wants, army.lifts >= 0 && army.lifts < 0.1 ? 40 : MALLET.follows, dt);
-        eyes.value.lerpColors(calm, wild, burns);
+        eyes.value.lerpColors(calm, wild.copy(HOSTILE_COLOR).multiplyScalar(3.4), burns);
         if (watching) eyes.value.multiplyScalar(0.92 + 0.08 * Math.sin((army.gazes / gaze.lasts) * 40));
         march(army, frame, player);
       }
