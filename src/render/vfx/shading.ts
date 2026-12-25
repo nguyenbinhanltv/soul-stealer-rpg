@@ -23,6 +23,7 @@ export const ORDER = {
   glint: 11,
   bar: 20,
   number: 21,
+  edge: 22,
 } as const;
 
 /** Ink: what a stroke leaves where its light has gone. Keeps pale effects readable on snow. */

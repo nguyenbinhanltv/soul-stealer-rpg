@@ -1,5 +1,5 @@
 /** Owns the renderer, the simulation, every visual system and the frame loop. */
-import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
+import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
 import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FERRY, FORMATIONS, FOX, GATE, GROVE, GUARD, IAIDO, INTENT, isBoss, isBossWave, isLord, ISSEN, LAST, LEVIN, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, ORDEAL, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, SPIDER, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
@@ -17,6 +17,7 @@ import { Ladder } from '../net/ladder';
 import { createActorSystems } from '../render/actors';
 import { Flinch } from '../render/actors/flinch';
 import { LoadedAssets } from '../render/assets';
+import { Sight } from '../render/beyond';
 import { CameraRig } from '../render/camera';
 import { foxAnchors } from '../render/actors/tails';
 import type { FrameInfo, PlayerAnchors, QualityLevel, RenderContext, SceneSystem } from '../render/contracts';
@@ -30,6 +31,7 @@ import { Stillness } from '../render/stillness';
 import { createVfxSystems } from '../render/vfx';
 import { createWorldSystems } from '../render/world';
 import { count, rankAt, roman } from '../ui/format';
+import { readPanels } from '../ui/panels';
 import { PLEDGE, type FightSample, type GameCommands, type HudBanner, type HudStore, type Screen } from '../ui/store';
 import { enter, judge, readDuels, writeDuels } from './duels';
 import { ALWAYS, Feeling, LAST_OF_WAVE, type Feel } from './feel';
@@ -40,6 +42,8 @@ import { fell, forge, isKnown, meet, readSouls, writeSouls } from './souls';
 
 const MAX_STEPS = 5;
 const HUD_INTERVAL = 1 / 12;
+/** Seconds between two looks at where the interface lies. */
+const PANELS_INTERVAL = 0.4;
 /** Seconds for which the camera stands back when a zone ends and its season goes. */
 const BEHOLD = 2.4;
 /** Seconds between the last blow of a duel and the word about it. A boss takes longer to fall. */
@@ -58,7 +62,7 @@ const PICTURE = { longest: 2560, pixels: 3.7e6 };
 /** The share of a blow's flash that stays in a picture. */
 const FLINCH = 0.2;
 /** What only tells how the fight stands. */
-const NOT_PAINTED = ['vfx.bars', 'vfx.numbers', 'vfx.lockon', 'vfx.pointing'];
+const NOT_PAINTED = ['vfx.bars', 'vfx.numbers', 'vfx.lockon', 'vfx.pointing', 'vfx.beyond'];
 /** Name of each trait, and what to know about it. */
 const ELITES: Record<EliteTrait, readonly [string, string]> = {
   aegis: [AEGIS.name, 'It shields the others: bring it down first'],
@@ -76,6 +80,8 @@ export class GameApp implements GameCommands {
   private readonly camera = new PerspectiveCamera(30, 1, 0.5, 140);
   private readonly env = new Environment('spring');
   private readonly rig = new CameraRig(this.camera);
+  private readonly sight = new Sight();
+  private readonly size = new Vector2();
   private readonly post: PostPipeline;
   readonly meter: PassMeter;
   private readonly ledger = new Ledger();
@@ -139,6 +145,7 @@ export class GameApp implements GameCommands {
   private resized = false;
   private screenRatio = 1;
   private hudTimer = 0;
+  private panelsTimer = 0;
   /** The labels over the lotuses, the lotuses they belong to, and the offer the interface knows about. */
   private readonly labels: (HTMLElement | null)[] = [];
   private lotuses: readonly { x: number; z: number }[] = [];
@@ -251,7 +258,7 @@ export class GameApp implements GameCommands {
       }
       this.assets = assets;
       const { renderer, scene, camera, env, anchors } = this;
-      const ctx: RenderContext = { renderer, scene, camera, env, anchors, dragon: { present: false, mouth: new Vector3(), spine: [] }, giant: { present: false, mouth: new Vector3(), brow: new Vector3(), heart: new Vector3(), palms: [new Vector3(), new Vector3()], splashes: [] }, fox: foxAnchors(), stages: { own: new Stage(), rival: new Stage() }, meter: this.meter, assets, quality: QUALITY[this.quality] };
+      const ctx: RenderContext = { renderer, scene, camera, env, anchors, dragon: { present: false, mouth: new Vector3(), spine: [] }, giant: { present: false, mouth: new Vector3(), brow: new Vector3(), heart: new Vector3(), palms: [new Vector3(), new Vector3()], splashes: [] }, fox: foxAnchors(), stages: { own: new Stage(), rival: new Stage() }, meter: this.meter, panels: [], assets, quality: QUALITY[this.quality] };
       this.ctx = ctx;
       this.systems = [...createWorldSystems(ctx), ...createActorSystems(ctx), ...createVfxSystems(ctx)];
       this.applySize();
@@ -619,11 +626,14 @@ export class GameApp implements GameCommands {
 
     this.ledger.advance(simDt);
     this.feeling.advance(simDt);
+    this.sight.look(this.camera, this.anchors.root, this.renderer.getSize(this.size), this.ctx.panels);
     for (const event of this.sim.drainEvents()) {
+      const unseen = event.type === 'enemyWindup' && !this.rig.presenting && this.sight.isBeyond(event.x, 1, event.z);
+      if (unseen) this.explain('beyond', 'Sát Khí', 'An arrow at the edge: a blow is coming from there');
       this.ledger.onEvent(event);
       this.react(event);
       this.remember(event);
-      this.sound.onEvent(event, state);
+      this.sound.onEvent(event, state, unseen);
       for (const system of this.systems) system.onEvent?.(event, state);
     }
     const jolt = this.rig.takeJolt();
@@ -649,6 +659,8 @@ export class GameApp implements GameCommands {
     this.meter.startFrame();
     for (const system of this.systems) system.beforeRender?.(frame);
     if (this.painting) for (const name of NOT_PAINTED) this.scene.getObjectByName(name)!.visible = false;
+    // While the camera is elsewhere its edge says nothing about him.
+    else if (this.rig.presenting) this.scene.getObjectByName('vfx.beyond')!.visible = false;
     this.post.render(this.scene, this.camera, this.env.palette, this.time, this.painting ? this.hud.get().paint : 'plain', this.rig.reach);
 
     this.publish(dt);
@@ -1003,6 +1015,11 @@ export class GameApp implements GameCommands {
     this.hudTimer -= dt;
     if (this.hudTimer > 0) return;
     this.hudTimer = HUD_INTERVAL;
+    this.panelsTimer -= HUD_INTERVAL;
+    if (this.ctx && this.panelsTimer <= 0 && this.sim.state.phase === 'playing') {
+      this.panelsTimer = PANELS_INTERVAL;
+      this.ctx.panels = readPanels();
+    }
     const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, biome, omen, intent, myriad, duel, toll, grove, guard, ordeal, laden } = this.sim.state;
     const host = boss && enemies.find(({ id }) => id === boss.enemyId);
     const drawing = boss && (host?.attack === 'art' || host?.attack === 'veil' || host?.attack === 'maze') && host.anim !== 'recover';

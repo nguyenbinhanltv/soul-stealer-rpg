@@ -369,6 +369,8 @@ export interface OrbState {
 
 export interface ProjectileState {
   id: number;
+  /** Whoever has sent it. */
+  ownerId: number;
   kind: 'wisp' | 'lantern' | 'skull' | 'foxfire';
   x: number;
   y: number;
@@ -383,7 +385,7 @@ export interface ProjectileState {
 }
 
 /** A bolt on its way back. */
-export type ReturnedState = ProjectileState;
+export type ReturnedState = Omit<ProjectileState, 'ownerId'>;
 
 /** A warning painted on the ground. It is safe to stand in until `time` reaches `duration`. */
 export interface TelegraphState {

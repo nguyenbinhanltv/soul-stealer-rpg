@@ -177,7 +177,6 @@ export interface Orb extends OrbState {
 }
 
 export interface Projectile extends ProjectileState {
-  ownerId: number;
   damage: number;
   /** Already dodged, so it can no longer hurt. */
   spent: boolean;

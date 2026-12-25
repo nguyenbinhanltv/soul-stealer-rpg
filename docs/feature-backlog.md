@@ -4,6 +4,15 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Sát Khí, what comes from beyond the edge
+
+- Whoever winds up a blow where he cannot see it gets an arrowhead at the edge of the picture. It fills up from the barbs to the point, grows meanwhile, and blazes in the moment the blow falls. What has been thrown or spat keeps its arrow until it can be seen itself. At most five at once, those who strike first before all others.
+- The last three of a wave, or of a duel, have one as well: small, pale and without any hurry, so nobody has to look for them.
+- It counts as out of the picture as well if somebody stands under a panel or under a thumb, which on a phone is half of the pond. The arrows themselves keep clear of everything that lies over the picture, and make room for each other.
+- A heavy blow from out of sight sounds louder than one he can see, and the light ones, which are silent otherwise, can be heard. A note tells of it once in a run.
+- One more draw call while there is an arrow, none otherwise. No change to the rules, no new model, no new sound. Not in pictures, and not while the camera is with a boss. In the maze of the nine-tailed fox nobody has one, because it would tell which of them is real.
+- In `src/render/beyond.ts` and `src/render/vfx/beyond.ts`, tests in `tests/beyond.test.ts`, pictures from `pnpm verify:web --part beyond`, on a wide screen and on a phone held either way.
+
 ### 2026-12-25: Tam Linh, nine swords in ink and the three spirits in them
 
 - Steps 3 to 6 in [soul-swords-plan.md](soul-swords-plan.md). The other eight flying weapons have shapes of their own: moon sabres that grow wings and feathers, thunder swords guarded by a dragon, with a storm in the split steel, iron slabs on the shell of a turtle that split open.

@@ -1,7 +1,7 @@
 /** Đẩu Chuyển Tinh Di: he stands where the pole star is, and the sky turns round him as his cut turns the fire. */
 import { PlaneGeometry } from 'three';
 import { DIPPER } from '../../game/config';
-import type { GameEvent, ProjectileState } from '../../game/types';
+import type { GameEvent, ReturnedState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { LiveBatch } from './batch';
 import type { Kit } from './kit';
@@ -179,7 +179,7 @@ export function createDipper(kit: Kit): SceneSystem {
     env.flash(e.x, 1.4, e.z, COLORS.soul, 1.4, 0.35, 5);
   };
 
-  const burn = ({ x, y, z, vx, vz }: Readonly<ProjectileState>) => {
+  const burn = ({ x, y, z, vx, vz }: Readonly<ReturnedState>) => {
     const back = rand(0, clock.dt);
     sparks.burst(TAIL, 1, x - vx * back, y, z - vz * back, 0, 0, 0, COLORS.soul);
   };
