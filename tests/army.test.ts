@@ -139,6 +139,28 @@ describe('the soldiers of the night', () => {
     expect(only(events, 'hit').filter(({ source }) => source === 'army')[0]).toMatchObject({ enemyId: beside.id });
   });
 
+  it('fell him for good: no soul brings him back, and his blades come to stand round him', () => {
+    const { field } = watched();
+    const { state } = field;
+    const { orbs, player } = state;
+    for (const archetype of ['slash', 'pierce'] as const) field.sim.debug.grantBlade(archetype, 2);
+    player.hp = 1;
+    field.run(gaze.grace + 0.1);
+    field.tap({ slash: true });
+    for (let i = 0; i < 2 / TICK && state.phase !== 'dead'; i++) {
+      // In every tick a soul reaches him, also in his last one.
+      const { x, z } = player;
+      orbs.push({ id: 9e5 + i, phase: 'homing', age: 0, value: 1, x, y: 1, z, px: x, py: 1, pz: z, vx: 0, vy: 0, vz: 0, hoverFor: 0, homeFor: 0, phaseAge: 0, bend: 0, holderId: 0 });
+      player.hp = 1;
+      field.tap();
+    }
+    expect(state).toMatchObject({ phase: 'dead', player: { hp: 0 } });
+    expect(state.blades.length).toBeGreaterThan(0);
+    expect(state.blades.every(({ phase }) => phase === 'hold')).toBe(true);
+    field.run(1);
+    expect(player.hp).toBe(0);
+  });
+
   it('make everything hold its breath while they look, but not his blades', () => {
     const { field, army } = marching();
     field.arm(['slash', 1]);

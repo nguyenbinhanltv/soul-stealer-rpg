@@ -158,6 +158,11 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
   updateArmy(w, foesMove);
   updateFox(w, foesMove);
   updateWebs(w, heard, foesMove);
+  // Bamboo, a pole and spears fell him as well.
+  if (hasFallen(w)) {
+    beginVigil(w);
+    return;
+  }
   updateCrane(w);
   updateOrbs(w);
   updateArsenal(w);

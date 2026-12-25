@@ -75,7 +75,7 @@ function promote(w: World): void {
   rank.floor = rank.next;
   rank.next = rankFrom(rank.index + 1);
   player.maxHp += RANK_BONUS.hp;
-  player.hp += RANK_BONUS.hp;
+  if (w.state.phase !== 'dead') player.hp += RANK_BONUS.hp;
   if (isTried(rank.index)) w.director.trial = rank.index;
   emit(w, { type: 'rankUp', index: rank.index });
 }

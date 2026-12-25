@@ -108,8 +108,10 @@ export function drainPlayer(w: World, by: Bane, damage: number): void {
   if (player.hp <= 0) fall(w);
 }
 
+/** Nothing brings him back, not even a soul that reaches him in the very tick in which he falls. */
 export function healPlayer(w: World, amount: number): void {
-  const { player } = w.state;
+  const { phase, player } = w.state;
+  if (phase === 'dead') return;
   const healed = Math.min(amount, player.maxHp - player.hp);
   if (isBonded(w.state.blessings, 'mail')) {
     const { share, most } = BOUND.mail;
