@@ -254,9 +254,11 @@ export class GameApp implements GameCommands {
       this.systems = [...createWorldSystems(ctx), ...createActorSystems(ctx), ...createVfxSystems(ctx)];
       this.applySize();
       // Compile every shader now rather than on the first swing.
-      this.frame(0);
+      this.frame(0, false);
       await Promise.all([this.post.compile(scene, camera), this.sound.prepare()]);
       if (this.disposed || this.lost) return;
+      this.frame(0);
+      if (this.lost) return;
       this.rig.snap();
       this.hud.set({ screen: 'title', progress: 1 });
       this.last = performance.now();
@@ -276,10 +278,12 @@ export class GameApp implements GameCommands {
     this.meter.timing = this.hud.get().debug;
     for (const system of this.systems) system.onContextRestored?.();
     this.lost = false;
-    this.frame(0);
+    this.frame(0, false);
     await this.post.compile(this.scene, this.camera);
     // It may be gone again by now.
     if (this.disposed || this.lost) return;
+    this.frame(0);
+    if (this.lost) return;
     this.sound.sleep(document.hidden);
     this.hud.set({ screen: interrupted, error: null });
     this.last = performance.now();
@@ -574,7 +578,7 @@ export class GameApp implements GameCommands {
     this.perfBusy += performance.now() - from - this.meter.waited;
   };
 
-  private frame(dt: number): void {
+  private frame(dt: number, drawn = true): void {
     if (!this.ctx) return;
     this.time += dt;
     this.input.poll(dt);
@@ -639,6 +643,7 @@ export class GameApp implements GameCommands {
     const drain = state.phase === 'dead' ? 0.75 : state.phase === 'playing' && hp < 0.3 ? (0.3 - hp) * 1.4 : 0;
     feedback.drain += (drain - feedback.drain) * Math.min(1, dt * 3);
 
+    if (!drawn) return;
     this.meter.startFrame();
     for (const system of this.systems) system.beforeRender?.(frame);
     if (this.painting) for (const name of NOT_PAINTED) this.scene.getObjectByName(name)!.visible = false;

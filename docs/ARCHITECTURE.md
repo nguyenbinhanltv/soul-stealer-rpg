@@ -408,3 +408,5 @@ F3 opens a panel for whoever works on the game (`ui/hud/PerfPanel.tsx`). What is
 Whoever creates a geometry, material, texture or render target disposes it. Systems release theirs in `dispose()`, `LoadedAssets` releases the GLB contents, and `GameApp.dispose()` runs all of it, closes the audio context, and gives up the WebGL context last.
 
 A browser can take the WebGL context away, for instance when the graphics driver restarts. `GameApp` then pauses the run and waits. Once the context is back, three uploads geometries and textures again by itself. Only what was drawn once and kept needs help: a system that does so implements `onContextRestored`, as the reflection map does. So does the meter of the inspector, whose clock belongs to the context.
+
+Safari takes the context away as well if one answer from the graphics card takes more than 15 seconds, and on a busy or slow machine a single shader can. So the first frame is laid out but not drawn (`frame(0, false)`), `PostPipeline.compile` asks for all shaders at once, and nothing is drawn before they are ready. Whoever draws before that makes the game wait for its shaders one by one.

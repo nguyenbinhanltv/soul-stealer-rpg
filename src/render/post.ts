@@ -10,6 +10,8 @@ import {
   Vector2,
   Vector4,
   WebGLRenderTarget,
+  type Camera,
+  type Object3D,
   type PerspectiveCamera,
   type Scene,
   type Texture,
@@ -248,12 +250,27 @@ export class PostPipeline {
     }
   }
 
-  /** Compiles every material, hidden ones included, for the target it will really be drawn into. */
-  compile(scene: Scene, camera: PerspectiveCamera): Promise<unknown> {
-    this.renderer.setRenderTarget(this.sceneTarget);
-    const ready = this.renderer.compileAsync(scene, camera);
-    this.renderer.setRenderTarget(null);
-    return ready;
+  /**
+   * Compiles every material, hidden ones included, for the target it will really be drawn into.
+   * All of them are asked for at once and nobody stops to wait for one: where that takes more than 15 seconds, Safari gives the whole context up.
+   */
+  async compile(scene: Scene, camera: PerspectiveCamera): Promise<void> {
+    const { renderer, quad } = this;
+    const asked: Promise<unknown>[] = [];
+    const ask = (target: WebGLRenderTarget | null, what: Object3D, view: Camera) => {
+      renderer.setRenderTarget(target);
+      asked.push(renderer.compileAsync(what, view));
+    };
+    ask(this.sceneTarget, scene, camera);
+    const passes: [ShaderMaterial, WebGLRenderTarget | null][] = [[this.final, null]];
+    if (this.bloom) for (const pass of [this.prefilter, this.down, this.up]) passes.push([pass, this.mips[0]]);
+    for (const [material, target] of passes) {
+      quad.material = material;
+      // The quad keeps what it draws to itself, but hands it to whoever draws it.
+      quad.render({ render: (what: Object3D, view: Camera) => ask(target, what, view) } as unknown as WebGLRenderer);
+    }
+    renderer.setRenderTarget(null);
+    await Promise.all(asked);
   }
 
   /** `style` and `reach`, how far the camera is from what it looks at, count only for a painting. */

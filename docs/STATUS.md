@@ -22,7 +22,7 @@ An independent review before release reported 15 faults. All of them have been d
 ## Not verified
 
 - That a run in Firefox or on a real phone replays to the same result. WebKit, Chromium and Node agree.
-- Real phones, iOS Safari and Firefox. Only Chromium on an Apple M1 was tested, with touch and gamepads emulated. The share sheet of a phone, where a picture is handed over, was not tried either.
+- Real phones, iOS Safari and Firefox. Only Chromium on an Apple M1 was tested, and in the WebKit of macOS 26.4 no more than that the game loads, with touch and gamepads emulated. The share sheet of a phone, where a picture is handed over, was not tried either.
 - The sound by ear. Levels, tuning and clipping were measured from a recording of the running game; nobody has judged how it feels.
 - Balance with people. Bots that play sensibly fall between waves 10 and 32, half of them by wave 20. In the bell they come up to six waves further than in the other formations; whether people do is unknown.
 

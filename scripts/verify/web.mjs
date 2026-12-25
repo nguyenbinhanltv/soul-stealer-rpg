@@ -175,6 +175,17 @@ async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1) 
       [seconds * 1000, head],
     );
 
+  // Counts the shaders the game stops to wait for. Safari gives the graphics context up if a single one takes it more than 15 seconds.
+  await page.addInitScript(() => {
+    const { prototype } = WebGL2RenderingContext;
+    const { getProgramInfoLog } = prototype;
+    window.__AWAITED__ = 0;
+    prototype.getProgramInfoLog = function (program) {
+      const side = this.getExtension('KHR_parallel_shader_compile');
+      if (side && !this.getProgramParameter(program, side.COMPLETION_STATUS_KHR)) window.__AWAITED__++;
+      return getProgramInfoLog.call(this, program);
+    };
+  });
   const loadStart = Date.now();
   await page.goto(new URL('?automation', url).href, { waitUntil: 'load' });
   if (values.software) {
@@ -2940,6 +2951,9 @@ async function playOmens(game) {
 /** Blessings, seasons, panels, and a graphics card that resets. */
 async function playScreens(game) {
   const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  // The shadows and the reflection make theirs as they are drawn, and those are small.
+  const awaited = await page.evaluate(() => window.__AWAITED__);
+  check('the game does not stop for its shaders while it loads', awaited <= 20, `${awaited} waited for`);
   await begin();
 
   // --- Three lotuses, one of which he walks into ---------------------------------------
