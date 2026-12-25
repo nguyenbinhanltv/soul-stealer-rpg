@@ -236,19 +236,24 @@
     margin-top: 4px;
   }
   .title__start {
-    grid-column: 1 / -1;
     margin: 12px 0 20px;
-    gap: 0 22px;
+    gap: 6px 22px;
   }
   /* Whoever has marks from duels knows the controls, and there is no room for both. */
+  .title:has(.arms) {
+    grid-template:
+      'head head' 1fr
+      'start start' auto
+      'season arms' auto / minmax(0, 1fr) auto;
+  }
   .title:has(.arms) .controls {
     display: none;
   }
   .title:has(.arms) .title__start {
     margin: 8px 0 10px;
+    gap: 0 22px;
   }
   .title .arms {
-    grid-area: controls;
     max-width: 400px;
     margin: 0;
   }
@@ -391,10 +396,6 @@
   .title__start {
     margin: 6px 0 8px;
   }
-  /* Beside the seasons there is no room left for the controls. They are in the pause menu as well. */
-  .ui:is([data-touch='true'], [data-pad]) .title .controls--compact {
-    display: none;
-  }
   .arms__what {
     display: none;
   }
@@ -408,6 +409,12 @@
 }
 
 @media (max-height: 350px) {
+  .title__name {
+    font-size: 15vh;
+  }
+  .title__start {
+    gap: 2px 22px;
+  }
   .title:has(.arms) .title__name span {
     display: inline;
   }
@@ -621,6 +628,19 @@
   }
   .fallen__wave {
     font-size: 72px;
+  }
+}
+
+/* Low and upright: what he can do before a run comes first, and the controls are in the pause menu as well. */
+@media (max-width: 620px) and (min-height: 440px) and (max-height: 700px) {
+  .title:has(.arms) .controls,
+  .ui:not([data-touch='true']) .title .controls {
+    display: none;
+  }
+}
+@media (max-width: 620px) and (min-height: 440px) and (max-height: 600px) {
+  .title .controls {
+    display: none;
   }
 }
 

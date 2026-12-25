@@ -122,9 +122,9 @@
   display: grid;
   /* The controls stand beside everything else, one below the other, so that they fit in any window. */
   grid-template:
-    'head head' 1fr
-    'start arms' auto
-    'season controls' auto / 1fr auto;
+    'head controls' 1fr
+    'start controls' auto
+    'season controls' auto / minmax(0, 1fr) auto;
   align-items: end;
   column-gap: 32px;
   /* So they need a shade of their own, over the bright side of the pond. */
@@ -185,9 +185,10 @@
   flex-wrap: wrap;
   align-items: center;
   margin: 30px 0 48px;
-  gap: 4px 28px;
+  gap: 12px 28px;
 }
 .title__start .button {
+  flex: none;
   white-space: nowrap;
 }
 .title__outdated {
@@ -314,14 +315,35 @@
     margin: 20px 0 28px;
   }
 }
+/* Beside the arms there is no room for the controls. Whoever has marks from duels knows them, and the pause menu has them all. */
+@media (min-width: 1001px), (min-width: 621px) and (orientation: landscape) {
+  .title:has(.arms) {
+    grid-template:
+      'head head' 1fr
+      'start arms' auto
+      'season arms' auto / minmax(0, 1fr) auto;
+  }
+  .title:has(.arms) .controls {
+    display: none;
+  }
+  .title .arms {
+    margin-bottom: 0;
+  }
+}
 /* Three columns of them need 900 pixels next to the seasons. */
 @media (min-width: 1520px) {
   .ui:not([data-touch='true']) .title {
     grid-template:
       'head head' 1fr
-      'start start' auto
+      'start arms' auto
       'season controls' auto / 1fr auto;
     --shade: linear-gradient(transparent, transparent);
+  }
+  .ui:not([data-touch='true']) .title .arms {
+    margin-bottom: 44px;
+  }
+  .ui:not([data-touch='true']) .title .controls {
+    display: grid;
   }
   .ui:not([data-touch='true']) .controls--compact {
     grid-template-columns: repeat(3, auto);
