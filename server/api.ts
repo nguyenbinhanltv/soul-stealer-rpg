@@ -3,8 +3,8 @@ import { once } from 'node:events';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Judge } from './judge.ts';
 import { isPossible, LENIENCE, Turnstile } from './limits.ts';
-import { isKey, isSpan, LONGEST_REQUEST, PLAYER_HEADER, tidyCode, tidyName, type Fate, type Refusal, type RunResult } from './protocol.ts';
-import type { Store } from './store.ts';
+import { isKey, isSpan, LONGEST_REQUEST, PLAYER_HEADER, tidyCode, tidyName, type Fate, type Refusal, type RunResult, type Ticket } from './protocol.ts';
+import { dayOf, lastsOf, type Store } from './store.ts';
 
 /** Everything but a tape. */
 const LONGEST_BODY = 2048;
@@ -93,26 +93,32 @@ export function createApi(desk: Desk | null, clock: () => number = Date.now) {
     if (claim.state === 'counted') {
       // His browser may not have heard the first answer.
       store.rename(player, name);
-      return fateOf({ store, judge }, run, player);
+      return fateOf({ store, judge }, run, player, claim.day);
     }
     const result = { wave, points, kills, time } as RunResult;
     const elapsed = (now - claim.started) / 1000;
     if (!isPossible(result, elapsed)) throw new Refused('result');
     // Tickets from before the replays carry no rules, and their runs no tape. The last of them ends a day after that release.
-    if (claim.rules === null || !store.improves(player, result, now)) return store.record(run, player, name, result, now);
+    if (claim.rules === null || !store.improves(player, result, now, claim.day)) return store.record(run, player, name, result, now, claim.day);
     const evidence = { rules: claim.rules, tape: tapeOf(tape), longest: Math.ceil(elapsed + LENIENCE) };
     if (store.crowded(player)) throw new Refused('busy');
-    store.queue(run, player, name, result, evidence, now);
+    store.queue(run, player, name, result, evidence, now, claim.day);
     judge.wake();
     return { state: 'checking' };
   }
 
-  function fateOf({ store, judge }: Desk, run: string, player: string): Fate {
-    const fate = store.fate(run, player, clock());
+  function fateOf({ store, judge }: Desk, run: string, player: string, day: string | null): Fate {
+    const fate = store.fate(run, player, clock(), day);
     if (fate === 'result') throw new Refused('result');
     // It may have been left behind by a server that has gone since.
     if (fate.state === 'checking') judge.wake();
     return fate;
+  }
+
+  function deal(store: Store, rules: string, daily: boolean): Ticket {
+    const now = clock();
+    const run = store.begin(now, rules, daily);
+    return daily ? { run, day: dayOf(now), lasts: lastsOf(now) } : { run };
   }
 
   async function answer(request: IncomingMessage): Promise<unknown> {
@@ -130,8 +136,9 @@ export function createApi(desk: Desk | null, clock: () => number = Date.now) {
     const ticket = request.method === 'GET' && /^\/api\/runs\/([^/]+)$/.exec(pathname)?.[1];
     if (ticket) {
       const player = store.playerOf(own(gates.reads));
-      if (!isKey(ticket) || store.claim(ticket, player, clock()).state !== 'counted') throw new Refused('ticket');
-      return fateOf(desk, ticket, player);
+      const claim = isKey(ticket) && store.claim(ticket, player, clock());
+      if (!claim || claim.state !== 'counted') throw new Refused('ticket');
+      return fateOf(desk, ticket, player, claim.day);
     }
 
     switch (`${request.method} ${pathname}`) {
@@ -141,11 +148,11 @@ export function createApi(desk: Desk | null, clock: () => number = Date.now) {
 
       case 'POST /api/runs': {
         admit(gates.runs, request);
-        const { rules } = await readJson(request);
+        const { rules, daily } = await readJson(request);
         // This is the server's own fault, not that of an old page.
         if (!shelf.own) throw new Refused('down');
         if (typeof rules !== 'string' || !shelf.use(rules, clock())) throw new Refused('rules');
-        return { run: store.begin(clock(), rules) };
+        return deal(store, rules, daily === true);
       }
 
       case 'POST /api/scores':

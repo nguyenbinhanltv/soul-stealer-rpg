@@ -28,6 +28,7 @@ function PerformanceToggle({ onToggle }: { onToggle(): void }) {
 }
 
 export function QuickControls({ game }: { game: GameCommands }) {
+  const onTrial = useHud((s) => s.onTrial);
   return (
     <div className="quick" role="group" aria-label="Game controls">
       <div className="quick__row">
@@ -37,7 +38,7 @@ export function QuickControls({ game }: { game: GameCommands }) {
           <Icon name="pause" />
         </button>
       </div>
-      <SeasonSwitch onChange={(biome) => game.setBiome(biome)} />
+      {!onTrial && <SeasonSwitch onChange={(biome) => game.setBiome(biome)} />}
     </div>
   );
 }

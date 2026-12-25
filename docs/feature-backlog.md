@@ -4,6 +4,15 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Nhật Luyện, the trial of the day
+
+- Once a day there is one run that is the same for everybody: same season, same omen over every wave, same arms, same foes at the same places. It can be taken as often as he likes until midnight in Greenwich, and his best counts.
+- A third board beside those for all time and for the week, with the boards of the last 30 days to leaf through.
+- The seed says all of it: its upper half marks a trial, its lower half gives season, omen and arms, so the tape needs nothing new and the server plays a trial again like any other run (`src/game/daily.ts`). The server hands the seed out with the ticket. All sixty mixtures of season, omen and arms come up once before the first returns.
+- A run belongs to the day of its ticket, even if it ends after midnight. Trials stay off the other boards and leave his best run alone, because everybody can practise them.
+- Balance: over all sixty mixtures the sensible bot falls in wave 21.1 on average and wave 20 in the middle, against 21.8 and 22 in a usual run.
+- Tests in `tests/daily.test.ts`, `tests/board.test.ts` and `tests/ladder.test.ts`, pictures from `pnpm verify:web --part daily`.
+
 ### 2026-12-25: Khai Phong, other ways to begin
 
 - The marks he wins in duels now open something: four more ways to begin a run, chosen on the title. *Độc Nguyệt*, one moon sabre of the second tier for a little health; *Cô Sơn*, a single mountain breaker and more health; *Tam Tài*, a blade of every family for a little health; *Vô Kiếm*, no blade at all, but ten thousand swords that can be called at once. What each gives and takes stands beside it, and whoever has not won enough marks sees how many are missing.

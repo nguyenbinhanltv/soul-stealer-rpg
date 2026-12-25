@@ -8,8 +8,10 @@ import { Button } from './Button';
 import { LineForm } from './LineForm';
 import { REFUSALS } from './refusals';
 
-function placing({ all, week }: Standing): string {
-  const among = all.total === 1 ? '1 player' : `${count(all.total)} players`;
+function placing({ all, day, week }: Standing): string {
+  const { total } = day ?? all;
+  const among = total === 1 ? '1 player' : `${count(total)} players`;
+  if (day) return `${ordinal(day.place)} of ${among} in the trial of the day`;
   return `${ordinal(all.place)} of ${among}, ${ordinal(week.place)} this week`;
 }
 

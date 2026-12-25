@@ -10,9 +10,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApi } from '../server/api.ts';
 import { Judge } from '../server/judge.ts';
 import { isPossible, Turnstile } from '../server/limits.ts';
-import { PLAYER_HEADER, tidyCode, tidyName, type Board, type ExportLine, type Fate, type Pass, type RunDetails, type RunResult, type Standing, type Ticket } from '../server/protocol.ts';
+import { DAILY, isDailyRun, PLAYER_HEADER, seedOf, tidyCode, tidyName, type Board, type ExportLine, type Fate, type Pass, type RunDetails, type RunResult, type Standing, type Ticket } from '../server/protocol.ts';
 import { Shelf } from '../server/shelf.ts';
-import { disguise, Store, weekOf } from '../server/store.ts';
+import { dealt, disguise, Store, weekOf } from '../server/store.ts';
 import { BIOME_ORDER } from '../src/game/config';
 import { playRun, type Skill } from './bot';
 
@@ -86,6 +86,7 @@ async function open(store: Store | null = new Store(':memory:'), { shelf = new S
     return { status: response.status, answer: (await response.json()) as unknown };
   };
   const ticket = async (rules = shelf.own) => ((await call('runs', { body: { rules } })).answer as Ticket).run;
+  const trial = async () => (await call('runs', { body: { rules: shelf.own, daily: true } })).answer as Required<Ticket>;
   /** Hands a run in. Unless the test says otherwise, the tape bears the player out. */
   const enter = (player: number, run: string, result: RunResult, name = `Player ${player}`, tape: unknown = result) => call('scores', { player, body: { run, name, ...result, tape: taped(tape) } });
   /** Waits until the judge has spoken. */
@@ -98,15 +99,15 @@ async function open(store: Store | null = new Store(':memory:'), { shelf = new S
     return last;
   };
   /** Plays a run for as long as the result says, and hands it in. */
-  const play = async (player: number, result: RunResult, name?: string) => {
-    const run = await ticket();
+  const play = async (player: number, result: RunResult, name?: string, daily = false) => {
+    const run = daily ? (await trial()).run : await ticket();
     clock.now += result.time * 1000;
     const { status, answer } = await heard(player, run, await enter(player, run, result, name));
     expect(status, JSON.stringify(answer)).toBe(200);
     return answer as Standing;
   };
   const board = async (span = 'all', player?: number, from: number | 'me' = 1) => (await call(`scores?span=${span}&from=${from}`, { player })).answer as Board;
-  return { base, clock, shelf, close, call, ticket, enter, heard, play, board };
+  return { base, clock, shelf, close, call, ticket, trial, enter, heard, play, board };
 }
 
 describe('the order', () => {
@@ -185,6 +186,94 @@ describe('the order', () => {
     expect((await board('2026-12-21')).rows).toEqual([]);
     expect((await board('2027-01-11')).rows).toHaveLength(1);
     expect((await board()).rows).toMatchObject([{ name: 'Player 1', wave: 20 }, { name: 'Player 2' }]);
+  });
+});
+
+describe('the trial of the day', () => {
+  const THURSDAY = WEDNESDAY + DAY;
+  /** Four hours into the day, so that a run ends before it does. */
+  const early = { now: WEDNESDAY - 8 * HOUR };
+
+  it('has one seed for everybody until midnight in Greenwich, and another the next day', async () => {
+    const { clock, trial, ticket } = await open();
+    const [first, second] = [await trial(), await trial()];
+    expect(first).toMatchObject({ day: '2026-12-23', lasts: 12 * 3600 });
+    expect(first.run).not.toBe(second.run);
+    expect(seedOf(first.run)).toBe(seedOf(second.run));
+    clock.now += 12 * HOUR - 1;
+    expect(await trial()).toMatchObject({ day: '2026-12-23', lasts: 1 });
+    clock.now += 1;
+    const next = await trial();
+    expect(next).toMatchObject({ day: '2026-12-24', lasts: 24 * 3600 });
+    expect(seedOf(next.run)).not.toBe(seedOf(first.run));
+    expect(isDailyRun(next.run)).toBe(true);
+    expect(isDailyRun(await ticket())).toBe(false);
+  });
+
+  it('has terms of its own on each of sixty days in a row', () => {
+    const terms = Array.from({ length: DAILY.round }, (_, i) => (seedOf(dealt(WEDNESDAY + i * DAY)) & 0xffff) % DAILY.round);
+    expect(new Set(terms).size).toBe(DAILY.round);
+    for (let i = 0; i < 4000; i++) expect(dealt(WEDNESDAY + i * DAY)).toMatch(/^da1e[0-9a-f]{4}$/);
+  });
+
+  it('counts for the board of its day and for no other, the best of all tries', async () => {
+    const { play, board } = await open(undefined, early);
+    await play(1, reached(20));
+    expect(await play(1, reached(6), undefined, true)).toEqual({ state: 'placed', all: { place: 1, total: 1 }, week: { place: 1, total: 1 }, day: { place: 1, total: 1 }, ahead: null });
+    expect(await play(2, reached(9), undefined, true)).toMatchObject({ all: { place: 0, total: 1 }, day: { place: 1, total: 2 } });
+    expect(await play(1, reached(4), undefined, true)).toMatchObject({ day: { place: 2, total: 2 }, ahead: { name: 'Player 2', wave: 9 } });
+    expect(await play(1, reached(8), undefined, true)).toMatchObject({ day: { place: 2, total: 2 } });
+    expect(await board('day', 1)).toMatchObject({ week: null, day: '2026-12-23', earlier: null, later: null, total: 2, rows: [{ name: 'Player 2', wave: 9, you: false, details: DETAILS }, { name: 'Player 1', wave: 8, you: true }] });
+    for (const span of ['all', 'week']) expect(await board(span)).toMatchObject({ day: null, total: 1, earlier: null, later: null, rows: [{ name: 'Player 1', wave: 20 }] });
+  });
+
+  it('is that of the day on which the run began', async () => {
+    const { clock, trial, enter, heard, board } = await open();
+    const { run } = await trial();
+    clock.now += 13 * HOUR;
+    expect((await heard(1, run, await enter(1, run, reached(7)))).answer).toMatchObject({ state: 'placed', day: { place: 1, total: 1 } });
+    expect(await board('day')).toMatchObject({ day: '2026-12-24', earlier: 'day-2026-12-23', later: null, total: 0 });
+    expect(await board('day-2026-12-23')).toMatchObject({ span: 'day-2026-12-23', day: '2026-12-23', earlier: null, later: 'day-2026-12-24', total: 1 });
+  });
+
+  it('is replayed like any other run', async () => {
+    const { clock, trial, enter, heard, board } = await open(undefined, early);
+    const { run } = await trial();
+    clock.now += HOUR;
+    expect(await heard(1, run, await enter(1, run, reached(9), undefined, reached(8)))).toEqual({ status: 422, answer: { error: 'result' } });
+    expect((await board('day')).total).toBe(0);
+    const next = await trial();
+    clock.now += HOUR;
+    const result = reached(9);
+    // The tape of another seed proves nothing.
+    expect((await heard(1, next.run, await enter(1, next.run, result, undefined, { ...result, seed: seedOf(next.run) + 1 }))).status).toBe(422);
+    const last = await trial();
+    clock.now += HOUR;
+    expect((await heard(1, last.run, await enter(1, last.run, result, undefined, { ...result, seed: seedOf(last.run) }))).status).toBe(200);
+  });
+
+  it('keeps thirty boards, and stays out of the way of the weeks', async () => {
+    const { clock, play, board } = await open(undefined, early);
+    await play(1, reached(6), undefined, true);
+    await play(1, reached(5));
+    clock.now = THURSDAY - 8 * HOUR;
+    await play(2, reached(7), undefined, true);
+    expect(await board('week')).toMatchObject({ earlier: null, later: null, total: 1 });
+    clock.now += 29 * DAY;
+    await play(2, reached(7), undefined, true);
+    expect(await board('day-2026-12-23')).toMatchObject({ total: 0, earlier: null, later: 'day-2026-12-24' });
+    expect(await board('day')).toMatchObject({ day: '2027-01-22', earlier: 'day-2026-12-24', later: null });
+    expect((await board('2026-12-21')).total).toBe(1);
+  });
+
+  it('goes with the player to another device, and off the board with him', async () => {
+    const { call, play, board } = await open(undefined, early);
+    await play(1, reached(6), undefined, true);
+    const { code } = (await call('passes', { player: 1, body: {} })).answer as Pass;
+    expect((await call('links', { player: 2, body: { code } })).answer).toEqual({ name: 'Player 1' });
+    expect((await board('day', 2)).you).toMatchObject({ place: 1, wave: 6 });
+    await call('player', { player: 2, method: 'DELETE' });
+    expect((await board('day')).total).toBe(0);
   });
 });
 

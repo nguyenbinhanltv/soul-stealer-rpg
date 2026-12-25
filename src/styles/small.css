@@ -397,6 +397,9 @@
   .ui:is([data-touch='true'], [data-pad]) .title .controls--compact {
     display: none;
   }
+  .title:has(.arms) .title__name span {
+    display: inline;
+  }
   .arms__what {
     display: none;
   }

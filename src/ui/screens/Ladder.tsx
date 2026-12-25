@@ -1,13 +1,14 @@
 /** The leaderboard, over the title or the end screen. */
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { PAGE, type Board, type BoardRow, type RunDetails, type Span } from '../../../server/protocol';
+import { isOfTrials, PAGE, type Board, type BoardRow, type RunDetails, type Span } from '../../../server/protocol';
 import { BIOME_NAMES, BLADES, BLESSINGS, OMENS } from '../../game/config';
 import type { BiomeId, BladeArchetype, BladeTier, BlessingId, OmenId } from '../../game/types';
-import { clock, count, day, roman, week } from '../format';
+import { clock, count, day, dayThere, roman, week } from '../format';
 import { useFocusWhen } from '../hooks';
 import { BladeGlyph } from '../parts/BladeGlyph';
 import { Button } from '../parts/Button';
 import { SpanChoice } from '../parts/Choice';
+import { DailyTrial } from '../parts/DailyTrial';
 import { Emblem } from '../parts/Emblem';
 import { OwnLine } from '../parts/OwnLine';
 import { useHud, type GameCommands } from '../store';
@@ -174,6 +175,7 @@ function Ranking({ board, opened, busy, game }: { board: Board; opened: number; 
 
 const NOBODY = (span: Span) => {
   if (span === 'all') return 'Nobody is on the board yet. The first run leads.';
+  if (isOfTrials(span)) return span === 'day' ? 'Nobody has taken this trial yet. The first one leads.' : 'Nobody took the trial that day.';
   return span === 'week' ? 'Nobody has fallen this week. The first run leads.' : 'Nobody fell in that week.';
 };
 
@@ -196,20 +198,23 @@ function Contents({ game }: { game: GameCommands }) {
   return failed || <p className="ladder__note">{state === 'loading' ? 'Loading' : NOBODY(span)}</p>;
 }
 
-/** From one week to the next that has anybody on it. */
-function Weeks({ game }: { game: GameCommands }) {
+/** From one week, or one trial, to the next that has anybody on it. */
+function Turns({ game }: { game: GameCommands }) {
   const { span, board } = useHud((s) => s.ladder);
-  if (span === 'all' || !board?.week) return null;
+  if (span === 'all' || !board) return null;
+  const shown = board.day ? dayThere(board.day) : board.week && week(board.week);
+  if (!shown) return null;
+  const what = board.day ? 'trial' : 'week';
   const step = (to: string | null, label: string, sign: string) => (
     <button type="button" className="tool ladder__step" aria-label={label} title={label} disabled={!to} onClick={() => to && game.openLadder(to as Span)}>
       <span aria-hidden="true">{sign}</span>
     </button>
   );
   return (
-    <div className="ladder__weeks" role="group" aria-label="Week">
-      {step(board.earlier, 'Earlier week', '‹')}
-      <span aria-live="polite">{week(board.week)}</span>
-      {step(board.later, 'Later week', '›')}
+    <div className="ladder__turns" role="group" aria-label={board.day ? 'Day' : 'Week'}>
+      {step(board.earlier, `Earlier ${what}`, '‹')}
+      <span aria-live="polite">{shown}</span>
+      {step(board.later, `Later ${what}`, '›')}
     </div>
   );
 }
@@ -217,6 +222,7 @@ function Weeks({ game }: { game: GameCommands }) {
 export function Ladder({ game, open, touch }: MenuScreenProps<GameCommands>) {
   const close = useRef<HTMLButtonElement>(null);
   const total = useHud((s) => s.ladder.board?.total ?? 0);
+  const span = useHud((s) => s.ladder.span);
   const [own, setOwn] = useState(false);
   useFocusWhen(open, close);
   const turn = (to: boolean) => {
@@ -244,8 +250,9 @@ export function Ladder({ game, open, touch }: MenuScreenProps<GameCommands>) {
           {!own && (
             <>
               <SpanChoice onChange={(span) => game.openLadder(span)} />
-              <Weeks game={game} />
+              <Turns game={game} />
               <p className="ladder__total menu__label">{total > 0 && (total === 1 ? '1 player' : `${count(total)} players`)}</p>
+              {span === 'day' && <DailyTrial game={game} />}
             </>
           )}
         </header>

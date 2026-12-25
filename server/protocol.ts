@@ -1,8 +1,10 @@
 /** What the game and the board server say to each other. Both sides import this file, so it depends on neither. */
 
-/** All time, this week, or an earlier one by its Monday, UTC: 2026-12-21. */
-export type Span = 'all' | 'week' | `${number}-${number}-${number}`;
-export const isSpan = (value: unknown): value is Span => typeof value === 'string' && /^(all|week|\d{4}-\d\d-\d\d)$/.test(value);
+/** All time, this week, or an earlier one by its Monday, UTC: 2026-12-21. Then the trial of today, or that of an earlier day: day-2026-12-24. */
+export type Span = 'all' | 'week' | 'day' | DayOfYear | `day-${DayOfYear}`;
+type DayOfYear = `${number}-${number}-${number}`;
+export const isSpan = (value: unknown): value is Span => typeof value === 'string' && /^(all|week|day|(day-)?\d{4}-\d\d-\d\d)$/.test(value);
+export const isOfTrials = (span: Span): boolean => span.startsWith('day');
 
 /** What a run came to. */
 export interface RunResult {
@@ -30,14 +32,26 @@ export interface RunDetails {
 /** `POST /api/runs`: `rules` is the version of the game (src/game/replay.ts) that the page plays. */
 export interface TicketRequest {
   rules: string;
+  /** For the trial of the day. A board from before there were any does not know this, and deals a ticket for a usual run. */
+  daily?: boolean;
 }
 
 export interface Ticket {
   run: string;
+  /** Of a trial only: its day, UTC, and the seconds until the next one. */
+  day?: string;
+  lasts?: number;
 }
 
 /** The board deals the seed of a run with its ticket, so nobody can hand in a run with a seed of his own, or that of another. */
 export const seedOf = (run: string): number => Number.parseInt(run.slice(0, 8), 16);
+
+/**
+ * The seed of a trial begins with this mark, and no other does. What the rest of it means is up to the game
+ * (src/game/daily.ts): so many days in a row, each has terms of its own.
+ */
+export const DAILY = { mark: 'da1e', round: 60 } as const;
+export const isDailyRun = (run: string): boolean => run.startsWith(DAILY.mark);
 
 /** `POST /api/scores`. `run` is the ticket that was there when the run began. */
 export interface ScoreRequest extends RunResult {
@@ -56,7 +70,7 @@ export interface Place {
   total: number;
 }
 
-/** Whoever stands right before the player on the board of all time. */
+/** Whoever stands right before the player, on the board of all time as a rule. */
 export interface Rival {
   name: string;
   wave: number;
@@ -68,6 +82,9 @@ export interface Standing {
   state: 'placed';
   all: Place;
   week: Place;
+  /** After a trial, which counts for the board of its day and for no other. */
+  day?: Place;
+  /** On the board of the trial after a trial. */
   ahead: Rival | null;
 }
 
@@ -89,7 +106,9 @@ export interface Board {
   span: Span;
   /** The Monday it began on. Null for all time. */
   week: string | null;
-  /** The weeks before and after it that have anybody on them. */
+  /** The day of the trial. Null for all others, and left out by a board from before there were any. */
+  day?: string | null;
+  /** The weeks, or the trials, before and after it that have anybody on them. */
   earlier: string | null;
   later: string | null;
   total: number;

@@ -1,9 +1,9 @@
-/** Keeps the best run of every player, for all time and for each week, in one SQLite file. */
+/** Keeps the best run of every player, for all time, for each week and for the trial of each day, in one SQLite file. */
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
-import { CODE, PAGE, type Board, type BoardRow, type ExportLine, type Fate, type Pass, type Place, type RunDetails, type RunResult, type Span, type Standing } from './protocol.ts';
+import { CODE, DAILY, isDailyRun, isOfTrials, PAGE, type Board, type BoardRow, type ExportLine, type Fate, type Pass, type Place, type RunDetails, type RunResult, type Span, type Standing } from './protocol.ts';
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS runs (
@@ -54,6 +54,8 @@ const LATER = [
   /** The points the replay came to. A line that an older server has written over since does not have them any more. */
   ['bests', 'proven', 'INTEGER'],
   ['bests', 'details', 'TEXT'],
+  /** The day of the trial it was, or null. */
+  ['trials', 'day', 'TEXT'],
 ] as const;
 
 const IN_ORDER = 'wave DESC, points DESC, time, at, player';
@@ -67,8 +69,16 @@ const TICKET_LASTS = DAY;
 /** Refused runs are kept this long, for whoever wants to know why. */
 const DOUBTS_LAST = 7 * DAY;
 const WEEKS_KEPT = 52;
+/** Boards of trials, with that of today. */
+const DAYS_KEPT = 30;
+/** In the database each of them is called by its day, after this. */
+const OF_DAY = 'day-';
+/** The names of all of them, and those of the weeks, which are bare dates. */
+const DAYS = "span > 'day-' AND span < 'day.'";
+const WEEKS = "span < 'a'";
 /** The last ones fall off the board beyond this many, so that nobody can fill the disk. */
 const MOST_PLAYERS = 100_000;
+const MOST_A_DAY = 10_000;
 /** Runs that may wait for the judge: of one player, and the bytes of all of them. */
 const MOST_WAITING = 3;
 const MOST_WAITING_BYTES = 32e6;
@@ -96,6 +106,13 @@ export interface Trial extends RunResult {
   longest: number;
 }
 
+/** What a player hands in with a run that has to be replayed. */
+export interface Evidence {
+  rules: string;
+  tape: Uint8Array;
+  longest: number;
+}
+
 export interface Doubt extends RunResult {
   id: string;
   name: string;
@@ -111,6 +128,23 @@ export function weekOf(now: number): string {
   return day.toISOString().slice(0, 10);
 }
 
+/** The day, UTC. It names the trial of that day. */
+export const dayOf = (now: number): string => new Date(now).toISOString().slice(0, 10);
+/** Seconds until the next trial. */
+export const lastsOf = (now: number): number => Math.ceil((DAY - (now % DAY)) / 1000);
+
+/**
+ * The first half of a ticket for the trial of the day, and with it the seed: the mark, then how far the round of terms
+ * has come, with something on top that nobody has to know of beforehand.
+ */
+export function dealt(now: number): string {
+  const days = Math.floor(now / DAY);
+  // 17 has no part in common with 60, so every one has its turn, and what changes slowly otherwise changes every few days.
+  const turn = (days * 17) % DAILY.round;
+  const chance = createHash('sha256').update(`trial ${days}`).digest().readUInt16BE() % Math.floor(0x10000 / DAILY.round);
+  return DAILY.mark + (turn + chance * DAILY.round).toString(16).padStart(4, '0');
+}
+
 /** The key itself never reaches the disk: whoever reads the file cannot play in someone's name. */
 export const disguise = (key: string) => createHash('sha256').update(key).digest('hex');
 /** What an export calls a player. Another export, with another salt, calls him something else. */
@@ -118,7 +152,8 @@ const ownerOf = (salt: string, player: string) => `${salt}:${disguise(`${salt}:$
 /** A line that was restored from an export belongs to one of these until its player shows up. */
 const LOST = 'lost:';
 
-export type Claim = { state: 'open' | 'counted'; started: number; rules: string | null } | { state: 'unknown' };
+/** `day`: of the trial it is for, or null. */
+export type Claim = { state: 'open' | 'counted'; started: number; rules: string | null; day: string | null } | { state: 'unknown' };
 
 export class Store {
   private readonly db: DatabaseSync;
@@ -169,8 +204,11 @@ export class Store {
   // --- Runs ------------------------------------------------------------------
 
   /** A ticket for a run by these rules. It carries the seed, so it is there before the run begins. */
-  begin(now: number, rules: string | null = null): string {
-    const id = randomUUID();
+  begin(now: number, rules: string | null = null, daily = false): string {
+    let id = randomUUID() as string;
+    if (daily) id = dealt(now) + id.slice(8);
+    // One in 65536 would pass for a trial.
+    else while (isDailyRun(id)) id = randomUUID();
     this.together(() => {
       this.run('DELETE FROM runs WHERE started < :oldest', { oldest: now - TICKET_LASTS });
       this.run('INSERT INTO runs (id, started, rules) VALUES (:id, :now, :rules)', { id, now, rules });
@@ -182,7 +220,8 @@ export class Store {
   claim(id: string, player: string, now: number): Claim {
     const run = this.one<{ started: number; player: string | null; rules: string | null }>('SELECT started, player, rules FROM runs WHERE id = :id AND started >= :oldest', { id, oldest: now - TICKET_LASTS });
     if (!run || (run.player !== null && run.player !== player)) return { state: 'unknown' };
-    return { state: run.player === null ? 'open' : 'counted', started: run.started, rules: run.rules };
+    // It is the trial of the day on which it began, however long it lasted.
+    return { state: run.player === null ? 'open' : 'counted', started: run.started, rules: run.rules, day: isDailyRun(id) ? dayOf(run.started) : null };
   }
 
   /** Of two requests with one ticket only the first gets it unused. */
@@ -191,17 +230,22 @@ export class Store {
   }
 
   /** Counts a run at once, on each board only if it is the player's best there. */
-  record(id: string, player: string, name: string, result: RunResult, now: number): Standing {
+  record(id: string, player: string, name: string, result: RunResult, now: number, day: string | null = null): Standing {
     return this.together(() => {
-      if (this.redeem(id, player)) this.enterBoth({ ...result, player, name, at: now }, null);
+      if (this.redeem(id, player)) this.enterEach({ ...result, player, name, at: now, day }, null);
       this.rename(player, name);
-      return this.standing(player, now);
+      return this.standing(player, now, day);
     });
   }
 
+  /** The boards a run counts for. A trial has one of its own: everybody plays the same, and as often as he likes. */
+  private spansOf(at: number, day: string | null): string[] {
+    return day ? [OF_DAY + day] : ['all', weekOf(at)];
+  }
+
   /** Whether it would change anything for him. */
-  improves(player: string, { wave, points, time }: RunResult, now: number): boolean {
-    return ['all', weekOf(now)].some((span) => {
+  improves(player: string, { wave, points, time }: RunResult, now: number, day: string | null = null): boolean {
+    return this.spansOf(now, day).some((span) => {
       const row = this.rowOf(player, span);
       return !row || wave > row.wave || (wave === row.wave && (points > row.points || (points === row.points && time < row.time)));
     });
@@ -216,14 +260,14 @@ export class Store {
   }
 
   /** Lets a run wait for the judge. */
-  queue(id: string, player: string, name: string, { wave, points, kills, time }: RunResult, evidence: { rules: string; tape: Uint8Array; longest: number }, now: number): void {
+  queue(id: string, player: string, name: string, { wave, points, kills, time }: RunResult, evidence: Evidence, now: number, day: string | null = null): void {
     this.together(() => {
       this.run('DELETE FROM trials WHERE doubt IS NOT NULL AND at < :oldest', { oldest: now - DOUBTS_LAST });
       if (!this.redeem(id, player)) return;
       this.run(
-        `INSERT INTO trials (id, player, name, wave, points, kills, time, at, rules, longest, tape)
-           VALUES (:id, :player, :name, :wave, :points, :kills, :time, :now, :rules, :longest, :tape)`,
-        { id, player, name, wave, points, kills, time, now, ...evidence },
+        `INSERT INTO trials (id, player, name, wave, points, kills, time, at, rules, longest, tape, day)
+           VALUES (:id, :player, :name, :wave, :points, :kills, :time, :now, :rules, :longest, :tape, :day)`,
+        { id, player, name, wave, points, kills, time, now, day, ...evidence },
       );
     });
   }
@@ -241,14 +285,14 @@ export class Store {
   /** The judge has spoken: either what the run was like, or why it is not believed. Another server may have been quicker. */
   settle(id: string, verdict: RunDetails | string): void {
     this.together(() => {
-      const trial = this.one<Row>('SELECT player, name, wave, points, kills, time, at FROM trials WHERE id = :id AND doubt IS NULL', { id });
+      const trial = this.one<Row & { day: string | null }>('SELECT player, name, wave, points, kills, time, at, day FROM trials WHERE id = :id AND doubt IS NULL', { id });
       if (!trial) return;
       if (typeof verdict === 'string') {
         this.run('UPDATE trials SET doubt = :verdict WHERE id = :id', { verdict, id });
         return;
       }
       this.run('DELETE FROM trials WHERE id = :id', { id });
-      this.enterBoth(trial, verdict);
+      this.enterEach(trial, verdict);
       this.rename(trial.player, trial.name);
     });
   }
@@ -258,21 +302,21 @@ export class Store {
   }
 
   /** What has become of a run he has handed in, or why it was refused. */
-  fate(id: string, player: string, now: number): Fate | 'result' {
+  fate(id: string, player: string, now: number, day: string | null = null): Fate | 'result' {
     const trial = this.one<{ doubt: string | null }>('SELECT doubt FROM trials WHERE id = :id', { id });
-    if (!trial) return this.standing(player, now);
+    if (!trial) return this.standing(player, now, day);
     return trial.doubt === null ? { state: 'checking' } : 'result';
   }
 
   // --- Lines ----------------------------------------------------------------------
 
   /** `details` come from a replay, and prove the run. */
-  private enterBoth(run: Omit<Row, 'span' | 'proven' | 'details'>, details: RunDetails | null): void {
-    const week = weekOf(run.at);
+  private enterEach({ day, ...run }: Omit<Row, 'span' | 'proven' | 'details'> & { day: string | null }, details: RunDetails | null): void {
     const evidence = { proven: details && run.points, details: details && JSON.stringify(details) };
-    for (const span of ['all', week]) this.enter({ ...run, span, ...evidence });
-    this.run("DELETE FROM bests WHERE span <> 'all' AND span < :oldest", { oldest: weekOf(run.at - WEEKS_KEPT * 7 * DAY) });
-    this.trim();
+    for (const span of this.spansOf(run.at, day)) this.enter({ ...run, span, ...evidence });
+    this.run(`DELETE FROM bests WHERE ${WEEKS} AND span < :oldest`, { oldest: weekOf(run.at - WEEKS_KEPT * 7 * DAY) });
+    this.run(`DELETE FROM bests WHERE ${DAYS} AND span < :oldest`, { oldest: OF_DAY + dayOf(run.at - (DAYS_KEPT - 1) * DAY) });
+    this.trim(day);
   }
 
   private enter({ player, span, name, wave, points, kills, time, at, proven, details }: Row): void {
@@ -287,7 +331,13 @@ export class Store {
     );
   }
 
-  private trim(): void {
+  private trim(day: string | null): void {
+    if (day) {
+      const span = OF_DAY + day;
+      const beyond = this.count(span) - MOST_A_DAY;
+      if (beyond > 0) this.run('DELETE FROM bests WHERE span = :span AND player IN (SELECT player FROM bests WHERE span = :span ORDER BY wave, points, time DESC, at DESC LIMIT :beyond)', { span, beyond });
+      return;
+    }
     const surplus = this.count('all') - MOST_PLAYERS;
     if (surplus <= 0) return;
     this.run('DELETE FROM bests WHERE player IN (SELECT player FROM bests WHERE span = \'all\' ORDER BY wave, points, time DESC, at DESC LIMIT :surplus)', { surplus });
@@ -313,17 +363,20 @@ export class Store {
     return { place: (ahead?.ahead ?? 0) + 1, total };
   }
 
-  standing(player: string, now: number): Standing {
+  standing(player: string, now: number, day: string | null = null): Standing {
     const all = this.placeOf(player, 'all');
-    const [next] = all.place > 1 ? this.top('all', 1, all.place - 1) : [];
-    return { state: 'placed', all, week: this.placeOf(player, weekOf(now)), ahead: next ? { name: next.name, wave: next.wave, points: next.points } : null };
+    const own = day ? this.placeOf(player, OF_DAY + day) : all;
+    const [next] = own.place > 1 ? this.top(day ? OF_DAY + day : 'all', 1, own.place - 1) : [];
+    return { state: 'placed', all, week: this.placeOf(player, weekOf(now)), ...(day && { day: own }), ahead: next ? { name: next.name, wave: next.wave, points: next.points } : null };
   }
 
   /** A page of it, from a place on or around the player. */
   board(span: Span, player: string | null, now: number, from: number | 'me' = 1): Board {
-    const thisWeek = weekOf(now);
-    const week = span === 'all' ? null : span === 'week' ? thisWeek : span;
-    const key = week ?? 'all';
+    const trials = isOfTrials(span);
+    /** The board of this kind that is still open. */
+    const latest = span === 'all' ? null : trials ? OF_DAY + dayOf(now) : weekOf(now);
+    const key = span === 'week' || span === 'day' || latest === null ? (latest ?? 'all') : span;
+    const kind = trials ? DAYS : WEEKS;
     const total = this.count(key);
     const show = ({ name, wave, points, kills, time, at, proven, details, player: owner }: Row, place: number): BoardRow => ({
       place,
@@ -340,12 +393,13 @@ export class Store {
     const you = own ? show(own, this.placeOf(own.player, key).place) : null;
     const first = from === 'me' ? Math.max(1, (you?.place ?? 1) - PAGE / 2) : from;
     const rows = this.top(key, PAGE, first).map((row, i) => show(row, first + i));
-    const next = (sql: string) => this.one<{ week: string | null }>(`SELECT ${sql}`, { week })?.week ?? null;
+    const next = (sql: string) => this.one<{ next: string | null }>(`SELECT ${sql} AS next FROM bests WHERE ${kind} AND span ${sql === 'max(span)' ? '<' : '>'} :key`, { key })?.next ?? null;
     return {
       span,
-      week,
-      earlier: week && next("max(span) AS week FROM bests WHERE span <> 'all' AND span < :week"),
-      later: week && (next("min(span) AS week FROM bests WHERE span <> 'all' AND span > :week") ?? (week < thisWeek ? thisWeek : null)),
+      week: latest && !trials ? key : null,
+      day: trials ? key.slice(OF_DAY.length) : null,
+      earlier: latest && next('max(span)'),
+      later: latest && (next('min(span)') ?? (key < latest ? latest : null)),
       total,
       rows,
       you,

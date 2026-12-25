@@ -4,6 +4,7 @@ import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
 import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FERRY, FORMATIONS, FOX, GATE, GROVE, GUARD, IAIDO, INTENT, isBoss, isBossWave, isLord, ISSEN, LAST, LEVIN, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, ORDEAL, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, SPIDER, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
 import { bondOf, isBonded, wakenedBy } from '../game/bonds';
+import { isDaily } from '../game/daily';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
 import { lastingPower } from '../game/progression';
@@ -318,6 +319,23 @@ export class GameApp implements GameCommands {
     this.setOut();
   }
 
+  /** The trial brings its own season and arms, and it is nobody's farthest run: the board of the day is the only one it counts for. */
+  startDaily(): void {
+    if (!this.ctx || this.lost) return;
+    this.endRun();
+    const seed = this.ladder.beginDaily();
+    if (seed === null) return;
+    this.toBeat = null;
+    this.presented.clear();
+    this.sim.startRun({ seed });
+    this.setOut();
+  }
+
+  again(): void {
+    if (this.hud.get().onTrial) this.startDaily();
+    else this.start();
+  }
+
   /** Calls a foe out of the book. */
   duel(kind: EnemyKind): void {
     if (!this.ctx || this.lost) return;
@@ -350,7 +368,7 @@ export class GameApp implements GameCommands {
     this.input.release();
     this.input.enabled = true;
     this.verdictLeft = 0;
-    this.hud.set({ screen: 'playing', banner: null, ladderOpen: false, duel: this.sim.state.duel?.kind ?? null, duelTime: 0, verdict: null, entrance: false });
+    this.hud.set({ screen: 'playing', banner: null, ladderOpen: false, duel: this.sim.state.duel?.kind ?? null, onTrial: isDaily(this.sim.state.seed), duelTime: 0, verdict: null, entrance: false });
   }
 
   pause(): void {
@@ -1018,7 +1036,7 @@ export class GameApp implements GameCommands {
 
   private saveBest(): void {
     const { result } = this;
-    if (!this.running || this.sim.state.duel || !surpasses(result, this.hud.get().best)) return;
+    if (!this.running || this.sim.state.duel || isDaily(this.sim.state.seed) || !surpasses(result, this.hud.get().best)) return;
     writeRecord(result);
     this.hud.set({ best: result });
   }

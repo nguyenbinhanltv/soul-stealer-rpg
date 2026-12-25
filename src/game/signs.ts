@@ -1,11 +1,13 @@
 /** What the seed of a run holds in store: which lord ends a zone, and which omen hangs over a wave. How omens run their course is told in omens.ts. */
 import { BLOOD, ECLIPSE, OMEN_ORDER, OMENS_FROM, SWORN, zoneOf } from './config';
 import { Math } from './exact';
+import { isDaily, dailyTerms } from './daily';
 import type { LordKind, OmenId } from './types';
 import type { World } from './world';
 
-/** The seed decides where a run begins in the round, and which way round it goes. */
+/** The seed decides where a run begins in the round, and which way round it goes. The trial of the day has one omen from beginning to end. */
 export function omenOf(seed: number, wave: number): OmenId | null {
+  if (isDaily(seed)) return dailyTerms(seed).omen;
   const zone = zoneOf(wave);
   if (zone < OMENS_FROM) return null;
   const count = OMEN_ORDER.length;

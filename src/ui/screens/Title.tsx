@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { DAILY } from '../../game/config';
 import { count } from '../format';
 import { useFocusWhen } from '../hooks';
 import { ArmsChoice } from '../parts/ArmsChoice';
@@ -7,6 +8,7 @@ import { SeasonChoice } from '../parts/Choice';
 import { Icon } from '../parts/icons';
 import { tap } from '../parts/tap';
 import { ControlList } from '../parts/ControlList';
+import { Outdated } from '../parts/Outdated';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
 
@@ -16,20 +18,6 @@ function BestRun() {
   return (
     <p>
       Best run wave {best.wave}, {count(best.points)} points
-    </p>
-  );
-}
-
-/** Now and then a page stays open for so long that the leaderboard has forgotten the game it plays. */
-function Outdated() {
-  const outdated = useHud((s) => s.outdated);
-  if (!outdated) return null;
-  return (
-    <p className="title__outdated" role="status">
-      The game has changed since this page was opened. Runs no longer reach the leaderboard.{' '}
-      <button type="button" className="link" onClick={() => location.reload()}>
-        Load the new version
-      </button>
     </p>
   );
 }
@@ -77,8 +65,9 @@ export function Title({ game, open, touch }: MenuScreenProps<GameCommands>) {
         </Button>
         <Button onClick={() => game.openLadder('all')}>Leaderboard</Button>
         <Button onClick={() => game.openRecord()}>Book of souls</Button>
+        <Button onClick={() => game.openLadder('day')}>{DAILY.meaning}</Button>
         <BestRun />
-        <Outdated />
+        <Outdated className="title__outdated" />
       </div>
       <ArmsChoice onChange={(arms) => game.setArms(arms)} />
       <SeasonChoice onChange={(biome) => game.setBiome(biome)} />
