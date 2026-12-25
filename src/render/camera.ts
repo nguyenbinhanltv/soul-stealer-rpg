@@ -7,6 +7,10 @@ import type { Shot } from './shot';
 
 const PLAY: Shot = { distance: 18.5, pitch: 0.82, yaw: 0, lift: 0.9, aside: 0, fov: 30 };
 const BOSS: Shot = { distance: 22, pitch: 0.78, yaw: 0, lift: 1.3, aside: 0, fov: 31 };
+/** Nobody is left, and he puts his sword away: close enough to see his hands. */
+const HUSH: Shot = { distance: 11.5, pitch: 0.52, yaw: 0, lift: 1.05, aside: 0, fov: 30 };
+/** The same with his crane above him, which wants to be in the picture. */
+const HUSH_WINGED: Shot = { distance: 14.2, pitch: 0.55, yaw: 0, lift: 1.6, aside: 0, fov: 30 };
 /** A ghost gate stands at the rim and is as tall as a house, so a little of that. */
 const GATE: Shot = { distance: 20, pitch: 0.76, yaw: 0, lift: 1.2, aside: 0, fov: 31 };
 const TITLE: Shot = { distance: 8.2, pitch: 0.075, yaw: 0.42, lift: 1.62, aside: 0.26, fov: 32 };
@@ -68,6 +72,21 @@ const SHARES = [0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6];
 const COMPOSED_ASPECT = 1.45;
 const NARROWEST = 0.46;
 
+/** How near and how far a hand may take the camera, how far from the middle and how high it may look, and how softly it follows. */
+const ROAM = { near: 1.5, far: 24, field: 12, low: 0.15, high: 5, above: 0.3, steepest: 1.5, ease: 12 };
+
+interface Roaming {
+  readonly at: Shot;
+  /** Where the hand has put it. */
+  readonly to: Shot;
+  readonly focus: Vector3;
+  readonly towards: Vector3;
+}
+
+/** He stands still with his sword on its way home or there already, and nothing else is going on. */
+const isHushed = ({ enemies, offer, player, wheel }: Readonly<SimState>) =>
+  (player.action === 'sheathe' || (player.home && player.action === 'idle')) && !offer && wheel.presence === 0 && !enemies.some(({ hp }) => hp > 0);
+
 export class CameraRig {
   /** Scales shake; the app lowers it for people who prefer reduced motion. */
   shakeScale = 1;
@@ -81,6 +100,7 @@ export class CameraRig {
   private readonly fit = { share: 0.35, distance: 0 };
   private readonly lens = { fov: 30, distance: 0 };
   private trauma = 0;
+  private jolt = 0;
   private snapped = false;
   /** What a hand has done to the view of a page, and 1 as long as none has touched it. */
   private readonly orbit = { yaw: 0, pitch: 0, zoom: 1, sway: 1 };
@@ -94,12 +114,22 @@ export class CameraRig {
   /** What is drawn in the end: the shot and the point looked at, mixed with those of an entrance. */
   private readonly view: Shot = { ...TITLE };
   private readonly eye = new Vector3();
+  /** A hand has the camera, and he no longer. */
+  private roaming: Roaming | null = null;
 
   constructor(private readonly camera: PerspectiveCamera) {}
 
   /** 0.2 is a tap, 0.6 a heavy impact. Adds up and saturates at 1. */
   shake(amount: number): void {
     this.trauma = Math.min(1, this.trauma + amount);
+    this.jolt = Math.max(this.jolt, amount);
+  }
+
+  /** The hardest shake since this was last asked. */
+  takeJolt(): number {
+    const { jolt } = this;
+    this.jolt = 0;
+    return jolt;
   }
 
   /** Nudges the view along a direction on the ground. */
@@ -130,8 +160,41 @@ export class CameraRig {
     this.rising?.leave();
   }
 
-  /** Turns the page about, in radians. */
+  /** Gives the camera away, from where it stands, for as long as the game waits; and takes it back. */
+  roam(on: boolean): void {
+    const { eye, view } = this;
+    this.roaming = on ? { at: { ...view }, to: { ...view }, focus: eye.clone(), towards: eye.clone() } : null;
+  }
+
+  /** How far it is to what the camera looks at. */
+  get reach(): number {
+    return this.roaming?.at.distance ?? this.view.distance;
+  }
+
+  /** Moves what is looked at, in shares of the height of the picture: to the right, and up or, seen from above, away. */
+  drift(right: number, up: number): void {
+    const { roaming } = this;
+    if (!roaming) return;
+    const { to, towards } = roaming;
+    const size = 2 * to.distance * Math.tan(MathUtils.degToRad(to.fov / 2));
+    const steep = Math.sin(Math.max(0, to.pitch));
+    towards.x += (Math.cos(to.yaw) * right - Math.sin(to.yaw) * up * steep) * size;
+    towards.z += (-Math.sin(to.yaw) * right - Math.cos(to.yaw) * up * steep) * size;
+    towards.y = MathUtils.clamp(towards.y + up * Math.cos(to.pitch) * size, ROAM.low, ROAM.high);
+    const away = Math.hypot(towards.x, towards.z);
+    if (away > ROAM.field) {
+      towards.x *= ROAM.field / away;
+      towards.z *= ROAM.field / away;
+    }
+  }
+
+  /** Turns the page about, in radians, or the camera about whatever it looks at. */
   turn(yaw: number, pitch: number): void {
+    if (this.roaming) {
+      this.roaming.to.yaw += yaw;
+      this.roaming.to.pitch += pitch;
+      return;
+    }
     const { orbit } = this;
     orbit.yaw += yaw;
     orbit.pitch = MathUtils.clamp(orbit.pitch + pitch, -1, 1);
@@ -140,6 +203,10 @@ export class CameraRig {
 
   /** Goes nearer (below 1) or further away. */
   approach(factor: number): void {
+    if (this.roaming) {
+      this.roaming.to.distance = MathUtils.clamp(this.roaming.to.distance * factor, ROAM.near, ROAM.far);
+      return;
+    }
     this.orbit.zoom = MathUtils.clamp(this.orbit.zoom * factor, ORBIT.near, ORBIT.far);
   }
 
@@ -155,10 +222,14 @@ export class CameraRig {
 
   update(frame: FrameInfo, sim: Readonly<SimState>, anchors: PlayerAnchors): void {
     const { dt, time } = frame;
+    if (this.roaming) {
+      this.wander(this.roaming, dt);
+      return;
+    }
     this.beheld = sim.phase === 'playing' ? Math.max(0, this.beheld - frame.simDt) : 0;
     const boss = sim.boss ? sim.enemies.find((e) => e.id === sim.boss?.enemyId) : undefined;
     const gate = boss ? undefined : sim.enemies.find((e) => e.kind === 'gate');
-    const want = sim.phase === 'gallery' ? this.open(sim, time) : sim.phase === 'title' ? TITLE : sim.phase === 'dead' ? DEAD : sim.myriad.active ? CALL : boss ? BOSS : gate ? GATE : this.beheld > 0 ? SEASON : PLAY;
+    const want = sim.phase === 'gallery' ? this.open(sim, time) : sim.phase === 'title' ? TITLE : sim.phase === 'dead' ? DEAD : sim.myriad.active ? CALL : boss ? BOSS : gate ? GATE : this.beheld > 0 ? SEASON : this.shakeScale === 1 && isHushed(sim) ? (sim.crane.phase === 'away' ? HUSH : HUSH_WINGED) : PLAY;
     const damp = (from: number, to: number, rate: number) => (this.snapped ? MathUtils.damp(from, to, rate, dt) : to);
 
     this.fitLens(want);
@@ -248,6 +319,22 @@ export class CameraRig {
       camera.fov = view.fov;
       camera.updateProjectionMatrix();
     }
+    camera.updateMatrixWorld();
+  }
+
+  private wander({ at, to, focus, towards }: Roaming, dt: number): void {
+    const { camera } = this;
+    // Never under the water, and never quite overhead.
+    to.pitch = MathUtils.clamp(to.pitch, Math.asin(MathUtils.clamp((ROAM.above - towards.y) / to.distance, -1, 1)), ROAM.steepest);
+    const ease = (from: number, wanted: number) => MathUtils.damp(from, wanted, ROAM.ease, dt);
+    at.yaw = ease(at.yaw, to.yaw);
+    at.pitch = ease(at.pitch, to.pitch);
+    at.distance = ease(at.distance, to.distance);
+    focus.lerp(towards, 1 - Math.exp(-ROAM.ease * dt));
+    const flat = Math.cos(at.pitch) * at.distance;
+    camera.position.set(focus.x + Math.sin(at.yaw) * flat, Math.max(ROAM.above, focus.y + Math.sin(at.pitch) * at.distance), focus.z + Math.cos(at.yaw) * flat);
+    camera.lookAt(focus);
+    camera.clearViewOffset();
     camera.updateMatrixWorld();
   }
 

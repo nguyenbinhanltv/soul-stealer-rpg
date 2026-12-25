@@ -1,13 +1,15 @@
 /** Runs every enemy: who thinks for whom, how they keep apart, and when the fallen are cleared away. */
 import { constrain } from '../arena';
-import { ARENA, isBoss, PLAYER, TICK } from '../config';
+import { ARENA, HURL, PLAYER, TICK } from '../config';
 import { Math } from '../exact';
+import { soar } from '../forms';
 import { dropWarning } from '../hazards';
+import { rollOn, smash } from '../hurl';
 import { countDown, length, removeWhere, share, turnTowards } from '../math';
 import type { EliteTrait, EnemyKind } from '../types';
 import { findEnemy, type Enemy, type World } from '../world';
 import { updateBrute } from './brute';
-import { animDone, halt, isAlive, isAloft, isSunken, setAnim, showGait, spawnEnemy, walk } from './common';
+import { animDone, halt, isAlive, isAloft, isHeavy, isSunken, setAnim, showGait, spawnEnemy, walk } from './common';
 import { crownDragon, floatDragon, tickDragon, updateDragon } from './dragon';
 import { updateFangs } from './fangs';
 import { plantGate, updateGate } from './gate';
@@ -20,7 +22,9 @@ import { maySlip, slip, slipOut, updateTraits } from './traits';
 import { crownWarden, tickWarden, updateWarden } from './warden';
 import { hover, updateWisp } from './wisp';
 
+/** Who flies glides on over the water; anyone else digs in. */
 const PUSH_DECAY = share(9);
+const GLIDE = share(HURL.drag);
 const FALL_SPEED = 9;
 /** Seconds a water ghost stays up once it has stopped reeling. */
 const GASP = 0.8;
@@ -66,7 +70,7 @@ const fall = (enemy: Enemy) => {
 
 function updateEnemy(w: World, enemy: Enemy): void {
   // Struck in the middle of a leap it comes down where it is.
-  if (enemy.kind === 'toad' && enemy.anim !== 'attack') fall(enemy);
+  if (enemy.kind === 'toad' && enemy.anim !== 'attack' && enemy.thrown === 0) fall(enemy);
   switch (enemy.anim) {
     case 'death':
       halt(enemy);
@@ -92,7 +96,7 @@ function updateEnemy(w: World, enemy: Enemy): void {
 
 /** With the ronin fallen they finish rising, landing or dying; then they turn away and drift off. */
 function loseInterest(w: World, enemy: Enemy): void {
-  if (enemy.anim === 'spawn' || enemy.anim === 'death' || (isAloft(enemy) && enemy.attack !== 'art')) {
+  if (enemy.anim === 'spawn' || enemy.anim === 'death' || enemy.thrown > 0 || (isAloft(enemy) && enemy.attack !== 'art')) {
     updateEnemy(w, enemy);
     return;
   }
@@ -120,7 +124,7 @@ function loseInterest(w: World, enemy: Enemy): void {
 }
 
 /** Whoever is in the air, or deep in the water, gets in nobody's way, and the drowned walk through a gate. */
-const passesBy = (enemy: Enemy) => enemy.kind === 'gate' || isAloft(enemy) || isSunken(enemy) || (enemy.kind === 'mada' && enemy.anim === 'attack');
+const passesBy = (enemy: Enemy) => enemy.kind === 'gate' || enemy.thrown > 0 || isAloft(enemy) || isSunken(enemy) || (enemy.kind === 'mada' && enemy.anim === 'attack');
 
 function separate(enemies: readonly Enemy[]): void {
   for (let i = 0; i < enemies.length; i++) {
@@ -161,16 +165,16 @@ function makeWay(w: World, enemy: Enemy): void {
   enemy.z += (distance > 0 ? dz / distance : 1) * overlap * 0.3;
 }
 
-export const isHeavy = (enemy: Enemy) => enemy.kind === 'brute' || enemy.kind === 'gate' || isBoss(enemy);
-
 function move(w: World, enemy: Enemy): void {
   if (isAloft(enemy) || enemy.kind === 'gate') return;
   enemy.x += (enemy.vx + enemy.pushX) * TICK;
   enemy.z += (enemy.vz + enemy.pushZ) * TICK;
-  enemy.pushX -= enemy.pushX * PUSH_DECAY;
-  enemy.pushZ -= enemy.pushZ * PUSH_DECAY;
+  const slows = enemy.surge ? GLIDE : PUSH_DECAY;
+  enemy.pushX -= enemy.pushX * slows;
+  enemy.pushZ -= enemy.pushZ * slows;
   if (isAlive(enemy) && !isHeavy(enemy) && !passesBy(enemy)) makeWay(w, enemy);
-  constrain(enemy, enemy.radius);
+  const stone = constrain(enemy, enemy.radius);
+  if (stone) smash(w, enemy, stone.x, stone.z);
 }
 
 const isGone = (enemy: Enemy) => enemy.anim === 'death' && animDone(enemy);
@@ -183,13 +187,16 @@ export function updateEnemies(w: World): void {
   for (let i = 0; i < count; i++) {
     const enemy = enemies[i];
     enemy.steadyLeft = countDown(enemy.steadyLeft);
+    enemy.groundedLeft = countDown(enemy.groundedLeft);
     if (isAlive(enemy) && !calm) tickMind(w, enemy);
     if (calm) loseInterest(w, enemy);
     else updateEnemy(w, enemy);
+    soar(w, enemy);
     if (enemy.kind === 'wisp') hover(w, enemy);
     else if (enemy.kind === 'dragon') floatDragon(w, enemy);
   }
   updateTraits(w);
+  rollOn(w);
   separate(enemies);
   for (const enemy of enemies) move(w, enemy);
   removeWhere(enemies, isGone);

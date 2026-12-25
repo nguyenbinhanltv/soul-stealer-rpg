@@ -97,6 +97,8 @@ function rush(w: World, kasa: Enemy): void {
     if (!kasa.struck && inCircle(w, kasa.x, kasa.z, warning.width / 2) && covers(w, warning)) {
       kasa.struck = true;
       hurtPlayer(w, kasa);
+      // His sword may have thrown it off its way.
+      if (kasa.anim !== 'attack') return;
     }
   }
   if (kasa.way <= 0) land(w, kasa);

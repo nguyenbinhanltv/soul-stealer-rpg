@@ -385,14 +385,36 @@ export function createWater(ctx: RenderContext): SceneSystem {
           splash(event.x, event.z, 0.9, 3.4, 1.2);
           dashTrail = ISSEN.lands;
           break;
+        case 'toll':
+          splash(event.x, event.z, event.full ? 1.4 : 0.4, event.full ? 9 : 3, event.full ? 2 : 1, 3);
+          if (event.full) splash(event.x, event.z, 1, 5.5, 2.4, 4);
+          break;
         case 'issenLand':
           splash(event.x, event.z, 1.3, 5, 1.6, 3);
           break;
+        case 'sheathed':
+          splash(event.x, event.z, 0.5, 2.2, 1.6, 4);
+          break;
         case 'slash':
-          splash(event.x + Math.sin(event.facing) * 1.4, event.z + Math.cos(event.facing) * 1.4, 0.28, 3, 0.8, 5);
+          if (event.drawn) splash(event.x + Math.sin(event.facing) * 1.8, event.z + Math.cos(event.facing) * 1.8, 0.9, 5.5, 1.1, 4);
+          if (event.form === 'whirl') splash(event.x, event.z, 0.8, 5.5, 1, 4);
+          else if (event.form === 'rise') splash(event.x + Math.sin(event.facing) * 1.3, event.z + Math.cos(event.facing) * 1.3, 0.8, 3.4, 1.1, 4);
+          else splash(event.x + Math.sin(event.facing) * 1.4, event.z + Math.cos(event.facing) * 1.4, 0.28, 3, 0.8, 5);
+          break;
+        case 'landed':
+          splash(event.x, event.z, 1, 3.6, 1.4, 4);
           break;
         case 'bladeImpact':
           splash(event.x, event.z, event.archetype === 'crush' ? 1.3 : 0.6, event.archetype === 'crush' ? 4.5 : 2.4, 1.5, 4);
+          break;
+        case 'boltTurned':
+          splash(event.x, event.z, 0.7, 3.6, 1.2, 4);
+          break;
+        case 'parry':
+          splash(event.x, event.z, 1.1, 4.4, 1.3, 4);
+          break;
+        case 'returnEnd':
+          if (event.hit) splash(event.x, event.z, 0.8, 3, 1.2, 4);
           break;
         case 'crescent':
           splash(event.x, event.z, 1, 5, 1.1, 4);
@@ -434,6 +456,9 @@ export function createWater(ctx: RenderContext): SceneSystem {
         case 'artDraw':
         case 'groundImpact':
           splash(event.x, event.z, 1.2, 5, 1.6, 3);
+          break;
+        case 'collide':
+          splash(event.x, event.z, 0.8, 3 + event.count, 1.3, 4);
           break;
         case 'crash':
         case 'slip':

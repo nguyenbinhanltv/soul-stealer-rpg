@@ -6,19 +6,29 @@ import { stylize } from '../stylized';
 
 const UP = new Vector3(0, 1, 0);
 /** How large each plant stands and how it is tinted in each season. */
-const LOOK: Record<'pad' | 'flower' | 'reed', Record<BiomeId, { size: number; tint: Color }>> = {
+const LOOK: Record<'pad' | 'flower' | 'bloom' | 'reed', Record<BiomeId, { size: number; tint: Color }>> = {
   pad: {
     spring: { size: 1, tint: new Color('#ffffff') },
+    summer: { size: 1.22, tint: new Color('#c4e8a8') },
     autumn: { size: 0.92, tint: new Color('#d99a5a') },
     winter: { size: 0.6, tint: new Color('#7d8a90') },
   },
   flower: {
     spring: { size: 1, tint: new Color('#ffffff') },
+    summer: { size: 1.55, tint: new Color(1.7, 1.35, 1.5) },
     autumn: { size: 0.8, tint: new Color('#ffb9a0') },
+    winter: { size: 0, tint: new Color('#ffffff') },
+  },
+  // Flowers that only open in summer.
+  bloom: {
+    spring: { size: 0, tint: new Color('#ffffff') },
+    summer: { size: 1.2, tint: new Color(1.9, 1.75, 1.8) },
+    autumn: { size: 0, tint: new Color('#ffb9a0') },
     winter: { size: 0, tint: new Color('#ffffff') },
   },
   reed: {
     spring: { size: 1, tint: new Color('#ffffff') },
+    summer: { size: 1.18, tint: new Color('#c4f08a') },
     autumn: { size: 1.05, tint: new Color('#e0a865') },
     winter: { size: 0.8, tint: new Color('#b9b6ad') },
   },
@@ -30,13 +40,14 @@ export function createFlora(ctx: RenderContext): SceneSystem {
   const kinds = [
     { kind: 'pad' as const, node: 'lotus_pad', places: lotus, wind: 0, lift: 0.012 },
     { kind: 'flower' as const, node: 'lotus_flower', places: lotus.filter((_, i) => i % 3 === 0), wind: 0, lift: 0.03 },
+    { kind: 'bloom' as const, node: 'lotus_flower', places: lotus.filter((_, i) => i % 3 === 1), wind: 0, lift: 0.03 },
     { kind: 'reed' as const, node: 'reeds', places: assets.anchors('diorama', 'anchor_reed_'), wind: 0.22, lift: 0 },
   ].map(({ kind, node, places, wind, lift }) => {
     const part = assets.parts('props', node)[0];
     const material = stylize((part.material as MeshStandardMaterial).clone(), env, { rim: 0.35, wind, softNormals: kind === 'reed' });
     material.side = DoubleSide;
     const mesh = new InstancedMesh(part.geometry, material, places.length);
-    mesh.name = node;
+    mesh.name = kind === 'bloom' ? 'lotus_bloom' : node;
     mesh.castShadow = kind !== 'pad';
     mesh.receiveShadow = true;
     if (kind !== 'pad') mesh.layers.enable(LAYER_REFLECT);

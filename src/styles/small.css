@@ -116,6 +116,14 @@
   .health__max {
     font-size: 16px;
   }
+  .health__mail {
+    margin-left: 5px;
+    font-size: 15px;
+  }
+  .health__petals::before {
+    bottom: 9px;
+    height: 1.5px;
+  }
   .meter--health {
     height: 8px;
   }
@@ -236,7 +244,7 @@
     line-height: 1.35;
     text-wrap: balance;
   }
-  .ui[data-touch='true'] .controls--compact .controls__row {
+  .ui:is([data-touch='true'], [data-pad]) .controls--compact .controls__row {
     min-height: 0;
   }
 
@@ -336,7 +344,7 @@
     margin: 6px 0 8px;
   }
   /* Beside the seasons there is no room left for the controls. They are in the pause menu as well. */
-  .ui[data-touch='true'] .title .controls--compact {
+  .ui:is([data-touch='true'], [data-pad]) .title .controls--compact {
     display: none;
   }
   .paused {
@@ -476,6 +484,21 @@
   }
   .choice--season {
     justify-content: space-between;
+    gap: 6px;
+  }
+  /* Four of them have to share the width of a phone. */
+  .choice--season .choice__option {
+    column-gap: 5px;
+  }
+  .choice--season .icon {
+    width: 20px;
+    height: 20px;
+  }
+  .season__name {
+    font-size: 18px;
+  }
+  .season__meaning {
+    font-size: 12px;
   }
   .title .controls {
     margin-top: 18px;

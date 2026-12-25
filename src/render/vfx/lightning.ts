@@ -5,7 +5,7 @@
 import { Color, PlaneGeometry, Vector3 } from 'three';
 import type { GameEvent, SimState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
-import { HEAVEN, MAX_TIER } from '../../game/config';
+import { BOUND, HEAVEN, MAX_TIER } from '../../game/config';
 import { BLESSING_COLORS, STORM_COLOR, TIER_COLORS } from '../palette';
 import { LiveBatch } from './batch';
 import type { Kit } from './kit';
@@ -68,6 +68,8 @@ const MAX_JOINTS = 12;
 const STORM = { height: 11, width: 0.5, life: 0.42 };
 /** The one that a sword calls down meets it at its pommel, and those that leap from there are a little stronger than others. */
 const CALLED = { foot: 1.3, width: 0.46, leaps: 0.38 };
+/** The one a dash calls down. */
+const DASHED = { width: 0.4, reach: 2 };
 /** Metres between two bends, and how far they stray, as a share of the length up to a limit. */
 const BEND = { every: 0.55, share: 0.13, most: 0.42 };
 /** Shapes a bolt takes one after another, and its side branch. */
@@ -137,6 +139,10 @@ export function createLightning(kit: Kit): SceneSystem {
 
   const strike = (e: Extract<GameEvent, { type: 'thunder' }>) => {
     const tint = e.divine ? TIER_COLORS[MAX_TIER] : BLESSING_COLORS.thunder;
+    if (!e.divine && e.fromY === BOUND.storm.sky) {
+      strikeDown(e, tint);
+      return;
+    }
     const bolt = pool.take(clock.now, LIFE);
     bolt.from.set(e.fromX, e.fromY, e.fromZ);
     bolt.to.set(e.x, e.y, e.z);
@@ -164,6 +170,25 @@ export function createLightning(kit: Kit): SceneSystem {
     bolt.width = width;
     bolt.falls = true;
     bolt.tint.copy(tint);
+  };
+
+  /** Phong Lôi: out of the sky, on whoever his dash has just cut. */
+  const strikeDown = ({ x, y, z }: Extract<GameEvent, { type: 'thunder' }>, tint: Color) => {
+    const { now } = clock;
+    descend(x, y, z, DASHED.width, tint);
+    const star = glints.add('star', now, 0.3, x, y, z, 2);
+    star.turn = rand(0, 3);
+    star.tint.copy(tint);
+    star.power = 1.5;
+    star.pull = 1;
+    const ring = marks.add('ring', now, 0.45, x, z, DASHED.reach);
+    ring.from = 0.3;
+    ring.line = 0.2;
+    ring.tint.copy(tint);
+    ring.power = 0.8;
+    sparks.burst(CRACKLE, 16, x, y, z, 0, 0.3, 0, tint);
+    sparks.burst(SPRAY, 10, x, 0.05, z, 0, 1, 0, env.palette.rim);
+    env.flash(x, 1.6, z, tint, 2, 0.32, 7);
   };
 
   /** The sword stands in the ground, and heaven answers it. */

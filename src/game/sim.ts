@@ -16,6 +16,7 @@ import { advanceWarnings, updateHazards } from './hazards';
 import { updateLock } from './lock';
 import { countDown } from './math';
 import { advanceOmen, seekLight } from './omens';
+import { swear } from './oaths';
 import { freeOrbs, updateOrbs } from './orbs';
 import { restInPeace, updatePlayer } from './player';
 import { drainFervor, refreshMultipliers } from './progression';
@@ -25,12 +26,14 @@ import { isRiding, leapOff } from './ride';
 import { Rng } from './rng';
 import { omenOf } from './signs';
 import { flow } from './still';
-import type { BladeArchetype, BladeTier, EnemyKind, Exhibit, GameEvent, PlayerInput, RunOptions, Sim } from './types';
-import { setAction } from './vitals';
+import { updateToll } from './toll';
+import { updateReturned } from './turning';
+import type { BladeArchetype, BladeTier, EnemyKind, Exhibit, GameEvent, OathId, PlayerInput, RunOptions, Sim } from './types';
+import { setAction, wearMail } from './vitals';
 import { beginVigil, keepVigil, updateBlades } from './volley';
 import { changeSeason, startWave, updateWaves } from './waves';
 import { weighFervor } from './wheel';
-import { createBlessings, createCrane, createFormation, createIntent, createMyriad, createPlayer, createRide, createStill, createWorld, emit, findEnemy, type World } from './world';
+import { createBlessings, createCrane, createFormation, createIntent, createMyriad, createPlayer, createRide, createStill, createToll, createWorld, emit, findEnemy, type World } from './world';
 
 type BladeSet = readonly (readonly [BladeArchetype, BladeTier])[];
 
@@ -75,6 +78,10 @@ function beginTick(w: World, foesMove: boolean): void {
   for (const crescent of state.crescents) {
     crescent.px = crescent.x;
     crescent.pz = crescent.z;
+  }
+  for (const bolt of state.returned) {
+    bolt.px = bolt.x;
+    bolt.pz = bolt.z;
   }
   state.wheel.px = state.wheel.x;
   state.wheel.pz = state.wheel.z;
@@ -130,9 +137,11 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
     return;
   }
   updateCrescents(w);
+  updateReturned(w);
   updateLock(w, input.cycleTarget);
   updateBlades(w);
   updateMyriad(w);
+  updateToll(w, heard);
   updateRelics(w);
   updateCrane(w);
   updateOrbs(w);
@@ -140,6 +149,7 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
   if (w.state.duel) updateDuel(w);
   else updateWaves(w);
   drainFervor(w);
+  wearMail(w);
   weighFervor(w);
   refreshMultipliers(w);
   gatherIntent(w, heard);
@@ -150,6 +160,7 @@ function mourn(w: World, foesMove: boolean): void {
   restInPeace(w);
   if (foesMove) moveFoes(w);
   updateCrescents(w);
+  updateReturned(w);
   updateRelics(w);
   mournFor(w);
   keepVigil(w);
@@ -190,6 +201,7 @@ function clearField(w: World): void {
   state.enemies.length = 0;
   state.orbs.length = 0;
   state.projectiles.length = 0;
+  state.returned.length = 0;
   state.telegraphs.length = 0;
   state.shockwaves.length = 0;
   state.billows.length = 0;
@@ -209,17 +221,23 @@ function clearField(w: World): void {
   state.volley.cooldownLeft = 0;
   state.wheel.presence = 0;
   w.bell = null;
+  w.heard.length = 0;
+  state.toll.age = -1;
   if (isRiding(state.player)) setAction(state.player, 'idle');
   Object.assign(state.still, createStill());
   Object.assign(state.ride, createRide());
   Object.assign(state.myriad, createMyriad());
   w.volley.manualLock = false;
+  w.volley.called = false;
+  w.volley.free = false;
+  w.volley.holds = false;
+  w.volley.pointed = false;
   w.arsenal.mergeLeft = 0;
   director.groups = [];
   director.queue.length = 0;
   resetFan(w);
   for (const blade of state.blades) {
-    blade.partnerId = 0;
+    blade.partnerId = blade.markId = 0;
     setBladePhase(blade, 'orbit');
     snapToFan(w, blade);
   }
@@ -253,9 +271,11 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   Object.assign(state.intent, createIntent());
   state.wheel.ready = false;
   Object.assign(state.crane, createCrane());
+  Object.assign(state.toll, createToll());
   state.volley.cooldown = VOLLEY.cooldown;
   Object.assign(state.formation, createFormation());
   Object.assign(state.blessings, createBlessings());
+  state.oath = null;
   Object.assign(state.rank, { index: 0, points: 0, floor: 0, next: rankFrom(1), tempered: 0 });
   Object.assign(state.stats, { time: 0, kills: 0, bossKills: 0, merges: 0, damageDealt: 0, damageTaken: 0 });
   Object.assign(state.wave, { number: 1, remaining: 0, phase: 'intermission', timer: 0 });
@@ -302,7 +322,7 @@ function gotoWave(w: World, number: number): void {
   if (w.state.phase !== 'playing') startRun(w);
   const { player, wave } = w.state;
   clearField(w);
-  if (player.action === 'cast' || player.action === 'recall' || player.action === 'myriad') setAction(player, 'idle');
+  if (player.action === 'cast' || player.action === 'point' || player.action === 'recall' || player.action === 'myriad') setAction(player, 'idle');
   wave.number = Math.max(1, Math.round(number));
   changeSeason(w, w.state.biome, omenOf(w.state.seed, wave.number));
   startWave(w);
@@ -326,11 +346,11 @@ function hurtBoss(w: World, fraction: number): void {
   if (warden.hp === 0) defeat(w, warden);
 }
 
-function offerNow(w: World): void {
+function offerNow(w: World, oath?: OathId): void {
   if (w.state.phase !== 'playing') return;
   clearField(w);
   w.state.wave.phase = 'intermission';
-  beginOffer(w);
+  beginOffer(w, oath);
 }
 
 export function createSim(): Sim {
@@ -353,9 +373,10 @@ export function createSim(): Sim {
       gotoWave: (number) => gotoWave(w, number),
       spawn: (kind, x, z, trait) => raise(w, kind, x, z, trait).id,
       hurtBoss: (fraction) => hurtBoss(w, fraction),
-      offer: () => offerNow(w),
+      offer: (oath) => offerNow(w, oath),
       callCrane: () => callCrane(w),
       bless: (blessing) => bless(w, blessing),
+      swear: (oath) => swear(w, oath),
       omen: (id) => changeSeason(w, w.state.biome, id),
     },
   };

@@ -1,9 +1,12 @@
 import type { KeyboardEvent, ReactNode, Ref } from 'react';
+import type { PadButton } from '../../engine/gamepad';
+import { useHud } from '../store';
+import { PadKey } from './PadKey';
 
 interface ButtonProps {
   children: ReactNode;
   onClick(): void;
-  /** A key that does the same thing. */
+  /** A key that does the same thing. On a gamepad that is the start button, and only for the primary one. */
   hint?: string;
   primary?: boolean;
   ref?: Ref<HTMLButtonElement>;
@@ -18,7 +21,7 @@ export function Button({ children, onClick, hint, primary = false, ref }: Button
   return (
     <button ref={ref} type="button" className={primary ? 'button button--primary display' : 'button display'} onClick={onClick} onKeyDown={ignoreHeldKey}>
       {children}
-      {hint && <KeyHint>{hint}</KeyHint>}
+      {hint && <KeyHint pad="start">{hint}</KeyHint>}
     </button>
   );
 }
@@ -28,11 +31,12 @@ export function Key({ children }: { children: ReactNode }) {
   return <kbd className="key">{children}</kbd>;
 }
 
-/** A key cap beside something that already has a name, so screen readers skip it. */
-export function KeyHint({ children }: { children: ReactNode }) {
+/** A key cap, or that of a gamepad's button, beside something that already has a name, so screen readers skip it. */
+export function KeyHint({ children, pad }: { children: ReactNode; pad: PadButton }) {
+  const brand = useHud((s) => s.pad);
   return (
     <span className="key-hint" aria-hidden="true">
-      <Key>{children}</Key>
+      {brand ? <PadKey brand={brand} part={pad} /> : <Key>{children}</Key>}
     </span>
   );
 }

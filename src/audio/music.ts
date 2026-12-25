@@ -1,4 +1,4 @@
-/** The score: three seasons of sparse strings and bells over a drone, and drums when there is a fight. */
+/** The score: four seasons of sparse strings and bells over a drone, and drums when there is a fight. */
 import type { BiomeId, SimState } from '../game/types';
 import { pitchOf, type Cue } from './cues';
 
@@ -29,6 +29,17 @@ export const SEASONS: Record<BiomeId, Season> = {
       [7, _, 8, 7, _, 5, _, _, 6, _, 5, 3, _, _, _, _],
       [3, _, 5, 6, _, 7, _, _, 5, _, _, _, _, _, _, _],
       [10, _, 8, _, 7, _, 5, _, 6, _, _, 5, _, _, _, _],
+    ],
+  },
+  summer: {
+    pace: 0.36,
+    voice: 'string',
+    octave: 0,
+    phrases: [
+      [5, 6, 7, _, 9, _, 7, _, 8, 7, _, 5, _, _, _, _],
+      [10, _, 9, 7, _, 8, _, 7, _, 5, 6, _, 5, _, _, _],
+      [5, _, 7, 5, _, 8, _, _, 7, _, 9, _, 10, _, _, _],
+      [7, 8, _, 7, 5, _, 3, _, 5, _, _, _, 7, _, _, _],
     ],
   },
   autumn: {

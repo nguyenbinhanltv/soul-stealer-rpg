@@ -22,6 +22,9 @@ const PASSES = Object.keys(PASS_NAMES) as PassName[];
 
 const SOURCES: Record<DamageSource, string> = {
   katana: 'Katana',
+  parry: 'Answering blade',
+  turned: 'Turned fire',
+  hurl: 'Foes sent flying',
   issen: 'Nhất Thiểm',
   ride: 'Riding',
   crane: 'Crane',

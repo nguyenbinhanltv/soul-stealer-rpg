@@ -7,7 +7,7 @@ import { Icon, type IconName } from '../parts/icons';
 import { useHud } from '../store';
 import { follow, tilt, type Grip } from './stick';
 
-export type TouchInput = Pick<InputController, 'setStick' | 'press' | 'setSlash' | 'setDash'>;
+export type TouchInput = Pick<InputController, 'setStick' | 'press' | 'setSlash' | 'setDash' | 'setVolley'>;
 
 /** One swing, for assistive technology that can click but not hold. */
 const TAP_SLASH_MS = 400;
@@ -94,11 +94,13 @@ function DashButton({ input }: { input: TouchInput }) {
   );
 }
 
+/** Held on to, it marks a foe for every blade. */
 function VolleyButton({ input }: { input: TouchInput }) {
+  useEffect(() => () => input.setVolley(false), [input]);
   const phase = useHud((s) => s.volley);
   const ready = useHud((s) => s.volleyReady);
   return (
-    <TouchButton icon="volley" className={`thumb--volley thumb--${phase}`} ready={ready} onPress={() => input.press('volley')}>
+    <TouchButton icon="volley" className={`thumb--volley thumb--${phase}`} ready={ready} onPress={() => input.setVolley(true)} onRelease={() => input.setVolley(false)} onTap={() => input.press('volley')}>
       {VOLLEY_LABEL[phase]}
     </TouchButton>
   );
@@ -115,6 +117,7 @@ function WheelButton({ input }: { input: TouchInput }) {
   );
 }
 
+/** Also there while he slashes by himself: fire only flies back if he is told when. */
 function SlashButton({ input }: { input: TouchInput }) {
   useEffect(() => () => input.setSlash(false), [input]);
   const tap = () => {
@@ -129,13 +132,12 @@ function SlashButton({ input }: { input: TouchInput }) {
 }
 
 export function TouchControls({ input }: { input: TouchInput }) {
-  const auto = useHud((s) => s.autoSlash);
   return (
     <div className="touch">
       <Stick input={input} />
       <div className="touch__buttons" role="group" aria-label="Actions">
         <WheelButton input={input} />
-        {!auto && <SlashButton input={input} />}
+        <SlashButton input={input} />
         <VolleyButton input={input} />
         <DashButton input={input} />
       </div>

@@ -1,10 +1,11 @@
 /** What every enemy shares: rising, turning, walking, winding up, being interrupted and dying. */
 import { bendRoundLanterns, freeSpot } from '../arena';
-import { ELITE, ENEMIES, foeDamage, foeHealth, GATE, TICK, TOAD } from '../config';
+import { ELITE, ENEMIES, foeDamage, foeHealth, GATE, isBoss, TICK, TOAD, TOLL } from '../config';
 import { Math } from '../exact';
 import { dropWarning, isDue } from '../hazards';
 import { EPSILON, length, share, TAU, turnTowards } from '../math';
 import { releaseSouls } from '../orbs';
+import { turnsAside } from '../parry';
 import { addPoints } from '../progression';
 import { haste } from '../signs';
 import type { AttackId, EliteTrait, EnemyAnim, EnemyKind, EnemyState } from '../types';
@@ -61,6 +62,9 @@ export function isHittable(enemy: Enemy): boolean {
   return enemy.y < OUT_OF_REACH && enemy.y > UNDER_WATER && !(enemy.attack === 'roar' && enemy.anim === 'attack') && !isAway(enemy);
 }
 
+/** Nobody shoulders these aside, or knocks them over. */
+export const isHeavy = (enemy: Enemy) => enemy.kind === 'brute' || enemy.kind === 'gate' || isBoss(enemy);
+
 /** The rival while it dashes, or while only its shadows are about. */
 /** Gone altogether, while its shadows strike. */
 export const isVanished = ({ kind, anim, attack }: Enemy) => kind === 'rival' && anim === 'attack' && attack === 'art';
@@ -106,9 +110,11 @@ export function spawnEnemy(w: World, kind: EnemyKind, x: number, z: number, trai
     attack: null,
     encore: false,
     severed: false,
+    thrown: 0,
     flash: 0,
     wounds: 0,
     bornOf: 0,
+    tolled: 0,
     belly: 0,
     digestLeft: 0,
     tongue: null,
@@ -116,6 +122,7 @@ export function spawnEnemy(w: World, kind: EnemyKind, x: number, z: number, trai
     vz: 0,
     pushX: 0,
     pushZ: 0,
+    surge: null,
     speed: spec.speed * (elite ? ELITE.speed : 1) * haste(w),
     damage: spec.damage * foeDamage(wave.number) * (elite ? ELITE.damage : 1),
     souls: spec.souls * (elite ? ELITE.souls : 1),
@@ -130,6 +137,7 @@ export function spawnEnemy(w: World, kind: EnemyKind, x: number, z: number, trai
     circle: w.rng.sign(),
     circleLeft: w.rng.range(1.5, 3.5),
     sway: w.rng.range(0, TAU),
+    groundedLeft: 0,
     slipRest: w.rng.range(0, 1.5),
     settled: false,
     summoned: false,
@@ -239,6 +247,7 @@ export function finishAttack(w: World, enemy: Enemy, rest: number): void {
 
 export function hurtPlayer(w: World, enemy: Enemy, share = 1): void {
   const { player } = w.state;
+  if (player.dodgeLeft === 0 && turnsAside(w, enemy)) return;
   strikePlayer(w, enemy.kind, enemy.damage * share, player.x - enemy.x, player.z - enemy.z);
 }
 
@@ -297,7 +306,7 @@ export function defeat(w: World, enemy: Enemy): void {
   if (enemy.mind) stats.bossKills++;
   emit(w, { type: 'kill', enemyId: enemy.id, kind: enemy.kind, x: enemy.x, y, z: enemy.z, trait: enemy.trait });
   if (enemy.kind === 'gate') collapse(w, enemy);
-  if (enemy.bornOf === 0) releaseSouls(w, enemy.x, y, enemy.z, enemy.souls + loosened(enemy));
+  if (enemy.bornOf === 0) releaseSouls(w, enemy.x, y, enemy.z, enemy.souls + loosened(enemy) + (enemy.tolled > 0 ? TOLL.souls : 0));
   else claim(w, enemy);
   spill(w, enemy);
   addPoints(w, enemy.points);

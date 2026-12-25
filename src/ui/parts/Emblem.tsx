@@ -1,11 +1,10 @@
-/** The sign of a blessing, drawn in the current text colour. */
-import { EMBLEMS } from '../../emblems';
-import type { BlessingId } from '../../game/types';
+/** The sign of a blessing or an oath, drawn in the current text colour. */
+import { EMBLEMS, type SignId } from '../../emblems';
 
-export function Emblem({ blessing }: { blessing: BlessingId }) {
+export function Emblem({ sign }: { sign: SignId }) {
   return (
     <svg className="icon emblem" viewBox="0 0 24 24" aria-hidden="true">
-      <path d={EMBLEMS[blessing]} />
+      <path d={EMBLEMS[sign]} />
     </svg>
   );
 }

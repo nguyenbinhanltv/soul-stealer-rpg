@@ -68,11 +68,11 @@
     transform 260ms var(--ease-out);
 }
 .button:hover,
-.button:focus-visible {
+.button:is(:focus-visible, :where([data-pad]) :focus) {
   color: var(--text);
 }
 .button:hover::after,
-.button:focus-visible::after {
+.button:is(:focus-visible, :where([data-pad]) :focus)::after {
   opacity: 1;
   transform: none;
 }
@@ -91,7 +91,7 @@
   text-shadow: none;
 }
 .button--primary:hover,
-.button--primary:focus-visible {
+.button--primary:is(:focus-visible, :where([data-pad]) :focus) {
   color: rgb(var(--ink));
 }
 .button--primary::before,
@@ -113,19 +113,30 @@
   background: rgb(var(--paper) / 0.8);
 }
 /* An ink border behind the paper, then a paper line that follows its outline. */
-.button--primary:focus-visible {
+.button--primary:is(:focus-visible, :where([data-pad]) :focus) {
   box-shadow: none;
   filter: drop-shadow(1px 0 rgb(var(--paper))) drop-shadow(-1px 0 rgb(var(--paper))) drop-shadow(0 1px rgb(var(--paper)))
     drop-shadow(0 -1px rgb(var(--paper)));
   /* Still drawn where the system replaces colours. */
   outline-color: transparent;
 }
-.button--primary:focus-visible::before {
+.button--primary:is(:focus-visible, :where([data-pad]) :focus)::before {
   --cut: 20px;
   z-index: -2;
   inset: -4px -6px -4px -4px;
   background: rgb(var(--ink));
   content: '';
+}
+.key--pad {
+  border-radius: 999px;
+}
+.key--pad svg {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
 }
 .button--primary .key {
   border-color: rgb(var(--ink) / 0.4);

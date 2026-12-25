@@ -1,14 +1,16 @@
 /** One enemy on screen. The simulation says what it does; this finds the clip, the glow and the way to die that go with it. */
-import { Color, MathUtils, type AnimationClip, type Object3D, type Vector3 } from 'three';
-import { ELITE, ENEMIES } from '../../game/config';
+import { Color, MathUtils, Vector3, type AnimationClip, type MeshStandardMaterial, type Object3D } from 'three';
+import { ELITE, ENEMIES, TOSS } from '../../game/config';
 import type { AttackId, EnemyAnim, EnemyKind, EnemyState } from '../../game/types';
 import type { FrameInfo, RenderContext } from '../contracts';
 import { SOUL_COLOR, TRAIT_COLORS } from '../palette';
+import type { Cut } from '../severed';
 import { Body, Shape } from './body';
 import { withoutRestTracks } from './clips';
 import { drawnAge } from './clock';
 import { Flinch } from './flinch';
 import { Gullet } from './gullet';
+import { Halves } from './halves';
 import { Motion } from './motion';
 import { strideOf } from './stride';
 import { dampAngle } from './turns';
@@ -86,6 +88,8 @@ const FABRICS: Record<CrowdKind, Fabric> = {
 };
 
 const TURN = 14;
+/** How far a body leans the way it flies, in radians at full speed, and how fast it gives in and comes up again. */
+const LEAN = { most: 0.55, at: 6, gives: 26, rises: 9 };
 /** Seconds in which a hop, and the gulp after a leap or a catch, take over from what came before. */
 const HOPS = 0.05;
 const GULPS = 0.07;
@@ -97,6 +101,8 @@ export const FLASH_RIM = 1.2;
 const ELITE_AURA = 0.75;
 /** The same on whoever stands behind the shield of an aegis. */
 const WARD_AURA = 0.5;
+/** Point in the death at which two halves start to burn away. */
+const HALVES_BURN = 0.5;
 /** Share of a shade that is always smouldering. */
 const TATTERED = 0.16;
 
@@ -106,11 +112,19 @@ export class Species {
   readonly clips: AnimationClip[];
   /** Metres covered by one cycle of the gait. */
   readonly stride: number;
+  /** Bodies cut in two, for those who fall by the edge of a blade. When none is left, the next one dies whole. */
+  readonly halves: Halves[];
+  private readonly cuts: readonly Halves[];
+  /** The wounds of a body that has been cut stay as they are. */
+  private readonly scars = new Map<Halves, Vector3>();
 
+  /** `cut` is the number of those who can fall in two at the same time. */
   constructor(
-    { assets }: RenderContext,
+    ctx: RenderContext,
     readonly kind: CrowdKind,
+    cut: number,
   ) {
+    const { assets } = ctx;
     this.shape = new Shape(assets, kind, familyOf(kind) === 'pierce' ? { ...RIMS, M_Cloth: PAPER } : RIMS);
     const { model } = this.shape.bones();
     const source = assets.clips(kind);
@@ -119,9 +133,30 @@ export class Species {
     const feet = ['foot_L', 'foot_R'].map((name) => model.getObjectByName(name)).filter((foot) => foot !== undefined);
     // Those without feet glide, and move once through their clip at full speed.
     this.stride = move ? (feet.length > 0 && strideOf(model, move, feet)) || ENEMIES[kind].speed * move.duration : 1;
+    this.cuts = Array.from({ length: cut }, () => {
+      const scars = { value: new Vector3() };
+      const halves = new Halves(ctx, this.shape, (material) => this.finish(material, scars));
+      this.scars.set(halves, scars.value);
+      return halves;
+    });
+    this.halves = [...this.cuts];
+  }
+
+  /** Adds to the material of a body the wounds it can bear. */
+  finish(material: MeshStandardMaterial, wounds: Wounds['controls']): MeshStandardMaterial {
+    const family = familyOf(this.kind);
+    return family ? woundable(material, family, FABRICS[this.kind], RIM, wounds) : material;
+  }
+
+  /** Two halves for a body with these wounds, if there are any left. */
+  cut(wounds: Wounds): Halves | null {
+    const halves = this.halves.pop() ?? null;
+    if (halves) this.scars.get(halves)!.copy(wounds.controls.value);
+    return halves;
   }
 
   dispose(): void {
+    for (const halves of this.cuts) halves.dispose();
     this.shape.dispose();
   }
 }
@@ -144,8 +179,12 @@ export class EnemyView {
   private facing = 0;
   private alarm = 0;
   private ward = 0;
+  private leanX = 0;
+  private leanZ = 0;
   private readonly flinch = new Flinch();
   private readonly wounds = new Wounds();
+  /** What is left of it after a cut. */
+  private halves: Halves | null = null;
   /** Only toads have one. */
   private readonly gullet: Gullet | null;
 
@@ -154,9 +193,9 @@ export class EnemyView {
     readonly species: Species,
   ) {
     const { kind } = species;
-    const family = familyOf(kind);
-    this.body = new Body(ctx, species.shape, (material) => (family ? woundable(material, family, FABRICS[kind], RIM, this.wounds.controls) : material));
+    this.body = new Body(ctx, species.shape, (material) => species.finish(material, this.wounds.controls));
     this.model = this.body.model;
+    this.model.rotation.order = 'YXZ';
     this.character = CHARACTERS[kind];
     this.motion = new Motion(this.model, [species.clips]);
     this.gullet = kind === 'toad' ? new Gullet(this.model) : null;
@@ -172,11 +211,35 @@ export class EnemyView {
     this.gait = (enemy.id * 0.382) % 1;
     this.facing = enemy.facing;
     this.alarm = this.ward = 0;
+    this.leanX = this.leanZ = 0;
     this.flinch.reset();
     this.wounds.reset((enemy.id * 0.618) % 1);
     this.gullet?.reset();
     this.model.position.set(enemy.x, enemy.y, enemy.z);
     this.model.scale.setScalar(enemy.trait ? ELITE.size : 1);
+  }
+
+  /** Falls in two from now on, if it can. */
+  sever(cut: Cut, height: number): void {
+    if (this.halves) return;
+    this.halves = this.species.cut(this.wounds);
+    this.halves?.replace(this.body, cut, this.facing, height / this.model.scale.y);
+  }
+
+  /** Falls in two before anybody looks, so that the first who really does so comes without a hitch. */
+  rehearse(): void {
+    this.halves = this.species.cut(this.wounds);
+    this.halves?.show(this.body);
+    this.body.mesh.visible = true;
+  }
+
+  /** Its enemy has gone. */
+  leave(): void {
+    this.id = 0;
+    if (!this.halves) return;
+    this.halves.release();
+    this.species.halves.push(this.halves);
+    this.halves = null;
   }
 
   /** `ember` is the colour its glow has while it lives. */
@@ -189,20 +252,30 @@ export class EnemyView {
     const moved = Math.hypot(x - model.position.x, z - model.position.z);
     this.age += dt;
     this.gait = (this.gait + moved / (this.species.stride * model.scale.x)) % 1;
-    this.facing = dampAngle(this.facing, enemy.facing, TURN, dt);
+    // Two halves know no more of what the whole was about to do.
+    const { halves } = this;
+    if (!halves) this.facing = dampAngle(this.facing, enemy.facing, TURN, dt);
     model.position.set(x, y, z);
     model.rotation.y = this.facing;
+    this.tumble(enemy, alpha);
+    this.lean(enemy, dt);
 
     const progress = enemy.animDuration > 0 ? Math.min(1, drawnAge(enemy.animTime, alpha) / enemy.animDuration) : 0;
-    this.animate(enemy, progress);
-    motion.update(dt);
-    this.gullet?.update(enemy, dt, alpha);
+    if (!halves) {
+      this.animate(enemy, progress);
+      motion.update(dt);
+      this.gullet?.update(enemy, dt, alpha);
+    }
 
     this.glow(enemy, progress, dt, frame.time, ember);
     // Blows fall at the pace of the ronin, whatever the enemies' own.
     this.flash(enemy, frame.simDt);
     this.wounds.update(enemy, frame.simDt, enemy.anim === 'death' ? progress : 0);
     this.burn(enemy, progress);
+    if (halves) {
+      halves.fall(progress * enemy.animDuration);
+      halves.follow(MathUtils.smoothstep(progress, HALVES_BURN, 1));
+    }
   }
 
   /** World position of a bone, as of the last frame. */
@@ -211,7 +284,35 @@ export class EnemyView {
   }
 
   dispose(): void {
+    this.leave();
     this.body.dispose();
+  }
+
+  /** Thrown into the air, it goes once head over heels about its middle. */
+  private tumble({ thrown, height }: EnemyState, alpha: number): void {
+    const { position, rotation } = this.model;
+    const share = thrown > 0 && !this.halves ? Math.min(1, drawnAge(thrown, alpha) / TOSS.lasts) : 0;
+    rotation.x = -2 * Math.PI * MathUtils.lerp(share, MathUtils.smootherstep(share, 0, 1), 0.4);
+    if (share === 0) return;
+    const middle = height * 0.5;
+    const ahead = -Math.sin(rotation.x) * middle;
+    position.x += Math.sin(this.facing) * ahead;
+    position.z += Math.cos(this.facing) * ahead;
+    position.y += middle * (1 - Math.cos(rotation.x));
+  }
+
+  /** Sent flying, it hangs back in the air, head first. */
+  private lean({ pushX, pushZ, surge }: EnemyState, dt: number): void {
+    const flies = surge !== null && !this.halves;
+    const amount = flies ? LEAN.most / Math.max(LEAN.at, Math.hypot(pushX, pushZ)) : 0;
+    const share = 1 - Math.exp(-(flies ? LEAN.gives : LEAN.rises) * dt);
+    this.leanX += (pushX * amount - this.leanX) * share;
+    this.leanZ += (pushZ * amount - this.leanZ) * share;
+    const sin = Math.sin(this.facing);
+    const cos = Math.cos(this.facing);
+    const { rotation } = this.model;
+    rotation.x += this.leanX * sin + this.leanZ * cos;
+    rotation.z = this.leanZ * sin - this.leanX * cos;
   }
 
   private animate(enemy: EnemyState, progress: number): void {

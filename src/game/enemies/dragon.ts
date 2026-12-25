@@ -26,6 +26,8 @@ const SWIM = { distance: 6, slack: 2.4, turn: 2.5, weave: 0.5, sway: 1.7 };
 
 /** It bites whatever is within `reach` and no further round than it can turn its head in time. */
 const BITE = { reach: 6.4, round: 1.95, windup: 0.8, again: 0.6, length: 5.8, width: 2.3, track: 0.6, turn: 5, lunge: 0.2, attack: 0.36, recover: 0.95 };
+/** Metres per second at which its jaws come. */
+export const BITE_SPEED = BITE.length / BITE.lunge;
 const BREACH = { windup: 1.1, again: 0.85, width: 2.3, track: 0.5, turn: 5, attack: 0.72, height: 2, past: 3.5, margin: 1.3, longest: 17, near: 1.5, recover: 0.45, ring: { radius: 7, speed: 8.5, damage: 0.5 } };
 const WIND = { windup: 1.35, attack: 0.3, strikeAt: 0.12, recover: 1.5, track: 0.24, ring: [0.2, 0.5], surfaces: [0.36, 0.68], turns: 1.35 };
 const JETS = { windup: 0.95, turns: 0.25, every: 0.27, counts: [3, 5], spread: 0.35, width: 1.5, longest: 16, harm: 0.8, recover: 0.75, rear: 0.7 };
@@ -434,7 +436,7 @@ function snap(w: World, dragon: Enemy): void {
   const { warning } = dragon;
   dragon.vx = dragon.vz = 0;
   if (dragon.way > 0) {
-    const step = Math.min(dragon.way, (BITE.length / BITE.lunge) * TICK);
+    const step = Math.min(dragon.way, BITE_SPEED * TICK);
     dragon.x += Math.sin(dragon.facing) * step;
     dragon.z += Math.cos(dragon.facing) * step;
     dragon.way -= step;

@@ -91,7 +91,7 @@ button {
   cursor: pointer;
 }
 
-:focus-visible {
+:is(:focus-visible, :where([data-pad]) :focus) {
   outline: 1.5px solid rgb(var(--paper));
   outline-offset: 4px;
   /* The dark halo keeps the ring visible over snow. */

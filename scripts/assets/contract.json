@@ -13,9 +13,9 @@
     ],
     "clips": {
       "title": 4.0, "idle": 2.4, "run": 0.64,
-      "slash_1": 0.4, "slash_2": 0.4, "slash_3": 0.52,
-      "dash": 0.24, "cast": 0.45, "recall": 0.45, "hurt": 0.3, "death": 1.4,
-      "prowl": 0.56, "ride": 1.2, "iai_windup": 0.7, "iai": 1.2, "issen": 0.52, "awaken": 1.6, "myriad": 4.05
+      "slash_1": 0.4, "slash_2": 0.4, "slash_3": 0.52, "thrust": 0.52, "whirl": 0.52, "rise": 0.52,
+      "dash": 0.24, "cast": 0.45, "point": 2.2, "point_home": 2.2, "recall": 0.45, "hurt": 0.3, "death": 1.4,
+      "prowl": 0.56, "ride": 1.2, "iai_windup": 0.7, "iai": 1.2, "issen": 0.52, "sheathe": 1.1, "poised": 2.6, "draw": 0.56, "guard": 0.32, "parry_1": 0.4, "parry_2": 0.4, "awaken": 1.6, "myriad": 4.05
     }
   },
   "blades": {
@@ -139,6 +139,12 @@
     "maxDrawCalls": 10,
     "nodes": ["lantern_stone", "lantern_light", "lotus_pad", "lotus_flower", "reeds", "paper_scrap", "rubble", "stone_peak"]
   },
+  "bell": {
+    "maxTriangles": 9000,
+    "maxDrawCalls": 5,
+    "height": [2.6, 3.4],
+    "nodes": ["bell_rack", "bell_body", "bell_light"]
+  },
   "crane": {
     "maxTriangles": 9000,
     "maxDrawCalls": 5,
@@ -148,7 +154,7 @@
   },
   "trees": {
     "maxTriangles": 90000,
-    "maxDrawCalls": 14,
+    "maxDrawCalls": 16,
     "nodes": [
       "trunk_a", "trunk_b",
       "foliage_spring_a", "foliage_spring_b", "foliage_autumn_a", "foliage_autumn_b", "foliage_winter_a", "foliage_winter_b",

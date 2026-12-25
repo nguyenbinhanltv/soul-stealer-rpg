@@ -3,7 +3,8 @@
  * threats late, misses some of them, keeps moving, and uses its blades. The
  * tests use it to check the rules on thousands of ticks and to judge balance.
  */
-import { ARENA, BELL, CRESCENT, DRAGON, ELITE, GATE, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, MYRIAD, OFFER, PLAYER, RIVAL, SLASH, STILL, TICK, TOAD } from '../src/game/config';
+import { isBonded } from '../src/game/bonds';
+import { ARENA, BELL, BOUND, CRESCENT, DRAGON, ELITE, GATE, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, MYRIAD, OBSTACLES, OFFER, PARRY, PLAYER, POINT, RIVAL, SLASH, STILL, TICK, TOAD, TOLL } from '../src/game/config';
 import { beforeBillow, besideGap } from '../src/game/hazards';
 import { isSunken } from '../src/game/enemies/common';
 import { isBarred } from '../src/game/enemies/gate';
@@ -19,6 +20,7 @@ export const IDLE: PlayerInput = {
   dash: false,
   dashHeld: false,
   volley: false,
+  volleyHeld: false,
   myriad: false,
   wheel: false,
   formation: false,
@@ -32,6 +34,16 @@ export interface Skill {
   /** Share of threats it notices at all. */
   awareness: number;
 }
+
+/** Share of the fire and the blows it notices that it would rather meet with its sword than dodge. */
+const NERVE = 0.5;
+/** How often it takes an oath it is offered. */
+const DARING = 0.5;
+/** With somebody to point at, and nobody closer than this, one who sees everything points this often. */
+const ELBOW_ROOM = 2.5;
+const POINTS = 0.6;
+/** The great bell is worth a walk this long, in metres. */
+const BELL_WORTH = 9;
 
 /** Someone who understands the game but does not play it perfectly. */
 export const SENSIBLE: Skill = { reaction: 0.26, awareness: 0.8 };
@@ -50,12 +62,19 @@ export class Bot {
   private readonly skill: Skill;
   private readonly formation: FormationId;
   private readonly threats = new Map<number, Threat>();
+  private readonly nerve = new Map<number, boolean>();
+  /** Seconds before a blow at which it will strike, or less than nothing once it has. */
+  private readonly moments = new Map<number, number>();
   private readonly input: PlayerInput = { ...IDLE };
   private circling: 1 | -1 = 1;
   private circleLeft = 0;
   private volleyWait = 0;
+  /** Seconds he still holds on to the volley, to mark a foe for every blade. */
+  private pointLeft = 0;
   /** Which lotus it goes for, as a share of the row; it takes some time to read what they hold. */
   private taste = -1;
+  /** Whether it swears when it is asked. */
+  private daring = false;
   /** Whom it has seen reel, and when it will have made up its mind to dash at them. */
   private opening: Threat & { id: number } = { id: 0, heeded: false, from: 0 };
   private readLeft = 0;
@@ -63,6 +82,8 @@ export class Bot {
   private grip = { id: 0, from: 0 };
   /** Simulation time until which it holds on to a dash, to ride a blade. */
   private rideUntil = 0;
+  /** Whether it has noticed that the bell has its voice back, and when it will go for it. */
+  private bell = { heard: false, from: -1 };
   /** Seconds until it raises its hand, once that is worth it. */
   private callWait = 0;
 
@@ -78,6 +99,7 @@ export class Bot {
     Object.assign(input, IDLE);
     this.fight(state);
     this.pounce(state);
+    this.ring(state);
     this.evade(state);
     this.struggle(state);
     this.command(state);
@@ -171,6 +193,23 @@ export class Bot {
     this.input.dash = true;
   }
 
+  /** Runs into the great bell when it is full and there are enough of them to hear it, as long as it is not too far away. */
+  private ring({ toll, enemies, boss, player, time }: SimState): void {
+    const crowd = enemies.filter(isUp).length;
+    if (toll.charge < 1 || (crowd < 5 && !boss)) {
+      this.bell.from = -1;
+      return;
+    }
+    if (this.bell.from < 0) this.bell = { heard: this.rng.chance(this.skill.awareness), from: time + this.rng.range(0.5, 3) + this.skill.reaction * 4 };
+    const dx = TOLL.x - player.x;
+    const dz = TOLL.z - player.z;
+    const gap = Math.hypot(dx, dz) - TOLL.radius;
+    if (!this.bell.heard || time < this.bell.from || gap > BELL_WORTH) return;
+    this.steer(dx, dz);
+    if (gap < 4 && player.dashCooldownLeft === 0) this.input.dash = true;
+    else if (gap < SLASH.triggerRange * 0.8) this.input.slash = true;
+  }
+
   /** Hands have him by the legs. Nobody misses that, but some need a moment to remember the way out. */
   private struggle({ enemies, player, time }: SimState): void {
     const { heldBy } = player;
@@ -216,14 +255,15 @@ export class Bot {
   }
 
   /** Has no favourites, so the balance is that of any three gifts. */
-  private choose({ player }: SimState, lotuses: readonly { x: number; z: number }[]): void {
+  private choose({ player, offer }: SimState, lotuses: readonly { x: number; z: number }[]): void {
     if (this.taste < 0) {
       this.taste = this.rng.next();
+      this.daring = this.rng.chance(DARING);
       this.readLeft = this.rng.range(1, 3.5);
     }
     this.readLeft -= TICK;
     if (this.readLeft > 0) return;
-    const { x, z } = lotuses[Math.floor(this.taste * lotuses.length)];
+    const { x, z } = (this.daring && offer?.oath) || lotuses[Math.floor(this.taste * lotuses.length)];
     if (Math.hypot(x - player.x, z - player.z) > OFFER.radius * 0.5) this.steer(x - player.x, z - player.z);
   }
 
@@ -231,9 +271,15 @@ export class Bot {
     for (const bolt of state.projectiles) {
       // Bolts fired together are seen as one pattern. Negative, so as not to clash with ids.
       const pattern = -1 - Math.round((state.time - bolt.age) / TICK);
-      if (this.heeds(pattern, state)) this.sidestep(state, bolt);
+      if (!this.heeds(pattern, state)) continue;
+      if (this.duels(pattern)) this.sendBack(state, bolt);
+      else this.sidestep(state, bolt);
     }
-    for (const warning of state.telegraphs) if (this.heeds(warning.id, state)) this.leave(state, warning);
+    for (const warning of state.telegraphs) {
+      if (!this.heeds(warning.id, state)) continue;
+      if (this.canMeet(state, warning) && this.duels(warning.id)) this.meet(state, warning);
+      else this.leave(state, warning);
+    }
     for (const ring of state.shockwaves) {
       if (!ring.hostile || !this.heeds(ring.id, state)) continue;
       const dx = ring.x - state.player.x;
@@ -266,6 +312,39 @@ export class Bot {
       this.steer(-wall.dirX, -wall.dirZ);
       this.input.dash = true;
     }
+  }
+
+  /** Of the fire it sees, it meets some with its sword. The others it dodges. */
+  private duels(pattern: number): boolean {
+    let duels = this.nerve.get(pattern);
+    if (duels === undefined) this.nerve.set(pattern, (duels = this.rng.chance(this.skill.awareness * NERVE)));
+    return duels;
+  }
+
+  private canMeet({ enemies }: SimState, { ownerId }: TelegraphState): boolean {
+    const attack = enemies.find(({ id }) => id === ownerId)?.attack;
+    return attack === 'claw' || attack === 'rush' || attack === 'cut' || attack === 'iai' || attack === 'cleave' || attack === 'bite';
+  }
+
+  /** Stands its ground and strikes once as the blow lands, more or less. */
+  private meet({ player }: SimState, { id, ownerId }: TelegraphState): void {
+    if (player.threatId !== ownerId) return;
+    let moment = this.moments.get(id);
+    if (moment === undefined) this.moments.set(id, (moment = PARRY.notice / 2 + this.skill.reaction * this.rng.range(-0.7, 0.7)));
+    if (player.threatIn > moment || moment < 0) return;
+    this.input.slash = true;
+    this.moments.set(id, -1);
+  }
+
+  /** Waits for a bolt and slashes at it, a little early or late like everybody. */
+  private sendBack({ player }: SimState, bolt: SimState['projectiles'][number]): void {
+    const speed = Math.hypot(bolt.vx, bolt.vz);
+    const dx = player.x - bolt.x;
+    const dz = player.z - bolt.z;
+    const ahead = (dx * bolt.vx + dz * bolt.vz) / speed;
+    const aside = Math.abs(dx * bolt.vz - dz * bolt.vx) / speed;
+    if (ahead < 0 || aside > 1) return;
+    if (ahead < speed * (0.45 - this.skill.reaction * this.rng.range(0, 1))) this.input.slash = true;
   }
 
   /** Steps off the line of a bolt, or dashes if it is too close for that. */
@@ -355,10 +434,20 @@ export class Bot {
   private command(state: SimState): void {
     const { volley, blades, formation, lockId } = state;
     this.volleyWait -= TICK;
+    this.pointLeft -= TICK;
+    this.input.volleyHeld = this.pointLeft > 0;
     if (formation.id !== this.formation) this.input.formation = true;
     if (volley.phase === 'ready' && state.wheel.ready && this.worthAWheel(state)) this.input.wheel = true;
     if (volley.phase === 'ready' && lockId !== 0) {
-      if (this.volleyWait <= 0) this.input.volley = true;
+      if (this.volleyWait <= 0) {
+        this.input.volley = true;
+        const away = state.enemies.filter(isUp).map((enemy) => Math.hypot(enemy.x - state.player.x, enemy.z - state.player.z) - enemy.radius).filter((distance) => distance < 11);
+        // Nobody points while somebody is upon him.
+        if ((away.length >= 2 || state.boss) && Math.min(...away) > ELBOW_ROOM && this.rng.chance(this.skill.awareness * POINTS)) {
+          this.pointLeft = POINT.after + POINT.gap * blades.length + this.skill.reaction;
+          this.input.volleyHeld = true;
+        }
+      }
       this.volleyWait = this.input.volley ? this.rng.range(0.2, 0.9) : this.volleyWait;
     } else if (volley.phase === 'flying' && blades.every((blade) => blade.phase === 'hold' || blade.phase === 'orbit')) {
       if (this.volleyWait <= 0) {
@@ -371,7 +460,7 @@ export class Bot {
 
 // --- Rules that hold on every tick ------------------------------------------------
 
-const LIMITS = { enemies: 30, orbs: 140, projectiles: 140, telegraphs: 24, shockwaves: 24, billows: 5, crescents: 9, cores: 8, moons: 3, ridges: 2 };
+const LIMITS = { enemies: 30, orbs: 140, projectiles: 140, returned: 40, telegraphs: 24, shockwaves: 24, billows: 5, crescents: 9, cores: 8, moons: 3, ridges: 2 };
 const MELEE = new Set(['claw', 'slam', 'cleave', 'leap', 'cut', 'iai', 'pounce', 'bite', 'breach', 'coil', 'grasp']);
 
 /** Adds up every number in a list of objects: the sum is finite only if all of them are. */
@@ -384,9 +473,9 @@ function total(items: readonly object[]): number {
 }
 
 function totalOf(state: SimState): number {
-  const { player, soul, intent, myriad, volley, wheel, formation, wave, stats, rank, blades, enemies, orbs, projectiles, telegraphs, shockwaves, billows, crescents, cores, moons, ridges } = state;
+  const { player, soul, intent, myriad, volley, wheel, formation, wave, stats, rank, blades, enemies, orbs, projectiles, returned, telegraphs, shockwaves, billows, crescents, cores, moons, ridges } = state;
   const single = total([player, soul, intent, myriad, volley, wheel, formation, wave, stats, rank]);
-  return single + total(blades) + total(enemies) + total(orbs) + total(projectiles) + total(telegraphs) + total(shockwaves) + total(billows) + total(crescents) + total(cores) + total(moons) + total(ridges) + total(state.rival?.blades ?? []);
+  return single + total(blades) + total(enemies) + total(orbs) + total(projectiles) + total(returned) + total(telegraphs) + total(shockwaves) + total(billows) + total(crescents) + total(cores) + total(moons) + total(ridges) + total(state.rival?.blades ?? []);
 }
 
 /** Whether a point is within a distance of the centre. False for anything that is not a number. */
@@ -408,9 +497,10 @@ export function findViolation(state: SimState): string | null {
   if (state.tick % SCAN_EVERY === 0 && !Number.isFinite(totalOf(state))) return `a number is not finite: ${JSON.stringify(state)}`;
   if (!within(player.x, player.z, ARENA.radius)) return 'the ronin left the arena';
   if (!between(player.hp, 0, player.maxHp)) return `health is ${player.hp} of ${player.maxHp}`;
+  if (!between(player.mail, 0, player.maxHp * BOUND.mail.most) || (player.mail > 0 && !isBonded(state.blessings, 'mail'))) return `a mail of ${player.mail}`;
   if ((state.phase === 'dead') !== (player.hp === 0)) return `the run is ${state.phase} with ${player.hp} health`;
-  for (const { x, z, radius } of LANTERNS) {
-    if (within(player.x - x, player.z - z, radius + PLAYER.radius - 1e-5)) return 'the ronin stands inside a lantern';
+  for (const { x, z, radius } of OBSTACLES) {
+    if (within(player.x - x, player.z - z, radius + PLAYER.radius - 1e-5)) return 'the ronin stands inside a stone';
   }
   if (!between(soul.gauge, 0, soul.need) || !between(soul.fervor, 0, 1)) return `gauge ${soul.gauge}/${soul.need}, fervor ${soul.fervor}`;
   if (!between(soul.edge, 0, CRESCENT.souls)) return `${soul.edge} souls in the edge of the katana`;
@@ -464,7 +554,7 @@ export function findViolation(state: SimState): string | null {
 }
 
 function findCrowdViolation(state: SimState): string | null {
-  const { enemies, orbs, projectiles, telegraphs, shockwaves, billows, crescents, cores, moons, ridges } = state;
+  const { enemies, orbs, projectiles, returned, telegraphs, shockwaves, billows, crescents, cores, moons, ridges } = state;
   let windups = 0;
   if (enemies.filter(({ kind, anim }) => kind === 'mada' && (anim === 'windup' || anim === 'attack')).length > 1) return 'two ghosts reach for the ronin at once';
   for (const enemy of enemies) {
@@ -488,6 +578,7 @@ function findCrowdViolation(state: SimState): string | null {
   }
   for (const orb of orbs) if (!within(orb.x, orb.z, ARENA.radius) || !between(orb.age, 0, 7)) return `an orb is ${orb.age.toFixed(1)} s old`;
   for (const bolt of projectiles) if (!within(bolt.x, bolt.z, ARENA.radius + 1)) return 'a bolt left the arena';
+  for (const bolt of returned) if (!within(bolt.x, bolt.z, ARENA.radius + 2)) return 'a returned bolt left the arena';
   for (const { x, z, flown, range } of crescents) {
     if (!within(x, z, ARENA.radius + 1.5) || !between(flown, 0, range)) return `a crescent flew ${flown} of ${range} m, to ${x}, ${z}`;
   }
@@ -504,6 +595,7 @@ function findCrowdViolation(state: SimState): string | null {
   if (enemies.length > LIMITS.enemies) return `${enemies.length} enemies`;
   if (orbs.length > LIMITS.orbs) return `${orbs.length} orbs`;
   if (projectiles.length > LIMITS.projectiles) return `${projectiles.length} bolts`;
+  if (returned.length > LIMITS.returned) return `${returned.length} returned bolts`;
   if (telegraphs.length > LIMITS.telegraphs) return `${telegraphs.length} warnings`;
   if (shockwaves.length > LIMITS.shockwaves) return `${shockwaves.length} shockwaves`;
   if (billows.length > LIMITS.billows) return `${billows.length} walls of water`;

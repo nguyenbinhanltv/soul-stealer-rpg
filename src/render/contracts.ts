@@ -56,6 +56,7 @@ export type AssetName =
   | 'mada'
   | 'brute'
   | 'gate'
+  | 'bell'
   | 'warden'
   | 'dragon'
   | 'crane'

@@ -26,6 +26,9 @@ export interface BiomePalette {
   leafB: Color;
   lantern: Color;
   lanternIntensity: number;
+  /** What glows in the air above the pond, and how much of it there is: embers, or fireflies. */
+  mote: Color;
+  motes: number;
   /** 0..1 snow gathered on upward faces. */
   snow: number;
   wind: number;
@@ -69,11 +72,43 @@ export const PALETTES: Record<BiomeId, BiomePalette> = {
     leafB: c('#ffd9e2'),
     lantern: c('#ffc27a'),
     lanternIntensity: 1,
+    mote: c('#ffc27a'),
+    motes: 1,
     snow: 0,
     wind: 0.5,
     exposure: 1.05,
     shadowTint: c('#04090f'),
     highlightTint: c('#fff4f2'),
+    ...QUIET,
+  },
+  // The hour after the rain: willows in wet jade, a pale gold sky, and the first fireflies.
+  summer: {
+    skyTop: c('#0c3440'),
+    skyMid: c('#4f9a92'),
+    skyHorizon: c('#f1e0ae'),
+    disc: c('#fff0bd'),
+    fog: c('#447a70'),
+    fogDensity: 0.017,
+    key: c('#fff0cc'),
+    keyIntensity: 3.2,
+    keyDirection: dir(7, 10, 4),
+    hemiSky: c('#a6e0d2'),
+    hemiGround: c('#28301f'),
+    hemiIntensity: 1.05,
+    rim: c('#e4f0a0'),
+    waterDeep: c('#051d1a'),
+    waterShallow: c('#1d5646'),
+    leafA: c('#47913f'),
+    leafB: c('#e3ee92'),
+    lantern: c('#ffc66c'),
+    lanternIntensity: 1.05,
+    mote: c('#d8ff5a'),
+    motes: 2.6,
+    snow: 0,
+    wind: 0.6,
+    exposure: 1.03,
+    shadowTint: c('#030c0a'),
+    highlightTint: c('#f5fff4'),
     ...QUIET,
   },
   // Ember dusk: crimson maples against a burnt sky.
@@ -97,6 +132,8 @@ export const PALETTES: Record<BiomeId, BiomePalette> = {
     leafB: c('#f0602c'),
     lantern: c('#ffa14e'),
     lanternIntensity: 1.15,
+    mote: c('#ffa14e'),
+    motes: 1,
     snow: 0,
     wind: 0.9,
     exposure: 1.0,
@@ -125,6 +162,8 @@ export const PALETTES: Record<BiomeId, BiomePalette> = {
     leafB: c('#ffffff'),
     lantern: c('#ffbe78'),
     lanternIntensity: 1.2,
+    mote: c('#ffbe78'),
+    motes: 0.3,
     snow: 1,
     wind: 0.35,
     exposure: 0.95,

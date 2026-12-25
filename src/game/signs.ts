@@ -1,5 +1,5 @@
 /** Which omen hangs over a wave, and what it changes for those who ask. How each runs its course is told in omens.ts. */
-import { BLOOD, ECLIPSE, OMEN_ORDER, OMENS_FROM, zoneOf } from './config';
+import { BLOOD, ECLIPSE, OMEN_ORDER, OMENS_FROM, SWORN, zoneOf } from './config';
 import { Math } from './exact';
 import type { OmenId } from './types';
 import type { World } from './world';
@@ -15,7 +15,7 @@ export function omenOf(seed: number, wave: number): OmenId | null {
 }
 
 /** How much faster enemies are on their feet, and ready for their next attack. */
-export const haste = (w: World) => (w.state.omen?.id === 'blood' ? BLOOD.speed : 1);
+export const haste = (w: World) => (w.state.omen?.id === 'blood' ? BLOOD.speed : 1) * (w.state.oath === 'hunted' ? SWORN.hunted.haste : 1);
 
 /** How much more a soul mends. */
 export const mercy = (w: World) => (w.state.omen?.id === 'blood' ? BLOOD.heal : 1);

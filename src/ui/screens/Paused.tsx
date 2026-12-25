@@ -54,6 +54,7 @@ export function Paused({ game, open, touch }: MenuScreenProps<GameCommands>) {
             Resume
           </Button>
           <Button onClick={() => (duel ? game.duel(duel) : game.start())}>Restart</Button>
+          <Button onClick={() => game.openPicture()}>Paint this moment</Button>
           {duel && <Button onClick={() => game.leaveDuel()}>Back to the book</Button>}
           <Button onClick={() => game.toTitle()}>Back to title</Button>
         </div>

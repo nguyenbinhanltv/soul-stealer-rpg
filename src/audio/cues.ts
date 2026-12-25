@@ -1,6 +1,6 @@
 /** Which sound answers each event of the simulation. */
 import { BIOME_ORDER, isBoss, LANTERNS } from '../game/config';
-import type { AttackId, BiomeId, BladeArchetype, GameEvent } from '../game/types';
+import type { AttackId, BiomeId, BladeArchetype, CutForm, GameEvent } from '../game/types';
 import type { SoundName } from './sounds';
 
 export interface Cue {
@@ -13,9 +13,10 @@ export interface Cue {
   x?: number;
 }
 
-/** Semitones above the root. Each has the fifth, so fanfares fit all three. */
+/** Semitones above the root. Each has the fifth, so fanfares fit all four. */
 export const SCALES: Record<BiomeId, readonly number[]> = {
   spring: [0, 2, 5, 7, 9],
+  summer: [0, 2, 4, 7, 9],
   autumn: [0, 1, 5, 7, 8],
   winter: [0, 2, 3, 7, 8],
 };
@@ -51,7 +52,7 @@ const STRIKES: Partial<Record<AttackId, Omit<Cue, 'x'>>> = {
 };
 
 /** They come from all over the pond at once. */
-const ART_STRIKES: Record<BiomeId, Cue> = { spring: { sound: 'bloom' }, autumn: { sound: 'flurry' }, winter: { sound: 'frost' } };
+const ART_STRIKES: Record<BiomeId, Cue> = { spring: { sound: 'bloom' }, summer: { sound: 'flurry', rate: 0.7, gain: 1.2 }, autumn: { sound: 'flurry' }, winter: { sound: 'frost' } };
 
 /** A soul comes loose with a deep bell, paper rips, stone cracks. The second one is for the climax. Octaves and fourths, so the bells in them stay in tune. */
 const COUNTER_CUES: Record<BladeArchetype, readonly [Cue, Cue]> = {
@@ -67,13 +68,31 @@ const RELIC_CUES: Record<BladeArchetype, Cue> = {
   crush: { sound: 'frost', rate: 0.5, gain: 1.3 },
 };
 
+/** The third cut by its form: down, through, round and up. */
+const THIRD_CUES: Record<CutForm, Cue> = {
+  fall: { sound: 'heavySlash' },
+  thrust: { sound: 'pierce', rate: 0.72, gain: 1.5 },
+  whirl: { sound: 'heavySlash', rate: 0.84, gain: 1.05 },
+  rise: { sound: 'heavySlash', rate: 1.28 },
+};
+
 export function cueFor(event: GameEvent): Cue | null {
   switch (event.type) {
     case 'slash':
-      return event.combo === 2 ? { sound: 'heavySlash', x: event.x } : { sound: 'slash', rate: event.combo ? 1.12 : 1, x: event.x };
+      if (event.drawn) return { sound: 'heavySlash', rate: 1.45, gain: 1.15, x: event.x };
+      if (event.combo === 2) return { ...THIRD_CUES[event.form], x: event.x };
+      return { sound: 'slash', rate: event.combo ? 1.12 : 1, x: event.x };
+    // Each one that a wave takes along sounds deeper.
+    case 'collide':
+      return event.otherId ? { sound: 'boom', rate: 2.1 - 0.25 * event.count, gain: 0.45 + 0.1 * event.count, x: event.x } : { sound: 'boom', rate: 1.45, gain: 0.8, x: event.x };
+    case 'landed':
+      return { sound: 'dash', rate: 0.55, gain: 0.7, x: event.x };
     case 'hit':
       // A shield rings instead of giving way.
       if (event.warded) return { sound: 'catch', rate: 0.6, gain: 0.8, x: event.x };
+      // Two bodies that meet have a sound of their own.
+      if (event.source === 'hurl') return null;
+      if (event.source === 'parry') return { sound: 'boom', rate: 2, gain: 0.5, x: event.x };
       if (event.source === 'issen') return { sound: 'crescent', rate: 0.8, gain: 1.1, x: event.x };
       if (event.crit) return { sound: 'crit', x: event.x };
       return event.source === 'pierce' ? { sound: 'pierce', x: event.x } : { sound: 'cut', gain: event.source === 'katana' ? 1 : event.source === 'wheel' || event.source === 'myriad' ? 0.5 : 0.75, x: event.x };
@@ -106,6 +125,15 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'brim' };
     case 'crescent':
       return { sound: 'crescent', x: event.x };
+    case 'boltTurned':
+      return { sound: 'catch', rate: 1.35, gain: 1.5, x: event.x };
+    // Steel on steel, never twice at the same pitch in a row.
+    case 'guard':
+      return { sound: 'slash', rate: 1.6, gain: 0.45, x: event.x };
+    case 'parry':
+      return { sound: 'catch', rate: event.side ? 2.3 : 2.05, gain: 1.8, x: event.x };
+    case 'returnEnd':
+      return event.hit ? { sound: 'boom', rate: 1.8, gain: 0.5, x: event.x } : null;
     case 'bladeGained':
       return { sound: 'gain' };
     case 'bladeMerged':
@@ -118,6 +146,11 @@ export function cueFor(event: GameEvent): Cue | null {
       return event.enemyId ? { sound: 'lock' } : null;
     case 'volleyLaunch':
       return { sound: 'volley' };
+    // Each mark a step higher than the last.
+    case 'mark':
+      return { sound: 'lock', rate: 1 + event.order * 0.12, gain: 1.2 };
+    case 'loosed':
+      return event.count > 0 ? { sound: 'volley', rate: 1.2 } : null;
     case 'bladeLaunch':
       return { sound: 'launch', rate: event.archetype === 'crush' ? 0.7 : event.archetype === 'pierce' ? 1.25 : 1 };
     case 'bladeImpact':
@@ -134,6 +167,11 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'gong', rate: 1.9, gain: 0.8 };
     case 'bellReady':
       return { sound: 'kindled', rate: 0.67, gain: 0.6 };
+    // The deepest of them all, and a dull knock when it has no voice.
+    case 'toll':
+      return event.full ? { sound: 'gong', rate: 0.56, gain: 1.5, x: event.x } : { sound: 'catch', rate: 0.42, gain: 0.9, x: event.x };
+    case 'tollReady':
+      return { sound: 'kindled', rate: 0.5, gain: 0.55, x: event.x };
     case 'wheelReady':
       return { sound: 'kindled' };
     case 'wheelForm':
@@ -158,6 +196,11 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'catch', rate: event.guards ? 1.35 : 1.1, gain: event.guards ? 0.9 : 0.5, x: event.x };
     case 'issen':
       return { sound: 'heavySlash', rate: 1.6, gain: 1.1, x: event.x };
+    // Blood off the blade; then the guard clicks home, softly.
+    case 'sheathe':
+      return { sound: 'slash', rate: 0.8, gain: 0.3, x: event.x };
+    case 'sheathed':
+      return { sound: 'catch', rate: 1.9, gain: 0.55, x: event.x };
     // The guard clicks home.
     case 'issenLand':
       return { sound: 'catch', rate: 1.7, gain: 1.1 };
@@ -242,6 +285,12 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'chimes', rate: 1.25 };
     case 'blessing':
       return { sound: 'rank', rate: 1.2, gain: 0.8 };
+    case 'sworn':
+      return { sound: 'roar', rate: 0.62, gain: 0.9 };
+    case 'bond':
+      return { sound: 'chimes', rate: 0.8, gain: 1.1 };
+    case 'mailStruck':
+      return { sound: 'catch', rate: event.left > 0 ? 1.35 : 0.8 };
     case 'thunder':
       // What an awakened sword calls down has a voice of its own.
       return event.divine ? null : { sound: 'crit', rate: 0.62, gain: 0.8, x: event.x };
@@ -250,7 +299,7 @@ export function cueFor(event: GameEvent): Cue | null {
     case 'lightMoves':
       return { sound: 'kindled', rate: 0.75, gain: 0.8, x: LANTERNS[event.to].x };
     case 'biome':
-      return { sound: 'chimes', rate: [1, 0.75, 1.5][BIOME_ORDER.indexOf(event.biome)] };
+      return { sound: 'chimes', rate: [1, 1.25, 0.75, 1.5][BIOME_ORDER.indexOf(event.biome)] };
     default:
       return null;
   }

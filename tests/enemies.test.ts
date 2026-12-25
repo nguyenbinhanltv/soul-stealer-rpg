@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LANTERNS, TICK } from '../src/game/config';
+import { BIOME_ORDER, LANTERNS, TICK } from '../src/game/config';
 import { turnBetween } from '../src/game/math';
 import type { AttackId, BiomeId } from '../src/game/types';
 import type { Enemy } from '../src/game/world';
@@ -220,7 +220,7 @@ describe('the warden', () => {
   };
 
   it('warns of every cleave and leap, and gives time to leave', () => {
-    for (const biome of ['spring', 'autumn', 'winter'] as const) {
+    for (const biome of BIOME_ORDER) {
       const { field, warden } = summon(biome);
       let since = 0;
       for (let i = 0; i < 60 * 60; i++) {
@@ -280,6 +280,22 @@ describe('the warden', () => {
     field.tap({ volley: true });
     field.until(() => warden.attack !== 'roar', 3);
     expect(warden.hp).toBe(hp);
+  });
+
+  it('pours fire over the pond twice in summer, the second time sooner', () => {
+    const { field, warden } = summon('summer');
+    const windup: { encore: boolean; duration: number }[] = [];
+    for (let i = 0; i < 60 * 60; i++) {
+      for (const event of only(field.tap({ moveX: Math.sin(i / 60) }), 'enemyWindup')) {
+        if (event.attack === 'barrage') windup.push({ encore: warden.encore, duration: event.duration });
+      }
+      field.state.projectiles.length = 0;
+    }
+    expect(windup.length).toBeGreaterThan(5);
+    windup.forEach(({ encore, duration }, i) => {
+      expect(encore).toBe(i % 2 === 1);
+      if (encore) expect(duration).toBeLessThan(windup[i - 1].duration * 0.8);
+    });
   });
 
   it('answers every cut in autumn with one from the other side', () => {

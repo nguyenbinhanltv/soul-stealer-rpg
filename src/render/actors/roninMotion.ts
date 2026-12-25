@@ -6,6 +6,7 @@
  */
 import { MathUtils, Quaternion, Vector3, type AnimationClip, type Object3D } from 'three';
 import { PLAYER } from '../../game/config';
+import type { CutForm } from '../../game/types';
 import type { Body } from './body';
 import { detachedFromParent, onlyBones, withoutRestTracks } from './clips';
 import { Lead } from './lead';
@@ -17,12 +18,18 @@ const LEGS = 0;
 const TORSO = 1;
 
 export const SLASHES = ['slash_1', 'slash_2', 'slash_3'] as const;
+/** By the side to which the sword swings. */
+export const PARRIES = ['parry_1', 'parry_2'] as const;
+/** The third of them by its form. */
+export const THIRDS = { fall: 'slash_3', thrust: 'thrust', whirl: 'whirl', rise: 'rise' } as const satisfies Record<CutForm, string>;
 export type Gait = 'run' | 'prowl';
-export type Clip = (typeof SLASHES)[number] | Gait | 'title' | 'idle' | 'dash' | 'ride' | 'cast' | 'recall' | 'hurt' | 'death' | 'iai_windup' | 'iai' | 'issen' | 'myriad' | 'awaken';
+export type Clip = (typeof SLASHES)[number] | (typeof THIRDS)[CutForm] | Gait | 'title' | 'idle' | 'dash' | 'ride' | 'cast' | 'point' | 'point_home' | 'recall' | 'hurt' | 'death' | 'iai_windup' | 'iai' | 'issen' | 'myriad' | 'awaken' | 'sheathe' | 'poised' | 'draw' | 'guard' | (typeof PARRIES)[number];
 
 /** What the skeleton is to show. */
 export interface Act {
   clip: Clip;
+  /** What the legs do meanwhile, if it is not the same and they do not just run. */
+  legs: Clip | null;
   /** How far into a clip that shows an action, 0 to 1. Loops go round by themselves. */
   progress: number;
   /** Seconds that action takes: fast swings leave less time to blend. */
@@ -48,9 +55,14 @@ const FADE: Record<Clip, number> = {
   slash_1: 0.07,
   slash_2: 0.07,
   slash_3: 0.08,
+  thrust: 0.06,
+  whirl: 0.06,
+  rise: 0.07,
   dash: 0.06,
   ride: 0.14,
   cast: 0.08,
+  point: 0.12,
+  point_home: 0.12,
   recall: 0.08,
   hurt: 0.05,
   death: 0.1,
@@ -59,12 +71,18 @@ const FADE: Record<Clip, number> = {
   issen: 0.05,
   myriad: 0.12,
   awaken: 0.12,
+  sheathe: 0.14,
+  poised: 0.14,
+  draw: 0.04,
+  guard: 0.03,
+  parry_1: 0.02,
+  parry_2: 0.02,
 };
-const LOOPS: ReadonlySet<Clip> = new Set<Clip>(['title', 'idle', 'run', 'prowl', 'ride']);
+const LOOPS: ReadonlySet<Clip> = new Set<Clip>(['title', 'idle', 'run', 'prowl', 'ride', 'poised', 'point', 'point_home']);
 /** Clips that last exactly as long as the action they show. */
-const TIMED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, 'dash', 'cast', 'recall', 'hurt', 'iai', 'issen', 'myriad']);
+const TIMED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, ...Object.values(THIRDS), 'dash', 'cast', 'recall', 'hurt', 'iai', 'issen', 'myriad', 'draw', 'guard', ...PARRIES]);
 /** Clips the torso can play while the legs keep running. */
-const LAYERED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, 'cast', 'recall', 'hurt']);
+const LAYERED: ReadonlySet<Clip> = new Set<Clip>([...SLASHES, ...Object.values(THIRDS), 'cast', 'point', 'point_home', 'recall', 'hurt', 'poised', 'draw', 'guard', ...PARRIES]);
 
 /** Metres per second at which the legs start and stop running under another action. */
 const SET_OFF = 1.2;
@@ -137,9 +155,9 @@ export class RoninMotion {
     this.rest += dt;
     this.cycle = MathUtils.euclideanModulo(this.cycle + ((this.backwards ? -1 : 1) * moved) / this.strides[gait], 1);
 
-    const legs = this.running && (LAYERED.has(clip) || (gait === 'prowl' && clip === 'idle')) ? gait : clip;
+    const legs = act.legs ?? (this.running && (LAYERED.has(clip) || (gait === 'prowl' && clip === 'idle')) ? gait : clip);
     if (clip !== this.torso || act.again) this.play(clip, act, TORSO);
-    if (legs !== this.legs || (act.again && legs === clip)) this.play(legs, act, LEGS);
+    if (legs !== this.legs || (act.again && legs !== gait)) this.play(legs, act, LEGS);
     this.torso = clip;
     this.legs = legs;
     this.motion.seek(this.timeIn(clip, act.progress), TORSO);
@@ -229,7 +247,7 @@ export class RoninMotion {
   }
 
   private look(dt: number, wanted: number): void {
-    const free = this.torso === 'idle' || this.torso === 'run' || this.torso === 'ride' || this.torso === 'cast' || this.torso === 'recall';
+    const free = this.torso === 'idle' || this.torso === 'run' || this.torso === 'ride' || this.torso === 'cast' || this.torso === 'point' || this.torso === 'recall';
     this.gaze = dampAngle(this.gaze, free ? MathUtils.clamp(wanted, -0.8, 0.8) : 0, 9, dt);
     turnBone(this.neck, this.turn.setFromAxisAngle(UP, this.gaze * 0.4), this.body.model);
     turnBone(this.head, this.turn.setFromAxisAngle(UP, this.gaze * 0.6), this.body.model);

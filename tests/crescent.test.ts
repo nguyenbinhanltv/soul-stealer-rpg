@@ -89,7 +89,7 @@ describe('the crescent', () => {
     field.sheathe();
     cut(field);
     const [{ x, z, dirX, dirZ }] = field.state.crescents;
-    fireBolt(worldOf(field), 'wisp', x + dirX * 5, 1, z + dirZ * 5, Math.atan2(-dirX, -dirZ), 1, 0.2, 5);
+    fireBolt(worldOf(field), { id: 0 }, 'wisp', x + dirX * 5, 1, z + dirZ * 5, Math.atan2(-dirX, -dirZ), 1, 0.2, 5);
     field.run(0.4);
     expect(field.state.projectiles).toHaveLength(0);
     expect(field.state.player.hp).toBe(field.state.player.maxHp);

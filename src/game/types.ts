@@ -10,7 +10,7 @@
  * - The simulation never imports Three.js and never touches the DOM.
  */
 
-export type BiomeId = 'spring' | 'autumn' | 'winter';
+export type BiomeId = 'spring' | 'summer' | 'autumn' | 'winter';
 export type BladeArchetype = 'slash' | 'pierce' | 'crush';
 export type BladeTier = 1 | 2 | 3 | 4 | 5;
 export type EnemyKind = 'husk' | 'wisp' | 'kasa' | 'toad' | 'mada' | 'brute' | 'gate' | 'warden' | 'rival' | 'dragon';
@@ -36,6 +36,8 @@ export interface PlayerInput {
   dashHeld: boolean;
   /** True only on the tick the key went down. Launches, or recalls when blades are out. */
   volley: boolean;
+  /** For as long as that key is down: whoever holds on marks a foe for every blade before they leave. */
+  volleyHeld: boolean;
   /** True only on the tick the key went down. Forms the blade wheel, or lets it go. */
   wheel: boolean;
   /** True only on the tick the key went down. Calls the ten thousand swords, once his intent is full. */
@@ -49,7 +51,7 @@ export interface PlayerInput {
 }
 
 /** `ride`: he stands on one of his blades. `issen`: One Flash, a dash through somebody who reels. `myriad`: he calls the ten thousand swords. */
-export type PlayerAction = 'idle' | 'run' | 'dash' | 'ride' | 'issen' | 'myriad' | 'slash' | 'cast' | 'recall' | 'hurt' | 'dead';
+export type PlayerAction = 'idle' | 'run' | 'sheathe' | 'dash' | 'ride' | 'issen' | 'myriad' | 'slash' | 'guard' | 'parry' | 'cast' | 'point' | 'recall' | 'hurt' | 'dead';
 
 /**
  * Lasting gifts, one of three at a time.
@@ -65,6 +67,32 @@ export type PlayerAction = 'idle' | 'run' | 'dash' | 'ride' | 'issen' | 'myriad'
  */
 export type BlessingId = 'gale' | 'thunder' | 'moons' | 'mirror' | 'ember' | 'lotus' | 'swords' | 'bones';
 
+/**
+ * What a black lotus holds:
+ * soulless  deeper cuts, and souls hardly heal
+ * frail     everything is ready sooner, and a third of his health is gone
+ * hunted    souls count twice for the blades, and foes are quicker and hit harder
+ */
+export type OathId = 'soulless' | 'frail' | 'hunted';
+
+/**
+ * What two gifts wake together:
+ * storm    a dash calls lightning down on the first it cuts
+ * moonlit  the flying blades set out with the crescent, at no cost
+ * tide     still water stirs fervor, which does not burn out meanwhile
+ * mail     healing beyond full health becomes armour
+ */
+export type BondId = 'storm' | 'moonlit' | 'tide' | 'mail';
+
+/**
+ * What becomes of the third cut:
+ * fall    straight down over the hat, when he stands
+ * thrust  through everyone in a line, on the way in
+ * whirl   all round him, on the way out
+ * rise    from below, to the side; it throws light foes into the air
+ */
+export type CutForm = 'fall' | 'thrust' | 'whirl' | 'rise';
+
 export interface PlayerState {
   x: number;
   z: number;
@@ -75,6 +103,8 @@ export interface PlayerState {
   facing: number;
   hp: number;
   maxHp: number;
+  /** Health beyond the full, woven into a mail of petals. It takes a blow first, and wears off by itself. */
+  mail: number;
   action: PlayerAction;
   /** Seconds since `action` began. */
   actionTime: number;
@@ -82,12 +112,23 @@ export interface PlayerState {
   actionDuration: number;
   /** Which of the three slashes is playing. */
   combo: 0 | 1 | 2;
+  /** What the third of them is like. The others have only one form. */
+  form: CutForm;
+  /** His sword is in its scabbard. */
+  home: boolean;
+  /** The slash that is playing came from there. */
+  drawn: boolean;
   dashCooldownLeft: number;
   dashCooldown: number;
   /** Seconds of invulnerability left, from dashing or from having just been hit. */
   invulnLeft: number;
   /** The water ghost that has him by the legs, or 0. */
   heldBy: number;
+  /** Whoever is about to strike him with something his sword can turn, 0 for nobody, and the seconds until it lands. */
+  threatId: number;
+  threatIn: number;
+  /** The side to which his sword swung with the last blow it met. */
+  parrySide: 0 | 1;
   autoSlash: boolean;
   /** Multipliers after soul fervor, rank, mode and, for damage, the tiers in the fan. 1 = base. */
   attackSpeed: number;
@@ -132,6 +173,8 @@ export interface BladeState {
   /** Rotation about the grip-to-tip axis; grows without wrapping while a blade spins. */
   roll: number;
   proll: number;
+  /** The foe it has been pointed at, 0 for none. Gone once it has struck. */
+  markId: number;
   /** Set for a moment after a merge so the view can flare. Seconds left. */
   evolveLeft: number;
 }
@@ -222,6 +265,12 @@ export interface TongueState {
   pz: number;
 }
 
+/** What one hard blow has set off: how many more it can strike, and whom it has struck. */
+export interface SurgeState {
+  left: number;
+  struck: number[];
+}
+
 export interface EnemyState {
   id: number;
   kind: EnemyKind;
@@ -254,12 +303,20 @@ export interface EnemyState {
   encore: boolean;
   /** One Flash has cut it already while it reels like this. */
   severed: boolean;
+  /** Seconds since a rising cut threw it into the air, or 0. */
+  thrown: number;
+  /** Knockback velocity, and the wave it belongs to while it flies across the water from a hard blow. */
+  pushX: number;
+  pushZ: number;
+  surge: Readonly<SurgeState> | null;
   /** 1 on the tick it was hit, fading to 0. */
   flash: number;
   /** How often blades of the family that undoes it have struck it, up to UNDOING.most: cracks in stone, holes in paper. */
   wounds: number;
   /** The ghost gate it has come through, or 0. */
   bornOf: number;
+  /** Seconds the great bell still rings in its ears. */
+  tolled: number;
   /** Souls in the belly of a toad, up to TOAD.belly, or behind the doors of a gate, up to GATE.holds; and the seconds until a toad has digested them. */
   belly: number;
   digestLeft: number;
@@ -301,6 +358,9 @@ export interface ProjectileState {
   radius: number;
   age: number;
 }
+
+/** A bolt on its way back. */
+export type ReturnedState = ProjectileState;
 
 /** A warning painted on the ground. It is safe to stand in until `time` reaches `duration`. */
 export interface TelegraphState {
@@ -498,11 +558,21 @@ export interface OfferState {
   time: number;
   /** From left to right on the screen. */
   lotuses: LotusState[];
+  /** The black one, as long as he has not sworn. */
+  oath: PledgeState | null;
+}
+
+export interface PledgeState {
+  id: OathId;
+  x: number;
+  z: number;
+  /** 0..1: how long he has been standing in it. */
+  held: number;
 }
 
 export interface VolleyState {
-  /** ready -> (wheel) -> flying -> (recalling) -> cooldown -> ready */
-  phase: 'ready' | 'wheel' | 'flying' | 'recalling' | 'cooldown';
+  /** ready -> (wheel or pointing) -> flying -> (recalling) -> cooldown -> ready */
+  phase: 'ready' | 'wheel' | 'pointing' | 'flying' | 'recalling' | 'cooldown';
   cooldownLeft: number;
   cooldown: number;
 }
@@ -656,6 +726,17 @@ export interface DuelState {
   won: boolean;
 }
 
+/** What has hit the great bell: his cut, his shoulder, a foe sent flying, or a heavy blow beside it. */
+export type TollCause = 'cut' | 'dash' | 'foe' | 'blow';
+
+/** Hồng Chung, the great bell. */
+export interface TollState {
+  /** How much of its voice it has back, 0 to 1. */
+  charge: number;
+  /** Seconds since it sounded, or -1 once the toll has gone over the whole pond. */
+  age: number;
+}
+
 export interface SimState {
   phase: RunPhase;
   /** Null in an ordinary run. */
@@ -671,6 +752,8 @@ export interface SimState {
   enemies: EnemyState[];
   orbs: OrbState[];
   projectiles: ProjectileState[];
+  /** Those his cut has turned round. */
+  returned: ReturnedState[];
   telegraphs: TelegraphState[];
   shockwaves: ShockwaveState[];
   billows: BillowState[];
@@ -687,6 +770,7 @@ export interface SimState {
   still: StillState;
   ride: RideState;
   crane: CraneState;
+  toll: TollState;
   /** Enemy the blades are locked on, or 0. */
   lockId: number;
   wave: WaveState;
@@ -694,6 +778,8 @@ export interface SimState {
   offer: OfferState | null;
   /** Level of every gift received in this run. */
   blessings: Record<BlessingId, number>;
+  /** What he has sworn in this run. */
+  oath: OathId | null;
   rank: RankState;
   boss: BossState | null;
   /** Set while the boss is the ronin's reflection. */
@@ -704,12 +790,24 @@ export interface SimState {
   stats: RunStats;
 }
 
-export type DamageSource = 'katana' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'myriad';
+export type DamageSource = 'katana' | 'hurl' | 'turned' | 'parry' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'myriad';
 
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
   | { type: 'runStart' }
-  | { type: 'slash'; x: number; z: number; facing: number; combo: 0 | 1 | 2; range: number; halfAngle: number; duration: number; burst: boolean }
+  | { type: 'slash'; x: number; z: number; facing: number; combo: 0 | 1 | 2; form: CutForm; range: number; halfAngle: number; duration: number; burst: boolean; drawn: boolean }
+  /** A rising cut has thrown somebody into the air; and there they come down again. */
+  | { type: 'tossed'; enemyId: number; x: number; z: number }
+  | { type: 'landed'; enemyId: number; x: number; z: number; radius: number; alive: boolean }
+  /**
+   * Somebody who flies has struck somebody else, or a stone lantern (0), along this unit vector.
+   * `count` says how many this wave has struck by now.
+   */
+  | { type: 'collide'; enemyId: number; otherId: number; x: number; z: number; dirX: number; dirZ: number; count: number }
+  /** Left in peace, he begins to take his sword home. */
+  | { type: 'sheathe'; x: number; z: number; facing: number; duration: number }
+  /** The sword is home in its scabbard, and the next cut will be drawn from there. */
+  | { type: 'sheathed'; x: number; z: number }
   | { type: 'hit'; enemyId: number; x: number; y: number; z: number; dirX: number; dirZ: number; damage: number; crit: boolean; warded: boolean; strong: boolean; source: DamageSource }
   /**
    * A flying blade has wounded what it undoes, along this unit vector; `depth` is the share of all the wounds it can bear.
@@ -738,6 +836,12 @@ export type GameEvent =
   | { type: 'lock'; enemyId: number }
   | { type: 'volleyLaunch'; count: number; targetId: number }
   | { type: 'bladeLaunch'; bladeId: number; archetype: BladeArchetype }
+  /** He has marked a foe for a blade, the `order`th of this volley, from 0. */
+  | { type: 'mark'; bladeId: number; enemyId: number; order: number }
+  /** He lets them go. */
+  | { type: 'loosed'; count: number }
+  /** A blade has struck the foe that bore its mark. */
+  | { type: 'markStruck'; bladeId: number; enemyId: number; x: number; y: number; z: number }
   | { type: 'bladeImpact'; bladeId: number; archetype: BladeArchetype; x: number; y: number; z: number; radius: number }
   | { type: 'recallStart'; count: number }
   | { type: 'bladeReturn'; bladeId: number }
@@ -779,6 +883,8 @@ export type GameEvent =
   | { type: 'still'; x: number; z: number; duration: number }
   | { type: 'playerHit'; by: Bane; damage: number; dirX: number; dirZ: number }
   | { type: 'playerHeal'; amount: number }
+  /** The mail has taken this much of a blow, and has this much left. */
+  | { type: 'mailStruck'; kept: number; left: number }
   | { type: 'playerDeath' }
   | { type: 'autoSlash'; enabled: boolean }
   | { type: 'enemySpawn'; enemyId: number; kind: EnemyKind; x: number; z: number; trait: EliteTrait | null }
@@ -800,6 +906,13 @@ export type GameEvent =
   | { type: 'fangRecall'; count: number; x: number; z: number }
   | { type: 'shoot'; x: number; y: number; z: number; kind: ProjectileState['kind'] }
   | { type: 'projectileEnd'; x: number; y: number; z: number; kind: ProjectileState['kind'] }
+  /** His cut has sent bolts back, and one of them is gone: into somebody, or burnt out. */
+  /** He raises his sword against a blow that is about to land. */
+  | { type: 'guard'; x: number; z: number; facing: number; enemyId: number }
+  /** It has met his sword at this point, and swings off to one side or the other. */
+  | { type: 'parry'; enemyId: number; attack: AttackId; x: number; z: number; facing: number; side: 0 | 1 }
+  | { type: 'boltTurned'; x: number; z: number; facing: number; count: number }
+  | { type: 'returnEnd'; x: number; y: number; z: number; hit: boolean }
   /** The hands of a water ghost have come up there, whether he was in reach or not. */
   | { type: 'grasp'; enemyId: number; x: number; z: number }
   /** They have him, or he is free again: by a dash if `torn`, else because the ghost had to let go. */
@@ -810,6 +923,10 @@ export type GameEvent =
   /** A mountain breaker has thrown it out of the water. */
   | { type: 'dredge'; enemyId: number; x: number; z: number }
   | { type: 'groundImpact'; x: number; z: number; radius: number; hostile: boolean }
+  /** The great bell has been hit along this unit vector. It sounds if it is `full`, and only clanks if not. */
+  | { type: 'toll'; by: TollCause; full: boolean; x: number; z: number; dirX: number; dirZ: number }
+  /** It has its voice back. */
+  | { type: 'tollReady'; x: number; z: number }
   /** The warden of a season draws a figure on the pond (the first as his sword goes in), and each strikes a moment later. */
   | { type: 'artDraw'; season: BiomeId; round: number; enemyId: number; x: number; z: number }
   | { type: 'artStrike'; season: BiomeId; x: number; z: number; figures: readonly TelegraphState[] }
@@ -827,8 +944,11 @@ export type GameEvent =
   /** The boss of this wave is gone, and with it its season. */
   | { type: 'zoneClear'; number: number; nextBiome: BiomeId }
   | { type: 'rankUp'; index: number }
-  | { type: 'offer'; lotuses: readonly Omit<LotusState, 'held'>[] }
+  | { type: 'offer'; lotuses: readonly Omit<LotusState, 'held'>[]; oath: Omit<PledgeState, 'held'> | null }
+  | { type: 'sworn'; oath: OathId; x: number; z: number }
   | { type: 'blessing'; blessing: BlessingId; level: number; x: number; z: number }
+  /** Two gifts wake what they hold together. */
+  | { type: 'bond'; bond: BondId; x: number; z: number }
   /** Lightning leaps from one enemy, or from an awakened thunder sword, to the next. */
   | { type: 'thunder'; divine: boolean; fromX: number; fromY: number; fromZ: number; x: number; y: number; z: number }
   /** Lightning out of a storm strikes the pond. */
@@ -852,10 +972,11 @@ export interface SimDebug {
   spawn(kind: EnemyKind, x: number, z: number, trait?: EliteTrait): number;
   hurtBoss(fraction: number): void;
   /** Opens three lotuses at once. */
-  offer(): void;
+  offer(oath?: OathId): void;
   /** The spirit crane comes at once, without a boss having fallen. */
   callCrane(): void;
   bless(blessing: BlessingId): void;
+  swear(oath: OathId): void;
   /** Hangs an omen over the current season, or takes it away. */
   omen(id: OmenId | null): void;
 }

@@ -24,15 +24,18 @@ import type {
   OrbState,
   PlayerState,
   ProjectileState,
+  ReturnedState,
   RideState,
   RidgeState,
   RivalState,
   ShockwaveState,
   SimState,
+  SurgeState,
   StillState,
   IntentState,
   MyriadState,
   TelegraphState,
+  TollState,
   TongueState,
 } from './types';
 
@@ -42,6 +45,12 @@ export interface Player extends PlayerState {
   /** The part of `invulnLeft` that came from dashing. Attacks avoided during it count as dodges. */
   dodgeLeft: number;
   /** Seconds a key pressed slightly too early stays valid. */
+  /** The slash key was down in the last tick, and how long a fresh press still counts. */
+  slashHeld: boolean;
+  volleyHeld: boolean;
+  slashBuffer: number;
+  /** Seconds until a press is deliberate again. */
+  restless: number;
   dashBuffer: number;
   volleyBuffer: number;
   wheelBuffer: number;
@@ -52,6 +61,8 @@ export interface Player extends PlayerState {
   slashFacing: number;
   slashTarget: number;
   slashLanded: boolean;
+  /** Seconds he has stood still and undisturbed. */
+  calm: number;
   /** Enemies the current dash has already cut. */
   dashStruck: number[];
   /** One Flash: its way, whom it goes through, and whether the cut has told. */
@@ -110,8 +121,7 @@ export interface Enemy extends EnemyState {
   tongue: Tongue | null;
   vx: number;
   vz: number;
-  pushX: number;
-  pushZ: number;
+  surge: SurgeState | null;
   speed: number;
   damage: number;
   souls: number;
@@ -134,6 +144,8 @@ export interface Enemy extends EnemyState {
   circleLeft: number;
   /** Random offset that keeps hovering enemies from bobbing in step. */
   sway: number;
+  /** Seconds until it may be thrown into the air, or knocked over in the middle of whatever it does, once more. */
+  groundedLeft: number;
   /** Seconds until a shade may slip away again. */
   slipRest: number;
   /** Its trait has had the last word after its death. */
@@ -155,9 +167,16 @@ export interface Orb extends OrbState {
 }
 
 export interface Projectile extends ProjectileState {
+  ownerId: number;
   damage: number;
   /** Already dodged, so it can no longer hurt. */
   spent: boolean;
+}
+
+export interface ReturnedBolt extends ReturnedState {
+  damage: number;
+  /** Whom it flies at, 0 if nobody was left. */
+  preyId: number;
 }
 
 export interface Shockwave extends ShockwaveState {
@@ -218,6 +237,7 @@ export interface State extends SimState {
   enemies: Enemy[];
   orbs: Orb[];
   projectiles: Projectile[];
+  returned: ReturnedBolt[];
   shockwaves: Shockwave[];
   billows: Billow[];
   crescents: Crescent[];
@@ -257,6 +277,8 @@ export interface World {
   };
   /** The blow that the bell has just taken, along this unit vector, until it answers. */
   bell: { dirX: number; dirZ: number } | null;
+  /** Everyone the toll of the great bell has reached. */
+  heard: number[];
   volley: {
     /** The formation it set out from. After the blade wheel that counts as the bell: each blade hunts for itself. */
     formation: FormationId;
@@ -267,6 +289,17 @@ export interface World {
     /** Seconds since the launch. */
     age: number;
     recallWanted: boolean;
+    /** The key has not been let go since. */
+    holds: boolean;
+    /** He has pointed, so each blade goes its own way whatever the formation. */
+    pointed: boolean;
+    /** Seconds until the next mark, how many there are, and who got the last one. */
+    markLeft: number;
+    marks: number;
+    lookId: number;
+    /** A crescent has called for them, and whether they set out for one and owe no rest. */
+    called: boolean;
+    free: boolean;
     /** Blades on their way home, and the sum of their tier damage. */
     returning: number;
     power: number;
@@ -309,20 +342,31 @@ export function createPlayer(facing = 0): Player {
     facing,
     hp: PLAYER.maxHp,
     maxHp: PLAYER.maxHp,
+    mail: 0,
     action: 'idle',
     actionTime: 0,
     actionDuration: 0,
     combo: 0,
+    form: 'fall',
+    home: false,
+    drawn: false,
     dashCooldownLeft: 0,
     dashCooldown: PLAYER.dashCooldown,
     invulnLeft: 0,
     heldBy: 0,
+    threatId: 0,
+    threatIn: 0,
+    parrySide: 0,
     autoSlash: true,
     attackSpeed: 1,
     damageMul: 1,
     dashX: 0,
     dashZ: 1,
     dodgeLeft: 0,
+    slashHeld: false,
+    volleyHeld: false,
+    slashBuffer: 0,
+    restless: 0,
     dashBuffer: 0,
     volleyBuffer: 0,
     wheelBuffer: 0,
@@ -332,6 +376,7 @@ export function createPlayer(facing = 0): Player {
     slashFacing: facing,
     slashTarget: 0,
     slashLanded: false,
+    calm: 0,
     dashStruck: [],
     issen: { fromX: 0, fromZ: 0, toX: 0, toZ: 0, prey: [], landed: true },
     pushX: 0,
@@ -367,6 +412,7 @@ export const createCrane = (): CraneState => ({
   from: { x: 0, y: 0, z: 0 },
   arrives: 0,
 });
+export const createToll = (): TollState => ({ charge: 1, age: -1 });
 export const createIntent = (): IntentState => ({ charge: 0, ready: false });
 export const createMyriad = (): MyriadState => ({ active: false, time: 0, x: 0, z: 0, preyId: 0 });
 
@@ -385,6 +431,7 @@ export function createWorld(): World {
       enemies: [],
       orbs: [],
       projectiles: [],
+      returned: [],
       telegraphs: [],
       shockwaves: [],
       billows: [],
@@ -401,10 +448,12 @@ export function createWorld(): World {
       crane: createCrane(),
       intent: createIntent(),
       myriad: createMyriad(),
+      toll: createToll(),
       lockId: 0,
       wave: { number: 1, remaining: 0, phase: 'intermission', timer: 0 },
       offer: null,
       blessings: createBlessings(),
+      oath: null,
       rank: { index: 0, points: 0, floor: 0, next: rankFrom(1), tempered: 0 },
       boss: null,
       rival: null,
@@ -419,7 +468,8 @@ export function createWorld(): World {
     invulnerable: false,
     fan: { yaw: 0, yawSpeed: 0, fold: 0, before: 'peacock' },
     bell: null,
-    volley: { formation: 'peacock', tally: new Map(), spent: [], age: 0, recallWanted: false, returning: 0, power: 0, manualLock: false },
+    heard: [],
+    volley: { formation: 'peacock', tally: new Map(), spent: [], age: 0, recallWanted: false, holds: false, pointed: false, markLeft: 0, marks: 0, lookId: 0, called: false, free: false, returning: 0, power: 0, manualLock: false },
     wheel: { age: 0, heard: 0 },
     arsenal: { gained: 0, surplus: 0, manifestLeft: -1, mergeLeft: 0 },
     director: { groups: [], queue: [], groupTimer: 0, triumph: 'fallen', grave: { x: 0, z: 0 } },

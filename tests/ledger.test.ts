@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Ledger, Recent, windupsOf } from '../src/engine/ledger';
 import { TICK } from '../src/game/config';
 import { fireBolt, sendBillow } from '../src/game/hazards';
+import { strikePlayer } from '../src/game/vitals';
 import type { Bane, EnemyKind, GameEvent } from '../src/game/types';
 import type { World } from '../src/game/world';
 import { Bot } from './bot';
@@ -29,7 +30,7 @@ describe('a blow that reaches him', () => {
   it('names the warden for its lanterns, and the dragon for its walls of water', () => {
     const barrage = new Field();
     const { x, z } = barrage.state.player;
-    fireBolt(world(barrage), 'lantern', x, 1, z - 3, 0, 6, 0.3, 10);
+    fireBolt(world(barrage), { id: 0 }, 'lantern', x, 1, z - 3, 0, 6, 0.3, 10);
     expect(culprit(barrage, 2)).toBe('warden');
     const flood = new Field();
     sendBillow(world(flood), 0, 40, 10);
@@ -78,6 +79,20 @@ describe('the ledger', () => {
     expect(ledger.suffered).toEqual([['brute', 50], ['husk', 30], ['wisp', 20]]);
     ledger.onEvent({ type: 'runStart' });
     expect(ledger.downfall).toBeNull();
+  });
+
+  it('counts only what gets through his mail of petals', () => {
+    const field = new Field();
+    const ledger = new Ledger();
+    const { player, stats } = field.state;
+    const w = world(field);
+    player.mail = 6;
+    strikePlayer(w, 'husk', 5, 0, 1);
+    player.invulnLeft = 0;
+    strikePlayer(w, 'brute', 10, 0, 1);
+    w.events.forEach((event) => ledger.onEvent(event));
+    expect(ledger.suffered).toEqual([['brute', 9]]);
+    expect(stats.damageTaken).toBe(9);
   });
 
   it('accounts for all he loses in a whole run', () => {

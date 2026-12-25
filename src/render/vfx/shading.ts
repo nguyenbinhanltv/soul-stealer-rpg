@@ -6,6 +6,8 @@ import { HOSTILE_COLOR, SLASH_COLOR, SOUL_COLOR } from '../palette';
 export const ORDER = {
   /** Beneath the warnings, which nothing of his may hide. */
   seal: 0.5,
+  /** What is over and done with, below everything that is happening. */
+  scar: 0.4,
   telegraph: 1,
   mark: 2,
   reticle: 3,

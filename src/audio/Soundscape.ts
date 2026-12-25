@@ -34,6 +34,7 @@ const STINT = 12;
 /** Level and centre pitch of the wind in each season. */
 const WIND: Record<BiomeId, readonly [level: number, pitch: number]> = {
   spring: [0.02, 520],
+  summer: [0.026, 700],
   autumn: [0.034, 420],
   winter: [0.055, 640],
 };
@@ -195,7 +196,8 @@ export class Soundscape {
     this.samples.clear();
   }
 
-  private readonly wake = (): void => {
+  /** On any touch of the page: browsers let nothing sound before. */
+  readonly wake = (): void => {
     if (this.volume === 'off' || !this.ready || navigator.userActivation?.hasBeenActive === false) return;
     this.mixer ??= this.createMixer();
     // A phone call or another app can also stop the context, so every touch checks.

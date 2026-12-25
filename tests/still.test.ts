@@ -76,7 +76,7 @@ describe('still water', () => {
     const { field } = dodge(0.05);
     const { state } = field;
     state.enemies.length = 0;
-    fireBolt({ state, lastId: 9000 } as World, 'wisp', -10, 1, 0, 0, 6, 0.2, 5);
+    fireBolt({ state, lastId: 9000 } as World, { id: 0 }, 'wisp', -10, 1, 0, 0, 6, 0.2, 5);
     const [bolt] = state.projectiles;
     field.run(1);
     expect(bolt.z).toBeCloseTo(6 / STILL.span, 0);
@@ -122,7 +122,7 @@ describe('still water', () => {
     const { field, still, player } = dodge(0.05);
     const { state } = field;
     Object.assign(player, { hp: 1, invulnLeft: 0, dodgeLeft: 0 });
-    fireBolt({ state, lastId: 9000 } as World, 'wisp', player.x, 1, player.z, 0, 1, 0.5, 50);
+    fireBolt({ state, lastId: 9000 } as World, { id: 0 }, 'wisp', player.x, 1, player.z, 0, 1, 0.5, 50);
     field.until(() => state.phase === 'dead');
     expect(still.left).toBe(0);
     field.sim.startRun();

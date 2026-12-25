@@ -5,14 +5,17 @@ import { createBars } from './bars';
 import { createBeacon } from './beacon';
 import { createBell } from './bell';
 import { createBolts } from './bolts';
+import { createBonds } from './bonds';
 import { createCounters } from './counters';
 import { createCraneEffects } from './crane';
 import { createCrescents } from './crescents';
+import { createDipper } from './dipper';
 import { createDragonWaters } from './dragon';
 import { createFlourishes } from './flourishes';
 import { createFormation } from './formation';
 import { createGateEffects } from './gate';
 import { createGhosts } from './ghosts';
+import { createHurls } from './hurls';
 import { createImpacts } from './impacts';
 import { createClosing, createKit, createOpening } from './kit';
 import { createIssen } from './issen';
@@ -23,16 +26,21 @@ import { createMotions } from './motions';
 import { createMultitude } from './multitude';
 import { createMyriad } from './myriad';
 import { createNumbers } from './numbers';
+import { createParry } from './parry';
 import { createPassage } from './passage';
+import { createPointing } from './pointing';
 import { createRelics } from './relics';
 import { createRideEffects } from './ride';
 import { createRivalry } from './rivalry';
 import { createRushes } from './rushes';
+import { createScars } from './scars';
+import { createSevered } from './severed';
 import { createShockwaves } from './shockwaves';
 import { createSlashes } from './slashes';
 import { createSouls } from './souls';
 import { createTelegraphs } from './telegraphs';
 import { createToads } from './toads';
+import { createTollEffects } from './toll';
 import { createTrails } from './trails';
 import { createTraits } from './traits';
 import { createWheel } from './wheel';
@@ -43,15 +51,19 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createOpening(kit),
     createTelegraphs(kit),
     createLockOn(kit),
+    createPointing(kit),
     createShockwaves(kit),
     createSlashes(kit),
     createTrails(kit),
     createFormation(kit),
     createBell(kit),
+    createTollEffects(kit),
     createMultitude(kit),
     createCrescents(kit),
     createWheel(kit),
     createImpacts(kit),
+    createScars(kit),
+    createSevered(kit),
     createIssen(kit),
     createMyriad(kit),
     createCounters(kit),
@@ -62,17 +74,21 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createCraneEffects(kit),
     createTraits(kit),
     createRushes(kit),
+    createHurls(kit),
     createToads(kit),
     createGhosts(kit),
     createGateEffects(kit),
     createRivalry(kit),
     createDragonWaters(kit),
     createLotuses(kit),
+    createBonds(kit),
     createLightning(kit),
     createPassage(kit),
     createBeacon(kit),
     createSouls(kit),
     createBolts(kit),
+    createDipper(kit),
+    createParry(kit),
     createFlourishes(kit),
     createBars(kit),
     createNumbers(kit),

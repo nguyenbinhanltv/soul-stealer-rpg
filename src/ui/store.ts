@@ -3,16 +3,18 @@ import { useSyncExternalStore } from 'react';
 import type { SoundLevel } from '../audio/Soundscape';
 import type { Span } from '../../server/protocol';
 import type { DuelRecord, Verdict } from '../engine/duels';
+import type { PadBrand } from '../engine/gamepad';
 import type { Downfall, Windup } from '../engine/ledger';
 import type { RunRecord } from '../engine/record';
 import { BLANK, type SoulRecord } from '../engine/souls';
-import type { Bane, BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, DamageSource, EnemyKind, Exhibit, FormationId, OmenId, VolleyState, WavePhase } from '../game/types';
+import type { Bane, BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, DamageSource, EnemyKind, Exhibit, FormationId, OathId, OmenId, VolleyState, WavePhase } from '../game/types';
 import type { BoardView, Entry, Own } from '../net/ladder';
 import type { QualityLevel } from '../render/contracts';
 import type { PassCosts } from '../render/meter';
+import type { PaintStyle } from '../render/painting';
 
-/** `dead` is the end of a run, `verdict` that of a duel. */
-export type Screen = 'loading' | 'title' | 'record' | 'playing' | 'paused' | 'dead' | 'verdict' | 'error';
+/** `dead` is the end of a run, `verdict` that of a duel, `picture` a run that waits while he paints. */
+export type Screen = 'loading' | 'title' | 'record' | 'playing' | 'paused' | 'picture' | 'dead' | 'verdict' | 'error';
 
 export interface HudBlade {
   id: number;
@@ -21,16 +23,21 @@ export interface HudBlade {
   phase: BladePhase;
 }
 
+/** The number of the black lotus, after those of the three. */
+export const PLEDGE = 3;
+
 /** A blessing with the level it has, or would rise to. */
 export interface HudGift {
   blessing: BlessingId;
   level: number;
+  /** The bond it is part of, once that is awake, or would wake. */
+  bond: BondId | null;
 }
 
 export interface HudBanner {
   /** Changes with every new banner, so it can key an animation. */
   id: number;
-  kind: 'wave' | 'duel' | 'boss' | 'entrance' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'temper' | 'omen' | 'formation' | 'counter' | 'relic' | 'issen' | 'ride' | 'crane' | 'myriad';
+  kind: 'wave' | 'duel' | 'boss' | 'entrance' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'bond' | 'oath' | 'temper' | 'omen' | 'formation' | 'point' | 'counter' | 'relic' | 'issen' | 'iaido' | 'turned' | 'ride' | 'crane' | 'toll' | 'myriad';
   title: string;
   sub: string;
 }
@@ -65,7 +72,13 @@ export interface HudState {
   /** 0..1 while loading. */
   progress: number;
   error: string | null;
+  /** The gamepad he plays with, if he does. */
+  pad: PadBrand | null;
+  /** How the last picture was painted, or this one is. */
+  paint: PaintStyle;
   hp: number;
+  /** Armour of petals over full health. */
+  mail: number;
   maxHp: number;
   gauge: number;
   need: number;
@@ -104,6 +117,9 @@ export interface HudState {
   offer: readonly HudGift[] | null;
   near: number;
   gifts: readonly HudGift[];
+  /** What the black lotus beside them holds, whose number is `PLEDGE`, and what he has sworn. */
+  pledge: OathId | null;
+  oath: OathId | null;
   rank: number;
   rankPoints: number;
   rankFloor: number;
@@ -158,7 +174,10 @@ export const INITIAL_HUD: HudState = {
   screen: 'loading',
   progress: 0,
   error: null,
+  pad: null,
+  paint: 'ink',
   hp: 1,
+  mail: 0,
   maxHp: 1,
   gauge: 0,
   need: 1,
@@ -185,6 +204,8 @@ export const INITIAL_HUD: HudState = {
   offer: null,
   near: -1,
   gifts: [],
+  pledge: null,
+  oath: null,
   rank: 0,
   rankPoints: 0,
   rankFloor: 0,
@@ -275,7 +296,15 @@ export interface GameCommands {
   /** Calls a foe out of the book, now or once more, and goes back to its page. */
   duel(kind: EnemyKind): void;
   leaveDuel(): void;
-  /** Turns what is on the page, in radians, and goes nearer (below 1) or further away. */
+  /** Paints the moment the run has stopped at, and goes back to the pause. */
+  openPicture(): void;
+  closePicture(): void;
+  setPaint(style: PaintStyle): void;
+  /** Moves the view, in shares of the height of the picture. */
+  driftPicture(right: number, up: number): void;
+  /** The picture as it is on the screen, but larger. */
+  takePicture(): HTMLCanvasElement | null;
+  /** Turns what is on the page or in the picture, in radians, and goes nearer (below 1) or further away. */
   turnPage(yaw: number, pitch: number): void;
   approachPage(factor: number): void;
   /** Opens a board, at a place or around the player, and makes the stretch that is open longer. */

@@ -45,7 +45,7 @@ Views interpolate positions between `px/py/pz` and `x/y/z` by `frame.alpha`, so 
 
 One number, `wave.number`, counts without end. `zoneOf`, `stepOf`, `isBossWave`, `lordOf`, `foeHealth` and `foeDamage` in `src/game/config.ts` derive everything else from it.
 
-Three bosses take turns: `enemies/warden.ts`, `enemies/rival.ts` and `enemies/dragon.ts`. `lordOf` moves them on by one season every time round, so that everyone is met in every season. `enemies/boss.ts` holds what they share: the name over the pond, attacks that do not repeat, a balance that breaks, the second phase. The rival wears the ronin's body (`actors/roninMotion.ts` and `outfit.ts` move and dress them both), tinted like ink, with a fan of its own from `enemies/fangs.ts`.
+Three bosses take turns: `enemies/warden.ts`, `enemies/rival.ts` and `enemies/dragon.ts`. `lordOf` has them follow each other over four seasons, so that everyone is met in every season within twelve zones. `enemies/boss.ts` holds what they share: the name over the pond, attacks that do not repeat, a balance that breaks, the second phase. The rival wears the ronin's body (`actors/roninMotion.ts` and `outfit.ts` move and dress them both), tinted like ink, with a fan of its own from `enemies/fangs.ts`.
 
 The dragon is 18 metres long, but to the rules it is only its head, which can be struck wherever it is above water. `SimState.dragon` holds what the picture needs beyond that: where the ring it lies in has its middle, and how tight it is drawn. It has no clips. `actors/wake.ts` remembers the way the head has come, and `actors/dragon.ts` lays thirty bones along it, in arches that stand still while the body swims through them; near the ronin they go under his feet. `SimState.billows` are its walls of water, straight lines with a gap that cross the pond. `vfx/billows.ts` draws them exactly there.
 
@@ -72,6 +72,22 @@ Tâm Ma carries the same weapons. Only the tint differs.
 A volley keeps the formation it was thrown from (`World.volley.formation`), so changing while the blades are out alters nothing for them. A released wheel counts as the bell. What a formation does for the ronin meanwhile is in `formation.ts`: `swiftness` for the geese, `takeBlow` for the bell, which `strikePlayer` asks before any damage is done. The bell only notes the blow; it answers in `ringOut`, when the blades have their turn, so that enemies are never struck in the middle of their own.
 
 `formation.restLeft` is the only clock of the bell. It runs down from `BELL.rest` after a blow and does not get below `BELL.close` until the ring is together, and the picture and the HUD read it through `bellClosed` and `bellRested`.
+
+## Sword fingers
+
+A volley leaves on the press, as it always did. `holdOn` (`volley.ts`) looks at the key again 0.2 seconds later, before the first blade is due: if it is still down, the phase `flying` becomes `pointing` and his action `point`. So a tap costs nothing, and a hold needs no key of its own. Whoever reads `PlayerInput.volleyHeld` gets it from the keys, the mouse, the glass or the gamepad (`setVolley` in `input.ts`).
+
+While he points, `point` gives one blade after the other a `markId`. `preyFor` (`lock.ts`), which the bell uses as well, picks the foe: what the blade undoes, what is near and in front of him, and who has no mark yet. Letting go, a dash, a blow that lands on him or 2.6 seconds call `loosen`: every blade hunts on its own, whatever the formation, in the order of the marks. A mark is worth one critical blow and is spent with it (`spendMark`); the way home knows nothing of it.
+
+`vfx/pointing.ts` draws a sign over every marked foe and a thread to it from the tip of its blade, in one batch. A sign that would leave the picture at the top slides down its foe. The clips `point` and `point_home` keep the hand of `cast` in the air, with the sword drawn and with it at home.
+
+## The painted scroll
+
+`openPicture` in `GameApp` pauses the run and gives the camera away: while `CameraRig.roam` is on, `turn`, `approach` and `drift` move it round a point of its own, never under the water nor out of the garden, and the rig goes on following the ronin underneath, so the way back is no jump. Nothing of this reaches the simulation, and the tape of the run does not know of it.
+
+`Painter` (`render/painting.ts`) is one more pass over the finished frame, after bloom and colour. It exists only while the picture is open; that is also when the scene target gets a depth texture, so a fight never pays for either. The pass breaks the frame into patches, each as even as the brush would leave it, and draws outlines where the depth bends. Ink keeps two pigments, the cyan of souls and the red of danger; the print cuts every colour into a few steps. Paper, margin and strokes are measured by the height of the sheet, so a saved picture looks like the one on the screen.
+
+`takePicture` draws a single frame at up to 2560 pixels along the longer side and copies it before the browser clears the canvas. `ui/picture.ts` adds seal and words, the same as on the screen, and hands the file to the share sheet of a phone or to the downloads. Bars, numbers and marks are left out, and the white flash of a blow fades (`Flinch.share`).
 
 ## Counters
 
@@ -108,6 +124,29 @@ A blade of the last tier is awake (`isAwake` in `relics.ts`). `volley.ts` calls 
 Lightning strikes at once. The moon (`SimState.moons`) and the ridge (`SimState.ridges`) stay on the field, and `updateRelics` moves them on every tick. Both belong to the ronin, so Tĩnh Thủy does not slow them. Their blows name a family, so they leave wounds like the blades themselves.
 
 `vfx/relics.ts` draws what is there. The moon is one quad on the ground whose shader takes the share that is lit; the peaks are a `Growths` batch of their own, thrust out of the water one after another at the speed at which the ridge runs (`PEAKS.speed`), so that picture and blow agree. Below the water they are cut off in the shader, because the mirror pass would show them otherwise. The lightning is in `vfx/lightning.ts` with all other lightning; the event `thunder` says with `divine` whose it is.
+
+## Twin lotuses
+
+`BONDS` (`config.ts`) pairs the eight gifts. A bond is awake when both have reached `BOND.level`. Nothing stores that: `isBonded(levels, id)` in `bonds.ts` works it out from `state.blessings`, in the rules, the views and the HUD alike. `bless` reports the moment with a `bond` event.
+
+- `storm`: the first enemy a dash cuts gets a bolt from the sky (`callDown` in `thunder.ts`), which then leaps on as after a critical cut.
+- `moonlit`: `loose` sets `World.volley.called`, and the volley answers on the same tick (`heed` in `volley.ts`). A volley called in this way is `free`: no cooldown follows, and he does not interrupt his slash for it.
+- `tide`: fervor for each still water, and no drain while it lasts.
+- `mail`: `healPlayer` turns what is too much into `player.mail`, which `lose` spends before health. A blow that gets no further does not stagger him.
+
+As soon as one of a pair has reached the level, its twin is always among the three lotuses, so a bond is something to aim for. `vfx/bonds.ts` draws the awakening and the mail.
+
+## The black lotus
+
+`beginOffer` asks `pledge` (`oaths.ts`) for a fourth lotus: from wave `OATH.from` on, with the chance `OATH.chance`, until he has sworn. It stands at the first of `OATH.angles` that is clear of him. `OfferState.oath` holds it, apart from `lotuses`, because it does not end the offer: once it is sworn, at least `OATH.leaves` seconds remain to choose a gift.
+
+`SimState.oath` names the oath for the rest of the run, and `SWORN` has the numbers. Each is read where it matters:
+
+- `soulless`: `powerOf`, and `devour`, which heals about a third. The blood lotus is not offered any longer, and whoever holds it is never asked for this oath.
+- `frail`: `swear` lowers `maxHp` once; `refreshCooldowns` works out both waits from gifts and oath together, so that their order does not matter.
+- `hunted`: `haste` in `signs.ts`, on top of a blood moon, `lose` in `vitals.ts`, and `feed`.
+
+`debug.offer(oath)` opens a black lotus at any time, `debug.swear(oath)` swears it. `vfx/lotuses.ts` draws it with the petals of the others: a girth below zero makes a petal black.
 
 ## Leaderboard
 
@@ -173,6 +212,62 @@ The blade wheel follows him like something heavy, and `LEASH` in `wheel.ts` keep
 
 Everything seen of it reads that state: the clip `issen` lasts as long as the action, `Stillness` turns the picture to ink while the sword is out (`uInk` in `post.ts`, which spares souls and danger), and `vfx/issen.ts` draws the slit of light over whoever is open, the line that leads there, and the cut. The ring round the slit burns down with the stagger.
 
+## One stroke, two halves
+
+`Severed` (`render/severed.ts`) reads the events in order and says of each death whether it was the edge of a blade that dealt it, along which heading and how steeply. The simulation knows nothing of it. Whoever wants to answer such a death keeps a reader of its own, as `actors/enemies.ts` and `vfx/severed.ts` do.
+
+`Halves` (`actors/halves.ts`) takes the place of the body, on the same bones, which stop where they are. It draws the whole body twice. The shader works out on which side of the plane a point lies after skinning, leaves out the other side and moves the rest as one rigid piece, so the cut is flat whatever the pose. There is no geometry for the surface of the cut: what one sees through it is the inside of the skin, and the shader paints that as if it lay in the plane. The halves burn away from the cut outwards.
+
+Every kind has a few pairs ready (`HALVED` in `enemies.ts`). If they are all in use the next one dies whole, so a crowd costs ten draw calls more at most, and nobody will notice.
+
+## Three forms of the third cut
+
+`formOf` (`forms.ts`) turns the angle between his step and whom he cuts into a `CutForm`, once, when the third cut begins. `FORMS` (`config.ts`) holds the numbers of each: a sector or a straight strip, damage, push, and `stride`, the speed at which he goes with the cut until it lands. `strideIn` stops a thrust short of its mark. The first two cuts and the drawn one always have the form `fall`.
+
+The rising cut calls `toss`. Whoever is light, stands on the water and belongs to nobody's shield reels and gets `EnemyState.thrown`, the seconds since. `soar` moves it along its arc on every tick, dead or alive, and `groundedLeft` keeps the same foe from being juggled. The view only adds the somersault about its middle (`EnemyView.tumble`).
+
+The clips `thrust`, `whirl` and `rise` begin where `slash_2` ends, so each is solved together with the two cuts before it (`GROUPS` in `clips.mjs`). The channel `whirl` turns the whole figure, feet and sword included, and `aim` keeps the point of the blade on its line against the wish of the wrist. A lunge and a leap take the legs along until the feet are down again (`STRIDES` in `actors/player.ts`); after that they may run.
+
+## Scars on the stone
+
+`vfx/scars.ts` listens to the events that already tell of deep blows (`slash` with a third or drawn cut, `bladeImpact`, `recallCleave`, `issen`, `thunder` from the sky, hostile `groundImpact`) and writes one instance each into a `RingBatch` of 48: the oldest gives way, and the shader works out everything else from the time of birth. The simulation knows nothing of it.
+
+One function, `carved`, says where the ground is missing: a furrow along a line or a circle, or the cracks of `marks.ts` (`CRACKS_GLSL`). It is asked three times, a step towards the light and a step away from it, which gives the lit lip and the shaded one without a normal map. Fragments beyond the dais (`DAIS` in `ground.ts`) are dropped, except in winter, when the ice takes the marks in white. A new season, a new run and the flood of the dragon clear them (`uCleared`).
+
+## Foes knocked into foes
+
+`strikeEnemy` hands every push to `hurl` (`hurl.ts`). From `HURL.from` metres per second on, the foe gets `EnemyState.surge`, an object that holds how many more this blow can knock over and who has been struck already. Whoever is hit shares the same object, so a chain has one budget, never strikes anybody twice, and always ends. While `surge` is set, the water slows a body less than usual, dead or alive.
+
+`rollOn` looks for collisions once per tick, before `separate` pushes bodies apart. `constrain` (`arena.ts`) reports the lantern that has stopped a body, and `smash` deals with that. `knockOver` makes light foes reel even if the blow has made them flinch a moment before, but shares its rest with the rising cut (`Enemy.groundedLeft`), so that nobody is kept down.
+
+Both send the event `collide`, with `otherId` 0 for a lantern. Light and spray are in `vfx/hurls.ts`; `EnemyView.lean` tips the body the way it flies.
+
+## The great bell
+
+`TOLL` stands in `OBSTACLES` beside the lanterns, so bodies slide along it, foes walk round it and bolts end at it. `toll.ts` holds the rest. `strikeBell` is the only way to make it sound, and four things call it: `landSlash` when the shape of a cut touches it, `smash` when a flying body does, and in `updateToll` a dash that goes for it, and every `groundImpact` or `bladeImpact` of a breaker in this tick whose circle covers it.
+
+`SimState.toll` is all there is to know: how much voice it has back (`charge`), and for how long it has been sounding (`age`, below zero when it is silent). The ring is `age` times `TOLL.speed`, and `vfx/toll.ts` draws the first swell at that radius. Each foe hears a toll once (`World.heard`). `EnemyState.tolled` counts down what still rings in its ears, and `defeat` adds a soul while it does.
+
+In `bell.glb` the bronze and the light in its words are two meshes round the point they hang from. The first texture coordinate of the light is its height on the bell, which is how `world/greatBell.ts` fills it. The swing is a pendulum of the view alone: the rules know nothing of it.
+
+## The drawn cut
+
+`iaido.ts` decides when his sword goes home: `tendSword` counts the seconds he stands still with nobody within `IAIDO.clear`, and then starts the action `sheathe`, which any key and any enemy may interrupt. `PlayerState.home` holds from the click of the guard until `setAction` begins something that needs the sword in his hand. `cutOf` and `landsAt` say what the next slash is like, so `trySlash` and `landSlash` know no special case beyond `Player.drawn`.
+
+While the sword is home, his torso plays `poised` and the legs go on by themselves (`Act.legs`), so there is no second set of clips for running, dashing or riding with it. In the clips the channel `home` puts the blade on the line through the mouth of the scabbard, `out` says how much of it still shows, and `dress.mjs` turns the scabbard along with it.
+
+## Turned fire
+
+A bolt that meets his cut leaves `state.projectiles` and goes on in `state.returned` (`turning.ts`). There it moves on his time, not on that of his enemies, so in still water it flies at full speed. It goes after its owner, or whoever is closest to the way it came, and strikes the first body it touches.
+
+The blade turns bolts from the moment the cut lands until `DIPPER.sweep` later. A fresh press of the slash key (`Player.slashBuffer`) turns him to the bolt that arrives first, also with auto-slash on; holding the key does not. With his sword at home `trySlash` treats a coming bolt like an enemy within reach. `vfx/dipper.ts` draws the sky he stands under, with the pole star where he is.
+
+## The answering blade
+
+`parry.ts` asks one question of every enemy: when is its blow upon him? `dueIn` reads the answer from the warning on the ground and the way that is still left, so the picture, the rule and the bots of the tests go by the same number. `watchBlades` keeps the soonest one in `PlayerState.threatId` and `threatIn` for `vfx/parry.ts`, whose ring closes as slowly as the blow falls, also in still water.
+
+A fresh press of the slash key within `PARRY.notice` of a blow starts the action `guard` instead of a slash, unless he pressed within the last `PARRY.calm` seconds (`Player.restless`). `hurtPlayer` asks `turnsAside` before it does any harm. An attack with a blow still to come has to ask afterwards whether it was thrown off balance, as `husk.ts`, `kasa.ts` and `rival.ts` do. What comes down on the ground, the arts of the bosses and the hands of the drowned never ask.
+
 ## Ten Thousand Swords
 
 `myriad.ts` holds the rule, and `MYRIAD` in `config.ts` says what happens when. Sword intent is fed by events alone: `play` in `sim.ts` remembers how many there were when the tick began, and `gatherIntent` weighs the ones that have come since. A new deed that should count needs one line in `GAINS`, and nothing else has to know.
@@ -180,6 +275,17 @@ Everything seen of it reads that state: the clip `issen` lasts as long as the ac
 From the raised hand to the last blow `isCalling` is true: he cannot be hurt, moved, or do anything else. While the swords rise `isAwed` is true, and `flow` in `still.ts` slows his enemies as still water does. The rain strikes everybody within reach on every other beat. The great sword picks the place where most health stands together, follows whoever stands in the middle of it until `MYRIAD.settles`, and then falls where it is.
 
 `vfx/myriad.ts` draws the swords of light, one instanced draw call for all of them. Each knows from the start when it rises, on which beat it flies and where it lands, so its place follows from the clock and nothing has to be simulated. The great sword (`actors/greatSword.ts`, model `onesword`) is a blade like the nine others and uses their material. It is drawn once, invisibly small, in the first frame of the game, so that its shader is ready when it is called.
+
+## Input
+
+`InputController` (`engine/input.ts`) merges keyboard, mouse, glass and gamepad into one `PlayerInput` per tick, so the simulation, its tape and the server never learn what was in his hand.
+
+Browsers send no events for a gamepad. `PadReader` (`engine/gamepad.ts`) asks for its state once a frame, takes the dead middle out of the stick, and tells a fresh press from one that lasts. It listens to whichever gamepad was touched last, and only to those in the standard layout.
+
+- In a fight buttons become the same edges as keys. In a menu the stick sends arrow keys to the focused element and B sends Escape, so a screen that works with a keyboard works with a gamepad.
+- A button that closes a menu counts again only once it has been let go, and a menu that has just come up does not listen for a third of a second. Nobody dashes out of a pause, or into a new run.
+- `HudState.pad` says which gamepad is in hand, if any. `KeyHint` and `ControlList` then draw its buttons instead of keys, and the buttons on the glass go away. Any key or touch turns that back.
+- The camera remembers its hardest shake (`takeJolt`), and the gamepad gets the same.
 
 ## Look
 
@@ -194,6 +300,7 @@ From the raised hand to the last blow `isCalling` is true: he cannot be hurt, mo
 - In a boss fight it looks at a point between ronin and boss, from the shortest distance that keeps both inside the part of the frame the HUD leaves free.
 - On screens narrower than 1.45:1 the lens widens and the camera steps back. The title only widens, because a ring of lanterns stands right behind it.
 - When the boss winds up a leap, the camera steps back at once to where the top of the leap fits in. `tests/camera.test.ts` checks this from six directions and on three shapes of screen.
+- When nobody is left and he puts his sword away, the camera comes close (`HUSH`), and goes back as soon as he moves or anybody rises.
 - When a boss rises, `present` lays an entrance over the shot of the moment (`src/render/entrance.ts`): the usual camera goes on underneath, and `enter` mixes the two by how much of the entrance there is, so it can end at any time without a jump. `GameApp` hands the simulation empty input as long as `presenting` holds. The simulation knows nothing of it; `tests/entrance.test.ts` makes sure that no boss strikes before the camera is back.
 - The haze thins as the camera steps back, so distant views stay clear.
 
@@ -223,11 +330,11 @@ Pictures inside a GLB are decoded from their bytes (`assets.ts`), because the pa
 
 F3 opens a panel for whoever works on the game (`ui/hud/PerfPanel.tsx`). What is in it, `Inspector.tsx`, is a file of its own that is loaded when it is first opened.
 
-- **Passes** (`render/meter.ts`): draw calls and triangles of the reflection, the shadows, the scene, the bloom and the grading. They always add up to what the renderer counts. Whoever adds a pass encloses it in `begin` and `end` and gives it a name in `PASSES`.
+- **Passes** (`render/meter.ts`): draw calls and triangles of the reflection, the shadows, the scene, the bloom and the grading. They always add up to what the renderer counts. Whoever adds a pass encloses it in `begin` and `end` and gives it a name in `PASSES`. The brush of a picture counts as grading.
 - **Time on the graphics card** is measured only while the panel is open. A card works on several passes at once, so a clock for each of them counts the same moment more than once. Instead one frame in six is timed by a single clock, which starts once the card is idle and stops after another pass every time; what a pass costs is the difference. Waiting for the card holds up that frame, so frame rates are to be read with the panel closed, as `verify:web` does. The figures include whatever other programs have the card do meanwhile. Browsers without `EXT_disjoint_timer_query_webgl2` show a dash.
 - **The fight** (`engine/ledger.ts`): hit-stop, attacks being wound up, damage a second by source over the last five seconds, and the harm done to the ronin by whom. It listens to the events, as the sound does.
 
-`playerHit` and `drain` name in `by` whom the harm comes from: a kind of enemy, a bursting `core` or the `sky`. Bolts, rings and walls of water carry the name of whoever sent them. The screen after a fall reads the same ledger. None of it reaches back into the rules, so it changes nothing about how a run is replayed.
+`playerHit` and `drain` name in `by` whom the harm comes from: a kind of enemy, a bursting `core` or the `sky`. Bolts, rings and walls of water carry the name of whoever sent them. A blow counts for what gets through armour and mail, so one that the petals take whole counts for nobody. The screen after a fall reads the same ledger. None of it reaches back into the rules, so it changes nothing about how a run is replayed.
 
 ## Cleanup
 

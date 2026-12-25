@@ -1,6 +1,6 @@
 /** Tuning values shared by the simulation, the views and the HUD. */
 import { Math } from './exact';
-import type { BiomeId, BladeArchetype, BladeTier, BlessingId, EnemyKind, FormationId, OmenId } from './types';
+import type { BiomeId, BladeArchetype, BladeTier, BlessingId, BondId, CutForm, EnemyKind, FormationId, OathId, OmenId } from './types';
 
 export const TICK = 1 / 60;
 
@@ -20,6 +20,32 @@ export const LANTERNS: readonly { x: number; z: number; radius: number }[] = Arr
   const angle = Math.PI / 8 + (i * Math.PI) / 4;
   return { x: Math.sin(angle) * 8.2, z: Math.cos(angle) * 8.2, radius: 0.5 };
 });
+
+/** Hồng Chung, the great bell at the head of the stepping stones, between two lanterns. */
+export const TOLL = {
+  name: 'Hồng Chung',
+  meaning: 'Great bell',
+  /** Where it hangs, and the room that its rack takes up. scripts/blender/models/bell.py builds it round its own middle. */
+  x: 8.4,
+  z: -0.3,
+  radius: 0.9,
+  /** Metres from his middle to his shoulder. */
+  shoulder: 0.4,
+  /** Seconds of fighting until it has its voice back. */
+  rest: 32,
+  /** Metres a second at which the toll goes over the water, and how far. */
+  speed: 15,
+  reach: 25,
+  /** How long whoever hears it reels, how hard it shakes the balance of a boss, and how long it rings in their ears. */
+  reels: 1.5,
+  poise: 30,
+  lasts: 4,
+  /** What each of those who fall meanwhile leaves on top. */
+  souls: 1,
+} as const;
+
+/** Everything that stops bodies and bolts. */
+export const OBSTACLES: readonly { x: number; z: number; radius: number }[] = [...LANTERNS, TOLL];
 
 export const PLAYER = {
   radius: 0.4,
@@ -124,6 +150,134 @@ export const SLASH = {
   burstDamage: 1.3,
 } as const;
 
+/** Tam Thức: his step decides what becomes of the third cut. */
+export const TAM_THUC = { name: 'Tam Thức', meaning: 'Three forms', rule: 'Your third cut follows your step: in, out or aside' } as const;
+
+export interface FormSpec {
+  /** Metres it reaches, and either how wide it opens to both sides or half the width of a straight strip. */
+  range: number;
+  halfAngle: number;
+  halfWidth: number;
+  /** Times the damage of a first slash. */
+  damage: number;
+  push: number;
+  stagger: number;
+  /** Metres per second along the cut with which he goes with it until it lands. */
+  stride: number;
+}
+
+export const FORMS: Record<CutForm, FormSpec> = {
+  fall: { range: SLASH.range, halfAngle: SLASH.halfAngle, halfWidth: 0, damage: SLASH.comboMul[2], push: 5, stagger: 0, stride: 0 },
+  /** Xuyên Vân, through the clouds. */
+  thrust: { range: 4.6, halfAngle: 0, halfWidth: 0.55, damage: 1.6, push: 7.5, stagger: 0.25, stride: 6 },
+  /** Hồi Phong, the returning wind. */
+  whirl: { range: 3, halfAngle: 3.15, halfWidth: 0, damage: 1.4, push: 6.5, stagger: 0.3, stride: -5.5 },
+  /** Thăng Long, the rising dragon. */
+  rise: { range: 2.8, halfAngle: 1.05, halfWidth: 0, damage: 1.5, push: 1.6, stagger: 0, stride: 0 },
+};
+
+/** Trùng Lãng: whoever is struck hard enough flies across the water and takes others along. */
+export const TRUNG_LANG = { name: 'Trùng Lãng', meaning: 'Wave upon wave', rule: 'Whoever you send flying knocks over the next' } as const;
+
+export const HURL = {
+  /** Knockback speed from which somebody flies, and at which it stands again; the water slows it at this rate. */
+  from: 4.9,
+  until: 1.5,
+  drag: 3,
+  /** Collisions in one wave, all in all. */
+  most: 3,
+  /** Metres between two bodies that count as touching, and how squarely one has to meet the other (1: head on). */
+  slack: 0.3,
+  square: 0.2,
+  /** What it does to the first one struck, times the power of the blades, how much more to each after that, and which share of it to the one that flies. */
+  damage: 28,
+  swells: 0.4,
+  own: 0.5,
+  poise: 8,
+  stagger: 0.6,
+  /** Seconds before it can be knocked over again in the middle of whatever it does. */
+  rest: 2,
+  /** Shares of its speed that it hands on and that it keeps. */
+  passes: 0.95,
+  keeps: 0.5,
+  /** Against a lantern: how much worse that is, how long it reels, and how fast it comes back. */
+  stone: 1.5,
+  reels: 1.1,
+  rebound: 1.6,
+} as const;
+
+/** Whoever the rising dragon throws: how high, how long they are in the air, how long they reel in all, and how long before it can happen to them again. */
+export const TOSS = { height: 1.35, lasts: 0.62, reels: 0.95, rest: 3 } as const;
+
+/** Cư Hợp: left alone and standing still, he takes the sword home, and the first cut from there is like no other. */
+export const IAIDO = {
+  name: 'Cư Hợp',
+  meaning: 'Drawn cut',
+  /** Metres to the edge of the closest enemy that leave him in peace, seconds until he begins, and those it takes. */
+  clear: 4.4,
+  settles: 0.5,
+  sheathes: 1.1,
+  /** He draws as soon as an edge is this close; the cut reaches further, and wide to both sides. */
+  trigger: 3,
+  range: 4.1,
+  halfAngle: 1.4,
+  /** Seconds at attack speed 1, and the point at which it lands, as a fraction of them. */
+  lasts: 0.56,
+  hitAt: 0.23,
+  /** Times the damage of a first slash, and always critical. Whoever survives it reels, open to One Flash. */
+  damage: 2.6,
+  push: 4,
+  stagger: 0.9,
+  poise: 10,
+} as const;
+
+/** Đẩu Chuyển Tinh Di: fire that meets his cut flies back to whoever spat it. */
+export const DIPPER = {
+  name: 'Đẩu Chuyển Tinh Di',
+  meaning: 'The Dipper turns',
+  /** He turns to the bolt that will be upon him within this many seconds, and draws at it if his sword is home. */
+  notice: 0.5,
+  /** The blade goes on turning bolts for this long after the cut has landed. */
+  sweep: 0.12,
+  /** On its way back: metres per second, radians per second it can still turn, and seconds it burns. */
+  speed: 17,
+  homing: 5,
+  lasts: 2.4,
+  /** Times the damage of a first slash, always critical, and what it does to the poise of a boss. */
+  damage: { wisp: 2.2, lantern: 0.7 },
+  poise: { wisp: 14, lantern: 3 },
+  push: 5,
+  stagger: 0.9,
+  /** At least this share of its life goes when a wisp is struck by fire. */
+  snuffs: { plain: 1, elite: 0.5 },
+} as const;
+
+/** Phản Kiếm: a blow that meets his sword at the right moment is turned aside, and whoever dealt it reels. */
+export const PARRY = {
+  name: 'Phản Kiếm',
+  meaning: 'Answering blade',
+  /** A press counts if the blow is due within `notice` seconds. The picture gives a sign `shows` seconds ahead. */
+  notice: 0.28,
+  shows: 0.5,
+  /** A press counts only after this many seconds without one. */
+  calm: 0.4,
+  /** Seconds the sword stays up, and those it takes to swing aside with a blow. */
+  holds: 0.32,
+  lasts: 0.34,
+  /** His next slash is the third cut if it comes within this time. */
+  answer: 0.5,
+  /** Metres in front of him where the blades meet, and how fast he is pushed back. */
+  reach: 0.95,
+  recoil: 2.6,
+  /** Times the damage of a first slash, always critical, and the seconds for which whoever dealt the blow reels. */
+  damage: 1.2,
+  push: 5,
+  stagger: 1.15,
+  /** What it does to the balance of a boss: the more, the heavier and rarer the blow. */
+  poise: { cut: 20, iai: 30, bite: 34, cleave: 45 },
+  fervor: 0.05,
+} as const;
+
 /** The katana answers to the blades behind it: every tier in the fan beyond the first two adds this share to its damage. */
 export const RESONANCE = 0.09;
 
@@ -169,6 +323,23 @@ export const VOLLEY = {
   cleaveDamage: 26,
   cooldown: 2.2,
   lockRange: 13,
+} as const;
+
+/**
+ * Kiếm Chỉ: he holds on to the volley instead of letting it go, points two fingers, and marks a foe for every blade.
+ * The blades have not left yet when it begins, so a tap loses nothing.
+ */
+export const POINT = {
+  name: 'Kiếm Chỉ',
+  meaning: 'Sword fingers',
+  after: 0.2,
+  /** Seconds from one mark to the next, and how long he can hold them at most. */
+  gap: 0.13,
+  most: 2.6,
+  /** How much more a blade does to the foe that bears its mark. */
+  force: 1.5,
+  /** Seconds between two of them leaving. */
+  stagger: 0.05,
 } as const;
 
 /** Kiếm Trận: he can change at any time how his blades stand, and each formation has a volley of its own. */
@@ -301,7 +472,7 @@ export const WHEEL = {
 export const INTENT = {
   name: 'Kiếm Ý',
   meaning: 'Sword intent',
-  gains: { issen: 0.12, still: 0.15, bell: 0.1, freed: 0.1, undone: 0.05, counter: 0.02, crescent: 0.05, cleave: 0.035, soul: 0.003, gate: 0.15 },
+  gains: { issen: 0.12, still: 0.15, bell: 0.1, freed: 0.1, undone: 0.05, turned: 0.05, parry: 0.06, counter: 0.02, crescent: 0.05, cleave: 0.035, soul: 0.003, gate: 0.15 },
   /** Seconds a key pressed too early still counts. */
   buffer: 0.35,
 } as const;
@@ -403,7 +574,8 @@ export const OFFER = {
 
 /** Each gift can be received this many times and grows every time. */
 export const MAX_BLESSING = 3;
-export const BLESSING_ORDER: readonly BlessingId[] = ['gale', 'thunder', 'moons', 'mirror', 'ember', 'lotus', 'swords', 'bones'];
+/** Twins side by side. */
+export const BLESSING_ORDER: readonly BlessingId[] = ['gale', 'thunder', 'moons', 'swords', 'mirror', 'ember', 'lotus', 'bones'];
 
 export interface BlessingSpec {
   name: string;
@@ -423,6 +595,72 @@ export const BLESSINGS: Record<BlessingId, BlessingSpec> = {
   swords: { name: 'Ngự Kiếm', meaning: 'Sword command', first: 'Flying blades cut deeper and are ready sooner', again: 'Flying blades cut deeper and are ready sooner' },
   bones: { name: 'Thiết Cốt', meaning: 'Iron bones', first: 'More health, and every blow hurts less', again: 'More health, and every blow hurts less' },
 };
+
+/** Huyết Thệ: from some wave on a black lotus may open at his back. What it holds makes him stronger and costs him something, for the rest of the run. */
+export const OATH = {
+  name: 'Huyết Thệ',
+  meaning: 'Blood oath',
+  /** The first wave before which it can open, and how likely it is each time until he has sworn. */
+  from: 9,
+  chance: 0.5,
+  /** How far it stands from the middle of the offer, on the side without lotuses, and at which angles from the middle one: the first that is this clear of him. */
+  reach: 3.3,
+  angles: [2.1, -2.1, Math.PI],
+  clear: 2.4,
+  /** Seconds he has to stand in it: twice as long as in the others. An oath is not sworn in passing. */
+  hold: 1.1,
+  /** At least this many seconds are left afterwards to choose one of the others. */
+  leaves: 7,
+} as const;
+export const OATH_ORDER: readonly OathId[] = ['soulless', 'frail', 'hunted'];
+
+export interface OathSpec {
+  name: string;
+  meaning: string;
+  gives: string;
+  takes: string;
+}
+
+export const OATHS: Record<OathId, OathSpec> = {
+  soulless: { name: 'Tuyệt Hồn', meaning: 'Severed soul', gives: 'Every blow cuts far deeper', takes: 'Souls hardly heal you' },
+  frail: { name: 'Khinh Sinh', meaning: 'Life held lightly', gives: 'Cuts, dash and blades come sooner', takes: 'A third of your health is gone' },
+  hunted: { name: 'Chiêu Ma', meaning: 'Call of demons', gives: 'Souls count twice for your blades', takes: 'Foes are quicker and hit harder' },
+};
+
+/** What the oaths do, in numbers. */
+export const SWORN = {
+  soulless: { damage: 1.45, heal: 0.35 },
+  frail: { health: 0.67, attackSpeed: 1.2, cooldown: 0.72 },
+  hunted: { haste: 1.2, wounds: 1.2, souls: 2 },
+} as const;
+
+/** Song Liên: every gift has a twin. Once both have reached this level they wake a bond. */
+export const BOND = { name: 'Song Liên', meaning: 'Twin lotuses', level: 2 } as const;
+export const BOND_ORDER: readonly BondId[] = ['storm', 'moonlit', 'tide', 'mail'];
+
+export interface BondSpec {
+  name: string;
+  meaning: string;
+  pair: readonly [BlessingId, BlessingId];
+  effect: string;
+}
+
+export const BONDS: Record<BondId, BondSpec> = {
+  storm: { name: 'Phong Lôi', meaning: 'Wind and thunder', pair: ['gale', 'thunder'], effect: 'Your dash calls lightning down on the first it cuts' },
+  moonlit: { name: 'Nguyệt Kiếm', meaning: 'Moonlit blades', pair: ['moons', 'swords'], effect: 'Your blades fly out with the crescent, at no cost' },
+  tide: { name: 'Thủy Hỏa', meaning: 'Water and fire', pair: ['mirror', 'ember'], effect: 'Still water stirs your fervor and keeps it alight' },
+  mail: { name: 'Liên Giáp', meaning: 'Lotus mail', pair: ['lotus', 'bones'], effect: 'Healing beyond full health becomes armour' },
+};
+
+/** What the bonds do, in numbers. */
+export const BOUND = {
+  /** Damage as a share of a critical cut of the katana, and metres above the pond from which the lightning comes. */
+  storm: { share: 1, sky: 11 },
+  /** Fervor. */
+  tide: { fervor: 0.35 },
+  /** Armour for each point of health too many, the most of it and what wears off per second as shares of full health. */
+  mail: { share: 1, most: 0.25, wears: 0.015 },
+} as const;
 
 /** What each level of a gift adds. Shares are of the value without it. */
 export const GIFTS = {
@@ -619,14 +857,10 @@ export const stepOf = (wave: number) => ((wave - 1) % WAVES_PER_ZONE) + 1;
 export const isBoss = ({ kind }: { kind: EnemyKind }) => kind === 'warden' || kind === 'rival' || kind === 'dragon';
 
 export const isBossWave = (wave: number) => stepOf(wave) === WAVES_PER_ZONE;
-/**
- * Three zones, three seasons, three lords: each holds one of the three, and they move on by one season every time round,
- * so that in the long run everyone is met in every season, and nobody twice in a row.
- */
+/** Three lords take turns over four seasons, so after twelve zones everyone has been met in every season, and nobody twice in a row. */
 const LORDS = ['warden', 'rival', 'dragon'] as const;
 export function lordOf(wave: number): (typeof LORDS)[number] {
-  const zone = zoneOf(wave) - 1;
-  return LORDS[(zone + Math.floor(zone / LORDS.length)) % LORDS.length];
+  return LORDS[(zoneOf(wave) - 1) % LORDS.length];
 }
 
 /**
@@ -698,16 +932,18 @@ export function rankFrom(index: number): number {
   return RANKS[Math.min(index, last)].points + Math.max(0, index - last) * ASCENT;
 }
 
-export const BIOME_ORDER: readonly BiomeId[] = ['spring', 'autumn', 'winter'];
+export const BIOME_ORDER: readonly BiomeId[] = ['spring', 'summer', 'autumn', 'winter'];
 
 export const BIOME_NAMES: Record<BiomeId, { name: string; meaning: string }> = {
   spring: { name: 'Xuân', meaning: 'Spring' },
+  summer: { name: 'Hạ', meaning: 'Summer' },
   autumn: { name: 'Thu', meaning: 'Autumn' },
   winter: { name: 'Đông', meaning: 'Winter' },
 };
 
 export const BOSS_NAMES: Record<BiomeId, { name: string; epithet: string }> = {
   spring: { name: 'Thạch Đăng Vệ', epithet: 'Warden of Fallen Petals' },
+  summer: { name: 'Thạch Đăng Vệ', epithet: 'Warden of the Weeping Willows' },
   autumn: { name: 'Thạch Đăng Vệ', epithet: 'Warden of the Crimson Dusk' },
   winter: { name: 'Thạch Đăng Vệ', epithet: 'Warden of the Silent Snow' },
 };
@@ -715,6 +951,7 @@ export const BOSS_NAMES: Record<BiomeId, { name: string; epithet: string }> = {
 /** What the warden of each season calls on once his lantern burns red. */
 export const BOSS_ARTS: Record<BiomeId, { name: string; meaning: string }> = {
   spring: { name: 'Vạn Hoa Lạc', meaning: 'Ten Thousand Blossoms Fall' },
+  summer: { name: 'Thanh Trúc Trận', meaning: 'Green Bamboo Weave' },
   autumn: { name: 'Hồng Diệp Trảm', meaning: 'Crimson Leaf Cut' },
   winter: { name: 'Băng Hoa Trận', meaning: 'Frost Flower' },
 };

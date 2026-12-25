@@ -9,7 +9,7 @@ function AutoSlashToggle({ onToggle }: { onToggle(): void }) {
   const on = useHud((s) => s.autoSlash);
   return (
     <button type="button" className="tool tool--auto" aria-label="Auto-slash" aria-pressed={on} title="Auto-slash (F)" {...tap(onToggle)}>
-      <KeyHint>F</KeyHint>
+      <KeyHint pad="r3">F</KeyHint>
       <span>
         Auto<span className="tool__long">-slash</span>
       </span>

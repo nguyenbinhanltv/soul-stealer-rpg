@@ -2,6 +2,39 @@
   "version": 1,
   "generator": "Blender 5.2.6",
   "assets": {
+    "bell": {
+      "file": "bell.glb",
+      "bytes": 282336,
+      "sha256": "be740bf2ef43bb3bc6bf840f0cab1873eb57644dfa71186a70b3b35d1f53aec8",
+      "triangles": 7310,
+      "vertices": 7056,
+      "drawCalls": 5,
+      "bounds": {
+        "min": [
+          -1.4,
+          -0.3,
+          -1.233
+        ],
+        "max": [
+          1.4,
+          3.08,
+          1.233
+        ]
+      },
+      "materials": [
+        "M_Bronze",
+        "M_Glow",
+        "M_Stone",
+        "M_Wood"
+      ],
+      "nodes": [
+        "bell_body",
+        "bell_light",
+        "bell_rack"
+      ],
+      "bones": [],
+      "clips": {}
+    },
     "blades": {
       "file": "blades.glb",
       "bytes": 1169996,
@@ -718,8 +751,8 @@
     },
     "ronin": {
       "file": "ronin.glb",
-      "bytes": 2592448,
-      "sha256": "848675bbe151a675dd5fe2963a8dca097784391c40878ed888238a199f08fc1a",
+      "bytes": 2896040,
+      "sha256": "ce1166b0507919297417665d8ec006702830ea5451daed52b8825bd4ba809455",
       "triangles": 33428,
       "vertices": 26215,
       "drawCalls": 14,
@@ -885,15 +918,26 @@
         "ride": 1.2,
         "dash": 0.233,
         "cast": 0.45,
+        "point": 2.2,
+        "point_home": 2.2,
         "recall": 0.45,
         "hurt": 0.3,
         "death": 1.4,
         "awaken": 1.6,
         "issen": 0.517,
+        "sheathe": 1.1,
+        "poised": 2.6,
+        "draw": 0.567,
+        "guard": 0.317,
+        "parry_1": 0.4,
+        "parry_2": 0.4,
         "myriad": 4.05,
         "slash_1": 0.4,
         "slash_2": 0.4,
         "slash_3": 0.517,
+        "thrust": 0.517,
+        "whirl": 0.517,
+        "rise": 0.517,
         "iai_windup": 0.7,
         "iai": 1.2
       }
@@ -972,21 +1016,21 @@
     },
     "trees": {
       "file": "trees.glb",
-      "bytes": 3466444,
-      "sha256": "7564ff0eff74932109a87b91325516f99ae4bf134eae594f24b78371c6522b19",
-      "triangles": 55117,
-      "vertices": 79000,
-      "drawCalls": 11,
+      "bytes": 4336468,
+      "sha256": "b2b98db22070d20d4d38d854b29e1b1ed3155eaed20b1c063a63afd15334472b",
+      "triangles": 64115,
+      "vertices": 99364,
+      "drawCalls": 15,
       "bounds": {
         "min": [
-          -3.422,
+          -3.677,
           -0.475,
-          -3.127
+          -3.384
         ],
         "max": [
-          3.174,
+          3.399,
           5.375,
-          2.829
+          3.116
         ]
       },
       "materials": [
@@ -994,14 +1038,18 @@
         "M_Wood"
       ],
       "nodes": [
+        "bamboo",
         "flake_winter",
         "foliage_autumn_a",
         "foliage_autumn_b",
         "foliage_spring_a",
         "foliage_spring_b",
+        "foliage_summer_a",
+        "foliage_summer_b",
         "foliage_winter_a",
         "foliage_winter_b",
         "leaf_autumn",
+        "leaf_summer",
         "petal_spring",
         "trunk_a",
         "trunk_b"

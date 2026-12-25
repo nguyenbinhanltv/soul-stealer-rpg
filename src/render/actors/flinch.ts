@@ -5,6 +5,9 @@ const REST = 0.3;
 const AGAIN = 0.4;
 
 export class Flinch {
+  /** The share of every flash that is drawn. In a picture they fade, or whoever was just struck would be a white shape in it. */
+  static share = 1;
+
   /** The flash the simulation reports, how long ago it last rose, and how much of it to show. */
   private struck = 0;
   private since = REST;
@@ -23,6 +26,6 @@ export class Flinch {
       this.since = 0;
     }
     this.struck = flash;
-    return this.freshness * flash ** 2;
+    return this.freshness * flash ** 2 * Flinch.share;
   }
 }

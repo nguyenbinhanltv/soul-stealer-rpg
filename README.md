@@ -4,7 +4,7 @@
 
 ### [Play it at soul-stealer.alandev.io.vn](https://soul-stealer.alandev.io.vn)
 
-Nothing to install and no account. It needs WebGL 2 with hardware acceleration, and plays with keyboard and mouse or by touch.
+Nothing to install and no account. It needs WebGL 2 with hardware acceleration, and plays with keyboard and mouse, with a gamepad or by touch.
 
 [![The title screen: the ronin on the stone platform, his blades fanned out behind him](docs/images/title.jpg)](https://soul-stealer.alandev.io.vn)
 
@@ -16,14 +16,26 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 
 - **Up to six flying blades** in three families, moon sabres, thunder swords and mountain breakers. They lock on, strike and cut their way home. Two alike merge into one of the next tier, up to the fifth.
 - **Three formations.** The peacock throws all blades at one enemy, the golden bell takes a blow for him, and the wild geese sweep side by side while he runs faster.
+- **Sword fingers.** *Kiếm Chỉ*: hold the volley instead of tapping it, and he points at one foe after another, one for every blade. Each blade gets the foe it undoes best, and strikes it harder when he lets go. He walks slowly meanwhile and cannot slash.
 - **Thieves.** Moon toads snatch loose souls out of the air and hop away with them. Fell one before it has digested them, and they come back with interest.
 - **Something in the water.** *Ma Da*, the ghost of somebody who drowned, swims where no blade reaches it, and takes the ronin by the legs. A dash tears him free and pulls it out into the open.
 - **A gate to the world below.** *Quỷ Môn* rises at the rim in the last wave before every boss and lets the drowned out. Nothing earned from them stays with the ronin: their souls go back to the gate, and burn on its ridge. Strike while its doors stand open, and it gives everything back when it falls.
 - **Counters.** Moon sabres cut a second soul out of a drowned husk, open a toad's belly and take a ghost's hands off, thunder swords tear lanterns and umbrellas out of whatever they are about to do, and mountain breakers crack stone until it gives way, and smash in the doors of a gate.
 - **Divine weapons.** At the fifth tier a blade awakens. Where it strikes, a sabre leaves a moon in the pond that draws enemies in, a thunder sword calls lightning, and a breaker raises mountains.
-- **Waves without end**, each harder than the last, through spring, autumn and winter. Every fifth brings a boss: a stone warden with an art for each season, the ronin's own reflection, or a dragon that puts the whole pond under water. When one of them rises, the camera goes down to meet it, and a brush writes its name.
+- **Waves without end**, each harder than the last, through all four seasons. Every fifth brings a boss: a stone warden with an art for each season, the ronin's own reflection, or a dragon that puts the whole pond under water. When one of them rises, the camera goes down to meet it, and a brush writes its name.
 - **Omens from wave 11 on.** Thunder rain, a blood moon and an eclipse each change one rule.
 - **Blessings.** Three lotuses open between waves, and he may take the gift of one. There are eight, with three levels each.
+- **Twin lotuses.** Every blessing has a twin. Bring both to the second level and they wake *Song Liên*, a bond that does what neither does alone: a dash calls lightning down, the flying blades set out with the crescent, still water stirs his fervor, or healing beyond full health becomes a mail of petals.
+- **The blood oath.** From wave 9 on a black lotus sometimes opens beside the three. It holds *Huyết Thệ*, one strength and one burden, both for the rest of the run: deeper cuts, but souls hardly heal; shorter waits for everything, but a third of his health is gone; or twice the souls for his blades, but every foe is quicker and hits harder. He may swear once, or walk past it.
+- **Three forms.** *Tam Thức*: his step decides what becomes of the third cut. On the way in he runs everyone in a line through, on the way out he sweeps the whole circle and leaps back, and to the side the blade comes up from the water and throws light foes head over heels into the air. Standing still he cuts straight down.
+- **Wave upon wave.** *Trùng Lãng*: whoever a hard blow sends flying takes along whoever stands in the way, three in a row at most, each struck harder than the last. The dead do so too. A stone lantern stops them for good, and they reel.
+- **The great bell.** *Hồng Chung* hangs in a rack beside the dais. Cut it, dash into it or throw somebody against it, and its toll runs out over the whole pond: light foes reel, a boss is shaken, fire goes out, and what hides in the water comes up. Whoever falls while it still rings in their ears leaves one more soul. Then it is silent until the words in its bronze have filled with light again.
+- **Scars on the stone.** *Kiếm Ngân*: third cuts leave furrows, breakers craters and lightning burnt veins. They glow, go cold and wear away after some twenty seconds. In winter the ice keeps them too, and water never does.
+- **The painted scroll.** *Họa Quyển*: stop the fight at any moment, move about in it freely, and keep it as an ink wash, a woodblock print or just as it is, larger than the screen and with the seal of the season.
+- **The drawn cut.** Left in peace and standing still, he flicks the blood off his blade and takes it home. It stays in the scabbard while he runs, dashes and commands his swords, and the first cut from there is *Cư Hợp*: it reaches further than any other, and whoever survives it reels.
+- **Fire that turns round.** *Đẩu Chuyển Tinh Di*: slash as a bolt reaches him, and it flies back to whoever spat it, while the seven stars of the Dipper wheel round his feet. A lantern wisp goes out in its own fire. With his sword at home he answers by himself.
+- **A sword in the way.** *Phản Kiếm*: a ring closes where a claw, a blade or a pair of jaws is about to meet him. Slash as it shuts, and the blow glances off. Whoever dealt it reels, and even a boss loses his balance. It takes one stroke at the right moment, not many.
+- **One stroke, two halves.** *Nhất Đao Lưỡng Đoạn*: whoever falls by the edge of a blade stands for a breath, and then one half slides off the other along the very line of the cut, with the light of the soul shining out between them.
 - **Moments of skill.** A dash at an enemy that reels becomes *Nhất Thiểm*, one cut from the sheath that tells when the sword is home again. A dodge at the last instant slows every enemy, a katana full of souls lets its third cut fly, and high fervor turns the blades into a wheel.
 - **Riding the sword.** Hold on to a dash, and he steps on to his best blade: *Ngự Kiếm Phi Hành*. It carries him across the pond at twice his pace, over rings of water and out of reach of drowned hands, and throws aside whoever is in the way. Where he leaps off, the blade shoots on without him.
 - **A spirit crane.** Once his first boss has fallen, *Linh Hạc* flies in and circles above him. It watches his back: whoever winds up a blow where he cannot see it is struck down before the blow falls. Then it has to rest for a while.
@@ -38,6 +50,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | The blade wheel | The warden's art of spring |
 | ![A stone brute bursting along glowing cracks](docs/images/counter.jpg) | ![Red strips on the ground showing where the reflection will cut](docs/images/reflection.jpg) |
 | A mountain breaker undoes stone | Tâm Ma, his own reflection |
+| ![The pond under weeping willows, with lotus in bloom and green fireflies](docs/images/summer.jpg) | ![Rows of bamboo shooting out of the pond along red strips on the ground](docs/images/bamboo.jpg) |
+| Summer | The warden's art of summer |
 | ![The pond in autumn, in red and amber light](docs/images/autumn.jpg) | ![The pond in winter, frozen and covered in snow](docs/images/winter.jpg) |
 | Autumn | Winter |
 | ![A waning moon in the pond, with enemies drawn into it](docs/images/moon.jpg) | ![Golden lightning leaping from a sword to a crowd](docs/images/thunder.jpg) |
@@ -64,25 +78,59 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Luận Kiếm: a duel in the ring of swords | Time and marks go into the book |
 | ![The stone warden rising behind a black brush stroke with his name on it, cherry trees and a pagoda in the background](docs/images/entrance.jpg) | ![The dragon tearing its mouth open in the rain, its name on a brush stroke below](docs/images/entrance-dragon.jpg) |
 | Xuất Thế: the warden comes into the world | And so does the dragon |
+| ![The ronin alone on the stone circle, seen from close by, guiding the point of his sword into the scabbard](docs/images/iaido.jpg) | ![A broad blue stroke of light from side to side in front of the ronin, with three enemies struck at once](docs/images/iaido-draw.jpg) |
+| Cư Hợp: when it is quiet, the sword goes home | And comes out again |
+| ![The ronin striking a fire bolt, which flies back blue, inside circles of light with the seven stars of the Dipper on the stones](docs/images/turned.jpg) | ![Two blue bolts flying back side by side through the wide arc of a drawn cut](docs/images/turned-drawn.jpg) |
+| Đẩu Chuyển Tinh Di: fire flies back | Two at once, with the drawn cut |
+| ![A husk with its claws raised over the ronin, and a thin ring of light closing between them](docs/images/parry-ring.jpg) | ![The swords of the ronin and of his reflection meeting in a white star, with rings of light around it](docs/images/parry.jpg) |
+| The ring closes: now | Phản Kiếm, sword against sword |
+| ![Three husks round the ronin, each falling apart along a glowing cut](docs/images/halves.jpg) | ![A stone brute split from the shoulder down, light pouring out of the stone](docs/images/halves-brute.jpg) |
+| One stroke, two halves | The third cut goes through stone |
+| ![The signs of wind and thunder, larger than a man, sliding into each other behind the ronin](docs/images/bonds.jpg) | ![Lightning coming down on a husk in the middle of a dash and leaping on to a brute](docs/images/bonds-storm.jpg) |
+| Song Liên: two gifts wake a bond | Phong Lôi, the dash that calls lightning |
+| ![The ronin in the middle of a leap, a circle of light all round him and foes on every side](docs/images/form-whirl.jpg) | ![An umbrella and a husk turning over in the air above the ronin, whose blade has come up from the water](docs/images/form-rise.jpg) |
+| Tam Thức, the third cut on the way out | And to the side |
+| ![A whirl has sent foes flying on every side, and each has run into the next one behind it](docs/images/hurl-whirl.jpg) | ![One husk after the other is knocked over in a line that leads away from the ronin](docs/images/hurl-line.jpg) |
+| Trùng Lãng, wave upon wave | One takes the next along |
+| ![Three white lotuses open before the ronin, and beside him a black one with glowing red veins and an hourglass above it](docs/images/oath.jpg) | ![The sign of the oath burning large behind the ronin while red petals scatter](docs/images/oath-sworn.jpg) |
+| Huyết Thệ: the black lotus gives and takes | Sworn, for the rest of the run |
+| ![Glowing furrows and craters in the round stone floor, blue where the ronin struck and red where a foe did](docs/images/scars-fresh.jpg) | ![The same furrows and craters, cold and dark, with light catching their edges](docs/images/scars.jpg) |
+| Kiếm Ngân: the stone remembers | For a while |
+| ![The title with the controls listed as gamepad buttons](docs/images/gamepad-title.jpg) | ![The pause menu with the shapes of a PlayStation controller](docs/images/gamepad.jpg) |
+| With a gamepad in hand | Every maker's own names |
+| ![The ronin pointing with two fingers, five swords round him, each tied by a thread of light to a sign over a foe of its own](docs/images/point.jpg) | ![The first sword has struck its mark in a burst of light, and the others are on their way](docs/images/point-away.jpg) |
+| Kiếm Chỉ: a foe for every blade | And each finds its own |
+| ![The fight as an ink painting on paper: a black ronin before a stone giant, a gate and bare pines in pale wash behind them, and a red seal with a snowflake](docs/images/picture-ink.jpg) | ![The fight as a woodblock print in orange and blue, with black outlines and a red seal with a maple leaf](docs/images/picture-print.jpg) |
+| Họa Quyển: a moment in ink | Or cut in wood |
+| ![A great bronze bell with glowing words hangs in a lacquered rack on a stone in the pond, and the ronin stands before it](docs/images/toll-waits.jpg) | ![Three rings of light run out over the pond from the bell, and the ronin has just dashed into it](docs/images/toll.jpg) |
+| Hồng Chung: the bell is full of light | And the whole pond hears it |
 
 ## Controls
 
-| Action | Keyboard and mouse | Touch |
-|---|---|---|
-| Move | W A S D or arrow keys | Drag on the left side |
-| Dash through attacks; at the last moment it slows every enemy, and through one that reels it cuts | Space or Shift | Dash |
-| Ride a blade; let go to leap off | Hold Space or Shift | Hold Dash |
-| Throw and recall blades | E, K or right mouse button | Volley |
-| Blade wheel, once fervor is high | R or L | Wheel |
-| Ten thousand swords, once sword intent is full | X or O | Tap their name |
-| Next formation: peacock, bell, geese | C or I | Tap the blades |
-| Change target | Q | |
-| Auto-slash on or off | F | Auto |
-| Slash by hand | J or left mouse button | Turn Auto off, hold Slash |
-| Change season | 1, 2, 3 | Buttons at the top right |
-| Inspector: what a frame costs, what goes on in the fight | F3 or `` ` `` | Button at the top right, without the fight |
-| Sound on or off | M | Button on the title, levels in the pause menu |
-| Pause | Esc or P | Button at the top right |
+| Action | Keyboard and mouse | Gamepad | Touch |
+|---|---|---|---|
+| Move | W A S D or arrow keys | Left stick or d-pad | Drag on the left side |
+| Dash through attacks; at the last moment it slows every enemy, and through one that reels it cuts | Space or Shift | A | Dash |
+| Ride a blade; let go to leap off | Hold Space or Shift | Hold A | Hold Dash |
+| Throw and recall blades | E, K or right mouse button | RB or RT | Volley |
+| Point every blade at a foe of its own; let go to throw them | Hold E, K or right mouse button | Hold RB or RT | Hold Volley |
+| Blade wheel, once fervor is high | R or L | Y | Wheel |
+| Ten thousand swords, once sword intent is full | X or O | LT | Tap their name |
+| Next formation: peacock, bell, geese | C or I | B | Tap the blades |
+| Change target | Q | LB |  |
+| Auto-slash on or off | F | Right stick, pressed | Auto |
+| Slash by hand | J or left mouse button, held with Auto-slash off | X, held with Auto-slash off | Turn Auto off, hold Slash |
+| Send fire back | J or left mouse button as it reaches you | X as it reaches you | Slash |
+| Turn a blow aside | J or left mouse button, once, as the ring closes | X, once, as the ring closes | Slash |
+| Change season | 1, 2, 3, 4 |  | Buttons at the top right |
+| Inspector: what a frame costs, what goes on in the fight | F3 or `` ` `` |  | Button at the top right, without the fight |
+| Sound on or off | M |  | Button on the title, levels in the pause menu |
+| Paint this moment | V | In the pause menu | In the pause menu |
+| Pause | Esc or P | Menu | Button at the top right |
+
+The gamepad's buttons are named after an Xbox controller. On a PlayStation controller the same places count, and the game shows its shapes. In the menus the stick or the d-pad walks, A presses, B goes back and Menu presses the main button.
+
+In a picture, drag or use the right stick to turn, the wheel or the triggers to come nearer, and W A S D or two fingers to move along.
 
 ## Run it yourself
 
@@ -131,7 +179,7 @@ The game is a static site built with Vite, Three.js, React and TypeScript. The r
 
 The nine flying weapons are painted by code as well: `scripts/blender/models/blades.py` describes each of them once, and both the mesh and its picture come from that description. [docs/flying-blades-plan.md](docs/flying-blades-plan.md) tells what they mean.
 
-The ronin is made differently. His figure comes from the Character workshop of AAA Studio and lies finished in `scripts/ronin/figure.glb`; his eighteen clips are written in code beside it. `pnpm assets:build --only ronin` puts both together without Blender.
+The ronin is made differently. His figure comes from the Character workshop of AAA Studio and lies finished in `scripts/ronin/figure.glb`; his twenty-nine clips are written in code beside it. `pnpm assets:build --only ronin` puts both together without Blender.
 
 Commit the GLB files together with the manifest. The game requests each model with its hash from the manifest, so browsers fetch a changed model again.
 

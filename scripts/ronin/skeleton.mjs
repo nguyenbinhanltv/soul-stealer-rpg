@@ -53,5 +53,7 @@ export const MOUTH = new Vector3(0.15, 1.082, 0.098);
 export const SCABBARD = new Vector3(0.3, -0.86, -0.4).normalize();
 /** Its far end as seen from its mouth: it is slightly bent. */
 export const SCABBARD_END = new Vector3(0.219, -0.681, -0.273);
+/** Where the edge of the blade in it looks: up, away from the bend. */
+export const SCABBARD_EDGE = SCABBARD.clone().multiplyScalar(SCABBARD_END.dot(SCABBARD)).sub(SCABBARD_END).normalize();
 /** The hat: middle of its brim as seen from the head's joint, its radius, height, and how far it leans forward in degrees. `joint` is the bone it hangs on. */
 export const HAT = { at: new Vector3(0, 0.069, 0.009), radius: 0.345, height: 0.175, lean: 4.2, joint: new Vector3(0, 0.073, 0.004) };

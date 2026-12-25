@@ -6,15 +6,15 @@ As of 25 December 2026. The vertical slice is complete and live at https://soul-
 
 | Part | State |
 | --- | --- |
-| Models | Sixteen GLB files, 18.9 MB in total, checked against `scripts/assets/contract.json`. Fifteen are built by Blender scripts, among them nine flying weapons in three families; the ronin comes from the workshop of AAA Studio |
-| Combat | Move, dash, auto-slash or manual burst, blades that lock on, fly and return in three formations, or form a wheel fed by fervor, and each family of them undoes one sort of enemy and awakens to a power of its own at the last tier; a dodge at the last moment slows every enemy, and a dash through one that reels cuts it down; a dash that is held turns into a ride on one of his blades; souls fill the katana until its third cut lets them fly; elites shield others, explode or slip behind the ronin; toads steal souls until someone fells them; ghosts hold him under water until he tears free; a gate lets the drowned out until someone brings it down; what he does well fills his sword intent, which calls ten thousand swords out of the pond; after the first boss a spirit crane circles above him and strikes down whoever is about to hit him from behind |
+| Models | Seventeen GLB files, 19.9 MB in total, checked against `scripts/assets/contract.json`. Sixteen are built by Blender scripts, among them nine flying weapons in three families; the ronin comes from the workshop of AAA Studio |
+| Combat | Move, dash, auto-slash or manual burst, blades that lock on, fly and return in three formations, get a foe each when he holds the throw and points, or form a wheel fed by fervor, a third cut that follows his step, foes that knock over others when they are sent flying, and each family of them undoes one sort of enemy and awakens to a power of its own at the last tier; a slash at the last moment turns a blow aside or sends fire back, a dodge at the last moment slows every enemy, and a dash through one that reels cuts it down; a dash that is held turns into a ride on one of his blades; souls fill the katana until its third cut lets them fly; elites shield others, explode or slip behind the ronin; toads steal souls until someone fells them; ghosts hold him under water until he tears free; a gate lets the drowned out until someone brings it down; what he does well fills his sword intent, which calls ten thousand swords out of the pond; after the first boss a spirit crane circles above him and strikes down whoever is about to hit him from behind |
 | Souls | Orbs, fervor, blade tiers I to V, merging |
-| Progression | Waves without end, each harder than the last, every fifth with a boss: a warden who calls on the season in his second phase, the ronin's own reflection, and a dragon that floods the pond, in turn, each with an entrance of its own; an omen over every zone from wave 11 on; lasting strength for every wave survived, endless ranks, three seasons, a blessing out of three lotuses between waves |
+| Progression | Waves without end, each harder than the last, every fifth with a boss: a warden who calls on the season in his second phase, the ronin's own reflection, and a dragon that floods the pond, in turn, each with an entrance of its own; an omen over every zone from wave 11 on; lasting strength for every wave survived, endless ranks, four seasons, a blessing out of three lotuses between waves, a bond for every two that are twins, and from wave 9 on a black lotus with an oath that gives and takes, once in a run |
 | Book of souls | Ten foes and fifteen blades to be turned about in 3D, with a tale, advice and a count of the fallen; foes he has met show what they do, and the others are drawn in ink. Kept in the browser |
 | Duels | Anybody in the book he has met, called out alone or in a group of up to fourteen, with the same three blades every time; best time and three marks for each |
 | Leaderboard | Best run of every player, for all time and for every week of the last year. The server plays each run again before it counts. Pages, details of a run, another name, a second device, and the way off it; daily copies: [leaderboard-plan.md](leaderboard-plan.md) |
 | Sound | 44 synthesised effects and instruments, music for each season, for fights and for the boss, three volume levels |
-| Interface | HUD, touch controls, pause, quality levels, who felled him and who hurt him most, and an inspector for what a frame costs and what goes on in the fight |
+| Interface | HUD, touch controls, gamepads with their own key caps and vibration, pause, quality levels, who felled him and who hurt him most, an inspector for what a frame costs and what goes on in the fight, and a picture mode that paints the moment in ink or as a woodblock print and saves it |
 | Delivery | A push to `main` builds and tests the image, and Argo CD rolls it out: [DEPLOYMENT.md](DEPLOYMENT.md) |
 
 An independent review before release reported 15 faults. All of them have been dealt with.
@@ -22,9 +22,9 @@ An independent review before release reported 15 faults. All of them have been d
 ## Not verified
 
 - That a run in Firefox or on a real phone replays to the same result. WebKit, Chromium and Node agree.
-- Real phones, iOS Safari and Firefox. Only Chromium on an Apple M1 was tested, with touch emulated.
+- Real phones, iOS Safari and Firefox. Only Chromium on an Apple M1 was tested, with touch and gamepads emulated. The share sheet of a phone, where a picture is handed over, was not tried either.
 - The sound by ear. Levels, tuning and clipping were measured from a recording of the running game; nobody has judged how it feels.
-- Balance with people. Bots that play sensibly fall between waves 14 and 29, half of them by wave 20, after 12 minutes. In the bell they come up to six waves further than in the other formations; whether people do is unknown.
+- Balance with people. Bots that play sensibly fall between waves 14 and 32, half of them by wave 23, after 13 minutes. In the bell they come up to six waves further than in the other formations; whether people do is unknown.
 
 ## Known limits
 
@@ -36,4 +36,4 @@ An independent review before release reported 15 faults. All of them have been d
 
 1. Play on a real phone, then tune difficulty and controls.
 2. Listen to it on phone speakers and headphones, then adjust the mix in `src/audio/sounds.ts`.
-3. New models, rigs, clips and effects, the ronin first: [rebuild-plan.md](rebuild-plan.md). He is in the game with all eighteen clips, and so are his flying weapons ([flying-blades-plan.md](flying-blades-plan.md)). His other effects come next, then the enemies.
+3. New models, rigs, clips and effects, the ronin first: [rebuild-plan.md](rebuild-plan.md). He is in the game with all twenty-nine clips, and so are his flying weapons ([flying-blades-plan.md](flying-blades-plan.md)). His other effects come next, then the enemies.

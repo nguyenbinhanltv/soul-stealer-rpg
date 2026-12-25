@@ -2,6 +2,7 @@
 import {
   AdditiveBlending,
   Color,
+  DepthTexture,
   HalfFloatType,
   LinearFilter,
   NoBlending,
@@ -9,13 +10,15 @@ import {
   Vector2,
   Vector4,
   WebGLRenderTarget,
-  type Camera,
+  type PerspectiveCamera,
   type Scene,
+  type Texture,
   type WebGLRenderer,
 } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { QualitySettings } from './contracts';
 import type { PassMeter } from './meter';
+import { Painter, type PaintStyle } from './painting';
 import type { BiomePalette } from './palette';
 
 const MIPS = 6;
@@ -78,6 +81,7 @@ uniform float uDrain;
 uniform float uFade;
 uniform float uStill;
 uniform float uInk;
+uniform float uFrame;
 uniform vec4 uRing; // centre, radius in screen heights, strength
 uniform vec3 uShadowTint;
 uniform vec3 uHighlightTint;
@@ -124,7 +128,7 @@ void main() {
   vec2 q = vUv - 0.5;
   float edge = dot(q, q);
   c = mix(c, hush(c) * (1.0 - 0.5 * smoothstep(0.03, 0.42, edge)), max(uStill, uInk));
-  c *= 1.0 - smoothstep(0.12, 0.62, edge) * 0.62;
+  c *= 1.0 - smoothstep(0.12, 0.62, edge) * 0.62 * uFrame;
   c += vec3(0.16, 0.42, 0.5) * crest * 0.35;
   c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), uDrain);
   c += vec3(0.55, 0.03, 0.01) * smoothstep(0.08, 0.5, edge) * uHurt;
@@ -165,6 +169,8 @@ export class PostPipeline {
   private readonly final: ShaderMaterial;
   private readonly quad = new FullScreenQuad();
   private readonly size = new Vector2(1, 1);
+  /** Only while a picture is being painted. */
+  private painter: Painter | null = null;
   private bloom: boolean;
   private samples: number;
 
@@ -198,6 +204,8 @@ export class PostPipeline {
       uFade: { value: 0 },
       uStill: { value: 0 },
       uInk: { value: 0 },
+      /** How dark the corners are. A painter wants them light. */
+      uFrame: { value: 1 },
       uRing: { value: this.feedback.ring },
       uShadowTint: { value: new Color() },
       uHighlightTint: { value: new Color(1, 1, 1) },
@@ -216,10 +224,21 @@ export class PostPipeline {
     }
   }
 
+  /** Gets ready to paint, which takes the depth of the scene as well, or puts everything away again. */
+  setPainting(noise: Texture | null): void {
+    if (Boolean(noise) === Boolean(this.painter)) return;
+    this.painter?.dispose();
+    this.painter = noise && new Painter(this.renderer, noise);
+    this.sceneTarget.dispose();
+    this.sceneTarget = this.createSceneTarget();
+    this.painter?.target.setSize(this.size.x, this.size.y);
+  }
+
   /** Size in device pixels. */
   setSize(width: number, height: number): void {
     this.size.set(Math.max(1, width), Math.max(1, height));
     this.sceneTarget.setSize(this.size.x, this.size.y);
+    this.painter?.target.setSize(this.size.x, this.size.y);
     let w = this.size.x;
     let h = this.size.y;
     for (const mip of this.mips) {
@@ -230,15 +249,17 @@ export class PostPipeline {
   }
 
   /** Compiles every material, hidden ones included, for the target it will really be drawn into. */
-  compile(scene: Scene, camera: Camera): Promise<unknown> {
+  compile(scene: Scene, camera: PerspectiveCamera): Promise<unknown> {
     this.renderer.setRenderTarget(this.sceneTarget);
     const ready = this.renderer.compileAsync(scene, camera);
     this.renderer.setRenderTarget(null);
     return ready;
   }
 
-  render(scene: Scene, camera: Camera, palette: BiomePalette, time: number): void {
+  /** `style` and `reach`, how far the camera is from what it looks at, count only for a painting. */
+  render(scene: Scene, camera: PerspectiveCamera, palette: BiomePalette, time: number, style: PaintStyle = 'plain', reach = 1): void {
     const { renderer, meter } = this;
+    const painter = style === 'plain' ? null : this.painter;
     meter.begin('scene');
     renderer.setRenderTarget(this.sceneTarget);
     renderer.clear();
@@ -268,13 +289,18 @@ export class PostPipeline {
     u.uShadowTint.value.copy(palette.shadowTint);
     u.uHighlightTint.value.copy(palette.highlightTint);
     u.uExposure.value = palette.exposure;
-    renderer.setRenderTarget(null);
+    u.uFrame.value = painter ? 0 : 1;
+    renderer.setRenderTarget(painter?.target ?? null);
     this.quad.material = this.final;
     this.quad.render(renderer);
+    const { depthTexture } = this.sceneTarget;
+    // To the inspector the brush is part of the grading.
+    if (painter && depthTexture && style !== 'plain') painter.paint(style, depthTexture, camera, reach);
     meter.end();
   }
 
   dispose(): void {
+    this.painter?.dispose();
     this.sceneTarget.dispose();
     for (const mip of this.mips) mip.dispose();
     for (const material of [this.prefilter, this.down, this.up, this.final]) material.dispose();
@@ -284,6 +310,7 @@ export class PostPipeline {
   private createSceneTarget(): WebGLRenderTarget {
     const target = new WebGLRenderTarget(this.size.x, this.size.y, { type: HalfFloatType, samples: this.samples });
     target.texture.name = 'scene.hdr';
+    if (this.painter) target.depthTexture = new DepthTexture(this.size.x, this.size.y);
     return target;
   }
 

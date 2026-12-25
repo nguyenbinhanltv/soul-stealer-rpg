@@ -5,6 +5,7 @@ import type { SoundLevel } from '../../audio/Soundscape';
 import { BIOME_NAMES, BIOME_ORDER } from '../../game/config';
 import type { BiomeId } from '../../game/types';
 import type { QualityLevel } from '../../render/contracts';
+import type { PaintStyle } from '../../render/painting';
 import { useHud } from '../store';
 import { Icon } from './icons';
 import { tap } from './tap';
@@ -52,6 +53,17 @@ const QUALITY_OPTIONS: readonly Option<QualityLevel>[] = [
 export function QualityChoice({ onChange }: { onChange(level: QualityLevel): void }) {
   const quality = useHud((s) => s.quality);
   return <Choice label="Quality" className="choice--words" options={QUALITY_OPTIONS} value={quality} onChange={onChange} />;
+}
+
+const PAINT_OPTIONS: readonly Option<PaintStyle>[] = [
+  { value: 'ink', name: 'Ink wash', content: 'Ink' },
+  { value: 'print', name: 'Woodblock print', content: 'Woodblock' },
+  { value: 'plain', name: 'As it is', content: 'As it is' },
+];
+
+export function PaintChoice({ onChange }: { onChange(style: PaintStyle): void }) {
+  const paint = useHud((s) => s.paint);
+  return <Choice label="Painted as" className="choice--words" options={PAINT_OPTIONS} value={paint} onChange={onChange} />;
 }
 
 const SOUND_OPTIONS: readonly Option<SoundLevel>[] = [

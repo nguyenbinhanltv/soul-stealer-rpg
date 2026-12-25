@@ -11,6 +11,161 @@ What was added after the first release, newest first, and what may come next.
 - `pnpm verify:web --against <build>` draws four busy scenes with twice the pixels in this build and in another, taking turns, and fails if one of them takes 10 % longer. `--software` plays without a graphics card. CI plays the parts `fight` and `screens` that way; a release does not wait for them yet.
 - No change to the rules. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#the-inspector). Tests in `tests/ledger.test.ts` and `tests/meter.test.ts`, pictures from `pnpm verify:web --part screens,ladder`.
 
+### 2026-12-25: Hồng Chung, the great bell
+
+- A bronze bell hangs in a rack of dark lacquer at the head of the right-hand stepping stones, between two lanterns. It stands in the way like they do, and whatever hits it hard makes it sound: his cut, a dash into it, a foe thrown against it, a breaker or the fist of a giant that comes down beside it.
+- The toll runs over the pond at 15 metres a second. Light foes and brutes reel for a second and a half as it reaches them, a boss loses balance, bolts go out, ghosts are thrown up from the water and toads spill what they have swallowed. For four seconds it rings in their ears, and whoever falls meanwhile leaves one more soul.
+- Then the bell has to gather its voice, for 32 seconds of fighting. It shows that itself: the words and lotuses cut into the bronze fill with light from the lip up, and once they are full it glows. Struck too early it only clanks. No new bar, no new button.
+- New to see: the bell (Blender, 7,310 triangles, 276 KB) with the words water, moon, mountain and heart, a bồ lao dragon for a handle and snow on its beam in winter; it swings by its own weight after a blow. Three swells on the water, drawn at the very radius the rules use, a ring of bent light through the picture, and small arcs at the heads of those who still hear it. Known sounds at other pitches. A note tells of it once, when a crowd is about.
+- Rules in `src/game/toll.ts`, numbers in `TOLL` (`src/game/config.ts`), model in `scripts/blender/models/bell.py`, views in `src/render/world/greatBell.ts` and `src/render/vfx/toll.ts`, tests in `tests/toll.test.ts`, pictures from `pnpm verify:web --part toll`.
+- Over 400 bot runs each, the sensible one comes to wave 22.0 on average (21.4 without), the expert to 27.0 (27.0). It sounds about once a minute, and two times in five nobody meant it to.
+- Chosen with 16 of 20 points for feel, looks, cost and scope.
+
+### 2026-12-25: Họa Quyển, the painted scroll
+
+- V in a fight, or "Paint this moment" in the pause menu: everything stands still, and the camera is his. Drag, wheel, W A S D, two fingers or the right stick and the triggers; it goes low, close and all the way round, but never under water or out of the garden.
+- Three ways to keep the moment. *Ink*: grey washes on paper, a brush line round whatever stands before something else, the distance lost in mist, and no colour but the red of danger and the cyan of souls. *Woodblock*: a few flat colours, dark outlines, a sky wiped from blue to pale. Or as it is.
+- "Save picture" makes a PNG of up to 2560 pixels, larger than the screen, with a cinnabar seal that bears the sign of the season, the name of the game and the wave. On a phone it goes to the share sheet, elsewhere to the downloads. Nothing leaves the browser.
+- Bars, numbers and marks are left out, and whoever was just struck keeps his colours.
+- It costs a fight nothing: pass, target and depth texture exist only while the picture is open. No new models, textures or sounds.
+- In `src/render/painting.ts`, `src/render/camera.ts`, `src/ui/screens/Picture.tsx` and `src/ui/picture.ts`, tests in `tests/camera.test.ts`, pictures from `pnpm verify:web --part picture`.
+- Chosen with 17 of 20 points for feel, looks, cost and scope.
+
+### 2026-12-25: Kiếm Chỉ, sword fingers
+
+- Hold the volley instead of tapping it, and he puts out two fingers and points: one foe after another gets a sign, one for every blade, about eight in a second. Each blade gets the foe that its family undoes, or else one that is near and has no sign yet; a boss alone gets them all.
+- Let go, and each blade goes its own way, in every formation. The blow it was meant for is a critical one and does half as much again, once. Whoever dies before that frees his blade for another.
+- The price is time: he walks at three fifths of his pace and does not slash. A dash or a blow lets the blades go at once, and nobody holds them longer than 2.6 seconds. A tap throws exactly as before.
+- On keys, mouse, glass and gamepad: it is the same button, held. After four plain volleys a note tells of it, once.
+- New to see: two poses of the ronin, swords that turn to their foes, a small sword in a ring over each of them, a thread of light with beads that run along it, and a flash where a sign is spent. One more draw call. Known sounds at other pitches; every sign is a step higher than the last.
+- Rules in `src/game/volley.ts`, numbers in `POINT` (`src/game/config.ts`), light in `src/render/vfx/pointing.ts`, tests in `tests/point.test.ts`, pictures from `pnpm verify:web --part point`.
+- Over 400 bot runs each, the sensible one comes to wave 21.4 on average (21.8 without), the expert to 27.0 (27.0). They point with every fifth or sixth volley, and only while nobody is within two and a half metres; when they pointed with somebody upon them, they fell sooner.
+- Chosen with 17 of 20 points for feel, looks, cost and scope.
+
+### 2026-12-25: A gamepad in hand
+
+- The whole game can be played with a gamepad, from the title to the leaderboard: move with the stick (as slowly as he likes) or the d-pad, dash and ride with A, cut with X, blades with RB or RT, formation B, wheel Y, the ten thousand swords LT, target LB, auto-slash with the right stick.
+- Menus walk with the stick or the d-pad, with repeats while it is held. A presses, B goes back, Menu presses the main button or pauses.
+- Every key cap on the screen changes to the button of the gamepad that was touched last, with letters for Xbox and shapes for PlayStation, and back to keys at the first key. On a phone with a gamepad the buttons on the glass go away.
+- It shakes with the heavy blows, as hard as the camera does. If its battery dies the game pauses.
+- The dead middle of the stick is a fifth of its way. Only gamepads in the standard layout count; others are left alone rather than guessed at.
+- In `src/engine/gamepad.ts` and `src/engine/input.ts`, tests in `tests/gamepad.test.ts`, pictures from `pnpm verify:web --part gamepad`. No real gamepad was at hand: it was checked with one that the page makes up.
+- Chosen with 17 of 20 points for feel, looks, cost and scope.
+
+### 2026-12-25: Kiếm Ngân, scars on the stone
+
+- What hits the ground stays to be seen: a furrow where a third or a drawn cut went, long for the lunge and round for the whirl; a crater with cracks for a breaker, a small one for a spear; burnt veins where lightning came down; a line behind *Nhất Thiểm*; and the craters of the bosses.
+- A scar glows in the colour of whoever struck it for about a second, cools in patches, lies there dark with a lit and a shaded lip, and wears away from the edges after 17 to 22 seconds. Forty-eight at most.
+- On stone, and in winter on the ice, where they are white. Water keeps none, and a new season or the flood of the dragon wipes them away.
+- For the eye only: nothing in the simulation has changed. One more draw call while there is a scar, no texture, no new models or sounds.
+- In `src/render/vfx/scars.ts`, pictures from `pnpm verify:web --part scars`.
+- Chosen with 16 of 20 points for feel, looks, cost and scope.
+
+### 2026-12-25: Huyết Thệ, the blood oath
+
+- From wave 9 on a black lotus opens beside the three, in every second offer, until he has sworn. It holds one strength and one burden, both for the rest of the run:
+  - *Tuyệt Hồn*: everything cuts 45 % deeper, and souls heal about a third of what they did.
+  - *Khinh Sinh*: cuts, dash and volleys come sooner, and a third of his health is gone.
+  - *Chiêu Ma*: souls count twice for his blades, and foes are a fifth quicker and hit a fifth harder.
+- He has to stand in it for more than a second, twice as long as in the others, so nobody swears in passing. The three stay open afterwards, for at least seven seconds. One oath in a run, and he may walk past it.
+- The label says what it gives and, in the colour of danger, what it takes. The sign of the oath stays in the HUD, and the pause and the end of the run spell it out.
+- New to see: charred petals with glowing veins, a sign that burns behind his back, and embers that come off him from then on. The roar of a boss, slower, is its sound; no new models or sounds.
+- Rules in `src/game/oaths.ts`, numbers in `OATH` and `SWORN` (`src/game/config.ts`), light in `src/render/vfx/lotuses.ts`, tests in `tests/oaths.test.ts`, pictures from `pnpm verify:web --part oath`.
+- Bots that swear a given oath at wave 9 come about as far as those that never do (240 runs each): the sensible one reaches wave 21.6, 21.7 and 22.2 on average (22.4 without), the expert 27.0, 28.0 and 26.3 (27.4). Left to choose, they swear every second time they are asked, and reach 21.8 and 27.2.
+- Chosen with 17 of 20 points for feel, looks, cost and scope.
+
+### 2026-12-25: Trùng Lãng, wave upon wave
+
+- Whoever is pushed at 4.9 m/s or more flies across the water and strikes whoever stands in the way. That one flies on, and the third blow is 1.8 times as strong as the first. One blow knocks over three at most, and nobody twice.
+- The dead fly as well. A rock, a gate or a boss takes the hit and stays where it is. A stone lantern ends the flight: one and a half times the damage, and 1.1 s of reeling.
+- A breaker nails down whoever is right under it, so that the recall finds that one again, and sends everyone around flying.
+- Any blow that pushes hard enough will do: the third cut (all but the rising form), a crescent, a breaker, the cleave of a recall, the bell, a turned blow, an elite that bursts. Where he stands decides who is hit, which gives the lunge and the whirl of *Tam Thức* a second use.
+- New to see: a furrow and spray behind the body, which leans the way it flies; a star, a ring and a crown of water where two meet, higher for each one in the row. No new sounds: the boom of a breaker, deeper each time.
+- Rules in `src/game/hurl.ts`, numbers in `HURL`, light in `src/render/vfx/hurls.ts`, tests in `tests/hurl.test.ts`, pictures from `pnpm verify:web --part hurl`.
+- Over 400 runs each, the sensible bot reaches wave 22.4 on average (22.3 before), the expert 27.4 (27.3). A bot, which does not aim for it, sees about eight collisions a minute.
+- Chosen with 17 of 20 points for feel, looks, cost and scope.
+
+### 2026-12-25: Tam Thức, three forms
+
+- His step decides what becomes of the third cut, seen from whom he cuts. Standing still he cuts straight down, as before.
+  - Towards them, *Xuyên Vân*: a lunge that goes through everyone in a line of 4.6 m and carries him in, up to a sword's length from his mark.
+  - Away from them, *Hồi Phong*: he leaps back and turns once round himself, and the blade sweeps the whole circle. It turns fire from every side.
+  - To the side, *Thăng Long*: the blade scoops through the water behind him and comes up under them. Husks, umbrellas and toads turn over in the air, come down with a splash and reel. An umbrella or a toad is open to *Nhất Thiểm* meanwhile. The same one cannot be thrown again for three seconds.
+- Against one foe none of them does as much as the cut from above (85 to 97 % of it). What they add is reach, room and time.
+- New to see: three movements of the ronin with the whole body in them (`thrust`, `whirl`, `rise` in `scripts/ronin/clips.mjs`), a needle of light with rings, a full circle, a stroke that rises out of the water, and the somersault. Whoever falls to a thrust does not fall in two.
+- Rules in `src/game/forms.ts`, numbers in `FORMS` and `TOSS` (`src/game/config.ts`), light in `src/render/vfx/slashes.ts`, tests in `tests/forms.test.ts`, pictures from `pnpm verify:web --part forms`. No new sounds.
+- Over 400 runs each, the sensible bot reaches wave 22.3 on average (22.3 before), the expert 27.3 (27.2).
+- Chosen with 18 of 20 points for feel, looks, cost and scope.
+
+### 2026-12-25: Song Liên, twin lotuses
+
+- Every blessing has a twin. Once both have reached level II they wake a bond:
+  - *Phong Lôi* (Phong Bộ and Lôi Ấn): the first enemy a dash cuts is struck by lightning out of the sky, which leaps on.
+  - *Nguyệt Kiếm* (Tam Nguyệt and Ngự Kiếm): the flying blades set out with the crescent, at no cost. Those that are out already come home.
+  - *Thủy Hỏa* (Minh Kính and Hồn Hỏa): still water stirs about a third of his fervor, and it does not burn out meanwhile.
+  - *Liên Giáp* (Huyết Liên and Thiết Cốt): healing beyond full health becomes armour, up to a quarter of his health. It takes blows first, and as long as it holds nothing staggers him. It wears off by itself.
+- A choice with a direction: as soon as one twin is ready, the other opens among the three lotuses every time. That lotus has the colours of both, the sign of the twin circles its own, and the label says what would wake.
+- New to see: both signs rise behind his back and slide into each other, rings and pillars in two colours, petals that circle him and are thrown apart by a blow. The HUD underlines twins that are awake, and shows the armour over his health.
+- Rules in `src/game/bonds.ts` and where they matter, numbers in `BOUND` (`src/game/config.ts`), light in `src/render/vfx/bonds.ts`, tests in `tests/bonds.test.ts`, pictures from `pnpm verify:web --part bonds`. No new models or sounds.
+- Bots that choose at random wake one in four runs out of five, the first around wave 14. Over 400 runs each, the sensible one reaches wave 22.3 on average (22.2 before), the expert 27.2 (27.0).
+- Chosen with 18 of 20 points for feel, looks, cost and scope.
+
+### 2026-12-25: Nhất Đao Lưỡng Đoạn, one stroke, two halves
+
+- Whoever falls by the edge of a blade falls in two: by the katana, *Nhất Thiểm*, *Phản Kiếm*, the crescent of the third cut and the moon sabres. The body stands for a breath with a line of light through it. Then the upper half slides off along the cut, tips over and burns away from the cut outwards, while the lower half sinks the other way.
+  - The plane is that of the stroke that dealt the blow: nearly level for the first two cuts and the drawn one, from the shoulder down for the third.
+  - Inside there is ink, and the light of the soul at its heart. Paper lanterns turn out to be hollow.
+  - Thunder swords pierce, mountain breakers crush and the wheel grinds, so these deaths look as before. Bosses and gates keep an end of their own, and *Ma Da* goes back under the water in peace: cut in two she was gruesome, not beautiful.
+- Only the picture has changed. The rules, the balance and the leaderboard are as they were.
+- Rules of the picture in `src/render/severed.ts`, bodies in `src/render/actors/halves.ts`, light in `src/render/vfx/severed.ts`, tests in `tests/severed.test.ts`, pictures from `pnpm verify:web --part halves`. No new models or sounds.
+- At most ten draw calls more in a crowd, and no measurable change of the frame time. Five more shaders to prepare while loading.
+- Chosen with 17 of 20 points for feel, looks, cost and scope.
+
+### 2026-12-25: Phản Kiếm, the answering blade
+
+- One stroke at the right moment turns a blow aside: a claw, the rush of an umbrella, the sweep of the stone warden, the cuts and the drawn cut of Tâm Ma, the bite of the dragon. Nothing touches him, the attacker takes a critical blow and reels for more than a second, open to *Nhất Thiểm*, and his next slash is the third cut. It feeds fervor and sword intent.
+  - Half a second before such a blow a ring of light closes between the two, and a star lights up in it once it is time: there is a little more than a quarter of a second to strike in. In still water the ring closes as slowly as the blow falls.
+  - Only a single press counts, after 0.4 seconds without one, so hammering on the key is no help. This works with auto-slash on too.
+  - A boss does not reel at once. Each blow turned aside costs him part of his balance: a cut a fifth, the sweep of the warden almost half.
+  - Slams, leaps, arts, bolts and the hands of the drowned are not for the sword. For those there are the dash and *Đẩu Chuyển Tinh Di*.
+- New to see: he raises the blade across his chest with the other hand behind it, and throws the blow off to his right or his left, in turn. A white star, two crossing cuts, a sheet of sparks along his blade, and the water between them gives way.
+- Rules in `src/game/parry.ts`, numbers in `PARRY` (`src/game/config.ts`), three new clips in `scripts/ronin/clips.mjs`, light in `src/render/vfx/parry.ts`, tests in `tests/parry.test.ts`, pictures from `pnpm verify:web --part parry`. The clash is made of sounds the game already had.
+- The bots have learnt it: they stand their ground for half of the blows they notice. Over 400 runs each, the sensible one reaches wave 22.2 on average (22.3 before), the expert 27.0 (27.2).
+- Chosen with 18 of 20 points for feel, looks, cost and scope.
+
+### 2026-12-25: Hạ, summer
+
+- The year has its fourth season, between spring and autumn. Weeping willows hang down to the water, ten lotuses open on the lily pads, and at dusk the air is full of fireflies. Leaves drift, the light is warm and the pond jade green. Summer has a scale and phrases of its own.
+- The stone warden of summer pours his lantern fire over the pond twice in a row, the second time sooner. His art is *Thanh Trúc Trận*, the green bamboo weave: rows of bamboo shoot out of the pond from rim to rim, side by side, one of them through the ronin. They come three times, each time a third of a half-turn further, like the strips of a basket. Between two rows there is always room to stand.
+- Three lords now simply take turns over four seasons. After twelve zones everyone has been met in every season, and nobody twice in a row. The fourth boss is the warden again, in winter, instead of Tâm Ma.
+- New in Blender: a willow with single hanging switches, a willow leaf and a stalk of bamboo, all in `trees.glb` (850 KB more). Rules in `src/game/enemies/arts.ts` and `warden.ts`, light in `src/render/palette.ts`, `world/` and `vfx/growths.ts`, tests in `tests/arts.test.ts` and `tests/enemies.test.ts`, pictures from `pnpm verify:web --part summer`. No new sounds.
+- Balance over 400 bot runs each: the sensible one reaches wave 22.3 on average (21.8 before), the expert 27.2 (27.6).
+- Chosen with 18 of 20 points for feel, looks, cost and scope.
+
+### 2026-12-25: Đẩu Chuyển Tinh Di, the Dipper turns
+
+- A slash that meets a bolt sends it back, blue, three times as fast, to whoever spat it. Whoever it strikes reels and is open to *Nhất Thiểm*. A lantern wisp goes out in its own fire; an elite one loses half its life. The bolts of the stone warden shake his balance.
+  - A press of the slash key turns him to the bolt that arrives first, and there is about a third of a second to do it in. This works with auto-slash on too, where the key did nothing before.
+  - With his sword at home he draws at fire by himself. *Cư Hợp* reaches further, so it often turns two bolts at once.
+  - Whoever only holds the key down, or fights an enemy close by, turns what happens to fly into his cut.
+- Wisps are worth the trouble now: of the two bolts they throw from wave 6 to 15, one comes straight at him, and the other bars one side. Before, both missed whoever stood still.
+- New to see: he stands where the pole star is. The seven stars of the Dipper light up on the ground one after another, joined by lines, and wheel round him by a fifth of a turn, while all other stars draw arcs like on a plate left open all night.
+- Rules in `src/game/turning.ts`, numbers in `DIPPER` (`src/game/config.ts`), light in `src/render/vfx/dipper.ts` and `bolts.ts`, tests in `tests/turning.test.ts`, pictures from `pnpm verify:web --part turning`. No new models or sounds.
+- The bots have learnt it: they strike at half of the fire they notice. Over 400 runs each, the sensible one reaches wave 21.8 on average as before, and the expert 27.6 (27.3).
+- Chosen with 19 of 20 points for feel, looks, cost and scope.
+
+### 2026-12-25: Cư Hợp, the drawn cut
+
+- Left alone for half a second and standing still, the ronin flicks the blood off his blade, brings the point round to the mouth of the scabbard and lets it slide home, slower and slower, until the guard clicks. If nobody is left on the pond, the camera comes down to watch.
+  - The sword stays there while he runs, dashes, rides and commands his blades. Every other breath a gleam shows under the guard, and a ring spreads on the water.
+  - The first cut out of the scabbard is *Cư Hợp*. He draws as soon as somebody is within three metres. It reaches 4.1 m instead of 2.6 and wide to both sides, does 2.6 times the damage and is always critical. Whoever survives it reels, which is an opening for *Nhất Thiểm*.
+  - A blow that hurts him, or the ten thousand swords, bring the sword out as well. One Flash leaves it where it was.
+- So there is something to do in the quiet between two waves, and a reason to get away in the middle of one. While a boss makes his entrance the ronin stands still, and is ready for him.
+- New to see: three clips (`sheathe`, `poised`, `draw`), 100 KB together. The blade really lies inside the scabbard; the clip builder has learnt to put it there.
+- Rules in `src/game/iaido.ts`, clips in `scripts/ronin/clips.mjs`, light in `src/render/vfx/slashes.ts`, tests in `tests/iaido.test.ts`, pictures from `pnpm verify:web --part iaido`. No new sounds.
+- Over 400 runs each, the sensible bot reaches wave 21.5 on average (21.7 before) and the expert 27.1 (27.8), which is within chance. Neither stands still on purpose, so what the drawn cut is worth lies with the player.
+- Chosen with 18 of 20 points for feel, looks, cost and scope.
+
 ### 2026-12-25: the whole leaderboard
 
 - The board plays every run again before it counts. The page writes down what was pressed, the board deals the seed, and the server plays it all once more by the very rules the run was played with. A made-up score or somebody else's run no longer gets in.
@@ -318,5 +473,4 @@ What was added after the first release, newest first, and what may come next.
 
 ## Ideas
 
-- From wave 6 to 15 a lantern wisp throws two bolts that part to both sides of him, so whoever stands still is never hit. One of them should be aimed at him; that makes those waves harder, so it has to be measured over whole runs.
 - A sandbox to try things out in (11 of 20). The inspector that was to go with it is there.

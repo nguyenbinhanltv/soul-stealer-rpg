@@ -76,9 +76,11 @@ function spit(w: World, wisp: Enemy): void {
   const count = boltsIn(w.state.wave.number);
   const x = wisp.x + Math.sin(wisp.facing) * 0.6;
   const z = wisp.z + Math.cos(wisp.facing) * 0.6;
+  // One of them always comes straight at him: of two, the other one bars a side.
+  const first = count === 2 ? w.rng.int(2) - 1 : -(count - 1) / 2;
   for (let i = 0; i < count; i++) {
-    const angle = wisp.facing + (i - (count - 1) / 2) * BOLT.spread;
-    fireBolt(w, 'wisp', x, BOLT.height, z, angle, BOLT.speed, BOLT.radius, wisp.damage);
+    const angle = wisp.facing + (first + i) * BOLT.spread;
+    fireBolt(w, wisp, 'wisp', x, BOLT.height, z, angle, BOLT.speed, BOLT.radius, wisp.damage);
   }
   emit(w, { type: 'shoot', x, y: BOLT.height, z, kind: 'wisp' });
 }

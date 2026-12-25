@@ -1,6 +1,6 @@
 /** The growing collection of blades: the soul gauge, new arrivals, merging and evolving. */
 import { createBlade, rememberPose } from './blade';
-import { GIFTS, MAX_BLADES, MAX_TIER, SOUL } from './config';
+import { GIFTS, MAX_BLADES, MAX_TIER, SOUL, SWORN } from './config';
 import { whet } from './crescent';
 import { Math } from './exact';
 import { countDown, lerp } from './math';
@@ -30,9 +30,11 @@ export function devour(w: World, x: number, y: number, z: number, souls: number)
   emit(w, { type: 'devour', x, y, z, value: souls });
   w.state.soul.devoured += souls;
   stir(w, souls);
-  healPlayer(w, souls * (SOUL.healPerSoul + GIFTS.lotus.heal * w.state.blessings.lotus) * mercy(w));
+  const { oath, blessings } = w.state;
+  const left = oath === 'soulless' ? SWORN.soulless.heal : 1;
+  healPlayer(w, souls * (SOUL.healPerSoul + GIFTS.lotus.heal * blessings.lotus) * left * mercy(w));
   whet(w, souls);
-  feed(w, souls);
+  feed(w, souls * (oath === 'hunted' ? SWORN.hunted.souls : 1));
 }
 
 function feed(w: World, souls: number): void {

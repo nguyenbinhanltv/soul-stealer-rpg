@@ -241,7 +241,7 @@ describe('while he calls them', () => {
     expect(field.state.myriad.active).toBe(true);
     field.state.player.hp = 1;
     field.state.player.invulnLeft = 0;
-    const bolt = { id: 9e5, kind: 'wisp', x: 0, y: 1, z: 1, px: 0, py: 1, pz: 1, vx: 0, vz: -8, radius: 0.3, age: 0, damage: 50, spent: false } as const;
+    const bolt = { id: 9e5, ownerId: 0, kind: 'wisp', x: 0, y: 1, z: 1, px: 0, py: 1, pz: 1, vx: 0, vz: -8, radius: 0.3, age: 0, damage: 50, spent: false } as const;
     field.state.projectiles.push(bolt);
     field.until(() => field.state.phase === 'dead', 0.35);
     expect(field.state.myriad.active).toBe(false);
@@ -258,7 +258,7 @@ describe('while he calls them', () => {
 });
 
 it('keeps every rule in a fight that never lets up', () => {
-  for (const seed of [4, 5]) {
+  for (const seed of [5, 16]) {
     const field = new Field({ seed });
     const bot = new Bot(seed);
     field.sim.debug.gotoWave(12);
@@ -266,7 +266,9 @@ it('keeps every rule in a fight that never lets up', () => {
     for (let i = 0; i < 90 / TICK; i++) {
       if (i % 600 === 0 && !field.state.myriad.active) Object.assign(field.state.intent, { charge: 1, ready: true });
       field.state.player.hp = field.state.player.maxHp;
-      calls += only(field.tap(bot.decide(field.state)), 'myriad').length;
+      // He calls them whenever he can, not only when he thinks it wise.
+      const input = { ...bot.decide(field.state), myriad: field.state.intent.ready };
+      calls += only(field.tap(input), 'myriad').length;
       expect(findViolation(field.state)).toBeNull();
     }
     expect(calls).toBeGreaterThan(3);

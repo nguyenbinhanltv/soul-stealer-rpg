@@ -1,0 +1,274 @@
+/**
+ * Kiếm Ngân: what the fight leaves on the stone, and on the ice in winter.
+ * Third cuts, breakers, spears and lightning carve the ground. A scar glows for
+ * a moment, stays for a while and wears away. Water keeps none.
+ */
+import { PlaneGeometry, type Color } from 'three';
+import { BLADES } from '../../game/config';
+import type { GameEvent } from '../../game/types';
+import type { SceneSystem } from '../contracts';
+import { STORM_COLOR, TIER_COLORS } from '../palette';
+import { RingBatch } from './batch';
+import { DAIS } from './ground';
+import type { Kit } from './kit';
+import { CRACKS_GLSL } from './marks';
+import { COLORS, effectMaterial, ORDER } from './shading';
+import { swingOf } from './swings';
+
+type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
+
+/**
+ * cut     one straight line
+ * arc     part of a circle, or all of it
+ * web     cracks around a hole
+ * scorch  where lightning went in: soot, with thin veins
+ */
+const KIND = { cut: 0, arc: 1, web: 2, scorch: 3 } as const;
+
+/** Above the stone, and below every other mark. */
+const LIFT = 0.032;
+/** The oldest goes first. */
+const MOST = 48;
+/** Seconds a scar stays, how long it then takes to wear away, and to be gone when the season changes or the pond rises. */
+const LASTS = 17;
+const WEARS = 5;
+const GONE = 0.9;
+/** The stone ends a little within the outer edge of its last blocks, which are not quite round. */
+const EDGE = DAIS - 0.16;
+
+const VERTEX = /* glsl */ `
+attribute vec4 aPlace;  // x, z, yaw, kind
+attribute vec4 aSize;   // half length or radius, half angle of an arc, line width, seed
+attribute vec4 aGlow;   // rgb and strength of its light while it is fresh
+attribute vec2 aTime;   // born, seconds until all of it is there
+uniform float uNow;
+uniform float uCleared;
+varying vec2 vAt;
+varying vec2 vWorld;
+varying vec2 vToKey;
+varying vec4 vSize;
+varying vec4 vGlow;
+varying vec4 vState;    // kind, age, share that is there, share that is left
+uniform vec3 uKeyDir;
+void main() {
+  float age = uNow - aTime.x;
+  float left_ = 1.0 - smoothstep(${LASTS.toFixed(1)}, ${(LASTS + WEARS).toFixed(1)}, age);
+  if (aTime.x < uCleared) left_ *= 1.0 - smoothstep(0.0, ${GONE.toFixed(1)}, uNow - uCleared);
+  bool straight = aPlace.w < 0.5;
+  vec2 half_ = straight ? vec2(aSize.x * 0.16 + 0.1, aSize.x) : vec2(aSize.x + 0.15);
+  vec2 p = position.xy * 2.0 * half_ * step(0.0, age) * step(1e-3, left_);
+  float s = sin(aPlace.z);
+  float c = cos(aPlace.z);
+  vAt = p;
+  vWorld = vec2(aPlace.x + p.x * c + p.y * s, aPlace.y - p.x * s + p.y * c);
+  // Towards the light, as the scar sees it.
+  vec2 key = normalize(uKeyDir.xz);
+  vToKey = vec2(key.x * c - key.y * s, key.x * s + key.y * c);
+  vSize = aSize;
+  vGlow = aGlow;
+  vState = vec4(aPlace.w, age, aTime.y > 0.0 ? clamp(age / aTime.y, 0.0, 1.0) : 1.0, left_);
+  gl_Position = projectionMatrix * viewMatrix * vec4(vWorld.x, ${LIFT.toFixed(3)}, vWorld.y, 1.0);
+}
+`;
+
+const FRAGMENT = /* glsl */ `
+uniform vec3 uKey;
+uniform vec3 uKeyDir;
+uniform vec3 uHemi;
+uniform float uIce;
+varying vec2 vAt;
+varying vec2 vWorld;
+varying vec2 vToKey;
+varying vec4 vSize;
+varying vec4 vGlow;
+varying vec4 vState;
+${CRACKS_GLSL}
+/** A furrow that a blade has drawn: along runs from -1 to 1 over reach metres to either side, off is the way to its middle. */
+float furrow(float along, float reach, float off, float wide, float seed, float there) {
+  float px = fwidth(off) * 0.8;
+  float taper = pow(saturate(1.0 - along * along), 0.55) * mix(1.0, 0.55, along * 0.5 + 0.5);
+  // The edge skips where the stone is hard, and tears chips out where it is not. The two sides differ.
+  float at = along * reach;
+  float bite = spread(texture2D(uNoise, vec2(at * 0.19 + seed * 3.0, seed)).r);
+  float chips = spread(texture2D(uNoise, vec2(at * 1.3 + seed * 5.0, off > 0.0 ? seed * 7.0 : seed * 9.0 + 0.4)).r);
+  float w = wide * taper * (0.15 + 0.75 * smoothstep(0.08, 0.6, bite) + 0.5 * chips * chips);
+  return (1.0 - smoothstep(w - px, w + px, abs(off))) * step(along * 0.5 + 0.5, there) * step(0.004, w);
+}
+
+float carved(vec2 p) {
+  float seed = vSize.w;
+  float wide = vSize.z;
+  if (vState.x < 0.5) {
+    float along = p.y / vSize.x;
+    // Nobody cuts along a ruler; and a second, thinner line runs beside the first for a while.
+    float bend = (seed - 0.5) * 0.09 * vSize.x * (1.0 - along * along);
+    float main_ = furrow(along, vSize.x, p.x - bend, wide, seed, vState.z);
+    return max(main_, furrow(along * 1.7 + 0.25, vSize.x * 0.6, p.x - bend - wide * 2.6, wide * 0.4, seed + 0.31, vState.z));
+  }
+  if (vState.x < 1.5) {
+    float along = atan(p.x, p.y) / vSize.y;
+    if (abs(along) > 1.0) return 0.0;
+    return furrow(along, vSize.x * vSize.y, length(p) - vSize.x * (1.0 + 0.012 * sin(along * 5.0 + seed * 6.28)), wide, seed, vState.z);
+  }
+  if (vState.x < 2.5) {
+    float line = max(cracks(p, vSize.x, wide, 8.0, 0.0, seed), cracks(p, vSize.x * 0.8, wide * 0.5, 15.0, 0.28, seed + 0.37));
+    float pit = 1.0 - smoothstep(0.10, 0.14, length(p) / vSize.x + (texture2D(uNoise, p * 0.5 + seed).r - 0.5) * 0.14);
+    return max(line, pit);
+  }
+  return max(cracks(p, vSize.x, wide, 5.0, 0.0, seed), cracks(p, vSize.x * 0.9, wide * 0.55, 13.0, 0.16, seed + 0.61));
+}
+
+void main() {
+  float far = length(vWorld);
+  float stone = 1.0 - smoothstep(${(EDGE - 0.04).toFixed(3)}, ${EDGE.toFixed(3)}, far);
+  float ground = max(stone, uIce);
+  if (ground <= 0.0) discard;
+  float hole = carved(vAt);
+  // The lip that faces the light catches it, the other one lies in the shade.
+  float lip = clamp(vSize.z * 0.45, 0.011, 0.022);
+  float lit = saturate(carved(vAt + vToKey * lip) - hole);
+  float dim = saturate(carved(vAt - vToKey * lip) - hole);
+  float soot = 0.0;
+  if (vState.x > 1.5) {
+    float l = length(vAt) / vSize.x;
+    float grain = spread(texture2D(uNoise, vAt * 0.33 + vSize.w).r);
+    soot = pow(saturate(1.0 - l), 1.5) * grain * (vState.x > 2.5 ? 0.85 : 0.4);
+  }
+  // Its edges crumble first.
+  float left_ = vState.w;
+  float worn = smoothstep(1.0 - left_, 1.0 - left_ + 0.3, spread(texture2D(uNoise, vWorld * 0.41).r) * 0.7 + 0.31);
+  vec3 day = uKey * (0.35 + 0.65 * uKeyDir.y) + uHemi;
+  vec3 pale = mix(vec3(0.62, 0.78, 0.86), vec3(0.50, 0.46, 0.41), stone);
+  vec3 deep = mix(pale * 0.8, vec3(0.030, 0.029, 0.032), stone) * day;
+  // It cools in patches.
+  float patch_ = spread(texture2D(uNoise, vWorld * 0.9 + vSize.w).r);
+  float heat = exp(-vState.y * mix(2.6, 0.9, patch_)) * vGlow.a;
+  float flare = exp(-vState.y * 7.0) * vGlow.a;
+  vec3 light = deep * hole * 0.86 + pale * day * lit * 0.5;
+  light += (mix(vGlow.rgb, kindle(vGlow.rgb), saturate(flare)) * (heat + flare * 0.8) * hole + vGlow.rgb * heat * 0.25 * (lit + dim + soot)) * ground;
+  float cover = hole * 0.86 + lit * 0.5 + (dim * 0.4 + soot * 0.6) * stone;
+  paint(light * worn * ground, cover * worn * ground);
+}
+`;
+
+const LAYOUT = { aPlace: 4, aSize: 4, aGlow: 4, aTime: 2 } as const;
+
+export function createScars(kit: Kit): SceneSystem {
+  const { ctx, clock, uniforms } = kit;
+  const { env } = ctx;
+  const cleared = { value: -1 };
+  const ice = { value: 0 };
+  const batch = new RingBatch(ctx.scene, {
+    name: 'scars',
+    shape: new PlaneGeometry(1, 1),
+    material: effectMaterial('scars', { uNoise: uniforms.uNoise, uNow: uniforms.uNow, uKey: uniforms.uKey, uKeyDir: uniforms.uKeyDir, uHemi: uniforms.uHemi, uCleared: cleared, uIce: ice }, VERTEX, FRAGMENT),
+    layout: LAYOUT,
+    capacity: MOST,
+    order: ORDER.scar,
+  });
+
+  interface Scar {
+    kind: keyof typeof KIND;
+    x: number;
+    z: number;
+    yaw?: number;
+    /** Half the length of a cut, or the radius of the others. */
+    size: number;
+    /** Half the angle of an arc. */
+    angle?: number;
+    wide: number;
+    delay?: number;
+    /** Seconds until all of it is there. */
+    drawn?: number;
+    tint: Color;
+    glow: number;
+  }
+
+  /** None on open water. */
+  const leave = ({ kind, x, z, yaw = 0, size, angle = 0, wide, delay = 0, drawn = 0, tint, glow }: Scar): void => {
+    if (ctx.dragon.present || (env.biome !== 'winter' && Math.hypot(x, z) - size > EDGE)) return;
+    const born = clock.now + delay;
+    const { data } = batch;
+    let i = batch.next(born + LASTS + WEARS);
+    data[i++] = x;
+    data[i++] = z;
+    data[i++] = yaw;
+    data[i++] = KIND[kind];
+    data[i++] = size;
+    data[i++] = angle;
+    data[i++] = wide;
+    data[i++] = Math.random();
+    data[i++] = tint.r;
+    data[i++] = tint.g;
+    data[i++] = tint.b;
+    data[i++] = glow;
+    data[i++] = born;
+    data[i++] = drawn;
+  };
+
+  /** Only the third cut and the drawn one go deep enough. */
+  const slash = (e: Event<'slash'>) => {
+    if (e.combo !== 2 && !e.drawn) return;
+    const { start, travel } = swingOf(e);
+    const delay = e.duration * start;
+    const drawn = e.duration * travel;
+    const [dx, dz] = [Math.sin(e.facing), Math.cos(e.facing)];
+    const line = (from: number, to: number, wide: number, yaw = e.facing) =>
+      leave({ kind: 'cut', x: e.x + (dx * (from + to)) / 2, z: e.z + (dz * (from + to)) / 2, yaw, size: (to - from) / 2, wide, delay, drawn, tint: COLORS.soul, glow: 1 });
+    const arc = (middle: number, angle: number, share: number, wide: number) =>
+      leave({ kind: 'arc', x: e.x, z: e.z, yaw: e.facing + middle, size: e.range * share, angle, wide, delay, drawn, tint: COLORS.soul, glow: 0.8 });
+    if (e.drawn) arc(0, e.halfAngle * 0.9, 0.9, 0.03);
+    else if (e.form === 'whirl') arc(1.16, 2.7, 0.86, 0.032);
+    else if (e.form === 'thrust') line(0.7, e.range + 0.6, 0.035);
+    else if (e.form === 'rise') line(-0.9, e.range * 0.8, 0.045, e.facing - 0.12);
+    else line(0.8, e.range + 0.9, 0.055);
+  };
+
+  const landed = (e: Event<'bladeImpact'>) => {
+    const { archetype, x, z } = e;
+    if (archetype === 'slash') return;
+    const tint = TIER_COLORS[kit.blades.find(e.bladeId)?.tier ?? 1];
+    const crush = archetype === 'crush';
+    leave({ kind: 'web', x, z, size: crush ? (e.radius || BLADES.crush.impactRadius) * 0.72 : 0.62, wide: crush ? 0.05 : 0.026, tint, glow: crush ? 1 : 0.8 });
+  };
+
+  return {
+    name: 'vfx.scars',
+    onEvent(event) {
+      switch (event.type) {
+        case 'slash':
+          return slash(event);
+        case 'bladeImpact':
+          return landed(event);
+        case 'recallCleave':
+          return leave({ kind: 'arc', x: event.x, z: event.z, yaw: event.x + event.z, size: event.radius * 0.9, angle: Math.PI, wide: 0.03, drawn: 0.17, tint: COLORS.soul, glow: 0.8 });
+        case 'issen': {
+          const [dx, dz] = [event.toX - event.x, event.toZ - event.z];
+          return leave({ kind: 'cut', x: event.x + dx / 2, z: event.z + dz / 2, yaw: Math.atan2(dx, dz), size: Math.hypot(dx, dz) / 2, wide: 0.04, drawn: 0.1, tint: COLORS.soul, glow: 1 });
+        }
+        case 'thunder':
+          // What leaps from one to the next never touches the ground.
+          if (event.fromY > SKY) leave({ kind: 'scorch', x: event.x, z: event.z, size: 1.35, wide: 0.03, tint: STORM_COLOR, glow: 1.2 });
+          return;
+        case 'groundImpact':
+          // Those of his own breakers are told by `bladeImpact`.
+          if (event.hostile) leave({ kind: 'web', x: event.x, z: event.z, size: Math.min(3.2, event.radius * 0.8), wide: 0.055, tint: COLORS.hostile, glow: 1 });
+          return;
+        case 'biome':
+        case 'runStart':
+          cleared.value = clock.now;
+          return;
+        default:
+      }
+    },
+    update() {
+      ice.value = env.biome === 'winter' ? 1 : 0;
+      if (ctx.dragon.present) cleared.value = clock.now;
+      batch.flush(clock.now);
+    },
+    dispose: () => batch.dispose(),
+  };
+}
+
+/** Lightning that begins above this height comes from the clouds. */
+const SKY = 9;

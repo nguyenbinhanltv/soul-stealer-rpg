@@ -7,7 +7,7 @@
  */
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { curve, soften, softenSamples, smooth } from './curves.mjs';
-import { FINGERS, GRIP, HAT, JOINTS, MOUTH, PARENT, PHALANGES, SCABBARD, SIDES, SOLE, SWORD, THUMB } from './skeleton.mjs';
+import { FINGERS, GRIP, HAT, JOINTS, MOUTH, PARENT, PHALANGES, SCABBARD, SCABBARD_EDGE, SIDES, SOLE, SWORD, THUMB } from './skeleton.mjs';
 
 export const FPS = 60;
 const RAD = Math.PI / 180;
@@ -23,7 +23,7 @@ const heading = (azimuth, rise) => new Vector3(Math.cos(rise * RAD) * Math.sin(a
 /** The part of v at right angles to a unit axis, made unit length. */
 const across = (v, axis) => v.clone().addScaledVector(axis, -v.dot(axis)).normalize();
 /** The rotation that takes the unit axes a and b, at right angles, to c and d. */
-const carry = (a, b, c, d) => {
+export const carry = (a, b, c, d) => {
   const to = new Matrix4().makeBasis(c, d, c.clone().cross(d));
   return new Quaternion().setFromRotationMatrix(to.multiply(new Matrix4().makeBasis(a, b, a.clone().cross(b)).transpose()));
 };
@@ -57,6 +57,7 @@ const EDGE = new Vector3(-1, 0, 0).applyQuaternion(about(Y, -SLANT));
 
 /** What a clip does not mention stays like this: a low guard. */
 export const GUARD = {
+  whirl: 0, // how far all of him, sword and feet included, has turned to his left about the middle
   hips: [0, 0.015, -0.085],
   hips_turn: [4, 0, -16],
   spine: [3, 0, -4],
@@ -72,7 +73,10 @@ export const GUARD = {
   elbow_R: 0,
   on_sheath: 0,
   on_hilt: 0,
+  home: 0, // 1 while the blade is in the scabbard: the hand follows from there, and the scabbard follows the blade
+  out: 0, // metres of the blade that still look out of it
   cut: 0, // 1 while the edge has to lead the way
+  aim: 0, // 1 while the point has to be where the keys want it, whatever the wrist says
   curl: 0.45, // the left fingers: 0 flat, 1 a fist
   seal: 0, // first two fingers straight, the others folded: the sign that commands the blades
   foot_L: [0.13, -0.29, 0, 3, 0], // place of the ball, lift, turn, and pitch (heel up is positive)
@@ -207,6 +211,11 @@ export class Figure {
     return heart.addScaledVector(ray, along + Math.sqrt(Math.max(0, (straight * ARM) ** 2 - gap.lengthSq() + along * along)));
   }
 
+  /** Where the scabbard opens. */
+  mouth() {
+    return MOUTH.clone().sub(JOINTS.hips).applyQuaternion(this.spin.hips).add(this.place.hips);
+  }
+
   wrist(side, palm, hand) {
     const grip = side === 'right' ? GRIP.clone() : new Vector3(-GRIP.x, GRIP.y, GRIP.z);
     return palm.clone().sub(grip.applyQuaternion(hand));
@@ -228,9 +237,9 @@ export class Figure {
     };
     if (s.on_sheath > 0) {
       const hips = this.spin.hips;
-      const line = SCABBARD.clone().applyQuaternion(hips);
+      const line = SCABBARD.clone().applyQuaternion(hips).lerp(ahead, s.home).normalize();
       const held = carry(X, BACK, across(new Vector3(0, -1, 0.35).applyQuaternion(hips), line), line);
-      mix(MOUTH.clone().addScaledVector(SCABBARD, 0.07).sub(JOINTS.hips).applyQuaternion(hips).add(this.place.hips), held, s.on_sheath);
+      mix(this.mouth().addScaledVector(line, 0.07), held, s.on_sheath);
     }
     if (s.on_hilt > 0) mix(swordPalm.clone().addScaledVector(ahead, SWORD.second), this.fist('left', ahead, edge), s.on_hilt);
     return { palm, hand: turns ? hand.clone().multiply(spun(turns)) : hand };
@@ -289,15 +298,20 @@ export class Figure {
     return this;
   }
 
+  /** Where the right palm goes for a blade that points this way: with the blade in the scabbard, onto the line through its mouth. */
+  palmFor(s, ahead) {
+    return s.home > 0 ? this.palm.clone().lerp(this.mouth().addScaledVector(ahead, -SWORD.guard - s.out), s.home) : this.palm;
+  }
+
   /** How little the sword arm likes a way to hold the blade and a swing of the elbow. */
   swordArm(s, { ahead, edge }, swing) {
     const hand = this.fist('right', ahead, edge);
-    return this.strain('right', this.wrist('right', this.palm, hand), hand, swing, s);
+    return this.strain('right', this.wrist('right', this.palmFor(s, ahead), hand), hand, swing, s);
   }
 
   /** The left arm with its hand turned away from the wish; the palm stays where it is. */
   freeArm(s, { ahead, edge }, [swing, ...turns]) {
-    const { palm, hand } = this.freeHand(s, this.palm, ahead, edge, turns);
+    const { palm, hand } = this.freeHand(s, this.palmFor(s, ahead), ahead, edge, turns);
     return this.strain('left', this.wrist('left', palm, hand), hand, swing, s);
   }
 
@@ -376,16 +390,18 @@ export class Figure {
     this.prepare(s);
     const { ahead, edge } = hold;
     const hand = this.fist('right', ahead, edge);
-    const free = this.freeHand(s, this.palm, ahead, edge, turns);
-    this.arm('right', this.wrist('right', this.palm, hand), hand, swing, s);
+    const palm = this.palmFor(s, ahead);
+    const free = this.freeHand(s, palm, ahead, edge, turns);
+    this.arm('right', this.wrist('right', palm, hand), hand, swing, s);
     this.arm('left', this.wrist('left', free.palm, free.hand), free.hand, freeSwing, s);
     for (const [side] of SIDES) {
       this.fingers(side, s);
       this.leg(side, s);
     }
-    const spin = Object.fromEntries(Object.entries(this.spin).map(([name, q]) => [name, q.clone()]));
-    const place = Object.fromEntries(Object.entries(this.place).map(([name, p]) => [name, p.clone()]));
-    return { spin, place, legs: { ...this.legs }, stance: s };
+    const round = about(Y, s.whirl);
+    const spin = Object.fromEntries(Object.entries(this.spin).map(([name, q]) => [name, q.clone().premultiply(round)]));
+    const place = Object.fromEntries(Object.entries(this.place).map(([name, p]) => [name, p.clone().applyQuaternion(round)]));
+    return { spin, place, legs: { ...this.legs }, stance: s, blade: { ahead: ahead.clone().applyQuaternion(round), edge: edge.clone().applyQuaternion(round) } };
   }
 }
 
@@ -393,9 +409,12 @@ export class Figure {
 const HURRY = 0.05;
 /** What it costs to hold the blade, or the left hand, away from the keys. */
 const GIVE_BLADE = 0.5;
+const GIVE_POINT = 12;
 const GIVE_HAND = 0.35;
 /** Degrees the edge may lie off its way through the air, and what more costs. */
 const OFF_EDGE = 14;
+/** Degrees the scabbard rolls in the sash without effort. */
+const ROLLS = 30;
 
 /**
  * Lets both arms find the easiest way to do what the stances ask. Each frame alone
@@ -448,7 +467,8 @@ function settle(stances, rushes, loop) {
       const s = stances[i];
       const hold = holdOf(i, [roll, along, over]);
       const off = ways[i] ? s.cut * 0.6 * beyond(hold.edge.angleTo(ways[i]) / RAD, 0, OFF_EDGE) ** 2 : 0;
-      return figures[i].swordArm(s, hold, swing) + off + GIVE_BLADE * (along ** 2 + over ** 2);
+      const askew = s.home > 0 ? s.home * 0.2 * beyond(hold.edge.angleTo(SCABBARD_EDGE.clone().applyQuaternion(figures[i].spin.hips)) / RAD, 0, ROLLS) ** 2 : 0;
+      return figures[i].swordArm(s, hold, swing) + off + askew + (GIVE_BLADE + (GIVE_POINT - GIVE_BLADE) * s.aim) * (along ** 2 + over ** 2);
     },
     4,
     5,
@@ -465,7 +485,12 @@ export function perform(stanceAt, { from = 0, seconds, loop = false }) {
   const frames = Math.round(seconds * FPS);
   const time = (i) => from + (i / frames) * seconds;
   const stances = Array.from({ length: loop ? frames : frames + 1 }, (_, i) => stanceAt(time(i)));
-  const rushes = stances.map((_, i) => heading(...stanceAt(time(i + 0.5)).blade).sub(heading(...stanceAt(time(i - 0.5)).blade)).multiplyScalar(FPS));
+  // The way of the blade through the air, seen from him.
+  const bladeAt = (i, { whirl }) => {
+    const { blade, whirl: own } = stanceAt(time(i));
+    return heading(blade[0] + own - whirl, blade[1]);
+  };
+  const rushes = stances.map((s, i) => bladeAt(i + 0.5, s).sub(bladeAt(i - 0.5, s)).multiplyScalar(FPS));
   const eases = settle(stances, rushes, loop);
   const figure = new Figure();
   const show = (i) => figure.solve(stances[i], eases[i]);
