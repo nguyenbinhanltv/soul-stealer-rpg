@@ -1,14 +1,14 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Fifty-one parts play side by side, a few at a time, each on a page of its own; the
+// Fifty-two parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running. The part `sharp`
 // draws four of the same scenes at twice the pixel density. It has to be asked for, and
 // it judges only next to another build, because what else runs on a machine changes daily.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, spiders, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, ferry, ordeal, music, kills, ride, record, duel, crane, entrance, summer, beyond, siege, arms, daily, settings, keys, boss, rival, dragon, giant, fox, omens, screens, ladder, speed or sharp
+//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, spiders, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, ferry, ordeal, music, kills, ride, record, duel, crane, entrance, summer, beyond, siege, arms, daily, settings, keys, late, boss, rival, dragon, giant, fox, omens, screens, ladder, speed or sharp
 //   pnpm verify:web --against <build>    adds `sharp`, which fails if a scene takes 10 % longer than in the other build: a dist folder or an address
 //   pnpm verify:web --software           for machines without a graphics card: a small window, low quality, more patience, no verdict on speed
 //   pnpm verify:web --patience 4         waits four times as long for everything, on a machine that is busy with something else
@@ -199,6 +199,8 @@ async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1),
   const failure = await page.evaluate(() => window.__HON_KIEM__.hud.get().error);
   if (failure) throw new Error(`the game reported: ${failure}`);
   const loadMs = Date.now() - loadStart;
+  // The rest of the models follow behind the title. A build from before that has them all by now.
+  await until((_, api) => api.app.complete !== false, undefined, 60_000);
   report.gpu ??= await page.evaluate(() => {
     const gl = window.__HON_KIEM__.app.renderer.getContext();
     const info = gl.getExtension('WEBGL_debug_renderer_info');
@@ -5145,6 +5147,56 @@ async function playKeys(game) {
   await dispose(game, 'his own keys');
 }
 
+/** The models that come after the title: it stands without them, a fight that asks for one waits, and a broken line is tried again. */
+async function playLate(game) {
+  const { page, until, shoot } = game;
+  await page.keyboard.press('Enter');
+  await until((_, api) => api.app.sound.mixer?.context.state === 'running');
+  await dispose(game, 'all models');
+
+  const slow = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  slow.setDefaultTimeout(30_000 * PATIENCE);
+  slow.on('pageerror', (error) => problems.push(`page error: ${error.message}`));
+  const asked = [];
+  let line = 'closed';
+  let release;
+  const opened = new Promise((resolve) => (release = resolve));
+  await slow.route(/(toad|spider|mada|gate|warden|dragon|giant|fox|crane|ferry)\.glb/, async (route) => {
+    asked.push(route.request().url());
+    if (line === 'closed') return route.abort();
+    await opened;
+    await route.continue();
+  });
+  await slow.goto(new URL('?automation', base).href);
+  const wait = (test) => slow.waitForFunction(test, undefined, { polling: 100 });
+  await wait(() => window.__HON_KIEM__?.hud.get().screen === 'title');
+  check('the title stands without those who are met later', await slow.evaluate(() => !window.__HON_KIEM__.app.complete));
+  await slow.keyboard.press('Enter');
+  await wait(() => window.__HON_KIEM__.sim.state.phase === 'playing');
+  const first = asked.length;
+  line = 'slow';
+  await wait(() => window.__HON_KIEM__.sim.state.time > 1);
+  check('and so does the first wave', await slow.evaluate(() => !window.__HON_KIEM__.hud.get().awaits));
+  await slow.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    sim.debug.setInvulnerable(true);
+    sim.debug.spawn('toad', 2, -3);
+  });
+  await wait(() => window.__HON_KIEM__.hud.get().awaits);
+  const at = await slow.evaluate(() => window.__HON_KIEM__.sim.state.time);
+  await slow.waitForTimeout(1500);
+  const then = await slow.evaluate(() => window.__HON_KIEM__.sim.state.time);
+  await slow.screenshot({ path: join(OUT, 'late-waits.png') });
+  check('a fight that asks for one of them stands still', at === then && (await slow.locator('.awaits').isVisible()), `${at.toFixed(2)} and ${then.toFixed(2)}`);
+  await slow.waitForTimeout(100);
+  release();
+  await wait(() => window.__HON_KIEM__.app.complete);
+  await wait(() => window.__HON_KIEM__.sim.state.time > 3 && !window.__HON_KIEM__.hud.get().awaits);
+  await slow.screenshot({ path: join(OUT, 'late-goes-on.png') });
+  check('and goes on as soon as they are there, although the line was broken at first', first > 0 && asked.length > first, `${first} requests failed, ${asked.length - first} more made`);
+  await slow.close();
+}
+
 /** Plays one part from a fresh page to its end, with the build at the address `beside` open next to it if there is one. */
 async function part(name, play, { beside, ...options } = {}) {
   if (only && !only.includes(name)) return;
@@ -5163,7 +5215,7 @@ async function part(name, play, { beside, ...options } = {}) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['fox', playFox], ['boss', playBoss], ['beyond', playBeyond], ['siege', playSiege], ['arms', playArms], ['daily', playDaily], ['settings', playSettings], ['keys', playKeys], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['ordeal', playOrdeal], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['fox', playFox], ['boss', playBoss], ['beyond', playBeyond], ['siege', playSiege], ['arms', playArms], ['daily', playDaily], ['settings', playSettings], ['keys', playKeys], ['late', playLate], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['ordeal', playOrdeal], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 const only = values.part?.split(',');
 const unknown = only?.filter((name) => ![...queue.map(([each]) => each), 'speed', 'sharp'].includes(name));
 if (unknown?.length) {

@@ -18,6 +18,7 @@ import { Ladder } from '../net/ladder';
 import { createActorSystems } from '../render/actors';
 import { Flinch } from '../render/actors/flinch';
 import { LoadedAssets } from '../render/assets';
+import { asksForLate, Latecomer } from '../render/late';
 import { Sight } from '../render/beyond';
 import { CameraRig } from '../render/camera';
 import { foxAnchors } from '../render/actors/tails';
@@ -115,6 +116,8 @@ export class GameApp implements GameCommands {
   private assets: LoadedAssets | null = null;
   private ctx: RenderContext | null = null;
   private systems: SceneSystem[] = [];
+  /** Everybody in the book, in every wave and in every duel can be shown. */
+  private complete = false;
   private raf = 0;
   private last = 0;
   private polled = 0;
@@ -286,10 +289,50 @@ export class GameApp implements GameCommands {
       this.hud.set({ screen: 'title', progress: 1 });
       this.last = performance.now();
       this.raf = requestAnimationFrame(this.tick);
+      void this.loadLate(assets);
     } catch (error) {
       if (this.disposed || this.lost) return;
       this.hud.set({ screen: 'error', error: error instanceof Error ? error.message : String(error) });
     }
+  }
+
+  /** Brings in those who are met later in a run, while he looks at the title or is already fighting. */
+  private async loadLate(assets: LoadedAssets): Promise<void> {
+    const { signal } = this.abort;
+    for (let pause = 2; ; pause = Math.min(30, pause * 2)) {
+      try {
+        await assets.loadLate(signal);
+        break;
+      } catch {
+        if (signal.aborted) return;
+        // Most likely the network is gone for a while.
+        await new Promise((resolve) => setTimeout(resolve, pause * 1000));
+      }
+    }
+    const late = this.systems.filter((system) => system instanceof Latecomer);
+    for (const system of late) {
+      await this.quiet();
+      if (this.disposed) return;
+      system.prepare();
+    }
+    await this.quiet();
+    if (this.disposed) return;
+    await this.post.compile(this.scene, this.camera, () => this.quiet());
+    if (this.disposed) return;
+    for (const system of late) system.show(this.sim.state);
+    this.complete = true;
+    this.hud.set({ awaits: false });
+  }
+
+  /** Until a stutter would not matter: nobody is about, or the fight waits for just this. */
+  private async quiet(): Promise<void> {
+    do await new Promise((resolve) => setTimeout(resolve, 30));
+    while (!this.disposed && (this.lost || !(this.calm || this.paused || this.held)));
+  }
+
+  /** The fight asks for somebody whose model is not there yet. */
+  private get held(): boolean {
+    return !this.complete && asksForLate(this.sim.state);
   }
 
   /** Goes on where the loss of the graphics context broke off. three uploads everything again by itself. */
@@ -688,7 +731,10 @@ export class GameApp implements GameCommands {
     this.hitstopRest = Math.max(0, this.hitstopRest - dt);
 
     let steps = 0;
-    if (!this.paused && !this.frozen) {
+    const { held } = this;
+    if (held !== this.hud.get().awaits) this.hud.set({ awaits: held });
+    if (held) this.accumulator = 0;
+    if (!this.paused && !this.frozen && !held) {
       this.halts.advance(dt);
       if (this.hitstop > 0) {
         this.halts.add('hitstop', Math.min(dt, this.hitstop));
@@ -697,7 +743,7 @@ export class GameApp implements GameCommands {
         this.slowLeft = Math.max(0, this.slowLeft - dt);
         this.accumulator += dt * (1 - 0.7 * MathUtils.smoothstep(this.slowLeft, 0, 0.5));
       }
-      while (this.accumulator >= TICK && steps < MAX_STEPS) {
+      while (this.accumulator >= TICK && steps < MAX_STEPS && !this.held) {
         this.sim.step(this.nextInput());
         this.accumulator -= TICK;
         steps++;

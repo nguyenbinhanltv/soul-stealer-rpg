@@ -415,6 +415,9 @@
   .title:has(.arms) .choice--season .icon {
     display: none;
   }
+  .title:has(.arms) .choice--season .choice__option {
+    grid-template-columns: auto;
+  }
 }
 
 /* --- Upright --------------------------------------------------------------------- */

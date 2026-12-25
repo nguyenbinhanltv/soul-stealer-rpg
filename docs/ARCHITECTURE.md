@@ -471,6 +471,14 @@ What is welded (`weld.ts`) becomes full numbers again on its way to the graphics
 
 Pictures inside a GLB are decoded from their bytes (`assets.ts`), because the page's security policy allows no `blob:` addresses.
 
+### Who comes later
+
+`LoadedAssets.load` fetches what the title and the first waves need. The ten models in `LATE_MODELS` (`src/render/late.ts`) follow through `loadLate`, which keeps what has arrived and is called again after a pause if the line breaks.
+
+A `Latecomer` stands in for each system that needs one of them. It builds the real system in a hidden group once the models are there, passes on what happened to its foes meanwhile, and shows the group when all shaders are compiled. `GameApp` does each step of this in a moment without foes (`quiet`), also the one picture in which each sort of them throws its first shadow (`castOnce`). While a foe is about whose model is missing (`asksForLate`), no tick is taken and `HudState.awaits` is set.
+
+A new model that is not met in the first minutes belongs into `LATE_MODELS`, and its system into a `late(...)` in `src/render/actors/index.ts`.
+
 ## The inspector
 
 F3 opens a panel for whoever works on the game (`ui/hud/PerfPanel.tsx`). What is in it, `Inspector.tsx`, is a file of its own that is loaded when it is first opened.

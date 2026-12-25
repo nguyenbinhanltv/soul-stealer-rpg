@@ -41,6 +41,7 @@ export function Interface({ game }: { game: PlayableGame | null }) {
   const screen = useHud((s) => s.screen);
   const ladder = useHud((s) => s.ladderOpen);
   const settings = useHud((s) => s.settingsOpen);
+  const awaits = useHud((s) => s.awaits);
   const warning = useHud((s) => s.settings.warning);
   const entrance = useHud((s) => s.entrance);
   const pad = useHud((s) => s.pad);
@@ -65,6 +66,11 @@ export function Interface({ game }: { game: PlayableGame | null }) {
           <Fading when={ladder}>{(open) => <Ladder {...menu} game={game} open={open} />}</Fading>
           <Fading when={settings}>{(open) => <Settings {...menu} game={game} open={open} />}</Fading>
         </>
+      )}
+      {awaits && (
+        <p className="awaits" role="status">
+          Still on its way
+        </p>
       )}
       <Fading when={screen === 'loading'}>{() => <Loading />}</Fading>
       {screen === 'error' && <Failure />}

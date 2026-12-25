@@ -3,6 +3,7 @@ import { Box3, LinearMipmapLinearFilter, Mesh, Quaternion, Texture, Vector3, typ
 import { GLTFLoader, type GLTF, type GLTFLoaderPlugin, type GLTFParser } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import type { Anchor, AssetLibrary, AssetName } from './contracts';
+import { LATE_MODELS } from './late';
 
 const NAMES: readonly AssetName[] = ['ronin', 'blades', 'onesword', 'brush', 'husk', 'wisp', 'kasa', 'toad', 'spider', 'mada', 'brute', 'gate', 'warden', 'dragon', 'giant', 'fox', 'crane', 'bell', 'grove', 'ferry', 'diorama', 'props', 'trees'];
 
@@ -30,50 +31,78 @@ const pictures = (parser: GLTFParser): GLTFLoaderPlugin => ({
   },
 });
 
+/** Ends every download at once: when the game closes, when one of them fails, or when all of them stall. */
+async function watched<T>(signal: AbortSignal, work: (stop: AbortController, alive: () => void) => Promise<T>): Promise<T> {
+  const stop = new AbortController();
+  const cancel = () => stop.abort(signal.reason);
+  if (signal.aborted) cancel();
+  signal.addEventListener('abort', cancel, { once: true });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const alive = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => stop.abort(new Error('The download stopped. Check your connection and reload.')), STALL * 1000);
+  };
+  alive();
+  try {
+    return await work(stop, alive);
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', cancel);
+  }
+}
+
 interface Manifest {
   assets: Record<string, { file: string; bytes: number; sha256: string }>;
 }
 
-export class LoadedAssets implements AssetLibrary {
-  private constructor(private readonly gltfs: Map<AssetName, GLTF>) {}
+type Report = (fraction: number) => void;
 
-  static async load(baseUrl: string, onProgress: (fraction: number) => void, signal: AbortSignal): Promise<LoadedAssets> {
-    // Ends every download at once: when the game closes, when one of them fails, or when all of them stall.
-    const stop = new AbortController();
-    const cancel = () => stop.abort(signal.reason);
-    if (signal.aborted) cancel();
-    signal.addEventListener('abort', cancel, { once: true });
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const alive = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => stop.abort(new Error('The download stopped. Check your connection and reload.')), STALL * 1000);
-    };
-    alive();
-    try {
-      return await LoadedAssets.download(baseUrl, onProgress, stop, alive);
-    } finally {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', cancel);
-    }
+export class LoadedAssets implements AssetLibrary {
+  private readonly gltfs = new Map<AssetName, GLTF>();
+  private readonly loader = new GLTFLoader().register(pictures);
+
+  private constructor(
+    private readonly baseUrl: string,
+    private readonly manifest: Manifest,
+  ) {}
+
+  /** All that the title and the first waves need. */
+  static async load(baseUrl: string, onProgress: Report, signal: AbortSignal): Promise<LoadedAssets> {
+    return watched(signal, async (stop, alive) => {
+      const response = await fetch(`${baseUrl}assets/manifest.json`, { signal: stop.signal });
+      if (!response.ok) throw new Error(`Asset manifest failed to load (HTTP ${response.status})`);
+      const manifest = (await response.json()) as Manifest;
+      const missing = NAMES.filter((name) => !manifest.assets[name]);
+      if (missing.length) throw new Error(`Assets missing from the manifest: ${missing.join(', ')}. Run pnpm assets:build.`);
+      const library = new LoadedAssets(baseUrl, manifest);
+      try {
+        await library.download(NAMES.filter((name) => !LATE_MODELS.includes(name)), onProgress, stop, alive);
+      } catch (error) {
+        library.dispose();
+        throw error;
+      }
+      return library;
+    });
   }
 
-  private static async download(baseUrl: string, onProgress: (fraction: number) => void, stop: AbortController, alive: () => void): Promise<LoadedAssets> {
-    const { signal } = stop;
-    const response = await fetch(`${baseUrl}assets/manifest.json`, { signal });
-    if (!response.ok) throw new Error(`Asset manifest failed to load (HTTP ${response.status})`);
-    const manifest = (await response.json()) as Manifest;
-    const missing = NAMES.filter((name) => !manifest.assets[name]);
-    if (missing.length) throw new Error(`Assets missing from the manifest: ${missing.join(', ')}. Run pnpm assets:build.`);
+  /** The others. What has arrived stays, so a second try fetches only what is missing. */
+  async loadLate(signal: AbortSignal): Promise<void> {
+    const missing = LATE_MODELS.filter((name) => !this.gltfs.has(name));
+    if (missing.length) await watched(signal, (stop, alive) => this.download(missing, () => {}, stop, alive));
+    // The game may have ended while the last of them was being read.
+    if (signal.aborted) throw signal.reason;
+  }
 
-    const total = NAMES.reduce((sum, name) => sum + manifest.assets[name].bytes, 0);
+  private async download(names: readonly AssetName[], onProgress: Report, stop: AbortController, alive: () => void): Promise<void> {
+    const { baseUrl, gltfs, loader, manifest } = this;
+    const { signal } = stop;
+    const total = names.reduce((sum, name) => sum + manifest.assets[name].bytes, 0);
     const loaded = new Map<AssetName, number>();
-    const loader = new GLTFLoader().register(pictures);
-    const gltfs = new Map<AssetName, GLTF>();
     const report = () => onProgress(Math.min(1, [...loaded.values()].reduce((a, b) => a + b, 0) / total));
 
     // Settled rather than raced, so that nothing is still being parsed when the finished models are released.
     await Promise.allSettled(
-      NAMES.map(async (name) => {
+      names.map(async (name) => {
         try {
           const { file, sha256 } = manifest.assets[name];
           // The hash in the query keeps a new release apart from a copy cached on the way.
@@ -96,12 +125,7 @@ export class LoadedAssets implements AssetLibrary {
         }
       }),
     );
-    const library = new LoadedAssets(gltfs);
-    if (signal.aborted) {
-      library.dispose();
-      throw signal.reason;
-    }
-    return library;
+    if (signal.aborted) throw signal.reason;
   }
 
   instantiate(asset: AssetName): Group {

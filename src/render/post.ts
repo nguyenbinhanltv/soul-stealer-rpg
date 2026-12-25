@@ -267,8 +267,9 @@ export class PostPipeline {
   /**
    * Compiles every material, hidden ones included, for the target it will really be drawn into.
    * All of them are asked for at once and nobody stops to wait for one: where that takes more than 15 seconds, Safari gives the whole context up.
+   * `calm`: a moment in which a stutter would not matter, for what cannot be done on the side.
    */
-  async compile(scene: Scene, camera: PerspectiveCamera): Promise<void> {
+  async compile(scene: Scene, camera: PerspectiveCamera, calm?: () => Promise<void>): Promise<void> {
     const { renderer, quad } = this;
     const asked: Promise<unknown>[] = [];
     const ask = (target: WebGLRenderTarget | null, what: Object3D, view: Camera) => {
@@ -285,6 +286,7 @@ export class PostPipeline {
     }
     renderer.setRenderTarget(null);
     await Promise.all(asked);
+    await calm?.();
     this.castOnce(scene, camera);
   }
 

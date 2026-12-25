@@ -1,6 +1,6 @@
 /** Gives every enemy a body from a pool built up front, and lights the pond when the warden strikes. */
 import { Color, Vector3 } from 'three';
-import type { AttackId, EnemyState } from '../../game/types';
+import type { AttackId, EnemyKind, EnemyState } from '../../game/types';
 import type { RenderContext, SceneSystem } from '../contracts';
 import { HOSTILE_COLOR } from '../palette';
 import { Severed } from '../severed';
@@ -11,7 +11,6 @@ import { EnemyView, Species, type CrowdKind } from './enemyView';
 const POOL: Record<CrowdKind, number> = { husk: 20, wisp: 9, kasa: 7, toad: 4, spider: 3, mada: 3, brute: 6, warden: 1 };
 /** How many of them can fall in two at the same time. */
 const HALVED: Record<CrowdKind, number> = { husk: 5, wisp: 2, kasa: 3, toad: 1, spider: 1, mada: 0, brute: 2, warden: 1 };
-const KINDS = Object.keys(POOL) as CrowdKind[];
 
 /** The fire in the warden's lantern, before and after he loses his temper. */
 const AMBER = new Color('#ff8a1c');
@@ -27,10 +26,11 @@ const LAMPLIGHT: Partial<Record<AttackId, readonly [number, number]>> = {
 };
 const LAMP_REACH = 8;
 
-/** `warden` is his body, which his soul wears as well. */
-export function createEnemies(ctx: RenderContext, warden: Shape): SceneSystem {
+/** Bodies for these kinds, and no others. `warden` is his, which his soul wears as well. */
+export function createEnemies(ctx: RenderContext, kinds: readonly CrowdKind[], warden?: Shape): SceneSystem {
   const { env, scene } = ctx;
   const species = {} as Record<CrowdKind, Species>;
+  const isMine = (kind: EnemyKind): kind is CrowdKind => kind in species;
   const all: EnemyView[] = [];
   const idle = {} as Record<CrowdKind, EnemyView[]>;
   const active: EnemyView[] = [];
@@ -47,7 +47,7 @@ export function createEnemies(ctx: RenderContext, warden: Shape): SceneSystem {
     all.push(view);
     return view;
   };
-  for (const kind of KINDS) {
+  for (const kind of kinds) {
     species[kind] = new Species(ctx, kind, HALVED[kind], kind === 'warden' ? warden : undefined);
     idle[kind] = Array.from({ length: POOL[kind] }, () => build(kind));
     // Drawn once at a size nobody can see, so the first of its kind arrives without a hitch.
@@ -100,7 +100,7 @@ export function createEnemies(ctx: RenderContext, warden: Shape): SceneSystem {
     },
     update(frame, sim) {
       // The first frame drew every body behind the loading screen; from the second on only those in use are in the scene.
-      if (frames++ === 1) for (const kind of KINDS) {
+      if (frames++ === 1) for (const kind of kinds) {
         for (const view of idle[kind]) {
           view.leave();
           scene.remove(view.model);
@@ -110,14 +110,14 @@ export function createEnemies(ctx: RenderContext, warden: Shape): SceneSystem {
       rage += ((sim.boss?.phase === 2 ? 1 : 0) - rage) * (1 - Math.exp(-3 * frame.simDt));
       lantern.copy(AMBER).lerp(env.palette.lantern, 0.22).lerp(RAGE, rage * 0.97);
       for (const enemy of sim.enemies) {
-        if (enemy.kind === 'rival' || enemy.kind === 'dragon' || enemy.kind === 'giant' || enemy.kind === 'fox' || enemy.kind === 'gate') continue;
+        if (!isMine(enemy.kind)) continue;
         const view = views.get(enemy.id) ?? take(enemy, enemy.kind);
         view.show(enemy, frame, enemy.kind === 'warden' ? lantern : HOSTILE_COLOR);
       }
     },
     dispose() {
       for (const view of all) view.dispose();
-      for (const kind of KINDS) species[kind].dispose();
+      for (const kind of kinds) species[kind].dispose();
     },
   };
 }

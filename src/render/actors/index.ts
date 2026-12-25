@@ -1,5 +1,6 @@
 /** Everything with a body: the ronin, those who rise against him, and the blades that fight for him. */
 import type { RenderContext, SceneSystem } from '../contracts';
+import { Latecomer, lazily } from '../late';
 import { createBlades } from './blades';
 import { Shape } from './body';
 import { createCrane } from './crane';
@@ -16,26 +17,28 @@ import { createOssuary } from './ossuary';
 import { createPlayer, RONIN_RIMS } from './player';
 import { createRival } from './rival';
 
-/** The ronin comes first: the systems after him read his anchors. */
+/** The ronin comes first: the systems after him read his anchors. Those who are met later in a run come after the title. */
 export function createActorSystems(ctx: RenderContext): SceneSystem[] {
   const ronin = new Shape(ctx.assets, 'ronin', RONIN_RIMS);
-  const warden = shapeOf(ctx, 'warden');
-  const dragon = new Shape(ctx.assets, 'dragon', DRAGON_RIMS);
-  const giant = new Shape(ctx.assets, 'giant', GIANT_RIMS);
-  const fox = new Shape(ctx.assets, 'fox', FOX_RIMS);
+  const warden = lazily(() => shapeOf(ctx, 'warden'));
+  const dragon = lazily(() => new Shape(ctx.assets, 'dragon', DRAGON_RIMS));
+  const giant = lazily(() => new Shape(ctx.assets, 'giant', GIANT_RIMS));
+  const fox = lazily(() => new Shape(ctx.assets, 'fox', FOX_RIMS));
+  const late = (name: string, build: (ctx: RenderContext) => SceneSystem) => new Latecomer(ctx, name, build);
   return [
     createPlayer(ctx, ronin),
-    createEnemies(ctx, warden),
+    createEnemies(ctx, ['husk', 'wisp', 'kasa', 'brute']),
+    late('late enemies', (its) => createEnemies(its, ['toad', 'spider', 'mada', 'warden'], warden())),
     createRival(ctx, ronin),
-    createDragon(ctx, dragon),
-    createGiant(ctx, giant),
-    createFox(ctx, fox),
-    createOssuary(ctx),
-    createGuardians(ctx, { warden, ronin, dragon, giant, fox }),
-    createGate(ctx),
+    late('dragon', (its) => createDragon(its, dragon())),
+    late('giant', (its) => createGiant(its, giant())),
+    late('fox', (its) => createFox(its, fox())),
+    late('ossuary', createOssuary),
+    late('guardians', (its) => createGuardians(its, { warden: warden(), ronin, dragon: dragon(), giant: giant(), fox: fox() })),
+    late('gate', createGate),
     createGrove(ctx),
-    createFerry(ctx),
-    createCrane(ctx),
+    late('ferry', createFerry),
+    late('crane', createCrane),
     createBlades(ctx),
   ];
 }
