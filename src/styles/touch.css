@@ -127,7 +127,7 @@
   grid-template-columns: auto;
 }
 
-/* The thumbs come first: the inspector ends above them, and whatever it covers can still be touched. */
+/* The thumbs come first: without the fight the inspector is short, and where it still lies over them it lets every touch through. */
 .ui[data-touch='true'] .perf {
   pointer-events: none;
 }

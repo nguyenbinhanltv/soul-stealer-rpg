@@ -3,8 +3,8 @@
 // console error or warning, page error, failed request or leaked GPU resource.
 // Thirty-six parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running. The part `sharp`
-// draws four of the same scenes with twice the pixels. It has to be asked for, and it
-// judges only next to another build, because what else runs on a machine changes daily.
+// draws four of the same scenes at twice the pixel density. It has to be asked for, and
+// it judges only next to another build, because what else runs on a machine changes daily.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
@@ -191,17 +191,21 @@ async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1) 
   });
   await page.evaluate(() => void (window.__HON_KIEM__.app.adaptive = false));
 
-  /** Straight into a run in which nothing can go wrong, with a full fan. */
+  /** A full fan, and nothing can go wrong. With a `seed` the run starts anew, and it is the same one every time. */
+  const prepare = (seed) =>
+    page.evaluate((seed) => {
+      const { sim } = window.__HON_KIEM__;
+      if (seed) sim.startRun({ seed, biome: 'spring' });
+      sim.debug.setInvulnerable(true);
+      for (const [archetype, tier] of [['crush', 3], ['slash', 4], ['pierce', 2], ['crush', 1]]) sim.debug.grantBlade(archetype, tier);
+    }, seed);
+  /** Straight into a run like that. */
   const begin = async () => {
     await page.keyboard.press('Enter');
     await until((state) => state.phase === 'playing');
-    await page.evaluate(() => {
-      const { debug } = window.__HON_KIEM__.sim;
-      debug.setInvulnerable(true);
-      for (const [archetype, tier] of [['crush', 3], ['slash', 4], ['pierce', 2], ['crush', 1]]) debug.grantBlade(archetype, tier);
-    });
+    await prepare();
   };
-  return { page, loadMs, begin, until, freezeWhen, thaw, shoot, measure, framing };
+  return { page, loadMs, begin, prepare, until, freezeWhen, thaw, shoot, measure, framing };
 }
 
 /** Takes the game down and looks for anything it forgot to give back. */
@@ -375,7 +379,7 @@ async function playPowers(game) {
     const { soul } = window.__HON_KIEM__.sim.state;
     soul.edge = Math.max(soul.edge, 11);
   });
-  await page.locator('.edge[data-full="true"]').waitFor({ timeout: 40_000 });
+  await page.locator('.edge[data-full="true"]').waitFor({ timeout: 40_000 * PATIENCE });
   // Whatever it cuts on its way gives new souls, so the edge is read as soon as it has flown.
   await until((state) => state.crescents.length > 0 && (window.__EDGE__ ??= state.soul.edge) >= 0, undefined, 40_000);
   await freezeWhen((state) => state.crescents.some((crescent) => crescent.flown > 3.5), undefined, 40_000);
@@ -1796,7 +1800,7 @@ async function playBonds(game) {
   await page.evaluate(() => window.__HON_KIEM__.sim.debug.setInvulnerable(true));
   await thaw();
   await page.keyboard.press('Escape');
-  await page.locator('.paused .bonds li').first().waitFor({ timeout: 5_000 });
+  await page.locator('.paused .bonds li').first().waitFor({ timeout: 5_000 * PATIENCE });
   await page.waitForTimeout(500);
   await shoot('bond-paused');
   const awake = await page.locator('.paused .bonds li').allTextContents();
@@ -2720,7 +2724,7 @@ async function playOmens(game) {
   const quiet = await page.evaluate(() => window.__HON_KIEM__.sim.state.omen);
   await page.evaluate(() => window.__HON_KIEM__.sim.debug.gotoWave(11));
   const first = await page.evaluate(() => window.__HON_KIEM__.sim.state.omen?.id);
-  await page.locator('.wave__omen').waitFor({ timeout: 4_000 });
+  await page.locator('.wave__omen').waitFor({ timeout: 4_000 * PATIENCE });
   check('an omen comes with the third zone, and the HUD names it', quiet === null && Boolean(first), first);
 
   // --- Thunder rain --------------------------------------------------------------------
@@ -2774,7 +2778,7 @@ async function playOmens(game) {
   await thaw();
   await until((state) => state.omen.lit);
   await page.waitForTimeout(900);
-  await page.locator('.wave__omen[data-lit="true"]').waitFor({ timeout: 4_000 });
+  await page.locator('.wave__omen[data-lit="true"]').waitFor({ timeout: 4_000 * PATIENCE });
   await shoot('omen-eclipse-lit');
   const before = await page.evaluate(() => {
     const { omen } = window.__HON_KIEM__.sim.state;
@@ -2820,7 +2824,7 @@ async function playScreens(game) {
   await until((state) => state.offer === null, undefined, 4_000);
   await page.waitForTimeout(550);
   await shoot('blessing');
-  await page.locator('.hud .gift').first().waitFor({ timeout: 4_000 });
+  await page.locator('.hud .gift').first().waitFor({ timeout: 4_000 * PATIENCE });
   const received = await page.evaluate(() => window.__HON_KIEM__.sim.state.blessings);
   const total = Object.values(received).reduce((sum, level) => sum + level, 0);
   check('standing in a lotus takes its blessing, and the HUD shows it', received[promised] === 1 && total === 1, promised);
@@ -3060,7 +3064,7 @@ const SCENES = {
         sim.debug.omen('storm');
         for (let i = 0; i < 10; i++) sim.debug.spawn(i % 5 === 4 ? 'wisp' : 'husk', Math.sin(i * 2.4) * 8, Math.cos(i * 2.4) * 8);
       });
-      await until((_, api) => api.app.env.blend === 1);
+      await until((_, api) => api.app.env.omen === 'storm' && api.app.env.blend === 1);
     },
   },
   // The ten thousand swords on top of all that, from the first to the great one.
@@ -3091,14 +3095,16 @@ async function judgeSpeed(game) {
 }
 
 const ROUNDS = 12;
-const SHARP = { dpr: 2, scenes: ['fight', 'boss', 'dragon', 'storm'] };
+/** With this seed the dragon comes under a red moon, so that only one of the scenes lies in the rain. */
+const SHARP = { dpr: 2, seed: 2, scenes: ['fight', 'boss', 'dragon', 'storm'] };
 const percent = (ratio) => `${ratio < 1 ? '' : '+'}${Math.round((ratio - 1) * 100)} %`;
 const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
 
 /**
  * Some of these scenes on a sharp screen, where the pixels set the pace, and with no limit from the screen on top. How
  * long a frame takes there depends on whatever else uses the graphics card in that moment. So the other build is played
- * next to this one: in every scene the two take turns, a few frames each, and only what lies between them counts.
+ * next to this one: in every scene the two take turns, a few frames each, and only what lies between them counts. Both
+ * play the same run, or one would have to draw a storm where the other has a clear sky.
  */
 async function judgeSharp(...played) {
   const games = played.filter(Boolean);
@@ -3128,6 +3134,7 @@ async function judgeSharp(...played) {
   await Promise.all(games.map(halt));
   for (const name of SHARP.scenes) {
     for (const each of games) {
+      await each.prepare(SHARP.seed);
       await goOn(each);
       await SCENES[name].enter(each);
       await halt(each);
@@ -3538,6 +3545,8 @@ if (unknown?.length) {
   console.error(`There is no part ${unknown.join(', ')}. The first lines of this script name them all.`);
   process.exit(2);
 }
+// Whoever names another build wants the two compared, whatever else is played.
+if (rival && only && !only.includes('sharp')) only.push('sharp');
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);
