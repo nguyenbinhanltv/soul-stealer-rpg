@@ -1,6 +1,6 @@
 /** What every enemy shares: rising, turning, walking, winding up, being interrupted and dying. */
 import { bendRoundLanterns, freeSpot } from '../arena';
-import { ELITE, ENEMIES, foeDamage, foeHealth, GATE, isBoss, TICK, TOAD } from '../config';
+import { ELITE, ENEMIES, foeDamage, foeHealth, GATE, isBoss, TICK, TOAD, TOLL } from '../config';
 import { Math } from '../exact';
 import { dropWarning, isDue } from '../hazards';
 import { EPSILON, length, share, TAU, turnTowards } from '../math';
@@ -114,6 +114,7 @@ export function spawnEnemy(w: World, kind: EnemyKind, x: number, z: number, trai
     flash: 0,
     wounds: 0,
     bornOf: 0,
+    tolled: 0,
     belly: 0,
     digestLeft: 0,
     tongue: null,
@@ -305,7 +306,7 @@ export function defeat(w: World, enemy: Enemy): void {
   if (enemy.mind) stats.bossKills++;
   emit(w, { type: 'kill', enemyId: enemy.id, kind: enemy.kind, x: enemy.x, y, z: enemy.z, trait: enemy.trait });
   if (enemy.kind === 'gate') collapse(w, enemy);
-  if (enemy.bornOf === 0) releaseSouls(w, enemy.x, y, enemy.z, enemy.souls + loosened(enemy));
+  if (enemy.bornOf === 0) releaseSouls(w, enemy.x, y, enemy.z, enemy.souls + loosened(enemy) + (enemy.tolled > 0 ? TOLL.souls : 0));
   else claim(w, enemy);
   spill(w, enemy);
   addPoints(w, enemy.points);

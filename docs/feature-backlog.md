@@ -4,6 +4,16 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Hồng Chung, the great bell
+
+- A bronze bell hangs in a rack of dark lacquer at the head of the right-hand stepping stones, between two lanterns. It stands in the way like they do, and whatever hits it hard makes it sound: his cut, a dash into it, a foe thrown against it, a breaker or the fist of a giant that comes down beside it.
+- The toll runs over the pond at 15 metres a second. Light foes and brutes reel for a second and a half as it reaches them, a boss loses balance, bolts go out, ghosts are thrown up from the water and toads spill what they have swallowed. For four seconds it rings in their ears, and whoever falls meanwhile leaves one more soul.
+- Then the bell has to gather its voice, for 32 seconds of fighting. It shows that itself: the words and lotuses cut into the bronze fill with light from the lip up, and once they are full it glows. Struck too early it only clanks. No new bar, no new button.
+- New to see: the bell (Blender, 7,310 triangles, 276 KB) with the words water, moon, mountain and heart, a bồ lao dragon for a handle and snow on its beam in winter; it swings by its own weight after a blow. Three swells on the water, drawn at the very radius the rules use, a ring of bent light through the picture, and small arcs at the heads of those who still hear it. Known sounds at other pitches. A note tells of it once, when a crowd is about.
+- Rules in `src/game/toll.ts`, numbers in `TOLL` (`src/game/config.ts`), model in `scripts/blender/models/bell.py`, views in `src/render/world/greatBell.ts` and `src/render/vfx/toll.ts`, tests in `tests/toll.test.ts`, pictures from `pnpm verify:web --part toll`.
+- Over 400 bot runs each, the sensible one comes to wave 22.0 on average (21.4 without), the expert to 27.0 (27.0). It sounds about once a minute, and two times in five nobody meant it to.
+- Chosen with 16 of 20 points for feel, looks, cost and scope.
+
 ### 2026-12-25: Họa Quyển, the painted scroll
 
 - V in a fight, or "Paint this moment" in the pause menu: everything stands still, and the camera is his. Drag, wheel, W A S D, two fingers or the right stick and the triggers; it goes low, close and all the way round, but never under water or out of the garden.

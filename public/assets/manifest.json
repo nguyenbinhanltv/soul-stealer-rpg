@@ -2,6 +2,39 @@
   "version": 1,
   "generator": "Blender 5.2.6",
   "assets": {
+    "bell": {
+      "file": "bell.glb",
+      "bytes": 282336,
+      "sha256": "be740bf2ef43bb3bc6bf840f0cab1873eb57644dfa71186a70b3b35d1f53aec8",
+      "triangles": 7310,
+      "vertices": 7056,
+      "drawCalls": 5,
+      "bounds": {
+        "min": [
+          -1.4,
+          -0.3,
+          -1.233
+        ],
+        "max": [
+          1.4,
+          3.08,
+          1.233
+        ]
+      },
+      "materials": [
+        "M_Bronze",
+        "M_Glow",
+        "M_Stone",
+        "M_Wood"
+      ],
+      "nodes": [
+        "bell_body",
+        "bell_light",
+        "bell_rack"
+      ],
+      "bones": [],
+      "clips": {}
+    },
     "blades": {
       "file": "blades.glb",
       "bytes": 1169996,

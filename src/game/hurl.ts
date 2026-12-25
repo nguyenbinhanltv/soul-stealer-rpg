@@ -9,6 +9,7 @@ import { interrupt, isAlive, isAloft, isHeavy, isHittable, isSunken } from './en
 import { Math } from './exact';
 import { length } from './math';
 import { powerOf } from './progression';
+import { reachesBell, strikeBell } from './toll';
 import { emit, type Enemy, type World } from './world';
 
 const speedOf = ({ pushX, pushZ }: Enemy) => length(pushX, pushZ);
@@ -80,11 +81,12 @@ export function rollOn(w: World): void {
   }
 }
 
-/** It has flown against a stone lantern, which stands towards (dirX, dirZ). */
+/** It has flown against a stone lantern or the great bell, which stands towards (dirX, dirZ). */
 export function smash(w: World, enemy: Enemy, dirX: number, dirZ: number): void {
   if (!enemy.surge || enemy.pushX * dirX + enemy.pushZ * dirZ < HURL.until) return;
   const { radius } = enemy;
   enemy.surge = null;
+  if (reachesBell(enemy.x, enemy.z, radius + HURL.slack)) strikeBell(w, 'foe', dirX, dirZ);
   enemy.pushX = enemy.pushZ = 0;
   emit(w, { type: 'collide', enemyId: enemy.id, otherId: 0, x: enemy.x + dirX * radius, z: enemy.z + dirZ * radius, dirX, dirZ, count: 1 });
   if (isAlive(enemy)) strikeEnemy(w, enemy, { damage: HURL.damage * HURL.stone * powerOf(w), stagger: HURL.reels, crit: false, source: 'hurl', dirX: -dirX, dirZ: -dirZ, push: HURL.rebound, poise: 0 });

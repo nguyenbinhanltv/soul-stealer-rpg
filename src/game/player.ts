@@ -2,7 +2,7 @@
 import { constrain } from './arena';
 import { isBonded } from './bonds';
 import { strikeEnemy } from './combat';
-import { DIPPER, FORMS, GIFTS, IAIDO, PLAYER, SLASH, TICK } from './config';
+import { DIPPER, FORMS, GIFTS, IAIDO, PLAYER, SLASH, TICK, TOLL } from './config';
 import { loose } from './crescent';
 import { isAlive, isAloft, isHeavy, isHittable } from './enemies/common';
 import { isBarred } from './enemies/gate';
@@ -19,6 +19,7 @@ import { refreshMultipliers } from './progression';
 import { isRiding, ride, stepOn } from './ride';
 import { isStill } from './still';
 import { callDown, callLightning } from './thunder';
+import { strikeBell } from './toll';
 import { comingFire, turnBolts } from './turning';
 import type { PlayerInput } from './types';
 import { setAction } from './vitals';
@@ -226,6 +227,10 @@ function landSlash(w: World): void {
   }
   callLightning(w, opened);
   if (player.combo === 2) loose(w, player.slashFacing);
+  const bellX = TOLL.x - player.x;
+  const bellZ = TOLL.z - player.z;
+  const aside = turnBetween(player.slashFacing, Math.atan2(bellX, bellZ));
+  if (within(form ?? { range, halfAngle, halfWidth: 0 }, length(bellX, bellZ), aside, TOLL.radius)) strikeBell(w, 'cut', bellX, bellZ);
 }
 
 function deflect(w: World): void {

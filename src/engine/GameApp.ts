@@ -2,7 +2,7 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, IAIDO, INTENT, isBoss, ISSEN, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, STILL, TAM_THUC, TEMPER, TICK, TOAD, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, IAIDO, INTENT, isBoss, ISSEN, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
 import { bondOf, isBonded, wakenedBy } from '../game/bonds';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
@@ -44,6 +44,8 @@ const LABEL_HEIGHT = 2.55;
 const SIGN_HEIGHT = 1.5;
 /** From this shake of the camera on, a gamepad shakes as well. */
 const FELT = 0.18;
+/** With so many foes about, it is time to tell him of the bell. */
+const CROWD = 5;
 /** Radians a second with the right stick all the way over. */
 const LOOK = { turns: 2.4, tilts: 1.3 };
 /** A picture is taken larger than the screen, up to this many pixels along its longer side and in all. */
@@ -665,6 +667,17 @@ export class GameApp implements GameCommands {
         rig.kick(event.dirX, event.dirZ, 0.18);
         this.freeze(0.07);
         break;
+      case 'toll':
+        if (!event.full) {
+          rig.shake(0.08);
+          break;
+        }
+        this.explain('toll', TOLL.name, 'All who hear it reel, and leave one more soul');
+        rig.shake(0.5);
+        rig.kick(event.dirX, event.dirZ, 0.14);
+        this.freeze(0.07);
+        this.stillness.begin(event.x, event.z);
+        break;
       case 'wheelReady':
         this.explain('wheel', WHEEL.name, 'Fervor can turn the blades into a wheel');
         break;
@@ -1044,10 +1057,11 @@ export class GameApp implements GameCommands {
     this.hudTimer -= dt;
     if (this.hudTimer > 0) return;
     this.hudTimer = HUD_INTERVAL;
-    const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, biome, omen, intent, myriad, duel } = this.sim.state;
+    const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, biome, omen, intent, myriad, duel, toll } = this.sim.state;
     const host = boss && enemies.find(({ id }) => id === boss.enemyId);
     const drawing = boss && host?.attack === 'art' && host.anim !== 'recover';
     const issen = isCutReady(player, enemies);
+    if (toll.charge >= 1 && enemies.length >= CROWD && !boss && !duel) this.explain('toll', TOLL.name, 'Strike the great bell: all who hear it reel');
     if (issen) this.explain('issen', ISSEN.name, 'It reels, wide open: dash through it');
     const current = this.hud.get();
     const sameBlades =

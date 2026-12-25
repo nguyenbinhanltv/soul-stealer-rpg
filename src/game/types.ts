@@ -312,6 +312,8 @@ export interface EnemyState {
   wounds: number;
   /** The ghost gate it has come through, or 0. */
   bornOf: number;
+  /** Seconds the great bell still rings in its ears. */
+  tolled: number;
   /** Souls in the belly of a toad, up to TOAD.belly, or behind the doors of a gate, up to GATE.holds; and the seconds until a toad has digested them. */
   belly: number;
   digestLeft: number;
@@ -721,6 +723,17 @@ export interface DuelState {
   won: boolean;
 }
 
+/** What has hit the great bell: his cut, his shoulder, a foe sent flying, or a heavy blow beside it. */
+export type TollCause = 'cut' | 'dash' | 'foe' | 'blow';
+
+/** Hồng Chung, the great bell. */
+export interface TollState {
+  /** How much of its voice it has back, 0 to 1. */
+  charge: number;
+  /** Seconds since it sounded, or -1 once the toll has gone over the whole pond. */
+  age: number;
+}
+
 export interface SimState {
   phase: RunPhase;
   /** Null in an ordinary run. */
@@ -754,6 +767,7 @@ export interface SimState {
   still: StillState;
   ride: RideState;
   crane: CraneState;
+  toll: TollState;
   /** Enemy the blades are locked on, or 0. */
   lockId: number;
   wave: WaveState;
@@ -906,6 +920,10 @@ export type GameEvent =
   /** A mountain breaker has thrown it out of the water. */
   | { type: 'dredge'; enemyId: number; x: number; z: number }
   | { type: 'groundImpact'; x: number; z: number; radius: number; hostile: boolean }
+  /** The great bell has been hit along this unit vector. It sounds if it is `full`, and only clanks if not. */
+  | { type: 'toll'; by: TollCause; full: boolean; x: number; z: number; dirX: number; dirZ: number }
+  /** It has its voice back. */
+  | { type: 'tollReady'; x: number; z: number }
   /** The warden of a season draws a figure on the pond (the first as his sword goes in), and each strikes a moment later. */
   | { type: 'artDraw'; season: BiomeId; round: number; enemyId: number; x: number; z: number }
   | { type: 'artStrike'; season: BiomeId; x: number; z: number; figures: readonly TelegraphState[] }

@@ -4,7 +4,7 @@
  * tests use it to check the rules on thousands of ticks and to judge balance.
  */
 import { isBonded } from '../src/game/bonds';
-import { ARENA, BELL, BOUND, CRESCENT, DRAGON, ELITE, GATE, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, MYRIAD, OFFER, PARRY, PLAYER, POINT, RIVAL, SLASH, STILL, TICK, TOAD } from '../src/game/config';
+import { ARENA, BELL, BOUND, CRESCENT, DRAGON, ELITE, GATE, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, MYRIAD, OBSTACLES, OFFER, PARRY, PLAYER, POINT, RIVAL, SLASH, STILL, TICK, TOAD, TOLL } from '../src/game/config';
 import { beforeBillow, besideGap } from '../src/game/hazards';
 import { isSunken } from '../src/game/enemies/common';
 import { isBarred } from '../src/game/enemies/gate';
@@ -42,6 +42,8 @@ const DARING = 0.5;
 /** With somebody to point at, and nobody closer than this, one who sees everything points this often. */
 const ELBOW_ROOM = 2.5;
 const POINTS = 0.6;
+/** The great bell is worth a walk this long, in metres. */
+const BELL_WORTH = 9;
 
 /** Someone who understands the game but does not play it perfectly. */
 export const SENSIBLE: Skill = { reaction: 0.26, awareness: 0.8 };
@@ -80,6 +82,8 @@ export class Bot {
   private grip = { id: 0, from: 0 };
   /** Simulation time until which it holds on to a dash, to ride a blade. */
   private rideUntil = 0;
+  /** Whether it has noticed that the bell has its voice back, and when it will go for it. */
+  private bell = { heard: false, from: -1 };
   /** Seconds until it raises its hand, once that is worth it. */
   private callWait = 0;
 
@@ -95,6 +99,7 @@ export class Bot {
     Object.assign(input, IDLE);
     this.fight(state);
     this.pounce(state);
+    this.ring(state);
     this.evade(state);
     this.struggle(state);
     this.command(state);
@@ -186,6 +191,23 @@ export class Bot {
     if (!this.opening.heeded || time < this.opening.from || player.dashCooldownLeft > 0) return;
     this.steer(prey.x - player.x, prey.z - player.z);
     this.input.dash = true;
+  }
+
+  /** Runs into the great bell when it is full and there are enough of them to hear it, as long as it is not too far away. */
+  private ring({ toll, enemies, boss, player, time }: SimState): void {
+    const crowd = enemies.filter(isUp).length;
+    if (toll.charge < 1 || (crowd < 5 && !boss)) {
+      this.bell.from = -1;
+      return;
+    }
+    if (this.bell.from < 0) this.bell = { heard: this.rng.chance(this.skill.awareness), from: time + this.rng.range(0.5, 3) + this.skill.reaction * 4 };
+    const dx = TOLL.x - player.x;
+    const dz = TOLL.z - player.z;
+    const gap = Math.hypot(dx, dz) - TOLL.radius;
+    if (!this.bell.heard || time < this.bell.from || gap > BELL_WORTH) return;
+    this.steer(dx, dz);
+    if (gap < 4 && player.dashCooldownLeft === 0) this.input.dash = true;
+    else if (gap < SLASH.triggerRange * 0.8) this.input.slash = true;
   }
 
   /** Hands have him by the legs. Nobody misses that, but some need a moment to remember the way out. */
@@ -477,8 +499,8 @@ export function findViolation(state: SimState): string | null {
   if (!between(player.hp, 0, player.maxHp)) return `health is ${player.hp} of ${player.maxHp}`;
   if (!between(player.mail, 0, player.maxHp * BOUND.mail.most) || (player.mail > 0 && !isBonded(state.blessings, 'mail'))) return `a mail of ${player.mail}`;
   if ((state.phase === 'dead') !== (player.hp === 0)) return `the run is ${state.phase} with ${player.hp} health`;
-  for (const { x, z, radius } of LANTERNS) {
-    if (within(player.x - x, player.z - z, radius + PLAYER.radius - 1e-5)) return 'the ronin stands inside a lantern';
+  for (const { x, z, radius } of OBSTACLES) {
+    if (within(player.x - x, player.z - z, radius + PLAYER.radius - 1e-5)) return 'the ronin stands inside a stone';
   }
   if (!between(soul.gauge, 0, soul.need) || !between(soul.fervor, 0, 1)) return `gauge ${soul.gauge}/${soul.need}, fervor ${soul.fervor}`;
   if (!between(soul.edge, 0, CRESCENT.souls)) return `${soul.edge} souls in the edge of the katana`;

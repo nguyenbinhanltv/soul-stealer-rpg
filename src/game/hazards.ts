@@ -1,5 +1,5 @@
 /** Things on the field that can hurt the ronin: painted warnings, bolts, shockwaves and walls of water. */
-import { ARENA, DRAGON, LANTERNS, PLAYER, TICK } from './config';
+import { ARENA, DRAGON, OBSTACLES, PLAYER, TICK } from './config';
 import { Math } from './exact';
 import { EPSILON, length, removeWhere } from './math';
 import { isRiding } from './ride';
@@ -130,9 +130,9 @@ export function fireBolt(
   });
 }
 
-function hitsLantern(bolt: Projectile): boolean {
-  for (const lantern of LANTERNS) {
-    if (length(bolt.x - lantern.x, bolt.z - lantern.z) < lantern.radius + bolt.radius * 0.5) return true;
+function hitsStone(bolt: Projectile): boolean {
+  for (const stone of OBSTACLES) {
+    if (length(bolt.x - stone.x, bolt.z - stone.z) < stone.radius + bolt.radius * 0.5) return true;
   }
   return false;
 }
@@ -143,7 +143,7 @@ function moveBolt(w: World, bolt: Projectile): boolean {
   bolt.x += bolt.vx * TICK;
   bolt.z += bolt.vz * TICK;
   const { player, phase } = w.state;
-  if (bolt.age > BOLT_LIFE || length(bolt.x, bolt.z) > ARENA.radius + bolt.radius || hitsLantern(bolt)) return true;
+  if (bolt.age > BOLT_LIFE || length(bolt.x, bolt.z) > ARENA.radius + bolt.radius || hitsStone(bolt)) return true;
   if (bolt.spent || phase !== 'playing') return false;
   if (length(player.x - bolt.x, player.z - bolt.z) > bolt.radius + PLAYER.radius * 0.8) return false;
   // A dodged bolt flies on, but it has had its chance.

@@ -21,6 +21,32 @@ export const LANTERNS: readonly { x: number; z: number; radius: number }[] = Arr
   return { x: Math.sin(angle) * 8.2, z: Math.cos(angle) * 8.2, radius: 0.5 };
 });
 
+/** Hồng Chung, the great bell at the head of the stepping stones, between two lanterns. */
+export const TOLL = {
+  name: 'Hồng Chung',
+  meaning: 'Great bell',
+  /** Where it hangs, and the room that its rack takes up. scripts/blender/models/bell.py builds it round its own middle. */
+  x: 8.4,
+  z: -0.3,
+  radius: 0.9,
+  /** Metres from his middle to his shoulder. */
+  shoulder: 0.4,
+  /** Seconds of fighting until it has its voice back. */
+  rest: 32,
+  /** Metres a second at which the toll goes over the water, and how far. */
+  speed: 15,
+  reach: 25,
+  /** How long whoever hears it reels, how hard it shakes the balance of a boss, and how long it rings in their ears. */
+  reels: 1.5,
+  poise: 30,
+  lasts: 4,
+  /** What each of those who fall meanwhile leaves on top. */
+  souls: 1,
+} as const;
+
+/** Everything that stops bodies and bolts. */
+export const OBSTACLES: readonly { x: number; z: number; radius: number }[] = [...LANTERNS, TOLL];
+
 export const PLAYER = {
   radius: 0.4,
   maxHp: 120,

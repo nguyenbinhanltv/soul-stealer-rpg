@@ -34,6 +34,7 @@ import type {
   IntentState,
   MyriadState,
   TelegraphState,
+  TollState,
   TongueState,
 } from './types';
 
@@ -275,6 +276,8 @@ export interface World {
   };
   /** The blow that the bell has just taken, along this unit vector, until it answers. */
   bell: { dirX: number; dirZ: number } | null;
+  /** Everyone the toll of the great bell has reached. */
+  heard: number[];
   volley: {
     /** The formation it set out from. After the blade wheel that counts as the bell: each blade hunts for itself. */
     formation: FormationId;
@@ -408,6 +411,7 @@ export const createCrane = (): CraneState => ({
   from: { x: 0, y: 0, z: 0 },
   arrives: 0,
 });
+export const createToll = (): TollState => ({ charge: 1, age: -1 });
 export const createIntent = (): IntentState => ({ charge: 0, ready: false });
 export const createMyriad = (): MyriadState => ({ active: false, time: 0, x: 0, z: 0, preyId: 0 });
 
@@ -443,6 +447,7 @@ export function createWorld(): World {
       crane: createCrane(),
       intent: createIntent(),
       myriad: createMyriad(),
+      toll: createToll(),
       lockId: 0,
       wave: { number: 1, remaining: 0, phase: 'intermission', timer: 0 },
       offer: null,
@@ -462,6 +467,7 @@ export function createWorld(): World {
     invulnerable: false,
     fan: { yaw: 0, yawSpeed: 0, fold: 0, before: 'peacock' },
     bell: null,
+    heard: [],
     volley: { formation: 'peacock', tally: new Map(), spent: [], age: 0, recallWanted: false, holds: false, pointed: false, markLeft: 0, marks: 0, lookId: 0, called: false, free: false, returning: 0, power: 0, manualLock: false },
     wheel: { age: 0, heard: 0 },
     arsenal: { gained: 0, surplus: 0, manifestLeft: -1, mergeLeft: 0 },

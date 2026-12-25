@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Thirty-four parts play side by side, a few at a time, each on a page of its own; the
+// Thirty-five parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -3181,6 +3181,81 @@ async function playEntrance(game) {
   await dispose(game, 'the entrances');
 }
 
+/** The great bell: it hangs in its rack, sounds when it is hit, and gathers its voice again. */
+async function playToll(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  const told = until(() => document.querySelector('.notes')?.textContent.includes('Hồng Chung'), undefined, 60_000).then(() => true, () => false);
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    sim.state.wave.timer = 1e9;
+    sim.debug.setInvulnerable(true);
+    window.__TOLL__ = [];
+    const drain = sim.drainEvents.bind(sim);
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__TOLL__.push(...events.filter(({ type }) => type === 'toll' || type === 'tollReady'));
+      return events;
+    };
+    Object.assign(sim.state.player, { x: 5.6, z: -0.2, px: 5.6, pz: -0.2, autoSlash: false, calm: 0 });
+    for (const [kind, x, z] of [['husk', 3, -5], ['husk', -2, -5.5], ['wisp', -5, -2], ['brute', 1, 5.5], ['kasa', -4, 3]]) {
+      const id = sim.debug.spawn(kind, x, z);
+      Object.assign(sim.state.enemies.find((e) => e.id === id), { anim: 'idle', animTime: 0, animDuration: 0, cooldown: 1e6, speed: 0, hp: 1e5, maxHp: 1e5 });
+    }
+  });
+  const bell = () => page.evaluate(() => {
+    const { app, sim } = window.__HON_KIEM__;
+    const [body, light] = ['ShaderMaterial', 'MeshStandardMaterial'].map((type) => app.scene.children.find(({ name, material }) => name === 'bell' && material.type === type)).reverse();
+    return { lean: Math.hypot(body.rotation.x, body.rotation.z), fill: light.material.uniforms.uFill.value, charge: sim.state.toll.charge };
+  });
+  await page.waitForTimeout(1500);
+  const rest = await bell();
+  await shoot('toll-waits');
+  check('the great bell hangs still and full of light, and he is told of it', rest.lean < 0.01 && rest.fill === 1 && (await told));
+
+  // --- He runs into it -----------------------------------------------------------------------------
+  await page.keyboard.down('KeyD');
+  await page.waitForTimeout(80);
+  await page.keyboard.press('Space');
+  await page.keyboard.up('KeyD');
+  await freezeWhen((state) => state.toll.age > 0.36);
+  await shoot('toll');
+  await thaw();
+  await freezeWhen((state) => state.toll.age < 0 && state.toll.charge === 0);
+  const rung = await page.evaluate(() => ({ events: window.__TOLL__, reel: window.__HON_KIEM__.sim.state.enemies.filter(({ anim, tolled }) => anim === 'stagger' && tolled > 0).length }));
+  const after = await bell();
+  await shoot('toll-heard');
+  await thaw();
+  check('a dash into it makes it sound, and all five who hear it reel', rung.events.length === 1 && rung.events[0].by === 'dash' && rung.events[0].full && rung.reel === 5, `${rung.reel} reel`);
+  check('it swings, and its light is gone', after.lean > 0.02 && after.fill < 0.02, `${after.lean.toFixed(2)} rad`);
+
+  // --- Without its voice ---------------------------------------------------------------------------
+  await page.evaluate(() => {
+    const { player } = window.__HON_KIEM__.sim.state;
+    Object.assign(player, { x: 6.9, z: -0.3, px: 6.9, pz: -0.3, vx: 0, vz: 0, facing: Math.PI / 2, action: 'idle', actionTime: 0, actionDuration: 0, nextCombo: 0 });
+  });
+  await page.keyboard.press('KeyJ', { delay: 60 });
+  await until(() => window.__TOLL__.length > 1);
+  const dull = await page.evaluate(() => window.__TOLL__[1]);
+  check('a cut finds it empty, and it only clanks', dull.by === 'cut' && !dull.full && (await bell()).charge === 0);
+  await page.evaluate(() => {
+    const { state } = window.__HON_KIEM__.sim;
+    state.toll.charge = 0.5;
+  });
+  await page.waitForTimeout(1500);
+  const half = await bell();
+  await shoot('toll-half');
+  await page.evaluate(() => {
+    const { state } = window.__HON_KIEM__.sim;
+    state.toll.charge = 0.99;
+    state.wave.phase = 'fighting';
+  });
+  await until(() => window.__TOLL__.some(({ type }) => type === 'tollReady'));
+  await page.waitForTimeout(200);
+  check('its words fill from the lip up as its voice comes back', Math.abs(half.fill - 0.5) < 0.05 && (await bell()).fill === 1, `${(half.fill * 100).toFixed(0)}% at half`);
+  await dispose(game, 'the great bell');
+}
+
 async function part(name, play) {
   if (values.part && values.part !== name) return;
   let game = null;
@@ -3197,7 +3272,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);

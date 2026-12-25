@@ -29,6 +29,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **The blood oath.** From wave 9 on a black lotus sometimes opens beside the three. It holds *Huyết Thệ*, one strength and one burden, both for the rest of the run: deeper cuts, but souls hardly heal; shorter waits for everything, but a third of his health is gone; or twice the souls for his blades, but every foe is quicker and hits harder. He may swear once, or walk past it.
 - **Three forms.** *Tam Thức*: his step decides what becomes of the third cut. On the way in he runs everyone in a line through, on the way out he sweeps the whole circle and leaps back, and to the side the blade comes up from the water and throws light foes head over heels into the air. Standing still he cuts straight down.
 - **Wave upon wave.** *Trùng Lãng*: whoever a hard blow sends flying takes along whoever stands in the way, three in a row at most, each struck harder than the last. The dead do so too. A stone lantern stops them for good, and they reel.
+- **The great bell.** *Hồng Chung* hangs in a rack beside the dais. Cut it, dash into it or throw somebody against it, and its toll runs out over the whole pond: light foes reel, a boss is shaken, fire goes out, and what hides in the water comes up. Whoever falls while it still rings in their ears leaves one more soul. Then it is silent until the words in its bronze have filled with light again.
 - **Scars on the stone.** *Kiếm Ngân*: third cuts leave furrows, breakers craters and lightning burnt veins. They glow, go cold and wear away after some twenty seconds. In winter the ice keeps them too, and water never does.
 - **The painted scroll.** *Họa Quyển*: stop the fight at any moment, move about in it freely, and keep it as an ink wash, a woodblock print or just as it is, larger than the screen and with the seal of the season.
 - **The drawn cut.** Left in peace and standing still, he flicks the blood off his blade and takes it home. It stays in the scabbard while he runs, dashes and commands his swords, and the first cut from there is *Cư Hợp*: it reaches further than any other, and whoever survives it reels.
@@ -101,6 +102,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Kiếm Chỉ: a foe for every blade | And each finds its own |
 | ![The fight as an ink painting on paper: a black ronin before a stone giant, a gate and bare pines in pale wash behind them, and a red seal with a snowflake](docs/images/picture-ink.jpg) | ![The fight as a woodblock print in orange and blue, with black outlines and a red seal with a maple leaf](docs/images/picture-print.jpg) |
 | Họa Quyển: a moment in ink | Or cut in wood |
+| ![A great bronze bell with glowing words hangs in a lacquered rack on a stone in the pond, and the ronin stands before it](docs/images/toll-waits.jpg) | ![Three rings of light run out over the pond from the bell, and the ronin has just dashed into it](docs/images/toll.jpg) |
+| Hồng Chung: the bell is full of light | And the whole pond hears it |
 
 ## Controls
 

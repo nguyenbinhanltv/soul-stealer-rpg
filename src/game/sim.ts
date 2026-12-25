@@ -26,13 +26,14 @@ import { isRiding, leapOff } from './ride';
 import { Rng } from './rng';
 import { omenOf } from './signs';
 import { flow } from './still';
+import { updateToll } from './toll';
 import { updateReturned } from './turning';
 import type { BladeArchetype, BladeTier, EnemyKind, Exhibit, GameEvent, OathId, PlayerInput, RunOptions, Sim } from './types';
 import { setAction, wearMail } from './vitals';
 import { beginVigil, keepVigil, updateBlades } from './volley';
 import { changeSeason, startWave, updateWaves } from './waves';
 import { weighFervor } from './wheel';
-import { createBlessings, createCrane, createFormation, createIntent, createMyriad, createPlayer, createRide, createStill, createWorld, emit, findEnemy, type World } from './world';
+import { createBlessings, createCrane, createFormation, createIntent, createMyriad, createPlayer, createRide, createStill, createToll, createWorld, emit, findEnemy, type World } from './world';
 
 type BladeSet = readonly (readonly [BladeArchetype, BladeTier])[];
 
@@ -140,6 +141,7 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
   updateLock(w, input.cycleTarget);
   updateBlades(w);
   updateMyriad(w);
+  updateToll(w, heard);
   updateRelics(w);
   updateCrane(w);
   updateOrbs(w);
@@ -219,6 +221,8 @@ function clearField(w: World): void {
   state.volley.cooldownLeft = 0;
   state.wheel.presence = 0;
   w.bell = null;
+  w.heard.length = 0;
+  state.toll.age = -1;
   if (isRiding(state.player)) setAction(state.player, 'idle');
   Object.assign(state.still, createStill());
   Object.assign(state.ride, createRide());
@@ -267,6 +271,7 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   Object.assign(state.intent, createIntent());
   state.wheel.ready = false;
   Object.assign(state.crane, createCrane());
+  Object.assign(state.toll, createToll());
   state.volley.cooldown = VOLLEY.cooldown;
   Object.assign(state.formation, createFormation());
   Object.assign(state.blessings, createBlessings());

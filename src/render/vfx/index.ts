@@ -40,6 +40,7 @@ import { createSlashes } from './slashes';
 import { createSouls } from './souls';
 import { createTelegraphs } from './telegraphs';
 import { createToads } from './toads';
+import { createTollEffects } from './toll';
 import { createTrails } from './trails';
 import { createTraits } from './traits';
 import { createWheel } from './wheel';
@@ -56,6 +57,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createTrails(kit),
     createFormation(kit),
     createBell(kit),
+    createTollEffects(kit),
     createMultitude(kit),
     createCrescents(kit),
     createWheel(kit),

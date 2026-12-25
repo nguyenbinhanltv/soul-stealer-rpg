@@ -383,6 +383,10 @@ export function createWater(ctx: RenderContext): SceneSystem {
           splash(event.x, event.z, 0.9, 3.4, 1.2);
           dashTrail = ISSEN.lands;
           break;
+        case 'toll':
+          splash(event.x, event.z, event.full ? 1.4 : 0.4, event.full ? 9 : 3, event.full ? 2 : 1, 3);
+          if (event.full) splash(event.x, event.z, 1, 5.5, 2.4, 4);
+          break;
         case 'issenLand':
           splash(event.x, event.z, 1.3, 5, 1.6, 3);
           break;

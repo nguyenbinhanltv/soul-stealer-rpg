@@ -1,5 +1,5 @@
-/** Where bodies may stand: inside the pond and outside the stone lanterns. */
-import { ARENA, LANTERNS } from './config';
+/** Where bodies may stand: inside the pond, and outside the stone lanterns and the rack of the bell. */
+import { ARENA, OBSTACLES } from './config';
 import { Math } from './exact';
 import { length } from './math';
 
@@ -10,7 +10,7 @@ interface Body {
   vz: number;
 }
 
-/** Lanterns closer than this are walked around. */
+/** Whatever stands closer than this is walked around. */
 const LOOK_AHEAD = 2.4;
 const CLEARANCE = 0.3;
 
@@ -22,22 +22,22 @@ function slide(body: Body, intoX: number, intoZ: number): void {
   body.vz -= speed * intoZ;
 }
 
-/** The way to the lantern a body has just been pushed out of. */
+/** The way to whatever a body has just been pushed out of. */
 const against = { x: 0, z: 0 };
 
-/** Pushes a body out of the lanterns and back inside the rim. Returns the direction in which a lantern stopped it, or null. */
+/** Pushes a body out of what stands in the pond and back inside the rim. Returns the direction in which something stopped it, or null. */
 export function constrain(body: Body, radius: number): Readonly<{ x: number; z: number }> | null {
   let stopped = false;
-  for (const lantern of LANTERNS) {
-    const dx = body.x - lantern.x;
-    const dz = body.z - lantern.z;
-    const min = lantern.radius + radius;
+  for (const stone of OBSTACLES) {
+    const dx = body.x - stone.x;
+    const dz = body.z - stone.z;
+    const min = stone.radius + radius;
     if (dx * dx + dz * dz >= min * min) continue;
     const distance = length(dx, dz);
     const nx = distance > 0 ? dx / distance : 1;
     const nz = distance > 0 ? dz / distance : 0;
-    body.x = lantern.x + nx * min;
-    body.z = lantern.z + nz * min;
+    body.x = stone.x + nx * min;
+    body.z = stone.z + nz * min;
     slide(body, -nx, -nz);
     against.x = -nx;
     against.z = -nz;
@@ -64,10 +64,10 @@ export function freeSpot(x: number, z: number, radius: number): { x: number; z: 
 
 /** Bends a unit direction round any lantern standing in the way of the next few metres. */
 export function bendRoundLanterns(way: { x: number; z: number }, x: number, z: number, radius: number, distance: number): void {
-  for (const lantern of LANTERNS) {
-    const dx = lantern.x - x;
-    const dz = lantern.z - z;
-    const width = lantern.radius + radius + CLEARANCE;
+  for (const stone of OBSTACLES) {
+    const dx = stone.x - x;
+    const dz = stone.z - z;
+    const width = stone.radius + radius + CLEARANCE;
     const reach = Math.min(distance, LOOK_AHEAD) + width;
     const ahead = dx * way.x + dz * way.z;
     if (ahead <= 0 || ahead > reach) continue;
@@ -88,12 +88,12 @@ export function bendRoundLanterns(way: { x: number; z: number }, x: number, z: n
 export function freeRun(x: number, z: number, dirX: number, dirZ: number, radius: number, reach: number): { distance: number; stone: boolean } {
   let distance = Math.min(reach, Math.max(0, distanceToRim(x, z, dirX, dirZ, ARENA.radius - radius)));
   let stone = false;
-  for (const lantern of LANTERNS) {
-    const dx = lantern.x - x;
-    const dz = lantern.z - z;
+  for (const block of OBSTACLES) {
+    const dx = block.x - x;
+    const dz = block.z - z;
     const ahead = dx * dirX + dz * dirZ;
     const aside = dx * dirZ - dz * dirX;
-    const room = lantern.radius + radius;
+    const room = block.radius + radius;
     if (ahead <= 0 || Math.abs(aside) >= room) continue;
     const touch = Math.max(0, ahead - Math.sqrt(room * room - aside * aside));
     if (touch > distance) continue;

@@ -242,6 +242,14 @@ One function, `carved`, says where the ground is missing: a furrow along a line 
 
 Both send the event `collide`, with `otherId` 0 for a lantern. Light and spray are in `vfx/hurls.ts`; `EnemyView.lean` tips the body the way it flies.
 
+## The great bell
+
+`TOLL` stands in `OBSTACLES` beside the lanterns, so bodies slide along it, foes walk round it and bolts end at it. `toll.ts` holds the rest. `strikeBell` is the only way to make it sound, and four things call it: `landSlash` when the shape of a cut touches it, `smash` when a flying body does, and in `updateToll` a dash that goes for it, and every `groundImpact` or `bladeImpact` of a breaker in this tick whose circle covers it.
+
+`SimState.toll` is all there is to know: how much voice it has back (`charge`), and for how long it has been sounding (`age`, below zero when it is silent). The ring is `age` times `TOLL.speed`, and `vfx/toll.ts` draws the first swell at that radius. Each foe hears a toll once (`World.heard`). `EnemyState.tolled` counts down what still rings in its ears, and `defeat` adds a soul while it does.
+
+In `bell.glb` the bronze and the light in its words are two meshes round the point they hang from. The first texture coordinate of the light is its height on the bell, which is how `world/greatBell.ts` fills it. The swing is a pendulum of the view alone: the rules know nothing of it.
+
 ## The drawn cut
 
 `iaido.ts` decides when his sword goes home: `tendSword` counts the seconds he stands still with nobody within `IAIDO.clear`, and then starts the action `sheathe`, which any key and any enemy may interrupt. `PlayerState.home` holds from the click of the guard until `setAction` begins something that needs the sword in his hand. `cutOf` and `landsAt` say what the next slash is like, so `trySlash` and `landSlash` know no special case beyond `Player.drawn`.

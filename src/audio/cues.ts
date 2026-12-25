@@ -167,6 +167,11 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'gong', rate: 1.9, gain: 0.8 };
     case 'bellReady':
       return { sound: 'kindled', rate: 0.67, gain: 0.6 };
+    // The deepest of them all, and a dull knock when it has no voice.
+    case 'toll':
+      return event.full ? { sound: 'gong', rate: 0.56, gain: 1.5, x: event.x } : { sound: 'catch', rate: 0.42, gain: 0.9, x: event.x };
+    case 'tollReady':
+      return { sound: 'kindled', rate: 0.5, gain: 0.55, x: event.x };
     case 'wheelReady':
       return { sound: 'kindled' };
     case 'wheelForm':

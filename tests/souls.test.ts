@@ -70,6 +70,8 @@ describe('soul orbs', () => {
     const field = new Field();
     const rng = new Rng(9);
     field.sim.debug.setInvulnerable(true);
+    // The great bell would loosen more of them.
+    field.state.toll.charge = 0;
     let released = 0;
     let devoured = 0;
     let oldest = 0;

@@ -139,6 +139,12 @@
     "maxDrawCalls": 10,
     "nodes": ["lantern_stone", "lantern_light", "lotus_pad", "lotus_flower", "reeds", "paper_scrap", "rubble", "stone_peak"]
   },
+  "bell": {
+    "maxTriangles": 9000,
+    "maxDrawCalls": 5,
+    "height": [2.6, 3.4],
+    "nodes": ["bell_rack", "bell_body", "bell_light"]
+  },
   "crane": {
     "maxTriangles": 9000,
     "maxDrawCalls": 5,
