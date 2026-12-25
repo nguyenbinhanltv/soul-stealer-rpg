@@ -16,6 +16,7 @@
 }
 /* No boss is about when a wave begins, nor when a duel against others does. */
 .headline[data-kind='wave'],
+.headline[data-kind='ordeal'],
 .headline[data-kind='duel'] {
   top: clamp(56px, 9vh, 96px);
 }
@@ -59,6 +60,7 @@
 }
 .headline[data-kind='boss'] .headline__title,
 .headline[data-kind='entrance'] .headline__title,
+.headline[data-kind='ordeal'] .headline__title,
 .headline[data-kind='zone'] .headline__title {
   font-size: clamp(38px, 8vmin, 76px);
 }

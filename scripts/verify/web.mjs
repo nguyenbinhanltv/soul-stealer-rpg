@@ -1,14 +1,14 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Forty-four parts play side by side, a few at a time, each on a page of its own; the
+// Forty-five parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running. The part `sharp`
 // draws four of the same scenes at twice the pixel density. It has to be asked for, and
 // it judges only next to another build, because what else runs on a machine changes daily.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, spiders, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, ferry, music, kills, ride, record, duel, crane, entrance, summer, boss, rival, dragon, giant, fox, omens, screens, ladder, speed or sharp
+//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, spiders, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, ferry, ordeal, music, kills, ride, record, duel, crane, entrance, summer, boss, rival, dragon, giant, fox, omens, screens, ladder, speed or sharp
 //   pnpm verify:web --against <build>    adds `sharp`, which fails if a scene takes 10 % longer than in the other build: a dist folder or an address
 //   pnpm verify:web --software           for machines without a graphics card: a small window, low quality, more patience, no verdict on speed
 //   pnpm verify:web --patience 4         waits four times as long for everything, on a machine that is busy with something else
@@ -4273,6 +4273,123 @@ async function playFerry(game) {
   await dispose(game, 'the boat of the dead');
 }
 
+/** Độ Kiếp: heaven tries whoever has risen. He is struck, he catches bolts with his sword, and what he has caught leaps out of his blades. */
+async function playOrdeal(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  const note = (title) => until((_, __, title) => document.querySelector('.notes')?.textContent.includes(title), title, 60_000).then(() => true, () => false);
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    sim.debug.gotoWave(6);
+    sim.state.omen = null;
+    Object.assign(sim.state.wave, { phase: 'intermission', timer: 1e9 });
+    sim.state.enemies.length = 0;
+    window.__ORDEAL__ = [];
+    const drain = sim.drainEvents.bind(sim);
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__ORDEAL__.push(...events.filter(({ type, source }) => ['ordeal', 'boltCaught', 'ordealPassed', 'playerHit'].includes(type) || (type === 'hit' && source === 'levin')));
+      return events;
+    };
+  });
+  const heard = (type) => page.evaluate((type) => window.__ORDEAL__.filter((event) => event.type === type), type);
+  const call = (rank, more = {}) =>
+    page.evaluate(
+      ([rank, more]) => {
+        const { state, debug } = window.__HON_KIEM__.sim;
+        window.__ORDEAL__.length = 0;
+        state.laden = 0;
+        debug.ordeal(rank);
+        state.wave.timer = 1e9;
+        Object.assign(state.player, { x: 0, z: 2, px: 0, pz: 2, vx: 0, vz: 0, facing: 0.4, autoSlash: false, ...more });
+      },
+      [rank, more],
+    );
+  /** Slashes just before the next bolt, from within the page: from out here it would come too late on a busy machine. */
+  const meet = () =>
+    page.evaluate(
+      () =>
+        new Promise((done) => {
+          const { sim } = window.__HON_KIEM__;
+          const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyJ', key: 'j', bubbles: true }));
+          const caught = () => window.__ORDEAL__.filter(({ type }) => type === 'boltCaught').length;
+          const from = caught();
+          const watch = () => {
+            const { ordeal, telegraphs } = sim.state;
+            if (caught() > from || !ordeal || ordeal.phase === 'passes') return done(caught() > from);
+            const left = Math.min(...telegraphs.filter(({ ownerId }) => ownerId === ordeal.ownerId).map(({ duration, time }) => duration - time));
+            if (left < 0.16) {
+              key('keydown');
+              setTimeout(() => key('keyup'), 50);
+              return setTimeout(watch, 350);
+            }
+            requestAnimationFrame(watch);
+          };
+          watch();
+        }),
+    );
+
+  // --- Whoever only stands there ---------------------------------------------------------------------
+  await page.evaluate(() => window.__HON_KIEM__.sim.debug.setInvulnerable(false));
+  await call(3, { hp: 60 });
+  const named = until(() => document.querySelector('.headlines')?.textContent.includes('Độ Kiếp'), undefined, 30_000).then(() => true, () => false);
+  await freezeWhen(({ ordeal }) => ordeal.time > 2.2);
+  await shoot('ordeal-gathers');
+  check('the clouds close over whoever has risen, and he is told what for', (await named) && (await heard('ordeal'))[0]?.bolts === 5);
+  await thaw();
+  await freezeWhen(({ ordeal, telegraphs }) => ordeal.sent >= 1 && telegraphs.some(({ time }) => time > 0.6), undefined, 30_000);
+  const at = await page.evaluate(() => {
+    const { ordeal, player, telegraphs } = window.__HON_KIEM__.sim.state;
+    return Math.min(...telegraphs.filter(({ ownerId }) => ownerId === ordeal.ownerId).map(({ x, z }) => Math.hypot(x - player.x, z - player.z)));
+  });
+  await shoot('ordeal-warns');
+  await thaw();
+  check('a circle shows where the bolt comes down: on him', at < 0.5, `${at.toFixed(2)} m from him`);
+  await until((state) => state.ordeal === null || state.ordeal.phase === 'passes', undefined, 60_000);
+  const [bruised] = await heard('ordealPassed');
+  const left = await page.evaluate(() => window.__HON_KIEM__.sim.state.player.hp);
+  check('it hurts whoever only stands there, and leaves him his last breath', (await heard('playerHit')).length >= 2 && left >= 1 && bruised && !bruised.flawless, `${left.toFixed(0)} HP left`);
+  await until((state) => state.ordeal === null);
+
+  // --- Whoever raises his sword to it ------------------------------------------------------------------
+  const told = note('Lôi Kiếm');
+  const passed = note('Vượt Kiếp');
+  await page.evaluate(() => window.__HON_KIEM__.sim.debug.setInvulnerable(true));
+  await call(1);
+  await meet();
+  await freezeWhen(({ player }) => player.action !== 'bear' || player.actionTime > 0.08);
+  await shoot('ordeal-caught');
+  await thaw();
+  const first = (await heard('boltCaught'))[0];
+  check('a slash as it falls catches the bolt, and it goes into his blades', first?.laden === 4 && (await told), `${first?.laden} blows`);
+  while (!(await page.evaluate(() => window.__HON_KIEM__.sim.state.ordeal === null || window.__HON_KIEM__.sim.state.ordeal.phase === 'passes'))) await meet();
+  await shoot('ordeal-great');
+  const caught = await heard('boltCaught');
+  const [over] = await heard('ordealPassed');
+  check('the last bolt is a great one, and whoever has not been touched is tempered for it', caught.length >= 2 && over?.flawless && over.caught === caught.length && (await passed), `${over?.caught} of ${over?.bolts} caught`);
+  await until((state) => state.ordeal === null);
+
+  // --- What the blades do with it ----------------------------------------------------------------------
+  await page.evaluate(() => {
+    const { state, debug } = window.__HON_KIEM__.sim;
+    state.laden = 12;
+    Object.assign(state.player, { x: 0, z: 3.5, px: 0, pz: 3.5, vx: 0, vz: 0, facing: Math.PI });
+    for (const [x, z] of [[0, -1.6], [1.9, -2], [-1.9, -2]]) {
+      const id = debug.spawn('brute', x, z);
+      Object.assign(state.enemies.find((e) => e.id === id), { anim: 'idle', animDuration: 0, cooldown: 1e6, hp: 1e5, maxHp: 1e5, speed: 0 });
+    }
+  });
+  await page.keyboard.press('KeyE', { delay: 60 });
+  await freezeWhen((state) => state.laden < 11, undefined, 30_000);
+  await shoot('ordeal-thunder');
+  await thaw();
+  const struck = new Set((await heard('hit')).map(({ enemyId }) => enemyId));
+  check('and every blow of a blade then lets lightning leap to those beside', struck.size === 3, `${struck.size} struck`);
+  await page.evaluate(() => (window.__HON_KIEM__.sim.state.enemies.length = 0));
+  await page.waitForTimeout(300);
+  await dispose(game, 'the ordeal');
+}
+
 /** Đoạn Hồn: a lord whose strength is spent goes down on his knees, and a dash ends it, seen from the edge of the water. */
 async function playLast(game) {
   const { page, begin, until, freezeWhen, thaw, shoot } = game;
@@ -4569,7 +4686,7 @@ async function part(name, play, { beside, ...options } = {}) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['fox', playFox], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['fox', playFox], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['ordeal', playOrdeal], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 const only = values.part?.split(',');
 const unknown = only?.filter((name) => ![...queue.map(([each]) => each), 'speed', 'sharp'].includes(name));
 if (unknown?.length) {

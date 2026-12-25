@@ -1,7 +1,8 @@
 /** Sky dome: season gradient, drifting cloud, moon or sun, far ridges, and a sea of mist below the diorama. */
-import { BackSide, Mesh, ShaderMaterial, SphereGeometry, Vector2, Vector3 } from 'three';
+import { BackSide, MathUtils, Mesh, ShaderMaterial, SphereGeometry, Vector2, Vector3 } from 'three';
 import type { SimState } from '../../game/types';
 import { LAYER_REFLECT, type FrameInfo, type RenderContext, type SceneSystem } from '../contracts';
+import { HEAVEN_GLSL } from '../environment';
 
 const VERTEX = /* glsl */ `
 varying vec3 vDir;
@@ -30,6 +31,7 @@ uniform float uClouds;  // 0..1 overcast
 uniform float uGlare;   // lightning, behind the clouds
 uniform float uTime;
 uniform sampler2D uNoise;
+${HEAVEN_GLSL}
 
 float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 
@@ -53,22 +55,34 @@ void main() {
   }
 
   float cloud = 0.0;
+  float overcast = max(uClouds, uHeaven);
   if (h > 0.0) {
     vec2 p = d.xz / (h + 0.22);
     float n = texture2D(uNoise, p * 0.085 + uTime * 0.0011).r * 0.62 + texture2D(uNoise, p * 0.23 - uTime * 0.0016).r * 0.38;
-    cloud = smoothstep(mix(0.48, 0.22, uClouds), mix(0.74, 0.66, uClouds), n) * smoothstep(0.01, 0.2, h);
-    c = mix(c, mix(uMid, uHorizon, 0.5) * mix(1.1, 0.35 + 1.1 * n, uClouds), cloud * mix(0.5, 0.9, uClouds));
+    float wound = 0.0;
+    float walls = 0.0;
+    if (uHeaven > 0.0) {
+      vec2 whirl = heavenAt(d);
+      wound = whirl.x;
+      walls = whirl.y;
+      n = mix(n, 0.2 + 0.6 * walls, wound);
+    }
+    cloud = smoothstep(mix(0.48, 0.22, overcast), mix(0.74, 0.66, overcast), n) * smoothstep(0.01, 0.2, h);
+    c = mix(c, mix(uMid, uHorizon, 0.5) * mix(1.1, 0.35 + 1.1 * n, overcast) * (1.0 - 0.35 * uHeaven), cloud * mix(0.5, 0.9, overcast));
+    // Whatever the season, they are the colour of slate.
+    c = mix(c, uTop * 0.25 + slate(mix(uMid, uHorizon, 0.55)) * walls * 0.74, wound * 0.95);
+    c += uDisc * uGlare * wound * walls * 0.9;
     // It lights them from within, brightest where they are thin.
     c += uDisc * uGlare * (0.12 + 1.3 * pow(n, 3.0));
   }
 
   float towards = dot(d, uDiscDir);
   float glow = max(towards, 0.0);
-  float hidden = 1.0 - cloud * mix(0.4, 0.92, uClouds);
-  c += uDisc * (pow(glow, 260.0) * 0.5 + pow(glow, 40.0) * 0.16 + pow(glow, 8.0) * 0.08) * hidden * (1.0 - 0.7 * uEclipse);
+  float hidden = 1.0 - cloud * mix(0.4, 0.92, overcast);
+  c += uDisc * (pow(glow, 260.0) * 0.5 + pow(glow, 40.0) * 0.16 + pow(glow, 8.0) * 0.08) * hidden * (1.0 - 0.7 * uEclipse) * (1.0 - uHeaven);
   float disc = smoothstep(uDiscShape.x, uDiscShape.x + 0.00013, towards);
   float seas = texture2D(uNoise, (d.xy - uDiscDir.xy) * 7.0 / uMoon + 0.3).r;
-  c = mix(c, uDisc * (2.2 + 1.2 * seas) * uDiscShape.y * (1.0 - uEclipse), disc * mix(1.0 - cloud * 0.55, hidden, uClouds));
+  c = mix(c, uDisc * (2.2 + 1.2 * seas) * uDiscShape.y * (1.0 - uEclipse), disc * mix(1.0 - cloud * 0.55, hidden, overcast) * (1.0 - uHeaven));
   if (uEclipse > 0.0) {
     // The corona: a hard bright rim, and streamers that fade with distance, in radii of the disc.
     float off = sqrt(max(0.0, 1.0 - towards) / (1.0 - uDiscShape.x)) - 1.0;
@@ -113,6 +127,9 @@ const TITLE_DIRECTION = new Vector3(-0.38, 0.165, -0.92).normalize();
 /** Smaller and dimmer in play, where it is only ever seen in the water and must not outshine the fight. */
 const PLAY_DISC = new Vector2(0.99955, 0.42);
 const TITLE_DISC = new Vector2(0.99905, 1);
+/** Seconds in which the clouds close over an ordeal, and in which they part. */
+const CLOSES = 2;
+const PARTS = 2.4;
 
 export interface Sky extends SceneSystem {
   readonly dome: Mesh;
@@ -139,6 +156,7 @@ export function createSky(ctx: RenderContext): Sky {
       uEclipse: { value: 0 },
       uClouds: { value: 0 },
       uGlare: uniforms.uGlare,
+      uHeaven: uniforms.uHeaven,
       uTime: uniforms.uTime,
       uNoise: uniforms.uNoise,
     },
@@ -150,6 +168,7 @@ export function createSky(ctx: RenderContext): Sky {
   dome.layers.enable(LAYER_REFLECT);
   ctx.scene.add(dome);
   const disc = TITLE_DISC.clone();
+  let gathers = 0;
 
   return {
     name: 'sky',
@@ -163,6 +182,11 @@ export function createSky(ctx: RenderContext): Sky {
       direction.lerp(title ? TITLE_DIRECTION : PLAY_DIRECTION, ease).normalize();
       disc.lerp(title ? TITLE_DISC : PLAY_DISC, ease);
       const { moon, eclipse, clouds } = palette;
+      // They close at the pace of the fight, and part more slowly.
+      const tried = sim.phase === 'playing' && sim.ordeal !== null && sim.ordeal.phase !== 'passes';
+      gathers = MathUtils.clamp(gathers + (tried ? frame.simDt / CLOSES : -frame.dt / PARTS), 0, 1);
+      const closed = MathUtils.smoothstep(gathers, 0, 1);
+      uniforms.uHeaven.value = closed;
       // Close to 1 a cosine falls with the square of the angle.
       (material.uniforms.uDiscShape.value as Vector2).set(1 - (1 - disc.x) * moon * moon, disc.y);
       material.uniforms.uMoon.value = moon;
@@ -170,7 +194,7 @@ export function createSky(ctx: RenderContext): Sky {
       material.uniforms.uClouds.value = clouds;
       // Stars only where the zenith is dark enough to show them.
       const { r, g, b } = palette.skyTop;
-      material.uniforms.uStars.value = Math.max(0, 1 - (r + g + b) * 14) * (1 - clouds);
+      material.uniforms.uStars.value = Math.max(0, 1 - (r + g + b) * 14) * (1 - Math.max(clouds, closed));
     },
     dispose() {
       dome.removeFromParent();

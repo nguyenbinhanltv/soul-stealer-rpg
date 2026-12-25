@@ -2,7 +2,7 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FERRY, FORMATIONS, FOX, GATE, GROVE, GUARD, IAIDO, INTENT, isBoss, isBossWave, isLord, ISSEN, LAST, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, SPIDER, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FERRY, FORMATIONS, FOX, GATE, GROVE, GUARD, IAIDO, INTENT, isBoss, isBossWave, isLord, ISSEN, LAST, LEVIN, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, ORDEAL, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, SPIDER, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
 import { bondOf, isBonded, wakenedBy } from '../game/bonds';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
@@ -115,6 +115,7 @@ export class GameApp implements GameCommands {
   private claws = 0;
   /** Volleys thrown. */
   private volleys = 0;
+  private trials = 0;
   /** The record this run has to beat. */
   private toBeat: RunRecord | null = null;
   private readonly stillness = new Stillness();
@@ -329,7 +330,7 @@ export class GameApp implements GameCommands {
     this.hitstop = 0;
     this.feeling.clear();
     this.told.clear();
-    this.dashes = this.claws = this.volleys = 0;
+    this.dashes = this.claws = this.volleys = this.trials = 0;
     this.slowLeft = 0;
     this.input.release();
     this.input.enabled = true;
@@ -800,7 +801,8 @@ export class GameApp implements GameCommands {
         if (!event.boss) this.announce('wave', `Wave ${event.number}`, this.toBeat && event.number === this.toBeat.wave + 1 ? 'Farther than ever before' : this.setting);
         break;
       case 'waveClear':
-        this.explain('temper', TEMPER.name, 'Every wave you survive makes you stronger');
+        // Heaven has the first word.
+        if (!this.sim.state.ordeal) this.explain('temper', TEMPER.name, 'Every wave you survive makes you stronger');
         // The end of a boss has a picture of its own.
         if (!isBossWave(event.number)) this.linger();
         break;
@@ -830,6 +832,15 @@ export class GameApp implements GameCommands {
         this.saveBest();
         break;
       }
+      case 'ordeal':
+        this.announce('ordeal', ORDEAL.name, this.trials++ === 0 ? 'Heaven tries you. Dash clear, or slash as it falls' : `${event.bolts} bolts for ${rankAt(event.rank).name}`);
+        break;
+      case 'boltCaught':
+        this.explain('counter', LEVIN.name, 'Your blades hold the bolt: their next blows are thunder');
+        break;
+      case 'ordealPassed':
+        if (event.flawless) this.announce('temper', 'Vượt Kiếp', event.caught === event.bolts ? 'You took every bolt: tempered once more' : 'Not a bolt has touched you: tempered once more');
+        break;
       case 'offer':
         // The last word is the one that is read.
         if (event.oath) this.explain('oath', OATH.name, 'A black lotus gives and takes. You swear only once');
@@ -992,7 +1003,7 @@ export class GameApp implements GameCommands {
     this.hudTimer -= dt;
     if (this.hudTimer > 0) return;
     this.hudTimer = HUD_INTERVAL;
-    const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, biome, omen, intent, myriad, duel, toll, grove, guard } = this.sim.state;
+    const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, biome, omen, intent, myriad, duel, toll, grove, guard, ordeal, laden } = this.sim.state;
     const host = boss && enemies.find(({ id }) => id === boss.enemyId);
     const drawing = boss && (host?.attack === 'art' || host?.attack === 'veil' || host?.attack === 'maze') && host.anim !== 'recover';
     const issen = isCutReady(player, enemies);
@@ -1057,6 +1068,8 @@ export class GameApp implements GameCommands {
       biome,
       omen: omen?.id ?? null,
       lit: omen?.lit ?? false,
+      bolts: ordeal && ordeal.phase !== 'passes' ? ordeal.bolts - ordeal.fates.length : 0,
+      laden,
       kills: stats.kills,
       bossKills: stats.bossKills,
       time: stats.time,

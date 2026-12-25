@@ -39,6 +39,7 @@ const SOURCES: Record<DamageSource, string> = {
   core: 'Bursting cores',
   gale: 'Wind step',
   thunder: 'Thunder seal',
+  levin: 'Blades of thunder',
   sky: nameOf('sky'),
   moon: 'Moon',
   heaven: 'Heaven’s bolt',

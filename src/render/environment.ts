@@ -19,6 +19,36 @@ const FRONT = { from: -2, reach: 52, gone: 1e4 };
 /** How much stronger the wind blows meanwhile. */
 const GUST_WIND = 1.6;
 
+/**
+ * The clouds of an ordeal wind up about an eye, which the pond mirrors right behind him, see the camera.
+ * `heavenAt`: how much of the sky in this direction belongs to them, and how bright they are there.
+ */
+export const HEAVEN_GLSL = /* glsl */ `
+uniform float uHeaven; // 0..1 heaven tries him
+const vec3 EYE = vec3(0.0, 0.6649, -0.7469);
+
+vec2 heavenAt(vec3 d) {
+  vec3 aside = vec3(-1.0, 0.0, 0.0);
+  vec2 q = vec2(dot(d, aside), dot(d, cross(EYE, aside))) / max(0.2, 1.0 + dot(d, EYE)) * 2.0;
+  float far = length(q);
+  // The turn goes round a whole number of times, so the arms close.
+  float turn = atan(q.y, q.x) * 0.15915;
+  float winds = log(far + 0.03);
+  float tuft = textureLod(uNoise, vec2(turn * 2.0 + winds * 0.5 + uTime * 0.05, winds * 0.24 + uTime * 0.02), 0.0).r;
+  float shred = textureLod(uNoise, vec2(turn * 6.0 + winds * 1.5 + uTime * 0.11, winds * 0.7 + uTime * 0.05), 0.0).r;
+  float arm = 0.5 + 0.5 * cos(6.28318 * (turn * 3.0 + winds * 0.85 + uTime * 0.07) + (tuft - 0.5) * 7.0);
+  // Dark in the middle; the clouds that stand round it catch what light there is.
+  float open = smoothstep(0.03, 0.2, far + (shred - 0.5) * 0.08);
+  float walls = smoothstep(0.30, 0.86, arm * 0.5 + tuft * 0.45 + shred * 0.28) * open * (0.45 + 1.1 * exp(-far * 2.4));
+  return vec2(uHeaven * exp(-far * far * 0.5), walls);
+}
+
+/** Whatever the season, they are the colour of slate. */
+vec3 slate(vec3 light) {
+  return mix(light, vec3(0.80, 0.90, 1.12) * dot(light, vec3(0.3, 0.5, 0.2)), 0.62);
+}
+`;
+
 /** For shaders with `uNoise` and the uniforms of the environment. Everything on the ground tells the season from here. */
 export const SEASON_GLSL = /* glsl */ `
 uniform vec4 uFront; // centre, radius, strength of the gust
@@ -64,6 +94,8 @@ export interface EnvironmentUniforms {
   uRimColor: IUniform<Color>;
   /** How brightly lightning lights up the whole sky, 0 to 1. */
   uGlare: IUniform<number>;
+  /** How far the clouds have closed over an ordeal, 0 to 1. */
+  uHeaven: IUniform<number>;
   /** xz: wind direction times strength; y: current gust 0..1. */
   uWind: IUniform<Vector3>;
   uWaterLevel: IUniform<number>;
@@ -115,6 +147,7 @@ export class Environment {
       uFront: { value: new Vector4(0, 0, FRONT.gone, 0) },
       uRimColor: { value: this.palette.rim },
       uGlare: { value: 0 },
+      uHeaven: { value: 0 },
       uWind: { value: new Vector3() },
       uWaterLevel: { value: WATER_LEVEL },
       uNoise: { value: createNoiseTexture() },

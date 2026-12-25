@@ -34,7 +34,7 @@ const BUFFER = 0.2;
 /** The combo goes on if the next slash starts within this pause. */
 const COMBO_PAUSE = 0.55;
 /** Share of the running speed left during each action. */
-const PACE = { idle: 1, run: 1, sheathe: 1, dash: 1, ride: 1, issen: 0.6, myriad: 0, slash: 0.5, guard: 0.3, parry: 0.3, cast: 0.5, point: 0.6, recall: 1, hurt: 0.5, dead: 0 } as const;
+const PACE = { idle: 1, run: 1, sheathe: 1, dash: 1, ride: 1, issen: 0.6, myriad: 0, slash: 0.5, guard: 0.3, parry: 0.3, bear: 0.15, cast: 0.5, point: 0.6, recall: 1, hurt: 0.5, dead: 0 } as const;
 const TURN = { run: share(17), slash: share(32), maxRun: 0.3, maxSlash: 0.6 };
 /** Knockback speed of the first two slashes for something as light as a husk. */
 const SLASH_PUSH = 2.4;

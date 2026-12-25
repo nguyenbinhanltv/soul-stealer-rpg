@@ -1,8 +1,9 @@
 /** Puts the simulation together: one step per tick, resets, and the debug shortcuts. */
 import { addBlade, dropWeakest, updateArsenal } from './arsenal';
+import { letFly } from './bolts';
 import { createBlade, rememberPose, setBladePhase } from './blade';
 import { beginOffer, bless } from './blessings';
-import { DUEL, MAX_BLADES, rankFrom, SOUL, TICK, VOLLEY } from './config';
+import { DUEL, INTERMISSION, MAX_BLADES, rankFrom, SOUL, TICK, VOLLEY } from './config';
 import { updateCores } from './cores';
 import { callCrane, mournFor, rememberCrane, updateCrane } from './crane';
 import { updateCrescents } from './crescent';
@@ -20,6 +21,7 @@ import { updateLock } from './lock';
 import { countDown } from './math';
 import { advanceOmen, seekLight } from './omens';
 import { swear } from './oaths';
+import { advanceOrdeal, beginOrdeal } from './ordeal';
 import { freeOrbs, updateOrbs } from './orbs';
 import { restInPeace, updatePlayer } from './player';
 import { drainFervor, refreshMultipliers } from './progression';
@@ -129,6 +131,7 @@ function moveFoes(w: World): void {
   updateHazards(w);
   updateCores(w);
   advanceOmen(w);
+  advanceOrdeal(w);
 }
 
 const hasFallen = (w: World) => w.state.phase === 'dead';
@@ -148,6 +151,7 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
   updateLock(w, input.cycleTarget);
   updateBlades(w);
   updateMyriad(w);
+  letFly(w, heard);
   updateToll(w, heard);
   updateGuard(w, heard);
   updateRelics(w);
@@ -249,6 +253,9 @@ function clearField(w: World): void {
   state.grove.stalks.length = 0;
   state.grove.fades = -1;
   state.ferry = null;
+  state.ordeal = null;
+  director.trial = 0;
+  director.gift = false;
   state.webs.length = 0;
   if (isRiding(state.player)) setAction(state.player, 'idle');
   Object.assign(state.still, createStill());
@@ -304,6 +311,7 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   Object.assign(state.formation, createFormation());
   Object.assign(state.blessings, createBlessings());
   state.oath = null;
+  state.laden = 0;
   Object.assign(state.rank, { index: 0, points: 0, floor: 0, next: rankFrom(1), tempered: 0 });
   Object.assign(state.stats, { time: 0, kills: 0, bossKills: 0, merges: 0, damageDealt: 0, damageTaken: 0 });
   Object.assign(state.wave, { number: 1, remaining: 0, phase: 'intermission', timer: 0 });
@@ -381,6 +389,14 @@ function offerNow(w: World, oath?: OathId): void {
   beginOffer(w, oath);
 }
 
+function callOrdeal(w: World, rank: number): void {
+  if (w.state.phase !== 'playing') return;
+  clearField(w);
+  Object.assign(w.state.wave, { phase: 'intermission', timer: INTERMISSION });
+  w.director.trial = Math.max(1, Math.round(rank));
+  beginOrdeal(w);
+}
+
 export function createSim(): Sim {
   const w = createWorld();
   showTitle(w);
@@ -407,6 +423,7 @@ export function createSim(): Sim {
       bless: (blessing) => bless(w, blessing),
       swear: (oath) => swear(w, oath),
       omen: (id) => changeSeason(w, w.state.biome, id),
+      ordeal: (rank) => callOrdeal(w, rank),
     },
   };
 }

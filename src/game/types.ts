@@ -51,7 +51,7 @@ export interface PlayerInput {
 }
 
 /** `ride`: he stands on one of his blades. `issen`: One Flash, a dash through somebody who reels. `myriad`: he calls the ten thousand swords. */
-export type PlayerAction = 'idle' | 'run' | 'sheathe' | 'dash' | 'ride' | 'issen' | 'myriad' | 'slash' | 'guard' | 'parry' | 'cast' | 'point' | 'recall' | 'hurt' | 'dead';
+export type PlayerAction = 'idle' | 'run' | 'sheathe' | 'dash' | 'ride' | 'issen' | 'myriad' | 'slash' | 'guard' | 'parry' | 'bear' | 'cast' | 'point' | 'recall' | 'hurt' | 'dead';
 
 /**
  * Lasting gifts, one of three at a time.
@@ -798,6 +798,22 @@ export interface StillState {
  */
 export type OmenId = 'storm' | 'blood' | 'eclipse';
 
+/**
+ * Độ Kiếp. `gathers`: the clouds close; `falls`: bolts come down; `passes`: they part again. `fates` tells what became of each bolt that was
+ * meant for him, in order: caught with his sword, missed, or he was struck.
+ */
+export interface OrdealState {
+  /** The rank he is tried for, 1 for the first one he has risen to. */
+  rank: number;
+  phase: 'gathers' | 'falls' | 'passes';
+  /** Seconds since the phase began. */
+  time: number;
+  bolts: number;
+  fates: ('caught' | 'missed' | 'struck')[];
+  /** What its warnings are painted for. */
+  ownerId: number;
+}
+
 export interface OmenState {
   id: OmenId;
   /** Owner of the warnings that lightning paints. */
@@ -946,6 +962,10 @@ export interface SimState {
   biome: BiomeId;
   /** Null in the first zones and on the title. */
   omen: OmenState | null;
+  /** Null unless heaven is trying him for a new rank. The next wave waits for it. */
+  ordeal: OrdealState | null;
+  /** How many more blows of his flying blades carry lightning. */
+  laden: number;
   player: PlayerState;
   blades: BladeState[];
   enemies: EnemyState[];
@@ -998,7 +1018,7 @@ export interface SimState {
   stats: RunStats;
 }
 
-export type DamageSource = 'katana' | 'hurl' | 'turned' | 'parry' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'guard' | 'myriad' | 'bamboo';
+export type DamageSource = 'katana' | 'hurl' | 'turned' | 'parry' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'levin' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'guard' | 'myriad' | 'bamboo';
 
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
@@ -1209,6 +1229,12 @@ export type GameEvent =
   | { type: 'thunder'; divine: boolean; fromX: number; fromY: number; fromZ: number; x: number; y: number; z: number }
   /** Lightning out of a storm strikes the pond. */
   | { type: 'skyfall'; x: number; z: number; radius: number }
+  /** His sword has met a bolt out of the sky, and `laden` blows of his blades carry lightning now. */
+  | { type: 'boltCaught'; x: number; z: number; great: boolean; laden: number }
+  /** Clouds close over him: heaven tries him for his new rank, with so many bolts. */
+  | { type: 'ordeal'; rank: number; bolts: number }
+  /** The last of them has fallen. `flawless`: none has touched him. */
+  | { type: 'ordealPassed'; rank: number; caught: number; bolts: number; flawless: boolean }
   /** During an eclipse the flame leaps from one lantern to another; `from` is -1 when it is first lit. */
   | { type: 'lightMoves'; from: number; to: number }
   /** The season and its omen change, from (x, z) outwards. `passage`: at the end of a zone rather than at someone's wish. */
@@ -1237,6 +1263,8 @@ export interface SimDebug {
   swear(oath: OathId): void;
   /** Hangs an omen over the current season, or takes it away. */
   omen(id: OmenId | null): void;
+  /** Heaven tries him at once, as it would for this rank. */
+  ordeal(rank: number): void;
 }
 
 export interface Sim {

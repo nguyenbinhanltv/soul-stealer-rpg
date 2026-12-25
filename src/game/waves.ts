@@ -9,6 +9,7 @@ import { callFerry } from './ferry';
 import { bowBefore, tendGrove } from './grove';
 import { countDown, length, removeWhere, TAU } from './math';
 import { beginOmen, dropStrikes } from './omens';
+import { beginOrdeal } from './ordeal';
 import { addPoints, temper } from './progression';
 import type { Rng } from './rng';
 import { lordOf, omenOf } from './signs';
@@ -241,12 +242,19 @@ function riseQueued(w: World): void {
 
 // --- Clearing ------------------------------------------------------------------------------
 
-/** A breath before the next wave, and before some of them a gift. */
+/** A breath before the next wave, and before some of them a gift. If he has risen to a new rank, heaven has a word with him first. */
 function pause(w: World): void {
   const { wave } = w.state;
   wave.phase = 'intermission';
   wave.timer = INTERMISSION;
-  if (OFFER.before.some((step) => step === stepOf(wave.number))) beginOffer(w);
+  w.director.gift = OFFER.before.some((step) => step === stepOf(wave.number));
+  if (!beginOrdeal(w)) give(w);
+}
+
+function give(w: World): void {
+  if (!w.director.gift) return;
+  w.director.gift = false;
+  beginOffer(w);
 }
 
 /** Every wave survived counts, and leaves him stronger. */
@@ -308,9 +316,11 @@ function celebrate(w: World): void {
 }
 
 export function updateWaves(w: World): void {
-  const { wave, boss, offer } = w.state;
+  const { wave, boss, offer, ordeal } = w.state;
   switch (wave.phase) {
     case 'intermission':
+      if (ordeal) break;
+      give(w);
       if (offer) {
         updateOffer(w);
         break;

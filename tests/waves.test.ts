@@ -127,7 +127,10 @@ describe('the course of a run', () => {
     expect(state.wave.remaining).toBe(0);
     expect(state.wave.timer).toBeCloseTo(ZONE_PAUSE, 1);
 
+    // Heaven may have a word with him before he gets his gift.
     const pause = field.until(() => state.wave.number === 6);
+    field.sim.debug.setInvulnerable(true);
+    pause.push(...field.until(() => state.offer !== null, 30));
     expect(only(pause, 'zoneClear')).toEqual([{ type: 'zoneClear', number: 5, nextBiome: 'winter' }]);
     const [{ x, z }] = only(fall, 'bossDefeated');
     expect(only(pause, 'biome')).toEqual([{ type: 'biome', biome: 'winter', x, z, passage: true, omen: null }]);
@@ -168,7 +171,7 @@ describe('the course of a run', () => {
     field.sim.debug.gotoWave(498);
     const events = [...clearWave(field), ...clearWave(field)];
     expect(state.wave.number).toBe(500);
-    events.push(...field.until(() => state.boss !== null));
+    events.push(...field.until(() => state.boss !== null, 40));
     expect(only(events, 'waveStart').map(({ number, boss }) => [number, boss])).toEqual([[498, false], [499, false], [500, true]]);
     expect(Number.isFinite(state.boss?.hp)).toBe(true);
   });

@@ -2,13 +2,12 @@
  * Điềm: from the third zone on every season comes with an omen, which changes one rule for as long as it lasts.
  * Thunder that seeks the ronin, a red moon that drives the drowned, or a darkness in which a single lantern burns for him.
  */
-import { strikeEnemy } from './combat';
-import { ARENA, ECLIPSE, foeDamage, foeHealth, isBossWave, LANTERNS, STORM, TICK } from './config';
+import { comeDown } from './bolts';
+import { ARENA, ECLIPSE, isBossWave, LANTERNS, STORM, TICK } from './config';
 import { Math } from './exact';
-import { erase, inCircle, isDue, paint, wipe } from './hazards';
+import { isDue, paint, wipe } from './hazards';
 import { countDown, length } from './math';
 import type { OmenId, TelegraphState } from './types';
-import { strikePlayer } from './vitals';
 import { emit, nextId, type Omen, type World } from './world';
 
 export function beginOmen(w: World, id: OmenId | null): void {
@@ -57,10 +56,7 @@ function moveLight(w: World, omen: Omen): void {
 function brew(w: World, omen: Omen): void {
   // Those it kills take their own warnings with them, so the list is not walked while it strikes.
   const isReady = (warning: TelegraphState) => warning.ownerId === omen.ownerId && isDue(warning);
-  for (let mark = w.state.telegraphs.find(isReady); mark; mark = w.state.telegraphs.find(isReady)) {
-    erase(w, mark);
-    strike(w, mark);
-  }
+  for (let mark = w.state.telegraphs.find(isReady); mark; mark = w.state.telegraphs.find(isReady)) comeDown(w, mark, STORM.harm);
   if (!isFought(w)) return;
   omen.left -= TICK;
   if (omen.left > 0) return;
@@ -83,20 +79,4 @@ function aim(w: World, omen: Omen): void {
   const angle = w.rng.range(0, Math.PI * 2);
   const away = w.rng.range(STORM.radius * 1.6, STORM.radius * 2.6);
   mark(player.x + Math.sin(angle) * away, player.z + Math.cos(angle) * away);
-}
-
-/** Lightning spares nobody who stands where it comes down. */
-function strike(w: World, { x, z, radius }: TelegraphState): void {
-  const { player, enemies, wave, phase } = w.state;
-  emit(w, { type: 'skyfall', x, z, radius });
-  if (phase !== 'playing') return;
-  if (inCircle(w, x, z, radius)) strikePlayer(w, 'sky', STORM.harm * foeDamage(wave.number), player.x - x, player.z - z);
-  const { push, stagger, poise } = STORM;
-  const damage = STORM.damage * foeHealth(wave.number);
-  for (const enemy of enemies) {
-    const dirX = enemy.x - x;
-    const dirZ = enemy.z - z;
-    if (length(dirX, dirZ) > radius + enemy.radius) continue;
-    strikeEnemy(w, enemy, { damage, dirX, dirZ, push, stagger, poise, crit: false, source: 'sky' });
-  }
 }

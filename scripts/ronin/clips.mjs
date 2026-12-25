@@ -1,5 +1,5 @@
 /**
- * The ronin's twenty-nine clips, as keys for the channels of a stance (see GUARD in stance.mjs).
+ * The ronin's thirty clips, as keys for the channels of a stance (see GUARD in stance.mjs).
  * Key times are shares of the clip. Channels a clip leaves out stay on guard.
  */
 import { GUARD, perform, tracksOf } from './stance.mjs';
@@ -666,6 +666,25 @@ const PARRY_2 = braced({
   elbow_R: [[0.4, 10], [1, 0]],
   elbow_L: [[0.4, 4], [1, 0]],
 });
+/** Up to heaven with the point, and both hands on the hilt. The bolt drives him into his knees; then he sweeps it out of the steel, to his right and down. */
+const BEAR = braced({
+  hips: [[0.12, [0, 0.01, -0.035]], [0.22, [0, 0.03, -0.215]], [0.34, [0, 0.03, -0.19]], [0.52, [0, 0.02, -0.17]], [0.72, [0.02, -0.02, -0.16]], [1, GUARD.hips]],
+  hips_turn: [[0.13, [-4, 0, -14]], [0.24, [6, 0, -12]], [0.52, [4, 0, -12]], [0.72, [9, 0, -30]], [1, GUARD.hips_turn]],
+  spine: [[0.13, [-8, 0, 2]], [0.24, [0, 0, 2]], [0.52, [-3, 0, 2]], [0.72, [7, 0, -10]], [1, GUARD.spine]],
+  chest: [[0.13, [-12, 0, 4]], [0.24, [-4, 0, 4]], [0.52, [-7, 0, 4]], [0.72, [8, 0, -18]], [1, GUARD.chest]],
+  look: [[0.14, [-26, 0, 4]], [0.24, [-14, 0, 4]], [0.52, [-20, 0, 4]], [0.74, [6, 0, 6]], [1, GUARD.look]],
+  shoulder_R: [[0.13, [0, 0.01, 0.045]], [0.52, [0, 0.01, 0.04]], [0.74, [0, 0, 0]], [1, [0, 0, 0]]],
+  shoulder_L: [[0.13, [0, 0.01, 0.045]], [0.52, [0, 0.01, 0.04]], [0.74, [0, 0, 0]], [1, [0, 0, 0]]],
+  sword: [[0.12, [-14, 66, 0.9]], [0.22, [-14, 60, 0.74]], [0.34, [-14, 62, 0.8]], [0.52, [-14, 64, 0.84]], [0.62, [-40, 40, 0.86]], [0.7, [-74, -4, 0.92]], [0.78, [-88, -34, 0.92]], [1, GUARD.sword]],
+  blade: [[0.12, [-8, 84]], [0.22, [-8, 80]], [0.34, [-8, 84]], [0.52, [-10, 84]], [0.61, [-50, 58]], [0.69, [-80, 0]], [0.77, [-92, -34]], [1, GUARD.blade]],
+  hand: [[0.12, [14, 56, 0.86]], [0.56, [14, 56, 0.84]], [0.74, [36, -10, 0.8]], [1, GUARD.hand]],
+  fingers: [[0.12, [10, 80, 0]], [0.56, [10, 80, 0]], [0.76, [20, 0, 20]], [1, GUARD.fingers]],
+  on_hilt: [[0.05, 0], [0.12, 1], [0.54, 1], [0.64, 0]],
+  curl: [[0.12, 0.8], [0.54, 0.8], [0.7, 0.2], [1, GUARD.curl]],
+  elbow_R: [[0.14, 26], [0.54, 24], [0.74, 4], [1, 0]],
+  elbow_L: [[0.14, 26], [0.54, 24], [0.74, 4], [1, 0]],
+  foot_R: [[0.14, [-0.253, 0.101, 0, -43, 4]], [0.24, [-0.253, 0.101, 0, -43, 12]], [0.6, [-0.253, 0.101, 0, -43, 8]], [1, GUARD.foot_R]],
+});
 /** The same direction, reached by going over the top: for cuts that follow on from one behind his back. */
 const over = (keys) => keys.map(([t, [azimuth, rise]]) => [t, [azimuth + 180, 180 - rise]]);
 
@@ -691,6 +710,7 @@ const SOLO = {
   guard: [0.32, GUARDS],
   parry_1: [0.4, PARRY_1],
   parry_2: [0.4, PARRY_2],
+  bear: [0.62, BEAR],
   myriad: [4.05, MYRIAD],
 };
 const OVERHEAD = { slash_1: [0.4, { ...SLASH_1, blade: over(SLASH_1.blade) }], slash_2: [0.4, { ...SLASH_2, blade: over(SLASH_2.blade) }] };

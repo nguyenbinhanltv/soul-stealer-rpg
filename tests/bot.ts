@@ -4,12 +4,13 @@
  * tests use it to check the rules on thousands of ticks and to judge balance.
  */
 import { isBonded } from '../src/game/bonds';
-import { ARENA, BELL, BOUND, CRESCENT, DRAGON, ELITE, FERRY, FOX, GATE, GIANT, GIFTS, GROVE, LANTERNS, MAX_BLADES, MAX_BLESSING, MYRIAD, OBSTACLES, OFFER, PARRY, PLAYER, POINT, RIVAL, SLASH, SPIDER, STILL, TICK, TOAD, TOLL } from '../src/game/config';
+import { ARENA, BELL, BOUND, CRESCENT, DRAGON, ELITE, FERRY, FOX, GATE, GIANT, GIFTS, GROVE, LANTERNS, MAX_BLADES, MAX_BLESSING, LEVIN, MYRIAD, OBSTACLES, ORDEAL, OFFER, PARRY, PLAYER, POINT, RIVAL, SLASH, SPIDER, STILL, TICK, TOAD, TOLL } from '../src/game/config';
 import { beforeBillow, besideGap } from '../src/game/hazards';
 import { isSunken } from '../src/game/enemies/common';
 import { isBarred } from '../src/game/enemies/gate';
 import { isBare, isWithinFlash } from '../src/game/issen';
 import { isSitting } from '../src/game/maze';
+import { SKY } from '../src/game/parry';
 import { Rng } from '../src/game/rng';
 import { createSim } from '../src/game/sim';
 import type { BillowState, BiomeId, BladePhase, DenState, EnemyState, FormationId, GameEvent, PlayerInput, Sim, SimState, TelegraphState } from '../src/game/types';
@@ -364,14 +365,17 @@ export class Bot {
     else this.leave(state, warning);
   }
 
-  private canMeet({ enemies }: SimState, { ownerId }: TelegraphState): boolean {
+  private canMeet({ enemies, omen, ordeal, player }: SimState, { ownerId }: TelegraphState): boolean {
+    if (ordeal) return true;
+    // In the thick of it nobody waits for a bolt out of a storm.
+    if (omen?.id === 'storm' && ownerId === omen.ownerId) return !enemies.some(({ anim, x, z }) => anim !== 'death' && Math.hypot(x - player.x, z - player.z) < 7);
     const attack = enemies.find(({ id }) => id === ownerId)?.attack;
     return attack === 'claw' || attack === 'rush' || attack === 'cut' || attack === 'iai' || attack === 'cleave' || attack === 'bite' || attack === 'gnaw' || attack === 'sweep';
   }
 
   /** Stands its ground and strikes once as the blow lands, more or less. */
-  private meet({ player }: SimState, { id, ownerId }: TelegraphState): void {
-    if (player.threatId !== ownerId) return;
+  private meet({ enemies, player }: SimState, { id, ownerId }: TelegraphState): void {
+    if (player.threatId !== (enemies.some((enemy) => enemy.id === ownerId) ? ownerId : SKY)) return;
     let moment = this.moments.get(id);
     if (moment === undefined) this.moments.set(id, (moment = PARRY.notice / 2 + this.skill.reaction * this.rng.range(-0.7, 0.7)));
     if (player.threatIn > moment || moment < 0) return;
@@ -639,9 +643,12 @@ function findCrowdViolation(state: SimState): string | null {
   }
   const held = webs.flatMap((web) => web.held);
   if (new Set(held).size !== held.length || !state.blades.every(({ id, phase }) => (phase === 'snared') === held.includes(id))) return `webs hold ${held.join()} of ${state.blades.map(({ id, phase }) => `${id} ${phase}`).join()}`;
+  const { ordeal } = state;
+  if (ordeal && (state.wave.phase !== 'intermission' || state.offer || ordeal.fates.length > ordeal.bolts || !between(ordeal.bolts, ORDEAL.bolts.first, ORDEAL.bolts.most))) return `an ordeal of ${ordeal.bolts} bolts, ${ordeal.fates.join()}, in phase ${state.wave.phase}`;
+  if (!Number.isInteger(state.laden) || !between(state.laden, 0, LEVIN.most)) return `${state.laden} blows of thunder`;
   if (windups > 3) return `${windups} melee attackers wind up at once`;
   for (const { ownerId, time, duration } of telegraphs) {
-    const owned = enemies.some((enemy) => enemy.id === ownerId && enemy.anim !== 'death') || fox?.maze?.dens.some(({ id }) => id === ownerId) || cores.some((core) => core.id === ownerId) || state.omen?.ownerId === ownerId || state.grove.stalks.some(({ id, by, cut, lands }) => id === ownerId && by === 'foe' && between(cut, 0, lands)) || (state.ferry?.id === ownerId && between(state.ferry.strikes, 0, FERRY.pole.winds));
+    const owned = enemies.some((enemy) => enemy.id === ownerId && enemy.anim !== 'death') || fox?.maze?.dens.some(({ id }) => id === ownerId) || cores.some((core) => core.id === ownerId) || state.omen?.ownerId === ownerId || state.ordeal?.ownerId === ownerId || state.grove.stalks.some(({ id, by, cut, lands }) => id === ownerId && by === 'foe' && between(cut, 0, lands)) || (state.ferry?.id === ownerId && between(state.ferry.strikes, 0, FERRY.pole.winds));
     if (!owned) return 'a warning has outlived its owner';
     if (!between(time, 0, duration + 1e-6)) return 'a warning is overdue';
   }

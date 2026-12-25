@@ -1,6 +1,6 @@
 /** Soul fervor and Conquest Rank: what makes the ronin stronger as a run goes on. */
 import { isBonded } from './bonds';
-import { GIFTS, PLAYER, RANK_BONUS, rankFrom, RESONANCE, SLASH, SOUL, SWORN, TEMPER, TICK, VOLLEY } from './config';
+import { GIFTS, ORDEAL, PLAYER, RANK_BONUS, rankFrom, RANKS, RESONANCE, SLASH, SOUL, SWORN, TEMPER, TICK, VOLLEY } from './config';
 import { Math } from './exact';
 import { clamp, lerp } from './math';
 import { guidance } from './signs';
@@ -63,6 +63,12 @@ export function addPoints(w: World, points: number): void {
   while (rank.points >= rank.next) promote(w);
 }
 
+/** Whether heaven tries him for this rank. */
+export function isTried(rank: number): boolean {
+  const beyond = rank - (RANKS.length - 1);
+  return beyond <= 0 || beyond % ORDEAL.beyond === 0;
+}
+
 function promote(w: World): void {
   const { rank, player } = w.state;
   rank.index++;
@@ -70,6 +76,7 @@ function promote(w: World): void {
   rank.next = rankFrom(rank.index + 1);
   player.maxHp += RANK_BONUS.hp;
   player.hp += RANK_BONUS.hp;
+  if (isTried(rank.index)) w.director.trial = rank.index;
   emit(w, { type: 'rankUp', index: rank.index });
 }
 

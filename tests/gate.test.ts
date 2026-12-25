@@ -25,7 +25,7 @@ const opened = () => {
 };
 
 /** Lands blows by hand, with a die of its own. */
-const world = (field: Field) => ({ state: field.state, events: [], rng: new Rng(1), lastId: 1e6 }) as unknown as World;
+const world = (field: Field) => ({ state: field.state, director: {}, events: [], rng: new Rng(1), lastId: 1e6 }) as unknown as World;
 const blow = { damage: 100, dirX: 0, dirZ: -1, push: 5, stagger: 1, poise: 0, crit: false, source: 'crush' } as const;
 
 describe('a ghost gate', () => {

@@ -28,6 +28,7 @@ import type {
   GuardState,
   MoonState,
   OmenState,
+  OrdealState,
   OrbState,
   PlayerState,
   ProjectileState,
@@ -276,8 +277,20 @@ export interface Omen extends OmenState {
   strikes: number;
 }
 
+export interface Ordeal extends OrdealState {
+  /** Bolts on their way or down, and seconds until the next one sets out. */
+  sent: number;
+  left: number;
+  /** The circles that are meant for him. */
+  marks: TelegraphState[];
+  /** Something has hurt him, and this much HP it has cost him. */
+  touched: boolean;
+  wounds: number;
+}
+
 export interface State extends SimState {
   omen: Omen | null;
+  ordeal: Ordeal | null;
   player: Player;
   blades: Blade[];
   enemies: Enemy[];
@@ -380,6 +393,10 @@ export interface World {
     /** What has happened since the boss fell, and where it did. */
     triumph: 'fallen' | 'announced' | 'passed';
     grave: { x: number; z: number };
+    /** The rank heaven has not tried him for yet, or 0. */
+    trial: number;
+    /** Lotuses are to open before the next wave. */
+    gift: boolean;
   };
 }
 
@@ -483,6 +500,8 @@ export function createWorld(): World {
       time: 0,
       biome: 'spring',
       omen: null,
+      ordeal: null,
+      laden: 0,
       player: createPlayer(),
       blades: [],
       enemies: [],
@@ -536,7 +555,7 @@ export function createWorld(): World {
     volley: { formation: 'peacock', tally: new Map(), spent: [], age: 0, recallWanted: false, holds: false, pointed: false, markLeft: 0, marks: 0, lookId: 0, called: false, free: false, returning: 0, power: 0, manualLock: false },
     wheel: { age: 0, heard: 0 },
     arsenal: { gained: 0, surplus: 0, manifestLeft: -1, mergeLeft: 0 },
-    director: { groups: [], queue: [], groupTimer: 0, triumph: 'fallen', grave: { x: 0, z: 0 } },
+    director: { groups: [], queue: [], groupTimer: 0, triumph: 'fallen', grave: { x: 0, z: 0 }, trial: 0, gift: false },
   };
 }
 

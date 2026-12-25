@@ -13,10 +13,10 @@ import { emit, type Player, type World } from './world';
 /** Slower than this he counts as standing, in metres per second. */
 const STANDS = 0.4;
 
-/** Nobody is close enough to disturb him. */
+/** Nobody is close enough to disturb him, and heaven has nothing against him. */
 function isAlone(w: World): boolean {
-  const { player, enemies } = w.state;
-  return !enemies.some((enemy) => isHittable(enemy) && length(enemy.x - player.x, enemy.z - player.z) - enemy.radius < IAIDO.clear);
+  const { player, enemies, ordeal } = w.state;
+  return !ordeal && !enemies.some((enemy) => isHittable(enemy) && length(enemy.x - player.x, enemy.z - player.z) - enemy.radius < IAIDO.clear);
 }
 
 /** Runs while he neither strikes nor dodges. Returns whether he is busy taking the sword home. */

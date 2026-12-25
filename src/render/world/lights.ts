@@ -6,6 +6,8 @@ const REACH = 15;
 const DISTANCE = 34;
 /** How much brighter lightning makes the key light and the sky fill. */
 const GLARE = { key: 1.1, fill: 1.5 };
+/** What the clouds of an ordeal take from both, and from the haze. */
+const CLOUDED = { key: 0.62, fill: 0.34, haze: 0.45 };
 /** The haze is mixed for a camera this far away. One that must stand further back looks through thinner haze. */
 const HAZE_DISTANCE = 19;
 
@@ -36,12 +38,13 @@ export function createLights(ctx: RenderContext): SceneSystem {
     update() {
       const { palette } = env;
       const glare = env.uniforms.uGlare.value;
+      const heaven = env.uniforms.uHeaven.value;
       key.color.copy(palette.key);
-      key.intensity = palette.keyIntensity * (1 + GLARE.key * glare);
+      key.intensity = palette.keyIntensity * (1 - CLOUDED.key * heaven + GLARE.key * glare);
       fill.color.copy(palette.hemiSky);
       fill.groundColor.copy(palette.hemiGround);
-      fill.intensity = palette.hemiIntensity * (1 + GLARE.fill * glare);
-      fog.color.copy(palette.fog);
+      fill.intensity = palette.hemiIntensity * (1 - CLOUDED.fill * heaven + GLARE.fill * glare);
+      fog.color.copy(palette.fog).multiplyScalar(1 - CLOUDED.haze * heaven);
       fog.density = palette.fogDensity * Math.min(1, HAZE_DISTANCE / ctx.camera.position.distanceTo(anchors.root));
 
       // Move the shadow frustum in whole texels, so edges do not crawl as it follows.

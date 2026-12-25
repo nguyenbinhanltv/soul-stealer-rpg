@@ -37,7 +37,7 @@ export interface HudGift {
 export interface HudBanner {
   /** Changes with every new banner, so it can key an animation. */
   id: number;
-  kind: 'wave' | 'duel' | 'boss' | 'entrance' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'bond' | 'oath' | 'temper' | 'omen' | 'formation' | 'point' | 'counter' | 'relic' | 'issen' | 'iaido' | 'turned' | 'ride' | 'crane' | 'toll' | 'grove' | 'ferry' | 'last' | 'guard' | 'myriad';
+  kind: 'wave' | 'ordeal' | 'duel' | 'boss' | 'entrance' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'bond' | 'oath' | 'temper' | 'omen' | 'formation' | 'point' | 'counter' | 'relic' | 'issen' | 'iaido' | 'turned' | 'ride' | 'crane' | 'toll' | 'grove' | 'ferry' | 'last' | 'guard' | 'myriad';
   title: string;
   sub: string;
 }
@@ -138,6 +138,9 @@ export interface HudState {
   omen: OmenId | null;
   /** During an eclipse: he stands in the light of the one lantern that burns. */
   lit: boolean;
+  /** Bolts an ordeal still has in store for him, and blows of his blades that carry lightning. */
+  bolts: number;
+  laden: number;
   kills: number;
   bossKills: number;
   time: number;
@@ -225,6 +228,8 @@ export const INITIAL_HUD: HudState = {
   biome: 'spring',
   omen: null,
   lit: false,
+  bolts: 0,
+  laden: 0,
   kills: 0,
   bossKills: 0,
   time: 0,

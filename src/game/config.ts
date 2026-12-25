@@ -1197,6 +1197,52 @@ export const OMENS: Record<OmenId, { name: string; meaning: string; rule: string
  */
 export const STORM = { first: 2.5, every: 3.3, bossEvery: 4.8, notice: 1.15, lead: 0.3, radius: 2.3, harm: 9, damage: 130, push: 9, stagger: 0.8, poise: 34 } as const;
 export const BLOOD = { speed: 1.4, heal: 2 } as const;
+
+/** Dẫn Lôi: a slash at the last moment takes a bolt out of the sky, and his blades carry it on. */
+export const LEVIN = {
+  name: 'Lôi Kiếm',
+  meaning: 'Blades of thunder',
+  /** How many of their blows an ordinary bolt lasts for, a great one, and the most they can hold. */
+  bolt: 4,
+  great: 8,
+  most: 32,
+  /** Seconds for which it runs down his sword, and nothing else can touch him. */
+  bears: 0.62,
+  fervor: 0.12,
+  /** Damage as a share of a critical cut of the katana, metres from one to the next, and how many it leaps to after the first. */
+  share: 0.55,
+  range: 4.5,
+  leaps: 2,
+  push: 3,
+  stagger: 0.25,
+  /** Metres above the blow from which it is seen to come. */
+  above: 1.4,
+} as const;
+
+/** Độ Kiếp: a new rank, and heaven tries him for it before the next wave. Pairs are for the first rank and for the one that brings the most bolts. */
+export const ORDEAL = {
+  name: 'Độ Kiếp',
+  meaning: 'Heaven tries you',
+  bolts: { first: 3, most: 9 },
+  /** Every rank that has a name of its own is tried for, and beyond those only one out of so many. */
+  beyond: 3,
+  /** Share of what the bolts have taken from him that he has back when it is over. */
+  mends: 0.75,
+  /** Seconds in which the clouds close, and in which they part again. */
+  gathers: 2.4,
+  passes: 2.2,
+  /** Seconds from one warning to the next, and from a warning to its bolt. */
+  every: [1.75, 1.05],
+  notice: [1.3, 1.05],
+  radius: 1.9,
+  /** Metres per second at which a circle goes after him, and seconds before the bolt when it stops. */
+  follows: 9,
+  locks: 0.42,
+  /** Others beside it, `away` from him, a little later. */
+  strays: { count: [0, 3], away: [3.4, 6], after: 0.12 },
+  /** The last one: far too wide to walk away from. `waits`: seconds of silence before it. */
+  great: { radius: 4.8, notice: 1.9, waits: 0.7, harm: 16 },
+} as const;
 /** The light reaches this far around its lantern and stays there for a while. Blows are multiplied by `lit` within it, by `dark` outside. */
 export const ECLIPSE = { reach: 5, stays: 16, lit: 1.4, dark: 0.9 } as const;
 

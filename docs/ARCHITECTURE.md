@@ -63,6 +63,16 @@ While the dragon is about, `world/water.ts` lifts the pond by eight centimetres,
 
 From wave 11 on each zone has an omen (`omens.ts`). It belongs to the clock of the enemies, so still water slows it as well. What it changes for others is asked for in `signs.ts`: `haste`, `mercy` and `guidance` are 1 without one. The picture follows through `paletteOf(biome, omen)`, which lays a veil over the season; leaves and flowers stay as they are.
 
+## Heaven tries him
+
+`promote` in `progression.ts` notes in `World.director.trial` which rank he is to be tried for. Nothing happens before the wave is over: `pause` in `waves.ts` asks `beginOrdeal`, and as long as `SimState.ordeal` is there, neither the clock of the next wave nor the lotuses move on. The gift that was due waits in `director.gift`.
+
+`ordeal.ts` owns its course: `gathers`, `falls`, `passes`. A bolt is an ordinary circle on the ground whose owner is the ordeal, so it is painted, slowed by still water and wiped like all others. The circles in `Ordeal.marks` are meant for him and go after him until `ORDEAL.locks` before they fall. The strays beside them stay where they are. `fates` keeps what became of each bolt, for the HUD and for the sum at the end.
+
+`bolts.ts` holds what a bolt from the sky does, whether the ordeal or a storm has sent it. `comeDown` asks whether his sword is up. `parry.ts` knows lightning as `SKY`, an opponent without a body: `watchBlades` counts down to it as to any blow, the same ring closes, and the same press answers it. What he has caught is a number, `SimState.laden`. After the blades have moved, `letFly` reads the blows of this tick from the events and spends one of them on each. The lightning that leaps from there is `thunder` as after a critical cut, its source `levin`.
+
+The picture hangs on one uniform, `uHeaven`. The sky dome winds its clouds about an eye (`HEAVEN_GLSL` in `environment.ts`), placed so that the mirror shows it right behind him, `lights.ts` takes the light back, and `water.ts` lets the pond well up over the stones and lie almost still. On the lowest quality there is no mirror. There the water asks `heavenAt` by itself which clouds it looks up to.
+
 ## Flying weapons
 
 The simulation knows a blade as a point with an attitude, a family, a tier and a phase. Everything alive about it belongs to the picture.

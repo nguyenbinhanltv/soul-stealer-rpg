@@ -168,6 +168,9 @@
   font-size: 19px;
   color: rgb(214 204 255);
 }
+.wave__omen[data-omen='levin'] .wave__sign {
+  color: rgb(127 168 255);
+}
 .wave__omen[data-omen='blood'] .wave__sign {
   color: rgb(var(--danger-text));
 }

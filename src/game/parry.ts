@@ -3,6 +3,7 @@
  * turns it aside, and whoever dealt it reels. Only a single, deliberate press
  * counts, so hammering on the key is no help.
  */
+import { boltIn } from './bolts';
 import { strikeEnemy } from './combat';
 import { isBoss, PARRY, RUSH, SLASH } from './config';
 import { interrupt, isAlive, isHittable } from './enemies/common';
@@ -18,6 +19,8 @@ import { emit, type Enemy, type World } from './world';
 
 /** Blades, claws and jaws, and the arm of a giant that comes from the side. What comes down on the ground under his feet cannot be turned. */
 const TURNS: ReadonlySet<AttackId | null> = new Set<AttackId>(['claw', 'rush', 'cleave', 'cut', 'iai', 'bite', 'gnaw', 'sweep']);
+/** What threatens him is no foe, but comes out of the sky. */
+export const SKY = -1;
 /** Whatever else he is doing, it goes on. */
 const BUSY: ReadonlySet<PlayerAction> = new Set(['dash', 'ride', 'issen', 'myriad', 'hurt', 'dead']);
 
@@ -50,9 +53,17 @@ function comingBlow(w: World, within: number): Enemy | null {
 /** Keeps an eye on whoever is about to strike him, for the picture to show. Runs once per tick. */
 export function watchBlades(w: World): void {
   const { player, phase } = w.state;
-  const foe = phase === 'playing' && player.heldBy === 0 ? comingBlow(w, PARRY.shows) : null;
+  const free = phase === 'playing' && player.heldBy === 0;
+  const foe = free ? comingBlow(w, PARRY.shows) : null;
+  const bolt = free ? boltIn(w) : Infinity;
+  const blow = foe ? dueIn(w, foe) : Infinity;
+  if (bolt < PARRY.shows && bolt < blow) {
+    player.threatId = SKY;
+    player.threatIn = bolt;
+    return;
+  }
   player.threatId = foe ? foe.id : 0;
-  player.threatIn = foe ? dueIn(w, foe) : 0;
+  player.threatIn = foe ? blow : 0;
 }
 
 /** The key goes down. Returns whether he raises his sword against a blow instead of striking one. */
@@ -62,15 +73,15 @@ export function tryGuard(w: World): boolean {
   player.restless = PARRY.calm;
   if (!deliberate || phase !== 'playing' || player.heldBy !== 0 || BUSY.has(player.action)) return false;
   const foe = comingBlow(w, PARRY.notice);
-  if (!foe) return false;
-  player.slashFacing = Math.atan2(foe.x - player.x, foe.z - player.z);
+  if (!foe && boltIn(w) >= PARRY.notice) return false;
+  player.slashFacing = foe ? Math.atan2(foe.x - player.x, foe.z - player.z) : player.facing;
   setAction(player, 'guard', PARRY.holds);
-  emit(w, { type: 'guard', x: player.x, z: player.z, facing: player.slashFacing, enemyId: foe.id });
+  emit(w, { type: 'guard', x: player.x, z: player.z, facing: player.slashFacing, enemyId: foe ? foe.id : SKY });
   return true;
 }
 
 /** In still water blows take their time. He waits for them. */
-export const keepsGuard = (w: World) => comingBlow(w, PARRY.notice) !== null;
+export const keepsGuard = (w: World) => comingBlow(w, PARRY.notice) !== null || boltIn(w) < PARRY.notice;
 
 /** A blow is about to land. Returns whether his sword is in its way. */
 export function turnsAside(w: World, enemy: Enemy): boolean {

@@ -375,6 +375,13 @@ export function cueFor(event: GameEvent): Cue | null {
       return event.divine ? null : { sound: 'crit', rate: 0.62, gain: 0.8, x: event.x };
     case 'skyfall':
       return { sound: 'boom', rate: 0.6, gain: 1.35, x: event.x };
+    // Steel that rings with it.
+    case 'boltCaught':
+      return { sound: 'boom', rate: event.great ? 0.72 : 0.95, gain: 1.4, x: event.x };
+    case 'ordeal':
+      return { sound: 'roar', rate: 0.45, gain: 0.8 };
+    case 'ordealPassed':
+      return event.flawless ? { sound: 'triumph', rate: 0.85, gain: 0.8 } : { sound: 'chimes', rate: 0.75 };
     case 'lightMoves':
       return { sound: 'kindled', rate: 0.75, gain: 0.8, x: LANTERNS[event.to].x };
     case 'biome':

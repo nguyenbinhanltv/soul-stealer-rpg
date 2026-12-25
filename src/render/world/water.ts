@@ -23,7 +23,7 @@ import {
 import { GIANT, ISSEN } from '../../game/config';
 import type { GameEvent, SimState } from '../../game/types';
 import { LAYER_REFLECT, type FrameInfo, type RenderContext, type SceneSystem } from '../contracts';
-import { SEASON_GLSL, WATER_LEVEL } from '../environment';
+import { HEAVEN_GLSL, SEASON_GLSL, WATER_LEVEL } from '../environment';
 import { LOCAL_LIGHT_GLSL } from '../stylized';
 
 const RIPPLES = 14;
@@ -32,6 +32,9 @@ const FLOOD = { level: 0.019, rises: 2.4, ebbs: 3.4, reach: 9.6, under: 0.0025 }
 /** Seconds in which it is over the stones and gone again: for the fox it only wells up. */
 type Tide = Pick<typeof FLOOD, 'rises' | 'ebbs'>;
 const HUSHED: Tide = { rises: 0.75, ebbs: 1.5 };
+/** Under an ordeal it does so too, so that all of it mirrors the sky, but wind and thunder still go over it. */
+const TRIED: Tide = { rises: 1.8, ebbs: 1.8 };
+const TRIED_CALM = 0.55;
 /** Where the giant stands no ice holds: how far round him, and seconds in which it breaks and closes again. */
 const HOLE = { radius: 9, breaks: 1.2, heals: 5 };
 
@@ -73,8 +76,9 @@ uniform vec3 uKey;
 uniform vec3 uKeyDir;
 uniform vec3 uSkyTint;
 uniform float uTime;
+${HEAVEN_GLSL}
 uniform float uFlood;
-uniform float uStill;     // the maze of the fox: nothing stirs, and the pond is all mirror
+uniform float uStill;     // the maze of the fox, and partly an ordeal: nothing stirs, and the pond is all mirror
 uniform vec4 uHole;       // x, z, radius, how far it is open
 ${SEASON_GLSL}
 uniform vec4 uRipples[RIPPLES];
@@ -195,6 +199,11 @@ void main() {
   vec3 mirror = min(textureLod(tReflection, uvm, mix(1.1, 0.35, uStill)).rgb, vec3(5.0));
   #else
   vec3 mirror = uSkyTint * (0.75 + n.x * 1.4 - n.z * 1.8);
+  if (uHeaven > 0.0) {
+    // Without a mirror the pond looks up at the clouds of an ordeal by itself.
+    vec2 whirl = heavenAt(reflect(-view, normalize(vec3(n.x * 0.1, 1.0, n.z * 0.1))));
+    mirror = mix(mirror * (1.0 - 0.6 * uHeaven), uSkyTint * 0.08 + slate(uSkyTint) * whirl.y * 3.0, whirl.x * 0.95);
+  }
   #endif
   vec3 c = mix(body, mirror, fresnel * mix(1.0, 0.35, ice));
 
@@ -452,6 +461,7 @@ export function createWater(ctx: RenderContext): SceneSystem {
           splash(event.x, event.z, 0.5, 4, 1.1, 4);
           break;
         case 'skyfall':
+        case 'boltCaught':
           splash(event.x, event.z, 1.5, 6, 1.8, 3);
           break;
         case 'grasp':
@@ -520,9 +530,10 @@ export function createWater(ctx: RenderContext): SceneSystem {
       const { player } = sim;
       const still = sim.fox?.still ?? 0;
       // In the maze the mirror goes from bank to bank, so that no stone lies where somebody ought to be seen in it.
-      swell(frame.simDt, sim.dragon !== null || still > 0, sim.fox ? HUSHED : FLOOD);
+      const tried = sim.ordeal !== null && sim.ordeal.phase !== 'passes';
+      swell(frame.simDt, sim.dragon !== null || still > 0 || tried, sim.fox ? HUSHED : sim.ordeal ? TRIED : FLOOD);
       breakIce(frame.simDt, sim.giant !== null);
-      material.uniforms.uStill.value = MathUtils.smoothstep(still, 0, 1);
+      material.uniforms.uStill.value = Math.max(MathUtils.smoothstep(still, 0, 1), env.uniforms.uHeaven.value * TRIED_CALM);
       const speed = Math.hypot(player.vx, player.vz);
       if (player.action === 'run' && speed > 1) {
         stride += speed * frame.simDt;

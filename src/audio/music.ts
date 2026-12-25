@@ -4,7 +4,7 @@ import { lordOf } from '../game/signs';
 import { pitchOf, type Cue } from './cues';
 import { FIGHT, HOMECOMING, LAMENT, PULSE, SEASONS, THEMES, type Air, type Beat, type Phrase } from './themes';
 
-/** `hush`: a lord is on his knees, and everything waits for the last stroke. */
+/** `hush`: a lord is on his knees, or the clouds close over him, and everything waits for the stroke. */
 export type Mood = 'calm' | 'fight' | 'boss' | 'hush';
 
 /** What the music hears of the game. */
@@ -48,14 +48,15 @@ export function sceneOf(state: Readonly<SimState>): Scene {
   const { biome, boss, enemies, myriad, phase, player, seed, wave } = state;
   const lord = boss ? enemies.find(({ id }) => id === boss.enemyId) : undefined;
   const playing = phase === 'playing';
-  const mood = !playing ? 'calm' : lord && lord.kneels > 0 ? 'hush' : wave.phase === 'boss' ? 'boss' : wave.phase === 'fighting' ? 'fight' : 'calm';
+  const { ordeal } = state;
+  const mood = !playing ? 'calm' : ordeal ? (ordeal.phase === 'falls' ? 'fight' : ordeal.phase === 'gathers' ? 'hush' : 'calm') : lord && lord.kneels > 0 ? 'hush' : wave.phase === 'boss' ? 'boss' : wave.phase === 'fighting' ? 'fight' : 'calm';
   return {
     biome,
     mood,
     // The drums know who is coming before he stands on the water.
     lord: lord && lord.kind in THEMES ? (lord.kind as LordKind) : lordOf(seed, wave.number),
     late: boss?.phase === 2,
-    heat: myriad.active ? HEATS.length : heatOf(state),
+    heat: myriad.active ? HEATS.length : ordeal ? 1 : heatOf(state),
     faint: playing && player.hp > 0 && player.hp < player.maxHp * FAINT,
     ending: phase === 'dead' ? 'lost' : playing && wave.phase === 'cleared' ? 'won' : null,
   };

@@ -16,7 +16,7 @@ const DODGE_FERVOR = 0.06;
 const ANNOUNCED_HEAL = 5;
 
 /** For these the sword is in his hand. One Flash comes from the scabbard and goes back into it. */
-const BARES: ReadonlySet<PlayerAction> = new Set(['slash', 'guard', 'parry', 'hurt', 'myriad', 'dead']);
+const BARES: ReadonlySet<PlayerAction> = new Set(['slash', 'guard', 'parry', 'bear', 'hurt', 'myriad', 'dead']);
 
 export function setAction(player: Player, action: PlayerAction, duration = 0): void {
   if (BARES.has(action)) player.home = false;
@@ -33,8 +33,8 @@ function dodge(w: World): void {
   honourDodge(w);
 }
 
-/** Takes off what gets through his armour and his mail, and returns how much that was. */
-function lose(w: World, damage: number): number {
+/** Takes off what gets through his armour and his mail, but never the last `spares`, and returns how much that was. */
+function lose(w: World, damage: number, spares = 0): number {
   const { player, stats, blessings, oath } = w.state;
   const force = oath === 'hunted' ? SWORN.hunted.wounds : 1;
   const blow = Math.max(1, Math.round(damage * force * (1 - GIFTS.bones.armour * blessings.bones)));
@@ -43,7 +43,7 @@ function lose(w: World, damage: number): number {
     player.mail -= kept;
     emit(w, { type: 'mailStruck', kept, left: player.mail });
   }
-  const taken = Math.min(player.hp, blow - kept);
+  const taken = Math.min(player.hp - spares, blow - kept);
   player.hp -= taken;
   stats.damageTaken += taken;
   return taken;
@@ -52,33 +52,33 @@ function lose(w: World, damage: number): number {
 /**
  * An attack reaches the ronin and pushes him along the given direction (any
  * length). Callers make sure each attack gets only one such chance, so a dash
- * through it counts as a single dodge.
+ * through it counts as a single dodge. `mercy`: it leaves him his last breath.
+ * Returns whether he has felt it.
  */
-export function strikePlayer(w: World, by: Bane, damage: number, dirX: number, dirZ: number): void {
+export function strikePlayer(w: World, by: Bane, damage: number, dirX: number, dirZ: number, mercy = false): boolean {
   const { player, phase } = w.state;
-  if (phase !== 'playing') return;
+  if (phase !== 'playing') return false;
   if (player.dodgeLeft > 0) {
     dodge(w);
-    return;
+    return false;
   }
-  if (player.invulnLeft > 0 || w.invulnerable) return;
+  if (player.invulnLeft > 0 || w.invulnerable) return false;
 
   const size = length(dirX, dirZ);
   const nx = size > 0 ? dirX / size : -Math.sin(player.facing);
   const nz = size > 0 ? dirZ / size : -Math.cos(player.facing);
-  if (takeBlow(w, nx, nz)) return;
-  const taken = lose(w, damage);
+  if (takeBlow(w, nx, nz)) return false;
+  const spares = mercy ? 1 : 0;
+  const taken = lose(w, damage, spares);
   player.invulnLeft = PLAYER.hurtInvuln;
   // The petals have taken all of it, and he does not even break his stride.
-  if (taken === 0) return;
+  if (taken === 0 && player.hp > spares) return false;
   player.pushX = nx * HURT_PUSH;
   player.pushZ = nz * HURT_PUSH;
   emit(w, { type: 'playerHit', by, damage: taken, dirX: nx, dirZ: nz });
-  if (player.hp <= 0) {
-    fall(w);
-    return;
-  }
-  setAction(player, 'hurt', HURT_TIME);
+  if (player.hp <= 0) fall(w);
+  else setAction(player, 'hurt', HURT_TIME);
+  return true;
 }
 
 /** Hands close on him. Returns whether they have him: a dodge, a bell or a blow just taken keeps him free. */

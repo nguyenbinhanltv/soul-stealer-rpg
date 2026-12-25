@@ -1,11 +1,12 @@
 /**
  * Lightning that leaps from one body to the next, or comes down out of a storm or on an awakened sword:
- * a crooked line of light that jumps to another shape before it dies.
+ * a crooked line of light that jumps to another shape before it dies. One that he takes with his sword
+ * goes on into his blades, and they crackle for as long as they hold it.
  */
 import { Color, PlaneGeometry, Vector3 } from 'three';
 import type { GameEvent, SimState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
-import { BOUND, HEAVEN } from '../../game/config';
+import { BOUND, HEAVEN, LEVIN } from '../../game/config';
 import { BLESSING_COLORS, GOLD, STORM_COLOR } from '../palette';
 import { LiveBatch } from './batch';
 import type { Kit } from './kit';
@@ -62,12 +63,16 @@ const STEAM: SparkRecipe = { kind: 'puff', life: [0.7, 1.4], size: [0.4, 0.9], s
 const STATIC: SparkRecipe = { kind: 'spark', life: [0.12, 0.3], size: [0.03, 0.05], speed: [1, 3], spread: 0.35, scatter: 1.5, drag: 2, gravity: -3, glow: 1.8, cover: 0.3 };
 const CRACKLES = 46;
 
-const MAX_BOLTS = 18;
+const MAX_BOLTS = 26;
 const MAX_JOINTS = 12;
 /** Height of the clouds, half width of a bolt at its foot, and how long it is seen. */
 const STORM = { height: 11, width: 0.5, life: 0.42 };
 /** The one that a sword calls down meets it at its pommel, and those that leap from there are a little stronger than others. */
 const CALLED = { foot: 1.3, width: 0.46, leaps: 0.38 };
+/** The one he takes with his sword, how long it runs down into him, and into how many of his blades. */
+const TAKEN = { width: 0.42, great: 0.62, arcs: 9 };
+/** Blades that hold it: arcs per second at the most, and their width. */
+const LADEN = { arcs: 16, width: 0.15, life: 0.13, reach: 2.4 };
 /** The one a dash calls down. */
 const DASHED = { width: 0.4, reach: 2 };
 /** Metres between two bends, and how far they stray, as a share of the length up to a limit. */
@@ -93,8 +98,8 @@ interface Bolt extends Timed {
 }
 
 export function createLightning(kit: Kit): SceneSystem {
-  const { ctx, clock, uniforms, glints, marks, seals, sparks, walls } = kit;
-  const { env } = ctx;
+  const { ctx, clock, uniforms, glints, marks, seals, sparks, walls, blades } = kit;
+  const { env, anchors } = ctx;
   const batch = new LiveBatch(ctx.scene, {
     name: 'lightning',
     shape: new PlaneGeometry(1, 1),
@@ -243,11 +248,82 @@ export function createLightning(kit: Kit): SceneSystem {
     env.glare(0.9);
   };
 
+  /** A short one, from one point to another. */
+  const leap = (from: Vector3, to: Vector3, width: number, life: number, tint: Color) => {
+    const bolt = pool.take(clock.now, life);
+    bolt.from.copy(from);
+    bolt.to.copy(to);
+    bolt.joints = Math.min(MAX_JOINTS, Math.max(3, Math.round(from.distanceTo(to) / BEND.every)));
+    bolt.shape = -1;
+    bolt.width = width;
+    bolt.falls = false;
+    bolt.tint.copy(tint);
+  };
+
+  /** Down his sword, which he holds up to it, and out into the fan. */
+  const take = ({ x, z, great }: Extract<GameEvent, { type: 'boltCaught' }>) => {
+    const { now } = clock;
+    const size = great ? 1.5 : 1;
+    const { bladeTip, chest } = anchors;
+    // His arms are still on their way up.
+    along.set(x, Math.max(2.3, bladeTip.y), z);
+    descend(along.x, along.y, along.z, great ? TAKEN.great : TAKEN.width, STORM_COLOR);
+    const star = glints.add('star', now, 0.32, along.x, along.y, along.z, 2.3 * size);
+    star.turn = rand(0, 3);
+    star.tint.copy(STORM_COLOR);
+    star.power = 1.4;
+    star.pull = 1.2;
+    const halo = glints.add('ring', now, 0.42, along.x, along.y, along.z, 2.2 * size);
+    halo.start = 0.3;
+    halo.line = 0.06;
+    halo.tint.copy(BLESSING_COLORS.thunder);
+    halo.power = 1.3;
+    halo.pull = 1.2;
+    leap(aside.copy(along), chest, 0.34 * size, 0.34, STORM_COLOR);
+    let arcs = 0;
+    for (const { present, phase, middle } of blades.list) {
+      if (!present || phase !== 'orbit' || arcs++ >= TAKEN.arcs) continue;
+      leap(chest, middle, 0.24, rand(0.26, 0.42), BLESSING_COLORS.thunder);
+      sparks.burst(CRACKLE, 4, middle.x, middle.y, middle.z, 0, 0.2, 0, BLESSING_COLORS.thunder);
+    }
+    // What is left of it runs off over the water.
+    for (const [delay, reach] of [[0, 3.4], [0.09, 5.2]] as const) {
+      const ring = marks.add('ring', now, 0.6, x, z, reach * size);
+      ring.born += delay;
+      ring.from = 0.4;
+      ring.line = 0.2;
+      ring.tint.copy(BLESSING_COLORS.thunder);
+      ring.power = 0.9;
+    }
+    const crown = walls.add('crown', now, 0.45, x, 0, z);
+    crown.from = 0.5;
+    crown.to = 1.9 * size;
+    crown.height = 1.3 * size;
+    crown.tint.copy(STORM_COLOR);
+    sparks.burst(SPLINTERS, 24 * size, along.x, along.y, along.z, 0, 0.5, 0, STORM_COLOR);
+    sparks.burst(SPRAY, 22 * size, x, 0.05, z, 0, 1, 0, env.palette.rim);
+    env.flash(x, 2.2, z, STORM_COLOR, 3 * size, 0.5, 10);
+    env.glare(great ? 1 : 0.75);
+  };
+
+  /** From one blade to another, or along one of them. The less they still hold the seldomer. */
+  const crackle = (laden: number, dt: number) => {
+    if (laden === 0 || Math.random() > LADEN.arcs * (0.3 + 0.7 * Math.min(1, laden / LEVIN.great)) * dt) return;
+    const near = blades.list.filter(({ present }) => present);
+    if (near.length === 0) return;
+    const one = near[Math.floor(Math.random() * near.length)];
+    const other = near[Math.floor(Math.random() * near.length)];
+    const together = other !== one && one.middle.distanceTo(other.middle) < LADEN.reach;
+    leap(together ? one.tip : one.grip, together ? other.middle : one.tip, LADEN.width, LADEN.life, BLESSING_COLORS.thunder);
+    if (Math.random() < 0.4) sparks.burst(CRACKLE, 2, one.tip.x, one.tip.y, one.tip.z, 0, 0.2, 0, BLESSING_COLORS.thunder);
+  };
+
   /** Static gathers where the next bolt will come down. */
-  const gather = ({ omen, telegraphs }: Readonly<SimState>, dt: number) => {
-    if (omen?.id !== 'storm') return;
+  const gather = ({ omen, ordeal, telegraphs }: Readonly<SimState>, dt: number) => {
+    const thundery = omen?.id === 'storm' ? omen.ownerId : 0;
+    if (thundery === 0 && !ordeal) return;
     for (const { ownerId, x, z, time, duration } of telegraphs) {
-      if (ownerId !== omen.ownerId) continue;
+      if (ownerId !== thundery && ownerId !== ordeal?.ownerId) continue;
       const near = time / duration;
       if (Math.random() < CRACKLES * near * near * dt) sparks.burst(STATIC, 1, x, 0.1, z, 0, 1, 0, STORM_COLOR);
     }
@@ -276,10 +352,12 @@ export function createLightning(kit: Kit): SceneSystem {
     onEvent(event) {
       if (event.type === 'thunder') strike(event);
       else if (event.type === 'skyfall') fall(event);
+      else if (event.type === 'boltCaught') take(event);
       else if (event.type === 'relic' && event.family === 'pierce') answer(event);
     },
     update(frame, sim) {
       gather(sim, frame.foeDt);
+      crackle(sim.laden, frame.simDt);
       for (const bolt of pool.items) {
         const t = progress(bolt, clock.now);
         if (t < 0) continue;

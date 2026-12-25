@@ -162,6 +162,8 @@ export class Feeling {
         return { shake: event.hostile ? 0.45 : 0.3 };
       case 'skyfall':
         return { shake: 0.42, stop: 0.04 };
+      case 'boltCaught':
+        return { shake: event.great ? 0.6 : 0.45, stop: event.great ? 0.13 : 0.09, weight: ALWAYS };
       case 'artDraw':
         return { shake: event.round ? 0.18 : 0.5 };
       case 'rivalCut':

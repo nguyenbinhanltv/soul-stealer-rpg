@@ -30,6 +30,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **The last stroke.** *Đoạn Hồn*: a boss whose strength is spent does not fall. It goes down on its knees and waits for five seconds, its fire guttering. Dash through it, from as far as nine metres, and the picture cuts to the edge of the water: everything turns to ink, the sword goes home, and behind his back the giant slides apart in two halves. The dragon rears up for one last cry, and the skull of the giant skeleton splits from top to bottom.
 - **The guardians.** *Hộ Pháp*: a boss that falls by the last stroke does not leave. Its soul stands up out of the halves, and from then on it serves the ronin. One Flash calls them, one after the other. The warden rises at his back, as tall as a house, and sweeps the pond with one blow. His own reflection goes ten steps through a crowd, and all of them are struck as its sword goes home. The dragon leaps over his head and hunts them down, the giant skeleton claps its hands together on the thickest of them, and the fox sits down behind him and sends a fire after each. The more of them serve him, the sooner the next one is ready.
 - **Omens from wave 11 on.** Thunder rain, a blood moon and an eclipse each change one rule.
+- **Heaven tries him.** *Độ Kiếp*: whoever rises to a new rank answers for it. Once the wave is over, the clouds wind up into an eye, the pond mirrors them, and lightning comes down on him, one bolt after another and a great one at the end. He can dash clear. Or he slashes as it falls: *Dẫn Lôi* takes the bolt on the raised sword and leads it into his flying blades, and their next blows leap on as thunder. Heaven leaves him his last breath and gives back most of what it took, and whoever is not touched once comes out of it stronger.
 - **Blessings.** Three lotuses open between waves, and he may take the gift of one. There are eight, with three levels each.
 - **Twin lotuses.** Every blessing has a twin. Bring both to the second level and they wake *Song Liên*, a bond that does what neither does alone: a dash calls lightning down, the flying blades set out with the crescent, still water stirs his fervor, or healing beyond full health becomes a mail of petals.
 - **The blood oath.** From wave 9 on a black lotus sometimes opens beside the three. It holds *Huyết Thệ*, one strength and one burden, both for the rest of the run: deeper cuts, but souls hardly heal; shorter waits for everything, but a third of his health is gone; or twice the souls for his blades, but every foe is quicker and hits harder. He may swear once, or walk past it.
@@ -92,6 +93,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Vong Thuyền: he cuts a soul lantern down | The ferryman does not let go of them easily |
 | ![The ronin standing side-on upon a glowing sword that leaves two lines of light on the water, by the shore](docs/images/ride.jpg) | ![The ronin back on his feet, and the sword shooting ahead of him between streaks of light](docs/images/ride-dart.jpg) |
 | Riding the sword along the shore | He leaps off, and it shoots on |
+| ![The ronin alone on a pond that has risen over the stones, in the middle of a dark whirl of clouds that the water mirrors](docs/images/ordeal.jpg) | ![A bolt of lightning striking the raised sword of the ronin and running on into every one of his flying blades, inside a wide red ring](docs/images/ordeal-caught.jpg) |
+| Độ Kiếp: the clouds close over him | Dẫn Lôi: the great bolt goes into his blades |
 | ![A page of the book: the horned head of a blue dragon above dark water, a list of names on the left and its story on the right](docs/images/book.jpg) | ![The same page with a red strip across the water, along which the dragon will strike at the ronin](docs/images/book-moves.jpg) |
 | Vạn Hồn Lục, the book of souls | It shows what it does |
 | ![A white crane with black wing tips leaning into a turn beside the ronin and his fan of swords](docs/images/crane.jpg) | ![The crane, wings folded, falling on a husk that has raised its claw behind the ronin](docs/images/crane-stoops.jpg) |
@@ -209,7 +212,7 @@ The game is a static site built with Vite, Three.js, React and TypeScript. The r
 
 The nine flying weapons are painted by code as well: `scripts/blender/models/blades.py` describes each of them once, and both the mesh and its picture come from that description. [docs/flying-blades-plan.md](docs/flying-blades-plan.md) tells what they mean.
 
-The ronin is made differently. His figure comes from the Character workshop of AAA Studio and lies finished in `scripts/ronin/figure.glb`; his twenty-nine clips are written in code beside it. `pnpm assets:build --only ronin` puts both together without Blender.
+The ronin is made differently. His figure comes from the Character workshop of AAA Studio and lies finished in `scripts/ronin/figure.glb`; his thirty clips are written in code beside it. `pnpm assets:build --only ronin` puts both together without Blender.
 
 Commit the GLB files together with the manifest. The game requests each model with its hash from the manifest, so browsers fetch a changed model again.
 

@@ -4,6 +4,18 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Độ Kiếp, the ordeal
+
+- Whoever rises to a new rank is tried by heaven for it, as in the tales of those who seek to become immortal. Once the last foe of the wave has fallen, the clouds wind up over the pond, and lightning comes down on him: three bolts for the first rank, one more for every rank after that, nine at most. Every rank with a name of its own is tried for, and beyond those one in three.
+- The circle that shows where a bolt comes down goes after him until shortly before. From the second rank on others fall beside it. The last bolt is a great one, far too wide to walk away from.
+- He can dash clear. Or he slashes as it falls: *Dẫn Lôi*, he holds the sword up to heaven with both hands, and the bolt runs down the steel into his flying blades. That is *Lôi Kiếm*: their next four blows, eight for the great one, let lightning leap from whoever they strike to two others. The thunder rain, an omen since long ago, can be caught in the same way.
+- Heaven wants to see him stronger, not dead. It leaves him his last breath, and gives back three quarters of what it has taken. Whoever is not touched once is tempered as if he had survived another wave. The next wave and the lotuses wait until it is over.
+- New to see: a whirl of clouds with a dark eye. The pond wells up over the stones and mirrors it, so that he stands in the middle of the sky. On the lowest quality, where there is no mirror, the water draws the whirl itself. A clip for the ronin, his thirtieth: the sword goes up, the blow drives him into his knees, and he sweeps it down to his side. Arcs that run from the sword into every blade and keep crackling there, a ring over his head that closes as the bolt comes. Known sounds at other pitches.
+- Rules in `src/game/ordeal.ts` and `src/game/bolts.ts`, numbers in `ORDEAL` and `LEVIN` (`src/game/config.ts`), sky in `src/render/world/sky.ts`, light in `src/render/vfx/lightning.ts`, tests in `tests/ordeal.test.ts`, pictures from `pnpm verify:web --part ordeal`.
+- The first set of rules punished him for rising: every ordeal cost a sensible player a fifth of his health, and a run ended almost two waves earlier. So heaven gives back most of it now, and comes less often late in a run, where an expert had to go through twelve of them.
+- Balance, 400 runs each: sensible play ends in wave 21.7 on average (21.4 before), expert play in wave 28.1 (27.5 before), and no wave ends more than one run in six
+- Chosen with 17 of 20 points: full marks for feel and for looks, four for cost, three for scope.
+
 ### 2026-12-25: Cửu Vĩ Hồ, the nine-tailed fox
 
 - A fifth lord. After the warden the other four come in an order that the seed of a run decides, so she may be met in wave 10 or not before wave 25.
@@ -603,4 +615,5 @@ What was added after the first release, newest first, and what may come next.
 
 ## Ideas
 
+- *Bách Quỷ Dạ Hành*, the night parade of a hundred ghosts: a procession with a gong crosses the pond, and whoever moves while it looks at him has it upon him.
 - A sandbox to try things out in (11 of 20). The inspector that was to go with it is there.

@@ -1,6 +1,7 @@
 /** Phản Kiếm: a ring that closes where a blow is about to meet him, and the clash of blades if his own is there in time. */
 import { Vector3 } from 'three';
 import { isBoss, PARRY } from '../../game/config';
+import { SKY } from '../../game/parry';
 import type { GameEvent, SimState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import type { Glint } from './glints';
@@ -16,6 +17,8 @@ const SPRAY: SparkRecipe = { kind: 'drop', life: [0.35, 0.7], size: [0.025, 0.05
 
 /** Height of the swords where they meet, and the radii between which the ring closes. */
 const HEIGHT = 1.28;
+/** The same for a bolt out of the sky, which he meets with the point of his sword. */
+const ABOVE = 2.35;
 const RING = { from: 1.35, to: 0.24, line: 0.055 };
 
 export function createParry(kit: Kit): SceneSystem {
@@ -35,15 +38,17 @@ export function createParry(kit: Kit): SceneSystem {
   const watch = ({ player, enemies }: Readonly<SimState>) => {
     const { threatId, threatIn } = player;
     const foe = threatId === 0 ? undefined : enemies.find(({ id }) => id === threatId);
-    if (!foe) {
+    if (!foe && threatId !== SKY) {
       drop();
       watched = 0;
       return;
     }
     const { now } = clock;
-    const away = Math.max(0.01, Math.hypot(foe.x - player.x, foe.z - player.z));
-    const reach = Math.min(PARRY.reach, away);
-    meets.set(player.x + ((foe.x - player.x) / away) * reach, HEIGHT, player.z + ((foe.z - player.z) / away) * reach);
+    if (foe) {
+      const away = Math.max(0.01, Math.hypot(foe.x - player.x, foe.z - player.z));
+      const reach = Math.min(PARRY.reach, away);
+      meets.set(player.x + ((foe.x - player.x) / away) * reach, HEIGHT, player.z + ((foe.z - player.z) / away) * reach);
+    } else meets.set(player.x, ABOVE, player.z);
     if (watched !== threatId) {
       drop();
       watched = threatId;
