@@ -240,6 +240,16 @@ export function paletteOf(biome: BiomeId, omen: OmenId | null): BiomePalette {
 /** Souls and everything the player's blades do reads cold; everything hostile reads hot. */
 export const SOUL_COLOR = c('#5ff0ff');
 export const HOSTILE_COLOR = c('#ff3a1f');
+/**
+ * What warns him can be told from souls by everybody, but not from grass, moss and maples: to whoever cannot tell red
+ * from green a vermilion strip is a dark one on dark stone. Yellow is brighter than any ground, and lies far from cyan
+ * for every kind of eye.
+ */
+const WARNING = { vermilion: '#ff3a1f', yellow: '#ffe11f' } as const;
+export type WarningColor = keyof typeof WARNING;
+
+/** Everybody who shows something hostile looks at the same colour, so it changes for all of them at once. */
+export const setWarning = (color: WarningColor): Color => HOSTILE_COLOR.set(WARNING[color]);
 export const SLASH_COLOR = c('#e8fbff');
 
 /** Hostile, so all of them are warm: the gold of a shield, an ember about to burst, the rose at the hem of a shadow. */

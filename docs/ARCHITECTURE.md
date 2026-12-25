@@ -360,6 +360,15 @@ Browsers send no events for a gamepad. `PadReader` (`engine/gamepad.ts`) asks fo
 - `HudState.pad` says which gamepad is in hand, if any. `KeyHint` and `ControlList` then draw its buttons instead of keys, and the buttons on the glass go away. Any key or touch turns that back.
 - The camera remembers its hardest shake (`takeJolt`), and the gamepad gets the same.
 
+## Settings
+
+`engine/settings.ts` keeps what the player has touched (`Chosen`), and `settingsOf` adds the rest from the device and the system each time. So a default can still change, and a laptop does not inherit the quality of a desk.
+
+- `GameApp.set` keeps a change, and `applySettings` hands on what everything comes to: camera, flashes, sound, quality, keys. It is the only place that does.
+- A new field needs a type, its choices in `ALLOWED`, a default, and a line in `ui/screens/Settings.tsx`. What is not among its choices is dropped when it is read.
+- Whatever changes the rules of a run has to go through the tape. Auto-slash does: `clearUp` sets it before a run begins, and later `turnsAuto` presses the key for it.
+- The colour of warnings is one shared `Color` (`HOSTILE_COLOR`), changed in place. Do not make a copy of it that is kept. The HUD follows by `data-warning`, and `post.ts` spares it from the grey of slowed time with `uYellow`.
+
 ## Beyond the edge
 
 `Sight` (`render/beyond.ts`) knows the picture as the camera has it. `isBeyond` says whether a place is outside of it or under a panel, and `wayTo` which way it lies from the ronin, also for whoever stands behind the camera: a straight line over the water stays one in the picture, so its direction follows from both ends without dividing by the depth.
@@ -401,7 +410,7 @@ Where the interface lies is asked of the page itself (`ui/panels.ts`), about twi
 
 - `Feeling` remembers only what it needs to know how somebody fell: the last blow, and who fell in the last quarter of a second. It lives outside the simulation, which goes on in whole ticks and knows nothing of stops.
 - Stops are rationed, one in 0.28 seconds. In between, only one with more `weight` gets through: a kill after a critical blow, and always a parry or the end of a lord.
-- With reduced motion the last of a wave gets no slow motion and no look aside, and every shake is a seventh of itself.
+- The settings have the last word: `stops` for stops and slow motion, `shake` for every shake, `looks` for all that takes the camera away from him. A request for less motion turns off the last two.
 
 ## Sound
 

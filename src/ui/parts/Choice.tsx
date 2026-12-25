@@ -1,7 +1,6 @@
 /** One-of-many choices, as a labelled row of toggle buttons. */
 import type { ReactNode } from 'react';
 import type { Span } from '../../../server/protocol';
-import type { SoundLevel } from '../../audio/Soundscape';
 import { BIOME_NAMES, BIOME_ORDER } from '../../game/config';
 import type { BiomeId } from '../../game/types';
 import type { QualityLevel } from '../../render/contracts';
@@ -25,7 +24,7 @@ interface ChoiceProps<T extends string> {
   onChange(value: T): void;
 }
 
-function Choice<T extends string>({ label, className, options, value, onChange }: ChoiceProps<T>) {
+export function Choice<T extends string>({ label, className, options, value, onChange }: ChoiceProps<T>) {
   return (
     <div role="group" aria-label={label} className={`choice ${className}`}>
       {options.map((option) => (
@@ -51,7 +50,7 @@ const QUALITY_OPTIONS: readonly Option<QualityLevel>[] = [
 ];
 
 export function QualityChoice({ onChange }: { onChange(level: QualityLevel): void }) {
-  const quality = useHud((s) => s.quality);
+  const quality = useHud((s) => s.settings.quality);
   return <Choice label="Quality" className="choice--words" options={QUALITY_OPTIONS} value={quality} onChange={onChange} />;
 }
 
@@ -64,17 +63,6 @@ const PAINT_OPTIONS: readonly Option<PaintStyle>[] = [
 export function PaintChoice({ onChange }: { onChange(style: PaintStyle): void }) {
   const paint = useHud((s) => s.paint);
   return <Choice label="Painted as" className="choice--words" options={PAINT_OPTIONS} value={paint} onChange={onChange} />;
-}
-
-const SOUND_OPTIONS: readonly Option<SoundLevel>[] = [
-  { value: 'off', name: 'Off', content: 'Off' },
-  { value: 'soft', name: 'Soft', content: 'Soft' },
-  { value: 'full', name: 'Full', content: 'Full' },
-];
-
-export function SoundChoice({ onChange }: { onChange(level: SoundLevel): void }) {
-  const sound = useHud((s) => s.sound);
-  return <Choice label="Sound" className="choice--words" options={SOUND_OPTIONS} value={sound} onChange={onChange} />;
 }
 
 const SPAN_OPTIONS: readonly Option<Span>[] = [

@@ -1,15 +1,14 @@
 /** The one-way bridge from the game to React. The app writes, components read slices. */
 import { useSyncExternalStore } from 'react';
-import type { SoundLevel } from '../audio/Soundscape';
 import type { Span } from '../../server/protocol';
 import type { DuelRecord, Verdict } from '../engine/duels';
 import type { PadBrand } from '../engine/gamepad';
 import type { Downfall, Windup } from '../engine/ledger';
 import type { RunRecord } from '../engine/record';
+import { settingsOf, type Chosen, type Settings } from '../engine/settings';
 import { BLANK, type SoulRecord } from '../engine/souls';
 import type { ArmsId, Bane, BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, DamageSource, EnemyKind, Exhibit, FormationId, LordKind, OathId, OmenId, VolleyState, WavePhase } from '../game/types';
 import type { BoardView, DailyTrial, Entry, Own } from '../net/ladder';
-import type { QualityLevel } from '../render/contracts';
 import type { PassCosts } from '../render/meter';
 import type { PaintStyle } from '../render/painting';
 
@@ -177,8 +176,9 @@ export interface HudState {
   debug: boolean;
   perf: PerfSample;
   fight: FightSample | null;
-  quality: QualityLevel;
-  sound: SoundLevel;
+  settings: Settings;
+  /** They lie over the title or the pause. */
+  settingsOpen: boolean;
 }
 
 export const INITIAL_HUD: HudState = {
@@ -256,8 +256,8 @@ export const INITIAL_HUD: HudState = {
   debug: false,
   perf: { fps: 0, frameMs: 0, scriptMs: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, programs: 0, dpr: 1, passes: null },
   fight: null,
-  quality: 'high',
-  sound: 'full',
+  settings: settingsOf({}, { quality: 'high', calm: false }),
+  settingsOpen: false,
 };
 
 type Listener = () => void;
@@ -301,8 +301,11 @@ export interface GameCommands {
   toTitle(): void;
   setBiome(biome: BiomeId): void;
   setArms(arms: ArmsId): void;
-  setQuality(level: QualityLevel): void;
-  setSound(level: SoundLevel): void;
+  openSettings(): void;
+  closeSettings(): void;
+  /** What he sets stays set, until he takes all of it back. */
+  set(patch: Chosen): void;
+  resetSettings(): void;
   toggleSound(): void;
   toggleAuto(): void;
   changeFormation(): void;

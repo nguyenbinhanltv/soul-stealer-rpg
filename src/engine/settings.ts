@@ -1,0 +1,81 @@
+/**
+ * What the player has set for himself. Only what he has touched is kept, so that everything else follows the device:
+ * the quality its graphics card, and how much moves the wish of the system. He always has the last word.
+ */
+import type { SoundLevel } from '../audio/Soundscape';
+import type { QualityLevel } from '../render/contracts';
+import type { WarningColor } from '../render/palette';
+
+const KEY = 'hon-kiem.settings';
+/** Goes up when a field changes its meaning. A field that is added or that goes needs no new one. */
+const VERSION = 1;
+/** Where the sound level was kept before there were settings. */
+const OLD_SOUND = 'hon-kiem.sound';
+
+export type Strength = 'off' | 'soft' | 'full';
+export type Volume = 0 | 25 | 50 | 75 | 100;
+
+export interface Settings {
+  autoSlash: boolean;
+  /** Time stands still on a heavy hit, and crawls after the last of a wave. */
+  stops: boolean;
+  quality: QualityLevel;
+  shake: Strength;
+  flashes: Strength;
+  /** The camera leaves him now and then: for the entrance of a lord, for a last stroke, for a new season. */
+  looks: boolean;
+  warning: WarningColor;
+  sound: SoundLevel;
+  music: Volume;
+  effects: Volume;
+}
+
+/** What he has touched. */
+export type Chosen = Readonly<Partial<Settings>>;
+
+/** All that a field may be, in the order in which it is offered. */
+export const ALLOWED: { readonly [K in keyof Settings]: readonly Settings[K][] } = {
+  autoSlash: [true, false],
+  stops: [true, false],
+  quality: ['low', 'medium', 'high'],
+  shake: ['off', 'soft', 'full'],
+  flashes: ['off', 'soft', 'full'],
+  looks: [true, false],
+  warning: ['vermilion', 'yellow'],
+  sound: ['off', 'soft', 'full'],
+  music: [0, 25, 50, 75, 100],
+  effects: [0, 25, 50, 75, 100],
+};
+
+export const SHARE: Record<Strength, number> = { off: 0, soft: 0.4, full: 1 };
+
+/** `calm`: the system has been asked for less motion. */
+export function settingsOf(chosen: Chosen, { quality, calm }: { quality: QualityLevel; calm: boolean }): Settings {
+  const strength = calm ? 'off' : 'full';
+  return { autoSlash: true, stops: true, quality, shake: strength, flashes: strength, looks: !calm, warning: 'vermilion', sound: 'full', music: 100, effects: 100, ...chosen };
+}
+
+const isAllowed = (field: string, value: unknown): boolean => Object.hasOwn(ALLOWED, field) && (ALLOWED[field as keyof Settings] as readonly unknown[]).includes(value);
+
+const fitting = (kept: object): Chosen => Object.fromEntries(Object.entries(kept).filter(([field, value]) => isAllowed(field, value)));
+
+export function readChosen(): Chosen {
+  try {
+    const kept = localStorage.getItem(KEY);
+    if (kept === null) return fitting({ sound: localStorage.getItem(OLD_SOUND) });
+    const { version, chosen } = JSON.parse(kept) as { version?: unknown; chosen?: unknown };
+    // A page that is older than the record cannot know what its fields mean.
+    if (typeof version === 'number' && version <= VERSION && chosen !== null && typeof chosen === 'object') return fitting(chosen);
+  } catch {
+    // Storage can be blocked or hold anything. Everything then follows the device.
+  }
+  return {};
+}
+
+export function writeChosen(chosen: Chosen): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ version: VERSION, chosen }));
+  } catch {
+    // It then lasts for this visit only.
+  }
+}

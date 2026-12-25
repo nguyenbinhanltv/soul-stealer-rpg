@@ -128,7 +128,7 @@ export function Inspector({ game }: { game: GameCommands }) {
     <>
       <Rows rows={FIGURES.map(([label, read]) => [label, read(perf)])} />
       <Passes />
-      <QualityChoice onChange={(level) => game.setQuality(level)} />
+      <QualityChoice onChange={(level) => game.set({ quality: level })} />
       <Fight />
     </>
   );

@@ -10,6 +10,7 @@ import { Loading } from './screens/Loading';
 import { Paused } from './screens/Paused';
 import { Picture } from './screens/Picture';
 import { Record } from './screens/Record';
+import { Settings } from './screens/Settings';
 import { Title } from './screens/Title';
 import { Verdict } from './screens/Verdict';
 import { useHud, type GameCommands } from './store';
@@ -39,6 +40,8 @@ const PLAY_GUARDS = {
 export function Interface({ game }: { game: PlayableGame | null }) {
   const screen = useHud((s) => s.screen);
   const ladder = useHud((s) => s.ladderOpen);
+  const settings = useHud((s) => s.settingsOpen);
+  const warning = useHud((s) => s.settings.warning);
   const entrance = useHud((s) => s.entrance);
   const pad = useHud((s) => s.pad);
   // Whoever has a gamepad in hand needs no buttons on the glass.
@@ -47,7 +50,7 @@ export function Interface({ game }: { game: PlayableGame | null }) {
   const menu = { touch, open: true };
 
   return (
-    <div className="ui" data-touch={touch} data-pad={pad ?? undefined} data-ladder={ladder} data-entrance={entrance} {...(playing ? PLAY_GUARDS : {})}>
+    <div className="ui" data-touch={touch} data-pad={pad ?? undefined} data-ladder={ladder} data-settings={settings} data-warning={warning} data-entrance={entrance} {...(playing ? PLAY_GUARDS : {})}>
       {game && (
         <>
           <Fading when={playing || screen === 'paused' || screen === 'dead' || screen === 'verdict'}>{() => <Hud game={game} active={playing} touch={touch} />}</Fading>
@@ -60,6 +63,7 @@ export function Interface({ game }: { game: PlayableGame | null }) {
           <Fading when={screen === 'dead'}>{(open) => <Fallen {...menu} game={game} open={open} />}</Fading>
           <Fading when={screen === 'verdict'}>{(open) => <Verdict {...menu} game={game} open={open} />}</Fading>
           <Fading when={ladder}>{(open) => <Ladder {...menu} game={game} open={open} />}</Fading>
+          <Fading when={settings}>{(open) => <Settings {...menu} game={game} open={open} />}</Fading>
         </>
       )}
       <Fading when={screen === 'loading'}>{() => <Loading />}</Fading>

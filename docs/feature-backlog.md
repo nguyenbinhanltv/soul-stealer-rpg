@@ -4,6 +4,14 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: settings that are kept
+
+- One page for all that can be set, over the title and over the pause: auto-slash, whether heavy hits stop time, quality, shake of the camera, whether it may leave him, flashes, and the volume of everything, of the music, and of blades, foes and signals. A change is seen and heard at once.
+- **Warnings in yellow** for whoever cannot tell red from green: strips, rings, arrows, bolts and the low health of the HUD. A test compares both colours with the ground of every season as such eyes see it.
+- Only what he has touched is kept. Everything else goes on following the device and the system: a request for less motion means no shake, no flashes and a camera that stays with him, until he says otherwise. Shake and slow motion can now be had one without the other.
+- In a run that waits, auto-slash is passed on as if he had pressed the key, so the tape of the run stays true and the leaderboard still plays it again.
+- `src/engine/settings.ts` holds the record (`hon-kiem.settings`), which has a version and survives storage that is blocked or full of nonsense. `GameApp.applySettings` hands everything on. Tests in `tests/settings.test.ts`, pictures from `pnpm verify:web --part settings`.
+
 ### 2026-12-25: Nhật Luyện, the trial of the day
 
 - Once a day there is one run that is the same for everybody: same season, same omen over every wave, same arms, same foes at the same places. It can be taken as often as he likes until midnight in Greenwich, and his best counts.

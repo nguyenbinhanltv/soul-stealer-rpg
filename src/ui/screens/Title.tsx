@@ -22,11 +22,11 @@ function BestRun() {
   );
 }
 
-/** The only setting on the title, for whoever opens the game in a quiet room. */
+/** The one setting that is on the title itself, for whoever opens the game in a quiet room. */
 function SoundToggle({ onToggle }: { onToggle(): void }) {
-  const on = useHud((s) => s.sound !== 'off');
+  const on = useHud((s) => s.settings.sound !== 'off');
   return (
-    <button type="button" className="tool title__sound" aria-label="Sound" aria-pressed={on} title="Sound (M)" {...tap(onToggle)}>
+    <button type="button" className="tool" aria-label="Sound" aria-pressed={on} title="Sound (M)" {...tap(onToggle)}>
       <Icon name={on ? 'sound' : 'silence'} />
     </button>
   );
@@ -47,7 +47,7 @@ function useEnterToBegin(open: boolean, game: GameCommands): void {
 
 export function Title({ game, open, touch }: MenuScreenProps<GameCommands>) {
   const begin = useRef<HTMLButtonElement>(null);
-  const covered = useHud((s) => s.ladderOpen);
+  const covered = useHud((s) => s.ladderOpen || s.settingsOpen);
   useFocusWhen(open && !covered, begin);
   useEnterToBegin(open && !covered, game);
 
@@ -72,7 +72,12 @@ export function Title({ game, open, touch }: MenuScreenProps<GameCommands>) {
       <ArmsChoice onChange={(arms) => game.setArms(arms)} />
       <SeasonChoice onChange={(biome) => game.setBiome(biome)} />
       <ControlList touch={touch} compact />
-      <SoundToggle onToggle={() => game.toggleSound()} />
+      <div className="title__tools" role="group" aria-label="Settings">
+        <SoundToggle onToggle={() => game.toggleSound()} />
+        <button type="button" className="tool" aria-label="Settings" title="Settings" {...tap(() => game.openSettings())}>
+          <Icon name="settings" />
+        </button>
+      </div>
     </Menu>
   );
 }

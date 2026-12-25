@@ -50,10 +50,11 @@ void paint(vec3 light, float cover) {
 float spread(float n) { return saturate((n - 0.27) * 2.2); }
 // The shade a light falls to as it cools: cyan sinks into blue, vermilion into dark red.
 vec3 deepen(vec3 tint) { return tint * (tint * 0.6 + 0.02) * vec3(0.8, 0.55, 1.0); }
-// The shade it rises to at its hottest: nearly white for cold colours, molten gold for warm ones.
+// The shade it rises to at its hottest: nearly white for cold colours, molten gold for warm ones, and pale for a yellow that warns.
 vec3 kindle(vec3 tint) {
   float warm = smoothstep(0.1, 0.6, tint.r - tint.b);
-  return mix(mix(tint, vec3(1.0), 0.76), vec3(1.0, 0.52, 0.17), warm);
+  vec3 molten = mix(vec3(1.0, 0.52, 0.17), vec3(1.0, 0.88, 0.5), smoothstep(0.62, 0.72, tint.g));
+  return mix(mix(tint, vec3(1.0), 0.76), molten, warm);
 }
 `;
 

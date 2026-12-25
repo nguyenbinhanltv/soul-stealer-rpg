@@ -1,0 +1,123 @@
+/** What the player has set: it is kept, it survives whatever the storage holds, and it goes before the wishes of the system. */
+import { readdirSync, readFileSync } from 'node:fs';
+import { Color } from 'three';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ALLOWED, readChosen, settingsOf, writeChosen } from '../src/engine/settings';
+import { BIOME_ORDER } from '../src/game/config';
+import { HOSTILE_COLOR, PALETTES, setWarning, SOUL_COLOR } from '../src/render/palette';
+
+const KEY = 'hon-kiem.settings';
+const DEVICE = { quality: 'medium', calm: false } as const;
+
+let drawer: Map<string, string>;
+beforeEach(() => {
+  drawer = new Map();
+  vi.stubGlobal('localStorage', { getItem: (key: string) => drawer.get(key) ?? null, setItem: (key: string, value: string) => void drawer.set(key, value) });
+});
+afterEach(() => {
+  setWarning('vermilion');
+  vi.unstubAllGlobals();
+});
+
+describe('what is kept', () => {
+  it('is what he has touched, and nothing else', () => {
+    expect(readChosen()).toEqual({});
+    writeChosen({ shake: 'soft', music: 25, autoSlash: false });
+    expect(readChosen()).toEqual({ shake: 'soft', music: 25, autoSlash: false });
+    expect(settingsOf(readChosen(), DEVICE)).toMatchObject({ shake: 'soft', music: 25, autoSlash: false, quality: 'medium', flashes: 'full' });
+    // Another device, another quality, because he has never asked for one.
+    expect(settingsOf(readChosen(), { quality: 'low', calm: false }).quality).toBe('low');
+  });
+
+  it('may be blocked, broken, or from another time', () => {
+    for (const kept of ['', 'null', '7', '[]', '{"version":1}', '{"version":1,"chosen":null}', '{"version":"1","chosen":{"shake":"off"}}', '{"version":99,"chosen":{"shake":"off"}}', '{"chosen"']) {
+      drawer.set(KEY, kept);
+      expect(readChosen(), kept).toEqual({});
+    }
+    drawer.set(KEY, JSON.stringify({ version: 1, chosen: { shake: 'wild', music: 30, effects: '50', flashes: 'soft', toString: true, quality: null, looks: 'true', sound: 'soft' } }));
+    expect(readChosen()).toEqual({ flashes: 'soft', sound: 'soft' });
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+      setItem: () => {
+        throw new Error('blocked');
+      },
+    });
+    expect(readChosen()).toEqual({});
+    expect(() => writeChosen({ stops: false })).not.toThrow();
+  });
+
+  it('takes over the sound level from before there were settings', () => {
+    drawer.set('hon-kiem.sound', 'off');
+    expect(readChosen()).toEqual({ sound: 'off' });
+    writeChosen({ sound: 'full' });
+    expect(readChosen()).toEqual({ sound: 'full' });
+    drawer.clear();
+    drawer.set('hon-kiem.sound', 'loud');
+    expect(readChosen()).toEqual({});
+  });
+});
+
+describe('less motion', () => {
+  it('sets the defaults, and he has the last word', () => {
+    const calm = { quality: 'high', calm: true } as const;
+    expect(settingsOf({}, calm)).toMatchObject({ shake: 'off', flashes: 'off', looks: false, stops: true });
+    expect(settingsOf({ shake: 'full', looks: true }, calm)).toMatchObject({ shake: 'full', flashes: 'off', looks: true });
+    expect(settingsOf({ flashes: 'off' }, DEVICE)).toMatchObject({ shake: 'full', flashes: 'off', looks: true });
+  });
+
+  it('offers every default among the choices', () => {
+    for (const calm of [true, false]) for (const [field, value] of Object.entries(settingsOf({}, { quality: 'high', calm }))) expect(ALLOWED[field as keyof typeof ALLOWED], field).toContain(value);
+  });
+});
+
+/** How a colour looks to whoever lacks the cones for red, or those for green, in linear light (Viénot 1999). */
+const EYES: Record<string, readonly number[]> = {
+  protan: [0.11238, 0.88762, 0, 0.11238, 0.88762, 0, 0.00401, -0.00401, 1],
+  deutan: [0.29275, 0.70725, 0, 0.29275, 0.70725, 0, -0.02234, 0.02234, 1],
+};
+
+/** OKLab, in which distances are about as large as they look. */
+function lab({ r, g, b }: Color, eye?: readonly number[]) {
+  const [R, G, B] = eye ? [0, 3, 6].map((i) => Math.max(0, eye[i] * r + eye[i + 1] * g + eye[i + 2] * b)) : [r, g, b];
+  const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
+  const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
+  const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+const apart = (a: Color, b: Color, eye?: readonly number[]) => Math.hypot(...lab(a, eye).map((v, i) => v - lab(b, eye)[i]));
+
+describe('the colour of warnings', () => {
+  it('changes for everybody who holds it', () => {
+    const held = HOSTILE_COLOR;
+    const before = held.getHex();
+    setWarning('yellow');
+    expect(held.getHex()).not.toBe(before);
+    setWarning('vermilion');
+    expect(held.getHex()).toBe(before);
+  });
+
+  it('is copied by nobody who would keep the old one', () => {
+    const views = new URL('../src/render/', import.meta.url);
+    const keep = readdirSync(views, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.ts') && /(HOSTILE_COLOR|COLORS\.hostile)\.(clone|getHex)|new Color\((HOSTILE_COLOR|COLORS\.hostile)/.test(readFileSync(new URL(file, views), 'utf8')));
+    expect(keep).toEqual([]);
+  });
+
+  it('in yellow stands out from every ground, and from souls, for whoever cannot tell red from green', () => {
+    for (const [name, eye] of Object.entries(EYES)) {
+      const against = () => BIOME_ORDER.flatMap((biome) => [PALETTES[biome].leafA, PALETTES[biome].leafB, PALETTES[biome].waterShallow, PALETTES[biome].hemiGround]).map((ground) => apart(HOSTILE_COLOR, ground, eye));
+      setWarning('vermilion');
+      const red = Math.min(...against());
+      setWarning('yellow');
+      const yellow = Math.min(...against());
+      expect(yellow, name).toBeGreaterThan(red);
+      expect(apart(HOSTILE_COLOR, SOUL_COLOR, eye), name).toBeGreaterThan(0.2);
+    }
+  });
+
+  it('is shown on the page of settings as it is in the game', () => {
+    const css = readFileSync(new URL('../src/styles/settings.css', import.meta.url), 'utf8');
+    for (const color of ALLOWED.warning) expect(css).toContain(`#${setWarning(color).getHexString()}`);
+  });
+});

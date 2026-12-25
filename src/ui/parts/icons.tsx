@@ -1,7 +1,7 @@
 /** Line icons on a 24-unit grid, drawn in the current text colour. */
 import type { BiomeId } from '../../game/types';
 
-export type IconName = BiomeId | 'pause' | 'performance' | 'slash' | 'dash' | 'volley' | 'wheel' | 'sound' | 'silence';
+export type IconName = BiomeId | 'pause' | 'performance' | 'slash' | 'dash' | 'volley' | 'wheel' | 'sound' | 'silence' | 'settings';
 
 interface Drawing {
   path: string;
@@ -19,6 +19,7 @@ export const DRAWINGS: Record<IconName, Drawing> = {
   performance: { path: 'M3 16.500L8 10.500L12 14L16.500 6.500L21 12.500' },
   sound: { path: 'M4 9.500H7.500L12 5.500V18.500L7.500 14.500H4ZM15.500 9A4.300 4.300 0 0 1 15.500 15M18 6.500A8 8 0 0 1 18 17.500' },
   silence: { path: 'M4 9.500H7.500L12 5.500V18.500L7.500 14.500H4ZM16 9.500L21 14.500M21 9.500L16 14.500' },
+  settings: { path: 'M4 7H13M17.600 7H20M4 12H6.400M11 12H20M4 17H12M16.600 17H20M15.300 4.700A2.300 2.300 0 1 0 15.301 4.700M8.700 9.700A2.300 2.300 0 1 0 8.701 9.700M14.300 14.700A2.300 2.300 0 1 0 14.301 14.700' },
   slash: { path: 'M3.500 18C6.500 9 12.500 4 21 4.500C15 7 9 11 3.500 18Z' },
   dash: { path: 'M3 8H10M5 12H12M3 16H10M14 6L20 12L14 18' },
   wheel: { path: 'M12 8.500L10.500 3.500C13.500 2.300 17 3 19 5M12 8.500C10.800 8.500 9.600 9.100 9 10', turns: 4 },

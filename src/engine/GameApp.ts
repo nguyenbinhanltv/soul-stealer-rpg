@@ -24,6 +24,7 @@ import type { FrameInfo, PlayerAnchors, QualityLevel, RenderContext, SceneSystem
 import { Environment } from '../render/environment';
 import { PassMeter } from '../render/meter';
 import type { PaintStyle } from '../render/painting';
+import { setWarning } from '../render/palette';
 import { PostPipeline } from '../render/post';
 import { defaultQuality, Governor, QUALITY, settingsFor, stepsOf } from '../render/quality';
 import { Stage } from '../render/stage';
@@ -37,6 +38,7 @@ import { readArms, writeArms } from './arms';
 import { enter, judge, readDuels, writeDuels } from './duels';
 import { ALWAYS, Feeling, LAST_OF_WAVE, type Feel } from './feel';
 import { InputController } from './input';
+import { readChosen, settingsOf, SHARE, writeChosen, type Chosen, type Settings } from './settings';
 import { Ledger, Recent, windupsOf } from './ledger';
 import { readRecord, surpasses, writeRecord, type RunRecord } from './record';
 import { fell, forge, isKnown, meet, readSouls, writeSouls } from './souls';
@@ -159,11 +161,16 @@ export class GameApp implements GameCommands {
   private readonly spot = new Vector3();
   private bannerId = 0;
   private audible: Exclude<SoundLevel, 'off'> = 'full';
+  private readonly motion = matchMedia('(prefers-reduced-motion: reduce)');
+  /** What the player has set, and what that comes to on this device. */
+  private chosen = readChosen();
+  private settings: Settings;
+  /** He has turned auto-slash on or off while the fight stood still. The simulation hears of it with the next tick. */
+  private turnsAuto = false;
   private perfTime = 0;
   private perfFrames = 0;
   /** Milliseconds the page has been at work since the last sample. */
   private perfBusy = 0;
-  private quality: QualityLevel;
   /** Turned off by the automated check, which needs a stable resolution. */
   adaptive = true;
   /** Stops the simulation but keeps drawing, so the automated check can photograph an exact moment. */
@@ -172,9 +179,10 @@ export class GameApp implements GameCommands {
   constructor(
     private readonly host: HTMLElement,
     private readonly hud: HudStore,
-    quality: QualityLevel = defaultQuality(),
+    private readonly fitting: QualityLevel = defaultQuality(),
   ) {
-    this.quality = quality;
+    this.settings = settingsOf(this.chosen, { quality: fitting, calm: this.motion.matches });
+    const { quality } = this.settings;
     this.governor = new Governor(stepsOf(quality));
     // MSAA happens on the HDR target, so the canvas itself needs neither samples nor depth.
     this.renderer = new WebGLRenderer({ antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
@@ -193,7 +201,7 @@ export class GameApp implements GameCommands {
     this.post = new PostPipeline(this.renderer, this.meter, settingsFor(quality, window.devicePixelRatio));
 
     this.input = new InputController(host, {
-      onPause: () => (this.painting ? this.closePicture() : this.paused ? this.resume() : this.pause()),
+      onPause: () => (this.hud.get().settingsOpen ? this.closeSettings() : this.painting ? this.closePicture() : this.paused ? this.resume() : this.pause()),
       onDebug: () => this.toggleDebug(),
       onBiome: (index) => this.setBiome(BIOME_ORDER[index]),
       onSound: () => this.toggleSound(),
@@ -241,15 +249,10 @@ export class GameApp implements GameCommands {
     // Resizing clears the canvas, so it waits for the next frame, which draws right after.
     this.resize = new ResizeObserver(() => (this.resized = true));
     this.resize.observe(host);
-    const motion = matchMedia('(prefers-reduced-motion: reduce)');
-    const applyMotion = () => {
-      this.rig.shakeScale = motion.matches ? 0.15 : 1;
-      this.env.glareScale = motion.matches ? 0 : 1;
-    };
-    applyMotion();
-    motion.addEventListener('change', applyMotion, options);
+    this.motion.addEventListener('change', () => this.applySettings(), options);
     const duels = readDuels();
-    this.hud.set({ screen: 'loading', progress: 0, error: null, best: readRecord(), souls: readSouls(readRecord()), duels, arms: readArms(duels), quality, sound: this.sound.level });
+    this.hud.set({ screen: 'loading', progress: 0, error: null, best: readRecord(), souls: readSouls(readRecord()), duels, arms: readArms(duels) });
+    this.applySettings();
     this.ladder = new Ladder(this.hud);
     if (new URLSearchParams(location.search).has('automation')) {
       Object.assign(window, { __HON_KIEM__: { app: this, sim: this.sim, hud: this.hud } });
@@ -265,7 +268,7 @@ export class GameApp implements GameCommands {
       }
       this.assets = assets;
       const { renderer, scene, camera, env, anchors } = this;
-      const ctx: RenderContext = { renderer, scene, camera, env, anchors, dragon: { present: false, mouth: new Vector3(), spine: [] }, giant: { present: false, mouth: new Vector3(), brow: new Vector3(), heart: new Vector3(), palms: [new Vector3(), new Vector3()], splashes: [] }, stages: { own: new Stage(), rival: new Stage() }, meter: this.meter, panels: [], assets, quality: settingsFor(this.quality, window.devicePixelRatio, this.governor.given) };
+      const ctx: RenderContext = { renderer, scene, camera, env, anchors, dragon: { present: false, mouth: new Vector3(), spine: [] }, giant: { present: false, mouth: new Vector3(), brow: new Vector3(), heart: new Vector3(), palms: [new Vector3(), new Vector3()], splashes: [] }, stages: { own: new Stage(), rival: new Stage() }, meter: this.meter, panels: [], assets, quality: settingsFor(this.settings.quality, window.devicePixelRatio, this.governor.given) };
       this.ctx = ctx;
       this.systems = [...createWorldSystems(ctx), ...createActorSystems(ctx), ...createVfxSystems(ctx)];
       this.applySize();
@@ -310,7 +313,7 @@ export class GameApp implements GameCommands {
 
   start(): void {
     if (!this.ctx || this.lost) return;
-    this.endRun();
+    this.clearUp();
     this.toBeat = this.hud.get().best;
     this.presented.clear();
     this.sim.startRun({ seed: this.ladder.begin(), biome: this.sim.state.biome, arms: this.hud.get().arms });
@@ -320,7 +323,7 @@ export class GameApp implements GameCommands {
   /** The trial brings its own season and arms, and it is nobody's farthest run: the board of the day is the only one it counts for. */
   startDaily(): void {
     if (!this.ctx || this.lost) return;
-    this.endRun();
+    this.clearUp();
     const seed = this.ladder.beginDaily();
     if (seed === null) return;
     this.toBeat = null;
@@ -337,7 +340,7 @@ export class GameApp implements GameCommands {
   /** Calls a foe out of the book. */
   duel(kind: EnemyKind): void {
     if (!this.ctx || this.lost) return;
-    this.endRun();
+    this.clearUp();
     this.stillness.hearsay = false;
     // Whoever tries the same one again has seen how it comes.
     if (this.sim.state.duel?.kind !== kind) this.presented.clear();
@@ -355,6 +358,13 @@ export class GameApp implements GameCommands {
     this.openRecord();
   }
 
+  /** Before the next run or duel. The tape begins with how he strikes, so that has to be settled first. */
+  private clearUp(): void {
+    this.endRun();
+    this.sim.state.player.autoSlash = this.settings.autoSlash;
+    this.turnsAuto = false;
+  }
+
   /** Whatever it is that begins, he begins it fresh. */
   private setOut(): void {
     this.paused = false;
@@ -366,7 +376,7 @@ export class GameApp implements GameCommands {
     this.input.release();
     this.input.enabled = true;
     this.verdictLeft = 0;
-    this.hud.set({ screen: 'playing', banner: null, ladderOpen: false, duel: this.sim.state.duel?.kind ?? null, onTrial: isDaily(this.sim.state.seed), duelTime: 0, verdict: null, entrance: false });
+    this.hud.set({ screen: 'playing', banner: null, ladderOpen: false, settingsOpen: false, duel: this.sim.state.duel?.kind ?? null, onTrial: isDaily(this.sim.state.seed), duelTime: 0, verdict: null, entrance: false });
   }
 
   pause(): void {
@@ -387,7 +397,7 @@ export class GameApp implements GameCommands {
   openPicture(): void {
     this.pause();
     const { screen } = this.hud.get();
-    if (this.lost || screen !== 'paused') return;
+    if (this.lost || screen !== 'paused' || this.hud.get().settingsOpen) return;
     this.rig.roam(true);
     this.post.setPainting(this.env.uniforms.uNoise.value);
     Flinch.share = FLINCH;
@@ -448,26 +458,59 @@ export class GameApp implements GameCommands {
     this.input.enabled = false;
     this.verdictLeft = 0;
     this.sim.toTitle();
-    this.hud.set({ screen: 'title', banner: null, ladderOpen: false, duel: null });
+    this.hud.set({ screen: 'title', banner: null, ladderOpen: false, settingsOpen: false, duel: null });
   }
 
   setBiome(biome: BiomeId): void {
     this.sim.setBiome(biome);
   }
 
-  setQuality(level: QualityLevel): void {
-    if (level === this.quality) return;
-    this.quality = level;
-    this.governor.reset(stepsOf(level));
-    this.tune();
-    this.resized = true;
-    this.hud.set({ quality: level });
+  openSettings(): void {
+    this.hud.set({ settingsOpen: true });
+  }
+
+  closeSettings(): void {
+    this.hud.set({ settingsOpen: false });
+  }
+
+  set(patch: Chosen): void {
+    this.chosen = { ...this.chosen, ...patch };
+    writeChosen(this.chosen);
+    this.applySettings();
+  }
+
+  resetSettings(): void {
+    this.chosen = {};
+    writeChosen(this.chosen);
+    this.applySettings();
+  }
+
+  /** Hands on what the settings come to, to all who go by them. */
+  private applySettings(): void {
+    const before = this.settings;
+    const settings = settingsOf(this.chosen, { quality: this.fitting, calm: this.motion.matches });
+    this.settings = settings;
+    this.rig.shakeScale = SHARE[settings.shake];
+    this.rig.looks = settings.looks;
+    this.env.glareScale = SHARE[settings.flashes];
+    setWarning(settings.warning);
+    this.post.feedback.yellow = settings.warning === 'yellow';
+    if (settings.sound !== 'off') this.audible = settings.sound;
+    if (settings.sound !== this.sound.level) this.sound.setLevel(settings.sound);
+    this.sound.setVolumes(settings.music / 100, settings.effects / 100);
+    if (settings.quality !== before.quality) {
+      this.governor.reset(stepsOf(settings.quality));
+      this.tune();
+      this.resized = true;
+    }
+    if (settings.autoSlash !== before.autoSlash) this.turnsAuto = this.sim.state.player.autoSlash !== settings.autoSlash;
+    this.hud.set({ settings });
   }
 
   /** Hands on what the level comes to on this screen, less what the governor has given up. */
   private tune(): void {
     const { ctx, governor, post } = this;
-    const settings = settingsFor(this.quality, window.devicePixelRatio, governor.given);
+    const settings = settingsFor(this.settings.quality, window.devicePixelRatio, governor.given);
     // Before the first frame there is nobody to tell but the pipeline.
     if (ctx && (Object.keys(settings) as (keyof typeof settings)[]).every((key) => settings[key] === ctx.quality[key])) return;
     post.setQuality(settings);
@@ -482,15 +525,9 @@ export class GameApp implements GameCommands {
     this.hud.set({ arms });
   }
 
-  setSound(level: SoundLevel): void {
-    if (level !== 'off') this.audible = level;
-    this.sound.setLevel(level);
-    this.hud.set({ sound: level });
-  }
-
   /** Silence, and back to the level before it. */
   toggleSound(): void {
-    this.setSound(this.sound.level === 'off' ? this.audible : 'off');
+    this.set({ sound: this.settings.sound === 'off' ? this.audible : 'off' });
   }
 
   toggleAuto(): void {
@@ -699,7 +736,7 @@ export class GameApp implements GameCommands {
     if (this.hud.get().entrance && !this.rig.presenting) this.hud.set({ entrance: false });
     if (state.offer) this.lotuses = this.placesOf(state.offer);
     for (let i = 0; i < this.labels.length; i++) this.placeLabel(i);
-    this.stillness.show(this.post.feedback, this.camera, this.rig.shakeScale);
+    this.stillness.show(this.post.feedback, this.camera, this.settings.looks ? 1 : 0.15);
 
     const { feedback } = this.post;
     feedback.hurt = Math.max(0, feedback.hurt - dt * 1.8);
@@ -746,7 +783,7 @@ export class GameApp implements GameCommands {
         this.stillness.begin(event.x, event.z);
         break;
       case 'bambooCut':
-        if (event.by === 'foe') this.explain('grove', GROVE.breaks.name, 'What a foe breaks falls on friend and foe: mind the red strip');
+        if (event.by === 'foe') this.explain('grove', GROVE.breaks.name, 'What a foe breaks falls on friend and foe: mind the glowing strip');
         break;
       case 'bambooSpring':
         this.explain('grove', GROVE.spring.name, 'Dash past a stalk, and you may dash again at once');
@@ -932,11 +969,12 @@ export class GameApp implements GameCommands {
     if (shake) this.rig.shake(shake);
     if (kick) this.rig.kick(...kick);
     if (stop) this.freeze(stop, weight);
-    this.slowLeft = Math.max(this.slowLeft, crawl);
+    if (this.settings.stops) this.slowLeft = Math.max(this.slowLeft, crawl);
   }
 
   /** Brief stop on heavy hits, rationed so busy fights keep flowing: soon after another one only what weighs more gets through. */
   private freeze(seconds: number, weight: number): void {
+    if (!this.settings.stops) return;
     if (this.hitstopRest > 0 && weight <= this.hitstopWeight && weight < ALWAYS) return;
     this.hitstop = Math.max(this.hitstop, seconds);
     this.hitstopRest = 0.28;
@@ -946,7 +984,7 @@ export class GameApp implements GameCommands {
   /** The last of a wave has fallen: time crawls, the view goes there, and a ring runs out from the place. Not if motion is to be kept low. */
   private linger(): void {
     const { grave } = this.feeling;
-    if (!grave || this.rig.shakeScale !== 1) return;
+    if (!grave || !this.settings.looks) return;
     this.feel({ crawl: LAST_OF_WAVE });
     this.rig.linger(grave.x, grave.z);
     this.stillness.begin(grave.x, grave.z, 0.6);
@@ -964,7 +1002,11 @@ export class GameApp implements GameCommands {
   private nextInput(): PlayerInput {
     if (!this.input.enabled) return IDLE;
     const input = this.input.sample();
-    if (!this.rig.presenting) return input;
+    if (!this.rig.presenting) {
+      input.toggleAuto ||= this.turnsAuto;
+      this.turnsAuto = false;
+      return input;
+    }
     if (input.dash || input.volley) this.rig.dismiss();
     return IDLE;
   }
@@ -1159,7 +1201,7 @@ export class GameApp implements GameCommands {
     }
     const width = Math.max(1, this.host.clientWidth);
     const height = Math.max(1, this.host.clientHeight);
-    const dpr = Math.min(this.screenRatio || 1, QUALITY[this.quality].maxDpr) * this.governor.scale * this.finer;
+    const dpr = Math.min(this.screenRatio || 1, QUALITY[this.settings.quality].maxDpr) * this.governor.scale * this.finer;
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height, false);
     this.post.setSize(Math.floor(width * dpr), Math.floor(height * dpr));

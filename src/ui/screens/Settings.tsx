@@ -1,0 +1,97 @@
+/** All that the player can set, over the title or the pause. Every change is seen and kept at once. */
+import { useRef, type ReactNode } from 'react';
+import { ALLOWED, type Settings as Values } from '../../engine/settings';
+import { useFocusWhen } from '../hooks';
+import { Button } from '../parts/Button';
+import { Choice } from '../parts/Choice';
+import { useHud, type GameCommands } from '../store';
+import { Menu, type MenuScreenProps } from './Menu';
+
+const NAMES: Record<string, string> = { true: 'On', false: 'Off', off: 'Off', soft: 'Soft', full: 'Full', low: 'Low', medium: 'Medium', high: 'High', vermilion: 'Red', yellow: 'Yellow', 0: 'Off', 25: '25', 50: '50', 75: '75', 100: 'Full' };
+
+interface Line {
+  field: keyof Values;
+  label: string;
+  hint?: string;
+}
+
+const PARTS: readonly { title: string; lines: readonly Line[] }[] = [
+  {
+    title: 'Fight',
+    lines: [
+      { field: 'autoSlash', label: 'Auto-slash', hint: 'He strikes by himself whoever is close enough' },
+      { field: 'stops', label: 'Heavy hits stop time', hint: 'For a blink, and longer for the last of a wave' },
+      { field: 'warning', label: 'Colour of warnings', hint: 'Yellow is easier to see for whoever cannot tell red from green' },
+    ],
+  },
+  {
+    title: 'Picture',
+    lines: [
+      { field: 'quality', label: 'Quality' },
+      { field: 'shake', label: 'Camera shake' },
+      { field: 'looks', label: 'Camera leaves him', hint: 'For the entrance of a lord, a last stroke, a new season' },
+      { field: 'flashes', label: 'Flashes' },
+    ],
+  },
+  {
+    title: 'Sound',
+    lines: [
+      { field: 'sound', label: 'All of it' },
+      { field: 'music', label: 'Music, wind and rain' },
+      { field: 'effects', label: 'Blades, foes and signals' },
+    ],
+  },
+];
+
+function Setting({ field, label, hint, game }: Line & { game: GameCommands }) {
+  const value = useHud((s) => s.settings[field]);
+  const options = ALLOWED[field].map((each) => ({
+    value: String(each),
+    name: NAMES[String(each)],
+    content: (
+      <>
+        {field === 'warning' && <span className="settings__sample" data-color={each} aria-hidden="true" />}
+        {NAMES[String(each)]}
+      </>
+    ) as ReactNode,
+  }));
+  return (
+    <div className="settings__line">
+      <p className="settings__label">
+        {label}
+        {hint && <span className="settings__hint">{hint}</span>}
+      </p>
+      <Choice label={label} className="choice--words" options={options} value={String(value)} onChange={(to) => game.set({ [field]: ALLOWED[field].find((each) => String(each) === to) })} />
+    </div>
+  );
+}
+
+export function Settings({ game, open, touch }: MenuScreenProps<GameCommands>) {
+  const back = useRef<HTMLButtonElement>(null);
+  useFocusWhen(open, back);
+  return (
+    <Menu className="settings" labelledBy="settings-title" open={open} modal>
+      <div className="settings__sheet">
+        <h2 id="settings-title" className="menu__title display">
+          Settings
+        </h2>
+        <div className="settings__list" tabIndex={0} role="region" aria-labelledby="settings-title">
+          {PARTS.map(({ title, lines }) => (
+            <section key={title} className="settings__part">
+              <h3 className="menu__label">{title}</h3>
+              {lines.map((line) => (
+                <Setting key={line.field} {...line} game={game} />
+              ))}
+            </section>
+          ))}
+        </div>
+        <div className="settings__foot">
+          <Button ref={back} primary hint={touch ? undefined : 'Esc'} onClick={() => game.closeSettings()}>
+            Back
+          </Button>
+          <Button onClick={() => game.resetSettings()}>Reset all</Button>
+        </div>
+      </div>
+    </Menu>
+  );
+}
