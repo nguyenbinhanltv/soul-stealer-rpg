@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NodeIO } from '@gltf-transform/core';
+import { NodeIO, VertexLayout } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { getBounds } from '@gltf-transform/functions';
 
@@ -12,7 +12,8 @@ export const ASSET_DIR = join(ROOT, 'public/assets');
 export const MANIFEST = join(ASSET_DIR, 'manifest.json');
 export const CONTRACT = JSON.parse(readFileSync(join(ROOT, 'scripts/assets/contract.json'), 'utf8'));
 
-export const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+/** Numbers of one sort lie side by side, because they pack better that way than vertex by vertex. */
+export const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).setVertexLayout(VertexLayout.SEPARATE);
 
 const round = (n) => Math.round(n * 1000) / 1000;
 

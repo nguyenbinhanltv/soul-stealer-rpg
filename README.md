@@ -182,7 +182,7 @@ The game is a static site built with Vite, Three.js, React and TypeScript. The r
 
 ### Models
 
-`scripts/blender/models/*.py` describe the models in code. `pnpm assets:build` runs them in Blender, optimises the result and writes `public/assets/*.glb` and `manifest.json`. Use `--only blades,husk` to build just some. `pnpm assets:check` compares names, clips and budgets with `scripts/assets/contract.json`.
+`scripts/blender/models/*.py` describe the models in code. `pnpm assets:build` runs them in Blender, packs the result and writes `public/assets/*.glb` and `manifest.json`. Use `--only blades,husk` to build just some. `pnpm assets:check` compares names, clips and budgets with `scripts/assets/contract.json`.
 
 The nine flying weapons are painted by code as well: `scripts/blender/models/blades.py` describes each of them once, and both the mesh and its picture come from that description. [docs/flying-blades-plan.md](docs/flying-blades-plan.md) tells what they mean.
 

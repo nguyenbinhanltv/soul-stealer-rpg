@@ -4,6 +4,14 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: a lighter first visit
+
+- The first visit loads 8.0 MB instead of 11.8, a third less. On a line of 16 Mbit that is about two seconds. All models together went from 19.9 to 15.6 MB, which makes room for new ones under the limit of 20.
+- Nothing was taken away: the same triangles, bones, clips and pictures, in shorter numbers. Under the same light the old and the new models differ by 0.1 of 255 steps on average, and only along edges.
+- The step is `scripts/assets/lighten.mjs` and runs at the end of `pnpm assets:build`. The models that are here were packed again as they were, without Blender. `blades` and `onesword` follow when they are built the next time, because work on them is under way.
+- Measured on the live server's terms, with gzip. Loading the big foes after the title was left out: seven tenths of the weight are the pond, the trees, the ronin and his weapons, which the title needs.
+- Chosen with 15 of 20 points: little to feel, but every player gets it, it costs nothing at run time, and it was small.
+
 ### 2026-12-25: Hộ Pháp, the guardians
 
 - A boss that falls by the last stroke serves him from then on, for the rest of the run. Its soul stands up out of the body, see-through and full of light, and flows into his sheath. One that falls by itself, because nobody came, serves nobody.

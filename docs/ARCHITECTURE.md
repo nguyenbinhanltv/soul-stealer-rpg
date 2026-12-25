@@ -338,6 +338,17 @@ Nothing is downloaded. `sounds.ts` builds each sound from the blocks in `dsp.ts`
 
 In the game, `actors/motion.ts` blends one movement into the next. Into a loop the difference is eased away. Into an action every joint heads straight for the pose at the end of the blend, and `lead.ts` sees to it that the sword takes the shortest way there, not each joint by itself. `sway.ts` lets hair, hems and tassels swing, and `scarf.ts` draws the torn ends of the scarf over two simulated strips of cloth.
 
+## How models are packed
+
+`scripts/assets/lighten.mjs` is the last step of every build. It stores each number in as few bytes as it is worth and as few as glTF allows without a decoder, which the page's security policy would not let run:
+
+- Normals take one byte a part, coordinates on a picture two (`KHR_mesh_quantization`). Coordinates that leave the picture stay full numbers.
+- Turns of bones take two bytes a part, which plain glTF allows.
+- Places and movements stay full numbers, because shapes are instanced without the transform of their node. They are rounded to an eighth of a millimetre, so that gzip finds more to save.
+- Numbers of one sort lie side by side in the file (`lib.mjs`), not vertex by vertex, for the same reason.
+
+What is welded (`weld.ts`) becomes full numbers again on its way to the graphics card. The scenery stays small there too.
+
 Pictures inside a GLB are decoded from their bytes (`assets.ts`), because the page's security policy allows no `blob:` addresses.
 
 ## Cleanup

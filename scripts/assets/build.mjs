@@ -8,10 +8,11 @@ import { cpus, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { EXTTextureWebP } from '@gltf-transform/extensions';
-import { dedup, prune, quantize, resample } from '@gltf-transform/functions';
+import { dedup, prune, resample } from '@gltf-transform/functions';
 import { findBlender } from './find-blender.mjs';
 import { buildRonin } from '../ronin/build.mjs';
 import { ASSET_DIR, CONTRACT, ROOT, describe, io, kb, writeManifest } from './lib.mjs';
+import { lighten } from './lighten.mjs';
 
 const { values } = parseArgs({ options: { only: { type: 'string' } } });
 const names = values.only ? values.only.split(',') : Object.keys(CONTRACT);
@@ -71,9 +72,7 @@ async function buildOne(name) {
     // Sockets and anchors are empty leaf nodes, and extras carry blade measurements.
     prune({ keepLeaves: true, keepExtras: true, keepAttributes: true }),
     resample(),
-    // Only what core glTF allows in short form. Positions and normals would need an extension,
-    // and full-precision positions let geometry be instanced without its node transform.
-    quantize({ pattern: /^(COLOR|WEIGHTS)_\d$/, quantizeColor: 10, quantizeWeight: 8 }),
+    lighten(),
   );
   await io.write(join(work, `${name}.opt.glb`), doc);
   renameSync(join(work, `${name}.opt.glb`), join(ASSET_DIR, `${name}.glb`));
