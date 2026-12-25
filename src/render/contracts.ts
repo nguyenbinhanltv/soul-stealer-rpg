@@ -59,6 +59,7 @@ export type AssetName =
   | 'bell'
   | 'warden'
   | 'dragon'
+  | 'giant'
   | 'crane'
   | 'diorama'
   | 'props'
@@ -112,6 +113,19 @@ export interface DragonAnchors {
   spine: Vector3[];
 }
 
+/** The same on the giant. */
+export interface GiantAnchors {
+  present: boolean;
+  /** Between his teeth, between his eyes, and behind his breastbone. */
+  mouth: Vector3;
+  brow: Vector3;
+  heart: Vector3;
+  /** Where the fingers begin on his left hand and on his right. */
+  palms: readonly [Vector3, Vector3];
+  /** Where a bone has gone through the water since the last frame, and about how large it was. */
+  splashes: { x: number; z: number; size: number }[];
+}
+
 export interface RenderContext {
   readonly renderer: WebGLRenderer;
   readonly scene: Scene;
@@ -120,6 +134,7 @@ export interface RenderContext {
   readonly env: Environment;
   readonly anchors: PlayerAnchors;
   readonly dragon: DragonAnchors;
+  readonly giant: GiantAnchors;
   /** Whoever draws outside the main pass says so here. */
   readonly meter: PassMeter;
   /** Replaced, never mutated, when the quality level changes. */

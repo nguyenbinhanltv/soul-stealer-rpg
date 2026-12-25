@@ -1,6 +1,7 @@
 /** Đoạn Hồn, the last stroke: the picture cuts to the edge of the water, where the ronin comes to a stand with his back to the lord who falls behind him. */
 import { MathUtils } from 'three';
-import { ISSEN, OBSTACLES } from '../game/config';
+import { GIANT, ISSEN, OBSTACLES } from '../game/config';
+import type { EnemyKind } from '../game/types';
 import type { Shot } from './shot';
 import { turnBetween } from './actors/turns';
 
@@ -24,6 +25,16 @@ interface Point {
   z: number;
 }
 
+/** What of himself a kneeling lord has around him: the giant his forearms, from above the hands up to the elbows, and his ribs, which are worse. */
+const LIMBS: Partial<Record<EnemyKind, readonly (Point & { radius: number })[]>> = {
+  giant: [
+    ...[-1, 1].flatMap((side) => [0.3, 0.65, 1].map((up) => ({ x: side * MathUtils.lerp(4.7, 6.8, up), z: MathUtils.lerp(-6.3, -8.1, up), radius: 0.3 }))),
+    ...[0, 1.2, 2.4].map((ahead) => ({ x: GIANT.home.x, z: GIANT.home.z + ahead, radius: 1.8 })),
+  ],
+};
+
+type Lord = Point & { kind: EnemyKind };
+
 /** How near a point comes to the way from one place to another. */
 function gapTo({ x, z }: Point, from: Point, to: Point): number {
   const dx = to.x - from.x;
@@ -33,14 +44,15 @@ function gapTo({ x, z }: Point, from: Point, to: Point): number {
 }
 
 /** Where the camera had best stand: nothing in between, not among the trees, and no further round than it has to go. */
-function chooseYaw(lord: Point, ronin: Point, focus: Point, heading: number, present: number): number {
+function chooseYaw(lord: Lord, ronin: Point, focus: Point, heading: number, present: number): number {
+  const between = [...OBSTACLES, ...(LIMBS[lord.kind] ?? [])];
   let best = heading;
   let least = Infinity;
   SIDES.forEach((side, rank) => {
     for (const way of [side, -side]) {
       const yaw = heading + way;
       const eye = { x: focus.x + Math.sin(yaw) * SCENE.distance[0], z: focus.z + Math.cos(yaw) * SCENE.distance[0] };
-      const hidden = OBSTACLES.filter((stone) => Math.min(gapTo(stone, eye, lord), gapTo(stone, eye, ronin)) < stone.radius + ROOM).length;
+      const hidden = between.filter((stone) => Math.min(gapTo(stone, eye, lord), gapTo(stone, eye, ronin)) < stone.radius + ROOM).length;
       const cost = hidden * 6 + Math.max(0, Math.hypot(eye.x, eye.z) - CLEAR) * 1.5 + rank * 0.4 + Math.abs(turnBetween(present, yaw)) * 0.25;
       if (cost >= least) continue;
       least = cost;
@@ -59,7 +71,7 @@ export class Finale {
   private leaving = false;
 
   /** `lift` is the height looked at, and `present` where the camera stands now. */
-  constructor(lord: Point, ronin: Point, private readonly lift: number, present: number) {
+  constructor(lord: Lord, ronin: Point, private readonly lift: number, present: number) {
     this.x = MathUtils.lerp(lord.x, ronin.x, BETWEEN);
     this.z = MathUtils.lerp(lord.z, ronin.z, BETWEEN);
     this.yaw = chooseYaw(lord, ronin, this, Math.atan2(ronin.x - lord.x, ronin.z - lord.z), present);

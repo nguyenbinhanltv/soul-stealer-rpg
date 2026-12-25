@@ -1,6 +1,7 @@
 /**
  * Hộ Pháp: the souls of the lords who serve him. One steps out of the body he has just cut down; and when One Flash calls, the warden
- * rises at his back and sweeps the pond, his reflection goes through a crowd, and the dragon leaps over his head and hunts among them.
+ * rises at his back and sweeps the pond, his reflection goes through a crowd, the dragon leaps over his head and hunts among them, and
+ * the giant gets up behind him and brings his palms together.
  */
 import { Color, MathUtils, Vector3 } from 'three';
 import { DRAGON, GUARD } from '../../game/config';
@@ -11,15 +12,17 @@ import { Afterimages, type GhostStyle, type Pose } from './afterimages';
 import { Body, type Shape } from './body';
 import { withoutRestTracks } from './clips';
 import { drawnAge } from './clock';
+import { Colossus, LEFT, mixPose, newPose } from './colossus';
 import { Motion } from './motion';
 import { HAT } from './outfit';
+import { Postures, type Aim } from './postures';
 import { RoninMotion, type Act, type Clip } from './roninMotion';
 import { Serpent, slither } from './serpent';
 import { Spirit } from './spirit';
 
 type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
 
-/** What the souls of all three do. */
+/** What the souls of all four do. */
 interface Soul {
   /** Steps out of the body that has just fallen there, while the ronin stands with his back to it. */
   part(event: Event<'guardTaken'>, ronin: Readonly<{ x: number; z: number }>): void;
@@ -44,14 +47,14 @@ const presence = (t: number) => smooth(t, PARTS.waits, PARTS.comes) * (1 - smoot
 // --- The warden ------------------------------------------------------------------
 
 /** He is larger than he was. Metres below the water from which he comes, and seconds that takes. */
-const GIANT = { size: 1.24, deep: -3.2, comes: 0.34 };
+const TOWERS = { size: 1.24, deep: -3.2, comes: 0.34 };
 /** Seconds of the call at which he begins to draw back, and to cut, so that the blade is across when the blow falls; and at which he fades. */
 const DRAWS = 0.05;
 const CUTS = GUARD.warden.strikes - 0.1;
 const FADES = 0.86;
 const TALL = 5.4;
 
-function createGiant(ctx: RenderContext, shape: Shape): Soul {
+function createSwordsman(ctx: RenderContext, shape: Shape): Soul {
   const { assets } = ctx;
   const spirit = new Spirit(ctx, shape, TALL);
   const { model } = spirit;
@@ -91,10 +94,10 @@ function createGiant(ctx: RenderContext, shape: Shape): Soul {
           serves = true;
           parting = -1;
           clip = '';
-          spirit.appear(GIANT.size);
+          spirit.appear(TOWERS.size);
         }
         const { x, z, facing } = guardian;
-        place(x, lerp(GIANT.deep, 0, easeOut(t / GIANT.comes)), z, facing);
+        place(x, lerp(TOWERS.deep, 0, easeOut(t / TOWERS.comes)), z, facing);
         if (t < CUTS) {
           play('cleave_windup', 0, 2);
           motion.seek(windup * smooth(t, DRAWS, CUTS));
@@ -300,9 +303,102 @@ function createSerpentSoul(ctx: RenderContext, shape: Shape): Soul {
   };
 }
 
+// --- The giant -------------------------------------------------------------------
+
+const { giant: CLASP } = GUARD;
+/** Metres under the water from which he comes, seconds that takes, and those of the call at which he begins to fade. */
+const LOOMS = { deep: -5, comes: 0.4, fades: 1.05 };
+/** Seconds in which his hands go out to either side, and what is left of his size as his soul leaves his body. */
+const REACHES = 0.5;
+const LEAVES = 0.72;
+const TOPS = 7.4;
+
+function createColossalSoul(ctx: RenderContext, shape: Shape): Soul {
+  const spirit = new Spirit(ctx, shape, TOPS);
+  const { model } = spirit;
+  const colossus = new Colossus((name) => spirit.part(name));
+  const postures = new Postures(colossus);
+  const aim: Aim = { side: LEFT, at: new Vector3(0, 0, 8), along: Math.PI / 2, bearing: 0, sight: new Vector3(0, 0, 9), time: 0 };
+  const calm = newPose();
+  const claps = newPose();
+  const shown = newPose();
+  let parting = -1;
+  let serves = false;
+  spirit.rehearse();
+
+  const place = (x: number, y: number, z: number, facing: number) => {
+    model.position.set(x, y, z);
+    model.rotation.y = facing;
+  };
+  const put = (reached: number, left: number, since: number, dt: number) => {
+    aim.time += dt;
+    postures.idle(calm, aim);
+    postures.clap(claps, aim, left, since);
+    colossus.put(mixPose(calm, claps, reached, shown), { time: aim.time, dt, breath: Math.sin(aim.time * 1.3), rattle: 0, beat: 1, split: 0 });
+  };
+
+  return {
+    part({ x, z, facing }) {
+      parting = 0;
+      // His body lies on the rim of the stone, and he stood behind it.
+      const back = 5.3 * LEAVES;
+      place(x - Math.sin(facing) * back, 0, z - Math.cos(facing) * back, facing);
+      aim.sight.set(0, 0, 9);
+      spirit.appear(LEAVES);
+    },
+    update({ alpha, simDt }, guardian) {
+      if (guardian) {
+        const t = drawnAge(guardian.time, alpha);
+        if (!serves) {
+          serves = true;
+          parting = -1;
+          spirit.appear(CLASP.size);
+        }
+        const { facing, way, x, z } = guardian;
+        place(x, LOOMS.deep * (1 - easeOut(t / LOOMS.comes)), z, facing);
+        const [spot] = way;
+        if (spot) {
+          // As he sees it from where he stands, and at his size.
+          const dx = (spot.x - x) / CLASP.size;
+          const dz = (spot.z - z) / CLASP.size;
+          aim.at.set(dx * Math.cos(facing) - dz * Math.sin(facing), 0, dx * Math.sin(facing) + dz * Math.cos(facing));
+          aim.sight.copy(aim.at);
+          aim.along = Math.atan2(aim.at.x, Math.max(0.5, aim.at.z)) + Math.PI / 2;
+        }
+        const { lasts, strikes } = CLASP;
+        put(smooth(t, 0, REACHES), Math.max(1e-3, strikes - t), Math.max(0, t - strikes), simDt);
+        const blow = t < strikes ? 0.5 * smooth(t, 0.1, strikes) : 1 - smooth(t, strikes, LOOMS.fades);
+        spirit.burn(smooth(t, 0, 0.2) * (1 - smooth(t, LOOMS.fades, lasts)), blow, simDt);
+        return;
+      }
+      serves = false;
+      if (parting < 0) {
+        spirit.leave();
+        return;
+      }
+      parting += simDt;
+      model.position.y += (simDt * FLOATS) / PARTS.gone;
+      put(0, 1, 0, simDt);
+      spirit.burn(presence(parting), 0.25 * (1 - smooth(parting, PARTS.comes, PARTS.goes)), simDt);
+      if (parting >= PARTS.gone) parting = -1;
+    },
+    clear() {
+      parting = -1;
+      serves = false;
+      spirit.leave();
+    },
+    dispose: () => spirit.dispose(),
+  };
+}
+
 /** The shapes belong to those who wear them while they are his enemies. */
-export function createGuardians(ctx: RenderContext, shapes: Readonly<{ warden: Shape; ronin: Shape; dragon: Shape }>): SceneSystem {
-  const souls: Record<LordKind, Soul> = { warden: createGiant(ctx, shapes.warden), rival: createDouble(ctx, shapes.ronin), dragon: createSerpentSoul(ctx, shapes.dragon) };
+export function createGuardians(ctx: RenderContext, shapes: Readonly<{ warden: Shape; ronin: Shape; dragon: Shape; giant: Shape }>): SceneSystem {
+  const souls: Record<LordKind, Soul> = {
+    warden: createSwordsman(ctx, shapes.warden),
+    rival: createDouble(ctx, shapes.ronin),
+    dragon: createSerpentSoul(ctx, shapes.dragon),
+    giant: createColossalSoul(ctx, shapes.giant),
+  };
   const all = Object.entries(souls) as [LordKind, Soul][];
   return {
     name: 'guardians',

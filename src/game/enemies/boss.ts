@@ -5,6 +5,7 @@ import { approach, countDown } from '../math';
 import type { DamageSource } from '../types';
 import { emit, type Enemy, type World } from '../world';
 import { defeat, interrupt } from './common';
+import { bow } from './giant';
 
 const MAX_WAITED = 4;
 const POISE = { limit: 100, recovery: 2.5, stagger: 1.2, steady: 8 };
@@ -71,6 +72,7 @@ export function kneel(w: World, boss: Enemy, source: DamageSource): boolean {
   // The water he has called up falls back with him.
   for (const wall of w.state.billows) wall.spent = true;
   interrupt(w, boss, 'stagger', LAST.waits + GRACE);
+  if (boss.kind === 'giant') bow(w, boss);
   emit(w, { type: 'kneel', enemyId: boss.id, kind: boss.kind, x: boss.x, z: boss.z, seconds: LAST.waits });
   return true;
 }

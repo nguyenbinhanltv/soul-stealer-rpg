@@ -1,7 +1,7 @@
-/** Which omen hangs over a wave, and what it changes for those who ask. How each runs its course is told in omens.ts. */
+/** What the seed of a run holds in store: which lord ends a zone, and which omen hangs over a wave. How omens run their course is told in omens.ts. */
 import { BLOOD, ECLIPSE, OMEN_ORDER, OMENS_FROM, SWORN, zoneOf } from './config';
 import { Math } from './exact';
-import type { OmenId } from './types';
+import type { LordKind, OmenId } from './types';
 import type { World } from './world';
 
 /** The seed decides where a run begins in the round, and which way round it goes. */
@@ -12,6 +12,19 @@ export function omenOf(seed: number, wave: number): OmenId | null {
   const start = Math.abs(Math.trunc(seed));
   const way = start % 2 === 0 ? 1 : count - 1;
   return OMEN_ORDER[(Math.floor(start / 2) + (zone - OMENS_FROM) * way) % count];
+}
+
+/** Whoever holds the last wave of a zone. The warden is always the first. The seed decides in what order the others follow. */
+const OTHERS: readonly LordKind[] = ['rival', 'dragon', 'giant'];
+
+/** Four of them take turns over four seasons, and begin one further on in every round: so in time everyone is met in every season, and nobody twice in a row. */
+export function lordOf(seed: number, wave: number): LordKind {
+  const passed = zoneOf(wave) - 1;
+  const turn = (passed + Math.floor(passed / 4)) % 4;
+  if (turn === 0) return 'warden';
+  const start = Math.abs(Math.trunc(seed));
+  const way = Math.floor(start / 3) % 2 === 0 ? 1 : 2;
+  return OTHERS[(start + (turn - 1) * way) % OTHERS.length];
 }
 
 /** How much faster enemies are on their feet, and ready for their next attack. */

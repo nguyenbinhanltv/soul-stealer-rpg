@@ -149,7 +149,8 @@ export function createDragonWaters(kit: Kit): SceneSystem {
   return {
     name: 'vfx.dragon',
     onEvent(event, sim) {
-      if (event.type === 'splash') splash(event);
+      // The giant sees to his own.
+      if (event.type === 'splash' && !sim.giant) splash(event);
       else if (event.type === 'jet') jet(event);
       else if (event.type === 'enemyWindup' && event.enemyId === sim.dragon?.enemyId) windUp(event);
       else if (event.type === 'enemyAttack' && event.enemyId === sim.dragon?.enemyId) strike(event, sim.dragon.coilX, sim.dragon.coilZ);

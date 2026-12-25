@@ -4,7 +4,7 @@
  * tests use it to check the rules on thousands of ticks and to judge balance.
  */
 import { isBonded } from '../src/game/bonds';
-import { ARENA, BELL, BOUND, CRESCENT, DRAGON, ELITE, GATE, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, MYRIAD, OBSTACLES, OFFER, PARRY, PLAYER, POINT, RIVAL, SLASH, STILL, TICK, TOAD, TOLL } from '../src/game/config';
+import { ARENA, BELL, BOUND, CRESCENT, DRAGON, ELITE, GATE, GIANT, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, MYRIAD, OBSTACLES, OFFER, PARRY, PLAYER, POINT, RIVAL, SLASH, STILL, TICK, TOAD, TOLL } from '../src/game/config';
 import { beforeBillow, besideGap } from '../src/game/hazards';
 import { isSunken } from '../src/game/enemies/common';
 import { isBarred } from '../src/game/enemies/gate';
@@ -278,6 +278,10 @@ export class Bot {
     }
     for (const warning of state.telegraphs) {
       if (!this.heeds(warning.id, state)) continue;
+      if (this.isCaged(state, warning)) {
+        this.breakOut(state, warning);
+        continue;
+      }
       if (this.canMeet(state, warning) && this.duels(warning.id)) this.meet(state, warning);
       else this.leave(state, warning);
     }
@@ -322,9 +326,25 @@ export class Bot {
     return duels;
   }
 
+  private isCaged({ giant }: SimState, { ownerId, shape, x, z }: TelegraphState): boolean {
+    return giant?.cage != null && giant.enemyId === ownerId && shape === 'circle' && giant.cage.x === x && giant.cage.z === z;
+  }
+
+  /** Out through the gap if there is time to run there, or else between the ribs. */
+  private breakOut(state: SimState, warning: TelegraphState): void {
+    const { player, giant } = state;
+    const { x, z, radius, gap } = giant!.cage!;
+    if (Math.hypot(player.x - x, player.z - z) > radius + 0.7) return;
+    const wayX = x + Math.sin(gap) * (radius + 1) - player.x;
+    const wayZ = z + Math.cos(gap) * (radius + 1) - player.z;
+    const left = warning.duration - warning.time;
+    if (Math.hypot(wayX, wayZ) < PLAYER.speed * (left - 0.05) || player.dashCooldownLeft > left) this.steer(wayX, wayZ);
+    else this.leave(state, warning);
+  }
+
   private canMeet({ enemies }: SimState, { ownerId }: TelegraphState): boolean {
     const attack = enemies.find(({ id }) => id === ownerId)?.attack;
-    return attack === 'claw' || attack === 'rush' || attack === 'cut' || attack === 'iai' || attack === 'cleave' || attack === 'bite';
+    return attack === 'claw' || attack === 'rush' || attack === 'cut' || attack === 'iai' || attack === 'cleave' || attack === 'bite' || attack === 'gnaw' || attack === 'sweep';
   }
 
   /** Stands its ground and strikes once as the blow lands, more or less. */
@@ -462,7 +482,7 @@ export class Bot {
 // --- Rules that hold on every tick ------------------------------------------------
 
 const LIMITS = { enemies: 30, orbs: 140, projectiles: 140, returned: 40, telegraphs: 24, shockwaves: 24, billows: 5, crescents: 9, cores: 8, moons: 3, ridges: 2 };
-const MELEE = new Set(['claw', 'slam', 'cleave', 'leap', 'cut', 'iai', 'pounce', 'bite', 'breach', 'coil', 'grasp']);
+const MELEE = new Set(['claw', 'slam', 'cleave', 'leap', 'cut', 'iai', 'pounce', 'bite', 'breach', 'coil', 'grasp', 'palm', 'dig', 'sweep', 'clap', 'gnaw']);
 
 /** Adds up every number in a list of objects: the sum is finite only if all of them are. */
 function total(items: readonly object[]): number {
@@ -544,6 +564,16 @@ export function findViolation(state: SimState): string | null {
     const dragon = state.enemies.find(({ id }) => id === enemyId);
     if (dragon?.kind !== 'dragon') return 'the coils of the dragon have outlived it';
     if (!between(dragon.y, -DRAGON.depth, 2.5) || !between(grip, 0, 1)) return `the dragon is at a height of ${dragon.y} with a grip of ${grip}`;
+  }
+  if (state.giant) {
+    const { enemyId, part, cage, bearing } = state.giant;
+    const giant = state.enemies.find(({ id }) => id === enemyId);
+    if (giant?.kind !== 'giant') return 'the hands of the giant have outlived him';
+    if (giant.radius !== GIANT.parts[part].radius || !between(giant.y, 0, 3)) return `the ${part} of the giant has a radius of ${giant.radius} at a height of ${giant.y}`;
+    if (!between(Math.abs(bearing), 0, GIANT.sweep.halfAngle + 1e-6)) return `the arm of the giant is at ${bearing}`;
+    // Thrown off balance by a blade, he drops it with his next step.
+    const holds = (giant.attack === 'art' && giant.anim === 'attack') || (giant.animTime < 2 * TICK && (giant.anim === 'stagger' || giant.anim === 'death'));
+    if (cage && (!holds || !within(cage.x, cage.z, ARENA.radius) || !between(cage.time, 0, cage.closes))) return `a cage stands for ${cage.time} s while the giant is in ${giant.anim} ${giant.attack}`;
   }
   if (player.heldBy !== 0) {
     const ghost = state.enemies.find(({ id }) => id === player.heldBy);

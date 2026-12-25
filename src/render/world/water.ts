@@ -20,7 +20,7 @@ import {
   Vector4,
   WebGLRenderTarget,
 } from 'three';
-import { ISSEN } from '../../game/config';
+import { GIANT, ISSEN } from '../../game/config';
 import type { GameEvent, SimState } from '../../game/types';
 import { LAYER_REFLECT, type FrameInfo, type RenderContext, type SceneSystem } from '../contracts';
 import { SEASON_GLSL, WATER_LEVEL } from '../environment';
@@ -29,6 +29,8 @@ import { LOCAL_LIGHT_GLSL } from '../stylized';
 const RIPPLES = 14;
 /** How high the water stands over the stones while the dragon is about, hardly higher than their tops; seconds to rise and to ebb, and how far the sheet reaches. */
 const FLOOD = { level: 0.019, rises: 2.4, ebbs: 3.4, reach: 9.6, under: 0.0025 };
+/** Where the giant stands no ice holds: how far round him, and seconds in which it breaks and closes again. */
+const HOLE = { radius: 9, breaks: 1.2, heals: 5 };
 
 const VERTEX = /* glsl */ `
 #include <common>
@@ -69,6 +71,7 @@ uniform vec3 uKeyDir;
 uniform vec3 uSkyTint;
 uniform float uTime;
 uniform float uFlood;
+uniform vec4 uHole;       // x, z, radius, how far it is open
 ${SEASON_GLSL}
 uniform vec4 uRipples[RIPPLES];
 uniform vec2 uRippleShape[RIPPLES];
@@ -137,7 +140,7 @@ void main() {
   float fine = texture2D(uNoise, p * 0.31).r;
   // Ice grows out from the banks and leaves the middle of the pond open.
   // A flood breaks it up from the middle to the banks.
-  float breaks = uFlood * 0.62;
+  float breaks = uFlood * 0.62 + uHole.w * 0.7 * (1.0 - smoothstep(uHole.z * 0.55, uHole.z, length(p - uHole.xy)));
   float ice = smoothstep(0.50 + breaks, 0.54 + breaks, grit * 0.80 + fine * 0.12 + shore * 0.22 + 0.06 * (1.0 - smoothstep(0.0, 0.7, depth))) * mix(uSnow.x, uSnow.y, come);
 
   vec2 slope = drift(p) * mix(1.0, 0.18, ice);
@@ -255,6 +258,7 @@ export function createWater(ctx: RenderContext): SceneSystem {
     uKeyDir: { value: palette.keyDirection },
     uSkyTint: { value: palette.skyMid },
     uFlood: { value: 0 },
+    uHole: { value: new Vector4(GIANT.home.x, GIANT.home.z + 2.4, HOLE.radius, 0) },
     uRipples: { value: Array.from({ length: RIPPLES }, () => new Vector4()) },
     uRippleShape: { value: Array.from({ length: RIPPLES }, () => new Vector2(1, 1)) },
   });
@@ -303,10 +307,16 @@ export function createWater(ctx: RenderContext): SceneSystem {
     sheet.visible = flood > 0;
     material.uniforms.uFlood.value = risen;
   };
+  let hole = 0;
+  const breakIce = (dt: number, broken: boolean) => {
+    hole = MathUtils.clamp(hole + (broken ? dt / HOLE.breaks : -dt / HOLE.heals), 0, 1);
+    (material.uniforms.uHole.value as Vector4).w = MathUtils.smoothstep(hole, 0, 1);
+  };
   let stride = 0;
   let dashTrail = 0;
   let furrow = 0;
   let wake: 1 | -1 = 1;
+  let wades = 0;
 
   // --- Mirror ---
   const mirror = new PerspectiveCamera();
@@ -481,6 +491,7 @@ export function createWater(ctx: RenderContext): SceneSystem {
     update(frame: FrameInfo, sim: Readonly<SimState>) {
       const { player } = sim;
       swell(frame.simDt, sim.dragon !== null);
+      breakIce(frame.simDt, sim.giant !== null);
       const speed = Math.hypot(player.vx, player.vz);
       if (player.action === 'run' && speed > 1) {
         stride += speed * frame.simDt;
@@ -512,6 +523,13 @@ export function createWater(ctx: RenderContext): SceneSystem {
           if (anim === 'attack' && attack === 'rush') splash(x, z, 0.6, 2.8, 1.2, 6);
           else if (kind === 'dragon' && anim !== 'death') splash(x, z, 0.7, 2.6, 1.3, 5);
           else if (kind === 'mada' && anim === 'move') splash(x, z, 0.35, 1.8, 1.2, 7);
+          else if (kind === 'giant' && anim !== 'death') {
+            // Around his waist, and wherever a hand lies in the water.
+            const about = [{ x: GIANT.home.x, y: 0, z: GIANT.home.z + 0.4 }, ...ctx.giant.palms];
+            wades = (wades + 1) % about.length;
+            const part = about[wades];
+            if (part.y < 0.9) splash(part.x, part.z, wades === 0 ? 0.32 : 0.4, 2, 1.4, 6);
+          }
         }
       }
       const shapes = material.uniforms.uRippleShape.value as Vector2[];

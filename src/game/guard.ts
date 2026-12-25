@@ -1,7 +1,8 @@
 /**
  * Hộ Pháp, the guardians. The soul of a lord who has fallen by the last stroke is not devoured: it serves him from then on. One Flash
  * calls one of them, in turn, and he does what he is known for, once. The warden rises at his back and sweeps the pond. His reflection
- * goes through a whole crowd, and all of them are struck as its sword goes home. The dragon leaps over his head and hunts among them.
+ * goes through a whole crowd, and all of them are struck as its sword goes home. The dragon leaps over his head and hunts among them. The
+ * giant gets up behind him, no more than light this time, and brings his palms together where they stand closest.
  */
 import { freeSpot } from './arena';
 import { partOf, strikeEnemy } from './combat';
@@ -253,7 +254,49 @@ function hunt(w: World, guardian: GuardianState): void {
   if (count > 0) emit(w, { type: 'guardStrike', kind: 'dragon', x: guardian.x, z: guardian.z, facing: guardian.facing, count });
 }
 
-const ACTS: Record<LordKind, (w: World, guardian: GuardianState) => void> = { warden: sweep, rival: pass, dragon: hunt };
+/** Whom his palms would find in the best of company. */
+function thickest(w: World, { x, z }: GuardianState): Enemy | null {
+  const { sees, behind, radius } = GUARD.giant;
+  const prey = preyAround(w, x, z, sees + behind);
+  let best: Enemy | null = null;
+  let most = 0;
+  for (const mark of prey) {
+    let worth = 0;
+    for (const enemy of prey) if (length(enemy.x - mark.x, enemy.z - mark.z) - enemy.radius <= radius) worth += isBoss(enemy) ? GUARD.lordly : 1;
+    if (worth <= most) continue;
+    best = mark;
+    most = worth;
+  }
+  return best;
+}
+
+/** His hands go to either side of them, and meet. */
+function clap(w: World, guardian: GuardianState): void {
+  const { aims, strikes, radius, sees } = GUARD.giant;
+  const { way, time, x, z, facing } = guardian;
+  if (guardian.done) return;
+  if (way.length === 0) way.push({ enemyId: 0, x: x + Math.sin(facing) * sees, z: z + Math.cos(facing) * sees });
+  const [spot] = way;
+  if (time < aims) {
+    const held = findEnemy(w, spot.enemyId);
+    const mark = held && canBeStruck(held) ? held : thickest(w, guardian);
+    if (mark) Object.assign(spot, { enemyId: mark.id, x: mark.x, z: mark.z });
+  }
+  if (time < strikes - EPSILON) return;
+  guardian.done = true;
+  let count = 0;
+  for (const enemy of w.state.enemies) {
+    const dx = spot.x - enemy.x;
+    const dz = spot.z - enemy.z;
+    if (length(dx, dz) - enemy.radius <= radius && canBeStruck(enemy) && strike(w, 'giant', enemy, dx, dz)) count++;
+  }
+  const bellX = TOLL.x - spot.x;
+  const bellZ = TOLL.z - spot.z;
+  if (length(bellX, bellZ) <= radius + TOLL.radius) strikeBell(w, 'blow', bellX, bellZ);
+  emit(w, { type: 'guardStrike', kind: 'giant', x: spot.x, z: spot.z, facing, count });
+}
+
+const ACTS: Record<LordKind, (w: World, guardian: GuardianState) => void> = { warden: sweep, rival: pass, dragon: hunt, giant: clap };
 
 /** Seconds after which he is gone. The reflection stays for as long as it has been busy. */
 export const staysFor = ({ kind, way }: GuardianState): number =>

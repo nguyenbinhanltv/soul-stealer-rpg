@@ -2,7 +2,7 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, GUARD, IAIDO, INTENT, isBoss, ISSEN, LAST, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, GUARD, IAIDO, INTENT, isBoss, isLord, ISSEN, LAST, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
 import { bondOf, isBonded, wakenedBy } from '../game/bonds';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
@@ -245,7 +245,7 @@ export class GameApp implements GameCommands {
       }
       this.assets = assets;
       const { renderer, scene, camera, env, anchors } = this;
-      const ctx: RenderContext = { renderer, scene, camera, env, anchors, dragon: { present: false, mouth: new Vector3(), spine: [] }, meter: this.meter, assets, quality: QUALITY[this.quality] };
+      const ctx: RenderContext = { renderer, scene, camera, env, anchors, dragon: { present: false, mouth: new Vector3(), spine: [] }, giant: { present: false, mouth: new Vector3(), brow: new Vector3(), heart: new Vector3(), palms: [new Vector3(), new Vector3()], splashes: [] }, meter: this.meter, assets, quality: QUALITY[this.quality] };
       this.ctx = ctx;
       this.systems = [...createWorldSystems(ctx), ...createActorSystems(ctx), ...createVfxSystems(ctx)];
       this.applySize();
@@ -858,7 +858,7 @@ export class GameApp implements GameCommands {
         rig.shake(0.1);
         break;
       case 'guardStrike':
-        rig.shake(event.kind === 'warden' ? 0.7 : event.kind === 'rival' ? 0.42 : 0.24);
+        rig.shake({ warden: 0.7, rival: 0.42, dragon: 0.24, giant: 0.75 }[event.kind]);
         if (event.kind === 'warden') rig.kick(Math.sin(event.facing), Math.cos(event.facing), 0.3);
         if (event.count > 0) this.freeze(event.kind === 'dragon' ? 0.05 : 0.11);
         break;
@@ -940,6 +940,7 @@ export class GameApp implements GameCommands {
         rig.shake(0.7);
         if (this.sim.state.rival) this.announce('phase', 'It remembers everything', 'Its shadows strike with it');
         else if (this.sim.state.dragon) this.announce('phase', 'The flood obeys it', 'Look for the gap in every wall of water');
+        else if (this.sim.state.giant) this.announce('phase', 'The graves open', 'Run for the gap before the bones close');
         else this.announce('phase', 'The lantern burns red', 'Its strikes come faster');
         break;
       case 'bossDefeated':
@@ -1167,7 +1168,7 @@ export class GameApp implements GameCommands {
       rankFloor: rank.floor,
       rankNext: rank.next,
       power: lastingPower(rank),
-      boss: boss && { name: boss.name, epithet: boss.epithet, hp: boss.hp / boss.maxHp, phase: boss.phase, cracks: host?.wounds ?? 0, art: drawing ? boss.art : null },
+      boss: boss && { kind: host && isLord(host.kind) ? host.kind : null, name: boss.name, epithet: boss.epithet, hp: boss.hp / boss.maxHp, phase: boss.phase, cracks: host?.wounds ?? 0, art: drawing ? boss.art : null },
       biome,
       omen: omen?.id ?? null,
       lit: omen?.lit ?? false,

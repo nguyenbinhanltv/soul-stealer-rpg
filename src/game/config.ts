@@ -106,6 +106,7 @@ export const DUEL = {
     mada: { count: 4, wave: 18, par: 6 },
     rival: { count: 1, wave: 6, par: 46 },
     dragon: { count: 1, wave: 6, par: 40 },
+    giant: { count: 1, wave: 6, par: 40 },
   },
 } as const satisfies { name: string; meaning: string; blades: readonly (readonly [BladeArchetype, BladeTier])[]; foes: Record<EnemyKind, { count: number; wave: number; par: number }> };
 
@@ -244,8 +245,8 @@ export const DIPPER = {
   homing: 5,
   lasts: 2.4,
   /** Times the damage of a first slash, always critical, and what it does to the poise of a boss. */
-  damage: { wisp: 2.2, lantern: 0.7 },
-  poise: { wisp: 14, lantern: 3 },
+  damage: { wisp: 2.2, lantern: 0.7, skull: 2 },
+  poise: { wisp: 14, lantern: 3, skull: 8 },
   push: 5,
   stagger: 0.9,
   /** At least this share of its life goes when a wisp is struck by fire. */
@@ -274,7 +275,7 @@ export const PARRY = {
   push: 5,
   stagger: 1.15,
   /** What it does to the balance of a boss: the more, the heavier and rarer the blow. */
-  poise: { cut: 20, iai: 30, bite: 34, cleave: 45 },
+  poise: { cut: 20, iai: 30, bite: 34, cleave: 45, gnaw: 45, sweep: 55 },
   fervor: 0.05,
 } as const;
 
@@ -415,6 +416,7 @@ export const UNDOING: Record<EnemyKind, { by: BladeArchetype | null; most: numbe
   gate: { by: 'crush', most: 4 },
   warden: { by: 'crush', most: 10 },
   dragon: { by: 'pierce', most: 8 },
+  giant: { by: 'slash', most: 8 },
   rival: { by: null, most: 0 },
 };
 
@@ -550,15 +552,15 @@ export const LAST = {
 
 /**
  * Hộ Pháp: a lord who has fallen by the last stroke serves him from then on. One Flash calls one of them, in turn, and he does what he is
- * known for once: the warden sweeps the pond, the reflection goes through a whole crowd, the dragon hunts through it.
+ * known for once: the warden sweeps the pond, the reflection goes through a whole crowd, the dragon hunts through it, the giant claps on it.
  * `sees`: metres from the ronin within which there has to be somebody, or he does not come; there he looks for the thick of them, that wide.
  * Damage is that before his strength. Like One Flash it fells the lesser, and takes at least a `share` of full health from the others.
  */
 export const GUARD = {
   name: 'Hộ Pháp',
   meaning: 'The guardian',
-  /** Seconds from one call to the next, for one, two and three lords, and from the moment a soul is his. */
-  rest: [20, 16, 13],
+  /** Seconds from one call to the next, for one lord, two, three and all four, and from the moment a soul is his. */
+  rest: [20, 16, 13, 11],
   settles: 4,
   /** A lord counts for this many when they look for the thick of it. */
   lordly: 4,
@@ -617,6 +619,22 @@ export const GUARD = {
     returns: 2.6,
     blow: { damage: 95, push: 5, stagger: 0.9, poise: 26 },
     share: { boss: 0.03, gate: 0.12, elite: 0.2, brute: 0.25 },
+  },
+  giant: {
+    name: 'Hợp Chưởng',
+    meaning: 'Palms together',
+    sees: 6.5,
+    halfAngle: 0.7,
+    /** He gets up behind the ronin, only this share of his real size, and claps on the thickest of them. Until `aims` his hands follow it. */
+    behind: 2.6,
+    size: 0.6,
+    aims: 0.5,
+    strikes: 0.78,
+    lasts: 1.7,
+    /** Everybody this close to where his palms meet is drawn in between them. */
+    radius: 3.3,
+    blow: { damage: 130, push: 9, stagger: 1.2, poise: 34 },
+    share: { boss: 0.05, gate: 0.25, elite: 0.4, brute: 0.5 },
   },
 } as const;
 
@@ -795,14 +813,15 @@ export const ENEMIES: Record<EnemyKind, EnemySpec> = {
   gate: { name: 'Ghost Gate', hp: 1300, speed: 0, radius: 1.5, height: 4.6, damage: 15, souls: 6, points: 90 },
   warden: { name: 'Lantern Warden', hp: 4600, speed: 2.6, radius: 1.35, height: 4.2, damage: 9, souls: 24, points: 500 },
   dragon: { name: 'Flood Dragon', hp: 5200, speed: 5.2, radius: 1.05, height: 1.7, damage: 11, souls: 24, points: 500 },
+  giant: { name: 'Ten Thousand Bones', hp: 5000, speed: 0, radius: 1.6, height: 7, damage: 10, souls: 24, points: 500 },
   rival: { name: 'Inner Demon', hp: 5000, speed: 4.6, radius: 0.5, height: 1.9, damage: 12, souls: 24, points: 500 },
 };
 
 /** Vạn Hồn Lục: everybody he has met and every blade he has forged. `lingers`: seconds a water ghost holds her pose. */
 export const RECORD = { name: 'Vạn Hồn Lục', meaning: 'Record of ten thousand souls', lingers: 2.4 } as const;
 
-/** The first wave that brings each of them. */
-export const FIRST_MET: Record<EnemyKind, number> = { husk: 1, wisp: 2, kasa: 3, brute: 3, gate: 4, warden: 5, toad: 6, mada: 8, rival: 10, dragon: 15 };
+/** The first wave that brings each of them, or may bring them: after the warden the lords come in another order in every run. */
+export const FIRST_MET: Record<EnemyKind, number> = { husk: 1, wisp: 2, kasa: 3, brute: 3, gate: 4, warden: 5, toad: 6, mada: 8, rival: 10, dragon: 10, giant: 10 };
 
 /**
  * What an umbrella does: a rush along a strip this long and wide. Afterwards it reels for a while, wide open,
@@ -919,6 +938,35 @@ export const DRAGON = {
   billow: { count: 3, every: 1.3, speed: 9.5, starts: 17, opening: 1.75, strays: [2.6, 5], widest: 8.5, thick: 0.9, damage: 1.1, falls: 0.7 },
 } as const;
 
+/**
+ * Vạn Cốt: ten thousand bones that nobody has buried, got up as one. He stands up to his waist in the pond at `home`, and looks south.
+ * His hands and his jaws come for the ronin, and lie open to him once they have struck.
+ */
+export const GIANT = {
+  name: 'Vạn Cốt',
+  epithet: 'The Unburied Host',
+  art: { name: 'Bạch Cốt Lao', meaning: 'Prison of White Bone' },
+  home: { x: 0, z: -11.4 },
+  /** How big a target each part of him is. His ribs let `through` only this share of a blow. */
+  parts: { breast: { radius: 1.6, height: 7 }, hand: { radius: 1.4, height: 1.3 }, palms: { radius: 1.6, height: 2.6 }, head: { radius: 1.45, height: 2.3 } },
+  through: 0.5,
+  /** Where his head comes down when he loses his balance: at most so far to the side, on the edge of the stone. */
+  bows: { aside: 2, z: -6.1 },
+  /** Seconds longer for which a hand lies there once a moon sabre has cut into it. */
+  pinned: 0.6,
+  /**
+   * An arm goes round like the hand of a clock, about a point a little in front of him, between the lanterns to his left and right. `gathers`:
+   * how it picks up speed. Its hand comes to rest this many metres from there, and stays longer if a sword has `stopped` it.
+   */
+  sweep: { z: -9.7, reach: 11.6, halfAngle: 0.8, windup: 1.15, again: 0.8, time: 0.62, gathers: 1.5, harm: 1, open: 1.35, stopped: 0.5, rests: 8 },
+  /** Burning skulls set out from here, one after the other. */
+  spit: { z: -8.4, every: 0.26, after: 0.2 },
+  /** The strip on which his palms meet. */
+  clap: { length: 8.4, width: 2.6 },
+  /** Ribs that come up `every` so many seconds round wherever he is then, are solid once they have risen, and close. `gap`: half of it, as an angle. */
+  cage: { count: 3, every: 1.8, radius: 4.3, closes: 1.55, rises: 0.22, gap: 0.62, thick: 0.28, harm: 1.3 },
+} as const;
+
 /** Elites are sturdier copies of the smaller enemies. `size` scales their radius and height. */
 export const ELITE = { size: 1.2, hp: 2.4, damage: 1.35, speed: 1.12, souls: 3, points: 3 } as const;
 
@@ -938,15 +986,10 @@ export const zoneOf = (wave: number) => Math.ceil(wave / WAVES_PER_ZONE);
 /** 1 to 5: the place of a wave in its zone. */
 export const stepOf = (wave: number) => ((wave - 1) % WAVES_PER_ZONE) + 1;
 /** Those who hold the last wave of a zone. */
-export const isLord = (kind: string): kind is LordKind => kind === 'warden' || kind === 'rival' || kind === 'dragon';
+export const isLord = (kind: string): kind is LordKind => kind === 'warden' || kind === 'rival' || kind === 'dragon' || kind === 'giant';
 export const isBoss = ({ kind }: { kind: EnemyKind }) => isLord(kind);
 
 export const isBossWave = (wave: number) => stepOf(wave) === WAVES_PER_ZONE;
-/** Three lords take turns over four seasons, so after twelve zones everyone has been met in every season, and nobody twice in a row. */
-const LORDS = ['warden', 'rival', 'dragon'] as const;
-export function lordOf(wave: number): (typeof LORDS)[number] {
-  return LORDS[(zoneOf(wave) - 1) % LORDS.length];
-}
 
 /**
  * Enemy health and damage are multiplied by these for every wave after the first. From `full` on every blade

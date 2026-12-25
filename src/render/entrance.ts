@@ -22,6 +22,8 @@ const SCENES: Partial<Record<EnemyKind, Scene>> = {
   rival: { distance: [5.4, 4], pitch: [0.1, 0.05], yaw: [-0.5, -0.2], lift: [1, 1.25], fov: 32 },
   // Low over the water, which it breaks through.
   dragon: { distance: [10.5, 8.8], pitch: [0.07, 0.1], yaw: [0.62, 0.36], lift: [0.9, 2], fov: 38 },
+  // From the stones in the middle, past the ronin and between the lanterns, and up as he gets up.
+  giant: { distance: [16.8, 16.2], pitch: [0.03, 0.05], yaw: [0.28, 0.1], lift: [2.2, 5], fov: 38 },
 };
 
 export const hasEntrance = (kind: EnemyKind): boolean => kind in SCENES;

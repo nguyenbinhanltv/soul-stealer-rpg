@@ -1,17 +1,17 @@
 /** The number of the wave, the way to the next boss, what is left to do, and the omen over it all. */
-import { BIOME_NAMES, lordOf, OMENS, stepOf, WAVES_PER_ZONE } from '../../game/config';
-import type { WavePhase } from '../../game/types';
+import { BIOME_NAMES, OMENS, stepOf, WAVES_PER_ZONE } from '../../game/config';
+import type { LordKind, WavePhase } from '../../game/types';
 import { useHud } from '../store';
 
-const LORDS = { warden: 'Defeat the warden', rival: 'Defeat your reflection', dragon: 'Defeat the dragon' };
+const LORDS: Record<LordKind, string> = { warden: 'Defeat the warden', rival: 'Defeat your reflection', dragon: 'Defeat the dragon', giant: 'Defeat the giant' };
 
-function goal(wave: number, phase: WavePhase, remaining: number, offered: boolean, gate: boolean): string {
+function goal(phase: WavePhase, remaining: number, offered: boolean, gate: boolean, lord: LordKind | null): string {
   if (offered) return 'Choose a blessing';
   switch (phase) {
     case 'intermission':
       return 'Next wave is near';
     case 'boss':
-      return LORDS[lordOf(wave)];
+      return lord ? LORDS[lord] : 'A lord is coming';
     case 'cleared':
       return 'Conquered';
     case 'fighting':
@@ -42,6 +42,7 @@ export function WavePanel() {
   const remaining = useHud((s) => s.remaining);
   const offered = useHud((s) => s.offer !== null);
   const gate = useHud((s) => s.gate);
+  const lord = useHud((s) => s.boss?.kind ?? null);
   const step = stepOf(wave);
   const markState = (mark: number) => (mark < step || phase === 'cleared' ? 'done' : mark === step ? 'now' : 'ahead');
 
@@ -55,7 +56,7 @@ export function WavePanel() {
       </ol>
       <p className="wave__detail">
         <span className="wave__season display-italic">{season}</span>
-        <span>{goal(wave, phase, remaining, offered, gate)}</span>
+        <span>{goal(phase, remaining, offered, gate, lord)}</span>
       </p>
       <Omen />
     </section>

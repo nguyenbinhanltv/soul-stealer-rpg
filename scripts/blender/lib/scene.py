@@ -106,6 +106,8 @@ def bake_ao(objects, distance=1.0, strength=0.75, rays=64, floor=None, tint=(0.0
         mesh = obj.data
         rot = obj.matrix_world.to_3x3()
         colors = mesh.color_attributes["Color"].data
+        # Taken before the first colour is written: after that Blender would work them all out again for every vertex.
+        normals = [(rot @ v.normal).normalized() for v in mesh.vertices]
         skipped = set()
         for p in mesh.polygons:
             if mesh.materials and mesh.materials[p.material_index].name in skip:
@@ -113,7 +115,7 @@ def bake_ao(objects, distance=1.0, strength=0.75, rays=64, floor=None, tint=(0.0
         for v in mesh.vertices:
             if v.index in skipped:
                 continue
-            n = (rot @ v.normal).normalized()
+            n = normals[v.index]
             origin = obj.matrix_world @ v.co + n * 0.004
             blocked = total = 0.0
             for d in dirs:

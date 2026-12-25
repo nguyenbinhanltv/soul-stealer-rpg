@@ -1,6 +1,7 @@
 /** Xuất Thế: the camera leaves him for a moment when a boss rises, and is back before that can cost him anything. */
 import { describe, expect, it } from 'vitest';
-import { LANTERNS, isBoss, FIRST_MET } from '../src/game/config';
+import { FIRST_MET, GIANT, isBoss, LANTERNS } from '../src/game/config';
+import { lordOf } from '../src/game/signs';
 import { createSim } from '../src/game/sim';
 import type { EnemyKind } from '../src/game/types';
 import { ENTRANCE, Entrance, hasEntrance, stage, towards } from '../src/render/entrance';
@@ -55,7 +56,8 @@ describe('the entrance of a boss', () => {
   it('is over before a boss has had time to wind up its first blow', () => {
     // Wherever he stands when it rises, across the pond from him.
     for (const kind of LORDS) {
-      for (let seed = 1; seed <= 6; seed++) {
+      for (let seed = 1; seed <= 24; seed++) {
+        if (lordOf(seed, FIRST_MET[kind]) !== kind) continue;
         const sim = createSim();
         sim.startRun({ seed });
         sim.debug.gotoWave(FIRST_MET[kind]);
@@ -71,13 +73,13 @@ describe('the entrance of a boss', () => {
         expect(sim.state.enemies[0].anim, `${kind} ${seed}`).not.toBe('attack');
       }
     }
-  });
+  }, 60_000);
 
   it('never has a lantern in front of the lens, from whichever side he comes', () => {
+    // They rise 6 m from the middle and look across it, all but one.
+    const around = Array.from({ length: 63 }, (_, i) => ({ heading: i / 10, boss: { x: -Math.sin(i / 10) * 6, z: -Math.cos(i / 10) * 6 } }));
     for (const kind of LORDS) {
-      for (let heading = 0; heading < Math.PI * 2; heading += 0.1) {
-        // It rises 6 m from the middle and looks across it.
-        const boss = { x: -Math.sin(heading) * 6, z: -Math.cos(heading) * 6 };
+      for (const { heading, boss } of kind === 'giant' ? [{ heading: 0, boss: GIANT.home }] : around) {
         for (let t = ENTRANCE.comes; t <= ENTRANCE.leaves; t += 0.2) {
           const { distance, pitch, yaw } = stage(kind, heading, t, blank());
           const flat = Math.cos(pitch) * distance;

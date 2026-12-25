@@ -101,6 +101,12 @@ export function createGuardEffects(kit: Kit): SceneSystem {
     dragon({ x, z }) {
       seal(x, z, 2.4, 1.1);
     },
+    giant({ x, z }) {
+      seal(x, z, 3.4, 1.5);
+      splash(x, z, 1.8);
+      sparks.burst(MOTES, 30, x, 1.8, z, 0, 0.7, 0, COLORS.soul, 1.8, 0, 0.4);
+      env.flash(x, 3, z, COLORS.soul, 2, 0.6, 10);
+    },
   };
 
   const passed = (event: Event<'guardPass'>) => {
@@ -160,6 +166,26 @@ export function createGuardEffects(kit: Kit): SceneSystem {
       sparks.burst(SPURT, 10, x, 0.2, z, Math.sin(facing), 0.6, Math.cos(facing), COLORS.slash);
       star(x, 1.1, z, 1.5, 0.22, 1.2);
       env.flash(x, 1.3, z, COLORS.soul, 1.5, 0.3, 6);
+    },
+    giant({ x, z, facing }) {
+      const [dx, dz] = [Math.sin(facing), Math.cos(facing)];
+      star(x, 1.2, z, 3, 0.32, 1.6);
+      ring(x, z, 0.4, GUARD.giant.radius * 1.5, 0.55, 1);
+      crown(x, z, 0.4, GUARD.giant.radius * 0.8, 2.2, 0.65);
+      // What was between them goes out at both ends.
+      for (const way of [1, -1]) {
+        const wake = marks.add('wake', clock.now, 0.7, x + dx * way * 2.6, z + dz * way * 2.6, 1);
+        wake.yaw = Math.atan2(dx * way, dz * way);
+        wake.length = 2.8;
+        wake.stroke = 0.14;
+        wake.tint.copy(COLORS.soul);
+        wake.power = 1;
+        wake.cover = 0.45;
+        sparks.burst(NEEDLES, 12, x, 1.1, z, dx * way, 0.25, dz * way, COLORS.soul, 1.2);
+        sparks.burst(SPURT, 12, x, 0.3, z, dx * way, 0.5, dz * way, COLORS.slash, 1.2);
+      }
+      debris.burst(14, x, z, 1.6, 6);
+      env.flash(x, 1.6, z, COLORS.soul, 2.6, 0.45, 10);
     },
   };
 

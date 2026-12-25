@@ -13,7 +13,7 @@
 export type BiomeId = 'spring' | 'summer' | 'autumn' | 'winter';
 export type BladeArchetype = 'slash' | 'pierce' | 'crush';
 export type BladeTier = 1 | 2 | 3 | 4 | 5;
-export type EnemyKind = 'husk' | 'wisp' | 'kasa' | 'toad' | 'mada' | 'brute' | 'gate' | 'warden' | 'rival' | 'dragon';
+export type EnemyKind = 'husk' | 'wisp' | 'kasa' | 'toad' | 'mada' | 'brute' | 'gate' | 'warden' | 'rival' | 'dragon' | 'giant';
 
 /**
  * How the blades stand around the ronin, how a volley leaves him, and what they do for him meanwhile.
@@ -253,7 +253,13 @@ export type AttackId =
   | 'bite'
   | 'breach'
   | 'coil'
-  | 'jets';
+  | 'jets'
+  | 'palm'
+  | 'dig'
+  | 'sweep'
+  | 'clap'
+  | 'gnaw'
+  | 'spit';
 
 /** The tip of a tongue that is out. */
 export interface TongueState {
@@ -348,7 +354,7 @@ export interface OrbState {
 
 export interface ProjectileState {
   id: number;
-  kind: 'wisp' | 'lantern';
+  kind: 'wisp' | 'lantern' | 'skull';
   x: number;
   y: number;
   z: number;
@@ -421,6 +427,38 @@ export interface DragonState {
   coilX: number;
   coilZ: number;
   grip: number;
+}
+
+/** What the ronin can strike of the giant, and what stands for all of him: his heart behind the ribs, one hand, both of them, or his head. */
+export type GiantPart = 'breast' | 'hand' | 'palms' | 'head';
+
+/** Ribs that have come out of the ground round somebody. They stop everyone who walks, but for the gap, which has this heading from the middle. */
+export interface CageState {
+  id: number;
+  x: number;
+  z: number;
+  radius: number;
+  gap: number;
+  /** Seconds since they came up, and those until they close over whoever is still inside. */
+  time: number;
+  closes: number;
+}
+
+/** What only the giant has. He stands at `GIANT.home` whatever he does; the enemy itself is where `part` is. */
+export interface GiantState {
+  enemyId: number;
+  part: GiantPart;
+  /** The hand he uses: 1 for the one on the side of +X, which is his left. */
+  side: 1 | -1;
+  /** Where it goes. */
+  x: number;
+  z: number;
+  /** Heading of the strip along which his palms come together. */
+  along: number;
+  /** Heading of the arm that sweeps, from a point in front of him. */
+  bearing: number;
+  pbearing: number;
+  cage: CageState | null;
 }
 
 /**
@@ -655,8 +693,8 @@ export interface CraneState {
   arrives: number;
 }
 
-/** The three who end a zone. */
-export type LordKind = 'warden' | 'rival' | 'dragon';
+/** The four who end a zone. */
+export type LordKind = 'warden' | 'rival' | 'dragon' | 'giant';
 
 /** A lord in the service of the ronin, for as long as he is there. */
 export interface GuardianState {
@@ -672,7 +710,7 @@ export interface GuardianState {
   pz: number;
   /** The way he looks. Grows without wrapping. */
   facing: number;
-  /** For the reflection: whom it has gone through, and where it came to a stand each time. */
+  /** For the reflection: whom it has gone through, and where it came to a stand each time. For the giant: the one he claps on, and where. */
   way: { enemyId: number; x: number; z: number }[];
   /** He has done what he came for. */
   done: boolean;
@@ -824,6 +862,8 @@ export interface SimState {
   rival: RivalState | null;
   /** Set while the boss is the dragon. */
   dragon: DragonState | null;
+  /** Set while the boss is the giant. */
+  giant: GiantState | null;
   gallery: GalleryState;
   stats: RunStats;
 }
@@ -979,6 +1019,10 @@ export type GameEvent =
   | { type: 'artStrike'; season: BiomeId; x: number; z: number; figures: readonly TelegraphState[] }
   /** The dragon goes through the face of the water, on its way up or down. */
   | { type: 'splash'; x: number; z: number; up: boolean; size: number }
+  /** Ribs come up in a ring, with a gap at this heading. They close after so many seconds, on somebody or on nobody, or fall down before that. */
+  | { type: 'cageRise'; x: number; z: number; radius: number; gap: number; closes: number }
+  | { type: 'cageShut'; x: number; z: number; radius: number; caught: boolean }
+  | { type: 'cageFall'; x: number; z: number; radius: number }
   /** It spits water along a strip. */
   | { type: 'jet'; x: number; z: number; facing: number; length: number; width: number }
   /** A wall of water sets out. */

@@ -5,7 +5,7 @@
  */
 import { freeSpot } from './arena';
 import { partOf, strikeEnemy } from './combat';
-import { ISSEN, LAST, PLAYER, TICK } from './config';
+import { GIANT, ISSEN, LAST, PLAYER, TICK } from './config';
 import { holdOut } from './enemies/boss';
 import { isHittable } from './enemies/common';
 import { Math } from './exact';
@@ -17,12 +17,12 @@ import { setAction } from './vitals';
 import { emit, findEnemy, type Enemy, type Player, type World } from './world';
 
 /** The small ones fall to anything, so only those worth it are marked. */
-const WORTHY: ReadonlySet<EnemyKind> = new Set(['brute', 'gate', 'kasa', 'toad', 'mada', 'warden', 'rival', 'dragon']);
+const WORTHY: ReadonlySet<EnemyKind> = new Set(['brute', 'gate', 'kasa', 'toad', 'mada', 'warden', 'rival', 'dragon', 'giant']);
 /** Ways past somebody with their back to the rim or a lantern, as angles off the straight one. */
 const WAYS_PAST = [0, 0.5, -0.5, 1, -1, 1.5, -1.5];
 /** Metres that must lie between him and the edge of whoever he has passed. */
 const CLEAR = 0.5;
-/** The neck of a dragon lies on the water behind its head. So far off it, in radians, he has to come to a stand. */
+/** The neck of a dragon lies on the water behind its head, and an arm or the neck of the giant behind whatever he has laid down. So far off it, in radians, he has to come to a stand. */
 const OFF_THE_NECK = 0.85;
 /** Seconds for which their stagger goes on after the cut, at least. */
 const LINGERS = 0.25;
@@ -69,8 +69,11 @@ function preyOf(w: World, dirX: number, dirZ: number, cone: number): Enemy | nul
   return best;
 }
 
-const isOnNeck = ({ kind, facing, x, z }: Enemy, spot: { x: number; z: number }) =>
-  kind === 'dragon' && Math.abs(turnBetween(facing + Math.PI, Math.atan2(spot.x - x, spot.z - z))) < OFF_THE_NECK;
+function isOnNeck({ kind, facing, x, z }: Enemy, spot: { x: number; z: number }): boolean {
+  if (kind !== 'dragon' && kind !== 'giant') return false;
+  const neck = kind === 'dragon' ? facing + Math.PI : Math.atan2(GIANT.home.x - x, GIANT.home.z - z);
+  return Math.abs(turnBetween(neck, Math.atan2(spot.x - x, spot.z - z))) < OFF_THE_NECK;
+}
 
 /** Where he comes to a stand behind it. */
 function wayPast({ x, z }: Player, prey: Enemy): { x: number; z: number } {

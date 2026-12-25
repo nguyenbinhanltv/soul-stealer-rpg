@@ -1,6 +1,6 @@
 /** Runs every enemy: who thinks for whom, how they keep apart, and when the fallen are cleared away. */
 import { constrain } from '../arena';
-import { ARENA, HURL, PLAYER, TICK } from '../config';
+import { ARENA, GIANT, HURL, PLAYER, TICK } from '../config';
 import { Math } from '../exact';
 import { soar } from '../forms';
 import { dropWarning } from '../hazards';
@@ -13,6 +13,7 @@ import { tickKneeling } from './boss';
 import { animDone, halt, isAlive, isAloft, isHeavy, isSunken, setAnim, showGait, spawnEnemy, walk } from './common';
 import { crownDragon, floatDragon, tickDragon, updateDragon } from './dragon';
 import { updateFangs } from './fangs';
+import { crownGiant, standGiant, tickGiant, updateGiant } from './giant';
 import { plantGate, updateGate } from './gate';
 import { updateHusk } from './husk';
 import { updateKasa } from './kasa';
@@ -37,10 +38,13 @@ const SEPARATION = 0.25;
 
 /** Brings an enemy up out of the water at a point, or as near to it as it fits. */
 export function raise(w: World, kind: EnemyKind, x: number, z: number, trait: EliteTrait | null = null): Enemy {
-  const enemy = spawnEnemy(w, kind, x, z, trait);
+  // There is only one place where he fits.
+  const at = kind === 'giant' ? GIANT.home : { x, z };
+  const enemy = spawnEnemy(w, kind, at.x, at.z, trait);
   if (kind === 'warden') crownWarden(w, enemy);
   else if (kind === 'rival') crownRival(w, enemy);
   else if (kind === 'dragon') crownDragon(w, enemy);
+  else if (kind === 'giant') crownGiant(w, enemy);
   else if (kind === 'gate') plantGate(enemy);
   return enemy;
 }
@@ -55,6 +59,7 @@ function act(w: World, enemy: Enemy): void {
   else if (enemy.kind === 'gate') updateGate(w, enemy);
   else if (enemy.mind?.who === 'warden') updateWarden(w, enemy, enemy.mind);
   else if (enemy.mind?.who === 'dragon') updateDragon(w, enemy, enemy.mind);
+  else if (enemy.mind?.who === 'giant') updateGiant(w, enemy, enemy.mind);
   else if (enemy.mind) updateRival(w, enemy, enemy.mind);
 }
 
@@ -62,6 +67,7 @@ function act(w: World, enemy: Enemy): void {
 function tickMind(w: World, enemy: Enemy): void {
   if (enemy.mind?.who === 'warden') tickWarden(w, enemy, enemy.mind);
   else if (enemy.mind?.who === 'dragon') tickDragon(enemy.mind);
+  else if (enemy.mind?.who === 'giant') tickGiant(enemy.mind);
   else if (enemy.mind) tickRival(enemy.mind);
 }
 
@@ -109,8 +115,8 @@ function loseInterest(w: World, enemy: Enemy): void {
     enemy.tongue = null;
     setAnim(enemy, 'idle');
   }
-  // A gate stays where it is, and shuts.
-  if (enemy.kind === 'gate') return;
+  // A gate stays where it is, and shuts. The giant only lets his hands sink.
+  if (enemy.kind === 'gate' || enemy.kind === 'giant') return;
   const { player } = w.state;
   const awayX = enemy.x - player.x;
   const awayZ = enemy.z - player.z;
@@ -126,8 +132,8 @@ function loseInterest(w: World, enemy: Enemy): void {
   showGait(enemy);
 }
 
-/** Whoever is in the air, or deep in the water, gets in nobody's way, and the drowned walk through a gate. */
-const passesBy = (enemy: Enemy) => enemy.kind === 'gate' || enemy.thrown > 0 || isAloft(enemy) || isSunken(enemy) || (enemy.kind === 'mada' && enemy.anim === 'attack');
+/** Whoever is in the air, or deep in the water, gets in nobody's way, and the drowned walk through a gate and between the bones of a giant. */
+const passesBy = (enemy: Enemy) => enemy.kind === 'gate' || enemy.kind === 'giant' || enemy.thrown > 0 || isAloft(enemy) || isSunken(enemy) || (enemy.kind === 'mada' && enemy.anim === 'attack');
 
 function separate(enemies: readonly Enemy[]): void {
   for (let i = 0; i < enemies.length; i++) {
@@ -169,7 +175,7 @@ function makeWay(w: World, enemy: Enemy): void {
 }
 
 function move(w: World, enemy: Enemy): void {
-  if (isAloft(enemy) || enemy.kind === 'gate') return;
+  if (isAloft(enemy) || enemy.kind === 'gate' || enemy.kind === 'giant') return;
   enemy.x += (enemy.vx + enemy.pushX) * TICK;
   enemy.z += (enemy.vz + enemy.pushZ) * TICK;
   const slows = enemy.surge ? GLIDE : PUSH_DECAY;
@@ -199,6 +205,7 @@ export function updateEnemies(w: World): void {
     soar(w, enemy);
     if (enemy.kind === 'wisp') hover(w, enemy);
     else if (enemy.kind === 'dragon') floatDragon(w, enemy);
+    else if (enemy.kind === 'giant') standGiant(w, enemy);
   }
   updateTraits(w);
   rollOn(w);
@@ -211,8 +218,9 @@ export function updateEnemies(w: World): void {
 
 /** Mirrors the boss's health for the HUD; the bar goes once its death has played out. */
 function updateBossState(w: World): void {
-  const { boss, dragon } = w.state;
+  const { boss, dragon, giant } = w.state;
   if (dragon && !findEnemy(w, dragon.enemyId)) w.state.dragon = null;
+  if (giant && !findEnemy(w, giant.enemyId)) w.state.giant = null;
   if (!boss) return;
   const enemy = findEnemy(w, boss.enemyId);
   if (enemy) boss.hp = enemy.hp;

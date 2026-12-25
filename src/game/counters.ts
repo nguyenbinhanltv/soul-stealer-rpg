@@ -2,6 +2,7 @@
 import { COUNTER, GATE, isBoss, RUSH, UNDOING } from './config';
 import { shakePoise } from './enemies/boss';
 import { interrupt, setAnim, spill } from './enemies/common';
+import { pin } from './enemies/giant';
 import { severHands } from './enemies/mada';
 import { Math } from './exact';
 import { dropWarning } from './hazards';
@@ -59,9 +60,10 @@ function choke(w: World, dragon: Enemy): boolean {
   return spitting && dragon.anim === 'stagger';
 }
 
-/** A toad gives back what it has swallowed, or what sticks to its tongue, and a ghost lets go. A husk has nothing but its own soul. */
+/** A toad gives back what it has swallowed, or what sticks to its tongue, a ghost lets go, and a giant leaves his hand where it is. A husk has nothing but its own soul. */
 function cutOpen(w: World, enemy: Enemy): boolean {
   if (enemy.kind === 'mada') return severHands(w, enemy);
+  if (enemy.kind === 'giant') return pin(w, enemy);
   if (enemy.kind !== 'toad' || !(enemy.tongue || enemy.belly > 0)) return false;
   spill(w, enemy);
   interrupt(w, enemy, 'stagger', COUNTER.daze);

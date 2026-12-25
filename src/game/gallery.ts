@@ -8,21 +8,23 @@ import { GATE, PLAYER, RECORD, TICK } from './config';
 import { raise } from './enemies';
 import { animDone, defeat, isAlive, setAnim } from './enemies/common';
 import { floatDragon } from './enemies/dragon';
+import { standGiant, sweepsBy } from './enemies/giant';
 import { updateFangs } from './enemies/fangs';
 import { hover } from './enemies/wisp';
 import { Math } from './exact';
 import { covers } from './hazards';
 import { length, turnTowards } from './math';
 import { isLoose, releaseSouls } from './orbs';
-import type { EnemyKind, Exhibit, PlayerInput } from './types';
+import type { EnemyKind, Exhibit, PlayerInput, TelegraphState } from './types';
 import { findEnemy, type Blade, type Enemy, type World } from './world';
 
 /** Where the ronin stands while a foe holds still, as a measure of its size: on its right, as far away as it is wide. */
 const BESIDE = { aside: 1.55, girth: 1.3, behind: 0.15, facing: 0.35 };
 /** Where the two begin when it is to show what it can do. */
 const FACED = { foe: -2.2, ronin: 3.4 };
-/** A gate stays at the rim. */
+/** A gate stays at the rim, and the giant in the pond behind it. */
 const BEFORE_GATE = { still: { x: -2.6, z: -6.6 }, acting: { x: 0.4, z: -2.4 } };
+const BEFORE_GIANT = { still: { x: -1.7, z: -4.6 }, acting: { x: 0, z: -1.5 } };
 /** Grip of the blade that is shown, how it leans, and radians per second at which it turns. */
 const HELD = { y: 0.86, lean: 0.1, turns: 0.55 };
 
@@ -67,6 +69,12 @@ export function hang(w: World, exhibit: Exhibit, acting: boolean): void {
     raise(w, kind, 0, -GATE.distance).facing = 0;
     return;
   }
+  if (kind === 'giant') {
+    const { x, z } = gallery.acting ? BEFORE_GIANT.acting : BEFORE_GIANT.still;
+    put(w, x, z, Math.PI);
+    raise(w, kind, 0, 0);
+    return;
+  }
   if (gallery.acting) {
     put(w, 0, FACED.ronin, Math.PI);
     raise(w, kind, 0, FACED.foe);
@@ -104,6 +112,7 @@ export function holdStill(w: World): void {
   } else if (foe.anim === 'spawn' && animDone(foe)) setAnim(foe, 'idle');
   if (kind === 'wisp') hover(w, foe);
   else if (kind === 'dragon') floatDragon(w, foe);
+  else if (kind === 'giant') standGiant(w, foe);
   else if (kind === 'rival') updateFangs(w);
 }
 
@@ -121,7 +130,7 @@ export function giveGround(w: World): PlayerInput {
   const grasping = shownKind(w) === 'mada';
   for (const warning of telegraphs) {
     // Without somebody to hold on to, a water ghost has nothing to show.
-    if (!ready || grasping || warning.duration - warning.time > REACTS || !covers(w, warning)) continue;
+    if (!ready || grasping || secondsLeft(w, warning) > REACTS || !covers(w, warning)) continue;
     const dx = player.x - warning.x;
     const dz = player.z - warning.z;
     if (warning.shape === 'circle') flee(dx, dz);
@@ -142,6 +151,12 @@ export function giveGround(w: World): PlayerInput {
   return input;
 }
 
+/** Until it is no longer safe where he stands. The arm of a giant takes its time to come round. */
+function secondsLeft(w: World, { duration, ownerId, time }: TelegraphState): number {
+  const owner = findEnemy(w, ownerId);
+  return duration - time + (owner?.attack === 'sweep' ? sweepsBy(w, owner) : 0);
+}
+
 function flee(dirX: number, dirZ: number): void {
   const size = length(dirX, dirZ);
   input.moveX = size > 0 ? dirX / size : 1;
@@ -151,7 +166,8 @@ function flee(dirX: number, dirZ: number): void {
 
 function goHome(w: World): void {
   const { player } = w.state;
-  const home = shownKind(w) === 'gate' ? BEFORE_GATE.acting : { x: 0, z: FACED.ronin };
+  const kind = shownKind(w);
+  const home = kind === 'gate' ? BEFORE_GATE.acting : kind === 'giant' ? BEFORE_GIANT.acting : { x: 0, z: FACED.ronin };
   const dx = home.x - player.x;
   const dz = home.z - player.z;
   const distance = length(dx, dz);

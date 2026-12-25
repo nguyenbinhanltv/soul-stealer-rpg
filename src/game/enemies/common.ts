@@ -25,6 +25,7 @@ export const CLIPS: Record<EnemyKind, { spawn: number; hurt: number; death: numb
   warden: { spawn: 2, hurt: 0.3, death: 2.4 },
   rival: { spawn: 2, hurt: 0.3, death: 2.4 },
   dragon: { spawn: 2, hurt: 0.3, death: 2.6 },
+  giant: { spawn: 2.4, hurt: 0.3, death: 3.2 },
 };
 
 /** Feet higher than this are out of reach of every blade. */
@@ -75,8 +76,11 @@ const OWN_PATH: ReadonlySet<AttackId | null> = new Set(['leap', 'rush', 'pounce'
 const DIVES: ReadonlySet<AttackId | null> = new Set(['breach', 'coil', 'art']);
 const hasDived = ({ kind, anim, attack, y }: Enemy) => kind === 'dragon' && (y < UNDER_WATER || (anim === 'windup' && DIVES.has(attack)));
 
+/** A hand of the giant on its way back to him, or an arm that sweeps. */
+const isDrawnBack = ({ kind, anim, attack, y }: Enemy) => kind === 'giant' && (y > OUT_OF_REACH || (anim === 'attack' && attack === 'sweep'));
+
 /** Mid-leap, mid-rush, or nothing but smoke: nobody shoulders it aside, and its path is its own. */
-export const isAloft = (enemy: Enemy) => enemy.anim === 'slip' || (enemy.anim === 'attack' && OWN_PATH.has(enemy.attack)) || isAway(enemy) || hasDived(enemy);
+export const isAloft = (enemy: Enemy) => isDrawnBack(enemy) || enemy.anim === 'slip' || (enemy.anim === 'attack' && OWN_PATH.has(enemy.attack)) || isAway(enemy) || hasDived(enemy);
 
 export const animDone = (enemy: Enemy) => enemy.animDuration > 0 && enemy.animTime >= enemy.animDuration - EPSILON;
 

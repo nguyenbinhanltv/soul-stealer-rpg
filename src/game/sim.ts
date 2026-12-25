@@ -115,6 +115,8 @@ function beginStep(w: World): void {
     wall.px = wall.x;
     wall.pz = wall.z;
   }
+  const { giant } = state;
+  if (giant) giant.pbearing = giant.bearing;
   advanceWarnings(w);
 }
 
@@ -215,6 +217,7 @@ function clearField(w: World): void {
   state.boss = null;
   state.rival = null;
   state.dragon = null;
+  state.giant = null;
   state.gallery.exhibit = null;
   state.gallery.acting = false;
   state.duel = null;

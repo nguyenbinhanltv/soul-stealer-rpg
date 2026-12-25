@@ -1,7 +1,8 @@
-/** Burning bolts thrown by wisps and the warden, and those that his cut has sent back. */
-import { BufferGeometry, Float32BufferAttribute } from 'three';
+/** Burning bolts thrown by wisps and the warden, the flames of the skulls that the giant spits, and those that his cut has sent back. */
+import { BufferGeometry, Float32BufferAttribute, Vector3 } from 'three';
 import type { GameEvent, ProjectileState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
+import { seenAt } from '../flight';
 import { LiveBatch } from './batch';
 import type { Kit } from './kit';
 import { hash, smooth } from './math';
@@ -15,6 +16,8 @@ const EMBERS = 16;
 const FLASHES = 8;
 /** The warden throws up to ten salvos a second; his chest flares at most this often. */
 const FLARE_GAP = 0.15;
+/** The flames of a skull stream from behind its face: metres. */
+const BEHIND = 0.26;
 
 const VERTEX = /* glsl */ `
 attribute vec4 aPlace;  // position, radius
@@ -98,7 +101,19 @@ export function createBolts(kit: Kit): SceneSystem {
   let flashes = FLASHES;
   let nextFlare = 0;
 
+  const at = new Vector3();
+
   const shot = (e: Extract<GameEvent, { type: 'shoot' }>) => {
+    if (e.kind === 'skull') {
+      const { mouth } = ctx.giant;
+      const flare = glints.add('halo', clock.now, 0.22, mouth.x, mouth.y, mouth.z, 1.5);
+      flare.tint.copy(COLORS.hostile);
+      flare.power = 1.1;
+      flare.pull = 1.4;
+      sparks.burst(MUZZLE, 9, mouth.x, mouth.y, mouth.z, 0, -0.2, 0.8, COLORS.hostile, 1.4);
+      ctx.env.flash(mouth.x, mouth.y, mouth.z, COLORS.hostile, 1.6, 0.25, 8);
+      return;
+    }
     if (e.kind === 'lantern') {
       // A salvo leaves him on all sides, so it shows in the lantern of his chest instead of at a muzzle.
       if (clock.now < nextFlare) return;
@@ -129,15 +144,14 @@ export function createBolts(kit: Kit): SceneSystem {
   };
 
   const draw = (bolt: Readonly<ProjectileState>, alpha: number, his: 0 | 1) => {
-    const x = bolt.px + (bolt.x - bolt.px) * alpha;
-    const y = bolt.py + (bolt.y - bolt.py) * alpha;
-    const z = bolt.pz + (bolt.z - bolt.pz) * alpha;
+    const { x, y, z } = seenAt(bolt, alpha, his === 1, ctx.giant, at);
+    const back = bolt.kind === 'skull' ? BEHIND / Math.hypot(bolt.vx, bolt.vz) : 0;
     const grown = smooth(0, 0.14, bolt.age);
     const { data } = batch;
     let i = batch.next();
-    data[i++] = x;
+    data[i++] = x - bolt.vx * back;
     data[i++] = y;
-    data[i++] = z;
+    data[i++] = z - bolt.vz * back;
     // What he sends back sets off at its full size.
     data[i++] = bolt.radius * (his ? 1.25 : 0.4 + 0.6 * grown);
     data[i++] = bolt.vx;
@@ -164,7 +178,8 @@ export function createBolts(kit: Kit): SceneSystem {
       embers += projectiles.length * EMBERS * clock.dt;
       for (; embers >= 1 && projectiles.length; embers--) {
         const bolt = projectiles[Math.floor(Math.random() * projectiles.length)];
-        sparks.burst(EMBER, 1, bolt.x - bolt.vx * 0.03, bolt.y, bolt.z - bolt.vz * 0.03, 0, 0, 0, COLORS.hostile);
+        const { x, y, z } = seenAt(bolt, frame.foeAlpha, false, ctx.giant, at);
+        sparks.burst(EMBER, 1, x - bolt.vx * 0.03, y, z - bolt.vz * 0.03, 0, 0, 0, COLORS.hostile);
       }
       if (!projectiles.length) embers = 0;
       flashes = FLASHES;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { FIRST_MET, GATE, MADA, isBossWave, lordOf } from '../src/game/config';
+import { FIRST_MET, GATE, MADA, isBossWave } from '../src/game/config';
 import { Rng } from '../src/game/rng';
+import { lordOf } from '../src/game/signs';
 import { createSim } from '../src/game/sim';
 import type { EnemyKind, Exhibit, GameEvent, Sim } from '../src/game/types';
 import { composeWave } from '../src/game/waves';
@@ -22,7 +23,8 @@ function run(sim: Sim, seconds: number, each: () => void = () => {}): GameEvent[
 describe('the record of ten thousand souls', () => {
   it('knows which wave brings whom', () => {
     for (const kind of KINDS) {
-      const brings = (wave: number) => (isBossWave(wave) ? lordOf(wave) === kind : composeWave(wave, new Rng(7)).flat().some((recruit) => recruit.kind === kind));
+      // The seed decides which of the lords comes first.
+      const brings = (wave: number) => (isBossWave(wave) ? [0, 1, 2].some((seed) => lordOf(seed, wave) === kind) : composeWave(wave, new Rng(7)).flat().some((recruit) => recruit.kind === kind));
       const first = Array.from({ length: 20 }, (_, i) => i + 1).find(brings);
       expect(first, kind).toBe(FIRST_MET[kind]);
     }
@@ -68,7 +70,7 @@ describe('the record of ten thousand souls', () => {
   });
 
   it('shows a boss at its worst after a while', () => {
-    for (const kind of ['warden', 'rival', 'dragon'] as const) {
+    for (const kind of ['warden', 'rival', 'dragon', 'giant'] as const) {
       const sim = createSim();
       sim.show(foe(kind), true);
       expect(run(sim, 20).some(({ type }) => type === 'bossPhase'), kind).toBe(true);

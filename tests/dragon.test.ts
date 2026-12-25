@@ -1,10 +1,11 @@
 /** Giao Long: which zones it holds, what it does, when it can be touched, and the flood it calls. */
 import { describe, expect, it } from 'vitest';
-import { ARENA, BIOME_ORDER, DRAGON, ISSEN, lordOf, PLAYER, TICK } from '../src/game/config';
+import { ARENA, BIOME_ORDER, DRAGON, ISSEN, PLAYER, TICK } from '../src/game/config';
 import { strikeEnemy } from '../src/game/combat';
 import type { DragonMind } from '../src/game/enemies/dragon';
 import { besideGap, sendBillow } from '../src/game/hazards';
 import { isBare } from '../src/game/issen';
+import { lordOf } from '../src/game/signs';
 import type { AttackId, GameEvent, PlayerInput } from '../src/game/types';
 import type { Enemy } from '../src/game/world';
 import { Bot, findViolation } from './bot';
@@ -43,18 +44,25 @@ function provoke({ field, dragon, mind }: Meeting, attack: AttackId): GameEvent[
 }
 
 describe('the lord of a zone', () => {
-  it('is nobody twice in a row, and everyone in every season', () => {
+  it('is the warden first, nobody twice in a row, and everyone in every season', () => {
     const seasons = BIOME_ORDER.length;
-    const lords = Array.from({ length: 3 * seasons }, (_, i) => lordOf(5 * (i + 1)));
-    lords.forEach((lord, i) => expect(lord).not.toBe(lordOf(5 * (i + 2))));
-    // A season lasts one zone.
-    BIOME_ORDER.forEach((_, season) => expect(new Set(lords.filter((_, i) => i % seasons === season)).size).toBe(3));
-    for (let from = 0; from < lords.length; from += 3) expect(new Set(lords.slice(from, from + 3)).size).toBe(3);
+    const orders = new Set<string>();
+    for (let seed = 0; seed < 24; seed++) {
+      const lords = Array.from({ length: 4 * seasons }, (_, i) => lordOf(seed, 5 * (i + 1)));
+      expect(lords[0]).toBe('warden');
+      lords.forEach((lord, i) => expect(lord).not.toBe(lordOf(seed, 5 * (i + 2))));
+      // A season lasts one zone.
+      BIOME_ORDER.forEach((_, season) => expect(new Set(lords.filter((_, i) => i % seasons === season)).size).toBe(4));
+      expect(new Set(lords.slice(0, 4)).size).toBe(4);
+      orders.add(lords.slice(1, 4).join());
+    }
+    // Whoever plays again does not know who is next.
+    expect(orders.size).toBe(6);
   });
 
   it('comes up out of the deep and takes the head of the wave', () => {
     const field = new Field({ waves: true });
-    field.sim.debug.gotoWave(15);
+    field.sim.debug.gotoWave(10);
     const [dragon] = field.state.enemies;
     expect(dragon.kind).toBe('dragon');
     expect(dragon.y).toBe(-depth);
@@ -66,7 +74,7 @@ describe('the lord of a zone', () => {
 
   it('leaves nothing behind when it falls', () => {
     const field = new Field({ waves: true });
-    field.sim.debug.gotoWave(15);
+    field.sim.debug.gotoWave(10);
     field.run(3);
     field.sim.debug.hurtBoss(1);
     field.run(4);
@@ -266,7 +274,7 @@ describe('the flood', () => {
 
   it('falls when the dragon does, and hurts nobody any more', () => {
     const field = new Field({ waves: true });
-    field.sim.debug.gotoWave(15);
+    field.sim.debug.gotoWave(10);
     field.run(3);
     const [dragon] = field.state.enemies;
     Object.assign(field.state.player, { x: 0, z: 0 });
@@ -310,10 +318,11 @@ describe('the flood', () => {
 it('keeps every rule for as long as anyone can last with the dragon', () => {
   // One fight in twenty or so ends before every attack has had its turn.
   const seen = new Set<string>();
-  for (const seed of [1, 2, 3]) {
+  // These seeds send it to the end of the second zone.
+  for (const seed of [1, 4, 7]) {
     const field = new Field({ waves: true, seed });
     const bot = new Bot(seed);
-    field.sim.debug.gotoWave(15);
+    field.sim.debug.gotoWave(10);
     field.sim.debug.setInvulnerable(true);
     for (let i = 0; i < 200 / TICK && field.state.dragon; i++) {
       field.tap(bot.decide(field.state));

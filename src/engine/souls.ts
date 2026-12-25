@@ -1,5 +1,5 @@
 /** What the Record of Ten Thousand Souls remembers in this browser: whom he has met and felled, and what he has forged. */
-import { BLADES, ENEMIES, FIRST_MET, MAX_TIER } from '../game/config';
+import { BLADES, ENEMIES, FIRST_MET, isLord, MAX_TIER, WAVES_PER_ZONE } from '../game/config';
 import type { BladeArchetype, EnemyKind, Exhibit } from '../game/types';
 import type { RunRecord } from './record';
 
@@ -35,10 +35,13 @@ export function forge(record: SoulRecord, family: BladeArchetype, tier: number):
 /** Whether a page is written already, or he only knows of it from others. */
 export const isKnown = ({ foes, blades }: SoulRecord, page: Exhibit): boolean => (page.sort === 'foe' ? page.kind in foes : blades[page.archetype] >= page.tier);
 
-/** Whoever has played before there was a record has met everybody who comes before the wave he fell in. */
+/** The lords come in another order in every run. Once he has got through four zones he has met them all. */
+const bringsFor = (kind: EnemyKind) => (isLord(kind) && kind !== 'warden' ? 4 * WAVES_PER_ZONE : FIRST_MET[kind]);
+
+/** Whoever has played before there was a record has met everybody who is sure to come before the wave he fell in. */
 export function readSouls(best: RunRecord | null): SoulRecord {
   let record = BLANK;
-  for (const kind of KINDS) if (best && FIRST_MET[kind] < best.wave) record = meet(record, kind);
+  for (const kind of KINDS) if (best && bringsFor(kind) < best.wave) record = meet(record, kind);
   try {
     const { foes, blades } = JSON.parse(localStorage.getItem(KEY) ?? '{}') as { foes?: Record<string, unknown>; blades?: Record<string, unknown> };
     const felled: Partial<Record<EnemyKind, number>> = { ...record.foes };

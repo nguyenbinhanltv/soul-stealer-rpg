@@ -16,14 +16,14 @@ export interface Cut {
 export const STANDS = 0.07;
 
 /** Lords fall in two only by the last stroke, a gate is no body, and the drowned woman goes back under the water in peace. */
-const WHOLE: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['mada', 'warden', 'rival', 'dragon', 'gate']);
+const WHOLE: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['mada', 'warden', 'rival', 'dragon', 'giant', 'gate']);
 
 /** The ronin's three cuts as they are seen, a little steeper, so that one half slides off the other; and the one he draws. */
 const KATANA = [-0.34, -0.6] as const;
 /** The third by its form. A thrust runs them through, and nobody falls in two from that. */
 const THIRD: Record<CutForm, number | null> = { fall: 1.12, thrust: null, whirl: -0.16, rise: 1.3 };
 const DRAWN = -0.24;
-/** One Flash, and the last stroke against a lord. The dragon is too long to fall in two. */
+/** One Flash, and the last stroke against a lord. The dragon is too long to fall in two, and the giant falls into all his bones. */
 const FLASH = -0.62;
 const LAST = -0.5;
 
@@ -49,7 +49,7 @@ export class Severed {
       this.struck = event.enemyId;
       this.source = event.source;
       this.front = Math.atan2(event.dirX, event.dirZ);
-    } else if (event.type === 'lastStroke' && event.kind !== 'dragon') {
+    } else if (event.type === 'lastStroke' && event.kind !== 'dragon' && event.kind !== 'giant') {
       const { enemyId, kind, x, y, z, dirX, dirZ } = event;
       return { enemyId, kind, x, y, z, front: Math.atan2(dirX, dirZ), roll: LAST };
     } else if (event.type === 'kill' && event.enemyId === this.struck && !WHOLE.has(event.kind)) {
@@ -72,7 +72,7 @@ export class Severed {
         return vary(id, 0.24, 0.42);
       case 'slash':
         return vary(id, 0.35, 1);
-      // One blow for all of them, or one for each. The dragon tosses them.
+      // One blow for all of them, or one for each. The dragon tosses them, and the giant crushes them.
       case 'guard':
         return this.lord === 'warden' ? vary(id, 0.05, 0.24) : this.lord === 'rival' ? vary(id, 0.4, 0.9) : null;
       default:

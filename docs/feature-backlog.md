@@ -4,6 +4,19 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Vạn Cốt, ten thousand bones
+
+- A fourth lord: a skeleton nine metres tall, put together from everybody who was never buried. It rises from the pond bone by bone, stands there up to its waist and never leaves the place. Its hands and its jaws reach everybody.
+- Its ribs let only half of a blow through. What has struck lies there for a second and a half, and takes all of it: so the way to win is to be missed, and to be close by. A moon sabre holds it down a little longer.
+- Six attacks: a palm from above with a ring over the water, a hand that goes under and comes up claws first beneath his feet, an arm that sweeps the stone like the hand of a clock, two palms that meet, a bite for whoever comes too close, and burning skulls that a cut sends back. The arm can be dashed through, or stopped with a slash at the last moment; then all of it lies open.
+- *Bạch Cốt Lao*: in its second half ribs come out of the ground round him, three times, wherever he is then. There is one gap, lights run through it, and it never leads against a lantern. Whoever stays inside is crushed, a dash slips between the ribs, and afterwards the giant is spent and lies with its chin on the stone.
+- The last stroke splits its skull, seen from the stones with one of its hands close to the lens. As a guardian (*Hợp Chưởng*) it gets up behind the ronin and brings its palms together on the thickest of them.
+- From now on the seed of a run decides in what order the lords come after the warden, who is always the first. So one run is not like the next.
+- New to see: the model (Blender, 25,108 triangles, 754 KB, skull and joints modelled from soft shapes that melt into one another, `scripts/blender/lib/clay.py`), and nothing baked: all of its movement is worked out from what the rules say. A camera further back that keeps ronin and skull in the picture, a hole in the ice in winter, a page in the book, duels against it. Known sounds at other pitches. A frame with it takes as long as one with the dragon, and nothing is compiled or loaded late.
+- Rules in `src/game/enemies/giant.ts` and `guard.ts`, numbers in `GIANT` and `GUARD` (`src/game/config.ts`), views in `src/render/actors/giant.ts`, `postures.ts`, `colossus.ts`, `bonefall.ts` and `ossuary.ts`, light in `src/render/vfx/giant.ts`, tests in `tests/giant.test.ts`, pictures from `pnpm verify:web --part giant`.
+- Over 400 bot runs each, the sensible one comes to wave 21.2 on average (21.9 without), the expert to 27.0 (27.8). It fells as many sensible ones as the reflection and the dragon, and somewhat more experts from wave 25 on.
+- Chosen with 16 of 20 points: all of them for feel and looks, few for scope, because it is the largest foe so far.
+
 ### 2026-12-25: an inspector, and who felled him
 
 - After a fall he is told who felled him, and who hurt him most if more than one did.

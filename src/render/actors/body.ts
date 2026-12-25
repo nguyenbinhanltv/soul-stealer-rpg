@@ -8,14 +8,19 @@ import { weld, weldedMaterial, type Look, type Part, type Rims, type Weld } from
 /** Room around the body at rest for what it does with its limbs. */
 const REACH = 1.6;
 
-/** Cloth that the game moves by itself lies flat in the file and is no part of the body. */
-const isLoose = (o: Object3D) => o.userData.cloth === true;
+/** Cloth that the game moves by itself lies flat in the file, and what somebody throws stands beside him: neither is part of the body. */
+const isLoose = (o: Object3D) => o.userData.cloth === true || o.userData.loose === true;
 
-const partsOf = (model: Object3D): Part[] => {
+function partsOf(model: Object3D): Part[] {
   const parts: Part[] = [];
-  model.traverse((o) => 'isMesh' in o && !isLoose(o) && parts.push(o as Part));
+  const visit = (o: Object3D) => {
+    if (isLoose(o)) return;
+    if ('isMesh' in o) parts.push(o as Part);
+    o.children.forEach(visit);
+  };
+  visit(model);
   return parts;
-};
+}
 
 function skeletonOf(parts: readonly Part[], asset: AssetName): Skeleton {
   const skinned = parts.find((part): part is Part & SkinnedMesh => part instanceof SkinnedMesh);

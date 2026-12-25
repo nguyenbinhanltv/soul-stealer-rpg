@@ -71,6 +71,12 @@ export const PAGES: Record<EnemyKind, Page> = {
     tale: 'It was a carp once. It is still waiting for the flood that will carry it to the sea.',
     advice: 'Nothing touches it under water. When it calls the flood, look for the gap in every wall.',
   },
+  giant: {
+    name: 'Vạn Cốt',
+    meaning: 'Ten thousand bones',
+    tale: 'One general wins his name, ten thousand bones whiten the field. Nobody came to bury them, so they got up together.',
+    advice: 'His ribs turn every blade. Strike the hand he has brought down, or the head. When bones close round you, run for the gap.',
+  },
 };
 
 /** Whatever can hurt him, in a word or two. */

@@ -1,14 +1,14 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Thirty-seven parts play side by side, a few at a time, each on a page of its own; the
+// Thirty-eight parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running. The part `sharp`
 // draws four of the same scenes at twice the pixel density. It has to be asked for, and
 // it judges only next to another build, because what else runs on a machine changes daily.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder, speed or sharp
+//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, giant, omens, screens, ladder, speed or sharp
 //   pnpm verify:web --against <build>    adds `sharp`, which fails if a scene takes 10 % longer than in the other build: a dist folder or an address
 //   pnpm verify:web --software           for machines without a graphics card: a small window, low quality, more patience, no verdict on speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
@@ -143,9 +143,10 @@ async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1) 
   };
 
   /** Share of frames, over `seconds`, in which the ronin and the boss are both on screen. */
-  const framing = (seconds) =>
+  /** Share of the frames in which both the ronin and the boss are in the picture. `head`: the place that is to be seen of one who stands still. */
+  const framing = (seconds, head = null) =>
     page.evaluate(
-      (ms) =>
+      ([ms, head]) =>
         new Promise((done) => {
           const { app, sim } = window.__HON_KIEM__;
           const visible = ({ x, z }, y) => {
@@ -163,14 +164,14 @@ async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1) 
             const body = boss && enemies.find((e) => e.id === boss.enemyId);
             if (body) {
               frames++;
-              if (visible(player, 1) && visible(body, 1.5)) both++;
+              if (visible(player, 1) && visible(head ?? body, head?.y ?? 1.5)) both++;
             }
             if (performance.now() - from < ms) requestAnimationFrame(tick);
             else done(frames ? both / frames : 0);
           };
           tick();
         }),
-      seconds * 1000,
+      [seconds * 1000, head],
     );
 
   const loadStart = Date.now();
@@ -2309,13 +2310,15 @@ async function playRide(game) {
   await thaw();
 
   // --- Through one, and at the next --------------------------------------------------------------
-  await until((state) => state.player.action === 'ride' && state.player.x > -0.5, undefined, 10_000);
+  // Time stands still until the key is up, or a slow machine lets him ride past the next one.
+  await freezeWhen((state) => state.player.action === 'ride' && state.player.x > -0.5, undefined, 10_000);
   const rammed = await page.evaluate(() => {
     const [first] = window.__PREY__;
     return { hits: window.__RIDE__.filter((e) => e.type === 'hit' && e.enemyId === first).length, aside: window.__HON_KIEM__.sim.state.enemies.find(({ id }) => id === first).z - 1.5 };
   });
   check('whoever is in his way is struck once and thrown aside', rammed.hits === 1 && rammed.aside > 0.4, `${rammed.aside.toFixed(1)} m`);
   await page.keyboard.up('Space');
+  await thaw();
   await freezeWhen((state) => state.blades.some(({ phase, phaseTime }) => phase === 'dart' && phaseTime > 0.13), undefined, 10_000);
   await shoot('ride-dart');
   await thaw();
@@ -2596,11 +2599,20 @@ async function playBoss(game) {
   await dispose(game, 'the boss');
 }
 
-/** The ronin's reflection, which holds one zone in three: its strip, its blades, its shadows and its fall. */
+/** The seed decides who holds the second zone, the third and the fourth. With this one it is the rival, the dragon and the giant. */
+const holds = (page, wave) =>
+  page.evaluate((wave) => {
+    const { debug, state } = window.__HON_KIEM__.sim;
+    state.seed = 0;
+    debug.gotoWave(wave);
+    debug.omen(null);
+  }, wave);
+
+/** The ronin's reflection: its strip, its blades, its shadows and its fall. */
 async function playRival(game) {
   const { page, begin, until, freezeWhen, thaw, shoot, framing } = game;
   await begin();
-  await page.evaluate(() => window.__HON_KIEM__.sim.debug.gotoWave(10));
+  await holds(page, 10);
   await until((state) => state.rival !== null);
   await freezeWhen((state) => state.enemies.some((e) => e.kind === 'rival' && e.anim === 'spawn' && e.animTime > 0.8));
   await shoot('rival-rises');
@@ -2646,12 +2658,8 @@ async function playRival(game) {
 async function playDragon(game) {
   const { page, begin, until, freezeWhen, thaw, shoot, framing } = game;
   await begin();
-  await page.evaluate(() => {
-    const { sim } = window.__HON_KIEM__;
-    sim.setBiome('winter');
-    sim.debug.gotoWave(15);
-    sim.debug.omen(null);
-  });
+  await page.evaluate(() => window.__HON_KIEM__.sim.setBiome('winter'));
+  await holds(page, 15);
   await until((state) => state.dragon !== null);
   const level = () => page.evaluate(() => window.__HON_KIEM__.app.env.uniforms.uWaterLevel.value);
   const dry = await level();
@@ -2692,6 +2700,140 @@ async function playDragon(game) {
   await until((_, api, dry) => Math.abs(api.app.env.uniforms.uWaterLevel.value - dry) < 1e-3, dry);
   check('the flood comes and goes with the dragon', flooded > 0 && dry < 0, `${dry.toFixed(3)} m before, ${flooded.toFixed(3)} m with it`);
   await dispose(game, 'the dragon');
+}
+
+/** Vạn Cốt: he never leaves the end of the pond, but his hands, his jaws and the ribs he calls up reach everybody. */
+async function playGiant(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot, framing } = game;
+  await begin();
+  await holds(page, 20);
+  await until((state) => state.giant !== null);
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const drain = sim.drainEvents;
+    window.__GIANT__ = [];
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__GIANT__.push(...events.filter(({ type }) => ['cageRise', 'cageShut', 'cageFall', 'kneel', 'lastStroke'].includes(type)));
+      return events;
+    };
+  });
+  const is = (state, _, [anim, attack, after]) => state.enemies.some((e) => e.kind === 'giant' && e.anim === anim && (!attack || e.attack === attack) && e.animTime > after);
+  const picture = async (name, ...moment) => {
+    await freezeWhen(is, moment, 60_000);
+    await shoot(name);
+    await thaw();
+  };
+  await picture('giant-gathers', 'spawn', null, 0.8);
+  await picture('giant-rises', 'spawn', null, 1.8);
+
+  // --- One attack after the other, with the ronin where each of them is meant for ----------------
+  /** He waits until he is told, and then does nothing but this. */
+  const ask = async (choice, x, z) => {
+    await until((state) => state.enemies.some((e) => e.kind === 'giant' && e.anim === 'idle'), undefined, 30_000);
+    await page.evaluate(
+      ([choice, x, z]) => {
+        const { state } = window.__HON_KIEM__.sim;
+        const { mind } = state.enemies.find((e) => e.kind === 'giant');
+        mind.waited = ['palm', 'dig', 'sweep', 'clap', 'gnaw', 'spit'].map((name) => (name === choice ? 1e6 : 1e-6));
+        mind.rest = 0;
+        Object.assign(state.player, { x, z, px: x, pz: z, vx: 0, vz: 0 });
+      },
+      [choice, x, z],
+    );
+  };
+  /** Where the bones of a hand are drawn, and where the rules have what can be struck. */
+  const apart = () =>
+    page.evaluate(() => {
+      const { app, sim } = window.__HON_KIEM__;
+      const lord = sim.state.enemies.find((e) => e.kind === 'giant');
+      let away = Infinity;
+      app.scene.traverse((o) => {
+        if (!o.isBone || (o.name !== 'finger_L20' && o.name !== 'finger_R20')) return;
+        const { elements } = o.matrixWorld;
+        away = Math.min(away, Math.hypot(elements[12] - lord.x, elements[14] - lord.z));
+      });
+      return { away, part: sim.state.giant.part };
+    });
+  await ask('palm', 2.5, -2.5);
+  await picture('giant-palm-warns', 'windup', 'palm', 0.95);
+  await freezeWhen(is, ['recover', 'palm', 0.3], 60_000);
+  const palm = await apart();
+  await shoot('giant-palm-lies');
+  await thaw();
+  check('the hand that lies there is where it can be struck', palm.part === 'hand' && palm.away < 1.6, `${palm.away.toFixed(2)} m apart`);
+  await ask('dig', -3, 2);
+  await picture('giant-digs', 'attack', 'dig', 0.03);
+  await ask('sweep', 1.5, -3);
+  await picture('giant-sweeps', 'attack', 'sweep', 0.28);
+  await ask('clap', 0.5, -2.5);
+  await picture('giant-claps', 'attack', 'clap', 0.02);
+  await ask('gnaw', 1, -5.5);
+  await picture('giant-bites', 'attack', 'gnaw', 0.03);
+  await ask('spit', -2, 2);
+  await picture('giant-spits', 'attack', 'spit', 0.45);
+  const framed = await framing(4, { x: 0, y: 6, z: -10.5 });
+  check('camera keeps ronin and giant in view', framed > 0.95, `${Math.round(framed * 100)}% of frames`);
+
+  // --- The second half: ribs come out of the ground round him -------------------------------------
+  await page.evaluate(() => {
+    const { debug, state } = window.__HON_KIEM__.sim;
+    debug.hurtBoss(0.55);
+    Object.assign(state.player, { x: 0, z: 0, px: 0, pz: 0, vx: 0, vz: 0 });
+  });
+  await picture('giant-awakens', 'attack', 'roar', 0.7);
+  await freezeWhen((state) => (state.giant.cage?.time ?? 0) > 1, undefined, 60_000);
+  const ribs = await page.evaluate(() => {
+    const { app, sim } = window.__HON_KIEM__;
+    const { cage } = sim.state.giant;
+    const meshes = [];
+    app.scene.traverse((o) => o.isInstancedMesh && o.visible && o.count >= 12 && meshes.push(o));
+    // The one whose instances all stand on the rim of the cage.
+    const feet = meshes.map(({ count, instanceMatrix: { array } }) => Array.from({ length: count }, (_, i) => [array[i * 16 + 12] - cage.x, array[i * 16 + 14] - cage.z])).find((all) => all.every(([x, z]) => Math.abs(Math.hypot(x, z) - cage.radius) < 0.3));
+    const turn = (a) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
+    return feet && { count: feet.length, gap: Math.min(...feet.map(([x, z]) => turn(Math.atan2(x, z) - cage.gap))) * cage.radius };
+  });
+  await shoot('giant-cage');
+  await thaw();
+  check('ribs stand round him, with room for one way out', ribs?.count >= 12 && ribs.gap > 1.8, ribs && `${ribs.count} ribs, ${ribs.gap.toFixed(1)} m from the middle of the gap to the next`);
+  await until(() => window.__GIANT__.some(({ type }) => type === 'cageShut'), undefined, 20_000);
+  await freezeWhen(() => window.__GIANT__.filter(({ type }) => type === 'cageShut').length > 1, undefined, 30_000);
+  await shoot('giant-cage-shuts');
+  await thaw();
+  await picture('giant-spent', 'recover', 'art', 0.7);
+
+  // --- The last stroke, and all his bones fall back into the pond ---------------------------------
+  await until((state) => state.enemies.some((e) => e.kind === 'giant' && e.anim === 'idle'), undefined, 30_000);
+  await page.evaluate(() => {
+    const { state } = window.__HON_KIEM__.sim;
+    const lord = state.enemies.find((e) => e.kind === 'giant');
+    Object.assign(lord.mind, { rest: 1e9, artRest: 1e9 });
+    lord.hp = 1;
+    state.enemies.length = 0;
+    state.enemies.push(lord);
+    // His breast is all there is to go for now, so the ronin wades out to him.
+    Object.assign(state.player, { x: 0.3, z: -8.6, px: 0.3, pz: -8.6, vx: 0, vz: 0, facing: Math.PI, autoSlash: false, home: false });
+  });
+  await page.keyboard.down('KeyJ');
+  await until((state) => state.enemies.some((e) => e.kneels > 0), undefined, 20_000);
+  await page.keyboard.up('KeyJ');
+  await page.evaluate(() => Object.assign(window.__HON_KIEM__.sim.state.player, { x: -2.2, z: -2.4, px: -2.2, pz: -2.4, vx: 0, vz: 0 }));
+  await freezeWhen((state) => state.enemies.some((e) => e.kneels > 0 && e.kneels < 3.8), undefined, 10_000);
+  await shoot('giant-kneels');
+  await thaw();
+  for (const key of ['KeyW', 'KeyD']) await page.keyboard.down(key);
+  await page.waitForTimeout(30);
+  await page.keyboard.press('Space');
+  for (const key of ['KeyW', 'KeyD']) await page.keyboard.up(key);
+  await freezeWhen((state) => state.player.action === 'issen' && state.player.actionTime > 0.27, undefined, 10_000);
+  await shoot('giant-past');
+  await thaw();
+  await picture('giant-splits', 'death', null, 0.5);
+  await picture('giant-falls', 'death', null, 1.4);
+  const struck = await page.evaluate(() => window.__GIANT__.map(({ type }) => type));
+  check('his chin goes down on the stones, and the last stroke splits his skull', struck.includes('kneel') && struck.includes('lastStroke'));
+  await until((state) => state.wave.phase === 'cleared' && state.giant === null && state.guard.lords.includes('giant'), undefined, 20_000);
+  await dispose(game, 'the giant');
 }
 
 /** The three omens: lightning that is led onto enemies, a red moon, and a lantern that burns for the ronin alone. */
@@ -3034,11 +3176,8 @@ const SCENES = {
   rival: {
     seconds: 3,
     async enter({ page, until }) {
-      await page.evaluate(() => {
-        const { debug } = window.__HON_KIEM__.sim;
-        debug.gotoWave(10);
-        debug.hurtBoss(0.55);
-      });
+      await holds(page, 10);
+      await page.evaluate(() => window.__HON_KIEM__.sim.debug.hurtBoss(0.55));
       await until((state) => state.enemies.some((e) => e.anim === 'attack' && e.attack === 'art'));
     },
   },
@@ -3046,12 +3185,18 @@ const SCENES = {
   dragon: {
     seconds: 3,
     async enter({ page, until }) {
-      await page.evaluate(() => {
-        const { debug } = window.__HON_KIEM__.sim;
-        debug.gotoWave(15);
-        debug.hurtBoss(0.55);
-      });
+      await holds(page, 15);
+      await page.evaluate(() => window.__HON_KIEM__.sim.debug.hurtBoss(0.55));
       await until((state) => state.billows.length > 0);
+    },
+  },
+  // All of its bones above the water, and a ring of ribs round him.
+  giant: {
+    seconds: 3,
+    async enter({ page, until }) {
+      await holds(page, 20);
+      await page.evaluate(() => window.__HON_KIEM__.sim.debug.hurtBoss(0.55));
+      await until((state) => state.giant?.cage);
     },
   },
   // Rain over a crowd, with lightning among it.
@@ -3095,7 +3240,6 @@ async function judgeSpeed(game) {
 }
 
 const ROUNDS = 12;
-/** With this seed the dragon comes under a red moon, so that only one of the scenes lies in the rain. */
 const SHARP = { dpr: 2, seed: 2, scenes: ['fight', 'boss', 'dragon', 'storm'] };
 const percent = (ratio) => `${ratio < 1 ? '' : '+'}${Math.round((ratio - 1) * 100)} %`;
 const median = (list) => {
@@ -3259,7 +3403,7 @@ async function playDuel(game) {
 /** A boss rises, and for two seconds the camera is with it instead of with him. */
 async function playEntrance(game) {
   const { page, begin, until, freezeWhen, thaw, shoot } = game;
-  const call = (wave) => page.evaluate((number) => window.__HON_KIEM__.sim.debug.gotoWave(number), wave);
+  const call = (wave) => holds(page, wave);
   const look = () =>
     page.evaluate(() => {
       const { app, hud, sim } = window.__HON_KIEM__;
@@ -3318,6 +3462,15 @@ async function playEntrance(game) {
   await page.keyboard.press('Escape');
   await back();
 
+  // --- The giant, who is too tall for any other place than the stones ------------------------------------------------
+  await call(20);
+  await risen(1.8);
+  const tall = await look();
+  await shoot('entrance-giant');
+  await thaw();
+  check('the camera looks up at the giant from the stones', tall.on && tall.kind === 'giant' && tall.high < 7 && Math.abs(tall.near - 16.4) < 1.5, `${tall.near.toFixed(1)} m away, ${tall.high.toFixed(1)} m high`);
+  await back();
+
   // --- Nothing twice, and nothing for whoever asked for calm --------------------------------------------------
   const calm = async (wave) => {
     await call(wave);
@@ -3331,7 +3484,7 @@ async function playEntrance(game) {
     }
     return { on, low, ...(await page.evaluate(() => ({ name: document.querySelector('.headline__title')?.textContent ?? '', brush: document.querySelectorAll('.brush').length, lord: window.__HON_KIEM__.sim.state.boss.name }))) };
   };
-  const again = await calm(20);
+  const again = await calm(25);
   check('a boss he has met in this run is only named', !again.on && again.low > 8 && again.name === again.lord && again.brush === 1, `${again.name}, camera ${again.low.toFixed(1)} m high`);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.evaluate(() => window.__HON_KIEM__.app.start());
@@ -3593,7 +3746,7 @@ async function playGuard(game) {
       const { sim } = window.__HON_KIEM__;
       const { state } = sim;
       state.enemies.length = state.orbs.length = window.__GUARD__.length = 0;
-      for (const lord of ['warden', 'rival', 'dragon']) if (!state.guard.lords.includes(lord)) sim.debug.takeLord(lord);
+      for (const lord of ['warden', 'rival', 'dragon', 'giant']) if (!state.guard.lords.includes(lord)) sim.debug.takeLord(lord);
       Object.assign(state.guard, { next: state.guard.lords.indexOf(kind), restLeft: 0 });
       Object.assign(state.player, { x: -5, z: 1, px: -5, pz: 1, vx: 0, vz: 0, facing: Math.PI / 2, action: 'idle', actionTime: 0, actionDuration: 0, dashCooldownLeft: 0, autoSlash: false, home: false });
       const place = (what, x, z, rest) => {
@@ -3625,7 +3778,7 @@ async function playGuard(game) {
   check('One Flash calls the warden, who rises at his back', rises.kind === 'warden' && rises.away < 2 && giant === 1, `${rises.away.toFixed(1)} m behind him`);
   check('and sweeps the pond before him with one blow', (await struck()) >= 5 && (await events('guardStrike')).length === 1, `${await struck()} struck`);
   const rest = await page.evaluate(() => ({ ready: window.__HON_KIEM__.hud.get().lordReady, signs: document.querySelectorAll('.arsenal .lord').length, next: window.__HON_KIEM__.hud.get().lord }));
-  check('then they rest, and the next one is marked', rest.ready < 0.5 && rest.signs === 3 && rest.next !== 'warden', `${rest.next} is next`);
+  check('then they rest, and the next one is marked', rest.ready < 0.5 && rest.signs === 4 && rest.next !== 'warden', `${rest.next} is next`);
 
   await crowd('rival');
   await freezeWhen((state) => state.guard.guardian?.way.length === 3, undefined, 10_000);
@@ -3661,6 +3814,17 @@ async function playGuard(game) {
   await thaw();
   await over();
   check('the dragon leaps over his head and hunts them down one after the other', leaps > 2 && astray < 1.5 && (await struck()) >= 4, `${leaps.toFixed(1)} m high, ${await struck()} struck`);
+
+  await crowd('giant');
+  await freezeWhen((state) => state.guard.guardian?.time > 0.45, undefined, 10_000);
+  await shoot('guard-giant');
+  await thaw();
+  await until(() => window.__GUARD__.some(({ type }) => type === 'guardStrike'));
+  await freezeWhen((state) => state.guard.guardian?.time > 0.82, undefined, 10_000);
+  await shoot('guard-giant-claps');
+  await thaw();
+  await over();
+  check('the giant brings his palms together where most of them stand', (await struck()) >= 4 && (await events('guardStrike')).length === 1, `${await struck()} struck`);
   await page.waitForTimeout(1800);
   check('and nothing of them stays behind', (await spirits()) === 0);
 
@@ -3670,7 +3834,7 @@ async function playGuard(game) {
   const listed = await page.evaluate(() => document.querySelector('.paused__main')?.textContent ?? '');
   await page.waitForTimeout(400);
   await shoot('guard-paused');
-  check('the menu names what they do', ['Khai Sơn', 'Thập Bộ', 'Long Đằng'].every((name) => listed.includes(name)));
+  check('the menu names what they do', ['Khai Sơn', 'Thập Bộ', 'Long Đằng', 'Hợp Chưởng'].every((name) => listed.includes(name)));
   await dispose(game, 'the guardians');
 }
 
@@ -3692,7 +3856,7 @@ async function part(name, play, { beside, ...options } = {}) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 const only = values.part?.split(',');
 const unknown = only?.filter((name) => ![...queue.map(([each]) => each), 'speed', 'sharp'].includes(name));
 if (unknown?.length) {

@@ -133,7 +133,7 @@ export interface HudState {
   /** What rank and tempering have made of his strength; 1 at the start. */
   power: number;
   /** `cracks`: how often breakers have split its stone. */
-  boss: { name: string; epithet: string; hp: number; phase: 1 | 2; cracks: number; art: { name: string; meaning: string } | null } | null;
+  boss: { kind: LordKind | null; name: string; epithet: string; hp: number; phase: 1 | 2; cracks: number; art: { name: string; meaning: string } | null } | null;
   biome: BiomeId;
   omen: OmenId | null;
   /** During an eclipse: he stands in the light of the one lantern that burns. */

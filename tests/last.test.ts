@@ -4,20 +4,20 @@ import type { EnemyKind } from '../src/game/types';
 import type { Enemy } from '../src/game/world';
 import { Field, only, sum } from './field';
 
-const LORDS = ['warden', 'rival', 'dragon'] as const;
+const LORDS = ['warden', 'rival', 'dragon', 'giant'] as const;
 const FORWARD = { dash: true, moveZ: 1 };
 
-/** A lord ahead of the ronin whose strength the next cut has spent. */
-function humble(kind: EnemyKind = 'warden', z = 3) {
+/** A lord ahead of the ronin whose strength the next cut has spent. The giant has a place of his own, and lays down his head in front of it. */
+function humble(kind: EnemyKind = 'warden', away = 3) {
   const field = new Field();
   field.sheathe();
-  const lord = field.dummy(kind, 0, z, 1);
+  const lord = field.dummy(kind, 0, away, 1);
   const { player } = field.state;
   Object.assign(player, { x: lord.x, z: lord.z - lord.radius - 1.2, facing: 0 });
   const events = field.until(() => lord.kneels > 0, 4, { slash: true });
-  Object.assign(player, { x: 0, z: 0, vx: 0, vz: 0 });
+  Object.assign(player, { x: lord.x, z: kind === 'giant' ? lord.z + away : 0, vx: 0, vz: 0 });
   field.until(() => player.action === 'idle');
-  return { field, lord, player, events };
+  return { field, lord, player, events, forward: { dash: true, moveZ: Math.sign(lord.z - player.z) } };
 }
 
 const spend = (field: Field, lord: Enemy) => field.until(() => lord.anim === 'death', LAST.waits + 1);
@@ -37,9 +37,9 @@ describe('The last stroke', () => {
 
   it('is a dash through him from further away than usual, and he falls as the sword goes home', () => {
     for (const kind of LORDS) {
-      const { field, lord, player } = humble(kind, 9);
-      expect(lord.z - lord.radius - player.z).toBeGreaterThan(ISSEN.reach);
-      const start = field.tap(FORWARD);
+      const { field, lord, player, forward } = humble(kind, 9);
+      expect(Math.abs(lord.z - player.z) - lord.radius).toBeGreaterThan(ISSEN.reach);
+      const start = field.tap(forward);
       expect(only(start, 'issen')).toMatchObject([{ enemyIds: [lord.id] }]);
       expect(only(field.run(ISSEN.lands - TICK * 3), 'kill')).toHaveLength(0);
       const events = field.run(TICK * 5);

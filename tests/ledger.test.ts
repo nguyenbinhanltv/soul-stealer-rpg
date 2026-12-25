@@ -27,11 +27,13 @@ describe('a blow that reaches him', () => {
     expect(culprit(field)).toBe(kind);
   });
 
-  it('names the warden for its lanterns, and the dragon for its walls of water', () => {
-    const barrage = new Field();
-    const { x, z } = barrage.state.player;
-    fireBolt(world(barrage), { id: 0 }, 'lantern', x, 1, z - 3, 0, 6, 0.3, 10);
-    expect(culprit(barrage, 2)).toBe('warden');
+  it('names the warden for its lanterns, the giant for its skulls, and the dragon for its walls of water', () => {
+    for (const [bolt, owner] of [['lantern', 'warden'], ['skull', 'giant']] as const) {
+      const barrage = new Field();
+      const { x, z } = barrage.state.player;
+      fireBolt(world(barrage), { id: 0 }, bolt, x, 1, z - 3, 0, 6, 0.3, 10);
+      expect(culprit(barrage, 2)).toBe(owner);
+    }
     const flood = new Field();
     sendBillow(world(flood), 0, 40, 10);
     expect(culprit(flood, 12)).toBe('dragon');

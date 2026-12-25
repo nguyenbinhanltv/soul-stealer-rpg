@@ -128,6 +128,17 @@
       "whisker_L0", "whisker_L3", "whisker_R0", "whisker_R3", "socket_core", "socket_mouth"
     ]
   },
+  "giant": {
+    "maxTriangles": 26000,
+    "maxDrawCalls": 12,
+    "height": [8.0, 11.5],
+    "nodes": ["giant_body", "giant_rib", "giant_spat"],
+    "bones": [
+      "root", "skull_L", "skull_R", "jaw", "neck_0", "neck_2", "spine_0", "spine_5", "sternum", "heart",
+      "rib_L0", "rib_L5", "rib_R0", "rib_R5", "collar_L", "collar_R", "arm_L", "arm_R", "fore_L", "fore_R", "palm_L", "palm_R",
+      "finger_L00", "finger_L42", "finger_R00", "finger_R42", "bead_0", "bead_8", "socket_core", "socket_mouth"
+    ]
+  },
   "diorama": {
     "maxTriangles": 90000,
     "maxDrawCalls": 14,

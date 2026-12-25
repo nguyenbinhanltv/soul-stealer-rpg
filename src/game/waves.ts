@@ -1,6 +1,6 @@
 /** The course of a run: groups rising from the water, the bosses, and the road from zone to zone. */
 import { beginOffer, updateOffer } from './blessings';
-import { ARENA, BIOME_ORDER, GATE, INTERMISSION, isBossWave, lordOf, MADA, OFFER, stepOf, TICK, ZONE_PAUSE, zoneOf } from './config';
+import { ARENA, BIOME_ORDER, GATE, INTERMISSION, isBossWave, MADA, OFFER, stepOf, TICK, ZONE_PAUSE, zoneOf } from './config';
 import { raise } from './enemies';
 import { defeat, isAlive } from './enemies/common';
 import { siteOf } from './enemies/gate';
@@ -9,7 +9,7 @@ import { countDown, length, removeWhere, TAU } from './math';
 import { beginOmen, dropStrikes } from './omens';
 import { addPoints, temper } from './progression';
 import type { Rng } from './rng';
-import { omenOf } from './signs';
+import { lordOf, omenOf } from './signs';
 import type { BiomeId, EliteTrait, EnemyKind } from './types';
 import { healPlayer } from './vitals';
 import { emit, findEnemy, type PendingSpawn, type Recruit, type World } from './world';
@@ -141,10 +141,10 @@ export function startWave(w: World): void {
   wave.remaining = boss ? 1 : stillToDefeat(w);
 }
 
-/** Whoever holds the zone rises across the pond from the ronin. */
+/** Whoever holds the zone rises across the pond from the ronin. The giant has a place of his own. */
 function raiseBoss(w: World): void {
   const { x, z } = w.state.player;
-  const kind = lordOf(w.state.wave.number);
+  const kind = lordOf(w.state.seed, w.state.wave.number);
   const distance = length(x, z);
   if (distance > 1.5) raise(w, kind, (-x / distance) * 6, (-z / distance) * 6);
   else raise(w, kind, 0, -7.5);

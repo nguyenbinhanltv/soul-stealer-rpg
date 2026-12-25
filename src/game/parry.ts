@@ -7,6 +7,7 @@ import { strikeEnemy } from './combat';
 import { isBoss, PARRY, RUSH, SLASH } from './config';
 import { interrupt, isAlive, isHittable } from './enemies/common';
 import { BITE_SPEED } from './enemies/dragon';
+import { sweepsBy } from './enemies/giant';
 import { Math } from './exact';
 import { covers } from './hazards';
 import { length } from './math';
@@ -15,8 +16,8 @@ import type { AttackId, PlayerAction } from './types';
 import { setAction } from './vitals';
 import { emit, type Enemy, type World } from './world';
 
-/** Blades, claws and jaws. What comes down on the ground under his feet cannot be turned. */
-const TURNS: ReadonlySet<AttackId | null> = new Set<AttackId>(['claw', 'rush', 'cleave', 'cut', 'iai', 'bite']);
+/** Blades, claws and jaws, and the arm of a giant that comes from the side. What comes down on the ground under his feet cannot be turned. */
+const TURNS: ReadonlySet<AttackId | null> = new Set<AttackId>(['claw', 'rush', 'cleave', 'cut', 'iai', 'bite', 'gnaw', 'sweep']);
 /** Whatever else he is doing, it goes on. */
 const BUSY: ReadonlySet<PlayerAction> = new Set(['dash', 'ride', 'issen', 'myriad', 'hurt', 'dead']);
 
@@ -26,6 +27,8 @@ function dueIn(w: World, enemy: Enemy): number {
   if (!warning || enemy.struck || !TURNS.has(attack) || !isHittable(enemy) || !covers(w, warning)) return Infinity;
   const { player } = w.state;
   const left = warning.duration - warning.time;
+  if (attack === 'sweep') return left + sweepsBy(w, enemy);
+  if (attack === 'gnaw') return left;
   // These have some way to go once they have set off.
   const speed = attack === 'rush' ? RUSH.speed : attack === 'bite' ? BITE_SPEED : Infinity;
   return left + Math.max(0, length(player.x - enemy.x, player.z - enemy.z) - enemy.radius) / speed;

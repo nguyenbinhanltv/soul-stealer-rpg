@@ -117,10 +117,14 @@
   border-radius: 50%;
   background: rgb(var(--ink) / 0.82);
 }
-/* The one in the middle sits highest on the rim. */
+/* They follow the rim: whoever is in the middle sits highest. */
 .thumb .lord:nth-child(1):nth-last-child(3),
-.thumb .lord:nth-child(3) {
+.thumb .lord:nth-child(3):last-child {
   margin-top: 5px;
+}
+.thumb .lord:nth-child(1):nth-last-child(4),
+.thumb .lord:nth-child(4) {
+  margin-top: 11px;
 }
 .thumb .lord .emblem {
   width: 17px;

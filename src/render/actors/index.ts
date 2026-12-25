@@ -7,7 +7,9 @@ import { createDragon, DRAGON_RIMS } from './dragon';
 import { createEnemies } from './enemies';
 import { shapeOf } from './enemyView';
 import { createGate } from './gate';
+import { createGiant, GIANT_RIMS } from './giant';
 import { createGuardians } from './guardian';
+import { createOssuary } from './ossuary';
 import { createPlayer, RONIN_RIMS } from './player';
 import { createRival } from './rival';
 
@@ -16,12 +18,15 @@ export function createActorSystems(ctx: RenderContext): SceneSystem[] {
   const ronin = new Shape(ctx.assets, 'ronin', RONIN_RIMS);
   const warden = shapeOf(ctx, 'warden');
   const dragon = new Shape(ctx.assets, 'dragon', DRAGON_RIMS);
+  const giant = new Shape(ctx.assets, 'giant', GIANT_RIMS);
   return [
     createPlayer(ctx, ronin),
     createEnemies(ctx, warden),
     createRival(ctx, ronin),
     createDragon(ctx, dragon),
-    createGuardians(ctx, { warden, ronin, dragon }),
+    createGiant(ctx, giant),
+    createOssuary(ctx),
+    createGuardians(ctx, { warden, ronin, dragon, giant }),
     createGate(ctx),
     createCrane(ctx),
     createBlades(ctx),

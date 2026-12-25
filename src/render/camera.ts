@@ -1,5 +1,6 @@
 /** Follow camera: a fixed three-quarter view with gentle lead, boss framing and a low title shot. */
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
+import { GIANT } from '../game/config';
 import type { EnemyKind, EnemyState, SimState } from '../game/types';
 import type { FrameInfo, PlayerAnchors } from './contracts';
 import { Entrance, hasEntrance, stage, towards } from './entrance';
@@ -8,6 +9,8 @@ import type { Shot } from './shot';
 
 const PLAY: Shot = { distance: 18.5, pitch: 0.82, yaw: 0, lift: 0.9, aside: 0, fov: 30 };
 const BOSS: Shot = { distance: 22, pitch: 0.78, yaw: 0, lift: 1.3, aside: 0, fov: 31 };
+/** The giant stands as tall as a gatehouse at the end of the pond: further back and lower, so that his skull is in the picture as well as whoever is under his hands. */
+const COLOSSUS: Shot = { distance: 24.5, pitch: 0.58, yaw: 0, lift: 1.7, aside: 0, fov: 33 };
 /** Nobody is left, and he puts his sword away: close enough to see his hands. */
 const HUSH: Shot = { distance: 11.5, pitch: 0.52, yaw: 0, lift: 1.05, aside: 0, fov: 30 };
 /** The same with his crane above him, which wants to be in the picture. */
@@ -34,6 +37,7 @@ const STATURES: Partial<Record<EnemyKind, { height: number; room: number; yaw?: 
   toad: { height: 1.3, room: 1.55 },
   gate: { height: 5, room: 1.05 },
   dragon: { height: 3, room: 1.2, yaw: 1.05 },
+  giant: { height: 7.6, room: 1, yaw: 0.2 },
   rival: { height: 2.3, room: 1.15 },
 };
 const BLADE_STATURE = { height: 2.1, room: 0.95 };
@@ -53,6 +57,9 @@ const BOSS_REACH = 30;
 /** The same for a gate. There is a crowd to be seen as well, so it stays closer. */
 const GATE_HEIGHT = 4.4;
 const GATE_REACH = 24.5;
+/** The same for the giant, wherever his hands are. */
+const COLOSSUS_HEIGHT = 7;
+const COLOSSUS_REACH = 35;
 /** A leap goes this high and lands on the ronin. The camera steps back while it is wound up, so it is there in time. */
 const LEAP_HEIGHT = 4.6;
 const LEAP_REACH = 38;
@@ -245,7 +252,7 @@ export class CameraRig {
     this.beheld = sim.phase === 'playing' ? Math.max(0, this.beheld - frame.simDt) : 0;
     const boss = sim.boss ? sim.enemies.find((e) => e.id === sim.boss?.enemyId) : undefined;
     const gate = boss ? undefined : sim.enemies.find((e) => e.kind === 'gate');
-    const want = sim.phase === 'gallery' ? this.open(sim, time) : sim.phase === 'title' ? TITLE : sim.phase === 'dead' ? DEAD : sim.myriad.active ? CALL : boss ? BOSS : gate ? GATE : this.beheld > 0 ? SEASON : this.shakeScale === 1 && isHushed(sim) ? (sim.crane.phase === 'away' ? HUSH : HUSH_WINGED) : PLAY;
+    const want = sim.phase === 'gallery' ? this.open(sim, time) : sim.phase === 'title' ? TITLE : sim.phase === 'dead' ? DEAD : sim.myriad.active ? CALL : boss ? (boss.kind === 'giant' ? COLOSSUS : BOSS) : gate ? GATE : this.beheld > 0 ? SEASON : this.shakeScale === 1 && isHushed(sim) ? (sim.crane.phase === 'away' ? HUSH : HUSH_WINGED) : PLAY;
     const damp = (from: number, to: number, rate: number) => (this.snapped ? MathUtils.damp(from, to, rate, dt) : to);
 
     this.fitLens(want);
@@ -273,12 +280,15 @@ export class CameraRig {
         }
       }
       if (boss && !myriad.active) {
-        const dx = boss.x - anchors.root.x;
-        const dz = boss.z - anchors.root.z;
+        const towers = boss.kind === 'giant';
+        const { x: standsX, z: standsZ } = towers ? GIANT.home : boss;
+        const dx = standsX - anchors.root.x;
+        const dz = standsZ - anchors.root.z;
         // Halfway there it is highest. Past that point it is where it is.
         const ahead = boss.anim === 'windup' ? 0.5 : 1;
         const rising = boss.anim === 'windup' || boss.animTime < boss.animDuration / 2;
-        this.frameBoth(BOSS, BOSS_HEIGHT, leaping ? LEAP_REACH : BOSS_REACH, dx, dz, distance, leaping ? { x: dx * ahead, z: dz * ahead, height: rising ? LEAP_HEIGHT : boss.y } : null);
+        if (towers) this.frameBoth(COLOSSUS, COLOSSUS_HEIGHT, COLOSSUS_REACH, dx, dz, distance, null);
+        else this.frameBoth(BOSS, BOSS_HEIGHT, leaping ? LEAP_REACH : BOSS_REACH, dx, dz, distance, leaping ? { x: dx * ahead, z: dz * ahead, height: rising ? LEAP_HEIGHT : boss.y } : null);
         distance = this.fit.distance;
         leanX += dx * this.fit.share;
         leanZ += dz * this.fit.share;

@@ -173,7 +173,7 @@ export function createArts(kit: Kit): SceneSystem {
   return {
     name: 'vfx.arts',
     onEvent(event, sim) {
-      if (event.type === 'enemyWindup' && event.attack === 'art' && !sim.dragon) gather(event);
+      if (event.type === 'enemyWindup' && event.attack === 'art' && !sim.dragon && !sim.giant) gather(event);
       else if (event.type === 'artDraw') plant(event, sim);
       else if (event.type === 'artStrike') strike(event, sim);
     },
