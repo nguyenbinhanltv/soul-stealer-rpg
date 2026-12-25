@@ -127,6 +127,14 @@
   grid-template-columns: auto;
 }
 
+/* The thumbs come first: the inspector ends above them, and whatever it covers can still be touched. */
+.ui[data-touch='true'] .perf {
+  pointer-events: none;
+}
+.ui[data-touch='true'] .perf__fight {
+  display: none;
+}
+
 /* Nobody has these keys at hand. */
 .ui[data-touch='true'] .key-hint {
   display: none;

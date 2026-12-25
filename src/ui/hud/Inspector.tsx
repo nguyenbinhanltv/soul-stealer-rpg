@@ -39,7 +39,7 @@ const SOURCES: Record<DamageSource, string> = {
   core: 'Bursting cores',
   gale: 'Wind step',
   thunder: 'Thunder seal',
-  sky: 'Storm',
+  sky: nameOf('sky'),
   moon: 'Moon',
   heaven: 'Heaven’s bolt',
   peaks: 'Peaks',
@@ -101,7 +101,8 @@ function Passes() {
 }
 
 function Fight() {
-  const fight = useHud((s) => s.fight);
+  // On the title and in a picture nobody fights, and both have something to say where the lists would be.
+  const fight = useHud((s) => (s.screen === 'title' || s.screen === 'picture' ? null : s.fight));
   if (!fight) return null;
   const { windups, hitstop, halted, dealt, suffered } = fight;
   return (

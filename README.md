@@ -151,8 +151,8 @@ Open the address it prints. The models are already in the repository, so Blender
 | `pnpm typecheck`, `pnpm test` | Types; simulation and interface tests |
 | `pnpm build` | Production build in `dist/` |
 | `pnpm verify:web` | Plays the build in headless Chromium and fails on any console error |
-| `pnpm verify:web --part sharp --against <build>` | Fails if a sharp screen is drawn 10 % slower than in another build: a `dist` folder or an address |
 | `pnpm verify` | All of the checks above plus `assets:check`, one line for each |
+| `pnpm verify:web --part sharp --against <build>` | Fails if a sharp screen is drawn 10 % slower than in another build: a `dist` folder or an address |
 | `pnpm start` | Builds a release and serves it on this computer |
 | `pnpm assets:build`, `pnpm assets:check` | Rebuild the models; check them against their contract |
 

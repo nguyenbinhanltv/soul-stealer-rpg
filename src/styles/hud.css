@@ -801,6 +801,8 @@
   border-top: 1px solid var(--rule);
   background: rgb(var(--ink) / 0.82);
   font-size: 13px;
+  /* In a low window the wheel gets to the end of it. */
+  pointer-events: auto;
   line-height: 1.35;
   text-shadow: none;
 }

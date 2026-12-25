@@ -1072,6 +1072,8 @@ async function playPoint(game) {
 
   // --- Held ----------------------------------------------------------------------------------------
   await stand([['husk', -4.2, -2.6], ['wisp', -1.6, -5.4], ['brute', 2.6, -4.6], ['husk', 5.2, -1.2], ['kasa', 4.4, 2.2], ['husk', -4.8, 1.8]]);
+  // Five, unless the page was slow to begin: the souls of a first fight bring him another, or two of them become one.
+  const own = await page.evaluate(() => window.__HON_KIEM__.sim.state.blades.length);
   await page.keyboard.down('KeyE');
   await freezeWhen((state) => state.player.action === 'point' && state.player.actionTime > 1 && state.blades.every(({ markId }) => markId !== 0));
   await shoot('point');
@@ -1081,10 +1083,10 @@ async function playPoint(game) {
   await freezeWhen((state) => state.blades.filter(({ phase }) => phase === 'flight').length >= 3);
   await shoot('point-away');
   await thaw();
-  await until(() => window.__POINT__.filter(({ type }) => type === 'markStruck').length >= 5);
+  await until((_, __, count) => window.__POINT__.filter(({ type }) => type === 'markStruck').length >= count, own);
   const [marks, struck] = [await seen('mark'), await seen('markStruck')];
   const pairs = (events) => events.map(({ bladeId, enemyId }) => `${bladeId}>${enemyId}`).sort().join(' ');
-  check('held, it gives every blade a foe of its own', marks.length === 5 && new Set(marks.map(({ enemyId }) => enemyId)).size === 5 && prompt.includes('Let go'));
+  check('held, it gives every blade a foe of its own', marks.length === own && new Set(marks.map(({ enemyId }) => enemyId)).size === own && prompt.includes('Let go'), `${own} blades`);
   check('and each finds the one it was given, once', pairs(marks) === pairs(struck));
 
   // --- Torn out of it ------------------------------------------------------------------------------
@@ -2892,6 +2894,8 @@ async function playScreens(game) {
   await page.waitForTimeout(300);
   await shoot('graphics-lost');
   const held = await page.evaluate(() => window.__HON_KIEM__.sim.state.tick);
+  // Closed and opened again while there is no card that could lend it a clock.
+  for (let i = 0; i < 2; i++) await page.keyboard.press('F3');
   await page.evaluate(() => window.__HON_KIEM__.app.renderer.forceContextRestore());
   await until((_, api) => api.hud.get().screen === 'paused');
   const waited = held === (await page.evaluate(() => window.__HON_KIEM__.sim.state.tick));
@@ -2900,7 +2904,7 @@ async function playScreens(game) {
   await shoot('graphics-back');
   check('the run goes on after the graphics card resets', waited, 'paused in between');
   const again = await inspect();
-  check('the inspector goes on as well', adds(again), told(again));
+  check('the inspector goes on as well', adds(again) && (again.gpuMs === null) === (inspected.gpuMs === null), told(again));
 }
 
 /**

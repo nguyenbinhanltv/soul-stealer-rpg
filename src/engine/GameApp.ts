@@ -169,6 +169,8 @@ export class GameApp implements GameCommands {
     canvas.setAttribute('aria-hidden', 'true');
     host.appendChild(canvas);
     this.meter = new PassMeter(this.renderer);
+    // While developing, the panel stays open when the game is loaded anew.
+    this.meter.timing = this.hud.get().debug;
     this.post = new PostPipeline(this.renderer, this.meter, settings);
 
     this.input = new InputController(host, {
@@ -266,6 +268,8 @@ export class GameApp implements GameCommands {
     const { interrupted } = this;
     if (!interrupted || this.disposed) return;
     this.meter.onContextRestored();
+    // The inspector may have been opened meanwhile.
+    this.meter.timing = this.hud.get().debug;
     for (const system of this.systems) system.onContextRestored?.();
     this.lost = false;
     this.frame(0);
