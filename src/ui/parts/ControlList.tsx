@@ -34,6 +34,7 @@ const CONTROLS: readonly Control[] = [
   { action: 'Change season', keys: [['1', '2', '3', '4']], extra: true },
   { action: 'Sound on or off', keys: [['M']], extra: true },
   { action: 'Performance', keys: [['F3'], ['`']], extra: true },
+  { action: 'Paint this moment', keys: [['V']], extra: true },
   { action: 'Pause', keys: [['Esc'], ['P']], pad: ['start'] },
 ];
 

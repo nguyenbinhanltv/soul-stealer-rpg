@@ -1,5 +1,5 @@
 /** Vạn Hồn Lục, the Record of Ten Thousand Souls: everybody he has met and every blade he has forged, to be turned about and looked at. */
-import { useEffect, useRef, type PointerEvent } from 'react';
+import { useEffect, useRef } from 'react';
 import { countMarks, marksOf } from '../../engine/duels';
 import { FAMILIES, isKnown, KINDS } from '../../engine/souls';
 import { BLADES, COUNTERS, FIRST_MET, MAX_TIER, RECORD, RELICS, UNDOING } from '../../game/config';
@@ -9,58 +9,14 @@ import { useFocusWhen } from '../hooks';
 import { BladeGlyph } from '../parts/BladeGlyph';
 import { Button } from '../parts/Button';
 import { Laurels } from '../parts/Laurels';
+import { Turntable } from '../parts/Turntable';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
 import { PAGES } from './pages';
 
 const TIERS = Array.from({ length: MAX_TIER }, (_, i) => (i + 1) as BladeTier);
-/** Radians for a drag across a stage as wide as it is high, and how much nearer one notch of a wheel goes. */
-const TURNS = 3.4;
-const TILTS = 1.6;
-const NOTCH = 0.0011;
 
 const preyOf = (family: BladeArchetype) => KINDS.filter((kind) => UNDOING[kind].by === family).map((kind) => PAGES[kind].meaning.toLowerCase());
-
-/** The part of the picture that can be dragged, with one finger to turn it and with two to come nearer. */
-function Stage({ game }: { game: GameCommands }) {
-  const stage = useRef<HTMLDivElement>(null);
-  const held = useRef(new Map<number, { x: number; y: number }>());
-  useEffect(() => {
-    const element = stage.current;
-    if (!element) return;
-    // React listens for wheels passively, and then the page could not keep its place.
-    const roll = (event: WheelEvent) => {
-      event.preventDefault();
-      game.approachPage(Math.exp(event.deltaY * NOTCH));
-    };
-    element.addEventListener('wheel', roll, { passive: false });
-    return () => element.removeEventListener('wheel', roll);
-  }, [game]);
-
-  const grasp = (event: PointerEvent<HTMLDivElement>) => {
-    event.currentTarget.setPointerCapture(event.pointerId);
-    held.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
-  };
-  const drag = (event: PointerEvent<HTMLDivElement>) => {
-    const fingers = held.current;
-    const last = fingers.get(event.pointerId);
-    if (!last) return;
-    const other = [...fingers].find(([id]) => id !== event.pointerId)?.[1];
-    const { clientX: x, clientY: y } = event;
-    if (other) {
-      const before = Math.hypot(last.x - other.x, last.y - other.y);
-      const after = Math.hypot(x - other.x, y - other.y);
-      if (after > 0) game.approachPage(before / after);
-    } else {
-      const { clientHeight: height } = event.currentTarget;
-      game.turnPage(((last.x - x) / height) * TURNS, ((y - last.y) / height) * TILTS);
-    }
-    fingers.set(event.pointerId, { x, y });
-  };
-  const letGo = (event: PointerEvent<HTMLDivElement>) => held.current.delete(event.pointerId);
-
-  return <div ref={stage} className="record__stage" onPointerDown={grasp} onPointerMove={drag} onPointerUp={letGo} onPointerCancel={letGo} />;
-}
 
 /** How many of the three marks he has earned in duels with somebody. */
 const Tally = ({ shown }: { shown: number }) =>
@@ -217,7 +173,7 @@ export function Record({ game, open, touch }: MenuScreenProps<GameCommands>) {
 
   return (
     <Menu className="record" labelledBy="record-title" open={open}>
-      <Stage game={game} />
+      <Turntable game={game} />
       <header className="record__head">
         <h2 id="record-title" className="menu__title display" lang="vi">
           {RECORD.name}

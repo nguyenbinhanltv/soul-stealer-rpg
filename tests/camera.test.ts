@@ -74,4 +74,48 @@ describe('camera', () => {
       }
     }
   });
+
+  describe('in his hand, for a picture', () => {
+    /** A rig that has followed him for a moment, and a way to let time pass. */
+    function hold() {
+      const field = new Field({ biome: 'spring' });
+      const camera = new PerspectiveCamera(30, 16 / 9, 0.5, 140);
+      const rig = new CameraRig(camera);
+      const frame = () => rig.update({ dt: TICK, simDt: 0, time: 0, alpha: 1, foeAlpha: 1, foeDt: 0 }, field.state, { root: new Vector3() } as PlayerAnchors);
+      const wait = () => {
+        for (let i = 0; i < 90; i++) frame();
+      };
+      wait();
+      return { camera, rig, frame, wait };
+    }
+
+    it('starts from where it is, and goes back to him afterwards', () => {
+      const { camera, rig, frame, wait } = hold();
+      const before = camera.position.clone();
+      rig.roam(true);
+      frame();
+      expect(camera.position.distanceTo(before)).toBeLessThan(0.02);
+      rig.turn(1.2, 0.2);
+      rig.drift(0.4, 0.1);
+      wait();
+      expect(camera.position.distanceTo(before)).toBeGreaterThan(3);
+      rig.roam(false);
+      frame();
+      expect(camera.position.distanceTo(before)).toBeLessThan(0.02);
+    });
+
+    it('stays above the water and within the garden', () => {
+      const { camera, rig, wait } = hold();
+      rig.roam(true);
+      for (const [yaw, pitch, factor] of [[0, -9, 0.01], [2, -9, 99], [4, 9, 99], [6, 0, 0.01]]) {
+        rig.turn(yaw, pitch);
+        rig.approach(factor);
+        for (let i = 0; i < 200; i++) rig.drift(0.2, -0.2);
+        wait();
+        expect(camera.position.y).toBeGreaterThan(0.29);
+        expect(Math.hypot(camera.position.x, camera.position.z)).toBeLessThan(37);
+        expect(rig.reach).toBeGreaterThan(1.4);
+      }
+    });
+  });
 });

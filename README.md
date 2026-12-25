@@ -30,6 +30,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **Three forms.** *Tam Thức*: his step decides what becomes of the third cut. On the way in he runs everyone in a line through, on the way out he sweeps the whole circle and leaps back, and to the side the blade comes up from the water and throws light foes head over heels into the air. Standing still he cuts straight down.
 - **Wave upon wave.** *Trùng Lãng*: whoever a hard blow sends flying takes along whoever stands in the way, three in a row at most, each struck harder than the last. The dead do so too. A stone lantern stops them for good, and they reel.
 - **Scars on the stone.** *Kiếm Ngân*: third cuts leave furrows, breakers craters and lightning burnt veins. They glow, go cold and wear away after some twenty seconds. In winter the ice keeps them too, and water never does.
+- **The painted scroll.** *Họa Quyển*: stop the fight at any moment, move about in it freely, and keep it as an ink wash, a woodblock print or just as it is, larger than the screen and with the seal of the season.
 - **The drawn cut.** Left in peace and standing still, he flicks the blood off his blade and takes it home. It stays in the scabbard while he runs, dashes and commands his swords, and the first cut from there is *Cư Hợp*: it reaches further than any other, and whoever survives it reels.
 - **Fire that turns round.** *Đẩu Chuyển Tinh Di*: slash as a bolt reaches him, and it flies back to whoever spat it, while the seven stars of the Dipper wheel round his feet. A lantern wisp goes out in its own fire. With his sword at home he answers by himself.
 - **A sword in the way.** *Phản Kiếm*: a ring closes where a claw, a blade or a pair of jaws is about to meet him. Slash as it shuts, and the blow glances off. Whoever dealt it reels, and even a boss loses his balance. It takes one stroke at the right moment, not many.
@@ -98,6 +99,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | With a gamepad in hand | Every maker's own names |
 | ![The ronin pointing with two fingers, five swords round him, each tied by a thread of light to a sign over a foe of its own](docs/images/point.jpg) | ![The first sword has struck its mark in a burst of light, and the others are on their way](docs/images/point-away.jpg) |
 | Kiếm Chỉ: a foe for every blade | And each finds its own |
+| ![The fight as an ink painting on paper: a black ronin before a stone giant, a gate and bare pines in pale wash behind them, and a red seal with a snowflake](docs/images/picture-ink.jpg) | ![The fight as a woodblock print in orange and blue, with black outlines and a red seal with a maple leaf](docs/images/picture-print.jpg) |
+| Họa Quyển: a moment in ink | Or cut in wood |
 
 ## Controls
 
@@ -119,9 +122,12 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Change season | 1, 2, 3, 4 |  | Buttons at the top right |
 | Performance panel | F3 or `` ` `` |  | Button at the top right |
 | Sound on or off | M |  | Button on the title, levels in the pause menu |
+| Paint this moment | V | In the pause menu | In the pause menu |
 | Pause | Esc or P | Menu | Button at the top right |
 
 The gamepad's buttons are named after an Xbox controller. On a PlayStation controller the same places count, and the game shows its shapes. In the menus the stick or the d-pad walks, A presses, B goes back and Menu presses the main button.
+
+In a picture, drag or use the right stick to turn, the wheel or the triggers to come nearer, and W A S D or two fingers to move along.
 
 ## Run it yourself
 

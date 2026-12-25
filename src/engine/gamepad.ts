@@ -38,6 +38,9 @@ export class PadReader {
   /** Direction of the left stick or the cross. */
   x = 0;
   z = 0;
+  /** The right stick, which looks about. */
+  lookX = 0;
+  lookZ = 0;
   brand: PadBrand = 'xbox';
   /** Something on it has moved in this frame. */
   active = false;
@@ -59,7 +62,7 @@ export class PadReader {
     if (!pad) {
       this.index = -1;
       this.down.clear();
-      this.x = this.z = 0;
+      this.x = this.z = this.lookX = this.lookZ = 0;
       this.active = false;
       return;
     }
@@ -77,7 +80,10 @@ export class PadReader {
     const lean = leanOf(pad.axes[0] ?? 0, pad.axes[1] ?? 0);
     this.x = lean.x || Number(now.has('right')) - Number(now.has('left'));
     this.z = lean.z || Number(now.has('down')) - Number(now.has('up'));
-    this.active = now.size > 0 || lean.x !== 0 || lean.z !== 0;
+    const look = leanOf(pad.axes[2] ?? 0, pad.axes[3] ?? 0);
+    this.lookX = look.x;
+    this.lookZ = look.z;
+    this.active = now.size > 0 || [lean.x, lean.z, look.x, look.z].some((axis) => axis !== 0);
   }
 
   held = (button: PadButton): boolean => this.down.has(button);
@@ -109,7 +115,7 @@ export class PadReader {
   }
 }
 
-const isTouched = ({ axes, buttons }: PadSource) => buttons.some(({ pressed }) => pressed) || Math.hypot(axes[0] ?? 0, axes[1] ?? 0) > 0.5;
+const isTouched = ({ axes, buttons }: PadSource) => buttons.some(({ pressed }) => pressed) || [0, 2].some((stick) => Math.hypot(axes[stick] ?? 0, axes[stick + 1] ?? 0) > 0.5);
 
 /** What the browser has; a page without permission may not even ask. */
 export function browserPads(): readonly (Gamepad | null)[] {

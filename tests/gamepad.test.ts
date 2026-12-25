@@ -56,6 +56,18 @@ describe('a gamepad', () => {
     expect([reader.x, reader.z]).toEqual([1, 0]);
   });
 
+  it('looks about with the right stick, which does not walk', () => {
+    const pad = new FakePad();
+    const reader = readerOf(pad);
+    pad.axes = [0, 0, -1, 0];
+    reader.poll();
+    expect([reader.x, reader.z, reader.lookZ, reader.active]).toEqual([0, 0, 0, true]);
+    expect(reader.lookX).toBe(-1);
+    pad.connected = false;
+    reader.poll();
+    expect([reader.lookX, reader.active]).toEqual([0, false]);
+  });
+
   it('takes one step through a menu, then goes on after a while', () => {
     const pad = new FakePad();
     const reader = readerOf(pad);

@@ -15,10 +15,12 @@ import { answerTo } from '../game/wounds';
 import type { BiomeId, EliteTrait, EnemyKind, Exhibit, GameEvent, OfferState, PlayerInput } from '../game/types';
 import { Ladder } from '../net/ladder';
 import { createActorSystems } from '../render/actors';
+import { Flinch } from '../render/actors/flinch';
 import { LoadedAssets } from '../render/assets';
 import { CameraRig } from '../render/camera';
 import type { FrameInfo, PlayerAnchors, QualityLevel, RenderContext, SceneSystem } from '../render/contracts';
 import { Environment } from '../render/environment';
+import type { PaintStyle } from '../render/painting';
 import { PostPipeline } from '../render/post';
 import { defaultQuality, QUALITY, ResolutionGovernor } from '../render/quality';
 import { Stillness } from '../render/stillness';
@@ -42,6 +44,14 @@ const LABEL_HEIGHT = 2.55;
 const SIGN_HEIGHT = 1.5;
 /** From this shake of the camera on, a gamepad shakes as well. */
 const FELT = 0.18;
+/** Radians a second with the right stick all the way over. */
+const LOOK = { turns: 2.4, tilts: 1.3 };
+/** A picture is taken larger than the screen, up to this many pixels along its longer side and in all. */
+const PICTURE = { longest: 2560, pixels: 3.7e6 };
+/** The share of a blow's flash that stays in a picture. */
+const FLINCH = 0.2;
+/** What only tells how the fight stands. */
+const NOT_PAINTED = ['vfx.bars', 'vfx.numbers', 'vfx.lockon', 'vfx.pointing'];
 /** Name of each trait, and what to know about it. */
 const ELITES: Record<EliteTrait, readonly [string, string]> = {
   aegis: [AEGIS.name, 'It shields the others: bring it down first'],
@@ -105,6 +115,8 @@ export class GameApp implements GameCommands {
   private verdictLeft = 0;
   private won: { unscathed: boolean } | null = null;
   private paused = false;
+  /** Pixels for every one on the screen while a picture is taken. */
+  private finer = 1;
   /** The graphics context is gone, and with it everything on the graphics card. */
   private lost = false;
   /** Where to go on once it is back; null as long as nothing has been loaded. */
@@ -149,13 +161,20 @@ export class GameApp implements GameCommands {
     this.post = new PostPipeline(this.renderer, settings);
 
     this.input = new InputController(host, {
-      onPause: () => (this.paused ? this.resume() : this.pause()),
+      onPause: () => (this.painting ? this.closePicture() : this.paused ? this.resume() : this.pause()),
       onDebug: () => this.toggleDebug(),
       onBiome: (index) => this.setBiome(BIOME_ORDER[index]),
       onSound: () => this.toggleSound(),
       onDevice: (pad) => this.hud.set({ pad }),
       onPadPress: () => this.sound.wake(),
       onPadLost: () => this.pause(),
+      onLook: (x, z, away, dt) => {
+        const { screen } = this.hud.get();
+        if (screen !== 'picture' && screen !== 'record') return;
+        this.rig.turn(-x * LOOK.turns * dt, z * LOOK.tilts * dt);
+        this.rig.approach(Math.exp(away * dt));
+      },
+      onPicture: () => (this.painting ? this.closePicture() : this.openPicture()),
     });
     const options = { signal: this.abort.signal };
     canvas.addEventListener(
@@ -303,8 +322,60 @@ export class GameApp implements GameCommands {
     this.hud.set({ screen: 'paused' });
   }
 
+  private get painting(): boolean {
+    return this.hud.get().screen === 'picture';
+  }
+
+  openPicture(): void {
+    this.pause();
+    const { screen } = this.hud.get();
+    if (this.lost || screen !== 'paused') return;
+    this.rig.roam(true);
+    this.post.setPainting(this.env.uniforms.uNoise.value);
+    Flinch.share = FLINCH;
+    this.hud.set({ screen: 'picture' });
+  }
+
+  closePicture(): void {
+    if (!this.painting) return;
+    this.rig.roam(false);
+    this.post.setPainting(null);
+    Flinch.share = 1;
+    this.hud.set({ screen: 'paused' });
+  }
+
+  setPaint(style: PaintStyle): void {
+    this.hud.set({ paint: style });
+  }
+
+  driftPicture(right: number, up: number): void {
+    this.rig.drift(right, up);
+  }
+
+  takePicture(): HTMLCanvasElement | null {
+    if (this.lost || !this.painting) return null;
+    const { width, height } = this.renderer.domElement;
+    const copy = document.createElement('canvas');
+    const wanted = Math.min(PICTURE.longest / Math.max(width, height), Math.sqrt(PICTURE.pixels / (width * height)));
+    try {
+      this.finer = Math.max(1, wanted);
+      this.applySize();
+      this.frame(0);
+      const canvas = this.renderer.domElement;
+      copy.width = canvas.width;
+      copy.height = canvas.height;
+      // The browser clears the canvas as soon as this task is over.
+      copy.getContext('2d')?.drawImage(canvas, 0, 0);
+    } finally {
+      this.finer = 1;
+      this.applySize();
+      this.frame(0);
+    }
+    return copy;
+  }
+
   resume(): void {
-    if (!this.paused || this.lost) return;
+    if (!this.paused || this.lost || this.painting) return;
     this.paused = false;
     this.input.enabled = true;
     this.hud.set({ screen: 'playing' });
@@ -312,6 +383,7 @@ export class GameApp implements GameCommands {
 
   toTitle(): void {
     if (this.lost) return;
+    this.closePicture();
     this.endRun();
     this.paused = false;
     this.input.release();
@@ -470,7 +542,7 @@ export class GameApp implements GameCommands {
     this.raf = requestAnimationFrame(this.tick);
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
-    if (this.adaptive && this.governor.update(dt)) this.resized = true;
+    if (this.adaptive && !this.painting && this.governor.update(dt)) this.resized = true;
     // A window dragged to another screen changes its pixel ratio without changing size.
     if (this.resized || window.devicePixelRatio !== this.screenRatio) this.applySize();
     this.frame(dt);
@@ -537,7 +609,8 @@ export class GameApp implements GameCommands {
 
     this.renderer.info.reset();
     for (const system of this.systems) system.beforeRender?.(frame);
-    this.post.render(this.scene, this.camera, this.env.palette, this.time);
+    if (this.painting) for (const name of NOT_PAINTED) this.scene.getObjectByName(name)!.visible = false;
+    this.post.render(this.scene, this.camera, this.env.palette, this.time, this.painting ? this.hud.get().paint : 'plain', this.rig.reach);
 
     this.publish(dt);
   }
@@ -1055,7 +1128,7 @@ export class GameApp implements GameCommands {
     this.screenRatio = window.devicePixelRatio;
     const width = Math.max(1, this.host.clientWidth);
     const height = Math.max(1, this.host.clientHeight);
-    const dpr = Math.min(this.screenRatio || 1, QUALITY[this.quality].maxDpr) * this.governor.scale;
+    const dpr = Math.min(this.screenRatio || 1, QUALITY[this.quality].maxDpr) * this.governor.scale * this.finer;
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height, false);
     this.post.setSize(Math.floor(width * dpr), Math.floor(height * dpr));
@@ -1066,6 +1139,7 @@ export class GameApp implements GameCommands {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    Flinch.share = 1;
     cancelAnimationFrame(this.raf);
     this.abort.abort();
     this.resize.disconnect();

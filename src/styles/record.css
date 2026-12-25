@@ -16,17 +16,17 @@
   content: '';
   pointer-events: none;
 }
-.record__stage {
+.turntable {
   position: absolute;
   z-index: 0;
   inset: 0;
   cursor: grab;
   touch-action: none;
 }
-.record__stage:active {
+.turntable:active {
   cursor: grabbing;
 }
-.record > :not(.record__stage) {
+.record > :not(.turntable) {
   position: relative;
   z-index: 1;
 }

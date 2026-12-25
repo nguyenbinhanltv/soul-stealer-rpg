@@ -66,6 +66,10 @@ export interface InputHandlers {
   onPadPress(): void;
   /** The gamepad he plays with is gone. */
   onPadLost(): void;
+  /** In a menu, the right stick turns what is on show, and the triggers bring it nearer (below 0) or take it away. */
+  onLook(x: number, z: number, away: number, dt: number): void;
+  /** This moment is worth a picture. */
+  onPicture(): void;
 }
 
 export class InputController {
@@ -114,6 +118,10 @@ export class InputController {
         }
         if (event.code === 'KeyM' && !event.repeat) {
           handlers.onSound();
+          return;
+        }
+        if (event.code === 'KeyV' && !event.repeat) {
+          handlers.onPicture();
           return;
         }
         if (!this.enabled) return;
@@ -191,6 +199,8 @@ export class InputController {
     }
     // What closes a menu must not dash as well.
     for (const button of Object.keys(EDGE_BUTTONS) as PadButton[]) if (pad.held(button)) this.carried.add(button);
+    const away = Number(pad.held('l2')) - Number(pad.held('r2'));
+    if (pad.lookX !== 0 || pad.lookZ !== 0 || away !== 0) handlers.onLook(pad.lookX, pad.lookZ, away, dt);
     const step = pad.walk(dt);
     const menu = [...document.querySelectorAll<HTMLElement>('.menu:not([inert])')].at(-1);
     // A menu that has just come up is not meant by whoever is still dashing.

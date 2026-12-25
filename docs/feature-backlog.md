@@ -4,6 +4,16 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Họa Quyển, the painted scroll
+
+- V in a fight, or "Paint this moment" in the pause menu: everything stands still, and the camera is his. Drag, wheel, W A S D, two fingers or the right stick and the triggers; it goes low, close and all the way round, but never under water or out of the garden.
+- Three ways to keep the moment. *Ink*: grey washes on paper, a brush line round whatever stands before something else, the distance lost in mist, and no colour but the red of danger and the cyan of souls. *Woodblock*: a few flat colours, dark outlines, a sky wiped from blue to pale. Or as it is.
+- "Save picture" makes a PNG of up to 2560 pixels, larger than the screen, with a cinnabar seal that bears the sign of the season, the name of the game and the wave. On a phone it goes to the share sheet, elsewhere to the downloads. Nothing leaves the browser.
+- Bars, numbers and marks are left out, and whoever was just struck keeps his colours.
+- It costs a fight nothing: pass, target and depth texture exist only while the picture is open. No new models, textures or sounds.
+- In `src/render/painting.ts`, `src/render/camera.ts`, `src/ui/screens/Picture.tsx` and `src/ui/picture.ts`, tests in `tests/camera.test.ts`, pictures from `pnpm verify:web --part picture`.
+- Chosen with 17 of 20 points for feel, looks, cost and scope.
+
 ### 2026-12-25: Kiếm Chỉ, sword fingers
 
 - Hold the volley instead of tapping it, and he puts out two fingers and points: one foe after another gets a sign, one for every blade, about eight in a second. Each blade gets the foe that its family undoes, or else one that is near and has no sign yet; a boss alone gets them all.

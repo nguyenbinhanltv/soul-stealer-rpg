@@ -1,14 +1,14 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Thirty-three parts play side by side, a few at a time, each on a page of its own; the
+// Thirty-four parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -1071,6 +1071,83 @@ async function playPoint(game) {
   await page.mouse.up({ button: 'right' });
   check('a dash lets them go at once, and the mouse can point as well', (await seen('loosed'))[0].count >= 2 && (await seen('markStruck')).length >= 1);
   await dispose(game, 'the sword fingers');
+}
+
+/** The painted scroll: the run waits, the camera roams, and the moment is kept. */
+async function playPicture(game) {
+  const { page, begin, until, thaw, shoot } = game;
+  await begin();
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    sim.state.wave.timer = 1e9;
+    sim.debug.setInvulnerable(true);
+    for (const [archetype, tier] of [['slash', 2], ['pierce', 3], ['crush', 2], ['slash', 4]]) sim.debug.grantBlade(archetype, tier);
+    Object.assign(sim.state.player, { x: 0, z: 0, facing: Math.PI, home: false, autoSlash: false, nextCombo: 2, comboLeft: 30, calm: 0 });
+    for (const [kind, x, z] of [['husk', -1.6, -2], ['brute', 3, -4], ['kasa', 2.2, -0.6], ['wisp', -3, -5], ['husk', 0.4, -2.2]]) {
+      const id = sim.debug.spawn(kind, x, z);
+      Object.assign(sim.state.enemies.find((e) => e.id === id), { anim: 'idle', animTime: 0, animDuration: 0, cooldown: 1e6, speed: 0, hp: 1e5, maxHp: 1e5 });
+    }
+  });
+  await page.waitForTimeout(1500);
+  await page.keyboard.press('KeyJ', { delay: 60 });
+  await until((state) => state.player.slashLanded);
+  const memory = () => page.evaluate(() => ({ ...window.__HON_KIEM__.app.renderer.info.memory }));
+  const screen = () => page.evaluate(() => window.__HON_KIEM__.hud.get().screen);
+  const eye = () => page.evaluate(() => window.__HON_KIEM__.app.camera.position.toArray());
+  const before = await memory();
+
+  // --- The camera is his ---------------------------------------------------------------------------
+  await page.keyboard.press('KeyV');
+  await until(() => window.__HON_KIEM__.hud.get().screen === 'picture');
+  const at = await page.evaluate(() => window.__HON_KIEM__.sim.state.time);
+  await page.waitForTimeout(700);
+  const start = await eye();
+  await page.mouse.move(900, 300);
+  await page.mouse.down();
+  await page.mouse.move(640, 190, { steps: 6 });
+  await page.mouse.up();
+  await page.mouse.wheel(0, -700);
+  await page.waitForTimeout(900);
+  const near = await eye();
+  const height = Math.hypot(...near);
+  check('the run waits while the camera turns and comes nearer', (await page.evaluate(() => window.__HON_KIEM__.sim.state.time)) === at && height < Math.hypot(...start) * 0.75, `${Math.hypot(...start).toFixed(1)} m, then ${height.toFixed(1)} m`);
+  await shoot('picture-ink');
+  for (const [name, title] of [['print', 'Woodblock print'], ['plain', 'As it is']]) {
+    await page.getByRole('button', { name: title }).click();
+    await page.waitForTimeout(400);
+    await shoot(`picture-${name}`);
+  }
+  // Low, and to the side.
+  await page.getByRole('button', { name: 'Ink wash' }).click();
+  await page.mouse.move(900, 300);
+  await page.mouse.down();
+  await page.mouse.move(980, -400, { steps: 6 });
+  await page.mouse.up();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('KeyD');
+  await page.waitForTimeout(900);
+  const low = await eye();
+  check('it never goes under the water', low[1] >= 0.29 && low[1] < 1, `${low[1].toFixed(2)} m`);
+
+  // --- And the moment is kept -----------------------------------------------------------------------
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save picture' }).click()]);
+  const file = join(OUT, 'picture-saved.png');
+  await download.saveAs(file);
+  // Width and height of a PNG stand at the same place in every file.
+  const bytes = readFileSync(file);
+  const [wide, high] = [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+  const canvas = await page.evaluate(() => window.__HON_KIEM__.app.renderer.domElement.width);
+  check('it is saved larger than the screen, and the screen stays as it was', wide === 2560 && high === 1440 && canvas === (page.viewportSize()?.width ?? 0) && bytes.length > 5e5, `${download.suggestedFilename()}, ${wide} by ${high}`);
+
+  // --- Back ------------------------------------------------------------------------------------------
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  const paused = await screen();
+  const after = await memory();
+  await page.keyboard.press('Escape');
+  await until((state, _, then) => state.time > then, at);
+  check('and the run goes on from where it was, with nothing left behind', paused === 'paused' && (await screen()) === 'playing' && after.textures <= before.textures + 1, `${before.textures} textures, then ${after.textures}`);
+  await thaw();
+  await dispose(game, 'the picture');
 }
 
 /** The black lotus: an oath gives and takes, once in a run. */
@@ -3120,7 +3197,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);

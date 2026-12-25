@@ -9,9 +9,10 @@ import { BLANK, type SoulRecord } from '../engine/souls';
 import type { BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, EnemyKind, Exhibit, FormationId, OathId, OmenId, VolleyState, WavePhase } from '../game/types';
 import type { BoardView, Entry, Own } from '../net/ladder';
 import type { QualityLevel } from '../render/contracts';
+import type { PaintStyle } from '../render/painting';
 
-/** `dead` is the end of a run, `verdict` that of a duel. */
-export type Screen = 'loading' | 'title' | 'record' | 'playing' | 'paused' | 'dead' | 'verdict' | 'error';
+/** `dead` is the end of a run, `verdict` that of a duel, `picture` a run that waits while he paints. */
+export type Screen = 'loading' | 'title' | 'record' | 'playing' | 'paused' | 'picture' | 'dead' | 'verdict' | 'error';
 
 export interface HudBlade {
   id: number;
@@ -57,6 +58,8 @@ export interface HudState {
   error: string | null;
   /** The gamepad he plays with, if he does. */
   pad: PadBrand | null;
+  /** How the last picture was painted, or this one is. */
+  paint: PaintStyle;
   hp: number;
   /** Armour of petals over full health. */
   mail: number;
@@ -152,6 +155,7 @@ export const INITIAL_HUD: HudState = {
   progress: 0,
   error: null,
   pad: null,
+  paint: 'ink',
   hp: 1,
   mail: 0,
   maxHp: 1,
@@ -270,7 +274,15 @@ export interface GameCommands {
   /** Calls a foe out of the book, now or once more, and goes back to its page. */
   duel(kind: EnemyKind): void;
   leaveDuel(): void;
-  /** Turns what is on the page, in radians, and goes nearer (below 1) or further away. */
+  /** Paints the moment the run has stopped at, and goes back to the pause. */
+  openPicture(): void;
+  closePicture(): void;
+  setPaint(style: PaintStyle): void;
+  /** Moves the view, in shares of the height of the picture. */
+  driftPicture(right: number, up: number): void;
+  /** The picture as it is on the screen, but larger. */
+  takePicture(): HTMLCanvasElement | null;
+  /** Turns what is on the page or in the picture, in radians, and goes nearer (below 1) or further away. */
   turnPage(yaw: number, pitch: number): void;
   approachPage(factor: number): void;
   /** Opens a board, at a place or around the player, and makes the stretch that is open longer. */

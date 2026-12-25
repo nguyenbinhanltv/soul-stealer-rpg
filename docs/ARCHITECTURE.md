@@ -81,6 +81,14 @@ While he points, `point` gives one blade after the other a `markId`. `preyFor` (
 
 `vfx/pointing.ts` draws a sign over every marked foe and a thread to it from the tip of its blade, in one batch. A sign that would leave the picture at the top slides down its foe. The clips `point` and `point_home` keep the hand of `cast` in the air, with the sword drawn and with it at home.
 
+## The painted scroll
+
+`openPicture` in `GameApp` pauses the run and gives the camera away: while `CameraRig.roam` is on, `turn`, `approach` and `drift` move it round a point of its own, never under the water nor out of the garden, and the rig goes on following the ronin underneath, so the way back is no jump. Nothing of this reaches the simulation, and the tape of the run does not know of it.
+
+`Painter` (`render/painting.ts`) is one more pass over the finished frame, after bloom and colour. It exists only while the picture is open; that is also when the scene target gets a depth texture, so a fight never pays for either. The pass breaks the frame into patches, each as even as the brush would leave it, and draws outlines where the depth bends. Ink keeps two pigments, the cyan of souls and the red of danger; the print cuts every colour into a few steps. Paper, margin and strokes are measured by the height of the sheet, so a saved picture looks like the one on the screen.
+
+`takePicture` draws a single frame at up to 2560 pixels along the longer side and copies it before the browser clears the canvas. `ui/picture.ts` adds seal and words, the same as on the screen, and hands the file to the share sheet of a phone or to the downloads. Bars, numbers and marks are left out, and the white flash of a blow fades (`Flinch.share`).
+
 ## Counters
 
 `UNDOING` in `config.ts` says which family of blades undoes which enemy, and how many wounds it can bear. `wounds.ts` answers every question about that without changing anything, so the rules, the picture and the HUD can all ask it: `undoes`, `depthOf`, `brittle`, `loosened`, `answerTo`. `counters.ts` deals the wounds. `strikeEnemy` calls it only for blows that name a `family`. Those are the blows of a blade that flies out or home, and the ground that shakes where a breaker lands. The katana, the crescent, the bell and the turning wheel leave no wound.

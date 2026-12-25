@@ -8,6 +8,7 @@ import { Fallen } from './screens/Fallen';
 import { Ladder } from './screens/Ladder';
 import { Loading } from './screens/Loading';
 import { Paused } from './screens/Paused';
+import { Picture } from './screens/Picture';
 import { Record } from './screens/Record';
 import { Title } from './screens/Title';
 import { Verdict } from './screens/Verdict';
@@ -55,6 +56,7 @@ export function Interface({ game }: { game: PlayableGame | null }) {
           <Fading when={screen === 'title'}>{(open) => <Title {...menu} game={game} open={open} />}</Fading>
           <Fading when={screen === 'record'}>{(open) => <Record {...menu} game={game} open={open} />}</Fading>
           <Fading when={screen === 'paused'}>{(open) => <Paused {...menu} game={game} open={open} />}</Fading>
+          <Fading when={screen === 'picture'}>{(open) => <Picture {...menu} game={game} open={open} />}</Fading>
           <Fading when={screen === 'dead'}>{(open) => <Fallen {...menu} game={game} open={open} />}</Fading>
           <Fading when={screen === 'verdict'}>{(open) => <Verdict {...menu} game={game} open={open} />}</Fading>
           <Fading when={ladder}>{(open) => <Ladder {...menu} game={game} open={open} />}</Fading>
