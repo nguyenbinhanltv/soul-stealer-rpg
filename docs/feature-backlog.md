@@ -13,7 +13,7 @@ What was added after the first release, newest first, and what may come next.
 - Lords, stone gates, wisps and water ghosts are not held. There is no ice round the giant, in the flood of the dragon, in the maze of the fox and under the clouds of an ordeal.
 - New to see: clear black ice with long cracks where no snow lies, open water with a torn white rim, slabs that are thrown up and then float (Blender, `scripts/blender/models/ice.py`, 976 triangles, 40 KB), crystals round whoever is caught, and splinters. Scars in the ice are gone with it. Known sounds at other pitches.
 - Rules in `src/game/ice.ts`, numbers in `ICE` (`src/game/config.ts`), views in `src/render/world/water.ts`, `src/render/actors/ice.ts` and `src/render/vfx/ice.ts`, tests in `tests/ice.test.ts`, pictures from `pnpm verify:web --part ice`.
-- BALANCE
+- Balance, 400 runs each: sensible play now ends in wave 21.0 on average (21.3 before), expert play in wave 26.3 (26.9 before), and no wave ends more than 16 % of the runs.
 - Chosen with 17 of 20 points: full marks for feel and for cost, four for looks, three for scope.
 
 ### 2026-12-25: Âm Binh Quá Lộ, the soldiers of the night

@@ -5070,6 +5070,15 @@ async function playArms(game) {
     });
   const wide = await lies(game);
   check('the rack lies clear of the rest of the title', wide.inside && wide.whole && wide.clear, JSON.stringify(wide));
+  const size = page.viewportSize();
+  const crowded = [];
+  for (const [width, height] of [[1024, 768], [1280, 720], [1366, 650], [1440, 900], [1536, 730]]) {
+    await page.setViewportSize({ width, height });
+    const { inside, whole, clear } = await lies(game);
+    if (!inside || !whole || !clear) crowded.push(`${width} by ${height}`);
+  }
+  await page.setViewportSize(size);
+  check('in the windows of laptops and of a tablet as well', crowded.length === 0, crowded.join(', '));
   for (const [i, name] of ['arms-phone', 'arms-upright', 'arms-small'].entries()) {
     await earn(others[i]);
     await rack(others[i]).getByRole('button').nth(1).tap();
