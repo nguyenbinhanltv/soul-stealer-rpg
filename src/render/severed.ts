@@ -1,5 +1,5 @@
 /** Nhất Đao Lưỡng Đoạn, one stroke, two halves: tells which deaths were dealt by the edge of a blade, and how it went through. */
-import type { CutForm, DamageSource, EnemyKind, GameEvent } from '../game/types';
+import type { CutForm, DamageSource, EnemyKind, GameEvent, LordKind } from '../game/types';
 
 /** A plane through a body. `front` is the heading of the blow, and `roll` turns the plane about it: 0 lies flat, a quarter turn stands upright. */
 export interface Cut {
@@ -38,10 +38,13 @@ export class Severed {
   private struck = 0;
   private source: DamageSource | null = null;
   private front = 0;
+  /** The lord who serves him, and was called last. */
+  private lord: LordKind = 'warden';
 
   /** Every event has to pass through here, in order. Returns the cut if this one is a body falling in two. */
   read(event: GameEvent): Cut | null {
-    if (event.type === 'slash') this.roll = event.drawn ? DRAWN : event.combo === 2 ? THIRD[event.form] : KATANA[event.combo];
+    if (event.type === 'guardRise') this.lord = event.kind;
+    else if (event.type === 'slash') this.roll = event.drawn ? DRAWN : event.combo === 2 ? THIRD[event.form] : KATANA[event.combo];
     else if (event.type === 'hit') {
       this.struck = event.enemyId;
       this.source = event.source;
@@ -69,6 +72,9 @@ export class Severed {
         return vary(id, 0.24, 0.42);
       case 'slash':
         return vary(id, 0.35, 1);
+      // One blow for all of them, or one for each. The dragon tosses them.
+      case 'guard':
+        return this.lord === 'warden' ? vary(id, 0.05, 0.24) : this.lord === 'rival' ? vary(id, 0.4, 0.9) : null;
       default:
         return null;
     }

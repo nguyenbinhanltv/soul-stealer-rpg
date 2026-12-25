@@ -3,7 +3,7 @@
  * A black one may stand at his back. It holds an oath, and whoever has sworn smoulders.
  */
 import { CanvasTexture, Color, DoubleSide, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, PlaneGeometry, ShaderMaterial, Vector3, type IUniform } from 'three';
-import { EMBLEMS, type SignId } from '../../emblems';
+import { EMBLEMS, type GiftId } from '../../emblems';
 import { twinOf, wakenedBy } from '../../game/bonds';
 import { BLESSING_ORDER, OATH_ORDER, OFFER } from '../../game/config';
 import type { BlessingId, GameEvent, OathId, SimState } from '../../game/types';
@@ -105,11 +105,11 @@ const CLOSED = 0.1;
 // --- Signs ------------------------------------------------------------------------------
 
 const CELL = 128;
-const SIGNS: readonly SignId[] = [...BLESSING_ORDER, ...OATH_ORDER];
+const SIGNS: readonly GiftId[] = [...BLESSING_ORDER, ...OATH_ORDER];
 const CELLS = SIGNS.length;
 
-const isOath = (sign: SignId): sign is OathId => OATH_ORDER.some((id) => id === sign);
-const tintOf = (sign: SignId) => (isOath(sign) ? COLORS.hostile : BLESSING_COLORS[sign]);
+const isOath = (sign: GiftId): sign is OathId => OATH_ORDER.some((id) => id === sign);
+const tintOf = (sign: GiftId) => (isOath(sign) ? COLORS.hostile : BLESSING_COLORS[sign]);
 
 /** All signs in a row: red holds the strokes, green the light around them. */
 function drawSigns(): CanvasTexture {
@@ -262,7 +262,7 @@ const TWIN = { size: 0.27, wide: 0.74, high: 0.2, turns: 1.5, apart: 1.05 };
 
 /** A lotus as it is drawn. It outlives the one in the simulation by the moment it takes to go. */
 interface Bloom {
-  holds: SignId;
+  holds: GiftId;
   /** The gift with which this one would wake a bond. */
   twin: BlessingId | null;
   x: number;
@@ -314,7 +314,7 @@ export function createLotuses(kit: Kit): SceneSystem {
 
   const open = (e: Event<'offer'>) => {
     for (const bloom of blooms) if (bloom.left < 0 && bloom.taken < 0) bloom.left = 0;
-    const all: { holds: SignId; x: number; z: number }[] = e.lotuses.map(({ blessing, x, z }) => ({ holds: blessing, x, z }));
+    const all: { holds: GiftId; x: number; z: number }[] = e.lotuses.map(({ blessing, x, z }) => ({ holds: blessing, x, z }));
     if (e.oath) all.push({ holds: e.oath.id, x: e.oath.x, z: e.oath.z });
     for (const [i, { holds, x, z }] of all.entries()) {
       const tint = isOath(holds) ? COLORS.hostile : COLORS.slash;
@@ -330,7 +330,7 @@ export function createLotuses(kit: Kit): SceneSystem {
   };
 
   /** What he has chosen comes apart around him, and its sign goes into him. */
-  const take = (sign: SignId, e: { x: number; z: number }) => {
+  const take = (sign: GiftId, e: { x: number; z: number }) => {
     const tint = tintOf(sign);
     const { now } = clock;
     for (const bloom of blooms) {
@@ -403,7 +403,7 @@ export function createLotuses(kit: Kit): SceneSystem {
     });
   };
 
-  const drawSign = (id: SignId, seed: number, x: number, y: number, z: number, size: number, presence: number, heat: number) => {
+  const drawSign = (id: GiftId, seed: number, x: number, y: number, z: number, size: number, presence: number, heat: number) => {
     const { data } = lights;
     const tint = tintOf(id);
     let i = lights.next();

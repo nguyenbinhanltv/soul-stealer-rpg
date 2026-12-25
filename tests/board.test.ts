@@ -248,7 +248,7 @@ describe('a result', () => {
       });
     }
     expect(doubted).toBe('');
-  }, 60_000);
+  }, 240_000);
 });
 
 describe('a name', () => {

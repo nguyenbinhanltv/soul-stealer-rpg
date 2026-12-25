@@ -19,6 +19,7 @@ import type {
   FormationId,
   FormationState,
   GameEvent,
+  GuardState,
   MoonState,
   OmenState,
   OrbState,
@@ -279,6 +280,8 @@ export interface World {
   bell: { dirX: number; dirZ: number } | null;
   /** Everyone the toll of the great bell has reached. */
   heard: number[];
+  /** Everyone the guardian who is there has struck. */
+  guarded: number[];
   volley: {
     /** The formation it set out from. After the blade wheel that counts as the bell: each blade hunts for itself. */
     formation: FormationId;
@@ -413,6 +416,8 @@ export const createCrane = (): CraneState => ({
   arrives: 0,
 });
 export const createToll = (): TollState => ({ charge: 1, age: -1 });
+/** The list is refilled, not shared. */
+export const createGuard = (): GuardState => ({ lords: [], next: 0, restLeft: 0, rest: 1, guardian: null });
 export const createIntent = (): IntentState => ({ charge: 0, ready: false });
 export const createMyriad = (): MyriadState => ({ active: false, time: 0, x: 0, z: 0, preyId: 0 });
 
@@ -449,6 +454,7 @@ export function createWorld(): World {
       intent: createIntent(),
       myriad: createMyriad(),
       toll: createToll(),
+      guard: createGuard(),
       lockId: 0,
       wave: { number: 1, remaining: 0, phase: 'intermission', timer: 0 },
       offer: null,
@@ -469,6 +475,7 @@ export function createWorld(): World {
     fan: { yaw: 0, yawSpeed: 0, fold: 0, before: 'peacock' },
     bell: null,
     heard: [],
+    guarded: [],
     volley: { formation: 'peacock', tally: new Map(), spent: [], age: 0, recallWanted: false, holds: false, pointed: false, markLeft: 0, marks: 0, lookId: 0, called: false, free: false, returning: 0, power: 0, manualLock: false },
     wheel: { age: 0, heard: 0 },
     arsenal: { gained: 0, surplus: 0, manifestLeft: -1, mergeLeft: 0 },

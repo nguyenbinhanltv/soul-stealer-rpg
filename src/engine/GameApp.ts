@@ -2,7 +2,7 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, IAIDO, INTENT, isBoss, ISSEN, LAST, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, GUARD, IAIDO, INTENT, isBoss, ISSEN, LAST, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
 import { bondOf, isBonded, wakenedBy } from '../game/bonds';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
@@ -850,6 +850,18 @@ export class GameApp implements GameCommands {
       case 'lastStroke':
         this.stillness.soak(0.2);
         break;
+      case 'guardRise':
+        this.explain('guard', GUARD[event.kind].name, GUARD[event.kind].meaning);
+        rig.shake(event.kind === 'rival' ? 0.14 : 0.34);
+        break;
+      case 'guardPass':
+        rig.shake(0.1);
+        break;
+      case 'guardStrike':
+        rig.shake(event.kind === 'warden' ? 0.7 : event.kind === 'rival' ? 0.42 : 0.24);
+        if (event.kind === 'warden') rig.kick(Math.sin(event.facing), Math.cos(event.facing), 0.3);
+        if (event.count > 0) this.freeze(event.kind === 'dragon' ? 0.05 : 0.11);
+        break;
       case 'issenLand':
         rig.shake(0.36);
         rig.kick(event.dirX, event.dirZ, -0.22);
@@ -1096,12 +1108,14 @@ export class GameApp implements GameCommands {
     this.hudTimer -= dt;
     if (this.hudTimer > 0) return;
     this.hudTimer = HUD_INTERVAL;
-    const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, biome, omen, intent, myriad, duel, toll } = this.sim.state;
+    const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, biome, omen, intent, myriad, duel, toll, guard } = this.sim.state;
     const host = boss && enemies.find(({ id }) => id === boss.enemyId);
     const drawing = boss && host?.attack === 'art' && host.anim !== 'recover';
     const issen = isCutReady(player, enemies);
     if (toll.charge >= 1 && enemies.length >= CROWD && !boss && !duel) this.explain('toll', TOLL.name, 'Strike the great bell: all who hear it reel');
     const last = (host?.kneels ?? 0) > 0;
+    // Not in the moment in which he takes it: there is enough to be read then.
+    if (guard.lords.length > 0 && guard.restLeft === 0) this.explain('guard', GUARD.name, 'A fallen lord serves you now: One Flash calls it');
     if (issen && !last) this.explain('issen', ISSEN.name, 'It reels, wide open: dash through it');
     const current = this.hud.get();
     const sameBlades =
@@ -1128,6 +1142,9 @@ export class GameApp implements GameCommands {
       dash: player.dashCooldown > 0 ? 1 - player.dashCooldownLeft / player.dashCooldown : 1,
       issen,
       last: issen && last,
+      lords: current.lords.length === guard.lords.length ? current.lords : [...guard.lords],
+      lord: guard.lords[guard.next] ?? null,
+      lordReady: 1 - guard.restLeft / guard.rest,
       ride: player.action === 'ride' ? 1 - player.actionTime / player.actionDuration : 0,
       held: player.heldBy !== 0,
       volley: volley.phase,

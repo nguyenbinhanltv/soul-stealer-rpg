@@ -41,6 +41,8 @@ const BLADE_STATURE = { height: 2.1, room: 0.95 };
 const RAISED = 0.17;
 /** How far it can be turned and tilted by hand, how near and how far it goes, and how it sways by itself until then. */
 const ORBIT = { low: 0.03, high: 1.15, near: 0.62, far: 1.6, sways: 0.32, every: 0.24 };
+/** Metres from which a portrait is seen at the most: it is taken from low down, and further out stand the trees. */
+const FARTHEST = 16;
 const DEAD: Shot = { distance: 11, pitch: 0.6, yaw: 0.25, lift: 0.5, aside: 0, fov: 30 };
 
 /** Where the ronin and the boss must stay on screen, as fractions of the half frame; the rest belongs to the HUD. */
@@ -106,6 +108,8 @@ export class CameraRig {
   /** What a hand has done to the view of a page, and 1 as long as none has touched it. */
   private readonly orbit = { yaw: 0, pitch: 0, zoom: 1, sway: 1 };
   private readonly page: Shot = { ...PORTRAIT };
+  /** Whoever is on the page shows what it does, which is seen from above. */
+  private acting = false;
   private raised = 0;
   /** Seconds left of the look at a new season. */
   private beheld = 0;
@@ -389,6 +393,7 @@ export class CameraRig {
     const foe = exhibit?.sort === 'foe' ? enemies.find(({ kind }) => kind === exhibit.kind) : undefined;
     const { height, room, yaw = PORTRAIT.yaw } = (foe ? STATURES[foe.kind] : { ...BLADE_STATURE, yaw: undefined }) ?? { height: foe?.height ?? 2, room: 1 };
     const base = acting ? DISPLAY : PORTRAIT;
+    this.acting = acting;
     // Never closer than an arm's length to something small.
     const distance = acting ? base.distance + Math.max(0, height - 1.6) * 1.9 : (1.7 + height * 2.35) * room;
     page.distance = distance * orbit.zoom;
@@ -423,6 +428,10 @@ export class CameraRig {
     this.lens.fov = shot.fov * (1 + narrow * 0.35);
     const width = shot.distance * slope(shot.fov) * COMPOSED_ASPECT * (1 - narrow * 0.15);
     this.lens.distance = narrow > 0 ? width / (slope(this.lens.fov) * aspect) : shot.distance;
+    if (shot !== this.page || this.acting || this.lens.distance <= FARTHEST) return;
+    // What is missing comes from a wider lens.
+    this.lens.fov = 2 * MathUtils.radToDeg(Math.atan((slope(this.lens.fov) * this.lens.distance) / FARTHEST));
+    this.lens.distance = FARTHEST;
   }
 
   /**

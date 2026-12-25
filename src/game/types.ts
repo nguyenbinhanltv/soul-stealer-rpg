@@ -655,6 +655,41 @@ export interface CraneState {
   arrives: number;
 }
 
+/** The three who end a zone. */
+export type LordKind = 'warden' | 'rival' | 'dragon';
+
+/** A lord in the service of the ronin, for as long as he is there. */
+export interface GuardianState {
+  kind: LordKind;
+  /** Seconds since One Flash has called him. */
+  time: number;
+  /** Where he stands, or how far the head of the dragon has come. */
+  x: number;
+  y: number;
+  z: number;
+  px: number;
+  py: number;
+  pz: number;
+  /** The way he looks. Grows without wrapping. */
+  facing: number;
+  /** For the reflection: whom it has gone through, and where it came to a stand each time. */
+  way: { enemyId: number; x: number; z: number }[];
+  /** He has done what he came for. */
+  done: boolean;
+}
+
+/** Hộ Pháp: the lords who fell by the last stroke, and serve him now. */
+export interface GuardState {
+  /** In the order in which he took them, and in which they come. */
+  lords: LordKind[];
+  /** Index of whoever is next. */
+  next: number;
+  /** Seconds until he can be called, and how many that were in the beginning. */
+  restLeft: number;
+  rest: number;
+  guardian: GuardianState | null;
+}
+
 /**
  * Still water. Enemies, their warnings, bolts and shockwaves take a step only
  * every `span` ticks, so views draw them on a clock of their own: see
@@ -772,6 +807,7 @@ export interface SimState {
   still: StillState;
   ride: RideState;
   crane: CraneState;
+  guard: GuardState;
   toll: TollState;
   /** Enemy the blades are locked on, or 0. */
   lockId: number;
@@ -792,7 +828,7 @@ export interface SimState {
   stats: RunStats;
 }
 
-export type DamageSource = 'katana' | 'hurl' | 'turned' | 'parry' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'myriad';
+export type DamageSource = 'katana' | 'hurl' | 'turned' | 'parry' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'guard' | 'myriad';
 
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
@@ -819,6 +855,12 @@ export type GameEvent =
   /** A lord goes down on his knees, for so many seconds; and somebody has dealt him the last stroke along (dirX, dirZ). */
   | { type: 'kneel'; enemyId: number; kind: EnemyKind; x: number; z: number; seconds: number }
   | { type: 'lastStroke'; enemyId: number; kind: EnemyKind; x: number; y: number; z: number; dirX: number; dirZ: number }
+  /** The soul of a lord is his; `first`: it has not been before. */
+  | { type: 'guardTaken'; kind: LordKind; x: number; z: number; facing: number; first: boolean }
+  /** One Flash has called a lord who serves him. Then the reflection goes through somebody, and each of them strikes. */
+  | { type: 'guardRise'; kind: LordKind; x: number; z: number; facing: number }
+  | { type: 'guardPass'; fromX: number; fromZ: number; x: number; z: number; facing: number; count: number }
+  | { type: 'guardStrike'; kind: LordKind; x: number; z: number; facing: number; count: number }
   | { type: 'kill'; enemyId: number; kind: EnemyKind; x: number; y: number; z: number; trait: EliteTrait | null }
   /** An aegis has fallen, and its shield with it. */
   | { type: 'wardBreak'; x: number; z: number; radius: number }
@@ -980,6 +1022,8 @@ export interface SimDebug {
   offer(oath?: OathId): void;
   /** The spirit crane comes at once, without a boss having fallen. */
   callCrane(): void;
+  /** Takes the soul of a lord into his service, rested. */
+  takeLord(kind: LordKind): void;
   bless(blessing: BlessingId): void;
   swear(oath: OathId): void;
   /** Hangs an omen over the current season, or takes it away. */

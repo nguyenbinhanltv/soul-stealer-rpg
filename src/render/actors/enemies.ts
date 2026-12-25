@@ -4,6 +4,7 @@ import type { AttackId, EnemyState } from '../../game/types';
 import type { RenderContext, SceneSystem } from '../contracts';
 import { HOSTILE_COLOR } from '../palette';
 import { Severed } from '../severed';
+import type { Shape } from './body';
 import { EnemyView, Species, type CrowdKind } from './enemyView';
 
 /** The most of each kind the waves can put on the field at once. */
@@ -26,7 +27,8 @@ const LAMPLIGHT: Partial<Record<AttackId, readonly [number, number]>> = {
 };
 const LAMP_REACH = 8;
 
-export function createEnemies(ctx: RenderContext): SceneSystem {
+/** `warden` is his body, which his soul wears as well. */
+export function createEnemies(ctx: RenderContext, warden: Shape): SceneSystem {
   const { env, scene } = ctx;
   const species = {} as Record<CrowdKind, Species>;
   const all: EnemyView[] = [];
@@ -46,7 +48,7 @@ export function createEnemies(ctx: RenderContext): SceneSystem {
     return view;
   };
   for (const kind of KINDS) {
-    species[kind] = new Species(ctx, kind, HALVED[kind]);
+    species[kind] = new Species(ctx, kind, HALVED[kind], kind === 'warden' ? warden : undefined);
     idle[kind] = Array.from({ length: POOL[kind] }, () => build(kind));
     // Drawn once at a size nobody can see, so the first of its kind arrives without a hitch.
     for (const view of idle[kind]) {

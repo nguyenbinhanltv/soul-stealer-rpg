@@ -4,6 +4,7 @@ import { clock, count, percent, rankAt, times } from '../format';
 import { useFocusWhen } from '../hooks';
 import { Button } from '../parts/Button';
 import { Gifts } from '../parts/Gifts';
+import { Lords } from '../parts/Lords';
 import { Signature } from '../parts/Signature';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
@@ -31,6 +32,7 @@ function WaveReached() {
         <span className="display-italic">{meaning}</span>
       </p>
       <Gifts named />
+      <Lords named />
     </div>
   );
 }

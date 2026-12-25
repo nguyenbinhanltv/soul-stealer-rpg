@@ -2,7 +2,7 @@
 import { useEffect, useRef } from 'react';
 import { countMarks, marksOf } from '../../engine/duels';
 import { FAMILIES, isKnown, KINDS } from '../../engine/souls';
-import { BLADES, COUNTERS, FIRST_MET, MAX_TIER, RECORD, RELICS, UNDOING } from '../../game/config';
+import { BLADES, COUNTERS, FIRST_MET, GUARD, isLord, MAX_TIER, RECORD, RELICS, UNDOING } from '../../game/config';
 import type { BladeArchetype, BladeTier, EnemyKind, Exhibit } from '../../game/types';
 import { count, roman, stopwatch } from '../format';
 import { useFocusWhen } from '../hooks';
@@ -94,6 +94,11 @@ function FoePage({ kind, game }: { kind: EnemyKind; game: GameCommands }) {
       {known ? (
         <>
           <p className="record__advice">{advice}</p>
+          {isLord(kind) && (
+            <p className="record__advice record__service">
+              Deal it the last stroke, and it serves you: <span lang="vi">{GUARD[kind].name}</span>
+            </p>
+          )}
           <dl className="record__facts">
             <div>
               <dt className="menu__label">Felled</dt>

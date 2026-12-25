@@ -43,6 +43,7 @@ const SOURCES: Record<DamageSource, string> = {
   moon: 'Moon',
   heaven: 'Heaven’s bolt',
   peaks: 'Peaks',
+  guard: 'Guardians',
   myriad: 'Ten thousand swords',
 };
 

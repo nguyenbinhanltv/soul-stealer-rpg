@@ -12,6 +12,7 @@ import { callOut, updateDuel } from './duel';
 import { Math } from './exact';
 import { resetFan, snapToFan } from './fan';
 import { direct, giveGround, hang, holdStill, presentBlade } from './gallery';
+import { dismiss, takeLord, updateGuard } from './guard';
 import { advanceWarnings, updateHazards } from './hazards';
 import { updateLock } from './lock';
 import { countDown } from './math';
@@ -33,7 +34,7 @@ import { setAction, wearMail } from './vitals';
 import { beginVigil, keepVigil, updateBlades } from './volley';
 import { changeSeason, startWave, updateWaves } from './waves';
 import { weighFervor } from './wheel';
-import { createBlessings, createCrane, createFormation, createIntent, createMyriad, createPlayer, createRide, createStill, createToll, createWorld, emit, findEnemy, type World } from './world';
+import { createBlessings, createCrane, createFormation, createGuard, createIntent, createMyriad, createPlayer, createRide, createStill, createToll, createWorld, emit, findEnemy, type World } from './world';
 
 type BladeSet = readonly (readonly [BladeArchetype, BladeTier])[];
 
@@ -142,6 +143,7 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
   updateBlades(w);
   updateMyriad(w);
   updateToll(w, heard);
+  updateGuard(w, heard);
   updateRelics(w);
   updateCrane(w);
   updateOrbs(w);
@@ -163,6 +165,7 @@ function mourn(w: World, foesMove: boolean): void {
   updateReturned(w);
   updateRelics(w);
   mournFor(w);
+  dismiss(w);
   keepVigil(w);
   freeOrbs(w);
 }
@@ -221,6 +224,7 @@ function clearField(w: World): void {
   state.volley.cooldownLeft = 0;
   state.wheel.presence = 0;
   w.bell = null;
+  dismiss(w);
   w.heard.length = 0;
   state.toll.age = -1;
   if (isRiding(state.player)) setAction(state.player, 'idle');
@@ -272,6 +276,7 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   state.wheel.ready = false;
   Object.assign(state.crane, createCrane());
   Object.assign(state.toll, createToll());
+  Object.assign(state.guard, createGuard());
   state.volley.cooldown = VOLLEY.cooldown;
   Object.assign(state.formation, createFormation());
   Object.assign(state.blessings, createBlessings());
@@ -375,6 +380,7 @@ export function createSim(): Sim {
       hurtBoss: (fraction) => hurtBoss(w, fraction),
       offer: (oath) => offerNow(w, oath),
       callCrane: () => callCrane(w),
+      takeLord: (kind) => takeLord(w, kind),
       bless: (blessing) => bless(w, blessing),
       swear: (oath) => swear(w, oath),
       omen: (id) => changeSeason(w, w.state.biome, id),
