@@ -2,7 +2,7 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, GROVE, GUARD, IAIDO, INTENT, isBoss, isBossWave, isLord, ISSEN, LAST, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FERRY, FORMATIONS, GATE, GROVE, GUARD, IAIDO, INTENT, isBoss, isBossWave, isLord, ISSEN, LAST, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
 import { bondOf, isBonded, wakenedBy } from '../game/bonds';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
@@ -684,6 +684,15 @@ export class GameApp implements GameCommands {
         break;
       case 'bambooSpring':
         this.explain('grove', GROVE.spring.name, 'Dash past a stalk, and you may dash again at once');
+        break;
+      case 'ferryCome':
+        this.explain('ferry', FERRY.name, 'Cut its soul lanterns down before it is gone');
+        break;
+      case 'poleLift':
+        this.explain('ferry', FERRY.pole.name, 'His pole comes up inside the red ring: step out of it');
+        break;
+      case 'lampCut':
+        if (event.left === 0) this.explain('ferry', FERRY.freed.name, 'The ferryman bows, and some of your life comes back');
         break;
       case 'wheelReady':
         this.explain('wheel', WHEEL.name, 'Fervor can turn the blades into a wheel');

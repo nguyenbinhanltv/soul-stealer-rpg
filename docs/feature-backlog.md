@@ -4,6 +4,17 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Vong Thuyền, the boat of the dead
+
+- In the first wave of every zone from the sixth wave on, six seconds after it has begun, a boat gathers out of the mist and goes round behind the dais. It stops for nobody, pushes aside whoever stands in its way, and thins into mist again half a minute later. From which side it comes changes from zone to zone.
+- Five lanterns hang on the side that looks at the dais, with two to five souls in each. One stroke of the katana cuts down one, the closest. Flying blades, crescents, the wheel and a ride cut them too, and One Flash takes whatever hangs along its way. With nobody in reach a slash goes for a lantern.
+- The ferryman does not let go of them easily. Whoever comes near him gets a red ring under his feet, and a second later his pole comes up there. He stops once he has nothing left to lose.
+- *Siêu Độ*: with the fifth lantern gone he bows, and gives back 15 % of the ronin's life. So the boat asks a question in the middle of a wave: stay with the crowd, or go for the souls before they are out of reach.
+- New to see: the boat (Blender, 18,561 triangles, 608 KB, `scripts/blender/models/ferry.py`) after those on the bronze drums of Đông Sơn, with the head of a bird at the bow, tail feathers at the stern, bands of circles along its side and a drum on deck; and a ferryman in a robe with nobody in it, under a crown of feathers. The souls are what lights the lanterns, and every one of them lights its own part of the boat, which goes dark when it falls. It breaks its way through the ice in winter. Known sounds at other pitches.
+- Rules in `src/game/ferry.ts`, numbers in `FERRY` (`src/game/config.ts`), views in `src/render/actors/ferry.ts` and `src/render/vfx/ferry.ts`, tests in `tests/ferry.test.ts`, pictures from `pnpm verify:web --part ferry`. Nothing is compiled or loaded late.
+- Balance, 400 runs each: sensible play ends in wave 21.4 on average (21.5 before), expert play in wave 27.3 (27.4 before). Both differences lie within the noise, so the boat makes a run neither easier nor harder.
+- Chosen with 17 of 20 points: full marks for looks, four each for feel, cost and scope.
+
 ### 2026-12-25: Mặc Long, the first sword that writes in ink
 
 - The second step in [soul-swords-plan.md](soul-swords-plan.md), on one weapon: *Tử Điện*, the thunder sword of the third and fourth tier. The other eight keep their looks until it is decided whether they follow.

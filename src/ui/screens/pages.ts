@@ -79,7 +79,7 @@ export const PAGES: Record<EnemyKind, Page> = {
   },
 };
 
-const THINGS: Partial<Record<Bane, string>> = { core: 'Bursting core', sky: 'Lightning', bamboo: 'Falling bamboo' };
+const THINGS: Partial<Record<Bane, string>> = { core: 'Bursting core', sky: 'Lightning', bamboo: 'Falling bamboo', ferry: 'The ferryman' };
 
 /** Whatever can hurt him, in a word or two. */
 export const nameOf = (bane: Bane): string => THINGS[bane] ?? PAGES[bane as EnemyKind].meaning;

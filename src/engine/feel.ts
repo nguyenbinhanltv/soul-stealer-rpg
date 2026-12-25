@@ -89,6 +89,10 @@ export class Feeling {
         return { shake: event.by === 'lord' ? 0.05 : Math.min(0.24, 0.09 + 0.05 * event.count) };
       case 'bambooSpring':
         return { kick: [event.dirX, event.dirZ, 0.12] };
+      case 'lampCut':
+        return { kick: [event.dirX, event.dirZ, 0.07], ...(event.left === 0 ? { stop: 0.07 } : null) };
+      case 'poleStrike':
+        return { shake: 0.2 };
       case 'enemySpawn':
         return event.kind === 'gate' ? { shake: 0.4 } : null;
       case 'seized':

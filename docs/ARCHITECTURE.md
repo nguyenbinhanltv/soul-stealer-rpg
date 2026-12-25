@@ -146,6 +146,14 @@ He slashes at a stalk within reach only if there is nobody to strike (`stalkInRe
 
 `actors/grove.ts` draws stalks, stumps and what has been cut off as one instanced mesh. Each instance has a plane at which it ends, so a cut is a matter of two instances and no new geometry, and the inside of the wood shows there. How a stalk sways, is brushed aside and topples is worked out from springs that the rules know nothing of. Leaves between the camera and the ronin are thinned out by a fixed pattern of dots.
 
+## The boat of the dead
+
+`ferry.ts` owns `SimState.ferry`, or null. `callFerry` is called by `startWave` and sets it down at one end of its course, a part of a circle round the dais on water where nothing stands. `updateFerry` moves it by `FERRY.speed` in the time of the foes, so it is slower in still water, and faster once the wave it came with is over (`Ferry.wave`). The boat is no obstacle in the sense of `arena.ts`: it moves, so `shove` pushes bodies out of its hull instead.
+
+A lantern is a number in `lamps`: -1, or the seconds since it was cut down. Where it hangs follows from the boat (`lampAt`), for the rules and for the views alike. `landSlash` calls `cutLamps`, which takes one lantern a stroke, `issen.ts` calls `flashLamps`, and for everything that flies `updateFerry` asks `cutBySteel`, the same function the bamboo uses. What is in it goes out as ordinary orbs. The ferryman paints a circle like any other attack; `playerHit` names him as `ferry`.
+
+`actors/ferry.ts` draws hull, ferryman and pole from the model, moves them without clips, and draws the lanterns as one instanced mesh with a light for each. The same five lights are handed to the shader of the boat, in its own axes (`uHung`, `uAboard`), so no light of the scene is spent on them.
+
 ## Divine weapons
 
 A blade of the last tier is awake (`isAwake` in `relics.ts`). `volley.ts` calls `letLoose` at the moment a blade strikes, or comes to rest in the air, which is all that a sabre of the wild geese ever does. `World.volley.spent` lists the families whose power is gone until the next volley, so a second awakened blade of a family adds strength instead of a second blow.
@@ -401,7 +409,7 @@ F3 opens a panel for whoever works on the game (`ui/hud/PerfPanel.tsx`). What is
 - **Time on the graphics card** is measured only while the panel is open. A card works on several passes at once, so a clock for each of them counts the same moment more than once. Instead one frame in six is timed by a single clock, which starts once the card is idle and stops after another pass every time; what a pass costs is the difference. Waiting for the card holds up that frame, so frame rates are to be read with the panel closed, as `verify:web` does. The figures include whatever other programs have the card do meanwhile. Browsers without `EXT_disjoint_timer_query_webgl2` show a dash.
 - **The fight** (`engine/ledger.ts`): hit-stop, attacks being wound up, damage a second by source over the last five seconds, and the harm done to the ronin by whom. It listens to the events, as the sound does.
 
-`playerHit` and `drain` name in `by` whom the harm comes from: a kind of enemy, a bursting `core`, the `sky` or falling `bamboo`. Bolts, rings and walls of water count for whoever sent them. A blow counts for what gets through armour and mail, so one that the petals take whole counts for nobody. The screen after a fall reads the same ledger. None of it reaches back into the rules, so it changes nothing about how a run is replayed.
+`playerHit` and `drain` name in `by` whom the harm comes from: a kind of enemy, a bursting `core`, the `sky`, falling `bamboo` or the pole of the `ferry`. Bolts, rings and walls of water count for whoever sent them. A blow counts for what gets through armour and mail, so one that the petals take whole counts for nobody. The screen after a fall reads the same ledger. None of it reaches back into the rules, so it changes nothing about how a run is replayed.
 
 ## Cleanup
 

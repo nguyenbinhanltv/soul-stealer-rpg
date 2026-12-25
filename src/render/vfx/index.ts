@@ -12,6 +12,7 @@ import { createCraneEffects } from './crane';
 import { createCrescents } from './crescents';
 import { createDipper } from './dipper';
 import { createDragonWaters } from './dragon';
+import { createFerryEffects } from './ferry';
 import { createFlourishes } from './flourishes';
 import { createFormation } from './formation';
 import { createGateEffects } from './gate';
@@ -89,6 +90,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createGhosts(kit),
     createGateEffects(kit),
     createGroveEffects(kit),
+    createFerryEffects(kit),
     createRivalry(kit),
     createDragonWaters(kit),
     createGiantEffects(kit),

@@ -879,6 +879,39 @@ export const GATE = {
 } as const;
 
 /**
+ * Vong Thuyền, the boat of the dead. In the first wave of a zone it comes out of the mist and crosses the pond behind the dais.
+ * Souls hang from its side in lanterns. A stroke cuts one of them down and frees them, and whatever flies or whirls takes along all it touches. What still hangs there on the far side is gone.
+ */
+export const FERRY = {
+  name: 'Vong Thuyền',
+  meaning: 'Boat of the dead',
+  /** The wave of a zone in which it comes, the first one of a run, and how many seconds after the wave has begun. */
+  step: 1,
+  first: 6,
+  waits: 6,
+  /** It goes round the dais on open water, past the north, so many radians to either side of it: one way in one zone and the other in the next. */
+  course: { radius: 11, from: 1.9 },
+  /** Metres a second, and once nobody is left to fight. */
+  speed: 1.45,
+  hurries: 3.4,
+  /** Half its length and half its width for whoever stands in its way, and how fast it pushes them aside. */
+  hull: { length: 3.1, width: 0.86, push: 7 },
+  /** Hồn Đăng: where the lanterns hang, in metres from the middle towards the bow, how far out and how high, and how wide one is for his steel. */
+  lamps: [2.5, 1.3, 0.1, -1.1, -2.3],
+  out: 1,
+  height: 1.15,
+  girth: 0.3,
+  /** Souls in each, how many more in every further zone, and at most. */
+  souls: { first: 2.5, more: 0.5, most: 5 },
+  /** What it is to have cut them all down. */
+  freed: { name: 'Siêu Độ', meaning: 'Deliverance' },
+  /** The ferryman brings his pole down on whoever comes near, as long as he has something to lose. */
+  pole: { name: 'Lái Đò', meaning: 'Ferryman', reach: 5.6, radius: 1.5, winds: 1.05, rests: [1.9, 2.7, 2.2], harm: 13 },
+  /** With the last lantern gone he bows, and this share of the ronin's life comes back. */
+  thanks: 0.15,
+} as const;
+
+/**
  * Thiềm Thừ, a toad that is after the souls he has earned. Its tongue goes for those that hang in the air, and it makes off
  * with them. Whoever fells it, or cuts it open with a moon sabre, gets them back with interest.
  */

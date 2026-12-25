@@ -10,6 +10,7 @@ import { captorOf, holdFast, tearFree } from './enemies/mada';
 import { Math } from './exact';
 import { changeFormation, swiftness } from './formation';
 import { formIn, formOf, strideIn, toss, within } from './forms';
+import { cutLamps, lampInReach } from './ferry';
 import { cutStalks, stalkInReach } from './grove';
 import { bringHome, cutOf, landsAt, tendSword } from './iaido';
 import { isFlashing, landIssen, pass, tryIssen } from './issen';
@@ -178,9 +179,9 @@ function trySlash(w: World, input: PlayerInput): boolean {
   player.slashLanded = false;
   player.slashBuffer = 0;
   player.slashTarget = foe ? foe.id : 0;
-  // A slash that is meant for nobody may be meant for the bamboo beside him.
+  // A slash that is meant for nobody may be meant for a lantern of the ferry, or the bamboo beside him.
   const way = wantsToMove(input) ? Math.atan2(input.moveX, input.moveZ) : player.facing;
-  const mark = foe ?? fire ?? stalkInReach(w, SLASH.triggerRange, way);
+  const mark = foe ?? fire ?? lampInReach(w, SLASH.triggerRange) ?? stalkInReach(w, SLASH.triggerRange, way);
   if (mark) player.slashFacing = Math.atan2(mark.x - player.x, mark.z - player.z);
   else player.slashFacing = way;
   // Fire has to come to him, and with somebody holding his legs he cannot step.
@@ -236,6 +237,7 @@ function landSlash(w: World): void {
   const aside = turnBetween(player.slashFacing, Math.atan2(bellX, bellZ));
   if (within(arc, length(bellX, bellZ), aside, TOLL.radius)) strikeBell(w, 'cut', bellX, bellZ);
   cutStalks(w, player.slashFacing, arc);
+  cutLamps(w, player.slashFacing, arc);
 }
 
 function deflect(w: World): void {

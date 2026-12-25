@@ -60,6 +60,7 @@ export type AssetName =
   | 'gate'
   | 'bell'
   | 'grove'
+  | 'ferry'
   | 'warden'
   | 'dragon'
   | 'giant'

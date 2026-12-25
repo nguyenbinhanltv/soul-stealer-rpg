@@ -188,6 +188,15 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'ash', rate: event.count > 0 ? 1.15 : 1.4, gain: event.count > 0 ? 1.1 : 0.7, x: event.x };
     case 'bambooSpring':
       return { sound: 'volley', rate: 1.6, gain: 0.8, x: event.x };
+    // The drum on its deck is heard before it is seen. A lantern tears, and what was in it breathes out; the last one is answered by a bell.
+    case 'ferryCome':
+      return { sound: 'gong', rate: 0.42, gain: 0.8, x: event.x };
+    case 'lampCut':
+      return event.left > 0 ? { sound: 'soul', rate: 0.62, gain: 1.5, x: event.x } : { sound: 'kindled', rate: 0.75, gain: 1.1, x: event.x };
+    case 'poleLift':
+      return { sound: 'frost', rate: 0.6, gain: 0.6, x: event.x };
+    case 'poleStrike':
+      return { sound: 'boom', rate: 1.4, gain: 0.6, x: event.x };
     // The deepest of them all, and a dull knock when it has no voice.
     case 'toll':
       return event.full ? { sound: 'gong', rate: 0.56, gain: 1.5, x: event.x } : { sound: 'catch', rate: 0.42, gain: 0.9, x: event.x };

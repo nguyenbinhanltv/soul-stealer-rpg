@@ -167,6 +167,11 @@
     "height": [2.6, 3.4],
     "nodes": ["bell_rack", "bell_body", "bell_light"]
   },
+  "ferry": {
+    "maxTriangles": 24000,
+    "maxDrawCalls": 14,
+    "nodes": ["ferry_body", "ferry_man", "ferry_pole", "ferry_lamp"]
+  },
   "crane": {
     "maxTriangles": 9000,
     "maxDrawCalls": 5,

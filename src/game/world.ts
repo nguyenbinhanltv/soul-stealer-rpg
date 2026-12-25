@@ -17,6 +17,7 @@ import type {
   EliteTrait,
   EnemyKind,
   EnemyState,
+  FerryState,
   FormationId,
   FormationState,
   GameEvent,
@@ -220,6 +221,14 @@ export interface Grove extends GroveState {
   stalks: Stalk[];
 }
 
+export interface Ferry extends FerryState {
+  /** The wave it came with. Once that is over, it hurries. */
+  wave: number;
+  /** Blows of the pole so far, and the warning of the next one. */
+  blows: number;
+  warning: TelegraphState | null;
+}
+
 export interface Core extends CoreState {
   /** What it does to the ronin, and to enemies. */
   harm: number;
@@ -258,6 +267,7 @@ export interface State extends SimState {
   ridges: Ridge[];
   cores: Core[];
   grove: Grove;
+  ferry: Ferry | null;
   rival: Rival | null;
 }
 
@@ -470,6 +480,7 @@ export function createWorld(): World {
       myriad: createMyriad(),
       toll: createToll(),
       grove: createGrove(),
+      ferry: null,
       guard: createGuard(),
       lockId: 0,
       wave: { number: 1, remaining: 0, phase: 'intermission', timer: 0 },

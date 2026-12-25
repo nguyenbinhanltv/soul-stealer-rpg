@@ -5,6 +5,7 @@ import { raise } from './enemies';
 import { defeat, isAlive } from './enemies/common';
 import { siteOf } from './enemies/gate';
 import { Math } from './exact';
+import { callFerry } from './ferry';
 import { bowBefore, tendGrove } from './grove';
 import { countDown, length, removeWhere, TAU } from './math';
 import { beginOmen, dropStrikes } from './omens';
@@ -139,6 +140,7 @@ export function startWave(w: World): void {
   director.groups = boss ? [] : composeWave(wave.number, w.rng);
   emit(w, { type: 'waveStart', number: wave.number, boss });
   tendGrove(w);
+  callFerry(w);
   if (boss) raiseBoss(w);
   wave.remaining = boss ? 1 : stillToDefeat(w);
 }

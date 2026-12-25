@@ -160,8 +160,8 @@ export function stalkInReach(w: World, reach: number, heading: number): Stalk | 
   return best;
 }
 
-/** Heading in which something has just cut the stalk with this number that is on its way through the grove, or null. */
-function cutBySteel(w: World, { x, z }: Stalk, number: number): number | null {
+/** Heading in which something has just cut what stands or hangs here, number so many of its kind, or null. */
+export function cutBySteel(w: World, { x, z }: { x: number; z: number }, number: number): number | null {
   const { blades, crescents, moons, player, ride, ridges, wheel } = w.state;
   for (const { x: cx, z: cz, px, pz, dirX, dirZ } of crescents) {
     const dx = x - cx;

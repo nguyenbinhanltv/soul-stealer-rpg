@@ -1,7 +1,7 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Forty-one parts play side by side, a few at a time, each on a page of its own; the
+// Forty-two parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running. The part `sharp`
 // draws four of the same scenes at twice the pixel density. It has to be asked for, and
 // it judges only next to another build, because what else runs on a machine changes daily.
@@ -1630,6 +1630,8 @@ async function playParry(game) {
   await page.evaluate(() => {
     const { sim } = window.__HON_KIEM__;
     sim.state.enemies.length = sim.state.blades.length = 0;
+    // Who comes in wave 10 is up to the seed, and with this one it is his reflection.
+    sim.state.seed = 0;
     sim.debug.gotoWave(10);
     sim.debug.omen(null);
   });
@@ -3896,6 +3898,105 @@ async function playGrove(game) {
   await dispose(game, 'the grove');
 }
 
+/** Vong Thuyền: a boat that goes round the dais, lanterns with souls in them, and a ferryman who does not let go of them easily. */
+async function playFerry(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  const note = (title) => until((_, __, title) => document.querySelector('.notes')?.textContent.includes(title), title, 60_000).then(() => true, () => false);
+  const told = note('Vong Thuyền');
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    sim.state.seed = 0;
+    sim.debug.gotoWave(6);
+    sim.state.omen = null;
+    sim.debug.setInvulnerable(false);
+    // Nobody else comes, and the wave does not end.
+    Object.assign(sim.state.wave, { phase: 'intermission', timer: 1e9 });
+    sim.state.enemies.length = 0;
+    window.__FERRY__ = [];
+    const drain = sim.drainEvents.bind(sim);
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__FERRY__.push(...events.filter(({ type }) => ['ferryCome', 'lampCut', 'poleLift', 'poleStrike', 'ferryGone', 'playerHit'].includes(type)));
+      return events;
+    };
+  });
+  const heard = (type) => page.evaluate((type) => window.__FERRY__.filter((event) => event.type === type), type);
+  /** The boat so far along its course, and he beside the lantern in the middle, looking at it. */
+  const abreast = (way, away, more = {}) =>
+    page.evaluate(
+      ([way, away, more]) => {
+        const { player, ferry } = window.__HON_KIEM__.sim.state;
+        Object.assign(ferry, { waits: 0, way: way * ferry.side, rest: 1e6, ...more });
+        const at = ferry.way + (ferry.side * 0.35) / 11;
+        const [x, z] = [Math.sin(at) * (10 - away), -Math.cos(at) * (10 - away)];
+        Object.assign(player, { x, z, px: x, pz: z, vx: 0, vz: 0, facing: Math.atan2(Math.sin(at), -Math.cos(at)), action: 'idle', actionTime: 0, actionDuration: 0, nextCombo: 0, autoSlash: false, home: false });
+      },
+      [way, away, more],
+    );
+  await until((state) => state.ferry !== null);
+  await page.evaluate(() => {
+    const { ferry, player } = window.__HON_KIEM__.sim.state;
+    ferry.waits = 0.3;
+    ferry.rest = 1e6;
+    Object.assign(player, { x: -ferry.side * 6.6, z: 0.6, px: -ferry.side * 6.6, pz: 0.6, facing: (-ferry.side * Math.PI) / 2, autoSlash: false });
+  });
+  await freezeWhen(({ ferry }) => 1.9 - Math.abs(ferry.way) > 0.13, undefined, 30_000);
+  await shoot('ferry-gathers');
+  await thaw();
+  check('in the sixth wave a boat comes out of the mist, and he is told what hangs from it', (await heard('ferryCome')).length === 1 && (await told));
+
+  await abreast(0.12, 3.6);
+  await page.waitForTimeout(900);
+  await shoot('ferry');
+
+  // --- He cuts a lantern down ------------------------------------------------------------------------
+  await abreast(0.05, 1.9);
+  await page.waitForTimeout(250);
+  await page.keyboard.press('KeyJ', { delay: 60 });
+  await freezeWhen(({ ferry }) => ferry.lamps.some((cut) => cut > 0.08));
+  await shoot('ferry-lantern');
+  const [cut] = await heard('lampCut');
+  const loose = await page.evaluate(() => window.__HON_KIEM__.sim.state.orbs.length);
+  await thaw();
+  check('one stroke cuts one lantern down, and its souls are his', cut?.left === 4 && cut.souls >= 2 && loose >= cut.souls, `${cut?.souls} souls`);
+
+  // --- The ferryman strikes --------------------------------------------------------------------------
+  await abreast(0, 2.6, { rest: 0.2 });
+  await freezeWhen(({ ferry }) => ferry.strikes > 0 && ferry.strikes < 0.3);
+  const ring = await page.evaluate(() => window.__HON_KIEM__.sim.state.telegraphs.filter(({ shape }) => shape === 'circle').length);
+  await shoot('ferry-pole');
+  await thaw();
+  await freezeWhen(() => window.__FERRY__.some(({ type }) => type === 'poleStrike'));
+  await thaw();
+  await page.waitForTimeout(120);
+  await page.evaluate(() => void (window.__HON_KIEM__.app.frozen = true));
+  await shoot('ferry-strikes');
+  await thaw();
+  const [blow] = await heard('playerHit');
+  check('the ferryman shows where his pole comes up, and whoever stays there is hurt', ring === 1 && blow?.by === 'ferry', `${blow?.damage?.toFixed(0)} harm`);
+
+  // --- The last one ------------------------------------------------------------------------------------
+  await abreast(-0.1, 1.9, { lamps: [9, 9, -1, 9, 9] });
+  const before = await page.evaluate(() => (window.__HON_KIEM__.sim.state.player.hp = 40));
+  const thanked = note('Siêu Độ');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('KeyJ', { delay: 60 });
+  await freezeWhen(({ ferry }) => ferry.lamps.every((cut) => cut > 0.9));
+  await shoot('ferry-bows');
+  const after = await page.evaluate(() => window.__HON_KIEM__.sim.state.player.hp);
+  await thaw();
+  check('with the last lantern gone he bows, and some of the ronin comes back', after > before + 10 && (await thanked), `${before} to ${after.toFixed(0)}`);
+  await page.evaluate(() => {
+    const { ferry } = window.__HON_KIEM__.sim.state;
+    ferry.way = 1.82 * ferry.side;
+  });
+  await until((state) => state.ferry === null);
+  await page.waitForTimeout(300);
+  check('and at the end of its way the boat is gone', (await heard('ferryGone')).length === 1);
+  await dispose(game, 'the boat of the dead');
+}
+
 /** Đoạn Hồn: a lord whose strength is spent goes down on his knees, and a dash ends it, seen from the edge of the water. */
 async function playLast(game) {
   const { page, begin, until, freezeWhen, thaw, shoot } = game;
@@ -4182,7 +4283,7 @@ async function part(name, play, { beside, ...options } = {}) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 const only = values.part?.split(',');
 const unknown = only?.filter((name) => ![...queue.map(([each]) => each), 'speed', 'sharp'].includes(name));
 if (unknown?.length) {

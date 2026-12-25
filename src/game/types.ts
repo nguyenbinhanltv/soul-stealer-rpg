@@ -190,8 +190,8 @@ export interface BladeState {
  */
 export type EliteTrait = 'aegis' | 'volatile' | 'shade';
 
-/** Who or what can hurt him: a foe, the core that a volatile elite leaves behind, lightning from the sky, or bamboo that a foe has broken. */
-export type Bane = EnemyKind | 'core' | 'sky' | 'bamboo';
+/** Who or what can hurt him: a foe, the core that a volatile elite leaves behind, lightning from the sky, bamboo that a foe has broken, or the pole of the ferryman. */
+export type Bane = EnemyKind | 'core' | 'sky' | 'bamboo' | 'ferry';
 
 /** `slip` belongs to shades: gone up in smoke, and halfway through somewhere else. */
 export type EnemyAnim =
@@ -846,6 +846,30 @@ export interface GroveState {
   fades: number;
 }
 
+/** Vong Thuyền, the boat of the dead, on its way across the pond. */
+export interface FerryState {
+  id: number;
+  /** 1 on its way to the east, -1 to the west. */
+  side: number;
+  /** Seconds until it comes out of the mist. */
+  waits: number;
+  /** Radians from the north along its course, from one end to the other. */
+  way: number;
+  x: number;
+  z: number;
+  px: number;
+  pz: number;
+  facing: number;
+  pfacing: number;
+  /** For each lantern the seconds since it was cut down, or -1. */
+  lamps: number[];
+  /** Seconds until the pole strikes, and until the ferryman lifts it again. */
+  strikes: number;
+  rest: number;
+  /** Where it will strike, or has just struck. */
+  mark: { x: number; z: number };
+}
+
 export interface SimState {
   phase: RunPhase;
   /** Null in an ordinary run. */
@@ -882,6 +906,8 @@ export interface SimState {
   guard: GuardState;
   toll: TollState;
   grove: GroveState;
+  /** Null as long as it is not on the pond. */
+  ferry: FerryState | null;
   /** Enemy the blades are locked on, or 0. */
   lockId: number;
   wave: WaveState;
@@ -1049,6 +1075,15 @@ export type GameEvent =
   | { type: 'toll'; by: TollCause; full: boolean; x: number; z: number; dirX: number; dirZ: number }
   /** It has its voice back. */
   | { type: 'tollReady'; x: number; z: number }
+  /** The boat of the dead comes out of the mist here. */
+  | { type: 'ferryCome'; x: number; z: number }
+  /** One of its lanterns has been cut down along this unit vector, `souls` come free, and so many still hang there. */
+  | { type: 'lampCut'; lamp: number; x: number; y: number; z: number; dirX: number; dirZ: number; souls: number; left: number }
+  /** The ferryman lifts his pole. It comes down after so many seconds. */
+  | { type: 'poleLift'; x: number; z: number; duration: number }
+  | { type: 'poleStrike'; x: number; z: number; radius: number }
+  /** It has reached the far side, with so many lanterns. */
+  | { type: 'ferryGone'; left: number }
   /** A shoot of bamboo breaks out of the ground. Something goes through a stalk, and what is above `at` will be down after so many seconds, `length` metres along this heading. */
   | { type: 'bambooRise'; stalkId: number; x: number; z: number }
   | { type: 'bambooCut'; stalkId: number; by: BambooCause; x: number; z: number; at: number; heading: number; length: number; lands: number }

@@ -317,6 +317,8 @@ export function createWater(ctx: RenderContext): SceneSystem {
   let furrow = 0;
   let wake: 1 | -1 = 1;
   let wades = 0;
+  let parted = 0;
+  let keel = 0;
 
   // --- Mirror ---
   const mirror = new PerspectiveCamera();
@@ -476,6 +478,9 @@ export function createWater(ctx: RenderContext): SceneSystem {
         case 'bambooFall':
           for (const share of [0.3, 0.75]) splash(event.x + Math.sin(event.heading) * event.length * share, event.z + Math.cos(event.heading) * event.length * share, 0.8, 3, 1.2, 4);
           break;
+        case 'poleStrike':
+          splash(event.x, event.z, 1.2, 4.6, 1.4, 4);
+          break;
         case 'crash':
         case 'slip':
           splash(event.x, event.z, 0.5, 2.4, 1.4, 4);
@@ -536,6 +541,18 @@ export function createWater(ctx: RenderContext): SceneSystem {
             const part = about[wades];
             if (part.y < 0.9) splash(part.x, part.z, wades === 0 ? 0.32 : 0.4, 2, 1.4, 6);
           }
+        }
+      }
+      if (sim.ferry && sim.ferry.waits <= 0) {
+        // The bow parts the water, now to the left and now to the right, and the hull closes it again behind.
+        parted += frame.foeDt;
+        if (parted > 0.42) {
+          parted = 0;
+          keel = (keel + 1) % 3;
+          const { x, z, facing } = sim.ferry;
+          const along = keel === 2 ? -3.6 : 3.3;
+          const aside = keel === 2 ? 0 : 0.35 - 0.7 * keel;
+          splash(x + Math.sin(facing) * along + Math.cos(facing) * aside, z + Math.cos(facing) * along - Math.sin(facing) * aside, keel === 2 ? 0.3 : 0.42, 1.7, 1.5, 6);
         }
       }
       const shapes = material.uniforms.uRippleShape.value as Vector2[];

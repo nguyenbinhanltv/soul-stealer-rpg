@@ -6,6 +6,7 @@ import { createCrane } from './crane';
 import { createDragon, DRAGON_RIMS } from './dragon';
 import { createEnemies } from './enemies';
 import { shapeOf } from './enemyView';
+import { createFerry } from './ferry';
 import { createGate } from './gate';
 import { createGiant, GIANT_RIMS } from './giant';
 import { createGrove } from './grove';
@@ -30,6 +31,7 @@ export function createActorSystems(ctx: RenderContext): SceneSystem[] {
     createGuardians(ctx, { warden, ronin, dragon, giant }),
     createGate(ctx),
     createGrove(ctx),
+    createFerry(ctx),
     createCrane(ctx),
     createBlades(ctx),
   ];
