@@ -13,7 +13,7 @@ import { Math } from './exact';
 import type { BiomeId, PlayerInput, RunOptions, Sim, SimDebug } from './types';
 
 /** Hands off. A key that is missing here is an error to the compiler, so none can be forgotten on the tape. */
-const nothing = (): PlayerInput => ({ moveX: 0, moveZ: 0, slash: false, dash: false, dashHeld: false, volley: false, wheel: false, myriad: false, formation: false, cycleTarget: false, toggleAuto: false });
+const nothing = (): PlayerInput => ({ moveX: 0, moveZ: 0, slash: false, dash: false, dashHeld: false, volley: false, volleyHeld: false, wheel: false, myriad: false, formation: false, cycleTarget: false, toggleAuto: false });
 type Key = Exclude<keyof PlayerInput, 'moveX' | 'moveZ'>;
 const KEYS = Object.keys(nothing()).filter((key) => key !== 'moveX' && key !== 'moveZ') as Key[];
 

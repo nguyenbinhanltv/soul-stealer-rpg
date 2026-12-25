@@ -226,12 +226,14 @@ function clearField(w: World): void {
   w.volley.manualLock = false;
   w.volley.called = false;
   w.volley.free = false;
+  w.volley.holds = false;
+  w.volley.pointed = false;
   w.arsenal.mergeLeft = 0;
   director.groups = [];
   director.queue.length = 0;
   resetFan(w);
   for (const blade of state.blades) {
-    blade.partnerId = 0;
+    blade.partnerId = blade.markId = 0;
     setBladePhase(blade, 'orbit');
     snapToFan(w, blade);
   }
@@ -315,7 +317,7 @@ function gotoWave(w: World, number: number): void {
   if (w.state.phase !== 'playing') startRun(w);
   const { player, wave } = w.state;
   clearField(w);
-  if (player.action === 'cast' || player.action === 'recall' || player.action === 'myriad') setAction(player, 'idle');
+  if (player.action === 'cast' || player.action === 'point' || player.action === 'recall' || player.action === 'myriad') setAction(player, 'idle');
   wave.number = Math.max(1, Math.round(number));
   changeSeason(w, w.state.biome, omenOf(w.state.seed, wave.number));
   startWave(w);

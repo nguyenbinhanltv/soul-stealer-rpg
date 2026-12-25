@@ -4,7 +4,7 @@
  * tests use it to check the rules on thousands of ticks and to judge balance.
  */
 import { isBonded } from '../src/game/bonds';
-import { ARENA, BELL, BOUND, CRESCENT, DRAGON, ELITE, GATE, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, MYRIAD, OFFER, PARRY, PLAYER, RIVAL, SLASH, STILL, TICK, TOAD } from '../src/game/config';
+import { ARENA, BELL, BOUND, CRESCENT, DRAGON, ELITE, GATE, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, MYRIAD, OFFER, PARRY, PLAYER, POINT, RIVAL, SLASH, STILL, TICK, TOAD } from '../src/game/config';
 import { beforeBillow, besideGap } from '../src/game/hazards';
 import { isSunken } from '../src/game/enemies/common';
 import { isBarred } from '../src/game/enemies/gate';
@@ -20,6 +20,7 @@ export const IDLE: PlayerInput = {
   dash: false,
   dashHeld: false,
   volley: false,
+  volleyHeld: false,
   myriad: false,
   wheel: false,
   formation: false,
@@ -38,6 +39,9 @@ export interface Skill {
 const NERVE = 0.5;
 /** How often it takes an oath it is offered. */
 const DARING = 0.5;
+/** With somebody to point at, and nobody closer than this, one who sees everything points this often. */
+const ELBOW_ROOM = 2.5;
+const POINTS = 0.6;
 
 /** Someone who understands the game but does not play it perfectly. */
 export const SENSIBLE: Skill = { reaction: 0.26, awareness: 0.8 };
@@ -63,6 +67,8 @@ export class Bot {
   private circling: 1 | -1 = 1;
   private circleLeft = 0;
   private volleyWait = 0;
+  /** Seconds he still holds on to the volley, to mark a foe for every blade. */
+  private pointLeft = 0;
   /** Which lotus it goes for, as a share of the row; it takes some time to read what they hold. */
   private taste = -1;
   /** Whether it swears when it is asked. */
@@ -406,10 +412,20 @@ export class Bot {
   private command(state: SimState): void {
     const { volley, blades, formation, lockId } = state;
     this.volleyWait -= TICK;
+    this.pointLeft -= TICK;
+    this.input.volleyHeld = this.pointLeft > 0;
     if (formation.id !== this.formation) this.input.formation = true;
     if (volley.phase === 'ready' && state.wheel.ready && this.worthAWheel(state)) this.input.wheel = true;
     if (volley.phase === 'ready' && lockId !== 0) {
-      if (this.volleyWait <= 0) this.input.volley = true;
+      if (this.volleyWait <= 0) {
+        this.input.volley = true;
+        const away = state.enemies.filter(isUp).map((enemy) => Math.hypot(enemy.x - state.player.x, enemy.z - state.player.z) - enemy.radius).filter((distance) => distance < 11);
+        // Nobody points while somebody is upon him.
+        if ((away.length >= 2 || state.boss) && Math.min(...away) > ELBOW_ROOM && this.rng.chance(this.skill.awareness * POINTS)) {
+          this.pointLeft = POINT.after + POINT.gap * blades.length + this.skill.reaction;
+          this.input.volleyHeld = true;
+        }
+      }
       this.volleyWait = this.input.volley ? this.rng.range(0.2, 0.9) : this.volleyWait;
     } else if (volley.phase === 'flying' && blades.every((blade) => blade.phase === 'hold' || blade.phase === 'orbit')) {
       if (this.volleyWait <= 0) {

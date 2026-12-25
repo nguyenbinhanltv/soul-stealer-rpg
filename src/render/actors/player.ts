@@ -49,6 +49,7 @@ function clipFor({ phase, player }: Readonly<SimState>): Clip {
   if (player.action === 'parry') return PARRIES[player.parrySide];
   if (player.action === 'slash') return player.drawn ? 'draw' : player.combo === 2 ? THIRDS[player.form] : SLASHES[player.combo];
   // With the sword at home his hand stays on the hilt, whatever his legs do.
+  if (player.home && player.action === 'point') return 'point_home';
   if (player.home && player.action !== 'issen') return 'poised';
   return player.action;
 }

@@ -36,6 +36,8 @@ export interface PlayerInput {
   dashHeld: boolean;
   /** True only on the tick the key went down. Launches, or recalls when blades are out. */
   volley: boolean;
+  /** For as long as that key is down: whoever holds on marks a foe for every blade before they leave. */
+  volleyHeld: boolean;
   /** True only on the tick the key went down. Forms the blade wheel, or lets it go. */
   wheel: boolean;
   /** True only on the tick the key went down. Calls the ten thousand swords, once his intent is full. */
@@ -49,7 +51,7 @@ export interface PlayerInput {
 }
 
 /** `ride`: he stands on one of his blades. `issen`: One Flash, a dash through somebody who reels. `myriad`: he calls the ten thousand swords. */
-export type PlayerAction = 'idle' | 'run' | 'sheathe' | 'dash' | 'ride' | 'issen' | 'myriad' | 'slash' | 'guard' | 'parry' | 'cast' | 'recall' | 'hurt' | 'dead';
+export type PlayerAction = 'idle' | 'run' | 'sheathe' | 'dash' | 'ride' | 'issen' | 'myriad' | 'slash' | 'guard' | 'parry' | 'cast' | 'point' | 'recall' | 'hurt' | 'dead';
 
 /**
  * Lasting gifts, one of three at a time.
@@ -171,6 +173,8 @@ export interface BladeState {
   /** Rotation about the grip-to-tip axis; grows without wrapping while a blade spins. */
   roll: number;
   proll: number;
+  /** The foe it has been pointed at, 0 for none. Gone once it has struck. */
+  markId: number;
   /** Set for a moment after a merge so the view can flare. Seconds left. */
   evolveLeft: number;
 }
@@ -562,8 +566,8 @@ export interface PledgeState {
 }
 
 export interface VolleyState {
-  /** ready -> (wheel) -> flying -> (recalling) -> cooldown -> ready */
-  phase: 'ready' | 'wheel' | 'flying' | 'recalling' | 'cooldown';
+  /** ready -> (wheel or pointing) -> flying -> (recalling) -> cooldown -> ready */
+  phase: 'ready' | 'wheel' | 'pointing' | 'flying' | 'recalling' | 'cooldown';
   cooldownLeft: number;
   cooldown: number;
 }
@@ -815,6 +819,12 @@ export type GameEvent =
   | { type: 'lock'; enemyId: number }
   | { type: 'volleyLaunch'; count: number; targetId: number }
   | { type: 'bladeLaunch'; bladeId: number; archetype: BladeArchetype }
+  /** He has marked a foe for a blade, the `order`th of this volley, from 0. */
+  | { type: 'mark'; bladeId: number; enemyId: number; order: number }
+  /** He lets them go. */
+  | { type: 'loosed'; count: number }
+  /** A blade has struck the foe that bore its mark. */
+  | { type: 'markStruck'; bladeId: number; enemyId: number; x: number; y: number; z: number }
   | { type: 'bladeImpact'; bladeId: number; archetype: BladeArchetype; x: number; y: number; z: number; radius: number }
   | { type: 'recallStart'; count: number }
   | { type: 'bladeReturn'; bladeId: number }

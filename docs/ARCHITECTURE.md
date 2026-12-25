@@ -73,6 +73,14 @@ A volley keeps the formation it was thrown from (`World.volley.formation`), so c
 
 `formation.restLeft` is the only clock of the bell. It runs down from `BELL.rest` after a blow and does not get below `BELL.close` until the ring is together, and the picture and the HUD read it through `bellClosed` and `bellRested`.
 
+## Sword fingers
+
+A volley leaves on the press, as it always did. `holdOn` (`volley.ts`) looks at the key again 0.2 seconds later, before the first blade is due: if it is still down, the phase `flying` becomes `pointing` and his action `point`. So a tap costs nothing, and a hold needs no key of its own. Whoever reads `PlayerInput.volleyHeld` gets it from the keys, the mouse, the glass or the gamepad (`setVolley` in `input.ts`).
+
+While he points, `point` gives one blade after the other a `markId`. `preyFor` (`lock.ts`), which the bell uses as well, picks the foe: what the blade undoes, what is near and in front of him, and who has no mark yet. Letting go, a dash, a blow that lands on him or 2.6 seconds call `loosen`: every blade hunts on its own, whatever the formation, in the order of the marks. A mark is worth one critical blow and is spent with it (`spendMark`); the way home knows nothing of it.
+
+`vfx/pointing.ts` draws a sign over every marked foe and a thread to it from the tip of its blade, in one batch. A sign that would leave the picture at the top slides down its foe. The clips `point` and `point_home` keep the hand of `cast` in the air, with the sword drawn and with it at home.
+
 ## Counters
 
 `UNDOING` in `config.ts` says which family of blades undoes which enemy, and how many wounds it can bear. `wounds.ts` answers every question about that without changing anything, so the rules, the picture and the HUD can all ask it: `undoes`, `depthOf`, `brittle`, `loosened`, `answerTo`. `counters.ts` deals the wounds. `strikeEnemy` calls it only for blows that name a `family`. Those are the blows of a blade that flies out or home, and the ground that shakes where a breaker lands. The katana, the crescent, the bell and the turning wheel leave no wound.

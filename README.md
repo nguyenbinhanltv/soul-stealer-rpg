@@ -16,6 +16,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 
 - **Up to six flying blades** in three families, moon sabres, thunder swords and mountain breakers. They lock on, strike and cut their way home. Two alike merge into one of the next tier, up to the fifth.
 - **Three formations.** The peacock throws all blades at one enemy, the golden bell takes a blow for him, and the wild geese sweep side by side while he runs faster.
+- **Sword fingers.** *Kiếm Chỉ*: hold the volley instead of tapping it, and he points at one foe after another, one for every blade. Each blade gets the foe it undoes best, and strikes it harder when he lets go. He walks slowly meanwhile and cannot slash.
 - **Thieves.** Moon toads snatch loose souls out of the air and hop away with them. Fell one before it has digested them, and they come back with interest.
 - **Something in the water.** *Ma Da*, the ghost of somebody who drowned, swims where no blade reaches it, and takes the ronin by the legs. A dash tears him free and pulls it out into the open.
 - **A gate to the world below.** *Quỷ Môn* rises at the rim in the last wave before every boss and lets the drowned out. Nothing earned from them stays with the ronin: their souls go back to the gate, and burn on its ridge. Strike while its doors stand open, and it gives everything back when it falls.
@@ -95,6 +96,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Kiếm Ngân: the stone remembers | For a while |
 | ![The title with the controls listed as gamepad buttons](docs/images/gamepad-title.jpg) | ![The pause menu with the shapes of a PlayStation controller](docs/images/gamepad.jpg) |
 | With a gamepad in hand | Every maker's own names |
+| ![The ronin pointing with two fingers, five swords round him, each tied by a thread of light to a sign over a foe of its own](docs/images/point.jpg) | ![The first sword has struck its mark in a burst of light, and the others are on their way](docs/images/point-away.jpg) |
+| Kiếm Chỉ: a foe for every blade | And each finds its own |
 
 ## Controls
 
@@ -104,6 +107,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Dash through attacks; at the last moment it slows every enemy, and through one that reels it cuts | Space or Shift | A | Dash |
 | Ride a blade; let go to leap off | Hold Space or Shift | Hold A | Hold Dash |
 | Throw and recall blades | E, K or right mouse button | RB or RT | Volley |
+| Point every blade at a foe of its own; let go to throw them | Hold E, K or right mouse button | Hold RB or RT | Hold Volley |
 | Blade wheel, once fervor is high | R or L | Y | Wheel |
 | Ten thousand swords, once sword intent is full | X or O | LT | Tap their name |
 | Next formation: peacock, bell, geese | C or I | B | Tap the blades |
@@ -165,7 +169,7 @@ The game is a static site built with Vite, Three.js, React and TypeScript. The r
 
 The nine flying weapons are painted by code as well: `scripts/blender/models/blades.py` describes each of them once, and both the mesh and its picture come from that description. [docs/flying-blades-plan.md](docs/flying-blades-plan.md) tells what they mean.
 
-The ronin is made differently. His figure comes from the Character workshop of AAA Studio and lies finished in `scripts/ronin/figure.glb`; his twenty-seven clips are written in code beside it. `pnpm assets:build --only ronin` puts both together without Blender.
+The ronin is made differently. His figure comes from the Character workshop of AAA Studio and lies finished in `scripts/ronin/figure.glb`; his twenty-nine clips are written in code beside it. `pnpm assets:build --only ronin` puts both together without Blender.
 
 Commit the GLB files together with the manifest. The game requests each model with its hash from the manifest, so browsers fetch a changed model again.
 

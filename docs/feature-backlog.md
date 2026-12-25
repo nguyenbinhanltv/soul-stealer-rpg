@@ -4,6 +4,17 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Kiếm Chỉ, sword fingers
+
+- Hold the volley instead of tapping it, and he puts out two fingers and points: one foe after another gets a sign, one for every blade, about eight in a second. Each blade gets the foe that its family undoes, or else one that is near and has no sign yet; a boss alone gets them all.
+- Let go, and each blade goes its own way, in every formation. The blow it was meant for is a critical one and does half as much again, once. Whoever dies before that frees his blade for another.
+- The price is time: he walks at three fifths of his pace and does not slash. A dash or a blow lets the blades go at once, and nobody holds them longer than 2.6 seconds. A tap throws exactly as before.
+- On keys, mouse, glass and gamepad: it is the same button, held. After four plain volleys a note tells of it, once.
+- New to see: two poses of the ronin, swords that turn to their foes, a small sword in a ring over each of them, a thread of light with beads that run along it, and a flash where a sign is spent. One more draw call. Known sounds at other pitches; every sign is a step higher than the last.
+- Rules in `src/game/volley.ts`, numbers in `POINT` (`src/game/config.ts`), light in `src/render/vfx/pointing.ts`, tests in `tests/point.test.ts`, pictures from `pnpm verify:web --part point`.
+- Over 400 bot runs each, the sensible one comes to wave 21.4 on average (21.8 without), the expert to 27.0 (27.0). They point with every fifth or sixth volley, and only while nobody is within two and a half metres; when they pointed with somebody upon them, they fell sooner.
+- Chosen with 17 of 20 points for feel, looks, cost and scope.
+
 ### 2026-12-25: A gamepad in hand
 
 - The whole game can be played with a gamepad, from the title to the leaderboard: move with the stick (as slowly as he likes) or the d-pad, dash and ride with A, cut with X, blades with RB or RT, formation B, wheel Y, the ten thousand swords LT, target LB, auto-slash with the right stick.

@@ -32,7 +32,9 @@ const EDGE_KEYS: Record<string, Edge> = {
   KeyF: 'toggleAuto',
 };
 
-const DASH_KEYS = Object.keys(EDGE_KEYS).filter((code) => EDGE_KEYS[code] === 'dash');
+const keysOf = (edge: Edge) => Object.keys(EDGE_KEYS).filter((code) => EDGE_KEYS[code] === edge);
+const DASH_KEYS = keysOf('dash');
+const VOLLEY_KEYS = keysOf('volley');
 
 const EDGE_BUTTONS: Partial<Record<PadButton, Edge>> = {
   west: 'slash',
@@ -78,6 +80,9 @@ export class InputController {
   private mouse = 0;
   private touchSlash = false;
   private touchDash = false;
+  private touchVolley = false;
+  /** The right button went down in the fight. */
+  private pointerVolley = false;
   private readonly pad = new PadReader(browserPads);
   private device: PadBrand | null = null;
   /** Buttons still down from a menu. They count again once they have been let go. */
@@ -141,17 +146,27 @@ export class InputController {
         this.pointerSlash = true;
         this.edges.add('slash');
       }
-      if (pressed & RIGHT) this.edges.add('volley');
+      if (pressed & RIGHT) {
+        this.pointerVolley = true;
+        this.edges.add('volley');
+      }
     };
     // On the window, and so after `press`: a button may be let go anywhere.
     const track = (event: PointerEvent) => {
       if (event.pointerType === 'touch') return;
       this.mouse = event.buttons;
       if (!(event.buttons & LEFT)) this.pointerSlash = false;
+      if (!(event.buttons & RIGHT)) this.pointerVolley = false;
     };
     for (const type of ['pointerdown', 'pointermove'] as const) surface.addEventListener(type, press, options);
     for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const) window.addEventListener(type, track, options);
     surface.addEventListener('contextmenu', (event) => event.preventDefault(), options);
+  }
+
+  /** A finger on the button throws the blades, or marks foes for them until it is lifted. */
+  setVolley(down: boolean): void {
+    if (down) this.press('volley');
+    this.touchVolley = down && this.enabled;
   }
 
   /** Once a frame. In the menus the gamepad speaks for the keyboard, so every screen understands it. */
@@ -247,6 +262,7 @@ export class InputController {
       dash: this.edges.has('dash'),
       dashHeld: this.touchDash || this.keeps('south') || DASH_KEYS.some((code) => this.held.has(code)),
       volley: this.edges.has('volley'),
+      volleyHeld: this.touchVolley || this.pointerVolley || this.keeps('r1') || this.keeps('r2') || VOLLEY_KEYS.some((code) => this.held.has(code)),
       wheel: this.edges.has('wheel'),
       myriad: this.edges.has('myriad'),
       formation: this.edges.has('formation'),
@@ -264,6 +280,8 @@ export class InputController {
     this.pointerSlash = false;
     this.touchSlash = false;
     this.touchDash = false;
+    this.touchVolley = false;
+    this.pointerVolley = false;
     this.setStick(0, 0);
   }
 

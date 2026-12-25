@@ -146,6 +146,11 @@ export function cueFor(event: GameEvent): Cue | null {
       return event.enemyId ? { sound: 'lock' } : null;
     case 'volleyLaunch':
       return { sound: 'volley' };
+    // Each mark a step higher than the last.
+    case 'mark':
+      return { sound: 'lock', rate: 1 + event.order * 0.12, gain: 1.2 };
+    case 'loosed':
+      return event.count > 0 ? { sound: 'volley', rate: 1.2 } : null;
     case 'bladeLaunch':
       return { sound: 'launch', rate: event.archetype === 'crush' ? 0.7 : event.archetype === 'pierce' ? 1.25 : 1 };
     case 'bladeImpact':

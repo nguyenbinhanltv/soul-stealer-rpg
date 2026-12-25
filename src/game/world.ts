@@ -45,6 +45,7 @@ export interface Player extends PlayerState {
   /** Seconds a key pressed slightly too early stays valid. */
   /** The slash key was down in the last tick, and how long a fresh press still counts. */
   slashHeld: boolean;
+  volleyHeld: boolean;
   slashBuffer: number;
   /** Seconds until a press is deliberate again. */
   restless: number;
@@ -284,6 +285,14 @@ export interface World {
     /** Seconds since the launch. */
     age: number;
     recallWanted: boolean;
+    /** The key has not been let go since. */
+    holds: boolean;
+    /** He has pointed, so each blade goes its own way whatever the formation. */
+    pointed: boolean;
+    /** Seconds until the next mark, how many there are, and who got the last one. */
+    markLeft: number;
+    marks: number;
+    lookId: number;
     /** A crescent has called for them, and whether they set out for one and owe no rest. */
     called: boolean;
     free: boolean;
@@ -351,6 +360,7 @@ export function createPlayer(facing = 0): Player {
     dashZ: 1,
     dodgeLeft: 0,
     slashHeld: false,
+    volleyHeld: false,
     slashBuffer: 0,
     restless: 0,
     dashBuffer: 0,
@@ -452,7 +462,7 @@ export function createWorld(): World {
     invulnerable: false,
     fan: { yaw: 0, yawSpeed: 0, fold: 0, before: 'peacock' },
     bell: null,
-    volley: { formation: 'peacock', tally: new Map(), spent: [], age: 0, recallWanted: false, called: false, free: false, returning: 0, power: 0, manualLock: false },
+    volley: { formation: 'peacock', tally: new Map(), spent: [], age: 0, recallWanted: false, holds: false, pointed: false, markLeft: 0, marks: 0, lookId: 0, called: false, free: false, returning: 0, power: 0, manualLock: false },
     wheel: { age: 0, heard: 0 },
     arsenal: { gained: 0, surplus: 0, manifestLeft: -1, mergeLeft: 0 },
     director: { groups: [], queue: [], groupTimer: 0, triumph: 'fallen', grave: { x: 0, z: 0 } },

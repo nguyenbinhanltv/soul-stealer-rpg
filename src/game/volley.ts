@@ -2,7 +2,7 @@
 import { finishMerge } from './arsenal';
 import { distanceToPath, isHome, pointAt, setBladePhase, settleRoll, springTo } from './blade';
 import { damageOf, strikeAround, strikeEnemy } from './combat';
-import { ARENA, BELL, BLADES, GEESE, PEACOCK, TICK, TIER_DAMAGE, TIER_SCALE, VOLLEY } from './config';
+import { ARENA, BELL, BLADES, GEESE, PEACOCK, POINT, TICK, TIER_DAMAGE, TIER_SCALE, VOLLEY } from './config';
 import { isAlive, isHittable } from './enemies/common';
 import { dredge } from './enemies/mada';
 import { Math } from './exact';
@@ -10,7 +10,7 @@ import { followFan, updateFan } from './fan';
 import { comeToRest, fly, flyHome, glide, linger, startFlight, startGlide, startReturn } from './flight';
 import { sendShockwave } from './hazards';
 import { isFlashing } from './issen';
-import { assignPrey, nearestEnemy } from './lock';
+import { assignPrey, nearestEnemy, preyFor } from './lock';
 import { clamp, countDown, length, share, TAU } from './math';
 import { flockPose, placeIn, ringAngle, wingOf, type Bearer, type SlotPose } from './places';
 import { powerOf } from './progression';
@@ -37,6 +37,8 @@ const SETTLE_TIME = 0.45;
 const RING_SPEED = 13;
 
 const AIM = { height: 2.05, spacing: 0.36, forward: 0.15, frequency: 21, damping: 0.85, turn: share(17) };
+/** Where a blade stands once he has pointed it at somebody. */
+const SPREAD = { out: 0.95, beside: 0.42, height: 1.95 } as const;
 /** The bell opens upwards before its blades burst from it; the geese draw back like a bow. */
 const DRAWN = { raise: 0.75, back: 0.5 };
 /** Ringing throws the blades of the bell outwards at this speed. */
@@ -110,8 +112,12 @@ function advanceVolley(w: World): void {
     case 'wheel':
       if (driveWheel(w) || ((pressed || wheelPressed) && mayRelease(w))) unleash(w);
       break;
+    case 'pointing':
+      point(w);
+      break;
     case 'flying':
       plan.age += TICK;
+      if (plan.holds && holdOn(w)) break;
       if (pressed) {
         plan.recallWanted = true;
         player.volleyBuffer = 0;
@@ -137,7 +143,7 @@ function heed(w: World): void {
   const { volley } = w.state;
   w.volley.called = false;
   if (volley.phase === 'flying') w.volley.age = VOLLEY.autoRecall;
-  else if (volley.phase !== 'wheel' && volley.phase !== 'recalling') launch(w, true);
+  else if (volley.phase !== 'wheel' && volley.phase !== 'pointing' && volley.phase !== 'recalling') launch(w, true);
 }
 
 /** `free`: nobody has thrown them, so his hands stay on the sword, and they are ready again as soon as they are back. */
@@ -168,6 +174,7 @@ function launch(w: World, free = false): void {
   }
   beginVolley(w, id);
   w.volley.free = free;
+  w.volley.holds = !free && player.volleyHeld;
   if (!free) setAction(player, 'cast', CAST_TIME);
   emit(w, { type: 'volleyLaunch', count: blades.length, targetId: target ? target.id : 0 });
 }
@@ -181,7 +188,82 @@ function beginVolley(w: World, formation: FormationId): void {
   w.volley.age = 0;
   w.volley.recallWanted = false;
   w.volley.free = false;
+  w.volley.holds = false;
+  w.volley.pointed = false;
+  w.volley.marks = 0;
+  w.volley.lookId = 0;
 }
+
+// --- Kiếm Chỉ ----------------------------------------------------------------------------
+
+/** The key is still down. In time, before the first blade leaves, the volley turns into marks. */
+function holdOn(w: World): boolean {
+  const { player, volley } = w.state;
+  const plan = w.volley;
+  plan.holds = player.volleyHeld && player.action === 'cast';
+  if (!plan.holds || plan.age < POINT.after) return false;
+  plan.holds = false;
+  plan.pointed = true;
+  plan.markLeft = 0;
+  volley.phase = 'pointing';
+  setAction(player, 'point');
+  return true;
+}
+
+/** One mark after another, until he lets go, is torn out of it, or cannot hold them any longer. */
+function point(w: World): void {
+  const { player } = w.state;
+  const plan = w.volley;
+  if (!player.volleyHeld || player.action !== 'point' || player.actionTime >= POINT.most) {
+    loosen(w);
+    return;
+  }
+  plan.markLeft = countDown(plan.markLeft);
+  if (plan.markLeft > 0) return;
+  const blade = aiming(w).find(({ markId }) => markId === 0);
+  const prey = blade && pick(w, blade);
+  if (!prey) return;
+  blade.markId = blade.targetId = plan.lookId = prey.id;
+  plan.markLeft = POINT.gap;
+  emit(w, { type: 'mark', bladeId: blade.id, enemyId: prey.id, order: plan.marks++ });
+}
+
+const aiming = (w: World) => w.state.blades.filter(({ phase }) => phase === 'aim');
+
+/** Whom a blade would like, from where he stands and looks. */
+function pick(w: World, blade: Blade): Enemy | null {
+  const { player } = w.state;
+  const taken = new Map<number, number>();
+  for (const { markId } of aiming(w)) if (markId !== 0) taken.set(markId, (taken.get(markId) ?? 0) + 1);
+  return preyFor(w, blade, player.x, player.z, player.facing, taken);
+}
+
+/** They leave in the order of their marks, and those without one follow. */
+function loosen(w: World): void {
+  const { player, volley } = w.state;
+  const plan = w.volley;
+  const blades = aiming(w);
+  const marked = blades.filter(({ markId }) => markId !== 0);
+  volley.phase = 'flying';
+  plan.age = 0;
+  [...marked, ...blades.filter(({ markId }) => markId === 0)].forEach((blade, i) => {
+    if (blade.markId === 0) blade.targetId = pick(w, blade)?.id ?? 0;
+    blade.delay = blade.phaseTime + POINT.stagger * i;
+  });
+  spreadHunters(w, blades, w.rng.sign());
+  if (player.action === 'point') setAction(player, 'cast', CAST_TIME);
+  emit(w, { type: 'loosed', count: marked.length });
+}
+
+/** What the mark of a blade is worth on this enemy. It is spent with the blow. */
+function spendMark(w: World, blade: Blade, enemy: Enemy): boolean {
+  if (blade.markId !== enemy.id) return false;
+  blade.markId = 0;
+  emit(w, { type: 'markStruck', bladeId: blade.id, enemyId: enemy.id, x: enemy.x, y: blade.y, z: enemy.z });
+  return true;
+}
+
+// --- Leaving and coming home -------------------------------------------------------------
 
 /** Fervor burns, and the fan opens into the wheel. */
 function raiseWheel(w: World): void {
@@ -253,6 +335,7 @@ function recall(w: World): void {
     pickWayHome(w, blade, taken);
     blade.delay = RECALL_STAGGER * order++;
     blade.struck.length = 0;
+    blade.markId = 0;
     plan.power += TIER_DAMAGE[blade.tier];
   }
   plan.returning = order;
@@ -326,13 +409,15 @@ function targetOf(w: World, blade: Blade): Enemy | null {
   if (target && isAlive(target)) return target;
   const next = nearestEnemy(w, blade.aimX, blade.aimZ, RETARGET_RANGE);
   blade.targetId = next ? next.id : 0;
+  // The mark goes with it. With nobody near, he has to find that blade another.
+  if (blade.markId !== 0) blade.markId = blade.targetId;
   return next;
 }
 
 const bearer: Bearer = { x: 0, z: 0, yaw: 0, fold: 0, turn: 0 };
 const place: SlotPose = { x: 0, y: 0, z: 0, dx: 0, dy: 1, dz: 0 };
 
-/** Where a blade takes aim. (nx, nz) is the direction of its target, and for all but the bell the same for every blade. */
+/** Where a blade takes aim. (nx, nz) is the direction of the target they share or, once he points, that in which he looks. The bell needs neither. */
 function aimingPlace(w: World, { slot }: Blade, nx: number, nz: number): SlotPose {
   const { player, blades, formation, time } = w.state;
   const { x, z } = player;
@@ -356,26 +441,50 @@ function aimingPlace(w: World, { slot }: Blade, nx: number, nz: number): SlotPos
   }
 }
 
+/** With its mark, it stands out from him on the side of its foe, next to any others that have the same. */
+function pointedPlace(w: World, blade: Blade): SlotPose {
+  const { player, blades } = w.state;
+  if (blade.markId === 0) return aimingPlace(w, blade, Math.sin(player.facing), Math.cos(player.facing));
+  const toX = blade.aimX - player.x;
+  const toZ = blade.aimZ - player.z;
+  const distance = Math.max(0.5, length(toX, toZ));
+  let before = 0;
+  let count = 0;
+  for (const other of blades) {
+    if (other.markId !== blade.markId) continue;
+    if (other === blade) before = count;
+    count++;
+  }
+  const aside = (before - (count - 1) / 2) * SPREAD.beside;
+  place.x = player.x + (toX * SPREAD.out + toZ * aside) / distance;
+  place.y = SPREAD.height;
+  place.z = player.z + (toZ * SPREAD.out - toX * aside) / distance;
+  return place;
+}
+
 /** Turns towards the target until its turn comes. */
 function takeAim(w: World, blade: Blade): void {
   const { player } = w.state;
-  const { formation } = w.volley;
+  const { formation, pointed } = w.volley;
   const target = targetOf(w, blade);
   if (target) aimAt(blade, target.x, target.z);
-  const from = formation === 'bell' ? blade : player;
+  const from = formation === 'bell' || pointed ? blade : player;
   const toX = blade.aimX - from.x;
   const toZ = blade.aimZ - from.z;
   const distance = Math.max(0.5, length(toX, toZ));
   const nx = toX / distance;
   const nz = toZ / distance;
-  const { x, y, z } = aimingPlace(w, blade, nx, nz);
+  const { x, y, z } = pointed ? pointedPlace(w, blade) : aimingPlace(w, blade, nx, nz);
   springTo(blade, x, y, z, AIM.frequency, AIM.damping, player.vx, player.vz);
   // Alone, a crush blade rears up for its lob.
-  const lift = formation === 'geese' ? 0 : blade.archetype === 'crush' ? 1.3 : clamp((1.1 - blade.y) / distance, -0.5, 0);
+  const lift = isAbreast(w) ? 0 : blade.archetype === 'crush' ? 1.3 : clamp((1.1 - blade.y) / distance, -0.5, 0);
   pointAt(blade, nx, lift, nz, AIM.turn);
   settleRoll(blade);
-  if (blade.phaseTime >= blade.delay) letFly(w, blade, nx, nz);
+  if (w.state.volley.phase !== 'pointing' && blade.phaseTime >= blade.delay) letFly(w, blade, nx, nz);
 }
+
+/** Geese fly side by side, unless he has given each of them a mark. */
+const isAbreast = ({ volley }: World) => volley.formation === 'geese' && !volley.pointed;
 
 /** Rides on the wheel until its turn comes to leave it. */
 function goRound(w: World, blade: Blade): void {
@@ -407,7 +516,7 @@ function closeRanks(w: World, nx: number, nz: number): number {
 
 /** Sets off towards its aim, which lies in the direction (nx, nz). */
 function letFly(w: World, blade: Blade, nx: number, nz: number): void {
-  if (w.volley.formation === 'geese') {
+  if (isAbreast(w)) {
     const { player, blades } = w.state;
     const lane = wingOf(blade.slot, blades.length) * closeRanks(w, nx, nz);
     startGlide(blade, nx, nz, lane - (blade.x - player.x) * nz + (blade.z - player.z) * nx);
@@ -433,7 +542,7 @@ function track(w: World, blade: Blade): void {
 }
 
 function travel(w: World, blade: Blade): void {
-  const abreast = w.volley.formation === 'geese';
+  const abreast = isAbreast(w);
   if (!abreast && blade.beyond < 0) track(w, blade);
   const strikes = abreast ? glide(blade) : fly(blade);
   // A heavy blade goes over their heads, unless it mows its lane with the others.
@@ -473,14 +582,15 @@ function cutAlong(w: World, blade: Blade, multiplier: number, source: BladeArche
     if (!isHittable(enemy) || blade.struck.includes(enemy.id)) continue;
     if (distanceToPath(blade, enemy.x, enemy.z) > width + enemy.radius) continue;
     blade.struck.push(enemy.id);
+    const marked = spendMark(w, blade, enemy);
     strikeEnemy(w, enemy, {
-      damage: damageOf(w, blade) * multiplier * (source === 'recall' ? 1 : gathered(w, enemy)),
+      damage: damageOf(w, blade) * multiplier * (source === 'recall' ? 1 : gathered(w, enemy)) * (marked ? POINT.force : 1),
       dirX: blade.vx,
       dirZ: blade.vz,
       push: PUSH[blade.archetype] * 0.8 * shove,
       stagger: Math.min(stagger, 0.3),
       poise: poiseOf(blade) * POISE.recall,
-      crit: false,
+      crit: marked,
       source,
       family: blade.archetype,
     });
@@ -500,14 +610,15 @@ function impact(w: World, blade: Blade): void {
     const dirX = enemy.x - x;
     const dirZ = enemy.z - z;
     if (!isHittable(enemy) || length(dirX, dirZ) - enemy.radius > radius) continue;
+    const marked = spendMark(w, blade, enemy);
     strikeEnemy(w, enemy, {
-      damage: damageOf(w, blade) * gathered(w, enemy),
+      damage: damageOf(w, blade) * gathered(w, enemy) * (marked ? POINT.force : 1),
       dirX: dirX || blade.headX,
       dirZ: dirZ || blade.headZ,
       push: length(dirX, dirZ) < NAILED.within ? NAILED.push : PUSH.crush,
       stagger: BLADES.crush.stagger,
       poise: poiseOf(blade),
-      crit: false,
+      crit: marked,
       source: 'crush',
       family: 'crush',
     });
@@ -525,7 +636,7 @@ export function beginVigil(w: World): void {
   wheel.presence = 0;
   wheel.ready = false;
   for (const blade of blades) {
-    blade.partnerId = 0;
+    blade.partnerId = blade.markId = 0;
     setBladePhase(blade, 'hold');
   }
   volley.phase = 'ready';

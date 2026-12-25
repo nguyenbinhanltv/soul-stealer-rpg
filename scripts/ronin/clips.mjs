@@ -1,5 +1,5 @@
 /**
- * The ronin's twenty-seven clips, as keys for the channels of a stance (see GUARD in stance.mjs).
+ * The ronin's twenty-nine clips, as keys for the channels of a stance (see GUARD in stance.mjs).
  * Key times are shares of the clip. Channels a clip leaves out stay on guard.
  */
 import { GUARD, perform, tracksOf } from './stance.mjs';
@@ -238,6 +238,23 @@ const CAST = {
   curl: [[0, 0.45], [0.18, 0.2], [0.76, 0.2], [1, 0.45]],
 };
 
+/** Kiếm Chỉ: the hand of CAST stays out, and wanders a little from foe to foe. */
+const POINTS = {
+  hips: wave([0.022, -0.034, -0.13], [0.003, 0.002, 0.007], 0),
+  hips_turn: wave([7, 0, -27], [0.4, 0.2, 1.2], 0.04),
+  spine: wave([5, 0, -10], [-0.7, 0, 0.9], 0.08),
+  chest: wave([6, 0, -19], [-1.5, 0, 1.6], 0.12),
+  look: wave([4, 0, 0], [0.8, 0.3, 1.8], 0.16),
+  shoulder_L: wave([-0.018, -0.046, 0.008], [0, 0.002, 0.005], 0.17),
+  sword: wave([-116, -44, 0.9], [1.2, 1.4, 0.006], 0.2),
+  blade: wave([-76, -29], [1.6, 2.4], 0.27),
+  hand: wave([4, 9, 0.95], [5, 2, 0.008], 0.2),
+  fingers: wave([4, 11, 42], [7, 3, 3], 0.25),
+  foot_R: still([-0.253, 0.101, 0, -36, 13]),
+  seal: still(1),
+  curl: still(0.2),
+};
+
 const RECALL = {
   hips: [[0, [0, 0.014, -0.082]], [0.16, [0.012, -0.029, -0.12]], [0.46, [-0.019, 0.048, -0.048]], [0.7, [-0.017, 0.043, -0.058]], [1, [0, 0.014, -0.082]]],
   hips_turn: [[0, [4, 0, -16]], [0.14, [8, 0, -28]], [0.42, [0, 0, 2]], [0.7, [1, 0, 0]], [1, [4, 0, -16]]],
@@ -436,6 +453,19 @@ const POISED = {
   home: still(1),
   on_sheath: still(1),
   curl: still(0.6),
+};
+
+/** The same sign with the sword at home: one hand on the hilt, the other lets go of the scabbard. */
+const POINTS_HOME = {
+  ...POISED,
+  chest: wave([7, 0, -4], [-1.4, 0, 1.4], 0.13),
+  look: wave([6, 0, 0], [0.7, 0.3, 1.6], 0.2),
+  shoulder_L: wave([-0.012, -0.036, 0.006], [0, 0.002, 0.005], 0.17),
+  hand: wave([6, 8, 0.95], [5, 2, 0.008], 0.2),
+  fingers: wave([5, 10, 42], [7, 3, 3], 0.25),
+  on_sheath: still(0),
+  seal: still(1),
+  curl: still(0.2),
 };
 
 /** And out again: he drops into it, and the blade has crossed the front before the right foot is down. */
@@ -648,6 +678,8 @@ const SOLO = {
   ride: [1.2, RIDE, true],
   dash: [0.24, DASH],
   cast: [0.45, CAST],
+  point: [2.2, POINTS, true],
+  point_home: [2.2, POINTS_HOME, true],
   recall: [0.45, RECALL],
   hurt: [0.3, HURT],
   death: [1.4, DEATH],

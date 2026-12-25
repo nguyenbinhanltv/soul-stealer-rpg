@@ -2,7 +2,7 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, IAIDO, INTENT, isBoss, ISSEN, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, PARRY, RELICS, RIDE, RUSH, SHADE, STILL, TAM_THUC, TEMPER, TICK, TOAD, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, IAIDO, INTENT, isBoss, ISSEN, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, STILL, TAM_THUC, TEMPER, TICK, TOAD, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
 import { bondOf, isBonded, wakenedBy } from '../game/bonds';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
@@ -48,7 +48,7 @@ const ELITES: Record<EliteTrait, readonly [string, string]> = {
   volatile: [VOLATILE.name, 'Its core bursts after death, and spares nobody'],
   shade: [SHADE.name, 'It turns to smoke and comes out behind you'],
 };
-const IDLE: PlayerInput = { moveX: 0, moveZ: 0, slash: false, dash: false, dashHeld: false, volley: false, wheel: false, myriad: false, formation: false, cycleTarget: false, toggleAuto: false };
+const IDLE: PlayerInput = { moveX: 0, moveZ: 0, slash: false, dash: false, dashHeld: false, volley: false, volleyHeld: false, wheel: false, myriad: false, formation: false, cycleTarget: false, toggleAuto: false };
 
 export class GameApp implements GameCommands {
   readonly sim = recorded(createSim());
@@ -90,6 +90,8 @@ export class GameApp implements GameCommands {
   private dashes = 0;
   /** Claws raised against him, until he has heard what his sword can do about them. */
   private claws = 0;
+  /** Volleys thrown. */
+  private volleys = 0;
   /** The record this run has to beat. */
   private toBeat: RunRecord | null = null;
   private readonly stillness = new Stillness();
@@ -282,7 +284,7 @@ export class GameApp implements GameCommands {
     this.paused = false;
     this.hitstop = 0;
     this.told.clear();
-    this.dashes = this.claws = 0;
+    this.dashes = this.claws = this.volleys = 0;
     this.slowLeft = 0;
     this.input.release();
     this.input.enabled = true;
@@ -695,6 +697,13 @@ export class GameApp implements GameCommands {
       case 'myriadFall':
         rig.shake(1);
         this.freeze(0.13);
+        break;
+      case 'volleyLaunch':
+        if (event.count >= 2 && ++this.volleys === 4) this.explain('point', POINT.name, 'Hold the volley: every blade gets a foe of its own');
+        break;
+      case 'mark':
+        // He knows.
+        this.told.add(POINT.name);
         break;
       case 'dash':
         // Told once he has the hang of dashing, and only if he has not found out by himself.

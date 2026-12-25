@@ -86,33 +86,39 @@ export function updateLock(w: World, cycle: boolean): void {
   if (id !== 0) emit(w, { type: 'lock', enemyId: id });
 }
 
+/** The prey that costs a blade the least, seen from (x, z) along its heading. `taken` counts the blades that have picked each. */
+export function preyFor(w: World, blade: Blade, x: number, z: number, heading: number, taken: ReadonlyMap<number, number>): Enemy | null {
+  const { boss, enemies } = w.state;
+  let best: Enemy | null = null;
+  let bestCost = Infinity;
+  for (const enemy of enemies) {
+    const dx = enemy.x - x;
+    const dz = enemy.z - z;
+    const distance = length(dx, dz);
+    if (!isHittable(enemy) || distance > VOLLEY.lockRange) continue;
+    const cost =
+      Math.abs(turnBetween(heading, Math.atan2(dx, dz))) * PREFER.turn +
+      distance * PREFER.distance +
+      (taken.get(enemy.id) ?? 0) * PREFER.taken +
+      (enemy.id === boss?.enemyId ? PREFER.boss : 0) +
+      (undoes(blade.archetype, enemy) ? PREFER.undone : isBarred(enemy) ? PREFER.barred : 0);
+    if (cost >= bestCost) continue;
+    best = enemy;
+    bestCost = cost;
+  }
+  return best;
+}
+
 /**
  * Gives every blade prey of its own: the one that costs it the least turning,
  * unless others have already picked it. The blades stand round (x, z), and each
  * looks out along its heading.
  */
 export function assignPrey(w: World, blades: readonly Blade[], x: number, z: number, headingOf: (blade: Blade) => number): void {
-  const { boss, enemies } = w.state;
   const taken = new Map<number, number>();
   for (const blade of blades) {
     const heading = headingOf(blade);
-    let best: Enemy | null = null;
-    let bestCost = Infinity;
-    for (const enemy of enemies) {
-      const dx = enemy.x - x;
-      const dz = enemy.z - z;
-      const distance = length(dx, dz);
-      if (!isHittable(enemy) || distance > VOLLEY.lockRange) continue;
-      const cost =
-        Math.abs(turnBetween(heading, Math.atan2(dx, dz))) * PREFER.turn +
-        distance * PREFER.distance +
-        (taken.get(enemy.id) ?? 0) * PREFER.taken +
-        (enemy.id === boss?.enemyId ? PREFER.boss : 0) +
-        (undoes(blade.archetype, enemy) ? PREFER.undone : isBarred(enemy) ? PREFER.barred : 0);
-      if (cost >= bestCost) continue;
-      best = enemy;
-      bestCost = cost;
-    }
+    const best = preyFor(w, blade, x, z, heading, taken);
     if (best) taken.set(best.id, (taken.get(best.id) ?? 0) + 1);
     const farX = x + Math.sin(heading) * BLIND_RANGE;
     const farZ = z + Math.cos(heading) * BLIND_RANGE;

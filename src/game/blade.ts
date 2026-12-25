@@ -57,6 +57,7 @@ export function createBlade(w: World, archetype: BladeArchetype, tier: BladeTier
     aimX: 0,
     aimZ: 0,
     targetId: 0,
+    markId: 0,
     flown: 0,
     beyond: -1,
     landed: false,

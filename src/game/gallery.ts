@@ -40,7 +40,7 @@ const COMPANY = 6;
 /** What a toad came for: so many souls, this often. */
 const BAIT = { souls: 3, every: 4.5 };
 
-const input: PlayerInput = { moveX: 0, moveZ: 0, slash: false, dash: false, dashHeld: false, volley: false, myriad: false, wheel: false, formation: false, cycleTarget: false, toggleAuto: false };
+const input: PlayerInput = { moveX: 0, moveZ: 0, slash: false, dash: false, dashHeld: false, volley: false, volleyHeld: false, myriad: false, wheel: false, formation: false, cycleTarget: false, toggleAuto: false };
 
 const exhibited = (w: World): Enemy | undefined => w.state.enemies.find(({ bornOf, kind }) => bornOf === 0 && kind === shownKind(w));
 const shownKind = ({ state: { gallery } }: World): EnemyKind | null => (gallery.exhibit?.sort === 'foe' ? gallery.exhibit.kind : null);

@@ -299,6 +299,23 @@ export const VOLLEY = {
   lockRange: 13,
 } as const;
 
+/**
+ * Kiếm Chỉ: he holds on to the volley instead of letting it go, points two fingers, and marks a foe for every blade.
+ * The blades have not left yet when it begins, so a tap loses nothing.
+ */
+export const POINT = {
+  name: 'Kiếm Chỉ',
+  meaning: 'Sword fingers',
+  after: 0.2,
+  /** Seconds from one mark to the next, and how long he can hold them at most. */
+  gap: 0.13,
+  most: 2.6,
+  /** How much more a blade does to the foe that bears its mark. */
+  force: 1.5,
+  /** Seconds between two of them leaving. */
+  stagger: 0.05,
+} as const;
+
 /** Kiếm Trận: he can change at any time how his blades stand, and each formation has a volley of its own. */
 export const FORMATION_ORDER: readonly FormationId[] = ['peacock', 'bell', 'geese'];
 export const FORMATIONS: Record<FormationId, { name: string; meaning: string; rule: string }> = {

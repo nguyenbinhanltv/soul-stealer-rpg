@@ -152,6 +152,7 @@ function Dash() {
 export const VOLLEY_LABEL: Record<VolleyState['phase'], string> = {
   ready: 'Volley',
   wheel: 'Release',
+  pointing: 'Let go',
   flying: 'Recall',
   recalling: 'Returning',
   cooldown: 'Volley',

@@ -7,7 +7,7 @@ import { Icon, type IconName } from '../parts/icons';
 import { useHud } from '../store';
 import { follow, tilt, type Grip } from './stick';
 
-export type TouchInput = Pick<InputController, 'setStick' | 'press' | 'setSlash' | 'setDash'>;
+export type TouchInput = Pick<InputController, 'setStick' | 'press' | 'setSlash' | 'setDash' | 'setVolley'>;
 
 /** One swing, for assistive technology that can click but not hold. */
 const TAP_SLASH_MS = 400;
@@ -94,11 +94,13 @@ function DashButton({ input }: { input: TouchInput }) {
   );
 }
 
+/** Held on to, it marks a foe for every blade. */
 function VolleyButton({ input }: { input: TouchInput }) {
+  useEffect(() => () => input.setVolley(false), [input]);
   const phase = useHud((s) => s.volley);
   const ready = useHud((s) => s.volleyReady);
   return (
-    <TouchButton icon="volley" className={`thumb--volley thumb--${phase}`} ready={ready} onPress={() => input.press('volley')}>
+    <TouchButton icon="volley" className={`thumb--volley thumb--${phase}`} ready={ready} onPress={() => input.setVolley(true)} onRelease={() => input.setVolley(false)} onTap={() => input.press('volley')}>
       {VOLLEY_LABEL[phase]}
     </TouchButton>
   );

@@ -29,7 +29,7 @@ const BUFFER = 0.2;
 /** The combo goes on if the next slash starts within this pause. */
 const COMBO_PAUSE = 0.55;
 /** Share of the running speed left during each action. */
-const PACE = { idle: 1, run: 1, sheathe: 1, dash: 1, ride: 1, issen: 0.6, myriad: 0, slash: 0.5, guard: 0.3, parry: 0.3, cast: 0.5, recall: 1, hurt: 0.5, dead: 0 } as const;
+const PACE = { idle: 1, run: 1, sheathe: 1, dash: 1, ride: 1, issen: 0.6, myriad: 0, slash: 0.5, guard: 0.3, parry: 0.3, cast: 0.5, point: 0.6, recall: 1, hurt: 0.5, dead: 0 } as const;
 const TURN = { run: share(17), slash: share(32), maxRun: 0.3, maxSlash: 0.6 };
 /** Knockback speed of the first two slashes for something as light as a husk. */
 const SLASH_PUSH = 2.4;
@@ -51,6 +51,7 @@ export function updatePlayer(w: World, input: PlayerInput): void {
   if (input.slash && !player.slashHeld && !tryGuard(w)) player.slashBuffer = BUFFER;
   player.slashHeld = input.slash;
   if (input.volley) player.volleyBuffer = BUFFER;
+  player.volleyHeld = input.volleyHeld;
   if (input.wheel) player.wheelBuffer = BUFFER;
   heedCall(w, input.myriad);
   if (player.dashBuffer > 0 && player.dashCooldownLeft === 0 && !isFlashing(player) && !isCalling(w)) startDash(w, input);
@@ -255,6 +256,12 @@ function turn(w: World, input: PlayerInput): void {
     case 'cast': {
       const target = findEnemy(w, w.state.lockId);
       if (target) face(player, target.x - player.x, target.z - player.z);
+      return;
+    }
+    case 'point': {
+      const marked = findEnemy(w, w.volley.lookId);
+      if (marked) face(player, marked.x - player.x, marked.z - player.z);
+      else if (wantsToMove(input)) face(player, input.moveX, input.moveZ);
       return;
     }
     case 'ride':

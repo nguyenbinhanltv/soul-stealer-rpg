@@ -1,12 +1,12 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Thirty-two parts play side by side, a few at a time, each on a page of its own; the
+// Thirty-three parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder or speed
+//   pnpm verify:web --part speed        plays one part only: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, omens, screens, ladder or speed
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -994,6 +994,83 @@ async function playHurl(game) {
   check('a stone lantern stops them, and they reel', met.length === 1 && met[0].otherId === 0 && reels > 1, `reels for ${reels} s`);
   check('the wave is explained once', await told);
   await dispose(game, 'the flying foes');
+}
+
+/** Sword fingers: hold the volley, and every blade gets a foe of its own. */
+async function playPoint(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const drain = sim.drainEvents;
+    sim.state.wave.timer = 1e9;
+    sim.state.blades.length = 0;
+    sim.state.player.autoSlash = false;
+    for (const [archetype, tier] of [['slash', 2], ['pierce', 3], ['crush', 2], ['pierce', 1], ['slash', 4]]) sim.debug.grantBlade(archetype, tier);
+    window.__POINT__ = [];
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__POINT__.push(...events.filter(({ type }) => ['volleyLaunch', 'mark', 'loosed', 'markStruck'].includes(type)));
+      return events;
+    };
+  });
+  /** Foes that only stand there, with him in the middle and every blade at home. */
+  const stand = async (foes) => {
+    await until((state) => state.volley.phase === 'ready' && state.blades.every(({ phase }) => phase === 'orbit'));
+    await page.evaluate((list) => {
+      const { state, debug } = window.__HON_KIEM__.sim;
+      state.enemies.length = 0;
+      window.__POINT__.length = 0;
+      Object.assign(state.player, { x: 0, z: 0, px: 0, pz: 0, vx: 0, vz: 0, facing: Math.PI, home: false, action: 'idle', actionTime: 0, actionDuration: 0, calm: 0 });
+      for (const [kind, x, z] of list) {
+        const id = debug.spawn(kind, x, z);
+        Object.assign(state.enemies.find((e) => e.id === id), { anim: 'idle', animTime: 0, animDuration: 0, cooldown: 1e6, speed: 0, hp: 1e5, maxHp: 1e5 });
+      }
+    }, foes);
+  };
+  const seen = (type) => page.evaluate((wanted) => window.__POINT__.filter((event) => event.type === wanted), type);
+
+  // --- A tap ---------------------------------------------------------------------------------------
+  // Whoever only ever taps is told, once.
+  const told = until(() => document.querySelector('.notes')?.textContent.includes('Kiếm Chỉ'), undefined, 60_000).then(() => true, () => false);
+  await stand([['husk', 0, -4]]);
+  for (let i = 0; i < 4; i++) {
+    await until((state) => state.volley.phase === 'ready');
+    await page.keyboard.press('KeyE', { delay: 40 });
+    await until((_, __, count) => window.__POINT__.filter(({ type }) => type === 'volleyLaunch').length > count, i);
+    await page.waitForTimeout(200);
+    await page.keyboard.press('KeyE', { delay: 40 });
+  }
+  check('a tap throws the blades as ever, and the rule is explained once', (await seen('mark')).length === 0 && (await told));
+
+  // --- Held ----------------------------------------------------------------------------------------
+  await stand([['husk', -4.2, -2.6], ['wisp', -1.6, -5.4], ['brute', 2.6, -4.6], ['husk', 5.2, -1.2], ['kasa', 4.4, 2.2], ['husk', -4.8, 1.8]]);
+  await page.keyboard.down('KeyE');
+  await freezeWhen((state) => state.player.action === 'point' && state.player.actionTime > 1 && state.blades.every(({ markId }) => markId !== 0));
+  await shoot('point');
+  const prompt = await page.evaluate(() => document.querySelector('.arsenal')?.textContent ?? '');
+  await thaw();
+  await page.keyboard.up('KeyE');
+  await freezeWhen((state) => state.blades.filter(({ phase }) => phase === 'flight').length >= 3);
+  await shoot('point-away');
+  await thaw();
+  await until(() => window.__POINT__.filter(({ type }) => type === 'markStruck').length >= 5);
+  const [marks, struck] = [await seen('mark'), await seen('markStruck')];
+  const pairs = (events) => events.map(({ bladeId, enemyId }) => `${bladeId}>${enemyId}`).sort().join(' ');
+  check('held, it gives every blade a foe of its own', marks.length === 5 && new Set(marks.map(({ enemyId }) => enemyId)).size === 5 && prompt.includes('Let go'));
+  check('and each finds the one it was given, once', pairs(marks) === pairs(struck));
+
+  // --- Torn out of it ------------------------------------------------------------------------------
+  await stand([['husk', 0, -5], ['husk', 4, -3]]);
+  await page.mouse.move(800, 300);
+  await page.mouse.down({ button: 'right' });
+  await until((state) => state.blades.filter(({ markId }) => markId !== 0).length >= 2);
+  await page.keyboard.press('Space');
+  await until(() => window.__POINT__.some(({ type }) => type === 'loosed'));
+  await until((state) => state.volley.phase === 'ready' && state.player.action !== 'point');
+  await page.mouse.up({ button: 'right' });
+  check('a dash lets them go at once, and the mouse can point as well', (await seen('loosed'))[0].count >= 2 && (await seen('markStruck')).length >= 1);
+  await dispose(game, 'the sword fingers');
 }
 
 /** The black lotus: an oath gives and takes, once in a run. */
@@ -3043,7 +3120,7 @@ async function part(name, play) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 await Promise.all(
   Array.from({ length: AT_ONCE }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) await part(...next);
