@@ -4,6 +4,15 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Mặc Long, the first sword that writes in ink
+
+- The second step in [soul-swords-plan.md](soul-swords-plan.md), on one weapon: *Tử Điện*, the thunder sword of the third and fourth tier. The other eight keep their looks until it is decided whether they follow.
+- A new weapon. The head of a dragon in green bronze guards it, cast in the round, with antlers, fangs and eyes that glow. The steel is split, and a bolt runs in the cleft that never looks the same twice and beats faster in flight. Two short swords of light attend it and point where it does.
+- At rest thin strokes of a brush wind round it, one for every tier. When he takes aim they run up into the point, and out of that breaks a river dragon in ink, with its jaws wide open. It bites the first in its way: a moment before the blow it waits at his skin, the blow snaps its jaws shut, lightning branches over his body and ink flies out behind him, while the sword goes on. Those behind him are struck by lightning alone. Where the point goes into the stone, the lightning runs on through it, and the way home is written with a dry brush.
+- None of it hides a foe who is about to strike. Strokes before him give way, all of them lie beneath the red warnings, and as long as a blow is about to reach the ronin no stroke of ink is brighter than the warning.
+- The strokes of Tâm Ma are soot and no dragon, for his swords strike in the instant they leave him.
+- Only the picture: rules, runs and the leaderboard are untouched. The strokes are in `src/render/vfx/` (`brush.ts`, `strokes.ts`, `inks.ts`, `coils.ts`, `thrusts.ts`, `bites.ts`, `clear.ts`), the bolt in `src/render/actors/storm.ts`, the mould of the head in `scripts/blender/lib/sculpt.py` and `heads.py`, tests in `tests/ink.test.ts`. No new sounds.
+
 ### 2026-12-25: Kiếm Quang, light and room for the flying weapons
 
 - The first of six steps in [soul-swords-plan.md](soul-swords-plan.md), on the models there are. At rest the blades are metal, no longer signs of light: steel mirrors a night sky and flashes when it turns, bronze and iron stay dark. The outline only burns in flight.

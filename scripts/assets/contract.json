@@ -19,7 +19,7 @@
     }
   },
   "blades": {
-    "maxTriangles": 18000,
+    "maxTriangles": 40000,
     "maxDrawCalls": 50,
     "nodes": [
       "blade_slash_1", "blade_slash_2", "blade_slash_3",
@@ -37,6 +37,12 @@
     "maxDrawCalls": 6,
     "nodes": ["blade_one", "light_one", "ghosts"],
     "extras": { "prefix": "blade_", "keys": ["base", "tip", "pieces"] }
+  },
+  "brush": {
+    "maxTriangles": 2,
+    "maxDrawCalls": 1,
+    "nodes": ["brush"],
+    "extras": { "prefix": "brush", "keys": ["wet", "dry", "split", "breath", "torn", "hook", "body", "hairs", "head", "star", "blot", "spray", "vein"] }
   },
   "husk": {
     "maxTriangles": 5000,

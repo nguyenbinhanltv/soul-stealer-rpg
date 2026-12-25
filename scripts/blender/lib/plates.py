@@ -242,10 +242,10 @@ def fill(outer, holes=(), extra=()):
 
 # --- Plates -------------------------------------------------------------------
 
-def _both_sides(geo, verts, faces, mat):
+def _both_sides(geo, verts, faces, mat, smooth=True):
     """Adds a surface given for the -Y side, and its reflection for the +Y side."""
-    geo.add((verts, faces), WHITE, mat, closed=False)
-    geo.add(([Vector((v.x, -v.y, v.z)) for v in verts], [tuple(reversed(f)) for f in faces]), WHITE, mat, closed=False)
+    geo.add((verts, faces), WHITE, mat, closed=False, smooth=smooth)
+    geo.add(([Vector((v.x, -v.y, v.z)) for v in verts], [tuple(reversed(f)) for f in faces]), WHITE, mat, closed=False, smooth=smooth)
 
 
 def _band(a, b):
@@ -254,11 +254,12 @@ def _band(a, b):
     return a + b, [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
 
 
-def plate(geo, spans, half, mat, channels=(), sink=0.45):
+def plate(geo, spans, half, mat, channels=(), sink=0.45, smooth=True):
     """Cuts one plate and returns its outline.
 
     half      half the plate's thickness, a number or a function of (x, z)
     channels  loops sunk into both flats
+    smooth    False for a bevel made of facets
     """
     thick = half if callable(half) else lambda x, z: half
 
@@ -270,7 +271,7 @@ def plate(geo, spans, half, mat, channels=(), sink=0.45):
     inner = inset(loop)
     rim = [at(c.p, -c.rim * thick(*c.p)) for c in loop]
     crest = [at(q, -thick(*q) * fit ** 0.75) for q, fit in inner]
-    _both_sides(geo, *_band(rim, crest), mat)
+    _both_sides(geo, *_band(rim, crest), mat, smooth)
 
     cuts = [[Vector(p) for p in c] for c in channels]
     points, faces, on_crest = fill([q for q, _ in inner], cuts)

@@ -8,7 +8,7 @@ import { TIER_SCALE } from '../../game/config';
 import type { GameEvent } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { FAMILY_COLORS, formOf, TIER_GLOW } from '../palette';
-import type { BladePose } from './blades';
+import { writesInInk, type BladePose } from './blades';
 import type { Kit } from './kit';
 import { clamp01, easeOut, hash, rand, smooth } from './math';
 
@@ -18,7 +18,10 @@ const TAU = Math.PI * 2;
 /** Where the point of the swords of light is, before their size. */
 const TIP = { pierce: 1.52, crush: 1.2 };
 
-/** How many go with a thrust, for each shape it can have; how large they are, how far out they fly and how fast they circle. */
+/**
+ * How many go with a thrust, for each shape it can have; how large they are, how far out they fly and how fast they circle.
+ * The second shape writes in ink instead, see thrusts.ts, so its number rests.
+ */
 const ESCORT = { count: [2, 4, 7], size: 0.72, radius: 0.62, spin: 7, parts: 0.16, closes: 0.34, power: 0.8, cover: 0.28 };
 /** Those that come down round the place it struck. */
 const RAIN = { radius: [0.5, 0.95], life: 0.5, buried: 0.22, lean: 0.34, stagger: 0.018, power: 0.95 };
@@ -90,6 +93,7 @@ export function createMultitude(kit: Kit): SceneSystem {
       if (event.type !== 'bladeImpact') return;
       const pose = blades.find(event.bladeId);
       if (!pose) return;
+      if (writesInInk(pose)) return;
       if (event.archetype === 'pierce') rain(event, pose);
       else if (event.archetype === 'crush') {
         const size = TIER_SCALE[pose.tier] * GIANT.size;
@@ -102,7 +106,8 @@ export function createMultitude(kit: Kit): SceneSystem {
     },
     update() {
       for (const { echoed, pose } of flying) {
-        if (!pose.present) continue;
+        // A dragon goes with those that write in ink, see thrusts.ts.
+        if (!pose.present || writesInInk(pose)) continue;
         const { archetype, direction, phase, tier, time } = pose;
         if (archetype === 'pierce') {
           if (phase === 'aim') escort(pose, ESCORT.radius * easeOut(time / ESCORT.parts), ESCORT.power * smooth(0, ESCORT.parts, time));

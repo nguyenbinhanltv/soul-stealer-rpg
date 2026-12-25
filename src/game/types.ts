@@ -177,6 +177,8 @@ export interface BladeState {
   markId: number;
   /** Set for a moment after a merge so the view can flare. Seconds left. */
   evolveLeft: number;
+  /** Enemies already struck on this leg. The reflection's blades have only the ronin to strike. */
+  struck?: readonly number[];
 }
 
 /**

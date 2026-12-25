@@ -2,6 +2,8 @@
 
 Written on 24 December 2026, and in the game since the same day. The rules of the game stay as they are; what changes is everything one sees of the flying blades.
 
+What came after is in [soul-swords-plan.md](soul-swords-plan.md): another light and a wider fan for all nine, a new *Tử Điện* that writes in ink, and a limit of 40,000 triangles. Where the two differ, that one holds.
+
 ## What was wrong with the old ones
 
 - They were flat plates with neon lines on them. From the camera of the game, 14 m away, one saw the lines and not the weapon.

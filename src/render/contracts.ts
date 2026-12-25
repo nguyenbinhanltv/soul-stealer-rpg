@@ -50,6 +50,7 @@ export type AssetName =
   | 'ronin'
   | 'blades'
   | 'onesword'
+  | 'brush'
   | 'husk'
   | 'wisp'
   | 'kasa'

@@ -13,6 +13,9 @@ const RUN_IN = 1;
 const STEADY = 0.045;
 /** Metres an edge must move ahead for every metre it is moved aside after a tight turn. */
 const EASE_OUT = 1.6;
+/** Points on a wave that is to look round, and how much of its height is left at the tail. */
+const ROUND = 16;
+const EBBS = 0.5;
 
 export interface TrailLook extends RungLook {
   /** Seconds a point of the path stays visible. */
@@ -21,8 +24,36 @@ export interface TrailLook extends RungLook {
   facing: number;
   /** Share of its life in which a facing ribbon grows out of the real edge, or out of a point if there is none. */
   opens: number;
-  /** Curve points drawn between two samples. */
+  /** Curve points drawn between two samples. A stroke that sways has as many as its waves need. */
   steps: number;
+  /** For strokes that wind like a river dragon. */
+  sway?: Sway;
+  /** Takes away some of the ink of a rung, `RUNG.ink`. */
+  veil?(rung: Float64Array): void;
+}
+
+/** The waves stand in the air, and what draws them runs on through them, as a snake follows its own track. */
+export interface Sway {
+  /** Metres to either side, and from one wave to the next. */
+  wide: number;
+  long: number;
+  /** Metres behind its head over which it begins to sway, and over which its tail ends in a point. */
+  begins: number;
+  tail: number;
+  /** The same for its front end, or 0 if a head hides that. */
+  front: number;
+  /** Where its crest points at that end. All behind it follows from there, so that it never turns over. */
+  readonly crest: Vector3;
+}
+
+/**
+ * Of whatever runs along a way: the side of its crest, as a sign for the cross product of that way and the line to the eye. The
+ * crest is on top, and on the right if it runs straight up or down the picture.
+ */
+export function handOf(way: Vector3, at: Vector3, eye: Vector3): number {
+  const x = way.y * (eye.z - at.z) - way.z * (eye.y - at.y);
+  const y = way.z * (eye.x - at.x) - way.x * (eye.z - at.z);
+  return 0.3 * x + y < 0 ? -1 : 1;
 }
 
 /**
@@ -30,7 +61,7 @@ export interface TrailLook extends RungLook {
  * handed from function to function would each be boxed, thousands of times a frame.
  */
 const p = new Float64Array(RUNG.floats + 3);
-const { age: AGE, along: ALONG } = RUNG;
+const { age: AGE, along: ALONG, ink: INK } = RUNG;
 /** Share of its full width the ribbon may have here. */
 const WIDTH = RUNG.floats;
 /** Position between two samples, 0 to 1. */
@@ -61,8 +92,10 @@ export class Trail {
     return this.count === 0;
   }
 
-  clear(): void {
+  /** The grain goes on where the last path ended, unless `travelled` says how far this one has come, so that the waves of swords that fly side by side can keep step. */
+  clear(travelled = this.travelled): void {
     this.count = 0;
+    this.travelled = travelled;
   }
 
   /**
@@ -93,6 +126,46 @@ export class Trail {
     this.write(this.head * FLOATS, now, a, b);
   }
 
+  /** Forgets what it has recorded beyond a place on its way, so that it can end there. */
+  cut(at: Vector3, along: Vector3): void {
+    const { samples } = this;
+    while (this.count > 1) {
+      const last = this.at(0);
+      const x = (samples[last + 1] + samples[last + 4]) / 2 - at.x;
+      const y = (samples[last + 2] + samples[last + 5]) / 2 - at.y;
+      const z = (samples[last + 3] + samples[last + 6]) / 2 - at.z;
+      if (x * along.x + y * along.y + z * along.z <= 0) break;
+      this.head = this.slot(1);
+      this.count--;
+      this.travelled = this.distance[this.head];
+    }
+  }
+
+  /** Moves its front end aside until its way leads to a place, and what lies behind that less and less, over so many metres: as a neck bends. */
+  bend(to: Vector3, along: Vector3, over: number): void {
+    const { distance, samples } = this;
+    const reach = Math.min(over, this.travelled - distance[this.slot(this.count - 1)]);
+    if (this.count < 2 || reach <= 0) return;
+    const front = this.at(0);
+    let x = to.x - (samples[front + 1] + samples[front + 4]) / 2;
+    let y = to.y - (samples[front + 2] + samples[front + 5]) / 2;
+    let z = to.z - (samples[front + 3] + samples[front + 6]) / 2;
+    const ahead = x * along.x + y * along.y + z * along.z;
+    x -= along.x * ahead;
+    y -= along.y * ahead;
+    z -= along.z * ahead;
+    for (let i = 0; i < this.count; i++) {
+      const part = 1 - smooth(0, reach, this.travelled - distance[this.slot(i)]);
+      if (part === 0) break;
+      const at = this.at(i);
+      for (let end = 1; end < FLOATS; end += 3) {
+        samples[at + end] += x * part;
+        samples[at + end + 1] += y * part;
+        samples[at + end + 2] += z * part;
+      }
+    }
+  }
+
   /** Drops samples that have faded, so an idle trail costs nothing. */
   expire(now: number, life: number): void {
     while (this.count && now - this.samples[this.at(this.count - 1)] > life * 1.5) this.count--;
@@ -100,31 +173,40 @@ export class Trail {
 
   /** Redraws the path from its newest point backwards. */
   draw(ribbons: Ribbons, now: number, eye: Vector3, look: TrailLook): void {
-    const { life, steps } = look;
-    if (this.count < 2 || !ribbons.fits(this.count * steps + 4)) return;
+    const { life, steps, sway } = look;
+    if (this.count < 2) return;
     const { distance } = this;
     const segments = this.count - 1;
     const beginning = distance[this.slot(segments)];
+    const fine = sway ? sway.long / ROUND : 0;
+    if (!ribbons.fits(sway ? (this.travelled - beginning) / fine + this.count + 4 : this.count * steps + 4)) return;
     // A ribbon leaves the blade on the side its point is on, and stays on that side all along.
-    for (let k = 0; k < 3; k++) side[k] = this.samples[this.at(0) + 4 + k] - this.samples[this.at(0) + 1 + k];
+    if (sway) sway.crest.toArray(side);
+    else for (let k = 0; k < 3; k++) side[k] = this.samples[this.at(0) + 4 + k] - this.samples[this.at(0) + 1 + k];
     let open = false;
     for (let i = 0; i < segments; i++) {
       if (now - this.samples[this.at(i)] >= life) break;
       const last = i === segments - 1;
       const near = distance[this.slot(i)];
       const far = distance[this.slot(i + 1)];
-      for (let s = 0; s < steps + (last ? 1 : 0); s++) {
-        p[PART] = s / steps;
+      const cuts = sway ? Math.max(1, Math.ceil((near - far) / fine)) : steps;
+      for (let s = 0; s < cuts + (last ? 1 : 0); s++) {
+        p[PART] = s / cuts;
         this.curve(i);
         p[AGE] = Math.min(1, (now - p[0]) / life);
         p[ALONG] = near + (far - near) * p[PART];
         // Pointed where the path began, too, or a fresh trail would end in a straight cut.
-        p[WIDTH] = smooth(0, RUN_IN, p[ALONG] - beginning);
+        p[WIDTH] = smooth(0, sway?.tail ?? RUN_IN, p[ALONG] - beginning);
+        if (sway?.front) p[WIDTH] *= smooth(0, sway.front, this.travelled - p[ALONG]);
+        p[INK] = 1;
         p[PACE] = this.pace(i) * (1 - p[PART]) + this.pace(i + 1) * p[PART];
         this.heading(i);
         this.taper(eye, look);
-        if (open) this.unfold();
-        else {
+        look.veil?.(p);
+        if (open) {
+          // Waves do turn back on themselves a little, and are meant to.
+          if (!sway) this.unfold();
+        } else {
           ribbons.pinch(p);
           open = true;
         }
@@ -187,7 +269,7 @@ export class Trail {
    * where a brush would lift off; a facing ribbon turns square to the path and to
    * the line of sight, and thins evenly.
    */
-  private taper(eye: Vector3, { facing, opens }: TrailLook): void {
+  private taper(eye: Vector3, { facing, opens, sway }: TrailLook): void {
     const age = p[AGE];
     if (facing === 0) {
       const lost = 1 - p[WIDTH] * (1 - 0.85 * age);
@@ -208,11 +290,31 @@ export class Trail {
     let sz = way[0] * vy - way[1] * vx;
     const turned = opens > 0 ? Math.min(1, age / opens) : 1;
     const keep = 1 - turned * turned * (3 - 2 * turned);
-    const left = p[WIDTH] * (1 - age) ** 0.75;
-    const unit = (side[0] * sx + side[1] * sy + side[2] * sz < 0 ? -1 : 1) / (Math.sqrt(sx * sx + sy * sy + sz * sz) || 1);
-    side[0] = sx * unit;
-    side[1] = sy * unit;
-    side[2] = sz * unit;
+    const left = p[WIDTH] * (1 - age) ** (sway ? 0.3 : 0.75);
+    const size = Math.sqrt(sx * sx + sy * sy + sz * sz);
+    // Where it stands still it has no way of its own, and keeps its side.
+    if (size > 1e-6) {
+      const unit = (side[0] * sx + side[1] * sy + side[2] * sz < 0 ? -1 : 1) / size;
+      side[0] = sx * unit;
+      side[1] = sy * unit;
+      side[2] = sz * unit;
+    }
+    if (sway) {
+      // Even waves that ebb away towards the tail: by them one knows a dragon of the Lý. A way that leads up or down the picture is
+      // drawn shorter, and waves of their full height would fold it up.
+      const wave = Math.sin((p[ALONG] * Math.PI * 2) / sway.long) * (EBBS + (1 - EBBS) * p[WIDTH]);
+      const seen = Math.min(1, size / (Math.sqrt((way[0] * way[0] + way[1] * way[1] + way[2] * way[2]) * (vx * vx + vy * vy + vz * vz)) || 1));
+      const push = sway.wide * smooth(0, sway.begins, this.travelled - p[ALONG]) * wave * seen;
+      // The brush is held at one angle, square to the flight and not to the wave: so it is broad on the crests and thin between
+      // them, and its fins do not fold over in the bends.
+      const half = facing * left;
+      for (let k = 0; k < 3; k++) {
+        const middle = (k === 0 ? mx : k === 1 ? my : mz) + side[k] * push;
+        p[1 + k] = middle - side[k] * half;
+        p[4 + k] = middle + side[k] * half;
+      }
+      return;
+    }
     const width = facing * (1 - keep);
     sx = ex * keep + side[0] * width;
     sy = ey * keep + side[1] * width;

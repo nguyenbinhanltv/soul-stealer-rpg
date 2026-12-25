@@ -10,6 +10,9 @@ import { addAfter, extendShader, rewrite } from './patch';
 
 /** The one material that shines by itself, in a colour the game decides. */
 const GLOW = 'M_Glow';
+/** Where lightning runs, see storm.ts. It is told apart by the same number as what glows. */
+const STORM = 'M_Storm';
+const STORMY = 0.5;
 
 export type Part = Mesh<BufferGeometry, MeshStandardMaterial>;
 
@@ -68,7 +71,7 @@ export function weld(parts: readonly Part[], rims: Rims, skeleton?: Skeleton, me
     const { r, g, b } = material.color;
     const glows = material.name === GLOW;
     const { metalness, roughness } = metals[material.name] ?? material;
-    const kind = [roughness, metalness, (rims[material.name] ?? rims.default) / RIM, glows ? 1 : 0].map((share) => Math.round(share * 255));
+    const kind = [roughness, metalness, (rims[material.name] ?? rims.default) / RIM, glows ? 1 : material.name === STORM ? STORMY : 0].map((share) => Math.round(share * 255));
     for (let i = 0; i < from.count; i++) {
       const to = start + i;
       v.fromBufferAttribute(from, i).applyMatrix4(place).toArray(position, to * 3);
@@ -107,7 +110,7 @@ export function weld(parts: readonly Part[], rims: Rims, skeleton?: Skeleton, me
 /** Flames and lit paper are hottest where they face the eye, or they would look flat. A red fire turns to orange there. */
 const EMBERS = /* glsl */ `{
   float heart = pow2(dot(normal, normalize(vViewPosition)));
-  vec3 fire = totalEmissiveRadiance * vSurface.w;
+  vec3 fire = totalEmissiveRadiance * step(0.75, vSurface.w);
   if (fire.r > max(fire.g, fire.b)) fire.g = mix(fire.g, max(fire.g, min(fire.r * 0.36, fire.g * 2.8)), heart * heart);
   totalEmissiveRadiance = fire * (0.3 + 0.85 * heart);
 }`;
@@ -125,7 +128,7 @@ export function weldedMaterial(env: Environment, { picture, thin }: Look = { pic
   return extendShader(material, 'welded', (shader) => {
     addAfter(shader, 'vertexShader', '#include <common>', 'attribute vec4 surface;\nvarying vec4 vSurface;');
     addAfter(shader, 'vertexShader', '#include <begin_vertex>', 'vSurface = surface;');
-    addAfter(shader, 'fragmentShader', '#include <common>', '// Roughness, metalness, share of the rim light, glow.\nvarying vec4 vSurface;');
+    addAfter(shader, 'fragmentShader', '#include <common>', '// Roughness, metalness, share of the rim light, and 1 for what glows or half of it where lightning runs.\nvarying vec4 vSurface;');
     addAfter(shader, 'fragmentShader', '#include <roughnessmap_fragment>', 'roughnessFactor *= vSurface.x;');
     addAfter(shader, 'fragmentShader', '#include <metalnessmap_fragment>', 'metalnessFactor *= vSurface.y;');
     addAfter(shader, 'fragmentShader', '#include <emissivemap_fragment>', EMBERS);

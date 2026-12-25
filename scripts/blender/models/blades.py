@@ -15,10 +15,10 @@ import os
 
 from mathutils import Vector
 
-from lib import scene
+from lib import heads, scene
 from lib.forge import Blade, Steel, assemble, build_ghosts, build_light, build_seal, pack, save_picture, seal
 from lib.geo import TAU
-from lib.paint import comb, plain, rings, rope, teeth, thunder
+from lib.paint import comb, plain, rings, teeth, thunder
 from lib.plates import blunt, both, cut, mirrored, ribbon, zigzag
 
 SIZE = 2048
@@ -165,36 +165,49 @@ def pierce_1(b):
     b.put(ring, z=0.330, turn=(64, 0, 0))
 
 
+# How far the cleft in the steel reaches: half its width, and between which heights it closes.
+CLEFT = (0.030, 1.150, 1.385)
+
+
 def pierce_2(b):
-    """Tử Điện, purple lightning: a dragon with a sword in its jaws and one under each wing."""
-    loop = b.steel(both(straight(0.053, 0.215, 1.350, 0.0, 1.530)), 0.0130, STORM, seed=5, temper=0.017)
-    b.shine(loop)
-    b.strip(line((0, 0.330), (0, 0.735)), 0.040, thunder, lift=1.1, tone=(0.035, 0.045, 0.085), glow=0.85)
-    b.vein(line((0.000, 0.735), (0.012, 0.830), (-0.012, 0.900), (0.010, 1.010), (-0.008, 1.090), (0.006, 1.210), (0.000, 1.420)), [0.009, 0.010, 0.010, 0.009, 0.008, 0.006, 0.0015])
+    """Tử Điện, purple lightning: a dragon guards a blade that a bolt has split, and two swords of light attend it."""
+    wide, closing, closed = CLEFT
+    # One piece of steel with two arms, each with a ridge of its own, and all of it again in the point.
+    arm = [cut(line((0.0730, 0.400), (0.0745, 0.780), (0.0790, 1.160)), 0.0225), cut([(0.0790, 1.160), (0.0, 1.530)], 0.0225)]
+    inner = [blunt([(0.0, closed), (wide, closing)], 0.0200, 0.42), blunt([(wide, closing), (wide, 0.400)], 0.0200, 0.42), blunt([(wide, 0.400), (0.0730, 0.400)], 0.006)]
+    outline = b.steel([*both(arm), *mirrored(inner), *inner], 0.0165, STORM, seed=5, temper=0.012, smooth=False)
+    b.shine([p for p in outline if abs(p.x) > wide + 0.002 or p.y > closed + 0.01], 0.055)
+    b.cleft = CLEFT
+    b.storm(both([cut([(0.0, 0.390), (wide + 0.002, 0.390)], 0.004), cut([(wide + 0.002, 0.390), (wide + 0.002, closing)], 0.004), cut([(wide + 0.002, closing), (0.0, closed + 0.012)], 0.004)]))
 
-    thunder_hilt(b)
-    # The dragon from the front: jaw, whiskers, brow; the sword leaves its mouth.
-    b.bronze(both([blunt(line((0.000, 0.096), (0.032, 0.102), (0.056, 0.122)), 0.009), blunt(line((0.056, 0.122), (0.100, 0.126)), 0.006), blunt(line((0.100, 0.126), (0.072, 0.156)), 0.006),
-                   blunt(line((0.072, 0.156), (0.112, 0.176)), 0.006), blunt(line((0.112, 0.176), (0.074, 0.194), (0.068, 0.226)), 0.008), blunt(line((0.068, 0.226), (0.052, 0.292)), 0.007),
-                   blunt(line((0.052, 0.292), (0.036, 0.252), (0.018, 0.262), (0.000, 0.246)), 0.007)]), 0.026, border=0.005, gold=0.7)
-    for side in (1, -1):
-        b.spots([(side * 0.036, 0.200)], 0.0088)
-        b.strip(line((side * 0.014, 0.192), (side * 0.036, 0.217), (side * 0.064, 0.214)), 0.0110, plain, 2.2, gold=0.9)
-        b.strip(line((side * 0.010, 0.120), (side * 0.034, 0.133), (side * 0.054, 0.153), (side * 0.052, 0.176)), 0.0085, rope, 1.6, gold=0.9)
-        b.strip(line((side * 0.004, 0.150), (side * 0.014, 0.166), (side * 0.010, 0.180)), 0.0080, plain, 1.8, gold=0.9)
-    b.horn([(0.048, 0, 0.222), (0.100, 0, 0.250), (0.148, 0, 0.315), (0.146, 0, 0.405), (0.166, 0, 0.455)], 0.0150, steps=8)
-    b.silk((0, 0, -0.212), 0.72, 0.040)
-    b.silk((0, 0, -0.212), 0.48, 0.028)
+    b.lacquer(-0.122, 0.128, 0.0290, 0.0250, seed=4)
+    with b.apart("sun", (-0.066, -0.066, 0.066, 0.066), density=700) as sun:
+        b.medal((0, 0), 0.0610, 0.0300, seed=8)
+    b.put(sun, z=-0.172)
+    for y, turn in ((-0.022, 0), (0.022, 180)):
+        b.put(sun, z=0.186, y=y, turn=(0, 0, turn))
 
-    with b.apart("wing", (-0.04, -0.40, 0.04, 0.40)) as wing:
-        small = b.steel(both(straight(0.027, -0.310, 0.250, 0.0, 0.385)), 0.0085, STORM, seed=9, temper=0.009)
-        b.vein(line((0, -0.160), (0, 0.290)), [0.0065, 0.0015])
-        b.bronze(both([blunt(line((0.000, -0.392), (0.012, -0.350), (0.012, -0.318), (0.034, -0.300)), 0.005), blunt(line((0.034, -0.300), (0.020, -0.284), (0.000, -0.256)), 0.005)]), 0.0115, border=0.004, gold=0.6)
-        b.spots([(0, -0.302)], 0.0060)
+    # A guard like two axes, and the head of the dragon in front of it.
+    with b.apart("guard", (-0.285, 0.165, 0.285, 0.665), density=640) as guard:
+        axe = [blunt(line((0.000, 0.182), (0.074, 0.200), (0.122, 0.222), (0.174, 0.186)), 0.010), blunt(line((0.174, 0.186), (0.226, 0.226), (0.256, 0.276), (0.270, 0.334)), 0.013, 0.25),
+               blunt(line((0.270, 0.334), (0.200, 0.306), (0.120, 0.304), (0.000, 0.330)), 0.010)]
+        b.bronze(both(axe), 0.021, border=0.0085, ground=0.30, gold=1.0, old=True)
+        for side in (1, -1):
+            b.birds([(side * 0.206, 0.262, 14 if side > 0 else 166), (side * 0.140, 0.262, 6 if side > 0 else 174)], 0.074, flip=side < 0)
+        b.cast(heads.dragon(), z=0.392, triangles=4400)
+    b.put(guard)
+    b.silk((0, 0, -0.236), 0.86, 0.046)
+    b.silk((0, 0, -0.236), 0.60, 0.034)
+
+    # Drawn in light alone, they point where the blade does.
+    with b.apart("attendant", (-0.062, -0.275, 0.062, 0.285)) as attendant:
+        shape = both([blunt(line((0.000, -0.262), (0.016, -0.256), (0.016, -0.232), (0.0085, -0.222)), 0.004), blunt([(0.0085, -0.222), (0.0085, -0.150)], 0.004), blunt(line((0.0085, -0.150), (0.036, -0.156), (0.056, -0.136)), 0.004),
+                      blunt(line((0.056, -0.136), (0.040, -0.118), (0.0205, -0.112)), 0.004), cut([(0.0205, -0.112), (0.0185, 0.170)], 0.010), cut([(0.0185, 0.170), (0.0, 0.272)], 0.010)])
+        small = b.ghost(shape, 0.0075, [(0, -0.150), (0, 0.250)])
     for side in (1, -1):
-        b.float(f"sword_{'r' if side > 0 else 'l'}", (side * 0.118, 0, 0.730), (0, 0, 1), rush=10.0 * side, bob=0.022, spread=(side * 0.075, 0, -0.050))
-        b.put(wing, side * 0.118, 0.730)
-        b.shine([(side * 0.118 + p.x, 0.730 + p.y) for p in small], 0.038)
+        b.float(f"sword_{'r' if side > 0 else 'l'}", (side * 0.196, 0, 0.790), (0, 0, 1), rush=10.0 * side, bob=0.022, spread=(side * 0.060, 0, -0.050))
+        b.put(attendant, side * 0.196, 0.790)
+        b.shine([(side * 0.196 + p.x, 0.790 + p.y) for p in small], 0.040)
 
 
 def pierce_3(b):
@@ -384,7 +397,7 @@ FORMS = {
     "slash_2": (slash_2, (-0.345, -0.250, 0.255, 1.225), 0.20, 1.205),
     "slash_3": (slash_3, (-0.535, -0.250, 0.290, 1.230), 0.20, 1.210),
     "pierce_1": (pierce_1, (-0.115, -0.225, 0.115, 1.520), 0.32, 1.500),
-    "pierce_2": (pierce_2, (-0.190, -0.225, 0.190, 1.550), 0.22, 1.530),
+    "pierce_2": (pierce_2, (-0.084, -0.130, 0.084, 1.550), 0.42, 1.530),
     "pierce_3": (pierce_3, (-0.150, -0.225, 0.150, 1.580), 0.22, 1.560),
     "crush_1": (crush_1, (-0.155, -0.230, 0.155, 1.235), 0.20, 1.215),
     "crush_2": (crush_2, (-0.185, -0.230, 0.185, 1.265), 0.20, 1.245),

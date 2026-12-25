@@ -12,11 +12,14 @@ import { addAfter, extendShader } from './patch';
 import { riseWhenBurning } from './rise';
 import { RONIN_ORDER } from './shade';
 import { hemsOf, Silk, type Hem, type Silks } from './silks';
+import { STORM_GLSL, STRIKES } from './storm';
 import { SwordLight } from './swordLight';
 import { turnBetween } from './turns';
 import { weld, weldedMaterial, type Metals, type Part, type Rims } from './weld';
 
 const ARCHETYPES: readonly BladeArchetype[] = ['slash', 'pierce', 'crush'];
+/** The cleft of a blade that has none. */
+const WHOLE = [0, 0, 1];
 
 /** One shape a blade can have. */
 interface Form {
@@ -25,6 +28,8 @@ interface Form {
   light: BufferGeometry;
   habits: readonly Habit[];
   hems: readonly Hem[];
+  /** Where a bolt has split it, see storm.ts. */
+  cleft: Vector3;
 }
 
 /** The three shapes of every archetype, and the one picture they are painted with. */
@@ -41,8 +46,8 @@ export class Forms {
         steel.computeBoundingBox();
         picture = paint;
         const light = flatParts(assets.parts('blades', `light_${archetype}_${n}`)[0].geometry);
-        const { pieces, silks } = assets.node('blades', name).userData as { pieces?: number[]; silks?: number[] };
-        return { steel, light, habits: habitsOf(pieces), hems: hemsOf(silks) };
+        const { cleft = WHOLE, pieces, silks } = assets.node('blades', name).userData as { cleft?: number[]; pieces?: number[]; silks?: number[] };
+        return { steel, light, habits: habitsOf(pieces), hems: hemsOf(silks), cleft: new Vector3().fromArray(cleft) };
       });
     }
     if (!picture) throw new Error('The blades have no picture');
@@ -136,6 +141,7 @@ uniform float uGleam;
 uniform float uClock;
 uniform float uThin;
 varying vec3 vSpine;
+varying vec2 vPlace;
 float night(float e, float soft) {
   float low = smoothstep(0.05 - soft, 0.05 + soft, e) * (1.0 - smoothstep(0.24 - soft, 0.24 + soft * 1.5, e));
   float high = smoothstep(0.60 - soft, 0.60 + soft, e) * (1.0 - smoothstep(0.68 - soft, 0.68 + soft, e));
@@ -153,12 +159,12 @@ if (metalnessFactor > 0.0) diffuseColor.rgb = mix(pow(diffuseColor.rgb, vec3(1.4
  * blade shine like iron from the forge, in the colour given. `gleam` is where on
  * the way from grip to point the gleam is, `clock` the age of the blade, `thin` the share of it one can see through.
  */
-const forge = (material: MeshStandardMaterial, { clock, gleam, gold, heat, thin }: Embers) =>
+const forge = (material: MeshStandardMaterial, { cleft, clock, gleam, gold, heat, strikes, thin }: Embers) =>
   extendShader(material, 'forge', (shader) => {
-    Object.assign(shader.uniforms, { uHeat: heat, uGold: gold, uGleam: gleam, uClock: clock, uThin: thin });
-    addAfter(shader, 'vertexShader', '#include <common>', 'varying vec3 vSpine;');
-    addAfter(shader, 'vertexShader', '#include <begin_vertex>', 'vSpine = normalize(mat3(modelMatrix) * vec3(0.0, 1.0, 0.0));');
-    addAfter(shader, 'fragmentShader', '#include <common>', NIGHT);
+    Object.assign(shader.uniforms, { uHeat: heat, uGold: gold, uGleam: gleam, uClock: clock, uThin: thin, uCleft: cleft, uStrikes: strikes });
+    addAfter(shader, 'vertexShader', '#include <common>', 'varying vec3 vSpine;\nvarying vec2 vPlace;');
+    addAfter(shader, 'vertexShader', '#include <begin_vertex>', 'vSpine = normalize(mat3(modelMatrix) * vec3(0.0, 1.0, 0.0));\nvPlace = position.xy;');
+    addAfter(shader, 'fragmentShader', '#include <common>', `${NIGHT}${STORM_GLSL}`);
     addAfter(shader, 'fragmentShader', '#include <metalnessmap_fragment>', METAL);
     // A veil of single points: whatever is behind shows through, and nothing has to be sorted.
     addAfter(shader, 'fragmentShader', '#include <clipping_planes_fragment>', 'if (uThin > 0.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < uThin) discard;');
@@ -186,6 +192,8 @@ const forge = (material: MeshStandardMaterial, { clock, gleam, gold, heat, thin 
         // The middle of the flash is brighter than anything that is merely lit.
         totalEmissiveRadiance += diffuseColor.rgb * (clean * dull * 0.9 * smoothstep(0.75, 1.1, seen));
         totalEmissiveRadiance += uHeat * (0.4 + 0.6 * pow2(dot(normal, normalize(vViewPosition))));
+        float pixel = fwidth(vPlace.x);
+        if (abs(vSurface.w - 0.5) < 0.25) totalEmissiveRadiance += lightning(vPlace, pixel, emissive);
       }`,
     );
   });
@@ -199,10 +207,14 @@ export interface Embers {
   gleam: IUniform<number>;
   clock: IUniform<number>;
   thin: IUniform<number>;
+  /** Of the lightning, see storm.ts. */
+  cleft: IUniform<Vector3>;
+  strikes: IUniform<number>;
 }
 
 export const embers = (): Embers => ({
   span: { value: new Vector2() }, heat: { value: new Color() }, gold: { value: new Color(0, 0, 0) }, gleam: { value: -1 }, clock: { value: 0 }, thin: { value: 0 },
+  cleft: { value: new Vector3().fromArray(WHOLE) }, strikes: { value: 0.99 },
 });
 
 /** Painted steel whose parts float, whose inlays burn, and which comes and goes from one end to the other. */
@@ -253,7 +265,7 @@ export class BladeView {
 
   /** `tint` replaces the colour of the tier, for blades that are not the ronin's. */
   constructor(
-    env: Environment,
+    private readonly env: Environment,
     private readonly forms: Forms,
     seed: number,
     private readonly tint: Color | null = null,
@@ -416,11 +428,14 @@ export class BladeView {
     this.flame.mesh.geometry = form.light;
     this.pieces.wear(form.habits);
     this.embers.span.value.set(max.y, min.y - max.y);
+    this.embers.cleft.value.copy(form.cleft);
   }
 
   private shimmer(dt: number): void {
-    const { clock, gleam } = this.embers;
+    const { clock, gleam, strikes } = this.embers;
     clock.value += dt;
+    // For eyes that bear no flicker it keeps one shape.
+    strikes.value = (strikes.value + dt * this.env.glareScale * (STRIKES.rest + STRIKES.flight * Math.min(1, this.burning))) % STRIKES.around;
     gleam.value = -0.25 + (1.5 * (clock.value % GLEAM.every)) / GLEAM.takes;
   }
 

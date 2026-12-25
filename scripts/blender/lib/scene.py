@@ -24,6 +24,7 @@ MATERIALS = {
     "M_Bronze": (0.40, 0.5, False, 0.0),
     "M_Iron": (0.56, 0.3, False, 0.0),
     "M_Jade": (0.24, 0.0, False, 0.0),
+    "M_Storm": (0.50, 0.0, False, 0.0),
     "M_Leaf": (0.72, 0.0, True, 0.0),
     "M_Water": (0.08, 0.0, False, 0.0),
     "M_Glow": (0.50, 0.0, False, 4.0),

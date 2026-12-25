@@ -1,9 +1,10 @@
 /** What happens where something is struck: sparks and ink, crossed flashes, cracked ground, and the end of an enemy. */
 import { Color } from 'three';
 import { BLADES, ENEMIES, isBoss, TIER_SCALE } from '../../game/config';
-import type { GameEvent, SimState } from '../../game/types';
+import type { GameEvent } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { FAMILY_COLORS, GOLD, TIER_GLOW } from '../palette';
+import { writesInInk } from './blades';
 import { groundAt } from './ground';
 import type { Kit } from './kit';
 import { rand } from './math';
@@ -79,6 +80,13 @@ export function createImpacts(kit: Kit): SceneSystem {
   };
 
   const hit = (e: Event<'hit'>) => {
+    if (blades.striker && writesInInk(blades.striker)) {
+      // The rest is written in thrusts.ts.
+      sparks.burst(NEEDLES, 6, e.x, e.y, e.z, e.dirX, 0.05, e.dirZ, FAMILY_COLORS.pierce);
+      // No dragon bites through a shield, so there a marked blow keeps its star.
+      if (e.crit && e.warded) critical(e);
+      return spill(e, 0.6);
+    }
     switch (e.source) {
       case 'katana':
         cut(e, 0.72, 0.085, false, 1);
@@ -224,6 +232,11 @@ export function createImpacts(kit: Kit): SceneSystem {
       env.flash(e.x, 0.9, e.z, tint, 1.3, 0.35, 5);
       return;
     }
+    if (pose && writesInInk(pose)) {
+      // Its vein is carved in scars.ts.
+      sparks.burst(NEEDLES, 5, e.x, e.y, e.z, 0, 1, 0, tint, 0.6);
+      return;
+    }
     const size = TIER_SCALE[tier];
     const ring = marks.add('ring', now, 0.3, e.x, e.z, (e.archetype === 'pierce' ? 0.95 : 0.75) * size);
     ring.from = 0.1;
@@ -283,7 +296,7 @@ export function createImpacts(kit: Kit): SceneSystem {
 
   return {
     name: 'vfx.impacts',
-    onEvent(event: GameEvent, _sim: Readonly<SimState>) {
+    onEvent(event: GameEvent) {
       switch (event.type) {
         case 'hit':
           return hit(event);

@@ -8,6 +8,9 @@ export const ORDER = {
   seal: 0.5,
   /** What is over and done with, below everything that is happening. */
   scar: 0.4,
+  /** What is written in ink, beneath the warnings too. */
+  stroke: 0.6,
+  ink: 0.62,
   telegraph: 1,
   mark: 2,
   reticle: 3,

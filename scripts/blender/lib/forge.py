@@ -14,12 +14,15 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-from .geo import TAU, Geo, lathe, loft, place, ring, rock, sphere, srgb, tube
+from .geo import TAU, Geo, lathe, loft, place, ring, rock, sphere, srgb
 from .paint import Area, Canvas, bird_at, blend, blurred, cloud, comb, fract, plain, rings, rope, smoothstep, teeth
 from .plates import WHITE, blunt, curve, cut, even, fill, halo, inset, plate, trace
+from .sculpt import relief
 
 SHINE = srgb("#f7fbff")
 BRONZE, BRONZE_DARK, PATINA = srgb("#e8bd6a"), srgb("#4b3418"), srgb("#3d6f63")
+# Old bronze that nobody touches: nearly black in the depths, and the green of deep water where light gets to it.
+ABYSS, VERDIGRIS = srgb("#0e2322"), srgb("#3f8c7a")
 INK = srgb("#0a0d12")
 
 # Colours of steel: by the guard, near the point, and where the edge was hardened.
@@ -42,6 +45,7 @@ class Blade:
         self.lights = {}
         self.habits = []
         self.silks = []
+        self.cleft = None  # half its width, and between which heights it closes
         self._work_on("")
 
     # --- Pieces -------------------------------------------------------------------
@@ -63,10 +67,10 @@ class Blade:
         self.parts[name] = [Part(self.geo, self.canvas, None)]
 
     @contextmanager
-    def apart(self, name, box):
+    def apart(self, name, box, **fineness):
         """Cuts and paints something on a sheet of its own. Nothing of it shows until it is `put` somewhere."""
         before = self.canvas, self.geo
-        self.canvas, self.geo = Canvas(f"{self.name}_{name}", *box), Geo()
+        self.canvas, self.geo = Canvas(f"{self.name}_{name}", *box, **fineness), Geo()
         self.canvases.append(self.canvas)
         part = Part(self.geo, self.canvas, None)
         try:
@@ -104,9 +108,9 @@ class Blade:
                 e = np.minimum(e, area.line(curve(span.points)[::3] + [span.points[-1]])[0])
         return e
 
-    def steel(self, spans, half, tone, seed=0, temper=0.026, level=0.0, channels=(), shadow=True):
-        """Folded steel with a temper line like a bank of cloud along the edge."""
-        loop = plate(self.geo, spans, half, "M_Silver", channels)
+    def steel(self, spans, half, tone, seed=0, temper=0.026, level=0.0, channels=(), shadow=True, smooth=True):
+        """Folded steel with a temper line like a bank of cloud along the edge. If it is not `smooth`, every slope is a facet."""
+        loop = plate(self.geo, spans, half, "M_Silver", channels, smooth=smooth)
         a, d, mask = self._base(loop)
         z0, z1 = min(p.y for p in loop), max(p.y for p in loop)
         grain = cloud(a.x * 34, a.z * 4.5, 3, seed)
@@ -124,14 +128,20 @@ class Blade:
         self.canvas.lay(a, mask, color, height=level + 1.6 * smoothstep(d, 0.0, 0.012), glow=0.24 * keen)
         return loop
 
-    def bronze(self, spans, half, level=6.0, seed=0, border=0.0065, ground=0.35, gold=0.0):
-        """Cast bronze: a raised, worn border round a field that has turned green."""
+    def bronze(self, spans, half, level=6.0, seed=0, border=0.0065, ground=0.35, gold=0.0, old=False):
+        """Cast bronze: a raised, worn border round a field that has turned green, or nearly black if it is `old`."""
         loop = plate(self.geo, spans, half, "M_Bronze")
         a, d, mask = self._base(loop)
         raised = 1 - smoothstep(d, border, border * 1.45)
         self.canvas.shade_under(a, mask)
-        self.canvas.lay(a, mask, self._metal(a, np.maximum(raised, ground), seed, gold), height=level + 1.3 * raised)
+        color = blend(self._aged(a, ground + 0.5 * smoothstep(d, 0.03, 0.0), seed), self._metal(a, raised, seed, gold), raised) if old else self._metal(a, np.maximum(raised, ground), seed, gold)
+        self.canvas.lay(a, mask, color, height=level + 1.3 * raised)
         return loop
+
+    def _aged(self, a, up, seed=0):
+        """Old bronze, from its depths, 0, to its heights, 1."""
+        patches = cloud(a.x * 24, a.z * 24, 3, seed + 6)
+        return blend(ABYSS, np.asarray(VERDIGRIS, np.float32) * (0.62 + 0.76 * patches)[..., None], np.clip(up, 0, 1))
 
     def _metal(self, a, raised, seed=0, gold=0.0):
         """What stands up is worn bright, what lies deep is dark and green."""
@@ -178,6 +188,40 @@ class Blade:
         strands = cloud(a.x * 120, a.z * 5, 2, 5)
         self.canvas.lay(a, a.ink(d + 0.004), INK, height=0, glow=np.clip(0.55 + 0.9 * (strands - 0.25) + 0.3 * (1 - smoothstep(d, 0, 0.012)), 0.45, 1))
         return loop
+
+    def storm(self, spans, half=0.003):
+        """The dark floor of a cleft in which the game lets lightning run, see src/render/actors/storm.ts."""
+        loop = plate(self.geo, spans, half, "M_Storm")
+        a, d, mask = self._base(loop)
+        self.canvas.lay(a, mask, blend(srgb("#0b1330"), INK, smoothstep(d, 0.0, 0.016)), height=-6, glow=0)
+        return loop
+
+    def ghost(self, spans, half, spine):
+        """A blade of nothing but light: bright along its outline and along the line `spine`, clear in between."""
+        loop = plate(self.geo, spans, half, "M_Jade")
+        a = self.canvas.around(loop, 0.02)
+        d = a.shape(loop)
+        ridge = a.line(spine)[0]
+        glow = 0.34 + 0.66 * np.maximum(1 - smoothstep(d, 0.0030, 0.0062), 1 - smoothstep(ridge, 0.0020, 0.0050))
+        self.canvas.lay(a, a.ink(d + 0.004), INK, height=0, glow=glow)
+        return loop
+
+    def cast(self, mould, x=0.0, z=0.0, triangles=3000, seed=0, level=8.0):
+        """Bronze cast in the round, painted from its own relief: what stands out is worn bright, what lies deep is dark. The dyes are those of heads.py."""
+        verts, faces, normals = mould.pour(triangles)
+        at = Vector((x, 0, z))
+        self.geo.add(([v + at for v in verts], faces), WHITE, "M_Bronze", closed=False, normals=normals)
+        a = self.canvas.around([(x - mould.x[-1], z + mould.z[0]), (x + mould.x[-1], z + mould.z[-1])], 0.004)
+        cover, depth, (_, gold, eyes, throat) = mould.seen(a.x - x, a.z - z, 4)
+        near, wide = (1000 * relief(depth, cover, r * self.canvas.fineness) for r in (0.0028, 0.0100))
+        up = np.clip(0.34 + 0.30 * near + 0.07 * wide, 0, 1)
+        # Only the sharpest crests are rubbed down to the metal.
+        color = blend(self._aged(a, up, seed), self._metal(a, np.ones_like(up), seed, 1.0), 0.55 * smoothstep(near, 0.9, 2.2))
+        color = blend(color, self._metal(a, 0.35 + 0.75 * up, seed, 1.0), gold)
+        color = blend(color, ABYSS, 0.95 * throat)
+        self.canvas.shade_under(a, cover)
+        self.canvas.lay(a, cover, color, height=level + 0.55 * near + 0.10 * wide)
+        self.canvas.lay(a, eyes, INK, glow=1.0)
 
     def pebble(self, size, seed):
         """A splinter of the same iron, for the middle of a sheet of its own."""
@@ -337,6 +381,20 @@ class Blade:
         color = color * (1 - 0.45 * np.abs(round_) * 2)[..., None]
         self.canvas.lay(a, mask, color, height=2 + 3.4 * np.sqrt(ridge) * top)
 
+    def lacquer(self, z0, z1, rx, ry, seed=0, n=12):
+        """A grip of black lacquer between two sleeves of bronze with sawteeth, and thin rings round its middle."""
+        rows = [(z0, 0.94), (z0 + 0.006, 1.0), (z1 - 0.006, 1.0), (z1, 0.94)]
+        self.geo.add(loft([ring((0, 0, z), rx * k, ry * k, n=n) for z, k in rows]), WHITE, "M_Bronze")
+        a, _, mask = self._base([(-rx * 1.05, z0), (rx * 1.05, z0), (rx * 1.05, z1), (-rx * 1.05, z1)])
+        round_ = np.sqrt(np.clip(1 - (a.x / (rx * 1.02)) ** 2, 0, 1))
+        shade = (0.020 + 0.030 * cloud(a.x * 30, a.z * 6, 2, seed)) * (0.45 + 0.9 * round_)
+        self.canvas.lay(a, mask, np.stack([shade * 0.95, shade * 1.05, shade * 1.35], -1), height=3 + 4 * round_)
+        sleeve = (z1 - z0) * 0.27
+        for at, flip in ((z0 + sleeve / 2, False), (z1 - sleeve / 2, True)):
+            self.framed([(-rx * 1.05, at), (rx * 1.05, at)], sleeve, teeth, seed=seed, flip=flip)
+        for k in (-1, 0, 1):
+            self.strip([(-rx * 1.05, (z0 + z1) / 2 + k * sleeve * 0.55), (rx * 1.05, (z0 + z1) / 2 + k * sleeve * 0.55)], 0.0055, plain, 1.2, seed=seed, gold=1.0)
+
     def hoop(self, centre, radius, thick, n=16, m=6, level=5.0, seed=0, motif=rope):
         """A ring that stands in the plane of the weapon."""
         verts, faces = [], []
@@ -381,23 +439,6 @@ class Blade:
         for dz in (-0.0045, 0.0045):
             self.canvas.lay(a, 0.8 * a.ink(0.0012 - np.abs(a.z - h - dz)) * a.ink(a.shape(loop)), BRONZE_DARK, lift=-1.0)
 
-    def horn(self, points, radius, steps=7, n=6, level=7.0, seed=0, both=True):
-        """A ridged horn along a 3D curve, thick at the first point."""
-        line = even(curve(points), steps)
-        radii = [max(0.0014, radius * (1 - (i / steps) ** 1.5)) for i in range(steps + 1)]
-        for side in (1, -1) if both else (1,):
-            self.geo.add(tube([(p.x * side, p.y, p.z) for p in line], radii, n=n, flatten=0.8), WHITE, "M_Bronze")
-            flat = [(p.x * side, p.z) for p in line]
-            a = self.canvas.around(flat, radius * 1.5)
-            d, along, _ = a.line(flat)
-            total = sum(math.dist(p, q) for p, q in zip(flat, flat[1:]))
-            t = np.clip(along / total, 0, 1)
-            r = radius * (1 - t ** 1.5) + 0.0016
-            mask = a.ink(r * 1.12 - d)
-            ridges = 0.5 + 0.5 * np.cos(TAU * along / (radius * 0.75))
-            self.canvas.shade_under(a, mask, radius=0.008)
-            self.canvas.lay(a, mask, self._metal(a, 0.45 + 0.25 * ridges + 0.4 * t, seed, 1.0), height=level + 3.0 * np.sqrt(np.clip(1 - (d / np.maximum(r, 1e-4)) ** 2, 0, 1)) + 0.8 * ridges)
-
     # --- The face of a drum -------------------------------------------------------------
 
     def drum(self, centre, radius, half, rays=12, birds=8, glow=0.0, level=6.0, seed=0, n=28, canvas=None):
@@ -405,6 +446,20 @@ class Blade:
         loop = [Vector((centre[0] + radius * math.sin(TAU * i / n), centre[1] + radius * math.cos(TAU * i / n))) for i in range(n)][::-1]
         plate(self.geo, [blunt([loop[i], loop[(i + 1) % n]], radius * 0.05, 0.6) for i in range(n)], half, "M_Bronze")
         draw_drum(self, centre, radius, rays, birds, glow, level, seed)
+
+    def medal(self, centre, radius, half, rays=12, beads=24, level=6.0, seed=0, n=24):
+        """A small drum with only its star, a ring of beads and a broad rim, which can still be read from afar."""
+        loop = [Vector((centre[0] + radius * math.sin(TAU * i / n), centre[1] + radius * math.cos(TAU * i / n))) for i in range(n)][::-1]
+        plate(self.geo, [blunt([loop[i], loop[(i + 1) % n]], radius * 0.07, 0.6) for i in range(n)], half, "M_Bronze")
+        a = self.canvas.around([centre], radius * 1.1)
+        r, angle = a.polar(centre)
+        ray = np.abs(2 * fract(angle / TAU * rays + 0.5) - 1)
+        to_bead = (fract(angle / TAU * beads) - 0.5) / beads * TAU * r
+        raised = np.maximum.reduce([a.ink(radius * (0.19 + 0.42 * (1 - ray) ** 1.3) - r), a.ink(radius * 0.022 - np.abs(r - radius * 0.690)),
+                                    a.ink(radius * 0.036 - np.hypot(to_bead, r - radius * 0.785)), a.ink(r - radius * 0.875)])
+        mask = a.ink(radius - r)
+        self.canvas.shade_under(a, mask)
+        self.canvas.lay(a, mask, blend(self._aged(a, 0.32 * np.ones_like(r), seed), self._metal(a, np.ones_like(r), seed, 1.0), raised), height=level + 1.5 * raised)
 
 
 def draw_drum(b, centre, radius, rays=12, birds=8, glow=0.0, level=6.0, seed=0):
@@ -566,11 +621,19 @@ def assemble(blade, places, size):
             geo.data = [((left + (v.x - canvas.x0) * canvas.density) / size, (bottom + (v.z - canvas.z0) * canvas.density) / size) for v in geo.verts]
             whole.merge(geo, matrix)
             piece += [index] * len(geo.verts)
+    # What was cast in the round brings its own normals. All other edges stay as crisp as they are.
+    given, whole.normals = whole.normals, [None] * len(whole.normals)
     obj = whole.build(f"blade_{blade.name}", sharp=38)
+    if any(n is not None for n in given):
+        corners = [0] * len(obj.data.loops)
+        obj.data.loops.foreach_get("vertex_index", corners)
+        obj.data.normals_split_custom_set([given[i][:] if given[i] is not None else (0, 0, 0) for i in corners])
     number_pieces(obj, piece)
     obj["base"], obj["tip"] = blade.base, blade.tip
     if blade.habits:
         obj["pieces"] = [float(v) for v in blade.habits]
+    if blade.cleft:
+        obj["cleft"] = [float(v) for v in blade.cleft]
     obj["silks"] = [float(v) for v in blade.silks]
     return obj
 

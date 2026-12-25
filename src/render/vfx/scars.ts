@@ -9,6 +9,8 @@ import type { GameEvent } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { FAMILY_COLORS, STORM_COLOR } from '../palette';
 import { RingBatch } from './batch';
+import { writesInInk } from './blades';
+import { placeOf } from './brush';
 import { DAIS } from './ground';
 import type { Kit } from './kit';
 import { CRACKS_GLSL } from './marks';
@@ -22,8 +24,9 @@ type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
  * arc     part of a circle, or all of it
  * web     cracks around a hole
  * scorch  where lightning went in: soot, with thin veins
+ * vein    what ran on through the stone from the point of a thunder sword
  */
-const KIND = { cut: 0, arc: 1, web: 2, scorch: 3 } as const;
+const KIND = { cut: 0, arc: 1, web: 2, scorch: 3, vein: 4 } as const;
 
 /** Above the stone, and below every other mark. */
 const LIFT = 0.032;
@@ -71,7 +74,8 @@ void main() {
 }
 `;
 
-const FRAGMENT = /* glsl */ `
+const fragment = (vein: string) => /* glsl */ `
+uniform sampler2D uBrush;
 uniform vec3 uKey;
 uniform vec3 uKeyDir;
 uniform vec3 uHemi;
@@ -115,7 +119,12 @@ float carved(vec2 p) {
     float pit = 1.0 - smoothstep(0.10, 0.14, length(p) / vSize.x + (texture2D(uNoise, p * 0.5 + seed).r - 0.5) * 0.14);
     return max(line, pit);
   }
-  return max(cracks(p, vSize.x, wide, 5.0, 0.0, seed), cracks(p, vSize.x * 0.9, wide * 0.55, 13.0, 0.16, seed + 0.61));
+  if (vState.x < 3.5) return max(cracks(p, vSize.x, wide, 5.0, 0.0, seed), cracks(p, vSize.x * 0.9, wide * 0.55, 13.0, 0.16, seed + 0.61));
+  // Drawn with the brush, and mirrored for every other one. It runs from the point outwards.
+  vec4 place = ${vein};
+  vec2 at = vec2(p.y / vSize.x * 0.5 + 0.5, 0.5 + (seed < 0.5 ? 1.0 : -1.0) * p.x / vSize.x * 0.5 * (place.z - place.x) / (place.w - place.y));
+  if (at.y < 0.0 || at.y > 1.0 || at.x < 0.0 || at.x > vState.z) return 0.0;
+  return smoothstep(0.25, 0.6, textureLod(uBrush, mix(place.xy, place.zw, at), 0.0).r);
 }
 
 void main() {
@@ -132,7 +141,7 @@ void main() {
   if (vState.x > 1.5) {
     float l = length(vAt) / vSize.x;
     float grain = spread(texture2D(uNoise, vAt * 0.33 + vSize.w).r);
-    soot = pow(saturate(1.0 - l), 1.5) * grain * (vState.x > 2.5 ? 0.85 : 0.4);
+    soot = pow(saturate(1.0 - l), 1.5) * grain * (vState.x > 2.5 && vState.x < 3.5 ? 0.85 : 0.4);
   }
   // Its edges crumble first.
   float left_ = vState.w;
@@ -140,10 +149,11 @@ void main() {
   vec3 day = uKey * (0.35 + 0.65 * uKeyDir.y) + uHemi;
   vec3 pale = mix(vec3(0.62, 0.78, 0.86), vec3(0.50, 0.46, 0.41), stone);
   vec3 deep = mix(pale * 0.8, vec3(0.030, 0.029, 0.032), stone) * day;
-  // It cools in patches.
+  // It cools in patches, and a vein sooner than the others: there are many of them.
   float patch_ = spread(texture2D(uNoise, vWorld * 0.9 + vSize.w).r);
-  float heat = exp(-vState.y * mix(2.6, 0.9, patch_)) * vGlow.a;
-  float flare = exp(-vState.y * 7.0) * vGlow.a;
+  float cool = vState.y * (vState.x > 3.5 ? 2.5 : 1.0);
+  float heat = exp(-cool * mix(2.6, 0.9, patch_)) * vGlow.a;
+  float flare = exp(-cool * 7.0) * vGlow.a;
   vec3 light = deep * hole * 0.86 + pale * day * lit * 0.5;
   light += (mix(vGlow.rgb, kindle(vGlow.rgb), saturate(flare)) * (heat + flare * 0.8) * hole + vGlow.rgb * heat * 0.25 * (lit + dim + soot)) * ground;
   float cover = hole * 0.86 + lit * 0.5 + (dim * 0.4 + soot * 0.6) * stone;
@@ -152,16 +162,18 @@ void main() {
 `;
 
 const LAYOUT = { aPlace: 4, aSize: 4, aGlow: 4, aTime: 2 } as const;
+/** A new scar shines so many times as brightly as its glow says: its heat and its flare. */
+const FLARES = 1.8;
 
 export function createScars(kit: Kit): SceneSystem {
-  const { ctx, clock, uniforms } = kit;
+  const { blades, brush, clear, ctx, clock, uniforms } = kit;
   const { env } = ctx;
   const cleared = { value: -1 };
   const ice = { value: 0 };
   const batch = new RingBatch(ctx.scene, {
     name: 'scars',
     shape: new PlaneGeometry(1, 1),
-    material: effectMaterial('scars', { uNoise: uniforms.uNoise, uNow: uniforms.uNow, uKey: uniforms.uKey, uKeyDir: uniforms.uKeyDir, uHemi: uniforms.uHemi, uCleared: cleared, uIce: ice }, VERTEX, FRAGMENT),
+    material: effectMaterial('scars', { uNoise: uniforms.uNoise, uNow: uniforms.uNow, uKey: uniforms.uKey, uKeyDir: uniforms.uKeyDir, uHemi: uniforms.uHemi, uCleared: cleared, uIce: ice, uBrush: brush.uniform }, VERTEX, fragment(placeOf(brush, 'vein'))),
     layout: LAYOUT,
     capacity: MOST,
     order: ORDER.scar,
@@ -206,6 +218,11 @@ export function createScars(kit: Kit): SceneSystem {
     data[i++] = drawn;
   };
 
+  /** Where the last veins began. Swords that come down side by side leave one of them and not a sheaf. */
+  const veins = Array.from({ length: 6 }, () => ({ x: 0, z: 0, born: -100 }));
+  let latest = 0;
+  const crowded = (x: number, z: number): boolean => veins.some((vein) => clock.now - vein.born < APART.seconds && Math.hypot(x - vein.x, z - vein.z) < APART.metres);
+
   /** Only the third cut and the drawn one go deep enough. */
   const slash = (e: Event<'slash'>) => {
     if (e.combo !== 2 && !e.drawn) return;
@@ -228,6 +245,16 @@ export function createScars(kit: Kit): SceneSystem {
     const { archetype, x, z } = e;
     if (archetype === 'slash') return;
     const tint = FAMILY_COLORS[archetype];
+    const pose = blades.find(e.bladeId);
+    if (pose && writesInInk(pose)) {
+      if (crowded(x, z)) return;
+      latest = (latest + 1) % veins.length;
+      Object.assign(veins[latest], { x, z, born: clock.now });
+      const { x: dx, z: dz } = pose.direction;
+      const flat = Math.hypot(dx, dz) || 1;
+      leave({ kind: 'vein', x: x + (dx / flat) * VEIN, z: z + (dz / flat) * VEIN, yaw: Math.atan2(dx, dz), size: VEIN, wide: 0.03, drawn: 0.07, tint, glow: Math.min(1.6, clear.light / FLARES) });
+      return;
+    }
     const crush = archetype === 'crush';
     leave({ kind: 'web', x, z, size: crush ? (e.radius || BLADES.crush.impactRadius) * 0.72 : 0.62, wide: crush ? 0.05 : 0.026, tint, glow: crush ? 1 : 0.8 });
   };
@@ -272,3 +299,6 @@ export function createScars(kit: Kit): SceneSystem {
 
 /** Lightning that begins above this height comes from the clouds. */
 const SKY = 9;
+/** Half the length of a vein, in metres, and how far and how long another one keeps away from it. */
+const VEIN = 1.1;
+const APART = { metres: 0.7, seconds: 1 };

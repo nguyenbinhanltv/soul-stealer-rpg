@@ -4,6 +4,7 @@ import { ENEMIES } from '../../game/config';
 import type { EnemyKind, GameEvent } from '../../game/types';
 import { depthOf, undoes } from '../../game/wounds';
 import type { SceneSystem } from '../contracts';
+import { writesInInk } from './blades';
 import type { Kit } from './kit';
 import { lerp, rand } from './math';
 import { COLORS } from './shading';
@@ -35,7 +36,7 @@ const DUST_COLOR = new Color('#c9c3b8');
 const SOOT = new Color('#2a2624');
 
 export function createCounters(kit: Kit): SceneSystem {
-  const { ctx, clock, marks, glints, sparks, shards, rubble, scraps } = kit;
+  const { ctx, blades, clock, marks, glints, sparks, shards, rubble, scraps } = kit;
   const { env } = ctx;
   let owed = 0;
 
@@ -79,11 +80,13 @@ export function createCounters(kit: Kit): SceneSystem {
 
   /** The sword is out on the other side before the first scrap has left. */
   const tear = (e: Event<'counter'>) => {
-    stroke(e, 1.3, 0.06, e.dirX, 0, e.dirZ, 0.2);
+    // One that writes in ink brings its own light, see bites.ts.
+    const ink = blades.striker !== undefined && writesInInk(blades.striker);
+    if (!ink) stroke(e, 1.3, 0.06, e.dirX, 0, e.dirZ, 0.2);
     shred(e.kind, e.climax ? 13 : 7, e.x, e.y, e.z, e.dirX, e.dirZ, e.climax ? 7 : 5);
     sparks.burst(SMOULDER, e.climax ? 16 : 8, e.x, e.y, e.z, e.dirX, 0.5, e.dirZ, COLORS.soul);
     sparks.burst(SMOKE, 3, e.x, e.y, e.z, e.dirX, 0.6, e.dirZ, SOOT);
-    if (e.climax) flare(e, 1.5);
+    if (e.climax && !ink) flare(e, 1.5);
   };
 
   const split = (e: Event<'counter'>) => {

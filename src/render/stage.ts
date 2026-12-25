@@ -32,12 +32,12 @@ const LEAVES = 0.2;
 const COMES = 0.45;
 
 /** A blade that hides whoever must be seen is let through to this share, this close to its middle line in metres. */
-const THIN = 0.67;
+export const THIN = 0.67;
 const HIDES = 0.24;
 const THINS = 14;
 const RETURNS = 3.5;
 
-/** Whoever must not be hidden by a blade at rest. */
+/** Whoever must not be hidden by a blade at rest or one that takes aim. */
 export interface Body {
   x: number;
   y: number;
@@ -101,7 +101,7 @@ export class Stage {
   private faced = true;
   private awake = false;
 
-  /** Once a frame, before anything asks. `clear` are those whom no blade at rest may hide. */
+  /** Once a frame, before anything asks. `clear` are those whom no blade may hide before it leaves. */
   update(dt: number, alpha: number, bearer: Bearer, formation: FormationId, blades: readonly BladeState[], camera: PerspectiveCamera, clear: readonly Body[]): void {
     this.x = bearer.x;
     this.z = bearer.z;
@@ -158,12 +158,15 @@ export class Stage {
       }
       entry.seen = true;
       entry.share = MathUtils.clamp(entry.share + (home ? dt / COMES : -dt / LEAVES), 0, 1);
+      // One that takes aim hangs over them for up to three seconds, and hides as much.
+      const mayHide = home || blade.phase === 'aim';
       let hides = false;
-      if (home && clear.length > 0) {
+      if (mayHide && clear.length > 0) {
         this.put(blade, alpha, smooth(entry.share));
         for (const body of clear) hides ||= this.covers(shown, body);
       }
-      entry.thin += ((hides ? THIN : 0) - entry.thin) * (1 - Math.exp(-(hides ? THINS : RETURNS) * dt));
+      // On its way it is solid at once: there it is the blow itself that one has to see.
+      entry.thin += ((hides ? THIN : 0) - entry.thin) * (1 - Math.exp(-(hides || !mayHide ? THINS : RETURNS) * dt));
       if (entry.thin < 0.004) entry.thin = 0;
     }
     this.thinned = 0;

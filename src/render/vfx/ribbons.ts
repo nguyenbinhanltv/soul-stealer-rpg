@@ -1,6 +1,7 @@
 /**
- * Ribbons drawn from the path something really took. Every trail in the game
+ * Ribbons drawn from the path something really took. Every trail of light in the game
  * (katana, flying blades, souls) goes into one strip, so they cost one draw call.
+ * Those written in ink have a strip of their own, see strokes.ts.
  */
 import { BufferGeometry, DynamicDrawUsage, InterleavedBuffer, InterleavedBufferAttribute, Mesh, type Color, type IUniform, type ShaderMaterial } from 'three';
 import { LAYER_REFLECT, type RenderContext } from '../contracts';
@@ -17,12 +18,14 @@ import { effectMaterial, ORDER } from './shading';
 export const RIBBON = { steel: 0, lance: 1, heavy: 2, soul: 3, rush: 4, whirl: 5 } as const;
 export type RibbonStyle = (typeof RIBBON)[keyof typeof RIBBON];
 
-/** Layout of one rung: any value in front, the two edge points, age 0 to 1, metres along the path. */
-export const RUNG = { age: 7, along: 8, floats: 9 } as const;
+/** Layout of one rung: any value in front, the two edge points, age 0 to 1, metres along the path, and how much ink there is, for strokes of the brush. */
+export const RUNG = { age: 7, along: 8, ink: 9, floats: 10 } as const;
 
 export interface RungLook {
-  style: RibbonStyle;
+  style: number;
   tint: Color;
+  /** What the tint turns into with age, if it does. */
+  fades?: Color;
   strength: number;
   /** Keeps the grain of one ribbon different from the next. */
   seed: number;
@@ -116,7 +119,6 @@ void main() {
 `;
 
 const FLOATS = 11;
-const MAX_RUNGS = 4800;
 /**
  * Points across a rung. The one in the middle keeps the core of a ribbon on its
  * path: with two, each half of a quad pulls it to its own side and the line saws.
@@ -126,54 +128,75 @@ const STRIDE = ACROSS * FLOATS;
 /** Four triangles between two rungs, mirrored about the middle. */
 const BETWEEN = [0, 3, 1, 1, 3, 4, 1, 4, 2, 2, 4, 5];
 
+export interface Strip {
+  name: string;
+  order: number;
+  /** The most rungs it can hold. */
+  most: number;
+  uniforms: Record<string, IUniform>;
+  fragment: string;
+}
+
 export class Ribbons {
   private readonly mesh: Mesh<BufferGeometry, ShaderMaterial>;
-  private readonly data = new Float32Array(MAX_RUNGS * STRIDE);
-  private readonly buffer = new InterleavedBuffer(this.data, FLOATS).setUsage(DynamicDrawUsage);
+  private readonly most: number;
+  private readonly data: Float32Array;
+  private readonly buffer: InterleavedBuffer;
   private rungs = 0;
   private warm = false;
 
-  constructor(ctx: RenderContext, uniforms: Record<string, IUniform>) {
+  constructor(ctx: RenderContext, uniforms: Record<string, IUniform>, strip?: Strip) {
+    const { name, order, most, uniforms: own, fragment } = strip ?? { name: 'ribbons', order: ORDER.ribbon, most: 4800, uniforms: {}, fragment: FRAGMENT };
+    this.most = most;
+    this.data = new Float32Array(most * STRIDE);
+    this.buffer = new InterleavedBuffer(this.data, FLOATS).setUsage(DynamicDrawUsage);
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new InterleavedBufferAttribute(this.buffer, 3, 0));
     geometry.setAttribute('aEdge', new InterleavedBufferAttribute(this.buffer, 4, 3));
     geometry.setAttribute('aTint', new InterleavedBufferAttribute(this.buffer, 4, 7));
     const index: number[] = [];
-    for (let i = 0; i < MAX_RUNGS - 1; i++) for (const corner of BETWEEN) index.push(i * ACROSS + corner);
+    for (let i = 0; i < most - 1; i++) for (const corner of BETWEEN) index.push(i * ACROSS + corner);
     geometry.setIndex(index);
-    this.mesh = new Mesh(geometry, effectMaterial('ribbons', { uNoise: uniforms.uNoise }, VERTEX, FRAGMENT));
-    this.mesh.name = 'vfx.ribbons';
+    this.mesh = new Mesh(geometry, effectMaterial(name, { uNoise: uniforms.uNoise, ...own }, VERTEX, fragment));
+    this.mesh.name = `vfx.${name}`;
     this.mesh.frustumCulled = false;
     this.mesh.matrixAutoUpdate = false;
-    this.mesh.renderOrder = ORDER.ribbon;
+    this.mesh.renderOrder = order;
     this.mesh.layers.enable(LAYER_REFLECT);
     ctx.scene.add(this.mesh);
   }
 
   /** Room for this many more rungs? Ask before starting a strip. */
   fits(rungs: number): boolean {
-    return this.rungs + rungs <= MAX_RUNGS;
+    return this.rungs + rungs <= this.most;
   }
 
   /** Adds one rung of the ladder: the two edge points, how old it is, and how it looks. */
-  rung(at: Float64Array, { style, seed, tint, strength }: RungLook): void {
+  rung(at: Float64Array, { style, seed, tint, fades = tint, strength }: RungLook): void {
     let i = this.rungs * STRIDE;
     const { data } = this;
+    const age = at[RUNG.age];
+    const kind = this.kind(style, at);
     for (let point = 0; point < ACROSS; point++) {
       const v = point / (ACROSS - 1);
       data[i++] = at[1] + (at[4] - at[1]) * v;
       data[i++] = at[2] + (at[5] - at[2]) * v;
       data[i++] = at[3] + (at[6] - at[3]) * v;
-      data[i++] = at[RUNG.age];
+      data[i++] = age;
       data[i++] = v;
-      data[i++] = style;
+      data[i++] = kind;
       data[i++] = seed;
-      data[i++] = tint.r * strength;
-      data[i++] = tint.g * strength;
-      data[i++] = tint.b * strength;
+      data[i++] = (tint.r + (fades.r - tint.r) * age) * strength;
+      data[i++] = (tint.g + (fades.g - tint.g) * age) * strength;
+      data[i++] = (tint.b + (fades.b - tint.b) * age) * strength;
       data[i++] = at[RUNG.along];
     }
     this.rungs++;
+  }
+
+  /** What the shader is told about its style. */
+  protected kind(style: number, _at: Float64Array): number {
+    return style;
   }
 
   /** Folds the strip to the middle of a rung, so the jump to the next ribbon has no area. */

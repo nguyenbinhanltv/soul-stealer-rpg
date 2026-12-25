@@ -5,15 +5,19 @@ import type { BladeState } from '../../game/types';
 import type { FrameInfo, RenderContext, SceneSystem } from '../contracts';
 import { Arcs } from './arcs';
 import { BladePoses } from './blades';
+import { readBrush, type Brush } from './brush';
+import { Clear } from './clear';
 import { Clock } from './clock';
 import { Debris, Scraps } from './debris';
 import { Glints } from './glints';
+import { Inks } from './inks';
 import { Marks } from './marks';
 import { Phantoms } from './phantoms';
 import { Ribbons } from './ribbons';
 import { Seals } from './seals';
 import { Shards } from './shards';
 import { Sparks } from './sparks';
+import { Strokes } from './strokes';
 import { Walls } from './walls';
 
 export interface Kit {
@@ -28,6 +32,11 @@ export interface Kit {
   readonly seals: Seals;
   readonly phantoms: Phantoms;
   readonly ribbons: Ribbons;
+  /** Everything in ink: the picture its marks come from, strokes in the air, single pictures, and what they may not hide. */
+  readonly brush: Brush;
+  readonly strokes: Strokes;
+  readonly inks: Inks;
+  readonly clear: Clear;
   readonly sparks: Sparks;
   readonly shards: Shards;
   /** Blocks of stone, and scraps of paper. */
@@ -51,10 +60,12 @@ export function createKit(ctx: RenderContext): Kit {
     uKeyDir: { value: env.palette.keyDirection },
     uHemi: { value: new Color() },
   };
+  const brush = readBrush(ctx.assets);
   return {
     ctx,
     clock: new Clock(),
     uniforms,
+    brush,
     arcs: new Arcs(ctx, uniforms),
     walls: new Walls(ctx, uniforms),
     marks: new Marks(ctx, uniforms),
@@ -62,6 +73,9 @@ export function createKit(ctx: RenderContext): Kit {
     seals: new Seals(ctx, uniforms),
     phantoms: new Phantoms(ctx, uniforms),
     ribbons: new Ribbons(ctx, uniforms),
+    strokes: new Strokes(ctx, uniforms, brush),
+    inks: new Inks(ctx, uniforms, brush),
+    clear: new Clear(),
     sparks: new Sparks(ctx, uniforms),
     shards: new Shards(ctx, uniforms),
     rubble: new Shards(ctx, uniforms, ctx.assets.parts('props', 'rubble')[0].geometry.clone()),
@@ -79,14 +93,15 @@ const LEFTOVERS = 8;
 
 /** Runs before every other effect: moves the clock and the shared uniforms. */
 export function createOpening(kit: Kit): SceneSystem {
-  const { ctx, clock, uniforms, sparks, shards, rubble, scraps, debris, blades, fangs } = kit;
+  const { ctx, clear, clock, uniforms, sparks, shards, rubble, scraps, debris, blades, fangs } = kit;
   const { palette } = ctx.env;
   const pixels = new Vector2();
   const particles = [sparks, shards, rubble, scraps, debris];
   return {
     name: 'vfx.open',
-    onEvent(event) {
+    onEvent(event, sim) {
       if (event.type === 'runStart') clock.skip(LEFTOVERS);
+      else if (event.type === 'hit') blades.credit(event, sim.blades);
     },
     update(frame: FrameInfo, sim) {
       clock.advance(frame);
@@ -99,6 +114,7 @@ export function createOpening(kit: Kit): SceneSystem {
       for (const stream of particles) stream.setTime(clock.now);
       blades.update(sim.blades, frame.alpha);
       fangs.update(sim.rival?.blades ?? NONE, frame.foeAlpha);
+      clear.update(clock.dt, frame.foeAlpha, sim, ctx.camera, ctx.anchors.root);
     },
     dispose() {},
   };
@@ -106,9 +122,9 @@ export function createOpening(kit: Kit): SceneSystem {
 
 /** Runs after every other effect: hands what they wrote to the graphics card. */
 export function createClosing(kit: Kit): SceneSystem {
-  const { clock, arcs, walls, marks, glints, seals, phantoms, ribbons, sparks, shards, rubble, scraps, debris } = kit;
+  const { clock, arcs, walls, marks, glints, seals, phantoms, ribbons, strokes, inks, sparks, shards, rubble, scraps, debris } = kit;
   const pools = [arcs, walls, marks, glints, seals, phantoms];
-  const streams = [ribbons, sparks, shards, rubble, scraps, debris];
+  const streams = [ribbons, strokes, inks, sparks, shards, rubble, scraps, debris];
   return {
     name: 'vfx.close',
     update() {

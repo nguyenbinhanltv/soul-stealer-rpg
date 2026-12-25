@@ -6,6 +6,7 @@ import { createBeacon } from './beacon';
 import { createBell } from './bell';
 import { createBolts } from './bolts';
 import { createBonds } from './bonds';
+import { createCoils } from './coils';
 import { createCounters } from './counters';
 import { createCraneEffects } from './crane';
 import { createCrescents } from './crescents';
@@ -43,6 +44,7 @@ import { createShockwaves } from './shockwaves';
 import { createSlashes } from './slashes';
 import { createSouls } from './souls';
 import { createTelegraphs } from './telegraphs';
+import { createThrusts } from './thrusts';
 import { createToads } from './toads';
 import { createTollEffects } from './toll';
 import { createTrails } from './trails';
@@ -59,6 +61,8 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createShockwaves(kit),
     createSlashes(kit),
     createTrails(kit),
+    createCoils(kit),
+    createThrusts(kit),
     createFormation(kit),
     createBell(kit),
     createTollEffects(kit),

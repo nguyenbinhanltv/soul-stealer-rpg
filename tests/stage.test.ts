@@ -139,4 +139,17 @@ describe('Where blades are shown', () => {
     const clear = places(stage, settle(stage, 'peacock', 0, 3, [{ ...behind, z: 3 }]));
     expect(Math.max(...clear.map(({ thin }) => thin))).toBe(0);
   });
+
+  it('lets one see through a blade that takes aim over somebody, and never through one on its way', () => {
+    const behind = { x: 0, y: 0, z: -2.4, height: 1.6, radius: 0.45 };
+    const most = (phase: BladePhase, seconds: number, stage = new Stage()) => {
+      const blades = fan('peacock', 0, phase);
+      for (let t = 0; t < seconds; t += TICK) stage.update(TICK, 1, { x: 0, z: 0, facing: 0 }, 'peacock', blades, eye(), [behind]);
+      return Math.max(...places(stage, blades).map(({ thin }) => thin));
+    };
+    const stage = new Stage();
+    expect(most('aim', 0.6, stage)).toBeGreaterThan(0.6);
+    expect(most('flight', 0.2, stage)).toBeLessThan(0.05);
+    expect(most('flight', 1)).toBe(0);
+  });
 });

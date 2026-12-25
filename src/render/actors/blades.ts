@@ -65,7 +65,7 @@ class Fan {
 const NONE: readonly BladeState[] = [];
 
 const about: EnemyState[] = [];
-/** Those who are about to strike: no blade at rest may hide them. */
+/** Those who are about to strike: no blade may hide them before it leaves. */
 function striking({ enemies }: Readonly<SimState>): readonly Body[] {
   about.length = 0;
   for (const enemy of enemies) if (enemy.anim === 'windup' && enemy.hp > 0) about.push(enemy);

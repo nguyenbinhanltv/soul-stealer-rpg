@@ -5,6 +5,7 @@ import { isPassing } from '../../game/issen';
 import type { BladeArchetype } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { FAMILY_COLORS, TIER_GLOW } from '../palette';
+import { writesInInk } from './blades';
 import { smooth } from './math';
 import type { Kit } from './kit';
 import { RIBBON, type RibbonStyle } from './ribbons';
@@ -92,7 +93,8 @@ export function createTrails(kit: Kit): SceneSystem {
           entry.wheeling = wheeling;
           if (pose.archetype !== 'slash') trail.clear();
         }
-        const moving = pose.present && (pose.phase === 'flight' || pose.phase === 'dart' || pose.phase === 'recall');
+        // Those that write in ink are drawn in thrusts.ts.
+        const moving = pose.present && !writesInInk(pose) && (pose.phase === 'flight' || pose.phase === 'dart' || pose.phase === 'recall');
         if (wheeling) {
           look.style = WHEELING.style;
           look.life = WHEELING.life;
