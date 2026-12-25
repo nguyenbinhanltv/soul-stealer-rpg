@@ -3112,6 +3112,21 @@ async function playScreens(game) {
   // The shadows and the reflection make theirs as they are drawn, and those are small.
   const awaited = await page.evaluate(() => window.__AWAITED__);
   check('the game does not stop for its shaders while it loads', awaited <= 20, `${awaited} waited for`);
+
+  // --- The title in the windows of small and large laptops, and of a tablet ------------
+  const size = page.viewportSize();
+  const crowded = [];
+  for (const [width, height] of [[1024, 768], [1280, 720], [1366, 650], [1440, 900], [1536, 730]]) {
+    await page.setViewportSize({ width, height });
+    const fits = await page.evaluate(() => {
+      const boxes = [...document.querySelectorAll('.title__start > *, .title .choice__option, .title .controls__row')].map((part) => part.getBoundingClientRect());
+      const apart = boxes.every((a, i) => boxes.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
+      return apart && boxes.every(({ left, right, top, bottom }) => left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight);
+    });
+    if (!fits) crowded.push(`${width} by ${height}`);
+  }
+  await page.setViewportSize(size);
+  check('the title and its controls fit in smaller windows', crowded.length === 0, crowded.join(', '));
   await begin();
 
   // --- Three lotuses, one of which he walks into ---------------------------------------

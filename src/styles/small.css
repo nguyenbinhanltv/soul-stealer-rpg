@@ -237,7 +237,7 @@
   }
   .title__start {
     margin: 12px 0 20px;
-    gap: 22px;
+    gap: 6px 22px;
   }
   /* In two lines it stays clear of the ronin. */
   .title__start p {
@@ -311,8 +311,22 @@
   }
 }
 
+/* A phone on its side, with the bars of the browser above and below. */
+@media (max-height: 439px) {
+  .title__name {
+    font-size: 19vh;
+  }
+  .title__start {
+    margin: 8px 0 12px;
+  }
+}
+
 /* The smallest phones, on their side. */
 @media (max-width: 740px) and (max-height: 560px) {
+  /* Beside the seasons there is no room left for the controls. They are in the pause menu as well. */
+  .title .controls--compact {
+    display: none;
+  }
   .note:nth-last-child(n + 2) {
     display: none;
   }
@@ -343,10 +357,6 @@
   }
   .title__start {
     margin: 6px 0 8px;
-  }
-  /* Beside the seasons there is no room left for the controls. They are in the pause menu as well. */
-  .ui:is([data-touch='true'], [data-pad]) .title .controls--compact {
-    display: none;
   }
   .paused {
     gap: 20px;
@@ -450,9 +460,6 @@
     left: var(--left);
     grid-template: 'vitals arsenal' auto / minmax(0, 400px) auto;
     justify-content: center;
-  }
-  .ui[data-touch='true'] .controls--compact {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   /* Below the boss bar. */
