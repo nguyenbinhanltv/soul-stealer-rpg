@@ -4,6 +4,13 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: quality that follows the pixels
+
+- How finely edges are smoothed now depends on how small the pixels are: four samples on ordinary screens, two on fine ones, where nobody can tell the difference. On High at twice the pixels a frame takes 14 to 29 % less time, depending on the scene, measured twice beside the build before.
+- When frames take too long, the game gives things up in an order: first the samples, then part of the mirror in the pond, the resolution of the picture last. The first two wait for a moment when nobody is about, because they cost a hitch. If none of it helps, it takes everything back.
+- A paused run draws fifteen pictures a second instead of sixty, so a laptop on the table keeps cool. Menus answer as fast as ever.
+- `src/render/quality.ts`, tests in `tests/quality.test.ts`. `pnpm verify:web --part sharp --against <build>` draws the same moments with two builds, one after the other, and compares pictures and times.
+
 ### 2026-12-25: Sát Khí, what comes from beyond the edge
 
 - Whoever winds up a blow where he cannot see it gets an arrowhead at the edge of the picture. It fills up from the barbs to the point, grows meanwhile, and blazes in the moment the blow falls. What has been thrown or spat keeps its arrow until it can be seen itself. At most five at once, those who strike first before all others.

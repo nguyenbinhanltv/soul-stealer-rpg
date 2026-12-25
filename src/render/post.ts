@@ -224,8 +224,10 @@ export class PostPipeline {
   }
 
   setQuality(quality: QualitySettings): void {
-    this.bloom = quality.bloom;
-    this.applyBloomDefine();
+    if (quality.bloom !== this.bloom) {
+      this.bloom = quality.bloom;
+      this.applyBloomDefine();
+    }
     if (quality.samples !== this.samples) {
       this.samples = quality.samples;
       this.sceneTarget.dispose();

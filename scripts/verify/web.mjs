@@ -3220,6 +3220,22 @@ async function playScreens(game) {
   const tick = await page.evaluate(() => window.__HON_KIEM__.sim.state.tick);
   await page.waitForTimeout(300);
   check('pause stops the simulation', tick === (await page.evaluate(() => window.__HON_KIEM__.sim.state.tick)));
+  // The page is asked for a frame as often as the screen wants one, and draws few of them.
+  const idle = await page.evaluate(async () => {
+    const { app } = window.__HON_KIEM__;
+    const { frame } = app;
+    let [asked, drawn] = [0, 0];
+    app.frame = (dt) => (drawn++, frame.call(app, dt));
+    const from = performance.now();
+    while (performance.now() - from < 2000) {
+      await new Promise(requestAnimationFrame);
+      asked++;
+    }
+    delete app.frame;
+    const seconds = (performance.now() - from) / 1000;
+    return { asked: asked / seconds, drawn: drawn / seconds };
+  });
+  check('and hardly anything is drawn meanwhile', idle.drawn > 0 && idle.drawn <= 17, `${idle.drawn.toFixed(1)} frames a second of ${idle.asked.toFixed(1)}`);
   await shoot('paused');
   await page.keyboard.press('Escape');
   await until((_, api) => api.hud.get().screen === 'playing');

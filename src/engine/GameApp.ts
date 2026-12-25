@@ -25,7 +25,7 @@ import { Environment } from '../render/environment';
 import { PassMeter } from '../render/meter';
 import type { PaintStyle } from '../render/painting';
 import { PostPipeline } from '../render/post';
-import { defaultQuality, QUALITY, ResolutionGovernor } from '../render/quality';
+import { defaultQuality, Governor, QUALITY, settingsFor, stepsOf } from '../render/quality';
 import { Stage } from '../render/stage';
 import { Stillness } from '../render/stillness';
 import { createVfxSystems } from '../render/vfx';
@@ -42,6 +42,8 @@ import { fell, forge, isKnown, meet, readSouls, writeSouls } from './souls';
 
 const MAX_STEPS = 5;
 const HUD_INTERVAL = 1 / 12;
+/** Milliseconds between two frames while the run is paused. Nothing moves then but water and leaves, behind a veil. */
+const PAUSED_FRAME = 1000 / 15;
 /** Seconds between two looks at where the interface lies. */
 const PANELS_INTERVAL = 0.4;
 /** Seconds for which the camera stands back when a zone ends and its season goes. */
@@ -71,6 +73,9 @@ const ELITES: Record<EliteTrait, readonly [string, string]> = {
 };
 const IDLE: PlayerInput = { moveX: 0, moveZ: 0, slash: false, dash: false, dashHeld: false, volley: false, volleyHeld: false, wheel: false, myriad: false, formation: false, cycleTarget: false, toggleAuto: false };
 
+/** The old one if nothing in it has changed, so that nobody is told for nothing. */
+const keep = <T extends object>(old: T | null, next: T): T => (old && (Object.keys(next) as (keyof T)[]).every((key) => Object.is(old[key], next[key])) ? old : next);
+
 export class GameApp implements GameCommands {
   readonly sim = recorded(createSim());
   readonly input: InputController;
@@ -87,7 +92,7 @@ export class GameApp implements GameCommands {
   private readonly ledger = new Ledger();
   /** The seconds that went to hit-stop. */
   private readonly halts = new Recent<'hitstop'>();
-  private readonly governor = new ResolutionGovernor();
+  private readonly governor: Governor;
   readonly sound = new Soundscape();
   private readonly ladder: Ladder;
   private readonly abort = new AbortController();
@@ -107,6 +112,7 @@ export class GameApp implements GameCommands {
   private systems: SceneSystem[] = [];
   private raf = 0;
   private last = 0;
+  private polled = 0;
   private time = 0;
   private accumulator = 0;
   private hitstop = 0;
@@ -169,7 +175,7 @@ export class GameApp implements GameCommands {
     quality: QualityLevel = defaultQuality(),
   ) {
     this.quality = quality;
-    const settings = QUALITY[quality];
+    this.governor = new Governor(stepsOf(quality));
     // MSAA happens on the HDR target, so the canvas itself needs neither samples nor depth.
     this.renderer = new WebGLRenderer({ antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = SRGBColorSpace;
@@ -184,7 +190,7 @@ export class GameApp implements GameCommands {
     this.meter = new PassMeter(this.renderer);
     // While developing, the panel stays open when the game is loaded anew.
     this.meter.timing = this.hud.get().debug;
-    this.post = new PostPipeline(this.renderer, this.meter, settings);
+    this.post = new PostPipeline(this.renderer, this.meter, settingsFor(quality, window.devicePixelRatio));
 
     this.input = new InputController(host, {
       onPause: () => (this.painting ? this.closePicture() : this.paused ? this.resume() : this.pause()),
@@ -258,7 +264,7 @@ export class GameApp implements GameCommands {
       }
       this.assets = assets;
       const { renderer, scene, camera, env, anchors } = this;
-      const ctx: RenderContext = { renderer, scene, camera, env, anchors, dragon: { present: false, mouth: new Vector3(), spine: [] }, giant: { present: false, mouth: new Vector3(), brow: new Vector3(), heart: new Vector3(), palms: [new Vector3(), new Vector3()], splashes: [] }, fox: foxAnchors(), stages: { own: new Stage(), rival: new Stage() }, meter: this.meter, panels: [], assets, quality: QUALITY[this.quality] };
+      const ctx: RenderContext = { renderer, scene, camera, env, anchors, dragon: { present: false, mouth: new Vector3(), spine: [] }, giant: { present: false, mouth: new Vector3(), brow: new Vector3(), heart: new Vector3(), palms: [new Vector3(), new Vector3()], splashes: [] }, fox: foxAnchors(), stages: { own: new Stage(), rival: new Stage() }, meter: this.meter, panels: [], assets, quality: settingsFor(this.quality, window.devicePixelRatio, this.governor.given) };
       this.ctx = ctx;
       this.systems = [...createWorldSystems(ctx), ...createActorSystems(ctx), ...createVfxSystems(ctx)];
       this.applySize();
@@ -434,14 +440,23 @@ export class GameApp implements GameCommands {
   setQuality(level: QualityLevel): void {
     if (level === this.quality) return;
     this.quality = level;
-    const settings = QUALITY[level];
-    if (this.ctx) this.ctx.quality = settings;
-    this.post.setQuality(settings);
-    this.meter.restart();
-    for (const system of this.systems) system.setQuality?.(settings);
-    this.governor.reset();
+    this.governor.reset(stepsOf(level));
+    this.tune();
     this.resized = true;
     this.hud.set({ quality: level });
+  }
+
+  /** Hands on what the level comes to on this screen, less what the governor has given up. */
+  private tune(): void {
+    const { ctx, governor, post } = this;
+    const settings = settingsFor(this.quality, window.devicePixelRatio, governor.given);
+    // Before the first frame there is nobody to tell but the pipeline.
+    if (ctx && (Object.keys(settings) as (keyof typeof settings)[]).every((key) => settings[key] === ctx.quality[key])) return;
+    post.setQuality(settings);
+    this.meter.restart();
+    if (!ctx) return;
+    ctx.quality = settings;
+    for (const system of this.systems) system.setQuality?.(settings);
   }
 
   setSound(level: SoundLevel): void {
@@ -577,20 +592,34 @@ export class GameApp implements GameCommands {
 
   private readonly tick = (now: number): void => {
     this.raf = requestAnimationFrame(this.tick);
+    // Whoever walks through a menu with a gamepad is heard at once, however seldom it is drawn.
+    this.input.poll(Math.min(0.1, Math.max(0, (now - this.polled) / 1000)));
+    this.polled = now;
+    const waits = this.paused && !this.painting;
+    const fresh = this.resized || window.devicePixelRatio !== this.screenRatio;
+    // A little early rather than a frame of the screen too late.
+    if (waits && !fresh && now - this.last < PAUSED_FRAME - 4) return;
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
-    if (this.adaptive && !this.painting && this.governor.update(dt)) this.resized = true;
+    const { given } = this.governor;
+    if (this.adaptive && !this.paused && this.governor.update(dt, this.calm)) this.resized = true;
+    if (this.governor.given !== given) this.tune();
     // A window dragged to another screen changes its pixel ratio without changing size.
-    if (this.resized || window.devicePixelRatio !== this.screenRatio) this.applySize();
+    if (fresh || this.resized) this.applySize();
     const from = performance.now();
     this.frame(dt);
     this.perfBusy += performance.now() - from - this.meter.waited;
   };
 
+  /** Nobody is about: a stutter would be neither seen nor felt. */
+  private get calm(): boolean {
+    const { enemies, phase, wave } = this.sim.state;
+    return phase !== 'playing' || (enemies.length === 0 && (wave.phase === 'intermission' || wave.phase === 'cleared'));
+  }
+
   private frame(dt: number, drawn = true): void {
     if (!this.ctx) return;
     this.time += dt;
-    this.input.poll(dt);
     this.hitstopRest = Math.max(0, this.hitstopRest - dt);
 
     let steps = 0;
@@ -1081,7 +1110,7 @@ export class GameApp implements GameCommands {
       rankFloor: rank.floor,
       rankNext: rank.next,
       power: lastingPower(rank),
-      boss: boss && { kind: host && isLord(host.kind) ? host.kind : null, name: boss.name, epithet: boss.epithet, hp: boss.hp / boss.maxHp, phase: boss.phase, cracks: host?.wounds ?? 0, art: drawing ? boss.art : null },
+      boss: boss && keep(current.boss, { kind: host && isLord(host.kind) ? host.kind : null, name: boss.name, epithet: boss.epithet, hp: boss.hp / boss.maxHp, phase: boss.phase, cracks: host?.wounds ?? 0, art: drawing ? boss.art : null }),
       biome,
       omen: omen?.id ?? null,
       lit: omen?.lit ?? false,
@@ -1123,7 +1152,10 @@ export class GameApp implements GameCommands {
 
   private applySize(): void {
     this.resized = false;
-    this.screenRatio = window.devicePixelRatio;
+    if (this.screenRatio !== window.devicePixelRatio) {
+      this.screenRatio = window.devicePixelRatio;
+      this.tune();
+    }
     const width = Math.max(1, this.host.clientWidth);
     const height = Math.max(1, this.host.clientHeight);
     const dpr = Math.min(this.screenRatio || 1, QUALITY[this.quality].maxDpr) * this.governor.scale * this.finer;
