@@ -1,6 +1,6 @@
 /** The course of a run: groups rising from the water, the bosses, and the road from zone to zone. */
 import { beginOffer, updateOffer } from './blessings';
-import { ARENA, BIOME_ORDER, GATE, INTERMISSION, isBossWave, MADA, OFFER, stepOf, TICK, ZONE_PAUSE, zoneOf } from './config';
+import { ARENA, BIOME_ORDER, GATE, INTERMISSION, isBossWave, MADA, OFFER, SPIDER, stepOf, TICK, ZONE_PAUSE, zoneOf } from './config';
 import { raise } from './enemies';
 import { defeat, isAlive } from './enemies/common';
 import { siteOf } from './enemies/gate';
@@ -21,6 +21,7 @@ interface WavePlan {
   wisp: number;
   kasa: number;
   toad: number;
+  spider: number;
   mada: number;
   brute: number;
   elites: number;
@@ -28,13 +29,13 @@ interface WavePlan {
 
 /** The first four waves. Every zone after the first adds GROWTH to each, up to a limit. */
 const PLANS: readonly WavePlan[] = [
-  { husk: 32, wisp: 0, kasa: 0, toad: 0, mada: 0, brute: 0, elites: 0 },
-  { husk: 33, wisp: 6, kasa: 0, toad: 0, mada: 0, brute: 0, elites: 0 },
-  { husk: 32, wisp: 6, kasa: 3, toad: 0, mada: 0, brute: 2, elites: 1 },
-  { husk: 33, wisp: 7, kasa: 5, toad: 0, mada: 0, brute: 3, elites: 2 },
+  { husk: 32, wisp: 0, kasa: 0, toad: 0, spider: 0, mada: 0, brute: 0, elites: 0 },
+  { husk: 33, wisp: 6, kasa: 0, toad: 0, spider: 0, mada: 0, brute: 0, elites: 0 },
+  { husk: 32, wisp: 6, kasa: 3, toad: 0, spider: 0, mada: 0, brute: 2, elites: 1 },
+  { husk: 33, wisp: 7, kasa: 5, toad: 0, spider: 0, mada: 0, brute: 3, elites: 2 },
 ];
-/** Toads and ghosts are not seen before the second zone. */
-const GROWTH: WavePlan = { husk: 2, wisp: 1, kasa: 1, toad: 0.8, mada: 0.6, brute: 0.7, elites: 0.8 };
+/** Toads, spiders and ghosts are not seen before the second zone. */
+const GROWTH: WavePlan = { husk: 2, wisp: 1, kasa: 1, toad: 0.8, spider: 0.5, mada: 0.6, brute: 0.7, elites: 0.8 };
 const MAX_GROWTH = 5;
 
 /** Dealt out in turn, so that the elites of the first zone show one trait each. */
@@ -80,7 +81,8 @@ export function composeWave(number: number, rng: Rng): Recruit[][] {
   for (let i = 0; i < at(zone, plan, 'brute'); i++) others.push('brute');
   for (let i = 0; i < at(zone, plan, 'kasa'); i++) others.push('kasa');
   for (let i = 0; i < at(zone, plan, 'toad'); i++) others.push('toad');
-  // They come a little later than the toads, so that he meets one thing at a time.
+  // The others come a little later than the toads, so that he meets one thing at a time.
+  if (number >= SPIDER.first && SPIDER.steps.some((one) => one === step)) for (let i = 0; i < at(zone, plan, 'spider'); i++) others.push('spider');
   if (number >= MADA.first) for (let i = 0; i < at(zone, plan, 'mada'); i++) others.push('mada');
   for (let i = 0; i < at(zone, plan, 'wisp'); i++) others.push('wisp');
   const total = at(zone, plan, 'husk') + others.length;

@@ -2,7 +2,7 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FERRY, FORMATIONS, GATE, GROVE, GUARD, IAIDO, INTENT, isBoss, isBossWave, isLord, ISSEN, LAST, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FERRY, FORMATIONS, GATE, GROVE, GUARD, IAIDO, INTENT, isBoss, isBossWave, isLord, ISSEN, LAST, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, SPIDER, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
 import { bondOf, isBonded, wakenedBy } from '../game/bonds';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
@@ -701,7 +701,11 @@ export class GameApp implements GameCommands {
         if (event.trait) this.explain('elite', ...ELITES[event.trait]);
         else if (event.kind === 'kasa') this.explain('elite', RUSH.name, 'Lure it into a stone lantern, and it reels');
         else if (event.kind === 'toad') this.explain('elite', TOAD.name, 'It swallows loose souls. Fell it, and they come back');
+        else if (event.kind === 'spider') this.explain('elite', SPIDER.name, 'A breaker flies over her webs, and cracks her shell');
         else if (event.kind === 'gate') this.explain('elite', GATE.name, 'Strike when its doors open, or smash them in');
+        break;
+      case 'snared':
+        this.explain('elite', SPIDER.web.name, 'Slash the web, and the blades it holds fly at the spider');
         break;
       case 'seized':
         this.explain('elite', MADA.name, 'It has you by the legs: dash to tear free');

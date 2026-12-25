@@ -103,6 +103,7 @@ export const DUEL = {
     gate: { count: 1, wave: 15, par: 22 },
     warden: { count: 1, wave: 8, par: 32 },
     toad: { count: 4, wave: 15, par: 14 },
+    spider: { count: 3, wave: 16, par: 14 },
     mada: { count: 4, wave: 18, par: 6 },
     rival: { count: 1, wave: 6, par: 46 },
     dragon: { count: 1, wave: 6, par: 40 },
@@ -402,7 +403,7 @@ export const COUNTER = {
 export const COUNTERS: Record<BladeArchetype, { name: string; meaning: string; rule: string }> = {
   slash: { name: 'Nhiếp Hồn', meaning: 'Soul harvest', rule: 'Moon sabres cut souls loose, even out of a belly' },
   pierce: { name: 'Liệt Chỉ', meaning: 'Torn paper', rule: 'Thunder swords tear paper, whatever it is about to do' },
-  crush: { name: 'Toái Thạch', meaning: 'Broken stone', rule: 'Mountain breakers crack stone, and every blow goes deeper' },
+  crush: { name: 'Toái Thạch', meaning: 'Broken stone', rule: 'Breakers crack stone and shells: every blow goes deeper' },
 };
 
 /** The family that undoes an enemy, and how many wounds of that kind there is room for. His own reflection has no such weakness. */
@@ -411,6 +412,7 @@ export const UNDOING: Record<EnemyKind, { by: BladeArchetype | null; most: numbe
   wisp: { by: 'pierce', most: 3 },
   kasa: { by: 'pierce', most: 3 },
   toad: { by: 'slash', most: 2 },
+  spider: { by: 'crush', most: 2 },
   mada: { by: 'slash', most: 2 },
   brute: { by: 'crush', most: 3 },
   gate: { by: 'crush', most: 4 },
@@ -808,6 +810,7 @@ export const ENEMIES: Record<EnemyKind, EnemySpec> = {
   wisp: { name: 'Lantern Wisp', hp: 50, speed: 2.4, radius: 0.4, height: 1.9, damage: 9, souls: 2, points: 15 },
   kasa: { name: 'Paper Umbrella', hp: 105, speed: 3.3, radius: 0.5, height: 1.8, damage: 20, souls: 2, points: 20 },
   toad: { name: 'Moon Toad', hp: 190, speed: 5.4, radius: 0.68, height: 1.1, damage: 18, souls: 3, points: 30 },
+  spider: { name: 'Silk Spider', hp: 210, speed: 4.3, radius: 0.62, height: 1.15, damage: 16, souls: 3, points: 35 },
   mada: { name: 'Water Ghost', hp: 200, speed: 5, radius: 0.5, height: 1.35, damage: 10, souls: 3, points: 30 },
   brute: { name: 'Stone Brute', hp: 330, speed: 2.1, radius: 0.85, height: 2.5, damage: 22, souls: 5, points: 45 },
   gate: { name: 'Ghost Gate', hp: 1300, speed: 0, radius: 1.5, height: 4.6, damage: 15, souls: 6, points: 90 },
@@ -821,7 +824,7 @@ export const ENEMIES: Record<EnemyKind, EnemySpec> = {
 export const RECORD = { name: 'Vạn Hồn Lục', meaning: 'Record of ten thousand souls', lingers: 2.4 } as const;
 
 /** The first wave that brings each of them, or may bring them: after the warden the lords come in another order in every run. */
-export const FIRST_MET: Record<EnemyKind, number> = { husk: 1, wisp: 2, kasa: 3, brute: 3, gate: 4, warden: 5, toad: 6, mada: 8, rival: 10, dragon: 10, giant: 10 };
+export const FIRST_MET: Record<EnemyKind, number> = { husk: 1, wisp: 2, kasa: 3, brute: 3, gate: 4, warden: 5, toad: 6, spider: 7, mada: 8, rival: 10, dragon: 10, giant: 10 };
 
 /**
  * What an umbrella does: a rush along a strip this long and wide. Afterwards it reels for a while, wide open,
@@ -933,6 +936,45 @@ export const TOAD = {
   pounce: 1.75,
   croak: 2.4,
   ring: { radius: 6, speed: 7.5, damage: 0.6 },
+} as const;
+
+/**
+ * Nhện Tinh, the silk spider. She keeps away from him and hangs webs in between. Whatever flies low sticks in them: thunder swords,
+ * and every blade on its way home but a sabre, which cuts through. A breaker comes down from above, on her side of it, and cracks her shell.
+ */
+export const SPIDER = {
+  name: 'Nhện Tinh',
+  meaning: 'Silk Spider',
+  /** The first wave that brings one, and the steps of a zone in which they come. */
+  first: 7,
+  steps: [2, 3],
+  /** Metres she keeps between him and herself. */
+  lurks: 6,
+  web: {
+    name: 'Thiên La',
+    /** Metres to either side of its middle, up, and in front of her. */
+    half: 2.3,
+    height: 2.2,
+    ahead: 1.9,
+    /** Seconds until it hangs, for which it lasts, and until nothing is left of one that has torn. */
+    hangs: 0.3,
+    lasts: 15,
+    sinks: 0.9,
+    /** Blades it can hold, one more tears it; and seconds until one works itself loose. */
+    holds: 2,
+    keeps: 5.5,
+    /** Webs of each spider, webs altogether, metres between any two of them, and between him and a new one. */
+    each: 2,
+    most: 4,
+    apart: 2,
+    off: 1.6,
+  },
+  /** How long and how much what is left of a web slows him, and how long somebody who has been flung into one hangs in it. */
+  clings: 1.1,
+  pace: 0.42,
+  wraps: 1.6,
+  /** Radius of the place on which she lands. */
+  pounce: 1.6,
 } as const;
 
 /**

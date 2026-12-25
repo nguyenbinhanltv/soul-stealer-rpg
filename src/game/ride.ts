@@ -22,7 +22,7 @@ const CARRY = { frequency: 32, damping: 1, turn: 0.45, maxTurn: 0.5 };
 /** It bobs a little on its way. */
 const BOB = { height: 0.03, rate: 7 };
 /** The height at which it flies on, and the metres it takes to get there. */
-const LEVEL = { height: 0.95, after: 3 };
+const LEVEL = { height: 0.95, after: 3, sinks: 0.2 };
 const SPIN = 24;
 /** How quickly he leans into a turn, and stands up straight again once he is off, per tick. */
 const LEANS = share(9);
@@ -186,7 +186,9 @@ export function dart(w: World, blade: Blade): void {
   const step = speed * TICK;
   const { headX, headZ } = blade;
   blade.flown += step;
-  moveTo(blade, blade.x + headX * step, lerp(RIDE.height, LEVEL.height, smoothstep(blade.flown / LEVEL.after)), blade.z + headZ * step);
+  // One that comes out of a web starts from higher up, and only sinks a little.
+  const y = Math.max(blade.y - LEVEL.sinks * step, lerp(RIDE.height, LEVEL.height, smoothstep(blade.flown / LEVEL.after)));
+  moveTo(blade, blade.x + headX * step, y, blade.z + headZ * step);
   pointAt(blade, headX, 0, headZ, 0.6);
   spinAt(blade, SPIN);
   const reach = BLADES[blade.archetype].reach * TIER_SCALE[blade.tier];

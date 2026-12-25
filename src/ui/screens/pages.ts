@@ -53,6 +53,12 @@ export const PAGES: Record<EnemyKind, Page> = {
     tale: 'It fell from the moon with seven stars on its back, and still eats only what shines.',
     advice: 'It snatches loose souls and makes off with them. Fell it before it has digested them, and they come back with interest.',
   },
+  spider: {
+    name: 'Nhện Tinh',
+    meaning: 'Silk spider',
+    tale: 'She was a costume maker at a theatre that has gone under. The mask on her back is the last one she ever sewed on.',
+    advice: 'Thunder swords stick in her webs. Slash one, and what it held flies at her. A breaker passes above it, and cracks her shell.',
+  },
   mada: {
     name: 'Ma Da',
     meaning: 'Water ghost',

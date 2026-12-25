@@ -19,6 +19,7 @@ import { updateHusk } from './husk';
 import { updateKasa } from './kasa';
 import { updateMada } from './mada';
 import { crownRival, tickRival, updateRival } from './rival';
+import { updateSpider } from './spider';
 import { updateToad } from './toad';
 import { maySlip, slip, slipOut, updateTraits } from './traits';
 import { crownWarden, tickWarden, updateWarden } from './warden';
@@ -54,6 +55,7 @@ function act(w: World, enemy: Enemy): void {
   else if (enemy.kind === 'wisp') updateWisp(w, enemy);
   else if (enemy.kind === 'kasa') updateKasa(w, enemy);
   else if (enemy.kind === 'toad') updateToad(w, enemy);
+  else if (enemy.kind === 'spider') updateSpider(w, enemy);
   else if (enemy.kind === 'mada') updateMada(w, enemy);
   else if (enemy.kind === 'brute') updateBrute(w, enemy);
   else if (enemy.kind === 'gate') updateGate(w, enemy);
@@ -77,7 +79,7 @@ const fall = (enemy: Enemy) => {
 
 function updateEnemy(w: World, enemy: Enemy): void {
   // Struck in the middle of a leap it comes down where it is.
-  if (enemy.kind === 'toad' && enemy.anim !== 'attack' && enemy.thrown === 0) fall(enemy);
+  if ((enemy.kind === 'toad' || enemy.kind === 'spider') && enemy.anim !== 'attack' && enemy.thrown === 0) fall(enemy);
   switch (enemy.anim) {
     case 'death':
       halt(enemy);

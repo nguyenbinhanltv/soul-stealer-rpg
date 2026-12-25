@@ -1149,6 +1149,73 @@
         "iai": 1.2
       }
     },
+    "spider": {
+      "file": "spider.glb",
+      "bytes": 467528,
+      "sha256": "ec3b8f41a6dd6b5d71c6db162f612e9631a4d5920b33b313e5a01117ff45a9d2",
+      "triangles": 9834,
+      "vertices": 6787,
+      "drawCalls": 4,
+      "bounds": {
+        "min": [
+          -1.015,
+          -0.001,
+          -1.108
+        ],
+        "max": [
+          1.015,
+          1.27,
+          1.29
+        ]
+      },
+      "materials": [
+        "M_Glow",
+        "M_Skin",
+        "M_Steel",
+        "M_Stone"
+      ],
+      "nodes": [
+        "spider_body",
+        "spider_rig"
+      ],
+      "bones": [
+        "abdomen",
+        "body",
+        "jaws",
+        "lower1_L",
+        "lower1_R",
+        "lower2_L",
+        "lower2_R",
+        "lower3_L",
+        "lower3_R",
+        "lower4_L",
+        "lower4_R",
+        "root",
+        "socket_core",
+        "socket_silk",
+        "upper1_L",
+        "upper1_R",
+        "upper2_L",
+        "upper2_R",
+        "upper3_L",
+        "upper3_R",
+        "upper4_L",
+        "upper4_R"
+      ],
+      "clips": {
+        "death": 0.9,
+        "hurt": 0.25,
+        "idle": 2,
+        "move": 0.3,
+        "pounce": 0.5,
+        "pounce_windup": 0.75,
+        "recover": 0.5,
+        "spawn": 0.9,
+        "spin": 0.4,
+        "spin_windup": 0.7,
+        "stagger": 0.7
+      }
+    },
     "toad": {
       "file": "toad.glb",
       "bytes": 456684,

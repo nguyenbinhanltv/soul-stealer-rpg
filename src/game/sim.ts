@@ -36,6 +36,7 @@ import { setAction, wearMail } from './vitals';
 import { beginVigil, keepVigil, updateBlades } from './volley';
 import { changeSeason, startWave, updateWaves } from './waves';
 import { weighFervor } from './wheel';
+import { ageWebs, updateWebs } from './webs';
 import { createBlessings, createCrane, createFormation, createGuard, createIntent, createMyriad, createPlayer, createRide, createStill, createToll, createWorld, emit, findEnemy, type World } from './world';
 
 type BladeSet = readonly (readonly [BladeArchetype, BladeTier])[];
@@ -151,6 +152,7 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
   updateRelics(w);
   updateGrove(w, heard, foesMove);
   updateFerry(w, foesMove);
+  updateWebs(w, heard, foesMove);
   updateCrane(w);
   updateOrbs(w);
   updateArsenal(w);
@@ -172,6 +174,7 @@ function mourn(w: World, foesMove: boolean): void {
   updateRelics(w);
   growOn(w, foesMove);
   updateFerry(w, foesMove);
+  ageWebs(w, foesMove);
   mournFor(w);
   dismiss(w);
   keepVigil(w);
@@ -189,8 +192,10 @@ function exhibit(w: World): void {
     holdStill(w);
     return;
   }
+  const heard = w.events.length;
   updatePlayer(w, giveGround(w));
   moveFoes(w);
+  updateWebs(w, heard, true);
   updateOrbs(w);
   direct(w);
 }
@@ -239,6 +244,7 @@ function clearField(w: World): void {
   state.grove.stalks.length = 0;
   state.grove.fades = -1;
   state.ferry = null;
+  state.webs.length = 0;
   if (isRiding(state.player)) setAction(state.player, 'idle');
   Object.assign(state.still, createStill());
   Object.assign(state.ride, createRide());

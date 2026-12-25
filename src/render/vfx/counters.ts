@@ -33,6 +33,8 @@ const PAPERS: Partial<Record<EnemyKind, readonly [Color, Color]>> = {
 };
 const STONE = new Color('#6b7076');
 const DUST_COLOR = new Color('#c9c3b8');
+/** What breaks off a shell that is not of stone, and the dust of it: black lacquer over red. */
+const LACQUER = [new Color('#3a2226'), new Color('#7d6a68')] as const;
 const SOOT = new Color('#2a2624');
 
 export function createCounters(kit: Kit): SceneSystem {
@@ -89,12 +91,15 @@ export function createCounters(kit: Kit): SceneSystem {
     if (e.climax && !ink) flare(e, 1.5);
   };
 
+  const shellOf = (kind: EnemyKind) => (kind === 'spider' ? LACQUER : ([STONE, DUST_COLOR] as const));
+
   const split = (e: Event<'counter'>) => {
     const size = Math.sqrt(ENEMIES[e.kind].radius / ENEMIES.brute.radius);
-    rubble.burst(BLOCKS, e.climax ? 12 : 4, e.x, e.y, e.z, e.dirX, 0.4, e.dirZ, STONE, size);
-    shards.burst(CHIPS, e.climax ? 12 : 6, e.x, e.y, e.z, e.dirX, 0.4, e.dirZ, STONE, size);
+    const [shell, dust] = shellOf(e.kind);
+    if (e.kind !== 'spider') rubble.burst(BLOCKS, e.climax ? 12 : 4, e.x, e.y, e.z, e.dirX, 0.4, e.dirZ, shell, size);
+    shards.burst(CHIPS, e.kind === 'spider' ? 16 : e.climax ? 12 : 6, e.x, e.y, e.z, e.dirX, 0.4, e.dirZ, shell, size);
     sparks.burst(FLINT, e.climax ? 20 : 9, e.x, e.y, e.z, e.dirX, 0.4, e.dirZ, COLORS.soul, size);
-    sparks.burst(DUST, e.climax ? 9 : 4, e.x, e.y, e.z, e.dirX, 0.3, e.dirZ, DUST_COLOR, size);
+    sparks.burst(DUST, e.climax ? 9 : 4, e.x, e.y, e.z, e.dirX, 0.3, e.dirZ, dust, size);
     if (!e.climax) return;
     flare(e, 2 * size);
     const crack = marks.add('crack', clock.now, 2, e.x, e.z, 2.3 * size);
@@ -115,8 +120,10 @@ export function createCounters(kit: Kit): SceneSystem {
       shred(kind, 5 + 8 * depth, x, y, z, 0, 0, 4);
       sparks.burst(SMOULDER, 8, x, y, z, 0, 0.5, 0, COLORS.soul);
     } else if (undoes('crush', { kind })) {
-      rubble.burst(BLOCKS, 6 + 12 * depth, x, y, z, 0, 0.35, 0, STONE, 1.35);
-      sparks.burst(DUST, 8, x, y * 0.6, z, 0, 0.25, 0, DUST_COLOR, 1.2);
+      const [shell, dust] = shellOf(kind);
+      if (kind === 'spider') shards.burst(CHIPS, 10 + 14 * depth, x, y, z, 0, 0.5, 0, shell);
+      else rubble.burst(BLOCKS, 6 + 12 * depth, x, y, z, 0, 0.35, 0, shell, 1.35);
+      sparks.burst(DUST, 8, x, y * 0.6, z, 0, 0.25, 0, dust, kind === 'spider' ? 0.7 : 1.2);
       sparks.burst(FLINT, 10, x, y, z, 0, 0.4, 0, COLORS.soul);
     }
   };

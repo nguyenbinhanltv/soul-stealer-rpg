@@ -35,6 +35,7 @@ const STATURES: Partial<Record<EnemyKind, { height: number; room: number; yaw?: 
   wisp: { height: 2.2, room: 1.08 },
   mada: { height: 1.6, room: 1.18 },
   toad: { height: 1.3, room: 1.55 },
+  spider: { height: 1.5, room: 1.7 },
   gate: { height: 5, room: 1.05 },
   dragon: { height: 3, room: 1.2, yaw: 1.05 },
   giant: { height: 7.6, room: 1, yaw: 0.2 },

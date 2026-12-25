@@ -17,7 +17,7 @@ const AWAY = 2.2;
 /** Metres to the edge of his mark at which a thrust has gone far enough. */
 const CLOSE = 0.35;
 /** Everyone else is too heavy, or never on the ground to begin with. */
-const LIGHT: ReadonlySet<EnemyKind> = new Set(['husk', 'kasa', 'toad']);
+const LIGHT: ReadonlySet<EnemyKind> = new Set(['husk', 'kasa', 'toad', 'spider']);
 
 export function formOf({ moveX, moveZ }: PlayerInput, facing: number): CutForm {
   if (length(moveX, moveZ) <= 0.1) return 'fall';

@@ -160,20 +160,21 @@ export function stalkInReach(w: World, reach: number, heading: number): Stalk | 
   return best;
 }
 
-/** Heading in which something has just cut what stands or hangs here, number so many of its kind, or null. */
-export function cutBySteel(w: World, { x, z }: { x: number; z: number }, number: number): number | null {
-  const { blades, crescents, moons, player, ride, ridges, wheel } = w.state;
-  for (const { x: cx, z: cz, px, pz, dirX, dirZ } of crescents) {
+/** Heading in which a crescent has just gone through this point, or null. */
+function crescentAt(w: World, x: number, z: number): number | null {
+  for (const { x: cx, z: cz, px, pz, dirX, dirZ } of w.state.crescents) {
     const dx = x - cx;
     const dz = z - cz;
     const ahead = dx * dirX + dz * dirZ;
     const aside = dx * dirZ - dz * dirX;
     if (ahead <= EDGE && ahead >= -length(cx - px, cz - pz) - EDGE && Math.abs(aside) <= CRESCENT.halfSpan) return Math.atan2(dirX, dirZ) + aside * VEERS;
   }
-  for (const blade of blades) {
-    if (blade.phase !== 'flight' && blade.phase !== 'recall' && blade.phase !== 'dart') continue;
-    if (distanceToPath(blade, x, z) <= GROVE.radius + EDGE) return Math.atan2(blade.x - blade.px, blade.z - blade.pz) + ((number % 3) - 1) * VEERS;
-  }
+  return null;
+}
+
+/** The same for the wheel, moons, ridges and the blade under his feet. */
+function whirlAt(w: World, x: number, z: number): number | null {
+  const { moons, player, ride, ridges, wheel } = w.state;
   // Whatever turns throws them outwards, and a little along.
   const outwards = (fromX: number, fromZ: number) => Math.atan2(x - fromX, z - fromZ) + 0.6;
   if (wheel.presence > 0.6 && length(x - wheel.x, z - wheel.z) <= WHEEL.reach * wheel.presence) return outwards(wheel.x, wheel.z);
@@ -189,6 +190,20 @@ export function cutBySteel(w: World, { x, z }: { x: number; z: number }, number:
     return Math.atan2(ride.headX, ride.headZ) + (aside < 0 ? -PARTS : PARTS);
   }
   return null;
+}
+
+/** Heading in which his steel has just swept over this point, or null. Blades in flight are left to whoever asks. */
+export const sweptBySteel = (w: World, { x, z }: { x: number; z: number }): number | null => crescentAt(w, x, z) ?? whirlAt(w, x, z);
+
+/** Heading in which something has just cut what stands or hangs here, number so many of its kind, or null. */
+export function cutBySteel(w: World, { x, z }: { x: number; z: number }, number: number): number | null {
+  const crescent = crescentAt(w, x, z);
+  if (crescent !== null) return crescent;
+  for (const blade of w.state.blades) {
+    if (blade.phase !== 'flight' && blade.phase !== 'recall' && blade.phase !== 'dart') continue;
+    if (distanceToPath(blade, x, z) <= GROVE.radius + EDGE) return Math.atan2(blade.x - blade.px, blade.z - blade.pz) + ((number % 3) - 1) * VEERS;
+  }
+  return whirlAt(w, x, z);
 }
 
 /** The same for a body that comes flying, or an umbrella in its rush. */

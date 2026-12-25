@@ -4,6 +4,20 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Nhện Tinh, the silk spider
+
+- From wave 7 on, in the second and third wave of a zone. She comes down from the sky on a thread, keeps six metres away and walks round him, and hangs up to two webs between the two of them.
+- *Thiên La*, the net of heaven: thunder swords stick in it, two at most, and work themselves loose after five and a half seconds, and whoever stands behind it is out of their reach. A third one tears it. So does every blade of his that cuts: his slash, a moon sabre in flight, a crescent, the wheel, a moon, a ridge, One Flash.
+- When he cuts a web by hand, whatever was stuck in it flies at her, twice as hard as it was thrown. So a web full of swords is a chance, not only a nuisance.
+- Walking into one tears it too, but the silk clings to him for a second, he gets on at less than half his pace, and she leaps at once, with a red ring where she will land. A dash goes through clean.
+- A foe he sends flying into a web hangs there and reels.
+- Mountain breakers fly over it and crack her shell. That makes the third family worth having in the middle of a zone, where there was little stone before.
+- New to see: a spider in black lacquer over red with bronze rings on her needles, and on her back the white mask of a warrior woman from the *tuồng* stage, eyes and all, so that she always looks at him (Blender, 9,834 triangles, 457 KB, 11 clips, legs set by inverse kinematics, `scripts/blender/models/spider.py`). The webs are drawn by a shader: threads that stay thin, dew that glints, a shadow on the stone, a dent where a sword hangs in it, and two halves that fly apart where it was cut. Known sounds at other pitches. A page in the book, a duel against three of them.
+- Rules in `src/game/webs.ts` and `src/game/enemies/spider.ts`, numbers in `SPIDER` (`src/game/config.ts`), views in `src/render/vfx/webs.ts`, tests in `tests/spider.test.ts`, pictures from `pnpm verify:web --part spiders`. The leap of toad and spider is now one piece of code, `src/game/enemies/pounce.ts`.
+- The list in the book of souls was too long for low screens with a twelfth foe, so it is set tighter there.
+- Balance, 400 runs each: sensible play ends in wave 21.7 on average (21.4 before), expert play in wave 27.2 (27.3 before). The error of the measurement is about 0.3, so the spider makes a run neither easier nor harder.
+- Chosen with 16 of 20 points: all of them for feel, four each for looks and cost, three for scope.
+
 ### 2026-12-25: Vong Thuyền, the boat of the dead
 
 - In the first wave of every zone from the sixth wave on, six seconds after it has begun, a boat gathers out of the mist and goes round behind the dais. It stops for nobody, pushes aside whoever stands in its way, and thins into mist again half a minute later. From which side it comes changes from zone to zone.

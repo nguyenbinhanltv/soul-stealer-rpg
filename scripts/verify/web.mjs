@@ -3899,6 +3899,117 @@ async function playGrove(game) {
 }
 
 /** Vong Thuyền: a boat that goes round the dais, lanterns with souls in them, and a ferryman who does not let go of them easily. */
+async function playSpiders(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  const note = (title) => until((_, __, title) => document.querySelector('.notes')?.textContent.includes(title), title, 60_000).then(() => true, () => false);
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    window.__WEBS__ = [];
+    const drain = sim.drainEvents.bind(sim);
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__WEBS__.push(...events.filter(({ type }) => ['webSpun', 'snared', 'webTorn', 'webbed', 'counter', 'hit'].includes(type)));
+      return events;
+    };
+  });
+  /** One of them and two swords of one kind, and nobody else. */
+  const face = (archetype, risen = true) =>
+    page.evaluate(
+      ([family, up]) => {
+        const { state, debug } = window.__HON_KIEM__.sim;
+        state.seed = 0;
+        debug.gotoWave(8);
+        debug.setInvulnerable(true);
+        state.omen = state.ferry = null;
+        Object.assign(state.wave, { phase: 'intermission', timer: 1e9 });
+        for (const list of [state.enemies, state.webs, state.blades, state.orbs, state.telegraphs, window.__WEBS__]) list.length = 0;
+        debug.grantBlade(family, 2);
+        debug.grantBlade(family, 3);
+        Object.assign(state.player, { x: 0, z: 3, px: 0, pz: 3, facing: Math.PI, autoSlash: false, home: false, webbed: 0, vx: 0, vz: 0 });
+        const id = debug.spawn('spider', 0, -3.2);
+        Object.assign(state.enemies.find((e) => e.id === id), { hp: 1e5, maxHp: 1e5 }, up ? { anim: 'idle', animDuration: 0, cooldown: 0.1, y: 0, py: 0 } : null);
+      },
+      [archetype, risen],
+    );
+  const seen = (type) => page.evaluate((name) => window.__WEBS__.filter((e) => e.type === name), type);
+
+  // --- She comes down on her thread, and hangs a web -------------------------------------------
+  const told = note('Nhện Tinh');
+  await face('pierce', false);
+  await freezeWhen((state) => state.enemies[0]?.anim === 'spawn' && state.enemies[0].animTime > 0.32, undefined, 10_000);
+  await shoot('spider-comes');
+  await thaw();
+  await freezeWhen((state) => state.webs.some(({ age }) => age > 0.7), undefined, 30_000);
+  await shoot('spider-web');
+  const web = await page.evaluate(() => {
+    const { player, webs, enemies } = window.__HON_KIEM__.sim.state;
+    const [{ x, z }] = webs;
+    return { off: Math.hypot(x - player.x, z - player.z), hers: Math.hypot(enemies[0].x - player.x, enemies[0].z - player.z) };
+  });
+  check('a spider comes down, is explained, and hangs a web between him and herself', (await told) && web.off < web.hers, `${web.off.toFixed(1)} m of ${web.hers.toFixed(1)} m`);
+  await thaw();
+
+  // --- Swords stick in it, and one cut sends them at her ---------------------------------------
+  const explained = note('Thiên La');
+  /** A web of hers right across his way. */
+  const across = async (archetype) => {
+    await face(archetype);
+    await until((state) => state.webs.some(({ age }) => age > 0.4), undefined, 30_000);
+    await page.evaluate(() => {
+      const { state } = window.__HON_KIEM__.sim;
+      state.webs.splice(1);
+      const [web] = state.webs;
+      Object.assign(web, { x: 0, z: 0, heading: 0, age: 0.5 });
+      Object.assign(state.enemies[0], { x: 0, z: -2.6, px: 0, pz: -2.6, anim: 'idle', animTime: 0, animDuration: 0, attack: null, cooldown: 1e6, speed: 0 });
+      state.telegraphs.length = 0;
+      Object.assign(state.player, { x: 0, z: 3, px: 0, pz: 3, facing: Math.PI, vx: 0, vz: 0 });
+    });
+  };
+  await across('pierce');
+  await page.keyboard.press('KeyK');
+  await freezeWhen((state) => state.webs[0]?.held.length === 2 && state.blades.every((b) => b.phase === 'snared' && b.phaseTime > 0.12), undefined, 15_000);
+  await shoot('spider-snare');
+  const caught = (await seen('snared')).length;
+  await page.evaluate(() => {
+    const { player } = window.__HON_KIEM__.sim.state;
+    Object.assign(player, { x: 0, z: 1.5, px: 0, pz: 1.5, facing: Math.PI, vx: 0, vz: 0 });
+  });
+  await thaw();
+  check('thunder swords stick in the web, and he is told what to do', caught === 2 && (await explained), `${caught} caught`);
+  await page.keyboard.press('KeyJ');
+  await freezeWhen((state) => state.webs.some(({ torn }) => torn > 0.08), undefined, 10_000);
+  await shoot('spider-torn');
+  await thaw();
+  await until(() => window.__WEBS__.filter((e) => e.type === 'hit' && e.source === 'ride').length >= 2, undefined, 10_000).catch(() => {});
+  const [torn] = await seen('webTorn');
+  const avenged = (await seen('hit')).filter(({ source }) => source === 'ride').length;
+  check('his cut tears it, and the swords fly at her', torn?.by === 'steel' && torn.freed === 2 && avenged === 2, `${avenged} hits`);
+
+  // --- He walks into one -----------------------------------------------------------------------
+  await across('pierce');
+  await page.evaluate(() => Object.assign(window.__HON_KIEM__.sim.state.enemies[0], { cooldown: 0.5, speed: 4.3 }));
+  await page.keyboard.down('KeyW');
+  await until((state) => state.player.webbed > 0, undefined, 15_000);
+  await page.keyboard.up('KeyW');
+  await freezeWhen((state) => state.enemies[0].attack === 'pounce' && state.enemies[0].anim === 'windup' && state.enemies[0].animTime > 0.5, undefined, 15_000);
+  const rings = await page.evaluate(() => window.__HON_KIEM__.sim.state.telegraphs.length);
+  await shoot('spider-pounce');
+  await thaw();
+  check('silk clings to him when he walks through, and she leaps with a warning', (await seen('webbed')).length === 1 && rings === 1);
+
+  // --- A breaker comes from above --------------------------------------------------------------
+  await across('crush');
+  await page.keyboard.press('KeyK');
+  await freezeWhen((state) => state.enemies[0].wounds > 0, undefined, 15_000);
+  await page.waitForTimeout(100);
+  await shoot('spider-cracked');
+  await thaw();
+  const cracked = (await seen('counter')).filter(({ family, kind }) => family === 'crush' && kind === 'spider').length;
+  check('a breaker flies over the web and cracks her shell', cracked > 0 && (await seen('snared')).length === 0, `${cracked} cracks`);
+  await dispose(game, 'spiders');
+}
+
 async function playFerry(game) {
   const { page, begin, until, freezeWhen, thaw, shoot } = game;
   await begin();
@@ -4283,7 +4394,7 @@ async function part(name, play, { beside, ...options } = {}) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 const only = values.part?.split(',');
 const unknown = only?.filter((name) => ![...queue.map(([each]) => each), 'speed', 'sharp'].includes(name));
 if (unknown?.length) {

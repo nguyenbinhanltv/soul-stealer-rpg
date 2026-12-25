@@ -4,7 +4,7 @@
  * tests use it to check the rules on thousands of ticks and to judge balance.
  */
 import { isBonded } from '../src/game/bonds';
-import { ARENA, BELL, BOUND, CRESCENT, DRAGON, ELITE, FERRY, GATE, GIANT, GIFTS, GROVE, LANTERNS, MAX_BLADES, MAX_BLESSING, MYRIAD, OBSTACLES, OFFER, PARRY, PLAYER, POINT, RIVAL, SLASH, STILL, TICK, TOAD, TOLL } from '../src/game/config';
+import { ARENA, BELL, BOUND, CRESCENT, DRAGON, ELITE, FERRY, GATE, GIANT, GIFTS, GROVE, LANTERNS, MAX_BLADES, MAX_BLESSING, MYRIAD, OBSTACLES, OFFER, PARRY, PLAYER, POINT, RIVAL, SLASH, SPIDER, STILL, TICK, TOAD, TOLL } from '../src/game/config';
 import { beforeBillow, besideGap } from '../src/game/hazards';
 import { isSunken } from '../src/game/enemies/common';
 import { isBarred } from '../src/game/enemies/gate';
@@ -504,7 +504,7 @@ const within = (x: number, z: number, limit: number) => x * x + z * z <= (limit 
 const between = (value: number, min: number, max: number) => value >= min && value <= max;
 
 /** At his side, or under his feet, or on the way home from there. */
-const AT_REST: ReadonlySet<BladePhase> = new Set(['orbit', 'ride', 'dart', 'recall']);
+const AT_REST: ReadonlySet<BladePhase> = new Set(['orbit', 'ride', 'dart', 'recall', 'snared']);
 
 /** Something that is not a number stays that way, so looking everywhere ten times a second is enough. */
 const SCAN_EVERY = 6;
@@ -601,6 +601,14 @@ function findCrowdViolation(state: SimState): string | null {
     windups++;
     if (!telegraphs.some((warning) => warning.ownerId === enemy.id)) return `a ${kind} winds up ${attack} without a warning`;
   }
+  const { webs } = state;
+  if (webs.filter(({ torn }) => torn < 0).length > SPIDER.web.most) return `${webs.length} webs hang at once`;
+  for (const { age, held, torn, x, z } of webs) {
+    if (!within(x, z, ARENA.radius) || !between(age, 0, SPIDER.web.lasts + TICK) || torn > SPIDER.web.sinks) return `a web hangs at ${x}, ${z}, ${age} s old and torn for ${torn} s`;
+    if (held.length > (torn < 0 ? SPIDER.web.holds : 0)) return `a web holds ${held.length} blades`;
+  }
+  const held = webs.flatMap((web) => web.held);
+  if (new Set(held).size !== held.length || !state.blades.every(({ id, phase }) => (phase === 'snared') === held.includes(id))) return `webs hold ${held.join()} of ${state.blades.map(({ id, phase }) => `${id} ${phase}`).join()}`;
   if (windups > 3) return `${windups} melee attackers wind up at once`;
   for (const { ownerId, time, duration } of telegraphs) {
     const owned = enemies.some((enemy) => enemy.id === ownerId && enemy.anim !== 'death') || cores.some((core) => core.id === ownerId) || state.omen?.ownerId === ownerId || state.grove.stalks.some(({ id, by, cut, lands }) => id === ownerId && by === 'foe' && between(cut, 0, lands)) || (state.ferry?.id === ownerId && between(state.ferry.strikes, 0, FERRY.pole.winds));

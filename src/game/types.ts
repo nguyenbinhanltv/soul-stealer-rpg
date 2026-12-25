@@ -13,7 +13,7 @@
 export type BiomeId = 'spring' | 'summer' | 'autumn' | 'winter';
 export type BladeArchetype = 'slash' | 'pierce' | 'crush';
 export type BladeTier = 1 | 2 | 3 | 4 | 5;
-export type EnemyKind = 'husk' | 'wisp' | 'kasa' | 'toad' | 'mada' | 'brute' | 'gate' | 'warden' | 'rival' | 'dragon' | 'giant';
+export type EnemyKind = 'husk' | 'wisp' | 'kasa' | 'toad' | 'spider' | 'mada' | 'brute' | 'gate' | 'warden' | 'rival' | 'dragon' | 'giant';
 
 /**
  * How the blades stand around the ronin, how a volley leaves him, and what they do for him meanwhile.
@@ -124,6 +124,8 @@ export interface PlayerState {
   invulnLeft: number;
   /** The water ghost that has him by the legs, or 0. */
   heldBy: number;
+  /** Seconds for which the silk of a web he has walked into still clings to him. */
+  webbed: number;
   /** Whoever is about to strike him with something his sword can turn, 0 for nobody, and the seconds until it lands. */
   threatId: number;
   threatIn: number;
@@ -145,7 +147,7 @@ export interface PlayerState {
  * ride    flat under his feet
  * dart    shooting on ahead after he has leapt off
  */
-export type BladePhase = 'orbit' | 'wheel' | 'aim' | 'flight' | 'hold' | 'recall' | 'ride' | 'dart';
+export type BladePhase = 'orbit' | 'wheel' | 'aim' | 'flight' | 'hold' | 'recall' | 'ride' | 'dart' | 'snared';
 
 /** The simulation owns the full pose in every phase, so views only interpolate it. */
 export interface BladeState {
@@ -213,6 +215,11 @@ export type EnemyAnim =
  * pounce  the leap onto the ronin, belly first
  * croak   it has digested what it swallowed, and a ring goes out from it
  *
+ * A silk spider has two:
+ *
+ * spin    hangs a web between herself and the ronin
+ * pounce  the same leap as that of a toad, legs first
+ *
  * A water ghost has two:
  *
  * grasp   its hands come up out of the water
@@ -236,6 +243,7 @@ export type AttackId =
   | 'rush'
   | 'tongue'
   | 'pounce'
+  | 'spin'
   | 'croak'
   | 'grasp'
   | 'drag'
@@ -846,6 +854,30 @@ export interface GroveState {
   fades: number;
 }
 
+/**
+ * What has torn a web: his steel, his step, somebody he has sent flying, the weight of more blades than it can hold, its age,
+ * or the end of the one who spun it.
+ */
+export type WebCause = 'steel' | 'step' | 'body' | 'weight' | 'age' | 'widow';
+
+/** Thiên La, a web that a silk spider has hung across the pond. */
+export interface WebState {
+  id: number;
+  /** The foot of its middle, and the heading in which she looked when she hung it: straight through it. */
+  x: number;
+  z: number;
+  heading: number;
+  /** Seconds since she hung it, and since it tore, or -1. */
+  age: number;
+  torn: number;
+  by: WebCause;
+  /** Where it tore, in metres from its middle to the left of its heading, and the way the blow went: 1 along the heading, -1 against it. */
+  at: number;
+  blown: 1 | -1;
+  /** Ids of the blades that stick in it. */
+  held: number[];
+}
+
 /** Vong Thuyền, the boat of the dead, on its way across the pond. */
 export interface FerryState {
   id: number;
@@ -907,6 +939,7 @@ export interface SimState {
   toll: TollState;
   grove: GroveState;
   /** Null as long as it is not on the pond. */
+  webs: WebState[];
   ferry: FerryState | null;
   /** Enemy the blades are locked on, or 0. */
   lockId: number;
@@ -1091,6 +1124,12 @@ export type GameEvent =
   | { type: 'bambooFall'; stalkId: number; by: BambooCause; x: number; z: number; heading: number; length: number; count: number }
   /** He has dashed past a stalk along this unit vector, and it throws him on. */
   | { type: 'bambooSpring'; stalkId: number; x: number; z: number; dirX: number; dirZ: number }
+  /** A spider has hung a web here. A blade sticks in it; or it is torn, and so many blades come free, on their way to her if it was his doing. */
+  | { type: 'webSpun'; webId: number; enemyId: number; x: number; z: number; heading: number }
+  | { type: 'snared'; webId: number; bladeId: number; x: number; y: number; z: number; dirX: number; dirZ: number }
+  | { type: 'webTorn'; webId: number; by: WebCause; x: number; z: number; heading: number; at: number; blown: 1 | -1; freed: number }
+  /** He has walked into one, and it clings to him. */
+  | { type: 'webbed'; x: number; z: number }
   /** The warden of a season draws a figure on the pond (the first as his sword goes in), and each strikes a moment later. */
   | { type: 'artDraw'; season: BiomeId; round: number; enemyId: number; x: number; z: number }
   | { type: 'artStrike'; season: BiomeId; x: number; z: number; figures: readonly TelegraphState[] }

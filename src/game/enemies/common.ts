@@ -19,6 +19,7 @@ export const CLIPS: Record<EnemyKind, { spawn: number; hurt: number; death: numb
   wisp: { spawn: 0.9, hurt: 0.25, death: 0.7 },
   kasa: { spawn: 0.9, hurt: 0.25, death: 0.7 },
   toad: { spawn: 0.9, hurt: 0.25, death: 0.8 },
+  spider: { spawn: 0.9, hurt: 0.25, death: 0.9 },
   mada: { spawn: 0.9, hurt: 0.25, death: 0.8 },
   brute: { spawn: 1.1, hurt: 0.3, death: 1 },
   gate: { spawn: 1.8, hurt: 0.3, death: 2.2 },

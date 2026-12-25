@@ -117,6 +117,7 @@ export function cueFor(event: GameEvent): Cue | null {
     }
     case 'enemySpawn':
       if (event.kind === 'gate') return { sound: 'gong', rate: 0.85, gain: 1, x: event.x };
+      if (event.kind === 'spider' && !event.trait) return { sound: 'dash', rate: 0.75, gain: 0.5, x: event.x };
       return event.trait ? { sound: 'roar', rate: 1.7, gain: 0.35, x: event.x } : null;
     case 'wardBreak':
       return { sound: 'frost', rate: 1.35, gain: 0.8, x: event.x };
@@ -197,6 +198,15 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'frost', rate: 0.6, gain: 0.6, x: event.x };
     case 'poleStrike':
       return { sound: 'boom', rate: 1.4, gain: 0.6, x: event.x };
+    // Silk is drawn out, a blade rings dully as it sticks, and a web gives with a rip; the last one drops without a sound.
+    case 'webSpun':
+      return { sound: 'dash', rate: 1.7, gain: 0.6, x: event.x };
+    case 'snared':
+      return { sound: 'catch', rate: 0.8, gain: 0.7, x: event.x };
+    case 'webTorn':
+      return event.by === 'steel' || event.by === 'weight' ? { sound: 'slash', rate: 1.8, gain: 1.1, x: event.x } : event.by === 'age' ? null : { sound: 'ash', rate: 1.9, gain: 0.7, x: event.x };
+    case 'webbed':
+      return { sound: 'dodge', rate: 0.55, gain: 0.7, x: event.x };
     // The deepest of them all, and a dull knock when it has no voice.
     case 'toll':
       return event.full ? { sound: 'gong', rate: 0.56, gain: 1.5, x: event.x } : { sound: 'catch', rate: 0.42, gain: 0.9, x: event.x };

@@ -79,6 +79,8 @@ const MOOD: Record<BladePhase, { glow: number; aura: number; flame: number; open
   recall: { glow: 1.8, aura: 0.45, flame: 0.8, open: 0.6, whirl: 0.8 },
   ride: { glow: 1.7, aura: 0.35, flame: 0.7, open: 0.2, whirl: 0.4 },
   dart: { glow: 2.1, aura: 0.7, flame: 1, open: 0, whirl: 1 },
+  // It struggles in the silk: dimmed, and half open.
+  snared: { glow: 0.8, aura: 0.1, flame: 0, open: 0.5, whirl: 0.2 },
 };
 /** What is added to a blade at his side that undoes the enemy he has locked on to: it flares up when it scents it, and then smoulders. Of the flame hardly an ember is left. */
 const CALLED = { glow: 0.9, aura: 0.5, flame: 0.9, open: 0.6, smoulder: 0.62, ember: 0.16 };

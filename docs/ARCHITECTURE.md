@@ -120,6 +120,16 @@ A toad (`enemies/toad.ts`) is the only enemy that touches souls. `isLoose` in `o
 
 The tip of the tongue has a position of its own in the simulation, with the one before it, so the picture can glide between them. `Gullet` (`actors/gullet.ts`) moves the bones of the tongue there after the clips have played, and does the same for belly and stars. To the clips those bones are at rest.
 
+## Silk spiders
+
+A spider (`enemies/spider.ts`) walks round the ronin at `SPIDER.lurks` metres and hangs a web in front of her whenever `placeFor` finds room for one. Her leap is that of the toad: both hand a `PounceSpec` to `enemies/pounce.ts`.
+
+`webs.ts` owns `SimState.webs`. A web is a line on the ground as wide as `SPIDER.web.half` to either side, with a height, and everything goes by one question: where does the way of something in this tick cross that line (`crossing`)? `catchBlades` asks it for whatever flies, from the last position of the blade to the new one, so nothing is too fast for it. A blade that sticks gets the phase `snared` and does nothing but wait; the volley counts it as gone and is ready again without it. `walkThrough` asks the same for the ronin, `wrap` for a foe somebody has sent flying, `flashWebs` for One Flash. His slash uses the reach of its form (`cutWebs`), and all other steel goes through `sweptBySteel`, which bamboo and lanterns use as well.
+
+When he tears a web, `letGo` turns every blade in it into a `dart`, the same as one he has leapt off, aimed at whoever hung it. When it tears by itself they just come home. A web asks every tick whether its owner still lives, so nobody has to tell it that she has fallen.
+
+`vfx/webs.ts` draws all of them in one call: a sheet for each web, with threads worked out in the shader so that they stay thin from any distance, and a second one laid on the ground along the light, which is its shadow. A blade that sticks pushes a dent into the sheet, and a cut parts it at `WebState.at`.
+
 ## Water ghosts
 
 A ghost (`enemies/mada.ts`) is under water whenever it swims or waits. `isSunken` in `enemies/common.ts` says so from its animation alone, and `isHittable` asks it, so no blade, lightning or lock has to know about ghosts. Bodies pass over one that is sunken. Only `dredge`, called where a mountain breaker lands, looks for them there.

@@ -83,6 +83,22 @@
       "recover": 0.45, "hurt": 0.25, "stagger": 0.7, "death": 0.8
     }
   },
+  "spider": {
+    "maxTriangles": 11500,
+    "maxDrawCalls": 4,
+    "height": [1.0, 1.5],
+    "nodes": ["spider_body"],
+    "bones": [
+      "root", "body", "abdomen", "jaws", "socket_core", "socket_silk",
+      "upper1_L", "lower1_L", "upper2_L", "lower2_L", "upper3_L", "lower3_L", "upper4_L", "lower4_L",
+      "upper1_R", "lower1_R", "upper2_R", "lower2_R", "upper3_R", "lower3_R", "upper4_R", "lower4_R"
+    ],
+    "clips": {
+      "spawn": 0.9, "idle": 2.0, "move": 0.3,
+      "spin_windup": 0.7, "spin": 0.4, "pounce_windup": 0.75, "pounce": 0.5,
+      "recover": 0.5, "hurt": 0.25, "stagger": 0.7, "death": 0.9
+    }
+  },
   "mada": {
     "maxTriangles": 9500,
     "maxDrawCalls": 3,

@@ -50,6 +50,7 @@ import { createToads } from './toads';
 import { createTollEffects } from './toll';
 import { createTrails } from './trails';
 import { createTraits } from './traits';
+import { createWebs } from './webs';
 import { createWheel } from './wheel';
 
 export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
@@ -87,6 +88,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createRushes(kit),
     createHurls(kit),
     createToads(kit),
+    createWebs(kit),
     createGhosts(kit),
     createGateEffects(kit),
     createGroveEffects(kit),

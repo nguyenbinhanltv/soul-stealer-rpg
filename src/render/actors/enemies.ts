@@ -8,9 +8,9 @@ import type { Shape } from './body';
 import { EnemyView, Species, type CrowdKind } from './enemyView';
 
 /** The most of each kind the waves can put on the field at once. */
-const POOL: Record<CrowdKind, number> = { husk: 20, wisp: 9, kasa: 7, toad: 4, mada: 3, brute: 6, warden: 1 };
+const POOL: Record<CrowdKind, number> = { husk: 20, wisp: 9, kasa: 7, toad: 4, spider: 3, mada: 3, brute: 6, warden: 1 };
 /** How many of them can fall in two at the same time. */
-const HALVED: Record<CrowdKind, number> = { husk: 5, wisp: 2, kasa: 3, toad: 1, mada: 0, brute: 2, warden: 1 };
+const HALVED: Record<CrowdKind, number> = { husk: 5, wisp: 2, kasa: 3, toad: 1, spider: 1, mada: 0, brute: 2, warden: 1 };
 const KINDS = Object.keys(POOL) as CrowdKind[];
 
 /** The fire in the warden's lantern, before and after he loses his temper. */

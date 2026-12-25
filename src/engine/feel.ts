@@ -22,7 +22,7 @@ const END = 1;
 export const ALWAYS = 2;
 
 /** How heavily they fall. Lords have an end of their own. */
-const HEFT: Record<EnemyKind, number> = { husk: 1, wisp: 0.8, toad: 1, mada: 1, kasa: 1.2, brute: 2.2, gate: 0, warden: 0, rival: 0, dragon: 0, giant: 0 };
+const HEFT: Record<EnemyKind, number> = { husk: 1, wisp: 0.8, toad: 1, spider: 1.2, mada: 1, kasa: 1.2, brute: 2.2, gate: 0, warden: 0, rival: 0, dragon: 0, giant: 0 };
 const ELITE = 0.8;
 /** What he does with his own hands, as opposed to his flying blades. */
 const BY_HAND: ReadonlySet<DamageSource> = new Set<DamageSource>(['katana', 'issen', 'parry', 'hurl', 'turned', 'crescent']);
@@ -93,6 +93,8 @@ export class Feeling {
         return { kick: [event.dirX, event.dirZ, 0.07], ...(event.left === 0 ? { stop: 0.07 } : null) };
       case 'poleStrike':
         return { shake: 0.2 };
+      case 'webTorn':
+        return event.by === 'steel' ? { kick: along(event.heading, 0.05 * event.blown) } : null;
       case 'enemySpawn':
         return event.kind === 'gate' ? { shake: 0.4 } : null;
       case 'seized':

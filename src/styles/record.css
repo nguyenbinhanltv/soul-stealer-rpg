@@ -189,6 +189,25 @@
   margin-top: 20px;
 }
 
+/* Twelve foes and three families of blades, all at once on a low screen. */
+@media (max-height: 899px) {
+  .record__entry {
+    min-height: 30px;
+  }
+  .record__name {
+    font-size: 21px;
+  }
+  .record__blades {
+    margin-top: 12px !important;
+  }
+  .record__tier {
+    min-height: 32px;
+  }
+  .record__family .glyph {
+    height: 29px;
+  }
+}
+
 @media (max-width: 1180px), (max-height: 760px) {
   .record {
     grid-template-columns: 260px minmax(0, 1fr) 280px;
@@ -218,6 +237,15 @@
   }
   .record__advice {
     font-size: 14px;
+  }
+}
+
+@media (max-height: 760px) {
+  .record__entry {
+    min-height: 28px;
+  }
+  .record__tier {
+    min-height: 29px;
   }
 }
 

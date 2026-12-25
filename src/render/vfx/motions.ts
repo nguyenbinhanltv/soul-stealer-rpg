@@ -26,6 +26,8 @@ const HANGING: SparkRecipe = { kind: 'drop', life: [0.9, 1.7], size: [0.035, 0.0
 const MIST_COLOR = new Color('#cfdbe4');
 /** Seconds after the sim's spawn event at which most of the body breaks the surface. */
 const SURFACE = [0, 0.16];
+/** And after which one who comes down on a thread has arrived. */
+const LANDS = 0.62;
 
 export function createMotions(kit: Kit): SceneSystem {
   const { ctx, clock, walls, marks, glints, sparks, shards, debris } = kit;
@@ -49,6 +51,11 @@ export function createMotions(kit: Kit): SceneSystem {
     const size = e.trait ? ELITE.size : 1;
     const boss = isBoss(e);
     const r = radius * size;
+    if (e.kind === 'spider') {
+      // She comes from above, and only touches the water.
+      crown(e.x, e.z, r * 0.9, height * 0.3, 0.45, LANDS, 0.6);
+      return;
+    }
     for (const delay of SURFACE) crown(e.x, e.z, r * (delay ? 0.8 : 1.15), height * (delay ? 0.55 : 0.4), boss ? 0.95 : 0.6, delay, 0.75);
     sparks.burst(DROPS, 8 + 14 * r, e.x, 0, e.z, 0, 0.3, 0, COLORS.slash, 0.75 + r * 0.45, 0, 0.22);
     sparks.burst(MIST, 2 + 3 * r, e.x, 0.15, e.z, 0, 0, 0, MIST_COLOR, 0.7 + r * 0.6, 0.05, 0.15);

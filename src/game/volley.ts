@@ -18,6 +18,7 @@ import { letLoose } from './relics';
 import { carry, dart, watchRide } from './ride';
 import type { BladeArchetype, FormationId } from './types';
 import { setAction } from './vitals';
+import { hangIn, isScreened } from './webs';
 import { driveWheel, formWheel, mayRelease, pickPrey, ride, spinWheel } from './wheel';
 import { emit, findEnemy, type Blade, type Enemy, type World } from './world';
 
@@ -84,6 +85,9 @@ export function updateBlades(w: World): void {
         break;
       case 'dart':
         dart(w, blade);
+        break;
+      case 'snared':
+        hangIn(w, blade);
         break;
     }
   }
@@ -580,7 +584,7 @@ function cutAlong(w: World, blade: Blade, multiplier: number, source: BladeArche
   const width = reach * TIER_SCALE[blade.tier];
   for (const enemy of w.state.enemies) {
     if (!isHittable(enemy) || blade.struck.includes(enemy.id)) continue;
-    if (distanceToPath(blade, enemy.x, enemy.z) > width + enemy.radius) continue;
+    if (distanceToPath(blade, enemy.x, enemy.z) > width + enemy.radius || isScreened(w, blade, enemy)) continue;
     blade.struck.push(enemy.id);
     const marked = spendMark(w, blade, enemy);
     strikeEnemy(w, enemy, {

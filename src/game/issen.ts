@@ -16,10 +16,11 @@ import { addFervor } from './progression';
 import { callLightning } from './thunder';
 import type { EnemyKind, EnemyState, PlayerState } from './types';
 import { setAction } from './vitals';
+import { flashWebs } from './webs';
 import { emit, findEnemy, type Enemy, type Player, type World } from './world';
 
 /** The small ones fall to anything, so only those worth it are marked. */
-const WORTHY: ReadonlySet<EnemyKind> = new Set(['brute', 'gate', 'kasa', 'toad', 'mada', 'warden', 'rival', 'dragon', 'giant']);
+const WORTHY: ReadonlySet<EnemyKind> = new Set(['brute', 'gate', 'kasa', 'toad', 'spider', 'mada', 'warden', 'rival', 'dragon', 'giant']);
 /** Ways past somebody with their back to the rim or a lantern, as angles off the straight one. */
 const WAYS_PAST = [0, 0.5, -0.5, 1, -1, 1.5, -1.5];
 /** Metres that must lie between him and the edge of whoever he has passed. */
@@ -156,6 +157,7 @@ export function landIssen(w: World): void {
   callLightning(w, struck);
   partStalks(w);
   flashLamps(w);
+  flashWebs(w);
   // The next one may follow at once.
   player.dashCooldownLeft = 0;
   emit(w, { type: 'issenLand', x, z, dirX: dashX, dirZ: dashZ, count: struck.length });

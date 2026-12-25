@@ -42,6 +42,7 @@ import type {
   TelegraphState,
   TollState,
   TongueState,
+  WebState,
 } from './types';
 
 export interface Player extends PlayerState {
@@ -221,6 +222,11 @@ export interface Grove extends GroveState {
   stalks: Stalk[];
 }
 
+export interface Web extends WebState {
+  /** The spider who hung it. */
+  ownerId: number;
+}
+
 export interface Ferry extends FerryState {
   /** The wave it came with. Once that is over, it hurries. */
   wave: number;
@@ -268,6 +274,7 @@ export interface State extends SimState {
   cores: Core[];
   grove: Grove;
   ferry: Ferry | null;
+  webs: Web[];
   rival: Rival | null;
 }
 
@@ -380,6 +387,7 @@ export function createPlayer(facing = 0): Player {
     dashCooldown: PLAYER.dashCooldown,
     invulnLeft: 0,
     heldBy: 0,
+    webbed: 0,
     threatId: 0,
     threatIn: 0,
     parrySide: 0,
@@ -481,6 +489,7 @@ export function createWorld(): World {
       toll: createToll(),
       grove: createGrove(),
       ferry: null,
+      webs: [],
       guard: createGuard(),
       lockId: 0,
       wave: { number: 1, remaining: 0, phase: 'intermission', timer: 0 },

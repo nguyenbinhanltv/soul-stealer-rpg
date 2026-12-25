@@ -35,7 +35,7 @@ const HEAVY_STAGGER = 0.4;
 const BIG_HIT = 0.3;
 /** Blows do this much more to whoever is wide open. */
 const OPEN_BONUS = 1.35;
-const WEIGHT = { husk: 1, wisp: 0.9, kasa: 1.2, toad: 1.8, mada: Infinity, brute: 4, gate: Infinity, warden: Infinity, dragon: Infinity, giant: Infinity, rival: 9 } as const;
+const WEIGHT = { husk: 1, wisp: 0.9, kasa: 1.2, toad: 1.8, spider: 1.6, mada: Infinity, brute: 4, gate: Infinity, warden: Infinity, dragon: Infinity, giant: Infinity, rival: 9 } as const;
 
 /** What a flying blade does to whatever it strikes. */
 export const damageOf = (w: World, blade: Blade) =>
