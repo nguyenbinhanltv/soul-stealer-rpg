@@ -235,7 +235,7 @@ interface Ripple {
 }
 
 export function createWater(ctx: RenderContext): SceneSystem {
-  const { env, scene, renderer, camera, anchors } = ctx;
+  const { env, scene, renderer, camera, anchors, meter } = ctx;
   const { palette } = env;
 
   const target = new WebGLRenderTarget(4, 4, {
@@ -360,10 +360,12 @@ export function createWater(ctx: RenderContext): SceneSystem {
     // Last frame's shadow map is good enough in a rippling mirror.
     const autoUpdate = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
+    meter.begin('mirror');
     renderer.setRenderTarget(target);
     renderer.clear();
     renderer.render(scene, mirror);
     renderer.setRenderTarget(null);
+    meter.end();
     renderer.shadowMap.autoUpdate = autoUpdate;
   };
 

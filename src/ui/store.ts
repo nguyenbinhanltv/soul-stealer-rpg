@@ -4,11 +4,13 @@ import type { SoundLevel } from '../audio/Soundscape';
 import type { Span } from '../../server/protocol';
 import type { DuelRecord, Verdict } from '../engine/duels';
 import type { PadBrand } from '../engine/gamepad';
+import type { Downfall, Windup } from '../engine/ledger';
 import type { RunRecord } from '../engine/record';
 import { BLANK, type SoulRecord } from '../engine/souls';
-import type { BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, EnemyKind, Exhibit, FormationId, LordKind, OathId, OmenId, VolleyState, WavePhase } from '../game/types';
+import type { Bane, BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, DamageSource, EnemyKind, Exhibit, FormationId, LordKind, OathId, OmenId, VolleyState, WavePhase } from '../game/types';
 import type { BoardView, Entry, Own } from '../net/ladder';
 import type { QualityLevel } from '../render/contracts';
+import type { PassCosts } from '../render/meter';
 import type { PaintStyle } from '../render/painting';
 
 /** `dead` is the end of a run, `verdict` that of a duel, `picture` a run that waits while he paints. */
@@ -43,12 +45,26 @@ export interface HudBanner {
 export interface PerfSample {
   fps: number;
   frameMs: number;
+  /** Milliseconds of a frame that the page itself is at work. */
+  scriptMs: number;
   calls: number;
   triangles: number;
   geometries: number;
   textures: number;
   programs: number;
   dpr: number;
+  passes: PassCosts | null;
+}
+
+/** What the inspector shows of the fight. */
+export interface FightSample {
+  windups: readonly Windup[];
+  /** Seconds for which the game still holds its breath, and the share of the last five it has. */
+  hitstop: number;
+  halted: number;
+  /** What he deals out a second, and what he has suffered in this run. The most first. */
+  dealt: readonly (readonly [DamageSource, number])[];
+  suffered: readonly (readonly [Bane, number])[];
 }
 
 export interface HudState {
@@ -150,8 +166,12 @@ export interface HudState {
   /** The page is older than the leaderboard, so its runs no longer count. */
   outdated: boolean;
   banner: HudBanner | null;
+  /** What brought him down in the last run. */
+  downfall: Downfall | null;
+  /** The inspector is open. `fight` is null as long as it is not. */
   debug: boolean;
   perf: PerfSample;
+  fight: FightSample | null;
   quality: QualityLevel;
   sound: SoundLevel;
 }
@@ -224,8 +244,10 @@ export const INITIAL_HUD: HudState = {
   own: { state: 'idle' },
   outdated: false,
   banner: null,
+  downfall: null,
   debug: false,
-  perf: { fps: 0, frameMs: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, programs: 0, dpr: 1 },
+  perf: { fps: 0, frameMs: 0, scriptMs: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, programs: 0, dpr: 1, passes: null },
+  fight: null,
   quality: 'high',
   sound: 'full',
 };

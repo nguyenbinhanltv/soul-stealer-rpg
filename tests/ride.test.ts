@@ -105,11 +105,11 @@ describe('riding a blade', () => {
     const w = Object.assign(world(field), { lastId: 1e6 });
     expect(player.invulnLeft).toBe(0);
     expect(seizePlayer(w, 1, 0, 1)).toBe(false);
-    sendShockwave(w, player.x, player.z + 3, 6, 12, 20);
+    sendShockwave(w, player.x, player.z + 3, 6, 12, { by: 'brute', damage: 20 });
     field.run(0.5, HOLD);
     expect(player.hp).toBe(hp);
     expect(player.action).toBe('ride');
-    strikePlayer(Object.assign(w, { bell: null }), 10, 0, -1);
+    strikePlayer(Object.assign(w, { bell: null }), 'husk', 10, 0, -1);
     expect(player.hp).toBeLessThan(hp);
     field.run(TICK * 2, HOLD);
     expect(player.action).toBe('hurt');

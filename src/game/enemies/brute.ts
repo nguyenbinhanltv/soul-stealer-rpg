@@ -88,5 +88,5 @@ function slam(w: World, brute: Enemy): void {
   const struck = inCircle(w, x, z, SLAM.radius);
   if (struck) hurtPlayer(w, brute);
   if (w.state.wave.number < RING_WAVE) return;
-  sendShockwave(w, x, z, RING.radius, RING.speed, brute.damage * RING.damage);
+  sendShockwave(w, x, z, RING.radius, RING.speed, { by: brute.kind, damage: brute.damage * RING.damage });
 }

@@ -17,6 +17,7 @@ import {
 } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { QualitySettings } from './contracts';
+import type { PassMeter } from './meter';
 import { Painter, type PaintStyle } from './painting';
 import type { BiomePalette } from './palette';
 
@@ -175,6 +176,7 @@ export class PostPipeline {
 
   constructor(
     private readonly renderer: WebGLRenderer,
+    private readonly meter: PassMeter,
     quality: QualitySettings,
   ) {
     this.bloom = quality.bloom;
@@ -256,19 +258,24 @@ export class PostPipeline {
 
   /** `style` and `reach`, how far the camera is from what it looks at, count only for a painting. */
   render(scene: Scene, camera: PerspectiveCamera, palette: BiomePalette, time: number, style: PaintStyle = 'plain', reach = 1): void {
-    const { renderer } = this;
+    const { renderer, meter } = this;
     const painter = style === 'plain' ? null : this.painter;
+    meter.begin('scene');
     renderer.setRenderTarget(this.sceneTarget);
     renderer.clear();
     renderer.render(scene, camera);
+    meter.end();
 
     if (this.bloom) {
+      meter.begin('bloom');
       this.blit(this.prefilter, this.sceneTarget, this.mips[0]);
       for (let i = 1; i < MIPS; i++) this.blit(this.down, this.mips[i - 1], this.mips[i]);
       this.up.uniforms.uWeight.value = 0.8;
       for (let i = MIPS - 1; i > 0; i--) this.blit(this.up, this.mips[i], this.mips[i - 1], false);
+      meter.end();
     }
 
+    meter.begin('grade');
     const u = this.final.uniforms;
     u.tScene.value = this.sceneTarget.texture;
     u.tBloom.value = this.bloom ? this.mips[0].texture : null;
@@ -287,7 +294,9 @@ export class PostPipeline {
     this.quad.material = this.final;
     this.quad.render(renderer);
     const { depthTexture } = this.sceneTarget;
+    // To the inspector the brush is part of the grading.
     if (painter && depthTexture && style !== 'plain') painter.paint(style, depthTexture, camera, reach);
+    meter.end();
   }
 
   dispose(): void {

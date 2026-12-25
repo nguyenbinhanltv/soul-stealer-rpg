@@ -155,7 +155,7 @@ describe('thuy hoa', () => {
     soul.fervor = 0.2;
     field.tap({ dash: true });
     const before = soul.fervor;
-    strikePlayer(worldOf(field), 10, 0, 1);
+    strikePlayer(worldOf(field), 'husk', 10, 0, 1);
     // A dodge is worth a little as it is.
     expect(soul.fervor - before).toBeGreaterThan(BOUND.tide.fervor);
     expect(soul.fervor - before).toBeLessThan(BOUND.tide.fervor + 0.1);
@@ -190,14 +190,14 @@ describe('lien giap', () => {
     const { player, stats } = field.state;
     const w = worldOf(field);
     healPlayer(w, 30);
-    strikePlayer(w, 10, 1, 0);
+    strikePlayer(w, 'husk', 10, 1, 0);
     expect(player).toMatchObject({ hp: player.maxHp, mail: 21, action: 'idle' });
     expect(player.invulnLeft).toBe(PLAYER.hurtInvuln);
     expect(only(w.events, 'mailStruck')).toEqual([{ type: 'mailStruck', kept: 9, left: 21 }]);
     expect(only(w.events, 'playerHit')).toHaveLength(0);
     expect(stats.damageTaken).toBe(0);
     player.invulnLeft = 0;
-    strikePlayer(w, 30, 1, 0);
+    strikePlayer(w, 'husk', 30, 1, 0);
     expect(player).toMatchObject({ hp: player.maxHp - 6, mail: 0, action: 'hurt' });
     expect(only(w.events, 'playerHit')).toMatchObject([{ damage: 6 }]);
   });
@@ -206,7 +206,7 @@ describe('lien giap', () => {
     const field = bound('mail');
     const w = worldOf(field);
     healPlayer(w, 30);
-    drainPlayer(w, 5);
+    drainPlayer(w, 'mada', 5);
     expect(field.state.player.hp).toBe(field.state.player.maxHp);
     expect(only(w.events, 'drain')).toHaveLength(0);
   });

@@ -303,7 +303,7 @@ function croak(w: World, toad: Enemy): void {
   const { x, z, damage } = toad;
   release(w, toad, 'croak', CROAK.attack);
   if (strikesNow(w, toad) && inCircle(w, x, z, TOAD.croak * sizeOf(toad))) hurtPlayer(w, toad);
-  sendShockwave(w, x, z, TOAD.ring.radius, TOAD.ring.speed, damage * TOAD.ring.damage);
+  sendShockwave(w, x, z, TOAD.ring.radius, TOAD.ring.speed, { by: toad.kind, damage: damage * TOAD.ring.damage });
   toad.belly = 0;
   if (isAlive(toad)) toad.hp = Math.min(toad.maxHp, toad.hp + Math.round(toad.maxHp * TOAD.mends));
 }

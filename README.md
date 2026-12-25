@@ -131,7 +131,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Send fire back | J or left mouse button as it reaches you | X as it reaches you | Slash |
 | Turn a blow aside | J or left mouse button, once, as the ring closes | X, once, as the ring closes | Slash |
 | Change season | 1, 2, 3, 4 |  | Buttons at the top right |
-| Performance panel | F3 or `` ` `` |  | Button at the top right |
+| Inspector: what a frame costs, what goes on in the fight | F3 or `` ` `` |  | Button at the top right, without the fight |
 | Sound on or off | M |  | Button on the title, levels in the pause menu |
 | Paint this moment | V | In the pause menu | In the pause menu |
 | Pause | Esc or P | Menu | Button at the top right |
@@ -160,6 +160,7 @@ Open the address it prints. The models are already in the repository, so Blender
 | `pnpm build` | Production build in `dist/` |
 | `pnpm verify:web` | Plays the build in headless Chromium and fails on any console error |
 | `pnpm verify` | All of the checks above plus `assets:check`, one line for each |
+| `pnpm verify:web --part sharp --against <build>` | Fails if a sharp screen is drawn 10 % slower than in another build: a `dist` folder or an address |
 | `pnpm start` | Builds a release and serves it on this computer |
 | `pnpm assets:build`, `pnpm assets:check` | Rebuild the models; check them against their contract |
 

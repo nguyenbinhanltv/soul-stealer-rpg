@@ -264,7 +264,7 @@ export function sweep(w: World): void {
   for (const enemy of enemies) if (isAlive(enemy)) defeat(w, enemy);
   for (const { x, y, z, kind } of projectiles) emit(w, { type: 'projectileEnd', x, y, z, kind });
   projectiles.length = 0;
-  for (const ring of shockwaves) ring.spent = true;
+  for (const ring of shockwaves) ring.blow = null;
   for (const wall of billows) wall.spent = true;
 }
 

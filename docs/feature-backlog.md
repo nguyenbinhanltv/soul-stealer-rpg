@@ -4,6 +4,13 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: an inspector, and who felled him
+
+- After a fall he is told who felled him, and who hurt him most if more than one did.
+- The performance panel (F3) says what each pass of a frame costs in draw calls, triangles and time on the graphics card. On a wide screen it also shows the fight: hit-stop, who is about to strike, damage a second by source, harm done by whom. Players load none of it before they open it.
+- `pnpm verify:web --against <build>` draws four busy scenes at twice the pixel density in this build and in another, taking turns, and fails if one of them takes 10 % longer. `--software` plays without a graphics card. CI plays the parts `fight` and `screens` that way; a release does not wait for them yet.
+- No change to the rules. How it works: [ARCHITECTURE.md](ARCHITECTURE.md#the-inspector). Tests in `tests/ledger.test.ts` and `tests/meter.test.ts`, pictures from `pnpm verify:web --part screens,ladder`.
+
 ### 2026-12-25: a lighter first visit
 
 - The first visit loads 8.0 MB instead of 11.8, a third less. On a line of 16 Mbit that is about two seconds. All models together went from 19.9 to 15.6 MB, which makes room for new ones under the limit of 20.
@@ -496,4 +503,4 @@ What was added after the first release, newest first, and what may come next.
 
 ## Ideas
 
-- A sandbox with a combat inspector (11 of 20).
+- A sandbox to try things out in (11 of 20). The inspector that was to go with it is there.

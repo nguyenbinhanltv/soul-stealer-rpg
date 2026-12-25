@@ -151,7 +151,7 @@ describe('an oath', () => {
     for (const field of [free, bound]) devour(worldOf(field), 0, 1, 0, 2);
     expect(bound.state.soul.gauge).toBe(free.state.soul.gauge * SWORN.hunted.souls);
     expect(haste(worldOf(bound))).toBeCloseTo(SWORN.hunted.haste, 6);
-    for (const field of [free, bound]) strikePlayer(worldOf(field), 20, 0, 1);
+    for (const field of [free, bound]) strikePlayer(worldOf(field), 'husk', 20, 0, 1);
     const lost = ({ state }: Field) => state.player.maxHp - state.player.hp;
     expect([lost(free), lost(bound)]).toEqual([20, 20 * SWORN.hunted.wounds]);
   });

@@ -105,12 +105,12 @@ function drag(w: World, ghost: Enemy): void {
     player.heldBy = 0;
     // Whoever it lets go was not quick enough, and nothing spares him this.
     player.dodgeLeft = player.invulnLeft = 0;
-    strikePlayer(w, ghost.damage * last, player.x - ghost.x, player.z - ghost.z);
+    strikePlayer(w, ghost.kind, ghost.damage * last, player.x - ghost.x, player.z - ghost.z);
     finishAttack(w, ghost, w.rng.range(...GRASP.rest));
     return;
   }
   const before = Math.floor((ghost.animTime - TICK) / every);
-  if (ghost.animTime >= every && Math.floor(ghost.animTime / every) > before) drainPlayer(w, ghost.damage * damage);
+  if (ghost.animTime >= every && Math.floor(ghost.animTime / every) > before) drainPlayer(w, ghost.kind, ghost.damage * damage);
 }
 
 // --- Its hold on him ------------------------------------------------------------------------

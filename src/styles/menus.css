@@ -335,17 +335,17 @@
 .fallen__entry[inert] {
   opacity: 0;
 }
+/* The rows stand close together: after a run with many gifts the button has to stay in sight. */
 .fallen__figures {
   width: 320px;
   max-width: 100%;
-  padding: 14px 0;
+  padding: 10px 0;
   border: solid var(--rule);
   border-width: 1px 0;
 }
 .fallen__figure {
   display: flex;
   justify-content: space-between;
-  padding: 4px 0;
 }
 .fallen__figure dt {
   color: var(--text-soft);

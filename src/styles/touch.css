@@ -158,6 +158,14 @@
   grid-template-columns: auto;
 }
 
+/* The thumbs come first: without the fight the inspector is short, and where it still lies over them it lets every touch through. */
+.ui[data-touch='true'] .perf {
+  pointer-events: none;
+}
+.ui[data-touch='true'] .perf__fight {
+  display: none;
+}
+
 /* Nobody has these keys at hand. */
 .ui[data-touch='true'] .key-hint {
   display: none;

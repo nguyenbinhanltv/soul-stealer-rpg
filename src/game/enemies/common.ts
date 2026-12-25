@@ -249,7 +249,7 @@ export function finishAttack(w: World, enemy: Enemy, rest: number): void {
 export function hurtPlayer(w: World, enemy: Enemy, share = 1): void {
   const { player } = w.state;
   if (player.dodgeLeft === 0 && turnsAside(w, enemy)) return;
-  strikePlayer(w, enemy.damage * share, player.x - enemy.x, player.z - enemy.z);
+  strikePlayer(w, enemy.kind, enemy.damage * share, player.x - enemy.x, player.z - enemy.z);
 }
 
 // --- Being hit ----------------------------------------------------------------------

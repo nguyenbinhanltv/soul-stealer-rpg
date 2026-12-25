@@ -188,6 +188,9 @@ export interface BladeState {
  */
 export type EliteTrait = 'aegis' | 'volatile' | 'shade';
 
+/** Who or what can hurt him: a foe, the core that a volatile elite leaves behind, or lightning from the sky. */
+export type Bane = EnemyKind | 'core' | 'sky';
+
 /** `slip` belongs to shades: gone up in smoke, and halfway through somewhere else. */
 export type EnemyAnim =
   | 'spawn'
@@ -925,7 +928,7 @@ export type GameEvent =
   | { type: 'dodge'; x: number; z: number }
   /** That dodge came at the last moment, and the pond goes still. */
   | { type: 'still'; x: number; z: number; duration: number }
-  | { type: 'playerHit'; damage: number; dirX: number; dirZ: number }
+  | { type: 'playerHit'; by: Bane; damage: number; dirX: number; dirZ: number }
   | { type: 'playerHeal'; amount: number }
   /** The mail has taken this much of a blow, and has this much left. */
   | { type: 'mailStruck'; kept: number; left: number }
@@ -963,7 +966,7 @@ export type GameEvent =
   | { type: 'seized'; enemyId: number; x: number; z: number }
   | { type: 'freed'; enemyId: number; x: number; z: number; torn: boolean }
   /** One pull has cost him this much. */
-  | { type: 'drain'; damage: number; x: number; z: number }
+  | { type: 'drain'; by: Bane; damage: number; x: number; z: number }
   /** A mountain breaker has thrown it out of the water. */
   | { type: 'dredge'; enemyId: number; x: number; z: number }
   | { type: 'groundImpact'; x: number; z: number; radius: number; hostile: boolean }

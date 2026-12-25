@@ -344,7 +344,7 @@ function land(w: World, warden: Enemy, mind: WardenMind): void {
 
 function sendRing(w: World, warden: Enemy, mind: WardenMind): void {
   const { radius, speed, damage } = LEAP.ring;
-  sendShockwave(w, mind.ringX, mind.ringZ, radius, speed, warden.damage * damage);
+  sendShockwave(w, mind.ringX, mind.ringZ, radius, speed, { by: warden.kind, damage: warden.damage * damage });
 }
 
 function shootAt(w: World, warden: Enemy, angle: number): void {
