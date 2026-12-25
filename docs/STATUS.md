@@ -13,7 +13,7 @@ As of 25 December 2026. The vertical slice is complete and live at https://soul-
 | Book of souls | Thirteen foes and fifteen blades to be turned about in 3D, with a tale, advice and a count of the fallen; foes he has met show what they do, and the others are drawn in ink. Kept in the browser |
 | Duels | Anybody in the book he has met, called out alone or in a group of up to fourteen, with the same three blades every time; best time and three marks for each. The marks open four more ways to begin a run |
 | Leaderboard | Best run of every player, for all time, for every week of the last year, and for the trial of each of the last 30 days, one run that is the same for everybody. The server plays each run again before it counts. Pages, details of a run, another name, a second device, and the way off it; daily copies: [leaderboard-plan.md](leaderboard-plan.md) |
-| Sound | 44 synthesised effects and instruments and a flute that is blown live; music for each season that follows how hot the fight is, and a theme for each lord; three volume levels |
+| Sound | 44 synthesised effects and instruments and a flute that is blown live; music for each season that follows how hot the fight is, and a theme for each lord; volumes of their own for music and effects |
 | Interface | HUD, touch controls, gamepads with their own key caps and vibration, pause, quality levels, who felled him and who hurt him most, an inspector for what a frame costs and what goes on in the fight, and a picture mode that paints the moment in ink or as a woodblock print and saves it |
 | Delivery | A push to `main` builds and tests the image, and Argo CD rolls it out: [DEPLOYMENT.md](DEPLOYMENT.md) |
 

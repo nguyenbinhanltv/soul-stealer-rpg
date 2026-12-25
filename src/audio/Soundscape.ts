@@ -13,7 +13,6 @@ import { ROOT, SOUND_NAMES, soundOf, type SoundName } from './sounds';
 
 export type SoundLevel = 'off' | 'soft' | 'full';
 
-const LEVEL_KEY = 'hon-kiem.sound';
 const MASTER: Record<SoundLevel, number> = { off: 0, soft: 0.32, full: 1 };
 const MUSIC = 0.75;
 /** The music hears still water from below: highest pitch that gets through, in hertz, then when he hardly hears it himself, and with nothing in the way. */
@@ -54,23 +53,6 @@ const BREATH = [0.14, 2.2] as const;
 /** Anything a player does that browsers may count as consent to sound. */
 const GESTURES = ['pointerup', 'touchend', 'keydown', 'click'] as const;
 
-export function readLevel(): SoundLevel {
-  try {
-    const stored = localStorage.getItem(LEVEL_KEY);
-    return stored === 'off' || stored === 'soft' ? stored : 'full';
-  } catch {
-    return 'full'; // storage can be blocked
-  }
-}
-
-function saveLevel(level: SoundLevel): void {
-  try {
-    localStorage.setItem(LEVEL_KEY, level);
-  } catch {
-    // Kept for this visit only.
-  }
-}
-
 /** A fader for the sound itself and one for what it sends to the reverb. */
 interface Bus {
   dry: GainNode;
@@ -107,13 +89,15 @@ export class Soundscape {
   private raining = false;
   private heardTo = ABOVE;
   private paused = false;
+  /** What the player wants of each, 0..1. */
+  private readonly volumes = { music: 1, effects: 1 };
   private loudness = MUSIC;
   private asideUntil = 0;
   private asleep = false;
   private soulStep = 0;
   private lastSoul = 0;
 
-  constructor(private volume: SoundLevel = readLevel()) {
+  constructor(private volume: SoundLevel = 'full') {
     for (const type of GESTURES) window.addEventListener(type, this.wake, { signal: this.abort.signal, passive: true });
   }
 
@@ -136,11 +120,18 @@ export class Soundscape {
 
   setLevel(level: SoundLevel): void {
     this.volume = level;
-    saveLevel(level);
     this.wake();
     const { mixer } = this;
     if (mixer) mixer.output.gain.setTargetAtTime(MASTER[level], mixer.context.currentTime, 0.05);
     this.settle();
+  }
+
+  /** How loud the music is, with wind and rain, and how loud all that happens in the fight: 0..1 each. */
+  setVolumes(music: number, effects: number): void {
+    Object.assign(this.volumes, { music, effects });
+    const { mixer } = this;
+    // The music follows with the next frame.
+    if (mixer) for (const { gain } of [mixer.effects.dry, mixer.effects.wet]) gain.setTargetAtTime(effects, mixer.context.currentTime, 0.05);
   }
 
   /** Falls silent while the page is hidden. */
@@ -305,7 +296,7 @@ export class Soundscape {
   /** The music makes room for what matters more, and comes back slowly. */
   private stepAside({ music }: Mixer, now: number): void {
     const aside = now < this.asideUntil;
-    const loudness = MUSIC * (this.paused ? PAUSED : 1) * (aside ? ASIDE : 1);
+    const loudness = MUSIC * this.volumes.music * (this.paused ? PAUSED : 1) * (aside ? ASIDE : 1);
     if (loudness === this.loudness) return;
     for (const { gain } of [music.dry, music.wet]) gain.setTargetAtTime(loudness, now, aside ? 0.06 : 0.3);
     this.loudness = loudness;
@@ -328,8 +319,8 @@ export class Soundscape {
       faders.wet.connect(echo);
       return faders;
     };
-    const effects = bus(1, output);
-    const music = bus(MUSIC, veil);
+    const effects = bus(this.volumes.effects, output);
+    const music = bus(MUSIC * this.volumes.music, veil);
 
     // Wind: endless noise through a band that slowly wanders.
     const air = new AudioBufferSourceNode(context, { buffer: noiseLoop(context), loop: true });
@@ -357,7 +348,7 @@ export class Soundscape {
     // Everything set before belongs to the old silence.
     this.biome = null;
     this.heardTo = ABOVE;
-    this.loudness = MUSIC;
+    this.loudness = MUSIC * this.volumes.music;
     this.asideUntil = 0;
     this.raining = false;
     this.nextStep = 0;

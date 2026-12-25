@@ -109,8 +109,10 @@ const isHushed = ({ enemies, offer, player, wheel }: Readonly<SimState>) =>
   (player.action === 'sheathe' || (player.home && player.action === 'idle')) && !offer && wheel.presence === 0 && !enemies.some(({ hp }) => hp > 0);
 
 export class CameraRig {
-  /** Scales shake; the app lowers it for people who prefer reduced motion. */
+  /** Scales shake. The player says how much of it there is. */
   shakeScale = 1;
+  /** Whether it may leave him, for an entrance, a last stroke or a new season. */
+  looks = true;
 
   private readonly shot: Shot = { ...TITLE };
   private readonly focus = new Vector3(0, TITLE.lift, 0);
@@ -167,7 +169,7 @@ export class CameraRig {
 
   /** Steps back for a while, unless motion is to be kept low. */
   behold(seconds: number): void {
-    if (this.shakeScale === 1) this.beheld = seconds;
+    if (this.looks) this.beheld = seconds;
   }
 
   /** Goes a little way towards the last of a wave, and a little nearer, and lets go again. */
@@ -177,14 +179,14 @@ export class CameraRig {
 
   /** Leaves the ronin for a moment and shows how a boss rises, unless motion is to be kept low. Says whether it does. */
   present(id: number, kind: EnemyKind): boolean {
-    if (this.shakeScale !== 1 || !hasEntrance(kind)) return false;
+    if (!this.looks || !hasEntrance(kind)) return false;
     this.rising = new Entrance(id);
     return true;
   }
 
   /** Cuts to the last stroke against a lord, unless motion is to be kept low. He comes to a stand at (x, z). Says whether it does. */
   conclude(lord: Readonly<EnemyState>, x: number, z: number): boolean {
-    if (this.shakeScale !== 1) return false;
+    if (!this.looks) return false;
     this.rising = null;
     this.finale = new Finale(lord, { x, z }, Math.max(1.05, lord.height * 0.38), this.view.yaw);
     return true;
@@ -271,7 +273,7 @@ export class CameraRig {
     const boss = sim.boss ? sim.enemies.find((e) => e.id === sim.boss?.enemyId) : undefined;
     const gate = boss ? undefined : sim.enemies.find((e) => e.kind === 'gate');
     const strays = sim.phase === 'playing' && (sim.fox?.maze?.dens.some(({ gone }) => gone < 0) ?? false);
-    const want = sim.phase === 'gallery' ? this.open(sim, time) : sim.phase === 'title' ? TITLE : sim.phase === 'dead' ? DEAD : sim.myriad.active ? CALL : strays ? MAZE : boss ? (boss.kind === 'giant' ? COLOSSUS : BOSS) : gate ? GATE : sim.ordeal && sim.ordeal.phase !== 'passes' ? ORDEAL : this.beheld > 0 ? SEASON : this.shakeScale === 1 && isHushed(sim) ? (sim.crane.phase === 'away' ? HUSH : HUSH_WINGED) : PLAY;
+    const want = sim.phase === 'gallery' ? this.open(sim, time) : sim.phase === 'title' ? TITLE : sim.phase === 'dead' ? DEAD : sim.myriad.active ? CALL : strays ? MAZE : boss ? (boss.kind === 'giant' ? COLOSSUS : BOSS) : gate ? GATE : sim.ordeal && sim.ordeal.phase !== 'passes' ? ORDEAL : this.beheld > 0 ? SEASON : this.looks && isHushed(sim) ? (sim.crane.phase === 'away' ? HUSH : HUSH_WINGED) : PLAY;
     const damp = (from: number, to: number, rate: number) => (this.snapped ? MathUtils.damp(from, to, rate, dt) : to);
 
     this.fitLens(want);

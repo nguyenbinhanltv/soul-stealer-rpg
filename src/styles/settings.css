@@ -1,0 +1,113 @@
+/* The settings lie over the title or the pause, and only the scene shows through. */
+
+.ui[data-settings='true'] .menu:not(.settings) {
+  opacity: 0;
+}
+.settings {
+  display: grid;
+  justify-items: center;
+  background: rgb(var(--ink) / 0.9);
+}
+.settings__sheet {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  gap: 24px;
+  align-self: center;
+  width: min(720px, 100%);
+  height: 100%;
+  min-height: 0;
+  max-height: 900px;
+}
+.settings__list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: solid var(--rule);
+  border-width: 1px 0;
+  scrollbar-color: rgb(var(--paper) / 0.4) transparent;
+  scrollbar-width: thin;
+}
+.settings__list:is(:focus-visible, :where([data-pad]) :focus) {
+  outline-offset: -2px;
+  box-shadow: none;
+}
+.settings__part {
+  padding: 18px 0 14px;
+}
+.settings__part + .settings__part {
+  border-top: 1px solid var(--rule);
+}
+.settings__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  gap: 0 24px;
+}
+.settings__label {
+  font-size: 17px;
+  line-height: 1.3;
+}
+.settings__hint {
+  display: block;
+  color: var(--text-faint);
+  font-size: 14px;
+}
+.settings__line .choice {
+  margin-right: 0;
+}
+.settings__sample {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 7px;
+  background: #ff3a1f;
+  transform: rotate(45deg);
+}
+.settings__sample[data-color='yellow'] {
+  background: #ffe11f;
+}
+.settings__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 32px;
+}
+
+/* What warns him, in the other of its two colours. */
+.ui[data-warning='yellow'] {
+  --danger: 224 186 30;
+  --danger-text: 250 226 118;
+}
+
+@media (max-width: 900px), (max-height: 560px) {
+  .settings__sheet {
+    gap: 12px;
+  }
+  .settings__part {
+    padding: 10px 0 6px;
+  }
+  .settings__line {
+    min-height: 42px;
+  }
+  .settings__label {
+    font-size: 15px;
+  }
+  .settings__hint {
+    font-size: 13px;
+  }
+}
+/* Short and wide: the buttons move up beside the title, and the list gets the height. */
+@media (max-height: 560px) {
+  .settings__sheet {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+  }
+  .settings__list {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .settings__foot {
+    grid-row: 1;
+    grid-column: 2;
+  }
+}

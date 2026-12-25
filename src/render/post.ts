@@ -90,6 +90,7 @@ uniform float uDrain;
 uniform float uFade;
 uniform float uStill;
 uniform float uInk;
+uniform float uYellow;
 uniform float uFrame;
 uniform vec4 uRing; // centre, radius in screen heights, strength
 uniform vec3 uShadowTint;
@@ -107,10 +108,11 @@ vec3 toneMap(vec3 c) {
   return mix(filmic(c), c / peak * filmic(vec3(peak)).r, 0.5);
 }
 
-/** The season loses its colour, red maples and all; only what burns red or shines like souls keeps it. */
+/** The season loses its colour, red maples and all; only what warns him or shines like souls keeps it. */
 vec3 hush(vec3 c) {
   float peak = max(max(c.r, c.g), max(c.b, 1e-3));
-  float danger = smoothstep(0.5, 0.74, (c.r - max(c.g, c.b)) / peak) * smoothstep(0.4, 0.75, peak);
+  float heat = mix(smoothstep(0.5, 0.74, (c.r - max(c.g, c.b)) / peak), smoothstep(0.46, 0.66, (min(c.r, c.g) - c.b) / peak), uYellow);
+  float danger = heat * smoothstep(0.4, 0.75, peak);
   float soul = smoothstep(0.34, 0.62, (min(c.g, c.b) - c.r) / peak) * smoothstep(0.25, 0.6, peak);
   vec3 ink = dot(c, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.7, 0.9, 1.1) * (1.0 - 0.72 * uInk);
   return mix(c, ink, 0.8 * (1.0 - max(danger, soul)));
@@ -163,12 +165,14 @@ export interface Feedback {
   still: number;
   /** Night falls on everything that is neither soul nor danger. */
   ink: number;
+  /** Yellow is what warns him, instead of red. */
+  yellow: boolean;
   /** A ring of bent light: its centre on the screen, its radius in screen heights, its strength. */
   readonly ring: Vector4;
 }
 
 export class PostPipeline {
-  readonly feedback: Feedback = { hurt: 0, drain: 0, fade: 0, still: 0, ink: 0, ring: new Vector4() };
+  readonly feedback: Feedback = { hurt: 0, drain: 0, fade: 0, still: 0, ink: 0, yellow: false, ring: new Vector4() };
 
   private sceneTarget: WebGLRenderTarget;
   private readonly mips: WebGLRenderTarget[] = [];
@@ -213,6 +217,7 @@ export class PostPipeline {
       uFade: { value: 0 },
       uStill: { value: 0 },
       uInk: { value: 0 },
+      uYellow: { value: 0 },
       /** How dark the corners are. A painter wants them light. */
       uFrame: { value: 1 },
       uRing: { value: this.feedback.ring },
@@ -360,6 +365,7 @@ export class PostPipeline {
     u.uFade.value = this.feedback.fade;
     u.uStill.value = this.feedback.still;
     u.uInk.value = this.feedback.ink;
+    u.uYellow.value = Number(this.feedback.yellow);
     u.uShadowTint.value.copy(palette.shadowTint);
     u.uHighlightTint.value.copy(palette.highlightTint);
     u.uExposure.value = palette.exposure;

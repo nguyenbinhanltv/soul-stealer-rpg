@@ -236,8 +236,9 @@
     margin-top: 4px;
   }
   .title__start {
+    grid-column: 1 / -1;
     margin: 12px 0 20px;
-    gap: 6px 22px;
+    gap: 0 22px;
   }
   /* Whoever has marks from duels knows the controls, and there is no room for both. */
   .title:has(.arms) .controls {
@@ -294,9 +295,6 @@
   .paused__side {
     width: 400px;
     padding-left: 32px;
-  }
-  .paused__side .choice {
-    margin-bottom: 10px;
   }
   .counters {
     margin-top: 14px;
@@ -397,9 +395,6 @@
   .ui:is([data-touch='true'], [data-pad]) .title .controls--compact {
     display: none;
   }
-  .title:has(.arms) .title__name span {
-    display: inline;
-  }
   .arms__what {
     display: none;
   }
@@ -410,8 +405,11 @@
     width: 364px;
     padding-left: 20px;
   }
-  .paused__settings {
-    gap: 20px;
+}
+
+@media (max-height: 350px) {
+  .title:has(.arms) .title__name span {
+    display: inline;
   }
 }
 

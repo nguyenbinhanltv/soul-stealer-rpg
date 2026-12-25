@@ -163,7 +163,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Turn a blow aside | J or left mouse button, once, as the ring closes | X, once, as the ring closes | Slash |
 | Change season | 1, 2, 3, 4 |  | Buttons at the top right |
 | Inspector: what a frame costs, what goes on in the fight | F3 or `` ` `` |  | Button at the top right, without the fight |
-| Sound on or off | M |  | Button on the title, levels in the pause menu |
+| Sound on or off | M |  | Button on the title, volumes in the settings |
 | Paint this moment | V | In the pause menu | In the pause menu |
 | Pause | Esc or P | Menu | Button at the top right |
 

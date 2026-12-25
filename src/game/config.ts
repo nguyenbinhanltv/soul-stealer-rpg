@@ -1210,7 +1210,7 @@ export const TEMPER = { name: 'Tôi Luyện', meaning: 'Tempering', hp: 3, damag
 export const OMENS_FROM = 3;
 
 /** Nhật Luyện: one run for everybody, with an omen over it from the first wave on. What it is made of is up to its seed (daily.ts). */
-export const DAILY = { name: 'Nhật Luyện', meaning: 'Trial of the day', rule: 'The same run for everybody until midnight in Greenwich. Take it as often as you like: your best counts.' } as const;
+export const DAILY = { name: 'Nhật Luyện', meaning: 'Trial of the day', rule: 'One run for everybody, until midnight in Greenwich. The best of your tries counts.' } as const;
 export const OMEN_ORDER: readonly OmenId[] = ['storm', 'blood', 'eclipse'];
 
 /** `rule` is told when it begins, `brief` stays on the screen, `awaits` ends the sentence that names the next season. */

@@ -27,7 +27,7 @@ export const PAGES: Record<EnemyKind, Page> = {
     name: 'Ô Quỷ',
     meaning: 'Paper umbrella',
     tale: 'Left out in the rain for a hundred years, until it learned to hop home by itself.',
-    advice: 'It skims along the red strip like a spinning blade. Stand in front of a stone lantern, step aside, and it reels.',
+    advice: 'It skims along the glowing strip like a spinning blade. Stand in front of a stone lantern, step aside, and it reels.',
   },
   brute: {
     name: 'Thạch Quỷ',

@@ -175,7 +175,7 @@ export function createFerry(ctx: RenderContext): SceneSystem {
   const swing = new Quaternion();
   const place = new Matrix4();
   const calm = SOUL_COLOR.clone().lerp(new Color(1, 1, 1), 0.35).multiplyScalar(1.15);
-  const wild = HOSTILE_COLOR.clone().multiplyScalar(4.2);
+  const wild = new Color();
   let id = 0;
   /** How far he has lifted the pole, how deep it has gone, how far he looks after the ronin, and how low he bows. */
   let lift = 0;
@@ -290,7 +290,7 @@ export function createFerry(ctx: RenderContext): SceneSystem {
       }
       stab.scale.setScalar(1);
       thrust(frame.foeDt);
-      temper.color.lerpColors(calm, wild, stab.visible && struck < STAB.stays ? 1 : anger);
+      temper.color.lerpColors(calm, wild.copy(HOSTILE_COLOR).multiplyScalar(4.2), stab.visible && struck < STAB.stays ? 1 : anger);
       if (!ferry || ferry.waits > 0) {
         for (const thing of drawn) if (thing !== stab) thing.visible = false;
         id = 0;

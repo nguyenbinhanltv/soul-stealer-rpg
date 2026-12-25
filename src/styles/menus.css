@@ -172,10 +172,9 @@
   flex-wrap: wrap;
   align-items: center;
   margin: 30px 0 48px;
-  gap: 12px 28px;
+  gap: 4px 28px;
 }
 .title__start .button {
-  flex: none;
   white-space: nowrap;
 }
 .title__outdated {
@@ -254,7 +253,9 @@
   color: var(--text);
 }
 
-.title__sound {
+.title__tools {
+  display: flex;
+  gap: 4px;
   position: absolute;
   top: var(--top);
   right: var(--right);
@@ -339,16 +340,6 @@
   width: 444px;
   padding-left: 64px;
   border-left: 1px solid var(--rule);
-}
-.paused__settings {
-  display: flex;
-  gap: 40px;
-}
-.paused__side .choice {
-  margin-block: 2px 26px;
-}
-.paused__side .controls {
-  margin-top: 12px;
 }
 .counters {
   margin-top: 34px;
