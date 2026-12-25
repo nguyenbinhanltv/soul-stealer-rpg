@@ -75,5 +75,5 @@ Tiers I and II wear the first form, III and IV the second, V the third.
 1. Outlines, measurements and paint in one place: `scripts/blender/models/blades.py` describes every weapon once, and both the mesh and its picture come from that. The picture is painted by code: steel, bronze, jade, iron, ornament. Codex refuses to draw weapons, so the concept sheet is made of the same paintings.
 2. The nine models, checked against `scripts/assets/contract.json` and `tests/weapons.test.ts`.
 3. In the game: pieces (`living.ts`), silk (`silks.ts`) and sword light (`swordLight.ts`) in `src/render/actors`, icons and names in the HUD.
-4. Effects in `src/render/vfx`: `formation.ts`, `multitude.ts` with `phantoms.ts`, `seals.ts`.
+4. Effects in `src/render/vfx`: `formation.ts`, `phantoms.ts`, `seals.ts`.
 5. Each step is looked at from the camera of the game and up close, then `pnpm typecheck`, `test`, `build`, `assets:check` and `verify:web`.

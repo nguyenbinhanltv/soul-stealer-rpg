@@ -14,7 +14,7 @@ Nothing to install and no account. It needs WebGL 2 with hardware acceleration, 
 
 The ronin slashes by himself. You decide where he stands, when he dashes, and when his blades fly. Every kill leaves souls. They heal him, quicken his sword and forge new blades.
 
-- **Up to six flying blades** in three families, moon sabres, thunder swords and mountain breakers. They lock on, strike and cut their way home. Two alike merge into one of the next tier, up to the fifth.
+- **Up to six flying blades** in three families, moon sabres, thunder swords and mountain breakers. They lock on, strike and cut their way home, and whatever they do is a stroke of the brush. Two alike merge into one of the next tier, up to the fifth.
 - **Three formations.** The peacock throws all blades at one enemy, the golden bell takes a blow for him, and the wild geese sweep side by side while he runs faster.
 - **Sword fingers.** *Kiếm Chỉ*: hold the volley instead of tapping it, and he points at one foe after another, one for every blade. Each blade gets the foe it undoes best, and strikes it harder when he lets go. He walks slowly meanwhile and cannot slash.
 - **Thieves.** Moon toads snatch loose souls out of the air and hop away with them. Fell one before it has digested them, and they come back with interest.
@@ -24,7 +24,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **A bamboo grove.** *Trúc Lâm*: in the second wave of every zone bamboo breaks out of the pond. What the ronin cuts falls the way he strikes, on whoever stands there. What a brute breaks falls on friend and foe alike, and a red strip shows where. A stalk he leaves standing bends as he dashes past and throws him on, ready to dash again.
 - **The boat of the dead.** *Vong Thuyền*: in the first wave of every zone from the sixth wave on a boat with the head of a bird goes round the dais, souls in lanterns along its side. Cut them down before it is gone. The ferryman's pole comes up under whoever comes near, a red ring shows where, and once his last lantern has fallen he bows and gives back a little life.
 - **Counters.** Moon sabres cut a second soul out of a drowned husk, open a toad's belly and take a ghost's hands off, thunder swords tear lanterns and umbrellas out of whatever they are about to do, and mountain breakers crack stone and a spider's shell until they give way, and smash in the doors of a gate.
-- **Divine weapons.** At the fifth tier a blade awakens. Where it strikes, a sabre leaves a moon in the pond that draws enemies in, a thunder sword calls lightning, and a breaker raises mountains.
+- **Divine weapons.** At the fifth tier a blade awakens, and the creature that lives in it rises out of the pond: the Lạc bird of the bronze drums, a river dragon, or the golden turtle with a mountain on its back. Where it strikes, a sabre leaves a moon in the pond that draws enemies in, a thunder sword calls lightning, and a breaker raises mountains.
 - **Waves without end**, each harder than the last, through all four seasons. Every fifth brings a boss: a stone warden with an art for each season, the ronin's own reflection, a dragon that puts the whole pond under water, a skeleton as tall as a house, or a fox with nine burning tails. When one of them rises, the camera goes down to meet it, and a brush writes its name.
 - **The fox in the mirror.** *Cửu Vĩ Hồ* carries a ninth of her life on each of her tails, and it goes out with it. She springs again and again, and brings her tails down over her head. Then comes *Mê Hồn*: mist falls, the pond wells up over the stones until all of it is one still mirror, and she sits round the dais three times over, later five times. Only one of them has a reflection. Strike her, and she loses a tail and her balance. Strike a shadow, and it bursts into flames.
 - **The last stroke.** *Đoạn Hồn*: a boss whose strength is spent does not fall. It goes down on its knees and waits for five seconds, its fire guttering. Dash through it, from as far as nine metres, and the picture cuts to the edge of the water: everything turns to ink, the sword goes home, and behind his back the giant slides apart in two halves. The dragon rears up for one last cry, and the skull of the giant skeleton splits from top to bottom.
@@ -55,7 +55,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 
 | | |
 |---|---|
-| ![Blades circling the ronin as a wheel of light](docs/images/blade-wheel.jpg) | ![The stone warden calling giant blossoms down on the pond](docs/images/warden.jpg) |
+| ![Blades circling the ronin, each at the head of a broad stroke of ink](docs/images/blade-wheel.jpg) | ![The stone warden calling giant blossoms down on the pond](docs/images/warden.jpg) |
 | The blade wheel | The warden's art of spring |
 | ![A stone brute bursting along glowing cracks](docs/images/counter.jpg) | ![Red strips on the ground showing where the reflection will cut](docs/images/reflection.jpg) |
 | A mountain breaker undoes stone | Tâm Ma, his own reflection |
@@ -63,8 +63,10 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Summer | The warden's art of summer |
 | ![The pond in autumn, in red and amber light](docs/images/autumn.jpg) | ![The pond in winter, frozen and covered in snow](docs/images/winter.jpg) |
 | Autumn | Winter |
-| ![A waning moon in the pond, with enemies drawn into it](docs/images/moon.jpg) | ![Golden lightning leaping from a sword to a crowd](docs/images/thunder.jpg) |
+| ![A waning moon in the pond, with enemies drawn into it](docs/images/moon.jpg) | ![Blue lightning leaping from a sword to a crowd](docs/images/thunder.jpg) |
 | An awakened moon sabre | An awakened thunder sword |
+| ![A long-billed bird of dark ink with silver feathers spreads its wings over the ronin and his fan of blades](docs/images/spirit-bird.jpg) | ![A river dragon of blue ink winds itself up on the stones before the ronin, lightning at its head](docs/images/spirit-dragon.jpg) |
+| The Lạc bird goes into a moon sabre | The dragon goes into a thunder sword |
 | ![A bronze toad with seven glowing stars on its back, hopping away](docs/images/toad.jpg) | ![The toad in the air above a red circle on the ground](docs/images/toad-leap.jpg) |
 | A moon toad on the run with stolen souls | It leaps, and the ground shows where |
 | ![A black spider with a white theatre mask on her back behind a web that stands across the pond, two swords stuck in it](docs/images/spider.jpg) | ![The ronin has cut the web in two, and the swords shoot out of it at the spider](docs/images/spider-torn.jpg) |
@@ -83,7 +85,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Her tails come down one after the other | Her soul sends a fire after each of them |
 | ![Black hair spread on the water beside the ronin, with a pale forehead in the middle](docs/images/ghost.jpg) | ![A pale woman with black hair risen to the waist, her hands round the legs of the ronin](docs/images/ghost-holds.jpg) |
 | Ma Da, the water ghost, on its way | It has him: dash to tear free |
-| ![Hundreds of swords of light raining down on a crowd round the ronin](docs/images/myriad.jpg) | ![A sword of light as tall as a house, point down over the platform, with twelve small swords in a ring round its guard](docs/images/myriad-one.jpg) |
+| ![Hundreds of swords of light raining down on a crowd round the ronin](docs/images/myriad.jpg) | ![A sword of black steel as tall as a house, point down over the platform, with a turtle, wings and a dragon on its guard and twelve small swords in a ring round it](docs/images/myriad-one.jpg) |
 | Ten thousand swords | Return to one |
 | ![A gate with a tiled roof and a bronze face above it, red light between its open doors, drowned husks coming down its steps](docs/images/gate.jpg) | ![The gate with cracked doors and small cyan flames in a row on its ridge](docs/images/gate-broken.jpg) |
 | Quỷ Môn, the ghost gate, stands open | Its doors smashed in, with stolen souls on the ridge |
@@ -91,7 +93,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Trúc Lâm: he fells the bamboo on a crowd | What a brute breaks falls on friend and foe |
 | ![A long dark boat with the head of a bird at its bow and cyan lanterns along its side, one of them just cut down by the ronin](docs/images/ferry.jpg) | ![The boat goes by while the ferryman, in a crown of feathers, lifts his pole over a red ring under the ronin's feet](docs/images/ferry-pole.jpg) |
 | Vong Thuyền: he cuts a soul lantern down | The ferryman does not let go of them easily |
-| ![The ronin standing side-on upon a glowing sword that leaves two lines of light on the water, by the shore](docs/images/ride.jpg) | ![The ronin back on his feet, and the sword shooting ahead of him between streaks of light](docs/images/ride-dart.jpg) |
+| ![The ronin standing side-on upon a glowing sword that leaves strokes of blue ink on the water, by the shore](docs/images/ride.jpg) | ![The ronin back on his feet, and the sword shooting ahead of him behind a dragon of ink](docs/images/ride-dart.jpg) |
 | Riding the sword along the shore | He leaps off, and it shoots on |
 | ![The ronin alone on a pond that has risen over the stones, in the middle of a dark whirl of clouds that the water mirrors](docs/images/ordeal.jpg) | ![A bolt of lightning striking the raised sword of the ronin and running on into every one of his flying blades, inside a wide red ring](docs/images/ordeal-caught.jpg) |
 | Độ Kiếp: the clouds close over him | Dẫn Lôi: the great bolt goes into his blades |
@@ -123,7 +125,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Kiếm Ngân: the stone remembers | For a while |
 | ![The title with the controls listed as gamepad buttons](docs/images/gamepad-title.jpg) | ![The pause menu with the shapes of a PlayStation controller](docs/images/gamepad.jpg) |
 | With a gamepad in hand | Every maker's own names |
-| ![The ronin pointing with two fingers, five swords round him, each tied by a thread of light to a sign over a foe of its own](docs/images/point.jpg) | ![The first sword has struck its mark in a burst of light, and the others are on their way](docs/images/point-away.jpg) |
+| ![The ronin pointing with two fingers, five swords round him, each tied by a thread of light to a sign over a foe of its own](docs/images/point.jpg) | ![The first swords are on their way, one of them behind a dragon of ink, and the others wait](docs/images/point-away.jpg) |
 | Kiếm Chỉ: a foe for every blade | And each finds its own |
 | ![The fight as an ink painting on paper: a black ronin before a stone giant, a gate and bare pines in pale wash behind them, and a red seal with a snowflake](docs/images/picture-ink.jpg) | ![The fight as a woodblock print in orange and blue, with black outlines and a red seal with a maple leaf](docs/images/picture-print.jpg) |
 | Họa Quyển: a moment in ink | Or cut in wood |
@@ -227,7 +229,7 @@ Commit the GLB files together with the manifest. The game requests each model wi
 | [Endless waves](docs/endless-plan.md) | Design of the difficulty curve and of the first leaderboard |
 | [The whole leaderboard](docs/leaderboard-plan.md) | Replay check, past weeks, the player's own line, copies |
 | [Flying blades](docs/flying-blades-plan.md) | Design of the nine weapons |
-| [Soul swords](docs/soul-swords-plan.md) | Plan for their next look: ink, bronze and three spirits |
+| [Soul swords](docs/soul-swords-plan.md) | How they came to look as they do: ink, bronze and three spirits |
 | [Rebuild plan](docs/rebuild-plan.md) | How the ronin was made, and what is to follow |
 
 ## Troubleshooting

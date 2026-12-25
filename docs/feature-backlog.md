@@ -4,6 +4,16 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Tam Linh, nine swords in ink and the three spirits in them
+
+- Steps 3 to 6 in [soul-swords-plan.md](soul-swords-plan.md). The other eight flying weapons have shapes of their own: moon sabres that grow wings and feathers, thunder swords guarded by a dragon, with a storm in the split steel, iron slabs on the shell of a turtle that split open.
+- Whatever they do is a stroke of the brush. A sabre sweeps a broad one and sheds feathers, a slender sword draws a line, a slab falls as a column of ink and throws up a crown of stone. On the way home they leave dry hairs, the wheel is a ring of calligraphy, and two that become one wind up in ink.
+- When a blade comes to the fifth tier its creature rises behind the ronin and goes into it: the Lạc bird, the river dragon or the turtle with a mountain on its back. With each power of that blade it is there again for a moment.
+- The great sword of *Vạn Kiếm Quy Tông* is black steel with all three on its guard, and comes down in ink.
+- The signs on the screen are nine instead of three, drawn from the models. In the book the stroke or the creature of a blade stands behind it.
+- Red warnings are easier to see than before, on snow as well: strokes and light cover about half as much of a foe who is about to strike.
+- Only the picture: rules, runs and the leaderboard are untouched. New in `src/render/vfx/` are `pens.ts`, `sweeps.ts`, `stamps.ts`, `spirits.ts` and `pages.ts`, in `scripts/assets/` there is `glyphs.mjs`. No new sounds, no credits.
+
 ### 2026-12-25: Độ Kiếp, the ordeal
 
 - Whoever rises to a new rank is tried by heaven for it, as in the tales of those who seek to become immortal. Once the last foe of the wave has fallen, the clouds wind up over the pond, and lightning comes down on him: three bolts for the first rank, one more for every rank after that, nine at most. Every rank with a name of its own is tried for, and beyond those one in three.

@@ -252,6 +252,57 @@ Left the game before step 1, in the middle *Tử Điện* as built, right the dr
 
 **What the others get from it.** The mould is there for the bird and the turtle, and *Thiên Cổ* can take over the head. The picture of the brush has thirteen marks, among them those for sweeps, the way home and splashes. So steps 3 and 4 should need neither credits nor new tools, only shapes.
 
+### Step 3, as built
+
+![The nine weapons as they are in the game](concepts/swords-built.jpg)
+
+- All nine are cut and cast by the workshop, without a credit: the bird and the turtle came out of the same mould as the dragon. Together they have 30,073 triangles of 40,000, the heaviest 6,952 of 7,000. `blades.glb` is 1.5 MB.
+- The dragon of *Tử Điện* guards *Thiên Cổ* too, there with two tongues of steel, a storm between them, six swords of light and six drums that wheel round the guard.
+- Three new sheets of ink, for feathers, the bird and the turtle, brought the picture of the brush to twenty-one marks on 1024 x 2048 pixels. It adds 0.1 MB.
+
+### Step 4, as built
+
+| | In the plan | Built |
+|---|---|---|
+| Sweep | One crescent, feathers at its end | One broad stroke along the way of the sword. Feathers come loose where it strikes as well |
+| Fall | A column, a crown of stone, a black ring, cracks of jade | The same, with a dry scratch on the way up |
+| Thrust of the slender sword | Not told apart | One thin line without a dragon, which begins with the third tier |
+| Way home | Dry | Dry hairs, for all of them |
+| Wheel | Six strokes | One for each blade, as a ring of calligraphy |
+| Merging, and a new blade | Both run into ink and swirl | The same |
+| Powers of the last tier | In the colours of the family | The same: silver, lightning blue and jade instead of gold |
+
+The swarm of ghost swords and the streaks of light in the colours of glass are gone.
+
+Warnings are as easy to see as before. Measured like step 2, against the build of step 2, with six mixed blades and with two heavy ones, on stone and on snow:
+
+| | Six | Six, snow | Heavy | Heavy, snow |
+|---|---|---|---|---|
+| Of the foe's body changed by strokes and light, on average before | 3.8 % | 3.6 % | 2.4 % | 2.3 % |
+| The same now | 2.1 % | 1.8 % | 0.9 % | 0.6 % |
+| The most in one picture, before | 11.4 % | 11.8 % | 13.8 % | 13.4 % |
+| The same now | 8.6 % | 7.5 % | 6.4 % | 3.4 % |
+
+Of the red in the field on the ground at least 99.7 % is left everywhere.
+
+### Step 5, as built
+
+![The bird, the dragon and the turtle](concepts/swords-spirits-built.jpg)
+
+- They rise behind him in 1.6 seconds and go into their blade. The first of a family in a run is as large as the picture above his back allows, about four metres and not seven: more than that would leave the picture or cover the fight. Later ones are smaller and shorter.
+- With each power its blade sets loose the creature is there again for three quarters of a second, a little under half as large, where it strikes. Half a second was too short to see the turtle behind the dust.
+- They take the place of the pillar of gold and the face of the drum. The dragon is a ribbon with a head, the bird a body with two wings, the turtle one print, all in the two batches that strokes and prints have anyway: no further draw call.
+- With reduced motion they stand still, fade in and out, and there is no lightning.
+
+### Step 6, as built
+
+- **HUD**: nine signs, drawn from the models themselves by `scripts/assets/glyphs.mjs`, so that a sign always is the weapon. They are used wherever a blade is named, on the leaderboard too.
+- **The book**: behind a turning blade stands the stroke it writes, behind a straight sword from the third tier on a dragon that circles it, and from the fifth tier on the creature, for as long as one looks.
+- **The one sword**: black steel with bright edges. The turtle bears the blade, the wings of the bird are its guard, the dragon looks out over the root, and twelve swords stand round them. The outline is gone. It falls in a column of ink, and ink, cracks of light and a crown of water run out from where it lands. It has 10,272 triangles, and its limit is 10,500 now instead of 9,000.
+- **Tâm Ma** carries all nine in steel like coal with veins of ember. Nothing had to be changed.
+
+**What steps 3 to 6 cost.** A volley of six among twelve foes takes 175 draw calls at the most, against 174 before. A frame of it takes as long as before, and so does one in which a spirit rises, measured by turns with the build of step 2 on the same machine. The models have grown by 0.6 MB, 0.2 MB of that on the way to a visitor.
+
 ## Risks
 
 | Risk | What to do |
@@ -265,4 +316,4 @@ Left the game before step 1, in the middle *Tử Điện* as built, right the dr
 
 ## The drawings
 
-By Codex on 25 December 2026. The briefs are in [concepts/prompts](concepts/prompts); `swords-common.txt` was part of every one, except for the four sheets of ink (`ink-*.txt`) that became the strokes in the game. Earlier Codex would not draw weapons. It does when the brief speaks of a relic from a tale that floats by itself.
+By Codex on 25 December 2026. The briefs are in [concepts/prompts](concepts/prompts); `swords-common.txt` was part of every one, except for the seven sheets of ink (`ink-*.txt`) that became the strokes in the game. Earlier Codex would not draw weapons. It does when the brief speaks of a relic from a tale that floats by itself.
