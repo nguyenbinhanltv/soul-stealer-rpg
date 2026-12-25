@@ -1,0 +1,70 @@
+/** What he sets out with. There is nothing to choose before the first marks from duels, and nothing to see. */
+import { marksIn, nextAfter, openWith } from '../../engine/arms';
+import { ARMS } from '../../game/config';
+import type { ArmsId } from '../../game/types';
+import { roman } from '../format';
+import { useHud } from '../store';
+import { BladeGlyph } from './BladeGlyph';
+import { tap } from './tap';
+
+function Rack({ id }: { id: ArmsId }) {
+  const { blades } = ARMS[id];
+  // Without a blade of his own he has the outline of one, the widest, because of the others too little would be left.
+  if (blades.length === 0) return <BladeGlyph archetype="crush" tier={1} />;
+  return blades.map(([archetype, tier]) => (
+    <span key={archetype} className="arms__blade">
+      <BladeGlyph archetype={archetype} tier={tier} />
+      {tier > 1 && <span className="display">{roman(tier)}</span>}
+    </span>
+  ));
+}
+
+export function ArmsChoice({ onChange }: { onChange(arms: ArmsId): void }) {
+  const marks = useHud((s) => marksIn(s.duels));
+  const arms = useHud((s) => s.arms);
+  const open = openWith(marks);
+  if (open.length < 2) return null;
+  const { gives, meaning, name, takes } = ARMS[arms];
+  return (
+    <div className="arms">
+      <div role="group" aria-label="Arms" className="choice arms__rack">
+        {open.map((id) => (
+          <button key={id} type="button" className="choice__option arms__one" data-empty={ARMS[id].blades.length === 0} aria-label={`${ARMS[id].name}, ${ARMS[id].meaning}`} aria-pressed={id === arms} {...tap(() => onChange(id))}>
+            <Rack id={id} />
+          </button>
+        ))}
+      </div>
+      <p className="arms__told" role="status">
+        <span className="arms__name display" lang="vi">
+          {name}
+        </span>{' '}
+        <span className="display-italic">{meaning}</span>
+        <span className="arms__what">
+          {gives}
+          {takes && `. ${takes}`}
+        </span>
+      </p>
+    </div>
+  );
+}
+
+/** For the pages where marks are earned: what the last `earned` of them have opened, or else how far it is to the next arms. */
+export function ArmsAhead({ earned = 0 }: { earned?: number }) {
+  const marks = useHud((s) => marksIn(s.duels));
+  const fresh = openWith(marks).filter((id) => ARMS[id].marks > marks - earned);
+  if (fresh.length > 0) {
+    return (
+      <p className="record__advice arms__ahead" data-fresh>
+        From now on you may set out with <span lang="vi">{fresh.map((id) => ARMS[id].name).join(', ')}</span>. Choose on the title.
+      </p>
+    );
+  }
+  const next = nextAfter(marks);
+  if (!next) return null;
+  const left = ARMS[next].marks - marks;
+  return (
+    <p className="record__advice arms__ahead">
+      {left === 1 ? 'One more mark' : `${left} more marks`} from duels, and you may set out with <span lang="vi">{ARMS[next].name}</span>
+    </p>
+  );
+}

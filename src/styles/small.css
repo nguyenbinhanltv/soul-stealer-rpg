@@ -239,6 +239,41 @@
     margin: 12px 0 20px;
     gap: 6px 22px;
   }
+  /* Whoever has marks from duels knows the controls, and there is no room for both. */
+  .title:has(.arms) .controls {
+    display: none;
+  }
+  .title:has(.arms) .title__start {
+    margin: 8px 0 10px;
+  }
+  .title .arms {
+    grid-area: controls;
+    max-width: 400px;
+    margin: 0;
+  }
+  .arms__rack {
+    gap: 4px;
+  }
+  .arms__one {
+    min-width: 40px;
+    height: 36px;
+    padding: 0 8px 5px;
+    gap: 3px;
+  }
+  .arms__one .glyph {
+    width: 11px;
+    height: 30px;
+  }
+  .arms__told {
+    margin-top: 3px;
+    line-height: 1.2;
+  }
+  .arms__name {
+    font-size: 17px;
+  }
+  .arms__what {
+    font-size: 13px;
+  }
   /* In two lines it stays clear of the ronin. */
   .title__start p {
     max-width: 160px;
@@ -358,6 +393,13 @@
   .title__start {
     margin: 6px 0 8px;
   }
+  /* Beside the seasons there is no room left for the controls. They are in the pause menu as well. */
+  .ui:is([data-touch='true'], [data-pad]) .title .controls--compact {
+    display: none;
+  }
+  .arms__what {
+    display: none;
+  }
   .paused {
     gap: 20px;
   }
@@ -472,6 +514,7 @@
       'head' auto
       '.' 1fr
       'start' auto
+      'arms' auto
       'season' auto
       'controls' auto / minmax(0, 420px);
   }
@@ -511,6 +554,30 @@
   }
   .title .controls {
     margin-top: 18px;
+  }
+  .title:has(.arms)::before {
+    background:
+      linear-gradient(rgb(var(--ink) / 0.72), rgb(var(--ink) / 0.6) 14%, rgb(var(--ink) / 0.26) 27%, transparent 38%),
+      linear-gradient(0deg, rgb(var(--ink) / 0.86), rgb(var(--ink) / 0.76) 34%, rgb(var(--ink) / 0.4) 50%, transparent 62%);
+  }
+  .title .arms {
+    justify-self: start;
+    margin-bottom: 14px;
+  }
+  .arms__rack {
+    justify-content: flex-start;
+    margin-left: -10px;
+    gap: 6px;
+  }
+  .arms__one {
+    height: 48px;
+  }
+  .arms__one .glyph {
+    width: 14px;
+    height: 38px;
+  }
+  .arms__told {
+    text-align: left;
   }
   .controls--compact {
     grid-template-columns: minmax(0, 1fr);

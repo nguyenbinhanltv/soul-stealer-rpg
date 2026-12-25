@@ -53,6 +53,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **Music that follows the fight.** *Chiến Khúc*: drums thicken as he is surrounded, and every boss has a theme of its own, played on string, bell, drums and a bamboo flute. On his knees only a heart beats, and when he falls the flute brings the tune home.
 - **A book of souls.** *Vạn Hồn Lục* keeps everybody he has met and every blade he has forged. Each of them stands on the pond in 3D, to be turned about and looked at, and shows what it does without doing him any harm. Whoever he has only heard of is a drawing in ink.
 - **Duels.** *Luận Kiếm*: he can call anybody he has met out of the book, into a ring of old swords and against the clock, always with the same three blades. The book keeps his best time and three marks: won, swift and unscathed.
+- **Other ways to begin.** *Khai Phong*: marks from duels open four more ways to set out, from one lone sabre of the second tier to no blade at all and ten thousand swords that wait for his call. Each gives something and takes something.
 - **A leaderboard**, for all time and for every week. It plays each run again before it counts, and shows with which blades and blessings it was done. Phone and computer can share one line.
 
 | | |

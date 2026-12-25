@@ -109,9 +109,9 @@
   display: grid;
   /* The controls stand beside everything else, one below the other, so that they fit in any window. */
   grid-template:
-    'head controls' 1fr
-    'start controls' auto
-    'season controls' auto / minmax(0, 1fr) auto;
+    'head head' 1fr
+    'start arms' auto
+    'season controls' auto / 1fr auto;
   align-items: end;
   column-gap: 32px;
   /* So they need a shade of their own, over the bright side of the pond. */
@@ -187,6 +187,71 @@
 }
 .title .controls {
   grid-area: controls;
+}
+.title .arms {
+  grid-area: arms;
+  justify-self: end;
+}
+
+/* What he sets out with: a rack of blades, and what the chosen one gives and takes. */
+.arms {
+  max-width: 420px;
+  margin-bottom: 44px;
+}
+.arms__rack {
+  justify-content: flex-end;
+  gap: 10px;
+}
+.arms__one {
+  display: flex;
+  min-width: 44px;
+  height: 66px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px 10px;
+  gap: 5px;
+}
+/* The stone behind them is as pale as they are. */
+.arms__one .glyph {
+  width: 19px;
+  height: 52px;
+  filter: drop-shadow(0 0 5px rgb(var(--ink) / 0.9));
+  opacity: 0.62;
+  transition: opacity 160ms;
+}
+.arms__one:hover .glyph,
+.arms__one[aria-pressed='true'] .glyph {
+  opacity: 1;
+}
+.arms__one[data-empty='true'] .glyph__body {
+  fill: rgb(var(--ink) / 0.35);
+  stroke-width: 1.8;
+  stroke-dasharray: 3.5 3;
+}
+.arms__one[data-empty='true'] .glyph__detail {
+  fill: transparent;
+}
+.arms__blade {
+  display: flex;
+  align-items: flex-end;
+  font-size: 15px;
+}
+.arms__told {
+  margin-top: 10px;
+  text-align: right;
+  text-shadow: 0 0 8px rgb(var(--ink) / 0.8);
+}
+.arms__name {
+  margin-right: 0.3em;
+  font-size: 22px;
+}
+.arms__what {
+  display: block;
+  color: var(--text-soft);
+  font-size: 14px;
+}
+.arms__ahead[data-fresh] {
+  color: var(--text);
 }
 
 .title__sound {

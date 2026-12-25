@@ -236,6 +236,8 @@ As soon as one of a pair has reached the level, its twin is always among the thr
 
 `server/` runs as it is written, because Node strips the types itself. That is why its imports end in `.ts`, and why it uses no enums and no parameter properties. `vite` and `vite preview` mount the same handler (`vite.config.ts`). In production nginx passes `/api/` on to the container next door.
 
+**The arms he begins with** (`ARMS`) go into the head of the tape. The server cannot know who has earned them, and need not: none is better than the usual ones.
+
 [leaderboard-plan.md](leaderboard-plan.md) has the design, the data, the measurements, and what was left out.
 
 ## Riding the sword

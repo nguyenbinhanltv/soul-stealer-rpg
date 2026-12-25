@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { count } from '../format';
 import { useFocusWhen } from '../hooks';
+import { ArmsChoice } from '../parts/ArmsChoice';
 import { Button } from '../parts/Button';
 import { SeasonChoice } from '../parts/Choice';
 import { Icon } from '../parts/icons';
@@ -79,6 +80,7 @@ export function Title({ game, open, touch }: MenuScreenProps<GameCommands>) {
         <BestRun />
         <Outdated />
       </div>
+      <ArmsChoice onChange={(arms) => game.setArms(arms)} />
       <SeasonChoice onChange={(biome) => game.setBiome(biome)} />
       <ControlList touch={touch} compact />
       <SoundToggle onToggle={() => game.toggleSound()} />

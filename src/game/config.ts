@@ -1,6 +1,6 @@
 /** Tuning values shared by the simulation, the views and the HUD. */
 import { Math } from './exact';
-import type { BiomeId, BladeArchetype, BladeTier, BlessingId, BondId, CutForm, EnemyKind, FormationId, LordKind, OathId, OmenId } from './types';
+import type { ArmsId, BiomeId, BladeArchetype, BladeTier, BlessingId, BondId, CutForm, EnemyKind, FormationId, LordKind, OathId, OmenId } from './types';
 
 export const TICK = 1 / 60;
 
@@ -743,6 +743,32 @@ export interface OathSpec {
   gives: string;
   takes: string;
 }
+
+export interface ArmsSpec {
+  name: string;
+  meaning: string;
+  gives: string;
+  takes: string | null;
+  /** Marks from duels that open them. */
+  marks: number;
+  blades: readonly (readonly [BladeArchetype, BladeTier])[];
+  /** More or less health than usual, and how full his sword intent is, 0..1. */
+  health: number;
+  intent: number;
+}
+
+/**
+ * Khai Phong, the whetted edge: what he sets out with. Marks from duels open other arms. They are different, not
+ * stronger: tests/arms.test.ts and 400 bot runs each saw to that.
+ */
+export const ARMS_ORDER: readonly ArmsId[] = ['pair', 'moon', 'stone', 'trinity', 'empty'];
+export const ARMS: Record<ArmsId, ArmsSpec> = {
+  pair: { name: 'Song Kiếm', meaning: 'Two swords', gives: 'A moon sabre and a thunder sword', takes: null, marks: 0, blades: [['slash', 1], ['pierce', 1]], health: 0, intent: 0 },
+  moon: { name: 'Độc Nguyệt', meaning: 'Lone moon', gives: 'One moon sabre of the second tier', takes: '15 less health', marks: 3, blades: [['slash', 2]], health: -15, intent: 0 },
+  stone: { name: 'Cô Sơn', meaning: 'Lone mountain', gives: 'One mountain breaker, and 25 more health', takes: 'No second blade', marks: 8, blades: [['crush', 1]], health: 25, intent: 0 },
+  trinity: { name: 'Tam Tài', meaning: 'Heaven, earth and man', gives: 'A blade of every family', takes: '15 less health', marks: 14, blades: [['slash', 1], ['pierce', 1], ['crush', 1]], health: -15, intent: 0 },
+  empty: { name: 'Vô Kiếm', meaning: 'No sword', gives: 'Full sword intent: ten thousand swords await your call', takes: 'No blade of your own', marks: 21, blades: [], health: 0, intent: 1 },
+};
 
 export const OATHS: Record<OathId, OathSpec> = {
   soulless: { name: 'Tuyệt Hồn', meaning: 'Severed soul', gives: 'Every blow cuts far deeper', takes: 'Souls hardly heal you' },

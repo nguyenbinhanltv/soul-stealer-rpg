@@ -82,9 +82,9 @@ describe('a tape', () => {
     const { tape } = play(sim, 2, { seconds: 20 });
     expect(() => replay(tape, 2, 600)).toThrow('too long');
     expect(() => replay(tape.slice(0, -1), 2, FOREVER)).toThrow('not a tape');
-    for (const nonsense of [[], [9, 0], [0, 2], [0, 0, 1, 255, 255, 1], [0, 0, 255, 255, 255, 255, 255]]) expect(() => replay(new Uint8Array(nonsense), 2, FOREVER), String(nonsense)).toThrow('not a tape');
+    for (const nonsense of [[], [9, 0, 0], [0, 2, 0], [0, 0, 9], [0, 0, 0, 1, 255, 255, 1], [0, 0, 0, 255, 255, 255, 255, 255]]) expect(() => replay(new Uint8Array(nonsense), 2, FOREVER), String(nonsense)).toThrow('not a tape');
     // Nothing happens after the end, so nobody may ask for the time it takes.
-    expect(() => replay(new Uint8Array([0, 0, 0, 128, 128, 4]), 2, FOREVER)).toThrow('after the end');
+    expect(() => replay(new Uint8Array([0, 0, 0, 0, 128, 128, 4]), 2, FOREVER)).toThrow('after the end');
   });
 });
 

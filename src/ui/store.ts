@@ -7,7 +7,7 @@ import type { PadBrand } from '../engine/gamepad';
 import type { Downfall, Windup } from '../engine/ledger';
 import type { RunRecord } from '../engine/record';
 import { BLANK, type SoulRecord } from '../engine/souls';
-import type { Bane, BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, DamageSource, EnemyKind, Exhibit, FormationId, LordKind, OathId, OmenId, VolleyState, WavePhase } from '../game/types';
+import type { ArmsId, Bane, BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, DamageSource, EnemyKind, Exhibit, FormationId, LordKind, OathId, OmenId, VolleyState, WavePhase } from '../game/types';
 import type { BoardView, Entry, Own } from '../net/ladder';
 import type { QualityLevel } from '../render/contracts';
 import type { PassCosts } from '../render/meter';
@@ -157,6 +157,8 @@ export interface HudState {
   duel: EnemyKind | null;
   duelTime: number;
   duels: DuelRecord;
+  /** What he sets out with next time. */
+  arms: ArmsId;
   verdict: Verdict | null;
   /** The name on the leaderboard, empty until he has signed once. */
   playerName: string;
@@ -241,6 +243,7 @@ export const INITIAL_HUD: HudState = {
   duel: null,
   duelTime: 0,
   duels: {},
+  arms: 'pair',
   verdict: null,
   playerName: '',
   entry: { state: 'none' },
@@ -293,6 +296,7 @@ export interface GameCommands {
   resume(): void;
   toTitle(): void;
   setBiome(biome: BiomeId): void;
+  setArms(arms: ArmsId): void;
   setQuality(level: QualityLevel): void;
   setSound(level: SoundLevel): void;
   toggleSound(): void;

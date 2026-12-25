@@ -76,6 +76,17 @@ export type BlessingId = 'gale' | 'thunder' | 'moons' | 'mirror' | 'ember' | 'lo
 export type OathId = 'soulless' | 'frail' | 'hunted';
 
 /**
+ * What he sets out with:
+ *
+ * pair     a moon sabre and a thunder sword, as ever
+ * moon     one sabre of the second tier, and less health
+ * stone    one mountain breaker, and more health
+ * trinity  a blade of every family, and less health
+ * empty    no blade at all, but his sword intent is full
+ */
+export type ArmsId = 'pair' | 'moon' | 'stone' | 'trinity' | 'empty';
+
+/**
  * What two gifts wake together:
  * storm    a dash calls lightning down on the first it cuts
  * moonlit  the flying blades set out with the crescent, at no cost
@@ -1004,6 +1015,8 @@ export interface SimState {
   offer: OfferState | null;
   /** Level of every gift received in this run. */
   blessings: Record<BlessingId, number>;
+  /** What he has set out with. */
+  arms: ArmsId;
   /** What he has sworn in this run. */
   oath: OathId | null;
   rank: RankState;
@@ -1245,6 +1258,7 @@ export type GameEvent =
 export interface RunOptions {
   seed?: number;
   biome?: BiomeId;
+  arms?: ArmsId;
 }
 
 /** Shortcuts for the automated browser check and the debug panel. They never run in normal play. */
