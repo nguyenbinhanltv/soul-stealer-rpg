@@ -4,13 +4,17 @@
  * the ground with a mountain on its back. Then it goes into its blade. With every power that blade sets loose later on, the
  * same creature is there for a moment, much smaller, where it strikes.
  *
+ * On the pages of the book it is there for as long as one looks at them.
+ *
  * It stands behind him, all of it lies beneath the warnings, and before whoever winds up it gives way like any other stroke.
  */
 import { CatmullRomCurve3, Vector3 } from 'three';
+import { MAX_TIER } from '../../game/config';
 import type { BladeArchetype } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { FAMILY_COLORS } from '../palette';
 import { POINT } from './bites';
+import { hasDragon, type BladePose } from './blades';
 import { AGAPE, newPrint } from './inks';
 import type { Kit } from './kit';
 import { clamp01, easeOut, hash, lerp, rand, smooth } from './math';
@@ -23,7 +27,7 @@ import { Trail, type Sway, type TrailLook } from './trail';
 const COMES = {
   first: { life: 1.6, size: 1, behind: 2 },
   again: { life: 1.2, size: 0.62, behind: 1.6 },
-  strikes: { life: 0.6, size: 0.36, behind: 0.5 },
+  strikes: { life: 0.75, size: 0.45, behind: 1.3 },
 } as const;
 /** Shares of that time: until it is up, and from when on it goes. */
 const UP = 0.19;
@@ -48,6 +52,8 @@ const TURTLE = { wide: 6.3, high: 0.665, sinks: 0.05, bows: 0.13 };
 const WINDS = [[3.9, -1.4], [3.2, 0.3], [0.8, 0.7], [-1.9, 0.9], [-3, 2.1], [-1.9, 3.3], [0.6, 3.5], [2.6, 2.9], [2.4, 1.7]] as const;
 /** Its size next to one that flies with a sword, half the width of its body, its head, and the metres it is long. */
 const DRAGON = { grown: 1.9, width: 0.25, head: 1.15, long: 11, sways: 0.15, wave: 1.1 };
+/** In the book: metres behind the blade, the seconds in which it appears, how much of it there is, how large, how fast it breathes, and how large the dragon is that a sword writes before it awakens. Then the ring in which that swims: how wide, how high, how much of it is dragon, metres per second, and flashes per second. */
+const PAGE = { behind: 1.6, from: 0.35, to: 1.3, cover: 0.85, size: { slash: 0.74, pierce: 0.68, crush: 0.6 }, breathes: 1.1, young: 0.8, ring: { wide: 2.3, tall: 1.75, long: 10, pace: 1.6 }, storm: 14 };
 /** Points along it, and the seconds that lie between two of them for the brush. */
 const POINTS = 44;
 const APART = 0.012;
@@ -83,7 +89,8 @@ export function createSpirits(kit: Kit): SceneSystem {
   const joint = new Vector3();
   const base = new Vector3();
   const heading = new Vector3();
-  const along = new Vector3();
+  /** The one in the book. Its feathers stay where they are. */
+  const page: Spirit = { born: 0, life: 1, family: 'slash', at: new Vector3(), into: undefined, size: 1, seed: 0.31, beaten: true, trail: new Trail(POINTS + 4) };
   const curve = new CatmullRomCurve3(Array.from({ length: WINDS.length + 2 }, () => new Vector3()), false, 'centripetal');
   curve.arcLengthDivisions = 90;
   let sized = 1;
@@ -219,8 +226,56 @@ export function createSpirits(kit: Kit): SceneSystem {
     lay(turtle, share, 0.94, 0.9 + 0.8 * Math.exp(-7 * Math.abs(share - 0.42)), 0.02);
   };
 
+  /** A dragon on its way, `front` metres along it, and so many metres long. `leaves` is how much of its head has gone into its blade. */
+  const crawl = ({ seed, trail }: Spirit, now: number, place: (metres: number, out: Vector3) => Vector3, front: number, long: number, shut: number, leaves: number): boolean => {
+    if (long < 0.2) return false;
+    trail.clear(front - long);
+    for (let i = 0; i <= POINTS; i++) {
+      place(front - long * (1 - i / POINTS), spot);
+      trail.record(now - (POINTS - i) * APART, spot, spot);
+    }
+    place(front, head.at);
+    heading.copy(head.at).sub(place(front - 0.12, spot));
+    const x = heading.dot(right);
+    const y = heading.dot(up);
+    turn(head.way, x, y).normalize();
+    // Its back is on the left of its way.
+    turn(sway.crest, -y, x).normalize();
+    sway.wide = DRAGON.sways * sized;
+    sway.long = DRAGON.wave * sized;
+    sway.begins = 0.9 * sized;
+    sway.tail = 1.8 * sized;
+    look.facing = DRAGON.width * sized;
+    look.life = POINTS * APART * 2.2;
+    look.seed = seed;
+    look.strength = Math.min(clear.light, 1.5);
+    trail.draw(strokes, now, camera.position, look);
+    if (leaves === 1) return false;
+    head.hand = -1;
+    head.size = DRAGON.head * sized * (1 - 0.7 * leaves);
+    head.shut = shut;
+    head.tint.copy(FAMILY_COLORS.pierce);
+    head.seed = seed;
+    return true;
+  };
+
+  /** Lightning round its head, that changes with every `beat`. */
+  const storm = (seed: number, beat: number): void => {
+    if (env.glareScale === 0 || beat % 3 === 2 || clear.calm < 0.5) return;
+    for (let i = 0; i < 4; i++) {
+      const chance = hash(seed * 90 + beat * 7 + i);
+      const angle = ((i + chance) / 4) * Math.PI * 2;
+      bolt.at.copy(head.at);
+      turn(bolt.way, Math.cos(angle), Math.sin(angle));
+      bolt.size = sized * lerp(0.7, 1.4, hash(chance * 31));
+      bolt.tint.copy(beat % 2 ? VIOLET : FAMILY_COLORS.pierce);
+      bolt.seed = chance;
+      lay(bolt, 0, 0.4, 0, 1.6);
+    }
+  };
+
   const drawDragon = (spirit: Spirit, share: number, now: number): void => {
-    const { at, into, seed, size, trail } = spirit;
+    const { at, into, seed, size } = spirit;
     sized = size * DRAGON.grown;
     const { points } = curve;
     WINDS.forEach(([x, y], i) => void put(points[i], at, x * size, y * size));
@@ -237,52 +292,43 @@ export function createSpirits(kit: Kit): SceneSystem {
     const whole = curve.getLength();
     // Fast out of the water, slower round its coil, and fast again into its blade.
     const coil = 0.8;
-    const run = share < GOES ? coil * (1 - (1 - share / GOES) ** 1.7) : lerp(coil, 1, smooth(GOES, 0.9, share));
-    const front = run * whole;
+    const front = whole * (share < GOES ? coil * (1 - (1 - share / GOES) ** 1.7) : lerp(coil, 1, smooth(GOES, 0.9, share)));
     const long = Math.min(front, DRAGON.long * size) * (1 - smooth(GOES + 0.1, 1, share));
-    if (long < 0.2) return;
-    trail.clear(front - long);
-    for (let i = 0; i <= POINTS; i++) {
-      curve.getPointAt(clamp01((front - long * (1 - i / POINTS)) / whole), spot);
-      trail.record(now - (POINTS - i) * APART, spot, spot);
-    }
-    curve.getTangentAt(clamp01(run), heading);
-    const x = heading.dot(right);
-    const y = heading.dot(up);
-    turn(along, x, y).normalize();
-    // Its back is on the left of its way.
-    turn(sway.crest, -y, x).normalize();
-    sway.wide = DRAGON.sways * sized;
-    sway.long = DRAGON.wave * sized;
-    sway.begins = 0.9 * sized;
-    sway.tail = 1.8 * sized;
-    look.facing = DRAGON.width * sized;
-    look.life = POINTS * APART * 2.2;
-    look.seed = seed;
-    look.strength = Math.min(clear.light, 1.5);
-    trail.draw(strokes, now, camera.position, look);
-    const leaves = smooth(0.84, 0.94, share);
-    if (leaves === 1) return;
-    curve.getPointAt(clamp01(run), head.at);
-    head.way.copy(along);
-    head.hand = -1;
-    head.size = DRAGON.head * sized * (1 - 0.7 * leaves);
-    head.shut = lerp(0.8, AGAPE, smooth(0.2, 0.45, share)) * (1 - smooth(GOES, 0.85, share));
-    head.tint.copy(FAMILY_COLORS.pierce);
-    head.seed = seed;
+    const shut = lerp(0.8, AGAPE, smooth(0.2, 0.45, share)) * (1 - smooth(GOES, 0.85, share));
+    if (!crawl(spirit, now, (metres, out) => curve.getPointAt(clamp01(metres / whole), out), front, long, shut, smooth(0.84, 0.94, share))) return;
     lay(head, share, 0.95, 1.9, 0);
-    // Lightning round its head while it coils.
-    const beat = Math.floor(share * 26);
-    if (share < 0.3 || share > GOES || env.glareScale === 0 || beat % 3 === 2 || clear.calm < 0.5) return;
-    for (let i = 0; i < 4; i++) {
-      const chance = hash(seed * 90 + beat * 7 + i);
-      const angle = ((i + chance) / 4) * Math.PI * 2;
-      bolt.at.copy(head.at);
-      turn(bolt.way, Math.cos(angle), Math.sin(angle));
-      bolt.size = sized * lerp(0.7, 1.4, hash(chance * 31));
-      bolt.tint.copy(beat % 2 ? VIOLET : FAMILY_COLORS.pierce);
-      bolt.seed = chance;
-      lay(bolt, 0, 0.4, 0, 1.6);
+    if (share > 0.3 && share < GOES) storm(seed, Math.floor(share * 26));
+  };
+
+  /** Its page of the book is open: the creature is there as it is at its best, behind its blade, for as long as one looks at it. */
+  const pose = (blade: BladePose, now: number): void => {
+    const { archetype, middle, tier, time } = blade;
+    const awake = tier === MAX_TIER;
+    if (!awake && !hasDragon(blade)) return;
+    const still = env.glareScale === 0;
+    shown = PAGE.cover * smooth(PAGE.from, PAGE.to, time);
+    if (shown < 0.01) return;
+    page.family = archetype;
+    page.size = PAGE.size[archetype] * (awake ? 1 : PAGE.young);
+    away.copy(middle).sub(camera.position).setY(0).normalize();
+    page.at.copy(middle).addScaledVector(away, PAGE.behind);
+    const breath = still ? 0 : Math.sin(now * PAGE.breathes);
+    if (archetype === 'slash') {
+      page.at.addScaledVector(up, -(BIRD.high / 2 + 0.3) * page.size);
+      drawBird(page, 0.6 + 0.07 * breath);
+    } else if (archetype === 'crush') {
+      page.at.addScaledVector(up, -TURTLE.wide * TURTLE.high * (0.5 - TURTLE.sinks) * page.size);
+      drawTurtle(page, 0.44 + 0.06 * breath);
+    } else {
+      // Round and round its sword, to the right.
+      sized = page.size * DRAGON.grown;
+      const { long, pace, tall, wide } = PAGE.ring;
+      const around = ((wide + tall) / 2) * page.size;
+      const front = 100 + (still ? 0 : now * pace * page.size);
+      const ring = (metres: number, out: Vector3) => put(out, page.at, wide * page.size * Math.sin(metres / around), tall * page.size * Math.cos(metres / around));
+      if (!crawl(page, now, ring, front, long * page.size, AGAPE * (0.7 + 0.3 * breath), 0)) return;
+      lay(head, 0, 0.95, 1.9, 0);
+      if (awake) storm(page.seed, Math.floor(now * PAGE.storm));
     }
   };
 
@@ -298,13 +344,18 @@ export function createSpirits(kit: Kit): SceneSystem {
       } else if (event.type === 'awaken') waking.push(event);
       else if (event.type === 'relic') rouse(event.family, COMES.strikes, event.x, event.z, undefined);
     },
-    update() {
+    update(_frame, sim) {
       const { now } = clock;
       const { root } = anchors;
       for (const { bladeId, family, first } of waking) rouse(family, first ? COMES.first : COMES.again, root.x, root.z, blades.find(bladeId)?.middle);
       waking.length = 0;
       right.setFromMatrixColumn(camera.matrixWorld, 0);
       up.setFromMatrixColumn(camera.matrixWorld, 1);
+      if (sim.phase === 'gallery') {
+        const blade = blades.list.find(({ phase, present }) => present && phase === 'hold');
+        if (blade) pose(blade, now);
+        return;
+      }
       for (const spirit of pool.items) {
         const passed = progress(spirit, now);
         if (passed < 0) continue;

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generator": "Blender 5.3.1",
+  "generator": "Blender 5.2.6",
   "assets": {
     "bell": {
       "file": "bell.glb",
@@ -1006,26 +1006,25 @@
     },
     "onesword": {
       "file": "onesword.glb",
-      "bytes": 288820,
-      "sha256": "04e88fd15513e36ce4b5756cac27a2090654041479e984b0fb151bc43be7a852",
-      "triangles": 4137,
-      "vertices": 4747,
-      "drawCalls": 5,
+      "bytes": 509440,
+      "sha256": "db17a6b4557fe6588c510da6d567e602a137b033dda760a4596051ee27d2f219",
+      "triangles": 10272,
+      "vertices": 10016,
+      "drawCalls": 4,
       "bounds": {
         "min": [
-          -0.466,
-          -0.313,
-          -0.046
+          -0.526,
+          -0.361,
+          -0.108
         ],
         "max": [
-          0.466,
+          0.526,
           1.515,
-          0.046
+          0.108
         ]
       },
       "materials": [
         "M_Bronze",
-        "M_Cloth",
         "M_Jade",
         "M_Silver"
       ],

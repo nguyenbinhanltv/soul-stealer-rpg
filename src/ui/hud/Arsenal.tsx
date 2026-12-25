@@ -48,7 +48,7 @@ function Slot({ blade, index, answers }: SlotProps) {
     <li className={`slot slot--${place}`} data-awake={awake} style={position}>
       {/* Keyed by tier as well, so a merge draws the blade in again. */}
       <span key={`${blade.id}-${blade.tier}`} className="slot__blade">
-        <BladeGlyph archetype={blade.archetype} />
+        <BladeGlyph archetype={blade.archetype} tier={blade.tier} />
       </span>
       {answers && <i className="slot__star" />}
       <span className="slot__tier display" aria-hidden="true">

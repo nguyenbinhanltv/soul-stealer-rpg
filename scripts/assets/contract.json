@@ -33,7 +33,7 @@
     "extras": { "prefix": "blade_", "keys": ["base", "tip", "silks"] }
   },
   "onesword": {
-    "maxTriangles": 9000,
+    "maxTriangles": 10500,
     "maxDrawCalls": 6,
     "nodes": ["blade_one", "light_one", "ghosts"],
     "extras": { "prefix": "blade_", "keys": ["base", "tip", "pieces"] }

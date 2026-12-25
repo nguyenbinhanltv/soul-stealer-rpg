@@ -58,7 +58,7 @@ function Contents({ game }: { game: GameCommands }) {
       <ul className="record__blades">
         {FAMILIES.map((family) => (
           <li key={family} className="record__family" role="group" aria-label={BLADES[family].meaning}>
-            <BladeGlyph archetype={family} />
+            <BladeGlyph archetype={family} tier={(page.sort === 'blade' && page.archetype === family ? page.tier : souls.blades[family] || 1) as BladeTier} />
             {TIERS.map((tier) => {
               const next: Exhibit = { sort: 'blade', archetype: family, tier };
               const known = isKnown(souls, next);

@@ -21,7 +21,7 @@ export function Counters() {
         {FAMILIES.map((family) => (
           <div key={family} className="counters__row">
             <dt>
-              <BladeGlyph archetype={family} />
+              <BladeGlyph archetype={family} tier={MAX_TIER} />
               <span className="sr-only" lang="vi">
                 {BLADES[family].name}
               </span>

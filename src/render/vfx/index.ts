@@ -33,6 +33,7 @@ import { createMotions } from './motions';
 import { createMyriad } from './myriad';
 import { createNumbers } from './numbers';
 import { createParry } from './parry';
+import { createPages } from './pages';
 import { createPassage } from './passage';
 import { createPointing } from './pointing';
 import { createRelics } from './relics';
@@ -67,6 +68,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createSlashes(kit),
     createTrails(kit),
     createCoils(kit),
+    createPages(kit),
     createSpirits(kit),
     createSweeps(kit),
     createHomeward(kit),

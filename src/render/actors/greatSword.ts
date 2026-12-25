@@ -86,9 +86,10 @@ export class GreatSword {
     mesh.material.emissiveIntensity = glow;
     fx.dissolve.value = 1 - here;
     fx.edge.value.copy(EDGE);
-    fx.aura.value.copy(SOUL_COLOR).multiplyScalar(0.5 + flame);
+    // No outline of light: ink stands round it, see vfx/myriad.ts.
+    fx.aura.value.copy(SOUL_COLOR).multiplyScalar(0.1 + 0.5 * flame);
     this.pieces.update(dt, 0, whirl, STILL);
-    this.flame.burn(SOUL_COLOR, (0.5 + 1.1 * flame) * here ** 2, flame, clock.value);
+    this.flame.burn(SOUL_COLOR, (0.12 + 1.1 * flame) * here ** 2, flame, clock.value);
   }
 
   dispose(): void {

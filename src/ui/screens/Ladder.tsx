@@ -2,7 +2,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { PAGE, type Board, type BoardRow, type RunDetails, type Span } from '../../../server/protocol';
 import { BIOME_NAMES, BLADES, BLESSINGS, OMENS } from '../../game/config';
-import type { BiomeId, BladeArchetype, BlessingId, OmenId } from '../../game/types';
+import type { BiomeId, BladeArchetype, BladeTier, BlessingId, OmenId } from '../../game/types';
 import { clock, count, day, roman, week } from '../format';
 import { useFocusWhen } from '../hooks';
 import { BladeGlyph } from '../parts/BladeGlyph';
@@ -34,7 +34,7 @@ function Kit({ blades, blessings }: RunDetails) {
             if (!known(BLADES, family)) return null;
             return (
               <li key={i}>
-                <BladeGlyph archetype={family as BladeArchetype} />
+                <BladeGlyph archetype={family as BladeArchetype} tier={tier as BladeTier} />
                 <span className="sr-only">{BLADES[family as BladeArchetype].meaning}, tier </span>
                 <span className="display">{roman(tier)}</span>
               </li>

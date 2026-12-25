@@ -16,9 +16,12 @@ import type { SceneSystem } from '../contracts';
 import { longCut } from './cuts';
 import type { Kit } from './kit';
 import { clamp01, easeOut, hash, lerp, rand, smooth } from './math';
+import { Pen } from './pens';
 import { Phantoms } from './phantoms';
 import { COLORS } from './shading';
 import { scaledCount, type SparkRecipe } from './sparks';
+import { mirror } from './stamps';
+import { STROKE } from './strokes';
 
 type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
 
@@ -57,6 +60,10 @@ const STREAM = { spread: 0.17, takes: 0.42, winds: 2.6, height: 5.4 };
 /** The great sword: how large, how high its point hangs, how long it takes to form, draw back and fall, how deep it sinks and how long it stands. */
 const GREAT = { size: 4.5, hangs: 2.7, forms: 0.42, draws: 0.9, drop: 0.15, sinks: 1.05, stands: 1.15, goes: 0.6 };
 
+/** The ink of its fall: how high the column begins, half its width and the seconds it stays; for the radius of the blow, how wide the crowns of water are, how wide the ink runs and how long the cracks are. */
+const COLUMN = { from: 13, width: 1.5, life: 0.75 };
+const INKED = { crowns: [1.5, 1.05], swirl: 2.5, veins: 11, reach: [0.8, 1.35] } as const;
+
 const SPRAY: SparkRecipe = { kind: 'drop', life: [0.35, 0.8], size: [0.03, 0.075], speed: [0.6, 2.6], spread: 0.6, lift: [2.4, 5.4], scatter: 0.3, drag: 0.4, gravity: 13, glow: 0.9, cover: 0.45 };
 const CHIPS: SparkRecipe = { kind: 'spark', life: [0.14, 0.34], size: [0.045, 0.09], speed: [2, 7], spread: 0.8, lift: [1.5, 5], drag: 3.5, gravity: 9, glow: 2.2, cover: 0.45 };
 const FOUNTAIN: SparkRecipe = { kind: 'drop', life: [0.6, 1.3], size: [0.045, 0.12], speed: [3, 11], spread: 1, lift: [5, 13], scatter: 1.2, drag: 0.6, gravity: 15, glow: 1, cover: 0.5 };
@@ -83,11 +90,14 @@ interface Sword {
 }
 
 export function createMyriad(kit: Kit): SceneSystem {
-  const { ctx, clock, uniforms, walls, marks, glints, seals, sparks, debris } = kit;
+  const { clear, ctx, clock, uniforms, walls, marks, glints, seals, sparks, stamps, strokes, debris } = kit;
   const { camera, env, quality } = ctx;
   const count = scaledCount(PER_BEAT, 0.4 + 0.6 * quality.particles) * beats;
   const host = new Phantoms(ctx, uniforms, { name: 'myriad', model: 'onesword', left: 1, shown: count });
   const great = new GreatSword(ctx);
+  /** The great sword comes down in a column of ink. */
+  const column = new Pen(clear, { style: STROKE.fall, tint: COLORS.soul, strength: 0.75, life: COLUMN.life, facing: COLUMN.width, front: 0.6, seed: 0.41 }, 0.5);
+  let falling = false;
   let rehearsed = false;
   /** Seconds since he raised his hand; past the end of everything while there is nothing to see. */
   let since = 1e6;
@@ -173,37 +183,74 @@ export function createMyriad(kit: Kit): SceneSystem {
 
   const fall = ({ x, z, radius }: Event<'myriadFall'>) => {
     const { now } = clock;
-    crown(x, z, radius * 0.35, 5.2, 0.95, 0);
-    crown(x, z, radius * 0.75, 3.2, 0.9, 0.05);
-    crown(x, z, radius * 1.25, 1.7, 0.85, 0.12);
-    for (const [size, life, line] of [[radius * 1.15, 0.5, 0.34], [radius * 1.9, 0.95, 0.16]] as const) {
-      const ring = marks.add('ring', now, life, x, z, size);
-      ring.from = 0.8;
-      ring.line = line;
-      ring.tint.copy(COLORS.soul);
-      ring.power = 1.1;
-      ring.cover = 0.35;
-    }
+    const ring = marks.add('ring', now, 0.95, x, z, radius * 1.9);
+    ring.from = 0.8;
+    ring.line = 0.16;
+    ring.tint.copy(COLORS.soul);
+    ring.power = 0.9;
+    ring.cover = 0.35;
     const stamp = seals.stamp(now, 1.9, x, z, radius * 1.25);
     stamp.tint.copy(COLORS.soul);
-    stamp.power = 1.35;
+    stamp.power = 0.8;
     stamp.cover = 0.4;
+    ink(x, z, radius);
     // The blow runs through the pond in every direction.
     const first = rand(0, TAU);
     for (let k = 0; k < 7; k++) {
       const facing = first + ((k + rand(-0.25, 0.25)) / 7) * TAU;
       longCut(kit, { x: x + Math.sin(facing) * 0.6, z: z + Math.cos(facing) * 0.6, facing, length: radius * rand(0.8, 1.3), delay: 0.02 * k, weight: 0.8, tint: COLORS.soul });
     }
-    const pillar = glints.add('cut', now, 0.34, x, -0.5, z, 0.5);
-    pillar.to.set(x, 17, z);
-    pillar.tint.copy(COLORS.soul);
-    pillar.power = 1.6;
-    pillar.cover = 0.45;
     sparks.burst(FOUNTAIN, 90, x, 0.1, z, 0, 1, 0, COLORS.slash);
     sparks.burst(NEEDLES, 60, x, 0.4, z, 0, 0.6, 0, COLORS.soul);
     sparks.burst(MOTES, 40, x, 0.6, z, 0, 0.8, 0, COLORS.soul, 1.2, 0.05);
     debris.burst(26, x, z, radius * 0.7, 8);
-    env.flash(x, 2.2, z, COLORS.soul, 4.2, 0.9, 15);
+    env.flash(x, 2.2, z, COLORS.soul, 3, 0.9, 15);
+  };
+
+  /** Ink runs round the place, light breaks out of the cracks, and the pond stands up in crowns. */
+  const ink = (x: number, z: number, radius: number) => {
+    const { now } = clock;
+    const turn = rand(0, TAU);
+    const swirl = stamps.add('swirl', now, 1.5, x, 0.05, z, radius * INKED.swirl);
+    swirl.faces = false;
+    swirl.print.flat = true;
+    swirl.print.way.set(Math.cos(turn), 0, Math.sin(turn));
+    swirl.starts = 0.4;
+    swirl.grows = 0.22;
+    swirl.wears = 0.4;
+    swirl.seams = 1;
+    swirl.near = 0.5;
+    swirl.print.tint.copy(COLORS.soul);
+    for (let i = 0; i < INKED.veins; i++) {
+      const angle = turn + ((i + rand(-0.3, 0.3)) / INKED.veins) * TAU;
+      const vein = stamps.add('vein', now, 1.3, x, 0.055, z, radius * rand(INKED.reach[0], INKED.reach[1]));
+      vein.faces = false;
+      vein.print.flat = true;
+      vein.print.root = 0.03;
+      vein.print.hand = i % 2 ? 1 : -1;
+      vein.print.way.set(Math.cos(angle), 0, Math.sin(angle));
+      vein.starts = 0.3;
+      vein.grows = 0.14;
+      vein.wears = 0.5;
+      vein.cover = 0.6;
+      vein.fill = 2.4;
+      vein.cools = 2;
+      vein.near = 0.6;
+      vein.print.tint.copy(COLORS.soul);
+    }
+    INKED.crowns.forEach((wide, i) => {
+      const wave = stamps.add('crown', now + i * 0.06, 0.95, x, 0.02, z, radius * wide);
+      wave.stands = 0.605;
+      wave.print.hand = -1;
+      wave.starts = 0.25;
+      wave.grows = 0.2;
+      wave.wears = 0.3;
+      wave.seams = 1.5;
+      wave.fill = 0.2;
+      wave.near = 0.4;
+      wave.print.tint.copy(COLORS.soul);
+      if (i) mirror(wave);
+    });
   };
 
   /** Shares the swords of a beat out among those whom it strikes. */
@@ -308,7 +355,10 @@ export function createMyriad(kit: Kit): SceneSystem {
     const t = since;
     const { falls } = MYRIAD;
     const forms = falls - GREAT.drop - GREAT.forms - 0.06;
-    if (t < forms || t > falls + GREAT.stands + GREAT.goes) return great.hide();
+    if (t < forms || t > falls + GREAT.stands + GREAT.goes) {
+      falling = false;
+      return great.hide();
+    }
     const born = clamp01((t - forms) / GREAT.forms);
     const drop = clamp01((t - falls + GREAT.drop) / GREAT.drop);
     const left = clamp01((t - falls - GREAT.stands) / GREAT.goes);
@@ -319,11 +369,21 @@ export function createMyriad(kit: Kit): SceneSystem {
     bearing.y = t < falls ? lerp(GREAT.hangs + GREAT.draws * smooth(0.4, 1, born), -GREAT.sinks, drop * drop) : -GREAT.sinks + 0.05 * Math.exp(-after * 7) * Math.sin(after * 60);
     bearing.size = GREAT.size * (0.72 + 0.28 * easeOut(born, 2));
     bearing.here = Math.min(born ** 0.7, 1 - left);
-    bearing.glow = 2.2 + 3 * Math.exp(-after * 3.4) * (t < falls ? 0.6 : 1);
-    bearing.flame = t < falls ? 0.5 + 0.5 * drop : 0.9 * Math.exp(-after * 2) + 0.1;
-    bearing.heat = 1.8 * (1 - smooth(0.4, 1, born)) + 1.1 * (t < falls ? 0 : Math.exp(-after * 5));
+    bearing.glow = 1.8 + 1.6 * Math.exp(-after * 3.4) * (t < falls ? 0.5 : 1);
+    bearing.flame = t < falls ? 0.25 + 0.4 * drop : 0.5 * Math.exp(-after * 3);
+    // It comes out of the light white-hot, and is black steel from then on.
+    bearing.heat = 1.6 * (1 - smooth(0.3, 0.75, born)) + 0.3 * (t < falls ? 0 : Math.exp(-after * 9));
     bearing.whirl = 1 - smooth(0, 0.7, after);
     great.show(dt, bearing);
+    if (drop > 0 && t < falls + 0.05) {
+      if (!falling) column.begin(COLUMN.from);
+      falling = true;
+      // A little behind it, so that the steel lies on the ink.
+      next.copy(camera.position).sub(place).setY(0).normalize().multiplyScalar(-0.8).add(place);
+      next.y = COLUMN.from * (1 - drop);
+      column.trail.record(clock.now, next, next);
+    }
+    if (falling) column.draw(strokes, clock.now, camera.position);
     if (left > 0 && dt > 0) sparks.burst(MOTES, 2, place.x, rand(0.5, 7), place.z, 0, 0.5, 0, COLORS.soul);
   };
 
