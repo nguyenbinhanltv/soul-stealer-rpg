@@ -4,6 +4,17 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Trúc Lâm, the bamboo grove
+
+- In the second wave of a zone three clumps of bamboo break out of the pond, brown shoots first and then stalks of six metres, and in the fourth whatever has been cut grows again. Before a lord everything that still stands bows down.
+- *Đoạn Trúc*: what the ronin cuts falls the way he strikes, several stalks open like a fan, and whoever stands under them is struck and pushed. His flying blades, the crescent, the wheel, a ride and One Flash fell it as well, each in its own way. With nobody in reach a slash goes for the bamboo, but never behind his back.
+- *Trúc Gãy*: a brute's blow, lightning and an umbrella in its rush break it too. That falls on friend and foe, a second later, and a red strip shows where.
+- *Đạp Trúc*: whoever leaves a stalk standing can dash past it. It bends, throws him on, and he may dash again at once. So it is worth thinking before cutting.
+- New to see: a stalk with its crown (Blender, 2,547 triangles, 95 KB, `scripts/blender/models/grove.py`). Every stalk, stump and piece is an instance of that one mesh with a plane of its own at which it ends, so a cut needs no new geometry and shows pale wood where the sword went through. They sway in the wind, bend when somebody brushes past, and topple with a bounce. Four seasons, with snow on the leaves in winter. Leaves in front of the ronin are thinned out. Known sounds at other pitches.
+- Rules in `src/game/grove.ts`, numbers in `GROVE` (`src/game/config.ts`), views in `src/render/actors/grove.ts` and `src/render/vfx/grove.ts`, tests in `tests/grove.test.ts`, pictures from `pnpm verify:web --part grove`.
+- Balance over 400 bot runs of each kind: the sensible bot falls in wave 21.5 on average instead of 21.2, the expert in 27.4 instead of 27.0. Both are within the error of the measurement (0.3), so the numbers of the grove stay as they are.
+- Chosen with 17 of 20 points: all of them for feel and looks, four for cost because it is one draw call, three for scope.
+
 ### 2026-12-25: Vạn Cốt, ten thousand bones
 
 - A fourth lord: a skeleton nine metres tall, put together from everybody who was never buried. It rises from the pond bone by bone, stands there up to its waist and never leaves the place. Its hands and its jaws reach everybody.

@@ -179,6 +179,15 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'gong', rate: 1.9, gain: 0.8 };
     case 'bellReady':
       return { sound: 'kindled', rate: 0.67, gain: 0.6 };
+    // Hollow wood: a knock where a blade goes through, a crack where a foe breaks it, and leaves that rush down.
+    case 'bambooRise':
+      return { sound: 'dash', rate: 1.7, gain: 0.3, x: event.x };
+    case 'bambooCut':
+      return event.by === 'cut' ? { sound: 'rim', rate: 0.62, gain: 4, x: event.x } : { sound: 'frost', rate: event.by === 'foe' ? 1.7 : 2, gain: 0.55, x: event.x };
+    case 'bambooFall':
+      return { sound: 'ash', rate: event.count > 0 ? 1.15 : 1.4, gain: event.count > 0 ? 1.1 : 0.7, x: event.x };
+    case 'bambooSpring':
+      return { sound: 'volley', rate: 1.6, gain: 0.8, x: event.x };
     // The deepest of them all, and a dull knock when it has no voice.
     case 'toll':
       return event.full ? { sound: 'gong', rate: 0.56, gain: 1.5, x: event.x } : { sound: 'catch', rate: 0.42, gain: 0.9, x: event.x };

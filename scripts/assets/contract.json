@@ -150,6 +150,11 @@
     "maxDrawCalls": 10,
     "nodes": ["lantern_stone", "lantern_light", "lotus_pad", "lotus_flower", "reeds", "paper_scrap", "rubble", "stone_peak"]
   },
+  "grove": {
+    "maxTriangles": 4000,
+    "maxDrawCalls": 2,
+    "nodes": ["bamboo_stalk", "bamboo_shoot"]
+  },
   "bell": {
     "maxTriangles": 9000,
     "maxDrawCalls": 5,

@@ -562,6 +562,35 @@
       ],
       "clips": {}
     },
+    "grove": {
+      "file": "grove.glb",
+      "bytes": 94664,
+      "sha256": "0292e481fd1695e8d0ec000ed7d9ccff872fd8b3d7fdd770cafb9253668d19d1",
+      "triangles": 2547,
+      "vertices": 2770,
+      "drawCalls": 2,
+      "bounds": {
+        "min": [
+          -0.963,
+          -0.35,
+          -1.121
+        ],
+        "max": [
+          0.92,
+          6.146,
+          0.957
+        ]
+      },
+      "materials": [
+        "M_Leaf"
+      ],
+      "nodes": [
+        "bamboo_shoot",
+        "bamboo_stalk"
+      ],
+      "bones": [],
+      "clips": {}
+    },
     "husk": {
       "file": "husk.glb",
       "bytes": 380292,

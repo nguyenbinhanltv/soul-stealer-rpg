@@ -10,6 +10,7 @@ import { captorOf, holdFast, tearFree } from './enemies/mada';
 import { Math } from './exact';
 import { changeFormation, swiftness } from './formation';
 import { formIn, formOf, strideIn, toss, within } from './forms';
+import { cutStalks, stalkInReach } from './grove';
 import { bringHome, cutOf, landsAt, tendSword } from './iaido';
 import { isFlashing, landIssen, pass, tryIssen } from './issen';
 import { heedCall, isCalling } from './myriad';
@@ -177,9 +178,11 @@ function trySlash(w: World, input: PlayerInput): boolean {
   player.slashLanded = false;
   player.slashBuffer = 0;
   player.slashTarget = foe ? foe.id : 0;
-  const mark = foe ?? fire;
+  // A slash that is meant for nobody may be meant for the bamboo beside him.
+  const way = wantsToMove(input) ? Math.atan2(input.moveX, input.moveZ) : player.facing;
+  const mark = foe ?? fire ?? stalkInReach(w, SLASH.triggerRange, way);
   if (mark) player.slashFacing = Math.atan2(mark.x - player.x, mark.z - player.z);
-  else player.slashFacing = wantsToMove(input) ? Math.atan2(input.moveX, input.moveZ) : player.facing;
+  else player.slashFacing = way;
   // Fire has to come to him, and with somebody holding his legs he cannot step.
   player.form = player.combo === 2 && !fire && player.heldBy === 0 ? formOf(input, player.slashFacing) : 'fall';
   const { range, halfAngle, lasts } = cutOf(player, player.combo);
@@ -209,6 +212,7 @@ function landSlash(w: World): void {
   const form = formIn(player);
   const { damage: power, push, stagger } = drawn ? IAIDO : (form ?? { damage: SLASH.comboMul[player.combo], push: SLASH_PUSH, stagger: 0 });
   const poise = drawn ? IAIDO.poise : 0;
+  const arc = form ?? { range, halfAngle, halfWidth: 0 };
   const opening = SLASH.critChance + GIFTS.thunder.crit * blessings.thunder;
   const opened: Enemy[] = [];
   player.slashLanded = true;
@@ -218,7 +222,7 @@ function landSlash(w: World): void {
     const dirZ = enemy.z - player.z;
     const distance = length(dirX, dirZ);
     const aside = turnBetween(player.slashFacing, Math.atan2(dirX, dirZ));
-    if (!within(form ?? { range, halfAngle, halfWidth: 0 }, distance, aside, enemy.radius)) continue;
+    if (!within(arc, distance, aside, enemy.radius)) continue;
     // In still water he sees every opening.
     const crit = w.rng.chance(opening) || drawn || isStill(w);
     const damage = SLASH.damage * power * player.damageMul * (crit ? SLASH.critMul : 1);
@@ -230,7 +234,8 @@ function landSlash(w: World): void {
   const bellX = TOLL.x - player.x;
   const bellZ = TOLL.z - player.z;
   const aside = turnBetween(player.slashFacing, Math.atan2(bellX, bellZ));
-  if (within(form ?? { range, halfAngle, halfWidth: 0 }, length(bellX, bellZ), aside, TOLL.radius)) strikeBell(w, 'cut', bellX, bellZ);
+  if (within(arc, length(bellX, bellZ), aside, TOLL.radius)) strikeBell(w, 'cut', bellX, bellZ);
+  cutStalks(w, player.slashFacing, arc);
 }
 
 function deflect(w: World): void {

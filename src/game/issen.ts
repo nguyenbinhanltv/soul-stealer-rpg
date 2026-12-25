@@ -9,6 +9,7 @@ import { GIANT, ISSEN, LAST, PLAYER, TICK } from './config';
 import { holdOut } from './enemies/boss';
 import { isHittable } from './enemies/common';
 import { Math } from './exact';
+import { partStalks } from './grove';
 import { clamp, EPSILON, length, lerp, turnBetween } from './math';
 import { addFervor } from './progression';
 import { callLightning } from './thunder';
@@ -152,6 +153,7 @@ export function landIssen(w: World): void {
   }
   addFervor(w, ISSEN.fervor * struck.length);
   callLightning(w, struck);
+  partStalks(w);
   // The next one may follow at once.
   player.dashCooldownLeft = 0;
   emit(w, { type: 'issenLand', x, z, dirX: dashX, dirZ: dashZ, count: struck.length });

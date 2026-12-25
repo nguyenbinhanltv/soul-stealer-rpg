@@ -45,6 +45,7 @@ const SOURCES: Record<DamageSource, string> = {
   peaks: 'Peaks',
   guard: 'Guardians',
   myriad: 'Ten thousand swords',
+  bamboo: 'Bamboo',
 };
 
 const ms = (value: number) => `${value.toFixed(1)} ms`;

@@ -470,6 +470,12 @@ export function createWater(ctx: RenderContext): SceneSystem {
         case 'collide':
           splash(event.x, event.z, 0.8, 3 + event.count, 1.3, 4);
           break;
+        case 'bambooRise':
+          splash(event.x, event.z, 0.45, 2.4, 1, 5);
+          break;
+        case 'bambooFall':
+          for (const share of [0.3, 0.75]) splash(event.x + Math.sin(event.heading) * event.length * share, event.z + Math.cos(event.heading) * event.length * share, 0.8, 3, 1.2, 4);
+          break;
         case 'crash':
         case 'slip':
           splash(event.x, event.z, 0.5, 2.4, 1.4, 4);

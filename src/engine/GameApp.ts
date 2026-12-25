@@ -2,7 +2,7 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, GUARD, IAIDO, INTENT, isBoss, isLord, ISSEN, LAST, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, GROVE, GUARD, IAIDO, INTENT, isBoss, isLord, ISSEN, LAST, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
 import { bondOf, isBonded, wakenedBy } from '../game/bonds';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
@@ -702,6 +702,17 @@ export class GameApp implements GameCommands {
         this.freeze(0.07);
         this.stillness.begin(event.x, event.z);
         break;
+      case 'bambooCut':
+        if (event.by === 'foe') this.explain('grove', GROVE.breaks.name, 'What a foe breaks falls on friend and foe: mind the red strip');
+        else if (event.by === 'cut') rig.kick(Math.sin(event.heading), Math.cos(event.heading), 0.05);
+        break;
+      case 'bambooFall':
+        rig.shake(event.by === 'lord' ? 0.05 : Math.min(0.24, 0.09 + 0.05 * event.count));
+        break;
+      case 'bambooSpring':
+        rig.kick(event.dirX, event.dirZ, 0.12);
+        this.explain('grove', GROVE.spring.name, 'Dash past a stalk, and you may dash again at once');
+        break;
       case 'wheelReady':
         this.explain('wheel', WHEEL.name, 'Fervor can turn the blades into a wheel');
         break;
@@ -1109,11 +1120,13 @@ export class GameApp implements GameCommands {
     this.hudTimer -= dt;
     if (this.hudTimer > 0) return;
     this.hudTimer = HUD_INTERVAL;
-    const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, biome, omen, intent, myriad, duel, toll, guard } = this.sim.state;
+    const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, biome, omen, intent, myriad, duel, toll, grove, guard } = this.sim.state;
     const host = boss && enemies.find(({ id }) => id === boss.enemyId);
     const drawing = boss && host?.attack === 'art' && host.anim !== 'recover';
     const issen = isCutReady(player, enemies);
     if (toll.charge >= 1 && enemies.length >= CROWD && !boss && !duel) this.explain('toll', TOLL.name, 'Strike the great bell: all who hear it reel');
+    // Once it stands, and the call of the wave has been read.
+    if (grove.fades < 0 && grove.stalks.some(({ age, cut }) => cut < 0 && age > GROVE.grows + 1.5)) this.explain('grove', GROVE.name, 'Cut the bamboo, and it falls the way you strike');
     const last = (host?.kneels ?? 0) > 0;
     // Not in the moment in which he takes it: there is enough to be read then.
     if (guard.lords.length > 0 && guard.restLeft === 0) this.explain('guard', GUARD.name, 'A fallen lord serves you now: One Flash calls it');

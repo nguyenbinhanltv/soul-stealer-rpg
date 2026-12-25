@@ -121,6 +121,16 @@ Whoever comes out carries the id of the gate in `EnemyState.bornOf`, and that on
 
 `actors/gate.ts` moves doors, face and roof by bones, without clips. The flames on the ridge are one instanced mesh, as many as `belly` says; where they stand comes from the model (`lamps` in the extras of `gate_body`).
 
+## The bamboo grove
+
+`grove.ts` owns `SimState.grove`, a list of stalks. `tendGrove` plants two clumps near the dais and one further out in the second wave of a zone, and in the fourth lets everything grow again that has been cut. Where they stand follows from the seed and the wave through a generator of its own, so no other draw of the run changes. A stalk is no obstacle to anybody. `bowBefore` fells what is left when a lord rises.
+
+A stalk falls once, and everything about its fall is settled in that moment (`fell`): the heading, by whose doing, and when it will be down. `cutStalks` is called by `landSlash` with the arc of the stroke, `partStalks` when the sword is home after One Flash. For everything else `updateGrove` looks at what is on its way through (blades, crescents, wheel, moons, ridges, a ride, a body sent flying) and at the heavy blows among the events of this tick (`groundImpact`, `skyfall`, …), so nobody who deals one has to know about bamboo. What he fells comes down after 0.62 s and hurts only his foes. What a foe breaks takes 1.1 s, has a painted strip like any other attack, and hurts whoever is in it; for the ledger it counts as `bamboo`.
+
+He slashes at a stalk within reach only if there is nobody to strike (`stalkInReach`). Dashing past one resets his dash (`springOn`), and that stalk then rests for five seconds.
+
+`actors/grove.ts` draws stalks, stumps and what has been cut off as one instanced mesh. Each instance has a plane at which it ends, so a cut is a matter of two instances and no new geometry, and the inside of the wood shows there. How a stalk sways, is brushed aside and topples is worked out from springs that the rules know nothing of. Leaves between the camera and the ronin are thinned out by a fixed pattern of dots.
+
 ## Divine weapons
 
 A blade of the last tier is awake (`isAwake` in `relics.ts`). `volley.ts` calls `letLoose` at the moment a blade strikes, or comes to rest in the air, which is all that a sabre of the wild geese ever does. `World.volley.spent` lists the families whose power is gone until the next volley, so a second awakened blade of a family adds strength instead of a second blow.
@@ -363,7 +373,7 @@ F3 opens a panel for whoever works on the game (`ui/hud/PerfPanel.tsx`). What is
 - **Time on the graphics card** is measured only while the panel is open. A card works on several passes at once, so a clock for each of them counts the same moment more than once. Instead one frame in six is timed by a single clock, which starts once the card is idle and stops after another pass every time; what a pass costs is the difference. Waiting for the card holds up that frame, so frame rates are to be read with the panel closed, as `verify:web` does. The figures include whatever other programs have the card do meanwhile. Browsers without `EXT_disjoint_timer_query_webgl2` show a dash.
 - **The fight** (`engine/ledger.ts`): hit-stop, attacks being wound up, damage a second by source over the last five seconds, and the harm done to the ronin by whom. It listens to the events, as the sound does.
 
-`playerHit` and `drain` name in `by` whom the harm comes from: a kind of enemy, a bursting `core` or the `sky`. Bolts, rings and walls of water count for whoever sent them. A blow counts for what gets through armour and mail, so one that the petals take whole counts for nobody. The screen after a fall reads the same ledger. None of it reaches back into the rules, so it changes nothing about how a run is replayed.
+`playerHit` and `drain` name in `by` whom the harm comes from: a kind of enemy, a bursting `core`, the `sky` or falling `bamboo`. Bolts, rings and walls of water count for whoever sent them. A blow counts for what gets through armour and mail, so one that the petals take whole counts for nobody. The screen after a fall reads the same ledger. None of it reaches back into the rules, so it changes nothing about how a run is replayed.
 
 ## Cleanup
 

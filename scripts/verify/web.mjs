@@ -1,16 +1,17 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Thirty-eight parts play side by side, a few at a time, each on a page of its own; the
+// Thirty-nine parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running. The part `sharp`
 // draws four of the same scenes at twice the pixel density. It has to be asked for, and
 // it judges only next to another build, because what else runs on a machine changes daily.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, ride, record, duel, crane, entrance, summer, boss, rival, dragon, giant, omens, screens, ladder, speed or sharp
+//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, ride, record, duel, crane, entrance, summer, boss, rival, dragon, giant, omens, screens, ladder, speed or sharp
 //   pnpm verify:web --against <build>    adds `sharp`, which fails if a scene takes 10 % longer than in the other build: a dist folder or an address
 //   pnpm verify:web --software           for machines without a graphics card: a small window, low quality, more patience, no verdict on speed
+//   pnpm verify:web --patience 4         waits four times as long for everything, on a machine that is busy with something else
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -21,14 +22,14 @@ import { preview } from 'vite';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const { values } = parseArgs({
-  options: { url: { type: 'string' }, out: { type: 'string' }, part: { type: 'string' }, against: { type: 'string' }, software: { type: 'boolean' }, width: { type: 'string' }, height: { type: 'string' }, dpr: { type: 'string' } },
+  options: { url: { type: 'string' }, out: { type: 'string' }, part: { type: 'string' }, against: { type: 'string' }, software: { type: 'boolean' }, patience: { type: 'string' }, width: { type: 'string' }, height: { type: 'string' }, dpr: { type: 'string' } },
 });
 const OUT = resolve(ROOT, values.out ?? 'artifacts/verify');
 const MAX_DRAW_CALLS = 400;
 /** Pages that play at the same time. With more of them each one crawls, and what depends on the right moment fails. */
 const AT_ONCE = values.software ? 1 : 5;
-/** Without a graphics card everything takes longer. */
-const PATIENCE = values.software ? 10 : 1;
+/** Without a graphics card everything takes longer, and so it does on a machine that is busy with something else. */
+const PATIENCE = Number(values.patience ?? (values.software ? 10 : 1));
 const VIEWPORT = values.software ? [800, 450] : [1600, 900];
 /** A scene may take so much longer to draw than in the build it is compared with. */
 const SLOWER = 1.1;
@@ -3165,6 +3166,14 @@ const SCENES = {
         window.__HON_KIEM__.sim.setBiome(biome === 'winter' ? 'spring' : 'winter');
       }),
   },
+  // Fifteen stalks of bamboo, with the wave among them.
+  grove: {
+    seconds: 3,
+    async enter({ page, until }) {
+      await page.evaluate(() => window.__HON_KIEM__.sim.debug.gotoWave(2));
+      await until((state) => state.grove.stalks.length > 0 && state.grove.stalks.every(({ age }) => age > 1.5));
+    },
+  },
   boss: {
     seconds: 3,
     async enter({ page, until }) {
@@ -3570,6 +3579,118 @@ async function playToll(game) {
   await dispose(game, 'the great bell');
 }
 
+/** Trúc Lâm: bamboo that comes out of the pond, falls the way he strikes, is broken by whoever is heavy, and throws him on. */
+async function playGrove(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  const told = until(() => document.querySelector('.notes')?.textContent.includes('Trúc Lâm'), undefined, 60_000).then(() => true, () => false);
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    sim.state.seed = 4;
+    sim.debug.gotoWave(2);
+    Object.assign(sim.state.wave, { phase: 'intermission', timer: 1e9 });
+    sim.state.enemies.length = 0;
+    Object.assign(sim.state.player, { x: 0, z: 0.5, px: 0, pz: 0.5, facing: Math.PI, autoSlash: false, home: false });
+    window.__GROVE__ = [];
+    const drain = sim.drainEvents.bind(sim);
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__GROVE__.push(...events.filter(({ type, source }) => type.startsWith('bamboo') || (type === 'hit' && source === 'bamboo')));
+      return events;
+    };
+  });
+  const heard = (type) => page.evaluate((type) => window.__GROVE__.filter((event) => event.type === type), type);
+  /** Sets him down beside one of the stalks. */
+  const beside = (index, dx, dz, facing) =>
+    page.evaluate(
+      ([index, dx, dz, facing]) => {
+        const { state } = window.__HON_KIEM__.sim;
+        const { x, z } = state.grove.stalks[index];
+        Object.assign(state.player, { x: x + dx, z: z + dz, px: x + dx, pz: z + dz, vx: 0, vz: 0, facing, action: 'idle', actionTime: 0, actionDuration: 0, nextCombo: 0, home: false });
+      },
+      [index, dx, dz, facing],
+    );
+  /** Foes that only stand there, so far from one of the stalks. */
+  const place = (index, foes) =>
+    page.evaluate(
+      ([index, foes]) => {
+        const { sim } = window.__HON_KIEM__;
+        const stalk = sim.state.grove.stalks[index];
+        for (const [kind, dx, dz, made] of foes) {
+          const id = sim.debug.spawn(kind, stalk.x + dx, stalk.z + dz);
+          Object.assign(sim.state.enemies.find((enemy) => enemy.id === id), { anim: 'idle', animTime: 0, animDuration: 0, speed: 0, cooldown: 1e6, hp: 1e5, maxHp: 1e5, ...made });
+        }
+      },
+      [index, foes],
+    );
+  await freezeWhen((state) => state.grove.stalks.some(({ age }) => age > 0.5));
+  await shoot('grove-grows');
+  await thaw();
+  await until((state) => state.grove.stalks.every(({ age }) => age > 2.5));
+  await shoot('grove');
+  check('in the second wave the grove comes up, and he is told what it is for', (await heard('bambooRise')).length === 15 && (await told));
+
+  // --- He cuts it ------------------------------------------------------------------------------------
+  await beside(0, 0.1, 2, Math.PI);
+  await place(0, [['husk', -0.6, -3.4], ['husk', 0.8, -4], ['husk', 2.4, -3]]);
+  await page.waitForTimeout(500);
+  await page.keyboard.press('KeyJ', { delay: 60 });
+  await freezeWhen((state) => state.grove.stalks.some(({ cut }) => cut > 0.3));
+  await shoot('grove-cut');
+  await thaw();
+  await freezeWhen((state) => state.grove.stalks.some(({ cut, lands }) => cut > lands + 0.12));
+  await shoot('grove-falls');
+  const [cuts, falls, hits] = [await heard('bambooCut'), await heard('bambooFall'), await heard('hit')];
+  await thaw();
+  const spread = Math.max(...cuts.map(({ heading }) => heading)) - Math.min(...cuts.map(({ heading }) => heading));
+  check('one cut takes several of them, and they open like a fan', cuts.length >= 3 && cuts.every(({ by }) => by === 'cut') && spread > 0.9, `${cuts.length} stalks over ${((spread * 180) / Math.PI).toFixed(0)}°`);
+  check('they come down on whoever is there', falls.length === cuts.length && hits.length >= 2, `${hits.length} blows by ${falls.length} stalks`);
+
+  // --- A foe breaks it --------------------------------------------------------------------------------
+  await page.evaluate(() => {
+    window.__HON_KIEM__.sim.state.enemies.length = 0;
+    window.__GROVE__.length = 0;
+  });
+  await beside(5, 0.2, 1.2, Math.PI);
+  await place(5, [['brute', 0, -1.6, { cooldown: 0, facing: 0 }]]);
+  await freezeWhen((state) => state.enemies.some(({ attack, animTime }) => attack === 'slam' && animTime > 0.6));
+  await beside(5, 0.6, 3.4, Math.PI);
+  await thaw();
+  await freezeWhen((state) => state.grove.stalks.some(({ by, cut }) => by === 'foe' && cut > 0.7));
+  await shoot('grove-broken');
+  const broken = await page.evaluate(() => {
+    const { grove, telegraphs } = window.__HON_KIEM__.sim.state;
+    return { stalks: grove.stalks.filter(({ by, cut }) => by === 'foe' && cut >= 0).length, strips: telegraphs.filter(({ shape }) => shape === 'line').length };
+  });
+  await thaw();
+  check('what a foe breaks shows where it will fall', broken.stalks > 0 && broken.strips === broken.stalks, `${broken.strips} strips for ${broken.stalks} stalks`);
+  await until((state) => state.grove.stalks.every(({ by, cut, lands }) => by !== 'foe' || cut > lands));
+
+  // --- He dashes past it -----------------------------------------------------------------------------
+  await page.evaluate(() => void (window.__HON_KIEM__.sim.state.enemies.length = 0));
+  await beside(10, -2.6, 0.7, Math.PI / 2);
+  await page.waitForTimeout(700);
+  await page.keyboard.down('KeyD');
+  await page.waitForTimeout(80);
+  await page.keyboard.press('Space');
+  await freezeWhen(() => window.__GROVE__.some(({ type }) => type === 'bambooSpring'));
+  const rest = await page.evaluate(() => window.__HON_KIEM__.sim.state.player.dashCooldownLeft);
+  await shoot('grove-spring');
+  await thaw();
+  await page.keyboard.up('KeyD');
+  check('a stalk he dashes past throws him on, ready to dash again', rest === 0);
+
+  // --- A lord comes ------------------------------------------------------------------------------------
+  await page.evaluate(() => void Object.assign(window.__HON_KIEM__.sim.state.wave, { number: 5, phase: 'intermission', timer: 0.05 }));
+  await freezeWhen((state) => state.grove.fades > 0.9);
+  await shoot('grove-bows');
+  await thaw();
+  await until((state) => state.grove.stalks.length === 0 && state.boss !== null);
+  const bowed = (await heard('bambooCut')).filter(({ by }) => by === 'lord').length;
+  check('what still stands bows before a lord, and is gone', bowed > 0, `${bowed} stalks`);
+  await dispose(game, 'the grove');
+}
+
 /** Đoạn Hồn: a lord whose strength is spent goes down on his knees, and a dash ends it, seen from the edge of the water. */
 async function playLast(game) {
   const { page, begin, until, freezeWhen, thaw, shoot } = game;
@@ -3856,7 +3977,7 @@ async function part(name, play, { beside, ...options } = {}) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 const only = values.part?.split(',');
 const unknown = only?.filter((name) => ![...queue.map(([each]) => each), 'speed', 'sharp'].includes(name));
 if (unknown?.length) {

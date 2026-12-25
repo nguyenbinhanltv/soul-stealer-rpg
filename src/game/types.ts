@@ -188,8 +188,8 @@ export interface BladeState {
  */
 export type EliteTrait = 'aegis' | 'volatile' | 'shade';
 
-/** Who or what can hurt him: a foe, the core that a volatile elite leaves behind, or lightning from the sky. */
-export type Bane = EnemyKind | 'core' | 'sky';
+/** Who or what can hurt him: a foe, the core that a volatile elite leaves behind, lightning from the sky, or bamboo that a foe has broken. */
+export type Bane = EnemyKind | 'core' | 'sky' | 'bamboo';
 
 /** `slip` belongs to shades: gone up in smoke, and halfway through somewhere else. */
 export type EnemyAnim =
@@ -812,6 +812,38 @@ export interface TollState {
   age: number;
 }
 
+/** What has gone through a stalk of bamboo: his steel, somebody he has sent flying, a heavy blow of a foe; or a lord has come, before whom all of it falls. */
+export type BambooCause = 'cut' | 'body' | 'foe' | 'lord';
+
+/** A stalk of bamboo that comes up, stands, or has been cut. */
+export interface StalkState {
+  id: number;
+  x: number;
+  z: number;
+  /** Metres from the ground to its tip. */
+  height: number;
+  /** Seconds since its shoot broke through, negative until then. */
+  age: number;
+  /** What is left of the one that stood here before, in metres. It goes under before the shoot comes. */
+  stump: number;
+  /** Seconds since something went through it, -1 while it is whole, and those from there until the upper part is down. */
+  cut: number;
+  lands: number;
+  /** Metres above the ground at which it is cut, and the heading in which the rest falls. */
+  at: number;
+  heading: number;
+  by: BambooCause;
+  /** Seconds until it can throw him on once more. */
+  rest: number;
+}
+
+/** Trúc Lâm, the bamboo grove. */
+export interface GroveState {
+  stalks: StalkState[];
+  /** Seconds since a lord has come, or -1. */
+  fades: number;
+}
+
 export interface SimState {
   phase: RunPhase;
   /** Null in an ordinary run. */
@@ -847,6 +879,7 @@ export interface SimState {
   crane: CraneState;
   guard: GuardState;
   toll: TollState;
+  grove: GroveState;
   /** Enemy the blades are locked on, or 0. */
   lockId: number;
   wave: WaveState;
@@ -868,7 +901,7 @@ export interface SimState {
   stats: RunStats;
 }
 
-export type DamageSource = 'katana' | 'hurl' | 'turned' | 'parry' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'guard' | 'myriad';
+export type DamageSource = 'katana' | 'hurl' | 'turned' | 'parry' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'guard' | 'myriad' | 'bamboo';
 
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
@@ -1014,6 +1047,13 @@ export type GameEvent =
   | { type: 'toll'; by: TollCause; full: boolean; x: number; z: number; dirX: number; dirZ: number }
   /** It has its voice back. */
   | { type: 'tollReady'; x: number; z: number }
+  /** A shoot of bamboo breaks out of the ground. Something goes through a stalk, and what is above `at` will be down after so many seconds, `length` metres along this heading. */
+  | { type: 'bambooRise'; stalkId: number; x: number; z: number }
+  | { type: 'bambooCut'; stalkId: number; by: BambooCause; x: number; z: number; at: number; heading: number; length: number; lands: number }
+  /** It is down, on this many. */
+  | { type: 'bambooFall'; stalkId: number; by: BambooCause; x: number; z: number; heading: number; length: number; count: number }
+  /** He has dashed past a stalk along this unit vector, and it throws him on. */
+  | { type: 'bambooSpring'; stalkId: number; x: number; z: number; dirX: number; dirZ: number }
   /** The warden of a season draws a figure on the pond (the first as his sword goes in), and each strikes a moment later. */
   | { type: 'artDraw'; season: BiomeId; round: number; enemyId: number; x: number; z: number }
   | { type: 'artStrike'; season: BiomeId; x: number; z: number; figures: readonly TelegraphState[] }

@@ -4,7 +4,7 @@
  * tests use it to check the rules on thousands of ticks and to judge balance.
  */
 import { isBonded } from '../src/game/bonds';
-import { ARENA, BELL, BOUND, CRESCENT, DRAGON, ELITE, GATE, GIANT, GIFTS, LANTERNS, MAX_BLADES, MAX_BLESSING, MYRIAD, OBSTACLES, OFFER, PARRY, PLAYER, POINT, RIVAL, SLASH, STILL, TICK, TOAD, TOLL } from '../src/game/config';
+import { ARENA, BELL, BOUND, CRESCENT, DRAGON, ELITE, GATE, GIANT, GIFTS, GROVE, LANTERNS, MAX_BLADES, MAX_BLESSING, MYRIAD, OBSTACLES, OFFER, PARRY, PLAYER, POINT, RIVAL, SLASH, STILL, TICK, TOAD, TOLL } from '../src/game/config';
 import { beforeBillow, besideGap } from '../src/game/hazards';
 import { isSunken } from '../src/game/enemies/common';
 import { isBarred } from '../src/game/enemies/gate';
@@ -481,7 +481,7 @@ export class Bot {
 
 // --- Rules that hold on every tick ------------------------------------------------
 
-const LIMITS = { enemies: 30, orbs: 140, projectiles: 140, returned: 40, telegraphs: 24, shockwaves: 24, billows: 5, crescents: 9, cores: 8, moons: 3, ridges: 2 };
+const LIMITS = { enemies: 30, orbs: 140, projectiles: 140, returned: 40, telegraphs: 24, shockwaves: 24, billows: 5, crescents: 9, cores: 8, moons: 3, ridges: 2, stalks: 15 };
 const MELEE = new Set(['claw', 'slam', 'cleave', 'leap', 'cut', 'iai', 'pounce', 'bite', 'breach', 'coil', 'grasp', 'palm', 'dig', 'sweep', 'clap', 'gnaw']);
 
 /** Adds up every number in a list of objects: the sum is finite only if all of them are. */
@@ -603,7 +603,7 @@ function findCrowdViolation(state: SimState): string | null {
   }
   if (windups > 3) return `${windups} melee attackers wind up at once`;
   for (const { ownerId, time, duration } of telegraphs) {
-    const owned = enemies.some((enemy) => enemy.id === ownerId && enemy.anim !== 'death') || cores.some((core) => core.id === ownerId) || state.omen?.ownerId === ownerId;
+    const owned = enemies.some((enemy) => enemy.id === ownerId && enemy.anim !== 'death') || cores.some((core) => core.id === ownerId) || state.omen?.ownerId === ownerId || state.grove.stalks.some(({ id, by, cut, lands }) => id === ownerId && by === 'foe' && between(cut, 0, lands));
     if (!owned) return 'a warning has outlived its owner';
     if (!between(time, 0, duration + 1e-6)) return 'a warning is overdue';
   }
@@ -622,6 +622,12 @@ function findCrowdViolation(state: SimState): string | null {
   }
   for (const { x, z, dirX, dirZ, run, length } of ridges) {
     if (!within(x + dirX * run, z + dirZ * run, ARENA.radius + 0.5) || !between(run, 0, length)) return `a ridge from ${x}, ${z} has come ${run} of ${length} m`;
+  }
+  const { stalks, fades } = state.grove;
+  if (stalks.length > LIMITS.stalks || !between(fades, -1, GROVE.fades)) return `${stalks.length} stalks, ${fades} s after a lord has come`;
+  for (const { x, z, at, cut, age, height, lands, rest } of stalks) {
+    if (!within(x, z, ARENA.radius) || !between(at, 0, height) || !between(rest, 0, GROVE.spring.rest)) return `a stalk at ${x}, ${z} is cut at ${at} of ${height} m and rests ${rest} s`;
+    if (cut < 0 ? cut !== -1 : age < 0 || lands === 0) return `a stalk of ${age} s has been cut for ${cut} of ${lands} s`;
   }
   if (enemies.length > LIMITS.enemies) return `${enemies.length} enemies`;
   if (orbs.length > LIMITS.orbs) return `${orbs.length} orbs`;

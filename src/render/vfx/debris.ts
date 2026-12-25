@@ -145,6 +145,29 @@ export class Debris {
     }
   }
 
+  /** Leaves of bamboo that come loose somewhere between `y` and `tall` metres above it, up to `wide` metres from there, and sail down, carried along by (`dx`, `dz`) metres a second. */
+  shed(count: number, x: number, y: number, z: number, wide: number, tall: number, dx: number, dz: number, up = 0.4): void {
+    const batch = this.batches.summer;
+    const { data } = batch;
+    for (let n = scaledCount(count, this.ctx.quality.particles); n > 0; n--) {
+      const angle = rand(0, Math.PI * 2);
+      const out = wide * Math.sqrt(Math.random());
+      const from = y + rand(0, tall);
+      const life = rand(1.5, 2.4) + from * 0.22;
+      let i = batch.next(this.now + life);
+      data[i++] = x + Math.sin(angle) * out;
+      data[i++] = from;
+      data[i++] = z + Math.cos(angle) * out;
+      data[i++] = this.now;
+      data[i++] = dx * rand(0.6, 1.4) + Math.sin(angle) * rand(0.2, 1.4);
+      data[i++] = up * rand(0.4, 1.4);
+      data[i++] = dz * rand(0.6, 1.4) + Math.cos(angle) * rand(0.2, 1.4);
+      data[i++] = life;
+      data[i++] = NODES.summer.size * rand(0.9, 1.3);
+      data[i++] = NODES.summer.gravity * 1.3;
+    }
+  }
+
   flush(): void {
     for (const season of SEASONS) this.batches[season].flush(this.now);
   }

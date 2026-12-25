@@ -8,6 +8,7 @@ import { createEnemies } from './enemies';
 import { shapeOf } from './enemyView';
 import { createGate } from './gate';
 import { createGiant, GIANT_RIMS } from './giant';
+import { createGrove } from './grove';
 import { createGuardians } from './guardian';
 import { createOssuary } from './ossuary';
 import { createPlayer, RONIN_RIMS } from './player';
@@ -28,6 +29,7 @@ export function createActorSystems(ctx: RenderContext): SceneSystem[] {
     createOssuary(ctx),
     createGuardians(ctx, { warden, ronin, dragon, giant }),
     createGate(ctx),
+    createGrove(ctx),
     createCrane(ctx),
     createBlades(ctx),
   ];

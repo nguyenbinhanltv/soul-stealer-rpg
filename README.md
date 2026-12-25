@@ -20,6 +20,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **Thieves.** Moon toads snatch loose souls out of the air and hop away with them. Fell one before it has digested them, and they come back with interest.
 - **Something in the water.** *Ma Da*, the ghost of somebody who drowned, swims where no blade reaches it, and takes the ronin by the legs. A dash tears him free and pulls it out into the open.
 - **A gate to the world below.** *Quỷ Môn* rises at the rim in the last wave before every boss and lets the drowned out. Nothing earned from them stays with the ronin: their souls go back to the gate, and burn on its ridge. Strike while its doors stand open, and it gives everything back when it falls.
+- **A bamboo grove.** *Trúc Lâm*: in the second wave of every zone bamboo breaks out of the pond. What the ronin cuts falls the way he strikes, on whoever stands there. What a brute breaks falls on friend and foe alike, and a red strip shows where. A stalk he leaves standing bends as he dashes past and throws him on, ready to dash again.
 - **Counters.** Moon sabres cut a second soul out of a drowned husk, open a toad's belly and take a ghost's hands off, thunder swords tear lanterns and umbrellas out of whatever they are about to do, and mountain breakers crack stone until it gives way, and smash in the doors of a gate.
 - **Divine weapons.** At the fifth tier a blade awakens. Where it strikes, a sabre leaves a moon in the pond that draws enemies in, a thunder sword calls lightning, and a breaker raises mountains.
 - **Waves without end**, each harder than the last, through all four seasons. Every fifth brings a boss: a stone warden with an art for each season, the ronin's own reflection, a dragon that puts the whole pond under water, or a skeleton as tall as a house. When one of them rises, the camera goes down to meet it, and a brush writes its name.
@@ -74,6 +75,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Ten thousand swords | Return to one |
 | ![A gate with a tiled roof and a bronze face above it, red light between its open doors, drowned husks coming down its steps](docs/images/gate.jpg) | ![The gate with cracked doors and small cyan flames in a row on its ridge](docs/images/gate-broken.jpg) |
 | Quỷ Môn, the ghost gate, stands open | Its doors smashed in, with stolen souls on the ridge |
+| ![A clump of bamboo, cut with one stroke, opening like a fan over a crowd of drowned husks](docs/images/grove.jpg) | ![A stone brute has broken a clump of bamboo, and red strips on the ground show where each stalk will fall](docs/images/grove-broken.jpg) |
+| Trúc Lâm: he fells the bamboo on a crowd | What a brute breaks falls on friend and foe |
 | ![The ronin standing side-on upon a glowing sword that leaves two lines of light on the water, by the shore](docs/images/ride.jpg) | ![The ronin back on his feet, and the sword shooting ahead of him between streaks of light](docs/images/ride-dart.jpg) |
 | Riding the sword along the shore | He leaps off, and it shoots on |
 | ![A page of the book: the horned head of a blue dragon above dark water, a list of names on the left and its story on the right](docs/images/book.jpg) | ![The same page with a red strip across the water, along which the dragon will strike at the ronin](docs/images/book-moves.jpg) |

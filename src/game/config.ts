@@ -967,6 +967,47 @@ export const GIANT = {
   cage: { count: 3, every: 1.8, radius: 4.3, closes: 1.55, rises: 0.22, gap: 0.62, thick: 0.28, harm: 1.3 },
 } as const;
 
+/**
+ * Trúc Lâm, a bamboo grove that breaks out of the pond and stands until something goes through it. What his steel has cut falls
+ * the way he struck, on whoever is there. What a foe breaks falls away from the blow, on friend and foe, and that is painted first.
+ */
+export const GROVE = {
+  name: 'Trúc Lâm',
+  meaning: 'Bamboo grove',
+  /** The waves of a zone in which it comes up: all of it, and later once more whatever has been cut meanwhile. */
+  steps: [2, 4],
+  /** Where a clump may stand: `near` ones at the edge of the stone, `far` ones out on the water. None is between him and the eye, which looks from the south. */
+  near: [{ x: -6, z: -1.6 }, { x: 5.3, z: -3.1 }, { x: -3.3, z: -5.2 }, { x: 3.1, z: -5.4 }],
+  far: [{ x: -11, z: -1.2 }, { x: -10.6, z: -5.4 }, { x: 11.2, z: -3.9 }, { x: -4.4, z: -11.2 }, { x: 4.4, z: -11.2 }],
+  /** How many of each there are in a zone, how many stalks in one, and how close together they stand. */
+  clumps: { near: 2, far: 1 },
+  stalks: 5,
+  apart: [0.5, 0.95],
+  height: [5, 6.6],
+  /** Seconds for which an old stump goes under, those from the first shoot to the last, and from a shoot to a stalk that can be cut. */
+  sinks: 0.7,
+  comes: 1.1,
+  grows: 1.5,
+  /** Half the width of a stalk for whatever goes through it, and the width of the strip on which it comes down. */
+  radius: 0.12,
+  width: 0.9,
+  /** Metres above the ground at which it is cut. */
+  cut: [0.55, 1.15],
+  /** Seconds until the upper part is down: cut clean, or broken by a foe. */
+  falls: { cut: 0.62, foe: 1.1 },
+  /** Damage to enemies grows from wave to wave like their health, and harm to the ronin like their blows. */
+  damage: 45,
+  harm: 12,
+  push: 2.2,
+  stagger: 0.75,
+  poise: 6,
+  breaks: { name: 'Trúc Gãy', meaning: 'Broken bamboo' },
+  /** Đạp Trúc: brushed by a dash this close, a stalk throws him on, and he may dash again at once. It has to straighten up before it does so again. */
+  spring: { name: 'Đạp Trúc', meaning: 'Bamboo step', reach: 0.85, rest: 5 },
+  /** All of it goes before a lord, and is gone after so many seconds. */
+  fades: 2.6,
+} as const;
+
 /** Elites are sturdier copies of the smaller enemies. `size` scales their radius and height. */
 export const ELITE = { size: 1.2, hp: 2.4, damage: 1.35, speed: 1.12, souls: 3, points: 3 } as const;
 

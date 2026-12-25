@@ -5,6 +5,7 @@ import { raise } from './enemies';
 import { defeat, isAlive } from './enemies/common';
 import { siteOf } from './enemies/gate';
 import { Math } from './exact';
+import { bowBefore, tendGrove } from './grove';
 import { countDown, length, removeWhere, TAU } from './math';
 import { beginOmen, dropStrikes } from './omens';
 import { addPoints, temper } from './progression';
@@ -137,6 +138,7 @@ export function startWave(w: World): void {
   director.groupTimer = 0;
   director.groups = boss ? [] : composeWave(wave.number, w.rng);
   emit(w, { type: 'waveStart', number: wave.number, boss });
+  tendGrove(w);
   if (boss) raiseBoss(w);
   wave.remaining = boss ? 1 : stillToDefeat(w);
 }
@@ -146,8 +148,8 @@ function raiseBoss(w: World): void {
   const { x, z } = w.state.player;
   const kind = lordOf(w.state.seed, w.state.wave.number);
   const distance = length(x, z);
-  if (distance > 1.5) raise(w, kind, (-x / distance) * 6, (-z / distance) * 6);
-  else raise(w, kind, 0, -7.5);
+  const lord = distance > 1.5 ? raise(w, kind, (-x / distance) * 6, (-z / distance) * 6) : raise(w, kind, 0, -7.5);
+  bowBefore(w, lord.x, lord.z);
 }
 
 // --- Fighting ------------------------------------------------------------------------

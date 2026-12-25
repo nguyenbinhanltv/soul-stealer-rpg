@@ -16,6 +16,7 @@ import { createFormation } from './formation';
 import { createGateEffects } from './gate';
 import { createGhosts } from './ghosts';
 import { createGiantEffects } from './giant';
+import { createGroveEffects } from './grove';
 import { createGuardEffects } from './guard';
 import { createHurls } from './hurls';
 import { createImpacts } from './impacts';
@@ -83,6 +84,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createToads(kit),
     createGhosts(kit),
     createGateEffects(kit),
+    createGroveEffects(kit),
     createRivalry(kit),
     createDragonWaters(kit),
     createGiantEffects(kit),

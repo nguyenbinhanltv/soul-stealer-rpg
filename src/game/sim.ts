@@ -12,6 +12,7 @@ import { callOut, updateDuel } from './duel';
 import { Math } from './exact';
 import { resetFan, snapToFan } from './fan';
 import { direct, giveGround, hang, holdStill, presentBlade } from './gallery';
+import { growOn, updateGrove } from './grove';
 import { dismiss, takeLord, updateGuard } from './guard';
 import { advanceWarnings, updateHazards } from './hazards';
 import { updateLock } from './lock';
@@ -147,6 +148,7 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
   updateToll(w, heard);
   updateGuard(w, heard);
   updateRelics(w);
+  updateGrove(w, heard, foesMove);
   updateCrane(w);
   updateOrbs(w);
   updateArsenal(w);
@@ -166,6 +168,7 @@ function mourn(w: World, foesMove: boolean): void {
   updateCrescents(w);
   updateReturned(w);
   updateRelics(w);
+  growOn(w, foesMove);
   mournFor(w);
   dismiss(w);
   keepVigil(w);
@@ -230,6 +233,8 @@ function clearField(w: World): void {
   dismiss(w);
   w.heard.length = 0;
   state.toll.age = -1;
+  state.grove.stalks.length = 0;
+  state.grove.fades = -1;
   if (isRiding(state.player)) setAction(state.player, 'idle');
   Object.assign(state.still, createStill());
   Object.assign(state.ride, createRide());

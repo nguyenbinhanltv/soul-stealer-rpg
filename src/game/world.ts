@@ -20,6 +20,7 @@ import type {
   FormationId,
   FormationState,
   GameEvent,
+  GroveState,
   GuardState,
   MoonState,
   OmenState,
@@ -32,6 +33,7 @@ import type {
   RivalState,
   ShockwaveState,
   SimState,
+  StalkState,
   SurgeState,
   StillState,
   IntentState,
@@ -209,6 +211,15 @@ export interface Ridge extends RidgeState {
   struck: number[];
 }
 
+export interface Stalk extends StalkState {
+  /** The strip on which it will come down, if a foe has broken it. */
+  strip: TelegraphState | null;
+}
+
+export interface Grove extends GroveState {
+  stalks: Stalk[];
+}
+
 export interface Core extends CoreState {
   /** What it does to the ronin, and to enemies. */
   harm: number;
@@ -246,6 +257,7 @@ export interface State extends SimState {
   moons: Moon[];
   ridges: Ridge[];
   cores: Core[];
+  grove: Grove;
   rival: Rival | null;
 }
 
@@ -418,6 +430,8 @@ export const createCrane = (): CraneState => ({
 });
 export const createToll = (): TollState => ({ charge: 1, age: -1 });
 /** The list is refilled, not shared. */
+export const createGrove = (): Grove => ({ stalks: [], fades: -1 });
+/** The list is refilled, not shared. */
 export const createGuard = (): GuardState => ({ lords: [], next: 0, restLeft: 0, rest: 1, guardian: null });
 export const createIntent = (): IntentState => ({ charge: 0, ready: false });
 export const createMyriad = (): MyriadState => ({ active: false, time: 0, x: 0, z: 0, preyId: 0 });
@@ -455,6 +469,7 @@ export function createWorld(): World {
       intent: createIntent(),
       myriad: createMyriad(),
       toll: createToll(),
+      grove: createGrove(),
       guard: createGuard(),
       lockId: 0,
       wave: { number: 1, remaining: 0, phase: 'intermission', timer: 0 },
