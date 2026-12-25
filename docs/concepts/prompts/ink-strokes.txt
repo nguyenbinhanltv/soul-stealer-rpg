@@ -1,0 +1,10 @@
+BRIEF: a sheet of brush strokes to be used as a texture. Pure black ink on pure white paper, no grey background, no paper texture, no border, no text, no seal, nothing else on the sheet.
+Six separate strokes, one above the other, each running horizontally from the left border region to the right border region of the picture, each about one ninth of the picture high, with clean white space between them, none of them touching another.
+Every stroke is made by a real wide calligraphy brush moving fast from left to right: it sets down on the left and lifts off on the right.
+1 (top): WET. A full, dense, black stroke, a rounded heavy beginning, only a few hair-thin white streaks, a long pointed end.
+2: DRY. The same width, but the brush is nearly dry: many long parallel bristle lines with white between them, more and more broken towards the right.
+3: SPLIT. The stroke divides into three or four separate long tongues that taper to points at different lengths.
+4: BREATH. A slim, elegant, slightly swelling stroke like a wisp of smoke, thin at both ends, widest at one third.
+5: TORN. A broad stroke with ragged upper and lower edges, flying whiskers of ink leaving it backwards at a shallow angle, a few small drops.
+6 (bottom): HOOK. A heavy press on the left, a quick thin middle, and a flick at the right end.
+The bristle lines inside the strokes must be crisp and run exactly along the stroke. High contrast. Landscape 3:2.

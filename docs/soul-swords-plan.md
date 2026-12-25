@@ -1,6 +1,6 @@
 # Soul swords: ink, bronze and three spirits
 
-Plan of 25 December 2026. Step 1 is built, the others are not. It takes the look of the flying blades further than [flying-blades-plan.md](flying-blades-plan.md) did; families, forms, names and creatures stay. The rules of the game stay as they are, so old runs still replay for the leaderboard.
+Plan of 25 December 2026. Steps 1 and 2 are built, the others are not. It takes the look of the flying blades further than [flying-blades-plan.md](flying-blades-plan.md) did; families, forms, names and creatures stay. The rules of the game stay as they are, so old runs still replay for the leaderboard.
 
 ![The target, painted over a picture of the running game](concepts/swords-ingame.jpg)
 
@@ -169,6 +169,8 @@ The moment to show others. When a blade reaches the fifth tier, its creature ris
 
 Blades, stone, drums, hilts and silk come from our own workshop in Blender, as now: free and repeatable. The three creatures do not. A dragon's head in the round is beyond scripts that cut plates.
 
+*It was not, see [step 2](#step-2-as-built): the workshop has learned to cast from a mould, and nothing has been paid for. The table is what was thought before.*
+
 | Way for the three creatures | Cost | Result |
 |---|---|---|
 | **Meshy, from the sheet of the guards** (proposed) | 20 credits each without texture, so 60; at most 180 if every one needs three tries | Real sculpture. Bronze is painted by our own workshop, so it matches the rest |
@@ -215,6 +217,41 @@ Measured on 25 December 2026 with six mixed blades, facing eight ways, counting 
 - The family that undoes the enemy in sight still flares up and keeps an ember of its outline, because that tells the player something.
 - The powers of awakened blades are golden as before. They get their colours together with the brush strokes of step 4.
 
+### Step 2, as built
+
+![From left to right: before, after step 2, and the drawings](concepts/swords-step2.jpg)
+
+Left the game before step 1, in the middle *Tử Điện* as built, right the drawings. The pictures of the game are taken in the browser, by the same camera at the same moment.
+
+| | In the plan | Built |
+|---|---|---|
+| Head of the dragon | From Meshy, for 20 to 60 credits | By script. The workshop now casts from a mould: shapes are melted together and carved out, then cast with as few triangles as asked for. It followed [a sheet of the head from three sides](concepts/swords-mask.jpg). No credits were used |
+| Steel | Split, with lightning in the gap | One cleft from the jaws to 15 cm below the point. The bolt in it is drawn by the shader: a new shape about twice a second at rest, fourteen times in flight. The steel begins at 0.42 instead of 0.22, where it leaves the jaws |
+| Two short swords | Beside it | Made of light, and they point where the blade does |
+| Strokes at rest | One for each tier, always | One for each tier, painted, there for a while and wiped away. All but one are there at any time, so one can count them |
+| Taking aim | Parts open, light at the points, rings on the water | The strokes run up into the point, and light shoots out of it as from a brush that is pressed down. No rings: a ring on the ground is a warning in this game |
+| Thrust | A long stroke with the head of a dragon at its tip | A river dragon of the Lý in even waves, in ink with light between its lines. The body stands still in the air while its skin slides along it, and wears away like dry ink |
+| Strike | Not drawn | The dragon bites. A moment before the blow its head waits at the skin of its prey with torn jaws, and the blow snaps them shut. Lightning branches over whoever was struck, in three shapes if it begins in white and otherwise in two, never the same, and ink flies out on the far side. The head holds on while further blows fall; a tenth of a second after the last one it goes on through him and wears away, and its body with it |
+| In the ground | Not drawn | The lightning runs on through the stone from where the point went in |
+| Way home | Dry, wiped away backwards | As planned |
+
+**What it may not do.** A volley answers a wind-up, so it strikes at the very moment in which he has to be out of the red. Measured on a brute that winds up while the swords fly at him, over 23 pictures each, with two *Tử Điện* and with six mixed blades:
+
+| | Two, before | Two, now | Six, before | Six, now |
+|---|---|---|---|---|
+| Of his body changed by strokes and light, on average | 2.6 % | 1.1 % | 5.6 % | 3.8 % |
+| The most in one picture | 12 % | 6 % | 12 % | 11 % |
+| Red left in the field on the ground, at worst | 98 % | 99.7 % | 97.4 % | 99.7 % |
+
+- Strokes before a foe who is about to strike give way, more so before a small one, and all of them lie beneath the red. The head only snaps at him and is gone at once. While a blow is about to reach the ronin himself, no stroke is brighter than the warning.
+- Swords that fly close together share one dragon. A second one gets a head of its own only where there is room beside the first.
+- Swords of Tâm Ma leave soot. They strike in the instant they leave him, and a dragon would promise a blow that has already fallen.
+- White is there for a fortieth of a second and at most three times a second, however many swords strike. With reduced motion there is none, the lightning keeps one shape, and the strokes at rest stand still.
+
+**What it costs.** The weapon has 6,076 triangles of at most 7,000, all nine together 20,361 of 40,000. `blades.glb` is as heavy as before, 1.2 MB, since it is packed better now, and the picture of the brush adds 0.12 MB. A volley of six among twelve foes takes 177 draw calls at the most, against 175 before, and a frame of it takes as long as before.
+
+**What the others get from it.** The mould is there for the bird and the turtle, and *Thiên Cổ* can take over the head. The picture of the brush has thirteen marks, among them those for sweeps, the way home and splashes. So steps 3 and 4 should need neither credits nor new tools, only shapes.
+
 ## Risks
 
 | Risk | What to do |
@@ -223,9 +260,9 @@ Measured on 25 December 2026 with six mixed blades, facing eight ways, counting 
 | Colour no longer tells the tier | Form, number of strokes, the Roman numeral on the HUD, and gold for the fifth do. If it is missed in play, the silk can carry the colour of the tier |
 | Moon silver is lost on snow | Ink round the strokes and the dark wash behind the fan. Winter is checked in every step |
 | Jade is taken for the green of the pond | Phá Sơn is the darkest of the three: mostly iron, light only in the cleft |
-| A creature from Meshy is lumpy or has too many triangles | Three tries at most, reduced in our workshop, otherwise the way by script |
-| The other session changes the same files | Nothing here touches `src/game`. Each step starts from the newest `main` |
+| A creature from Meshy is lumpy or has too many triangles | Settled: the way by script is good enough |
+| The other session changes the same files | Nothing here changes what `src/game` does; step 2 only added a type there. Each step starts from the newest `main` |
 
 ## The drawings
 
-By Codex on 25 December 2026. The briefs are in [concepts/prompts](concepts/prompts); `swords-common.txt` was part of every one. Earlier Codex would not draw weapons. It does when the brief speaks of a relic from a tale that floats by itself.
+By Codex on 25 December 2026. The briefs are in [concepts/prompts](concepts/prompts); `swords-common.txt` was part of every one, except for the four sheets of ink (`ink-*.txt`) that became the strokes in the game. Earlier Codex would not draw weapons. It does when the brief speaks of a relic from a tale that floats by itself.
