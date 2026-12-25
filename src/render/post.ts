@@ -4,13 +4,17 @@ import {
   Color,
   DepthTexture,
   HalfFloatType,
+  InstancedMesh,
+  Light,
   LinearFilter,
+  Mesh,
   NoBlending,
   ShaderMaterial,
   Vector2,
   Vector4,
   WebGLRenderTarget,
   type Camera,
+  type Material,
   type Object3D,
   type PerspectiveCamera,
   type Scene,
@@ -22,6 +26,9 @@ import type { QualitySettings } from './contracts';
 import type { PassMeter } from './meter';
 import { Painter, type PaintStyle } from './painting';
 import type { BiomePalette } from './palette';
+
+/** Used for a single picture, see `castOnce`. */
+const LAYER_CHOSEN = 31;
 
 const MIPS = 6;
 
@@ -271,6 +278,54 @@ export class PostPipeline {
     }
     renderer.setRenderTarget(null);
     await Promise.all(asked);
+    this.castOnce(scene, camera);
+  }
+
+  /**
+   * What throws a shadow is drawn a second time with a shader of its own, which `compile` leaves out: three makes it when the shadow first
+   * falls. So one of each sort throws one now, in a picture that nobody sees, and not when the first foes rise. Only one, because
+   * whatever is drawn also goes to the memory of the graphics card. All of them share one material, and three does not look at it again
+   * when only its side has changed, so it has to be told.
+   */
+  private castOnce(scene: Scene, camera: PerspectiveCamera): void {
+    const { renderer } = this;
+    if (!renderer.shadowMap.enabled || renderer.getContext().isContextLost()) return;
+    const sorts = new Set<string>();
+    const chosen: Object3D[] = [];
+    const hidden: Object3D[] = [];
+    const culled: Object3D[] = [];
+    scene.traverseVisible((it) => {
+      if (it instanceof Light) chosen.push(it);
+    });
+    scene.traverse((it) => {
+      if (!it.castShadow || !(it instanceof Mesh)) return;
+      const many = it instanceof InstancedMesh && (it.instanceColor ? 'tinted' : 'many');
+      const sort = [it.type, many, it.morphTargetInfluences?.length, it.customDepthMaterial?.customProgramCacheKey(), [it.material].flat().map(({ side, alphaTest }: Material) => `${side} ${alphaTest > 0}`)].join();
+      if (sorts.has(sort)) return;
+      sorts.add(sort);
+      chosen.push(it);
+      if (it.frustumCulled) culled.push(it);
+      for (let above: Object3D | null = it; above; above = above.parent) if (!above.visible) hidden.push(above);
+    });
+    for (const it of chosen) it.layers.enable(LAYER_CHOSEN);
+    const before = chosen.map((it) => it.onBeforeShadow);
+    for (const it of chosen) it.onBeforeShadow = (_renderer, _object, _camera, _light, _geometry, shadow) => {
+      shadow.needsUpdate = true;
+    };
+    for (const it of culled) it.frustumCulled = false;
+    for (const it of hidden) it.visible = true;
+    const { mask } = camera.layers;
+    camera.layers.set(LAYER_CHOSEN);
+    renderer.setRenderTarget(this.sceneTarget);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    camera.layers.mask = mask;
+    for (const it of hidden) it.visible = false;
+    for (const it of culled) it.frustumCulled = true;
+    chosen.forEach((it, i) => {
+      it.layers.disable(LAYER_CHOSEN);
+      it.onBeforeShadow = before[i];
+    });
   }
 
   /** `style` and `reach`, how far the camera is from what it looks at, count only for a painting. */
