@@ -1,47 +1,124 @@
 import { describe, expect, it } from 'vitest';
-import { ResolutionGovernor } from '../src/render/quality';
+import { Governor, QUALITY, settingsFor, stepsOf } from '../src/render/quality';
 
-/** Feeds `seconds` of frames, each as long as `frame` says for the current scale, and lists the scales chosen. */
-function play(governor: ResolutionGovernor, seconds: number, frame: (scale: number, time: number) => number): number[] {
-  const scales: number[] = [];
+type State = Pick<Governor, 'scale' | 'given'>;
+
+/** Feeds `seconds` of frames, each as long as `frame` says for what is given up by then, and lists what is chosen. */
+function play(governor: Governor, seconds: number, frame: (state: State, time: number) => number, calm: boolean | ((time: number) => boolean) = false): State[] {
+  const chosen: State[] = [];
   for (let time = 0; time < seconds; ) {
-    const dt = frame(governor.scale, time);
+    const dt = frame(governor, time);
     time += dt;
-    if (governor.update(dt)) scales.push(Math.round(governor.scale * 100) / 100);
+    if (governor.update(dt, typeof calm === 'boolean' ? calm : calm(time))) chosen.push({ scale: Math.round(governor.scale * 100) / 100, given: governor.given });
   }
-  return scales;
+  return chosen;
 }
 
-describe('the resolution governor', () => {
+describe('a quality level', () => {
+  it('takes half of the samples where the pixels are fine', () => {
+    expect(settingsFor('high', 1)).toEqual(QUALITY.high);
+    expect(settingsFor('high', 1.25).samples).toBe(4);
+    expect(settingsFor('high', 1.5).samples).toBe(2);
+    expect(settingsFor('high', 3).samples).toBe(2);
+    expect(settingsFor('medium', 1).samples).toBe(2);
+    expect(settingsFor('medium', 3).samples).toBe(2);
+    // It is drawn at a ratio of 1 on every screen.
+    expect(settingsFor('low', 3)).toEqual(QUALITY.low);
+  });
+
+  it('loses smooth edges first and the sharpness of the mirror second', () => {
+    for (const dpr of [1, 2]) {
+      const [whole, first, second] = [0, 1, 2].map((given) => settingsFor('high', dpr, given));
+      expect(first.samples).toBeLessThan(whole.samples);
+      expect(first.reflection).toBe(whole.reflection);
+      expect(second.samples).toBe(first.samples);
+      expect(second.reflection).toBeLessThan(first.reflection);
+      // Never so far that the pond needs another shader.
+      expect(second.reflection).toBeGreaterThan(0);
+    }
+    expect(stepsOf('high')).toBe(2);
+    expect(stepsOf('low')).toBe(0);
+  });
+});
+
+describe('the governor', () => {
   it('stays at full sharpness through single long frames', () => {
     let last = 0;
-    const hitch = (_: number, time: number) => {
+    const hitch = (_: State, time: number) => {
       if (time - last < 10) return 1 / 60;
       last = time;
       return 0.1;
     };
-    expect(play(new ResolutionGovernor(), 120, hitch)).toEqual([]);
+    for (const calm of [true, false]) expect(play(new Governor(2), 120, hitch, calm)).toEqual([]);
   });
 
   it('gives way when frames stay long, only as far as it helps', () => {
-    const governor = new ResolutionGovernor();
-    const scales = play(governor, 30, (scale) => Math.max(1 / 60, (1 / 34) * scale * scale));
-    expect(scales[0]).toBe(0.9);
+    const governor = new Governor(0);
+    const chosen = play(governor, 30, ({ scale }) => Math.max(1 / 60, (1 / 34) * scale * scale));
+    expect(chosen[0].scale).toBe(0.9);
     expect(governor.scale).toBeGreaterThanOrEqual(0.7);
     expect(governor.scale).toBeLessThan(0.9);
   });
 
+  it('gives up samples, then the mirror, and the resolution last', () => {
+    const chosen = play(new Governor(2), 9, () => 1 / 30, true);
+    expect(chosen.slice(0, 4)).toEqual([
+      { scale: 1, given: 1 },
+      { scale: 1, given: 2 },
+      { scale: 0.9, given: 2 },
+      { scale: 0.8, given: 2 },
+    ]);
+  });
+
+  it('touches nothing but the resolution while somebody is about, and pays it back once it is quiet', () => {
+    const governor = new Governor(2);
+    // Heavy, and half of it are samples.
+    const frame = ({ scale, given }: State) => Math.max(1 / 60, (given ? 0.5 : 1) * 0.034 * scale * scale);
+    const fight = play(governor, 20, frame);
+    expect(fight.length).toBeGreaterThan(0);
+    expect(fight.every(({ given }) => given === 0)).toBe(true);
+    expect(governor.scale).toBeLessThan(0.9);
+    const [first] = play(governor, 1, frame, true);
+    expect(first).toEqual({ scale: 1, given: 1 });
+    // From then on the whole resolution is there again, and stays.
+    play(governor, 60, frame);
+    expect(governor.scale).toBe(1);
+    expect(governor.given).toBe(1);
+  });
+
+  it('takes a step back once there is headroom, but not in a fight', () => {
+    const governor = new Governor(2);
+    play(governor, 4.5, () => 1 / 30, true);
+    const { given } = governor;
+    expect(given).toBeGreaterThan(0);
+    play(governor, 90, () => 1 / 120);
+    expect(governor.given).toBe(given);
+    expect(governor.scale).toBe(1);
+    play(governor, 200, () => 1 / 120, true);
+    expect(governor.given).toBe(0);
+  });
+
   it('keeps a lower resolution that helps, even if a slow stretch came on suddenly', () => {
-    const governor = new ResolutionGovernor();
+    const governor = new Governor(0);
     play(governor, 10, () => 1 / 60);
-    const scales = play(governor, 20, (scale) => 0.02 + 0.06 * scale * scale);
-    expect(scales).not.toContain(1);
+    const chosen = play(governor, 20, ({ scale }) => 0.02 + 0.06 * scale * scale);
+    expect(chosen.map(({ scale }) => scale)).not.toContain(1);
     expect(governor.scale).toBeCloseTo(0.6);
   });
 
-  it('gives the sharpness back when a lower resolution changes nothing', () => {
-    const governor = new ResolutionGovernor();
-    play(governor, 15, () => 1 / 30);
-    expect(governor.scale).toBe(1);
+  it('gives everything back when nothing of it helps', () => {
+    for (const calm of [true, false, (time: number) => time % 20 < 4]) {
+      const governor = new Governor(2);
+      play(governor, 45, () => 1 / 30, calm);
+      expect(governor).toMatchObject({ scale: 1, given: 0 });
+    }
+  });
+
+  it('begins anew with another level', () => {
+    const governor = new Governor(2);
+    play(governor, 10, () => 1 / 30, true);
+    governor.reset(0);
+    expect(governor).toMatchObject({ scale: 1, given: 0 });
+    expect(play(governor, 6, () => 1 / 30, true).every(({ given }) => given === 0)).toBe(true);
   });
 });

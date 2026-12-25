@@ -362,6 +362,15 @@ Where the interface lies is asked of the page itself (`ui/panels.ts`), about twi
 - Bloom is selective by construction. `stylize()` caps lit surfaces at 0.96, and the bloom pass keeps only what is above 1. Only emissive materials and effect shaders can glow.
 - Colour means something: cold cyan is the player and souls, hot vermilion is danger, and the season owns everything else.
 
+## Quality
+
+`settingsFor` (`render/quality.ts`) says what a level comes to on this screen: the smoothing of edges follows the pixel ratio, four samples on ordinary pixels and two from a ratio of 1.5, where nobody can tell them from four and they cost far less.
+
+- `Governor` watches how long frames take. The samples go first, then two fifths of the mirror in the pond, and the resolution of the picture last. The first two build new targets, so they wait until nobody is about (`GameApp.calm`); in a fight the resolution helps out, in small steps, and comes back with the next step in the calm.
+- If nothing it gave up has made the frames any shorter, something else sets the pace, such as a display that saves power, and it gives everything back.
+- `GameApp.tune` is the only place that hands settings on. `setQuality` of a system may be called at any time, with settings that differ in a single number.
+- While the run is paused, a frame is drawn fifteen times a second. The gamepad is still read with every frame of the screen, so menus answer at once. A picture that is being painted is drawn at the full rate.
+
 ## Camera
 
 `CameraRig` eases between four shots: play, boss, title and fallen.

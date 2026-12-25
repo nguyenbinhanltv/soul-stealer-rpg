@@ -1,15 +1,31 @@
-/** Quality presets, plus a governor that trades resolution for frame rate. */
+/** Quality presets, plus a governor that trades sharpness for frame rate. */
 import type { QualityLevel, QualitySettings } from './contracts';
 
 export const QUALITY: Record<QualityLevel, QualitySettings> = {
   high: { level: 'high', maxDpr: 2, samples: 4, shadowSize: 2048, reflection: 0.5, bloom: true, particles: 1 },
-  medium: { level: 'medium', maxDpr: 1.5, samples: 4, shadowSize: 1536, reflection: 0.35, bloom: true, particles: 0.6 },
+  medium: { level: 'medium', maxDpr: 1.5, samples: 2, shadowSize: 1536, reflection: 0.35, bloom: true, particles: 0.6 },
   low: { level: 'low', maxDpr: 1, samples: 0, shadowSize: 1024, reflection: 0, bloom: true, particles: 0.35 },
 };
+
+/** From this pixel ratio on the pixels themselves are so fine that half of the samples will do. */
+const FINE = 1.5;
+/** What is left of the size of the mirror in the pond once it has been given up. */
+const DIM = 0.6;
 
 /** Phones and tablets start on medium; everything else on high. */
 export function defaultQuality(): QualityLevel {
   return matchMedia('(pointer: coarse)').matches ? 'medium' : 'high';
+}
+
+/** How many steps the governor may take at a level before the resolution has to give way: fewer samples, then a smaller mirror. */
+export const stepsOf = (level: QualityLevel): number => (QUALITY[level].samples > 0 ? 2 : 0);
+
+/** A level as it is drawn on a screen with this pixel ratio, with so many of the steps taken. */
+export function settingsFor(level: QualityLevel, dpr: number, given = 0): QualitySettings {
+  const settings = QUALITY[level];
+  const samples = Math.min(dpr, settings.maxDpr) >= FINE ? Math.min(2, settings.samples) : settings.samples;
+  // Of four samples two are left, of two none.
+  return { ...settings, samples: given > 0 ? (samples > 2 ? 2 : 0) : samples, reflection: settings.reflection * (given > 1 ? DIM : 1) };
 }
 
 const LOWEST = 0.6;
@@ -17,57 +33,81 @@ const SLOW = 1 / 48;
 const SMOOTH = 1 / 58;
 
 /**
- * Lowers the render scale when frames run long and raises it again when there
- * is headroom. It moves in small steps, and waits longer to raise it after each
- * time it had to give way, so the picture does not pump.
+ * Gives something up when frames run long, and takes it back when there is headroom.
+ *
+ * Smooth edges go first, then the sharpness of the mirror, and the resolution of the whole picture last, because that is
+ * what the eye misses most. But the first two build new targets on the graphics card, which takes a moment, so they wait
+ * until nobody is about, and the resolution helps out until then. It moves in small steps, and waits longer to rise after
+ * each time it had to give way, so the picture does not pump.
  */
-export class ResolutionGovernor {
+export class Governor {
+  /** Resolution of the picture, and how many of the steps are taken. */
   scale = 1;
+  given = 0;
   private average = 1 / 60;
   private settle = 3;
   private patience = 4;
-  /** Longest average frame time while the scale was still near 1. */
+  /** Longest average frame time while next to nothing was given up. */
   private before = 0;
+  /** Nothing of it has helped, so the steps are due back as well. */
+  private futile = false;
 
-  /** Returns true when `scale` changed. */
-  update(dt: number): boolean {
+  constructor(private steps: number) {}
+
+  /** `calm`: nobody is about, so there is time for a step. Returns true when `scale` or `given` changed. */
+  update(dt: number, calm: boolean): boolean {
     // One long frame, such as the first after coming back to the tab, says nothing about the pace.
     // A run of them still raises the average quickly.
     const sample = Math.min(dt, this.average * 2);
     this.average += (sample - this.average) * Math.min(1, sample * 2);
     this.settle -= dt;
     // The average is still climbing when the first step is taken.
-    if (this.scale >= 0.9) this.before = Math.max(this.before, this.average);
-    if (this.settle > 0) return false;
-    if (this.average > SLOW) {
-      if (this.scale > LOWEST) {
-        if (this.scale === 1) this.before = this.average;
-        this.scale = Math.max(LOWEST, this.scale - 0.1);
-        this.settle = 1.5;
-        this.patience = Math.min(60, this.patience * 2);
-        return true;
-      }
-      if (this.average > this.before * 0.9) {
-        // A third of the pixels and no faster: something else sets the pace, such as a
-        // power-saving 30 Hz display. Give the sharpness back.
-        this.scale = 1;
-        this.before = 0;
-        this.settle = 60;
-        return true;
-      }
-    } else if (this.average < SMOOTH && this.scale < 1) {
-      this.scale = Math.min(1, this.scale + 0.05);
-      this.settle = this.patience;
+    if (this.scale >= 0.9 && this.given === 0) this.before = Math.max(this.before, this.average);
+    if (calm && this.futile) {
+      this.futile = false;
+      this.given = 0;
       return true;
     }
-    return false;
+    if (calm && this.scale < 1 && this.given < this.steps) {
+      // The resolution has helped out long enough. If one step is not worth as much, the next fight will tell.
+      this.given++;
+      this.scale = 1;
+      this.settle = 1.5;
+      return true;
+    }
+    if (this.settle > 0) return false;
+    if (this.average > SLOW) return this.giveWay(calm);
+    return this.average < SMOOTH && this.recover(calm);
   }
 
-  reset(): void {
+  private giveWay(calm: boolean): boolean {
+    const step = calm && this.given < this.steps;
+    if (step || this.scale > LOWEST) {
+      if (step) this.given++;
+      else this.scale = Math.max(LOWEST, this.scale - 0.1);
+      this.settle = 1.5;
+      this.patience = Math.min(60, this.patience * 2);
+      return true;
+    }
+    if (this.average <= this.before * 0.9) return false;
+    // A third of the pixels and no faster: something else sets the pace, such as a
+    // power-saving 30 Hz display. Give the sharpness back.
     this.scale = 1;
-    this.average = 1 / 60;
-    this.settle = 3;
-    this.patience = 4;
+    this.futile = this.given > 0;
     this.before = 0;
+    this.settle = 60;
+    return true;
+  }
+
+  private recover(calm: boolean): boolean {
+    if (this.scale < 1) this.scale = Math.min(1, this.scale + 0.05);
+    else if (calm && this.given > 0) this.given--;
+    else return false;
+    this.settle = this.patience;
+    return true;
+  }
+
+  reset(steps: number): void {
+    Object.assign(this, new Governor(steps));
   }
 }
