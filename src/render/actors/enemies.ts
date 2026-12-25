@@ -110,7 +110,7 @@ export function createEnemies(ctx: RenderContext, warden: Shape): SceneSystem {
       rage += ((sim.boss?.phase === 2 ? 1 : 0) - rage) * (1 - Math.exp(-3 * frame.simDt));
       lantern.copy(AMBER).lerp(env.palette.lantern, 0.22).lerp(RAGE, rage * 0.97);
       for (const enemy of sim.enemies) {
-        if (enemy.kind === 'rival' || enemy.kind === 'dragon' || enemy.kind === 'giant' || enemy.kind === 'gate') continue;
+        if (enemy.kind === 'rival' || enemy.kind === 'dragon' || enemy.kind === 'giant' || enemy.kind === 'fox' || enemy.kind === 'gate') continue;
         const view = views.get(enemy.id) ?? take(enemy, enemy.kind);
         view.show(enemy, frame, enemy.kind === 'warden' ? lantern : HOSTILE_COLOR);
       }

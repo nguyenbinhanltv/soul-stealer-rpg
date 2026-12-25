@@ -12,7 +12,7 @@ import { depthOf } from './wounds';
 
 /** Enough to break the balance of any boss that can lose it right now. */
 const BREAKING = 100;
-/** What any other thunder sword takes from the balance of the dragon. */
+/** What any other thunder sword takes from the balance of a dragon or a fox. */
 const SHOCK = 7;
 
 /** Lands together with a blow of the family that undoes the enemy, whether it survives that or not. */
@@ -34,7 +34,7 @@ export function undo(w: World, enemy: Enemy, family: BladeArchetype, dirX: numbe
 /** Whatever paper was about to do is over, even the rush of an umbrella. Returns whether there was anything. */
 function tear(w: World, enemy: Enemy, dirX: number, dirZ: number): boolean {
   const { kind, anim } = enemy;
-  if (kind === 'dragon') return choke(w, enemy);
+  if (kind === 'dragon' || kind === 'fox') return choke(w, enemy);
   const umbrella = kind === 'kasa';
   // One that reels already goes on reeling.
   if (umbrella && anim === 'recover') return false;
@@ -53,11 +53,11 @@ function tear(w: World, enemy: Enemy, dirX: number, dirZ: number): boolean {
   return caught;
 }
 
-/** Thunder runs through water: a dragon about to spit it loses its balance, unless it has only just got it back. */
-function choke(w: World, dragon: Enemy): boolean {
-  const spitting = dragon.anim === 'windup' && dragon.attack === 'jets';
-  shakePoise(w, dragon, spitting ? BREAKING : SHOCK);
-  return spitting && dragon.anim === 'stagger';
+/** Thunder runs through water, and is what foxes fear: whoever is about to spit water or to send out fire loses its balance, unless it has only just got it back. */
+function choke(w: World, lord: Enemy): boolean {
+  const caught = lord.anim === 'windup' && (lord.attack === 'jets' || lord.attack === 'fires');
+  shakePoise(w, lord, caught ? BREAKING : SHOCK);
+  return caught && lord.anim === 'stagger';
 }
 
 /** A toad gives back what it has swallowed, or what sticks to its tongue, a ghost lets go, and a giant leaves his hand where it is. A husk has nothing but its own soul. */

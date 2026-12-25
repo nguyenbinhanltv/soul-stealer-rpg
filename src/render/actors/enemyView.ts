@@ -22,7 +22,7 @@ const RIMS: Rims = { default: 0.85, M_Stone: 0.7, M_Steel: 0.55, M_Glow: 0 };
 const PAPER = 0.88;
 
 /** Everyone but the ronin's reflection, which has a body like his, and the dragon, the giant and the gate, which have no clips: see rival.ts, dragon.ts, giant.ts and gate.ts. */
-export type CrowdKind = Exclude<EnemyKind, 'rival' | 'dragon' | 'giant' | 'gate'>;
+export type CrowdKind = Exclude<EnemyKind, 'rival' | 'dragon' | 'giant' | 'fox' | 'gate'>;
 
 const WINDUPS: Partial<Record<AttackId, string>> = {
   claw: 'claw_windup',

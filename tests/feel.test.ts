@@ -67,7 +67,7 @@ describe('what a blow feels like', () => {
   });
 
   it('lords leave the last word to their own end', () => {
-    for (const lord of ['warden', 'rival', 'dragon', 'giant'] as const) expect(new Feeling().of(kill(1, lord))).toBeNull();
+    for (const lord of ['warden', 'rival', 'dragon', 'giant', 'fox'] as const) expect(new Feeling().of(kill(1, lord))).toBeNull();
     expect(new Feeling().of({ type: 'bossDefeated', x: 0, z: 0 })!.crawl).toBeGreaterThan(LAST_OF_WAVE);
   });
 

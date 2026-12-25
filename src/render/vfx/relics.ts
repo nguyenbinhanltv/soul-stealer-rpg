@@ -220,7 +220,7 @@ export function createRelics(kit: Kit): SceneSystem {
       crack.tint.copy(GOLD);
       crack.power = 1.3;
       crack.cover = 0.8;
-      if (groundAt(px, pz, env.biome, ctx.dragon.present) !== 'water') continue;
+      if (groundAt(px, pz, env.biome, env.uniforms.uWaterLevel.value > 0) !== 'water') continue;
       const crown = walls.add('crown', now, 0.5, px, 0, pz);
       crown.born += after;
       crown.from = 0.5;

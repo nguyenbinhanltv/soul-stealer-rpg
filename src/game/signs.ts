@@ -15,16 +15,18 @@ export function omenOf(seed: number, wave: number): OmenId | null {
 }
 
 /** Whoever holds the last wave of a zone. The warden is always the first. The seed decides in what order the others follow. */
-const OTHERS: readonly LordKind[] = ['rival', 'dragon', 'giant'];
+const OTHERS: readonly LordKind[] = ['rival', 'dragon', 'giant', 'fox'];
 
-/** Four of them take turns over four seasons, and begin one further on in every round: so in time everyone is met in every season, and nobody twice in a row. */
+/** Five of them take turns over four seasons: so in time everyone is met in every season, and nobody twice in a row. */
 export function lordOf(seed: number, wave: number): LordKind {
-  const passed = zoneOf(wave) - 1;
-  const turn = (passed + Math.floor(passed / 4)) % 4;
+  let turn = (zoneOf(wave) - 1) % (OTHERS.length + 1);
   if (turn === 0) return 'warden';
-  const start = Math.abs(Math.trunc(seed));
-  const way = Math.floor(start / 3) % 2 === 0 ? 1 : 2;
-  return OTHERS[(start + (turn - 1) * way) % OTHERS.length];
+  const left = [...OTHERS];
+  // One of all the orders in which four can come, each of them as likely as any other.
+  for (let order = Math.abs(Math.trunc(seed)); ; order = Math.floor(order / (left.length + 1))) {
+    const [lord] = left.splice(order % left.length, 1);
+    if (--turn === 0) return lord;
+  }
 }
 
 /** How much faster enemies are on their feet, and ready for their next attack. */

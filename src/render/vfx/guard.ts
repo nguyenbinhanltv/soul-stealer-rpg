@@ -107,6 +107,11 @@ export function createGuardEffects(kit: Kit): SceneSystem {
       sparks.burst(MOTES, 30, x, 1.8, z, 0, 0.7, 0, COLORS.soul, 1.8, 0, 0.4);
       env.flash(x, 3, z, COLORS.soul, 2, 0.6, 10);
     },
+    fox({ x, z }) {
+      splash(x, z, 1.1);
+      sparks.burst(MOTES, 24, x, 1.4, z, 0, 0.6, 0, COLORS.soul, 1.4, 0, 0.4);
+      env.flash(x, 2.2, z, COLORS.soul, 1.8, 0.6, 8);
+    },
   };
 
   const passed = (event: Event<'guardPass'>) => {
@@ -186,6 +191,13 @@ export function createGuardEffects(kit: Kit): SceneSystem {
       }
       debris.burst(14, x, z, 1.6, 6);
       env.flash(x, 1.6, z, COLORS.soul, 2.6, 0.45, 10);
+    },
+    fox({ x, z, facing }) {
+      star(x, 1, z, 1.25, 0.2, 1.3);
+      ring(x, z, 0.2, 1.2, 0.3, 0.8);
+      sparks.burst(NEEDLES, 6, x, 1, z, Math.sin(facing), 0.35, Math.cos(facing), COLORS.soul);
+      sparks.burst(MOTES, 4, x, 1, z, 0, 0.6, 0, COLORS.soul);
+      env.flash(x, 1.2, z, COLORS.soul, 1.1, 0.22, 5);
     },
   };
 

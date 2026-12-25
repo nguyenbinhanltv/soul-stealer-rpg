@@ -4,6 +4,20 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Cửu Vĩ Hồ, the nine-tailed fox
+
+- A fifth lord. After the warden the other four come in an order that the seed of a run decides, so she may be met in wave 10 or not before wave 25.
+- Every tail is a ninth of her life, and goes out with it. A soul hangs on each.
+- She is the quickest of the five. She springs two times in a row, three times in the second half, brings her tails down over her head, three or five strips one after the other, sends the fires of her tails after him, and leaps aside when his swords come for her.
+- *Mê Hồn*, the maze of lost souls: she goes into the mist, and where it clears she sits round the dais three times over, five times in the second half. The pond wells up over the stones, stands perfectly still, and mirrors only one of them. He has a little more than three seconds to look. Steel finds the fox: a tail goes out, whatever was left on it, she reels, and One Flash can follow. Steel on a shadow makes it burst. Whoever is still there after that leaps at him, one after the other.
+- Her soul serves him like that of the others: *Cửu Hỏa*, nine fires, one after each foe around him.
+- New to see: the fox (Blender, 21,990 triangles, 1.2 MB, 17 clips, `scripts/blender/models/fox.py`), white with the red strokes of a festival mask. Her tails move by themselves, link by link on springs, and grow to more than four times their length when they strike. She waves them behind her like a peacock when she comes. On the lowest quality, where there is no mirror, her likeness is drawn on the water, so nobody has to guess. A theme of her own, a dance that limps. Known sounds at other pitches. A page in the book, and a duel.
+- Rules in `src/game/enemies/fox.ts` and `src/game/maze.ts`, numbers in `FOX` (`src/game/config.ts`), views in `src/render/actors/fox.ts`, `tails.ts`, `likeness.ts` and `src/render/vfx/fox.ts`, tests in `tests/fox.test.ts`, pictures from `pnpm verify:web --part fox`.
+- The first set of numbers looked right on average and was wrong all the same: a run ended in the same wave as before, but she felled 4 % of the sensible players in wave 20, and the other three between 12 and 31 %. So she springs more often now, rests less, lasts longer and hits harder: 20 % against 15 to 25 %.
+- Balance, 400 runs each: a sensible player ends in wave 21 (21.4 on average, 21.7 before her), an expert in wave 27 (27.5 on average, 27.2 before).
+- Found on the way: three shaders for shadows were only made when the first foes rose. Now every one of them is made while the game loads (`castOnce` in `src/render/post.ts`).
+- Chosen with 17 of 20 points: full marks for feel and for looks, four for cost, three for scope.
+
 ### 2026-12-25: Nhện Tinh, the silk spider
 
 - From wave 7 on, in the second and third wave of a zone. She comes down from the sky on a thread, keeps six metres away and walks round him, and hangs up to two webs between the two of them.

@@ -1,14 +1,14 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Forty-two parts play side by side, a few at a time, each on a page of its own; the
+// Forty-four parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running. The part `sharp`
 // draws four of the same scenes at twice the pixel density. It has to be asked for, and
 // it judges only next to another build, because what else runs on a machine changes daily.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, music, kills, ride, record, duel, crane, entrance, summer, boss, rival, dragon, giant, omens, screens, ladder, speed or sharp
+//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, spiders, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, ferry, music, kills, ride, record, duel, crane, entrance, summer, boss, rival, dragon, giant, fox, omens, screens, ladder, speed or sharp
 //   pnpm verify:web --against <build>    adds `sharp`, which fails if a scene takes 10 % longer than in the other build: a dist folder or an address
 //   pnpm verify:web --software           for machines without a graphics card: a small window, low quality, more patience, no verdict on speed
 //   pnpm verify:web --patience 4         waits four times as long for everything, on a machine that is busy with something else
@@ -2716,6 +2716,161 @@ async function playDragon(game) {
   await dispose(game, 'the dragon');
 }
 
+/** Cửu Vĩ Hồ: her nine tails, the maze in which only she herself is mirrored, and what a touch of steel does to her and to a shadow. */
+async function playFox(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot, framing } = game;
+  await begin();
+  await page.evaluate(() => window.__HON_KIEM__.sim.setBiome('autumn'));
+  await holds(page, 25);
+  await until((state) => state.fox !== null);
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const drain = sim.drainEvents;
+    window.__FOX__ = [];
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__FOX__.push(...events.filter(({ type }) => ['tailLost', 'lash', 'mazeRise', 'denLeap', 'shadeCut', 'shadeBurst', 'foxFound'].includes(type)));
+      return events;
+    };
+  });
+  const heard = (type) => page.evaluate((type) => window.__FOX__.filter((event) => event.type === type).length, type);
+  const is = (state, _, [anim, attack, after]) => state.enemies.some((e) => e.kind === 'fox' && e.anim === anim && (!attack || e.attack === attack) && e.animTime > after);
+  const picture = async (name, ...moment) => {
+    await freezeWhen(is, moment, 60_000);
+    await shoot(name);
+    await thaw();
+  };
+  await picture('fox-enters', 'spawn', null, 1.5);
+  await until((state) => state.enemies.some((e) => e.kind === 'fox' && e.anim !== 'spawn'));
+
+  // --- One attack after the other ------------------------------------------------------------------
+  /** She waits until she is told, stands `far` from him in the middle of the stone, and then does nothing but this. */
+  const ask = async (choice, far) => {
+    await until((state) => state.enemies.some((e) => e.kind === 'fox' && (e.anim === 'idle' || e.anim === 'move')), undefined, 30_000);
+    await page.evaluate(
+      ([choice, far]) => {
+        const { state } = window.__HON_KIEM__.sim;
+        const fox = state.enemies.find((e) => e.kind === 'fox');
+        const maze = choice === 'veil';
+        Object.assign(fox, { x: 0, z: -far / 2, px: 0, pz: -far / 2, vx: 0, vz: 0, facing: 0 });
+        Object.assign(fox.mind, { rest: 0, flitRest: 1e9, mazeRest: maze ? 0 : 1e9, waited: ['pounce', 'lash', 'fires'].map((name) => (name === choice ? 1e6 : 1e-6)) });
+        Object.assign(state.player, { x: 0, z: far / 2, px: 0, pz: far / 2, vx: 0, vz: 0, facing: Math.PI, autoSlash: false, home: false });
+      },
+      [choice, far],
+    );
+  };
+  /** Bones by their name in the figure that casts a shadow, which is she herself. */
+  const tips = () =>
+    page.evaluate(() => {
+      const spots = [];
+      window.__HON_KIEM__.app.scene.traverse((o) => {
+        if (!o.isSkinnedMesh || !o.castShadow || !o.skeleton.getBoneByName('tail_1_1')) return;
+        for (const bone of o.skeleton.bones) if (/^tail_\d_\d$/.test(bone.name) && !bone.children.some((c) => /^tail_\d_\d$/.test(c.name))) spots.push([bone.matrixWorld.elements[12], bone.matrixWorld.elements[13], bone.matrixWorld.elements[14]]);
+      });
+      return spots;
+    });
+  await ask('pounce', 6);
+  await picture('fox-springs', 'attack', 'pounce', 0.2);
+  await ask('lash', 4.5);
+  await freezeWhen(is, ['attack', 'lash', 0.26], 60_000);
+  await shoot('fox-lashes');
+  const drawn = await tips();
+  await thaw();
+  await until((state) => state.enemies.some((e) => e.kind === 'fox' && e.anim === 'recover'));
+  const struck = await heard('lash');
+  check('her tails come down over her head, one strip after the other', struck === 3 && drawn.length === 9 && drawn.some(([, , z]) => z > 1.5), `${struck} strips, ${drawn.length} tails, the furthest at z = ${Math.max(...drawn.map(([, , z]) => z)).toFixed(1)}`);
+  await ask('fires', 8);
+  await freezeWhen((state) => state.projectiles.filter(({ kind }) => kind === 'foxfire').length >= 4, undefined, 60_000);
+  await shoot('fox-fires');
+  await thaw();
+  const framed = await framing(4);
+  check('camera keeps ronin and fox in view', framed > 0.95, `${Math.round(framed * 100)}% of frames`);
+  await page.evaluate(() => {
+    const { state } = window.__HON_KIEM__.sim;
+    const fox = state.enemies.find((e) => e.kind === 'fox');
+    fox.hp = Math.ceil((fox.maxHp * 7.5) / 9);
+  });
+  await until((state) => state.fox.tails === 8);
+  check('with every ninth of her life one of her tails goes out', (await heard('tailLost')) === 1);
+
+  // --- The maze ------------------------------------------------------------------------------------
+  /** All of her that can be seen: where, whether the pond mirrors it, and where on the picture. */
+  const foxes = () =>
+    page.evaluate(() => {
+      const { app, sim } = window.__HON_KIEM__;
+      const { dens } = sim.state.fox.maze;
+      const { projectionMatrix, matrixWorldInverse } = app.camera;
+      const seen = [];
+      app.scene.traverse((o) => {
+        // Her likeness for those without a mirror hangs beside her, and is not shown to anybody who has one.
+        if (!o.isSkinnedMesh || !o.visible || o.material.name === 'vfx.spirit' || !o.skeleton.getBoneByName('tail_1_1') || o.parent.scale.x < 0.5) return;
+        const { x, z } = o.parent.position;
+        const den = dens.find((each) => Math.hypot(each.x - x, each.z - z) < 0.2);
+        const at = o.parent.position.clone().setY(0.9).applyMatrix4(matrixWorldInverse).applyMatrix4(projectionMatrix);
+        // The mirror looks at a layer of its own.
+        seen.push({ real: den?.real ?? null, mirrored: (o.layers.mask & 2) !== 0, x: at.x, y: at.y });
+      });
+      return seen;
+    });
+  const sits = (state, _, after) => state.fox?.maze?.time > after;
+  await ask('veil', 5);
+  await picture('fox-hides', 'windup', 'veil', 0.6);
+  await freezeWhen(sits, 2.3, 60_000);
+  await shoot('fox-maze');
+  const maze = await foxes();
+  check('she sits round the dais three times over, and the pond mirrors only her', maze.length === 3 && maze.every(({ real, mirrored }) => real !== null && real === mirrored) && maze.filter(({ real }) => real).length === 1, JSON.stringify(maze.map(({ real, mirrored }) => ({ real, mirrored }))));
+  check('all of them can be seen at once', maze.every(({ x, y }) => Math.abs(x) < 0.95 && y > -0.95 && y < 0.95), maze.map(({ x, y }) => `${x.toFixed(2)}/${y.toFixed(2)}`).join(' '));
+  /** He stands in front of a shadow or of herself, and strikes. */
+  const strike = async (real) => {
+    await page.evaluate((real) => {
+      const { state } = window.__HON_KIEM__.sim;
+      const den = state.fox.maze.dens.find((each) => each.real === real && each.gone < 0);
+      const near = 1 - 1.7 / Math.hypot(den.x, den.z);
+      Object.assign(state.player, { x: den.x * near, z: den.z * near, px: den.x * near, pz: den.z * near, vx: 0, vz: 0, facing: Math.atan2(den.x, den.z), action: 'idle', actionTime: 0, actionDuration: 0 });
+      state.fox.maze.time = Math.min(state.fox.maze.time, 1.5);
+    }, real);
+    await thaw();
+    await page.keyboard.press('KeyJ');
+  };
+  await strike(false);
+  await until(() => window.__FOX__.some(({ type }) => type === 'shadeCut'), undefined, 10_000);
+  await freezeWhen((state) => state.fox.maze?.dens.some(({ by, gone }) => by === 'steel' && gone > 0.5), undefined, 20_000);
+  await shoot('fox-shade');
+  await thaw();
+  await until(() => window.__FOX__.some(({ type }) => type === 'shadeBurst'), undefined, 10_000);
+  check('a shadow he strikes is nothing but fire, and bursts', (await heard('foxFound')) === 0);
+  await strike(true);
+  await until(() => window.__FOX__.some(({ type }) => type === 'foxFound'), undefined, 10_000);
+  await freezeWhen(is, ['stagger', null, 0.3], 10_000);
+  await shoot('fox-found');
+  const found = await page.evaluate(() => {
+    const { boss, fox } = window.__HON_KIEM__.sim.state;
+    return { tails: fox.tails, kept: fox.maze?.dens.filter(({ gone }) => gone < 0).length ?? 0, phase: boss.phase };
+  });
+  await thaw();
+  check('the one with a reflection is she: it costs her a tail and her balance, and the others go', found.tails === 7 && found.kept === 0, JSON.stringify(found));
+
+  // --- In the second half, and her end ---------------------------------------------------------------
+  await until((state) => state.enemies.some((e) => e.kind === 'fox' && (e.anim === 'idle' || e.anim === 'move')), undefined, 30_000);
+  await page.evaluate(() => window.__HON_KIEM__.sim.debug.hurtBoss(0.4));
+  await picture('fox-rages', 'attack', 'roar', 0.8);
+  await freezeWhen(sits, 2.3, 60_000);
+  await shoot('fox-maze-five');
+  const more = await foxes();
+  await thaw();
+  check('later there are five of her, and still one reflection', more.length === 5 && more.filter(({ mirrored }) => mirrored).length === 1 && more.every(({ x, y }) => Math.abs(x) < 0.95 && Math.abs(y) < 0.95), more.map(({ x, y }) => `${x.toFixed(2)}/${y.toFixed(2)}`).join(' '));
+  await page.evaluate(() => window.__HON_KIEM__.sim.debug.hurtBoss(1));
+  await picture('fox-falls', 'death', null, 1.1);
+  await until((state) => state.wave.phase === 'cleared' && state.fox === null, undefined, 30_000);
+  const left = await page.evaluate(() => {
+    let count = 0;
+    window.__HON_KIEM__.app.scene.traverse((o) => (count += o.isSkinnedMesh && o.material.name !== 'vfx.spirit' && o.skeleton.getBoneByName('tail_1_1') && o.parent.scale.x > 0.5 ? 1 : 0));
+    return count;
+  });
+  check('and nothing of her stays behind', left === 0);
+  await dispose(game, 'the fox');
+}
+
 /** Vạn Cốt: he never leaves the end of the pond, but his hands, his jaws and the ribs he calls up reach everybody. */
 async function playGiant(game) {
   const { page, begin, until, freezeWhen, thaw, shoot, framing } = game;
@@ -3496,6 +3651,15 @@ async function playEntrance(game) {
   check('the camera looks up at the giant from the stones', tall.on && tall.kind === 'giant' && tall.high < 7 && Math.abs(tall.near - 16.4) < 1.5, `${tall.near.toFixed(1)} m away, ${tall.high.toFixed(1)} m high`);
   await back();
 
+  // --- The fox, whose tails go up behind her --------------------------------------------------------------------------
+  await call(25);
+  await risen(1.9);
+  const sly = await look();
+  await shoot('entrance-fox');
+  await thaw();
+  check('the camera goes down to the fox as well', sly.on && sly.kind === 'fox' && sly.high < 4 && sly.near < 9.5 && sly.name === 'Cửu Vĩ Hồ', `${sly.near.toFixed(1)} m away, ${sly.high.toFixed(1)} m high`);
+  await back();
+
   // --- Nothing twice, and nothing for whoever asked for calm --------------------------------------------------
   const calm = async (wave) => {
     await call(wave);
@@ -3509,7 +3673,7 @@ async function playEntrance(game) {
     }
     return { on, low, ...(await page.evaluate(() => ({ name: document.querySelector('.headline__title')?.textContent ?? '', brush: document.querySelectorAll('.brush').length, lord: window.__HON_KIEM__.sim.state.boss.name }))) };
   };
-  const again = await calm(25);
+  const again = await calm(20);
   check('a boss he has met in this run is only named', !again.on && again.low > 8 && again.name === again.lord && again.brush === 1, `${again.name}, camera ${again.low.toFixed(1)} m high`);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.evaluate(() => window.__HON_KIEM__.app.start());
@@ -4284,7 +4448,7 @@ async function playGuard(game) {
       const { sim } = window.__HON_KIEM__;
       const { state } = sim;
       state.enemies.length = state.orbs.length = window.__GUARD__.length = 0;
-      for (const lord of ['warden', 'rival', 'dragon', 'giant']) if (!state.guard.lords.includes(lord)) sim.debug.takeLord(lord);
+      for (const lord of ['warden', 'rival', 'dragon', 'giant', 'fox']) if (!state.guard.lords.includes(lord)) sim.debug.takeLord(lord);
       Object.assign(state.guard, { next: state.guard.lords.indexOf(kind), restLeft: 0 });
       Object.assign(state.player, { x: -5, z: 1, px: -5, pz: 1, vx: 0, vz: 0, facing: Math.PI / 2, action: 'idle', actionTime: 0, actionDuration: 0, dashCooldownLeft: 0, autoSlash: false, home: false });
       const place = (what, x, z, rest) => {
@@ -4316,7 +4480,7 @@ async function playGuard(game) {
   check('One Flash calls the warden, who rises at his back', rises.kind === 'warden' && rises.away < 2 && giant === 1, `${rises.away.toFixed(1)} m behind him`);
   check('and sweeps the pond before him with one blow', (await struck()) >= 5 && (await events('guardStrike')).length === 1, `${await struck()} struck`);
   const rest = await page.evaluate(() => ({ ready: window.__HON_KIEM__.hud.get().lordReady, signs: document.querySelectorAll('.arsenal .lord').length, next: window.__HON_KIEM__.hud.get().lord }));
-  check('then they rest, and the next one is marked', rest.ready < 0.5 && rest.signs === 4 && rest.next !== 'warden', `${rest.next} is next`);
+  check('then they rest, and the next one is marked', rest.ready < 0.5 && rest.signs === 5 && rest.next !== 'warden', `${rest.next} is next`);
 
   await crowd('rival');
   await freezeWhen((state) => state.guard.guardian?.way.length === 3, undefined, 10_000);
@@ -4363,6 +4527,16 @@ async function playGuard(game) {
   await thaw();
   await over();
   check('the giant brings his palms together where most of them stand', (await struck()) >= 4 && (await events('guardStrike')).length === 1, `${await struck()} struck`);
+
+  await crowd('fox');
+  await freezeWhen((state) => state.guard.guardian?.time > 0.4, undefined, 10_000);
+  await shoot('guard-fox');
+  await thaw();
+  await freezeWhen((state) => state.guard.guardian?.way.length >= 6, undefined, 10_000);
+  await shoot('guard-fox-fires');
+  await thaw();
+  await over();
+  check('the fox sends one of her fires after each of them', (await struck()) >= 5 && (await events('guardStrike')).length >= 5, `${(await events('guardStrike')).length} fires, ${await struck()} struck`);
   await page.waitForTimeout(1800);
   check('and nothing of them stays behind', (await spirits()) === 0);
 
@@ -4372,7 +4546,7 @@ async function playGuard(game) {
   const listed = await page.evaluate(() => document.querySelector('.paused__main')?.textContent ?? '');
   await page.waitForTimeout(400);
   await shoot('guard-paused');
-  check('the menu names what they do', ['Khai Sơn', 'Thập Bộ', 'Long Đằng', 'Hợp Chưởng'].every((name) => listed.includes(name)));
+  check('the menu names what they do', ['Khai Sơn', 'Thập Bộ', 'Long Đằng', 'Hợp Chưởng', 'Cửu Hỏa'].every((name) => listed.includes(name)));
   await dispose(game, 'the guardians');
 }
 
@@ -4394,7 +4568,7 @@ async function part(name, play, { beside, ...options } = {}) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['fox', playFox], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 const only = values.part?.split(',');
 const unknown = only?.filter((name) => ![...queue.map(([each]) => each), 'speed', 'sharp'].includes(name));
 if (unknown?.length) {

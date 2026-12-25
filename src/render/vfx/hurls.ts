@@ -57,7 +57,7 @@ export function createHurls(kit: Kit): SceneSystem {
   const plough = ({ pushX, pushZ, radius }: EnemyState, x: number, z: number, speed: number, dt: number, owed: number) => {
     const dx = pushX / speed;
     const dz = pushZ / speed;
-    const wet = groundAt(x, z, env.biome, ctx.dragon.present) === 'water';
+    const wet = groundAt(x, z, env.biome, env.uniforms.uWaterLevel.value > 0) === 'water';
     let due = owed + speed * dt * PER_METRE[wet ? 'water' : 'stone'];
     for (; due >= 1; due--) {
       const side = Math.random() < 0.5 ? -1 : 1;

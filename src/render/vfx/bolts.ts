@@ -82,17 +82,22 @@ const MUZZLE: SparkRecipe = { kind: 'spark', life: [0.14, 0.28], size: [0.05, 0.
 const FIZZLE: SparkRecipe = { kind: 'spark', life: [0.18, 0.36], size: [0.05, 0.09], speed: [2, 6], spread: 1, lift: [0.5, 2], drag: 4, gravity: 9, glow: 2, cover: 0.4 };
 const SMOKE: SparkRecipe = { kind: 'puff', life: [0.4, 0.7], size: [0.28, 0.42], speed: [0.2, 0.7], spread: 1, lift: [0.5, 1.1], drag: 2, gravity: -0.3, glow: 0.12, cover: 0.42 };
 
-function boltShape(): BufferGeometry {
+/** A flame that streams away from where it flies, drawn as `boltShape`; whoever wants to burn may have one. */
+export const FLAME_LAYOUT = { aPlace: 4, aMotion: 4, aLook: 3 } as const;
+export const flameMaterial = ({ uniforms }: Kit) =>
+  effectMaterial('bolts', { uNoise: uniforms.uNoise, uTint: { value: COLORS.hostile }, uDeep: { value: EMBER_DEEP }, uHis: { value: COLORS.soul }, uHisDeep: { value: SOUL_DEEP } }, VERTEX, FRAGMENT);
+
+export function boltShape(): BufferGeometry {
   return new BufferGeometry().setAttribute('position', new Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0], 3)).setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5]);
 }
 
 export function createBolts(kit: Kit): SceneSystem {
-  const { ctx, clock, glints, marks, sparks, uniforms } = kit;
+  const { ctx, clock, glints, marks, sparks } = kit;
   const batch = new LiveBatch(ctx.scene, {
     name: 'bolts',
     shape: boltShape(),
-    material: effectMaterial('bolts', { uNoise: uniforms.uNoise, uTint: { value: COLORS.hostile }, uDeep: { value: EMBER_DEEP }, uHis: { value: COLORS.soul }, uHisDeep: { value: SOUL_DEEP } }, VERTEX, FRAGMENT),
-    layout: { aPlace: 4, aMotion: 4, aLook: 3 },
+    material: flameMaterial(kit),
+    layout: FLAME_LAYOUT,
     capacity: MAX_BOLTS,
     order: ORDER.bolt,
     reflect: true,

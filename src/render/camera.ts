@@ -27,6 +27,11 @@ const CALL: Shot = { distance: 26, pitch: 0.55, yaw: 0, lift: 3.5, aside: 0, fov
 /** How far it looks towards the place where that comes down, and how much faster it moves than usual. */
 const CALL_SHARE = 0.55;
 const CALL_HURRY = 1.5;
+/** The maze of the fox: all who sit round the dais, and what is mirrored beneath them. */
+const MAZE: Shot = { distance: 31, pitch: 0.74, yaw: 0, lift: 0.6, aside: 0, fov: 33 };
+/** How far the view stays behind the ronin then, and how much faster than usual it gets there. */
+const MAZE_SHARE = 0.3;
+const MAZE_HURRY = 1.7;
 /** A page of the record: whoever is on it fills the picture. While it shows what it can do, the ground has to be seen as well. */
 const PORTRAIT: Shot = { distance: 6, pitch: 0.17, yaw: 0.5, lift: 0.9, aside: 0, fov: 32 };
 const DISPLAY: Shot = { distance: 13, pitch: 0.52, yaw: 0.85, lift: 0.8, aside: 0, fov: 32 };
@@ -40,6 +45,7 @@ const STATURES: Partial<Record<EnemyKind, { height: number; room: number; yaw?: 
   dragon: { height: 3, room: 1.2, yaw: 1.05 },
   giant: { height: 7.6, room: 1, yaw: 0.2 },
   rival: { height: 2.3, room: 1.15 },
+  fox: { height: 2.5, room: 1.25, yaw: 0.75 },
 };
 const BLADE_STATURE = { height: 2.1, room: 0.95 };
 /** On an upright screen the words take the lower half, so whoever is on the page moves up by this share of the height. */
@@ -262,7 +268,8 @@ export class CameraRig {
     this.beheld = sim.phase === 'playing' ? Math.max(0, this.beheld - frame.simDt) : 0;
     const boss = sim.boss ? sim.enemies.find((e) => e.id === sim.boss?.enemyId) : undefined;
     const gate = boss ? undefined : sim.enemies.find((e) => e.kind === 'gate');
-    const want = sim.phase === 'gallery' ? this.open(sim, time) : sim.phase === 'title' ? TITLE : sim.phase === 'dead' ? DEAD : sim.myriad.active ? CALL : boss ? (boss.kind === 'giant' ? COLOSSUS : BOSS) : gate ? GATE : this.beheld > 0 ? SEASON : this.shakeScale === 1 && isHushed(sim) ? (sim.crane.phase === 'away' ? HUSH : HUSH_WINGED) : PLAY;
+    const strays = sim.phase === 'playing' && (sim.fox?.maze?.dens.some(({ gone }) => gone < 0) ?? false);
+    const want = sim.phase === 'gallery' ? this.open(sim, time) : sim.phase === 'title' ? TITLE : sim.phase === 'dead' ? DEAD : sim.myriad.active ? CALL : strays ? MAZE : boss ? (boss.kind === 'giant' ? COLOSSUS : BOSS) : gate ? GATE : this.beheld > 0 ? SEASON : this.shakeScale === 1 && isHushed(sim) ? (sim.crane.phase === 'away' ? HUSH : HUSH_WINGED) : PLAY;
     const damp = (from: number, to: number, rate: number) => (this.snapped ? MathUtils.damp(from, to, rate, dt) : to);
 
     this.fitLens(want);
@@ -289,7 +296,10 @@ export class CameraRig {
           leanZ += ((z - anchors.root.z) / lotuses.length) * OFFER_SHARE;
         }
       }
-      if (boss && !myriad.active) {
+      if (strays && !myriad.active) {
+        leanX = -anchors.root.x * (1 - MAZE_SHARE);
+        leanZ = -anchors.root.z * (1 - MAZE_SHARE);
+      } else if (boss && !myriad.active) {
         const towers = boss.kind === 'giant';
         const { x: standsX, z: standsZ } = towers ? GIANT.home : boss;
         const dx = standsX - anchors.root.x;
@@ -314,7 +324,7 @@ export class CameraRig {
     // Slower than the ronin himself, so a leaping boss does not yank the view along.
     this.lean.x = damp(this.lean.x, leanX, 3.2);
     this.lean.z = damp(this.lean.z, leanZ, 3.2);
-    const calling = want === CALL ? CALL_HURRY : 1;
+    const calling = want === CALL ? CALL_HURRY : want === MAZE ? MAZE_HURRY : 1;
     const hurry = leaping ? LEAP_HURRY : calling;
     this.target.copy(anchors.root).add(this.lean);
     // Near the rim, look inwards a little so the pond stays in view, and much more when all of it is to be seen.

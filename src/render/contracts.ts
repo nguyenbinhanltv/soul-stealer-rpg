@@ -65,6 +65,7 @@ export type AssetName =
   | 'warden'
   | 'dragon'
   | 'giant'
+  | 'fox'
   | 'crane'
   | 'diorama'
   | 'props'
@@ -131,6 +132,20 @@ export interface GiantAnchors {
   splashes: { x: number; z: number; size: number }[];
 }
 
+/** A fire on the tip of a tail, and how large it is, 0 to 1. */
+export interface TailFire {
+  at: Vector3;
+  size: number;
+}
+
+/** The same on the fox: the fires on her own nine tails, those on the tails of her shadows, and those on the tails of her soul. */
+export interface FoxAnchors {
+  present: boolean;
+  readonly own: readonly TailFire[];
+  readonly shades: readonly TailFire[];
+  readonly soul: readonly TailFire[];
+}
+
 /** Where blades are shown, refreshed by their view every frame before the VFX code runs: the ronin's, and those of his reflection. */
 export interface Stages {
   readonly own: Stage;
@@ -146,6 +161,7 @@ export interface RenderContext {
   readonly anchors: PlayerAnchors;
   readonly dragon: DragonAnchors;
   readonly giant: GiantAnchors;
+  readonly fox: FoxAnchors;
   /** Whoever draws outside the main pass says so here. */
   readonly meter: PassMeter;
   readonly stages: Stages;

@@ -99,6 +99,22 @@
       "recover": 0.5, "hurt": 0.25, "stagger": 0.7, "death": 0.9
     }
   },
+  "fox": {
+    "maxTriangles": 23000,
+    "maxDrawCalls": 4,
+    "height": [1.9, 2.9],
+    "nodes": ["fox_body"],
+    "bones": [
+      "root", "body", "chest", "neck", "head", "jaw", "hips", "ear_L", "ear_R", "socket_core", "socket_mouth",
+      "arm_L", "fore_L", "paw_L", "arm_R", "fore_R", "paw_R", "thigh_L", "shin_L", "foot_L", "thigh_R", "shin_R", "foot_R",
+      "tail_0_0", "tail_0_4", "tail_4_0", "tail_4_4", "tail_8_0", "tail_8_4"
+    ],
+    "clips": {
+      "spawn": 2.0, "idle": 2.4, "move": 0.5, "sit": 2.4, "pounce_windup": 0.74, "pounce": 0.42, "recover": 0.8,
+      "lash_windup": 0.82, "lash": 0.7, "fires_windup": 0.95, "fires": 0.85, "veil_windup": 0.85, "flit": 0.3,
+      "roar": 1.6, "hurt": 0.3, "stagger": 1.0, "death": 2.4
+    }
+  },
   "mada": {
     "maxTriangles": 9500,
     "maxDrawCalls": 3,

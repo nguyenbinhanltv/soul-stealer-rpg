@@ -5,7 +5,7 @@
  * it while the rival is only waiting. What it cannot do is strike and be careful:
  * after every attack it stands open.
  */
-import { distanceToRim, freeRun, freeSpot } from '../arena';
+import { distanceToRim, freeSpot } from '../arena';
 import { ARENA, RIVAL, TICK } from '../config';
 import { Math } from '../exact';
 import { covers, dropWarning, erase, isDue, paint, warn } from '../hazards';
@@ -31,6 +31,7 @@ import {
   windUp,
 } from './common';
 import { armRival, FANG, growFan, launchFang, recallFangs } from './fangs';
+import { createStride, stepAside, stepOff, travel, type Stride } from './stride';
 
 type Choice = 'cut' | 'iai' | 'swarm' | 'art';
 /** What it picks from by weight. Its art comes in its own time instead. */
@@ -58,7 +59,7 @@ const SECOND_PHASE_PACE = 1.18;
 const NEAR = 3.4;
 const FAR = 5.2;
 
-export interface RivalMind extends BossMind {
+export interface RivalMind extends BossMind, Stride {
   who: 'rival';
   /** Strikes of the same attack that came right before this one. */
   chain: number;
@@ -70,12 +71,6 @@ export interface RivalMind extends BossMind {
   drawn: number;
   /** Heading of the next shadow. */
   swirl: number;
-  /** Where the current step began, its direction and its length. */
-  fromX: number;
-  fromZ: number;
-  dirX: number;
-  dirZ: number;
-  way: number;
 }
 
 export function crownRival(w: World, rival: Enemy): void {
@@ -91,11 +86,7 @@ export function crownRival(w: World, rival: Enemy): void {
     artRest: 0,
     drawn: 0,
     swirl: 0,
-    fromX: 0,
-    fromZ: 0,
-    dirX: 0,
-    dirZ: 1,
-    way: 0,
+    ...createStride(),
   };
   armRival(w, rival);
   crown(w, rival, RIVAL, RIVAL.art);
@@ -201,28 +192,8 @@ function isThrownAt(w: World, rival: Enemy): boolean {
   return false;
 }
 
-/** Sets a step of its own path: from here, that way, as far as it can go. */
-function stepOff(rival: Enemy, mind: RivalMind, dirX: number, dirZ: number, reach: number): void {
-  const size = length(dirX, dirZ);
-  mind.dirX = dirX / size;
-  mind.dirZ = dirZ / size;
-  mind.fromX = rival.x;
-  mind.fromZ = rival.z;
-  mind.way = freeRun(rival.x, rival.z, mind.dirX, mind.dirZ, rival.radius, reach).distance;
-  rival.vx = rival.vz = rival.pushX = rival.pushZ = 0;
-}
-
-/** Where it is after a share of the step, fast at first. */
-function travel(rival: Enemy, mind: RivalMind, t: number): void {
-  const gone = mind.way * (1 - (1 - t) * (1 - t));
-  rival.x = mind.fromX + mind.dirX * gone;
-  rival.z = mind.fromZ + mind.dirZ * gone;
-}
-
 function evade(w: World, rival: Enemy, mind: RivalMind, dirX: number, dirZ: number): void {
-  stepOff(rival, mind, dirX, dirZ, EVADE.length);
-  // With the rim or a lantern in the way, the other side is better.
-  if (mind.way < EVADE.length * 0.5) stepOff(rival, mind, -dirX, -dirZ, EVADE.length);
+  stepAside(rival, mind, dirX, dirZ, EVADE.length);
   mind.evadeRest = EVADE.rest[mind.phase - 1];
   rival.facing = turnTowards(rival.facing, Math.atan2(mind.dirX, mind.dirZ), 1, Math.PI);
   release(w, rival, 'evade', RIVAL.evade);

@@ -1,12 +1,12 @@
 /**
  * Hộ Pháp: the souls of the lords who serve him. One steps out of the body he has just cut down; and when One Flash calls, the warden
- * rises at his back and sweeps the pond, his reflection goes through a crowd, the dragon leaps over his head and hunts among them, and
- * the giant gets up behind him and brings his palms together.
+ * rises at his back and sweeps the pond, his reflection goes through a crowd, the dragon leaps over his head and hunts among them, the
+ * giant gets up behind him and brings his palms together, and the fox sits down there and lets her nine fires fly.
  */
 import { Color, MathUtils, Vector3 } from 'three';
-import { DRAGON, GUARD } from '../../game/config';
+import { DRAGON, FOX, GUARD } from '../../game/config';
 import type { GameEvent, GuardianState, LordKind } from '../../game/types';
-import type { FrameInfo, RenderContext, SceneSystem } from '../contracts';
+import type { FrameInfo, RenderContext, SceneSystem, TailFire } from '../contracts';
 import { SOUL_COLOR } from '../palette';
 import { Afterimages, type GhostStyle, type Pose } from './afterimages';
 import { Body, type Shape } from './body';
@@ -19,10 +19,11 @@ import { Postures, type Aim } from './postures';
 import { RoninMotion, type Act, type Clip } from './roninMotion';
 import { Serpent, slither } from './serpent';
 import { Spirit } from './spirit';
+import { Tails, type Fan } from './tails';
 
 type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
 
-/** What the souls of all four do. */
+/** What the souls of all of them do. */
 interface Soul {
   /** Steps out of the body that has just fallen there, while the ronin stands with his back to it. */
   part(event: Event<'guardTaken'>, ronin: Readonly<{ x: number; z: number }>): void;
@@ -391,13 +392,101 @@ function createColossalSoul(ctx: RenderContext, shape: Shape): Soul {
   };
 }
 
+// --- The fox ---------------------------------------------------------------------
+
+const { fox: FIRES } = GUARD;
+/** She is larger than she was. Seconds in which she comes out of the water, and at which she begins to fade. */
+const SITS = { size: 1.5, deep: -2.2, comes: 0.34, fades: 1.25 };
+const STATELY = 4.6;
+/** Her tails go up like a peacock's, and one after the other is thrown forward with its fire. */
+const SPREAD: Fan = { spread: 1.5, wrap: 0, lift: 1.25, curl: 0.06, droop: 0.4, sway: 0.08, beat: 2.4 };
+const THROWN = -9;
+
+function createVixenSoul(ctx: RenderContext, shape: Shape): Soul {
+  const { assets } = ctx;
+  const spirit = new Spirit(ctx, shape, STATELY);
+  const { model } = spirit;
+  const tails = new Tails(model);
+  const motion = new Motion(model, [withoutRestTracks(assets.clips('fox').filter(({ name }) => name === 'sit'), model)]);
+  const sits = motion.duration('sit');
+  let parting = -1;
+  let serves = false;
+  let thrown = 0;
+  let age = 0;
+  spirit.rehearse();
+  motion.play('sit', 0);
+
+  const show = (dt: number, life: number, heat: number, grown: number) => {
+    age += dt;
+    motion.seek(age % sits);
+    motion.update(dt);
+    tails.update(dt, age, SPREAD, model.rotation.y, FOX.tails, grown, -model.position.y / model.scale.y, []);
+    model.updateMatrixWorld();
+    ctx.fox.soul.forEach((fire, i) => {
+      fire.at.copy(tails.tips[i]);
+      // Those that have been thrown are out.
+      (fire as TailFire).size = serves && i < thrown ? 0 : life * tails.sizes[i];
+    });
+    spirit.burn(life, heat, dt);
+  };
+  const rise = (x: number, z: number, facing: number, size: number) => {
+    model.position.set(x, 0, z);
+    model.rotation.y = facing;
+    spirit.appear(size);
+    tails.settle(SPREAD, facing, FOX.tails);
+    thrown = 0;
+  };
+  const leave = () => {
+    for (const fire of ctx.fox.soul) (fire as TailFire).size = 0;
+    spirit.leave();
+  };
+
+  return {
+    part({ x, z, facing }) {
+      parting = 0;
+      rise(x, z, facing, 1);
+    },
+    update({ alpha, simDt }, guardian) {
+      if (guardian) {
+        const t = drawnAge(guardian.time, alpha);
+        if (!serves) {
+          serves = true;
+          parting = -1;
+          rise(guardian.x, guardian.z, guardian.facing, SITS.size);
+        }
+        model.position.y = lerp(SITS.deep, 0, easeOut(t / SITS.comes));
+        for (; thrown < guardian.way.length; thrown++) tails.flick(thrown, THROWN);
+        const lit = smooth(t, 0.1, FIRES.starts) * (1 - smooth(t, FIRES.starts + FIRES.fires * FIRES.every, SITS.fades));
+        show(simDt, smooth(t, 0, 0.2) * (1 - smooth(t, SITS.fades, FIRES.lasts)), 0.7 * lit, smooth(t, 0.05, FIRES.starts));
+        return;
+      }
+      serves = false;
+      if (parting < 0) {
+        leave();
+        return;
+      }
+      parting += simDt;
+      model.position.y += (simDt * FLOATS) / PARTS.gone;
+      show(simDt, presence(parting), 0.25 * (1 - smooth(parting, PARTS.comes, PARTS.goes)), 1);
+      if (parting >= PARTS.gone) parting = -1;
+    },
+    clear() {
+      parting = -1;
+      serves = false;
+      leave();
+    },
+    dispose: () => spirit.dispose(),
+  };
+}
+
 /** The shapes belong to those who wear them while they are his enemies. */
-export function createGuardians(ctx: RenderContext, shapes: Readonly<{ warden: Shape; ronin: Shape; dragon: Shape; giant: Shape }>): SceneSystem {
+export function createGuardians(ctx: RenderContext, shapes: Readonly<{ warden: Shape; ronin: Shape; dragon: Shape; giant: Shape; fox: Shape }>): SceneSystem {
   const souls: Record<LordKind, Soul> = {
     warden: createSwordsman(ctx, shapes.warden),
     rival: createDouble(ctx, shapes.ronin),
     dragon: createSerpentSoul(ctx, shapes.dragon),
     giant: createColossalSoul(ctx, shapes.giant),
+    fox: createVixenSoul(ctx, shapes.fox),
   };
   const all = Object.entries(souls) as [LordKind, Soul][];
   return {

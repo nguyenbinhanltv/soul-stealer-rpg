@@ -15,6 +15,7 @@ import { createDragonWaters } from './dragon';
 import { createFerryEffects } from './ferry';
 import { createFlourishes } from './flourishes';
 import { createFormation } from './formation';
+import { createFoxEffects } from './fox';
 import { createGateEffects } from './gate';
 import { createGhosts } from './ghosts';
 import { createGiantEffects } from './giant';
@@ -96,6 +97,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createRivalry(kit),
     createDragonWaters(kit),
     createGiantEffects(kit),
+    createFoxEffects(kit),
     createLotuses(kit),
     createBonds(kit),
     createLightning(kit),

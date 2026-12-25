@@ -13,6 +13,7 @@ import { tickKneeling } from './boss';
 import { animDone, halt, isAlive, isAloft, isHeavy, isSunken, setAnim, showGait, spawnEnemy, walk } from './common';
 import { crownDragon, floatDragon, tickDragon, updateDragon } from './dragon';
 import { updateFangs } from './fangs';
+import { crownFox, tickFox, updateFoxMind } from './fox';
 import { crownGiant, standGiant, tickGiant, updateGiant } from './giant';
 import { plantGate, updateGate } from './gate';
 import { updateHusk } from './husk';
@@ -46,6 +47,7 @@ export function raise(w: World, kind: EnemyKind, x: number, z: number, trait: El
   else if (kind === 'rival') crownRival(w, enemy);
   else if (kind === 'dragon') crownDragon(w, enemy);
   else if (kind === 'giant') crownGiant(w, enemy);
+  else if (kind === 'fox') crownFox(w, enemy);
   else if (kind === 'gate') plantGate(enemy);
   return enemy;
 }
@@ -62,6 +64,7 @@ function act(w: World, enemy: Enemy): void {
   else if (enemy.mind?.who === 'warden') updateWarden(w, enemy, enemy.mind);
   else if (enemy.mind?.who === 'dragon') updateDragon(w, enemy, enemy.mind);
   else if (enemy.mind?.who === 'giant') updateGiant(w, enemy, enemy.mind);
+  else if (enemy.mind?.who === 'fox') updateFoxMind(w, enemy, enemy.mind);
   else if (enemy.mind) updateRival(w, enemy, enemy.mind);
 }
 
@@ -70,6 +73,7 @@ function tickMind(w: World, enemy: Enemy): void {
   if (enemy.mind?.who === 'warden') tickWarden(w, enemy, enemy.mind);
   else if (enemy.mind?.who === 'dragon') tickDragon(enemy.mind);
   else if (enemy.mind?.who === 'giant') tickGiant(enemy.mind);
+  else if (enemy.mind?.who === 'fox') tickFox(enemy.mind);
   else if (enemy.mind) tickRival(enemy.mind);
 }
 
@@ -79,7 +83,7 @@ const fall = (enemy: Enemy) => {
 
 function updateEnemy(w: World, enemy: Enemy): void {
   // Struck in the middle of a leap it comes down where it is.
-  if ((enemy.kind === 'toad' || enemy.kind === 'spider') && enemy.anim !== 'attack' && enemy.thrown === 0) fall(enemy);
+  if ((enemy.kind === 'toad' || enemy.kind === 'spider' || enemy.kind === 'fox') && enemy.anim !== 'attack' && enemy.thrown === 0) fall(enemy);
   switch (enemy.anim) {
     case 'death':
       halt(enemy);

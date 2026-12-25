@@ -12,6 +12,7 @@ import { sendShockwave } from './hazards';
 import { isFlashing } from './issen';
 import { assignPrey, nearestEnemy, preyFor } from './lock';
 import { clamp, countDown, length, share, TAU } from './math';
+import { denAhead } from './maze';
 import { flockPose, placeIn, ringAngle, wingOf, type Bearer, type SlotPose } from './places';
 import { powerOf } from './progression';
 import { letLoose } from './relics';
@@ -399,6 +400,11 @@ function aimAt(blade: Blade, x: number, z: number): void {
 
 function aimAhead(w: World, blade: Blade): void {
   const { player } = w.state;
+  const den = denAhead(w);
+  if (den) {
+    aimAt(blade, den.x, den.z);
+    return;
+  }
   const x = player.x + Math.sin(player.facing) * BLIND_RANGE;
   const z = player.z + Math.cos(player.facing) * BLIND_RANGE;
   const distance = length(x, z);

@@ -1,6 +1,7 @@
 /** Everything the simulation modules share: the public state, plus bookkeeping the views never need. */
 import { BELL, PLAYER, rankFrom, SOUL, VOLLEY } from './config';
 import type { DragonMind } from './enemies/dragon';
+import type { FoxMind } from './enemies/fox';
 import type { GiantMind } from './enemies/giant';
 import type { RivalMind } from './enemies/rival';
 import type { WardenMind } from './enemies/warden';
@@ -14,12 +15,14 @@ import type {
   BlessingId,
   CoreState,
   CrescentState,
+  DenState,
   EliteTrait,
   EnemyKind,
   EnemyState,
   FerryState,
   FormationId,
   FormationState,
+  FoxState,
   GameEvent,
   GroveState,
   GuardState,
@@ -158,7 +161,7 @@ export interface Enemy extends EnemyState {
   settled: boolean;
   /** Called up by the warden: it falls with him and does not count towards the wave. */
   summoned: boolean;
-  mind: WardenMind | RivalMind | DragonMind | GiantMind | null;
+  mind: WardenMind | RivalMind | DragonMind | GiantMind | FoxMind | null;
 }
 
 export interface Orb extends OrbState {
@@ -235,6 +238,21 @@ export interface Ferry extends FerryState {
   warning: TelegraphState | null;
 }
 
+/** A place in the maze: whose turn it is to leap from there, and the strip, or the circle, that is painted for it. */
+export interface Den extends DenState {
+  rank: number;
+  warning: TelegraphState | null;
+}
+
+export interface Maze {
+  time: number;
+  dens: Den[];
+}
+
+export interface Fox extends FoxState {
+  maze: Maze | null;
+}
+
 export interface Core extends CoreState {
   /** What it does to the ronin, and to enemies. */
   harm: number;
@@ -276,6 +294,7 @@ export interface State extends SimState {
   ferry: Ferry | null;
   webs: Web[];
   rival: Rival | null;
+  fox: Fox | null;
 }
 
 export interface Recruit {
@@ -501,6 +520,7 @@ export function createWorld(): World {
       rival: null,
       dragon: null,
       giant: null,
+      fox: null,
       gallery: { exhibit: null, acting: false },
       stats: { time: 0, kills: 0, bossKills: 0, merges: 0, damageDealt: 0, damageTaken: 0 },
     },

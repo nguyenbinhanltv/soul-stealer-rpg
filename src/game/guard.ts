@@ -2,7 +2,8 @@
  * Hộ Pháp, the guardians. The soul of a lord who has fallen by the last stroke is not devoured: it serves him from then on. One Flash
  * calls one of them, in turn, and he does what he is known for, once. The warden rises at his back and sweeps the pond. His reflection
  * goes through a whole crowd, and all of them are struck as its sword goes home. The dragon leaps over his head and hunts among them. The
- * giant gets up behind him, no more than light this time, and brings his palms together where they stand closest.
+ * giant gets up behind him, no more than light this time, and brings his palms together where they stand closest. The fox sits down
+ * behind him, and a fire leaves each of her nine tails and finds somebody.
  */
 import { freeSpot } from './arena';
 import { partOf, strikeEnemy } from './combat';
@@ -296,7 +297,42 @@ function clap(w: World, guardian: GuardianState): void {
   emit(w, { type: 'guardStrike', kind: 'giant', x: spot.x, z: spot.z, facing, count });
 }
 
-const ACTS: Record<LordKind, (w: World, guardian: GuardianState) => void> = { warden: sweep, rival: pass, dragon: hunt, giant: clap };
+/** Whom the next of her fires is for: whoever has had the fewest of them, and of these the closest. */
+function forWhom(w: World, { way }: GuardianState): Enemy | null {
+  const { player } = w.state;
+  let best: Enemy | null = null;
+  let fewest = Infinity;
+  for (const enemy of preyAround(w, player.x, player.z, GUARD.fox.sees)) {
+    // A lord may have more of them than his people.
+    const had = way.filter(({ enemyId }) => enemyId === enemy.id).length / (isBoss(enemy) ? GUARD.lordly : 1);
+    if (had >= fewest) continue;
+    best = enemy;
+    fewest = had;
+  }
+  return best;
+}
+
+/** One fire after the other leaves her tails. Each is on its way for a moment, and goes out if there is nobody left where it arrives. */
+function kindle(w: World, guardian: GuardianState): void {
+  const { every, fires, flies, starts } = GUARD.fox;
+  const { facing, time, way, x, z } = guardian;
+  if (way.length < fires && time >= starts + way.length * every - EPSILON) {
+    const mark = forWhom(w, guardian);
+    way.push(mark ? { enemyId: mark.id, x: mark.x, z: mark.z } : { enemyId: 0, x: x + Math.sin(facing) * GUARD.fox.sees, z: z + Math.cos(facing) * GUARD.fox.sees });
+  }
+  // How many have arrived by now, and by the tick before. There is more than one tick between two of them.
+  const arrived = (at: number) => Math.min(way.length, Math.max(0, Math.floor((at - starts - flies) / every + EPSILON) + 1));
+  const due = arrived(time) - 1;
+  if (due < arrived(time - TICK)) return;
+  const spot = way[due];
+  const enemy = findEnemy(w, spot.enemyId);
+  if (enemy) Object.assign(spot, { x: enemy.x, z: enemy.z });
+  const count = enemy && canBeStruck(enemy) && strike(w, 'fox', enemy, spot.x - x, spot.z - z) ? 1 : 0;
+  guardian.done = due === fires - 1;
+  if (count > 0) emit(w, { type: 'guardStrike', kind: 'fox', x: spot.x, z: spot.z, facing: Math.atan2(spot.x - x, spot.z - z), count });
+}
+
+const ACTS: Record<LordKind, (w: World, guardian: GuardianState) => void> = { warden: sweep, rival: pass, dragon: hunt, giant: clap, fox: kindle };
 
 /** Seconds after which he is gone. The reflection stays for as long as it has been busy. */
 export const staysFor = ({ kind, way }: GuardianState): number =>

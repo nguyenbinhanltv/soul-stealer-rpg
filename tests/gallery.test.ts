@@ -24,7 +24,7 @@ describe('the record of ten thousand souls', () => {
   it('knows which wave brings whom', () => {
     for (const kind of KINDS) {
       // The seed decides which of the lords comes first.
-      const brings = (wave: number) => (isBossWave(wave) ? [0, 1, 2].some((seed) => lordOf(seed, wave) === kind) : composeWave(wave, new Rng(7)).flat().some((recruit) => recruit.kind === kind));
+      const brings = (wave: number) => (isBossWave(wave) ? [0, 1, 2, 3].some((seed) => lordOf(seed, wave) === kind) : composeWave(wave, new Rng(7)).flat().some((recruit) => recruit.kind === kind));
       const first = Array.from({ length: 20 }, (_, i) => i + 1).find(brings);
       expect(first, kind).toBe(FIRST_MET[kind]);
     }
@@ -70,7 +70,7 @@ describe('the record of ten thousand souls', () => {
   });
 
   it('shows a boss at its worst after a while', () => {
-    for (const kind of ['warden', 'rival', 'dragon', 'giant'] as const) {
+    for (const kind of ['warden', 'rival', 'dragon', 'giant', 'fox'] as const) {
       const sim = createSim();
       sim.show(foe(kind), true);
       expect(run(sim, 20).some(({ type }) => type === 'bossPhase'), kind).toBe(true);

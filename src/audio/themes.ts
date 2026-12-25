@@ -217,6 +217,31 @@ export const THEMES: Record<LordKind, Theme> = {
     ],
     waits: false,
   },
+  /** A dance before a shrine: it skips where it should step, the bells laugh, and the flute never quite says what it means. */
+  fox: {
+    pace: [0.215, 0.19],
+    drums: ['O..x..x...o.x...O..x..x...o.xx..', 'O..x..xxO.o.x.x.O..x..xxO.o.xxxx'],
+    skin: 1.05,
+    bass: [
+      [0, _, _, _, _, 0, _, _, 1, _, _, _, _, -2, _, _],
+      [0, _, _, 0, _, 0, _, _, 1, _, _, 1, _, -2, _, -2],
+    ],
+    voice: 'string',
+    octave: 0,
+    tune: [
+      [8, _, 6, 5, _, 8, _, 6, 10, _, _, 8, _, 6, 5, _],
+      [5, 6, _, 8, _, 6, _, 5, 3, _, _, 5, 6, _, _, _],
+      [10, _, 11, 10, _, 8, _, 6, 8, _, _, 6, _, 5, 3, _],
+      [3, _, 5, 6, _, 8, 6, _, 5, _, 3, _, 5, _, _, _],
+    ],
+    damp: 2,
+    airs: [
+      [[0, 11, 3, 10], [3, 10, 2], [5, 8, 5, 10], [11, 6, 4, 8]],
+      [[2, 13, 4, 11], [6, 11, 2], [8, 10, 6, 11]],
+      [[0, 6, 2], [2, 8, 2], [4, 11, 6, 8], [11, 10, 4]],
+    ],
+    waits: false,
+  },
 };
 
 /** A lord is down, and the tune comes home. */

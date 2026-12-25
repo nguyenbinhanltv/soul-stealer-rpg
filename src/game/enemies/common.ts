@@ -27,6 +27,7 @@ export const CLIPS: Record<EnemyKind, { spawn: number; hurt: number; death: numb
   rival: { spawn: 2, hurt: 0.3, death: 2.4 },
   dragon: { spawn: 2, hurt: 0.3, death: 2.6 },
   giant: { spawn: 2.4, hurt: 0.3, death: 3.2 },
+  fox: { spawn: 2, hurt: 0.3, death: 2.4 },
 };
 
 /** Feet higher than this are out of reach of every blade. */
@@ -67,12 +68,12 @@ export function isHittable(enemy: Enemy): boolean {
 /** Nobody shoulders these aside, or knocks them over. */
 export const isHeavy = (enemy: Enemy) => enemy.kind === 'brute' || enemy.kind === 'gate' || isBoss(enemy);
 
-/** The rival while it dashes, or while only its shadows are about. */
-/** Gone altogether, while its shadows strike. */
-export const isVanished = ({ kind, anim, attack }: Enemy) => kind === 'rival' && anim === 'attack' && attack === 'art';
+/** Gone altogether, while the shadows of the rival strike, or while nobody knows which of the foxes is real. */
+export const isVanished = ({ kind, anim, attack }: Enemy) => anim === 'attack' && ((kind === 'rival' && attack === 'art') || attack === 'maze');
+/** That, or the rival while it dashes. */
 const isAway = (enemy: Enemy) => isVanished(enemy) || (enemy.kind === 'rival' && enemy.anim === 'attack' && enemy.attack === 'evade');
 
-const OWN_PATH: ReadonlySet<AttackId | null> = new Set(['leap', 'rush', 'pounce', 'iai', 'bite', 'breach', 'coil']);
+const OWN_PATH: ReadonlySet<AttackId | null> = new Set(['leap', 'rush', 'pounce', 'iai', 'bite', 'breach', 'coil', 'flit']);
 /** The dragon is on its way as soon as it goes under. */
 const DIVES: ReadonlySet<AttackId | null> = new Set(['breach', 'coil', 'art']);
 const hasDived = ({ kind, anim, attack, y }: Enemy) => kind === 'dragon' && (y < UNDER_WATER || (anim === 'windup' && DIVES.has(attack)));

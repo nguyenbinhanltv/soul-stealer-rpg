@@ -3,7 +3,7 @@ import { BIOME_NAMES, OMENS, stepOf, WAVES_PER_ZONE } from '../../game/config';
 import type { LordKind, WavePhase } from '../../game/types';
 import { useHud } from '../store';
 
-const LORDS: Record<LordKind, string> = { warden: 'Defeat the warden', rival: 'Defeat your reflection', dragon: 'Defeat the dragon', giant: 'Defeat the giant' };
+const LORDS: Record<LordKind, string> = { warden: 'Defeat the warden', rival: 'Defeat your reflection', dragon: 'Defeat the dragon', giant: 'Defeat the giant', fox: 'Defeat the fox' };
 
 function goal(phase: WavePhase, remaining: number, offered: boolean, gate: boolean, lord: LordKind | null): string {
   if (offered) return 'Choose a blessing';

@@ -99,7 +99,7 @@ export function covers(w: World, { shape, x, z, facing, radius, halfAngle, width
 
 // --- Bolts --------------------------------------------------------------------
 
-const SPAT_BY: Record<ProjectileState['kind'], Bane> = { wisp: 'wisp', lantern: 'warden', skull: 'giant' };
+const SPAT_BY: Record<ProjectileState['kind'], Bane> = { wisp: 'wisp', lantern: 'warden', skull: 'giant', foxfire: 'fox' };
 
 export function fireBolt(
   w: World,

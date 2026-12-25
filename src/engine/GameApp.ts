@@ -2,7 +2,7 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FERRY, FORMATIONS, GATE, GROVE, GUARD, IAIDO, INTENT, isBoss, isBossWave, isLord, ISSEN, LAST, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, SPIDER, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FERRY, FORMATIONS, FOX, GATE, GROVE, GUARD, IAIDO, INTENT, isBoss, isBossWave, isLord, ISSEN, LAST, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, SPIDER, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
 import { bondOf, isBonded, wakenedBy } from '../game/bonds';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
@@ -18,6 +18,7 @@ import { createActorSystems } from '../render/actors';
 import { Flinch } from '../render/actors/flinch';
 import { LoadedAssets } from '../render/assets';
 import { CameraRig } from '../render/camera';
+import { foxAnchors } from '../render/actors/tails';
 import type { FrameInfo, PlayerAnchors, QualityLevel, RenderContext, SceneSystem } from '../render/contracts';
 import { Environment } from '../render/environment';
 import { PassMeter } from '../render/meter';
@@ -249,7 +250,7 @@ export class GameApp implements GameCommands {
       }
       this.assets = assets;
       const { renderer, scene, camera, env, anchors } = this;
-      const ctx: RenderContext = { renderer, scene, camera, env, anchors, dragon: { present: false, mouth: new Vector3(), spine: [] }, giant: { present: false, mouth: new Vector3(), brow: new Vector3(), heart: new Vector3(), palms: [new Vector3(), new Vector3()], splashes: [] }, stages: { own: new Stage(), rival: new Stage() }, meter: this.meter, assets, quality: QUALITY[this.quality] };
+      const ctx: RenderContext = { renderer, scene, camera, env, anchors, dragon: { present: false, mouth: new Vector3(), spine: [] }, giant: { present: false, mouth: new Vector3(), brow: new Vector3(), heart: new Vector3(), palms: [new Vector3(), new Vector3()], splashes: [] }, fox: foxAnchors(), stages: { own: new Stage(), rival: new Stage() }, meter: this.meter, assets, quality: QUALITY[this.quality] };
       this.ctx = ctx;
       this.systems = [...createWorldSystems(ctx), ...createActorSystems(ctx), ...createVfxSystems(ctx)];
       this.applySize();
@@ -807,10 +808,20 @@ export class GameApp implements GameCommands {
         this.present(event.enemyId);
         this.announce(rig.presenting ? 'entrance' : 'boss', event.name, event.epithet);
         break;
+      case 'mazeRise':
+        this.explain('phase', FOX.art.name, 'Strike the one the pond reflects');
+        break;
+      case 'shadeCut':
+        this.explain('counter', 'Ảo Ảnh', 'Only a shadow, and it bursts: get out of the ring');
+        break;
+      case 'foxFound':
+        this.explain('counter', 'Phá Mê', 'Found: a tail goes out, and she lies open');
+        break;
       case 'bossPhase':
         if (this.sim.state.rival) this.announce('phase', 'It remembers everything', 'Its shadows strike with it');
         else if (this.sim.state.dragon) this.announce('phase', 'The flood obeys it', 'Look for the gap in every wall of water');
         else if (this.sim.state.giant) this.announce('phase', 'The graves open', 'Run for the gap before the bones close');
+        else if (this.sim.state.fox) this.announce('phase', 'The mask comes off', 'More of her in the mist, and still one reflection');
         else this.announce('phase', 'The lantern burns red', 'Its strikes come faster');
         break;
       case 'zoneClear': {
@@ -983,7 +994,7 @@ export class GameApp implements GameCommands {
     this.hudTimer = HUD_INTERVAL;
     const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, biome, omen, intent, myriad, duel, toll, grove, guard } = this.sim.state;
     const host = boss && enemies.find(({ id }) => id === boss.enemyId);
-    const drawing = boss && host?.attack === 'art' && host.anim !== 'recover';
+    const drawing = boss && (host?.attack === 'art' || host?.attack === 'veil' || host?.attack === 'maze') && host.anim !== 'recover';
     const issen = isCutReady(player, enemies);
     if (toll.charge >= 1 && enemies.length >= CROWD && !boss && !duel) this.explain('toll', TOLL.name, 'Strike the great bell: all who hear it reel');
     // Once it stands, and the call of the wave has been read.

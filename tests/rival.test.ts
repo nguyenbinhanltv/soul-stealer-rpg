@@ -38,7 +38,7 @@ function isOn({ shape, x, z, facing, radius, width }: TelegraphState, point: { x
 
 describe('the rival', () => {
   it('takes turns with the other lords', () => {
-    const lords = [5, 10, 15, 20, 25, 30, 35].map((wave) => {
+    const lords = [5, 10, 15, 20, 25, 30].map((wave) => {
       const field = new Field({ waves: true });
       field.sim.debug.gotoWave(wave);
       field.run(0.1);
@@ -47,7 +47,7 @@ describe('the rival', () => {
       expect(field.state.rival !== null).toBe(lordOf(1, wave) === 'rival');
       return field.state.enemies[0].kind;
     });
-    expect(lords).toEqual(['warden', 'dragon', 'giant', 'rival', 'dragon', 'giant', 'rival']);
+    expect(lords).toEqual(['warden', 'dragon', 'rival', 'giant', 'fox', 'warden']);
   });
 
   it('bears his name on the bar and his best blades on its back', () => {

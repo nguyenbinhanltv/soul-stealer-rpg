@@ -189,7 +189,7 @@
   margin-top: 20px;
 }
 
-/* Twelve foes and three families of blades, all at once on a low screen. */
+/* Thirteen foes and three families of blades, all at once on a low screen. */
 @media (max-height: 899px) {
   .record__entry {
     min-height: 30px;

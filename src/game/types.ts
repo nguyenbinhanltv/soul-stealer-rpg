@@ -13,7 +13,7 @@
 export type BiomeId = 'spring' | 'summer' | 'autumn' | 'winter';
 export type BladeArchetype = 'slash' | 'pierce' | 'crush';
 export type BladeTier = 1 | 2 | 3 | 4 | 5;
-export type EnemyKind = 'husk' | 'wisp' | 'kasa' | 'toad' | 'spider' | 'mada' | 'brute' | 'gate' | 'warden' | 'rival' | 'dragon' | 'giant';
+export type EnemyKind = 'husk' | 'wisp' | 'kasa' | 'toad' | 'spider' | 'mada' | 'brute' | 'gate' | 'warden' | 'rival' | 'dragon' | 'giant' | 'fox';
 
 /**
  * How the blades stand around the ronin, how a volley leaves him, and what they do for him meanwhile.
@@ -269,7 +269,12 @@ export type AttackId =
   | 'sweep'
   | 'clap'
   | 'gnaw'
-  | 'spit';
+  | 'spit'
+  | 'lash'
+  | 'fires'
+  | 'flit'
+  | 'veil'
+  | 'maze';
 
 /** The tip of a tongue that is out. */
 export interface TongueState {
@@ -364,7 +369,7 @@ export interface OrbState {
 
 export interface ProjectileState {
   id: number;
-  kind: 'wisp' | 'lantern' | 'skull';
+  kind: 'wisp' | 'lantern' | 'skull' | 'foxfire';
   x: number;
   y: number;
   z: number;
@@ -469,6 +474,35 @@ export interface GiantState {
   bearing: number;
   pbearing: number;
   cage: CageState | null;
+}
+
+/** One of the places round the dais at which a fox sits while the maze lasts. */
+export interface DenState {
+  /** The owner of whatever is painted for it. */
+  id: number;
+  /** She herself, and not a shadow of her. */
+  real: boolean;
+  x: number;
+  z: number;
+  /** Where the leap from here ends, and the way there. Until its strip is painted she looks at the ronin. */
+  toX: number;
+  toZ: number;
+  facing: number;
+  /** Seconds since it has leapt, and since it has come apart, or -1; and what made it. */
+  leaps: number;
+  gone: number;
+  by: 'leap' | 'steel' | 'truth';
+}
+
+/** What only the fox has. */
+export interface FoxState {
+  enemyId: number;
+  /** One for every ninth of her life that she still has. */
+  tails: number;
+  /** How still the pond lies, 0 to 1: as still as a mirror, for as long as there is something to be seen in it. */
+  still: number;
+  /** Seconds since the mist has come down, and everyone who sits there. */
+  maze: { time: number; dens: DenState[] } | null;
 }
 
 /**
@@ -703,8 +737,8 @@ export interface CraneState {
   arrives: number;
 }
 
-/** The four who end a zone. */
-export type LordKind = 'warden' | 'rival' | 'dragon' | 'giant';
+/** The five who end a zone. */
+export type LordKind = 'warden' | 'rival' | 'dragon' | 'giant' | 'fox';
 
 /** A lord in the service of the ronin, for as long as he is there. */
 export interface GuardianState {
@@ -720,7 +754,7 @@ export interface GuardianState {
   pz: number;
   /** The way he looks. Grows without wrapping. */
   facing: number;
-  /** For the reflection: whom it has gone through, and where it came to a stand each time. For the giant: the one he claps on, and where. */
+  /** For the reflection: whom it has gone through, and where it came to a stand each time. For the giant: the one he claps on, and where. For the fox: whom each of her fires goes for. */
   way: { enemyId: number; x: number; z: number }[];
   /** He has done what he came for. */
   done: boolean;
@@ -958,6 +992,8 @@ export interface SimState {
   dragon: DragonState | null;
   /** Set while the boss is the giant. */
   giant: GiantState | null;
+  /** Set while the boss is the nine-tailed fox. */
+  fox: FoxState | null;
   gallery: GalleryState;
   stats: RunStats;
 }
@@ -1139,6 +1175,19 @@ export type GameEvent =
   | { type: 'cageRise'; x: number; z: number; radius: number; gap: number; closes: number }
   | { type: 'cageShut'; x: number; z: number; radius: number; caught: boolean }
   | { type: 'cageFall'; x: number; z: number; radius: number }
+  /** One of her tails goes out, and so many are left. */
+  | { type: 'tailLost'; enemyId: number; left: number; x: number; y: number; z: number }
+  /** A tail comes down on a strip. */
+  | { type: 'lash'; x: number; z: number; facing: number; length: number; width: number }
+  /** She goes into the mist. Where it clears, so many of her sit round the dais. */
+  | { type: 'mazeRise'; x: number; z: number; count: number }
+  /** One of them leaps, and strikes along a strip. */
+  | { type: 'denLeap'; x: number; z: number; facing: number; length: number; width: number; real: boolean }
+  /** His steel has found a shadow: it turns to fire that bursts after so many seconds. */
+  | { type: 'shadeCut'; x: number; z: number; radius: number; duration: number }
+  | { type: 'shadeBurst'; x: number; z: number; radius: number }
+  /** His steel has found the fox herself, and all the others are gone. */
+  | { type: 'foxFound'; enemyId: number; x: number; z: number }
   /** It spits water along a strip. */
   | { type: 'jet'; x: number; z: number; facing: number; length: number; width: number }
   /** A wall of water sets out. */

@@ -35,14 +35,14 @@ const HEAVY_STAGGER = 0.4;
 const BIG_HIT = 0.3;
 /** Blows do this much more to whoever is wide open. */
 const OPEN_BONUS = 1.35;
-const WEIGHT = { husk: 1, wisp: 0.9, kasa: 1.2, toad: 1.8, spider: 1.6, mada: Infinity, brute: 4, gate: Infinity, warden: Infinity, dragon: Infinity, giant: Infinity, rival: 9 } as const;
+const WEIGHT = { husk: 1, wisp: 0.9, kasa: 1.2, toad: 1.8, spider: 1.6, mada: Infinity, brute: 4, gate: Infinity, warden: Infinity, dragon: Infinity, giant: Infinity, fox: Infinity, rival: 9 } as const;
 
 /** What a flying blade does to whatever it strikes. */
 export const damageOf = (w: World, blade: Blade) =>
   BLADES[blade.archetype].damage * TIER_DAMAGE[blade.tier] * powerOf(w) * (1 + GIFTS.swords.damage * w.state.blessings.swords);
 
-/** Out of breath after an attack: an umbrella that has rushed, the rival, the dragon, and the hands of the giant. A gate is open as long as its doors are. */
-const PANTS: ReadonlySet<EnemyKind> = new Set(['kasa', 'rival', 'dragon', 'giant']);
+/** Out of breath after an attack: an umbrella that has rushed, the rival, the dragon, the fox, and the hands of the giant. A gate is open as long as its doors are. */
+const PANTS: ReadonlySet<EnemyKind> = new Set(['kasa', 'rival', 'dragon', 'giant', 'fox']);
 const isOpen = (enemy: Enemy) => (enemy.anim === 'stagger' && isBoss(enemy)) || (enemy.anim === 'recover' && PANTS.has(enemy.kind)) || (enemy.kind === 'gate' && !isBarred(enemy));
 
 /** What a great blow takes at least from this one, as a share of full health: the lesser fall, stone and lords endure. */

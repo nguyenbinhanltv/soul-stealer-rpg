@@ -29,6 +29,9 @@ import { LOCAL_LIGHT_GLSL } from '../stylized';
 const RIPPLES = 14;
 /** How high the water stands over the stones while the dragon is about, hardly higher than their tops; seconds to rise and to ebb, and how far the sheet reaches. */
 const FLOOD = { level: 0.019, rises: 2.4, ebbs: 3.4, reach: 9.6, under: 0.0025 };
+/** Seconds in which it is over the stones and gone again: for the fox it only wells up. */
+type Tide = Pick<typeof FLOOD, 'rises' | 'ebbs'>;
+const HUSHED: Tide = { rises: 0.75, ebbs: 1.5 };
 /** Where the giant stands no ice holds: how far round him, and seconds in which it breaks and closes again. */
 const HOLE = { radius: 9, breaks: 1.2, heals: 5 };
 
@@ -71,6 +74,7 @@ uniform vec3 uKeyDir;
 uniform vec3 uSkyTint;
 uniform float uTime;
 uniform float uFlood;
+uniform float uStill;     // the maze of the fox: nothing stirs, and the pond is all mirror
 uniform vec4 uHole;       // x, z, radius, how far it is open
 ${SEASON_GLSL}
 uniform vec4 uRipples[RIPPLES];
@@ -140,7 +144,7 @@ void main() {
   float fine = texture2D(uNoise, p * 0.31).r;
   // Ice grows out from the banks and leaves the middle of the pond open.
   // A flood breaks it up from the middle to the banks.
-  float breaks = uFlood * 0.62 + uHole.w * 0.7 * (1.0 - smoothstep(uHole.z * 0.55, uHole.z, length(p - uHole.xy)));
+  float breaks = uFlood * 0.62 + uStill * 0.7 + uHole.w * 0.7 * (1.0 - smoothstep(uHole.z * 0.55, uHole.z, length(p - uHole.xy)));
   float ice = smoothstep(0.50 + breaks, 0.54 + breaks, grit * 0.80 + fine * 0.12 + shore * 0.22 + 0.06 * (1.0 - smoothstep(0.0, 0.7, depth))) * mix(uSnow.x, uSnow.y, come);
 
   vec2 slope = drift(p) * mix(1.0, 0.18, ice);
@@ -172,10 +176,12 @@ void main() {
     slope += rings.xy * rain * 0.75;
     crest += rings.z * rain * 0.75;
   }
+  slope *= mix(1.0, 0.1, uStill);
+  crest *= mix(1.0, 0.35, uStill);
   vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
 
   float facing = saturate(dot(n, view));
-  float fresnel = 0.3 + 0.7 * pow(1.0 - facing, 3.0);
+  float fresnel = mix(0.3 + 0.7 * pow(1.0 - facing, 3.0), 0.92, uStill * 0.85);
 
   vec3 body = mix(shallow, deep, smoothstep(0.05, 0.85, depth));
   body *= 0.72 + 0.28 * shadow;
@@ -186,7 +192,7 @@ void main() {
   #ifdef REFLECT
   vec2 uvm = vMirrorUv.xy / vMirrorUv.w + n.xz * vec2(0.10, 0.16);
   // Slightly out of focus, as still water never is a perfect mirror.
-  vec3 mirror = min(textureLod(tReflection, uvm, 1.1).rgb, vec3(5.0));
+  vec3 mirror = min(textureLod(tReflection, uvm, mix(1.1, 0.35, uStill)).rgb, vec3(5.0));
   #else
   vec3 mirror = uSkyTint * (0.75 + n.x * 1.4 - n.z * 1.8);
   #endif
@@ -258,6 +264,7 @@ export function createWater(ctx: RenderContext): SceneSystem {
     uKeyDir: { value: palette.keyDirection },
     uSkyTint: { value: palette.skyMid },
     uFlood: { value: 0 },
+    uStill: { value: 0 },
     uHole: { value: new Vector4(GIANT.home.x, GIANT.home.z + 2.4, HOLE.radius, 0) },
     uRipples: { value: Array.from({ length: RIPPLES }, () => new Vector4()) },
     uRippleShape: { value: Array.from({ length: RIPPLES }, () => new Vector2(1, 1)) },
@@ -274,7 +281,7 @@ export function createWater(ctx: RenderContext): SceneSystem {
   water.name = 'water';
   water.receiveShadow = true;
   scene.add(water);
-  // The pond has a hole where the stones are. When the dragon brings the flood, a sheet of water covers them.
+  // The pond has a hole where the stones are. When the dragon brings the flood, or the fox her maze, a sheet of water covers them.
   const sheet = new Mesh(new CircleGeometry(FLOOD.reach, 72).rotateX(-Math.PI / 2), material);
   const data = sheet.geometry.attributes.uv;
   for (let i = 0; i < data.count; i++) data.setXY(i, 0, 0.9);
@@ -297,8 +304,8 @@ export function createWater(ctx: RenderContext): SceneSystem {
     Object.assign(slot, { x, z, age: 0, strength, speed, life, sharp });
   };
   /** Lets the flood in or out. Everything that knows the level of the water hears of it. */
-  const swell = (dt: number, called: boolean) => {
-    flood = MathUtils.clamp(flood + (called ? dt / FLOOD.rises : -dt / FLOOD.ebbs), 0, 1);
+  const swell = (dt: number, called: boolean, { ebbs, rises }: Tide) => {
+    flood = MathUtils.clamp(flood + (called ? dt / rises : -dt / ebbs), 0, 1);
     const risen = MathUtils.smoothstep(flood, 0, 1);
     const level = MathUtils.lerp(WATER_LEVEL, FLOOD.level, risen);
     env.uniforms.uWaterLevel.value = SURFACE.y = level;
@@ -478,6 +485,16 @@ export function createWater(ctx: RenderContext): SceneSystem {
         case 'bambooFall':
           for (const share of [0.3, 0.75]) splash(event.x + Math.sin(event.heading) * event.length * share, event.z + Math.cos(event.heading) * event.length * share, 0.8, 3, 1.2, 4);
           break;
+        case 'lash':
+          for (const share of [0.45, 0.9]) splash(event.x + Math.sin(event.facing) * event.length * share, event.z + Math.cos(event.facing) * event.length * share, 0.8, 3.4, 1.1, 4);
+          break;
+        case 'mazeRise':
+          splash(event.x, event.z, 1.2, 7, 1.8, 3);
+          break;
+        case 'shadeBurst':
+        case 'foxFound':
+          splash(event.x, event.z, 1.5, 5, 1.6, 3);
+          break;
         case 'poleStrike':
           splash(event.x, event.z, 1.2, 4.6, 1.4, 4);
           break;
@@ -501,8 +518,11 @@ export function createWater(ctx: RenderContext): SceneSystem {
     },
     update(frame: FrameInfo, sim: Readonly<SimState>) {
       const { player } = sim;
-      swell(frame.simDt, sim.dragon !== null);
+      const still = sim.fox?.still ?? 0;
+      // In the maze the mirror goes from bank to bank, so that no stone lies where somebody ought to be seen in it.
+      swell(frame.simDt, sim.dragon !== null || still > 0, sim.fox ? HUSHED : FLOOD);
       breakIce(frame.simDt, sim.giant !== null);
+      material.uniforms.uStill.value = MathUtils.smoothstep(still, 0, 1);
       const speed = Math.hypot(player.vx, player.vz);
       if (player.action === 'run' && speed > 1) {
         stride += speed * frame.simDt;

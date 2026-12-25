@@ -108,6 +108,7 @@ export const DUEL = {
     rival: { count: 1, wave: 6, par: 46 },
     dragon: { count: 1, wave: 6, par: 40 },
     giant: { count: 1, wave: 6, par: 40 },
+    fox: { count: 1, wave: 6, par: 40 },
   },
 } as const satisfies { name: string; meaning: string; blades: readonly (readonly [BladeArchetype, BladeTier])[]; foes: Record<EnemyKind, { count: number; wave: number; par: number }> };
 
@@ -246,8 +247,8 @@ export const DIPPER = {
   homing: 5,
   lasts: 2.4,
   /** Times the damage of a first slash, always critical, and what it does to the poise of a boss. */
-  damage: { wisp: 2.2, lantern: 0.7, skull: 2 },
-  poise: { wisp: 14, lantern: 3, skull: 8 },
+  damage: { wisp: 2.2, lantern: 0.7, skull: 2, foxfire: 1.2 },
+  poise: { wisp: 14, lantern: 3, skull: 8, foxfire: 5 },
   push: 5,
   stagger: 0.9,
   /** At least this share of its life goes when a wisp is struck by fire. */
@@ -419,6 +420,7 @@ export const UNDOING: Record<EnemyKind, { by: BladeArchetype | null; most: numbe
   warden: { by: 'crush', most: 10 },
   dragon: { by: 'pierce', most: 8 },
   giant: { by: 'slash', most: 8 },
+  fox: { by: 'pierce', most: 8 },
   rival: { by: null, most: 0 },
 };
 
@@ -554,15 +556,16 @@ export const LAST = {
 
 /**
  * Hộ Pháp: a lord who has fallen by the last stroke serves him from then on. One Flash calls one of them, in turn, and he does what he is
- * known for once: the warden sweeps the pond, the reflection goes through a whole crowd, the dragon hunts through it, the giant claps on it.
+ * known for once: the warden sweeps the pond, the reflection goes through a whole crowd, the dragon hunts through it, the giant claps on it,
+ * the fox sends a fire after each of them.
  * `sees`: metres from the ronin within which there has to be somebody, or he does not come; there he looks for the thick of them, that wide.
  * Damage is that before his strength. Like One Flash it fells the lesser, and takes at least a `share` of full health from the others.
  */
 export const GUARD = {
   name: 'Hộ Pháp',
   meaning: 'The guardian',
-  /** Seconds from one call to the next, for one lord, two, three and all four, and from the moment a soul is his. */
-  rest: [20, 16, 13, 11],
+  /** Seconds from one call to the next, for one lord, two, three, four and all five, and from the moment a soul is his. */
+  rest: [20, 16, 13, 11, 10],
   settles: 4,
   /** A lord counts for this many when they look for the thick of it. */
   lordly: 4,
@@ -637,6 +640,22 @@ export const GUARD = {
     radius: 3.3,
     blow: { damage: 130, push: 9, stagger: 1.2, poise: 34 },
     share: { boss: 0.05, gate: 0.25, elite: 0.4, brute: 0.5 },
+  },
+  fox: {
+    name: 'Cửu Hỏa',
+    meaning: 'Nine fires',
+    sees: 8,
+    halfAngle: 0.7,
+    /** She sits down behind him. A fire leaves each of her tails, one after the other, and takes this long to whomever it is meant for. */
+    behind: 1.7,
+    fires: 9,
+    starts: 0.42,
+    every: 0.075,
+    flies: 0.3,
+    lasts: 1.75,
+    /** What one of them does. */
+    blow: { damage: 46, push: 2, stagger: 0.35, poise: 5 },
+    share: { boss: 0.006, gate: 0.03, elite: 0.06, brute: 0.08 },
   },
 } as const;
 
@@ -817,6 +836,7 @@ export const ENEMIES: Record<EnemyKind, EnemySpec> = {
   warden: { name: 'Lantern Warden', hp: 4600, speed: 2.6, radius: 1.35, height: 4.2, damage: 9, souls: 24, points: 500 },
   dragon: { name: 'Flood Dragon', hp: 5200, speed: 5.2, radius: 1.05, height: 1.7, damage: 11, souls: 24, points: 500 },
   giant: { name: 'Ten Thousand Bones', hp: 5000, speed: 0, radius: 1.6, height: 7, damage: 10, souls: 24, points: 500 },
+  fox: { name: 'Nine-Tailed Fox', hp: 6900, speed: 5, radius: 0.8, height: 1.7, damage: 22, souls: 16, points: 500 },
   rival: { name: 'Inner Demon', hp: 5000, speed: 4.6, radius: 0.5, height: 1.9, damage: 12, souls: 24, points: 500 },
 };
 
@@ -824,7 +844,7 @@ export const ENEMIES: Record<EnemyKind, EnemySpec> = {
 export const RECORD = { name: 'Vạn Hồn Lục', meaning: 'Record of ten thousand souls', lingers: 2.4 } as const;
 
 /** The first wave that brings each of them, or may bring them: after the warden the lords come in another order in every run. */
-export const FIRST_MET: Record<EnemyKind, number> = { husk: 1, wisp: 2, kasa: 3, brute: 3, gate: 4, warden: 5, toad: 6, spider: 7, mada: 8, rival: 10, dragon: 10, giant: 10 };
+export const FIRST_MET: Record<EnemyKind, number> = { husk: 1, wisp: 2, kasa: 3, brute: 3, gate: 4, warden: 5, toad: 6, spider: 7, mada: 8, rival: 10, dragon: 10, giant: 10, fox: 10 };
 
 /**
  * What an umbrella does: a rush along a strip this long and wide. Afterwards it reels for a while, wide open,
@@ -1014,6 +1034,44 @@ export const DRAGON = {
 } as const;
 
 /**
+ * Cửu Vĩ Hồ, the nine-tailed fox who lay on the ground of the lake until it was dug out for this pond. Every ninth of her life hangs on
+ * one of her tails, and goes out with it.
+ */
+export const FOX = {
+  name: 'Cửu Vĩ Hồ',
+  epithet: 'Lady of the Drowned Cave',
+  art: { name: 'Mê Hồn', meaning: 'Maze of Lost Souls' },
+  tails: 9,
+  /** A soul that hangs on each of them. */
+  souls: 1,
+  /** Her tails come down over her head, one strip beside the other. */
+  lash: { counts: [3, 5], length: 7.2, width: 1.35, spread: 0.34, falls: 0.1, every: 0.13 },
+  /**
+   * The mist comes down, and when it has settled `counts` of her sit round the dais, so far `out` from its middle. For as long as they
+   * only sit there he may look for the one who is mirrored in the pond. Then they leap at him, one `every` so many seconds.
+   */
+  maze: {
+    counts: [3, 5],
+    out: 8,
+    settles: 0.5,
+    seeks: 3.3,
+    notice: 0.85,
+    every: 0.45,
+    leap: 0.34,
+    width: 1.5,
+    harm: 1,
+    /** How close his steel has to come to one of them, and how far off the way he looks one may sit for his volley to be meant for it. */
+    girth: 0.75,
+    sight: 0.6,
+    /** Fire is all there is to a shadow. It bursts where it sat. */
+    burst: { after: 0.75, radius: 2.3, harm: 0.7 },
+    /** Seconds for which she reels once she has been found, and those until the last of them has faded. */
+    reels: 2.1,
+    fades: 0.7,
+  },
+} as const;
+
+/**
  * Vạn Cốt: ten thousand bones that nobody has buried, got up as one. He stands up to his waist in the pond at `home`, and looks south.
  * His hands and his jaws come for the ronin, and lie open to him once they have struck.
  */
@@ -1102,7 +1160,7 @@ export const zoneOf = (wave: number) => Math.ceil(wave / WAVES_PER_ZONE);
 /** 1 to 5: the place of a wave in its zone. */
 export const stepOf = (wave: number) => ((wave - 1) % WAVES_PER_ZONE) + 1;
 /** Those who hold the last wave of a zone. */
-export const isLord = (kind: string): kind is LordKind => kind === 'warden' || kind === 'rival' || kind === 'dragon' || kind === 'giant';
+export const isLord = (kind: string): kind is LordKind => kind === 'warden' || kind === 'rival' || kind === 'dragon' || kind === 'giant' || kind === 'fox';
 export const isBoss = ({ kind }: { kind: EnemyKind }) => isLord(kind);
 
 export const isBossWave = (wave: number) => stepOf(wave) === WAVES_PER_ZONE;

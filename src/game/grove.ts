@@ -195,13 +195,13 @@ function whirlAt(w: World, x: number, z: number): number | null {
 /** Heading in which his steel has just swept over this point, or null. Blades in flight are left to whoever asks. */
 export const sweptBySteel = (w: World, { x, z }: { x: number; z: number }): number | null => crescentAt(w, x, z) ?? whirlAt(w, x, z);
 
-/** Heading in which something has just cut what stands or hangs here, number so many of its kind, or null. */
-export function cutBySteel(w: World, { x, z }: { x: number; z: number }, number: number): number | null {
+/** Heading in which something has just cut what stands or hangs here, number so many of its kind and this wide, or null. */
+export function cutBySteel(w: World, { x, z }: { x: number; z: number }, number: number, girth: number = GROVE.radius): number | null {
   const crescent = crescentAt(w, x, z);
   if (crescent !== null) return crescent;
   for (const blade of w.state.blades) {
     if (blade.phase !== 'flight' && blade.phase !== 'recall' && blade.phase !== 'dart') continue;
-    if (distanceToPath(blade, x, z) <= GROVE.radius + EDGE) return Math.atan2(blade.x - blade.px, blade.z - blade.pz) + ((number % 3) - 1) * VEERS;
+    if (distanceToPath(blade, x, z) <= girth + EDGE) return Math.atan2(blade.x - blade.px, blade.z - blade.pz) + ((number % 3) - 1) * VEERS;
   }
   return whirlAt(w, x, z);
 }

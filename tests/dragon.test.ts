@@ -48,16 +48,16 @@ describe('the lord of a zone', () => {
     const seasons = BIOME_ORDER.length;
     const orders = new Set<string>();
     for (let seed = 0; seed < 24; seed++) {
-      const lords = Array.from({ length: 4 * seasons }, (_, i) => lordOf(seed, 5 * (i + 1)));
+      const lords = Array.from({ length: 5 * seasons }, (_, i) => lordOf(seed, 5 * (i + 1)));
       expect(lords[0]).toBe('warden');
       lords.forEach((lord, i) => expect(lord).not.toBe(lordOf(seed, 5 * (i + 2))));
       // A season lasts one zone.
-      BIOME_ORDER.forEach((_, season) => expect(new Set(lords.filter((_, i) => i % seasons === season)).size).toBe(4));
-      expect(new Set(lords.slice(0, 4)).size).toBe(4);
-      orders.add(lords.slice(1, 4).join());
+      BIOME_ORDER.forEach((_, season) => expect(new Set(lords.filter((_, i) => i % seasons === season)).size).toBe(5));
+      expect(new Set(lords.slice(0, 5)).size).toBe(5);
+      orders.add(lords.slice(1, 5).join());
     }
     // Whoever plays again does not know who is next.
-    expect(orders.size).toBe(6);
+    expect(orders.size).toBe(24);
   });
 
   it('comes up out of the deep and takes the head of the wave', () => {

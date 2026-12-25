@@ -4,7 +4,7 @@ import type { EnemyKind } from '../src/game/types';
 import type { Enemy } from '../src/game/world';
 import { Field, only, sum } from './field';
 
-const LORDS = ['warden', 'rival', 'dragon', 'giant'] as const;
+const LORDS = ['warden', 'rival', 'dragon', 'giant', 'fox'] as const;
 const FORWARD = { dash: true, moveZ: 1 };
 
 /** A lord ahead of the ronin whose strength the next cut has spent. The giant has a place of his own, and lays down his head in front of it. */

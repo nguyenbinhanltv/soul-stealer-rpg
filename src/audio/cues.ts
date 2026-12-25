@@ -29,7 +29,7 @@ export function pitchOf(biome: BiomeId, step: number): number {
 }
 
 /** Heavy attacks are heard coming. The light ones are frequent and quick, and only seen. */
-const WARNINGS: Partial<Record<AttackId, SoundName>> = { rush: 'warn', pounce: 'warn', croak: 'warn', grasp: 'warn', exhale: 'warn', slam: 'warn', cleave: 'warn', leap: 'warn', barrage: 'warn', summon: 'chimes', art: 'warn', cut: 'warn', iai: 'warn', swarm: 'chimes', reap: 'recall', bite: 'warn', breach: 'warn', coil: 'warn', jets: 'warn', palm: 'warn', dig: 'warn', sweep: 'warn', clap: 'warn', gnaw: 'warn', spit: 'warn' };
+const WARNINGS: Partial<Record<AttackId, SoundName>> = { rush: 'warn', pounce: 'warn', croak: 'warn', grasp: 'warn', exhale: 'warn', slam: 'warn', cleave: 'warn', leap: 'warn', barrage: 'warn', summon: 'chimes', art: 'warn', cut: 'warn', iai: 'warn', swarm: 'chimes', reap: 'recall', bite: 'warn', breach: 'warn', coil: 'warn', jets: 'warn', palm: 'warn', dig: 'warn', sweep: 'warn', clap: 'warn', gnaw: 'warn', spit: 'warn', lash: 'warn', fires: 'warn', veil: 'chimes' };
 /** Seconds the warning takes to swell. A quicker attack sounds higher and more urgent. */
 const SWELL = 0.55;
 
@@ -54,6 +54,7 @@ const STRIKES: Partial<Record<AttackId, Omit<Cue, 'x'>>> = {
   sweep: { sound: 'heavySlash', rate: 0.45, gain: 1.8 },
   clap: { sound: 'frost', rate: 0.62, gain: 0.9 },
   gnaw: { sound: 'catch', rate: 0.38, gain: 1.6 },
+  flit: { sound: 'dash', rate: 1.15, gain: 0.9 },
 };
 
 /** They come from all over the pond at once. */
@@ -78,6 +79,7 @@ const RISES: Record<LordKind, Cue> = {
   rival: { sound: 'dash', rate: 0.5, gain: 1.5 },
   dragon: { sound: 'roar', rate: 1.3, gain: 0.7 },
   giant: { sound: 'roar', rate: 0.56, gain: 0.9 },
+  fox: { sound: 'kindled', rate: 0.6, gain: 1.2 },
 };
 
 /** The third cut by its form: down, through, round and up. */
@@ -207,6 +209,21 @@ export function cueFor(event: GameEvent): Cue | null {
       return event.by === 'steel' || event.by === 'weight' ? { sound: 'slash', rate: 1.8, gain: 1.1, x: event.x } : event.by === 'age' ? null : { sound: 'ash', rate: 1.9, gain: 0.7, x: event.x };
     case 'webbed':
       return { sound: 'dodge', rate: 0.55, gain: 0.7, x: event.x };
+    // Nine tails crack like whips. In the mist there is only a bell that rings backwards; a shadow tears like paper, and she herself cries out.
+    case 'lash':
+      return { sound: 'heavySlash', rate: 1.35, gain: 1.1, x: event.x };
+    case 'mazeRise':
+      return { sound: 'still', rate: 1.15, gain: 0.9 };
+    case 'denLeap':
+      return { sound: 'dash', rate: 0.85, gain: 1.3, x: event.x };
+    case 'shadeCut':
+      return { sound: 'ash', rate: 1.7, gain: 1.1, x: event.x };
+    case 'shadeBurst':
+      return { sound: 'boom', rate: 1.2, gain: 1.1, x: event.x };
+    case 'foxFound':
+      return { sound: 'roar', rate: 1.65, gain: 0.9, x: event.x };
+    case 'tailLost':
+      return { sound: 'soul', rate: 0.75, gain: 1.6, x: event.x };
     // The deepest of them all, and a dull knock when it has no voice.
     case 'toll':
       return event.full ? { sound: 'gong', rate: 0.56, gain: 1.5, x: event.x } : { sound: 'catch', rate: 0.42, gain: 0.9, x: event.x };
@@ -236,12 +253,13 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'catch', rate: event.guards ? 1.35 : 1.1, gain: event.guards ? 0.9 : 0.5, x: event.x };
     case 'issen':
       return { sound: 'heavySlash', rate: 1.6, gain: 1.1, x: event.x };
-    // The lords who serve him are heard before they strike: stone wakes, a breath of ink, the call of the dragon, and a field of bones that gets up.
+    // The lords who serve him are heard before they strike: stone wakes, a breath of ink, the call of the dragon, a field of bones that gets up, and nine fires that are lit.
     case 'guardRise':
       return { ...RISES[event.kind], x: event.x };
     case 'guardPass':
       return { sound: 'heavySlash', rate: 1.5 + 0.09 * event.count, gain: 0.7, x: event.x };
     case 'guardStrike':
+      if (event.kind === 'fox') return { sound: 'bolt', rate: 1.35, gain: 1.1, x: event.x };
       return event.kind === 'dragon' ? { sound: 'boom', rate: 1.7, gain: 0.5, x: event.x } : event.kind === 'rival' ? { sound: 'catch', rate: 1.55, gain: 1.3, x: event.x } : { sound: 'boom', rate: event.kind === 'giant' ? 0.5 : 0.62, gain: 1.5, x: event.x };
     case 'guardTaken':
       return { sound: 'soul', rate: 0.36, gain: 1.5, x: event.x };

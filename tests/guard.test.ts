@@ -3,7 +3,7 @@ import { ARENA, GUARD, ISSEN, LAST, TICK, TOLL } from '../src/game/config';
 import type { LordKind } from '../src/game/types';
 import { Field, only } from './field';
 
-const LORDS = ['warden', 'rival', 'dragon', 'giant'] as const;
+const LORDS = ['warden', 'rival', 'dragon', 'giant', 'fox'] as const;
 const FORWARD = { dash: true, moveZ: 1 };
 
 /** An empty pond, the ronin in the middle of it, and lords who serve him. */
@@ -57,27 +57,27 @@ describe('Hộ Pháp', () => {
   it('answers One Flash, one lord after the other, and then lets him wait', () => {
     const { field, player, guard, flash } = pond(...LORDS);
     const seen: LordKind[] = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       field.state.enemies.length = 0;
       Object.assign(player, { x: 0, z: -4 });
       seen.push(...only(flash().events, 'guardRise').map(({ kind }) => kind));
-      expect(guard.restLeft).toBeGreaterThan(GUARD.rest[3] - 0.2);
+      expect(guard.restLeft).toBeGreaterThan(GUARD.rest[4] - 0.2);
       field.run(3);
       Object.assign(player, { x: 0, z: -4 });
       expect(only(flash().events, 'guardRise')).toHaveLength(0);
       guard.restLeft = 0;
     }
-    expect(seen).toEqual(['warden', 'rival', 'dragon', 'giant', 'warden']);
+    expect(seen).toEqual(['warden', 'rival', 'dragon', 'giant', 'fox', 'warden']);
   });
 
   it('is sooner ready the more of them there are', () => {
-    const rests = [1, 2, 3, 4].map((count) => {
+    const rests = [1, 2, 3, 4, 5].map((count) => {
       const { guard, flash } = pond(...LORDS.slice(0, count));
       flash();
       return guard.rest;
     });
     expect(rests).toEqual([...GUARD.rest]);
-    expect(rests[3]).toBeLessThan(rests[0]);
+    expect(rests[4]).toBeLessThan(rests[0]);
   });
 
   it('is not wasted on an empty pond', () => {

@@ -4,14 +4,15 @@
  * tests use it to check the rules on thousands of ticks and to judge balance.
  */
 import { isBonded } from '../src/game/bonds';
-import { ARENA, BELL, BOUND, CRESCENT, DRAGON, ELITE, FERRY, GATE, GIANT, GIFTS, GROVE, LANTERNS, MAX_BLADES, MAX_BLESSING, MYRIAD, OBSTACLES, OFFER, PARRY, PLAYER, POINT, RIVAL, SLASH, SPIDER, STILL, TICK, TOAD, TOLL } from '../src/game/config';
+import { ARENA, BELL, BOUND, CRESCENT, DRAGON, ELITE, FERRY, FOX, GATE, GIANT, GIFTS, GROVE, LANTERNS, MAX_BLADES, MAX_BLESSING, MYRIAD, OBSTACLES, OFFER, PARRY, PLAYER, POINT, RIVAL, SLASH, SPIDER, STILL, TICK, TOAD, TOLL } from '../src/game/config';
 import { beforeBillow, besideGap } from '../src/game/hazards';
 import { isSunken } from '../src/game/enemies/common';
 import { isBarred } from '../src/game/enemies/gate';
 import { isBare, isWithinFlash } from '../src/game/issen';
+import { isSitting } from '../src/game/maze';
 import { Rng } from '../src/game/rng';
 import { createSim } from '../src/game/sim';
-import type { BillowState, BiomeId, BladePhase, EnemyState, FormationId, GameEvent, PlayerInput, Sim, SimState, TelegraphState } from '../src/game/types';
+import type { BillowState, BiomeId, BladePhase, DenState, EnemyState, FormationId, GameEvent, PlayerInput, Sim, SimState, TelegraphState } from '../src/game/types';
 import type { Shockwave } from '../src/game/world';
 
 export const IDLE: PlayerInput = {
@@ -43,6 +44,8 @@ const DARING = 0.5;
 /** With somebody to point at, and nobody closer than this, one who sees everything points this often. */
 const ELBOW_ROOM = 2.5;
 const POINTS = 0.6;
+/** How often one who sees everything finds the fox in the pond. */
+const READS = 0.7;
 /** The great bell is worth a walk this long, in metres. */
 const BELL_WORTH = 9;
 
@@ -81,6 +84,8 @@ export class Bot {
   private readLeft = 0;
   /** The ghost that has him, and when it will have found out what to do about it. */
   private grip = { id: 0, from: 0 };
+  /** In a maze: whether it looks into the pond, or trusts its luck, and when it will have made up its mind. */
+  private hunch: { reads: boolean; from: number } | null = null;
   /** Simulation time until which it holds on to a dash, to ride a blade. */
   private rideUntil = 0;
   /** Whether it has noticed that the bell has its voice back, and when it will go for it. */
@@ -98,7 +103,7 @@ export class Bot {
   decide(state: SimState): PlayerInput {
     const { input } = this;
     Object.assign(input, IDLE);
-    this.fight(state);
+    if (!this.seek(state)) this.fight(state);
     this.pounce(state);
     this.ring(state);
     this.evade(state);
@@ -126,6 +131,23 @@ export class Bot {
     const size = Math.hypot(x, z);
     this.input.moveX = size > 0 ? x / size : 0;
     this.input.moveZ = size > 0 ? z / size : 0;
+  }
+
+  /** As long as several foxes sit there it goes for one of them. Returns whether there are any. */
+  private seek({ fox, player, time }: SimState): boolean {
+    const maze = fox?.maze;
+    const sitting = maze?.dens.filter((den) => isSitting(maze, den)) ?? [];
+    if (!maze || sitting.length === 0) {
+      this.hunch = null;
+      return false;
+    }
+    this.hunch ??= { reads: this.rng.chance(this.skill.awareness * READS), from: time + this.skill.reaction * this.rng.range(3, 6) };
+    if (time < this.hunch.from) return true;
+    const near = (den: DenState) => Math.hypot(den.x - player.x, den.z - player.z);
+    const goal = (this.hunch.reads && sitting.find(({ real }) => real)) || sitting.reduce((a, b) => (near(a) <= near(b) ? a : b));
+    if (near(goal) > SLASH.triggerRange * 0.9) this.steer(goal.x - player.x, goal.z - player.z);
+    else this.input.slash = true;
+    return true;
   }
 
   /** Stays at the edge of slashing range of the nearest enemy and circles it. */
@@ -601,6 +623,14 @@ function findCrowdViolation(state: SimState): string | null {
     windups++;
     if (!telegraphs.some((warning) => warning.ownerId === enemy.id)) return `a ${kind} winds up ${attack} without a warning`;
   }
+  const { fox } = state;
+  if (fox && (!Number.isInteger(fox.tails) || !between(fox.tails, 0, FOX.tails) || !between(fox.still, 0, 1))) return `a fox has ${fox.tails} tails, and the pond is ${fox.still} still`;
+  if (fox?.maze) {
+    const { dens, time } = fox.maze;
+    if (dens.length > FOX.maze.counts[1] || dens.filter(({ real }) => real).length !== 1) return `${dens.length} foxes sit there, and ${dens.filter(({ real }) => real).length} of them are real`;
+    if (!dens.every((den) => within(den.x, den.z, ARENA.radius) && within(den.toX, den.toZ, ARENA.radius))) return 'a fox sits or leaps outside of the arena';
+    if (!between(time, 0, 12)) return `a maze has lasted for ${time} s`;
+  }
   const { webs } = state;
   if (webs.filter(({ torn }) => torn < 0).length > SPIDER.web.most) return `${webs.length} webs hang at once`;
   for (const { age, held, torn, x, z } of webs) {
@@ -611,7 +641,7 @@ function findCrowdViolation(state: SimState): string | null {
   if (new Set(held).size !== held.length || !state.blades.every(({ id, phase }) => (phase === 'snared') === held.includes(id))) return `webs hold ${held.join()} of ${state.blades.map(({ id, phase }) => `${id} ${phase}`).join()}`;
   if (windups > 3) return `${windups} melee attackers wind up at once`;
   for (const { ownerId, time, duration } of telegraphs) {
-    const owned = enemies.some((enemy) => enemy.id === ownerId && enemy.anim !== 'death') || cores.some((core) => core.id === ownerId) || state.omen?.ownerId === ownerId || state.grove.stalks.some(({ id, by, cut, lands }) => id === ownerId && by === 'foe' && between(cut, 0, lands)) || (state.ferry?.id === ownerId && between(state.ferry.strikes, 0, FERRY.pole.winds));
+    const owned = enemies.some((enemy) => enemy.id === ownerId && enemy.anim !== 'death') || fox?.maze?.dens.some(({ id }) => id === ownerId) || cores.some((core) => core.id === ownerId) || state.omen?.ownerId === ownerId || state.grove.stalks.some(({ id, by, cut, lands }) => id === ownerId && by === 'foe' && between(cut, 0, lands)) || (state.ferry?.id === ownerId && between(state.ferry.strikes, 0, FERRY.pole.winds));
     if (!owned) return 'a warning has outlived its owner';
     if (!between(time, 0, duration + 1e-6)) return 'a warning is overdue';
   }

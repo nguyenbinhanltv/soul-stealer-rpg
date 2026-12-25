@@ -22,7 +22,7 @@ const END = 1;
 export const ALWAYS = 2;
 
 /** How heavily they fall. Lords have an end of their own. */
-const HEFT: Record<EnemyKind, number> = { husk: 1, wisp: 0.8, toad: 1, spider: 1.2, mada: 1, kasa: 1.2, brute: 2.2, gate: 0, warden: 0, rival: 0, dragon: 0, giant: 0 };
+const HEFT: Record<EnemyKind, number> = { husk: 1, wisp: 0.8, toad: 1, spider: 1.2, mada: 1, kasa: 1.2, brute: 2.2, gate: 0, warden: 0, rival: 0, dragon: 0, giant: 0, fox: 0 };
 const ELITE = 0.8;
 /** What he does with his own hands, as opposed to his flying blades. */
 const BY_HAND: ReadonlySet<DamageSource> = new Set<DamageSource>(['katana', 'issen', 'parry', 'hurl', 'turned', 'crescent']);
@@ -149,8 +149,8 @@ export class Feeling {
       case 'guardPass':
         return { shake: 0.1 };
       case 'guardStrike': {
-        const stop = event.kind === 'dragon' ? { stop: 0.05 } : { stop: 0.11, weight: ALWAYS };
-        return { shake: { warden: 0.7, rival: 0.42, dragon: 0.24, giant: 0.75 }[event.kind], ...(event.kind === 'warden' ? { kick: along(event.facing, 0.3) } : null), ...(event.count > 0 ? stop : null) };
+        const stop = event.kind === 'dragon' ? { stop: 0.05 } : event.kind === 'fox' ? { stop: 0.02 } : { stop: 0.11, weight: ALWAYS };
+        return { shake: { warden: 0.7, rival: 0.42, dragon: 0.24, giant: 0.75, fox: 0.13 }[event.kind], ...(event.kind === 'warden' ? { kick: along(event.facing, 0.3) } : null), ...(event.count > 0 ? stop : null) };
       }
       case 'issenLand':
         return { shake: 0.36, kick: [event.dirX, event.dirZ, -0.22], stop: 0.1, weight: ALWAYS };
@@ -170,6 +170,15 @@ export class Feeling {
         return { shake: 0.16 * event.size };
       case 'jet':
         return { shake: 0.22 };
+      case 'lash':
+        return { shake: 0.24, kick: along(event.facing, 0.08) };
+      case 'shadeBurst':
+        return { shake: 0.4 };
+      // The one he has been looking for.
+      case 'foxFound':
+        return { shake: 0.5, stop: 0.12, weight: ALWAYS, crawl: 0.45 };
+      case 'tailLost':
+        return { shake: 0.16 };
       case 'billow':
         return { shake: 0.34 };
       case 'playerHit':

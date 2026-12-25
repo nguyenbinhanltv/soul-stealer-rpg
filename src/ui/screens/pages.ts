@@ -83,6 +83,12 @@ export const PAGES: Record<EnemyKind, Page> = {
     tale: 'One general wins his name, ten thousand bones whiten the field. Nobody came to bury them, so they got up together.',
     advice: 'His ribs turn every blade. Strike the hand he has brought down, or the head. When bones close round you, run for the gap.',
   },
+  fox: {
+    name: 'Cửu Vĩ Hồ',
+    meaning: 'Nine-tailed fox',
+    tale: 'They dug a lake to drown her cave. She had a thousand years to learn what water can do, and what it cannot hide.',
+    advice: 'Every tail is a ninth of her life. When the mist sets her round you many times over, strike the one the pond reflects.',
+  },
 };
 
 const THINGS: Partial<Record<Bane, string>> = { core: 'Bursting core', sky: 'Lightning', bamboo: 'Falling bamboo', ferry: 'The ferryman' };

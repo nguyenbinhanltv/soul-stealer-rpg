@@ -36,6 +36,7 @@ import { setAction, wearMail } from './vitals';
 import { beginVigil, keepVigil, updateBlades } from './volley';
 import { changeSeason, startWave, updateWaves } from './waves';
 import { weighFervor } from './wheel';
+import { updateFox } from './maze';
 import { ageWebs, updateWebs } from './webs';
 import { createBlessings, createCrane, createFormation, createGuard, createIntent, createMyriad, createPlayer, createRide, createStill, createToll, createWorld, emit, findEnemy, type World } from './world';
 
@@ -152,6 +153,7 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
   updateRelics(w);
   updateGrove(w, heard, foesMove);
   updateFerry(w, foesMove);
+  updateFox(w, foesMove);
   updateWebs(w, heard, foesMove);
   updateCrane(w);
   updateOrbs(w);
@@ -174,6 +176,7 @@ function mourn(w: World, foesMove: boolean): void {
   updateRelics(w);
   growOn(w, foesMove);
   updateFerry(w, foesMove);
+  updateFox(w, foesMove);
   ageWebs(w, foesMove);
   mournFor(w);
   dismiss(w);
@@ -196,6 +199,7 @@ function exhibit(w: World): void {
   updatePlayer(w, giveGround(w));
   moveFoes(w);
   updateWebs(w, heard, true);
+  updateFox(w, true);
   updateOrbs(w);
   direct(w);
 }
@@ -229,6 +233,7 @@ function clearField(w: World): void {
   state.rival = null;
   state.dragon = null;
   state.giant = null;
+  state.fox = null;
   state.gallery.exhibit = null;
   state.gallery.acting = false;
   state.duel = null;

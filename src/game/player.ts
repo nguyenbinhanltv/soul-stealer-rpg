@@ -25,6 +25,7 @@ import { strikeBell } from './toll';
 import { comingFire, turnBolts } from './turning';
 import type { PlayerInput } from './types';
 import { setAction } from './vitals';
+import { cutDens, denInReach } from './maze';
 import { cutWebs, silkPace, webInReach } from './webs';
 import { emit, findEnemy, type Enemy, type Player, type World } from './world';
 
@@ -180,9 +181,9 @@ function trySlash(w: World, input: PlayerInput): boolean {
   player.slashLanded = false;
   player.slashBuffer = 0;
   player.slashTarget = foe ? foe.id : 0;
-  // A slash that is meant for nobody may be meant for a lantern of the ferry, a web, or the bamboo beside him.
+  // A slash that is meant for nobody may be meant for one of the foxes, a lantern of the ferry, a web, or the bamboo beside him.
   const way = wantsToMove(input) ? Math.atan2(input.moveX, input.moveZ) : player.facing;
-  const mark = foe ?? fire ?? lampInReach(w, SLASH.triggerRange) ?? webInReach(w, SLASH.triggerRange, way) ?? stalkInReach(w, SLASH.triggerRange, way);
+  const mark = foe ?? fire ?? denInReach(w) ?? lampInReach(w, SLASH.triggerRange) ?? webInReach(w, SLASH.triggerRange, way) ?? stalkInReach(w, SLASH.triggerRange, way);
   if (mark) player.slashFacing = Math.atan2(mark.x - player.x, mark.z - player.z);
   else player.slashFacing = way;
   // Fire has to come to him, and with somebody holding his legs he cannot step.
@@ -240,6 +241,7 @@ function landSlash(w: World): void {
   cutStalks(w, player.slashFacing, arc);
   cutLamps(w, player.slashFacing, arc);
   cutWebs(w, player.slashFacing, arc);
+  cutDens(w, player.slashFacing, arc);
 }
 
 function deflect(w: World): void {
