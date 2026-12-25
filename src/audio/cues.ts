@@ -203,6 +203,23 @@ export function cueFor(event: GameEvent, unseen = false): Cue | null {
       return { sound: 'frost', rate: 0.6, gain: 0.6, x: event.x };
     case 'poleStrike':
       return { sound: 'boom', rate: 1.4, gain: 0.6, x: event.x };
+    // Drums from the far side; the mallet is drawn back with a breath, and the gong is lower than any bell of this pond.
+    case 'armyCome':
+      return { sound: 'boom', rate: 0.5, gain: 1.1, x: event.x };
+    case 'gongLift':
+      return { sound: 'frost', rate: 0.45, gain: 0.9, x: event.x };
+    case 'gongSound':
+      return { sound: 'gong', rate: 0.5, gain: 1.7, x: event.x };
+    case 'gazeHeld':
+      return { sound: 'soul', rate: 0.5, gain: 1.2, x: event.x };
+    case 'armyRoused':
+      return { sound: 'roar', rate: 1.5, gain: 0.7, x: event.x };
+    case 'spearThrow':
+      return { sound: 'dash', rate: 0.8, gain: 0.7, x: event.from.x };
+    case 'spearFall':
+      return { sound: 'boom', rate: 1.7, gain: 0.55, x: event.x };
+    case 'armyBow':
+      return { sound: 'kindled', rate: 0.6, gain: 1.2, x: event.x };
     // Silk is drawn out, a blade rings dully as it sticks, and a web gives with a rip; the last one drops without a sound.
     case 'webSpun':
       return { sound: 'dash', rate: 1.7, gain: 0.6, x: event.x };

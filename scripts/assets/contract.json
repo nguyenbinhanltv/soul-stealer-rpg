@@ -204,6 +204,11 @@
     "maxDrawCalls": 14,
     "nodes": ["ferry_body", "ferry_man", "ferry_pole", "ferry_lamp"]
   },
+  "army": {
+    "maxTriangles": 18000,
+    "maxDrawCalls": 36,
+    "nodes": ["army_body", "army_head", "army_spear", "army_pole", "army_flag", "army_yoke", "army_gong", "army_mallet", "army_horse", "army_lord", "army_mask"]
+  },
   "crane": {
     "maxTriangles": 9000,
     "maxDrawCalls": 5,

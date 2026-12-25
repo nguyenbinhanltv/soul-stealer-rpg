@@ -1,5 +1,6 @@
 /** Everything combat throws into the air. Each effect reads the simulation and writes into shared batches. */
 import type { RenderContext, SceneSystem } from '../contracts';
+import { createArmyEffects } from './army';
 import { createArts } from './arts';
 import { createBars } from './bars';
 import { createBeacon } from './beacon';
@@ -101,6 +102,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createGateEffects(kit),
     createGroveEffects(kit),
     createFerryEffects(kit),
+    createArmyEffects(kit),
     createRivalry(kit),
     createDragonWaters(kit),
     createGiantEffects(kit),

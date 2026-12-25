@@ -1,6 +1,7 @@
 /** Everything with a body: the ronin, those who rise against him, and the blades that fight for him. */
 import type { RenderContext, SceneSystem } from '../contracts';
 import { Latecomer, lazily } from '../late';
+import { createArmy } from './army';
 import { createBlades } from './blades';
 import { Shape } from './body';
 import { createCrane } from './crane';
@@ -38,6 +39,7 @@ export function createActorSystems(ctx: RenderContext): SceneSystem[] {
     late('gate', createGate),
     createGrove(ctx),
     late('ferry', createFerry),
+    late('army', createArmy),
     late('crane', createCrane),
     createBlades(ctx),
   ];

@@ -2,7 +2,7 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FERRY, FORMATIONS, FOX, GATE, GROVE, GUARD, IAIDO, INTENT, isBoss, isBossWave, isLord, ISSEN, LAST, LEVIN, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, ORDEAL, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, SPIDER, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, ARMY, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FERRY, FORMATIONS, FOX, GATE, GROVE, GUARD, IAIDO, INTENT, isBoss, isBossWave, isLord, ISSEN, LAST, LEVIN, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, ORDEAL, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, SPIDER, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
 import { bondOf, isBonded, wakenedBy } from '../game/bonds';
 import { isDaily } from '../game/daily';
 import { bellRested } from '../game/formation';
@@ -851,6 +851,21 @@ export class GameApp implements GameCommands {
         break;
       case 'lampCut':
         if (event.left === 0) this.explain('ferry', FERRY.freed.name, 'The ferryman bows, and some of your life comes back');
+        break;
+      case 'armyCome':
+        this.explain('army', ARMY.name, 'They tread on friend and foe: keep out of their way');
+        break;
+      case 'gongLift':
+        this.explain('army', ARMY.gong.name, 'When it sounds, stand still: only your swords may fly');
+        break;
+      case 'gongSound':
+        this.stillness.begin(event.x, event.z, 0.7);
+        break;
+      case 'armyRoused':
+        this.explain('army', ARMY.spear.name, 'They have seen you move: step out of every red ring');
+        break;
+      case 'armyBow':
+        this.explain('army', ARMY.honours.name, 'You never stirred: the general bows, your sword intent grows');
         break;
       case 'wheelReady':
         this.explain('wheel', WHEEL.name, 'Fervor can turn the blades into a wheel');

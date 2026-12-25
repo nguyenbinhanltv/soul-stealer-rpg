@@ -9,7 +9,7 @@ import type { FrameInfo, RenderContext, SceneSystem } from '../src/render/contra
 import { asksForLate, LATE_MODELS, Latecomer, lazily } from '../src/render/late';
 
 const KINDS = Object.keys(ENEMIES) as EnemyKind[];
-const asks = (...kinds: EnemyKind[]) => asksForLate({ enemies: kinds.map((kind) => ({ kind })), crane: { phase: 'away' }, ferry: null } as unknown as SimState);
+const asks = (...kinds: EnemyKind[]) => asksForLate({ enemies: kinds.map((kind) => ({ kind })), crane: { phase: 'away' }, ferry: null, army: null } as unknown as SimState);
 
 describe('who comes late', () => {
   it('is everybody with a model of his own that is not there from the start', () => {
@@ -17,8 +17,11 @@ describe('who comes late', () => {
     for (const kind of KINDS) expect(asks(kind), kind).toBe((LATE_MODELS as readonly string[]).includes(kind));
     expect(asks()).toBe(false);
     expect(asks('husk', 'rival', 'toad')).toBe(true);
-    expect(asksForLate({ enemies: [], crane: { phase: 'circles' }, ferry: null } as unknown as SimState)).toBe(true);
-    expect(asksForLate({ enemies: [], crane: { phase: 'away' }, ferry: {} } as unknown as SimState)).toBe(true);
+    expect(asksForLate({ enemies: [], crane: { phase: 'circles' }, ferry: null, army: null } as unknown as SimState)).toBe(true);
+    expect(asksForLate({ enemies: [], crane: { phase: 'away' }, ferry: {}, army: null } as unknown as SimState)).toBe(true);
+    // The soldiers are on their way for some seconds before anybody sees them.
+    expect(asksForLate({ enemies: [], crane: { phase: 'away' }, ferry: null, army: { waits: 2 } } as unknown as SimState)).toBe(false);
+    expect(asksForLate({ enemies: [], crane: { phase: 'away' }, ferry: null, army: { waits: 0 } } as unknown as SimState)).toBe(true);
   });
 
   it('is nobody in the first waves, whatever the seed', () => {
@@ -28,8 +31,8 @@ describe('who comes late', () => {
 
 describe('a system whose models are not there yet', () => {
   const event = { type: 'toll' } as unknown as GameEvent;
-  const calm = { enemies: [], crane: { phase: 'away' }, ferry: null } as unknown as SimState;
-  const asking = { enemies: [{ kind: 'toad' }], crane: { phase: 'away' }, ferry: null } as unknown as SimState;
+  const calm = { enemies: [], crane: { phase: 'away' }, ferry: null, army: null } as unknown as SimState;
+  const asking = { enemies: [{ kind: 'toad' }], crane: { phase: 'away' }, ferry: null, army: null } as unknown as SimState;
 
   function late() {
     const scene = new Scene();

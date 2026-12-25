@@ -1,4 +1,5 @@
 /** The course of a run: groups rising from the water, the bosses, and the road from zone to zone. */
+import { callArmy } from './army';
 import { beginOffer, updateOffer } from './blessings';
 import { ARENA, BIOME_ORDER, GATE, INTERMISSION, isBossWave, MADA, OFFER, SPIDER, stepOf, TICK, ZONE_PAUSE, zoneOf } from './config';
 import { raise } from './enemies';
@@ -144,6 +145,7 @@ export function startWave(w: World): void {
   emit(w, { type: 'waveStart', number: wave.number, boss });
   tendGrove(w);
   callFerry(w);
+  callArmy(w);
   if (boss) raiseBoss(w);
   wave.remaining = boss ? 1 : stillToDefeat(w);
 }

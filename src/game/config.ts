@@ -478,7 +478,7 @@ export const WHEEL = {
 export const INTENT = {
   name: 'Kiếm Ý',
   meaning: 'Sword intent',
-  gains: { issen: 0.12, still: 0.15, bell: 0.1, freed: 0.1, undone: 0.05, turned: 0.05, parry: 0.06, counter: 0.02, crescent: 0.05, cleave: 0.035, soul: 0.003, gate: 0.15 },
+  gains: { issen: 0.12, still: 0.15, bell: 0.1, freed: 0.1, undone: 0.05, turned: 0.05, parry: 0.06, counter: 0.02, crescent: 0.05, cleave: 0.035, soul: 0.003, gate: 0.15, held: 0.07, bow: 0.15 },
   /** Seconds a key pressed too early still counts. */
   buffer: 0.35,
 } as const;
@@ -958,6 +958,62 @@ export const FERRY = {
   pole: { name: 'Lái Đò', meaning: 'Ferryman', reach: 5.6, radius: 1.5, winds: 1.05, rests: [1.9, 2.7, 2.2], harm: 13 },
   /** With the last lantern gone he bows, and this share of the ronin's life comes back. */
   thanks: 0.15,
+} as const;
+
+/** Who marches with the soldiers of the night: with a flag, under the yoke of the gong, with its mallet, with a spear, or on the horse. The gong and the horse take room as well. */
+export type Marcher = 'flag' | 'bearer' | 'gong' | 'mallet' | 'spear' | 'lord' | 'horse';
+
+/** Two of them side by side. */
+const abreast = (who: Marcher, behind: number) => [-0.8, 0.8].map((aside) => ({ who, behind, aside, radius: 0.5 }));
+
+/**
+ * Âm Binh Quá Lộ, soldiers of the night. In the third wave of a zone they march straight across the pond, over whoever is in their way.
+ * When their gong sounds they look for the living: whoever moves then has their spears after him, and only his blades may fly.
+ */
+export const ARMY = {
+  name: 'Âm Binh Quá Lộ',
+  meaning: 'Soldiers of the night',
+  /** The wave of a zone in which they come, the first one of a run, and how many seconds after the wave has begun. */
+  step: 3,
+  first: 8,
+  waits: 5,
+  /** Right through the middle, from the upper left in one zone and from the upper right in the next. No lantern stands in that way, nor the bell. */
+  heading: 0.7853981633974483,
+  /** Metres a second, and once nobody is left to fight; and how fast they change their pace. */
+  speed: 2.1,
+  hurries: 5,
+  accel: 7,
+  /** They stand still this long before the gong sounds, and after somebody has stirred. */
+  halts: 0.4,
+  glares: 1.1,
+  /** Metres outside the rim at which they come out of the mist and go back into it. */
+  beyond: 1.2,
+  /** How many metres behind the first of them each goes, how far to the left of the middle, and how much room he takes. */
+  column: [
+    ...abreast('flag', 0),
+    { who: 'bearer' as Marcher, behind: 1.5, aside: 0, radius: 0.5 },
+    { who: 'gong' as Marcher, behind: 2.55, aside: 0, radius: 0.55 },
+    { who: 'mallet' as Marcher, behind: 2.55, aside: 1, radius: 0.5 },
+    { who: 'bearer' as Marcher, behind: 3.6, aside: 0, radius: 0.5 },
+    ...abreast('spear', 5.2),
+    ...abreast('spear', 6.6),
+    ...abreast('spear', 8),
+    { who: 'horse' as Marcher, behind: 9.6, aside: 0, radius: 0.65 },
+    { who: 'lord' as Marcher, behind: 10.4, aside: 0, radius: 0.65 },
+    ...abreast('spear', 12.6),
+    ...abreast('spear', 14),
+    ...abreast('flag', 15.4),
+  ],
+  /** The gong sounds so many seconds after the mallet has been raised, and the next time no sooner than `every` seconds later, while it is `within` so many metres of the middle. */
+  gong: { name: 'Chiêng Gọi Hồn', meaning: 'The gong that calls souls', lifts: 1.2, every: 3.6, within: 12.5 },
+  /** Then they look at him for so many seconds. He may finish what he has begun in the first of them, and sway a little. */
+  gaze: { lasts: 1.25, grace: 0.3, creeps: 2.2 },
+  /** What they throw at somebody who has stirred: one after the other, each where he stands at that moment. */
+  spear: { name: 'Âm Thương', meaning: 'Spears of the night', count: 3, every: 0.42, falls: 0.9, radius: 1.35, harm: 12, damage: 95 },
+  /** Whoever is underfoot is struck every so many seconds, and thrown to the side. */
+  tread: { harm: 7, damage: 62, every: 0.45, push: 6.5, stagger: 0.35, poise: 8 },
+  /** What the one who leads them does if they have never seen him stir. */
+  honours: { name: 'Âm Tướng Bái', meaning: 'The general bows' },
 } as const;
 
 /**

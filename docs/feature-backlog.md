@@ -4,6 +4,19 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Âm Binh Quá Lộ, the soldiers of the night
+
+- An old belief: at night the armies of the dead go their way, and whoever meets them had better stand aside and keep still. In the third wave of every zone from the eighth wave on, five seconds after it has begun, a column of ghosts comes out of the mist and marches straight across the pond, over the dais, from the upper left in one zone and from the upper right in the next.
+- They tread on whoever is in their way, friend and foe, and throw them to the side. So a crowd lured into their path is worth more than a slash.
+- *Chiêng Gọi Hồn*: a gong goes before them. The mallet is raised for a good second while a ring closes round him. When it sounds, everything holds its breath, his foes and all their warnings too, and every head turns to him, the hats glowing red. Whoever walks, dashes or slashes now has given himself away: three spears come down one after the other, each under a red ring, on whoever stands there. Whoever keeps still for a second and a quarter is left alone, and his sword intent grows.
+- His flying blades may go on all the while, as the dead take them for birds. So the gong is also a chance: a volley at foes who cannot move.
+- *Âm Tướng Bái*: if he has not stirred once, the general on his horse bows as he passes, and the sword intent grows by twice as much again.
+- New to see: the soldiers (Blender, 16,184 triangles, 458 KB, `scripts/blender/models/army.py`) with round hats, rattan shields, spears, five-coloured festival flags, square within square, a gong on a pole between two bearers, and a general in armour on a horse with bells. Eleven draw calls for all of them. The camera goes lower while they are there. Known sounds at other pitches.
+- Rules in `src/game/army.ts`, numbers in `ARMY` (`src/game/config.ts`), views in `src/render/actors/army.ts` and `src/render/vfx/army.ts`, tests in `tests/army.test.ts`, pictures from `pnpm verify:web --part army`. Nothing is compiled or loaded late.
+- Balance, 400 runs each: sensible play now ends in wave 21.3 on average (21.7 before), expert play in wave 26.9 (28.1 before), and no wave ends more than 16 % of the runs.
+- Mended on the way: when bamboo, a pole or a spear felled him, the rest of that tick still ran, so a soul could give him health although he was dead, and his blades stayed where they were instead of coming to stand round him.
+- Chosen with 17 of 20 points: full marks for feel and for looks, four for cost, three for scope. It takes the place of the idea of a night parade of a hundred ghosts.
+
 ### 2026-12-25: a title that does not wait for everybody
 
 - The toad, the spider, Tâm Ma, the gate, the warden, the dragon, the giant, the fox, the crane and the boat of the dead, almost a third of the download, come while he looks at the title or fights the first waves. On a line of 10 Mbit/s the title stands after 10 seconds instead of 14, three loads each of both builds side by side on a busy machine, before the fox was one of them.
@@ -687,5 +700,4 @@ What was added after the first release, newest first, and what may come next.
 
 ## Ideas
 
-- *Bách Quỷ Dạ Hành*, the night parade of a hundred ghosts: a procession with a gong crosses the pond, and whoever moves while it looks at him has it upon him.
 - A sandbox to try things out in (11 of 20). The inspector that was to go with it is there.

@@ -4,7 +4,7 @@
  * tests use it to check the rules on thousands of ticks and to judge balance.
  */
 import { isBonded } from '../src/game/bonds';
-import { ARENA, BELL, BOUND, CRESCENT, DRAGON, ELITE, FERRY, FOX, GATE, GIANT, GIFTS, GROVE, LANTERNS, MAX_BLADES, MAX_BLESSING, LEVIN, MYRIAD, OBSTACLES, ORDEAL, OFFER, PARRY, PLAYER, POINT, RIVAL, SLASH, SPIDER, STILL, TICK, TOAD, TOLL } from '../src/game/config';
+import { ARENA, ARMY, BELL, BOUND, CRESCENT, DRAGON, ELITE, FERRY, FOX, GATE, GIANT, GIFTS, GROVE, LANTERNS, MAX_BLADES, MAX_BLESSING, LEVIN, MYRIAD, OBSTACLES, ORDEAL, OFFER, PARRY, PLAYER, POINT, RIVAL, SLASH, SPIDER, STILL, TICK, TOAD, TOLL } from '../src/game/config';
 import { beforeBillow, besideGap } from '../src/game/hazards';
 import { isSunken } from '../src/game/enemies/common';
 import { isBarred } from '../src/game/enemies/gate';
@@ -62,6 +62,9 @@ interface Threat {
 /** Someone to go for: a ghost under water cannot be struck, and is only waited for. */
 const isUp = (enemy: EnemyState) => enemy.anim !== 'death' && enemy.anim !== 'spawn' && !isSunken(enemy);
 
+/** Metres on either side of the middle of their way that it leaves to the soldiers of the night. */
+const LANE = 2;
+
 export class Bot {
   private readonly rng: Rng;
   private readonly skill: Skill;
@@ -93,6 +96,8 @@ export class Bot {
   private bell = { heard: false, from: -1 };
   /** Seconds until it raises its hand, once that is worth it. */
   private callWait = 0;
+  /** Simulation time from which it stands still, while the dead are looking. */
+  private gaze: number | null = null;
 
   /** It takes up one formation and stays in it. */
   constructor(seed: number, skill: Skill = SENSIBLE, formation: FormationId = 'peacock') {
@@ -107,12 +112,37 @@ export class Bot {
     if (!this.seek(state)) this.fight(state);
     this.pounce(state);
     this.ring(state);
+    this.giveWay(state);
     this.evade(state);
     this.struggle(state);
     this.command(state);
     this.call(state);
     this.mount(state);
+    this.freeze(state);
     return input;
+  }
+
+  /** Out of the way of the soldiers of the night, by the shorter way. */
+  private giveWay({ army, player }: SimState): void {
+    if (!army || army.waits > 0 || army.gazes >= 0) return;
+    const [x, z] = [Math.sin(army.heading), Math.cos(army.heading)];
+    const behind = army.at - (player.x * x + player.z * z);
+    const aside = player.x * z - player.z * x;
+    const last = ARMY.column[ARMY.column.length - 1].behind;
+    if (Math.abs(aside) > LANE || behind < -LANE * 1.5 || behind > last + 1) return;
+    const way = aside < 0 ? -1 : 1;
+    this.steer(z * way, -x * way);
+  }
+
+  /** The gong has sounded. Most stand still at once, some a moment too late, and some have not heard of it. */
+  private freeze({ army, time }: SimState): void {
+    if (!army || army.gazes < 0) {
+      this.gaze = null;
+      return;
+    }
+    this.gaze ??= time + (this.rng.chance(this.skill.awareness) ? 0 : this.skill.reaction * this.rng.range(1, 3));
+    if (time < this.gaze) return;
+    Object.assign(this.input, { moveX: 0, moveZ: 0, dash: false, dashHeld: false, slash: false });
   }
 
   /** Notices a threat once, and decides then whether to do something about it. */
@@ -652,7 +682,7 @@ function findCrowdViolation(state: SimState): string | null {
   if (windups > 3) return `${windups} melee attackers wind up at once`;
   if (shots > 2) return `${shots} shots are in the making at once`;
   for (const { ownerId, time, duration } of telegraphs) {
-    const owned = enemies.some((enemy) => enemy.id === ownerId && enemy.anim !== 'death') || fox?.maze?.dens.some(({ id }) => id === ownerId) || cores.some((core) => core.id === ownerId) || state.omen?.ownerId === ownerId || state.ordeal?.ownerId === ownerId || state.grove.stalks.some(({ id, by, cut, lands }) => id === ownerId && by === 'foe' && between(cut, 0, lands)) || (state.ferry?.id === ownerId && between(state.ferry.strikes, 0, FERRY.pole.winds));
+    const owned = enemies.some((enemy) => enemy.id === ownerId && enemy.anim !== 'death') || fox?.maze?.dens.some(({ id }) => id === ownerId) || cores.some((core) => core.id === ownerId) || state.omen?.ownerId === ownerId || state.ordeal?.ownerId === ownerId || state.army?.id === ownerId || state.grove.stalks.some(({ id, by, cut, lands }) => id === ownerId && by === 'foe' && between(cut, 0, lands)) || (state.ferry?.id === ownerId && between(state.ferry.strikes, 0, FERRY.pole.winds));
     if (!owned) return 'a warning has outlived its owner';
     if (!between(time, 0, duration + 1e-6)) return 'a warning is overdue';
   }

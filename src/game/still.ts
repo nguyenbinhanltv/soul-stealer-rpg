@@ -4,8 +4,10 @@
  * used to take several, while the ronin and his blades go on as before.
  *
  * Those steps are whole ticks as ever, only further apart, so no rule about
- * enemies has to know about it. One Flash and the rise of the ten thousand swords slow them in the same way.
+ * enemies has to know about it. One Flash and the rise of the ten thousand swords slow them in the same way,
+ * and while the soldiers of the night look at him they take none at all.
  */
+import { isWatched } from './army';
 import { isBonded } from './bonds';
 import { BOUND, GIFTS, PLAYER, STILL, TICK } from './config';
 import { isFlashing } from './issen';
@@ -36,6 +38,7 @@ export function flow(w: World): boolean {
   const { still } = w.state;
   still.left = countDown(still.left);
   still.restLeft = countDown(still.restLeft);
+  if (isWatched(w)) return false;
   still.since++;
   if (still.since < still.span) return false;
   still.since = 0;

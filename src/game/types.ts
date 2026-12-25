@@ -203,8 +203,8 @@ export interface BladeState {
  */
 export type EliteTrait = 'aegis' | 'volatile' | 'shade';
 
-/** Who or what can hurt him: a foe, the core that a volatile elite leaves behind, lightning from the sky, bamboo that a foe has broken, or the pole of the ferryman. */
-export type Bane = EnemyKind | 'core' | 'sky' | 'bamboo' | 'ferry';
+/** Who or what can hurt him: a foe, the core that a volatile elite leaves behind, lightning from the sky, bamboo that a foe has broken, the pole of the ferryman, or the soldiers of the night. */
+export type Bane = EnemyKind | 'core' | 'sky' | 'bamboo' | 'ferry' | 'army';
 
 /** `slip` belongs to shades: gone up in smoke, and halfway through somewhere else. */
 export type EnemyAnim =
@@ -965,6 +965,32 @@ export interface FerryState {
   mark: { x: number; z: number };
 }
 
+/** Âm Binh, the soldiers of the night, on their way straight across the pond. */
+export interface ArmyState {
+  id: number;
+  /** The wave they came with. Once that is over, they hurry. */
+  wave: number;
+  /** Where they march to. */
+  heading: number;
+  /** Seconds until they come out of the mist. */
+  waits: number;
+  /** How far the first of them is past the middle of the pond, and was a step ago. */
+  at: number;
+  pat: number;
+  /** Metres a second. */
+  pace: number;
+  /** Seconds until the gong sounds, once the mallet has been raised, or -1. */
+  lifts: number;
+  /** Seconds for which they have been looking at him, or -1. */
+  gazes: number;
+  /** How often he has stood still for them, and how often he has not. */
+  held: number;
+  seen: number;
+  /** Seconds since they last noticed him, and since the one who leads them has bowed, or -1. */
+  roused: number;
+  bows: number;
+}
+
 export interface SimState {
   phase: RunPhase;
   /** Null in an ordinary run. */
@@ -1008,6 +1034,7 @@ export interface SimState {
   /** Null as long as it is not on the pond. */
   webs: WebState[];
   ferry: FerryState | null;
+  army: ArmyState | null;
   /** Enemy the blades are locked on, or 0. */
   lockId: number;
   wave: WaveState;
@@ -1033,7 +1060,7 @@ export interface SimState {
   stats: RunStats;
 }
 
-export type DamageSource = 'katana' | 'hurl' | 'turned' | 'parry' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'levin' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'guard' | 'myriad' | 'bamboo';
+export type DamageSource = 'katana' | 'hurl' | 'turned' | 'parry' | 'issen' | 'ride' | 'crane' | BladeArchetype | 'recall' | 'cleave' | 'wheel' | 'bell' | 'crescent' | 'core' | 'gale' | 'thunder' | 'levin' | 'sky' | 'moon' | 'heaven' | 'peaks' | 'guard' | 'myriad' | 'bamboo' | 'army';
 
 /** Things that happened during a tick. Views react to them; state alone must stay sufficient to draw. */
 export type GameEvent =
@@ -1188,6 +1215,19 @@ export type GameEvent =
   | { type: 'poleStrike'; x: number; z: number; radius: number }
   /** It has reached the far side, with so many lanterns. */
   | { type: 'ferryGone'; left: number }
+  /** The soldiers of the night come out of the mist here. */
+  | { type: 'armyCome'; x: number; z: number; heading: number }
+  /** The mallet is raised. The gong sounds after so many seconds; and now it does, and they look at him. */
+  | { type: 'gongLift'; x: number; z: number; duration: number }
+  | { type: 'gongSound'; x: number; z: number }
+  /** He has stood still until they looked away, so many times by now; or he has not. */
+  | { type: 'gazeHeld'; x: number; z: number; held: number }
+  | { type: 'armyRoused'; x: number; z: number }
+  | { type: 'spearThrow'; from: { x: number; z: number }; x: number; z: number; duration: number }
+  | { type: 'spearFall'; x: number; z: number; radius: number }
+  /** The one who leads them bows to him from here; and then they are gone. */
+  | { type: 'armyBow'; x: number; z: number }
+  | { type: 'armyGone'; held: number; seen: number }
   /** A shoot of bamboo breaks out of the ground. Something goes through a stalk, and what is above `at` will be down after so many seconds, `length` metres along this heading. */
   | { type: 'bambooRise'; stalkId: number; x: number; z: number }
   | { type: 'bambooCut'; stalkId: number; by: BambooCause; x: number; z: number; at: number; heading: number; length: number; lands: number }

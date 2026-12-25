@@ -2,6 +2,48 @@
   "version": 1,
   "generator": "Blender 5.2.6",
   "assets": {
+    "army": {
+      "file": "army.glb",
+      "bytes": 468800,
+      "sha256": "27e4bd83490be0519f532fb05c80a512e234c422a0d62c14e19229ee5108e88d",
+      "triangles": 16184,
+      "vertices": 14531,
+      "drawCalls": 30,
+      "bounds": {
+        "min": [
+          -0.797,
+          -1.16,
+          -1.424
+        ],
+        "max": [
+          1.14,
+          2.4,
+          1.727
+        ]
+      },
+      "materials": [
+        "M_Bronze",
+        "M_Cloth",
+        "M_Glow",
+        "M_Iron",
+        "M_Leaf"
+      ],
+      "nodes": [
+        "army_body",
+        "army_flag",
+        "army_gong",
+        "army_head",
+        "army_horse",
+        "army_lord",
+        "army_mallet",
+        "army_mask",
+        "army_pole",
+        "army_spear",
+        "army_yoke"
+      ],
+      "bones": [],
+      "clips": {}
+    },
     "bell": {
       "file": "bell.glb",
       "bytes": 222688,

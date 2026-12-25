@@ -19,6 +19,7 @@ import type {
   EliteTrait,
   EnemyKind,
   EnemyState,
+  ArmyState,
   FerryState,
   FormationId,
   FormationState,
@@ -238,6 +239,17 @@ export interface Ferry extends FerryState {
   warning: TelegraphState | null;
 }
 
+export interface Army extends ArmyState {
+  /** Seconds until the mallet may be raised again. */
+  rest: number;
+  /** Spears that are still to be thrown at him, seconds until the next one, and those in the air. */
+  throws: number;
+  next: number;
+  thrown: TelegraphState[];
+  /** Who has just been trodden on, and for how much longer it is not his turn again. */
+  trodden: { id: number; left: number }[];
+}
+
 /** A place in the maze: whose turn it is to leap from there, and the strip, or the circle, that is painted for it. */
 export interface Den extends DenState {
   rank: number;
@@ -304,6 +316,7 @@ export interface State extends SimState {
   cores: Core[];
   grove: Grove;
   ferry: Ferry | null;
+  army: Army | null;
   webs: Web[];
   rival: Rival | null;
   fox: Fox | null;
@@ -526,6 +539,7 @@ export function createWorld(): World {
       toll: createToll(),
       grove: createGrove(),
       ferry: null,
+      army: null,
       webs: [],
       guard: createGuard(),
       lockId: 0,

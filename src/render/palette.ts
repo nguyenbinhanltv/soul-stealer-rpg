@@ -269,6 +269,8 @@ export const BLESSING_COLORS: Record<BlessingId, Color> = {
 
 /** Lightning belongs to nobody, so it is neither cold nor warm. */
 export const STORM_COLOR = c('#d9ccff');
+/** The moon on those who are dead already: they belong to nobody, either. */
+export const DEAD_COLOR = c('#b7c1cb');
 
 /** The light of a flying blade tells its family: moon silver, the blue of a storm, deep jade. How far it has come shows in how much of it there is. */
 export const FAMILY_COLORS: Record<BladeArchetype, Color> = { slash: c('#dcecff'), pierce: c('#5b9bff'), crush: c('#2fd08c') };

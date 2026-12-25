@@ -7,12 +7,13 @@ import type { EnemyKind, GameEvent, SimState } from '../game/types';
 import type { AssetName, FrameInfo, QualitySettings, RenderContext, SceneSystem } from './contracts';
 
 /** They stand for almost a third of the download, and nobody meets any of them in the first minutes. */
-export const LATE_MODELS: readonly AssetName[] = ['toad', 'spider', 'mada', 'gate', 'warden', 'dragon', 'giant', 'fox', 'crane', 'ferry'];
+export const LATE_MODELS: readonly AssetName[] = ['toad', 'spider', 'mada', 'gate', 'warden', 'dragon', 'giant', 'fox', 'crane', 'ferry', 'army'];
 
 const LATE_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['toad', 'spider', 'mada', 'gate', 'warden', 'dragon', 'giant', 'fox']);
 
 /** Somebody is about who cannot be shown without them. */
-export const asksForLate = ({ enemies, crane, ferry }: Readonly<Pick<SimState, 'enemies' | 'crane' | 'ferry'>>): boolean => crane.phase !== 'away' || ferry !== null || enemies.some(({ kind }) => LATE_KINDS.has(kind));
+export const asksForLate = ({ enemies, crane, ferry, army }: Readonly<Pick<SimState, 'enemies' | 'crane' | 'ferry' | 'army'>>): boolean =>
+  crane.phase !== 'away' || ferry !== null || (army !== null && army.waits <= 0) || enemies.some(({ kind }) => LATE_KINDS.has(kind));
 
 /** Made when it is first asked for, and only once. */
 export function lazily<T>(make: () => T): () => T {

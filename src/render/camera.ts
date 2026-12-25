@@ -1,6 +1,7 @@
 /** Follow camera: a fixed three-quarter view with gentle lead, boss framing and a low title shot. */
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
-import { GIANT } from '../game/config';
+import { placeOf } from '../game/army';
+import { ARMY, GIANT } from '../game/config';
 import type { EnemyKind, EnemyState, SimState } from '../game/types';
 import type { FrameInfo, PlayerAnchors } from './contracts';
 import { Entrance, hasEntrance, stage, towards } from './entrance';
@@ -34,6 +35,11 @@ const MAZE_SHARE = 0.3;
 const MAZE_HURRY = 1.7;
 /** An ordeal: further back and lower, so that the eye of the storm is mirrored where he stands. */
 const ORDEAL: Shot = { distance: 23, pitch: 0.66, yaw: 0, lift: 1.5, aside: 0, fov: 32 };
+/** The soldiers of the night: lower, so that there are faces under the hats, and as many of them as will go into the picture. */
+const MARCH: Shot = { distance: 23, pitch: 0.62, yaw: 0, lift: 1.3, aside: 0, fov: 32 };
+/** How far it looks from him towards whoever of them is closest, and while they look at him; in metres at the most. */
+const MARCH_SHARE = { walks: 0.34, looks: 0.5, most: 3.6 };
+const MARCHERS = Math.max(...ARMY.column.map(({ behind }) => behind));
 /** A page of the record: whoever is on it fills the picture. While it shows what it can do, the ground has to be seen as well. */
 const PORTRAIT: Shot = { distance: 6, pitch: 0.17, yaw: 0.5, lift: 0.9, aside: 0, fov: 32 };
 const DISPLAY: Shot = { distance: 13, pitch: 0.52, yaw: 0.85, lift: 0.8, aside: 0, fov: 32 };
@@ -273,7 +279,8 @@ export class CameraRig {
     const boss = sim.boss ? sim.enemies.find((e) => e.id === sim.boss?.enemyId) : undefined;
     const gate = boss ? undefined : sim.enemies.find((e) => e.kind === 'gate');
     const strays = sim.phase === 'playing' && (sim.fox?.maze?.dens.some(({ gone }) => gone < 0) ?? false);
-    const want = sim.phase === 'gallery' ? this.open(sim, time) : sim.phase === 'title' ? TITLE : sim.phase === 'dead' ? DEAD : sim.myriad.active ? CALL : strays ? MAZE : boss ? (boss.kind === 'giant' ? COLOSSUS : BOSS) : gate ? GATE : sim.ordeal && sim.ordeal.phase !== 'passes' ? ORDEAL : this.beheld > 0 ? SEASON : this.looks && isHushed(sim) ? (sim.crane.phase === 'away' ? HUSH : HUSH_WINGED) : PLAY;
+    const army = sim.phase === 'playing' && !boss && !gate && sim.army && sim.army.waits <= 0 && sim.army.wave === sim.wave.number ? sim.army : null;
+    const want = sim.phase === 'gallery' ? this.open(sim, time) : sim.phase === 'title' ? TITLE : sim.phase === 'dead' ? DEAD : sim.myriad.active ? CALL : strays ? MAZE : boss ? (boss.kind === 'giant' ? COLOSSUS : BOSS) : gate ? GATE : sim.ordeal && sim.ordeal.phase !== 'passes' ? ORDEAL : army ? MARCH : this.beheld > 0 ? SEASON : this.looks && isHushed(sim) ? (sim.crane.phase === 'away' ? HUSH : HUSH_WINGED) : PLAY;
     const damp = (from: number, to: number, rate: number) => (this.snapped ? MathUtils.damp(from, to, rate, dt) : to);
 
     this.fitLens(want);
@@ -323,6 +330,15 @@ export class CameraRig {
         distance = this.fit.distance;
         leanX += dx * this.fit.share;
         leanZ += dz * this.fit.share;
+      } else if (army && !myriad.active) {
+        const { x, z } = anchors.root;
+        const behind = army.at - x * Math.sin(army.heading) - z * Math.cos(army.heading);
+        const closest = placeOf(army, MathUtils.clamp(behind, 0, MARCHERS), 0);
+        const dx = closest.x - x;
+        const dz = closest.z - z;
+        const share = Math.min(army.gazes >= 0 ? MARCH_SHARE.looks : MARCH_SHARE.walks, MARCH_SHARE.most / Math.max(1, Math.hypot(dx, dz)));
+        leanX += dx * share;
+        leanZ += dz * share;
       }
     }
     // Slower than the ronin himself, so a leaping boss does not yank the view along.

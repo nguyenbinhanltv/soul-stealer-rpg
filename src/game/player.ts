@@ -1,5 +1,6 @@
 /** The ronin: running, dashing, and the katana. */
 import { constrain } from './arena';
+import { isWatched } from './army';
 import { isBonded } from './bonds';
 import { strikeEnemy } from './combat';
 import { DIPPER, FORMS, GIFTS, IAIDO, PLAYER, SLASH, TICK, TOLL } from './config';
@@ -171,6 +172,8 @@ function trySlash(w: World, input: PlayerInput): boolean {
   const burst = !player.autoSlash;
   const asked = player.slashBuffer > 0;
   if (burst && !input.slash && !asked) return false;
+  // Under the eyes of the dead his hand does not go off by itself.
+  if (!burst && !asked && isWatched(w)) return false;
   // Whoever strikes at the right moment means the fire. With the sword at home he does so by himself.
   const fire = asked || (!burst && player.home) ? comingFire(w) : null;
   const foe = fire ? null : closestFoe(w, cutOf(player, 0).trigger);

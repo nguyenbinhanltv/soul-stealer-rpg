@@ -191,6 +191,14 @@ A lantern is a number in `lamps`: -1, or the seconds since it was cut down. Wher
 
 `actors/ferry.ts` draws hull, ferryman and pole from the model, moves them without clips, and draws the lanterns as one instanced mesh with a light for each. The same five lights are handed to the shader of the boat, in its own axes (`uHung`, `uAboard`), so no light of the scene is spent on them.
 
+## Soldiers of the night
+
+`army.ts` owns `SimState.army`, or null. `callArmy` is called by `startWave`. The whole column is one number, `at`, the metres the first of them has gone past the middle; where everybody else is follows from `ARMY.column` (`placeOf`), for the rules, the camera and the views alike. `updateArmy` moves it in the time of the foes. A foe underfoot is struck once every `ARMY.tread.every` seconds and thrown to the side it stands on, and so is he, unless he dashes through. Both name `army` as whoever did it.
+
+The gong counts down in `lifts`, then `gazes` counts up. Meanwhile `flow` in `still.ts` lets no foe move and no warning go on, so nobody is hurt for standing still, and the gaze itself runs in his time, or it would never end. `stirs` decides what gives him away: his pace, and the actions in `LOUD`. What he began before the gong, or within `grace` of it, does not count, and `trySlash` holds back the slash that comes by itself. A spear is an ordinary circle on the ground whose owner is the army. Once the wave is over `forget` lets go of all this, and they hurry off without harming anybody.
+
+`actors/army.ts` draws each part of the model as one instanced mesh, eleven draw calls for all of them, with number, presence and the glow of the eyes as attributes of the instance. They have no clips: steps, turned heads, lowered spears, the horse and the bow are worked out from the same few numbers. Below the knees they are thinned out into mist. `camera.ts` goes lower and leans towards whoever of them is closest to him.
+
 ## Divine weapons
 
 A blade of the last tier is awake (`isAwake` in `relics.ts`). `volley.ts` calls `letLoose` at the moment a blade strikes, or comes to rest in the air, which is all that a sabre of the wild geese ever does. `World.volley.spent` lists the families whose power is gone until the next volley, so a second awakened blade of a family adds strength instead of a second blow.
@@ -473,7 +481,7 @@ Pictures inside a GLB are decoded from their bytes (`assets.ts`), because the pa
 
 ### Who comes later
 
-`LoadedAssets.load` fetches what the title and the first waves need. The ten models in `LATE_MODELS` (`src/render/late.ts`) follow through `loadLate`, which keeps what has arrived and is called again after a pause if the line breaks.
+`LoadedAssets.load` fetches what the title and the first waves need. The eleven models in `LATE_MODELS` (`src/render/late.ts`) follow through `loadLate`, which keeps what has arrived and is called again after a pause if the line breaks.
 
 A `Latecomer` stands in for each system that needs one of them. It builds the real system in a hidden group once the models are there, passes on what happened to its foes meanwhile, and shows the group when all shaders are compiled. `GameApp` does each step of this in a moment without foes (`quiet`), also the one picture in which each sort of them throws its first shadow (`castOnce`). While a foe is about whose model is missing (`asksForLate`), no tick is taken and `HudState.awaits` is set.
 
@@ -487,7 +495,7 @@ F3 opens a panel for whoever works on the game (`ui/hud/PerfPanel.tsx`). What is
 - **Time on the graphics card** is measured only while the panel is open. A card works on several passes at once, so a clock for each of them counts the same moment more than once. Instead one frame in six is timed by a single clock, which starts once the card is idle and stops after another pass every time; what a pass costs is the difference. Waiting for the card holds up that frame, so frame rates are to be read with the panel closed, as `verify:web` does. The figures include whatever other programs have the card do meanwhile. Browsers without `EXT_disjoint_timer_query_webgl2` show a dash.
 - **The fight** (`engine/ledger.ts`): hit-stop, attacks being wound up, damage a second by source over the last five seconds, and the harm done to the ronin by whom. It listens to the events, as the sound does.
 
-`playerHit` and `drain` name in `by` whom the harm comes from: a kind of enemy, a bursting `core`, the `sky`, falling `bamboo` or the pole of the `ferry`. Bolts, rings and walls of water count for whoever sent them. A blow counts for what gets through armour and mail, so one that the petals take whole counts for nobody. The screen after a fall reads the same ledger. None of it reaches back into the rules, so it changes nothing about how a run is replayed.
+`playerHit` and `drain` name in `by` whom the harm comes from: a kind of enemy, a bursting `core`, the `sky`, falling `bamboo`, the pole of the `ferry` or the `army` of the night. Bolts, rings and walls of water count for whoever sent them. A blow counts for what gets through armour and mail, so one that the petals take whole counts for nobody. The screen after a fall reads the same ledger. None of it reaches back into the rules, so it changes nothing about how a run is replayed.
 
 ## Cleanup
 

@@ -4309,6 +4309,126 @@ async function playFerry(game) {
 }
 
 /** Độ Kiếp: heaven tries whoever has risen. He is struck, he catches bolts with his sword, and what he has caught leaps out of his blades. */
+async function playArmy(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  const told = (title) => until((_, __, title) => document.querySelector('.notes')?.textContent.includes(title), title, 60_000).then(() => true, () => false);
+  const named = told('Âm Binh Quá Lộ');
+  const warned = told('Chiêng Gọi Hồn');
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    sim.state.seed = 0;
+    sim.debug.gotoWave(8);
+    sim.state.omen = null;
+    // Nobody else comes, and the wave does not end.
+    Object.assign(sim.state.wave, { phase: 'intermission', timer: 1e9 });
+    sim.state.enemies.length = 0;
+    window.__ARMY__ = [];
+    const drain = sim.drainEvents.bind(sim);
+    sim.drainEvents = () => {
+      const events = drain();
+      window.__ARMY__.push(...events.filter(({ type, source }) => ['armyCome', 'gongSound', 'gazeHeld', 'armyRoused', 'spearThrow', 'spearFall', 'armyBow', 'armyGone', 'volleyLaunch'].includes(type) || (type === 'hit' && source !== 'katana')));
+      return events;
+    };
+  });
+  const heard = (type) => page.evaluate((type) => window.__ARMY__.filter((event) => event.type === type), type);
+  /** The first of them so far past the middle, and he `ahead` of that one and `aside` from their way. */
+  const meet = (at, ahead, aside, more = {}) =>
+    page.evaluate(
+      ([at, ahead, aside, more]) => {
+        const { player, army } = window.__HON_KIEM__.sim.state;
+        Object.assign(army, { waits: 0, at, pat: at, lifts: -1, gazes: -1, rest: 0, ...more });
+        const [aheadX, aheadZ] = [Math.sin(army.heading), Math.cos(army.heading)];
+        const [x, z] = [aheadX * (at + ahead) + aheadZ * aside, aheadZ * (at + ahead) - aheadX * aside];
+        Object.assign(player, { x, z, px: x, pz: z, vx: 0, vz: 0, action: 'idle', actionTime: 0, actionDuration: 0, autoSlash: false, home: false });
+      },
+      [at, ahead, aside, more],
+    );
+  await until((state) => state.army !== null);
+  await page.evaluate(() => void (window.__HON_KIEM__.sim.state.army.waits = 0.2));
+  await freezeWhen(({ army }) => army.at > -11.5, undefined, 30_000);
+  await shoot('army-comes');
+  await thaw();
+  check('in the eighth wave soldiers come out of the mist, and he is told to keep out of their way', (await heard('armyCome')).length === 1 && (await named));
+
+  // --- He stands still -----------------------------------------------------------------------------------
+  await page.evaluate(() => window.__HON_KIEM__.sim.debug.grantBlade('pierce', 2));
+  await meet(4, 1.5, 4.2);
+  const foe = await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const { x, z } = sim.state.player;
+    const id = sim.debug.spawn('brute', x + 5, z);
+    Object.assign(sim.state.enemies.find((e) => e.id === id), { hp: 1e6, maxHp: 1e6, cooldown: 1e6, anim: 'idle', animTime: 0, animDuration: 0, y: 0, py: 0 });
+    return id;
+  });
+  const { charge } = await page.evaluate(() => window.__HON_KIEM__.sim.state.intent);
+  await freezeWhen(({ army }) => army.lifts > 0 && army.lifts < 0.4);
+  await shoot('army-gong');
+  await thaw();
+  await freezeWhen(({ army }) => army.gazes > 0.1);
+  const where = () => page.evaluate((id) => (({ x, z }) => [x, z].map((v) => v.toFixed(4)).join())(window.__HON_KIEM__.sim.state.enemies.find((e) => e.id === id)), foe);
+  const stood = await where();
+  await thaw();
+  await page.keyboard.press('KeyE', { delay: 60 });
+  await freezeWhen(({ army }) => army.gazes > 0.75 || army.gazes < 0);
+  await shoot('army-gaze');
+  const stands = await where();
+  await thaw();
+  await until(() => window.__ARMY__.some(({ type }) => type === 'gazeHeld'));
+  const grown = (await page.evaluate(() => window.__HON_KIEM__.sim.state.intent.charge)) - charge;
+  check('a gong sounds, all of them look at him, and nothing else stirs', (await warned) && stood === stands, `${stood} and ${stands}`);
+  check('his blades fly all the same, and whoever stands still is left alone', (await heard('volleyLaunch')).length === 1 && (await heard('armyRoused')).length === 0 && grown > 0.06, `intent +${grown.toFixed(2)}`);
+
+  // --- He moves ------------------------------------------------------------------------------------------
+  await page.evaluate(() => (window.__HON_KIEM__.sim.state.enemies.length = 0));
+  await meet(5, 2, 4.2);
+  await freezeWhen(({ army }) => army.gazes > 0.4);
+  await thaw();
+  await page.keyboard.press('KeyD', { delay: 300 });
+  await freezeWhen(({ army, telegraphs }) => army.roused > 0.5 && telegraphs.length > 1);
+  await shoot('army-spears');
+  await thaw();
+  await until(() => window.__ARMY__.filter(({ type }) => type === 'spearFall').length >= 3, undefined, 30_000);
+  check('whoever stirs has three spears after him, each under a red ring', (await heard('armyRoused')).length === 1 && (await heard('spearThrow')).length === 3);
+
+  // --- They tread on his foes ----------------------------------------------------------------------------
+  await meet(1, 3, 5, { rest: 1e6 });
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    const { army } = sim.state;
+    for (const [ahead, aside] of [[1.6, 0.7], [2.4, -0.8], [3.2, 0.2], [4, 0.9]]) {
+      const at = army.at + ahead;
+      const [x, z] = [Math.sin(army.heading), Math.cos(army.heading)];
+      const id = sim.debug.spawn('husk', x * at + z * aside, z * at - x * aside);
+      Object.assign(sim.state.enemies.find((e) => e.id === id), { speed: 0, cooldown: 1e6, anim: 'idle', animTime: 0, animDuration: 0, y: 0, py: 0 });
+    }
+  });
+  await freezeWhen(() => window.__ARMY__.filter(({ type, source }) => type === 'hit' && source === 'army').length >= 2);
+  await shoot('army-treads');
+  await thaw();
+  const trodden = new Set((await heard('hit')).filter(({ source }) => source === 'army').map(({ enemyId }) => enemyId)).size;
+  check('they tread on his foes', trodden >= 2, `${trodden} of 4`);
+
+  // --- The general bows ----------------------------------------------------------------------------------
+  await page.evaluate(() => (window.__HON_KIEM__.sim.state.enemies.length = 0));
+  const bowed = told('Âm Tướng Bái');
+  await meet(15.2, -12, 4.2, { held: 3, seen: 0, rest: 1e6 });
+  await freezeWhen(({ army }) => army.bows > 1.1);
+  await shoot('army-bows');
+  await thaw();
+  check('the one who leads them bows to somebody who never stirred', (await heard('armyBow')).length === 1 && (await bowed));
+  await until((state) => state.army === null, undefined, 60_000);
+  const left = await page.evaluate(() => {
+    let count = 0;
+    window.__HON_KIEM__.app.scene.traverse((o) => {
+      if (o.name.startsWith('army_') && o.visible) count++;
+    });
+    return count;
+  });
+  check('and then they are gone', (await heard('armyGone')).length === 1 && left === 0, `${left} left`);
+  await dispose(game, 'army');
+}
+
 async function playOrdeal(game) {
   const { page, begin, until, freezeWhen, thaw, shoot } = game;
   await begin();
@@ -5215,7 +5335,7 @@ async function part(name, play, { beside, ...options } = {}) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['fox', playFox], ['boss', playBoss], ['beyond', playBeyond], ['siege', playSiege], ['arms', playArms], ['daily', playDaily], ['settings', playSettings], ['keys', playKeys], ['late', playLate], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['ordeal', playOrdeal], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['fox', playFox], ['boss', playBoss], ['beyond', playBeyond], ['siege', playSiege], ['arms', playArms], ['daily', playDaily], ['settings', playSettings], ['keys', playKeys], ['late', playLate], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['army', playArmy], ['ordeal', playOrdeal], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 const only = values.part?.split(',');
 const unknown = only?.filter((name) => ![...queue.map(([each]) => each), 'speed', 'sharp'].includes(name));
 if (unknown?.length) {

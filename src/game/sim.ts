@@ -1,4 +1,5 @@
 /** Puts the simulation together: one step per tick, resets, and the debug shortcuts. */
+import { updateArmy } from './army';
 import { addBlade, dropWeakest, updateArsenal } from './arsenal';
 import { letFly } from './bolts';
 import { createBlade, rememberPose, setBladePhase } from './blade';
@@ -154,6 +155,7 @@ function play(w: World, input: PlayerInput, foesMove: boolean): void {
   updateRelics(w);
   updateGrove(w, heard, foesMove);
   updateFerry(w, foesMove);
+  updateArmy(w, foesMove);
   updateFox(w, foesMove);
   updateWebs(w, heard, foesMove);
   updateCrane(w);
@@ -177,6 +179,7 @@ function mourn(w: World, foesMove: boolean): void {
   updateRelics(w);
   growOn(w, foesMove);
   updateFerry(w, foesMove);
+  updateArmy(w, foesMove);
   updateFox(w, foesMove);
   ageWebs(w, foesMove);
   mournFor(w);
@@ -250,6 +253,7 @@ function clearField(w: World): void {
   state.grove.stalks.length = 0;
   state.grove.fades = -1;
   state.ferry = null;
+  state.army = null;
   state.ordeal = null;
   director.trial = 0;
   director.gift = false;
