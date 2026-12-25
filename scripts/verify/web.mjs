@@ -866,7 +866,8 @@ async function playIaido(game) {
   await until((state) => state.player.action !== 'slash' || !state.player.drawn);
   const [cut] = await seen('slash');
   const hits = (await seen('hit')).filter(({ at }) => at < cut.at + 0.5);
-  const reels = await page.evaluate(() => window.__HON_KIEM__.sim.state.enemies.filter(({ anim }) => anim === 'stagger').length);
+  // On a slow machine he may have cut again by now, and somebody else reels as well.
+  const reels = await page.evaluate((struck) => window.__HON_KIEM__.sim.state.enemies.filter(({ id, anim }) => anim === 'stagger' && struck.includes(id)).length, hits.map(({ enemyId }) => enemyId));
   check('he waits for them to come close, and one drawn cut finds everybody before him', waits === 0 && cut.drawn && hits.length === 3 && hits.every(({ crit }) => crit), `${hits.length} struck for ${hits.map(({ damage }) => damage)}`);
   check('whoever stands up to it reels, open to one flash, and the cut is explained once', reels === 1 && (await told), `${reels} reels`);
   await page.waitForTimeout(1600);
