@@ -196,6 +196,11 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'catch', rate: event.guards ? 1.35 : 1.1, gain: event.guards ? 0.9 : 0.5, x: event.x };
     case 'issen':
       return { sound: 'heavySlash', rate: 1.6, gain: 1.1, x: event.x };
+    // A lord goes down; then for a moment there is nothing to be heard but the bell that is tolled for him.
+    case 'kneel':
+      return { sound: 'gong', rate: 0.6, gain: 0.9, x: event.x };
+    case 'lastStroke':
+      return { sound: 'still', rate: 0.6, gain: 1.4 };
     // Blood off the blade; then the guard clicks home, softly.
     case 'sheathe':
       return { sound: 'slash', rate: 0.8, gain: 0.3, x: event.x };

@@ -1,9 +1,10 @@
-/** What the two lords of a zone have in common: a name over the pond, a mind that varies its attacks, and a balance that can be broken. */
-import { TICK } from '../config';
+/** What the lords of the zones have in common: a name over the pond, a mind that varies its attacks, a balance that can be broken, and an end that waits for the ronin. */
+import { ISSEN, LAST, TICK } from '../config';
 import { Math } from '../exact';
-import { approach } from '../math';
+import { approach, countDown } from '../math';
+import type { DamageSource } from '../types';
 import { emit, type Enemy, type World } from '../world';
-import { interrupt } from './common';
+import { defeat, interrupt } from './common';
 
 const MAX_WAITED = 4;
 const POISE = { limit: 100, recovery: 2.5, stagger: 1.2, steady: 8 };
@@ -53,4 +54,35 @@ export function shakePoise(w: World, boss: Enemy, amount: number): void {
   mind.poise = 0;
   interrupt(w, boss, 'stagger', POISE.stagger);
   boss.steadyLeft = POISE.steady;
+}
+
+/** Blows that end a lord at once, because nothing could follow them. */
+const FINAL: ReadonlySet<DamageSource> = new Set(['issen', 'myriad']);
+/** Seconds that are always left to a stroke which is on its way. */
+const GRACE = ISSEN.lands + 0.3;
+
+/** His strength is spent. Returns whether he goes down on his knees now, instead of falling. */
+export function kneel(w: World, boss: Enemy, source: DamageSource): boolean {
+  if (!boss.mind || FINAL.has(source) || w.state.phase !== 'playing') return false;
+  boss.hp = 1;
+  boss.kneels = LAST.waits;
+  boss.severed = false;
+  boss.pushX = boss.pushZ = 0;
+  // The water he has called up falls back with him.
+  for (const wall of w.state.billows) wall.spent = true;
+  interrupt(w, boss, 'stagger', LAST.waits + GRACE);
+  emit(w, { type: 'kneel', enemyId: boss.id, kind: boss.kind, x: boss.x, z: boss.z, seconds: LAST.waits });
+  return true;
+}
+
+/** Somebody is on his way to him, so he does not fall before that. */
+export function holdOut(boss: Enemy): void {
+  if (boss.kneels > 0) boss.kneels = Math.max(boss.kneels, GRACE);
+}
+
+/** One tick on his knees. */
+export function tickKneeling(w: World, boss: Enemy): void {
+  if (boss.kneels === 0) return;
+  boss.kneels = countDown(boss.kneels);
+  if (boss.kneels === 0) defeat(w, boss);
 }

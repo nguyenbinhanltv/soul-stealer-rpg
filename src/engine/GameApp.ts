@@ -2,7 +2,7 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, IAIDO, INTENT, isBoss, ISSEN, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, IAIDO, INTENT, isBoss, ISSEN, LAST, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
 import { bondOf, isBonded, wakenedBy } from '../game/bonds';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
@@ -808,8 +808,23 @@ export class GameApp implements GameCommands {
       case 'rideEnd':
         if (event.shoots) rig.kick(event.dirX, event.dirZ, 0.2);
         break;
-      case 'issen':
+      case 'issen': {
         rig.kick(event.dirX, event.dirZ, 0.2);
+        const lord = this.sim.state.enemies.find(({ id, kneels }) => kneels > 0 && event.enemyIds.includes(id));
+        if (!lord) break;
+        this.slowLeft = 1.5;
+        if (rig.conclude(lord, event.toX, event.toZ)) this.hud.set({ entrance: true, banner: null });
+        break;
+      }
+      case 'kneel':
+        rig.shake(0.55);
+        this.freeze(0.16);
+        this.slowLeft = 0.8;
+        this.stillness.begin(event.x, event.z);
+        this.explain('last', LAST.name, 'Its strength is spent: dash through it, once more');
+        break;
+      case 'lastStroke':
+        this.stillness.soak(0.2);
         break;
       case 'issenLand':
         rig.shake(0.36);
@@ -1062,7 +1077,8 @@ export class GameApp implements GameCommands {
     const drawing = boss && host?.attack === 'art' && host.anim !== 'recover';
     const issen = isCutReady(player, enemies);
     if (toll.charge >= 1 && enemies.length >= CROWD && !boss && !duel) this.explain('toll', TOLL.name, 'Strike the great bell: all who hear it reel');
-    if (issen) this.explain('issen', ISSEN.name, 'It reels, wide open: dash through it');
+    const last = (host?.kneels ?? 0) > 0;
+    if (issen && !last) this.explain('issen', ISSEN.name, 'It reels, wide open: dash through it');
     const current = this.hud.get();
     const sameBlades =
       current.blades.length === blades.length &&
@@ -1087,6 +1103,7 @@ export class GameApp implements GameCommands {
       autoSlash: player.autoSlash,
       dash: player.dashCooldown > 0 ? 1 - player.dashCooldownLeft / player.dashCooldown : 1,
       issen,
+      last: issen && last,
       ride: player.action === 'ride' ? 1 - player.actionTime / player.actionDuration : 0,
       held: player.heldBy !== 0,
       volley: volley.phase,

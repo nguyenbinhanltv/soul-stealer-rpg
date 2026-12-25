@@ -31,6 +31,8 @@ export class Stillness {
   private depth = 0;
   /** 1 while the sword is out. */
   private ink = 0;
+  /** Seconds for which the ink stays after a last stroke. */
+  private wet = 0;
   /** The same for the ten thousand. */
   private call = 0;
   /** The page that is open tells of somebody he has never met. */
@@ -50,11 +52,17 @@ export class Stillness {
     this.age = 0;
   }
 
+  /** Lets the ink stay for so many seconds of the game. */
+  soak(seconds: number): void {
+    this.wet = seconds;
+  }
+
   /** The ring runs on simulated time, so it waits during a pause. */
   update(dt: number, simDt: number, sim: Readonly<SimState>): void {
     const goal = sim.still.left > 0 ? 1 : 0;
     this.depth = MathUtils.clamp(this.depth + (goal ? dt / CLOSES : -dt / OPENS), 0, 1);
-    const drawn = sim.player.action === 'issen' && sim.player.actionTime < ISSEN.lands;
+    this.wet = Math.max(0, this.wet - simDt);
+    const drawn = this.wet > 0 || (sim.player.action === 'issen' && sim.player.actionTime < ISSEN.lands);
     this.ink = MathUtils.clamp(this.ink + (drawn ? dt / FALLS : -dt / LIFTS), 0, 1);
     const { active, time } = sim.myriad;
     const called = !active || time >= MYRIAD.falls ? 0 : time < MYRIAD.rain.from ? CALL.rising : time < MYRIAD.gathers ? CALL.raining : CALL.gathering;

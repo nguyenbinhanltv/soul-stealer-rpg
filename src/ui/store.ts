@@ -35,7 +35,7 @@ export interface HudGift {
 export interface HudBanner {
   /** Changes with every new banner, so it can key an animation. */
   id: number;
-  kind: 'wave' | 'duel' | 'boss' | 'entrance' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'bond' | 'oath' | 'temper' | 'omen' | 'formation' | 'point' | 'counter' | 'relic' | 'issen' | 'iaido' | 'turned' | 'ride' | 'crane' | 'toll' | 'myriad';
+  kind: 'wave' | 'duel' | 'boss' | 'entrance' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'bond' | 'oath' | 'temper' | 'omen' | 'formation' | 'point' | 'counter' | 'relic' | 'issen' | 'iaido' | 'turned' | 'ride' | 'crane' | 'toll' | 'last' | 'myriad';
   title: string;
   sub: string;
 }
@@ -80,6 +80,8 @@ export interface HudState {
   dash: number;
   /** Somebody stands open within reach, and a dash would cut them down. */
   issen: boolean;
+  /** A lord on his knees waits for the last stroke. */
+  last: boolean;
   /** He rides a blade: how much longer it will carry him, 1 to 0. Otherwise 0. */
   ride: number;
   /** Hands have him by the legs, and a dash would tear him free. */
@@ -169,6 +171,7 @@ export const INITIAL_HUD: HudState = {
   autoSlash: true,
   dash: 1,
   issen: false,
+  last: false,
   ride: 0,
   held: false,
   volley: 'ready',

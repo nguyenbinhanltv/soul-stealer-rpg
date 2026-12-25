@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARENA, ENEMIES, MAX_BLADES, MAX_TIER, SOUL, TIER_DAMAGE } from '../src/game/config';
+import { ARENA, ENEMIES, LAST, MAX_BLADES, MAX_TIER, SOUL, TICK, TIER_DAMAGE } from '../src/game/config';
 import { Rng } from '../src/game/rng';
 import type { BladeArchetype, BladeTier } from '../src/game/types';
 import { Field, only, sum } from './field';
@@ -9,7 +9,10 @@ const TRIO: readonly BladeArchetype[] = ['slash', 'pierce', 'crush'];
 /** Defeats an enemy with the next slash. */
 function slay(field: Field, kind: 'husk' | 'brute' | 'warden' = 'husk') {
   const enemy = field.dummy(kind, 0, 2.2, 1);
-  const events = field.until(() => enemy.anim === 'death');
+  const events = field.until(() => enemy.anim === 'death' || enemy.kneels > 0);
+  // Nobody comes for a lord on his knees.
+  enemy.kneels = Math.min(enemy.kneels, TICK);
+  events.push(...field.until(() => enemy.anim === 'death'));
   return { enemy, events };
 }
 
@@ -80,7 +83,7 @@ describe('soul orbs', () => {
       for (let i = 0; i < seconds * 60; i++) {
         if (rng.chance(0.04)) angle = rng.range(0, Math.PI * 2);
         const events = field.tap({ moveX: Math.sin(angle), moveZ: Math.cos(angle), dash: rng.chance(0.03) });
-        released += sum(only(events, 'kill').map((kill) => ENEMIES[kill.kind].souls));
+        released += sum(only(events, 'kill').map((kill) => ENEMIES[kill.kind].souls)) + only(events, 'lastStroke').length * LAST.souls;
         devoured += sum(only(events, 'devour').map((orb) => orb.value));
         for (const orb of field.state.orbs) oldest = Math.max(oldest, orb.age);
       }

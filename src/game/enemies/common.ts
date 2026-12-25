@@ -57,7 +57,7 @@ export function isSunken({ kind, anim, animTime, animDuration }: Readonly<EnemyS
 /** Whether blades can touch it. While rising it becomes solid halfway up. */
 export function isHittable(enemy: Enemy): boolean {
   if (isSunken(enemy)) return false;
-  if (enemy.anim === 'death' || enemy.anim === 'slip') return false;
+  if (enemy.anim === 'death' || enemy.anim === 'slip' || enemy.kneels > 0) return false;
   if (enemy.anim === 'spawn') return enemy.animTime >= enemy.animDuration / 2;
   return enemy.y < OUT_OF_REACH && enemy.y > UNDER_WATER && !(enemy.attack === 'roar' && enemy.anim === 'attack') && !isAway(enemy);
 }
@@ -115,6 +115,7 @@ export function spawnEnemy(w: World, kind: EnemyKind, x: number, z: number, trai
     wounds: 0,
     bornOf: 0,
     tolled: 0,
+    kneels: 0,
     belly: 0,
     digestLeft: 0,
     tongue: null,
@@ -298,6 +299,7 @@ export function defeat(w: World, enemy: Enemy): void {
   enemy.hp = 0;
   enemy.attack = null;
   enemy.tongue = null;
+  enemy.kneels = 0;
   setAnim(enemy, 'death', CLIPS[enemy.kind].death);
   const { stats } = w.state;
   const y = enemy.y + enemy.height * 0.5;

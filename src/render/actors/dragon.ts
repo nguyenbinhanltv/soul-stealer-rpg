@@ -11,7 +11,7 @@ import type { FrameInfo, RenderContext, SceneSystem } from '../contracts';
 import { HOSTILE_COLOR, SOUL_COLOR } from '../palette';
 import { Body, Shape } from './body';
 import { drawnAge } from './clock';
-import { EDGE, FLASH_RIM } from './enemyView';
+import { EDGE, FLASH_RIM, gutter } from './enemyView';
 import { Flinch } from './flinch';
 import { dampAngle } from './turns';
 import { Wake } from './wake';
@@ -78,11 +78,13 @@ interface Bearing {
   rear: number;
 }
 
-function bearingOf({ anim, attack }: EnemyState, t: number, time: number, out: Bearing): void {
+function bearingOf({ anim, attack, animTime, kneels }: EnemyState, t: number, time: number, out: Bearing): void {
   out.pitch = 0.05 + 0.05 * Math.sin(time * 1.7);
   out.jaws = 0.12 + 0.06 * Math.sin(time * 1.3);
   out.rear = 0;
   const say = (pitch: number, jaws: number, rear = 0) => Object.assign(out, { pitch, jaws, rear });
+  // Its strength is spent: the head lies on the water, and only the breath goes in and out.
+  if (kneels > 0) return void say(-0.16 + 0.05 * Math.sin(time * 2), 0.42 + 0.14 * Math.sin(time * 2), -0.98 * smooth(animTime, 0, 0.7));
   switch (anim) {
     case 'spawn':
       return void say(0.9 * (1 - smooth(t, 0.55, 0.95)), smooth(t, 0.4, 0.6) * (1 - 0.8 * smooth(t, 0.8, 1)), 0.8 * smooth(t, 0.3, 0.6) * (1 - smooth(t, 0.75, 1)));
@@ -237,7 +239,8 @@ export function createDragon(ctx: RenderContext): SceneSystem {
     held.rear += (bearing.rear - held.rear) * k;
 
     extra.setFromAxisAngle(UP, facing).multiply(swing.setFromAxisAngle(ACROSS, -held.pitch));
-    if (dragon.anim === 'stagger' || dragon.anim === 'death') extra.multiply(swing.setFromAxisAngle(FORWARD, 0.3 * Math.sin(time * 3)));
+    if (dragon.kneels > 0) extra.multiply(swing.setFromAxisAngle(FORWARD, 0.34 * smooth(dragon.animTime, 0.2, 0.9)));
+    else if (dragon.anim === 'stagger' || dragon.anim === 'death') extra.multiply(swing.setFromAxisAngle(FORWARD, 0.3 * Math.sin(time * 3)));
     head.put(at[0], extra);
     // The first bit of neck turns with the head, or it would be wrung.
     spine[0].put(at[0], turns[0].slerp(extra, 0.75));
@@ -272,7 +275,8 @@ export function createDragon(ctx: RenderContext): SceneSystem {
     alarm += (wanted - alarm) * (1 - Math.exp((wanted > alarm ? -22 : -6) * dt));
     heat += ((awake ? HEAT.awake : HEAT.calm) - heat) * (1 - Math.exp(-3 * dt));
     let strength = heat * (0.85 + 0.25 * Math.sin(time * (awake ? 4.6 : 2.2))) + HEAT.alarm * alarm;
-    if (anim === 'stagger') strength *= 0.3 + 0.15 * Math.sin(time * 31);
+    if (dragon.kneels > 0) strength *= gutter(dragon.kneels, time);
+    else if (anim === 'stagger') strength *= 0.3 + 0.15 * Math.sin(time * 31);
     const dying = anim === 'death';
     const struck = flinch.update(dragon.flash, frame.simDt);
     lamp.copy(HOSTILE_COLOR);

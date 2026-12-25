@@ -1,6 +1,6 @@
 /** One enemy on screen. The simulation says what it does; this finds the clip, the glow and the way to die that go with it. */
 import { Color, MathUtils, Vector3, type AnimationClip, type MeshStandardMaterial, type Object3D } from 'three';
-import { ELITE, ENEMIES, TOSS } from '../../game/config';
+import { ELITE, ENEMIES, LAST, TOSS } from '../../game/config';
 import type { AttackId, EnemyAnim, EnemyKind, EnemyState } from '../../game/types';
 import type { FrameInfo, RenderContext } from '../contracts';
 import { SOUL_COLOR, TRAIT_COLORS } from '../palette';
@@ -103,6 +103,12 @@ const ELITE_AURA = 0.75;
 const WARD_AURA = 0.5;
 /** Point in the death at which two halves start to burn away. */
 const HALVES_BURN = 0.5;
+/** A lord whose strength is spent: seconds into his stagger at which he is down on one knee, and between which he breathes; seconds that a breath takes. */
+const KNEELING = { down: 0.4, deep: 0.84, breath: 3.2 };
+/** Seconds into his death at which he is on his knees, from where one goes on who is there already, and how softly. */
+const SINKS = { from: 0.86, fade: 0.3 };
+/** Height of the cut through one who kneels, against that through one who stands. */
+const KNEELS = 0.72;
 /** Share of a shade that is always smouldering. */
 const TATTERED = 0.16;
 
@@ -161,6 +167,9 @@ export class Species {
   }
 }
 
+/** What is left of the fire in a lord who kneels: a little less with every breath. */
+export const gutter = (kneels: number, time: number) => (0.14 + 0.5 * Math.min(1, kneels / LAST.waits)) * (0.8 + 0.2 * Math.sin(time * 3.9) + 0.12 * Math.sin(time * 17));
+
 export class EnemyView {
   /** The enemy shown, or 0 while this body waits for one. */
   id = 0;
@@ -179,6 +188,8 @@ export class EnemyView {
   private facing = 0;
   private alarm = 0;
   private ward = 0;
+  /** It has gone down on its knees, and will not get up any more. */
+  private kneels = false;
   private leanX = 0;
   private leanZ = 0;
   private readonly flinch = new Flinch();
@@ -211,6 +222,7 @@ export class EnemyView {
     this.gait = (enemy.id * 0.382) % 1;
     this.facing = enemy.facing;
     this.alarm = this.ward = 0;
+    this.kneels = false;
     this.leanX = this.leanZ = 0;
     this.flinch.reset();
     this.wounds.reset((enemy.id * 0.618) % 1);
@@ -223,7 +235,7 @@ export class EnemyView {
   sever(cut: Cut, height: number): void {
     if (this.halves) return;
     this.halves = this.species.cut(this.wounds);
-    this.halves?.replace(this.body, cut, this.facing, height / this.model.scale.y);
+    this.halves?.replace(this.body, cut, this.facing, (height * (this.kneels ? KNEELS : 1)) / this.model.scale.y);
   }
 
   /** Falls in two before anybody looks, so that the first who really does so comes without a hitch. */
@@ -318,6 +330,7 @@ export class EnemyView {
   private animate(enemy: EnemyState, progress: number): void {
     const { motion } = this;
     const { anim, attack } = enemy;
+    this.kneels ||= enemy.kneels > 0;
     let clip: string = anim;
     if (anim === 'windup' && attack) clip = WINDUPS[attack] ?? clip;
     else if (anim === 'attack' && attack) clip = attack;
@@ -329,17 +342,24 @@ export class EnemyView {
     const hops = clip === 'move' && enemy.animDuration > 0;
     const loops = clip === 'idle' || (clip === 'move' && !hops);
     if (clip !== this.clip || (!loops && enemy.animTime < this.animTime)) {
-      const fade = anim === 'recover' && loops ? enemy.animDuration * 0.9 : hops ? HOPS : anim === 'recover' && this.gullet ? GULPS : FADE[anim];
+      const fade = anim === 'recover' && loops ? enemy.animDuration * 0.9 : hops ? HOPS : anim === 'recover' && this.gullet ? GULPS : this.kneels && anim === 'death' ? SINKS.fade : FADE[anim];
       motion.play(clip, fade);
     }
     this.clip = clip;
     this.animTime = enemy.animTime;
     const duration = motion.duration(clip);
-    motion.seek(clip === 'idle' ? this.age % duration : clip === 'move' && !hops ? this.gait * duration : progress * duration);
+    if (this.kneels && !loops) motion.seek(anim === 'death' ? MathUtils.lerp(SINKS.from, duration, progress) : this.kneel(enemy.animTime));
+    else motion.seek(clip === 'idle' ? this.age % duration : clip === 'move' && !hops ? this.gait * duration : progress * duration);
+  }
+
+  /** Goes down as it does when it staggers, and stays there, breathing hard. */
+  private kneel(time: number): number {
+    const { down, deep, breath } = KNEELING;
+    return time < down ? time : MathUtils.lerp(down, deep, 0.5 - 0.5 * Math.cos(((time - down) / breath) * 2 * Math.PI));
   }
 
   /** Breathes slowly at rest and swells while a blow is on its way. */
-  private glow({ anim, trait, wardedBy }: EnemyState, progress: number, dt: number, time: number, ember: Color): void {
+  private glow({ anim, trait, wardedBy, kneels }: EnemyState, progress: number, dt: number, time: number, ember: Color): void {
     const { character } = this;
     const wanted = anim === 'windup' ? progress * progress : anim === 'attack' ? 1 - 0.6 * progress : 0;
     this.alarm += (wanted - this.alarm) * (1 - Math.exp((wanted > this.alarm ? -22 : -6) * dt));
@@ -356,7 +376,8 @@ export class EnemyView {
       this.ember.lerp(SOUL_COLOR, Math.min(1, 12 * fill) * Math.max(0, 1 - 4 * this.alarm));
       strength *= 1 + 0.7 * fill * (1 - this.alarm);
     }
-    if (anim === 'stagger') strength *= 0.45 + 0.25 * Math.sin(time * 31);
+    if (kneels > 0) strength *= gutter(kneels, time);
+    else if (anim === 'stagger') strength *= 0.45 + 0.25 * Math.sin(time * 31);
     if (anim === 'death') {
       // The fire goes out of it and the soul comes free.
       this.ember.lerp(SOUL_COLOR, MathUtils.smoothstep(progress, 0, 0.35));
