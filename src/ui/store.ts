@@ -6,7 +6,7 @@ import type { DuelRecord, Verdict } from '../engine/duels';
 import type { PadBrand } from '../engine/gamepad';
 import type { RunRecord } from '../engine/record';
 import { BLANK, type SoulRecord } from '../engine/souls';
-import type { BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, EnemyKind, Exhibit, FormationId, OathId, OmenId, VolleyState, WavePhase } from '../game/types';
+import type { BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, EnemyKind, Exhibit, FormationId, LordKind, OathId, OmenId, VolleyState, WavePhase } from '../game/types';
 import type { BoardView, Entry, Own } from '../net/ladder';
 import type { QualityLevel } from '../render/contracts';
 import type { PaintStyle } from '../render/painting';
@@ -35,7 +35,7 @@ export interface HudGift {
 export interface HudBanner {
   /** Changes with every new banner, so it can key an animation. */
   id: number;
-  kind: 'wave' | 'duel' | 'boss' | 'entrance' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'bond' | 'oath' | 'temper' | 'omen' | 'formation' | 'point' | 'counter' | 'relic' | 'issen' | 'iaido' | 'turned' | 'ride' | 'crane' | 'toll' | 'last' | 'myriad';
+  kind: 'wave' | 'duel' | 'boss' | 'entrance' | 'zone' | 'rank' | 'blade' | 'merge' | 'phase' | 'wheel' | 'still' | 'edge' | 'elite' | 'offer' | 'blessing' | 'bond' | 'oath' | 'temper' | 'omen' | 'formation' | 'point' | 'counter' | 'relic' | 'issen' | 'iaido' | 'turned' | 'ride' | 'crane' | 'toll' | 'last' | 'guard' | 'myriad';
   title: string;
   sub: string;
 }
@@ -82,6 +82,10 @@ export interface HudState {
   issen: boolean;
   /** A lord on his knees waits for the last stroke. */
   last: boolean;
+  /** The lords who serve him in the order in which they come, the one who is next, and how far he has rested, 0 to 1. */
+  lords: readonly LordKind[];
+  lord: LordKind | null;
+  lordReady: number;
   /** He rides a blade: how much longer it will carry him, 1 to 0. Otherwise 0. */
   ride: number;
   /** Hands have him by the legs, and a dash would tear him free. */
@@ -172,6 +176,9 @@ export const INITIAL_HUD: HudState = {
   dash: 1,
   issen: false,
   last: false,
+  lords: [],
+  lord: null,
+  lordReady: 1,
   ride: 0,
   held: false,
   volley: 'ready',

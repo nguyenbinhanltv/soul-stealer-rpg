@@ -598,6 +598,53 @@
   color: var(--text-soft);
 }
 
+/* Under the dash, which calls them. */
+.lords {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  justify-content: flex-end;
+  width: 92px;
+  margin: 0;
+  padding: 0;
+  gap: 8px;
+  list-style: none;
+}
+.lord {
+  position: relative;
+  color: rgb(var(--paper) / 0.55);
+  animation: appear 900ms backwards;
+}
+.lord .emblem {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.7;
+  filter: drop-shadow(0 0 2px rgb(var(--ink) / 0.8));
+}
+.lord::after {
+  position: absolute;
+  right: 0;
+  bottom: -3px;
+  left: 0;
+  height: 2px;
+  background: rgb(var(--paper));
+  box-shadow: 0 0 3px rgb(var(--ink) / 0.8);
+  content: '';
+  opacity: 0;
+  transform: scaleX(var(--rested));
+  transform-origin: 0 50%;
+}
+.lord[data-next='true']::after {
+  opacity: 1;
+}
+.lords[data-ready='true'] .lord[data-next='true'] {
+  color: rgb(var(--paper));
+}
+.lords[data-ready='true'] .lord[data-next='true'] .emblem {
+  filter: drop-shadow(0 0 2px rgb(var(--ink) / 0.8)) drop-shadow(0 0 6px rgb(var(--paper) / 0.8));
+}
+
 /*
  * The fan turns about a point far below it, so the slots spread like the blades
  * behind the ronin's back. Lengths are multiples of --k, the size of the fan.

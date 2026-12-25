@@ -112,6 +112,9 @@ const KNEELS = 0.72;
 /** Share of a shade that is always smouldering. */
 const TATTERED = 0.16;
 
+/** The body of a kind, which others may borrow. */
+export const shapeOf = (ctx: RenderContext, kind: CrowdKind) => new Shape(ctx.assets, kind, familyOf(kind) === 'pierce' ? { ...RIMS, M_Cloth: PAPER } : RIMS);
+
 /** What all enemies of one kind share. */
 export class Species {
   readonly shape: Shape;
@@ -129,9 +132,10 @@ export class Species {
     ctx: RenderContext,
     readonly kind: CrowdKind,
     cut: number,
+    shape = shapeOf(ctx, kind),
   ) {
     const { assets } = ctx;
-    this.shape = new Shape(assets, kind, familyOf(kind) === 'pierce' ? { ...RIMS, M_Cloth: PAPER } : RIMS);
+    this.shape = shape;
     const { model } = this.shape.bones();
     const source = assets.clips(kind);
     this.clips = withoutRestTracks(source, model);

@@ -1,6 +1,6 @@
 /** Tuning values shared by the simulation, the views and the HUD. */
 import { Math } from './exact';
-import type { BiomeId, BladeArchetype, BladeTier, BlessingId, BondId, CutForm, EnemyKind, FormationId, OathId, OmenId } from './types';
+import type { BiomeId, BladeArchetype, BladeTier, BlessingId, BondId, CutForm, EnemyKind, FormationId, LordKind, OathId, OmenId } from './types';
 
 export const TICK = 1 / 60;
 
@@ -548,6 +548,78 @@ export const LAST = {
   souls: 8,
 } as const;
 
+/**
+ * Hộ Pháp: a lord who has fallen by the last stroke serves him from then on. One Flash calls one of them, in turn, and he does what he is
+ * known for once: the warden sweeps the pond, the reflection goes through a whole crowd, the dragon hunts through it.
+ * `sees`: metres from the ronin within which there has to be somebody, or he does not come; there he looks for the thick of them, that wide.
+ * Damage is that before his strength. Like One Flash it fells the lesser, and takes at least a `share` of full health from the others.
+ */
+export const GUARD = {
+  name: 'Hộ Pháp',
+  meaning: 'The guardian',
+  /** Seconds from one call to the next, for one, two and three lords, and from the moment a soul is his. */
+  rest: [20, 16, 13],
+  settles: 4,
+  /** A lord counts for this many when they look for the thick of it. */
+  lordly: 4,
+  warden: {
+    name: 'Khai Sơn',
+    meaning: 'Opens the mountain',
+    sees: 6.5,
+    /** Metres behind the ronin at which he rises. */
+    behind: 1.5,
+    strikes: 0.62,
+    lasts: 1.4,
+    reach: 8,
+    halfAngle: 1.15,
+    blow: { damage: 130, push: 11, stagger: 1, poise: 34 },
+    share: { boss: 0.05, gate: 0.25, elite: 0.4, brute: 0.5 },
+  },
+  rival: {
+    name: 'Thập Bộ',
+    meaning: 'Ten steps',
+    sees: 6.5,
+    halfAngle: 0.7,
+    /** It goes through the first after this long, and through another every so often, if there is one so close to where it stands. */
+    starts: 0.24,
+    every: 0.1,
+    most: 6,
+    leap: 6.5,
+    /** Those who stand this close to each other are a crowd. */
+    crowd: 4,
+    beyond: 1.1,
+    /** With nobody else left it draws a star through one who endures it. Each cut after the first is worth this much of it. */
+    again: 0.3,
+    /** Seconds after the last of them until its sword is home, and all of them are struck at once. */
+    lands: 0.32,
+    lasts: 0.6,
+    blow: { damage: 120, push: 2.5, stagger: 1.2, poise: 30 },
+    share: { boss: 0.03, gate: 0.12, elite: 0.2, brute: 0.25 },
+  },
+  dragon: {
+    name: 'Long Đằng',
+    meaning: 'The dragon leaps',
+    sees: 12,
+    halfAngle: 0.7,
+    /** It comes out of the water so far behind him, leaps over his head, and goes after them at this speed. */
+    behind: 6,
+    speed: 14,
+    turn: 5.2,
+    over: 3,
+    hunts: 0.9,
+    deep: -2.4,
+    /** Seconds until it is down with them, until it dives, and until its head is gone. */
+    down: 0.75,
+    dives: 2.1,
+    lasts: 2.5,
+    width: 1.4,
+    /** Once its head is this far from one who has endured it, it may come back for him. */
+    returns: 2.6,
+    blow: { damage: 95, push: 5, stagger: 0.9, poise: 26 },
+    share: { boss: 0.03, gate: 0.12, elite: 0.2, brute: 0.25 },
+  },
+} as const;
+
 /** Phệ Hồn Trảm: once souls have filled the katana's edge, the finishing cut lets them fly as a crescent. */
 export const CRESCENT = {
   name: 'Phệ Hồn Trảm',
@@ -866,7 +938,8 @@ export const zoneOf = (wave: number) => Math.ceil(wave / WAVES_PER_ZONE);
 /** 1 to 5: the place of a wave in its zone. */
 export const stepOf = (wave: number) => ((wave - 1) % WAVES_PER_ZONE) + 1;
 /** Those who hold the last wave of a zone. */
-export const isBoss = ({ kind }: { kind: EnemyKind }) => kind === 'warden' || kind === 'rival' || kind === 'dragon';
+export const isLord = (kind: string): kind is LordKind => kind === 'warden' || kind === 'rival' || kind === 'dragon';
+export const isBoss = ({ kind }: { kind: EnemyKind }) => isLord(kind);
 
 export const isBossWave = (wave: number) => stepOf(wave) === WAVES_PER_ZONE;
 /** Three lords take turns over four seasons, so after twelve zones everyone has been met in every season, and nobody twice in a row. */

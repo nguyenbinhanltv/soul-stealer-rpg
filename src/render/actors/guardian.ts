@@ -1,0 +1,321 @@
+/**
+ * Hộ Pháp: the souls of the lords who serve him. One steps out of the body he has just cut down; and when One Flash calls, the warden
+ * rises at his back and sweeps the pond, his reflection goes through a crowd, and the dragon leaps over his head and hunts among them.
+ */
+import { Color, MathUtils, Vector3 } from 'three';
+import { DRAGON, GUARD } from '../../game/config';
+import type { GameEvent, GuardianState, LordKind } from '../../game/types';
+import type { FrameInfo, RenderContext, SceneSystem } from '../contracts';
+import { SOUL_COLOR } from '../palette';
+import { Afterimages, type GhostStyle, type Pose } from './afterimages';
+import { Body, type Shape } from './body';
+import { withoutRestTracks } from './clips';
+import { drawnAge } from './clock';
+import { Motion } from './motion';
+import { HAT } from './outfit';
+import { RoninMotion, type Act, type Clip } from './roninMotion';
+import { Serpent, slither } from './serpent';
+import { Spirit } from './spirit';
+
+type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
+
+/** What the souls of all three do. */
+interface Soul {
+  /** Steps out of the body that has just fallen there, while the ronin stands with his back to it. */
+  part(event: Event<'guardTaken'>, ronin: Readonly<{ x: number; z: number }>): void;
+  /** Draws it. `guardian` is set as long as it is the one who has been called. */
+  update(frame: FrameInfo, guardian: Readonly<GuardianState> | null): void;
+  onEvent?(event: GameEvent): void;
+  clear(): void;
+  dispose(): void;
+}
+
+const smooth = MathUtils.smoothstep;
+const lerp = MathUtils.lerp;
+const easeOut = (t: number) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
+
+/** Seconds after the last stroke at which a soul begins to rise from the body, those until it is all there, until it goes, and until it has gone. */
+const PARTS = { waits: 0.16, comes: 0.5, goes: 1.15, gone: 1.85 };
+/** Metres that it floats up meanwhile. */
+const FLOATS = 1.1;
+/** Share of a soul that is there at this moment of its parting. */
+const presence = (t: number) => smooth(t, PARTS.waits, PARTS.comes) * (1 - smooth(t, PARTS.goes, PARTS.gone));
+
+// --- The warden ------------------------------------------------------------------
+
+/** He is larger than he was. Metres below the water from which he comes, and seconds that takes. */
+const GIANT = { size: 1.24, deep: -3.2, comes: 0.34 };
+/** Seconds of the call at which he begins to draw back, and to cut, so that the blade is across when the blow falls; and at which he fades. */
+const DRAWS = 0.05;
+const CUTS = GUARD.warden.strikes - 0.1;
+const FADES = 0.86;
+const TALL = 5.4;
+
+function createGiant(ctx: RenderContext, shape: Shape): Soul {
+  const { assets } = ctx;
+  const spirit = new Spirit(ctx, shape, TALL);
+  const { model } = spirit;
+  const motion = new Motion(model, [withoutRestTracks(assets.clips('warden'), model)]);
+  const windup = motion.duration('cleave_windup');
+  const cleave = motion.duration('cleave');
+  const idle = motion.duration('idle');
+  /** Seconds since his soul has left his body, or -1. */
+  let parting = -1;
+  let serves = false;
+  let clip = '';
+  let floor = 0;
+  spirit.rehearse();
+
+  const play = (next: string, fade: number, pace = 0) => {
+    if (clip === next) return;
+    clip = next;
+    motion.play(next, fade, 0, pace);
+  };
+  const place = (x: number, y: number, z: number, facing: number) => {
+    model.position.set(x, y, z);
+    model.rotation.y = facing;
+  };
+
+  return {
+    part({ x, z, facing }) {
+      parting = 0;
+      floor = 0;
+      clip = '';
+      place(x, 0, z, facing);
+      spirit.appear();
+    },
+    update({ alpha, simDt }, guardian) {
+      if (guardian) {
+        const t = drawnAge(guardian.time, alpha);
+        if (!serves) {
+          serves = true;
+          parting = -1;
+          clip = '';
+          spirit.appear(GIANT.size);
+        }
+        const { x, z, facing } = guardian;
+        place(x, lerp(GIANT.deep, 0, easeOut(t / GIANT.comes)), z, facing);
+        if (t < CUTS) {
+          play('cleave_windup', 0, 2);
+          motion.seek(windup * smooth(t, DRAWS, CUTS));
+        } else {
+          play('cleave', 0.05, 1);
+          motion.seek(Math.min(cleave * 0.98, t - CUTS));
+        }
+        motion.update(simDt);
+        const blow = t < CUTS ? smooth(t, DRAWS, CUTS) * 0.6 : 1 - smooth(t, GUARD.warden.strikes, FADES);
+        spirit.burn(1 - smooth(t, FADES, GUARD.warden.lasts), blow, simDt);
+        return;
+      }
+      serves = false;
+      if (parting < 0) {
+        spirit.leave();
+        return;
+      }
+      parting += simDt;
+      floor += (simDt * FLOATS) / PARTS.gone;
+      model.position.y = floor;
+      play('idle', 0);
+      motion.seek(parting % idle);
+      motion.update(simDt);
+      spirit.burn(presence(parting), 0.25 * (1 - smooth(parting, PARTS.comes, PARTS.goes)), simDt);
+      if (parting >= PARTS.gone) parting = -1;
+    },
+    clear() {
+      parting = -1;
+      serves = false;
+      spirit.leave();
+    },
+    dispose: () => spirit.dispose(),
+  };
+}
+
+// --- His reflection --------------------------------------------------------------
+
+/** Still a shape cut out of the night, but what burns along its edges is his now. */
+const TAMED: GhostStyle = { count: 26, color: SOUL_COLOR, hot: new Color(1, 1, 1), ink: 0.5 };
+/** Copies on the way from one to the next, and how long each of them hangs there. */
+const RUSH = { copies: 4, life: 0.32 };
+/** Metres apart, or two of them would be one. */
+const LEAST = 0.9;
+
+function createDouble(ctx: RenderContext, shape: Shape): Soul {
+  const { assets, scene } = ctx;
+  const body = new Body(ctx, shape);
+  const motion = new RoninMotion(body, assets.clips('ronin'));
+  const ghosts = new Afterimages(body, shape, assets.parts('ronin', HAT), TAMED);
+  const act: Act = { clip: 'title', legs: null, progress: 0, duration: 1, steady: false, again: true, vx: 0, vz: 0, gait: 'prowl', gaze: 0 };
+  const poseOf = (clip: Clip, progress: number): Pose => {
+    Object.assign(act, { clip, progress });
+    motion.settle();
+    motion.update(1, act, 0, 0);
+    return ghosts.capture();
+  };
+  const waiting = poseOf('iai_windup', 1);
+  const drawing = poseOf('iai', 0.08);
+  const gone = poseOf('iai', 0.2);
+  const home = poseOf('issen', 0.72);
+  const standing = poseOf('idle', 0);
+  const nowhere = new Vector3();
+  /** It has come to its last stand. */
+  let stands = false;
+  scene.add(ghosts.group);
+
+  return {
+    part({ x, z, facing }) {
+      ghosts.cast(standing, x, z, facing, PARTS.gone - PARTS.waits, PARTS.waits, true);
+    },
+    onEvent(event) {
+      if (event.type === 'guardRise' && event.kind === 'rival') {
+        stands = false;
+        ghosts.cast(waiting, event.x, event.z, event.facing, GUARD.rival.starts + 0.05, 0, true);
+      }
+      if (event.type !== 'guardPass') return;
+      const { fromX, fromZ, x, z, facing } = event;
+      const copies = Math.min(RUSH.copies, Math.floor(Math.hypot(x - fromX, z - fromZ) / LEAST));
+      for (let i = 1; i <= copies; i++) {
+        const share = i / copies;
+        ghosts.cast(share < 0.6 ? drawing : gone, lerp(fromX, x, share), lerp(fromZ, z, share), facing, RUSH.life * (0.7 + 0.5 * share), share * 0.05);
+      }
+    },
+    update({ simDt }, guardian) {
+      ghosts.update(simDt, false, nowhere);
+      if (!guardian || stands || guardian.way.length === 0) return;
+      const { starts, every, lands, lasts } = GUARD.rival;
+      if (guardian.time < starts + guardian.way.length * every && !guardian.done) return;
+      stands = true;
+      ghosts.cast(home, guardian.x, guardian.z, guardian.facing, lands + lasts - every, 0, true);
+    },
+    clear: () => ghosts.clear(),
+    dispose() {
+      ghosts.dispose();
+      body.dispose();
+    },
+  };
+}
+
+// --- The dragon ------------------------------------------------------------------
+
+const { points: POINTS, step: STEP } = DRAGON.spine;
+/** Seconds that its body needs to follow the head into the water, and how fast that goes on. */
+const FOLLOWS = 1.5;
+const DIVES = -6;
+/** Out of its body it winds itself upwards: radians and metres a second, and how wide. */
+const WINDS = { turn: 3.6, climbs: 3.4, wide: 1.7 };
+
+function createSerpentSoul(ctx: RenderContext, shape: Shape): Soul {
+  const spirit = new Spirit(ctx, shape, 6);
+  const serpent = new Serpent((name) => spirit.part(name));
+  const { at, wake } = serpent;
+  const nose = new Vector3();
+  const before = new Vector3();
+  /** Where it winds itself upwards. */
+  const pole = new Vector3();
+  let parting = -1;
+  /** 1 to wind itself up to its left, -1 to its right. */
+  let turns = 1;
+  /** Seconds since the head has gone, or -1. */
+  let left = -1;
+  let here = false;
+  /** Seconds it has been about. */
+  let age = 0;
+  let facing = 0;
+  let pitch = 0;
+  let snap = 0;
+  spirit.rehearse();
+
+  const show = (dt: number, life: number, heat: number) => {
+    age += dt;
+    const dy = nose.y - before.y;
+    const way = Math.hypot(nose.x - before.x, nose.z - before.z);
+    if (dt > 0) pitch = MathUtils.damp(pitch, Math.atan2(dy, Math.max(0.01, way)), 14, dt);
+    before.copy(nose);
+    snap = Math.max(0, snap - dt * 3.4);
+    wake.follow(nose);
+    for (let i = 1; i < POINTS; i++) slither(at, i, i * STEP, age, 1);
+    serpent.bend(facing);
+    serpent.pose({ pitch, jaws: 0.28 + 0.7 * snap }, facing, 0, heat, age);
+    spirit.burn(life, heat, dt);
+  };
+  const begin = (x: number, y: number, z: number, heading: number) => {
+    nose.set(x, y, z);
+    before.copy(nose);
+    facing = heading;
+    pitch = 0;
+    snap = 0;
+    here = true;
+    wake.begin(x, y, z, heading);
+    spirit.appear();
+  };
+
+  return {
+    part({ x, z, facing: heading }, ronin) {
+      parting = 0;
+      left = -1;
+      // It turns away from him, or it would hide him from the camera.
+      const aside = Math.cos(heading) * (ronin.x - x) - Math.sin(heading) * (ronin.z - z);
+      turns = aside > 0 ? -1 : 1;
+      pole.set(x + turns * Math.cos(heading) * WINDS.wide, 0, z - turns * Math.sin(heading) * WINDS.wide);
+      begin(x, -0.6, z, heading);
+    },
+    onEvent(event) {
+      if (event.type === 'guardStrike' && event.kind === 'dragon') snap = 1;
+    },
+    update({ alpha, simDt }, guardian) {
+      if (guardian) {
+        if (!here || parting >= 0 || left >= 0) begin(guardian.px, guardian.py, guardian.pz, guardian.facing);
+        parting = left = -1;
+        facing = guardian.facing;
+        nose.set(lerp(guardian.px, guardian.x, alpha), lerp(guardian.py, guardian.y, alpha), lerp(guardian.pz, guardian.z, alpha));
+        show(simDt, 1, 0.35 + 0.65 * snap);
+        return;
+      }
+      if (!here) {
+        spirit.leave();
+        return;
+      }
+      if (parting >= 0) {
+        parting += simDt;
+        const angle = facing + turns * WINDS.turn * simDt;
+        nose.set(pole.x - turns * Math.cos(angle) * WINDS.wide, nose.y + WINDS.climbs * simDt, pole.z + turns * Math.sin(angle) * WINDS.wide);
+        facing = angle;
+        show(simDt, presence(parting), 0.3);
+        if (parting >= PARTS.gone) this.clear();
+        return;
+      }
+      left = left < 0 ? 0 : left + simDt;
+      const { speed } = GUARD.dragon;
+      nose.x += Math.sin(facing) * speed * 0.5 * simDt;
+      nose.z += Math.cos(facing) * speed * 0.5 * simDt;
+      nose.y += DIVES * simDt;
+      show(simDt, 1 - smooth(left, 0.35, FOLLOWS), 0.3);
+      if (left >= FOLLOWS) this.clear();
+    },
+    clear() {
+      parting = left = -1;
+      here = false;
+      spirit.leave();
+    },
+    dispose: () => spirit.dispose(),
+  };
+}
+
+/** The shapes belong to those who wear them while they are his enemies. */
+export function createGuardians(ctx: RenderContext, shapes: Readonly<{ warden: Shape; ronin: Shape; dragon: Shape }>): SceneSystem {
+  const souls: Record<LordKind, Soul> = { warden: createGiant(ctx, shapes.warden), rival: createDouble(ctx, shapes.ronin), dragon: createSerpentSoul(ctx, shapes.dragon) };
+  const all = Object.entries(souls) as [LordKind, Soul][];
+  return {
+    name: 'guardians',
+    onEvent(event, { player }) {
+      if (event.type === 'runStart') for (const [, soul] of all) soul.clear();
+      else if (event.type === 'guardTaken') souls[event.kind].part(event, player);
+      for (const [, soul] of all) soul.onEvent?.(event);
+    },
+    update(frame, { guard: { guardian } }) {
+      for (const [kind, soul] of all) soul.update(frame, guardian?.kind === kind ? guardian : null);
+    },
+    dispose() {
+      for (const [, soul] of all) soul.dispose();
+    },
+  };
+}

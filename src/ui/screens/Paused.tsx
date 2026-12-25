@@ -8,6 +8,7 @@ import { QualityChoice, SoundChoice } from '../parts/Choice';
 import { ControlList } from '../parts/ControlList';
 import { Counters } from '../parts/Counters';
 import { Gifts } from '../parts/Gifts';
+import { Lords } from '../parts/Lords';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
 import { PAGES } from './pages';
@@ -59,6 +60,7 @@ export function Paused({ game, open, touch }: MenuScreenProps<GameCommands>) {
           <Button onClick={() => game.toTitle()}>Back to title</Button>
         </div>
         <Gifts named />
+        <Lords named />
         <Counters />
       </div>
       <div className="paused__side">

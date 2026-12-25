@@ -24,6 +24,7 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 - **Divine weapons.** At the fifth tier a blade awakens. Where it strikes, a sabre leaves a moon in the pond that draws enemies in, a thunder sword calls lightning, and a breaker raises mountains.
 - **Waves without end**, each harder than the last, through all four seasons. Every fifth brings a boss: a stone warden with an art for each season, the ronin's own reflection, or a dragon that puts the whole pond under water. When one of them rises, the camera goes down to meet it, and a brush writes its name.
 - **The last stroke.** *Đoạn Hồn*: a boss whose strength is spent does not fall. It goes down on its knees and waits for five seconds, its fire guttering. Dash through it, from as far as nine metres, and the picture cuts to the edge of the water: everything turns to ink, the sword goes home, and behind his back the giant slides apart in two halves. The dragon rears up for one last cry.
+- **The guardians.** *Hộ Pháp*: a boss that falls by the last stroke does not leave. Its soul stands up out of the halves, and from then on it serves the ronin. One Flash calls them, one after the other. The warden rises at his back, as tall as a house, and sweeps the pond with one blow. His own reflection goes ten steps through a crowd, and all of them are struck as its sword goes home. The dragon leaps over his head and hunts them down. The more of them serve him, the sooner the next one is ready.
 - **Omens from wave 11 on.** Thunder rain, a blood moon and an eclipse each change one rule.
 - **Blessings.** Three lotuses open between waves, and he may take the gift of one. There are eight, with three levels each.
 - **Twin lotuses.** Every blessing has a twin. Bring both to the second level and they wake *Song Liên*, a bond that does what neither does alone: a dash calls lightning down, the flying blades set out with the crescent, still water stirs his fervor, or healing beyond full health becomes a mail of petals.
@@ -107,6 +108,10 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Hồng Chung: the bell is full of light | And the whole pond hears it |
 | ![Seen from the edge of the water and all in ink: the ronin has dashed past a kneeling stone giant and stands with his back to it](docs/images/last.jpg) | ![The colours are back, and behind the ronin the upper half of the giant slides off the lower one while souls rise from the cut](docs/images/last-falls.jpg) |
 | Đoạn Hồn: the last stroke | And what comes of it |
+| ![The soul of the stone giant, see-through and full of blue light, stands up out of its own two halves behind the ronin](docs/images/guard-soul.jpg) | ![In winter the giant's soul towers behind the ronin on a glowing seal, and the arc of its sword sweeps half the pond](docs/images/guard-warden.jpg) |
+| Hộ Pháp: its soul stands up, and serves him | The warden opens the mountain |
+| ![A dragon of blue light leaps out of the water and over the ronin's head into a crowd of drowned husks](docs/images/guard-dragon.jpg) | ![Lines of light run from the ronin through six foes on an autumn evening, all struck in the same moment](docs/images/guard-rival.jpg) |
+| The dragon leaps | His reflection has gone ten steps |
 
 ## Controls
 

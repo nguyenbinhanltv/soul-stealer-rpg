@@ -4,6 +4,7 @@ import type { InputController } from '../../engine/input';
 import { ISSEN, WHEEL } from '../../game/config';
 import { VOLLEY_LABEL } from '../hud/Arsenal';
 import { Icon, type IconName } from '../parts/icons';
+import { Lords } from '../parts/Lords';
 import { useHud } from '../store';
 import { follow, tilt, type Grip } from './stick';
 
@@ -55,10 +56,12 @@ interface TouchButtonProps {
   onRelease?(): void;
   /** Stands in for press and release when there is no finger to follow. */
   onTap?(): void;
+  /** Sits on the rim of the disc. */
+  crest?: ReactNode;
 }
 
 /** Acts when the finger lands: waiting for a click would cost a dash its timing. */
-function TouchButton({ icon, children, className, ready = 1, onPress, onRelease, onTap = onPress }: TouchButtonProps) {
+function TouchButton({ icon, children, className, ready = 1, onPress, onRelease, onTap = onPress, crest }: TouchButtonProps) {
   return (
     <button
       type="button"
@@ -76,6 +79,7 @@ function TouchButton({ icon, children, className, ready = 1, onPress, onRelease,
       </span>
       <Icon name={icon} />
       <span className="thumb__label">{children}</span>
+      {crest}
     </button>
   );
 }
@@ -88,7 +92,7 @@ function DashButton({ input }: { input: TouchInput }) {
   const held = useHud((s) => s.held);
   const cuts = useHud((s) => s.issen || s.held);
   return (
-    <TouchButton icon={cuts && !held ? 'slash' : 'dash'} className={cuts ? 'thumb--dash thumb--cuts' : 'thumb--dash'} ready={ready} onPress={() => input.setDash(true)} onRelease={() => input.setDash(false)} onTap={() => input.press('dash')}>
+    <TouchButton icon={cuts && !held ? 'slash' : 'dash'} className={cuts ? 'thumb--dash thumb--cuts' : 'thumb--dash'} ready={ready} onPress={() => input.setDash(true)} onRelease={() => input.setDash(false)} onTap={() => input.press('dash')} crest={<Lords />}>
       {held ? 'Tear free' : cuts ? ISSEN.meaning : rides ? 'Riding' : 'Dash'}
     </TouchButton>
   );

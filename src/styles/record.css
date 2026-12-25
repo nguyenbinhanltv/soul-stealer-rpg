@@ -277,6 +277,9 @@
     font-size: 13px;
     line-height: 1.4;
   }
+  .record__service {
+    display: none;
+  }
   .record__facts {
     gap: 22px;
     margin: 8px 0 0;

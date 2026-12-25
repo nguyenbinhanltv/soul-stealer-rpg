@@ -258,6 +258,12 @@ The stroke is One Flash with a longer reach. `strikeEnemy` sends `lastStroke` ju
 
 `Finale` (`render/finale.ts`) is the shot. It is chosen once, as the dash begins, from ten headings: a lantern or the bell in the line of sight, trees behind the camera and a long way round cost points. It runs on simulated time, like everything that has to wait during a pause, while `GameApp` slows the game down. `CameraRig.presenting` holds the keys back meanwhile, as in the entrance of a boss.
 
+## The guardians
+
+`guard.ts` runs near the end of a tick and listens to what has happened in it: `lastStroke` of a lord makes his soul the ronin's (`guardTaken`), and `issenLand` that has struck somebody calls the lord whose turn it is, if anybody stands within what he can reach (`sees`). If not, he stays ready. `GuardState.guardian` is the one who is there. The rules know him as a place, a heading and a time, and each of the three has one function that moves him on: `sweep`, `pass` and `hunt`. His blows have the source `guard`. `partOf` (`combat.ts`) says what a great blow takes at least from somebody, for One Flash and the guardians alike, so neither grows weaker as the waves grow stronger. Souls belong to a run: `sim.ts` begins every run and every duel without any.
+
+A soul is drawn by `Spirit` (`actors/spirit.ts`): the geometry of the enemy itself on bones of its own, once into the depth buffer only and once as light, so nothing of its inside shows through. The enemies' views own the shapes and dispose of them. A `Spirit` is measured at full size, and `rehearse` then draws it once, too small for any eye, behind the loading screen. The body of the dragon is `Serpent` (`actors/serpent.ts`), which the enemy and its soul share: thirty bones laid along the way the head has gone. The reflection needs no model of its own: it is a row of `Afterimages`.
+
 ## The drawn cut
 
 `iaido.ts` decides when his sword goes home: `tendSword` counts the seconds he stands still with nobody within `IAIDO.clear`, and then starts the action `sheathe`, which any key and any enemy may interrupt. `PlayerState.home` holds from the click of the guard until `setAction` begins something that needs the sword in his hand. `cutOf` and `landsAt` say what the next slash is like, so `trySlash` and `landSlash` know no special case beyond `Player.drawn`.

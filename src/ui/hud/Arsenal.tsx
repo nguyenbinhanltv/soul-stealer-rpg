@@ -6,6 +6,7 @@ import type { BladePhase, VolleyState } from '../../game/types';
 import { percent, roman } from '../format';
 import { BladeGlyph } from '../parts/BladeGlyph';
 import { KeyHint } from '../parts/Button';
+import { Lords } from '../parts/Lords';
 import { Meter } from '../parts/Meter';
 import { tap } from '../parts/tap';
 import { useHud, type GameCommands, type HudBlade } from '../store';
@@ -198,6 +199,7 @@ export function Arsenal({ game, touch }: ArsenalProps) {
   return (
     <section className="arsenal" aria-label="Blades">
       {!touch && <Dash />}
+      {!touch && <Lords />}
       <Fan game={game} touch={touch} />
       {!touch && <Volley />}
       {!touch && <WheelPrompt />}

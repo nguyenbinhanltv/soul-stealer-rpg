@@ -100,6 +100,11 @@ export function createImpacts(kit: Kit): SceneSystem {
         sparks.burst(NEEDLES, 6, e.x, e.y, e.z, e.dirX, 0.1, e.dirZ, COLORS.soul);
         spill(e, 1);
         break;
+      case 'guard':
+        cut(e, 1.7, 0.1, false, 1.25);
+        sparks.burst(NEEDLES, 7, e.x, e.y, e.z, e.dirX, 0.1, e.dirZ, COLORS.soul);
+        spill(e, 1);
+        break;
       case 'hurl':
       case 'issen':
       case 'parry':

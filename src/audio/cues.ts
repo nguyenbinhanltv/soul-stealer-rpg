@@ -1,6 +1,6 @@
 /** Which sound answers each event of the simulation. */
 import { BIOME_ORDER, isBoss, LANTERNS } from '../game/config';
-import type { AttackId, BiomeId, BladeArchetype, CutForm, GameEvent } from '../game/types';
+import type { AttackId, BiomeId, BladeArchetype, CutForm, GameEvent, LordKind } from '../game/types';
 import type { SoundName } from './sounds';
 
 export interface Cue {
@@ -66,6 +66,12 @@ const RELIC_CUES: Record<BladeArchetype, Cue> = {
   slash: { sound: 'still', rate: 1.35, gain: 0.7 },
   pierce: { sound: 'boom', rate: 0.72, gain: 1 },
   crush: { sound: 'frost', rate: 0.5, gain: 1.3 },
+};
+
+const RISES: Record<LordKind, Cue> = {
+  warden: { sound: 'roar', rate: 0.74, gain: 0.8 },
+  rival: { sound: 'dash', rate: 0.5, gain: 1.5 },
+  dragon: { sound: 'roar', rate: 1.3, gain: 0.7 },
 };
 
 /** The third cut by its form: down, through, round and up. */
@@ -196,6 +202,15 @@ export function cueFor(event: GameEvent): Cue | null {
       return { sound: 'catch', rate: event.guards ? 1.35 : 1.1, gain: event.guards ? 0.9 : 0.5, x: event.x };
     case 'issen':
       return { sound: 'heavySlash', rate: 1.6, gain: 1.1, x: event.x };
+    // The lords who serve him are heard before they strike: a giant wakes, a breath of ink, and the call of the dragon.
+    case 'guardRise':
+      return { ...RISES[event.kind], x: event.x };
+    case 'guardPass':
+      return { sound: 'heavySlash', rate: 1.5 + 0.09 * event.count, gain: 0.7, x: event.x };
+    case 'guardStrike':
+      return event.kind === 'dragon' ? { sound: 'boom', rate: 1.7, gain: 0.5, x: event.x } : event.kind === 'rival' ? { sound: 'catch', rate: 1.55, gain: 1.3, x: event.x } : { sound: 'boom', rate: 0.62, gain: 1.5, x: event.x };
+    case 'guardTaken':
+      return { sound: 'soul', rate: 0.36, gain: 1.5, x: event.x };
     // A lord goes down; then for a moment there is nothing to be heard but the bell that is tolled for him.
     case 'kneel':
       return { sound: 'gong', rate: 0.6, gain: 0.9, x: event.x };

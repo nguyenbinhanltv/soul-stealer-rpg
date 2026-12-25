@@ -4,8 +4,8 @@
  * it only tells once the sword is home again.
  */
 import { freeSpot } from './arena';
-import { strikeEnemy } from './combat';
-import { isBoss, ISSEN, LAST, PLAYER, TICK } from './config';
+import { partOf, strikeEnemy } from './combat';
+import { ISSEN, LAST, PLAYER, TICK } from './config';
 import { holdOut } from './enemies/boss';
 import { isHittable } from './enemies/common';
 import { Math } from './exact';
@@ -132,13 +132,6 @@ export function pass(player: Player): void {
   player.vz = (lerp(fromZ, toZ, t) - player.z) / TICK;
 }
 
-/** What it does to one of them: the lesser are cut in two, stone and lords lose a part of all they have. */
-function depthOf(enemy: Enemy, damageMul: number): number {
-  const { share, damage } = ISSEN;
-  const part = isBoss(enemy) ? share.boss : enemy.trait ? share.elite : enemy.kind === 'brute' ? share.brute : enemy.kind === 'gate' ? share.gate : 1;
-  return Math.max(damage * damageMul, enemy.maxHp * part);
-}
-
 /** The sword is home, and the cut tells. */
 export function landIssen(w: World): void {
   const { player } = w.state;
@@ -149,7 +142,7 @@ export function landIssen(w: World): void {
   for (const id of issen.prey) {
     const enemy = findEnemy(w, id);
     if (!enemy) continue;
-    const blow = { damage: depthOf(enemy, player.damageMul), dirX: dashX, dirZ: dashZ, push: ISSEN.push, stagger: 0, poise: 0, crit: true, source: 'issen' } as const;
+    const blow = { damage: Math.max(ISSEN.damage * player.damageMul, enemy.maxHp * partOf(enemy, ISSEN.share)), dirX: dashX, dirZ: dashZ, push: ISSEN.push, stagger: 0, poise: 0, crit: true, source: 'issen' } as const;
     if (strikeEnemy(w, enemy, blow)) struck.push(enemy);
     // The blow may stagger it anew, but that is no new opening.
     enemy.severed = true;

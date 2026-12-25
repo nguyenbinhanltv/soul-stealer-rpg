@@ -100,6 +100,37 @@
 .thumb:active .thumb__disc {
   background: rgb(var(--paper) / 0.4);
 }
+/* Set into the rim of the disc like studs, clear of the word in it. */
+.thumb .lords {
+  top: -13px;
+  bottom: auto;
+  left: 50%;
+  justify-content: center;
+  gap: 3px;
+  transform: translateX(-50%);
+}
+.thumb .lord {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgb(var(--ink) / 0.82);
+}
+/* The one in the middle sits highest on the rim. */
+.thumb .lord:nth-child(1):nth-last-child(3),
+.thumb .lord:nth-child(3) {
+  margin-top: 5px;
+}
+.thumb .lord .emblem {
+  width: 17px;
+  height: 17px;
+}
+.thumb .lord::after {
+  right: 5px;
+  bottom: 0;
+  left: 5px;
+}
 /* A dash would be the cut: the disc lights up. */
 .thumb--cuts .thumb__disc {
   background: rgb(var(--paper) / 0.34);

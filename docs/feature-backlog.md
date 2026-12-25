@@ -4,6 +4,17 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Hộ Pháp, the guardians
+
+- A boss that falls by the last stroke serves him from then on, for the rest of the run. Its soul stands up out of the body, see-through and full of light, and flows into his sheath. One that falls by itself, because nobody came, serves nobody.
+- One Flash calls them, one after the other, when it has struck somebody and anybody is left within reach. Then they rest for 20 seconds, or 16 with two of them, or 13 with all three. There is no new key. Signs under the dash show who serves him and who is next; on a phone they sit on the rim of the dash button.
+- *Khai Sơn*: the warden rises behind him and sweeps everything before him away with one blow. The great bell sounds if it hangs in the way. *Thập Bộ*: the reflection goes through up to six of them, rather into a crowd than for one who stands alone, and all are struck in the moment its sword goes home. With only a giant left it draws a five-pointed star through him. *Long Đằng*: the dragon comes out of the water behind him, leaps over his head and hunts through the crowd, puts out the fire in its way, and turns round for one who has endured it.
+- Like One Flash, their blows fell the lesser and take a share of full health from the others. A first version had blows that only grew with his strength: 70 % of a foe in the first waves, 11 % from wave 21 on. Now it is about 80 % all the way.
+- The book of souls says what each lord does for him. On upright phones its camera no longer stands in a tree, and on phones that lie on their side a long name no longer comes up under the way out.
+- Rules in `src/game/guard.ts`, numbers in `GUARD` (`src/game/config.ts`), views in `src/render/actors/guardian.ts`, `spirit.ts` and `serpent.ts`, light in `src/render/vfx/guard.ts`, tests in `tests/guard.test.ts`, pictures from `pnpm verify:web --part guard`. No new model and no new sound.
+- Over 400 bot runs each, the sensible one comes to wave 21.9 on average (21.9 without), the expert to 27.8 (27.2). A call comes about once a minute and is worth one or two foes.
+- Chosen with 18 of 20 points for feel, looks, cost and scope.
+
 ### 2026-12-25: Đoạn Hồn, the last stroke
 
 - A boss whose health is gone does not fall any more. It goes down on its knees and waits for five seconds while souls work loose from it and its fire gutters. Nothing else can touch it, and it does nothing. A dash through it, from up to nine metres away, is the last stroke: it falls as the sword goes home and leaves eight souls more than otherwise. If nobody comes, it falls by itself. One Flash that takes the last of its health is the last stroke at once.

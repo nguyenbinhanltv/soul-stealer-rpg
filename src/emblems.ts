@@ -1,7 +1,9 @@
-/** The sign of each blessing and each oath on a 24-unit grid, for the interface and for the light above the lotuses alike. */
-import type { BlessingId, OathId } from './game/types';
+/** The sign of each blessing and each oath on a 24-unit grid, for the interface and for the light above the lotuses alike, and those of the lords who may serve him. */
+import type { BlessingId, LordKind, OathId } from './game/types';
 
-export type SignId = BlessingId | OathId;
+/** What a lotus may hold. */
+export type GiftId = BlessingId | OathId;
+export type SignId = GiftId | LordKind;
 
 export const EMBLEMS: Record<SignId, string> = {
   gale: 'M3 8.500H14A3 3 0 1 0 11 5.500M3 12.500H18.500A3.200 3.200 0 1 1 15.300 15.700M5 16.500H11',
@@ -15,4 +17,7 @@ export const EMBLEMS: Record<SignId, string> = {
   frail: 'M6.500 3.500H17.500M6.500 20.500H17.500M8 3.500C8 9.500 16 14.500 16 20.500M16 3.500C16 9.500 8 14.500 8 20.500M10.500 18H13.500',
   hunted: 'M4.500 3.500C4.500 7.500 6 9.500 8.500 10M19.500 3.500C19.500 7.500 18 9.500 15.500 10M12 8.500C7.800 8.500 6.300 11.700 6.800 15C7.300 18.300 9.500 21 12 21C14.500 21 16.700 18.300 17.200 15C17.700 11.700 16.200 8.500 12 8.500ZM8.800 13L11 14.300M15.200 13L13 14.300M9.800 17.800L12 16.800L14.200 17.800',
   bones: 'M12 2.500L19.500 5.500V11.500C19.500 16 16.500 19.300 12 21.500C7.500 19.300 4.500 16 4.500 11.500V5.500ZM12 7V16.500M8.500 10.500H15.500',
+  warden: 'M6.500 20.500V12.500C6.500 8 9 6 12 6C15 6 17.500 8 17.500 12.500V20.500L14.500 17.500H9.500ZM7 8.500C4.500 8.500 2.500 6.500 2.500 3M17 8.500C19.500 8.500 21.500 6.500 21.500 3M9.500 12.500H11M13 12.500H14.500',
+  rival: 'M2.500 12.500L12 4.500L21.500 12.500C16.500 14.500 7.500 14.500 2.500 12.500ZM5 20.500L19 15.500M7 17.500L9 21.500',
+  dragon: 'M3 19.500C7 21.500 12 20 12 16C12 12 5.500 12 5.500 8C5.500 4.500 9.500 3 13 4.500L20.500 8.500L18.500 11.500L13.500 10.500C11.500 10.500 10.500 9 11 7.500M13 4.500L11.500 1.500M16 6L16.500 2.500M18.500 11.500C19.500 13 21 13.500 21.500 15.500',
 };

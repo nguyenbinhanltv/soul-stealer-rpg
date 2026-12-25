@@ -44,6 +44,13 @@ export const damageOf = (w: World, blade: Blade) =>
 const PANTS: ReadonlySet<EnemyKind> = new Set(['kasa', 'rival', 'dragon']);
 const isOpen = (enemy: Enemy) => (enemy.anim === 'stagger' && isBoss(enemy)) || (enemy.anim === 'recover' && PANTS.has(enemy.kind)) || (enemy.kind === 'gate' && !isBarred(enemy));
 
+/** What a great blow takes at least from this one, as a share of full health: the lesser fall, stone and lords endure. */
+export function partOf(enemy: Enemy, share: { readonly boss: number; readonly gate: number; readonly elite: number; readonly brute: number }): number {
+  if (isBoss(enemy)) return share.boss;
+  if (enemy.trait) return share.elite;
+  return enemy.kind === 'brute' ? share.brute : enemy.kind === 'gate' ? share.gate : 1;
+}
+
 /** Lands a blow. Returns false if the enemy cannot be touched right now. */
 export function strikeEnemy(w: World, enemy: Enemy, blow: Blow): boolean {
   const last = blow.source === 'issen' && isBoss(enemy);

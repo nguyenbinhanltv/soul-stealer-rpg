@@ -4,81 +4,43 @@
  * leaps and winds itself round somebody without anything being drawn for it.
  * The head, the jaws, the feelers and the legs follow what the rules say.
  */
-import { Color, MathUtils, Matrix4, Quaternion, Vector3, type Object3D } from 'three';
+import { Color, MathUtils, Vector3 } from 'three';
 import { DRAGON } from '../../game/config';
 import type { EnemyState, SimState } from '../../game/types';
 import type { FrameInfo, RenderContext, SceneSystem } from '../contracts';
 import { HOSTILE_COLOR, SOUL_COLOR } from '../palette';
-import { Body, Shape } from './body';
+import { Body, type Shape } from './body';
 import { drawnAge } from './clock';
 import { EDGE, FLASH_RIM, gutter } from './enemyView';
 import { Flinch } from './flinch';
+import { Serpent, slither, type Bearing } from './serpent';
 import { dampAngle } from './turns';
-import { Wake } from './wake';
 import type { Rims } from './weld';
 
 const { points: POINTS, step: STEP } = DRAGON.spine;
-const RIMS: Rims = { default: 0.7, M_Iron: 0.9, M_Glow: 0 };
+export const DRAGON_RIMS: Rims = { default: 0.7, M_Iron: 0.9, M_Glow: 0 };
 const TURN = 16;
 /** How high it carries its head, and how many metres of neck come up out of the water for it. */
 const HEAD = 1.05;
 const NECK = 3;
 /** Its back stands out of the water in arches: how deep the body lies on the whole, how high they are, and radians a metre. */
 const ARCH = { lies: -0.42, high: 0.6, bend: 1.02, drift: 0.55 };
-/** Bends to either side that run down the body, once the neck is over. */
-const SLITHER = { wide: 0.3, bend: 0.8, pace: 2.1, from: 2.5 };
 /** Metres round the ronin in which the body goes under his feet instead of through him. */
 const SHY = 1.7;
 const FLASH = 0.16;
 const BURNS_FROM = 0.45;
 /** Heat on the silhouette at rest, in the second phase, and at the end of a windup. */
 const HEAT = { calm: 0.12, awake: 0.45, alarm: 0.7 };
-const FEELERS = ['L', 'R'] as const;
-const JOINTS = 4;
-/** Where the legs are, in points of the spine. */
-const LEGS = [
-  { name: 'leg_FL', at: 7, side: 1, beat: 0 },
-  { name: 'leg_FR', at: 7, side: -1, beat: Math.PI },
-  { name: 'leg_BL', at: 17, side: 1, beat: Math.PI * 0.5 },
-  { name: 'leg_BR', at: 17, side: -1, beat: Math.PI * 1.5 },
-] as const;
 
 const smooth = MathUtils.smoothstep;
 const lerp = MathUtils.lerp;
-const UP = new Vector3(0, 1, 0);
 
-/** A bone that is put somewhere by hand, wherever its parent may be. */
-class Placed {
-  /** Where it is in the model at rest, and which way it is turned there. */
-  readonly home = new Vector3();
-  readonly rest = new Quaternion();
-  /** Out of the model and into the axes of its parent, which stays as it is. */
-  private readonly inwards = new Matrix4();
-  private readonly unturned = new Quaternion();
-
-  constructor(readonly bone: Object3D) {
-    bone.updateWorldMatrix(true, false);
-    bone.getWorldQuaternion(this.rest);
-    bone.getWorldPosition(this.home);
-    this.inwards.copy(bone.parent!.matrixWorld).invert();
-    this.unturned.setFromRotationMatrix(this.inwards);
-  }
-
-  /** `turn` is that of the body around it: none, and it looks the way it does at rest. */
-  put(position: Vector3, turn: Quaternion): void {
-    this.bone.position.copy(position).applyMatrix4(this.inwards);
-    this.bone.quaternion.copy(this.unturned).multiply(turn).multiply(this.rest);
-  }
-}
-
-/** What the head does: nose up in radians, jaws open 0..1, and how much further up it is held. */
-interface Bearing {
-  pitch: number;
-  jaws: number;
+/** What the head does, and how much further up it is held. */
+interface Carriage extends Bearing {
   rear: number;
 }
 
-function bearingOf({ anim, attack, animTime, kneels }: EnemyState, t: number, time: number, out: Bearing): void {
+function bearingOf({ anim, attack, animTime, kneels }: EnemyState, t: number, time: number, out: Carriage): void {
   out.pitch = 0.05 + 0.05 * Math.sin(time * 1.7);
   out.jaws = 0.12 + 0.06 * Math.sin(time * 1.3);
   out.rear = 0;
@@ -111,47 +73,21 @@ function bearingOf({ anim, attack, animTime, kneels }: EnemyState, t: number, ti
   }
 }
 
-export function createDragon(ctx: RenderContext): SceneSystem {
+export function createDragon(ctx: RenderContext, shape: Shape): SceneSystem {
   const { env, scene } = ctx;
-  const shape = new Shape(ctx.assets, 'dragon', RIMS);
   const body = new Body(ctx, shape);
   const { model, mesh } = body;
   // It is laid out all over the pond, and only there while it is about.
   mesh.frustumCulled = false;
-  const placed = (name: string) => new Placed(body.part(name));
-  const spine = Array.from({ length: POINTS }, (_, i) => placed(`spine_${i}`));
-  const head = placed('head');
-  const jaw = body.part('jaw');
-  const pearl = body.part('pearl');
-  const legs = LEGS.map((leg) => ({ ...leg, bone: placed(leg.name) }));
-  const feelers = FEELERS.map((side) => Array.from({ length: JOINTS }, (_, i) => body.part(`whisker_${side}${i}`)));
-  const jawRest = jaw.quaternion.clone();
-  const feelerRest = feelers.map((chain) => chain.map((bone) => bone.quaternion.clone()));
-
+  const serpent = new Serpent((name) => body.part(name));
+  const { at, wake } = serpent;
   const mouth = body.part('socket_mouth');
-  const wake = new Wake(POINTS, STEP);
-  const at = wake.points;
   ctx.dragon.spine = at;
-  const turns = Array.from({ length: POINTS }, () => new Quaternion());
   const flinch = new Flinch();
-  const bearing: Bearing = { pitch: 0, jaws: 0, rear: 0 };
-  const held: Bearing = { pitch: 0, jaws: 0, rear: 0 };
+  const bearing: Carriage = { pitch: 0, jaws: 0, rear: 0 };
+  const held: Carriage = { pitch: 0, jaws: 0, rear: 0 };
   const lamp = new Color();
   const nose = new Vector3();
-  const ahead = new Vector3();
-  const left = new Vector3();
-  const over = new Vector3();
-  const spot = new Vector3();
-  const basis = new Matrix4();
-  const extra = new Quaternion();
-  const swing = new Quaternion();
-  /** Its left and its nose, for the head itself and as the bones on the head see them. */
-  const ACROSS = new Vector3(1, 0, 0);
-  const FORWARD = new Vector3(0, 0, 1);
-  const inHead = head.rest.clone().invert();
-  const across = ACROSS.clone().applyQuaternion(inHead);
-  const forward = FORWARD.clone().applyQuaternion(inHead);
-  const upright = UP.clone().applyQuaternion(inHead);
   let id = 0;
   let facing = 0;
   let heat = 0;
@@ -203,32 +139,7 @@ export function createDragon(ctx: RenderContext): SceneSystem {
       p.y += (lift + holdsUp * neck) * afloat + 0.2 * (1 - afloat);
       const shy = Math.hypot(p.x - player.x, p.z - player.z);
       if (s > NECK && shy < SHY && p.y < 1.2) p.y -= 1.4 * (1 - smooth(shy, SHY * 0.45, SHY));
-      if (s > SLITHER.from) {
-        const wide = SLITHER.wide * smooth(s, SLITHER.from, SLITHER.from + 4) * afloat * (1 - gripped);
-        const q = at[i - 1];
-        const dx = q.x - p.x;
-        const dz = q.z - p.z;
-        const size = Math.hypot(dx, dz) || 1;
-        const bend = wide * Math.sin(s * SLITHER.bend - time * SLITHER.pace);
-        p.x += (dz / size) * bend;
-        p.z -= (dx / size) * bend;
-      }
-    }
-  };
-
-  /** Turns every point of the spine along the body, with its back up. */
-  const orient = () => {
-    for (let i = 0; i < POINTS; i++) {
-      ahead.subVectors(at[Math.max(0, i - 1)], at[Math.min(POINTS - 1, i + 1)]);
-      if (ahead.lengthSq() < 1e-6) ahead.set(Math.sin(facing), 0, Math.cos(facing));
-      ahead.normalize();
-      left.crossVectors(UP, ahead);
-      // Straight up or down there is no left: keep that of the point before.
-      if (left.lengthSq() < 0.02 && i > 0) left.set(1, 0, 0).applyQuaternion(turns[i - 1]);
-      left.normalize();
-      over.crossVectors(ahead, left);
-      turns[i].setFromRotationMatrix(basis.makeBasis(left, over, ahead));
-      spine[i].put(at[i], turns[i]);
+      slither(at, i, s, time, afloat * (1 - gripped));
     }
   };
 
@@ -238,33 +149,9 @@ export function createDragon(ctx: RenderContext): SceneSystem {
     held.jaws += (bearing.jaws - held.jaws) * (1 - Math.exp(-34 * dt));
     held.rear += (bearing.rear - held.rear) * k;
 
-    extra.setFromAxisAngle(UP, facing).multiply(swing.setFromAxisAngle(ACROSS, -held.pitch));
-    if (dragon.kneels > 0) extra.multiply(swing.setFromAxisAngle(FORWARD, 0.34 * smooth(dragon.animTime, 0.2, 0.9)));
-    else if (dragon.anim === 'stagger' || dragon.anim === 'death') extra.multiply(swing.setFromAxisAngle(FORWARD, 0.3 * Math.sin(time * 3)));
-    head.put(at[0], extra);
-    // The first bit of neck turns with the head, or it would be wrung.
-    spine[0].put(at[0], turns[0].slerp(extra, 0.75));
-    spine[1].bone.quaternion.slerp(spine[0].bone.quaternion, 0.35);
-    jaw.quaternion.setFromAxisAngle(across, held.jaws * 0.62).multiply(jawRest);
-    pearl.scale.setScalar(1 + 0.12 * alarm + 0.05 * Math.sin(time * 3.1));
-    feelers.forEach((chain, side) =>
-      chain.forEach((bone, i) => {
-        const way = side === 0 ? 1 : -1;
-        bone.quaternion
-          .setFromAxisAngle(upright, way * 0.24 * Math.sin(time * 2.3 - i * 0.9 + side))
-          .multiply(swing.setFromAxisAngle(across, 0.26 * Math.sin(time * 1.9 - i * 1.1 + side * 2)))
-          .multiply(extra.setFromAxisAngle(forward, 0.05 * way))
-          .multiply(feelerRest[side][i]);
-      }),
-    );
-    for (const { bone, at: point, side, beat } of legs) {
-      const i = Math.min(POINTS - 1, point);
-      spot.copy(bone.home);
-      spot.z += i * STEP;
-      spot.applyQuaternion(turns[i]).add(at[i]);
-      swing.setFromAxisAngle(UP, side * (0.35 + 0.4 * Math.sin(time * 4.2 + beat)));
-      bone.put(spot, extra.copy(turns[i]).multiply(swing));
-    }
+    const { anim, animTime, kneels } = dragon;
+    const roll = kneels > 0 ? 0.34 * smooth(animTime, 0.2, 0.9) : anim === 'stagger' || anim === 'death' ? 0.3 * Math.sin(time * 3) : 0;
+    serpent.pose(held, facing, roll, alarm, time);
   };
 
   const light = (dragon: EnemyState, sim: Readonly<SimState>, frame: FrameInfo, t: number) => {
@@ -313,7 +200,7 @@ export function createDragon(ctx: RenderContext): SceneSystem {
       bearingOf(dragon, t, time, bearing);
       wake.follow(nose);
       lay(sim, time);
-      orient();
+      serpent.bend(facing);
       pose(dragon, dt, time);
       model.updateMatrixWorld();
       mouth.getWorldPosition(ctx.dragon.mouth);
