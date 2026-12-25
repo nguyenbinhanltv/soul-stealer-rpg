@@ -8,7 +8,7 @@ import type { Downfall, Windup } from '../engine/ledger';
 import type { RunRecord } from '../engine/record';
 import { BLANK, type SoulRecord } from '../engine/souls';
 import type { ArmsId, Bane, BiomeId, BladeArchetype, BladePhase, BladeTier, BlessingId, BondId, DamageSource, EnemyKind, Exhibit, FormationId, LordKind, OathId, OmenId, VolleyState, WavePhase } from '../game/types';
-import type { BoardView, Entry, Own } from '../net/ladder';
+import type { BoardView, DailyTrial, Entry, Own } from '../net/ladder';
 import type { QualityLevel } from '../render/contracts';
 import type { PassCosts } from '../render/meter';
 import type { PaintStyle } from '../render/painting';
@@ -163,6 +163,9 @@ export interface HudState {
   ladder: BoardView;
   /** The leaderboard lies over the title or the end screen. */
   ladderOpen: boolean;
+  /** The trial of the day, once the board has told of it, and whether this run is one. */
+  daily: DailyTrial | null;
+  onTrial: boolean;
   /** What he is doing about his own line on it. */
   own: Own;
   /** The page is older than the leaderboard, so its runs no longer count. */
@@ -244,6 +247,8 @@ export const INITIAL_HUD: HudState = {
   entry: { state: 'none' },
   ladder: { span: 'all', state: 'loading', board: null, opened: 0 },
   ladderOpen: false,
+  daily: null,
+  onTrial: false,
   own: { state: 'idle' },
   outdated: false,
   banner: null,
@@ -287,6 +292,10 @@ export function useHud<T>(select: (state: HudState) => T): T {
 /** What the interface can ask of the game. */
 export interface GameCommands {
   start(): void;
+  /** Takes the trial of the day. */
+  startDaily(): void;
+  /** Once more what he has just played: the trial, or another run. */
+  again(): void;
   pause(): void;
   resume(): void;
   toTitle(): void;

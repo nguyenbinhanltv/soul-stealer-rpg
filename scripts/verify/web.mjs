@@ -1,14 +1,14 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Forty-six parts play side by side, a few at a time, each on a page of its own; the
+// Forty-seven parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running. The part `sharp`
 // draws four of the same scenes at twice the pixel density. It has to be asked for, and
 // it judges only next to another build, because what else runs on a machine changes daily.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, music, kills, ride, record, duel, crane, entrance, summer, beyond, siege, arms, boss, rival, dragon, giant, omens, screens, ladder, speed or sharp
+//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, music, kills, ride, record, duel, crane, entrance, summer, beyond, siege, arms, daily, boss, rival, dragon, giant, omens, screens, ladder, speed or sharp
 //   pnpm verify:web --against <build>    adds `sharp`, which fails if a scene takes 10 % longer than in the other build: a dist folder or an address
 //   pnpm verify:web --software           for machines without a graphics card: a small window, low quality, more patience, no verdict on speed
 //   pnpm verify:web --patience 4         waits four times as long for everything, on a machine that is busy with something else
@@ -4582,6 +4582,93 @@ async function playArms(game) {
   await dispose(game, 'other arms');
 }
 
+/** Nhật Luyện: from the title to its board, once with his hands off the keys. */
+async function playDaily(game) {
+  const { page, until, shoot } = game;
+  const others = await Promise.all([open({ phone: [844, 390] }), open({ phone: [390, 844] }), open({ phone: [640, 320] })]);
+  const openBoard = async ({ page: each, until: wait }) => {
+    await each.getByRole('button', { name: 'Trial of the day' }).click();
+    await wait((_, api) => api.hud.get().daily !== null && api.hud.get().ladder.state === 'ready');
+    await each.locator('.daily').waitFor();
+    await each.waitForTimeout(500);
+  };
+  await openBoard(game);
+  await shoot('daily-board');
+  const told = (await page.locator('.daily__terms').innerText()).replace(/\s+/g, ' ');
+  const { day, seed } = await page.evaluate(() => window.__HON_KIEM__.hud.get().daily);
+  check('the board tells which trial it is today', /Season .+ Omen .+ Arms .+/.test(told) && day === new Date().toISOString().slice(0, 10), `${day}: ${told}`);
+
+  for (const [i, name] of ['daily-phone', 'daily-upright', 'daily-small'].entries()) {
+    const other = others[i];
+    await openBoard(other);
+    await other.shoot(name);
+    const place = await other.page.evaluate(() => {
+      const box = (element) => element.getBoundingClientRect();
+      const parts = [...document.querySelectorAll('.ladder__head > *, .daily > *, .ladder__foot, .ladder__list')].map(box).filter(({ width }) => width > 0);
+      return { inside: parts.every(({ left, top, right, bottom }) => left >= -12 && top >= 0 && right <= innerWidth + 1 && bottom <= innerHeight + 1), list: Math.round(box(document.querySelector('.ladder__list')).height) };
+    });
+    check(`${['on a phone on its side', 'on an upright phone', 'on the smallest one'][i]} there is room for it and for the list`, place.inside && place.list > 90, JSON.stringify(place));
+    await other.page.close();
+  }
+
+  await page.getByRole('button', { name: 'Take the trial' }).click();
+  await until((state) => state.phase === 'playing');
+  await page.waitForTimeout(1500);
+  await shoot('daily-run');
+  const begun = await page.evaluate(() => {
+    const { sim, hud } = window.__HON_KIEM__;
+    const { arms, biome, omen, seed: dealt, wave } = sim.state;
+    const switches = document.querySelectorAll('.quick .choice').length;
+    sim.setBiome(biome === 'winter' ? 'spring' : 'winter');
+    return { arms, biome, omen: omen?.id, seed: dealt, wave: wave.number, switches, still: sim.state.biome === biome, onTrial: hud.get().onTrial };
+  });
+  check('he sets out by its seed, under its omen from the first wave on, and the season stays', begun.seed === seed && begun.omen && begun.wave === 1 && begun.switches === 0 && begun.still && begun.onTrial, JSON.stringify(begun));
+
+  // Left alone, his blade would keep him alive for more than a minute.
+  await until((state) => state.rank.points > 0, undefined, 60_000);
+  await page.evaluate(() => window.__HON_KIEM__.app.toggleAuto());
+  await until((_, api) => api.hud.get().screen === 'dead', undefined, 90_000);
+  const field = page.getByLabel(/your name/i);
+  await field.waitFor();
+  await page.waitForTimeout(1500);
+  check('it is not his farthest run, whatever it came to', await page.evaluate(() => localStorage.getItem('hon-kiem.record') === null));
+  // Entering a run in the real leaderboard is nothing for a check.
+  if (!values.url) {
+    await field.click();
+    await page.keyboard.type('Nhật Kiếm');
+    await page.keyboard.press('Enter');
+    await until((_, api) => ['placed', 'refused'].includes(api.hud.get().entry.state), undefined, 60_000);
+    const entry = await page.evaluate(() => window.__HON_KIEM__.hud.get().entry);
+    await page.waitForTimeout(300);
+    await shoot('daily-fallen');
+    check('the board plays the trial again and gives it a place of its own', entry.standing?.day?.place === 1 && entry.standing.all.place === 0, JSON.stringify(entry));
+    await page.getByRole('button', { name: 'Leaderboard' }).click();
+    await page.locator('.ladder__row--you', { hasText: 'Nhật Kiếm' }).waitFor();
+    await page.waitForTimeout(400);
+    await shoot('daily-placed');
+    await page.getByRole('button', { name: 'All time' }).click();
+    await until((_, api) => api.hud.get().ladder.span === 'all' && api.hud.get().ladder.state === 'ready');
+    check('he stands on the board of the day and on no other', await page.evaluate(() => window.__HON_KIEM__.hud.get().ladder.board.you === null));
+    await page.keyboard.press('Escape');
+    await page.locator('.ladder').waitFor({ state: 'detached' });
+  }
+  // The board is told of every run as it begins. Whoever leaves before it has answered hangs up on it.
+  const answered = () => page.waitForResponse((response) => response.url().endsWith('/api/runs'));
+  await Promise.all([answered(), page.getByRole('button', { name: 'Rise again' }).click()]);
+  await until((state) => state.phase === 'playing');
+  check('rising again is another try at the same trial', await page.evaluate((dealt) => window.__HON_KIEM__.sim.state.seed === dealt, seed));
+  await Promise.all([
+    answered(),
+    page.evaluate(() => {
+      const { app } = window.__HON_KIEM__;
+      app.toTitle();
+      app.start();
+    }),
+  ]);
+  check('and a run from the title is a run like any other', await page.evaluate(() => !window.__HON_KIEM__.hud.get().onTrial && window.__HON_KIEM__.sim.state.omen === null));
+  await dispose(game, 'the trial of the day');
+}
+
 /** Plays one part from a fresh page to its end, with the build at the address `beside` open next to it if there is one. */
 async function part(name, play, { beside, ...options } = {}) {
   if (only && !only.includes(name)) return;
@@ -4600,7 +4687,7 @@ async function part(name, play, { beside, ...options } = {}) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['boss', playBoss], ['beyond', playBeyond], ['siege', playSiege], ['arms', playArms], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['boss', playBoss], ['beyond', playBeyond], ['siege', playSiege], ['arms', playArms], ['daily', playDaily], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 const only = values.part?.split(',');
 const unknown = only?.filter((name) => ![...queue.map(([each]) => each), 'speed', 'sharp'].includes(name));
 if (unknown?.length) {

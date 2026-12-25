@@ -43,11 +43,14 @@ export function rankAt(index: number): { name: string; meaning: string } {
 }
 
 const DAY = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-/** The weeks of the leaderboard turn over at midnight in Greenwich. */
+/** The weeks of the leaderboard, and its trials, turn over at midnight in Greenwich. */
 const DAY_THERE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 /** 21 December 2026, where the player is. */
 export const day = (at: number): string => DAY.format(at);
+
+/** 25 December 2026, from the day itself, wherever the player is. */
+export const dayThere = (day: string): string => DAY_THERE.format(Date.parse(day));
 
 /** 21 – 27 December 2026, from the Monday it begins on. */
 export function week(monday: string): string {

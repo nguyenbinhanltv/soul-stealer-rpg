@@ -8,6 +8,7 @@ import { PAGE, seedOf, type BoardRow } from '../server/protocol.ts';
 import { Shelf } from '../server/shelf.ts';
 import { Store } from '../server/store.ts';
 import { bundleRules } from '../scripts/rules.ts';
+import { isDaily } from '../src/game/daily';
 import { outcomeOf } from '../src/game/replay';
 import { createSim } from '../src/game/sim';
 import { recorded } from '../src/game/tape';
@@ -82,14 +83,13 @@ function visit() {
   closing.push(() => ladder.dispose());
   const until = (test: (state: ReturnType<HudStore['get']>) => boolean) => vi.waitFor(() => expect(test(hud.get()), JSON.stringify([hud.get().entry, hud.get().ladder.state, hud.get().own])).toBe(true), { timeout: 20_000, interval: 5 });
   /** Until there is a ticket for the next run. */
-  const ready = () => vi.waitFor(() => expect((ladder as unknown as { ticket: object | null }).ticket).not.toBeNull(), { timeout: 20_000, interval: 5 });
+  const ready = () => vi.waitFor(() => expect((ladder as unknown as { tickets: { usual: object | null } }).tickets.usual).not.toBeNull(), { timeout: 20_000, interval: 5 });
   return { hud, ladder, until, ready };
 }
 
 /** He stands still until he falls. */
-function play(ladder: Ladder, clock: { now: number }) {
+function play(ladder: Ladder, clock: { now: number }, seed = ladder.begin()) {
   const sim = recorded(createSim());
-  const seed = ladder.begin();
   sim.startRun({ seed, biome: 'winter' });
   while (sim.state.phase === 'playing') {
     sim.step(IDLE);
@@ -270,4 +270,47 @@ it('gives a line another name, shares it with a second device, and takes it off'
   await computer.ladder.leave();
   expect(computer.hud.get()).toMatchObject({ playerName: '', own: { state: 'done', what: 'left' } });
   expect(store.top('all', 10)).toEqual([]);
+});
+
+it('takes the trial of the day by its own ticket, as often as he likes', async () => {
+  const { clock } = await openBoard();
+  const { hud, ladder, until, ready } = visit();
+  await ready();
+  expect([hud.get().daily, ladder.beginDaily()]).toEqual([null, null]);
+  await ladder.load('day');
+  await until(({ daily }) => daily !== null);
+  const { day, seed } = hud.get().daily ?? { day: '', seed: 0 };
+  expect(isDaily(seed)).toBe(true);
+  expect(hud.get().ladder.board).toMatchObject({ span: 'day', day, rows: [] });
+
+  const begun = ladder.beginDaily();
+  expect(begun).toBe(seed);
+  play(ladder, clock, seed);
+  await ladder.sign('Kiếm Khách');
+  expect(hud.get().entry).toMatchObject({ state: 'placed', standing: { all: { place: 0, total: 0 }, day: { place: 1, total: 1 } } });
+
+  // The next ticket is there already, for the same trial.
+  await vi.waitFor(() => expect((ladder as unknown as { tickets: { daily: object | null } }).tickets.daily).not.toBeNull(), { timeout: 20_000, interval: 5 });
+  expect(ladder.beginDaily()).toBe(seed);
+  // A run like any other is none.
+  await ready();
+  expect(isDaily(ladder.begin())).toBe(false);
+});
+
+it('plays the trial apart from the board when that is away, and never takes one for a usual run', async () => {
+  await openBoard();
+  const { hud, ladder, until, ready } = visit();
+  await ready();
+  await ladder.load('day');
+  await until(({ daily }) => daily !== null);
+  ladder.beginDaily();
+  // No answer has come yet, so there is no other ticket.
+  const seed = ladder.beginDaily();
+  expect(seed).toBe(hud.get().daily?.seed);
+  ladder.finish({ wave: 1, points: 0, kills: 0, time: 9 }, new Uint8Array(4));
+  expect(hud.get().entry).toEqual({ state: 'apart' });
+  ladder.begin();
+  vi.spyOn(crypto, 'getRandomValues').mockImplementation((array) => (new Uint8Array((array as Uint32Array).buffer).fill(0xff), array));
+  expect(isDaily(ladder.begin())).toBe(false);
+  vi.restoreAllMocks();
 });

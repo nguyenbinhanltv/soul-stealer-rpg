@@ -8,6 +8,7 @@ import { callCrane, mournFor, rememberCrane, updateCrane } from './crane';
 import { updateCrescents } from './crescent';
 import { raise, updateEnemies } from './enemies';
 import { defeat, isAlive } from './enemies/common';
+import { dailyTerms, isDaily } from './daily';
 import { callOut, updateDuel } from './duel';
 import { Math } from './exact';
 import { resetFan, snapToFan } from './fan';
@@ -316,7 +317,8 @@ function show(w: World, page: Exhibit, acting: boolean): void {
 
 function startRun(w: World, options: RunOptions = {}): void {
   const { state } = w;
-  const { arms = 'pair', seed = state.seed + 1 } = options;
+  const { seed = state.seed + 1 } = options;
+  const { arms = 'pair', biome = state.biome } = isDaily(seed) ? dailyTerms(seed) : options;
   const { blades, health, intent } = ARMS[arms];
   reset(w, seed, blades);
   state.arms = arms;
@@ -327,7 +329,7 @@ function startRun(w: World, options: RunOptions = {}): void {
   state.wave.timer = FIRST_INTERMISSION;
   emit(w, { type: 'runStart' });
   if (state.intent.ready) emit(w, { type: 'intentReady' });
-  if (options.biome) changeSeason(w, options.biome);
+  changeSeason(w, biome, omenOf(seed, 1));
 }
 
 /** The season stays as it is, and no omen hangs over it. */
@@ -392,7 +394,10 @@ export function createSim(): Sim {
     startDuel: (kind, seed) => startDuel(w, kind, seed),
     toTitle: () => showTitle(w),
     show: (page, acting) => show(w, page, acting),
-    setBiome: (biome) => changeSeason(w, biome),
+    // The trial of the day is the same for everybody.
+    setBiome: (biome) => {
+      if (w.state.phase !== 'playing' || !isDaily(w.state.seed)) changeSeason(w, biome);
+    },
     debug: {
       setInvulnerable: (on) => {
         w.invulnerable = on;

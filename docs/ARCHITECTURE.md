@@ -217,6 +217,8 @@ As soon as one of a pair has reached the level, its twin is always among the thr
 
 `server/` runs as it is written, because Node strips the types itself. That is why its imports end in `.ts`, and why it uses no enums and no parameter properties. `vite` and `vite preview` mount the same handler (`vite.config.ts`). In production nginx passes `/api/` on to the container next door.
 
+**The trial of the day** is a usual run with a seed that says so. `DAILY_MARK` fills its upper half, and `dailyTerms` (`src/game/daily.ts`) reads season, omen and arms from the lower one, so replay, tape and judge know nothing of it. `dealt` in `store.ts` hands out the seed of the day, `dayOf` says to which day a ticket belongs, and boards named `day-…` are kept for 30 days. A run with any other seed is refused there, and a trial never reaches the other boards. In code it is called `daily`, because a `Trial` in the server is a run that waits for the judge.
+
 **The arms he begins with** (`ARMS`) go into the head of the tape. The server cannot know who has earned them, and need not: none is better than the usual ones.
 
 [leaderboard-plan.md](leaderboard-plan.md) has the design, the data, the measurements, and what was left out.

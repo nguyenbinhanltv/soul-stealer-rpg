@@ -3,7 +3,7 @@
  * ends, and fetches the boards. The game never waits for any of it: without a server it only says so.
  */
 import { RULES } from 'virtual:rules';
-import { isKey, PAGE, PLAYER_HEADER, seedOf, tidyCode, tidyName, type Board, type BoardRow, type Fate, type Named, type Pass, type Refusal, type RunResult, type ScoreRequest, type Span, type Standing, type Ticket } from '../../server/protocol';
+import { isDailyRun, isKey, isOfTrials, PAGE, PLAYER_HEADER, seedOf, tidyCode, tidyName, type Board, type BoardRow, type Fate, type Named, type Pass, type Refusal, type RunResult, type ScoreRequest, type Span, type Standing, type Ticket } from '../../server/protocol';
 import type { HudStore } from '../ui/store';
 
 const PLAYER_KEY = 'hon-kiem.player';
@@ -53,6 +53,24 @@ export type Own =
   | { state: 'code'; code: string; until: number }
   | { state: 'done'; what: 'renamed' | 'linked' | 'left' }
   | { state: 'failed'; reason: Refusal };
+
+/** The trial of the day, as the board has dealt it. */
+export interface DailyTrial {
+  /** UTC: 2026-12-25. */
+  day: string;
+  seed: number;
+}
+
+/** A run like any other, or the trial of the day. */
+type Kind = 'usual' | 'daily';
+
+/** A ticket for a run that has not begun. */
+interface Deal {
+  run: string;
+  /** Until when another is not needed, and until when this one will do, in milliseconds. */
+  fresh: number;
+  usable: number;
+}
 
 class Refused extends Error {
   constructor(readonly reason: Refusal) {
@@ -129,9 +147,9 @@ interface Attempt {
 export class Ladder {
   private readonly key = ownKey();
   private readonly abort = new AbortController();
-  /** For the next run. */
-  private ticket: { run: string; at: number } | null = null;
-  private preparing = false;
+  /** For the next run of each kind. */
+  private readonly tickets: Record<Kind, Deal | null> = { usual: null, daily: null };
+  private readonly preparing = new Set<Kind>();
   private attempt: Attempt | null = null;
   /** Counts what was asked for, so that an answer that comes too late is dropped. */
   private asked = 0;
@@ -139,8 +157,12 @@ export class Ladder {
 
   constructor(private readonly hud: HudStore) {
     hud.set({ playerName: savedName() });
-    void this.prepare();
-    this.timer = setInterval(() => void this.prepare(), LOOK_AGAIN);
+    void this.prepare('usual');
+    this.timer = setInterval(() => {
+      void this.prepare('usual');
+      // Nobody hears of a trial before he has asked for one.
+      if (this.tickets.daily) void this.prepare('daily');
+    }, LOOK_AGAIN);
     void this.catchUp();
   }
 
@@ -186,29 +208,48 @@ export class Ladder {
   // --- Runs --------------------------------------------------------------------
 
   /** Sees to a ticket for the next run. It has to be there before the run begins, because it brings the seed. */
-  private async prepare(): Promise<void> {
-    if (this.preparing || (this.ticket && Date.now() - this.ticket.at < TICKET_FRESH)) return;
-    this.preparing = true;
+  private async prepare(kind: Kind): Promise<void> {
+    const known = this.tickets[kind];
+    if (this.preparing.has(kind) || (known && Date.now() < known.fresh)) return;
+    this.preparing.add(kind);
     try {
-      const { run } = await this.insist<Ticket>('runs', { rules: RULES });
-      this.ticket = { run, at: Date.now() };
-      this.hud.set({ outdated: false });
+      const { run, day, lasts = Infinity } = await this.insist<Ticket>('runs', { rules: RULES, ...(kind === 'daily' && { daily: true }) });
+      // A board from before the trials does not know what was asked for.
+      if (kind === 'daily' && !(day && isDailyRun(run))) return;
+      const now = Date.now();
+      this.tickets[kind] = { run, fresh: now + Math.min(TICKET_FRESH, lasts * 1000), usable: now + TICKET_USABLE };
+      this.hud.set({ outdated: false, ...(day && { daily: { day, seed: seedOf(run) } }) });
     } catch (error) {
       // Otherwise the next look at the clock is soon enough.
       if (reasonOf(error) === 'rules') this.hud.set({ outdated: true });
     } finally {
-      this.preparing = false;
+      this.preparing.delete(kind);
     }
   }
 
   /** A run begins. Returns its seed. Without a ticket any will do, because the board will never hear of it. */
   begin(): number {
-    const ticket = this.ticket && Date.now() - this.ticket.at < TICKET_USABLE ? this.ticket.run : null;
-    this.ticket = null;
+    const ticket = this.take('usual');
+    // The upper half of all seeds is out of the question: some of them are trials.
+    return ticket ? seedOf(ticket) : crypto.getRandomValues(new Uint32Array(1))[0] >>> 1;
+  }
+
+  /** The same for the trial of the day, or null as long as the board has not told which it is. */
+  beginDaily(): number | null {
+    const { daily } = this.hud.get();
+    if (!daily) return null;
+    const ticket = this.take('daily');
+    return ticket ? seedOf(ticket) : daily.seed;
+  }
+
+  private take(kind: Kind): string | null {
+    const deal = this.tickets[kind];
+    const ticket = deal && Date.now() < deal.usable ? deal.run : null;
+    this.tickets[kind] = null;
     this.attempt = { ticket, result: null, evidence: null };
     this.hud.set({ entry: { state: 'none' } });
-    void this.prepare();
-    return ticket ? seedOf(ticket) : crypto.getRandomValues(new Uint32Array(1))[0];
+    void this.prepare(kind);
+    return ticket;
   }
 
   /** It is over. Whoever has signed before need not do so again. */
@@ -287,6 +328,7 @@ export class Ladder {
 
   /** Opens a board at a place, or around the player. */
   async load(span: Span, from: number | 'me' = 1): Promise<void> {
+    if (isOfTrials(span)) void this.prepare('daily');
     const { board: shown, opened } = this.hud.get().ladder;
     await this.fetchBoard(span, from, shown?.span === span ? shown : null, opened + 1, (board) => board);
   }

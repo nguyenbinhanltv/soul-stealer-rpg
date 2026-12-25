@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { BIOME_NAMES, DUEL } from '../../game/config';
+import { BIOME_NAMES, DAILY, DUEL } from '../../game/config';
 import type { EnemyKind } from '../../game/types';
 import { rankAt } from '../format';
 import { useFocusWhen } from '../hooks';
@@ -29,8 +29,10 @@ function RunSummary() {
   const wave = useHud((s) => s.wave);
   const season = useHud((s) => BIOME_NAMES[s.biome].meaning);
   const rank = useHud((s) => s.rank);
+  const onTrial = useHud((s) => s.onTrial);
   return (
     <p className="paused__run display-italic">
+      {onTrial && `${DAILY.meaning}: `}
       Wave {wave}, {season}, <span className="display" lang="vi">
         {rankAt(rank).name}
       </span>
@@ -54,7 +56,7 @@ export function Paused({ game, open, touch }: MenuScreenProps<GameCommands>) {
           <Button ref={resume} primary hint={touch ? undefined : 'Esc'} onClick={() => game.resume()}>
             Resume
           </Button>
-          <Button onClick={() => (duel ? game.duel(duel) : game.start())}>Restart</Button>
+          <Button onClick={() => (duel ? game.duel(duel) : game.again())}>Restart</Button>
           <Button onClick={() => game.openPicture()}>Paint this moment</Button>
           {duel && <Button onClick={() => game.leaveDuel()}>Back to the book</Button>}
           <Button onClick={() => game.toTitle()}>Back to title</Button>

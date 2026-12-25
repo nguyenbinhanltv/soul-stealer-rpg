@@ -80,6 +80,7 @@ export function SoundChoice({ onChange }: { onChange(level: SoundLevel): void })
 const SPAN_OPTIONS: readonly Option<Span>[] = [
   { value: 'all', name: 'All time', content: 'All time' },
   { value: 'week', name: 'This week', content: 'This week' },
+  { value: 'day', name: 'Trial of the day', content: 'Trial of the day' },
 ];
 
 export function SpanChoice({ onChange }: { onChange(span: Span): void }) {
