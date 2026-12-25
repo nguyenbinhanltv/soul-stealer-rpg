@@ -110,7 +110,7 @@ const BREATH: Record<BladeArchetype, { rate: number; tint: Color; recipe: SparkR
 const WAITS = 0.16;
 
 export function createRelics(kit: Kit): SceneSystem {
-  const { ctx, clock, uniforms, arcs, walls, marks, glints, seals, sparks, rubble, shards, debris, phantoms, blades } = kit;
+  const { ctx, clock, uniforms, arcs, walls, marks, glints, sparks, rubble, shards, debris, phantoms, blades } = kit;
   const { anchors, env } = ctx;
   const moon = new LiveBatch(ctx.scene, {
     name: 'moon',
@@ -235,57 +235,20 @@ export function createRelics(kit: Kit): SceneSystem {
     env.flash(x + dirX * 2, 1.1, z + dirZ * 2, FAMILY_COLORS.crush, 1.5, 0.5, 7);
   };
 
-  /** The whole pond is told: a pillar of gold round him, the drum on the ground, and light that climbs. */
-  const awaken = (pose: BladePose | undefined, first: boolean) => {
+  /** A little gold about the blade that has come to the last tier. The creature that rises is in spirits.ts. */
+  const awaken = (pose: BladePose, first: boolean) => {
     const { now } = clock;
-    const { root } = anchors;
-    const wall = walls.add('pillar', now, first ? 1.9 : 1, root.x, 0, root.z);
-    wall.born += WAITS;
-    wall.follow = root;
-    wall.from = 0.7;
-    wall.to = first ? 1.25 : 0.95;
-    wall.height = first ? 6.5 : 3.6;
-    wall.power = first ? 1.5 : 1;
-    wall.cover = 0.3;
-    wall.tint.copy(GOLD);
-    const count = first ? 16 : 7;
-    for (let i = 0; i < count; i++) {
-      const angle = i * 2.4;
-      const reach = rand(0.8, 1.5);
-      const from = rand(0, 0.4);
-      const thread = glints.add('comet', now, rand(0.6, 1), Math.sin(angle) * reach, from, Math.cos(angle) * reach, rand(0.025, 0.05));
-      thread.born += WAITS + (i / count) * 0.8;
-      thread.to.set(thread.from.x, from + rand(2.4, 4.4), thread.from.z);
-      thread.follow = root;
-      thread.tint.copy(GOLD);
-      thread.power = 0.9;
-      thread.pull = 0;
-    }
-    const drum = seals.stamp(now, first ? 2 : 1.2, root.x, root.z, first ? 3.1 : 2.1);
-    drum.tint.copy(GOLD);
-    drum.power = first ? 0.75 : 0.6;
-    drum.cover = 0.2;
-    for (let i = 0; i < (first ? 3 : 1); i++) {
-      const ring = marks.add('ring', now, 0.9, root.x, root.z, 3 + i * 1.7);
-      ring.born += WAITS + i * 0.16;
-      ring.from = 0.5;
-      ring.line = 0.3 - i * 0.06;
-      ring.tint.copy(GOLD);
-      ring.power = 0.9 - i * 0.2;
-    }
-    sparks.burst(RISING, first ? 30 : 12, root.x, 0.4, root.z, 0, 0.6, 0, GOLD, 1.2, WAITS, 0.9);
-    if (pose) {
-      const star = glints.add('star', now, 0.7, 0, 0, 0, first ? 3 : 2);
-      star.born += WAITS;
-      star.follow = pose.middle;
-      star.turn = Math.PI / 2;
-      star.tint.copy(GOLD);
-      star.power = 1.7;
-      star.cover = 0.5;
-      star.pull = 1;
-    }
-    env.flash(root.x, 1.8, root.z, GOLD, first ? 2.2 : 1.3, 0.9, 8);
-    if (first) env.glare(0.35);
+    const { x, y, z } = pose.middle;
+    const star = glints.add('star', now, 0.6, 0, 0, 0, first ? 1.8 : 1.3);
+    star.born += WAITS;
+    star.follow = pose.middle;
+    star.turn = Math.PI / 2;
+    star.tint.copy(GOLD);
+    star.power = 1.5;
+    star.cover = 0.5;
+    star.pull = 1;
+    sparks.burst(RISING, first ? 12 : 6, x, y, z, 0, 0.6, 0, GOLD, 0.8, WAITS, 0.3);
+    if (first) env.glare(0.25);
   };
 
   const breathe = ({ archetype, base, tip }: BladePose) => {
@@ -309,7 +272,10 @@ export function createRelics(kit: Kit): SceneSystem {
       } else if (event.type === 'hit' && event.source === 'peaks') shards.burst(BLOCKS, 4, event.x, event.y * 0.6, event.z, event.dirX, 0.5, event.dirZ, STONE, 0.5);
     },
     update({ alpha }, { moons }) {
-      for (const { bladeId, first } of waking) awaken(blades.find(bladeId), first);
+      for (const { bladeId, first } of waking) {
+        const pose = blades.find(bladeId);
+        if (pose) awaken(pose, first);
+      }
       waking.length = 0;
       const ahead = (alpha - 1) / 60;
       for (const state of moons) shine(state, ahead);

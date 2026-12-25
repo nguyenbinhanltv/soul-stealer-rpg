@@ -45,6 +45,7 @@ import { createLastStroke } from './last';
 import { createShockwaves } from './shockwaves';
 import { createSlashes } from './slashes';
 import { createSouls } from './souls';
+import { createSpirits } from './spirits';
 import { createSweeps } from './sweeps';
 import { createTelegraphs } from './telegraphs';
 import { createThrusts } from './thrusts';
@@ -66,6 +67,7 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createSlashes(kit),
     createTrails(kit),
     createCoils(kit),
+    createSpirits(kit),
     createSweeps(kit),
     createHomeward(kit),
     createThrusts(kit),
