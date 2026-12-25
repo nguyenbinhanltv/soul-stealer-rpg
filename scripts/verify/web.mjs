@@ -1,14 +1,14 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Forty-five parts play side by side, a few at a time, each on a page of its own; the
+// Forty-six parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running. The part `sharp`
 // draws four of the same scenes at twice the pixel density. It has to be asked for, and
 // it judges only next to another build, because what else runs on a machine changes daily.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, music, kills, ride, record, duel, crane, entrance, summer, beyond, siege, boss, rival, dragon, giant, omens, screens, ladder, speed or sharp
+//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, music, kills, ride, record, duel, crane, entrance, summer, beyond, siege, arms, boss, rival, dragon, giant, omens, screens, ladder, speed or sharp
 //   pnpm verify:web --against <build>    adds `sharp`, which fails if a scene takes 10 % longer than in the other build: a dist folder or an address
 //   pnpm verify:web --software           for machines without a graphics card: a small window, low quality, more patience, no verdict on speed
 //   pnpm verify:web --patience 4         waits four times as long for everything, on a machine that is busy with something else
@@ -4511,6 +4511,77 @@ async function playSiege(game) {
   await dispose(game, 'a siege');
 }
 
+/** What he sets out with: marks from duels open other arms, which are chosen on the title and kept. */
+async function playArms(game) {
+  const { page, until, shoot } = game;
+  const others = await Promise.all([open({ phone: [844, 390] }), open({ phone: [390, 844] }), open({ phone: [640, 320] })]);
+  const rack = ({ page: each }) => each.locator('.arms');
+  check('nobody is asked about arms before his first marks', (await rack(game).count()) === 0);
+  // Three marks for each of seven foes, as the book keeps them.
+  const earn = ({ page: each }) =>
+    each.evaluate(() => {
+      const { hud } = window.__HON_KIEM__;
+      hud.set({ duels: Object.fromEntries(['husk', 'wisp', 'kasa', 'brute', 'toad', 'mada', 'warden'].map((kind) => [kind, { time: 1, unscathed: true }])) });
+      localStorage.setItem('hon-kiem.duels', JSON.stringify(hud.get().duels));
+    });
+  await earn(game);
+  const choices = rack(game).getByRole('button');
+  await choices.first().waitFor();
+  await page.getByRole('button', { name: /Tam Tài/ }).click();
+  const told = await page.locator('.arms__told').innerText();
+  await page.waitForTimeout(400);
+  await shoot('arms');
+  check('marks from duels open five ways to begin, and each says what it gives and takes', (await choices.count()) === 5 && told.includes('A blade of every family') && told.includes('15 less health'), told.replaceAll('\n', ' '));
+
+  /** Whether the rack covers any other part of the title, or leaves the screen. */
+  const lies = ({ page: each }) =>
+    each.evaluate(() => {
+      const box = (element) => element.getBoundingClientRect();
+      const own = box(document.querySelector('.arms'));
+      const inside = own.left >= 0 && own.top >= 0 && own.right <= innerWidth && own.bottom <= innerHeight;
+      const others = [...document.querySelectorAll('.title .button, .title__name span, .title .choice--season .choice__option, .title .controls, .title__start p, .title__tools')].map(box).filter(({ width }) => width > 0);
+      const whole = others.every(({ left, top, right, bottom }) => left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight);
+      return { inside, whole, clear: others.every((other) => own.right <= other.left || other.right <= own.left || own.bottom <= other.top || other.bottom <= own.top) };
+    });
+  const wide = await lies(game);
+  check('the rack lies clear of the rest of the title', wide.inside && wide.whole && wide.clear, JSON.stringify(wide));
+  for (const [i, name] of ['arms-phone', 'arms-upright', 'arms-small'].entries()) {
+    await earn(others[i]);
+    await rack(others[i]).getByRole('button').nth(1).tap();
+    await others[i].page.waitForTimeout(400);
+    await others[i].shoot(name);
+    const place = await lies(others[i]);
+    check(`${['on a phone on its side', 'on an upright phone', 'on the smallest one'][i]} as well`, place.inside && place.whole && place.clear, JSON.stringify(place));
+    await others[i].page.close();
+  }
+
+  await page.reload();
+  await until((_, api) => api.hud.get().screen === 'title');
+  check('the choice is there again after a reload', (await page.getByRole('button', { name: /Tam Tài/ }).getAttribute('aria-pressed')) === 'true');
+  await page.getByRole('button', { name: /^Begin/ }).click();
+  await until((state) => state.phase === 'playing');
+  // Every wave that is survived makes him stronger, so he is asked at once.
+  const begun = await page.evaluate(() => {
+    const { blades, player } = window.__HON_KIEM__.sim.state;
+    return { families: blades.map(({ archetype }) => archetype).join(), health: player.maxHp };
+  });
+  await page.waitForTimeout(1200);
+  await shoot('arms-trinity');
+  check('he sets out with what was chosen', begun.families === 'slash,pierce,crush' && begun.health === 105, JSON.stringify(begun));
+  await page.evaluate(() => {
+    const { app } = window.__HON_KIEM__;
+    app.toTitle();
+    app.setArms('empty');
+    app.start();
+  });
+  await until((state) => state.intent.ready && state.blades.length === 0);
+  await page.waitForTimeout(600);
+  await page.keyboard.press('KeyX');
+  await until((state) => state.myriad.active);
+  check('without a blade he calls ten thousand', true);
+  await dispose(game, 'other arms');
+}
+
 /** Plays one part from a fresh page to its end, with the build at the address `beside` open next to it if there is one. */
 async function part(name, play, { beside, ...options } = {}) {
   if (only && !only.includes(name)) return;
@@ -4529,7 +4600,7 @@ async function part(name, play, { beside, ...options } = {}) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['boss', playBoss], ['beyond', playBeyond], ['siege', playSiege], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['boss', playBoss], ['beyond', playBeyond], ['siege', playSiege], ['arms', playArms], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['spiders', playSpiders], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['ferry', playFerry], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 const only = values.part?.split(',');
 const unknown = only?.filter((name) => ![...queue.map(([each]) => each), 'speed', 'sharp'].includes(name));
 if (unknown?.length) {

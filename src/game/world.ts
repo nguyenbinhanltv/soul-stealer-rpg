@@ -494,6 +494,7 @@ export function createWorld(): World {
       wave: { number: 1, remaining: 0, phase: 'intermission', timer: 0 },
       offer: null,
       blessings: createBlessings(),
+      arms: 'pair',
       oath: null,
       rank: { index: 0, points: 0, floor: 0, next: rankFrom(1), tempered: 0 },
       boss: null,

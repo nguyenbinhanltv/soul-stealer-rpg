@@ -6,6 +6,7 @@ import { BLADES, COUNTERS, FIRST_MET, GUARD, isLord, MAX_TIER, RECORD, RELICS, U
 import type { BladeArchetype, BladeTier, EnemyKind, Exhibit } from '../../game/types';
 import { count, roman, stopwatch } from '../format';
 import { useFocusWhen } from '../hooks';
+import { ArmsAhead } from '../parts/ArmsChoice';
 import { BladeGlyph } from '../parts/BladeGlyph';
 import { Button } from '../parts/Button';
 import { Laurels } from '../parts/Laurels';
@@ -120,6 +121,7 @@ function FoePage({ kind, game }: { kind: EnemyKind; game: GameCommands }) {
             <Button onClick={() => game.duel(kind)}>Cross swords</Button>
           </div>
           <Laurels kind={kind} marks={marksOf(duels, kind)} />
+          <ArmsAhead />
         </>
       ) : (
         <p className="record__advice">You have only heard of it. They say it comes from wave {FIRST_MET[kind]} on.</p>

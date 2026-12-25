@@ -4,13 +4,13 @@
  *
  * A tape is read by the same version of the rules that wrote it, so its form may change at any time.
  *
- *   season at the start, slashes by himself (0 or 1), then as often as something changes:
+ *   season at the start, slashes by himself (0 or 1), his arms, then as often as something changes:
  *   what changed and which keys are down (varint), the stick (2 bytes, if it moved), the season (1 byte, if it changed),
  *   for how many ticks (varint)
  */
-import { BIOME_ORDER } from './config';
+import { ARMS_ORDER, BIOME_ORDER } from './config';
 import { Math } from './exact';
-import type { BiomeId, PlayerInput, RunOptions, Sim, SimDebug } from './types';
+import type { ArmsId, BiomeId, PlayerInput, RunOptions, Sim, SimDebug } from './types';
 
 /** Hands off. A key that is missing here is an error to the compiler, so none can be forgotten on the tape. */
 const nothing = (): PlayerInput => ({ moveX: 0, moveZ: 0, slash: false, dash: false, dashHeld: false, volley: false, volleyHeld: false, wheel: false, myriad: false, formation: false, cycleTarget: false, toggleAuto: false });
@@ -63,9 +63,10 @@ class Recorder {
   /** Chosen by hand since the last tick. */
   private season = -1;
 
-  constructor(biome: BiomeId, autoSlash: boolean) {
+  constructor(biome: BiomeId, autoSlash: boolean, arms: ArmsId) {
     this.out.byte(BIOME_ORDER.indexOf(biome));
     this.out.byte(autoSlash ? 1 : 0);
+    this.out.byte(ARMS_ORDER.indexOf(arms));
   }
 
   private flush(): void {
@@ -147,7 +148,7 @@ export function recorded(sim: Sim): RecordedSim {
     },
     drainEvents: () => sim.drainEvents(),
     startRun(options: RunOptions = {}) {
-      recorder = new Recorder(options.biome ?? sim.state.biome, sim.state.player.autoSlash);
+      recorder = new Recorder(options.biome ?? sim.state.biome, sim.state.player.autoSlash, options.arms ?? 'pair');
       sim.startRun(options);
     },
     /** The board knows nothing of duels. */
@@ -208,7 +209,8 @@ export function playTape(sim: Sim, bytes: Uint8Array, seed: number, each: () => 
   const reader = new Reader(bytes);
   const biome = BIOME_ORDER[reader.byte(BIOME_ORDER.length - 1)];
   sim.state.player.autoSlash = reader.byte(1) === 1;
-  sim.startRun({ seed, biome });
+  const arms = ARMS_ORDER[reader.byte(ARMS_ORDER.length - 1)];
+  sim.startRun({ seed, biome, arms });
   const input = nothing();
   while (!reader.done) {
     const head = reader.number();

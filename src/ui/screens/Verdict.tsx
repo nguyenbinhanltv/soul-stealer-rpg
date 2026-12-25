@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { stopwatch } from '../format';
 import { useFocusWhen } from '../hooks';
+import { ArmsAhead } from '../parts/ArmsChoice';
 import { Button } from '../parts/Button';
 import { Laurels } from '../parts/Laurels';
 import { useHud, type GameCommands } from '../store';
@@ -28,6 +29,8 @@ export function Verdict({ game, open }: MenuScreenProps<GameCommands>) {
   if (!last.current) return null;
   const { kind, time, marks, before, best } = last.current;
   const { name, meaning } = PAGES[kind];
+  // What he has shown before stays his, whether he did it again or not.
+  const earned = (['won', 'swift', 'unscathed'] as const).filter((each) => marks[each] && !before[each]).length;
   const faster = marks.won && best !== null && time < best;
 
   return (
@@ -48,6 +51,7 @@ export function Verdict({ game, open }: MenuScreenProps<GameCommands>) {
         </p>
       </div>
       <Laurels kind={kind} marks={marks} before={before} />
+      <ArmsAhead earned={earned} />
       <div className="menu__actions" inert={!armed}>
         <Button ref={again} primary onClick={() => game.duel(kind)}>
           Again

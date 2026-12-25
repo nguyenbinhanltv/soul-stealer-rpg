@@ -12,7 +12,7 @@ import { outcomeOf } from '../game/replay';
 import { createSim } from '../game/sim';
 import { recorded } from '../game/tape';
 import { answerTo } from '../game/wounds';
-import type { BiomeId, EliteTrait, EnemyKind, Exhibit, GameEvent, OfferState, PlayerInput } from '../game/types';
+import type { ArmsId, BiomeId, EliteTrait, EnemyKind, Exhibit, GameEvent, OfferState, PlayerInput } from '../game/types';
 import { Ladder } from '../net/ladder';
 import { createActorSystems } from '../render/actors';
 import { Flinch } from '../render/actors/flinch';
@@ -32,6 +32,7 @@ import { createWorldSystems } from '../render/world';
 import { count, rankAt, roman } from '../ui/format';
 import { readPanels } from '../ui/panels';
 import { PLEDGE, type FightSample, type GameCommands, type HudBanner, type HudStore, type Screen } from '../ui/store';
+import { readArms, writeArms } from './arms';
 import { enter, judge, readDuels, writeDuels } from './duels';
 import { ALWAYS, Feeling, LAST_OF_WAVE, type Feel } from './feel';
 import { InputController } from './input';
@@ -246,7 +247,8 @@ export class GameApp implements GameCommands {
     };
     applyMotion();
     motion.addEventListener('change', applyMotion, options);
-    this.hud.set({ screen: 'loading', progress: 0, error: null, best: readRecord(), souls: readSouls(readRecord()), duels: readDuels(), quality, sound: this.sound.level });
+    const duels = readDuels();
+    this.hud.set({ screen: 'loading', progress: 0, error: null, best: readRecord(), souls: readSouls(readRecord()), duels, arms: readArms(duels), quality, sound: this.sound.level });
     this.ladder = new Ladder(this.hud);
     if (new URLSearchParams(location.search).has('automation')) {
       Object.assign(window, { __HON_KIEM__: { app: this, sim: this.sim, hud: this.hud } });
@@ -310,7 +312,7 @@ export class GameApp implements GameCommands {
     this.endRun();
     this.toBeat = this.hud.get().best;
     this.presented.clear();
-    this.sim.startRun({ seed: this.ladder.begin(), biome: this.sim.state.biome });
+    this.sim.startRun({ seed: this.ladder.begin(), biome: this.sim.state.biome, arms: this.hud.get().arms });
     this.setOut();
   }
 
@@ -455,6 +457,11 @@ export class GameApp implements GameCommands {
     if (!ctx) return;
     ctx.quality = settings;
     for (const system of this.systems) system.setQuality?.(settings);
+  }
+
+  setArms(arms: ArmsId): void {
+    writeArms(arms);
+    this.hud.set({ arms });
   }
 
   setSound(level: SoundLevel): void {

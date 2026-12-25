@@ -4,6 +4,13 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: Khai Phong, other ways to begin
+
+- The marks he wins in duels now open something: four more ways to begin a run, chosen on the title. *Độc Nguyệt*, one moon sabre of the second tier for a little health; *Cô Sơn*, a single mountain breaker and more health; *Tam Tài*, a blade of every family for a little health; *Vô Kiếm*, no blade at all, but ten thousand swords that can be called at once. What each gives and takes stands beside it, and whoever has not won enough marks sees how many are missing.
+- Each is another way to play and not a better one. 80 bot runs each, by the wave in the middle: 22 with the usual arms, 22 with the lone moon and with the lone mountain, 20 with every family, 20 with empty hands. With 30 less health instead of 15 the three families fell to wave 19, so that was too much.
+- The choice goes into the tape, so such runs count on the leaderboard.
+- `ARMS` in `src/game/config.ts`, `src/engine/arms.ts` for what is open, tests in `tests/arms.test.ts`, pictures from `pnpm verify:web --part arms`.
+
 ### 2026-12-25: Vi Công, a siege that takes turns
 
 - Shots come one after the other: at most two are in the making at once, bolts and umbrellas together, and they set out at least 0.35 s apart. So each of them can be cut, turned or stepped round, however many lanterns there are.

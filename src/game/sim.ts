@@ -2,7 +2,7 @@
 import { addBlade, dropWeakest, updateArsenal } from './arsenal';
 import { createBlade, rememberPose, setBladePhase } from './blade';
 import { beginOffer, bless } from './blessings';
-import { DUEL, MAX_BLADES, rankFrom, SOUL, TICK, VOLLEY } from './config';
+import { ARMS, DUEL, MAX_BLADES, rankFrom, SOUL, TICK, VOLLEY } from './config';
 import { updateCores } from './cores';
 import { callCrane, mournFor, rememberCrane, updateCrane } from './crane';
 import { updateCrescents } from './crescent';
@@ -48,10 +48,6 @@ const TITLE_BLADES: BladeSet = [
   ['crush', 3],
   ['pierce', 4],
   ['slash', 2],
-];
-const STARTING_BLADES: BladeSet = [
-  ['slash', 1],
-  ['pierce', 1],
 ];
 const FIRST_INTERMISSION = 1.8;
 /** An enemy's hit flash fades within this many seconds. */
@@ -298,6 +294,7 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   state.volley.cooldown = VOLLEY.cooldown;
   Object.assign(state.formation, createFormation());
   Object.assign(state.blessings, createBlessings());
+  state.arms = 'pair';
   state.oath = null;
   Object.assign(state.rank, { index: 0, points: 0, floor: 0, next: rankFrom(1), tempered: 0 });
   Object.assign(state.stats, { time: 0, kills: 0, bossKills: 0, merges: 0, damageDealt: 0, damageTaken: 0 });
@@ -318,10 +315,18 @@ function show(w: World, page: Exhibit, acting: boolean): void {
 }
 
 function startRun(w: World, options: RunOptions = {}): void {
-  reset(w, options.seed ?? w.state.seed + 1, STARTING_BLADES);
-  w.state.phase = 'playing';
-  w.state.wave.timer = FIRST_INTERMISSION;
+  const { state } = w;
+  const { arms = 'pair', seed = state.seed + 1 } = options;
+  const { blades, health, intent } = ARMS[arms];
+  reset(w, seed, blades);
+  state.arms = arms;
+  state.player.maxHp += health;
+  state.player.hp = state.player.maxHp;
+  Object.assign(state.intent, { charge: intent, ready: intent >= 1 });
+  state.phase = 'playing';
+  state.wave.timer = FIRST_INTERMISSION;
   emit(w, { type: 'runStart' });
+  if (state.intent.ready) emit(w, { type: 'intentReady' });
   if (options.biome) changeSeason(w, options.biome);
 }
 
