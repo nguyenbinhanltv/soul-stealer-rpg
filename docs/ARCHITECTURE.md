@@ -331,6 +331,15 @@ Browsers send no events for a gamepad. `PadReader` (`engine/gamepad.ts`) asks fo
 - When nobody is left and he puts his sword away, the camera comes close (`HUSH`), and goes back as soon as he moves or anybody rises.
 - When a boss rises, `present` lays an entrance over the shot of the moment (`src/render/entrance.ts`): the usual camera goes on underneath, and `enter` mixes the two by how much of the entrance there is, so it can end at any time without a jump. `GameApp` hands the simulation empty input as long as `presenting` holds. The simulation knows nothing of it; `tests/entrance.test.ts` makes sure that no boss strikes before the camera is back.
 - The haze thins as the camera steps back, so distant views stay clear.
+- `linger` goes a little way to where the last of a wave fell. It is laid over the shot of the moment just before it is drawn, as an entrance is, so nothing has to be eased back.
+
+## How a blow feels
+
+`src/engine/feel.ts` is one table from an event to what the camera and the clock make of it: `shake`, `kick`, `stop` (time stands still), `crawl` (time slows down). `GameApp.feel` applies it, and `react` is left with words and pictures.
+
+- `Feeling` remembers only what it needs to know how somebody fell: the last blow, and who fell in the last quarter of a second. It lives outside the simulation, which goes on in whole ticks and knows nothing of stops.
+- Stops are rationed, one in 0.28 seconds. In between, only one with more `weight` gets through: a kill after a critical blow, and always a parry or the end of a lord.
+- With reduced motion the last of a wave gets no slow motion and no look aside, and every shake is a seventh of itself.
 
 ## Sound
 

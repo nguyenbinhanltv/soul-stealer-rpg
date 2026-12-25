@@ -2,7 +2,7 @@
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
-import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, GROVE, GUARD, IAIDO, INTENT, isBoss, isLord, ISSEN, LAST, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
+import { AEGIS, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FORMATIONS, GATE, GROVE, GUARD, IAIDO, INTENT, isBoss, isBossWave, isLord, ISSEN, LAST, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL } from '../game/config';
 import { bondOf, isBonded, wakenedBy } from '../game/bonds';
 import { bellRested } from '../game/formation';
 import { isCutReady } from '../game/issen';
@@ -30,6 +30,7 @@ import { createWorldSystems } from '../render/world';
 import { count, rankAt, roman } from '../ui/format';
 import { PLEDGE, type FightSample, type GameCommands, type HudBanner, type HudStore, type Screen } from '../ui/store';
 import { enter, judge, readDuels, writeDuels } from './duels';
+import { ALWAYS, Feeling, LAST_OF_WAVE, type Feel } from './feel';
 import { InputController } from './input';
 import { Ledger, Recent, windupsOf } from './ledger';
 import { readRecord, surpasses, writeRecord, type RunRecord } from './record';
@@ -102,6 +103,8 @@ export class GameApp implements GameCommands {
   private accumulator = 0;
   private hitstop = 0;
   private hitstopRest = 0;
+  private hitstopWeight = 0;
+  private readonly feeling = new Feeling();
   /** What has been explained in this run. Once is enough. */
   private readonly told = new Set<string>();
   /** How often he has dashed in this run. */
@@ -318,6 +321,7 @@ export class GameApp implements GameCommands {
   private setOut(): void {
     this.paused = false;
     this.hitstop = 0;
+    this.feeling.clear();
     this.told.clear();
     this.dashes = this.claws = this.volleys = 0;
     this.slowLeft = 0;
@@ -607,6 +611,7 @@ export class GameApp implements GameCommands {
     this.foeNow = foeNow;
 
     this.ledger.advance(simDt);
+    this.feeling.advance(simDt);
     for (const event of this.sim.drainEvents()) {
       this.ledger.onEvent(event);
       this.react(event);
@@ -641,40 +646,17 @@ export class GameApp implements GameCommands {
     this.publish(dt);
   }
 
-  /** Camera, hit-stop and announcements. The systems handle everything else. */
+  /** Announcements, and what the camera and the picture make of an event. How it feels is up to `feel.ts`; the systems handle everything else. */
   private react(event: GameEvent): void {
     const { rig } = this;
+    const feel = this.feeling.of(event);
+    if (feel) this.feel(feel);
     switch (event.type) {
-      case 'hit':
-        if (event.source === 'katana') rig.kick(event.dirX, event.dirZ, event.crit ? 0.14 : 0.06);
-        if (event.crit) this.freeze(0.045);
-        break;
       case 'counter':
         this.explain('counter', COUNTERS[event.family].name, COUNTERS[event.family].rule);
-        if (event.climax) {
-          rig.shake(event.family === 'crush' ? 0.46 : 0.2);
-          rig.kick(event.dirX, event.dirZ, 0.12);
-          this.freeze(0.06);
-        }
-        break;
-      case 'bladeImpact':
-        if (event.archetype === 'crush') {
-          rig.shake(0.34);
-          this.freeze(0.05);
-        }
         break;
       case 'awaken':
         this.explain('relic', RELICS[event.family].name, RELICS[event.family].rule);
-        rig.shake(event.first ? 0.4 : 0.2);
-        if (event.first) this.freeze(0.1);
-        break;
-      case 'relic':
-        rig.shake(event.family === 'crush' ? 0.5 : event.family === 'pierce' ? 0.38 : 0.16);
-        if (event.family === 'crush') rig.kick(event.dirX, event.dirZ, 0.16);
-        break;
-      case 'recallCleave':
-        rig.shake(0.3);
-        this.freeze(0.06);
         break;
       case 'bladeReturn':
         this.explain('formation', 'Kiếm Trận', 'Your blades know three formations');
@@ -686,31 +668,15 @@ export class GameApp implements GameCommands {
         this.announce('formation', name, rule);
         break;
       }
-      case 'bellRing':
-        rig.shake(0.32);
-        rig.kick(event.dirX, event.dirZ, 0.18);
-        this.freeze(0.07);
-        break;
       case 'toll':
-        if (!event.full) {
-          rig.shake(0.08);
-          break;
-        }
+        if (!event.full) break;
         this.explain('toll', TOLL.name, 'All who hear it reel, and leave one more soul');
-        rig.shake(0.5);
-        rig.kick(event.dirX, event.dirZ, 0.14);
-        this.freeze(0.07);
         this.stillness.begin(event.x, event.z);
         break;
       case 'bambooCut':
         if (event.by === 'foe') this.explain('grove', GROVE.breaks.name, 'What a foe breaks falls on friend and foe: mind the red strip');
-        else if (event.by === 'cut') rig.kick(Math.sin(event.heading), Math.cos(event.heading), 0.05);
-        break;
-      case 'bambooFall':
-        rig.shake(event.by === 'lord' ? 0.05 : Math.min(0.24, 0.09 + 0.05 * event.count));
         break;
       case 'bambooSpring':
-        rig.kick(event.dirX, event.dirZ, 0.12);
         this.explain('grove', GROVE.spring.name, 'Dash past a stalk, and you may dash again at once');
         break;
       case 'wheelReady':
@@ -720,53 +686,22 @@ export class GameApp implements GameCommands {
         if (event.trait) this.explain('elite', ...ELITES[event.trait]);
         else if (event.kind === 'kasa') this.explain('elite', RUSH.name, 'Lure it into a stone lantern, and it reels');
         else if (event.kind === 'toad') this.explain('elite', TOAD.name, 'It swallows loose souls. Fell it, and they come back');
-        else if (event.kind === 'gate') {
-          this.explain('elite', GATE.name, 'Strike when its doors open, or smash them in');
-          rig.shake(0.4);
-        }
+        else if (event.kind === 'gate') this.explain('elite', GATE.name, 'Strike when its doors open, or smash them in');
         break;
       case 'seized':
         this.explain('elite', MADA.name, 'It has you by the legs: dash to tear free');
-        rig.shake(0.3);
         break;
       case 'drain':
-        rig.shake(0.16);
         this.post.feedback.hurt = Math.max(this.post.feedback.hurt, 0.5);
-        break;
-      case 'freed':
-        if (!event.torn) break;
-        rig.shake(0.26);
-        this.freeze(0.05);
         break;
       case 'dredge':
         this.explain('counter', 'Phá Sơn', 'A breaker on the water throws ghosts out of it');
-        rig.shake(0.24);
-        break;
-      case 'crash':
-        rig.shake(0.24);
         break;
       case 'collide':
-        rig.shake(event.otherId ? 0.08 + 0.06 * event.count : 0.2);
         if (event.otherId) this.explain('counter', TRUNG_LANG.name, TRUNG_LANG.rule);
-        if (event.count > 1) this.freeze(0.04);
         break;
       case 'enemyWindup':
         if (event.attack === 'claw' && ++this.claws === 5) this.explain('turned', PARRY.name, 'Slash as the ring closes, and the blow turns aside');
-        break;
-      case 'enemyAttack':
-        if (event.attack === 'exhale') rig.shake(0.3);
-        break;
-      case 'kill':
-        if (event.kind !== 'gate') break;
-        rig.shake(0.7);
-        this.freeze(0.12);
-        break;
-      case 'spill':
-        rig.shake(0.14 + 0.02 * event.souls);
-        this.freeze(0.05);
-        break;
-      case 'wardBreak':
-        rig.shake(0.2);
         break;
       case 'edgeFull':
         this.explain('edge', CRESCENT.name, 'The katana is full of souls: its third cut lets them fly');
@@ -776,32 +711,13 @@ export class GameApp implements GameCommands {
           if (event.form !== 'fall') this.explain('iaido', TAM_THUC.name, TAM_THUC.rule);
           break;
         }
-        rig.shake(0.22);
-        rig.kick(Math.sin(event.facing), Math.cos(event.facing), 0.22);
         this.explain('iaido', IAIDO.name, 'Stand still, out of reach, and your next cut is drawn');
         break;
       case 'boltTurned':
-        rig.shake(0.2);
-        rig.kick(Math.sin(event.facing), Math.cos(event.facing), 0.16);
-        this.freeze(0.06);
         this.explain('turned', DIPPER.name, 'Slash as fire reaches you, and it flies back');
-        break;
-      case 'parry':
-        rig.shake(0.34);
-        rig.kick(-Math.sin(event.facing), -Math.cos(event.facing), 0.24);
-        this.freeze(0.1);
-        break;
-      case 'returnEnd':
-        if (event.hit) rig.shake(0.14);
-        break;
-      case 'crescent':
-        rig.shake(0.3);
-        rig.kick(Math.sin(event.facing), Math.cos(event.facing), 0.2);
-        this.freeze(0.05);
         break;
       case 'still':
         this.stillness.begin(event.x, event.z);
-        this.freeze(0.1);
         this.explain('still', STILL.name, 'A dodge at the last moment stills the pond');
         break;
       case 'intentReady':
@@ -810,14 +726,6 @@ export class GameApp implements GameCommands {
       case 'myriad':
         this.stillness.begin(event.x, event.z);
         this.announce('myriad', MYRIAD.name, MYRIAD.meaning);
-        rig.shake(0.3);
-        break;
-      case 'myriadRise':
-        rig.shake(0.36);
-        break;
-      case 'myriadFall':
-        rig.shake(1);
-        this.freeze(0.13);
         break;
       case 'volleyLaunch':
         if (event.count >= 2 && ++this.volleys === 4) this.explain('point', POINT.name, 'Hold the volley: every blade gets a foe of its own');
@@ -832,19 +740,11 @@ export class GameApp implements GameCommands {
         break;
       case 'rideStart':
         this.told.add(RIDE.name);
-        rig.kick(event.dirX, event.dirZ, 0.14);
         break;
       case 'craneCome':
         this.announce('crane', CRANE.name, 'A spirit crane has come to watch your back');
         break;
-      case 'craneStrike':
-        if (event.guards) rig.shake(0.12);
-        break;
-      case 'rideEnd':
-        if (event.shoots) rig.kick(event.dirX, event.dirZ, 0.2);
-        break;
       case 'issen': {
-        rig.kick(event.dirX, event.dirZ, 0.2);
         const lord = this.sim.state.enemies.find(({ id, kneels }) => kneels > 0 && event.enemyIds.includes(id));
         if (!lord) break;
         this.slowLeft = 1.5;
@@ -852,9 +752,6 @@ export class GameApp implements GameCommands {
         break;
       }
       case 'kneel':
-        rig.shake(0.55);
-        this.freeze(0.16);
-        this.slowLeft = 0.8;
         this.stillness.begin(event.x, event.z);
         this.explain('last', LAST.name, 'Its strength is spent: dash through it, once more');
         break;
@@ -863,67 +760,11 @@ export class GameApp implements GameCommands {
         break;
       case 'guardRise':
         this.explain('guard', GUARD[event.kind].name, GUARD[event.kind].meaning);
-        rig.shake(event.kind === 'rival' ? 0.14 : 0.34);
-        break;
-      case 'guardPass':
-        rig.shake(0.1);
-        break;
-      case 'guardStrike':
-        rig.shake({ warden: 0.7, rival: 0.42, dragon: 0.24, giant: 0.75 }[event.kind]);
-        if (event.kind === 'warden') rig.kick(Math.sin(event.facing), Math.cos(event.facing), 0.3);
-        if (event.count > 0) this.freeze(event.kind === 'dragon' ? 0.05 : 0.11);
-        break;
-      case 'issenLand':
-        rig.shake(0.36);
-        rig.kick(event.dirX, event.dirZ, -0.22);
-        this.freeze(0.1);
-        break;
-      case 'wheelForm':
-        rig.shake(0.25);
-        break;
-      case 'wheelRelease':
-        rig.shake(0.32);
-        this.freeze(0.05);
-        break;
-      case 'groundImpact':
-        rig.shake(event.hostile ? 0.45 : 0.3);
-        break;
-      case 'skyfall':
-        rig.shake(0.42);
-        this.freeze(0.04);
-        break;
-      case 'artDraw':
-        rig.shake(event.round ? 0.18 : 0.5);
-        break;
-      case 'artStrike':
-        rig.shake(0.36);
-        break;
-      case 'rivalCut':
-        rig.shake(event.shadow ? 0.16 : 0.34);
-        rig.kick(Math.sin(event.facing), Math.cos(event.facing), event.shadow ? 0.06 : 0.16);
-        break;
-      case 'fangRecall':
-        rig.shake(0.24);
-        break;
-      case 'splash':
-        rig.shake(0.16 * event.size);
-        break;
-      case 'jet':
-        rig.shake(0.22);
-        break;
-      case 'billow':
-        rig.shake(0.34);
         break;
       case 'playerHit':
-        rig.shake(0.5);
-        rig.kick(event.dirX, event.dirZ, 0.3);
         this.post.feedback.hurt = 1;
-        this.freeze(0.07);
         break;
       case 'playerDeath':
-        rig.shake(0.7);
-        this.freeze(0.25);
-        this.slowLeft = 1.1;
         this.input.enabled = false;
         this.endRun();
         if (this.sim.state.duel) this.settle(null);
@@ -931,7 +772,6 @@ export class GameApp implements GameCommands {
         break;
       case 'duelWon':
         writeSouls(this.hud.get().souls);
-        this.slowLeft = Math.max(this.slowLeft, 0.9);
         this.verdictLeft = isBoss(event) ? VERDICT.boss : VERDICT.others;
         this.input.enabled = false;
         this.won = { unscathed: event.unscathed };
@@ -941,23 +781,18 @@ export class GameApp implements GameCommands {
         break;
       case 'waveClear':
         this.explain('temper', TEMPER.name, 'Every wave you survive makes you stronger');
+        // The end of a boss has a picture of its own.
+        if (!isBossWave(event.number)) this.linger();
         break;
       case 'bossSpawn':
-        rig.shake(0.6);
         this.present(event.enemyId);
         this.announce(rig.presenting ? 'entrance' : 'boss', event.name, event.epithet);
         break;
       case 'bossPhase':
-        rig.shake(0.7);
         if (this.sim.state.rival) this.announce('phase', 'It remembers everything', 'Its shadows strike with it');
         else if (this.sim.state.dragon) this.announce('phase', 'The flood obeys it', 'Look for the gap in every wall of water');
         else if (this.sim.state.giant) this.announce('phase', 'The graves open', 'Run for the gap before the bones close');
         else this.announce('phase', 'The lantern burns red', 'Its strikes come faster');
-        break;
-      case 'bossDefeated':
-        rig.shake(1);
-        this.freeze(0.22);
-        this.slowLeft = 1.3;
         break;
       case 'zoneClear': {
         const omen = omenOf(this.sim.state.seed, event.number + 1);
@@ -972,26 +807,19 @@ export class GameApp implements GameCommands {
         break;
       case 'sworn': {
         const { name, gives, takes } = OATHS[event.oath];
-        rig.shake(0.4);
-        this.freeze(0.08);
         this.announce('oath', name, `${gives}. ${takes}`);
         break;
       }
       case 'blessing': {
         const { name, first, again } = BLESSINGS[event.blessing];
-        rig.shake(0.24);
         this.announce('blessing', event.level > 1 ? `${name} ${roman(event.level)}` : name, event.level > 1 ? again : first);
         break;
       }
       case 'bond': {
         const { name, effect } = BONDS[event.bond];
-        rig.shake(0.4);
         this.announce('bond', name, effect);
         break;
       }
-      case 'mailStruck':
-        rig.shake(0.24);
-        break;
       case 'rankUp': {
         const { name, meaning } = rankAt(event.index);
         this.announce('rank', name, meaning);
@@ -1006,10 +834,7 @@ export class GameApp implements GameCommands {
         break;
       case 'biome':
         this.env.setBiome(event.biome, event.x, event.z, event.passage, event.omen);
-        if (event.passage) {
-          rig.behold(BEHOLD);
-          rig.shake(0.3);
-        }
+        if (event.passage) rig.behold(BEHOLD);
         if (event.omen && event.omen !== this.hud.get().omen) this.announce('omen', OMENS[event.omen].name, OMENS[event.omen].rule);
         this.hud.set({ biome: event.biome, omen: event.omen });
         break;
@@ -1018,11 +843,28 @@ export class GameApp implements GameCommands {
     }
   }
 
-  /** Brief freeze on heavy hits, rationed so busy fights keep flowing. */
-  private freeze(seconds: number): void {
-    if (this.hitstopRest > 0 && seconds < 0.1) return;
+  private feel({ shake, kick, stop, weight = 0, crawl = 0 }: Feel): void {
+    if (shake) this.rig.shake(shake);
+    if (kick) this.rig.kick(...kick);
+    if (stop) this.freeze(stop, weight);
+    this.slowLeft = Math.max(this.slowLeft, crawl);
+  }
+
+  /** Brief stop on heavy hits, rationed so busy fights keep flowing: soon after another one only what weighs more gets through. */
+  private freeze(seconds: number, weight: number): void {
+    if (this.hitstopRest > 0 && weight <= this.hitstopWeight && weight < ALWAYS) return;
     this.hitstop = Math.max(this.hitstop, seconds);
     this.hitstopRest = 0.28;
+    this.hitstopWeight = weight;
+  }
+
+  /** The last of a wave has fallen: time crawls, the view goes there, and a ring runs out from the place. Not if motion is to be kept low. */
+  private linger(): void {
+    const { grave } = this.feeling;
+    if (!grave || this.rig.shakeScale !== 1) return;
+    this.feel({ crawl: LAST_OF_WAVE });
+    this.rig.linger(grave.x, grave.z);
+    this.stillness.begin(grave.x, grave.z, 0.6);
   }
 
   /** Shows how a boss rises, the first time in a run that this one does. */

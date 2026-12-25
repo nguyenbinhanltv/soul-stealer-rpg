@@ -39,6 +39,7 @@ export class Stillness {
   hearsay = false;
   private rumour = 0;
   private age: number = RING.life;
+  private force = 1;
   private readonly from = new Vector3();
   private readonly seen = new Vector3();
 
@@ -47,9 +48,11 @@ export class Stillness {
     return MathUtils.lerp(1, HUSH, Math.max(this.depth, this.ink, this.call));
   }
 
-  begin(x: number, z: number): void {
+  /** Sends a ring through the picture, from a place on the pond. */
+  begin(x: number, z: number, strength = 1): void {
     this.from.set(x, 1, z);
     this.age = 0;
+    this.force = strength;
   }
 
   /** Lets the ink stay for so many seconds of the game. */
@@ -84,6 +87,6 @@ export class Stillness {
     }
     this.seen.copy(this.from).project(camera);
     const run = 1 - (1 - t) ** 2;
-    ring.set(this.seen.x * 0.5 + 0.5, this.seen.y * 0.5 + 0.5, MathUtils.lerp(RING.from, RING.reach, run), (1 - t) ** 1.5 * strength);
+    ring.set(this.seen.x * 0.5 + 0.5, this.seen.y * 0.5 + 0.5, MathUtils.lerp(RING.from, RING.reach, run), (1 - t) ** 1.5 * strength * this.force);
   }
 }

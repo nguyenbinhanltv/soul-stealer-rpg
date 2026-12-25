@@ -4,6 +4,16 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: kills that land
+
+- Until now only a gate and a lord stopped time when they fell; everybody else went like smoke. Now whoever falls by his own hand is felt in the hand: time stands still for 47 to 88 thousandths of a second and the view is pushed the way the blow went, more for a stone brute or an elite than for a lantern. What his flying blades fell further off is only seen, unless it is heavy.
+- Three who fall within a quarter of a second are one great blow.
+- The last of a wave gets a moment of its own: time crawls at a third of its pace, the view goes a little way to where it fell, and a ring runs out from there. After a second all is as before.
+- In a busy fight a stop is still rationed, one in 0.28 seconds, but now a kill outweighs the critical blow that brought it.
+- Whoever asks the system for less motion gets neither the slow motion nor the look aside.
+- What every event does to camera and clock was scattered over 270 lines of `GameApp`. Now it is one table, a plain function of the event, in `src/engine/feel.ts`. No change to the rules, and the clock of the simulation still goes in whole ticks. Tests in `tests/feel.test.ts` and `tests/camera.test.ts`, a picture from `pnpm verify:web --part kills`.
+- Chosen with 17 of 20 points, first of the open proposals: full marks for feel, cost and scope, few for looks.
+
 ### 2026-12-25: Chiến Khúc, music that follows the fight
 
 - Every lord has a theme of his own. The warden marches, stone on stone, with a low bell for a tune. The reflection is a duel for one string: each phrase is answered by the same one upside down, first when it is over and later while it still sounds. The dragon comes in waves of three and three and two, with a flute high above the water. The giant takes two steps, rattles its bones and cries. All of them press on once half the lord's strength is gone.

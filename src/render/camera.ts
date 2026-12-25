@@ -82,6 +82,8 @@ const SHARES = [0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6];
 const COMPOSED_ASPECT = 1.45;
 const NARROWEST = 0.46;
 
+/** The last look at the last of a wave: seconds in all, until it is there and until it goes; share of the way, but no more metres than that; and how much nearer. */
+const PARTING = { lasts: 1.15, comes: 0.2, goes: 0.55, share: 0.32, farthest: 1.7, nearer: 0.11 };
 /** How near and how far a hand may take the camera, how far from the middle and how high it may look, and how softly it follows. */
 const ROAM = { near: 1.5, far: 24, field: 12, low: 0.15, high: 5, above: 0.3, steepest: 1.5, ease: 12 };
 
@@ -118,6 +120,8 @@ export class CameraRig {
   /** Whoever is on the page shows what it does, which is seen from above. */
   private acting = false;
   private raised = 0;
+  /** The last look at the last of a wave: where he fell, and for how long that has been so. */
+  private readonly parting = { x: 0, z: 0, age: PARTING.lasts };
   /** Seconds left of the look at a new season. */
   private beheld = 0;
   /** The entrance a boss makes, and the shot of it. */
@@ -155,6 +159,11 @@ export class CameraRig {
   /** Steps back for a while, unless motion is to be kept low. */
   behold(seconds: number): void {
     if (this.shakeScale === 1) this.beheld = seconds;
+  }
+
+  /** Goes a little way towards the last of a wave, and a little nearer, and lets go again. */
+  linger(x: number, z: number): void {
+    Object.assign(this.parting, { x, z, age: 0 });
   }
 
   /** Leaves the ronin for a moment and shows how a boss rises, unless motion is to be kept low. Says whether it does. */
@@ -365,11 +374,20 @@ export class CameraRig {
   }
 
   /** Mixes the entrance of a boss, or its end, into the picture. Returns how much of a shake is left for the closer view. */
-  private enter({ simDt }: FrameInfo, { enemies, phase }: Readonly<SimState>): number {
+  private enter({ dt, simDt }: FrameInfo, { enemies, phase }: Readonly<SimState>): number {
     const { eye, focus, scene, shot, view } = this;
     Object.assign(view, shot);
     eye.copy(focus);
-    const { finale, rising } = this;
+    const { finale, parting, rising } = this;
+    parting.age = phase === 'playing' ? Math.min(PARTING.lasts, parting.age + dt) : PARTING.lasts;
+    if (parting.age < PARTING.lasts) {
+      const share = MathUtils.smoothstep(parting.age, 0, PARTING.comes) * (1 - MathUtils.smoothstep(parting.age, PARTING.goes, PARTING.lasts));
+      const [dx, dz] = [parting.x - focus.x, parting.z - focus.z];
+      const way = Math.min(PARTING.share, PARTING.farthest / Math.max(PARTING.farthest, Math.hypot(dx, dz)));
+      eye.x += dx * way * share;
+      eye.z += dz * way * share;
+      view.distance *= 1 - PARTING.nearer * share;
+    }
     if (finale) {
       finale.advance(simDt);
       if (phase === 'playing' && !finale.over) return this.mix(finale.stage(scene), finale.presence, finale.x, finale.z);

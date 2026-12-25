@@ -118,4 +118,28 @@ describe('camera', () => {
       }
     });
   });
+
+  it('goes a little way towards the last of a wave, and comes back to him', () => {
+    const field = new Field();
+    const { state } = field;
+    const camera = new PerspectiveCamera(30, 16 / 9, 0.5, 140);
+    const rig = new CameraRig(camera);
+    const root = new Vector3(state.player.x, 0, state.player.z);
+    const frame = () => {
+      rig.update({ dt: TICK, simDt: TICK, time: 0, alpha: 1, foeAlpha: 1, foeDt: TICK }, state, { root } as PlayerAnchors);
+      return camera.position.clone();
+    };
+    for (let i = 0; i < 120; i++) frame();
+    const home = frame();
+    // As far away as anybody can fall.
+    rig.linger(13, 0);
+    const way = Array.from({ length: 90 }, frame);
+    const aside = way.map(({ x }) => x - home.x);
+    expect(Math.max(...aside)).toBeGreaterThan(1);
+    expect(Math.max(...aside)).toBeLessThan(1.8);
+    // Nearer, and never in a jump.
+    expect(Math.min(...way.map(({ y }) => y))).toBeLessThan(home.y - 0.8);
+    way.forEach((at, i) => expect(at.distanceTo(way[i - 1] ?? home)).toBeLessThan(0.4));
+    expect(way.at(-1)!.distanceTo(home)).toBeLessThan(0.02);
+  });
 });

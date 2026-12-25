@@ -1,14 +1,14 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Forty parts play side by side, a few at a time, each on a page of its own; the
+// Forty-one parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running. The part `sharp`
 // draws four of the same scenes at twice the pixel density. It has to be asked for, and
 // it judges only next to another build, because what else runs on a machine changes daily.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
-//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, music, ride, record, duel, crane, entrance, summer, boss, rival, dragon, giant, omens, screens, ladder, speed or sharp
+//   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, music, kills, ride, record, duel, crane, entrance, summer, boss, rival, dragon, giant, omens, screens, ladder, speed or sharp
 //   pnpm verify:web --against <build>    adds `sharp`, which fails if a scene takes 10 % longer than in the other build: a dist folder or an address
 //   pnpm verify:web --software           for machines without a graphics card: a small window, low quality, more patience, no verdict on speed
 //   pnpm verify:web --patience 4         waits four times as long for everything, on a machine that is busy with something else
@@ -3680,6 +3680,96 @@ async function playMusic(game) {
   await dispose(game, 'the music');
 }
 
+/** Kills that land: time stops under his hand, and the last of a wave gets a moment of its own. */
+async function playKills(game) {
+  const { page, begin, until, freezeWhen, thaw, shoot } = game;
+  await begin();
+  /** One husk in front of him that falls at the first touch, and so many others that are in nobody's way. */
+  const face = (others) =>
+    page.evaluate((others) => {
+      const { app, sim } = window.__HON_KIEM__;
+      const { state } = sim;
+      state.enemies.length = 0;
+      state.blades.length = 0;
+      Object.assign(state.player, { x: 0, z: 1, px: 0, pz: 1, vx: 0, vz: 0, facing: Math.PI, autoSlash: false, home: false, action: 'idle', nextCombo: 0 });
+      for (const [x, z, hp] of [[0, -0.8, 1], ...Array.from({ length: others }, (_, i) => [-6 + i, -9, 1e6])]) {
+        const id = sim.debug.spawn('husk', x, z);
+        Object.assign(state.enemies.find((enemy) => enemy.id === id), { anim: 'idle', animTime: 0, animDuration: 0, speed: 0, cooldown: 1e6, hp, y: 0, py: 0 });
+      }
+      window.__BEAT__ = { stops: [], frames: [] };
+      app.rig.trauma = 0;
+    }, others);
+  await page.evaluate(() => {
+    const { app, sim } = window.__HON_KIEM__;
+    const stop = app.freeze.bind(app);
+    app.freeze = (seconds, weight) => {
+      window.__BEAT__?.stops.push(seconds);
+      stop(seconds, weight);
+    };
+    // Ends the first wave as soon as nobody is left: nobody else is on his way.
+    sim.debug.gotoWave(1);
+    const drain = sim.drainEvents.bind(sim);
+    let last = performance.now();
+    sim.drainEvents = () => {
+      const events = drain();
+      const now = performance.now();
+      const { state } = sim;
+      if (state.enemies.length > 12) state.enemies.length = 12;
+      if (!app.frozen) window.__BEAT__?.frames.push({ real: Math.min(0.1, (now - last) / 1000), time: state.time, kill: events.some(({ type }) => type === 'kill'), won: events.some(({ type }) => type === 'waveClear'), near: app.rig.reach });
+      last = now;
+      return events;
+    };
+  });
+  const strike = async () => {
+    await page.waitForTimeout(400);
+    await page.keyboard.press('KeyJ', { delay: 60 });
+    await until(() => window.__BEAT__.frames.some(({ kill }) => kill), undefined, 15_000);
+  };
+  const beat = () => page.evaluate(() => window.__BEAT__.frames);
+
+  // --- By his own hand -----------------------------------------------------------------------
+  await face(3);
+  await strike();
+  await page.waitForTimeout(300);
+  const stop = await page.evaluate(() => Math.max(0, ...window.__BEAT__.stops));
+  check('time stops for a moment when somebody falls by his hand', stop > 0.03 && stop < 0.1, `${(stop * 1000).toFixed(0)} ms`);
+
+  // --- The last of a wave -----------------------------------------------------------------------
+  await page.evaluate(() => {
+    const { sim } = window.__HON_KIEM__;
+    sim.debug.gotoWave(1);
+    // Whoever is still to come stays away.
+    const drain = sim.drainEvents;
+    sim.drainEvents = () => {
+      sim.state.enemies.length = Math.min(sim.state.enemies.length, window.__MOST__ ?? Infinity);
+      return drain();
+    };
+  });
+  await until((state) => state.wave.phase === 'fighting', undefined, 20_000);
+  await page.evaluate(() => (window.__MOST__ = 1));
+  await face(0);
+  // Everybody the wave still sends for is turned away, until he is the last.
+  await until((state) => state.wave.remaining === 1, undefined, 90_000);
+  await face(0);
+  await strike();
+  await freezeWhen((state) => state.wave.phase === 'intermission', undefined, 5_000);
+  await thaw();
+  await page.waitForTimeout(140);
+  await page.evaluate(() => void (window.__HON_KIEM__.app.frozen = true));
+  await shoot('last-of-wave');
+  await thaw();
+  await page.waitForTimeout(1500);
+  const all = await beat();
+  const from = all.findIndex(({ won }) => won);
+  let real = 0;
+  let to = from;
+  while (real < 0.45 && to < all.length - 1) real += all[++to].real;
+  const pace = (all[to].time - all[from].time) / real;
+  const nearest = Math.min(...all.slice(from).map(({ near }) => near));
+  check('after the last of a wave time crawls, and the view draws near', pace < 0.6 && nearest < 17.4, `${pace.toFixed(2)} of its pace, ${nearest.toFixed(1)} m away`);
+  check('and then all is as before', all.at(-1).near > nearest + 0.8, `${all.at(-1).near.toFixed(1)} m`);
+}
+
 /** Trúc Lâm: bamboo that comes out of the pond, falls the way he strikes, is broken by whoever is heavy, and throws him on. */
 async function playGrove(game) {
   const { page, begin, until, freezeWhen, thaw, shoot } = game;
@@ -4078,7 +4168,7 @@ async function part(name, play, { beside, ...options } = {}) {
   }
 }
 
-const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['music', playMusic], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
+const queue = [['rival', playRival], ['dragon', playDragon], ['giant', playGiant], ['boss', playBoss], ['powers', playPowers], ['fight', playFight], ['screens', playScreens], ['omens', playOmens], ['counters', playCounters], ['relics', playRelics], ['toads', playToads], ['ghosts', playGhosts], ['issen', playIssen], ['iaido', playIaido], ['forms', playForms], ['hurl', playHurl], ['turning', playTurning], ['parry', playParry], ['halves', playHalves], ['bonds', playBonds], ['oath', playOath], ['scars', playScars], ['gamepad', playGamepad], ['point', playPoint], ['picture', playPicture], ['toll', playToll], ['last', playLast], ['guard', playGuard], ['myriad', playMyriad], ['gate', playGate], ['grove', playGrove], ['music', playMusic], ['kills', playKills], ['ride', playRide], ['record', playRecord], ['duel', playDuel], ['crane', playCrane], ['entrance', playEntrance], ['summer', playSummer], ['formations', playFormations], ['ladder', playLadder]];
 const only = values.part?.split(',');
 const unknown = only?.filter((name) => ![...queue.map(([each]) => each), 'speed', 'sharp'].includes(name));
 if (unknown?.length) {
