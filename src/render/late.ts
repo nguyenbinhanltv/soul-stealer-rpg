@@ -1,0 +1,78 @@
+/**
+ * Parts of the world whose models come once the title stands. Until they are there, nothing of them is drawn. A fight
+ * that asks for one of them earlier has to wait: the simulation knows nothing of downloads.
+ */
+import { Group, type Scene } from 'three';
+import type { EnemyKind, GameEvent, SimState } from '../game/types';
+import type { AssetName, FrameInfo, QualitySettings, RenderContext, SceneSystem } from './contracts';
+
+/** They stand for a quarter of the download, and nobody meets any of them in the first minutes. */
+export const LATE_MODELS: readonly AssetName[] = ['toad', 'spider', 'mada', 'gate', 'warden', 'dragon', 'giant', 'crane', 'ferry'];
+
+const LATE_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['toad', 'spider', 'mada', 'gate', 'warden', 'dragon', 'giant']);
+
+/** Somebody is about who cannot be shown without them. */
+export const asksForLate = ({ enemies, crane, ferry }: Readonly<Pick<SimState, 'enemies' | 'crane' | 'ferry'>>): boolean => crane.phase !== 'away' || ferry !== null || enemies.some(({ kind }) => LATE_KINDS.has(kind));
+
+/** Made when it is first asked for, and only once. */
+export function lazily<T>(make: () => T): () => T {
+  let made: { it: T } | null = null;
+  return () => (made ??= { it: make() }).it;
+}
+
+export class Latecomer implements SceneSystem {
+  private inner: SceneSystem | null = null;
+  /** All that belongs to it, hidden until its shaders are compiled. */
+  private readonly stage = new Group();
+  /** What happened to those who could not be shown yet. */
+  private readonly missed: GameEvent[] = [];
+
+  constructor(
+    private readonly ctx: RenderContext,
+    readonly name: string,
+    private readonly build: (ctx: RenderContext) => SceneSystem,
+  ) {
+    this.stage.name = name;
+    this.stage.visible = false;
+  }
+
+  /** Its models are there. Everything is made, and nothing is shown. */
+  prepare(): void {
+    if (this.inner) return;
+    this.ctx.scene.add(this.stage);
+    // Everything but the scene stays the one that all others look at, whatever is replaced in it later.
+    this.inner = this.build(Object.create(this.ctx, { scene: { value: this.stage as unknown as Scene } }) as RenderContext);
+  }
+
+  show(sim: Readonly<SimState>): void {
+    this.stage.visible = true;
+    for (const event of this.missed.splice(0)) this.inner?.onEvent?.(event, sim);
+  }
+
+  onEvent(event: GameEvent, sim: Readonly<SimState>): void {
+    if (this.stage.visible) this.inner?.onEvent?.(event, sim);
+    else if (asksForLate(sim)) this.missed.push(event);
+  }
+
+  update(frame: FrameInfo, sim: Readonly<SimState>): void {
+    if (this.stage.visible) this.inner?.update(frame, sim);
+  }
+
+  beforeRender(frame: FrameInfo): void {
+    if (this.stage.visible) this.inner?.beforeRender?.(frame);
+  }
+
+  setQuality(quality: QualitySettings): void {
+    this.inner?.setQuality?.(quality);
+  }
+
+  onContextRestored(): void {
+    this.inner?.onContextRestored?.();
+  }
+
+  dispose(): void {
+    this.inner?.dispose();
+    this.inner = null;
+    this.stage.removeFromParent();
+  }
+}

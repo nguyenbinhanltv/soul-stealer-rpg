@@ -74,6 +74,19 @@
   font-size: 13px;
 }
 
+/* The fight stands still until a model has arrived. Nobody needs to read this if that takes no time. */
+.awaits {
+  position: absolute;
+  top: 24%;
+  left: 0;
+  width: 100%;
+  color: var(--text-soft);
+  font-size: 16px;
+  text-align: center;
+  text-shadow: 0 0 8px rgb(var(--ink) / 0.8);
+  animation: appear 300ms 400ms both;
+}
+
 /* --- Failure -------------------------------------------------------------------- */
 
 .failure {

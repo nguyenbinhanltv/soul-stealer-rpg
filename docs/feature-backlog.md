@@ -4,6 +4,13 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### 2026-12-25: a title that does not wait for everybody
+
+- The toad, the spider, Tâm Ma, the gate, the warden, the dragon, the giant, the crane and the boat of the dead, more than a quarter of the download, come while he looks at the title or fights the first waves. On a line of 10 Mbit/s the title stands after 10 seconds instead of 14, three loads each of both builds side by side on a busy machine.
+- They are made and their shaders compiled only while nobody is about, so the fight does not stutter for it.
+- If a fight asks for one of them before it is there, it stands still and says so. Nothing in it is lost: the simulation knows nothing of downloads, and the tape stays true. If the line breaks, the game tries again by itself.
+- `src/render/late.ts`, tests in `tests/late.test.ts`, pictures from `pnpm verify:web --part late`, which cuts the line first.
+
 ### 2026-12-25: keys of his own
 
 - He may choose the key for everything he does in a fight, on the page of settings: press the one on the list, then the one he would rather have. If that is in use, the two change places, so nothing is ever left without a key. Second keys such as the arrows and Shift stay where they are until he needs them for something else.
