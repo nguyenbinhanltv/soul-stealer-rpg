@@ -167,6 +167,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 | Paint this moment | V | In the pause menu | In the pause menu |
 | Pause | Esc or P | Menu | Button at the top right |
 
+Every key for the fight can be changed in the settings, which open from the title and from the pause menu. There are also volumes for music and effects, shake, flashes, and yellow warnings for whoever cannot tell red from green. The game remembers them.
+
 The gamepad's buttons are named after an Xbox controller. On a PlayStation controller the same places count, and the game shows its shapes. In the menus the stick or the d-pad walks, A presses, B goes back and Menu presses the main button.
 
 In a picture, drag or use the right stick to turn, the wheel or the triggers to come nearer, and W A S D or two fingers to move along.

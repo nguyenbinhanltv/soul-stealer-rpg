@@ -5,7 +5,8 @@ import { BLADES, FORMATIONS, ISSEN, LAST, MAX_BLADES, MAX_TIER, MYRIAD, RELICS, 
 import type { BladePhase, VolleyState } from '../../game/types';
 import { percent, roman } from '../format';
 import { BladeGlyph } from '../parts/BladeGlyph';
-import { KeyHint } from '../parts/Button';
+import type { Action } from '../../engine/keys';
+import { ActionHint } from '../parts/Button';
 import { Lords } from '../parts/Lords';
 import { Meter } from '../parts/Meter';
 import { tap } from '../parts/tap';
@@ -94,7 +95,7 @@ function Formation({ game, touch }: ArsenalProps) {
   return (
     <>
       <div className="formation">
-        <KeyHint pad="east">C</KeyHint>
+        <ActionHint action="formation" pad="east" />
         <span lang="vi">{name}</span>
         {id === 'bell' && <BellLine />}
       </div>
@@ -123,18 +124,18 @@ function Fan({ game, touch }: ArsenalProps) {
 
 interface AbilityProps {
   label: string;
-  hotkey: string;
+  action: Action;
   pad: PadButton;
   /** 0..1 */
   ready: number;
   className: string;
 }
 
-function Ability({ label, hotkey, pad, ready, className }: AbilityProps) {
+function Ability({ label, action, pad, ready, className }: AbilityProps) {
   return (
     <div className={`ability ${className}`} data-ready={ready >= 1}>
       <p className="ability__name" aria-hidden="true">
-        <KeyHint pad={pad}>{hotkey}</KeyHint>
+        <ActionHint action={action} pad={pad} />
         {label}
       </p>
       <Meter label={label} value={ready} text={ready >= 1 ? 'Ready' : percent(ready)} className="meter--thin" />
@@ -148,7 +149,7 @@ function Dash() {
   const held = useHud((s) => s.held);
   const cuts = useHud((s) => s.issen || s.held);
   const last = useHud((s) => s.last);
-  return <Ability label={held ? 'Tear free' : last ? LAST.meaning : cuts ? ISSEN.meaning : rides ? 'Riding' : 'Dash'} hotkey="Space" pad="south" ready={ready} className={cuts ? 'ability--dash ability--cuts' : 'ability--dash'} />;
+  return <Ability label={held ? 'Tear free' : last ? LAST.meaning : cuts ? ISSEN.meaning : rides ? 'Riding' : 'Dash'} action="dash" pad="south" ready={ready} className={cuts ? 'ability--dash ability--cuts' : 'ability--dash'} />;
 }
 
 export const VOLLEY_LABEL: Record<VolleyState['phase'], string> = {
@@ -163,7 +164,7 @@ export const VOLLEY_LABEL: Record<VolleyState['phase'], string> = {
 function Volley() {
   const phase = useHud((s) => s.volley);
   const ready = useHud((s) => s.volleyReady);
-  return <Ability label={VOLLEY_LABEL[phase]} hotkey="E" pad="r1" ready={ready} className="ability--volley" />;
+  return <Ability label={VOLLEY_LABEL[phase]} action="volley" pad="r1" ready={ready} className="ability--volley" />;
 }
 
 /** Shows up over the fan for as long as fervor could turn the wheel. */
@@ -171,7 +172,7 @@ function WheelPrompt() {
   const ready = useHud((s) => s.wheelReady && s.volley === 'ready');
   return (
     <p className="wheel-prompt" data-ready={ready} aria-hidden="true">
-      <KeyHint pad="north">R</KeyHint>
+      <ActionHint action="wheel" pad="north" />
       {WHEEL.meaning}
     </p>
   );
@@ -189,7 +190,7 @@ function CallPrompt({ game, touch }: ArsenalProps) {
   }
   return (
     <p className="call-prompt" data-ready={ready} aria-hidden="true">
-      <KeyHint pad="l2">X</KeyHint>
+      <ActionHint action="myriad" pad="l2" />
       <span lang="vi">{MYRIAD.name}</span>
     </p>
   );

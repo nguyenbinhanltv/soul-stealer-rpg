@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { Color } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ALLOWED, readChosen, settingsOf, writeChosen } from '../src/engine/settings';
+import { ALLOWED, type Field, readChosen, settingsOf, writeChosen } from '../src/engine/settings';
 import { BIOME_ORDER } from '../src/game/config';
 import { HOSTILE_COLOR, PALETTES, setWarning, SOUL_COLOR } from '../src/render/palette';
 
@@ -68,7 +68,7 @@ describe('less motion', () => {
   });
 
   it('offers every default among the choices', () => {
-    for (const calm of [true, false]) for (const [field, value] of Object.entries(settingsOf({}, { quality: 'high', calm }))) expect(ALLOWED[field as keyof typeof ALLOWED], field).toContain(value);
+    for (const calm of [true, false]) for (const [field, value] of Object.entries(settingsOf({}, { quality: 'high', calm }))) expect(field === 'keys' ? [value] : ALLOWED[field as Field], field).toContain(value);
   });
 });
 

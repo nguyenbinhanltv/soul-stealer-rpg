@@ -1,6 +1,7 @@
 /** All that the player can set, over the title or the pause. Every change is seen and kept at once. */
 import { useRef, type ReactNode } from 'react';
-import { ALLOWED, type Settings as Values } from '../../engine/settings';
+import { ALLOWED, type Field } from '../../engine/settings';
+import { KeyList } from '../parts/KeyList';
 import { useFocusWhen } from '../hooks';
 import { Button } from '../parts/Button';
 import { Choice } from '../parts/Choice';
@@ -10,7 +11,7 @@ import { Menu, type MenuScreenProps } from './Menu';
 const NAMES: Record<string, string> = { true: 'On', false: 'Off', off: 'Off', soft: 'Soft', full: 'Full', low: 'Low', medium: 'Medium', high: 'High', vermilion: 'Red', yellow: 'Yellow', 0: 'Off', 25: '25', 50: '50', 75: '75', 100: 'Full' };
 
 interface Line {
-  field: keyof Values;
+  field: Field;
   label: string;
   hint?: string;
 }
@@ -21,6 +22,7 @@ const PARTS: readonly { title: string; lines: readonly Line[] }[] = [
     lines: [
       { field: 'autoSlash', label: 'Auto-slash', hint: 'He strikes by himself whoever is close enough' },
       { field: 'stops', label: 'Heavy hits stop time', hint: 'For a blink, and longer for the last of a wave' },
+      { field: 'rumble', label: 'Vibration', hint: 'Heavy blows are felt in the gamepad or the phone' },
       { field: 'warning', label: 'Colour of warnings', hint: 'Yellow is easier to see for whoever cannot tell red from green' },
     ],
   },
@@ -45,7 +47,8 @@ const PARTS: readonly { title: string; lines: readonly Line[] }[] = [
 
 function Setting({ field, label, hint, game }: Line & { game: GameCommands }) {
   const value = useHud((s) => s.settings[field]);
-  const options = ALLOWED[field].map((each) => ({
+  const allowed: readonly (string | number | boolean)[] = ALLOWED[field];
+  const options = allowed.map((each) => ({
     value: String(each),
     name: NAMES[String(each)],
     content: (
@@ -61,7 +64,7 @@ function Setting({ field, label, hint, game }: Line & { game: GameCommands }) {
         {label}
         {hint && <span className="settings__hint">{hint}</span>}
       </p>
-      <Choice label={label} className="choice--words" options={options} value={String(value)} onChange={(to) => game.set({ [field]: ALLOWED[field].find((each) => String(each) === to) })} />
+      <Choice label={label} className="choice--words" options={options} value={String(value)} onChange={(to) => game.set({ [field]: allowed.find((each) => String(each) === to) })} />
     </div>
   );
 }
@@ -84,6 +87,7 @@ export function Settings({ game, open, touch }: MenuScreenProps<GameCommands>) {
               ))}
             </section>
           ))}
+          {!touch && <KeyList game={game} />}
         </div>
         <div className="settings__foot">
           <Button ref={back} primary hint={touch ? undefined : 'Esc'} onClick={() => game.closeSettings()}>

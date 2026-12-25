@@ -1,5 +1,5 @@
 /** The corner of small controls that work during play. */
-import { KeyHint } from '../parts/Button';
+import { ActionHint } from '../parts/Button';
 import { SeasonSwitch } from '../parts/Choice';
 import { Icon } from '../parts/icons';
 import { tap } from '../parts/tap';
@@ -8,8 +8,8 @@ import { useHud, type GameCommands } from '../store';
 function AutoSlashToggle({ onToggle }: { onToggle(): void }) {
   const on = useHud((s) => s.autoSlash);
   return (
-    <button type="button" className="tool tool--auto" aria-label="Auto-slash" aria-pressed={on} title="Auto-slash (F)" {...tap(onToggle)}>
-      <KeyHint pad="r3">F</KeyHint>
+    <button type="button" className="tool tool--auto" aria-label="Auto-slash" aria-pressed={on} title="Auto-slash" {...tap(onToggle)}>
+      <ActionHint action="toggleAuto" pad="r3" />
       <span>
         Auto<span className="tool__long">-slash</span>
       </span>

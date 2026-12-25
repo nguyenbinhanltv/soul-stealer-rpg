@@ -1,5 +1,6 @@
 /** Họa Quyển: the run waits, the camera goes wherever he likes, and the moment becomes a picture. */
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { nameOfKey, ownKey } from '../../engine/keys';
 import { BIOME_NAMES } from '../../game/config';
 import { useFocusWhen } from '../hooks';
 import { Button, Key } from '../parts/Button';
@@ -13,7 +14,8 @@ import { PAGES } from './pages';
 
 /** How far one press of a key moves the view, in shares of its height. */
 const STEP = 0.06;
-const STEPS: Record<string, readonly [number, number]> = { KeyW: [0, STEP], KeyS: [0, -STEP], KeyA: [-STEP, 0], KeyD: [STEP, 0] };
+const STEPS = { up: [0, STEP], left: [-STEP, 0], down: [0, -STEP], right: [STEP, 0] } as const;
+const WAYS = ['up', 'left', 'down', 'right'] as const;
 
 function useInscription(): Inscription {
   const style = useHud((s) => s.paint);
@@ -45,6 +47,7 @@ function Seal({ style, season, line }: Inscription) {
 
 function Hints({ touch }: { touch: boolean }) {
   const pad = useHud((s) => s.pad);
+  const keys = useHud((s) => s.settings.keys);
   if (touch) return <p className="picture__hints">One finger turns, two come nearer and move along</p>;
   if (pad) {
     return (
@@ -55,25 +58,32 @@ function Hints({ touch }: { touch: boolean }) {
   }
   return (
     <p className="picture__hints">
-      Drag to turn, scroll to come nearer, <Key>W</Key> <Key>A</Key> <Key>S</Key> <Key>D</Key> to move
+      Drag to turn, scroll to come nearer,{' '}
+      {WAYS.map((way) => (
+        <Fragment key={way}>
+          <Key>{nameOfKey(ownKey(keys, way))}</Key>{' '}
+        </Fragment>
+      ))}
+      to move
     </p>
   );
 }
 
 export function Picture({ game, open, touch }: MenuScreenProps<GameCommands>) {
   const save = useRef<HTMLButtonElement>(null);
+  const keys = useHud((s) => s.settings.keys);
   const inscription = useInscription();
   const [saved, setSaved] = useState(false);
   useFocusWhen(open, save);
   useEffect(() => {
     if (!open) return;
     const move = (event: KeyboardEvent) => {
-      const step = STEPS[event.code];
-      if (step && !event.metaKey && !event.ctrlKey) game.driftPicture(...step);
+      const way = WAYS.find((each) => ownKey(keys, each) === event.code);
+      if (way && !event.metaKey && !event.ctrlKey) game.driftPicture(STEPS[way][0], STEPS[way][1]);
     };
     window.addEventListener('keydown', move);
     return () => window.removeEventListener('keydown', move);
-  }, [game, open]);
+  }, [game, open, keys]);
 
   const take = async () => {
     const picture = game.takePicture();

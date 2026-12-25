@@ -411,6 +411,10 @@
   .title:has(.arms) .title__name span {
     display: inline;
   }
+  /* The arms need the room of these. */
+  .title:has(.arms) .choice--season .icon {
+    display: none;
+  }
 }
 
 /* --- Upright --------------------------------------------------------------------- */

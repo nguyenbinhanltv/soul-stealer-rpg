@@ -39,6 +39,7 @@ import { readArms, writeArms } from './arms';
 import { enter, judge, readDuels, writeDuels } from './duels';
 import { ALWAYS, Feeling, LAST_OF_WAVE, type Feel } from './feel';
 import { InputController } from './input';
+import { readLayout } from './keys';
 import { readChosen, settingsOf, SHARE, writeChosen, type Chosen, type Settings } from './settings';
 import { Ledger, Recent, windupsOf } from './ledger';
 import { readRecord, surpasses, writeRecord, type RunRecord } from './record';
@@ -218,6 +219,7 @@ export class GameApp implements GameCommands {
       },
       onPicture: () => (this.painting ? this.closePicture() : this.openPicture()),
     });
+    this.input.bind(this.settings.keys);
     const options = { signal: this.abort.signal };
     canvas.addEventListener(
       'webglcontextlost',
@@ -276,7 +278,7 @@ export class GameApp implements GameCommands {
       this.applySize();
       // Compile every shader now rather than on the first swing.
       this.frame(0, false);
-      await Promise.all([this.post.compile(scene, camera), this.sound.prepare()]);
+      await Promise.all([this.post.compile(scene, camera), this.sound.prepare(), readLayout()]);
       if (this.disposed || this.lost) return;
       this.frame(0);
       if (this.lost) return;
@@ -505,6 +507,7 @@ export class GameApp implements GameCommands {
       this.tune();
       this.resized = true;
     }
+    if (settings.keys !== before.keys) this.input.bind(settings.keys);
     if (settings.autoSlash !== before.autoSlash) this.turnsAuto = this.sim.state.player.autoSlash !== settings.autoSlash;
     this.hud.set({ settings });
   }
@@ -728,7 +731,7 @@ export class GameApp implements GameCommands {
       for (const system of this.systems) system.onEvent?.(event, state);
     }
     const jolt = this.rig.takeJolt();
-    if (jolt >= FELT) this.input.rumble(jolt);
+    if (jolt >= FELT && this.settings.rumble) this.input.rumble(jolt);
     this.sound.setPaused(this.paused);
     this.sound.update(state);
     this.stillness.update(dt, simDt, state);
@@ -779,6 +782,10 @@ export class GameApp implements GameCommands {
         this.announce('formation', name, rule);
         break;
       }
+      case 'autoSlash':
+        // The key and the button in the corner of the fight set it as well.
+        if (event.enabled !== this.settings.autoSlash) this.set({ autoSlash: event.enabled });
+        break;
       case 'toll':
         if (!event.full) break;
         this.explain('toll', TOLL.name, 'All who hear it reel, and leave one more soul');

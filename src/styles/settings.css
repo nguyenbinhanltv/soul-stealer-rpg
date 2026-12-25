@@ -67,6 +67,31 @@
 .settings__sample[data-color='yellow'] {
   background: #ffe11f;
 }
+/* The keys, in as many columns as there is room for. */
+.keys {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 0 40px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.keys__one {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  color: var(--text-soft);
+  font-size: 16px;
+  text-align: left;
+}
+.keys__one:is(:hover, [aria-pressed='true'], :focus-visible, :where([data-pad]) :focus) {
+  color: var(--text);
+}
+.keys__ask {
+  font-size: 14px;
+}
 .settings__foot {
   display: flex;
   flex-wrap: wrap;

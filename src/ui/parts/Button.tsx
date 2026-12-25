@@ -1,5 +1,6 @@
 import type { KeyboardEvent, ReactNode, Ref } from 'react';
 import type { PadButton } from '../../engine/gamepad';
+import { nameOfKey, ownKey, type Action } from '../../engine/keys';
 import { useHud } from '../store';
 import { PadKey } from './PadKey';
 
@@ -39,4 +40,10 @@ export function KeyHint({ children, pad }: { children: ReactNode; pad: PadButton
       {brand ? <PadKey brand={brand} part={pad} /> : <Key>{children}</Key>}
     </span>
   );
+}
+
+/** The same for something he does in a fight, with the key he has chosen for it. */
+export function ActionHint({ action, pad }: { action: Action; pad: PadButton }) {
+  const keys = useHud((s) => s.settings.keys);
+  return <KeyHint pad={pad}>{nameOfKey(ownKey(keys, action))}</KeyHint>;
 }
