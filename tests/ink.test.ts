@@ -7,7 +7,7 @@ import type { EnemyState, GameEvent, PlayerInput, SimState, TelegraphState } fro
 import type { AssetLibrary } from '../src/render/contracts';
 import { Stage } from '../src/render/stage';
 import { Bites, jawsTo, next, POINT, type Flying } from '../src/render/vfx/bites';
-import { BladePoses, writesInInk } from '../src/render/vfx/blades';
+import { BladePoses, hasDragon } from '../src/render/vfx/blades';
 import { Clear, threatens } from '../src/render/vfx/clear';
 import { JAW, newPrint, type Inks, type Print } from '../src/render/vfx/inks';
 import { RUNG, type Ribbons } from '../src/render/vfx/ribbons';
@@ -479,10 +479,10 @@ describe('Whoever struck', () => {
     expect(RIDE.dart.range / RIDE.dart.speed / TICK).toBeGreaterThan(ticks);
   });
 
-  it('writes in ink only in the second shape of the thunder sword', () => {
+  it('has a dragon at its point only if it is a thunder sword, from its second shape on', () => {
     const tiers = [1, 2, 3, 4, 5] as const;
-    expect(tiers.filter((tier) => writesInInk({ archetype: 'pierce', tier }))).toEqual([3, 4]);
-    expect(tiers.filter((tier) => writesInInk({ archetype: 'slash', tier }) || writesInInk({ archetype: 'crush', tier }))).toEqual([]);
+    expect(tiers.filter((tier) => hasDragon({ archetype: 'pierce', tier }))).toEqual([3, 4, 5]);
+    expect(tiers.filter((tier) => hasDragon({ archetype: 'slash', tier }) || hasDragon({ archetype: 'crush', tier }))).toEqual([]);
   });
 });
 

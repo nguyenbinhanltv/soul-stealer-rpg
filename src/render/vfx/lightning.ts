@@ -7,7 +7,7 @@ import { Color, PlaneGeometry, Vector3 } from 'three';
 import type { GameEvent, SimState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { BOUND, HEAVEN, LEVIN } from '../../game/config';
-import { BLESSING_COLORS, GOLD, STORM_COLOR } from '../palette';
+import { BLESSING_COLORS, FAMILY_COLORS, STORM_COLOR } from '../palette';
 import { LiveBatch } from './batch';
 import type { Kit } from './kit';
 import { rand } from './math';
@@ -143,7 +143,7 @@ export function createLightning(kit: Kit): SceneSystem {
   };
 
   const strike = (e: Extract<GameEvent, { type: 'thunder' }>) => {
-    const tint = e.divine ? GOLD : BLESSING_COLORS.thunder;
+    const tint = e.divine ? FAMILY_COLORS.pierce : BLESSING_COLORS.thunder;
     if (!e.divine && e.fromY === BOUND.storm.sky) {
       strikeDown(e, tint);
       return;
@@ -199,7 +199,7 @@ export function createLightning(kit: Kit): SceneSystem {
   /** The sword stands in the ground, and heaven answers it. */
   const answer = ({ x, z }: Extract<GameEvent, { type: 'relic' }>) => {
     const { now } = clock;
-    const tint = GOLD;
+    const tint = FAMILY_COLORS.pierce;
     descend(x, CALLED.foot, z, CALLED.width, tint);
     const star = glints.add('star', now, 0.36, x, CALLED.foot, z, 3);
     star.turn = rand(0, 3);

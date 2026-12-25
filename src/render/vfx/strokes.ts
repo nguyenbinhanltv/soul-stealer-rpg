@@ -13,8 +13,10 @@ import { ORDER } from './shading';
  * body    the body of a river dragon, behind a sword that thrusts
  * hairs   what a dry brush leaves, behind one that flies home
  * breath  a thin crescent, split by a thread of light. `along` runs from 0 to 1 on it
+ * sweep, fall, line  one stroke from where the brush is set down to where it lifts off, with light along it: that of a sabre,
+ *         that of a heavy sword on its way down, and that of a slender one. `along` runs from 0 to 1, see pens.ts
  */
-export const STROKE = { body: 0, hairs: 1, breath: 2 } as const;
+export const STROKE = { body: 0, hairs: 1, breath: 2, sweep: 3, fall: 4, line: 5 } as const;
 /** What thunder turns into at the ends of its strokes. */
 export const VIOLET = new Color('#8a6bff');
 
@@ -22,7 +24,7 @@ export const VIOLET = new Color('#8a6bff');
 const LONG = [2.5, HAIRS_LONG];
 /** The body stands in the air, but its skin slides along it, as a snake follows its own track. Metres per second: at half a fin a frame it would seem to run backwards. */
 const CREEP = 2.6;
-const MOST = 2600;
+const MOST = 3600;
 /** The light of a body between its lines, as a share of its strength: that of one gone dry, and what a fresh one has on top of it. */
 const GLOWS = { dry: 0.6, fresh: 1.5 };
 /** So many times its strength a body shines at the most. */
@@ -34,19 +36,18 @@ varying vec4 vTint;  // rgb times strength, metres along
 uniform vec2 uSnow;
 uniform float uNow;
 ${inkGlsl(brush)}
-${marksGlsl(brush, ['body', 'hairs'])}
+${marksGlsl(brush, ['body', 'hairs', 'hairs', 'split', 'torn', 'wet'])}
 const float LONG[2] = float[](${LONG.map((v) => v.toFixed(1)).join(', ')});
 void main() {
   float age = saturate(vEdge.x);
   float v = saturate(vEdge.y);
   int style = int(vEdge.z);
-  int mark = min(style, 1);
   // On snow ink is the loudest thing there is, so there is less of it.
   float there = saturate((fract(vEdge.z) - 0.05) / 0.9) * (1.0 - 0.2 * uSnow.y);
   float seed = vEdge.w;
   float along = vTint.w;
-  vec2 p = vec2(along / LONG[mark] + (style == 1 ? seed : 0.0) - (style == 0 ? fract(uNow * ${(CREEP / LONG[0]).toFixed(4)}) : 0.0), 1.0 - v);
-  vec3 s = inkAt(MARKS[mark], p, p);
+  vec2 p = vec2(style > 2 ? along : along / LONG[min(style, 1)] + (style == 1 ? seed : 0.0) - (style == 0 ? fract(uNow * ${(CREEP / LONG[0]).toFixed(4)}) : 0.0), 1.0 - v);
+  vec3 s = inkAt(MARKS[style], p, p);
   float last = lasts(s.y, along + seed * 7.0, v);
   float fresh = exp(-age * 4.0);
   float soft = fwidth(v) * 2.0;
@@ -56,6 +57,12 @@ void main() {
   } else if (style == 1) {
     float rim = smoothstep(0.0, 0.1, v) * (1.0 - smoothstep(0.9, 1.0, v));
     written(s, vTint.rgb, 0.78 * there, 1.3 * fresh * there, 0.0, stays(last, 0.12 + 0.88 * age) * rim);
+  } else if (style > 2) {
+    // Light runs along it a little beside its middle, in hairs, and is the first to go.
+    float hair = lasts(1.0, along * 5.0 + seed * 7.0, v) - 0.45;
+    float off = (v - 0.58) / (style == 5 ? 0.15 : 0.085);
+    float core = exp(-off * off) * (0.35 + 1.3 * hair) * (style == 4 ? 0.7 : 1.0);
+    written(s, vTint.rgb, 0.92 * there, (0.3 + 0.8 * fresh) * there, core * (0.35 + 1.9 * fresh) * there, stays(last, smoothstep(0.12, 1.0, age)));
   } else {
     // A crescent of ink that the hairs of the brush have split: dark, light and dark on a few pixels is seen on every ground.
     // The light is no more than a thread, for a broad one leaves nothing of the ink at the size it has in the game.

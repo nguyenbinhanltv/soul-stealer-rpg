@@ -1,12 +1,13 @@
 /**
  * The breath of a sword at rest: thin strokes that wind half a turn round it, are painted, stay for a while and are wiped
- * away, one for each of its tiers. When it takes aim they all run up into its point, and out of that comes the dragon.
+ * away, one for each of its tiers. When it takes aim they all run up into its point, and out of that comes what it writes in flight.
  */
 import { Vector3 } from 'three';
+import type { BladeArchetype, BladeTier } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { FAMILY_COLORS } from '../palette';
 import { THIN } from '../stage';
-import { writesInInk, type BladePose } from './blades';
+import type { BladePose } from './blades';
 import type { Kit } from './kit';
 import { hash, lerp, smooth } from './math';
 import { RUNG, type RungLook } from './ribbons';
@@ -14,13 +15,12 @@ import { STROKE, VIOLET } from './strokes';
 
 /** Seconds from one breath to the next, and in which each is painted, stays and is wiped away: all but one are there, so that one can count them. */
 const BREATH = { every: 6, painted: 0.8, stays: 3.8, wiped: 1 };
-/** Where the middle of each lies between the grip and the point, from 0 to 1, for a sword of the third tier and one of the fourth. */
-const MIDDLES: Partial<Record<number, readonly number[]>> = { 3: [0.41, 0.64, 0.85], 4: [0.3, 0.5, 0.68, 0.86] };
-/**
- * In lengths of the sword: how much of it a stroke climbs, how far from it the lowest and the highest one belly out, clear of
- * the two small swords that stand beside it, how far they go before and behind it, and half their width.
- */
-const COIL = { climbs: 0.3, low: 0.185, high: 0.1, deep: 0.08, width: 0.028 };
+/** Where the middle of each lies between the grip and the point, from 0 to 1, for a sword of each tier. */
+const MIDDLES: Record<BladeTier, readonly number[]> = { 1: [0.62], 2: [0.46, 0.76], 3: [0.41, 0.64, 0.85], 4: [0.3, 0.5, 0.68, 0.86], 5: [0.26, 0.42, 0.58, 0.73, 0.88] };
+/** In lengths of the sword: how much of it a stroke climbs, how far it goes before and behind it, and half its width. */
+const COIL = { climbs: 0.3, deep: 0.08, width: 0.028 };
+/** The same: how far from it the lowest and the highest one belly out, clear of the steel and of whatever stands beside it. */
+const BELLY: Record<BladeArchetype, { low: number; high: number }> = { slash: { low: 0.17, high: 0.17 }, pierce: { low: 0.185, high: 0.1 }, crush: { low: 0.16, high: 0.19 } };
 /** How far round it goes, from behind the steel almost to its front edge, and in how many steps. */
 const TURN = [0.02, 0.88] as const;
 const STEPS = 14;
@@ -35,17 +35,23 @@ export function createCoils({ blades, clear, clock, ctx, strokes }: Kit): SceneS
   const front = new Vector3();
   const spot = new Vector3();
   const across = new Vector3();
-  const look: RungLook = { style: STROKE.breath, tint: FAMILY_COLORS.pierce, fades: VIOLET, strength: STRENGTH, seed: 0 };
+  const looks: Record<BladeArchetype, RungLook> = {
+    slash: { style: STROKE.breath, tint: FAMILY_COLORS.slash, strength: STRENGTH, seed: 0 },
+    pierce: { style: STROKE.breath, tint: FAMILY_COLORS.pierce, fades: VIOLET, strength: STRENGTH, seed: 0 },
+    crush: { style: STROKE.breath, tint: FAMILY_COLORS.crush, strength: STRENGTH, seed: 0 },
+  };
 
   /**
    * One stroke: seen from the camera a crescent beside the sword. It is there from `wiped` to `painted`, 0 to 1 along it, and
    * `gathered` is how far it has run up into the point.
    */
-  const draw = ({ direction, grip, tip }: BladePose, middle: number, hand: number, painted: number, wiped: number, gathered: number, ink: number): void => {
+  const draw = ({ archetype, direction, grip, tip }: BladePose, middle: number, hand: number, painted: number, wiped: number, gathered: number, ink: number): void => {
     if (!strokes.fits(STEPS + 3)) return;
+    const look = looks[archetype];
+    const { low, high } = BELLY[archetype];
     const long = grip.distanceTo(tip);
     const climbs = COIL.climbs * (1 - 0.6 * gathered);
-    const out = hand * lerp(COIL.low, COIL.high, smooth(0.45, 0.95, middle)) * (1 - 0.85 * gathered);
+    const out = hand * lerp(low, high, smooth(0.45, 0.95, middle)) * (1 - 0.85 * gathered);
     const at = lerp(middle, 0.99, gathered * gathered);
     for (let step = 0; step <= STEPS; step++) {
       const q = step / STEPS;
@@ -79,9 +85,10 @@ export function createCoils({ blades, clear, clock, ctx, strokes }: Kit): SceneS
       // In the book of souls a sword hangs over the pond as if it stood in the ground.
       const home = sim.phase === 'gallery' ? 'hold' : 'orbit';
       for (const pose of blades.list) {
-        const { id, phase, thin, tier, time } = pose;
+        const { archetype, id, phase, thin, tier, time } = pose;
+        if (!pose.present) continue;
+        const look = looks[archetype];
         const middles = MIDDLES[tier];
-        if (!pose.present || !middles || !writesInInk(pose)) continue;
         const rests = phase === home && time > 0.5;
         if (!rests && (phase !== 'aim' || time > GATHERS)) continue;
         front.copy(camera.position).sub(pose.middle);
@@ -90,7 +97,6 @@ export function createCoils({ blades, clear, clock, ctx, strokes }: Kit): SceneS
         // Where its sword is let through as far as it goes, nothing is left of them.
         const ink = Math.max(0, 1 - thin / THIN) * clear.calm;
         for (let i = 0; i < tier; i++) {
-          // The lowest of one with three is on the left, and that of one with four on the right.
           const hand = (i + tier) % 2 ? -1 : 1;
           look.seed = hash(id * 3.1 + i);
           if (!rests) {

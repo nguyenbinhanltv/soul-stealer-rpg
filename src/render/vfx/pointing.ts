@@ -4,7 +4,6 @@ import { MAX_BLADES } from '../../game/config';
 import type { EnemyState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
 import { LiveBatch } from './batch';
-import { writesInInk } from './blades';
 import type { Kit } from './kit';
 import { clamp01, easeOut, lerp } from './math';
 import { COLORS, effectMaterial, ORDER } from './shading';
@@ -136,7 +135,7 @@ export function createPointing(kit: Kit): SceneSystem {
       else if (event.type === 'markStruck') {
         // The bite of a dragon says it all, see bites.ts.
         const pose = blades.find(event.bladeId);
-        if (pose && writesInInk(pose)) return;
+        if (pose?.archetype === 'pierce') return;
         const ring = glints.add('ring', clock.now, 0.3, event.x, Math.max(0.9, event.y), event.z, 1.25);
         ring.tint.copy(COLORS.soul);
         ring.power = 1.5;

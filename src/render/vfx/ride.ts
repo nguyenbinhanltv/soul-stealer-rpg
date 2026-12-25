@@ -1,4 +1,4 @@
-/** Ngự Kiếm Phi Hành: the light a blade gives off as he steps on to it, the wake it draws across the pond, and what is left when he leaps off. */
+/** Ngự Kiếm Phi Hành: the light a blade gives off as he steps on to it, the stroke it writes across the pond, and what is left when he leaps off. */
 import { Color, Vector3 } from 'three';
 import { PLAYER, RIDE } from '../../game/config';
 import type { BladeState, BladeTier, GameEvent } from '../../game/types';
@@ -6,9 +6,9 @@ import type { SceneSystem } from '../contracts';
 import { FAMILY_COLORS, TIER_GLOW } from '../palette';
 import type { Kit } from './kit';
 import { rand } from './math';
-import { RIBBON } from './ribbons';
 import { COLORS } from './shading';
 import type { SparkRecipe } from './sparks';
+import { STROKE } from './strokes';
 import { Trail, type TrailLook } from './trail';
 
 type Event<T extends GameEvent['type']> = Extract<GameEvent, { type: T }>;
@@ -22,20 +22,20 @@ const MIST_COLOR = new Color('#cfdbe4');
 /** Per second while he rides. */
 const RATE = { spray: 110, mist: 16, motes: 26, wind: 9 };
 
-/** Two lines of light on the water, from the back of the blade outwards. */
-const WAKE = { aside: 0.3, wide: 0.34, height: 0.07, life: 0.7, strength: 1.15 };
-/** The sheet of light the blade itself leaves behind. */
-const TRACK = { half: 0.2, life: 0.3, strength: 0.8 };
+/** Two dry strokes on the water, from the back of the blade outwards. */
+const WAKE = { aside: 0.36, wide: 0.3, height: 0.07, life: 0.7, strength: 0.8 };
+/** The wet one between them, that of the blade itself: half its width. It wears away like the body of a dragon. */
+const TRACK = { half: 0.34, life: 0.55, strength: 1 };
 /** Seconds from the leap until his feet touch the water. */
 const LANDS = 0.32;
 
 export function createRideEffects(kit: Kit): SceneSystem {
-  const { ctx, clock, ribbons, walls, marks, glints, sparks } = kit;
+  const { ctx, clear, clock, strokes, walls, marks, glints, sparks } = kit;
   const { anchors, camera, env } = ctx;
   const tint = new Color();
-  const look = (life: number, strength: number, facing: number, seed: number): TrailLook => ({ style: RIBBON.soul, tint, strength, life, facing, opens: 0.2, steps: 3, seed });
-  const lines = [-1, 1].map((side) => ({ side, trail: new Trail(48), look: look(WAKE.life, WAKE.strength, 0, 0.3 + side * 0.17) }));
-  const track = { trail: new Trail(32), look: { ...look(TRACK.life, TRACK.strength, 0, 0.77), style: RIBBON.steel } };
+  const look = (style: number, life: number, strength: number, seed: number): TrailLook => ({ style, tint, strength, life, facing: 0, opens: 0.2, steps: 3, seed, veil: (rung) => clear.veil(rung, 1) });
+  const lines = [-1, 1].map((side) => ({ side, trail: new Trail(48), look: look(STROKE.hairs, WAKE.life, WAKE.strength, 0.3 + side * 0.17) }));
+  const track = { trail: new Trail(48), look: look(STROKE.body, TRACK.life, TRACK.strength, 0.77) };
   const owed = { spray: 0, mist: 0, motes: 0, wind: 0 };
   const a = new Vector3();
   const b = new Vector3();
@@ -126,8 +126,8 @@ export function createRideEffects(kit: Kit): SceneSystem {
       b.set(tailX + headZ * far, WAKE.height, tailZ - headX * far);
       trail.record(now, a, b);
     }
-    a.set(tailX + headZ * TRACK.half, RIDE.height, tailZ - headX * TRACK.half);
-    b.set(tailX - headZ * TRACK.half, RIDE.height, tailZ + headX * TRACK.half);
+    a.set(tailX + headZ * TRACK.half, WAKE.height, tailZ - headX * TRACK.half);
+    b.set(tailX - headZ * TRACK.half, WAKE.height, tailZ + headX * TRACK.half);
     track.trail.record(now, a, b);
     marks.glow(x, z, 1.7, tint, 0.36 + 0.1 * TIER_GLOW[tier], 0.1);
 
@@ -177,7 +177,7 @@ export function createRideEffects(kit: Kit): SceneSystem {
       for (const { trail, look: style } of drawn) {
         if (trail.empty) continue;
         trail.expire(now, style.life);
-        trail.draw(ribbons, now, eye, style);
+        trail.draw(strokes, now, eye, style);
       }
     },
     dispose() {},

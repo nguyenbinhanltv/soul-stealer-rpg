@@ -244,7 +244,7 @@ export class BladeView {
   private readonly flame: SwordLight;
   private readonly shadow: MeshDepthMaterial;
   private readonly ribbons: readonly Silk[];
-  /** Blades form from the grip to the tip and fade the other way round. */
+  /** Blades form from the grip to the tip and fade the other way round, but for those that come out of a merge. */
   private readonly embers = embers();
   private readonly direction = new Vector3(0, 1, 0);
   private readonly last = new Vector3();
@@ -264,6 +264,8 @@ export class BladeView {
   private answer = 0;
   private flare = 0;
   private wasCalled = false;
+  /** It is coming out of the ink of a merge, point first. */
+  private emerges = false;
 
   /** `tint` replaces the colour of the tier, for blades that are not the ronin's. */
   constructor(
@@ -306,7 +308,7 @@ export class BladeView {
     this.age = 0;
     this.leaving = 0;
     this.answer = this.flare = 0;
-    this.wasCalled = false;
+    this.wasCalled = this.emerges = false;
     this.roll = blade.proll;
     const mood = MOOD[blade.phase];
     this.glow = mood.glow;
@@ -331,7 +333,14 @@ export class BladeView {
   follow(blade: BladeState, shown: Shown, dt: number, alpha: number, facing: number, eye: Vector3, veil: number, called: boolean, bank = 0): void {
     const { last, mesh, direction } = this;
     this.age += dt;
-    if (blade.tier !== this.tier) this.wear(blade);
+    if (blade.tier !== this.tier) {
+      this.age = 0;
+      this.emerges = true;
+      this.wear(blade);
+    } else if (this.emerges && this.age >= FORMING) {
+      this.emerges = false;
+      this.put(this.form);
+    }
     mesh.position.copy(shown.at);
     direction.copy(shown.direction);
     this.shown = shown.size;
@@ -342,7 +351,7 @@ export class BladeView {
     if (blade.phase === 'orbit') this.settle(roll, dt, facing, eye);
     else if (blade.phase === 'ride') this.level(bank, dt);
 
-    // A merge happens inside a flare: the blade turns to light, swells, and cools down in its new shape.
+    // A merge happens inside a flare: the blade turns to light, swells, and cools down in its new shape, which comes out of the ink point first.
     const evolving = blade.evolveLeft;
     this.size += (sizeOf(blade) - this.size) * (1 - Math.exp(-(blade.phase === 'ride' ? GROWS : 9) * dt));
     mesh.scale.setScalar(this.size * this.shown * (1 + 0.3 * Math.sin(Math.PI * MathUtils.smoothstep(evolving, 0.35, 1))));
@@ -429,7 +438,8 @@ export class BladeView {
     this.mesh.geometry = form.steel;
     this.flame.mesh.geometry = form.light;
     this.pieces.wear(form.habits);
-    this.embers.span.value.set(max.y, min.y - max.y);
+    if (this.emerges) this.embers.span.value.set(min.y, max.y - min.y);
+    else this.embers.span.value.set(max.y, min.y - max.y);
     this.embers.cleft.value.copy(form.cleft);
   }
 

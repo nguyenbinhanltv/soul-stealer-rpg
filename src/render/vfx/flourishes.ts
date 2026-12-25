@@ -17,15 +17,19 @@ const SOOT: SparkRecipe = { kind: 'wisp', life: [0.6, 1.2], size: [0.5, 0.9], sp
 
 /** Seconds the streaks of a merge take to meet, before the flash. */
 const GATHER = 0.14;
+/** The ink of a merge: in lengths of the blade how wide it winds, also round a new one, and how far it flies, radians per second, and the seconds it stays and in which the other blade runs over. */
+const MERGE = { swirl: 1.05, gained: 0.8, burst: 1.25, spin: 8, life: 1, runs: 0.3 };
 
 interface Notice {
   bladeId: number;
+  /** The blade it has taken in, or 0. */
+  consumedId: number;
   tier: BladeTier;
   merged: boolean;
 }
 
 export function createFlourishes(kit: Kit): SceneSystem {
-  const { ctx, clock, walls, marks, glints, sparks, debris, blades } = kit;
+  const { ctx, clock, walls, marks, glints, sparks, stamps, debris, blades } = kit;
   const { anchors, env } = ctx;
 
   /** A blade announced this frame has a place in the fan only once the poses were refreshed. */
@@ -104,58 +108,91 @@ export function createFlourishes(kit: Kit): SceneSystem {
     circle(anchors.back, 0.95, 0.085, 0.5, COLORS.soul, 0.85, 0.12);
   };
 
-  const gained = (pose: BladePose) => {
-    const tint = FAMILY_COLORS[pose.archetype];
-    gather(pose.middle, 5, 1, 0.22, 0.05, COLORS.soul, 0.7);
-    const star = glints.add('star', clock.now, 0.4, 0, 0, 0, 0.85);
-    star.born += 0.22;
-    star.follow = pose.middle;
-    star.turn = Math.PI / 2;
-    star.tint.copy(tint).lerp(COLORS.soul, 0.4);
-    star.power = 1;
-    circle(pose.middle, 0.7, 0.07, 0.5, COLORS.soul, 0.9, 0.2);
-    sparks.burst(RISING, 8, pose.middle.x, pose.middle.y, pose.middle.z, 0, 0.5, 0, COLORS.soul, 0.6, 0.2, 0.2);
+  /** A stroke that winds itself up round a blade, in the colour of its family. */
+  const wind = (pose: BladePose, size: number, life: number) => {
+    const swirl = stamps.add('swirl', clock.now, life, 0, 0, 0, size);
+    swirl.follow = pose.middle;
+    swirl.starts = 1.5;
+    swirl.grows = life / 2;
+    swirl.turn = rand(0, Math.PI * 2);
+    swirl.spin = -MERGE.spin;
+    swirl.wears = 0.45;
+    swirl.seams = 0.9;
+    swirl.cools = 3;
+    swirl.near = 1;
+    swirl.print.tint.copy(FAMILY_COLORS[pose.archetype]);
   };
 
-  /** Two blades have become one, or souls have tempered a single one. */
-  const merged = (pose: BladePose, tier: BladeTier) => {
-    gather(pose.middle, 9, 1.6, GATHER, 0.075, FAMILY_COLORS[pose.archetype], 1.1);
+  const gained = (pose: BladePose) => {
+    const { archetype, grip, middle, tip } = pose;
+    const tint = FAMILY_COLORS[archetype];
+    wind(pose, grip.distanceTo(tip) * MERGE.gained, 0.7);
+    gather(middle, 4, 1, 0.22, 0.045, tint, 0.7);
+    const star = glints.add('star', clock.now, 0.35, 0, 0, 0, 0.6);
+    star.born += 0.22;
+    star.follow = middle;
+    star.turn = Math.PI / 2;
+    star.tint.copy(tint);
+    star.power = 0.9;
+    sparks.burst(RISING, 6, middle.x, middle.y, middle.z, 0, 0.5, 0, tint, 0.6, 0.2, 0.2);
+  };
+
+  /** Two blades have become one, or souls have tempered a single one: ink runs together where they were and winds itself up. */
+  const merged = (pose: BladePose, tier: BladeTier, consumed: BladePose | undefined) => {
+    const { now } = clock;
+    const { archetype, direction, grip, middle, tip } = pose;
+    const tint = FAMILY_COLORS[archetype];
+    const size = grip.distanceTo(tip);
+    gather(middle, 5, 1.5, GATHER, 0.05, tint, 0.8);
+    wind(pose, size * MERGE.swirl, MERGE.life);
+    // The one that is taken in goes over as one long drop.
+    if (consumed) {
+      const drop = stamps.add('spray', now, MERGE.runs, consumed.middle.x, consumed.middle.y, consumed.middle.z, Math.max(size * 0.7, consumed.middle.distanceTo(middle) * 1.2));
+      drop.faces = false;
+      drop.print.root = 0.1;
+      drop.print.way.copy(middle).sub(consumed.middle);
+      if (drop.print.way.lengthSq() < 1e-4) drop.print.way.copy(direction);
+      drop.print.way.normalize();
+      drop.starts = 0.3;
+      drop.grows = MERGE.runs * 0.5;
+      drop.fill = 0.1;
+      drop.near = 1;
+      drop.print.tint.copy(tint);
+    }
     let slot = due[0];
     for (const entry of due) if (entry.at < slot.at) slot = entry;
-    slot.at = clock.now + GATHER;
+    slot.at = now + GATHER;
     slot.bladeId = pose.id;
     slot.tier = tier;
   };
 
-  /** The moment itself: a flash in the light of its family, a brush circle around the blade, and a shower that falls. */
+  /** The moment itself: its new shape comes out of the ink, point first, and ink flies in all directions. */
   const evolve = (pose: BladePose, tier: BladeTier) => {
     const { now } = clock;
-    const { grip, middle, tip } = pose;
-    const tint = FAMILY_COLORS[pose.archetype];
+    const { archetype, grip, middle, tip } = pose;
+    const tint = FAMILY_COLORS[archetype];
     const strength = 0.85 + TIER_GLOW[tier] * 0.1;
-    const star = glints.add('star', now, 0.5, 0, 0, 0, 1.55);
-    star.follow = middle;
-    star.turn = Math.PI / 2;
-    star.tint.copy(tint);
-    star.power = 1.3 * strength;
-    star.cover = 0.5;
-    const halo = glints.add('halo', now, 0.35, 0, 0, 0, 1.1);
-    halo.follow = middle;
-    halo.tint.copy(tint);
-    halo.power = 0.75 * strength;
-    halo.cover = 0.2;
-    circle(middle, 1.15, 0.15, 0.75, tint, 1.15 * strength);
-    circle(middle, 1.5, 0.045, 0.6, COLORS.slash, 0.6, 0.08).turn = Math.PI;
-    // A sheen runs along the blade from the grip to beyond its point.
-    const sheen = glints.add('cut', now, 0.32, grip.x - middle.x, grip.y - middle.y, grip.z - middle.z, 0.12);
+    const size = grip.distanceTo(tip);
+    const burst = stamps.add('star', now, 0.42, 0, 0, 0, size * MERGE.burst);
+    burst.follow = middle;
+    burst.starts = 0.35;
+    burst.grows = 0.1;
+    burst.turn = rand(0, Math.PI * 2);
+    burst.wears = 0.25;
+    burst.seams = 1.6 * strength;
+    burst.fill = 0.35 * strength;
+    burst.cools = 7;
+    burst.near = 1;
+    burst.print.tint.copy(tint);
+    // Light runs along the blade from beyond its point to the grip.
+    const sheen = glints.add('cut', now, 0.32, (tip.x - middle.x) * 1.7, (tip.y - middle.y) * 1.7, (tip.z - middle.z) * 1.7, 0.1);
     sheen.follow = middle;
-    sheen.to.copy(tip).sub(middle).multiplyScalar(1.7);
+    sheen.to.copy(grip).sub(middle);
     sheen.tint.copy(tint);
     sheen.power = 1.4;
     sheen.cover = 0.5;
-    sparks.burst(SHOWER, 16, middle.x, middle.y, middle.z, 0, 0.3, 0, tint);
-    sparks.burst(RISING, 9, middle.x, middle.y, middle.z, 0, 0.3, 0, tint, 0.8, 0.05, 0.3);
-    groundCircle(anchors.root.x, anchors.root.z, 0.3, 1.9, 0.16, 0.6, tint, 0.6);
+    sparks.burst(SHOWER, 12, middle.x, middle.y, middle.z, 0, 0.3, 0, tint);
+    sparks.burst(RISING, 7, middle.x, middle.y, middle.z, 0, 0.3, 0, tint, 0.8, 0.05, 0.3);
     env.flash(middle.x, middle.y, middle.z, tint, 1.2, 0.45, 4);
   };
 
@@ -224,10 +261,10 @@ export function createFlourishes(kit: Kit): SceneSystem {
         gauge();
         break;
       case 'bladeGained':
-        waiting.push({ bladeId: event.bladeId, tier: event.tier, merged: false });
+        waiting.push({ bladeId: event.bladeId, tier: event.tier, consumedId: 0, merged: false });
         break;
       case 'bladeMerged':
-        waiting.push({ bladeId: event.bladeId, tier: event.tier, merged: true });
+        waiting.push({ bladeId: event.bladeId, tier: event.tier, consumedId: event.consumedId, merged: true });
         break;
       case 'rankUp':
         ascend(0.85, 1.8, 9);
@@ -261,10 +298,10 @@ export function createFlourishes(kit: Kit): SceneSystem {
     name: 'vfx.flourishes',
     onEvent: react,
     update() {
-      for (const { bladeId, tier, merged: merges } of waiting) {
+      for (const { bladeId, consumedId, tier, merged: merges } of waiting) {
         const pose = blades.find(bladeId);
         if (!pose) continue;
-        if (merges) merged(pose, tier);
+        if (merges) merged(pose, tier, consumedId && consumedId !== bladeId ? blades.find(consumedId) : undefined);
         else gained(pose);
       }
       waiting.length = 0;

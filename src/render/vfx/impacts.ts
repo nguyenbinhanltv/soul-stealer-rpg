@@ -1,10 +1,9 @@
 /** What happens where something is struck: sparks and ink, crossed flashes, cracked ground, and the end of an enemy. */
 import { Color } from 'three';
-import { BLADES, ENEMIES, isBoss, TIER_SCALE } from '../../game/config';
+import { BLADES, ENEMIES, isBoss } from '../../game/config';
 import type { GameEvent } from '../../game/types';
 import type { SceneSystem } from '../contracts';
-import { FAMILY_COLORS, GOLD, TIER_GLOW } from '../palette';
-import { writesInInk } from './blades';
+import { FAMILY_COLORS, TIER_GLOW } from '../palette';
 import { groundAt } from './ground';
 import type { Kit } from './kit';
 import { rand } from './math';
@@ -32,9 +31,8 @@ const SLIVER = new Color('#10151d');
 const DUST_COLOR = new Color('#c9c3b8');
 
 export function createImpacts(kit: Kit): SceneSystem {
-  const { ctx, clock, arcs, walls, marks, glints, seals, sparks, shards, debris, blades } = kit;
+  const { ctx, clock, arcs, walls, marks, glints, sparks, shards, debris, blades } = kit;
   const { env, anchors } = ctx;
-  const tint = new Color();
   let crushedAt = -1;
 
   /** Blood is ink here: what flies off is dark, and the light is the blade's. */
@@ -80,7 +78,7 @@ export function createImpacts(kit: Kit): SceneSystem {
   };
 
   const hit = (e: Event<'hit'>) => {
-    if (blades.striker && writesInInk(blades.striker)) {
+    if (blades.striker) {
       // The rest is written in thrusts.ts.
       sparks.burst(NEEDLES, 6, e.x, e.y, e.z, e.dirX, 0.05, e.dirZ, FAMILY_COLORS.pierce);
       // No dragon bites through a shield, so there a marked blow keeps its star.
@@ -93,10 +91,11 @@ export function createImpacts(kit: Kit): SceneSystem {
         strike(e, SPARKS, 9, COLORS.slash);
         spill(e, 1);
         break;
-      case 'pierce':
-        cut(e, 1.5, 0.075, true, 1.2);
-        sparks.burst(NEEDLES, 9, e.x, e.y, e.z, e.dirX, 0.05, e.dirZ, COLORS.soul);
-        spill(e, 0.7);
+      case 'slash':
+        // Its stroke, and the feathers that come loose, are written in sweeps.ts.
+        cut(e, 0.8, 0.055, false, 0.7);
+        strike(e, SPARKS, 5, FAMILY_COLORS.slash);
+        spill(e, 0.9);
         break;
       case 'crush':
         sparks.burst(SPARKS, 5, e.x, e.y, e.z, e.dirX, 0.5, e.dirZ, COLORS.soul);
@@ -122,7 +121,7 @@ export function createImpacts(kit: Kit): SceneSystem {
         spill(e, 0.7);
         break;
       case 'peaks':
-        strike(e, SPARKS, 6, GOLD);
+        strike(e, SPARKS, 6, FAMILY_COLORS.crush);
         spill(e, 1);
         break;
       case 'wheel':
@@ -187,22 +186,29 @@ export function createImpacts(kit: Kit): SceneSystem {
     ripple.cover = 0.12;
   };
 
-  /** The ground gives way: stone cracks and throws dust and chips, the open pond leaps up in a crown. */
-  const quake = (x: number, z: number, radius: number, color: Color, glow: number, amount: number) => {
+  /**
+   * The ground gives way: stone cracks and throws dust and chips, the open pond leaps up in a crown. With `written` the crown,
+   * the ring and the cracks are strokes of the brush, see sweeps.ts, and only what flies about is left to do here.
+   */
+  const quake = (x: number, z: number, radius: number, color: Color, glow: number, amount: number, written = false) => {
     const { now } = clock;
     const ground = groundAt(x, z, env.biome, env.uniforms.uWaterLevel.value > 0);
-    const wave = marks.add('ring', now, 0.4, x, z, radius * 1.12);
-    wave.from = 0.3;
-    wave.line = 0.26;
-    wave.tint.copy(color);
-    wave.power = 0.75;
-    if (ground === 'water') splash(x, z, radius, color);
-    else {
-      const crack = marks.add('crack', now, 1.7, x, z, radius);
-      crack.line = 0.035 + radius * 0.009;
-      crack.tint.copy(color);
-      crack.power = glow;
-      crack.cover = 0.85;
+    if (!written) {
+      const wave = marks.add('ring', now, 0.4, x, z, radius * 1.12);
+      wave.from = 0.3;
+      wave.line = 0.26;
+      wave.tint.copy(color);
+      wave.power = 0.75;
+      if (ground === 'water') splash(x, z, radius, color);
+      else {
+        const crack = marks.add('crack', now, 1.7, x, z, radius);
+        crack.line = 0.035 + radius * 0.009;
+        crack.tint.copy(color);
+        crack.power = glow;
+        crack.cover = 0.85;
+      }
+    }
+    if (ground !== 'water') {
       around(SKIRT, 9 + 3 * amount, x, 0.25, z, radius * 0.42, DUST_COLOR, 0.7 + radius * 0.16);
       shards.burst(CHIPS, 12 * amount, x, 0.1, z, 0, 0.5, 0, ground === 'ice' ? ICE : STONE);
     }
@@ -211,51 +217,15 @@ export function createImpacts(kit: Kit): SceneSystem {
     debris.burst(9 * amount, x, z, radius * 0.6, 4.6);
   };
 
-  const landed = (e: Event<'bladeImpact'>) => {
-    const { now } = clock;
-    const pose = blades.find(e.bladeId);
-    const tier = pose?.tier ?? 1;
-    tint.copy(FAMILY_COLORS[e.archetype]);
-    const glow = 0.7 + TIER_GLOW[tier] * 0.16;
-    if (e.archetype === 'crush') {
-      crushedAt = now;
-      const radius = e.radius || BLADES.crush.impactRadius;
-      quake(e.x, e.z, radius * 0.95, tint, glow + 0.5, 1);
-      // It brands the ground like a seal on paper.
-      const brand = seals.stamp(now, 1.1, e.x, e.z, radius * 0.82);
-      brand.tint.copy(tint);
-      brand.power = 0.5 + glow * 0.25;
-      brand.cover = 0.3;
-      const halo = glints.add('halo', now, 0.2, e.x, 0.35, e.z, 1.25);
-      halo.tint.copy(tint);
-      halo.power = 0.85;
-      env.flash(e.x, 0.9, e.z, tint, 1.3, 0.35, 5);
-      return;
-    }
-    if (pose && writesInInk(pose)) {
-      // Its vein is carved in scars.ts.
-      sparks.burst(NEEDLES, 5, e.x, e.y, e.z, 0, 1, 0, tint, 0.6);
-      return;
-    }
-    const size = TIER_SCALE[tier];
-    const ring = marks.add('ring', now, 0.3, e.x, e.z, (e.archetype === 'pierce' ? 0.95 : 0.75) * size);
-    ring.from = 0.1;
-    ring.line = 0.12;
-    ring.tint.copy(tint);
-    ring.power = 0.7;
-    if (e.archetype === 'pierce') {
-      const crack = marks.add('crack', now, 1.1, e.x, e.z, 0.8 * size);
-      crack.line = 0.04;
-      crack.tint.copy(tint);
-      crack.power = glow;
-      crack.cover = 0.85;
-      const star = glints.add('star', now, 0.2, e.x, e.y, e.z, 0.95 * size);
-      star.turn = Math.PI / 2;
-      star.tint.copy(tint);
-      star.power = glow;
-      star.pull = 0.9;
-      sparks.burst(NEEDLES, 6, e.x, e.y, e.z, 0, 1, 0, tint, 0.7);
-    } else sparks.burst(RADIAL, 5, e.x, e.y, e.z, 0, 0.3, 0, tint, 0.8);
+  const landed = ({ archetype, bladeId, radius, x, y, z }: Event<'bladeImpact'>) => {
+    const tint = FAMILY_COLORS[archetype];
+    if (archetype === 'crush') {
+      crushedAt = clock.now;
+      const glow = 1.2 + TIER_GLOW[blades.find(bladeId)?.tier ?? 1] * 0.16;
+      quake(x, z, (radius || BLADES.crush.impactRadius) * 0.95, tint, glow, 1, true);
+      env.flash(x, 0.9, z, tint, 1.3, 0.35, 5);
+    } else if (archetype === 'pierce') sparks.burst(NEEDLES, 5, x, y, z, 0, 1, 0, tint, 0.6);
+    else sparks.burst(RADIAL, 5, x, y, z, 0, 0.3, 0, tint, 0.8);
   };
 
   const cleave = (e: Event<'recallCleave'>) => {

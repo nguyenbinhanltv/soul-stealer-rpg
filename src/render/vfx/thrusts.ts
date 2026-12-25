@@ -1,7 +1,7 @@
 /**
- * How a sword writes that thrusts: light gathers on its point while it takes aim, a river dragon in ink winds behind it on its
- * way out, with its head before the point, and stays with the first it comes to, see bites.ts. What comes after is written
- * with a dry brush: the rest of the way, and the way home. For now only the thunder sword in its second shape does, see `writesInInk`.
+ * How a sword writes that thrusts: a river dragon in ink winds behind it on its way out, with its head before the point, and
+ * stays with the first it comes to, see bites.ts. What comes after is written with a dry brush. The first shape of the thunder
+ * sword has no dragon yet: it writes one long line.
  */
 import { Vector3 } from 'three';
 import { TIER_SCALE } from '../../game/config';
@@ -9,12 +9,12 @@ import type { BladePhase, EnemyState, GameEvent, SimState } from '../../game/typ
 import type { SceneSystem } from '../contracts';
 import { FAMILY_COLORS, TIER_GLOW } from '../palette';
 import { Bites, jawsTo, LATE, looseness, next, PAST, POINT, stooping, type Bite, type Flying } from './bites';
-import { writesInInk, type BladePose } from './blades';
+import { hasDragon, type BladePose } from './blades';
 import { AGAPE, newPrint, OVER } from './inks';
 import type { Kit } from './kit';
 import { clamp01, easeOut, hash, lerp, rand, smooth } from './math';
+import { Pen } from './pens';
 import { RUNG } from './ribbons';
-import { COLORS } from './shading';
 import { SHINES, STROKE, VIOLET } from './strokes';
 import { handOf, Trail, type Sway, type TrailLook } from './trail';
 
@@ -42,10 +42,10 @@ const DIVES = { far: 0.8, life: 0.24, steep: -0.25, low: 0.9 };
 const LEVELS = { within: 0.1, lands: 0.06, slope: 0.12, turned: 0.95 };
 /** Half the width of the dry stroke, how long it stays, and its light. */
 const DRY = { width: 0.13, life: 0.26, strength: 0.7 };
-/** What is left of a stroke right beside the ronin, on its way out and on its way home. */
-const BESIDE = { out: 0.25, home: 0 };
-/** The light on a point that takes aim: metres, by how much of that and how fast it throbs, from when on it calms down if he takes his time, and what stays of it then. */
-const GLEAM = { size: 0.55, throbs: 0.1, beat: 44, calms: 0.4, stays: 0.5 };
+/** What is left of a stroke right beside the ronin. */
+const BESIDE = 0.25;
+/** The line of one without a dragon: half its width, how long it stays, and the metres for which its mark is made. */
+const LINE = { width: 0.13, life: 0.3, long: 11 };
 /** Lightning that leaps from a sword to the ground it stands in: seconds from one to the next, between any two on the field, and that one lasts; and how many metres beside it that is. */
 const ARC = { every: [0.7, 1.5], apart: 0.3, life: 0.09, beside: [0.45, 0.8] } as const;
 const NEVER = -100;
@@ -53,14 +53,13 @@ const NEVER = -100;
 interface Sword extends Flying {
   readonly pose: BladePose;
   id: number;
-  /** After the way out, `out`, two more strokes: what is left of that once it has come to somebody, and the way home. */
+  /** What is left of its way out, `out`, once it has come to somebody, and the line of one that has no dragon. */
   readonly dry: Trail;
-  readonly home: Trail;
+  readonly line: Pen;
   readonly body: TrailLook & { sway: Sway };
   readonly hairs: TrailLook;
-  /** It is on its way out, and on its way home. */
+  /** It is on its way out. */
   thrusts: boolean;
-  returns: boolean;
   /** Where its point was in the last frame. Until its first one it is its grip: whoever stands beside its steel as it leaves is bitten, too. */
   readonly from: Vector3;
   /** Its level way. That of its head, `way`, may dip a little. */
@@ -88,18 +87,17 @@ interface Sword extends Flying {
 }
 
 export function createThrusts(kit: Kit): SceneSystem {
-  const { blades, clear, clock, ctx, fangs, inks, strokes } = kit;
+  const { blades, clear, clock, ctx, inks, strokes } = kit;
   const { camera, env } = ctx;
   const azure = FAMILY_COLORS.pierce;
   const bites = new Bites(ctx.anchors.root);
   const head = newPrint('head');
-  const gleam = newPrint('spray');
   const arc = newPrint('vein');
-  for (const print of [head, gleam, arc]) print.tint.copy(azure);
+  for (const print of [head, arc]) print.tint.copy(azure);
   head.root = POINT;
   head.sweeps = true;
-  gleam.root = arc.root = 0.04;
-  gleam.pull = arc.pull = 0.2;
+  arc.root = 0.04;
+  arc.pull = 0.2;
   const spot = new Vector3();
   const apart = new Vector3();
   const down = new Vector3();
@@ -108,21 +106,18 @@ export function createThrusts(kit: Kit): SceneSystem {
 
   const swords: readonly Sword[] = blades.list.map((pose, i) => {
     const sword: Sword = {
-      pose, id: 0, out: new Trail(48), dry: new Trail(48), home: new Trail(48), thrusts: false, returns: false, from: new Vector3(), level: new Vector3(0, 0, 1), way: new Vector3(0, 0, 1),
+      pose, id: 0, out: new Trail(48), dry: new Trail(48), line: new Pen(clear, { style: STROKE.line, tint: azure, fades: VIOLET, strength: 1, life: LINE.life, facing: LINE.width, front: 0.4, seed: i * 0.271 }, BESIDE), thrusts: false, from: new Vector3(), level: new Vector3(0, 0, 1), way: new Vector3(0, 0, 1),
       led: false, left: NEVER, born: NEVER, hand: 1, head: 0, stoop: new Vector3(), neck: new Vector3(), turns: false, before: 'orbit', was: new Vector3(), arrived: false, bite: undefined, dived: NEVER, loose: 1, thin: 1, ink: 1, stands: false, arc: 0,
       body: { style: STROKE.body, tint: azure, fades: VIOLET, strength: 1, life: BODY.life, facing: BODY.width, opens: 0, steps: 1, seed: i * 0.173, sway: { wide: BODY.sways, long: BODY.wave, begins: BODY.begins, tail: BODY.tail, front: 0, crest: new Vector3() }, veil: (rung) => {
-        clear.veil(rung, BESIDE.out);
+        clear.veil(rung, BESIDE);
         rung[RUNG.ink] *= sword.ink;
         // A thinner body has smaller fins, and more of them.
         rung[RUNG.along] /= sword.thin;
       } },
-      hairs: { style: STROKE.hairs, tint: azure, fades: VIOLET, strength: 1, life: DRY.life, facing: DRY.width, opens: 0.1, steps: 4, seed: i * 0.317, veil: (rung) => clear.veil(rung, BESIDE.home) },
+      hairs: { style: STROKE.hairs, tint: azure, fades: VIOLET, strength: 1, life: DRY.life, facing: DRY.width, opens: 0.1, steps: 4, seed: i * 0.317, veil: (rung) => clear.veil(rung, BESIDE) },
     };
     return sword;
   });
-  /** The swords of his reflection strike in the instant they leave its hand. No dragon may promise a blow that has already fallen, so they leave soot. */
-  const soot = fangs.list.map((pose, i) => ({ pose, id: 0, trail: new Trail(48), look: { style: STROKE.hairs, tint: COLORS.hostile, strength: 0.7, life: 0.18, facing: DRY.width, opens: 0.1, steps: 4, seed: i * 0.23 } as TrailLook }));
-
   /** Metres between two ways at the level of the first point. Swords that part have room anyway. */
   const between = (a: BladePose, b: BladePose): number => {
     if (a.direction.dot(b.direction) < 0.8) return Infinity;
@@ -151,7 +146,7 @@ export function createThrusts(kit: Kit): SceneSystem {
     for (const other of swords) {
       if (other === sword) continue;
       const room = between(pose, other.pose);
-      if (other.pose.present && writesInInk(other.pose) && (other.thrusts || other.pose.phase === 'aim') && room < 2) company++;
+      if (other.pose.present && hasDragon(other.pose) && (other.thrusts || other.pose.phase === 'aim') && room < 2) company++;
       if (!other.led || now - other.left > LANE.after) continue;
       if (room === Infinity) crossing++;
       else free &&= room > LANE.wide;
@@ -189,23 +184,24 @@ export function createThrusts(kit: Kit): SceneSystem {
 
   const strike = (e: Extract<GameEvent, { type: 'hit' }>, { enemies }: Readonly<SimState>): void => {
     const { now } = clock;
-    const sword = swords.find(({ pose }) => pose === blades.striker && writesInInk(pose));
+    const sword = swords.find(({ pose }) => pose === blades.striker);
+    const own = sword && hasDragon(sword.pose) ? sword : undefined;
     const prey = enemies.find(({ id }) => id === e.enemyId);
     if (!prey || !(sword || bites.holds(prey.id, now))) return;
     // It left and struck between two pictures.
-    if (sword && !sword.thrusts) leave(sword, now);
-    if (sword && !sword.arrived && !sword.turns) {
-      const { grip, tip } = sword.pose;
-      const rest = jawsTo(tip, sword.level, sword.head, prey, 1);
+    if (own && !own.thrusts) leave(own, now);
+    if (own && !own.arrived && !own.turns) {
+      const { grip, tip } = own.pose;
+      const rest = jawsTo(tip, own.level, own.head, prey, 1);
       // In its first instants the steel does not lie along its way yet. There it is the way of its grip that counts.
       const dx = prey.x - grip.x;
       const dz = prey.z - grip.z;
-      if (rest === Infinity && now - sword.left < LEVELS.lands && dx * e.dirX + dz * e.dirZ > 0 && Math.abs(dx * e.dirZ - dz * e.dirX) < prey.radius + PAST) {
-        sword.born = now;
-        arrive(sword, prey, 0, 1, now);
+      if (rest === Infinity && now - own.left < LEVELS.lands && dx * e.dirX + dz * e.dirZ > 0 && Math.abs(dx * e.dirZ - dz * e.dirX) < prey.radius + PAST) {
+        own.born = now;
+        arrive(own, prey, 0, 1, now);
       }
       // Whoever is only grazed is not bitten, nor is anybody whom the jaws have passed: the head flies on.
-      if (rest < Infinity && rest >= -LATE - tip.distanceTo(sword.from)) arrive(sword, prey, rest, 1, now);
+      if (rest < Infinity && rest >= -LATE - tip.distanceTo(own.from)) arrive(own, prey, rest, 1, now);
     }
     if (bites.strike(e, now, sword?.pose.tip.y ?? e.y, prey) && clear.calm > 0.5) env.flash(e.x, e.y, e.z, azure, 1.2, 0.12, 4);
   };
@@ -240,29 +236,26 @@ export function createThrusts(kit: Kit): SceneSystem {
 
   /** Where it is in this frame, and whom it has come to. */
   const move = (sword: Sword, enemies: readonly EnemyState[], alpha: number, now: number): void => {
-    const { dry, from, home, out, pose, was } = sword;
+    const { dry, from, line, out, pose, was } = sword;
     if (sword.id !== pose.id) {
-      Object.assign(sword, { id: pose.id, thrusts: false, returns: false, led: false, head: 0, arrived: false, bite: undefined, stands: false, before: pose.phase });
-      for (const trail of [out, dry, home]) trail.clear();
+      Object.assign(sword, { id: pose.id, thrusts: false, led: false, head: 0, arrived: false, bite: undefined, stands: false, before: pose.phase });
+      for (const trail of [out, dry, line.trail]) trail.clear();
     }
-    const own = pose.present && writesInInk(pose);
-    if (own && (pose.phase === 'flight' || pose.phase === 'dart')) {
+    const thrusts = pose.present && pose.archetype === 'pierce' && (pose.phase === 'flight' || pose.phase === 'dart');
+    if (thrusts && hasDragon(pose)) {
       if (!sword.thrusts) leave(sword, now);
       turn(sword);
       if (!sword.arrived) fly(sword, enemies, alpha, now);
       if (sword.arrived) dry.record(now, pose.tip, pose.tip);
       from.copy(pose.tip);
+    } else if (thrusts) {
+      if (!sword.thrusts) line.begin(LINE.long);
+      sword.thrusts = sword.arrived = true;
+      line.trail.record(now, pose.tip, pose.tip);
     } else if (sword.thrusts) {
       sword.thrusts = false;
       if (!sword.arrived) sword.dived = now;
     }
-    const returns = own && pose.phase === 'recall';
-    if (returns) {
-      // The way home is drawn by its middle.
-      if (!sword.returns) home.clear();
-      home.record(now, pose.middle, pose.middle);
-    }
-    sword.returns = returns;
     sword.before = pose.phase;
     was.copy(pose.grip);
   };
@@ -288,21 +281,6 @@ export function createThrusts(kit: Kit): SceneSystem {
     head.seed = pose.id * 0.37;
     clear.dim(head, 0);
     inks.draw(head);
-  };
-
-  /** Light that shoots from a point that takes aim. It calms down if he takes his time. */
-  const drawGleam = ({ direction, id, tier, time, tip }: BladePose): void => {
-    const calm = lerp(1, GLEAM.stays, smooth(GLEAM.calms, GLEAM.calms + 0.3, time)) * lerp(0.4, 1, clear.calm);
-    const throb = bites.still ? 1 : 1 + GLEAM.throbs * Math.sin(time * GLEAM.beat);
-    gleam.size = GLEAM.size * TIER_SCALE[tier] * smooth(0.06, 0.26, time) ** 2 * throb;
-    if (gleam.size < 0.03) return;
-    gleam.at.copy(tip);
-    gleam.way.copy(direction);
-    gleam.cover = 0.5 * calm;
-    gleam.fill = 2 * calm;
-    gleam.seed = id * 0.4;
-    clear.dim(gleam, 1);
-    inks.draw(gleam);
   };
 
   /** A sword that stands in the ground still has some lightning in it. */
@@ -334,7 +312,7 @@ export function createThrusts(kit: Kit): SceneSystem {
   };
 
   const draw = (sword: Sword, now: number): void => {
-    const { bite, body, dry, hand, home, led, neck, out, pose, turns, way } = sword;
+    const { bite, body, dry, hand, led, line, neck, out, pose, turns, way } = sword;
     const power = 0.55 + TIER_GLOW[pose.tier] * 0.14;
     if (sword.head > 0) drawHead(sword, now);
     if (!out.empty) {
@@ -351,9 +329,10 @@ export function createThrusts(kit: Kit): SceneSystem {
       out.draw(strokes, now, camera.position, body);
     }
     drawHairs(sword, dry, power, now);
-    drawHairs(sword, home, power, now);
-    if (!pose.present || !writesInInk(pose)) return;
-    if (pose.phase === 'aim') drawGleam(pose);
+    line.look.facing = LINE.width * TIER_SCALE[pose.tier];
+    line.look.strength = Math.min(clear.light / 2, power);
+    line.draw(strokes, now, camera.position);
+    if (!pose.present || pose.archetype !== 'pierce') return;
     if (pose.phase === 'hold' && sword.stands) drawArc(sword, now);
     else {
       sword.stands = false;
@@ -372,7 +351,7 @@ export function createThrusts(kit: Kit): SceneSystem {
         for (const sword of swords) sword.stands = false;
       } else if (event.type === 'runStart') {
         planned = NEVER;
-        for (const entry of [...swords, ...soot]) entry.id = 0;
+        for (const sword of swords) sword.id = 0;
       }
     },
     update({ foeAlpha }, { enemies }) {
@@ -382,17 +361,6 @@ export function createThrusts(kit: Kit): SceneSystem {
       // The heads that hold somebody say where the bodies behind them end.
       bites.follow(enemies, foeAlpha, now);
       for (const sword of swords) draw(sword, now);
-      for (const entry of soot) {
-        const { look, pose, trail } = entry;
-        if (entry.id !== pose.id) {
-          entry.id = pose.id;
-          trail.clear();
-        }
-        if (pose.present && writesInInk(pose) && (pose.phase === 'flight' || pose.phase === 'recall')) trail.record(now, pose.middle, pose.middle);
-        if (trail.empty) continue;
-        trail.expire(now, look.life);
-        trail.draw(strokes, now, camera.position, look);
-      }
       // Over the strokes that lead to them.
       bites.draw(inks, clear, camera, now);
     },

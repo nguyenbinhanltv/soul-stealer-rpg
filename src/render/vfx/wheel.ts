@@ -1,9 +1,11 @@
-/** Kiếm Luân: the circle the blade wheel draws on the pond, what it stirs up, and how it breaks apart. */
-import { PlaneGeometry } from 'three';
-import { WHEEL } from '../../game/config';
+/** Kiếm Luân: the ring of strokes that the blade wheel writes on the pond, one for each blade, what it stirs up, and how it breaks apart. */
+import { Color, PlaneGeometry } from 'three';
+import { MAX_BLADES, WHEEL } from '../../game/config';
 import type { GameEvent } from '../../game/types';
 import type { SceneSystem } from '../contracts';
+import { FAMILY_COLORS } from '../palette';
 import { LiveBatch } from './batch';
+import { inkGlsl, marksGlsl, type Brush } from './brush';
 import type { Kit } from './kit';
 import { lerp, rand } from './math';
 import { COLORS, effectMaterial, ORDER } from './shading';
@@ -25,60 +27,66 @@ void main() {
 }
 `;
 
-const FRAGMENT = /* glsl */ `
+const fragment = (brush: Brush) => /* glsl */ `
 varying vec2 vAt;
 varying vec4 vPlace;
 varying vec2 vTurn;
 uniform float uNow;
 uniform vec3 uTint;
+uniform vec3 uBlades[${MAX_BLADES}];
+${inkGlsl(brush)}
+${marksGlsl(brush, ['split', 'torn', 'wet'])}
 const float TURN = 6.28318;
 const float GRIP = ${WHEEL.radius.toFixed(2)};
 const float REACH = ${WHEEL.reach.toFixed(2)};
 const float DRAW = ${WHEEL.draw.toFixed(2)};
+/** The strokes reach from here to here. */
+const float INNER = GRIP * 0.55;
+const float OUTER = REACH * 1.04;
 void main() {
   float l = length(vAt);
   if (l > DRAW) discard;
   float here = vPlace.z;
   float a = atan(vAt.x, vAt.y);
   float px = fwidth(l);
-  vec3 hot = kindle(uTint);
 
   // It opens from the ronin outwards and closes the same way.
   float open = 1.0 - smoothstep(here * 1.5 - 0.35, here * 1.5, l / DRAW);
+  float whole = open * smoothstep(0.0, 0.25, here);
 
-  // Every blade drags a sheet of light over the water; the tips trail behind the grips.
+  // Every blade writes one stroke on the water, wet where it is now and dry at the end; the points trail behind the grips.
   float lag = 0.34 * max(0.0, l - GRIP);
-  float share_ = fract((vPlace.w - lag - a) / TURN * vTurn.x);
-  float behind = share_ / vTurn.x * TURN;
-  float hair = spread(texture2D(uNoise, vec2(l * 0.42, behind * 0.05 + 0.3)).r);
-  float band = smoothstep(GRIP * 0.8, GRIP * 1.35, l) * (1.0 - smoothstep(REACH - 0.6, REACH, l));
-  // Bristles of a brush rather than a pane: they swell just behind the edge and dry out one by one.
-  float wet = smoothstep(0.0, 0.10, behind) * (1.0 - smoothstep(0.75, 1.0, share_));
-  float sheet = exp(-behind * 2.2) * wet * band * pow(hair, 2.5);
-  float lead = exp(-behind * 9.0) * wet * band * (0.3 + 0.7 * hair);
+  float turned = (vPlace.w - lag - a) / TURN * vTurn.x;
+  float behind = fract(turned);
+  int blade = int(mod(-floor(turned) + 0.5, vTurn.x));
+  float arc = TURN / vTurn.x * mix(GRIP, REACH, 0.6);
+  vec2 p = vec2(0.02 + 0.98 * behind, (OUTER - l) / (OUTER - INNER));
+  vec3 s = inkAt(MARKS[blade % 3], p, vAt / vec2(arc, OUTER - INNER)) * step(0.0, p.y) * step(p.y, 1.0);
+  float fresh = exp(-behind * 4.0);
+  float hair = lasts(1.0, behind * arc + float(blade) * 2.3, p.y) - 0.45;
+  float off = (p.y - 0.36) / 0.05;
+  float core = exp(-off * off) * (0.35 + 1.3 * hair);
+  written(s, uBlades[blade] * vTurn.y, 0.85, 0.25 + 0.65 * fresh, core * (0.15 + 1.1 * fresh), whole * stays(lasts(s.y, behind * arc + float(blade) * 1.7, p.y), smoothstep(0.35, 1.0, behind)));
+  vec4 strokes = gl_FragColor;
 
-  // The rim: how far the edges cut. One brush stroke that runs round with the wheel.
+  // The rim: how far the edges cut. One dry stroke that runs round with the wheel.
   float round_ = fract((a - vPlace.w) / TURN + 1.0);
   float press = 0.35 + 0.65 * round_;
   float dry = spread(texture2D(uNoise, vec2(round_ * 2.0, (l - REACH) * 0.35 + 0.5)).r);
-  float off = (l - REACH) / (0.075 * press + px);
-  float rim = exp(-off * off) * smoothstep(0.02, 0.30, dry + press * 0.45 - 0.2);
+  float far = (l - REACH) / (0.06 * press + px);
+  float rim = exp(-far * far) * smoothstep(0.02, 0.30, dry + press * 0.45 - 0.2);
 
   // Beyond the rim the water runs inwards, winding up as it comes.
   float wind = a + 1.9 * log(max(l, 0.1)) + uNow * 0.9;
   float flow = texture2D(uNoise, vec2(wind / TURN * 8.0, l * 0.085 + uNow * 0.42)).r;
-  float strand = pow(spread(flow), 5.0);
-  float field = smoothstep(REACH, REACH + 0.5, l) * (1.0 - smoothstep(REACH + 0.8, DRAW, l));
-
-  vec3 light = uTint * (sheet * 0.8 + rim * 0.75 + strand * field * 0.42) + hot * (lead * 0.5 + rim * rim * 0.45);
-  float shade = saturate(sheet * 0.36 + lead * 0.25 + rim * 0.55 + strand * field * 0.18 + 0.10 * (1.0 - smoothstep(REACH * 0.6, REACH, l)));
-  float whole = open * smoothstep(0.0, 0.25, here);
-  paint(light * whole * vTurn.y, shade * whole);
+  float strand = pow(spread(flow), 5.0) * smoothstep(REACH, REACH + 0.5, l) * (1.0 - smoothstep(REACH + 0.8, DRAW, l));
+  paint((uTint * (rim * 0.4 + strand * 0.1) * vTurn.y + INK * (rim * 0.4 + strand * 0.3)) * whole, saturate(rim * 0.6 + strand * 0.35) * whole);
+  gl_FragColor += strokes * (1.0 - gl_FragColor.a);
 }
 `;
 
 /** The drum of light that turns under him: its size, brightness, and how much slower than the blades it goes round, the other way. */
-const DRUM = { radius: WHEEL.radius * 0.82, power: 0.42, cover: 0.16, turn: -0.35 };
+const DRUM = { radius: WHEEL.radius * 0.82, power: 0.2, cover: 0.1, turn: -0.35 };
 
 const DROPS: SparkRecipe = { kind: 'drop', life: [0.3, 0.6], size: [0.025, 0.055], speed: [2.4, 5], spread: 0.25, lift: [0.9, 2.6], scatter: 0.25, drag: 0.8, gravity: 11, glow: 1, cover: 0.4 };
 const MOTES: SparkRecipe = { kind: 'mote', life: [0.5, 1.1], size: [0.03, 0.06], speed: [0.4, 1.4], spread: 0.6, lift: [0.8, 2.2], scatter: 0.4, drag: 1.2, gravity: -0.4, glow: 2, cover: 0.35 };
@@ -90,18 +98,20 @@ const SPRAY = 46;
 const PROMISE = 9;
 
 export function createWheel(kit: Kit): SceneSystem {
-  const { ctx, clock, uniforms, walls, marks, glints, seals, sparks, debris } = kit;
+  const { brush, ctx, clock, uniforms, walls, marks, glints, seals, sparks, debris } = kit;
   const { anchors, env } = ctx;
+  const tints = Array.from({ length: MAX_BLADES }, () => new Color());
   const batch = new LiveBatch(ctx.scene, {
     name: 'wheel',
     shape: new PlaneGeometry(1, 1),
-    material: effectMaterial('wheel', { uNoise: uniforms.uNoise, uNow: uniforms.uNow, uTint: { value: COLORS.soul } }, VERTEX, FRAGMENT),
+    material: effectMaterial('wheel', { uNoise: uniforms.uNoise, uNow: uniforms.uNow, uTint: { value: COLORS.soul }, uBrush: brush.uniform, uBlades: { value: tints } }, VERTEX, fragment(brush)),
     layout: { aPlace: 4, aTurn: 2 },
     capacity: 1,
-    order: ORDER.mark,
+    // Beneath the warnings, like all ink.
+    order: ORDER.stroke,
   });
   let owed = 0;
-  /** Blades counted when it formed or last had any, so the sheets do not jump as they leave one by one. */
+  /** Blades counted when it formed or last had any, so the strokes do not jump as they leave one by one. */
   let arms = 1;
   let flash = 0;
 
@@ -200,7 +210,10 @@ export function createWheel(kit: Kit): SceneSystem {
       const { dt } = clock;
       flash *= Math.exp(-5 * dt);
       const turning = volley.phase === 'wheel';
-      if (turning) arms = Math.max(1, blades.length);
+      if (turning) {
+        arms = Math.max(1, blades.length);
+        for (const { archetype, slot } of blades) tints[slot]?.copy(FAMILY_COLORS[archetype]);
+      }
       const x = lerp(wheel.px, wheel.x, frame.alpha);
       const z = lerp(wheel.pz, wheel.z, frame.alpha);
       if (wheel.presence > 0) {

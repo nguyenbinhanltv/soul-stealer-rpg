@@ -7,7 +7,7 @@ import { Color, PlaneGeometry, Vector3 } from 'three';
 import { MAX_TIER, MOON, PEAKS } from '../../game/config';
 import type { BladeArchetype, GameEvent, MoonState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
-import { GOLD, STORM_COLOR } from '../palette';
+import { FAMILY_COLORS, GOLD } from '../palette';
 import { LiveBatch } from './batch';
 import type { BladePose } from './blades';
 import { groundAt } from './ground';
@@ -102,8 +102,8 @@ const BLOCKS: ShardRecipe = { life: [0.9, 1.6], size: [0.07, 0.18], stretch: [0.
 /** What an awakened blade gives off while it rests, per second. */
 const BREATH: Record<BladeArchetype, { rate: number; tint: Color; recipe: SparkRecipe }> = {
   slash: { rate: 5, tint: PALE, recipe: { kind: 'mote', life: [0.7, 1.4], size: [0.02, 0.04], speed: [0.05, 0.3], spread: 1, lift: [0.1, 0.5], scatter: 0.12, drag: 0.8, gravity: 0.3, glow: 2, cover: 0.3 } },
-  pierce: { rate: 7, tint: STORM_COLOR, recipe: { kind: 'spark', life: [0.08, 0.2], size: [0.025, 0.05], speed: [1, 3], spread: 1, scatter: 0.06, drag: 4, gravity: 0, glow: 2.4, cover: 0.35 } },
-  crush: { rate: 5, tint: GOLD, recipe: { kind: 'mote', life: [0.5, 1.1], size: [0.025, 0.05], speed: [0.1, 0.4], spread: 1, lift: [-0.2, 0.3], scatter: 0.16, drag: 0.5, gravity: 1.6, glow: 1.8, cover: 0.35 } },
+  pierce: { rate: 7, tint: FAMILY_COLORS.pierce, recipe: { kind: 'spark', life: [0.08, 0.2], size: [0.025, 0.05], speed: [1, 3], spread: 1, scatter: 0.06, drag: 4, gravity: 0, glow: 2.4, cover: 0.35 } },
+  crush: { rate: 5, tint: FAMILY_COLORS.crush, recipe: { kind: 'mote', life: [0.5, 1.1], size: [0.025, 0.05], speed: [0.1, 0.4], spread: 1, lift: [-0.2, 0.3], scatter: 0.16, drag: 0.5, gravity: 1.6, glow: 1.8, cover: 0.35 } },
 };
 
 /** Seconds from the merge to the flash in which it awakens. */
@@ -115,7 +115,7 @@ export function createRelics(kit: Kit): SceneSystem {
   const moon = new LiveBatch(ctx.scene, {
     name: 'moon',
     shape: new PlaneGeometry(1, 1),
-    material: effectMaterial('moon', { uNoise: uniforms.uNoise, uNow: uniforms.uNow, uTint: { value: GOLD }, uPale: { value: PALE } }, VERTEX, FRAGMENT),
+    material: effectMaterial('moon', { uNoise: uniforms.uNoise, uNow: uniforms.uNow, uTint: { value: FAMILY_COLORS.slash }, uPale: { value: PALE } }, VERTEX, FRAGMENT),
     layout: { aPlace: 4, aLook: 3 },
     capacity: 4,
     order: ORDER.seal,
@@ -131,7 +131,7 @@ export function createRelics(kit: Kit): SceneSystem {
     const ring = marks.add('ring', now, 0.6, x, z, MOON.radius * 1.25);
     ring.from = 0.3;
     ring.line = 0.2;
-    ring.tint.copy(GOLD);
+    ring.tint.copy(FAMILY_COLORS.slash);
     ring.power = 0.8;
     const crown = walls.add('crown', now, 0.55, x, 0, z);
     crown.from = MOON.radius * 0.55;
@@ -143,11 +143,11 @@ export function createRelics(kit: Kit): SceneSystem {
     crown.cover = 0.35;
     const star = glints.add('star', now, 0.3, x, 1, z, 1.9);
     star.turn = rand(0.2, 0.7);
-    star.tint.copy(GOLD);
+    star.tint.copy(FAMILY_COLORS.slash);
     star.power = 1.4;
     star.pull = 1;
     sparks.burst(SPLASH, 18, x, 0.05, z, 0, 0.6, 0, PALE, 1.1);
-    env.flash(x, 1, z, GOLD, 1.5, 0.5, 6);
+    env.flash(x, 1, z, FAMILY_COLORS.slash, 1.5, 0.5, 6);
   };
 
   const cut = (id: number, beat: number, x: number, z: number, radius: number) => {
@@ -162,7 +162,7 @@ export function createRelics(kit: Kit): SceneSystem {
     stroke.width = radius * 0.3;
     stroke.thick = 0.1;
     stroke.power = 1;
-    stroke.tint.copy(GOLD);
+    stroke.tint.copy(FAMILY_COLORS.slash);
   };
 
   const shine = ({ id, x, z, radius, time, duration }: MoonState, ahead: number) => {
@@ -188,7 +188,7 @@ export function createRelics(kit: Kit): SceneSystem {
       along.set(dx - dz * 0.28, 0.05, dz + dx * 0.28).normalize();
       side.set(dz, 0, -dx);
       grip.set(x + dx * SABRES.grip, SABRES.height + 0.12 * Math.sin(t * 5 + k * 2), z + dz * SABRES.grip);
-      phantoms.show('slash', grip, along, side, SABRES.size * (0.5 + 0.5 * open), GOLD, SABRES.power * open, SABRES.cover * open, 0);
+      phantoms.show('slash', grip, along, side, SABRES.size * (0.5 + 0.5 * open), FAMILY_COLORS.slash, SABRES.power * open, SABRES.cover * open, 0);
       if (Math.random() < 14 * clock.dt) sparks.burst(SHEARED, 1, x + dx * radius * 0.95, SABRES.height, z + dz * radius * 0.95, dz, 0.1, -dx, PALE);
     }
   };
@@ -210,14 +210,14 @@ export function createRelics(kit: Kit): SceneSystem {
       const height = bulk * rand(RIDGE.height[0], RIDGE.height[1]);
       peaks.grow(now + after, rand(RIDGE.life[0], RIDGE.life[1]), px, pz, heading + rand(-0.9, 0.9), rand(0.05, 0.3), height, (0.55 + 0.45 * bulk) * rand(RIDGE.girth[0], RIDGE.girth[1]), STONE, 0);
       sparks.burst(DUST, 3, px, 0.25, pz, dirX * 0.4, 0.4, dirZ * 0.4, DUST_COLOR, 1, after);
-      sparks.burst(EMBERS, 5, px, 0.15, pz, dirX * 0.3, 0.7, dirZ * 0.3, GOLD, 1, after);
+      sparks.burst(EMBERS, 5, px, 0.15, pz, dirX * 0.3, 0.7, dirZ * 0.3, FAMILY_COLORS.crush, 1, after);
       sparks.burst(SPLASH, 5, px, 0.05, pz, 0, 0.7, 0, COLORS.slash, 1, after);
       if (k % 2) rubble.burst(BLOCKS, 3, px, 0.3, pz, dirX * 0.3, 0.6, dirZ * 0.3, STONE, 1, after);
       if (k % 3 !== 1) continue;
       const crack = marks.add('crack', now, 2.1, px, pz, 1.45);
       crack.born += after;
       crack.line = 0.06;
-      crack.tint.copy(GOLD);
+      crack.tint.copy(FAMILY_COLORS.crush);
       crack.power = 1.3;
       crack.cover = 0.8;
       if (groundAt(px, pz, env.biome, env.uniforms.uWaterLevel.value > 0) !== 'water') continue;
@@ -232,7 +232,7 @@ export function createRelics(kit: Kit): SceneSystem {
       crown.cover = 0.4;
     }
     debris.burst(14, x + dirX * length * 0.5, z + dirZ * length * 0.5, length * 0.4, 5);
-    env.flash(x + dirX * 2, 1.1, z + dirZ * 2, GOLD, 1.5, 0.5, 7);
+    env.flash(x + dirX * 2, 1.1, z + dirZ * 2, FAMILY_COLORS.crush, 1.5, 0.5, 7);
   };
 
   /** The whole pond is told: a pillar of gold round him, the drum on the ground, and light that climbs. */
@@ -316,7 +316,7 @@ export function createRelics(kit: Kit): SceneSystem {
       vapour += VAPOUR * moons.length * clock.dt;
       for (; vapour >= 1; vapour--) {
         const { x, z } = moons[Math.floor(Math.random() * moons.length)] ?? anchors.root;
-        sparks.burst(RISING, 1, x, 0.08, z, 0, 0.5, 0, Math.random() < 0.5 ? GOLD : PALE);
+        sparks.burst(RISING, 1, x, 0.08, z, 0, 0.5, 0, Math.random() < 0.5 ? FAMILY_COLORS.slash : PALE);
       }
       moon.flush();
       for (const pose of blades.list) if (pose.present && pose.tier === MAX_TIER && pose.phase === 'orbit') breathe(pose);

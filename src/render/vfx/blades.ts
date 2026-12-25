@@ -33,8 +33,8 @@ export interface BladePose {
   readonly known: number[];
 }
 
-/** Which swords are drawn with the brush: for now only the thunder sword in its second shape, see docs/soul-swords-plan.md. */
-export const writesInInk = ({ archetype, tier }: Pick<BladePose, 'archetype' | 'tier'>): boolean => archetype === 'pierce' && formOf(tier) === 1;
+/** Which swords have a river dragon at their point: those of the thunder, from their second shape on. */
+export const hasDragon = ({ archetype, tier }: Pick<BladePose, 'archetype' | 'tier'>): boolean => archetype === 'pierce' && formOf(tier) > 0;
 
 /** On its way out it remembers whom it has struck. */
 const OUT: readonly BladePhase[] = ['flight', 'hold', 'dart'];

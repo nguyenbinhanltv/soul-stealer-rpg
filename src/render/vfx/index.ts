@@ -21,6 +21,7 @@ import { createGhosts } from './ghosts';
 import { createGiantEffects } from './giant';
 import { createGroveEffects } from './grove';
 import { createGuardEffects } from './guard';
+import { createHomeward } from './homeward';
 import { createHurls } from './hurls';
 import { createImpacts } from './impacts';
 import { createClosing, createKit, createOpening } from './kit';
@@ -29,7 +30,6 @@ import { createLightning } from './lightning';
 import { createLockOn } from './lockon';
 import { createLotuses } from './lotuses';
 import { createMotions } from './motions';
-import { createMultitude } from './multitude';
 import { createMyriad } from './myriad';
 import { createNumbers } from './numbers';
 import { createParry } from './parry';
@@ -45,6 +45,7 @@ import { createLastStroke } from './last';
 import { createShockwaves } from './shockwaves';
 import { createSlashes } from './slashes';
 import { createSouls } from './souls';
+import { createSweeps } from './sweeps';
 import { createTelegraphs } from './telegraphs';
 import { createThrusts } from './thrusts';
 import { createToads } from './toads';
@@ -65,11 +66,12 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createSlashes(kit),
     createTrails(kit),
     createCoils(kit),
+    createSweeps(kit),
+    createHomeward(kit),
     createThrusts(kit),
     createFormation(kit),
     createBell(kit),
     createTollEffects(kit),
-    createMultitude(kit),
     createCrescents(kit),
     createWheel(kit),
     createImpacts(kit),

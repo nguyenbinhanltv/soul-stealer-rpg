@@ -24,6 +24,8 @@ export interface TrailLook extends RungLook {
   facing: number;
   /** Share of its life in which a facing ribbon grows out of the real edge, or out of a point if there is none. */
   opens: number;
+  /** Metres behind its front end over which it comes to its full width; without it that end is as wide as the rest. */
+  front?: number;
   /** Curve points drawn between two samples. A stroke that sways has as many as its waves need. */
   steps: number;
   /** For strokes that wind like a river dragon. */
@@ -197,7 +199,8 @@ export class Trail {
         p[ALONG] = near + (far - near) * p[PART];
         // Pointed where the path began, too, or a fresh trail would end in a straight cut.
         p[WIDTH] = smooth(0, sway?.tail ?? RUN_IN, p[ALONG] - beginning);
-        if (sway?.front) p[WIDTH] *= smooth(0, sway.front, this.travelled - p[ALONG]);
+        const front = sway?.front ?? look.front;
+        if (front) p[WIDTH] *= smooth(0, front, this.travelled - p[ALONG]);
         p[INK] = 1;
         p[PACE] = this.pace(i) * (1 - p[PART]) + this.pace(i + 1) * p[PART];
         this.heading(i);

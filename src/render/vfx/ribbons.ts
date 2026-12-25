@@ -1,6 +1,6 @@
 /**
  * Ribbons drawn from the path something really took. Every trail of light in the game
- * (katana, flying blades, souls) goes into one strip, so they cost one draw call.
+ * (katana, dash, souls) goes into one strip, so they cost one draw call.
  * Those written in ink have a strip of their own, see strokes.ts.
  */
 import { BufferGeometry, DynamicDrawUsage, InterleavedBuffer, InterleavedBufferAttribute, Mesh, type Color, type IUniform, type ShaderMaterial } from 'three';
@@ -9,13 +9,10 @@ import { effectMaterial, ORDER } from './shading';
 
 /**
  * steel  what the edge of a blade leaves: bright at its tip, streaked behind
- * whirl  two strands of light winding round each other, for a blade that spins
- * lance  a thin thread of light with a pale sheath
- * heavy  a broad dry stroke of ink, still glowing where it is fresh
  * soul   the soft tail of a spirit flame
  * rush   the lines a body in a hurry leaves behind
  */
-export const RIBBON = { steel: 0, lance: 1, heavy: 2, soul: 3, rush: 4, whirl: 5 } as const;
+export const RIBBON = { steel: 0, soul: 1, rush: 2 } as const;
 export type RibbonStyle = (typeof RIBBON)[keyof typeof RIBBON];
 
 /** Layout of one rung: any value in front, the two edge points, age 0 to 1, metres along the path, and how much ink there is, for strokes of the brush. */
@@ -71,30 +68,13 @@ void main() {
     paint((hot * edge * (0.7 + 1.1 * now) + tint * thread * (0.5 + 0.8 * now) + deepen(tint) * body * (0.35 + 0.45 * now) * left_) * whole * rim,
       (body * 0.34 * left_ + edge * 0.4) * whole * rim);
   } else if (style < 1.5) {
-    float d = abs(v - 0.5) * 2.0;
-    float fresh = exp(-age * 5.0);
-    float core = exp(-d * d * 70.0);
-    float sheath = exp(-d * d * 8.0) * (0.35 + 0.65 * broad);
-    float whole = smoothstep(age * 1.1 - 0.25, age * 1.1 + 0.1, bristle * 0.7 + 0.3 * left_);
-    paint((hot * core * (1.1 + 1.1 * fresh) * sqrt(left_) + tint * sheath * (0.45 + 0.3 * fresh) * left_) * whole, (core * 0.5 + sheath * 0.34) * whole * left_);
-  } else if (style < 2.5) {
-    float d = abs(v - 0.5) * 2.0;
-    float fresh = exp(-age * 6.0);
-    float hair = spread(texture2D(uNoise, vec2(along * 0.035 + seed, v * 1.25 + seed * 5.0)).r);
-    float mass = hair * 0.55 + fine * 0.25 + (1.0 - d) * 0.45;
-    float whole = smoothstep(age * 1.1 + 0.05, age * 1.1 + 0.3, mass) * (1.0 - smoothstep(0.8, 1.0, d));
-    float core = exp(-d * d * 14.0) * (0.45 + 0.55 * hair);
-    float ridge = pow(hair, 3.0) * (1.0 - d);
-    vec3 ink = vec3(0.012, 0.03, 0.06);
-    paint((ink + hot * core * (0.35 + 1.5 * fresh) + tint * (core * 0.8 + ridge * 0.7 + 0.05)) * whole * sqrt(left_), (0.66 - 0.3 * d) * whole * left_);
-  } else if (style < 3.5) {
     float wave = (texture2D(uNoise, vec2(along * 0.16 + seed, seed)).r - 0.5) * 1.6 * age;
     float d = abs(v - 0.5 + wave * 0.5) * 2.0;
     float core = exp(-d * d * 16.0);
     float sheath = exp(-d * d * 4.0);
     float torn = smoothstep(age * 0.9 - 0.1, age * 0.9 + 0.35, broad + 0.2);
     paint((hot * core * 0.8 * left_ * left_ + tint * sheath * 0.36 * left_) * torn * rim, (core * 0.4 + sheath * 0.34) * left_ * torn * rim);
-  } else if (style < 4.5) {
+  } else {
     float wide = spread(texture2D(uNoise, vec2(along * 0.030 + seed, v * 0.95 + seed)).r);
     float thin = spread(texture2D(uNoise, vec2(along * 0.045 - seed, v * 2.60)).r);
     float line = pow(wide, 4.0) * 0.5 + pow(thin, 5.0) * 0.8;
@@ -102,18 +82,6 @@ void main() {
     // They begin a little behind him, each at its own distance, or they would end in one straight cut.
     whole *= smoothstep(0.0, 0.16, age - 0.14 * broad);
     paint((hot * pow(thin, 7.0) * 0.9 + tint * line * 0.75) * whole * left_, line * 0.45 * whole * left_);
-  } else {
-    float y = v * 2.0 - 1.0;
-    float turn = along * 2.7 + seed * 40.0;
-    // The strand in front is bright and broad, the one behind the axis dim and thin.
-    vec2 depth = vec2(cos(turn), -cos(turn)) * 0.5 + 0.5;
-    vec2 gap = (y - vec2(sin(turn), -sin(turn)) * 0.80) / mix(vec2(0.05), vec2(0.13), depth);
-    vec2 strand = exp(-gap * gap) * (0.25 + 0.75 * depth);
-    float light = strand.x + strand.y;
-    float whole = smoothstep(age * 1.15 - 0.25, age * 1.15 + 0.1, bristle * 0.7 + 0.3 * saturate(light));
-    float veil = (1.0 - y * y) * (0.06 + 0.5 * fine * fine);
-    paint((hot * light * light * 1.25 + tint * (light * 0.55 + veil * 0.55) + deepen(tint) * (1.0 - y * y) * 0.25) * whole * left_,
-      (light * 0.4 + veil * 0.45) * whole * left_);
   }
 }
 `;

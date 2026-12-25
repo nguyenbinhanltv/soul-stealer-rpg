@@ -17,6 +17,7 @@ import { Ribbons } from './ribbons';
 import { Seals } from './seals';
 import { Shards } from './shards';
 import { Sparks } from './sparks';
+import { Stamps } from './stamps';
 import { Strokes } from './strokes';
 import { Walls } from './walls';
 
@@ -36,6 +37,7 @@ export interface Kit {
   readonly brush: Brush;
   readonly strokes: Strokes;
   readonly inks: Inks;
+  readonly stamps: Stamps;
   readonly clear: Clear;
   readonly sparks: Sparks;
   readonly shards: Shards;
@@ -75,6 +77,7 @@ export function createKit(ctx: RenderContext): Kit {
     ribbons: new Ribbons(ctx, uniforms),
     strokes: new Strokes(ctx, uniforms, brush),
     inks: new Inks(ctx, uniforms, brush),
+    stamps: new Stamps(),
     clear: new Clear(),
     sparks: new Sparks(ctx, uniforms),
     shards: new Shards(ctx, uniforms),
@@ -93,7 +96,7 @@ const LEFTOVERS = 8;
 
 /** Runs before every other effect: moves the clock and the shared uniforms. */
 export function createOpening(kit: Kit): SceneSystem {
-  const { ctx, clear, clock, uniforms, sparks, shards, rubble, scraps, debris, blades, fangs } = kit;
+  const { ctx, clear, clock, stamps, uniforms, sparks, shards, rubble, scraps, debris, blades, fangs } = kit;
   const { palette } = ctx.env;
   const pixels = new Vector2();
   const particles = [sparks, shards, rubble, scraps, debris];
@@ -114,6 +117,7 @@ export function createOpening(kit: Kit): SceneSystem {
       for (const stream of particles) stream.setTime(clock.now);
       blades.update(sim.blades, frame.alpha);
       fangs.update(sim.rival?.blades ?? NONE, frame.foeAlpha);
+      stamps.still = ctx.env.glareScale === 0;
       clear.update(clock.dt, frame.foeAlpha, sim, ctx.camera, ctx.anchors.root);
     },
     dispose() {},
@@ -122,12 +126,13 @@ export function createOpening(kit: Kit): SceneSystem {
 
 /** Runs after every other effect: hands what they wrote to the graphics card. */
 export function createClosing(kit: Kit): SceneSystem {
-  const { clock, arcs, walls, marks, glints, seals, phantoms, ribbons, strokes, inks, sparks, shards, rubble, scraps, debris } = kit;
+  const { clear, clock, ctx, stamps, arcs, walls, marks, glints, seals, phantoms, ribbons, strokes, inks, sparks, shards, rubble, scraps, debris } = kit;
   const pools = [arcs, walls, marks, glints, seals, phantoms];
   const streams = [ribbons, strokes, inks, sparks, shards, rubble, scraps, debris];
   return {
     name: 'vfx.close',
     update() {
+      stamps.draw(inks, clear, ctx.camera, clock.now);
       for (const pool of pools) pool.flush(clock.now);
       for (const stream of streams) stream.flush();
     },

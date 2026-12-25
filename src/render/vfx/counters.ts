@@ -4,7 +4,6 @@ import { ENEMIES } from '../../game/config';
 import type { EnemyKind, GameEvent } from '../../game/types';
 import { depthOf, undoes } from '../../game/wounds';
 import type { SceneSystem } from '../contracts';
-import { writesInInk } from './blades';
 import type { Kit } from './kit';
 import { lerp, rand } from './math';
 import { COLORS } from './shading';
@@ -82,8 +81,8 @@ export function createCounters(kit: Kit): SceneSystem {
 
   /** The sword is out on the other side before the first scrap has left. */
   const tear = (e: Event<'counter'>) => {
-    // One that writes in ink brings its own light, see bites.ts.
-    const ink = blades.striker !== undefined && writesInInk(blades.striker);
+    // A thunder sword in flight brings its own light, see bites.ts.
+    const ink = blades.striker !== undefined;
     if (!ink) stroke(e, 1.3, 0.06, e.dirX, 0, e.dirZ, 0.2);
     shred(e.kind, e.climax ? 13 : 7, e.x, e.y, e.z, e.dirX, e.dirZ, e.climax ? 7 : 5);
     sparks.burst(SMOULDER, e.climax ? 16 : 8, e.x, e.y, e.z, e.dirX, 0.5, e.dirZ, COLORS.soul);
