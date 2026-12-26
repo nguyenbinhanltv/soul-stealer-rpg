@@ -61,6 +61,7 @@ export interface PerfSample {
 
 /** What the inspector shows of the fight. */
 export interface FightSample {
+  windows: readonly (readonly [string,string])[];
   windups: readonly Windup[];
   /** Seconds for which the game still holds its breath, and the share of the last five it has. */
   hitstop: number;

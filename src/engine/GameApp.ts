@@ -1915,7 +1915,24 @@ export class GameApp implements GameCommands {
   /** What the inspector wants to know of the fight. */
   private observe(): FightSample {
     const { ledger, hitstop } = this;
-    return { windups: windupsOf(this.sim.state), hitstop, halted: this.halts.rates()[0]?.[1] ?? 0, dealt: ledger.rates, suffered: ledger.suffered };
+    const { player, school, blessings, telegraphs, soul } = this.sim.state;
+    const w = this.core.windows();
+    const ticks = (s:number) => Math.max(0,Math.ceil(s/TICK - 1e-6));
+    const guard = w.guarding ? 'raised' : player.threatId && player.threatIn <= PARRY.notice ? 'threat' : '—';
+    const stacks = Object.entries(blessings).filter(([,n])=>n).map(([k,n])=>k+'×'+n);
+    const windows: FightSample['windows'] = [
+      ['Action · combo',player.action+' · '+(player.combo+1)],
+      ['Hitboxes · cut/bolt/wave',Number(w.strike)+' / '+w.bolts+' / '+w.waves],
+      ['Telegraphs',String(telegraphs.length)],
+      ['I-frame / dodge (ticks)',ticks(player.invulnLeft)+' / '+ticks(w.dodge)],
+      ['Guard · impact',guard+' · '+(player.threatId ? ticks(player.threatIn)+'t' : '—')],
+      ['Queue · cut/dash/cast',[w.slash,w.dash,w.volley].map(ticks).join(' / ')],
+      ['Cancel · follow/grace',(w.canCancel?'open':'—')+' · '+w.follow+'/'+w.grace],
+      ['Poise',school ? school.poise.toFixed(0)+'/'+school.stats.poise : '—'],
+      ['Fervor · mail',Math.round(soul.fervor*100)+'% · '+Math.ceil(player.mail)],
+      ['Buffs',stacks.join(' ') || '—'],
+    ];
+    return { windows, windups: windupsOf(this.sim.state), hitstop, halted: this.halts.rates()[0]?.[1] ?? 0, dealt: ledger.rates, suffered: ledger.suffered };
   }
 
   private applySize(): void {

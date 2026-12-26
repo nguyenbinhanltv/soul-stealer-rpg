@@ -128,8 +128,13 @@ function Fight() {
 
 export function Inspector({ game }: { game: GameCommands }) {
   const perf = useHud((s) => s.perf);
+  const fight = useHud(s=>s.screen==='playing' ? s.fight : null);
   return (
     <>
+      {fight && <details className="perf__windows">
+        <summary>Combat windows</summary>
+        <Rows rows={fight.windows}/>
+      </details>}
       <Rows rows={FIGURES.map(([label, read]) => [label, read(perf)])} />
       {perf.profile && <div>
         <svg viewBox="0 0 180 36" width="100%" height="36" aria-label="Recent frame intervals">

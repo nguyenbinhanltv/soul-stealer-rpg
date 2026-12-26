@@ -19,6 +19,7 @@ import { resetFan, snapToFan } from './fan';
 import { direct, giveGround, hang, holdStill, presentBlade } from './gallery';
 import { updateFerry } from './ferry';
 import { growOn, updateGrove } from './grove';
+import { landsAt } from './iaido';
 import { canLink } from './actionTimeline';
 import { enroll } from './schoolBuild';
 import { swordArts } from './arts';
@@ -446,6 +447,9 @@ function windows(w: World) {
     follow: school && school.followUntil >= tick ? school.followUntil - tick + 1 : 0,
     grace: school && school.graceUntil >= tick ? school.graceUntil - tick + 1 : 0,
     guarding: player.action==='guard',
+    strike: player.action==='slash' && player.slashLanded && player.actionTime < landsAt(player) + TICK,
+    bolts: w.state.projectiles.reduce((sum,b)=>sum+Number(!b.spent),0),
+    waves: w.state.shockwaves.reduce((sum,b)=>sum+Number(!!b.blow),0),
   };
 }
 export function createSim(): Sim & { capture():()=>void; windows():ReturnType<typeof windows> } {
