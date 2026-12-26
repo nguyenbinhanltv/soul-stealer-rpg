@@ -32,6 +32,7 @@ export interface Settings {
   temporal: boolean;
   distantLod: boolean;
   inkFlow: boolean;
+  weather: boolean;
   iceLut: boolean;
   staticShadows: boolean;
   targetFps: 30|45|60;
@@ -73,6 +74,7 @@ export const ALLOWED: { readonly [K in Field]: readonly Settings[K][] } = {
   temporal: [false,true],
   distantLod: [false,true],
   inkFlow: [false,true],
+  weather: [false,true],
   iceLut: [false,true],
   staticShadows: [false,true],
   targetFps:[30,45,60],
@@ -94,7 +96,7 @@ export const SHARE: Record<Strength, number> = { off: 0, soft: 0.4, full: 1 };
 /** `calm`: the system has been asked for less motion. */
 export function settingsOf(chosen: Chosen, { quality, calm }: { quality: QualityLevel; calm: boolean }): Settings {
   const strength = calm ? 'off' : 'full';
-  return { autoSlash: true, stops: true, impact: 'full', slowdown: true, precise: false, focusTarget: false, patterns: false, finisher: false, masterySilks: false, rumble: true, quality, radar: false, temporal: false, distantLod: false, inkFlow: false, iceLut: false, staticShadows: false, adaptive: true, targetFps:60, shake: strength, flashes: strength, looks: !calm, warning: 'vermilion', sound: 'full', output: 'flat', accents: false, music: 100, effects: 100, keys: {}, ...chosen };
+  return { autoSlash: true, stops: true, impact: 'full', slowdown: true, precise: false, focusTarget: false, patterns: false, finisher: false, masterySilks: false, rumble: true, quality, radar: false, temporal: false, distantLod: false, inkFlow: false, weather: false, iceLut: false, staticShadows: false, adaptive: true, targetFps:60, shake: strength, flashes: strength, looks: !calm, warning: 'vermilion', sound: 'full', output: 'flat', accents: false, music: 100, effects: 100, keys: {}, ...chosen };
 }
 
 const isAllowed = (field: string, value: unknown): boolean => Object.hasOwn(ALLOWED, field) && (ALLOWED[field as Field] as readonly unknown[]).includes(value);
