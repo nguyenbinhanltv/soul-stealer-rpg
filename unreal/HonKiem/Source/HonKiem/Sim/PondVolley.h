@@ -41,7 +41,9 @@ struct PondBlade : SwordFlight
             Aim = {Enemy->Pose.X, Enemy->Pose.Z};
             return;
         }
-        const double X = Enemy->Pose.X - Aim.X, Z = Enemy->Pose.Z - Aim.Z;
+        const double Near = Kind == BladeKind::Crush ? Enemy->Radius * 0.6 : 0;
+        const double X = Enemy->Pose.X - Head.X * Near + Head.Z * Spacing - Aim.X;
+        const double Z = Enemy->Pose.Z - Head.Z * Near - Head.X * Spacing - Aim.Z;
         const double Gap = Length(X, Z);
         const double Part = Gap > 0.25 ? 0.25 / Gap : 1;
         Aim.X += X * Part;

@@ -2,6 +2,7 @@
 
 #include "SpringArsenal.h"
 #include "SpringOffer.h"
+#include "SpringGrove.h"
 #include "SpringCrescent.h"
 #include "PondSoul.h"
 
@@ -12,7 +13,7 @@ enum class PondCue
     Cut, Dash, Guard, Parry, Windup, Claw, Hit, Killed, PlayerHit, Dodged,
     Still, Collected, Died, Won, Tossed, Landed, Collision, Sheathe, Lock,
     VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter, AutoSlash, Sheathed, RunStart, WaveStart, Spawn, GaugeFull, EdgeFull, BladeGained, BladeMerged, GroundImpact, RecallCleave, Crescent, WheelReady, WheelForm, WheelTurn, WheelRelease,
-    WaveClear, Offer, Blessing
+    WaveClear, Offer, Blessing, BambooRise
 };
 
 enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall, Crush, Cleave, Crescent, WheelCut };
@@ -50,6 +51,7 @@ struct PondRound
     int Points = 0, Tempered = 0;
     double MaxHealth = 120;
     SpringOffer Gifts;
+    SpringGrove Grove;
     SpringArsenal Arsenal;
     bool WheelReady = false;
     std::vector<PondSoul> Souls;
@@ -99,6 +101,7 @@ struct PondRound
         MaxHealth = Health = 120;
         Points = Tempered = 0;
         Gifts = {};
+        Grove = {};
         DamageDealt = DamageTaken = Fervor = 0;
         State = RoundState::Playing;
         Foes.clear();
@@ -193,7 +196,7 @@ struct PondRound
         if (Hero.Invulnerable > 0) return;
         const double X = Hero.Pose.X - Foe.Pose.X, Z = Hero.Pose.Z - Foe.Pose.Z;
         const double Gap = Length(X, Z);
-        const double Taken = std::min(Health, 10.0);
+        const double Taken = std::min(Health, Foe.Harm);
         Health -= Taken;
         DamageTaken += Taken;
         Hero.Invulnerable = 0.7;
@@ -456,6 +459,12 @@ struct PondRound
                     Kind == BladeKind::Crush ? HitSource::Crush : HitSource::Slash;
                 Hit(Foe, Blow, Source, Wound);
             });
+        }
+        for (auto& Stalk : Grove.Stalks)
+        {
+            const double Before = Stalk.Age;
+            Stalk.Age += TickSeconds;
+            if (Before < 0 && Stalk.Age >= 0) Events.push_back({PondCue::BambooRise, Stalk.Id});
         }
         AdvanceSouls();
     }

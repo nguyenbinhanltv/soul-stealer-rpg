@@ -10,12 +10,13 @@ struct SpringRun
 {
     PondRound Combat;
     SpringDirector Director;
+    std::uint32_t RunSeed;
     int Wave = 1;
     double Timer = 1.8;
     bool Fighting = false;
     static constexpr int TitleCount = 5;
 
-    explicit SpringRun(std::uint32_t Seed)
+    explicit SpringRun(std::uint32_t Seed) : RunSeed(Seed)
     {
         Combat.Reset(Seed, true, true, false);
         // createSim first creates the five swords on the title page.
@@ -56,6 +57,7 @@ struct SpringRun
             Timer = CountDown(Timer);
             if (Timer == 0)
             {
+                C.Grove.Plant(RunSeed, Wave, C.LastId);
                 Fighting = Director.Begin(Wave, C.Random);
                 C.Events.push_back({PondCue::WaveStart, 0, double(Wave)});
             }
@@ -65,6 +67,9 @@ struct SpringRun
         for (const auto& Foe : C.Foes) if (Foe.Alive()) ++Alive;
         Director.Advance(Alive, C.Hero.Pose, C.Random, [&](SpringDirector::Recruit, double X, double Z) {
             C.Foes.push_back(PondHusk::Spawn(++C.LastId, X, Z, C.Hero, C.Random));
+            auto& Foe = C.Foes.back();
+            Foe.Life.HP = static_cast<int>(exact::Round(66 * exact::Pow(1.2, Wave - 1)));
+            Foe.Harm = 10 * exact::Pow(1.14, Wave - 1);
             C.Events.push_back({PondCue::Spawn, C.LastId});
         });
         if (Director.Remaining != 0) return;

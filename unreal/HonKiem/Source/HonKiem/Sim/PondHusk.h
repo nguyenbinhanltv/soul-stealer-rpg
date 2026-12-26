@@ -39,6 +39,7 @@ struct PondHusk
     double Y = 0, Thrown = 0, Grounded = 0;
     bool Struck = false;
     std::shared_ptr<Surge> Surging;
+    double Harm = 10;
     double Spared = 0;
     ClawWarning Warning;
 
