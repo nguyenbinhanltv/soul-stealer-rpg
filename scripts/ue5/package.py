@@ -17,11 +17,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('target', choices=['Win64', 'Mac', 'Android', 'IOS'])
     parser.add_argument('--engine', default=os.environ.get('UE_ROOT'), help='UE root containing Engine/')
-    parser.add_argument('--package', action='store_true', help='also build, cook, stage and archive')
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument('--editor', action='store_true', help='build the host editor target after VerifySdk')
+    action.add_argument('--package', action='store_true', help='also build, cook, stage and archive')
+    parser.add_argument('--jobs', type=int, help='limit parallel C++ actions')
     args = parser.parse_args()
     host = platform.system()
     if args.target not in HOSTS.get(host, ()):
         parser.error(f'unsupported host for {args.target}: {host}')
+    if args.jobs is not None and args.jobs < 1:
+        parser.error('--jobs must be positive')
     if not args.engine:
         parser.error('set UE_ROOT or pass --engine')
     engine = Path(args.engine).resolve() / 'Engine'
@@ -29,7 +34,7 @@ def main():
     scripts = engine / 'Build/BatchFiles'
     uat = scripts / ('RunUAT.bat' if host == 'Windows' else 'RunUAT.sh')
     build = scripts / ('Build.bat' if host == 'Windows' else 'Mac/Build.sh')
-    for path in [PROJECT, version, uat] + ([build] if args.package else []):
+    for path in [PROJECT, version, uat] + ([build] if args.package or args.editor else []):
         if not path.is_file():
             parser.error(f'missing {path}')
     info = json.loads(version.read_text(encoding='utf-8-sig'))
@@ -51,11 +56,17 @@ def main():
     project = f'-project={PROJECT}'
     target = f'-platform={args.target}'
     run('turnkey', uat, 'Turnkey', '-command=VerifySdk', target, project, '-utf8output', '-unattended')
-    if not args.package:
+    if not (args.package or args.editor):
         print('Review turnkey.log for the target SDK status. No build requested.')
         return
-    run('editor', build, 'HonKiemEditor', HOSTS[host][0], 'Development', project, '-NoHotReload')
+    limit = [f'-MaxParallelActions={args.jobs}'] if args.jobs else []
+    run('editor', build, 'HonKiemEditor', HOSTS[host][0], 'Development', project, '-NoHotReload', *limit)
+    if args.editor:
+        print('Host editor target built. No package requested.')
+        return
     extra = ['-cookflavor=ASTC'] if args.target == 'Android' else []
+    if limit:
+        extra.append('-ubtargs=' + limit[0])
     run('package', uat, 'BuildCookRun', project, target, '-clientconfig=Development',
         '-map=/Engine/Maps/Entry', '-build', '-cook', '-stage', '-pak', '-package',
         '-archive', f'-archivedirectory={out / "archive"}', '-unattended', '-utf8output', *extra)

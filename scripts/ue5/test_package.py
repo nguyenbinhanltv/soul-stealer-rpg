@@ -41,6 +41,12 @@ class LauncherTests(unittest.TestCase):
             self.invoke('Windows', 'Win64', '--package', code=7)
         self.run_command.assert_called_once()
 
+    def test_editor_only(self):
+        self.invoke('Darwin', 'Mac', '--editor', '--jobs', '2')
+        _, editor = [call.args[0] for call in self.run_command.call_args_list]
+        self.assertIn('-MaxParallelActions=2', editor)
+        self.assertEqual(editor[1:4], ('HonKiemEditor', 'Mac', 'Development'))
+
     def test_android_cross_build_needs_real_output(self):
         with self.assertRaisesRegex(SystemExit, 'without archived files'):
             self.invoke('Darwin', 'Android', '--package')

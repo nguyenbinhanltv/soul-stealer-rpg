@@ -24,4 +24,7 @@ public:
 
 private:
     FString Label;
+    int32 CaptureFrame = 0;
+    bool bCaptureProbe = false;
+    bool bRequested = false;
 };
