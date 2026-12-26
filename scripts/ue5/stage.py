@@ -176,8 +176,12 @@ def main():
     parser.add_argument('--previous', type=Path, help='previous recipe.json for ID comparison')
     parser.add_argument('--import-glb', action='store_true')
     parser.add_argument('--source-keys', action='store_true', help='write original 60 Hz local bone keys')
+    parser.add_argument('--install-preview', action='store_true',
+                        help='install validated packages in a new, empty Content/Generated')
     parser.add_argument('--engine', default=os.getenv('UE_ROOT'))
     args = parser.parse_args()
+    if args.install_preview:
+        args.source_keys = args.import_glb = True
     if args.import_glb and not args.engine:
         parser.error('set UE_ROOT or use --engine')
     pnpm = shutil.which('pnpm')
@@ -198,6 +202,11 @@ def main():
     print('Staging:', folder, flush=True)
     if args.import_glb:
         run_editor(folder, args.engine)
+    if args.install_preview:
+        from preview import bundle, publish
+        project = ROOT / 'unreal/HonKiem'
+        (project / 'Saved').mkdir(exist_ok=True)
+        print('Preview:', publish(folder, project, bundle(folder, manifest, recipe)))
 
 
 if __name__ == '__main__':
