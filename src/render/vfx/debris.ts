@@ -17,6 +17,7 @@ const NODES: Record<BiomeId, { node: string; size: number; gravity: number }> = 
 const SEASONS = Object.keys(NODES) as BiomeId[];
 
 const VERTEX = /* glsl */ `
+attribute float aSlot;
 attribute vec4 aOrigin;   // position, birth
 attribute vec4 aVelocity; // metres per second, life
 attribute vec2 aBody;     // size, gravity
@@ -40,7 +41,7 @@ void main() {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
-  float seed = fract(float(gl_InstanceID) * 0.61803 + aOrigin.w * 2.3);
+  float seed = fract(aSlot * 0.61803 + aOrigin.w * 2.3);
   vec3 velocity;
   vec3 p = flightAt(aOrigin.xyz, aVelocity.xyz, 2.6, aBody.y, age, velocity);
   float sway = smoothstep(0.1, 0.5, t);
@@ -98,7 +99,7 @@ const flurry = ({ scene }: RenderContext, name: string, shape: BufferGeometry, u
     name: `debris.${name}`,
     shape,
     material: new ShaderMaterial({ name: 'vfx.debris', defines: burnt ? { BURNT: 1 } : {}, uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: DoubleSide, vertexColors: true }),
-    layout: burnt ? { ...LAYOUT, aTint: 3 } : LAYOUT,
+    layout: burnt ? { ...LAYOUT, aTint: 3, aSlot: 1 } : { ...LAYOUT, aSlot: 1 },
     capacity,
     order: 0,
   });
