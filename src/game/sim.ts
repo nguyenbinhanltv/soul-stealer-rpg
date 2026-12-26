@@ -472,6 +472,10 @@ export function createSim(): Sim & { capture():()=>void; windows():ReturnType<ty
       return () => {
         const restored = structuredClone(saved);
         Object.setPrototypeOf(restored.rng,Rng.prototype);
+        // Optional mode fields may be missing when rewinding across a transition.
+        delete w.state.school;
+        delete w.state.stance;
+        delete w.state.decoy;
         Object.assign(w.state,restored.state);
         Object.assign(w,restored,{state:w.state,events:[]});
       };

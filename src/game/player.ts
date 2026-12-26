@@ -64,7 +64,7 @@ export function updatePlayer(w: World, input: PlayerInput): void {
   if (input.formation) changeFormation(w);
   if (input.dash) {
     player.dashBuffer = BUFFER;
-    w.bufferedAim = input.preciseDash || school ? {x:0,z:1,moving:false} : w.dashAim;
+    w.bufferedAim = input.preciseDash || school ? combatPool(w).aim : w.dashAim;
     if (w.bufferedAim) {
       const size = length(input.moveX, input.moveZ);
       w.bufferedAim.moving = wantsToMove(input);
@@ -291,7 +291,7 @@ function landSlash(w: World): void {
     const school = w.state.school;
     const side = school && enemy.kind !== 'gate' ? exposure(enemy.facing,dirX,dirZ,distance) : 0;
     if (school && side) school.flanks++;
-    blow.technique = !accented && school?.effects ?
+    blow.technique = !accented && school ?
       (side===2 ? 'backstab' : side===1 ? 'flank' : school.branch ? 'finisher' : undefined) : undefined;
     if (blow.technique) accented = true;
     blow.damage = damage * (side===2 ? 1.35 : side===1 ? 1.15 : 1);

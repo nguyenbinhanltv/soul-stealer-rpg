@@ -1673,11 +1673,13 @@ export class GameApp implements GameCommands {
     this.hud.set({ entrance: true });
   }
 
+  private readonly tickInput = { ...IDLE };
+
   /** While a boss makes its entrance the keys do nothing, except that whoever is in a hurry can go on. */
   private nextInput(): PlayerInput {
     if (!this.input.enabled) return IDLE;
     if (this.hud.get().practice?.benchmark) return {...IDLE,...route(this.sim.state.tick)};
-    const input = this.input.sample();
+    const input = this.input.sample(this.tickInput);
     if (!this.rig.presenting) {
       input.toggleAuto ||= this.turnsAuto;
       this.turnsAuto = false;

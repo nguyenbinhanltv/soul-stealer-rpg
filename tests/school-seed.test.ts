@@ -48,3 +48,14 @@ it('can exchange event containers without mutating previously delivered events',
   expect(start).toEqual(copy);
   expect(next.some(e=>e.type==='dash')).toBe(true);
 });
+
+it('restores an ordinary capture without retaining optional combat state',()=>{
+  const sim=createSim();
+  sim.startRun({seed:321});
+  const undo=sim.capture();
+  sim.debug.school({...starter(),skills:['anchor']},true);
+  sim.debug.arts();
+  undo();
+  expect(sim.state.school).toBeUndefined();
+  expect(sim.state.stance).toBeUndefined();
+});
