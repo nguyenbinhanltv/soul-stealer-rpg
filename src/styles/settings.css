@@ -166,3 +166,24 @@
   text-align: center;
 }
 .practice-result button { pointer-events: auto; text-decoration: underline; }
+
+.settings__part details { color: inherit; padding-block: .4rem; font-size: .9rem; }
+.settings__part summary { cursor: pointer; }
+.replay-bar {
+  pointer-events: auto;
+  position: absolute;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(95%, 42rem);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .6rem;
+  padding: .75rem;
+  background: #12202bef;
+  color: #fff0cc;
+}
+.replay-bar input { flex: 1; min-width: 35%; accent-color: #e49c57; }
+.replay-bar .button { font-size: 1rem; padding: .3rem; min-width: auto; }

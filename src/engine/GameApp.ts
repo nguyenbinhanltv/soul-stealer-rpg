@@ -1,5 +1,8 @@
 /** Owns the renderer, the simulation, every visual system and the frame loop. */
 import { Group, MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
+import { RULES } from 'virtual:rules';
+import { openTape } from '../game/tape';
+import { archive, blankMastery, train, type Entry } from './history';
 import { rehearse, PracticeStats, type Practice } from './practice';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
@@ -84,7 +87,10 @@ const IDLE: PlayerInput = { moveX: 0, moveZ: 0, slash: false, dash: false, dashH
 const keep = <T extends object>(old: T | null, next: T): T => (old && (Object.keys(next) as (keyof T)[]).every((key) => Object.is(old[key], next[key])) ? old : next);
 
 export class GameApp implements GameCommands {
-  readonly sim = recorded(createSim());
+  private readonly core = createSim();
+  readonly sim = recorded(this.core);
+  private gains = blankMastery();
+  private playback: { run: Entry; next: () => boolean; rate: number; goal: number | null } | null = null;
   readonly input: InputController;
   readonly renderer: WebGLRenderer;
 
@@ -462,6 +468,74 @@ export class GameApp implements GameCommands {
     this.setOut();
   }
 
+  watch(run: Entry): void {
+    if (!this.ctx || this.lost || run.rules !== RULES || !run.tape || this.hud.get().screen !== 'title') return;
+    this.closeSettings();
+    this.input.release();
+    this.input.enabled = false;
+    this.sim.toTitle();
+    this.accumulator = this.hitstop = this.slowLeft = 0;
+    try {
+      this.playback = { run, rate: 1, goal: null, next: this.cursor(run) };
+      this.hud.set({ screen: 'replay', banner: null });
+      this.syncViewer();
+    } catch { this.toTitle(); }
+  }
+
+  private cursor(run: Entry) {
+    return openTape(this.core, Uint8Array.from(atob(run.tape!), c => c.charCodeAt(0)), run.seed);
+  }
+
+  private syncViewer(): void {
+    const p = this.playback;
+    if (p) this.hud.set({ replay: { tick: this.core.state.tick, length: p.run.ticks, rate: p.rate, seeking: p.goal !== null } });
+  }
+
+  speed(rate: number): void {
+    const p = this.playback;
+    if (!p) return;
+    if (rate && this.core.state.tick >= p.run.ticks && p.goal === null) this.seek(0);
+    p.rate = rate;
+    this.syncViewer();
+  }
+
+  seek(tick: number): void {
+    if (this.playback) this.playback.goal = Math.max(0, Math.min(this.playback.run.ticks, Math.floor(tick)));
+  }
+
+  private advanceViewer(dt: number): number {
+    const p = this.playback!;
+    let played = 0;
+    try {
+      if (p.goal !== null) {
+        const until = performance.now() + 5;
+        if (p.goal < this.core.state.tick) {
+          p.next = this.cursor(p.run);
+          for (const event of this.core.drainEvents()) for (const system of this.systems) system.onEvent?.(event, this.core.state);
+        }
+        while (this.core.state.tick < p.goal && performance.now() < until && !this.held) {
+          if (!p.next()) throw Error('Truncated tape');
+          for (const event of this.core.drainEvents()) if (event.type === 'biome') this.react(event);
+        }
+        if (this.core.state.tick >= p.goal) p.goal = null;
+        this.accumulator = 0;
+      } else {
+        this.accumulator += dt * p.rate;
+        while (this.accumulator >= TICK && played < MAX_STEPS && !this.held) {
+          if (this.core.state.tick >= p.run.ticks || !p.next()) {
+            p.rate = this.accumulator = 0;
+            break;
+          }
+          this.accumulator -= TICK;
+          this.batches.push(this.sim.drainEvents());
+          played++;
+        }
+      }
+      if (played || p.goal !== null || this.hud.get().replay?.tick !== this.core.state.tick || this.hud.get().replay?.rate !== p.rate || this.hud.get().replay?.seeking) this.syncViewer();
+    } catch { this.toTitle(); }
+    return played;
+  }
+
   showSandbox(open: boolean): void {
     if (this.hud.get().screen === 'title') this.hud.set({ sandboxOpen: open });
   }
@@ -509,6 +583,7 @@ export class GameApp implements GameCommands {
   /** Before the next run or duel. The tape begins with how he strikes, so that has to be settled first. */
   private clearUp(): void {
     this.endRun();
+    this.gains = blankMastery();
     this.training = null;
     this.sim.state.player.autoSlash = this.settings.autoSlash;
     this.turnsAuto = false;
@@ -529,6 +604,7 @@ export class GameApp implements GameCommands {
   }
 
   pause(): void {
+    if (this.playback) { this.speed(0); return; }
     if (this.paused || this.lost || this.hud.get().screen !== 'playing' || this.sim.state.phase !== 'playing' || !this.ctx) return;
     this.paused = true;
     // The tab may be closed from here.
@@ -604,6 +680,8 @@ export class GameApp implements GameCommands {
     if (this.lost) return;
     this.closePicture();
     this.endRun();
+    this.playback = null;
+    this.hud.set({ replay: null });
     this.paused = false;
     this.input.release();
     this.input.enabled = false;
@@ -615,7 +693,7 @@ export class GameApp implements GameCommands {
   }
 
   setBiome(biome: BiomeId): void {
-    this.sim.setBiome(biome);
+    if (!this.playback) this.sim.setBiome(biome);
   }
 
   openSettings(): void {
@@ -852,7 +930,8 @@ export class GameApp implements GameCommands {
     const { held } = this;
     if (held !== this.hud.get().awaits) this.hud.set({ awaits: held });
     if (held) this.accumulator = 0;
-    if (!this.paused && !this.frozen && !held) {
+    if (this.playback && !held) steps = this.advanceViewer(dt);
+    else if (!this.paused && !this.frozen && !held) {
       this.halts.advance(dt);
       if (this.hitstop > 0) {
         this.halts.add('hitstop', Math.min(dt, this.hitstop));
@@ -902,6 +981,12 @@ export class GameApp implements GameCommands {
     for (const events of this.batches) {
       const delay = Math.min(0.032, batch++ * TICK);
       for (const event of events) {
+        if (this.playback) {
+          if (event.type === 'biome') this.react(event);
+          this.sound.onEvent(event, state, false, delay);
+          for (const system of this.systems) system.onEvent?.(event, state);
+          continue;
+        }
         const unseen = event.type === 'enemyWindup' && !this.rig.presenting && this.sight.isBeyond(event.x, 1, event.z);
         if (unseen) this.explain('beyond', 'Sát Khí', 'An arrow at the edge: a blow is coming from there');
         if (this.training && event.type === 'parry') this.training.parries++;
@@ -1287,6 +1372,7 @@ export class GameApp implements GameCommands {
   /** Adds to the record what he meets, fells and forges, as long as it is in earnest. */
   private remember(event: GameEvent): void {
     if (this.training || this.sim.state.phase !== 'playing') return;
+    if (!this.sim.state.duel) train(this.gains, event);
     const { souls } = this.hud.get();
     let next = souls;
     if (event.type === 'enemySpawn') next = meet(souls, event.kind);
@@ -1300,19 +1386,25 @@ export class GameApp implements GameCommands {
 
   private saveBest(): void {
     const { result } = this;
-    if (this.training || !this.running || this.sim.state.duel || isDaily(this.sim.state.seed) || !surpasses(result, this.hud.get().best)) return;
+    if (this.playback || this.training || !this.running || this.sim.state.duel || isDaily(this.sim.state.seed) || !surpasses(result, this.hud.get().best)) return;
     writeRecord(result);
     this.hud.set({ best: result });
   }
 
   /** He has fallen or given up. Either way the run counts as far as it went. */
   private endRun(): void {
-    if (this.training || !this.running) return;
+    if (this.playback || this.training || !this.running) return;
     writeSouls(this.hud.get().souls);
     // A duel is between the two of them.
     if (this.sim.state.duel) return;
     this.saveBest();
-    this.ladder.finish(this.result, this.sim.takeTape());
+    const tape = this.sim.takeTape();
+    const result = outcomeOf(this.sim.state);
+    this.ladder.finish(result, tape);
+    if (tape && this.sim.state.tick > 0) archive({
+      ...result, seed: this.sim.state.seed, ticks: this.sim.state.tick, taken: this.sim.state.stats.damageTaken,
+      rules: RULES, at: Date.now(), downfall: this.sim.state.phase === 'dead' ? this.ledger.downfall : null,
+    }, tape, this.gains);
   }
 
   /** Writes down how a duel has ended, and says so. */

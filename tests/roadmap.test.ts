@@ -66,3 +66,32 @@ it('only fixes the requested dash direction in the opt-in Sandbox', () => {
     expect(dash?.dirX).toBe(hold ? 1 : -1);
   }
 });
+
+it('steps a replay across season and input changes in exact tick order', async () => {
+  const { recorded, openTape } = await import('../src/game/tape');
+  const sim = recorded(createSim());
+  sim.startRun({ seed: 123 });
+  for (let i = 0; i < 200; i++) {
+    if (i === 120) sim.setBiome('winter');
+    sim.step({ ...IDLE, moveX: i < 80 ? 0.65 : -0.6, dash: i === 30 });
+  }
+  const viewer = createSim();
+  const next = openTape(viewer, sim.takeTape()!, 123);
+  let ticks = 0;
+  while (next()) ticks++;
+  expect(ticks).toBe(200);
+  expect(viewer.state).toEqual(sim.state);
+});
+
+it('keeps ten summaries and counts only qualifying damage for cosmetic seals', async () => {
+  const { archive, blankMastery, journal, titleFor, train } = await import('../src/engine/history');
+  const { outcomeOf } = await import('../src/game/replay');
+  const data = new Map<string,string>();
+  vi.stubGlobal('localStorage', { getItem: (key: string) => data.get(key), setItem: (key: string, s: string) => data.set(key,s) });
+  const hits = blankMastery();
+  train(hits, { type: 'hit', source: 'pierce', warded: false, damage: 20, enemyId: 3, x: 0, y: 0, z: 0, dirX: 1, dirZ: 0, strong: false, crit: false });
+  for (let i = 0; i < 12; i++) archive({ ...outcomeOf(createSim().state), seed: i, at: i, taken: 0, downfall: null, ticks: 60, rules: 'test' }, new Uint8Array([1,2]), hits);
+  expect(journal().entries).toHaveLength(10);
+  expect(journal().mastery.pierce).toBe(12);
+  expect(titleFor(250)).toContain('Adept');
+});

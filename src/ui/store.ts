@@ -14,7 +14,7 @@ import type { PassCosts } from '../render/meter';
 import type { PaintStyle } from '../render/painting';
 
 /** `dead` is the end of a run, `verdict` that of a duel, `picture` a run that waits while he paints. */
-export type Screen = 'loading' | 'title' | 'record' | 'playing' | 'paused' | 'picture' | 'dead' | 'verdict' | 'error';
+export type Screen = 'replay' | 'loading' | 'title' | 'record' | 'playing' | 'paused' | 'picture' | 'dead' | 'verdict' | 'error';
 
 export interface HudBlade {
   id: number;
@@ -185,6 +185,7 @@ export interface HudState {
   fight: FightSample | null;
   /** The fight waits for a model that is still being loaded. */
   awaits: boolean;
+  replay: { tick: number; length: number; rate: number; seeking: boolean } | null;
   coaching: string;
   preparing: string;
   settings: Settings;
@@ -273,6 +274,7 @@ export const INITIAL_HUD: HudState = {
   perf: { fps: 0, frameMs: 0, scriptMs: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, programs: 0, dpr: 1, passes: null },
   fight: null,
   awaits: false,
+  replay: null,
   coaching: '',
   preparing: 'Preparing encounter…',
   settings: settingsOf({}, { quality: 'high', calm: false }),
@@ -310,6 +312,9 @@ export function useHud<T>(select: (state: HudState) => T): T {
 
 /** What the interface can ask of the game. */
 export interface GameCommands {
+  watch(run: import('../engine/history').Entry): void;
+  seek(tick: number): void;
+  speed(rate: number): void;
   showSandbox(open: boolean): void;
   exportBenchmark(): void;
   practice(options: Practice): void;
