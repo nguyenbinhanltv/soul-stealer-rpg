@@ -640,7 +640,7 @@ export class GameApp implements GameCommands {
 
   private syncViewer(): void {
     const p = this.playback;
-    if (p) this.hud.set({ replay: { tick: this.core.state.tick, length: p.run.ticks, rate: p.rate, seeking: p.goal !== null } });
+    if (p) this.hud.set({ replay: { marks:this.index?.marks??[], tick: this.core.state.tick, length: p.run.ticks, rate: p.rate, seeking: p.goal !== null } });
   }
 
   speed(rate: number): void {
@@ -665,7 +665,9 @@ export class GameApp implements GameCommands {
         while (this.core.state.tick < p.goal && performance.now() < until && !this.held) {
           if (!p.next()) throw Error('Truncated tape');
           this.index?.remember();
-          for (const event of this.core.drainEvents()) if (event.type === 'biome') this.react(event);
+          const events=this.core.drainEvents();
+          this.index?.events(events);
+          for (const event of events) if (event.type === 'biome') this.react(event);
         }
         if (this.core.state.tick >= p.goal) p.goal = null;
         this.accumulator = 0;
@@ -1153,6 +1155,7 @@ export class GameApp implements GameCommands {
     const events = this.sim.drainEvents();
     const tick = this.sim.state.tick;
     stamp(events, tick);
+    if(this.playback)this.index?.events(events);
     // Score now so an input on the next catch-up step can answer this warning.
     if (this.training) for (const event of events) {
       if (event.type === 'enemyWindup' && event.attack === this.hud.get().practice?.pattern) this.training.beginWindup(tick);

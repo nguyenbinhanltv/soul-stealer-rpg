@@ -193,7 +193,7 @@ export interface HudState {
   drill: number;
   offline: boolean;
   checkpointNote: string;
-  replay: { tick: number; length: number; rate: number; seeking: boolean } | null;
+  replay: { marks:import('../engine/replayIndex').Marker[]; tick: number; length: number; rate: number; seeking: boolean } | null;
   radar?:string;
   benchNote?: string;
   coaching: string;
