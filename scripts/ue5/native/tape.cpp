@@ -41,7 +41,8 @@ int main(int Argc, char** Argv)
     std::ifstream File(Argv[1], std::ios::binary);
     const Bytes Data(std::istreambuf_iterator<char>{File}, {});
     std::uint32_t Seed, Ticks;
-    int Season, Auto, Arms;
+    int Season, Arms;
+    bool Auto;
     if (!(std::cin >> Seed >> Ticks >> Season >> Auto >> Arms)) return 2;
     TapeReader Reader(Data, Ticks);
     const auto* Start = Reader.Start();
