@@ -5,7 +5,7 @@ import { cueDelay, stamp, type Presented } from './combatClock';
 import { compatible } from '../storage/compat';
 import { flushed } from '../storage/database';
 import { trained } from './loadouts';
-import { schoolEnabled, readSchool } from '../storage/school';
+import { schoolEnabled, readSchool, schoolResult, finishSchool } from '../storage/school';
 import { Lesson } from './manual';
 import { GATES, routes, seasons, gifts, newRush, clearGate, type Mutator, type Rush } from './rush';
 import { FrameProfiler } from './profiler';
@@ -742,6 +742,8 @@ export class GameApp implements GameCommands {
     if (profile) {
       this.sim.startRun({seed: options.seed ?? 321, biome: options.biome, arms: this.hud.get().arms});
       this.sim.debug.school(profile.presets[profile.active], profile.effects);
+      // Show the new equipment on the first drawn frame, even after a throttled title.
+      this.hudTimer = 0;
     } else rehearse(this.sim, options);
     this.hud.set({stance:this.sim.state.stance,benchNote:undefined});
     this.setOut(options);
@@ -856,7 +858,7 @@ export class GameApp implements GameCommands {
     this.input.release();
     this.input.enabled = true;
     this.verdictLeft = 0;
-    this.hud.set({ screen: 'playing', sandboxOpen: false, practice, sample: null, banner: null, ladderOpen: false, settingsOpen: false, duel: this.sim.state.duel?.kind ?? null, onTrial: isDaily(this.sim.state.seed), duelTime: 0, verdict: null, entrance: false });
+    this.hud.set({ screen: 'playing', sandboxOpen: false, practice, schoolResult: undefined, sample: null, banner: null, ladderOpen: false, settingsOpen: false, duel: this.sim.state.duel?.kind ?? null, onTrial: isDaily(this.sim.state.seed), duelTime: 0, verdict: null, entrance: false });
   }
 
   pause(): void {
@@ -870,7 +872,8 @@ export class GameApp implements GameCommands {
     this.input.release();
     this.input.enabled = false;
     this.training?.interrupt();
-    this.hud.set({ screen: 'paused', sample: this.training?.summary() ?? null });
+    this.hud.set({ screen: 'paused', sample: this.training?.summary() ?? null,
+      schoolResult: this.sim.state.school ? schoolResult(this.sim.state) : undefined });
   }
 
   private get painting(): boolean {
@@ -893,7 +896,8 @@ export class GameApp implements GameCommands {
     this.post.setPainting(null);
     Flinch.share = 1;
     this.training?.interrupt();
-    this.hud.set({ screen: 'paused', sample: this.training?.summary() ?? null });
+    this.hud.set({ screen: 'paused', sample: this.training?.summary() ?? null,
+      schoolResult: this.sim.state.school ? schoolResult(this.sim.state) : undefined });
   }
 
   setPaint(style: PaintStyle): void {
@@ -1671,11 +1675,13 @@ export class GameApp implements GameCommands {
     this.hud.set({ entrance: true });
   }
 
+  private readonly tickInput = { ...IDLE };
+
   /** While a boss makes its entrance the keys do nothing, except that whoever is in a hurry can go on. */
   private nextInput(): PlayerInput {
     if (!this.input.enabled) return IDLE;
     if (this.hud.get().practice?.benchmark) return {...IDLE,...route(this.sim.state.tick)};
-    const input = this.input.sample();
+    const input = this.input.sample(this.tickInput);
     if (!this.rig.presenting) {
       input.toggleAuto ||= this.turnsAuto;
       this.turnsAuto = false;
@@ -1744,8 +1750,10 @@ export class GameApp implements GameCommands {
     if (this.hud.get().rush) return;
     const setup = this.hud.get().practice;
     if (this.training && setup) {
-      if (!this.ghost && !setup.school && !setup.benchmark && this.lastTraining !== this.training) trained(setup, this.sim.state.stats.kills, this.training.parries);
+      if (this.lastTraining === this.training) return;
       this.lastTraining = this.training;
+      if (setup.school) this.hud.set({ schoolResult: finishSchool(this.sim.state) });
+      else if (!this.ghost && !setup.benchmark) trained(setup, this.sim.state.stats.kills, this.training.parries);
       return;
     }
     if (this.offline) {
@@ -1864,7 +1872,7 @@ export class GameApp implements GameCommands {
       rankPoints: rank.points,
       rankFloor: rank.floor,
       rankNext: rank.next,
-      power: lastingPower(rank),
+      power: lastingPower(rank) * (this.sim.state.school ? this.sim.state.school.stats.power / 100 : 1),
       boss: boss && keep(current.boss, { kind: host && isLord(host.kind) ? host.kind : null, name: boss.name, epithet: boss.epithet, hp: boss.hp / boss.maxHp, phase: boss.phase, cracks: host?.wounds ?? 0, art: drawing ? boss.art : null }),
       biome,
       omen: omen?.id ?? null,
@@ -1937,6 +1945,7 @@ export class GameApp implements GameCommands {
       ['Poise'+(w.armored?' · armored':''),school ? school.poise.toFixed(0)+'/'+school.stats.poise : '—'],
       ['Fervor · mail',Math.round(soul.fervor*100)+'% · '+Math.ceil(player.mail)],
       ['Buffs',stacks.join(' ') || '—'],
+      ['Set · focus',(school?.stats.resonance || '—')+(school?.focus?' · ready':'')],
     ];
     return { windows, windups: windupsOf(this.sim.state), hitstop, halted: this.halts.rates()[0]?.[1] ?? 0, dealt: ledger.rates, suffered: ledger.suffered };
   }

@@ -49,7 +49,7 @@ try {
   }, visual ? 'high' : 'low');
   await page.goto(server.resolvedUrls.local[0] + (process.env.HK_COMPACT ? '?automation&meshopt' : '?automation'));
   await page.waitForFunction(() => window.__HON_KIEM__?.app.complete || window.__HON_KIEM__?.hud.get().error, null, { timeout: 180000 });
-  const load = await page.evaluate((visual) => {
+  const load = await page.evaluate(({ visual, school }) => {
     const { app, sim, hud } = window.__HON_KIEM__;
     if (hud.get().error) throw new Error(hud.get().error);
     window.loadSample.ready = performance.now();
@@ -58,6 +58,7 @@ try {
     if (visual) Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
     app.start();
     sim.startRun({ seed: 321, biome: 'spring' });
+    if (school) sim.debug.school({skills:['pursuit','flow'], augment:'cyclone', weapon:'sun', charm:'coal'}, true);
     sim.debug.setInvulnerable(true);
     for (let i = 0; i < 10; i++) {
       const radius = i === 0 ? 1.5 : 5;
@@ -65,7 +66,7 @@ try {
     }
     sim.state.player.autoSlash = true;
     return window.loadSample;
-  }, visual);
+  }, { visual, school: !visual && process.env.HK_SCHOOL === '1' });
   const gc = [];
   cdp.on('Tracing.dataCollected', ({ value }) => {
     for (const e of value) if (e.ph === 'X' && ['MinorGC', 'MajorGC'].includes(e.name)) gc.push([e.name, e.dur]);

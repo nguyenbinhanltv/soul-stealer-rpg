@@ -72,7 +72,7 @@ export function WavePanel() {
         ))}
       </ol>
       <p className="wave__detail">
-        <span className="wave__season display-italic">{practice ? 'Sandbox' : season}</span>
+        <span className="wave__season display-italic">{practice?.school ? 'Kiếm Đường' : practice ? 'Sandbox' : season}</span>
         <span>{goal(phase, remaining, offered, gate, lord, bolts)}</span>
       </p>
       <Omen />

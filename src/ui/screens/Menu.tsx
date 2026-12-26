@@ -9,7 +9,9 @@ function walk(event: KeyboardEvent<HTMLElement>): void {
   const typing = event.target instanceof HTMLInputElement;
   if (!step || (typing && (event.key === 'ArrowLeft' || event.key === 'ArrowRight'))) return;
   event.preventDefault();
-  const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button:not([inert] *), input:not([inert] *)')];
+  // Skip locked skills and controls in folded sections, retaining the disclosure itself.
+  const buttons = [...event.currentTarget.querySelectorAll<HTMLElement>('button:enabled, input:enabled, summary')]
+    .filter(button => !button.closest('[inert]') && button.getClientRects().length > 0);
   const rowOf = (button: HTMLElement) => button.closest('[role="group"]') ?? button;
   const current = buttons.find((button) => button === document.activeElement);
   const row = current && rowOf(current);

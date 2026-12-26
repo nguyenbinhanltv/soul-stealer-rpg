@@ -1,4 +1,4 @@
-import { SCHOOL, migrate } from './school';
+import { SCHOOL, migrate, readSchool } from './school';
 import { compatible } from './compat';
 import { MANUAL, validPages } from '../engine/manual';
 import { validTotals } from '../engine/weekly';
@@ -61,6 +61,7 @@ export async function importProfile(raw:string, rules:string) {
     const data = v.extra[key];
     if (data === undefined) continue;
     if (typeof data !== 'string' || !valid(key,data)) throw Error('Invalid save');
+    if (key === SCHOOL && !readSchool()) throw Error('School profile needs a compatible version');
     if (slots.includes(key) && !compatible(JSON.parse(data).rules,rules)) continue;
     (slots.includes(key) || key===HISTORY ? large : local).push([key,data]);
   }

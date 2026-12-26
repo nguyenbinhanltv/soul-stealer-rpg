@@ -11,6 +11,7 @@ function createPool() {
   return {
     shots: Array.from({ length: 32 }, blankShot),
     returns: Array.from({ length: 16 }, blankReturn),
+    aim: { x:0, z:1, moving:false },
     arc: { range: 0, halfAngle: 0, halfWidth: 0 },
     opened: [] as Enemy[],
     blow: { technique: undefined as 'flank'|'backstab'|'finisher'|undefined, source: 'katana' as const, damage: 0, dirX: 0, dirZ: 0, push: 0, stagger: 0, poise: 0, crit: false },

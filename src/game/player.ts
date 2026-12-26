@@ -64,7 +64,7 @@ export function updatePlayer(w: World, input: PlayerInput): void {
   if (input.formation) changeFormation(w);
   if (input.dash) {
     player.dashBuffer = BUFFER;
-    w.bufferedAim = input.preciseDash || school ? {x:0,z:1,moving:false} : w.dashAim;
+    w.bufferedAim = input.preciseDash || school ? combatPool(w).aim : w.dashAim;
     if (w.bufferedAim) {
       const size = length(input.moveX, input.moveZ);
       w.bufferedAim.moving = wantsToMove(input);
@@ -225,6 +225,9 @@ function trySlash(w: World, input: PlayerInput): boolean {
   else player.slashFacing = way;
   // Fire has to come to him, and with somebody holding his legs he cannot step.
   player.form = player.combo === 2 && !fire && player.heldBy === 0 ? formOf(input, player.slashFacing) : 'fall';
+  if (school?.branch && school.augment !== 'plain') {
+    player.form = school.augment === 'cyclone' ? 'whirl' : 'thrust';
+  }
   const { range, halfAngle, lasts } = cutOf(player, player.combo);
   const duration = lasts / player.attackSpeed;
   if (w.state.school) w.state.school.snapshot = player.damageMul;
@@ -271,6 +274,7 @@ function landSlash(w: World): void {
   const opening = SLASH.critChance + GIFTS.thunder.crit * blessings.thunder;
   const { opened, blow } = scratch;
   let accented = false;
+  let connected = false;
   player.slashLanded = true;
   if (w.state.school?.branch) w.state.school.finishers++;
   for (const enemy of enemies) {
@@ -287,7 +291,7 @@ function landSlash(w: World): void {
     const school = w.state.school;
     const side = school && enemy.kind !== 'gate' ? exposure(enemy.facing,dirX,dirZ,distance) : 0;
     if (school && side) school.flanks++;
-    blow.technique = !accented && school?.effects ?
+    blow.technique = !accented && school ?
       (side===2 ? 'backstab' : side===1 ? 'flank' : school.branch ? 'finisher' : undefined) : undefined;
     if (blow.technique) accented = true;
     blow.damage = damage * (side===2 ? 1.35 : side===1 ? 1.15 : 1);
@@ -297,8 +301,15 @@ function landSlash(w: World): void {
     blow.stagger = side===2 ? Math.max(stagger,.42) : stagger;
     blow.poise = poise + side*5;
     blow.crit = crit;
-    if (strikeEnemy(w, enemy, blow) && form === FORMS.rise) toss(w, enemy);
+    if (strikeEnemy(w, enemy, blow)) {
+      connected = true;
+      if (form === FORMS.rise) toss(w, enemy);
+    }
     if (crit) opened.push(enemy);
+  }
+  const sheet = w.state.school;
+  if (connected && sheet?.branch && sheet.skills.includes('flow')) {
+    player.dashCooldownLeft = Math.max(0, player.dashCooldownLeft - .4);
   }
   callLightning(w, opened);
   opened.length = 0;

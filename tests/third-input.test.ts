@@ -35,3 +35,17 @@ it('keeps the queued heading through cooldown and replay',()=>{
  expect(copy.state).toEqual(sim.state);
  c.dispose();
 });
+
+it('resets every edge in a reused tick sample without mutating standalone samples',()=>{
+  const controlsForRun=controls();
+  const out=controlsForRun.sample();
+  controlsForRun.press('dash');
+  expect(controlsForRun.sample(out)).toBe(out);
+  expect(out.preciseDash).toBe(true);
+  const previous={...out};
+  controlsForRun.release();
+  const idle=controlsForRun.sample();
+  expect(out).toEqual(previous);
+  expect(controlsForRun.sample(out)).toEqual(idle);
+  controlsForRun.dispose();
+});

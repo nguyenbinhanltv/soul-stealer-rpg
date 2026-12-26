@@ -15,7 +15,7 @@ import { length } from './math';
 import { addFervor } from './progression';
 import type { AttackId, PlayerAction } from './types';
 import { justGuard } from './schoolCombat';
-import { setAction } from './vitals';
+import { healPlayer, setAction } from './vitals';
 import { emit, type Enemy, type World } from './world';
 
 /** Blades, claws and jaws, and the arm of a giant that comes from the side. What comes down on the ground under his feet cannot be turned. */
@@ -111,6 +111,7 @@ export function turnsAside(w: World, enemy: Enemy): boolean {
   player.nextCombo = 2;
   player.comboLeft = PARRY.lasts + PARRY.answer;
   emit(w, { type: 'parry', perfect, chain, enemyId: enemy.id, attack, x: x + (dirX / away) * reach, z: z + (dirZ / away) * reach, facing: player.slashFacing, side: player.parrySide });
+  if (perfect && school?.skills.includes('riposte')) healPlayer(w,2);
   addFervor(w, PARRY.fervor);
   const { damage, push, stagger } = PARRY;
   const poise = (PARRY.poise as Partial<Record<AttackId, number>>)[attack] ?? 0;

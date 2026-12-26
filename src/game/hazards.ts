@@ -170,7 +170,10 @@ export function shatterBolts(w: World, x: number, z: number, reach: number): voi
   let kept = 0;
   for (const bolt of projectiles) {
     if (length(bolt.x - x, bolt.z - z) - bolt.radius > reach) projectiles[kept++] = bolt;
-    else emit(w, { type: 'projectileEnd', x: bolt.x, y: bolt.y, z: bolt.z, kind: bolt.kind });
+    else {
+      emit(w, { type: 'projectileEnd', x: bolt.x, y: bolt.y, z: bolt.z, kind: bolt.kind });
+      releaseShot(w, bolt);
+    }
   }
   projectiles.length = kept;
 }

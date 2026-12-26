@@ -297,27 +297,27 @@ export class InputController {
     this.axisZ = z;
   }
 
-  sample(): PlayerInput {
+  /** A caller that consumes the sample synchronously can supply its own storage. */
+  sample(out?: PlayerInput): PlayerInput {
     this.direction();
     const press = this.precise ? this.queue.pop(performance.now()) : undefined;
     if (press) this.edges.add(press.edge);
     const x = press?.edge === 'dash' ? press.x : this.axisX;
     const z = press?.edge === 'dash' ? press.z : this.axisZ;
-    const input: PlayerInput = {
-      moveX: x,
-      moveZ: z,
-      slash: press !== null && (this.edges.has('slash') || ((this.pointerSlash || this.touchSlash || this.holds('slash') || this.keeps('west')))),
-      preciseDash: this.precise && this.edges.has('dash'),
-      dash: this.edges.has('dash'),
-      dashHeld: this.touchDash || this.keeps('south') || this.holds('dash'),
-      volley: this.edges.has('volley'),
-      volleyHeld: this.touchVolley || this.pointerVolley || this.keeps('r1') || this.keeps('r2') || this.holds('volley'),
-      wheel: this.edges.has('wheel'),
-      myriad: this.edges.has('myriad'),
-      formation: this.edges.has('formation'),
-      cycleTarget: this.edges.has('cycleTarget'),
-      toggleAuto: this.edges.has('toggleAuto'),
-    };
+    const input = out ?? {} as PlayerInput;
+    input.moveX = x;
+    input.moveZ = z;
+    input.slash = press !== null && (this.edges.has('slash') || ((this.pointerSlash || this.touchSlash || this.holds('slash') || this.keeps('west'))));
+    input.preciseDash = this.precise && this.edges.has('dash');
+    input.dash = this.edges.has('dash');
+    input.dashHeld = this.touchDash || this.keeps('south') || this.holds('dash');
+    input.volley = this.edges.has('volley');
+    input.volleyHeld = this.touchVolley || this.pointerVolley || this.keeps('r1') || this.keeps('r2') || this.holds('volley');
+    input.wheel = this.edges.has('wheel');
+    input.myriad = this.edges.has('myriad');
+    input.formation = this.edges.has('formation');
+    input.cycleTarget = this.edges.has('cycleTarget');
+    input.toggleAuto = this.edges.has('toggleAuto');
     this.edges.clear();
     return input;
   }

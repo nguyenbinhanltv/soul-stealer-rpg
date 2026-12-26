@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest';
 import { createWorld } from '../src/game/world';
-import { fireBolt } from '../src/game/hazards';
+import { fireBolt, shatterBolts } from '../src/game/hazards';
 import { combatPool } from '../src/game/combatPool';
 import { sweep } from '../src/game/waves';
 import { turnBolts } from '../src/game/turning';
@@ -22,4 +22,15 @@ it('never drops live shots, recycles without leaking stale owners or poses', () 
   expect(w.state.returned).toHaveLength(1);
   expect(w.state.projectiles).toHaveLength(0);
   expect(combatPool(w).shots).toHaveLength(128);
+});
+
+it('recycles shattered shots after copying their impact data, retaining live neighbours',()=>{
+  const w=createWorld();
+  for(const x of [0,7]) fireBolt(w,{id:31},'wisp',x,1,0,0,10,.3,5);
+  const [first,second]=w.state.projectiles;
+  shatterBolts(w,0,0,2);
+  expect(w.state.projectiles).toEqual([second]);
+  fireBolt(w,{id:32},'wisp',3,1,0,0,10,.3,5);
+  expect(w.state.projectiles[1]).toBe(first);
+  expect(w.events.at(-1)).toMatchObject({type:'projectileEnd',x:0});
 });
