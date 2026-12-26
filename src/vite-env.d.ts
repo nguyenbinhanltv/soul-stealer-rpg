@@ -4,3 +4,7 @@
 declare module 'virtual:rules' {
   export const RULES: string;
 }
+
+declare module 'virtual:meshopt-reference' {
+  export const MeshoptDecoder: typeof import('meshoptimizer/decoder').MeshoptDecoder;
+}

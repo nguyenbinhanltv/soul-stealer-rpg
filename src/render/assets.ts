@@ -77,6 +77,10 @@ export class LoadedAssets implements AssetLibrary {
       if (missing.length) throw new Error(`Assets missing from the manifest: ${missing.join(', ')}. Run pnpm assets:build.`);
       const library = new LoadedAssets(baseUrl, manifest);
       try {
+        if (import.meta.env.MODE === 'meshopt') {
+          const { MeshoptDecoder } = await import('virtual:meshopt-reference');
+          library.loader.setMeshoptDecoder(MeshoptDecoder);
+        }
         await library.download(NAMES.filter((name) => !LATE_MODELS.includes(name)), onProgress, stop, alive);
       } catch (error) {
         library.dispose();
