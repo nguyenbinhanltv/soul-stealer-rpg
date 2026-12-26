@@ -131,6 +131,15 @@ export function Inspector({ game }: { game: GameCommands }) {
   return (
     <>
       <Rows rows={FIGURES.map(([label, read]) => [label, read(perf)])} />
+      {perf.profile && <div>
+        <svg viewBox="0 0 180 36" width="100%" height="36" aria-label="Recent frame intervals">
+          <path d="M0 19H180" stroke="#bc9c68"/>
+          <polyline fill="none" stroke="currentColor" points={perf.profile.ms.map((v,i)=>i+','+Math.max(0,36-v)).join(' ')}/>
+        </svg>
+        <div>p99 {perf.profile.p99.toFixed(1)} ms · Lost ticks {perf.profile.dropped}</div>
+        <div>GC peak {perf.profile.gcMax===null?'unavailable':perf.profile.gcMax.toFixed(1)+' ms'}</div>
+        {perf.profile.systems.slice(0,3).map(s=><div key={s.name}>{s.name} · {s.ms.toFixed(2)} ms</div>)}
+      </div>}
       <Passes />
       <QualityChoice onChange={(level) => game.set({ quality: level })} />
       <Fight />

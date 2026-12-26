@@ -5,6 +5,7 @@ import { cueDelay, stamp, type Presented } from './combatClock';
 import { flushed } from '../storage/database';
 import { trained } from './loadouts';
 import { GATES, newRush, clearGate, type Rush } from './rush';
+import { FrameProfiler } from './profiler';
 import { weekly } from './weekly';
 import { checkpoint, clearCheckpoint, saveCheckpoint } from './checkpoint';
 import { openTape } from '../game/tape';
@@ -182,6 +183,9 @@ export class GameApp implements GameCommands {
   private disposed = false;
   private resized = false;
   private screenRatio = 1;
+  private readonly profiler = new FrameProfiler();
+  private profiling = false;
+  private wall = 0;
   private hudTimer = 0;
   private panelsTimer = 0;
   /** The labels over the lotuses, the lotuses they belong to, and the offer the interface knows about. */
@@ -309,7 +313,7 @@ export class GameApp implements GameCommands {
       intervalsMs: this.training.intervalsMs(), startupMsSinceNavigation: this.startup,
       parseMs: Object.fromEntries(performance.getEntriesByType('measure').filter(e => e.name.startsWith('hk.parse.')).map(e => [e.name, e.duration])),
       viewport: [width, height], dpr: this.renderer.getPixelRatio(), quality: this.ctx?.quality,
-      diagnostics: this.meter.timing, passes: this.meter.report(), memory: this.renderer.info.memory,
+      profile:this.profiler.report(), diagnostics: this.meter.timing, passes: this.meter.report(), memory: this.renderer.info.memory,
       programs: this.renderer.info.programs?.length,
     };
     const a = document.createElement('a');
@@ -651,6 +655,7 @@ export class GameApp implements GameCommands {
     this.toBeat = null;
     this.presented.clear();
     this.training = new PracticeStats();
+    this.profiler.reset();
     this.meter.restart();
     this.meter.timing = !!options.diagnostics || this.hud.get().debug;
     rehearse(this.sim, options);
@@ -1047,6 +1052,17 @@ export class GameApp implements GameCommands {
     const dt = Math.min(0.1, elapsed);
     if (!this.paused && !this.held && !this.hitstop) this.training?.discard(elapsed - dt);
     this.last = now;
+    this.wall = elapsed;
+    const measure = this.hud.get().debug || !!this.hud.get().practice?.diagnostics;
+    if (measure !== this.profiling) {
+      this.profiling = measure;
+      this.profiler.enable(measure);
+      if (measure) this.profiler.reset();
+    }
+    if (measure && !waits && !this.held) {
+      this.profiler.frame(elapsed*1000);
+      if (!this.hitstop) this.profiler.dropped += elapsed-dt;
+    }
     const { given } = this.governor;
     if (this.adaptive && this.settings.adaptive && !this.paused && this.governor.update(dt, this.calm)) this.resized = true;
     if (this.governor.given !== given) this.tune();
@@ -1102,7 +1118,9 @@ export class GameApp implements GameCommands {
         const input = this.nextInput();
         if (input.dash) this.training?.respond(this.sim.state.tick);
         this.training?.coach(this.sim.state.tick, this.sim.state.player, input.slash);
+        const start = this.profiling ? performance.now() : 0;
         this.sim.step(input);
+        if (this.profiling) this.profiler.add('simulation',performance.now()-start);
         this.captureStep();
         this.accumulator -= TICK;
         steps++;
@@ -1110,6 +1128,7 @@ export class GameApp implements GameCommands {
       // Too slow to keep up: drop the backlog rather than spiral.
       if (steps === MAX_STEPS) {
         this.training?.discard(this.accumulator);
+        if(this.profiling) this.profiler.dropped += this.accumulator;
         this.accumulator = 0;
       }
       if (this.verdictLeft > 0) {
@@ -1169,7 +1188,11 @@ export class GameApp implements GameCommands {
     this.sound.update(state);
     this.stillness.update(dt, simDt, state);
     this.env.update(dt, this.stillness.pace);
-    for (const system of this.systems) system.update(frame, state);
+    for (const system of this.systems) {
+      const start = this.profiling && !this.paused ? performance.now() : 0;
+      system.update(frame, state);
+      if (start) this.profiler.add(system.name,performance.now()-start);
+    }
     this.rig.update(frame, state, this.anchors);
     if (this.hud.get().entrance && !this.rig.presenting) this.hud.set({ entrance: false });
     if (state.offer) this.lotuses = this.placesOf(state.offer);
@@ -1194,7 +1217,8 @@ export class GameApp implements GameCommands {
     else if (this.rig.presenting) this.scene.getObjectByName('vfx.beyond')!.visible = false;
     this.post.render(this.scene, this.camera, this.env.palette, this.time, this.painting ? this.hud.get().paint : 'plain', this.rig.reach);
 
-    this.publish(dt);
+    this.publish(this.wall || dt);
+    this.wall = 0;
   }
 
   /** Announcements, and what the camera and the picture make of an event. How it feels is up to `feel.ts`; the systems handle everything else. */
@@ -1703,6 +1727,7 @@ export class GameApp implements GameCommands {
     if (this.perfTime >= 0.5) {
       const { render, memory, programs } = this.renderer.info;
       patch.perf = {
+        profile: this.profiling ? this.profiler.report() : undefined,
         fps: Math.round(this.perfFrames / this.perfTime),
         frameMs: Math.round((this.perfTime / this.perfFrames) * 10000) / 10,
         scriptMs: Math.round((this.perfBusy / this.perfFrames) * 10) / 10,
@@ -1759,6 +1784,7 @@ export class GameApp implements GameCommands {
     for (const system of this.systems.reverse()) system.dispose();
     this.systems = [];
     this.post.dispose();
+    this.profiler.enable(false);
     this.meter.dispose();
     this.env.dispose();
     this.assets?.dispose();
