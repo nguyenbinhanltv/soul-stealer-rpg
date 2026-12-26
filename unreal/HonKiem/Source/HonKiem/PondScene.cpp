@@ -1,6 +1,7 @@
 #include "PondScene.h"
 #include "PondPose.h"
 #include "PondMatch.h"
+#include "PondController.h"
 
 #include "Animation/AnimSequence.h"
 #if WITH_EDITOR
@@ -59,7 +60,8 @@ APondScene::APondScene()
 
 bool APondScene::Requested()
 {
-    return FParse::Param(FCommandLine::Get(), TEXT("HonKiemPlay")) ||
+    return FParse::Param(FCommandLine::Get(), TEXT("HonKiemControlsCapture")) ||
+           FParse::Param(FCommandLine::Get(), TEXT("HonKiemPlay")) ||
            FParse::Param(FCommandLine::Get(), TEXT("HonKiemRoundCapture")) ||
            FParse::Param(FCommandLine::Get(), TEXT("HonKiemPond")) ||
            FParse::Param(FCommandLine::Get(), TEXT("HonKiemPoseCapture")) ||
@@ -158,7 +160,8 @@ bool APondScene::LoadPond()
         }
     }
     if (Parts.Num() != 43 || !Spring(Scene)) return false;
-    return !(bRoundCapture || FParse::Param(FCommandLine::Get(), TEXT("HonKiemPlay"))) ||
+    return !(bRoundCapture || FParse::Param(FCommandLine::Get(), TEXT("HonKiemControlsCapture")) ||
+             FParse::Param(FCommandLine::Get(), TEXT("HonKiemPlay"))) ||
         SetupMatch(Objects);
 }
 
@@ -181,7 +184,8 @@ void APondScene::BeginPlay()
 #if !UE_BUILD_SHIPPING
     bRoundCapture = FParse::Param(FCommandLine::Get(), TEXT("HonKiemRoundCapture"));
 #endif
-    bCapture = bRoundCapture || FParse::Param(FCommandLine::Get(), TEXT("HonKiemPondCapture")) ||
+    bCapture = bRoundCapture || FParse::Param(FCommandLine::Get(), TEXT("HonKiemControlsCapture")) ||
+               FParse::Param(FCommandLine::Get(), TEXT("HonKiemPondCapture")) ||
                FParse::Param(FCommandLine::Get(), TEXT("HonKiemPoseCapture"));
     auto* Controller = GetWorld()->GetFirstPlayerController();
     if (!LoadPond() || !Controller)
@@ -226,6 +230,20 @@ void APondScene::Tick(float DeltaSeconds)
     Flicker(GetWorld()->GetTimeSeconds());
     if (Match)
     {
+#if !UE_BUILD_SHIPPING
+        if (bCapture && !bRoundCapture)
+        {
+            auto* Controller = Cast<APondController>(GetWorld()->GetFirstPlayerController());
+            SetActorTickEnabled(false);
+            if (Controller && Controller->TestControls()) FPlatformMisc::RequestExit(false);
+            else
+            {
+                UE_LOG(LogTemp, Error, TEXT("Pond controller checks failed"));
+                FPlatformMisc::RequestExitWithStatus(false, 1);
+            }
+            return;
+        }
+#endif
 #if WITH_EDITOR
         if (bRoundCapture && (FAssetCompilingManager::Get().GetNumRemainingAssets() ||
             (GShaderCompilingManager && GShaderCompilingManager->IsCompiling())))
