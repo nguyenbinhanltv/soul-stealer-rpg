@@ -24,7 +24,7 @@ export function DuelPanel({ kind }: { kind: EnemyKind }) {
       <p className="duel__time display" role="timer">
         {time}
       </p>
-      <p className="duel__goal">{rush ? `Gate ${rush.gate+1}/10 · ${stopwatch(rush.total)}` : best === null || best > par ? `Good time ${par} s` : `Your best ${stopwatch(best)}`}</p>
+      <p className="duel__goal">{rush ? `Gate ${rush.gate+1}/${rush.route?4:10} · ${stopwatch(rush.total)}` : best === null || best > par ? `Good time ${par} s` : `Your best ${stopwatch(best)}`}</p>
     </section>
   );
 }
