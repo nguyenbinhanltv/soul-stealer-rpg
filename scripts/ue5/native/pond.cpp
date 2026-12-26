@@ -111,6 +111,14 @@ static int Replay(const char* File)
         const auto& A = Run.Combat.Arsenal;
         Fields(Run.Timer, Run.Fighting, Run.Director.Remaining, Run.Director.Timer,
                A.Gauge, A.Need, A.Edge, A.Gained, A.Surplus, A.ManifestLeft, A.MergeLeft, A.Merges, Run.Combat.WheelReady);
+        const auto& C = Run.Combat;
+        Fields(Run.Wave, C.Points, C.Tempered, C.MaxHealth, C.Gifts.Open);
+        for (const auto Level : C.Gifts.Levels) Fields(Level);
+        if (C.Gifts.Open)
+        {
+            Fields(C.Gifts.Time);
+            for (const auto& B : C.Gifts.Flowers) Fields(int(B.Kind), B.X, B.Z, B.Held);
+        }
         const auto& Hub = Run.Combat.Pair->Hub;
         Fields(Hub.X, Hub.Z, Hub.Angle, Hub.Presence, Hub.Age, Hub.Heard, Hub.Buffer);
         for (const auto& F : Run.Combat.Foes) Fields(F.Spared);

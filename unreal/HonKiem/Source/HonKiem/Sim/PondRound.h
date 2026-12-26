@@ -1,6 +1,7 @@
 #pragma once
 
 #include "SpringArsenal.h"
+#include "SpringOffer.h"
 #include "SpringCrescent.h"
 #include "PondSoul.h"
 
@@ -10,7 +11,8 @@ enum class PondCue
 {
     Cut, Dash, Guard, Parry, Windup, Claw, Hit, Killed, PlayerHit, Dodged,
     Still, Collected, Died, Won, Tossed, Landed, Collision, Sheathe, Lock,
-    VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter, AutoSlash, Sheathed, RunStart, WaveStart, Spawn, GaugeFull, EdgeFull, BladeGained, BladeMerged, GroundImpact, RecallCleave, Crescent, WheelReady, WheelForm, WheelTurn, WheelRelease
+    VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter, AutoSlash, Sheathed, RunStart, WaveStart, Spawn, GaugeFull, EdgeFull, BladeGained, BladeMerged, GroundImpact, RecallCleave, Crescent, WheelReady, WheelForm, WheelTurn, WheelRelease,
+    WaveClear, Offer, Blessing
 };
 
 enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall, Crush, Cleave, Crescent, WheelCut };
@@ -45,6 +47,9 @@ struct PondRound
     std::vector<PondHusk> Foes;
     std::vector<Mark> Targets;
     bool Training = true;
+    int Points = 0, Tempered = 0;
+    double MaxHealth = 120;
+    SpringOffer Gifts;
     SpringArsenal Arsenal;
     bool WheelReady = false;
     std::vector<PondSoul> Souls;
@@ -91,7 +96,9 @@ struct PondRound
             Pair.emplace().Reset(Hero);
             LastId = 2;
         }
-        Health = 120;
+        MaxHealth = Health = 120;
+        Points = Tempered = 0;
+        Gifts = {};
         DamageDealt = DamageTaken = Fervor = 0;
         State = RoundState::Playing;
         Foes.clear();
@@ -102,7 +109,7 @@ struct PondRound
         Released.clear();
     }
 
-    double Power() const { return 1 + Fervor * 0.6; }
+    double Power() const { return (1 + Fervor * 0.6) * (1 + Tempered * 0.03); }
     double KatanaPower() const { return Power() * (Pair ? Arsenal.Resonance(*Pair) : 1); }
     double SwordPower() const { return KatanaPower() * (Hero.AutoSlash ? 1 : 1.3); }
 
@@ -139,6 +146,7 @@ struct PondRound
         if (Air == 0 && Foe.Thrown > 0) Events.push_back({PondCue::Tossed, Foe.Id});
         if (Foe.Alive()) return;
         ++Kills;
+        if (!Training) Points += 10;
         Events.push_back({PondCue::Killed, Foe.Id, 0, false, Source});
         for (auto Flight : Released)
             Souls.push_back({++LastId, Foe.Pose.X, Foe.Y + 0.8, Foe.Pose.Z, Flight});
@@ -274,6 +282,12 @@ struct PondRound
         std::erase_if(Foes, [](const PondHusk& Foe) { return Foe.Gone(); });
     }
 
+    void DrainFervor()
+    {
+        Fervor = std::max(0.0, Fervor - 0.11 * (0.25 + 0.75 * Fervor) *
+                          (1 - 0.2 * Gifts.Levels[SpringOffer::Ember]) * TickSeconds);
+    }
+
     void AdvanceSouls()
     {
         std::size_t Kept = 0;
@@ -287,8 +301,8 @@ struct PondRound
             const int Value = Soul.Flight.Value;
             Events.push_back({PondCue::Collected, 0, double(Value)});
             Collected += Value;
-            Fervor = std::min(1.0, Fervor + Value * 0.04);
-            Health = std::min(120.0, Health + Value * 0.5);
+            Fervor = std::min(1.0, Fervor + Value * 0.04 * (1 + Gifts.Levels[SpringOffer::Ember] * 0.18));
+            Health = std::min(MaxHealth, Health + Value * 0.5);
             if (!Training)
             {
                 const int Before = Arsenal.Edge;
@@ -315,7 +329,7 @@ struct PondRound
             }
             if (const int Id = A.Merge(*Pair)) Events.push_back({PondCue::BladeMerged, Id});
         }
-        Fervor = std::max(0.0, Fervor - 0.11 * (0.25 + 0.75 * Fervor) * TickSeconds);
+        if (Training) DrainFervor();
         if (Training && Foes.empty() && Souls.empty() && Kills == 2)
         {
             State = RoundState::Victory;
@@ -382,6 +396,7 @@ struct PondRound
         {
             Pair->Fan.Advance(Hero);
             auto& Hub = Pair->Hub;
+            bool ReleaseNow = false;
             if (Pair->Phase == PairPhase::Ready && Hero.Act != Action::Dash)
             {
                 const bool Form = Hub.Buffer > 0 && WheelReady;
@@ -407,8 +422,11 @@ struct PondRound
                     Hub.Heard = Hub.HalfTurns();
                     Events.push_back({PondCue::WheelTurn});
                 }
+                ReleaseNow = Fervor <= 0.02 || Hub.Age >= 7 ||
+                    (Hub.Age >= 0.7 && (Pair->Buffer > 0 || Hub.Buffer > 0));
+                if (ReleaseNow) Events.push_back({PondCue::WheelRelease});
             }
-            Pair->Advance(Hero, Target, Foes, Power(), Random, [&](PairEvent Cue, int Id) {
+            Pair->Advance(Hero, Target, Foes, Power(), Random, ReleaseNow, [&](PairEvent Cue, int Id) {
                 if (Cue == PairEvent::Ground)
                 {
                     const auto& B = Pair->Blades[Id];
