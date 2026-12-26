@@ -2,7 +2,8 @@
 export const HISTORY = 'hon-kiem.history.v1';
 export const OFFLINE = 'hon-kiem.offline.v1';
 const STORE = 'records';
-const keys = [HISTORY, OFFLINE];
+export const slots = [OFFLINE,OFFLINE+'.2',OFFLINE+'.3'];
+const keys = [HISTORY,...slots];
 const earlier = new Map<string,string>();
 export const previousSave=(key:string)=>earlier.get(key) ?? null;
 const cache = new Map<string, string | null>();

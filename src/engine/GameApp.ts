@@ -507,15 +507,18 @@ export class GameApp implements GameCommands {
     this.setOut();
   }
 
+  private slot=0;
   private retrySave = false;
-  localRun(resume: boolean, previous=false): void {
+  localRun(resume: boolean, previous=false,slot=0): void {
+    if(![0,1,2].includes(slot))return;
     if (!this.ctx || this.lost) return;
-    const saved = resume ? checkpoint(RULES,previous) : null;
-    if (resume && !saved && !previous) return this.localRun(true,true);
+    const saved = resume ? checkpoint(RULES,previous,slot) : null;
+    if (resume && !saved && !previous) return this.localRun(true,true,slot);
     this.retrySave = resume && !previous;
     if (resume && !saved) return;
     this.closeSettings();
     this.clearUp();
+    this.slot=slot;
     this.offline = true;
     this.toBeat = null;
     this.accumulator = 0;
@@ -527,7 +530,7 @@ export class GameApp implements GameCommands {
         this.hud.set({ screen: 'replay', checkpointNote: 'Restoring wave ' + saved.wave });
       } catch { this.failedRestore(); }
     } else {
-      clearCheckpoint();
+      clearCheckpoint(this.slot);
       this.sim.startRun({ seed: Math.floor(Math.random() * 2 ** 31), biome: this.sim.state.biome, arms: this.hud.get().arms });
       this.setOut();
     }
@@ -553,10 +556,10 @@ export class GameApp implements GameCommands {
 
   private failedRestore(){
     this.restoring=null;
-    if (this.offline && this.retrySave && checkpoint(RULES,true)) {
+    if (this.offline && this.retrySave && checkpoint(RULES,true,this.slot)) {
       // Do not finalize a partially reconstructed world or delete either generation.
       this.sim.toTitle();
-      return this.localRun(true,true);
+      return this.localRun(true,true,this.slot);
     }
     this.toTitle();
     this.hud.set({screen:'error',error:'Recording incomplete. Reload to choose another save.'});
@@ -589,7 +592,7 @@ export class GameApp implements GameCommands {
 
   private keepCheckpoint(): void {
     if (!this.offline || this.restoring) return;
-    const saved = saveCheckpoint(RULES, this.sim.state, this.sim.snapshotTape());
+    const saved = saveCheckpoint(RULES, this.sim.state, this.sim.snapshotTape(),this.slot);
     this.hud.set({ checkpointNote: saved ? 'Saving…' : 'Unable to save checkpoint' });
     if (saved) void flushed().then(ok => {
       if (this.offline && !this.disposed) this.hud.set({ checkpointNote: ok ? 'Offline checkpoint saved' : 'Unable to save checkpoint' });
@@ -688,7 +691,7 @@ export class GameApp implements GameCommands {
 
   again(): void {
     if (this.hud.get().drill) { this.rewind(this.hud.get().drill); return; }
-    if (this.offline) { this.localRun(false); return; }
+    if (this.offline) { this.localRun(false,false,this.slot); return; }
     const { practice } = this.hud.get();
     if (practice) this.practice(practice);
     else if (this.hud.get().onTrial) this.startDaily();
@@ -1629,7 +1632,7 @@ export class GameApp implements GameCommands {
       return;
     }
     if (this.offline) {
-      if (!this.restoring && this.hud.get().screen !== 'replay' && this.sim.state.phase === 'dead') clearCheckpoint();
+      if (!this.restoring && this.hud.get().screen !== 'replay' && this.sim.state.phase === 'dead') clearCheckpoint(this.slot);
       return;
     }
     if (this.playback || this.training || !this.running) return;

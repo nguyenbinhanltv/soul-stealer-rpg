@@ -12,13 +12,21 @@ export function Journal({ game }: { game: GameCommands }) {
   const [week, refresh] = useState(() => weekly());
   const { current, previous } = week;
   const delta = (value:number, last:number) => previous.runs ? ' (' + (value>last ? '+' : '') + (value-last) + ')' : '';
-  const [saved] = useState(() => checkpoint(RULES) ?? checkpoint(RULES,true));
+  const [slot,select] = useState(0);
+  const [saves] = useState(()=>[0,1,2].map(i=>[checkpoint(RULES,false,i),checkpoint(RULES,true,i)]));
+  const [saved,older]=saves[slot];
   return <section className="settings__part">
     <h3 className="menu__label">Offline journey</h3>
+    <div role="group" aria-label="Save Vault" className="settings__line">
+      {saves.map(([current,last],i)=><Button key={i} aria-pressed={i===slot} onClick={()=>select(i)}>
+        {i===slot?'◆ ':''}Slot {i+1} · {current || last ? 'W'+(current??last)!.wave : 'Empty'}
+      </Button>)}
+    </div>
+    {older && <Button onClick={()=>{if(confirm('Restore the previous save in this slot?'))game.localRun(true,true,slot)}}>Previous · wave {older.wave} · {Math.floor(older.ticks/60)} s</Button>}
     <p className="settings__hint">Unranked. Saves on wave entry or pause for this rules version, up to an hour.</p>
     <div className="settings__line">
-      <Button onClick={() => { if (!saved || confirm('Replace the offline checkpoint?')) game.localRun(false); }}>New offline run</Button>
-      {saved && <Button onClick={() => game.localRun(true)}>Continue wave {saved.wave}</Button>}
+      <Button onClick={() => { if ((!saved && !older) || confirm('Replace the offline checkpoint?')) game.localRun(false,false,slot); }}>New offline run</Button>
+      {saved && <Button onClick={() => game.localRun(true,false,slot)}>Continue wave {saved.wave}</Button>}
     </div>
     <h3 className="menu__label">Weekly challenge</h3>
     <p>{week.earned ? '◆ Complete' : week.goal.title} · {Math.floor(week.progress)} / {week.goal.target}</p>
