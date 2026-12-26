@@ -3,6 +3,7 @@
 #include <fstream>
 #include <iterator>
 #include <iomanip>
+#include <string_view>
 #include <iostream>
 
 using namespace hk;
@@ -93,7 +94,7 @@ static bool Edges()
     return !Lock.Update(Hero, Foes, true) && !Lock.Manual && Lock.Id == 0;
 }
 
-static int Replay(const char* File)
+static int Replay(const char* File, bool Alter)
 {
     std::ifstream Stream(File, std::ios::binary);
     std::vector<std::uint8_t> Bytes(std::istreambuf_iterator<char>(Stream), {});
@@ -109,6 +110,7 @@ static int Replay(const char* File)
         Input Command;
         bool Change = false;
         if (Reader.Next(Command, [&](int) { Change = true; }) != TapeResult::Step || Change) return 6;
+        if (Alter && I == 254) Command.Keys |= Dash;
         Run.Step(Command);
         const auto& A = Run.Combat.Arsenal;
         Fields(Command.X, Command.Z, Command.Keys, Run.Combat.Random.Draws);
@@ -150,14 +152,16 @@ static int Replay(const char* File)
         for (const auto& B : Run.Combat.Pair->Blades) Fields(B.Bearing);
         std::cout << ' ';
         Snapshot(Run.Combat);
+        if (Alter && I == 254) return Run.Combat.Hero.Act == Action::Dash ? 0 : 8;
     }
-    Input More;
-    return Reader.Next(More, [](int) {}) == TapeResult::End ? 0 : 7;
+    return Reader.Exhausted() ? 0 : 7;
 }
 
 int main(int Argc, char** Argv)
 {
-    if (Argc == 2) return Replay(Argv[1]);
+    if (Argc == 2) return Replay(Argv[1], false);
+    if (Argc == 3 && std::string_view(Argv[2]) == "--dash-at-contact") return Replay(Argv[1], true);
+    if (Argc != 1) return 9;
     if (!Edges()) return 3;
     std::uint32_t Seed;
     Direction A, B;

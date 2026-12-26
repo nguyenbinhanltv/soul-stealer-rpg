@@ -1,7 +1,10 @@
 import { strict as assert } from 'node:assert';
 import { spawnSync } from 'node:child_process';
 import { it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import reference from '../../../docs/ue5/ordinary-12345.json';
 import { createSim } from '../../../src/game/sim';
 import { openTape } from '../../../src/game/tape';
 import * as world from '../../../src/game/world';
@@ -234,6 +237,9 @@ it('rings the bell once on shoulder contact and sweeps past the Husk pair', () =
 
 it('advances the spring tape from the title with no injected world state', () => {
   const file = 'docs/ue5/ordinary-12345.tape', limit = 3600;
+  const bytes = readFileSync(file);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), reference.tapeSha256);
+  assert.deepEqual([reference.seed, reference.ticks, reference.rules], [12345, limit, '89316244f358ac4d']);
   const make = vi.spyOn(world, 'createWorld');
   const sim = createSim(), w = make.mock.results[0].value;
   make.mockRestore();
@@ -245,7 +251,7 @@ it('advances the spring tape from the title with no injected world state', () =>
     return next.call(this);
   });
   try {
-    const step = openTape(sim, readFileSync(file), 12345, action => {
+    const step = openTape(sim, bytes, reference.seed, action => {
       const mask = keys.reduce((bits, key, k) => bits | (+action[key] << k), 0);
       input = [Math.round(action.moveX * 99), Math.round(action.moveZ * 99), mask];
     });
@@ -255,6 +261,17 @@ it('advances the spring tape from the title with no injected world state', () =>
     assert.equal(p.status, 0, p.stderr || String(p.error));
     const rows = p.stdout.trim().split(/\r?\n/);
     assert.equal(rows.length, limit);
+    const changed = spawnSync(process.env.HK_NATIVE_DIR + '/pond', [file, '--dash-at-contact'], {
+      input: String(limit) + '\n', encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
+    });
+    assert.equal(changed.status, 0, changed.stderr || String(changed.error));
+    const branch = changed.stdout.trim().split(/\r?\n/);
+    assert.equal(branch.length, 255);
+    assert.equal(branch.findIndex((row, i) => row !== rows[i]) + 1, 255);
+    const changedFields = branch[254].trim().split(/\s+/).map(Number);
+    assert.equal(changedFields[2] & 2, 2);
+    assert.notEqual(branch[254].trim().split(/\s+/).slice(3).join(' '),
+      rows[254].trim().split(/\s+/).slice(3).join(' '), 'expected a gameplay difference as well as the input bit');
     for (let i = 0; i < limit; ++i) {
       assert(step());
       const e = sim.drainEvents();
@@ -282,9 +299,19 @@ it('advances the spring tape from the title with no injected world state', () =>
       comparisons += expected.length;
       const actual = rows[i].trim().split(/\s+/).map(Number);
       const j = expected.findIndex((n, k) => !Object.is(n, actual[k]));
-      if (j !== -1) assert.fail('ordinary tick ' + (i + 1) + ' field ' + j + ' expected ' + expected[j] +
-        ' got ' + actual[j] + ', events ' + JSON.stringify(e.map(ev => ev.type)));
-      assert.equal(actual.length, expected.length);
+      if (j !== -1 || expected.length !== actual.length) {
+        const first = j < 0 ? expected.length : j;
+        const base = 'artifacts/ue5/u04';
+        mkdirSync(base, { recursive: true });
+        const path = join(mkdtempSync(join(base, 'mismatch-')), 'first.json');
+        const report = { seed: reference.seed, rules: reference.rules, tape: reference.tapeSha256,
+          tick: i + 1, first, input, draws, state: w.rng.state, enemies: w.state.enemies.map(f =>
+            [f.id, f.kind, f.anim, f.hp, f.x, f.z]), events: e, before: i ? rows[i - 1] : null,
+          web: expected.map(n => Object.is(n, -0) ? '-0' : String(n)), native: rows[i] };
+        writeFileSync(path, JSON.stringify(report, null, 2) + '\n', { flag: 'wx' });
+        assert.fail('ordinary tick ' + (i + 1) + ' field ' + first + ' expected ' + expected[first] +
+          ' got ' + actual[first] + ' (' + path + ')');
+      }
     }
     assert.equal(step(), false);
     assert.deepEqual([draws, w.rng.state, w.state.wave.number, w.state.stats.kills, w.state.rank.points,
@@ -294,4 +321,31 @@ it('advances the spring tape from the title with no injected world state', () =>
   } finally {
     spy.mockRestore();
   }
+});
+
+it('rejects invalid starts, season changes, truncated and extended ordinary recordings', () => {
+  const bytes = readFileSync('docs/ue5/ordinary-12345.tape');
+  const base = 'artifacts/ue5/u04';
+  mkdirSync(base, { recursive: true });
+  const dir = mkdtempSync(join(base, 'invalid-'));
+  try {
+    const append = (...tail) => Buffer.concat([bytes, Buffer.from(tail)]);
+    for (const [name, input, status] of [
+      ['header', Buffer.from([0, 0, 0]), 4],
+      ['season', Buffer.from([0, 1, 0, 2, 1, 1]), 6],
+      ['short', bytes.subarray(0, -1), 6],
+      ['extra', append(0, 1), 7],
+      ['empty-run', append(0, 0), 7],
+      ['partial', append(128), 7],
+    ]) {
+      const file = join(dir, name + '.tape');
+      writeFileSync(file, input, { flag: 'wx' });
+      try {
+        const p = spawnSync(process.env.HK_NATIVE_DIR + '/pond', [file], {
+          input: '3600\n', stdio: ['pipe', 'ignore', 'pipe'], encoding: 'utf8',
+        });
+        assert.equal(p.status, status, name + ' ' + (p.stderr || p.error || p.status));
+      } finally { unlinkSync(file); }
+    }
+  } finally { rmdirSync(dir); }
 });

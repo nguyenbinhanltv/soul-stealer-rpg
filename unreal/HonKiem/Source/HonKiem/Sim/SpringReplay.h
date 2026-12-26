@@ -41,7 +41,7 @@ struct SpringReplay
             Feeling.Advance(Clock, C.Events);
             if (C.State != RoundState::Playing) return Valid = false;
             if (C.Tick < Length) return true;
-            Valid = Reader.Next(Command, [](int) {}) == TapeResult::End;
+            Valid = Reader.Exhausted();
             return false;
         });
     }
