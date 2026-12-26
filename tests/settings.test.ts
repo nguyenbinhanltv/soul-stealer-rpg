@@ -20,6 +20,12 @@ afterEach(() => {
 });
 
 describe('what is kept', () => {
+  it('allows a fixed graphics tier without changing the adaptive default', () => {
+    expect(settingsOf({}, DEVICE).adaptive).toBe(true);
+    writeChosen({ adaptive: false });
+    expect(settingsOf(readChosen(), DEVICE)).toMatchObject({ quality: 'medium', adaptive: false });
+  });
+
   it('is what he has touched, and nothing else', () => {
     expect(readChosen()).toEqual({});
     writeChosen({ shake: 'soft', music: 25, autoSlash: false });

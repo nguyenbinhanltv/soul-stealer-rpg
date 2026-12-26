@@ -85,6 +85,7 @@ uniform float uStill;     // the maze of the fox, and partly an ordeal: nothing 
 uniform vec4 uHole;       // x, z, radius, how far it is open
 uniform vec4 uHoles[HOLES]; // the same for those that blows have broken
 ${SEASON_GLSL}
+uniform int uRippleCount;
 uniform vec4 uRipples[RIPPLES];
 uniform vec2 uRippleShape[RIPPLES];
 varying vec3 vWorld;
@@ -176,17 +177,17 @@ void main() {
 
   vec2 slope = drift(p) * mix(1.0, 0.18, max(ice, glass * 0.92));
   float crest = 0.0;
-  for (int i = 0; i < RIPPLES; i++) {
+  for (int i = 0; i < uRippleCount; i++) {
     float strength = uRipples[i].w;
-    if (strength <= 0.0) continue;
     vec2 d = p - uRipples[i].xy;
     float l = length(d) + 1e-3;
     float age = uRipples[i].z;
     float w = l - age * uRippleShape[i].x;
     float band = exp(-w * w * uRippleShape[i].y);
     float wave = band * strength;
-    slope += d / l * cos(w * 9.0) * wave;
-    crest += max(0.0, cos(w * 9.0)) * wave;
+    float phase = cos(w * 9.0);
+    slope += d / l * phase * wave;
+    crest += max(0.0, phase) * wave;
   }
   if (uFront.w > 0.0) {
     // The front pushes a wave before it, and leaves the water ruffled for a while.
@@ -312,6 +313,7 @@ export function createWater(ctx: RenderContext): SceneSystem {
     uFlood: { value: 0 },
     uStill: { value: 0 },
     uHole: { value: new Vector4(GIANT.home.x, GIANT.home.z + 2.4, HOLE.radius, 0) },
+    uRippleCount: { value: 0 },
     uRipples: { value: Array.from({ length: RIPPLES }, () => new Vector4()) },
     uRippleShape: { value: Array.from({ length: RIPPLES }, () => new Vector2(1, 1)) },
   });
@@ -427,7 +429,7 @@ export function createWater(ctx: RenderContext): SceneSystem {
     renderer.shadowMap.autoUpdate = false;
     meter.begin('mirror');
     renderer.setRenderTarget(target);
-    renderer.clear();
+    if (!renderer.autoClear) renderer.clear();
     renderer.render(scene, mirror);
     renderer.setRenderTarget(null);
     meter.end();
@@ -630,12 +632,16 @@ export function createWater(ctx: RenderContext): SceneSystem {
       }
       const shapes = material.uniforms.uRippleShape.value as Vector2[];
       const values = material.uniforms.uRipples.value as Vector4[];
-      ripples.forEach((r, i) => {
+      // Preserve summation order while omitting expired slots from the fragment loop.
+      let count = 0;
+      for (const r of ripples) {
         r.age += frame.dt;
         const left = Math.max(0, 1 - r.age / Math.max(r.life, 1e-3));
-        values[i].set(r.x, r.z, r.age, r.life > 0 ? r.strength * left * left : 0);
-        shapes[i].set(r.speed, r.sharp);
-      });
+        if (left <= 0 || r.life <= 0 || r.strength <= 0) continue;
+        values[count].set(r.x, r.z, r.age, r.strength * left * left);
+        shapes[count++].set(r.speed, r.sharp);
+      }
+      material.uniforms.uRippleCount.value = count;
     },
     beforeRender() {
       if (ctx.quality.reflection > 0) renderReflection();

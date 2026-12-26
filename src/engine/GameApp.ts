@@ -565,7 +565,7 @@ export class GameApp implements GameCommands {
     if (settings.sound !== 'off') this.audible = settings.sound;
     if (settings.sound !== this.sound.level) this.sound.setLevel(settings.sound);
     this.sound.setVolumes(settings.music / 100, settings.effects / 100);
-    if (settings.quality !== before.quality) {
+    if (settings.quality !== before.quality || settings.adaptive !== before.adaptive) {
       this.governor.reset(stepsOf(settings.quality));
       this.tune();
       this.resized = true;
@@ -730,7 +730,7 @@ export class GameApp implements GameCommands {
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     const { given } = this.governor;
-    if (this.adaptive && !this.paused && this.governor.update(dt, this.calm)) this.resized = true;
+    if (this.adaptive && this.settings.adaptive && !this.paused && this.governor.update(dt, this.calm)) this.resized = true;
     if (this.governor.given !== given) this.tune();
     // A window dragged to another screen changes its pixel ratio without changing size.
     if (fresh || this.resized) this.applySize();
