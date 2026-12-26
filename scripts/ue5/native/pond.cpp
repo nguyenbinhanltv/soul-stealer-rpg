@@ -59,7 +59,7 @@ static void Snapshot(const PondRound& R)
         }
     }
     Fields(R.Events.size());
-    for (const auto& E : R.Events) Fields(int(E.Type), E.Foe, E.Value, E.Critical, E.Type == PondCue::Hit ? int(E.Source) : 0, E.CutIndex);
+    for (const auto& E : R.Events) Fields(int(E.Type), E.Foe, E.Value, E.Critical, E.Type == PondCue::Hit ? int(E.Source) : 0, E.Strong, E.CutIndex);
     std::cout << '\n';
 }
 

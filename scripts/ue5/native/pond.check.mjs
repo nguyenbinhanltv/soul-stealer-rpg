@@ -60,7 +60,7 @@ function snapshot(world, phase, events) {
     ...pairSnapshot(world),
     events.length, ...events.flatMap(e => [cues.indexOf(e.attack === 'bolt' ? e.type === 'enemyWindup' ? 'boltWindup' : 'boltAttack' : e.type), e.type === 'slash' ? p.slashTarget : e.enemyId ?? e.bladeId ?? e.stalkId ?? 0,
       e.combo ?? e.damage ?? e.amount ?? e.value ?? e.otherId ?? e.number ?? e.index ?? e.side ?? +!!e.enabled, +!!e.crit,
-      e.type === 'hit' ? ['katana', 'parry', 'hurl', 'slash', 'pierce', 'recall', 'crush', 'cleave', 'crescent', 'wheel', 'turned', 'ride'].indexOf(e.source) : 0,
+      e.type === 'hit' ? ['katana', 'parry', 'hurl', 'slash', 'pierce', 'recall', 'crush', 'cleave', 'crescent', 'wheel', 'turned', 'ride'].indexOf(e.source) : 0, +!!e.strong,
       e.type !== 'slash' ? 0 : e.drawn ? 6 : e.combo === 2 ? 2 + ['fall', 'thrust', 'whirl', 'rise'].indexOf(e.form) : e.combo])];
 }
 
@@ -233,7 +233,7 @@ it('rings the bell once on shoulder contact and sweeps past the Husk pair', () =
 });
 
 it('advances the spring tape from the title with no injected world state', () => {
-  const file = 'docs/ue5/ordinary-12345.tape', limit = 3557;
+  const file = 'docs/ue5/ordinary-12345.tape', limit = 3600;
   const make = vi.spyOn(world, 'createWorld');
   const sim = createSim(), w = make.mock.results[0].value;
   make.mockRestore();

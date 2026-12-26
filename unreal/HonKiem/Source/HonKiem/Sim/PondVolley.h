@@ -267,14 +267,8 @@ struct PondVolley
             const bool Strong = Foe.Wisp ? B.Kind == BladeKind::Pierce : SlashFamily;
             const double Damage = (SlashFamily ? 20 : Heavy ? 34 : 30) * B.Force() * Power *
                 Gather * (Strong ? 1.25 : 1);
-            const bool Wound = Strong && Foe.Wounds < (Foe.Wisp ? 3 : 1);
-            if (Wound)
-            {
-                ++Foe.Wounds;
-                if (!Foe.Wisp) ++Foe.Life.Souls;
-            }
             Hit(Foe, Strike{Foe.Id, DX, DZ, Damage, (SlashFamily ? 3.5 : Heavy ? 6 : 3) * 0.8,
-                            SlashFamily ? 0.15 : Heavy ? 0.3 : 0.2, false, false}, Wound, B.Kind, Returning);
+                            SlashFamily ? 0.15 : Heavy ? 0.3 : 0.2, false, false}, Strong, B.Kind, Returning);
         }
     }
 

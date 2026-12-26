@@ -361,7 +361,7 @@ struct PondHusk
 
     double PushSpeed() const { return Length(Life.Push.X, Life.Push.Z); }
 
-    int Receive(Strike Contact, RunRandom& Random, std::vector<Burst>& Released)
+    int Receive(Strike Contact, RunRandom& Random, std::vector<Burst>& Released, bool PaperCut = false)
     {
         if (!Target().Hittable) return 0;
         if (Wisp) Contact.Push /= 0.9;
@@ -369,6 +369,13 @@ struct PondHusk
         if (Bonus) ++Life.Souls;
         const int Damage = Life.Receive(Contact, Random, Released);
         if (Bonus) --Life.Souls;
+        if (PaperCut && Wisp && Life.HP > 0 && Anim != Gait::Spawn)
+        {
+            Interrupt(Gait::Stagger, 0.9);
+            Cooldown = std::max(Cooldown, 2.0);
+            Pose.VX = Pose.VZ = 0;
+            Life.Push = {Contact.DirX * 6, Contact.DirZ * 6};
+        }
         if (!Surging && PushSpeed() >= 4.9)
         {
             Surging = std::make_shared<Surge>(Id);
