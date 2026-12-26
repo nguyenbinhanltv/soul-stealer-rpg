@@ -11,6 +11,15 @@ import type { Flute } from './flute';
 import { Composer, sceneOf } from './music';
 import type { SoundName } from './sounds';
 
+export type OutputProfile = 'flat' | 'phone' | 'headphones';
+// Small speakers lose the bottom octave. Cut bass before the limiter to leave
+// headroom for attack cues. On headphones soften sharp transients above 4 kHz.
+const EQ = {
+  flat: [0, 0, 0],
+  phone: [-5, 1.5, 0],
+  headphones: [0, 0, -2],
+} as const;
+
 export type SoundLevel = 'off' | 'soft' | 'full';
 
 const MASTER: Record<SoundLevel, number> = { off: 0, soft: 0.32, full: 1 };
@@ -65,6 +74,7 @@ interface Bus {
 interface Mixer {
   context: AudioContext;
   output: GainNode;
+  eq: BiquadFilterNode[];
   effects: Bus;
   music: Bus;
   /** Lies over the music and all that sounds with it. */
@@ -83,6 +93,15 @@ export class Soundscape {
   private readonly abort = new AbortController();
   /** Null until the first touch. The automated check listens in here. */
   private mixer: Mixer | null = null;
+  private profile: OutputProfile = 'flat';
+
+  setOutput(profile: OutputProfile): void {
+    if (this.profile === profile) return;
+    this.profile = profile;
+    const mixer = this.mixer;
+    if (!mixer) return;
+    mixer.eq.forEach((node, i) => node.gain.setTargetAtTime(EQ[profile][i], mixer.context.currentTime, 0.025));
+  }
   private bank: typeof import('./bank') | null = null;
   private playing = 0;
   private nextStep = 0;
@@ -328,7 +347,13 @@ export class Soundscape {
     const output = new GainNode(context, { gain: MASTER[this.volume] });
     // Catches the moments when everything strikes at once.
     const limiter = new DynamicsCompressorNode(context, { threshold: -10, knee: 8, ratio: 12, attack: 0.002, release: 0.18 });
-    output.connect(limiter).connect(context.destination);
+    const [bass, presence, treble] = EQ[this.profile];
+    const eq = [
+      new BiquadFilterNode(context, { type: 'lowshelf', frequency: 220, gain: bass }),
+      new BiquadFilterNode(context, { type: 'peaking', frequency: 1800, Q: 0.8, gain: presence }),
+      new BiquadFilterNode(context, { type: 'highshelf', frequency: 4000, gain: treble }),
+    ];
+    output.connect(eq[0]).connect(eq[1]).connect(eq[2]).connect(limiter).connect(context.destination);
 
     const echo = new ConvolverNode(context, { buffer: hall(context) });
     echo.connect(new GainNode(context, { gain: 0.5 })).connect(output);
@@ -374,7 +399,7 @@ export class Soundscape {
     this.raining = false;
     this.nextStep = 0;
     const flute = createFlute(context, air, music.dry, music.wet);
-    return { context, output, effects, music, veil, flute, rain, wind: { gain: windGain, band }, drone: { gain: droneGain, tone: low } };
+    return { context, output, eq, effects, music, veil, flute, rain, wind: { gain: windGain, band }, drone: { gain: droneGain, tone: low } };
   }
 }
 

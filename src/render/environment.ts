@@ -136,6 +136,7 @@ export class Environment {
   readonly after: BiomePalette;
   /** Share of the glare that is let through; the app lowers it for people who prefer reduced motion. */
   glareScale = 1;
+  accents = false;
   /** The wind of autumn: its direction on the ground times its force. Set by whatever draws it. */
   readonly gale = new Vector2();
   private pace = CHANGE;

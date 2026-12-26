@@ -52,6 +52,7 @@ function Levin() {
 
 export function WavePanel() {
   const wave = useHud((s) => s.wave);
+  const practice = useHud((s) => s.practice);
   const phase = useHud((s) => s.wavePhase);
   const season = useHud((s) => BIOME_NAMES[s.biome].meaning);
   const remaining = useHud((s) => s.remaining);
@@ -71,7 +72,7 @@ export function WavePanel() {
         ))}
       </ol>
       <p className="wave__detail">
-        <span className="wave__season display-italic">{season}</span>
+        <span className="wave__season display-italic">{practice ? 'Sandbox' : season}</span>
         <span>{goal(phase, remaining, offered, gate, lord, bolts)}</span>
       </p>
       <Omen />

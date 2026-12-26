@@ -2,7 +2,7 @@
  * What the player has set for himself. Only what he has touched is kept, so that everything else follows the device:
  * the quality its graphics card, and how much moves the wish of the system. He always has the last word.
  */
-import type { SoundLevel } from '../audio/Soundscape';
+import type { SoundLevel, OutputProfile } from '../audio/Soundscape';
 import type { QualityLevel } from '../render/contracts';
 import type { WarningColor } from '../render/palette';
 import { readKeys, type KeyChoice } from './keys';
@@ -30,6 +30,8 @@ export interface Settings {
   rumble: boolean;
   warning: WarningColor;
   sound: SoundLevel;
+  output: OutputProfile;
+  accents: boolean;
   music: Volume;
   effects: Volume;
   keys: KeyChoice;
@@ -53,6 +55,8 @@ export const ALLOWED: { readonly [K in Field]: readonly Settings[K][] } = {
   rumble: [true, false],
   warning: ['vermilion', 'yellow'],
   sound: ['off', 'soft', 'full'],
+  output: ['flat', 'phone', 'headphones'],
+  accents: [false, true],
   music: [0, 25, 50, 75, 100],
   effects: [0, 25, 50, 75, 100],
 };
@@ -62,7 +66,7 @@ export const SHARE: Record<Strength, number> = { off: 0, soft: 0.4, full: 1 };
 /** `calm`: the system has been asked for less motion. */
 export function settingsOf(chosen: Chosen, { quality, calm }: { quality: QualityLevel; calm: boolean }): Settings {
   const strength = calm ? 'off' : 'full';
-  return { autoSlash: true, stops: true, rumble: true, quality, adaptive: true, shake: strength, flashes: strength, looks: !calm, warning: 'vermilion', sound: 'full', music: 100, effects: 100, keys: {}, ...chosen };
+  return { autoSlash: true, stops: true, rumble: true, quality, adaptive: true, shake: strength, flashes: strength, looks: !calm, warning: 'vermilion', sound: 'full', output: 'flat', accents: false, music: 100, effects: 100, keys: {}, ...chosen };
 }
 
 const isAllowed = (field: string, value: unknown): boolean => Object.hasOwn(ALLOWED, field) && (ALLOWED[field as Field] as readonly unknown[]).includes(value);

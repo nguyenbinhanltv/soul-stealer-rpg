@@ -613,6 +613,8 @@ export class GameApp implements GameCommands {
     this.post.feedback.yellow = settings.warning === 'yellow';
     if (settings.sound !== 'off') this.audible = settings.sound;
     if (settings.sound !== this.sound.level) this.sound.setLevel(settings.sound);
+    this.sound.setOutput(settings.output);
+    this.env.accents = settings.accents;
     this.sound.setVolumes(settings.music / 100, settings.effects / 100);
     if (settings.quality !== before.quality || settings.adaptive !== before.adaptive) {
       this.governor.reset(stepsOf(settings.quality));

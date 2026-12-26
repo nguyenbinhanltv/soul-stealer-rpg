@@ -20,6 +20,10 @@ export function createTrails(kit: Kit): SceneSystem {
   const { anchors, camera } = ctx;
   const katana = new Trail(24);
   const katanaLook: TrailLook = { style: RIBBON.steel, tint: new Color(), strength: 0.8, life: KATANA_LIFE, facing: 0, opens: 0, steps: 5, seed: 0.37 };
+  // A second, narrow stroke beyond the tip, in the same strip and draw call.
+  const edge = new Trail(24);
+  const inner = new Vector3(), outer = new Vector3();
+  const edgeLook: TrailLook = { ...katanaLook, style: RIBBON.soul, life: 0.16, seed: 0.83, strength: 0.6, steps: 3 };
   let lastSwing = -1;
   const rush = new Trail(24);
   const rushLook: TrailLook = { style: RIBBON.rush, tint: COLORS.soul, strength: 1, life: RUSH.life, facing: RUSH.width, opens: 0, steps: 4, seed: 0.61 };
@@ -35,6 +39,12 @@ export function createTrails(kit: Kit): SceneSystem {
       if (player.action === 'slash' && player.actionTime > player.actionDuration * (swingOf(player).start - DRAW_IN)) {
         if (now - lastSwing > 0.05) katana.clear();
         katana.record(now, anchors.bladeBase, anchors.bladeTip);
+        if (ctx.env.accents) {
+          if (now - lastSwing > 0.05) edge.clear();
+          inner.lerpVectors(anchors.bladeBase, anchors.bladeTip, 1.025);
+          outer.lerpVectors(anchors.bladeBase, anchors.bladeTip, 1.095);
+          edge.record(now, inner, outer);
+        }
         lastSwing = now;
       }
       // The more souls burn in its edge, the more of them it leaves in the air.
@@ -43,6 +53,10 @@ export function createTrails(kit: Kit): SceneSystem {
       katanaLook.strength = 0.8 + 0.7 * souls;
       katana.expire(now, KATANA_LIFE);
       katana.draw(ribbons, now, eye, katanaLook);
+      if (ctx.env.accents) {
+        edge.expire(now, edgeLook.life);
+        edge.draw(ribbons, now, eye, edgeLook);
+      } else edge.clear();
 
       if (player.action === 'dash' || isPassing(player)) {
         if (now - lastDash > 0.05) rush.clear();

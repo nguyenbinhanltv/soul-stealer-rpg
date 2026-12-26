@@ -8,7 +8,7 @@ import { Choice } from '../parts/Choice';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
 
-const NAMES: Record<string, string> = { true: 'On', false: 'Off', off: 'Off', soft: 'Soft', full: 'Full', low: 'Low', medium: 'Medium', high: 'High', vermilion: 'Red', yellow: 'Yellow', 0: 'Off', 25: '25', 50: '50', 75: '75', 100: 'Full' };
+const NAMES: Record<string, string> = { flat: 'Original', phone: 'Phone', headphones: 'Headphones', true: 'On', false: 'Off', off: 'Off', soft: 'Soft', full: 'Full', low: 'Low', medium: 'Medium', high: 'High', vermilion: 'Red', yellow: 'Yellow', 0: 'Off', 25: '25', 50: '50', 75: '75', 100: 'Full' };
 
 interface Line {
   field: Field;
@@ -31,6 +31,7 @@ const PARTS: readonly { title: string; lines: readonly Line[] }[] = [
     lines: [
       { field: 'quality', label: 'Quality' },
       { field: 'adaptive', label: 'Adaptive quality', hint: 'Adjust sharpness and reflections when frames run long' },
+      { field: 'accents', label: 'Ink accents', hint: 'Extra sword trail and crests on elite foes' },
       { field: 'shake', label: 'Camera shake' },
       { field: 'looks', label: 'Camera leaves him', hint: 'For the entrance of a lord, a last stroke, a new season' },
       { field: 'flashes', label: 'Flashes' },
@@ -40,6 +41,7 @@ const PARTS: readonly { title: string; lines: readonly Line[] }[] = [
     title: 'Sound',
     lines: [
       { field: 'sound', label: 'All of it' },
+      { field: 'output', label: 'Listening on' },
       { field: 'music', label: 'Music, wind and rain' },
       { field: 'effects', label: 'Blades, foes and signals' },
     ],
