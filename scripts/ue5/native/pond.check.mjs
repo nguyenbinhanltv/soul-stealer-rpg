@@ -21,7 +21,7 @@ const acts = ['idle', 'run', 'sheathe', 'recall', 'slash', 'dash', 'hurt', 'dead
 const gaits = ['spawn', 'idle', 'move', 'windup', 'attack', 'recover', 'hurt', 'stagger', 'death'];
 const cues = ['slash', 'dash', 'guard', 'parry', 'enemyWindup', 'enemyAttack', 'hit', 'kill', 'playerHit',
   'dodge', 'still', 'devour', 'playerDeath', 'won', 'tossed', 'landed', 'collide', 'sheathe', 'lock',
-  'volleyLaunch', 'bladeLaunch', 'bladeImpact', 'recallStart', 'bladeReturn', 'counter'];
+  'volleyLaunch', 'bladeLaunch', 'bladeImpact', 'recallStart', 'bladeReturn', 'counter', 'autoSlash', 'sheathed'];
 
 function pairSnapshot(w) {
   const { blades, volley: v, player } = w.state;
@@ -41,7 +41,7 @@ function snapshot(world, phase, events) {
     p.x, p.z, p.vx, p.vz, p.pushX, p.pushZ, p.facing, acts.indexOf(p.action), p.actionTime, p.actionDuration,
     +p.home, p.calm, +p.autoSlash, p.slashBuffer, p.dashBuffer, +p.slashHeld, p.restless,
     p.invulnLeft, p.dodgeLeft, p.dashCooldownLeft, p.comboLeft,
-    +p.drawn, +p.slashLanded, p.combo, p.nextCombo, p.slashTarget, p.slashFacing, ['fall', 'thrust', 'whirl', 'rise'].indexOf(p.form),
+    p.parrySide, +p.drawn, +p.slashLanded, p.combo, p.nextCombo, p.slashTarget, p.slashFacing, ['fall', 'thrust', 'whirl', 'rise'].indexOf(p.form),
     world.state.lockId, +world.volley.manualLock, enemies.length, ...enemies.flatMap(e => [e.id, e.x, e.y, e.z, e.vx, e.vz, e.facing, e.hp, e.pushX, e.pushZ,
       e.steadyLeft, gaits.indexOf(e.anim), e.animTime, e.animDuration, e.thrown, e.groundedLeft,
       +!!e.surge, e.warning?.id ?? 0, e.warning?.time ?? 0]),
@@ -49,7 +49,9 @@ function snapshot(world, phase, events) {
       o.vx, o.vy, o.vz, o.value, o.age, o.phaseAge, o.hoverFor, o.homeFor, o.bend]),
     ...pairSnapshot(world),
     events.length, ...events.flatMap(e => [cues.indexOf(e.type), e.type === 'slash' ? p.slashTarget : e.enemyId ?? e.bladeId ?? 0,
-      e.combo ?? e.damage ?? e.value ?? e.otherId ?? 0, +!!e.crit])];
+      e.combo ?? e.damage ?? e.value ?? e.otherId ?? e.side ?? +!!e.enabled, +!!e.crit,
+      e.type === 'hit' ? ['katana', 'parry', 'hurl', 'slash', 'pierce', 'recall'].indexOf(e.source) : 0,
+      e.type !== 'slash' ? 0 : e.drawn ? 6 : e.combo === 2 ? 2 + ['fall', 'thrust', 'whirl', 'rise'].indexOf(e.form) : e.combo])];
 }
 
 // Assemble only the ordinary pond systems under test, in sim.ts order.

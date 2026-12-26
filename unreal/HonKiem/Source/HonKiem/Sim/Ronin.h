@@ -34,7 +34,7 @@ struct Ronin
     double DashLeft = 0, Invulnerable = 0, DodgeLeft = 0;
     double SlashBuffer = 0, DashBuffer = 0;
     double Restless = 0;
-    bool Home = false;
+    bool Home = false, JustSheathed = false;
     bool AutoSlash = true;
     bool SlashHeld = false;
 
@@ -67,7 +67,7 @@ struct Ronin
     void Finish()
     {
         if (Act == Action::Slash) ComboLeft = 0.55;
-        if (Act == Action::Sheathe) Home = true;
+        if (Act == Action::Sheathe) Home = JustSheathed = true;
         if (Act == Action::Dash)
         {
             Pose.VX = DashWay.X * Speed;
@@ -178,6 +178,7 @@ struct Ronin
     void Step(const Input& Command, std::span<const Mark> Targets, Modifiers Stats,
               RunRandom& Random, ResolveStrike Resolve)
     {
+        JustSheathed = false;
         if (Act == Action::Dead) return;
         Age += TickSeconds;
         CoolDown();
