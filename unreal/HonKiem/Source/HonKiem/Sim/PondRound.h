@@ -3,6 +3,7 @@
 #include "SpringArsenal.h"
 #include "SpringOffer.h"
 #include "SpringGrove.h"
+#include "SpringOrdeal.h"
 #include "SpringShots.h"
 #include "SpringCrescent.h"
 #include "PondSoul.h"
@@ -14,7 +15,8 @@ enum class PondCue
     Cut, Dash, Guard, Parry, Windup, Claw, Hit, Killed, PlayerHit, Dodged,
     Still, Collected, Died, Won, Tossed, Landed, Collision, Sheathe, Lock,
     VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter, AutoSlash, Sheathed, RunStart, WaveStart, Spawn, GaugeFull, EdgeFull, BladeGained, BladeMerged, GroundImpact, RecallCleave, Crescent, WheelReady, WheelForm, WheelTurn, WheelRelease,
-    WaveClear, Offer, Blessing, BambooRise, BoltWindup, BoltAttack, Shoot, BoltEnd, Turned, ReturnEnd, RankUp, IntentReady, RideStart, RideEnd
+    WaveClear, Offer, Blessing, BambooRise, BoltWindup, BoltAttack, Shoot, BoltEnd, Turned, ReturnEnd, RankUp, IntentReady, RideStart, RideEnd,
+    Ordeal, Skyfall, Heal, OrdealPassed
 };
 
 enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall, Crush, Cleave, Crescent, WheelCut, Deflect, Ride };
@@ -53,6 +55,7 @@ struct PondRound
     double Intent = 0;
     double MaxHealth = 120;
     SpringOffer Gifts;
+    SpringOrdeal Storm;
     SpringGrove Grove;
     SpringShots Shots;
     SpringArsenal Arsenal;
@@ -105,6 +108,7 @@ struct PondRound
         Points = Tempered = Rank = Trial = 0;
         Intent = 0;
         Gifts = {};
+        Storm = {};
         Grove = {};
         Shots = {};
         DamageDealt = DamageTaken = Fervor = 0;
@@ -230,7 +234,7 @@ struct PondRound
         Harm(Foe.Harm, Hero.Pose.X - Foe.Pose.X, Hero.Pose.Z - Foe.Pose.Z);
     }
 
-    void Harm(double Damage, double X, double Z)
+    void Harm(double Damage, double X, double Z, bool Spare = false)
     {
         if (State != RoundState::Playing) return;
         if (Hero.DodgeLeft > 0)
@@ -248,7 +252,7 @@ struct PondRound
         }
         if (Hero.Invulnerable > 0) return;
         const double Gap = Length(X, Z);
-        const double Taken = std::min(Health, std::max(1.0, exact::Round(Damage * (1 - 0.05 * Gifts.Levels[SpringOffer::Bones]))));
+        const double Taken = std::min(Spare ? std::max(0.0, Health - 1) : Health, std::max(1.0, exact::Round(Damage * (1 - 0.05 * Gifts.Levels[SpringOffer::Bones]))));
         Health -= Taken;
         DamageTaken += Taken;
         Hero.Invulnerable = 0.7;
@@ -415,6 +419,7 @@ struct PondRound
         const int Danger = Threat(0.28);
         const auto Incoming = Shots.Coming(Hero.Pose);
         Modifiers Stats{1 + Fervor * 0.55, KatanaPower(), 0.85, FoeTime.Left > 0};
+        Stats.UnderTrial = Storm.Phase != SpringOrdeal::Stage::Clear;
         if (Incoming) Stats.Incoming = &*Incoming;
         for (std::size_t I = 0; I < Foes.size(); ++I)
         {
@@ -481,6 +486,23 @@ struct PondRound
             });
             for (auto& Ring : Rings) Ring.Radius = std::min(Ring.Limit, Ring.Radius + 13 * TickSeconds);
             std::erase_if(Rings, [](const auto& Ring) { return Ring.Radius >= Ring.Limit; });
+            Storm.Advance(Hero.Pose, Random, LastId, [&](const SpringOrdeal::Mark& M, double HarmAt) {
+                const double Before = Health, DX = Hero.Pose.X - M.X, DZ = Hero.Pose.Z - M.Z;
+                Events.push_back({PondCue::Skyfall});
+                if (Length(DX, DZ) <= M.Radius + 0.15) Harm(HarmAt, DX, DZ, true);
+                return Before - Health;
+            }, [&](double Wounds) {
+                if (Wounds == 0)
+                {
+                    ++Tempered;
+                    MaxHealth += 3;
+                    Health += 3;
+                }
+                const double Amount = std::min(Wounds * 0.75, MaxHealth - Health);
+                Health += Amount;
+                if (Amount >= 5) Events.push_back({PondCue::Heal, 0, Amount});
+                Events.push_back({PondCue::OrdealPassed});
+            });
         }
         if (State != RoundState::Playing) return;
         for (auto& Wave : Crescents)

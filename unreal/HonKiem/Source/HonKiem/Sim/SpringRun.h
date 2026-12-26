@@ -44,6 +44,7 @@ struct SpringRun
         auto& C = Combat;
         if (!Fighting)
         {
+            if (C.Storm.Phase != SpringOrdeal::Stage::Clear) return;
             if (C.Gifts.Open)
             {
                 const auto Gift = C.Gifts.Advance(C.Hero.Pose, Timer);
@@ -83,7 +84,12 @@ struct SpringRun
         ++Wave;
         Fighting = false;
         Timer = 3;
-        if (Wave == 2)
+        if (C.Trial)
+        {
+            C.Storm.Begin(C.Trial, Wave, C.LastId);
+            C.Events.push_back({PondCue::Ordeal});
+        }
+        else if (Wave == 2)
         {
             C.Gifts.First(C.Hero.Pose, C.Random);
             C.Events.push_back({PondCue::Offer});

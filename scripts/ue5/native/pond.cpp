@@ -120,6 +120,15 @@ static int Replay(const char* File)
             Fields(C.Gifts.Time);
             for (const auto& B : C.Gifts.Flowers) Fields(int(B.Kind), B.X, B.Z, B.Held);
         }
+        const auto& O = C.Storm;
+        Fields(int(O.Phase));
+        if (O.Phase != SpringOrdeal::Stage::Clear)
+        {
+            Fields(O.Rank, O.Owner, O.Bolts, O.Sent, O.Time, O.Left, O.Wounds, O.Struck.size());
+            for (bool Struck : O.Struck) Fields(Struck);
+            Fields(O.Circles.size());
+            for (const auto& M : O.Circles) Fields(M.Id, M.X, M.Z, M.Radius, M.Notice, M.Time, M.Follows);
+        }
         Fields(C.Grove.Stalks.size());
         for (const auto& S : C.Grove.Stalks) Fields(S.Id, S.X, S.Z, S.Height, S.Notch, S.Age, -1);
         for (const auto* Shots : {&C.Shots.Out, &C.Shots.Returned})
