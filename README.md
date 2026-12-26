@@ -249,6 +249,7 @@ Commit the GLB files together with the manifest. The game requests each model wi
 | [The whole leaderboard](docs/leaderboard-plan.md) | Replay check, past weeks, the player's own line, copies |
 | [Flying blades](docs/flying-blades-plan.md) | Design of the nine weapons |
 | [Soul swords](docs/soul-swords-plan.md) | How they came to look as they do: ink, bronze and three spirits |
+| [Unreal Engine 5](docs/ue5/README.md) | Desktop and mobile port, priorities and acceptance criteria |
 | [Rebuild plan](docs/rebuild-plan.md) | How the ronin was made, and what is to follow |
 
 ## Troubleshooting

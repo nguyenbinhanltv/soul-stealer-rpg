@@ -1,0 +1,26 @@
+﻿ID,Tệp,Byte,Tam giác,Draw web tham chiếu,Khớp,Clip,Lỗi,Cảnh báo,Vị trí,Node cha,TRS hoặc ma trận riêng của cha,Kênh animation nhắm vào cha,SHA-256
+army,army.glb,468800,16184,30,0,0,0,,,,,,27e4bd83490be0519f532fb05c80a512e234c422a0d62c14e19229ee5108e88d
+bell,bell.glb,222688,7310,5,0,0,0,,,,,,f833af65a1532367e671c0050c8a1a6b8254c6c445a666ab0214ed810dbcec18
+blades,blades.glb,1483568,30073,41,0,0,0,,,,,,b446afb29a5a66a81dcfb24d0bf330b55da24aa3dd5ec33b32ce3abc998016a9
+brush,brush.glb,216320,2,1,0,0,0,,,,,,1d49e1dc49400ead7069d02b9cb1e290eba49821d7fe93a21fadf8a586128983
+brute,brute.glb,447744,8520,3,29,8,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/29,brute_rig,Không khai báo,0,42b5752fb9ed8eb15e78e2695b33054a43f102a0309821985cb6215320662de7
+crane,crane.glb,233092,4860,4,14,4,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/14,crane_rig,Không khai báo,0,3f8070c21c4a40ae54cfe986ec5567172285d78ad5f920fd7e6c0170308f7946
+diorama,diorama.glb,2726408,84197,9,0,0,0,,,,,,7e01926a3c41033e6c17fafc02c93207a98bcac2b306b1b0925881ff316d3658
+dragon,dragon.glb,538868,13236,3,48,0,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/48,dragon_rig,Không khai báo,0,b8cfa484eadca7210e6042110e549f88389604e4bedea5a991d71385c105dabb
+ferry,ferry.glb,622448,18561,12,0,0,0,,,,,,0f5ec9e2be06b33e0aad3f64b3eeacc8b6b2b5bab70fe0d874f7cce25c95506b
+fox,fox.glb,1222752,21990,3,68,17,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/68,fox_rig,Không khai báo,0,18e93d2acda85a6cc6298a442bbd601fe22c46cb6d63a7d335979c16212acf2c
+gate,gate.glb,728140,17920,6,8,0,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/8,gate_rig,Không khai báo,0,d83c357d7e030c5144c5cd02a5b9d4e92489afcba3ff2c8d69bcb4d88ef4daa5
+giant,giant.glb,771588,25108,10,76,0,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/77,giant_rig,Không khai báo,0,b61868c1592dfa093048f01d2d65b2c15615f5bcdd96990875d24ef928b47845
+grove,grove.glb,94664,2547,2,0,0,0,,,,,,0292e481fd1695e8d0ec000ed7d9ccff872fd8b3d7fdd770cafb9253668d19d1
+husk,husk.glb,380292,4964,3,32,8,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/32,husk_rig,Không khai báo,0,41e73e55b4be1325189aaef4b1bc94ec4ad3d78fe1361ac1c8b515a780e2df97
+ice,ice.glb,41112,976,2,0,0,0,,,,,,b2b6097846b4e2b21a14dec9801c0e3619ae47c1b05e1053e50288d19fa08374
+kasa,kasa.glb,399364,4499,6,29,9,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/29,kasa_rig,Không khai báo,0,7c569f2a6e31dac31bd0cfae9f2101fe3a6a73cbf3de331adae9ae2ef10711f4
+mada,mada.glb,606280,6790,3,42,9,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/42,mada_rig,Không khai báo,0,c1588f6463c42fd662cac66cd22d5d2dce606bf77bdb9d62ab0b18a935547775
+onesword,onesword.glb,509440,10272,4,0,0,0,,,,,,db17a6b4557fe6588c510da6d567e602a137b033dda760a4596051ee27d2f219
+props,props.glb,217712,8306,8,0,0,0,,,,,,4768d469a2ff76ba6cbdab39c54979da37dfb163284749fd7de86607319e5f41
+ronin,ronin.glb,2323180,33428,14,122,30,0,,,,,,fff69dfb730fb0d361a5d58595eb952e25849efb7d6c0edae79cb33f9a66d620
+spider,spider.glb,467528,9834,4,22,11,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/22,spider_rig,Không khai báo,0,ec3b8f41a6dd6b5d71c6db162f612e9631a4d5920b33b313e5a01117ff45a9d2
+toad,toad.glb,456684,9403,3,26,13,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/26,toad_rig,Không khai báo,0,30ddd72f5a6a88a1047bdb415076844896bac8fbd74c9df79b1d3e59eb0ada69
+trees,trees.glb,3164772,64115,15,0,0,0,,,,,,868ace1c803a402f1cfe7097e28819b9d8b6ef610ce8015219d3605c1f781fa1
+warden,warden.glb,2100748,23820,5,51,18,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/51,warden,Không khai báo,0,7275fd5d0e5b408e115ba1d8dfd636b49060e88058d7ed1c0575646cc7d17d1a
+wisp,wisp.glb,344064,3444,3,27,8,0,NODE_SKINNED_MESH_NON_ROOT,/nodes/27,wisp_rig,Không khai báo,0,3e8c33e19bbba1a61055274cedb5c918d8acc577cdd5bd8db46a8ad80093a544
