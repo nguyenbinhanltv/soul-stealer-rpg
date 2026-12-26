@@ -4,6 +4,17 @@ Choose the sword icon at the top right of the title to open **Sandbox**. Pick a 
 
 Sandbox skips leaderboard tickets, submissions, personal records and book progress. Restart repeats the chosen setup. Return to the title and select **Begin** for normal play. The game does not send playtest results anywhere.
 
+## Second roadmap
+
+- **Settings → Fight** offers **Precision inputs** for taps up to 200 ms old and dash direction at press time. Enable **Frame the target** and move toward a HUD edge to check framing. Test keyboard, touch and gamepad separately.
+- **Picture** offers **Cache static shadows** and **Ice detail lookup** on Medium and Low. Both start off. A stationary light allows reuse of static depth. The ice lookup changes the placement of fine cracks. Compare Winter and a boss flood on the same device. Leave both off for a reference capture.
+- **Sandbox → Loadout library** holds twelve named blade, bond and formation combinations. Best kills and parries span all practice setups sharing that build. Replacing a name resets its counters.
+- **Sandbox → Start Boss Rush** uses fixed duel blades and seeds. Ten gates share one life. A win heals up to 20% of maximum health. Restart returns to the first gate. The best total and flawless seal stay separate from duel unlocks and the board.
+- After a recorded normal or daily defeat, choose **Rewind** for 3, 5 or 10 seconds. Short runs clamp to the first tick. Resume from pause. Restart rehearses the same moment. Returning to the title releases the recording used for practice.
+- **Title → Settings** shows **Kiếm Phổ** for normal and daily runs lasting at least one second. Set a personal parry target and compare against the previous Monday-to-Sunday UTC week. Blade preference counts damaging hits. Older saves retain challenge progress but lack historical counters.
+- **Local profile** exports V2. Settings, records, library, weekly stats, mastery, recent recordings and a compatible offline checkpoint can travel. Importing replaces included sections only. Incompatible checkpoints are skipped and earlier V1 files still work. Leaderboard credentials stay on the original device.
+- After building, run `node scripts/verify/journal.mjs`, `node scripts/verify/rehearsal.mjs` and `node scripts/verify/rush.mjs` with Chromium installed. The rush test injects victories at the verdict boundary, then checks a real defeat. These checks use a local board.
+
 ## Device checks
 
 1. On a real phone record browser, device, orientation, quality and adaptive setting. Use the same setup throughout each comparison. For a fixed-resolution comparison turn off adaptive quality and keep the quality tier fixed.
@@ -26,7 +37,7 @@ Run `pnpm build` and `node scripts/verify/practice.mjs` with Playwright Chromium
 
 ### Export and regression checks
 
-In Sandbox choose Frame time for ordinary samples or GPU timing for the blocking timer diagnostics. Pause and choose Export JSON. The interval ring retains the last 3,600 active intervals. Discarded simulation time is reported in tick equivalents for the whole practice. GPU times can be null while warming up or without timer query support. Startup timestamps are relative to navigation and overlap. GLB parse durations include asynchronous image work.
+In Sandbox choose Frame time for ordinary samples or GPU timing for the asynchronous timer diagnostics (estimated from cumulative medians, without a pixel readback). Pause and choose Export JSON. The interval ring retains the last 3,600 active intervals. Discarded simulation time is reported in tick equivalents for the whole practice. GPU times can be null while warming up or without timer query support. Startup timestamps are relative to navigation and overlap. GLB parse durations include asynchronous image work.
 
 Run HK_REGRESSION=check node scripts/verify/profile.mjs dist artifacts/verify visual for three High slash poses, a winter encounter and a WebGL reset. The CI comparison checks downscaled RGB means and local outliers. Review full PNGs separately before adopting any newly recorded reference.
 

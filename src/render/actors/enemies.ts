@@ -117,7 +117,16 @@ export function createEnemies(ctx: RenderContext, kinds: readonly CrowdKind[], w
       for (const enemy of sim.enemies) {
         if (!isMine(enemy.kind)) continue;
         const view = views.get(enemy.id) ?? take(enemy, enemy.kind);
-        view.show(enemy, frame, enemy.kind === 'warden' ? lantern : HOSTILE_COLOR, isWading(sim, enemy));
+        const { camera, quality } = ctx;
+        let cadence = 0;
+        if (quality.level !== 'high' && enemy.kind !== 'warden' && !enemy.trait &&
+            (enemy.anim === 'idle' || (enemy.anim === 'move' && enemy.animDuration === 0)) &&
+            !enemy.flash && enemy.id !== sim.lockId && enemy.id !== sim.player.threatId) {
+          const distance = at.set(enemy.x, enemy.y, enemy.z).distanceTo(camera.position);
+          const share = enemy.height * camera.projectionMatrix.elements[5] / (2 * Math.max(1, distance));
+          if (share < (quality.level === 'low' ? .12 : .08)) cadence = quality.level === 'low' ? 1/20 : 1/30;
+        }
+        view.show(enemy, frame, enemy.kind === 'warden' ? lantern : HOSTILE_COLOR, isWading(sim, enemy), cadence);
         if (env.accents && enemy.trait && enemy.kind !== 'warden') (crests ??= new Crests(ctx)).add(view, enemy);
       }
       crests?.flush();

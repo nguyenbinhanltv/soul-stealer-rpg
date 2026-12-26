@@ -26,8 +26,8 @@ function fake({ clock = true, late = 2 } = {}) {
       if (running) throw new Error('two clocks at once');
       running = query;
       busy.started++;
-      // What is still to be done holds up what the clock is for.
-      work = queued;
+      // TIME_ELAPSED starts when the GPU reaches the query in the command stream.
+      work = 0;
     },
     endQuery() {
       if (!running) throw new Error('no clock is running');
@@ -116,7 +116,8 @@ describe('the pass meter', () => {
     meter.timing = true;
     play(200);
     expect(times()).toEqual(TRUE);
-    expect(busy.waits).toBe(busy.started);
+    expect(busy.waits).toBe(0);
+    expect(busy.started).toBeGreaterThan(0);
     expect(busy.started).toBeLessThan(200 / 5);
   });
 

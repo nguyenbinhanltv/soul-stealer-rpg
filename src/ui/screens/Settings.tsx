@@ -26,7 +26,8 @@ const PARTS: readonly { title: string; lines: readonly Line[] }[] = [
       { field: 'stops', label: 'Heavy hits stop time', hint: 'For a blink, and longer for the last of a wave' },
       { field: 'impact', label: 'Impact freeze', hint: 'While heavy hits stop time' },
       { field: 'slowdown', label: 'Slow finish', hint: 'Slow the last blow independently of impact freeze' },
-      { field: 'focusTarget', label: 'Frame the target', hint: 'Ease the view towards the locked foe and incoming blows' },
+      { field: 'precise', label: 'Precision inputs', hint: 'Queue taps for 200 ms and capture dash direction at press time' },
+      { field: 'focusTarget', label: 'Frame the target', hint: 'Follow threats and keep the target clear of HUD panels' },
       { field: 'patterns', label: 'Patterned warnings', hint: 'Rings for parry threats, dots for areas, stripes to evade' },
       { field: 'rumble', label: 'Vibration', hint: 'Heavy blows are felt in the gamepad or the phone' },
       { field: 'warning', label: 'Colour of warnings', hint: 'Yellow is easier to see for whoever cannot tell red from green' },
@@ -36,6 +37,8 @@ const PARTS: readonly { title: string; lines: readonly Line[] }[] = [
     title: 'Picture',
     lines: [
       { field: 'quality', label: 'Quality' },
+      { field: 'iceLut', label: 'Ice detail lookup', hint: 'Try cached crack patterns on Medium or Low. The pattern may shift slightly.' },
+      { field: 'staticShadows', label: 'Cache static shadows', hint: 'Reuse stage depth under a stationary light on Medium or Low. Uses extra video memory.' },
       { field: 'adaptive', label: 'Adaptive quality', hint: 'Adjust sharpness and reflections when frames run long' },
       { field: 'masterySilks', label: 'Mastery silks', hint: 'Jade, ivory and amber ribbons for earned blade seals' },
       { field: 'finisher', label: 'Ink finish', hint: 'Brush stroke on the final cut. Respects reduced motion.' },

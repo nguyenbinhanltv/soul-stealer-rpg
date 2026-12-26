@@ -171,8 +171,8 @@ export class Soundscape {
   onEvent(event: GameEvent, sim: Readonly<SimState>, unseen = false, delay = 0): void {
     const { mixer } = this;
     if (!mixer || mixer.context.state !== 'running') return;
-    if (event.type === 'biome') this.gust(mixer, event.biome, event.passage, mixer.context.currentTime);
-    if (event.type === 'windRise' || event.type === 'windBlow') this.blow(mixer, sim.biome, event.type === 'windBlow', event.duration, mixer.context.currentTime);
+    if (event.type === 'biome') this.gust(mixer, event.biome, event.passage, mixer.context.currentTime + delay);
+    if (event.type === 'windRise' || event.type === 'windBlow') this.blow(mixer, sim.biome, event.type === 'windBlow', event.duration, mixer.context.currentTime + delay);
     const cue = cueFor(event, unseen);
     if (!cue) return;
     const now = mixer.context.currentTime + delay;

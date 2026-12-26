@@ -6,6 +6,7 @@ import { PAGES } from '../screens/pages';
 import { useHud } from '../store';
 
 export function DuelPanel({ kind }: { kind: EnemyKind }) {
+  const rush = useHud(s=>s.rush);
   const time = useHud((s) => stopwatch(s.duelTime));
   const best = useHud((s) => s.duels[kind]?.time ?? null);
   const remaining = useHud((s) => s.remaining);
@@ -23,7 +24,7 @@ export function DuelPanel({ kind }: { kind: EnemyKind }) {
       <p className="duel__time display" role="timer">
         {time}
       </p>
-      <p className="duel__goal">{best === null || best > par ? `Good time ${par} s` : `Your best ${stopwatch(best)}`}</p>
+      <p className="duel__goal">{rush ? `Gate ${rush.gate+1}/10 · ${stopwatch(rush.total)}` : best === null || best > par ? `Good time ${par} s` : `Your best ${stopwatch(best)}`}</p>
     </section>
   );
 }

@@ -5494,7 +5494,7 @@ async function playLate(game) {
   check('a fight that asks for one of them stands still', at === then && (await slow.locator('.awaits').isVisible()), `${at.toFixed(2)} and ${then.toFixed(2)}`);
   await slow.waitForTimeout(100);
   release();
-  await wait(() => window.__HON_KIEM__.app.complete);
+  await wait(() => window.__HON_KIEM__.app.scheduler.ready.has('crowd'));
   await wait(() => window.__HON_KIEM__.sim.state.time > 3 && !window.__HON_KIEM__.hud.get().awaits);
   await slow.screenshot({ path: join(OUT, 'late-goes-on.png') });
   check('and goes on as soon as they are there, although the line was broken at first', first > 0 && asked.length > first, `${first} requests failed, ${asked.length - first} more made`);

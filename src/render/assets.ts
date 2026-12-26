@@ -110,15 +110,15 @@ export class LoadedAssets implements AssetLibrary {
   }
 
   /** The others. What has arrived stays, so a second try fetches only what is missing. */
-  async loadLate(signal: AbortSignal, report: Report = () => {}): Promise<void> {
-    const missing = LATE_MODELS.filter((name) => !this.gltfs.has(name));
+  async loadLate(signal: AbortSignal, report: Report = () => {}, requested: readonly AssetName[] = LATE_MODELS): Promise<void> {
+    const missing = requested.filter((name) => !this.gltfs.has(name));
     try {
       if (missing.length) await watched(signal, (stop, alive) => this.download(missing, report, stop, alive));
     } catch (error) {
       if (!this.original || signal.aborted) throw error;
       this.manifest = this.original;
       this.original = undefined;
-      await this.loadLate(signal, report);
+      await this.loadLate(signal, report, requested);
     }
     // The game may have ended while the last of them was being read.
     if (signal.aborted) throw signal.reason;

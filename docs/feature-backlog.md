@@ -4,6 +4,22 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### Second roadmap · F01–F20
+
+IDs below are local to this round. [Playtest](playtest.md) covers switches and local saves.
+
+| Priority | Change | Verification |
+| --- | --- | --- |
+| P0 · #11–12 | F16 async GPU timing, F17 render budgets, F18 context and restart soak | GPU benchmark, regression CI |
+| P0 · #13–14 | F01 tick-ordered combat feedback, F02 priority warnings, F11 IndexedDB migration | Combat clock, threat capacity, journal reload |
+| P0 · #15–16 | F06 mirror cell culling, F19 replay divergence inspector | Fixed High samples, seeded tape tests |
+| P1 · #17–18 | F03 precise inputs, F04 HUD-aware framing, F07 optional stage shadow cache | Fight and Picture settings |
+| P1 · #19–20 | F08 distant pose scheduling, F10 sparse particle compaction, F13 encounter loading | Animation, ring and asset tests |
+| P1 · #21 | F12 loadout library and F14 profile V2 | Sandbox and title settings |
+| P2 · #22–23 | F05 death rehearsal and F09 optional ice lookup | Recorded defeat and winter soak |
+| P2 · #24–25 | F15 ten-gate Boss Rush and F20 weekly recap | Sandbox and title settings |
+
+
 ### Combat, rendering and progression roadmap
 
 See [playtest instructions](playtest.md) for the controls and [performance notes](web-perf-report.md) for the asset tradeoffs.

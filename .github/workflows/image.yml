@@ -56,7 +56,9 @@ jobs:
         run: pnpm verify:web --software --part ${{ matrix.part }}
       - if: matrix.part == 'regression'
         run: |
-          HK_REGRESSION=check node scripts/verify/profile.mjs dist artifacts/verify visual
+          HK_SOAK=6 HK_REGRESSION=check node scripts/verify/profile.mjs dist artifacts/verify visual
+          node scripts/verify/profile.mjs dist artifacts/verify timing
+          node scripts/verify/budgets.mjs artifacts/verify
           node scripts/verify/journal.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

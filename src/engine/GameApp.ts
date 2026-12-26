@@ -1,6 +1,10 @@
 /** Owns the renderer, the simulation, every visual system and the frame loop. */
 import { Group, MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
 import { RULES } from 'virtual:rules';
+import { cueDelay, stamp, type Presented } from './combatClock';
+import { flushed } from '../storage/database';
+import { trained } from './loadouts';
+import { GATES, newRush, clearGate, type Rush } from './rush';
 import { weekly } from './weekly';
 import { checkpoint, clearCheckpoint, saveCheckpoint } from './checkpoint';
 import { openTape } from '../game/tape';
@@ -24,7 +28,8 @@ import { Ladder } from '../net/ladder';
 import { createActorSystems } from '../render/actors';
 import { Flinch } from '../render/actors/flinch';
 import { LoadedAssets } from '../render/assets';
-import { asksForLate, Latecomer } from '../render/late';
+import { AssetScheduler, family, groups } from './AssetScheduler';
+import { Latecomer } from '../render/late';
 import { Sight } from '../render/beyond';
 import { CameraRig } from '../render/camera';
 import { foxAnchors } from '../render/actors/tails';
@@ -92,6 +97,7 @@ export class GameApp implements GameCommands {
   private readonly core = createSim();
   readonly sim = recorded(this.core);
   private offline = false;
+  private defeat: { bytes: Uint8Array; seed: number; tick: number } | null = null;
   private restoring: { next: () => boolean; ticks: number } | null = null;
   private gains = blankMastery();
   private playback: { run: Entry; next: () => boolean; rate: number; goal: number | null } | null = null;
@@ -140,7 +146,7 @@ export class GameApp implements GameCommands {
   private hitstopRest = 0;
   private hitstopWeight = 0;
   // Preserve tick boundaries for sound without dispatching visual events mid-simulation.
-  private readonly batches: GameEvent[][] = [];
+  private readonly batches: Presented[][] = [];
   private readonly feeling = new Feeling();
   /** What has been explained in this run. Once is enough. */
   private readonly told = new Set<string>();
@@ -332,6 +338,10 @@ export class GameApp implements GameCommands {
       this.assets = assets;
       const { renderer, scene, camera, env, anchors } = this;
       const ctx: RenderContext = { renderer, scene, camera, env, anchors, dragon: { present: false, mouth: new Vector3(), spine: [] }, giant: { present: false, mouth: new Vector3(), brow: new Vector3(), heart: new Vector3(), palms: [new Vector3(), new Vector3()], splashes: [] }, fox: foxAnchors(), stages: { own: new Stage(), rival: new Stage() }, meter: this.meter, panels: [], assets, quality: settingsFor(this.settings.quality, window.devicePixelRatio, this.governor.given) };
+      ctx.waitingFor = name => {
+        const pack = family(name);
+        return pack === 'guardians' ? !!this.sim.state.guard.guardian : this.scheduler.needed(this.sim.state) === pack;
+      };
       this.ctx = ctx;
       const world = createWorldSystems(ctx);
       const actors = createActorSystems(ctx);
@@ -350,7 +360,9 @@ export class GameApp implements GameCommands {
       this.mark('title');
       this.hud.set({ screen: 'title', progress: 1 });
       this.startFrames();
-      void this.loadLate(assets, async () => { await Promise.all([actors.loadBosses(), vfx.loadEffects()]); });
+      void this.loadLate(assets, async () => { await Promise.all([actors.loadBosses(), vfx.loadEffects()]); }).catch(error => {
+        if (!this.disposed) this.hud.set({ screen:'error', error: String(error) });
+      });
     } catch (error) {
       if (this.disposed || this.lost) return;
       this.hud.set({ screen: 'error', error: error instanceof Error ? error.message : String(error) });
@@ -358,34 +370,51 @@ export class GameApp implements GameCommands {
   }
 
   /** Brings in those who are met later in a run, while he looks at the title or is already fighting. */
+  private readonly scheduler = new AssetScheduler();
   private async loadLate(assets: LoadedAssets, loadCode: () => Promise<void>): Promise<void> {
     const { signal } = this.abort;
-    for (let pause = 2; ; pause = Math.min(30, pause * 2)) {
+    const code = loadCode().then(() => true, () => false);
+    let pause = 2;
+    while (!signal.aborted) {
+      const pack = this.scheduler.next(this.sim.state);
+      if (!pack) break;
       try {
-        // Wait for both before retrying so no two downloads race for the same model.
-        const [code, models] = await Promise.allSettled([loadCode(), assets.loadLate(signal, fraction => {
-          const percent = Math.floor(fraction * 100);
-          const preparing = percent === 100 ? 'Preparing shaders…' : 'Encounter · ' + percent + '%';
+        await assets.loadLate(signal, fraction => {
+          const preparing = pack + ' · ' + Math.floor(fraction * 100) + '%';
           if (this.hud.get().preparing !== preparing) this.hud.set({ preparing });
-        })]);
-        if (signal.aborted) return;
-        if (code.status === 'rejected') {
-          // Browsers may cache failed module imports until the next navigation.
-          this.pause();
-          this.hud.set({ screen: 'error', error: 'The next part of the game failed to load. Check your connection and reload.' });
-          return;
-        }
-        if (models.status === 'rejected') throw models.reason;
-        break;
+        }, groups[pack]);
       } catch {
         if (signal.aborted) return;
         this.hud.set({ preparing: 'Download paused · retrying in ' + pause + 's' });
-        await new Promise((resolve) => setTimeout(resolve, pause * 1000));
+        await new Promise(resolve => setTimeout(resolve,pause*1000));
+        pause = Math.min(30,pause*2);
+        continue;
       }
+      if (signal.aborted) return;
+      if (!await code) {
+        this.pause();
+        this.hud.set({screen:'error', error:'Encounter code failed to load. Check the connection and reload.'});
+        return;
+      }
+      pause = 2;
+      this.hud.set({preparing:'Preparing shaders…'});
+      await this.prepareGroup(pack);
+      if (signal.aborted) return;
+      this.scheduler.ready.add(pack);
+      this.mark('ready.' + pack);
     }
-    const late = this.systems.filter((system) => system instanceof Latecomer);
+    if (signal.aborted) return;
+    await this.prepareGroup('guardians');
+    if (signal.aborted) return;
+    this.mark('encounters');
+    this.complete = true;
+    this.hud.set({ awaits: false });
+  }
+
+  private async prepareGroup(pack: ReturnType<typeof family>): Promise<void> {
+    const late = this.systems.filter((system) => system instanceof Latecomer).filter(system => family(system.name) === pack);
     const encounters = new Group();
-    encounters.name = 'encounters';
+    encounters.name = 'encounters.' + pack;
     this.scene.add(encounters);
     // Yield between small batches instead of sleeping 30 ms per system.
     let deadline = 0;
@@ -404,9 +433,6 @@ export class GameApp implements GameCommands {
     if (this.disposed) return;
     this.post.castOnce(this.scene, this.camera, encounters);
     for (const system of late) system.show(this.sim.state);
-    this.mark('encounters');
-    this.complete = true;
-    this.hud.set({ awaits: false });
   }
 
   /** Until a stutter would not matter: nobody is about, or the fight waits for just this. */
@@ -419,7 +445,7 @@ export class GameApp implements GameCommands {
 
   /** The fight asks for somebody whose model is not there yet. */
   private get held(): boolean {
-    return !this.complete && asksForLate(this.sim.state);
+    return !this.complete && (!!this.scheduler.needed(this.sim.state) || !!this.sim.state.guard.guardian);
   }
 
   /** Goes on where the loss of the graphics context broke off. three uploads everything again by itself. */
@@ -496,6 +522,24 @@ export class GameApp implements GameCommands {
     }
   }
 
+  /** Replay just the prefix on the unrecorded core. The original submission is already closed. */
+  rewind(seconds: number): void {
+    const loss = this.defeat;
+    if (!loss || ![3,5,10].includes(seconds) || this.lost || this.restoring ||
+        !['dead','paused'].includes(this.hud.get().screen)) return;
+    this.sim.toTitle();
+    this.training = new PracticeStats();
+    this.toBeat = null;
+    this.paused = false;
+    this.input.release();
+    this.input.enabled = false;
+    this.accumulator = this.hitstop = this.slowLeft = 0;
+    this.hud.set({ screen:'replay', drill:seconds, banner:null, checkpointNote:'Rewinding…' });
+    try {
+      this.restoring = { next:openTape(this.core, loss.bytes, loss.seed), ticks:Math.max(1,loss.tick - Math.round(seconds/TICK)) };
+    } catch { this.toTitle(); }
+  }
+
   private restoreSlice(): void {
     const restore = this.restoring!;
     try {
@@ -508,9 +552,10 @@ export class GameApp implements GameCommands {
         }
       }
       if (this.core.state.tick >= restore.ticks) {
-        if (this.core.state.phase !== 'playing' || restore.next()) throw Error('Invalid snapshot length');
+        if (this.core.state.phase !== 'playing' || (!this.training && restore.next())) throw Error('Invalid snapshot length');
         this.restoring = null;
         this.setOut();
+        if (this.training) this.hud.set({ checkpointNote:'Rehearsal · unranked · restart to try the same moment again' });
         this.pause();
       }
     } catch {
@@ -522,7 +567,10 @@ export class GameApp implements GameCommands {
   private keepCheckpoint(): void {
     if (!this.offline || this.restoring) return;
     const saved = saveCheckpoint(RULES, this.sim.state, this.sim.snapshotTape());
-    this.hud.set({ checkpointNote: saved ? 'Offline checkpoint saved' : 'Unable to save checkpoint' });
+    this.hud.set({ checkpointNote: saved ? 'Saving…' : 'Unable to save checkpoint' });
+    if (saved) void flushed().then(ok => {
+      if (this.offline && !this.disposed) this.hud.set({ checkpointNote: ok ? 'Offline checkpoint saved' : 'Unable to save checkpoint' });
+    });
   }
 
   watch(run: Entry): void {
@@ -584,7 +632,7 @@ export class GameApp implements GameCommands {
             break;
           }
           this.accumulator -= TICK;
-          this.batches.push(this.sim.drainEvents());
+          this.captureStep();
           played++;
         }
       }
@@ -610,11 +658,38 @@ export class GameApp implements GameCommands {
   }
 
   again(): void {
+    if (this.hud.get().drill) { this.rewind(this.hud.get().drill); return; }
     if (this.offline) { this.localRun(false); return; }
     const { practice } = this.hud.get();
     if (practice) this.practice(practice);
     else if (this.hud.get().onTrial) this.startDaily();
     else this.start();
+  }
+
+  startRush(): void {
+    if (!this.ctx || this.lost) return;
+    this.clearUp();
+    this.toBeat = null;
+    this.presented.clear();
+    this.enterGate(newRush());
+  }
+
+  nextGate(): void {
+    const { rush, screen, verdict } = this.hud.get();
+    if (this.lost || !rush || screen !== 'verdict' || !verdict?.marks.won ||
+        rush.splits.length !== rush.gate+1 || rush.gate+1 >= GATES.length) return;
+    this.enterGate({...rush, gate:rush.gate+1});
+  }
+
+  private enterGate(rush: Rush) {
+    this.accumulator = 0;
+    this.stillness.hearsay = false;
+    this.sim.setBiome('spring');
+    this.sim.startDuel(GATES[rush.gate],7100+rush.gate);
+    const { player } = this.sim.state;
+    player.hp = Math.min(player.maxHp, Math.ceil(rush.hp * player.maxHp - 1e-8));
+    this.hud.set({rush});
+    this.setOut();
   }
 
   /** Calls a foe out of the book. */
@@ -642,8 +717,10 @@ export class GameApp implements GameCommands {
   private clearUp(): void {
     this.endRun();
     this.offline = false;
-    this.hud.set({ offline: false, checkpointNote: '' });
+    this.defeat = null;
+    this.hud.set({ rush:null, drill:0, rewindReady:false, offline: false, checkpointNote: '' });
     if (this.settings.masterySilks) this.env.silkHits = journal().mastery;
+    this.runParries = 0;
     this.gains = blankMastery();
     this.training = null;
     this.sim.state.player.autoSlash = this.settings.autoSlash;
@@ -744,7 +821,8 @@ export class GameApp implements GameCommands {
     this.endRun();
     this.playback = this.restoring = null;
     this.offline = false;
-    this.hud.set({ replay: null, offline: false, checkpointNote: '' });
+    this.defeat = null;
+    this.hud.set({ rush:null, drill:0, rewindReady:false, replay: null, offline: false, checkpointNote: '' });
     this.paused = false;
     this.input.release();
     this.input.enabled = false;
@@ -792,7 +870,10 @@ export class GameApp implements GameCommands {
     if (settings.sound !== 'off') this.audible = settings.sound;
     if (settings.sound !== this.sound.level) this.sound.setLevel(settings.sound);
     this.sound.setOutput(settings.output);
+    this.input.precise = settings.precise;
     this.rig.focusTarget = settings.focusTarget;
+    this.env.iceLut = settings.iceLut;
+    this.env.staticShadows = settings.staticShadows;
     this.env.adaptiveMirror = settings.adaptive;
     this.env.silkHits = settings.masterySilks ? journal().mastery : null;
     this.env.finisher = settings.finisher && !this.motion.matches && settings.flashes !== 'off';
@@ -977,13 +1058,24 @@ export class GameApp implements GameCommands {
     }
     const from = performance.now();
     this.frame(dt);
-    this.perfBusy += performance.now() - from - this.meter.waited;
+    this.perfBusy += performance.now() - from;
   };
 
   /** Nobody is about: a stutter would be neither seen nor felt. */
   private get calm(): boolean {
     const { enemies, phase, wave } = this.sim.state;
     return phase !== 'playing' || (enemies.length === 0 && (wave.phase === 'intermission' || wave.phase === 'cleared'));
+  }
+
+  private captureStep(): void {
+    const events = this.sim.drainEvents();
+    const tick = this.sim.state.tick;
+    stamp(events, tick);
+    // Score now so an input on the next catch-up step can answer this warning.
+    if (this.training) for (const event of events) {
+      if (event.type === 'enemyWindup' && event.attack === this.hud.get().practice?.pattern) this.training.beginWindup(tick);
+    }
+    this.batches.push(events);
   }
 
   private frame(dt: number, drawn = true): void {
@@ -1011,7 +1103,7 @@ export class GameApp implements GameCommands {
         if (input.dash) this.training?.respond(this.sim.state.tick);
         this.training?.coach(this.sim.state.tick, this.sim.state.player, input.slash);
         this.sim.step(input);
-        this.batches.push(this.sim.drainEvents());
+        this.captureStep();
         this.accumulator -= TICK;
         steps++;
       }
@@ -1043,10 +1135,10 @@ export class GameApp implements GameCommands {
     this.ledger.advance(simDt);
     this.feeling.advance(simDt);
     this.sight.look(this.camera, this.anchors.root, this.renderer.getSize(this.size), this.ctx.panels);
-    if (!steps) this.batches.push(this.sim.drainEvents());
+    if (!steps) this.captureStep();
     let batch = 0;
     for (const events of this.batches) {
-      const delay = Math.min(0.032, batch++ * TICK);
+      const delay = cueDelay(batch++, this.batches.length);
       for (const event of events) {
         if (event.type === 'waveStart' && this.offline) this.keepCheckpoint();
         if (event.type === 'lastStroke' && this.env.finisher) this.inkLeft = 0.5;
@@ -1059,8 +1151,10 @@ export class GameApp implements GameCommands {
         }
         const unseen = event.type === 'enemyWindup' && !this.rig.presenting && this.sight.isBeyond(event.x, 1, event.z);
         if (unseen) this.explain('beyond', 'Sát Khí', 'An arrow at the edge: a blow is coming from there');
-        if (this.training && event.type === 'enemyWindup' && event.attack === this.hud.get().practice?.pattern) this.training.beginWindup(state.tick);
-        if (this.training && event.type === 'parry') this.training.parries++;
+        if (event.type === 'parry') {
+          if (this.training) this.training.parries++;
+          else if (!this.offline && !state.duel) this.runParries++;
+        }
         this.ledger.onEvent(event);
         this.react(event);
         this.remember(event);
@@ -1446,7 +1540,7 @@ export class GameApp implements GameCommands {
 
   /** Adds to the record what he meets, fells and forges, as long as it is in earnest. */
   private remember(event: GameEvent): void {
-    if (this.offline || this.training || this.sim.state.phase !== 'playing') return;
+    if (this.hud.get().rush || this.offline || this.training || this.sim.state.phase !== 'playing') return;
     if (!this.sim.state.duel) train(this.gains, event);
     const { souls } = this.hud.get();
     let next = souls;
@@ -1467,7 +1561,16 @@ export class GameApp implements GameCommands {
   }
 
   /** He has fallen or given up. Either way the run counts as far as it went. */
+  private runParries = 0;
+  private lastTraining?: PracticeStats;
   private endRun(): void {
+    if (this.hud.get().rush) return;
+    const setup = this.hud.get().practice;
+    if (this.training && setup) {
+      if (this.lastTraining !== this.training) trained(setup, this.sim.state.stats.kills, this.training.parries);
+      this.lastTraining = this.training;
+      return;
+    }
     if (this.offline) {
       if (this.sim.state.phase === 'dead') clearCheckpoint();
       return;
@@ -1480,7 +1583,11 @@ export class GameApp implements GameCommands {
     const tape = this.sim.takeTape();
     const result = outcomeOf(this.sim.state);
     this.ladder.finish(result, tape);
-    if (tape) weekly(Date.now(), result);
+    if (tape && this.sim.state.phase === 'dead' && this.sim.state.tick > 1) {
+      this.defeat = { bytes:tape, seed:this.sim.state.seed, tick:this.sim.state.tick };
+      this.hud.set({ rewindReady:true });
+    }
+    if (tape) weekly(Date.now(), result, this.runParries, this.gains);
     if (tape && this.sim.state.tick > 0) archive({
       ...result, seed: this.sim.state.seed, ticks: this.sim.state.tick, taken: this.sim.state.stats.damageTaken,
       rules: RULES, at: Date.now(), downfall: this.sim.state.phase === 'dead' ? this.ledger.downfall : null,
@@ -1493,6 +1600,14 @@ export class GameApp implements GameCommands {
     if (!duel) return;
     const { duels } = this.hud.get();
     const verdict = judge(duels, duel.kind, duel.time, won);
+    const { rush } = this.hud.get();
+    if (rush) {
+      const { hp, maxHp } = this.sim.state.player;
+      this.input.release();
+      this.hud.set({ screen:'verdict', banner:null, duelTime:duel.time, verdict,
+        rush:won ? clearGate(rush,duel.time,won.unscathed,hp/maxHp) : rush });
+      return;
+    }
     const next = enter(duels, verdict);
     if (next !== duels) writeDuels(next);
     this.input.release();
@@ -1509,6 +1624,7 @@ export class GameApp implements GameCommands {
     if (this.ctx && this.panelsTimer <= 0 && this.sim.state.phase === 'playing') {
       this.panelsTimer = PANELS_INTERVAL;
       this.ctx.panels = readPanels();
+      this.rig.panels = this.ctx.panels;
     }
     const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, biome, omen, intent, myriad, duel, toll, grove, guard, ordeal, laden } = this.sim.state;
     const host = boss && enemies.find(({ id }) => id === boss.enemyId);

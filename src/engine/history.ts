@@ -1,3 +1,4 @@
+import { readLarge, writeLarge } from '../storage/database';
 import type { Outcome } from '../game/replay';
 import type { BladeArchetype, GameEvent } from '../game/types';
 import type { Downfall } from './ledger';
@@ -24,7 +25,7 @@ export function train(mastery: Mastery, event: GameEvent) {
 export function journal(): { entries: Entry[]; mastery: Mastery } {
   const mastery = blankMastery();
   try {
-    const data = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    const data = JSON.parse(readLarge(KEY) ?? '{}');
     for (const family of FAMILIES) {
       const hits = data.mastery?.[family];
       if (Number.isSafeInteger(hits) && hits > 0) mastery[family] = hits;
@@ -53,9 +54,9 @@ export function archive(entry: Entry, bytes: Uint8Array, hits: Mastery): void {
     if ((budget -= run.tape?.length ?? 0) < 0) delete run.tape;
   }
   try {
-    localStorage.setItem(KEY, JSON.stringify({ entries, mastery }));
+    writeLarge(KEY, JSON.stringify({ entries, mastery }));
   } catch {
     for (const run of entries) delete run.tape;
-    try { localStorage.setItem(KEY, JSON.stringify({ entries, mastery })); } catch { /* private browsing */ }
+    try { writeLarge(KEY, JSON.stringify({ entries, mastery })); } catch { /* private browsing */ }
   }
 }

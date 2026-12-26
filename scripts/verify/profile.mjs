@@ -141,6 +141,10 @@ try {
     await page.evaluate(() => window.__HON_KIEM__.app.renderer.forceContextRestore());
     await page.waitForFunction(() => window.__HON_KIEM__.hud.get().screen === 'paused', null, { timeout: 90000 });
     await page.evaluate(() => window.render(0));
+    if (process.env.HK_SOAK) {
+      const { soak } = await import('./soak.mjs');
+      output('soak.json', JSON.stringify(await soak(page, Number(process.env.HK_SOAK))));
+    }
   }
   const memory = await page.evaluate(async () => {
     const { app } = window.__HON_KIEM__;

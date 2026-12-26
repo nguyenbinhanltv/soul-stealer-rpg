@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { backup, restore } from '../../engine/profile';
+import { RULES } from 'virtual:rules';
+import { portable, importProfile, MAX_FILE } from '../../storage/portable';
 import { Button } from './Button';
 
 export function Profile() {
@@ -9,7 +10,7 @@ export function Profile() {
     try {
       const a = document.createElement('a');
       a.download = 'hon-kiem-profile.json';
-      a.href = URL.createObjectURL(new Blob([backup()], { type: 'application/json' }));
+      a.href = URL.createObjectURL(new Blob([portable()], { type: 'application/json' }));
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     } catch { setMessage('Browser storage is unavailable.'); }
@@ -17,16 +18,16 @@ export function Profile() {
   async function load(input: HTMLInputElement) {
     const chosen = input.files?.[0];
     input.value = '';
-    if (!chosen || !confirm('Replace saved progress and settings from this backup and reload?')) return;
+    if (!chosen || !confirm('Replace saved progress and settings from this backup and reload? Incompatible checkpoints will be skipped.')) return;
     try {
-      if (chosen.size > 256000) throw Error();
-      restore(await chosen.text());
+      if (chosen.size > MAX_FILE) throw Error();
+      await importProfile(await chosen.text(),RULES);
       location.reload();
-    } catch { setMessage('Cannot restore this file. Check its version and browser storage.'); }
+    } catch { setMessage('Cannot restore this file. Check storage, format and checkpoint rules.'); }
   }
   return <section className="settings__part">
     <h3 className="menu__label">Local profile</h3>
-    <p className="settings__hint">Settings, best run, book, duels and arms. Leaderboard identity stays on this device.</p>
+    <p className="settings__hint">V2 includes settings, records, Boss Rush best, mastery, weekly progress, replay history, compatible checkpoint and named builds. Leaderboard identity stays on this device.</p>
     <div className="settings__line">
       <Button onClick={save}>Save backup</Button>
       <Button onClick={() => file.current?.click()}>Restore backup</Button>

@@ -21,6 +21,7 @@ function WaveReached() {
   const time = useHud((s) => s.time);
   const best = useHud((s) => s.best);
   const { name, meaning } = rankAt(useHud((s) => s.rank));
+  const drill = useHud(s => s.drill);
   const offline = useHud(s => s.offline);
   const practice = useHud((s) => s.practice);
   const onTrial = useHud((s) => s.onTrial);
@@ -29,7 +30,7 @@ function WaveReached() {
   return (
     <div className="fallen__result">
       <p className="fallen__wave display">Wave {wave}</p>
-      <p className="fallen__best">{offline ? 'Offline' : practice ? 'Sandbox' : onTrial ? DAILY.meaning : farthest || !best ? 'Your farthest run' : `Your farthest run: wave ${best.wave}, ${count(best.points)} points`}</p>
+      <p className="fallen__best">{drill ? 'Rehearsal · Unranked' : offline ? 'Offline' : practice ? 'Sandbox' : onTrial ? DAILY.meaning : farthest || !best ? 'Your farthest run' : `Your farthest run: wave ${best.wave}, ${count(best.points)} points`}</p>
       <p className="fallen__rank">
         <span className="display" lang="vi">
           {name}
@@ -82,7 +83,9 @@ export function Fallen({ game, open }: MenuScreenProps<GameCommands>) {
     const timer = setTimeout(() => setArmed(true), ARM_MS);
     return () => clearTimeout(timer);
   }, []);
+  const ready = useHud(s => s.rewindReady);
   const covered = useHud((s) => s.ladderOpen);
+  const drill = useHud(s => s.drill);
   const offline = useHud(s => s.offline);
   const practice = useHud((s) => s.practice);
   const onTrial = useHud((s) => s.onTrial);
@@ -97,14 +100,17 @@ export function Fallen({ game, open }: MenuScreenProps<GameCommands>) {
       <WaveReached />
       <RunFigures />
       <div className="fallen__entry" inert={!armed}>
-        {offline ? 'Offline run ended' : practice ? <PracticeResult game={game} /> : <Signature game={game} />}
+        {drill ? 'Rehearsal · no score' : offline ? 'Offline run ended' : practice ? <PracticeResult game={game} /> : <Signature game={game} />}
       </div>
       <div className="menu__actions" inert={!armed}>
+        {ready && <div className="fallen__others" aria-label="Unranked rehearsal">
+          {[3,5,10].map(sec => <Button key={sec} onClick={() => game.rewind(sec)}>Rewind {sec}s</Button>)}
+        </div>}
         <Button ref={again} primary onClick={() => game.again()}>
-          Rise again
+          {drill ? 'Repeat rehearsal' : 'Rise again'}
         </Button>
         <div className="fallen__others">
-          {!offline && !practice && <Button onClick={() => game.openLadder(onTrial ? 'day' : 'all')}>Leaderboard</Button>}
+          {!drill && !offline && !practice && <Button onClick={() => game.openLadder(onTrial ? 'day' : 'all')}>Leaderboard</Button>}
           <Button onClick={() => game.toTitle()}>Back to title</Button>
         </div>
       </div>

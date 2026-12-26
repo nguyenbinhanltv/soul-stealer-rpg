@@ -43,7 +43,7 @@ class InstancedDraw {
     this.stride = Object.values(layout).reduce((sum, size) => sum + size, 0);
     this.capacity = capacity;
     this.data = new Float32Array(capacity * this.stride);
-    this.buffer = new InstancedInterleavedBuffer(this.data, this.stride);
+    this.buffer = new InstancedInterleavedBuffer(layout.aSlot ? this.data.slice() : this.data, this.stride);
     this.buffer.setUsage(DynamicDrawUsage);
     let offset = 0;
     for (const [key, size] of Object.entries(layout)) {
@@ -99,6 +99,14 @@ export class LiveBatch extends InstancedDraw {
  * For particles by the hundred. New ones overwrite the oldest.
  */
 export class RingBatch extends InstancedDraw {
+  private readonly expiry: Float64Array | null;
+  private scanAt = 0;
+  private compacted = false;
+  private drawn = 0;
+  constructor(scene: Scene, options: BatchOptions) {
+    super(scene, options);
+    this.expiry = options.layout.aSlot ? new Float64Array(this.capacity) : null;
+  }
   private head = 0;
   private fresh = 0;
   private lastDeath = -1;
@@ -107,6 +115,11 @@ export class RingBatch extends InstancedDraw {
 
   next(death: number): number {
     const at = this.head * this.stride;
+    if (this.expiry) {
+      this.expiry[this.head] = death;
+      // aSlot is always last. Preserve procedural seeds when draw IDs move.
+      this.data[at + this.stride - 1] = this.head;
+    }
     if (this.written < this.capacity) this.written++;
     this.head = (this.head + 1) % this.capacity;
     this.fresh = Math.min(this.capacity, this.fresh + 1);
@@ -120,6 +133,54 @@ export class RingBatch extends InstancedDraw {
   }
 
   flush(now: number): void {
+    const deaths = this.expiry;
+    if (deaths) {
+      if (now >= this.lastDeath || !this.written) {
+        this.head = this.written = this.fresh = this.drawn = 0;
+        this.compacted = false;
+        this.scanAt = 0;
+        this.show(0);
+        return;
+      }
+      const output = this.buffer.array as Float32Array;
+      if (this.written >= 64 && now >= this.scanAt) {
+        this.scanAt = now + .12;
+        let dead = 0;
+        for (let i=0; i<this.written; i++) if (deaths[i] < now - .001) dead++;
+        const compact = dead * 3 >= this.written;
+        if (compact || this.compacted) this.fresh = this.written;
+        this.compacted = compact;
+      }
+      if (this.fresh && !this.compacted) {
+        // Dense bursts still upload only the part written since the last draw.
+        const first = (this.head - this.fresh + this.capacity) % this.capacity;
+        let left = this.fresh;
+        for (let start = first; left; start = 0) {
+          const n = Math.min(left, this.capacity - start);
+          const from = start * this.stride, end = (start + n) * this.stride;
+          for (let k = from; k < end; k++) output[k] = this.data[k];
+          this.buffer.addUpdateRange(from, end - from);
+          left -= n;
+        }
+        this.drawn = this.written;
+        this.buffer.needsUpdate = true;
+        this.fresh = 0;
+      }
+      if (this.fresh) {
+        let out = 0;
+        for (let i=0; i<this.written; i++) {
+          if (this.compacted && deaths[i] < now - .001) continue;
+          const start = i * this.stride;
+          for (let j=0;j<this.stride;j++) output[out++] = this.data[start+j];
+        }
+        this.drawn = out / this.stride;
+        this.buffer.addUpdateRange(0,out);
+        this.buffer.needsUpdate = true;
+        this.fresh = 0;
+      }
+      this.show(this.drawn);
+      return;
+    }
     if (this.fresh) {
       const first = this.head - this.fresh;
       if (first >= 0) this.buffer.addUpdateRange(first * this.stride, this.fresh * this.stride);

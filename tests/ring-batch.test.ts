@@ -25,3 +25,14 @@ it('draws only the written prefix until wrap and preserves delayed particles unt
   expect(ring.mesh.geometry.instanceCount).toBe(1);
   ring.dispose();
 });
+
+it('packs sparse effects in draw order while retaining their source seeds', () => {
+  const batch = new RingBatch(new Scene(), {name:'packed', shape:new PlaneGeometry(), material:new ShaderMaterial(), layout:{ birth:1, aSlot:1 },capacity:100,order:0});
+  for (let i=0;i<100;i++) batch.data[batch.next(i % 2 ? 5 : 1)] = i;
+  batch.flush(2);
+  expect(batch.mesh.geometry.instanceCount).toBe(50);
+  expect(batch.mesh.geometry.getAttribute('aSlot').getX(3)).toBe(7);
+  batch.flush(5);
+  expect(batch.mesh.visible).toBe(false);
+  batch.dispose();
+});

@@ -46,7 +46,34 @@ export interface InputHandlers {
   onPicture(): void;
 }
 
+export class InputQueue {
+  private readonly ring = Array.from({length:16}, () => ({edge:'slash' as Edge, x:0, z:0, at:0}));
+  private head = 0;
+  private count = 0;
+  private slash = false;
+  clear() { this.count = 0; this.slash = false; }
+  push(edge: Edge, x: number, z: number, at: number) {
+    if (this.count === this.ring.length) this.drop();
+    const slot = this.ring[(this.head + this.count++) % this.ring.length];
+    slot.edge = edge; slot.at = at; slot.x = x; slot.z = z;
+  }
+  private drop() { this.head = (this.head + 1) % this.ring.length; this.count--; }
+  pop(now: number) {
+    while (this.count && now - this.ring[this.head].at > 200) this.drop();
+    const slot = this.count ? this.ring[this.head] : undefined;
+    // A second slash edge needs a release tick in the existing tape format.
+    if (slot?.edge === 'slash' && this.slash) { this.slash = false; return null; }
+    this.slash = slot?.edge === 'slash';
+    if (slot) this.drop();
+    return slot;
+  }
+}
+
 export class InputController {
+  precise = false;
+  private readonly queue = new InputQueue();
+  private axisX = 0;
+  private axisZ = 0;
   /** Off on menus, so keys reach buttons and nothing is queued for the run. */
   enabled = false;
 
@@ -108,7 +135,7 @@ export class InputController {
         if (action) event.preventDefault();
         if (event.repeat) return;
         this.held.add(event.code);
-        if (action && !isDirection(action)) this.edges.add(action);
+        if (action && !isDirection(action)) this.press(action);
         const digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(event.code);
         if (digit >= 0) handlers.onBiome(digit);
       },
@@ -138,11 +165,11 @@ export class InputController {
       const pressed = event.buttons & ~this.mouse;
       if (pressed & LEFT) {
         this.pointerSlash = true;
-        this.edges.add('slash');
+        this.press('slash');
       }
       if (pressed & RIGHT) {
         this.pointerVolley = true;
-        this.edges.add('volley');
+        this.press('volley');
       }
     };
     // On the window, and so after `press`: a button may be let go anywhere.
@@ -192,7 +219,7 @@ export class InputController {
     for (const button of this.carried) if (!pad.held(button)) this.carried.delete(button);
     if (this.enabled) {
       if (pad.pressed('start')) handlers.onPause();
-      for (const [button, edge] of Object.entries(EDGE_BUTTONS) as [PadButton, Edge][]) if (pad.pressed(button)) this.edges.add(edge);
+      for (const [button, edge] of Object.entries(EDGE_BUTTONS) as [PadButton, Edge][]) if (pad.pressed(button)) this.press(edge);
       return;
     }
     // What closes a menu must not dash as well.
@@ -235,7 +262,10 @@ export class InputController {
 
   /** On-screen buttons. */
   press(edge: Edge): void {
-    if (this.enabled) this.edges.add(edge);
+    if (!this.enabled) return;
+    if (!this.precise) { this.edges.add(edge); return; }
+    this.direction();
+    this.queue.push(edge,this.axisX,this.axisZ,performance.now());
   }
 
   setSlash(down: boolean): void {
@@ -249,8 +279,7 @@ export class InputController {
     this.touchDash = down && this.enabled;
   }
 
-  /** Reads the input for one tick. One-shot presses are consumed. */
-  sample(): PlayerInput {
+  private direction(): void {
     let x = this.stick.x + this.pad.x;
     let z = this.stick.z + this.pad.z;
     for (const code of this.held) {
@@ -264,10 +293,20 @@ export class InputController {
       x /= length;
       z /= length;
     }
+    this.axisX = x;
+    this.axisZ = z;
+  }
+
+  sample(): PlayerInput {
+    this.direction();
+    const press = this.precise ? this.queue.pop(performance.now()) : undefined;
+    if (press) this.edges.add(press.edge);
+    const x = press?.edge === 'dash' ? press.x : this.axisX;
+    const z = press?.edge === 'dash' ? press.z : this.axisZ;
     const input: PlayerInput = {
       moveX: x,
       moveZ: z,
-      slash: this.pointerSlash || this.touchSlash || this.holds('slash') || this.keeps('west') || this.edges.has('slash'),
+      slash: press !== null && (this.edges.has('slash') || (!press && (this.pointerSlash || this.touchSlash || this.holds('slash') || this.keeps('west')))),
       dash: this.edges.has('dash'),
       dashHeld: this.touchDash || this.keeps('south') || this.holds('dash'),
       volley: this.edges.has('volley'),
@@ -285,6 +324,7 @@ export class InputController {
   /** Forgets everything held, for pausing and losing focus. */
   release(): void {
     this.held.clear();
+    this.queue.clear();
     this.edges.clear();
     this.pointerSlash = false;
     this.touchSlash = false;

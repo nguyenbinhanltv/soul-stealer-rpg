@@ -1,3 +1,4 @@
+import { iceSites } from './iceLut';
 import { reflectionScale } from '../quality';
 /**
  * The pond. A planar reflection bent by drifting noise and by live ripples from
@@ -5,6 +6,7 @@ import { reflectionScale } from '../quality';
  */
 import {
   CircleGeometry,
+  Frustum,
   HalfFloatType,
   LinearFilter,
   LinearMipmapLinearFilter,
@@ -122,6 +124,9 @@ vec3 rainRings(vec2 p, float cells, float salt) {
 }
 
 /** How far the nearest cell centre is ahead of the second nearest: 0 along the border between cells. */
+#ifdef ICE_TABLE
+uniform sampler2D uSites;
+#endif
 float cellEdge(vec2 p) {
   vec2 cell = floor(p);
   float first = 8.0;
@@ -129,7 +134,11 @@ float cellEdge(vec2 p) {
   for (int j = -1; j <= 1; j++) {
     for (int i = -1; i <= 1; i++) {
       vec2 at = cell + vec2(float(i), float(j));
+      #ifdef ICE_TABLE
+      vec2 r = at + texture2D(uSites, (at + 64.5) / 128.0).rg - p;
+      #else
       vec2 r = at + fract(sin(vec2(dot(at, vec2(127.1, 311.7)), dot(at, vec2(269.5, 183.3)))) * 43758.5453) - p;
+      #endif
       float d = dot(r, r);
       if (d < first) { second = first; first = d; }
       else if (d < second) second = d;
@@ -303,8 +312,10 @@ export function createWater(ctx: RenderContext): SceneSystem {
     generateMipmaps: true,
   });
   target.texture.name = 'pond.reflection';
+  const sites: { value: ReturnType<typeof iceSites> | null } = { value:null };
   const uniforms = UniformsUtils.merge([UniformsLib.lights, UniformsLib.fog, {}]);
   Object.assign(uniforms, env.uniforms, {
+    uSites: sites,
     tReflection: { value: target.texture },
     uMirror: { value: new Matrix4() },
     uDeep: { value: [env.before.waterDeep, env.after.waterDeep] },
@@ -389,6 +400,7 @@ export function createWater(ctx: RenderContext): SceneSystem {
   const NORMAL = new Vector3(0, 1, 0);
   const SURFACE = new Vector3(0, WATER_LEVEL, 0);
 
+  const reflectedArea = new Frustum(), reflectedProjection = new Matrix4();
   const lastView = new Matrix4(), lastLens = new Matrix4();
   let reflected = false;
   const renderReflection = () => {
@@ -437,12 +449,19 @@ export function createWater(ctx: RenderContext): SceneSystem {
     const autoUpdate = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
     meter.begin('mirror');
-    renderer.setRenderTarget(target);
-    if (!renderer.autoClear) renderer.clear();
-    renderer.render(scene, mirror);
-    renderer.setRenderTarget(null);
-    meter.end();
-    renderer.shadowMap.autoUpdate = autoUpdate;
+    const previous = renderer.getRenderTarget();
+    try {
+      reflectedArea.setFromProjectionMatrix(reflectedProjection.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse));
+      ctx.selectReflection?.(reflectedArea);
+      renderer.setRenderTarget(target);
+      if (!renderer.autoClear) renderer.clear();
+      renderer.render(scene, mirror);
+    } finally {
+      ctx.selectReflection?.(null);
+      renderer.setRenderTarget(previous);
+      meter.end();
+      renderer.shadowMap.autoUpdate = autoUpdate;
+    }
   };
 
   return {
@@ -577,6 +596,18 @@ export function createWater(ctx: RenderContext): SceneSystem {
       }
     },
     update(frame: FrameInfo, sim: Readonly<SimState>) {
+      const cached = env.iceLut && ctx.quality.level !== 'high';
+      if (cached !== !!sites.value) {
+        if (cached) {
+          sites.value = iceSites();
+          material.defines.ICE_TABLE = '';
+        } else {
+          sites.value?.dispose();
+          sites.value = null;
+          delete material.defines.ICE_TABLE;
+        }
+        material.needsUpdate = true;
+      }
       if (frame.dt || frame.simDt) reflected = false;
       const { player } = sim;
       const still = sim.fox?.still ?? 0;
@@ -673,6 +704,7 @@ export function createWater(ctx: RenderContext): SceneSystem {
     dispose() {
       water.removeFromParent();
       sheet.removeFromParent();
+      sites.value?.dispose();
       sheet.geometry.dispose();
       material.dispose();
       target.dispose();

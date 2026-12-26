@@ -193,6 +193,7 @@ export class EnemyView {
   private clip = '';
   private animTime = 0;
   private gait = 0;
+  private deferred = 0;
   private age = 0;
   private facing = 0;
   private alarm = 0;
@@ -225,6 +226,7 @@ export class EnemyView {
 
   /** Becomes the body of an enemy that has just risen. */
   take(enemy: EnemyState): void {
+    this.deferred = 0;
     this.id = enemy.id;
     this.clip = '';
     this.animTime = 0;
@@ -266,7 +268,7 @@ export class EnemyView {
   }
 
   /** `ember` is the colour its glow has while it lives, and `wades` whether it stands in the water. */
-  show(enemy: EnemyState, frame: FrameInfo, ember: Color, wades: boolean): void {
+  show(enemy: EnemyState, frame: FrameInfo, ember: Color, wades: boolean, cadence = 0): void {
     const { model, motion } = this;
     const { foeAlpha: alpha, foeDt: dt } = frame;
     const x = MathUtils.lerp(enemy.px, enemy.x, alpha);
@@ -287,8 +289,12 @@ export class EnemyView {
 
     const progress = enemy.animDuration > 0 ? Math.min(1, drawnAge(enemy.animTime, alpha) / enemy.animDuration) : 0;
     if (!halves) {
-      this.animate(enemy, progress);
-      motion.update(dt);
+      this.deferred += dt;
+      if (!cadence || this.clip !== enemy.anim || this.deferred + 1e-6 >= cadence) {
+        this.animate(enemy, progress);
+        motion.update(this.deferred);
+        this.deferred = 0;
+      }
       this.gullet?.update(enemy, dt, alpha);
     }
 
