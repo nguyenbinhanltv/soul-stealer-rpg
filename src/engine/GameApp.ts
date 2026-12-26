@@ -10,7 +10,7 @@ import { FrameProfiler } from './profiler';
 import { recordBench, route } from './benchmark';
 import { weekly } from './weekly';
 import { checkpoint, clearCheckpoint, saveCheckpoint } from './checkpoint';
-import { openTape } from '../game/tape';
+import { ReplayIndex } from './replayIndex';
 import { archive, blankMastery, journal, train, type Entry } from './history';
 import { rehearse, PracticeStats, type Practice } from './practice';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
@@ -103,6 +103,7 @@ export class GameApp implements GameCommands {
   private defeat: { bytes: Uint8Array; seed: number; tick: number } | null = null;
   private restoring: { next: () => boolean; ticks: number } | null = null;
   private gains = blankMastery();
+  private index?: ReplayIndex;
   private playback: { run: Entry; next: () => boolean; rate: number; goal: number | null } | null = null;
   readonly input: InputController;
   readonly renderer: WebGLRenderer;
@@ -550,7 +551,10 @@ export class GameApp implements GameCommands {
     this.accumulator = this.hitstop = this.slowLeft = 0;
     this.hud.set({ screen:'replay', drill:seconds, banner:null, checkpointNote:'Rewinding…' });
     try {
-      this.restoring = { next:openTape(this.core, loss.bytes, loss.seed), ticks:Math.max(1,loss.tick - Math.round(seconds/TICK)) };
+      const ticks=Math.max(1,loss.tick - Math.round(seconds/TICK));
+      if(this.index) {this.index.seek(ticks,true);this.refreshSeek();}
+      else this.index=new ReplayIndex(this.core,loss.bytes,loss.seed,this.ledger);
+      this.restoring = { next:this.index.next, ticks };
     } catch { this.toTitle(); }
   }
 
@@ -577,6 +581,7 @@ export class GameApp implements GameCommands {
           if (event.type === 'biome') this.react(event);
           if (event.type === 'runStart') for (const system of this.systems) system.onEvent?.(event, this.core.state);
         }
+        if(this.training)this.index?.remember();
       }
       if (this.core.state.tick >= restore.ticks) {
         if (this.core.state.phase !== 'playing' || (!this.training && restore.next())) throw Error('Invalid snapshot length');
@@ -614,7 +619,19 @@ export class GameApp implements GameCommands {
   }
 
   private cursor(run: Entry) {
-    return openTape(this.core, Uint8Array.from(atob(run.tape!), c => c.charCodeAt(0)), run.seed);
+    this.index=new ReplayIndex(this.core,Uint8Array.from(atob(run.tape!),c=>c.charCodeAt(0)),run.seed);
+    return this.index.next;
+  }
+
+  private refreshSeek(){
+    const {state}=this.core;
+    const restored=this.core.drainEvents();
+    if(!restored.length)restored.push({type:'runStart'},{type:'biome',biome:state.biome,omen:state.omen?.id??null,x:state.player.x,z:state.player.z,passage:false});
+    for(const event of restored){
+      if(event.type==='biome')this.react(event);
+      if(this.training && !state.tick)this.ledger.onEvent(event);
+      for(const system of this.systems)system.onEvent?.(event,state);
+    }
   }
 
   private syncViewer(): void {
@@ -640,12 +657,10 @@ export class GameApp implements GameCommands {
     try {
       if (p.goal !== null) {
         const until = performance.now() + 5;
-        if (p.goal < this.core.state.tick) {
-          p.next = this.cursor(p.run);
-          for (const event of this.core.drainEvents()) for (const system of this.systems) system.onEvent?.(event, this.core.state);
-        }
+        if(this.index?.seek(p.goal))this.refreshSeek();
         while (this.core.state.tick < p.goal && performance.now() < until && !this.held) {
           if (!p.next()) throw Error('Truncated tape');
+          this.index?.remember();
           for (const event of this.core.drainEvents()) if (event.type === 'biome') this.react(event);
         }
         if (this.core.state.tick >= p.goal) p.goal = null;
@@ -659,6 +674,7 @@ export class GameApp implements GameCommands {
           }
           this.accumulator -= TICK;
           this.captureStep();
+          this.index?.remember();
           played++;
         }
       }
@@ -749,6 +765,7 @@ export class GameApp implements GameCommands {
   private clearUp(): void {
     this.endRun();
     this.offline = false;
+    this.index=undefined;
     this.defeat = null;
     this.hud.set({ rush:null, drill:0, rewindReady:false, offline: false, checkpointNote: '' });
     if (this.settings.masterySilks) this.env.silkHits = journal().mastery;
@@ -853,6 +870,7 @@ export class GameApp implements GameCommands {
     this.endRun();
     this.playback = this.restoring = null;
     this.offline = false;
+    this.index=undefined;
     this.defeat = null;
     this.hud.set({ rush:null, drill:0, rewindReady:false, replay: null, offline: false, checkpointNote: '' });
     this.paused = false;

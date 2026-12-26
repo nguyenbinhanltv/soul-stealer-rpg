@@ -426,11 +426,21 @@ function callOrdeal(w: World, rank: number): void {
   beginOrdeal(w);
 }
 
-export function createSim(): Sim {
+export function createSim(): Sim & { capture():()=>void } {
   const w = createWorld();
   showTitle(w);
   return {
     state: w.state,
+    capture() {
+      // Clone the complete world (including Maps, director and RNG), never external JSON.
+      const saved = structuredClone(w);
+      return () => {
+        const restored = structuredClone(saved);
+        Object.setPrototypeOf(restored.rng,Rng.prototype);
+        Object.assign(w.state,restored.state);
+        Object.assign(w,restored,{state:w.state,events:[]});
+      };
+    },
     step: (input) => step(w, input),
     drainEvents: () => drain(w),
     startRun: (options) => startRun(w, options),
