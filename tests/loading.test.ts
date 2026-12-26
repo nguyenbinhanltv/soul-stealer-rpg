@@ -63,3 +63,19 @@ it('closes a bitmap returned by a decoder after disposal', async () => {
   await expect(library.loadLate(controller.signal)).rejects.toThrow();
   expect(close).toHaveBeenCalledTimes(1);
 });
+
+it('falls back to original files if compact models cannot decode', async () => {
+  mockFiles();
+  vi.stubGlobal('location', { search: '?meshopt' });
+  const files: string[] = [];
+  vi.stubGlobal('fetch', async (url: string) => {
+    files.push(url);
+    if (url.endsWith('packed.json')) return Response.json({ assets: Object.fromEntries(names.map(n => [n, { ...assets[n], file: 'packed/' + n + '.glb' }])) });
+    if (url.endsWith('manifest.json')) return Response.json({ assets });
+    return new Response(new Uint8Array(url.includes('/packed/') ? 1 : 2));
+  });
+  const library = await LoadedAssets.load('/', () => {}, new AbortController().signal);
+  expect(files.some(f => f.includes('/packed/'))).toBe(true);
+  expect(files.some(f => f.includes('/assets/ronin.glb'))).toBe(true);
+  library.dispose();
+});

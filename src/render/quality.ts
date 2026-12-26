@@ -28,6 +28,12 @@ export function settingsFor(level: QualityLevel, dpr: number, given = 0): Qualit
   return { ...settings, samples: given > 0 ? (samples > 2 ? 2 : 0) : samples, reflection: settings.reflection * (given > 1 ? DIM : 1) };
 }
 
+// Keep the same aspect ratio. High and fixed quality use the selected mirror size.
+export function reflectionScale(width: number, height: number, quality: QualitySettings, adaptive: boolean): number {
+  if (!adaptive || quality.level !== 'medium') return quality.reflection;
+  return Math.min(quality.reflection, Math.sqrt(320000 / Math.max(1, width * height)));
+}
+
 const LOWEST = 0.6;
 const SLOW = 1 / 48;
 const SMOOTH = 1 / 58;

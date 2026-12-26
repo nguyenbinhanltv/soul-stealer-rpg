@@ -64,18 +64,36 @@ export class LoadedAssets implements AssetLibrary {
 
   private constructor(
     private readonly baseUrl: string,
-    private readonly manifest: Manifest,
+    private manifest: Manifest,
+    private original?: Manifest,
   ) {}
 
   /** All that the title and the first waves need. */
-  static async load(baseUrl: string, onProgress: Report, signal: AbortSignal): Promise<LoadedAssets> {
+  static async load(baseUrl: string, onProgress: Report, signal: AbortSignal, preferCompact = true): Promise<LoadedAssets> {
     return watched(signal, async (stop, alive) => {
       const response = await fetch(`${baseUrl}assets/manifest.json`, { signal: stop.signal });
       if (!response.ok) throw new Error(`Asset manifest failed to load (HTTP ${response.status})`);
       const manifest = (await response.json()) as Manifest;
       const missing = NAMES.filter((name) => !manifest.assets[name]);
       if (missing.length) throw new Error(`Assets missing from the manifest: ${missing.join(', ')}. Run pnpm assets:build.`);
+      const compact = preferCompact && import.meta.env.MODE !== 'meshopt' && typeof location !== 'undefined' && new URLSearchParams(location.search).has('meshopt');
       const library = new LoadedAssets(baseUrl, manifest);
+      if (compact) {
+        try {
+          const [response, { MeshoptDecoder }] = await Promise.all([
+            fetch(baseUrl + 'assets/packed.json', { signal: stop.signal }), import('virtual:meshopt-reference'),
+          ]);
+          if (!response.ok) throw Error('Missing compact profile');
+          const packed = await response.json() as Manifest;
+          if (NAMES.every(id => packed.assets[id]?.bytes > 0)) {
+            library.loader.setMeshoptDecoder(MeshoptDecoder);
+            library.original = manifest;
+            library.manifest = packed;
+          }
+        } catch {
+          if (stop.signal.aborted) throw stop.signal.reason;
+        }
+      }
       try {
         if (import.meta.env.MODE === 'meshopt') {
           const { MeshoptDecoder } = await import('virtual:meshopt-reference');
@@ -84,7 +102,8 @@ export class LoadedAssets implements AssetLibrary {
         await library.download(NAMES.filter((name) => !LATE_MODELS.includes(name)).sort((a,b) => manifest.assets[b].bytes - manifest.assets[a].bytes), onProgress, stop, alive);
       } catch (error) {
         library.dispose();
-        throw error;
+        if (!library.original || signal.aborted) throw error;
+        return LoadedAssets.load(baseUrl, onProgress, signal, false);
       }
       return library;
     });
@@ -93,7 +112,14 @@ export class LoadedAssets implements AssetLibrary {
   /** The others. What has arrived stays, so a second try fetches only what is missing. */
   async loadLate(signal: AbortSignal, report: Report = () => {}): Promise<void> {
     const missing = LATE_MODELS.filter((name) => !this.gltfs.has(name));
-    if (missing.length) await watched(signal, (stop, alive) => this.download(missing, report, stop, alive));
+    try {
+      if (missing.length) await watched(signal, (stop, alive) => this.download(missing, report, stop, alive));
+    } catch (error) {
+      if (!this.original || signal.aborted) throw error;
+      this.manifest = this.original;
+      this.original = undefined;
+      await this.loadLate(signal, report);
+    }
     // The game may have ended while the last of them was being read.
     if (signal.aborted) throw signal.reason;
   }

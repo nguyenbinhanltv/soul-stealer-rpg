@@ -13,6 +13,7 @@ COPY index.html tsconfig.json vite.config.ts ./
 COPY deploy/nginx deploy/nginx
 # The game shares its protocol, and the Vite configuration its handler.
 COPY server server
+COPY scripts/assets/meshopt.mjs scripts/assets/meshopt.mjs
 COPY scripts/rules.ts scripts/rules.ts
 COPY public public
 COPY src src

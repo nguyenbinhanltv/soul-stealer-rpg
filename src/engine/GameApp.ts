@@ -652,6 +652,7 @@ export class GameApp implements GameCommands {
     if (settings.sound !== this.sound.level) this.sound.setLevel(settings.sound);
     this.sound.setOutput(settings.output);
     this.rig.focusTarget = settings.focusTarget;
+    this.env.adaptiveMirror = settings.adaptive;
     this.env.patterns = settings.patterns;
     this.env.accents = settings.accents;
     this.sound.setVolumes(settings.music / 100, settings.effects / 100);

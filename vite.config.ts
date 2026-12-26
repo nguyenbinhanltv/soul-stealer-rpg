@@ -63,7 +63,7 @@ function board(): Plugin {
 
 export default defineConfig({
   plugins: [react(), board()],
-  // Only the experimental build uses this CSP-compatible reference decoder.
+  // The optional compact profile uses this CSP-compatible reference decoder.
   resolve: { alias: { 'virtual:meshopt-reference': join(dirname(createRequire(import.meta.url).resolve('meshoptimizer')), 'meshopt_decoder_reference.js') } },
   preview: { headers: securityHeaders },
   build: {

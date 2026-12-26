@@ -1,6 +1,6 @@
-// Experimental build only. Keep buffer views, accessor order and index sequences
+// Generate the optional production profile or standalone test build. Keep buffer views, accessor order and index sequences
 // exactly as authored. Never re-quantize normals, UVs, animation or skin data.
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { MeshoptEncoder } from 'meshoptimizer/encoder';
@@ -64,7 +64,9 @@ function pack(glb) {
 }
 
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready]);
-const dir = 'artifacts/meshopt/assets/';
+const sidecar = process.argv.includes('--sidecar');
+const dir = sidecar ? 'dist/assets/' : 'artifacts/meshopt/assets/';
+if (sidecar) await mkdir(dir + 'packed/', { recursive: true });
 const manifest = JSON.parse(await readFile(dir + 'manifest.json'));
 let original = 0, packed = 0, changed = 0;
 for (const entry of Object.values(manifest.assets)) {
@@ -75,10 +77,11 @@ for (const entry of Object.values(manifest.assets)) {
   original += before;
   packed += Math.min(before, after);
   if (after >= before) continue;
-  await writeFile(path, result);
+  if (sidecar) entry.file = 'packed/' + entry.file;
+  await writeFile(dir + entry.file, result);
   entry.bytes = result.length;
   entry.sha256 = createHash('sha256').update(result).digest('hex');
   changed++;
 }
-await writeFile(dir + 'manifest.json', JSON.stringify(manifest, null, 2));
+await writeFile(dir + (sidecar ? 'packed.json' : 'manifest.json'), JSON.stringify(manifest, null, 2));
 console.log({ changed, original, packed });

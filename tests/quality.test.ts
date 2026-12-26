@@ -122,3 +122,11 @@ describe('the governor', () => {
     expect(play(governor, 6, () => 1 / 30, true).every(({ given }) => given === 0)).toBe(true);
   });
 });
+
+it('caps the adaptive medium mirror without reducing fixed or High quality', async () => {
+  const { reflectionScale } = await import('../src/render/quality');
+  expect(reflectionScale(4000, 2000, QUALITY.medium, true)).toBe(0.2);
+  expect(reflectionScale(4000, 2000, QUALITY.medium, false)).toBe(0.35);
+  expect(reflectionScale(4000, 2000, QUALITY.high, true)).toBe(0.5);
+  expect(reflectionScale(4000, 2000, QUALITY.low, true)).toBe(0);
+});

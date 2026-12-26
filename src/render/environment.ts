@@ -138,6 +138,7 @@ export class Environment {
   glareScale = 1;
   accents = false;
   patterns = false;
+  adaptiveMirror = false;
   /** The wind of autumn: its direction on the ground times its force. Set by whatever draws it. */
   readonly gale = new Vector2();
   private pace = CHANGE;

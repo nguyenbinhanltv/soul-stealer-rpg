@@ -1,3 +1,4 @@
+import { reflectionScale } from '../quality';
 /**
  * The pond. A planar reflection bent by drifting noise and by live ripples from
  * footsteps, blades and shockwaves; foam where it meets stone; ice in winter.
@@ -388,11 +389,18 @@ export function createWater(ctx: RenderContext): SceneSystem {
   const NORMAL = new Vector3(0, 1, 0);
   const SURFACE = new Vector3(0, WATER_LEVEL, 0);
 
+  const lastView = new Matrix4(), lastLens = new Matrix4();
+  let reflected = false;
   const renderReflection = () => {
-    const scale = ctx.quality.reflection;
     renderer.getDrawingBufferSize(frameSize);
+    const scale = reflectionScale(frameSize.x, frameSize.y, ctx.quality, ctx.env.adaptiveMirror);
     const width = Math.max(1, Math.round(frameSize.x * scale));
     const height = Math.max(1, Math.round(frameSize.y * scale));
+    if (reflected && width === target.width && height === target.height &&
+        lastView.equals(camera.matrixWorld) && lastLens.equals(camera.projectionMatrix)) return;
+    reflected = true;
+    lastView.copy(camera.matrixWorld);
+    lastLens.copy(camera.projectionMatrix);
     if (target.width !== width || target.height !== height) target.setSize(width, height);
 
     // Mirror the camera across the surface.
@@ -439,7 +447,9 @@ export function createWater(ctx: RenderContext): SceneSystem {
 
   return {
     name: 'water',
+    onContextRestored() { reflected = false; },
     onEvent(event: GameEvent) {
+      reflected = false;
       switch (event.type) {
         case 'dash':
           splash(event.x, event.z, 0.75, 2.6, 1.1);
@@ -567,6 +577,7 @@ export function createWater(ctx: RenderContext): SceneSystem {
       }
     },
     update(frame: FrameInfo, sim: Readonly<SimState>) {
+      if (frame.dt || frame.simDt) reflected = false;
       const { player } = sim;
       const still = sim.fox?.still ?? 0;
       // In the maze the mirror goes from bank to bank, so that no stone lies where somebody ought to be seen in it.
@@ -648,6 +659,7 @@ export function createWater(ctx: RenderContext): SceneSystem {
       if (ctx.quality.reflection > 0) renderReflection();
     },
     setQuality(quality) {
+      reflected = false;
       const on = quality.reflection > 0;
       if (on === 'REFLECT' in material.defines) return;
       if (on) material.defines.REFLECT = '';
