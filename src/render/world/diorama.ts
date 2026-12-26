@@ -1,4 +1,5 @@
 /** The static stage: dais, slabs, banks, gate, bridge and tower, exactly as modelled. */
+import { cacheDiorama } from './shadowCache';
 import { shadowCells } from './cells';
 import { DirectionalLight, Group, Matrix4, Mesh, MeshStandardMaterial, type BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -61,6 +62,7 @@ export function createDiorama(ctx: RenderContext): SceneSystem {
     mesh.updateMatrix();
     group.add(mesh);
   }
+  const cache = light && cacheDiorama(ctx,group,light);
   scene.add(group);
   ctx.selectReflection = view => { for (const batch of cells) batch.mirror(view); };
 
@@ -68,13 +70,16 @@ export function createDiorama(ctx: RenderContext): SceneSystem {
     name: 'diorama',
     update() {},
     beforeRender() {
-      if (!light || ctx.quality.level === 'high') return;
+      if (!light || ctx.quality.level === 'high') { cache?.reset(); return; }
       light.updateMatrixWorld();
       light.target.updateMatrixWorld();
       light.shadow.updateMatrices(light);
+      cache?.update();
       for (const batch of cells) batch.update(light.shadow.getFrustum());
     },
+    onContextRestored() { cache?.reset(); },
     dispose() {
+      cache?.dispose();
       ctx.selectReflection = undefined;
       group.removeFromParent();
       for (const geometry of merged) geometry.dispose();
