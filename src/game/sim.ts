@@ -18,6 +18,7 @@ import { resetFan, snapToFan } from './fan';
 import { direct, giveGround, hang, holdStill, presentBlade } from './gallery';
 import { updateFerry } from './ferry';
 import { growOn, updateGrove } from './grove';
+import { swordArts } from './arts';
 import { dismiss, takeLord, updateGuard } from './guard';
 import { advanceWarnings, updateHazards } from './hazards';
 import { updateLock } from './lock';
@@ -310,6 +311,7 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   w.before = w.lastId;
   w.invulnerable = false;
   w.pattern = undefined;
+  w.arts = undefined;
   w.bufferedAim = undefined;
   w.dashAim = undefined;
   w.arsenal = { gained: 0, surplus: 0, manifestLeft: -1, mergeLeft: 0 };
@@ -452,6 +454,7 @@ export function createSim(): Sim & { capture():()=>void } {
       if (w.state.phase !== 'playing' || !isDaily(w.state.seed)) changeSeason(w, biome);
     },
     debug: {
+      arts: () => { w.arts = swordArts(); },
       drill: (pattern, formation) => {
         w.pattern = pattern;
         if (formation) w.state.formation.id = formation;

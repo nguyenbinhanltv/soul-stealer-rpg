@@ -1288,6 +1288,9 @@ export class GameApp implements GameCommands {
     const feel = this.feeling.of(event);
     if (feel) this.feel(feel);
     switch (event.type) {
+      case 'parry':
+        if (event.chain) this.announce('phase', 'Phản Kiếm Liên Hoàn', event.chain === 3 ? 'Double counter!' : event.chain + '/3 · Parry again within 4s');
+        break;
       case 'counter':
         this.explain('counter', COUNTERS[event.family].name, COUNTERS[event.family].rule);
         break;
