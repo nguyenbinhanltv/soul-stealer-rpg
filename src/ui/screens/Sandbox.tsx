@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import { RULES } from 'virtual:rules';
+import { encode,decode } from '../../engine/challenge';
 import { Loadouts } from '../parts/Loadouts';
 import { readPlan, savePlan, type Practice } from '../../engine/practice';
 import { BLESSINGS, BONDS, FORMATIONS, FORMATION_ORDER, RELICS, BIOME_NAMES, BIOME_ORDER } from '../../game/config';
@@ -19,6 +21,8 @@ export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
   useFocusWhen(open, begin);
   const biome = useHud(s => s.biome);
   const [setup, set] = useState<Practice>({ biome, wave: 1, safe: true, blade: 'standard' });
+  const [code,write]=useState('');
+  const [status,say]=useState('');
   const [message, notify] = useState('');
   const bond = setup.bond && BONDS[setup.bond];
   const relic = setup.blade !== 'standard' && RELICS[setup.blade];
@@ -72,6 +76,17 @@ export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
               <Button onClick={()=>game.startRush('attrition')}>Attrition · no gate healing</Button>
               <Button onClick={()=>game.startRush('glass')}>Glass · half HP, +50% power</Button>
             </div>
+          </section>
+          <section className="settings__part">
+            <h3 className="menu__label">Community challenge · local</h3>
+            <p>Share your current setup and a new seed. Same game version required.</p>
+            <input aria-label="Challenge code" style={{width:'100%',userSelect:'text'}} maxLength={96} value={code} onChange={e=>{write(e.target.value);say('');}} onFocus={e=>e.target.select()}/>
+            <div className="settings__line">
+              <Button onClick={()=>{write(encode({...setup,seed:1+Math.floor(Math.random()*65535)},RULES));say('Join to play this code');}}>Make code</Button>
+              <Button onClick={async()=>{try{await navigator.clipboard.writeText(code);say('Copied');} catch {say('Select and copy the code above');}}}>Copy</Button>
+              <Button onClick={()=>{ const p=decode(code,RULES); if(p)game.practice(p);else say('Invalid code or different rules'); }}>Join code</Button>
+            </div>
+            <p role="status">{status}</p>
           </section>
           <section className="settings__part">
             <h3 className="menu__label">Device benchmark</h3>

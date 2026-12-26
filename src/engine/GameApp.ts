@@ -317,7 +317,7 @@ export class GameApp implements GameCommands {
     const { width, height } = this.renderer.domElement;
     const report = {
       build:import.meta.url.split("/").pop(), rules:RULES, adaptive:this.settings.adaptive, comparison:this.hud.get().benchNote,
-      seed: 321, setup: this.hud.get().practice, summary: this.training.summary(),
+      seed: this.sim.state.seed, setup: this.hud.get().practice, summary: this.training.summary(),
       actions:this.training.timeline,
       intervalsMs: this.training.intervalsMs(), startupMsSinceNavigation: this.startup,
       parseMs: Object.fromEntries(performance.getEntriesByType('measure').filter(e => e.name.startsWith('hk.parse.')).map(e => [e.name, e.duration])),
