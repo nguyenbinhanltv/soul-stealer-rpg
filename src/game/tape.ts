@@ -231,7 +231,7 @@ export function playTape(sim: Sim, bytes: Uint8Array, seed: number, each: () => 
 }
 
 /** One tick per call so the viewer can stop between inputs. */
-export function openTape(sim: Sim, bytes: Uint8Array, seed: number) {
+export function openTape(sim: Sim, bytes: Uint8Array, seed: number, observe?:(input:Readonly<PlayerInput>)=>void) {
   const reader = new Reader(bytes);
   const biome = BIOME_ORDER[reader.byte(BIOME_ORDER.length - 1)];
   sim.state.player.autoSlash = reader.byte(1) === 1;
@@ -254,6 +254,7 @@ export function openTape(sim: Sim, bytes: Uint8Array, seed: number) {
     }
     left--;
     sim.step(input);
+    observe?.(input);
     return true;
   };
   return Object.assign(next,{bookmark(){
