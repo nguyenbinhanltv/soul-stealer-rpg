@@ -6,13 +6,16 @@
 namespace hk
 {
 enum class PairPhase { Ready, Flying, Recalling, Cooldown };
+enum class BladeKind { Slash, Pierce, Crush };
 enum class BladePhase { Orbit, Aim, Flight, Hold, Recall };
 enum class PairEvent { VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn };
 
 struct PondBlade : SwordFlight
 {
     BladePhase Phase = BladePhase::Orbit;
-    int TargetId = 0;
+    int TargetId = 0, Id = 0, Tier = 1, PartnerId = 0;
+    BladeKind Kind = BladeKind::Slash;
+    double SettleLeft = 0;
     std::vector<int> Struck;
 
     int StrikeAt(std::size_t I) const { return I < Struck.size() ? Struck[I] : 0; }
@@ -63,19 +66,22 @@ struct PondBlade : SwordFlight
 struct PondVolley
 {
     SwordFan Fan;
-    std::array<PondBlade, 2> Blades{};
+    std::vector<PondBlade> Blades;
     PairPhase Phase = PairPhase::Ready;
     double Time = 0, Buffer = 0, Age = 0, Cooldown = 0;
     bool Wanted = false;
 
-    void Reset(const Ronin& Hero)
+    void Reset(const Ronin& Hero, int FirstId = 1)
     {
         *this = {};
         Fan.Yaw = Hero.Facing;
+        Blades.resize(2);
+        Blades[1].Kind = BladeKind::Pierce;
         int Slot = 0;
         for (auto& B : Blades)
         {
             B.Slot = Slot++;
+            B.Id = FirstId + B.Slot;
             B.Previous = B.Pose = Fan.Home(Hero.Pose, B.Slot, 0);
         }
     }
@@ -180,7 +186,8 @@ struct PondVolley
             B.Struck.push_back(Foe.Id);
             const double Speed = Length(B.V.X, B.V.Z);
             const double DX = Speed > 0 ? B.V.X / Speed : 0, DZ = Speed > 0 ? B.V.Z / Speed : 1;
-            const double Gather = Returning ? 1.35 : Already(Blades[1 - B.Slot]) ? 1.1 : 1;
+            const double Gather = Returning ? 1.35 : std::any_of(Blades.begin(), Blades.end(),
+                [&](const auto& Other) { return &Other != &B && Already(Other); }) ? 1.1 : 1;
             const double Damage = (SlashFamily ? 20 : 30) * Power * Gather * (SlashFamily ? 1.25 : 1);
             const bool Wound = SlashFamily && Foe.Life.Souls == 1;
             if (Wound) ++Foe.Life.Souls;
@@ -193,13 +200,20 @@ struct PondVolley
     void Advance(Ronin& Hero, const PondLock& Lock, std::span<PondHusk> Foes, double Power,
                  RunRandom& Random, Emit Notify, Resolve Hit)
     {
+        const int Count = static_cast<int>(Blades.size());
         Fan.Advance(Hero);
         Plan(Hero, Lock, Foes, Random, Notify);
         for (auto& B : Blades)
         {
             switch (B.Phase)
             {
-            case BladePhase::Orbit: B.Follow(Fan, Hero.Pose, Time); break;
+            case BladePhase::Orbit:
+            {
+                int Partner = -1;
+                if (B.PartnerId) for (const auto& Other : Blades) if (Other.Id == B.PartnerId) Partner = Other.Slot;
+                B.Follow(Fan, Hero.Pose, Time, Count, Partner);
+                break;
+            }
             case BladePhase::Aim:
                 B.Retarget(Foes, false);
                 B.AimAt(Hero.Pose);
@@ -207,7 +221,7 @@ struct PondVolley
                 {
                     B.Launch();
                     B.Begin(BladePhase::Flight);
-                    Notify(PairEvent::BladeLaunch, B.Slot + 1);
+                    Notify(PairEvent::BladeLaunch, B.Id);
                 }
                 break;
             case BladePhase::Flight:
@@ -215,7 +229,7 @@ struct PondVolley
                 if (B.Beyond < 0) B.Retarget(Foes, true);
                 const bool Impact = B.Fly();
                 Cut(B, Foes, Power, false, Hit);
-                if (Impact) Notify(PairEvent::BladeImpact, B.Slot + 1);
+                if (Impact) Notify(PairEvent::BladeImpact, B.Id);
                 if (B.Landed)
                 {
                     B.Rest();
@@ -226,12 +240,13 @@ struct PondVolley
             case BladePhase::Hold: B.Linger(); break;
             case BladePhase::Recall:
             {
-                const bool Arrived = B.FlyHome(Fan.Home(Hero.Pose, B.Slot, Time));
+                const bool Arrived = B.FlyHome(Fan.Home(Hero.Pose, B.Slot, Time, Count));
                 if (B.PhaseTime > B.Delay) Cut(B, Foes, Power, true, Hit);
                 if (Arrived)
                 {
                     B.Begin(BladePhase::Orbit);
-                    Notify(PairEvent::BladeReturn, B.Slot + 1);
+                    B.SettleLeft = 0.45;
+                    Notify(PairEvent::BladeReturn, B.Id);
                 }
                 break;
             }

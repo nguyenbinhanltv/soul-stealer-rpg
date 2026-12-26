@@ -25,14 +25,15 @@ const acts = ['idle', 'run', 'sheathe', 'recall', 'slash', 'dash', 'hurt', 'dead
 const gaits = ['spawn', 'idle', 'move', 'windup', 'attack', 'recover', 'hurt', 'stagger', 'death'];
 const cues = ['slash', 'dash', 'guard', 'parry', 'enemyWindup', 'enemyAttack', 'hit', 'kill', 'playerHit',
   'dodge', 'still', 'devour', 'playerDeath', 'won', 'tossed', 'landed', 'collide', 'sheathe', 'lock',
-  'volleyLaunch', 'bladeLaunch', 'bladeImpact', 'recallStart', 'bladeReturn', 'counter', 'autoSlash', 'sheathed', 'runStart', 'waveStart', 'enemySpawn'];
+  'volleyLaunch', 'bladeLaunch', 'bladeImpact', 'recallStart', 'bladeReturn', 'counter', 'autoSlash', 'sheathed', 'runStart', 'waveStart', 'enemySpawn', 'gaugeFull', 'edgeFull', 'bladeGained', 'bladeMerged'];
 
 function pairSnapshot(w) {
   const { blades, volley: v, player } = w.state;
   if (!blades.length) return [];
   return [w.state.time, ['ready', 'flying', 'recalling', 'cooldown'].indexOf(v.phase),
     player.volleyBuffer, w.volley.age, +w.volley.recallWanted, v.cooldownLeft, w.fan.yaw, w.fan.yawSpeed, w.fan.fold,
-    ...blades.flatMap(b => [['orbit', 'aim', 'flight', 'hold', 'recall'].indexOf(b.phase),
+    ...blades.flatMap(b => [b.id, ['slash', 'pierce', 'crush'].indexOf(b.archetype), b.tier, b.partnerId, b.settleLeft,
+      ['orbit', 'aim', 'flight', 'hold', 'recall'].indexOf(b.phase),
       b.phaseTime, b.delay, b.targetId, b.side, b.lane, b.headX, b.headZ, b.aimX, b.aimZ,
       b.span, b.duration, b.flown, b.beyond, +b.landed, b.x, b.y, b.z, b.dx, b.dy, b.dz, b.vx, b.vy, b.vz,
       b.spin, b.roll, b.struck[0] ?? 0, b.struck[1] ?? 0])];
@@ -204,7 +205,7 @@ it('completes both automatic recalls when the first volley misses', () => {
 });
 
 it('advances the spring tape from the title with no injected world state', () => {
-  const file = 'docs/ue5/ordinary-12345.tape', limit = 320;
+  const file = 'docs/ue5/ordinary-12345.tape', limit = 400;
   const make = vi.spyOn(world, 'createWorld');
   const sim = createSim(), w = make.mock.results[0].value;
   make.mockRestore();
@@ -220,6 +221,8 @@ it('advances the spring tape from the title with no injected world state', () =>
     const e = sim.drainEvents();
     const wave = w.state.wave;
     const expected = [wave.timer, +(wave.phase === 'fighting'), wave.remaining, w.director.groupTimer,
+      w.state.soul.gauge, w.state.soul.need, w.state.soul.edge, w.arsenal.gained,
+      w.arsenal.surplus, w.arsenal.manifestLeft, w.arsenal.mergeLeft, w.state.stats.merges,
       ...snapshot(w, 0, e)];
     const actual = rows[i].trim().split(' ').map(Number);
     const j = expected.findIndex((n, k) => !Object.is(n, actual[k]));
