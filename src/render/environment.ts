@@ -140,6 +140,7 @@ export class Environment {
   patterns = false;
   finisher = false;
   silkHits: Readonly<Record<'slash' | 'pierce' | 'crush', number>> | null = null;
+  iceLut = false;
   staticShadows = false;
   adaptiveMirror = false;
   /** The wind of autumn: its direction on the ground times its force. Set by whatever draws it. */
