@@ -14,6 +14,15 @@ PROJECT = ROOT / 'unreal/HonKiem/HonKiem.uproject'
 HOSTS = {'Darwin': ('Mac', 'Android', 'IOS'), 'Windows': ('Win64', 'Android')}
 
 
+def check_config(root):
+    # Default Android File Server settings may generate a local token during cook.
+    sensitive = re.compile(r"(?im)^\s*(?:SecurityToken|KeyStorePassword|KeyPassword|SigningPrivateExponent|EncryptionKey)\s*=[ \t]*([^\r\n]*)")
+    for ini in root.rglob('*.ini'):
+        for match in sensitive.finditer(ini.read_text(encoding='utf-8-sig')):
+            if match[1].strip().strip('"'):
+                sys.exit(f'Local credentials found in {ini.name}. Do not commit or distribute this build.')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('target', choices=['Win64', 'Mac', 'Android', 'IOS'])
@@ -54,6 +63,7 @@ def main():
         if result.returncode:
             sys.exit(f'{name} exited {result.returncode}. See {out / (name + ".log")}')
 
+    check_config(PROJECT.parent / 'Config')
     project = f'-project={PROJECT}'
     target = f'-platform={args.target}'
     run('turnkey', uat, 'Turnkey', '-command=VerifySdk', target, project, '-utf8output', '-unattended')
@@ -76,6 +86,7 @@ def main():
     run('package', uat, 'BuildCookRun', project, target, '-clientconfig=Development',
         '-map=/Engine/Maps/Entry', '-build', '-cook', '-stage', '-pak', '-package',
         '-archive', f'-archivedirectory={out / "archive"}', '-unattended', '-utf8output', *extra)
+    check_config(PROJECT.parent / 'Config')
     if not any(p.is_file() for p in (out / 'archive').rglob('*')):
         sys.exit('BuildCookRun returned without archived files')
     print('Archive created. Device install and launch still need verification.')

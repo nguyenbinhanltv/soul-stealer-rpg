@@ -54,6 +54,16 @@ class LauncherTests(unittest.TestCase):
                 self.invoke('Darwin', 'Mac', '--package', report=report)
             self.run_command.assert_called_once()
 
+    def test_generated_credentials_rejected_without_logging_values(self):
+        cfg = self.root / 'DefaultEngine.ini'
+        cfg.write_text('[Local]\nSecurityToken=\nbEnablePlugin=False\n')
+        package.check_config(self.root)
+        for prop in ('SecurityToken', 'KeyStorePassword', 'KeyPassword', 'SigningPrivateExponent', 'EncryptionKey'):
+            cfg.write_text(f'[Local]\n{prop}=fixture-value\n')
+            with self.assertRaisesRegex(SystemExit, 'Local credentials') as exc:
+                package.check_config(self.root)
+            self.assertNotIn('fixture-value', str(exc.exception))
+
     def test_editor_only(self):
         self.invoke('Darwin', 'Mac', '--editor', '--jobs', '2')
         _, editor = [call.args[0] for call in self.run_command.call_args_list]
