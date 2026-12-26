@@ -66,6 +66,11 @@ export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
             <p className="settings__hint">Ten gates, one life. Fixed duel blades, normal damage and 20% healing after each win. Times stay on this device.</p>
             <Button onClick={() => game.startRush()}>Start Boss Rush</Button>
           </section>
+          <section className="settings__part">
+            <h3 className="menu__label">Device benchmark</h3>
+            <p>Fixed movement and attacks for 1,800 ticks. Compare with the last run at this viewport and quality. Export from pause.</p>
+            <div className="settings__line">{[3,5,20].map(wave=><Button key={wave} onClick={()=>game.practice({wave,blade:'standard',biome:'spring',safe:true,diagnostics:true,benchmark:true})}>Wave {wave}</Button>)}</div>
+          </section>
           <p className="settings__hint">Pause to export JSON. GPU timing may slow the game and needs browser support.</p>
         </div>
         <div className="settings__foot">
@@ -78,11 +83,13 @@ export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
 }
 
 export function PracticeResult({ game }: { game: GameCommands }) {
+  const note = useHud(s=>s.benchNote);
   const sample = useHud(s => s.sample);
   const practice = useHud(s => s.practice);
   if (!practice || !sample) return null;
   return (
     <p className="practice-result">
+      {practice.benchmark && <>{note ?? 'Benchmark in progress'}<br/></>}
       Sandbox · {practice.safe ? 'Invincible' : sample.hits + ' hits'} · {sample.frames} frames
       <br />
       {sample.fps ?? '–'} FPS · {sample.low === null ? '1% low after 100 frames' : sample.low + ' FPS 1% low · ' + sample.p99ms + ' ms p99'}
