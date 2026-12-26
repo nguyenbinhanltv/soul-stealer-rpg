@@ -99,3 +99,21 @@ export function writeLarge(key: string, value: string | null): void {
   pending = Promise.all([pending, result]).then(([,saved]) => saved);
 }
 export function flushed(): Promise<boolean> { return pending; }
+
+// Imports replace checkpoint and history together. A failed transaction leaves both unchanged.
+export async function importLarge(rows: [string,string][]) {
+  if (!rows.length) return;
+  await pending;
+  if (db) {
+    if (!await transaction(rows)) throw Error('Could not commit profile');
+    for (const [key,value] of rows) {
+      cache.set(key,value);
+      try { localStorage.removeItem(fallback(key)); localStorage.removeItem(key); } catch { /* private browsing */ }
+    }
+  } else {
+    const previous = rows.map(([key]) => readLarge(key));
+    let i=0;
+    try { for (;i<rows.length;i++) writeLarge(rows[i][0],rows[i][1]); }
+    catch(error) { while (i--) writeLarge(rows[i][0],previous[i]); throw error; }
+  }
+}
