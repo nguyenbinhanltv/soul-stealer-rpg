@@ -301,7 +301,8 @@ export class GameApp implements GameCommands {
       this.ctx = ctx;
       const world = createWorldSystems(ctx);
       const actors = createActorSystems(ctx);
-      this.systems = [...world, ...actors.systems, ...createVfxSystems(ctx)];
+      const vfx = createVfxSystems(ctx);
+      this.systems = [...world, ...actors.systems, ...vfx.systems];
       this.applySize();
       // Compile every shader now rather than on the first swing.
       this.frame(0, false);
@@ -312,7 +313,7 @@ export class GameApp implements GameCommands {
       this.rig.snap();
       this.hud.set({ screen: 'title', progress: 1 });
       this.startFrames();
-      void this.loadLate(assets, actors.loadBosses);
+      void this.loadLate(assets, async () => { await Promise.all([actors.loadBosses(), vfx.loadEffects()]); });
     } catch (error) {
       if (this.disposed || this.lost) return;
       this.hud.set({ screen: 'error', error: error instanceof Error ? error.message : String(error) });
@@ -320,12 +321,12 @@ export class GameApp implements GameCommands {
   }
 
   /** Brings in those who are met later in a run, while he looks at the title or is already fighting. */
-  private async loadLate(assets: LoadedAssets, loadBosses: () => Promise<void>): Promise<void> {
+  private async loadLate(assets: LoadedAssets, loadCode: () => Promise<void>): Promise<void> {
     const { signal } = this.abort;
     for (let pause = 2; ; pause = Math.min(30, pause * 2)) {
       try {
         // Wait for both before retrying so no two downloads race for the same model.
-        const [code, models] = await Promise.allSettled([loadBosses(), assets.loadLate(signal)]);
+        const [code, models] = await Promise.allSettled([loadCode(), assets.loadLate(signal)]);
         if (signal.aborted) return;
         if (code.status === 'rejected') {
           // Browsers may cache failed module imports until the next navigation.
@@ -342,8 +343,13 @@ export class GameApp implements GameCommands {
       }
     }
     const late = this.systems.filter((system) => system instanceof Latecomer);
+    // Yield between small batches instead of sleeping 30 ms per system.
+    let deadline = 0;
     for (const system of late) {
-      await this.quiet();
+      if (performance.now() >= deadline) {
+        await this.quiet();
+        deadline = performance.now() + 5;
+      }
       if (this.disposed) return;
       system.prepare();
     }
@@ -358,8 +364,10 @@ export class GameApp implements GameCommands {
 
   /** Until a stutter would not matter: nobody is about, or the fight waits for just this. */
   private async quiet(): Promise<void> {
-    do await new Promise((resolve) => setTimeout(resolve, 30));
-    while (!this.disposed && (this.lost || !(this.calm || this.paused || this.held)));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    while (!this.disposed && (this.lost || !(this.calm || this.paused || this.held))) {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    }
   }
 
   /** The fight asks for somebody whose model is not there yet. */
