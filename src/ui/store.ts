@@ -185,6 +185,8 @@ export interface HudState {
   fight: FightSample | null;
   /** The fight waits for a model that is still being loaded. */
   awaits: boolean;
+  rewindReady: boolean;
+  drill: number;
   offline: boolean;
   checkpointNote: string;
   replay: { tick: number; length: number; rate: number; seeking: boolean } | null;
@@ -276,6 +278,7 @@ export const INITIAL_HUD: HudState = {
   perf: { fps: 0, frameMs: 0, scriptMs: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, programs: 0, dpr: 1, passes: null },
   fight: null,
   awaits: false,
+  rewindReady: false, drill: 0,
   offline: false,
   checkpointNote: '',
   replay: null,
@@ -327,6 +330,7 @@ export interface GameCommands {
   /** Takes the trial of the day. */
   startDaily(): void;
   /** Once more what he has just played: the trial, or another run. */
+  rewind(seconds: number): void;
   again(): void;
   pause(): void;
   resume(): void;
