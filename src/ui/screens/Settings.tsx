@@ -26,6 +26,7 @@ const PARTS: readonly { title: string; lines: readonly Line[] }[] = [
       { field: 'stops', label: 'Heavy hits stop time', hint: 'For a blink, and longer for the last of a wave' },
       { field: 'impact', label: 'Impact freeze', hint: 'While heavy hits stop time' },
       { field: 'slowdown', label: 'Slow finish', hint: 'Slow the last blow independently of impact freeze' },
+      { field: 'radar', label: 'Threat radar', hint: 'Show up to three off-screen strikes in order of release.' },
       { field: 'precise', label: 'Precision inputs', hint: 'Queue taps for 200 ms and capture dash direction at press time' },
       { field: 'focusTarget', label: 'Frame the target', hint: 'Follow threats and keep the target clear of HUD panels' },
       { field: 'patterns', label: 'Patterned warnings', hint: 'Rings for parry threats, dots for areas, stripes to evade' },

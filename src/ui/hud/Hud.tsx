@@ -20,6 +20,11 @@ interface HudProps {
   touch: boolean;
 }
 
+function Radar(){
+  const text=useHud(s=>s.radar);
+  return text?<div aria-label="Incoming strikes" style={{position:'absolute',top:'25%',left:'50%',transform:'translateX(-50%)',fontVariantNumeric:'tabular-nums',pointerEvents:'none',background:'#130f0ed9',padding:'3px 9px',borderBottom:'1px solid #ce755e',whiteSpace:'nowrap',color:'#fff2ca'}}>{text}</div>:null;
+}
+
 export function Hud({ game, active, touch }: HudProps) {
   const root = useRef<HTMLDivElement>(null);
   const duel = useHud((s) => s.duel);
@@ -52,6 +57,7 @@ export function Hud({ game, active, touch }: HudProps) {
         <Vitals />
         <Arsenal game={game} touch={touch} />
       </div>
+      {active && <Radar/>}
       <Announcer banner={spoken} />
     </div>
   );
