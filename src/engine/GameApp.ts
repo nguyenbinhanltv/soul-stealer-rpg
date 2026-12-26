@@ -926,6 +926,7 @@ export class GameApp implements GameCommands {
     this.input.precise = settings.precise;
     this.rig.focusTarget = settings.focusTarget;
     this.env.temporal = settings.temporal;
+    this.env.distantLod = settings.distantLod;
     this.env.iceLut = settings.iceLut;
     this.env.staticShadows = settings.staticShadows;
     this.env.adaptiveMirror = settings.adaptive;

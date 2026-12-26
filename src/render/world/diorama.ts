@@ -1,4 +1,5 @@
 /** The static stage: dais, slabs, banks, gate, bridge and tower, exactly as modelled. */
+import { clustered } from './distanceLod';
 import { cacheDiorama } from './shadowCache';
 import { shadowCells } from './cells';
 import { DirectionalLight, Group, Matrix4, Mesh, MeshStandardMaterial, type BufferGeometry } from 'three';
@@ -20,6 +21,7 @@ export function createDiorama(ctx: RenderContext): SceneSystem {
   const batches = new Map<MeshStandardMaterial, BufferGeometry[]>();
   const merged: BufferGeometry[] = [];
   const light = scene.children.find((o): o is DirectionalLight => o instanceof DirectionalLight && o.castShadow);
+  const levels:((on:boolean)=>boolean)[]=[];
   const cells: ReturnType<typeof shadowCells>[] = [];
   const identity = new Matrix4();
   const source = ctx.assets.instantiate('diorama');
@@ -50,10 +52,23 @@ export function createDiorama(ctx: RenderContext): SceneSystem {
     const mesh = new Mesh(geometry, material);
     mesh.name = `diorama.${material.name}`;
     if (light && parts.length > 1 && geometry.index && geometry.index.count > 30_000) {
-      const batch = shadowCells(geometry);
-      cells.push(batch);
+      const full = shadowCells(geometry);
+      let batch=full;
+      const index=cells.push(full)-1;
+      let low:BufferGeometry|undefined, reduced:typeof full|undefined;
+      levels.push(on=>{
+        if(on && !low){
+          low=clustered(geometry,600,16) ?? geometry;
+          if(low!==geometry){merged.push(low);reduced=shadowCells(low);}
+        }
+        const next=on && reduced ? reduced : full;
+        if(next===batch)return false;
+        batch=cells[index]=next;
+        mesh.geometry=on?low!:geometry;
+        return true;
+      });
       mesh.onBeforeShadow = () => { if (ctx.quality.level !== 'high') batch.shadow(); };
-      mesh.onAfterShadow = batch.colour;
+      mesh.onAfterShadow = ()=>batch.colour();
     }
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -70,6 +85,8 @@ export function createDiorama(ctx: RenderContext): SceneSystem {
     name: 'diorama',
     update() {},
     beforeRender() {
+      const far=env.distantLod && ctx.quality.level!=='high' && ctx.anchors.root.lengthSq()<64;
+      for(const choose of levels)if(choose(far))cache?.reset();
       if (!light || ctx.quality.level === 'high') { cache?.reset(); return; }
       light.updateMatrixWorld();
       light.target.updateMatrixWorld();
