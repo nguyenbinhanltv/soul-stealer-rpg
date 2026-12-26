@@ -1,0 +1,48 @@
+name: UE5 native core
+on:
+  pull_request:
+    paths:
+      - 'unreal/**'
+      - 'scripts/ue5/**'
+      - 'src/game/**'
+      - 'src/engine/**'
+      - 'docs/ue5/*.tape'
+      - '.github/workflows/ue5-native.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: C++ (${{ matrix.system }})
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - if: runner.os == 'Windows'
+        name: MSVC x64
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          if errorlevel 1 exit /b 1
+          set CXX=cl
+          python scripts/ue5/native.py
+      - if: runner.os != 'Windows'
+        run: python3 scripts/ue5/native.py
+      - if: runner.os == 'Linux'
+        name: Android arm64 cross-link only
+        run: python3 scripts/ue5/native.py --android
