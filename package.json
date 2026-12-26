@@ -21,7 +21,7 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "build": "vite build",
+    "build": "vite build && node scripts/assets/meshopt.mjs --sidecar",
     "build:meshopt": "vite build --mode meshopt --outDir artifacts/meshopt && node scripts/assets/meshopt.mjs",
     "preview": "vite preview --strictPort",
     "start": "bash scripts/deploy.sh local",

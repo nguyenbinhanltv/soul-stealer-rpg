@@ -9,5 +9,6 @@
 !src
 !server
 !scripts/rules.ts
+!scripts/assets/meshopt.mjs
 !deploy/nginx
 **/.DS_Store
