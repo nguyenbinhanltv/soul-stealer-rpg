@@ -1,4 +1,6 @@
 #include "HonKiemProbe.h"
+#include "PondScene.h"
+#include "Engine/World.h"
 
 #include "DynamicRHI.h"
 #include "Engine/Canvas.h"
@@ -15,7 +17,13 @@ IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, HonKiem, "HonKiem");
 AHonKiemProbeMode::AHonKiemProbeMode()
 {
     DefaultPawnClass = nullptr;
-    HUDClass = AHonKiemProbeHUD::StaticClass();
+    HUDClass = APondScene::Requested() ? AHUD::StaticClass() : AHonKiemProbeHUD::StaticClass();
+}
+
+void AHonKiemProbeMode::StartPlay()
+{
+    Super::StartPlay();
+    if (APondScene::Requested()) GetWorld()->SpawnActor<APondScene>();
 }
 
 void AHonKiemProbeHUD::DrawHUD()

@@ -213,6 +213,7 @@ def main():
         run_editor(folder, args.engine)
     if args.install_preview:
         from preview import bundle, publish
+        run_job(folder, args.engine, 'editor_surface.py', 'surface')
         project = ROOT / 'unreal/HonKiem'
         (project / 'Saved').mkdir(exist_ok=True)
         print('Preview:', publish(folder, project, bundle(folder, manifest, recipe)))

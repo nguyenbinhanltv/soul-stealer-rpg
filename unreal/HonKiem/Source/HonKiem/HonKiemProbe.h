@@ -12,6 +12,7 @@ class AHonKiemProbeMode : public AGameModeBase
 
 public:
     AHonKiemProbeMode();
+    virtual void StartPlay() override;
 };
 
 UCLASS()

@@ -1,0 +1,40 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "PondScene.generated.h"
+
+class UAnimSequence;
+class USkeletalMeshComponent;
+class FJsonObject;
+
+UCLASS()
+class APondScene : public AActor
+{
+    GENERATED_BODY()
+
+public:
+    APondScene();
+    static bool Requested();
+    virtual void BeginPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
+    virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& View) override;
+
+private:
+    UPROPERTY()
+    TObjectPtr<USceneComponent> Arena;
+
+    UPROPERTY()
+    TMap<FString, TObjectPtr<USceneComponent>> Parts;
+
+    UPROPERTY()
+    TMap<FString, TObjectPtr<UAnimSequence>> Clips;
+
+    bool LoadPond();
+    bool Place(const TSharedPtr<FJsonObject>& Row, const TSharedPtr<FJsonObject>& Objects);
+    void Illuminate(FVector Towards, FColor Color, float Intensity, bool Shadows);
+
+    bool bCapture = false;
+    bool bRequestedShot = false;
+    int32 Frames = 0;
+};

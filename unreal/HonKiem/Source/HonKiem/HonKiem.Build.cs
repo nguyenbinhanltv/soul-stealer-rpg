@@ -7,6 +7,6 @@ public class HonKiem : ModuleRules
         // Preserve the operation order used by the simulation and the standalone tests.
         FPSemantics = FPSemanticsMode.Precise;
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
-        PrivateDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "RHI" });
+        PrivateDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "RHI", "Json" });
     }
 }
