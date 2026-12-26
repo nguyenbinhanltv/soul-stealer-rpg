@@ -42,6 +42,7 @@ function RunSummary() {
 
 export function Paused({ game, open, touch }: MenuScreenProps<GameCommands>) {
   const resume = useRef<HTMLButtonElement>(null);
+  const note = useHud(s => s.checkpointNote);
   const duel = useHud((s) => s.duel);
   const covered = useHud((s) => s.settingsOpen);
   useFocusWhen(open && !covered, resume);
@@ -53,6 +54,7 @@ export function Paused({ game, open, touch }: MenuScreenProps<GameCommands>) {
           Paused
         </h2>
         {duel ? <DuelSummary kind={duel} /> : <RunSummary />}
+        {note && <p role="status">{note}</p>}
         <PracticeResult game={game} />
         <div className="menu__actions">
           <Button ref={resume} primary hint={touch ? undefined : 'Esc'} onClick={() => game.resume()}>

@@ -56,7 +56,9 @@ jobs:
       - if: matrix.part != 'regression'
         run: pnpm verify:web --software --part ${{ matrix.part }}
       - if: matrix.part == 'regression'
-        run: HK_REGRESSION=check node scripts/verify/profile.mjs dist artifacts/verify visual
+        run: |
+          HK_REGRESSION=check node scripts/verify/profile.mjs dist artifacts/verify visual
+          node scripts/verify/journal.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

@@ -49,3 +49,11 @@ Run `node scripts/verify/journal.mjs` against a built dist to exercise the contr
 In Sandbox select Cleave, Leap or Barrage to go straight to the wave 5 Warden. The normal choice of attack is replaced for the drill. A response is the first dash or slash within 1.5 s of a windup, excluding held slash. Confirmed parry contacts are separate. Selecting a different wave returns the boss to normal. Save build stores your extra blade, starting formation and paired blessings locally. The codex previews their effects. A relic description shows the potential of the chosen blade, not a guaranteed unlock.
 
 Settings → Picture → Ink finish adds a tapered stroke and a half-second wash to the last cut. The setting defaults off, respects reduced motion, and requires flashes to be enabled.
+
+### Offline checkpoints and weekly seals
+
+Title → Settings → Offline journey starts an unranked session. A checkpoint is written at wave entry and on pause. Continue restores input in short slices and opens paused. Each save is restricted to its original rules version, 216,000 ticks and 750,000 tape bytes. A new offline run replaces the previous checkpoint. Death clears it. Checkpoints never feed the leaderboard. Game files still need to be available when opening the site.
+
+The same panel displays one of four weekly personal objectives, a UTC attendance strip and streak. End a normal run or daily trial of at least a second to register. Practice, replay, offline runs and duels are excluded. Local storage is the only authority for these cosmetic rewards. Mastery silks in Picture tint the flying blades’ ribbons according to each unlocked mastery rank.
+
+Use `node scripts/verify/journal.mjs` after building. It also saves a moving player, reloads, restores the checkpoint and checks the exact position, seed, tick and unchanged history count.

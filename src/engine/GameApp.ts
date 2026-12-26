@@ -1,8 +1,10 @@
 /** Owns the renderer, the simulation, every visual system and the frame loop. */
 import { Group, MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
 import { RULES } from 'virtual:rules';
+import { weekly } from './weekly';
+import { checkpoint, clearCheckpoint, saveCheckpoint } from './checkpoint';
 import { openTape } from '../game/tape';
-import { archive, blankMastery, train, type Entry } from './history';
+import { archive, blankMastery, journal, train, type Entry } from './history';
 import { rehearse, PracticeStats, type Practice } from './practice';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
@@ -89,6 +91,8 @@ const keep = <T extends object>(old: T | null, next: T): T => (old && (Object.ke
 export class GameApp implements GameCommands {
   private readonly core = createSim();
   readonly sim = recorded(this.core);
+  private offline = false;
+  private restoring: { next: () => boolean; ticks: number } | null = null;
   private gains = blankMastery();
   private playback: { run: Entry; next: () => boolean; rate: number; goal: number | null } | null = null;
   readonly input: InputController;
@@ -469,6 +473,58 @@ export class GameApp implements GameCommands {
     this.setOut();
   }
 
+  localRun(resume: boolean): void {
+    if (!this.ctx || this.lost) return;
+    const saved = resume ? checkpoint(RULES) : null;
+    if (resume && !saved) return;
+    this.closeSettings();
+    this.clearUp();
+    this.offline = true;
+    this.toBeat = null;
+    this.accumulator = 0;
+    this.hud.set({ offline: true, checkpointNote: '' });
+    if (saved) {
+      try {
+        const bytes = Uint8Array.from(atob(saved.tape), c => c.charCodeAt(0));
+        this.restoring = { next: this.sim.resumeTape(bytes, saved.seed), ticks: saved.ticks };
+        this.hud.set({ screen: 'replay', checkpointNote: 'Restoring wave ' + saved.wave });
+      } catch { this.toTitle(); }
+    } else {
+      clearCheckpoint();
+      this.sim.startRun({ seed: Math.floor(Math.random() * 2 ** 31), biome: this.sim.state.biome, arms: this.hud.get().arms });
+      this.setOut();
+    }
+  }
+
+  private restoreSlice(): void {
+    const restore = this.restoring!;
+    try {
+      const deadline = performance.now() + 5;
+      while (this.core.state.tick < restore.ticks && performance.now() < deadline) {
+        if (!restore.next()) throw Error('Incomplete recording');
+        for (const event of this.sim.drainEvents()) {
+          if (event.type === 'biome') this.react(event);
+          if (event.type === 'runStart') for (const system of this.systems) system.onEvent?.(event, this.core.state);
+        }
+      }
+      if (this.core.state.tick >= restore.ticks) {
+        if (this.core.state.phase !== 'playing' || restore.next()) throw Error('Invalid snapshot length');
+        this.restoring = null;
+        this.setOut();
+        this.pause();
+      }
+    } catch {
+      this.toTitle();
+      this.hud.set({ screen: 'error', error: 'Could not read this offline checkpoint. Reload to start a new run.' });
+    }
+  }
+
+  private keepCheckpoint(): void {
+    if (!this.offline || this.restoring) return;
+    const saved = saveCheckpoint(RULES, this.sim.state, this.sim.snapshotTape());
+    this.hud.set({ checkpointNote: saved ? 'Offline checkpoint saved' : 'Unable to save checkpoint' });
+  }
+
   watch(run: Entry): void {
     if (!this.ctx || this.lost || run.rules !== RULES || !run.tape || this.hud.get().screen !== 'title') return;
     this.closeSettings();
@@ -554,6 +610,7 @@ export class GameApp implements GameCommands {
   }
 
   again(): void {
+    if (this.offline) { this.localRun(false); return; }
     const { practice } = this.hud.get();
     if (practice) this.practice(practice);
     else if (this.hud.get().onTrial) this.startDaily();
@@ -584,6 +641,9 @@ export class GameApp implements GameCommands {
   /** Before the next run or duel. The tape begins with how he strikes, so that has to be settled first. */
   private clearUp(): void {
     this.endRun();
+    this.offline = false;
+    this.hud.set({ offline: false, checkpointNote: '' });
+    if (this.settings.masterySilks) this.env.silkHits = journal().mastery;
     this.gains = blankMastery();
     this.training = null;
     this.sim.state.player.autoSlash = this.settings.autoSlash;
@@ -608,6 +668,7 @@ export class GameApp implements GameCommands {
     if (this.playback) { this.speed(0); return; }
     if (this.paused || this.lost || this.hud.get().screen !== 'playing' || this.sim.state.phase !== 'playing' || !this.ctx) return;
     this.paused = true;
+    this.keepCheckpoint();
     // The tab may be closed from here.
     writeSouls(this.hud.get().souls);
     this.saveBest();
@@ -681,8 +742,9 @@ export class GameApp implements GameCommands {
     if (this.lost) return;
     this.closePicture();
     this.endRun();
-    this.playback = null;
-    this.hud.set({ replay: null });
+    this.playback = this.restoring = null;
+    this.offline = false;
+    this.hud.set({ replay: null, offline: false, checkpointNote: '' });
     this.paused = false;
     this.input.release();
     this.input.enabled = false;
@@ -694,7 +756,7 @@ export class GameApp implements GameCommands {
   }
 
   setBiome(biome: BiomeId): void {
-    if (!this.playback) this.sim.setBiome(biome);
+    if (!this.playback && !this.restoring) this.sim.setBiome(biome);
   }
 
   openSettings(): void {
@@ -732,6 +794,7 @@ export class GameApp implements GameCommands {
     this.sound.setOutput(settings.output);
     this.rig.focusTarget = settings.focusTarget;
     this.env.adaptiveMirror = settings.adaptive;
+    this.env.silkHits = settings.masterySilks ? journal().mastery : null;
     this.env.finisher = settings.finisher && !this.motion.matches && settings.flashes !== 'off';
     this.env.patterns = settings.patterns;
     this.env.accents = settings.accents;
@@ -932,7 +995,8 @@ export class GameApp implements GameCommands {
     const { held } = this;
     if (held !== this.hud.get().awaits) this.hud.set({ awaits: held });
     if (held) this.accumulator = 0;
-    if (this.playback && !held) steps = this.advanceViewer(dt);
+    if (this.restoring && !held) this.restoreSlice();
+    else if (this.playback && !held) steps = this.advanceViewer(dt);
     else if (!this.paused && !this.frozen && !held) {
       this.halts.advance(dt);
       if (this.hitstop > 0) {
@@ -984,6 +1048,7 @@ export class GameApp implements GameCommands {
     for (const events of this.batches) {
       const delay = Math.min(0.032, batch++ * TICK);
       for (const event of events) {
+        if (event.type === 'waveStart' && this.offline) this.keepCheckpoint();
         if (event.type === 'lastStroke' && this.env.finisher) this.inkLeft = 0.5;
         if (event.type === 'runStart' || event.type === 'biome') this.inkLeft = 0;
         if (this.playback) {
@@ -1381,7 +1446,7 @@ export class GameApp implements GameCommands {
 
   /** Adds to the record what he meets, fells and forges, as long as it is in earnest. */
   private remember(event: GameEvent): void {
-    if (this.training || this.sim.state.phase !== 'playing') return;
+    if (this.offline || this.training || this.sim.state.phase !== 'playing') return;
     if (!this.sim.state.duel) train(this.gains, event);
     const { souls } = this.hud.get();
     let next = souls;
@@ -1396,13 +1461,17 @@ export class GameApp implements GameCommands {
 
   private saveBest(): void {
     const { result } = this;
-    if (this.playback || this.training || !this.running || this.sim.state.duel || isDaily(this.sim.state.seed) || !surpasses(result, this.hud.get().best)) return;
+    if (this.offline || this.playback || this.training || !this.running || this.sim.state.duel || isDaily(this.sim.state.seed) || !surpasses(result, this.hud.get().best)) return;
     writeRecord(result);
     this.hud.set({ best: result });
   }
 
   /** He has fallen or given up. Either way the run counts as far as it went. */
   private endRun(): void {
+    if (this.offline) {
+      if (this.sim.state.phase === 'dead') clearCheckpoint();
+      return;
+    }
     if (this.playback || this.training || !this.running) return;
     writeSouls(this.hud.get().souls);
     // A duel is between the two of them.
@@ -1411,6 +1480,7 @@ export class GameApp implements GameCommands {
     const tape = this.sim.takeTape();
     const result = outcomeOf(this.sim.state);
     this.ladder.finish(result, tape);
+    if (tape) weekly(Date.now(), result);
     if (tape && this.sim.state.tick > 0) archive({
       ...result, seed: this.sim.state.seed, ticks: this.sim.state.tick, taken: this.sim.state.stats.damageTaken,
       rules: RULES, at: Date.now(), downfall: this.sim.state.phase === 'dead' ? this.ledger.downfall : null,

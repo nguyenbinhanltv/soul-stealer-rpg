@@ -40,10 +40,34 @@ try {
     const pos = [sim.state.player.x, sim.state.player.z, sim.state.tick];
     app.toTitle();
     if (JSON.parse(localStorage.getItem('hon-kiem.history.v1')).entries.length !== 1) throw Error('Replay created a run');
-    app.dispose();
     return pos;
   });
   assert.deepEqual(after, before);
+  await page.evaluate(() => window.__HON_KIEM__.app.openSettings());
+  await page.getByText('New offline run', { exact: true }).click();
+  const saved = await page.evaluate(() => {
+    const { app, sim } = window.__HON_KIEM__;
+    app.input.stick.x = 0.72;
+    for (let i = 0; i < 220; i++) app.frame(1/60, false);
+    app.pause();
+    const state = [sim.state.player.x, sim.state.player.z, sim.state.tick, sim.state.seed];
+    app.toTitle();
+    return state;
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.__HON_KIEM__?.app.complete);
+  await page.evaluate(() => window.__HON_KIEM__.app.openSettings());
+  await page.getByText(/^Continue wave/).click();
+  await page.waitForFunction(() => window.__HON_KIEM__.hud.get().screen === 'paused');
+  const back = await page.evaluate(() => {
+    const { app, sim, hud } = window.__HON_KIEM__;
+    if (!hud.get().offline || JSON.parse(localStorage.getItem('hon-kiem.history.v1')).entries.length !== 1) throw Error('Invalid offline result');
+    const state = [sim.state.player.x, sim.state.player.z, sim.state.tick, sim.state.seed];
+    app.dispose();
+    return state;
+  });
+  assert.deepEqual(back, saved);
+  console.log('Restored offline checkpoint', back);
   assert.deepEqual(errors, []);
   console.log('Playback matched', before);
 } finally {

@@ -139,6 +139,7 @@ export class Environment {
   accents = false;
   patterns = false;
   finisher = false;
+  silkHits: Readonly<Record<'slash' | 'pierce' | 'crush', number>> | null = null;
   adaptiveMirror = false;
   /** The wind of autumn: its direction on the ground times its force. Set by whatever draws it. */
   readonly gale = new Vector2();

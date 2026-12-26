@@ -114,3 +114,46 @@ it('rehearses the chosen Warden pattern and saved synergy without a score tape',
   expect(moves.every(move => move === 'leap')).toBe(true);
   expect(sim.takeTape()).toBeNull();
 });
+
+it('continues a saved tape and records later input without double quantizing stick axes', async () => {
+  const { recorded, playTape } = await import('../src/game/tape');
+  const { saveCheckpoint, checkpoint, clearCheckpoint } = await import('../src/engine/checkpoint');
+  const data = new Map<string,string>();
+  vi.stubGlobal('localStorage', { getItem: (k: string) => data.get(k), setItem: (k: string,v: string) => data.set(k,v), removeItem: (k: string) => data.delete(k) });
+  const sim = recorded(createSim());
+  sim.startRun({ seed: 404 });
+  for (let tick = 0; tick < 450; tick++) {
+    if (tick === 200) sim.setBiome('summer');
+    sim.step({ ...IDLE, moveX: Math.sin(tick), moveZ: Math.cos(tick), dash: tick === 350 });
+  }
+  expect(saveCheckpoint('a', sim.state, sim.snapshotTape())).toBe(true);
+  expect(checkpoint('b')).toBeNull();
+  const file = checkpoint('a')!;
+  const restored = recorded(createSim());
+  const next = restored.resumeTape(Uint8Array.from(atob(file.tape), c => c.charCodeAt(0)), file.seed);
+  while (next()) restored.drainEvents();
+  expect(restored.state).toEqual(sim.state);
+  sim.step(IDLE);
+  restored.step(IDLE);
+  const test = createSim();
+  playTape(test, restored.takeTape()!, file.seed, () => test.drainEvents());
+  expect(test.state).toEqual(sim.state);
+  clearCheckpoint();
+  expect(checkpoint('a')).toBeNull();
+});
+
+it('counts UTC streaks once each day and rotates a personal challenge on Monday', async () => {
+  const { weekly } = await import('../src/engine/weekly');
+  const { outcomeOf } = await import('../src/game/replay');
+  const data = new Map<string,string>();
+  vi.stubGlobal('localStorage', { getItem: (k: string) => data.get(k), setItem: (k: string,v: string) => data.set(k,v) });
+  const sunday = Date.UTC(2026, 2, 1, 23, 59);
+  const run = outcomeOf(createSim().state);
+  Object.assign(run, { kills: 100, wave: 10, time: 610 });
+  run.details.bosses = 3;
+  for (let i = 0; i < 3; i++) weekly(sunday, run);
+  expect(weekly(sunday)).toMatchObject({ earned: true, streak: 1 });
+  expect(weekly(sunday + 60000)).toMatchObject({ earned: false, progress: 0, streak: 1 });
+  expect(weekly(sunday + 60000, run).streak).toBe(2);
+  expect(weekly(sunday + 4 * 86400000).streak).toBe(0);
+});

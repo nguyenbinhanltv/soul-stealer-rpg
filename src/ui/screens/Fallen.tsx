@@ -21,6 +21,7 @@ function WaveReached() {
   const time = useHud((s) => s.time);
   const best = useHud((s) => s.best);
   const { name, meaning } = rankAt(useHud((s) => s.rank));
+  const offline = useHud(s => s.offline);
   const practice = useHud((s) => s.practice);
   const onTrial = useHud((s) => s.onTrial);
   // The record already includes this run.
@@ -28,7 +29,7 @@ function WaveReached() {
   return (
     <div className="fallen__result">
       <p className="fallen__wave display">Wave {wave}</p>
-      <p className="fallen__best">{practice ? 'Sandbox' : onTrial ? DAILY.meaning : farthest || !best ? 'Your farthest run' : `Your farthest run: wave ${best.wave}, ${count(best.points)} points`}</p>
+      <p className="fallen__best">{offline ? 'Offline' : practice ? 'Sandbox' : onTrial ? DAILY.meaning : farthest || !best ? 'Your farthest run' : `Your farthest run: wave ${best.wave}, ${count(best.points)} points`}</p>
       <p className="fallen__rank">
         <span className="display" lang="vi">
           {name}
@@ -82,6 +83,7 @@ export function Fallen({ game, open }: MenuScreenProps<GameCommands>) {
     return () => clearTimeout(timer);
   }, []);
   const covered = useHud((s) => s.ladderOpen);
+  const offline = useHud(s => s.offline);
   const practice = useHud((s) => s.practice);
   const onTrial = useHud((s) => s.onTrial);
   useFocusWhen(open, root);
@@ -95,14 +97,14 @@ export function Fallen({ game, open }: MenuScreenProps<GameCommands>) {
       <WaveReached />
       <RunFigures />
       <div className="fallen__entry" inert={!armed}>
-        {practice ? <PracticeResult game={game} /> : <Signature game={game} />}
+        {offline ? 'Offline run ended' : practice ? <PracticeResult game={game} /> : <Signature game={game} />}
       </div>
       <div className="menu__actions" inert={!armed}>
         <Button ref={again} primary onClick={() => game.again()}>
           Rise again
         </Button>
         <div className="fallen__others">
-          {!practice && <Button onClick={() => game.openLadder(onTrial ? 'day' : 'all')}>Leaderboard</Button>}
+          {!offline && !practice && <Button onClick={() => game.openLadder(onTrial ? 'day' : 'all')}>Leaderboard</Button>}
           <Button onClick={() => game.toTitle()}>Back to title</Button>
         </div>
       </div>

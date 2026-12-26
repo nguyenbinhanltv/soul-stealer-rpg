@@ -250,6 +250,8 @@ export class BladeView {
   private readonly last = new Vector3();
   private form: Form;
   private roll = 0;
+  private static readonly dyes = [new Color('#71dec6'), new Color('#fff4d0'), new Color('#ffa743')];
+  private family: BladeState['archetype'] = 'slash';
   private tier: BladeTier = 1;
   private color = FAMILY_COLORS.slash;
   private age = 0;
@@ -393,6 +395,8 @@ export class BladeView {
     air.copy(wind);
     air.x -= Math.sin(facing) * LEE;
     air.z -= Math.cos(facing) * LEE;
+    const hits = this.env.silkHits?.[this.family] ?? 0;
+    const dye = hits >= 50 ? BladeView.dyes[hits >= 1000 ? 2 : hits >= 250 ? 1 : 0] : null;
     for (let i = 0; i < ribbons.length; i++) {
       const hem = this.form.hems[i];
       if (!hem) break;
@@ -401,7 +405,7 @@ export class BladeView {
       if (!silk.hem) silk.hang(hem, knot);
       silk.hem = hem;
       silk.update(dt, knot, air);
-      silks.draw(silk, this.tint ?? (this.tier === MAX_TIER ? GOLD : this.color), mesh.scale.x, here);
+      silks.draw(silk, this.tint ?? dye ?? (this.tier === MAX_TIER ? GOLD : this.color), mesh.scale.x, here);
     }
   }
 
@@ -425,6 +429,7 @@ export class BladeView {
 
   /** Puts on the shape that belongs to the blade's tier. */
   private wear({ archetype, tier }: BladeState): void {
+    this.family = archetype;
     this.tier = tier;
     this.color = this.tint ?? FAMILY_COLORS[archetype];
     this.embers.gold.value.copy(tier === MAX_TIER && !this.tint ? GOLD : NONE);

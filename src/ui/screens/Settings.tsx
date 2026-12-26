@@ -37,6 +37,7 @@ const PARTS: readonly { title: string; lines: readonly Line[] }[] = [
     lines: [
       { field: 'quality', label: 'Quality' },
       { field: 'adaptive', label: 'Adaptive quality', hint: 'Adjust sharpness and reflections when frames run long' },
+      { field: 'masterySilks', label: 'Mastery silks', hint: 'Jade, ivory and amber ribbons for earned blade seals' },
       { field: 'finisher', label: 'Ink finish', hint: 'Brush stroke on the final cut. Respects reduced motion.' },
       { field: 'accents', label: 'Ink accents', hint: 'Extra sword trail and crests on elite foes' },
       { field: 'shake', label: 'Camera shake' },
