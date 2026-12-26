@@ -14,6 +14,17 @@ try {
   await page.addInitScript(() => localStorage.setItem('hon-kiem.settings', JSON.stringify({ version: 1, chosen: { quality: 'low', looks: false, patterns: true, focusTarget: true } })));
   await page.goto(server.resolvedUrls.local[0] + '?automation');
   await page.waitForFunction(() => window.__HON_KIEM__?.app.complete);
+  const count = () => page.evaluate(async () => {
+    const db = await new Promise((resolve,reject) => {
+      const open = indexedDB.open('hon-kiem-saves');
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = reject;
+    });
+    const request = db.transaction('records').objectStore('records').get('hon-kiem.history.v1');
+    const raw = await new Promise((resolve,reject) => {request.onsuccess = () => resolve(request.result); request.onerror = reject;});
+    db.close();
+    return JSON.parse(raw).entries.length;
+  });
   const before = await page.evaluate(() => {
     const { app, sim } = window.__HON_KIEM__;
     cancelAnimationFrame(app.raf);
@@ -39,10 +50,11 @@ try {
     app.frame(0);
     const pos = [sim.state.player.x, sim.state.player.z, sim.state.tick];
     app.toTitle();
-    if (JSON.parse(localStorage.getItem('hon-kiem.history.v1')).entries.length !== 1) throw Error('Replay created a run');
+
     return pos;
   });
   assert.deepEqual(after, before);
+  assert.equal(await count(),1);
   await page.evaluate(() => window.__HON_KIEM__.app.openSettings());
   await page.getByText('New offline run', { exact: true }).click();
   const saved = await page.evaluate(() => {
@@ -54,6 +66,8 @@ try {
     app.toTitle();
     return state;
   });
+  await page.waitForFunction(() => window.__HON_KIEM__.hud.get().screen === 'title');
+  assert.equal(await count(),1);
   await page.reload();
   await page.waitForFunction(() => window.__HON_KIEM__?.app.complete);
   await page.evaluate(() => window.__HON_KIEM__.app.openSettings());
@@ -61,12 +75,13 @@ try {
   await page.waitForFunction(() => window.__HON_KIEM__.hud.get().screen === 'paused');
   const back = await page.evaluate(() => {
     const { app, sim, hud } = window.__HON_KIEM__;
-    if (!hud.get().offline || JSON.parse(localStorage.getItem('hon-kiem.history.v1')).entries.length !== 1) throw Error('Invalid offline result');
+    if (!hud.get().offline) throw Error('Invalid offline result');
     const state = [sim.state.player.x, sim.state.player.z, sim.state.tick, sim.state.seed];
     app.dispose();
     return state;
   });
   assert.deepEqual(back, saved);
+  assert.equal(await count(),1);
   console.log('Restored offline checkpoint', back);
   assert.deepEqual(errors, []);
   console.log('Playback matched', before);

@@ -2,6 +2,7 @@
 import { Group, MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
 import { RULES } from 'virtual:rules';
 import { cueDelay, stamp, type Presented } from './combatClock';
+import { flushed } from '../storage/database';
 import { weekly } from './weekly';
 import { checkpoint, clearCheckpoint, saveCheckpoint } from './checkpoint';
 import { openTape } from '../game/tape';
@@ -523,7 +524,10 @@ export class GameApp implements GameCommands {
   private keepCheckpoint(): void {
     if (!this.offline || this.restoring) return;
     const saved = saveCheckpoint(RULES, this.sim.state, this.sim.snapshotTape());
-    this.hud.set({ checkpointNote: saved ? 'Offline checkpoint saved' : 'Unable to save checkpoint' });
+    this.hud.set({ checkpointNote: saved ? 'Saving…' : 'Unable to save checkpoint' });
+    if (saved) void flushed().then(ok => {
+      if (this.offline && !this.disposed) this.hud.set({ checkpointNote: ok ? 'Offline checkpoint saved' : 'Unable to save checkpoint' });
+    });
   }
 
   watch(run: Entry): void {
