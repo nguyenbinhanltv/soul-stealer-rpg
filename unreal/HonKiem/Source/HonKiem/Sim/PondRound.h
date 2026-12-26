@@ -4,7 +4,7 @@
 #include "SpringOffer.h"
 #include "SpringGrove.h"
 #include "SpringOrdeal.h"
-#include "SpringShots.h"
+#include "SpringBell.h"
 #include "SpringCrescent.h"
 #include "PondSoul.h"
 
@@ -16,7 +16,7 @@ enum class PondCue
     Still, Collected, Died, Won, Tossed, Landed, Collision, Sheathe, Lock,
     VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter, AutoSlash, Sheathed, RunStart, WaveStart, Spawn, GaugeFull, EdgeFull, BladeGained, BladeMerged, GroundImpact, RecallCleave, Crescent, WheelReady, WheelForm, WheelTurn, WheelRelease,
     WaveClear, Offer, Blessing, BambooRise, BoltWindup, BoltAttack, Shoot, BoltEnd, Turned, ReturnEnd, RankUp, IntentReady, RideStart, RideEnd,
-    Ordeal, Skyfall, Heal, OrdealPassed
+    Ordeal, Skyfall, Heal, OrdealPassed, Toll, TollReady
 };
 
 enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall, Crush, Cleave, Crescent, WheelCut, Deflect, Ride };
@@ -58,6 +58,7 @@ struct PondRound
     SpringOrdeal Storm;
     SpringGrove Grove;
     SpringShots Shots;
+    SpringBell Chime;
     SpringArsenal Arsenal;
     bool WheelReady = false;
     std::vector<PondSoul> Souls;
@@ -111,6 +112,7 @@ struct PondRound
         Storm = {};
         Grove = {};
         Shots = {};
+        Chime = {};
         DamageDealt = DamageTaken = Fervor = 0;
         State = RoundState::Playing;
         Foes.clear();
@@ -406,7 +408,7 @@ struct PondRound
         }
     }
 
-    void Step(const Input& Command)
+    void Step(const Input& Command, bool Fighting = true)
     {
         Events.clear();
         if (State != RoundState::Playing) return;
@@ -429,6 +431,7 @@ struct PondRound
         }
         if (Command.Down(ToggleAuto)) Events.push_back({PondCue::AutoSlash, 0, double(!Hero.AutoSlash)});
         const auto Origin = Hero.Pose;
+        const bool Winding = Hero.Act == Action::Slash && !Hero.Sword.Landed;
         const bool Charged = Arsenal.Edge == 12 && Hero.Act == Action::Slash &&
             !Hero.Sword.Landed && Hero.Sword.Combo == 2;
         auto RideHit = [&](PondHusk& Foe, Strike Blow, bool Wound) { Hit(Foe, Blow, HitSource::Ride, Wound); };
@@ -446,6 +449,7 @@ struct PondRound
             if (!Pair->Ride.Move(Hero, Command, Pair->Blades, Foes, Power(), Called, RideHit))
                 Events.push_back({PondCue::RideEnd, Id});
         });
+        if (Winding && Hero.Sword.Landed && Chime.Blade(Origin, Hero.Sword)) Events.push_back({PondCue::Toll});
         if (Charged && Hero.Sword.Landed)
         {
             Arsenal.Edge = 0;
@@ -511,6 +515,7 @@ struct PondRound
         Shots.Home(Foes, [&](PondHusk& Foe, Strike Blow) { Hit(Foe, Blow, HitSource::Deflect); },
                    [&]() { Events.push_back({PondCue::ReturnEnd}); });
         if (Target.Update(Hero, Foes, Command.Down(CycleTarget))) Events.push_back({PondCue::Lock, Target.Id});
+        bool HeavyAtBell = false;
         if (Pair)
         {
             Pair->Ride.Watch(Hero, Pair->Blades);
@@ -551,6 +556,8 @@ struct PondRound
                 {
                     const auto& B = Pair->Blades[Id];
                     Events.push_back({PondCue::GroundImpact});
+                    if (Length(Bell.X - B.Aim.X, Bell.Z - B.Aim.Z) <= Bell.Radius + 2.6 * B.Scale())
+                        HeavyAtBell = true;
                     Rings.push_back({++LastId, B.Aim.X, B.Aim.Z, 0.4, 2.6 * B.Scale() * 1.25});
                     return;
                 }
@@ -577,6 +584,9 @@ struct PondRound
                 Hit(Foe, Blow, Source, Wound);
             }, RideHit);
         }
+        if (Chime.DashInto(Hero) || (HeavyAtBell && Chime.Ring(false))) Events.push_back({PondCue::Toll});
+        if (Chime.Advance(Foes, Shots, Fighting, [&] { Events.push_back({PondCue::BoltEnd}); }))
+            Events.push_back({PondCue::TollReady});
         for (auto& Stalk : Grove.Stalks)
         {
             const double Before = Stalk.Age;

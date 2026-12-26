@@ -29,6 +29,7 @@ struct PondHusk
 {
     double Radius = 0.45, Speed = 3.9;
     bool Wisp = false;
+    double Tolled = 0;
     int Wounds = 0, MaxHealth = 66;
     int Id = 0;
     Body Pose;
@@ -364,7 +365,10 @@ struct PondHusk
     {
         if (!Target().Hittable) return 0;
         if (Wisp) Contact.Push /= 0.9;
+        const bool Bonus = Tolled > 0;
+        if (Bonus) ++Life.Souls;
         const int Damage = Life.Receive(Contact, Random, Released);
+        if (Bonus) --Life.Souls;
         if (!Surging && PushSpeed() >= 4.9)
         {
             Surging = std::make_shared<Surge>(Id);

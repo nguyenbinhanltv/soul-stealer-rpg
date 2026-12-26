@@ -29,7 +29,7 @@ struct SpringRun
     void Step(const Input& Command)
     {
         auto& C = Combat;
-        C.Step(Command);
+        C.Step(Command, Fighting);
         if (C.Tick == 1) C.Events.insert(C.Events.begin(), PondEvent{PondCue::RunStart});
         Waves();
         C.DrainFervor();

@@ -120,6 +120,9 @@ static int Replay(const char* File)
             Fields(C.Gifts.Time);
             for (const auto& B : C.Gifts.Flowers) Fields(int(B.Kind), B.X, B.Z, B.Held);
         }
+        Fields(C.Chime.Charge, C.Chime.Age, C.Chime.Heard.size());
+        for (const int Id : C.Chime.Heard) Fields(Id);
+        for (const auto& F : C.Foes) Fields(F.Tolled);
         const auto& O = C.Storm;
         Fields(int(O.Phase));
         if (O.Phase != SpringOrdeal::Stage::Clear)
