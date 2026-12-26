@@ -1,3 +1,4 @@
+import { steadyMirror } from './reflectionHistory';
 import { iceSites } from './iceLut';
 import { reflectionScale } from '../quality';
 /**
@@ -403,13 +404,23 @@ export function createWater(ctx: RenderContext): SceneSystem {
   const reflectedArea = new Frustum(), reflectedProjection = new Matrix4();
   const lastView = new Matrix4(), lastLens = new Matrix4();
   let reflected = false;
+  let skipped=false, since=Infinity, surface=Infinity, fast=true;
   const renderReflection = () => {
     renderer.getDrawingBufferSize(frameSize);
     const scale = reflectionScale(frameSize.x, frameSize.y, ctx.quality, ctx.env.adaptiveMirror);
     const width = Math.max(1, Math.round(frameSize.x * scale));
     const height = Math.max(1, Math.round(frameSize.y * scale));
+    // uMirror still projects world points through the last rendered camera.
+    if (ctx.env.temporal && ctx.quality.level==='medium' && !meter.timing &&
+        !fast && !skipped && since<.04 && surface===SURFACE.y &&
+        width===target.width && height===target.height && lastLens.equals(camera.projectionMatrix)
+        && steadyMirror(camera.matrixWorld,lastView)) {
+      skipped=true;
+      return;
+    }
     if (reflected && width === target.width && height === target.height &&
         lastView.equals(camera.matrixWorld) && lastLens.equals(camera.projectionMatrix)) return;
+    skipped=false; since=0; surface=SURFACE.y;
     reflected = true;
     lastView.copy(camera.matrixWorld);
     lastLens.copy(camera.projectionMatrix);
@@ -466,9 +477,9 @@ export function createWater(ctx: RenderContext): SceneSystem {
 
   return {
     name: 'water',
-    onContextRestored() { reflected = false; },
+    onContextRestored() { since=Infinity; reflected = false; },
     onEvent(event: GameEvent) {
-      reflected = false;
+      since=Infinity; reflected = false;
       switch (event.type) {
         case 'dash':
           splash(event.x, event.z, 0.75, 2.6, 1.1);
@@ -608,6 +619,8 @@ export function createWater(ctx: RenderContext): SceneSystem {
         }
         material.needsUpdate = true;
       }
+      since+=frame.dt;
+      fast=!!sim.boss || sim.player.action==='dash' || sim.player.action==='issen' || sim.projectiles.length>0;
       if (frame.dt || frame.simDt) reflected = false;
       const { player } = sim;
       const still = sim.fox?.still ?? 0;
@@ -690,7 +703,7 @@ export function createWater(ctx: RenderContext): SceneSystem {
       if (ctx.quality.reflection > 0) renderReflection();
     },
     setQuality(quality) {
-      reflected = false;
+      since=Infinity; reflected = false;
       const on = quality.reflection > 0;
       if (on === 'REFLECT' in material.defines) return;
       if (on) material.defines.REFLECT = '';
