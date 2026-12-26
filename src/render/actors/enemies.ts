@@ -51,16 +51,17 @@ export function createEnemies(ctx: RenderContext, kinds: readonly CrowdKind[], w
   for (const kind of kinds) {
     species[kind] = new Species(ctx, kind, HALVED[kind], kind === 'warden' ? warden : undefined);
     idle[kind] = Array.from({ length: POOL[kind] }, () => build(kind));
-    // Drawn once at a size nobody can see, so the first of its kind arrives without a hitch.
-    for (const view of idle[kind]) {
-      view.rehearse();
-      view.model.scale.setScalar(1e-4);
-      scene.add(view.model);
-    }
+    // Materials and geometry are shared per species. Warm one representative
+    // without uploading a unique bone texture for every unused copy.
+    const view = idle[kind][0];
+    view.rehearse();
+    view.model.scale.setScalar(1e-4);
+    scene.add(view.model);
   }
 
   const take = (enemy: EnemyState, kind: CrowdKind) => {
     const view = idle[kind].pop() ?? build(kind);
+    if (frames === 1) view.leave(); // release any rehearsal halves before a direct jump to a boss
     view.take(enemy);
     views.set(enemy.id, view);
     active.push(view);
