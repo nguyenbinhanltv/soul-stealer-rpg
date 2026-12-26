@@ -98,3 +98,26 @@ The production build now writes optional packed GLBs and a separate packed.json 
 For the offline experiment run `BASISU=/path/to/basisu python3 scripts/assets/texture-trial.py` with Pillow installed. Basis Universal v1.15 validated all four UASTC KTX2 files with mipmaps. They total 7,051,862 bytes vs 1,253,540 for WebP. Runtime transcoding, mobile VRAM use, brush mips and sword alpha parity remain unverified. Keep the WebP texture path on production. No change to CSP.
 
 Adaptive Medium limits the mirror to about 320,000 pixels. High and fixed presets keep their resolution. The oblique mirror already culls stands by frustum. Repeated redraws at the same game and environment time reuse the target only with matching view, lens and size. Events, quality changes, restore and advancing either clock invalidate it.
+
+## Roadmap release, PRs #5–10
+
+Two alternating pairs compare a fresh build of `b4bcfc5` against the PR #10 candidate built before the optional Mastery silks toggle was added. The final build adds 466 decoded bytes across the entry and GameApp chunks. The table describes the measured candidate. Each pair ran the old build first. Local Chromium with SwiftShader, 480 × 270, DPR 1, fixed Low, original GLBs. The profiler recorded 115 frames per run and dropped the first ten. These numbers describe software rendering on a shared machine. The earlier FPS improvement at the top of this document belongs to an earlier release.
+
+| Measurement | Before 1 | Candidate 1 | Before 2 | Candidate 2 |
+| --- | ---: | ---: | ---: | ---: |
+| Response body bytes through title | 12,454,668 | 12,486,404 | 12,454,668 | 12,486,404 |
+| Title / all encounters ready, s | 5.67 / 11.49 | 7.10 / 10.03 | 6.34 / 10.38 | 7.23 / 10.26 |
+| Mean / p99 frame, ms | 536.4 / 1823.5 | 507.6 / 1735.3 | 522.3 / 1536.4 | 550.8 / 1669.1 |
+| Mean FPS / 1% low | 1.864 / 0.513 | 1.970 / 0.521 | 1.915 / 0.623 | 1.815 / 0.528 |
+| Median CPU submission, ms | 6.6 | 6.5 | 6.5 | 7.0 |
+| Mean draw calls | 94.49 | 94.49 | 94.49 | 94.49 |
+| Mean triangles | 873,435 | 865,334 | 873,435 | 865,334 |
+| Mean shadow triangles | 438,302 | 430,201 | 438,302 | 430,201 |
+| Peak geometries / textures / programs | 101 / 71 / 136 | 101 / 71 / 136 | 101 / 71 / 136 | 101 / 71 / 136 |
+| V8 pauses over 5 ms / worst pause, ms | 2 / 51.9 | 2 / 19.4 | 3 / 16.1 | 2 / 32.8 |
+
+The candidate reached the title 0.89–1.43 s later and finished preparing late encounters 0.12–1.46 s earlier. The extra 31,736 response bytes include resources that finished by the title mark. Decoded JS increased by 25,955 bytes. Shadow triangles fell 1.85% on Low. FPS, tail latency and GC moved in opposite directions between pairs. Test the Sandbox benchmark on physical phones before drawing conclusions about battery or smoothness.
+
+Two alternatives were tested locally. A worker matched all 44 sample buffers against the fallback but added an 11 kB script without a consistent title improvement. Waiting for audio ahead of shader compilation reached the title in 5.76 and 5.36 s but delayed full readiness to 12.52 and 12.48 s. Both alternatives were dropped. The shipped loader overlaps audio with shader compilation.
+
+All three High slash PNGs matched the pre-roadmap captures byte for byte. The winter encounter matched the 32 × 18 regression signature. After WebGL recovery and disposal the renderer reported zero geometries and textures. The opt-in effects require a separate visual playtest.

@@ -3,7 +3,8 @@ import { useHud, type GameCommands } from '../store';
 
 export function Replay({ game }: { game: GameCommands }) {
   const view = useHud(s => s.replay);
-  if (!view) return null;
+  const note = useHud(s => s.checkpointNote);
+  if (!view) return <section className="replay-bar">{note}<Button onClick={() => game.toTitle()}>Cancel</Button></section>;
   const { tick, length, rate, seeking } = view;
   return <section className="replay-bar" aria-label="Replay">
     <span>{seeking ? 'Seeking' : 'Replay'} · {(tick / 60).toFixed(1)} / {(length / 60).toFixed(1)} s</span>

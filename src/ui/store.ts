@@ -185,6 +185,8 @@ export interface HudState {
   fight: FightSample | null;
   /** The fight waits for a model that is still being loaded. */
   awaits: boolean;
+  offline: boolean;
+  checkpointNote: string;
   replay: { tick: number; length: number; rate: number; seeking: boolean } | null;
   coaching: string;
   preparing: string;
@@ -274,6 +276,8 @@ export const INITIAL_HUD: HudState = {
   perf: { fps: 0, frameMs: 0, scriptMs: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, programs: 0, dpr: 1, passes: null },
   fight: null,
   awaits: false,
+  offline: false,
+  checkpointNote: '',
   replay: null,
   coaching: '',
   preparing: 'Preparing encounter…',
@@ -312,6 +316,7 @@ export function useHud<T>(select: (state: HudState) => T): T {
 
 /** What the interface can ask of the game. */
 export interface GameCommands {
+  localRun(resume: boolean): void;
   watch(run: import('../engine/history').Entry): void;
   seek(tick: number): void;
   speed(rate: number): void;

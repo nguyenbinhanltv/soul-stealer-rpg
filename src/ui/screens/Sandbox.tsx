@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
-import type { Practice } from '../../engine/practice';
-import { BIOME_NAMES, BIOME_ORDER } from '../../game/config';
+import { readPlan, savePlan, type Practice } from '../../engine/practice';
+import { BLESSINGS, BONDS, FORMATIONS, FORMATION_ORDER, RELICS, BIOME_NAMES, BIOME_ORDER } from '../../game/config';
 import { useFocusWhen } from '../hooks';
 import { Button } from '../parts/Button';
 import { Choice } from '../parts/Choice';
@@ -18,12 +18,18 @@ export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
   useFocusWhen(open, begin);
   const biome = useHud(s => s.biome);
   const [setup, set] = useState<Practice>({ biome, wave: 1, safe: true, blade: 'standard' });
+  const [message, notify] = useState('');
+  const bond = setup.bond && BONDS[setup.bond];
+  const relic = setup.blade !== 'standard' && RELICS[setup.blade];
   const rows = [
     { label: 'Season', options: seasons, value: setup.biome, change: (id: string) => set({ ...setup, biome: id as Practice['biome'] }) },
-    { label: 'Starting wave', options: waves, value: String(setup.wave), change: (id: string) => set({ ...setup, wave: Number(id) }) },
+    { label: 'Starting wave', options: waves, value: String(setup.wave), change: (id: string) => set({ ...setup, wave: Number(id), pattern: undefined }) },
+    { label: 'Warden drill · wave 5', options: [option('none','Off'), option('cleave','Cleave'), option('leap','Leap'), option('barrage','Barrage')], value: setup.pattern ?? 'none', change: (id: string) => set({ ...setup, wave: id === 'none' ? setup.wave : 5, pattern: id === 'none' ? undefined : id as Practice['pattern'] }) },
     { label: 'Extra tier V blade', options: blades, value: setup.blade, change: (id: string) => set({ ...setup, blade: id as Practice['blade'] }) },
     { label: 'Dash direction', options: [option('live', 'When moving'), option('hold', 'When pressed')], value: setup.holdDash ? 'hold' : 'live', change: (id: string) => set({ ...setup, holdDash: id === 'hold' }) },
     { label: 'Benchmark', options: [option('normal', 'Frame time'), option('gpu', 'GPU timing')], value: setup.diagnostics ? 'gpu' : 'normal', change: (id: string) => set({ ...setup, diagnostics: id === 'gpu' }) },
+    { label: 'Formation', options: FORMATION_ORDER.map(id => option(id, FORMATIONS[id].meaning)), value: setup.formation ?? 'peacock', change: (id: string) => set({ ...setup, formation: id as Practice['formation'] }) },
+    { label: 'Blessing bond', options: [option('none','No bond'), ...Object.keys(BONDS).map(id => option(id))], value: setup.bond ?? 'none', change: (id: string) => set({ ...setup, bond: id === 'none' ? undefined : id as Practice['bond'] }) },
     { label: 'Damage', options: protection, value: setup.safe ? 'safe' : 'normal', change: (id: string) => set({ ...setup, safe: id === 'safe' }) },
   ];
   return (
@@ -41,6 +47,17 @@ export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
                 <Choice label={label} className="choice--words" options={options} value={value} onChange={change} />
               </div>
             ))}
+          </section>
+          <section className="settings__part">
+            <h3 className="menu__label">Build codex</h3>
+            <p>{FORMATIONS[setup.formation ?? 'peacock'].rule}</p>
+            {bond && <p>{bond.pair.map(id => BLESSINGS[id].meaning).join(' + ')} · {bond.effect}</p>}
+            {relic && <p>{relic.name} · {relic.rule}</p>}
+            <div className="settings__line">
+              <Button onClick={() => notify(savePlan(setup) ? 'Saved blade, formation and bond' : 'Storage unavailable')}>Save build</Button>
+              <Button onClick={() => { const plan = readPlan(); set({ ...setup, ...plan }); notify(plan.blade ? 'Build ready' : 'No saved build'); }}>Load build</Button>
+            </div>
+            <p role="status">{message}</p>
           </section>
           <p className="settings__hint">Pause to export JSON. GPU timing may slow the game and needs browser support.</p>
         </div>
@@ -62,6 +79,7 @@ export function PracticeResult({ game }: { game: GameCommands }) {
       Sandbox · {practice.safe ? 'Invincible' : sample.hits + ' hits'} · {sample.frames} frames
       <br />
       {sample.fps ?? '–'} FPS · {sample.low === null ? '1% low after 100 frames' : sample.low + ' FPS 1% low · ' + sample.p99ms + ' ms p99'}
+      {practice.pattern && <><br />{practice.pattern} · {sample.reactions}/{sample.warnings} responses · mean {sample.reactionMs ?? '–'} ms</>}
       <br />Parry · {sample.parries} contacts / {sample.attempts} timed presses
       <br />{sample.feedback || 'Tap slash in the final 280 ms before a marked blow.'}
       <br />{sample.droppedTicks} dropped ticks · <button type="button" onClick={() => game.exportBenchmark()}>Export JSON</button>

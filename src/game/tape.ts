@@ -110,6 +110,8 @@ class Recorder {
 export interface RecordedSim extends Sim {
   /** Ends the recording and hands it over. Null if there is none, or if a debug shortcut had a hand in the run. */
   takeTape(): Uint8Array<ArrayBuffer> | null;
+  snapshotTape(): Uint8Array<ArrayBuffer> | null;
+  resumeTape(bytes: Uint8Array, seed: number): () => boolean;
 }
 
 /** The same simulation, which writes down what it is given. */
@@ -130,11 +132,21 @@ export function recorded(sim: Sim): RecordedSim {
         },
       ]),
     ) as unknown as SimDebug;
-  return {
+  let restoring = false;
+  const self: RecordedSim = {
     state: sim.state,
+    snapshotTape: () => recorder?.end() ?? null,
+    resumeTape(bytes, seed) {
+      // Decoded axes already represent integer steps. Do not truncate a second time.
+      const next = openTape(self, bytes, seed);
+      return () => {
+        restoring = true;
+        try { return next(); } finally { restoring = false; }
+      };
+    },
     step(input) {
-      const x = stepsOf(input.moveX);
-      const z = stepsOf(input.moveZ);
+      const x = restoring ? Math.round(input.moveX * STEPS) : stepsOf(input.moveX);
+      const z = restoring ? Math.round(input.moveZ * STEPS) : stepsOf(input.moveZ);
       let keys = 0;
       for (let i = 0; i < KEYS.length; i++) {
         steady[KEYS[i]] = input[KEYS[i]];
@@ -175,6 +187,7 @@ export function recorded(sim: Sim): RecordedSim {
       return tape;
     },
   };
+  return self;
 }
 
 /** Gives a tape back. Whatever is wrong with it ends in an error, because it comes from outside. */
