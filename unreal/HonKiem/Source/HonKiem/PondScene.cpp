@@ -151,7 +151,7 @@ bool APondScene::LoadPond()
             return false;
         }
     }
-    return Parts.Num() == 43;
+    return Parts.Num() == 43 && Spring(Scene);
 }
 
 void APondScene::Illuminate(FVector Towards, FColor Color, float Intensity, bool Shadows)
@@ -202,7 +202,7 @@ void APondScene::CalcCamera(float DeltaTime, FMinimalViewInfo& View)
     Settings.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
     Settings.AutoExposureApplyPhysicalCameraExposure = false;
     Settings.bOverride_AutoExposureBias = true;
-    Settings.AutoExposureBias = 1.0f;
+    Settings.AutoExposureBias = -0.48f;
     Settings.bOverride_MotionBlurAmount = true;
     Settings.MotionBlurAmount = 0;
 }
@@ -210,6 +210,7 @@ void APondScene::CalcCamera(float DeltaTime, FMinimalViewInfo& View)
 void APondScene::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    Flicker(GetWorld()->GetTimeSeconds());
 #if !UE_BUILD_SHIPPING
 #if WITH_EDITOR
     if (bCapture && (FAssetCompilingManager::Get().GetNumRemainingAssets() ||

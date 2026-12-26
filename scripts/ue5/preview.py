@@ -72,11 +72,25 @@ def bundle(folder, manifest, recipe):
         if (root / file).resolve() != (root / file).absolute():
             raise ValueError('linked surface ' + file)
         files[file] = digest(root / file)
+    spring = read(folder / 'spring.json')
+    if (len(spring['lotus']), len(spring['reeds']), len(spring['lanterns'])) != (29, 23, 12):
+        raise ValueError('spring anchors')
+    if spring['noise'] != '87a64b73b4630245649963c813d2ae4c782bcb051cb0a7833bf6a31756e7d0dc':
+        raise ValueError('spring noise')
+    objects['Spring'] = {}
+    for entry in read(folder / 'spring-packages.json'):
+        file = package_name('Spring', entry)
+        if (root / file).resolve() != (root / file).absolute():
+            raise ValueError('linked material ' + file)
+        files[file] = digest(root / file)
+        objects['Spring'][entry.split('.')[-1]] = entry
+    if set(objects['Spring']) != {'PondWater', 'PondNoise', 'PondHalo'}:
+        raise ValueError('spring material set')
     for row in manifest['entities']:
         if row['node'] not in objects[row['asset']]:
             raise ValueError('unresolved node ' + row['id'])
     return dict(revision=manifest['revision'], version=manifest['version'], engine=version,
-                entities=manifest['entities'], objects=objects, packages=files)
+                entities=manifest['entities'], objects=objects, packages=files, spring=spring)
 
 
 def publish(folder, project, data):

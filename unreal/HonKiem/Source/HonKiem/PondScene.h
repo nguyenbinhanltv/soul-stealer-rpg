@@ -5,6 +5,8 @@
 #include "PondScene.generated.h"
 
 class UAnimSequence;
+class UMaterialInstanceDynamic;
+class UPointLightComponent;
 class USkeletalMeshComponent;
 class FJsonObject;
 
@@ -30,7 +32,18 @@ private:
     UPROPERTY()
     TMap<FString, TObjectPtr<UAnimSequence>> Clips;
 
+    UPROPERTY()
+    TArray<TObjectPtr<UMaterialInstanceDynamic>> Lamps;
+
+    UPROPERTY()
+    TArray<TObjectPtr<UMaterialInstanceDynamic>> Halos;
+
+    UPROPERTY()
+    TArray<TObjectPtr<UPointLightComponent>> Lights;
+
     bool LoadPond();
+    bool Spring(const TSharedPtr<FJsonObject>& Scene);
+    void Flicker(double Time);
     bool Place(const TSharedPtr<FJsonObject>& Row, const TSharedPtr<FJsonObject>& Objects);
     void Illuminate(FVector Towards, FColor Color, float Intensity, bool Shadows);
 
