@@ -11,6 +11,7 @@ import { paths, pages } from '../../engine/manual';
 export function Journal({ game }: { game: GameCommands }) {
   const [book] = useState(pages);
   const [{ entries, mastery }] = useState(journal);
+  const best=entries.filter(e=>e.tape && compatible(e.rules,RULES)).sort((a,b)=>b.points-a.points||b.wave-a.wave)[0];
   const [week, refresh] = useState(() => weekly());
   const { current, previous } = week;
   const delta = (value:number, last:number) => previous.runs ? ' (' + (value>last ? '+' : '') + (value-last) + ')' : '';
@@ -54,6 +55,7 @@ export function Journal({ game }: { game: GameCommands }) {
     <p className="settings__hint">Earn new seals at 50, 250 and 1,000 damaging blade hits. Seals give no combat bonus.</p>
     {Object.entries(mastery).map(([family, hits]) => <p className="settings__label" key={family}>{family} · {titleFor(hits)} · {hits}</p>)}
     <h3 className="menu__label">Run journal</h3>
+    {best && <Button onClick={()=>game.raceGhost(best)}>Race Ghost · {best.points} pts · unranked</Button>}
     {!entries.length && <p className="settings__hint">Your last ten runs will appear here. Practice and duels are separate.</p>}
     {entries.map((run, i) => <details key={i}>
       <summary>Wave {String(run.wave)} · {run.points} points · {new Date(run.at).toLocaleDateString()}</summary>

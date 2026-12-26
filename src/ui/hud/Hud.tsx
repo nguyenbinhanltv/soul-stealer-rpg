@@ -27,6 +27,7 @@ function Radar(){
 
 export function Hud({ game, active, touch }: HudProps) {
   const root = useRef<HTMLDivElement>(null);
+  const rival = useHud(s=>s.rivalDelta);
   const stance = useHud(s=>s.practice?.arts ? s.stance : undefined);
   const duel = useHud((s) => s.duel);
   const { headline, notes, spoken, dispatch } = useBanners();
@@ -58,6 +59,7 @@ export function Hud({ game, active, touch }: HudProps) {
         <Vitals />
         <Arsenal game={game} touch={touch} />
       </div>
+      {active && rival && <div style={{position:'absolute',top:'32%',right:'4%',background:'#13262bdf',color:'#aee9ef',padding:'4px 8px'}}>{rival}</div>}
       {active && <Radar/>}
       {active && stance && <button type="button" className="button" style={{position:'absolute',right:'3%',top:'34%',pointerEvents:'auto',fontSize:'1rem',minWidth:'auto'}}
         onClick={()=>game.changeStance()}>{stance} ⇄</button>}

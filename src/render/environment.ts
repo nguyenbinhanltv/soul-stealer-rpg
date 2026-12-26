@@ -143,6 +143,7 @@ export class Environment {
   temporal = false;
   distantLod = false;
   inkFlow = false;
+  ghost?: {x:number;z:number;facing:number};
   weather = false;
   iceLut = false;
   staticShadows = false;
