@@ -65,7 +65,7 @@ Mẫu 12345, ghi nhận 13 cảnh báo, 40 kiểm thử web đạt. Giới hạn
 
 ### U02 · Chốt bộ công cụ và máy đích
 
-**Cả bốn** · Cần môi trường · Có thể bắt đầu độc lập
+**Cả bốn** · [Đã thử công cụ Apple, còn thiếu UE5](04-toolchain.md) · Chưa có bản đóng gói
 
 Chọn bản vá UE5 theo SDK còn được hỗ trợ. Thử dự án C++ tối thiểu trên Win64, Mac, Android và iOS. Kiểm tra thiết bị, chứng chỉ và quyền sử dụng nội dung.
 

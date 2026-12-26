@@ -1,0 +1,28 @@
+# UE output and per-machine IDE state
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+.idea/
+.vscode/
+*.sln
+*.slnx
+*.xcworkspace/
+*.xcodeproj/
+*.xcuserstate
+# Keep local credentials and provisioning outside the project.
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+*.mobileprovision
+*.provisionprofile
+*.cer
+*.p8
+*.xcconfig
+key.properties
+**/Config/DefaultCrypto.ini
+**/Config/DefaultEncryption.ini

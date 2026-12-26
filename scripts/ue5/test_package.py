@@ -1,0 +1,50 @@
+"""Exercise the launcher in isolation. These tests never invoke Unreal."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import package
+
+
+class LauncherTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix='hk u02 ')
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        engine = self.root / 'Engine/Build'
+        (engine / 'BatchFiles/Mac').mkdir(parents=True)
+        (engine / 'Build.version').write_text(json.dumps(dict(MajorVersion=5, MinorVersion=0, PatchVersion=0)))
+        for file in ['RunUAT.sh', 'Mac/Build.sh', 'RunUAT.bat', 'Build.bat']:
+            (engine / 'BatchFiles' / file).touch()
+
+    def invoke(self, host, target, *options, code=0):
+        args = ['package.py', target, '--engine', str(self.root), *options]
+        with patch.object(package, 'ROOT', self.root), patch.object(sys, 'argv', args), \
+                patch('platform.system', return_value=host), patch('subprocess.run') as run:
+            self.run_command = run
+            run.return_value = subprocess.CompletedProcess([], code)
+            package.main()
+
+    def test_verify_only(self):
+        self.invoke('Darwin', 'Mac')
+        self.run_command.assert_called_once()
+        args = self.run_command.call_args.args[0]
+        self.assertIn('-command=VerifySdk', args)
+        self.assertNotIn('-UpdateIfNeeded', args)
+
+    def test_turnkey_failure_prevents_build(self):
+        with self.assertRaisesRegex(SystemExit, 'turnkey exited 7'):
+            self.invoke('Windows', 'Win64', '--package', code=7)
+        self.run_command.assert_called_once()
+
+    def test_android_cross_build_needs_real_output(self):
+        with self.assertRaisesRegex(SystemExit, 'without archived files'):
+            self.invoke('Darwin', 'Android', '--package')
+        _, editor, cook = [call.args[0] for call in self.run_command.call_args_list]
+        self.assertEqual(editor[1:3], ('HonKiemEditor', 'Mac'))
+        for flag in ['-platform=Android', '-cookflavor=ASTC', '-build', '-cook', '-stage', '-package']:
+            self.assertIn(flag, cook)
