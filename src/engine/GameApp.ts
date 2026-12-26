@@ -1192,7 +1192,9 @@ export class GameApp implements GameCommands {
     this.perfBusy += performance.now() - from;
     const setup = this.hud.get().practice;
     if (setup?.benchmark && this.training && !this.paused && this.sim.state.tick>=1800 && !this.hud.get().benchNote) {
-      const config=[setup.wave,this.settings.quality,this.settings.adaptive,innerWidth,innerHeight,devicePixelRatio].join('/');
+      const config=[setup.wave,this.settings.quality,this.settings.adaptive,this.settings.targetFps,
+        this.settings.temporal,this.settings.distantLod,this.settings.staticShadows,this.settings.iceLut,
+        this.settings.inkFlow,this.settings.weather,innerWidth,innerHeight,devicePixelRatio].join('/');
       const note=recordBench(config,this.training.summary(),import.meta.url.split('/').pop()!);
       this.hud.set({benchNote:note});
       this.pause();
@@ -1249,6 +1251,10 @@ export class GameApp implements GameCommands {
         this.captureStep();
         this.accumulator -= TICK;
         steps++;
+        if(this.sim.state.tick===1800 && this.hud.get().practice?.benchmark){
+          this.accumulator=0;
+          break;
+        }
       }
       // Too slow to keep up: drop the backlog rather than spiral.
       if (steps === MAX_STEPS) {

@@ -68,6 +68,7 @@ function beginTick(w: World, foesMove: boolean): void {
   const { state } = w;
   const { player } = state;
   state.tick++;
+  if (state.decoy && state.tick >= state.decoy.until) delete state.decoy;
   state.time += TICK;
   player.px = player.x;
   player.pz = player.z;

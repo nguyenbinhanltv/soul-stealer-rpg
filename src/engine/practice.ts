@@ -57,7 +57,6 @@ export class PracticeStats {
     };
     if(dash){ this.pending=tick; log('Dash requested'); }
     if(slash && !this.held) log('Slash requested');
-    if(this.pending>=0 && tick-this.pending>=12){log('Dash expired');this.pending=-1;}
     if(this.action!==p.action){
       if(p.action==='dash'||p.action==='issen'){
         if(this.pending>=0) log('Dash accepted after '+(tick-this.pending)+' ticks');
@@ -66,6 +65,7 @@ export class PracticeStats {
       log((this.action||'Start')+' → '+p.action);
       this.action=p.action;
     }
+    if(this.pending>=0 && tick-this.pending>=12){log('Dash expired');this.pending=-1;}
   }
   hits = 0;
   parries = 0;
