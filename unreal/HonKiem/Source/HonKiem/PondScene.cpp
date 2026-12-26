@@ -1,4 +1,5 @@
 #include "PondScene.h"
+#include "PondPose.h"
 
 #include "Animation/AnimSequence.h"
 #if WITH_EDITOR
@@ -7,7 +8,7 @@
 #endif
 #include "Camera/CameraTypes.h"
 #include "Components/DirectionalLightComponent.h"
-#include "Components/SkeletalMeshComponent.h"
+#include "Components/PoseableMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/SkeletalMesh.h"
@@ -58,6 +59,7 @@ APondScene::APondScene()
 bool APondScene::Requested()
 {
     return FParse::Param(FCommandLine::Get(), TEXT("HonKiemPond")) ||
+           FParse::Param(FCommandLine::Get(), TEXT("HonKiemPoseCapture")) ||
            FParse::Param(FCommandLine::Get(), TEXT("HonKiemPondCapture"));
 }
 
@@ -89,9 +91,8 @@ bool APondScene::Place(const TSharedPtr<FJsonObject>& Row, const TSharedPtr<FJso
         USkeletalMesh* Model = LoadObject<USkeletalMesh>(nullptr, *Path);
         Initial = Clips.FindRef(Asset + TEXT("/idle")).Get();
         if (!Model || !Initial || Model->GetSkeleton() != Initial->GetSkeleton()) return false;
-        auto* Character = NewObject<USkeletalMeshComponent>(this);
-        Character->SetSkeletalMeshAsset(Model);
-        Character->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+        auto* Character = NewObject<UPoseableMeshComponent>(this);
+        Character->SetSkinnedAssetAndUpdate(Model);
         Part = Character;
     }
     else
@@ -109,8 +110,10 @@ bool APondScene::Place(const TSharedPtr<FJsonObject>& Row, const TSharedPtr<FJso
     Part->RegisterComponent();
     if (Initial)
     {
-        auto* Character = CastChecked<USkeletalMeshComponent>(Part);
-        Character->PlayAnimation(Initial, true);
+        auto* Character = CastChecked<UPoseableMeshComponent>(Part);
+        auto& Pose = Id == TEXT("player") ? HeroPose : HuskPose;
+        Pose = MakeShared<FPondPose>();
+        if (!Pose->Bind(Character, Asset + TEXT("/"), Clips)) return false;
         Character->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
     }
     Parts.Add(Id, Part);
@@ -169,7 +172,8 @@ void APondScene::Illuminate(FVector Towards, FColor Color, float Intensity, bool
 void APondScene::BeginPlay()
 {
     Super::BeginPlay();
-    bCapture = FParse::Param(FCommandLine::Get(), TEXT("HonKiemPondCapture"));
+    bCapture = FParse::Param(FCommandLine::Get(), TEXT("HonKiemPondCapture")) ||
+               FParse::Param(FCommandLine::Get(), TEXT("HonKiemPoseCapture"));
     auto* Controller = GetWorld()->GetFirstPlayerController();
     if (!LoadPond() || !Controller)
     {
@@ -211,6 +215,17 @@ void APondScene::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     Flicker(GetWorld()->GetTimeSeconds());
+    IdleSeconds += DeltaSeconds;
+    for (auto* Body : { HeroPose.Get(), HuskPose.Get() })
+    {
+        if (!Body->Seek(TEXT("idle"), FMath::Fmod(IdleSeconds, Body->Duration(TEXT("idle")))))
+        {
+            UE_LOG(LogTemp, Error, TEXT("Failed to sample idle"));
+            SetActorTickEnabled(false);
+            if (bCapture) FPlatformMisc::RequestExitWithStatus(false, 1);
+            return;
+        }
+    }
 #if !UE_BUILD_SHIPPING
 #if WITH_EDITOR
     if (bCapture && (FAssetCompilingManager::Get().GetNumRemainingAssets() ||
@@ -222,14 +237,22 @@ void APondScene::Tick(float DeltaSeconds)
 #endif
     if (bCapture && ++Frames >= 120 && !FScreenshotRequest::IsScreenshotRequested())
     {
-        if (bRequestedShot)
+        if (FParse::Param(FCommandLine::Get(), TEXT("HonKiemPoseCapture")))
+        {
+            bCapture = false;
+            const bool Ok = MeasurePoses();
+            UE_LOG(LogTemp, Display, TEXT("Pond pose capture %s"), Ok ? TEXT("complete") : TEXT("failed"));
+            if (Ok) FPlatformMisc::RequestExit(false);
+            else FPlatformMisc::RequestExitWithStatus(false, 1);
+        }
+        else if (bRequestedShot)
         {
             bCapture = false;
             FPlatformMisc::RequestExit(false);
         }
         else
         {
-            const auto* Hero = CastChecked<USkeletalMeshComponent>(Parts[TEXT("player")].Get());
+            const auto* Hero = CastChecked<UPoseableMeshComponent>(Parts[TEXT("player")].Get());
             const FVector Hand = Hero->GetSocketTransform(TEXT("hand_R"), RTS_Component).GetLocation();
             UE_LOG(LogTemp, Display, TEXT("Pond idle hand_R %s"), *Hand.ToString());
             bRequestedShot = true;
