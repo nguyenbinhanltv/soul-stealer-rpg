@@ -3,9 +3,11 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
+import { MeshoptEncoder } from 'meshoptimizer/encoder';
 import { strict as assert } from 'node:assert';
 
+// Validate with the exact JS decoder used by the browser under script-src 'self'.
+const { MeshoptDecoder } = await import(new URL('meshopt_decoder_reference.js', import.meta.resolve('meshoptimizer')));
 const extension = 'EXT_meshopt_compression';
 const word = (value) => {
   const bytes = Buffer.alloc(4);
