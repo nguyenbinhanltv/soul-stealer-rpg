@@ -64,6 +64,17 @@ export class Ledger {
   /** What he deals out, and by what means. */
   private readonly dealt = new Recent<DamageSource>();
 
+  capture(){
+    const data=structuredClone(this);
+    return ()=>{
+      const saved=structuredClone(data);
+      this.harm.clear();
+      for(const [kind,n] of saved.harm)this.harm.set(kind,n);
+      Object.assign(this.dealt,saved.dealt);
+      this.last=saved.last;
+    };
+  }
+
   onEvent(event: GameEvent): void {
     switch (event.type) {
       case 'runStart':

@@ -84,6 +84,7 @@ export function tryGuard(w: World): boolean {
 export const keepsGuard = (w: World) => comingBlow(w, PARRY.notice) !== null || boltIn(w) < PARRY.notice;
 
 /** A blow is about to land. Returns whether his sword is in its way. */
+import { answer } from './arts';
 export function turnsAside(w: World, enemy: Enemy): boolean {
   const { player, phase } = w.state;
   const { attack } = enemy;
@@ -99,16 +100,18 @@ export function turnsAside(w: World, enemy: Enemy): boolean {
   player.parrySide = player.parrySide === 0 ? 1 : 0;
   player.pushX = (-dirX / away) * PARRY.recoil;
   player.pushZ = (-dirZ / away) * PARRY.recoil;
+  const chain = w.arts && player.action === 'guard' ? answer(w.arts, w.state.tick, w.state.stats.damageTaken) : undefined;
+  const power = (chain === 3 ? 2 : 1) * (w.state.stance === 'Guard' ? 1.5 : w.state.stance === 'Edge' ? .8 : 1);
   setAction(player, 'parry', PARRY.lasts);
   // The next blow may be answered at once, and so may this one: with the third cut.
   player.restless = 0;
   player.nextCombo = 2;
   player.comboLeft = PARRY.lasts + PARRY.answer;
-  emit(w, { type: 'parry', enemyId: enemy.id, attack, x: x + (dirX / away) * reach, z: z + (dirZ / away) * reach, facing: player.slashFacing, side: player.parrySide });
+  emit(w, { type: 'parry', chain, enemyId: enemy.id, attack, x: x + (dirX / away) * reach, z: z + (dirZ / away) * reach, facing: player.slashFacing, side: player.parrySide });
   addFervor(w, PARRY.fervor);
   const { damage, push, stagger } = PARRY;
   const poise = (PARRY.poise as Partial<Record<AttackId, number>>)[attack] ?? 0;
-  strikeEnemy(w, enemy, { damage: SLASH.damage * SLASH.critMul * damage * player.damageMul, dirX, dirZ, push, stagger, poise, crit: true, source: 'parry' });
+  strikeEnemy(w, enemy, { damage: SLASH.damage * SLASH.critMul * damage * player.damageMul * power, dirX, dirZ, push, stagger, poise: poise * power, crit: true, source: 'parry' });
   // Thrown off balance even in the middle of a rush. A boss has a balance of his own.
   if (isAlive(enemy) && !isBoss(enemy) && enemy.anim !== 'stagger') interrupt(w, enemy, 'stagger', stagger);
   return true;

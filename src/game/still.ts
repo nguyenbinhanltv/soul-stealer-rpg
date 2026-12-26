@@ -30,6 +30,7 @@ export function honourDodge(w: World): void {
   still.restLeft = STILL.rest - GIFTS.mirror.rest * blessings.mirror;
   player.dashCooldownLeft = 0;
   if (isBonded(blessings, 'tide')) addFervor(w, BOUND.tide.fervor);
+  if (w.arts) w.state.decoy = { x:player.x, z:player.z, facing:player.facing, until:w.state.tick + 72 };
   emit(w, { type: 'still', x: player.x, z: player.z, duration: still.left });
 }
 

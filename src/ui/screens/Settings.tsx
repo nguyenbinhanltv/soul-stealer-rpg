@@ -10,7 +10,7 @@ import { Choice } from '../parts/Choice';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
 
-const NAMES: Record<string, string> = { flat: 'Original', phone: 'Phone', headphones: 'Headphones', true: 'On', false: 'Off', off: 'Off', soft: 'Soft', full: 'Full', low: 'Low', medium: 'Medium', high: 'High', vermilion: 'Red', yellow: 'Yellow', 0: 'Off', 25: '25', 50: '50', 75: '75', 100: 'Full' };
+const NAMES: Record<string, string> = { 30:'30',45:'45',60:'60', flat: 'Original', phone: 'Phone', headphones: 'Headphones', true: 'On', false: 'Off', off: 'Off', soft: 'Soft', full: 'Full', low: 'Low', medium: 'Medium', high: 'High', vermilion: 'Red', yellow: 'Yellow', 0: 'Off', 25: '25', 50: '50', 75: '75', 100: 'Full' };
 
 interface Line {
   field: Field;
@@ -26,6 +26,7 @@ const PARTS: readonly { title: string; lines: readonly Line[] }[] = [
       { field: 'stops', label: 'Heavy hits stop time', hint: 'For a blink, and longer for the last of a wave' },
       { field: 'impact', label: 'Impact freeze', hint: 'While heavy hits stop time' },
       { field: 'slowdown', label: 'Slow finish', hint: 'Slow the last blow independently of impact freeze' },
+      { field: 'radar', label: 'Threat radar', hint: 'Show up to three off-screen strikes in order of release.' },
       { field: 'precise', label: 'Precision inputs', hint: 'Queue taps for 200 ms and capture dash direction at press time' },
       { field: 'focusTarget', label: 'Frame the target', hint: 'Follow threats and keep the target clear of HUD panels' },
       { field: 'patterns', label: 'Patterned warnings', hint: 'Rings for parry threats, dots for areas, stripes to evade' },
@@ -37,8 +38,13 @@ const PARTS: readonly { title: string; lines: readonly Line[] }[] = [
     title: 'Picture',
     lines: [
       { field: 'quality', label: 'Quality' },
+      { field: 'temporal', label: 'Reuse water reflection', hint: 'Medium only. Reproject reflections for one frame during slow camera motion.' },
+      { field: 'distantLod', label: 'Distant geometry', hint: 'Simplify distant trees and outer stone detail on Medium and Low.' },
+      { field: 'inkFlow', label: 'Ink currents', hint: 'Let slashes, dashes and fallen bosses stain the water.' },
+      { field: 'weather', label: 'Boss weather', hint: 'Paint the edge of the sky as each boss changes phase.' },
       { field: 'iceLut', label: 'Ice detail lookup', hint: 'Try cached crack patterns on Medium or Low. The pattern may shift slightly.' },
       { field: 'staticShadows', label: 'Cache static shadows', hint: 'Reuse stage depth under a stationary light on Medium or Low. Uses extra video memory.' },
+      { field: 'targetFps', label: 'Target FPS', hint: 'Adaptive quality aims for this rate. It does not cap frames.' },
       { field: 'adaptive', label: 'Adaptive quality', hint: 'Adjust sharpness and reflections when frames run long' },
       { field: 'masterySilks', label: 'Mastery silks', hint: 'Jade, ivory and amber ribbons for earned blade seals' },
       { field: 'finisher', label: 'Ink finish', hint: 'Brush stroke on the final cut. Respects reduced motion.' },

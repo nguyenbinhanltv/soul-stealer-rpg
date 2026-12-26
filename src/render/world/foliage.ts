@@ -1,5 +1,6 @@
 /** Trees around the rim. Trunks stay; crowns are torn off and grow again as a new season passes them. */
 import { Color, DoubleSide, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry } from 'three';
+import { clustered } from './distanceLod';
 import { cullStands } from './stand';
 import { BIOME_ORDER } from '../../game/config';
 import type { BiomeId } from '../../game/types';
@@ -66,6 +67,7 @@ export function createFoliage(ctx: RenderContext): SceneSystem {
     };
   }
 
+  const levels=meshes.map(mesh=>({mesh,full:mesh.geometry,far:undefined as BufferGeometry|undefined}));
   const release = cullStands(scene, meshes);
   return {
     name: 'foliage',
@@ -80,7 +82,16 @@ export function createFoliage(ctx: RenderContext): SceneSystem {
         for (const mesh of trees) mesh.visible = comes || (changing && season === env.previous);
       }
     },
+    beforeRender(){
+      const distant=env.distantLod && ctx.quality.level!=='high' && ctx.camera.position.distanceTo(ctx.anchors.root)>14;
+      for(const level of levels){
+        if(!level.mesh.visible)continue;
+        if(distant && !level.far) level.far=clustered(level.full,100) ?? level.full;
+        level.mesh.geometry=distant ? level.far! : level.full;
+      }
+    },
     dispose() {
+      for(const level of levels) if(level.far!==level.full)level.far?.dispose();
       release();
       for (const mesh of meshes) {
         mesh.removeFromParent();

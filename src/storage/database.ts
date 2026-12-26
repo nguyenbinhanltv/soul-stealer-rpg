@@ -2,7 +2,10 @@
 export const HISTORY = 'hon-kiem.history.v1';
 export const OFFLINE = 'hon-kiem.offline.v1';
 const STORE = 'records';
-const keys = [HISTORY, OFFLINE];
+export const slots = [OFFLINE,OFFLINE+'.2',OFFLINE+'.3'];
+const keys = [HISTORY,...slots];
+const earlier = new Map<string,string>();
+export const previousSave=(key:string)=>earlier.get(key) ?? null;
 const cache = new Map<string, string | null>();
 let db: IDBDatabase | undefined;
 let pending = Promise.resolve(true);
@@ -33,7 +36,7 @@ function transaction(changes: [string, string | null][]): Promise<boolean> {
           store.delete(key);
           store.delete(key + '.previous');
         } else {
-          if (valid(key, before.result)) store.put(before.result, key + '.previous');
+          if (before.result!==value && valid(key, before.result)) store.put(before.result, key + '.previous');
           store.put(value, key);
         }
       };
@@ -59,6 +62,7 @@ export async function initSaves(): Promise<void> {
         read.onerror = () => reject(read.error);
       });
       const [current, previous] = await Promise.all([get(key), get(key + '.previous')]);
+      if(typeof previous==='string' && valid(key,previous)) earlier.set(key,previous);
       const backup = localStorage.getItem(fallback(key));
       const old = localStorage.getItem(key);
       const value = backup === 'deleted' ? null : [backup,current,previous,old].find(v => valid(key,v)) ?? null;
@@ -84,6 +88,9 @@ export function writeLarge(key: string, value: string | null): void {
     else localStorage.setItem(key,value);
     return;
   }
+  const before = cache.get(key);
+  if(value===null) earlier.delete(key);
+  else if(before && before!==value) earlier.set(key,before);
   cache.set(key,value);
   const result = transaction([[key,value]]).then(ok => {
     try {

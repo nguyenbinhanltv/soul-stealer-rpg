@@ -68,3 +68,14 @@ Title → Settings → Offline journey starts an unranked session. A checkpoint 
 The same panel displays one of four weekly personal objectives, a UTC attendance strip and streak. End a normal run or daily trial of at least a second to register. Practice, replay, offline runs and duels are excluded. Local storage is the only authority for these cosmetic rewards. Mastery silks in Picture tint the flying blades’ ribbons according to each unlocked mastery rank.
 
 Use `node scripts/verify/journal.mjs` after building. It also saves a moving player, reloads, restores the checkpoint and checks the exact position, seed, tick and unchanged history count.
+
+## Third roadmap
+
+- Under Fight, turn on Threat radar. Queue a dash and reverse direction during cooldown with precise input on. Hold slash when switching formation. Review the input timeline in the Sandbox export.
+- Picture keeps ink currents and boss weather off by default. Weather changes at phase two and respects reduced motion. Reflection reuse is restricted to Medium. Distant geometry requires Medium or Low. Target FPS selects a budget for adaptive resolution, not a frame limiter.
+- Run Device benchmark in Sandbox on waves 3, 5 or 20. Wait 1,800 ticks for automatic pause. Repeat at the same viewport and settings. Export JSON for frame times. GC is unavailable in browsers without GC performance entries. GPU queries can affect timing.
+- Enable Sword arts in Sandbox. Change stance while stationary or running. Counter three separate guards without damage (up to four seconds between guards). Perfect dodge by a pursuing mob to see the 1.2s lure. Bosses and committed strikes are unaffected.
+- Make a challenge code in Sandbox and use Join code on both devices. Codes carry a generated seed, wave, season, blade, formation, bond, pattern and gameplay switches. They require matching rules. Device diagnostics are local.
+- Journal has three offline slots with a previous generation, skill seals and the highest scoring available personal ghost. Each ghost runs a second local simulation. Its actions cannot affect yours. The ghost and Sandbox are unranked. Skill seals count eligible recorded runs only.
+- Watch a replay and expand Combat analysis. Filter the latest 256 markers seen and select one to pause half a second before it. Replay and rehearsal keep up to 12 in-memory checkpoints at 300 tick intervals. Cold restores and earlier positions may replay from the beginning.
+- Boss Rush records Classic, Glass and Attrition independently. Expedition is a separate four-season branch. Carry current HP, choose 35% recovery or a blessing with a different foe. Its own clear time and flawless seal stay on device. Export a V2 backup before switching devices.

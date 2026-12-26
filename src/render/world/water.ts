@@ -1,3 +1,4 @@
+import { steadyMirror } from './reflectionHistory';
 import { iceSites } from './iceLut';
 import { reflectionScale } from '../quality';
 /**
@@ -89,6 +90,9 @@ uniform vec4 uHole;       // x, z, radius, how far it is open
 uniform vec4 uHoles[HOLES]; // the same for those that blows have broken
 ${SEASON_GLSL}
 uniform int uRippleCount;
+uniform int uBrushes;
+uniform vec4 uStrokes[8];
+uniform vec2 uAxes[8];
 uniform vec4 uRipples[RIPPLES];
 uniform vec2 uRippleShape[RIPPLES];
 varying vec3 vWorld;
@@ -286,6 +290,17 @@ void main() {
   c *= mix(vec3(1.0), vec3(0.30, 0.38, 0.44) * (1.0 - 0.65 * under), torn * winter);
   c = mix(c, vec3(0.72, 0.84, 0.94) * (uKey * 0.24 * (0.4 + 0.6 * shadow) + 0.34 + lamp * 0.8), min(lip, 1.0) * winter * 0.62);
 
+  for (int i=0; i<uBrushes; i++) {
+    vec4 mark = uStrokes[i];
+    vec2 axis = uAxes[i];
+    float t = mark.z;
+    vec2 offset = p - mark.xy - axis * (1.0 + 1.8*t);
+    vec2 uv = vec2(dot(offset,axis),dot(offset,vec2(-axis.y,axis.x)));
+    uv.y += (grit - 0.5) * (0.7 + t) + 0.08 * uv.x * uv.x;
+    uv /= vec2(2.1 + t, 0.24 + t) * mark.w;
+    float ink = (1.0-smoothstep(0.02,1.0,dot(uv,uv))) * (1.0-t);
+    c = mix(c, vec3(0.009,0.018,0.026), ink * (0.48 + 0.32*fine));
+  }
   gl_FragColor = vec4(c, 1.0);
   #include <fog_fragment>
 }
@@ -314,7 +329,11 @@ export function createWater(ctx: RenderContext): SceneSystem {
   target.texture.name = 'pond.reflection';
   const sites: { value: ReturnType<typeof iceSites> | null } = { value:null };
   const uniforms = UniformsUtils.merge([UniformsLib.lights, UniformsLib.fog, {}]);
+  const strokes = Array.from({length:8},()=>new Vector4());
+  const axes = strokes.map(()=>new Vector2());
+  let wet = 0;
   Object.assign(uniforms, env.uniforms, {
+    uBrushes:{value:0}, uStrokes:{value:strokes}, uAxes:{value:axes},
     uSites: sites,
     tReflection: { value: target.texture },
     uMirror: { value: new Matrix4() },
@@ -403,13 +422,23 @@ export function createWater(ctx: RenderContext): SceneSystem {
   const reflectedArea = new Frustum(), reflectedProjection = new Matrix4();
   const lastView = new Matrix4(), lastLens = new Matrix4();
   let reflected = false;
+  let skipped=false, since=Infinity, surface=Infinity, fast=true;
   const renderReflection = () => {
     renderer.getDrawingBufferSize(frameSize);
     const scale = reflectionScale(frameSize.x, frameSize.y, ctx.quality, ctx.env.adaptiveMirror);
     const width = Math.max(1, Math.round(frameSize.x * scale));
     const height = Math.max(1, Math.round(frameSize.y * scale));
+    // uMirror still projects world points through the last rendered camera.
+    if (ctx.env.temporal && ctx.quality.level==='medium' && !meter.timing &&
+        !fast && !skipped && since<.04 && surface===SURFACE.y &&
+        width===target.width && height===target.height && lastLens.equals(camera.projectionMatrix)
+        && steadyMirror(camera.matrixWorld,lastView)) {
+      skipped=true;
+      return;
+    }
     if (reflected && width === target.width && height === target.height &&
         lastView.equals(camera.matrixWorld) && lastLens.equals(camera.projectionMatrix)) return;
+    skipped=false; since=0; surface=SURFACE.y;
     reflected = true;
     lastView.copy(camera.matrixWorld);
     lastLens.copy(camera.projectionMatrix);
@@ -466,9 +495,20 @@ export function createWater(ctx: RenderContext): SceneSystem {
 
   return {
     name: 'water',
-    onContextRestored() { reflected = false; },
+    onContextRestored() { since=Infinity; reflected = false; },
     onEvent(event: GameEvent) {
-      reflected = false;
+      since=Infinity; reflected = false;
+      if (env.inkFlow && (event.type === 'dash' || event.type === 'slash' || event.type === 'bossDefeated')) {
+        wet = Math.min(8, wet + 1);
+        for (let i=wet-1; i>0; i--) {
+          strokes[i].copy(strokes[i-1]);
+          axes[i].copy(axes[i-1]);
+        }
+        strokes[0].set(event.x,event.z,0,event.type==='bossDefeated'?3:1);
+        if(event.type==='dash') axes[0].set(event.dirX,event.dirZ);
+        else if(event.type==='slash') axes[0].set(Math.sin(event.facing),Math.cos(event.facing));
+        else axes[0].set(1,0);
+      }
       switch (event.type) {
         case 'dash':
           splash(event.x, event.z, 0.75, 2.6, 1.1);
@@ -608,6 +648,8 @@ export function createWater(ctx: RenderContext): SceneSystem {
         }
         material.needsUpdate = true;
       }
+      since+=frame.dt;
+      fast=!!sim.boss || sim.player.action==='dash' || sim.player.action==='issen' || sim.projectiles.length>0;
       if (frame.dt || frame.simDt) reflected = false;
       const { player } = sim;
       const still = sim.fox?.still ?? 0;
@@ -684,13 +726,17 @@ export function createWater(ctx: RenderContext): SceneSystem {
         values[count].set(r.x, r.z, r.age, r.strength * left * left);
         shapes[count++].set(r.speed, r.sharp);
       }
+      if (!env.inkFlow || sim.tick===0) wet = 0;
+      for (let i=0;i<wet;i++) strokes[i].z += frame.simDt * .72;
+      while (wet && strokes[wet-1].z >= 1) wet--;
+      material.uniforms.uBrushes.value = wet;
       material.uniforms.uRippleCount.value = count;
     },
     beforeRender() {
       if (ctx.quality.reflection > 0) renderReflection();
     },
     setQuality(quality) {
-      reflected = false;
+      since=Infinity; reflected = false;
       const on = quality.reflection > 0;
       if (on === 'REFLECT' in material.defines) return;
       if (on) material.defines.REFLECT = '';

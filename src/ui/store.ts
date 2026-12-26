@@ -44,6 +44,8 @@ export interface HudBanner {
 }
 
 export interface PerfSample {
+  bottleneck?:string;
+  profile?: ReturnType<import('../engine/profiler').FrameProfiler['report']>;
   fps: number;
   frameMs: number;
   /** Milliseconds of a frame that the page itself is at work. */
@@ -71,6 +73,7 @@ export interface FightSample {
 export interface HudState {
   screen: Screen;
   sandboxOpen: boolean;
+  stance?: 'Edge'|'Guard';
   practice: Practice | null;
   sample: ReturnType<PracticeStats['summary']> | null;
   /** 0..1 while loading. */
@@ -191,7 +194,10 @@ export interface HudState {
   drill: number;
   offline: boolean;
   checkpointNote: string;
-  replay: { tick: number; length: number; rate: number; seeking: boolean } | null;
+  replay: { marks:import('../engine/replayIndex').Marker[]; tick: number; length: number; rate: number; seeking: boolean } | null;
+  rivalDelta?:string;
+  radar?:string;
+  benchNote?: string;
   coaching: string;
   preparing: string;
   settings: Settings;
@@ -322,7 +328,8 @@ export function useHud<T>(select: (state: HudState) => T): T {
 
 /** What the interface can ask of the game. */
 export interface GameCommands {
-  localRun(resume: boolean): void;
+  localRun(resume: boolean,previous?:boolean,slot?:number): void;
+  raceGhost(run:import('../engine/history').Entry):void;
   watch(run: import('../engine/history').Entry): void;
   seek(tick: number): void;
   speed(rate: number): void;
@@ -359,8 +366,9 @@ export interface GameCommands {
   perform(on: boolean): void;
   closeRecord(): void;
   /** Calls a foe out of the book, now or once more, and goes back to its page. */
-  startRush(): void;
-  nextGate(): void;
+  changeStance():void;
+  startRush(mode?:import('../engine/rush').Mutator): void;
+  nextGate(path?:0|1): void;
   duel(kind: EnemyKind): void;
   leaveDuel(): void;
   /** Paints the moment the run has stopped at, and goes back to the pause. */

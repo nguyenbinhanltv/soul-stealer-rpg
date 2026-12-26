@@ -18,6 +18,7 @@ import { resetFan, snapToFan } from './fan';
 import { direct, giveGround, hang, holdStill, presentBlade } from './gallery';
 import { updateFerry } from './ferry';
 import { growOn, updateGrove } from './grove';
+import { swordArts } from './arts';
 import { dismiss, takeLord, updateGuard } from './guard';
 import { advanceWarnings, updateHazards } from './hazards';
 import { updateLock } from './lock';
@@ -67,6 +68,7 @@ function beginTick(w: World, foesMove: boolean): void {
   const { state } = w;
   const { player } = state;
   state.tick++;
+  if (state.decoy && state.tick >= state.decoy.until) delete state.decoy;
   state.time += TICK;
   player.px = player.x;
   player.pz = player.z;
@@ -310,6 +312,11 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   w.before = w.lastId;
   w.invulnerable = false;
   w.pattern = undefined;
+  delete state.stance;
+  delete state.decoy;
+  w.glass = false;
+  w.arts = undefined;
+  w.bufferedAim = undefined;
   w.dashAim = undefined;
   w.arsenal = { gained: 0, surplus: 0, manifestLeft: -1, mergeLeft: 0 };
   state.seed = seed;
@@ -425,11 +432,21 @@ function callOrdeal(w: World, rank: number): void {
   beginOrdeal(w);
 }
 
-export function createSim(): Sim {
+export function createSim(): Sim & { capture():()=>void } {
   const w = createWorld();
   showTitle(w);
   return {
     state: w.state,
+    capture() {
+      // Clone the complete world (including Maps, director and RNG), never external JSON.
+      const saved = structuredClone(w);
+      return () => {
+        const restored = structuredClone(saved);
+        Object.setPrototypeOf(restored.rng,Rng.prototype);
+        Object.assign(w.state,restored.state);
+        Object.assign(w,restored,{state:w.state,events:[]});
+      };
+    },
     step: (input) => step(w, input),
     drainEvents: () => drain(w),
     startRun: (options) => startRun(w, options),
@@ -441,6 +458,8 @@ export function createSim(): Sim {
       if (w.state.phase !== 'playing' || !isDaily(w.state.seed)) changeSeason(w, biome);
     },
     debug: {
+      glass: () => { w.glass = true; },
+      arts: () => { w.arts = swordArts(); w.state.stance = 'Edge'; },
       drill: (pattern, formation) => {
         w.pattern = pattern;
         if (formation) w.state.formation.id = formation;

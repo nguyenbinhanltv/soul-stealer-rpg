@@ -4,6 +4,16 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### Third roadmap · F21–F40
+
+| Priority | Features |
+| --- | --- |
+| P0 | F36 frame profiler, F37 benchmark, F21 action timeline, F31 save vault, F32 indexed rewind, F22 threat radar, F26 adaptive targets |
+| P1 | F27 reflection reuse, F28 scenery detail, F23 chain counter, F24 decoy, F29 flowing ink, F33 skill seals, F34 Rush variants, F38 replay analysis |
+| P2 | F25 stance switch, F30 boss weather, F39 personal ghost, F40 challenge codes, F35 seasonal expedition |
+
+The input fixes preserve held slash through formation changes and preserve queued dash aim during cooldown and replay. Rehearsal rebuilds the damage ledger. A damaged local checkpoint can fall back to the previous generation. See [Playtest](playtest.md).
+
 ### Second roadmap · F01–F20
 
 IDs below are local to this round. [Playtest](playtest.md) covers switches and local saves.

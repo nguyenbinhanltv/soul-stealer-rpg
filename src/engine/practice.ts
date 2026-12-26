@@ -2,10 +2,13 @@ import { BONDS, FORMATIONS, PARRY, TICK } from '../game/config';
 import type { BondId, FormationId, PlayerState, BiomeId, BladeArchetype, Sim } from '../game/types';
 
 export interface Practice {
+  seed?:number;
   wave: number;
   biome: BiomeId;
   blade: BladeArchetype | 'standard';
   safe: boolean;
+  arts?: boolean;
+  benchmark?: boolean;
   diagnostics?: boolean;
   holdDash?: boolean;
   pattern?: 'cleave' | 'leap' | 'barrage';
@@ -13,11 +16,12 @@ export interface Practice {
   formation?: FormationId;
 }
 
-export function rehearse(sim: Sim, { wave, biome, blade, safe, holdDash, pattern, bond, formation }: Practice): void {
+export function rehearse(sim: Sim, { seed=321, wave, biome, blade, safe, holdDash, pattern, bond, formation, arts }: Practice): void {
   // A fixed non-daily seed makes repeated trials comparable. Even a standard
   // loadout always goes through debug, invalidating the local tape.
-  sim.startRun({ seed: 321, biome });
+  sim.startRun({ seed, biome });
   sim.debug.gotoWave(pattern ? 5 : wave);
+  if (arts) sim.debug.arts();
   sim.debug.drill(pattern, formation);
   if (bond) for (const blessing of BONDS[bond].pair) sim.debug.bless(blessing);
   sim.debug.holdDashDirection(!!holdDash);
@@ -43,6 +47,26 @@ export class PracticeStats {
   private readonly intervals = new Float32Array(3600);
   private samples = 0;
   private last = 0;
+  readonly timeline:{tick:number;event:string}[]=[];
+  private action = '';
+  private pending = -1;
+  observe(tick:number, p:PlayerState, dash:boolean, slash:boolean) {
+    const log=(event:string)=>{
+      if(this.timeline.length>=80)this.timeline.shift();
+      this.timeline.push({tick,event});
+    };
+    if(dash){ this.pending=tick; log('Dash requested'); }
+    if(slash && !this.held) log('Slash requested');
+    if(this.action!==p.action){
+      if(p.action==='dash'||p.action==='issen'){
+        if(this.pending>=0) log('Dash accepted after '+(tick-this.pending)+' ticks');
+        this.pending=-1;
+      }
+      log((this.action||'Start')+' → '+p.action);
+      this.action=p.action;
+    }
+    if(this.pending>=0 && tick-this.pending>=12){log('Dash expired');this.pending=-1;}
+  }
   hits = 0;
   parries = 0;
   reactions = 0;

@@ -20,8 +20,15 @@ interface HudProps {
   touch: boolean;
 }
 
+function Radar(){
+  const text=useHud(s=>s.radar);
+  return text?<div aria-label="Incoming strikes" style={{position:'absolute',top:'25%',left:'50%',transform:'translateX(-50%)',fontVariantNumeric:'tabular-nums',pointerEvents:'none',background:'#130f0ed9',padding:'3px 9px',borderBottom:'1px solid #ce755e',whiteSpace:'nowrap',color:'#fff2ca'}}>{text}</div>:null;
+}
+
 export function Hud({ game, active, touch }: HudProps) {
   const root = useRef<HTMLDivElement>(null);
+  const rival = useHud(s=>s.rivalDelta);
+  const stance = useHud(s=>s.practice?.arts ? s.stance : undefined);
   const duel = useHud((s) => s.duel);
   const { headline, notes, spoken, dispatch } = useBanners();
   // Buttons of the menu that just closed take the focus with them; keys and Tab should start here.
@@ -52,6 +59,10 @@ export function Hud({ game, active, touch }: HudProps) {
         <Vitals />
         <Arsenal game={game} touch={touch} />
       </div>
+      {active && rival && <div style={{position:'absolute',top:'32%',right:'4%',background:'#13262bdf',color:'#aee9ef',padding:'4px 8px'}}>{rival}</div>}
+      {active && <Radar/>}
+      {active && stance && <button type="button" className="button" style={{position:'absolute',right:'3%',top:'34%',pointerEvents:'auto',fontSize:'1rem',minWidth:'auto'}}
+        onClick={()=>game.changeStance()}>{stance} ⇄</button>}
       <Announcer banner={spoken} />
     </div>
   );

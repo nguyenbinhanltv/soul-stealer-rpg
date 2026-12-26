@@ -140,6 +140,11 @@ export class Environment {
   patterns = false;
   finisher = false;
   silkHits: Readonly<Record<'slash' | 'pierce' | 'crush', number>> | null = null;
+  temporal = false;
+  distantLod = false;
+  inkFlow = false;
+  ghost?: {x:number;z:number;facing:number};
+  weather = false;
   iceLut = false;
   staticShadows = false;
   adaptiveMirror = false;

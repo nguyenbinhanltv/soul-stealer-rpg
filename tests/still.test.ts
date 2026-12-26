@@ -5,8 +5,9 @@ import type { World } from '../src/game/world';
 import { Field, only } from './field';
 
 /** A husk about to claw at him, and he dashes into the claws this many seconds before they land. */
-function dodge(early: number) {
+function dodge(early: number, arts=false) {
   const field = new Field();
+  if (arts) field.sim.debug.arts();
   field.sheathe();
   const husk = field.enemy('husk', 0, 1.5);
   field.until(() => husk.warning !== null && husk.warning.duration - husk.warning.time < early + TICK * 0.5);
@@ -29,6 +30,15 @@ function stroll(field: Field, seconds: number): number {
 }
 
 describe('still water', () => {
+  it('only lures in Sword arts and clears after 72 ticks',()=>{
+    expect(dodge(.05).field.state.decoy).toBeUndefined();
+    const {field}=dodge(.05,true);
+    expect(field.state.decoy?.until).toBe(field.state.tick+72);
+    field.run(71*TICK);
+    expect(field.state.decoy).toBeDefined();
+    field.tap();
+    expect(field.state.decoy).toBeUndefined();
+  });
   it('follows a dodge at the last moment, and gives the dash back', () => {
     const { events, still, player } = dodge(0.05);
     expect(only(events, 'dodge')).toHaveLength(1);

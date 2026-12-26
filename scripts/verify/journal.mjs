@@ -80,9 +80,14 @@ try {
   assert.equal(JSON.parse(copy.extra['hon-kiem.offline.v1']).ticks,saved[2]);
   assert.equal(JSON.parse(copy.extra['hon-kiem.history.v1']).entries.length,1);
   assert.equal(JSON.parse(copy.extra['hon-kiem.challenges.v1']).current.runs,1);
+  // The DB still has the intact checkpoint. Importing a truncated tape
+  // makes it the previous generation and exercises replay-time failover.
+  const broken=JSON.parse(copy.extra['hon-kiem.offline.v1']);
+  broken.tape=broken.tape.slice(0,4);
+  copy.extra['hon-kiem.offline.v1']=JSON.stringify(broken);
   await page.evaluate(() => localStorage.removeItem('hon-kiem.challenges.v1'));
   page.once('dialog',dialog=>dialog.accept());
-  await Promise.all([page.waitForEvent('load'),page.locator('input[type=file]').setInputFiles({name:'profile.json',mimeType:'application/json',buffer:Buffer.from(raw)})]);
+  await Promise.all([page.waitForEvent('load'),page.locator('input[type=file]').setInputFiles({name:'profile.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(copy))})]);
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('hon-kiem.challenges.v1')).current.runs),1);
   await page.waitForFunction(() => window.__HON_KIEM__?.app.complete);
   await page.evaluate(() => window.__HON_KIEM__.app.openSettings());

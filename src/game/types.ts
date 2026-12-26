@@ -26,6 +26,7 @@ export type FormationId = 'peacock' | 'bell' | 'geese';
 
 /** One tick of player intent. Move axes are world-space and at most length 1. */
 export interface PlayerInput {
+  preciseDash?: boolean;
   moveX: number;
   moveZ: number;
   /** Held. Only used while auto-slash is off. */
@@ -1072,6 +1073,8 @@ export interface SimState {
   volley: VolleyState;
   formation: FormationState;
   wheel: WheelState;
+  stance?: "Edge"|"Guard";
+  decoy?: { x:number; z:number; facing:number; until:number };
   still: StillState;
   ride: RideState;
   crane: CraneState;
@@ -1241,7 +1244,7 @@ export type GameEvent =
   /** He raises his sword against a blow that is about to land. */
   | { type: 'guard'; x: number; z: number; facing: number; enemyId: number }
   /** It has met his sword at this point, and swings off to one side or the other. */
-  | { type: 'parry'; enemyId: number; attack: AttackId; x: number; z: number; facing: number; side: 0 | 1 }
+  | { type: 'parry'; chain?: number; enemyId: number; attack: AttackId; x: number; z: number; facing: number; side: 0 | 1 }
   | { type: 'boltTurned'; x: number; z: number; facing: number; count: number }
   | { type: 'returnEnd'; x: number; y: number; z: number; hit: boolean }
   /** The hands of a water ghost have come up there, whether he was in reach or not. */
@@ -1369,6 +1372,8 @@ export interface RunOptions {
 
 /** Shortcuts for the automated browser check and the debug panel. They never run in normal play. */
 export interface SimDebug {
+  glass(): void;
+  arts(): void;
   drill(pattern?: 'cleave' | 'leap' | 'barrage', formation?: FormationId): void;
   holdDashDirection(on: boolean): void;
   setInvulnerable(on: boolean): void;

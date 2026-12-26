@@ -7,6 +7,7 @@ import { Button } from '../parts/Button';
 import { Laurels } from '../parts/Laurels';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
+import { routes,seasons,gifts } from '../../engine/rush';
 import { PAGES } from './pages';
 
 /** The last blow often lands mid-mash, so the buttons wait until the result has been seen. */
@@ -31,13 +32,15 @@ export function Verdict({ game, open }: MenuScreenProps<GameCommands>) {
   const { kind, time, marks, before, best } = last.current;
   const { name, meaning } = PAGES[kind];
   if (rush) {
-    const more = marks.won && rush.gate < 9;
+    const limit=rush.route?4:10;
+    const more = marks.won && rush.gate+1 < limit;
+    const choices=more && rush.route ? routes[rush.gate+1] : null;
     return <Menu ref={root} className="fallen verdict" labelledBy="verdict-title" open={open} modal>
       <h2 id="verdict-title" className="menu__title display">
-        {!marks.won ? 'You have fallen' : more ? 'Gate cleared' : 'Thập Quan complete'}
+        {!marks.won ? 'You have fallen' : more ? 'Gate cleared' : rush.route ? 'Tứ Quý complete' : 'Thập Quan complete'}
       </h2>
       <div className="fallen__result">
-      <p>Gate {rush.gate+1}/10 · {name} · {stopwatch(time)} {marks.unscathed && '◆ Clean'}</p>
+      <p>{rush.route?seasons[rush.gate]:rush.mode} · Gate {rush.gate+1}/{limit} · {name} · {stopwatch(time)} {marks.unscathed && '◆ Clean'}</p>
       <p>{rush.splits.length} cleared · {stopwatch(rush.total)} · {rush.splits.filter(s=>s.clean).length} clean</p>
       {rush.best && <p>Best clear · {stopwatch(rush.best.time)} {rush.best.flawless && '◆ Flawless seal'}</p>}
       {more && <p>Next gate · {Math.round(rush.hp*100)}% health</p>}
@@ -46,9 +49,10 @@ export function Verdict({ game, open }: MenuScreenProps<GameCommands>) {
         {rush.splits.map((s,i) => <p key={i}>{i+1} · {stopwatch(s.time)} {s.clean && '◆'}</p>)}
       </details>
       <div className="menu__actions" inert={!armed}>
-        <Button ref={again} primary onClick={() => more ? game.nextGate() : game.startRush()}>
-          {more ? 'Next gate' : 'Restart Boss Rush'}
+        <Button ref={again} primary onClick={() => more ? game.nextGate() : game.startRush(rush.mode)}>
+          {choices ? 'Heal 35% · '+choices[0] : more ? 'Next gate' : rush.route ? 'Restart expedition' : 'Restart Boss Rush'}
         </Button>
+        {choices && <Button onClick={()=>game.nextGate(1)}>Gain {gifts[rush.gate]} · {choices[1]}</Button>}
         <Button onClick={() => game.toTitle()}>Back to title</Button>
       </div>
     </Menu>;
