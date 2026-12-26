@@ -94,11 +94,12 @@ def load_asset(folder, asset, result, params, source_keys):
     if src.is_symlink() or hashlib.sha256(src.read_bytes()).hexdigest() != asset['sha256']:
         raise RuntimeError(key + ': source changed after staging')
     destination = '/Game/Generated/' + key
-    if key == 'ronin':
-        metadata = json.loads((folder / 'texture.json').read_text(encoding='utf-8'))
-        src = folder / 'Derived/ronin.glb'
+    if key in ('ronin', 'blades'):
+        path = 'texture.json' if key == 'ronin' else 'blades-texture.json'
+        metadata = json.loads((folder / path).read_text(encoding='utf-8'))
+        src = folder / 'Derived' / (key + '.glb')
         if src.is_symlink() or hashlib.sha256(src.read_bytes()).hexdigest() != metadata['derived']:
-            raise RuntimeError('ronin: invalid derived copy')
+            raise RuntimeError(key + ': invalid derived copy')
     manager = unreal.InterchangeManager.get_interchange_manager_scripted()
     source = unreal.InterchangeManager.create_source_data(str(src))
     objects = manager.import_asset(destination, source, params)
@@ -183,7 +184,8 @@ def main():
     if (folder / 'Content/Generated').exists():
         raise RuntimeError('refusing to overwrite an import')
     recipe = json.loads((folder / 'recipe.json').read_text(encoding='utf-8'))
-    if [a['id'] for a in recipe['assets']] != ['ronin', 'husk', 'diorama', 'props', 'bell']:
+    base = ['ronin', 'husk', 'diorama', 'props', 'bell']
+    if [a['id'] for a in recipe['assets']] not in (base, base + ['blades']):
         raise RuntimeError('unexpected recipe')
     params = configure()
     report = {}

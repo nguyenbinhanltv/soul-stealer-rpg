@@ -41,7 +41,7 @@ def glb(data, name):
 def describe(entry, reference):
     name = entry['id']
     filename = name + '.glb'
-    if name not in IDS or entry['file'] != filename:
+    if name not in IDS + ('blades',) or entry['file'] != filename:
         raise ValueError(f'{name}: invalid source')
     path = SOURCE / filename
     if path.is_symlink() or path.resolve().parent != SOURCE.resolve():
@@ -74,7 +74,7 @@ def describe(entry, reference):
                 meshes=[n['name'] for n in doc['nodes'] if 'mesh' in n])
 
 
-def plan(manifest):
+def plan(manifest, with_blades=False):
     if manifest['version'] != 1 or manifest['revision'] != REVISION:
         raise ValueError('wrong pond revision')
     if tuple(row['id'] for row in manifest['assets']) != IDS:
@@ -82,6 +82,13 @@ def plan(manifest):
     with (ROOT / 'docs/ue5/assets-09d97f4.csv').open(encoding='utf-8-sig', newline='') as entries:
         reference = {row[1]: row[-1] for row in csv.reader(entries)}
     assets = [describe(entry, reference) for entry in manifest['assets']]
+    if with_blades:
+        catalog = json.loads((SOURCE / 'manifest.json').read_text(encoding='utf-8'), object_pairs_hook=unique)
+        entry = dict(catalog['assets']['blades'], id='blades')
+        extra = describe(entry, reference)
+        if len(extra['bounds']) != 20 or extra['joints'] or extra['clips']:
+            raise ValueError('blades: expected 20 rigid meshes')
+        assets.append(extra)
     return dict(revision=REVISION, recipe=RECIPE, profile='original', assets=assets)
 
 
@@ -130,11 +137,14 @@ def unpack_texture(folder):
     for tool in ['node', 'dwebp', 'ffmpeg']:
         if not shutil.which(tool):
             raise RuntimeError(f'{tool} is required for texture staging')
-    data = subprocess.check_output(['node', str(script), str(folder)], cwd=ROOT)
-    report = json.loads(data)
-    if report['pixelCount'] != 2048 * 2048:
-        raise ValueError('ronin: unexpected atlas size')
-    write(folder / 'texture.json', report)
+    for key in ['ronin', 'blades']:
+        if not (folder / 'Input' / (key + '.glb')).is_file():
+            continue
+        data = subprocess.check_output(['node', str(script), str(folder), key], cwd=ROOT)
+        report = json.loads(data)
+        if report['pixelCount'] != 2048 * 2048:
+            raise ValueError(key + ': unexpected atlas size')
+        write(folder / ('texture.json' if key == 'ronin' else 'blades-texture.json'), report)
 
 
 def run_job(folder, engine, script, label, *, audio=False):
@@ -170,7 +180,7 @@ def run_editor(folder, engine):
     run_job(folder, engine, 'editor_glb.py', 'commandlet')
     report = folder / 'report.json'
     results = json.loads(report.read_text(encoding='utf-8'))
-    if tuple(results) != IDS:
+    if tuple(results) != tuple(asset['id'] for asset in recipe['assets']):
         raise RuntimeError('incomplete report')
     for key, asset in results.items():
         print(key, len(asset['objects']), 'objects', asset['errors'])
@@ -203,7 +213,7 @@ def main():
     subprocess.run([pnpm, 'exec', 'vitest', 'run', *tests], cwd=ROOT,
                    env={**os.environ, 'HK_UE5_CAPTURE': '1'}, check=True)
     manifest = json.loads((OUT / 'pond.json').read_text(encoding='utf-8'), object_pairs_hook=unique)
-    recipe = plan(manifest)
+    recipe = plan(manifest, with_blades=args.install_preview)
     if args.source_keys:
         recipe['profile'] = 'source-60'
     previous = json.loads(args.previous.read_text(encoding='utf-8'), object_pairs_hook=unique) if args.previous else {}

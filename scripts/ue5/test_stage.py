@@ -27,6 +27,20 @@ class StageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'unexpected removal'):
             stage.changes(dict(plan, assets=plan['assets'][:-1]), plan)
 
+    def test_sword_atlas(self):
+        recipe = stage.plan(self.manifest, with_blades=True)
+        swords = recipe['assets'][-1]
+        self.assertEqual(swords['id'], 'blades')
+        self.assertEqual(len(swords['bounds']), 20)
+        self.assertEqual(len(swords['materials']), 6)
+        for form in ('slash', 'pierce', 'crush'):
+            for kind in ('blade', 'light'):
+                for tier in range(1, 4):
+                    self.assertIn(f'{kind}_{form}_{tier}', swords['bounds'])
+        self.assertEqual(stage.changes(recipe, stage.plan(self.manifest))['blades'], 'create')
+        with self.assertRaisesRegex(ValueError, 'blades: SHA-256'):
+            stage.describe(swords, {'blades.glb': '0' * 64})
+
     def test_invalid_input(self):
         with self.assertRaisesRegex(ValueError, 'duplicate key'):
             json.loads('{"sha256":"a","sha256":"b"}', object_pairs_hook=stage.unique)
