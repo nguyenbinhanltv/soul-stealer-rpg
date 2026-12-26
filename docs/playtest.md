@@ -26,7 +26,7 @@ Run `pnpm build` and `node scripts/verify/practice.mjs` with Playwright Chromium
 
 ### Export and regression checks
 
-In Sandbox choose Frame time for ordinary samples or GPU timing for the blocking timer diagnostics. Pause and choose Export JSON. The interval ring retains the last 3,600 active intervals. Discarded simulation time is reported in tick equivalents for the whole practice. GPU times can be null while warming up or without timer query support. Startup timestamps are relative to navigation and overlap. GLB parse durations include asynchronous image work.
+In Sandbox choose Frame time for ordinary samples or GPU timing for the asynchronous timer diagnostics (estimated from cumulative medians, without a pixel readback). Pause and choose Export JSON. The interval ring retains the last 3,600 active intervals. Discarded simulation time is reported in tick equivalents for the whole practice. GPU times can be null while warming up or without timer query support. Startup timestamps are relative to navigation and overlap. GLB parse durations include asynchronous image work.
 
 Run HK_REGRESSION=check node scripts/verify/profile.mjs dist artifacts/verify visual for three High slash poses, a winter encounter and a WebGL reset. The CI comparison checks downscaled RGB means and local outliers. Review full PNGs separately before adopting any newly recorded reference.
 
