@@ -212,6 +212,7 @@ function trySlash(w: World, input: PlayerInput): boolean {
   player.form = player.combo === 2 && !fire && player.heldBy === 0 ? formOf(input, player.slashFacing) : 'fall';
   const { range, halfAngle, lasts } = cutOf(player, player.combo);
   const duration = lasts / player.attackSpeed;
+  if (w.state.school) w.state.school.snapshot = player.damageMul;
   player.drawn = player.home;
   setAction(player, 'slash', duration);
   emit(w, {
@@ -254,7 +255,7 @@ function landSlash(w: World): void {
     // In still water he sees every opening.
     const crit = w.rng.chance(opening) || drawn || isStill(w);
     const stance = w.state.stance === 'Edge' ? 1.25 : w.state.stance === 'Guard' ? .85 : 1;
-    const damage = SLASH.damage * stance * power * player.damageMul * (crit ? SLASH.critMul : 1);
+    const damage = SLASH.damage * stance * power * (w.state.school?.snapshot ?? player.damageMul) * (crit ? SLASH.critMul : 1);
     blow.damage = damage;
     blow.dirX = dirX;
     blow.dirZ = dirZ;

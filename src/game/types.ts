@@ -1040,6 +1040,7 @@ export interface ArmyState {
 }
 
 export interface SimState {
+  school?: import('./schoolBuild').School;
   phase: RunPhase;
   /** Null in an ordinary run. */
   duel: DuelState | null;
@@ -1372,6 +1373,7 @@ export interface RunOptions {
 
 /** Shortcuts for the automated browser check and the debug panel. They never run in normal play. */
 export interface SimDebug {
+  school(build: import('./schoolBuild').Build, effects: boolean): void;
   glass(): void;
   arts(): void;
   drill(pattern?: 'cleave' | 'leap' | 'barrage', formation?: FormationId): void;

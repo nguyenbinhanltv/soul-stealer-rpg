@@ -19,6 +19,7 @@ import { resetFan, snapToFan } from './fan';
 import { direct, giveGround, hang, holdStill, presentBlade } from './gallery';
 import { updateFerry } from './ferry';
 import { growOn, updateGrove } from './grove';
+import { enroll } from './schoolBuild';
 import { swordArts } from './arts';
 import { dismiss, takeLord, updateGuard } from './guard';
 import { advanceWarnings, updateHazards } from './hazards';
@@ -315,6 +316,7 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   w.before = w.lastId;
   w.invulnerable = false;
   w.pattern = undefined;
+  delete state.school;
   delete state.stance;
   delete state.decoy;
   w.glass = false;
@@ -462,6 +464,14 @@ export function createSim(): Sim & { capture():()=>void } {
       if (w.state.phase !== 'playing' || !isDaily(w.state.seed)) changeSeason(w, biome);
     },
     debug: {
+      school: (build, effects) => {
+        const { state } = w;
+        if (state.school || state.tick !== 0 || state.phase !== 'playing' || state.duel) return;
+        const sheet = state.school = enroll(build, effects);
+        state.player.hp += sheet.stats.health;
+        state.player.maxHp += sheet.stats.health;
+        refreshMultipliers(w);
+      },
       glass: () => { w.glass = true; },
       arts: () => { w.arts = swordArts(); w.state.stance = 'Edge'; },
       drill: (pattern, formation) => {

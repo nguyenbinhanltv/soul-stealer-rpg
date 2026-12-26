@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { schoolEnabled, readSchool } from '../../storage/school';
 import { RULES } from 'virtual:rules';
 import { encode,decode } from '../../engine/challenge';
 import { Loadouts } from '../parts/Loadouts';
@@ -66,6 +67,13 @@ export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
             </div>
             <p role="status">{message}</p>
             <Loadouts setup={setup} set={set}/>
+          </section>
+          <section className="settings__part">
+            {schoolEnabled() && <><h3 className="menu__label">Kiếm Đường · Sword School</h3>
+              <p>Unranked journey from wave one. Uses your starting arms and selected season. No practice cheats.</p>
+              {readSchool() ? <Button onClick={()=>game.practice({school:true,wave:1,biome:setup.biome,blade:'standard',safe:false})}>Enter school</Button>
+                : <p>Profile unavailable or newer than this build. Your saved data was left intact.</p>}
+            </>}
           </section>
           <section className="settings__part">
             <h3 className="menu__label">Viễn Chinh Tứ Quý</h3>

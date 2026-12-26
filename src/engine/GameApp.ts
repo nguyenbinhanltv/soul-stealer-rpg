@@ -5,6 +5,7 @@ import { cueDelay, stamp, type Presented } from './combatClock';
 import { compatible } from '../storage/compat';
 import { flushed } from '../storage/database';
 import { trained } from './loadouts';
+import { schoolEnabled, readSchool } from '../storage/school';
 import { Lesson } from './manual';
 import { GATES, routes, seasons, gifts, newRush, clearGate, type Mutator, type Rush } from './rush';
 import { FrameProfiler } from './profiler';
@@ -728,6 +729,8 @@ export class GameApp implements GameCommands {
 
   practice(options: Practice): void {
     if (!this.ctx || this.lost) return;
+    const profile = options.school && schoolEnabled() ? readSchool() : null;
+    if (options.school && !profile) return;
     this.clearUp();
     this.toBeat = null;
     this.presented.clear();
@@ -735,9 +738,13 @@ export class GameApp implements GameCommands {
     this.profiler.reset();
     this.meter.restart();
     this.meter.timing = !!options.diagnostics || this.hud.get().debug;
-    rehearse(this.sim, options);
+    if (profile) {
+      this.sim.startRun({seed: options.seed ?? 321, biome: options.biome, arms: this.hud.get().arms});
+      this.sim.debug.school(profile.presets[profile.active], profile.effects);
+    } else rehearse(this.sim, options);
     this.hud.set({stance:this.sim.state.stance,benchNote:undefined});
     this.setOut(options);
+    if (profile) this.announce('wave','Kiếm Đường','Unranked · slash just after a dash to finish');
     if(options.benchmark){
       this.sim.state.player.autoSlash=false;
       this.announce('wave','Device benchmark','Automatic · 1,800 ticks · Pause for results');
@@ -1732,7 +1739,7 @@ export class GameApp implements GameCommands {
     if (this.hud.get().rush) return;
     const setup = this.hud.get().practice;
     if (this.training && setup) {
-      if (!this.ghost && !setup.benchmark && this.lastTraining !== this.training) trained(setup, this.sim.state.stats.kills, this.training.parries);
+      if (!this.ghost && !setup.school && !setup.benchmark && this.lastTraining !== this.training) trained(setup, this.sim.state.stats.kills, this.training.parries);
       this.lastTraining = this.training;
       return;
     }
