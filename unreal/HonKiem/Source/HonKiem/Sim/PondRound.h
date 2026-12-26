@@ -1,0 +1,278 @@
+#pragma once
+
+#include "PondHusk.h"
+#include "PondSoul.h"
+
+namespace hk
+{
+enum class PondCue
+{
+    Cut, Dash, Guard, Parry, Windup, Claw, Hit, Killed, PlayerHit, Dodged,
+    Still, Collected, Died, Won, Tossed, Landed, Collision, Sheathe
+};
+
+struct PondEvent
+{
+    PondCue Type;
+    int Foe = 0;
+    double Value = 0;
+    bool Critical = false;
+};
+
+enum class RoundState { Playing, Victory, Defeat };
+
+// A local, unranked two-Husk encounter. Events are valid until the next Step.
+// Only this class owns the order of turns, IDs, reward collection and restart.
+struct PondRound
+{
+    RunRandom Random;
+    Ronin Hero;
+    FoeClock FoeTime;
+    std::vector<PondHusk> Foes;
+    std::vector<PondSoul> Souls;
+    std::vector<PondEvent> Events;
+    std::vector<Burst> Released;
+    int LastId = 0, Tick = 0, Kills = 0, Collected = 0;
+    double Health = 120, Fervor = 0, DamageDealt = 0, DamageTaken = 0;
+    RoundState State = RoundState::Playing;
+
+    explicit PondRound(std::uint32_t Seed = 12345) : Random(Seed)
+    {
+        Foes.reserve(2);
+        Souls.reserve(2);
+        Released.reserve(2);
+        Events.reserve(24);
+        Restart(Seed);
+    }
+
+    void Restart(std::uint32_t Seed, Direction A = {-1.8, 5}, Direction B = {2.4, 6.5}, bool Automatic = true)
+    {
+        Random = RunRandom(Seed);
+        Hero = {};
+        Hero.AutoSlash = Automatic;
+        FoeTime = {};
+        LastId = Tick = Kills = Collected = 0;
+        Health = 120;
+        DamageDealt = DamageTaken = Fervor = 0;
+        State = RoundState::Playing;
+        Foes.clear();
+        Souls.clear();
+        Events.clear();
+        Released.clear();
+        for (auto Spot : {A, B})
+            Foes.push_back(PondHusk::Spawn(++LastId, Spot.X, Spot.Z, Hero, Random));
+    }
+
+    double Power() const { return 1 + Fervor * 0.6; }
+    double SwordPower() const { return Power() * (Hero.AutoSlash ? 1 : 1.3); }
+
+    int Threat(double Horizon) const
+    {
+        int Result = 0;
+        for (const auto& Foe : Foes)
+        {
+            const auto& W = Foe.Warning;
+            if (!W.Id || Foe.Struck || !Foe.Target().Hittable) continue;
+            const double Left = W.Duration - W.Age;
+            if (Left >= Horizon) continue;
+            const double X = Hero.Pose.X - W.X, Z = Hero.Pose.Z - W.Z;
+            const double D = Length(X, Z);
+            if (D > W.Radius + 0.15) continue;
+            if (D >= Ronin::Radius && X * exact::Sin(W.Facing) + Z * exact::Cos(W.Facing) <
+                D * exact::Cos(W.HalfAngle)) continue;
+            Horizon = Left;
+            Result = Foe.Id;
+        }
+        return Result;
+    }
+
+    void Hit(PondHusk& Foe, Strike Blow)
+    {
+        const int Before = Foe.Life.HP;
+        const double Air = Foe.Thrown;
+        Released.clear();
+        const int Damage = Foe.Receive(Blow, Random, Released);
+        if (!Damage) return;
+        DamageDealt += Before - Foe.Life.HP;
+        Events.push_back({PondCue::Hit, Foe.Id, double(Damage), Blow.Critical});
+        if (Air == 0 && Foe.Thrown > 0) Events.push_back({PondCue::Tossed, Foe.Id});
+        if (Foe.Alive()) return;
+        ++Kills;
+        Events.push_back({PondCue::Killed, Foe.Id});
+        for (auto Flight : Released)
+            Souls.push_back({++LastId, Foe.Pose.X, Foe.Y + 0.8, Foe.Pose.Z, Flight});
+    }
+
+    void Parry(PondHusk& Foe)
+    {
+        const double X = Foe.Pose.X - Hero.Pose.X, Z = Foe.Pose.Z - Hero.Pose.Z;
+        const double Gap = std::max(1e-6, Length(X, Z));
+        Hero.Sword.Facing = exact::Atan2(X, Z);
+        Hero.Push = {(-X / Gap) * 2.6, (-Z / Gap) * 2.6};
+        Hero.SetAction(Action::Parry, 0.34);
+        Hero.Restless = 0;
+        Hero.Sword.NextCombo = 2;
+        Hero.ComboLeft = 0.34 + 0.5;
+        Events.push_back({PondCue::Parry, Foe.Id});
+        const double PowerAtStart = SwordPower();
+        Fervor = std::min(1.0, Fervor + 0.05);
+        const double Size = Length(X, Z);
+        Hit(Foe, {Foe.Id, Size > 0 ? X / Size : 0, Size > 0 ? Z / Size : 1,
+                  15 * 2 * 1.2 * PowerAtStart, 5, 1.15, true, false});
+        if (Foe.Alive() && Foe.Anim != Gait::Stagger) Foe.Interrupt(Gait::Stagger, 1.15);
+    }
+
+    void Claw(PondHusk& Foe)
+    {
+        if (State != RoundState::Playing) return;
+        if (Hero.DodgeLeft > 0)
+        {
+            Events.push_back({PondCue::Dodged});
+            Fervor = std::min(1.0, Fervor + 0.06);
+            if (Hero.DodgeLeft >= 0.3 - 0.18 - Epsilon && FoeTime.RestLeft <= 0)
+            {
+                FoeTime.Left = 1.7;
+                FoeTime.RestLeft = 6;
+                Hero.DashLeft = 0;
+                Events.push_back({PondCue::Still});
+            }
+            return;
+        }
+        if (Hero.Act == Action::Guard || (Hero.Act == Action::Parry && Hero.Age < 0.32))
+            return Parry(Foe);
+        if (Hero.Invulnerable > 0) return;
+        const double X = Hero.Pose.X - Foe.Pose.X, Z = Hero.Pose.Z - Foe.Pose.Z;
+        const double Gap = Length(X, Z);
+        const double Taken = std::min(Health, 10.0);
+        Health -= Taken;
+        DamageTaken += Taken;
+        Hero.Invulnerable = 0.7;
+        Hero.Push = {(Gap > 0 ? X / Gap : -exact::Sin(Hero.Facing)) * 7,
+                     (Gap > 0 ? Z / Gap : -exact::Cos(Hero.Facing)) * 7};
+        Events.push_back({PondCue::PlayerHit, 0, Taken});
+        if (Health > 0) return Hero.SetAction(Action::Hurt, 0.3);
+        Hero.Invulnerable = FoeTime.Left = 0;
+        Hero.SetAction(Action::Dead);
+        State = RoundState::Defeat;
+        Events.push_back({PondCue::Died});
+    }
+
+    // With just two bodies a surge can transfer once. Both then share the same struck set.
+    void Carry(PondHusk& Foe)
+    {
+        if (!Foe.Surging) return;
+        const double Speed = Foe.PushSpeed();
+        if (Speed > 1.5 && !Foe.Passed)
+        {
+            for (auto& Other : Foes)
+            {
+                if (Other.Id == Foe.Id || !Other.Target().Hittable || Other.Thrown > 0) continue;
+                const double DX = Other.Pose.X - Foe.Pose.X, DZ = Other.Pose.Z - Foe.Pose.Z;
+                const double Gap = Length(DX, DZ);
+                if (Gap > 2 * Foe.Radius + 0.3 ||
+                    DX * Foe.Life.Push.X + DZ * Foe.Life.Push.Z <= 0.2 * Gap * Speed) continue;
+                const double X = DX / Gap, Z = DZ / Gap;
+                const double Size = Length(X, Z);
+                const double Damage = 28 * Power();
+                Events.push_back({PondCue::Collision, Foe.Id, double(Other.Id)});
+                Hit(Other, {Other.Id, X / Size, Z / Size, Damage, Speed * 0.95, 0.6, false, false});
+                Other.KnockOver(0.6);
+                Other.Surging = Other.PushSpeed() > 1.5;
+                Other.Passed = Foe.Passed = true;
+                Foe.Life.Push.X *= 0.5;
+                Foe.Life.Push.Z *= 0.5;
+                if (Foe.Alive()) Hit(Foe, {Foe.Id, -X / Size, -Z / Size, Damage * 0.5, 0, 0.6, false, false});
+                Foe.KnockOver(0.6);
+                break;
+            }
+        }
+        if (Foe.PushSpeed() <= 1.5) Foe.Surging = false;
+    }
+
+    void Smash(PondHusk& Foe, Direction Normal)
+    {
+        if (!Foe.Surging || Foe.Life.Push.X * Normal.X + Foe.Life.Push.Z * Normal.Z < 1.5) return;
+        Foe.Surging = false;
+        Foe.Life.Push = {};
+        Events.push_back({PondCue::Collision, Foe.Id});
+        const double Size = Length(Normal.X, Normal.Z);
+        if (Foe.Alive())
+            Hit(Foe, {Foe.Id, -Normal.X / Size, -Normal.Z / Size, 28 * 1.5 * Power(), 1.6, 1.1, false, false});
+        Foe.KnockOver(1.1);
+    }
+
+    void MoveFoes()
+    {
+        for (auto& Foe : Foes)
+        {
+            const Gait Before = Foe.Anim;
+            const bool Airborne = Foe.Thrown > 0;
+            Foe.Think(Hero, Foes, Random, LastId, false, [&](PondHusk& Source) { Claw(Source); });
+            if (Before != Foe.Anim && Foe.Anim == Gait::Windup) Events.push_back({PondCue::Windup, Foe.Id});
+            if (Before != Foe.Anim && Foe.Anim == Gait::Attack) Events.push_back({PondCue::Claw, Foe.Id});
+            Foe.Soar();
+            if (Airborne && Foe.Thrown == 0) Events.push_back({PondCue::Landed, Foe.Id});
+        }
+        for (auto& Foe : Foes) Carry(Foe);
+        PondHusk::Separate(Foes);
+        for (auto& Foe : Foes)
+            if (auto Normal = Foe.Move(Hero.Pose)) Smash(Foe, *Normal);
+        std::erase_if(Foes, [](const PondHusk& Foe) { return Foe.Gone(); });
+    }
+
+    void AdvanceSouls()
+    {
+        std::size_t Kept = 0;
+        for (auto& Soul : Souls)
+        {
+            if (!Soul.Advance(Hero))
+            {
+                Souls[Kept++] = Soul;
+                continue;
+            }
+            const int Value = Soul.Flight.Value;
+            Events.push_back({PondCue::Collected, 0, double(Value)});
+            Collected += Value;
+            Fervor = std::min(1.0, Fervor + Value * 0.04);
+            Health = std::min(120.0, Health + Value * 0.5);
+        }
+        Souls.resize(Kept);
+        Fervor = std::max(0.0, Fervor - 0.11 * (0.25 + 0.75 * Fervor) * TickSeconds);
+        if (Foes.empty() && Souls.empty() && Kills == 2)
+        {
+            State = RoundState::Victory;
+            Events.push_back({PondCue::Won});
+        }
+    }
+
+    void Step(const Input& Command)
+    {
+        Events.clear();
+        if (State != RoundState::Playing) return;
+        const bool Advance = FoeTime.Advance();
+        ++Tick;
+        if (Advance) for (auto& Foe : Foes) Foe.BeginStep();
+
+        std::array<Mark, 2> Targets{};
+        const int Danger = Threat(0.28);
+        Modifiers Stats{1 + Fervor * 0.55, Power(), 0.85, FoeTime.Left > 0};
+        for (std::size_t I = 0; I < Foes.size(); ++I)
+        {
+            Targets[I] = Foes[I].Target();
+            if (Targets[I].Id == Danger) Stats.Threat = &Targets[I];
+        }
+        Hero.Step(Command, std::span(Targets).first(Foes.size()), Stats, Random, [&](Strike Blow) {
+            for (auto& Foe : Foes) if (Foe.Id == Blow.Id) Hit(Foe, Blow);
+        });
+        if (Hero.Age == 0)
+        {
+            if (Hero.Act == Action::Slash) Events.push_back({PondCue::Cut, Hero.Sword.Target, double(Hero.Sword.Combo)});
+            if (Hero.Act == Action::Dash) Events.push_back({PondCue::Dash});
+            if (Hero.Act == Action::Guard) Events.push_back({PondCue::Guard, Danger});
+            if (Hero.Act == Action::Sheathe) Events.push_back({PondCue::Sheathe});
+        }
+        if (Advance) MoveFoes();
+        if (State == RoundState::Playing) AdvanceSouls();
+    }
+};
+}

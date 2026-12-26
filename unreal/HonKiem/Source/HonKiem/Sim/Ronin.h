@@ -13,6 +13,7 @@ struct Modifiers
     double Power = 1;
     double DashCooldown = 0.85;
     bool Still = false;
+    const Mark* Threat = nullptr;
 };
 
 struct Ronin
@@ -31,6 +32,7 @@ struct Ronin
     double Calm = 0, ComboLeft = 0;
     double DashLeft = 0, Invulnerable = 0, DodgeLeft = 0;
     double SlashBuffer = 0, DashBuffer = 0;
+    double Restless = 0;
     bool Home = false;
     bool AutoSlash = true;
     bool SlashHeld = false;
@@ -58,6 +60,7 @@ struct Ronin
         SlashBuffer = CountDown(SlashBuffer);
         DashBuffer = CountDown(DashBuffer);
         ComboLeft = CountDown(ComboLeft);
+        Restless = CountDown(Restless);
     }
 
     void Finish()
@@ -185,7 +188,17 @@ struct Ronin
             BufferedAim.reset();
             if (Command.Down(PreciseDash)) BufferedAim = Aim();
         }
-        if (Command.Down(Slash) && !SlashHeld) SlashBuffer = 0.2;
+        if (Command.Down(Slash) && !SlashHeld)
+        {
+            const bool Deliberate = Restless == 0;
+            Restless = 0.4;
+            if (Deliberate && Stats.Threat && Act != Action::Dash && Act != Action::Hurt)
+            {
+                Sword.Facing = exact::Atan2(Stats.Threat->X - Pose.X, Stats.Threat->Z - Pose.Z);
+                SetAction(Action::Guard, 0.32);
+            }
+            else SlashBuffer = 0.2;
+        }
         SlashHeld = Command.Down(Slash);
         if (DashBuffer > 0 && DashLeft <= 0)
         {
@@ -199,7 +212,7 @@ struct Ronin
         }
         if (Act == Action::Slash && !Sword.Landed && Age >= Sword.LandsAt(Duration) - Epsilon)
             Sword.Land(Pose, Targets, Random, Stats.Power * (AutoSlash ? 1 : 1.3), Stats.Still, Resolve);
-        if (Duration > 0 && Age >= Duration - Epsilon) Finish();
+        if (Duration > 0 && Age >= Duration - Epsilon && !(Act == Action::Guard && Stats.Threat)) Finish();
         Choose(Command, Targets, Moving, Stats.Speed * (AutoSlash ? 1 : 1.25));
         const auto* Foe = Find(Targets);
         Turn(Command, Moving, Foe);
