@@ -156,6 +156,7 @@ export interface Stages {
 }
 
 export interface RenderContext {
+  selectReflection?: (view: import('three').Frustum | null) => void;
   readonly renderer: WebGLRenderer;
   readonly scene: Scene;
   readonly camera: PerspectiveCamera;

@@ -5,6 +5,7 @@ import { reflectionScale } from '../quality';
  */
 import {
   CircleGeometry,
+  Frustum,
   HalfFloatType,
   LinearFilter,
   LinearMipmapLinearFilter,
@@ -389,6 +390,7 @@ export function createWater(ctx: RenderContext): SceneSystem {
   const NORMAL = new Vector3(0, 1, 0);
   const SURFACE = new Vector3(0, WATER_LEVEL, 0);
 
+  const reflectedArea = new Frustum(), reflectedProjection = new Matrix4();
   const lastView = new Matrix4(), lastLens = new Matrix4();
   let reflected = false;
   const renderReflection = () => {
@@ -437,12 +439,19 @@ export function createWater(ctx: RenderContext): SceneSystem {
     const autoUpdate = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
     meter.begin('mirror');
-    renderer.setRenderTarget(target);
-    if (!renderer.autoClear) renderer.clear();
-    renderer.render(scene, mirror);
-    renderer.setRenderTarget(null);
-    meter.end();
-    renderer.shadowMap.autoUpdate = autoUpdate;
+    const previous = renderer.getRenderTarget();
+    try {
+      reflectedArea.setFromProjectionMatrix(reflectedProjection.multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse));
+      ctx.selectReflection?.(reflectedArea);
+      renderer.setRenderTarget(target);
+      if (!renderer.autoClear) renderer.clear();
+      renderer.render(scene, mirror);
+    } finally {
+      ctx.selectReflection?.(null);
+      renderer.setRenderTarget(previous);
+      meter.end();
+      renderer.shadowMap.autoUpdate = autoUpdate;
+    }
   };
 
   return {

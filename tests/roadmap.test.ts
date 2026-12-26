@@ -13,6 +13,10 @@ it('preserves the colour index and drops a whole off-camera shadow cell', () => 
   const original = g.index!.array.slice();
   const cells = shadowCells(g);
   cells.update(new Frustum().setFromProjectionMatrix(new Matrix4()));
+  cells.mirror(new Frustum().setFromProjectionMatrix(new Matrix4()));
+  expect(g.drawRange.count).toBe(0);
+  cells.mirror(null);
+  expect(g.drawRange.count).toBe(original.length);
   cells.shadow();
   expect(g.drawRange.count).toBe(0);
   cells.colour();
