@@ -311,6 +311,7 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   w.before = w.lastId;
   w.invulnerable = false;
   w.pattern = undefined;
+  delete state.decoy;
   w.arts = undefined;
   w.bufferedAim = undefined;
   w.dashAim = undefined;

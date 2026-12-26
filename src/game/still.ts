@@ -30,12 +30,14 @@ export function honourDodge(w: World): void {
   still.restLeft = STILL.rest - GIFTS.mirror.rest * blessings.mirror;
   player.dashCooldownLeft = 0;
   if (isBonded(blessings, 'tide')) addFervor(w, BOUND.tide.fervor);
+  if (w.arts) w.state.decoy = { x:player.x, z:player.z, facing:player.facing, until:w.state.tick + 72 };
   emit(w, { type: 'still', x: player.x, z: player.z, duration: still.left });
 }
 
 /** Runs once per tick. Returns whether the enemies, and all they have set in motion, take a step on it. */
 export function flow(w: World): boolean {
   const { still } = w.state;
+  if (w.state.decoy && w.state.tick >= w.state.decoy.until) delete w.state.decoy;
   still.left = countDown(still.left);
   still.restLeft = countDown(still.restLeft);
   if (isWatched(w)) return false;
