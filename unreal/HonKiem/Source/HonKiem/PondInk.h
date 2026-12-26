@@ -40,6 +40,9 @@ public:
     };
     TConstArrayView<FScore> Numbers() const { return Figures; }
     double Time() const { return Now; }
+#if !UE_BUILD_SHIPPING
+    TConstArrayView<FVector> StrokeVertices() const { return Arcs.Points; }
+#endif
 
 private:
     struct FMark
