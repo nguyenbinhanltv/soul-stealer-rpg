@@ -797,6 +797,7 @@ export class GameApp implements GameCommands {
     if (settings.sound !== 'off') this.audible = settings.sound;
     if (settings.sound !== this.sound.level) this.sound.setLevel(settings.sound);
     this.sound.setOutput(settings.output);
+    this.input.precise = settings.precise;
     this.rig.focusTarget = settings.focusTarget;
     this.env.adaptiveMirror = settings.adaptive;
     this.env.silkHits = settings.masterySilks ? journal().mastery : null;
@@ -1524,6 +1525,7 @@ export class GameApp implements GameCommands {
     if (this.ctx && this.panelsTimer <= 0 && this.sim.state.phase === 'playing') {
       this.panelsTimer = PANELS_INTERVAL;
       this.ctx.panels = readPanels();
+      this.rig.panels = this.ctx.panels;
     }
     const { player, soul, volley, wheel, formation, wave, offer, blessings, rank, boss, blades, enemies, stats, biome, omen, intent, myriad, duel, toll, grove, guard, ordeal, laden } = this.sim.state;
     const host = boss && enemies.find(({ id }) => id === boss.enemyId);

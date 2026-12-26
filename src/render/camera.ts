@@ -116,6 +116,9 @@ const isHushed = ({ enemies, offer, player, wheel }: Readonly<SimState>) =>
 
 export class CameraRig {
   focusTarget = false;
+  panels: readonly import('./beyond').Panel[] = [];
+  private readonly subject = new Vector3();
+  private avoidance = 0;
   /** Scales shake. The player says how much of it there is. */
   shakeScale = 1;
   /** Whether it may leave him, for an entrance, a last stroke or a new season. */
@@ -399,6 +402,24 @@ export class CameraRig {
       camera.updateProjectionMatrix();
     }
     camera.updateMatrixWorld();
+    let shift = 0;
+    if (this.focusTarget && want === PLAY && !sim.offer) {
+      const id = sim.player.threatId || sim.lockId;
+      const foe = id && sim.enemies.find(e => e.id === id);
+      if (foe && this.panels.length) {
+        const p = this.subject.set(foe.x,foe.height * .5,foe.z).project(camera);
+        const x = (p.x + 1) * innerWidth * .5;
+        const y = (1 - p.y) * innerHeight * .5;
+        for (const box of this.panels) {
+          if (x < box.left - 20 || x > box.right + 20 || y < box.top - 20 || y > box.bottom + 20) continue;
+          const dy = box.top < innerHeight * .5 ? y - box.bottom - 24 : y - box.top + 24;
+          if (Math.abs(dy) > Math.abs(shift)) shift = dy;
+        }
+        shift = MathUtils.clamp(shift / innerHeight, -.12, .12);
+      }
+    }
+    this.avoidance = damp(this.avoidance, shift, 4);
+    if (Math.abs(this.avoidance) > .0001) camera.setViewOffset(width, 1000, -s.aside * width * .5, (this.raised + this.avoidance) * 1000, width, 1000);
   }
 
   private wander({ at, to, focus, towards }: Roaming, dt: number): void {
