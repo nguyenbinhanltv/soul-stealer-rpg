@@ -6,7 +6,7 @@ import { compatible } from '../storage/compat';
 import { flushed } from '../storage/database';
 import { trained } from './loadouts';
 import { Lesson } from './manual';
-import { GATES, newRush, clearGate, type Mutator, type Rush } from './rush';
+import { GATES, routes, seasons, gifts, newRush, clearGate, type Mutator, type Rush } from './rush';
 import { FrameProfiler } from './profiler';
 import { recordBench, route } from './benchmark';
 import { weekly } from './weekly';
@@ -770,18 +770,23 @@ export class GameApp implements GameCommands {
     this.enterGate(newRush(mode));
   }
 
-  nextGate(): void {
+  nextGate(path:0|1=0): void {
     const { rush, screen, verdict } = this.hud.get();
     if (this.lost || !rush || screen !== 'verdict' || !verdict?.marks.won ||
-        rush.splits.length !== rush.gate+1 || rush.gate+1 >= GATES.length) return;
-    this.enterGate({...rush, gate:rush.gate+1});
+        rush.splits.length !== rush.gate+1 || rush.gate+1 >= (rush.route ? seasons.length : GATES.length)) return;
+    if(rush.route) {
+      const hp=path===0 ? Math.min(1,rush.hp+.35) : rush.hp;
+      this.enterGate({...rush,hp,route:[...rush.route,path],gate:rush.gate+1});
+    } else this.enterGate({...rush, gate:rush.gate+1});
   }
 
   private enterGate(rush: Rush) {
     this.accumulator = 0;
     this.stillness.hearsay = false;
-    this.sim.setBiome('spring');
-    this.sim.startDuel(GATES[rush.gate],7100+rush.gate);
+    const {gate,route}=rush;
+    this.sim.setBiome(route ? seasons[gate] : 'spring');
+    this.sim.startDuel(route ? routes[gate][route[gate-1]??0] : GATES[gate],(route?8100:7100)+gate);
+    if(route) route.forEach((path,i)=>{if(path===1)this.sim.debug.bless(gifts[i]);});
     const { player } = this.sim.state;
     if (rush.mode==='glass') {
       player.maxHp = Math.ceil(player.maxHp * .5);

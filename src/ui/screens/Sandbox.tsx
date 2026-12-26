@@ -68,6 +68,11 @@ export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
             <Loadouts setup={setup} set={set}/>
           </section>
           <section className="settings__part">
+            <h3 className="menu__label">Viễn Chinh Tứ Quý</h3>
+            <p>One life across four seasons. Follow the shrine path to heal or challenge a lord and carry a blessing. Local time and flawless seal.</p>
+            <Button onClick={()=>game.startRush('expedition')}>Start expedition</Button>
+          </section>
+          <section className="settings__part">
             <h3 className="menu__label">Thập Quan · Boss Rush</h3>
             <p className="settings__hint">Ten gates, one life. Fixed duel blades, normal damage and 20% healing after each win. Times stay on this device.</p>
             <Button onClick={() => game.startRush()}>Start Boss Rush</Button>

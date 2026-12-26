@@ -368,7 +368,7 @@ export interface GameCommands {
   /** Calls a foe out of the book, now or once more, and goes back to its page. */
   changeStance():void;
   startRush(mode?:import('../engine/rush').Mutator): void;
-  nextGate(): void;
+  nextGate(path?:0|1): void;
   duel(kind: EnemyKind): void;
   leaveDuel(): void;
   /** Paints the moment the run has stopped at, and goes back to the pause. */
