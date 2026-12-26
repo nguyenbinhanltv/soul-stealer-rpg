@@ -720,6 +720,7 @@ export class GameApp implements GameCommands {
     this.defeat = null;
     this.hud.set({ rush:null, drill:0, rewindReady:false, offline: false, checkpointNote: '' });
     if (this.settings.masterySilks) this.env.silkHits = journal().mastery;
+    this.runParries = 0;
     this.gains = blankMastery();
     this.training = null;
     this.sim.state.player.autoSlash = this.settings.autoSlash;
@@ -1150,7 +1151,10 @@ export class GameApp implements GameCommands {
         }
         const unseen = event.type === 'enemyWindup' && !this.rig.presenting && this.sight.isBeyond(event.x, 1, event.z);
         if (unseen) this.explain('beyond', 'Sát Khí', 'An arrow at the edge: a blow is coming from there');
-        if (this.training && event.type === 'parry') this.training.parries++;
+        if (event.type === 'parry') {
+          if (this.training) this.training.parries++;
+          else if (!this.offline && !state.duel) this.runParries++;
+        }
         this.ledger.onEvent(event);
         this.react(event);
         this.remember(event);
@@ -1557,6 +1561,7 @@ export class GameApp implements GameCommands {
   }
 
   /** He has fallen or given up. Either way the run counts as far as it went. */
+  private runParries = 0;
   private lastTraining?: PracticeStats;
   private endRun(): void {
     if (this.hud.get().rush) return;
@@ -1582,7 +1587,7 @@ export class GameApp implements GameCommands {
       this.defeat = { bytes:tape, seed:this.sim.state.seed, tick:this.sim.state.tick };
       this.hud.set({ rewindReady:true });
     }
-    if (tape) weekly(Date.now(), result);
+    if (tape) weekly(Date.now(), result, this.runParries, this.gains);
     if (tape && this.sim.state.tick > 0) archive({
       ...result, seed: this.sim.state.seed, ticks: this.sim.state.tick, taken: this.sim.state.stats.damageTaken,
       rules: RULES, at: Date.now(), downfall: this.sim.state.phase === 'dead' ? this.ledger.downfall : null,

@@ -1,3 +1,4 @@
+import { validTotals } from '../engine/weekly';
 import { RUSH_KEY, validRush } from '../engine/rush';
 import { backup, restore } from '../engine/profile';
 import { LIBRARY, validBuild } from '../engine/loadouts';
@@ -38,7 +39,8 @@ function valid(key:string, raw:string) {
     Number.isSafeInteger(v.wave) && v.wave>0 && tape(v.tape,1000000);
   if (key === RUSH_KEY) return validRush(v);
   if (key === LIBRARY) return Array.isArray(v) && v.length <= 12 && v.every(validBuild);
-  return Number.isInteger(v.week) && number(v.progress) && [v.days,v.medals].every(a=>Array.isArray(a) && a.length<=367 && a.every(Number.isSafeInteger));
+  return (v.current === undefined || validTotals(v.current)) && (v.previous === undefined || validTotals(v.previous)) &&
+    (v.target === undefined || [10,25,50,100].includes(v.target)) && Number.isInteger(v.week) && number(v.progress) && [v.days,v.medals].every(a=>Array.isArray(a) && a.length<=367 && a.every(Number.isSafeInteger));
 }
 
 export async function importProfile(raw:string, rules:string) {
