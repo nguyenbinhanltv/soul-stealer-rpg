@@ -32,3 +32,9 @@ Script dùng máy chủ cục bộ, chặn API và đối chiếu input, sự ki
 Đây là đoạn cô lập gặp Husk thường. Mỗi tick, web cung cấp danh sách địch theo thứ tự, vị trí, khả năng nhận đòn, HP, số hồn, hệ số tốc độ và sát thương, Tĩnh Thủy và số lượt RNG ngoài khâu cập nhật ronin. So trạng thái RNG sau khâu này, hướng đẩy, số hồn và từng vận tốc ban đầu. Việc tự chạy AI, khóa mục tiêu kiếm bay, tiến trình, Kiếm Đường, các loại địch khác và toàn bộ lượt 3.600 tick vẫn cần kiểm tra độc lập.
 
 Với lệnh chém đầu ở tick 1 khi chưa có địch, web và C++ cùng chạm ở 10, kết thúc ở 25 và hết combo ở 59. Với lệnh né đầu ở 1, hết miễn sát thương ở 20 và có thể né lại ở 52. Giữ nguyên phép trừ binary64 của web. Bài thử còn so lệnh trước, trùng và sau các biên, chém hụt, giữ phím, tra kiếm, đổi hướng sau lệnh né đã đệm và `preciseDash`.
+
+## U06 · Nhận lệnh trước bước mô phỏng
+
+`PondInput.h` nhận cạnh nhấn và trạng thái giữ tách biệt, lấy đúng một mẫu khi mô phỏng tiến một bước. Chế độ mặc định gộp cạnh cùng tick. Chế độ chính xác dùng hàng đợi 16 phần tử, loại bỏ lệnh cũ hơn 200 ms, giữ hướng né tại lúc nhấn và tách hai nhát liên tiếp bằng một tick nhả phím. Khi mất focus hoặc đổi chế độ, xóa lệnh đang chờ. Lớp thiết bị phía ngoài cần xóa cả trạng thái giữ.
+
+Đã chạy `python3 scripts/ue5/native.py` trên Mac. So `InputController` của web với 100 lần nhấn cho mỗi thao tác trong 8 thao tác ở từng chế độ. Có nhấn và nhả giữa hai mẫu, giữ đồng thời, chờ 160 ms, các biên 200 ms, tràn hàng đợi và mất focus. So thêm 600 mẫu với `leanOf` trước khi lượng tử hóa. Kết quả chỉ bao phủ dữ liệu mô phỏng. Chưa đo thiết bị vật lý, độ trễ hiển thị hay số chạm cùng lúc trong Unreal.
