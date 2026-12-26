@@ -60,7 +60,8 @@ async function compare(file, source, id, keys, expected) {
 }
 
 const result = {};
-for (const [name, actor, keys, count] of [['ronin', 'ronin', ronin, 2008], ['husk', 'husk', base, 371]]) {
+for (const [name, actor, keys, count] of [['ronin', 'ronin', ronin, 2008], ['husk', 'husk', base, 371],
+  ['blends', 'ronin', ronin, 261]]) {
   const levels = files.filter(f => f.startsWith(name + '-') && f.endsWith('.ndjson'));
   assert(levels.length > 0, 'missing ' + name);
   for (let i = 0; i < levels.length; ++i) {
