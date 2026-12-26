@@ -20,6 +20,9 @@ class StageTests(unittest.TestCase):
         plan = stage.plan(self.manifest)
         self.assertEqual([len(a['clips']) for a in plan['assets']], [30, 8, 0, 0, 0])
         self.assertEqual([len(a['joints']) for a in plan['assets']], [122, 32, 0, 0, 0])
+        self.assertEqual(sum(len(a['bounds']) for a in plan['assets']), 25)
+        # bell_body is relative to its hinge, 250 cm above the rack origin.
+        self.assertAlmostEqual(plan['assets'][4]['bounds']['bell_body'][2], -189.24560546875)
         self.assertEqual(stage.changes(plan, plan), dict.fromkeys(stage.IDS, 'same'))
         with self.assertRaisesRegex(ValueError, 'unexpected removal'):
             stage.changes(dict(plan, assets=plan['assets'][:-1]), plan)

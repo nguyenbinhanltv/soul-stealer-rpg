@@ -16,7 +16,7 @@ OUT = ROOT / 'artifacts/ue5/u03'
 SOURCE = ROOT / 'public/assets'
 REVISION = '09d97f40b903b91ea73883817802f3e9f656b5d9'
 IDS = ('ronin', 'husk', 'diorama', 'props', 'bell')
-RECIPE = 'interchange-glb-2'
+RECIPE = 'interchange-glb-3'
 
 
 def unique(pairs):
@@ -60,8 +60,17 @@ def describe(entry, reference):
         durations[clip['name']] = max(doc['accessors'][s['input']]['max'][0] for s in clip['samplers'])
     if set(durations) != set(entry['clips']) or len(durations) != len(doc.get('animations', [])):
         raise ValueError(f'{name}: animation list')
+    bounds = {}
+    for node in doc['nodes']:
+        if 'mesh' not in node or 'skin' in node:
+            continue
+        primitives = doc['meshes'][node['mesh']]['primitives']
+        positions = [doc['accessors'][p['attributes']['POSITION']] for p in primitives]
+        low = [min(p['min'][i] for p in positions) * 100 for i in (0, 2, 1)]
+        high = [max(p['max'][i] for p in positions) * 100 for i in (0, 2, 1)]
+        bounds[node['name']] = low + high
     return dict(id=name, file=filename, sha256=digest, joints=joints, clips=durations,
-                materials=materials, extensions=doc.get('extensionsRequired', []),
+                materials=materials, bounds=bounds, extensions=doc.get('extensionsRequired', []),
                 meshes=[n['name'] for n in doc['nodes'] if 'mesh' in n])
 
 
