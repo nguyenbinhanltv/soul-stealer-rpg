@@ -24,6 +24,28 @@ function untilDue({ field, player, foe }: ReturnType<typeof duel>, seconds: numb
 const landed = (events: readonly GameEvent[]) => only(events, 'playerHit').length;
 
 describe('the answering blade', () => {
+  it('applies the stance only to practice and charges the third distinct guard',()=>{
+    for (const stance of ['Guard','Edge'] as const) {
+      const fight=duel('husk',1.8);
+      const {field,foe}=fight;
+      foe.hp=foe.maxHp=1e5;
+      field.sim.debug.arts();
+      field.state.stance=stance;
+      for(const chain of [1,2,3]) {
+        untilDue(fight,.15);
+        field.tap({slash:true});
+        const before=field.state.player.damageMul;
+        const events=field.run(.3);
+        expect(only(events,'parry')).toMatchObject([{chain}]);
+        const [hit]=only(events,'hit');
+        const power=(chain===3?2:1)*(stance==='Guard'?1.5:.8);
+        expect(hit.damage).toBe(Math.round(SLASH.damage*SLASH.critMul*PARRY.damage*power*before));
+      }
+      field.sim.startRun();
+      expect(field.state.stance).toBeUndefined();
+    }
+  });
+
   it('turns a claw aside if he strikes as it falls, and whoever raised it reels', () => {
     for (const late of [0.05, 0.15, 0.27]) {
       const it = duel('husk', 1.8);

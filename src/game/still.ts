@@ -37,7 +37,6 @@ export function honourDodge(w: World): void {
 /** Runs once per tick. Returns whether the enemies, and all they have set in motion, take a step on it. */
 export function flow(w: World): boolean {
   const { still } = w.state;
-  if (w.state.decoy && w.state.tick >= w.state.decoy.until) delete w.state.decoy;
   still.left = countDown(still.left);
   still.restLeft = countDown(still.restLeft);
   if (isWatched(w)) return false;
