@@ -38,3 +38,6 @@ key.properties
 
 # Locally verified one-shot effects built by scripts/ue5/effects.py.
 /HonKiem/Content/PondEffects/
+
+# Local combat materials generated from the source shaders by scripts/ue5/ink.py.
+/HonKiem/Content/PondInk/
