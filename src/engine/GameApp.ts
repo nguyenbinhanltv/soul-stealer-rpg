@@ -96,6 +96,7 @@ export class GameApp implements GameCommands {
   private readonly core = createSim();
   readonly sim = recorded(this.core);
   private offline = false;
+  private defeat: { bytes: Uint8Array; seed: number; tick: number } | null = null;
   private restoring: { next: () => boolean; ticks: number } | null = null;
   private gains = blankMastery();
   private playback: { run: Entry; next: () => boolean; rate: number; goal: number | null } | null = null;
@@ -520,6 +521,24 @@ export class GameApp implements GameCommands {
     }
   }
 
+  /** Replay just the prefix on the unrecorded core. The original submission is already closed. */
+  rewind(seconds: number): void {
+    const loss = this.defeat;
+    if (!loss || ![3,5,10].includes(seconds) || this.lost || this.restoring ||
+        !['dead','paused'].includes(this.hud.get().screen)) return;
+    this.sim.toTitle();
+    this.training = new PracticeStats();
+    this.toBeat = null;
+    this.paused = false;
+    this.input.release();
+    this.input.enabled = false;
+    this.accumulator = this.hitstop = this.slowLeft = 0;
+    this.hud.set({ screen:'replay', drill:seconds, banner:null, checkpointNote:'Rewinding…' });
+    try {
+      this.restoring = { next:openTape(this.core, loss.bytes, loss.seed), ticks:Math.max(1,loss.tick - Math.round(seconds/TICK)) };
+    } catch { this.toTitle(); }
+  }
+
   private restoreSlice(): void {
     const restore = this.restoring!;
     try {
@@ -532,9 +551,10 @@ export class GameApp implements GameCommands {
         }
       }
       if (this.core.state.tick >= restore.ticks) {
-        if (this.core.state.phase !== 'playing' || restore.next()) throw Error('Invalid snapshot length');
+        if (this.core.state.phase !== 'playing' || (!this.training && restore.next())) throw Error('Invalid snapshot length');
         this.restoring = null;
         this.setOut();
+        if (this.training) this.hud.set({ checkpointNote:'Rehearsal · unranked · restart to try the same moment again' });
         this.pause();
       }
     } catch {
@@ -637,6 +657,7 @@ export class GameApp implements GameCommands {
   }
 
   again(): void {
+    if (this.hud.get().drill) { this.rewind(this.hud.get().drill); return; }
     if (this.offline) { this.localRun(false); return; }
     const { practice } = this.hud.get();
     if (practice) this.practice(practice);
@@ -669,7 +690,8 @@ export class GameApp implements GameCommands {
   private clearUp(): void {
     this.endRun();
     this.offline = false;
-    this.hud.set({ offline: false, checkpointNote: '' });
+    this.defeat = null;
+    this.hud.set({ drill:0, rewindReady:false, offline: false, checkpointNote: '' });
     if (this.settings.masterySilks) this.env.silkHits = journal().mastery;
     this.gains = blankMastery();
     this.training = null;
@@ -771,7 +793,8 @@ export class GameApp implements GameCommands {
     this.endRun();
     this.playback = this.restoring = null;
     this.offline = false;
-    this.hud.set({ replay: null, offline: false, checkpointNote: '' });
+    this.defeat = null;
+    this.hud.set({ drill:0, rewindReady:false, replay: null, offline: false, checkpointNote: '' });
     this.paused = false;
     this.input.release();
     this.input.enabled = false;
@@ -1526,6 +1549,10 @@ export class GameApp implements GameCommands {
     const tape = this.sim.takeTape();
     const result = outcomeOf(this.sim.state);
     this.ladder.finish(result, tape);
+    if (tape && this.sim.state.phase === 'dead' && this.sim.state.tick > 1) {
+      this.defeat = { bytes:tape, seed:this.sim.state.seed, tick:this.sim.state.tick };
+      this.hud.set({ rewindReady:true });
+    }
     if (tape) weekly(Date.now(), result);
     if (tape && this.sim.state.tick > 0) archive({
       ...result, seed: this.sim.state.seed, ticks: this.sim.state.tick, taken: this.sim.state.stats.damageTaken,
