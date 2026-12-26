@@ -30,6 +30,7 @@ struct PondHusk
     double CircleLeft = 0, Sway = 0, SlipRest = 0;
     double Y = 0, Thrown = 0, Grounded = 0;
     bool Struck = false;
+    bool Surging = false, Passed = false;
     ClawWarning Warning;
 
     static PondHusk Spawn(int Number, double X, double Z, const Ronin& Hero, RunRandom& Random)
@@ -279,11 +280,65 @@ struct PondHusk
         }
     }
 
-    void Move(const Body& Hero)
+    void Interrupt(Gait Response, double Seconds)
+    {
+        Warning = {};
+        Life.SteadyLeft = Seconds + (Response == Gait::Hurt ? 1 : 1.3);
+        Set(Response, Seconds);
+    }
+
+    double PushSpeed() const { return Length(Life.Push.X, Life.Push.Z); }
+
+    int Receive(Strike Contact, RunRandom& Random, std::vector<Burst>& Released)
+    {
+        if (!Target().Hittable) return 0;
+        const int Damage = Life.Receive(Contact, Random, Released);
+        if (!Surging && PushSpeed() >= 4.9)
+        {
+            Surging = true;
+            Passed = false;
+        }
+        if (Life.HP == 0)
+        {
+            Warning = {};
+            Set(Gait::Death, 0.7);
+            return Damage;
+        }
+        if (Life.SteadyLeft == 0 && Anim != Gait::Spawn)
+        {
+            if (Contact.Stagger >= 0.4) Interrupt(Gait::Stagger, std::max(0.6, Contact.Stagger));
+            else Interrupt(Gait::Hurt, std::max(0.25, Contact.Stagger));
+        }
+        if (Contact.Rising && Grounded == 0 && Y == 0 && Anim != Gait::Spawn)
+        {
+            Interrupt(Gait::Stagger, 0.95);
+            Thrown = TickSeconds;
+            Grounded = 3;
+        }
+        return Damage;
+    }
+
+    void KnockOver(double Reels)
+    {
+        if (!Alive() || Anim == Gait::Spawn || Grounded > 0) return;
+        Interrupt(Gait::Stagger, Reels);
+        Grounded = 2;
+    }
+
+    void Soar()
+    {
+        if (Thrown == 0) return;
+        Thrown += TickSeconds;
+        const double Alpha = Thrown / 0.62;
+        if (Alpha < 1) Y = 1.35 * 4 * Alpha * (1 - Alpha);
+        else Y = Thrown = 0;
+    }
+
+    std::optional<Direction> Move(const Body& Hero)
     {
         Pose.X += (Pose.VX + Life.Push.X) * TickSeconds;
         Pose.Z += (Pose.VZ + Life.Push.Z) * TickSeconds;
-        const double Decay = 1 - exact::Exp(-9 * TickSeconds);
+        const double Decay = 1 - exact::Exp((Surging ? -3 : -9) * TickSeconds);
         Life.Push.X -= Life.Push.X * Decay;
         Life.Push.Z -= Life.Push.Z * Decay;
         const double DX = Pose.X - Hero.X, DZ = Pose.Z - Hero.Z;
@@ -294,7 +349,7 @@ struct PondHusk
             Pose.X += (Gap > 0 ? DX / Gap : 0) * Overlap * 0.3;
             Pose.Z += (Gap > 0 ? DZ / Gap : 1) * Overlap * 0.3;
         }
-        Constrain(Pose, Radius);
+        return Constrain(Pose, Radius);
     }
 };
 }
