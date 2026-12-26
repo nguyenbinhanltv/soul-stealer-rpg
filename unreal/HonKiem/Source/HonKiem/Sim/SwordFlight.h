@@ -4,9 +4,23 @@
 
 namespace hk
 {
-// Only the starting tier-one pair. Phase transitions and damage belong to the volley.
+enum class BladeKind { Slash, Pierce, Crush };
+
+// Keep family independent of slot. Merges can reorder the fan.
 struct SwordFlight : FlyingSword
 {
+    BladeKind Kind = BladeKind::Slash;
+    int Tier = 1;
+    double Scale() const
+    {
+        constexpr double Factors[] = {0, 1, 1.06, 1.14, 1.22, 1.34};
+        return Factors[Tier];
+    }
+    double Force() const
+    {
+        constexpr double Factors[] = {0, 1, 2.1, 4.3, 8.8, 18};
+        return Factors[Tier];
+    }
     Direction Aim, Head{0, 1};
     Point3 From;
     int Side = 1, Lane = 0;
@@ -47,7 +61,8 @@ struct SwordFlight : FlyingSword
     void Launch()
     {
         SetOut(Aim);
-        Duration = Slot == 0 ? std::clamp((Span + Width() * 1.3) / 24, 0.32, 0.72) : Span / 36;
+        Duration = Kind == BladeKind::Slash ? std::clamp((Span + Width() * 1.3) / 24, 0.32, 0.72) :
+            Kind == BladeKind::Crush ? std::clamp((Span + 6.5) / 18, 0.55, 0.95) : Span / 36;
     }
 
     void ReturnTo(Direction Home)
@@ -83,7 +98,7 @@ struct SwordFlight : FlyingSword
     {
         const double Step = 36 * std::min(1.0, PhaseTime / 0.07) * TickSeconds;
         Steer(Step);
-        constexpr double Shown = 1.5 - 0.3;
+        const double Shown = 1.5 * Scale() - 0.3;
         const double Tip = exact::Cos(0.75) * Shown;
         const auto& P = Pose.Place;
         const double ToRim = DistanceToRim(P.X, P.Z, Head, PondRadius - 0.4) - Tip;
@@ -133,7 +148,23 @@ struct SwordFlight : FlyingSword
         return Crossing;
     }
 
-    bool Fly() { return Slot == 0 ? Swing() : Thrust(); }
+    bool Lob()
+    {
+        const double T = std::min(1.0, PhaseTime / Duration);
+        const double U = exact::Pow(T, 1.15);
+        const double Shown = 1.2 * Scale() - 0.3;
+        const double Grip = exact::Cos(1.4) * Shown, Ground = exact::Sin(1.4) * Shown;
+        const bool Rising = U < 0.46;
+        const double Fall = Rising ? 1 - U / 0.46 : (U - 0.46) / (1 - 0.46);
+        const double Y = Mix(5, Rising ? From.Y : Ground, Fall * Fall);
+        MoveTo({Mix(From.X, Aim.X - Head.X * Grip, U), Y, Mix(From.Z, Aim.Z - Head.Z * Grip, U)});
+        PointDown(Mix(-1.1, 1.4, Smooth((U - 0.15) / 0.6)), 0.6);
+        SpinAt(6 * (1 - T));
+        Landed = T >= 1;
+        return Landed;
+    }
+
+    bool Fly() { return Kind == BladeKind::Slash ? Swing() : Kind == BladeKind::Pierce ? Thrust() : Lob(); }
 
     void Rest()
     {
@@ -143,15 +174,16 @@ struct SwordFlight : FlyingSword
 
     void Linger()
     {
-        if (Slot == 0)
+        if (Kind == BladeKind::Slash)
         {
             Spring({From.X, From.Y + 0.06 * exact::Sin(PhaseTime * 2.4), From.Z}, 7, 1);
             Settle();
             return;
         }
-        const double Quiver = 0.1 * exact::Exp(-6 * PhaseTime) * exact::Sin(40 * PhaseTime);
+        const bool Heavy = Kind == BladeKind::Crush;
+        const double Quiver = (Heavy ? 0.04 : 0.1) * exact::Exp(-6 * PhaseTime) * exact::Sin(40 * PhaseTime);
         MoveTo(Pose.Place);
-        PointDown(0.75 + Quiver, 0.7);
+        PointDown((Heavy ? 1.4 : 0.75) + Quiver, 0.7);
         Spin = 0;
     }
 

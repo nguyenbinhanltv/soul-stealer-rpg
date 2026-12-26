@@ -34,6 +34,8 @@ static void Snapshot(const PondRound& R)
     for (const auto& O : R.Souls)
         Fields(O.Id, int(O.Phase), O.X, O.Y, O.Z, O.Flight.VX, O.Flight.VY, O.Flight.VZ,
                O.Flight.Value, O.Age, O.PhaseAge, O.Flight.Hover, O.HomeFor, O.Flight.Bend);
+    Fields(R.Rings.size());
+    for (const auto& Ring : R.Rings) Fields(Ring.Id, Ring.X, Ring.Z, Ring.Radius, Ring.Limit);
     if (R.Pair)
     {
         const auto& V = *R.Pair;

@@ -16,6 +16,7 @@ int main()
         SwordFan Fan{Hero.Facing};
         SwordFlight B;
         B.Slot = Slot;
+        B.Kind = Slot == 0 ? BladeKind::Slash : BladeKind::Pierce;
         B.Side = Side;
         B.Lane = Lane;
         B.Pose = Fan.Home(Hero.Pose, Slot, 0);

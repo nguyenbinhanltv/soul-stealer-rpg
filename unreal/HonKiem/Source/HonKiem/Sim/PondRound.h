@@ -9,10 +9,10 @@ enum class PondCue
 {
     Cut, Dash, Guard, Parry, Windup, Claw, Hit, Killed, PlayerHit, Dodged,
     Still, Collected, Died, Won, Tossed, Landed, Collision, Sheathe, Lock,
-    VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter, AutoSlash, Sheathed, RunStart, WaveStart, Spawn, GaugeFull, EdgeFull, BladeGained, BladeMerged
+    VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter, AutoSlash, Sheathed, RunStart, WaveStart, Spawn, GaugeFull, EdgeFull, BladeGained, BladeMerged, GroundImpact, RecallCleave
 };
 
-enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall };
+enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall, Crush, Cleave };
 
 struct PondEvent
 {
@@ -31,6 +31,8 @@ enum class RoundState { Playing, Victory, Defeat };
 
 // A local, unranked two-Husk encounter. Events are valid until the next Step.
 // Only this class owns the order of turns, IDs, reward collection and restart.
+struct PondRing { int Id; double X, Z, Radius, Limit; };
+
 struct PondRound
 {
     RunRandom Random;
@@ -44,6 +46,7 @@ struct PondRound
     bool Training = true;
     SpringArsenal Arsenal;
     std::vector<PondSoul> Souls;
+    std::vector<PondRing> Rings;
     std::vector<PondEvent> Events;
     std::vector<Burst> Released;
     int LastId = 0, Tick = 0, Kills = 0, Collected = 0;
@@ -89,6 +92,7 @@ struct PondRound
         State = RoundState::Playing;
         Foes.clear();
         Souls.clear();
+        Rings.clear();
         Events.clear();
         Released.clear();
     }
@@ -337,17 +341,46 @@ struct PondRound
             if (Hero.Act == Action::Guard) Events.push_back({PondCue::Guard, Danger});
             if (Hero.Act == Action::Sheathe) Events.push_back({PondCue::Sheathe});
         }
-        if (Advance) MoveFoes();
+        if (Advance)
+        {
+            MoveFoes();
+            for (auto& Ring : Rings) Ring.Radius = std::min(Ring.Limit, Ring.Radius + 13 * TickSeconds);
+            std::erase_if(Rings, [](const auto& Ring) { return Ring.Radius >= Ring.Limit; });
+        }
         if (State != RoundState::Playing) return;
         if (Target.Update(Hero, Foes, Command.Down(CycleTarget))) Events.push_back({PondCue::Lock, Target.Id});
         if (Pair)
         {
+            if (Pair->Phase == PairPhase::Ready && Pair->Buffer > 0 && Hero.Act != Action::Dash)
+                if (const int Id = Arsenal.Finish(*Pair)) Events.push_back({PondCue::BladeMerged, Id});
             Pair->Advance(Hero, Target, Foes, Power(), Random, [&](PairEvent Cue, int Id) {
+                if (Cue == PairEvent::Ground)
+                {
+                    const auto& B = Pair->Blades[Id];
+                    Events.push_back({PondCue::GroundImpact});
+                    Rings.push_back({++LastId, B.Aim.X, B.Aim.Z, 0.4, 2.6 * B.Scale() * 1.25});
+                    return;
+                }
+                if (Cue == PairEvent::Cleave)
+                {
+                    Events.push_back({PondCue::RecallCleave});
+                    const double Damage = 26 * std::sqrt(Pair->ReturnPower / Pair->ReturningCount) * Power();
+                    for (auto& Foe : Foes)
+                    {
+                        const double X = Foe.Pose.X - Hero.Pose.X, Z = Foe.Pose.Z - Hero.Pose.Z;
+                        const double D = Length(X, Z);
+                        if (Foe.Target().Hittable && D - Foe.Radius <= 3.8)
+                            Hit(Foe, {Foe.Id, D > 0 ? X / D : 0, D > 0 ? Z / D : 1,
+                                      Damage, 6, 0.25, false, false}, HitSource::Cleave);
+                    }
+                    return;
+                }
                 constexpr PondCue Cues[] = {PondCue::VolleyLaunch, PondCue::BladeLaunch, PondCue::BladeImpact,
                                            PondCue::RecallStart, PondCue::BladeReturn};
                 Events.push_back({Cues[static_cast<int>(Cue)], Id});
-            }, [&](PondHusk& Foe, Strike Blow, bool Wound, int Slot, bool Returning) {
-                const auto Source = Returning ? HitSource::Recall : Slot ? HitSource::Pierce : HitSource::Slash;
+            }, [&](PondHusk& Foe, Strike Blow, bool Wound, BladeKind Kind, bool Returning) {
+                const auto Source = Returning ? HitSource::Recall : Kind == BladeKind::Pierce ? HitSource::Pierce :
+                    Kind == BladeKind::Crush ? HitSource::Crush : HitSource::Slash;
                 Hit(Foe, Blow, Source, Wound);
             });
         }
