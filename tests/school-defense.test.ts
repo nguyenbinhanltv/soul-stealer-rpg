@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { enroll, starter } from '../src/game/schoolBuild';
+import { turnsAside } from '../src/game/parry';
 import { exposure, justGuard } from '../src/game/schoolCombat';
 import { createWorld } from '../src/game/world';
 import { setAction, strikePlayer } from '../src/game/vitals';
@@ -116,4 +117,33 @@ it('a clean dodge extends only its own i-frames once',()=>{
   strikePlayer(w,'husk',10,1,0);
   expect(p.dodgeLeft).toBeCloseTo(PLAYER.dashInvuln+3*TICK);
   expect(only(w.events,'still')).toHaveLength(1);
+});
+
+it('spends focus at the next contact and limits riposte to one heal per active parry',()=>{
+  const w=dojo();
+  const sheet=w.state.school=enroll({...starter(),skills:['focus','riposte']},true);
+  const p=w.state.player;
+  const f=new Field();
+  const foe=f.enemy('husk',0,1.6);
+  w.state.enemies.push(foe);
+  p.x=p.z=0;
+  p.hp=40;
+  const meet=(ticks:number)=>{
+    Object.assign(foe,{hp:1000,anim:'windup',attack:'claw'});
+    p.actionTime=ticks*TICK;
+    expect(turnsAside(w,foe)).toBe(true);
+  };
+  setAction(p,'guard',.32);
+  meet(7);
+  expect(p.hp).toBe(42);
+  meet(1);
+  expect(p.hp).toBe(42);
+  setAction(p,'guard',.32);
+  meet(9);
+  expect(p.hp).toBe(44);
+  setAction(p,'guard',.32);
+  meet(10);
+  expect(sheet.focus).toBe(false);
+  expect(sheet.perfects).toBe(2);
+  expect(p.hp).toBe(44);
 });

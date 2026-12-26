@@ -1,7 +1,9 @@
 // Local in-memory server. No scores sent to production.
 import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
+mkdirSync('artifacts',{recursive:true});
 process.env.BOARD_FILE = ':memory:';
 const server = await preview({ logLevel: 'error', preview: { host: '127.0.0.1', port: 4393 } });
 let browser;
@@ -24,7 +26,10 @@ try {
   const sheet = page.locator('.school');
   const choose = name => sheet.getByRole('button',{name}).click();
   await page.getByRole('button',{name:/Sword School · Skills/}).click();
-  await sheet.locator('summary').click();
+  assert.ok(await sheet.locator('summary').evaluate(el => document.activeElement === el));
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  assert.ok(await sheet.getByRole('button',{name:'Preset 1'}).evaluate(el => document.activeElement === el));
   await choose('Preset 2');
   await choose(/^pursuit/i);
   await choose(/^flow/i);
@@ -54,6 +59,7 @@ try {
     if(sim.state.school.stats.resonance!=='Dawn' || !sim.state.school.effects)throw Error('Profile not applied');
     app.toggleDebug();
     app.frame(1/60);
+    if (hud.get().power <= 1.19) throw Error('Stale power on school entry');
   });
   await page.getByText('Combat windows',{exact:true}).click();
   await page.getByText('Hitboxes · cut/bolt/wave',{exact:true}).waitFor();
@@ -68,16 +74,36 @@ try {
     app.input.setSlash(true);
     steps(1);
     app.input.setSlash(false);
-    steps(18);
+    steps(9);
+    // A live target beside the player, before the third clip reaches its impact marker.
+    const id=sim.debug.spawn('husk',player.x+1.4,player.z);
+    const target=sim.state.enemies.find(e=>e.id===id);
+    Object.assign(target,{anim:'stagger',animDuration:5,hp:500,facing:Math.PI/2});
+    steps(9);
     if(!sim.state.school.finishers || sim.takeTape())throw Error('Finisher or tape');
     if(player.form!=='whirl') throw Error('Lost augment');
     app.frame(1/60);
     const marks=app.scene.getObjectByName('vfx.school');
     if(!marks?.visible || marks.geometry.instanceCount<1) throw Error('Missing debug volumes');
-    if(sim.state.contact.tick<0)throw Error('Missing sword contact');
+    if(sim.state.contact.tick<0 || target.hp>=500)throw Error('Missing sword contact');
+    app.toggleDebug();
+    const sheet=sim.state.school;
+    const sample=effects=>{
+      sheet.effects=effects;
+      app.frame(0);
+      const {calls,triangles}=app.renderer.info.render;
+      return {calls,triangles,instances:marks.visible ? marks.geometry.instanceCount : 0};
+    };
+    const ink=sample(true);
+    const image=app.renderer.domElement.toDataURL();
+    const plain=sample(false);
+    if(!ink.instances || plain.instances || ink.calls!==plain.calls+1 || ink.triangles!==plain.triangles+ink.instances*2)
+      throw Error('Ink draw cost '+JSON.stringify({ink,plain}));
+    sheet.effects=true;
+    app.toggleDebug();
     const gl=app.renderer.getContext();
     if(gl.getError()!==gl.NO_ERROR)throw Error('WebGL error');
-    const snapshot={hp:player.maxHp,action:player.action,finishers:sim.state.school.finishers};
+    const snapshot={hp:player.maxHp,action:player.action,finishers:sheet.finishers,ink,plain,image};
     steps(180);
     // A controlled reward to verify the engine's once-only settlement boundary.
     sim.state.stats.kills=3;
@@ -86,10 +112,19 @@ try {
     if(hud.get().schoolResult?.gained!==5)throw Error('Missing pause results');
     app.again();
     if (!sim.state.school || sim.state.school.finishers) throw Error('Retry retained counters');
+    const retried=JSON.parse(localStorage.getItem('hon-kiem.school'));
+    if(retried.xp!==30 || retried.last.finishers!==1 || retried.bestWave!==1)throw Error('XP or recap');
+    // A real fatal hit followed by the title must not settle twice.
+    sim.state.player.hp=1;
+    sim.state.player.autoSlash=false;
+    sim.state.stats.kills=2;
+    sim.debug.spawn('husk',sim.state.player.x+1.2,sim.state.player.z);
+    for(let i=0;i<480 && sim.state.phase==='playing';i++) steps(1);
+    if(hud.get().screen!=='dead' || hud.get().schoolResult?.gained!==2)throw Error('Death settlement');
     app.toTitle();
     if (sim.state.school) throw Error('School retained');
     const profile=JSON.parse(localStorage.getItem('hon-kiem.school'));
-    if(profile.xp!==30 || profile.last.finishers!==1 || profile.bestWave!==1)throw Error('XP or recap');
+    if(profile.xp!==32 || profile.last.kills!==2)throw Error('Duplicate settlement');
     app.toggleDebug();
     app.start();
     steps(30);
@@ -109,6 +144,8 @@ try {
   assert.equal(memory.geometries,0);
   assert.ok(memory.textures<=2);
   assert.deepEqual(errors,[]);
+  writeFileSync('artifacts/school-impact.png',Buffer.from(result.image.split(',')[1],'base64'));
+  delete result.image;
   console.log('School, F3, finisher, retry, normal run and kill switch',result,memory);
 } finally {
   await browser?.close();
