@@ -32,3 +32,6 @@ key.properties
 /HonKiem/Build/Mac/Resources/Sandbox.Server.entitlements
 /HonKiem/Build/Mac/HonKiem.PackageVersionCounter
 /HonKiem/Build/*/FileOpenOrder/*.log
+
+# Rebuilt by scripts/ue5/stage.py from the pinned GLBs.
+/HonKiem/Content/Generated/
