@@ -34,6 +34,12 @@ static void Snapshot(const PondRound& R)
     for (const auto& O : R.Souls)
         Fields(O.Id, int(O.Phase), O.X, O.Y, O.Z, O.Flight.VX, O.Flight.VY, O.Flight.VZ,
                O.Flight.Value, O.Age, O.PhaseAge, O.Flight.Hover, O.HomeFor, O.Flight.Bend);
+    Fields(R.Crescents.size());
+    for (const auto& Wave : R.Crescents)
+    {
+        Fields(Wave.Id, Wave.X, Wave.Z, Wave.DX, Wave.DZ, Wave.Flown, Wave.Range, Wave.Damage, Wave.Struck.size());
+        for (const auto Id : Wave.Struck) Fields(Id);
+    }
     Fields(R.Rings.size());
     for (const auto& Ring : R.Rings) Fields(Ring.Id, Ring.X, Ring.Z, Ring.Radius, Ring.Limit);
     if (R.Pair)

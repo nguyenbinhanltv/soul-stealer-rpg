@@ -1,6 +1,7 @@
 #pragma once
 
 #include "SpringArsenal.h"
+#include "SpringCrescent.h"
 #include "PondSoul.h"
 
 namespace hk
@@ -9,10 +10,10 @@ enum class PondCue
 {
     Cut, Dash, Guard, Parry, Windup, Claw, Hit, Killed, PlayerHit, Dodged,
     Still, Collected, Died, Won, Tossed, Landed, Collision, Sheathe, Lock,
-    VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter, AutoSlash, Sheathed, RunStart, WaveStart, Spawn, GaugeFull, EdgeFull, BladeGained, BladeMerged, GroundImpact, RecallCleave
+    VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter, AutoSlash, Sheathed, RunStart, WaveStart, Spawn, GaugeFull, EdgeFull, BladeGained, BladeMerged, GroundImpact, RecallCleave, Crescent
 };
 
-enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall, Crush, Cleave };
+enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall, Crush, Cleave, Crescent };
 
 struct PondEvent
 {
@@ -24,7 +25,7 @@ struct PondEvent
 
     int CutIndex = 0;
 
-    bool FromBlade() const { return Source >= HitSource::Slash; }
+    bool FromBlade() const { return Source >= HitSource::Slash && Source <= HitSource::Cleave; }
 };
 
 enum class RoundState { Playing, Victory, Defeat };
@@ -47,6 +48,7 @@ struct PondRound
     SpringArsenal Arsenal;
     std::vector<PondSoul> Souls;
     std::vector<PondRing> Rings;
+    std::vector<SpringCrescent> Crescents;
     std::vector<PondEvent> Events;
     std::vector<Burst> Released;
     int LastId = 0, Tick = 0, Kills = 0, Collected = 0;
@@ -93,6 +95,7 @@ struct PondRound
         Foes.clear();
         Souls.clear();
         Rings.clear();
+        Crescents.clear();
         Events.clear();
         Released.clear();
     }
@@ -325,9 +328,18 @@ struct PondRound
             if (Targets[I].Id == Target.Id) Stats.Locked = &Targets[I];
         }
         if (Command.Down(ToggleAuto)) Events.push_back({PondCue::AutoSlash, 0, double(!Hero.AutoSlash)});
+        const auto Origin = Hero.Pose;
+        const bool Charged = Arsenal.Edge == 12 && Hero.Act == Action::Slash &&
+            !Hero.Sword.Landed && Hero.Sword.Combo == 2;
         Hero.Step(Command, Targets, Stats, Random, [&](Strike Blow) {
             for (auto& Foe : Foes) if (Foe.Id == Blow.Id) Hit(Foe, Blow);
         });
+        if (Charged && Hero.Sword.Landed)
+        {
+            Arsenal.Edge = 0;
+            Crescents.emplace_back(++LastId, Origin, Hero.Sword.Facing, SwordPower());
+            Events.push_back({PondCue::Crescent});
+        }
         if (Hero.JustSheathed) Events.push_back({PondCue::Sheathed});
         if (Hero.Age == 0)
         {
@@ -348,6 +360,9 @@ struct PondRound
             std::erase_if(Rings, [](const auto& Ring) { return Ring.Radius >= Ring.Limit; });
         }
         if (State != RoundState::Playing) return;
+        for (auto& Wave : Crescents)
+            Wave.Advance(Foes, [&](PondHusk& Foe, Strike Blow) { Hit(Foe, Blow, HitSource::Crescent); });
+        std::erase_if(Crescents, [](const auto& Wave) { return Wave.Flown >= Wave.Range; });
         if (Target.Update(Hero, Foes, Command.Down(CycleTarget))) Events.push_back({PondCue::Lock, Target.Id});
         if (Pair)
         {
