@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { compatible } from '../../storage/compat';
 import { RULES } from 'virtual:rules';
 import { favourite, weekly } from '../../engine/weekly';
 import { checkpoint } from '../../engine/checkpoint';
@@ -11,7 +12,7 @@ export function Journal({ game }: { game: GameCommands }) {
   const [week, refresh] = useState(() => weekly());
   const { current, previous } = week;
   const delta = (value:number, last:number) => previous.runs ? ' (' + (value>last ? '+' : '') + (value-last) + ')' : '';
-  const [saved] = useState(() => checkpoint(RULES));
+  const [saved] = useState(() => checkpoint(RULES) ?? checkpoint(RULES,true));
   return <section className="settings__part">
     <h3 className="menu__label">Offline journey</h3>
     <p className="settings__hint">Unranked. Saves on wave entry or pause for this rules version, up to an hour.</p>
@@ -46,7 +47,7 @@ export function Journal({ game }: { game: GameCommands }) {
       <p>{run.downfall ? 'Last hit · ' + run.downfall.by + ' · most damage · ' + run.downfall.worst : 'Retired'}</p>
       <p>{run.details.blades.map(([name,tier]) => name + ' ' + tier).join(' · ')}</p>
       <p>{Object.entries(run.details.blessings ?? {}).map(([name,level]) => name + ' ×' + level).join(' · ')}</p>
-      {run.rules === RULES && run.tape ? <Button onClick={() => game.watch(run)}>Watch replay</Button> :
+      {compatible(run.rules,RULES) && run.tape ? <Button onClick={() => game.watch(run)}>Watch replay</Button> :
         <p className="settings__hint">Summary only · old rules or recording unavailable</p>}
     </details>)}
   </section>;

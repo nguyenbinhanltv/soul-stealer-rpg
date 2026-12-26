@@ -43,6 +43,8 @@ try {
     const { app, sim, hud } = window.__HON_KIEM__;
     for (let i=0;i<500 && app.restoring;i++) app.frame(0,false);
     if (hud.get().screen!=='paused' || !hud.get().drill) throw Error('Cannot take over');
+    const counted=app.ledger.suffered.reduce((total,[,damage])=>total+damage,0);
+    if(counted!==sim.state.stats.damageTaken)throw Error('Stale damage ledger');
     const state = [sim.state.tick,sim.state.player.hp,sim.state.seed];
     app.resume();
     app.input.stick.x=0.8;

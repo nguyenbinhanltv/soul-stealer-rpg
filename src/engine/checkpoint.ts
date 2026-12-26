@@ -1,4 +1,5 @@
-import { readLarge, writeLarge } from '../storage/database';
+import { compatible } from '../storage/compat';
+import { previousSave,readLarge, writeLarge } from '../storage/database';
 import { encode } from './history';
 import type { SimState } from '../game/types';
 
@@ -11,10 +12,10 @@ export interface Checkpoint {
   tape: string;
 }
 
-export function checkpoint(rules: string): Checkpoint | null {
+export function checkpoint(rules: string, previous=false): Checkpoint | null {
   try {
-    const data = JSON.parse(readLarge(KEY) ?? 'null');
-    if (data?.rules === rules && Number.isSafeInteger(data.seed) && data.seed >= 0 && data.seed < 2 ** 31 &&
+    const data = JSON.parse((previous?previousSave(KEY):readLarge(KEY)) ?? 'null');
+    if (data && compatible(data.rules,rules) && Number.isSafeInteger(data.seed) && data.seed >= 0 && data.seed < 2 ** 31 &&
         Number.isSafeInteger(data.ticks) && data.ticks > 0 && data.ticks <= 216000 &&
         Number.isSafeInteger(data.wave) && data.wave > 0 && typeof data.tape === 'string' && data.tape.length <= 1000000) return data;
   } catch { /* missing or corrupt checkpoint */ }
