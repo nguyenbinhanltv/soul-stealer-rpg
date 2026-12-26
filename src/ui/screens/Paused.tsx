@@ -42,6 +42,7 @@ function RunSummary() {
 
 export function Paused({ game, open, touch }: MenuScreenProps<GameCommands>) {
   const resume = useRef<HTMLButtonElement>(null);
+  const rush = useHud(s => s.rush);
   const note = useHud(s => s.checkpointNote);
   const duel = useHud((s) => s.duel);
   const covered = useHud((s) => s.settingsOpen);
@@ -60,10 +61,10 @@ export function Paused({ game, open, touch }: MenuScreenProps<GameCommands>) {
           <Button ref={resume} primary hint={touch ? undefined : 'Esc'} onClick={() => game.resume()}>
             Resume
           </Button>
-          <Button onClick={() => (duel ? game.duel(duel) : game.again())}>Restart</Button>
+          <Button onClick={() => (rush ? game.startRush() : duel ? game.duel(duel) : game.again())}>{rush ? 'Restart Boss Rush' : 'Restart'}</Button>
           <Button onClick={() => game.openPicture()}>Paint this moment</Button>
           <Button onClick={() => game.openSettings()}>Settings</Button>
-          {duel && <Button onClick={() => game.leaveDuel()}>Back to the book</Button>}
+          {duel && !rush && <Button onClick={() => game.leaveDuel()}>Back to the book</Button>}
           <Button onClick={() => game.toTitle()}>Back to title</Button>
         </div>
         <Gifts named />
