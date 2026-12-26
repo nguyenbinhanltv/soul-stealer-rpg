@@ -1,6 +1,7 @@
 /** Owns the renderer, the simulation, every visual system and the frame loop. */
 import { Group, MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
 import { RULES } from 'virtual:rules';
+import { cueDelay, stamp, type Presented } from './combatClock';
 import { weekly } from './weekly';
 import { checkpoint, clearCheckpoint, saveCheckpoint } from './checkpoint';
 import { openTape } from '../game/tape';
@@ -140,7 +141,7 @@ export class GameApp implements GameCommands {
   private hitstopRest = 0;
   private hitstopWeight = 0;
   // Preserve tick boundaries for sound without dispatching visual events mid-simulation.
-  private readonly batches: GameEvent[][] = [];
+  private readonly batches: Presented[][] = [];
   private readonly feeling = new Feeling();
   /** What has been explained in this run. Once is enough. */
   private readonly told = new Set<string>();
@@ -584,7 +585,7 @@ export class GameApp implements GameCommands {
             break;
           }
           this.accumulator -= TICK;
-          this.batches.push(this.sim.drainEvents());
+          this.captureStep();
           played++;
         }
       }
@@ -986,6 +987,17 @@ export class GameApp implements GameCommands {
     return phase !== 'playing' || (enemies.length === 0 && (wave.phase === 'intermission' || wave.phase === 'cleared'));
   }
 
+  private captureStep(): void {
+    const events = this.sim.drainEvents();
+    const tick = this.sim.state.tick;
+    stamp(events, tick);
+    // Score now so an input on the next catch-up step can answer this warning.
+    if (this.training) for (const event of events) {
+      if (event.type === 'enemyWindup' && event.attack === this.hud.get().practice?.pattern) this.training.beginWindup(tick);
+    }
+    this.batches.push(events);
+  }
+
   private frame(dt: number, drawn = true): void {
     if (!this.ctx) return;
     this.time += dt;
@@ -1011,7 +1023,7 @@ export class GameApp implements GameCommands {
         if (input.dash) this.training?.respond(this.sim.state.tick);
         this.training?.coach(this.sim.state.tick, this.sim.state.player, input.slash);
         this.sim.step(input);
-        this.batches.push(this.sim.drainEvents());
+        this.captureStep();
         this.accumulator -= TICK;
         steps++;
       }
@@ -1043,10 +1055,10 @@ export class GameApp implements GameCommands {
     this.ledger.advance(simDt);
     this.feeling.advance(simDt);
     this.sight.look(this.camera, this.anchors.root, this.renderer.getSize(this.size), this.ctx.panels);
-    if (!steps) this.batches.push(this.sim.drainEvents());
+    if (!steps) this.captureStep();
     let batch = 0;
     for (const events of this.batches) {
-      const delay = Math.min(0.032, batch++ * TICK);
+      const delay = cueDelay(batch++, this.batches.length);
       for (const event of events) {
         if (event.type === 'waveStart' && this.offline) this.keepCheckpoint();
         if (event.type === 'lastStroke' && this.env.finisher) this.inkLeft = 0.5;
@@ -1059,7 +1071,6 @@ export class GameApp implements GameCommands {
         }
         const unseen = event.type === 'enemyWindup' && !this.rig.presenting && this.sight.isBeyond(event.x, 1, event.z);
         if (unseen) this.explain('beyond', 'Sát Khí', 'An arrow at the edge: a blow is coming from there');
-        if (this.training && event.type === 'enemyWindup' && event.attack === this.hud.get().practice?.pattern) this.training.beginWindup(state.tick);
         if (this.training && event.type === 'parry') this.training.parries++;
         this.ledger.onEvent(event);
         this.react(event);

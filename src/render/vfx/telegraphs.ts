@@ -1,5 +1,6 @@
 /** Warnings on the ground: a crisp rim, ink drifting inside, and a fill that touches the rim when the blow lands. */
 import { PlaneGeometry } from 'three';
+import { threats } from './threatPriority';
 import { TICK } from '../../game/config';
 import type { TelegraphState } from '../../game/types';
 import type { SceneSystem } from '../contracts';
@@ -199,8 +200,14 @@ export function createTelegraphs(kit: Kit): SceneSystem {
     update(frame, sim) {
       const { data } = batch;
       for (const view of views) view.seen = false;
-      for (const t of sim.telegraphs) {
-        const view = viewOf(t);
+      const selected = threats(sim.telegraphs, sim.player.threatId, sim.player.x, sim.player.z, MAX_SHOWN);
+      for (const t of selected) {
+        let view = viewOf(t);
+        // A fading marker must never deny a live attack its slot.
+        if (!view) {
+          const obsolete = views.find(v => !v.seen && !selected.some(s => s.id === v.id));
+          if (obsolete) { obsolete.id = 0; view = viewOf(t); }
+        }
         if (!view) continue;
         view.seen = true;
         view.time = Math.max(0, t.time - TICK * (1 - frame.foeAlpha));
