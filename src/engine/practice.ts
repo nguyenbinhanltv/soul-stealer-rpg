@@ -6,6 +6,7 @@ export interface Practice {
   biome: BiomeId;
   blade: BladeArchetype | 'standard';
   safe: boolean;
+  benchmark?: boolean;
   diagnostics?: boolean;
   holdDash?: boolean;
   pattern?: 'cleave' | 'leap' | 'barrage';

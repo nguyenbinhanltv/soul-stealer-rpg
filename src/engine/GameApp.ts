@@ -6,6 +6,7 @@ import { flushed } from '../storage/database';
 import { trained } from './loadouts';
 import { GATES, newRush, clearGate, type Rush } from './rush';
 import { FrameProfiler } from './profiler';
+import { recordBench, route } from './benchmark';
 import { weekly } from './weekly';
 import { checkpoint, clearCheckpoint, saveCheckpoint } from './checkpoint';
 import { openTape } from '../game/tape';
@@ -309,6 +310,7 @@ export class GameApp implements GameCommands {
     if (!this.training) return;
     const { width, height } = this.renderer.domElement;
     const report = {
+      build:import.meta.url.split("/").pop(), rules:RULES, adaptive:this.settings.adaptive, comparison:this.hud.get().benchNote,
       seed: 321, setup: this.hud.get().practice, summary: this.training.summary(),
       intervalsMs: this.training.intervalsMs(), startupMsSinceNavigation: this.startup,
       parseMs: Object.fromEntries(performance.getEntriesByType('measure').filter(e => e.name.startsWith('hk.parse.')).map(e => [e.name, e.duration])),
@@ -659,7 +661,12 @@ export class GameApp implements GameCommands {
     this.meter.restart();
     this.meter.timing = !!options.diagnostics || this.hud.get().debug;
     rehearse(this.sim, options);
+    this.hud.set({benchNote:undefined});
     this.setOut(options);
+    if(options.benchmark){
+      this.sim.state.player.autoSlash=false;
+      this.announce('wave','Device benchmark','Automatic · 1,800 ticks · Pause for results');
+    }
   }
 
   again(): void {
@@ -1075,6 +1082,13 @@ export class GameApp implements GameCommands {
     const from = performance.now();
     this.frame(dt);
     this.perfBusy += performance.now() - from;
+    const setup = this.hud.get().practice;
+    if (setup?.benchmark && this.training && !this.paused && this.sim.state.tick>=1800 && !this.hud.get().benchNote) {
+      const config=[setup.wave,this.settings.quality,this.settings.adaptive,innerWidth,innerHeight,devicePixelRatio].join('/');
+      const note=recordBench(config,this.training.summary(),import.meta.url.split('/').pop()!);
+      this.hud.set({benchNote:note});
+      this.pause();
+    }
   };
 
   /** Nobody is about: a stutter would be neither seen nor felt. */
@@ -1523,6 +1537,7 @@ export class GameApp implements GameCommands {
   /** While a boss makes its entrance the keys do nothing, except that whoever is in a hurry can go on. */
   private nextInput(): PlayerInput {
     if (!this.input.enabled) return IDLE;
+    if (this.hud.get().practice?.benchmark) return {...IDLE,...route(this.sim.state.tick)};
     const input = this.input.sample();
     if (!this.rig.presenting) {
       input.toggleAuto ||= this.turnsAuto;
@@ -1591,7 +1606,7 @@ export class GameApp implements GameCommands {
     if (this.hud.get().rush) return;
     const setup = this.hud.get().practice;
     if (this.training && setup) {
-      if (this.lastTraining !== this.training) trained(setup, this.sim.state.stats.kills, this.training.parries);
+      if (!setup.benchmark && this.lastTraining !== this.training) trained(setup, this.sim.state.stats.kills, this.training.parries);
       this.lastTraining = this.training;
       return;
     }
