@@ -116,6 +116,7 @@ export class Halves {
   private readonly front = new Vector3();
   private readonly axis = new Vector3();
   private readonly heart = new Vector3();
+  private readonly rotated = new Vector3();
   private size = 1;
   private steep = 0;
   private body: Body | null = null;
@@ -222,7 +223,7 @@ export class Halves {
 
   private turn(out: Matrix4, about: Vector3, angle: number, move: Vector3): void {
     out.makeRotationAxis(this.axis, angle);
-    const away = about.clone().applyMatrix4(out);
+    const away = this.rotated.copy(about).applyMatrix4(out);
     out.setPosition(about.x - away.x + move.x, about.y - away.y + move.y, about.z - away.z + move.z);
   }
 }

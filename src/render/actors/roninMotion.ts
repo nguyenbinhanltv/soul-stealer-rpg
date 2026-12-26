@@ -214,7 +214,8 @@ export class RoninMotion {
 
   /** On the way from one pose to another a leg may be longer than the hips are high. Then he rises, rather than sink into the ground. */
   private stand(): void {
-    const sunk = Math.min(...this.feet.map(({ bone, height }) => this.placeOf(bone).y - height));
+    let sunk = Infinity;
+    for (const { bone, height } of this.feet) sunk = Math.min(sunk, this.placeOf(bone).y - height);
     if (sunk < -GIVE) this.hips.position.y -= sunk + GIVE;
   }
 

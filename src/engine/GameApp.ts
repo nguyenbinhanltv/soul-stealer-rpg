@@ -35,7 +35,7 @@ import { createVfxSystems } from '../render/vfx';
 import { createWorldSystems } from '../render/world';
 import { count, rankAt, roman } from '../ui/format';
 import { readPanels } from '../ui/panels';
-import { PLEDGE, type FightSample, type GameCommands, type HudBanner, type HudStore, type Screen } from '../ui/store';
+import { PLEDGE, type FightSample, type GameCommands, type HudBanner, type HudState, type HudStore, type Screen } from '../ui/store';
 import { readArms, writeArms } from './arms';
 import { enter, judge, readDuels, writeDuels } from './duels';
 import { ALWAYS, Feeling, LAST_OF_WAVE, type Feel } from './feel';
@@ -141,6 +141,7 @@ export class GameApp implements GameCommands {
   private readonly stillness = new Stillness();
   /** The moment in the lives of the enemies that the last frame showed. */
   private foeNow = 0;
+  private readonly frameInfo: FrameInfo = { dt: 0, simDt: 0, time: 0, alpha: 0, foeAlpha: 0, foeDt: 0 };
   /** Real seconds of slow motion left. */
   private slowLeft = 0;
   /** The bosses whose entrance he has seen in this run. */
@@ -268,8 +269,13 @@ export class GameApp implements GameCommands {
 
   async load(): Promise<void> {
     try {
+      let reported = -1;
       const [models, audio] = await Promise.allSettled([
-        LoadedAssets.load(import.meta.env.BASE_URL, (progress) => this.hud.set({ progress }), this.abort.signal),
+        LoadedAssets.load(import.meta.env.BASE_URL, (progress) => {
+          const percent = Math.floor(progress * 100);
+          if (percent !== reported) this.hud.set({ progress: percent / 100 });
+          reported = percent;
+        }, this.abort.signal),
         this.sound.prepare(),
       ]);
       if (models.status === 'rejected') throw models.reason;
@@ -781,7 +787,13 @@ export class GameApp implements GameCommands {
     const alpha = Math.min(1, this.accumulator / TICK);
     const foeAlpha = (still.since + alpha) / still.span;
     const foeNow = still.clock - (1 - foeAlpha) * TICK;
-    const frame: FrameInfo = { dt, simDt, time: this.time, alpha, foeAlpha, foeDt: Math.max(0, foeNow - this.foeNow) };
+    const frame = this.frameInfo;
+    frame.dt = dt;
+    frame.simDt = simDt;
+    frame.time = this.time;
+    frame.alpha = alpha;
+    frame.foeAlpha = foeAlpha;
+    frame.foeDt = Math.max(0, foeNow - this.foeNow);
     this.foeNow = foeNow;
 
     this.ledger.advance(simDt);
@@ -1240,7 +1252,7 @@ export class GameApp implements GameCommands {
     const sameGifts = current.gifts.reduce((sum, { level }) => sum + level, 0) === BLESSING_ORDER.reduce((sum, id) => sum + blessings[id], 0);
     const sameOffer = offer === this.offer;
     this.offer = offer;
-    this.hud.set({
+    const patch: Partial<HudState> = {
       hp: player.hp,
       mail: Math.ceil(player.mail),
       maxHp: player.maxHp,
@@ -1290,28 +1302,27 @@ export class GameApp implements GameCommands {
       bossKills: stats.bossKills,
       time: stats.time,
       duelTime: duel ? Math.floor(duel.time * 10) / 10 : 0,
-    });
-    if (current.debug) this.hud.set({ fight: this.observe() });
+    };
+    if (current.debug) patch.fight = this.observe();
     if (this.perfTime >= 0.5) {
       const { render, memory, programs } = this.renderer.info;
-      this.hud.set({
-        perf: {
-          fps: Math.round(this.perfFrames / this.perfTime),
-          frameMs: Math.round((this.perfTime / this.perfFrames) * 10000) / 10,
-          scriptMs: Math.round((this.perfBusy / this.perfFrames) * 10) / 10,
-          calls: render.calls,
-          triangles: render.triangles,
-          geometries: memory.geometries,
-          textures: memory.textures,
-          programs: programs?.length ?? 0,
-          dpr: Math.round(this.renderer.getPixelRatio() * 100) / 100,
-          passes: this.meter.report(),
-        },
-      });
+      patch.perf = {
+        fps: Math.round(this.perfFrames / this.perfTime),
+        frameMs: Math.round((this.perfTime / this.perfFrames) * 10000) / 10,
+        scriptMs: Math.round((this.perfBusy / this.perfFrames) * 10) / 10,
+        calls: render.calls,
+        triangles: render.triangles,
+        geometries: memory.geometries,
+        textures: memory.textures,
+        programs: programs?.length ?? 0,
+        dpr: Math.round(this.renderer.getPixelRatio() * 100) / 100,
+        passes: this.meter.report(),
+      };
       this.perfTime = 0;
       this.perfFrames = 0;
       this.perfBusy = 0;
     }
+    this.hud.set(patch);
   }
 
   /** What the inspector wants to know of the fight. */
