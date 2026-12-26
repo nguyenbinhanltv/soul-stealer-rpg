@@ -20,6 +20,8 @@ def configure():
     pipeline.set_editor_property('use_source_name_for_asset', False)
     common = pipeline.get_editor_property('common_meshes_properties')
     common.set_editor_property('auto_detect_mesh_type', False)
+    common.set_editor_property('bake_meshes', False)
+    common.set_editor_property('bake_pivot_meshes', False)
     common.set_editor_property('recompute_normals', False)
     common.set_editor_property('use_full_precision_u_vs', True)
     mesh = pipeline.get_editor_property('mesh_pipeline')
@@ -116,6 +118,13 @@ def load_asset(folder, asset, result, params, source_keys):
         record = dict(path=path, kind=kind)
         if not path.startswith(destination + '/'):
             result['errors'].append('unexpected package ' + path)
+        if kind == 'StaticMesh':
+            box = obj.get_bounding_box()
+            actual = [box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z]
+            expected = asset['bounds'][obj.get_name()]
+            record['bounds'] = actual
+            if any(abs(a - b) > 0.1 for a, b in zip(actual, expected)):
+                result['errors'].append('static bounds ' + obj.get_name())
         if kind == 'AnimSequence':
             record['duration'] = obj.get_play_length()
         if kind in ('SkeletalMesh', 'StaticMesh'):
