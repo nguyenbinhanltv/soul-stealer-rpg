@@ -29,6 +29,7 @@ export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
     { label: 'Extra tier V blade', options: blades, value: setup.blade, change: (id: string) => set({ ...setup, blade: id as Practice['blade'] }) },
     { label: 'Dash direction', options: [option('live', 'When moving'), option('hold', 'When pressed')], value: setup.holdDash ? 'hold' : 'live', change: (id: string) => set({ ...setup, holdDash: id === 'hold' }) },
     { label: 'Benchmark', options: [option('normal', 'Frame time'), option('gpu', 'GPU timing')], value: setup.diagnostics ? 'gpu' : 'normal', change: (id: string) => set({ ...setup, diagnostics: id === 'gpu' }) },
+    { label: 'Sword arts', options: [option('off','Off'),option('on','On')], value: setup.arts ? 'on':'off', change: (id: string) => set({ ...setup, arts: id === 'on' }) },
     { label: 'Formation', options: FORMATION_ORDER.map(id => option(id, FORMATIONS[id].meaning)), value: setup.formation ?? 'peacock', change: (id: string) => set({ ...setup, formation: id as Practice['formation'] }) },
     { label: 'Blessing bond', options: [option('none','No bond'), ...Object.keys(BONDS).map(id => option(id))], value: setup.bond ?? 'none', change: (id: string) => set({ ...setup, bond: id === 'none' ? undefined : id as Practice['bond'] }) },
     { label: 'Damage', options: protection, value: setup.safe ? 'safe' : 'normal', change: (id: string) => set({ ...setup, safe: id === 'safe' }) },

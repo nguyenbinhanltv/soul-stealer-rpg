@@ -6,6 +6,7 @@ export interface Practice {
   biome: BiomeId;
   blade: BladeArchetype | 'standard';
   safe: boolean;
+  arts?: boolean;
   benchmark?: boolean;
   diagnostics?: boolean;
   holdDash?: boolean;
@@ -14,11 +15,12 @@ export interface Practice {
   formation?: FormationId;
 }
 
-export function rehearse(sim: Sim, { wave, biome, blade, safe, holdDash, pattern, bond, formation }: Practice): void {
+export function rehearse(sim: Sim, { wave, biome, blade, safe, holdDash, pattern, bond, formation, arts }: Practice): void {
   // A fixed non-daily seed makes repeated trials comparable. Even a standard
   // loadout always goes through debug, invalidating the local tape.
   sim.startRun({ seed: 321, biome });
   sim.debug.gotoWave(pattern ? 5 : wave);
+  if (arts) sim.debug.arts();
   sim.debug.drill(pattern, formation);
   if (bond) for (const blessing of BONDS[bond].pair) sim.debug.bless(blessing);
   sim.debug.holdDashDirection(!!holdDash);
