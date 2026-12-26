@@ -1,4 +1,5 @@
-#include "CombatClock.h"
+#include "SpringReplay.h"
+#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <vector>
@@ -38,8 +39,28 @@ static bool Boundaries()
     return true;
 }
 
-int main()
+static int Replay(const char* File)
 {
+    std::ifstream Stream(File, std::ios::binary);
+    std::vector<std::uint8_t> Bytes(std::istreambuf_iterator<char>(Stream), {});
+    SpringReplay Test(Bytes);
+    std::cout << std::setprecision(17);
+    const auto& Combat = Test.Run.Combat;
+    double Dt;
+    while (Test.Valid && !Test.Done() && std::cin >> Dt)
+    {
+        const int Before = Combat.Tick;
+        const auto Frame = Test.Advance(Dt);
+        std::cout << Frame.Dt << ' ' << Before << ' ' << Combat.Tick << ' ' << Test.Clock.Hitstop << ' '
+                  << Frame.Alpha << ' ' << Frame.FoeAlpha << '\n';
+    }
+    return Test.Done() && Combat.Random.Draws == 1405 && Combat.Random.State == 664569306 &&
+        Combat.Kills == 77 && Combat.Points == 885 && Combat.Health == 130 ? 0 : 6;
+}
+
+int main(int Argc, char** Argv)
+{
+    if (Argc == 2) return Replay(Argv[1]);
     if (!Boundaries()) return 1;
     int Length;
     if (!(std::cin >> Length) || Length <= 0 || Length > 3600) return 2;
