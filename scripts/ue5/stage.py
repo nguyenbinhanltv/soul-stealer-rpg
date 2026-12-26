@@ -16,7 +16,7 @@ OUT = ROOT / 'artifacts/ue5/u03'
 SOURCE = ROOT / 'public/assets'
 REVISION = '09d97f40b903b91ea73883817802f3e9f656b5d9'
 IDS = ('ronin', 'husk', 'diorama', 'props', 'bell')
-RECIPE = 'interchange-glb-1'
+RECIPE = 'interchange-glb-2'
 
 
 def unique(pairs):
@@ -51,6 +51,9 @@ def describe(entry, reference):
     if digest != entry['sha256'] or digest != reference[filename]:
         raise ValueError(f'{name}: SHA-256 mismatch')
     doc = glb(data, name)
+    materials = [m['name'] for m in doc['materials']]
+    if sorted(materials) != sorted(entry['materials']):
+        raise ValueError(f'{name}: material list')
     joints = [doc['nodes'][i]['name'] for skin in doc.get('skins', []) for i in skin['joints']]
     durations = {}
     for clip in doc.get('animations', []):
@@ -58,7 +61,7 @@ def describe(entry, reference):
     if set(durations) != set(entry['clips']) or len(durations) != len(doc.get('animations', [])):
         raise ValueError(f'{name}: animation list')
     return dict(id=name, file=filename, sha256=digest, joints=joints, clips=durations,
-                materials=list(entry['materials']), extensions=doc.get('extensionsRequired', []),
+                materials=materials, extensions=doc.get('extensionsRequired', []),
                 meshes=[n['name'] for n in doc['nodes'] if 'mesh' in n])
 
 
@@ -107,14 +110,28 @@ def prepare(recipe):
     write(folder / 'recipe.json', recipe)
     plugins = [{'Name': name, 'Enabled': True, 'TargetAllowList': ['Editor']}
                for name in ('PythonScriptPlugin', 'EditorScriptingUtilities')]
+    plugins.append({'Name': 'AndroidFileServer', 'Enabled': False})
     write(folder / 'PondProbe.uproject', {'FileVersion': 3, 'Plugins': plugins})
     return folder
+
+
+def unpack_texture(folder):
+    (folder / 'Derived').mkdir()
+    script = ROOT / 'scripts/ue5/webp.mjs'
+    for tool in ['node', 'dwebp', 'ffmpeg']:
+        if not shutil.which(tool):
+            raise RuntimeError(f'{tool} is required for texture staging')
+    data = subprocess.check_output(['node', str(script), str(folder)], cwd=ROOT)
+    report = json.loads(data)
+    if report['pixelCount'] != 2048 * 2048:
+        raise ValueError('ronin: unexpected atlas size')
+    write(folder / 'texture.json', report)
 
 
 def run_editor(folder, engine):
     binaries = Path(engine).resolve() / 'Engine/Binaries'
     if platform.system() == 'Darwin':
-        editor = binaries / 'Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor'
+        editor = binaries / 'Mac/UnrealEditor-Cmd'
     elif platform.system() == 'Windows':
         editor = binaries / 'Win64/UnrealEditor-Cmd.exe'
     else:
@@ -123,6 +140,7 @@ def run_editor(folder, engine):
         raise FileNotFoundError(editor)
     version = binaries.parent / 'Build/Build.version'
     shutil.copyfile(version, folder / 'Build.version')
+    unpack_texture(folder)
     job = ROOT / 'scripts/ue5/editor_glb.py'
     command = [str(editor), str(folder / 'PondProbe.uproject'), '-run=pythonscript',
                f'-script={job}', '-Unattended', '-NoSplash', '-NoSound', '-NullRHI', '-NoP4',

@@ -30,6 +30,8 @@ class StageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'pond source'):
             stage.plan(dict(self.manifest, assets=self.manifest['assets'][:-1]))
         item = self.manifest['assets'][0]
+        with self.assertRaisesRegex(ValueError, 'material list'):
+            stage.describe(dict(item, materials=[]), {'ronin.glb': item['sha256']})
         with self.assertRaisesRegex(ValueError, 'invalid source'):
             stage.describe(dict(item, file='../ronin.glb'), {})
         with self.assertRaisesRegex(ValueError, 'mismatch'):

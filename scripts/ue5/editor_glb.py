@@ -11,26 +11,55 @@ def save_report(folder, report):
     (folder / 'report.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
 
 
-def load_asset(folder, asset, result):
+def configure():
+    unreal.AssetRegistryHelpers.get_asset_registry().scan_paths_synchronous(['/Interchange/Pipelines'])
+    library = unreal.EditorAssetLibrary
+    pipeline = library.duplicate_asset('/Interchange/Pipelines/DefaultGLTFAssetsPipeline',
+                                       '/Game/Settings/HonKiemGLTF')
+    pipeline.set_editor_property('use_source_name_for_asset', False)
+    common = pipeline.get_editor_property('common_meshes_properties')
+    common.set_editor_property('auto_detect_mesh_type', False)
+    common.set_editor_property('recompute_normals', False)
+    common.set_editor_property('use_full_precision_u_vs', True)
+    mesh = pipeline.get_editor_property('mesh_pipeline')
+    mesh.set_editor_property('build_nanite', False)
+    animation = pipeline.get_editor_property('animation_pipeline')
+    animation.set_editor_property('use30_hz_to_bake_bone_animation', False)
+    animation.set_editor_property('custom_bone_animation_sample_rate', 60)
+    if not library.save_loaded_asset(pipeline):
+        raise RuntimeError('could not save the temporary pipeline')
+    gltf = unreal.load_asset('/Interchange/Pipelines/DefaultGLTFPipeline')
+
+    params = unreal.ImportAssetParameters()
+    params.set_editor_property('is_automated', True)
+    params.set_editor_property('replace_existing', False)
+    params.set_editor_property('override_pipelines', [unreal.SoftObjectPath(p.get_path_name())
+                                                      for p in [pipeline, gltf]])
+    return params
+
+
+def load_asset(folder, asset, result, params):
     key = asset['id']
     src = folder / 'Input' / (key + '.glb')
     if src.is_symlink() or hashlib.sha256(src.read_bytes()).hexdigest() != asset['sha256']:
         raise RuntimeError(key + ': source changed after staging')
     destination = '/Game/Generated/' + key
-    task = unreal.AssetImportTask()
-    task.set_editor_property('filename', str(src))
-    task.set_editor_property('destination_path', destination)
-    task.set_editor_property('automated', True)
-    task.set_editor_property('replace_existing', False)
-    task.set_editor_property('save', True)
-    task.set_editor_property('async_', False)
-    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
-    assets = {obj.get_path_name(): obj for obj in task.get_objects() if obj}
+    if key == 'ronin':
+        metadata = json.loads((folder / 'texture.json').read_text(encoding='utf-8'))
+        src = folder / 'Derived/ronin.glb'
+        if src.is_symlink() or hashlib.sha256(src.read_bytes()).hexdigest() != metadata['derived']:
+            raise RuntimeError('ronin: invalid derived copy')
+    manager = unreal.InterchangeManager.get_interchange_manager_scripted()
+    source = unreal.InterchangeManager.create_source_data(str(src))
+    objects = manager.import_asset(destination, source, params)
+    assets = {obj.get_path_name(): obj for obj in objects or [] if obj}
     registry = unreal.AssetRegistryHelpers.get_asset_registry()
     for entry in registry.get_assets_by_path(destination, recursive=True):
         obj = entry.get_asset()
         if obj:
             assets[obj.get_path_name()] = obj
+    if assets and not unreal.EditorAssetLibrary.save_directory(destination, recursive=True):
+        result['errors'].append('could not save ' + destination)
     for path in sorted(assets):
         obj = assets[path]
         kind = obj.get_class().get_name()
@@ -42,8 +71,10 @@ def load_asset(folder, asset, result):
         if kind in ('SkeletalMesh', 'StaticMesh'):
             slots = obj.get_editor_property('materials' if kind == 'SkeletalMesh' else 'static_materials')
             record['materials'] = [s.material_interface.get_path_name() if s.material_interface else None for s in slots]
+            if not slots:
+                result['errors'].append('no material slots on ' + path)
             for material in record['materials']:
-                if not material or material.startswith('/Engine/EngineMaterials/'):
+                if not material or not material.startswith(destination + '/'):
                     result['errors'].append('missing material on ' + path)
         result['objects'].append(record)
 
@@ -59,14 +90,19 @@ def load_asset(folder, asset, result):
         result['errors'].append('animation count mismatch')
     if 'EXT_texture_webp' in asset['extensions'] and 'Texture2D' not in kinds:
         result['errors'].append('missing source texture')
+    materials = [v.get_name() for v in assets.values() if v.get_class().get_name() == 'MaterialInstanceConstant']
+    if sorted(asset['materials']) != sorted(materials):
+        result['errors'].append('material names differ')
+    if kinds.count('StaticMesh') + kinds.count('SkeletalMesh') != len(asset['meshes']):
+        result['errors'].append('mesh count mismatch')
     for name in asset['meshes']:
         matches = [k for k, v in assets.items() if v.get_class().get_name() in ('StaticMesh', 'SkeletalMesh')
-                   and v.get_name().casefold().endswith(name.casefold())]
+                   and v.get_name() == name]
         if len(matches) != 1:
             result['errors'].append('missing or ambiguous mesh ' + name)
     for clip, duration in asset['clips'].items():
         matches = [v for v in assets.values() if v.get_class().get_name() == 'AnimSequence'
-                   and v.get_name().casefold().endswith(clip.casefold())]
+                   and v.get_name() == clip]
         if len(matches) != 1:
             result['errors'].append('missing or ambiguous animation ' + clip)
             continue
@@ -76,9 +112,8 @@ def load_asset(folder, asset, result):
         if 'bones' not in result:
             pose = unreal.AnimPoseExtensions.get_anim_pose_at_time(sequence, 0.0, unreal.AnimPoseEvaluationOptions())
             result['bones'] = [str(n) for n in unreal.AnimPoseExtensions.get_bone_names(pose)]
-            missing = set(asset['joints']) - set(result['bones'])
-            if missing:
-                result['errors'].append('missing bones ' + ','.join(sorted(missing)))
+            if sorted(asset['joints']) != sorted(result['bones']):
+                result['errors'].append('unexpected skeleton ' + key)
 
 
 def main():
@@ -91,13 +126,14 @@ def main():
     recipe = json.loads((folder / 'recipe.json').read_text(encoding='utf-8'))
     if [a['id'] for a in recipe['assets']] != ['ronin', 'husk', 'diorama', 'props', 'bell']:
         raise RuntimeError('unexpected recipe')
+    params = configure()
     report = {}
     for asset in recipe['assets']:
         key = asset['id']
         unreal.log('HK_STAGE_BEGIN ' + key)
         result = report[key] = dict(sha256=asset['sha256'], objects=[], errors=[])
         try:
-            load_asset(folder, asset, result)
+            load_asset(folder, asset, result, params)
         except Exception as exc:
             result['errors'].append(repr(exc))
         save_report(folder, report)
