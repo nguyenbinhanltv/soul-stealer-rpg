@@ -64,6 +64,14 @@ def bundle(folder, manifest, recipe):
         for name in asset['meshes'] + list(asset['clips']):
             if name not in entries:
                 raise ValueError(f'{key} missing {name}')
+    surfaces = read(folder / 'surface.json')
+    if len(surfaces) != 2 or len(set(surfaces)) != 2:
+        raise ValueError('missing pond surfaces')
+    for entry in surfaces:
+        file = package_name('Surface', entry)
+        if (root / file).resolve() != (root / file).absolute():
+            raise ValueError('linked surface ' + file)
+        files[file] = digest(root / file)
     for row in manifest['entities']:
         if row['node'] not in objects[row['asset']]:
             raise ValueError('unresolved node ' + row['id'])

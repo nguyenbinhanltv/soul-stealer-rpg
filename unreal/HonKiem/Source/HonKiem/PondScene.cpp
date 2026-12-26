@@ -1,0 +1,240 @@
+#include "PondScene.h"
+
+#include "Animation/AnimSequence.h"
+#if WITH_EDITOR
+#include "AssetCompilingManager.h"
+#include "ShaderCompiler.h"
+#endif
+#include "Camera/CameraTypes.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Dom/JsonObject.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/PlatformMisc.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "UnrealClient.h"
+
+namespace
+{
+// The importer has already exchanged Y and Z on vertices and animation data.
+bool ReadLocal(const FJsonObject& Local, FTransform& Out)
+{
+    const auto& P = Local.GetArrayField(TEXT("p"));
+    const auto& Q = Local.GetArrayField(TEXT("q"));
+    const auto& S = Local.GetArrayField(TEXT("s"));
+    if (P.Num() != 3 || S.Num() != 3 || Q.Num() != 4) return false;
+    const FQuat Rotation(-Q[0]->AsNumber(), -Q[2]->AsNumber(), -Q[1]->AsNumber(), Q[3]->AsNumber());
+    if (!Rotation.IsNormalized()) return false;
+    Out = FTransform(Rotation,
+        FVector(P[0]->AsNumber(), P[2]->AsNumber(), P[1]->AsNumber()) * 100.0,
+        FVector(S[0]->AsNumber(), S[2]->AsNumber(), S[1]->AsNumber()));
+    return Out.IsValid() && Out.GetScale3D().GetMin() > 0;
+}
+
+bool ValidPath(const FString& Path, const FString& Asset)
+{
+    return Path.StartsWith(TEXT("/Game/Generated/") + Asset + TEXT("/")) && !Path.Contains(TEXT(".."));
+}
+}
+
+APondScene::APondScene()
+{
+    PrimaryActorTick.bCanEverTick = true;
+    RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
+    Arena = CreateDefaultSubobject<USceneComponent>(TEXT("Arena"));
+    Arena->SetupAttachment(RootComponent);
+    Arena->SetRelativeRotation(FRotator(0, -90, 0));
+}
+
+bool APondScene::Requested()
+{
+    return FParse::Param(FCommandLine::Get(), TEXT("HonKiemPond")) ||
+           FParse::Param(FCommandLine::Get(), TEXT("HonKiemPondCapture"));
+}
+
+bool APondScene::Place(const TSharedPtr<FJsonObject>& Row, const TSharedPtr<FJsonObject>& Objects)
+{
+    if (!Row) return false;
+    const FString Id = Row->GetStringField(TEXT("id"));
+    const FString Asset = Row->GetStringField(TEXT("asset"));
+    const FString Node = Row->GetStringField(TEXT("node"));
+    if (Id.IsEmpty() || Parts.Contains(Id)) return false;
+    const auto Group = Objects->GetObjectField(Asset);
+    if (!Group) return false;
+    const FString Path = Group->GetStringField(Node);
+    FTransform Local;
+    const auto Location = Row->GetObjectField(TEXT("local"));
+    if (!ValidPath(Path, Asset) || !Location || !ReadLocal(*Location, Local)) return false;
+
+    FString Parent, Socket;
+    Row->TryGetStringField(TEXT("parent"), Parent);
+    Row->TryGetStringField(TEXT("socket"), Socket);
+    USceneComponent* Anchor = Parent.IsEmpty() ? Arena.Get() : Parts.FindRef(Parent).Get();
+    const FName SocketName = Socket.IsEmpty() ? NAME_None : FName(*Socket);
+    if (!Anchor || (!SocketName.IsNone() && !Anchor->DoesSocketExist(SocketName))) return false;
+
+    UMeshComponent* Part;
+    UAnimSequence* Initial = nullptr;
+    if (Id == TEXT("player") || Id == TEXT("husk"))
+    {
+        USkeletalMesh* Model = LoadObject<USkeletalMesh>(nullptr, *Path);
+        Initial = Clips.FindRef(Asset + TEXT("/idle")).Get();
+        if (!Model || !Initial || Model->GetSkeleton() != Initial->GetSkeleton()) return false;
+        auto* Character = NewObject<USkeletalMeshComponent>(this);
+        Character->SetSkeletalMeshAsset(Model);
+        Character->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+        Part = Character;
+    }
+    else
+    {
+        auto* Model = LoadObject<UStaticMesh>(nullptr, *Path);
+        if (!Model) return false;
+        auto* Rigid = NewObject<UStaticMeshComponent>(this);
+        Rigid->SetStaticMesh(Model);
+        Part = Rigid;
+    }
+    Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Part->SetGenerateOverlapEvents(false);
+    Part->SetupAttachment(Anchor, SocketName);
+    Part->SetRelativeTransform(Local);
+    Part->RegisterComponent();
+    if (Initial)
+    {
+        auto* Character = CastChecked<USkeletalMeshComponent>(Part);
+        Character->PlayAnimation(Initial, true);
+        Character->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+    }
+    Parts.Add(Id, Part);
+    return Part->IsRegistered();
+}
+
+bool APondScene::LoadPond()
+{
+    const FString Source = FPaths::ProjectContentDir() / TEXT("Generated/PondData/Scene.json");
+    FString Text;
+    if (!FFileHelper::LoadFileToString(Text, *Source)) return false;
+    TSharedPtr<FJsonObject> Scene;
+    if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Scene) || !Scene ||
+        Scene->GetIntegerField(TEXT("version")) != 1 ||
+        Scene->GetStringField(TEXT("revision")) != TEXT("09d97f40b903b91ea73883817802f3e9f656b5d9")) return false;
+    const auto Objects = Scene->GetObjectField(TEXT("objects"));
+    if (!Objects) return false;
+    for (const FString& Asset : {FString(TEXT("ronin")), FString(TEXT("husk"))})
+    {
+        const auto Entries = Objects->GetObjectField(Asset);
+        if (!Entries) return false;
+        for (const auto& Pair : Entries->Values)
+        {
+            const FString Path = Pair.Value->AsString();
+            if (!ValidPath(Path, Asset)) return false;
+            if (!Path.Contains(TEXT("/SkeletalMeshes/")) || Pair.Key.EndsWith(TEXT("_body"))) continue;
+            auto* Clip = LoadObject<UAnimSequence>(nullptr, *Path);
+            if (!Clip || Clip->GetPlayLength() <= 0) return false;
+            Clips.Add(Asset + TEXT("/") + Pair.Key, Clip);
+        }
+    }
+    if (Clips.Num() != 38) return false;
+    for (const auto& Entity : Scene->GetArrayField(TEXT("entities")))
+    {
+        if (!Place(Entity->AsObject(), Objects))
+        {
+            UE_LOG(LogTemp, Error, TEXT("Pond entity failed after %d parts"), Parts.Num());
+            return false;
+        }
+    }
+    return Parts.Num() == 43;
+}
+
+void APondScene::Illuminate(FVector Towards, FColor Color, float Intensity, bool Shadows)
+{
+    auto* Light = NewObject<UDirectionalLightComponent>(this);
+    Light->SetupAttachment(RootComponent);
+    Light->SetMobility(EComponentMobility::Movable);
+    Light->SetRelativeRotation((-Towards).Rotation());
+    Light->SetLightColor(FLinearColor::FromSRGBColor(Color));
+    Light->SetIntensity(Intensity);
+    Light->SetCastShadows(Shadows);
+    Light->RegisterComponent();
+}
+
+void APondScene::BeginPlay()
+{
+    Super::BeginPlay();
+    bCapture = FParse::Param(FCommandLine::Get(), TEXT("HonKiemPondCapture"));
+    auto* Controller = GetWorld()->GetFirstPlayerController();
+    if (!LoadPond() || !Controller)
+    {
+        UE_LOG(LogTemp, Error, TEXT("Pond load failed. Run stage.py --install-preview before cooking."));
+        SetActorTickEnabled(false);
+        if (bCapture) FPlatformMisc::RequestExitWithStatus(false, 1);
+        return;
+    }
+    Parts[TEXT("husk")]->SetRelativeLocation(FVector(178, -185, 0));
+    Illuminate(FVector(5, 6, 11), FColor(255, 220, 202), 3.1f, true);
+    Illuminate(FVector(-5, -6, 6), FColor(157, 184, 218), 1.0f, false);
+    Controller->SetViewTarget(this);
+    UE_LOG(LogTemp, Display, TEXT("Pond ready: %d parts, %d clips"), Parts.Num(), Clips.Num());
+}
+
+void APondScene::CalcCamera(float DeltaTime, FMinimalViewInfo& View)
+{
+    int32 W = 0, H = 0;
+    if (auto* Controller = GetWorld()->GetFirstPlayerController()) Controller->GetViewportSize(W, H);
+    const double Aspect = H > 0 ? static_cast<double>(W) / H : 16.0 / 9.0;
+    const FVector Focus(0, 0, 90);
+    View.Location = Focus + FVector(FMath::Cos(0.82), 0, FMath::Sin(0.82)) * 1850;
+    View.Rotation = (Focus - View.Location).Rotation();
+    View.FOV = static_cast<float>(2 * FMath::RadiansToDegrees(FMath::Atan(Aspect * FMath::Tan(UE_DOUBLE_PI / 12))));
+    View.bConstrainAspectRatio = false;
+    View.PostProcessBlendWeight = 1.0f;
+    auto& Settings = View.PostProcessSettings;
+    Settings.bOverride_AutoExposureMethod = true;
+    Settings.AutoExposureMethod = AEM_Manual;
+    Settings.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+    Settings.AutoExposureApplyPhysicalCameraExposure = false;
+    Settings.bOverride_AutoExposureBias = true;
+    Settings.AutoExposureBias = 1.0f;
+    Settings.bOverride_MotionBlurAmount = true;
+    Settings.MotionBlurAmount = 0;
+}
+
+void APondScene::Tick(float DeltaSeconds)
+{
+    Super::Tick(DeltaSeconds);
+#if !UE_BUILD_SHIPPING
+#if WITH_EDITOR
+    if (bCapture && (FAssetCompilingManager::Get().GetNumRemainingAssets() ||
+        (GShaderCompilingManager && GShaderCompilingManager->IsCompiling())))
+    {
+        Frames = 0;
+        return;
+    }
+#endif
+    if (bCapture && ++Frames >= 120 && !FScreenshotRequest::IsScreenshotRequested())
+    {
+        if (bRequestedShot)
+        {
+            bCapture = false;
+            FPlatformMisc::RequestExit(false);
+        }
+        else
+        {
+            const auto* Hero = CastChecked<USkeletalMeshComponent>(Parts[TEXT("player")].Get());
+            const FVector Hand = Hero->GetSocketTransform(TEXT("hand_R"), RTS_Component).GetLocation();
+            UE_LOG(LogTemp, Display, TEXT("Pond idle hand_R %s"), *Hand.ToString());
+            bRequestedShot = true;
+            FScreenshotRequest::RequestScreenshot(TEXT("HonKiemPond.png"), false, true);
+            UE_LOG(LogTemp, Display, TEXT("Pond capture %s"), *FScreenshotRequest::GetFilename());
+        }
+    }
+#endif
+}
