@@ -44,6 +44,7 @@ export interface HudBanner {
 }
 
 export interface PerfSample {
+  profile?: ReturnType<import('../engine/profiler').FrameProfiler['report']>;
   fps: number;
   frameMs: number;
   /** Milliseconds of a frame that the page itself is at work. */
