@@ -1,18 +1,19 @@
 #pragma once
 
 #include "PondLock.h"
-#include "SwordFlight.h"
+#include "BladeWheel.h"
 
 namespace hk
 {
-enum class PairPhase { Ready, Flying, Recalling, Cooldown };
-enum class BladePhase { Orbit, Aim, Flight, Hold, Recall };
+enum class PairPhase { Ready, Flying, Recalling, Cooldown, Turning };
+enum class BladePhase { Orbit, Aim, Flight, Hold, Recall, Riding };
 enum class PairEvent { VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Ground, Cleave };
 
 struct PondBlade : SwordFlight
 {
     BladePhase Phase = BladePhase::Orbit;
     int TargetId = 0, Id = 0, PartnerId = 0;
+    double Bearing = 0;
     double Spacing = 0;
     double SettleLeft = 0;
     std::vector<int> Struck;
@@ -70,6 +71,45 @@ struct PondBlade : SwordFlight
 struct PondVolley
 {
     SwordFan Fan;
+    BladeWheel Hub;
+
+    void Mount(PondBlade& B)
+    {
+        B.Begin(BladePhase::Riding);
+        B.From = {B.Pose.Place.X - Hub.X, B.Pose.Place.Y, B.Pose.Place.Z - Hub.Z};
+        B.Bearing = Hub.Place(B.Slot, static_cast<int>(Blades.size()));
+    }
+
+    template<class Resolve>
+    void Drive(std::span<PondHusk> Foes, double Power, Resolve Hit)
+    {
+        double Total = 0;
+        for (auto& B : Blades)
+        {
+            if (B.Phase == BladePhase::Orbit && !B.SettleLeft) Mount(B);
+            if (B.Phase != BladePhase::Riding) continue;
+            const int Base = B.Kind == BladeKind::Slash ? 20 : B.Kind == BladeKind::Pierce ? 30 : 34;
+            Total += Base * B.Force() * Power;
+        }
+        for (auto& Foe : Foes)
+        {
+            Foe.Spared = CountDown(Foe.Spared);
+            const double X = Hub.X - Foe.Pose.X, Z = Hub.Z - Foe.Pose.Z, D = Length(X, Z);
+            if (Foe.Alive() && Foe.Anim != Gait::Spawn && D >= 3.5 * 0.7 && D <= 7)
+            {
+                const double Pull = (2.4 * (1 - exact::Exp(-9 * TickSeconds))) / D;
+                Foe.Life.Push.X += X * Pull;
+                Foe.Life.Push.Z += Z * Pull;
+            }
+            if (Foe.Spared > 0 || D - Foe.Radius > 3.5 || !Foe.Target().Hittable) continue;
+            const double Size = std::max(D, 0.1);
+            const double DX = (-Z + X * 0.55) / Size, DZ = (X + Z * 0.55) / Size;
+            const double Norm = Length(DX, DZ);
+            Hit(Foe, Strike{Foe.Id, Norm > 0 ? DX / Norm : 0, Norm > 0 ? DZ / Norm : 1,
+                            Total * 0.4, 2.6, 0, false, false});
+            Foe.Spared = 0.2;
+        }
+    }
     std::vector<PondBlade> Blades;
     PairPhase Phase = PairPhase::Ready;
     double Time = 0, Buffer = 0, Age = 0, Cooldown = 0;
@@ -103,6 +143,7 @@ struct PondVolley
     void BeginStep(const Input& Command)
     {
         Time += TickSeconds;
+        Hub.Buffer = Command.Down(Wheel) ? 0.2 : CountDown(Hub.Buffer);
         Buffer = Command.Down(Volley) ? 0.2 : CountDown(Buffer);
         for (auto& B : Blades)
         {
@@ -231,8 +272,8 @@ struct PondVolley
                  RunRandom& Random, Emit Notify, Resolve Hit)
     {
         const int Count = static_cast<int>(Blades.size());
-        Fan.Advance(Hero);
-        Plan(Hero, Lock, Foes, Random, Notify);
+        if (Phase != PairPhase::Turning) Plan(Hero, Lock, Foes, Random, Notify);
+        Hub.Spin(Hero.Pose, Phase == PairPhase::Turning);
         for (auto& B : Blades)
         {
             switch (B.Phase)
@@ -244,6 +285,9 @@ struct PondVolley
                 B.Follow(Fan, Hero.Pose, Time, Count, Partner);
                 break;
             }
+            case BladePhase::Riding:
+                Hub.Ride(B, B.Bearing, Count);
+                break;
             case BladePhase::Aim:
                 B.Retarget(Foes, false);
                 B.AimAt(Hero.Pose, Count);

@@ -39,6 +39,7 @@ struct PondHusk
     double Y = 0, Thrown = 0, Grounded = 0;
     bool Struck = false;
     std::shared_ptr<Surge> Surging;
+    double Spared = 0;
     ClawWarning Warning;
 
     static PondHusk Spawn(int Number, double X, double Z, const Ronin& Hero, RunRandom& Random)

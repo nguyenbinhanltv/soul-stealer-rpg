@@ -10,10 +10,10 @@ enum class PondCue
 {
     Cut, Dash, Guard, Parry, Windup, Claw, Hit, Killed, PlayerHit, Dodged,
     Still, Collected, Died, Won, Tossed, Landed, Collision, Sheathe, Lock,
-    VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter, AutoSlash, Sheathed, RunStart, WaveStart, Spawn, GaugeFull, EdgeFull, BladeGained, BladeMerged, GroundImpact, RecallCleave, Crescent, WheelReady
+    VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter, AutoSlash, Sheathed, RunStart, WaveStart, Spawn, GaugeFull, EdgeFull, BladeGained, BladeMerged, GroundImpact, RecallCleave, Crescent, WheelReady, WheelForm, WheelTurn, WheelRelease
 };
 
-enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall, Crush, Cleave, Crescent };
+enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall, Crush, Cleave, Crescent, WheelCut };
 
 struct PondEvent
 {
@@ -25,7 +25,7 @@ struct PondEvent
 
     int CutIndex = 0;
 
-    bool FromBlade() const { return Source >= HitSource::Slash && Source <= HitSource::Cleave; }
+    bool FromBlade() const { return (Source >= HitSource::Slash && Source <= HitSource::Cleave) || Source == HitSource::WheelCut; }
 };
 
 enum class RoundState { Playing, Victory, Defeat };
@@ -380,8 +380,34 @@ struct PondRound
         if (Target.Update(Hero, Foes, Command.Down(CycleTarget))) Events.push_back({PondCue::Lock, Target.Id});
         if (Pair)
         {
-            if (Pair->Phase == PairPhase::Ready && Pair->Buffer > 0 && Hero.Act != Action::Dash)
-                if (const int Id = Arsenal.Finish(*Pair)) Events.push_back({PondCue::BladeMerged, Id});
+            Pair->Fan.Advance(Hero);
+            auto& Hub = Pair->Hub;
+            if (Pair->Phase == PairPhase::Ready && Hero.Act != Action::Dash)
+            {
+                const bool Form = Hub.Buffer > 0 && WheelReady;
+                if (Form || Pair->Buffer > 0)
+                    if (const int Id = Arsenal.Finish(*Pair)) Events.push_back({PondCue::BladeMerged, Id});
+                if (Form)
+                {
+                    Hero.SetAction(Action::Cast, 0.45);
+                    Pair->Phase = PairPhase::Turning;
+                    Hub.Form(Hero.Pose, Pair->Fan.Yaw);
+                    WheelReady = false;
+                    for (auto& Foe : Foes) Foe.Spared = 0;
+                    for (auto& B : Pair->Blades) if (B.Phase == BladePhase::Orbit) Pair->Mount(B);
+                    Events.push_back({PondCue::WheelForm});
+                }
+            }
+            else if (Pair->Phase == PairPhase::Turning)
+            {
+                Fervor = std::max(0.0, Fervor - 0.22 * TickSeconds);
+                Pair->Drive(Foes, Power(), [&](PondHusk& Foe, Strike Blow) { Hit(Foe, Blow, HitSource::WheelCut); });
+                if (Hub.HalfTurns() != Hub.Heard)
+                {
+                    Hub.Heard = Hub.HalfTurns();
+                    Events.push_back({PondCue::WheelTurn});
+                }
+            }
             Pair->Advance(Hero, Target, Foes, Power(), Random, [&](PairEvent Cue, int Id) {
                 if (Cue == PairEvent::Ground)
                 {
