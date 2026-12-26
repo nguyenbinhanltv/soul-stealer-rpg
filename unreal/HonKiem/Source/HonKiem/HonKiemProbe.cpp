@@ -1,9 +1,14 @@
 #include "HonKiemProbe.h"
 
+#include "DynamicRHI.h"
 #include "Engine/Canvas.h"
+#include "HAL/PlatformMisc.h"
 #include "HAL/PlatformProperties.h"
+#include "Misc/CommandLine.h"
 #include "Misc/EngineVersion.h"
+#include "Misc/Parse.h"
 #include "Modules/ModuleManager.h"
+#include "UnrealClient.h"
 
 IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, HonKiem, "HonKiem");
 
@@ -20,8 +25,12 @@ void AHonKiemProbeHUD::DrawHUD()
 
     if (Label.IsEmpty())
     {
-        Label = FString::Printf(TEXT("Hon Kiem  /  U02  /  %s  /  UE %s"),
-            FPlatformProperties::PlatformName(), *FEngineVersion::Current().ToString(EVersionComponent::Patch));
+#if !UE_BUILD_SHIPPING
+        bCaptureProbe = FParse::Param(FCommandLine::Get(), TEXT("HonKiemProbeCapture"));
+#endif
+        Label = FString::Printf(TEXT("Hon Kiem  /  U02  /  %s  /  UE %s  /  %s"),
+            ANSI_TO_TCHAR(FPlatformProperties::PlatformName()), *FEngineVersion::Current().ToString(EVersionComponent::Patch),
+            GDynamicRHI ? GDynamicRHI->GetName() : TEXT("unknown"));
         UE_LOG(LogTemp, Display, TEXT("%s | first HUD draw"), *Label);
     }
 
@@ -31,4 +40,21 @@ void AHonKiemProbeHUD::DrawHUD()
     DrawRect(FLinearColor(0.015f, 0.025f, 0.035f), 0, 0, Width, Height);
     DrawRect(FLinearColor(0.95f, 0.23f, 0.06f), Width * 0.08f, Height * 0.45f, Width * 0.12f, 3 * Scale);
     DrawText(Label, FLinearColor::White, Width * 0.08f, Height * 0.5f, nullptr, Scale);
+
+#if !UE_BUILD_SHIPPING
+    if (bCaptureProbe && ++CaptureFrame >= 30 && !FScreenshotRequest::IsScreenshotRequested())
+    {
+        if (!bRequested)
+        {
+            FScreenshotRequest::RequestScreenshot(TEXT("HonKiemProbe.png"), false, true);
+            UE_LOG(LogTemp, Display, TEXT("U02 screenshot requested %s"), *FScreenshotRequest::GetFilename());
+            bRequested = true;
+        }
+        else
+        {
+            bCaptureProbe = false;
+            FPlatformMisc::RequestExit(false);
+        }
+    }
+#endif
 }

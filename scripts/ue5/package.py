@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import subprocess
 import sys
 import tempfile
@@ -13,15 +14,29 @@ PROJECT = ROOT / 'unreal/HonKiem/HonKiem.uproject'
 HOSTS = {'Darwin': ('Mac', 'Android', 'IOS'), 'Windows': ('Win64', 'Android')}
 
 
+def check_config(root):
+    # Default Android File Server settings may generate a local token during cook.
+    sensitive = re.compile(r"(?im)^\s*(?:SecurityToken|KeyStorePassword|KeyPassword|SigningPrivateExponent|EncryptionKey)\s*=[ \t]*([^\r\n]*)")
+    for ini in root.rglob('*.ini'):
+        for match in sensitive.finditer(ini.read_text(encoding='utf-8-sig')):
+            if match[1].strip().strip('"'):
+                sys.exit(f'Local credentials found in {ini.name}. Do not commit or distribute this build.')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('target', choices=['Win64', 'Mac', 'Android', 'IOS'])
     parser.add_argument('--engine', default=os.environ.get('UE_ROOT'), help='UE root containing Engine/')
-    parser.add_argument('--package', action='store_true', help='also build, cook, stage and archive')
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument('--editor', action='store_true', help='build the host editor target after VerifySdk')
+    action.add_argument('--package', action='store_true', help='also build, cook, stage and archive')
+    parser.add_argument('--jobs', type=int, help='limit parallel C++ actions')
     args = parser.parse_args()
     host = platform.system()
     if args.target not in HOSTS.get(host, ()):
         parser.error(f'unsupported host for {args.target}: {host}')
+    if args.jobs is not None and args.jobs < 1:
+        parser.error('--jobs must be positive')
     if not args.engine:
         parser.error('set UE_ROOT or pass --engine')
     engine = Path(args.engine).resolve() / 'Engine'
@@ -29,7 +44,7 @@ def main():
     scripts = engine / 'Build/BatchFiles'
     uat = scripts / ('RunUAT.bat' if host == 'Windows' else 'RunUAT.sh')
     build = scripts / ('Build.bat' if host == 'Windows' else 'Mac/Build.sh')
-    for path in [PROJECT, version, uat] + ([build] if args.package else []):
+    for path in [PROJECT, version, uat] + ([build] if args.package or args.editor else []):
         if not path.is_file():
             parser.error(f'missing {path}')
     info = json.loads(version.read_text(encoding='utf-8-sig'))
@@ -48,17 +63,30 @@ def main():
         if result.returncode:
             sys.exit(f'{name} exited {result.returncode}. See {out / (name + ".log")}')
 
+    check_config(PROJECT.parent / 'Config')
     project = f'-project={PROJECT}'
     target = f'-platform={args.target}'
     run('turnkey', uat, 'Turnkey', '-command=VerifySdk', target, project, '-utf8output', '-unattended')
-    if not args.package:
-        print('Review turnkey.log for the target SDK status. No build requested.')
+    # Turnkey can exit successfully without a valid SDK, e.g. for an absent platform.
+    status = re.compile(rf'(?im)^\s*{re.escape(args.target)}: \(Status=(\w+)[,)]')
+    sdk = status.findall((out / 'turnkey.log').read_text(encoding='utf-8-sig', errors='replace'))
+    if len(sdk) != 1 or sdk[0].lower() != 'valid':
+        sys.exit(f'{args.target} SDK unavailable or ambiguous ({sdk}). See {out / "turnkey.log"}')
+    if not (args.package or args.editor):
+        print(f'{args.target} SDK verified. No build requested.')
         return
-    run('editor', build, 'HonKiemEditor', HOSTS[host][0], 'Development', project, '-NoHotReload')
+    limit = [f'-MaxParallelActions={args.jobs}'] if args.jobs else []
+    run('editor', build, 'HonKiemEditor', HOSTS[host][0], 'Development', project, '-NoHotReload', *limit)
+    if args.editor:
+        print('Host editor target built. No package requested.')
+        return
     extra = ['-cookflavor=ASTC'] if args.target == 'Android' else []
+    if limit:
+        extra.append('-ubtargs=' + limit[0])
     run('package', uat, 'BuildCookRun', project, target, '-clientconfig=Development',
         '-map=/Engine/Maps/Entry', '-build', '-cook', '-stage', '-pak', '-package',
         '-archive', f'-archivedirectory={out / "archive"}', '-unattended', '-utf8output', *extra)
+    check_config(PROJECT.parent / 'Config')
     if not any(p.is_file() for p in (out / 'archive').rglob('*')):
         sys.exit('BuildCookRun returned without archived files')
     print('Archive created. Device install and launch still need verification.')

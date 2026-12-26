@@ -1,13 +1,13 @@
 # Hồn Kiếm trên Unreal Engine 5
 ## Lộ trình desktop và mobile · 26/12/2026
 
-**Hiện tại đang ở bước chuẩn bị P0.** Đã có kế hoạch và dữ liệu tham chiếu từ web. Chưa có bản Hồn Kiếm chạy trong Unreal Editor hay bộ cài UE5 cho Windows, macOS, Android hoặc iOS được xác minh. Bộ mẫu PortLab chạy kiểm tra riêng, không chứa màn chơi Hồn Kiếm đã nhập.
+**Đang thực hiện P0.** [Cảnh khởi động C++ trên Mac](04-toolchain.md) đã được đóng gói và chạy độc lập bằng UE 5.6.1 trên Apple M4. Màn thử hiển thị HUD và bản đồ Entry của engine. Chưa có bản chơi đủ trận được xác minh trên thiết bị.
 
-Bản cập nhật này dùng [main sau PR #52](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/09d97f40b903b91ea73883817802f3e9f656b5d9). Việc đầu tiên cần làm trên máy có Unreal là **U02**, chốt phiên bản và thử đóng gói một cảnh tối thiểu trên bốn hệ. Mốc người chơi thử được là **P1**, một trận ở sân hồ với hai Husk.
+Bản cập nhật này dùng [main sau PR #52](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/09d97f40b903b91ea73883817802f3e9f656b5d9). Tiếp tục **U02** trên Windows và Android, sau đó iOS. Mốc người chơi thử được là **P1**, một trận ở sân hồ với hai Husk.
 
 | Chặng | Đầu ra | Trạng thái |
 |---|---|---|
-| P0 · U01 tới U04 | Dữ liệu chuẩn, bộ công cụ, rig và ba nhát chém khớp bản gốc | Đã có mẫu web U01. Chưa đối chiếu UE5 |
+| P0 · U01 tới U04 | Dữ liệu chuẩn, bộ công cụ, rig và ba nhát chém khớp bản gốc | Đã có mẫu U01 và cảnh thử Mac. Còn thiếu kết quả UE trên các hệ khác |
 | P1 · U05 tới U08 | Một trận chơi lại được và bốn bản cài Development | Chưa có bản cài |
 | P2 · U09 tới U12 | Toàn bộ nội dung, Kiếm Đường, hồ sơ, replay và gói phát hành | Chưa triển khai |
 
@@ -65,7 +65,7 @@ Mẫu 12345, ghi nhận 13 cảnh báo, 40 kiểm thử web đạt. Giới hạn
 
 ### U02 · Chốt bộ công cụ và máy đích
 
-**Cả bốn** · [Đã thử công cụ Apple, còn thiếu UE5](04-toolchain.md) · Chưa có bản đóng gói
+**Cả bốn** · [Đã chạy bản thử Development trên Mac](04-toolchain.md) · Còn ba hệ
 
 Chọn bản vá UE5 theo SDK còn được hỗ trợ. Thử dự án C++ tối thiểu trên Win64, Mac, Android và iOS. Kiểm tra thiết bị, chứng chỉ và quyền sử dụng nội dung.
 

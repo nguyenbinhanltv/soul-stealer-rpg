@@ -1,7 +1,11 @@
 {
   "FileVersion": 3,
+  "EngineAssociation": "5.6",
   "Category": "Games",
   "Description": "Hon Kiem U02 platform probe",
+  "Plugins": [
+    { "Name": "AndroidFileServer", "Enabled": false }
+  ],
   "Modules": [
     { "Name": "HonKiem", "Type": "Runtime", "LoadingPhase": "Default" }
   ]
