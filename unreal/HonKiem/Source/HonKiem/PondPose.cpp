@@ -73,7 +73,10 @@ bool FPondPose::Sample(FName Name, double Time, TArray<FTransform>& Target) cons
     {
         const auto& Bone = Pose[Index];
         if (!Bone.IsValid()) return false;
+        // Compressed sequence extraction may retain float normalization residuals.
+        // Socket transforms multiply the chain again when evaluating attachments.
         Target[Index.GetInt()] = Bone;
+        Target[Index.GetInt()].NormalizeRotation();
     }
     return true;
 }
