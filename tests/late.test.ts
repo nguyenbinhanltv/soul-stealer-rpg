@@ -1,5 +1,5 @@
 /** Models that come after the title: who needs them, and what becomes of a system whose models are not there yet. */
-import { Scene } from 'three';
+import { Group, Scene } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { ENEMIES } from '../src/game/config';
 import { Rng } from '../src/game/rng';
@@ -76,6 +76,19 @@ describe('a system whose models are not there yet', () => {
     expect(inner.onEvent).toHaveBeenCalledExactlyOnceWith(event, asking);
     system.onEvent(event, asking);
     expect(inner.onEvent).toHaveBeenCalledTimes(2);
+  });
+
+  it('prepares inside the group compiled with the world lights and releases its stage', () => {
+    const { system, scene, given } = late();
+    const encounters = new Group();
+    scene.add(encounters);
+    system.prepare(encounters);
+    expect(given().scene.parent).toBe(encounters);
+    expect(given().scene.visible).toBe(false);
+    system.show(asking);
+    expect(given().scene.visible).toBe(true);
+    system.dispose();
+    expect(encounters.children).toHaveLength(0);
   });
 
   it('can go before it has come', () => {

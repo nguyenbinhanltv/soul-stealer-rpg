@@ -1,5 +1,6 @@
 /** Owns the renderer, the simulation, every visual system and the frame loop. */
-import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
+import { Group, MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
+import { rehearse, PracticeStats, type Practice } from './practice';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
 import { AEGIS, ARMY, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FERRY, FORMATIONS, FOX, GATE, GROVE, GUARD, IAIDO, ICE, INTENT, isBoss, isBossWave, isLord, ISSEN, LAST, LEVIN, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, ORDEAL, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, SPIDER, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL, WIND } from '../game/config';
@@ -151,6 +152,7 @@ export class GameApp implements GameCommands {
   /** Seconds until the end of a duel is announced, and how it was won. */
   private verdictLeft = 0;
   private won: { unscathed: boolean } | null = null;
+  private training: PracticeStats | null = null;
   private paused = false;
   /** Pixels for every one on the screen while a picture is taken. */
   private finer = 1;
@@ -210,7 +212,7 @@ export class GameApp implements GameCommands {
     this.post = new PostPipeline(this.renderer, this.meter, settingsFor(quality, window.devicePixelRatio));
 
     this.input = new InputController(host, {
-      onPause: () => (this.hud.get().settingsOpen ? this.closeSettings() : this.painting ? this.closePicture() : this.paused ? this.resume() : this.pause()),
+      onPause: () => (this.hud.get().sandboxOpen ? this.showSandbox(false) : this.hud.get().settingsOpen ? this.closeSettings() : this.painting ? this.closePicture() : this.paused ? this.resume() : this.pause()),
       onDebug: () => this.toggleDebug(),
       onBiome: (index) => this.setBiome(BIOME_ORDER[index]),
       onSound: () => this.toggleSound(),
@@ -301,7 +303,8 @@ export class GameApp implements GameCommands {
       this.ctx = ctx;
       const world = createWorldSystems(ctx);
       const actors = createActorSystems(ctx);
-      this.systems = [...world, ...actors.systems, ...createVfxSystems(ctx)];
+      const vfx = createVfxSystems(ctx);
+      this.systems = [...world, ...actors.systems, ...vfx.systems];
       this.applySize();
       // Compile every shader now rather than on the first swing.
       this.frame(0, false);
@@ -312,7 +315,7 @@ export class GameApp implements GameCommands {
       this.rig.snap();
       this.hud.set({ screen: 'title', progress: 1 });
       this.startFrames();
-      void this.loadLate(assets, actors.loadBosses);
+      void this.loadLate(assets, async () => { await Promise.all([actors.loadBosses(), vfx.loadEffects()]); });
     } catch (error) {
       if (this.disposed || this.lost) return;
       this.hud.set({ screen: 'error', error: error instanceof Error ? error.message : String(error) });
@@ -320,12 +323,12 @@ export class GameApp implements GameCommands {
   }
 
   /** Brings in those who are met later in a run, while he looks at the title or is already fighting. */
-  private async loadLate(assets: LoadedAssets, loadBosses: () => Promise<void>): Promise<void> {
+  private async loadLate(assets: LoadedAssets, loadCode: () => Promise<void>): Promise<void> {
     const { signal } = this.abort;
     for (let pause = 2; ; pause = Math.min(30, pause * 2)) {
       try {
         // Wait for both before retrying so no two downloads race for the same model.
-        const [code, models] = await Promise.allSettled([loadBosses(), assets.loadLate(signal)]);
+        const [code, models] = await Promise.allSettled([loadCode(), assets.loadLate(signal)]);
         if (signal.aborted) return;
         if (code.status === 'rejected') {
           // Browsers may cache failed module imports until the next navigation.
@@ -342,15 +345,25 @@ export class GameApp implements GameCommands {
       }
     }
     const late = this.systems.filter((system) => system instanceof Latecomer);
+    const encounters = new Group();
+    encounters.name = 'encounters';
+    this.scene.add(encounters);
+    // Yield between small batches instead of sleeping 30 ms per system.
+    let deadline = 0;
     for (const system of late) {
-      await this.quiet();
+      if (performance.now() >= deadline) {
+        await this.quiet();
+        deadline = performance.now() + 5;
+      }
       if (this.disposed) return;
-      system.prepare();
+      system.prepare(encounters);
     }
     await this.quiet();
     if (this.disposed) return;
-    await this.post.compile(this.scene, this.camera, () => this.quiet());
+    await this.post.compileEncounters(this.scene, this.camera, encounters);
+    await this.quiet();
     if (this.disposed) return;
+    this.post.castOnce(this.scene, this.camera, encounters);
     for (const system of late) system.show(this.sim.state);
     this.complete = true;
     this.hud.set({ awaits: false });
@@ -358,8 +371,10 @@ export class GameApp implements GameCommands {
 
   /** Until a stutter would not matter: nobody is about, or the fight waits for just this. */
   private async quiet(): Promise<void> {
-    do await new Promise((resolve) => setTimeout(resolve, 30));
-    while (!this.disposed && (this.lost || !(this.calm || this.paused || this.held)));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    while (!this.disposed && (this.lost || !(this.calm || this.paused || this.held))) {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    }
   }
 
   /** The fight asks for somebody whose model is not there yet. */
@@ -418,8 +433,24 @@ export class GameApp implements GameCommands {
     this.setOut();
   }
 
+  showSandbox(open: boolean): void {
+    if (this.hud.get().screen === 'title') this.hud.set({ sandboxOpen: open });
+  }
+
+  practice(options: Practice): void {
+    if (!this.ctx || this.lost) return;
+    this.clearUp();
+    this.toBeat = null;
+    this.presented.clear();
+    this.training = new PracticeStats();
+    rehearse(this.sim, options);
+    this.setOut(options);
+  }
+
   again(): void {
-    if (this.hud.get().onTrial) this.startDaily();
+    const { practice } = this.hud.get();
+    if (practice) this.practice(practice);
+    else if (this.hud.get().onTrial) this.startDaily();
     else this.start();
   }
 
@@ -447,12 +478,13 @@ export class GameApp implements GameCommands {
   /** Before the next run or duel. The tape begins with how he strikes, so that has to be settled first. */
   private clearUp(): void {
     this.endRun();
+    this.training = null;
     this.sim.state.player.autoSlash = this.settings.autoSlash;
     this.turnsAuto = false;
   }
 
   /** Whatever it is that begins, he begins it fresh. */
-  private setOut(): void {
+  private setOut(practice: Practice | null = null): void {
     this.paused = false;
     this.hitstop = 0;
     this.feeling.clear();
@@ -462,7 +494,7 @@ export class GameApp implements GameCommands {
     this.input.release();
     this.input.enabled = true;
     this.verdictLeft = 0;
-    this.hud.set({ screen: 'playing', banner: null, ladderOpen: false, settingsOpen: false, duel: this.sim.state.duel?.kind ?? null, onTrial: isDaily(this.sim.state.seed), duelTime: 0, verdict: null, entrance: false });
+    this.hud.set({ screen: 'playing', sandboxOpen: false, practice, sample: null, banner: null, ladderOpen: false, settingsOpen: false, duel: this.sim.state.duel?.kind ?? null, onTrial: isDaily(this.sim.state.seed), duelTime: 0, verdict: null, entrance: false });
   }
 
   pause(): void {
@@ -473,7 +505,8 @@ export class GameApp implements GameCommands {
     this.saveBest();
     this.input.release();
     this.input.enabled = false;
-    this.hud.set({ screen: 'paused' });
+    this.training?.interrupt();
+    this.hud.set({ screen: 'paused', sample: this.training?.summary() ?? null });
   }
 
   private get painting(): boolean {
@@ -495,7 +528,8 @@ export class GameApp implements GameCommands {
     this.rig.roam(false);
     this.post.setPainting(null);
     Flinch.share = 1;
-    this.hud.set({ screen: 'paused' });
+    this.training?.interrupt();
+    this.hud.set({ screen: 'paused', sample: this.training?.summary() ?? null });
   }
 
   setPaint(style: PaintStyle): void {
@@ -544,7 +578,8 @@ export class GameApp implements GameCommands {
     this.input.enabled = false;
     this.verdictLeft = 0;
     this.sim.toTitle();
-    this.hud.set({ screen: 'title', banner: null, ladderOpen: false, settingsOpen: false, duel: null });
+    this.training = null;
+    this.hud.set({ screen: 'title', sample: null, practice: null, sandboxOpen: false, banner: null, ladderOpen: false, settingsOpen: false, duel: null });
   }
 
   setBiome(biome: BiomeId): void {
@@ -583,6 +618,8 @@ export class GameApp implements GameCommands {
     this.post.feedback.yellow = settings.warning === 'yellow';
     if (settings.sound !== 'off') this.audible = settings.sound;
     if (settings.sound !== this.sound.level) this.sound.setLevel(settings.sound);
+    this.sound.setOutput(settings.output);
+    this.env.accents = settings.accents;
     this.sound.setVolumes(settings.music / 100, settings.effects / 100);
     if (settings.quality !== before.quality || settings.adaptive !== before.adaptive) {
       this.governor.reset(stepsOf(settings.quality));
@@ -630,7 +667,7 @@ export class GameApp implements GameCommands {
   }
 
   sign(name: string): void {
-    void this.ladder.sign(name);
+    if (!this.training) void this.ladder.sign(name);
   }
 
   openRecord(): void {
@@ -754,6 +791,10 @@ export class GameApp implements GameCommands {
     if (this.governor.given !== given) this.tune();
     // A window dragged to another screen changes its pixel ratio without changing size.
     if (fresh || this.resized) this.applySize();
+    if (this.training) {
+      if (!this.paused && !this.held && this.sim.state.phase === 'playing') this.training.frame(now);
+      else this.training.interrupt();
+    }
     const from = performance.now();
     this.frame(dt);
     this.perfBusy += performance.now() - from - this.meter.waited;
@@ -1015,13 +1056,14 @@ export class GameApp implements GameCommands {
         this.explain('guard', GUARD[event.kind].name, GUARD[event.kind].meaning);
         break;
       case 'playerHit':
+        if (this.training) this.training.hits++;
         this.post.feedback.hurt = 1;
         break;
       case 'playerDeath':
         this.input.enabled = false;
         this.endRun();
         if (this.sim.state.duel) this.settle(null);
-        else this.hud.set({ screen: 'dead', banner: null, downfall: this.ledger.downfall });
+        else this.hud.set({ screen: 'dead', sample: this.training?.summary() ?? null, banner: null, downfall: this.ledger.downfall });
         break;
       case 'duelWon':
         writeSouls(this.hud.get().souls);
@@ -1193,7 +1235,7 @@ export class GameApp implements GameCommands {
 
   /** Adds to the record what he meets, fells and forges, as long as it is in earnest. */
   private remember(event: GameEvent): void {
-    if (this.sim.state.phase !== 'playing') return;
+    if (this.training || this.sim.state.phase !== 'playing') return;
     const { souls } = this.hud.get();
     let next = souls;
     if (event.type === 'enemySpawn') next = meet(souls, event.kind);
@@ -1207,14 +1249,14 @@ export class GameApp implements GameCommands {
 
   private saveBest(): void {
     const { result } = this;
-    if (!this.running || this.sim.state.duel || isDaily(this.sim.state.seed) || !surpasses(result, this.hud.get().best)) return;
+    if (this.training || !this.running || this.sim.state.duel || isDaily(this.sim.state.seed) || !surpasses(result, this.hud.get().best)) return;
     writeRecord(result);
     this.hud.set({ best: result });
   }
 
   /** He has fallen or given up. Either way the run counts as far as it went. */
   private endRun(): void {
-    if (!this.running) return;
+    if (this.training || !this.running) return;
     writeSouls(this.hud.get().souls);
     // A duel is between the two of them.
     if (this.sim.state.duel) return;

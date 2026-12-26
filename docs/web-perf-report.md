@@ -60,3 +60,33 @@ node scripts/verify/profile.mjs /tmp/original-web artifacts/before visual
 Timing drives one 1/60 s update per displayed frame after late loading, spring seed 321. Discard the first ten frames including captures. Summarize the next 105 RAF intervals. FPS is 1000 / mean ms. Percentiles use nearest rank. The 1% low uses 1000 / mean of the slowest two intervals. GC is the sum of complete MinorGC and MajorGC trace durations in microseconds across all 115 frames. Visual mode seeds cosmetic randomness per sample and advances extra undrawn ticks. Its readback timing is excluded.
 
 Next, repeat several longer runs at native resolutions on desktop and mobile GPUs. Investigate major GC allocation stacks and shadow caster partitioning first. The GameApp chunk remains about 903 kB uncompressed. All 25 source GLBs already use mesh quantization and four have embedded WebP. Test lossless Meshopt with a configured decoder against gzip, including worker startup and CSP. Do not stack Draco on the same primitives. Evaluate KTX2 only with a supported transcoder and alpha, color-space and mip comparisons against the custom WebP loader.
+
+## Sandbox and rendering follow-up
+
+The comparison below starts from the merged PR #3 build at `506119d`. Use the same local preview protocol and the updated harness for both revisions. The added `load.ready` field samples the first automation callback after the encounter models and shaders are ready. Title and readiness times include the software driver. Repeated measurements vary with CPU load and shader caches.
+
+| Metric | Before A | After A | Before B | After B |
+| --- | ---: | ---: | ---: | ---: |
+| Title payload / JS bytes | 12466042 / 1920826 | 12454668 / 1882975 | 12466042 / 1920826 | 12454668 / 1882975 |
+| Title / full readiness in seconds | 4.56 / 10.54 | 6.62 / 11.06 | 4.92 / 11.63 | 6.37 / 10.82 |
+| Mean / p99 frame in ms | 520.8 / 1547.8 | 550.7 / 1616.6 | 508.5 / 1690.6 | 475.2 / 1402.3 |
+| Mean FPS / 1% low | 1.920 / 0.640 | 1.816 / 0.618 | 1.966 / 0.561 | 2.104 / 0.627 |
+| Median submission in ms | 6.6 | 6.5 | 6.8 | 6.1 |
+| Mean calls / triangles | 94.49 / 880262 | 94.49 / 873435 | 94.49 / 880262 | 94.49 / 873435 |
+| Mean shadow triangles | 445133 | 438302 | 445133 | 438302 |
+| Peak geometries / textures / programs | 96 / 71 / 135 | 101 / 71 / 136 | 96 / 71 / 135 | 101 / 71 / 136 |
+| V8 GC events / total ms / maximum ms | 33 / 99.4 / 20.9 | 36 / 56.1 / 15.6 | 36 / 53.5 / 16.1 | 37 / 52.5 / 16.4 |
+| GC events over 5 ms | 5 | 3 | 3 | 2 |
+Pair B was run back to back without other tests. From title to full readiness, the background phase fell from 6.70 to 4.44 seconds in B and 5.98 to 4.44 in A. The title itself arrived 1.45 to 2.06 seconds later. The cause of the slower title remains unresolved. Total readiness moved in opposite directions. Mean FPS also varied in both directions. In B, 1% low improved 11.8%, but A regressed 3.4%. GC time fell in both pairs while the longest pause grew by 0.3 ms in B. Five more geometries and one extra program were resident at peak. These runs do not establish a consistent FPS or load-time improvement. Profile on hardware before rollout.
+
+To reproduce the table, run `node scripts/verify/compare-profiles.mjs <before-folder> <after-folder>` with the two timing captures. Extra pairs can be appended.
+
+The High captures at ticks 32, 51 and 68 matched the three baseline PNGs byte for byte. The default EQ is flat and Ink accents is off. Shader warmup now compiles the newly loaded group with the world lights. The main GameApp file fell from 903 to 738 kB uncompressed, with a shared 125 kB dependency still fetched at startup. Use the sum of initial JS resources to judge transfer savings. Optional visual details use the existing trail strip and an instanced mesh per active enemy pool. The geometry and texture counters returned to zero on teardown.
+
+### Asset experiment
+
+`pnpm build:meshopt` writes a separate preview under `artifacts/meshopt`. Use `pnpm exec vite preview --outDir artifacts/meshopt` or pass that folder to the profiler. This variant uses the pinned JavaScript reference decoder to avoid weakening the site's script policy. The normal build still uses the original GLBs. The reference decoder is intended for comparison, pending tests on mobile CPUs.
+
+- For 24 of 25 GLBs, lossless vertex and index sequence coding beat gzip alone. Across all 25, the sum of gzip sizes fell from 9,544,536 to 7,478,001 bytes (21.7%). All 850 buffer views were byte-identical after decoding. Three High slash captures also matched in the isolated Meshopt test.
+- Four WebP images total 1,253,540 bytes. The two sword maps (1536² and 2048²) have alpha values from 15 to 255. The ronin (2048²) and brush atlas (1024 × 2048) use RGB. A full RGBA8 mip chain would use about 65.3 MiB, versus 16.3 MiB for an 8-bit-per-pixel block format, before padding. These are storage estimates. No KTX2 transcode or hardware measurement was performed. The custom loader expects EXT_texture_webp and direct ImageBitmap decoding. A Basis transcoder, compatible worker policy, alpha and colour checks, and brush mip comparisons are needed before shipping KTX2.
+- For the device and balance protocol, see [Sandbox and phone playtest](playtest.md). No difficulty constants or ranked simulation rules changed. The built rules.js matched the baseline byte for byte.

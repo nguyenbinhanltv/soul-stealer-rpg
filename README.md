@@ -155,6 +155,8 @@ The ronin slashes by himself. You decide where he stands, when he dashes, and wh
 
 ## Controls
 
+The sword icon beside Sound opens [Sandbox](docs/playtest.md). Pick a season, a starting wave, an extra blade and whether hits can hurt you. Pause to see frame times. The book and leaderboard stay unchanged.
+
 | Action | Keyboard and mouse | Gamepad | Touch |
 |---|---|---|---|
 | Move | W A S D or arrow keys | Left stick or d-pad | Drag on the left side |
@@ -200,6 +202,8 @@ Open the address it prints. The models are already in the repository, so Blender
 | `pnpm dev` | Development server with live reload |
 | `pnpm typecheck`, `pnpm test` | Types; simulation and interface tests |
 | `pnpm build` | Production build in `dist/` |
+| `pnpm build:meshopt` | Experimental lossless GLBs and a reference decoder in `artifacts/meshopt/` |
+| `node scripts/verify/practice.mjs` | Test Sandbox on a touch viewport after building |
 | `pnpm verify:web` | Plays the build in headless Chromium and fails on any console error |
 | `pnpm verify` | All of the checks above plus `assets:check`, one line for each |
 | `pnpm verify:web --part sharp --against <build>` | Fails if a sharp screen is drawn 10 % slower than in another build: a `dist` folder or an address |

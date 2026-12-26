@@ -1,3 +1,4 @@
+import type { Practice, PracticeStats } from '../engine/practice';
 /** The one-way bridge from the game to React. The app writes, components read slices. */
 import { useSyncExternalStore } from 'react';
 import type { Span } from '../../server/protocol';
@@ -68,6 +69,9 @@ export interface FightSample {
 
 export interface HudState {
   screen: Screen;
+  sandboxOpen: boolean;
+  practice: Practice | null;
+  sample: ReturnType<PracticeStats['summary']> | null;
   /** 0..1 while loading. */
   progress: number;
   error: string | null;
@@ -188,6 +192,9 @@ export interface HudState {
 
 export const INITIAL_HUD: HudState = {
   screen: 'loading',
+  sandboxOpen: false,
+  practice: null,
+  sample: null,
   progress: 0,
   error: null,
   pad: null,
@@ -299,6 +306,8 @@ export function useHud<T>(select: (state: HudState) => T): T {
 
 /** What the interface can ask of the game. */
 export interface GameCommands {
+  showSandbox(open: boolean): void;
+  practice(options: Practice): void;
   start(): void;
   /** Takes the trial of the day. */
   startDaily(): void;

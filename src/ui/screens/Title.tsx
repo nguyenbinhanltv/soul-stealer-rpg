@@ -10,6 +10,7 @@ import { tap } from '../parts/tap';
 import { ControlList } from '../parts/ControlList';
 import { Outdated } from '../parts/Outdated';
 import { useHud, type GameCommands } from '../store';
+import { Sandbox } from './Sandbox';
 import { Menu, type MenuScreenProps } from './Menu';
 
 function BestRun() {
@@ -47,9 +48,11 @@ function useEnterToBegin(open: boolean, game: GameCommands): void {
 
 export function Title({ game, open, touch }: MenuScreenProps<GameCommands>) {
   const begin = useRef<HTMLButtonElement>(null);
-  const covered = useHud((s) => s.ladderOpen || s.settingsOpen);
+  const sandbox = useHud((s) => s.sandboxOpen);
+  const covered = useHud((s) => s.ladderOpen || s.settingsOpen) || sandbox;
   useFocusWhen(open && !covered, begin);
   useEnterToBegin(open && !covered, game);
+  if (sandbox) return <Sandbox game={game} open={open} touch={touch} />;
 
   return (
     <Menu className="title" labelledBy="title-name" open={open && !covered}>
@@ -73,6 +76,9 @@ export function Title({ game, open, touch }: MenuScreenProps<GameCommands>) {
       <SeasonChoice onChange={(biome) => game.setBiome(biome)} />
       <ControlList touch={touch} compact />
       <div className="title__tools" role="group" aria-label="Settings">
+        <button type="button" className="tool" aria-label="Sandbox" title="Sandbox" {...tap(() => game.showSandbox(true))}>
+          <Icon name="slash" />
+        </button>
         <SoundToggle onToggle={() => game.toggleSound()} />
         <button type="button" className="tool" aria-label="Settings" title="Settings" {...tap(() => game.openSettings())}>
           <Icon name="settings" />

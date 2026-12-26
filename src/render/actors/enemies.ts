@@ -6,6 +6,7 @@ import type { RenderContext, SceneSystem } from '../contracts';
 import { HOSTILE_COLOR } from '../palette';
 import { Severed } from '../severed';
 import type { Shape } from './body';
+import { Crests } from './crests';
 import { EnemyView, Species, type CrowdKind } from './enemyView';
 
 /** The most of each kind the waves can put on the field at once. */
@@ -38,6 +39,7 @@ export function createEnemies(ctx: RenderContext, kinds: readonly CrowdKind[], w
   const views = new Map<number, EnemyView>();
   const lantern = new Color();
   const at = new Vector3();
+  let crests: Crests | undefined;
   const severed = new Severed();
   let stamp = 0;
   let rage = 0;
@@ -109,15 +111,19 @@ export function createEnemies(ctx: RenderContext, kinds: readonly CrowdKind[], w
         }
       }
       collect(sim.enemies);
+      crests?.begin();
       rage += ((sim.boss?.phase === 2 ? 1 : 0) - rage) * (1 - Math.exp(-3 * frame.simDt));
       lantern.copy(AMBER).lerp(env.palette.lantern, 0.22).lerp(RAGE, rage * 0.97);
       for (const enemy of sim.enemies) {
         if (!isMine(enemy.kind)) continue;
         const view = views.get(enemy.id) ?? take(enemy, enemy.kind);
         view.show(enemy, frame, enemy.kind === 'warden' ? lantern : HOSTILE_COLOR, isWading(sim, enemy));
+        if (env.accents && enemy.trait && enemy.kind !== 'warden') (crests ??= new Crests(ctx)).add(view, enemy);
       }
+      crests?.flush();
     },
     dispose() {
+      crests?.dispose();
       for (const view of all) view.dispose();
       for (const kind of kinds) species[kind].dispose();
     },

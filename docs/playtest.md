@@ -1,0 +1,25 @@
+# Sandbox and phone playtest
+
+Choose the sword icon at the top right of the title to open **Sandbox**. Pick a season and wave, then tap **Practice**. The same starting choices use seed 321. Every fifth wave starts with a boss. The standard pair is available even with no duel marks. An optional tier V blade is added to that pair.
+
+Sandbox skips leaderboard tickets, submissions, personal records and book progress. Restart repeats the chosen setup. Return to the title and select **Begin** for normal play. The game does not send playtest results anywhere.
+
+## Device checks
+
+1. On a real phone record browser, device, orientation, quality and adaptive setting. Use the same setup throughout each comparison. For a fixed-resolution comparison turn off adaptive quality and keep the quality tier fixed.
+2. Start with Spring, wave 3, no extra blade and Invincible. Hold movement while tapping dash, slash and volley. Rotate once, background the tab, return and resume. Check that no touch remains held.
+3. Play for 90 seconds, pause and record the frame readout. Repeat three times, then repeat with a boss at wave 5. Repeat after ten minutes to check thermal effects. The first 100 intervals are needed for the 1% low. The sample holds the latest 3,600 active frame intervals. P99 is the nearest-rank 99th percentile. The 1% low is 1000 divided by the mean of the slowest 1% of intervals, rounded up to a whole number of intervals. Pauses and waits for assets interrupt sampling.
+4. Turn on **Settings → Picture → Ink accents**. Check the second line along the sword and the folded crests on elite enemies. Check that hostile warnings remain readable on snow, and turn the option off to compare.
+5. At a comfortable level, repeat the same fight with **Sound → Listening on** set to Original, Phone and Headphones. Compare warning clarity, bass, harshness and distortion on speakers and headphones. The profiles leave the master limiter and music intact.
+
+## Human difficulty checks
+
+With **Normal** damage, play three fresh attempts each at waves 1, 3 and 5. Note hits, survival time, unclear warnings, missed inputs and how hard the fight felt from 1 to 5. Starting at a later wave skips earlier upgrades. For progression balance also play uninterrupted normal runs. Compare first-time and returning players separately. Do not infer human difficulty from the bot suite.
+
+| Device and browser | Setup | FPS / 1% low / p99 ms | Hits / seconds | Difficulty 1–5 | Control and sound notes |
+|---|---|---|---|---|---|
+| | | | | | |
+
+## Automated checks
+
+Run `pnpm build` and `node scripts/verify/practice.mjs` with Playwright Chromium installed, or set CHROMIUM to its executable. The script uses an in-memory leaderboard and a touch viewport, opens Sandbox, switches orientation, checks both EQ profiles and an elite crest, dashes, pauses, restarts, exits and verifies disposal. Its measurements describe emulation only.

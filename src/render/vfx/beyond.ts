@@ -1,6 +1,6 @@
 /** Sát Khí: an arrowhead at the edge of the picture for everybody who is about to strike from beyond it, filling up until the blow falls. */
 import { Color, MathUtils, PlaneGeometry, Vector2 } from 'three';
-import { MOST, reachOf, Sight, spread, threatsOf } from '../beyond';
+import { MOST, reachOf, Sight, spread, threatsOf, type Threat } from '../beyond';
 import type { SceneSystem } from '../contracts';
 import { LiveBatch } from './batch';
 import type { Kit } from './kit';
@@ -110,6 +110,9 @@ export function createBeyond(kit: Kit): SceneSystem {
     order: ORDER.edge,
   });
   const views: View[] = [];
+  const threats: Threat[] = [];
+  const angles: number[] = [];
+  const order: number[] = [];
   const sight = new Sight();
   const home = { x: 0, y: 0 };
   const isBeyond = (x: number, y: number, z: number, id: number) => sight.isBeyond(x, y, z, views.some((view) => view.id === id));
@@ -123,15 +126,16 @@ export function createBeyond(kit: Kit): SceneSystem {
       const { dt } = clock;
       ctx.renderer.getSize(screen);
       sight.look(ctx.camera, ctx.anchors.root, screen, ctx.panels);
-      const threats = threatsOf(sim, frame.foeAlpha, isBeyond);
+      threatsOf(sim, frame.foeAlpha, isBeyond, threats);
       const base = clamp(Math.min(screen.x, screen.y) * SIZE.share, SIZE.least, SIZE.most);
       for (const view of views) view.seen = false;
       if (threats.length > 0) {
         const radius = base * ROOM;
         sight.whereHeIs(home);
-        const angles = threats.map(({ x, y, z }) => sight.wayTo(x, y, z));
+        angles.length = 0;
+        for (const { x, y, z } of threats) angles.push(sight.wayTo(x, y, z));
         const reachAt = (angle: number) => reachOf(home, Math.sin(angle), -Math.cos(angle), screen.x, screen.y, radius, ctx.panels);
-        spread(angles, base * 2, reachAt);
+        spread(angles, base * 2, reachAt, order);
         const share = 1 - Math.exp(-FOLLOWS * frame.dt);
         threats.forEach(({ id, due, faint }, i) => {
           const angle = angles[i];

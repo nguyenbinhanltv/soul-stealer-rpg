@@ -38,9 +38,9 @@ export class Latecomer implements SceneSystem {
   }
 
   /** Its models are there. Everything is made, and nothing is shown. */
-  prepare(): void {
+  prepare(parent: Group | Scene = this.ctx.scene): void {
     if (this.inner) return;
-    this.ctx.scene.add(this.stage);
+    parent.add(this.stage);
     // Everything but the scene stays the one that all others look at, whatever is replaced in it later.
     this.inner = this.build(Object.create(this.ctx, { scene: { value: this.stage as unknown as Scene } }) as RenderContext);
   }

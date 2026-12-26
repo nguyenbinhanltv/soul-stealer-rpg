@@ -271,9 +271,8 @@ export class PostPipeline {
   /**
    * Compiles every material, hidden ones included, for the target it will really be drawn into.
    * All of them are asked for at once and nobody stops to wait for one: where that takes more than 15 seconds, Safari gives the whole context up.
-   * `calm`: a moment in which a stutter would not matter, for what cannot be done on the side.
    */
-  async compile(scene: Scene, camera: PerspectiveCamera, calm?: () => Promise<void>): Promise<void> {
+  async compile(scene: Scene, camera: PerspectiveCamera): Promise<void> {
     const { renderer, quad } = this;
     const asked: Promise<unknown>[] = [];
     const ask = (target: WebGLRenderTarget | null, what: Object3D, view: Camera) => {
@@ -290,8 +289,20 @@ export class PostPipeline {
     }
     renderer.setRenderTarget(null);
     await Promise.all(asked);
-    await calm?.();
     this.castOnce(scene, camera);
+  }
+
+  /** Use the real scene lights and fog but skip the previously compiled world,
+   * combat effects and fullscreen passes. Restore the target before yielding. */
+  compileEncounters(scene: Scene, camera: Camera, encounters: Object3D): Promise<Object3D> {
+    const { renderer } = this;
+    const target = renderer.getRenderTarget();
+    renderer.setRenderTarget(this.sceneTarget);
+    try {
+      return renderer.compileAsync(encounters, camera, scene);
+    } finally {
+      renderer.setRenderTarget(target);
+    }
   }
 
   /**
@@ -300,7 +311,7 @@ export class PostPipeline {
    * whatever is drawn also goes to the memory of the graphics card. All of them share one material, and three does not look at it again
    * when only its side has changed, so it has to be told.
    */
-  private castOnce(scene: Scene, camera: PerspectiveCamera): void {
+  castOnce(scene: Scene, camera: PerspectiveCamera, root: Object3D = scene): void {
     const { renderer } = this;
     if (!renderer.shadowMap.enabled || renderer.getContext().isContextLost()) return;
     const sorts = new Set<string>();
@@ -310,7 +321,7 @@ export class PostPipeline {
     scene.traverseVisible((it) => {
       if (it instanceof Light) chosen.push(it);
     });
-    scene.traverse((it) => {
+    root.traverse((it) => {
       if (!it.castShadow || !(it instanceof Mesh)) return;
       const many = it instanceof InstancedMesh && (it.instanceColor ? 'tinted' : 'many');
       const sort = [it.type, many, it.morphTargetInfluences?.length, it.customDepthMaterial?.customProgramCacheKey(), [it.material].flat().map(({ side, alphaTest }: Material) => `${side} ${alphaTest > 0}`)].join();

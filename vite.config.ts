@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
@@ -62,6 +63,8 @@ function board(): Plugin {
 
 export default defineConfig({
   plugins: [react(), board()],
+  // Only the experimental build uses this CSP-compatible reference decoder.
+  resolve: { alias: { 'virtual:meshopt-reference': join(dirname(createRequire(import.meta.url).resolve('meshoptimizer')), 'meshopt_decoder_reference.js') } },
   preview: { headers: securityHeaders },
   build: {
     target: 'es2022',

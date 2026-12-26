@@ -168,6 +168,8 @@ interface Layer {
 export class Motion {
   private readonly mixer: AnimationMixer;
   private readonly layers: Layer[];
+  private readonly loops: Layer[] = [];
+  private readonly actions: Layer[] = [];
   /** Seconds between the last two frames that differed. */
   private last = 0;
 
@@ -215,18 +217,20 @@ export class Motion {
   }
 
   update(dt: number): void {
-    const cuts = this.layers.filter(({ next }) => next);
-    for (const layer of cuts) {
+    const { loops, actions } = this;
+    loops.length = actions.length = 0;
+    for (const layer of this.layers) {
+      if (!layer.next) continue;
+      if (layer.fade > 0) (layer.pace === 0 ? loops : actions).push(layer);
       if (layer.next !== layer.playing) {
-        layer.next!.play();
+        layer.next.play();
         layer.playing?.stop();
         layer.playing = layer.next;
       }
       layer.next = null;
       layer.age = 0;
     }
-    const blends = cuts.filter(({ fade }) => fade > 0);
-    this.begin(blends.filter(({ pace }) => pace === 0), blends.filter(({ pace }) => pace > 0), dt);
+    if (loops.length || actions.length) this.begin(loops, actions, dt);
 
     this.pose(0);
     for (const layer of this.layers) {
@@ -268,12 +272,12 @@ export class Motion {
   }
 
   /** Puts every bone where its clip has it now. Those of `some` layers go `shift` seconds and a number of blends ahead. */
-  private pose(shift: number, some: readonly Layer[] = [], blends = 0): void {
+  private pose(shift: number, some?: readonly Layer[], blends = 0): void {
     for (const { joints } of this.layers) for (const joint of joints) joint.release();
     for (const layer of this.layers) {
       const { fade, pace, playing, time } = layer;
       if (!playing) continue;
-      const ahead = some.includes(layer) ? (shift + blends * fade) * (pace || 1) : 0;
+      const ahead = some?.includes(layer) ? (shift + blends * fade) * (pace || 1) : 0;
       playing.time = Math.min(playing.getClip().duration, Math.max(0, time + ahead));
     }
     this.mixer.update(0);

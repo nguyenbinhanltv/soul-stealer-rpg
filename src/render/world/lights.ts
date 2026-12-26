@@ -20,6 +20,7 @@ export function createLights(ctx: RenderContext): SceneSystem {
   key.shadow.normalBias = 0.035;
   key.shadow.radius = 2.2;
   Object.assign(key.shadow.camera, { left: -REACH, right: REACH, top: REACH, bottom: -REACH, near: 4, far: 62 });
+  key.shadow.camera.updateProjectionMatrix();
   const target = new Object3D();
   key.target = target;
   const fill = new HemisphereLight(env.palette.hemiSky, env.palette.hemiGround, env.palette.hemiIntensity);

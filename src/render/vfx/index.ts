@@ -1,6 +1,6 @@
+import { Latecomer } from '../late';
 /** Everything combat throws into the air. Each effect reads the simulation and writes into shared batches. */
 import type { RenderContext, SceneSystem } from '../contracts';
-import { createArmyEffects } from './army';
 import { createArts } from './arts';
 import { createBars } from './bars';
 import { createBeacon } from './beacon';
@@ -10,17 +10,10 @@ import { createBolts } from './bolts';
 import { createBonds } from './bonds';
 import { createCoils } from './coils';
 import { createCounters } from './counters';
-import { createCraneEffects } from './crane';
 import { createCrescents } from './crescents';
 import { createDipper } from './dipper';
-import { createDragonWaters } from './dragon';
-import { createFerryEffects } from './ferry';
 import { createFlourishes } from './flourishes';
 import { createFormation } from './formation';
-import { createFoxEffects } from './fox';
-import { createGateEffects } from './gate';
-import { createGhosts } from './ghosts';
-import { createGiantEffects } from './giant';
 import { createGroveEffects } from './grove';
 import { createGuardEffects } from './guard';
 import { createHomeward } from './homeward';
@@ -53,17 +46,20 @@ import { createSpirits } from './spirits';
 import { createSweeps } from './sweeps';
 import { createTelegraphs } from './telegraphs';
 import { createThrusts } from './thrusts';
-import { createToads } from './toads';
 import { createTollEffects } from './toll';
 import { createTrails } from './trails';
 import { createTraits } from './traits';
-import { createWebs } from './webs';
 import { createWindEffects } from './wind';
 import { createWheel } from './wheel';
 
-export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
+export function createVfxSystems(ctx: RenderContext) {
   const kit = createKit(ctx);
-  return [
+  let effects: typeof import('./encounters');
+  const loadEffects = async () => { effects = await import('./encounters'); };
+  // Use the same clock, batches and draw order as the rest of the effects.
+  const late = (name: keyof typeof effects) =>
+    new Latecomer(ctx, name, (stage) => effects[name]({ ...kit, ctx: stage }));
+  const systems: SceneSystem[] = [
     createOpening(kit),
     createTelegraphs(kit),
     createLockOn(kit),
@@ -93,24 +89,24 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createArts(kit),
     createMotions(kit),
     createRideEffects(kit),
-    createCraneEffects(kit),
+    late('createCraneEffects'),
     createGuardEffects(kit),
     createTraits(kit),
     createRushes(kit),
     createHurls(kit),
-    createToads(kit),
-    createWebs(kit),
-    createGhosts(kit),
-    createGateEffects(kit),
+    late('createToads'),
+    late('createWebs'),
+    late('createGhosts'),
+    late('createGateEffects'),
     createGroveEffects(kit),
-    createFerryEffects(kit),
-    createArmyEffects(kit),
+    late('createFerryEffects'),
+    late('createArmyEffects'),
     createIceEffects(kit),
     createWindEffects(kit),
     createRivalry(kit),
-    createDragonWaters(kit),
-    createGiantEffects(kit),
-    createFoxEffects(kit),
+    late('createDragonWaters'),
+    late('createGiantEffects'),
+    late('createFoxEffects'),
     createLotuses(kit),
     createBonds(kit),
     createLightning(kit),
@@ -126,4 +122,5 @@ export function createVfxSystems(ctx: RenderContext): SceneSystem[] {
     createBeyond(kit),
     createClosing(kit),
   ];
+  return { systems, loadEffects };
 }

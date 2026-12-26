@@ -52,6 +52,7 @@ try {
   const load = await page.evaluate((visual) => {
     const { app, sim, hud } = window.__HON_KIEM__;
     if (hud.get().error) throw new Error(hud.get().error);
+    window.loadSample.ready = performance.now();
     cancelAnimationFrame(app.raf);
     let seed = 77;
     if (visual) Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
