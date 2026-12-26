@@ -7,3 +7,18 @@ Chạy `python3 scripts/ue5/native.py` sau khi cài gói theo [hướng dẫn U0
 Ba ca đã thử trên Mac arm64 gồm 3.600 tick với ronin đứng yên rồi địch bỏ đi, 1.800 tick với mục tiêu di chuyển và một đoạn chỉ cập nhật địch mỗi bốn tick, 360 tick với cả ba cùng vị trí. So trạng thái sau mỗi tick, kể cả vị trí, vận tốc, góc, hoạt ảnh, khả năng nhận đòn, đồng hồ, thứ tự tiếp xúc, vùng báo đòn và RNG. Trong ca đầu, mỗi lần chạm cách lúc bắt đầu báo đòn 34 bước địch và cách lúc chuyển sang hoạt ảnh tấn công 4 bước.
 
 Bài này ghi lại lệnh gọi `hurtPlayer` trước khi làm mất HP. Thời gian, tọa độ và thay đổi pha do bộ thử cung cấp. Đây là đầu vào riêng cho phép thử AI, không phải lượt toàn trận U01. Cần thử tiếp các đòn qua lại, thưởng, trạng thái kết thúc và thao tác trong bản đóng gói.
+
+## Trận cận chiến
+
+`PondRound` thử hai Husk ở (-1,8 m, 5 m) và (2,4 m, 6,5 m). Seed mặc định là 12345. Trận riêng này dùng đợt đầu mùa xuân, chưa có kiếm bay, hệ phước lành, chuông phát sóng hay bộ điều phối đợt. Tự chém và trạng thái thu kiếm đi theo luật của ronin. Khi địch cuối hết hoạt ảnh chết và không còn hồn đang bay thì kết thúc thắng. Khi chết thì dừng ngay. Không gửi điểm.
+
+`pond.check.mjs` chạy riêng các hàm web tương ứng, gửi cho C++ vị trí ban đầu, tùy chọn, seed và đầu vào. Sau mỗi bước so HP, đẩy lùi, hành động, địch, hồn, sát thương, Tĩnh Thủy, RNG, thứ tự các tín hiệu giao tranh và kết quả. Chạy lại trên cùng đối tượng và thử thêm 100 bước sau khi kết thúc để phát hiện nhận thưởng hai lần.
+
+| Ca đã chạy trên Mac arm64 | Quan sát |
+|---|---|
+| Đứng yên, tự chém | Hạ địch ở 290 và 320. Thu hồn ở 358 và 386, thắng ở 386 |
+| Tắt tự chém và không ra lệnh | Trúng đòn 12 lần rồi chết ở 1.178, không nhận hồn |
+| Địch ở (0, 2) và (3, −5), chủ động đỡ | Giơ kiếm ở 146. Phản đòn ở 157 và 162 rồi nối nhát thứ ba |
+| Seed 67, địch ở (0, 2) và (6, −5) | Né đúng lúc ở 157, kích hoạt Tĩnh Thủy một lần |
+
+Các mốc này chỉ dùng để thử trận cận chiến, tách khỏi lượt thường 3.600 tick. Chưa xác minh điều khiển, âm hình hoặc hiệu năng trong game UE.
