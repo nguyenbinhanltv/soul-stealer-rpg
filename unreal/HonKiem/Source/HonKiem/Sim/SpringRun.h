@@ -36,6 +36,7 @@ struct SpringRun
         const bool WasReady = C.WheelReady;
         C.WheelReady = C.Pair->Phase != PairPhase::Turning && C.Fervor >= (WasReady ? 0.3 : 0.5);
         if (C.WheelReady && !WasReady) C.Events.push_back({PondCue::WheelReady});
+        C.GatherIntent();
     }
 
     void Waves()
@@ -75,7 +76,7 @@ struct SpringRun
         });
         if (Director.Remaining != 0) return;
         C.Events.push_back({PondCue::WaveClear, 0, double(Wave)});
-        C.Points += 25 * Wave;
+        C.AddPoints(25 * Wave);
         ++C.Tempered;
         C.MaxHealth += 3;
         C.Health += 3;

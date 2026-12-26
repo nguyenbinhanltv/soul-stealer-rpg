@@ -112,7 +112,8 @@ static int Replay(const char* File)
         Fields(Run.Timer, Run.Fighting, Run.Director.Remaining, Run.Director.Timer,
                A.Gauge, A.Need, A.Edge, A.Gained, A.Surplus, A.ManifestLeft, A.MergeLeft, A.Merges, Run.Combat.WheelReady);
         const auto& C = Run.Combat;
-        Fields(Run.Wave, C.Points, C.Tempered, C.MaxHealth, C.Gifts.Open);
+        Fields(Run.Wave, C.Points, C.Tempered, C.MaxHealth, C.Rank, C.Threshold(C.Rank), C.Threshold(C.Rank + 1),
+               C.Trial, C.Intent, C.Intent == 1, C.Gifts.Open);
         for (const auto Level : C.Gifts.Levels) Fields(Level);
         if (C.Gifts.Open)
         {

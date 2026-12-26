@@ -14,7 +14,7 @@ enum class PondCue
     Cut, Dash, Guard, Parry, Windup, Claw, Hit, Killed, PlayerHit, Dodged,
     Still, Collected, Died, Won, Tossed, Landed, Collision, Sheathe, Lock,
     VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter, AutoSlash, Sheathed, RunStart, WaveStart, Spawn, GaugeFull, EdgeFull, BladeGained, BladeMerged, GroundImpact, RecallCleave, Crescent, WheelReady, WheelForm, WheelTurn, WheelRelease,
-    WaveClear, Offer, Blessing, BambooRise, BoltWindup, BoltAttack, Shoot, BoltEnd, Turned, ReturnEnd
+    WaveClear, Offer, Blessing, BambooRise, BoltWindup, BoltAttack, Shoot, BoltEnd, Turned, ReturnEnd, RankUp, IntentReady
 };
 
 enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall, Crush, Cleave, Crescent, WheelCut, Deflect };
@@ -49,7 +49,8 @@ struct PondRound
     std::vector<PondHusk> Foes;
     std::vector<Mark> Targets;
     bool Training = true;
-    int Points = 0, Tempered = 0;
+    int Points = 0, Tempered = 0, Rank = 0, Trial = 0;
+    double Intent = 0;
     double MaxHealth = 120;
     SpringOffer Gifts;
     SpringGrove Grove;
@@ -101,7 +102,8 @@ struct PondRound
             LastId = 2;
         }
         MaxHealth = Health = 120;
-        Points = Tempered = 0;
+        Points = Tempered = Rank = Trial = 0;
+        Intent = 0;
         Gifts = {};
         Grove = {};
         Shots = {};
@@ -115,7 +117,50 @@ struct PondRound
         Released.clear();
     }
 
-    double Power() const { return (1 + Fervor * 0.6) * (1 + Tempered * 0.03); }
+    static int Threshold(int Index)
+    {
+        constexpr int Steps[] = {0, 500, 1150, 2550, 6600, 11700};
+        return Steps[std::min(Index, 5)] + std::max(0, Index - 5) * 3000;
+    }
+
+    void AddPoints(int Value)
+    {
+        Points += Value;
+        while (Points >= Threshold(Rank + 1))
+        {
+            ++Rank;
+            MaxHealth += 10;
+            if (State != RoundState::Defeat) Health += 10;
+            if (Rank <= 5 || (Rank - 5) % 3 == 0) Trial = Rank;
+            Events.push_back({PondCue::RankUp, 0, double(Rank)});
+        }
+    }
+
+    void GatherIntent()
+    {
+        if (Intent == 1) return;
+        double Gain = 0;
+        for (const auto& Event : Events)
+        {
+            switch (Event.Type)
+            {
+            case PondCue::Still: Gain += 0.15; break;
+            case PondCue::Turned: Gain += 0.05; break;
+            case PondCue::Parry: Gain += 0.06; break;
+            case PondCue::Counter: Gain += 0.02; break;
+            case PondCue::Crescent: Gain += 0.05; break;
+            case PondCue::RecallCleave: Gain += 0.035; break;
+            case PondCue::Collected: Gain += Event.Value * 0.003; break;
+            default: break;
+            }
+        }
+        Intent = std::min(1.0, Intent + Gain);
+        if (Intent < 1 - Epsilon) return;
+        Intent = 1;
+        Events.push_back({PondCue::IntentReady});
+    }
+
+    double Power() const { return (1 + Fervor * 0.6) * ((1 + Rank * 0.06) * (1 + Tempered * 0.03)); }
     double KatanaPower() const { return Power() * (Pair ? Arsenal.Resonance(*Pair) : 1); }
     double SwordPower() const { return KatanaPower() * (Hero.AutoSlash ? 1 : 1.3); }
 
@@ -152,10 +197,10 @@ struct PondRound
         if (Air == 0 && Foe.Thrown > 0) Events.push_back({PondCue::Tossed, Foe.Id});
         if (Foe.Alive()) return;
         ++Kills;
-        if (!Training) Points += Foe.Wisp ? 15 : 10;
         Events.push_back({PondCue::Killed, Foe.Id, 0, false, Source});
         for (auto Flight : Released)
             Souls.push_back({++LastId, Foe.Pose.X, Foe.Y + (Foe.Wisp ? 0.95 : 0.8), Foe.Pose.Z, Flight});
+        if (!Training) AddPoints(Foe.Wisp ? 15 : 10);
     }
 
     void Parry(PondHusk& Foe)
