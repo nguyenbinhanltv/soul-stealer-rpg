@@ -1,4 +1,4 @@
-// Stage the pinned Ronin. All original mesh, skin, inverse bind and animation
+// Stage the pinned Ronin or sword atlas. All original mesh, skin, inverse bind and animation
 // buffers keep their offsets. No retargeting or texture resampling.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -7,10 +7,12 @@ import { join } from 'node:path';
 import assert from 'node:assert/strict';
 
 const folder = process.argv[2];
-const bytes = readFileSync(join(folder, 'Input', 'ronin.glb'));
+const id = process.argv[3] ?? 'ronin';
+assert(['ronin', 'blades'].includes(id));
+const bytes = readFileSync(join(folder, 'Input', id + '.glb'));
 const recipe = JSON.parse(readFileSync(join(folder, 'recipe.json'), 'utf8'));
 const sha256 = (buffer) => createHash('sha256').update(buffer).digest('hex');
-assert.equal(sha256(bytes), recipe.assets.find((a) => a.id === 'ronin').sha256);
+assert.equal(sha256(bytes), recipe.assets.find((a) => a.id === id).sha256);
 const jsonEnd = 20 + bytes.readUInt32LE(12);
 const document = JSON.parse(bytes.subarray(20, jsonEnd));
 const bin = bytes.subarray(jsonEnd + 8);
@@ -53,6 +55,7 @@ for (const key of ['extensionsRequired', 'extensionsUsed']) {
 // roots and preserve their exact parent-local transforms for attachment.
 const attachments = [];
 for (const [i, node] of document.nodes.entries()) {
+  if (id === 'blades') break;
   if (node.mesh === undefined || node.skin !== undefined) continue;
   const parents = document.nodes.filter((n) => n.children?.includes(i));
   assert.equal(parents.length, 1);
@@ -69,7 +72,7 @@ for (const [i, node] of document.nodes.entries()) {
   delete node.scale;
   document.scenes[document.scene].nodes.push(i);
 }
-assert.equal(attachments.length, 5);
+assert.equal(attachments.length, id === 'ronin' ? 5 : 0);
 const json = align(Buffer.from(JSON.stringify(document)), 32);
 const header = Buffer.from(bytes.subarray(0, 20));
 header.writeUInt32LE(28 + json.length + binary.length, 8);
@@ -77,5 +80,5 @@ header.writeUInt32LE(json.length, 12);
 const binHeader = Buffer.from(bytes.subarray(jsonEnd, jsonEnd + 8));
 binHeader.writeUInt32LE(binary.length);
 const result = Buffer.concat([header, json, binHeader, binary]);
-writeFileSync(join(folder, 'Derived', 'ronin.glb'), result, { flag: 'wx' });
+writeFileSync(join(folder, 'Derived', id + '.glb'), result, { flag: 'wx' });
 console.log(JSON.stringify({ attachments, rgba: sha256(rgba), pixelCount: rgba.length / 4, derived: sha256(result) }));
