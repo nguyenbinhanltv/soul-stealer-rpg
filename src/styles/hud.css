@@ -918,3 +918,11 @@
     transform: translateY(-22%) scale(1.25);
   }
 }
+
+.perf__windows { pointer-events: auto; margin-bottom: .4rem; }
+.perf__windows summary { cursor: pointer; color: var(--text-soft); }
+.perf__windows dd { overflow-wrap: anywhere; text-align: right; }
+.perf__windows[open] { max-height: 28dvh; overflow-y: auto; touch-action: pan-y; }
+.perf__windows .perf__figures { grid-template: none / minmax(0,1fr); grid-auto-flow: row; }
+.perf__windows .perf__row dt { flex-shrink: 0; }
+.perf__windows .perf__row dd { min-width: 0; }

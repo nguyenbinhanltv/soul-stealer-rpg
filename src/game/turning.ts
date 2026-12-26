@@ -2,6 +2,7 @@
  * Đẩu Chuyển Tinh Di: the Dipper turns, and the stars move. Fire that meets his
  * cut changes sides, and flies back to whoever spat it.
  */
+import { blankReturn, combatPool, releaseReturn, releaseShot } from './combatPool';
 import { strikeEnemy } from './combat';
 import { ARENA, DIPPER, SLASH, TICK } from './config';
 import { isHittable } from './enemies/common';
@@ -70,7 +71,20 @@ export function turnBolts(w: World, facing: number, range: number, halfAngle: nu
     const angle = foe ? Math.atan2(foe.x - bolt.x, foe.z - bolt.z) : Math.atan2(dx, dz);
     const { kind, x, y, z, radius } = bolt;
     const damage = SLASH.damage * SLASH.critMul * DIPPER.damage[kind] * player.damageMul;
-    returned.push({ id: nextId(w), kind, x, y, z, px: x, py: y, pz: z, vx: Math.sin(angle) * DIPPER.speed, vz: Math.cos(angle) * DIPPER.speed, radius, age: 0, damage, preyId: foe ? foe.id : 0 });
+    const back = combatPool(w).returns.pop() ?? blankReturn();
+    back.id = nextId(w);
+    back.kind = kind;
+    back.x = back.px = x;
+    back.y = back.py = y;
+    back.z = back.pz = z;
+    back.vx = Math.sin(angle) * DIPPER.speed;
+    back.vz = Math.cos(angle) * DIPPER.speed;
+    back.radius = radius;
+    back.age = 0;
+    back.damage = damage;
+    back.preyId = foe ? foe.id : 0;
+    returned.push(back);
+    releaseShot(w, bolt);
     count++;
     sumX += x;
     sumZ += z;
@@ -84,6 +98,7 @@ export function updateReturned(w: World): void {
   removeWhere(w.state.returned, (bolt) => {
     const hit = fly(w, bolt);
     if (!hit && bolt.age < DIPPER.lasts - EPSILON && length(bolt.x, bolt.z) < ARENA.radius + BEYOND) return false;
+    releaseReturn(w, bolt);
     emit(w, { type: 'returnEnd', x: bolt.x, y: bolt.y, z: bolt.z, hit });
     return true;
   });

@@ -77,7 +77,13 @@ export function strikePlayer(w: World, by: Bane, damage: number, dirX: number, d
   player.pushZ = nz * HURT_PUSH;
   emit(w, { type: 'playerHit', by, damage: taken, dirX: nx, dirZ: nz });
   if (player.hp <= 0) fall(w);
-  else setAction(player, 'hurt', HURT_TIME);
+  else {
+    if (w.state.school) {
+      w.state.school.graceUntil = w.state.school.followUntil = -1;
+      player.comboLeft = 0;
+    }
+    setAction(player, 'hurt', HURT_TIME);
+  }
   return true;
 }
 

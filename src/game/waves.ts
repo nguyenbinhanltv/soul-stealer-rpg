@@ -1,4 +1,5 @@
 /** The course of a run: groups rising from the water, the bosses, and the road from zone to zone. */
+import { releaseShot } from './combatPool';
 import { callArmy } from './army';
 import { beginOffer, updateOffer } from './blessings';
 import { ARENA, BIOME_ORDER, GATE, INTERMISSION, isBossWave, MADA, OFFER, SPIDER, stepOf, TICK, ZONE_PAUSE, zoneOf } from './config';
@@ -281,6 +282,7 @@ export function sweep(w: World): void {
   const { enemies, projectiles, shockwaves, billows } = w.state;
   for (const enemy of enemies) if (isAlive(enemy)) defeat(w, enemy);
   for (const { x, y, z, kind } of projectiles) emit(w, { type: 'projectileEnd', x, y, z, kind });
+  for (const bolt of projectiles) releaseShot(w, bolt);
   projectiles.length = 0;
   for (const ring of shockwaves) ring.blow = null;
   for (const wall of billows) wall.spent = true;

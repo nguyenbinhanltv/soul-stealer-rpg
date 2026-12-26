@@ -1,4 +1,5 @@
 /** Puts the simulation together: one step per tick, resets, and the debug shortcuts. */
+import { combatPool, releaseReturn, releaseShot } from './combatPool';
 import { updateArmy } from './army';
 import { ageIce, updateIce } from './ice';
 import { addBlade, dropWeakest, updateArsenal } from './arsenal';
@@ -18,6 +19,9 @@ import { resetFan, snapToFan } from './fan';
 import { direct, giveGround, hang, holdStill, presentBlade } from './gallery';
 import { updateFerry } from './ferry';
 import { growOn, updateGrove } from './grove';
+import { landsAt } from './iaido';
+import { canLink } from './actionTimeline';
+import { enroll } from './schoolBuild';
 import { swordArts } from './arts';
 import { dismiss, takeLord, updateGuard } from './guard';
 import { advanceWarnings, updateHazards } from './hazards';
@@ -237,6 +241,8 @@ function clearField(w: World): void {
   const { state, director } = w;
   state.enemies.length = 0;
   state.orbs.length = 0;
+  for (const bolt of state.projectiles) releaseShot(w, bolt);
+  for (const bolt of state.returned) releaseReturn(w, bolt);
   state.projectiles.length = 0;
   state.returned.length = 0;
   state.telegraphs.length = 0;
@@ -312,6 +318,7 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   w.before = w.lastId;
   w.invulnerable = false;
   w.pattern = undefined;
+  delete state.school;
   delete state.stance;
   delete state.decoy;
   w.glass = false;
@@ -432,11 +439,26 @@ function callOrdeal(w: World, rank: number): void {
   beginOrdeal(w);
 }
 
-export function createSim(): Sim & { capture():()=>void } {
+function windows(w: World) {
+  const { player, tick, school } = w.state;
+  return {
+    canCancel: !!school && player.action==='slash' && canLink(player),
+    dodge: player.dodgeLeft, dash: player.dashBuffer, slash: player.slashBuffer, volley: player.volleyBuffer,
+    follow: school && school.followUntil >= tick ? school.followUntil - tick + 1 : 0,
+    grace: school && school.graceUntil >= tick ? school.graceUntil - tick + 1 : 0,
+    guarding: player.action==='guard',
+    strike: player.action==='slash' && player.slashLanded && player.actionTime < landsAt(player) + TICK,
+    bolts: w.state.projectiles.reduce((sum,b)=>sum+Number(!b.spent),0),
+    waves: w.state.shockwaves.reduce((sum,b)=>sum+Number(!!b.blow),0),
+  };
+}
+export function createSim(): Sim & { capture():()=>void; windows():ReturnType<typeof windows> } {
   const w = createWorld();
+  combatPool(w);
   showTitle(w);
   return {
     state: w.state,
+    windows: () => windows(w),
     capture() {
       // Clone the complete world (including Maps, director and RNG), never external JSON.
       const saved = structuredClone(w);
@@ -458,6 +480,14 @@ export function createSim(): Sim & { capture():()=>void } {
       if (w.state.phase !== 'playing' || !isDaily(w.state.seed)) changeSeason(w, biome);
     },
     debug: {
+      school: (build, effects) => {
+        const { state } = w;
+        if (state.school || state.tick !== 0 || state.phase !== 'playing' || state.duel) return;
+        const sheet = state.school = enroll(build, effects);
+        state.player.hp += sheet.stats.health;
+        state.player.maxHp += sheet.stats.health;
+        refreshMultipliers(w);
+      },
       glass: () => { w.glass = true; },
       arts: () => { w.arts = swordArts(); w.state.stance = 'Edge'; },
       drill: (pattern, formation) => {

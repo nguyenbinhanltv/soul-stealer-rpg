@@ -71,6 +71,7 @@ export const isAwed = (w: World) => w.state.myriad.active && w.state.myriad.time
 /** Raises his hand, whatever he was doing. Returns false as long as his intent is not full. */
 export function tryMyriad(w: World): boolean {
   const { player, intent, myriad } = w.state;
+  if (w.state.school && (player.action === 'hurt' || player.action === 'slash')) return false;
   if (!intent.ready || myriad.active || (player.action === 'issen' && !player.issen.landed)) return false;
   tearFree(w);
   intent.charge = 0;

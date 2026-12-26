@@ -45,6 +45,11 @@ export function refreshMultipliers(w: World): void {
   const burst = !player.autoSlash;
   player.attackSpeed = (1 + soul.fervor * SOUL.attackSpeed) * (burst ? SLASH.burstSpeed : 1) * (oath === 'frail' ? SWORN.frail.attackSpeed : 1);
   player.damageMul = powerOf(w) * resonanceOf(w) * (burst ? SLASH.burstDamage : 1);
+  const school = w.state.school;
+  if (school) {
+    player.damageMul *= school.stats.power / 100;
+    player.attackSpeed *= school.stats.tempo / 100;
+  }
 }
 
 /** How long he waits for the next dash and the next volley, after a gift or an oath. */

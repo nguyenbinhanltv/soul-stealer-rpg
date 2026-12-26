@@ -8,6 +8,7 @@ export interface Practice {
   blade: BladeArchetype | 'standard';
   safe: boolean;
   arts?: boolean;
+  school?: boolean;
   benchmark?: boolean;
   diagnostics?: boolean;
   holdDash?: boolean;

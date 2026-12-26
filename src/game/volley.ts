@@ -1,4 +1,5 @@
 /** The flying blades: leave their formation or break from the wheel, strike, wait, and cleave their way home. */
+import { canLink, carryCombo } from './actionTimeline';
 import { finishMerge } from './arsenal';
 import { distanceToPath, isHome, pointAt, setBladePhase, settleRoll, springTo } from './blade';
 import { damageOf, strikeAround, strikeEnemy } from './combat';
@@ -110,6 +111,7 @@ function advanceVolley(w: World): void {
   if (plan.called) heed(w);
   switch (volley.phase) {
     case 'ready':
+      if (w.state.school && !canLink(player)) break;
       if (player.action === 'dash' || player.action === 'myriad' || isFlashing(player)) break;
       if (wheelPressed && w.state.wheel.ready) raiseWheel(w);
       else if (pressed) launch(w);
@@ -180,7 +182,10 @@ function launch(w: World, free = false): void {
   beginVolley(w, id);
   w.volley.free = free;
   w.volley.holds = !free && player.volleyHeld;
-  if (!free) setAction(player, 'cast', CAST_TIME);
+  if (!free) {
+    carryCombo(w);
+    setAction(player, 'cast', CAST_TIME);
+  }
   emit(w, { type: 'volleyLaunch', count: blades.length, targetId: target ? target.id : 0 });
 }
 
