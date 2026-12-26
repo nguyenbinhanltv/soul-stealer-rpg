@@ -33,3 +33,7 @@ Run HK_REGRESSION=check node scripts/verify/profile.mjs dist artifacts/verify vi
 Shadow cells (Medium / Low) retain the original colour index. For the stone batch a second index range skips cells outside the key light. At tick 32 the test branch drew 429,223 shadow triangles vs 437,352 with the same 29 shadow calls. The measured reduction is 1.86% across all casters, well below the aspirational 15% target. High uses the full original range.
 
 In Sandbox, tap slash once in the 280 ms window. Timing feedback estimates contact from the preceding threat prediction. Contacts count actual parry events and can outnumber presses. Settings on the title has local backup and restore. Only the listed progression sections travel with this file.
+
+### Fight options
+
+In Sandbox try Dash direction → When pressed. During cooldown tap dash, then turn the stick. Compare against When moving. This debug flag resets for each normal run. Settings → Fight has opt-in target framing, warning patterns and independent impact strength and slow finish under the heavy hit master switch. Rings follow the parry prediction while dots mark other area attacks and diagonal strokes mark the remaining attacks. The pattern appears only while the enemy is threatening the player. During multi-tick catch-up, effect cues preserve tick order with at most 32 ms extra delay.

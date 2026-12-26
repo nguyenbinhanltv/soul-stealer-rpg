@@ -115,6 +115,7 @@ const isHushed = ({ enemies, offer, player, wheel }: Readonly<SimState>) =>
   (player.action === 'sheathe' || (player.home && player.action === 'idle')) && !offer && wheel.presence === 0 && !enemies.some(({ hp }) => hp > 0);
 
 export class CameraRig {
+  focusTarget = false;
   /** Scales shake. The player says how much of it there is. */
   shakeScale = 1;
   /** Whether it may leave him, for an entrance, a last stroke or a new season. */
@@ -339,6 +340,18 @@ export class CameraRig {
         const share = Math.min(army.gazes >= 0 ? MARCH_SHARE.looks : MARCH_SHARE.walks, MARCH_SHARE.most / Math.max(1, Math.hypot(dx, dz)));
         leanX += dx * share;
         leanZ += dz * share;
+      }
+    }
+    if (this.focusTarget && want === PLAY && !sim.offer) {
+      const id = sim.player.threatId > 0 ? sim.player.threatId : sim.lockId;
+      const target = id && sim.enemies.find(foe => foe.id === id);
+      if (target) {
+        const dx = target.x - anchors.root.x, dz = target.z - anchors.root.z;
+        const gap = Math.hypot(dx, dz);
+        const share = Math.min(this.camera.aspect < 1 ? 0.36 : 0.24, 2.6 / Math.max(1, gap));
+        leanX += dx * share;
+        leanZ += dz * share;
+        distance *= 1 + MathUtils.smoothstep(gap, 4, 12) * 0.18;
       }
     }
     // Slower than the ronin himself, so a leaping boss does not yank the view along.

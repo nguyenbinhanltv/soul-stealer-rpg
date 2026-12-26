@@ -56,7 +56,15 @@ export function updatePlayer(w: World, input: PlayerInput): void {
   coolDown(player);
   if (input.toggleAuto) toggleAuto(w);
   if (input.formation) changeFormation(w);
-  if (input.dash) player.dashBuffer = BUFFER;
+  if (input.dash) {
+    player.dashBuffer = BUFFER;
+    if (w.dashAim) {
+      const size = length(input.moveX, input.moveZ);
+      w.dashAim.moving = wantsToMove(input);
+      w.dashAim.x = w.dashAim.moving ? input.moveX / size : Math.sin(player.facing);
+      w.dashAim.z = w.dashAim.moving ? input.moveZ / size : Math.cos(player.facing);
+    }
+  }
   if (input.slash && !player.slashHeld && !tryGuard(w)) player.slashBuffer = BUFFER;
   player.slashHeld = input.slash;
   if (input.volley) player.volleyBuffer = BUFFER;
@@ -104,9 +112,9 @@ const wantsToMove = (input: PlayerInput) => length(input.moveX, input.moveZ) > 0
 function startDash(w: World, input: PlayerInput): void {
   const { player } = w.state;
   const size = length(input.moveX, input.moveZ);
-  const moving = wantsToMove(input);
-  player.dashX = moving ? input.moveX / size : Math.sin(player.facing);
-  player.dashZ = moving ? input.moveZ / size : Math.cos(player.facing);
+  const moving = w.dashAim?.moving ?? wantsToMove(input);
+  player.dashX = w.dashAim?.x ?? (moving ? input.moveX / size : Math.sin(player.facing));
+  player.dashZ = w.dashAim?.z ?? (moving ? input.moveZ / size : Math.cos(player.facing));
   player.dashBuffer = 0;
   player.dashCooldownLeft = player.dashCooldown;
   player.dashStruck.length = 0;

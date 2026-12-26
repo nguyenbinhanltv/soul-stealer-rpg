@@ -1369,6 +1369,7 @@ export interface RunOptions {
 
 /** Shortcuts for the automated browser check and the debug panel. They never run in normal play. */
 export interface SimDebug {
+  holdDashDirection(on: boolean): void;
   setInvulnerable(on: boolean): void;
   grantBlade(archetype: BladeArchetype, tier: BladeTier): void;
   /** Clears the field and jumps to the given wave. Every fifth is a boss. */

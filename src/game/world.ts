@@ -343,6 +343,8 @@ export interface World {
   before: number;
   /** Debug switch: attacks connect but do nothing. */
   invulnerable: boolean;
+  /** Sandbox only. Capture a requested direction until the dash leaves its buffer. */
+  dashAim?: { x: number; z: number; moving: boolean };
   /** The blades around him turn and fold as one, slightly behind the ronin. */
   fan: {
     yaw: number;

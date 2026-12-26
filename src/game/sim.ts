@@ -309,6 +309,7 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   w.rng = new Rng(seed);
   w.before = w.lastId;
   w.invulnerable = false;
+  w.dashAim = undefined;
   w.arsenal = { gained: 0, surplus: 0, manifestLeft: -1, mergeLeft: 0 };
   state.seed = seed;
   state.tick = 0;
@@ -439,6 +440,9 @@ export function createSim(): Sim {
       if (w.state.phase !== 'playing' || !isDaily(w.state.seed)) changeSeason(w, biome);
     },
     debug: {
+      holdDashDirection: (on) => {
+        w.dashAim = on ? { x: 0, z: 1, moving: false } : undefined;
+      },
       setInvulnerable: (on) => {
         w.invulnerable = on;
       },

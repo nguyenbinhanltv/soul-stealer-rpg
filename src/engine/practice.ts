@@ -7,13 +7,15 @@ export interface Practice {
   blade: BladeArchetype | 'standard';
   safe: boolean;
   diagnostics?: boolean;
+  holdDash?: boolean;
 }
 
-export function rehearse(sim: Sim, { wave, biome, blade, safe }: Practice): void {
+export function rehearse(sim: Sim, { wave, biome, blade, safe, holdDash }: Practice): void {
   // A fixed non-daily seed makes repeated trials comparable. Even a standard
   // loadout always goes through debug, invalidating the local tape.
   sim.startRun({ seed: 321, biome });
   sim.debug.gotoWave(wave);
+  sim.debug.holdDashDirection(!!holdDash);
   sim.debug.setInvulnerable(safe);
   if (blade !== 'standard') sim.debug.grantBlade(blade, 5);
 }
