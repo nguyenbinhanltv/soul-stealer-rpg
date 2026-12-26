@@ -27,7 +27,7 @@ export function Profile() {
   }
   return <section className="settings__part">
     <h3 className="menu__label">Local profile</h3>
-    <p className="settings__hint">V2 includes settings, records, mastery, weekly progress, replay history, compatible checkpoint and named builds. Leaderboard identity stays on this device.</p>
+    <p className="settings__hint">V2 includes settings, records, Boss Rush best, mastery, weekly progress, replay history, compatible checkpoint and named builds. Leaderboard identity stays on this device.</p>
     <div className="settings__line">
       <Button onClick={save}>Save backup</Button>
       <Button onClick={() => file.current?.click()}>Restore backup</Button>

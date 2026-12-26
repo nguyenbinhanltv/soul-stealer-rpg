@@ -61,6 +61,11 @@ export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
             <p role="status">{message}</p>
             <Loadouts setup={setup} set={set}/>
           </section>
+          <section className="settings__part">
+            <h3 className="menu__label">Thập Quan · Boss Rush</h3>
+            <p className="settings__hint">Ten gates, one life. Fixed duel blades, normal damage and 20% healing after each win. Times stay on this device.</p>
+            <Button onClick={() => game.startRush()}>Start Boss Rush</Button>
+          </section>
           <p className="settings__hint">Pause to export JSON. GPU timing may slow the game and needs browser support.</p>
         </div>
         <div className="settings__foot">

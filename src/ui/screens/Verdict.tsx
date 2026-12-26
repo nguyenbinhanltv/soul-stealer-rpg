@@ -16,6 +16,7 @@ export function Verdict({ game, open }: MenuScreenProps<GameCommands>) {
   const root = useRef<HTMLElement>(null);
   const again = useRef<HTMLButtonElement>(null);
   const [armed, setArmed] = useState(false);
+  const rush = useHud(s=>s.rush);
   const verdict = useHud((s) => s.verdict);
   useEffect(() => {
     const timer = setTimeout(() => setArmed(true), ARM_MS);
@@ -29,6 +30,29 @@ export function Verdict({ game, open }: MenuScreenProps<GameCommands>) {
   if (!last.current) return null;
   const { kind, time, marks, before, best } = last.current;
   const { name, meaning } = PAGES[kind];
+  if (rush) {
+    const more = marks.won && rush.gate < 9;
+    return <Menu ref={root} className="fallen verdict" labelledBy="verdict-title" open={open} modal>
+      <h2 id="verdict-title" className="menu__title display">
+        {!marks.won ? 'You have fallen' : more ? 'Gate cleared' : 'Thập Quan complete'}
+      </h2>
+      <div className="fallen__result">
+      <p>Gate {rush.gate+1}/10 · {name} · {stopwatch(time)} {marks.unscathed && '◆ Clean'}</p>
+      <p>{rush.splits.length} cleared · {stopwatch(rush.total)} · {rush.splits.filter(s=>s.clean).length} clean</p>
+      {rush.best && <p>Best clear · {stopwatch(rush.best.time)} {rush.best.flawless && '◆ Flawless seal'}</p>}
+      {more && <p>Next gate · {Math.round(rush.hp*100)}% health</p>}
+      </div>
+      <details className="fallen__figures"><summary>Gate times</summary>
+        {rush.splits.map((s,i) => <p key={i}>{i+1} · {stopwatch(s.time)} {s.clean && '◆'}</p>)}
+      </details>
+      <div className="menu__actions" inert={!armed}>
+        <Button ref={again} primary onClick={() => more ? game.nextGate() : game.startRush()}>
+          {more ? 'Next gate' : 'Restart Boss Rush'}
+        </Button>
+        <Button onClick={() => game.toTitle()}>Back to title</Button>
+      </div>
+    </Menu>;
+  }
   // What he has shown before stays his, whether he did it again or not.
   const earned = (['won', 'swift', 'unscathed'] as const).filter((each) => marks[each] && !before[each]).length;
   const faster = marks.won && best !== null && time < best;

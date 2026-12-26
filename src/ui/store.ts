@@ -1,3 +1,4 @@
+import type { Rush } from '../engine/rush';
 import type { Practice, PracticeStats } from '../engine/practice';
 /** The one-way bridge from the game to React. The app writes, components read slices. */
 import { useSyncExternalStore } from 'react';
@@ -158,6 +159,7 @@ export interface HudState {
   entrance: boolean;
   /** Whom he fights in a duel, or null in a run; the seconds it has taken, what he has shown in duels, and how the last one ended. */
   duel: EnemyKind | null;
+  rush: Rush | null;
   duelTime: number;
   duels: DuelRecord;
   /** What he sets out with next time. */
@@ -260,6 +262,7 @@ export const INITIAL_HUD: HudState = {
   acting: false,
   entrance: false,
   duel: null,
+  rush: null,
   duelTime: 0,
   duels: {},
   arms: 'pair',
@@ -356,6 +359,8 @@ export interface GameCommands {
   perform(on: boolean): void;
   closeRecord(): void;
   /** Calls a foe out of the book, now or once more, and goes back to its page. */
+  startRush(): void;
+  nextGate(): void;
   duel(kind: EnemyKind): void;
   leaveDuel(): void;
   /** Paints the moment the run has stopped at, and goes back to the pause. */

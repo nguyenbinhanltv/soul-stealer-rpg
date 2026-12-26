@@ -4,6 +4,7 @@ import { RULES } from 'virtual:rules';
 import { cueDelay, stamp, type Presented } from './combatClock';
 import { flushed } from '../storage/database';
 import { trained } from './loadouts';
+import { GATES, newRush, clearGate, type Rush } from './rush';
 import { weekly } from './weekly';
 import { checkpoint, clearCheckpoint, saveCheckpoint } from './checkpoint';
 import { openTape } from '../game/tape';
@@ -665,6 +666,32 @@ export class GameApp implements GameCommands {
     else this.start();
   }
 
+  startRush(): void {
+    if (!this.ctx || this.lost) return;
+    this.clearUp();
+    this.toBeat = null;
+    this.presented.clear();
+    this.enterGate(newRush());
+  }
+
+  nextGate(): void {
+    const { rush, screen, verdict } = this.hud.get();
+    if (this.lost || !rush || screen !== 'verdict' || !verdict?.marks.won ||
+        rush.splits.length !== rush.gate+1 || rush.gate+1 >= GATES.length) return;
+    this.enterGate({...rush, gate:rush.gate+1});
+  }
+
+  private enterGate(rush: Rush) {
+    this.accumulator = 0;
+    this.stillness.hearsay = false;
+    this.sim.setBiome('spring');
+    this.sim.startDuel(GATES[rush.gate],7100+rush.gate);
+    const { player } = this.sim.state;
+    player.hp = Math.min(player.maxHp, Math.ceil(rush.hp * player.maxHp - 1e-8));
+    this.hud.set({rush});
+    this.setOut();
+  }
+
   /** Calls a foe out of the book. */
   duel(kind: EnemyKind): void {
     if (!this.ctx || this.lost) return;
@@ -691,7 +718,7 @@ export class GameApp implements GameCommands {
     this.endRun();
     this.offline = false;
     this.defeat = null;
-    this.hud.set({ drill:0, rewindReady:false, offline: false, checkpointNote: '' });
+    this.hud.set({ rush:null, drill:0, rewindReady:false, offline: false, checkpointNote: '' });
     if (this.settings.masterySilks) this.env.silkHits = journal().mastery;
     this.gains = blankMastery();
     this.training = null;
@@ -794,7 +821,7 @@ export class GameApp implements GameCommands {
     this.playback = this.restoring = null;
     this.offline = false;
     this.defeat = null;
-    this.hud.set({ drill:0, rewindReady:false, replay: null, offline: false, checkpointNote: '' });
+    this.hud.set({ rush:null, drill:0, rewindReady:false, replay: null, offline: false, checkpointNote: '' });
     this.paused = false;
     this.input.release();
     this.input.enabled = false;
@@ -1509,7 +1536,7 @@ export class GameApp implements GameCommands {
 
   /** Adds to the record what he meets, fells and forges, as long as it is in earnest. */
   private remember(event: GameEvent): void {
-    if (this.offline || this.training || this.sim.state.phase !== 'playing') return;
+    if (this.hud.get().rush || this.offline || this.training || this.sim.state.phase !== 'playing') return;
     if (!this.sim.state.duel) train(this.gains, event);
     const { souls } = this.hud.get();
     let next = souls;
@@ -1532,6 +1559,7 @@ export class GameApp implements GameCommands {
   /** He has fallen or given up. Either way the run counts as far as it went. */
   private lastTraining?: PracticeStats;
   private endRun(): void {
+    if (this.hud.get().rush) return;
     const setup = this.hud.get().practice;
     if (this.training && setup) {
       if (this.lastTraining !== this.training) trained(setup, this.sim.state.stats.kills, this.training.parries);
@@ -1567,6 +1595,14 @@ export class GameApp implements GameCommands {
     if (!duel) return;
     const { duels } = this.hud.get();
     const verdict = judge(duels, duel.kind, duel.time, won);
+    const { rush } = this.hud.get();
+    if (rush) {
+      const { hp, maxHp } = this.sim.state.player;
+      this.input.release();
+      this.hud.set({ screen:'verdict', banner:null, duelTime:duel.time, verdict,
+        rush:won ? clearGate(rush,duel.time,won.unscathed,hp/maxHp) : rush });
+      return;
+    }
     const next = enter(duels, verdict);
     if (next !== duels) writeDuels(next);
     this.input.release();
