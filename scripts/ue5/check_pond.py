@@ -4,6 +4,7 @@ This checks geometry submitted by the game thread. GPU presentation and sound
 device latency require separate measurements on hardware.
 """
 import argparse
+import math
 from pathlib import Path
 import re
 
@@ -17,6 +18,18 @@ def verify(text):
     require(text.count('Pond match checks complete') == 1, 'missing or duplicate completion')
     require(not re.search(r'Fatal error|Pond match stopped|Failed to compile Material', text, re.I),
             'runtime or material failure')
+    # Project one metre perpendicular to the eye ray at the neutral target.
+    projection = re.findall(r'Pond projection (\d+)x(\d+) centre ([\d.]+) ([\d.]+) px/m ([\d.]+)', text)
+    require(len(projection) == 1, 'expected a single intro projection')
+    width, height, x, y, scale = map(float, projection[0])
+    require(width > 0 and height > 0 and abs(x - width / 2) < .01 and abs(y - height / 2) < .01,
+            'off-centre intro projection')
+    aspect = max(.46, width / height)
+    narrow = max(0, (1.45 - aspect) / (1.45 - .46))
+    half_height = 18.5 * math.tan(math.pi / 12)
+    if narrow > 0:
+        half_height *= 1.45 * (1 - narrow * .15) / aspect
+    require(abs(scale - height / (2 * half_height)) < .01, 'wrong camera scale')
     results = re.findall(r'Pond result (\d+) tick (\d+) hp ([\d.]+) kills (\d+) souls (\d+)', text)
     require(results == [('0', '268', '120.0', '2', '3'), ('1', '1178', '0.0', '0', '0'),
                         ('2', '268', '120.0', '2', '3')], 'wrong outcome')
@@ -49,7 +62,7 @@ def verify(text):
     for tick, strips in [(152, 0), (153, 1), (176, 0), (177, 1), (202, 3), (203, 4)]:
         require(marks[tick][0] == 427 * strips, f'wrong arc count at {tick}')
     require(marks[195][1] == 4 and marks[157][2] > 0, 'claw warning or souls missing')
-    return f'111 events, {sum(map(len, runs))} geometry samples, identical first and last rounds'
+    return f'{width:g}x{height:g} at {scale:.4f} px/m, 111 events, {sum(map(len, runs))} geometry samples, identical first and last rounds'
 
 
 if __name__ == '__main__':

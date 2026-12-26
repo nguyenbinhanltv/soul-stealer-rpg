@@ -221,11 +221,16 @@ void APondScene::CalcCamera(float DeltaTime, FMinimalViewInfo& View)
 {
     int32 W = 0, H = 0;
     if (auto* Controller = GetWorld()->GetFirstPlayerController()) Controller->GetViewportSize(W, H);
-    const double Aspect = H > 0 ? static_cast<double>(W) / H : 16.0 / 9.0;
-    const FVector Focus = WorldPoint(Match ? Match->ActorLocation : FVector::ZeroVector) + FVector(0, 0, 90);
-    View.Location = Focus + FVector(FMath::Cos(0.82), 0, FMath::Sin(0.82)) * 1850;
-    View.Rotation = (Focus - View.Location).Rotation();
-    View.FOV = static_cast<float>(2 * FMath::RadiansToDegrees(FMath::Atan(Aspect * FMath::Tan(UE_DOUBLE_PI / 12))));
+    const double Aspect = W > 0 && H > 0 ? static_cast<double>(W) / H : 16.0 / 9.0;
+    FVector Eye, Focus;
+    double Roll;
+    const FPondLens Base;
+    (Match ? Match->Lens : Base).Frame(Aspect, Eye, Focus, Roll, View.FOV);
+    View.Location = WorldPoint(Eye);
+    View.Rotation = (WorldPoint(Focus) - View.Location).Rotation();
+    View.Rotation.Roll = Roll;
+    View.AspectRatio = static_cast<float>(Aspect);
+    View.AspectRatioAxisConstraint = AspectRatio_MaintainXFOV;
     View.bConstrainAspectRatio = false;
     View.PostProcessBlendWeight = 1.0f;
     auto& Settings = View.PostProcessSettings;
