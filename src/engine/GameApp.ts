@@ -268,7 +268,16 @@ export class GameApp implements GameCommands {
 
   async load(): Promise<void> {
     try {
-      const assets = await LoadedAssets.load(import.meta.env.BASE_URL, (progress) => this.hud.set({ progress }), this.abort.signal);
+      const [models, audio] = await Promise.allSettled([
+        LoadedAssets.load(import.meta.env.BASE_URL, (progress) => this.hud.set({ progress }), this.abort.signal),
+        this.sound.prepare(),
+      ]);
+      if (models.status === 'rejected') throw models.reason;
+      const assets = models.value;
+      if (audio.status === 'rejected') {
+        assets.dispose();
+        throw audio.reason;
+      }
       if (this.disposed) {
         assets.dispose();
         return;
@@ -277,11 +286,13 @@ export class GameApp implements GameCommands {
       const { renderer, scene, camera, env, anchors } = this;
       const ctx: RenderContext = { renderer, scene, camera, env, anchors, dragon: { present: false, mouth: new Vector3(), spine: [] }, giant: { present: false, mouth: new Vector3(), brow: new Vector3(), heart: new Vector3(), palms: [new Vector3(), new Vector3()], splashes: [] }, fox: foxAnchors(), stages: { own: new Stage(), rival: new Stage() }, meter: this.meter, panels: [], assets, quality: settingsFor(this.settings.quality, window.devicePixelRatio, this.governor.given) };
       this.ctx = ctx;
-      this.systems = [...createWorldSystems(ctx), ...createActorSystems(ctx), ...createVfxSystems(ctx)];
+      const world = createWorldSystems(ctx);
+      const actors = createActorSystems(ctx);
+      this.systems = [...world, ...actors.systems, ...createVfxSystems(ctx)];
       this.applySize();
       // Compile every shader now rather than on the first swing.
       this.frame(0, false);
-      await Promise.all([this.post.compile(scene, camera), this.sound.prepare(), readLayout()]);
+      await Promise.all([this.post.compile(scene, camera), readLayout()]);
       if (this.disposed || this.lost) return;
       this.frame(0);
       if (this.lost) return;
@@ -289,7 +300,7 @@ export class GameApp implements GameCommands {
       this.hud.set({ screen: 'title', progress: 1 });
       this.last = performance.now();
       this.raf = requestAnimationFrame(this.tick);
-      void this.loadLate(assets);
+      void this.loadLate(assets, actors.loadBosses);
     } catch (error) {
       if (this.disposed || this.lost) return;
       this.hud.set({ screen: 'error', error: error instanceof Error ? error.message : String(error) });
@@ -297,11 +308,20 @@ export class GameApp implements GameCommands {
   }
 
   /** Brings in those who are met later in a run, while he looks at the title or is already fighting. */
-  private async loadLate(assets: LoadedAssets): Promise<void> {
+  private async loadLate(assets: LoadedAssets, loadBosses: () => Promise<void>): Promise<void> {
     const { signal } = this.abort;
     for (let pause = 2; ; pause = Math.min(30, pause * 2)) {
       try {
-        await assets.loadLate(signal);
+        // Wait for both before retrying so no two downloads race for the same model.
+        const [code, models] = await Promise.allSettled([loadBosses(), assets.loadLate(signal)]);
+        if (signal.aborted) return;
+        if (code.status === 'rejected') {
+          // Browsers may cache failed module imports until the next navigation.
+          this.pause();
+          this.hud.set({ screen: 'error', error: 'The next part of the game failed to load. Check your connection and reload.' });
+          return;
+        }
+        if (models.status === 'rejected') throw models.reason;
         break;
       } catch {
         if (signal.aborted) return;

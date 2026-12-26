@@ -7,9 +7,9 @@
 import type { BiomeId, GameEvent, SimState } from '../game/types';
 import { cueFor, pitchOf, type Cue } from './cues';
 import { noiseSource, RATE } from './dsp';
-import { createFlute, type Flute } from './flute';
+import type { Flute } from './flute';
 import { Composer, sceneOf } from './music';
-import { ROOT, SOUND_NAMES, soundOf, type SoundName } from './sounds';
+import type { SoundName } from './sounds';
 
 export type SoundLevel = 'off' | 'soft' | 'full';
 
@@ -83,7 +83,7 @@ export class Soundscape {
   private readonly abort = new AbortController();
   /** Null until the first touch. The automated check listens in here. */
   private mixer: Mixer | null = null;
-  private ready = false;
+  private bank: typeof import('./bank') | null = null;
   private playing = 0;
   private nextStep = 0;
   private biome: BiomeId | null = null;
@@ -105,6 +105,8 @@ export class Soundscape {
 
   /** Makes every sound, in small steps so the loading screen keeps moving. */
   async prepare(): Promise<void> {
+    const bank = await import('./bank');
+    const { SOUND_NAMES, soundOf } = bank;
     let pause = performance.now() + STINT;
     for (const name of SOUND_NAMES) {
       if (this.abort.signal.aborted) return;
@@ -113,7 +115,7 @@ export class Soundscape {
       await new Promise((done) => setTimeout(done));
       pause = performance.now() + STINT;
     }
-    this.ready = true;
+    if (!this.abort.signal.aborted) this.bank = bank;
   }
 
   get level(): SoundLevel {
@@ -156,6 +158,7 @@ export class Soundscape {
     if (!cue) return;
     const now = mixer.context.currentTime;
     const { sound } = cue;
+    const { soundOf } = this.bank!;
     if (now - (this.lastPlayed.get(sound) ?? -1) < soundOf(sound).rest) return;
     if (this.playing >= CROWD && !soundOf(sound).vital) return;
     this.lastPlayed.set(sound, now);
@@ -194,14 +197,14 @@ export class Soundscape {
     // Closing rejects only when it is closed already.
     this.mixer?.context.close().catch(() => {});
     this.mixer = null;
-    this.ready = false;
+    this.bank = null;
     this.buffers.clear();
     this.samples.clear();
   }
 
   /** On any touch of the page: browsers let nothing sound before. */
   readonly wake = (): void => {
-    if (this.volume === 'off' || !this.ready || navigator.userActivation?.hasBeenActive === false) return;
+    if (this.volume === 'off' || !this.bank || navigator.userActivation?.hasBeenActive === false) return;
     this.mixer ??= this.createMixer();
     // A phone call or another app can also stop the context, so every touch checks.
     this.settle();
@@ -218,7 +221,7 @@ export class Soundscape {
 
   private play(mixer: Mixer, bus: Bus, { sound, rate = 1, gain = 1 }: Cue, at: number, offset: number, held?: number): void {
     const { context } = mixer;
-    const settings = soundOf(sound);
+    const settings = this.bank!.soundOf(sound);
     const source = context.createBufferSource();
     source.buffer = this.bufferOf(context, sound);
     source.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * settings.vary);
@@ -320,6 +323,7 @@ export class Soundscape {
   }
 
   private createMixer(): Mixer {
+    const { ROOT, createFlute } = this.bank!;
     const context = new AudioContext({ latencyHint: 'interactive' });
     const output = new GainNode(context, { gain: MASTER[this.volume] });
     // Catches the moments when everything strikes at once.
