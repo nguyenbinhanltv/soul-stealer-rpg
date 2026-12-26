@@ -363,7 +363,7 @@ export interface GameCommands {
   perform(on: boolean): void;
   closeRecord(): void;
   /** Calls a foe out of the book, now or once more, and goes back to its page. */
-  startRush(): void;
+  startRush(mode?:import('../engine/rush').Mutator): void;
   nextGate(): void;
   duel(kind: EnemyKind): void;
   leaveDuel(): void;

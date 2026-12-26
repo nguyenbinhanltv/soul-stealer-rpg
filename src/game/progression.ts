@@ -30,7 +30,7 @@ export const lastingPower = ({ index, tempered }: Pick<RankState, 'index' | 'tem
   (1 + index * RANK_BONUS.damage) * (1 + tempered * TEMPER.damage);
 
 /** Damage bonus shared by the katana and the flying blades. */
-export const powerOf = (w: World) => (1 + w.state.soul.fervor * SOUL.damage) * lastingPower(w.state.rank) * guidance(w) * (w.state.oath === 'soulless' ? SWORN.soulless.damage : 1);
+export const powerOf = (w: World) => (w.glass ? 1.5 : 1) * (1 + w.state.soul.fervor * SOUL.damage) * lastingPower(w.state.rank) * guidance(w) * (w.state.oath === 'soulless' ? SWORN.soulless.damage : 1);
 
 /** How much stronger the katana is for the blades in the fan. The two a run starts with count for nothing. */
 function resonanceOf(w: World): number {

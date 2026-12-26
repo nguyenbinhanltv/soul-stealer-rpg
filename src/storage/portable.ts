@@ -1,14 +1,14 @@
 import { compatible } from './compat';
 import { MANUAL, validPages } from '../engine/manual';
 import { validTotals } from '../engine/weekly';
-import { RUSH_KEY, validRush } from '../engine/rush';
+import { records, validRush } from '../engine/rush';
 import { backup, restore } from '../engine/profile';
 import { LIBRARY, validBuild } from '../engine/loadouts';
 import { HISTORY, slots, importLarge, readLarge } from './database';
 import type { Entry } from '../engine/history';
 
 const WEEK = 'hon-kiem.challenges.v1';
-const sections = [MANUAL,HISTORY, ...slots, WEEK, LIBRARY, RUSH_KEY];
+const sections = [MANUAL,HISTORY, ...slots, WEEK, LIBRARY, ...records];
 const small = ['settings','record','souls','duels','arms'].map(k=>'hon-kiem.'+k);
 export const MAX_FILE = 5000000;
 export function portable() {
@@ -40,7 +40,7 @@ function valid(key:string, raw:string) {
     v.seed >= 0 && v.seed < 2**31 && Number.isSafeInteger(v.ticks) && v.ticks>0 && v.ticks<=216000 &&
     Number.isSafeInteger(v.wave) && v.wave>0 && tape(v.tape,1000000);
   if (key === MANUAL) return validPages(v);
-  if (key === RUSH_KEY) return validRush(v);
+  if (records.includes(key)) return validRush(v);
   if (key === LIBRARY) return Array.isArray(v) && v.length <= 12 && v.every(validBuild);
   return (v.current === undefined || validTotals(v.current)) && (v.previous === undefined || validTotals(v.previous)) &&
     (v.target === undefined || [10,25,50,100].includes(v.target)) && Number.isInteger(v.week) && number(v.progress) && [v.days,v.medals].every(a=>Array.isArray(a) && a.length<=367 && a.every(Number.isSafeInteger));
@@ -59,7 +59,7 @@ export async function importProfile(raw:string, rules:string) {
     if (slots.includes(key) && !compatible(JSON.parse(data).rules,rules)) continue;
     (slots.includes(key) || key===HISTORY ? large : local).push([key,data]);
   }
-  const previous = [...small,WEEK,LIBRARY,RUSH_KEY].map(key => [key,localStorage.getItem(key)] as const);
+  const previous = [...small,WEEK,LIBRARY,MANUAL,...records].map(key => [key,localStorage.getItem(key)] as const);
   try {
     if (Object.keys(v.data).length) restore(JSON.stringify({game:v.game, version:1,data:v.data}));
     for (const [key,data] of local) localStorage.setItem(key,data);
