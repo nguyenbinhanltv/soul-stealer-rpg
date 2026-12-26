@@ -7,7 +7,7 @@ import type { QualityLevel } from '../render/contracts';
 import type { WarningColor } from '../render/palette';
 import { readKeys, type KeyChoice } from './keys';
 
-const KEY = 'hon-kiem.settings';
+import { readSection, saveSection } from './profile';
 /** Goes up when a field changes its meaning. A field that is added or that goes needs no new one. */
 const VERSION = 1;
 /** Where the sound level was kept before there were settings. */
@@ -78,7 +78,7 @@ function fitting(kept: object): Chosen {
 
 export function readChosen(): Chosen {
   try {
-    const kept = localStorage.getItem(KEY);
+    const kept = readSection('settings');
     if (kept === null) return fitting({ sound: localStorage.getItem(OLD_SOUND) });
     const { version, chosen } = JSON.parse(kept) as { version?: unknown; chosen?: unknown };
     // A page that is older than the record cannot know what its fields mean.
@@ -91,7 +91,7 @@ export function readChosen(): Chosen {
 
 export function writeChosen(chosen: Chosen): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ version: VERSION, chosen }));
+    saveSection('settings', JSON.stringify({ version: VERSION, chosen }));
   } catch {
     // It then lasts for this visit only.
   }

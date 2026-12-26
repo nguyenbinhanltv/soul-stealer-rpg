@@ -1,0 +1,53 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { BoxGeometry, Frustum, Matrix4 } from 'three';
+import { shadowCells } from '../src/render/world/cells';
+import { backup, restore } from '../src/engine/profile';
+import { PracticeStats } from '../src/engine/practice';
+import { createSim } from '../src/game/sim';
+
+afterEach(() => vi.unstubAllGlobals());
+
+it('preserves the colour index and drops a whole off-camera shadow cell', () => {
+  const g = new BoxGeometry(1, 1, 1).translate(30, 0, 0);
+  const original = g.index!.array.slice();
+  const cells = shadowCells(g);
+  cells.update(new Frustum().setFromProjectionMatrix(new Matrix4()));
+  cells.shadow();
+  expect(g.drawRange.count).toBe(0);
+  cells.colour();
+  expect(g.drawRange).toEqual({ start: 0, count: original.length });
+  expect(g.index!.array.slice(0, original.length)).toEqual(original);
+});
+
+it('accepts legacy sections without moving identity or importing an invalid backup', () => {
+  const saved = new Map([['hon-kiem.arms','pair'], ['hon-kiem.sound','off'], ['hon-kiem.ticket','secret']]);
+  vi.stubGlobal('localStorage', { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string,v: string) => saved.set(k,v) });
+  const file = backup();
+  expect(file).not.toContain('secret');
+  saved.clear();
+  expect(() => restore(file.replace('"pair"', '"bogus"'))).toThrow();
+  expect(saved.size).toBe(0);
+  restore(file);
+  expect(saved.get('hon-kiem.arms')).toBe('pair');
+  expect(saved.get('hon-kiem.settings')).toContain('off');
+});
+
+it('coaches a single edge and distinguishes a missed window from an action lock', () => {
+  const stats = new PracticeStats();
+  const player = createSim().state.player;
+  player.threatId = 5;
+  player.threatIn = 0.4;
+  stats.coach(1, player, true);
+  expect(stats.feedback).toContain('early');
+  stats.coach(2, player, true);
+  expect(stats.attempts).toBe(1);
+  stats.coach(3, player, false);
+  player.threatId = 0;
+  stats.coach(28, player, true);
+  expect(stats.feedback).toContain('17 ms late');
+  stats.coach(30, player, false);
+  player.action = 'dash';
+  player.threatId = 2;
+  stats.coach(50, player, true);
+  expect(stats.feedback).toContain('locked');
+});

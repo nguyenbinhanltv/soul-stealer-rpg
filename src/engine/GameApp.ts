@@ -857,7 +857,9 @@ export class GameApp implements GameCommands {
         this.accumulator += dt * (1 - 0.7 * MathUtils.smoothstep(this.slowLeft, 0, 0.5));
       }
       while (this.accumulator >= TICK && steps < MAX_STEPS && !this.held) {
-        this.sim.step(this.nextInput());
+        const input = this.nextInput();
+        this.training?.coach(this.sim.state.tick, this.sim.state.player, input.slash);
+        this.sim.step(input);
         this.accumulator -= TICK;
         steps++;
       }
@@ -892,6 +894,7 @@ export class GameApp implements GameCommands {
     for (const event of this.sim.drainEvents()) {
       const unseen = event.type === 'enemyWindup' && !this.rig.presenting && this.sight.isBeyond(event.x, 1, event.z);
       if (unseen) this.explain('beyond', 'Sát Khí', 'An arrow at the edge: a blow is coming from there');
+      if (this.training && event.type === 'parry') this.training.parries++;
       this.ledger.onEvent(event);
       this.react(event);
       this.remember(event);
@@ -1394,6 +1397,7 @@ export class GameApp implements GameCommands {
       time: stats.time,
       duelTime: duel ? Math.floor(duel.time * 10) / 10 : 0,
     };
+    patch.coaching = this.training?.feedback ?? "";
     if (current.debug) patch.fight = this.observe();
     if (this.perfTime >= 0.5) {
       const { render, memory, programs } = this.renderer.info;

@@ -1,6 +1,7 @@
 /** All that the player can set, over the title or the pause. Every change is seen and kept at once. */
 import { useRef, type ReactNode } from 'react';
 import { ALLOWED, type Field } from '../../engine/settings';
+import { Profile } from '../parts/Profile';
 import { KeyList } from '../parts/KeyList';
 import { useFocusWhen } from '../hooks';
 import { Button } from '../parts/Button';
@@ -73,6 +74,7 @@ function Setting({ field, label, hint, game }: Line & { game: GameCommands }) {
 }
 
 export function Settings({ game, open, touch }: MenuScreenProps<GameCommands>) {
+  const title = useHud(s => s.screen === 'title');
   const back = useRef<HTMLButtonElement>(null);
   useFocusWhen(open, back);
   return (
@@ -90,6 +92,7 @@ export function Settings({ game, open, touch }: MenuScreenProps<GameCommands>) {
               ))}
             </section>
           ))}
+          {title && <Profile />}
           {!touch && <KeyList game={game} />}
         </div>
         <div className="settings__foot">

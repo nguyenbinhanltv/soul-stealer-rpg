@@ -61,6 +61,8 @@ export function PracticeResult({ game }: { game: GameCommands }) {
       Sandbox · {practice.safe ? 'Invincible' : sample.hits + ' hits'} · {sample.frames} frames
       <br />
       {sample.fps ?? '–'} FPS · {sample.low === null ? '1% low after 100 frames' : sample.low + ' FPS 1% low · ' + sample.p99ms + ' ms p99'}
+      <br />Parry · {sample.parries} contacts / {sample.attempts} timed presses
+      <br />{sample.feedback || 'Tap slash in the final 280 ms before a marked blow.'}
       <br />{sample.droppedTicks} dropped ticks · <button type="button" onClick={() => game.exportBenchmark()}>Export JSON</button>
     </p>
   );

@@ -185,6 +185,7 @@ export interface HudState {
   fight: FightSample | null;
   /** The fight waits for a model that is still being loaded. */
   awaits: boolean;
+  coaching: string;
   preparing: string;
   settings: Settings;
   /** They lie over the title or the pause. */
@@ -272,6 +273,7 @@ export const INITIAL_HUD: HudState = {
   perf: { fps: 0, frameMs: 0, scriptMs: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, programs: 0, dpr: 1, passes: null },
   fight: null,
   awaits: false,
+  coaching: '',
   preparing: 'Preparing encounter…',
   settings: settingsOf({}, { quality: 'high', calm: false }),
   settingsOpen: false,

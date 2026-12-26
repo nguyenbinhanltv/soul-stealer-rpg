@@ -1,4 +1,5 @@
-import type { BiomeId, BladeArchetype, Sim } from '../game/types';
+import { PARRY, TICK } from '../game/config';
+import type { PlayerState, BiomeId, BladeArchetype, Sim } from '../game/types';
 
 export interface Practice {
   wave: number;
@@ -23,6 +24,34 @@ export class PracticeStats {
   private samples = 0;
   private last = 0;
   hits = 0;
+  parries = 0;
+  attempts = 0;
+  feedback = '';
+  private lastDue = -Infinity;
+  private lastPress = -Infinity;
+  private held = false;
+  private expiry = 0;
+
+  // Use the same predicted threat as the sword cue. Actual parries count only on contact.
+  coach(tick: number, player: PlayerState, slash: boolean) {
+    if (tick >= this.expiry) this.feedback = '';
+    if (player.threatId) this.lastDue = tick + player.threatIn / TICK;
+    const edge = slash && !this.held;
+    this.held = slash;
+    if (!edge) return;
+    const since = (tick - this.lastPress) * TICK;
+    this.lastPress = tick;
+    const lead = (this.lastDue - tick) * TICK;
+    if (!player.threatId && (lead > 0 || lead < -0.25)) return;
+    this.attempts++;
+    this.expiry = tick + 90;
+    const ms = Math.round(Math.abs(lead) * 1000);
+    if (player.heldBy || ['dash','ride','issen','myriad','hurt','dead'].includes(player.action)) this.feedback = 'Action locked';
+    else if (since < PARRY.calm) this.feedback = 'Repeated press · wait ' + Math.ceil((PARRY.calm - since) * 1000) + ' ms';
+    else if (lead <= 0) this.feedback = ms + ' ms late';
+    else if (lead >= PARRY.notice) this.feedback = Math.round((lead - PARRY.notice) * 1000) + ' ms early';
+    else this.feedback = 'In window · ' + ms + ' ms before impact';
+  }
   private lostMs = 0;
 
   discard(seconds: number): void {
@@ -55,7 +84,7 @@ export class PracticeStats {
       if (i >= frames - slow) tail += times[i];
     }
     return {
-      frames, hits: this.hits, droppedTicks: Math.floor(this.lostMs * 0.06 + 1e-6),
+      frames, hits: this.hits, feedback: this.feedback, attempts: this.attempts, parries: this.parries, droppedTicks: Math.floor(this.lostMs * 0.06 + 1e-6),
       fps: total ? Math.round(10000 * frames / total) / 10 : null,
       low: frames >= 100 ? Math.round(10000 * slow / tail) / 10 : null,
       p99ms: frames >= 100 ? Math.round(times[Math.ceil(frames * 0.99) - 1] * 10) / 10 : null,

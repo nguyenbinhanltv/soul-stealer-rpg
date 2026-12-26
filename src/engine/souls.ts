@@ -3,7 +3,7 @@ import { BLADES, ENEMIES, FIRST_MET, isLord, MAX_TIER, WAVES_PER_ZONE } from '..
 import type { BladeArchetype, EnemyKind, Exhibit } from '../game/types';
 import type { RunRecord } from './record';
 
-const KEY = 'hon-kiem.souls';
+import { readSection, saveSection } from './profile';
 
 export interface SoulRecord {
   /** How many of each he has felled. Whoever he has never met is missing. */
@@ -43,7 +43,7 @@ export function readSouls(best: RunRecord | null): SoulRecord {
   let record = BLANK;
   for (const kind of KINDS) if (best && bringsFor(kind) < best.wave) record = meet(record, kind);
   try {
-    const { foes, blades } = JSON.parse(localStorage.getItem(KEY) ?? '{}') as { foes?: Record<string, unknown>; blades?: Record<string, unknown> };
+    const { foes, blades } = JSON.parse(readSection('souls') ?? '{}') as { foes?: Record<string, unknown>; blades?: Record<string, unknown> };
     const felled: Partial<Record<EnemyKind, number>> = { ...record.foes };
     for (const kind of Object.keys(ENEMIES) as EnemyKind[]) {
       const count = foes?.[kind];
@@ -62,7 +62,7 @@ export function readSouls(best: RunRecord | null): SoulRecord {
 
 export function writeSouls(record: SoulRecord): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(record));
+    saveSection('souls', JSON.stringify(record));
   } catch {
     // It then lasts for this visit only.
   }

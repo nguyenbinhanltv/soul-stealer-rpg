@@ -153,3 +153,16 @@
 .sandbox .settings__line + .settings__line {
   border-top: 1px solid var(--rule);
 }
+
+.practice-coaching {
+  position: absolute;
+  left: 50%;
+  bottom: 21%;
+  transform: translateX(-50%);
+  padding: .35em .8em;
+  background: #151e25db;
+  color: #f7e6bc;
+  pointer-events: none;
+  text-align: center;
+}
+.practice-result button { pointer-events: auto; text-decoration: underline; }

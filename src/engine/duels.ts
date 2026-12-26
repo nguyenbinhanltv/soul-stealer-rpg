@@ -2,7 +2,7 @@
 import { DUEL, FIRST_MET } from '../game/config';
 import type { EnemyKind } from '../game/types';
 
-const KEY = 'hon-kiem.duels';
+import { readSection, saveSection } from './profile';
 
 export interface DuelBest {
   /** Seconds, in hundredths. */
@@ -65,7 +65,7 @@ export function enter(record: DuelRecord, { kind, time, marks, best }: Verdict):
 export function readDuels(): DuelRecord {
   const record: Partial<Record<EnemyKind, DuelBest>> = {};
   try {
-    const kept = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, Partial<DuelBest> | null | undefined>;
+    const kept = JSON.parse(readSection('duels') ?? '{}') as Record<string, Partial<DuelBest> | null | undefined>;
     for (const kind of Object.keys(FIRST_MET) as EnemyKind[]) {
       const { time, unscathed } = kept[kind] ?? {};
       if (typeof time === 'number' && Number.isFinite(time) && time > 0) record[kind] = { time, unscathed: unscathed === true };
@@ -78,7 +78,7 @@ export function readDuels(): DuelRecord {
 
 export function writeDuels(record: DuelRecord): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(record));
+    saveSection('duels', JSON.stringify(record));
   } catch {
     // It then lasts for this visit only.
   }
