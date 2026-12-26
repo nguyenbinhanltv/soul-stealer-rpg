@@ -1127,6 +1127,7 @@ export class GameApp implements GameCommands {
 
   toggleDebug(): void {
     const debug = !this.hud.get().debug;
+    this.env.drawVolumes = debug;
     this.meter.timing = debug;
     this.hud.set({ debug, fight: debug ? this.observe() : null });
   }

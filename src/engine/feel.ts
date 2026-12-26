@@ -64,6 +64,10 @@ export class Feeling {
     switch (event.type) {
       case 'hit': {
         this.blow = event;
+        if (event.technique && !event.warded) {
+          const heavy = event.technique !== 'flank';
+          return { kick: [event.dirX, event.dirZ, heavy ? .19 : .1], shake: heavy ? .18 : .08, stop: heavy ? .065 : .035 };
+        }
         const crit = event.crit ? { stop: 0.045 } : null;
         return event.source === 'katana' ? { kick: [event.dirX, event.dirZ, event.crit ? 0.14 : 0.06], ...crit } : crit;
       }

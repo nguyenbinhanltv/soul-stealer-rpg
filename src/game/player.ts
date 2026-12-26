@@ -260,6 +260,14 @@ function landSlash(w: World): void {
   scratch.arc.range = range;
   scratch.arc.halfAngle = halfAngle;
   const arc = form ?? scratch.arc;
+  const { contact } = w.state;
+  contact.tick = w.state.tick;
+  contact.x = player.x;
+  contact.z = player.z;
+  contact.facing = player.slashFacing;
+  contact.range = arc.range;
+  contact.halfWidth = arc.halfWidth;
+  contact.halfAngle = arc.halfAngle;
   const opening = SLASH.critChance + GIFTS.thunder.crit * blessings.thunder;
   const { opened, blow } = scratch;
   let accented = false;

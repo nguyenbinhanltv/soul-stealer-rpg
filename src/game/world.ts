@@ -516,6 +516,7 @@ export function createWorld(): World {
   return {
     state: {
       phase: 'title',
+      contact: {tick:-100,x:0,z:0,facing:0,range:0,halfWidth:0,halfAngle:0},
       duel: null,
       seed: 1,
       tick: 0,

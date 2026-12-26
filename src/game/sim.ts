@@ -19,7 +19,6 @@ import { resetFan, snapToFan } from './fan';
 import { direct, giveGround, hang, holdStill, presentBlade } from './gallery';
 import { updateFerry } from './ferry';
 import { growOn, updateGrove } from './grove';
-import { landsAt } from './iaido';
 import { armored, guardTicks } from './schoolCombat';
 import { canLink } from './actionTimeline';
 import { enroll } from './schoolBuild';
@@ -323,6 +322,7 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   w.before = w.lastId;
   w.invulnerable = false;
   w.pattern = undefined;
+  state.contact.tick = -100;
   delete state.school;
   delete state.stance;
   delete state.decoy;
@@ -454,7 +454,7 @@ function windows(w: World) {
     guarding: player.action==='guard',
     precise: school ? guardTicks(school) : 0,
     armored: !!school && !!school.poise && armored(school,player),
-    strike: player.action==='slash' && player.slashLanded && player.actionTime < landsAt(player) + TICK,
+    strike: w.state.contact.tick === tick,
     bolts: w.state.projectiles.reduce((sum,b)=>sum+Number(!b.spent),0),
     waves: w.state.shockwaves.reduce((sum,b)=>sum+Number(!!b.blow),0),
   };

@@ -43,6 +43,9 @@ try {
     steps(18);
     if(!sim.state.school.finishers || sim.takeTape())throw Error('Finisher or tape');
     app.frame(1/60);
+    const marks=app.scene.getObjectByName('vfx.school');
+    if(!marks?.visible || marks.geometry.instanceCount<1) throw Error('Missing debug volumes');
+    if(sim.state.contact.tick<0)throw Error('Missing sword contact');
     const gl=app.renderer.getContext();
     if(gl.getError()!==gl.NO_ERROR)throw Error('WebGL error');
     const snapshot={hp:player.maxHp,action:player.action,finishers:sim.state.school.finishers};

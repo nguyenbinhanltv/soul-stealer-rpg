@@ -1041,6 +1041,8 @@ export interface ArmyState {
 
 export interface SimState {
   school?: import('./schoolBuild').School;
+  /** Last resolved sword volume in world units, for the inspector only. */
+  contact: { tick:number; x:number; z:number; facing:number; range:number; halfWidth:number; halfAngle:number };
   phase: RunPhase;
   /** Null in an ordinary run. */
   duel: DuelState | null;
