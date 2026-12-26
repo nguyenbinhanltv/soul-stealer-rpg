@@ -1,5 +1,5 @@
 /** Owns the renderer, the simulation, every visual system and the frame loop. */
-import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
+import { Group, MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
 import { rehearse, PracticeStats, type Practice } from './practice';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
@@ -345,6 +345,9 @@ export class GameApp implements GameCommands {
       }
     }
     const late = this.systems.filter((system) => system instanceof Latecomer);
+    const encounters = new Group();
+    encounters.name = 'encounters';
+    this.scene.add(encounters);
     // Yield between small batches instead of sleeping 30 ms per system.
     let deadline = 0;
     for (const system of late) {
@@ -353,12 +356,14 @@ export class GameApp implements GameCommands {
         deadline = performance.now() + 5;
       }
       if (this.disposed) return;
-      system.prepare();
+      system.prepare(encounters);
     }
     await this.quiet();
     if (this.disposed) return;
-    await this.post.compile(this.scene, this.camera, () => this.quiet());
+    await this.post.compileEncounters(this.scene, this.camera, encounters);
+    await this.quiet();
     if (this.disposed) return;
+    this.post.castOnce(this.scene, this.camera, encounters);
     for (const system of late) system.show(this.sim.state);
     this.complete = true;
     this.hud.set({ awaits: false });
