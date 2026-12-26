@@ -142,6 +142,7 @@ export class Environment {
   silkHits: Readonly<Record<'slash' | 'pierce' | 'crush', number>> | null = null;
   temporal = false;
   distantLod = false;
+  inkFlow = false;
   iceLut = false;
   staticShadows = false;
   adaptiveMirror = false;
