@@ -1,0 +1,18 @@
+{
+  "30": {
+    "frames": 1945,
+    "sha256": "2b4a8b042544c198f99dd9d101e9a0679e5b3dc4c0027e7115d5dce1d39d98a9"
+  },
+  "60": {
+    "frames": 3880,
+    "sha256": "02606515531c65c0fd074333eb006d6f584e59972c9fdcd6ecbc7c40ad0209ee"
+  },
+  "120": {
+    "frames": 7723,
+    "sha256": "0a0541e1a522aa206c4e003aef992c1e8452b91a0ecb5d569201d21fab681c6b"
+  },
+  "hitch": {
+    "frames": 3876,
+    "sha256": "de7c6b2e38021d0a3a92df522229f2d347c090844f35bf40daafe24fe99a118f"
+  }
+}
