@@ -1,0 +1,56 @@
+{
+  "revision": "09d97f40b903b91ea73883817802f3e9f656b5d9",
+  "rules": "89316244f358ac4d",
+  "rulesSha256": "89316244f358ac4d2075bbcb475ee6cf1c84197df76a07391b445863047bff09",
+  "seed": 12345,
+  "biome": "spring",
+  "arms": "pair",
+  "autoSlash": true,
+  "hz": 60,
+  "ticks": 3600,
+  "tapeBytes": 7269,
+  "tapeSha256": "4a4c4552d8927959a749f15523443735f0179e3d8c2d97c64fd58e84a31d9116",
+  "traceSha256": "42b3d56fa0e12d865031cbe490fb24ecd1fcfe16391f45b8b4c112d9d5fe797c",
+  "outcome": {
+    "wave": 3,
+    "points": 885,
+    "kills": 77,
+    "time": 60,
+    "details": {
+      "season": "spring",
+      "omen": null,
+      "bosses": 0,
+      "blades": [
+        [
+          "slash",
+          3
+        ],
+        [
+          "pierce",
+          1
+        ],
+        [
+          "crush",
+          1
+        ],
+        [
+          "slash",
+          1
+        ]
+      ],
+      "blessings": {
+        "ember": 1
+      }
+    }
+  },
+  "slashTicks": [
+    247,
+    291,
+    315
+  ],
+  "katanaHitTicks": [
+    255,
+    300,
+    326
+  ]
+}

@@ -56,7 +56,7 @@ Lõi mô phỏng chạy **60 Hz** trên cả bốn hệ. Game chạy hình ở 3
 
 ### U01 · Chốt dữ liệu web để đối chiếu
 
-**Cả bốn** · Đã tạo mẫu web · Có thể bắt đầu độc lập
+**Cả bốn** · [Đã chạy lại mẫu web và lưu tape](01-reference.md) · Chưa so với UE5
 
 Lưu SHA mã và luật, số liệu 25 GLB, đầu vào, seed và diễn biến 3.600 tick. Chạy lặp ba lần, so với bộ kiểm tra điểm chạy cục bộ.
 

@@ -1,0 +1,124 @@
+// A development fixture only. No instrumentation in the game or the scorer.
+import { strict as assert } from 'node:assert';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { it, vi } from 'vitest';
+import { bundleRules } from '../scripts/rules';
+import { outcomeOf } from '../src/game/replay';
+import { Rng } from '../src/game/rng';
+import { createSim } from '../src/game/sim';
+import { openTape, recorded } from '../src/game/tape';
+import * as world from '../src/game/world';
+import { Bot } from './bot';
+
+const seed = 12345;
+const ticks = 3600;
+const start = { seed, biome: 'spring', arms: 'pair' } as const;
+const sha256 = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+
+function record() {
+  const sim = recorded(createSim());
+  const bot = new Bot(seed);
+  sim.state.player.autoSlash = true;
+  sim.startRun(start);
+  for (let tick = 1; tick <= ticks; tick++) {
+    sim.step(bot.decide(sim.state));
+    sim.drainEvents();
+  }
+  const tape = sim.takeTape();
+  assert(tape);
+  return { tape, outcome: outcomeOf(sim.state) };
+}
+
+function serialize(key: string, value: unknown) {
+  if (value instanceof Map || value instanceof Set) return [...value];
+  if (typeof value === 'number' && !Number.isFinite(value)) throw Error('Non-finite value at ' + key);
+  return value;
+}
+
+function trace(tape: Uint8Array, collect: boolean) {
+  const lines: string[] = [];
+  const hash = createHash('sha256');
+  const slash: number[] = [];
+  const contacts: number[] = [];
+  // Bind the counter to the actual run RNG, excluding the bot and independent scenery streams.
+  const make = vi.spyOn(world, 'createWorld');
+  const sim = createSim();
+  const w = make.mock.results[0].value as world.World;
+  make.mockRestore();
+  const draws = new WeakMap<Rng, number>();
+  const next = Rng.prototype.next;
+  const spy = vi.spyOn(Rng.prototype, 'next').mockImplementation(function (this: Rng) {
+    draws.set(this, (draws.get(this) ?? 0) + 1);
+    return next.call(this);
+  });
+  try {
+    const { state } = sim;
+    const advance = openTape(sim, tape, seed, (input) => {
+      const events = sim.drainEvents();
+      for (const e of events) {
+        if (e.type === 'slash') slash.push(state.tick);
+        if (e.type === 'hit' && e.source === 'katana') contacts.push(state.tick);
+      }
+      const rng = { state: Reflect.get(w.rng, 'state'), draws: draws.get(w.rng) ?? 0 };
+      assert(Number.isInteger(rng.state));
+      const line = JSON.stringify({ input, events, rng, state }, serialize) + '\n';
+      hash.update(line);
+      if (collect) lines.push(line);
+    });
+    assert.equal(state.school, undefined);
+    assert.equal(state.biome, start.biome);
+    assert.equal(state.arms, start.arms);
+    assert.equal(state.player.autoSlash, true);
+    for (let tick = 1; tick <= ticks; tick++) {
+      assert(advance(), 'Tape ended before tick ' + tick);
+      assert.equal(state.tick, tick);
+    }
+    assert.equal(advance(), false);
+    assert.equal(state.school, undefined);
+    return {
+      lines, traceSha256: hash.digest('hex'), outcome: outcomeOf(state),
+      slashTicks: slash.slice(0, 3), katanaHitTicks: [...new Set(contacts)].slice(0, 3),
+    };
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+it('reproduces the ordinary 09d97f4 tape at 60 Hz and checks the local Node scorer', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'hk-u01-'));
+  try {
+    const { code, name } = await bundleRules();
+    const file = join(folder, 'rules.mjs');
+    writeFileSync(file, code);
+    const scorer = await import(/* @vite-ignore */ file);
+    const { tape, outcome } = record();
+    assert.deepEqual(tape, new Uint8Array(readFileSync('docs/ue5/ordinary-12345.tape')));
+    const save = process.env.HK_UE5_CAPTURE === '1';
+    const { lines, ...first } = trace(tape, save);
+    for (let i = 1; i < 3; i++) {
+      const { lines: ignored, ...again } = trace(tape, false);
+      assert.deepEqual(again, first, 'Replay ' + (i + 1));
+    }
+    assert.deepEqual(first.outcome, outcome);
+    assert.deepEqual(scorer.replay(tape, seed, ticks), outcome);
+    assert.deepEqual(first.slashTicks, [247, 291, 315]);
+    assert.deepEqual([outcome.wave, outcome.kills, outcome.points, outcome.time], [3, 77, 885, 60]);
+    const result = {
+      revision: '09d97f40b903b91ea73883817802f3e9f656b5d9', rules: name, rulesSha256: sha256(code),
+      ...start, autoSlash: true, hz: 60, ticks, tapeBytes: tape.length, tapeSha256: sha256(tape), ...first,
+    };
+    if (save) {
+      const dir = 'artifacts/ue5/u01';
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, 'ordinary.tape'), tape);
+      writeFileSync(join(dir, 'ticks.ndjson'), lines.join(''));
+      writeFileSync(join(dir, 'ordinary.json'), JSON.stringify(result, null, 2) + '\n');
+    }
+    assert.deepEqual(result, JSON.parse(readFileSync('docs/ue5/ordinary-12345.json', 'utf8')));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}, 60_000);
