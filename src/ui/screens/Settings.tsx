@@ -39,6 +39,7 @@ const PARTS: readonly { title: string; lines: readonly Line[] }[] = [
     lines: [
       { field: 'quality', label: 'Quality' },
       { field: 'temporal', label: 'Reuse water reflection', hint: 'Medium only. Reproject reflections for one frame during slow camera motion.' },
+      { field: 'distantLod', label: 'Distant geometry', hint: 'Simplify distant trees and outer stone detail on Medium and Low.' },
       { field: 'iceLut', label: 'Ice detail lookup', hint: 'Try cached crack patterns on Medium or Low. The pattern may shift slightly.' },
       { field: 'staticShadows', label: 'Cache static shadows', hint: 'Reuse stage depth under a stationary light on Medium or Low. Uses extra video memory.' },
       { field: 'targetFps', label: 'Target FPS', hint: 'Adaptive quality aims for this rate. It does not cap frames.' },

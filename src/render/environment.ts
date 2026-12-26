@@ -141,6 +141,7 @@ export class Environment {
   finisher = false;
   silkHits: Readonly<Record<'slash' | 'pierce' | 'crush', number>> | null = null;
   temporal = false;
+  distantLod = false;
   iceLut = false;
   staticShadows = false;
   adaptiveMirror = false;
