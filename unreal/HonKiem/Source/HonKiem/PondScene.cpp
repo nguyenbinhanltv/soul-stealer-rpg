@@ -1,4 +1,5 @@
 #include "PondScene.h"
+#include "PondMetrics.h"
 #include "PondPose.h"
 #include "PondMatch.h"
 #include "PondController.h"
@@ -62,6 +63,9 @@ namespace
 {
 bool WantsFight()
 {
+#if !UE_BUILD_SHIPPING
+    if (FParse::Param(FCommandLine::Get(), TEXT("HonKiemBenchmark"))) return true;
+#endif
     if (FParse::Param(FCommandLine::Get(), TEXT("HonKiemPlay"))) return true;
     for (const TCHAR* Flag : {TEXT("HonKiemPond"), TEXT("HonKiemPondCapture"), TEXT("HonKiemPoseCapture"),
                               TEXT("HonKiemProbeCapture"), TEXT("HonKiemProbe")})
@@ -199,19 +203,32 @@ void APondScene::BeginPlay()
     bCapture = bRoundCapture || FParse::Param(FCommandLine::Get(), TEXT("HonKiemControlsCapture")) ||
                FParse::Param(FCommandLine::Get(), TEXT("HonKiemPondCapture")) ||
                FParse::Param(FCommandLine::Get(), TEXT("HonKiemPoseCapture"));
+#if !UE_BUILD_SHIPPING
+    if (!bCapture && FParse::Param(FCommandLine::Get(), TEXT("HonKiemBenchmark")))
+    {
+        Metrics = MakeShared<FPondMetrics>();
+        if (!Metrics->Begin())
+        {
+            UE_LOG(LogTemp, Error, TEXT("Pond workload needs rendering"));
+            SetActorTickEnabled(false);
+            FPlatformMisc::RequestExitWithStatus(false, 1);
+            return;
+        }
+    }
+#endif
     auto* Controller = GetWorld()->GetFirstPlayerController();
     if (!LoadPond() || !Controller)
     {
         UE_LOG(LogTemp, Error, TEXT("Pond load failed. Run stage.py --install-preview before cooking."));
         SetActorTickEnabled(false);
-        if (bCapture) FPlatformMisc::RequestExitWithStatus(false, 1);
+        if (bCapture || Metrics) FPlatformMisc::RequestExitWithStatus(false, 1);
         return;
     }
     if (!Match) Parts[TEXT("husk")]->SetRelativeLocation(FVector(178, -185, 0));
     Illuminate(FVector(5, 6, 11), FColor(255, 220, 202), 3.1f, true);
     Illuminate(FVector(-5, -6, 6), FColor(157, 184, 218), 1.0f, false);
     Controller->SetViewTarget(this);
-    if (Match && !bCapture) Match->Paused = Match->Intro = true;
+    if (Match && !bCapture && !Metrics) Match->Paused = Match->Intro = true;
     bPreparing = Match.IsValid() && (!bCapture || bRoundCapture) && FApp::CanEverRender();
     WarmStart = FPlatformTime::Seconds();
     UE_LOG(LogTemp, Display, TEXT("Pond ready: %d parts, %d clips"), Parts.Num(), Clips.Num());
@@ -263,7 +280,7 @@ bool APondScene::WaitForDrawables()
                FPlatformTime::Seconds() - WarmStart, Match->Round.Tick);
         return false;
     }
-    if (bRoundCapture && FPlatformTime::Seconds() - WarmStart > 120)
+    if ((bRoundCapture || Metrics) && FPlatformTime::Seconds() - WarmStart > 120)
     {
         UE_LOG(LogTemp, Error, TEXT("Pond blocked on %d render proxies"), Waiting);
         SetActorTickEnabled(false);
