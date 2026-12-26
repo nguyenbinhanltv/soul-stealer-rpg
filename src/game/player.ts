@@ -249,7 +249,8 @@ function landSlash(w: World): void {
     if (!within(arc, distance, aside, enemy.radius)) continue;
     // In still water he sees every opening.
     const crit = w.rng.chance(opening) || drawn || isStill(w);
-    const damage = SLASH.damage * power * player.damageMul * (crit ? SLASH.critMul : 1);
+    const stance = w.state.stance === 'Edge' ? 1.25 : w.state.stance === 'Guard' ? .85 : 1;
+    const damage = SLASH.damage * stance * power * player.damageMul * (crit ? SLASH.critMul : 1);
     if (strikeEnemy(w, enemy, { damage, dirX, dirZ, push, stagger, poise, crit, source: 'katana' }) && form === FORMS.rise) toss(w, enemy);
     if (crit) opened.push(enemy);
   }

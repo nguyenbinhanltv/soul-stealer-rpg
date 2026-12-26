@@ -101,7 +101,7 @@ export function turnsAside(w: World, enemy: Enemy): boolean {
   player.pushX = (-dirX / away) * PARRY.recoil;
   player.pushZ = (-dirZ / away) * PARRY.recoil;
   const chain = w.arts && player.action === 'guard' ? answer(w.arts, w.state.tick, w.state.stats.damageTaken) : undefined;
-  const power = chain === 3 ? 2 : 1;
+  const power = (chain === 3 ? 2 : 1) * (w.state.stance === 'Guard' ? 1.5 : w.state.stance === 'Edge' ? .8 : 1);
   setAction(player, 'parry', PARRY.lasts);
   // The next blow may be answered at once, and so may this one: with the third cut.
   player.restless = 0;

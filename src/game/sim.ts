@@ -311,6 +311,7 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   w.before = w.lastId;
   w.invulnerable = false;
   w.pattern = undefined;
+  delete state.stance;
   delete state.decoy;
   w.glass = false;
   w.arts = undefined;
@@ -457,7 +458,7 @@ export function createSim(): Sim & { capture():()=>void } {
     },
     debug: {
       glass: () => { w.glass = true; },
-      arts: () => { w.arts = swordArts(); },
+      arts: () => { w.arts = swordArts(); w.state.stance = 'Edge'; },
       drill: (pattern, formation) => {
         w.pattern = pattern;
         if (formation) w.state.formation.id = formation;
