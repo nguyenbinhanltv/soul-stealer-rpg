@@ -1,4 +1,5 @@
 /** The ronin: running, dashing, and the katana. */
+import { combatPool } from './combatPool';
 import { constrain } from './arena';
 import { isWatched } from './army';
 import { isBonded } from './bonds';
@@ -236,9 +237,12 @@ function landSlash(w: World): void {
   const form = formIn(player);
   const { damage: power, push, stagger } = drawn ? IAIDO : (form ?? { damage: SLASH.comboMul[player.combo], push: SLASH_PUSH, stagger: 0 });
   const poise = drawn ? IAIDO.poise : 0;
-  const arc = form ?? { range, halfAngle, halfWidth: 0 };
+  const scratch = combatPool(w);
+  scratch.arc.range = range;
+  scratch.arc.halfAngle = halfAngle;
+  const arc = form ?? scratch.arc;
   const opening = SLASH.critChance + GIFTS.thunder.crit * blessings.thunder;
-  const opened: Enemy[] = [];
+  const { opened, blow } = scratch;
   player.slashLanded = true;
   for (const enemy of enemies) {
     if (!isHittable(enemy)) continue;
@@ -251,10 +255,18 @@ function landSlash(w: World): void {
     const crit = w.rng.chance(opening) || drawn || isStill(w);
     const stance = w.state.stance === 'Edge' ? 1.25 : w.state.stance === 'Guard' ? .85 : 1;
     const damage = SLASH.damage * stance * power * player.damageMul * (crit ? SLASH.critMul : 1);
-    if (strikeEnemy(w, enemy, { damage, dirX, dirZ, push, stagger, poise, crit, source: 'katana' }) && form === FORMS.rise) toss(w, enemy);
+    blow.damage = damage;
+    blow.dirX = dirX;
+    blow.dirZ = dirZ;
+    blow.push = push;
+    blow.stagger = stagger;
+    blow.poise = poise;
+    blow.crit = crit;
+    if (strikeEnemy(w, enemy, blow) && form === FORMS.rise) toss(w, enemy);
     if (crit) opened.push(enemy);
   }
   callLightning(w, opened);
+  opened.length = 0;
   if (player.combo === 2) loose(w, player.slashFacing);
   const bellX = TOLL.x - player.x;
   const bellZ = TOLL.z - player.z;

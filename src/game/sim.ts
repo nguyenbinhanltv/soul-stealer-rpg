@@ -1,4 +1,5 @@
 /** Puts the simulation together: one step per tick, resets, and the debug shortcuts. */
+import { combatPool, releaseReturn, releaseShot } from './combatPool';
 import { updateArmy } from './army';
 import { ageIce, updateIce } from './ice';
 import { addBlade, dropWeakest, updateArsenal } from './arsenal';
@@ -237,6 +238,8 @@ function clearField(w: World): void {
   const { state, director } = w;
   state.enemies.length = 0;
   state.orbs.length = 0;
+  for (const bolt of state.projectiles) releaseShot(w, bolt);
+  for (const bolt of state.returned) releaseReturn(w, bolt);
   state.projectiles.length = 0;
   state.returned.length = 0;
   state.telegraphs.length = 0;
@@ -434,6 +437,7 @@ function callOrdeal(w: World, rank: number): void {
 
 export function createSim(): Sim & { capture():()=>void } {
   const w = createWorld();
+  combatPool(w);
   showTitle(w);
   return {
     state: w.state,

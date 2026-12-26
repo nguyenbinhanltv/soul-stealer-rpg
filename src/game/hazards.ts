@@ -1,4 +1,5 @@
 /** Things on the field that can hurt the ronin: painted warnings, bolts, shockwaves and walls of water. */
+import { blankShot, combatPool, releaseShot } from './combatPool';
 import { ARENA, DRAGON, OBSTACLES, PLAYER, TICK } from './config';
 import { Math } from './exact';
 import { EPSILON, length, removeWhere } from './math';
@@ -113,23 +114,20 @@ export function fireBolt(
   radius: number,
   damage: number,
 ): void {
-  w.state.projectiles.push({
-    id: nextId(w),
-    ownerId: owner.id,
-    kind,
-    x,
-    y,
-    z,
-    px: x,
-    py: y,
-    pz: z,
-    vx: Math.sin(angle) * speed,
-    vz: Math.cos(angle) * speed,
-    radius,
-    age: 0,
-    damage,
-    spent: false,
-  });
+  const bolt = combatPool(w).shots.pop() ?? blankShot();
+  bolt.id = nextId(w);
+  bolt.ownerId = owner.id;
+  bolt.kind = kind;
+  bolt.x = bolt.px = x;
+  bolt.y = bolt.py = y;
+  bolt.z = bolt.pz = z;
+  bolt.vx = Math.sin(angle) * speed;
+  bolt.vz = Math.cos(angle) * speed;
+  bolt.radius = radius;
+  bolt.age = 0;
+  bolt.damage = damage;
+  bolt.spent = false;
+  w.state.projectiles.push(bolt);
 }
 
 function hitsStone(bolt: Projectile): boolean {
@@ -158,8 +156,10 @@ function updateBolts(w: World): void {
   const { projectiles } = w.state;
   let kept = 0;
   for (const bolt of projectiles) {
-    if (moveBolt(w, bolt)) emit(w, { type: 'projectileEnd', x: bolt.x, y: bolt.y, z: bolt.z, kind: bolt.kind });
-    else projectiles[kept++] = bolt;
+    if (moveBolt(w, bolt)) {
+      emit(w, { type: 'projectileEnd', x: bolt.x, y: bolt.y, z: bolt.z, kind: bolt.kind });
+      releaseShot(w, bolt);
+    } else projectiles[kept++] = bolt;
   }
   projectiles.length = kept;
 }
