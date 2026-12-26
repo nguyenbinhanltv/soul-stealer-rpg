@@ -212,6 +212,8 @@ void APondScene::BeginPlay()
     Illuminate(FVector(-5, -6, 6), FColor(157, 184, 218), 1.0f, false);
     Controller->SetViewTarget(this);
     if (Match && !bCapture) Match->Paused = Match->Intro = true;
+    bPreparing = Match.IsValid() && (!bCapture || bRoundCapture) && FApp::CanEverRender();
+    WarmStart = FPlatformTime::Seconds();
     UE_LOG(LogTemp, Display, TEXT("Pond ready: %d parts, %d clips"), Parts.Num(), Clips.Num());
 }
 
@@ -235,6 +237,34 @@ void APondScene::CalcCamera(float DeltaTime, FMinimalViewInfo& View)
     Settings.AutoExposureBias = -0.48f;
     Settings.bOverride_MotionBlurAmount = true;
     Settings.MotionBlurAmount = 0;
+}
+
+// Asset loads can finish before Metal has a drawable proxy. Keep tick zero and
+// reject gameplay input until every visible part can actually reach the renderer.
+bool APondScene::WaitForDrawables()
+{
+    int32 Waiting = 0;
+    for (const auto& Item : Parts)
+    {
+        auto* Part = Cast<UPrimitiveComponent>(Item.Value.Get());
+        if (Part && Part->IsVisible() && (Part->CheckPSOPrecachingAndBoostPriority() ||
+            !Part->IsRenderStateCreated() || !Part->GetSceneProxy())) ++Waiting;
+    }
+    if (Waiting > 0) StableFrames = 0;
+    else if (++StableFrames >= 3)
+    {
+        bPreparing = false;
+        UE_LOG(LogTemp, Display, TEXT("Pond drawables ready in %.3f s at tick %d"),
+               FPlatformTime::Seconds() - WarmStart, Match->Round.Tick);
+        return false;
+    }
+    if (bRoundCapture && FPlatformTime::Seconds() - WarmStart > 120)
+    {
+        UE_LOG(LogTemp, Error, TEXT("Pond blocked on %d render proxies"), Waiting);
+        SetActorTickEnabled(false);
+        FPlatformMisc::RequestExitWithStatus(false, 1);
+    }
+    return true;
 }
 
 void APondScene::Tick(float DeltaSeconds)
@@ -265,6 +295,7 @@ void APondScene::Tick(float DeltaSeconds)
             return;
         }
 #endif
+        if (bPreparing && WaitForDrawables()) return;
         if (!bRoundCapture || ++Frames >= 90) RunMatch(DeltaSeconds);
         return;
     }

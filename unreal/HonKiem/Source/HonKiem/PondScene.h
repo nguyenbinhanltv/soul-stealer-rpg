@@ -19,7 +19,8 @@ class APondScene : public AActor
 public:
     APondScene();
     static bool Requested();
-    bool AcceptsInput() const { return Match.IsValid() && !bRoundCapture; }
+    bool AcceptsInput() const { return Match.IsValid() && !bPreparing && !bRoundCapture; }
+    bool IsPreparing() const { return bPreparing; }
     FPondMatch* GetMatch() const { return Match.Get(); }
     FVector WorldPoint(const FVector& Local) const;
     virtual void BeginPlay() override;
@@ -49,6 +50,10 @@ private:
     TSharedPtr<FPondPose> SecondHusk;
     bool SetupMatch(const TSharedPtr<FJsonObject>& Objects);
     void RunMatch(double Dt);
+    bool WaitForDrawables();
+    bool bPreparing = false;
+    int32 StableFrames = 0;
+    double WarmStart = 0;
     bool bRoundCapture = false;
     int32 TestRound = 0;
     int32 SavedTick = 0;
