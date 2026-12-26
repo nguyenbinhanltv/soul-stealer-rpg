@@ -44,6 +44,26 @@ export class PracticeStats {
   private readonly intervals = new Float32Array(3600);
   private samples = 0;
   private last = 0;
+  readonly timeline:{tick:number;event:string}[]=[];
+  private action = '';
+  private pending = -1;
+  observe(tick:number, p:PlayerState, dash:boolean, slash:boolean) {
+    const log=(event:string)=>{
+      if(this.timeline.length>=80)this.timeline.shift();
+      this.timeline.push({tick,event});
+    };
+    if(dash){ this.pending=tick; log('Dash requested'); }
+    if(slash && !this.held) log('Slash requested');
+    if(this.pending>=0 && tick-this.pending>=12){log('Dash expired');this.pending=-1;}
+    if(this.action!==p.action){
+      if(p.action==='dash'||p.action==='issen'){
+        if(this.pending>=0) log('Dash accepted after '+(tick-this.pending)+' ticks');
+        this.pending=-1;
+      }
+      log((this.action||'Start')+' → '+p.action);
+      this.action=p.action;
+    }
+  }
   hits = 0;
   parries = 0;
   reactions = 0;

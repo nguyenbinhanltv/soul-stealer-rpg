@@ -16,7 +16,8 @@ import { cutStalks, stalkInReach } from './grove';
 import { bringHome, cutOf, landsAt, tendSword } from './iaido';
 import { coldPace, isOnIce } from './ice';
 import { isFlashing, landIssen, pass, tryIssen } from './issen';
-import { heedCall, isCalling } from './myriad';
+import { BUFFER, dashWindow, canStartSlash } from './actionTimeline';
+import { heedCall } from './myriad';
 import { approach, clamp, countDown, EPSILON, length, lerp, share, smoothstep, turnBetween, turnTowards } from './math';
 import { keepsGuard, tryGuard, watchBlades } from './parry';
 import { refreshMultipliers } from './progression';
@@ -33,7 +34,7 @@ import { cutWhirls, dashIn, paceIn, whirlInReach } from './wind';
 import { emit, findEnemy, type Enemy, type Player, type World } from './world';
 
 /** A key pressed this much too early still counts. */
-const BUFFER = 0.2;
+
 /** The combo goes on if the next slash starts within this pause. */
 const COMBO_PAUSE = 0.55;
 /** Share of the running speed left during each action. */
@@ -58,11 +59,12 @@ export function updatePlayer(w: World, input: PlayerInput): void {
   if (input.formation) changeFormation(w);
   if (input.dash) {
     player.dashBuffer = BUFFER;
-    if (w.dashAim) {
+    w.bufferedAim = input.preciseDash ? {x:0,z:1,moving:false} : w.dashAim;
+    if (w.bufferedAim) {
       const size = length(input.moveX, input.moveZ);
-      w.dashAim.moving = wantsToMove(input);
-      w.dashAim.x = w.dashAim.moving ? input.moveX / size : Math.sin(player.facing);
-      w.dashAim.z = w.dashAim.moving ? input.moveZ / size : Math.cos(player.facing);
+      w.bufferedAim.moving = wantsToMove(input);
+      w.bufferedAim.x = w.bufferedAim.moving ? input.moveX / size : Math.sin(player.facing);
+      w.bufferedAim.z = w.bufferedAim.moving ? input.moveZ / size : Math.cos(player.facing);
     }
   }
   if (input.slash && !player.slashHeld && !tryGuard(w)) player.slashBuffer = BUFFER;
@@ -71,7 +73,7 @@ export function updatePlayer(w: World, input: PlayerInput): void {
   player.volleyHeld = input.volleyHeld;
   if (input.wheel) player.wheelBuffer = BUFFER;
   heedCall(w, input.myriad);
-  if (player.dashBuffer > 0 && player.dashCooldownLeft === 0 && !isFlashing(player) && !isCalling(w)) startDash(w, input);
+  if (dashWindow(w) === 'execute') startDash(w, input);
   progress(w, input);
   turn(w, input);
   move(w, input);
@@ -112,9 +114,9 @@ const wantsToMove = (input: PlayerInput) => length(input.moveX, input.moveZ) > 0
 function startDash(w: World, input: PlayerInput): void {
   const { player } = w.state;
   const size = length(input.moveX, input.moveZ);
-  const moving = w.dashAim?.moving ?? wantsToMove(input);
-  player.dashX = w.dashAim?.x ?? (moving ? input.moveX / size : Math.sin(player.facing));
-  player.dashZ = w.dashAim?.z ?? (moving ? input.moveZ / size : Math.cos(player.facing));
+  const moving = w.bufferedAim?.moving ?? wantsToMove(input);
+  player.dashX = w.bufferedAim?.x ?? (moving ? input.moveX / size : Math.sin(player.facing));
+  player.dashZ = w.bufferedAim?.z ?? (moving ? input.moveZ / size : Math.cos(player.facing));
   player.dashBuffer = 0;
   player.dashCooldownLeft = player.dashCooldown;
   player.dashStruck.length = 0;
@@ -137,7 +139,7 @@ function progress(w: World, input: PlayerInput): void {
   if (player.action === 'slash' && player.slashLanded && player.actionTime < landsAt(player) + DIPPER.sweep) deflect(w);
   if (player.action === 'issen') landIssen(w);
   if (player.actionDuration > 0 && player.actionTime >= player.actionDuration - EPSILON) finishAction(w, input);
-  if (player.action !== 'idle' && player.action !== 'run' && player.action !== 'sheathe') return;
+  if (!canStartSlash(player.action)) return;
   if (w.state.phase === 'playing' && (trySlash(w, input) || tendSword(w, wantsToMove(input)))) return;
   const stance = wantsToMove(input) && player.heldBy === 0 ? 'run' : 'idle';
   if (player.action !== stance) setAction(player, stance);

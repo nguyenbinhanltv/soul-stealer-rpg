@@ -14,7 +14,7 @@ import type { ArmsId, BiomeId, PlayerInput, RunOptions, Sim, SimDebug } from './
 
 /** Hands off. A key that is missing here is an error to the compiler, so none can be forgotten on the tape. */
 const nothing = (): PlayerInput => ({ moveX: 0, moveZ: 0, slash: false, dash: false, dashHeld: false, volley: false, volleyHeld: false, wheel: false, myriad: false, formation: false, cycleTarget: false, toggleAuto: false });
-type Key = Exclude<keyof PlayerInput, 'moveX' | 'moveZ'>;
+type Key = Exclude<keyof PlayerInput, 'moveX' | 'moveZ' | 'preciseDash'>;
 const KEYS = Object.keys(nothing()).filter((key) => key !== 'moveX' && key !== 'moveZ') as Key[];
 
 /** The stick has this many steps each way. 70 of 99 is the root of a half to four digits, so walking slantwise loses nothing. */
@@ -147,7 +147,9 @@ export function recorded(sim: Sim): RecordedSim {
     step(input) {
       const x = restoring ? Math.round(input.moveX * STEPS) : stepsOf(input.moveX);
       const z = restoring ? Math.round(input.moveZ * STEPS) : stepsOf(input.moveZ);
-      let keys = 0;
+      // Append a flag above all legacy key bits. Historical tapes use live aim.
+      steady.preciseDash = !!input.preciseDash && input.dash;
+      let keys = steady.preciseDash ? 1 << KEYS.length : 0;
       for (let i = 0; i < KEYS.length; i++) {
         steady[KEYS[i]] = input[KEYS[i]];
         if (input[KEYS[i]]) keys |= 1 << i;
@@ -242,6 +244,7 @@ export function openTape(sim: Sim, bytes: Uint8Array, seed: number): () => boole
       }
       if (head & SEASON) sim.setBiome(BIOME_ORDER[reader.byte(BIOME_ORDER.length - 1)]);
       for (let i = 0; i < KEYS.length; i++) input[KEYS[i]] = ((head >> (2 + i)) & 1) === 1;
+      input.preciseDash = !!(head & (1 << (2 + KEYS.length)));
       left = reader.number();
     }
     left--;
