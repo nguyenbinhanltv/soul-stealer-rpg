@@ -84,7 +84,12 @@ bool FPondMatch::Start(bool Automatic)
         if (!Foes[I] || !Blades[I] || !View.Motion.Setup(*Foes[I], false)) return false;
     }
     DrawBlades();
-    return DrawHero(0) && DrawHusks();
+    // GameApp evaluates the title pose before the first update. Its 0.45 s
+    // transition is visible even in a fresh offline run with no menu delay.
+    FPondAct Opening;
+    Opening.Clip = TEXT("title");
+    Hero->Mesh->SetRelativeLocationAndRotation(ActorLocation, FQuat(FVector::UpVector, -Facing));
+    return Motion.Update(0, Opening, Facing, 0) && DrawHusks();
 }
 
 void FPondMatch::AdvanceStep(hk::Input Command, int32 Batch)

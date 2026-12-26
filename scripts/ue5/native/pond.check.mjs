@@ -11,22 +11,10 @@ import { bundleRules } from '../../rules';
 import { outcomeOf } from '../../../src/game/replay';
 import { openTape, recorded } from '../../../src/game/tape';
 import * as world from '../../../src/game/world';
-import { createBlade, rememberPose } from '../../../src/game/blade';
-import { resetFan, snapToFan } from '../../../src/game/fan';
-import { updateToll } from '../../../src/game/toll';
-import { updateBlades } from '../../../src/game/volley';
 import { BLESSING_ORDER, TICK } from '../../../src/game/config';
-import { spawnEnemy } from '../../../src/game/enemies/common';
-import { updateEnemies } from '../../../src/game/enemies';
-import { advanceWarnings } from '../../../src/game/hazards';
-import { updateLock } from '../../../src/game/lock';
-import { updateOrbs } from '../../../src/game/orbs';
-import { updatePlayer } from '../../../src/game/player';
-import { drainFervor, refreshMultipliers } from '../../../src/game/progression';
 import { Rng } from '../../../src/game/rng';
-import { flow } from '../../../src/game/still';
-import { createPlayer, createWorld } from '../../../src/game/world';
 import { Bot, IDLE } from '../../../tests/bot';
+import { training } from './training.mjs';
 
 const acts = ['idle', 'run', 'sheathe', 'recall', 'slash', 'dash', 'hurt', 'dead', 'cast', 'guard', 'parry', 'ride'];
 const gaits = ['spawn', 'idle', 'move', 'windup', 'attack', 'recover', 'hurt', 'stagger', 'death'];
@@ -73,51 +61,13 @@ function snapshot(world, phase, events) {
 // Assemble only the ordinary pond systems under test, in sim.ts order.
 // Neither side starts the wave director or a school session.
 function run({ observe, ticks = 3600, seed = 12345, spawn = [-1.8, 5, 2.4, 6.5], auto = true, armed = false, choose = () => [0, 0, 0] }) {
-  const w = createWorld(), s = w.state, p = s.player = createPlayer(0.4);
-  s.phase = 'playing';
-  p.autoSlash = auto;
-  refreshMultipliers(w);
-  w.rng = new Rng(seed);
-  if (armed) {
-    s.blades.push(createBlade(w, 'slash', 1, 0), createBlade(w, 'pierce', 1, 1));
-    resetFan(w);
-    for (const b of s.blades) snapToFan(w, b);
-  }
-  spawnEnemy(w, 'husk', spawn[0], spawn[1]);
-  spawnEnemy(w, 'husk', spawn[2], spawn[3]);
-  w.events.length = 0;
+  const { w, step } = training(seed, spawn, auto, armed);
+  const s = w.state;
   const input = [[seed, ...spawn, +auto, +armed]], expected = [], cuesAt = [];
   for (let i = 0; i < ticks; i++) {
     const [x, z, buttons] = choose(s, i + 1);
     input.push([x, z, buttons]);
-    const advance = flow(w);
-    s.tick++;
-    s.time += TICK;
-    p.actionTime += TICK;
-    // sim.ts advances flash on every tick, including ordinary still water.
-    for (const foe of s.enemies) foe.flash = Math.max(0, foe.flash - TICK / 0.18);
-    for (const b of s.blades) {
-      rememberPose(b);
-      b.phaseTime += TICK;
-    }
-    if (advance) {
-      for (const e of s.enemies) e.animTime += TICK;
-      advanceWarnings(w);
-    }
-    updatePlayer(w, { ...IDLE, moveX: x / 99, moveZ: z / 99, slash: !!(buttons & 1),
-      dash: !!(buttons & 2), dashHeld: !!(buttons & 4), volley: !!(buttons & 8), toggleAuto: !!(buttons & 512), preciseDash: !!(buttons & 1024) });
-    if (advance) updateEnemies(w);
-    const dead = s.phase === 'dead';
-    if (!dead) {
-      updateLock(w, !!(buttons & 256));
-      if (armed) updateBlades(w);
-      updateToll(w, 0);
-      updateOrbs(w);
-      drainFervor(w);
-      refreshMultipliers(w);
-    }
-    const won = !dead && !s.enemies.length && !s.orbs.length && s.stats.kills === 2;
-    if (won) w.events.push({ type: 'won' });
+    const { dead, won } = step(x, z, buttons);
     const events = w.events.splice(0).filter(e => cues.includes(e.type));
     observe?.(s, events);
     cuesAt.push(...events.map(e => [s.tick, e.type, e.enemyId ?? 0, e.damage ?? e.combo ?? e.value ?? 0]));
