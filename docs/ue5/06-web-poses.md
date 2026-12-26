@@ -53,3 +53,9 @@ Hai lần nhập độc lập trên M4, macOS 15.1, UE 5.6.1 Editor với NullRH
 Trên máy có UE 5.6.1 chạy `python3 scripts/ue5/stage.py --install-preview` từ thư mục gốc. Lệnh tự chạy lại cả hai tiến trình Editor, kiểm tra thời lượng, tư thế và đường dẫn gói. Nó tạo `unreal/HonKiem/Content/Generated/` sau khi đối chiếu SHA-256 bản sao từng gói. `PondData/Scene.json` đi cùng gói cook và giữ các đường dẫn UE, tư thế gắn cùng tên khớp. Các gói sinh lại được nằm ngoài Git.
 
 Nếu đã có thư mục đích, lệnh dừng để bảo toàn các gói hiện tại. Dùng một worktree mới cho lần so sánh tiếp theo. Có thể dùng `--import-glb --source-keys` riêng để đo lại mà không ghi vào Content. Phép kiểm tra trước khi chép chưa xác nhận các shader, tham chiếu lúc chạy hay hình ảnh cuối.
+
+## Cảnh hồ mùa xuân
+
+Dùng `-game -HonKiemPond` với UnrealEditor hoặc `-game -HonKiemPondCapture` để lấy ảnh rồi thoát. Cần tạo lại Content trống theo lệnh ở trên. Lần nhập này có thêm vật liệu màu đỉnh cho Husk, cảnh, cây, chuông và ba gói cho mặt nước, vầng sáng và nhiễu. Tọa độ cây và đèn lấy từ các mốc của diorama. Nhiễu 256 × 256 lấy từ hàm web trước khi chuyển sang TGA không mất dữ liệu.
+
+Đã chạy UnrealEditor 5.6.1 ở chế độ game, Metal, Apple M4, 1280 × 720. Nhật ký xác nhận 43 thành phần và 38 clip, đã chụp được cảnh sau khi biên dịch shader. Đã sửa cảnh báo vật liệu lá trên mesh vẽ theo lô và kiểm tra lại sau một lần nhập mới. Phép thử dùng nhánh màu trời của nước, chưa có phản chiếu động hay sóng do giao tranh. Ánh sáng phụ, sương và phơi sáng đang được đối chiếu. Ảnh này chưa xác nhận bản cook hoặc chất lượng trên thiết bị khác.

@@ -214,6 +214,8 @@ def main():
     if args.install_preview:
         from preview import bundle, publish
         run_job(folder, args.engine, 'editor_surface.py', 'surface')
+        subprocess.run(['node', str(ROOT / 'scripts/ue5/spring.mjs'), str(folder)], cwd=ROOT, check=True)
+        run_job(folder, args.engine, 'editor_spring.py', 'spring')
         project = ROOT / 'unreal/HonKiem'
         (project / 'Saved').mkdir(exist_ok=True)
         print('Preview:', publish(folder, project, bundle(folder, manifest, recipe)))

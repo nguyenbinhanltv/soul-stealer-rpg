@@ -22,6 +22,7 @@ def master(name, two_sided):
     require(material, name)
     material.set_editor_property('two_sided', two_sided)
     material.set_editor_property('used_with_skeletal_mesh', True)
+    material.set_editor_property('used_with_instanced_static_meshes', True)
 
     def node(kind, x, y):
         return M.create_material_expression(material, kind, x, y)
