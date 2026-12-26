@@ -29,7 +29,9 @@ static void Snapshot(const PondRound& R)
     for (const auto& E : R.Foes)
         Fields(E.Id, E.Pose.X, E.Y, E.Pose.Z, E.Pose.VX, E.Pose.VZ, E.Facing, E.Life.HP,
                E.Life.Push.X, E.Life.Push.Z, E.Life.SteadyLeft, int(E.Anim), E.Age, E.Duration,
-               E.Thrown, E.Grounded, E.Surging, E.Warning.Id, E.Warning.Age);
+               E.Thrown, E.Grounded, E.Surging ? E.Surging->Left : -1,
+               E.Surging ? E.Surging->Struck[0] : 0, E.Surging ? E.Surging->Struck[1] : 0,
+               E.Surging ? E.Surging->Struck[2] : 0, E.Surging ? E.Surging->Struck[3] : 0, E.Warning.Id, E.Warning.Age);
     Fields(R.Souls.size());
     for (const auto& O : R.Souls)
         Fields(O.Id, int(O.Phase), O.X, O.Y, O.Z, O.Flight.VX, O.Flight.VY, O.Flight.VZ,
@@ -108,7 +110,7 @@ static int Replay(const char* File)
         Run.Step(Command);
         const auto& A = Run.Combat.Arsenal;
         Fields(Run.Timer, Run.Fighting, Run.Director.Remaining, Run.Director.Timer,
-               A.Gauge, A.Need, A.Edge, A.Gained, A.Surplus, A.ManifestLeft, A.MergeLeft, A.Merges);
+               A.Gauge, A.Need, A.Edge, A.Gained, A.Surplus, A.ManifestLeft, A.MergeLeft, A.Merges, Run.Combat.WheelReady);
         std::cout << ' ';
         Snapshot(Run.Combat);
     }

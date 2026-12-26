@@ -25,7 +25,7 @@ const acts = ['idle', 'run', 'sheathe', 'recall', 'slash', 'dash', 'hurt', 'dead
 const gaits = ['spawn', 'idle', 'move', 'windup', 'attack', 'recover', 'hurt', 'stagger', 'death'];
 const cues = ['slash', 'dash', 'guard', 'parry', 'enemyWindup', 'enemyAttack', 'hit', 'kill', 'playerHit',
   'dodge', 'still', 'devour', 'playerDeath', 'won', 'tossed', 'landed', 'collide', 'sheathe', 'lock',
-  'volleyLaunch', 'bladeLaunch', 'bladeImpact', 'recallStart', 'bladeReturn', 'counter', 'autoSlash', 'sheathed', 'runStart', 'waveStart', 'enemySpawn', 'gaugeFull', 'edgeFull', 'bladeGained', 'bladeMerged', 'groundImpact', 'recallCleave', 'crescent'];
+  'volleyLaunch', 'bladeLaunch', 'bladeImpact', 'recallStart', 'bladeReturn', 'counter', 'autoSlash', 'sheathed', 'runStart', 'waveStart', 'enemySpawn', 'gaugeFull', 'edgeFull', 'bladeGained', 'bladeMerged', 'groundImpact', 'recallCleave', 'crescent', 'wheelReady'];
 
 function pairSnapshot(w) {
   const { blades, volley: v, player } = w.state;
@@ -49,7 +49,7 @@ function snapshot(world, phase, events) {
     p.parrySide, +p.drawn, +p.slashLanded, p.combo, p.nextCombo, p.slashTarget, p.slashFacing, ['fall', 'thrust', 'whirl', 'rise'].indexOf(p.form),
     world.state.lockId, +world.volley.manualLock, enemies.length, ...enemies.flatMap(e => [e.id, e.x, e.y, e.z, e.vx, e.vz, e.facing, e.hp, e.pushX, e.pushZ,
       e.steadyLeft, gaits.indexOf(e.anim), e.animTime, e.animDuration, e.thrown, e.groundedLeft,
-      +!!e.surge, e.warning?.id ?? 0, e.warning?.time ?? 0]),
+      e.surge?.left ?? -1, ...[0, 1, 2, 3].map(i => e.surge?.struck[i] ?? 0), e.warning?.id ?? 0, e.warning?.time ?? 0]),
     orbs.length, ...orbs.flatMap(o => [o.id, ['burst', 'hover', 'homing'].indexOf(o.phase), o.x, o.y, o.z,
       o.vx, o.vy, o.vz, o.value, o.age, o.phaseAge, o.hoverFor, o.homeFor, o.bend]),
     world.state.crescents.length, ...world.state.crescents.flatMap(c =>
@@ -208,7 +208,7 @@ it('completes both automatic recalls when the first volley misses', () => {
 });
 
 it('advances the spring tape from the title with no injected world state', () => {
-  const file = 'docs/ue5/ordinary-12345.tape', limit = 666;
+  const file = 'docs/ue5/ordinary-12345.tape', limit = 870;
   const make = vi.spyOn(world, 'createWorld');
   const sim = createSim(), w = make.mock.results[0].value;
   make.mockRestore();
@@ -225,7 +225,7 @@ it('advances the spring tape from the title with no injected world state', () =>
     const wave = w.state.wave;
     const expected = [wave.timer, +(wave.phase === 'fighting'), wave.remaining, w.director.groupTimer,
       w.state.soul.gauge, w.state.soul.need, w.state.soul.edge, w.arsenal.gained,
-      w.arsenal.surplus, w.arsenal.manifestLeft, w.arsenal.mergeLeft, w.state.stats.merges,
+      w.arsenal.surplus, w.arsenal.manifestLeft, w.arsenal.mergeLeft, w.state.stats.merges, +w.state.wheel.ready,
       ...snapshot(w, 0, e)];
     const actual = rows[i].trim().split(' ').map(Number);
     const j = expected.findIndex((n, k) => !Object.is(n, actual[k]));
