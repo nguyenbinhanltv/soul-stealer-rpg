@@ -52,7 +52,7 @@ export class Latecomer implements SceneSystem {
 
   onEvent(event: GameEvent, sim: Readonly<SimState>): void {
     if (this.stage.visible) this.inner?.onEvent?.(event, sim);
-    else if (asksForLate(sim)) this.missed.push(event);
+    else if (this.ctx.waitingFor?.(this.name) ?? asksForLate(sim)) this.missed.push(event);
   }
 
   update(frame: FrameInfo, sim: Readonly<SimState>): void {

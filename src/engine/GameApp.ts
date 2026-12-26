@@ -26,7 +26,8 @@ import { Ladder } from '../net/ladder';
 import { createActorSystems } from '../render/actors';
 import { Flinch } from '../render/actors/flinch';
 import { LoadedAssets } from '../render/assets';
-import { asksForLate, Latecomer } from '../render/late';
+import { AssetScheduler, family, groups } from './AssetScheduler';
+import { Latecomer } from '../render/late';
 import { Sight } from '../render/beyond';
 import { CameraRig } from '../render/camera';
 import { foxAnchors } from '../render/actors/tails';
@@ -334,6 +335,10 @@ export class GameApp implements GameCommands {
       this.assets = assets;
       const { renderer, scene, camera, env, anchors } = this;
       const ctx: RenderContext = { renderer, scene, camera, env, anchors, dragon: { present: false, mouth: new Vector3(), spine: [] }, giant: { present: false, mouth: new Vector3(), brow: new Vector3(), heart: new Vector3(), palms: [new Vector3(), new Vector3()], splashes: [] }, fox: foxAnchors(), stages: { own: new Stage(), rival: new Stage() }, meter: this.meter, panels: [], assets, quality: settingsFor(this.settings.quality, window.devicePixelRatio, this.governor.given) };
+      ctx.waitingFor = name => {
+        const pack = family(name);
+        return pack === 'guardians' ? !!this.sim.state.guard.guardian : this.scheduler.needed(this.sim.state) === pack;
+      };
       this.ctx = ctx;
       const world = createWorldSystems(ctx);
       const actors = createActorSystems(ctx);
@@ -352,7 +357,9 @@ export class GameApp implements GameCommands {
       this.mark('title');
       this.hud.set({ screen: 'title', progress: 1 });
       this.startFrames();
-      void this.loadLate(assets, async () => { await Promise.all([actors.loadBosses(), vfx.loadEffects()]); });
+      void this.loadLate(assets, async () => { await Promise.all([actors.loadBosses(), vfx.loadEffects()]); }).catch(error => {
+        if (!this.disposed) this.hud.set({ screen:'error', error: String(error) });
+      });
     } catch (error) {
       if (this.disposed || this.lost) return;
       this.hud.set({ screen: 'error', error: error instanceof Error ? error.message : String(error) });
@@ -360,34 +367,51 @@ export class GameApp implements GameCommands {
   }
 
   /** Brings in those who are met later in a run, while he looks at the title or is already fighting. */
+  private readonly scheduler = new AssetScheduler();
   private async loadLate(assets: LoadedAssets, loadCode: () => Promise<void>): Promise<void> {
     const { signal } = this.abort;
-    for (let pause = 2; ; pause = Math.min(30, pause * 2)) {
+    const code = loadCode().then(() => true, () => false);
+    let pause = 2;
+    while (!signal.aborted) {
+      const pack = this.scheduler.next(this.sim.state);
+      if (!pack) break;
       try {
-        // Wait for both before retrying so no two downloads race for the same model.
-        const [code, models] = await Promise.allSettled([loadCode(), assets.loadLate(signal, fraction => {
-          const percent = Math.floor(fraction * 100);
-          const preparing = percent === 100 ? 'Preparing shaders…' : 'Encounter · ' + percent + '%';
+        await assets.loadLate(signal, fraction => {
+          const preparing = pack + ' · ' + Math.floor(fraction * 100) + '%';
           if (this.hud.get().preparing !== preparing) this.hud.set({ preparing });
-        })]);
-        if (signal.aborted) return;
-        if (code.status === 'rejected') {
-          // Browsers may cache failed module imports until the next navigation.
-          this.pause();
-          this.hud.set({ screen: 'error', error: 'The next part of the game failed to load. Check your connection and reload.' });
-          return;
-        }
-        if (models.status === 'rejected') throw models.reason;
-        break;
+        }, groups[pack]);
       } catch {
         if (signal.aborted) return;
         this.hud.set({ preparing: 'Download paused · retrying in ' + pause + 's' });
-        await new Promise((resolve) => setTimeout(resolve, pause * 1000));
+        await new Promise(resolve => setTimeout(resolve,pause*1000));
+        pause = Math.min(30,pause*2);
+        continue;
       }
+      if (signal.aborted) return;
+      if (!await code) {
+        this.pause();
+        this.hud.set({screen:'error', error:'Encounter code failed to load. Check the connection and reload.'});
+        return;
+      }
+      pause = 2;
+      this.hud.set({preparing:'Preparing shaders…'});
+      await this.prepareGroup(pack);
+      if (signal.aborted) return;
+      this.scheduler.ready.add(pack);
+      this.mark('ready.' + pack);
     }
-    const late = this.systems.filter((system) => system instanceof Latecomer);
+    if (signal.aborted) return;
+    await this.prepareGroup('guardians');
+    if (signal.aborted) return;
+    this.mark('encounters');
+    this.complete = true;
+    this.hud.set({ awaits: false });
+  }
+
+  private async prepareGroup(pack: ReturnType<typeof family>): Promise<void> {
+    const late = this.systems.filter((system) => system instanceof Latecomer).filter(system => family(system.name) === pack);
     const encounters = new Group();
-    encounters.name = 'encounters';
+    encounters.name = 'encounters.' + pack;
     this.scene.add(encounters);
     // Yield between small batches instead of sleeping 30 ms per system.
     let deadline = 0;
@@ -406,9 +430,6 @@ export class GameApp implements GameCommands {
     if (this.disposed) return;
     this.post.castOnce(this.scene, this.camera, encounters);
     for (const system of late) system.show(this.sim.state);
-    this.mark('encounters');
-    this.complete = true;
-    this.hud.set({ awaits: false });
   }
 
   /** Until a stutter would not matter: nobody is about, or the fight waits for just this. */
@@ -421,7 +442,7 @@ export class GameApp implements GameCommands {
 
   /** The fight asks for somebody whose model is not there yet. */
   private get held(): boolean {
-    return !this.complete && asksForLate(this.sim.state);
+    return !this.complete && (!!this.scheduler.needed(this.sim.state) || !!this.sim.state.guard.guardian);
   }
 
   /** Goes on where the loss of the graphics context broke off. three uploads everything again by itself. */
