@@ -83,9 +83,12 @@ void APondController::ReadControls(FPondMatch& Game)
         - Down.Contains(EKeys::A) - Down.Contains(EKeys::Left) - Down.Contains(EKeys::Gamepad_DPad_Left);
     Direction.Z += Down.Contains(EKeys::S) + Down.Contains(EKeys::Down) + Down.Contains(EKeys::Gamepad_DPad_Down)
         - Down.Contains(EKeys::W) - Down.Contains(EKeys::Up) - Down.Contains(EKeys::Gamepad_DPad_Up);
+    Direction.X += Game.Touch.Axis.X;
+    Direction.Z += Game.Touch.Axis.Z;
     Game.Axis = Direction;
     Game.Held = 0;
     for (const auto& Key : Down) Game.Held |= ButtonFor(Key);
+    for (const auto& Pair : Game.Touch.Held) Game.Held |= Pair.Value;
 }
 
 bool APondController::InputKey(const FInputKeyEventArgs& Params)
@@ -99,6 +102,11 @@ bool APondController::InputKey(const FInputKeyEventArgs& Params)
         Params.Event == IE_Pressed || Params.Event == IE_DoubleClick;
     if (Press && !Down.Contains(Key))
     {
+        if (Key == EKeys::LeftMouseButton)
+        {
+            float X, Y;
+            if (GetMousePosition(X, Y) && MenuPress(*Game, FVector2D(X, Y))) return true;
+        }
         if (Key == EKeys::P || Key == EKeys::Escape || Key == EKeys::Gamepad_Special_Right)
         {
             if (Game->Round.State == hk::RoundState::Playing)
@@ -114,10 +122,7 @@ bool APondController::InputKey(const FInputKeyEventArgs& Params)
         {
             if (Game->Round.State != hk::RoundState::Playing || Game->Paused)
             {
-                ResetControls();
-                if (Game->Round.State != hk::RoundState::Playing && !Game->Start(Game->Round.Hero.AutoSlash))
-                    UE_LOG(LogTemp, Error, TEXT("Pond restart failed"));
-                Game->Paused = Game->Intro = false;
+                ContinueGame(*Game);
                 return true;
             }
         }

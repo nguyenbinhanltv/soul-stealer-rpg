@@ -64,6 +64,9 @@ bool APondScene::SetupMatch(const TSharedPtr<FJsonObject>& Objects)
         UE_LOG(LogTemp, Error, TEXT("Pond ink missing. Run ink.py --install before cooking."));
         return false;
     }
+#if !UE_BUILD_SHIPPING
+    if (FParse::Param(FCommandLine::Get(), TEXT("HonKiemTouchPreview"))) NewMatch->Touch.Visible = true;
+#endif
     Match = NewMatch;
     return true;
 }

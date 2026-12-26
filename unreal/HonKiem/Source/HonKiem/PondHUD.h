@@ -28,6 +28,7 @@ private:
                bool Display = false, bool Center = false);
     void Gauge(float X, float Y, float Width, float Height, double Part, const FLinearColor& Tint);
     void Menu(const FPondMatch& Match);
+    void Thumbs(const FPondMatch& Match);
     void Vitals(const FPondMatch& Match);
     void Targets(const APondScene& Scene, const FPondMatch& Match);
 };

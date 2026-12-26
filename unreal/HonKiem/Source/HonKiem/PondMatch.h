@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "PondRoninMotion.h"
-#include "Sim/PondInput.h"
+#include "PondTouch.h"
 #include "Sim/PondRound.h"
 
 class FPondPose;
@@ -32,6 +32,7 @@ class FPondMatch
 public:
     hk::PondRound Round;
     hk::CombatClock Clock;
+    FPondTouch Touch;
     hk::PondInput Keys;
     hk::Stick Axis;
     uint16 Held = 0;
