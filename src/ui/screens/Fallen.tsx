@@ -95,7 +95,7 @@ export function Fallen({ game, open }: MenuScreenProps<GameCommands>) {
       <WaveReached />
       <RunFigures />
       <div className="fallen__entry" inert={!armed}>
-        {practice ? <PracticeResult /> : <Signature game={game} />}
+        {practice ? <PracticeResult game={game} /> : <Signature game={game} />}
       </div>
       <div className="menu__actions" inert={!armed}>
         <Button ref={again} primary onClick={() => game.again()}>

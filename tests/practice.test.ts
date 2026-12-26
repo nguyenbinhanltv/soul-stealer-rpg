@@ -34,3 +34,13 @@ it('excludes pauses, reports uncapped stalls and rolls over at 3600 intervals', 
   for (let i = 1; i <= 3600; i++) log.frame(7200 + 20 * i);
   expect(log.summary()).toMatchObject({ frames: 3600, fps: 50, low: 50 });
 });
+
+it('exports chronological intervals and counts the time discarded by the frame cap', () => {
+  const log = new PracticeStats();
+  for (let i = 1; i <= 3601; i++) log.frame(i * 10);
+  log.frame(36050);
+  log.discard(0.05);
+  expect(log.intervalsMs().at(-1)).toBe(40);
+  expect(log.intervalsMs()).toHaveLength(3600);
+  expect(log.summary().droppedTicks).toBe(3);
+});

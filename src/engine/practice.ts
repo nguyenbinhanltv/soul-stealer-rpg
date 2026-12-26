@@ -5,6 +5,7 @@ export interface Practice {
   biome: BiomeId;
   blade: BladeArchetype | 'standard';
   safe: boolean;
+  diagnostics?: boolean;
 }
 
 export function rehearse(sim: Sim, { wave, biome, blade, safe }: Practice): void {
@@ -22,6 +23,17 @@ export class PracticeStats {
   private samples = 0;
   private last = 0;
   hits = 0;
+  private lostMs = 0;
+
+  discard(seconds: number): void {
+    this.lostMs += Math.max(0, seconds) * 1000;
+  }
+
+  intervalsMs(): number[] {
+    const count = Math.min(this.samples, this.intervals.length);
+    const start = this.samples - count;
+    return Array.from({ length: count }, (_, i) => this.intervals[(start + i) % this.intervals.length]);
+  }
 
   frame(now: number): void {
     if (this.last && now > this.last) this.intervals[this.samples++ % this.intervals.length] = now - this.last;
@@ -43,7 +55,7 @@ export class PracticeStats {
       if (i >= frames - slow) tail += times[i];
     }
     return {
-      frames, hits: this.hits,
+      frames, hits: this.hits, droppedTicks: Math.floor(this.lostMs * 0.06 + 1e-6),
       fps: total ? Math.round(10000 * frames / total) / 10 : null,
       low: frames >= 100 ? Math.round(10000 * slow / tail) / 10 : null,
       p99ms: frames >= 100 ? Math.round(times[Math.ceil(frames * 0.99) - 1] * 10) / 10 : null,

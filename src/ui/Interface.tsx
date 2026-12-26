@@ -41,6 +41,7 @@ export function Interface({ game }: { game: PlayableGame | null }) {
   const screen = useHud((s) => s.screen);
   const ladder = useHud((s) => s.ladderOpen);
   const settings = useHud((s) => s.settingsOpen);
+  const preparing = useHud(s => s.preparing);
   const awaits = useHud((s) => s.awaits);
   const warning = useHud((s) => s.settings.warning);
   const entrance = useHud((s) => s.entrance);
@@ -69,7 +70,7 @@ export function Interface({ game }: { game: PlayableGame | null }) {
       )}
       {awaits && (
         <p className="awaits" role="status">
-          Still on its way
+          {preparing}
         </p>
       )}
       <Fading when={screen === 'loading'}>{() => <Loading />}</Fading>

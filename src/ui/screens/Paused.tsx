@@ -53,7 +53,7 @@ export function Paused({ game, open, touch }: MenuScreenProps<GameCommands>) {
           Paused
         </h2>
         {duel ? <DuelSummary kind={duel} /> : <RunSummary />}
-        <PracticeResult />
+        <PracticeResult game={game} />
         <div className="menu__actions">
           <Button ref={resume} primary hint={touch ? undefined : 'Esc'} onClick={() => game.resume()}>
             Resume

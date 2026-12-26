@@ -22,6 +22,7 @@ export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
     { label: 'Season', options: seasons, value: setup.biome, change: (id: string) => set({ ...setup, biome: id as Practice['biome'] }) },
     { label: 'Starting wave', options: waves, value: String(setup.wave), change: (id: string) => set({ ...setup, wave: Number(id) }) },
     { label: 'Extra tier V blade', options: blades, value: setup.blade, change: (id: string) => set({ ...setup, blade: id as Practice['blade'] }) },
+    { label: 'Benchmark', options: [option('normal', 'Frame time'), option('gpu', 'GPU timing')], value: setup.diagnostics ? 'gpu' : 'normal', change: (id: string) => set({ ...setup, diagnostics: id === 'gpu' }) },
     { label: 'Damage', options: protection, value: setup.safe ? 'safe' : 'normal', change: (id: string) => set({ ...setup, safe: id === 'safe' }) },
   ];
   return (
@@ -40,7 +41,7 @@ export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
               </div>
             ))}
           </section>
-          <p className="settings__hint">Pause to check frame times. Restart repeats the same encounter.</p>
+          <p className="settings__hint">Pause to export JSON. GPU timing may slow the game and needs browser support.</p>
         </div>
         <div className="settings__foot">
           <Button ref={begin} primary onClick={() => game.practice(setup)}>Practice</Button>
@@ -51,7 +52,7 @@ export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
   );
 }
 
-export function PracticeResult() {
+export function PracticeResult({ game }: { game: GameCommands }) {
   const sample = useHud(s => s.sample);
   const practice = useHud(s => s.practice);
   if (!practice || !sample) return null;
@@ -60,6 +61,7 @@ export function PracticeResult() {
       Sandbox · {practice.safe ? 'Invincible' : sample.hits + ' hits'} · {sample.frames} frames
       <br />
       {sample.fps ?? '–'} FPS · {sample.low === null ? '1% low after 100 frames' : sample.low + ' FPS 1% low · ' + sample.p99ms + ' ms p99'}
+      <br />{sample.droppedTicks} dropped ticks · <button type="button" onClick={() => game.exportBenchmark()}>Export JSON</button>
     </p>
   );
 }
