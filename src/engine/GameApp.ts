@@ -742,6 +742,8 @@ export class GameApp implements GameCommands {
     if (profile) {
       this.sim.startRun({seed: options.seed ?? 321, biome: options.biome, arms: this.hud.get().arms});
       this.sim.debug.school(profile.presets[profile.active], profile.effects);
+      // Show the new equipment on the first drawn frame, even after a throttled title.
+      this.hudTimer = 0;
     } else rehearse(this.sim, options);
     this.hud.set({stance:this.sim.state.stance,benchNote:undefined});
     this.setOut(options);

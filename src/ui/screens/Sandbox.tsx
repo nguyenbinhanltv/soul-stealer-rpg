@@ -50,7 +50,8 @@ export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
             <p className="settings__label">Practice without changing your records or rank. Every fifth wave brings a boss.</p>
             {school && <button type="button" className="school-link" onClick={() => {
               const title = document.getElementById('school-title');
-              title?.focus({ preventScroll: true });
+              const control = title?.parentElement?.querySelector('summary') ?? title;
+              control?.focus({ preventScroll: true });
               title?.scrollIntoView({ block: 'start' });
             }}>Sword School · Skills &amp; progression ↓</button>}
           </section>
