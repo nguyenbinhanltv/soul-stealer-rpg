@@ -183,7 +183,7 @@ struct PondVolley
             const bool Wound = SlashFamily && Foe.Life.Souls == 1;
             if (Wound) ++Foe.Life.Souls;
             Hit(Foe, Strike{Foe.Id, DX, DZ, Damage, (SlashFamily ? 3.5 : 3) * 0.8,
-                            SlashFamily ? 0.15 : 0.2, false, false}, Wound);
+                            SlashFamily ? 0.15 : 0.2, false, false}, Wound, B.Slot, Returning);
         }
     }
 

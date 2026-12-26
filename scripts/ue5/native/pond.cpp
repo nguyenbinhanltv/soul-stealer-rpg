@@ -21,7 +21,7 @@ static void Snapshot(const PondRound& R)
            P.Pose.X, P.Pose.Z, P.Pose.VX, P.Pose.VZ, P.Push.X, P.Push.Z, P.Facing,
            int(P.Act), P.Age, P.Duration, P.Home, P.Calm, P.AutoSlash, P.SlashBuffer, P.DashBuffer,
            P.SlashHeld, P.Restless, P.Invulnerable, P.DodgeLeft, P.DashLeft, P.ComboLeft,
-           K.Drawn, K.Landed, K.Combo, K.NextCombo, K.Target, K.Facing, int(K.Style));
+           R.ParrySide, K.Drawn, K.Landed, K.Combo, K.NextCombo, K.Target, K.Facing, int(K.Style));
     Fields(R.Target.Id, R.Target.Manual, R.Foes.size());
     for (const auto& E : R.Foes)
         Fields(E.Id, E.Pose.X, E.Y, E.Pose.Z, E.Pose.VX, E.Pose.VZ, E.Facing, E.Life.HP,
@@ -46,7 +46,7 @@ static void Snapshot(const PondRound& R)
         }
     }
     Fields(R.Events.size());
-    for (const auto& E : R.Events) Fields(int(E.Type), E.Foe, E.Value, E.Critical);
+    for (const auto& E : R.Events) Fields(int(E.Type), E.Foe, E.Value, E.Critical, E.Type == PondCue::Hit ? int(E.Source) : 0, E.CutIndex);
     std::cout << '\n';
 }
 
