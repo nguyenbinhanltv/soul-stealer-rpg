@@ -30,3 +30,14 @@ Tự khóa địch gần nhất trong 13 m, đổi địch khi gần hơn quá 1
 ## Song Kiếm xuất phát
 
 Đã đối chiếu 3.600 tick bay theo đội hình Khổng Tước, bao gồm đổi hướng và thu cánh khi lướt. Thử riêng 48 tình huống cho Nguyệt Đao và Kinh Lôi cấp 1, hai phía và ba làn. So từng tick vị trí, hướng, vận tốc, góc cuộn, độ xoay, mốc chạm, dừng và trở lại với các hàm trong `src/game/flight.ts`. Đích đổi vị trí khi kiếm đang bay và người chơi di chuyển khi gọi về. Đã kiểm tra thu sớm và chạm biên. Đây là phép thử quỹ đạo, chưa xác minh sát thương của kiếm bay trong trận.
+
+## Phóng và thu Song Kiếm
+
+Mặc định `PondRound` dành ID 1 và 2 cho cặp kiếm trước khi tạo hai Husk. Phép thử cận chiến trước đó vẫn dùng `WithPair=false`. Đã so thêm bốn trận theo từng tick, cả hai lượt chạy sau đặt lại. Mỗi trận chạy riêng thuật toán web và C++ với cùng seed và cùng lệnh.
+
+- Phóng ở 42 và yêu cầu thu ở 49. Kiếm chờ cả hai đáp xong mới về ở 101, Tương Khắc cho thêm hồn và thắng ở 268.
+- Phóng chưa khóa ở 1. Tự thu ở 158, phóng lại ở 350 và thắng ở 440. Thu được bốn hồn.
+- Lưu lệnh phóng trong khi lướt, đổi khóa khi kiếm bay. Thắng ở 220.
+- Phóng trước khi có đích rồi chạy khỏi hai địch. Cả hai kiếm trở về đủ hai lần. Ronin chết ở tick 1.999.
+
+Các thử nghiệm dùng thao tác nhấn ngắn trong Khổng Tước, chưa bao gồm giữ nút để chỉ đích, kiếm cấp cao, đội hình khác, kỹ năng đặc biệt hoặc vật phẩm.

@@ -1,6 +1,9 @@
 import { strict as assert } from 'node:assert';
 import { spawnSync } from 'node:child_process';
 import { it } from 'vitest';
+import { createBlade, rememberPose } from '../../../src/game/blade';
+import { resetFan, snapToFan } from '../../../src/game/fan';
+import { updateBlades } from '../../../src/game/volley';
 import { TICK } from '../../../src/game/config';
 import { spawnEnemy } from '../../../src/game/enemies/common';
 import { updateEnemies } from '../../../src/game/enemies';
@@ -17,7 +20,19 @@ import { IDLE } from '../../../tests/bot';
 const acts = ['idle', 'run', 'sheathe', 'recall', 'slash', 'dash', 'hurt', 'dead', 'cast', 'guard', 'parry'];
 const gaits = ['spawn', 'idle', 'move', 'windup', 'attack', 'recover', 'hurt', 'stagger', 'death'];
 const cues = ['slash', 'dash', 'guard', 'parry', 'enemyWindup', 'enemyAttack', 'hit', 'kill', 'playerHit',
-  'dodge', 'still', 'devour', 'playerDeath', 'won', 'tossed', 'landed', 'collide', 'sheathe', 'lock'];
+  'dodge', 'still', 'devour', 'playerDeath', 'won', 'tossed', 'landed', 'collide', 'sheathe', 'lock',
+  'volleyLaunch', 'bladeLaunch', 'bladeImpact', 'recallStart', 'bladeReturn', 'counter'];
+
+function pairSnapshot(w) {
+  const { blades, volley: v, player } = w.state;
+  if (!blades.length) return [];
+  return [w.state.time, ['ready', 'flying', 'recalling', 'cooldown'].indexOf(v.phase),
+    player.volleyBuffer, w.volley.age, +w.volley.recallWanted, v.cooldownLeft, w.fan.yaw, w.fan.yawSpeed, w.fan.fold,
+    ...blades.flatMap(b => [['orbit', 'aim', 'flight', 'hold', 'recall'].indexOf(b.phase),
+      b.phaseTime, b.delay, b.targetId, b.side, b.lane, b.headX, b.headZ, b.aimX, b.aimZ,
+      b.span, b.duration, b.flown, b.beyond, +b.landed, b.x, b.y, b.z, b.dx, b.dy, b.dz, b.vx, b.vy, b.vz,
+      b.spin, b.roll, b.struck[0] ?? 0, b.struck[1] ?? 0])];
+}
 
 function snapshot(world, phase, events) {
   const { player: p, stats, soul, still: c, enemies, orbs, tick } = world.state;
@@ -32,22 +47,28 @@ function snapshot(world, phase, events) {
       +!!e.surge, e.warning?.id ?? 0, e.warning?.time ?? 0]),
     orbs.length, ...orbs.flatMap(o => [o.id, ['burst', 'hover', 'homing'].indexOf(o.phase), o.x, o.y, o.z,
       o.vx, o.vy, o.vz, o.value, o.age, o.phaseAge, o.hoverFor, o.homeFor, o.bend]),
-    events.length, ...events.flatMap(e => [cues.indexOf(e.type), e.type === 'slash' ? p.slashTarget : e.enemyId ?? 0,
+    ...pairSnapshot(world),
+    events.length, ...events.flatMap(e => [cues.indexOf(e.type), e.type === 'slash' ? p.slashTarget : e.enemyId ?? e.bladeId ?? 0,
       e.combo ?? e.damage ?? e.value ?? e.otherId ?? 0, +!!e.crit])];
 }
 
 // Assemble only the ordinary pond systems under test, in sim.ts order.
-// Neither side starts the wave director, orbiting blades or a school session.
-function run({ seed = 12345, spawn = [-1.8, 5, 2.4, 6.5], auto = true, choose = () => [0, 0, 0] }) {
+// Neither side starts the wave director or a school session.
+function run({ seed = 12345, spawn = [-1.8, 5, 2.4, 6.5], auto = true, armed = false, choose = () => [0, 0, 0] }) {
   const w = createWorld(), s = w.state, p = s.player = createPlayer(0.4);
   s.phase = 'playing';
   p.autoSlash = auto;
   refreshMultipliers(w);
   w.rng = new Rng(seed);
+  if (armed) {
+    s.blades.push(createBlade(w, 'slash', 1, 0), createBlade(w, 'pierce', 1, 1));
+    resetFan(w);
+    for (const b of s.blades) snapToFan(w, b);
+  }
   spawnEnemy(w, 'husk', spawn[0], spawn[1]);
   spawnEnemy(w, 'husk', spawn[2], spawn[3]);
   w.events.length = 0;
-  const input = [[seed, ...spawn, +auto]], expected = [], cuesAt = [];
+  const input = [[seed, ...spawn, +auto, +armed]], expected = [], cuesAt = [];
   for (let i = 0; i < 3600; i++) {
     const [x, z, buttons] = choose(s, i + 1);
     input.push([x, z, buttons]);
@@ -55,16 +76,21 @@ function run({ seed = 12345, spawn = [-1.8, 5, 2.4, 6.5], auto = true, choose = 
     s.tick++;
     s.time += TICK;
     p.actionTime += TICK;
+    for (const b of s.blades) {
+      rememberPose(b);
+      b.phaseTime += TICK;
+    }
     if (advance) {
       for (const e of s.enemies) e.animTime += TICK;
       advanceWarnings(w);
     }
     updatePlayer(w, { ...IDLE, moveX: x / 99, moveZ: z / 99, slash: !!(buttons & 1),
-      dash: !!(buttons & 2), toggleAuto: !!(buttons & 512), preciseDash: !!(buttons & 1024) });
+      dash: !!(buttons & 2), volley: !!(buttons & 8), toggleAuto: !!(buttons & 512), preciseDash: !!(buttons & 1024) });
     if (advance) updateEnemies(w);
     const dead = s.phase === 'dead';
     if (!dead) {
       updateLock(w, !!(buttons & 256));
+      if (armed) updateBlades(w);
       updateOrbs(w);
       drainFervor(w);
       refreshMultipliers(w);
@@ -140,4 +166,33 @@ it('cycles locks in bearing order without changing the ordinary katana target', 
   const ids = cuesAt.filter(e => e[1] === 'lock').map(e => e[2]);
   assert.ok(ids.length > 10 && ids.every((id, i) => i === 0 || id !== ids[i - 1]));
   assert.equal(types.at(-1), 'won');
+});
+
+it('casts once at a locked Husk, queues an early return and counters with the sabre', () => {
+  const { types } = run({ armed: true, choose: (_, t) => [0, 0, t === 42 || t === 49 ? 8 : 0] });
+  assert.equal(types.filter(t => t === 'bladeLaunch').length, 2);
+  assert.equal(types.filter(t => t === 'bladeReturn').length, 2);
+  assert.ok(types.includes('counter'));
+  assert.equal(types.at(-1), 'won');
+});
+
+it('fires blind on spawn, then recalls automatically and casts again after cooldown', () => {
+  const { cuesAt, s } = run({ armed: true, auto: false,
+    choose: (_, t) => [0, 0, t === 1 || t === 350 ? 8 : 0] });
+  assert.deepEqual(cuesAt.filter(e => ['recallStart', 'volleyLaunch', 'won'].includes(e[1])).map(e => e.slice(0, 2)),
+    [[1, 'volleyLaunch'], [158, 'recallStart'], [350, 'volleyLaunch'], [440, 'won']]);
+  assert.equal(s.soul.devoured, 4);
+});
+
+it('keeps a cast buffered through dash recovery and switches locks in flight', () => {
+  const { types } = run({ armed: true, spawn: [0, 6.1, 1.5, 6.5],
+    choose: (_, t) => [t < 110 ? 32 : 0, 0, t === 37 ? 2 : t === 46 || t === 95 ? 8 : t === 64 ? 256 : 0] });
+  assert.ok(types.includes('volleyLaunch') && types.includes('dash') && types.includes('lock'));
+});
+
+it('completes both automatic recalls when the first volley misses', () => {
+  const { types } = run({ armed: true, auto: false, spawn: [-8, -7, 8, -7],
+    choose: (_, t) => [0, t > 112 && t < 205 ? 99 : 0, t === 1 || t === 370 ? 8 : 0] });
+  assert.equal(types.filter(t => t === 'recallStart').length, 2);
+  assert.equal(types.filter(t => t === 'bladeReturn').length, 4);
 });

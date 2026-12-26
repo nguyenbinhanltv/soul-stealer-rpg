@@ -14,6 +14,7 @@ struct Modifiers
     double DashCooldown = 0.85;
     bool Still = false;
     const Mark* Threat = nullptr;
+    const Mark* Locked = nullptr;
 };
 
 struct Ronin
@@ -105,7 +106,7 @@ struct Ronin
         if (Act != Stance) SetAction(Stance);
     }
 
-    void Turn(const Input& Command, bool Moving, const Mark* Foe)
+    void Turn(const Input& Command, bool Moving, const Mark* Foe, const Mark* Locked)
     {
         const bool Aiming = Act == Action::Slash || Act == Action::Guard || Act == Action::Parry;
         if (Act == Action::Slash && Foe && Foe->Alive && !Sword.Landed)
@@ -113,6 +114,11 @@ struct Ronin
         double Way;
         if (Aiming) Way = Sword.Facing;
         else if (Act == Action::Dash) Way = exact::Atan2(DashWay.X, DashWay.Z);
+        else if (Act == Action::Cast)
+        {
+            if (!Locked) return;
+            Way = exact::Atan2(Locked->X - Pose.X, Locked->Z - Pose.Z);
+        }
         else if (Moving && Act != Action::Hurt) Way = exact::Atan2(Command.MoveX(), Command.MoveZ());
         else return;
         const double Part = 1 - exact::Exp(-(Aiming ? 32.0 : 17.0) * TickSeconds);
@@ -215,7 +221,7 @@ struct Ronin
         if (Duration > 0 && Age >= Duration - Epsilon && !(Act == Action::Guard && Stats.Threat)) Finish();
         Choose(Command, Targets, Moving, Stats.Speed * (AutoSlash ? 1 : 1.25));
         const auto* Foe = Find(Targets);
-        Turn(Command, Moving, Foe);
+        Turn(Command, Moving, Foe, Stats.Locked);
         Move(Command, Moving, Foe);
     }
 };

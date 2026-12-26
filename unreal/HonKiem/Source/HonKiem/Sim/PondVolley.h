@@ -1,0 +1,240 @@
+#pragma once
+
+#include "PondLock.h"
+#include "SwordFlight.h"
+
+namespace hk
+{
+enum class PairPhase { Ready, Flying, Recalling, Cooldown };
+enum class BladePhase { Orbit, Aim, Flight, Hold, Recall };
+enum class PairEvent { VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn };
+
+struct PondBlade : SwordFlight
+{
+    BladePhase Phase = BladePhase::Orbit;
+    int TargetId = 0;
+    std::array<int, 2> Struck{};
+
+    void Begin(BladePhase Next)
+    {
+        Phase = Next;
+        PhaseTime = 0;
+    }
+
+    void Retarget(std::span<const PondHusk> Foes, bool Tracking)
+    {
+        if (!TargetId) return;
+        const auto* Enemy = PondLock{TargetId}.Find(Foes);
+        if (!Enemy || !Enemy->Alive())
+        {
+            Enemy = PondLock::Nearest(Foes, Aim.X, Aim.Z, 5);
+            TargetId = Enemy ? Enemy->Id : 0;
+        }
+        if (!Enemy) return;
+        if (!Tracking)
+        {
+            Aim = {Enemy->Pose.X, Enemy->Pose.Z};
+            return;
+        }
+        const double X = Enemy->Pose.X - Aim.X, Z = Enemy->Pose.Z - Aim.Z;
+        const double Gap = Length(X, Z);
+        const double Part = Gap > 0.25 ? 0.25 / Gap : 1;
+        Aim.X += X * Part;
+        Aim.Z += Z * Part;
+    }
+
+    void AimAt(const Body& P)
+    {
+        const double X = Aim.X - P.X, Z = Aim.Z - P.Z;
+        const double Gap = std::max(0.5, Length(X, Z)), NX = X / Gap, NZ = Z / Gap;
+        const double Aside = (0.5 - Slot) * 0.36;
+        Spring({P.X + NZ * Aside + NX * 0.15, 2.05 + 0.2 - 0.12 * Aside * Aside,
+                P.Z - NX * Aside + NZ * 0.15}, 21, 0.85, P.VX, P.VZ);
+        PointAt({NX, std::clamp((1.1 - Pose.Place.Y) / Gap, -0.5, 0.0), NZ},
+                1 - exact::Exp(-17 * TickSeconds));
+        Settle();
+    }
+};
+
+// Tap cast and recall in the ordinary two-Husk fixture. No school, blessings,
+// bonus tiers or director. Use stable foe IDs when a dead Husk leaves the list.
+struct PondVolley
+{
+    SwordFan Fan;
+    std::array<PondBlade, 2> Blades{};
+    PairPhase Phase = PairPhase::Ready;
+    double Time = 0, Buffer = 0, Age = 0, Cooldown = 0;
+    bool Wanted = false;
+
+    void Reset(const Ronin& Hero)
+    {
+        *this = {};
+        Fan.Yaw = Hero.Facing;
+        int Slot = 0;
+        for (auto& B : Blades)
+        {
+            B.Slot = Slot++;
+            B.Previous = B.Pose = Fan.Home(Hero.Pose, B.Slot, 0);
+        }
+    }
+
+    void BeginStep(const Input& Command)
+    {
+        Time += TickSeconds;
+        Buffer = Command.Down(Volley) ? 0.2 : CountDown(Buffer);
+        for (auto& B : Blades)
+        {
+            B.Previous = B.Pose;
+            B.PhaseTime += TickSeconds;
+        }
+    }
+
+    template<class Emit>
+    void Plan(Ronin& Hero, const PondLock& Lock, std::span<const PondHusk> Foes, RunRandom& Random, Emit Notify)
+    {
+        auto& P = Hero.Pose;
+        if (Phase == PairPhase::Ready)
+        {
+            if (Buffer == 0 || Hero.Act == Action::Dash) return;
+            Buffer = Age = 0;
+            Wanted = false;
+            Phase = PairPhase::Flying;
+            const auto* Target = Lock.Find(Foes);
+            if (!Target) Target = PondLock::Nearest(Foes, P.X, P.Z);
+            const int Side = Random.Sign();
+            for (auto& B : Blades)
+            {
+                B.Begin(BladePhase::Aim);
+                B.Delay = 0.28 + 0.06 * B.Slot;
+                B.Struck = {};
+                B.Side = Side;
+                B.Lane = 0;
+                B.TargetId = Target ? Target->Id : 0;
+                if (Target) B.Aim = {Target->Pose.X, Target->Pose.Z};
+                else
+                {
+                    const double X = P.X + exact::Sin(Hero.Facing) * 8, Z = P.Z + exact::Cos(Hero.Facing) * 8;
+                    const double Range = Length(X, Z);
+                    const double Fit = Range > 14 ? 14 / Range : 1;
+                    B.Aim = {X * Fit, Z * Fit};
+                }
+            }
+            Hero.SetAction(Action::Cast, 0.45);
+            Notify(PairEvent::VolleyLaunch, 0);
+        }
+        else if (Phase == PairPhase::Flying)
+        {
+            Age += TickSeconds;
+            if (Buffer > 0)
+            {
+                Wanted = true;
+                Buffer = 0;
+            }
+            if (!Wanted && Age < 2.6) return;
+            for (const auto& B : Blades) if (B.Phase != BladePhase::Hold) return;
+            int Left = 0, Right = 0;
+            const auto* Target = Lock.Find(Foes);
+            for (auto& B : Blades)
+            {
+                B.ReturnTo({P.X, P.Z});
+                B.Begin(BladePhase::Recall);
+                const double Aside = Target ? (Target->Pose.X - B.Pose.Place.X) * B.Head.Z -
+                                              (Target->Pose.Z - B.Pose.Place.Z) * B.Head.X : 0;
+                const bool GoLeft = std::abs(Aside) > 0.8 ? Aside > 0 : Left <= Right;
+                B.Side = GoLeft ? 1 : -1;
+                B.Lane = GoLeft ? Left++ : Right++;
+                B.Delay = 0.045 * B.Slot;
+                B.Struck = {};
+            }
+            Phase = PairPhase::Recalling;
+            if (Hero.Act == Action::Idle || Hero.Act == Action::Run || (Wanted && Hero.Act != Action::Dash))
+                Hero.SetAction(Action::Recall, 0.45);
+            Notify(PairEvent::RecallStart, 0);
+        }
+        else if (Phase == PairPhase::Recalling)
+        {
+            for (const auto& B : Blades) if (B.Phase == BladePhase::Recall) return;
+            Phase = PairPhase::Cooldown;
+            Cooldown = 2.2;
+        }
+        else
+        {
+            Cooldown = CountDown(Cooldown);
+            if (Cooldown == 0) Phase = PairPhase::Ready;
+        }
+    }
+
+    template<class Resolve>
+    void Cut(PondBlade& B, std::span<PondHusk> Foes, double Power, bool Returning, Resolve Hit)
+    {
+        const bool SlashFamily = B.Slot == 0;
+        for (auto& Foe : Foes)
+        {
+            const auto Already = [&](const PondBlade& Other) {
+                return Other.Struck[0] == Foe.Id || Other.Struck[1] == Foe.Id;
+            };
+            if (!Foe.Target().Hittable || Already(B) ||
+                B.DistanceToPath(Foe.Pose.X, Foe.Pose.Z) > (SlashFamily ? 1.15 : 0.7) + Foe.Radius) continue;
+            B.Struck[B.Struck[0] ? 1 : 0] = Foe.Id;
+            const double Speed = Length(B.V.X, B.V.Z);
+            const double DX = Speed > 0 ? B.V.X / Speed : 0, DZ = Speed > 0 ? B.V.Z / Speed : 1;
+            const double Gather = Returning ? 1.35 : Already(Blades[1 - B.Slot]) ? 1.1 : 1;
+            const double Damage = (SlashFamily ? 20 : 30) * Power * Gather * (SlashFamily ? 1.25 : 1);
+            const bool Wound = SlashFamily && Foe.Life.Souls == 1;
+            if (Wound) ++Foe.Life.Souls;
+            Hit(Foe, Strike{Foe.Id, DX, DZ, Damage, (SlashFamily ? 3.5 : 3) * 0.8,
+                            SlashFamily ? 0.15 : 0.2, false, false}, Wound);
+        }
+    }
+
+    template<class Emit, class Resolve>
+    void Advance(Ronin& Hero, const PondLock& Lock, std::span<PondHusk> Foes, double Power,
+                 RunRandom& Random, Emit Notify, Resolve Hit)
+    {
+        Fan.Advance(Hero);
+        Plan(Hero, Lock, Foes, Random, Notify);
+        for (auto& B : Blades)
+        {
+            switch (B.Phase)
+            {
+            case BladePhase::Orbit: B.Follow(Fan, Hero.Pose, Time); break;
+            case BladePhase::Aim:
+                B.Retarget(Foes, false);
+                B.AimAt(Hero.Pose);
+                if (B.PhaseTime >= B.Delay)
+                {
+                    B.Launch();
+                    B.Begin(BladePhase::Flight);
+                    Notify(PairEvent::BladeLaunch, B.Slot + 1);
+                }
+                break;
+            case BladePhase::Flight:
+            {
+                if (B.Beyond < 0) B.Retarget(Foes, true);
+                const bool Impact = B.Fly();
+                Cut(B, Foes, Power, false, Hit);
+                if (Impact) Notify(PairEvent::BladeImpact, B.Slot + 1);
+                if (B.Landed)
+                {
+                    B.Rest();
+                    B.Begin(BladePhase::Hold);
+                }
+                break;
+            }
+            case BladePhase::Hold: B.Linger(); break;
+            case BladePhase::Recall:
+            {
+                const bool Arrived = B.FlyHome(Fan.Home(Hero.Pose, B.Slot, Time));
+                if (B.PhaseTime > B.Delay) Cut(B, Foes, Power, true, Hit);
+                if (Arrived)
+                {
+                    B.Begin(BladePhase::Orbit);
+                    Notify(PairEvent::BladeReturn, B.Slot + 1);
+                }
+                break;
+            }
+            }
+        }
+    }
+};
+}
