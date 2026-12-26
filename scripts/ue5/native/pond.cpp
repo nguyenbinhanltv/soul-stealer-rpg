@@ -47,7 +47,7 @@ static void Snapshot(const PondRound& R)
     if (R.Pair)
     {
         const auto& V = *R.Pair;
-        Fields(V.Time, int(V.Phase), V.Buffer, V.Age, V.Wanted, V.Cooldown, V.Fan.Yaw, V.Fan.Rate, V.Fan.Fold);
+        Fields(V.Time, int(V.Phase), V.Buffer, V.Age, V.Wanted, V.Cooldown, V.Fan.Yaw, V.Fan.Rate, V.Fan.Fold, V.Blades.size());
         for (const auto& B : V.Blades)
         {
             const auto& Place = B.Pose.Place;
@@ -55,7 +55,8 @@ static void Snapshot(const PondRound& R)
             Fields(B.Id, int(B.Kind), B.Tier, B.PartnerId, B.SettleLeft, int(B.Phase), B.PhaseTime, B.Delay, B.TargetId, B.Side, B.Lane, B.Head.X, B.Head.Z,
                    B.Aim.X, B.Aim.Z, B.Span, B.Duration, B.Flown, B.Beyond, B.Landed,
                    Place.X, Place.Y, Place.Z, D.X, D.Y, D.Z, B.V.X, B.V.Y, B.V.Z,
-                   B.Spin, B.Pose.Roll, B.StrikeAt(0), B.StrikeAt(1));
+                   B.Spin, B.Pose.Roll, B.Struck.size());
+            for (const auto Id : B.Struck) Fields(Id);
         }
     }
     Fields(R.Events.size());
@@ -101,14 +102,16 @@ static int Replay(const char* File)
     if (!Opt || Opt->Biome != 0 || !Opt->AutoSlash || Opt->Arms != 0) return 4;
     SpringRun Run(12345);
     int Limit;
-    if (!(std::cin >> Limit)) return 5;
+    if (!(std::cin >> Limit) || Limit != 3600) return 5;
     std::cout << std::setprecision(17);
     for (int I = 0; I < Limit; ++I)
     {
         Input Command;
-        if (Reader.Next(Command, [](int) {}) != TapeResult::Step) return 6;
+        bool Change = false;
+        if (Reader.Next(Command, [&](int) { Change = true; }) != TapeResult::Step || Change) return 6;
         Run.Step(Command);
         const auto& A = Run.Combat.Arsenal;
+        Fields(Command.X, Command.Z, Command.Keys, Run.Combat.Random.Draws);
         Fields(Run.Timer, Run.Fighting, Run.Director.Remaining, Run.Director.Timer,
                A.Gauge, A.Need, A.Edge, A.Gained, A.Surplus, A.ManifestLeft, A.MergeLeft, A.Merges, Run.Combat.WheelReady);
         const auto& C = Run.Combat;
@@ -148,7 +151,8 @@ static int Replay(const char* File)
         std::cout << ' ';
         Snapshot(Run.Combat);
     }
-    return 0;
+    Input More;
+    return Reader.Next(More, [](int) {}) == TapeResult::End ? 0 : 7;
 }
 
 int main(int Argc, char** Argv)
