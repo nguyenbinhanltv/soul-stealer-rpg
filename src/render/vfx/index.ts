@@ -1,3 +1,4 @@
+import { createSchoolMarks } from './school';
 import { Latecomer } from '../late';
 /** Everything combat throws into the air. Each effect reads the simulation and writes into shared batches. */
 import type { RenderContext, SceneSystem } from '../contracts';
@@ -61,6 +62,7 @@ export function createVfxSystems(ctx: RenderContext) {
     new Latecomer(ctx, name, (stage) => effects[name]({ ...kit, ctx: stage }));
   const systems: SceneSystem[] = [
     createOpening(kit),
+    createSchoolMarks(kit),
     createTelegraphs(kit),
     createLockOn(kit),
     createPointing(kit),

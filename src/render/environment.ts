@@ -138,6 +138,7 @@ export class Environment {
   glareScale = 1;
   accents = false;
   patterns = false;
+  drawVolumes = false;
   finisher = false;
   silkHits: Readonly<Record<'slash' | 'pierce' | 'crush', number>> | null = null;
   temporal = false;

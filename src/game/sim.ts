@@ -19,7 +19,7 @@ import { resetFan, snapToFan } from './fan';
 import { direct, giveGround, hang, holdStill, presentBlade } from './gallery';
 import { updateFerry } from './ferry';
 import { growOn, updateGrove } from './grove';
-import { landsAt } from './iaido';
+import { armored, guardTicks } from './schoolCombat';
 import { canLink } from './actionTimeline';
 import { enroll } from './schoolBuild';
 import { swordArts } from './arts';
@@ -72,6 +72,10 @@ function beginTick(w: World, foesMove: boolean): void {
   const { state } = w;
   const { player } = state;
   state.tick++;
+  const school = state.school;
+  if (school && state.tick >= school.recoverAt && school.poise < school.stats.poise) {
+    school.poise = Math.min(school.stats.poise, school.poise + .5);
+  }
   if (state.decoy && state.tick >= state.decoy.until) delete state.decoy;
   state.time += TICK;
   player.px = player.x;
@@ -318,6 +322,7 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   w.before = w.lastId;
   w.invulnerable = false;
   w.pattern = undefined;
+  state.contact.tick = -100;
   delete state.school;
   delete state.stance;
   delete state.decoy;
@@ -388,9 +393,9 @@ function startDuel(w: World, kind: EnemyKind, seed = w.state.seed + 1): void {
   callOut(w, kind);
 }
 
-function drain(w: World): GameEvent[] {
+function drain(w: World, reuse?: GameEvent[]): GameEvent[] {
   const { events } = w;
-  w.events = [];
+  w.events = reuse && reuse.length === 0 && reuse !== events ? reuse : [];
   return events;
 }
 
@@ -447,7 +452,9 @@ function windows(w: World) {
     follow: school && school.followUntil >= tick ? school.followUntil - tick + 1 : 0,
     grace: school && school.graceUntil >= tick ? school.graceUntil - tick + 1 : 0,
     guarding: player.action==='guard',
-    strike: player.action==='slash' && player.slashLanded && player.actionTime < landsAt(player) + TICK,
+    precise: school ? guardTicks(school) : 0,
+    armored: !!school && !!school.poise && armored(school,player),
+    strike: w.state.contact.tick === tick,
     bolts: w.state.projectiles.reduce((sum,b)=>sum+Number(!b.spent),0),
     waves: w.state.shockwaves.reduce((sum,b)=>sum+Number(!!b.blow),0),
   };
@@ -470,7 +477,7 @@ export function createSim(): Sim & { capture():()=>void; windows():ReturnType<ty
       };
     },
     step: (input) => step(w, input),
-    drainEvents: () => drain(w),
+    drainEvents: (reuse) => drain(w,reuse),
     startRun: (options) => startRun(w, options),
     startDuel: (kind, seed) => startDuel(w, kind, seed),
     toTitle: () => showTitle(w),

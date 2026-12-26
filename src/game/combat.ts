@@ -16,6 +16,7 @@ import { emit, type Blade, type Enemy, type World } from './world';
 import { brittle, undoes } from './wounds';
 
 interface Blow {
+  technique?: 'flank'|'backstab'|'finisher';
   damage: number;
   /** Direction it travels in, on the ground; any length. */
   dirX: number;
@@ -74,6 +75,7 @@ export function strikeEnemy(w: World, enemy: Enemy, blow: Blow): boolean {
   w.state.stats.damageDealt += dealt;
   emit(w, {
     type: 'hit',
+    technique: blow.technique,
     enemyId: enemy.id,
     x: enemy.x - dirX * enemy.radius * 0.6,
     y: enemy.y + enemy.height * 0.55,

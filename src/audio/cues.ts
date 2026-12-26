@@ -107,6 +107,10 @@ export function cueFor(event: GameEvent, unseen = false): Cue | null {
     case 'hit':
       // A shield rings instead of giving way.
       if (event.warded) return { sound: 'catch', rate: 0.6, gain: 0.8, x: event.x };
+      if (event.technique) return {
+        sound: event.technique === 'flank' ? 'cut' : 'crit', gain: .92,
+        rate: event.technique === 'backstab' ? .78 : 1.15, x: event.x,
+      };
       // Two bodies that meet have a sound of their own.
       if (event.source === 'hurl') return null;
       if (event.source === 'parry') return { sound: 'boom', rate: 2, gain: 0.5, x: event.x };
@@ -144,12 +148,12 @@ export function cueFor(event: GameEvent, unseen = false): Cue | null {
     case 'crescent':
       return { sound: 'crescent', x: event.x };
     case 'boltTurned':
-      return { sound: 'catch', rate: 1.35, gain: 1.5, x: event.x };
+      return { sound: 'catch', rate: event.perfect ? 1.7 : 1.35, gain: 1.5, x: event.x };
     // Steel on steel, never twice at the same pitch in a row.
     case 'guard':
       return { sound: 'slash', rate: 1.6, gain: 0.45, x: event.x };
     case 'parry':
-      return { sound: 'catch', rate: event.side ? 2.3 : 2.05, gain: 1.8, x: event.x };
+      return { sound: 'catch', rate: event.perfect ? 2.55 : event.side ? 2.3 : 2.05, gain: 1.8, x: event.x };
     case 'returnEnd':
       return event.hit ? { sound: 'boom', rate: 1.8, gain: 0.5, x: event.x } : null;
     case 'bladeGained':

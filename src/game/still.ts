@@ -7,6 +7,7 @@
  * enemies has to know about it. One Flash and the rise of the ten thousand swords slow them in the same way,
  * and while the soldiers of the night look at him they take none at all.
  */
+import { Math } from './exact';
 import { isWatched } from './army';
 import { isBonded } from './bonds';
 import { BOUND, GIFTS, PLAYER, STILL, TICK } from './config';
@@ -30,6 +31,11 @@ export function honourDodge(w: World): void {
   still.restLeft = STILL.rest - GIFTS.mirror.rest * blessings.mirror;
   player.dashCooldownLeft = 0;
   if (isBonded(blessings, 'tide')) addFervor(w, BOUND.tide.fervor);
+  if (w.state.school) {
+    w.state.school.perfects++;
+    player.dodgeLeft += 3*TICK;
+    player.invulnLeft = Math.max(player.invulnLeft,player.dodgeLeft);
+  }
   if (w.arts) w.state.decoy = { x:player.x, z:player.z, facing:player.facing, until:w.state.tick + 72 };
   emit(w, { type: 'still', x: player.x, z: player.z, duration: still.left });
 }

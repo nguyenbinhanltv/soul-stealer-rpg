@@ -1041,6 +1041,8 @@ export interface ArmyState {
 
 export interface SimState {
   school?: import('./schoolBuild').School;
+  /** Last resolved sword volume in world units, for the inspector only. */
+  contact: { tick:number; x:number; z:number; facing:number; range:number; halfWidth:number; halfAngle:number };
   phase: RunPhase;
   /** Null in an ordinary run. */
   duel: DuelState | null;
@@ -1134,7 +1136,7 @@ export type GameEvent =
   | { type: 'sheathe'; x: number; z: number; facing: number; duration: number }
   /** The sword is home in its scabbard, and the next cut will be drawn from there. */
   | { type: 'sheathed'; x: number; z: number }
-  | { type: 'hit'; enemyId: number; x: number; y: number; z: number; dirX: number; dirZ: number; damage: number; crit: boolean; warded: boolean; strong: boolean; source: DamageSource }
+  | { type: 'hit'; technique?: 'flank'|'backstab'|'finisher'; enemyId: number; x: number; y: number; z: number; dirX: number; dirZ: number; damage: number; crit: boolean; warded: boolean; strong: boolean; source: DamageSource }
   /**
    * A flying blade has wounded what it undoes, along this unit vector; `depth` is the share of all the wounds it can bear.
    * `climax`: that caught it in the middle of an attack, or its stone has given way.
@@ -1245,8 +1247,8 @@ export type GameEvent =
   /** He raises his sword against a blow that is about to land. */
   | { type: 'guard'; x: number; z: number; facing: number; enemyId: number }
   /** It has met his sword at this point, and swings off to one side or the other. */
-  | { type: 'parry'; chain?: number; enemyId: number; attack: AttackId; x: number; z: number; facing: number; side: 0 | 1 }
-  | { type: 'boltTurned'; x: number; z: number; facing: number; count: number }
+  | { type: 'parry'; perfect?: boolean; chain?: number; enemyId: number; attack: AttackId; x: number; z: number; facing: number; side: 0 | 1 }
+  | { type: 'boltTurned'; perfect?: boolean; x: number; z: number; facing: number; count: number }
   | { type: 'returnEnd'; x: number; y: number; z: number; hit: boolean }
   /** The hands of a water ghost have come up there, whether he was in reach or not. */
   | { type: 'grasp'; enemyId: number; x: number; z: number }
@@ -1404,7 +1406,8 @@ export interface Sim {
   /** Advances exactly one tick of TICK seconds. */
   step(input: PlayerInput): void;
   /** Returns the events since the last call, oldest first, and clears them. */
-  drainEvents(): GameEvent[];
+  /** Optionally transfer an empty, caller-owned array for the following tick. */
+  drainEvents(reuse?: GameEvent[]): GameEvent[];
   startRun(options?: RunOptions): void;
   /** Begins a duel with a foe out of the book, in the season that reigns. */
   startDuel(kind: EnemyKind, seed?: number): void;

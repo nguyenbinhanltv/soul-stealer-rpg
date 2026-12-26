@@ -13,7 +13,7 @@ function createPool() {
     returns: Array.from({ length: 16 }, blankReturn),
     arc: { range: 0, halfAngle: 0, halfWidth: 0 },
     opened: [] as Enemy[],
-    blow: { source: 'katana' as const, damage: 0, dirX: 0, dirZ: 0, push: 0, stagger: 0, poise: 0, crit: false },
+    blow: { technique: undefined as 'flank'|'backstab'|'finisher'|undefined, source: 'katana' as const, damage: 0, dirX: 0, dirZ: 0, push: 0, stagger: 0, poise: 0, crit: false },
   };
 }
 const pools = new WeakMap<World, ReturnType<typeof createPool>>();
