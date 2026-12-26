@@ -22,7 +22,7 @@ static void Snapshot(const PondRound& R)
            int(P.Act), P.Age, P.Duration, P.Home, P.Calm, P.AutoSlash, P.SlashBuffer, P.DashBuffer,
            P.SlashHeld, P.Restless, P.Invulnerable, P.DodgeLeft, P.DashLeft, P.ComboLeft,
            K.Drawn, K.Landed, K.Combo, K.NextCombo, K.Target, K.Facing, int(K.Style));
-    Fields(R.Foes.size());
+    Fields(R.Target.Id, R.Target.Manual, R.Foes.size());
     for (const auto& E : R.Foes)
         Fields(E.Id, E.Pose.X, E.Y, E.Pose.Z, E.Pose.VX, E.Pose.VZ, E.Facing, E.Life.HP,
                E.Life.Push.X, E.Life.Push.Z, E.Life.SteadyLeft, int(E.Anim), E.Age, E.Duration,
@@ -36,8 +36,38 @@ static void Snapshot(const PondRound& R)
     std::cout << '\n';
 }
 
+static bool Edges()
+{
+    PondLock Lock;
+    Ronin Hero;
+    std::array<PondHusk, 2> Foes;
+    auto& A = Foes[0];
+    auto& B = Foes[1];
+    A.Id = 1;
+    B.Id = 2;
+    A.Set(Gait::Idle);
+    B.Set(Gait::Idle);
+    A.Pose.Z = 13;
+    B.Pose.Z = 14;
+    if (Lock.Update(Hero, Foes, false) || Lock.Id != 0) return false;
+    if (!Lock.Update(Hero, Foes, true) || Lock.Id != 1 || !Lock.Manual) return false;
+    A.Pose.Z = 14.5;
+    B.Pose.Z = 8;
+    if (Lock.Update(Hero, Foes, false) || Lock.Id != 1) return false;
+    A.Pose.Z += 0.001;
+    if (!Lock.Update(Hero, Foes, false) || Lock.Id != 2 || Lock.Manual) return false;
+    A.Pose.Z = B.Pose.Z - 1.2;
+    if (Lock.Update(Hero, Foes, false) || Lock.Id != 2) return false;
+    A.Pose.Z -= 0.001;
+    if (!Lock.Update(Hero, Foes, false) || Lock.Id != 1) return false;
+    A.Set(Gait::Death);
+    B.Set(Gait::Death);
+    return !Lock.Update(Hero, Foes, true) && !Lock.Manual && Lock.Id == 0;
+}
+
 int main()
 {
+    if (!Edges()) return 3;
     std::uint32_t Seed;
     Direction A, B;
     bool Auto;

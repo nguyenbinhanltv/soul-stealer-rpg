@@ -22,3 +22,7 @@ Bài này ghi lại lệnh gọi `hurtPlayer` trước khi làm mất HP. Thời
 | Seed 67, địch ở (0, 2) và (6, −5) | Né đúng lúc ở 157, kích hoạt Tĩnh Thủy một lần |
 
 Các mốc này chỉ dùng để thử trận cận chiến, tách khỏi lượt thường 3.600 tick. Chưa xác minh điều khiển, âm hình hoặc hiệu năng trong game UE.
+
+## Khóa mục tiêu cho kiếm bay
+
+Tự khóa địch gần nhất trong 13 m, đổi địch khi gần hơn quá 1,2 m. Nút đổi mục tiêu chọn theo góc quanh ronin, kể cả ở đúng 13 m, và giữ khóa thủ công đến 14,5 m. Địch chết hoặc qua biên thì tự chọn lại. Trong trận thường, đích chém tay do luật cận chiến chọn riêng. Đã thử đổi đích mỗi 20 tick và kiểm tra thêm ở biên cùng độ lệch 1 mm. Vẫn nhận đủ hai hồn ở tick 386.
