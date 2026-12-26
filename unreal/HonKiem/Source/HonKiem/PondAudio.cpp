@@ -1,0 +1,238 @@
+#include "PondAudio.h"
+
+#include "AudioDevice.h"
+#include "Components/AudioComponent.h"
+#include "Dom/JsonObject.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "PondMatch.h"
+#include "PondScene.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "Sound/SoundWave.h"
+
+namespace
+{
+FName Key(const hk::PondEvent& E, bool Hidden)
+{
+    using hk::PondCue;
+    using hk::HitSource;
+    switch (E.Type)
+    {
+    case PondCue::Cut:
+    {
+        static const FName Cuts[] = {TEXT("first"), TEXT("second"), TEXT("fall"), TEXT("thrust"),
+            TEXT("whirl"), TEXT("rise"), TEXT("draw")};
+        return Cuts[E.CutIndex];
+    }
+    case PondCue::Hit:
+        if (E.Source == HitSource::Hurl) return NAME_None;
+        if (E.Source == HitSource::Parry) return TEXT("hit_parry");
+        if (E.Critical) return TEXT("hit_crit");
+        if (E.Source == HitSource::Katana) return TEXT("hit_katana");
+        if (E.Source == HitSource::Pierce) return TEXT("hit_pierce");
+        if (E.Source == HitSource::Recall) return TEXT("hit_recall");
+        return TEXT("hit_slash");
+    case PondCue::Dash: return TEXT("dash");
+    case PondCue::Guard: return TEXT("guard");
+    case PondCue::Parry: return E.Value ? TEXT("parry_2") : TEXT("parry_1");
+    case PondCue::Windup: return Hidden ? FName(TEXT("offscreen")) : NAME_None;
+    case PondCue::Killed: return TEXT("kill");
+    case PondCue::PlayerHit: return TEXT("playerHit");
+    case PondCue::Dodged: return TEXT("dodge");
+    case PondCue::Still: return TEXT("still");
+    case PondCue::Collected: return TEXT("devour");
+    case PondCue::Died: return TEXT("playerDeath");
+    case PondCue::Landed: return TEXT("landed");
+    case PondCue::Collision: return E.Value ? TEXT("collision") : TEXT("wall");
+    case PondCue::Sheathe: return TEXT("sheathe");
+    case PondCue::Sheathed: return TEXT("sheathed");
+    case PondCue::Lock: return E.Foe ? FName(TEXT("lock")) : NAME_None;
+    case PondCue::VolleyLaunch: return TEXT("volleyLaunch");
+    case PondCue::BladeLaunch: return E.Foe == 2 ? TEXT("launch_pierce") : TEXT("launch_slash");
+    case PondCue::BladeImpact: return TEXT("impact");
+    case PondCue::RecallStart: return TEXT("recallStart");
+    case PondCue::BladeReturn: return TEXT("bladeReturn");
+    case PondCue::Counter: return TEXT("counter");
+    case PondCue::AutoSlash: return E.Value ? TEXT("autoOn") : TEXT("autoOff");
+    default: return NAME_None;
+    }
+}
+
+bool Offscreen(APlayerController* Player, const FVector& At)
+{
+    if (!Player) return false;
+    FVector2D P;
+    int32 W, H;
+    Player->GetViewportSize(W, H);
+    return !Player->ProjectWorldLocationToScreen(At, P) || P.X < 0 || P.Y < 0 || P.X >= W || P.Y >= H;
+}
+}
+
+bool UPondAudio::Load(APondScene* Scene)
+{
+    FString Data;
+    TSharedPtr<FJsonObject> Root;
+    const FString File = FPaths::ProjectContentDir() / TEXT("PondEffects/Data/Cues.json");
+    if (!FFileHelper::LoadFileToString(Data, *File) ||
+        !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Data), Root) || !Root ||
+        Root->GetIntegerField(TEXT("rate")) != 44100) return false;
+    const auto Effects = Root->GetObjectField(TEXT("effects"));
+    const auto Cues = Root->GetObjectField(TEXT("cues"));
+    if (!Effects || !Cues) return false;
+    for (const auto& Pair : Effects->Values)
+    {
+        const auto Spec = Pair.Value->AsObject();
+        const FString Path = Spec->GetStringField(TEXT("object"));
+        const FString Stem = TEXT("HK_") + Pair.Key;
+        if (Pair.Key.IsEmpty() || !FChar::IsAlpha(Pair.Key[0]) || Path != TEXT("/Game/PondEffects/") + Stem + TEXT(".") + Stem ||
+            Path.Contains(TEXT(".."))) return false;
+        auto* Wave = LoadObject<USoundWave>(nullptr, *Path);
+        if (!Wave || Wave->bLooping || FMath::Abs(Wave->Duration * 44100.0 - Spec->GetNumberField(TEXT("count"))) > 1)
+        {
+            UE_LOG(LogTemp, Error, TEXT("Pond effect invalid: %s"), *Pair.Key);
+            return false;
+        }
+        Waves.Add(FName(*Pair.Key), Wave);
+    }
+    for (const auto& Pair : Cues->Values)
+    {
+        const auto Cue = Pair.Value->AsObject();
+        const FString Sound = Cue->GetStringField(TEXT("sound"));
+        const FName Id(*Sound);
+        if (!Waves.Contains(Id)) return false;
+        const auto Spec = Effects->GetObjectField(Sound);
+        if (!Spec) return false;
+        Bank.Add(FName(*Pair.Key), FPondClip{Id,
+            Spec->GetNumberField(TEXT("gain")) * Cue->GetNumberField(TEXT("gain")),
+            Cue->GetNumberField(TEXT("rate")), Spec->GetNumberField(TEXT("rest")),
+            Spec->GetNumberField(TEXT("vary")), Spec->GetBoolField(TEXT("vital")), Cue->GetBoolField(TEXT("local"))});
+    }
+    for (const TCHAR* Name : {TEXT("first"), TEXT("second"), TEXT("fall"), TEXT("thrust"), TEXT("whirl"),
+         TEXT("rise"), TEXT("draw"), TEXT("hit_parry"), TEXT("hit_crit"), TEXT("hit_katana"), TEXT("hit_slash"),
+         TEXT("hit_pierce"), TEXT("hit_recall"), TEXT("dash"), TEXT("guard"), TEXT("parry_1"), TEXT("parry_2"),
+         TEXT("offscreen"), TEXT("kill"), TEXT("playerHit"), TEXT("dodge"), TEXT("still"), TEXT("devour"),
+         TEXT("playerDeath"), TEXT("landed"), TEXT("collision"), TEXT("wall"), TEXT("sheathe"), TEXT("sheathed"),
+         TEXT("lock"), TEXT("volleyLaunch"), TEXT("launch_slash"), TEXT("launch_pierce"), TEXT("impact"),
+         TEXT("recallStart"), TEXT("bladeReturn"), TEXT("counter"), TEXT("autoOn"), TEXT("autoOff")})
+    {
+        if (!Bank.Contains(FName(Name)))
+        {
+            UE_LOG(LogTemp, Error, TEXT("Pond cue absent: %s"), Name);
+            return false;
+        }
+    }
+    for (const auto& Pitch : Root->GetArrayField(TEXT("souls"))) Scale.Add(Pitch->AsNumber());
+    UE_LOG(LogTemp, Display, TEXT("Pond audio loaded %d waves %d cues"), Waves.Num(), Bank.Num());
+#if !UE_BUILD_SHIPPING
+    bMeasure = FParse::Param(FCommandLine::Get(), TEXT("HonKiemRoundCapture")) &&
+        FParse::Param(FCommandLine::Get(), TEXT("HonKiemMeasureAudio"));
+    if (bMeasure)
+    {
+        auto* Device = Scene->GetWorld()->GetAudioDeviceRaw();
+        if (!Device) return false;
+        Device->StartRecording(nullptr, 45);
+    }
+#endif
+    return Waves.Num() == 20 && Bank.Num() == 41 && Scale.Num() == 13;
+}
+
+void UPondAudio::Stop()
+{
+    for (UAudioComponent* VoicePtr : Voices) if (IsValid(VoicePtr)) VoicePtr->Stop();
+    Queue.Reset();
+    Last.Reset();
+    LastTick = Step = 0;
+    LastSoul = -1;
+}
+
+UAudioComponent* UPondAudio::Voice(APondScene* Scene, USoundWave* Wave)
+{
+    for (UAudioComponent* Slot : Voices)
+    {
+        if (IsValid(Slot) && !Slot->IsPlaying())
+        {
+            Slot->SetSound(Wave);
+            return Slot;
+        }
+    }
+    auto* Slot = UGameplayStatics::CreateSound2D(Scene, Wave, 1, 1, 0, nullptr, false, false);
+    if (Slot) Voices.Add(Slot);
+    return Slot;
+}
+
+void UPondAudio::Update(APondScene* Scene, const FPondMatch& Match)
+{
+    if (Match.Round.Tick < LastTick || (Match.Paused && LastTick)) Stop();
+    if (Match.Paused || !Scene->GetWorld()->AllowAudioPlayback()) return;
+    LastTick = Match.Round.Tick;
+    const double Now = Scene->GetWorld()->GetAudioTimeSeconds();
+    int32 Active = Queue.Num();
+    for (UAudioComponent* Slot : Voices) if (IsValid(Slot) && Slot->IsPlaying()) ++Active;
+    for (const auto& Cue : Match.Cues)
+    {
+        const auto& E = Cue.Event;
+        const bool Unseen = E.Type == hk::PondCue::Windup &&
+            Offscreen(Scene->GetWorld()->GetFirstPlayerController(), Scene->WorldPoint(Cue.At));
+        const FName Id = Key(E, Unseen);
+        if (Id.IsNone()) continue;
+        const auto& Clip = Bank.FindChecked(Id);
+        const double Due = Now + Match.Frame.CueDelay(Cue.Batch);
+        const double* Before = Last.Find(Clip.Sound);
+        const int32 Limit = PLATFORM_IOS || PLATFORM_ANDROID ? 12 : 32;
+        if ((Before && Due - *Before < Clip.Rest) || Active >= Limit ||
+            (Active >= FMath::Min(24, Limit - 2) && !Clip.bVital)) continue;
+        Last.Add(Clip.Sound, Due);
+        double Rate = Clip.Rate;
+        if (Clip.Sound == TEXT("soul"))
+        {
+            Step = Due - LastSoul < 0.9 ? FMath::Min(12, Step + 1) : 0;
+            LastSoul = Due;
+            Rate = Scale[Step];
+        }
+        const bool Self = E.Type == hk::PondCue::Cut || E.Type == hk::PondCue::Guard;
+        const double Offset = Clip.bLocal && !Self ? Cue.At.X * 0.01 - Match.Round.Hero.Pose.X : 0;
+        Queue.Add({Due, Clip.Sound, float(Clip.Gain / (1 + FMath::Abs(Offset) * 0.05)),
+                   float(Rate * (1 + (Variation.FRand() * 2 - 1) * Clip.Vary)), Cue.Tick});
+        ++Active;
+    }
+    Queue.RemoveAll([&](const FPondNote& Note) {
+        if (Note.Due > Now) return false;
+        auto* Slot = Voice(Scene, Waves.FindChecked(Note.Sound));
+        if (Slot)
+        {
+            Slot->SetVolumeMultiplier(Note.Volume);
+            Slot->SetPitchMultiplier(Note.Pitch);
+            Slot->Play();
+            ++Played;
+            if (bMeasure) UE_LOG(LogTemp, Display, TEXT("Pond audio tick %d %s late %.2f ms"), Note.Tick,
+                                 *Note.Sound.ToString(), (Now - Note.Due) * 1000);
+        }
+        return true;
+    });
+}
+
+bool UPondAudio::CheckMix(APondScene* Scene)
+{
+    if (!bMeasure) return true;
+    auto* Device = Scene->GetWorld()->GetAudioDeviceRaw();
+    if (!Device) return false;
+    float Channels = 0, Hz = 0;
+    const auto& Samples = Device->StopRecording(nullptr, Channels, Hz);
+    float Peak = 0;
+    int32 Audible = 0;
+    for (float Value : Samples)
+    {
+        if (!FMath::IsFinite(Value)) return false;
+        Peak = FMath::Max(Peak, FMath::Abs(Value));
+        if (FMath::Abs(Value) > 0.001f) ++Audible;
+    }
+    UE_LOG(LogTemp, Display, TEXT("Pond mixer %d starts %d voices %.0f Hz %.0f ch peak %.5f active %d / %d"),
+           Played, Voices.Num(), Hz, Channels, Peak, Audible, Samples.Num());
+    return Played > 0 && Channels > 0 && Hz > 0 && Peak > 0.01f && Peak <= 1 && Audible > 1000;
+}

@@ -34,9 +34,9 @@ function pcm(samples) {
 
 it('resolves pond cues and preserves web effect samples at 44.1 kHz', () => {
   const events = {};
-  for (const name of ['dash', 'guard', 'dodge', 'still', 'playerHit', 'playerDeath', 'devour', 'sheathe',
+  for (const name of ['dash', 'guard', 'dodge', 'still', 'playerHit', 'playerDeath', 'devour', 'sheathe', 'sheathed',
     'volleyLaunch', 'recallStart', 'bladeReturn', 'landed']) events[name] = { type: name };
-  for (const source of ['katana', 'parry', 'slash', 'pierce']) events['hit_' + source] = { type: 'hit', source };
+  for (const source of ['katana', 'parry', 'slash', 'pierce', 'recall']) events['hit_' + source] = { type: 'hit', source };
   for (const form of ['fall', 'thrust', 'whirl', 'rise']) events[form] = { type: 'slash', form, combo: 2 };
   for (const archetype of ['slash', 'pierce']) events['launch_' + archetype] = { type: 'bladeLaunch', archetype };
   Object.assign(events, {

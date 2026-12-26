@@ -80,3 +80,9 @@ Chạy `python3 scripts/ue5/effects.py --install` với `UE_ROOT` như bước n
 Vitest gọi trực tiếp `cueFor`, `pitchOf` và `soundOf` của bản web, dựng hai lần mỗi hiệu ứng rồi so từng mẫu. Mỗi nguồn đơn kênh, 44.100 Hz, sai số lượng tử ≤ 0,5 đơn vị PCM16. Không tạo nhạc. Kiểm tra tham chiếu, SHA-256, độ dài và kiểu tài sản trước khi dùng. Cần cho phép bộ giải mã âm thanh trong commandlet riêng, các lần nhập GLB vẫn tắt âm.
 
 Đã nhập 20 SoundWave, 39 ánh xạ và 639.450 mẫu trên Unreal 5.6.1 Mac. Lần chạy với đầu ra ảo có một cảnh báo AudioUnit khi hỏi tần số thiết bị. Phép thử riêng đã từ chối tham chiếu sai, sai số mẫu và thay digest. Nhập nguồn chưa đo độ trễ loa.
+
+### Phát âm trong game
+
+Cần dựng lại gói âm của bước trên sau khi thêm sự kiện tra kiếm xong và đánh trúng lúc thu. Tổng hiện tại là 41 ánh xạ, vẫn dùng 20 SoundWave. Đòn đỡ luân phiên bên 1 rồi 0 theo `parry.ts`, chọn đúng clip và âm. Nguồn sát thương phân biệt katana, đỡ, hất, chém, xuyên và thu về. Không dùng RNG gameplay cho cao độ.
+
+Đã chạy Mac M4 UnrealEditor 5.6.1 `-game -HonKiemRoundCapture -AudioMixer -UseNullAudioBackend -HonKiemMeasureAudio`. Bộ trộn stereo 48 kHz, 67 lần bắt đầu phát, 6 thành phần âm thanh được cấp, đỉnh 0,13531, 1.558.652 trên 2.347.008 giá trị vượt 0,001 về độ lớn. Đây là phép đo đầu ra ảo trong tiến trình. Còn thiếu độ trễ đầu cuối, cân bằng trái phải, tiếng vang và kiểm tra gián đoạn trên thiết bị. Không phát nhạc trong trận tập.
