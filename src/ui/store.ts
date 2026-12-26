@@ -73,6 +73,7 @@ export interface FightSample {
 export interface HudState {
   screen: Screen;
   sandboxOpen: boolean;
+  stance?: 'Edge'|'Guard';
   practice: Practice | null;
   sample: ReturnType<PracticeStats['summary']> | null;
   /** 0..1 while loading. */
@@ -363,6 +364,7 @@ export interface GameCommands {
   perform(on: boolean): void;
   closeRecord(): void;
   /** Calls a foe out of the book, now or once more, and goes back to its page. */
+  changeStance():void;
   startRush(mode?:import('../engine/rush').Mutator): void;
   nextGate(): void;
   duel(kind: EnemyKind): void;

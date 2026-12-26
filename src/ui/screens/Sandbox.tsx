@@ -52,6 +52,7 @@ export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
           </section>
           <section className="settings__part">
             <h3 className="menu__label">Build codex</h3>
+            {setup.arts && <p>Switch when idle or running. Edge +25% cuts, −20% counters. Guard −15% cuts, +50% counters. Chain three parries within 4s each. Perfect dodges leave a decoy.</p>}
             <p>{FORMATIONS[setup.formation ?? 'peacock'].rule}</p>
             {bond && <p>{bond.pair.map(id => BLESSINGS[id].meaning).join(' + ')} · {bond.effect}</p>}
             {relic && <p>{relic.name} · {relic.rule}</p>}

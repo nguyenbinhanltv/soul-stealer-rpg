@@ -27,6 +27,7 @@ function Radar(){
 
 export function Hud({ game, active, touch }: HudProps) {
   const root = useRef<HTMLDivElement>(null);
+  const stance = useHud(s=>s.practice?.arts ? s.stance : undefined);
   const duel = useHud((s) => s.duel);
   const { headline, notes, spoken, dispatch } = useBanners();
   // Buttons of the menu that just closed take the focus with them; keys and Tab should start here.
@@ -58,6 +59,8 @@ export function Hud({ game, active, touch }: HudProps) {
         <Arsenal game={game} touch={touch} />
       </div>
       {active && <Radar/>}
+      {active && stance && <button type="button" className="button" style={{position:'absolute',right:'3%',top:'34%',pointerEvents:'auto',fontSize:'1rem',minWidth:'auto'}}
+        onClick={()=>game.changeStance()}>{stance} ⇄</button>}
       <Announcer banner={spoken} />
     </div>
   );

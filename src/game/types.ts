@@ -1073,6 +1073,7 @@ export interface SimState {
   volley: VolleyState;
   formation: FormationState;
   wheel: WheelState;
+  stance?: "Edge"|"Guard";
   decoy?: { x:number; z:number; facing:number; until:number };
   still: StillState;
   ride: RideState;

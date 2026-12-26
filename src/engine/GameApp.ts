@@ -703,7 +703,7 @@ export class GameApp implements GameCommands {
     this.meter.restart();
     this.meter.timing = !!options.diagnostics || this.hud.get().debug;
     rehearse(this.sim, options);
-    this.hud.set({benchNote:undefined});
+    this.hud.set({stance:this.sim.state.stance,benchNote:undefined});
     this.setOut(options);
     if(options.benchmark){
       this.sim.state.player.autoSlash=false;
@@ -718,6 +718,14 @@ export class GameApp implements GameCommands {
     if (practice) this.practice(practice);
     else if (this.hud.get().onTrial) this.startDaily();
     else this.start();
+  }
+
+  changeStance() {
+    const s=this.sim.state;
+    if (!s.stance || !this.training || !this.hud.get().practice?.arts || this.paused || this.held) return;
+    if (s.player.action!=='idle' && s.player.action!=='run') return;
+    s.stance=s.stance==='Guard'?'Edge':'Guard';
+    this.hud.set({stance:s.stance});
   }
 
   startRush(mode:Mutator='classic'): void {
