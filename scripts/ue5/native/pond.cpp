@@ -121,6 +121,11 @@ static int Replay(const char* File)
         }
         Fields(C.Grove.Stalks.size());
         for (const auto& S : C.Grove.Stalks) Fields(S.Id, S.X, S.Z, S.Height, S.Notch, S.Age, -1);
+        for (const auto* Shots : {&C.Shots.Out, &C.Shots.Returned})
+        {
+            Fields(Shots->size());
+            for (const auto& S : *Shots) Fields(S.Id, S.Owner, S.X, S.Z, S.VX, S.VZ, S.Age, S.Damage, S.Spent);
+        }
         const auto& Hub = Run.Combat.Pair->Hub;
         Fields(Hub.X, Hub.Z, Hub.Angle, Hub.Presence, Hub.Age, Hub.Heard, Hub.Buffer);
         for (const auto& F : Run.Combat.Foes) Fields(F.Spared, F.Wisp, F.Radius, F.Speed, F.Wounds, F.Cooldown, F.Circle, F.CircleLeft);

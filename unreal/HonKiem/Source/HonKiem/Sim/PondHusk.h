@@ -29,7 +29,7 @@ struct PondHusk
 {
     double Radius = 0.45, Speed = 3.9;
     bool Wisp = false;
-    int Wounds = 0;
+    int Wounds = 0, MaxHealth = 66;
     int Id = 0;
     Body Pose;
     double Facing = 0;
