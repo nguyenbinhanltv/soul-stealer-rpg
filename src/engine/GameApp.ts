@@ -799,6 +799,7 @@ export class GameApp implements GameCommands {
     this.sound.setOutput(settings.output);
     this.input.precise = settings.precise;
     this.rig.focusTarget = settings.focusTarget;
+    this.env.staticShadows = settings.staticShadows;
     this.env.adaptiveMirror = settings.adaptive;
     this.env.silkHits = settings.masterySilks ? journal().mastery : null;
     this.env.finisher = settings.finisher && !this.motion.matches && settings.flashes !== 'off';
