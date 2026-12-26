@@ -10,6 +10,7 @@ class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class FPondPose;
 class FPondMatch;
+class FPondInk;
 class FJsonObject;
 
 UCLASS()
@@ -51,6 +52,7 @@ private:
     UPROPERTY()
     TObjectPtr<UPondAudio> Audio;
 
+    TSharedPtr<FPondInk> Ink;
     TSharedPtr<FPondMatch> Match;
     TSharedPtr<FPondPose> SecondHusk;
     bool SetupMatch(const TSharedPtr<FJsonObject>& Objects);

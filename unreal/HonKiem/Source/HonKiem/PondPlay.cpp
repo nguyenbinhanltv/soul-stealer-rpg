@@ -1,5 +1,6 @@
 #include "PondScene.h"
 #include "PondMatch.h"
+#include "PondInk.h"
 #include "PondAudio.h"
 #include "PondPose.h"
 
@@ -57,6 +58,12 @@ bool APondScene::SetupMatch(const TSharedPtr<FJsonObject>& Objects)
         UE_LOG(LogTemp, Error, TEXT("Pond audio failed. Run effects.py --install before cooking."));
         return false;
     }
+    Ink = MakeShared<FPondInk>();
+    if (!Ink->Setup(this, Arena))
+    {
+        UE_LOG(LogTemp, Error, TEXT("Pond ink missing. Run ink.py --install before cooking."));
+        return false;
+    }
     Match = NewMatch;
     return true;
 }
@@ -75,7 +82,7 @@ void APondScene::RunMatch(double Dt)
         if (bRoundCapture) FPlatformMisc::RequestExitWithStatus(false, 1);
     };
 #if !UE_BUILD_SHIPPING
-    if (bRoundCapture && TestRound == 0 && Frames == 90)
+    if (bRoundCapture && TestRound == 0 && Match->Round.Tick == 0 && Frames == 90)
     {
         Match->Paused = Match->Intro = true;
         FScreenshotRequest::RequestScreenshot(TEXT("PondIntro.png"), true, true);
@@ -91,6 +98,7 @@ void APondScene::RunMatch(double Dt)
     if (!Match->Advance(Elapsed, FPlatformTime::Seconds() * 1000.0, bRoundCapture && TestRound != 1))
         return Fail();
     Audio->Update(this, *Match);
+    Ink->Update(*Match);
 
 #if !UE_BUILD_SHIPPING
     if (!bRoundCapture) return;
@@ -101,11 +109,17 @@ void APondScene::RunMatch(double Dt)
             static_cast<int32>(C.Event.Type), C.Event.Foe, C.Event.Value);
     if (FScreenshotRequest::IsScreenshotRequested()) return;
     const bool End = Sim.State != hk::RoundState::Playing;
-    if (TestRound == 0 && (Sim.Tick == 64 || Sim.Tick == 116 || Sim.Tick == 157 || Sim.Tick == 206) &&
+    if (TestRound == 0 && (Sim.Tick == 64 || Sim.Tick == 116 || Sim.Tick == 157 || Sim.Tick == 163 ||
+        Sim.Tick == 181 || Sim.Tick == 195 || Sim.Tick == 206 || Sim.Tick == 211) &&
         SavedTick != Sim.Tick)
     {
         SavedTick = Sim.Tick;
         FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("PondAt%d-.png"), Sim.Tick), true, true);
+    }
+    if (TestRound == 1 && Sim.Tick == 187 && SavedTick != 187)
+    {
+        SavedTick = 187;
+        FScreenshotRequest::RequestScreenshot(TEXT("PondClaw.png"), true, true);
     }
     if (!End) return;
     const bool Win = TestRound != 1;
