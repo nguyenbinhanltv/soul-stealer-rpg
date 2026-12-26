@@ -195,6 +195,7 @@ export interface HudState {
   offline: boolean;
   checkpointNote: string;
   replay: { marks:import('../engine/replayIndex').Marker[]; tick: number; length: number; rate: number; seeking: boolean } | null;
+  rivalDelta?:string;
   radar?:string;
   benchNote?: string;
   coaching: string;
@@ -328,6 +329,7 @@ export function useHud<T>(select: (state: HudState) => T): T {
 /** What the interface can ask of the game. */
 export interface GameCommands {
   localRun(resume: boolean,previous?:boolean,slot?:number): void;
+  raceGhost(run:import('../engine/history').Entry):void;
   watch(run: import('../engine/history').Entry): void;
   seek(tick: number): void;
   speed(rate: number): void;

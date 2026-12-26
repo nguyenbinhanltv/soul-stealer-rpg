@@ -14,14 +14,23 @@ export function silhouette(color: number) {
   return mesh;
 }
 
-export function createDecoy({scene}: RenderContext): SceneSystem {
+export function createDecoy({scene,env}: RenderContext): SceneSystem {
   const echo = silhouette(0x2e6270);
   scene.add(echo);
   return {
     name:'afterimage',
     update(_, {decoy, tick}) {
+      if(env.ghost) {
+        echo.visible=true;
+        echo.material.color.setHex(0x86efec);
+        echo.material.opacity=.54;
+        echo.position.set(env.ghost.x,0,env.ghost.z);
+        echo.rotation.y=env.ghost.facing;
+        return;
+      }
       echo.visible = !!decoy;
       if (!decoy) return;
+      echo.material.color.setHex(0x2e6270);
       echo.position.set(decoy.x,0,decoy.z);
       echo.rotation.y = decoy.facing;
       echo.material.opacity = Math.min(.64,(decoy.until-tick)/32);

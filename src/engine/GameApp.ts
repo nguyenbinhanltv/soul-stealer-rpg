@@ -25,7 +25,7 @@ import { lastingPower } from '../game/progression';
 import { omenOf } from '../game/signs';
 import { outcomeOf } from '../game/replay';
 import { createSim } from '../game/sim';
-import { recorded } from '../game/tape';
+import { recorded,openTape } from '../game/tape';
 import { answerTo } from '../game/wounds';
 import type { ArmsId, BiomeId, EliteTrait, EnemyKind, Exhibit, GameEvent, OfferState, PlayerInput } from '../game/types';
 import { Ladder } from '../net/ladder';
@@ -608,6 +608,39 @@ export class GameApp implements GameCommands {
     });
   }
 
+  private ghost?: { run:Entry; sim:ReturnType<typeof createSim>; next:()=>boolean; finished:boolean };
+  raceGhost(run:Entry) {
+    if(!this.ctx || this.lost || !run.tape || !compatible(run.rules,RULES))return;
+    const sim=createSim();
+    try {
+      const next=openTape(sim,Uint8Array.from(atob(run.tape),c=>c.charCodeAt(0)),run.seed);
+      this.closeSettings();
+      this.clearUp();
+      this.presented.clear();
+      this.toBeat=null;
+      this.training=new PracticeStats();
+      const {biome,arms,player}=sim.state;
+      this.sim.startRun({biome,arms,seed:run.seed});
+      this.sim.debug.setInvulnerable(false);
+      this.ghost={sim,run,next,finished:false};
+      this.env.ghost=player;
+      this.setOut({biome,wave:1,blade:'standard',safe:false});
+      this.announce('wave','Ghost Rival','Unranked · race your best recording');
+    } catch { this.toTitle(); }
+  }
+
+  private advanceGhost(){
+    const g=this.ghost!;
+    if(g.finished)return;
+    try {
+      if(g.sim.state.tick>=g.run.ticks || !g.next()){
+        g.finished=true;
+        this.env.ghost=undefined;
+      }
+      g.sim.drainEvents();
+    } catch { g.finished=true;this.env.ghost=undefined; }
+  }
+
   watch(run: Entry): void {
     if (!this.ctx || this.lost || !compatible(run.rules,RULES) || !run.tape || this.hud.get().screen !== 'title') return;
     this.closeSettings();
@@ -712,6 +745,7 @@ export class GameApp implements GameCommands {
   }
 
   again(): void {
+    if(this.ghost){this.raceGhost(this.ghost.run);return;}
     if (this.hud.get().drill) { this.rewind(this.hud.get().drill); return; }
     if (this.offline) { this.localRun(false,false,this.slot); return; }
     const { practice } = this.hud.get();
@@ -791,6 +825,9 @@ export class GameApp implements GameCommands {
     this.runParries = 0;
     this.gains = blankMastery();
     this.training = null;
+    this.ghost=undefined;
+    this.env.ghost=undefined;
+    this.hud.set({rivalDelta:undefined});
     this.sim.state.player.autoSlash = this.settings.autoSlash;
     this.turnsAuto = false;
   }
@@ -899,6 +936,9 @@ export class GameApp implements GameCommands {
     this.sim.toTitle();
     this.meter.timing = this.hud.get().debug;
     this.training = null;
+    this.ghost=undefined;
+    this.env.ghost=undefined;
+    this.hud.set({rivalDelta:undefined});
     this.hud.set({ screen: 'title', sample: null, practice: null, sandboxOpen: false, banner: null, ladderOpen: false, settingsOpen: false, duel: null });
   }
 
@@ -1199,6 +1239,7 @@ export class GameApp implements GameCommands {
         this.training?.coach(this.sim.state.tick, this.sim.state.player, input.slash);
         const start = this.profiling ? performance.now() : 0;
         this.sim.step(input);
+        if(this.ghost)this.advanceGhost();
         if (this.profiling) this.profiler.add('simulation',performance.now()-start);
         this.captureStep();
         this.accumulator -= TICK;
@@ -1680,7 +1721,7 @@ export class GameApp implements GameCommands {
     if (this.hud.get().rush) return;
     const setup = this.hud.get().practice;
     if (this.training && setup) {
-      if (!setup.benchmark && this.lastTraining !== this.training) trained(setup, this.sim.state.stats.kills, this.training.parries);
+      if (!this.ghost && !setup.benchmark && this.lastTraining !== this.training) trained(setup, this.sim.state.stats.kills, this.training.parries);
       this.lastTraining = this.training;
       return;
     }
@@ -1819,6 +1860,10 @@ export class GameApp implements GameCommands {
           return (i+1)+' '+['↑','↗','→','↘','↓','↙','←','↖'][(8+dir)%8]+' '+(t.left>0?t.left.toFixed(1)+'s':'NOW');
         }).join('   ·   ');
     }else patch.radar='';
+    if(this.ghost){
+      const delta=this.sim.state.rank.points-this.ghost.sim.state.rank.points;
+      patch.rivalDelta='Ghost '+(this.ghost.finished?'finished ':'')+'· '+(delta>=0?'+':'')+delta+' pts';
+    }
     patch.coaching = this.training?.feedback ?? "";
     if (current.debug) patch.fight = this.observe();
     if (this.perfTime >= 0.5) {
