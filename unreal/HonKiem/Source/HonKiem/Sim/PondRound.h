@@ -1,6 +1,6 @@
 #pragma once
 
-#include "PondLock.h"
+#include "PondVolley.h"
 #include "PondSoul.h"
 
 namespace hk
@@ -8,7 +8,8 @@ namespace hk
 enum class PondCue
 {
     Cut, Dash, Guard, Parry, Windup, Claw, Hit, Killed, PlayerHit, Dodged,
-    Still, Collected, Died, Won, Tossed, Landed, Collision, Sheathe, Lock
+    Still, Collected, Died, Won, Tossed, Landed, Collision, Sheathe, Lock,
+    VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter
 };
 
 struct PondEvent
@@ -29,6 +30,7 @@ struct PondRound
     Ronin Hero;
     FoeClock FoeTime;
     PondLock Target;
+    std::optional<PondVolley> Pair;
     std::vector<PondHusk> Foes;
     std::vector<PondSoul> Souls;
     std::vector<PondEvent> Events;
@@ -46,7 +48,8 @@ struct PondRound
         Restart(Seed);
     }
 
-    void Restart(std::uint32_t Seed, Direction A = {-1.8, 5}, Direction B = {2.4, 6.5}, bool Automatic = true)
+    void Restart(std::uint32_t Seed, Direction A = {-1.8, 5}, Direction B = {2.4, 6.5}, bool Automatic = true,
+                 bool WithPair = true)
     {
         Random = RunRandom(Seed);
         Hero = {};
@@ -54,6 +57,12 @@ struct PondRound
         FoeTime = {};
         Target = {};
         LastId = Tick = Kills = Collected = 0;
+        Pair.reset();
+        if (WithPair)
+        {
+            Pair.emplace().Reset(Hero);
+            LastId = 2;
+        }
         Health = 120;
         DamageDealt = DamageTaken = Fervor = 0;
         State = RoundState::Playing;
@@ -88,7 +97,7 @@ struct PondRound
         return Result;
     }
 
-    void Hit(PondHusk& Foe, Strike Blow)
+    void Hit(PondHusk& Foe, Strike Blow, bool Wound = false)
     {
         const int Before = Foe.Life.HP;
         const double Air = Foe.Thrown;
@@ -97,6 +106,7 @@ struct PondRound
         if (!Damage) return;
         DamageDealt += Before - Foe.Life.HP;
         Events.push_back({PondCue::Hit, Foe.Id, double(Damage), Blow.Critical});
+        if (Wound) Events.push_back({PondCue::Counter, Foe.Id});
         if (Air == 0 && Foe.Thrown > 0) Events.push_back({PondCue::Tossed, Foe.Id});
         if (Foe.Alive()) return;
         ++Kills;
@@ -253,6 +263,7 @@ struct PondRound
         if (State != RoundState::Playing) return;
         const bool Advance = FoeTime.Advance();
         ++Tick;
+        if (Pair) Pair->BeginStep(Command);
         if (Advance) for (auto& Foe : Foes) Foe.BeginStep();
 
         std::array<Mark, 2> Targets{};
@@ -262,6 +273,7 @@ struct PondRound
         {
             Targets[I] = Foes[I].Target();
             if (Targets[I].Id == Danger) Stats.Threat = &Targets[I];
+            if (Targets[I].Id == Target.Id) Stats.Locked = &Targets[I];
         }
         Hero.Step(Command, std::span(Targets).first(Foes.size()), Stats, Random, [&](Strike Blow) {
             for (auto& Foe : Foes) if (Foe.Id == Blow.Id) Hit(Foe, Blow);
@@ -276,6 +288,14 @@ struct PondRound
         if (Advance) MoveFoes();
         if (State != RoundState::Playing) return;
         if (Target.Update(Hero, Foes, Command.Down(CycleTarget))) Events.push_back({PondCue::Lock, Target.Id});
+        if (Pair)
+        {
+            Pair->Advance(Hero, Target, Foes, Power(), Random, [&](PairEvent Cue, int Id) {
+                constexpr PondCue Cues[] = {PondCue::VolleyLaunch, PondCue::BladeLaunch, PondCue::BladeImpact,
+                                           PondCue::RecallStart, PondCue::BladeReturn};
+                Events.push_back({Cues[static_cast<int>(Cue)], Id});
+            }, [&](PondHusk& Foe, Strike Blow, bool Wound) { Hit(Foe, Blow, Wound); });
+        }
         AdvanceSouls();
     }
 };

@@ -31,6 +31,20 @@ static void Snapshot(const PondRound& R)
     for (const auto& O : R.Souls)
         Fields(O.Id, int(O.Phase), O.X, O.Y, O.Z, O.Flight.VX, O.Flight.VY, O.Flight.VZ,
                O.Flight.Value, O.Age, O.PhaseAge, O.Flight.Hover, O.HomeFor, O.Flight.Bend);
+    if (R.Pair)
+    {
+        const auto& V = *R.Pair;
+        Fields(V.Time, int(V.Phase), V.Buffer, V.Age, V.Wanted, V.Cooldown, V.Fan.Yaw, V.Fan.Rate, V.Fan.Fold);
+        for (const auto& B : V.Blades)
+        {
+            const auto& Place = B.Pose.Place;
+            const auto& D = B.Pose.Axis;
+            Fields(int(B.Phase), B.PhaseTime, B.Delay, B.TargetId, B.Side, B.Lane, B.Head.X, B.Head.Z,
+                   B.Aim.X, B.Aim.Z, B.Span, B.Duration, B.Flown, B.Beyond, B.Landed,
+                   Place.X, Place.Y, Place.Z, D.X, D.Y, D.Z, B.V.X, B.V.Y, B.V.Z,
+                   B.Spin, B.Pose.Roll, B.Struck[0], B.Struck[1]);
+        }
+    }
     Fields(R.Events.size());
     for (const auto& E : R.Events) Fields(int(E.Type), E.Foe, E.Value, E.Critical);
     std::cout << '\n';
@@ -70,8 +84,8 @@ int main()
     if (!Edges()) return 3;
     std::uint32_t Seed;
     Direction A, B;
-    bool Auto;
-    if (!(std::cin >> Seed >> A.X >> A.Z >> B.X >> B.Z >> Auto)) return 1;
+    bool Auto, WithPair;
+    if (!(std::cin >> Seed >> A.X >> A.Z >> B.X >> B.Z >> Auto >> WithPair)) return 1;
     std::vector<Input> Commands;
     Input Next;
     while (std::cin >> Next.X >> Next.Z >> Next.Keys) Commands.push_back(Next);
@@ -79,7 +93,7 @@ int main()
     std::cout << std::setprecision(17);
     for (int Trial = 0; Trial < 2; ++Trial)
     {
-        Round.Restart(Seed, A, B, Auto);
+        Round.Restart(Seed, A, B, Auto, WithPair);
         for (const auto& Command : Commands)
         {
             Round.Step(Command);
