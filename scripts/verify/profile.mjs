@@ -1,0 +1,114 @@
+// Run from the repository root against a production build. See docs/web-perf-report.md.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { chromium } from 'playwright';
+import { preview } from 'vite';
+
+const [build = 'dist', folder = 'artifacts/profile', mode = 'timing'] = process.argv.slice(2);
+if (!['timing', 'visual'].includes(mode)) throw new Error('Expected timing or visual');
+const visual = mode === 'visual';
+const output = (name, data) => writeFileSync(join(folder, name), data);
+mkdirSync(folder, { recursive: true });
+process.env.BOARD_FILE = ':memory:';
+const server = await preview({ logLevel: 'error', build: { outDir: resolve(build) }, preview: { host: '127.0.0.1', port: 4393 } });
+let browser;
+try {
+  browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM,
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage', '--enable-precise-memory-info'],
+  });
+  const page = await browser.newPage({ viewport: { width: 480, height: 270 }, deviceScaleFactor: 1 });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  const cdp = await page.context().newCDPSession(page);
+  await page.addInitScript((level) => {
+    let seed = 9876;
+    Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+    // Bind the automation API before asset loading. Hold the title still during
+    // late downloads so the two builds start combat with the same camera clock.
+    Object.defineProperty(window, '__HON_KIEM__', { configurable: true, set(api) {
+      Object.defineProperty(window, '__HON_KIEM__', { value: api, configurable: true });
+      const { app, hud } = api;
+      app.adaptive = false;
+      app.set({ quality: level });
+      const frame = app.frame.bind(app);
+      window.render = frame;
+      app.frame = (...args) => { if (!window.loadSample) return frame(...args); };
+      const set = hud.set.bind(hud);
+      hud.set = (patch) => {
+        set(patch);
+        if (patch.screen !== 'title' || window.loadSample) return;
+        window.loadSample = {
+          title: performance.now(),
+          resources: performance.getEntriesByType('resource').map((e) => [e.name.split('/').pop(), e.encodedBodySize, e.decodedBodySize]),
+          html: performance.getEntriesByType('navigation')[0].encodedBodySize,
+        };
+      };
+    } });
+  }, visual ? 'high' : 'low');
+  await page.goto(server.resolvedUrls.local[0] + '?automation');
+  await page.waitForFunction(() => window.__HON_KIEM__?.app.complete || window.__HON_KIEM__?.hud.get().error, null, { timeout: 180000 });
+  const load = await page.evaluate((visual) => {
+    const { app, sim, hud } = window.__HON_KIEM__;
+    if (hud.get().error) throw new Error(hud.get().error);
+    cancelAnimationFrame(app.raf);
+    let seed = 77;
+    if (visual) Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
+    app.start();
+    sim.startRun({ seed: 321, biome: 'spring' });
+    sim.debug.setInvulnerable(true);
+    for (let i = 0; i < 10; i++) {
+      const radius = i === 0 ? 1.5 : 5;
+      sim.debug.spawn(i % 4 === 3 ? 'wisp' : 'husk', Math.sin(i * 2.4) * radius, Math.cos(i * 2.4) * radius);
+    }
+    sim.state.player.autoSlash = true;
+    return window.loadSample;
+  }, visual);
+  const gc = [];
+  cdp.on('Tracing.dataCollected', ({ value }) => {
+    for (const e of value) if (e.ph === 'X' && ['MinorGC', 'MajorGC'].includes(e.name)) gc.push([e.name, e.dur]);
+  });
+  await cdp.send('Tracing.start', { categories: 'devtools.timeline,v8', transferMode: 'ReportEvents' });
+  const { frames, images } = await page.evaluate(async (visual) => {
+    const frames = [], images = {};
+    const raf = () => new Promise((done) => requestAnimationFrame(() => done(performance.now())));
+    const { app, sim } = window.__HON_KIEM__;
+    let prev = await raf();
+    for (let i = 0; i < (visual ? 11 : 115); i++) {
+      const capture = [1, 6, 9].includes(i);
+      if (visual) {
+        let key = 1000 + i;
+        Math.random = () => ((key = (Math.imul(key, 1664525) + 1013904223) >>> 0) / 4294967296);
+        if (capture) for (let k = 0; k < (i === 1 ? 30 : 14); k++) window.render(1 / 60, false);
+      }
+      const start = performance.now();
+      window.render(1 / 60);
+      const cpu = performance.now() - start;
+      const info = app.renderer.info;
+      const sample = { calls: info.render.calls, tris: info.render.triangles, ...info.memory, programs: info.programs.length,
+        passes: structuredClone(app.meter.counts), tick: sim.state.tick, action: sim.state.player.action };
+      if (capture) images[i] = app.renderer.domElement.toDataURL();
+      const next = await raf();
+      frames.push({ i, ms: next - prev, cpu, ...sample });
+      prev = next;
+    }
+    return { frames, images };
+  }, visual);
+  const done = new Promise((resolve) => cdp.once('Tracing.tracingComplete', resolve));
+  await cdp.send('Tracing.end');
+  await done;
+  for (const [i, data] of Object.entries(images)) output(`${mode}-${i}.png`, Buffer.from(data.split(',')[1], 'base64'));
+  const memory = await page.evaluate(async () => {
+    const { app } = window.__HON_KIEM__;
+    app.dispose();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return app.renderer.info.memory;
+  });
+  output(`${mode}.json`, JSON.stringify({ load, frames, gc, memory, errors }, null, 2));
+  if (errors.length || memory.geometries || memory.textures > 2) throw new Error(JSON.stringify({ errors, memory }));
+  console.log({ mode, titleMs: load.title, bytes: load.resources.reduce((sum, [, bytes]) => sum + bytes, load.html), memory });
+} finally {
+  await browser?.close();
+  await server.close();
+}
