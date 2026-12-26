@@ -61,7 +61,7 @@ export class Governor {
   constructor(private steps: number) {}
 
   /** `calm`: nobody is about, so there is time for a step. Returns true when `scale` or `given` changed. */
-  update(dt: number, calm: boolean): boolean {
+  update(dt: number, calm: boolean, target=60, cpuLimited=false): boolean {
     // One long frame, such as the first after coming back to the tab, says nothing about the pace.
     // A run of them still raises the average quickly.
     const sample = Math.min(dt, this.average * 2);
@@ -82,8 +82,8 @@ export class Governor {
       return true;
     }
     if (this.settle > 0) return false;
-    if (this.average > SLOW) return this.giveWay(calm);
-    return this.average < SMOOTH && this.recover(calm);
+    if (this.average > SLOW*60/target) return !cpuLimited && this.giveWay(calm);
+    return this.average < SMOOTH*60/target && this.recover(calm);
   }
 
   private giveWay(calm: boolean): boolean {
@@ -116,4 +116,11 @@ export class Governor {
   reset(steps: number): void {
     Object.assign(this, new Governor(steps));
   }
+}
+
+export function pressure(cpuMs:number,gpuMs:number|null,target:number){
+  const budget=1000/target;
+  if(cpuMs>budget && (gpuMs===null || cpuMs>gpuMs*1.2))return 'CPU';
+  if(gpuMs!==null && gpuMs>budget)return 'GPU';
+  return gpuMs===null?'GPU unknown':'Within budget';
 }

@@ -44,6 +44,7 @@ export interface HudBanner {
 }
 
 export interface PerfSample {
+  bottleneck?:string;
   profile?: ReturnType<import('../engine/profiler').FrameProfiler['report']>;
   fps: number;
   frameMs: number;

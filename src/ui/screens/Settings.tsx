@@ -10,7 +10,7 @@ import { Choice } from '../parts/Choice';
 import { useHud, type GameCommands } from '../store';
 import { Menu, type MenuScreenProps } from './Menu';
 
-const NAMES: Record<string, string> = { flat: 'Original', phone: 'Phone', headphones: 'Headphones', true: 'On', false: 'Off', off: 'Off', soft: 'Soft', full: 'Full', low: 'Low', medium: 'Medium', high: 'High', vermilion: 'Red', yellow: 'Yellow', 0: 'Off', 25: '25', 50: '50', 75: '75', 100: 'Full' };
+const NAMES: Record<string, string> = { 30:'30',45:'45',60:'60', flat: 'Original', phone: 'Phone', headphones: 'Headphones', true: 'On', false: 'Off', off: 'Off', soft: 'Soft', full: 'Full', low: 'Low', medium: 'Medium', high: 'High', vermilion: 'Red', yellow: 'Yellow', 0: 'Off', 25: '25', 50: '50', 75: '75', 100: 'Full' };
 
 interface Line {
   field: Field;
@@ -40,6 +40,7 @@ const PARTS: readonly { title: string; lines: readonly Line[] }[] = [
       { field: 'quality', label: 'Quality' },
       { field: 'iceLut', label: 'Ice detail lookup', hint: 'Try cached crack patterns on Medium or Low. The pattern may shift slightly.' },
       { field: 'staticShadows', label: 'Cache static shadows', hint: 'Reuse stage depth under a stationary light on Medium or Low. Uses extra video memory.' },
+      { field: 'targetFps', label: 'Target FPS', hint: 'Adaptive quality aims for this rate. It does not cap frames.' },
       { field: 'adaptive', label: 'Adaptive quality', hint: 'Adjust sharpness and reflections when frames run long' },
       { field: 'masterySilks', label: 'Mastery silks', hint: 'Jade, ivory and amber ribbons for earned blade seals' },
       { field: 'finisher', label: 'Ink finish', hint: 'Brush stroke on the final cut. Respects reduced motion.' },

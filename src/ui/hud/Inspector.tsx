@@ -140,6 +140,7 @@ export function Inspector({ game }: { game: GameCommands }) {
         <div>GC peak {perf.profile.gcMax===null?'unavailable':perf.profile.gcMax.toFixed(1)+' ms'}</div>
         {perf.profile.systems.slice(0,3).map(s=><div key={s.name}>{s.name} · {s.ms.toFixed(2)} ms</div>)}
       </div>}
+      <div>Frame budget · {perf.bottleneck}</div>
       <Passes />
       <QualityChoice onChange={(level) => game.set({ quality: level })} />
       <Fight />
