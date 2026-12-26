@@ -26,6 +26,7 @@ export type FormationId = 'peacock' | 'bell' | 'geese';
 
 /** One tick of player intent. Move axes are world-space and at most length 1. */
 export interface PlayerInput {
+  preciseDash?: boolean;
   moveX: number;
   moveZ: number;
   /** Held. Only used while auto-slash is off. */

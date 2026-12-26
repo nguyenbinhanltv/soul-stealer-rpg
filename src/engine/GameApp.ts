@@ -312,6 +312,7 @@ export class GameApp implements GameCommands {
     const report = {
       build:import.meta.url.split("/").pop(), rules:RULES, adaptive:this.settings.adaptive, comparison:this.hud.get().benchNote,
       seed: 321, setup: this.hud.get().practice, summary: this.training.summary(),
+      actions:this.training.timeline,
       intervalsMs: this.training.intervalsMs(), startupMsSinceNavigation: this.startup,
       parseMs: Object.fromEntries(performance.getEntriesByType('measure').filter(e => e.name.startsWith('hk.parse.')).map(e => [e.name, e.duration])),
       viewport: [width, height], dpr: this.renderer.getPixelRatio(), quality: this.ctx?.quality,
@@ -1131,6 +1132,7 @@ export class GameApp implements GameCommands {
       while (this.accumulator >= TICK && steps < MAX_STEPS && !this.held) {
         const input = this.nextInput();
         if (input.dash) this.training?.respond(this.sim.state.tick);
+        this.training?.observe(this.sim.state.tick,this.sim.state.player,input.dash,input.slash);
         this.training?.coach(this.sim.state.tick, this.sim.state.player, input.slash);
         const start = this.profiling ? performance.now() : 0;
         this.sim.step(input);

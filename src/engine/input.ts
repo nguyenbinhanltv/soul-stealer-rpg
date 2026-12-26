@@ -306,7 +306,8 @@ export class InputController {
     const input: PlayerInput = {
       moveX: x,
       moveZ: z,
-      slash: press !== null && (this.edges.has('slash') || (!press && (this.pointerSlash || this.touchSlash || this.holds('slash') || this.keeps('west')))),
+      slash: press !== null && (this.edges.has('slash') || ((this.pointerSlash || this.touchSlash || this.holds('slash') || this.keeps('west')))),
+      preciseDash: this.precise && this.edges.has('dash'),
       dash: this.edges.has('dash'),
       dashHeld: this.touchDash || this.keeps('south') || this.holds('dash'),
       volley: this.edges.has('volley'),
