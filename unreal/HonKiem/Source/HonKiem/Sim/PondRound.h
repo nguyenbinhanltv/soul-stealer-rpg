@@ -9,7 +9,7 @@ enum class PondCue
 {
     Cut, Dash, Guard, Parry, Windup, Claw, Hit, Killed, PlayerHit, Dodged,
     Still, Collected, Died, Won, Tossed, Landed, Collision, Sheathe, Lock,
-    VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter, AutoSlash, Sheathed
+    VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter, AutoSlash, Sheathed, RunStart, WaveStart, Spawn
 };
 
 enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall };
@@ -40,6 +40,8 @@ struct PondRound
     PondLock Target;
     std::optional<PondVolley> Pair;
     std::vector<PondHusk> Foes;
+    std::vector<Mark> Targets;
+    bool Training = true;
     std::vector<PondSoul> Souls;
     std::vector<PondEvent> Events;
     std::vector<Burst> Released;
@@ -49,6 +51,7 @@ struct PondRound
 
     explicit PondRound(std::uint32_t Seed = 12345) : Random(Seed)
     {
+        Targets.reserve(2);
         Foes.reserve(2);
         Souls.reserve(2);
         Released.reserve(2);
@@ -59,6 +62,14 @@ struct PondRound
     void Restart(std::uint32_t Seed, Direction A = {-1.8, 5}, Direction B = {2.4, 6.5}, bool Automatic = true,
                  bool WithPair = true)
     {
+        Reset(Seed, Automatic, WithPair);
+        for (auto Spot : {A, B})
+            Foes.push_back(PondHusk::Spawn(++LastId, Spot.X, Spot.Z, Hero, Random));
+    }
+
+    void Reset(std::uint32_t Seed, bool Automatic, bool WithPair, bool Practice = true)
+    {
+        Training = Practice;
         Random = RunRandom(Seed);
         Hero = {};
         Hero.AutoSlash = Automatic;
@@ -78,8 +89,6 @@ struct PondRound
         Souls.clear();
         Events.clear();
         Released.clear();
-        for (auto Spot : {A, B})
-            Foes.push_back(PondHusk::Spawn(++LastId, Spot.X, Spot.Z, Hero, Random));
     }
 
     double Power() const { return 1 + Fervor * 0.6; }
@@ -259,7 +268,7 @@ struct PondRound
         }
         Souls.resize(Kept);
         Fervor = std::max(0.0, Fervor - 0.11 * (0.25 + 0.75 * Fervor) * TickSeconds);
-        if (Foes.empty() && Souls.empty() && Kills == 2)
+        if (Training && Foes.empty() && Souls.empty() && Kills == 2)
         {
             State = RoundState::Victory;
             Events.push_back({PondCue::Won});
@@ -275,7 +284,7 @@ struct PondRound
         if (Pair) Pair->BeginStep(Command);
         if (Advance) for (auto& Foe : Foes) Foe.BeginStep();
 
-        std::array<Mark, 2> Targets{};
+        Targets.resize(Foes.size());
         const int Danger = Threat(0.28);
         Modifiers Stats{1 + Fervor * 0.55, Power(), 0.85, FoeTime.Left > 0};
         for (std::size_t I = 0; I < Foes.size(); ++I)
@@ -285,7 +294,7 @@ struct PondRound
             if (Targets[I].Id == Target.Id) Stats.Locked = &Targets[I];
         }
         if (Command.Down(ToggleAuto)) Events.push_back({PondCue::AutoSlash, 0, double(!Hero.AutoSlash)});
-        Hero.Step(Command, std::span(Targets).first(Foes.size()), Stats, Random, [&](Strike Blow) {
+        Hero.Step(Command, Targets, Stats, Random, [&](Strike Blow) {
             for (auto& Foe : Foes) if (Foe.Id == Blow.Id) Hit(Foe, Blow);
         });
         if (Hero.JustSheathed) Events.push_back({PondCue::Sheathed});

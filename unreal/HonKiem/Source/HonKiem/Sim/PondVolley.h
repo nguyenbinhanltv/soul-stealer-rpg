@@ -13,7 +13,9 @@ struct PondBlade : SwordFlight
 {
     BladePhase Phase = BladePhase::Orbit;
     int TargetId = 0;
-    std::array<int, 2> Struck{};
+    std::vector<int> Struck;
+
+    int StrikeAt(std::size_t I) const { return I < Struck.size() ? Struck[I] : 0; }
 
     void Begin(BladePhase Next)
     {
@@ -106,7 +108,7 @@ struct PondVolley
             {
                 B.Begin(BladePhase::Aim);
                 B.Delay = 0.28 + 0.06 * B.Slot;
-                B.Struck = {};
+                B.Struck.clear();
                 B.Side = Side;
                 B.Lane = 0;
                 B.TargetId = Target ? Target->Id : 0;
@@ -144,7 +146,7 @@ struct PondVolley
                 B.Side = GoLeft ? 1 : -1;
                 B.Lane = GoLeft ? Left++ : Right++;
                 B.Delay = 0.045 * B.Slot;
-                B.Struck = {};
+                B.Struck.clear();
             }
             Phase = PairPhase::Recalling;
             if (Hero.Act == Action::Idle || Hero.Act == Action::Run || (Wanted && Hero.Act != Action::Dash))
@@ -171,11 +173,11 @@ struct PondVolley
         for (auto& Foe : Foes)
         {
             const auto Already = [&](const PondBlade& Other) {
-                return Other.Struck[0] == Foe.Id || Other.Struck[1] == Foe.Id;
+                return std::find(Other.Struck.begin(), Other.Struck.end(), Foe.Id) != Other.Struck.end();
             };
             if (!Foe.Target().Hittable || Already(B) ||
                 B.DistanceToPath(Foe.Pose.X, Foe.Pose.Z) > (SlashFamily ? 1.15 : 0.7) + Foe.Radius) continue;
-            B.Struck[B.Struck[0] ? 1 : 0] = Foe.Id;
+            B.Struck.push_back(Foe.Id);
             const double Speed = Length(B.V.X, B.V.Z);
             const double DX = Speed > 0 ? B.V.X / Speed : 0, DZ = Speed > 0 ? B.V.Z / Speed : 1;
             const double Gather = Returning ? 1.35 : Already(Blades[1 - B.Slot]) ? 1.1 : 1;

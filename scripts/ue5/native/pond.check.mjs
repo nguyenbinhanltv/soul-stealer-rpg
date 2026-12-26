@@ -1,6 +1,10 @@
 import { strict as assert } from 'node:assert';
 import { spawnSync } from 'node:child_process';
-import { it } from 'vitest';
+import { it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { createSim } from '../../../src/game/sim';
+import { openTape } from '../../../src/game/tape';
+import * as world from '../../../src/game/world';
 import { createBlade, rememberPose } from '../../../src/game/blade';
 import { resetFan, snapToFan } from '../../../src/game/fan';
 import { updateBlades } from '../../../src/game/volley';
@@ -21,7 +25,7 @@ const acts = ['idle', 'run', 'sheathe', 'recall', 'slash', 'dash', 'hurt', 'dead
 const gaits = ['spawn', 'idle', 'move', 'windup', 'attack', 'recover', 'hurt', 'stagger', 'death'];
 const cues = ['slash', 'dash', 'guard', 'parry', 'enemyWindup', 'enemyAttack', 'hit', 'kill', 'playerHit',
   'dodge', 'still', 'devour', 'playerDeath', 'won', 'tossed', 'landed', 'collide', 'sheathe', 'lock',
-  'volleyLaunch', 'bladeLaunch', 'bladeImpact', 'recallStart', 'bladeReturn', 'counter', 'autoSlash', 'sheathed'];
+  'volleyLaunch', 'bladeLaunch', 'bladeImpact', 'recallStart', 'bladeReturn', 'counter', 'autoSlash', 'sheathed', 'runStart', 'waveStart', 'enemySpawn'];
 
 function pairSnapshot(w) {
   const { blades, volley: v, player } = w.state;
@@ -49,7 +53,7 @@ function snapshot(world, phase, events) {
       o.vx, o.vy, o.vz, o.value, o.age, o.phaseAge, o.hoverFor, o.homeFor, o.bend]),
     ...pairSnapshot(world),
     events.length, ...events.flatMap(e => [cues.indexOf(e.type), e.type === 'slash' ? p.slashTarget : e.enemyId ?? e.bladeId ?? 0,
-      e.combo ?? e.damage ?? e.value ?? e.otherId ?? e.side ?? +!!e.enabled, +!!e.crit,
+      e.combo ?? e.damage ?? e.value ?? e.otherId ?? e.number ?? e.side ?? +!!e.enabled, +!!e.crit,
       e.type === 'hit' ? ['katana', 'parry', 'hurl', 'slash', 'pierce', 'recall'].indexOf(e.source) : 0,
       e.type !== 'slash' ? 0 : e.drawn ? 6 : e.combo === 2 ? 2 + ['fall', 'thrust', 'whirl', 'rise'].indexOf(e.form) : e.combo])];
 }
@@ -197,4 +201,30 @@ it('completes both automatic recalls when the first volley misses', () => {
     choose: (_, t) => [0, t > 112 && t < 205 ? 99 : 0, t === 1 || t === 370 ? 8 : 0] });
   assert.equal(types.filter(t => t === 'recallStart').length, 2);
   assert.equal(types.filter(t => t === 'bladeReturn').length, 4);
+});
+
+it('advances the spring tape from the title with no injected world state', () => {
+  const file = 'docs/ue5/ordinary-12345.tape', limit = 320;
+  const make = vi.spyOn(world, 'createWorld');
+  const sim = createSim(), w = make.mock.results[0].value;
+  make.mockRestore();
+  const step = openTape(sim, readFileSync(file), 12345);
+  const p = spawnSync(process.env.HK_NATIVE_DIR + '/pond', [file], {
+    input: String(limit) + '\n', encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,
+  });
+  assert.equal(p.status, 0, p.stderr || String(p.error));
+  const rows = p.stdout.trim().split(/\r?\n/);
+  assert.equal(rows.length, limit);
+  for (let i = 0; i < limit; ++i) {
+    assert(step());
+    const e = sim.drainEvents();
+    const wave = w.state.wave;
+    const expected = [wave.timer, +(wave.phase === 'fighting'), wave.remaining, w.director.groupTimer,
+      ...snapshot(w, 0, e)];
+    const actual = rows[i].trim().split(' ').map(Number);
+    const j = expected.findIndex((n, k) => !Object.is(n, actual[k]));
+    if (j !== -1) assert.fail('ordinary tick ' + (i + 1) + ' field ' + j + ' expected ' + expected[j] +
+      ' got ' + actual[j] + ', events ' + JSON.stringify(e.map(ev => ev.type)));
+    assert.equal(actual.length, expected.length);
+  }
 });

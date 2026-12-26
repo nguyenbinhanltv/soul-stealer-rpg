@@ -1,4 +1,7 @@
-#include "PondRound.h"
+#include "SpringRun.h"
+#include "RunTape.h"
+#include <fstream>
+#include <iterator>
 #include <iomanip>
 #include <iostream>
 
@@ -42,7 +45,7 @@ static void Snapshot(const PondRound& R)
             Fields(int(B.Phase), B.PhaseTime, B.Delay, B.TargetId, B.Side, B.Lane, B.Head.X, B.Head.Z,
                    B.Aim.X, B.Aim.Z, B.Span, B.Duration, B.Flown, B.Beyond, B.Landed,
                    Place.X, Place.Y, Place.Z, D.X, D.Y, D.Z, B.V.X, B.V.Y, B.V.Z,
-                   B.Spin, B.Pose.Roll, B.Struck[0], B.Struck[1]);
+                   B.Spin, B.Pose.Roll, B.StrikeAt(0), B.StrikeAt(1));
         }
     }
     Fields(R.Events.size());
@@ -79,8 +82,32 @@ static bool Edges()
     return !Lock.Update(Hero, Foes, true) && !Lock.Manual && Lock.Id == 0;
 }
 
-int main()
+static int Replay(const char* File)
 {
+    std::ifstream Stream(File, std::ios::binary);
+    std::vector<std::uint8_t> Bytes(std::istreambuf_iterator<char>(Stream), {});
+    TapeReader Reader(Bytes, 3600);
+    const auto* Opt = Reader.Start();
+    if (!Opt || Opt->Biome != 0 || !Opt->AutoSlash || Opt->Arms != 0) return 4;
+    SpringRun Run(12345);
+    int Limit;
+    if (!(std::cin >> Limit)) return 5;
+    std::cout << std::setprecision(17);
+    for (int I = 0; I < Limit; ++I)
+    {
+        Input Command;
+        if (Reader.Next(Command, [](int) {}) != TapeResult::Step) return 6;
+        Run.Step(Command);
+        Fields(Run.Timer, Run.Fighting, Run.Director.Remaining, Run.Director.Timer);
+        std::cout << ' ';
+        Snapshot(Run.Combat);
+    }
+    return 0;
+}
+
+int main(int Argc, char** Argv)
+{
+    if (Argc == 2) return Replay(Argv[1]);
     if (!Edges()) return 3;
     std::uint32_t Seed;
     Direction A, B;
