@@ -160,7 +160,7 @@ export function recorded(sim: Sim): RecordedSim {
       recorder?.tick(keys, x, z);
       sim.step(steady);
     },
-    drainEvents: () => sim.drainEvents(),
+    drainEvents: (reuse) => sim.drainEvents(reuse),
     startRun(options: RunOptions = {}) {
       recorder = new Recorder(options.biome ?? sim.state.biome, sim.state.player.autoSlash, options.arms ?? 'pair');
       sim.startRun(options);

@@ -8,7 +8,7 @@ import { strikeEnemy } from './combat';
 import { ARENA, DIPPER, SLASH, TICK } from './config';
 import { isHittable } from './enemies/common';
 import { Math } from './exact';
-import { EPSILON, length, removeWhere, turnBetween, turnTowards } from './math';
+import { EPSILON, length, turnBetween, turnTowards } from './math';
 import { emit, findEnemy, nextId, type Enemy, type Projectile, type ReturnedBolt, type World } from './world';
 
 /** Fire that will pass him by at more than this is no concern of his. */
@@ -65,10 +65,14 @@ export function turnBolts(w: World, facing: number, range: number, halfAngle: nu
   let perfect = false;
   let sumX = 0;
   let sumZ = 0;
-  removeWhere(projectiles, (bolt) => {
+  let kept = 0;
+  for (const bolt of projectiles) {
     const dx = bolt.x - player.x;
     const dz = bolt.z - player.z;
-    if (bolt.spent || length(dx, dz) - bolt.radius > range || Math.abs(turnBetween(facing, Math.atan2(dx, dz))) > halfAngle) return false;
+    if (bolt.spent || length(dx, dz) - bolt.radius > range || Math.abs(turnBetween(facing, Math.atan2(dx, dz))) > halfAngle) {
+      projectiles[kept++] = bolt;
+      continue;
+    }
     const foe = culprit(w, bolt);
     const angle = foe ? Math.atan2(foe.x - bolt.x, foe.z - bolt.z) : Math.atan2(dx, dz);
     const { kind, x, y, z, radius } = bolt;
@@ -93,21 +97,26 @@ export function turnBolts(w: World, facing: number, range: number, halfAngle: nu
     count++;
     sumX += x;
     sumZ += z;
-    return true;
-  });
+  }
+  projectiles.length = kept;
   if (perfect && w.state.school) w.state.school.perfects++;
   if (count) emit(w, { type: 'boltTurned', perfect, x: sumX / count, z: sumZ / count, facing, count });
 }
 
 /** Moves them on. After the fall they only burn out. */
 export function updateReturned(w: World): void {
-  removeWhere(w.state.returned, (bolt) => {
+  const { returned } = w.state;
+  let kept = 0;
+  for (const bolt of returned) {
     const hit = fly(w, bolt);
-    if (!hit && bolt.age < DIPPER.lasts - EPSILON && length(bolt.x, bolt.z) < ARENA.radius + BEYOND) return false;
+    if (!hit && bolt.age < DIPPER.lasts - EPSILON && length(bolt.x, bolt.z) < ARENA.radius + BEYOND) {
+      returned[kept++] = bolt;
+      continue;
+    }
     releaseReturn(w, bolt);
     emit(w, { type: 'returnEnd', x: bolt.x, y: bolt.y, z: bolt.z, hit });
-    return true;
-  });
+  }
+  returned.length = kept;
 }
 
 /** Returns whether it has struck somebody. */

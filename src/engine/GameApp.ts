@@ -153,6 +153,7 @@ export class GameApp implements GameCommands {
   private hitstopWeight = 0;
   // Preserve tick boundaries for sound without dispatching visual events mid-simulation.
   private readonly batches: Presented[][] = [];
+  private readonly freeBatches: Presented[][] = Array.from({length:MAX_STEPS},()=>[]);
   private readonly feeling = new Feeling();
   /** What has been explained in this run. Once is enough. */
   private readonly told = new Set<string>();
@@ -1216,7 +1217,7 @@ export class GameApp implements GameCommands {
   }
 
   private captureStep(): void {
-    const events = this.sim.drainEvents();
+    const events = this.sim.drainEvents(this.freeBatches.pop());
     const tick = this.sim.state.tick;
     stamp(events, tick);
     if(this.playback)this.index?.events(events);
@@ -1320,6 +1321,9 @@ export class GameApp implements GameCommands {
         this.sound.onEvent(event, state, unseen, delay);
         for (const system of this.systems) system.onEvent?.(event, state);
       }
+      // Consumers may retain an event. Only recycle the container after the last subscriber.
+      events.length = 0;
+      this.freeBatches.push(events);
     }
     this.batches.length = 0;
     const jolt = this.rig.takeJolt();

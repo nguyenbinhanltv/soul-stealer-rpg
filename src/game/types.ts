@@ -1406,7 +1406,8 @@ export interface Sim {
   /** Advances exactly one tick of TICK seconds. */
   step(input: PlayerInput): void;
   /** Returns the events since the last call, oldest first, and clears them. */
-  drainEvents(): GameEvent[];
+  /** Optionally transfer an empty, caller-owned array for the following tick. */
+  drainEvents(reuse?: GameEvent[]): GameEvent[];
   startRun(options?: RunOptions): void;
   /** Begins a duel with a foe out of the book, in the season that reigns. */
   startDuel(kind: EnemyKind, seed?: number): void;

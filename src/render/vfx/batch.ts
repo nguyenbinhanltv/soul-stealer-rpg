@@ -77,6 +77,7 @@ class InstancedDraw {
 
 /** Rewritten from scratch every frame. For the few dozen effects whose timing lives in TypeScript. */
 export class LiveBatch extends InstancedDraw {
+  private readonly upload = { start: 0, count: 0 };
   private count = 0;
 
   /** Start of the next instance in `data`. Writes past the capacity fall outside the array and are dropped. */
@@ -86,7 +87,10 @@ export class LiveBatch extends InstancedDraw {
 
   flush(): void {
     if (this.count) {
-      this.buffer.addUpdateRange(0, this.count * this.stride);
+      // Live data always starts at zero. An undrawn frame supersedes the last prefix.
+      this.upload.count = this.count * this.stride;
+      this.buffer.clearUpdateRanges();
+      this.buffer.updateRanges.push(this.upload);
       this.buffer.needsUpdate = true;
     }
     this.show(this.count);

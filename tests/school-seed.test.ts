@@ -36,3 +36,15 @@ it('keeps ordinary runs compatible with the reference rules when supplied',async
     expect(reference(tape,seed,3600)).toEqual(outcomeOf(sim.state));
   }
 },30000);
+
+it('can exchange event containers without mutating previously delivered events',()=>{
+  const sim=recorded(createSim());
+  sim.startRun({seed:7});
+  const next:ReturnType<typeof sim.drainEvents>=[];
+  const start=sim.drainEvents(next);
+  const copy=structuredClone(start);
+  sim.step({...new Bot(7).decide(sim.state),dash:true});
+  expect(sim.drainEvents()).toBe(next);
+  expect(start).toEqual(copy);
+  expect(next.some(e=>e.type==='dash')).toBe(true);
+});

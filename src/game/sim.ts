@@ -393,9 +393,9 @@ function startDuel(w: World, kind: EnemyKind, seed = w.state.seed + 1): void {
   callOut(w, kind);
 }
 
-function drain(w: World): GameEvent[] {
+function drain(w: World, reuse?: GameEvent[]): GameEvent[] {
   const { events } = w;
-  w.events = [];
+  w.events = reuse && reuse.length === 0 && reuse !== events ? reuse : [];
   return events;
 }
 
@@ -477,7 +477,7 @@ export function createSim(): Sim & { capture():()=>void; windows():ReturnType<ty
       };
     },
     step: (input) => step(w, input),
-    drainEvents: () => drain(w),
+    drainEvents: (reuse) => drain(w,reuse),
     startRun: (options) => startRun(w, options),
     startDuel: (kind, seed) => startDuel(w, kind, seed),
     toTitle: () => showTitle(w),
