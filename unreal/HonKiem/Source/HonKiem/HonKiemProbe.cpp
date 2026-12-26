@@ -1,4 +1,5 @@
 #include "HonKiemProbe.h"
+#include "PondReplay.h"
 #include "PondScene.h"
 #include "Engine/World.h"
 
@@ -23,6 +24,18 @@ AHonKiemProbeMode::AHonKiemProbeMode()
 void AHonKiemProbeMode::StartPlay()
 {
     Super::StartPlay();
+#if !UE_BUILD_SHIPPING
+    if (FParse::Param(FCommandLine::Get(), TEXT("HonKiemReplayCapture")))
+    {
+        if (MeasureSpringReplay()) FPlatformMisc::RequestExit(false);
+        else
+        {
+            UE_LOG(LogTemp, Error, TEXT("Spring replay failed. Check Saved/Diagnostics/U01 inputs."));
+            FPlatformMisc::RequestExitWithStatus(false, 1);
+        }
+        return;
+    }
+#endif
     if (APondScene::Requested()) GetWorld()->SpawnActor<APondScene>();
 }
 
