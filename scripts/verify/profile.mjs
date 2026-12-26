@@ -1,5 +1,5 @@
 // Run from the repository root against a production build. See docs/web-perf-report.md.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
@@ -100,6 +100,48 @@ try {
   await cdp.send('Tracing.end');
   await done;
   for (const [i, data] of Object.entries(images)) output(`${mode}-${i}.png`, Buffer.from(data.split(',')[1], 'base64'));
+  if (visual && process.env.HK_REGRESSION) {
+    const signatures = await page.evaluate(async images => {
+      const { app, sim } = window.__HON_KIEM__;
+      sim.startRun({ seed: 321, biome: 'winter' });
+      sim.debug.gotoWave(5);
+      sim.debug.setInvulnerable(true);
+      for (let i = 0; i < 120; i++) window.render(1 / 60, false);
+      window.render(1 / 60);
+      if (!sim.state.enemies.length) throw Error('Expected winter encounter');
+      images.winter = app.renderer.domElement.toDataURL();
+      const ctx = document.createElement('canvas').getContext('2d');
+      ctx.canvas.width = 32;
+      ctx.canvas.height = 18;
+      ctx.imageSmoothingQuality = 'high';
+      const signatures = {};
+      for (const [name, data] of Object.entries(images)) {
+        const image = new Image();
+        image.src = data;
+        await image.decode();
+        ctx.drawImage(image, 0, 0, 32, 18);
+        const pixels = ctx.getImageData(0, 0, 32, 18).data.filter((_, i) => i % 4 !== 3);
+        if (Math.max(...pixels) - Math.min(...pixels) < 60) throw Error('Blank frame ' + name);
+        signatures[name] = Array.from(pixels);
+      }
+      return signatures;
+    }, images);
+    output('signatures.json', JSON.stringify(signatures));
+    if (process.env.HK_REGRESSION !== 'record') {
+      const ref = JSON.parse(readFileSync(new URL('./signatures.json', import.meta.url)));
+      for (const [key, original] of Object.entries(ref)) {
+        const delta = original.map((v, i) => Math.abs(v - signatures[key][i]));
+        const mean = delta.reduce((a,b) => a+b) / delta.length;
+        console.log('RGB error', key, mean);
+        if (!(mean <= 4) || delta.filter(v => v > 32).length > delta.length * 0.03) throw Error('Scene drift ' + key);
+      }
+    }
+    await page.evaluate(() => window.__HON_KIEM__.app.renderer.forceContextLoss());
+    await page.waitForFunction(() => window.__HON_KIEM__.app.lost);
+    await page.evaluate(() => window.__HON_KIEM__.app.renderer.forceContextRestore());
+    await page.waitForFunction(() => window.__HON_KIEM__.hud.get().screen === 'paused', null, { timeout: 90000 });
+    await page.evaluate(() => window.render(0));
+  }
   const memory = await page.evaluate(async () => {
     const { app } = window.__HON_KIEM__;
     app.dispose();

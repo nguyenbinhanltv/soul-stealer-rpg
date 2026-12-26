@@ -168,7 +168,8 @@ void main() {
       torn = max(torn, 1.0 - smoothstep(r - 0.09, r, bent));
       under = max(under, step(bent, r) * exp((bent - r) * 3.2));
       // Broken ice stands up a little all round: white at the edge, and fading into what still holds.
-      lip = max(lip, (step(r, bent) * exp(-(bent - r) * 5.0) * (0.45 + 0.75 * grit) + 0.35 * exp(-pow((bent - r) * 16.0, 2.0))) * smoothstep(0.0, 0.25, uHoles[i].w));
+      float edgeDistance = (bent - r) * 16.0;
+      lip = max(lip, (step(r, bent) * exp(-(bent - r) * 5.0) * (0.45 + 0.75 * grit) + 0.35 * exp(-edgeDistance * edgeDistance)) * smoothstep(0.0, 0.25, uHoles[i].w));
     }
   }
   float ice = smoothstep(0.50 + breaks, 0.54 + breaks, grit * 0.80 + fine * 0.12 + shore * 0.22 + 0.06 * (1.0 - smoothstep(0.0, 0.7, depth))) * winter * (1.0 - torn);

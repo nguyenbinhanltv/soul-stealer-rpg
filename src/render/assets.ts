@@ -81,7 +81,7 @@ export class LoadedAssets implements AssetLibrary {
           const { MeshoptDecoder } = await import('virtual:meshopt-reference');
           library.loader.setMeshoptDecoder(MeshoptDecoder);
         }
-        await library.download(NAMES.filter((name) => !LATE_MODELS.includes(name)), onProgress, stop, alive);
+        await library.download(NAMES.filter((name) => !LATE_MODELS.includes(name)).sort((a,b) => manifest.assets[b].bytes - manifest.assets[a].bytes), onProgress, stop, alive);
       } catch (error) {
         library.dispose();
         throw error;
@@ -91,9 +91,9 @@ export class LoadedAssets implements AssetLibrary {
   }
 
   /** The others. What has arrived stays, so a second try fetches only what is missing. */
-  async loadLate(signal: AbortSignal): Promise<void> {
+  async loadLate(signal: AbortSignal, report: Report = () => {}): Promise<void> {
     const missing = LATE_MODELS.filter((name) => !this.gltfs.has(name));
-    if (missing.length) await watched(signal, (stop, alive) => this.download(missing, () => {}, stop, alive));
+    if (missing.length) await watched(signal, (stop, alive) => this.download(missing, report, stop, alive));
     // The game may have ended while the last of them was being read.
     if (signal.aborted) throw signal.reason;
   }
@@ -110,7 +110,7 @@ export class LoadedAssets implements AssetLibrary {
         try {
           const { file, sha256, bytes } = manifest.assets[name];
           // The hash in the query keeps a new release apart from a copy cached on the way.
-          const res = await fetch(`${baseUrl}assets/${file}?v=${sha256.slice(0, 12)}`, { signal });
+          const res = await fetch(`${baseUrl}assets/${file}?v=${sha256.slice(0, 12)}`, { signal, priority: LATE_MODELS.includes(name) ? 'low' : bytes > 1_000_000 ? 'high' : 'auto' });
           if (!res.ok || !res.body) throw new Error(`${file} failed to load (HTTP ${res.status})`);
           const buffer = new Uint8Array(bytes);
           let size = 0;
@@ -125,7 +125,9 @@ export class LoadedAssets implements AssetLibrary {
             onProgress(received / total);
           }
           if (size !== bytes) throw new Error(`${file} is incomplete. Reload to retry.`);
+          const start = performance.now();
           const model = await loader.parseAsync(buffer.buffer, '');
+          performance.measure('hk.parse.' + name, { start });
           // An in-flight decoder can finish after the library was torn down.
           if (this.disposed) this.release([model]);
           else gltfs.set(name, model);

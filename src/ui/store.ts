@@ -185,6 +185,7 @@ export interface HudState {
   fight: FightSample | null;
   /** The fight waits for a model that is still being loaded. */
   awaits: boolean;
+  preparing: string;
   settings: Settings;
   /** They lie over the title or the pause. */
   settingsOpen: boolean;
@@ -271,6 +272,7 @@ export const INITIAL_HUD: HudState = {
   perf: { fps: 0, frameMs: 0, scriptMs: 0, calls: 0, triangles: 0, geometries: 0, textures: 0, programs: 0, dpr: 1, passes: null },
   fight: null,
   awaits: false,
+  preparing: 'Preparing encounter…',
   settings: settingsOf({}, { quality: 'high', calm: false }),
   settingsOpen: false,
 };
@@ -307,6 +309,7 @@ export function useHud<T>(select: (state: HudState) => T): T {
 /** What the interface can ask of the game. */
 export interface GameCommands {
   showSandbox(open: boolean): void;
+  exportBenchmark(): void;
   practice(options: Practice): void;
   start(): void;
   /** Takes the trial of the day. */

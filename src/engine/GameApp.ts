@@ -276,23 +276,42 @@ export class GameApp implements GameCommands {
     }
   }
 
+  private readonly startup: Record<string, number> = {};
+  private mark(stage: string): void {
+    this.startup[stage] = performance.now();
+    performance.mark('hk.' + stage);
+  }
+
+  exportBenchmark(): void {
+    if (!this.training) return;
+    const { width, height } = this.renderer.domElement;
+    const report = {
+      seed: 321, setup: this.hud.get().practice, summary: this.training.summary(),
+      intervalsMs: this.training.intervalsMs(), startupMsSinceNavigation: this.startup,
+      parseMs: Object.fromEntries(performance.getEntriesByType('measure').filter(e => e.name.startsWith('hk.parse.')).map(e => [e.name, e.duration])),
+      viewport: [width, height], dpr: this.renderer.getPixelRatio(), quality: this.ctx?.quality,
+      diagnostics: this.meter.timing, passes: this.meter.report(), memory: this.renderer.info.memory,
+      programs: this.renderer.info.programs?.length,
+    };
+    const a = document.createElement('a');
+    a.download = 'hon-kiem-benchmark.json';
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(report)], { type: 'application/json' }));
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  }
+
   async load(): Promise<void> {
+    this.mark('engine');
     try {
       let reported = -1;
-      const [models, audio] = await Promise.allSettled([
-        LoadedAssets.load(import.meta.env.BASE_URL, (progress) => {
+      const layout = readLayout().then(() => this.mark('layout'));
+      const audio = this.sound.prepare().then(() => this.mark('audio'), error => ({ error }));
+      const assets = await LoadedAssets.load(import.meta.env.BASE_URL, (progress) => {
           const percent = Math.floor(progress * 100);
           if (percent !== reported) this.hud.set({ progress: percent / 100 });
           reported = percent;
-        }, this.abort.signal),
-        this.sound.prepare(),
-      ]);
-      if (models.status === 'rejected') throw models.reason;
-      const assets = models.value;
-      if (audio.status === 'rejected') {
-        assets.dispose();
-        throw audio.reason;
-      }
+        }, this.abort.signal);
+      this.mark('models');
       if (this.disposed) {
         assets.dispose();
         return;
@@ -307,12 +326,15 @@ export class GameApp implements GameCommands {
       this.systems = [...world, ...actors.systems, ...vfx.systems];
       this.applySize();
       // Compile every shader now rather than on the first swing.
+      this.mark('systems');
       this.frame(0, false);
-      await Promise.all([this.post.compile(scene, camera), readLayout()]);
+      const [sound] = await Promise.all([audio, this.post.compile(scene, camera).then(() => this.mark('shaders')), layout]);
+      if (sound) throw sound.error;
       if (this.disposed || this.lost) return;
       this.frame(0);
       if (this.lost) return;
       this.rig.snap();
+      this.mark('title');
       this.hud.set({ screen: 'title', progress: 1 });
       this.startFrames();
       void this.loadLate(assets, async () => { await Promise.all([actors.loadBosses(), vfx.loadEffects()]); });
@@ -328,7 +350,11 @@ export class GameApp implements GameCommands {
     for (let pause = 2; ; pause = Math.min(30, pause * 2)) {
       try {
         // Wait for both before retrying so no two downloads race for the same model.
-        const [code, models] = await Promise.allSettled([loadCode(), assets.loadLate(signal)]);
+        const [code, models] = await Promise.allSettled([loadCode(), assets.loadLate(signal, fraction => {
+          const percent = Math.floor(fraction * 100);
+          const preparing = percent === 100 ? 'Preparing shaders…' : 'Encounter · ' + percent + '%';
+          if (this.hud.get().preparing !== preparing) this.hud.set({ preparing });
+        })]);
         if (signal.aborted) return;
         if (code.status === 'rejected') {
           // Browsers may cache failed module imports until the next navigation.
@@ -340,7 +366,7 @@ export class GameApp implements GameCommands {
         break;
       } catch {
         if (signal.aborted) return;
-        // Most likely the network is gone for a while.
+        this.hud.set({ preparing: 'Download paused · retrying in ' + pause + 's' });
         await new Promise((resolve) => setTimeout(resolve, pause * 1000));
       }
     }
@@ -365,6 +391,7 @@ export class GameApp implements GameCommands {
     if (this.disposed) return;
     this.post.castOnce(this.scene, this.camera, encounters);
     for (const system of late) system.show(this.sim.state);
+    this.mark('encounters');
     this.complete = true;
     this.hud.set({ awaits: false });
   }
@@ -443,6 +470,8 @@ export class GameApp implements GameCommands {
     this.toBeat = null;
     this.presented.clear();
     this.training = new PracticeStats();
+    this.meter.restart();
+    this.meter.timing = !!options.diagnostics || this.hud.get().debug;
     rehearse(this.sim, options);
     this.setOut(options);
   }
@@ -578,6 +607,7 @@ export class GameApp implements GameCommands {
     this.input.enabled = false;
     this.verdictLeft = 0;
     this.sim.toTitle();
+    this.meter.timing = this.hud.get().debug;
     this.training = null;
     this.hud.set({ screen: 'title', sample: null, practice: null, sandboxOpen: false, banner: null, ladderOpen: false, settingsOpen: false, duel: null });
   }
@@ -784,7 +814,9 @@ export class GameApp implements GameCommands {
     const fresh = this.resized || window.devicePixelRatio !== this.screenRatio;
     // A little early rather than a frame of the screen too late.
     if (waits && !fresh && now - this.last < PAUSED_FRAME - 4) return;
-    const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
+    const elapsed = Math.max(0, (now - this.last) / 1000);
+    const dt = Math.min(0.1, elapsed);
+    if (!this.paused && !this.held && !this.hitstop) this.training?.discard(elapsed - dt);
     this.last = now;
     const { given } = this.governor;
     if (this.adaptive && this.settings.adaptive && !this.paused && this.governor.update(dt, this.calm)) this.resized = true;
@@ -830,7 +862,10 @@ export class GameApp implements GameCommands {
         steps++;
       }
       // Too slow to keep up: drop the backlog rather than spiral.
-      if (steps === MAX_STEPS) this.accumulator = 0;
+      if (steps === MAX_STEPS) {
+        this.training?.discard(this.accumulator);
+        this.accumulator = 0;
+      }
       if (this.verdictLeft > 0) {
         this.verdictLeft -= dt;
         if (this.verdictLeft <= 0) this.settle(this.won);
@@ -1406,6 +1441,8 @@ export class GameApp implements GameCommands {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    const target = window as Window & { __HON_KIEM__?: { app: GameApp } };
+    if (target.__HON_KIEM__?.app === this) Reflect.deleteProperty(target, '__HON_KIEM__');
     this.framesEnabled = false;
     Flinch.share = 1;
     cancelAnimationFrame(this.raf);
