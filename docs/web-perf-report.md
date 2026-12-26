@@ -2,7 +2,23 @@
 
 ## Second roadmap measurements
 
-The High controls before these changes and after #23 used the same three spring slash poses. The mirror now tests merged cells against the oblique camera. Geometry submission fell by 19,344 to 19,598 triangles per sampled frame. Draw calls were unchanged. These counts cover submitted work. They do not measure a hardware FPS gain.
+The same production preview harness compared the deployed #10 build (350093f) with the final #25 build (fd5eb0d). A single Low run on each build used Chromium SwiftShader at 480 × 270, DPR 1, with 10 warm-up frames and 105 measured frames. The comparison uses `scripts/verify/compare-profiles.mjs`. The timings are sensitive to CPU contention and the 1% low uses just two frames.
+
+| Low sample | #10 | #25 |
+| --- | ---: | ---: |
+| Title payload in bytes | 12,486,674 | 12,494,616 |
+| Title / full preparation in seconds | 7.69 / 10.23 | 7.42 / 10.97 |
+| Mean / p99 frame in ms | 548.4 / 1,624.3 | 498.8 / 1,470.7 |
+| Mean FPS / 1% low | 1.824 / 0.616 | 2.005 / 0.645 |
+| Median submission in ms | 7.0 | 6.8 |
+| Mean draw calls / triangles | 94.49 / 865,334 | 94.49 / 865,338 |
+| Peak geometries / textures / linked programs | 101 / 71 / 136 | 102 / 71 / 136 |
+| V8 GC events / total ms / maximum ms | 34 / 61.4 / 21.2 | 34 / 77.6 / 26.4 |
+| GC events over 5 ms | 2 | 3 |
+
+The title appeared sooner in this sample. Full preparation took 0.74 s longer and the longest GC pause increased by 5.2 ms. The scheduler can start an encounter once its group is ready. Next, measure first playable time by encounter on mobile, repeat GC tracing and compare the two optional GPU paths on physical hardware.
+
+The High controls before these changes and after #25 used the same three spring slash poses. The mirror now tests merged cells against the oblique camera. Geometry submission fell by 19,344 to 19,598 triangles per sampled frame. Draw calls were unchanged. These counts cover submitted work. They do not measure a hardware FPS gain.
 
 | Tick | Mirror triangles before | After | Calls across all passes, both runs |
 | --- | ---: | ---: | ---: |
