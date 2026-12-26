@@ -67,7 +67,7 @@ export function resolveBuild(b: Build) {
     health: stat(0, (anchor ? 6 : 0) + (b.charm === 'pearl' ? 14 : 0), 0, 16, 24),
     poise: stat(30, anchor ? 12 : 0, resonance === 'Mist' ? 10 : 0, 42, 50),
     resonance,
-  };
+  } as const;
 }
 
 export function enroll(build: Build, effects: boolean) {

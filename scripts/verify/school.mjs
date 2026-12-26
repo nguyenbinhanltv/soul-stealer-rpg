@@ -18,12 +18,40 @@ try {
   await page.evaluate(() => {
     const { app } = window.__HON_KIEM__;
     cancelAnimationFrame(app.raf);
+    localStorage.setItem('hon-kiem.school', JSON.stringify({schemaVersion:1, xp:25}));
     app.showSandbox(true);
   });
+  const sheet = page.locator('.school');
+  const choose = name => sheet.getByRole('button',{name}).click();
+  await page.getByRole('button',{name:/Sword School · Skills/}).click();
+  await sheet.locator('summary').click();
+  await choose('Preset 2');
+  await choose(/^pursuit/i);
+  await choose(/^flow/i);
+  await choose(/^Cyclone/);
+  await choose(/^Sun/);
+  await choose(/^Coal/);
+  await sheet.getByText(/Dawn resonance/).waitFor();
+  await choose('Preset 1');
+  await choose(/^anchor/i);
+  await choose(/^bulwark/i);
+  await choose('Respec skills');
+  await choose('Preset 2');
+  await choose(/Ink.*On/);
+  await choose(/Ink.*Off/);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('hon-kiem.school')));
+  assert.equal(saved.active,1);
+  assert.equal(saved.schemaVersion,2);
+  assert.deepEqual(saved.presets[0].skills,[]);
+  assert.deepEqual(saved.presets[1],{skills:['pursuit','flow'],augment:'cyclone',weapon:'sun',charm:'coal'});
+  assert.ok(await page.locator('.sandbox .settings__list').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await sheet.locator('summary').evaluate(el=>el.scrollIntoView({block:'start'}));
+  await page.screenshot({path:'artifacts/school-sheet.png'});
   await page.getByText('Enter school',{exact:true}).click();
   await page.evaluate(()=>{
     const {app,sim,hud}=window.__HON_KIEM__;
     if (!sim.state.school || !hud.get().practice.school) throw Error('Not in school');
+    if(sim.state.school.stats.resonance!=='Dawn' || !sim.state.school.effects)throw Error('Profile not applied');
     app.toggleDebug();
     app.frame(1/60);
   });
@@ -42,6 +70,7 @@ try {
     app.input.setSlash(false);
     steps(18);
     if(!sim.state.school.finishers || sim.takeTape())throw Error('Finisher or tape');
+    if(player.form!=='whirl') throw Error('Lost augment');
     app.frame(1/60);
     const marks=app.scene.getObjectByName('vfx.school');
     if(!marks?.visible || marks.geometry.instanceCount<1) throw Error('Missing debug volumes');
@@ -50,11 +79,17 @@ try {
     if(gl.getError()!==gl.NO_ERROR)throw Error('WebGL error');
     const snapshot={hp:player.maxHp,action:player.action,finishers:sim.state.school.finishers};
     steps(180);
+    // A controlled reward to verify the engine's once-only settlement boundary.
+    sim.state.stats.kills=3;
+    sim.state.school.perfects=1;
     app.pause();
+    if(hud.get().schoolResult?.gained!==5)throw Error('Missing pause results');
     app.again();
     if (!sim.state.school || sim.state.school.finishers) throw Error('Retry retained counters');
     app.toTitle();
     if (sim.state.school) throw Error('School retained');
+    const profile=JSON.parse(localStorage.getItem('hon-kiem.school'));
+    if(profile.xp!==30 || profile.last.finishers!==1 || profile.bestWave!==1)throw Error('XP or recap');
     app.toggleDebug();
     app.start();
     steps(30);

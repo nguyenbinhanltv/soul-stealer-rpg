@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { schoolEnabled, readSchool } from '../../storage/school';
+import { School } from '../parts/School';
+import { schoolEnabled } from '../../storage/school';
 import { RULES } from 'virtual:rules';
 import { encode,decode } from '../../engine/challenge';
 import { Loadouts } from '../parts/Loadouts';
@@ -18,6 +19,7 @@ const blades = [option('standard', 'None'), option('slash', 'Slash'), option('pi
 const protection = [option('safe', 'Invincible'), option('normal', 'Normal')];
 
 export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
+  const school = schoolEnabled();
   const begin = useRef<HTMLButtonElement>(null);
   useFocusWhen(open, begin);
   const biome = useHud(s => s.biome);
@@ -46,6 +48,11 @@ export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
         <div className="settings__list" tabIndex={0}>
           <section className="settings__part">
             <p className="settings__label">Practice without changing your records or rank. Every fifth wave brings a boss.</p>
+            {school && <button type="button" className="school-link" onClick={() => {
+              const title = document.getElementById('school-title');
+              title?.focus({ preventScroll: true });
+              title?.scrollIntoView({ block: 'start' });
+            }}>Sword School · Skills &amp; progression ↓</button>}
           </section>
           <section className="settings__part">
             {rows.map(({ label, options, value, change }) => (
@@ -68,13 +75,7 @@ export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
             <p role="status">{message}</p>
             <Loadouts setup={setup} set={set}/>
           </section>
-          <section className="settings__part">
-            {schoolEnabled() && <><h3 className="menu__label">Kiếm Đường · Sword School</h3>
-              <p>Unranked journey from wave one. Uses your starting arms and selected season. No practice cheats.</p>
-              {readSchool() ? <Button onClick={()=>game.practice({school:true,wave:1,biome:setup.biome,blade:'standard',safe:false})}>Enter school</Button>
-                : <p>Profile unavailable or newer than this build. Your saved data was left intact.</p>}
-            </>}
-          </section>
+          {school && <School game={game} biome={setup.biome} />}
           <section className="settings__part">
             <h3 className="menu__label">Viễn Chinh Tứ Quý</h3>
             <p>One life across four seasons. Follow the shrine path to heal or challenge a lord and carry a blessing. Local time and flawless seal.</p>
@@ -128,7 +129,7 @@ export function PracticeResult({ game }: { game: GameCommands }) {
     <p className="practice-result">
       {result ? <>
         {paused ? 'On exit' : 'Earned'} · +{result.gained} XP · Wave {result.wave} · {result.kills} kills
-        <br />{result.finishers} finishers · {result.cancels} cancels · {result.perfects} perfect guards
+        <br />{result.finishers} finishers · {result.cancels} cancels · {result.perfects} perfect defenses
         <br />{result.flanks} flank hits · {result.breaks} poise breaks
       </> : 'Progress could not be saved. Check local storage.'}
     </p>

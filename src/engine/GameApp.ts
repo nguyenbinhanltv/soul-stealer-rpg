@@ -1868,7 +1868,7 @@ export class GameApp implements GameCommands {
       rankPoints: rank.points,
       rankFloor: rank.floor,
       rankNext: rank.next,
-      power: lastingPower(rank),
+      power: lastingPower(rank) * (this.sim.state.school ? this.sim.state.school.stats.power / 100 : 1),
       boss: boss && keep(current.boss, { kind: host && isLord(host.kind) ? host.kind : null, name: boss.name, epithet: boss.epithet, hp: boss.hp / boss.maxHp, phase: boss.phase, cracks: host?.wounds ?? 0, art: drawing ? boss.art : null }),
       biome,
       omen: omen?.id ?? null,
