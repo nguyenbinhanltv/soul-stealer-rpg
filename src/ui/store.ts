@@ -193,6 +193,7 @@ export interface HudState {
   offline: boolean;
   checkpointNote: string;
   replay: { tick: number; length: number; rate: number; seeking: boolean } | null;
+  radar?:string;
   benchNote?: string;
   coaching: string;
   preparing: string;

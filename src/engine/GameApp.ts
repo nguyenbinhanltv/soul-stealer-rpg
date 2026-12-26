@@ -33,7 +33,7 @@ import { Flinch } from '../render/actors/flinch';
 import { LoadedAssets } from '../render/assets';
 import { AssetScheduler, family, groups } from './AssetScheduler';
 import { Latecomer } from '../render/late';
-import { Sight } from '../render/beyond';
+import { Sight, threatsOf } from '../render/beyond';
 import { CameraRig } from '../render/camera';
 import { foxAnchors } from '../render/actors/tails';
 import type { FrameInfo, PlayerAnchors, QualityLevel, RenderContext, SceneSystem } from '../render/contracts';
@@ -1776,6 +1776,13 @@ export class GameApp implements GameCommands {
       time: stats.time,
       duelTime: duel ? Math.floor(duel.time * 10) / 10 : 0,
     };
+    if(this.settings.radar && !this.rig.presenting){
+      patch.radar=threatsOf(this.sim.state,1,(x,y,z)=>this.sight.isBeyond(x,y,z))
+        .filter(t=>!t.faint).slice(0,3).map((t,i)=>{
+          const dir=Math.round(this.sight.wayTo(t.x,t.y,t.z)*4/Math.PI);
+          return (i+1)+' '+['↑','↗','→','↘','↓','↙','←','↖'][(8+dir)%8]+' '+(t.left>0?t.left.toFixed(1)+'s':'NOW');
+        }).join('   ·   ');
+    }else patch.radar='';
     patch.coaching = this.training?.feedback ?? "";
     if (current.debug) patch.fight = this.observe();
     if (this.perfTime >= 0.5) {
