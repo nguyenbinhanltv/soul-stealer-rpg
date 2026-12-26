@@ -41,3 +41,11 @@ Mặc định `PondRound` dành ID 1 và 2 cho cặp kiếm trước khi tạo h
 - Phóng trước khi có đích rồi chạy khỏi hai địch. Cả hai kiếm trở về đủ hai lần. Ronin chết ở tick 1.999.
 
 Các thử nghiệm dùng thao tác nhấn ngắn trong Khổng Tước, chưa bao gồm giữ nút để chỉ đích, kiếm cấp cao, đội hình khác, kỹ năng đặc biệt hoặc vật phẩm.
+
+## Hiệu ứng âm thanh của trận tập
+
+Chạy `python3 scripts/ue5/effects.py --install` với `UE_ROOT` như bước nhập GLB và `pnpm install --frozen-lockfile`. Bỏ `--install` để chỉ thử trong dự án tạm. Công cụ từ chối đích có sẵn. Không đưa tệp WAV, uasset hay khóa ký vào Git.
+
+Vitest gọi trực tiếp `cueFor`, `pitchOf` và `soundOf` của bản web, dựng hai lần mỗi hiệu ứng rồi so từng mẫu. Mỗi nguồn đơn kênh, 44.100 Hz, sai số lượng tử ≤ 0,5 đơn vị PCM16. Không tạo nhạc. Kiểm tra tham chiếu, SHA-256, độ dài và kiểu tài sản trước khi dùng. Cần cho phép bộ giải mã âm thanh trong commandlet riêng, các lần nhập GLB vẫn tắt âm.
+
+Đã nhập 20 SoundWave, 39 ánh xạ và 639.450 mẫu trên Unreal 5.6.1 Mac. Lần chạy với đầu ra ảo có một cảnh báo AudioUnit khi hỏi tần số thiết bị. Phép thử riêng đã từ chối tham chiếu sai, sai số mẫu và thay digest. Nhập nguồn chưa đo độ trễ loa.

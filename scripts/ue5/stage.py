@@ -137,7 +137,7 @@ def unpack_texture(folder):
     write(folder / 'texture.json', report)
 
 
-def run_job(folder, engine, script, label):
+def run_job(folder, engine, script, label, *, audio=False):
     binaries = Path(engine).resolve() / 'Engine/Binaries'
     if platform.system() == 'Darwin':
         editor = binaries / 'Mac/UnrealEditor-Cmd'
@@ -150,8 +150,9 @@ def run_job(folder, engine, script, label):
     version = binaries.parent / 'Build/Build.version'
     shutil.copyfile(version, folder / 'Build.version')
     job = ROOT / 'scripts/ue5' / script
+    sound = ['-AllowCommandletAudio', '-AudioMixer', '-UseNullAudioBackend'] if audio else ['-NoSound']
     command = [str(editor), str(folder / 'PondProbe.uproject'), '-run=pythonscript',
-               f'-script={job}', '-Unattended', '-NoSplash', '-NoSound', '-NullRHI', '-NoP4',
+               f'-script={job}', '-Unattended', '-NoSplash', *sound, '-NullRHI', '-NoP4',
                '-ini:Engine:[DevOptions.Shaders]:NumUnusedShaderCompilingThreads=8',
                '-stdout', '-FullStdOutLogOutput', f'-abslog={folder / (label + ".editor.log")}']
     with (folder / (label + '.log')).open('wb') as log:
