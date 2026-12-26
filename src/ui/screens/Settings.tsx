@@ -23,6 +23,10 @@ const PARTS: readonly { title: string; lines: readonly Line[] }[] = [
     lines: [
       { field: 'autoSlash', label: 'Auto-slash', hint: 'He strikes by himself whoever is close enough' },
       { field: 'stops', label: 'Heavy hits stop time', hint: 'For a blink, and longer for the last of a wave' },
+      { field: 'impact', label: 'Impact freeze', hint: 'While heavy hits stop time' },
+      { field: 'slowdown', label: 'Slow finish', hint: 'Slow the last blow independently of impact freeze' },
+      { field: 'focusTarget', label: 'Frame the target', hint: 'Ease the view towards the locked foe and incoming blows' },
+      { field: 'patterns', label: 'Patterned warnings', hint: 'Rings for parry threats, dots for areas, stripes to evade' },
       { field: 'rumble', label: 'Vibration', hint: 'Heavy blows are felt in the gamepad or the phone' },
       { field: 'warning', label: 'Colour of warnings', hint: 'Yellow is easier to see for whoever cannot tell red from green' },
     ],

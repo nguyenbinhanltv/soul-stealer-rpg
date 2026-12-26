@@ -1,3 +1,4 @@
+import { IDLE } from './bot';
 import { afterEach, expect, it, vi } from 'vitest';
 import { BoxGeometry, Frustum, Matrix4 } from 'three';
 import { shadowCells } from '../src/render/world/cells';
@@ -50,4 +51,18 @@ it('coaches a single edge and distinguishes a missed window from an action lock'
   player.threatId = 2;
   stats.coach(50, player, true);
   expect(stats.feedback).toContain('locked');
+});
+
+it('only fixes the requested dash direction in the opt-in Sandbox', () => {
+  for (const hold of [false, true]) {
+    const sim = createSim();
+    sim.startRun({ seed: 123 });
+    sim.debug.holdDashDirection(hold);
+    sim.state.player.dashCooldownLeft = 0.04;
+    sim.step({ ...IDLE, dash: true, moveX: 1 });
+    sim.step({ ...IDLE, moveX: -1 });
+    sim.step({ ...IDLE, moveX: -1 });
+    const dash = sim.drainEvents().find(e => e.type === 'dash');
+    expect(dash?.dirX).toBe(hold ? 1 : -1);
+  }
 });

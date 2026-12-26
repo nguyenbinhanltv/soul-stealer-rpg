@@ -20,6 +20,8 @@ const LIFT = 0.03;
 const MARGIN = 0.35;
 
 const VERTEX = /* glsl */ `
+attribute float aPattern;
+varying float vPattern;
 attribute vec4 aPlace;  // x, z, facing, shape
 attribute vec4 aSize;   // radius or length, half angle, width, seed
 attribute vec4 aState;  // fill, snap, presence, seconds alive
@@ -33,6 +35,7 @@ void main() {
   vec2 p = position.xy * 2.0 * half_ + vec2(0.0, line ? aSize.x * 0.5 : 0.0);
   float s = sin(aPlace.z);
   float c = cos(aPlace.z);
+  vPattern = aPattern;
   vAt = p;
   vSize = aSize;
   vState = aState;
@@ -47,6 +50,7 @@ varying vec2 vAt;
 varying vec4 vSize;
 varying vec4 vState;
 varying float vShape;
+varying float vPattern;
 uniform vec3 uTint;
 uniform vec2 uSnow;
 
@@ -130,11 +134,20 @@ void main() {
     light *= 1.0 - snap * snap;
     cover *= 1.0 - snap * snap;
   }
+  if (vPattern > 0.5 && snap <= 0.0) {
+    float mark = vPattern > 2.5 ? abs(fract(length(vAt) * 1.8) - 0.5)
+      : vPattern > 1.5 ? length(fract(vAt * 1.7) - 0.5)
+      : abs(fract((vAt.x + vAt.y) * 1.5) - 0.5);
+    float stroke = (1.0 - smoothstep(0.07, 0.14, mark)) * inside * (1.0 - rim);
+    light += vec3(0.48, 0.40, 0.25) * stroke;
+    cover = max(cover, 0.55 * stroke);
+  }
   paint(light * vState.z, cover * vState.z);
 }
 `;
 
 interface View {
+  pattern: number;
   id: number;
   seen: boolean;
   /** Seconds it still had to run when last seen. */
@@ -159,11 +172,11 @@ export function createTelegraphs(kit: Kit): SceneSystem {
     name: 'telegraphs',
     shape: new PlaneGeometry(1, 1),
     material: effectMaterial('telegraphs', { uNoise: uniforms.uNoise, uSnow: ctx.env.uniforms.uSnow, uTint: { value: COLORS.hostile } }, VERTEX, FRAGMENT),
-    layout: { aPlace: 4, aSize: 4, aState: 4 },
+    layout: { aPlace: 4, aSize: 4, aState: 4, aPattern: 1 },
     capacity: MAX_SHOWN,
     order: ORDER.telegraph,
   });
-  const views: View[] = Array.from({ length: MAX_SHOWN }, () => ({ id: 0, seen: false, left: 0, ended: -1, landed: false, time: 0, fill: 0, shape: 0, x: 0, z: 0, facing: 0, radius: 1, halfAngle: 1, width: 1 }));
+  const views: View[] = Array.from({ length: MAX_SHOWN }, () => ({ pattern: 0, id: 0, seen: false, left: 0, ended: -1, landed: false, time: 0, fill: 0, shape: 0, x: 0, z: 0, facing: 0, radius: 1, halfAngle: 1, width: 1 }));
 
   const viewOf = (t: TelegraphState): View | null => {
     let free: View | null = null;
@@ -193,6 +206,7 @@ export function createTelegraphs(kit: Kit): SceneSystem {
         view.time = Math.max(0, t.time - TICK * (1 - frame.foeAlpha));
         view.fill = clamp01(view.time / t.duration);
         view.left = t.duration - t.time;
+        view.pattern = !ctx.env.patterns ? 0 : t.ownerId > 0 && sim.player.threatId === t.ownerId ? 3 : t.shape === 'circle' ? 2 : 1;
         view.shape = SHAPES[t.shape];
         view.x = t.x;
         view.z = t.z;
@@ -234,6 +248,7 @@ export function createTelegraphs(kit: Kit): SceneSystem {
         data[i++] = snap;
         data[i++] = presence;
         data[i++] = view.time;
+        data[i++] = view.pattern;
       }
       batch.flush();
     },

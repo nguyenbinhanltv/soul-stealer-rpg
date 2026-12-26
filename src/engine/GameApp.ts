@@ -129,6 +129,8 @@ export class GameApp implements GameCommands {
   private hitstop = 0;
   private hitstopRest = 0;
   private hitstopWeight = 0;
+  // Preserve tick boundaries for sound without dispatching visual events mid-simulation.
+  private readonly batches: GameEvent[][] = [];
   private readonly feeling = new Feeling();
   /** What has been explained in this run. Once is enough. */
   private readonly told = new Set<string>();
@@ -649,6 +651,8 @@ export class GameApp implements GameCommands {
     if (settings.sound !== 'off') this.audible = settings.sound;
     if (settings.sound !== this.sound.level) this.sound.setLevel(settings.sound);
     this.sound.setOutput(settings.output);
+    this.rig.focusTarget = settings.focusTarget;
+    this.env.patterns = settings.patterns;
     this.env.accents = settings.accents;
     this.sound.setVolumes(settings.music / 100, settings.effects / 100);
     if (settings.quality !== before.quality || settings.adaptive !== before.adaptive) {
@@ -860,6 +864,7 @@ export class GameApp implements GameCommands {
         const input = this.nextInput();
         this.training?.coach(this.sim.state.tick, this.sim.state.player, input.slash);
         this.sim.step(input);
+        this.batches.push(this.sim.drainEvents());
         this.accumulator -= TICK;
         steps++;
       }
@@ -891,16 +896,22 @@ export class GameApp implements GameCommands {
     this.ledger.advance(simDt);
     this.feeling.advance(simDt);
     this.sight.look(this.camera, this.anchors.root, this.renderer.getSize(this.size), this.ctx.panels);
-    for (const event of this.sim.drainEvents()) {
-      const unseen = event.type === 'enemyWindup' && !this.rig.presenting && this.sight.isBeyond(event.x, 1, event.z);
-      if (unseen) this.explain('beyond', 'Sát Khí', 'An arrow at the edge: a blow is coming from there');
-      if (this.training && event.type === 'parry') this.training.parries++;
-      this.ledger.onEvent(event);
-      this.react(event);
-      this.remember(event);
-      this.sound.onEvent(event, state, unseen);
-      for (const system of this.systems) system.onEvent?.(event, state);
+    if (!steps) this.batches.push(this.sim.drainEvents());
+    let batch = 0;
+    for (const events of this.batches) {
+      const delay = Math.min(0.032, batch++ * TICK);
+      for (const event of events) {
+        const unseen = event.type === 'enemyWindup' && !this.rig.presenting && this.sight.isBeyond(event.x, 1, event.z);
+        if (unseen) this.explain('beyond', 'Sát Khí', 'An arrow at the edge: a blow is coming from there');
+        if (this.training && event.type === 'parry') this.training.parries++;
+        this.ledger.onEvent(event);
+        this.react(event);
+        this.remember(event);
+        this.sound.onEvent(event, state, unseen, delay);
+        for (const system of this.systems) system.onEvent?.(event, state);
+      }
     }
+    this.batches.length = 0;
     const jolt = this.rig.takeJolt();
     if (jolt >= FELT && this.settings.rumble) this.input.rumble(jolt);
     this.sound.setPaused(this.paused);
@@ -1200,12 +1211,13 @@ export class GameApp implements GameCommands {
     if (shake) this.rig.shake(shake);
     if (kick) this.rig.kick(...kick);
     if (stop) this.freeze(stop, weight);
-    if (this.settings.stops) this.slowLeft = Math.max(this.slowLeft, crawl);
+    if (this.settings.stops && this.settings.slowdown) this.slowLeft = Math.max(this.slowLeft, crawl);
   }
 
   /** Brief stop on heavy hits, rationed so busy fights keep flowing: soon after another one only what weighs more gets through. */
   private freeze(seconds: number, weight: number): void {
-    if (!this.settings.stops) return;
+    if (!this.settings.stops || this.settings.impact === 'off') return;
+    seconds *= SHARE[this.settings.impact];
     if (this.hitstopRest > 0 && weight <= this.hitstopWeight && weight < ALWAYS) return;
     this.hitstop = Math.max(this.hitstop, seconds);
     this.hitstopRest = 0.28;
