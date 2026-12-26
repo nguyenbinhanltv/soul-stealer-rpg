@@ -5,6 +5,7 @@ import { TICK } from '../../../src/game/config';
 import { spawnEnemy } from '../../../src/game/enemies/common';
 import { updateEnemies } from '../../../src/game/enemies';
 import { advanceWarnings } from '../../../src/game/hazards';
+import { updateLock } from '../../../src/game/lock';
 import { updateOrbs } from '../../../src/game/orbs';
 import { updatePlayer } from '../../../src/game/player';
 import { drainFervor, refreshMultipliers } from '../../../src/game/progression';
@@ -16,7 +17,7 @@ import { IDLE } from '../../../tests/bot';
 const acts = ['idle', 'run', 'sheathe', 'recall', 'slash', 'dash', 'hurt', 'dead', 'cast', 'guard', 'parry'];
 const gaits = ['spawn', 'idle', 'move', 'windup', 'attack', 'recover', 'hurt', 'stagger', 'death'];
 const cues = ['slash', 'dash', 'guard', 'parry', 'enemyWindup', 'enemyAttack', 'hit', 'kill', 'playerHit',
-  'dodge', 'still', 'devour', 'playerDeath', 'won', 'tossed', 'landed', 'collide', 'sheathe'];
+  'dodge', 'still', 'devour', 'playerDeath', 'won', 'tossed', 'landed', 'collide', 'sheathe', 'lock'];
 
 function snapshot(world, phase, events) {
   const { player: p, stats, soul, still: c, enemies, orbs, tick } = world.state;
@@ -26,7 +27,7 @@ function snapshot(world, phase, events) {
     +p.home, p.calm, +p.autoSlash, p.slashBuffer, p.dashBuffer, +p.slashHeld, p.restless,
     p.invulnLeft, p.dodgeLeft, p.dashCooldownLeft, p.comboLeft,
     +p.drawn, +p.slashLanded, p.combo, p.nextCombo, p.slashTarget, p.slashFacing, ['fall', 'thrust', 'whirl', 'rise'].indexOf(p.form),
-    enemies.length, ...enemies.flatMap(e => [e.id, e.x, e.y, e.z, e.vx, e.vz, e.facing, e.hp, e.pushX, e.pushZ,
+    world.state.lockId, +world.volley.manualLock, enemies.length, ...enemies.flatMap(e => [e.id, e.x, e.y, e.z, e.vx, e.vz, e.facing, e.hp, e.pushX, e.pushZ,
       e.steadyLeft, gaits.indexOf(e.anim), e.animTime, e.animDuration, e.thrown, e.groundedLeft,
       +!!e.surge, e.warning?.id ?? 0, e.warning?.time ?? 0]),
     orbs.length, ...orbs.flatMap(o => [o.id, ['burst', 'hover', 'homing'].indexOf(o.phase), o.x, o.y, o.z,
@@ -63,6 +64,7 @@ function run({ seed = 12345, spawn = [-1.8, 5, 2.4, 6.5], auto = true, choose = 
     if (advance) updateEnemies(w);
     const dead = s.phase === 'dead';
     if (!dead) {
+      updateLock(w, !!(buttons & 256));
       updateOrbs(w);
       drainFervor(w);
       refreshMultipliers(w);
@@ -131,4 +133,11 @@ it('dashes on the contact tick and enters still water without double-counting a 
     return [0, 0, 0];
   } });
   assert.equal(types.filter(e => e === 'still').length, 1);
+});
+
+it('cycles locks in bearing order without changing the ordinary katana target', () => {
+  const { types, cuesAt } = run({ choose: (_, tick) => [0, 0, tick % 20 === 0 ? 256 : 0] });
+  const ids = cuesAt.filter(e => e[1] === 'lock').map(e => e[2]);
+  assert.ok(ids.length > 10 && ids.every((id, i) => i === 0 || id !== ids[i - 1]));
+  assert.equal(types.at(-1), 'won');
 });

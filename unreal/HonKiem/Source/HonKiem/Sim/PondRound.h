@@ -1,6 +1,6 @@
 #pragma once
 
-#include "PondHusk.h"
+#include "PondLock.h"
 #include "PondSoul.h"
 
 namespace hk
@@ -8,7 +8,7 @@ namespace hk
 enum class PondCue
 {
     Cut, Dash, Guard, Parry, Windup, Claw, Hit, Killed, PlayerHit, Dodged,
-    Still, Collected, Died, Won, Tossed, Landed, Collision, Sheathe
+    Still, Collected, Died, Won, Tossed, Landed, Collision, Sheathe, Lock
 };
 
 struct PondEvent
@@ -28,6 +28,7 @@ struct PondRound
     RunRandom Random;
     Ronin Hero;
     FoeClock FoeTime;
+    PondLock Target;
     std::vector<PondHusk> Foes;
     std::vector<PondSoul> Souls;
     std::vector<PondEvent> Events;
@@ -51,6 +52,7 @@ struct PondRound
         Hero = {};
         Hero.AutoSlash = Automatic;
         FoeTime = {};
+        Target = {};
         LastId = Tick = Kills = Collected = 0;
         Health = 120;
         DamageDealt = DamageTaken = Fervor = 0;
@@ -272,7 +274,9 @@ struct PondRound
             if (Hero.Act == Action::Sheathe) Events.push_back({PondCue::Sheathe});
         }
         if (Advance) MoveFoes();
-        if (State == RoundState::Playing) AdvanceSouls();
+        if (State != RoundState::Playing) return;
+        if (Target.Update(Hero, Foes, Command.Down(CycleTarget))) Events.push_back({PondCue::Lock, Target.Id});
+        AdvanceSouls();
     }
 };
 }
