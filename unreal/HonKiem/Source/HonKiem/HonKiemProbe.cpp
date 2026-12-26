@@ -1,6 +1,7 @@
 #include "HonKiemProbe.h"
 #include "PondScene.h"
 #include "PondController.h"
+#include "PondHUD.h"
 #include "Engine/World.h"
 
 #include "DynamicRHI.h"
@@ -19,7 +20,7 @@ AHonKiemProbeMode::AHonKiemProbeMode()
 {
     DefaultPawnClass = nullptr;
     if (APondScene::Requested()) PlayerControllerClass = APondController::StaticClass();
-    HUDClass = APondScene::Requested() ? AHUD::StaticClass() : AHonKiemProbeHUD::StaticClass();
+    HUDClass = APondScene::Requested() ? APondHUD::StaticClass() : AHonKiemProbeHUD::StaticClass();
 }
 
 void AHonKiemProbeMode::StartPlay()

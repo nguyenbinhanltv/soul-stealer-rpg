@@ -1,0 +1,175 @@
+#include "PondHUD.h"
+#include "PondMatch.h"
+#include "PondScene.h"
+
+#include "Application/SlateApplicationBase.h"
+#include "CanvasItem.h"
+#include "Engine/Canvas.h"
+#include "Engine/Font.h"
+#include "Fonts/CompositeFont.h"
+#include "Fonts/SlateFontInfo.h"
+#include "GameFramework/PlayerController.h"
+#include "Misc/Paths.h"
+
+namespace
+{
+const FLinearColor Paper = FLinearColor::FromSRGBColor(FColor(233, 230, 223));
+const FLinearColor Ink = FLinearColor::FromSRGBColor(FColor(8, 9, 11));
+const FLinearColor Danger = FLinearColor::FromSRGBColor(FColor(206, 84, 58));
+const FLinearColor Cold = FLinearColor::FromSRGBColor(FColor(151, 230, 237));
+
+UFont* TypefaceFor(UObject* Owner, const TCHAR* Family)
+{
+    const FString Path = FPaths::ProjectContentDir() / TEXT("PondFonts") / Family;
+    const FString Latin = Path + TEXT("-latin.ttf");
+    const FString Viet = Path + TEXT("-vietnamese.ttf");
+    if (!FPaths::FileExists(Latin) || !FPaths::FileExists(Viet)) return nullptr;
+    auto* Face = NewObject<UFont>(Owner);
+    Face->FontCacheType = EFontCacheType::Runtime;
+    Face->LegacyFontName = TEXT("Regular");
+    Face->LegacyFontSize = 16;
+    Face->CompositeFont.DefaultTypeface = FTypeface(Face->LegacyFontName, Latin, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+    FCompositeSubFont& Sub = Face->CompositeFont.SubTypefaces.AddDefaulted_GetRef();
+    Sub.Typeface = FTypeface(Face->LegacyFontName, Viet, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+    const int32 Ranges[][2] = {{0x102, 0x103}, {0x110, 0x111}, {0x128, 0x129}, {0x168, 0x169},
+        {0x1a0, 0x1a1}, {0x1af, 0x1b0}, {0x300, 0x301}, {0x303, 0x304}, {0x308, 0x309},
+        {0x323, 0x323}, {0x329, 0x329}, {0x1ea0, 0x1ef9}};
+    for (const auto& Range : Ranges) Sub.CharacterRanges.Emplace(Range[0], Range[1] + 1);
+    return Face;
+}
+}
+
+bool APondHUD::Fonts()
+{
+    if (!Tried)
+    {
+        Tried = true;
+        DisplayFace = TypefaceFor(this, TEXT("cormorant-garamond"));
+        BodyFace = TypefaceFor(this, TEXT("be-vietnam-pro"));
+        if (!DisplayFace || !BodyFace) UE_LOG(LogTemp, Error, TEXT("Missing PondFonts. Run scripts/ue5/fonts.py."));
+    }
+    return DisplayFace && BodyFace;
+}
+
+void APondHUD::Label(const FString& Text, float X, float Y, float Size, const FLinearColor& Color,
+                     bool Display, bool Center)
+{
+    const auto* Font = Display ? DisplayFace.Get() : BodyFace.Get();
+    const FSlateFontInfo Typeface(Font, FMath::Max(8.f, Size * Unit * 0.75f), Font->LegacyFontName);
+    FCanvasTextItem Item(FVector2D(X, Y), FText::FromString(Text), Typeface, Color);
+    Item.bCentreX = Center;
+    Item.EnableShadow(Ink.CopyWithNewOpacity(0.92f), FVector2D(1, 1));
+    Canvas->DrawItem(Item);
+}
+
+void APondHUD::Gauge(float X, float Y, float Width, float Height, double Part, const FLinearColor& Tint)
+{
+    DrawRect(Ink.CopyWithNewOpacity(0.75f), X - Unit, Y - Unit, Width + 2 * Unit, Height + 2 * Unit);
+    DrawRect(Paper.CopyWithNewOpacity(0.28f), X, Y, Width, Height);
+    DrawRect(Tint, X, Y, Width * FMath::Clamp(Part, 0.0, 1.0), Height);
+}
+
+void APondHUD::Menu(const FPondMatch& Match)
+{
+    const auto& Sim = Match.Round;
+    const bool Playing = Sim.State == hk::RoundState::Playing;
+    const bool Won = Sim.State == hk::RoundState::Victory;
+    const auto* Title = Playing ? (Match.Intro ? TEXT("Hồn Kiếm") : TEXT("Tạm dừng")) :
+        Won ? TEXT("Toàn thắng") : TEXT("Thất bại");
+    DrawRect(Ink.CopyWithNewOpacity(Playing ? 0.48f : 0.58f), 0, 0, Canvas->SizeX, Canvas->SizeY);
+    const float Y = Top + (Bottom - Top) * 0.24f;
+    Label(TEXT("S Â N   H Ồ     /     S O N G   K I Ế M"), Middle, Y - 28 * Unit, 13, Paper, false, true);
+    Label(Title, Middle, Y, 78, Paper, true, true);
+    const float Span = 178 * Unit;
+    DrawLine(Middle - Span, Y + 116 * Unit, Middle + Span, Y + 116 * Unit, Paper.CopyWithNewOpacity(0.6f), Unit);
+    const auto Summary = Playing ? FString(TEXT("Hạ hai Husk và thu hết hồn")) :
+        FString::Printf(TEXT("Hạ %d / 2     ·     %d hồn     ·     %.1f giây"), Sim.Kills, Sim.Collected,
+            Sim.Tick * hk::TickSeconds);
+    Label(Summary, Middle, Y + 137 * Unit, 18, Paper, false, true);
+    if (Playing)
+    {
+        Label(TEXT("WASD   Di chuyển       J   Chém       Space   Né / Đỡ"),
+            Middle, Y + 189 * Unit, 15, Paper, false, true);
+        Label(TEXT("E   Phóng / Thu kiếm       Q   Đổi địch       F   Tự chém"),
+            Middle, Y + 217 * Unit, 15, Paper, false, true);
+        Label(Match.Precise ? TEXT("I   Lệnh chính xác đang bật") : TEXT("I   Lệnh chính xác đang tắt"),
+            Middle, Y + 245 * Unit, 14, Paper, false, true);
+    }
+    const float Action = Y + (Playing ? 312 : 222) * Unit;
+    Label(Playing ? (Match.Intro ? TEXT("Vào trận") : TEXT("Tiếp tục")) : TEXT("Chơi lại"),
+        Middle, Action, 38, Paper, true, true);
+    Label(TEXT("ENTER    /    A"), Middle, Action + 57 * Unit, 13, Paper, false, true);
+    Label(TEXT("Trận tập không xếp hạng"), Middle, Bottom - 18 * Unit, 13, Paper, false, true);
+}
+
+void APondHUD::Vitals(const FPondMatch& Match)
+{
+    const auto& Sim = Match.Round;
+    const float U = Unit;
+    Label(TEXT("Sân hồ"), Left, Top, 32, Paper, true);
+    Label(FString::Printf(TEXT("Mùa xuân    ·    Đã hạ %d / 2"), Sim.Kills), Left, Top + 46 * U, 15, Paper);
+    Label(Sim.Hero.AutoSlash ? TEXT("F   Tự chém bật") : TEXT("F   Tự chém tắt"),
+        Right - 191 * U, Top + 10 * U, 14, Paper, false, true);
+    Label(TEXT("Esc   Dừng"), Right - 40 * U, Top + 10 * U, 14, Paper, false, true);
+
+    const double Health = FMath::CeilToDouble(Sim.Health);
+    const auto& Tint = Health < 36 ? Danger : Paper;
+    Label(FString::Printf(TEXT("%.0f / 120"), Health), Left, Bottom - 92 * U, 30, Tint, true);
+    Gauge(Left, Bottom - 49 * U, 230 * U, 6 * U, Health / 120, Tint);
+    Gauge(Left, Bottom - 37 * U, 230 * U, 2 * U, Sim.Fervor, Cold);
+    Label(FString::Printf(TEXT("%d hồn"), Sim.Collected), Left, Bottom - 24 * U, 15, Paper);
+    const auto& Pair = *Sim.Pair;
+    const auto Ready = Pair.Phase == hk::PairPhase::Ready;
+    const auto Away = Pair.Phase == hk::PairPhase::Flying;
+    Label(TEXT("Song Kiếm"), Middle, Bottom - 87 * U, 30, Paper, true, true);
+    Label(TEXT("Space   Né"), Middle - 86 * U, Bottom - 32 * U, 14, Paper, false, true);
+    Label(Away ? TEXT("E   Thu kiếm") : Pair.Phase == hk::PairPhase::Recalling ? TEXT("Đang thu kiếm") :
+        TEXT("E   Phóng kiếm"), Middle + 86 * U, Bottom - 32 * U, 14, Away ? Cold : Paper, false, true);
+    Gauge(Middle - 143 * U, Bottom - 6 * U, 114 * U, 2 * U, 1 - Sim.Hero.DashLeft / 0.85, Paper);
+    Gauge(Middle + 29 * U, Bottom - 6 * U, 114 * U, 2 * U, Ready || Away ? 1 : 1 - Pair.Cooldown / 2.2, Cold);
+    Label(TEXT("J   Chém       Q   Đổi địch"), Right - 168 * U, Bottom - 30 * U, 14, Paper);
+}
+
+void APondHUD::Targets(const APondScene& Scene, const FPondMatch& Match)
+{
+    for (const auto& View : Match.Views)
+    {
+        const auto* Enemy = hk::PondLock{View.Id}.Find(Match.Round.Foes);
+        if (!Enemy || !Enemy->Alive()) continue;
+        const bool Selected = View.Id == Match.Round.Target.Id;
+        const auto P = Project(Scene.WorldPoint(View.Shown + FVector(0, 0, 185)));
+        if (P.Z <= 0) continue;
+        Gauge(P.X - 26 * Unit, P.Y, 52 * Unit, 3 * Unit, Enemy->Life.HP / 66.0, Selected ? Cold : Paper);
+    }
+}
+
+void APondHUD::DrawHUD()
+{
+    Super::DrawHUD();
+    if (!Canvas || !PlayerOwner) return;
+    auto* Scene = Cast<APondScene>(PlayerOwner->GetViewTarget());
+    const auto* Match = Scene ? Scene->GetMatch() : nullptr;
+    if (!Match) return;
+    if (!Fonts())
+    {
+        DrawText(TEXT("Missing PondFonts"), Paper, 20, 20);
+        return;
+    }
+    const float Width = Canvas->SizeX, Height = Canvas->SizeY;
+    FMargin Pad(0);
+    if (FSlateApplicationBase::IsInitialized())
+        FSlateApplicationBase::Get().GetSafeZoneSize(Pad, FVector2D(Width, Height));
+    Unit = FMath::Min((Width - Pad.Left - Pad.Right) / 1100, (Height - Pad.Top - Pad.Bottom) / 720);
+    Left = FMath::Max(Pad.Left, 32 * Unit);
+    Right = Width - FMath::Max(Pad.Right, 32 * Unit);
+    Top = FMath::Max(Pad.Top, 32 * Unit);
+    Bottom = Height - FMath::Max(Pad.Bottom, 32 * Unit);
+    Middle = (Left + Right) * 0.5f;
+    if (Match->Paused || (Match->Round.State != hk::RoundState::Playing && Match->EndSeconds > 0.45))
+        Menu(*Match);
+    else
+    {
+        Targets(*Scene, *Match);
+        Vitals(*Match);
+    }
+}

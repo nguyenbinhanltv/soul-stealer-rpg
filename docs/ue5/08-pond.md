@@ -42,6 +42,37 @@ Mặc định `PondRound` dành ID 1 và 2 cho cặp kiếm trước khi tạo h
 
 Các thử nghiệm dùng thao tác nhấn ngắn trong Khổng Tước, chưa bao gồm giữ nút để chỉ đích, kiếm cấp cao, đội hình khác, kỹ năng đặc biệt hoặc vật phẩm.
 
+## Chạy trận trong Unreal
+
+Với UE 5.6.1 đã đặt `UE_ROOT`, dùng một worktree sạch có các gói web theo lockfile. Tạo nội dung từ nguồn đã khóa. Cần Node 24, pnpm, dwebp, ffmpeg và môi trường Python có FontTools và Brotli. Ví dụ trên Mac, từ thư mục gốc của repo, sau khi đã cài gói web.
+
+```sh
+python3 scripts/ue5/stage.py --install-preview
+python3 -m venv artifacts/ue5/fonts-env
+artifacts/ue5/fonts-env/bin/python -m pip install fonttools==4.69.1 brotli==1.2.1
+artifacts/ue5/fonts-env/bin/python scripts/ue5/fonts.py
+python3 scripts/ue5/package.py Mac --editor --jobs 1
+"$UE_ROOT/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor" "$PWD/unreal/HonKiem/HonKiem.uproject" -game -windowed
+```
+
+`--install-preview` bổ sung 20 mesh cứng từ blades.glb. Cả hai atlas 2.048 × 2.048 được so sau giải mã. `fonts.py` kiểm tra SHA-256 rồi giải nén đúng các tập con Latin và tiếng Việt của hai phông web, kèm thông báo giấy phép. Các thư mục nội dung phát sinh và môi trường Python nằm ngoài Git. Công cụ dừng khi đích đã có dữ liệu.
+
+| Thao tác | Bàn phím, chuột | Tay cầm |
+|---|---|---|
+| Vào trận, tiếp tục, chơi lại | Enter | Nút phía dưới |
+| Di chuyển | WASD hoặc phím mũi tên | Cần trái hoặc D-pad |
+| Chém | J hoặc chuột trái | Nút bên trái |
+| Né, đỡ | Space hoặc Shift | Nút phía dưới |
+| Phóng, thu kiếm | E, K hoặc chuột phải | R1 hoặc R2 |
+| Đổi địch | Q | L1 |
+| Tự chém | F | Nhấn cần phải |
+| Tạm dừng | P hoặc Esc | Start |
+| Đổi chế độ lệnh chính xác khi dừng | I | Chưa gán |
+
+`-HonKiemProbeCapture` vẫn mở cảnh U02. `-HonKiemControlsCapture` đã chạy với NullRHI trên Mac, thử 100 lần nhấn kèm repeat và nhả cho mỗi trong 13 phím, nút chuột và nút pad giả lập qua InputKey. Kiểm tra giữ nhiều nút, hướng khi né, mất focus, đổi chế độ, ngắt pad và đệm lệnh qua hitstop. Chưa đo độ trễ vật lý.
+
+`-HonKiemRoundCapture` dùng lịch thử 1/60 giây mỗi khung hiển thị. Đã chạy UnrealEditor 5.6.1 ở chế độ game trên Apple M4, Metal, 1280 × 720. Lần phóng ở 42, lệnh thu sớm ở 49, bắt đầu thu ở 101. Hạ hai Husk ở 116 và 206. Nhận hồn ở 188, 190 và 268. Thắng ở 268 với 120 HP. Sau đó tắt tự chém, không nhập lệnh, chết ở 1.178 sau 12 đòn. Chơi lại trận đầu thu được cùng 31 sự kiện theo tick, loại, ID và giá trị. Các số này chỉ dành cho trận tập. Chưa nghiệm thu U05 hoặc U06 trên bốn hệ.
+
 ## Hiệu ứng âm thanh của trận tập
 
 Chạy `python3 scripts/ue5/effects.py --install` với `UE_ROOT` như bước nhập GLB và `pnpm install --frozen-lockfile`. Bỏ `--install` để chỉ thử trong dự án tạm. Công cụ từ chối đích có sẵn. Không đưa tệp WAV, uasset hay khóa ký vào Git.

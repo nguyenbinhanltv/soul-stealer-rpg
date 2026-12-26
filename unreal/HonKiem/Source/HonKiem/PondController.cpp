@@ -105,6 +105,7 @@ bool APondController::InputKey(const FInputKeyEventArgs& Params)
             {
                 ResetControls();
                 Game->Paused = !Game->Paused;
+                if (!Game->Paused) Game->Intro = false;
                 Down.Add(Key);
             }
             return true;
@@ -116,7 +117,7 @@ bool APondController::InputKey(const FInputKeyEventArgs& Params)
                 ResetControls();
                 if (Game->Round.State != hk::RoundState::Playing && !Game->Start(Game->Round.Hero.AutoSlash))
                     UE_LOG(LogTemp, Error, TEXT("Pond restart failed"));
-                Game->Paused = false;
+                Game->Paused = Game->Intro = false;
                 return true;
             }
         }
