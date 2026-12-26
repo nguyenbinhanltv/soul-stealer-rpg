@@ -1,0 +1,67 @@
+import { backup, restore } from '../engine/profile';
+import { LIBRARY, validBuild } from '../engine/loadouts';
+import { HISTORY, OFFLINE, importLarge, readLarge } from './database';
+import type { Entry } from '../engine/history';
+
+const WEEK = 'hon-kiem.challenges.v1';
+const sections = [HISTORY, OFFLINE, WEEK, LIBRARY];
+const small = ['settings','record','souls','duels','arms'].map(k=>'hon-kiem.'+k);
+export const MAX_FILE = 4000000;
+export function portable() {
+  const extra: Record<string,string> = {};
+  for (const key of sections) {
+    const data = key === HISTORY || key === OFFLINE ? readLarge(key) : localStorage.getItem(key);
+    if (data) extra[key] = data;
+  }
+  return JSON.stringify({...JSON.parse(backup()),version:2,extra});
+}
+
+const number = (n: number) => Number.isFinite(n) && n>=0;
+function tape(text: string, max: number) {
+  return typeof text === 'string' && text.length > 0 && text.length <= max && atob(text).length >= 3;
+}
+function validRun(r: Entry) {
+  return r && typeof r.rules === 'string' && Number.isSafeInteger(r.seed) &&
+    [r.at,r.time,r.wave,r.points,r.taken,r.kills].every(number) && Number.isSafeInteger(r.ticks) && r.ticks>0 && r.ticks<=10_000_000 &&
+    (!r.downfall || (typeof r.downfall.by === 'string' && typeof r.downfall.worst === 'string')) &&
+    (r.tape === undefined || tape(r.tape,400000)) && Array.isArray(r.details?.blades) &&
+    r.details.blades.every(b=>Array.isArray(b) && typeof b[0]==='string' && number(b[1])) &&
+    Object.values(r.details.blessings ?? {}).every(number);
+}
+function valid(key:string, raw:string) {
+  const v = JSON.parse(raw);
+  if (key === HISTORY) return [v.mastery.slash,v.mastery.pierce,v.mastery.crush].every(number) &&
+    Array.isArray(v.entries) && v.entries.length <= 10 && v.entries.every(validRun);
+  if (key === OFFLINE) return typeof v.rules === 'string' && Number.isSafeInteger(v.seed) &&
+    v.seed >= 0 && v.seed < 2**31 && Number.isSafeInteger(v.ticks) && v.ticks>0 && v.ticks<=216000 &&
+    Number.isSafeInteger(v.wave) && v.wave>0 && tape(v.tape,1000000);
+  if (key === LIBRARY) return Array.isArray(v) && v.length <= 12 && v.every(validBuild);
+  return Number.isInteger(v.week) && number(v.progress) && [v.days,v.medals].every(a=>Array.isArray(a) && a.length<=367 && a.every(Number.isSafeInteger));
+}
+
+export async function importProfile(raw:string, rules:string) {
+  if (raw.length>MAX_FILE) throw Error('File too large');
+  const v = JSON.parse(raw);
+  if (v?.version===1) { restore(raw); return; }
+  if (v?.game !== 'hon-kiem' || v.version!==2 || typeof v.extra !== 'object' || !v.extra || !v.data || typeof v.data !== 'object' || Array.isArray(v.data)) throw Error('Unsupported backup');
+  const large: [string,string][] = [], local: [string,string][] = [];
+  for (const key of sections) {
+    const data = v.extra[key];
+    if (data === undefined) continue;
+    if (typeof data !== 'string' || !valid(key,data)) throw Error('Invalid save');
+    if (key===OFFLINE && JSON.parse(data).rules !== rules) continue;
+    (key===OFFLINE || key===HISTORY ? large : local).push([key,data]);
+  }
+  const previous = [...small,WEEK,LIBRARY].map(key => [key,localStorage.getItem(key)] as const);
+  try {
+    if (Object.keys(v.data).length) restore(JSON.stringify({game:v.game, version:1,data:v.data}));
+    for (const [key,data] of local) localStorage.setItem(key,data);
+    await importLarge(large);
+  } catch(error) {
+    for (const [key,value] of previous) {
+      if (value===null) localStorage.removeItem(key);
+      else localStorage.setItem(key,value);
+    }
+    throw error;
+  }
+}

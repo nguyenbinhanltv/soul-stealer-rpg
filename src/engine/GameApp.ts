@@ -3,6 +3,7 @@ import { Group, MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpac
 import { RULES } from 'virtual:rules';
 import { cueDelay, stamp, type Presented } from './combatClock';
 import { flushed } from '../storage/database';
+import { trained } from './loadouts';
 import { weekly } from './weekly';
 import { checkpoint, clearCheckpoint, saveCheckpoint } from './checkpoint';
 import { openTape } from '../game/tape';
@@ -1505,7 +1506,14 @@ export class GameApp implements GameCommands {
   }
 
   /** He has fallen or given up. Either way the run counts as far as it went. */
+  private lastTraining?: PracticeStats;
   private endRun(): void {
+    const setup = this.hud.get().practice;
+    if (this.training && setup) {
+      if (this.lastTraining !== this.training) trained(setup, this.sim.state.stats.kills, this.training.parries);
+      this.lastTraining = this.training;
+      return;
+    }
     if (this.offline) {
       if (this.sim.state.phase === 'dead') clearCheckpoint();
       return;

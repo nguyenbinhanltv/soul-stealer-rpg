@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Loadouts } from '../parts/Loadouts';
 import { readPlan, savePlan, type Practice } from '../../engine/practice';
 import { BLESSINGS, BONDS, FORMATIONS, FORMATION_ORDER, RELICS, BIOME_NAMES, BIOME_ORDER } from '../../game/config';
 import { useFocusWhen } from '../hooks';
@@ -58,6 +59,7 @@ export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
               <Button onClick={() => { const plan = readPlan(); set({ ...setup, ...plan }); notify(plan.blade ? 'Build ready' : 'No saved build'); }}>Load build</Button>
             </div>
             <p role="status">{message}</p>
+            <Loadouts setup={setup} set={set}/>
           </section>
           <p className="settings__hint">Pause to export JSON. GPU timing may slow the game and needs browser support.</p>
         </div>
