@@ -1937,6 +1937,7 @@ export class GameApp implements GameCommands {
       ['Poise'+(w.armored?' · armored':''),school ? school.poise.toFixed(0)+'/'+school.stats.poise : '—'],
       ['Fervor · mail',Math.round(soul.fervor*100)+'% · '+Math.ceil(player.mail)],
       ['Buffs',stacks.join(' ') || '—'],
+      ['Set · focus',(school?.stats.resonance || '—')+(school?.focus?' · ready':'')],
     ];
     return { windows, windups: windupsOf(this.sim.state), hitstop, halted: this.halts.rates()[0]?.[1] ?? 0, dealt: ledger.rates, suffered: ledger.suffered };
   }

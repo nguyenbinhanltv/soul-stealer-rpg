@@ -21,6 +21,7 @@ void main() {
 `;
 
 const FRAGMENT = /* glsl */ `
+uniform float uSet;
 varying vec2 vPoint;
 varying vec4 vStyle;
 void main() {
@@ -35,7 +36,8 @@ void main() {
     float width=.03+.19*(1.0-smoothstep(.05,1.,abs(p.y)));
     float edge=abs(p.x+.09*p.y*p.y)/width + (fibre-.5)*1.7;
     coverage=(1.0-smoothstep(.62,1.,edge))*(1.0-smoothstep(.6,1.,d));
-    pigment=mix(vec3(.012,.024,.04),vec3(1.28,.66,.18),smoothstep(.55,.94,edge));
+    vec3 rim=uSet<.5 ? vec3(1.28,.66,.18) : (uSet<1.5 ? vec3(1.5,.26,.08) : vec3(.16,1.12,1.34));
+    pigment=mix(vec3(.012,.024,.04),rim,smoothstep(.55,.94,edge));
   } else if(shape<2.5) {
     pigment=shape<1.5 ? vec3(1.1,.32,.08) : vec3(.98,.85,.34);
     coverage *= .75+.25*cos(atan(p.y,p.x+.00001)*12.);
@@ -56,10 +58,11 @@ const SLOTS = 24;
 const LIFE = 42;
 export function createSchoolMarks({ ctx, uniforms }: Kit): SceneSystem {
   const marks = new Float32Array(SLOTS*5);
+  const uSet={value:0};
   let head=0;
   let batch: LiveBatch | undefined;
   function prepare() {
-    const material=effectMaterial('school', { uNoise:uniforms.uNoise },VERTEX,FRAGMENT);
+    const material=effectMaterial('school', { uNoise:uniforms.uNoise, uSet },VERTEX,FRAGMENT);
     material.forceSinglePass=true;
     return new LiveBatch(ctx.scene,{
       name:'school', shape:new PlaneGeometry(1,1), material,
@@ -114,6 +117,7 @@ export function createSchoolMarks({ ctx, uniforms }: Kit): SceneSystem {
       }
       batch ??= prepare();
       if (school?.effects) {
+        uSet.value=school.stats.resonance==='Dawn' ? 1 : school.stats.resonance==='Mist' ? 2 : 0;
         if (p.threatId) {
           const t=Math.max(0,p.threatIn);
           draw(p.x,p.z,0,.70+t, t<=PARRY.notice?2:1,.84);

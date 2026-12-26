@@ -57,3 +57,18 @@ it('releases stagger naturally and expires stale requests',()=>{
   expect(f.state.player.action).toBe('idle');
   expect(f.state.player.dashCooldownLeft).toBe(0);
 });
+
+it.each([['cyclone','whirl'],['lunge','thrust']] as const)('changes just the dash branch with %s',(augment,form)=>{
+  const f=new Field();
+  f.sim.debug.school({...starter(),skills:['pursuit','flow'],augment},true);
+  f.sheathe();
+  f.state.player.home=false;
+  f.tap({dash:true,moveX:1});
+  f.run(.25);
+  const {x,z}=f.state.player;
+  Object.assign(f.enemy('husk',x+1,z),{anim:'stagger',animDuration:5,hp:500});
+  const before=f.state.player.dashCooldownLeft;
+  expect(only(f.tap({slash:true}),'slash')[0]).toMatchObject({form,combo:2});
+  f.run(.22);
+  expect(f.state.player.dashCooldownLeft).toBeLessThan(before-.5);
+});
