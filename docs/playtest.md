@@ -37,3 +37,9 @@ In Sandbox, tap slash once in the 280 ms window. Timing feedback estimates conta
 ### Fight options
 
 In Sandbox try Dash direction → When pressed. During cooldown tap dash, then turn the stick. Compare against When moving. This debug flag resets for each normal run. Settings → Fight has opt-in target framing, warning patterns and independent impact strength and slow finish under the heavy hit master switch. Rings follow the parry prediction while dots mark other area attacks and diagonal strokes mark the remaining attacks. The pattern appears only while the enemy is threatening the player. During multi-tick catch-up, effect cues preserve tick order with at most 32 ms extra delay.
+
+### Run journal
+
+Open Settings on the title. The journal keeps ten summaries of normal or daily runs. Open a row to review damage, equipment and defeat details. The latest compatible recordings support playback, quarter speed, a timeline and a shortcut to five seconds before the end. Backward seeks rebuild the simulation from its initial checkpoint, in 5 ms work slices. Replays never request a leaderboard ticket or submit progress. Older rules and storage limits can make individual rows summary-only. Mastery seals are cosmetic. Replay history and mastery are stored locally, separately from portable settings and records.
+
+Run `node scripts/verify/journal.mjs` against a built dist to exercise the controls and verify that replay cannot add another result.

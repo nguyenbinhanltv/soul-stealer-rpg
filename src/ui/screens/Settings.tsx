@@ -1,6 +1,7 @@
 /** All that the player can set, over the title or the pause. Every change is seen and kept at once. */
 import { useRef, type ReactNode } from 'react';
 import { ALLOWED, type Field } from '../../engine/settings';
+import { Journal } from '../parts/Journal';
 import { Profile } from '../parts/Profile';
 import { KeyList } from '../parts/KeyList';
 import { useFocusWhen } from '../hooks';
@@ -96,6 +97,7 @@ export function Settings({ game, open, touch }: MenuScreenProps<GameCommands>) {
               ))}
             </section>
           ))}
+          {title && <Journal game={game} />}
           {title && <Profile />}
           {!touch && <KeyList game={game} />}
         </div>

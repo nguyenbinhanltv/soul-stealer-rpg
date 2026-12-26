@@ -3,6 +3,7 @@ import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { useLinger, useMediaQuery } from './hooks';
 import { Hud } from './hud/Hud';
 import { PerfPanel } from './hud/PerfPanel';
+import { Replay } from './screens/Replay';
 import { Failure } from './screens/Failure';
 import { Fallen } from './screens/Fallen';
 import { Ladder } from './screens/Ladder';
@@ -58,6 +59,7 @@ export function Interface({ game }: { game: PlayableGame | null }) {
         <>
           <Fading when={playing || screen === 'paused' || screen === 'dead' || screen === 'verdict'}>{() => <Hud game={game} active={playing} touch={touch} />}</Fading>
           {playing && touch && <TouchControls input={game.input} />}
+          {screen === 'replay' && <Replay game={game} />}
           <PerfPanel game={game} active={playing || screen === 'title'} />
           <Fading when={screen === 'title'}>{(open) => <Title {...menu} game={game} open={open} />}</Fading>
           <Fading when={screen === 'record'}>{(open) => <Record {...menu} game={game} open={open} />}</Fading>

@@ -206,23 +206,33 @@ class Reader {
 
 /** Plays a tape on a simulation that has just been made, and calls `each` after every tick. */
 export function playTape(sim: Sim, bytes: Uint8Array, seed: number, each: () => void): void {
+  const next = openTape(sim, bytes, seed);
+  while (next()) each();
+}
+
+/** One tick per call so the viewer can stop between inputs. */
+export function openTape(sim: Sim, bytes: Uint8Array, seed: number): () => boolean {
   const reader = new Reader(bytes);
   const biome = BIOME_ORDER[reader.byte(BIOME_ORDER.length - 1)];
   sim.state.player.autoSlash = reader.byte(1) === 1;
   const arms = ARMS_ORDER[reader.byte(ARMS_ORDER.length - 1)];
   sim.startRun({ seed, biome, arms });
   const input = nothing();
-  while (!reader.done) {
-    const head = reader.number();
-    if (head & STICK) {
-      input.moveX = (reader.byte(2 * STEPS) - STEPS) / STEPS;
-      input.moveZ = (reader.byte(2 * STEPS) - STEPS) / STEPS;
+  let left = 0;
+  return () => {
+    while (!left) {
+      if (reader.done) return false;
+      const head = reader.number();
+      if (head & STICK) {
+        input.moveX = (reader.byte(2 * STEPS) - STEPS) / STEPS;
+        input.moveZ = (reader.byte(2 * STEPS) - STEPS) / STEPS;
+      }
+      if (head & SEASON) sim.setBiome(BIOME_ORDER[reader.byte(BIOME_ORDER.length - 1)]);
+      for (let i = 0; i < KEYS.length; i++) input[KEYS[i]] = ((head >> (2 + i)) & 1) === 1;
+      left = reader.number();
     }
-    if (head & SEASON) sim.setBiome(BIOME_ORDER[reader.byte(BIOME_ORDER.length - 1)]);
-    for (let i = 0; i < KEYS.length; i++) input[KEYS[i]] = ((head >> (2 + i)) & 1) === 1;
-    for (let left = reader.number(); left > 0; left--) {
-      sim.step(input);
-      each();
-    }
-  }
+    left--;
+    sim.step(input);
+    return true;
+  };
 }
