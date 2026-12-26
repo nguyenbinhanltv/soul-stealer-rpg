@@ -6,8 +6,8 @@ export async function soak(page, rounds = 4) {
     const sample = await page.evaluate(round => {
       const { app, sim } = window.__HON_KIEM__;
       app.toTitle();
-      app.set({staticShadows: true, quality: round % 2 ? 'medium' : 'low'});
-      app.practice({ wave: round % 2 ? 5 : 10, blade: 'standard', safe: true, biome:'spring' });
+      app.set({iceLut: round % 2 === 1, staticShadows: true, quality: round % 2 ? 'medium' : 'low'});
+      app.practice({ wave: round % 2 ? 5 : 10, blade: 'standard', safe: true, biome:round % 2 ? 'winter':'spring' });
       for (let tick=0; tick<90; tick++) window.render(1/60,false);
       window.render(1/60);
       app.pause();

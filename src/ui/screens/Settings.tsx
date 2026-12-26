@@ -37,6 +37,7 @@ const PARTS: readonly { title: string; lines: readonly Line[] }[] = [
     title: 'Picture',
     lines: [
       { field: 'quality', label: 'Quality' },
+      { field: 'iceLut', label: 'Ice detail lookup', hint: 'Try cached crack patterns on Medium or Low. The pattern may shift slightly.' },
       { field: 'staticShadows', label: 'Cache static shadows', hint: 'Reuse stage depth under a stationary light on Medium or Low. Uses extra video memory.' },
       { field: 'adaptive', label: 'Adaptive quality', hint: 'Adjust sharpness and reflections when frames run long' },
       { field: 'masterySilks', label: 'Mastery silks', hint: 'Jade, ivory and amber ribbons for earned blade seals' },
