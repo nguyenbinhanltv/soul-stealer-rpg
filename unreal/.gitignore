@@ -35,3 +35,6 @@ key.properties
 
 # Rebuilt by scripts/ue5/stage.py from the pinned GLBs.
 /HonKiem/Content/Generated/
+
+# Locally verified one-shot effects built by scripts/ue5/effects.py.
+/HonKiem/Content/PondEffects/
