@@ -6,7 +6,7 @@ import { compatible } from '../storage/compat';
 import { flushed } from '../storage/database';
 import { trained } from './loadouts';
 import { Lesson } from './manual';
-import { GATES, newRush, clearGate, type Rush } from './rush';
+import { GATES, newRush, clearGate, type Mutator, type Rush } from './rush';
 import { FrameProfiler } from './profiler';
 import { recordBench, route } from './benchmark';
 import { weekly } from './weekly';
@@ -718,12 +718,12 @@ export class GameApp implements GameCommands {
     else this.start();
   }
 
-  startRush(): void {
+  startRush(mode:Mutator='classic'): void {
     if (!this.ctx || this.lost) return;
     this.clearUp();
     this.toBeat = null;
     this.presented.clear();
-    this.enterGate(newRush());
+    this.enterGate(newRush(mode));
   }
 
   nextGate(): void {
@@ -739,6 +739,10 @@ export class GameApp implements GameCommands {
     this.sim.setBiome('spring');
     this.sim.startDuel(GATES[rush.gate],7100+rush.gate);
     const { player } = this.sim.state;
+    if (rush.mode==='glass') {
+      player.maxHp = Math.ceil(player.maxHp * .5);
+      this.sim.debug.glass();
+    }
     player.hp = Math.min(player.maxHp, Math.ceil(rush.hp * player.maxHp - 1e-8));
     this.hud.set({rush});
     this.setOut();

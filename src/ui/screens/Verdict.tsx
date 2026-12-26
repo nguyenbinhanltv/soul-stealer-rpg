@@ -37,7 +37,7 @@ export function Verdict({ game, open }: MenuScreenProps<GameCommands>) {
         {!marks.won ? 'You have fallen' : more ? 'Gate cleared' : 'Thập Quan complete'}
       </h2>
       <div className="fallen__result">
-      <p>Gate {rush.gate+1}/10 · {name} · {stopwatch(time)} {marks.unscathed && '◆ Clean'}</p>
+      <p>{rush.mode} · Gate {rush.gate+1}/10 · {name} · {stopwatch(time)} {marks.unscathed && '◆ Clean'}</p>
       <p>{rush.splits.length} cleared · {stopwatch(rush.total)} · {rush.splits.filter(s=>s.clean).length} clean</p>
       {rush.best && <p>Best clear · {stopwatch(rush.best.time)} {rush.best.flawless && '◆ Flawless seal'}</p>}
       {more && <p>Next gate · {Math.round(rush.hp*100)}% health</p>}
@@ -46,7 +46,7 @@ export function Verdict({ game, open }: MenuScreenProps<GameCommands>) {
         {rush.splits.map((s,i) => <p key={i}>{i+1} · {stopwatch(s.time)} {s.clean && '◆'}</p>)}
       </details>
       <div className="menu__actions" inert={!armed}>
-        <Button ref={again} primary onClick={() => more ? game.nextGate() : game.startRush()}>
+        <Button ref={again} primary onClick={() => more ? game.nextGate() : game.startRush(rush.mode)}>
           {more ? 'Next gate' : 'Restart Boss Rush'}
         </Button>
         <Button onClick={() => game.toTitle()}>Back to title</Button>

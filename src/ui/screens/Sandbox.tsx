@@ -66,6 +66,11 @@ export function Sandbox({ game, open, touch }: MenuScreenProps<GameCommands>) {
             <h3 className="menu__label">Thập Quan · Boss Rush</h3>
             <p className="settings__hint">Ten gates, one life. Fixed duel blades, normal damage and 20% healing after each win. Times stay on this device.</p>
             <Button onClick={() => game.startRush()}>Start Boss Rush</Button>
+            <p>Separate records for each rule</p>
+            <div className="settings__line">
+              <Button onClick={()=>game.startRush('attrition')}>Attrition · no gate healing</Button>
+              <Button onClick={()=>game.startRush('glass')}>Glass · half HP, +50% power</Button>
+            </div>
           </section>
           <section className="settings__part">
             <h3 className="menu__label">Device benchmark</h3>

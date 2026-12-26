@@ -345,6 +345,7 @@ export interface World {
   invulnerable: boolean;
   /** Sandbox only. Capture a requested direction until the dash leaves its buffer. */
   pattern?: 'cleave' | 'leap' | 'barrage';
+  glass?: boolean;
   arts?: ReturnType<typeof import('./arts').swordArts>;
   bufferedAim?: { x:number; z:number; moving:boolean };
   dashAim?: { x: number; z: number; moving: boolean };

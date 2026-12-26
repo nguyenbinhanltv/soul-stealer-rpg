@@ -61,7 +61,7 @@ export function Paused({ game, open, touch }: MenuScreenProps<GameCommands>) {
           <Button ref={resume} primary hint={touch ? undefined : 'Esc'} onClick={() => game.resume()}>
             Resume
           </Button>
-          <Button onClick={() => (rush ? game.startRush() : duel ? game.duel(duel) : game.again())}>{rush ? 'Restart Boss Rush' : 'Restart'}</Button>
+          <Button onClick={() => (rush ? game.startRush(rush.mode) : duel ? game.duel(duel) : game.again())}>{rush ? 'Restart Boss Rush' : 'Restart'}</Button>
           <Button onClick={() => game.openPicture()}>Paint this moment</Button>
           <Button onClick={() => game.openSettings()}>Settings</Button>
           {duel && !rush && <Button onClick={() => game.leaveDuel()}>Back to the book</Button>}

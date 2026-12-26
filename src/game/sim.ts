@@ -312,6 +312,7 @@ function reset(w: World, seed: number, blades: BladeSet): void {
   w.invulnerable = false;
   w.pattern = undefined;
   delete state.decoy;
+  w.glass = false;
   w.arts = undefined;
   w.bufferedAim = undefined;
   w.dashAim = undefined;
@@ -455,6 +456,7 @@ export function createSim(): Sim & { capture():()=>void } {
       if (w.state.phase !== 'playing' || !isDaily(w.state.seed)) changeSeason(w, biome);
     },
     debug: {
+      glass: () => { w.glass = true; },
       arts: () => { w.arts = swordArts(); },
       drill: (pattern, formation) => {
         w.pattern = pattern;
