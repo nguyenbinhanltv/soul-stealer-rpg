@@ -62,6 +62,7 @@ export function createDiorama(ctx: RenderContext): SceneSystem {
     group.add(mesh);
   }
   scene.add(group);
+  ctx.selectReflection = view => { for (const batch of cells) batch.mirror(view); };
 
   return {
     name: 'diorama',
@@ -74,6 +75,7 @@ export function createDiorama(ctx: RenderContext): SceneSystem {
       for (const batch of cells) batch.update(light.shadow.getFrustum());
     },
     dispose() {
+      ctx.selectReflection = undefined;
       group.removeFromParent();
       for (const geometry of merged) geometry.dispose();
       for (const material of materials.values()) material.dispose();
