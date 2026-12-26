@@ -1,0 +1,50 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import stage
+
+
+class StageTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        source = json.loads((stage.SOURCE / 'manifest.json').read_text(encoding='utf-8'))['assets']
+        cls.manifest = dict(version=1, revision=stage.REVISION, assets=[
+            dict(id=name, file=name + '.glb', sha256=source[name]['sha256'],
+                 clips=list(source[name]['clips']), materials=source[name]['materials']) for name in stage.IDS
+        ])
+
+    def test_index(self):
+        plan = stage.plan(self.manifest)
+        self.assertEqual([len(a['clips']) for a in plan['assets']], [30, 8, 0, 0, 0])
+        self.assertEqual([len(a['joints']) for a in plan['assets']], [122, 32, 0, 0, 0])
+        self.assertEqual(stage.changes(plan, plan), dict.fromkeys(stage.IDS, 'same'))
+        with self.assertRaisesRegex(ValueError, 'unexpected removal'):
+            stage.changes(dict(plan, assets=plan['assets'][:-1]), plan)
+
+    def test_invalid_input(self):
+        with self.assertRaisesRegex(ValueError, 'duplicate key'):
+            json.loads('{"sha256":"a","sha256":"b"}', object_pairs_hook=stage.unique)
+        with self.assertRaisesRegex(ValueError, 'pond source'):
+            stage.plan(dict(self.manifest, assets=self.manifest['assets'][:-1]))
+        item = self.manifest['assets'][0]
+        with self.assertRaisesRegex(ValueError, 'material list'):
+            stage.describe(dict(item, materials=[]), {'ronin.glb': item['sha256']})
+        with self.assertRaisesRegex(ValueError, 'invalid source'):
+            stage.describe(dict(item, file='../ronin.glb'), {})
+        with self.assertRaisesRegex(ValueError, 'mismatch'):
+            stage.describe(dict(item, sha256='0' * 64), {})
+
+    def test_isolated_copies(self):
+        plan = stage.plan(self.manifest)
+        with tempfile.TemporaryDirectory() as temp, patch.object(stage, 'OUT', Path(temp)):
+            first = stage.prepare(plan)
+            second = stage.prepare(plan)
+            self.assertNotEqual(first, second)
+            self.assertEqual((first / 'recipe.json').read_bytes(), (second / 'recipe.json').read_bytes())
+            for entry in plan['assets']:
+                copy = first / 'Input' / entry['file']
+                self.assertFalse(copy.samefile(stage.SOURCE / entry['file']))
+                self.assertEqual(copy.read_bytes(), (stage.SOURCE / entry['file']).read_bytes())
