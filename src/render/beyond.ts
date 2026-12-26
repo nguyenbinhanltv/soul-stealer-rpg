@@ -103,9 +103,9 @@ export class Sight {
  * Everybody beyond the edge who has to be pointed at, the most urgent first. `beyond` says who that is; `share` is how much of the
  * present tick has passed for the enemies.
  */
-export function threatsOf(sim: Readonly<SimState>, share: number, beyond: (x: number, y: number, z: number, id: number) => boolean): Threat[] {
+export function threatsOf(sim: Readonly<SimState>, share: number, beyond: (x: number, y: number, z: number, id: number) => boolean, found: Threat[] = []): Threat[] {
   const { duel, enemies, phase, player, projectiles, wave } = sim;
-  const found: Threat[] = [];
+  found.length = 0;
   if (phase !== 'playing') return found;
   const alive = duel ? enemies.reduce((sum, { anim }) => sum + (anim === 'death' ? 0 : 1), 0) : 0;
   const few = duel ? alive <= LAST_FEW : wave.phase === 'fighting' && wave.remaining <= LAST_FEW;
@@ -133,7 +133,9 @@ export function threatsOf(sim: Readonly<SimState>, share: number, beyond: (x: nu
     if (known < 0) found.push(bolt);
     else if (found[known].left > 0) found[known] = bolt;
   }
-  return found.sort((a, b) => a.left - b.left).slice(0, MOST);
+  if (found.length > 1) found.sort((a, b) => a.left - b.left);
+  if (found.length > MOST) found.length = MOST;
+  return found;
 }
 
 /** How far from `from`, going along (dirX, dirY) on the screen, an arrow of this radius may go before it leaves the picture or gets under a panel. */
@@ -159,9 +161,12 @@ export function reachOf(from: Point, dirX: number, dirY: number, width: number, 
 }
 
 /** Turns arrows of this size that would lie on top of each other apart. `angles` is changed in place; `reachAt` says how many pixels away one stands. */
-export function spread(angles: number[], size: number, reachAt: (angle: number) => number): void {
+export function spread(angles: number[], size: number, reachAt: (angle: number) => number, order: number[] = []): void {
+  if (angles.length < 2) return;
   const widest = Math.PI / angles.length;
-  const order = angles.map((_, i) => i).sort((a, b) => angles[a] - angles[b]);
+  order.length = angles.length;
+  for (let i = 0; i < angles.length; i++) order[i] = i;
+  order.sort((a, b) => angles[a] - angles[b]);
   for (let round = 0; round < ROUNDS; round++) {
     for (let i = 0; i < order.length; i++) {
       const a = order[i];
