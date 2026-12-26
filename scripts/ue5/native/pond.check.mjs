@@ -208,7 +208,7 @@ it('completes both automatic recalls when the first volley misses', () => {
 });
 
 it('advances the spring tape from the title with no injected world state', () => {
-  const file = 'docs/ue5/ordinary-12345.tape', limit = 1409;
+  const file = 'docs/ue5/ordinary-12345.tape', limit = 1736;
   const make = vi.spyOn(world, 'createWorld');
   const sim = createSim(), w = make.mock.results[0].value;
   make.mockRestore();
@@ -231,7 +231,7 @@ it('advances the spring tape from the title with no injected world state', () =>
       ...(offer ? [offer.time, ...offer.lotuses.flatMap(b => [BLESSING_ORDER.indexOf(b.blessing), b.x, b.z, b.held])] : []),
       w.state.grove.stalks.length, ...w.state.grove.stalks.flatMap(s => [s.id, s.x, s.z, s.height, s.at, s.age, s.cut]),
       w.state.wheel.x, w.state.wheel.z, w.state.wheel.angle, w.state.wheel.presence, w.wheel.age, w.wheel.heard,
-      w.state.player.wheelBuffer, ...w.state.enemies.map(f => f.spared), ...w.state.blades.map(b => b.bearing),
+      w.state.player.wheelBuffer, ...w.state.enemies.flatMap(f => [f.spared, +(f.kind === 'wisp'), f.radius, f.speed, f.wounds, f.cooldown, f.circle, f.circleLeft]), ...w.state.blades.map(b => b.bearing),
       ...snapshot(w, 0, e)];
     const actual = rows[i].trim().split(/\s+/).map(Number);
     const j = expected.findIndex((n, k) => !Object.is(n, actual[k]));

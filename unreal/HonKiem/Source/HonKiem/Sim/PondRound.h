@@ -149,10 +149,10 @@ struct PondRound
         if (Air == 0 && Foe.Thrown > 0) Events.push_back({PondCue::Tossed, Foe.Id});
         if (Foe.Alive()) return;
         ++Kills;
-        if (!Training) Points += 10;
+        if (!Training) Points += Foe.Wisp ? 15 : 10;
         Events.push_back({PondCue::Killed, Foe.Id, 0, false, Source});
         for (auto Flight : Released)
-            Souls.push_back({++LastId, Foe.Pose.X, Foe.Y + 0.8, Foe.Pose.Z, Flight});
+            Souls.push_back({++LastId, Foe.Pose.X, Foe.Y + (Foe.Wisp ? 0.95 : 0.8), Foe.Pose.Z, Flight});
     }
 
     void Parry(PondHusk& Foe)
@@ -276,6 +276,7 @@ struct PondRound
             if (Before != Foe.Anim && Foe.Anim == Gait::Windup) Events.push_back({PondCue::Windup, Foe.Id});
             if (Before != Foe.Anim && Foe.Anim == Gait::Attack) Events.push_back({PondCue::Claw, Foe.Id});
             Foe.Soar();
+            if (Foe.Wisp && Pair) Foe.Hover(Pair->Time);
             if (Airborne && Foe.Thrown == 0) Events.push_back({PondCue::Landed, Foe.Id});
         }
         for (auto& Foe : Foes) Carry(Foe);

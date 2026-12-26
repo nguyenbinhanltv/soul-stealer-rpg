@@ -123,7 +123,7 @@ static int Replay(const char* File)
         for (const auto& S : C.Grove.Stalks) Fields(S.Id, S.X, S.Z, S.Height, S.Notch, S.Age, -1);
         const auto& Hub = Run.Combat.Pair->Hub;
         Fields(Hub.X, Hub.Z, Hub.Angle, Hub.Presence, Hub.Age, Hub.Heard, Hub.Buffer);
-        for (const auto& F : Run.Combat.Foes) Fields(F.Spared);
+        for (const auto& F : Run.Combat.Foes) Fields(F.Spared, F.Wisp, F.Radius, F.Speed, F.Wounds, F.Cooldown, F.Circle, F.CircleLeft);
         for (const auto& B : Run.Combat.Pair->Blades) Fields(B.Bearing);
         std::cout << ' ';
         Snapshot(Run.Combat);

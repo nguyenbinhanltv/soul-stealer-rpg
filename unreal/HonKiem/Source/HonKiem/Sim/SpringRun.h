@@ -65,11 +65,12 @@ struct SpringRun
         }
         int Alive = 0;
         for (const auto& Foe : C.Foes) if (Foe.Alive()) ++Alive;
-        Director.Advance(Alive, C.Hero.Pose, C.Random, [&](SpringDirector::Recruit, double X, double Z) {
-            C.Foes.push_back(PondHusk::Spawn(++C.LastId, X, Z, C.Hero, C.Random));
+        Director.Advance(Alive, C.Hero.Pose, C.Random, [&](SpringDirector::Recruit Who, double X, double Z) {
+            const bool Wisp = Who.Type == SpringDirector::Kind::Wisp;
+            C.Foes.push_back(PondHusk::Spawn(++C.LastId, X, Z, C.Hero, C.Random, Wisp));
             auto& Foe = C.Foes.back();
-            Foe.Life.HP = static_cast<int>(exact::Round(66 * exact::Pow(1.2, Wave - 1)));
-            Foe.Harm = 10 * exact::Pow(1.14, Wave - 1);
+            Foe.Life.HP = static_cast<int>(exact::Round((Wisp ? 50 : 66) * exact::Pow(1.2, Wave - 1)));
+            Foe.Harm = (Wisp ? 9 : 10) * exact::Pow(1.14, Wave - 1);
             C.Events.push_back({PondCue::Spawn, C.LastId});
         });
         if (Director.Remaining != 0) return;

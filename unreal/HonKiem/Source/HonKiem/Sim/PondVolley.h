@@ -195,7 +195,7 @@ struct PondVolley
                     if (Other.Phase == BladePhase::Riding && Other.TargetId == Foe.Id) ++Taken;
                 }
                 const double Cost = std::abs(TurnBetween(Heading, exact::Atan2(X, Z))) +
-                    Distance * 0.08 + Taken * 1.4 + (B.Kind == BladeKind::Slash ? -1 : 0);
+                    Distance * 0.08 + Taken * 1.4 + (B.Kind == (Foe.Wisp ? BladeKind::Pierce : BladeKind::Slash) ? -1 : 0);
                 if (Cost >= BestCost) continue;
                 BestCost = Cost;
                 Best = &Foe;
@@ -319,10 +319,15 @@ struct PondVolley
             const double Speed = Length(B.V.X, B.V.Z);
             const double DX = Speed > 0 ? B.V.X / Speed : 0, DZ = Speed > 0 ? B.V.Z / Speed : 1;
             const double Gather = Returning ? 1.35 : Gathered(Foe.Id);
+            const bool Strong = Foe.Wisp ? B.Kind == BladeKind::Pierce : SlashFamily;
             const double Damage = (SlashFamily ? 20 : Heavy ? 34 : 30) * B.Force() * Power *
-                Gather * (SlashFamily ? 1.25 : 1);
-            const bool Wound = SlashFamily && Foe.Life.Souls == 1;
-            if (Wound) ++Foe.Life.Souls;
+                Gather * (Strong ? 1.25 : 1);
+            const bool Wound = Strong && Foe.Wounds < (Foe.Wisp ? 3 : 1);
+            if (Wound)
+            {
+                ++Foe.Wounds;
+                if (!Foe.Wisp) ++Foe.Life.Souls;
+            }
             Hit(Foe, Strike{Foe.Id, DX, DZ, Damage, (SlashFamily ? 3.5 : Heavy ? 6 : 3) * 0.8,
                             SlashFamily ? 0.15 : Heavy ? 0.3 : 0.2, false, false}, Wound, B.Kind, Returning);
         }
