@@ -4,6 +4,21 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### Combat, rendering and progression roadmap
+
+See [playtest instructions](playtest.md) for the controls and [performance notes](web-perf-report.md) for the asset tradeoffs.
+
+| Release | Scope | Where to verify |
+| --- | --- | --- |
+| P0 · #5 | F16 frame and GPU measurements, F17 startup scheduling and marks, F18 visual and context recovery tests | Sandbox → Benchmark, browser performance timeline and regression job |
+| P0 · #6 | F01 parry coach, F06 stone shadow cells, F11 profile backups | Sandbox, Medium or Low, title settings |
+| P1 · #7 | F02 dash direction lock, F03 camera focus, F04 impact controls and sound cue timing, F09 patterned warnings | Sandbox and Fight settings |
+| P1 · #8 | F07 adaptive reflection budget, F08 optional Meshopt and offline KTX2 trial | Adaptive Medium, `?meshopt` and `scripts/assets/texture-trial.py` |
+| P1 · #9 | F12 run journal, F13 cosmetic mastery, F19 replay timeline | Title settings after a normal run |
+| P2 · #10 | F05 Warden drills, F10 ink finisher, F14 build codex, F15 offline checkpoints, F20 weekly goals | Sandbox, Picture and title settings |
+
+Offline runs, practice and replays never grant ranked results. Weekly progress and mastery are local. The optional mastery silks in #10 use the seals from #9.
+
 ### Sandbox and listening profiles
 
 - The sword icon on the title opens [Sandbox](playtest.md). It uses a fixed seed and keeps training separate from the book and competitive runs.

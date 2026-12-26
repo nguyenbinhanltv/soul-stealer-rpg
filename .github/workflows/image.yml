@@ -34,8 +34,7 @@ jobs:
       - run: pnpm assets:check
       - run: pnpm build
 
-  # A real browser without a graphics card. Nothing waits for it: whether a machine as slow as this one always gets
-  # through has to be seen first.
+  # The deploy branch waits for every browser check, including the software WebGL run.
   play:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -143,7 +142,7 @@ jobs:
           cache-from: type=gha
 
   deploy:
-    needs: publish
+    needs: [publish, play]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
