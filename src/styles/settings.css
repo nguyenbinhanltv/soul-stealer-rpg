@@ -136,3 +136,20 @@
     grid-column: 2;
   }
 }
+
+.sandbox .choice {
+  flex-wrap: wrap;
+}
+.practice-result {
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  margin-block: 6px;
+}
+.sandbox .settings__line {
+  padding-block: 8px;
+  row-gap: 4px;
+}
+.sandbox .settings__line + .settings__line {
+  border-top: 1px solid var(--rule);
+}

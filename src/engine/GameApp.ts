@@ -1,5 +1,6 @@
 /** Owns the renderer, the simulation, every visual system and the frame loop. */
 import { MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
+import { rehearse, PracticeStats, type Practice } from './practice';
 import { Soundscape, type SoundLevel } from '../audio/Soundscape';
 import type { RunResult, Span } from '../../server/protocol';
 import { AEGIS, ARMY, BIOME_NAMES, BIOME_ORDER, BLADES, BLESSINGS, BLESSING_ORDER, BONDS, COUNTERS, CRANE, CRESCENT, DIPPER, DUEL, FERRY, FORMATIONS, FOX, GATE, GROVE, GUARD, IAIDO, ICE, INTENT, isBoss, isBossWave, isLord, ISSEN, LAST, LEVIN, MADA, MYRIAD, OATH, OATHS, OFFER, OMENS, ORDEAL, PARRY, POINT, RELICS, RIDE, RUSH, SHADE, SPIDER, STILL, TAM_THUC, TEMPER, TICK, TOAD, TOLL, TRUNG_LANG, VOLATILE, WHEEL, WIND } from '../game/config';
@@ -151,6 +152,7 @@ export class GameApp implements GameCommands {
   /** Seconds until the end of a duel is announced, and how it was won. */
   private verdictLeft = 0;
   private won: { unscathed: boolean } | null = null;
+  private training: PracticeStats | null = null;
   private paused = false;
   /** Pixels for every one on the screen while a picture is taken. */
   private finer = 1;
@@ -210,7 +212,7 @@ export class GameApp implements GameCommands {
     this.post = new PostPipeline(this.renderer, this.meter, settingsFor(quality, window.devicePixelRatio));
 
     this.input = new InputController(host, {
-      onPause: () => (this.hud.get().settingsOpen ? this.closeSettings() : this.painting ? this.closePicture() : this.paused ? this.resume() : this.pause()),
+      onPause: () => (this.hud.get().sandboxOpen ? this.showSandbox(false) : this.hud.get().settingsOpen ? this.closeSettings() : this.painting ? this.closePicture() : this.paused ? this.resume() : this.pause()),
       onDebug: () => this.toggleDebug(),
       onBiome: (index) => this.setBiome(BIOME_ORDER[index]),
       onSound: () => this.toggleSound(),
@@ -426,8 +428,24 @@ export class GameApp implements GameCommands {
     this.setOut();
   }
 
+  showSandbox(open: boolean): void {
+    if (this.hud.get().screen === 'title') this.hud.set({ sandboxOpen: open });
+  }
+
+  practice(options: Practice): void {
+    if (!this.ctx || this.lost) return;
+    this.clearUp();
+    this.toBeat = null;
+    this.presented.clear();
+    this.training = new PracticeStats();
+    rehearse(this.sim, options);
+    this.setOut(options);
+  }
+
   again(): void {
-    if (this.hud.get().onTrial) this.startDaily();
+    const { practice } = this.hud.get();
+    if (practice) this.practice(practice);
+    else if (this.hud.get().onTrial) this.startDaily();
     else this.start();
   }
 
@@ -455,12 +473,13 @@ export class GameApp implements GameCommands {
   /** Before the next run or duel. The tape begins with how he strikes, so that has to be settled first. */
   private clearUp(): void {
     this.endRun();
+    this.training = null;
     this.sim.state.player.autoSlash = this.settings.autoSlash;
     this.turnsAuto = false;
   }
 
   /** Whatever it is that begins, he begins it fresh. */
-  private setOut(): void {
+  private setOut(practice: Practice | null = null): void {
     this.paused = false;
     this.hitstop = 0;
     this.feeling.clear();
@@ -470,7 +489,7 @@ export class GameApp implements GameCommands {
     this.input.release();
     this.input.enabled = true;
     this.verdictLeft = 0;
-    this.hud.set({ screen: 'playing', banner: null, ladderOpen: false, settingsOpen: false, duel: this.sim.state.duel?.kind ?? null, onTrial: isDaily(this.sim.state.seed), duelTime: 0, verdict: null, entrance: false });
+    this.hud.set({ screen: 'playing', sandboxOpen: false, practice, sample: null, banner: null, ladderOpen: false, settingsOpen: false, duel: this.sim.state.duel?.kind ?? null, onTrial: isDaily(this.sim.state.seed), duelTime: 0, verdict: null, entrance: false });
   }
 
   pause(): void {
@@ -481,7 +500,8 @@ export class GameApp implements GameCommands {
     this.saveBest();
     this.input.release();
     this.input.enabled = false;
-    this.hud.set({ screen: 'paused' });
+    this.training?.interrupt();
+    this.hud.set({ screen: 'paused', sample: this.training?.summary() ?? null });
   }
 
   private get painting(): boolean {
@@ -503,7 +523,8 @@ export class GameApp implements GameCommands {
     this.rig.roam(false);
     this.post.setPainting(null);
     Flinch.share = 1;
-    this.hud.set({ screen: 'paused' });
+    this.training?.interrupt();
+    this.hud.set({ screen: 'paused', sample: this.training?.summary() ?? null });
   }
 
   setPaint(style: PaintStyle): void {
@@ -552,7 +573,8 @@ export class GameApp implements GameCommands {
     this.input.enabled = false;
     this.verdictLeft = 0;
     this.sim.toTitle();
-    this.hud.set({ screen: 'title', banner: null, ladderOpen: false, settingsOpen: false, duel: null });
+    this.training = null;
+    this.hud.set({ screen: 'title', sample: null, practice: null, sandboxOpen: false, banner: null, ladderOpen: false, settingsOpen: false, duel: null });
   }
 
   setBiome(biome: BiomeId): void {
@@ -638,7 +660,7 @@ export class GameApp implements GameCommands {
   }
 
   sign(name: string): void {
-    void this.ladder.sign(name);
+    if (!this.training) void this.ladder.sign(name);
   }
 
   openRecord(): void {
@@ -762,6 +784,10 @@ export class GameApp implements GameCommands {
     if (this.governor.given !== given) this.tune();
     // A window dragged to another screen changes its pixel ratio without changing size.
     if (fresh || this.resized) this.applySize();
+    if (this.training) {
+      if (!this.paused && !this.held && this.sim.state.phase === 'playing') this.training.frame(now);
+      else this.training.interrupt();
+    }
     const from = performance.now();
     this.frame(dt);
     this.perfBusy += performance.now() - from - this.meter.waited;
@@ -1023,13 +1049,14 @@ export class GameApp implements GameCommands {
         this.explain('guard', GUARD[event.kind].name, GUARD[event.kind].meaning);
         break;
       case 'playerHit':
+        if (this.training) this.training.hits++;
         this.post.feedback.hurt = 1;
         break;
       case 'playerDeath':
         this.input.enabled = false;
         this.endRun();
         if (this.sim.state.duel) this.settle(null);
-        else this.hud.set({ screen: 'dead', banner: null, downfall: this.ledger.downfall });
+        else this.hud.set({ screen: 'dead', sample: this.training?.summary() ?? null, banner: null, downfall: this.ledger.downfall });
         break;
       case 'duelWon':
         writeSouls(this.hud.get().souls);
@@ -1201,7 +1228,7 @@ export class GameApp implements GameCommands {
 
   /** Adds to the record what he meets, fells and forges, as long as it is in earnest. */
   private remember(event: GameEvent): void {
-    if (this.sim.state.phase !== 'playing') return;
+    if (this.training || this.sim.state.phase !== 'playing') return;
     const { souls } = this.hud.get();
     let next = souls;
     if (event.type === 'enemySpawn') next = meet(souls, event.kind);
@@ -1215,14 +1242,14 @@ export class GameApp implements GameCommands {
 
   private saveBest(): void {
     const { result } = this;
-    if (!this.running || this.sim.state.duel || isDaily(this.sim.state.seed) || !surpasses(result, this.hud.get().best)) return;
+    if (this.training || !this.running || this.sim.state.duel || isDaily(this.sim.state.seed) || !surpasses(result, this.hud.get().best)) return;
     writeRecord(result);
     this.hud.set({ best: result });
   }
 
   /** He has fallen or given up. Either way the run counts as far as it went. */
   private endRun(): void {
-    if (!this.running) return;
+    if (this.training || !this.running) return;
     writeSouls(this.hud.get().souls);
     // A duel is between the two of them.
     if (this.sim.state.duel) return;
