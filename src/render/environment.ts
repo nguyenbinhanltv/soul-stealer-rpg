@@ -143,6 +143,7 @@ export class Environment {
   temporal = false;
   distantLod = false;
   inkFlow = false;
+  weather = false;
   iceLut = false;
   staticShadows = false;
   adaptiveMirror = false;

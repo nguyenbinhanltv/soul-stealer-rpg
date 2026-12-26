@@ -89,6 +89,8 @@ uniform float uHurt;
 uniform float uDrain;
 uniform float uFade;
 uniform float uStill;
+uniform vec3 uWeather;
+uniform float uGust;
 uniform float uInk;
 uniform float uYellow;
 uniform float uFrame;
@@ -142,6 +144,11 @@ void main() {
 
   vec2 q = vUv - 0.5;
   float edge = dot(q, q);
+  if (uGust > 0.0) {
+    float veil = 0.68 + 0.22*sin(q.x*19.0 + q.y*6.0 + uTime*.9)
+                       + 0.1*sin(q.y*32.0 - q.x*11.0 + uTime);
+    c += uWeather * uGust * veil * smoothstep(.085,.4,edge);
+  }
   if (max(uStill, uInk) > 0.0) c = mix(c, hush(c) * (1.0 - 0.5 * smoothstep(0.03, 0.42, edge)), max(uStill, uInk));
   c *= 1.0 - smoothstep(0.12, 0.62, edge) * 0.62 * uFrame;
   c += vec3(0.16, 0.42, 0.5) * crest * 0.35;
@@ -220,6 +227,8 @@ export class PostPipeline {
       uDrain: { value: 0 },
       uFade: { value: 0 },
       uStill: { value: 0 },
+      uWeather: { value: new Color() },
+      uGust: { value: 0 },
       uInk: { value: 0 },
       uYellow: { value: 0 },
       /** How dark the corners are. A painter wants them light. */
@@ -230,6 +239,16 @@ export class PostPipeline {
       uExposure: { value: 1 },
     });
     this.applyBloomDefine();
+  }
+
+  weather(kind:string | undefined, phase:number, dt:number, enabled:boolean) {
+    const u=this.final.uniforms;
+    if (!enabled) { u.uGust.value=0; return; }
+    if (kind) u.uWeather.value.setHex(kind==='fox'?0xe59bcb:kind==='dragon'?0x6ad3f1:
+      kind==='giant'?0xc0c5ad:kind==='rival'?0xa482ee:0xf3aa62);
+    const target=kind ? (phase===2?.36:.16) : 0;
+    u.uGust.value += (target-u.uGust.value)*Math.min(1,dt*2);
+    if(!target && u.uGust.value<.001)u.uGust.value=0;
   }
 
   setQuality(quality: QualitySettings): void {

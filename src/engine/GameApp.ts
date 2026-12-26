@@ -944,6 +944,7 @@ export class GameApp implements GameCommands {
     this.env.temporal = settings.temporal;
     this.env.distantLod = settings.distantLod;
     this.env.inkFlow = settings.inkFlow;
+    this.env.weather = settings.weather;
     this.env.iceLut = settings.iceLut;
     this.env.staticShadows = settings.staticShadows;
     this.env.adaptiveMirror = settings.adaptive;
@@ -1295,6 +1296,9 @@ export class GameApp implements GameCommands {
     if (this.painting) for (const name of NOT_PAINTED) this.scene.getObjectByName(name)!.visible = false;
     // While the camera is elsewhere its edge says nothing about him.
     else if (this.rig.presenting) this.scene.getObjectByName('vfx.beyond')!.visible = false;
+    const weather=this.env.weather && !this.motion.matches && this.settings.flashes!=='off' && state.phase==='playing';
+    const lord=weather && state.boss ? state.enemies.find(e=>e.id===state.boss!.enemyId) : undefined;
+    this.post.weather(lord?.kind,state.boss?.phase??0,dt,weather);
     this.post.render(this.scene, this.camera, this.env.palette, this.time, this.painting ? this.hud.get().paint : 'plain', this.rig.reach);
 
     this.publish(this.wall || dt);
