@@ -21,12 +21,18 @@ class LauncherTests(unittest.TestCase):
         for file in ['RunUAT.sh', 'Mac/Build.sh', 'RunUAT.bat', 'Build.bat']:
             (engine / 'BatchFiles' / file).touch()
 
-    def invoke(self, host, target, *options, code=0):
+    def invoke(self, host, target, *options, code=0, report=None):
         args = ['package.py', target, '--engine', str(self.root), *options]
         with patch.object(package, 'ROOT', self.root), patch.object(sys, 'argv', args), \
                 patch('platform.system', return_value=host), patch('subprocess.run') as run:
             self.run_command = run
-            run.return_value = subprocess.CompletedProcess([], code)
+            def result(command, cwd, stdout, stderr):
+                if 'Turnkey' in command:
+                    line = report if report is not None else f'  {target}: (Status=Valid, Flags="test")'
+                    stdout.write(line.encode())
+                return subprocess.CompletedProcess(command, code)
+
+            run.side_effect = result
             package.main()
 
     def test_verify_only(self):
@@ -40,6 +46,13 @@ class LauncherTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, 'turnkey exited 7'):
             self.invoke('Windows', 'Win64', '--package', code=7)
         self.run_command.assert_called_once()
+
+    def test_successful_exit_requires_one_valid_target(self):
+        for report in ['', 'IOS: (Status=Valid)', 'Mac: (Status=Invalid)', 'Mac@Test: (Status=Valid)',
+                       'Mac: (Status=Valid)\nMac: (Status=Invalid)']:
+            with self.subTest(report=report), self.assertRaisesRegex(SystemExit, 'Mac SDK unavailable'):
+                self.invoke('Darwin', 'Mac', '--package', report=report)
+            self.run_command.assert_called_once()
 
     def test_editor_only(self):
         self.invoke('Darwin', 'Mac', '--editor', '--jobs', '2')

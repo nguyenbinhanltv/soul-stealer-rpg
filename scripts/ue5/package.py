@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import subprocess
 import sys
 import tempfile
@@ -56,8 +57,13 @@ def main():
     project = f'-project={PROJECT}'
     target = f'-platform={args.target}'
     run('turnkey', uat, 'Turnkey', '-command=VerifySdk', target, project, '-utf8output', '-unattended')
+    # Turnkey can exit successfully without a valid SDK, e.g. for an absent platform.
+    status = re.compile(rf'(?im)^\s*{re.escape(args.target)}: \(Status=(\w+)[,)]')
+    sdk = status.findall((out / 'turnkey.log').read_text(encoding='utf-8-sig', errors='replace'))
+    if len(sdk) != 1 or sdk[0].lower() != 'valid':
+        sys.exit(f'{args.target} SDK unavailable or ambiguous ({sdk}). See {out / "turnkey.log"}')
     if not (args.package or args.editor):
-        print('Review turnkey.log for the target SDK status. No build requested.')
+        print(f'{args.target} SDK verified. No build requested.')
         return
     limit = [f'-MaxParallelActions={args.jobs}'] if args.jobs else []
     run('editor', build, 'HonKiemEditor', HOSTS[host][0], 'Development', project, '-NoHotReload', *limit)
