@@ -1,79 +1,18 @@
 #pragma once
 
-#include "PondLock.h"
+#include "BladeRide.h"
 #include "BladeWheel.h"
 
 namespace hk
 {
 enum class PairPhase { Ready, Flying, Recalling, Cooldown, Turning };
-enum class BladePhase { Orbit, Aim, Flight, Hold, Recall, Riding };
 enum class PairEvent { VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Ground, Cleave };
 
-struct PondBlade : SwordFlight
-{
-    BladePhase Phase = BladePhase::Orbit;
-    int TargetId = 0, Id = 0, PartnerId = 0;
-    double Bearing = 0;
-    double Spacing = 0;
-    double SettleLeft = 0;
-    std::vector<int> Struck;
-
-    int StrikeAt(std::size_t I) const { return I < Struck.size() ? Struck[I] : 0; }
-
-    void Begin(BladePhase Next)
-    {
-        Phase = Next;
-        PhaseTime = 0;
-    }
-
-    void Retarget(std::span<const PondHusk> Foes, bool Tracking)
-    {
-        if (!TargetId) return;
-        const auto* Enemy = PondLock{TargetId}.Find(Foes);
-        if (!Enemy || !Enemy->Alive())
-        {
-            Enemy = PondLock::Nearest(Foes, Aim.X, Aim.Z, 5);
-            TargetId = Enemy ? Enemy->Id : 0;
-        }
-        if (!Enemy) return;
-        if (!Tracking)
-        {
-            Aim = {Enemy->Pose.X, Enemy->Pose.Z};
-            return;
-        }
-        const double Near = Kind == BladeKind::Crush ? Enemy->Radius * 0.6 : 0;
-        const double X = Enemy->Pose.X - Head.X * Near + Head.Z * Spacing - Aim.X;
-        const double Z = Enemy->Pose.Z - Head.Z * Near - Head.X * Spacing - Aim.Z;
-        const double Gap = Length(X, Z);
-        const double Part = Gap > 0.25 ? 0.25 / Gap : 1;
-        Aim.X += X * Part;
-        Aim.Z += Z * Part;
-    }
-
-    void AimAt(const Body& P, int Count)
-    {
-        const double X = Aim.X - P.X, Z = Aim.Z - P.Z;
-        const double Gap = std::max(0.5, Length(X, Z)), NX = X / Gap, NZ = Z / Gap;
-        const double Aside = ((Count - 1) / 2.0 - Slot) * 0.36;
-        Spring({P.X + NZ * Aside + NX * 0.15, 2.05 + 0.2 - 0.12 * Aside * Aside,
-                P.Z - NX * Aside + NZ * 0.15}, 21, 0.85, P.VX, P.VZ);
-        PointAt({NX, Kind == BladeKind::Crush ? 1.3 : std::clamp((1.1 - Pose.Place.Y) / Gap, -0.5, 0.0), NZ},
-                1 - exact::Exp(-17 * TickSeconds));
-        Settle();
-        if (PhaseTime >= Delay)
-        {
-            Aim.X += NZ * Spacing;
-            Aim.Z -= NX * Spacing;
-        }
-    }
-};
-
-// Tap cast and recall in the ordinary two-Husk fixture. No school, blessings,
-// bonus tiers or director. Use stable foe IDs when a dead Husk leaves the list.
 struct PondVolley
 {
     SwordFan Fan;
     BladeWheel Hub;
+    BladeRide Ride;
 
     void Mount(PondBlade& B)
     {
@@ -154,12 +93,13 @@ struct PondVolley
         }
     }
 
-    void Spread(PondBlade& B, int Side) const
+    void Spread(PondBlade& B, int Side, bool Launching = false) const
     {
         int Same = 0, Order = 0;
         for (const auto& Other : Blades)
         {
             if (Other.Kind != B.Kind) continue;
+            if (Launching && Other.Phase != BladePhase::Orbit && Other.Phase != BladePhase::Aim) continue;
             if (B.Id == Other.Id) Order = Same;
             ++Same;
         }
@@ -229,7 +169,9 @@ struct PondVolley
         auto& P = Hero.Pose;
         if (Phase == PairPhase::Ready)
         {
-            if (Buffer == 0 || Hero.Act == Action::Dash) return;
+            if (Buffer == 0 || Hero.Act == Action::Dash || Hero.Act == Action::Ride ||
+                std::none_of(Blades.begin(), Blades.end(), [](const auto& B) { return B.Phase == BladePhase::Orbit; }))
+                return;
             Buffer = Age = 0;
             Wanted = false;
             Phase = PairPhase::Flying;
@@ -239,10 +181,11 @@ struct PondVolley
             const int Side = Random.Sign();
             for (auto& B : Blades)
             {
+                if (B.Phase != BladePhase::Orbit) continue;
                 B.Begin(BladePhase::Aim);
                 B.Delay = 0.28 + 0.06 * B.Slot;
                 B.Struck.clear();
-                Spread(B, Side);
+                Spread(B, Side, true);
                 B.TargetId = Target ? Target->Id : 0;
                 if (Target) B.Aim = {Target->Pose.X, Target->Pose.Z};
                 else
@@ -265,13 +208,15 @@ struct PondVolley
                 Buffer = 0;
             }
             if (!Wanted && Age < 2.6) return;
-            for (const auto& B : Blades) if (B.Phase != BladePhase::Hold) return;
+            for (const auto& B : Blades)
+                if (B.Phase == BladePhase::Riding || B.Phase == BladePhase::Aim || B.Phase == BladePhase::Flight) return;
             int Left = 0, Right = 0;
             ReturnPower = 0;
             ReturningCount = 0;
             const auto* Target = Lock.Find(Foes);
             for (auto& B : Blades)
             {
+                if (B.Phase != BladePhase::Hold) continue;
                 B.ReturnTo({P.X, P.Z});
                 ReturnPower += B.Force();
                 ++ReturningCount;
@@ -281,11 +226,11 @@ struct PondVolley
                 const bool GoLeft = std::abs(Aside) > 0.8 ? Aside > 0 : Left <= Right;
                 B.Side = GoLeft ? 1 : -1;
                 B.Lane = std::min(2, GoLeft ? Left++ : Right++);
-                B.Delay = 0.045 * B.Slot;
+                B.Delay = 0.045 * (ReturningCount - 1);
                 B.Struck.clear();
             }
             Phase = PairPhase::Recalling;
-            if (Hero.Act == Action::Idle || Hero.Act == Action::Run || (Wanted && Hero.Act != Action::Dash))
+            if (Hero.Act == Action::Idle || Hero.Act == Action::Run || (Wanted && Hero.Act != Action::Dash && Hero.Act != Action::Ride))
                 Hero.SetAction(Action::Recall, 0.45);
             Notify(PairEvent::RecallStart, 0);
         }
@@ -333,9 +278,9 @@ struct PondVolley
         }
     }
 
-    template<class Emit, class Resolve>
+    template<class Emit, class Resolve, class ResolveRide>
     void Advance(Ronin& Hero, const PondLock& Lock, std::span<PondHusk> Foes, double Power,
-                 RunRandom& Random, bool ReleaseNow, Emit Notify, Resolve Hit)
+                 RunRandom& Random, bool ReleaseNow, Emit Notify, Resolve Hit, ResolveRide RideHit)
     {
         const int Count = static_cast<int>(Blades.size());
         if (ReleaseNow) Release(Hero, Foes, Random);
@@ -352,6 +297,12 @@ struct PondVolley
                 B.Follow(Fan, Hero.Pose, Time, Count, Partner);
                 break;
             }
+            case BladePhase::Mounted:
+                Ride.Carry(B, Hero.Pose, Time);
+                break;
+            case BladePhase::Dart:
+                Ride.Dart(B, Hero.Pose, Foes, Power, RideHit);
+                break;
             case BladePhase::Riding:
                 Hub.Ride(B, B.Bearing, Count);
                 if (Phase != PairPhase::Turning && B.PhaseTime >= B.Delay)

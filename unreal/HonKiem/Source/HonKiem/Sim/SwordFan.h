@@ -26,7 +26,7 @@ struct SwordFan
     {
         Rate += (170 * TurnBetween(Yaw, Hero.Facing) - 19 * Rate) * TickSeconds;
         Yaw += Rate * TickSeconds;
-        Fold += ((Hero.Act == Action::Dash ? 1 : 0) - Fold) * (1 - exact::Exp(-12 * TickSeconds));
+        Fold += ((Hero.Act == Action::Dash || Hero.Act == Action::Ride ? 1 : 0) - Fold) * (1 - exact::Exp(-12 * TickSeconds));
     }
 
     SwordPose Home(const Body& Hero, double Slot, double Time, int Count = 2, double Raise = 0) const

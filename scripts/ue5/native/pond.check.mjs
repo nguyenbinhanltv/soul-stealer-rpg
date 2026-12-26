@@ -21,12 +21,12 @@ import { flow } from '../../../src/game/still';
 import { createPlayer, createWorld } from '../../../src/game/world';
 import { IDLE } from '../../../tests/bot';
 
-const acts = ['idle', 'run', 'sheathe', 'recall', 'slash', 'dash', 'hurt', 'dead', 'cast', 'guard', 'parry'];
+const acts = ['idle', 'run', 'sheathe', 'recall', 'slash', 'dash', 'hurt', 'dead', 'cast', 'guard', 'parry', 'ride'];
 const gaits = ['spawn', 'idle', 'move', 'windup', 'attack', 'recover', 'hurt', 'stagger', 'death'];
 const cues = ['slash', 'dash', 'guard', 'parry', 'enemyWindup', 'enemyAttack', 'hit', 'kill', 'playerHit',
   'dodge', 'still', 'devour', 'playerDeath', 'won', 'tossed', 'landed', 'collide', 'sheathe', 'lock',
   'volleyLaunch', 'bladeLaunch', 'bladeImpact', 'recallStart', 'bladeReturn', 'counter', 'autoSlash', 'sheathed', 'runStart', 'waveStart', 'enemySpawn', 'gaugeFull', 'edgeFull', 'bladeGained', 'bladeMerged', 'groundImpact', 'recallCleave', 'crescent', 'wheelReady', 'wheelForm', 'wheelTurn', 'wheelRelease', 'waveClear', 'offer', 'blessing', 'bambooRise',
-  'boltWindup', 'boltAttack', 'shoot', 'projectileEnd', 'boltTurned', 'returnEnd', 'rankUp', 'intentReady'];
+  'boltWindup', 'boltAttack', 'shoot', 'projectileEnd', 'boltTurned', 'returnEnd', 'rankUp', 'intentReady', 'rideStart', 'rideEnd'];
 
 function pairSnapshot(w) {
   const { blades, volley: v, player } = w.state;
@@ -34,7 +34,7 @@ function pairSnapshot(w) {
   return [w.state.time, ['ready', 'flying', 'recalling', 'cooldown', 'wheel'].indexOf(v.phase),
     player.volleyBuffer, w.volley.age, +w.volley.recallWanted, v.cooldownLeft, w.fan.yaw, w.fan.yawSpeed, w.fan.fold,
     ...blades.flatMap(b => [b.id, ['slash', 'pierce', 'crush'].indexOf(b.archetype), b.tier, b.partnerId, b.settleLeft,
-      ['orbit', 'aim', 'flight', 'hold', 'recall', 'wheel'].indexOf(b.phase),
+      ['orbit', 'aim', 'flight', 'hold', 'recall', 'wheel', 'ride', 'dart'].indexOf(b.phase),
       b.phaseTime, b.delay, b.targetId, b.side, b.lane, b.headX, b.headZ, b.aimX, b.aimZ,
       b.span, b.duration, b.flown, b.beyond, +b.landed, b.x, b.y, b.z, b.dx, b.dy, b.dz, b.vx, b.vy, b.vz,
       b.spin, b.roll, b.struck[0] ?? 0, b.struck[1] ?? 0])];
@@ -59,13 +59,13 @@ function snapshot(world, phase, events) {
     ...pairSnapshot(world),
     events.length, ...events.flatMap(e => [cues.indexOf(e.attack === 'bolt' ? e.type === 'enemyWindup' ? 'boltWindup' : 'boltAttack' : e.type), e.type === 'slash' ? p.slashTarget : e.enemyId ?? e.bladeId ?? e.stalkId ?? 0,
       e.combo ?? e.damage ?? e.value ?? e.otherId ?? e.number ?? e.index ?? e.side ?? +!!e.enabled, +!!e.crit,
-      e.type === 'hit' ? ['katana', 'parry', 'hurl', 'slash', 'pierce', 'recall', 'crush', 'cleave', 'crescent', 'wheel', 'turned'].indexOf(e.source) : 0,
+      e.type === 'hit' ? ['katana', 'parry', 'hurl', 'slash', 'pierce', 'recall', 'crush', 'cleave', 'crescent', 'wheel', 'turned', 'ride'].indexOf(e.source) : 0,
       e.type !== 'slash' ? 0 : e.drawn ? 6 : e.combo === 2 ? 2 + ['fall', 'thrust', 'whirl', 'rise'].indexOf(e.form) : e.combo])];
 }
 
 // Assemble only the ordinary pond systems under test, in sim.ts order.
 // Neither side starts the wave director or a school session.
-function run({ seed = 12345, spawn = [-1.8, 5, 2.4, 6.5], auto = true, armed = false, choose = () => [0, 0, 0] }) {
+function run({ ticks = 3600, seed = 12345, spawn = [-1.8, 5, 2.4, 6.5], auto = true, armed = false, choose = () => [0, 0, 0] }) {
   const w = createWorld(), s = w.state, p = s.player = createPlayer(0.4);
   s.phase = 'playing';
   p.autoSlash = auto;
@@ -80,7 +80,7 @@ function run({ seed = 12345, spawn = [-1.8, 5, 2.4, 6.5], auto = true, armed = f
   spawnEnemy(w, 'husk', spawn[2], spawn[3]);
   w.events.length = 0;
   const input = [[seed, ...spawn, +auto, +armed]], expected = [], cuesAt = [];
-  for (let i = 0; i < 3600; i++) {
+  for (let i = 0; i < ticks; i++) {
     const [x, z, buttons] = choose(s, i + 1);
     input.push([x, z, buttons]);
     const advance = flow(w);
@@ -96,7 +96,7 @@ function run({ seed = 12345, spawn = [-1.8, 5, 2.4, 6.5], auto = true, armed = f
       advanceWarnings(w);
     }
     updatePlayer(w, { ...IDLE, moveX: x / 99, moveZ: z / 99, slash: !!(buttons & 1),
-      dash: !!(buttons & 2), volley: !!(buttons & 8), toggleAuto: !!(buttons & 512), preciseDash: !!(buttons & 1024) });
+      dash: !!(buttons & 2), dashHeld: !!(buttons & 4), volley: !!(buttons & 8), toggleAuto: !!(buttons & 512), preciseDash: !!(buttons & 1024) });
     if (advance) updateEnemies(w);
     const dead = s.phase === 'dead';
     if (!dead) {
@@ -208,8 +208,24 @@ it('completes both automatic recalls when the first volley misses', () => {
   assert.equal(types.filter(t => t === 'bladeReturn').length, 4);
 });
 
+it('rides on held dash, sends the mount on alone and recovers just that blade', () => {
+  const { cuesAt, types } = run({ ticks: 155, armed: true, auto: false, spawn: [-7, -4, 7, -5],
+    choose: (_, t) => [0, t < 50 ? 99 : 0, t === 1 ? 6 : t < 40 ? 4 : 0] });
+  assert.deepEqual(cuesAt.filter(c => c[1].startsWith('ride')).map(c => c.slice(0, 2)),
+    [[13, 'rideStart'], [40, 'rideEnd']]);
+  assert.equal(types.filter(t => t === 'bladeReturn').length, 1);
+  assert.ok(!types.includes('recallStart'));
+});
+
+it('dismounts before launching both blades, without also creating a dart', () => {
+  const { cuesAt, types } = run({ ticks: 96, armed: true, auto: false, spawn: [-7, -4, 7, -5],
+    choose: (_, t) => [0, t < 22 ? 99 : 0, t === 1 ? 6 : t === 20 ? 12 : t < 22 ? 4 : 0] });
+  assert.deepEqual(cuesAt.filter(c => c[0] === 20).map(c => c[1]), ['rideEnd', 'volleyLaunch']);
+  assert.equal(types.filter(t => t === 'bladeLaunch').length, 2);
+});
+
 it('advances the spring tape from the title with no injected world state', () => {
-  const file = 'docs/ue5/ordinary-12345.tape', limit = 2418;
+  const file = 'docs/ue5/ordinary-12345.tape', limit = 2614;
   const make = vi.spyOn(world, 'createWorld');
   const sim = createSim(), w = make.mock.results[0].value;
   make.mockRestore();
@@ -234,6 +250,7 @@ it('advances the spring tape from the title with no injected world state', () =>
       w.state.grove.stalks.length, ...w.state.grove.stalks.flatMap(s => [s.id, s.x, s.z, s.height, s.at, s.age, s.cut]),
       ...[w.state.projectiles, w.state.returned].flatMap(shots => [shots.length,
         ...shots.flatMap(b => [b.id, b.ownerId ?? b.preyId, b.x, b.z, b.vx, b.vz, b.age, b.damage, +!!b.spent])]),
+      w.state.ride.bladeId, w.state.ride.headX, w.state.ride.headZ, w.state.ride.lean,
       w.state.wheel.x, w.state.wheel.z, w.state.wheel.angle, w.state.wheel.presence, w.wheel.age, w.wheel.heard,
       w.state.player.wheelBuffer, ...w.state.enemies.flatMap(f => [f.spared, +(f.kind === 'wisp'), f.radius, f.speed, f.wounds, f.cooldown, f.circle, f.circleLeft]), ...w.state.blades.map(b => b.bearing),
       ...snapshot(w, 0, e)];

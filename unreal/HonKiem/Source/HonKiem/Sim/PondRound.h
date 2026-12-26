@@ -14,10 +14,10 @@ enum class PondCue
     Cut, Dash, Guard, Parry, Windup, Claw, Hit, Killed, PlayerHit, Dodged,
     Still, Collected, Died, Won, Tossed, Landed, Collision, Sheathe, Lock,
     VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter, AutoSlash, Sheathed, RunStart, WaveStart, Spawn, GaugeFull, EdgeFull, BladeGained, BladeMerged, GroundImpact, RecallCleave, Crescent, WheelReady, WheelForm, WheelTurn, WheelRelease,
-    WaveClear, Offer, Blessing, BambooRise, BoltWindup, BoltAttack, Shoot, BoltEnd, Turned, ReturnEnd, RankUp, IntentReady
+    WaveClear, Offer, Blessing, BambooRise, BoltWindup, BoltAttack, Shoot, BoltEnd, Turned, ReturnEnd, RankUp, IntentReady, RideStart, RideEnd
 };
 
-enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall, Crush, Cleave, Crescent, WheelCut, Deflect };
+enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall, Crush, Cleave, Crescent, WheelCut, Deflect, Ride };
 
 struct PondEvent
 {
@@ -426,8 +426,20 @@ struct PondRound
         const auto Origin = Hero.Pose;
         const bool Charged = Arsenal.Edge == 12 && Hero.Act == Action::Slash &&
             !Hero.Sword.Landed && Hero.Sword.Combo == 2;
+        auto RideHit = [&](PondHusk& Foe, Strike Blow, bool Wound) { Hit(Foe, Blow, HitSource::Ride, Wound); };
         Hero.Step(Command, Targets, Stats, Random, [&](Strike Blow) {
             for (auto& Foe : Foes) if (Foe.Id == Blow.Id) Hit(Foe, Blow);
+        }, [&] {
+            if (!Pair || Pair->Phase == PairPhase::Turning || !Pair->Ride.StepOn(Hero, Pair->Blades)) return false;
+            Events.push_back({PondCue::RideStart, Pair->Ride.Id});
+            return true;
+        }, [&] {
+            Hero.DashLeft = Stats.DashCooldown;
+            const bool Called = Pair->Phase == PairPhase::Ready &&
+                (Pair->Buffer > 0 || (Pair->Hub.Buffer > 0 && WheelReady));
+            const int Id = Pair->Ride.Id;
+            if (!Pair->Ride.Move(Hero, Command, Pair->Blades, Foes, Power(), Called, RideHit))
+                Events.push_back({PondCue::RideEnd, Id});
         });
         if (Charged && Hero.Sword.Landed)
         {
@@ -479,6 +491,7 @@ struct PondRound
         if (Target.Update(Hero, Foes, Command.Down(CycleTarget))) Events.push_back({PondCue::Lock, Target.Id});
         if (Pair)
         {
+            Pair->Ride.Watch(Hero, Pair->Blades);
             Pair->Fan.Advance(Hero);
             auto& Hub = Pair->Hub;
             bool ReleaseNow = false;
@@ -540,7 +553,7 @@ struct PondRound
                 const auto Source = Returning ? HitSource::Recall : Kind == BladeKind::Pierce ? HitSource::Pierce :
                     Kind == BladeKind::Crush ? HitSource::Crush : HitSource::Slash;
                 Hit(Foe, Blow, Source, Wound);
-            });
+            }, RideHit);
         }
         for (auto& Stalk : Grove.Stalks)
         {

@@ -5,7 +5,7 @@
 
 namespace hk
 {
-enum class Action { Idle, Run, Sheathe, Recall, Slash, Dash, Hurt, Dead, Cast, Guard, Parry };
+enum class Action { Idle, Run, Sheathe, Recall, Slash, Dash, Hurt, Dead, Cast, Guard, Parry, Ride };
 
 struct Modifiers
 {
@@ -117,6 +117,7 @@ struct Ronin
         double Way;
         if (Aiming) Way = Sword.Facing;
         else if (Act == Action::Dash) Way = exact::Atan2(DashWay.X, DashWay.Z);
+        else if (Act == Action::Ride) Way = exact::Atan2(Pose.VX, Pose.VZ);
         else if (Act == Action::Cast)
         {
             if (!Locked) return;
@@ -168,6 +169,10 @@ struct Ronin
             Pose.VX += DX * Part;
             Pose.VZ += DZ * Part;
         }
+    }
+
+    void Shift()
+    {
         Pose.X += (Pose.VX + Push.X) * TickSeconds;
         Pose.Z += (Pose.VZ + Push.Z) * TickSeconds;
         const double Decay = 1 - exact::Exp(-10 * TickSeconds);
@@ -180,6 +185,13 @@ struct Ronin
     template<class ResolveStrike>
     void Step(const Input& Command, std::span<const Mark> Targets, Modifiers Stats,
               RunRandom& Random, ResolveStrike Resolve)
+    {
+        Step(Command, Targets, Stats, Random, Resolve, [] { return false; }, [] {});
+    }
+
+    template<class ResolveStrike, class TryMount, class Steer>
+    void Step(const Input& Command, std::span<const Mark> Targets, Modifiers Stats,
+              RunRandom& Random, ResolveStrike Resolve, TryMount Mount, Steer Cruise)
     {
         JustSheathed = false;
         if (Act == Action::Dead) return;
@@ -222,11 +234,15 @@ struct Ronin
         }
         if (Act == Action::Slash && !Sword.Landed && Age >= Sword.LandsAt(Duration) - Epsilon)
             Sword.Land(Pose, Targets, Random, Stats.Power * (AutoSlash ? 1 : 1.3), Stats.Still, Resolve);
-        if (Duration > 0 && Age >= Duration - Epsilon && !(Act == Action::Guard && Stats.Threat)) Finish();
+        if (Duration > 0 && Age >= Duration - Epsilon && Act != Action::Ride &&
+            !(Act == Action::Guard && Stats.Threat) &&
+            !(Act == Action::Dash && Command.Down(DashHeld) && Mount())) Finish();
         Choose(Command, Targets, Moving, Stats.Speed * (AutoSlash ? 1 : 1.25), Stats.Incoming);
         const auto* Foe = Find(Targets);
         Turn(Command, Moving, Foe, Stats.Locked);
-        Move(Command, Moving, Foe);
+        if (Act == Action::Ride) Cruise();
+        else Move(Command, Moving, Foe);
+        Shift();
     }
 };
 }
