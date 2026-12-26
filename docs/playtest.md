@@ -29,3 +29,7 @@ Run `pnpm build` and `node scripts/verify/practice.mjs` with Playwright Chromium
 In Sandbox choose Frame time for ordinary samples or GPU timing for the blocking timer diagnostics. Pause and choose Export JSON. The interval ring retains the last 3,600 active intervals. Discarded simulation time is reported in tick equivalents for the whole practice. GPU times can be null while warming up or without timer query support. Startup timestamps are relative to navigation and overlap. GLB parse durations include asynchronous image work.
 
 Run HK_REGRESSION=check node scripts/verify/profile.mjs dist artifacts/verify visual for three High slash poses, a winter encounter and a WebGL reset. The CI comparison checks downscaled RGB means and local outliers. Review full PNGs separately before adopting any newly recorded reference.
+
+Shadow cells (Medium / Low) retain the original colour index. For the stone batch a second index range skips cells outside the key light. At tick 32 the test branch drew 429,223 shadow triangles vs 437,352 with the same 29 shadow calls. The measured reduction is 1.86% across all casters, well below the aspirational 15% target. High uses the full original range.
+
+In Sandbox, tap slash once in the 280 ms window. Timing feedback estimates contact from the preceding threat prediction. Contacts count actual parry events and can outnumber presses. Settings on the title has local backup and restore. Only the listed progression sections travel with this file.

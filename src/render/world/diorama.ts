@@ -1,5 +1,6 @@
 /** The static stage: dais, slabs, banks, gate, bridge and tower, exactly as modelled. */
-import { Group, Matrix4, Mesh, MeshStandardMaterial, type BufferGeometry } from 'three';
+import { shadowCells } from './cells';
+import { DirectionalLight, Group, Matrix4, Mesh, MeshStandardMaterial, type BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LAYER_REFLECT, type RenderContext, type SceneSystem } from '../contracts';
 import { stylize } from '../stylized';
@@ -17,6 +18,8 @@ export function createDiorama(ctx: RenderContext): SceneSystem {
   const materials = new Map<string, MeshStandardMaterial>();
   const batches = new Map<MeshStandardMaterial, BufferGeometry[]>();
   const merged: BufferGeometry[] = [];
+  const light = scene.children.find((o): o is DirectionalLight => o instanceof DirectionalLight && o.castShadow);
+  const cells: ReturnType<typeof shadowCells>[] = [];
   const identity = new Matrix4();
   const source = ctx.assets.instantiate('diorama');
   source.updateMatrixWorld(true);
@@ -45,6 +48,12 @@ export function createDiorama(ctx: RenderContext): SceneSystem {
     if (parts.length > 1) merged.push(geometry);
     const mesh = new Mesh(geometry, material);
     mesh.name = `diorama.${material.name}`;
+    if (light && parts.length > 1 && geometry.index && geometry.index.count > 30_000) {
+      const batch = shadowCells(geometry);
+      cells.push(batch);
+      mesh.onBeforeShadow = () => { if (ctx.quality.level !== 'high') batch.shadow(); };
+      mesh.onAfterShadow = batch.colour;
+    }
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.layers.enable(LAYER_REFLECT);
@@ -57,6 +66,13 @@ export function createDiorama(ctx: RenderContext): SceneSystem {
   return {
     name: 'diorama',
     update() {},
+    beforeRender() {
+      if (!light || ctx.quality.level === 'high') return;
+      light.updateMatrixWorld();
+      light.target.updateMatrixWorld();
+      light.shadow.updateMatrices(light);
+      for (const batch of cells) batch.update(light.shadow.getFrustum());
+    },
     dispose() {
       group.removeFromParent();
       for (const geometry of merged) geometry.dispose();

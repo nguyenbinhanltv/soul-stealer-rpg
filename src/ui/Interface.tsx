@@ -41,6 +41,7 @@ export function Interface({ game }: { game: PlayableGame | null }) {
   const screen = useHud((s) => s.screen);
   const ladder = useHud((s) => s.ladderOpen);
   const settings = useHud((s) => s.settingsOpen);
+  const coaching = useHud(s => s.practice && s.screen === 'playing' ? s.coaching : '');
   const preparing = useHud(s => s.preparing);
   const awaits = useHud((s) => s.awaits);
   const warning = useHud((s) => s.settings.warning);
@@ -68,6 +69,7 @@ export function Interface({ game }: { game: PlayableGame | null }) {
           <Fading when={settings}>{(open) => <Settings {...menu} game={game} open={open} />}</Fading>
         </>
       )}
+      {coaching && !awaits && <p className="practice-coaching">{coaching}</p>}
       {awaits && (
         <p className="awaits" role="status">
           {preparing}

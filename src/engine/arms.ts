@@ -3,7 +3,7 @@ import { ARMS, ARMS_ORDER } from '../game/config';
 import type { ArmsId, EnemyKind } from '../game/types';
 import { countMarks, marksOf, type DuelRecord } from './duels';
 
-const KEY = 'hon-kiem.arms';
+import { readSection, saveSection } from './profile';
 
 /** All the marks he has earned in duels. */
 export const marksIn = (duels: DuelRecord): number => (Object.keys(duels) as EnemyKind[]).reduce((sum, kind) => sum + countMarks(marksOf(duels, kind)), 0);
@@ -16,7 +16,7 @@ export const nextAfter = (marks: number): ArmsId | null => ARMS_ORDER.find((id) 
 export function readArms(duels: DuelRecord): ArmsId {
   let kept: string | null = null;
   try {
-    kept = localStorage.getItem(KEY);
+    kept = readSection('arms');
   } catch {
     // Storage can be blocked. He then sets out as ever.
   }
@@ -25,7 +25,7 @@ export function readArms(duels: DuelRecord): ArmsId {
 
 export function writeArms(arms: ArmsId): void {
   try {
-    localStorage.setItem(KEY, arms);
+    saveSection('arms', arms);
   } catch {
     // It then lasts for this visit only.
   }

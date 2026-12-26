@@ -1,5 +1,5 @@
 /** The farthest run of this browser. */
-const KEY = 'hon-kiem.record';
+import { readSection, saveSection } from './profile';
 
 export interface RunRecord {
   wave: number;
@@ -14,7 +14,7 @@ export const surpasses = (run: RunRecord, other: RunRecord | null) =>
 
 export function readRecord(): RunRecord | null {
   try {
-    const { wave, points, time } = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<RunRecord>;
+    const { wave, points, time } = JSON.parse(readSection('record') ?? '{}') as Partial<RunRecord>;
     return Number.isInteger(wave) && Number.isFinite(points) && Number.isFinite(time) ? ({ wave, points, time } as RunRecord) : null;
   } catch {
     return null; // storage can be blocked or hold anything; the record is only a nicety
@@ -23,7 +23,7 @@ export function readRecord(): RunRecord | null {
 
 export function writeRecord({ wave, points, time }: RunRecord): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ wave, points, time }));
+    saveSection('record', JSON.stringify({ wave, points, time }));
   } catch {
     // It then lasts for this visit only.
   }
