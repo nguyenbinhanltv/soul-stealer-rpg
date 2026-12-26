@@ -5,6 +5,7 @@ import { cueDelay, stamp, type Presented } from './combatClock';
 import { compatible } from '../storage/compat';
 import { flushed } from '../storage/database';
 import { trained } from './loadouts';
+import { Lesson } from './manual';
 import { GATES, newRush, clearGate, type Rush } from './rush';
 import { FrameProfiler } from './profiler';
 import { recordBench, route } from './benchmark';
@@ -772,6 +773,7 @@ export class GameApp implements GameCommands {
     this.defeat = null;
     this.hud.set({ rush:null, drill:0, rewindReady:false, offline: false, checkpointNote: '' });
     if (this.settings.masterySilks) this.env.silkHits = journal().mastery;
+    this.lesson = new Lesson();
     this.runParries = 0;
     this.gains = blankMastery();
     this.training = null;
@@ -1237,6 +1239,7 @@ export class GameApp implements GameCommands {
         }
         this.ledger.onEvent(event);
         this.react(event);
+        this.lesson.observe(event);
         this.remember(event);
         this.sound.onEvent(event, state, unseen, delay);
         for (const system of this.systems) system.onEvent?.(event, state);
@@ -1651,6 +1654,7 @@ export class GameApp implements GameCommands {
   }
 
   /** He has fallen or given up. Either way the run counts as far as it went. */
+  private lesson = new Lesson();
   private runParries = 0;
   private lastTraining?: PracticeStats;
   private endRun(): void {
@@ -1677,6 +1681,7 @@ export class GameApp implements GameCommands {
       this.defeat = { bytes:tape, seed:this.sim.state.seed, tick:this.sim.state.tick };
       this.hud.set({ rewindReady:true });
     }
+    if (tape) this.lesson.finish();
     if (tape) weekly(Date.now(), result, this.runParries, this.gains);
     if (tape && this.sim.state.tick > 0) archive({
       ...result, seed: this.sim.state.seed, ticks: this.sim.state.tick, taken: this.sim.state.stats.damageTaken,
