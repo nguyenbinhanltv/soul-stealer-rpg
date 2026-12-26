@@ -2,6 +2,7 @@
 import { Group, MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
 import { RULES } from 'virtual:rules';
 import { cueDelay, stamp, type Presented } from './combatClock';
+import { compatible } from '../storage/compat';
 import { flushed } from '../storage/database';
 import { trained } from './loadouts';
 import { GATES, newRush, clearGate, type Rush } from './rush';
@@ -506,9 +507,12 @@ export class GameApp implements GameCommands {
     this.setOut();
   }
 
-  localRun(resume: boolean): void {
+  private retrySave = false;
+  localRun(resume: boolean, previous=false): void {
     if (!this.ctx || this.lost) return;
-    const saved = resume ? checkpoint(RULES) : null;
+    const saved = resume ? checkpoint(RULES,previous) : null;
+    if (resume && !saved && !previous) return this.localRun(true,true);
+    this.retrySave = resume && !previous;
     if (resume && !saved) return;
     this.closeSettings();
     this.clearUp();
@@ -521,7 +525,7 @@ export class GameApp implements GameCommands {
         const bytes = Uint8Array.from(atob(saved.tape), c => c.charCodeAt(0));
         this.restoring = { next: this.sim.resumeTape(bytes, saved.seed), ticks: saved.ticks };
         this.hud.set({ screen: 'replay', checkpointNote: 'Restoring wave ' + saved.wave });
-      } catch { this.toTitle(); }
+      } catch { this.failedRestore(); }
     } else {
       clearCheckpoint();
       this.sim.startRun({ seed: Math.floor(Math.random() * 2 ** 31), biome: this.sim.state.biome, arms: this.hud.get().arms });
@@ -547,13 +551,26 @@ export class GameApp implements GameCommands {
     } catch { this.toTitle(); }
   }
 
+  private failedRestore(){
+    this.restoring=null;
+    if (this.offline && this.retrySave && checkpoint(RULES,true)) {
+      // Do not finalize a partially reconstructed world or delete either generation.
+      this.sim.toTitle();
+      return this.localRun(true,true);
+    }
+    this.toTitle();
+    this.hud.set({screen:'error',error:'Recording incomplete. Reload to choose another save.'});
+  }
+
   private restoreSlice(): void {
     const restore = this.restoring!;
     try {
       const deadline = performance.now() + 5;
       while (this.core.state.tick < restore.ticks && performance.now() < deadline) {
         if (!restore.next()) throw Error('Incomplete recording');
+        this.ledger.advance(TICK);
         for (const event of this.sim.drainEvents()) {
+          this.ledger.onEvent(event);
           if (event.type === 'biome') this.react(event);
           if (event.type === 'runStart') for (const system of this.systems) system.onEvent?.(event, this.core.state);
         }
@@ -566,8 +583,7 @@ export class GameApp implements GameCommands {
         this.pause();
       }
     } catch {
-      this.toTitle();
-      this.hud.set({ screen: 'error', error: 'Could not read this offline checkpoint. Reload to start a new run.' });
+      this.failedRestore();
     }
   }
 
@@ -581,7 +597,7 @@ export class GameApp implements GameCommands {
   }
 
   watch(run: Entry): void {
-    if (!this.ctx || this.lost || run.rules !== RULES || !run.tape || this.hud.get().screen !== 'title') return;
+    if (!this.ctx || this.lost || !compatible(run.rules,RULES) || !run.tape || this.hud.get().screen !== 'title') return;
     this.closeSettings();
     this.input.release();
     this.input.enabled = false;
@@ -1613,7 +1629,7 @@ export class GameApp implements GameCommands {
       return;
     }
     if (this.offline) {
-      if (this.sim.state.phase === 'dead') clearCheckpoint();
+      if (!this.restoring && this.hud.get().screen !== 'replay' && this.sim.state.phase === 'dead') clearCheckpoint();
       return;
     }
     if (this.playback || this.training || !this.running) return;

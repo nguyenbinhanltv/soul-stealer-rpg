@@ -1,3 +1,4 @@
+import { compatible } from './compat';
 import { validTotals } from '../engine/weekly';
 import { RUSH_KEY, validRush } from '../engine/rush';
 import { backup, restore } from '../engine/profile';
@@ -53,7 +54,7 @@ export async function importProfile(raw:string, rules:string) {
     const data = v.extra[key];
     if (data === undefined) continue;
     if (typeof data !== 'string' || !valid(key,data)) throw Error('Invalid save');
-    if (key===OFFLINE && JSON.parse(data).rules !== rules) continue;
+    if (key===OFFLINE && !compatible(JSON.parse(data).rules,rules)) continue;
     (key===OFFLINE || key===HISTORY ? large : local).push([key,data]);
   }
   const previous = [...small,WEEK,LIBRARY,RUSH_KEY].map(key => [key,localStorage.getItem(key)] as const);
