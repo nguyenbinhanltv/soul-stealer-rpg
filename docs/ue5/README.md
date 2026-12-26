@@ -74,7 +74,7 @@ Lưu phiên bản UE, compiler, SDK, log build và ảnh khởi động trên t�
 
 ### U03 · Nhập ronin, katana, Husk và sân hồ
 
-**Cả bốn** · Chưa làm · Sau U01, U02
+**Cả bốn** · [Đã lấy ma trận gốc](06-web-poses.md) · Chờ nhập và đo trên UE
 
 Lấy ma trận từng xương từ web. Kiểm tra trục, bind pose, socket kiếm, tám đèn, chuông, va chạm. Thử nhập lại và ép từng LOD. Phân loại 13 cảnh báo.
 
