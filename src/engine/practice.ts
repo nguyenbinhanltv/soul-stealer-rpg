@@ -2,6 +2,7 @@ import { BONDS, FORMATIONS, PARRY, TICK } from '../game/config';
 import type { BondId, FormationId, PlayerState, BiomeId, BladeArchetype, Sim } from '../game/types';
 
 export interface Practice {
+  seed?:number;
   wave: number;
   biome: BiomeId;
   blade: BladeArchetype | 'standard';
@@ -15,10 +16,10 @@ export interface Practice {
   formation?: FormationId;
 }
 
-export function rehearse(sim: Sim, { wave, biome, blade, safe, holdDash, pattern, bond, formation, arts }: Practice): void {
+export function rehearse(sim: Sim, { seed=321, wave, biome, blade, safe, holdDash, pattern, bond, formation, arts }: Practice): void {
   // A fixed non-daily seed makes repeated trials comparable. Even a standard
   // loadout always goes through debug, invalidating the local tape.
-  sim.startRun({ seed: 321, biome });
+  sim.startRun({ seed, biome });
   sim.debug.gotoWave(pattern ? 5 : wave);
   if (arts) sim.debug.arts();
   sim.debug.drill(pattern, formation);
