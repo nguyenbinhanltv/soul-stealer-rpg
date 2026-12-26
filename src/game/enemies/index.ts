@@ -59,6 +59,18 @@ export function raise(w: World, kind: EnemyKind, x: number, z: number, trait: El
 }
 
 function act(w: World, enemy: Enemy): void {
+  const lure = w.state.decoy;
+  if (lure && !enemy.mind && enemy.kind !== 'gate' && (enemy.anim === 'move' || enemy.anim === 'idle')) {
+    const x = lure.x - enemy.x, z = lure.z - enemy.z;
+    const distance = length(x,z);
+    if (distance < 6) {
+      enemy.facing = turnTowards(enemy.facing, Math.atan2(x,z), 0.25, 6*TICK);
+      if (distance > 1) walk(enemy,x,z,enemy.speed,5);
+      else halt(enemy,8);
+      showGait(enemy);
+      return;
+    }
+  }
   if (enemy.kind === 'husk') updateHusk(w, enemy);
   else if (enemy.kind === 'wisp') updateWisp(w, enemy);
   else if (enemy.kind === 'kasa') updateKasa(w, enemy);
