@@ -226,7 +226,7 @@ void APondScene::BeginPlay()
     }
     if (!Match) Parts[TEXT("husk")]->SetRelativeLocation(FVector(178, -185, 0));
     Illuminate(FVector(5, 6, 11), FColor(255, 220, 202), 3.1f, true);
-    Illuminate(FVector(-5, -6, 6), FColor(157, 184, 218), 1.0f, false);
+    // The web hemisphere and eight lantern contributions live in the surface materials.
     Controller->SetViewTarget(this);
     if (Match && !bCapture && !Metrics) Match->Paused = Match->Intro = true;
     bPreparing = Match.IsValid() && (!bCapture || bRoundCapture) && FApp::CanEverRender();
