@@ -1,5 +1,21 @@
 # Hồn Kiếm web performance
 
+## Second roadmap measurements
+
+The High controls before these changes and after #23 used the same three spring slash poses. The mirror now tests merged cells against the oblique camera. Geometry submission fell by 19,344 to 19,598 triangles per sampled frame. Draw calls were unchanged. These counts cover submitted work. They do not measure a hardware FPS gain.
+
+| Tick | Mirror triangles before | After | Calls across all passes, both runs |
+| --- | ---: | ---: | ---: |
+| 32 | 477,650 | 458,306 | 127 |
+| 51 | 427,294 | 407,950 | 132 |
+| 68 | 427,294 | 407,696 | 132 |
+
+The three slash samples and winter reference had zero RGB error in local Chromium with SwiftShader. After six boss restarts, quality changes and context recovery, disposal reported zero resident geometries and textures. The opt-in Low shadow cache removed 68,988 submitted triangles on a stationary sample. Moving light invalidates it. The optional 32 KiB ice lookup can shift fine cracks and needs GPU-specific timing.
+
+CI checks the initial payload, draw calls, triangles and shader counts via `scripts/verify/budgets.mjs`. Frame percentiles on virtual runners are diagnostics. Compare matched devices using [the playtest protocol](playtest.md) before enabling either switch by default.
+
+## Earlier optimization baseline
+
 Baseline `83bc316` → optimized `f3fd3ff`. **Mean FPS improved 19.5% on the software renderer.** Hardware FPS and thermal behavior remain unmeasured. No gameplay, GLB, texture or shader-quality tier was replaced.
 
 ## What changed

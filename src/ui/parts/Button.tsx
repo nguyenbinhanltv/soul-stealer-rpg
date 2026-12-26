@@ -10,6 +10,7 @@ interface ButtonProps {
   /** A key that does the same thing. On a gamepad that is the start button, and only for the primary one. */
   hint?: string;
   primary?: boolean;
+  'aria-pressed'?: boolean;
   ref?: Ref<HTMLButtonElement>;
 }
 
@@ -18,9 +19,9 @@ function ignoreHeldKey(event: KeyboardEvent): void {
   if (event.repeat) event.preventDefault();
 }
 
-export function Button({ children, onClick, hint, primary = false, ref }: ButtonProps) {
+export function Button({ children, onClick, hint, primary = false, ref, 'aria-pressed': pressed }: ButtonProps) {
   return (
-    <button ref={ref} type="button" className={primary ? 'button button--primary display' : 'button display'} onClick={onClick} onKeyDown={ignoreHeldKey}>
+    <button ref={ref} aria-pressed={pressed} type="button" className={primary ? 'button button--primary display' : 'button display'} onClick={onClick} onKeyDown={ignoreHeldKey}>
       {children}
       {hint && <KeyHint pad="start">{hint}</KeyHint>}
     </button>

@@ -68,7 +68,22 @@ try {
   });
   await page.waitForFunction(() => window.__HON_KIEM__.hud.get().screen === 'title');
   assert.equal(await count(),1);
-  await page.reload();
+  // Exercise the same download/import path as a player moving a V2 profile.
+  await page.evaluate(() => window.__HON_KIEM__.app.openSettings());
+  const download = page.waitForEvent('download');
+  await page.getByText('Save backup',{exact:true}).click();
+  const file = await (await download).path();
+  const { readFile } = await import('node:fs/promises');
+  const raw = await readFile(file,'utf8');
+  const copy = JSON.parse(raw);
+  assert.equal(copy.version,2);
+  assert.equal(JSON.parse(copy.extra['hon-kiem.offline.v1']).ticks,saved[2]);
+  assert.equal(JSON.parse(copy.extra['hon-kiem.history.v1']).entries.length,1);
+  assert.equal(JSON.parse(copy.extra['hon-kiem.challenges.v1']).current.runs,1);
+  await page.evaluate(() => localStorage.removeItem('hon-kiem.challenges.v1'));
+  page.once('dialog',dialog=>dialog.accept());
+  await Promise.all([page.waitForEvent('load'),page.locator('input[type=file]').setInputFiles({name:'profile.json',mimeType:'application/json',buffer:Buffer.from(raw)})]);
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('hon-kiem.challenges.v1')).current.runs),1);
   await page.waitForFunction(() => window.__HON_KIEM__?.app.complete);
   await page.evaluate(() => window.__HON_KIEM__.app.openSettings());
   await page.getByText(/^Continue wave/).click();
