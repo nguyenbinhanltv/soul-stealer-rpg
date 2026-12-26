@@ -977,7 +977,7 @@ export class GameApp implements GameCommands {
     }
     const from = performance.now();
     this.frame(dt);
-    this.perfBusy += performance.now() - from - this.meter.waited;
+    this.perfBusy += performance.now() - from;
   };
 
   /** Nobody is about: a stutter would be neither seen nor felt. */

@@ -1,5 +1,5 @@
 /** What each pass of a frame costs: draw calls, triangles and, while somebody asks for it, time on the graphics card. */
-import { WebGLRenderTarget, type WebGLRenderer } from 'three';
+import type { WebGLRenderer } from 'three';
 
 /** In the order in which a frame ends them. */
 export const PASSES = ['mirror', 'shadow', 'scene', 'bloom', 'grade'] as const;
@@ -42,11 +42,8 @@ const median = (values: readonly number[]) => [...values].sort((a, b) => a - b)[
  * `begin` and `end` enclose a pass, and may be nested: three draws the shadows in the middle of the main pass. What
  * is drawn counts for the innermost one. Counting costs a few subtractions a frame. The clock runs only while `timing`.
  *
- * A graphics card works on several passes at once, and on more than one frame. A clock for each pass would count the
- * same moment several times, and the wait for whatever came before. So there is a single one. It starts with a frame,
- * once the card has nothing else of ours to do, and stops after another pass every time. What a pass costs is how much
- * later than the one before it the clock stops, so the passes always add up to the whole frame. Other programs that use
- * the card still show in the figures.
+ * Sample one prefix of the command stream every sixth frame. Poll availability on later frames.
+ * Differences between medians are estimates. Pipeline overlap and scheduling can move costs between passes.
  */
 export class PassMeter {
   private readonly counts = tally(() => ({ calls: 0, triangles: 0 }));
@@ -64,11 +61,6 @@ export class PassMeter {
   private running: Timing | null = null;
   private turn = 0;
   private frame = 0;
-  /** Something to wait for: a single pixel, drawn after everything else and read back. */
-  private last: WebGLRenderTarget | null = null;
-  private readonly pixel = new Uint8Array(4);
-  /** Milliseconds this frame has stood still for the clock. They are not the game's. */
-  waited = 0;
   private readonly waiting: Timing[] = [];
   /** Milliseconds from the start of a frame to the end of each pass, the latest last. */
   private readonly stops = tally((): number[] => []);
@@ -92,7 +84,7 @@ export class PassMeter {
   /** Before anything is drawn. */
   startFrame(): void {
     this.renderer.info.reset();
-    this.calls = this.triangles = this.waited = 0;
+    this.calls = this.triangles = 0;
     for (const pass of PASSES) this.counts[pass].calls = this.counts[pass].triangles = 0;
     const { ended, order } = this;
     this.ended = order;
@@ -100,6 +92,12 @@ export class PassMeter {
     // Another set of passes is another frame altogether.
     if (ended.length !== order.length || ended.some((pass, i) => pass !== order[i])) this.restart();
     order.length = 0;
+    if (this.running && this.clock) {
+      this.gl.endQuery(this.clock.TIME_ELAPSED_EXT);
+      this.gl.deleteQuery(this.running.query);
+      this.running = null;
+    }
+    this.open.length = 0;
     if (this.clock) this.collect(this.clock);
     if (this.clock && ended.length > 0 && this.frame++ % EVERY === 0) this.start(this.clock, ended[this.turn++ % ended.length]);
   }
@@ -138,6 +136,8 @@ export class PassMeter {
 
   /** What has been timed so far no longer holds. */
   restart(): void {
+    for (const pending of this.waiting) this.gl.deleteQuery(pending.query);
+    this.waiting.length = 0;
     for (const pass of PASSES) this.stops[pass].length = 0;
   }
 
@@ -147,7 +147,6 @@ export class PassMeter {
     // They went with the old context. The new one does not know them, and complains when it is told to delete them.
     this.waiting.length = 0;
     this.running = null;
-    this.last = null;
     this.forget();
     this.watchShadows();
     this.timing = timing;
@@ -188,32 +187,25 @@ export class PassMeter {
       gl.endQuery(clock.TIME_ELAPSED_EXT);
       gl.deleteQuery(running.query);
     }
-    this.waitForCard();
     const query = gl.createQuery();
     this.running = query && { query, pass };
     if (query) gl.beginQuery(clock.TIME_ELAPSED_EXT, query);
   }
 
-  /** Waits until the card has done all it was given. `gl.finish()` promises that too, but browsers do not keep it. */
-  private waitForCard(): void {
-    const { renderer } = this;
-    const from = performance.now();
-    this.last ??= new WebGLRenderTarget(1, 1, { depthBuffer: false });
-    renderer.setRenderTarget(this.last);
-    renderer.clear();
-    renderer.readRenderTargetPixels(this.last, 0, 0, 1, 1, this.pixel);
-    renderer.setRenderTarget(null);
-    this.waited = performance.now() - from;
-  }
-
   private collect(clock: TimerExtension): void {
     const { gl, waiting } = this;
     // Something else, such as a laptop changing its pace, has spoilt every clock that was running.
-    const spoilt = Boolean(gl.getParameter(clock.GPU_DISJOINT_EXT));
+    if (!waiting.length) return;
+    if (gl.getParameter(clock.GPU_DISJOINT_EXT)) {
+      for (const pending of waiting) gl.deleteQuery(pending.query);
+      waiting.length = 0;
+      this.restart();
+      return;
+    }
     while (waiting.length > 0) {
       const { query, pass } = waiting[0];
       if (!gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) break;
-      if (!spoilt) {
+      {
         const stops = this.stops[pass];
         stops.push((gl.getQueryParameter(query, gl.QUERY_RESULT) as number) / 1e6);
         if (stops.length > KEPT) stops.shift();
@@ -231,8 +223,6 @@ export class PassMeter {
     waiting.length = 0;
     this.running = null;
     this.clock = null;
-    this.last?.dispose();
-    this.last = null;
     this.restart();
   }
 }
