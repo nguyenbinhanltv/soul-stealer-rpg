@@ -1,6 +1,7 @@
 /** Ties one GameApp to the life of the page and lays the interface over it. */
 import { useEffect, useRef, useState } from 'react';
 import type { GameApp } from '../engine/GameApp';
+import { initSaves } from '../storage/database';
 import { Interface } from './Interface';
 import { hud } from './store';
 
@@ -16,8 +17,8 @@ function launch(host: HTMLElement, onReady: (app: GameApp | null) => void): () =
   let app: GameApp | null = null;
   let cancelled = false;
   // The engine is most of the download; fetching it separately puts the loading screen up first.
-  import('../engine/GameApp')
-    .then((engine) => {
+  Promise.all([import('../engine/GameApp'), initSaves()])
+    .then(([engine]) => {
       if (cancelled) return;
       app = new engine.GameApp(host, hud);
       onReady(app);
