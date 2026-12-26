@@ -7,7 +7,7 @@
 class UAnimSequence;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
-class USkeletalMeshComponent;
+class FPondPose;
 class FJsonObject;
 
 UCLASS()
@@ -41,7 +41,11 @@ private:
     UPROPERTY()
     TArray<TObjectPtr<UPointLightComponent>> Lights;
 
+    TSharedPtr<FPondPose> HeroPose;
+    TSharedPtr<FPondPose> HuskPose;
+    double IdleSeconds = 0;
     bool LoadPond();
+    bool MeasurePoses();
     bool Spring(const TSharedPtr<FJsonObject>& Scene);
     void Flicker(double Time);
     bool Place(const TSharedPtr<FJsonObject>& Row, const TSharedPtr<FJsonObject>& Objects);

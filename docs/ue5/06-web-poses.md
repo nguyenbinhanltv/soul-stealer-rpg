@@ -59,3 +59,9 @@ Nếu đã có thư mục đích, lệnh dừng để bảo toàn các gói hi�
 Dùng `-game -HonKiemPond` với UnrealEditor hoặc `-game -HonKiemPondCapture` để lấy ảnh rồi thoát. Cần tạo lại Content trống theo lệnh ở trên. Lần nhập này có thêm vật liệu màu đỉnh cho Husk, cảnh, cây, chuông và ba gói cho mặt nước, vầng sáng và nhiễu. Tọa độ cây và đèn lấy từ các mốc của diorama. Nhiễu 256 × 256 lấy từ hàm web trước khi chuyển sang TGA không mất dữ liệu.
 
 Đã chạy UnrealEditor 5.6.1 ở chế độ game, Metal, Apple M4, 1280 × 720. Nhật ký xác nhận 43 thành phần và 38 clip, đã chụp được cảnh sau khi biên dịch shader. Đã sửa cảnh báo vật liệu lá trên mesh vẽ theo lô và kiểm tra lại sau một lần nhập mới. Phép thử dùng nhánh màu trời của nước, chưa có phản chiếu động hay sóng do giao tranh. Ánh sáng phụ, sương và phơi sáng đang được đối chiếu. Ảnh này chưa xác nhận bản cook hoặc chất lượng trên thiết bị khác.
+
+### Đọc tư thế trong lúc chạy
+
+`-game -HonKiemPoseCapture` tạo thư mục mới dưới `Saved/Diagnostics/Pose-*` rồi thoát. Tìm dòng `Pond pose capture complete` và chạy `node scripts/ue5/runtime-diff.mjs <thư-mục-đó>` với các tệp tham chiếu web đã tạo. Lệnh đối chiếu độc lập với mã thoát của Unreal vì một số hệ bỏ qua mã trong RequestExitWithStatus.
+
+Đã chạy bản Editor ở chế độ game trên M4. Cả hai mesh chỉ có LOD 0. Sau khi nạp clip bằng GetAnimationPose, ghi vào UPoseableMeshComponent và đọc lại các socket, cả 2.008 tư thế ronin cùng 371 tư thế Husk đều trong sai số. 12.048 mẫu gốc, tay và socket của ronin, 4.016 mẫu hai mốc lưỡi kiếm và 1.113 mẫu Husk có cực đại như các hàng COMPRESSED phía trên trong phạm vi làm tròn. Đây là phép đo khi phát riêng từng clip, chưa bao gồm chuyển động phụ hay đổi clip.
