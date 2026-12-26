@@ -1,6 +1,7 @@
 """Run only through stage.py in its disposable, editor-only project."""
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 
@@ -38,7 +39,54 @@ def configure():
     return params
 
 
-def load_asset(folder, asset, result, params):
+def populate(sequence, entry):
+    controller = sequence.get_editor_property('controller')
+    controller.open_bracket('Source GLB at 60 Hz', False)
+    try:
+        controller.remove_all_bone_tracks(False)
+        controller.set_frame_rate(unreal.FrameRate(numerator=60, denominator=1), False)
+        controller.set_number_of_frames(unreal.FrameNumber(value=entry['frame']), False)
+        for name, keys in entry['keys'].items():
+            if not controller.add_bone_curve(name, False):
+                raise RuntimeError('add bone ' + name)
+            positions = [unreal.Vector(*r[0:3]) for r in keys]
+            rotations = [unreal.Quat(*r[3:7]) for r in keys]
+            scales = [unreal.Vector(*r[7:10]) for r in keys]
+            if not controller.set_bone_track_keys(name, positions, rotations, scales, False):
+                raise RuntimeError('set keys ' + name)
+    finally:
+        controller.close_bracket(False)
+
+
+def apply_keys(folder, asset, assets, result):
+    imported = {v.get_name(): v for v in assets.values() if v.get_class().get_name() == 'AnimSequence'}
+    if sorted(imported) != sorted(asset['clips']):
+        raise RuntimeError('unexpected imported clips')
+    seen = set()
+    result['originalDurations'] = {}
+    with (folder / 'Derived' / (asset['id'] + '.tracks')).open(encoding='utf-8') as stream:
+        for line in stream:
+            entry = json.loads(line)
+            clip = entry['clip']
+            if (entry['sha256'] != asset['sha256'] or clip in seen or clip not in imported
+                    or entry['frame'] != round(asset['clips'][clip] * 60)):
+                raise RuntimeError('source mismatch ' + clip)
+            keys = entry['keys']
+            if 'root' not in keys or set(keys) - set(asset['joints']):
+                raise RuntimeError('joint mismatch ' + clip)
+            for name, rows in keys.items():
+                if len(rows) != entry['frame'] + 1 or any(
+                        len(r) != 10 or not all(math.isfinite(n) for n in r) for r in rows):
+                    raise RuntimeError('invalid key ' + clip + '/' + name)
+            sequence = imported[clip]
+            result['originalDurations'][clip] = sequence.get_play_length()
+            populate(sequence, entry)
+            seen.add(clip)
+    if seen != set(imported):
+        raise RuntimeError('missing tracks')
+
+
+def load_asset(folder, asset, result, params, source_keys):
     key = asset['id']
     src = folder / 'Input' / (key + '.glb')
     if src.is_symlink() or hashlib.sha256(src.read_bytes()).hexdigest() != asset['sha256']:
@@ -58,6 +106,8 @@ def load_asset(folder, asset, result, params):
         obj = entry.get_asset()
         if obj:
             assets[obj.get_path_name()] = obj
+    if source_keys and asset['joints']:
+        apply_keys(folder, asset, assets, result)
     if assets and not unreal.EditorAssetLibrary.save_directory(destination, recursive=True):
         result['errors'].append('could not save ' + destination)
     for path in sorted(assets):
@@ -133,7 +183,7 @@ def main():
         unreal.log('HK_STAGE_BEGIN ' + key)
         result = report[key] = dict(sha256=asset['sha256'], objects=[], errors=[])
         try:
-            load_asset(folder, asset, result, params)
+            load_asset(folder, asset, result, params, recipe['profile'] == 'source-60')
         except Exception as exc:
             result['errors'].append(repr(exc))
         save_report(folder, report)

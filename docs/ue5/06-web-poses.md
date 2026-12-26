@@ -12,7 +12,7 @@ Dòng đầu ghi SHA-256 nguồn và danh sách node theo thứ tự mảng ma t
 
 Tại tư thế nghỉ, sai số tịnh tiến lớn nhất của tích ma trận thế giới và inverse bind là 0,000011 cm trên ronin và 0,000204 cm trên Husk (làm tròn lên). Trên cả 30 clip, hai mốc lưỡi cố định so với katana. Trong 100 chu kỳ rút và tra thử trên Three.js chỉ có một node `ronin_katana` dưới `socket_hand_R`. File nguồn giữ kiếm tại đó suốt chu kỳ. `socket_sheath` đi theo hông và có kênh xoay riêng.
 
-Áp dụng [quy ước trục](02-architecture-and-manifest.md) đúng một lần. Kiểm thử kiểm tra thước 1 m, ba trục, phép quay 90°, tam giác bất đối xứng và ma trận lồng nhau. Chưa có phép đo sau nhập UE, kiểm tra từng LOD, thử đổi socket UE hay bằng chứng trên mobile. U03 vẫn mở.
+Áp dụng [quy ước trục](02-architecture-and-manifest.md) đúng một lần. Kiểm thử kiểm tra thước 1 m, ba trục, phép quay 90°, tam giác bất đối xứng và ma trận lồng nhau. Xem phép đo sau nhập UE bên dưới. U03 còn mở cho các LOD, gắn vật cứng khi chạy, pha trộn và thiết bị đích.
 
 ## Phép thử trực tiếp với Interchange
 
@@ -25,3 +25,25 @@ Chạy `python3 scripts/ue5/stage.py` để xuất lại mô tả sân hồ, đ�
 - Interchange trả về 0 đối tượng cho Ronin gốc. Khi đổi định dạng atlas nhúng sang PNG, cả 2.048 × 2.048 điểm ảnh giải mã khớp từng byte RGBA. Bản dẫn xuất giữ chỉ số xương và dữ liệu nhị phân của các mesh, skin, hoạt ảnh. Năm vật cứng được nhập độc lập. Bảng `attachments` giữ nguyên cha và phép biến đổi cục bộ, kể cả độ nghiêng nón.
 - Hai lần chạy cho ba tệp JSON giống từng byte. Đếm được 47 đối tượng Ronin, 14 Husk, 13 diorama, 11 props và 7 bell. Có 122 và 32 khớp, 30 và 8 clip. Đã đối chiếu tên mesh, tên vật liệu và tham chiếu từng khe. Chưa nghiệm thu chất lượng tô bóng. UE cảnh báo về node cha của `husk_body` và báo các tiếp tuyến suy biến ở một số mesh cảnh.
 - **Nhập trực tiếp bị chặn.** Dù đã yêu cầu 60 Hz, Interchange làm dài thêm 1/60 giây ở `cast`, `recall`, `issen`, `guard`, `bear`, `myriad`, `slash_3`, `thrust`, `whirl`, `rise` và `hurt` của Husk. Ví dụ `slash_3` thành 32 khung thay vì 31. Giữ phép so sánh với thời lượng GLB và không chỉnh tick gây sát thương.
+
+## Khóa 60 Hz trong dự án tạm
+
+Chạy `python3 scripts/ue5/stage.py --import-glb --source-keys` với cùng công cụ ở trên. Bước này kiểm tra đầu vào, lấy các kênh chuyển động từ GLB gốc bằng Three.js, ghi các khóa cục bộ qua bộ điều khiển AnimSequence rồi thoát. Tiến trình UE thứ hai mở lại các gói đã lưu và lấy ma trận xương ở hai chế độ RAW và COMPRESSED. Tệp `pose-diff.json` ghi số lần vượt ngưỡng và vị trí sai số lớn nhất. Không thay đổi tỉ lệ thời gian hay thêm khung chờ. `report.json` giữ cả thời lượng trước khi ghi khóa.
+
+- Tất cả thời điểm khóa nằm trên lưới 60 Hz trong dung sai 0,0001 khung. Cả 516 kênh STEP của Husk đều cố định. Dừng nếu gặp kênh STEP đổi giá trị, tỉ lệ cục bộ không đều hoặc khóa ngoài lưới.
+- Interchange GLTF đã chuyển sang cm và đổi Y với Z. Quay hệ trục thêm −90° quanh Z cho kết quả theo [hợp đồng](02-architecture-and-manifest.md). Áp dụng một lần cho toàn bộ cây.
+- Các quaternion gốc dùng thành phần int16 chuẩn hóa. Ở một số khóa, độ dài lệch 1 tối đa 0,00002441. Giữ vị trí thế giới Three.js, chuẩn hóa quaternion để đo góc và ghi riêng phần dư khi tách ma trận. Phần dư lớn nhất là 0,00008016 ở Ronin và 0,00007637 ở Husk. Dừng nếu quá 0,0001. Vẫn áp dụng ngưỡng riêng cho tư thế nghỉ và các mốc chiến đấu.
+
+Hai lần nhập độc lập trên M4, macOS 15.1, UE 5.6.1 Editor với NullRHI cho cùng chuỗi byte tư thế và báo cáo. Thời lượng cả 38 clip đều khớp trong 0,00001 giây. Sai số lớn nhất dưới đây được làm tròn lên, hai cột cuối có thể thuộc hai khung khác nhau.
+
+| Nhóm | Số phép so | cm | độ |
+|---|---:|---:|---:|
+| Ronin nghỉ | 122 | 0,000011 | 0 |
+| Husk nghỉ | 32 | 0,000023 | 0,000021 |
+| Ronin gốc, tay và socket liên quan, RAW | 12.048 | 0,003256 | 0,011898 |
+| Cùng nhóm, COMPRESSED | 12.048 | 0,008184 | 0,189912 |
+| Hai mốc lưỡi kiếm, RAW | 4.016 | 0,009433 | 0,003885 |
+| Hai mốc lưỡi kiếm, COMPRESSED | 4.016 | 0,012526 | 0,008273 |
+| Husk gốc và hai tay, COMPRESSED | 1.113 | 0,024300 | 0,031960 |
+
+Ở một bản sao riêng, dịch `socket_blade_tip` thêm 1,1 cm tại mẫu nén số 11 của `slash_3` làm lệnh thất bại với đúng một vi phạm. Đây là kết quả các clip đơn trong Editor. Chưa đo ma trận trong gói đã cook, từng LOD, đoạn chuyển clip hay màn hình thiết bị.

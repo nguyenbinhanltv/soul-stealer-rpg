@@ -128,7 +128,7 @@ def unpack_texture(folder):
     write(folder / 'texture.json', report)
 
 
-def run_editor(folder, engine):
+def run_job(folder, engine, script, label):
     binaries = Path(engine).resolve() / 'Engine/Binaries'
     if platform.system() == 'Darwin':
         editor = binaries / 'Mac/UnrealEditor-Cmd'
@@ -140,17 +140,25 @@ def run_editor(folder, engine):
         raise FileNotFoundError(editor)
     version = binaries.parent / 'Build/Build.version'
     shutil.copyfile(version, folder / 'Build.version')
-    unpack_texture(folder)
-    job = ROOT / 'scripts/ue5/editor_glb.py'
+    job = ROOT / 'scripts/ue5' / script
     command = [str(editor), str(folder / 'PondProbe.uproject'), '-run=pythonscript',
                f'-script={job}', '-Unattended', '-NoSplash', '-NoSound', '-NullRHI', '-NoP4',
-               '-stdout', '-FullStdOutLogOutput', f'-abslog={folder / "editor.log"}']
-    with (folder / 'commandlet.log').open('wb') as log:
+               '-ini:Engine:[DevOptions.Shaders]:NumUnusedShaderCompilingThreads=8',
+               '-stdout', '-FullStdOutLogOutput', f'-abslog={folder / (label + ".editor.log")}']
+    with (folder / (label + '.log')).open('wb') as log:
         proc = subprocess.run(command, cwd=folder, stdout=log, stderr=subprocess.STDOUT,
                               env={**os.environ, 'HK_UE5_STAGE': str(folder)})
+    if proc.returncode:
+        raise RuntimeError(f'{script} exited {proc.returncode}, check {folder}')
+
+
+def run_editor(folder, engine):
+    unpack_texture(folder)
+    recipe = json.loads((folder / 'recipe.json').read_text(encoding='utf-8'))
+    if recipe['profile'] == 'source-60':
+        subprocess.run(['node', str(ROOT / 'scripts/ue5/tracks.mjs'), str(folder)], cwd=ROOT, check=True)
+    run_job(folder, engine, 'editor_glb.py', 'commandlet')
     report = folder / 'report.json'
-    if proc.returncode or not report.is_file():
-        raise RuntimeError(f'commandlet exited {proc.returncode}, check {folder}')
     results = json.loads(report.read_text(encoding='utf-8'))
     if tuple(results) != IDS:
         raise RuntimeError('incomplete report')
@@ -158,12 +166,16 @@ def run_editor(folder, engine):
         print(key, len(asset['objects']), 'objects', asset['errors'])
     if any(asset['errors'] for asset in results.values()):
         raise RuntimeError('staging validation failed, do not promote')
+    if recipe['profile'] == 'source-60':
+        run_job(folder, engine, 'editor_measure.py', 'measurement')
+        subprocess.run(['node', str(ROOT / 'scripts/ue5/pose-diff.mjs'), str(folder)], cwd=ROOT, check=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--previous', type=Path, help='previous recipe.json for ID comparison')
     parser.add_argument('--import-glb', action='store_true')
+    parser.add_argument('--source-keys', action='store_true', help='write original 60 Hz local bone keys')
     parser.add_argument('--engine', default=os.getenv('UE_ROOT'))
     args = parser.parse_args()
     if args.import_glb and not args.engine:
@@ -171,10 +183,15 @@ def main():
     pnpm = shutil.which('pnpm')
     if not pnpm:
         parser.error('pnpm is required')
-    subprocess.run([pnpm, 'exec', 'vitest', 'run', 'tests/ue5-pond.test.mjs'], cwd=ROOT,
+    tests = ['tests/ue5-pond.test.mjs']
+    if args.source_keys and args.import_glb:
+        tests.append('tests/ue5-poses.test.mjs')
+    subprocess.run([pnpm, 'exec', 'vitest', 'run', *tests], cwd=ROOT,
                    env={**os.environ, 'HK_UE5_CAPTURE': '1'}, check=True)
     manifest = json.loads((OUT / 'pond.json').read_text(encoding='utf-8'), object_pairs_hook=unique)
     recipe = plan(manifest)
+    if args.source_keys:
+        recipe['profile'] = 'source-60'
     previous = json.loads(args.previous.read_text(encoding='utf-8'), object_pairs_hook=unique) if args.previous else {}
     print(changes(recipe, previous))
     folder = prepare(recipe)
