@@ -1,4 +1,5 @@
 import { compatible } from './compat';
+import { MANUAL, validPages } from '../engine/manual';
 import { validTotals } from '../engine/weekly';
 import { RUSH_KEY, validRush } from '../engine/rush';
 import { backup, restore } from '../engine/profile';
@@ -7,7 +8,7 @@ import { HISTORY, slots, importLarge, readLarge } from './database';
 import type { Entry } from '../engine/history';
 
 const WEEK = 'hon-kiem.challenges.v1';
-const sections = [HISTORY, ...slots, WEEK, LIBRARY, RUSH_KEY];
+const sections = [MANUAL,HISTORY, ...slots, WEEK, LIBRARY, RUSH_KEY];
 const small = ['settings','record','souls','duels','arms'].map(k=>'hon-kiem.'+k);
 export const MAX_FILE = 5000000;
 export function portable() {
@@ -38,6 +39,7 @@ function valid(key:string, raw:string) {
   if (slots.includes(key)) return typeof v.rules === 'string' && Number.isSafeInteger(v.seed) &&
     v.seed >= 0 && v.seed < 2**31 && Number.isSafeInteger(v.ticks) && v.ticks>0 && v.ticks<=216000 &&
     Number.isSafeInteger(v.wave) && v.wave>0 && tape(v.tape,1000000);
+  if (key === MANUAL) return validPages(v);
   if (key === RUSH_KEY) return validRush(v);
   if (key === LIBRARY) return Array.isArray(v) && v.length <= 12 && v.every(validBuild);
   return (v.current === undefined || validTotals(v.current)) && (v.previous === undefined || validTotals(v.previous)) &&

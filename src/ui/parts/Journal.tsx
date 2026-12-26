@@ -7,7 +7,9 @@ import { journal, titleFor } from '../../engine/history';
 import type { GameCommands } from '../store';
 import { Button } from './Button';
 
+import { paths, pages } from '../../engine/manual';
 export function Journal({ game }: { game: GameCommands }) {
+  const [book] = useState(pages);
   const [{ entries, mastery }] = useState(journal);
   const [week, refresh] = useState(() => weekly());
   const { current, previous } = week;
@@ -44,6 +46,10 @@ export function Journal({ game }: { game: GameCommands }) {
         onClick={()=>refresh(weekly(Date.now(),undefined,0,undefined,goal))}>{goal}</Button>)}
     </div>
     {!week.saved && <p role="status">Storage unavailable. Goal applies to this view only.</p>}
+    <h3 className="menu__label">Kiếm Phổ Kỹ Năng · {book[3] ? '◆ Jade Sword' : 'Skill seals'}</h3>
+    {paths.map(([name,skill,goal],i)=><p key={name} className="settings__label">
+      {book[i]===goal?'◆':'◇'} {name} · {skill} · {i===3 && paths.slice(0,3).some((p,j)=>book[j]<p[2])?'Unlock all three seals first':book[i]+'/'+goal}
+    </p>)}
     <h3 className="menu__label">Blade mastery</h3>
     <p className="settings__hint">Earn new seals at 50, 250 and 1,000 damaging blade hits. Seals give no combat bonus.</p>
     {Object.entries(mastery).map(([family, hits]) => <p className="settings__label" key={family}>{family} · {titleFor(hits)} · {hits}</p>)}
