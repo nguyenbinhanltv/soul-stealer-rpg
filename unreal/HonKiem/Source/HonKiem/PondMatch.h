@@ -1,0 +1,61 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "PondRoninMotion.h"
+#include "Sim/PondInput.h"
+#include "Sim/PondRound.h"
+
+class FPondPose;
+class UStaticMeshComponent;
+
+struct FPondActorView
+{
+    FVector Previous, Shown;
+    double Facing = 0, LastAge = 0;
+    double Loop = 0, Gait = 0;
+    double LeanX = 0, LeanZ = 0;
+    int32 Id = 0;
+    FPondBlend Motion;
+};
+
+struct FPondSignal
+{
+    hk::PondEvent Event;
+    int32 Tick;
+    int32 Batch;
+    FVector At;
+};
+
+class FPondMatch
+{
+public:
+    hk::PondRound Round;
+    hk::CombatClock Clock;
+    hk::PondInput Keys;
+    hk::Stick Axis;
+    uint16 Held = 0;
+    TArray<FPondSignal> Cues;
+
+    FPondPose* Hero = nullptr;
+    FPondPose* Foes[2] = {};
+    UStaticMeshComponent* Blades[2] = {};
+    FPondActorView Views[2];
+    FPondRoninMotion Motion;
+    FVector ActorLocation = FVector::ZeroVector;
+    bool Paused = false;
+    double EndSeconds = 0;
+    hk::Frame Frame;
+    bool Start(bool Automatic);
+    bool Advance(double Dt, double NowMs, bool Demo);
+    void ResetInput();
+
+private:
+    double LastRoll[2] = {};
+    FQuat Rotation[2] = {FQuat::Identity, FQuat::Identity};
+    FVector Prior = FVector::ZeroVector;
+    double Facing = 0, ActionAge = 0, LastAlpha = 0;
+    void AdvanceStep(hk::Input Command, int32 Batch);
+    bool DrawHero(double Dt);
+    bool DrawHusks();
+    void DrawBlades();
+};

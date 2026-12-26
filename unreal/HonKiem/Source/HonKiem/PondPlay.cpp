@@ -1,0 +1,106 @@
+#include "PondScene.h"
+#include "PondMatch.h"
+#include "PondPose.h"
+
+#include "Components/PoseableMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Dom/JsonObject.h"
+#include "Engine/StaticMesh.h"
+#include "HAL/PlatformMisc.h"
+#include "HAL/PlatformTime.h"
+#include "UnrealClient.h"
+
+FVector APondScene::WorldPoint(const FVector& Local) const
+{
+    return Arena->GetComponentTransform().TransformPosition(Local);
+}
+
+bool APondScene::SetupMatch(const TSharedPtr<FJsonObject>& Objects)
+{
+    const auto Bank = Objects->GetObjectField(TEXT("blades"));
+    if (!Bank || !HeroPose || !HuskPose) return false;
+    auto* Enemy = NewObject<UPoseableMeshComponent>(this);
+    Enemy->SetSkinnedAssetAndUpdate(HuskPose->Mesh->GetSkinnedAsset());
+    Enemy->SetupAttachment(Arena);
+    Enemy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Enemy->SetGenerateOverlapEvents(false);
+    Enemy->RegisterComponent();
+    Parts.Add(TEXT("husk2"), Enemy);
+    SecondHusk = MakeShared<FPondPose>();
+    if (!SecondHusk->Bind(Enemy, TEXT("husk/"), Clips)) return false;
+    auto NewMatch = MakeShared<FPondMatch>();
+    NewMatch->Hero = HeroPose.Get();
+    NewMatch->Foes[0] = HuskPose.Get();
+    NewMatch->Foes[1] = SecondHusk.Get();
+    int32 Slot = 0;
+    for (const TCHAR* Id : {TEXT("blade_slash_1"), TEXT("blade_pierce_1")})
+    {
+        const auto Path = Bank->GetStringField(Id);
+        if (!Path.StartsWith(TEXT("/Game/Generated/blades/")) || Path.Contains(TEXT(".."))) return false;
+        auto* Asset = LoadObject<UStaticMesh>(nullptr, *Path);
+        if (!Asset) return false;
+        auto* Part = NewObject<UStaticMeshComponent>(this);
+        Part->SetupAttachment(Arena);
+        Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Part->SetGenerateOverlapEvents(false);
+        Part->SetStaticMesh(Asset);
+        Part->RegisterComponent();
+        if (!Part->IsRegistered()) return false;
+        NewMatch->Blades[Slot++] = Part;
+        Parts.Add(Id, Part);
+    }
+    if (!NewMatch->Start(true)) return false;
+    Match = NewMatch;
+    return true;
+}
+
+void APondScene::RunMatch(double Dt)
+{
+    auto Fail = [&]() {
+        UE_LOG(LogTemp, Error, TEXT("Pond match stopped at tick %d"), Match->Round.Tick);
+        SetActorTickEnabled(false);
+        if (bRoundCapture) FPlatformMisc::RequestExitWithStatus(false, 1);
+    };
+    const double Elapsed = bRoundCapture ? hk::TickSeconds : Dt;
+    if (!Match->Advance(Elapsed, FPlatformTime::Seconds() * 1000.0, bRoundCapture && TestRound != 1))
+        return Fail();
+
+#if !UE_BUILD_SHIPPING
+    if (!bRoundCapture) return;
+    const auto& Sim = Match->Round;
+    if (Frames > 4000 || Sim.Tick > 1500) return Fail();
+    for (const auto& C : Match->Cues)
+        UE_LOG(LogTemp, Display, TEXT("Pond event %d tick %d kind %d foe %d value %.0f"), TestRound, C.Tick,
+            static_cast<int32>(C.Event.Type), C.Event.Foe, C.Event.Value);
+    if (FScreenshotRequest::IsScreenshotRequested()) return;
+    const bool End = Sim.State != hk::RoundState::Playing;
+    if (TestRound == 0 && (Sim.Tick == 64 || Sim.Tick == 116 || Sim.Tick == 157 || Sim.Tick == 206) &&
+        SavedTick != Sim.Tick)
+    {
+        SavedTick = Sim.Tick;
+        FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("PondAt%d-.png"), Sim.Tick), true, true);
+    }
+    if (!End) return;
+    const bool Win = TestRound != 1;
+    if (Sim.Tick != (Win ? 268 : 1178) || Sim.Kills != (Win ? 2 : 0) || Sim.Collected != (Win ? 3 : 0) ||
+        Sim.State != (Win ? hk::RoundState::Victory : hk::RoundState::Defeat)) return Fail();
+    if (Match->EndSeconds < (Win ? 0.6 : 1.8)) return;
+    if (SavedTick != Sim.Tick)
+    {
+        SavedTick = Sim.Tick;
+        UE_LOG(LogTemp, Display, TEXT("Pond result %d tick %d hp %.1f kills %d souls %d"), TestRound,
+            Sim.Tick, Sim.Health, Sim.Kills, Sim.Collected);
+        FScreenshotRequest::RequestScreenshot(Win ? TEXT("PondWon.png") : TEXT("PondLost.png"), true, true);
+        return;
+    }
+    if (++TestRound == 3)
+    {
+        UE_LOG(LogTemp, Display, TEXT("Pond match checks complete"));
+        SetActorTickEnabled(false);
+        FPlatformMisc::RequestExit(false);
+        return;
+    }
+    SavedTick = 0;
+    if (!Match->Start(TestRound != 1)) return Fail();
+#endif
+}

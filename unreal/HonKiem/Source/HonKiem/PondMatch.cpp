@@ -1,0 +1,235 @@
+#include "PondMatch.h"
+#include "PondPose.h"
+
+#include "Components/PoseableMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+
+namespace
+{
+FVector Position(const hk::Body& B, double Height = 0) { return FVector(B.X, B.Z, Height) * 100; }
+FVector ComponentVector(const hk::Point3& V) { return FVector(V.X, V.Z, V.Y); }
+double DrawnAge(double Age, double Alpha) { return FMath::Max(0.0, Age - (1 - Alpha) * hk::TickSeconds); }
+double Heading(double From, double To, double Rate, double Dt)
+{
+    return From + FMath::UnwindRadians(To - From) * (1 - FMath::Exp(-Rate * Dt));
+}
+
+FName HeroClip(const hk::Ronin& P, int32 Side)
+{
+    using hk::Action;
+    if (P.Act == Action::Dead) return TEXT("death");
+    if (P.Act == Action::Parry) return Side ? TEXT("parry_2") : TEXT("parry_1");
+    if (P.Act == Action::Slash)
+    {
+        if (P.Sword.Drawn) return TEXT("draw");
+        if (P.Sword.Combo == 0) return TEXT("slash_1");
+        if (P.Sword.Combo == 1) return TEXT("slash_2");
+        static const FName Finisher[] = {TEXT("slash_3"), TEXT("thrust"), TEXT("whirl"), TEXT("rise")};
+        return Finisher[static_cast<int32>(P.Sword.Style)];
+    }
+    if (P.Home) return TEXT("poised");
+    static const FName Names[] = {TEXT("idle"), TEXT("run"), TEXT("sheathe"), TEXT("recall"),
+        NAME_None, TEXT("dash"), TEXT("hurt"), NAME_None, TEXT("cast"), TEXT("guard"), NAME_None};
+    return Names[static_cast<int32>(P.Act)];
+}
+
+void ApplyPause(hk::CombatClock& Clock, const hk::PondEvent& Event)
+{
+    using hk::PondCue;
+    switch (Event.Type)
+    {
+    case PondCue::Hit: if (Event.Critical) Clock.Freeze(0.045, 0); break;
+    case PondCue::Killed: if (!Event.FromBlade()) Clock.Freeze(0.03 + 0.022, 1); break;
+    case PondCue::Parry:
+    case PondCue::Still: Clock.Freeze(0.1, 2); break;
+    case PondCue::PlayerHit: Clock.Freeze(0.07, 1); break;
+    case PondCue::Died: Clock.Freeze(0.25, 2); Clock.Crawl(1.1); break;
+    default: break;
+    }
+}
+}
+
+void FPondMatch::ResetInput()
+{
+    Axis = {};
+    Held = 0;
+    Keys.Release();
+}
+
+bool FPondMatch::Start(bool Automatic)
+{
+    Round.Restart(12345, {-1.8, 5}, {2.4, 6.5}, Automatic);
+    Frame = {};
+    Clock = {};
+    Cues.Reset();
+    Paused = false;
+    EndSeconds = LastAlpha = ActionAge = 0;
+    ResetInput();
+    Prior = ActorLocation = Position(Round.Hero.Pose);
+    Facing = Round.Hero.Facing;
+    if (!Hero || !Motion.Setup(*Hero)) return false;
+    for (int32 I = 0; I < 2; ++I)
+    {
+        const auto& Foe = Round.Foes[I];
+        auto& View = Views[I];
+        LastRoll[I] = Round.Pair->Blades[I].Previous.Roll;
+        Rotation[I] = FQuat::Identity;
+        View = {};
+        View.Shown = View.Previous = Position(Foe.Pose, Foe.Y);
+        View.Id = Foe.Id;
+        View.Facing = Foe.Facing;
+        View.Loop = FMath::Fmod(Foe.Id * 0.618, 1.0) * 10;
+        View.Gait = FMath::Fmod(Foe.Id * 0.382, 1.0);
+        if (!Foes[I] || !Blades[I] || !View.Motion.Setup(*Foes[I], false)) return false;
+    }
+    DrawBlades();
+    return DrawHero(0) && DrawHusks();
+}
+
+void FPondMatch::AdvanceStep(hk::Input Command, int32 Batch)
+{
+    Prior = Position(Round.Hero.Pose);
+    const bool MoveFoes = Round.FoeTime.Since + 1 >= Round.FoeTime.Span;
+    if (MoveFoes)
+        for (auto& View : Views)
+            for (const auto& Foe : Round.Foes)
+                if (Foe.Id == View.Id) View.Previous = Position(Foe.Pose, Foe.Y);
+    Round.Step(Command);
+    for (const auto& Event : Round.Events)
+    {
+        FVector At = Position(Round.Hero.Pose);
+        for (const auto& Foe : Round.Foes)
+            if (Event.Foe == Foe.Id) At = Position(Foe.Pose, Foe.Y);
+        Cues.Add(FPondSignal{Event, Round.Tick, Batch, At});
+    }
+}
+
+bool FPondMatch::Advance(double Dt, double NowMs, bool Demo)
+{
+    Cues.Reset();
+    if (Paused) return true;
+    if (Round.State != hk::RoundState::Playing)
+    {
+        EndSeconds += Dt;
+        if (Round.State == hk::RoundState::Defeat && EndSeconds <= Hero->Duration(TEXT("death")) + 0.25 + Dt)
+            return DrawHero(Dt);
+        return true;
+    }
+    int32 Batch = 0;
+    Frame = Clock.Advance(Dt, Round.FoeTime, [&]() {
+        const int32 Next = Round.Tick + 1;
+        if (Demo && (Next == 42 || Next == 49)) Keys.Press(hk::Volley, {}, NowMs);
+        AdvanceStep(Keys.Sample(Axis, Held, NowMs), Batch++);
+        return Round.State == hk::RoundState::Playing;
+    });
+    for (const auto& Cue : Cues) ApplyPause(Clock, Cue.Event);
+    const double DrawDt = FMath::Max(0.0, Frame.SimDt() + (Frame.Alpha - LastAlpha) * hk::TickSeconds);
+    LastAlpha = Frame.Alpha;
+    DrawBlades();
+    return DrawHero(DrawDt) && DrawHusks();
+}
+
+bool FPondMatch::DrawHero(double Dt)
+{
+    const auto& P = Round.Hero;
+    const FVector At = FMath::Lerp(Prior, Position(P.Pose), Frame.Alpha);
+    const double Moved = FVector::Dist(ActorLocation, At) * 0.01;
+    ActorLocation = At;
+    Facing = Heading(Facing, P.Facing, 24, Dt);
+    Hero->Mesh->SetRelativeLocationAndRotation(At, FQuat(FVector::UpVector, -Facing));
+    FPondAct Act;
+    Act.Clip = HeroClip(P, Round.ParrySide);
+    Act.Vx = P.Pose.VX;
+    Act.Vz = P.Pose.VZ;
+    if (P.Home && P.Act == hk::Action::Dash) Act.Legs = TEXT("dash");
+    if (P.Act == hk::Action::Slash && P.Sword.Combo == 2 && !P.Sword.Drawn)
+    {
+        const double Stride = P.Sword.Style == hk::Form::Thrust ? 0.6 : P.Sword.Style == hk::Form::Whirl ? 0.56 : 0;
+        if (P.Age < P.Duration * Stride) Act.Legs = Act.Clip;
+    }
+    const bool Dead = P.Act == hk::Action::Dead;
+    Act.Duration = Dead ? Hero->Duration(TEXT("death")) : P.Duration;
+    const double Age = Dead ? FMath::Max(0.0, EndSeconds - 0.25) : DrawnAge(P.Age, Frame.Alpha);
+    Act.Progress = Act.Duration > 0 ? FMath::Min(1.0, Age / Act.Duration) : 0;
+    Act.Again = P.Duration > 0 && P.Age < ActionAge;
+    ActionAge = P.Age;
+    Act.Gaze = FMath::UnwindRadians(P.Facing - Facing);
+    for (const auto& Foe : Round.Foes)
+    {
+        if (Foe.Id != Round.Target.Id) continue;
+        const double Yaw = FMath::Atan2(Foe.Pose.X - At.X * 0.01, Foe.Pose.Z - At.Y * 0.01);
+        const double Aside = FMath::UnwindRadians(Yaw - Facing);
+        if (FMath::Abs(Aside) < 2.2) Act.Gaze = Aside * 0.7;
+    }
+    return Motion.Update(Dt, Act, Facing, Moved);
+}
+
+void FPondMatch::DrawBlades()
+{
+    for (const auto& Blade : Round.Pair->Blades)
+    {
+        const auto& A = Blade.Previous;
+        const auto& B = Blade.Pose;
+        auto* Part = Blades[Blade.Slot];
+        const FVector At = FMath::Lerp(ComponentVector(A.Place), ComponentVector(B.Place), Frame.Alpha);
+        const FVector Axis = FMath::Lerp(ComponentVector(A.Axis), ComponentVector(B.Axis), Frame.Alpha)
+            .GetSafeNormal(UE_DOUBLE_SMALL_NUMBER, FVector::UpVector);
+        auto& From = Rotation[Blade.Slot];
+        const auto Turn = FQuat::FindBetweenNormals(From.RotateVector(FVector::UpVector), Axis);
+        const double Roll = FMath::Lerp(A.Roll, B.Roll, Frame.Alpha);
+        const double Change = Roll - LastRoll[Blade.Slot];
+        LastRoll[Blade.Slot] = Roll;
+        From = (FQuat(Axis, -Change) * Turn * From).GetNormalized();
+        Part->SetRelativeLocationAndRotation(At * 100, From);
+    }
+}
+
+bool FPondMatch::DrawHusks()
+{
+    static const FName Names[] = {TEXT("spawn"), TEXT("idle"), TEXT("move"), TEXT("claw_windup"),
+        TEXT("claw"), TEXT("idle"), TEXT("hurt"), TEXT("stagger"), TEXT("death")};
+    static constexpr double Fades[] = {0, 0.2, 0.2, 0.1, 0.04, 0, 0.04, 0.07, 0.06};
+    const double Dt = Frame.FoeDt, Alpha = Frame.FoeAlpha;
+    for (int32 I = 0; I < 2; ++I)
+    {
+        auto& View = Views[I];
+        auto& Body = *Foes[I];
+        const auto* Foe = hk::PondLock{View.Id}.Find(Round.Foes);
+        Body.Mesh->SetVisibility(Foe != nullptr, true);
+        if (!Foe) continue;
+        auto At = FMath::Lerp(View.Previous, Position(Foe->Pose, Foe->Y), Alpha);
+        const double Moved = FVector::Dist2D(View.Shown, At) * 0.01;
+        View.Shown = At;
+        View.Loop += Dt;
+        View.Gait = FMath::Fmod(View.Gait + Moved / (3.9 * Body.Duration(TEXT("move"))), 1.0);
+        View.Facing = Heading(View.Facing, Foe->Facing, 14, Dt);
+        const double S = FMath::Sin(View.Facing), C = FMath::Cos(View.Facing);
+        const double Share = Foe->Thrown > 0 ? FMath::Min(1.0, DrawnAge(Foe->Thrown, Alpha) / 0.62) : 0;
+        const double Smooth = Share * Share * Share * (Share * (Share * 6 - 15) + 10);
+        const double Tumble = -2 * UE_DOUBLE_PI * FMath::Lerp(Share, Smooth, 0.4);
+        const double Ahead = -80 * FMath::Sin(Tumble);
+        At += FVector(S * Ahead, C * Ahead, 80 * (1 - FMath::Cos(Tumble)));
+        const double Lean = Foe->Surging ? 0.55 / FMath::Max(6.0, Foe->PushSpeed()) : 0;
+        const double Ease = 1 - FMath::Exp(-(Foe->Surging ? 26.0 : 9.0) * Dt);
+        View.LeanX += (Foe->Life.Push.X * Lean - View.LeanX) * Ease;
+        View.LeanZ += (Foe->Life.Push.Z * Lean - View.LeanZ) * Ease;
+        const auto Q = FQuat(FVector::UpVector, -View.Facing) *
+            FQuat(FVector::ForwardVector, -Tumble - View.LeanX * S - View.LeanZ * C) *
+            FQuat(FVector::RightVector, View.LeanX * C - View.LeanZ * S);
+        Body.Mesh->SetRelativeLocationAndRotation(At, Q);
+
+        const auto Kind = static_cast<int32>(Foe->Anim);
+        const FName Clip = Names[Kind];
+        const bool Loop = Clip == TEXT("idle") || Clip == TEXT("move");
+        const double Duration = Body.Duration(Clip);
+        const double Progress = Foe->Duration > 0 ? FMath::Min(1.0, DrawnAge(Foe->Age, Alpha) / Foe->Duration) : 0;
+        const double Time = Clip == TEXT("idle") ? FMath::Fmod(View.Loop, Duration) :
+            Clip == TEXT("move") ? View.Gait * Duration : Progress * Duration;
+        const double Fade = Foe->Anim == hk::Gait::Recover ? Foe->Duration * 0.9 : Fades[Kind];
+        if (!View.Motion.Layer(0, Clip, Time, Dt, Fade, 0, !Loop && Foe->Age < View.LastAge)) return false;
+        View.LastAge = Foe->Age;
+        View.Motion.Finish(Dt);
+        if (!Body.Display(View.Motion.Local)) return false;
+    }
+    return true;
+}
