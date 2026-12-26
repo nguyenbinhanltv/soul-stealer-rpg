@@ -42,7 +42,7 @@ import { PassMeter } from '../render/meter';
 import type { PaintStyle } from '../render/painting';
 import { setWarning } from '../render/palette';
 import { PostPipeline } from '../render/post';
-import { defaultQuality, Governor, QUALITY, settingsFor, stepsOf } from '../render/quality';
+import { pressure,defaultQuality, Governor, QUALITY, settingsFor, stepsOf } from '../render/quality';
 import { Stage } from '../render/stage';
 import { Stillness } from '../render/stillness';
 import { createVfxSystems } from '../render/vfx';
@@ -189,6 +189,9 @@ export class GameApp implements GameCommands {
   private readonly profiler = new FrameProfiler();
   private profiling = false;
   private wall = 0;
+  private cpuUpdateMs=0;
+  private updateStart=0;
+  private cpuLimited=false;
   private hudTimer = 0;
   private panelsTimer = 0;
   /** The labels over the lotuses, the lotuses they belong to, and the offer the interface knows about. */
@@ -930,7 +933,7 @@ export class GameApp implements GameCommands {
     this.env.patterns = settings.patterns;
     this.env.accents = settings.accents;
     this.sound.setVolumes(settings.music / 100, settings.effects / 100);
-    if (settings.quality !== before.quality || settings.adaptive !== before.adaptive) {
+    if (settings.quality !== before.quality || settings.adaptive !== before.adaptive || settings.targetFps!==before.targetFps) {
       this.governor.reset(stepsOf(settings.quality));
       this.tune();
       this.resized = true;
@@ -1109,7 +1112,7 @@ export class GameApp implements GameCommands {
       if (!this.hitstop) this.profiler.dropped += elapsed-dt;
     }
     const { given } = this.governor;
-    if (this.adaptive && this.settings.adaptive && !this.paused && this.governor.update(dt, this.calm)) this.resized = true;
+    if (this.adaptive && this.settings.adaptive && !this.paused && this.governor.update(dt, this.calm,this.settings.targetFps,this.cpuLimited)) this.resized = true;
     if (this.governor.given !== given) this.tune();
     // A window dragged to another screen changes its pixel ratio without changing size.
     if (fresh || this.resized) this.applySize();
@@ -1118,7 +1121,9 @@ export class GameApp implements GameCommands {
       else this.training.interrupt();
     }
     const from = performance.now();
+    this.updateStart=from;
     this.frame(dt);
+    this.updateStart=0;
     this.perfBusy += performance.now() - from;
     const setup = this.hud.get().practice;
     if (setup?.benchmark && this.training && !this.paused && this.sim.state.tick>=1800 && !this.hud.get().benchNote) {
@@ -1263,6 +1268,7 @@ export class GameApp implements GameCommands {
     feedback.drain += (drain - feedback.drain) * Math.min(1, dt * 3);
 
     if (!drawn) return;
+    if(this.updateStart) this.cpuUpdateMs+=(performance.now()-this.updateStart-this.cpuUpdateMs)*0.08;
     this.meter.startFrame();
     for (const system of this.systems) system.beforeRender?.(frame);
     if (this.painting) for (const name of NOT_PAINTED) this.scene.getObjectByName(name)!.visible = false;
@@ -1787,7 +1793,13 @@ export class GameApp implements GameCommands {
     if (current.debug) patch.fight = this.observe();
     if (this.perfTime >= 0.5) {
       const { render, memory, programs } = this.renderer.info;
+      const passes=this.meter.report();
+      const costs=Object.values(passes);
+      const total=costs.some(p=>p.gpuMs!==null)?costs.reduce((s,p)=>s+(p.gpuMs??0),0):null;
+      const bottleneck=pressure(this.cpuUpdateMs,total,this.settings.targetFps);
+      this.cpuLimited=bottleneck==='CPU';
       patch.perf = {
+        bottleneck,
         profile: this.profiling ? this.profiler.report() : undefined,
         fps: Math.round(this.perfFrames / this.perfTime),
         frameMs: Math.round((this.perfTime / this.perfFrames) * 10000) / 10,
@@ -1798,7 +1810,7 @@ export class GameApp implements GameCommands {
         textures: memory.textures,
         programs: programs?.length ?? 0,
         dpr: Math.round(this.renderer.getPixelRatio() * 100) / 100,
-        passes: this.meter.report(),
+        passes,
       };
       this.perfTime = 0;
       this.perfFrames = 0;
