@@ -1,12 +1,31 @@
-import type { World } from './world';
+import { TICK } from './config';
+import { landsAt } from './iaido';
+import { EPSILON } from './math';
+import type { Player, World } from './world';
 import { isFlashing } from './issen';
 import { isCalling } from './myriad';
 
 export const BUFFER = 0.2;
+export const GRACE = 5;
+const RECOVERY = 6;
+
+// A cancel can shorten recovery, never the damage frame itself.
+export function canLink(p: Player): boolean {
+  if (p.action === 'hurt' || p.action === 'dead') return false;
+  return p.action !== 'slash' || (p.slashLanded && p.actionTime <= landsAt(p) + RECOVERY*TICK + EPSILON);
+}
+
+export function carryCombo(w: World) {
+  const { school, player } = w.state;
+  if (!school || player.action !== 'slash') return;
+  school.cancels++;
+  player.comboLeft = .55;
+}
 export function dashWindow(w: World) {
   const p = w.state.player;
   if (p.dashBuffer <= 0) return 'empty';
   if (p.dashCooldownLeft > 0) return 'cooldown';
+  if (w.state.school && !canLink(p)) return 'locked';
   if (isFlashing(p) || isCalling(w)) return 'locked';
   return 'execute';
 }

@@ -19,6 +19,7 @@ import { resetFan, snapToFan } from './fan';
 import { direct, giveGround, hang, holdStill, presentBlade } from './gallery';
 import { updateFerry } from './ferry';
 import { growOn, updateGrove } from './grove';
+import { canLink } from './actionTimeline';
 import { enroll } from './schoolBuild';
 import { swordArts } from './arts';
 import { dismiss, takeLord, updateGuard } from './guard';
@@ -437,12 +438,23 @@ function callOrdeal(w: World, rank: number): void {
   beginOrdeal(w);
 }
 
-export function createSim(): Sim & { capture():()=>void } {
+function windows(w: World) {
+  const { player, tick, school } = w.state;
+  return {
+    canCancel: !!school && player.action==='slash' && canLink(player),
+    dodge: player.dodgeLeft, dash: player.dashBuffer, slash: player.slashBuffer, volley: player.volleyBuffer,
+    follow: school && school.followUntil >= tick ? school.followUntil - tick + 1 : 0,
+    grace: school && school.graceUntil >= tick ? school.graceUntil - tick + 1 : 0,
+    guarding: player.action==='guard',
+  };
+}
+export function createSim(): Sim & { capture():()=>void; windows():ReturnType<typeof windows> } {
   const w = createWorld();
   combatPool(w);
   showTitle(w);
   return {
     state: w.state,
+    windows: () => windows(w),
     capture() {
       // Clone the complete world (including Maps, director and RNG), never external JSON.
       const saved = structuredClone(w);
