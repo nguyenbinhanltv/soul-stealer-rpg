@@ -5,7 +5,7 @@ import { cueDelay, stamp, type Presented } from './combatClock';
 import { compatible } from '../storage/compat';
 import { flushed } from '../storage/database';
 import { trained } from './loadouts';
-import { schoolEnabled, readSchool } from '../storage/school';
+import { schoolEnabled, readSchool, schoolResult, finishSchool } from '../storage/school';
 import { Lesson } from './manual';
 import { GATES, routes, seasons, gifts, newRush, clearGate, type Mutator, type Rush } from './rush';
 import { FrameProfiler } from './profiler';
@@ -856,7 +856,7 @@ export class GameApp implements GameCommands {
     this.input.release();
     this.input.enabled = true;
     this.verdictLeft = 0;
-    this.hud.set({ screen: 'playing', sandboxOpen: false, practice, sample: null, banner: null, ladderOpen: false, settingsOpen: false, duel: this.sim.state.duel?.kind ?? null, onTrial: isDaily(this.sim.state.seed), duelTime: 0, verdict: null, entrance: false });
+    this.hud.set({ screen: 'playing', sandboxOpen: false, practice, schoolResult: undefined, sample: null, banner: null, ladderOpen: false, settingsOpen: false, duel: this.sim.state.duel?.kind ?? null, onTrial: isDaily(this.sim.state.seed), duelTime: 0, verdict: null, entrance: false });
   }
 
   pause(): void {
@@ -870,7 +870,8 @@ export class GameApp implements GameCommands {
     this.input.release();
     this.input.enabled = false;
     this.training?.interrupt();
-    this.hud.set({ screen: 'paused', sample: this.training?.summary() ?? null });
+    this.hud.set({ screen: 'paused', sample: this.training?.summary() ?? null,
+      schoolResult: this.sim.state.school ? schoolResult(this.sim.state) : undefined });
   }
 
   private get painting(): boolean {
@@ -893,7 +894,8 @@ export class GameApp implements GameCommands {
     this.post.setPainting(null);
     Flinch.share = 1;
     this.training?.interrupt();
-    this.hud.set({ screen: 'paused', sample: this.training?.summary() ?? null });
+    this.hud.set({ screen: 'paused', sample: this.training?.summary() ?? null,
+      schoolResult: this.sim.state.school ? schoolResult(this.sim.state) : undefined });
   }
 
   setPaint(style: PaintStyle): void {
@@ -1744,8 +1746,10 @@ export class GameApp implements GameCommands {
     if (this.hud.get().rush) return;
     const setup = this.hud.get().practice;
     if (this.training && setup) {
-      if (!this.ghost && !setup.school && !setup.benchmark && this.lastTraining !== this.training) trained(setup, this.sim.state.stats.kills, this.training.parries);
+      if (this.lastTraining === this.training) return;
       this.lastTraining = this.training;
+      if (setup.school) this.hud.set({ schoolResult: finishSchool(this.sim.state) });
+      else if (!this.ghost && !setup.benchmark) trained(setup, this.sim.state.stats.kills, this.training.parries);
       return;
     }
     if (this.offline) {

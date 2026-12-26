@@ -76,6 +76,7 @@ export interface HudState {
   sandboxOpen: boolean;
   stance?: 'Edge'|'Guard';
   practice: Practice | null;
+  schoolResult?: import('../storage/school').Result | null;
   sample: ReturnType<PracticeStats['summary']> | null;
   /** 0..1 while loading. */
   progress: number;

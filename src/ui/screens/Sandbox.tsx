@@ -121,7 +121,18 @@ export function PracticeResult({ game }: { game: GameCommands }) {
   const note = useHud(s=>s.benchNote);
   const sample = useHud(s => s.sample);
   const practice = useHud(s => s.practice);
+  const result = useHud(s => s.schoolResult);
+  const paused = useHud(s => s.screen === 'paused');
   if (!practice || !sample) return null;
+  if (practice.school) return (
+    <p className="practice-result">
+      {result ? <>
+        {paused ? 'On exit' : 'Earned'} · +{result.gained} XP · Wave {result.wave} · {result.kills} kills
+        <br />{result.finishers} finishers · {result.cancels} cancels · {result.perfects} perfect guards
+        <br />{result.flanks} flank hits · {result.breaks} poise breaks
+      </> : 'Progress could not be saved. Check local storage.'}
+    </p>
+  );
   return (
     <p className="practice-result">
       {practice.benchmark && <>{note ?? 'Benchmark in progress'}<br/></>}
