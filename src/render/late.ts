@@ -6,10 +6,10 @@ import { Group, type Scene } from 'three';
 import type { EnemyKind, GameEvent, SimState } from '../game/types';
 import type { AssetName, FrameInfo, QualitySettings, RenderContext, SceneSystem } from './contracts';
 
-/** They stand for almost a third of the download, and nobody meets any of them in the first minutes. */
-export const LATE_MODELS: readonly AssetName[] = ['toad', 'spider', 'mada', 'gate', 'warden', 'dragon', 'giant', 'fox', 'crane', 'ferry', 'army'];
+/** They stand for over a third of the download, and nobody meets any of them in the first minutes. */
+export const LATE_MODELS: readonly AssetName[] = ['kasa', 'brute', 'toad', 'spider', 'mada', 'gate', 'warden', 'dragon', 'giant', 'fox', 'crane', 'ferry', 'army'];
 
-const LATE_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['toad', 'spider', 'mada', 'gate', 'warden', 'dragon', 'giant', 'fox']);
+const LATE_KINDS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['kasa', 'brute', 'toad', 'spider', 'mada', 'gate', 'warden', 'dragon', 'giant', 'fox']);
 
 /** Somebody is about who cannot be shown without them. */
 export const asksForLate = ({ enemies, crane, ferry, army }: Readonly<Pick<SimState, 'enemies' | 'crane' | 'ferry' | 'army'>>): boolean =>

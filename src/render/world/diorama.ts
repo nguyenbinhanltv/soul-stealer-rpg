@@ -1,5 +1,6 @@
 /** The static stage: dais, slabs, banks, gate, bridge and tower, exactly as modelled. */
-import { Group, Mesh, MeshStandardMaterial } from 'three';
+import { Group, Matrix4, Mesh, MeshStandardMaterial, type BufferGeometry } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LAYER_REFLECT, type RenderContext, type SceneSystem } from '../contracts';
 import { stylize } from '../stylized';
 
@@ -14,6 +15,9 @@ export function createDiorama(ctx: RenderContext): SceneSystem {
   const group = new Group();
   group.name = 'diorama';
   const materials = new Map<string, MeshStandardMaterial>();
+  const batches = new Map<MeshStandardMaterial, BufferGeometry[]>();
+  const merged: BufferGeometry[] = [];
+  const identity = new Matrix4();
   const source = ctx.assets.instantiate('diorama');
   source.updateMatrixWorld(true);
   source.traverse((o) => {
@@ -26,16 +30,28 @@ export function createDiorama(ctx: RenderContext): SceneSystem {
       material = stylize(template.clone(), env, { rim, detail, snow: true, wet: true });
       materials.set(template.name, material);
     }
-    const mesh = new Mesh(o.geometry, material);
-    mesh.name = o.name;
-    mesh.applyMatrix4(o.matrixWorld);
+    let parts = batches.get(material);
+    if (!parts) {
+      parts = [];
+      batches.set(material, parts);
+    }
+    // Leave quantized normals untouched on the already world-space exports.
+    const part = o.matrixWorld.equals(identity) ? o.geometry : o.geometry.clone().applyMatrix4(o.matrixWorld);
+    if (part !== o.geometry) merged.push(part);
+    parts.push(part);
+  });
+  for (const [material, parts] of batches) {
+    const geometry = parts.length === 1 ? parts[0] : mergeGeometries(parts);
+    if (parts.length > 1) merged.push(geometry);
+    const mesh = new Mesh(geometry, material);
+    mesh.name = `diorama.${material.name}`;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.layers.enable(LAYER_REFLECT);
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
     group.add(mesh);
-  });
+  }
   scene.add(group);
 
   return {
@@ -43,6 +59,7 @@ export function createDiorama(ctx: RenderContext): SceneSystem {
     update() {},
     dispose() {
       group.removeFromParent();
+      for (const geometry of merged) geometry.dispose();
       for (const material of materials.values()) material.dispose();
     },
   };

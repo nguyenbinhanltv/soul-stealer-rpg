@@ -1,5 +1,6 @@
 /** Trees around the rim. Trunks stay; crowns are torn off and grow again as a new season passes them. */
 import { Color, DoubleSide, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry } from 'three';
+import { cullStands } from './stand';
 import { BIOME_ORDER } from '../../game/config';
 import type { BiomeId } from '../../game/types';
 import { LAYER_REFLECT, type Anchor, type RenderContext, type SceneSystem } from '../contracts';
@@ -38,6 +39,7 @@ export function createFoliage(ctx: RenderContext): SceneSystem {
       const shade = 1 - tint * vary(i, 1);
       mesh.setColorAt(i, color.setRGB(shade, shade * (1 - tint * 0.5 * vary(i, 2)), shade * (1 - tint * 0.3 * vary(i, 3))));
     });
+    mesh.matrixAutoUpdate = false;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.layers.enable(LAYER_REFLECT);
@@ -64,6 +66,7 @@ export function createFoliage(ctx: RenderContext): SceneSystem {
     };
   }
 
+  const release = cullStands(scene, meshes);
   return {
     name: 'foliage',
     update() {
@@ -78,6 +81,7 @@ export function createFoliage(ctx: RenderContext): SceneSystem {
       }
     },
     dispose() {
+      release();
       for (const mesh of meshes) {
         mesh.removeFromParent();
         mesh.dispose();

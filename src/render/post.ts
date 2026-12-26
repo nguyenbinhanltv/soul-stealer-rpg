@@ -122,11 +122,15 @@ float grain(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + uTime * 3
 
 void main() {
   // A ring of water runs through the picture and bends what lies behind it.
-  vec2 away = (vUv - uRing.xy) * vec2(uTexel.y / uTexel.x, 1.0);
-  float far = max(length(away), 1e-4);
-  float swell = (far - uRing.z) / 0.055;
-  float crest = exp(-swell * swell) * uRing.w;
-  vec2 at = vUv + away / far * vec2(uTexel.x / uTexel.y, 1.0) * swell * crest * 0.03;
+  vec2 at = vUv;
+  float crest = 0.0;
+  if (uRing.w != 0.0) {
+    vec2 away = (vUv - uRing.xy) * vec2(uTexel.y / uTexel.x, 1.0);
+    float far = max(length(away), 1e-4);
+    float swell = (far - uRing.z) / 0.055;
+    crest = exp(-swell * swell) * uRing.w;
+    at += away / far * vec2(uTexel.x / uTexel.y, 1.0) * swell * crest * 0.03;
+  }
   vec3 c = texture2D(tScene, at).rgb;
   // Light unsharp mask on the capped range only, so glows do not ring.
   vec3 n = min(texture2D(tScene, at + vec2(uTexel.x, 0.0)).rgb, 1.0) + min(texture2D(tScene, at - vec2(uTexel.x, 0.0)).rgb, 1.0)
@@ -138,7 +142,7 @@ void main() {
 
   vec2 q = vUv - 0.5;
   float edge = dot(q, q);
-  c = mix(c, hush(c) * (1.0 - 0.5 * smoothstep(0.03, 0.42, edge)), max(uStill, uInk));
+  if (max(uStill, uInk) > 0.0) c = mix(c, hush(c) * (1.0 - 0.5 * smoothstep(0.03, 0.42, edge)), max(uStill, uInk));
   c *= 1.0 - smoothstep(0.12, 0.62, edge) * 0.62 * uFrame;
   c += vec3(0.16, 0.42, 0.5) * crest * 0.35;
   c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), uDrain);
@@ -343,7 +347,7 @@ export class PostPipeline {
     const painter = style === 'plain' ? null : this.painter;
     meter.begin('scene');
     renderer.setRenderTarget(this.sceneTarget);
-    renderer.clear();
+    if (!renderer.autoClear) renderer.clear();
     renderer.render(scene, camera);
     meter.end();
 
@@ -405,7 +409,7 @@ export class PostPipeline {
     material.uniforms.tInput.value = from.texture;
     material.uniforms.uTexel.value.set(1 / from.width, 1 / from.height);
     this.renderer.setRenderTarget(to);
-    if (clear) this.renderer.clear();
+    if (clear && !this.renderer.autoClear) this.renderer.clear();
     this.quad.material = material;
     this.quad.render(this.renderer);
   }

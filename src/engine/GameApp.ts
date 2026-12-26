@@ -35,7 +35,7 @@ import { createVfxSystems } from '../render/vfx';
 import { createWorldSystems } from '../render/world';
 import { count, rankAt, roman } from '../ui/format';
 import { readPanels } from '../ui/panels';
-import { PLEDGE, type FightSample, type GameCommands, type HudBanner, type HudStore, type Screen } from '../ui/store';
+import { PLEDGE, type FightSample, type GameCommands, type HudBanner, type HudState, type HudStore, type Screen } from '../ui/store';
 import { readArms, writeArms } from './arms';
 import { enter, judge, readDuels, writeDuels } from './duels';
 import { ALWAYS, Feeling, LAST_OF_WAVE, type Feel } from './feel';
@@ -119,6 +119,8 @@ export class GameApp implements GameCommands {
   /** Everybody in the book, in every wave and in every duel can be shown. */
   private complete = false;
   private raf = 0;
+  private framesEnabled = false;
+  private contextGeneration = 0;
   private last = 0;
   private polled = 0;
   private time = 0;
@@ -141,6 +143,7 @@ export class GameApp implements GameCommands {
   private readonly stillness = new Stillness();
   /** The moment in the lives of the enemies that the last frame showed. */
   private foeNow = 0;
+  private readonly frameInfo: FrameInfo = { dt: 0, simDt: 0, time: 0, alpha: 0, foeAlpha: 0, foeDt: 0 };
   /** Real seconds of slow motion left. */
   private slowLeft = 0;
   /** The bosses whose entrance he has seen in this run. */
@@ -231,6 +234,8 @@ export class GameApp implements GameCommands {
         event.preventDefault();
         this.pause();
         this.lost = true;
+        this.contextGeneration++;
+        this.framesEnabled = false;
         cancelAnimationFrame(this.raf);
         this.saveBest();
         this.sound.sleep(true);
@@ -249,7 +254,10 @@ export class GameApp implements GameCommands {
       'visibilitychange',
       () => {
         this.sound.sleep(document.hidden || this.lost);
-        if (document.hidden) this.pause();
+        if (document.hidden) {
+          this.pause();
+          cancelAnimationFrame(this.raf);
+        } else if (this.framesEnabled) this.startFrames();
       },
       options,
     );
@@ -268,7 +276,21 @@ export class GameApp implements GameCommands {
 
   async load(): Promise<void> {
     try {
-      const assets = await LoadedAssets.load(import.meta.env.BASE_URL, (progress) => this.hud.set({ progress }), this.abort.signal);
+      let reported = -1;
+      const [models, audio] = await Promise.allSettled([
+        LoadedAssets.load(import.meta.env.BASE_URL, (progress) => {
+          const percent = Math.floor(progress * 100);
+          if (percent !== reported) this.hud.set({ progress: percent / 100 });
+          reported = percent;
+        }, this.abort.signal),
+        this.sound.prepare(),
+      ]);
+      if (models.status === 'rejected') throw models.reason;
+      const assets = models.value;
+      if (audio.status === 'rejected') {
+        assets.dispose();
+        throw audio.reason;
+      }
       if (this.disposed) {
         assets.dispose();
         return;
@@ -277,19 +299,20 @@ export class GameApp implements GameCommands {
       const { renderer, scene, camera, env, anchors } = this;
       const ctx: RenderContext = { renderer, scene, camera, env, anchors, dragon: { present: false, mouth: new Vector3(), spine: [] }, giant: { present: false, mouth: new Vector3(), brow: new Vector3(), heart: new Vector3(), palms: [new Vector3(), new Vector3()], splashes: [] }, fox: foxAnchors(), stages: { own: new Stage(), rival: new Stage() }, meter: this.meter, panels: [], assets, quality: settingsFor(this.settings.quality, window.devicePixelRatio, this.governor.given) };
       this.ctx = ctx;
-      this.systems = [...createWorldSystems(ctx), ...createActorSystems(ctx), ...createVfxSystems(ctx)];
+      const world = createWorldSystems(ctx);
+      const actors = createActorSystems(ctx);
+      this.systems = [...world, ...actors.systems, ...createVfxSystems(ctx)];
       this.applySize();
       // Compile every shader now rather than on the first swing.
       this.frame(0, false);
-      await Promise.all([this.post.compile(scene, camera), this.sound.prepare(), readLayout()]);
+      await Promise.all([this.post.compile(scene, camera), readLayout()]);
       if (this.disposed || this.lost) return;
       this.frame(0);
       if (this.lost) return;
       this.rig.snap();
       this.hud.set({ screen: 'title', progress: 1 });
-      this.last = performance.now();
-      this.raf = requestAnimationFrame(this.tick);
-      void this.loadLate(assets);
+      this.startFrames();
+      void this.loadLate(assets, actors.loadBosses);
     } catch (error) {
       if (this.disposed || this.lost) return;
       this.hud.set({ screen: 'error', error: error instanceof Error ? error.message : String(error) });
@@ -297,11 +320,20 @@ export class GameApp implements GameCommands {
   }
 
   /** Brings in those who are met later in a run, while he looks at the title or is already fighting. */
-  private async loadLate(assets: LoadedAssets): Promise<void> {
+  private async loadLate(assets: LoadedAssets, loadBosses: () => Promise<void>): Promise<void> {
     const { signal } = this.abort;
     for (let pause = 2; ; pause = Math.min(30, pause * 2)) {
       try {
-        await assets.loadLate(signal);
+        // Wait for both before retrying so no two downloads race for the same model.
+        const [code, models] = await Promise.allSettled([loadBosses(), assets.loadLate(signal)]);
+        if (signal.aborted) return;
+        if (code.status === 'rejected') {
+          // Browsers may cache failed module imports until the next navigation.
+          this.pause();
+          this.hud.set({ screen: 'error', error: 'The next part of the game failed to load. Check your connection and reload.' });
+          return;
+        }
+        if (models.status === 'rejected') throw models.reason;
         break;
       } catch {
         if (signal.aborted) return;
@@ -337,7 +369,7 @@ export class GameApp implements GameCommands {
 
   /** Goes on where the loss of the graphics context broke off. three uploads everything again by itself. */
   private async recover(): Promise<void> {
-    const { interrupted } = this;
+    const { interrupted, contextGeneration } = this;
     if (!interrupted || this.disposed) return;
     this.meter.onContextRestored();
     // The inspector may have been opened meanwhile.
@@ -347,13 +379,20 @@ export class GameApp implements GameCommands {
     this.frame(0, false);
     await this.post.compile(this.scene, this.camera);
     // It may be gone again by now.
-    if (this.disposed || this.lost) return;
+    if (this.disposed || this.lost || contextGeneration !== this.contextGeneration) return;
     this.frame(0);
     if (this.lost) return;
     this.sound.sleep(document.hidden);
     this.hud.set({ screen: interrupted, error: null });
-    this.last = performance.now();
-    this.raf = requestAnimationFrame(this.tick);
+    this.interrupted = null;
+    this.startFrames();
+  }
+
+  private startFrames(): void {
+    cancelAnimationFrame(this.raf);
+    this.last = this.polled = performance.now();
+    this.framesEnabled = true;
+    if (!document.hidden) this.raf = requestAnimationFrame(this.tick);
   }
 
   // --- Commands from the interface ---------------------------------------
@@ -545,7 +584,7 @@ export class GameApp implements GameCommands {
     if (settings.sound !== 'off') this.audible = settings.sound;
     if (settings.sound !== this.sound.level) this.sound.setLevel(settings.sound);
     this.sound.setVolumes(settings.music / 100, settings.effects / 100);
-    if (settings.quality !== before.quality) {
+    if (settings.quality !== before.quality || settings.adaptive !== before.adaptive) {
       this.governor.reset(stepsOf(settings.quality));
       this.tune();
       this.resized = true;
@@ -699,6 +738,7 @@ export class GameApp implements GameCommands {
   // --- Frame loop ------------------------------------------------------------
 
   private readonly tick = (now: number): void => {
+    if (!this.framesEnabled || document.hidden) return;
     this.raf = requestAnimationFrame(this.tick);
     // Whoever walks through a menu with a gamepad is heard at once, however seldom it is drawn.
     this.input.poll(Math.min(0.1, Math.max(0, (now - this.polled) / 1000)));
@@ -710,7 +750,7 @@ export class GameApp implements GameCommands {
     const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
     this.last = now;
     const { given } = this.governor;
-    if (this.adaptive && !this.paused && this.governor.update(dt, this.calm)) this.resized = true;
+    if (this.adaptive && this.settings.adaptive && !this.paused && this.governor.update(dt, this.calm)) this.resized = true;
     if (this.governor.given !== given) this.tune();
     // A window dragged to another screen changes its pixel ratio without changing size.
     if (fresh || this.resized) this.applySize();
@@ -761,7 +801,13 @@ export class GameApp implements GameCommands {
     const alpha = Math.min(1, this.accumulator / TICK);
     const foeAlpha = (still.since + alpha) / still.span;
     const foeNow = still.clock - (1 - foeAlpha) * TICK;
-    const frame: FrameInfo = { dt, simDt, time: this.time, alpha, foeAlpha, foeDt: Math.max(0, foeNow - this.foeNow) };
+    const frame = this.frameInfo;
+    frame.dt = dt;
+    frame.simDt = simDt;
+    frame.time = this.time;
+    frame.alpha = alpha;
+    frame.foeAlpha = foeAlpha;
+    frame.foeDt = Math.max(0, foeNow - this.foeNow);
     this.foeNow = foeNow;
 
     this.ledger.advance(simDt);
@@ -1220,7 +1266,7 @@ export class GameApp implements GameCommands {
     const sameGifts = current.gifts.reduce((sum, { level }) => sum + level, 0) === BLESSING_ORDER.reduce((sum, id) => sum + blessings[id], 0);
     const sameOffer = offer === this.offer;
     this.offer = offer;
-    this.hud.set({
+    const patch: Partial<HudState> = {
       hp: player.hp,
       mail: Math.ceil(player.mail),
       maxHp: player.maxHp,
@@ -1270,28 +1316,27 @@ export class GameApp implements GameCommands {
       bossKills: stats.bossKills,
       time: stats.time,
       duelTime: duel ? Math.floor(duel.time * 10) / 10 : 0,
-    });
-    if (current.debug) this.hud.set({ fight: this.observe() });
+    };
+    if (current.debug) patch.fight = this.observe();
     if (this.perfTime >= 0.5) {
       const { render, memory, programs } = this.renderer.info;
-      this.hud.set({
-        perf: {
-          fps: Math.round(this.perfFrames / this.perfTime),
-          frameMs: Math.round((this.perfTime / this.perfFrames) * 10000) / 10,
-          scriptMs: Math.round((this.perfBusy / this.perfFrames) * 10) / 10,
-          calls: render.calls,
-          triangles: render.triangles,
-          geometries: memory.geometries,
-          textures: memory.textures,
-          programs: programs?.length ?? 0,
-          dpr: Math.round(this.renderer.getPixelRatio() * 100) / 100,
-          passes: this.meter.report(),
-        },
-      });
+      patch.perf = {
+        fps: Math.round(this.perfFrames / this.perfTime),
+        frameMs: Math.round((this.perfTime / this.perfFrames) * 10000) / 10,
+        scriptMs: Math.round((this.perfBusy / this.perfFrames) * 10) / 10,
+        calls: render.calls,
+        triangles: render.triangles,
+        geometries: memory.geometries,
+        textures: memory.textures,
+        programs: programs?.length ?? 0,
+        dpr: Math.round(this.renderer.getPixelRatio() * 100) / 100,
+        passes: this.meter.report(),
+      };
       this.perfTime = 0;
       this.perfFrames = 0;
       this.perfBusy = 0;
     }
+    this.hud.set(patch);
   }
 
   /** What the inspector wants to know of the fight. */
@@ -1319,6 +1364,7 @@ export class GameApp implements GameCommands {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.framesEnabled = false;
     Flinch.share = 1;
     cancelAnimationFrame(this.raf);
     this.abort.abort();
@@ -1332,6 +1378,8 @@ export class GameApp implements GameCommands {
     this.meter.dispose();
     this.env.dispose();
     this.assets?.dispose();
+    this.assets = null;
+    this.ctx = null;
     this.scene.clear();
     this.renderer.dispose();
     this.renderer.forceContextLoss();

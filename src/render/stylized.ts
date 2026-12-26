@@ -56,7 +56,8 @@ vec3 localLight(vec3 p, vec3 n) {
     vec3 d = uLightPosition[i].xyz - p;
     float r = uLightPosition[i].w;
     float q = dot(d, d);
-    float fall = max(0.0, 1.0 - q / (r * r));
+    if (q >= r * r) continue;
+    float fall = 1.0 - q / (r * r);
     sum += uLightColor[i] * (fall * fall * (0.25 + 0.75 * max(0.0, dot(n, d) / sqrt(q + 1e-4))));
   }
   return sum;

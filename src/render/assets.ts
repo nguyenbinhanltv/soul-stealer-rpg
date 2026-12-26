@@ -58,6 +58,7 @@ interface Manifest {
 type Report = (fraction: number) => void;
 
 export class LoadedAssets implements AssetLibrary {
+  private disposed = false;
   private readonly gltfs = new Map<AssetName, GLTF>();
   private readonly loader = new GLTFLoader().register(pictures);
 
@@ -97,29 +98,33 @@ export class LoadedAssets implements AssetLibrary {
     const { baseUrl, gltfs, loader, manifest } = this;
     const { signal } = stop;
     const total = names.reduce((sum, name) => sum + manifest.assets[name].bytes, 0);
-    const loaded = new Map<AssetName, number>();
-    const report = () => onProgress(Math.min(1, [...loaded.values()].reduce((a, b) => a + b, 0) / total));
+    let received = 0;
 
     // Settled rather than raced, so that nothing is still being parsed when the finished models are released.
     await Promise.allSettled(
       names.map(async (name) => {
         try {
-          const { file, sha256 } = manifest.assets[name];
+          const { file, sha256, bytes } = manifest.assets[name];
           // The hash in the query keeps a new release apart from a copy cached on the way.
           const res = await fetch(`${baseUrl}assets/${file}?v=${sha256.slice(0, 12)}`, { signal });
           if (!res.ok || !res.body) throw new Error(`${file} failed to load (HTTP ${res.status})`);
-          const chunks: Uint8Array<ArrayBuffer>[] = [];
+          const buffer = new Uint8Array(bytes);
           let size = 0;
           for (const reader = res.body.getReader(); ; ) {
             const { done, value } = await reader.read();
             if (done) break;
-            chunks.push(value);
+            if (size + value.length > bytes) throw new Error(`${file} exceeds its manifest size. Reload to refresh the manifest.`);
+            buffer.set(value, size);
             size += value.length;
-            loaded.set(name, size);
+            received += value.length;
             alive();
-            report();
+            onProgress(received / total);
           }
-          gltfs.set(name, await loader.parseAsync(await new Blob(chunks).arrayBuffer(), ''));
+          if (size !== bytes) throw new Error(`${file} is incomplete. Reload to retry.`);
+          const model = await loader.parseAsync(buffer.buffer, '');
+          // An in-flight decoder can finish after the library was torn down.
+          if (this.disposed) this.release([model]);
+          else gltfs.set(name, model);
         } catch (error) {
           stop.abort(error); // only the first reason counts
         }
@@ -171,9 +176,15 @@ export class LoadedAssets implements AssetLibrary {
   }
 
   dispose(): void {
+    this.disposed = true;
+    this.release(this.gltfs.values());
+    this.gltfs.clear();
+  }
+
+  private release(models: Iterable<GLTF>): void {
     const geometries = new Set<BufferGeometry>();
     const materials = new Set<Material>();
-    for (const { scene } of this.gltfs.values()) {
+    for (const { scene } of models) {
       scene.traverse((o) => {
         if (!(o instanceof Mesh)) return;
         geometries.add(o.geometry);
@@ -189,7 +200,6 @@ export class LoadedAssets implements AssetLibrary {
       // A bitmap holds memory of its own until it is closed.
       (t.image as ImageBitmap).close();
     }
-    this.gltfs.clear();
   }
 
   private gltf(asset: AssetName): GLTF {

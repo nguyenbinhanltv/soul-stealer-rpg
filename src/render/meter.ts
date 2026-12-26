@@ -56,7 +56,7 @@ export class PassMeter {
   private triangles = 0;
   /** The passes this frame has ended so far, and those of the frame before. */
   private ended: PassName[] = [];
-  private order: readonly PassName[] = [];
+  private order: PassName[] = [];
 
   private readonly gl: WebGL2RenderingContext;
   private clock: TimerExtension | null = null;
@@ -95,10 +95,11 @@ export class PassMeter {
     this.calls = this.triangles = this.waited = 0;
     for (const pass of PASSES) this.counts[pass].calls = this.counts[pass].triangles = 0;
     const { ended, order } = this;
-    this.ended = [];
+    this.ended = order;
     this.order = ended;
     // Another set of passes is another frame altogether.
     if (ended.length !== order.length || ended.some((pass, i) => pass !== order[i])) this.restart();
+    order.length = 0;
     if (this.clock) this.collect(this.clock);
     if (this.clock && ended.length > 0 && this.frame++ % EVERY === 0) this.start(this.clock, ended[this.turn++ % ended.length]);
   }

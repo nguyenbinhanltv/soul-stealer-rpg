@@ -102,9 +102,12 @@ export class RingBatch extends InstancedDraw {
   private head = 0;
   private fresh = 0;
   private lastDeath = -1;
+  /** Only this prefix can contain live particles before the ring wraps. */
+  private written = 0;
 
   next(death: number): number {
     const at = this.head * this.stride;
+    if (this.written < this.capacity) this.written++;
     this.head = (this.head + 1) % this.capacity;
     this.fresh = Math.min(this.capacity, this.fresh + 1);
     this.lastDeath = Math.max(this.lastDeath, death);
@@ -127,6 +130,9 @@ export class RingBatch extends InstancedDraw {
       this.buffer.needsUpdate = true;
       this.fresh = 0;
     }
-    this.show(now < this.lastDeath ? this.capacity : 0);
+    // Never move live or delayed instances. Once all are gone the next
+    // burst may start at zero instead of drawing thousands of blank slots.
+    if (now >= this.lastDeath) this.head = this.written = 0;
+    this.show(this.written);
   }
 }

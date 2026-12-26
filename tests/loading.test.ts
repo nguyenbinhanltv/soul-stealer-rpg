@@ -1,0 +1,65 @@
+import { Group, Mesh, MeshBasicMaterial, Texture } from 'three';
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { afterEach, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { LoadedAssets } from '../src/render/assets';
+import { LATE_MODELS } from '../src/render/late';
+
+const manifest = JSON.parse(readFileSync('public/assets/manifest.json', 'utf8'));
+const names = Object.keys(manifest.assets);
+const assets = Object.fromEntries(names.map((name) => [name, { file: name + '.glb', sha256: '123456789abcdef0', bytes: 2 }]));
+const model = () => ({ scene: new Group() }) as GLTF;
+
+function mockFiles(length = 2) {
+  const requests: string[] = [];
+  vi.stubGlobal('fetch', async (url: string) => {
+    requests.push(url);
+    return url.endsWith('manifest.json') ? Response.json({ assets }) : new Response(new Uint8Array(length));
+  });
+  vi.spyOn(GLTFLoader.prototype, 'parseAsync').mockImplementation(async () => model());
+  return requests;
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it('counts decoded bytes once and requests each versioned model in the right stage', async () => {
+  const requests = mockFiles();
+  const progress: number[] = [];
+  const signal = new AbortController().signal;
+  const library = await LoadedAssets.load('/', (n) => progress.push(n), signal);
+  const initial = names.length - LATE_MODELS.length;
+  expect(progress).toEqual(Array.from({ length: initial }, (_, i) => (i + 1) / initial));
+  expect(requests).toHaveLength(1 + initial);
+  for (const name of LATE_MODELS) expect(requests).not.toContain(`/assets/${name}.glb?v=123456789abc`);
+  await library.loadLate(signal);
+  await library.loadLate(signal);
+  expect(new Set(requests).size).toBe(names.length + 1);
+  expect(requests.length).toBe(names.length + 1);
+  for (const name of names) expect(requests).toContain(`/assets/${name}.glb?v=123456789abc`);
+  library.dispose();
+});
+
+it.each([1, 3])('rejects a %i-byte payload when two bytes were advertised', async (n) => {
+  mockFiles(n);
+  await expect(LoadedAssets.load('/', () => {}, new AbortController().signal)).rejects.toThrow(/incomplete|exceeds/);
+  expect(GLTFLoader.prototype.parseAsync).not.toHaveBeenCalled();
+});
+
+it('closes a bitmap returned by a decoder after disposal', async () => {
+  mockFiles();
+  const controller = new AbortController();
+  const library = await LoadedAssets.load('/', () => {}, controller.signal);
+  const close = vi.fn();
+  const late = model();
+  late.scene.add(new Mesh(undefined, new MeshBasicMaterial({ map: new Texture({ close } as unknown as ImageBitmap) })));
+  vi.mocked(GLTFLoader.prototype.parseAsync).mockImplementationOnce(async () => {
+    controller.abort();
+    library.dispose();
+    return late;
+  });
+  await expect(library.loadLate(controller.signal)).rejects.toThrow();
+  expect(close).toHaveBeenCalledTimes(1);
+});
