@@ -83,7 +83,7 @@ Có báo cáo sai số tay và kiếm, thử đổi vị trí kiếm 100 lần, 
 
 ### U04 · Khớp nhịp ba nhát chém
 
-**Lõi C++** · Chưa làm · Sau U01, U02
+**Lõi C++** · [Đã thử tape và RNG độc lập](07-native.md) · Chưa nghiệm thu nhịp đòn
 
 Trích thêm trạng thái trước đòn, RNG và điều kiện khóa mục tiêu. Chạy mô phỏng tối thiểu 60 Hz. Đối chiếu thời điểm trúng, né, hitstop và hồi chiêu qua lịch khung hình khác nhau.
 
