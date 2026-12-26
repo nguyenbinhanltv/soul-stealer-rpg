@@ -198,6 +198,11 @@ class Reader {
 
   constructor(private readonly bytes: Uint8Array) {}
 
+  bookmark(){
+    const offset=this.at;
+    return ()=>{this.at=offset;};
+  }
+
   get done(): boolean {
     return this.at === this.bytes.length;
   }
@@ -226,7 +231,7 @@ export function playTape(sim: Sim, bytes: Uint8Array, seed: number, each: () => 
 }
 
 /** One tick per call so the viewer can stop between inputs. */
-export function openTape(sim: Sim, bytes: Uint8Array, seed: number): () => boolean {
+export function openTape(sim: Sim, bytes: Uint8Array, seed: number) {
   const reader = new Reader(bytes);
   const biome = BIOME_ORDER[reader.byte(BIOME_ORDER.length - 1)];
   sim.state.player.autoSlash = reader.byte(1) === 1;
@@ -234,7 +239,7 @@ export function openTape(sim: Sim, bytes: Uint8Array, seed: number): () => boole
   sim.startRun({ seed, biome, arms });
   const input = nothing();
   let left = 0;
-  return () => {
+  const next = () => {
     while (!left) {
       if (reader.done) return false;
       const head = reader.number();
@@ -251,4 +256,8 @@ export function openTape(sim: Sim, bytes: Uint8Array, seed: number): () => boole
     sim.step(input);
     return true;
   };
+  return Object.assign(next,{bookmark(){
+    const pos = reader.bookmark(), held={...input}, remaining=left;
+    return ()=>{pos(); Object.assign(input,held); left=remaining;};
+  }});
 }
