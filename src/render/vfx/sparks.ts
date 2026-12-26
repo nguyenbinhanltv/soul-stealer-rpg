@@ -47,6 +47,7 @@ vec3 flightAt(vec3 from, vec3 velocity, float drag, float gravity, float age, ou
 `;
 
 const VERTEX = /* glsl */ `
+attribute float aSlot;
 attribute vec4 aOrigin;   // position, birth
 attribute vec4 aVelocity; // metres per second, life
 attribute vec4 aLook;     // rgb, cover
@@ -65,7 +66,7 @@ void main() {
     return;
   }
   float kind = aShape.x;
-  float seed = fract(float(gl_InstanceID) * 0.61803 + aOrigin.w * 3.7);
+  float seed = fract(aSlot * 0.61803 + aOrigin.w * 3.7);
   vec3 velocity;
   vec3 p = flightAt(aOrigin.xyz, aVelocity.xyz, aShape.z, aShape.w, age, velocity);
   if (abs(kind - 1.0) < 0.5 || abs(kind - 4.0) < 0.5) {
@@ -195,7 +196,7 @@ export class Sparks {
       name: 'sparks',
       shape: new PlaneGeometry(1, 1),
       material: effectMaterial('sparks', uniforms, VERTEX, FRAGMENT),
-      layout: LAYOUT,
+      layout: { ...LAYOUT, aSlot: 1 },
       capacity: CAPACITY,
       order: ORDER.spark,
     });
