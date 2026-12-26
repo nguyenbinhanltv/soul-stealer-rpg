@@ -1928,7 +1928,8 @@ export class GameApp implements GameCommands {
       ['Guard · impact',guard+' · '+(player.threatId ? ticks(player.threatIn)+'t' : '—')],
       ['Queue · cut/dash/cast',[w.slash,w.dash,w.volley].map(ticks).join(' / ')],
       ['Cancel · follow/grace',(w.canCancel?'open':'—')+' · '+w.follow+'/'+w.grace],
-      ['Poise',school ? school.poise.toFixed(0)+'/'+school.stats.poise : '—'],
+      ['Perfect guard',w.precise ? w.precise+' ticks' : '—'],
+      ['Poise'+(w.armored?' · armored':''),school ? school.poise.toFixed(0)+'/'+school.stats.poise : '—'],
       ['Fervor · mail',Math.round(soul.fervor*100)+'% · '+Math.ceil(player.mail)],
       ['Buffs',stacks.join(' ') || '—'],
     ];

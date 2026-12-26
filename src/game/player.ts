@@ -1,4 +1,5 @@
 /** The ronin: running, dashing, and the katana. */
+import { exposure } from './schoolCombat';
 import { combatPool } from './combatPool';
 import { constrain } from './arena';
 import { isWatched } from './army';
@@ -184,7 +185,8 @@ function closestFoe(w: World, reach: number): Enemy | null {
     const dz = enemy.z - player.z;
     const gap = length(dx, dz) - enemy.radius;
     if (gap > reach) continue;
-    const score = gap + 0.3 * Math.abs(turnBetween(player.facing, Math.atan2(dx, dz))) + (isBarred(enemy) ? BARRED : 0);
+    const bias = w.state.school && enemy.id === w.state.lockId ? (w.volley.manualLock ? 1.25 : .45) : 0;
+    const score = gap - bias + 0.3 * Math.abs(turnBetween(player.facing, Math.atan2(dx, dz))) + (isBarred(enemy) ? BARRED : 0);
     if (score >= bestScore) continue;
     best = enemy;
     bestScore = score;
@@ -260,6 +262,7 @@ function landSlash(w: World): void {
   const arc = form ?? scratch.arc;
   const opening = SLASH.critChance + GIFTS.thunder.crit * blessings.thunder;
   const { opened, blow } = scratch;
+  let accented = false;
   player.slashLanded = true;
   if (w.state.school?.branch) w.state.school.finishers++;
   for (const enemy of enemies) {
@@ -273,12 +276,18 @@ function landSlash(w: World): void {
     const crit = w.rng.chance(opening) || drawn || isStill(w);
     const stance = w.state.stance === 'Edge' ? 1.25 : w.state.stance === 'Guard' ? .85 : 1;
     const damage = SLASH.damage * stance * power * (w.state.school?.snapshot ?? player.damageMul) * (crit ? SLASH.critMul : 1);
-    blow.damage = damage;
+    const school = w.state.school;
+    const side = school && enemy.kind !== 'gate' ? exposure(enemy.facing,dirX,dirZ,distance) : 0;
+    if (school && side) school.flanks++;
+    blow.technique = !accented && school?.effects ?
+      (side===2 ? 'backstab' : side===1 ? 'flank' : school.branch ? 'finisher' : undefined) : undefined;
+    if (blow.technique) accented = true;
+    blow.damage = damage * (side===2 ? 1.35 : side===1 ? 1.15 : 1);
     blow.dirX = dirX;
     blow.dirZ = dirZ;
-    blow.push = push;
-    blow.stagger = stagger;
-    blow.poise = poise;
+    blow.push = side===2 ? push*1.45 : push;
+    blow.stagger = side===2 ? Math.max(stagger,.42) : stagger;
+    blow.poise = poise + side*5;
     blow.crit = crit;
     if (strikeEnemy(w, enemy, blow) && form === FORMS.rise) toss(w, enemy);
     if (crit) opened.push(enemy);

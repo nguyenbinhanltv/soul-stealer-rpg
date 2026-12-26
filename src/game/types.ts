@@ -1134,7 +1134,7 @@ export type GameEvent =
   | { type: 'sheathe'; x: number; z: number; facing: number; duration: number }
   /** The sword is home in its scabbard, and the next cut will be drawn from there. */
   | { type: 'sheathed'; x: number; z: number }
-  | { type: 'hit'; enemyId: number; x: number; y: number; z: number; dirX: number; dirZ: number; damage: number; crit: boolean; warded: boolean; strong: boolean; source: DamageSource }
+  | { type: 'hit'; technique?: 'flank'|'backstab'|'finisher'; enemyId: number; x: number; y: number; z: number; dirX: number; dirZ: number; damage: number; crit: boolean; warded: boolean; strong: boolean; source: DamageSource }
   /**
    * A flying blade has wounded what it undoes, along this unit vector; `depth` is the share of all the wounds it can bear.
    * `climax`: that caught it in the middle of an attack, or its stone has given way.
@@ -1245,8 +1245,8 @@ export type GameEvent =
   /** He raises his sword against a blow that is about to land. */
   | { type: 'guard'; x: number; z: number; facing: number; enemyId: number }
   /** It has met his sword at this point, and swings off to one side or the other. */
-  | { type: 'parry'; chain?: number; enemyId: number; attack: AttackId; x: number; z: number; facing: number; side: 0 | 1 }
-  | { type: 'boltTurned'; x: number; z: number; facing: number; count: number }
+  | { type: 'parry'; perfect?: boolean; chain?: number; enemyId: number; attack: AttackId; x: number; z: number; facing: number; side: 0 | 1 }
+  | { type: 'boltTurned'; perfect?: boolean; x: number; z: number; facing: number; count: number }
   | { type: 'returnEnd'; x: number; y: number; z: number; hit: boolean }
   /** The hands of a water ghost have come up there, whether he was in reach or not. */
   | { type: 'grasp'; enemyId: number; x: number; z: number }

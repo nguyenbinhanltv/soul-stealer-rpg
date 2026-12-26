@@ -1,6 +1,7 @@
 /** The ronin's health: being struck, dodging, healing and falling. */
 import { isBonded } from './bonds';
 import { BOUND, GIFTS, PLAYER, SWORN, TICK } from './config';
+import { absorb } from './schoolCombat';
 import { Math } from './exact';
 import { takeBlow } from './formation';
 import { length } from './math';
@@ -73,11 +74,13 @@ export function strikePlayer(w: World, by: Bane, damage: number, dirX: number, d
   player.invulnLeft = PLAYER.hurtInvuln;
   // The petals have taken all of it, and he does not even break his stride.
   if (taken === 0 && player.hp > spares) return false;
-  player.pushX = nx * HURT_PUSH;
-  player.pushZ = nz * HURT_PUSH;
+  const held = absorb(w.state, taken);
+  const push = held ? HURT_PUSH * .25 : HURT_PUSH;
+  player.pushX = nx * push;
+  player.pushZ = nz * push;
   emit(w, { type: 'playerHit', by, damage: taken, dirX: nx, dirZ: nz });
   if (player.hp <= 0) fall(w);
-  else {
+  else if (!held) {
     if (w.state.school) {
       w.state.school.graceUntil = w.state.school.followUntil = -1;
       player.comboLeft = 0;

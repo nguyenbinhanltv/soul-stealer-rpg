@@ -20,6 +20,7 @@ import { direct, giveGround, hang, holdStill, presentBlade } from './gallery';
 import { updateFerry } from './ferry';
 import { growOn, updateGrove } from './grove';
 import { landsAt } from './iaido';
+import { armored, guardTicks } from './schoolCombat';
 import { canLink } from './actionTimeline';
 import { enroll } from './schoolBuild';
 import { swordArts } from './arts';
@@ -72,6 +73,10 @@ function beginTick(w: World, foesMove: boolean): void {
   const { state } = w;
   const { player } = state;
   state.tick++;
+  const school = state.school;
+  if (school && state.tick >= school.recoverAt && school.poise < school.stats.poise) {
+    school.poise = Math.min(school.stats.poise, school.poise + .5);
+  }
   if (state.decoy && state.tick >= state.decoy.until) delete state.decoy;
   state.time += TICK;
   player.px = player.x;
@@ -447,6 +452,8 @@ function windows(w: World) {
     follow: school && school.followUntil >= tick ? school.followUntil - tick + 1 : 0,
     grace: school && school.graceUntil >= tick ? school.graceUntil - tick + 1 : 0,
     guarding: player.action==='guard',
+    precise: school ? guardTicks(school) : 0,
+    armored: !!school && !!school.poise && armored(school,player),
     strike: player.action==='slash' && player.slashLanded && player.actionTime < landsAt(player) + TICK,
     bolts: w.state.projectiles.reduce((sum,b)=>sum+Number(!b.spent),0),
     waves: w.state.shockwaves.reduce((sum,b)=>sum+Number(!!b.blow),0),

@@ -22,6 +22,8 @@ export function mayWindUp(w: World, enemy: Enemy): boolean {
     if (other.anim === 'windup' && MELEE.has(other.attack)) busy++;
     if (other.kind === 'warden' && isAlive(other)) wardenPresent = true;
   }
+  // Give the player a readable beat between front and rear windups.
+  if (w.state.school && busy && !enemy.mind && Math.abs(offBack(w,enemy)) < BEHIND) return false;
   return busy < (wardenPresent && enemy.kind !== 'warden' ? MAX_WINDUPS - 1 : MAX_WINDUPS);
 }
 
