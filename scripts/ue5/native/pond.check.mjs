@@ -94,6 +94,8 @@ function run({ observe, ticks = 3600, seed = 12345, spawn = [-1.8, 5, 2.4, 6.5],
     s.tick++;
     s.time += TICK;
     p.actionTime += TICK;
+    // sim.ts advances flash on every tick, including ordinary still water.
+    for (const foe of s.enemies) foe.flash = Math.max(0, foe.flash - TICK / 0.18);
     for (const b of s.blades) {
       rememberPose(b);
       b.phaseTime += TICK;
@@ -419,6 +421,11 @@ for (const [key, stop, end, wave, kills, points] of [
 if (process.env.HK_STROKE_LOG) {
   it('compares the drawn pond strips to the web at each frame including hit-stop', async () => {
     const { checkStrokes } = await import('./stroke.mjs');
-    checkStrokes(readFileSync(process.env.HK_STROKE_LOG, 'utf8'), run);
+    const text = readFileSync(process.env.HK_STROKE_LOG, 'utf8');
+    checkStrokes(text, run);
+    if (process.env.HK_TINT || text.includes('Pond tint ')) {
+      const { checkTint } = await import('./tint.mjs');
+      checkTint(text, run);
+    }
   });
 }

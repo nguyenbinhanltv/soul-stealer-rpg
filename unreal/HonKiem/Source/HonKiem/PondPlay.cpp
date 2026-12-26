@@ -4,6 +4,7 @@
 #include "Engine/World.h"
 #include "PondMatch.h"
 #include "PondInk.h"
+#include "PondColors.h"
 #include "PondAudio.h"
 #include "PondPose.h"
 
@@ -55,6 +56,13 @@ bool APondScene::SetupMatch(const TSharedPtr<FJsonObject>& Objects)
         Parts.Add(Id, Part);
     }
     if (!NewMatch->Start(true)) return false;
+    Colors = MakeShared<FPondColors>();
+    for (const TCHAR* Id : {TEXT("player"), TEXT("ronin_hat"), TEXT("ronin_sheath"), TEXT("ronin_katana"),
+                            TEXT("ronin_scarf_L"), TEXT("ronin_scarf_R")})
+        if (!Colors->Player.Attach(Cast<UMeshComponent>(Parts.FindRef(Id).Get()))) return false;
+    for (int32 I = 0; I < 2; ++I)
+        if (!Colors->Enemies[I].Attach(NewMatch->Foes[I]->Mesh)) return false;
+    Colors->Update(*NewMatch, 0);
     Audio = NewObject<UPondAudio>(this);
     if (!Audio->Load(this))
     {
@@ -105,6 +113,7 @@ void APondScene::RunMatch(double Dt)
     if (!Match->Advance(Elapsed, FPlatformTime::Seconds() * 1000.0, Demo))
         return Fail();
     Match->Lens.Update(*Match, Elapsed);
+    Colors->Update(*Match, Match->Lens.Time);
     Audio->Update(this, *Match);
     Ink->Update(*Match);
 
