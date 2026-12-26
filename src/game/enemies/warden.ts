@@ -185,6 +185,7 @@ function minionsLeft(w: World): number {
 const weights = [0, 0, 0, 0];
 
 function choose(w: World, warden: Enemy, mind: WardenMind, distance: number): Choice | null {
+  if (w.pattern) return w.pattern === 'cleave' && distance > CLEAVE.range ? null : w.pattern;
   if (mind.phase === 2 && mind.artRest === 0) return 'art';
   const { habit, waited } = mind;
   const melee = mayWindUp(w, warden) ? 1 : 0;

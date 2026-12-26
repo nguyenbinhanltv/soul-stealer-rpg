@@ -47,6 +47,21 @@ export function createLastStroke(kit: Kit): SceneSystem {
     const { now } = clock;
     const size = Math.sqrt(ENEMIES[kind].height / ENEMIES.warden.height);
     const half = LINE.half * size;
+    if (ctx.env.finisher) {
+      // Taper the cut and let its ink lift off in the same direction, using existing batches.
+      for (let i = 0; i < 16; i++) {
+        const t = i / 15, across = (2 * t - 1) * half;
+        const px = x + dirX * across, pz = z + dirZ * across;
+        const py = y - across * LINE.slope;
+        const width = (0.12 + Math.sin(Math.PI * t) * 0.62) * size;
+        const stroke = glints.add('cut', now + t * 0.12, 0.48, px, py, pz, width);
+        stroke.to.set(px + dirX * half * 0.18, py - half * LINE.slope * 0.18, pz + dirZ * half * 0.18);
+        stroke.tint.copy(INK);
+        stroke.cover = 0.9;
+        stroke.power = 0.35;
+        sparks.burst(INKFALL, 2, px, py, pz, dirX, 0.5, dirZ, INK, width, t * 0.14);
+      }
+    }
     // Across the way he came, so it is seen from the side as a slash through everything.
     const line = glints.add('cut', now, 0.5, x - dirX * half, y + half * LINE.slope, z - dirZ * half, LINE.width * size);
     line.to.set(x + dirX * half, y - half * LINE.slope, z + dirZ * half);

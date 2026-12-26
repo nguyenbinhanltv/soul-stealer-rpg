@@ -1369,6 +1369,7 @@ export interface RunOptions {
 
 /** Shortcuts for the automated browser check and the debug panel. They never run in normal play. */
 export interface SimDebug {
+  drill(pattern?: 'cleave' | 'leap' | 'barrage', formation?: FormationId): void;
   holdDashDirection(on: boolean): void;
   setInvulnerable(on: boolean): void;
   grantBlade(archetype: BladeArchetype, tier: BladeTier): void;

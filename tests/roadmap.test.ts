@@ -95,3 +95,22 @@ it('keeps ten summaries and counts only qualifying damage for cosmetic seals', a
   expect(journal().mastery.pierce).toBe(12);
   expect(titleFor(250)).toContain('Adept');
 });
+
+it('rehearses the chosen Warden pattern and saved synergy without a score tape', async () => {
+  const { recorded } = await import('../src/game/tape');
+  const { rehearse } = await import('../src/engine/practice');
+  const sim = recorded(createSim());
+  rehearse(sim, { biome:'spring', blade:'standard', wave:1, safe:true, bond:'storm', formation:'geese', pattern:'leap' });
+  expect(sim.state.wave.number).toBe(5);
+  expect(sim.state.formation.id).toBe('geese');
+  expect(sim.state.blessings.gale).toBe(1);
+  expect(sim.state.blessings.thunder).toBe(1);
+  const moves: string[] = [];
+  for (let i = 0; i < 850; i++) {
+    sim.step(IDLE);
+    for (const e of sim.drainEvents()) if (e.type === 'enemyWindup') moves.push(e.attack);
+  }
+  expect(moves.length).toBeGreaterThanOrEqual(2);
+  expect(moves.every(move => move === 'leap')).toBe(true);
+  expect(sim.takeTape()).toBeNull();
+});

@@ -24,6 +24,7 @@ export interface Settings {
   slowdown: boolean;
   focusTarget: boolean;
   patterns: boolean;
+  finisher: boolean;
   quality: QualityLevel;
   adaptive: boolean;
   shake: Strength;
@@ -55,6 +56,7 @@ export const ALLOWED: { readonly [K in Field]: readonly Settings[K][] } = {
   slowdown: [true, false],
   focusTarget: [false, true],
   patterns: [false, true],
+  finisher: [false, true],
   quality: ['low', 'medium', 'high'],
   adaptive: [true, false],
   shake: ['off', 'soft', 'full'],
@@ -74,7 +76,7 @@ export const SHARE: Record<Strength, number> = { off: 0, soft: 0.4, full: 1 };
 /** `calm`: the system has been asked for less motion. */
 export function settingsOf(chosen: Chosen, { quality, calm }: { quality: QualityLevel; calm: boolean }): Settings {
   const strength = calm ? 'off' : 'full';
-  return { autoSlash: true, stops: true, impact: 'full', slowdown: true, focusTarget: false, patterns: false, rumble: true, quality, adaptive: true, shake: strength, flashes: strength, looks: !calm, warning: 'vermilion', sound: 'full', output: 'flat', accents: false, music: 100, effects: 100, keys: {}, ...chosen };
+  return { autoSlash: true, stops: true, impact: 'full', slowdown: true, focusTarget: false, patterns: false, finisher: false, rumble: true, quality, adaptive: true, shake: strength, flashes: strength, looks: !calm, warning: 'vermilion', sound: 'full', output: 'flat', accents: false, music: 100, effects: 100, keys: {}, ...chosen };
 }
 
 const isAllowed = (field: string, value: unknown): boolean => Object.hasOwn(ALLOWED, field) && (ALLOWED[field as Field] as readonly unknown[]).includes(value);

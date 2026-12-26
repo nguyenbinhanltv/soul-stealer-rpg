@@ -1,5 +1,5 @@
-import { PARRY, TICK } from '../game/config';
-import type { PlayerState, BiomeId, BladeArchetype, Sim } from '../game/types';
+import { BONDS, FORMATIONS, PARRY, TICK } from '../game/config';
+import type { BondId, FormationId, PlayerState, BiomeId, BladeArchetype, Sim } from '../game/types';
 
 export interface Practice {
   wave: number;
@@ -8,16 +8,34 @@ export interface Practice {
   safe: boolean;
   diagnostics?: boolean;
   holdDash?: boolean;
+  pattern?: 'cleave' | 'leap' | 'barrage';
+  bond?: BondId;
+  formation?: FormationId;
 }
 
-export function rehearse(sim: Sim, { wave, biome, blade, safe, holdDash }: Practice): void {
+export function rehearse(sim: Sim, { wave, biome, blade, safe, holdDash, pattern, bond, formation }: Practice): void {
   // A fixed non-daily seed makes repeated trials comparable. Even a standard
   // loadout always goes through debug, invalidating the local tape.
   sim.startRun({ seed: 321, biome });
-  sim.debug.gotoWave(wave);
+  sim.debug.gotoWave(pattern ? 5 : wave);
+  sim.debug.drill(pattern, formation);
+  if (bond) for (const blessing of BONDS[bond].pair) sim.debug.bless(blessing);
   sim.debug.holdDashDirection(!!holdDash);
   sim.debug.setInvulnerable(safe);
   if (blade !== 'standard') sim.debug.grantBlade(blade, 5);
+}
+
+const PLAN = 'hon-kiem.build.v1';
+export function savePlan({ formation, blade, bond }: Practice) {
+  try { localStorage.setItem(PLAN, JSON.stringify({ formation, blade, bond })); return true; }
+  catch { return false; }
+}
+export function readPlan(): Partial<Practice> {
+  try {
+    const { formation, blade, bond } = JSON.parse(localStorage.getItem(PLAN) ?? '{}');
+    if (!['standard','slash','pierce','crush'].includes(blade)) return {};
+    return { blade, formation: Object.hasOwn(FORMATIONS, formation) ? formation : undefined, bond: Object.hasOwn(BONDS, bond) ? bond : undefined };
+  } catch { return {}; }
 }
 
 /** Real RAF intervals, independent of simulation slowdown and the 100 ms step cap. */
@@ -27,6 +45,19 @@ export class PracticeStats {
   private last = 0;
   hits = 0;
   parries = 0;
+  reactions = 0;
+  reactionTicks = 0;
+  warnings = 0;
+  private windup = -1;
+  beginWindup(tick: number) { this.windup = tick; this.warnings++; }
+  respond(tick: number) {
+    if (this.windup < 0) return;
+    const elapsed = tick - this.windup;
+    this.windup = -1;
+    if (elapsed < 0 || elapsed > 90) return;
+    this.reactions++;
+    this.reactionTicks += elapsed;
+  }
   attempts = 0;
   feedback = '';
   private lastDue = -Infinity;
@@ -41,6 +72,7 @@ export class PracticeStats {
     const edge = slash && !this.held;
     this.held = slash;
     if (!edge) return;
+    this.respond(tick);
     const since = (tick - this.lastPress) * TICK;
     this.lastPress = tick;
     const lead = (this.lastDue - tick) * TICK;
@@ -86,7 +118,8 @@ export class PracticeStats {
       if (i >= frames - slow) tail += times[i];
     }
     return {
-      frames, hits: this.hits, feedback: this.feedback, attempts: this.attempts, parries: this.parries, droppedTicks: Math.floor(this.lostMs * 0.06 + 1e-6),
+      frames, hits: this.hits, warnings: this.warnings, reactions: this.reactions,
+      reactionMs: this.reactions ? Math.round(1000 * TICK * this.reactionTicks / this.reactions) : null, feedback: this.feedback, attempts: this.attempts, parries: this.parries, droppedTicks: Math.floor(this.lostMs * 0.06 + 1e-6),
       fps: total ? Math.round(10000 * frames / total) / 10 : null,
       low: frames >= 100 ? Math.round(10000 * slow / tail) / 10 : null,
       p99ms: frames >= 100 ? Math.round(times[Math.ceil(frames * 0.99) - 1] * 10) / 10 : null,

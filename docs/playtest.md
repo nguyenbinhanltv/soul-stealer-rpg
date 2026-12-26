@@ -43,3 +43,9 @@ In Sandbox try Dash direction → When pressed. During cooldown tap dash, then t
 Open Settings on the title. The journal keeps ten summaries of normal or daily runs. Open a row to review damage, equipment and defeat details. The latest compatible recordings support playback, quarter speed, a timeline and a shortcut to five seconds before the end. Backward seeks rebuild the simulation from its initial checkpoint, in 5 ms work slices. Replays never request a leaderboard ticket or submit progress. Older rules and storage limits can make individual rows summary-only. Mastery seals are cosmetic. Replay history and mastery are stored locally, separately from portable settings and records.
 
 Run `node scripts/verify/journal.mjs` against a built dist to exercise the controls and verify that replay cannot add another result.
+
+### Warden drills and builds
+
+In Sandbox select Cleave, Leap or Barrage to go straight to the wave 5 Warden. The normal choice of attack is replaced for the drill. A response is the first dash or slash within 1.5 s of a windup, excluding held slash. Confirmed parry contacts are separate. Selecting a different wave returns the boss to normal. Save build stores your extra blade, starting formation and paired blessings locally. The codex previews their effects. A relic description shows the potential of the chosen blade, not a guaranteed unlock.
+
+Settings → Picture → Ink finish adds a tapered stroke and a half-second wash to the last cut. The setting defaults off, respects reduced motion, and requires flashes to be enabled.

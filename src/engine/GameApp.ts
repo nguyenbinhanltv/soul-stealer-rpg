@@ -155,6 +155,7 @@ export class GameApp implements GameCommands {
   private readonly frameInfo: FrameInfo = { dt: 0, simDt: 0, time: 0, alpha: 0, foeAlpha: 0, foeDt: 0 };
   /** Real seconds of slow motion left. */
   private slowLeft = 0;
+  private inkLeft = 0;
   /** The bosses whose entrance he has seen in this run. */
   private readonly presented = new Set<EnemyKind>();
   /** Seconds until the end of a duel is announced, and how it was won. */
@@ -731,6 +732,7 @@ export class GameApp implements GameCommands {
     this.sound.setOutput(settings.output);
     this.rig.focusTarget = settings.focusTarget;
     this.env.adaptiveMirror = settings.adaptive;
+    this.env.finisher = settings.finisher && !this.motion.matches && settings.flashes !== 'off';
     this.env.patterns = settings.patterns;
     this.env.accents = settings.accents;
     this.sound.setVolumes(settings.music / 100, settings.effects / 100);
@@ -942,6 +944,7 @@ export class GameApp implements GameCommands {
       }
       while (this.accumulator >= TICK && steps < MAX_STEPS && !this.held) {
         const input = this.nextInput();
+        if (input.dash) this.training?.respond(this.sim.state.tick);
         this.training?.coach(this.sim.state.tick, this.sim.state.player, input.slash);
         this.sim.step(input);
         this.batches.push(this.sim.drainEvents());
@@ -981,6 +984,8 @@ export class GameApp implements GameCommands {
     for (const events of this.batches) {
       const delay = Math.min(0.032, batch++ * TICK);
       for (const event of events) {
+        if (event.type === 'lastStroke' && this.env.finisher) this.inkLeft = 0.5;
+        if (event.type === 'runStart' || event.type === 'biome') this.inkLeft = 0;
         if (this.playback) {
           if (event.type === 'biome') this.react(event);
           this.sound.onEvent(event, state, false, delay);
@@ -989,6 +994,7 @@ export class GameApp implements GameCommands {
         }
         const unseen = event.type === 'enemyWindup' && !this.rig.presenting && this.sight.isBeyond(event.x, 1, event.z);
         if (unseen) this.explain('beyond', 'Sát Khí', 'An arrow at the edge: a blow is coming from there');
+        if (this.training && event.type === 'enemyWindup' && event.attack === this.hud.get().practice?.pattern) this.training.beginWindup(state.tick);
         if (this.training && event.type === 'parry') this.training.parries++;
         this.ledger.onEvent(event);
         this.react(event);
@@ -1012,6 +1018,10 @@ export class GameApp implements GameCommands {
     this.stillness.show(this.post.feedback, this.camera, this.settings.looks ? 1 : 0.15);
 
     const { feedback } = this.post;
+    if (this.inkLeft > 0 && this.env.finisher && state.phase === 'playing') {
+      this.inkLeft = Math.max(0, this.inkLeft - dt);
+      feedback.ink = Math.max(feedback.ink, SHARE[this.settings.flashes] * 0.7 * Math.sin(this.inkLeft * Math.PI * 2));
+    }
     feedback.hurt = Math.max(0, feedback.hurt - dt * 1.8);
     const hp = state.player.hp / state.player.maxHp;
     const drain = state.phase === 'dead' ? 0.75 : state.phase === 'playing' && hp < 0.3 ? (0.3 - hp) * 1.4 : 0;
