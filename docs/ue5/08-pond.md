@@ -26,3 +26,7 @@ Các mốc này chỉ dùng để thử trận cận chiến, tách khỏi lư�
 ## Khóa mục tiêu cho kiếm bay
 
 Tự khóa địch gần nhất trong 13 m, đổi địch khi gần hơn quá 1,2 m. Nút đổi mục tiêu chọn theo góc quanh ronin, kể cả ở đúng 13 m, và giữ khóa thủ công đến 14,5 m. Địch chết hoặc qua biên thì tự chọn lại. Trong trận thường, đích chém tay do luật cận chiến chọn riêng. Đã thử đổi đích mỗi 20 tick và kiểm tra thêm ở biên cùng độ lệch 1 mm. Vẫn nhận đủ hai hồn ở tick 386.
+
+## Song Kiếm xuất phát
+
+Đã đối chiếu 3.600 tick bay theo đội hình Khổng Tước, bao gồm đổi hướng và thu cánh khi lướt. Thử riêng 48 tình huống cho Nguyệt Đao và Kinh Lôi cấp 1, hai phía và ba làn. So từng tick vị trí, hướng, vận tốc, góc cuộn, độ xoay, mốc chạm, dừng và trở lại với các hàm trong `src/game/flight.ts`. Đích đổi vị trí khi kiếm đang bay và người chơi di chuyển khi gọi về. Đã kiểm tra thu sớm và chạm biên. Đây là phép thử quỹ đạo, chưa xác minh sát thương của kiếm bay trong trận.
