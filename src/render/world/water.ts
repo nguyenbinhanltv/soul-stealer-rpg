@@ -650,7 +650,11 @@ export function createWater(ctx: RenderContext): SceneSystem {
       const on = quality.reflection > 0;
       if (on === 'REFLECT' in material.defines) return;
       if (on) material.defines.REFLECT = '';
-      else delete material.defines.REFLECT;
+      else {
+        delete material.defines.REFLECT;
+        // Three lazily allocates it again on the next reflected frame.
+        target.dispose();
+      }
       material.needsUpdate = true;
     },
     dispose() {

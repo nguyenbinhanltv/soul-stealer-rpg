@@ -119,6 +119,8 @@ export class GameApp implements GameCommands {
   /** Everybody in the book, in every wave and in every duel can be shown. */
   private complete = false;
   private raf = 0;
+  private framesEnabled = false;
+  private contextGeneration = 0;
   private last = 0;
   private polled = 0;
   private time = 0;
@@ -232,6 +234,8 @@ export class GameApp implements GameCommands {
         event.preventDefault();
         this.pause();
         this.lost = true;
+        this.contextGeneration++;
+        this.framesEnabled = false;
         cancelAnimationFrame(this.raf);
         this.saveBest();
         this.sound.sleep(true);
@@ -250,7 +254,10 @@ export class GameApp implements GameCommands {
       'visibilitychange',
       () => {
         this.sound.sleep(document.hidden || this.lost);
-        if (document.hidden) this.pause();
+        if (document.hidden) {
+          this.pause();
+          cancelAnimationFrame(this.raf);
+        } else if (this.framesEnabled) this.startFrames();
       },
       options,
     );
@@ -304,8 +311,7 @@ export class GameApp implements GameCommands {
       if (this.lost) return;
       this.rig.snap();
       this.hud.set({ screen: 'title', progress: 1 });
-      this.last = performance.now();
-      this.raf = requestAnimationFrame(this.tick);
+      this.startFrames();
       void this.loadLate(assets, actors.loadBosses);
     } catch (error) {
       if (this.disposed || this.lost) return;
@@ -363,7 +369,7 @@ export class GameApp implements GameCommands {
 
   /** Goes on where the loss of the graphics context broke off. three uploads everything again by itself. */
   private async recover(): Promise<void> {
-    const { interrupted } = this;
+    const { interrupted, contextGeneration } = this;
     if (!interrupted || this.disposed) return;
     this.meter.onContextRestored();
     // The inspector may have been opened meanwhile.
@@ -373,13 +379,20 @@ export class GameApp implements GameCommands {
     this.frame(0, false);
     await this.post.compile(this.scene, this.camera);
     // It may be gone again by now.
-    if (this.disposed || this.lost) return;
+    if (this.disposed || this.lost || contextGeneration !== this.contextGeneration) return;
     this.frame(0);
     if (this.lost) return;
     this.sound.sleep(document.hidden);
     this.hud.set({ screen: interrupted, error: null });
-    this.last = performance.now();
-    this.raf = requestAnimationFrame(this.tick);
+    this.interrupted = null;
+    this.startFrames();
+  }
+
+  private startFrames(): void {
+    cancelAnimationFrame(this.raf);
+    this.last = this.polled = performance.now();
+    this.framesEnabled = true;
+    if (!document.hidden) this.raf = requestAnimationFrame(this.tick);
   }
 
   // --- Commands from the interface ---------------------------------------
@@ -725,6 +738,7 @@ export class GameApp implements GameCommands {
   // --- Frame loop ------------------------------------------------------------
 
   private readonly tick = (now: number): void => {
+    if (!this.framesEnabled || document.hidden) return;
     this.raf = requestAnimationFrame(this.tick);
     // Whoever walks through a menu with a gamepad is heard at once, however seldom it is drawn.
     this.input.poll(Math.min(0.1, Math.max(0, (now - this.polled) / 1000)));
@@ -1350,6 +1364,7 @@ export class GameApp implements GameCommands {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.framesEnabled = false;
     Flinch.share = 1;
     cancelAnimationFrame(this.raf);
     this.abort.abort();
@@ -1363,6 +1378,8 @@ export class GameApp implements GameCommands {
     this.meter.dispose();
     this.env.dispose();
     this.assets?.dispose();
+    this.assets = null;
+    this.ctx = null;
     this.scene.clear();
     this.renderer.dispose();
     this.renderer.forceContextLoss();

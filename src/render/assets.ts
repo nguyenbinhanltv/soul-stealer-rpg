@@ -58,6 +58,7 @@ interface Manifest {
 type Report = (fraction: number) => void;
 
 export class LoadedAssets implements AssetLibrary {
+  private disposed = false;
   private readonly gltfs = new Map<AssetName, GLTF>();
   private readonly loader = new GLTFLoader().register(pictures);
 
@@ -120,7 +121,10 @@ export class LoadedAssets implements AssetLibrary {
             onProgress(received / total);
           }
           if (size !== bytes) throw new Error(`${file} is incomplete. Reload to retry.`);
-          gltfs.set(name, await loader.parseAsync(buffer.buffer, ''));
+          const model = await loader.parseAsync(buffer.buffer, '');
+          // An in-flight decoder can finish after the library was torn down.
+          if (this.disposed) this.release([model]);
+          else gltfs.set(name, model);
         } catch (error) {
           stop.abort(error); // only the first reason counts
         }
@@ -172,9 +176,15 @@ export class LoadedAssets implements AssetLibrary {
   }
 
   dispose(): void {
+    this.disposed = true;
+    this.release(this.gltfs.values());
+    this.gltfs.clear();
+  }
+
+  private release(models: Iterable<GLTF>): void {
     const geometries = new Set<BufferGeometry>();
     const materials = new Set<Material>();
-    for (const { scene } of this.gltfs.values()) {
+    for (const { scene } of models) {
       scene.traverse((o) => {
         if (!(o instanceof Mesh)) return;
         geometries.add(o.geometry);
@@ -190,7 +200,6 @@ export class LoadedAssets implements AssetLibrary {
       // A bitmap holds memory of its own until it is closed.
       (t.image as ImageBitmap).close();
     }
-    this.gltfs.clear();
   }
 
   private gltf(asset: AssetName): GLTF {
