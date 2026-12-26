@@ -4,6 +4,11 @@ What was added after the first release, newest first, and what may come next.
 
 ## Done
 
+### Sandbox and listening profiles
+
+- The sword icon on the title opens [Sandbox](playtest.md). It uses a fixed seed and keeps training separate from the book and competitive runs.
+- Picture settings can add a finer stroke along the katana tip and folded crests on elite enemies. Sound settings include phone and headphone equalization. Both start with the original presentation.
+
 ### 2026-12-26: Thu Phong, the wind of autumn
 
 - After winter, autumn has a law of its own as well. Every six to nine seconds a gust rises. For 1.4 seconds only the leaves run ahead of it, in a front that comes in from where the wind does, and then it blows for 3.4.
@@ -721,7 +726,3 @@ What was added after the first release, newest first, and what may come next.
 - New: ground circle and spray, ribbons along the edges, three sounds, a prompt over the fan, a notch on the fervor bar, a touch button, a wider camera while it turns.
 - Rules in `src/game/wheel.ts`, numbers in `WHEEL` (`src/game/config.ts`), light in `src/render/vfx/wheel.ts`, tests in `tests/wheel.test.ts`.
 - Balance over 120 bot runs: zones 1, 2 and 3 are won in 99, 87 and 55 % (before: 98, 77 and 50 %). The wheel deals 19 % of all damage.
-
-## Ideas
-
-- A sandbox to try things out in (11 of 20). The inspector that was to go with it is there.
