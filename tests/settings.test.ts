@@ -127,3 +127,9 @@ describe('the colour of warnings', () => {
     for (const color of ALLOWED.warning) expect(css).toContain(`#${setWarning(color).getHexString()}`);
   });
 });
+
+it('defaults to the original picture and equalization and remembers explicit choices', () => {
+  expect(settingsOf({}, DEVICE)).toMatchObject({ output: 'flat', accents: false });
+  writeChosen({ output: 'phone', accents: true });
+  expect(settingsOf(readChosen(), DEVICE)).toMatchObject({ output: 'phone', accents: true });
+});
