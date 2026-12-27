@@ -9,8 +9,9 @@ import { KHRMeshQuantization } from '@gltf-transform/extensions';
 import { io } from '../assets/lib.mjs';
 
 const dir = process.argv[2];
-const expected = 'b446afb29a5a66a81dcfb24d0bf330b55da24aa3dd5ec33b32ce3abc998016a9';
-const glb = readFileSync(join(dir, 'Input/blades.glb'));
+const one = process.argv[3] === '--onesword';
+const expected = one ? 'db17a6b4557fe6588c510da6d567e602a137b033dda760a4596051ee27d2f219' : 'b446afb29a5a66a81dcfb24d0bf330b55da24aa3dd5ec33b32ce3abc998016a9';
+const glb = readFileSync(join(dir, one ? 'Input/onesword.glb' : 'Input/blades.glb'));
 assert.equal(createHash('sha256').update(glb).digest('hex'), expected);
 const root = (await io.readBinary(glb)).getRoot();
 const out = new Document(), scene = out.createScene('Steel'), buffer = out.createBuffer();
@@ -43,8 +44,10 @@ function take(indices, prim) {
   return result.setIndices(out.createAccessor().setType('SCALAR').setArray(new Uint16Array(flat)).setBuffer(buffer));
 }
 
-for (const family of ['slash', 'pierce', 'crush']) for (let tier = 1; tier <= 3; tier++) {
-  const id = 'blade_' + family + '_' + tier;
+const ids = one ? ['blade_one'] : ['slash', 'pierce', 'crush'].flatMap(
+  family => [1, 2, 3].map(tier => 'blade_' + family + '_' + tier),
+);
+for (const id of ids) {
   const node = root.listNodes().find(o => o.getName() === id);
   const parts = node.getExtras().pieces ?? [];
   assert.equal(parts.length % 13, 0);
@@ -105,7 +108,25 @@ for (const mesh of check) {
   ];
   assert.deepEqual(mesh.listPrimitives().map(p => p.getMaterial().getName()), info.surfaces);
 }
+function silhouette(name) {
+  const node = root.listNodes().find(n => n.getName() === name);
+  assert.equal(node.getMesh().listPrimitives().length, 1);
+  const p = node.getMesh().listPrimitives()[0];
+  const pos = p.getAttribute('POSITION'), uv = p.getAttribute('TEXCOORD_0'), k = p.getAttribute('_PIECE');
+  assert.equal(p.getMode(), 4);
+  const vertices = Array.from({ length: pos.getCount() }, (_, i) => {
+    const [x,y,z] = pos.getElement(i, []), piece = k.getScalar(i);
+    assert(z === 0 && (piece === 0 || (name === 'light_one' && piece === 1)));
+    const row = [x, y, ...uv.getElement(i, []), piece].map(Math.fround);
+    assert(row.every(Number.isFinite));
+    return row;
+  });
+  const indices = Array.from(p.getIndices().getArray());
+  assert(indices.length % 3 === 0 && indices.every(i => i < vertices.length));
+  return { vertices, indices };
+}
+const extras = one ? { ghosts: silhouette('ghosts'), light: silhouette('light_one') } : {};
 writeFileSync(join(dir, 'pieces.glb'), binary, { flag: 'wx' });
 const digest = createHash('sha256').update(binary).digest('hex');
-writeFileSync(join(dir, 'pieces.json'), JSON.stringify({ blades: expected, digest, forms, total, meshes }) + '\n', { flag: 'wx' });
+writeFileSync(join(dir, 'pieces.json'), JSON.stringify({ blades: expected, digest, forms, total, meshes, ...extras }) + '\n', { flag: 'wx' });
 console.log('Blade parts:', check.length, 'meshes,', total, 'steel triangles');
