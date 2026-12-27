@@ -56,3 +56,6 @@ key.properties
 
 # Reflective water for the high and medium profiles.
 /HonKiem/Content/PondMirror/
+
+# Instanced foliage effects generated from weather.ts.
+/HonKiem/Content/PondPetals/

@@ -154,6 +154,11 @@ def main():
             run('mirror', sys.executable, 'scripts/ue5/mirror.py', '--engine', str(engine.parent), '--install')
         if not (mirror / 'PondReflection.uasset').is_file():
             sys.exit(f'Incomplete PondMirror at {mirror}')
+        petals = content / 'PondPetals'
+        if not petals.exists():
+            run('petals', sys.executable, 'scripts/ue5/petals.py', '--engine', str(engine.parent), '--install')
+        if not all((petals / name).is_file() for name in ('Falling.uasset', 'Floating.uasset')):
+            sys.exit(f'Incomplete PondPetals at {petals}')
     if args.package and args.target == 'Mac':
         run('interface', 'node', 'scripts/ue5/interface.mjs', '--install')
     limit = [f'-MaxParallelActions={args.jobs}'] if args.jobs else []
