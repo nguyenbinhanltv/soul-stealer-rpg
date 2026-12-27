@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "PondLens.h"
 #include "PondRoninMotion.h"
 #include "PondTouch.h"
 #include "Sim/PondRound.h"
@@ -31,6 +32,7 @@ class FPondMatch
 {
 public:
     hk::PondRound Round;
+    FPondLens Lens;
     hk::CombatClock Clock;
     FPondTouch Touch;
     hk::PondInput Keys;

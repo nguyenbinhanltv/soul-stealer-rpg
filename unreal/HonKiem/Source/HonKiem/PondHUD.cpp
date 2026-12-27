@@ -10,6 +10,7 @@
 #include "Fonts/CompositeFont.h"
 #include "Fonts/SlateFontInfo.h"
 #include "GameFramework/PlayerController.h"
+#include "Misc/CommandLine.h"
 #include "Misc/Paths.h"
 
 namespace
@@ -168,6 +169,16 @@ void APondHUD::DrawHUD()
         return;
     }
     const float Width = Canvas->SizeX, Height = Canvas->SizeY;
+#if !UE_BUILD_SHIPPING
+    if (Match->Round.Tick == 0 && Match->Intro && FParse::Param(FCommandLine::Get(), TEXT("HonKiemMeasureInk")))
+    {
+        const FVector Aim = Scene->WorldPoint(FVector(0, 0, 90));
+        const FVector Up(-FMath::Sin(0.82), 0, FMath::Cos(0.82));
+        const FVector Center = Project(Aim), Above = Project(Aim + Up * 100);
+        UE_LOG(LogTemp, Display, TEXT("Pond projection %.0fx%.0f centre %.4f %.4f px/m %.5f"),
+               Width, Height, Center.X, Center.Y, Center.Y - Above.Y);
+    }
+#endif
     FMargin Pad(0);
     if (FSlateApplicationBase::IsInitialized())
         FSlateApplicationBase::Get().GetSafeZoneSize(Pad, FVector2D(Width, Height));

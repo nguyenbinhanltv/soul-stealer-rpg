@@ -60,6 +60,7 @@ void FPondMatch::ResetInput()
 bool FPondMatch::Start(bool Automatic)
 {
     Round.Restart(12345, {-1.8, 5}, {2.4, 6.5}, Automatic);
+    Lens = {};
     Frame = {};
     Clock = {};
     Cues.Reset();

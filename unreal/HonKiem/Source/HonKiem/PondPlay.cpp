@@ -100,6 +100,7 @@ void APondScene::RunMatch(double Dt)
     const double Elapsed = bRoundCapture ? hk::TickSeconds : Dt;
     if (!Match->Advance(Elapsed, FPlatformTime::Seconds() * 1000.0, bRoundCapture && TestRound != 1))
         return Fail();
+    Match->Lens.Update(*Match, Elapsed);
     Audio->Update(this, *Match);
     Ink->Update(*Match);
 
