@@ -98,6 +98,27 @@ class RestoreTests(unittest.TestCase):
             self.apply(data)
         self.assertEqual((self.content / 'PondWisp/sample.uasset').read_bytes(), b'local')
 
+    def test_offline_initial_590_still_checks_the_inventory(self):
+        data = self.modern()
+        with patch.object(restore, 'INITIAL_590', hashlib.sha256(data).hexdigest()):
+            self.assertEqual(restore.restore(data, self.project), list(restore.FOLDERS))
+            self.assertEqual(restore.restore(data, self.project), [])
+        damaged = self.modern(damage=True)
+        with patch.object(restore, 'INITIAL_590', hashlib.sha256(damaged).hexdigest()):
+            with self.assertRaisesRegex(ValueError, 'scene mismatch'):
+                restore.restore(damaged, self.project)
+
+    def test_github_rejects_a_valid_but_outdated_snapshot(self):
+        data = self.modern()
+        with patch.object(restore, 'INITIAL_590', hashlib.sha256(data).hexdigest()), \
+                patch.object(restore, 'PROJECT', self.project), \
+                patch.object(restore.subprocess, 'check_output', return_value=data), \
+                patch('sys.argv', ['restore.py']), patch('sys.stderr', new_callable=io.StringIO) as err:
+            with self.assertRaises(SystemExit):
+                restore.main()
+            self.assertIn('SHA-256 mismatch', err.getvalue())
+        self.assertEqual(list(self.content.iterdir()), [])
+
     def test_invalid_scene_never_installs(self):
         for change in [dict(version=[5, 6, 1]), dict(damage=True), dict(omit='PondStorm')]:
             with self.subTest(change=change), self.assertRaises(ValueError):

@@ -4,7 +4,7 @@ Dùng **UE 5.9.0** và nhánh `main` mới nhất. Ưu tiên U02, U07 và Win64 
 
 ## 1. Khôi phục sân hồ
 
-Cần Git, Python 3.11 trở lên và quyền xem [gói Editor nháp](https://github.com/nguyenbinhanltv/soul-stealer-rpg/releases/tag/untagged-fb87719525ee749d6d5f). Dùng GitHub CLI đã đăng nhập hoặc tải ZIP bằng trình duyệt. Giữ thư mục cũ nếu còn công việc local. Để tránh trùng nội dung UE 5.6, clone vào đường dẫn mới, ngắn.
+Cần Git, Python 3.11 trở lên và quyền xem [gói Editor nháp](https://github.com/nguyenbinhanltv/soul-stealer-rpg/releases/tag/untagged-1e28b895f3765d024505). Dùng GitHub CLI đã đăng nhập hoặc tải ZIP bằng trình duyệt. Giữ thư mục cũ nếu còn công việc local. Để tránh trùng nội dung UE 5.6, clone vào đường dẫn mới, ngắn.
 
 ```powershell
 git clone -b main https://github.com/nguyenbinhanltv/soul-stealer-rpg.git HK
@@ -19,13 +19,15 @@ if ($LASTEXITCODE -ne 0) { throw 'Kiểm tra quyền tải và nội dung local'
 Nếu có ZIP, bỏ qua `gh auth status` và dùng lệnh sau để khôi phục ngoại tuyến.
 
 ```powershell
-python scripts/ue5/restore.py "$HOME\Downloads\HonKiem-UE590-Content-7b4bad5.zip"
+python scripts/ue5/restore.py "$HOME\Downloads\HonKiem-UE590-Content-48c30a0.zip"
 if ($LASTEXITCODE -ne 0) { throw 'Kiểm tra tệp ZIP và nội dung local' }
 ```
 
-[restore.py](../../scripts/ue5/restore.py) xác minh SHA-256 `4ba54b1d561cdc782443db93df8514d727687fcfceb579e0104c2d80d0fb8227` trước khi giải nén. Kết quả bắt đầu bằng `Verified UE 5.9.0`. Gói chứa 287 tệp trong 22 thư mục dưới `unreal/HonKiem/Content`, gồm 270 tài sản UE, 11 JSON, bốn phông và hai giấy phép. Đã tạo mới bằng UE 5.9.0, kiểm tra 127 gói của cảnh, tải lại từ GitHub và so từng tệp trên Mac. Chạy lại với cùng dữ liệu in `already present`. Nếu gặp tệp khác nội dung, công cụ dừng trước khi cài bất kỳ thư mục nào.
+[restore.py](../../scripts/ue5/restore.py) xác minh SHA-256 `07111aa96d741a9e38da664d5ab80369fd3c19205b474675a36370312781ece9` trước khi giải nén. Kết quả bắt đầu bằng `Verified UE 5.9.0`. Gói chứa 287 tệp trong 22 thư mục dưới `unreal/HonKiem/Content`, gồm 270 tài sản UE, 11 JSON, bốn phông và hai giấy phép. Đã tạo mới bằng UE 5.9.0, kiểm tra 127 gói của cảnh, tải lại từ GitHub và so từng tệp trên Mac. Chạy lại với cùng dữ liệu in `already present`. Nếu gặp tệp khác nội dung, công cụ dừng trước khi cài bất kỳ thư mục nào.
 
-Bản cũ `HonKiem-UE5-Content-e1f1f5a.zip` có 158 tệp của UE 5.6.1. Công cụ vẫn đọc bản cũ khi chỉ rõ đường dẫn cho công việc đối chiếu. Dùng riêng một thư mục nếu cần khôi phục mốc này. Không ghép hai gói hoặc đưa nội dung sinh ra, chứng chỉ hay khóa ký vào Git.
+Gói mặc định tại `48c30a0` có vân và lớp đá ướt của [PR #204](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/204). Nếu cần đối chiếu hình ảnh trước thay đổi, chỉ rõ đường dẫn tới [gói UE 5.9.0 đầu tiên](https://github.com/nguyenbinhanltv/soul-stealer-rpg/releases/tag/untagged-fb87719525ee749d6d5f) khi chạy lệnh ngoại tuyến trong bản sao sạch khác.
+
+Bản cũ `HonKiem-UE5-Content-e1f1f5a.zip` có 158 tệp của UE 5.6.1. Công cụ vẫn đọc bản cũ khi chỉ rõ đường dẫn cho công việc đối chiếu. Dùng riêng một thư mục nếu cần khôi phục mốc này. Không ghép các gói hoặc đưa nội dung sinh ra, chứng chỉ hay khóa ký vào Git.
 
 [Gói Mac tại mốc nâng cấp](https://github.com/nguyenbinhanltv/soul-stealer-rpg/releases/tag/untagged-f02427bd33ee1661cecf) dùng cho Apple Silicon. Gói này có một đợt chơi trực tiếp. Tính năng mở đợt hai từ Begin nằm trong [PR #200](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/200). Trên PC chỉ cần gói nội dung Editor. Giao diện React trong WKWebView hiện chỉ có trên gói Mac Development. Cửa sổ Editor và Win64 dùng HUD thử nghiệm của UE.
 
