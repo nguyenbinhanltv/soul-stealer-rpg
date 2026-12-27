@@ -380,7 +380,13 @@ export class WorldGame {
       const move = this.travel(c, port);
       this.trips.add(move);
       move.catch((e) => this.error(c, e)).finally(() => this.trips.delete(move));
-    } else port.send({ op: 'action', id: c.id, request: d });
+    } else
+      port.send({
+        op: 'action',
+        id: c.id,
+        request: d,
+        ...(arg.startsWith('run:') ? { party: this.parties.ids(c.id) } : {}),
+      });
   }
   private async travel(leader: Client, source: RegionPort) {
     const from = leader.area,

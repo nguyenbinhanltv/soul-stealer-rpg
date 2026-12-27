@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { court } from '../world/runs';
 import { WorldCompanions } from './worldCompanions';
 import { WorldActor, WorldCast } from './worldActor';
 import { Governor, QUALITY, settingsFor, stepsOf } from './quality';
@@ -253,10 +254,11 @@ export class WorldView {
   }
   receive(frame: Frame, self: Pose) {
     this.stamp = performance.now();
-    const fresh = this.lastArea !== frame.area;
+    const sceneId = frame.area + (frame.run?.boss ?? '');
+    const fresh = this.lastArea !== sceneId;
     if (fresh) {
       this.motion.reset();
-      this.lastArea = frame.area;
+      this.lastArea = sceneId;
       this.flashes = [];
       this.effects.clear();
       this.blades.clearMotion();
@@ -415,12 +417,26 @@ export class WorldView {
     // Keep a short border between seasons, so pacing across a path never restarts a transition.
     const west = p.x < (env.biome === 'summer' ? -24 : -32);
     const north = p.z < (env.biome === 'autumn' ? 24 : 16);
-    const season = area === 'lake' ? 'winter' : west ? 'summer' : north ? 'autumn' : 'spring';
+    const season = frame.run
+      ? frame.run.kind === 'kiln'
+        ? 'autumn'
+        : 'winter'
+      : area === 'lake'
+        ? 'winter'
+        : west
+          ? 'summer'
+          : north
+            ? 'autumn'
+            : 'spring';
     if (env.biome !== season && !env.turning) env.setBiome(season, p.x, p.z, true);
     env.update(dt);
     this.weather.update();
     const delta = 1 - Math.exp(-dt * 12);
     this.look.set(p.x, 0, p.z);
+    if (frame.run) {
+      this.look.x += Math.max(-2.2, Math.min(2.2, (court.x - p.x) * 0.37));
+      this.look.z += Math.max(-3.2, Math.min(1.7, (court.z - p.z) * 0.56));
+    }
     this.eye.lerp(this.look, this.eye.distanceTo(this.look) > 5 ? 1 : delta);
     const quiet = this.settings.looks && !frame?.combat && distance(p, origin) < 5;
     let target = quiet ? arenaShots.quiet : arenaShots.play;
@@ -430,7 +446,7 @@ export class WorldView {
     const shot = this.shot;
     for (const k of ['pitch', 'distance', 'lift', 'fov'] as const)
       shot[k] = T.MathUtils.damp(shot[k], target[k], quiet ? 2 : 4, dt);
-    const zoom = this.w < this.h ? 1.45 : 1;
+    const zoom = this.w < this.h ? 1.45 : frame.run ? 1.14 : 1;
     this.camera.position.set(
       this.eye.x,
       shot.lift + Math.sin(shot.pitch) * shot.distance * zoom,
@@ -499,6 +515,15 @@ export class WorldView {
       frame.combat && [...link.actors.values()].filter((a) => a.kind === 'ronin' && distance(p, a) < 8).length >= 6;
     const gateRisk = [...this.threats.active].some(([id]) => link.actors.get(id)?.kind === 'gate');
     const falling = this.fallingBamboo(frame.trees, p);
+    if (frame.run) {
+      this.ring(court, 12, ink + '66', 1.5);
+      for (const m of frame.run.marks) {
+        const color = m.done ? jade : '#f1cc88',
+          [x, y] = this.project(m, 0.25);
+        this.ring(m, 1.9, color, m.done ? 1 : 2, !m.done);
+        if (this.placeLabel(x, y + 18, 90, 22)) this.text((m.done ? '◆ ' : '◇ ') + m.label, x, y + 18, color, 14);
+      }
+    }
     if (frame.ward) this.ring(frame.ward, 0.67, jade, 1.8);
     if (gateRisk || falling) {
       const [x, y] = this.project(p, 2.1);

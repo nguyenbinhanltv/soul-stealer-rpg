@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { WorldApp } from '../engine/WorldApp';
 import type { LoadedAssets } from '../render/assets';
 import { PLAYER } from '../game/config';
+import { expeditions } from '../world/runs';
 import { bladeTier, current, level, thresholds } from '../world/build';
 import { HZ, type Frame, type Signal } from '../world/protocol';
 import { distance, marks, places, toward } from '../world/shore';
@@ -196,11 +197,25 @@ export default function World({ assets }: { assets: LoadedAssets }) {
     });
   }
   const fields = hero && frame && self ? { hero, frame, self, send } : null;
-  const nearby = fields ? localActions(fields) : [];
-  const actions: [string, string][] =
-    hero?.journey?.active && nearby.length > 1
-      ? [['near', nearby[0][0] === 'train' ? 'Hình nhân' : nearby[0][1] + '…']]
-      : nearby;
+  const run = frame?.run;
+  useLayoutEffect(() => {
+    if (run) {
+      trail.current = [];
+      setMenu('');
+      tell('');
+    }
+  }, [run?.boss]);
+  const nearby = run || frame?.lobby ? [] : fields ? localActions(fields) : [];
+  const actions: [string, string][] = run?.choice
+    ? [
+        ['run:boat', 'Giữ thuyền'],
+        ['run:bell', 'Phá chuông'],
+      ]
+    : frame?.lobby
+      ? [['runs', 'Xác nhận nhóm']]
+      : hero?.journey?.active && nearby.length > 1
+        ? [['near', nearby[0][0] === 'train' ? 'Hình nhân' : nearby[0][1] + '…']]
+        : nearby;
   const gathering =
     team &&
     team.members.length > 1 &&
@@ -226,7 +241,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
       return;
     }
     if (k === 'Escape') return menu ? back() : panel('help');
-    if (k === 'interact' && actions[0] && !menu && !frame.combat && self?.hp) interact(actions[0][0]);
+    if (k === 'interact' && actions[0] && !menu && (!frame.combat || run) && self?.hp) interact(actions[0][0]);
     if (k === 'map' || k === 'forge' || k === 'party') panel(k);
   };
   const [target, task] = fields ? quest(fields.hero, fields.frame, fields.self) : ['', ''];
@@ -261,7 +276,8 @@ export default function World({ assets }: { assets: LoadedAssets }) {
     next = thresholds[rank];
   const xp = hero && next ? (hero.xp - prev) / (next - prev) : 1;
   const gate = frame?.area === 'shore' && self && distance(self, places.gate) < 25;
-  const guardian = self && actors.find((a) => a.kind === 'warden' && distance(a, self) < 24);
+  const foes = run ? actors.filter((a) => a.kind !== 'ronin') : [];
+  const guardian = run ? foes[0] : self && actors.find((a) => a.kind === 'warden' && distance(a, self) < 24);
   const challenge = frame?.warden && 'count' in frame.warden ? frame.warden : undefined;
   const waiting =
     frame?.warden && 'wait' in frame.warden && (pinId === 'boss' || (self && distance(self, places.boss) < 12));
@@ -320,7 +336,9 @@ export default function World({ assets }: { assets: LoadedAssets }) {
               <div className="hud__top">
                 <div className="hud__status">
                   <section className="wave">
-                    <p className="wave__title display">{frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ'}</p>
+                    <p className="wave__title display">
+                      {run ? expeditions[run.kind].name : frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ'}
+                    </p>
                     <ol className="wave__marks" aria-label={martial?.title ?? 'Cấp ' + rank}>
                       {(martial ? (martial.final ? [0] : [0, 1, 2]) : thresholds).map((t, i) => (
                         <li
@@ -336,35 +354,44 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                         />
                       ))}
                     </ol>
-                    {dest && (
-                      <button
-                        className="wave__detail world-track"
-                        onClick={() => (frame.walking || trip ? send('halt') : panel('map'))}
-                      >
+                    {run ? (
+                      <button className="wave__detail world-track" onClick={() => openPage('runs')}>
                         <span className="wave__season display-italic">
-                          {trip
-                            ? 'Tự săn · ' +
-                              (trip.state === 'về bến'
-                                ? 'Về bến'
-                                : (trip.camp < 6 ? 'Trúc ' : 'Chuông ') + ((trip.camp % 6) + 1)) +
-                              ' · ' +
-                              Math.ceil(trip.seconds / 60) +
-                              '′'
-                            : dest.label}
+                          Ải {run.step + 1} · {Math.floor(run.seconds / 60)}′{String(run.seconds % 60).padStart(2, '0')}
                         </span>
-                        <span>
-                          {frame.walking || trip ? (
-                            'Dừng'
-                          ) : atDestination ? (
-                            'Đã đến'
-                          ) : (
-                            <>
-                              <i style={{ transform: 'rotate(' + (-toward(self, dest) + Math.PI) + 'rad)' }}>↑</i>{' '}
-                              {Math.ceil(distance(self, dest))} m
-                            </>
-                          )}
-                        </span>
+                        <span>Rời ải</span>
                       </button>
+                    ) : (
+                      dest && (
+                        <button
+                          className="wave__detail world-track"
+                          onClick={() => (frame.walking || trip ? send('halt') : panel('map'))}
+                        >
+                          <span className="wave__season display-italic">
+                            {trip
+                              ? 'Tự săn · ' +
+                                (trip.state === 'về bến'
+                                  ? 'Về bến'
+                                  : (trip.camp < 6 ? 'Trúc ' : 'Chuông ') + ((trip.camp % 6) + 1)) +
+                                ' · ' +
+                                Math.ceil(trip.seconds / 60) +
+                                '′'
+                              : dest.label}
+                          </span>
+                          <span>
+                            {frame.walking || trip ? (
+                              'Dừng'
+                            ) : atDestination ? (
+                              'Đã đến'
+                            ) : (
+                              <>
+                                <i style={{ transform: 'rotate(' + (-toward(self, dest) + Math.PI) + 'rad)' }}>↑</i>{' '}
+                                {Math.ceil(distance(self, dest))} m
+                              </>
+                            )}
+                          </span>
+                        </button>
+                      )
                     )}
                   </section>
                   <section className="rank">
@@ -386,17 +413,23 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                       text={martial?.meter ?? hero.xp + ' XP'}
                     />
                     <p className="rank__goal">
-                      {waiting && !frame.combat
-                        ? 'Thạch Vệ · ' + wardenStatus(frame.warden)
-                        : campWait && !frame.combat && !gate
-                          ? 'Bãi hồi sau khoảng ' + campWait + ' giây'
-                          : frame.ward
-                            ? 'Trấn Lộ · ' +
-                              Math.ceil(frame.ward.left / HZ) +
-                              ' giây · ' +
-                              Math.ceil(distance(self, frame.ward)) +
-                              ' m'
-                            : (frame.petHint ?? task)}
+                      {run
+                        ? self.hp
+                          ? run.shield
+                            ? 'Phá thế · ' + run.alive + ' người'
+                            : 'Tấn công · ' + run.alive + ' người'
+                          : 'Đã gục · Chờ đồng đội'
+                        : waiting && !frame.combat
+                          ? 'Thạch Vệ · ' + wardenStatus(frame.warden)
+                          : campWait && !frame.combat && !gate
+                            ? 'Bãi hồi sau khoảng ' + campWait + ' giây'
+                            : frame.ward
+                              ? 'Trấn Lộ · ' +
+                                Math.ceil(frame.ward.left / HZ) +
+                                ' giây · ' +
+                                Math.ceil(distance(self, frame.ward)) +
+                                ' m'
+                              : (frame.petHint ?? task)}
                     </p>
                     <p className="rank__power">
                       {hero.ash} tro　·　{hero.seals} ấn
@@ -405,10 +438,10 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                 </div>
                 {guardian && (
                   <section className="boss">
-                    <h2 className="boss__name display">Thạch Vệ</h2>
+                    <h2 className="boss__name display">{run?.boss ?? 'Thạch Vệ'}</h2>
                     <div className="boss__health">
                       <Meter
-                        label="Thạch Vệ"
+                        label={run?.boss ?? 'Thạch Vệ'}
                         className="meter--boss"
                         value={guardian.hp / guardian.max}
                         text={String(guardian.hp)}
@@ -416,11 +449,13 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                       />
                     </div>
                     <p className="boss__line">
-                      {challenge && !challenge.joined
-                        ? wardenStatus(challenge)
-                        : challenge?.untouched
-                          ? 'Chưa trúng đòn · Đỡ hoặc lướt'
-                          : 'Đỡ nhát quét hoặc lướt ra sau lưng'}
+                      {run
+                        ? run.hint
+                        : challenge && !challenge.joined
+                          ? wardenStatus(challenge)
+                          : challenge?.untouched
+                            ? 'Chưa trúng đòn · Đỡ hoặc lướt'
+                            : 'Đỡ nhát quét hoặc lướt ra sau lưng'}
                     </p>
                   </section>
                 )}
@@ -562,7 +597,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                   )}
                 </section>
               </div>
-              {!!actions.length && !frame.combat && self.hp > 0 && (
+              {!!actions.length && (!frame.combat || run) && self.hp > 0 && (
                 <div className="world-actions">
                   {actions.map(([id, name], i) => (
                     <button className="button display" key={id} onClick={() => interact(id)}>
@@ -661,26 +696,35 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                   />
                 )}
                 {menu === 'party' && (
-                  <Party
-                    team={team}
-                    hero={hero}
-                    self={self}
-                    actors={actors}
-                    area={frame.area}
-                    salute={
-                      frame.combat
-                        ? undefined
-                        : () => {
-                            panel('');
-                            send('salute');
-                          }
-                    }
-                    track={() => {
-                      pin('ferry');
-                      panel('');
-                    }}
-                    send={(s) => send('team:' + s)}
-                  />
+                  <>
+                    {enabled(hero, 'runs') && (
+                      <Button onClick={() => openPage('runs')}>
+                        {run ? 'Phụ bản' : frame.lobby ? 'Xác nhận nhóm' : 'Tìm nhóm'}
+                      </Button>
+                    )}
+                    {!run && (
+                      <Party
+                        team={team}
+                        hero={hero}
+                        self={self}
+                        actors={actors}
+                        area={frame.area}
+                        salute={
+                          frame.combat
+                            ? undefined
+                            : () => {
+                                panel('');
+                                send('salute');
+                              }
+                        }
+                        track={() => {
+                          pin('ferry');
+                          panel('');
+                        }}
+                        send={(s) => send('team:' + s)}
+                      />
+                    )}
+                  </>
                 )}
                 {menu === 'map' && (
                   <MapPanel

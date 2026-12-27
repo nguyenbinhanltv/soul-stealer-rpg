@@ -1,3 +1,4 @@
+import { passage } from '../../src/world/runs';
 import { huntCredit, journal, ordinary, recordHunt } from '../../src/world/expedition';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import pg from 'pg';
@@ -423,6 +424,27 @@ export class WorldStore {
     let gate = state?.area === 'shore' ? state.gate : undefined;
     for (const event of events) {
       gate ??= event.gate;
+      const entry = event.passage;
+      if (entry)
+        for (const id of entry.won ? entry.earned : entry.ticket.members) {
+          const part = entry.won ? 'won' : 'entry';
+          actions.push({
+            id,
+            source:
+              'room/' +
+              entry.ticket.id +
+              '/' +
+              entry.ticket.step +
+              '/' +
+              part +
+              (entry.won
+                ? ''
+                : '/' + createHash('sha256').update(entry.ticket.members.join('/')).digest('hex').slice(0, 16)),
+            command: part,
+            version: null,
+            apply: (h) => passage(h, id, entry),
+          });
+        }
       const e = event.hunt;
       if (e)
         actions.push({

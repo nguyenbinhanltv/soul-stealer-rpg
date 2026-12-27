@@ -1,3 +1,4 @@
+import { Rooms } from './rooms';
 import { beginHunt, directHunt, stopHunt } from './autoHunt';
 import { enabled, type Site } from '../../src/world/journey';
 import { animals, onRoad } from '../../src/world/animals';
@@ -24,7 +25,7 @@ export type Instruction =
   | { op: 'input'; id: string; seq: number; data: Input }
   | { op: 'latency'; id: string; ticks: number }
   | { op: 'sync' | 'remove'; id: string }
-  | { op: 'action'; id: string; request: Action }
+  | { op: 'action'; id: string; request: Action; party?: string[] }
   | { op: 'release'; ticket: string; committed: boolean }
   | { op: 'pause'; value: boolean }
   | { op: 'limit'; value: boolean }
@@ -58,6 +59,7 @@ export function mutation(action: string, quest?: string) {
 }
 
 class Actor {
+  parked?: Fighter;
   interest = new Interest();
   seq = 0;
   frozen = '';
@@ -70,7 +72,7 @@ class Actor {
     return distance(this.p, point) <= reach;
   }
   location(zone: Zone, now = Date.now()): LocationState {
-    const p = this.p;
+    const p = this.parked ?? this.p;
     const time = (t: number) => (t > zone.t ? now + Math.ceil(((t - zone.t) * 1000) / HZ) : 0);
     return {
       area: zone.area,
@@ -88,6 +90,7 @@ class Actor {
 /** A region alone advances its fighters, enemies and clocks. It cannot grant currency or write to the database. */
 export class Region {
   readonly zone: Zone;
+  readonly rooms: Rooms;
   private actors = new Map<string, Actor>();
   private staged = new Map<string, Crossing>();
   private paused = false;
@@ -103,6 +106,7 @@ export class Region {
     const { saved, area, legacy } = boot;
     this.limit = boot.limit;
     this.zone = saved ? Zone.resume(saved.state, saved.t) : new Zone(area, randomUUID());
+    this.rooms = new Rooms(this.zone, this.actors, (id, message) => this.emit({ op: 'notice', id, message }));
     if (!saved && legacy && area === 'shore') {
       this.zone.t = legacy.t;
       this.zone.restoreGate(legacy.state);
@@ -126,7 +130,7 @@ export class Region {
   private checkpoint() {
     const z = this.zone;
     const events = z.settlements.splice(0);
-    const blocking = events.some((e) => !!e.gate);
+    const blocking = events.some((e) => !!e.gate || !!e.passage);
     this.waiting ||= blocking;
     const positions: Positions = [];
     for (const [id, c] of this.actors) if (!c.frozen) positions.push([id, c.location(z)]);
@@ -178,6 +182,7 @@ export class Region {
           c &&
           c.p.session &&
           !c.frozen &&
+          !this.rooms.occupied(c.p.id) &&
           !c.p.dead &&
           boarding(c.p, z.area, c.p.hero.quests.includes('ferry'), c.p.combat > z.t) === 'ready',
       ),
@@ -238,6 +243,7 @@ export class Region {
     if (!c) return;
     const p = c.p;
     if (m.op === 'remove') {
+      this.rooms.remove(m.id);
       stopHunt(z, p, 'Rời thế giới');
       z.remove(m.id);
       this.actors.delete(m.id);
@@ -275,7 +281,7 @@ export class Region {
         c.seq = m.seq;
       } else if (m.op === 'action' && m.request.epoch === c.epoch) {
         try {
-          this.action(c, m.request);
+          this.action(c, m.request, m.party);
         } catch (e) {
           if (!(e instanceof RuleError)) throw e;
           this.emit({ op: 'notice', id: p.id, message: e.message });
@@ -283,7 +289,7 @@ export class Region {
       }
     }
   }
-  private action(c: Actor, d: Action) {
+  private action(c: Actor, d: Action, party: string[] = [c.p.id]) {
     const { p } = c,
       z = this.zone,
       arg = d.arg;
@@ -294,6 +300,8 @@ export class Region {
     }
     stopHunt(z, p, 'Đã dừng');
     if (arg === 'halt') return;
+    if (arg.startsWith('run:') || c.parked) return this.rooms.action(p.id, arg, party);
+    requireRule(!this.rooms.occupied(p.id), 'Rời hàng chờ trước');
     if (arg.startsWith('trip:')) return beginHunt(z, p, arg);
     if (arg === 'ride') {
       requireRule(
@@ -434,7 +442,7 @@ export class Region {
     const z = this.zone;
     this.tickCount++;
     if (z.area === 'lake') z.winter = Math.floor(Date.now() / 3600000) % 2 === 0;
-    if (!z.people.size && z.gate.phase === 'ready') {
+    if (!z.people.size && !this.rooms.busy && !z.settlements.length && z.gate.phase === 'ready') {
       z.t++;
       return;
     }
@@ -445,6 +453,7 @@ export class Region {
       if (p.trip) directHunt(z, p);
       else if (p.walk) this.direct(p);
     z.step();
+    this.rooms.step();
     if (deaths !== z.deaths) for (const p of z.people.values()) if (p.dead) stopHunt(z, p, 'Đã ngã xuống');
     if (phase === 'fight' && z.gate.phase === 'rest') {
       const won = z.t < previous.end;
@@ -481,10 +490,15 @@ export class Region {
         epoch: c.epoch,
         place: c.location(z, now),
         max: p.max,
-        payload: p.session ? encodeFrame(c.interest.frame(z, p, c.seq, this.limited, early)) : undefined,
+        payload: p.session
+          ? encodeFrame(this.rooms.view(id, c.interest.frame(this.rooms.zone(id), p, c.seq, this.limited, early)))
+          : undefined,
       });
     }
     if (updates.length && !this.waiting) this.emit({ op: 'frames', updates, at });
-    if (!early) z.events.length = 0;
+    if (!early) {
+      z.events.length = 0;
+      this.rooms.clearEvents();
+    }
   }
 }

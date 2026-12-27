@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { court } from '../world/runs';
 import {
   camps,
   distance,
@@ -136,6 +137,9 @@ export class Shore {
     depthWrite: false,
   });
   private blossom = new T.Group();
+  private hall = new T.Group();
+  private altar: T.Group[] = [];
+  private launch = new T.Group();
   private pond: ReturnType<typeof createPond>;
   private wet = new T.Group();
   private waterParts: T.BufferGeometry[] = [];
@@ -208,7 +212,9 @@ export class Shore {
               ? stylize(
                   source.clone(),
                   context.env,
-                  n.startsWith('foliage') ? { wind: 0.14, rim: 0.3, softNormals: true } : { rim: 0.35, detail: 0.6, snow: true },
+                  n.startsWith('foliage')
+                    ? { wind: 0.14, rim: 0.3, softNormals: true }
+                    : { rim: 0.35, detail: 0.6, snow: true },
                 )
               : n === 'lantern_stone'
                 ? stylize(source.clone(), context.env, { rim: 0.4, lamp: 0.3, detail: 0.7, snow: true, wet: true })
@@ -257,7 +263,8 @@ export class Shore {
     const landmarks = lake ? Object.values(lakePlaces) : Object.values(places);
     for (let i = 0; i < 830; i++) {
       const p = pt(rand() * 320 - 160, rand() * 236 - 118);
-      if (landmarks.some((v) => distance(p, v) < 7) || distance(p, origin) < 17 || (lake && Math.abs(p.z + 15) < 7)) continue;
+      if (landmarks.some((v) => distance(p, v) < 7) || distance(p, origin) < 17 || (lake && Math.abs(p.z + 15) < 7))
+        continue;
       if (i % 4 === 0) tree(p, 0.65 + rand() * 0.64);
       else if (i % 3) add(mesh('props', 'reeds'), p, -0.05, 0.35 + rand() * 0.8, tau * rand());
       else rock(p, 0.35 + rand() * 0.8);
@@ -284,7 +291,9 @@ export class Shore {
     this.grassGeometry.setAttribute('position', new T.Float32BufferAttribute(blades, 3));
     this.grassGeometry.computeVertexNormals();
     const twig = new T.Object3D();
-    const shades = (lake ? [0x94adb2, 0xb1cedc, 0xd8e0df] : [0x405b41, 0x729051, 0xa49d5a, 0xa2b877]).map((c) => new T.Color(c));
+    const shades = (lake ? [0x94adb2, 0xb1cedc, 0xd8e0df] : [0x405b41, 0x729051, 0xa49d5a, 0xa2b877]).map(
+      (c) => new T.Color(c),
+    );
     for (let ix = -5; ix < 5; ix++)
       for (let iz = -4; iz < 4; iz++) {
         const patch = new T.InstancedMesh(this.grassGeometry, this.grassMaterial, 350);
@@ -402,7 +411,8 @@ export class Shore {
           this.gap.add(slab);
         } else add(slab, pt(x, z), 0.09, 1.56);
       };
-      for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) paving(pass + (j - 2) * 2.05 + (i % 2) * 0.12, -20 + i * 2, winter);
+      for (let i = 0; i < 6; i++)
+        for (let j = 0; j < 5; j++) paving(pass + (j - 2) * 2.05 + (i % 2) * 0.12, -20 + i * 2, winter);
       this.root.add(this.gap);
       for (const side of [-1, 1]) {
         for (const bank of [-1, 1]) {
@@ -416,6 +426,38 @@ export class Shore {
           if (Math.abs(x - pass) < 5.5) continue;
           rock(pt(x, -15 + side * (6 + rand())), 1.4 + rand() * 1.65, 0.36 + rand() * 0.5, i % 3 ? this.snow : this.basalt);
         }
+    }
+    if (!lake) {
+      const floor = mesh('diorama', 'ground');
+      floor.scale.setScalar(1.48);
+      floor.position.y = -0.022;
+      this.hall.add(floor);
+      this.hall.position.set(court.x, 0, court.z);
+      this.root.add(this.hall);
+      for (let k = 0; k < 12; k++) {
+        const r = offset(pt(0, 0), (tau * k) / 12, 12.65);
+        const lamp = new T.Group();
+        lamp.add(mesh('props', 'lantern_stone'), mesh('props', 'lantern_light'));
+        lamp.position.set(r.x, 0, r.z);
+        lamp.rotation.y = (tau * k) / 12;
+        this.hall.add(lamp);
+      }
+      for (let k = 0; k < 3; k++) {
+        const shrine = new T.Group();
+        const flame = mesh('props', 'lantern_light'),
+          glow = new T.Sprite(this.lamp);
+        glow.position.y = 1.15;
+        glow.scale.setScalar(1.45);
+        flame.add(glow);
+        shrine.add(mesh('props', 'lantern_stone'), flame);
+        shrine.scale.setScalar(0.68);
+        this.hall.add(shrine);
+        this.altar.push(shrine);
+      }
+      this.launch.add(mesh('ferry', 'ferry_body'), mesh('ferry', 'ferry_lamp'));
+      this.launch.position.set(1, 0, -11);
+      this.launch.rotation.y = Math.PI / 2;
+      this.hall.add(this.launch);
     }
     const ferry = lake ? lakePlaces.ferry : places.ferry;
     lamp(pt(ferry.x - 2.1, ferry.z - 1.7));
@@ -434,7 +476,8 @@ export class Shore {
       if (!lake && (i === 6 || i === 7)) {
         // Each successful watch lights one of the lanterns on the player's own trail.
         add(mesh('diorama', 'ground'), c, -0.025, 0.57);
-        for (let j = 0; j < 4; j++) lamp(offset(c, Math.PI * (0.75 + j / 2), 4.65), 'watch-' + (i === 6 ? 'east' : 'north') + j);
+        for (let j = 0; j < 4; j++)
+          lamp(offset(c, Math.PI * (0.75 + j / 2), 4.65), 'watch-' + (i === 6 ? 'east' : 'north') + j);
         for (const side of [-1, 1]) {
           tree(pt(c.x + side * 5.6, c.z - 5.1), 1.04);
           for (let j = 0; j < 4; j++)
@@ -446,12 +489,24 @@ export class Shore {
   }
   update(p: Point, frame: Frame | undefined, dt: number, lit: boolean, camera: T.Vector3, quests: readonly string[]) {
     this.blossom.visible = lit;
+    this.hall.visible = !!frame?.run;
+    if (frame?.run) {
+      this.launch.visible = frame.run.kind === 'palace';
+      this.altar.forEach((node, i) => {
+        const mark = frame.run!.marks[i];
+        node.visible = !!mark;
+        if (mark) {
+          node.position.set(mark.x - court.x, 0, mark.z - court.z);
+          node.children[1].visible = mark.done;
+        }
+      });
+    }
     this.cover.update(p, camera);
     this.elapsed += dt;
     this.craft.position.y = 0.04 * Math.sin(this.elapsed * 1.1);
     this.craft.rotation.z = 0.026 * Math.sin(this.elapsed * 0.81);
     this.gap.visible = !!frame?.iceOpen;
-    for (const tile of this.tiles.values()) tile.visible = distance(p, tile.userData.center) < 66;
+    for (const tile of this.tiles.values()) tile.visible = !frame?.run && distance(p, tile.userData.center) < 66;
     for (const [i, obj] of this.stalks) {
       const state = frame?.trees.find((t) => t.index === i);
       obj.visible = !state || state.time > -12;

@@ -52,7 +52,7 @@ import { follow, guardAt, perfect } from './timing';
 import { threatened, windup } from './telegraph';
 
 type EnemyKind = 'husk' | 'wisp' | 'brute' | 'warden' | 'gate' | 'dummy';
-type Mob = Pose & {
+export type Mob = Pose & {
   kind: EnemyKind;
   home: Point;
   target: string;
@@ -93,7 +93,13 @@ export type GateState = {
   max: number;
   shards: number;
 };
-export type Settlement = { hunt?: import('./expedition').HuntEvent; field?: FieldEvent[]; grants: Grants; gate?: GateState };
+export type Settlement = {
+  passage?: import('./runs').Passage;
+  hunt?: import('./expedition').HuntEvent;
+  field?: FieldEvent[];
+  grants: Grants;
+  gate?: GateState;
+};
 export type ZoneState = {
   area: Area;
   epoch: string;
@@ -145,7 +151,14 @@ export function equip(p: Fighter, h: Hero) {
   p.style = h.style;
 }
 
+export interface Challenge {
+  step(zone: Zone): void;
+  strike(m: Mob): void;
+  damage(m: Mob, hits: Hit[]): number;
+  view(): import('./runs').RunView;
+}
 export class Zone {
+  challenge?: Challenge;
   readonly people = new Map<string, Fighter>();
   get online() {
     let count = 0;
@@ -281,7 +294,7 @@ export class Zone {
     }
     return z;
   }
-  private spawn(kind: EnemyKind, home: Point, child = false): Mob {
+  spawn(kind: EnemyKind, home: Point, child = false): Mob {
     const id = 'm' + ++this.serial;
     const hp = kind === 'dummy' ? 999 : kind === 'brute' && this.area === 'shore' ? groveBruteHP : ENEMIES[kind].hp;
     const mob: Mob = {
@@ -438,13 +451,13 @@ export class Zone {
     }
     if (connected && p.branch && p.stats.skills.includes('flow')) p.dash = Math.max(this.t, p.dash - sec(0.4));
     this.emit('swing', p, p.combo, offset(p, p.attackFace, 2.8));
-    if (!p.trip && this.area === 'shore')
+    if (!this.challenge && !p.trip && this.area === 'shore')
       trees.forEach((b, i) => {
         if (distance(p, b) < 3.5 && strikes(p, p.attackFace, b, 1.45)) this.fell(i, p.id, p.attackFace, '', p.handCut);
       });
   }
   private record(p: Fighter, kind: FieldEvent['kind'], source: string) {
-    if (p.trip || !p.hero.journey?.active || !p.session || !alive(p)) return;
+    if (this.challenge || p.trip || !p.hero.journey?.active || !p.session || !alive(p)) return;
     const camp = kind === 'guard' ? (this.area === 'shore' ? camps : winterCamps).findIndex((q) => distance(q, p) < 16) : -1;
     const e = {
       id: p.id,
@@ -790,7 +803,8 @@ export class Zone {
       this.iceUntil = t + sec(90);
       this.emit('parry', lakePlaces.ice);
     }
-    if (m.kind === 'brute' && this.area === 'shore')
+    this.challenge?.strike(m);
+    if (!this.challenge && m.kind === 'brute' && this.area === 'shore')
       trees.forEach((b, i) => {
         const guide = this.people.get(m.target);
         if (distance(b, m) < 3)
@@ -986,6 +1000,17 @@ export class Zone {
       return;
     }
     if (!this.mobs.has(m.id)) return;
+    if (this.challenge) {
+      for (const hit of hits) hit.from.combat = this.t + sec(5);
+      const damage = this.challenge.damage(m, hits);
+      if (damage > 0) this.emit('hit', m, damage);
+      m.hp -= damage;
+      if (m.hp <= 0) {
+        m.warn = 0;
+        this.emit('death', m);
+      }
+      return;
+    }
     const t = this.t,
       g = this.gate,
       start = g.end - sec(240);
@@ -1139,15 +1164,16 @@ export class Zone {
   step() {
     this.urgent.clear();
     this.t++;
-    if (this.t % HZ === 1) this.updateCamps();
+    if (!this.challenge && this.t % HZ === 1) this.updateCamps();
     this.hits.clear();
     this.standing.clear();
-    if (this.area === 'shore') {
+    if (!this.challenge && this.area === 'shore') {
       if (this.warden) this.gather(this.warden);
       this.gateStep();
       this.bamboo();
     }
     for (const p of this.people.values()) this.heroStep(p);
+    this.challenge?.step(this);
     for (const m of this.mobs.values())
       if (m.warn && m.target) {
         const k = m.target + (m.kind === 'wisp' ? 'r' : 'm');

@@ -1,3 +1,4 @@
+import { newRuns, type RunBook } from './runs';
 import { newLog, type HuntLog } from './expedition';
 import { animals, newStable, stable, keep, type Mount, type Stable } from './animals';
 import { newArts, walkArt, type Arts } from './arts';
@@ -36,6 +37,7 @@ export type Journey = {
   arts?: Arts;
   stable?: Stable;
   hunt?: HuntLog;
+  runs?: RunBook;
 };
 export function unlock(h: Hero, flags: Feature[], inherited: number) {
   if (!flags.length && !h.journey) return;
@@ -44,6 +46,7 @@ export function unlock(h: Hero, flags: Feature[], inherited: number) {
   j.features = flags;
   j.story ??= newStory();
   syncBench(h);
+  if (enabled(h, 'runs')) h.journey!.runs ??= newRuns();
   if (enabled(h, 'auto')) h.journey!.hunt ??= newLog();
   if (enabled(h, 'pets')) h.journey!.stable ??= newStable();
   if (enabled(h, 'arts')) h.journey!.arts ??= newArts();
