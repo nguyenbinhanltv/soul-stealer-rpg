@@ -62,3 +62,9 @@ Phạm vi lần nối HUD đầu tiên gồm Xuân, đợt đầu và sân tập
 Trên Mac Development, thêm `-HonKiemWaveInterface` vào `-HonKiemWaveCapture -HonKiemSecondWave` sau khi đặt băng U01 theo [hướng dẫn Wisp](14-wisp.md). Cửa sổ dùng kho WebKit tạm, chỉ băng quyết định đầu vào. Muốn kiểm tra giao diện, xem cả cửa sổ ứng dụng. PNG nội bộ của Unreal chỉ chụp lớp dựng hình.
 
 Đã so camera và tọa độ chiếu của ba điểm qua 3.601 khung với Three.js ở ba tỉ lệ. Ngưỡng sai số tọa độ chuẩn hóa là 0,00015. Đã kiểm tra gắn nhãn trước và sau khi React dựng phần tử, giới hạn biên, trạng thái gần và nhãn rời trong Chromium. Trên cửa sổ Mac M4, Metal, 1280 × 720, quan sát được Hồn Hỏa, Huyết Liên, Tam Nguyệt và thông báo sau khi nhận Hồn Hỏa. Đây là kiểm tra lớp giao diện. Hoa sen trong cảnh được kiểm tra riêng.
+
+### Vật liệu hoa sen
+
+Sau khi chuẩn bị sân hồ, dùng `pnpm exec playwright install chromium` nếu máy chưa có Chromium của Playwright, hoặc đặt `CHROMIUM` trỏ đến tệp thực thi tương thích. `python3 scripts/ue5/lotus.py --install` chạy trực tiếp `drawSigns()` và `petalShape()` của dự án trong trang cục bộ chặn truy cập mạng. Đầu vào được đối chiếu mốc `09d97f4`. Hình và lưới được sinh cục bộ trong vùng đệm trước khi chuyển vào `Content/PondLotus`. Công cụ từ chối thay thế thư mục đích.
+
+Đã lấy lưới 63 đỉnh, 96 tam giác và atlas 11 ô, mỗi ô 128 × 128. Các kênh đỏ và xanh lá lưu nét và quầng của từng biểu tượng. Vật liệu cánh sen, vòng chọn trên nước và dấu hiệu phía trên đã qua cook Metal SM5 của UE 5.6.1 trên M4, 0 lỗi và 0 cảnh báo trong tổng kết cook. Việc dựng nguyên liệu này chưa kiểm tra chuyển động.
