@@ -19,7 +19,7 @@ void FPondDesktop::Hud(const FPondMatch& Match, const TSharedRef<FJsonObject>& P
     Patch->SetNumberField(TEXT("intent"), C.Intent);
     Patch->SetBoolField(TEXT("calls"), C.Intent >= 1);
     Patch->SetBoolField(TEXT("autoSlash"), P.AutoSlash);
-    Patch->SetNumberField(TEXT("dash"), FMath::Clamp(1 - P.DashLeft / 0.85, 0., 1.));
+    Patch->SetNumberField(TEXT("dash"), FMath::Clamp(1 - P.DashLeft / C.DashCooldown(), 0., 1.));
     Patch->SetNumberField(TEXT("ride"), P.Act == hk::Action::Ride && P.Duration > 0 ? 1 - P.Age / P.Duration : 0);
     Patch->SetNumberField(TEXT("wave"), Match.FirstWave ? Match.Session.Wave : 1);
     Patch->SetStringField(TEXT("wavePhase"), C.State == hk::RoundState::Victory ? TEXT("cleared") :

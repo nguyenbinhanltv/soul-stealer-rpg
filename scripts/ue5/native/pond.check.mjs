@@ -12,6 +12,7 @@ import { outcomeOf } from '../../../src/game/replay';
 import { openTape, recorded } from '../../../src/game/tape';
 import * as world from '../../../src/game/world';
 import { BLESSING_ORDER, TICK } from '../../../src/game/config';
+import { refreshCooldowns } from '../../../src/game/progression';
 import { Rng } from '../../../src/game/rng';
 import { Bot, IDLE } from '../../../tests/bot';
 import { training } from './training.mjs';
@@ -21,7 +22,7 @@ const gaits = ['spawn', 'idle', 'move', 'windup', 'attack', 'recover', 'hurt', '
 const cues = ['slash', 'dash', 'guard', 'parry', 'enemyWindup', 'enemyAttack', 'hit', 'kill', 'playerHit',
   'dodge', 'still', 'devour', 'playerDeath', 'won', 'tossed', 'landed', 'collide', 'sheathe', 'lock',
   'volleyLaunch', 'bladeLaunch', 'bladeImpact', 'recallStart', 'bladeReturn', 'counter', 'autoSlash', 'sheathed', 'runStart', 'waveStart', 'enemySpawn', 'gaugeFull', 'edgeFull', 'bladeGained', 'bladeMerged', 'groundImpact', 'recallCleave', 'crescent', 'wheelReady', 'wheelForm', 'wheelTurn', 'wheelRelease', 'waveClear', 'offer', 'blessing', 'bambooRise',
-  'boltWindup', 'boltAttack', 'shoot', 'projectileEnd', 'boltTurned', 'returnEnd', 'rankUp', 'intentReady', 'rideStart', 'rideEnd', 'ordeal', 'skyfall', 'playerHeal', 'ordealPassed', 'toll', 'tollReady', 'bambooCut', 'bambooFall', 'bambooSpring'];
+  'boltWindup', 'boltAttack', 'shoot', 'projectileEnd', 'boltTurned', 'returnEnd', 'rankUp', 'intentReady', 'rideStart', 'rideEnd', 'ordeal', 'skyfall', 'playerHeal', 'ordealPassed', 'toll', 'tollReady', 'bambooCut', 'bambooFall', 'bambooSpring', 'thunder'];
 
 function pairSnapshot(w) {
   const { blades, volley: v, player } = w.state;
@@ -54,17 +55,18 @@ function snapshot(world, phase, events) {
     ...pairSnapshot(world),
     events.length, ...events.flatMap(e => [cues.indexOf(e.attack === 'bolt' ? e.type === 'enemyWindup' ? 'boltWindup' : 'boltAttack' : e.type), e.type === 'slash' ? p.slashTarget : e.enemyId ?? e.bladeId ?? e.stalkId ?? 0,
       e.combo ?? e.damage ?? e.amount ?? e.value ?? e.otherId ?? e.number ?? e.index ?? e.side ?? +!!e.enabled, +!!e.crit,
-      e.type === 'hit' ? ['katana', 'parry', 'hurl', 'slash', 'pierce', 'recall', 'crush', 'cleave', 'crescent', 'wheel', 'turned', 'ride', 'bamboo'].indexOf(e.source) : 0, +!!e.strong,
+      e.type === 'hit' ? ['katana', 'parry', 'hurl', 'slash', 'pierce', 'recall', 'crush', 'cleave', 'crescent', 'wheel', 'turned', 'ride', 'bamboo', 'gale', 'thunder'].indexOf(e.source) : 0, +!!e.strong,
       e.type !== 'slash' ? 0 : e.drawn ? 6 : e.combo === 2 ? 2 + ['fall', 'thrust', 'whirl', 'rise'].indexOf(e.form) : e.combo])];
 }
 
 // Assemble only the ordinary pond systems under test, in sim.ts order.
 // Neither side starts the wave director or a school session.
-function run({ observe, mirror = 0, ticks = 3600, seed = 12345, spawn = [-1.8, 5, 2.4, 6.5], auto = true, armed = false, choose = () => [0, 0, 0] }) {
+function run({ observe, mirror = 0, gale = 0, thunder = 0, ticks = 3600, seed = 12345, spawn = [-1.8, 5, 2.4, 6.5], auto = true, armed = false, choose = () => [0, 0, 0] }) {
   const { w, step } = training(seed, spawn, auto, armed);
   const s = w.state;
-  s.blessings.mirror = mirror;
-  const input = [[seed, ...spawn, +auto, +armed, mirror]], expected = [], cuesAt = [];
+  Object.assign(s.blessings, { mirror, gale, thunder });
+  refreshCooldowns(w);
+  const input = [[seed, ...spawn, +auto, +armed, mirror, gale, thunder]], expected = [], cuesAt = [];
   for (let i = 0; i < ticks; i++) {
     const [x, z, buttons] = choose(s, i + 1);
     input.push([x, z, buttons]);
@@ -139,6 +141,29 @@ it.each([0, 1, 2, 3])('dodges one claw on the contact tick with mirror at level 
   assert.equal(types.filter(e => e === 'still').length, 1);
 });
 
+it('hits each Husk once during a gale dash before shifting the player', () => {
+  const victims = [];
+  run({ gale: 1, auto: false, spawn: [-0.4, 2, 0.5, 3.3], ticks: 66,
+    choose: (_, t) => t === 49 ? [0, 99, 1026] : [0, 0, 0],
+    observe: (_, events) => {
+      for (const e of events) if (e.type === 'hit' && e.source === 'gale') victims.push(e.enemyId);
+    } });
+  assert.equal(victims.length, 2);
+  assert.equal(new Set(victims).size, 2);
+});
+
+it('resolves a critical cut before lightning jumps to a different Husk', () => {
+  const strikes = [];
+  const { types } = run({ seed: 1, thunder: 1, spawn: [0, 2, 3, -1], ticks: 230,
+    observe: (_, events) => {
+      for (const e of events) if (e.type === 'hit') strikes.push(e);
+    } });
+  const jump = strikes.findIndex(e => e.source === 'thunder');
+  assert.ok(types.includes('thunder') && jump > 0);
+  assert.equal(strikes[jump - 1].crit, true);
+  assert.notEqual(strikes[jump - 1].enemyId, strikes[jump].enemyId);
+});
+
 it('cycles locks in bearing order without changing the ordinary katana target', () => {
   const { types, cuesAt } = run({ choose: (_, tick) => [0, 0, tick % 20 === 0 ? 256 : 0] });
   const ids = cuesAt.filter(e => e[1] === 'lock').map(e => e[2]);
@@ -207,7 +232,7 @@ it('advances the spring tape from the title with no injected world state', () =>
 
 // Test-only substitution after the first offer opens. The unmodified U01
 // recording still runs separately from the title to tick 3600.
-for (const gift of ['moons', 'swords', 'mirror', 'ember', 'lotus', 'bones']) {
+for (const gift of BLESSING_ORDER) {
   it('compares Spring with the first lotus holding ' + gift, () => {
     const file = 'docs/ue5/ordinary-12345.tape';
     compareSpring(file, readFileSync(file), 2450, null, gift);
