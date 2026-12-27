@@ -23,23 +23,33 @@ FVector APondScene::WorldPoint(const FVector& Local) const
     return Arena->GetComponentTransform().TransformPosition(Local);
 }
 
-bool APondScene::SetupMatch(const TSharedPtr<FJsonObject>& Objects)
+FPondPose* APondScene::AddHusk()
 {
-    const auto Bank = Objects->GetObjectField(TEXT("blades"));
-    if (!Bank || !HeroPose || !HuskPose) return false;
     auto* Enemy = NewObject<UPoseableMeshComponent>(this);
     Enemy->SetSkinnedAssetAndUpdate(HuskPose->Mesh->GetSkinnedAsset());
     Enemy->SetupAttachment(Arena);
     Enemy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Enemy->SetGenerateOverlapEvents(false);
     Enemy->RegisterComponent();
-    Parts.Add(TEXT("husk2"), Enemy);
-    SecondHusk = MakeShared<FPondPose>();
-    if (!SecondHusk->Bind(Enemy, TEXT("husk/"), Clips)) return false;
+    if (!Enemy->IsRegistered()) return nullptr;
+    Parts.Add(FString::Printf(TEXT("husk%d"), ExtraHusks.Num() + 2), Enemy);
+    auto Body = MakeShared<FPondPose>();
+    if (!Body->Bind(Enemy, TEXT("husk/"), Clips) || !Colors->BindHusk(Enemy)) return nullptr;
+    ExtraHusks.Add(Body);
+    return ExtraHusks.Last().Get();
+}
+
+bool APondScene::SetupMatch(const TSharedPtr<FJsonObject>& Objects)
+{
+    const auto Bank = Objects->GetObjectField(TEXT("blades"));
+    if (!Bank || !HeroPose || !HuskPose) return false;
     auto NewMatch = MakeShared<FPondMatch>();
     NewMatch->Hero = HeroPose.Get();
-    NewMatch->Foes[0] = HuskPose.Get();
-    NewMatch->Foes[1] = SecondHusk.Get();
+    Colors = MakeShared<FPondColors>();
+    if (!Colors->BindHusk(HuskPose->Mesh)) return false;
+    NewMatch->Foes.Add(HuskPose.Get());
+    NewMatch->Views.AddDefaulted();
+    NewMatch->MoreHusks = [this]() { return AddHusk(); };
     int32 Slot = 0;
     for (const TCHAR* Id : {TEXT("blade_slash_1"), TEXT("blade_pierce_1")})
     {
@@ -58,14 +68,12 @@ bool APondScene::SetupMatch(const TSharedPtr<FJsonObject>& Objects)
         Parts.Add(Id, Part);
     }
     if (!NewMatch->Start(true)) return false;
-    Colors = MakeShared<FPondColors>();
     for (const TCHAR* Id : {TEXT("player"), TEXT("ronin_hat"), TEXT("ronin_sheath"), TEXT("ronin_katana"),
                             TEXT("ronin_scarf_L"), TEXT("ronin_scarf_R")})
         if (!Colors->Player.Attach(Cast<UMeshComponent>(Parts.FindRef(Id).Get()))) return false;
     for (int32 I = 0; I < 2; ++I)
     {
-        if (!Colors->Enemies[I].Attach(NewMatch->Foes[I]->Mesh) ||
-            !Colors->Steel[I].Attach(NewMatch->Blades[I])) return false;
+        if (!Colors->Steel[I].Attach(NewMatch->Blades[I])) return false;
         const auto Box = NewMatch->Blades[I]->GetStaticMesh()->GetBoundingBox();
         if (!Box.IsValid || Box.Max.Z <= Box.Min.Z) return false;
         for (auto* Material : Colors->Steel[I].Slots)
