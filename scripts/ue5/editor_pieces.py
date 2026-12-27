@@ -8,12 +8,14 @@ import runpy
 import unreal as u
 
 
-def main():
+def build(pack):
+    if pack not in ('PondPieces', 'PondMyriad'):
+        raise ValueError(pack)
     folder = Path(os.environ['HK_UE5_STAGE']).resolve()
     project = Path(u.Paths.convert_relative_path_to_full(u.Paths.get_project_file_path())).resolve()
     if project != folder / 'PondProbe.uproject' or not folder.name.startswith('import-'):
         raise RuntimeError('unexpected project')
-    dest = folder / 'Content/PondPieces'
+    dest = folder / 'Content' / pack
     if dest.exists():
         raise RuntimeError('existing pieces')
     report = json.loads((folder / 'pieces.json').read_text(encoding='utf-8'))
@@ -29,7 +31,7 @@ def main():
     pipeline.get_editor_property('mesh_pipeline').set_editor_property('collision', False)
     if not u.EditorAssetLibrary.save_loaded_asset(pipeline, False):
         raise RuntimeError('cannot configure cosmetic-only import')
-    objects = manager.import_asset('/Game/PondPieces/Steel', data, params)
+    objects = manager.import_asset('/Game/' + pack + '/Steel', data, params)
     found = {}
     for mesh in objects or []:
         if not isinstance(mesh, u.StaticMesh):
@@ -58,8 +60,10 @@ def main():
     (dest / 'Data').mkdir()
     value = dict(blades=report['blades'], forms=report['forms'], meshes=found,
                  triangles={key: spec['visible'] for key, spec in report['meshes'].items()})
+    if pack == 'PondMyriad':
+        value.update(ghosts=report['ghosts'], light=report['light'])
     (dest / 'Data/Steel.json').write_text(json.dumps(value, indent=2) + '\n', encoding='utf-8')
 
 
 if __name__ == '__main__':
-    main()
+    build('PondPieces')
