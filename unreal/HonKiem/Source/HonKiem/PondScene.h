@@ -11,6 +11,7 @@ class UPointLightComponent;
 class FPondPose;
 class FPondMatch;
 class FPondInk;
+class FPondMetrics;
 class FJsonObject;
 
 UCLASS()
@@ -21,7 +22,7 @@ class APondScene : public AActor
 public:
     APondScene();
     static bool Requested();
-    bool AcceptsInput() const { return Match.IsValid() && !bPreparing && !bRoundCapture; }
+    bool AcceptsInput() const { return Match.IsValid() && !bPreparing && !bRoundCapture && !Metrics; }
     bool IsPreparing() const { return bPreparing; }
     const FPondInk* GetInk() const { return Ink.Get(); }
     FPondMatch* GetMatch() const { return Match.Get(); }
@@ -54,6 +55,7 @@ private:
     TObjectPtr<UPondAudio> Audio;
 
     TSharedPtr<FPondInk> Ink;
+    TSharedPtr<FPondMetrics> Metrics;
     TSharedPtr<FPondMatch> Match;
     TSharedPtr<FPondPose> SecondHusk;
     bool SetupMatch(const TSharedPtr<FJsonObject>& Objects);

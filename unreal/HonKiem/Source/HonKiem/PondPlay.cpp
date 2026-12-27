@@ -1,4 +1,7 @@
 #include "PondScene.h"
+#include "PondMetrics.h"
+#include "GameFramework/PlayerController.h"
+#include "Engine/World.h"
 #include "PondMatch.h"
 #include "PondInk.h"
 #include "PondAudio.h"
@@ -82,7 +85,7 @@ void APondScene::RunMatch(double Dt)
     auto Fail = [&]() {
         UE_LOG(LogTemp, Error, TEXT("Pond match stopped at tick %d"), Match->Round.Tick);
         SetActorTickEnabled(false);
-        if (bRoundCapture) FPlatformMisc::RequestExitWithStatus(false, 1);
+        if (bRoundCapture || Metrics) FPlatformMisc::RequestExitWithStatus(false, 1);
     };
 #if !UE_BUILD_SHIPPING
     if (bRoundCapture && TestRound == 0 && Match->Round.Tick == 0 && Frames == 90)
@@ -98,13 +101,30 @@ void APondScene::RunMatch(double Dt)
     }
 #endif
     const double Elapsed = bRoundCapture ? hk::TickSeconds : Dt;
-    if (!Match->Advance(Elapsed, FPlatformTime::Seconds() * 1000.0, bRoundCapture && TestRound != 1))
+    bool Demo = bRoundCapture && TestRound != 1;
+#if !UE_BUILD_SHIPPING
+    if (Metrics) Demo = Metrics->Automatic();
+#endif
+    if (!Match->Advance(Elapsed, FPlatformTime::Seconds() * 1000.0, Demo))
         return Fail();
     Match->Lens.Update(*Match, Elapsed);
     Audio->Update(this, *Match);
     Ink->Update(*Match);
 
 #if !UE_BUILD_SHIPPING
+    if (Metrics)
+    {
+        int32 W = 0, H = 0;
+        if (const auto* Controller = GetWorld()->GetFirstPlayerController()) Controller->GetViewportSize(W, H);
+        const auto Result = Metrics->Record(*Match, W, H);
+        if (Result == FPondMetrics::Result::Failed) return Fail();
+        if (Result == FPondMetrics::Result::Complete)
+        {
+            SetActorTickEnabled(false);
+            FPlatformMisc::RequestExit(false);
+        }
+        return;
+    }
     if (!bRoundCapture) return;
     const auto& Sim = Match->Round;
     if (Frames > 4000 || Sim.Tick > 1500) return Fail();
