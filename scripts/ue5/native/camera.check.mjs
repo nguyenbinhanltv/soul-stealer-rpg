@@ -26,9 +26,15 @@ it('moves from title to play, into the wheel, ride, seasonal view, rest and defe
     root.set(Math.sin(time)*4, 0, Math.cos(time)*3);
     if (mode === 0) root.set(0,0,0);
     const vx = state.player.vx = 4*Math.cos(time), vz = state.player.vz = -3*Math.sin(time);
+    const lotuses = [{ x: -3, z: 1.5 }, { x: 0, z: .1 }, { x: 3, z: 1.5 }];
+    state.offer = n >= 340 && n < 458 ? { lotuses } : null;
     rig.update({dt, simDt: dt, time, alpha: 1, foeAlpha: 1, foeDt: dt}, state, {root});
-    input.push([mode, camera.aspect, dt, time, root.x, root.z, vx, vz, Number(state.player.action === 'ride'), state.wheel.presence].join(' '));
-    expected.push([...camera.position, camera.fov, -camera.projectionMatrix.elements[8]]);
+    input.push([mode, camera.aspect, dt, time, root.x, root.z, vx, vz, Number(state.player.action === 'ride'), state.wheel.presence, Number(!!state.offer), ...lotuses.flatMap(p => [p.x, p.z])].join(' '));
+    const lens = camera.clone();
+    lens.rotateZ(.011);
+    lens.updateMatrixWorld();
+    const pins = lotuses.flatMap(({x,z}) => new Vector3(x, 2.55, z).project(lens).toArray().slice(0, 2));
+    expected.push([...camera.position, camera.fov, -camera.projectionMatrix.elements[8], ...pins]);
   }
   const p = spawnSync(process.env.HK_NATIVE_DIR + '/camera', [], { encoding: 'utf8', input: input.join('\n') });
   assert.equal(p.status, 0, p.stderr);
@@ -36,10 +42,10 @@ it('moves from title to play, into the wheel, ride, seasonal view, rest and defe
   assert.equal(rows.length, expected.length);
   rows.forEach((row, frame) => {
     const actual = row.split(' ').map(Number);
-    assert.equal(actual.length, 5);
-    for (let k = 0; k < 5; k++) {
+    assert.equal(actual.length, 11);
+    for (let k = 0; k < 11; k++) {
       // CameraRig updates the projection only when its field changes by > .001 degrees.
-      const tolerance = k === 3 ? .00101 : 1e-8;
+      const tolerance = k === 3 ? .00101 : k >= 5 ? .00015 : 1e-8;
       assert.ok(Math.abs(actual[k] - expected[frame][k]) < tolerance,
         'frame ' + frame + ' component ' + k + ': ' + actual[k] + ' vs ' + expected[frame][k]);
     }

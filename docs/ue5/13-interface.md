@@ -54,3 +54,11 @@ UE quản lý vị trí, thao tác chiến đấu, trạng thái tạm dừng v�
 Đã chạy cả hai đường trên Mac M4, UE 5.6.1, Metal, 1280 × 720. Mỗi lượt qua 28 bước và chụp năm màn hình. Tick khi tạm dừng giữ ở 269 với AppKit và 268 với controller cùng DOM. Kiểm tra lệnh nhấn và nhả trong sân tập. Đây là sự kiện mô phỏng. Chưa thử tay cầm thật, chưa xác nhận chất lượng âm thanh bằng phép thử này. Chạy nền có thể không nhận được sự kiện sẵn sàng của WebKit.
 
 Phạm vi lần nối HUD đầu tiên gồm Xuân, đợt đầu và sân tập cơ bản. Các mùa khác, biến thể sân tập, bảng xếp hạng trực tuyến và tính năng chưa hỗ trợ vẫn cần đối chiếu. Ảnh chụp cửa sổ còn khác cảnh web ở bầu trời, cây và phản chiếu.
+
+## Ba nhãn phúc lành
+
+Ở lượt Xuân, giao diện nhận lựa chọn và mức phúc lành từ UE. React dùng lại `Offer` của web, gồm tên, ý nghĩa, mô tả, trạng thái đứng gần và 320 ms khi nhãn rời màn hình. Camera mở rộng 8% khi có lựa chọn, hướng về tâm ba hoa. Vị trí neo cập nhật theo khung hình ở độ cao 2,55 m, độc lập với nhịp công bố chỉ số.
+
+Trên Mac Development, thêm `-HonKiemWaveInterface` vào `-HonKiemWaveCapture -HonKiemSecondWave` sau khi đặt băng U01 theo [hướng dẫn Wisp](14-wisp.md). Cửa sổ dùng kho WebKit tạm, chỉ băng quyết định đầu vào. Muốn kiểm tra giao diện, xem cả cửa sổ ứng dụng. PNG nội bộ của Unreal chỉ chụp lớp dựng hình.
+
+Đã so camera và tọa độ chiếu của ba điểm qua 3.601 khung với Three.js ở ba tỉ lệ. Ngưỡng sai số tọa độ chuẩn hóa là 0,00015. Đã kiểm tra gắn nhãn trước và sau khi React dựng phần tử, giới hạn biên, trạng thái gần và nhãn rời trong Chromium. Trên cửa sổ Mac M4, Metal, 1280 × 720, quan sát được Hồn Hỏa, Huyết Liên, Tam Nguyệt và thông báo sau khi nhận Hồn Hỏa. Đây là kiểm tra lớp giao diện. Hoa sen trong cảnh được kiểm tra riêng.

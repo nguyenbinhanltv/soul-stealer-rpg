@@ -182,11 +182,17 @@ void APondScene::RunMatch(double Dt)
         auto* Pad = Cast<APondController>(GetWorld()->GetFirstPlayerController());
         if (!Pad || !Desktop->Poll(*Pad, *Match, *Audio))
         {
+            if (bWaveCapture) return Fail();
             UE_LOG(LogTemp, Error, TEXT("Pond interface unavailable, pausing"));
             Desktop.Reset();
             Match->Paused = true;
             Match->ResetInput();
         }
+    }
+    if (bWaveCapture && Desktop && !Desktop->Ready())
+    {
+        if (Frames > 600) return Fail();
+        return;
     }
     if (!Match->Advance(Elapsed, FPlatformTime::Seconds() * 1000.0, Demo))
         return Fail();
