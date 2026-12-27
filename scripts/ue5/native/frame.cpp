@@ -59,8 +59,11 @@ static int Replay(const char* File, bool Call)
     std::cout << std::setprecision(17);
     const auto& Combat = Test.Run.Combat;
     double Dt;
-    while (Test.Valid && !Test.Done() && std::cin >> Dt)
+    // Consume the entire display schedule. The final simulation tick may
+    // precede EOF, especially when a test offers spare frames for hitstop.
+    while (std::cin >> Dt)
     {
+        if (!Test.Valid || Test.Done()) continue;
         const int Before = Combat.Tick;
         const auto Frame = Test.Advance(Dt);
         std::cout << Frame.Dt << ' ' << Before << ' ' << Combat.Tick << ' ' << Test.Clock.Hitstop << ' '
@@ -97,8 +100,9 @@ int main(int Argc, char** Argv)
     std::cout << std::setprecision(17);
     int Tick = 0;
     double Delta;
-    while (Tick < Length && std::cin >> Delta)
+    while (std::cin >> Delta)
     {
+        if (Tick >= Length) continue;
         const int First = Tick;
         // As in the browser capture, never advance past the last tape tick.
         const auto Result = Clock.Advance(std::min(Delta, (Length - Tick) / 60.0), Foes, [&] {
