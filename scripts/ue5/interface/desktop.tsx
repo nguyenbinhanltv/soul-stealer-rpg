@@ -32,6 +32,7 @@ declare global {
       auto(value: boolean): void;
       frame(fps: number): void;
       pad(button: string): void;
+      device(brand: HudState['pad']): void;
       signal: typeof signal;
     };
   }
@@ -176,6 +177,15 @@ const game: GameCommands = {
   },
 };
 
+function keyboard(event: Event) {
+  // Pad navigation dispatches synthetic key events into the same React menu.
+  if (!event.isTrusted || !hud.get().pad) return;
+  hud.set({ pad: null });
+  send('keyboard');
+}
+window.addEventListener('pointerdown', keyboard, true);
+window.addEventListener('keydown', keyboard, true);
+
 let pointer = 0, physical = 0;
 function buttons(mask: number) {
   if (mask === pointer) return;
@@ -254,6 +264,9 @@ window.honkiem = {
   },
   frame(fps) {
     if (fps > 0) hud.set({ perf: { ...hud.get().perf, fps, frameMs: 1000 / fps, dpr: devicePixelRatio } });
+  },
+  device(pad) {
+    hud.set({ pad });
   },
   pad(button) {
     const menu = [...document.querySelectorAll<HTMLElement>('.menu:not([inert])')].at(-1);

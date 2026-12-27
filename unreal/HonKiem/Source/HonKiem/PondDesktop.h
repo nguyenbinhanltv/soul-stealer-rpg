@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
 
 struct FKey;
 class APondController;
@@ -19,11 +20,13 @@ public:
     bool Poll(APondController& Controls, FPondMatch& Match, UPondAudio& Audio);
     void Present(const FPondMatch& Match, double Delta);
     void Pad(const FKey& Key);
+    void InputDevice(FInputDeviceId Device);
     bool Ready() const { return bReady; }
 
 private:
     TSharedPtr<FPondSurface> Surface;
     TSharedPtr<FPondPicture> Capture;
+    FInputDeviceId ActivePad = INPUTDEVICEID_NONE;
     bool bProbe, bReady = false, bAutomatic = true;
     TSharedPtr<FJsonObject> Practice;
     TArray<TSharedPtr<class FJsonValue>> PracticeFrames;
