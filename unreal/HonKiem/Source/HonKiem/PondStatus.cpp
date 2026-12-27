@@ -17,6 +17,7 @@ void FPondDesktop::Hud(const FPondMatch& Match, const TSharedRef<FJsonObject>& P
     Patch->SetNumberField(TEXT("edge"), C.Arsenal.Edge / 12.);
     Patch->SetBoolField(TEXT("wheelReady"), C.WheelReady);
     Patch->SetNumberField(TEXT("intent"), C.Intent);
+    Patch->SetNumberField(TEXT("laden"), C.Laden);
     Patch->SetBoolField(TEXT("calls"), C.Intent >= 1 && !C.Call.Active);
     Patch->SetBoolField(TEXT("autoSlash"), P.AutoSlash);
     Patch->SetNumberField(TEXT("dash"), FMath::Clamp(1 - P.DashLeft / C.DashCooldown(), 0., 1.));

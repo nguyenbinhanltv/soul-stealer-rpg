@@ -101,7 +101,16 @@ try {
   assert.equal(await goal.textContent(), '3 bolts to come');
   await update({ bolts: 1 });
   await page.getByText('The last bolt', { exact: true }).waitFor();
-  await update({ bolts: 0 });
+  await update({ laden: 8 });
+  await page.evaluate(() => window.honkiem.signal('caught'));
+  const charge = page.locator('[data-omen="levin"]');
+  await charge.waitFor();
+  assert.equal(await charge.locator('.wave__sign').textContent(), 'Lôi Kiếm');
+  assert.equal(await charge.locator('span:last-child').textContent(), '8 blows left');
+  await update({ laden: 1 });
+  await page.getByText('1 blow left', { exact: true }).waitFor();
+  await update({ bolts: 0, laden: 0 });
+  await charge.waitFor({ state: 'detached' });
   await page.evaluate(() => window.honkiem.signal('passed', 0, 3));
   await page.getByText('Vượt Kiếp', { exact: true }).first().waitFor();
   assert.equal(await goal.textContent(), 'Next wave is near');

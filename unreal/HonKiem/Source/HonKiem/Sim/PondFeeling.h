@@ -45,6 +45,7 @@ struct PondFeeling
             case PondCue::Crescent:
             case PondCue::WheelRelease: Clock.Freeze(0.05, 0); break;
             case PondCue::Skyfall: Clock.Freeze(0.04, 0); break;
+            case PondCue::BoltCaught: Clock.Freeze(E.Full ? .13 : .09, 2); break;
             case PondCue::Turned:
             case PondCue::RecallCleave: Clock.Freeze(0.06, 0); break;
             case PondCue::Parry:

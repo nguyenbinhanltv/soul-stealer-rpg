@@ -19,10 +19,10 @@ enum class PondCue
     WaveClear, Offer, Blessing, BambooRise, BoltWindup, BoltAttack, Shoot, BoltEnd, Turned, ReturnEnd, RankUp, IntentReady, RideStart, RideEnd,
     Ordeal, Skyfall, Heal, OrdealPassed, Toll, TollReady, BambooCut, BambooFall, BambooSpring, Thunder,
     FormationChanged, BellRing, BellReady, Assigned, Loosed, MarkStruck,
-    MyriadStart, MyriadRise, MyriadGather, MyriadFall
+    MyriadStart, MyriadRise, MyriadGather, MyriadFall, BoltCaught
 };
 
-enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall, Crush, Cleave, Crescent, WheelCut, Deflect, Ride, Bamboo, Gale, Thunder, BellHit, SwordRain };
+enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall, Crush, Cleave, Crescent, WheelCut, Deflect, Ride, Bamboo, Gale, Thunder, BellHit, SwordRain, Levin };
 
 struct PondEvent
 {
@@ -55,7 +55,7 @@ struct PondRing { int Id; double X, Z, Radius, Limit; };
 struct PondRound
 {
     RunRandom Random;
-    int ParrySide = 0;
+    int ParrySide = 0, Laden = 0;
     Ronin Hero;
     FoeClock FoeTime;
     PondLock Target;
@@ -113,7 +113,7 @@ struct PondRound
         Hero.AutoSlash = Automatic;
         FoeTime = {};
         Target = {};
-        ParrySide = LastId = Tick = Kills = Collected = 0;
+        Laden = ParrySide = LastId = Tick = Kills = Collected = 0;
         Pair.reset();
         if (WithPair)
         {
@@ -594,6 +594,51 @@ struct PondRound
         }
     }
 
+    // Only the original flying hits may discharge. The thunder generated here
+    // cannot trigger more thunder or invalidate the event being inspected.
+    void Discharge(double Multiplier)
+    {
+        const auto End = Events.size();
+        for (std::size_t I = 0; I < End && Laden > 0; ++I)
+        {
+            const auto Blow = Events[I];
+            if (Blow.Type != PondCue::Hit || Blow.Source < HitSource::Slash || Blow.Source > HitSource::Crush) continue;
+            PondHusk* To = nullptr;
+            for (auto& F : Foes) if (F.Id == Blow.Foe) { To = &F; break; }
+            if (!To) continue;
+            --Laden;
+            const double Damage = 15 * 2 * Multiplier * .55;
+            double X = To->Pose.X, Y = Blow.Y + 1.4, Z = To->Pose.Z;
+            int Used[3] = {};
+            for (int Leap = 0; Leap <= 2 && To; ++Leap)
+            {
+                Used[Leap] = To->Id;
+                Events.push_back({PondCue::Thunder});
+                auto& Arc = Events.back();
+                Arc.FromX = X;
+                Arc.FromY = Y;
+                Arc.FromZ = Z;
+                const double DX = To->Pose.X - X, DZ = To->Pose.Z - Z, D = Length(DX, DZ);
+                Arc.X = X = To->Pose.X;
+                Arc.Y = Y = To->Y + (To->Wisp ? 1.9 : 1.6) * .55;
+                Arc.Z = Z = To->Pose.Z;
+                if (To->Target().Hittable)
+                    Hit(*To, {To->Id, D > 0 ? DX / D : 0, D > 0 ? DZ / D : 1,
+                              Damage, 3, .25, false, false}, HitSource::Levin);
+                To = nullptr;
+                double Nearest = 4.5;
+                for (auto& F : Foes)
+                {
+                    if (!F.Target().Hittable || std::find(Used, Used + Leap + 1, F.Id) != Used + Leap + 1) continue;
+                    const auto Gap = Length(F.Pose.X - X, F.Pose.Z - Z) - F.Radius;
+                    if (Gap >= Nearest) continue;
+                    Nearest = Gap;
+                    To = &F;
+                }
+            }
+        }
+    }
+
     void Lightning(std::vector<PondHusk*>& Opened, double Multiplier)
     {
         const auto Initial = Opened.size();
@@ -685,6 +730,7 @@ struct PondRound
         Modifiers Stats{1 + Fervor * 0.55, KatanaPower(), DashCooldown(), FoeTime.Left > 0};
         Stats.Thunder = Gifts.Levels[SpringOffer::Thunder];
         Stats.UnderTrial = Storm.Phase != SpringOrdeal::Stage::Clear;
+        Stats.UnderBolt = Storm.Threatens(Hero.Pose, .28);
         const double Way = Length(Command.MoveX(), Command.MoveZ()) > 0.1 ?
             exact::Atan2(Command.MoveX(), Command.MoveZ()) : Hero.Facing;
         const auto Bamboo = Grove.NearCut(Hero.Pose, Way);
@@ -788,7 +834,7 @@ struct PondRound
                 DashStruck.clear();
                 Events.push_back({PondCue::Dash});
             }
-            if (Hero.Act == Action::Guard) Events.push_back({PondCue::Guard, Danger});
+            if (Hero.Act == Action::Guard) Events.push_back({PondCue::Guard, Danger ? Danger : -1});
             if (Hero.Act == Action::Sheathe) Events.push_back({PondCue::Sheathe});
         }
         if (Hero.Act == Action::Dash && Gifts.Levels[SpringOffer::Gale]) Gale(Origin, CutPower);
@@ -810,16 +856,31 @@ struct PondRound
             });
             for (auto& Ring : Rings) Ring.Radius = std::min(Ring.Limit, Ring.Radius + 13 * TickSeconds);
             std::erase_if(Rings, [](const auto& Ring) { return Ring.Radius >= Ring.Limit; });
-            Storm.Advance(Hero.Pose, Random, LastId, [&](const SpringOrdeal::Mark& M, double HarmAt) {
+            Storm.Advance(Hero.Pose, Random, LastId, [&](const SpringOrdeal::Mark& M, double HarmAt, bool Great) {
                 const double Before = Health, DX = Hero.Pose.X - M.X, DZ = Hero.Pose.Z - M.Z;
+                const bool Under = Length(DX, DZ) <= M.Radius + .15;
+                if (Under && (Hero.Act == Action::Guard || Hero.Act == Action::Bear ||
+                              (Hero.Act == Action::Parry && Hero.Age < .32)))
+                {
+                    Laden = std::min(32, Laden + (Great ? 8 : 4));
+                    Hero.SetAction(Action::Bear, .62);
+                    Hero.Invulnerable = std::max(Hero.Invulnerable, .62);
+                    Hero.Restless = 0;
+                    Fervor = std::min(1., Fervor + .12);
+                    Events.push_back({PondCue::BoltCaught});
+                    Events.back().Full = Great;
+                    Events.back().X = Hero.Pose.X;
+                    Events.back().Z = Hero.Pose.Z;
+                    return SpringOrdeal::Outcome{0, false, true};
+                }
                 Events.push_back({PondCue::Skyfall});
                 Events.back().X = M.X;
                 Events.back().Z = M.Z;
                 Events.back().Radius = M.Radius;
-                if (Length(DX, DZ) <= M.Radius + 0.15) Harm(HarmAt, DX, DZ, true);
-                return Before - Health;
+                if (Under) Harm(HarmAt, DX, DZ, true);
+                return SpringOrdeal::Outcome{Before - Health, Events.back().Type == PondCue::PlayerHit, false};
             }, [&](double Wounds) {
-                if (Wounds == 0)
+                if (!Storm.Touched)
                 {
                     ++Tempered;
                     MaxHealth += 3;
@@ -829,7 +890,8 @@ struct PondRound
                 Health += Amount;
                 if (Amount >= 5) Events.push_back({PondCue::Heal, 0, Amount});
                 Events.push_back({PondCue::OrdealPassed});
-                Events.back().Full = Wounds == 0;
+                Events.back().Full = !Storm.Touched;
+                Events.back().Contacts = Storm.Caught;
             });
         }
         if (State != RoundState::Playing) return;
@@ -942,6 +1004,7 @@ struct PondRound
                     Events.back().Radius = Stage == SpringMyriad::Stage::Rise ? 0 : 4.6;
                 });
         }
+        if (Laden > 0) Discharge(CutPower);
         if (Chime.DashInto(Hero) || (HeavyAtBell && Chime.Ring(false)))
         {
             Events.push_back({PondCue::Toll});

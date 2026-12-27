@@ -130,7 +130,7 @@ static int Replay(const char* File, bool Alter, bool Complete = false, int Choic
                A.Gauge, A.Need, A.Edge, A.Gained, A.Surplus, A.ManifestLeft, A.MergeLeft, A.Merges, Run.Combat.WheelReady);
         const auto& C = Run.Combat;
         Fields(Run.Wave, C.Points, C.Tempered, C.MaxHealth, C.Rank, C.Threshold(C.Rank), C.Threshold(C.Rank + 1),
-               C.Trial, C.Intent, C.Intent == 1, C.Gifts.Open);
+               C.Trial, C.Laden, C.Intent, C.Intent == 1, C.Gifts.Open);
         Fields(C.Call.Active, C.Call.Time, C.Call.PreyId, C.Call.X, C.Call.Z, C.Call.Buffer);
         for (const auto Level : C.Gifts.Levels) Fields(Level);
         if (C.Gifts.Open)
@@ -145,7 +145,7 @@ static int Replay(const char* File, bool Alter, bool Complete = false, int Choic
         Fields(int(O.Phase));
         if (O.Phase != SpringOrdeal::Stage::Clear)
         {
-            Fields(O.Rank, O.Owner, O.Bolts, O.Sent, O.Time, O.Left, O.Wounds, O.Struck.size());
+            Fields(O.Rank, O.Owner, O.Bolts, O.Sent, O.Time, O.Left, O.Wounds, O.Touched, O.Caught, O.Struck.size());
             for (bool Struck : O.Struck) Fields(Struck);
             Fields(O.Circles.size());
             for (const auto& M : O.Circles) Fields(M.Id, M.X, M.Z, M.Radius, M.Notice, M.Time, M.Follows);

@@ -1,5 +1,5 @@
 /** Presentation for native events. Keep the lifetimes, grouping, names and typography of Banners. */
-import { BIOME_NAMES, BLADES, BLESSINGS, BLESSING_ORDER, CRESCENT, DIPPER, FORMATIONS, FORMATION_ORDER, INTENT, MYRIAD, ORDEAL, PARRY, POINT, STILL, TEMPER, TOLL, WHEEL } from '../../../src/game/config';
+import { BIOME_NAMES, BLADES, BLESSINGS, BLESSING_ORDER, CRESCENT, DIPPER, FORMATIONS, FORMATION_ORDER, INTENT, LEVIN, MYRIAD, ORDEAL, PARRY, POINT, STILL, TEMPER, TOLL, WHEEL } from '../../../src/game/config';
 import { rankAt, roman } from '../../../src/ui/format';
 import { hud, type HudBanner } from '../../../src/ui/store';
 
@@ -33,6 +33,7 @@ export function signal(type: string, value = 0, tier = 0) {
     case 'temper': return show('temper', TEMPER.name, 'Every wave you survive makes you stronger', true);
     case 'ordeal': return show('ordeal', ORDEAL.name, trials++ === 0 ?
       'Heaven tries you. Dash clear, or slash as it falls' : value + ' bolts for ' + rankAt(tier).name);
+    case 'caught': return show('counter', LEVIN.name, 'Your blades hold the bolt: their next blows are thunder', true);
     case 'passed': return show('temper', 'Vượt Kiếp', value === tier ?
       'You took every bolt: tempered once more' : 'Not a bolt has touched you: tempered once more');
     case 'wave': return show('wave', 'Wave ' + value, BIOME_NAMES[hud.get().biome].meaning);

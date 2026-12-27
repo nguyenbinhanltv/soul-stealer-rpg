@@ -270,10 +270,12 @@ void FPondDesktop::Announce(const FPondMatch& Match)
             Value = Match.Round.Storm.Bolts;
             Tier = Match.Round.Storm.Rank;
             break;
+        case PondCue::BoltCaught: Type = TEXT("caught"); break;
         case PondCue::OrdealPassed:
             if (E.Full)
             {
                 Type = TEXT("passed");
+                Value = E.Contacts;
                 Tier = Match.Round.Storm.Bolts;
             }
             break;
