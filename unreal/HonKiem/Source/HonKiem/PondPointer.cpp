@@ -30,9 +30,9 @@ bool APondController::MenuPress(FPondMatch& Game, FVector2D At)
     if (Game.Paused || !Live)
     {
         if ((Game.Intro || (!Live && Game.EndSeconds > 0.45)) &&
-            UI.Box(At, UI.Middle, UI.MenuTop - 53 * UI.Unit, 228, 24)) ChangeMode(Game);
-        else if (UI.MainButton(At, Live) && (Live || Game.EndSeconds > 0.45)) ContinueGame(Game);
-        else if (Live && UI.Box(At, UI.Middle, UI.MenuTop + 251 * UI.Unit, 162, 32))
+            UI.Box(At, UI.MenuX(Game.Intro), UI.MenuTop - 53 * UI.Unit, 228, 24)) ChangeMode(Game);
+        else if (UI.MainButton(At, Live, Game.Intro) && (Live || Game.EndSeconds > 0.45)) ContinueGame(Game);
+        else if (Live && UI.Box(At, UI.MenuX(Game.Intro), UI.MenuTop + 251 * UI.Unit, 162, 32))
         {
             Game.Precise = !Game.Precise;
             Game.Keys.SetPrecise(Game.Precise);

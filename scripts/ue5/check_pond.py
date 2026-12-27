@@ -20,16 +20,23 @@ def verify(text):
             'runtime or material failure')
     # Project one metre perpendicular to the eye ray at the neutral target.
     projection = re.findall(r'Pond projection (\d+)x(\d+) centre ([\d.]+) ([\d.]+) px/m ([\d.]+)', text)
-    require(len(projection) == 1, 'expected a single intro projection')
+    require(len(projection) == 1, 'expected a single neutral projection')
     width, height, x, y, scale = map(float, projection[0])
     require(width > 0 and height > 0 and abs(x - width / 2) < .01 and abs(y - height / 2) < .01,
-            'off-centre intro projection')
+            'off-centre neutral projection')
     aspect = max(.46, width / height)
     narrow = max(0, (1.45 - aspect) / (1.45 - .46))
     half_height = 18.5 * math.tan(math.pi / 12)
     if narrow > 0:
         half_height *= 1.45 * (1 - narrow * .15) / aspect
     require(abs(scale - height / (2 * half_height)) < .01, 'wrong camera scale')
+    title = re.findall(r'Pond title (\d+)x(\d+) centre ([\d.]+) ([\d.]+) px/m ([\d.]+)', text)
+    require(len(title) == 1, 'expected a single title projection')
+    tw, th, tx, ty, ts = map(float, title[0])
+    aim = width * (0.63 if aspect > 1.2 else 0.5)
+    title_scale = height / (2 * 8.2 * math.tan(math.radians(16 + narrow * 10)))
+    require((tw, th) == (width, height) and abs(tx - aim) < .01 and abs(ty - height / 2) < .01
+            and abs(ts - title_scale) < .01, 'wrong title lens or offset')
     results = re.findall(r'Pond result (\d+) tick (\d+) hp ([\d.]+) kills (\d+) souls (\d+)', text)
     require(results == [('0', '268', '120.0', '2', '3'), ('1', '1178', '0.0', '0', '0'),
                         ('2', '268', '120.0', '2', '3')], 'wrong outcome')
