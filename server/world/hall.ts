@@ -7,6 +7,7 @@ import {
   verifyMarket,
   emptyMarket,
   auditMarket,
+  Books,
   type Exchange,
   type Presence,
 } from './exchange';
@@ -254,7 +255,12 @@ export function scope(data: HallData, req: HallRequest, now: number) {
   return [...ids].filter((id) => uuid.test(id));
 }
 export type Change = { id: string; hero: Hero; version: number; message: string };
-export async function transact(db: Client, req: HallRequest, prepare: (id: string, h: Hero, inherited?: number) => Hero) {
+export async function transact(
+  db: Client,
+  req: HallRequest,
+  prepare: (id: string, h: Hero, inherited?: number) => Hero,
+  books = new Books(),
+) {
   const { id, key, cmd } = req;
   const system = cmd === 'sweep' && !id;
   requireRule(cmd !== 'sweep' || system, 'Lệnh không hợp lệ');
@@ -293,10 +299,8 @@ export async function transact(db: Client, req: HallRequest, prepare: (id: strin
   const market = cmd.startsWith('review:accept:') || cmd.startsWith('market:') || (system && !!data.exchange);
   const balances = market ? balance(tx) : undefined;
   const previous = market ? { fees: data.exchange?.fees ?? 0, issued: data.exchange?.issued ?? 0 } : undefined;
-  if (!system && market && !['market:cancel:', 'market:trade:cancel:', 'market:drop'].some((v) => cmd.startsWith(v))) {
-    const totals = await auditMarket(db, data.exchange ?? emptyMarket());
-    requireRule(!totals.difference, 'Sổ đồng đang đối soát · Ngừng lệnh mới');
-  }
+  if (!system && market && !['market:cancel:', 'market:trade:cancel:', 'market:drop'].some((v) => cmd.startsWith(v)))
+    await books.check(db, data.exchange ?? emptyMarket(), now);
   const message = tx.perform();
   if (tx.adjustment) await verifyAdjustment(db, tx.adjustment);
   if (balances) verifyMarket(tx, balances);

@@ -1,6 +1,7 @@
 import { solveLesson, validLesson } from '../../src/world/teaching';
 import { closeMatch } from './lanternWars';
 import { battleReceipt } from '../../src/world/versus';
+import { Books } from './exchange';
 import { hallSchema, transact, type HallRequest } from './hall';
 import { passage } from '../../src/world/runs';
 import { huntCredit, journal, ordinary, recordHunt } from '../../src/world/expedition';
@@ -102,6 +103,7 @@ export class WorldStore {
   }
   private readonly db: pg.Client;
   private tail: Promise<unknown> = Promise.resolve();
+  private readonly books = new Books();
   pending = 0;
   oldest = 0;
   readonly latencies: number[] = [];
@@ -389,7 +391,7 @@ export class WorldStore {
   }
   hall(req: HallRequest) {
     return this.run(async () => {
-      const r = await transact(this.db, req, this.prepare.bind(this));
+      const r = await transact(this.db, req, this.prepare.bind(this), this.books);
       const rows = await this.write(
         r.changed.map((change) => ({
           id: change.id,

@@ -230,6 +230,20 @@ export async function auditMarket(db: Client, x: Exchange) {
     difference: available + escrow + x.fees - x.issued - refunds,
   };
 }
+/** The sum above reads every character, on the one connection that also saves progress. One result serves a minute of
+ * orders, and each order still has to balance on its own in verifyMarket. A difference is looked at again after a few
+ * seconds, so trade opens soon after it has been put right. */
+export class Books {
+  private due = -Infinity;
+  private difference = 0;
+  async check(db: Client, x: Exchange, now: number) {
+    if (now >= this.due) {
+      this.difference = (await auditMarket(db, x)).difference;
+      this.due = now + (this.difference ? 5000 : 60000);
+    }
+    requireRule(!this.difference, 'Sổ đồng đang đối soát · Ngừng lệnh mới');
+  }
+}
 function deal(tx: Hall, x: Exchange, args: string[]) {
   const { id, now } = tx,
     [op, ref, version, k, n] = args;

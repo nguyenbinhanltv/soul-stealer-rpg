@@ -6,7 +6,7 @@ import { add, lot, work } from '../../src/world/workshop';
 import { marketLock, day, wornFinery } from '../../src/world/market';
 import { marks, origin } from '../../src/world/shore';
 import { Hall, newHall, type Person, type HallRequest } from '../../server/world/hall';
-import { balance, verifyMarket, emptyMarket, auditMarket } from '../../server/world/exchange';
+import { balance, verifyMarket, emptyMarket, auditMarket, Books } from '../../server/world/exchange';
 import { isolated } from './isolated';
 function fixture(values = [20, 160, 0]) {
   const ids = ['a', 'b', 'c'],
@@ -215,9 +215,28 @@ it.skipIf(!process.env.WORLD_TEST_DB)(
       expect((await auditMarket(pg, row.state.exchange)).difference).toBe(0);
       await pg.query("update world_character set hero=jsonb_set(hero,'{journey,wallet,coins}','114') where id=$1", [a.id]);
       expect((await auditMarket(pg, row.state.exchange)).difference).toBe(1);
+      // Checked within the last minute, so ask again as a server that has just started.
+      await reopen();
       await expect(a.call('style:0')).rejects.toThrow(/đối soát/);
     }),
 );
+
+it('adds up every wallet once a minute instead of for every order, and looks again soon after a difference', async () => {
+  let scans = 0,
+    coins = 40;
+  const db = { query: async () => (scans++, { rows: [{ available: String(coins) }] }) } as unknown as import('pg').Client;
+  const books = new Books(),
+    x = { ...emptyMarket(), issued: 40 };
+  for (let t = 0; t < 60000; t += 1000) await books.check(db, x, t);
+  expect(scans).toBe(1);
+  coins = 41;
+  await expect(books.check(db, x, 60000)).rejects.toThrow(/đối soát/);
+  coins = 40;
+  await expect(books.check(db, x, 61000)).rejects.toThrow(/đối soát/);
+  expect(scans).toBe(2);
+  await books.check(db, x, 65000);
+  expect(scans).toBe(3);
+});
 
 it('keeps purchased trim separate from trade goods and never charges for equipping it', () => {
   const { action, wallet, get, x } = fixture([340, 0, 0]);
