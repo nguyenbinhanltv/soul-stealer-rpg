@@ -54,6 +54,7 @@ void FPondMatch::ResetInput()
     Axis = {};
     Held = 0;
     Keys.Release();
+    Touch.Clear();
 }
 
 bool FPondMatch::Start(bool Automatic)

@@ -90,6 +90,68 @@ bool APondController::TestControls()
         if (!Match->Advance(hk::TickSeconds, FPlatformTime::Seconds() * 1000, false)) return false;
     if (Match->Round.Tick != 1 || Match->Round.Hero.Act != hk::Action::Dash || Read().Keys) return false;
     UE_LOG(LogTemp, Display, TEXT("Pond controls %d synthetic taps, axes, holds, focus, pause, disconnect and freeze passed"), Count);
-    return Match->Start(true);
+    return Match->Start(true) && TestTouch(*Match) && Match->Start(true);
+}
+
+bool APondController::TestTouch(FPondMatch& Game)
+{
+    auto& UI = Game.Touch;
+    UI.Arrange(1740, 780, 100, 21, 62, 44);
+    const auto Device = IPlatformInputDeviceMapper::Get().GetDefaultInputDevice();
+    auto Send = [&](uint32 Id, ETouchType::Type Type, FVector2D At) {
+        InputTouch(Device, Id, Type, At, Type == ETouchType::Ended ? 0 : 1, 0, 0);
+    };
+    auto Sample = [&]() {
+        return Game.Keys.Sample(Game.Axis, Game.Held, FPlatformTime::Seconds() * 1000.0);
+    };
+    int32 Count = 0;
+    for (const auto& B : UI.Buttons)
+    {
+        if (B.At.X + B.Radius > 1678.01 || B.At.Y + B.Radius > 736.01 || B.At.X - B.Radius <= UI.Middle) return false;
+        for (int32 I = 0; I < 100; ++I)
+        {
+            Send(0, ETouchType::Began, B.At);
+            Send(0, ETouchType::Moved, {100, 200});
+            Send(0, ETouchType::Ended, {100, 200});
+            if (Sample().Keys != B.Button || Sample().Keys) return false;
+            ++Count;
+        }
+    }
+    const FVector2D Start(332, 491);
+    Send(3, ETouchType::Began, Start);
+    Send(3, ETouchType::Moved, Start + FVector2D(6 * UI.Scale, 0));
+    if (Sample().X) return false;
+    Send(3, ETouchType::Moved, Start + FVector2D(120 * UI.Scale, 0));
+    if (Sample().X < 98 || UI.Base.X <= Start.X) return false;
+    Send(6, ETouchType::Began, UI.Buttons[2].At);
+    Send(7, ETouchType::Began, UI.Buttons[3].At);
+    Send(8, ETouchType::Began, UI.Buttons[2].At);
+    auto Read = Sample();
+    if (Read.Keys != (hk::Dash | hk::DashHeld | hk::Volley | hk::VolleyHeld) || Read.X < 98) return false;
+    Send(6, ETouchType::Ended, Start);
+    Send(3, ETouchType::Ended, Start);
+    Read = Sample();
+    if (Read.X || Read.Z || Read.Keys != (hk::DashHeld | hk::VolleyHeld)) return false;
+    Suspend();
+    if (!Game.Paused || !UI.Held.IsEmpty() || UI.Thumb.IsSet() || Sample().Keys) return false;
+    Send(8, ETouchType::Ended, Start);
+    Send(7, ETouchType::Ended, Start);
+    const FVector2D Resume(UI.Middle, UI.MenuTop + 336 * UI.Unit);
+    for (int32 I = 0; I < 100; ++I)
+    {
+        Send(0, ETouchType::Began, Resume);
+        Send(0, ETouchType::Ended, Resume);
+        if (Game.Paused || Sample().Keys) return false;
+        const FVector2D Auto(UI.Right - 191 * UI.Unit, UI.Top + 19 * UI.Unit);
+        Send(0, ETouchType::Began, Auto);
+        Send(0, ETouchType::Ended, Auto);
+        if (Sample().Keys != hk::ToggleAuto || Sample().Keys) return false;
+        const FVector2D Pause(UI.Right - 40 * UI.Unit, UI.Top + 19 * UI.Unit);
+        Send(0, ETouchType::Began, Pause);
+        Send(0, ETouchType::Ended, Pause);
+        if (!Game.Paused || Sample().Keys) return false;
+    }
+    UE_LOG(LogTemp, Display, TEXT("Pond touch %d taps, 100 pause/resume/auto cycles, 4 contacts and focus loss passed"), Count);
+    return true;
 }
 #endif

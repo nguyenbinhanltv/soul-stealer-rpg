@@ -77,7 +77,7 @@ void APondHUD::Menu(const FPondMatch& Match)
     const auto* Title = Playing ? (Match.Intro ? TEXT("Hồn Kiếm") : TEXT("Tạm dừng")) :
         Won ? TEXT("Toàn thắng") : TEXT("Thất bại");
     DrawRect(Ink.CopyWithNewOpacity(Playing ? 0.48f : 0.58f), 0, 0, Canvas->SizeX, Canvas->SizeY);
-    const float Y = Top + (Bottom - Top) * 0.24f;
+    const float Y = Match.Touch.MenuTop;
     Label(TEXT("S Â N   H Ồ     /     S O N G   K I Ế M"), Middle, Y - 28 * Unit, 13, Paper, false, true);
     Label(Title, Middle, Y, 78, Paper, true, true);
     const float Span = 178 * Unit;
@@ -86,7 +86,14 @@ void APondHUD::Menu(const FPondMatch& Match)
         FString::Printf(TEXT("Hạ %d / 2     ·     %d hồn     ·     %.1f giây"), Sim.Kills, Sim.Collected,
             Sim.Tick * hk::TickSeconds);
     Label(Summary, Middle, Y + 137 * Unit, 18, Paper, false, true);
-    if (Playing)
+    if (Playing && Match.Touch.Visible)
+    {
+        Label(TEXT("Kéo bên trái để di chuyển   ·   Chạm bên phải để ra đòn"),
+            Middle, Y + 189 * Unit, 18, Paper, false, true);
+        Label(Match.Precise ? TEXT("Lệnh chính xác đang bật") : TEXT("Lệnh chính xác đang tắt"),
+            Middle, Y + 240 * Unit, 18, Cold, false, true);
+    }
+    else if (Playing)
     {
         Label(TEXT("WASD   Di chuyển       J   Chém       Space   Né / Đỡ"),
             Middle, Y + 189 * Unit, 15, Paper, false, true);
@@ -96,9 +103,12 @@ void APondHUD::Menu(const FPondMatch& Match)
             Middle, Y + 245 * Unit, 14, Paper, false, true);
     }
     const float Action = Y + (Playing ? 312 : 222) * Unit;
+    DrawRect(Cold.CopyWithNewOpacity(0.09f), Middle - 142 * Unit, Action - 11 * Unit, 284 * Unit, 75 * Unit);
+    DrawLine(Middle - 142 * Unit, Action + 64 * Unit, Middle + 142 * Unit, Action + 64 * Unit,
+             Cold.CopyWithNewOpacity(0.6f), Unit);
     Label(Playing ? (Match.Intro ? TEXT("Vào trận") : TEXT("Tiếp tục")) : TEXT("Chơi lại"),
         Middle, Action, 38, Paper, true, true);
-    Label(TEXT("ENTER    /    A"), Middle, Action + 57 * Unit, 13, Paper, false, true);
+    if (!Match.Touch.Visible) Label(TEXT("ENTER    /    A"), Middle, Action + 71 * Unit, 13, Paper, false, true);
     Label(TEXT("Trận tập không xếp hạng"), Middle, Bottom - 18 * Unit, 13, Paper, false, true);
 }
 
@@ -108,6 +118,7 @@ void APondHUD::Vitals(const FPondMatch& Match)
     const float U = Unit;
     Label(TEXT("Sân hồ"), Left, Top, 32, Paper, true);
     Label(FString::Printf(TEXT("Mùa xuân    ·    Đã hạ %d / 2"), Sim.Kills), Left, Top + 46 * U, 15, Paper);
+    if (Match.Touch.Visible) return Thumbs(Match);
     Label(Sim.Hero.AutoSlash ? TEXT("F   Tự chém bật") : TEXT("F   Tự chém tắt"),
         Right - 191 * U, Top + 10 * U, 14, Paper, false, true);
     Label(TEXT("Esc   Dừng"), Right - 40 * U, Top + 10 * U, 14, Paper, false, true);
@@ -148,7 +159,7 @@ void APondHUD::DrawHUD()
     Super::DrawHUD();
     if (!Canvas || !PlayerOwner) return;
     auto* Scene = Cast<APondScene>(PlayerOwner->GetViewTarget());
-    const auto* Match = Scene ? Scene->GetMatch() : nullptr;
+    auto* Match = Scene ? Scene->GetMatch() : nullptr;
     if (!Match) return;
     if (!Fonts())
     {
@@ -159,12 +170,15 @@ void APondHUD::DrawHUD()
     FMargin Pad(0);
     if (FSlateApplicationBase::IsInitialized())
         FSlateApplicationBase::Get().GetSafeZoneSize(Pad, FVector2D(Width, Height));
-    Unit = FMath::Min((Width - Pad.Left - Pad.Right) / 1100, (Height - Pad.Top - Pad.Bottom) / 720);
-    Left = FMath::Max(Pad.Left, 32 * Unit);
-    Right = Width - FMath::Max(Pad.Right, 32 * Unit);
-    Top = FMath::Max(Pad.Top, 32 * Unit);
-    Bottom = Height - FMath::Max(Pad.Bottom, 32 * Unit);
-    Middle = (Left + Right) * 0.5f;
+    auto& Layout = Match->Touch;
+    Layout.Arrange(Width, Height, Pad.Left, Pad.Top, Pad.Right, Pad.Bottom);
+    if (!Layout.Ready) return;
+    Unit = Layout.Unit;
+    Left = Layout.Left;
+    Right = Layout.Right;
+    Top = Layout.Top;
+    Bottom = Layout.Bottom;
+    Middle = Layout.Middle;
     if (Scene->IsPreparing())
     {
         DrawRect(Ink, 0, 0, Width, Height);
@@ -178,5 +192,59 @@ void APondHUD::DrawHUD()
     {
         Targets(*Scene, *Match);
         Vitals(*Match);
+    }
+}
+
+void APondHUD::Thumbs(const FPondMatch& Match)
+{
+    const auto& UI = Match.Touch;
+    const auto& Sim = Match.Round;
+    const double S = UI.Scale;
+    Label(Sim.Hero.AutoSlash ? TEXT("Tự chém bật") : TEXT("Tự chém tắt"),
+        Right - 191 * Unit, Top + 5 * Unit, 20, Paper, false, true);
+    Label(TEXT("Dừng"), Right - 40 * Unit, Top + 5 * Unit, 20, Paper, false, true);
+    Label(FString::Printf(TEXT("%.0f / 120    ·    %d hồn"), FMath::CeilToDouble(Sim.Health), Sim.Collected),
+        Middle, Top, 22, Paper, false, true);
+    Gauge(Middle - 124 * Unit, Top + 37 * Unit, 248 * Unit, 6 * Unit, Sim.Health / 120, Paper);
+    Gauge(Middle - 124 * Unit, Top + 48 * Unit, 248 * Unit, 3 * Unit, Sim.Fervor, Cold);
+
+    auto Disc = [&](FVector2D Center, double Radius, const FLinearColor& Color) {
+        FCanvasNGonItem Item(Center, FVector2D(Radius, Radius), 48, Color);
+        Item.BlendMode = SE_BLEND_Translucent;
+        Canvas->DrawItem(Item);
+    };
+    auto Rim = [&](FVector2D Center, double Radius, double Part, const FLinearColor& Color) {
+        FVector2D Last = Center - FVector2D(0, Radius);
+        constexpr int32 Count = 48;
+        for (int32 I = 1; I <= Count; ++I)
+        {
+            const double Turn = FMath::Min(Part, I / double(Count));
+            const double Angle = Turn * 2 * UE_DOUBLE_PI;
+            const auto Next = Center + FVector2D(FMath::Sin(Angle), -FMath::Cos(Angle)) * Radius;
+            DrawLine(Last.X, Last.Y, Next.X, Next.Y, Color, S * 1.45);
+            Last = Next;
+            if (Turn >= Part) break;
+        }
+    };
+    const bool Dragging = UI.Thumb.IsSet();
+    const FVector2D Base = Dragging ? UI.Base : FVector2D(Left + 58 * S, Bottom - 58 * S);
+    Disc(Base, 58 * S, Ink.CopyWithNewOpacity(Dragging ? 0.3f : 0.18f));
+    Rim(Base, 58 * S, 1, Paper.CopyWithNewOpacity(Dragging ? 0.6f : 0.36f));
+    Disc(Base + UI.Knob, 26 * S, Paper.CopyWithNewOpacity(Dragging ? 0.9f : 0.54f));
+    const bool Away = Sim.Pair->Phase == hk::PairPhase::Flying;
+    for (const auto& Button : UI.Buttons)
+    {
+        const TCHAR* Title = Button.Button == hk::Slash ? TEXT("Chém") :
+            Button.Button == hk::Dash ? TEXT("Né") : Button.Button == hk::Volley ?
+            (Away ? TEXT("Thu") : TEXT("Phóng")) : TEXT("Đổi địch");
+        double Fill = 1;
+        if (Button.Button == hk::Dash) Fill = 1 - Sim.Hero.DashLeft / 0.85;
+        if (Button.Button == hk::Volley && !Away && Sim.Pair->Phase != hk::PairPhase::Ready)
+            Fill = Sim.Pair->Phase == hk::PairPhase::Recalling ? 0 : 1 - Sim.Pair->Cooldown / 2.2;
+        const bool Held = UI.Held.FindKey(Button.Button) != nullptr;
+        Disc(Button.At, Button.Radius, Ink.CopyWithNewOpacity(Held ? 0.88f : 0.51f));
+        const auto Tint = Button.Button == hk::Volley || Held ? Cold : Paper;
+        Rim(Button.At, Button.Radius, FMath::Clamp(Fill, 0.0, 1.0), Tint.CopyWithNewOpacity(0.82f));
+        Label(Title, Button.At.X, Button.At.Y - 10 * S, 14 * S / Unit, Tint, false, true);
     }
 }
