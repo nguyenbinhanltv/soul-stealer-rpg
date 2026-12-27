@@ -1,0 +1,339 @@
+import { useEffect, useRef, useState } from 'react';
+import { fee, finery, goods, minimum, marketLock, weekly, type Good, type Offer } from '../world/market';
+import { lot, stock } from '../world/workshop';
+import { distance, origin } from '../world/shore';
+import { Button } from './parts/Button';
+import { Choice } from './parts/Choice';
+import { useHall } from './WorldCommunity';
+import type { AdventureProps } from './WorldAdventure';
+
+const summary = (o: Offer) =>
+  [...o.lines.map((x) => x.n + ' ' + stock[x.good]), o.coins ? o.coins + ' đồng' : ''].filter(Boolean).join(' · ') ||
+  'Chưa có';
+export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }: AdventureProps) {
+  const w = h.journey!.wallet!,
+    b = h.journey!.bench;
+  const request = useHall(send),
+    latest = useRef(request);
+  latest.current = request;
+  const act = (cmd: string) => {
+    setConfirm('');
+    request('market:' + cmd);
+  };
+  const market = v?.market,
+    d = w.deal ? market?.mine : undefined;
+  const [tab, set] = useState(w.deal ? 'Trao tay' : 'Đơn thợ'),
+    [good, choose] = useState<Good>('ore'),
+    [quantity, qty] = useState('1'),
+    [price, amount] = useState('10'),
+    [format, mode] = useState('buy'),
+    [confirm, setConfirm] = useState(''),
+    [filter, search] = useState('all'),
+    [sort, order] = useState('unit'),
+    [page, go] = useState(0);
+  useEffect(() => {
+    if (!w.deal) {
+      if (market?.mine) latest.current('read');
+      return;
+    }
+    set('Trao tay');
+    latest.current('read');
+    const timer = window.setInterval(() => latest.current('read'), 2000);
+    return () => window.clearInterval(timer);
+  }, [w.deal]);
+  const field = (label: string, value: string, set: (s: string) => void, max = 7) => (
+    <label className="settings__label world-row">
+      <span>{label}</span>
+      <input
+        className="world-field"
+        style={{ maxWidth: 130 }}
+        inputMode="numeric"
+        aria-label={label}
+        maxLength={max}
+        value={value}
+        onChange={(e) => {
+          set(e.target.value.replace(/[^0-9]/g, ''));
+          setConfirm('');
+        }}
+        onKeyDown={(e) => e.stopPropagation()}
+      />
+    </label>
+  );
+  const tabs = ['Đơn thợ', 'Mua', 'Bán', 'Trao tay', 'Sổ ví'];
+  const names = goods.map((value) => ({ name: stock[value], value, content: stock[value] }));
+  const pick = (
+    <>
+      <Choice<Good>
+        label="Vật liệu"
+        className="choice--words"
+        options={names}
+        value={good}
+        onChange={(id) => {
+          choose(id);
+          setConfirm('');
+        }}
+      />
+      <p>
+        {stock[good]} · {b ? lot(b, good).free : 0} có thể giao · {b ? lot(b, good).bound : 0} khóa
+      </p>
+      {field('Số lượng', quantity, qty, 2)}
+    </>
+  );
+  const agree = (id: string, label: string) =>
+    confirm === id ? (
+      <div className="world-row">
+        <Button primary onClick={() => act(id)}>
+          Xác nhận · {label}
+        </Button>
+        <Button onClick={() => setConfirm('')}>Quay lại</Button>
+      </div>
+    ) : (
+      <Button onClick={() => setConfirm(id)}>{label}</Button>
+    );
+  const mine = d?.members[0].id === self.id ? 0 : 1;
+  const live = frame.area === 'shore' && distance(self, origin) < 14;
+  if (!v || !market)
+    return (
+      <>
+        <p>Đang mở sổ chợ…</p>
+        <Button onClick={() => request('read')}>Xem lại</Button>
+      </>
+    );
+  const reason = marketLock(h, v.linkedAt, v.at);
+  const rank = (s: (typeof market.sales)[number]) =>
+    sort === 'unit' ? s.price / s.n : sort === 'time' ? s.expires : sort === 'count' ? -s.n : s.price;
+  const rows = market.sales
+    .filter((s) => filter === 'all' || s.good === filter)
+    .sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id));
+  const part = Math.min(page, Math.max(0, Math.ceil(rows.length / 6) - 1));
+  const sale = +price;
+  const trade = (op: string, extra = '') => act('trade:' + op + ':' + d!.id + ':' + d!.revision + extra);
+  return (
+    <>
+      <p className="settings__label">
+        {w.coins} đồng khả dụng · {weekly(w, v.at)}/6 đơn trong 7 ngày
+      </p>
+      <Choice
+        label="Chợ bến"
+        className="choice--words"
+        options={tabs.map((name) => ({ value: name, name, content: name }))}
+        value={tab}
+        onChange={(t) => {
+          set(t);
+          setConfirm('');
+        }}
+      />
+      {reason && <p>{reason}</p>}
+      {!live && (
+        <div className="world-row">
+          <Button onClick={() => track(frame.area === 'shore' ? 'dock' : 'ferry')}>Chỉ đường về bến</Button>
+        </div>
+      )}
+      {tab === 'Đơn thợ' && (
+        <>
+          <p>
+            Tự thu 3 đốt trúc hoặc quặng từ ít nhất hai điểm sau khi nhận đơn. Giữ riêng phần thu cho đơn này, giao tại bến
+            nhận 50 đồng.
+          </p>
+          {w.job ? (
+            <>
+              <p>
+                {w.job.nodes.length}/3 nguyên liệu · {new Set(w.job.nodes).size}/2 điểm
+              </p>
+              <div className="world-row">
+                <Button onClick={() => open('professions')}>Tìm điểm thu</Button>
+                {w.job.nodes.length === 3 && (
+                  <Button primary onClick={() => act('deliver')}>
+                    Giao đơn · 50 đồng
+                  </Button>
+                )}
+                {agree('drop', 'Trả đơn')}
+              </div>
+            </>
+          ) : (
+            !reason &&
+            live && (
+              <Button primary onClick={() => act('order')}>
+                Nhận đơn thợ
+              </Button>
+            )
+          )}
+        </>
+      )}
+      {tab === 'Bán' && (
+        <>
+          {pick}
+          <Choice
+            label="Cách bán"
+            className="choice--words"
+            options={[
+              { name: 'Mua ngay', value: 'buy', content: 'Mua ngay' },
+              { name: 'Đấu giá', value: 'bid', content: 'Đấu giá' },
+            ]}
+            value={format}
+            onChange={mode}
+          />
+          {field(format === 'buy' ? 'Giá cả lô' : 'Giá mở', price, amount)}
+          <p>
+            24 giờ · Trừ 2 đồng khi đăng. Phí bán {fee(sale)} đồng · Nhận {sale - fee(sale)} đồng ở giá này.
+          </p>
+          {!reason &&
+            live &&
+            sale >= 2 &&
+            sale <= 1000000 &&
+            +quantity > 0 &&
+            agree(
+              ['sell', format, good, quantity, price].join(':'),
+              'Đăng ' + quantity + ' ' + stock[good] + ' · ' + price + ' đồng',
+            )}
+        </>
+      )}
+      {tab === 'Mua' && (
+        <>
+          <Choice
+            label="Lọc lô"
+            className="choice--words"
+            value={filter}
+            onChange={(f) => {
+              go(0);
+              search(f);
+            }}
+            options={[{ name: 'Tất cả', value: 'all', content: 'Tất cả' }, ...names]}
+          />
+          <Choice
+            label="Sắp xếp"
+            className="choice--words"
+            value={sort}
+            onChange={order}
+            options={['Giá đơn vị', 'Giá lô', 'Sắp hết', 'Số lượng'].map((name, i) => ({
+              value: ['unit', 'price', 'time', 'count'][i],
+              name,
+              content: name,
+            }))}
+          />
+          {!rows.length && <p>Chưa có lô phù hợp.</p>}
+          {rows.slice(part * 6, part * 6 + 6).map((l) => {
+            const own = l.seller.id === self.id,
+              min = l.bid ? minimum(l) : l.price;
+            return (
+              <div key={l.id} className="world-recipe">
+                <p>
+                  {l.n} {stock[l.good]} · {l.price} đồng ·{' '}
+                  {(l.price / l.n).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}/đơn vị
+                </p>
+                <p>
+                  {own ? 'Tin của bạn' : l.seller.name} · {l.format === 'bid' ? 'Đấu giá' : 'Mua ngay'} ·{' '}
+                  {Math.ceil((l.expires - v.at) / 60000)} phút{l.leading ? ' · Đang dẫn' : ''}
+                </p>
+                {own
+                  ? !l.bid && agree('cancel:' + l.id, 'Hủy tin')
+                  : !reason &&
+                    live &&
+                    (l.format === 'buy' ? (
+                      agree('buy:' + l.id + ':' + l.revision, 'Mua cả lô · ' + l.price + ' đồng')
+                    ) : (
+                      <>
+                        {field('Giá từ ' + min, price, amount)}
+                        {sale >= min &&
+                          sale <= 1000000 &&
+                          agree(['bid', l.id, l.revision, price].join(':'), 'Đặt ' + price + ' đồng')}
+                      </>
+                    ))}
+              </div>
+            );
+          })}
+          <div className="world-row">
+            {part > 0 && <Button onClick={() => go(part - 1)}>Trước</Button>}
+            {rows.length > (part + 1) * 6 && <Button onClick={() => go(part + 1)}>Sau</Button>}
+          </div>
+        </>
+      )}
+      {tab === 'Trao tay' &&
+        (d ? (
+          <>
+            <p className="settings__label">
+              {d.members[1 - mine].name} · Lượt {d.revision} · {Math.max(0, Math.ceil((d.expires - v.at) / 1000))} giây
+            </p>
+            <p>Bạn đưa　{summary(d.gifts[mine])}</p>
+            <p>Bạn nhận　{summary(d.gifts[1 - mine])}</p>
+            {!d.accepted ? (
+              mine === 1 ? (
+                <Button primary onClick={() => trade('accept')}>
+                  Nhận lời trao đổi
+                </Button>
+              ) : (
+                <p>Chờ nhận lời.</p>
+              )
+            ) : (
+              <>
+                <p>
+                  Phí của bạn · {d.gifts[1 - mine].coins ? fee(d.gifts[1 - mine].coins) : d.gifts[mine].coins ? 0 : 1} đồng ·
+                  Kho vật liệu không giới hạn ô
+                </p>
+                {d.locked.every(Boolean) ? (
+                  d.approved[mine] ? (
+                    <p>Chờ đối phương chốt.</p>
+                  ) : (
+                    <Button primary onClick={() => trade('finish')}>
+                      Chốt trao đổi
+                    </Button>
+                  )
+                ) : (
+                  <>
+                    <div className="world-row">
+                      {!d.locked[mine] && (
+                        <Button primary onClick={() => trade('lock')}>
+                          Khóa đề nghị
+                        </Button>
+                      )}
+                      <Button onClick={() => trade('clear')}>Lấy lại phần đưa</Button>
+                    </div>
+                    <p>Thay đổi sẽ bỏ khóa cả hai bên. Hết 90 giây hoặc rời bến sẽ hoàn lại tài sản.</p>
+                    {pick}
+                    <Button onClick={() => trade('add', ':' + good + ':' + quantity)}>Giữ vật</Button>
+                    {field('Số đồng đưa', price, amount)}
+                    <Button onClick={() => trade('pay', ':' + price)}>Giữ đồng</Button>
+                  </>
+                )}
+              </>
+            )}
+            <Button onClick={() => trade('cancel')}>Hủy trao đổi</Button>
+          </>
+        ) : (
+          <>
+            <p>Đứng cách nhau tối đa 5 m tại Bến Đèn. Mỗi bên đưa tối đa 6 loại hàng. Chỉ một bên được đưa đồng.</p>
+            {market.members.map((p) => (
+              <Button key={p.id} onClick={() => act('trade:start:' + p.id)}>
+                Trao đổi · {p.name} 〈{p.id.slice(0, 4)}〉
+              </Button>
+            ))}
+          </>
+        ))}
+      {tab === 'Sổ ví' && (
+        <>
+          <p className="settings__label">Mẫu trang trí</p>
+          {finery.map(([name, cost], i) =>
+            w.cosmetics.includes(i) ? (
+              <p key={i}>◆ {name}</p>
+            ) : (
+              <div key={i}>{agree('style:' + i, name + ' · ' + cost + ' đồng')}</div>
+            ),
+          )}
+          <p className="settings__label">Biên nhận gần đây</p>
+          {w.history.map((r, i) => (
+            <p key={i}>
+              {new Date(r.at).toLocaleDateString('vi-VN')} · {r.note} 〈{r.id.slice(0, 8)}〉
+            </p>
+          ))}
+          {market.audit && (
+            <p>
+              Phát {market.audit.issued} · Phí {market.audit.fees} · Ví {market.audit.available} · Giữ {market.audit.held} ·
+              Lệch {market.audit.difference}
+            </p>
+          )}
+        </>
+      )}
+      <Button onClick={() => request('read')}>Cập nhật chợ</Button>
+    </>
+  );
+}

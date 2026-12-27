@@ -64,6 +64,7 @@ export const newFriends = (): Friendship => ({
   hunted: 0,
 });
 export type HallView = {
+  market?: import('./market').MarketView;
   at: number;
   directory: GuildListing[];
   guild?: Guild;

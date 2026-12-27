@@ -399,10 +399,8 @@ export class WorldStore {
       return { rows, view: r.view, message: r.message };
     });
   }
-  maintain() {
-    if (!this.flags.includes('realm') || !this.flags.some((f) => ['market', 'guild', 'pvp', 'teaching'].includes(f)))
-      return Promise.resolve([]);
-    return this.hall({ cmd: 'sweep', version: 0, key: randomUUID(), id: '', near: [], dock: [] }).then((r) => r.rows);
+  maintain(live: import('./exchange').Presence = {}) {
+    return this.hall({ cmd: 'sweep', version: 0, key: randomUUID(), id: '', near: [], dock: [], live }).then((r) => r.rows);
   }
   command(id: string, requestId: string, op: string, version: number, fn: (h: Hero) => string) {
     return this.run(

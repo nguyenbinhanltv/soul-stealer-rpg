@@ -1,3 +1,15 @@
+import {
+  exchange,
+  marketScope,
+  maintainMarket,
+  marketView,
+  balance,
+  verifyMarket,
+  emptyMarket,
+  auditMarket,
+  type Exchange,
+  type Presence,
+} from './exchange';
 import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import { blocked, complaints, reachable, social, type Guild, type HallView, type Report } from '../../src/world/community';
@@ -13,8 +25,8 @@ CREATE TABLE IF NOT EXISTS world_hall_log(
 );
 CREATE INDEX IF NOT EXISTS world_hall_time ON world_hall_log(at);
 `;
-export type Context = { dock: string[]; near: string[]; device?: string };
-export type HallData = { guilds: Guild[]; cases: Report[] };
+export type Context = { close?: string[]; live?: Presence; dock: string[]; near: string[]; device?: string };
+export type HallData = { exchange?: Exchange; guilds: Guild[]; cases: Report[] };
 export type Person = { id: string; hero: Hero; linked_at?: number; seen?: number; recent?: boolean; inherited?: number };
 export type HallRequest = Context & { id: string; key: string; cmd: string; version: number };
 const hour = 3600000;
@@ -30,6 +42,7 @@ export const newHall = (): HallData => ({ guilds: [], cases: [] });
 export class Hall {
   readonly id: string;
   readonly staff: boolean;
+  readonly consumed: Record<string, number> = {};
   readonly recent: boolean;
   constructor(
     public data: HallData,
@@ -74,6 +87,7 @@ export class Hall {
     const guild = g ? { ...g, requests: rank >= 2 ? g.requests : [], invited: rank >= 2 ? g.invited : [] } : undefined;
     return {
       at: this.now,
+      market: marketView(this),
       staff: this.staff,
       guild,
       cases: this.staff ? this.data.cases.slice(-40) : undefined,
@@ -163,12 +177,14 @@ export class Hall {
     } = this;
     if (cmd === 'sweep') {
       maintainGuilds(this);
+      maintainMarket(this);
       return 'Ghi hạn nhà đèn';
     }
     const h = this.get(id),
       s = this.friends(id);
     requireRule(h.journey?.active, 'Chưa mở tính năng');
     if (cmd === 'read') return '';
+    if (cmd.startsWith('market:')) return exchange(this, cmd.slice(7));
     if (cmd.startsWith('safe:')) return this.privacy(cmd.slice(5));
     requireRule((s.restricted ?? 0) <= now, 'Quyền liên hệ tạm khóa');
     if (cmd.startsWith('guild:')) return guildAction(this, cmd.slice(6));
@@ -178,6 +194,7 @@ export class Hall {
 export function scope(data: HallData, req: HallRequest, now: number) {
   const ids = new Set([req.id, ...req.near]);
   for (const arg of req.cmd.split(':')) if (uuid.test(arg)) ids.add(arg);
+  marketScope(data.exchange, req, now, ids);
   for (const g of data.guilds)
     if (
       g.members.some((m) => m.id === req.id) ||
@@ -191,13 +208,15 @@ export function scope(data: HallData, req: HallRequest, now: number) {
 }
 export type Change = { id: string; hero: Hero; version: number; message: string };
 export async function transact(db: Client, req: HallRequest, prepare: (id: string, h: Hero, inherited?: number) => Hero) {
-  const now = Date.now(),
-    { id, key, cmd } = req;
+  const { id, key, cmd } = req;
   const system = cmd === 'sweep' && !id;
   requireRule(cmd !== 'sweep' || system, 'Lệnh không hợp lệ');
   const {
     rows: [row],
-  } = await db.query('SELECT state FROM world_hall WHERE slot=1 FOR UPDATE');
+  } = await db.query(
+    'SELECT state,(extract(epoch FROM clock_timestamp())*1000)::float8 AS ms FROM world_hall WHERE slot=1 FOR UPDATE',
+  );
+  const now = Math.floor(row.ms);
   const data: HallData = row.state;
   const original = JSON.stringify(data);
   const changed: Change[] = [];
@@ -224,7 +243,15 @@ export async function transact(db: Client, req: HallRequest, prepare: (id: strin
     return { changed, view: tx.view(), message: String(prior.result) };
   }
   if (!system && cmd !== 'read') requireRule(tx.get(id).version === req.version, 'Sổ vừa thay đổi, hãy kiểm tra lại');
+  const market = cmd.startsWith('market:') || (system && !!data.exchange);
+  const balances = market ? balance(tx) : undefined;
+  const previous = market ? { fees: data.exchange?.fees ?? 0, issued: data.exchange?.issued ?? 0 } : undefined;
+  if (!system && market && !['market:cancel:', 'market:trade:cancel:', 'market:drop'].some((v) => cmd.startsWith(v))) {
+    const totals = await auditMarket(db, data.exchange ?? emptyMarket());
+    requireRule(!totals.difference, 'Sổ đồng đang đối soát · Ngừng lệnh mới');
+  }
   const message = tx.perform();
+  if (balances) verifyMarket(tx, balances);
   if (cmd !== 'read') {
     for (const [who, p] of people)
       if (who === id || JSON.stringify(p.hero) !== before.get(who))
@@ -242,8 +269,21 @@ export async function transact(db: Client, req: HallRequest, prepare: (id: strin
         key,
         cmd,
         message,
-        JSON.stringify(changed.map((c) => ({ id: c.id, revision: c.version + 1 }))),
+        JSON.stringify({
+          users: changed.map((c) => ({
+            id: c.id,
+            revision: c.version + 1,
+            before: market ? JSON.parse(before.get(c.id)!).journey?.wallet?.coins : undefined,
+            after: market ? c.hero.journey?.wallet?.coins : undefined,
+          })),
+          previous,
+          issued: market ? data.exchange?.issued : undefined,
+          fees: market ? data.exchange?.fees : undefined,
+        }),
       ]);
   }
-  return { changed, view: system ? undefined : tx.view(), message };
+  const view = system ? undefined : tx.view();
+  if (view?.market && view.staff && cmd === 'read')
+    view.market.audit = await auditMarket(db, data.exchange ?? emptyMarket());
+  return { changed, view, message };
 }

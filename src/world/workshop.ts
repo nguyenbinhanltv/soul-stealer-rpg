@@ -1,3 +1,4 @@
+import { reserveHarvest } from './market';
 import type { Hero, Preset } from './build';
 import type { Site } from './journey';
 import { distance, marks, places } from './shore';
@@ -211,8 +212,9 @@ export function work(h: Hero, p: Site, arg: string, now: number): string {
     requireRule((b.due[i] ?? 0) <= now, 'Chưa đến lượt thu tiếp');
     const mat = d.job ? 'ore' : 'reed';
     b.due[i] = now + nodeTime;
-    add(b, mat, 1, false);
     b.skill[d.job]++;
+    if (reserveHarvest(h, i)) return stock[mat] + ' · Đã dành cho đơn thợ ' + j.wallet!.job!.nodes.length + '/3';
+    add(b, mat, 1, false);
     return '+1 ' + stock[mat] + ' · ' + jobs[d.job] + ' +1 công';
   }
   const pin = /^pin:([0-2]|off)$/.exec(arg);

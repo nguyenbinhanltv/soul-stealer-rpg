@@ -523,7 +523,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                     </button>
                   </div>
                   <button className="world-count" onClick={() => panel('party')}>
-                    {team?.invite ? 'Có lời mời' : frame.online + ' người'}
+                    {hero.journey?.wallet?.deal ? 'Trao tay' : team?.invite ? 'Có lời mời' : frame.online + ' người'}
                     {team && team.members.length > 1 ? ' · Đội ' + team.members.length + '/4' : ''}
                   </button>
                 </nav>
@@ -701,6 +701,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                 )}
                 {menu === 'party' && (
                   <>
+                    {!run && enabled(hero, 'market') && <Button onClick={() => openPage('market')}>Chợ bến</Button>}
                     {!run && hero.journey?.active && hero.journey.friends && (
                       <Button onClick={() => openPage('community')}>Nhà đèn</Button>
                     )}

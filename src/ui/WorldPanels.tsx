@@ -41,6 +41,7 @@ export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>
   const near = (id: string, r = 6) => distance(p, marks(f.area)[id]) < r;
   if (f.area === 'shore') {
     if (near('forge', 12)) list.push(['open', 'Lò rèn']);
+    if (enabled(h, 'market') && near('dock', 14) && h.linked) list.push(['market', 'Chợ bến']);
     if (enabled(h, 'runs') && near('dock', 18) && h.quests.includes('warden')) list.push(['runs', 'Vào phụ bản']);
     if (near('dummy', 3)) list.unshift(['train', 'Luyện đỡ đòn']);
     const rank = profile(h);

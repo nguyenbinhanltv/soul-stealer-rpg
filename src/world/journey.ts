@@ -1,3 +1,4 @@
+import { purse, type Wallet } from './market';
 import { newFriends, type Friendship } from './community';
 import { newRuns, type RunBook } from './runs';
 import { newLog, type HuntLog } from './expedition';
@@ -43,6 +44,7 @@ export type Journey = {
   hunt?: HuntLog;
   runs?: RunBook;
   friends?: Friendship;
+  wallet?: Wallet;
 };
 export function unlock(h: Hero, flags: Feature[], inherited: number) {
   if (!flags.length && !h.journey) return;
@@ -52,6 +54,7 @@ export function unlock(h: Hero, flags: Feature[], inherited: number) {
   j.story ??= newStory();
   syncBench(h);
   if (['guild', 'market', 'pvp', 'teaching'].some((f) => flags.includes(f as Feature))) h.journey!.friends ??= newFriends();
+  if (enabled(h, 'market')) h.journey!.wallet ??= purse();
   if (enabled(h, 'runs')) h.journey!.runs ??= newRuns();
   if (enabled(h, 'auto')) h.journey!.hunt ??= newLog();
   if (enabled(h, 'pets')) h.journey!.stable ??= newStable();

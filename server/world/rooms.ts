@@ -85,6 +85,7 @@ export class Rooms {
       !c.p.dead &&
       c.p.hp > 0 &&
       !c.p.trip &&
+      !c.p.hero.journey?.wallet?.deal &&
       !c.p.walk &&
       c.p.combat <= this.z.t &&
       c.p.train <= this.z.t &&

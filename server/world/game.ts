@@ -2,7 +2,7 @@ import { journeyCommand } from '../../src/world/journey';
 import { randomUUID } from 'node:crypto';
 import { WebSocket } from 'ws';
 import { requireRule, resolveHero, RuleError, type Area } from '../../src/world/build';
-import { boarding, marks, origin } from '../../src/world/shore';
+import { boarding, marks, origin, distance } from '../../src/world/shore';
 import { type Reply, type Request } from '../../src/world/protocol';
 import { localRegion, unavailable, type OpenRegion, type RegionPort } from './host';
 import { mutation, type Action, type RegionEvent, type Seat } from './region';
@@ -134,6 +134,15 @@ export class WorldGame {
     for (const c of this.players.values()) if (c.area === area) n++;
     return n;
   }
+  private atDock() {
+    const live: import('./exchange').Presence = {};
+    for (const [id, c] of this.players) {
+      const p = c.account.place;
+      if (c.ws && !c.moving && c.area === 'shore' && p.hp > 0 && distance(p, origin) < 14)
+        live[id] = { epoch: c.epoch, x: p.x, z: p.z };
+    }
+    return live;
+  }
   private apply(r: Receipt) {
     const c = this.players.get(r.id);
     if (!c || c.account.hero.version > r.hero.version) return;
@@ -200,7 +209,15 @@ export class WorldGame {
       if (m.hall && d.arg.startsWith('hall:')) {
         const epoch = c.epoch;
         this.db
-          .hall({ ...m.hall, id: c.id, device: c.account.device, key: d.id, cmd: d.arg.slice(5), version: d.version })
+          .hall({
+            ...m.hall,
+            live: this.atDock(),
+            id: c.id,
+            device: c.account.device,
+            key: d.id,
+            cmd: d.arg.slice(5),
+            version: d.version,
+          })
           .then(({ rows, view, message }) => {
             for (const row of rows) this.apply(row);
             if (c.epoch !== epoch) return;
@@ -481,7 +498,7 @@ export class WorldGame {
     if (!this.quitting && !this.paused && now - this.maintained >= 5000 && this.db.maintain) {
       this.maintained = now;
       this.db
-        .maintain()
+        .maintain(this.atDock())
         .then((rows) => {
           for (const row of rows) this.apply(row);
         })

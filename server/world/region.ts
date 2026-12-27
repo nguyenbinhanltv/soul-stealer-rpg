@@ -322,9 +322,11 @@ export class Region {
         .filter((m) => z.area === 'shore' && m.combat <= z.t && distance(m, origin) < 14 && !this.rooms.occupied(m.id))
         .map((m) => m.id);
       const near = active.filter((m) => m.id !== p.id && distance(m, p) <= 32).map((m) => m.id);
-      this.emit({ op: 'command', id: p.id, request: d, owner: c.owner, hall: { dock, near } });
+      const close = active.filter((m) => m.id !== p.id && distance(m, p) <= 5 && dock.includes(m.id)).map((m) => m.id);
+      this.emit({ op: 'command', id: p.id, request: d, owner: c.owner, hall: { dock, near, close } });
       return;
     }
+    requireRule(!p.hero.journey?.wallet?.deal, 'Kết thúc trao đổi trước');
     if (arg.startsWith('run:') || c.parked) return this.rooms.action(p.id, arg, party);
     requireRule(!this.rooms.occupied(p.id), 'Rời hàng chờ trước');
     if (arg.startsWith('trip:')) return beginHunt(z, p, arg);

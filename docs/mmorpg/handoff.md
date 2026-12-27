@@ -60,3 +60,8 @@ Nhánh `codex/mmorpg-realms` từ `997ce6e`, dành cho MMORPG web. Mở [kế ho
 
 - Đồng hành → Nhà đèn. Chặn hai chiều, tắt tín hiệu, đóng lời mời, hạn mức và phiếu báo cáo. Bảng tin soạn sẵn. Lập bang sau khi mở hồ, xin vào, mời, duyệt, quyền, hai bước chuyển chủ, bầu thay, chờ giải tán 72 giờ và công trình từ phôi khóa/đèn công. `world_hall` giữ trạng thái chung dưới khóa, `world_hall_log` lưu thao tác trong cùng giao dịch với từng sổ nhân vật. `WORLD_SUPPORT_IDS` nhận UUID kiếm sĩ được phép, cần đăng nhập mới trong 10 phút. Không đặt vai trò mặc định.
 - 143 bài World với PG. `node scripts/verify/world-guild.mjs` qua 844×390 và 568×320, tạo, duyệt, báo cáo và chặn bằng hai khách đã gán trạng thái liên kết trong DB tạm. Chưa có nhân sự trực, kênh chữ tự do vẫn đóng. Cần kiểm tra thêm vòng đời phiếu, thu hồi vai trò thực tế và phân trang khi danh bạ vượt 100 bang. Bảng chung chỉ cho cụm nhỏ một chủ hiện tại, cần đo khóa trước khi mở rộng.
+
+### E28–31 · Chợ bến
+
+- Đồng hành → Chợ bến. Ví, sáu đơn thợ mỗi bảy ngày, vật liệu để riêng khi tự thu, trao tay trong 5 m, đổi đề nghị xóa xác nhận, chốt hai bước, tin mua ngay và đấu 24 giờ, giữ và hoàn cả khi offline, lịch sử và đối soát. Xem [vận hành](operations.md). Không trao XP, tinh thạch hay lô khóa.
+- 149 bài gồm PG tạm, kiểm tra 3 ví dụ kinh tế, tranh mua và lệch một đồng. `node scripts/verify/world-market.mjs` qua hai phiên Chromium cảm ứng. Thử giao dịch và chạy đối soát sau đó ra 180 phát, 172 trong ví, 8 phí, 0 giữ, không lệch, không thiếu biên nhận. Chưa có luồng bù hai người duyệt, đo lạm phát hay vận hành với người thật. Chợ phân trang tại máy khách, trước khi mở rộng cần truy vấn từng trang và tách sổ chung. Ràng buộc 24h và 72h đã thử bằng dữ liệu tạm.
