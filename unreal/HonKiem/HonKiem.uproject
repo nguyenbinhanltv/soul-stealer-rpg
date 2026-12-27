@@ -4,6 +4,7 @@
   "Category": "Games",
   "Description": "Hon Kiem U02 platform probe",
   "Plugins": [
+    { "Name": "ProceduralMeshComponent", "Enabled": true },
     { "Name": "AndroidFileServer", "Enabled": false }
   ],
   "Modules": [

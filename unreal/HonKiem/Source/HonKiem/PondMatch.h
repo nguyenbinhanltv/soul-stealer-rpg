@@ -24,6 +24,7 @@ struct FPondSignal
     int32 Tick;
     int32 Batch;
     FVector At;
+    double Facing, Duration;
 };
 
 class FPondMatch

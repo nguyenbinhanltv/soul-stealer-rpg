@@ -98,9 +98,14 @@ void FPondMatch::AdvanceStep(hk::Input Command, int32 Batch)
     for (const auto& Event : Round.Events)
     {
         FVector At = Position(Round.Hero.Pose);
+        double Direction = Round.Hero.Sword.Facing;
         for (const auto& Foe : Round.Foes)
-            if (Event.Foe == Foe.Id) At = Position(Foe.Pose, Foe.Y);
-        Cues.Add(FPondSignal{Event, Round.Tick, Batch, At});
+        {
+            if (Event.Foe != Foe.Id) continue;
+            At = Position(Foe.Pose, Foe.Y);
+            if (Event.Type == hk::PondCue::Claw) Direction = Foe.Facing;
+        }
+        Cues.Add(FPondSignal{Event, Round.Tick, Batch, At, Direction, Round.Hero.Duration});
     }
 }
 
