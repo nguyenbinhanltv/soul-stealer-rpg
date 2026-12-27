@@ -6,7 +6,7 @@ import type { AdventureProps } from './WorldAdventure';
 import { Meter } from './parts/Meter';
 import { Button } from './parts/Button';
 
-export function WorldRealm({ hero, self, frame, send, track }: AdventureProps) {
+export function WorldRealm({ hero, self, frame, send, track, open }: AdventureProps) {
   const now = profile(hero)!;
   const book = hero.journey!.book;
   const [picked, choose] = useState<number>();
@@ -126,6 +126,7 @@ export function WorldRealm({ hero, self, frame, send, track }: AdventureProps) {
           )}
         </div>
       )}
+      <Button onClick={() => open('merits')}>Dấu ghi công</Button>
       <h3 className="display">Đường tu</h3>
       <p>
         Tu vi tính từ toàn bộ XP đã kiếm. Mỗi ải cho phép tập trước tại hình nhân. Làm lại miễn phí, giữ từng thế đã qua.

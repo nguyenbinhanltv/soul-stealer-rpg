@@ -21,6 +21,7 @@ import {
   type Device,
 } from './accounts';
 import { artLoot } from '../../src/world/arts';
+import { meritLoot } from '../../src/world/merits';
 import { syncBench } from '../../src/world/workshop';
 import { echoLoot } from '../../src/world/heritage';
 import { storyLoot } from '../../src/world/story';
@@ -530,7 +531,8 @@ export class WorldStore {
               echoLoot(h, r);
             }
             if (enabled(h, 'arts')) artLoot(h, r);
-            return grant(h, r, () => rolls.readUInt32LE((offset++ % 8) * 4) / 4294967296);
+            const paid = grant(h, r, () => rolls.readUInt32LE((offset++ % 8) * 4) / 4294967296);
+            return paid + meritLoot(h, r);
           },
         });
       }

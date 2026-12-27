@@ -13,6 +13,7 @@ import type { Hero } from './build';
 import { newBook, doors, proof, confirmDoor, type RealmBook } from './progression';
 import { answerTrial } from './realmTrials';
 import { requireRule } from './rules';
+import { meritCommand, newMerits, type Merits } from './merits';
 import { distance, places, type Point } from './shore';
 import type { Area } from './build';
 
@@ -51,6 +52,7 @@ export type Journey = {
   record?: RecordBook;
   school?: School;
   heritage?: Heritage;
+  merits?: Merits;
 };
 export function unlock(h: Hero, flags: Feature[], inherited: number) {
   if (!flags.length && !h.journey) return;
@@ -58,6 +60,7 @@ export function unlock(h: Hero, flags: Feature[], inherited: number) {
   j.active = flags.includes('realm');
   j.features = flags;
   j.story ??= newStory();
+  if (j.active) j.merits ??= newMerits();
   syncBench(h);
   if (enabled(h, 'story')) j.heritage ??= newHeritage();
   if (['guild', 'market', 'pvp', 'teaching'].some((f) => flags.includes(f as Feature))) h.journey!.friends ??= newFriends();
@@ -138,6 +141,7 @@ export function journeyCommand(hero: Hero, site: Site, command: string, now: num
   const j = hero.journey;
   requireRule(j?.active, 'Chưa mở tu luyện');
   const near = (point: Point, radius: number) => site.area === 'shore' && distance(site, point) <= radius;
+  if (command.startsWith('merit:')) return meritCommand(hero, site, command.slice(6), now);
   if (command.startsWith('memory:')) return memoryCommand(hero, site, command.slice(7), now);
   if (enabled(hero, 'pets') && command.startsWith('pet:')) return keep(hero, site, command.slice(4));
   if (enabled(hero, 'arts') && command.startsWith('art:')) return walkArt(hero, site, command.slice(4));

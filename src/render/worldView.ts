@@ -19,6 +19,7 @@ import { WorldEffects } from './worldEffects';
 import { WorldThreats } from './worldThreats';
 import type { WorldLink } from '../net/world';
 import { current, patterns } from '../world/build';
+import { crestHue, strokes } from '../world/merits';
 import type { Effect, Frame, Pose, TreeState } from '../world/protocol';
 import { distance, fallHalfWidth, fallLength, marks, offset, origin, trees, underBamboo, type Point } from '../world/shore';
 import type { LoadedAssets } from './assets';
@@ -42,7 +43,11 @@ const style: Record<string, string> = {
   'master-slash': '#fbdaea',
   'master-pierce': '#cee5ff',
   'master-crush': '#ffce80',
+  ...Object.fromEntries(strokes.map(([, color], i) => ['stroke-' + i, color])),
+  ...Object.fromEntries(Object.entries(crestHue).map(([family, color]) => ['crest-' + family, color])),
 };
+// One dot for every point of the family's sign: a crescent, a bolt and a square block.
+const crestDots: Record<string, number> = { 'crest-slash': 2, 'crest-pierce': 3, 'crest-crush': 4 };
 export class WorldView {
   private canvas = new T.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' });
   private scene = new T.Scene();
@@ -562,10 +567,11 @@ export class WorldView {
         if (id !== link.me && crowded && !ally && range < 8) continue;
         const at = id === link.me ? p : a;
         const pattern = a.style.startsWith('mark-') ? Number(a.style.slice(5)) : -1;
+        const crest = crestDots[a.style] ?? 0;
         const color = rival ? red : frame.duel && id !== link.me ? jade : (patterns[pattern]?.color ?? style[a.style]);
         if (color || id === link.me) this.ring(at, 0.76, color ?? '#e9e6df77', color ? 2 : 1);
-        if (pattern >= 0)
-          for (let i = 0, n = 3 + Math.floor(pattern / 5); i < n; i++)
+        if (pattern >= 0 || crest)
+          for (let i = 0, n = crest || 3 + Math.floor(pattern / 5); i < n; i++)
             this.ring(offset(at, time * 0.35 + (i * tau) / n, 0.76), 0.06, color, 1);
         if (id === link.me) continue;
       }

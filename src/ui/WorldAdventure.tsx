@@ -12,7 +12,11 @@ import { WorldArts } from './WorldArts';
 import { WorldWorkshop } from './WorldWorkshop';
 import { WorldStory } from './WorldStory';
 import { WorldRealm } from './WorldRealm';
+import { WorldMerits } from './WorldMerits';
+import { WorldPlan } from './WorldPlan';
 export const chapters = {
+  plan: 'Việc kế',
+  merits: 'Dấu ghi công',
   memories: 'Hồi tưởng',
   teaching: 'Truyền dạy',
   versus: 'Tranh đèn',
@@ -35,11 +39,13 @@ export type AdventureProps = {
   self: Pose;
   send: (s: string) => void;
   track: (id: string) => void;
-  open: (page: Page) => void;
+  open: (page: Page | 'forge') => void;
 };
 export function WorldAdventure({ page, ...args }: AdventureProps & { page: Page }) {
   if ((page === 'workshop' || page === 'professions') && args.hero.journey?.bench)
     return <WorldWorkshop {...args} jobsFirst={page === 'professions'} />;
+  if (page === 'plan') return <WorldPlan {...args} />;
+  if (page === 'merits' && args.hero.journey?.merits) return <WorldMerits {...args} />;
   if (page === 'memories') return <WorldHeritage {...args} />;
   if (page === 'teaching') return <WorldTeaching {...args} />;
   if (page === 'versus' && args.hero.journey?.record) return <WorldVersus {...args} />;

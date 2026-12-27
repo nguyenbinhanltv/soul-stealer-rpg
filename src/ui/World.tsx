@@ -24,7 +24,7 @@ import { direction, quest, wardenStatus } from '../world/route';
 import { Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
 import { forms as lessons } from '../world/teaching';
 import { enabled } from '../world/journey';
-import { profile } from '../world/progression';
+import { profile, xpText } from '../world/progression';
 import { chapters, WorldAdventure, type Page } from './WorldAdventure';
 import { WorldJournal } from './WorldJournal';
 import '../styles/world.css';
@@ -177,7 +177,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
     if (game) game.menu = !!next || !!frame?.dead;
     setMenu(next);
   }
-  function openPage(page: Page) {
+  function openPage(page: Page | 'forge') {
     const list = document.querySelector<HTMLElement>('.world-panel .settings__list');
     trail.current.push({
       page: menu,
@@ -482,7 +482,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                                     : (frame.petHint ?? task)}
                     </p>
                     <p className="rank__power">
-                      {hero.ash} tro　·　{hero.seals} ấn
+                      {xpText(hero.ash)} tro　·　{xpText(hero.seals)} ấn
                     </p>
                   </section>
                 </div>
@@ -761,6 +761,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                     paths={
                       martial && (
                         <div className="world-row">
+                          <Button onClick={() => openPage('plan')}>Việc kế</Button>
                           <Button onClick={() => openPage('realm')}>Võ cảnh</Button>
                           {enabled(hero, 'story') && <Button onClick={() => openPage('story')}>Theo đuổi</Button>}
                           {enabled(hero, 'story') && hero.journey?.heritage && (

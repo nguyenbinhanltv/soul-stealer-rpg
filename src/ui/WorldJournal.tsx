@@ -156,7 +156,7 @@ export function WorldJournal({
                     <time dateTime={entry.at}>{clock.format(new Date(entry.at))}</time>
                     <span>{entry.message}</span>
                     <span>
-                      {entry.xp} {rank ? 'tu vi' : 'XP'} · {entry.ash} tro
+                      {xpText(entry.xp)} {rank ? 'tu vi' : 'XP'} · {xpText(entry.ash)} tro
                     </span>
                   </li>
                 ))}
