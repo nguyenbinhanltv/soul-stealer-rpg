@@ -19,7 +19,7 @@ class FPondColors
 {
 public:
     FPondTints Player, Steel[hk::PondDisplay::Capacity];
-    bool BindHusk(UMeshComponent* Mesh);
+    bool BindFoe(UMeshComponent* Mesh);
     void Update(const FPondMatch& Scene, double Time);
 
 private:

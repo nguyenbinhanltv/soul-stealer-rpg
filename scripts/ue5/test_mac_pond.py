@@ -2,7 +2,7 @@ import tempfile
 from pathlib import Path
 import unittest
 
-from check_wave import stage, verify
+from check_wave import RANGED, stage, verify
 
 from mac_pond import launch
 
@@ -36,6 +36,21 @@ class PondLaunchTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify(bad, metal=True)
 
+    def test_second_wave_requires_timing_rigs_and_result(self):
+        rows = ''.join('[0]LogTemp: Display: Pond ranged ' + event + '\n' for event in RANGED)
+        result = ('[0]LogTemp: Display: Pond wave tick 2615 kills 71 points 815 hp 129.5 souls 90 '
+                  'fan 4 rng 1375498773 draws 1260 wisps 2 passed 1\n')
+        log = rows + result
+        self.assertEqual(verify(log, second=True)['ranged'], 13)
+        with self.assertRaises(ValueError):
+            verify(log)
+        for bad in (rows, result, log + result, rows + log, log.replace('1737', '1738'),
+                    log.replace('rig 1', 'rig 0', 1), log.replace('129.5', '129'),
+                    log.replace('wisps 2', 'wisps 1'), log.replace('deflect', 'hit'),
+                    log.replace('foe 213', 'foe 148'), log.replace('passed 1', 'passed 0')):
+            with self.assertRaises(ValueError):
+                verify(bad, second=True)
+
     def test_wave_tape_preserves_existing_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             tape = stage(Path(tmp))
@@ -58,9 +73,10 @@ class PondLaunchTests(unittest.TestCase):
             launch('smoke', 75)
 
     def test_diagnostics_are_opt_in(self):
-        for mode in ['play', 'wave', 'capture', 'measure', 'smoke']:
+        for mode in ['play', 'wave', 'second', 'capture', 'measure', 'smoke']:
             args = launch(mode)
-            self.assertEqual('-HonKiemWaveCapture' in args, mode == 'wave')
+            self.assertEqual('-HonKiemWaveCapture' in args, mode in ('wave', 'second'))
+            self.assertEqual('-HonKiemSecondWave' in args, mode == 'second')
             self.assertEqual('-HonKiemSmoke' in args, mode == 'smoke')
             self.assertEqual('-HonKiemBenchmark' in args, mode in ('smoke', 'measure'))
             self.assertEqual('-UseNullAudioBackend' in args, mode in ('smoke', 'measure'))
@@ -69,7 +85,7 @@ class PondLaunchTests(unittest.TestCase):
 
     def test_native_resolution_and_pacing(self):
         initial = launch('play')
-        for mode in ['measure', 'smoke', 'wave', 'capture', 'play']:
+        for mode in ['measure', 'smoke', 'wave', 'second', 'capture', 'play']:
             measured = mode in ('measure', 'smoke')
             args = launch(mode)
             self.assertEqual('-NoBorder' in args, measured)

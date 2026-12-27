@@ -26,3 +26,15 @@ Khi hiển thị, `FPondPose` chuyển biến đổi của `root` và `body` san
 Chạy ứng dụng với `-HonKiemPoseCapture -Unattended -NoSound -stdout -FullStdOutLogOutput`. Đọc đường dẫn thư mục mới từ dòng `Pond pose output` và chạy `node scripts/ue5/wisp-live.mjs "<thư mục Pose>"`. Công cụ đọc ma trận xương trong component và biến đổi của primitive, rồi so với Three.js theo tên clip, chỉ số khung và tên xương. Phép đo không đọc ngược các đỉnh từ GPU.
 
 Đã chạy trên M4, Metal, UE 5.6.1, LOD 0 trong tổng số 1 LOD. Qua 11.799 mẫu, vị trí lớn nhất 0,029448 cm, góc lớn nhất 0,283258 độ và sai số cơ sở 0,002797. Cùng lần chạy đã đối chiếu 2.008 khung ronin, 371 khung Husk và 261 khung chuyển động nối tiếp bằng `runtime-diff.mjs`, không có mẫu trượt ngưỡng.
+
+## Hai đợt đầu trên sân hồ
+
+Chạy `python3 scripts/ue5/mac_pond.py "<gói Mac>" --mode second --diagnostics "<HonKiem/Saved/Diagnostics>"`. Công cụ kiểm tra SHA-256 của băng U01 và từ chối thay thế tệp có nội dung khác. Chế độ này dùng `-HonKiemWaveCapture -HonKiemSecondWave`, dừng ở lần dọn sân thứ hai. Để kiểm tra riêng log Development, dùng `python3 scripts/ue5/check_wave.py --log "<log>" --second`.
+
+Đã chạy Mac Development 5.6.1 trên M4, liên kết lại ứng dụng với dữ liệu vừa đóng gói. Với Metal, đợt đầu vẫn kết thúc ở tick 1.059, 32 mạng, 345 điểm và RNG 3730415965. Chế độ hai đợt đã qua cả Metal và NullRHI, kết thúc ở tick 2.615, 71 mạng, 815 điểm, 129,5 HP, 90 hồn, 4 kiếm, RNG 1375498773 sau 1.260 lần rút số.
+
+- Ghi nhận 7 lần lấy đà trên đúng rig Wisp. Ba lần bị ngắt ở các lượt bắt đầu tại tick 1.505, 1.857 và 2.542.
+- Đạn rời tay ở tick 1.737, 2.180, 2.371 và 2.403. Có phản đạn tại 1.757 và nhân vật trúng đòn tại 2.324.
+- Khi bắt đầu ngự kiếm tại tick 2.419, ronin dùng clip `ride`. Nếu kiếm còn trong vỏ, phần thân trên dùng `poised` theo `player.ts`.
+
+Phép thử xác nhận diễn biến và ánh xạ nhân vật. Ảnh chế độ chẩn đoán vẫn có HUD kiểm thử của đợt đầu. Chưa dùng các ảnh đó để duyệt giao diện, cảnh báo tầm xa hoặc hiệu ứng. Đợt hai hiện chỉ mở trong phép thử.

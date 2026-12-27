@@ -38,7 +38,7 @@ FPondPose* APondScene::AddHusk()
     if (!Enemy->IsRegistered()) return nullptr;
     Parts.Add(FString::Printf(TEXT("husk%d"), ExtraHusks.Num() + 2), Enemy);
     auto Body = MakeShared<FPondPose>();
-    if (!Body->Bind(Enemy, TEXT("husk/"), Clips) || !Colors->BindHusk(Enemy)) return nullptr;
+    if (!Body->Bind(Enemy, TEXT("husk/"), Clips) || !Colors->BindFoe(Enemy)) return nullptr;
     ExtraHusks.Add(Body);
     return ExtraHusks.Last().Get();
 }
@@ -50,10 +50,15 @@ bool APondScene::SetupMatch(const TSharedPtr<FJsonObject>& Objects)
     auto NewMatch = MakeShared<FPondMatch>();
     NewMatch->Hero = HeroPose.Get();
     Colors = MakeShared<FPondColors>();
-    if (!Colors->BindHusk(HuskPose->Mesh)) return false;
+    if (!Colors->BindFoe(HuskPose->Mesh)) return false;
     NewMatch->Foes.Add(HuskPose.Get());
     NewMatch->Views.AddDefaulted();
-    NewMatch->MoreHusks = [this]() { return AddHusk(); };
+    NewMatch->MoreFoes = [this](bool Wisp) -> FPondPose* {
+        if (!Wisp) return AddHusk();
+        if (!WispModel && !LoadWisp()) return nullptr;
+        auto* Next = AddWisp();
+        return Next && Colors->BindFoe(Next->Mesh) ? Next : nullptr;
+    };
     for (const TCHAR* Kind : {TEXT("slash"), TEXT("pierce"), TEXT("crush")})
         for (int32 Index = 1; Index <= 3; ++Index)
         {
