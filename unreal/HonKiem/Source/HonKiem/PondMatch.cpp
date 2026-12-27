@@ -59,6 +59,9 @@ void FPondMatch::ResetInput()
 
 bool FPondMatch::Start(bool Automatic)
 {
+    Intro = false;
+    Title.reset();
+    TitleRemainder = TitleSeconds = TitleElapsed = 0;
     if (FirstWave)
     {
         Session = hk::SpringRun(12345);
@@ -204,13 +207,46 @@ bool FPondMatch::DrawHero(double Dt)
     return Motion.Update(Dt, Act, Facing, Moved);
 }
 
+bool FPondMatch::ShowTitle(double Dt, double Seconds)
+{
+    // The title runs its own blade display and idle pose. Leave the prepared
+    // match at tick zero, with the same actor IDs, RNG and attack clock.
+    if (!Intro || !Paused || Round.Tick != 0) return false;
+    if (!Title)
+    {
+        Title.emplace(Round.Hero);
+        for (auto& Item : Flight) Item = {};
+        FanView = {};
+        for (auto* Foe : Foes) Foe->Mesh->SetVisibility(false, true);
+    }
+    TitleElapsed = FMath::Clamp(Dt, 0.0, 0.1);
+    TitleSeconds = Seconds;
+    TitleRemainder += TitleElapsed;
+    while (TitleRemainder >= hk::TickSeconds)
+    {
+        TitleRemainder -= hk::TickSeconds;
+        Title->Step(Round.Hero);
+    }
+    FPondAct Opening;
+    Opening.Clip = TEXT("title");
+    return Motion.Update(TitleElapsed, Opening, Facing, 0) && DrawBlades(TitleElapsed);
+}
+
+std::span<const hk::PondBlade> FPondMatch::DrawnBlades() const
+{
+    if (Intro && Title) return Title->Blades;
+    return Round.Pair->Blades;
+}
+
 bool FPondMatch::DrawBlades(double Dt)
 {
-    if (Round.Pair->Blades.size() > Capacity) return false;
-    const int32 Count = static_cast<int32>(Round.Pair->Blades.size());
+    const auto Display = DrawnBlades();
+    const double Alpha = Intro && Title ? TitleRemainder / hk::TickSeconds : Frame.Alpha;
+    if (Display.size() > Capacity) return false;
+    const int32 Count = static_cast<int32>(Display.size());
     // Surviving blades compact toward the front after merges. Carry their
     // roll and easing with the blade ID, not the index in the new fan.
-    for (const auto& Blade : Round.Pair->Blades)
+    for (const auto& Blade : Display)
     {
         const int32 Slot = Blade.Slot;
         if (Slot < 0 || Slot >= Count || !Wear(Slot, Blades[Slot], Blade)) return false;
@@ -238,17 +274,18 @@ bool FPondMatch::DrawBlades(double Dt)
     if (Lens.Time == 0)
     {
         const double Flat = 8.2 * FMath::Cos(0.075);
-        Camera = {Flat * FMath::Sin(0.42), 1.62 + 8.2 * FMath::Sin(0.075), Flat * FMath::Cos(0.42)};
+        const double Yaw = 0.42 + FMath::Sin(TitleSeconds * 0.11) * 0.35;
+        Camera = {Flat * FMath::Sin(Yaw), 1.62 + 8.2 * FMath::Sin(0.075), Flat * FMath::Cos(Yaw)};
     }
-    const FVector Bearer = FMath::Lerp(Prior, Position(Round.Hero.Pose), Frame.Alpha) * 0.01;
+    const FVector Bearer = FMath::Lerp(Prior, Position(Round.Hero.Pose), Alpha) * 0.01;
     FanView.Advance(Dt, Round.Hero.Facing, FMath::Atan2(Camera.X - Bearer.X, Camera.Z - Bearer.Y));
-    for (const auto& Blade : Round.Pair->Blades)
+    for (const auto& Blade : Display)
     {
         const auto& A = Blade.Previous;
         const auto& B = Blade.Pose;
         auto* Part = Blades[Blade.Slot];
-        const FVector At = FMath::Lerp(ComponentVector(A.Place), ComponentVector(B.Place), Frame.Alpha);
-        const FVector RawAxis = FMath::Lerp(ComponentVector(A.Axis), ComponentVector(B.Axis), Frame.Alpha)
+        const FVector At = FMath::Lerp(ComponentVector(A.Place), ComponentVector(B.Place), Alpha);
+        const FVector RawAxis = FMath::Lerp(ComponentVector(A.Axis), ComponentVector(B.Axis), Alpha)
             .GetSafeNormal(UE_DOUBLE_SMALL_NUMBER, FVector::UpVector);
         const bool Home = Blade.Phase == hk::BladePhase::Orbit;
         const auto Shown = FanView.Show(Blade.Slot, Home, Dt, Bearer.X, Bearer.Y, Source(At), Source(RawAxis));
@@ -256,7 +293,7 @@ bool FPondMatch::DrawBlades(double Dt)
         auto& State = Flight[Blade.Slot];
         auto& From = State.Rotation;
         const auto Turn = FQuat::FindBetweenNormals(From.RotateVector(FVector::UpVector), Axis);
-        const double Roll = FMath::Lerp(A.Roll, B.Roll, Frame.Alpha);
+        const double Roll = FMath::Lerp(A.Roll, B.Roll, Alpha);
         const double Change = Roll - State.Roll;
         State.Roll = Roll;
         From = (FQuat(Axis, -Change) * Turn * From).GetNormalized();

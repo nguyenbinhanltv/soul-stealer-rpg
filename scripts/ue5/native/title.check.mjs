@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { it } from 'vitest';
+import { spawnSync } from 'node:child_process';
 import { createSim } from '../../../src/game/sim';
 import { training } from './training.mjs';
 
@@ -26,4 +27,25 @@ it('uses the same boundary as a real title-to-pair transition without changing c
     assert.deepEqual(actual, sample(fresh, tick), 'tick ' + tick);
     assert.equal(actual[0].won, tick === 268);
   }
+});
+
+it('presents all five title blades at their original tier, position, direction and roll for 60 seconds', () => {
+  const p = spawnSync(process.env.HK_NATIVE_DIR + '/title', [], { encoding: 'utf8', maxBuffer: 5 * 1024 * 1024 });
+  if (p.error) throw p.error;
+  assert.equal(p.status, 0, p.stderr);
+  const rows = p.stdout.trim().split(/\r?\n/);
+  assert.equal(rows.length, 3601 * 5);
+  const sim = createSim();
+  const family = ['slash', 'pierce', 'crush'];
+  let index = 0;
+  for (let tick = 0; tick <= 3600; ++tick) {
+    assert.equal(sim.state.phase, 'title');
+    for (const b of sim.state.blades) {
+      const row = rows[index++].split(' ').map(Number);
+      assert.deepEqual(row, [b.id, b.slot, family.indexOf(b.archetype), b.tier, b.x, b.y, b.z, b.dx, b.dy, b.dz, b.roll],
+        'title ' + tick + ' / ' + b.slot);
+    }
+    sim.step({});
+  }
+  assert.equal(index, rows.length);
 });

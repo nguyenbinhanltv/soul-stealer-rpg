@@ -165,6 +165,7 @@ void APondScene::RunMatch(double Dt)
     }
     if (!Match->Advance(Elapsed, FPlatformTime::Seconds() * 1000.0, Demo))
         return Fail();
+    if (Desktop && Match->Intro && !Match->ShowTitle(Elapsed, GetWorld()->GetTimeSeconds())) return Fail();
     Match->Lens.Update(*Match, Elapsed);
     Colors->Update(*Match, Match->Lens.Time);
     Audio->Update(this, *Match);
