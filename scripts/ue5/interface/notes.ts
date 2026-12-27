@@ -1,12 +1,12 @@
 /** Presentation for native events. Keep the lifetimes, grouping, names and typography of Banners. */
-import { BIOME_NAMES, BLADES, BLESSINGS, BLESSING_ORDER, CRESCENT, DIPPER, FORMATIONS, FORMATION_ORDER, INTENT, MYRIAD, PARRY, POINT, STILL, TOLL, WHEEL } from '../../../src/game/config';
+import { BIOME_NAMES, BLADES, BLESSINGS, BLESSING_ORDER, CRESCENT, DIPPER, FORMATIONS, FORMATION_ORDER, INTENT, MYRIAD, ORDEAL, PARRY, POINT, STILL, TEMPER, TOLL, WHEEL } from '../../../src/game/config';
 import { rankAt, roman } from '../../../src/ui/format';
 import { hud, type HudBanner } from '../../../src/ui/store';
 
-let next = 0, claws = 0, volleys = 0;
+let next = 0, claws = 0, volleys = 0, trials = 0;
 const told = new Set<string>();
 export function resetHints() {
-  claws = volleys = 0;
+  claws = volleys = trials = 0;
   told.clear();
 }
 function show(kind: HudBanner['kind'], title: string, sub: string, once = false) {
@@ -30,6 +30,11 @@ export function signal(type: string, value = 0, tier = 0) {
       if (!gift) return;
       return show('blessing', tier > 1 ? gift.name + ' ' + roman(tier) : gift.name, tier > 1 ? gift.again : gift.first);
     }
+    case 'temper': return show('temper', TEMPER.name, 'Every wave you survive makes you stronger', true);
+    case 'ordeal': return show('ordeal', ORDEAL.name, trials++ === 0 ?
+      'Heaven tries you. Dash clear, or slash as it falls' : value + ' bolts for ' + rankAt(tier).name);
+    case 'passed': return show('temper', 'Vượt Kiếp', value === tier ?
+      'You took every bolt: tempered once more' : 'Not a bolt has touched you: tempered once more');
     case 'wave': return show('wave', 'Wave ' + value, BIOME_NAMES[hud.get().biome].meaning);
     case 'toll': return show('toll', TOLL.name, 'Strike the great bell: all who hear it reel', true);
     case 'claw':
