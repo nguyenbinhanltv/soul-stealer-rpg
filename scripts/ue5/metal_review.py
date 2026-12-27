@@ -9,6 +9,16 @@ from mac_pond import digest_file, launch
 from workload import require, summarize
 
 
+def desktop_flags(report):
+    """Flag recorded overruns. These counters do not certify presentation or input latency."""
+    limits = dict(frame_p95_ms=16.67, frame_p99_ms=20, game_p95_ms=8, gpu_p95_ms=14,
+                  draws_max=1200, primitives_max=2000000, peak_sampled_process_B=8 * 1024**3,
+                  peak_sampled_metal_allocated_B=4 * 1024**3, frames_over_100_ms=0)
+    missing = [key for key in limits if report.get(key) is None]
+    over = [key for key, limit in limits.items() if key not in missing and report[key] > limit]
+    return dict(over=over, unavailable=missing)
+
+
 def review(trials, diagnostics, scale_test=False):
     screens = [100, 80, 80, 100] if scale_test else [100, 100, 100]
     mode = 'smoke' if scale_test else 'measure'
@@ -35,6 +45,8 @@ def review(trials, diagnostics, scale_test=False):
         if scale_test and reports:
             require(datetime.fromisoformat(meta['start']) > datetime.fromisoformat(reports[-1]['start']),
                     'short runs out of order')
+        if not scale_test:
+            report['desktop_flags'] = desktop_flags(report)
         reports.append(dict(start=meta['start'], csv_sha256=digest, **report))
     combined = dict(executable_sha256=binary, runs=reports)
     if scale_test:

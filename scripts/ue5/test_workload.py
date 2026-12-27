@@ -31,6 +31,7 @@ class WorkloadChecks(unittest.TestCase):
         self.rows[0][2] = 90
         result = self.report()
         self.assertTrue(result['smoke_only'])
+        self.assertEqual(result['minutes'], [])
         self.assertIsNone(result['final_120_s'])
         self.assertEqual(result['measured_frames'], 360)
         self.assertEqual(result['game_p95_ms'], 2)
@@ -62,6 +63,11 @@ class WorkloadChecks(unittest.TestCase):
         self.assertEqual(result['frames_over_100_ms'], 2)
         self.assertEqual(result['final_120_s']['frames_over_100_ms'], 1)
         self.assertEqual(result['audio_underrun_messages'], 1)
+        windows = result['minutes']
+        self.assertEqual([w['frames'] for w in windows], [600] * 10)
+        self.assertEqual([w['minute'] for w in windows if w['frames_over_100_ms']], [1, 9])
+        self.assertEqual(sum(w['frames_over_100_ms'] for w in windows), 2)
+        self.assertTrue(all(w['gpu_p95_ms'] is None and w['render_p95_ms'] == 5 for w in windows))
 
     def test_bad_sample(self):
         for column, value in [(0, .05), (1, 0), (4, 'NaN'), (8, 26), (9, 1), (10, 1600)]:
