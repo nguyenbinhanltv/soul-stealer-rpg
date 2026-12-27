@@ -8,6 +8,6 @@ public class HonKiem : ModuleRules
         FPSemantics = FPSemanticsMode.Precise;
         if (target.Platform == UnrealTargetPlatform.Mac) PublicFrameworks.AddRange(new string[] { "Metal", "WebKit", "AppKit" });
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
-        PrivateDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "RHI", "RenderCore", "Json", "InputCore", "ApplicationCore", "SlateCore", "Slate", "ProceduralMeshComponent" });
+        PrivateDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "ImageCore", "RHI", "RenderCore", "Json", "InputCore", "ApplicationCore", "SlateCore", "Slate", "ProceduralMeshComponent" });
     }
 }
