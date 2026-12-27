@@ -5,11 +5,12 @@
 int main()
 {
     hk::PondDisplay Stage;
+    int Formation;
     double Dt, Facing, Camera, X, Z;
     std::cout << std::setprecision(17);
-    while (std::cin >> Dt >> Facing >> Camera >> X >> Z)
+    while (std::cin >> Dt >> Facing >> Camera >> X >> Z >> Formation)
     {
-        Stage.Advance(Dt, Facing, Camera);
+        Stage.Advance(Dt, Facing, Camera, static_cast<hk::SwordFan::Layout>(Formation));
         for (int I = 0; I < 2; ++I)
         {
             bool Home;

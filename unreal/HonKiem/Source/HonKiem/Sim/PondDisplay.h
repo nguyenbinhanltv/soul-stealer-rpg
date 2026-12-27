@@ -17,6 +17,8 @@ struct PondDisplay
         double Scale;
     };
 
+    using Layout = SwordFan::Layout;
+    std::array<double, 3> Weights{1, 0, 0};
     double Heading = 0, Speed = 0, Turned = 0, Yaw = 0, Lean = 0.42;
     bool Awake = false, Faced = true;
     static constexpr int Capacity = 6;
@@ -52,10 +54,12 @@ struct PondDisplay
         return std::clamp(Turn(0, Off + Turn(0, Sway)) * (1 - std::exp(-7 * Dt)), -6 * Dt, 6 * Dt);
     }
 
-    void Advance(double Dt, double Facing, double Camera)
+    void Advance(double Dt, double Facing, double Camera, Layout Formation)
     {
         if (!Awake)
         {
+            Weights.fill(0);
+            Weights[static_cast<int>(Formation)] = 1;
             Heading = Facing;
             Awake = true;
         }
@@ -65,6 +69,10 @@ struct PondDisplay
             Speed += (170 * Turn(Heading, Facing) - 19 * Speed) * (Dt / Steps);
             Heading += Speed * (Dt / Steps);
         }
+        // stage.ts moves the three displayed layouts independently. A second
+        // selection can arrive before the previous transition has finished.
+        for (int I = 0; I < 3; ++I)
+            Weights[I] += ((I == static_cast<int>(Formation) ? 1. : 0.) - Weights[I]) * (1 - std::exp(-8 * Dt));
         constexpr double Pi = std::numbers::pi;
         constexpr double Side = Pi * 40 / 180, Margin = Pi * 9 / 180;
         const double Off = Turn(Camera, Heading);
@@ -73,7 +81,7 @@ struct PondDisplay
         const double Straight = Faced ? 0 : Pi;
         const double Wanted = Straight + std::clamp(Turn(Straight, Off), -Side, Side);
         Turned += (Turn(Off, Wanted) - Turned) * (1 - std::exp(-9 * Dt));
-        Yaw = Heading + Turned;
+        Yaw = Heading + Turned * Weights[0];
         Lean = -0.32 + 0.74 * (0.5 + 0.5 * std::cos(Off + Turned));
     }
 
@@ -88,23 +96,56 @@ struct PondDisplay
         const double A = (At.X - X) * C - (At.Z - Z) * S, U = At.Y - 1.28;
         const double B = (At.X - X) * S + (At.Z - Z) * C;
         const double DA = Axis.X * C - Axis.Z * S, DB = Axis.X * S + Axis.Z * C;
-        const double Radius = std::hypot(A, U), Angle = std::atan2(A, U);
-        const double More = (75.0 / 62 - 1) * Angle *
-            (1 - Smooth(std::clamp((std::abs(Angle) - 1.3) / 1.3, 0.0, 1.0)));
-        const double Far = Radius + 0.24 * std::min(1.0, Radius / 0.2);
-        const double Top = std::cos(Angle + More) * Far;
-        const double Rise = Axis.Y * std::cos(More) - DA * std::sin(More);
-        const double SinB = std::sin(Lean - 0.2), CosB = std::cos(Lean - 0.2);
-        const double Left = std::sin(Angle + More) * Far;
-        const double Forward = -0.42 + (B + 0.42) * CosB - Top * SinB;
-        const double DL = DA * std::cos(More) + Axis.Y * std::sin(More);
-        const double DF = DB * CosB - Rise * SinB;
-        const double SinY = std::sin(Yaw), CosY = std::cos(Yaw);
-        const auto Mix = [T](double P, double Q) { return P * (1 - T) + Q * T; };
-        return {{Mix(At.X, X + Left * CosY + Forward * SinY), Mix(At.Y, 1.28 + Top * CosB + (B + 0.42) * SinB),
-                 Mix(At.Z, Z - Left * SinY + Forward * CosY)},
-                Unit({Mix(Axis.X, DL * CosY + DF * SinY), Mix(Axis.Y, Rise * CosB + DB * SinB),
-                      Mix(Axis.Z, DF * CosY - DL * SinY)}), Mix(1, 1.2)};
+        Shown Result{{At.X * (1 - T), At.Y * (1 - T), At.Z * (1 - T)},
+                     {Axis.X * (1 - T), Axis.Y * (1 - T), Axis.Z * (1 - T)}, 1 - T};
+        const auto Add = [&](int I, double Angle, Point3 Position, Point3 Direction, double Scale) {
+            const double Fraction = T * Weights[I];
+            const double SinY = std::sin(Angle), CosY = std::cos(Angle);
+            Result.Place.X += (X + Position.X * CosY + Position.Z * SinY) * Fraction;
+            Result.Place.Y += Position.Y * Fraction;
+            Result.Place.Z += (Z - Position.X * SinY + Position.Z * CosY) * Fraction;
+            Result.Axis.X += (Direction.X * CosY + Direction.Z * SinY) * Fraction;
+            Result.Axis.Y += Direction.Y * Fraction;
+            Result.Axis.Z += (Direction.Z * CosY - Direction.X * SinY) * Fraction;
+            Result.Scale += Scale * Fraction;
+        };
+        if (Weights[0] >= .001)
+        {
+            const double Radius = std::hypot(A, U), Angle = std::atan2(A, U);
+            const double More = (75.0 / 62 - 1) * Angle *
+                (1 - Smooth(std::clamp((std::abs(Angle) - 1.3) / 1.3, 0.0, 1.0)));
+            const double Far = Radius + 0.24 * std::min(1.0, Radius / 0.2);
+            const double Top = std::cos(Angle + More) * Far;
+            const double Rise = Axis.Y * std::cos(More) - DA * std::sin(More);
+            const double SinB = std::sin(Lean - 0.2), CosB = std::cos(Lean - 0.2);
+            Add(0, Heading + Turned,
+                {std::sin(Angle + More) * Far, 1.28 + Top * CosB + (B + 0.42) * SinB,
+                 -0.42 + (B + 0.42) * CosB - Top * SinB},
+                {DA * std::cos(More) + Axis.Y * std::sin(More), Rise * CosB + DB * SinB,
+                 DB * CosB - Rise * SinB}, 1.2);
+        }
+        if (Weights[1] >= .001)
+        {
+            const double Radius = std::hypot(A, B);
+            const double Out = .12 / (Radius > 0 ? Radius : 1);
+            Add(1, Heading, {A + A * Out, At.Y, B + B * Out}, {DA, Axis.Y, DB}, 1.1);
+        }
+        if (Weights[2] >= .001)
+        {
+            constexpr double Spread = std::numbers::pi - 1.62;
+            const double Angle = std::atan2(DA, DB);
+            const double Wing = (std::abs(Angle) - 1.62) / Spread;
+            const double Sign = Angle > 0 ? 1 : Angle < 0 ? -1 : 0;
+            const double More = Sign * .5 * (Wing < 0 ? std::max(-1., Wing) : Wing * (1 - Wing)) * Spread;
+            const double SinM = std::sin(More), CosM = std::cos(More);
+            const double Left = DA * CosM + DB * SinM, Back = DB * CosM - DA * SinM;
+            const double Level = std::hypot(DA, DB);
+            const double Out = .26 / (Level > 0 ? Level : 1);
+            Add(2, Heading, {A * CosM + (B + .22) * SinM + Left * Out, At.Y,
+                             (B + .22) * CosM - A * SinM + Back * Out - .22}, {Left, Axis.Y, Back}, 1.2);
+        }
+        Result.Axis = Unit(Result.Axis);
+        return Result;
     }
 };
 }

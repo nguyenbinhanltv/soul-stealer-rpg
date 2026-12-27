@@ -121,3 +121,9 @@ Trên M4 với Metal, hai lần đỡ trúng địch 8 và 11 ở tick 353 và 3
 ### Độ sáng của kiếm quanh nhân vật
 
 Hiệu ứng cuộn quanh kiếm nhường chỗ cho vòng báo đòn theo `src/render/vfx/clear.ts`. Kiếm giảm sáng nếu nhân vật đã nhận diện đòn sắp tới hoặc còn dưới 0,6 giây và đứng trong vùng cảnh báo tính cả khoảng đệm 0,5 m. Cạnh bên của hình quạt tính theo khoảng cách vuông góc. Đã đối chiếu 73 khung khi vào, ra và đứng ở ranh giới, gồm cả lúc ngưng và nhảy 150 ms. Bộ kiểm thử lượt Xuân còn so trạng thái này mỗi tick. Quy tắc đỡ kiếm và phạm vi sát thương dùng phép tính riêng.
+
+### Ba thế Kiếm Trận
+
+`Sim/PondDisplay.h` dùng cách bày kiếm của `src/render/stage.ts`. Khổng Tước mở quạt hướng theo máy quay, Kim Chung giãn theo bán kính và Nhạn Hành tách hai cánh. Khi đổi thế liên tiếp, phần đang chuyển giữ độ pha của cả ba thế. Đường bay, vị trí va và góc quay dùng cho chiến đấu giữ nguyên.
+
+Đã so 2.880 mẫu hiển thị ở C++ và web, gồm vị trí, hướng mũi kiếm, tỷ lệ, góc nhìn và độ xoay lưỡi. Mỗi mẫu có 10 giá trị với dung sai 10⁻⁸. Bộ thử gồm phóng và thu kiếm, thay đổi góc máy, dừng khung và đổi thế khi lần chuyển trước chưa hoàn tất.

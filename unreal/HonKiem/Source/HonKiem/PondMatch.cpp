@@ -316,7 +316,8 @@ bool FPondMatch::DrawBlades(double Dt)
         Camera = {Flat * FMath::Sin(Yaw), 1.62 + 8.2 * FMath::Sin(0.075), Flat * FMath::Cos(Yaw)};
     }
     const FVector Bearer = FMath::Lerp(Prior, Position(Round.Hero.Pose), Alpha) * 0.01;
-    FanView.Advance(Dt, Round.Hero.Facing, FMath::Atan2(Camera.X - Bearer.X, Camera.Z - Bearer.Y));
+    const auto Formation = Intro ? hk::SwordFan::Layout::Peacock : Round.Pair->Fan.Current;
+    FanView.Advance(Dt, Round.Hero.Facing, FMath::Atan2(Camera.X - Bearer.X, Camera.Z - Bearer.Y), Formation);
     for (const auto& Blade : Display)
     {
         const auto& A = Blade.Previous;
