@@ -20,3 +20,17 @@ Công cụ so cây mã web với mốc gốc, kiểm tra SHA-256 bộ luật và
 - Giữ tựa hai dòng, phụ đề, hàng Begin, Leaderboard, Book of souls và Trial of the day. Bốn mùa ở dưới, bộ phím bên phải, ba công cụ trên phải. Không thay các nút bằng bảng hướng dẫn riêng.
 - Esc mở Paused. Resume, Restart, Paint this moment, Settings, Back to title là các thao tác của lượt thường. Giữ chức năng quay lại và hành vi focus.
 - Mẫu trên chỉ kiểm tra bản web. Để xác nhận trên UE cần chụp và điều khiển bản đã đóng gói với đúng độ phân giải.
+
+## Đóng gói lớp hiển thị
+
+Dùng đúng thành phần React, CSS, biểu tượng và phông chữ trong `src`. Lệnh sau chỉ tạo lớp giao diện. HTML tự chứa cả thông báo giấy phép thư viện và phông chữ. Không nạp máy chủ web, Three.js, GameApp hoặc mô phỏng JavaScript vào game.
+
+```sh
+pnpm exec tsc -p scripts/ue5/interface/tsconfig.json
+node scripts/ue5/interface-test.mjs artifacts/ue5/u06/ui-web-XXXXX/layout.json
+node scripts/ue5/interface.mjs --install
+```
+
+Thay `ui-web-XXXXX` bằng thư mục thực tế của lần chạy đầu. Có thể bỏ tham số để chỉ kiểm tra luồng nút và phím. Cờ `--install` đặt kết quả vào `unreal/HonKiem/Content/PondUI` cho bước đóng gói UFS. Không commit HTML và thư mục kết quả.
+
+Trên Chromium của Mac M4, mẫu ngoại tuyến khớp 315 phần tử qua 8 ảnh, độ lệch lớn nhất 0 pixel CSS. Kiểm tra tên, lớp, phông, cỡ chữ, màu và vị trí. Lệnh gửi tới game được thu ở cầu nối giả trong thử nghiệm này. Điểm số không được gửi và các màn chưa có xử lý phía UE báo giới hạn của bản Development. Phép đo này chưa đánh giá đường đi của phím hoặc chạm trong cửa sổ UE, nội dung động của HUD, khung cảnh và tốc độ.

@@ -44,3 +44,6 @@ key.properties
 
 # Local combat materials generated from the source shaders by scripts/ue5/ink.py.
 /HonKiem/Content/PondInk/
+
+# Offline desktop UI generated from the pinned React components.
+/HonKiem/Content/PondUI/

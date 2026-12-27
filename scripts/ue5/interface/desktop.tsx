@@ -1,0 +1,125 @@
+/** UI only. No GameApp, simulation loop, network or WebGL canvas. */
+import { createRoot } from 'react-dom/client';
+import { Interface } from '../../../src/ui/Interface';
+import { hud, type GameCommands, type HudState } from '../../../src/ui/store';
+import { readChosen, settingsOf, writeChosen, type Chosen } from '../../../src/engine/settings';
+import { readRecord } from '../../../src/engine/record';
+import { readSouls } from '../../../src/engine/souls';
+import { readDuels } from '../../../src/engine/duels';
+import { readArms } from '../../../src/engine/arms';
+import { BIOME_ORDER } from '../../../src/game/config';
+import styles from '../../../src/styles/index.css?inline';
+
+declare global {
+  interface Window {
+    webkit?: { messageHandlers?: { honkiem?: { postMessage(data: string): void } } };
+    honkiem: { update: (patch: Partial<HudState>) => void; key: (code: string) => void };
+  }
+}
+
+const style = document.createElement('style');
+style.textContent = styles + '\nhtml, body { background: transparent; }';
+document.head.append(style);
+function send(action: string, value: unknown = null) {
+  window.webkit?.messageHandlers?.honkiem?.postMessage(JSON.stringify({ action, value }));
+}
+
+const defaults = { quality: 'high' as const, calm: matchMedia('(prefers-reduced-motion: reduce)').matches };
+let chosen = readChosen();
+const settings = settingsOf(chosen, defaults);
+const best = readRecord();
+const duels = readDuels();
+hud.set({ screen: 'title', progress: 1, settings, best, duels, arms: readArms(duels), souls: readSouls(best) });
+let audible = settings.sound === 'off' ? 'full' as const : settings.sound;
+function apply(next: Chosen) {
+  const current = settingsOf(next, defaults);
+  if (current.sound !== 'off') audible = current.sound;
+  chosen = next;
+  writeChosen(chosen);
+  hud.set({ settings: current });
+  send('settings', current);
+}
+let dismiss = 0;
+function unavailable() {
+  clearTimeout(dismiss);
+  hud.set({ awaits: true, preparing: 'Not available in this development build' });
+  dismiss = window.setTimeout(() => hud.set({ awaits: false }), 2400);
+}
+const game: GameCommands = {
+  start: () => send('begin'),
+  practice: options => send('practice', options),
+  again: () => send('restart'),
+  pause: () => send('pause'),
+  resume: () => send('resume'),
+  toTitle: () => send('title'),
+  setBiome: biome => send('season', biome),
+  setArms: unavailable,
+  showSandbox: sandboxOpen => hud.set({ sandboxOpen }),
+  openSettings: () => hud.set({ settingsOpen: true }),
+  closeSettings: () => hud.set({ settingsOpen: false }),
+  set: patch => apply({ ...chosen, ...patch }),
+  resetSettings: () => apply({}),
+  toggleSound: () => game.set({ sound: hud.get().settings.sound === 'off' ? audible : 'off' }),
+  toggleAuto: () => send('auto'),
+  changeFormation: () => send('formation'),
+  callSwords: () => send('myriad'),
+  toggleDebug: () => {
+    const debug = !hud.get().debug;
+    hud.set({ debug });
+    send('debug', debug);
+  },
+  openRecord: () => hud.set({ screen: 'record' }),
+  readPage: page => hud.set({ page, acting: false }),
+  perform: unavailable,
+  closeRecord: () => hud.set({ screen: 'title' }),
+  openLadder: span => hud.set({ ladderOpen: true, ladder: { span, state: 'failed', board: null, opened: 0 } }),
+  closeLadder: () => hud.set({ ladderOpen: false }),
+  openPicture: unavailable,
+  closePicture: () => hud.set({ screen: 'paused' }),
+  takePicture: () => null,
+  setPaint: unavailable, driftPicture: unavailable, turnPage: () => {}, approachPage: () => {},
+  exportBenchmark: unavailable, startDaily: unavailable, startRush: unavailable, rewind: unavailable,
+  changeStance: unavailable, nextGate: unavailable, duel: unavailable, leaveDuel: unavailable,
+  localRun: unavailable, raceGhost: unavailable, watch: unavailable, seek: unavailable, speed: unavailable,
+  sign: unavailable, rename: unavailable, makeCode: unavailable, useCode: unavailable,
+  leaveLadder: unavailable, extendLadder: unavailable, putAway: unavailable, pin: () => {},
+};
+
+function key(code: string) {
+  const s = hud.get();
+  if (code === 'Escape' || code === 'KeyP') {
+    if (s.settingsOpen) game.closeSettings();
+    else if (s.sandboxOpen) game.showSandbox(false);
+    else if (s.ladderOpen) game.closeLadder();
+    else if (s.screen === 'record') game.closeRecord();
+    else if (s.screen === 'paused') game.resume();
+    else if (s.screen === 'playing') game.pause();
+  } else if (code === 'KeyM') game.toggleSound();
+  else if (code === 'F3' || code === 'Backquote') game.toggleDebug();
+  else if (code === 'KeyV') game.openPicture();
+  else if (/^Digit[1-4]$/.test(code)) game.setBiome(BIOME_ORDER[Number(code.slice(-1)) - 1]);
+}
+
+window.honkiem = {
+  update(patch) {
+    const s = hud.get();
+    if (patch.screen && patch.screen !== s.screen) {
+      patch.settingsOpen = patch.sandboxOpen = patch.ladderOpen = false;
+      patch.awaits = false;
+    }
+    hud.set(patch);
+  },
+  key,
+};
+window.addEventListener('keydown', event => {
+  if (event.repeat || event.defaultPrevented || event.target instanceof HTMLInputElement) return;
+  key(event.code);
+});
+const desktop = { ...game, input: { setStick() {}, press() {}, setSlash() {}, setDash() {}, setVolley() {} } };
+const root = createRoot(document.getElementById('root')!);
+document.fonts.forEach(face => face.load().catch(() => undefined));
+root.render(<Interface game={desktop} />);
+document.fonts.ready.then(() => requestAnimationFrame(() => {
+  send('settings', hud.get().settings);
+  send('ready', [innerWidth, innerHeight]);
+}));
