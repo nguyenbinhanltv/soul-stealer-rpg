@@ -178,9 +178,21 @@ void FPondColors::PaintSteel(const FPondMatch& Scene, double Dt)
         Steel[I].Paint(Color * Peak, Color * Halo, 0);
         // The five title meshes are still fading when these slots are acquired.
         const double Clock = (5 + I) * 1.7 + L.Age;
+        const float Thin = static_cast<float>(Scene.BladeVeil(I));
         for (auto* Slot : Steel[I].Slots)
+        {
             Slot->SetScalarParameterValue(TEXT("PondBladeTime"), Clock);
+            Slot->SetScalarParameterValue(TEXT("PondThin"), Thin);
+        }
 #if !UE_BUILD_SHIPPING
+        if (Thin > 0 && FParse::Param(FCommandLine::Get(), TEXT("HonKiemMeasureVeil")))
+        {
+            int32 Applied = 0;
+            for (auto* Slot : Steel[I].Slots)
+                if (Slot->K2_GetScalarParameterValue(TEXT("PondThin")) == Thin) ++Applied;
+            UE_LOG(LogTemp, Display, TEXT("Pond veil %d blade %d thin %.8f applied %d of %d"),
+                   Tick, Blade.Id, Thin, Applied, Steel[I].Slots.Num());
+        }
         if (Tick > 0 && FParse::Param(FCommandLine::Get(), TEXT("HonKiemMeasureColor")))
             UE_LOG(LogTemp, Display, TEXT("Pond steel %d %d %.8f %.8f %.8f"), Tick, I, Peak, Halo, Clock);
 #endif

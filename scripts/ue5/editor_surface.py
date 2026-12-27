@@ -113,6 +113,19 @@ return lerp(grain, saturate(Height), 0.7) + 0.12 - Gone * 1.2;
                                              dict(Albedo=pigment, Grain=tone, Wet=wet), -4400)
         rough = custom('return lerp(clamp(Rough + Grain * 0.45, 0.05, 1.0), 0.22, Wet * 0.75);',
                        dict(Rough=rough, Grain=tone, Wet=wet), -4700, True)
+    if name == 'PondSteel':
+        # actors/bladeView.ts uses a single-pixel screen door per blade.
+        # WebGL fragment coordinates start at the bottom left of the view.
+        material.set_editor_property('blend_mode', u.BlendMode.BLEND_MASKED)
+        material.set_editor_property('opacity_mask_clip_value', .5)
+        mask = custom("""
+if (Thin <= 0) return 1.0;
+float2 p = Parameters.SvPosition.xy - View.ViewRectMin.xy;
+p.y = View.ViewSizeAndInvSize.y - p.y;
+float noise = frac(52.9829189 * frac(dot(p, float2(0.06711056, 0.00583715))));
+return step(Thin, noise);
+""", dict(Thin=param('Thin', 0, -4500)), -4550, True)
+        connect(mask, 'OPACITY_MASK')
     if name in ('PondSteel', 'PondGreat'):
         require(atlas, 'missing steel atlas')
         steel = Path(__file__).with_name('pond-steel.ush').read_text(encoding='utf-8')
