@@ -75,6 +75,8 @@ void APondController::DeviceChanged(EInputDeviceConnectionState State, FPlatform
         Pad = INPUTDEVICEID_NONE;
         Suspend();
         CarriedTriggers.Reset();
+        if (auto* Scene = Cast<APondScene>(GetViewTarget()))
+            if (auto* View = Scene->InterfaceView()) View->InputDevice(INPUTDEVICEID_NONE);
     }
 }
 
@@ -183,6 +185,12 @@ bool APondController::InputKey(const FInputKeyEventArgs& Params)
     }
     if (Desktop)
     {
+        if (Params.IsGamepad())
+        {
+            if (Press || (!Analog && Params.Event == IE_Axis && FMath::Abs(Params.AmountDepressed) > .2f))
+                Desktop->InputDevice(Params.InputDevice);
+        }
+        else if (Press) Desktop->InputDevice(INPUTDEVICEID_NONE);
         // Cocoa also delivers clicks to WKWebView. Let the DOM hit-test the
         // visible control before issuing any mouse attack to the native match.
         if (Key.IsMouseButton()) return true;

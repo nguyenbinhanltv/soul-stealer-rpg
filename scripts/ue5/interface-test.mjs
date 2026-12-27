@@ -155,6 +155,15 @@ try {
   // Older eight-screen baselines predate Picture. Still exercise its controls below.
   const withPictures = !baseline || !!baseline.screens.picture;
   if (withPictures) await compare('picture');
+  for (const [brand, keys] of [['xbox', ['RT', 'LT']], ['playstation', ['R2', 'L2']]]) {
+    await page.evaluate(b => window.honkiem.device(b), brand);
+    const caps = bar.locator('.picture__hints .key--pad');
+    await bar.getByText(keys[0], { exact: true }).waitFor();
+    assert.deepEqual(await caps.allTextContents(), keys);
+  }
+  await key('Shift');
+  assert.deepEqual(await commands(), [{ action: 'keyboard', value: null }]);
+  assert.equal(await bar.locator('.picture__hints .key--pad').count(), 0);
   await bar.getByLabel('Woodblock print', { exact: true }).click();
   assert.deepEqual(await commands(), [{ action: 'paint', value: 'print' }]);
   if (withPictures) await compare('print');

@@ -5,6 +5,8 @@
 #include "PondMatch.h"
 #include "PondPicture.h"
 #include "Engine/GameViewportClient.h"
+#include "GameFramework/InputDeviceSubsystem.h"
+#include "GameFramework/InputSettings.h"
 #include "Engine/World.h"
 #include "PondSurface.h"
 #include "Dom/JsonObject.h"
@@ -140,6 +142,11 @@ bool FPondDesktop::Poll(APondController& Controls, FPondMatch& Match, UPondAudio
         // Tape playback owns the input and settings, even with a visible UI.
         if (!Match.Tape.IsEmpty() && Action != TEXT("ready")) continue;
 #endif
+        if (Action == TEXT("keyboard"))
+        {
+            ActivePad = INPUTDEVICEID_NONE;
+            continue;
+        }
         if (Action == TEXT("settings"))
         {
             const TSharedPtr<FJsonObject>* Data;
@@ -472,6 +479,25 @@ void FPondDesktop::Announce(const FPondMatch& Match)
         }
         if (Type) Surface->Script(FString::Printf(TEXT("window.honkiem.signal('%s',%d,%d)"), Type, Value, Tier));
     }
+}
+
+void FPondDesktop::InputDevice(FInputDeviceId Device)
+{
+    if (!bReady || ActivePad == Device) return;
+    ActivePad = Device;
+    if (Device == INPUTDEVICEID_NONE)
+    {
+        Surface->Script(TEXT("window.honkiem.device(null)"));
+        return;
+    }
+    // As with gamepad.ts, use standard Xbox names when the driver is generic.
+    // Only send a fixed brand, never the hardware identifier.
+    const auto* Devices = UInputDeviceSubsystem::Get();
+    const FString Id = Devices ? Devices->GetInputDeviceHardwareIdentifier(Device).ToString() : FString();
+    const bool Sony = Id.Contains(TEXT("Sony")) || Id.Contains(TEXT("PlayStation")) ||
+        Id.Contains(TEXT("DualShock")) || Id.Contains(TEXT("DualSense")) || Id.Contains(TEXT("054c"));
+    Surface->Script(Sony ? TEXT("window.honkiem.device('playstation')") : TEXT("window.honkiem.device('xbox')"));
+    if (bProbe) UE_LOG(LogTemp, Display, TEXT("Pond UI pad hints %s"), Sony ? TEXT("playstation") : TEXT("xbox"));
 }
 
 void FPondDesktop::Pad(const FKey& Key)
