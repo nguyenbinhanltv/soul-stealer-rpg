@@ -23,3 +23,17 @@ Hai trận thắng dùng cùng 275 khung tham chiếu. Vệt chém đo từ hìn
 ## Hiệu năng sơ bộ
 
 Lần chạy ngắn Metal 1920 × 1080 ở 100%, không giới hạn FPS, tắt VSync, đầu ra âm thanh ảo. Sau hai giây làm nóng, 2.677 khung trong 36 giây đạt trung bình 74,38 FPS. Thời gian khung p95 là 20,51 ms, p99 là 55,10 ms và có chín khung trên 100 ms. **Chưa đạt** mục tiêu desktop. Máy còn chạy tác vụ khác. Chưa cô lập nguyên nhân. Lần đo ngắn không thay thế ba lượt mười phút trên máy mục tiêu trong [checklist](05-parity-checklist.md).
+
+## Ba lượt đo kéo dài trên cùng bản Mac
+
+Mỗi lượt làm nóng 120 giây, sau đó đo 600 giây trong trận tập hai Husk, Metal 1920 × 1080 ở 100%, tắt độ phân giải động và VSync, không giới hạn FPS. Dùng đầu ra âm thanh ảo. Cả ba lượt dùng cùng tệp thực thi nêu trên. Đã loại một lượt khác vì cửa sổ đổi kích thước giữa chừng.
+
+| Lượt | Khung | FPS | Khung p95 / p99 (ms) | Game / Render / GPU p95 (ms) | Khung >100 ms | FPS 120 giây cuối |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 27271 | 45,45 | 49,80 / 137,83 | 12,35 / 49,23 / 22,59 | 448 | 36,51 |
+| 2 | 23775 | 39,62 | 60,56 / 178,95 | 14,46 / 59,19 / 25,44 | 585 | 72,12 |
+| 3 | 43721 | 72,87 | 23,60 / 50,20 | 5,11 / 23,48 / 14,34 | 112 | 76,26 |
+
+Cả ba lượt **chưa đạt** ngưỡng desktop. Thời gian khung là khoảng cách giữa các khung, có thể gồm thời gian chờ. Chưa tách riêng thời gian xử lý bằng Insights. Số lần báo thiếu dữ liệu cho đầu ra âm thanh ảo lần lượt là 41, 51, 27. Chưa kết luận về âm thanh trên loa. Máy còn chạy ứng dụng khác trong lúc đo.
+
+Đỉnh ghi nhận là 211 lệnh vẽ và 399802 primitive. Chưa có số tam giác chính xác. Chơi lại trận tại chỗ chưa kiểm tra được việc giải phóng tài nguyên khi tải lại bản đồ. Cần kiểm tra riêng đợt nặng nhất và các máy mục tiêu theo [checklist](05-parity-checklist.md).
