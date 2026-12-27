@@ -34,7 +34,8 @@ try {
   await tap('Tự săn');
   await tap('Bắt đầu tự săn');
   await until(() => p.frame.trip?.camp === 0, 'restart');
-  await until(() => p.hero.journey.hunt.reports[0]?.xp > 0, 'first two kills', 30000);
+  await until(() => p.hero.journey.hunt.reports[0]?.xp > 0 || !p.frame.trip, 'first two kills', 30000);
+  assert.ok(p.hero.journey.hunt.reports[0]?.xp > 0, 'Hunt ended before awarding XP');
   await p.shot('hunt-fight');
   await page.keyboard.down('a');
   await until(() => !p.frame.trip && p.hero.journey.hunt.reports[0]?.reason, 'manual');
@@ -46,6 +47,7 @@ try {
   assert.equal(after.journey.story.hunting, 0);
   console.log('Route, touch stop, combat, takeover, database summary OK', after.xp);
 } catch (e) {
+  console.error('Trip and recent reports', p?.frame?.trip, p?.hero?.journey?.hunt?.reports.slice(0, 2));
   await p?.shot('hunt-stopped').catch(() => {});
   throw e;
 } finally {

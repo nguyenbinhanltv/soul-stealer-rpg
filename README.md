@@ -201,6 +201,10 @@ Open the address it prints. The models are already in the repository, so Blender
 |---|---|
 | `pnpm dev` | Development server with live reload |
 | `pnpm world` | Open [Bến Đèn](http://127.0.0.1:5188/?world) with a private local PostgreSQL instance. Requires Node 24 and Docker. |
+| `pnpm world:realms` | Play [Võ cảnh](http://localhost:5189/?world) with a separate local save and guest features on. Requires Node 24 and Docker. |
+| `pnpm verify:world:expansion` | Run twelve browser checks for the expansion on disposable saves |
+| `pnpm verify:world:restore` | Restore synthetic characters, progression and escrow into a fresh PostgreSQL container |
+| `pnpm verify:world:study --init` | Create a local [follow-up sheet](docs/mmorpg/expansion-recovery.md) for voluntary sessions through day 180 |
 | `pnpm verify:world` | Exercise the shared world with Playwright, a disposable database, concurrent players and a restore |
 | `pnpm verify:world:play` | Hunt, forge, take down the gate with a partner, cross the lake and restore three sword presets in Chromium |
 | `pnpm verify:world:balance` | Compare two 20-minute routes for 60 trips with the actual combat and reward rules |

@@ -2,7 +2,7 @@
 
 [Võ cảnh](realm-progression.md) · [Việc chuyên tu](#realms) · [Phạm vi mười nhóm](expansion-plan.md#scope) · [Hợp đồng giao diện](expansion-plan.md#ux) · [Thông số dự kiến](expansion-balance.md) · [T01–T16 gốc](plan.md#tests)
 
-**Trạng thái** · Chỉ là kế hoạch. E01–E34 và V01–V06 là mã công việc đề xuất cho các PR tiếp theo, chưa phải số PR trên GitHub. Phần game đã triển khai tại [0fc3953](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/0fc39536df894576fae4c4ea128651ef641d2414) và [manifest de342fe](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/de342fe7ee7e3d2dbaa63219dd6b02c175aeedd3) là mốc so sánh.
+**Trạng thái** · Xem [tiến độ triển khai trên nhánh riêng](handoff.md) và [cách kiểm chứng](expansion-recovery.md). E01–E34 và V01–V06 là mã công việc. Các điều kiện nghiệm thu trong bảng vẫn áp dụng. Phần game đã triển khai tại [0fc3953](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/0fc39536df894576fae4c4ea128651ef641d2414) và [manifest de342fe](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/de342fe7ee7e3d2dbaa63219dd6b02c175aeedd3) là mốc so sánh.
 
 ## 1. Thứ tự ra bản
 

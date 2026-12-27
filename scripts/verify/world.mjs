@@ -118,7 +118,8 @@ try {
     }
   }
   await control.connect();
-  await run('pnpm', ['exec', 'vitest', 'run', '--testTimeout=30000', 'tests/world']);
+  // Temporary schemas share one database and the World owner advisory lock.
+  await run('pnpm', ['exec', 'vitest', 'run', '--no-file-parallelism', '--testTimeout=30000', 'tests/world']);
   await boot();
   mkdirSync('artifacts/world-check', { recursive: true });
   const args = process.env.HK_SOFTWARE

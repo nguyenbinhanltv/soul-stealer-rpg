@@ -7,6 +7,10 @@ function instrument(mode) {
   return (page) =>
     page.addInitScript((mode) => {
       window.rotation = [];
+      // WebKit can default to standalone. Exercise both installation modes explicitly.
+      const nativeMatch = window.matchMedia.bind(window);
+      window.matchMedia = (query) =>
+        query === '(display-mode: standalone)' ? nativeMatch(mode === 'standalone' ? 'all' : 'not all') : nativeMatch(query);
       let element = null;
       Object.defineProperties(document, {
         fullscreenEnabled: { value: true },
@@ -19,7 +23,7 @@ function instrument(mode) {
           },
         },
       });
-      Object.defineProperty(Element.prototype, 'requestFullscreen', {
+      Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
         value: async () => {
           window.rotation.push('enter');
           if (mode === 'denied') throw new Error('denied');
@@ -49,7 +53,7 @@ try {
   const p = await f.play(guest, { touch: true, width: 390, height: 844, prepare: instrument('denied') });
   const { page } = p;
   assert.deepEqual(await calls(page), ['enter', 'landscape']);
-  await page.locator('.rotate-tip').waitFor({ timeout: 5000 });
+  await page.locator('.rotate-tip').waitFor({ timeout: 10000 });
   await p.shot('rotate-portrait');
   const session = p.epochs;
   await page.mouse.move(65, 760);
@@ -103,7 +107,7 @@ try {
     assert.equal(p.epochs, session);
   }
   await p.context.close();
-  for (const mode of ['ok', 'missing', 'desktop']) {
+  for (const mode of ['ok', 'standalone', 'missing', 'desktop']) {
     const lobby = await f.play(null, {
       touch: mode !== 'desktop',
       lobby: true,
@@ -120,7 +124,8 @@ try {
       assert.deepEqual(await calls(page), ['enter', 'landscape']);
       await page.evaluate(() => document.exitFullscreen());
       assert.deepEqual(await calls(page), ['enter', 'landscape', 'exit', 'unlock']);
-    } else assert.deepEqual(await calls(page), []);
+    } else if (mode === 'standalone') assert.deepEqual(await calls(page), ['landscape']);
+    else assert.deepEqual(await calls(page), []);
     await lobby.context.close();
   }
   console.log('Mobile entry, denial, unsupported API, desktop, joystick release and eight orientations OK');

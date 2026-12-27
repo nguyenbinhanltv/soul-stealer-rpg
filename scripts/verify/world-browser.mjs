@@ -8,7 +8,13 @@ import { docker, serve, temporaryDatabase, until } from './world-fixture.mjs';
 import { decodeFrame } from '../../src/world/wire.ts';
 import { unpack } from '../../src/world/protocol.ts';
 
-export async function launch({ serverBundle, webDir = 'artifacts/world-web', invite, features, provider } = {}) {
+export async function launch({
+  serverBundle,
+  webDir = process.env.HK_WORLD_WEB_DIR || 'artifacts/world-web',
+  invite,
+  features,
+  provider,
+} = {}) {
   const webImage = process.env.HK_WORLD_WEB_IMAGE;
   const image = webImage ? process.env.HK_WORLD_IMAGE : undefined;
   if (webImage) assert(image && !serverBundle, 'Pass both images and use an uninstrumented browser test');

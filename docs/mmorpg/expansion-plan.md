@@ -1,6 +1,6 @@
 # Hồn Kiếm · Mở rộng MMORPG sau Băng Hồ
 
-**Kế hoạch thiết kế và triển khai, 27/12/2026.** Mốc đối chiếu là [PR #199](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/199), bản [0fc3953](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/0fc39536df894576fae4c4ea128651ef641d2414) trên web. Các tính năng dưới đây là đề xuất, chưa phát hành. Số liệu mới là giả thuyết để thử trong môi trường riêng.
+**Kế hoạch thiết kế và triển khai, 27/12/2026.** Mốc đối chiếu là [PR #199](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/199), bản [0fc3953](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/0fc39536df894576fae4c4ea128651ef641d2414) trên web. Chạy `pnpm world:realms` để chơi bản đang phát triển. Xem [những phần đã có và còn thiếu](handoff.md) cùng [cách kiểm tra](expansion-recovery.md). Nhánh này chưa phát hành. Các mục tiêu số vẫn cần đo với người chơi thật.
 
 [Võ cảnh và đường tu](realm-progression.md) · [Nghiên cứu Kiếm Lai](kiem-lai-research.md) · [Nhịp cày và kinh tế](expansion-balance.md) · [34 đầu việc chính và 6 phần mở rộng](expansion-delivery.md) · [Bản chơi hiện tại](operations.md) · [Kết quả đo](playtest.md#checklist)
 

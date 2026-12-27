@@ -7,7 +7,19 @@ import { createServer } from 'vite';
 import './world-build.mjs';
 
 const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-const local = '.data/world-local.json';
+const preview = process.argv.includes('--realms');
+if (preview) {
+  // Keep the preview's cookies, store and board separate from the existing local game.
+  for (const key of Object.keys(process.env)) if (key.startsWith('WORLD_')) delete process.env[key];
+  Object.assign(process.env, {
+    WORLD_HOST: '127.0.0.1',
+    WORLD_PORT: '8093',
+    WORLD_LIMIT: '4',
+    WORLD_FEATURES: 'all',
+    BOARD_FILE: ':memory:',
+  });
+}
+const local = preview ? '.data/world-realms.json' : '.data/world-local.json';
 let db = process.env.WORLD_DB;
 if (!db) {
   mkdirSync('.data', { recursive: true });
@@ -41,8 +53,9 @@ if (!db) {
     }
   }
 }
-const port = Number(process.env.WORLD_WEB_PORT || 5188);
-const origin = 'http://127.0.0.1:' + port;
+const port = preview ? 5189 : Number(process.env.WORLD_WEB_PORT || 5188);
+const host = preview ? 'localhost' : '127.0.0.1';
+const origin = 'http://' + host + ':' + port;
 process.env.VITE_WORLD = '1';
 process.env.WORLD_URL = 'http://127.0.0.1:' + (process.env.WORLD_PORT || 8092);
 const backend = spawn(process.execPath, ['artifacts/world/main.mjs'], {
@@ -56,10 +69,10 @@ const backend = spawn(process.execPath, ['artifacts/world/main.mjs'], {
 });
 const vite = await createServer({
   server: {
-    host: '127.0.0.1',
+    host,
     port,
     strictPort: true,
-    ...(process.env.WORLD_TEST_DB ? { hmr: false, watch: null } : {}),
+    ...(preview || process.env.WORLD_TEST_DB ? { hmr: false, watch: null } : {}),
   },
 });
 let closing = false;

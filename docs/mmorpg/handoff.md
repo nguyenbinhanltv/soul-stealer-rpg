@@ -86,3 +86,9 @@ Nhánh `codex/mmorpg-realms` từ `997ce6e`, dành cho MMORPG web. Mở [kế ho
 
 - Bổ sung chứng từ từng khoản phí, yêu cầu đối chiếu từ Sổ ví, hai người hỗ trợ độc lập xác nhận, giới hạn bằng đúng phí gốc, ghi bút toán bù không sửa lịch sử và nút dừng `refund`. Báo cáo giỏ giá theo ba tuần trọn vẹn. Xem chi tiết trong [vận hành](operations.md).
 - 167 bài World có PG, gồm thiết bị hỗ trợ hết hạn, thiếu quyền, duyệt phiếu chính mình, mất ACK, khởi động lại, giao dịch vòng và ngưỡng lạm phát. Hai trình duyệt gửi yêu cầu từ hóa đơn trong kiểm tra chợ. Chưa mở hỗ trợ thật, chưa thử duyệt bằng hai tài khoản OIDC thật, không cấp bù vật phẩm hoặc tùy ý sửa đồng.
+
+### E02, E03, E08, E32–33 · Phục hồi, màn hình và theo dõi
+
+- Có [hướng dẫn chạy và bảng điều kiện](expansion-recovery.md). Lệnh `pnpm world:realms` dùng riêng localhost:5189, 127.0.0.1:8093 và cơ sở dữ liệu trong Docker, cả phiên gốc lẫn phiên mới đã trả HTTP 200. Không tự dùng cấu hình cụm. Lệnh chạy thử trên máy này không có OIDC.
+- Hai trình duyệt Chromium và WebKit qua bài xoay dọc/ngang, từ chối, thiếu API và giữ phiên. Đã sửa trường hợp hai bộ đếm của gợi ý xoay chạy cùng lúc vì tải WebGL chậm. Dùng API mô phỏng chế độ trình duyệt và ứng dụng trang chủ, WebKit có sẵn trên máy, cần thiết bị thật.
+- 169 bài World có PostgreSQL (32 tệp), chạy riêng toàn dự án 1.404 qua và 12 bỏ qua không có DB. `pnpm typecheck`, `pnpm assets:check`, `pnpm build` và hai bản build World qua. `HK_LOAD_SECONDS=0 pnpm verify:world` và `HK_LOAD_SECONDS=0 pnpm verify:world:play` qua. Phục hồi 13 bảng ở container mới trên cùng máy qua, có thử phiên cũ rồi quay lại phiên mới. Chuyển vùng qua ba sự cố và tạm dừng DB qua. T12, T14, T16 đầy đủ và E34 chưa đạt. Không khởi động lại thử tải.

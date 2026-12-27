@@ -1,22 +1,30 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useMediaQuery } from '../hooks';
 
 /** A short, non-interactive hint. No overlay or simulated canvas rotation. */
 export function RotateTip({ vi = false, hidden = false }) {
   const portrait = useMediaQuery('(pointer: coarse) and (orientation: portrait) and (max-width: 600px)');
   const [visible, show] = useState(false);
+  const seen = useRef(false);
   useEffect(() => {
-    if (!portrait) {
+    if (!portrait) seen.current = false;
+    if (!portrait || hidden) {
       show(false);
       return;
     }
-    const start = window.setTimeout(() => show(true), 450);
-    const end = window.setTimeout(() => show(false), 4800);
-    return () => {
-      clearTimeout(start);
-      clearTimeout(end);
-    };
-  }, [portrait]);
+    if (seen.current) return;
+    const start = window.setTimeout(() => {
+      seen.current = true;
+      show(true);
+    }, 450);
+    return () => clearTimeout(start);
+  }, [portrait, hidden]);
+  // Mobile WebGL initialization may stall one frame. Start the dismissal clock after the hint has rendered.
+  useEffect(() => {
+    if (!visible) return;
+    const end = window.setTimeout(() => show(false), 4350);
+    return () => clearTimeout(end);
+  }, [visible]);
   if (hidden || !portrait || !visible) return null;
   return (
     <p className="rotate-tip" role="status" lang={vi ? 'vi' : 'en'}>

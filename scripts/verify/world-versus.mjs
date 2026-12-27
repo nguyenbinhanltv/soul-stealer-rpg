@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { launch } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
-const f = await launch({ features: 'all', webDir: process.env.HK_WORLD_WEB_DIR }),
+const f = await launch({ features: 'all' }),
   players = [];
 try {
   const enter = async (name, width, height) => {

@@ -109,15 +109,27 @@ try {
   await join();
   await until(() => bots.every((b) => b.hero.bag.pouch.length === 1), 'Gate payout did not recover', 70000);
   const saved = await receipts();
-  assert.deepEqual(
-    saved.filter((r) => r.command !== 'gate'),
-    ledger,
-  );
-  assert.equal(saved.length, ledger.length + 2);
+  // A recovering player may kill another shore mob before the gate falls.
+  // Prove the original ledger is intact, then account for each additional drop independently.
+  assert.equal(new Set(saved.map((r) => r.character_id + '/' + r.source)).size, saved.length);
+  assert(saved.every((r) => accounts.some((a) => a.id === r.character_id)));
   const heroes = bots.map((b) => b.hero);
   for (const [i, h] of heroes.entries()) {
     const id = accounts[i].id;
-    const base = before.find((c) => c.id === id).hero;
+    const base = { ...before.find((c) => c.id === id).hero };
+    const original = ledger.filter((r) => r.character_id === id);
+    const rows = saved.filter((r) => r.character_id === id);
+    assert.deepEqual(rows.slice(0, original.length), original);
+    assert.equal(rows.at(-1).command, 'gate');
+    for (const drop of rows.slice(original.length, -1)) {
+      assert.equal(drop.command, 'mob');
+      const spawn = drop.source.match(/\/shore\/m(\d+)\/\d+$/);
+      assert(spawn && Number(spawn[1]) < gateNumber, 'Gate summons must not give XP after recovery');
+      assert.equal(drop.xp, ++base.xp);
+      assert.equal(drop.revision, ++base.version);
+      assert([base.ash, base.ash + 1].includes(drop.ash));
+      base.ash = drop.ash;
+    }
     const grants = saved.filter((r) => r.character_id === id && r.command === 'gate');
     assert.equal(grants.length, 1);
     const [r] = grants;
