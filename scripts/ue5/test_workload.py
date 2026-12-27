@@ -26,6 +26,12 @@ class WorkloadChecks(unittest.TestCase):
             writer.writerows(self.rows)
         return summarize(self.log if log is None else log, self.root)
 
+    def test_engine_errors_in_completed_runs_are_not_measurements(self):
+        for message in ['LogOutputDevice: Error: === Handled ensure: ===', 'Assertion failed',
+                        'Ensure condition failed', 'LogTemp: Fatal:']:
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, 'runtime error'):
+                self.report(self.log + message)
+
     def test_nearest_rank_warmup_and_unknown_memory(self):
         self.assertEqual(percentile(list(range(1, 101)), .95), 95)
         self.rows[0][2] = 90

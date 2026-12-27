@@ -17,9 +17,9 @@ PROFILE = [
     'r.SSR.Quality 0', 'r.AmbientOcclusionLevels 0', 'r.Shadow.MaxResolution 1024',
     'r.Shadow.CSM.MaxCascades 1', 'r.DepthOfFieldQuality 0', 'r.LensFlareQuality 0',
     'r.VolumetricFog 0', 'r.AntiAliasingMethod 1', 'r.FXAA.Quality 3',
-    'r.Shadow.DistanceScale 0.6', 'r.TranslucencyLightingVolumeDim 16', 'r.ContactShadows 0',
+    'r.Shadow.DistanceScale 0.6', 'r.TranslucencyLightingVolume.Dim 16', 'r.ContactShadows 0',
     'r.LightShaftQuality 0', 'r.Shadow.MaxCSMResolution 1024', 'r.ShadowQuality 3',
-    'r.TranslucencyVolumeBlur 0', 'r.BloomQuality 2', 'r.MaxAnisotropy 4',
+    'r.TranslucencyLightingVolume.Blur 0', 'r.BloomQuality 2', 'r.MaxAnisotropy 4',
 ]
 
 

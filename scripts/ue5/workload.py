@@ -81,7 +81,8 @@ def minutes(rows, warmup, duration):
 
 
 def summarize(log, diagnostics):
-    require(not re.search(r'Pond match stopped|Fatal error|Pond blocked|Failed to compile Material', log, re.I),
+    require(not re.search(r'Pond match stopped|Fatal error|Pond blocked|Failed to compile Material|'
+                          r'Assertion failed|Ensure condition failed|: (?:Error|Fatal):', log, re.I),
             'runtime error in workload')
     warm, run, rhi, screen, secondary, dynamic, cap, vsync = only(
         r'Pond workload warm (\d+) run (\d+) RHI (\S+) screen ([\d.-]+) secondary ([\d.-]+)'
