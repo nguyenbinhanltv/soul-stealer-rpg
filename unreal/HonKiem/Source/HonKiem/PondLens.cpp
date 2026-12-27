@@ -51,6 +51,9 @@ void FPondLens::Update(const FPondMatch& Game, double Seconds)
             break;
         case PondCue::Collision: Rattle(E.Value > 0 ? 0.14 : 0.2); break;
         case PondCue::PlayerHit: Kick += Dir * 0.3; Rattle(0.5); break;
+        case PondCue::MyriadStart: Rattle(0.3); break;
+        case PondCue::MyriadRise: Rattle(0.36); break;
+        case PondCue::MyriadFall: Rattle(1); break;
         case PondCue::Skyfall: Rattle(.42); break;
         case PondCue::BoltCaught: Rattle(E.Full ? .6 : .45); break;
         case PondCue::Died: Rattle(0.7); break;

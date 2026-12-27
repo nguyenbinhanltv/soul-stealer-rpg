@@ -3,6 +3,7 @@
 #include <iomanip>
 #include <iostream>
 #include <vector>
+#include <string_view>
 
 using namespace hk;
 
@@ -14,7 +15,9 @@ struct Stop
 
 struct Signals
 {
-    double Still;
+    int Since;
+    int Span;
+    double Clock;
     double Slow;
     std::vector<Stop> Stops;
 };
@@ -48,7 +51,7 @@ static bool Boundaries()
     return true;
 }
 
-static int Replay(const char* File)
+static int Replay(const char* File, bool Call)
 {
     std::ifstream Stream(File, std::ios::binary);
     std::vector<std::uint8_t> Bytes(std::istreambuf_iterator<char>(Stream), {});
@@ -63,13 +66,18 @@ static int Replay(const char* File)
         std::cout << Frame.Dt << ' ' << Before << ' ' << Combat.Tick << ' ' << Test.Clock.Hitstop << ' '
                   << Frame.Alpha << ' ' << Frame.FoeAlpha << '\n';
     }
+    if (Call)
+        return Test.Done() && Combat.Random.Draws == 1354 && Combat.Random.State == 1743993355 &&
+            Combat.Kills == 75 && Combat.Points == 860 && Combat.Health == 125.25 ? 0 : 7;
     return Test.Done() && Combat.Random.Draws == 1405 && Combat.Random.State == 664569306 &&
         Combat.Kills == 77 && Combat.Points == 885 && Combat.Health == 130 ? 0 : 6;
 }
 
 int main(int Argc, char** Argv)
 {
-    if (Argc == 2) return Replay(Argv[1]);
+    if (Argc == 2) return Replay(Argv[1], false);
+    if (Argc == 3 && std::string_view(Argv[2]) == "--myriad") return Replay(Argv[1], true);
+    if (Argc != 1) return 8;
     if (!Boundaries()) return 1;
     int Length;
     if (!(std::cin >> Length) || Length <= 0 || Length > 3600) return 2;
@@ -77,7 +85,8 @@ int main(int Argc, char** Argv)
     for (auto& Tick : Trace)
     {
         int Size;
-        if (!(std::cin >> Tick.Still >> Tick.Slow >> Size) || Size < 0 || Size > 100) return 3;
+        if (!(std::cin >> Tick.Since >> Tick.Span >> Tick.Clock >> Tick.Slow >> Size) ||
+            Tick.Since < 0 || Tick.Since >= Tick.Span || Tick.Span > 4 || Size < 0 || Size > 100) return 3;
         Tick.Stops.resize(Size);
         for (auto& StopRequest : Tick.Stops)
             if (!(std::cin >> StopRequest.Seconds >> StopRequest.Weight)) return 4;
@@ -93,9 +102,12 @@ int main(int Argc, char** Argv)
         const int First = Tick;
         // As in the browser capture, never advance past the last tape tick.
         const auto Result = Clock.Advance(std::min(Delta, (Length - Tick) / 60.0), Foes, [&] {
-            Foes.Advance();
+            // The web oracle includes slowdown from both dodges and Myriad.
+            // The independent SpringReplay above derives its own hostile clock.
             const auto& Event = Trace[Tick++];
-            if (Event.Still > 0) Foes.Left = Event.Still;
+            Foes.Since = Event.Since;
+            Foes.Span = Event.Span;
+            Foes.Clock = Event.Clock;
             return Tick < Length;
         });
         for (int I = First; I < Tick; ++I)
