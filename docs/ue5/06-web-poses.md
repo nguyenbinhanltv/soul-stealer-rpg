@@ -69,3 +69,11 @@ Dùng `-game -HonKiemPond` với UnrealEditor hoặc `-game -HonKiemPondCapture`
 Cùng lệnh trên đo thêm 261 khung theo `tests/ue5-poses.test.mjs`, gồm chạy, tra, rút, ba nhát chém và ngắt đòn bằng né. So 1.566 mẫu gốc, tay và các socket liên quan, sai số lớn nhất 0,02675 cm và 0,31569°. Hai mốc kiếm có 522 mẫu với sai số lớn nhất 0,03293 cm và 0,02145°. Tất cả nằm trong ngưỡng. Tốc độ bước dùng `strideOf` trên hai mũi chân của rig đã khóa. Đo góc bằng tích vô hướng chuẩn hóa tuyệt đối rồi lấy hai lần arccos.
 
 Đã kiểm thêm 100 vòng rút và tra, tổng 10.000 khung. Kiếm cứng vẫn chỉ có một mesh gắn vào `socket_hand_R`. Sai số vị trí mốc lưỡi trong hệ của thanh kiếm tối đa 0,000000242 cm trên cả hai phép thử. Cần đo lại trong gói đã cook và trong trận với dữ liệu di chuyển thật.
+
+## Cảnh báo về node gắn skin ở dữ liệu gốc
+
+Chạy `HK_BIND_REPORT=1 pnpm exec vitest run --config scripts/ue5/native/vitest.config.mjs bind.check.mjs --reporter=verbose --silent=false` trên Mac. Kết hợp với `tests/ue5-assets.test.mjs` để đối chiếu đúng vị trí cảnh báo và node cha.
+
+Cả 13 trường hợp `NODE_SKINNED_MESH_NON_ROOT` đều có ma trận thế giới đơn vị ở mesh khi nghỉ. Đã kiểm tra cả ronin làm đối chứng, tổng 14 skin và 159.407 bản ghi đỉnh theo primitive. Nhân ma trận thế giới khớp với inverse bind rồi áp từng trọng số lên vị trí đỉnh. Sai số vị trí khớp lớn nhất dưới 0,000626 cm, sai số góc dưới 0,000031°, sai số đỉnh dưới 0,000436 cm. Không cần đổi cha để sửa số liệu nguồn. Vẫn phải thử sau khi nhập, ở từng LOD và khi chạy clip hoặc chuyển động điều khiển bằng mã.
+
+Mỗi đỉnh có tối đa bốn trọng số khác 0. Ba mesh có primitive tham chiếu nhiều hơn 64 khớp. Fox dùng tối đa 65, Giant 72 và ronin 71. Riêng ronin có 108 khớp nhận trọng số trong 122 khớp toàn rig. Đây là số liệu trước khi UE chia section. Chưa xác nhận đạt ngân sách mobile hoặc cho phép lược bỏ xương.
