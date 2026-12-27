@@ -1,11 +1,11 @@
 # U02 · Thử công cụ và đóng gói
 
-**U02 đã có bằng chứng chạy trên Mac. Còn thiếu Win64, Android và iOS.** Máy thử là Apple M4, 16 GiB, macOS 15.1 (24B2083) arm64, Metal 3. Dự án dùng Unreal Engine **5.9.0**, CL 61469031, bản Core từ Epic Games Launcher. Trên Mac đặt `export UE_ROOT="/Users/Shared/Epic Games/UE_5.9"`. Turnkey báo Mac hợp lệ với Xcode 16.2. Đã build HonKiemEditor cho arm64 và chạy hai bài UE Automation `HonKiem.School.Backup`, `HonKiem.School.Slots`. Chưa cài phần mở rộng Android và iOS. Không dùng bản mẫu PortLab để xác nhận khả năng đóng gói.
+**U02 đã có bằng chứng chạy trên Mac. Còn thiếu Win64, Android và iOS.** Máy thử là Apple M4, 16 GiB, macOS 15.1 (24B2083) arm64, Metal 3. Dự án dùng Unreal Engine **5.9.0**, CL 61469031, bản Core từ Epic Games Launcher. Trên Mac đặt `export UE_ROOT="/Users/Shared/Epic Games/UE_5.9"`. Turnkey báo Mac hợp lệ với Xcode 16.2. Đã build HonKiemEditor, đóng gói Mac Development arm64, chạy game qua Metal và kiểm tra hai bài UE Automation `HonKiem.School.Backup`, `HonKiem.School.Slots`. Chưa cài phần mở rộng Android và iOS. Không dùng bản mẫu PortLab để xác nhận khả năng đóng gói.
 
 | Đích theo ưu tiên | Kết quả trên máy này |
 |---|---|
 | Windows | Host Darwin. Không tìm thấy MSVC hoặc Windows SDK. Chưa build Win64, chưa thử máy Windows hay DX12. |
-| macOS | Xcode 16.2 (16C5032a), Apple Clang 16.0.0 (1600.0.26.6), SDK 15.2. Đã biên dịch, liên kết và chạy chương trình Objective-C++20 arm64 trên M4. GPU chạy kernel Metal và trả đúng 100 cm từ 1 m. Turnkey nhận Xcode 16.2 trong khoảng 15.2.0–16.9.0. UBT dùng SDK 15.2, đích tối thiểu macOS 14.0. |
+| macOS | Xcode 16.2 (16C5032a), Apple Clang 16.0.0 (1600.0.26.6), SDK 15.2. Đã biên dịch, liên kết và chạy chương trình Objective-C++20 arm64 trên M4. GPU chạy kernel Metal và trả đúng 100 cm từ 1 m. Turnkey của UE 5.9.0 nhận Xcode 16.2 với `MinAllowed_Sdk=15.2.0` và `MaxAllowed_Sdk=27.9.0`. UBT dùng SDK 15.2, đích tối thiểu macOS 14.0. |
 | Android | Temurin JDK và javac 21.0.7 arm64. Không tìm thấy Android SDK, NDK, adb hay Gradle. Không thấy điện thoại qua USB. Turnkey không trả trạng thái Android. Chưa build APK. |
 | iOS | SDK iPhoneOS 18.2. Đã biên dịch tệp đối tượng arm64 và thư viện Metal. Ba iPhone trong danh sách Xcode đều ngoại tuyến. Keychain báo 0 danh tính ký hợp lệ. Turnkey không trả trạng thái IOS. Chưa liên kết ứng dụng, ký, cài hoặc chạy. |
 

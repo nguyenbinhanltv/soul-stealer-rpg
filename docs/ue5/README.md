@@ -1,10 +1,10 @@
 # Hồn Kiếm trên Unreal Engine 5
 
-**[Tiếp tục trên Windows](11-windows.md)** · Khôi phục 158 tệp nội dung, build Win64 và đối chiếu với mốc Mac.
+**[Tiếp tục trên Windows](11-windows.md)** · Khôi phục 287 tệp nội dung UE 5.9.0, build Win64 và đối chiếu với mốc Mac.
 
 ## Lộ trình desktop và mobile · 27/12/2026
 
-**P0 đang kiểm chứng.** Trên [bản Mac mới dùng giao diện web](13-interface.md), Enter ở Begin vào thẳng đợt đầu 32 Husk. Chọn Sandbox để tập với hai Husk. M bật hoặc tắt âm thanh. Riêng [gói Mac cũ 5484c4c](12-mac-spring.md) dùng M ở màn hình đầu để đổi chế độ. Đợt đầu dừng sau khi thắng hoặc tử trận. Từng thay đổi được đưa lên `main` qua PR riêng. Xem [bộ công cụ](04-toolchain.md) để phân biệt những bản đã chạy trên thiết bị.
+**P0 đang kiểm chứng.** Trên [bản Mac mới dùng giao diện web](13-interface.md), Enter ở Begin vào Xuân, bắt đầu với 32 Husk rồi đến chọn sen và đợt hai có Wisp. Chọn Sandbox để tập với hai Husk. M bật hoặc tắt âm thanh. Riêng [gói Mac cũ 5484c4c](12-mac-spring.md) dùng M ở màn hình đầu để đổi chế độ. Bản thử hiện dừng sau đợt hai hoặc khi tử trận. Từng thay đổi được đưa lên `main` qua PR riêng. Xem [bộ công cụ](04-toolchain.md) để phân biệt những bản đã chạy trên thiết bị.
 
 Bản cập nhật này dùng [main sau PR #52](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/09d97f40b903b91ea73883817802f3e9f656b5d9). Tiếp tục **U02** trên Windows và Android, sau đó iOS. Mốc người chơi thử được là **P1**, một trận ở sân hồ với hai Husk.
 

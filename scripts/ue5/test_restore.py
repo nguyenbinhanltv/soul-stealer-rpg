@@ -26,10 +26,10 @@ class RestoreTests(unittest.TestCase):
             archive.writestr(base + 'Surface/PondSteel.uasset', b'steel')
             scene = {'packages': {'Surface/PondSteel.uasset': restore.OLD_STEEL}}
             archive.writestr(base + 'PondData/Scene.json', json.dumps(scene))
-            for name in restore.FOLDERS:
+            for name in restore.LEGACY_FOLDERS:
                 archive.writestr(f'unreal/HonKiem/Content/{name}/Data/file', b'original')
         self.data = stream.getvalue()
-        pin = patch.object(restore, 'SHA256', hashlib.sha256(self.data).hexdigest())
+        pin = patch.object(restore, 'LEGACY_SHA256', hashlib.sha256(self.data).hexdigest())
         pin.start()
         self.addCleanup(pin.stop)
 
@@ -46,7 +46,7 @@ class RestoreTests(unittest.TestCase):
         self.assertEqual(restore.restore(self.data, self.project), ['Generated', 'PondFonts', 'PondInk'])
         self.assertEqual(restore.restore(self.data, self.project), [])
         self.assertEqual((folder / 'mine').read_bytes(), b'edited')
-        for name in restore.FOLDERS:
+        for name in restore.LEGACY_FOLDERS:
             self.assertEqual((self.content / name / 'Data/file').read_bytes(), b'original')
 
         generated = self.content / 'Generated'
@@ -69,3 +69,46 @@ class RestoreTests(unittest.TestCase):
         self.assertEqual((folder / 'file').read_bytes(), b'local')
         self.assertEqual(list(self.content.iterdir()), [folder.parent])
         self.assertEqual(list(self.project.iterdir()), [self.content])
+
+    def modern(self, *, version=(5, 9, 0), damage=False, omit=None):
+        stream = io.BytesIO()
+        base = 'unreal/HonKiem/Content/'
+        scene = dict(engine=version, revision='09d97f40b903b91ea73883817802f3e9f656b5d9',
+                     packages={'Surface/PondSteel.uasset': hashlib.sha256(b'new').hexdigest()})
+        with ZipFile(stream, 'w') as z:
+            z.writestr(base + 'Generated/PondData/Scene.json', json.dumps(scene))
+            z.writestr(base + 'Generated/Surface/PondSteel.uasset', b'damaged' if damage else b'new')
+            for name in restore.FOLDERS:
+                if name != omit and name != 'Generated':
+                    z.writestr(base + name + '/sample.uasset', b'data')
+        return stream.getvalue()
+
+    def apply(self, data):
+        with patch.object(restore, 'SHA256', hashlib.sha256(data).hexdigest()):
+            return restore.restore(data, self.project)
+
+    def test_current_snapshot_verifies_without_rewriting_legacy_metadata(self):
+        data = self.modern()
+        self.assertEqual(self.apply(data), list(restore.FOLDERS))
+        material = self.content / 'Generated/Surface/PondSteel.uasset'
+        self.assertEqual(material.read_bytes(), b'new')
+        self.assertEqual(self.apply(data), [])
+        (self.content / 'PondWisp/sample.uasset').write_bytes(b'local')
+        with self.assertRaisesRegex(ValueError, 'Preserving local changes'):
+            self.apply(data)
+        self.assertEqual((self.content / 'PondWisp/sample.uasset').read_bytes(), b'local')
+
+    def test_invalid_scene_never_installs(self):
+        for change in [dict(version=[5, 6, 1]), dict(damage=True), dict(omit='PondStorm')]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.apply(self.modern(**change))
+        self.assertEqual(list(self.content.iterdir()), [])
+
+    def test_last_current_folder_conflict_keeps_every_other_folder_absent(self):
+        last = self.content / 'PondWisp'
+        last.mkdir()
+        (last / 'sample.uasset').write_bytes(b'custom')
+        with self.assertRaisesRegex(ValueError, 'Preserving local changes'):
+            self.apply(self.modern())
+        self.assertEqual(list(self.content.iterdir()), [last])
+        self.assertEqual((last / 'sample.uasset').read_bytes(), b'custom')
