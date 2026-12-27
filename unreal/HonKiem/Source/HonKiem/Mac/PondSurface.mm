@@ -96,14 +96,37 @@ public:
     }
 
 #if !UE_BUILD_SHIPPING
+    FString Batch;
+
     void Capture(const FString& Name) override
     {
         HKPondHost* Target = Host;
-        const auto Folder = FPaths::ProjectSavedDir() / TEXT("Diagnostics/UI");
+        if (Batch.IsEmpty())
+        {
+            Batch = FGuid::NewGuid().ToString(EGuidFormats::Digits);
+            UE_LOG(LogTemp, Display, TEXT("Pond UI batch %s"), *Batch);
+        }
+        const auto Folder = FPaths::ProjectSavedDir() / TEXT("Diagnostics/UI") / Batch;
         IFileManager::Get().MakeDirectory(*Folder, true);
         const auto File = FPaths::ConvertRelativePathToFull(Folder / (Name + TEXT(".png")));
         NSString* Path = [NSString stringWithUTF8String:TCHAR_TO_UTF8(*File)];
         MainThreadCall(^{
+            // Match interface-web.mjs on the isolated capture view. Rectangles are
+            // CSS pixels, independent of Retina backing scale and window chrome.
+            NSString* Measure =
+                @"JSON.stringify({size:[innerWidth,innerHeight],buttons:[...document.querySelectorAll("
+                @"'.ui h1,.ui h2,.ui button,.ui .controls,.ui .title__sub,.ui [role=group]')]"
+                @".filter(e=>e.offsetWidth).map(e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);"
+                @"return {name:e.getAttribute('aria-label')||e.innerText,tag:e.tagName,classes:e.className,"
+                @"rect:[r.x,r.y,r.width,r.height],font:s.fontFamily,size:s.fontSize,color:s.color}})})";
+            [Target->View evaluateJavaScript:Measure completionHandler:^(id Data, NSError* Failure) {
+                NSString* Output = [[Path stringByDeletingPathExtension] stringByAppendingPathExtension:@"json"];
+                if (Failure || ![Data isKindOfClass:NSString.class] ||
+                    ![(NSString*)Data writeToFile:Output atomically:YES encoding:NSUTF8StringEncoding error:nullptr])
+                {
+                    UE_LOG(LogTemp, Error, TEXT("Pond UI could not record layout"));
+                }
+            }];
             [Target->View takeSnapshotWithConfiguration:nil completionHandler:^(NSImage* Image, NSError* Error) {
                 NSBitmapImageRep* Rep = [NSBitmapImageRep imageRepWithData:Image.TIFFRepresentation];
                 if (!Rep)

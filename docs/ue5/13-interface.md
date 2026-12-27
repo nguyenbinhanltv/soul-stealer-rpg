@@ -55,6 +55,25 @@ UE quản lý vị trí, thao tác chiến đấu, trạng thái tạm dừng v�
 
 Phạm vi lần nối HUD đầu tiên gồm Xuân, đợt đầu và sân tập cơ bản. Các mùa khác, biến thể sân tập, bảng xếp hạng trực tuyến và tính năng chưa hỗ trợ vẫn cần đối chiếu. Ảnh chụp cửa sổ còn khác cảnh web ở bầu trời, cây và phản chiếu.
 
+### Đối chiếu ngay trong cửa sổ game trên Mac
+
+Dùng cùng máy, hệ điều hành và tỉ lệ 1280 × 720 cho cả hai lần chạy. Tạo lại `dist` từ bản web nguyên gốc như trên. Trình đo dùng Swift của Xcode và kho dữ liệu WebKit tạm, chặn API bảng điểm trong preview. Lần chạy này chỉ lấy số đo, không yêu cầu cài trình duyệt riêng.
+
+```sh
+pnpm build
+node scripts/ue5/interface-web.mjs --webkit
+```
+
+Chạy lại gói đã biên dịch với `-HonKiemInterfaceCapture` như trên. Mỗi lượt có một mã riêng trên dòng `Pond UI batch`. Đặt `REF` là thư mục đầu ra của lần chạy web và `SHOT` là thư mục `Saved/Diagnostics/UI/<mã>` của ứng dụng, có năm cặp PNG và JSON.
+
+```sh
+python3 scripts/ue5/check_layout.py "$REF/layout.json" "$SHOT"
+```
+
+Trình đo so tên, thẻ, lớp CSS, phông, cỡ chữ, màu và tọa độ cùng kích thước hộp bao theo thứ tự DOM. Báo lỗi khi thiếu hoặc thừa phần tử, sai kiểu chữ hoặc vị trí, kích thước lệch quá 1 pixel CSS. Dùng ảnh thực tế để kiểm tra cảnh 3D và độ tương phản. Phép đo không xác nhận tất cả chức năng, chuyển động hoặc độ trễ phần cứng.
+
+Đã thử trên M4, macOS 15.1, Metal, UE 5.9.0. Cả AppKit và controller cùng DOM đều qua 29 bước, giữ tạm dừng ở tick 270 và 268. Cả hai lượt khớp 245 phần tử với web `09d97f4` trong WKWebView, sai lệch tối đa 0 px. Có 16 phần tử ở tiêu đề, 143 ở cài đặt, 61 ở sân tập, 9 khi chơi và 16 lúc tạm dừng. Chromium và WebKit có khác biệt về chiều cao dòng và cách trả kích thước cho mục Kiếm Đường đang gập. Luôn dùng đúng bộ tham chiếu của từng trình duyệt. Bài thử Chromium độc lập vẫn khớp 315 phần tử qua tám màn hình.
+
 ## Ba nhãn phúc lành
 
 Ở lượt Xuân, giao diện nhận lựa chọn và mức phúc lành từ UE. React dùng lại `Offer` của web, gồm tên, ý nghĩa, mô tả, trạng thái đứng gần và 320 ms khi nhãn rời màn hình. Camera mở rộng 8% khi có lựa chọn, hướng về tâm ba hoa. Vị trí neo cập nhật theo khung hình ở độ cao 2,55 m, độc lập với nhịp công bố chỉ số.

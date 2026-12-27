@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 def check(log):
-    if 'LogExit: Exiting.' not in log or re.search('Fatal error|LogTemp: Error:', log):
+    if 'LogExit: Exiting.' not in log or re.search(r'Fatal error|Assertion failed|Ensure condition failed|: (?:Error|Fatal):', log, re.I):
         raise ValueError('Application did not exit cleanly')
     if not re.search(r'Pond UI mounted 1280\.0 x 720\.0', log):
         raise ValueError('Use a 1280 x 720 window')

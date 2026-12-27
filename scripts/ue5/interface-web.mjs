@@ -1,6 +1,7 @@
 // UI reference from the production browser, with no writes to player data or servers.
 import { strict as assert } from 'node:assert';
-import { execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
+import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,12 +13,48 @@ execFileSync('git', ['diff', '--exit-code', '--quiet', ref.revision, '--', 'src'
 assert.equal(createHash('sha256').update(readFileSync('dist/rules.js')).digest('hex'), ref.rulesSha256);
 const root = 'artifacts/ue5/u06';
 mkdirSync(root, { recursive: true });
-const out = mkdtempSync(join(root, 'ui-web-'));
+const mac = process.argv.includes('--webkit');
+if (mac && process.platform !== 'darwin') throw Error('System WebKit requires macOS');
+const out = mkdtempSync(join(root, mac ? 'ui-webkit-' : 'ui-web-'));
 console.log('Output', out);
 process.env.BOARD_FILE = ':memory:';
-const server = await preview({ logLevel: 'error', preview: { host: '127.0.0.1', port: 0 } });
+const server = await preview({
+  logLevel: 'error', preview: { host: '127.0.0.1', port: 0 },
+  ...(mac && {
+    configFile: false,
+    plugins: [{ name: 'offline-reference', configurePreviewServer(host) {
+      host.middlewares.use('/api', (_req, res) => {
+        res.writeHead(503, { 'Content-Type': 'application/json' });
+        res.end('{"error":"down"}');
+      });
+    } }],
+  }),
+});
 let browser;
 try {
+  if (mac) await systemReference();
+  else await chromiumReference();
+} finally {
+  await browser?.close();
+  await server.close();
+}
+
+async function systemReference() {
+  const url = server.resolvedUrls.local[0].replace('localhost', '127.0.0.1');
+  const { stdout } = await promisify(execFile)('xcrun', ['swift', 'scripts/ue5/InterfaceWeb.swift', url + '?automation'],
+    { timeout: 300000, maxBuffer: 2 ** 20 });
+  const { agent, screens } = JSON.parse(stdout);
+  for (const key of ['title', 'settings', 'sandbox', 'playing', 'paused']) {
+    const shot = screens[key];
+    assert.equal(shot.screen, ['playing', 'paused'].includes(key) ? key : 'title');
+    assert.deepEqual(shot.size, [1280, 720]);
+    assert.ok(shot.buttons.length);
+    console.log(key, shot.screen, shot.buttons.length);
+  }
+  writeFileSync(join(out, 'layout.json'), JSON.stringify({ ref: ref.revision, renderer: 'WKWebView', agent, screens }, null, 2));
+}
+
+async function chromiumReference() {
   const args = process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu'] : [];
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args });
   const url = server.resolvedUrls.local[0];
@@ -89,7 +126,4 @@ try {
     await shoot('title-' + width);
   }
   assert.deepEqual(errors, []);
-} finally {
-  await browser?.close();
-  await server.close();
 }
