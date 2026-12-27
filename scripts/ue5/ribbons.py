@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 
 import ink
+import render_source
 import stage
 
 DEST = stage.ROOT / 'unreal/HonKiem/Content/PondRibbons'
@@ -33,7 +34,7 @@ def hems():
 
 def fragment():
     text = (stage.ROOT / 'src/render/actors/silks.ts').read_text(encoding='utf-8')
-    if hashlib.sha256(text.encode()).hexdigest() != SHADER:
+    if not render_source.matches('actors/silks', text, SHADER):
         raise ValueError('silks.ts differs from 09d97f4')
     common = ink.source('shading').split('uniform sampler2D uNoise;')[1].split('`')[0]
     common = common.replace('void paint', 'float4 paint').replace('gl_FragColor =', 'return')

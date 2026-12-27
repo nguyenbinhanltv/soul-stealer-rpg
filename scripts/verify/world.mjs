@@ -126,19 +126,36 @@ try {
     : ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : [])];
   browser = await chromium.launch({ args });
   const issues = [];
-  const make = async (name, mobile = false) => {
+  const device = async (mobile) => {
     const context = await browser.newContext({
       viewport: mobile ? { width: 390, height: 844 } : { width: 1100, height: 680 },
       hasTouch: mobile,
+      deviceScaleFactor: process.env.HK_SOFTWARE ? 0.6 : 1,
     });
-    const page = await context.newPage();
-    page.setDefaultTimeout(90000);
+    // SwiftShader draws two live clients and a takeover tab on the same CPU.
+    // Keep CSS viewports and touch targets intact and lower the offscreen pixel count.
+    if (process.env.HK_SOFTWARE)
+      await context.addInitScript(() =>
+        localStorage.setItem('hon-kiem.settings', JSON.stringify({ version: 1, chosen: { quality: 'low' } })),
+      );
+    context.setDefaultTimeout(90000);
+    return context.newPage();
+  };
+  const make = async (name, mobile = false) => {
+    const page = await device(mobile);
     page.on('pageerror', (e) => issues.push(String(e)));
     page.on('request', (r) => {
       if (r.url().includes('/api/')) issues.push(r.url());
     });
     await page.goto(origin + '/?world');
-    await page.locator('input[name=name]').waitFor();
+    await page
+      .locator('input[name=name]')
+      .waitFor()
+      .catch(async (error) => {
+        await page.screenshot({ path: 'artifacts/world-check/entry-failure.jpg', timeout: 5000 }).catch(() => {});
+        console.error('Entry failed', mobile ? 'mobile' : 'desktop', issues);
+        throw error;
+      });
     await wait(850);
     await page.screenshot({ path: 'artifacts/world-check/' + (mobile ? 'mobile-entry' : 'entry') + '.jpg' });
     await page.locator('input[name=name]').fill(name);
@@ -203,8 +220,7 @@ try {
   await a.getByRole('button', { name: 'Tạo mã khôi phục' }).click();
   const code = await a.getByLabel('Mã khôi phục', { exact: true }).inputValue();
   assert.equal(code.length, 39);
-  const otherDevice = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
-  otherDevice.setDefaultTimeout(90000);
+  const otherDevice = await device(true);
   otherDevice.on('pageerror', (e) => issues.push(String(e)));
   await otherDevice.goto(origin + '/?world');
   await otherDevice.getByRole('button', { name: 'Dùng mã khôi phục' }).click();

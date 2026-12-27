@@ -129,7 +129,11 @@ jobs:
           for _ in $(seq 30); do docker exec candidate-db pg_isready -h 127.0.0.1 -U postgres && break; sleep 1; done
           docker run -d --name candidate-world "${limits[@]}" --network container:candidate-db \
             -e WORLD_DB -e WORLD_INVITE -e WORLD_ORIGIN=https://game.example candidate-world
-          curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8092/readyz
+          for _ in $(seq 30); do
+            if curl -fsS --max-time 2 http://127.0.0.1:8092/readyz | jq -e '.ready == true'; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8092/readyz | jq -e '.ready == true'
           curl -fsS http://127.0.0.1:8092/world/session | jq -e '.invite == true and .name == null and .v > 0'
           docker stop -t 25 candidate-world
           test "$(docker inspect -f '{{.State.ExitCode}}' candidate-world)" = 0

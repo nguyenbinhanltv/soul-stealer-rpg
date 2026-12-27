@@ -1,11 +1,11 @@
 """Convert the pinned web brush fragments, preserving premultiplied cover."""
 import argparse
-import hashlib
 import os
 from pathlib import Path
 import re
 import shutil
 
+import render_source
 import stage
 
 ROOT = stage.ROOT
@@ -20,7 +20,7 @@ HASHES = {
 def source(name):
     path = ROOT / 'src/render/vfx' / (name + '.ts')
     data = path.read_text(encoding='utf-8')
-    if hashlib.sha256(data.encode()).hexdigest() != HASHES[name]:
+    if not render_source.matches('vfx/' + name, data, HASHES[name]):
         raise ValueError(name + ': source differs from 09d97f4')
     return data
 

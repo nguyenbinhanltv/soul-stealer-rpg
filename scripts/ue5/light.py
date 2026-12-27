@@ -5,6 +5,8 @@ import math
 from pathlib import Path
 import struct
 
+import render_source
+
 ROOT = Path(__file__).resolve().parents[2]
 PINS = {
     'actors/rise': '35085968c1161bdd62a8351f4f3ac767ab12c204cfcbb2e84418d8dfe999ad9b',
@@ -26,7 +28,7 @@ PARENTS = ('PondVertex', 'PondLeaves', *ACTORS.values())
 def verify():
     for name, digest in PINS.items():
         text = (ROOT / 'src/render' / (name + '.ts')).read_text(encoding='utf-8')
-        if hashlib.sha256(text.encode()).hexdigest() != digest:
+        if not render_source.matches(name, text, digest):
             raise ValueError('web lighting changed in ' + name)
 
 
