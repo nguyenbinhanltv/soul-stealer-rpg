@@ -10,9 +10,9 @@ class FPondMatch;
 class FPondMetrics
 {
 public:
-    enum class Result { Continue, Complete, Failed };
+    enum class Result { Continue, Complete, Failed, Reload };
     bool Begin();
-    Result Record(FPondMatch& Game, int32 Width, int32 Height);
+    Result Record(FPondMatch& Game, int32 Width, int32 Height, UWorld* World);
     bool Automatic() const { return Round % 4 != 3; }
 
 private:
@@ -27,6 +27,8 @@ private:
     TArray<FSample> Rows;
     double Warmup = 120, Duration = 600, Start = 0, Last = 0, NextMemory = 0;
     int32 Round = 0;
+    bool bTravel = false;
+    Result Travel(const FPondMatch& Game, UWorld* World, int32 Width, int32 Height);
     bool Write() const;
 };
 #endif

@@ -1,5 +1,6 @@
 #include "PondScene.h"
 #include "PondMetrics.h"
+#include "Kismet/GameplayStatics.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
 #include "PondMatch.h"
@@ -125,8 +126,14 @@ void APondScene::RunMatch(double Dt)
     {
         int32 W = 0, H = 0;
         if (const auto* Controller = GetWorld()->GetFirstPlayerController()) Controller->GetViewportSize(W, H);
-        const auto Result = Metrics->Record(*Match, W, H);
+        const auto Result = Metrics->Record(*Match, W, H, GetWorld());
         if (Result == FPondMetrics::Result::Failed) return Fail();
+        if (Result == FPondMetrics::Result::Reload)
+        {
+            SetActorTickEnabled(false);
+            UGameplayStatics::OpenLevel(this, FName(TEXT("/Engine/Maps/Entry")));
+            return;
+        }
         if (Result == FPondMetrics::Result::Complete)
         {
             SetActorTickEnabled(false);
