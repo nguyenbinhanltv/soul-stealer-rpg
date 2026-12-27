@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { brandOf, leanOf, PAD, PadReader, type PadButton, type PadSource } from '../src/engine/gamepad';
+import { InputController, type InputHandlers } from '../src/engine/input';
 
 class FakePad {
   axes = [0, 0, 0, 0];
@@ -112,5 +113,59 @@ describe('a gamepad', () => {
     reader.poll();
     expect([reader.connected, reader.anyPressed]).toEqual([false, false]);
     expect([brandOf('Sony Interactive DualShock 4'), brandOf('Pro Controller')]).toEqual(['playstation', 'xbox']);
+  });
+});
+
+describe('the start button in a menu', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** What reaches an open menu that offers one primary button. */
+  function start(className: string) {
+    const pad = new FakePad();
+    const seen: string[] = [];
+    const menu = Object.assign(new EventTarget(), {
+      contains: () => false,
+      matches: (selector: string) => className.split(' ').includes(selector.slice(1)),
+      querySelector: (selector: string) => (selector === '.button--primary' ? { click: () => seen.push('commit') } : null),
+      click: () => seen.push('click'),
+    });
+    menu.addEventListener('keydown', (event) => seen.push((event as KeyboardEvent).key));
+    vi.stubGlobal('window', new EventTarget());
+    vi.stubGlobal('navigator', { getGamepads: () => [pad] });
+    vi.stubGlobal('document', { querySelectorAll: () => [menu], activeElement: null });
+    vi.stubGlobal(
+      'KeyboardEvent',
+      class extends Event {
+        key: string;
+        constructor(type: string, init: KeyboardEventInit) {
+          super(type, init);
+          this.key = init.key!;
+        }
+      },
+    );
+    const nothing = () => {};
+    const handlers = { onPadPress: nothing, onDevice: nothing, onLook: nothing } as unknown as InputHandlers;
+    const input = new InputController(new EventTarget() as HTMLElement, handlers);
+    pad.axes = [0, 0, 0, 1];
+    input.poll(1);
+    pad.axes = [0, 0, 0, 0];
+    seen.length = 0;
+    pad.down.add('start');
+    input.poll(1 / 60);
+    input.poll(1 / 60);
+    input.dispose();
+    return seen;
+  }
+
+  it('goes on from the title and the pause', () => {
+    expect(start('menu title')).toEqual(['commit']);
+  });
+
+  it('closes a page of the open world and never buys what it asks about', () => {
+    expect(start('menu settings world-panel world-page')).toEqual(['Escape']);
+  });
+
+  it('still answers the one question of a sheet that cannot be closed', () => {
+    expect(start('menu settings world-panel')).toEqual(['commit']);
   });
 });

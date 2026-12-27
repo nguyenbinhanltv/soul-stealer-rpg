@@ -36,7 +36,7 @@ export function WorldArts({ hero: h, frame, self, send, track, open }: Adventure
   const act = (s: string) => send('path:art:' + s);
   const unmet = reason(h, a, kit.bond);
   const comparisons = Object.values(b.studies)
-    .filter((t) => t.art === a || t.art === 'none')
+    .filter((t) => t.kills && (t.art === a || t.art === 'none'))
     .sort((u, v) => u.camp - v.camp);
   const go = (id: string, label: string) => (
     <Button onClick={() => track(frame.area === 'shore' ? id : 'ferry')}>
@@ -144,8 +144,9 @@ export function WorldArts({ hero: h, frame, self, send, track, open }: Adventure
               })}
             </>
           )}
-          {a === 'ward' && <p>Đến gần cọc hoặc tâm bãi ngoài giao tranh. Chọn Đặt Trấn Lộ trong Tương tác.</p>}
+          {a === 'ward' && <p>Đến gần cọc hoặc tâm bãi ngoài giao tranh. Chọn Trấn Lộ trong Tương tác.</p>}
           {b.alternate.includes(a) && <p>Biến thể · {forms[a][1]}</p>}
+          {a === 'body' && !h.owned.includes('form') && <p>Chưa có Đột phá II, nhát ba giữ tầm gốc.</p>}
           {unmet && <p>{unmet}</p>}
           {atForge ? (
             <div className="world-row">
@@ -207,11 +208,11 @@ export function WorldArts({ hero: h, frame, self, send, track, open }: Adventure
           {n >= 5 && (
             <>
               <h3 className="display">So hai lần thử</h3>
-              <p>Ghi lần hạ quái gần nhất từ đòn đầu. Quay lại cùng bãi khi để trống sở trường để so sánh.</p>
+              <p>Ghi lượt dọn bãi nhanh nhất, từ đòn đầu tới khi hạ con cuối. Để trống sở trường rồi dọn lại để so.</p>
               {comparisons.map((s) => (
                 <p key={s.art + s.camp}>
                   {marks('shore')['camp' + s.camp]?.label} · {titles[s.art]} · {(s.ticks / HZ).toFixed(1)} giây · Trúng{' '}
-                  {s.hits} lần · {s.lamp ? 'Có đèn trúc' : 'Chưa có đèn'}
+                  {s.hits} lần
                 </p>
               ))}
               {go('camp5', 'Bãi trúc 6')}

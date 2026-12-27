@@ -1,4 +1,8 @@
 /* The title, HUD, menus and touch controls inherit the game's own layout and breakpoints. */
+.world {
+  /* Whoever is in the same party, on the map and in its key. */
+  --companion: 141 215 203;
+}
 .world-stage canvas {
   position: absolute;
   inset: 0;
@@ -85,6 +89,16 @@
 .world-actions .button {
   color: var(--text);
   font-size: 22px;
+  isolation: isolate;
+}
+/* A wash of ink, so the words can be read over blossoms and snow. */
+.world-actions .button::before {
+  position: absolute;
+  z-index: -1;
+  inset: -6px -20px;
+  background: radial-gradient(closest-side, rgb(var(--ink) / 0.66), rgb(var(--ink) / 0.46) 55%, transparent);
+  content: '';
+  pointer-events: none;
 }
 .world-message {
   bottom: 33%;
@@ -120,7 +134,15 @@
 .world-panel .world-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 10px;
+  align-items: baseline;
+  gap: 2px 24px;
+}
+/* These bring their own padding, and are told apart by the line under them. */
+.world-panel .world-row.choice {
+  column-gap: 10px;
+}
+.world-panel .world-row:empty {
+  display: none;
 }
 .world-row .button {
   font-size: 23px;
@@ -144,7 +166,7 @@
   font-size: 16px;
   font-weight: 400;
 }
-.world-recipe button,
+.world-recipe button:where(:not(.button--primary)),
 .world-panel .settings__part > .choice__option {
   justify-self: start;
   min-height: 40px;
@@ -195,7 +217,7 @@
   font-size: 13px;
 }
 .world-atlas__key span {
-  color: #8dd7cb;
+  color: rgb(var(--companion));
 }
 @media (max-width: 900px), (max-height: 560px) {
   .world-actions {
@@ -251,11 +273,6 @@
   }
   .world-actions .button {
     font-size: 18px;
-  }
-}
-@media (max-width: 620px) and (min-height: 560px) {
-  .world[data-touch='true'] .world-actions {
-    bottom: max(34%, 294px);
   }
 }
 .world .note {
@@ -356,8 +373,19 @@
   }
 }
 
-.world-panel[inert] {
-  visibility: hidden;
+/* The world goes on behind it, so a closed sheet is out of the way sooner than one of the lake game. */
+.world > .fading[data-leaving='true'] > .menu {
+  animation: world-leave 140ms both;
+}
+@keyframes world-leave {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+/* What was open and typed can still be read while the connection is away. */
+.world-panel--waiting .settings__sheet {
+  opacity: 0.42;
 }
 .world-panel__heading {
   display: flex;
@@ -365,31 +393,77 @@
   align-items: center;
   gap: 4px 20px;
 }
-.world-panel__heading [role='status'] {
+.world-panel__heading > span {
   color: var(--text-soft);
   font-size: 13px;
   line-height: 1.4;
   flex: 1 1 172px;
   overflow-wrap: anywhere;
 }
-.world-panel__heading [role='status']:empty {
+.world-panel__heading > span:empty {
   display: none;
+}
+/* Most answers are here before this shows. */
+.world-sending {
+  animation: appear 200ms 300ms backwards;
+}
+.world .world-alert,
+.world-panel .settings__part .world-alert.world-alert {
+  color: rgb(var(--danger-text));
+}
+.world-alert::before {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 9px 1px 2px;
+  background: currentColor;
+  content: '';
+  transform: rotate(45deg);
 }
 /* Keep the second sword under the thumb when the first selection is acknowledged. */
 @media (max-width: 440px) {
   .world-panel__heading {
     column-gap: 10px;
   }
-  .world-panel__heading [role='status'] {
+  .world-panel__heading > span {
     flex-basis: 96px;
     min-width: 0;
   }
 }
 
-/* In portrait the thumb cluster lifts the vitals into the middle of a short screen. */
-.world[data-touch='true'] .world-actions .button {
-  min-height: 40px;
+/* The middle belongs to the swordsman and the warnings around him. What is offered nearby stands beside the thumbs. */
+.world[data-touch='true'] .world-actions {
+  right: calc(var(--right) + 2 * var(--thumb) + var(--thumb-gap) + 16px);
+  bottom: calc(var(--bottom) + 146px);
+  left: auto;
+  justify-content: end;
+  max-width: max(72px, calc(50vw - var(--right) - 2 * var(--thumb) - var(--thumb-gap) - 46px));
+  text-align: right;
+  transform: none;
 }
+.world[data-touch='true'] .world-actions .button {
+  min-width: 44px;
+  justify-content: end;
+  text-align: right;
+}
+@media (max-width: 900px), (max-height: 560px) {
+  .world[data-touch='true'] .world-actions {
+    bottom: calc(var(--bottom) + 96px);
+  }
+}
+/* Upright the thumbs take the whole width, so it stands above them, beside what is told on the left. */
+@media (max-width: 620px) and (min-height: 440px), (max-width: 1000px) and (orientation: portrait) {
+  .world[data-touch='true'] .world-actions {
+    right: var(--right);
+    bottom: calc(var(--deck) + 10px);
+    max-width: calc(50vw - var(--right) - 36px);
+  }
+  .world[data-touch='true'] .hud:has(.world-actions) .notes {
+    max-width: calc(50vw - var(--left));
+  }
+}
+
+/* In portrait the thumb cluster lifts the vitals into the middle of a short screen. */
 @media (max-width: 620px) and (min-height: 440px) and (max-height: 729px) {
   .ui.world[data-touch='true'] {
     --thumb: clamp(58px, 10.7vh, 72px);
@@ -397,15 +471,15 @@
   .ui.world[data-touch='true'] .hud__bottom {
     bottom: calc(var(--deck) - 88px);
   }
+  /* Ends beside the swordsman's feet. */
+  .ui.world[data-touch='true'] .vitals {
+    justify-self: start;
+    max-width: calc(50vw - 4vh - var(--left));
+  }
   .world[data-touch='true'] .world-actions {
+    top: calc(var(--top) + 132px);
     bottom: auto;
-    right: var(--right);
-    left: auto;
-    top: calc(var(--top) + 112px);
-    transform: none;
     max-width: 42%;
-    justify-content: end;
-    text-align: right;
   }
   .world .rank__title {
     flex-wrap: nowrap;
@@ -431,15 +505,6 @@
   }
   .world .boss {
     margin-top: 6px;
-  }
-}
-@media (max-width: 620px) and (max-height: 375px) {
-  .world[data-touch='true'] .world-actions {
-    bottom: calc(var(--bottom) + 88px);
-    max-width: 38%;
-  }
-  .world[data-touch='true'] .world-actions .button {
-    min-height: 36px;
   }
 }
 
@@ -476,12 +541,7 @@
   font-variant-numeric: tabular-nums;
 }
 .world-panel .world-milestone .display-italic {
-  color: var(--divine);
-}
-@media (pointer: coarse) {
-  .world-panel .world-row > .button {
-    min-height: 44px;
-  }
+  color: rgb(var(--divine));
 }
 
 .world-entry__identity {
@@ -494,4 +554,81 @@
   overflow-y: auto;
   max-height: 56dvh;
   pointer-events: auto;
+}
+
+.world-confirm {
+  display: grid;
+  gap: 8px;
+}
+.world-confirm p {
+  color: var(--text-soft);
+  line-height: 1.65;
+}
+.world-panel .button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.world-options > .choice {
+  margin-bottom: 10px;
+}
+.world-options > summary {
+  padding-block: 10px;
+  line-height: 1.65;
+}
+.world-retreat {
+  position: absolute;
+  bottom: max(28px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+}
+@media (max-height: 480px) {
+  .world-panel .world-hint {
+    display: none;
+  }
+}
+
+/* A fingertip needs 44 px. The target grows and the words stay where they are. */
+.world[data-touch='true'] .world-panel button:not(.button--primary) {
+  min-width: 44px;
+  min-height: 44px;
+}
+.world[data-touch='true'] :is(.world-field, .world-code),
+.ui[data-touch='true'] .world-entry input {
+  min-height: 44px;
+}
+.world[data-touch='true'] .world-panel summary {
+  padding-block: 13px;
+}
+.world[data-touch='true'] .world-track {
+  min-width: 44px;
+  margin-top: -26px;
+  padding-top: 26px;
+}
+.world[data-touch='true'] .rank__name {
+  min-width: 44px;
+  margin-bottom: -24px;
+  padding-bottom: 24px;
+}
+.world[data-touch='true'] .world-count {
+  min-width: 44px;
+  margin-bottom: -18px;
+  padding-bottom: 26px;
+}
+.ui[data-touch='true'] .world-restore {
+  margin-block: -8px;
+  padding-block: 13px;
+}
+
+/* The keyboard of a phone lies over the page, so the page ends above it. */
+:root[data-keyboard] :is(.world .menu, .menu.world-entry) {
+  --top: max(8px, env(safe-area-inset-top));
+  --bottom: calc(var(--keyboard) + 8px);
+}
+:root[data-keyboard] .world-entry :is(.title__head, .title__tools, .controls) {
+  display: none;
+}
+@media (max-height: 480px) {
+  :root[data-keyboard] .world-panel :is(.world-panel__heading, .settings__foot) {
+    display: none;
+  }
 }

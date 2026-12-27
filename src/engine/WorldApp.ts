@@ -10,6 +10,7 @@ import { level } from '../world/build';
 
 import { InputController } from './input';
 import { hud } from '../ui/store';
+import { readChosen, writeChosen, type Chosen, type Settings } from './settings';
 
 export class WorldApp {
   private stop = new AbortController();
@@ -43,14 +44,33 @@ export class WorldApp {
     this.input.release();
     this.slashing = false;
     this.axes = pt(0, 0);
-    if (this.link.frame?.walking || this.link.frame?.trip) this.link.action('halt');
+    // An automatic trip holds no keys, so a lost focus does not end it. A hidden page sends nothing, and the server
+    // lets the trip stand still and ends it after a few seconds. Opening a page of the book ends it at once.
+    if (this.link.frame?.walking || (this.link.frame?.trip && this.modal)) this.link.action('halt');
     this.link.input(neutral());
   };
+  /** What is heard now. The speaker button changes it for this visit without touching the settings. */
+  get level() {
+    return this.sound.level;
+  }
   get mute() {
     return this.sound.level === 'off';
   }
   set mute(muted: boolean) {
     this.sound.setLevel(muted ? 'off' : this.audible);
+  }
+  /** Keeps what the player has changed, for the lake game too, and lets it take hold at once. */
+  set(change: Chosen) {
+    writeChosen({ ...readChosen(), ...change });
+    const settings: Settings = { ...hud.get().settings, ...change };
+    hud.set({ settings });
+    if (change.sound) {
+      if (change.sound !== 'off') this.audible = change.sound;
+      this.sound.setLevel(change.sound);
+    }
+    this.sound.setOutput(settings.output);
+    this.sound.setVolumes(0, settings.effects / 100);
+    this.view?.set(settings);
   }
   goal = 'grove';
 

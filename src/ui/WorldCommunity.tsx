@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { complaints, crests, notices, projects, projectGoal, ranks } from '../world/community';
+import { complaints, crests, helped, notices, projects, projectGoal, ranks } from '../world/community';
 import { guildRead, type Cut } from '../world/pages';
-import { feeQuestions, refundReasons } from '../world/market';
+import { feeQuestions, refundReasons, remaining } from '../world/market';
 import { display, memories } from '../world/heritage';
 import { enabled } from '../world/journey';
 import { Button } from './parts/Button';
@@ -59,10 +59,10 @@ export function useDirectory(ask: (cmd: string) => void, saved = '') {
   );
   return { field, turn: (page: number) => ask(guildRead(page, saved)) };
 }
-export function WorldCommunity({ hero: h, hall: v, send, self }: AdventureProps) {
+export function WorldCommunity({ hero: h, hall: v, frame, send, self, tab: first }: AdventureProps) {
   const act = useHall(send);
   const directory = useDirectory(act, v?.look.find);
-  const [tab, set] = useState('Bang hội'),
+  const [tab, set] = useState(first ?? (frame.run ? 'Quanh đây' : 'Bang hội')),
     [name, write] = useState(''),
     [crest, pick] = useState('0'),
     [asked, confirm] = useState(''),
@@ -83,7 +83,7 @@ export function WorldCommunity({ hero: h, hall: v, send, self }: AdventureProps)
           primary
           onClick={() => {
             confirm('');
-            if (id.startsWith('review:')) act(id);
+            if (/^(review|safe):/.test(id)) act(id);
             else guild(id);
           }}
         >
@@ -173,7 +173,7 @@ export function WorldCommunity({ hero: h, hall: v, send, self }: AdventureProps)
                 <p>
                   {ranks[rank]} · Bang chủ {me?.name} · {notices[g.message]}
                 </p>
-                {g.closing && <p>Chờ giải tán · {Math.ceil((g.closing - v.at) / 3600000)} giờ</p>}
+                {g.closing && <p>Chờ giải tán · Còn {remaining(g.closing - v.at)}</p>}
                 {enabled(h, 'home') && (
                   <div className="world-row">
                     {shelf !== undefined && own?.display !== memories[shelf][0] && (
@@ -190,6 +190,7 @@ export function WorldCommunity({ hero: h, hall: v, send, self }: AdventureProps)
                     <p>
                       10 quái đánh tay cho một đèn công · Đang có {s.lamps} đèn · {s.hunted}/10 quái
                     </p>
+                    <p>Ai góp cho công trình này sẽ nhận kỷ vật khi xong · Bạn đã góp {own ? helped(g, own) : 0} điểm</p>
                     <div className="world-row">
                       <Button onClick={() => guild('give:light')}>Góp đèn · 1 điểm</Button>
                       <Button onClick={() => guild('give:blank')}>Góp phôi khóa · 3 điểm</Button>
@@ -232,6 +233,9 @@ export function WorldCommunity({ hero: h, hall: v, send, self }: AdventureProps)
                         )}
                         {m.rank === 2 && rank === 3 && ask('Trao chức', 'offer:' + m.id)}
                         {m.rank === 2 && rank === 2 && v.at - g.active >= 2592000000 && ask('Đề cử', 'elect:' + m.id)}
+                        {v.near.some((p) => p.id === m.id) && (
+                          <Button onClick={() => send('team:invite-' + m.id)}>Mời vào nhóm</Button>
+                        )}
                         <Button onClick={() => safe('block:' + m.id)}>Chặn</Button>
                       </div>
                     )}
@@ -336,6 +340,12 @@ export function WorldCommunity({ hero: h, hall: v, send, self }: AdventureProps)
                 <p>
                   {r.id.slice(0, 8)} · {r.target.name} · {complaints[r.reason]}
                 </p>
+                {!r.review && (
+                  <p>
+                    {new Date(r.at).toLocaleString('vi-VN')} · Người báo 〈{r.from.slice(0, 6)}〉
+                    {r.ref && ' · Trận ' + r.ref}
+                  </p>
+                )}
                 {r.review ? (
                   <>
                     <p>
@@ -370,11 +380,20 @@ export function WorldCommunity({ hero: h, hall: v, send, self }: AdventureProps)
                       </>
                     )}
                   </>
+                ) : r.from === self.id ? (
+                  <p>Cần người khác xử lý phiếu này.</p>
+                ) : (r.held ?? 0) > v.at ? (
+                  <>
+                    <p>Đang hạn chế · Còn {remaining(r.held! - v.at)}. Đóng phiếu vẫn giữ hạn chế.</p>
+                    <div className="world-row">
+                      <Button onClick={() => safe('restore:' + r.id)}>Bỏ hạn chế</Button>
+                      {ask('Đóng phiếu', 'safe:resolve:' + r.id)}
+                    </div>
+                  </>
                 ) : (
                   <div className="world-row">
                     <Button onClick={() => safe('resolve:' + r.id)}>Đóng phiếu</Button>
                     <Button onClick={() => safe('restrict:' + r.id)}>Hạn chế 24 giờ</Button>
-                    <Button onClick={() => safe('restore:' + r.id)}>Mở lại</Button>
                   </div>
                 )}
               </div>

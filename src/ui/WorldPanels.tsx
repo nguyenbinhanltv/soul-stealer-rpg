@@ -1,10 +1,11 @@
 import { animals, onRoad } from '../world/animals';
-import { equippedArt, tier } from '../world/arts';
-import { canWork, deposits, nodesAt, stock } from '../world/workshop';
+import { equippedArt, reason, tier, titles as artNames, wardActions } from '../world/arts';
+import { canWork, deposits, nodesAt, restLeft, stock } from '../world/workshop';
+import { serverNow } from '../net/world';
 import type { Page } from './WorldAdventure';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import {
   canGreet,
   canSpread,
@@ -35,7 +36,29 @@ export type Team = Extract<Reply, { op: 'team' }>;
 
 import { enabled } from '../world/journey';
 import { profile, xpText } from '../world/progression';
-import { journal, meet, storyGoal } from '../world/story';
+import { journal, meet, storyGoal, storyPin } from '../world/story';
+/** What is done at a landmark, for whoever has pinned it. */
+const purpose: Record<string, string[]> = {
+  forge: ['open', 'workshop', 'professions'],
+  dock: ['market', 'runs'],
+  dummy: ['train', 'realm', 'arts', 'teaching'],
+  shrine: ['shrine', 'lake', 'realm'],
+  bridge: ['bridge', 'bridge-home'],
+  grove: ['bamboo'],
+  ferry: ['ferry', 'travel'],
+  boss: ['summon'],
+  contest: ['versus'],
+};
+/** At the pin its errand comes first and stands on the button. The rest keeps its order. */
+export function forPin(list: [string, string][], pin: string, { hero: h, frame, self }: Omit<Props, 'send'>) {
+  const place = marks(frame.area)[pin];
+  if (!place || distance(self, place) > 18) return list;
+  const wanted =
+    (enabled(h, 'story') && storyPin(h)?.id === pin && list.find(([id]) => id === 'story')) ||
+    list.find(([id]) => purpose[pin]?.includes(id)) ||
+    (deposits.some((d) => d.id === pin) && list.find(([id]) => id.startsWith('path:shop:gather:')));
+  return wanted ? [wanted, ...list.filter((a) => a !== wanted)] : list;
+}
 export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>) {
   const list: [string, string][] = [];
   const near = (id: string, r = 6) => distance(p, marks(f.area)[id]) < r;
@@ -66,14 +89,14 @@ export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>
   }
   if (enabled(h, 'arts') && tier(h) >= 4) {
     if (f.area === 'shore' && near('dummy', 3)) list.push(['arts', 'Luyện sở trường']);
-    const ward = equippedArt(h)?.art === 'ward' && Object.keys(marks(f.area)).find((id) => near(id));
-    if (ward) list.push(['ward:' + ward, 'Đặt Trấn Lộ']);
+    const post = Object.keys(marks(f.area)).find((id) => near(id));
+    if (post) list.push(...wardActions(h, post));
   }
   if (enabled(h, 'gear') && canWork(h)) {
     if (f.area === 'shore' && near('forge', 12)) list.push(['workshop', 'Cường hóa']);
     if (enabled(h, 'jobs')) {
       const node = nodesAt({ ...p, area: f.area });
-      if (node !== -1 && !(h.journey!.bench!.due[node] > Date.now()))
+      if (node !== -1 && !restLeft(h.journey!.bench!, node, serverNow()))
         list.push(['path:shop:gather:' + node, 'Thu ' + stock[deposits[node].job ? 'ore' : 'reed']]);
       if (f.area === 'shore' && near('forge', 12)) list.push(['professions', 'Sổ nghề']);
     }
@@ -131,7 +154,7 @@ export function MapPanel({
   return (
     <>
       <p className="world-atlas__goal">
-        <span>{pinned ? 'Đã ghim · ' + marks(frame.area)[goal]?.label : quest(hero, frame, self)[1]}</span>
+        <span>{pinned ? 'Đã ghim · ' + marks(frame.area)[goal]?.label : quest(hero, frame, self, serverNow())[1]}</span>
         <span>
           {frame.area === 'shore'
             ? atWarden
@@ -174,7 +197,7 @@ export function MapPanel({
                 d.job === hero.journey!.bench!.pin && (
                   <button key={i} className="choice__option" onClick={() => select(d.id)}>
                     {d.job ? 'Quặng' : 'Trúc'} · {marks(d.area)[d.id].label}{' '}
-                    {hero.journey!.bench!.due[i] > Date.now() ? '· Đang hồi' : ''}
+                    {restLeft(hero.journey!.bench!, i, serverNow()).replace('Còn', '· Còn')}
                   </button>
                 ),
             )
@@ -293,6 +316,7 @@ export function Forge({
     st = resolveHero(h),
     n = level(h.xp);
   const spreadReady = canSpread(h);
+  const kit = enabled(h, 'arts') ? h.journey?.arts?.kits[h.active] : undefined;
   const split = spreadReady && p.spread;
   const ready = frame.area === 'shore' && distance(self, places.forge) <= 12 && !frame.combat;
   const atStone = frame.area === 'shore' && distance(self, places.shrine) <= 8 && !h.rootKnown && !frame.combat;
@@ -318,7 +342,7 @@ export function Forge({
           <b>{title}</b>
           <p>
             {info}
-            {!owned && need > h.xp ? ' · Cần ' + need + (h.journey?.active ? ' tu vi' : ' XP') : ''}
+            {!owned && need > h.xp ? ' · Cần ' + xpText(need) + (h.journey?.active ? ' tu vi' : ' XP') : ''}
           </p>
         </div>
         {button(
@@ -338,14 +362,18 @@ export function Forge({
   };
   return (
     <>
-      <p className="settings__label">
-        {h.name} · {profile(h)?.title ?? 'Cấp ' + n}
+      <p className="settings__label world-row">
+        <span>
+          {h.name} · {profile(h)?.title ?? 'Cấp ' + n}
+        </span>
+        <span>
+          {xpText(h.xp)} {profile(h) ? 'tu vi' : 'XP' + (thresholds[n] ? ' / ' + xpText(thresholds[n]) : '')}
+        </span>
+        <span>{xpText(h.ash)} tro</span>
+        <span>{xpText(h.seals)} ấn</span>
+        <span>{h.misses}/12 lượt bảo đảm</span>
       </p>
-      <p>
-        {profile(h) ? xpText(h.xp) + ' tu vi' : h.xp + ' XP ' + (thresholds[n] ? '/ ' + thresholds[n] : '')}　 {h.ash} tro　{' '}
-        {h.seals} ấn　 {h.misses}/12 lượt bảo đảm
-      </p>
-      <p>{progressHint(h)}</p>
+      <p className="world-hint">{progressHint(h)}</p>
       {!ready && (
         <p className="world-alert">
           {atStone
@@ -366,11 +394,11 @@ export function Forge({
         value={tab}
         onChange={setTab}
       />
-      {enabled(h, 'arts') && tab === 'Kiếm kỹ' && <Button onClick={() => open('arts')}>Sở trường</Button>}
-      {enabled(h, 'gear') && (
+      {(enabled(h, 'gear') || (enabled(h, 'arts') && tab === 'Kiếm kỹ')) && (
         <div className="world-row">
-          <Button onClick={() => open('workshop')}>Cường hóa</Button>
-          {enabled(h, 'jobs') && <Button onClick={() => open('professions')}>Sổ nghề</Button>}
+          {enabled(h, 'arts') && tab === 'Kiếm kỹ' && <Button onClick={() => open('arts')}>Sở trường</Button>}
+          {enabled(h, 'gear') && <Button onClick={() => open('workshop')}>Cường hóa</Button>}
+          {enabled(h, 'gear') && enabled(h, 'jobs') && <Button onClick={() => open('professions')}>Sổ nghề</Button>}
         </div>
       )}
       {tab === 'Kiếm kỹ' && (
@@ -437,12 +465,22 @@ export function Forge({
               </div>
             );
           })}
-          <p>Kiếm I lên bậc khi có 12 và 36 hồn. Kiếm II lên bậc ở 24 và 48 hồn. Chọn họ kiếm đang ở ô kia để đổi chỗ.</p>
+          {kit && (kit.bond || kit.art !== 'none') && (
+            <p>
+              {kit.bond && 'Bản mệnh · ' + familyName[kit.bond]}
+              {kit.bond && kit.art !== 'none' && ' · '}
+              {kit.art !== 'none' && 'Sở trường · ' + artNames[kit.art]}
+              {kit.art !== 'none' && !equippedArt(h) && ' · Tạm ngưng. ' + reason(h, kit.art, kit.bond)}
+            </p>
+          )}
+          <p>
+            Kiếm I lên bậc khi có 12 và 36 hồn. Kiếm II lên bậc ở 24 và 48 hồn. Chọn họ kiếm đang ở ô kia để đổi chỗ.
+          </p>
           {families.map((a) => (
             <div className="settings__line world-recipe" key={a}>
               <b>{familyName[a]}</b>
               <span>
-                {h.mastery[a]} / {h.mastery[a] < 48 ? 48 : h.mastery[a] < 240 ? 240 : 960}
+                {xpText(h.mastery[a])} / {h.mastery[a] < 48 ? 48 : h.mastery[a] < 240 ? 240 : 960}
               </span>
             </div>
           ))}
@@ -521,7 +559,7 @@ export function Forge({
             'preset-' + i,
             'Bộ ' +
               (i + 1) +
-              (i >= presetCount(h) ? (i === 1 ? ' · 1200' : ' · 6000') + (h.journey?.active ? ' tu vi' : ' XP') : ''),
+              (i >= presetCount(h) ? (i === 1 ? ' · 1.200' : ' · 6.000') + (h.journey?.active ? ' tu vi' : ' XP') : ''),
             h.active === i,
             i >= presetCount(h),
           ),
@@ -539,6 +577,7 @@ export function Party({
   area,
   salute,
   track,
+  children,
 }: {
   team?: Team;
   actors: Pose[];
@@ -548,6 +587,8 @@ export function Party({
   area: Frame['area'];
   salute?: () => void;
   track: () => void;
+  /** What else there is to do in company, after those who are already here. */
+  children?: ReactNode;
 }) {
   const group = team?.members ?? [];
   const ferry = marks(area).ferry;
@@ -626,6 +667,7 @@ export function Party({
           ))}
         </div>
       )}
+      {children}
       <h3 className="display">Ở gần</h3>
       {!actors.some((a) => a.kind === 'ronin' && a.id !== self.id && !group.some((m) => m.id === a.id)) && (
         <p>Chưa có kiếm sĩ nào khác ở gần.</p>
@@ -648,7 +690,7 @@ export function Party({
         ))}
       <h3 className="display">Dẫn lối qua hồ</h3>
       <p>
-        {hero.week >= guideWeek(Date.now())
+        {hero.week >= guideWeek(serverNow())
           ? 'Đã nhận ấn hướng dẫn tuần này. '
           : hero.quests.includes('lake') && hero.quests.includes('warden')
             ? 'Bạn có thể hướng dẫn đồng đội. '

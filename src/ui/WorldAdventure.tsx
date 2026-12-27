@@ -39,7 +39,11 @@ export type AdventureProps = {
   self: Pose;
   send: (s: string) => void;
   track: (id: string) => void;
-  open: (page: Page | 'forge') => void;
+  open: (page: Page | 'forge' | 'map') => void;
+  /** A command that is saved is still on its way. */
+  busy?: boolean;
+  /** Where the page starts when it was not opened from its own list. */
+  tab?: string;
 };
 export function WorldAdventure({ page, ...args }: AdventureProps & { page: Page }) {
   if ((page === 'workshop' || page === 'professions') && args.hero.journey?.bench)

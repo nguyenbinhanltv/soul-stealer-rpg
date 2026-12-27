@@ -1,11 +1,16 @@
 import { extend } from '../world/pages';
 import { profile, xpText } from '../world/progression';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { canGreet, level, monstersPerCredit, type Hero } from '../world/build';
+import { finished } from '../world/deeds';
 import { progressHint } from '../world/route';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
+import { Confirm } from './parts/Confirm';
 
+const unread = 'Chưa tải được nhật ký.';
+/** So many finished things are named after a trip. */
+const named = 6;
 type Entry = { revision: number; at: string; message: string; xp: number; ash: number };
 type Journal = {
   expires: string | null;
@@ -14,7 +19,13 @@ type Journal = {
   provider?: string;
   devices?: { id: string; label: string; seen: string; current: boolean }[];
 };
-const clock = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+const clock = new Intl.DateTimeFormat('vi-VN', {
+  hour: '2-digit',
+  minute: '2-digit',
+  day: '2-digit',
+  month: '2-digit',
+});
+const signed = (n: number) => (n < 0 ? '' : '+') + xpText(n);
 const tabs = [
   { value: 'history', name: 'Nhật ký', content: 'Nhật ký' },
   { value: 'account', name: 'Khôi phục', content: 'Khôi phục' },
@@ -27,9 +38,11 @@ export function WorldJournal({
 }: {
   paths?: ReactNode;
   hero: Hero;
-  first: { xp: number; ash: number; at: number; realm?: string } | null;
+  first: { hero: Hero; at: number } | null;
 }) {
-  const rank = profile(hero);
+  const rank = profile(hero),
+    start = first && profile(first.hero)?.title;
+  const done = useMemo(() => (first ? finished(first.hero, hero) : []), [first, hero]);
   const [tab, switchTab] = useState('history');
   const [journal, read] = useState<Journal>();
   const [error, warn] = useState('');
@@ -44,10 +57,12 @@ export function WorldJournal({
       .then(async (r) => {
         if (!r.ok) throw Error();
         const data = (await r.json()) as Journal;
-        if (!request.signal.aborted) read(data);
+        if (request.signal.aborted) return;
+        read(data);
+        warn('');
       })
       .catch(() => {
-        if (!request.signal.aborted) warn('Chưa tải được nhật ký. Hãy mở lại sau.');
+        if (!request.signal.aborted) warn(unread);
       });
     return () => request.abort();
   }, [hero.version, reload]);
@@ -138,7 +153,21 @@ export function WorldJournal({
         }}
       />
       {tab === 'history' && paths}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p className="world-alert" role="alert">
+          {error}
+        </p>
+      )}
+      {error === unread && (
+        <Button
+          onClick={() => {
+            warn('');
+            refresh((i) => i + 1);
+          }}
+        >
+          Thử lại
+        </Button>
+      )}
       {!journal && !error && <p role="status">Đang mở nhật ký…</p>}
       {journal &&
         (tab === 'history' ? (
@@ -146,14 +175,19 @@ export function WorldJournal({
             <h3 className="display">Chuyến này</h3>
             {first && (
               <p>
-                {Math.floor((Date.now() - first.at) / 60000)} phút · +{hero.xp - first.xp} {rank ? 'tu vi' : 'XP'} ·{' '}
-                {hero.ash >= first.ash ? '+' : ''}
-                {hero.ash - first.ash} tro sau khi rèn
+                {Math.floor((Date.now() - first.at) / 60000)} phút · {signed(hero.xp - first.hero.xp)}{' '}
+                {rank ? 'tu vi' : 'XP'} · {signed(hero.ash - first.hero.ash)} tro sau khi rèn
               </p>
             )}
-            {rank && first?.realm && first.realm !== rank.title && (
+            {rank && start && start !== rank.title && (
               <p className="settings__label">
-                {first.realm} → {rank.title}
+                {start} → {rank.title}
+              </p>
+            )}
+            {done.length > 0 && (
+              <p>
+                Đã xong · {done.slice(-named).join(' · ')}
+                {done.length > named && ' · và ' + (done.length - named) + ' việc khác'}
               </p>
             )}
             {rank?.waiting && (
@@ -203,15 +237,20 @@ export function WorldJournal({
                   {d.label} · {clock.format(new Date(d.seen))}
                   {d.current ? ' · Đang dùng' : ''}
                 </p>
-                {busy ? (
-                  <p>Đang lưu…</p>
-                ) : confirm === d.id ? (
-                  <div className="world-row">
-                    <Button onClick={() => void action('revoke', d.id)}>Xác nhận đăng xuất</Button>
-                    <Button onClick={() => ask('')}>Giữ phiên</Button>
-                  </div>
+                {confirm === d.id ? (
+                  <Confirm
+                    label="Xác nhận đăng xuất"
+                    cancel="Giữ phiên"
+                    busy={busy}
+                    onConfirm={() => void action('revoke', d.id)}
+                    onCancel={() => ask('')}
+                  >
+                    <p>{d.current ? 'Lần sau đăng nhập lại bằng tài khoản này.' : 'Thiết bị này sẽ thoát ngay.'}</p>
+                  </Confirm>
                 ) : (
-                  <Button onClick={() => ask(d.id)}>{d.current ? 'Đăng xuất' : 'Đăng xuất thiết bị'}</Button>
+                  <Button disabled={busy} onClick={() => ask(d.id)}>
+                    {d.current ? 'Đăng xuất' : 'Đăng xuất thiết bị'}
+                  </Button>
                 )}
               </div>
             ))}
@@ -222,24 +261,30 @@ export function WorldJournal({
             {journal.provider && (
               <div className="world-recipe">
                 <p>
-                  {hero.name} · {rank?.title} · {hero.xp} tu vi · {journal.provider}
+                  {hero.name} · {rank?.title} · {xpText(hero.xp)} tu vi · {journal.provider}
                 </p>
                 {confirm === 'link' ? (
-                  <>
+                  <Confirm
+                    label="Đăng nhập để liên kết"
+                    cancel="Quay lại"
+                    busy={busy}
+                    onConfirm={() => void action('link')}
+                    onCancel={() => ask('')}
+                  >
                     <p>Giữ nguyên kiếm sĩ và kho. Khi liên kết xong, mã khôi phục khách sẽ hết hiệu lực.</p>
-                    <div className="world-row">
-                      <Button onClick={() => void action('link')}>Đăng nhập để liên kết</Button>
-                      <Button onClick={() => ask('')}>Quay lại</Button>
-                    </div>
-                  </>
+                  </Confirm>
                 ) : (
                   <Button onClick={() => ask('link')}>Liên kết tài khoản</Button>
                 )}
               </div>
             )}
             <p>
-              Lưu mã ở nơi riêng tư để chơi trên thiết bị khác hoặc lấy lại kiếm sĩ khi mất cookie. Ai có mã đều có thể tiếp
-              quản nhân vật.
+              Lưu mã ở nơi riêng tư để chơi trên thiết bị khác hoặc lấy lại kiếm sĩ khi mất cookie. Ai có mã đều có thể
+              tiếp quản nhân vật.
+            </p>
+            <p>
+              Trình duyệt này tự nhớ kiếm sĩ khách, kể cả khi bạn nghỉ tới 180 ngày. Nghỉ lâu hơn hoặc đổi trình duyệt
+              thì cần mã còn hạn{journal.provider ? ' hoặc tài khoản đã liên kết' : ''}.
             </p>
             {journal.expires && (
               <p>
@@ -261,10 +306,14 @@ export function WorldJournal({
                 <Button onClick={() => void copy()}>{copied ? 'Đã sao chép' : 'Sao chép mã'}</Button>
               </>
             )}
-            {busy ? (
-              <p role="status">Đang lưu…</p>
-            ) : confirm === 'link' ? null : confirm ? (
-              <>
+            {confirm === 'link' ? null : confirm ? (
+              <Confirm
+                label={confirm === 'issue' ? 'Thay mã' : confirm === 'cancel' ? 'Xác nhận hủy' : 'Đã lưu mã, đăng xuất'}
+                cancel="Quay lại"
+                busy={busy}
+                onConfirm={() => void action(confirm)}
+                onCancel={() => ask('')}
+              >
                 <p>
                   {confirm === 'issue'
                     ? 'Tạo mã mới sẽ làm mã cũ hết hiệu lực.'
@@ -272,13 +321,7 @@ export function WorldJournal({
                       ? 'Sau khi hủy, bạn chỉ còn phiên hiện tại để vào lại.'
                       : 'Bạn sẽ cần mã khôi phục để vào lại kiếm sĩ này.'}
                 </p>
-                <div className="world-row">
-                  <Button primary onClick={() => void action(confirm)}>
-                    {confirm === 'issue' ? 'Thay mã' : confirm === 'cancel' ? 'Xác nhận hủy' : 'Đã lưu mã, đăng xuất'}
-                  </Button>
-                  <Button onClick={() => ask('')}>Quay lại</Button>
-                </div>
-              </>
+              </Confirm>
             ) : (
               <div className="world-row">
                 {journal.expires ? (
@@ -288,8 +331,8 @@ export function WorldJournal({
                     <Button onClick={() => ask('logout')}>Đăng xuất</Button>
                   </>
                 ) : (
-                  <Button primary onClick={() => void action('issue')}>
-                    Tạo mã khôi phục
+                  <Button primary disabled={busy} onClick={() => void action('issue')}>
+                    {busy ? 'Đang gửi…' : 'Tạo mã khôi phục'}
                   </Button>
                 )}
               </div>

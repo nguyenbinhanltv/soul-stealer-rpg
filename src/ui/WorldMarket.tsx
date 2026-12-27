@@ -7,6 +7,8 @@ import {
   goods,
   minimum,
   marketLock,
+  remaining,
+  stands,
   weekly,
   type Good,
   type Offer,
@@ -32,27 +34,34 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
   latest.current = request;
   const asked = useRef<Shelf>(undefined);
   const act = (cmd: string) => {
+    const [op, id] = cmd.split(':');
+    // Once a price is sent, its field offers the next possible one again.
+    if (op === 'bid') raise(({ [id]: sent, ...others }) => others);
     setConfirm('');
     request('market:' + cmd);
   };
   const market = v?.market,
-    d = w.deal ? market?.mine : undefined;
+    d = w.deal ? market?.mine : undefined,
+    // An invitation is not in the wallet, so that nobody is held up by one they have not answered.
+    offer = !w.deal && market?.mine?.members[1].id === self.id && !market.mine.accepted ? market.mine : undefined;
   const [tab, set] = useState(w.deal ? 'Trao tay' : 'Đơn thợ'),
     [good, choose] = useState<Good>('ore'),
     [quantity, qty] = useState('1'),
     [price, amount] = useState('10'),
+    [gift, pay] = useState('10'),
+    [bids, raise] = useState<Record<string, string>>({}),
     [format, mode] = useState('buy'),
     [confirm, setConfirm] = useState('');
   useEffect(() => {
-    if (!w.deal) {
+    if (!w.deal && !offer) {
       if (market?.mine) latest.current('read');
       return;
     }
-    set('Trao tay');
+    if (w.deal) set('Trao tay');
     latest.current('read');
     const timer = window.setInterval(() => latest.current('read'), 2000);
     return () => window.clearInterval(timer);
-  }, [w.deal]);
+  }, [w.deal, offer?.id]);
   useEffect(() => {
     if (v?.look.good === asked.current?.good && v?.look.order === asked.current?.order) asked.current = undefined;
   }, [v]);
@@ -107,6 +116,8 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
     );
   const mine = d?.members[0].id === self.id ? 0 : 1;
   const live = frame.area === 'shore' && distance(self, origin) < 14;
+  // A fight, a death, leaving the dock or a changed lot ends what the first tap agreed to.
+  useEffect(() => setConfirm(''), [frame.combat, !!frame.dead, live, !!market && stands(confirm, market)]);
   if (!v || !market)
     return (
       <>
@@ -114,7 +125,9 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
         <Button onClick={() => request('read')}>Xem lại</Button>
       </>
     );
-  const reason = marketLock(h, v.linkedAt, v.at);
+  const reason =
+    marketLock(h, v.linkedAt, v.at) ||
+    (frame.dead ? 'Hãy hồi sinh trước' : frame.combat ? 'Hãy thoát giao tranh trước' : '');
   const look = v.look;
   const view = (change: Partial<Shelf>, page = 0) => {
     const next = saleRead(look, asked.current, change, page);
@@ -125,7 +138,8 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
   const sale = +price;
   const lotRow = (l: SaleView) => {
     const own = l.seller.id === self.id,
-      min = l.bid ? minimum(l) : l.price;
+      min = l.bid ? minimum(l) : l.price,
+      bid = bids[l.id] ?? String(min);
     return (
       <div key={l.id} className="world-recipe">
         <p>
@@ -135,7 +149,8 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
         </p>
         <p>
           {own ? 'Tin của bạn' : l.seller.name} · {l.format === 'bid' ? 'Đấu giá' : 'Mua ngay'} ·{' '}
-          {Math.ceil((l.expires - v.at) / 60000)} phút{l.leading ? ' · Đang dẫn' : own && l.bid ? ' · Có người đặt' : ''}
+          Còn {remaining(l.expires - v.at)}
+          {l.leading ? ' · Đang dẫn' : own && l.bid ? ' · Có người đặt' : ''}
         </p>
         {own
           ? !l.bid && agree('cancel:' + l.id, 'Hủy tin')
@@ -145,10 +160,10 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
               agree('buy:' + l.id + ':' + l.revision, 'Mua cả lô · ' + money(l.price) + ' đồng')
             ) : (
               <>
-                {field('Giá từ ' + money(min), price, amount)}
-                {sale >= min &&
-                  sale <= 1000000 &&
-                  agree(['bid', l.id, l.revision, price].join(':'), 'Đặt ' + money(sale) + ' đồng')}
+                {field('Giá từ ' + money(min), bid, (text) => raise({ ...bids, [l.id]: text }))}
+                {+bid >= min &&
+                  +bid <= 1000000 &&
+                  agree(['bid', l.id, l.revision, +bid].join(':'), 'Đặt ' + money(+bid) + ' đồng')}
               </>
             ))}
       </div>
@@ -171,6 +186,19 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
         }}
       />
       {reason && <p>{reason}</p>}
+      {offer && (
+        <>
+          <p>
+            {offer.members[0].name} mời trao đổi · Còn {Math.max(0, Math.ceil((offer.expires - v.at) / 1000))} giây
+          </p>
+          <div className="world-row">
+            <Button primary onClick={() => act('trade:accept:' + offer.id + ':' + offer.revision)}>
+              Nhận lời trao đổi
+            </Button>
+            <Button onClick={() => act('trade:cancel:' + offer.id)}>Từ chối</Button>
+          </div>
+        </>
+      )}
       {!live && (
         <div className="world-row">
           <Button onClick={() => track(frame.area === 'shore' ? 'dock' : 'ferry')}>Chỉ đường về bến</Button>
@@ -180,7 +208,7 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
         <>
           <p>
             Tự thu 3 đốt trúc hoặc quặng từ ít nhất hai điểm sau khi nhận đơn. Giữ riêng phần thu cho đơn này, giao tại bến
-            nhận 50 đồng.
+            nhận 50 đồng. Hai điểm trúc trên Băng Hồ chưa tính vào đơn.
           </p>
           {w.job ? (
             <>
@@ -278,13 +306,7 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
             <p>Bạn đưa　{summary(d.gifts[mine])}</p>
             <p>Bạn nhận　{summary(d.gifts[1 - mine])}</p>
             {!d.accepted ? (
-              mine === 1 ? (
-                <Button primary onClick={() => trade('accept')}>
-                  Nhận lời trao đổi
-                </Button>
-              ) : (
-                <p>Chờ nhận lời.</p>
-              )
+              <p>Chờ nhận lời.</p>
             ) : (
               <>
                 <p>
@@ -312,8 +334,8 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
                     <p>Thay đổi sẽ bỏ khóa cả hai bên. Hết 90 giây hoặc rời bến sẽ hoàn lại tài sản.</p>
                     {pick}
                     <Button onClick={() => trade('add', ':' + good + ':' + quantity)}>Giữ vật</Button>
-                    {field('Số đồng đưa', price, amount)}
-                    <Button onClick={() => trade('pay', ':' + price)}>Giữ đồng</Button>
+                    {field('Số đồng đưa', gift, pay)}
+                    <Button onClick={() => trade('pay', ':' + +gift)}>Giữ đồng</Button>
                   </>
                 )}
               </>

@@ -4,6 +4,8 @@ import { ringCenter, ringRadius } from '../world/versus';
 import { distance } from '../world/shore';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
+import { serverNow } from '../net/world';
+import { useMediaQuery } from './hooks';
 import { Pager, useDirectory, useHall } from './WorldCommunity';
 import type { AdventureProps } from './WorldAdventure';
 
@@ -17,11 +19,19 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v }: A
     [family, choose] = useState<Family>('slash'),
     [delay, select] = useState('5'),
     [review, show] = useState('');
+  // Kept with the result only, to see later whether one way of playing has it harder.
+  const device = useMediaQuery('(pointer: coarse)') ? ':touch' : ':desk';
+  const now = serverNow();
   const at = f.area === 'lake' && distance(self, ringCenter) <= ringRadius;
   const g = v?.guild,
     w = v?.war,
     staff = (h.journey!.friends?.guild?.rank ?? 0) >= 2;
   const war = (arg: string) => chat('war:' + arg);
+  const late = q?.waiting?.filter((name) => name !== h.name) ?? [];
+  const absent = [
+    late.length ? 'Chờ ' + late.join(', ') + ' xác nhận' : '',
+    q?.away ? q.away + ' người chưa tới Bến Đèn' : '',
+  ].filter(Boolean);
   const blade = (
     <Choice<Family>
       label="Họ kiếm"
@@ -79,15 +89,15 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v }: A
             <p>Liên kết tài khoản trong Nhật ký để đăng ký.</p>
           ) : !at ? (
             <Button onClick={() => track(f.area === 'lake' ? 'contest' : 'ferry')}>Chỉ đường tới bãi</Button>
-          ) : book.protection > Date.now() ? (
-            <p>Có thể đăng ký sau {Math.ceil((book.protection - Date.now()) / 1000)} giây</p>
+          ) : book.protection > now ? (
+            <p>Có thể đăng ký sau {Math.ceil((book.protection - now) / 1000)} giây</p>
           ) : (
             <>
               {blade}
               {q?.from && (
                 <>
                   <p>{q.from.name} mời giao đấu</p>
-                  <Button primary onClick={() => send('vs:accept:' + family + ':' + q.from!.id)}>
+                  <Button primary onClick={() => send('vs:accept:' + family + ':' + q.from!.id + device)}>
                     Nhận lời tỉ thí
                   </Button>
                 </>
@@ -97,9 +107,9 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v }: A
                 <Button onClick={() => send('vs:leave')}>{q.flag ? 'Tắt cờ' : 'Hủy lời mời'}</Button>
               ) : (
                 <>
-                  <Button onClick={() => send('vs:open:' + family)}>Bật cờ · Tìm đối thủ</Button>
+                  <Button onClick={() => send('vs:open:' + family + device)}>Bật cờ · Tìm đối thủ</Button>
                   {q?.peers.map((p) => (
-                    <Button key={p.id} onClick={() => send('vs:invite:' + family + ':' + p.id)}>
+                    <Button key={p.id} onClick={() => send('vs:invite:' + family + ':' + p.id + device)}>
                       Thách đấu {p.name}
                     </Button>
                   ))}
@@ -130,7 +140,7 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v }: A
                   <p>
                     Đã đăng ký {w.squads[0].length}/2 và {w.squads[1].length}/2 · Sẵn sàng {q?.ready ?? 0}/4
                   </p>
-                  {w.at > Date.now() ? (
+                  {w.at > now ? (
                     <>
                       {staff && w.guilds[1] === g.id && !w.confirmed && (
                         <Button onClick={() => war('accept:' + w.id)}>Nhận lịch đấu</Button>
@@ -143,14 +153,20 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v }: A
                         ))}
                       {staff && <Button onClick={() => war('cancel:' + w.id)}>Hủy lịch đấu</Button>}
                     </>
+                  ) : now > w.at + 90000 ? (
+                    <p>
+                      Đã hết giờ tập hợp. Nếu trận chưa mở vì thiếu người, lịch tự hủy sau{' '}
+                      {Math.max(1, Math.ceil((w.at + 14 * 60000 - now) / 60000))} phút.
+                    </p>
                   ) : (
                     <>
                       {blade}
                       <p>Tập hợp trong vòng 90 giây sau giờ hẹn.</p>
+                      {!!absent.length && <p>{absent.join(' · ')}</p>}
                       {q?.flag ? (
                         <Button onClick={() => send('vs:leave')}>Rút xác nhận</Button>
                       ) : (
-                        <Button onClick={() => send('vs:war:' + family)}>Sẵn sàng giữ đèn</Button>
+                        <Button onClick={() => send('vs:war:' + family + device)}>Sẵn sàng giữ đèn</Button>
                       )}
                     </>
                   )}
