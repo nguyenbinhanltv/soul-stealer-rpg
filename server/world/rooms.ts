@@ -117,6 +117,9 @@ export class Rooms {
       first = this.actors.get(members[0])!;
     const now = Date.now();
     const saved = ticketFor(first.p.hero, q.kind, now);
+    // A win is recorded once for each ticket and stage. Somebody who has already won here on this ticket and comes back
+    // to help would get nothing and stay at this door, so only a party that shares one ticket goes on with it.
+    const shared = members.every((id) => ticketFor(this.actors.get(id)!.p.hero, q.kind, now)?.id === saved?.id);
     for (const id of members) {
       const c = this.actors.get(id),
         t = c && ticketFor(c.p.hero, q.kind, now);
@@ -132,7 +135,7 @@ export class Rooms {
       hard: q.hard,
       step: q.step,
       seed: saved?.seed ?? randomInt(100000),
-      id: saved?.id ?? randomUUID(),
+      id: (shared && saved?.id) || randomUUID(),
       members,
       // One ticket serves the whole party, so nobody may lose hours to a companion whose own is about to run out.
       expires: Math.max(

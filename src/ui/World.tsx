@@ -224,6 +224,8 @@ export default function World({ assets }: { assets: LoadedAssets }) {
         : hero?.journey?.active && nearby.length > 1
           ? [['near', nearby[0][0] === 'train' ? 'Hình nhân' : nearby[0][1] + '…']]
           : nearby;
+  // A dungeon and the teacher's demonstration ask their one question in the middle of a fight.
+  const offered = !frame?.combat || !!run || !!practice?.demo;
   const gathering =
     team &&
     team.members.length > 1 &&
@@ -249,7 +251,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
       return;
     }
     if (k === 'Escape') return menu ? back() : panel('help');
-    if (k === 'interact' && actions[0] && !menu && (!frame.combat || run) && self?.hp) interact(actions[0][0]);
+    if (k === 'interact' && actions[0] && !menu && offered && self?.hp) interact(actions[0][0]);
     if (k === 'map' || k === 'forge' || k === 'party') panel(k);
   };
   const [target, task] = fields ? quest(fields.hero, fields.frame, fields.self) : ['', ''];
@@ -675,7 +677,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                   )}
                 </section>
               </div>
-              {!!actions.length && (!frame.combat || run || practice?.demo) && self.hp > 0 && (
+              {!!actions.length && offered && self.hp > 0 && (
                 <div className="world-actions">
                   {actions.map(([id, name], i) => (
                     <button className="button display" key={id} onClick={() => interact(id)}>

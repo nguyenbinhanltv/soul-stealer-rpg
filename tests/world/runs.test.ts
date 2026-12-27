@@ -165,6 +165,23 @@ it('never shortens a companion’s checkpoint to the one of the leader', () => {
   passage(b, 'b', entry);
   expect(ticketFor(b, 'palace', now + hour / 10)?.step).toBe(2);
 });
+it('goes on with a ticket only when the whole party holds it, so a helper is paid for a stage won before', () => {
+  for (const same of [true, false]) {
+    const { region, events, doAt } = room();
+    const [a, b] = ['a', 'b'].map((id) => region.zone.people.get(id)!.hero);
+    const old = spec(4);
+    a.journey!.runs!.tickets.palace = { ...old };
+    // This one has won the third stage on the old ticket and started the palace again since.
+    b.journey!.runs!.tickets.palace = same ? { ...old } : { ...old, id: randomUUID() };
+    doAt('a', 'run:palace:0:party:lead:vi', ['a', 'b']);
+    doAt('a', 'run:ready');
+    doAt('b', 'run:ready');
+    region.step();
+    const [entry] = passages(events);
+    expect(entry.ticket.id === old.id).toBe(same);
+    expect(entry.ticket).toMatchObject({ step: 2, seed: old.seed });
+  }
+});
 it('keeps a room open past the hour of its checkpoint and gives the win three new days', () => {
   const { region, events, doAt } = room();
   const h = region.zone.people.get('a')!.hero,

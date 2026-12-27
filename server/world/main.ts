@@ -194,6 +194,7 @@ async function gateway() {
         const proof = signIn.proof(loginKey, current);
         if (!proof || proof.expected === undefined) return reply({ error: 'Xác nhận đã hết hạn. Đăng nhập lại.' }, 409);
         const creating = !proof.expected && !current;
+        if (creating && guesses.spent('')) return reply({}, 429);
         if (creating && WORLD_INVITE && invite !== WORLD_INVITE) return wrong('Mã mời không đúng');
         if (creating && (typeof name !== 'string' || !/^([\p{L}\p{M}0-9 _-]){2,18}$/u.test(name.trim())))
           return reply({ error: 'Tên cần 2–18 chữ hoặc số' }, 400);
