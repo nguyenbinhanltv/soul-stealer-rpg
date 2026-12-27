@@ -126,6 +126,12 @@ bool APondController::TestControls()
         if (!Match->Advance(0, 0, false)) return false;
         for (const auto& B : Fan)
         {
+            for (const auto Type : {hk::PondCue::BladeLaunch, hk::PondCue::BladeImpact})
+            {
+                FPondSignal Signal{{Type, B.Id}, R.Tick, 0, FVector::ZeroVector, 0, 0};
+                if (!Signal.BindBlade(*R.Pair) || Signal.Family != B.Kind ||
+                    !FMath::IsNearlyEqual(Signal.At.X, B.Pose.Place.X * 100)) return false;
+            }
             auto* Blade = Match->Blades[B.Slot];
             if (!Blade->IsVisible() || !Blade->GetStaticMesh() || !Blade->GetRelativeTransform().IsValid()) return false;
         }

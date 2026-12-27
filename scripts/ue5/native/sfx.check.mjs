@@ -50,6 +50,11 @@ it('resolves pond cues and preserves web effect samples at 44.1 kHz', () => {
     parry_best: { type: 'parry', perfect: true, side: 1 },
     counter_pierce: { type: 'counter', family: 'pierce', climax: false },
   });
+  for (const [archetype, rate] of [['slash', 1], ['pierce', 1.25], ['crush', 0.7]]) {
+    assert.deepEqual(cueFor({ type: 'bladeLaunch', bladeId: 82, archetype }), { sound: 'launch', rate });
+    assert.deepEqual(cueFor({ type: 'bladeImpact', archetype, x: 4 }),
+      archetype === 'crush' ? { sound: 'boom', x: 4 } : { sound: 'catch', x: 4, rate: 0.7 });
+  }
   const cues = {}, effects = {}, files = new Map();
   for (const [key, event] of Object.entries(events)) {
     const cue = cueFor(event, key === 'offscreen');

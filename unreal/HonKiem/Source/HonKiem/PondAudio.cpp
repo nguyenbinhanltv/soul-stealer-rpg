@@ -18,8 +18,9 @@
 
 namespace
 {
-FName Key(const hk::PondEvent& E, bool Hidden)
+FName Key(const FPondSignal& Signal, bool Hidden)
 {
+    const auto& E = Signal.Event;
     using hk::PondCue;
     using hk::HitSource;
     switch (E.Type)
@@ -54,8 +55,10 @@ FName Key(const hk::PondEvent& E, bool Hidden)
     case PondCue::Sheathed: return TEXT("sheathed");
     case PondCue::Lock: return E.Foe ? FName(TEXT("lock")) : NAME_None;
     case PondCue::VolleyLaunch: return TEXT("volleyLaunch");
-    case PondCue::BladeLaunch: return E.Foe == 2 ? TEXT("launch_pierce") : TEXT("launch_slash");
-    case PondCue::BladeImpact: return TEXT("impact");
+    case PondCue::BladeLaunch:
+        if (Signal.Family == hk::BladeKind::Crush) return TEXT("launch_crush");
+        return Signal.Family == hk::BladeKind::Pierce ? TEXT("launch_pierce") : TEXT("launch_slash");
+    case PondCue::BladeImpact: return Signal.Family == hk::BladeKind::Crush ? TEXT("impact_crush") : TEXT("impact");
     case PondCue::RecallStart: return TEXT("recallStart");
     case PondCue::BladeReturn: return TEXT("bladeReturn");
     case PondCue::Counter: return TEXT("counter");
@@ -127,6 +130,16 @@ bool UPondAudio::Load(APondScene* Scene)
             return false;
         }
     }
+    // The training bank already contains both PCM effects. Use the web crush
+    // parameters with their base gains, before applying per-voice variation.
+    auto Launch = Bank.FindChecked(TEXT("launch_slash"));
+    Launch.Rate = 0.7;
+    Bank.Add(TEXT("launch_crush"), Launch);
+    auto Impact = Bank.FindChecked(TEXT("wall"));
+    if (Impact.Sound != TEXT("boom")) return false;
+    Impact.Gain = Effects->GetObjectField(TEXT("boom"))->GetNumberField(TEXT("gain"));
+    Impact.Rate = 1;
+    Bank.Add(TEXT("impact_crush"), Impact);
     for (const auto& Pitch : Root->GetArrayField(TEXT("souls"))) Scale.Add(Pitch->AsNumber());
     UE_LOG(LogTemp, Display, TEXT("Pond audio loaded %d waves %d cues"), Waves.Num(), Bank.Num());
 #if !UE_BUILD_SHIPPING
@@ -179,7 +192,7 @@ void UPondAudio::Update(APondScene* Scene, const FPondMatch& Match)
         const auto& E = Cue.Event;
         const bool Unseen = E.Type == hk::PondCue::Windup &&
             Offscreen(Scene->GetWorld()->GetFirstPlayerController(), Scene->WorldPoint(Cue.At));
-        const FName Id = Key(E, Unseen);
+        const FName Id = Key(Cue, Unseen);
         if (Id.IsNone()) continue;
         const auto& Clip = Bank.FindChecked(Id);
         const double Due = Now + Match.Frame.CueDelay(Cue.Batch);
