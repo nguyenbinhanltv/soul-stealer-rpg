@@ -9,9 +9,24 @@ import digits
 import flame
 import ink
 import signs
+import storm
 
 
 class BrushTests(unittest.TestCase):
+    def test_storm_uses_circle_sector_and_warning_options(self):
+        shader = ink.fragment('telegraphs', warnings=True)
+        self.assertIn('vShape = Tint.r', shader)
+        self.assertIn('round(Tint.g * 255.', shader)
+        self.assertIn('lerp(.04231141, .75294222, Tint.b)', shader)
+        self.assertIn('if (vShape < 0.5)', shader)
+        self.assertIn('Brush.slice(', shader)
+        strike = storm.lightning()
+        self.assertIn('Brush.kindle(vTint)', strike)
+        self.assertIn('float vPower = U1.y', strike)
+        for text in (shader, strike):
+            self.assertEqual(text.count('return Brush.paint('), 1)
+            self.assertNotRegex(text, r'\b(?:mix|texture2D|vec[234]|gl_FragColor|uniform|discard|varying)\b')
+
     def test_original_digit_edges_and_coverage(self):
         text = digits.fragment()
         self.assertIn('Texture2DSampleBias(Field, FieldSampler, vUv, -0.6).rg', text)

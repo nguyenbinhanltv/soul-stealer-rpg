@@ -33,7 +33,7 @@ def hlsl(text):
     return text
 
 
-def fragment(name):
+def fragment(name, *, warnings=False):
     common = source('shading').split('uniform sampler2D uNoise;')[1].split('`')[0]
     common = common.replace('void paint', 'float4 paint').replace('gl_FragColor =', 'return')
     text = source(name).split('const FRAGMENT = /* glsl */ `')[1].split('`')[0]
@@ -43,7 +43,14 @@ def fragment(name):
         body = body.replace('texture2D(uNoise,', 'Texture2DSampleBias(Field, FieldSampler,')
     else:
         common += 'float slice(' + before.split('float slice(')[1]
-        args = """float2 vAt = U0, uSnow = float2(0,0);
+        if warnings:
+            # U1.y carries the full seed. Colour channels encode discrete settings, never the seed.
+            args = """float2 vAt = U0, uSnow = float2(0,0);
+float4 vSize = float4(U1.x, .85, 0, U1.y), vState = float4(U2, U3);
+float vPattern = round(Tint.g * 255.), vShape = Tint.r;
+float3 uTint = float3(1, lerp(.04231141, .75294222, Tint.b), .01370208);"""
+        else:
+            args = """float2 vAt = U0, uSnow = float2(0,0);
 float4 vSize = float4(U1, 0, Tint.r), vState = float4(U2, U3);
 float vPattern = 0, vShape = 1;
 float3 uTint = float3(1, 0.04231141, 0.01370208);"""
