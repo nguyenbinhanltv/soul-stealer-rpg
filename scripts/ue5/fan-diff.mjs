@@ -11,6 +11,7 @@ const meta = JSON.parse(readFileSync(join(folder, 'source.json')));
 const baseline = JSON.parse(readFileSync('docs/ue5/ordinary-12345.json'));
 assert.equal(meta.revision, baseline.revision);
 assert.equal(meta.rules, baseline.rules);
+assert.equal(meta.idBoundary, 'title', 'capture must preserve run ID boundary');
 const web = readFileSync(join(folder, 'frames.ndjson'), 'utf8').trim().split(/\r?\n/).map(s => JSON.parse(s));
 const input = readFileSync(log, 'utf8');
 const rows = [...input.matchAll(/Pond fan (\[[^\r\n]+\])/g)].map(m => JSON.parse(m[1]));

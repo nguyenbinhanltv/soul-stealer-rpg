@@ -58,7 +58,10 @@ try {
     cancelAnimationFrame(app.raf);
     app.clearUp();
     app.accumulator = app.time = 0;
-    const { w, step } = window.PondFixture.training(12345, [-1.8, 5, 2.4, 6.5], true, true);
+    const titleIds = sim.state.blades.map(b => b.id);
+    if (sim.state.phase !== 'title' || titleIds.length !== 5) throw Error('expected title blades');
+    const { w, step } = window.PondFixture.training(12345, [-1.8, 5, 2.4, 6.5], true, true, Math.max(...titleIds));
+    if (w.state.blades.some(b => titleIds.includes(b.id))) throw Error('blade ID reused');
     app.sim = { ...sim, state: w.state, step() {
       const t = w.state.tick + 1;
       step(0, 0, t === 42 || t === 49 ? 8 : 0);
@@ -69,7 +72,14 @@ try {
     const frames = [];
     window.pond = { frames, play(to) {
       while (w.state.tick < to && frames.length < 600) {
+        const eye = app.camera.position.toArray();
+        const start = performance.now();
         app.frame(1 / 60, true);
+        const submitMs = performance.now() - start;
+        const { calls, triangles } = app.renderer.info.render;
+        const passes = app.meter.report();
+        const render = { submitMs, calls, triangles, passes, ...app.renderer.info.memory,
+          heapBytes: performance.memory?.usedJSHeapSize ?? null };
         const { tick, player } = w.state;
         const actors = new Set();
         app.scene.traverseVisible(obj => {
@@ -88,7 +98,7 @@ try {
         });
         const fan = app.scene.children.filter(obj => obj.visible && obj.isMesh &&
           obj.children.some(child => child.material?.name === 'sword light')).map(obj => [obj.id, obj.matrixWorld.toArray()]);
-        frames.push({ tick, action: player.action, alpha: app.frameInfo.alpha, bones, fan,
+        frames.push({ tick, eye, render, action: player.action, alpha: app.frameInfo.alpha, bones, fan,
           base: app.anchors.bladeBase.toArray(), tip: app.anchors.bladeTip.toArray() });
       }
       const { stats, soul, tick, player } = w.state;
@@ -116,7 +126,7 @@ try {
   assert.deepEqual(errors, []);
   writeFileSync(join(out, 'frames.ndjson'), frames.map(f => JSON.stringify(f)).join('\n') + '\n');
   writeFileSync(join(out, 'source.json'), JSON.stringify({ revision: meta.revision, rules: meta.rules,
-    quality, browser: browser.version(), ticks: cuts.at(-1), frames: frames.length }, null, 2) + '\n');
+    idBoundary: "title", quality, browser: browser.version(), ticks: cuts.at(-1), frames: frames.length }, null, 2) + '\n');
 } finally {
   await browser?.close();
   await server.close();
