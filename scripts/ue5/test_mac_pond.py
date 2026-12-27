@@ -12,6 +12,17 @@ class PondLaunchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             launch('benchmark')
 
+    def test_scale_only_changes_3d_on_short_diagnostics(self):
+        normal = launch('smoke')
+        self.assertEqual(launch('smoke', 80),
+                         [a.replace('r.ScreenPercentage 100', 'r.ScreenPercentage 80') for a in normal])
+        self.assertEqual(normal, launch('smoke'))
+        for mode in ['play', 'measure', 'capture']:
+            with self.assertRaises(ValueError):
+                launch(mode, 80)
+        with self.assertRaises(ValueError):
+            launch('smoke', 75)
+
     def test_diagnostics_are_opt_in(self):
         for mode in ['play', 'capture', 'measure', 'smoke']:
             args = launch(mode)
