@@ -95,6 +95,9 @@ FName Key(const FPondSignal& Signal, bool Hidden)
     case PondCue::RankUp: return TEXT("rankUp");
     case PondCue::Offer: return TEXT("offer");
     case PondCue::Blessing: return TEXT("blessing");
+    case PondCue::FormationChanged: return TEXT("formation");
+    case PondCue::BellReady: return TEXT("bellReady");
+    case PondCue::BellRing: return TEXT("bellRing");
     case PondCue::Thunder: return TEXT("thunder");
     case PondCue::Skyfall: return TEXT("skyfall");
     case PondCue::Ordeal: return TEXT("ordeal");
@@ -304,6 +307,7 @@ void UPondAudio::Update(APondScene* Scene, const FPondMatch& Match)
         case hk::PondCue::GroundImpact:
         case hk::PondCue::Skyfall:
         case hk::PondCue::Crescent:
+        case hk::PondCue::BellRing:
         case hk::PondCue::Thunder: Source = E.X; break;
         case hk::PondCue::Toll:
         case hk::PondCue::TollReady: Source = hk::Bell.X; break;

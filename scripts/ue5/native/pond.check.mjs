@@ -22,13 +22,16 @@ const gaits = ['spawn', 'idle', 'move', 'windup', 'attack', 'recover', 'hurt', '
 const cues = ['slash', 'dash', 'guard', 'parry', 'enemyWindup', 'enemyAttack', 'hit', 'kill', 'playerHit',
   'dodge', 'still', 'devour', 'playerDeath', 'won', 'tossed', 'landed', 'collide', 'sheathe', 'lock',
   'volleyLaunch', 'bladeLaunch', 'bladeImpact', 'recallStart', 'bladeReturn', 'counter', 'autoSlash', 'sheathed', 'runStart', 'waveStart', 'enemySpawn', 'gaugeFull', 'edgeFull', 'bladeGained', 'bladeMerged', 'groundImpact', 'recallCleave', 'crescent', 'wheelReady', 'wheelForm', 'wheelTurn', 'wheelRelease', 'waveClear', 'offer', 'blessing', 'bambooRise',
-  'boltWindup', 'boltAttack', 'shoot', 'projectileEnd', 'boltTurned', 'returnEnd', 'rankUp', 'intentReady', 'rideStart', 'rideEnd', 'ordeal', 'skyfall', 'playerHeal', 'ordealPassed', 'toll', 'tollReady', 'bambooCut', 'bambooFall', 'bambooSpring', 'thunder'];
+  'boltWindup', 'boltAttack', 'shoot', 'projectileEnd', 'boltTurned', 'returnEnd', 'rankUp', 'intentReady', 'rideStart', 'rideEnd', 'ordeal', 'skyfall', 'playerHeal', 'ordealPassed', 'toll', 'tollReady', 'bambooCut', 'bambooFall', 'bambooSpring', 'thunder', 'formation', 'bellRing', 'bellReady'];
+const layouts = ['peacock', 'bell', 'geese'];
 
 function pairSnapshot(w) {
   const { blades, volley: v, player } = w.state;
   if (!blades.length) return [];
   return [w.state.time, ['ready', 'flying', 'recalling', 'cooldown', 'wheel'].indexOf(v.phase),
-    player.volleyBuffer, w.volley.age, +w.volley.recallWanted, v.cooldownLeft, w.fan.yaw, w.fan.yawSpeed, w.fan.fold, blades.length,
+    player.volleyBuffer, w.volley.age, +w.volley.recallWanted, v.cooldownLeft, w.fan.yaw, w.fan.yawSpeed, w.fan.fold,
+    layouts.indexOf(w.state.formation.id), layouts.indexOf(w.fan.before), w.state.formation.time, w.state.formation.turn,
+    w.state.formation.restLeft, +w.state.formation.spent, blades.length,
     ...blades.flatMap(b => [b.id, ['slash', 'pierce', 'crush'].indexOf(b.archetype), b.tier, b.partnerId, b.settleLeft,
       ['orbit', 'aim', 'flight', 'hold', 'recall', 'wheel', 'ride', 'dart'].indexOf(b.phase),
       b.phaseTime, b.delay, b.targetId, b.side, b.lane, b.headX, b.headZ, b.aimX, b.aimZ,
@@ -54,8 +57,8 @@ function snapshot(world, phase, events) {
     world.state.shockwaves.length, ...world.state.shockwaves.flatMap(r => [r.id, r.x, r.z, r.radius, r.maxRadius]),
     ...pairSnapshot(world),
     events.length, ...events.flatMap(e => [cues.indexOf(e.attack === 'bolt' ? e.type === 'enemyWindup' ? 'boltWindup' : 'boltAttack' : e.type), e.type === 'slash' ? p.slashTarget : e.enemyId ?? e.bladeId ?? e.stalkId ?? 0,
-      e.combo ?? e.damage ?? e.amount ?? e.value ?? e.otherId ?? e.number ?? e.index ?? e.side ?? +!!e.enabled, +!!e.crit,
-      e.type === 'hit' ? ['katana', 'parry', 'hurl', 'slash', 'pierce', 'recall', 'crush', 'cleave', 'crescent', 'wheel', 'turned', 'ride', 'bamboo', 'gale', 'thunder'].indexOf(e.source) : 0, +!!e.strong,
+      e.type === 'formation' ? layouts.indexOf(e.formation) : e.combo ?? e.damage ?? e.amount ?? e.value ?? e.otherId ?? e.number ?? e.index ?? e.side ?? +!!e.enabled, +!!e.crit,
+      e.type === 'hit' ? ['katana', 'parry', 'hurl', 'slash', 'pierce', 'recall', 'crush', 'cleave', 'crescent', 'wheel', 'turned', 'ride', 'bamboo', 'gale', 'thunder', 'bell'].indexOf(e.source) : 0, +!!e.strong,
       e.type !== 'slash' ? 0 : e.drawn ? 6 : e.combo === 2 ? 2 + ['fall', 'thrust', 'whirl', 'rise'].indexOf(e.form) : e.combo])];
 }
 
@@ -95,6 +98,20 @@ function run({ observe, mirror = 0, gale = 0, thunder = 0, ticks = 3600, seed = 
   if (process.env.HK_POND_TRACE) console.log(JSON.stringify({ seed, auto, ticks: s.tick, cuesAt }));
   return { s, cuesAt, types: cuesAt.map(e => e[1]) };
 }
+
+it('changes formations at rest, mid-transition and while running with the geese', () => {
+  const swaps = new Set([1, 41, 113, 124, 136, 137]);
+  const { types } = run({ armed: true, auto: false, ticks: 197,
+    choose: (_, t) => [t < 50 ? 0 : t < 131 ? 99 : -99, 0, swaps.has(t) ? 128 : 0] });
+  assert.equal(types.filter(e => e === 'formation').length, swaps.size);
+});
+
+it('closes Kim Chung, blocks a blow and rings again after the full rest', () => {
+  const { types } = run({ armed: true, auto: false, spawn: [0, 2, 4, -5], ticks: 1150,
+    choose: (_, t) => [0, 0, t === 1 ? 128 : 0] });
+  assert.ok(types.includes('bellRing') && types.includes('bellReady'));
+  assert.ok(types.indexOf('bellRing') < types.indexOf('bellReady'));
+});
 
 it('finishes the two-Husk pond, collects exactly two souls and replays on restart', () => {
   const { types, s } = run({});

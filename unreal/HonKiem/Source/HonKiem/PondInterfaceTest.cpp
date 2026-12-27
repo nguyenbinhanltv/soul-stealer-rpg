@@ -47,7 +47,7 @@ void FPondDesktop::Exercise(const FPondMatch& Match, APondController& Controls)
         }
         else if (Screen == TEXT("playing"))
         {
-            const FKey Button = Code == 3 ? EKeys::F : Code == 35 ? EKeys::P : EKeys::Escape;
+            const FKey Button = Code == 8 ? EKeys::C : Code == 3 ? EKeys::F : Code == 35 ? EKeys::P : EKeys::Escape;
             Send(Button, true);
             Send(Button, false);
         }
@@ -83,8 +83,12 @@ void FPondDesktop::Exercise(const FPondMatch& Match, APondController& Controls)
     case 10: Move(true); break;
     case 11: Move(false); break;
     case 12: Surface->Capture(TEXT("PondPlaying")); break;
-    case 13: Click(1088, 42); break;
-    case 14: Tap(53, 27); break;
+    case 13: Click(1088, 42); Tap(8, 'c'); break;
+    case 14:
+        Surface->Script(TEXT("window.webkit.messageHandlers.honkiem.postMessage(JSON.stringify({action:'check',"
+            "value:'formation '+document.querySelector('.hud .fan')?.dataset.formation}))"));
+        Tap(53, 27);
+        break;
     case 15: Surface->Capture(TEXT("PondPaused")); break;
     case 16: Tap(53, 27); break;
     case 17: Tap(3, 'f'); break;

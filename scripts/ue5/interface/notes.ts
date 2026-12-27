@@ -1,5 +1,5 @@
 /** Presentation for native events. Keep the lifetimes, grouping, names and typography of Banners. */
-import { BIOME_NAMES, BLADES, BLESSINGS, BLESSING_ORDER, CRESCENT, DIPPER, INTENT, PARRY, POINT, STILL, TOLL, WHEEL } from '../../../src/game/config';
+import { BIOME_NAMES, BLADES, BLESSINGS, BLESSING_ORDER, CRESCENT, DIPPER, FORMATIONS, FORMATION_ORDER, INTENT, PARRY, POINT, STILL, TOLL, WHEEL } from '../../../src/game/config';
 import { rankAt, roman } from '../../../src/ui/format';
 import { hud, type HudBanner } from '../../../src/ui/store';
 
@@ -17,6 +17,13 @@ function show(kind: HudBanner['kind'], title: string, sub: string, once = false)
 
 export function signal(type: string, value = 0, tier = 0) {
   switch (type) {
+    case 'returned': return show('formation', 'Kiếm Trận', 'Your blades know three formations', true);
+    case 'formation': {
+      const layout = FORMATIONS[FORMATION_ORDER[value]];
+      if (!layout) return;
+      told.add('Kiếm Trận');
+      return show('formation', layout.name, layout.rule);
+    }
     case 'offer': return show('offer', 'Three lotuses open', 'Stand in one to take its blessing', true);
     case 'blessing': {
       const gift = BLESSINGS[BLESSING_ORDER[value]];

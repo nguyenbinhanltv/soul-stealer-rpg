@@ -2,6 +2,7 @@
 
 #include "BladeRide.h"
 #include "BladeWheel.h"
+#include <optional>
 
 namespace hk
 {
@@ -13,6 +14,34 @@ struct PondVolley
     SwordFan Fan;
     BladeWheel Hub;
     BladeRide Ride;
+    std::optional<Direction> Blocked;
+
+    bool Ringed() const
+    {
+        return Fan.Current == SwordFan::Layout::BellRing && std::count_if(Blades.begin(), Blades.end(),
+            [](const auto& B) { return B.Phase == BladePhase::Orbit; }) >= 2;
+    }
+
+    int Swell(const Body& Hero, Direction Blow)
+    {
+        int Responding = 0;
+        double Closest = -2;
+        for (auto& B : Blades)
+        {
+            if (B.Phase != BladePhase::Orbit) continue;
+            const double X = B.Pose.Place.X - Hero.X, Z = B.Pose.Place.Z - Hero.Z;
+            const double Size = std::max(Length(X, Z), 0.1);
+            B.V.X += X / Size * 13;
+            B.V.Z += Z / Size * 13;
+            const double Facing = -(X * Blow.X + Z * Blow.Z) / Size;
+            if (Facing > Closest)
+            {
+                Closest = Facing;
+                Responding = B.Id;
+            }
+        }
+        return Responding;
+    }
 
     void Mount(PondBlade& B)
     {

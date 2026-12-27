@@ -19,6 +19,7 @@ struct Modifiers
     bool UnderTrial = false;
     const Mark* Bamboo = nullptr;
     int Thunder = 0;
+    double RunSpeed = 1;
 };
 
 struct Ronin
@@ -134,7 +135,7 @@ struct Ronin
         Facing += std::clamp(TurnBetween(Facing, Way) * Part, -Limit, Limit);
     }
 
-    void Move(const Input& Command, bool Moving, const Mark* Foe)
+    void Move(const Input& Command, bool Moving, const Mark* Foe, double Swift = 1)
     {
         const bool Winding = Act == Action::Slash && !Sword.Landed;
         const double Stride = Winding ? Sword.Spec().Stride : 0;
@@ -158,7 +159,7 @@ struct Ronin
             if (Moving)
             {
                 const double Pace = Speed * (Act == Action::Slash || Act == Action::Hurt || Act == Action::Cast
-                    ? 0.5 : Act == Action::Guard || Act == Action::Parry ? 0.3 : 1.0);
+                    ? 0.5 : Act == Action::Guard || Act == Action::Parry ? 0.3 : 1.0) * Swift;
                 GoalX = Command.MoveX() * Pace;
                 GoalZ = Command.MoveZ() * Pace;
             }
@@ -245,7 +246,7 @@ struct Ronin
         const auto* Foe = Find(Targets);
         Turn(Command, Moving, Foe, Stats.Locked);
         if (Act == Action::Ride) Cruise();
-        else Move(Command, Moving, Foe);
+        else Move(Command, Moving, Foe, Stats.RunSpeed);
         Shift();
     }
 };
