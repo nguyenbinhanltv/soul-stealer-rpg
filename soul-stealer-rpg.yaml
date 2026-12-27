@@ -1,4 +1,4 @@
-# scripts/k3s.sh writes this file to the branch `deploy`, with a commit id in place of fbf7b1e28d1ed0612ef4dcb811bef7f42b66b97b.
+# scripts/k3s.sh writes this file to the branch `deploy`, with a commit id in place of dbeff03097055fb44fe72798687143eb0387fb29.
 #
 # The leaderboard. Argo CD never removes it, not even when it returns to a version without one.
 apiVersion: v1
@@ -44,7 +44,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: web
-          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:fbf7b1e28d1ed0612ef4dcb811bef7f42b66b97b
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:dbeff03097055fb44fe72798687143eb0387fb29
           ports:
             - { name: http, containerPort: 8080 }
           securityContext:
@@ -69,7 +69,7 @@ spec:
             - { name: tmp, mountPath: /tmp }
         # It has no readiness probe on purpose: while the leaderboard is down, the game goes on.
         - name: board
-          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:fbf7b1e28d1ed0612ef4dcb811bef7f42b66b97b-board
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:dbeff03097055fb44fe72798687143eb0387fb29-board
           ports:
             - { name: board, containerPort: 8081 }
           securityContext:
