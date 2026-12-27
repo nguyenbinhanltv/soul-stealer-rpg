@@ -200,6 +200,12 @@ Open the address it prints. The models are already in the repository, so Blender
 | Command | What it does |
 |---|---|
 | `pnpm dev` | Development server with live reload |
+| `pnpm world` | Open [Bến Đèn](http://127.0.0.1:5188/?world) with a private local PostgreSQL instance. Requires Node 24 and Docker. |
+| `pnpm verify:world` | Exercise the shared world with Playwright, a disposable database, concurrent players and a restore |
+| `pnpm verify:world:play` | Hunt, forge, take down the gate with a partner, cross the lake and restore three sword presets in Chromium |
+| `pnpm verify:world:balance` | Compare two 20-minute routes for 60 trips with the actual combat and reward rules |
+| `pnpm verify:world:cohort --init` | Create a blank local [playtest sheet](docs/mmorpg/operations.md#nguoi-choi) for 12 participants |
+| `pnpm verify:world:recovery` | Interrupt a payment and a crossing, stall the database and check graceful shutdown |
 | `pnpm typecheck`, `pnpm test` | Types; simulation and interface tests |
 | `pnpm build` | Production build in `dist/` |
 | `pnpm build:meshopt` | Experimental lossless GLBs and a reference decoder in `artifacts/meshopt/` |
@@ -249,6 +255,9 @@ Commit the GLB files together with the manifest. The game requests each model wi
 | [The whole leaderboard](docs/leaderboard-plan.md) | Replay check, past weeks, the player's own line, copies |
 | [Flying blades](docs/flying-blades-plan.md) | Design of the nine weapons |
 | [Soul swords](docs/soul-swords-plan.md) | How they came to look as they do: ink, bronze and three spirits |
+| [Open world](docs/mmorpg/operations.md) | Local setup, controls, persistence and optional deployment |
+| [Open world playtests](docs/mmorpg/playtest.md) | Tested routes, device measurements and remaining release checks |
+| [MMORPG plan](docs/mmorpg/plan.md) | Character progression, zones, acceptance criteria and the [planning prompt](docs/mmorpg/master-prompt.md) |
 | [Unreal Engine 5](docs/ue5/README.md) | Desktop and mobile port, priorities and acceptance criteria |
 | [Rebuild plan](docs/rebuild-plan.md) | How the ronin was made, and what is to follow |
 

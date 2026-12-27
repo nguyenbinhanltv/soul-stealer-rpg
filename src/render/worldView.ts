@@ -1,0 +1,568 @@
+import * as T from 'three';
+import { WorldActor, WorldCast } from './worldActor';
+import { Governor, QUALITY, settingsFor, stepsOf } from './quality';
+import { PostPipeline } from './post';
+import { PassMeter } from './meter';
+import type { PondContext } from './world/water';
+import { createWeatherLayer } from './world/weather';
+import { LocalMotion } from '../world/prediction';
+import { HZ } from '../world/protocol';
+import { arenaShots } from './camera';
+import type { Settings } from '../engine/settings';
+import { HOSTILE_COLOR, SOUL_COLOR, setWarning } from './palette';
+import { WorldBlades } from './worldBlades';
+import { WorldEffects } from './worldEffects';
+import { WorldThreats } from './worldThreats';
+import type { WorldLink } from '../net/world';
+import { current, patterns } from '../world/build';
+import type { Effect, Frame, Pose, TreeState } from '../world/protocol';
+import { distance, fallHalfWidth, fallLength, marks, offset, origin, trees, underBamboo, type Point } from '../world/shore';
+import type { LoadedAssets } from './assets';
+import { radial, Shore } from './shore';
+
+type Avatar = {
+  root: T.Group;
+  actor: WorldActor;
+  target: Point;
+};
+const ink = '#e9e6df',
+  silk = '#dddcd5',
+  jade = '#8dd7cb',
+  red = '#ff7258',
+  tau = Math.PI * 2;
+const style: Record<string, string> = {
+  dye: '#ffb656',
+  ink: '#8cd8ff',
+  seal: '#ffa6bb',
+  'master-slash': '#fbdaea',
+  'master-pierce': '#cee5ff',
+  'master-crush': '#ffce80',
+};
+export class WorldView {
+  private canvas = new T.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' });
+  private scene = new T.Scene();
+  private readonly cast: WorldCast;
+  private readonly governor: Governor;
+  private readonly pipeline: PostPipeline;
+  private readonly meter = new PassMeter(this.canvas);
+  private readonly context: PondContext;
+  private readonly skyLight = new T.HemisphereLight();
+  private lastHp = 0;
+  private readonly effects: WorldEffects;
+  private readonly blades: WorldBlades;
+  private readonly weather: ReturnType<typeof createWeatherLayer>;
+  private threats = new WorldThreats(this.scene);
+  private readonly shot = { ...arenaShots.play };
+  private readonly look = new T.Vector3();
+  private camera = new T.PerspectiveCamera(40, 1, 0.1, 90);
+  private hud = document.createElement('canvas');
+  private g = this.hud.getContext('2d')!;
+  private map?: Shore;
+  private actors = new Map<string, Avatar>();
+  private glow = radial();
+  private blob = new T.MeshBasicMaterial({
+    map: this.glow,
+    transparent: true,
+    color: 0x070717,
+    opacity: 0.95,
+    depthWrite: false,
+  });
+  private disk = new T.PlaneGeometry(1, 1);
+  private marker = new T.Vector3();
+  private eye = new T.Vector3(origin.x, 0, origin.z);
+  private flashes: (Effect & { age: number })[] = [];
+  private light = new T.DirectionalLight(0xffdcc3, 2.35);
+  private stamp = 0;
+  readonly motion = new LocalMotion();
+  private readonly predicted = this.motion.position;
+  private lastArea = '';
+  private guards: DOMRect[] = [];
+  private occupied: DOMRect[] = [];
+  private measured = 0;
+  private w = 0;
+  private h = 0;
+  private constructor(
+    private host: HTMLElement,
+    private assets: LoadedAssets,
+    private settings: Settings,
+  ) {
+    setWarning(settings.warning);
+    this.cast = new WorldCast(assets, this.scene, settings);
+    this.canvas.info.autoReset = false;
+    this.governor = new Governor(stepsOf(settings.quality));
+    const quality = settingsFor(settings.quality, devicePixelRatio);
+    this.pipeline = new PostPipeline(this.canvas, this.meter, quality);
+    this.pipeline.feedback.yellow = settings.warning === 'yellow';
+    this.context = {
+      env: this.cast.env,
+      scene: this.scene,
+      assets,
+      quality,
+      camera: this.camera,
+      renderer: this.canvas,
+      meter: this.meter,
+    };
+    this.blades = new WorldBlades(this.context);
+    this.weather = createWeatherLayer(this.context, this.predicted, true);
+    this.effects = new WorldEffects(this.context, this.cast.flash, this.blades);
+    this.cast.env.adaptiveMirror = settings.adaptive;
+    this.cast.env.temporal = settings.temporal;
+    this.host.append(this.canvas.domElement, this.hud);
+    this.scene.background = this.cast.env.palette.skyMid;
+    this.scene.fog = new T.FogExp2(0x9c8b96, 0.029);
+    this.scene.add(this.skyLight, this.light, this.light.target);
+    this.light.position.set(9, 18, -8);
+    this.canvas.shadowMap.enabled = settings.quality !== 'low' && innerWidth >= 840;
+    this.canvas.shadowMap.type = T.PCFShadowMap;
+    this.light.castShadow = true;
+    this.light.shadow.mapSize.set(1024, 1024);
+    Object.assign(this.light.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, far: 62 });
+    this.light.shadow.normalBias = 0.028;
+    this.resize();
+  }
+  static async start(
+    host: HTMLElement,
+    assets: LoadedAssets,
+    signal: AbortSignal,
+    progress: (n: number) => void,
+    settings: Settings,
+  ) {
+    try {
+      await assets.loadLate(signal, (f) => progress(f * 0.92), ['gate', 'brute', 'ferry', 'warden']);
+      signal.throwIfAborted();
+      return new WorldView(host, assets, settings);
+    } catch (e) {
+      assets.dispose();
+      throw e;
+    }
+  }
+  private resize() {
+    this.measured = 0;
+    this.w = this.host.clientWidth;
+    this.h = this.host.clientHeight;
+    // Keep the feet and attack tells above the raised touch HUD on short phones.
+    // Offset the frustum so projection, water reflections and labels still agree.
+    const lift = this.w < this.h && matchMedia('(pointer: coarse)').matches ? T.MathUtils.clamp((742 - this.h) * 0.28, 0, 56) : 0;
+    if (lift && this.w > 0) this.camera.setViewOffset(this.w, this.h, 0, lift, this.w, this.h);
+    else {
+      this.camera.aspect = this.w / Math.max(this.h, 1);
+      this.camera.clearViewOffset();
+    }
+    const scale = Math.min(devicePixelRatio, QUALITY[this.settings.quality].maxDpr);
+    this.canvas.setSize(this.w, this.h, false);
+    this.resolution();
+    this.hud.width = this.w * scale;
+    this.hud.height = this.h * scale;
+    this.g.setTransform(scale, 0, 0, scale, 0, 0);
+  }
+  watchContext(signal: AbortSignal, change: (lost: boolean) => void) {
+    const surface = this.canvas.domElement;
+    surface.addEventListener(
+      'webglcontextlost',
+      (event) => {
+        event.preventDefault();
+        change(true);
+      },
+      { signal },
+    );
+    surface.addEventListener(
+      'webglcontextrestored',
+      () => {
+        this.meter.onContextRestored();
+        this.map?.onContextRestored();
+        this.canvas.info.autoReset = false;
+        this.resize();
+        change(false);
+      },
+      { signal },
+    );
+  }
+  resume(link: WorldLink) {
+    this.flashes.length = 0;
+    this.effects.clear();
+    this.blades.clearMotion();
+    this.motion.reset();
+    const self = link.actors.get(link.me);
+    if (self && link.frame) {
+      this.lastHp = self.hp;
+      this.motion.receive(link.frame, self, (this.stamp = performance.now()));
+    }
+  }
+  private resolution() {
+    const quality = settingsFor(this.settings.quality, devicePixelRatio, this.governor.given);
+    this.context.quality = quality;
+    const ratio = Math.min(devicePixelRatio, quality.maxDpr) * this.governor.scale;
+    this.canvas.setPixelRatio(ratio);
+    this.pipeline.setQuality(quality);
+    this.pipeline.setSize(Math.max(1, Math.floor(this.w * ratio)), Math.max(1, Math.floor(this.h * ratio)));
+  }
+  private project(p: Point, y = 0) {
+    this.marker.set(p.x, y, p.z).project(this.camera);
+    return [((this.marker.x + 1) * this.w) / 2, ((1 - this.marker.y) * this.h) / 2];
+  }
+  private make(a: Pose, own: boolean): Avatar {
+    const root = new T.Group();
+    const actor = new WorldActor(this.cast, a, own);
+    const shadow = new T.Mesh(this.disk, this.blob);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.scale.set(2.6, 1.9, 1);
+    shadow.position.y = 0.07;
+    root.add(actor.body.model, shadow);
+    root.position.set(a.x, 0, a.z);
+    this.scene.add(root);
+    const v: Avatar = {
+      root,
+      actor,
+      target: a,
+    };
+    this.actors.set(a.id, v);
+    return v;
+  }
+  private remove(a: Avatar) {
+    a.root.removeFromParent();
+    a.actor.dispose();
+  }
+  private play(v: Avatar, a: Pose, dt: number, own: boolean, link: WorldLink, time: number) {
+    const goal = own ? this.predicted : a;
+    const root = v.root;
+    const blend = distance({ x: root.position.x, z: root.position.z }, goal) > 2 ? 1 : 1 - Math.exp(-dt * (own ? 38 : 14));
+    const dx = (goal.x - root.position.x) * blend,
+      dz = (goal.z - root.position.z) * blend;
+    root.position.x += dx;
+    root.position.z += dz;
+    const tick = (link.frame?.tick ?? 0) + Math.min(4, Math.max(0, (time - this.stamp / 1000) * HZ));
+    v.actor.pose(a, dt, tick, dx, dz, link.frame?.souls ?? 0, distance(a, this.predicted), own && a !== v.target);
+  }
+  receive(frame: Frame, self: Pose) {
+    this.stamp = performance.now();
+    const fresh = this.lastArea !== frame.area;
+    if (fresh) {
+      this.motion.reset();
+      this.lastArea = frame.area;
+      this.flashes = [];
+      this.effects.clear();
+      this.blades.clearMotion();
+      for (const av of this.actors.values()) this.remove(av);
+      this.actors.clear();
+      Object.assign(this.shot, this.settings.looks && distance(self, origin) < 5 ? arenaShots.quiet : arenaShots.play);
+    }
+    this.motion.receive(frame, self, this.stamp);
+    if (!fresh && self.hp < this.lastHp) this.pipeline.feedback.hurt = 0.62 * this.cast.flash;
+    this.lastHp = self.hp;
+    this.effects.receive(frame.events, self);
+    for (const e of frame.events) {
+      if (e.type === 'dash' || e.type === 'parry' || e.type === 'hit') this.map?.splash(e, e.type === 'dash' ? 0.9 : 0.5);
+      if (e.remote) continue;
+      if (((e.type === 'hit' && e.amount) || e.type === 'heal' || e.type === 'parry') && distance(e, self) < 14)
+        this.flashes.push({ ...e, age: 0 });
+      if (this.cast.flash && (e.type === 'parry' || e.type === 'hit' || e.type === 'cast'))
+        this.cast.env.flash(
+          e.x,
+          1,
+          e.z,
+          e.type === 'hit' ? HOSTILE_COLOR : SOUL_COLOR,
+          (e.type === 'parry' ? 2.5 : 0.85) * this.cast.flash,
+          0.18,
+        );
+    }
+    if (this.flashes.length > 24) this.flashes.splice(0, this.flashes.length - 24);
+  }
+  private text(text: string, x: number, y: number, color: string, size = 13) {
+    const g = this.g;
+    if (x < 0 || x > this.w || y < 0 || y > this.h) return;
+    g.font = '500 ' + size + 'px "Hon Kiem Text",sans-serif';
+    g.textAlign = 'center';
+    g.strokeStyle = 'rgba(10,13,21,.75)';
+    g.lineWidth = 3;
+    g.lineJoin = 'round';
+    const margin = g.measureText(text).width / 2 + 6;
+    if (x < margin || x > this.w - margin) return;
+    g.strokeText(text, x, y);
+    g.fillStyle = color;
+    g.fillText(text, x, y);
+  }
+  private placeLabel(x: number, y: number, width: number, height: number) {
+    const left = x - width / 2,
+      right = x + width / 2,
+      top = y - height,
+      bottom = y + 4;
+    if (left < 4 || top < 4 || right > this.w - 4 || bottom > this.h - 4) return false;
+    for (const r of this.occupied)
+      if (right > r.left - 5 && left < r.right + 5 && bottom > r.top - 5 && top < r.bottom + 5) return false;
+    this.occupied.push(new DOMRect(left, top, width, height + 4));
+    return true;
+  }
+  private ring(p: Point, r: number, color: string, width = 2, fill = false) {
+    const g = this.g;
+    g.beginPath();
+    for (let i = 0; i <= 32; i++) {
+      const [x, y] = this.project(offset(p, (tau * i) / 32, r), 0.12);
+      g.lineTo(x, y);
+    }
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.stroke();
+    if (fill) {
+      g.fillStyle = color + '26';
+      g.fill();
+    }
+  }
+  private fallingBamboo(stalks: TreeState[], player: Point) {
+    const g = this.g;
+    let danger = false;
+    for (const { index, angle, time, hostile } of stalks) {
+      const base = trees[index];
+      if (time <= 0 || distance(player, base) > 15) continue;
+      const edge = (along: number, side: number) => {
+        const p = offset(offset(base, angle, along), angle + Math.PI / 2, side * fallHalfWidth);
+        const [x, y] = this.project(p, 0.08);
+        g.lineTo(x, y);
+      };
+      g.beginPath();
+      if (!hostile) {
+        edge(0, 0);
+        edge(fallLength, 0);
+        g.strokeStyle = '#e5985f88';
+        g.lineWidth = 16;
+        g.stroke();
+        continue;
+      }
+      // Match the hit lane. Chevrons distinguish a slam from an ally's cut by shape alone.
+      danger ||= underBamboo(base, angle, player);
+      const color = this.settings.warning === 'yellow' ? '#ffe11f' : red;
+      edge(0, -1);
+      edge(0, 1);
+      edge(fallLength, 1);
+      edge(fallLength, -1);
+      g.closePath();
+      g.fillStyle = color + (time <= 18 ? '4d' : '29');
+      g.fill();
+      g.lineWidth = 2;
+      g.strokeStyle = color;
+      g.stroke();
+      g.strokeStyle = color + 'cc';
+      for (let d = 0.3; d < fallLength - 0.7; d += 1.1) {
+        g.beginPath();
+        edge(d, -1);
+        edge(d + 0.65, 0);
+        edge(d, 1);
+        g.stroke();
+      }
+    }
+    return danger;
+  }
+  private drawFx(dt: number) {
+    const g = this.g;
+    this.flashes = this.flashes.filter((e) => {
+      e.age += dt;
+      const t = e.age / (e.type === 'parry' ? 0.32 : 0.56);
+      if (t > 1) return false;
+      const [x, y] = this.project(e, 1.45);
+      g.globalAlpha = 1 - t * t;
+      if (e.type === 'parry') {
+        this.text(e.amount ? 'PHẢN KIẾM' : 'ĐỠ', x, y - 32, ink, 16);
+      } else if (e.type === 'hit' || e.type === 'heal') {
+        this.text(
+          (e.type === 'heal' ? '+' : '−') + e.amount,
+          x + Math.sin(e.z * 30) * 17,
+          y - t * 52,
+          e.type === 'heal' ? jade : e.hurt ? red : '#ffdfbe',
+          16,
+        );
+      }
+      return true;
+    });
+    g.globalAlpha = 1;
+  }
+  draw(link: WorldLink, dt: number, input: Point, goal: string) {
+    if (this.w !== this.host.clientWidth || this.h !== this.host.clientHeight) this.resize();
+    const time = performance.now() / 1000,
+      frame = link.frame,
+      self = link.actors.get(link.me);
+    if (!frame || !self) return;
+    const area = frame.area,
+      winter = area === 'lake' && !!frame?.winter;
+    if (this.settings.adaptive && this.governor.update(dt, !frame?.combat, this.settings.targetFps)) {
+      this.resolution();
+    }
+    if (!this.map || this.map.area !== area || this.map.winter !== winter) {
+      this.map?.dispose();
+      this.map = new Shore(this.context, area, winter, this.glow);
+      this.scene.add(this.map.root);
+      this.scene.fog = new T.FogExp2(area === 'lake' ? 0xb0dbe9 : 0x958696, 0.024);
+    }
+    const local = this.motion.advance(dt, time * 1000, input, frame, self);
+    const p = this.predicted;
+    const env = this.cast.env;
+    // Keep a short border between seasons, so pacing across a path never restarts a transition.
+    const west = p.x < (env.biome === 'summer' ? -24 : -32);
+    const north = p.z < (env.biome === 'autumn' ? 24 : 16);
+    const season = area === 'lake' ? 'winter' : west ? 'summer' : north ? 'autumn' : 'spring';
+    if (env.biome !== season && !env.turning) env.setBiome(season, p.x, p.z, true);
+    env.update(dt);
+    this.weather.update();
+    const delta = 1 - Math.exp(-dt * 12);
+    this.look.set(p.x, 0, p.z);
+    this.eye.lerp(this.look, this.eye.distanceTo(this.look) > 5 ? 1 : delta);
+    const quiet = this.settings.looks && !frame?.combat && distance(p, origin) < 5;
+    let target = quiet ? arenaShots.quiet : arenaShots.play;
+    for (const actor of link.actors.values())
+      if ((actor.kind === 'warden' || actor.kind === 'gate') && distance(actor, p) < 14)
+        target = actor.kind === 'gate' ? arenaShots.gate : arenaShots.boss;
+    const shot = this.shot;
+    for (const k of ['pitch', 'distance', 'lift', 'fov'] as const)
+      shot[k] = T.MathUtils.damp(shot[k], target[k], quiet ? 2 : 4, dt);
+    const zoom = this.w < this.h ? 1.45 : 1;
+    this.camera.position.set(
+      this.eye.x,
+      shot.lift + Math.sin(shot.pitch) * shot.distance * zoom,
+      this.eye.z + Math.cos(shot.pitch) * shot.distance * zoom,
+    );
+    this.camera.lookAt(this.eye.x, shot.lift, this.eye.z);
+    if (Math.abs(this.camera.fov - shot.fov) > 0.001) {
+      this.camera.fov = shot.fov;
+      this.camera.updateProjectionMatrix();
+    }
+    this.camera.updateMatrixWorld();
+    this.map.update(p, frame, dt, !!link.hero?.owned.includes('shrine'), this.camera.position, link.hero?.quests ?? []);
+    const palette = this.cast.env.palette;
+    this.skyLight.color.copy(palette.hemiSky);
+    this.skyLight.groundColor.copy(palette.hemiGround);
+    this.skyLight.intensity = palette.hemiIntensity;
+    this.light.color.copy(palette.key);
+    this.light.intensity = palette.keyIntensity;
+    this.light.position.copy(palette.keyDirection).multiplyScalar(24);
+    this.light.position.x += p.x;
+    this.light.position.z += p.z;
+    this.light.target.position.set(p.x, 0, p.z);
+    for (const [id, v] of this.actors)
+      if (!link.actors.has(id) || distance(p, v.target) > 42) {
+        this.remove(v);
+        this.actors.delete(id);
+      }
+    for (const a of link.actors.values()) {
+      if (distance(p, a) > 40) continue;
+      const v = this.actors.get(a.id) ?? this.make(a, a.id === link.me);
+      v.target = a;
+      this.play(v, a === self ? local : a, dt, a === self, link, time);
+    }
+    this.threats.draw(link.actors.values(), frame, p, time - this.stamp / 1000, dt, time, this.settings.patterns);
+    this.effects.draw(dt);
+    if (link.hero)
+      this.blades.draw(
+        dt,
+        time,
+        this.actors.get(link.me)?.root.position ?? p,
+        local,
+        current(link.hero).pair,
+        frame.souls,
+        link.actors.values(),
+      );
+    this.meter.startFrame();
+    this.map.reflect(p, dt);
+    const feedback = this.pipeline.feedback;
+    feedback.hurt = Math.max(0, feedback.hurt - 2 * dt);
+    feedback.drain = T.MathUtils.damp(feedback.drain, frame?.dead ? 0.85 : 0, 5, dt);
+    feedback.still = T.MathUtils.damp(feedback.still, frame?.still ? 0.45 : 0, 8, dt);
+    this.pipeline.render(this.scene, this.camera, palette, time);
+    const g = this.g;
+    g.clearRect(0, 0, this.w, this.h);
+    if (!this.measured || time - this.measured > 0.35) {
+      this.measured = time;
+      const controls = this.host.parentElement?.querySelectorAll<HTMLElement>(
+        '.hud__status,.quick,.vitals,.arsenal,.world-actions,.boss,.touch__buttons,.stick__base',
+      );
+      this.guards = Array.from(controls ?? [], (node) => node.getBoundingClientRect());
+    }
+    this.occupied = this.guards.slice();
+    const [cx, cy] = this.project(p, 2.2);
+    const foot = this.project(p)[1];
+    const crowded = frame.combat && [...link.actors.values()].filter((a) => a.kind === 'ronin' && distance(p, a) < 8).length >= 6;
+    const gateRisk = [...this.threats.active].some(([id]) => link.actors.get(id)?.kind === 'gate');
+    const falling = this.fallingBamboo(frame.trees, p);
+    if (gateRisk || falling) {
+      const [x, y] = this.project(p, 2.1);
+      // Leave room for the boss strip even with two lines of instructions.
+      const baseline = this.placeLabel(x, y, 160, 18) ? y : foot + 24;
+      this.text(falling ? 'Tre đổ · Lướt ngang' : 'Lướt khỏi dải sáng', x, baseline, ink, 16);
+    }
+    this.occupied.push(new DOMRect(cx - 32, cy - 15, 64, foot - cy + 20));
+    for (const [id, a] of link.actors) {
+      const range = distance(self, a);
+      if (range > 23) continue;
+      if (a.kind === 'gate' || a.kind === 'warden') continue;
+      const ally = link.companions.has(id);
+      if (a.kind === 'ronin') {
+        if (id !== link.me && crowded && !ally && range < 8) continue;
+        const at = id === link.me ? p : a;
+        const pattern = a.style.startsWith('mark-') ? Number(a.style.slice(5)) : -1;
+        const color = patterns[pattern]?.color ?? style[a.style];
+        if (color || id === link.me) this.ring(at, 0.76, color ?? '#e9e6df77', color ? 2 : 1);
+        if (pattern >= 0)
+          for (let i = 0, n = 3 + Math.floor(pattern / 5); i < n; i++)
+            this.ring(offset(at, time * 0.35 + (i * tau) / n, 0.76), 0.06, color, 1);
+        if (id === link.me) continue;
+      }
+      const [x, y] = this.project(a, 2.2);
+      const other = a.kind === 'ronin';
+      if ((other || a.kind === 'dummy') && !this.placeLabel(x, y, Math.max(48, a.name.length * 8), 28)) continue;
+      if (other || a.kind === 'dummy') this.text(ally ? '◇ ' + a.name : a.name, x, y - 7, ally ? jade : other ? silk : ink, 13);
+      if (a.kind !== 'dummy') {
+        g.fillStyle = '#170d14cc';
+        g.fillRect(x - 21, y, 42, 4);
+        g.fillStyle = ally ? jade : other ? silk : red;
+        g.fillRect(x - 20, y + 1, (40 * a.hp) / a.max, 2);
+      }
+      const ticks = this.threats.active.get(id);
+      if (ticks !== undefined) {
+        const danger = ticks <= (frame.guard ? 9 : 7);
+        const color = this.settings.warning === 'yellow' ? '#ffe11f' : red;
+        this.text(danger ? '◆' : '!', x, y - 20, danger ? ink : color, 20);
+      }
+    }
+    for (const [id, b] of Object.entries(marks(area))) {
+      const d = distance(self, b);
+      if (
+        d > 16 ||
+        d < 3 ||
+        id.startsWith('camp') ||
+        id === 'dock' ||
+        id === 'dummy' ||
+        id === 'gate' ||
+        (id === 'boss' && [...link.actors.values()].some((a) => a.kind === 'warden'))
+      )
+        continue;
+      const [x, y] = this.project(b, 2.6);
+      const label = (id === goal ? '◆ ' : '') + b.label + ' · ' + Math.ceil(d) + ' m';
+      if (this.placeLabel(x, y, label.length * 8 + 8, 21)) this.text(label, x, y, ink, 14);
+    }
+    if (frame.area === 'lake' && frame.winter && !frame.iceOpen) {
+      const edge = marks('lake').ice;
+      const [x, y] = this.project(edge, 0.3);
+      if (distance(edge, self) < 13) {
+        this.ring(edge, 4, ink, 1);
+        this.text('Dụ cú nện vào vòng', x, y + 22, ink);
+      }
+    }
+    this.drawFx(dt);
+  }
+  dispose() {
+    this.weather.dispose();
+    this.effects.dispose();
+    this.blades.dispose();
+    this.threats.dispose();
+    for (const av of this.actors.values()) this.remove(av);
+    this.map?.dispose();
+    this.cast.dispose();
+    this.disk.dispose();
+    this.blob.dispose();
+    this.glow.dispose();
+    this.light.shadow.dispose();
+    this.pipeline.dispose();
+    this.meter.dispose();
+    this.canvas.dispose();
+    this.assets.dispose();
+    this.canvas.domElement.remove();
+    this.hud.remove();
+  }
+}

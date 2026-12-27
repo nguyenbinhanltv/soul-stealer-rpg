@@ -1,0 +1,486 @@
+import { randomUUID } from 'node:crypto';
+import { WebSocket } from 'ws';
+import { requireRule, resolveHero, RuleError, type Area } from '../../src/world/build';
+import { boarding, marks, origin } from '../../src/world/shore';
+import { type Reply, type Request } from '../../src/world/protocol';
+import { localRegion, unavailable, type OpenRegion, type RegionPort } from './host';
+import { mutation, type Action, type RegionEvent, type Seat } from './region';
+import { Parties } from './party';
+import { RegionalLoad } from './load';
+import { Timing, clockMs } from './timing';
+import type { Account, Crossing, Receipt, WorldStore } from './store';
+
+function send(ws: WebSocket, msg: Reply) {
+  if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+}
+class Client {
+  epoch: string = randomUUID();
+  ws?: WebSocket;
+  goal = 'shrine';
+  gone = 0;
+  last = Date.now();
+  nonce = 0;
+  seq = 0;
+  inputs = 0;
+  actions = 0;
+  syncs = 0;
+  period = 0;
+  moving = false;
+  skipping = false;
+  max: number;
+  constructor(public account: Account) {
+    this.max = resolveHero(account.hero).max;
+  }
+  get id() {
+    return this.account.id;
+  }
+  get area() {
+    return this.account.place.area;
+  }
+  get owner() {
+    return this.account.place.owner;
+  }
+  seat(): Seat {
+    return { ...this.account, epoch: this.epoch, connected: !!this.ws };
+  }
+  send(msg: Reply) {
+    if (this.ws) send(this.ws, msg);
+  }
+  note(message: string) {
+    this.send({ op: 'notice', message });
+  }
+  welcome() {
+    this.epoch = randomUUID();
+    this.seq = 0;
+    this.skipping = false;
+    this.send({ op: 'welcome', epoch: this.epoch, me: this.id, hero: this.account.hero, receipt: this.account.receipt });
+    this.nonce = Date.now();
+    this.send({ op: 'ping', nonce: this.nonce });
+  }
+}
+
+const areas: Area[] = ['shore', 'lake'];
+export class WorldGame {
+  readonly regions: Partial<Record<Area, RegionPort>> = {};
+  readonly players = new Map<string, Client>();
+  readonly parties = new Parties();
+  readonly restarts = { shore: 0, lake: 0 };
+  readonly frameDelay: number[] = [];
+  readonly receiptDelay = new Timing();
+  readonly dispatchDelay = new Timing();
+  readonly load = { shore: new RegionalLoad(), lake: new RegionalLoad() };
+  private delay = { shore: 0, lake: 0 };
+  private frames = 0;
+  private reserved = { shore: 0, lake: 0 };
+  private trips = new Set<Promise<void>>();
+  private quitting = false;
+  private paused = false;
+  get ready() {
+    return !this.quitting && !this.paused && areas.every((area) => !!this.regions[area]);
+  }
+  private lastUpdate = 0;
+  private lastPing = 0;
+  constructor(
+    readonly db: WorldStore,
+    readonly fail: (e: unknown) => void,
+    readonly limit = 20,
+    private start: OpenRegion = localRegion,
+  ) {
+    if (!Number.isSafeInteger(limit) || limit <= 0) throw Error('Invalid WORLD_LIMIT');
+  }
+  async open() {
+    await Promise.all(areas.map((a) => this.launch(a)));
+  }
+  private async launch(area: Area) {
+    const saved = await this.db.restore(area);
+    const legacy = area === 'shore' && !saved ? await this.db.restoreGate() : null;
+    if (this.quitting) return;
+    const port = await this.start(
+      { area, limit: this.limit, saved, legacy },
+      (event) => this.receive(area, event),
+      () => {
+        this.recover(area).catch(this.fail);
+      },
+    );
+    if (this.quitting) {
+      port.dispose();
+      return;
+    }
+    this.regions[area] = port;
+    if (this.paused) port.send({ op: 'pause', value: true });
+    if (this.load[area].limited) port.send({ op: 'limit', value: true });
+    const seats: Seat[] = [];
+    for (const c of this.players.values())
+      if (c.area === area) {
+        c.welcome();
+        c.note('Đã kết nối lại với vùng');
+        seats.push(c.seat());
+      }
+    if (seats.length) port.send({ op: 'join', seats });
+  }
+  private async recover(area: Area) {
+    delete this.regions[area];
+    if (this.quitting) return;
+    this.restarts[area]++;
+    for (const c of this.players.values()) if (c.area === area) c.note('Vùng đang khôi phục…');
+    // Settle any uncertain ownership before constructing the replacement's roster.
+    await Promise.allSettled([...this.trips]);
+    await this.launch(area);
+  }
+  private population(area: Area) {
+    let n = this.reserved[area];
+    for (const c of this.players.values()) if (c.area === area) n++;
+    return n;
+  }
+  private apply(r: Receipt) {
+    const c = this.players.get(r.id);
+    if (!c || c.account.hero.version > r.hero.version) return;
+    c.account.hero = r.hero;
+    c.account.receipt = r.message;
+    c.max = resolveHero(r.hero).max;
+    this.regions[c.area]?.send({ op: 'update', id: c.id, hero: r.hero });
+    c.send({ op: 'hero', hero: r.hero, message: r.message });
+  }
+  private receive(area: Area, m: RegionEvent) {
+    const port = this.regions[area];
+    if (!port) return;
+    if (m.op === 'persist') {
+      for (const [id, place] of m.positions) {
+        const c = this.players.get(id);
+        if (c && c.area === area && c.owner === place.owner) c.account.place = place;
+      }
+      this.db
+        .persist(m.events, m.tick, m.positions, m.state)
+        .then((rows) => {
+          for (const r of rows) {
+            this.apply(r);
+            this.receiptDelay.record(clockMs() - m.at);
+          }
+          if (m.blocking) port.send({ op: 'settled' });
+        })
+        .catch(this.fail);
+      return;
+    }
+    if (m.op === 'frames') {
+      const lag = Math.max(0, clockMs() - m.at);
+      this.frameDelay[this.frames++ % 900] = lag;
+      this.delay[area] = Math.max(this.delay[area], lag);
+      for (const u of m.updates) {
+        const c = this.players.get(u.id);
+        if (!c || c.area !== area || c.owner !== u.place.owner || c.epoch !== u.epoch || c.moving) continue;
+        c.account.place = u.place;
+        c.max = u.max;
+        const ws = c.ws;
+        if (!ws || ws.readyState !== WebSocket.OPEN || !u.payload) continue;
+        if (ws.bufferedAmount > 512 * 1024) {
+          ws.terminate();
+          continue;
+        }
+        if (ws.bufferedAmount > 64000) {
+          c.skipping = true;
+          continue;
+        }
+        if (c.skipping) {
+          port.send({ op: 'sync', id: c.id });
+          c.skipping = false;
+          continue;
+        }
+        ws.send(u.payload);
+        this.dispatchDelay.record(clockMs() - m.at);
+      }
+      return;
+    }
+    const c = this.players.get(m.id);
+    if (!c || c.area !== area) return;
+    if (m.op === 'notice') c.note(m.message);
+    else if (m.owner === c.owner && m.request.epoch === c.epoch) {
+      const d = m.request;
+      if (d.arg === 'lake' && area === 'lake' && m.quest) {
+        const guides = this.parties.ids(c.id).filter((id) => {
+          const member = this.players.get(id);
+          return member?.ws && member.area === area && !member.moving && m.atShrine?.includes(id);
+        });
+        this.db
+          .ringBell(c.id, d.id, d.version, m.quest, guides)
+          .then((rows) => rows.forEach((r) => this.apply(r)))
+          .catch((e) => this.error(c, e));
+        return;
+      }
+      this.db
+        .command(c.id, d.id, d.arg, d.version, mutation(d.arg, m.quest))
+        .then((r) => this.apply(r))
+        .catch((e) => this.error(c, e));
+    }
+  }
+  private error(c: Client, e: unknown) {
+    if (e instanceof RuleError) c.note(e.message);
+    else this.fail(e);
+  }
+  revoke(id: string) {
+    const c = this.players.get(id);
+    if (!c) return;
+    const ws = c.ws;
+    c.ws = undefined;
+    c.gone = Date.now();
+    c.epoch = randomUUID();
+    this.regions[c.area]?.send({ op: 'presence', id, epoch: c.epoch, connected: false });
+    ws?.close(4004, 'Session ended');
+  }
+  join(ws: WebSocket, account: Account, take: boolean, resume: string) {
+    const { id, place } = account;
+    let c = this.players.get(id);
+    if (this.quitting || this.paused || !this.regions[c?.area ?? place.area]) return ws.close(1012);
+    if (c?.ws && !take && resume !== c.epoch) {
+      send(ws, { op: 'blocked', message: 'Kiếm sĩ đang chơi ở tab khác.' });
+      ws.close(4001);
+      return;
+    }
+    const fresh = !c;
+    if (!c) {
+      if (this.load[place.area].limited || this.population(place.area) >= this.limit) {
+        send(ws, { op: 'blocked', message: 'Vùng đã đầy. Thử lại sau.' });
+        ws.close(4002);
+        return;
+      }
+      c = new Client(account);
+      this.players.set(id, c);
+    }
+    const client = c;
+    c.ws?.close(4003, 'Another session');
+    c.ws = ws;
+    c.last = Date.now();
+    c.gone = 0;
+    c.welcome();
+    const port = this.regions[c.area]!;
+    if (fresh) port.send({ op: 'join', seats: [c.seat()] });
+    else port.send({ op: 'presence', id, epoch: c.epoch, connected: true });
+    this.parties.add(id, {
+      send: (msg) => client.send(msg),
+      info: () => ({
+        id,
+        name: client.account.hero.name,
+        x: client.account.place.x,
+        z: client.account.place.z,
+        area: client.area,
+        hp: client.account.place.hp,
+        max: client.max,
+        goal: client.goal,
+        online: !!client.ws,
+        boat: boarding(
+          client.account.place,
+          client.area,
+          client.account.hero.quests.includes('ferry'),
+          (client.account.place.until?.combat ?? 0) > Date.now(),
+        ),
+      }),
+      locked: () => client.moving,
+    });
+    this.parties.update();
+    ws.on('message', (raw) => {
+      if (ws !== client.ws || this.quitting) return;
+      let data: Request;
+      try {
+        data = JSON.parse(raw.toString());
+      } catch {
+        ws.close(1007);
+        return;
+      }
+      if (!data || data.epoch !== client.epoch || !Number.isSafeInteger(data.seq) || data.seq <= client.seq) return;
+      client.seq = data.seq;
+      const now = Date.now();
+      if (now - client.period >= 1000) {
+        client.period = now;
+        client.inputs = client.actions = client.syncs = 0;
+      }
+      if (++client.inputs > 65) {
+        ws.close(1008);
+        return;
+      }
+      client.last = now;
+      const target = this.regions[client.area];
+      if (data.op === 'pong') {
+        if (client.nonce && data.nonce === client.nonce) {
+          target?.send({ op: 'latency', id, ticks: Math.max(0, Math.min(6, (now - client.nonce) * 0.03)) });
+          client.nonce = 0;
+        }
+      } else if (data.op === 'leave') {
+        ws.close(1000);
+        client.gone = now - 30000;
+      } else if (target && !client.moving && !this.paused) {
+        if (data.op === 'sync') {
+          if (++client.syncs <= 3) target.send({ op: 'sync', id });
+        } else if (data.op === 'input') {
+          const d = data.data;
+          if (
+            !d ||
+            !Number.isFinite(d.x) ||
+            !Number.isFinite(d.z) ||
+            Math.abs(d.x) > 1 ||
+            Math.abs(d.z) > 1 ||
+            !Number.isInteger(d.keys) ||
+            d.keys < 0 ||
+            d.keys > 15
+          )
+            return;
+          target.send({ op: 'input', id, seq: data.seq, data: { x: d.x, z: d.z, keys: d.keys } });
+        } else if (data.op === 'action') {
+          if (
+            typeof data.id !== 'string' ||
+            !/^[a-z0-9-]{1,50}$/i.test(data.id) ||
+            typeof data.arg !== 'string' ||
+            data.arg.length > 80 ||
+            !Number.isSafeInteger(data.version)
+          )
+            return;
+          // The quest tracker updates this hint automatically after an interaction.
+          // It is subject to the input cap but never dispatched as a game command.
+          if (data.arg.startsWith('goal:')) {
+            const goal = data.arg.slice(5);
+            if (Object.hasOwn(marks(client.area), goal)) client.goal = goal;
+            return;
+          }
+          if (++client.actions > 3) {
+            if (client.actions === 4) client.note('Thao tác quá nhanh. Đợi một giây rồi thử lại.');
+            return;
+          }
+          try {
+            this.action(client, data, target);
+          } catch (e) {
+            this.error(client, e);
+          }
+        }
+      }
+    });
+    ws.once('close', () => {
+      if (client.ws === ws) {
+        client.ws = undefined;
+        client.gone ||= client.last;
+        this.regions[client.area]?.send({ op: 'presence', id, epoch: client.epoch, connected: false });
+      }
+    });
+  }
+  private action(c: Client, d: Action, port: RegionPort) {
+    const { arg } = d;
+    if (arg.startsWith('team:')) this.parties.action(c.id, arg.slice(5));
+    else if (arg === 'travel') {
+      const move = this.travel(c, port);
+      this.trips.add(move);
+      move.catch((e) => this.error(c, e)).finally(() => this.trips.delete(move));
+    } else port.send({ op: 'action', id: c.id, request: d });
+  }
+  private async travel(leader: Client, source: RegionPort) {
+    const from = leader.area,
+      to = from === 'shore' ? 'lake' : 'shore',
+      dest = this.regions[to];
+    if (!dest) throw unavailable();
+    const ids = this.parties.ids(leader.id);
+    requireRule(ids[0] === leader.id, 'Trưởng nhóm sẽ đưa cả nhóm sang');
+    const party = ids.map((id) => this.players.get(id)!);
+    requireRule(
+      party.every((c) => c.ws && !c.moving && c.area === from),
+      'Mọi thành viên cần đủ ba đèn và ở cạnh thuyền',
+    );
+    requireRule(!this.load[to].limited && this.population(to) + party.length <= this.limit, 'Không đủ chỗ cho nhóm');
+    const ticket = randomUUID(),
+      expires = Date.now() + 15000;
+    this.reserved[to] += party.length;
+    for (const c of party) c.moving = true;
+    let reserved = false,
+      committed = false;
+    try {
+      const seats = await source.ask({ op: 'freeze', ids, ticket });
+      const trip: Crossing = { ticket, expires, from, to, seats };
+      for (const [id, place] of seats) this.players.get(id)!.account.place = place;
+      const saved = await this.db.reserve(trip);
+      reserved = true;
+      let failure: unknown;
+      try {
+        await dest.ask({ op: 'stage', trip, accounts: saved });
+        if (Date.now() >= expires || this.regions[from] !== source || this.regions[to] !== dest) throw unavailable();
+        await this.db.transfer(ticket);
+      } catch (e) {
+        failure = e;
+      }
+      // Never infer the owner from IPC success or failure. Read the committed row first.
+      const accounts = await this.db.resolveCrossing(ticket);
+      if (!accounts) throw failure ?? unavailable();
+      if (!party.every((c) => accounts.some((a) => a.id === c.id && a.place.area === to && a.place.owner === c.owner + 1)))
+        throw Error('Invalid crossing ownership');
+      committed = true;
+      source.send({ op: 'release', ticket, committed });
+      for (const c of party) {
+        c.account = accounts.find((a) => a.id === c.id)!;
+        c.goal = to === 'lake' ? 'shrine' : 'boss';
+        c.welcome();
+        c.note('Đã sang ' + marks(to).dock.label);
+      }
+      this.regions[to]?.send({ op: 'join', ticket, seats: party.map((c) => c.seat()) });
+      this.parties.update();
+    } finally {
+      if (!committed) {
+        source.send({ op: 'release', ticket, committed: false });
+        if (reserved) dest.send({ op: 'release', ticket, committed: false });
+      }
+      this.reserved[to] -= party.length;
+      for (const c of party) c.moving = false;
+    }
+  }
+  tick() {
+    const now = Date.now();
+    const lag = this.db.pending ? now - this.db.oldest : 0;
+    if (lag > 10000) {
+      this.fail(Error('Write timeout'));
+      return;
+    }
+    if (lag > 2000 !== this.paused) {
+      this.paused = lag > 2000;
+      for (const r of Object.values(this.regions)) r.send({ op: 'pause', value: this.paused });
+      for (const c of this.players.values()) c.send({ op: 'saving', active: this.paused });
+    }
+    const ping = now - this.lastPing >= 5000;
+    if (ping) this.lastPing = now;
+    for (const [id, c] of this.players) {
+      if (!c.ws) {
+        if (c.gone && now - c.gone >= 30000 && !c.moving) {
+          const place = c.account.place;
+          this.regions[c.area]?.send({ op: 'remove', id });
+          this.db.save([[id, place.hp > 0 ? { ...place, ...origin } : place]]).catch(this.fail);
+          this.parties.remove(id);
+          this.players.delete(id);
+        }
+      } else if (now - c.last > 15000 || c.ws.bufferedAmount > 512 * 1024) c.ws.terminate();
+      else if (ping) {
+        c.nonce = now;
+        c.send({ op: 'ping', nonce: now });
+      }
+    }
+    if (now - this.lastUpdate >= 1000) {
+      this.lastUpdate = now;
+      for (const area of areas) {
+        const port = this.regions[area],
+          pressure = this.load[area];
+        if (!port?.stats) continue;
+        const previous = pressure.limited;
+        if (pressure.observe(now, port.stats.cpu, port.stats.tickP95, this.delay[area]) !== previous)
+          port.send({ op: 'limit', value: pressure.limited });
+        this.delay[area] = 0;
+      }
+      this.parties.update();
+    }
+  }
+  async stop() {
+    this.quitting = true;
+    for (const c of this.players.values()) {
+      c.ws?.close(1012);
+      c.ws = undefined;
+    }
+    await Promise.allSettled([...this.trips]);
+    const ports = Object.values(this.regions);
+    try {
+      await Promise.all(ports.map((port) => port.ask({ op: 'flush' })));
+    } finally {
+      for (const port of ports) port.dispose();
+      await this.db.close();
+    }
+  }
+}

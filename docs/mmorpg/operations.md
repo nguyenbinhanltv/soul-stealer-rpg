@@ -1,0 +1,183 @@
+# Chơi thử và vận hành thế giới mở
+
+## Vào Bến Đèn
+
+Tại thư mục gốc, dùng Node 24, pnpm theo phiên bản trong `package.json` và Docker đang chạy.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm world
+```
+
+Mở [trang chính](http://127.0.0.1:5188/) rồi chọn **Open world**, hoặc [vào thẳng Bến Đèn](http://127.0.0.1:5188/?world). Khi nhập tên lần đầu, trình duyệt nhận cookie `hk_world` có hạn 30 ngày cho đường dẫn `/world`. Tên có thể trùng. Máy chủ nhận diện nhân vật theo phiên. Dùng hai hồ sơ trình duyệt riêng cho hai người. Tab thứ hai trong cùng hồ sơ cần tiếp quản phiên một cách tường minh.
+
+Khi thiết bị báo mất mạng, dòng **Đang nối lại…** hiện ngay. Nếu kết nối vẫn mở nhưng không nhận được dữ liệu trong 3 giây khi chơi, game tự kết nối lại. Lúc máy chủ tạm dừng để ghi dữ liệu, ngưỡng này là 10 giây. Đừng tạo kiếm sĩ mới. Máy chủ giữ chỗ trong 30 giây sau khi mất liên lạc. Quá hạn, kiếm sĩ còn sống trở lại điểm xuất phát của vùng và mất hồn tạm. XP, tro và chiêu đã lưu vẫn còn.
+
+Để chuyển thiết bị, nhấn tên kiếm sĩ ở góc trên trái → **Khôi phục** → **Tạo mã khôi phục**. Lưu mã ở chỗ riêng. Mã chỉ hiện một lần và có hiệu lực 90 ngày. Mã mới thay thế mã cũ. Tại màn hình vào thế giới trên trình duyệt mới, chọn **Dùng mã khôi phục**. Khi dùng thành công, mã hết hiệu lực và phiên trên thiết bị cũ kết thúc. Tạo mã kế tiếp nếu còn cần chuyển máy. Nếu mất cả cookie và mã, chỉ tên nhân vật không đủ để đăng nhập lại.
+
+`pnpm world` dựng máy chủ Node ở `127.0.0.1:8092`, Vite ở `127.0.0.1:5188`. Dừng bằng Ctrl+C. Lệnh sau khởi động lại cùng vùng. Lần đầu, nếu chưa có `WORLD_DB`, trình khởi chạy tạo container PostgreSQL 18 riêng và lưu thông tin kết nối trong `.data/world-local.json`. Không chia sẻ tệp này. Giữ container và ổ dữ liệu của nó để giữ tiến trình. Có thể dùng `WORLD_DB` trỏ tới một database PostgreSQL riêng do bạn quản lý. Không dùng chung với dữ liệu thật khi thử nghiệm. Thay đổi mã phía máy chủ cần khởi động lại.
+
+## Điều khiển và chuyến đầu
+
+Màn hình tiêu đề, thanh máu, quạt kiếm, bảng chọn và cảm ứng dùng các thành phần của Hồn Kiếm. Chế độ này đọc tùy chỉnh phím hiện có. Với bộ phím mặc định, các thao tác riêng cho thế giới mở chiếm vị trí của một số chiêu chỉ có trong lượt chơi ở sân hồ.
+
+| Thao tác | Bàn phím hoặc chuột | Tay cầm |
+| --- | --- | --- |
+| Di chuyển | WASD hoặc phím mũi tên | Cần trái |
+| Chém và đỡ | J hoặc chuột trái | Nút trái |
+| Lướt | Space hoặc Shift | Nút dưới |
+| Phóng kiếm | E hoặc chuột phải | R1 |
+| Bật và tắt tự chém | F | R3 |
+| Tương tác gần điểm đến | C | Nút phải |
+| Bản đồ và ghim đường | R | Nút trên |
+| Kiếm phổ | Q | L1 |
+| Đồng hành | X | L2 |
+| Trình đơn | Esc hoặc P | Start |
+
+Trên điện thoại, **Auto** bật hoặc tắt tự chém như trên sân hồ. Kéo bên trái để di chuyển. Chạm các nút bên phải để chiến đấu, tên gần nhân vật để tương tác, các biểu tượng góc trên phải để mở bảng. Mở bảng khi đang bị tấn công vẫn có thể mất máu.
+
+1. Theo hướng bia đá để gặp bãi trúc đầu. Sau khi thắp bia, bảng chỉ đường gợi ý bãi có quái còn sống. Mở **Bản đồ → Chọn bãi săn** để xem khoảng cách, ghim một bãi hoặc xem lúc quái hồi. Thời gian chỉ là ước tính vì người đứng chắn điểm sinh sẽ làm quái xuất hiện muộn hơn. Chém khi vòng cảnh báo khép lại để đỡ. Chặt tre hướng về phía quái.
+2. Đủ 40 XP thì chọn Focus hoặc Pursuit tại bia hoặc lò. Đủ 180 XP và 36 tro thì về lò mở ô II. Hồn tạm tan khi chết hoặc về bến. Tro, XP, thông thạo và đồ đã chốt vẫn còn.
+3. Hạ cầu trúc, tìm đèn trong rừng. Phá Quỷ Môn đủ công hoặc giữ hai đèn ở bờ đông, mỗi bãi bốn quái. Cắt đèn thuyền. Khi đi nhóm, mở **Đồng hành → Ghim thuyền**. Bảng cho biết ai còn thiếu đèn, đang giao tranh, đã gục hoặc chưa đến nơi. Khi mọi thành viên đều sẵn sàng trong phạm vi 6 m, trưởng nhóm cho thuyền đi.
+4. Tại Băng Hồ, mùa đông hãy dụ cú nện vào khe băng phía tây. Mùa khác qua cầu đá phía đông. Giờ UTC chẵn dùng khe băng, giờ lẻ dùng cầu đá. Khe băng mở 90 giây sau cú nện. Gióng chuông ở Miếu cổ để mở **lối tắt hai chiều**. Khi hết giao tranh, đứng trong 4 m quanh miếu hoặc Bến tuyết và bấm **C** để đến đầu kia. Lối tắt chỉ đưa một người đi trong hồ. Cả nhóm vẫn tập hợp ở thuyền để trở lại Bến Đèn.
+5. Sau khi đã gióng chuông và hạ Thạch Vệ, mở **Đồng hành** để xem tình trạng hướng dẫn. Đi cùng tổ đội tới Miếu cổ. Khi một thành viên gióng chuông lần đầu, người hướng dẫn còn sống và đang kết nối trong vòng 8 m quanh miếu nhận 1 ấn, tối đa một lần mỗi tuần. Có thể dùng ấn khắc vân đào. Kiếm sĩ đi một mình cũng có thể lấy ấn từ các chuyến săn.
+
+### Trở về bờ tây
+
+Sau khi gióng chuông, đến bờ tây Bến Đèn và chọn **Gọi Thạch Vệ**. Bản đồ hiển thị có thể gọi, số người đang đánh hoặc thời gian chờ. Thạch Vệ hồi sau 5 phút. Sân có tối đa 20 chỗ chiến đấu trong phạm vi dưới 24 m quanh điểm gọi, còn tùy giới hạn người vào vùng. Người đã vào sân được giữ chỗ khi còn sống và kết nối. Nếu hết chỗ, bạn có thể xem trận đấu. Chỗ trống được nhường cho người đứng gần điểm gọi nhất.
+
+Để ghi thành tích **Hạ Thạch Vệ không trúng đòn**, hãy vào sân từ lúc gọi, giữ chỗ, không mất máu và góp đủ công. Thành tích hiện trong nhật ký, không cộng thêm XP hay tro. Ở cấp 8, mở **Đồng hành → Thi lễ** để cúi chào người chơi gần đó. Có thể di chuyển hoặc ra chiêu để kết thúc động tác sớm.
+
+### Công, phần thưởng và trang bị
+
+Ở **Bãi trúc 6**, gần cầu, có một Thạch quỷ. Dụ nó nện sát cây để hất tre về phía đàn quái. Dải sọc hiện trước 1,2 giây. Lướt ngang ra khỏi dải để tránh mất 15 HP. Tre do kiếm sĩ chặt đổ sau 0,8 giây và chỉ gây sát thương cho quái. Mỗi cây mọc lại sau 45 giây.
+
+Mỗi 5 quái đủ công cho ít nhất 1 tro. Quỷ Môn xét từng nhịp 10 giây và cần còn công trong 45 giây cuối. Khi cổng vỡ, một hoặc hai nhịp thưởng 20 XP và 4 tro. Từ ba nhịp trở lên thưởng 60 XP và 12 tro. Thành viên tổ đội nhận theo công của từng người. Nhấn tên kiếm sĩ để xem số dư và 25 biên nhận gần nhất, gồm chi phí rèn và thứ tự kiếm đã chọn.
+
+Mỗi bãi có bốn quái, từng con hồi sau 75 giây. Khi có ít nhất sáu người cùng săn và vừa hạ quái ở đó, bãi có thể mở thêm bốn con. Nếu duy trì đủ người trong 30 giây, có thể có tổng cộng tám quái dự phòng. Rời bãi rồi quay lại vẫn phải chờ quái hồi.
+
+Cổng tập hợp 15 giây, giao tranh tối đa 240 giây rồi nghỉ 240 giây. Mỗi lớp có 2.100 HP cho mỗi kiếm sĩ còn sống, đang kết nối trong bán kính 22 m, tối thiểu một suất và tối đa 20. Số người chỉ được chốt lại khi sang lớp tiếp theo. Phóng Phá Sơn vào cửa đóng hoặc đánh trong nhịp cửa mở. Né dải sáng trước cửa.
+
+Ở lò, mở **Phi kiếm** để chọn từng họ hoặc đổi chỗ. Kiếm I lên bậc ở 12 và 36 hồn, kiếm II ở 24 và 48. Đỡ chuẩn khi có Phản đòn hồi tối đa 2 HP. Khi ít nhất một họ kiếm đang mang đã có 240 điểm, bật **Chia mục tiêu** để mỗi kiếm tìm một địch trong hai địch gần nhất. Đổi sang cặp chưa đạt mốc sẽ tắt tùy chọn này. Sau khi bị đánh, nếu còn Tư thế thì nhát chém thứ ba đang lấy đà vẫn tiếp tục. Tư thế bắt đầu hồi sau 75 tick không bị đánh.
+
+## Kiểm thử tách biệt
+
+```sh
+pnpm typecheck
+pnpm test
+pnpm assets:check
+pnpm build
+pnpm verify:world
+```
+
+Bài kiểm tra trình duyệt cần Chromium cho Playwright. Lệnh `pnpm verify:world` dùng Docker, hai cổng 5191 và 8095, một PostgreSQL dùng tạm, kiểm thử kho thật, hai hồ sơ trình duyệt, tải WebSocket, sao lưu và phục hồi. Nó ghi ảnh vào `artifacts/world-check/` rồi thu dọn database thử. Chạy `HK_SOFTWARE=1 pnpm verify:world` trên máy không có GPU. `HK_LOAD_SECONDS` điều chỉnh thời gian bài thử tải. Bài thử cổng chờ ít nhất 30 giây để đi qua lúc tập hợp.
+
+Để kiểm tra bản đóng gói, chạy từng nhóm một. Các lệnh dưới đây dùng dữ liệu thử được tạo riêng. Chúng không đọc kho nhân vật cục bộ, không cần đặt `WORLD_DB`.
+
+| Lệnh | Nội dung |
+| --- | --- |
+| `pnpm verify:world:play` | Vào từ màn hình gốc, phát lại lượt cũ, thử cảm ứng, tay cầm, ẩn tab, mất ngữ cảnh WebGL, nối lại, hết hạn phiên, né tre đổ bằng phím và hai ngón tay, cày từ 0, đánh cổng hai người, nhận ấn hướng dẫn, đưa nhóm qua thuyền, đi qua hồ, dùng lối tắt cả hai chiều, kiểm tra Thạch Vệ và Thi lễ. Cuối cùng rèn và chuyển giữa ba bộ kiếm, đổi vân kiếm khi túi đầy, vào lại bằng cảm ứng. Hành trình dùng thời gian thực. |
+| `pnpm verify:world:recovery` | Khóa ghi ngắn, tắt dịch vụ lúc trả thưởng, tắt tiến trình vùng lúc đi thuyền và dừng khi máy khách chưa xác nhận đóng. |
+| `node scripts/verify/world-storage.mjs` | Ghi 30 giao dịch mỗi giây trong 5 phút và phục hồi sang PostgreSQL thứ hai. Đặt `HK_OLD_WORLD` bằng đường dẫn bản dịch vụ trước để thử hạ phiên bản trên bản sao. |
+| `pnpm verify:world:response` | Tự dựng gói có đồng hồ đo riêng. Mặc định 200 đòn cho từng cặp RTT và độ dao động, tổng cộng 1.600 đòn. Thêm `--log=response-clock` để đặt tên bộ kết quả. |
+| `pnpm verify:world:balance` | Mô phỏng 60 chuyến, mỗi chuyến 20 phút, cho 1, 2 và 4 kiếm sĩ ở từng tuyến. Thêm `--sizes=1,2,4,8` để thử tám người cùng bãi. Báo cáo so thu nhập của các cặp xuất phát cùng cấp. Phần `projection` ước tính riêng tác động của tốc độ, mức đông và lượt cổng trượt lên tiền thưởng. |
+| `pnpm build:world && pnpm build:world:web` | Dựng hai bản dùng cho các lệnh đo trong trình duyệt bên dưới. |
+
+```sh
+pnpm verify:world:profile --seconds=0 --entry=30 --log=entry
+pnpm verify:world:profile --seconds=300 --repeat=3 --profiles=medium,low --participants=20 --log=frames
+HK_TITLE_LOOPS=20 node scripts/verify/world-title.mjs
+HK_BROWSER=webkit node scripts/verify/world-layout.mjs
+HK_INVITED=1 HK_BROWSER=webkit node scripts/verify/world-layout.mjs
+```
+
+Các lần đo trình duyệt lưu ở `artifacts/world-play/`. Dùng tên báo cáo riêng cho mỗi lần thử. Tránh chạy thêm bài nặng khi đo thời gian. Trình duyệt mô phỏng cảm ứng trên máy tính chỉ kiểm tra bố cục và điều khiển. Vẫn cần đo trên điện thoại thật. Nếu Playwright chưa có WebKit, chạy `pnpm exec playwright install webkit` hoặc đặt `HK_WEBKIT` bằng đường dẫn đến tệp thực thi WebKit của Playwright đã cài.
+
+**Đo độ trễ đỡ đòn.** Chạy trình duyệt và hai tiến trình vùng trên cùng máy. Công cụ dùng kênh điều khiển trình duyệt để ghép `performance.now()` với đồng hồ đơn điệu của máy chủ. Trước lúc thử và sau mỗi 20 đòn, lấy mẫu có thời gian khứ hồi thấp nhất trong chín mẫu. Lượt đo trượt nếu biên sai số ước tính `clockError` hoặc độ trôi lớn nhất `clockDrift` vượt 1 ms, hoặc có phản hồi trước khi va chạm. Độ trễ mô phỏng chỉ áp dụng cho WebSocket của trò chơi. Các mốc bổ sung chỉ có trong bản dựng đo.
+
+Để so sân hồ cùng mức đồ họa, dùng bản dựng gốc làm đối chiếu. Ví dụ dưới đây giả sử đã dựng mã `7540686` vào `artifacts/arena-head-7540686/dist`. Lệnh ghi thời gian vào màn hình chính, số mô hình và lượng dữ liệu tài nguyên trong `loads` của `report.json`. Xem `sharp` để đối chiếu tỉ số từng cặp với ngưỡng 1,05 của T01.
+
+```sh
+pnpm verify:web --part speed,sharp --quality medium --against artifacts/arena-head-7540686/dist --out artifacts/arena-quality-medium
+pnpm verify:web --part speed,sharp --quality low --against artifacts/arena-head-7540686/dist --out artifacts/arena-quality-low
+```
+
+<a id="nguoi-choi"></a>
+## Phiếu thử người chơi cho T12
+
+Mỗi nhóm 12 người dùng một phiếu riêng. Lệnh đầu chỉ tạo phiếu trống, từ chối ghi đè. Sau mỗi buổi, nhập số quan sát vào `.data/playtests/nhom-01.json` rồi chạy lệnh thứ hai. Chương trình chỉ đọc tệp tại máy. Không điền tên, tài khoản, mã mời hoặc mã phiên.
+
+```sh
+pnpm verify:world:cohort --init --log=nhom-01
+pnpm verify:world:cohort --log=nhom-01
+```
+
+Giữ cả 12 ô, kể cả người bỏ dở. `null` nghĩa là chưa biết. Chỉ dùng `0` khi đã quan sát và đếm được 0. Mỗi tổ hợp thứ tự tuyến và nhánh có ba người. Giữ nguyên `slot`, `routeFirst` và `skillFirst` để lần sau đối chiếu được.
+
+| Phần | Ghi nhận |
+| --- | --- |
+| `first` | Tính từ khi điều khiển được nhân vật mới. Ghi giây chọn gốc `rootSec` và mở ô II `forgeSec`, kể cả khi quá 1.200 giây. Nếu dừng trước khi rèn, để `forgeSec` trống và điền `stopped` bằng một trong `xp`, `ash`, `lost`, `forge`, `combat`, `technical` hoặc `other`. |
+| `A`, `B` | Theo [hai tuyến săn](playtest.md#hai-đường-săn). Ghi cấp ban đầu `level`, số kiếm sĩ cùng bãi `players`, tổng giây `seconds`, XP và tro kiếm được `xp`, `ash` trước tiêu, giây chờ `wait`, số cổng hụt `gatesMissed` và XP công muộn `late` đã nằm trong tổng. Ghi cả lượt không có thưởng. Chỉ so cặp cùng cấp và tải. Xem số cặp thiếu hoặc lệch trước khi dùng trung vị. |
+| `focus`, `pursuit` | Giữ nguyên trang bị và dùng cùng loại Husk. `before` và `after` mỗi bên có 10 cơ hội. Ghi cặp [số lần chủ động, số lần thành công] cho từng nhánh. Ví dụ `[6,4]` là 6 lần thử và 4 lần thành công. Không nhắc cách chơi ở lượt sau. |
+| `chosen`, `explained`, `reused` | Ghi `focus` hoặc `pursuit` cho nhánh người chơi chọn. Ghi `true` hoặc `false` khi họ tự giải thích được hiệu quả và khi họ tự dùng lại trong trận tự do. Báo cáo đếm người tăng ít nhất 2 lần chủ động ở nhánh đã chọn và đạt cả hai điều kiện. |
+| `day7`, `day30` | Ghi `returned` theo từng ngày, số chuyến `trips`, lần đổi nhánh `changes`, lần giúp người lạ `helped`, tro và ấn còn dư `ash`, `seals`. Với mục tiêu ghim `pin` và câu trả lời “Lần sau bạn sẽ đi đâu và vì sao?” `next`, dùng `xp`, `forge`, `gate`, `lake`, `warden`, `guide`, `collection` hoặc `other`. |
+
+Đợi đủ kết quả rồi mới kết luận về trung vị chọn gốc trong 5 phút, rèn ở phút 15–20, ít nhất 10/12 người rèn trong 20 phút và ít nhất 8/12 thay đổi cách đánh. Tỷ lệ trở lại lấy mẫu số 12 và để trống khi còn thiếu quan sát. Các số theo ngày không lấy từ mô phỏng 14 hoặc 60 chuyến.
+
+## Dựng bản thử có mã mời
+
+```sh
+docker build --target world -t hon-kiem-world:local .
+docker build --target web --build-arg VITE_WORLD=1 -t hon-kiem-web:world .
+```
+
+Sau khi dựng, có thể dùng hai image này để chạy lại bài thử trên máy phát triển. Mỗi lệnh tạo PostgreSQL tạm và mở các cổng thử trên `127.0.0.1`. Trình duyệt nhận tệp từ Nginx và dữ liệu game từ dịch vụ `world` qua cùng địa chỉ.
+
+```sh
+HK_WORLD_IMAGE=hon-kiem-world:local HK_WORLD_WEB_IMAGE=hon-kiem-web:world node scripts/verify/world-title.mjs
+HK_WORLD_IMAGE=hon-kiem-world:local HK_WORLD_WEB_IMAGE=hon-kiem-web:world node scripts/verify/world-layout.mjs
+HK_WORLD_IMAGE=hon-kiem-world:local HK_WORLD_WEB_IMAGE=hon-kiem-web:world node scripts/verify/world-bamboo.mjs
+HK_WORLD_IMAGE=hon-kiem-world:local HK_WORLD_WEB_IMAGE=hon-kiem-web:world node scripts/verify/world-boarding.mjs
+HK_WORLD_IMAGE=hon-kiem-world:local HK_WORLD_WEB_IMAGE=hon-kiem-web:world node scripts/verify/world-loadout.mjs
+HK_WORLD_IMAGE=hon-kiem-world:local HK_WORLD_WEB_IMAGE=hon-kiem-web:world pnpm verify:world:profile --seconds=0 --entry=30 --log=entry-nginx
+```
+
+Khi có `HK_WORLD_WEB_IMAGE`, bài thử bố cục bật chế độ mã mời. Bài thử nhập sai mã, kiểm tra chưa tạo nhân vật rồi nhập lại mã của môi trường thử. Nó còn kiểm tra chính sách tải nội dung của Nginx và các nút chạm ở bốn kích thước màn hình.
+
+Bản web mặc định và `pnpm dev` giữ chế độ sân hồ. Cờ `VITE_WORLD=1` cho phép tải mô-đun thế giới mở. Dịch vụ trực tuyến cần chạy độc lập, cùng origin với trang thông qua reverse proxy. Chỉ chuyển `/world/` sang cổng 8092, giữ WebSocket Upgrade cho `/world/live`, không chuyển `/api/`. Dùng HTTPS khi thử ngoài localhost. Mẫu [Deployment, Service và Ingress](../../deploy/world/world.yaml) nằm ngoài thư mục đồng bộ mặc định. Đổi host, chứng chỉ và image theo môi trường. Chạy web có bật cờ tại cùng host. Mẫu chỉ cấu hình dịch vụ thế giới.
+
+| Biến | Giá trị cần dùng |
+| --- | --- |
+| `WORLD_DB` | URL PostgreSQL riêng có quyền tạo bảng, đọc và ghi trong schema của bản thử. |
+| `WORLD_ORIGIN` | Origin công khai chính xác, gồm giao thức và cổng nếu khác mặc định. |
+| `WORLD_INVITE` | Mã mời khi tạo nhân vật. Bắt buộc khi origin không phải localhost hoặc 127.0.0.1. Đổi mã để ngừng nhận đăng ký bằng mã cũ. |
+| `WORLD_LIMIT` | Số chỗ mỗi vùng. Máy cục bộ mặc định 20. Manifest thử để 4. |
+| `WORLD_HOST`, `WORLD_PORT` | Địa chỉ lắng nghe. Container dùng 0.0.0.0 và 8092. |
+
+Ba biến đầu lấy từ Secret `hon-kiem-world` trong namespace thử. Không ghi giá trị thật vào Git. Giữ một replica với chiến lược Recreate. Một tiến trình điều phối giữ khóa PostgreSQL và kết nối trình duyệt. Bến Đèn và Băng Hồ chạy trong hai tiến trình con riêng, mỗi tiến trình mô phỏng 60 Hz. Khi tiến trình vùng dừng, dịch vụ nạp lại điểm lưu của vùng đó. Chuyển vùng giữ chỗ trước, tạo vé 15 giây rồi đổi chủ theo phiên bản cho cả nhóm trong một giao dịch. Khi mất phản hồi, dịch vụ đọc lại trạng thái vé trước khi gắn lại nhân vật. Mô hình này chưa hỗ trợ mở rộng ngang.
+
+## Đo sức chứa
+
+Chạy sau khi dựng image dịch vụ. Dùng nhãn cố định trong suốt bài đo và chọn tên nhật ký mới. Một lượt đầy đủ mất khoảng 15 giờ cộng thời gian khởi động. Từng mức có một PostgreSQL tạm giới hạn 1 CPU và 1 GiB RAM. Máy chủ chạy trên 1 CPU và 512 MiB RAM, ngoài tiến trình tạo tải.
+
+```sh
+pnpm verify:world:load --image=hon-kiem-world:local --seconds=1800 --repeat=3 --levels=2,5,10,20,30 --sites=field,gate --log=ladder
+pnpm verify:world:limits artifacts/world-load/ladder.jsonl
+```
+
+Mỗi hàng trong nhật ký có dấu thời gian, mã image, mã bản dựng và danh sách tiêu chí trượt. Lệnh thứ hai chỉ tính lượt Docker từ 30 phút. Cả image và mã dịch vụ phải trùng nhau. Dòng lặp lại chỉ được tính một lần. Giới hạn đề nghị bằng 80% mức cao nhất đạt yêu cầu ba lần liên tiếp ở cả hai tình huống, làm tròn xuống. Nếu chưa xác định được mức an toàn, lệnh trả mã lỗi. Hai lệnh này không sửa cấu hình triển khai.
+
+Khi đọc nhật ký, xem `rewards` để phân biệt số cổng vỡ, phần thưởng đủ công, phần muộn và số quái dọc đường. Để tính sức chứa ở lượt 30 phút, nhóm đánh cổng phải phá được cổng và nhóm đi săn phải hạ được quái. Mọi tài khoản thử đều xuất phát ở 0 XP, 0 tro và không mua đồ.
+
+Sau khi đóng kết nối và ghi xong, công cụ so từng xác nhận máy khách nhận được với phiên bản, XP và tro trong PostgreSQL. Nó cũng tính lại mức tăng từng lần theo loại thưởng và kiểm tra số dư cuối của từng người. `matched` phải bằng `receipts` và `invalid` phải bằng 0. Tổng `stored` có thể cao hơn nếu máy chủ hoàn tất thêm giao dịch trong lúc dừng. Nhật ký chỉ lưu số đếm tổng hợp.
+
+`clockEvents` ghi thời điểm phát hiện mức trễ cao mới vượt ngưỡng, cùng số tick trễ tối đa của bến và hồ. Băng Hồ không có người trong bài này. Nếu cả hai vùng cùng trễ, kiểm tra thêm lịch cấp CPU, tình trạng máy phát tải và máy chủ. `limitedSamples` đếm số mẫu vùng tạm ngừng nhận thêm người.
+
+## Quan sát và phục hồi
+
+- Giữ `/healthz`, `/readyz` và `/metrics` trên mạng nội bộ. `/healthz` kiểm tra tiến trình còn hoạt động. `/readyz` trả 503 khi đang tạm ngừng nhận phiên, khôi phục vùng hoặc dừng dịch vụ. Theo dõi thời gian tick P95/P99 tính bằng ms, số nhân vật, hàng chờ ghi và RSS. Số người có thể bao gồm nhân vật giữ chỗ tạm sau khi mất kết nối. `oldestMs` cho biết tuổi giao dịch chờ lâu nhất. Sau 2 giây chờ, hai vùng tạm dừng và ngừng nhận lệnh. Dịch vụ tiếp tục nếu hàng ghi hồi phục. Lỗi PostgreSQL hoặc chờ quá 10 giây có thể khiến tiến trình thoát. Kiểm tra nhật ký trước khi mở lại.
+- Khi cập nhật, chặn phiên vào mới ở proxy, gửi SIGTERM và chờ tiến trình lưu trạng thái rồi dừng. Thay máy chủ và web đồng bộ, đối chiếu phiên bản rồi mở lại. Khi cần rút bản thử, ngắt đường dẫn `/world/` và chuyển về web mặc định. Giữ database.
+- Sao lưu database bằng `pg_dump -Fc` trước khi cập nhật và định kỳ. Giữ bản sao ngoài máy chủ. Phục hồi bằng `pg_restore --exit-on-error` vào database rỗng, so số nhân vật, biên nhận, phiên bản, số dư và trạng thái cổng trước khi chuyển kết nối. Mỗi lần chạy kiểm tra tạo một database phục hồi mới rồi so nội dung năm bảng `world_character`, `world_receipt`, `world_gate`, `world_region`, `world_crossing`. Bản sao chứa dữ liệu riêng của người chơi, cần giới hạn quyền đọc.
+- Khoản thưởng của cả nhóm và trạng thái kết thúc cổng cùng nằm trong giao dịch. Sau lỗi, kiểm tra `world_receipt` theo nhân vật và nguồn, không trả thêm chỉ vì giao diện chưa kịp báo. Vị trí lưu định kỳ 10 giây và lúc ngắt kết nối. Khi máy chủ dừng đột ngột, vị trí có thể lùi về lần ghi gần nhất.
+
+Xem [kết quả thử](playtest.md) trước khi tăng giới hạn hoặc mở cho nhóm rộng hơn.

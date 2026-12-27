@@ -12,6 +12,10 @@ function Health() {
   const hp = useHud((s) => Math.ceil(s.hp));
   const max = useHud((s) => Math.ceil(s.maxHp));
   const mail = useHud((s) => s.mail);
+  return <HealthBar hp={hp} max={max} mail={mail} />;
+}
+
+export function HealthBar({ hp, max, mail = 0 }: { hp: number; max: number; mail?: number }) {
   const low = hp < max * LOW_HEALTH;
   return (
     <div className={low ? 'health health--low' : 'health'}>
@@ -77,14 +81,18 @@ const GREAT = { hilt: 'M1 6H4M6 4.500V7.500M8 6H24M26 1.500C28.500 3 28.500 9 26
 function Intent() {
   const intent = useHud((s) => s.intent);
   const calls = useHud((s) => s.calls);
+  return <SwordGauge label={INTENT.meaning} value={intent} ready={calls} />;
+}
+
+export function SwordGauge({label,value:intent,ready:calls=false}:{label:string;value:number;ready?:boolean}) {
   return (
     <div className="intent" data-ready={calls}>
-      <svg viewBox="0 0 190 12" role="meter" aria-label={INTENT.meaning} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(intent * 100)} aria-valuetext={calls ? 'Full' : percent(intent)}>
+      <svg viewBox="0 0 190 12" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(intent * 100)} aria-valuetext={calls ? 'Full' : percent(intent)}>
         <path className="intent__hilt" d={GREAT.hilt} />
         <path className="intent__blade" d={GREAT.blade} />
         <path className="intent__blade intent__light" d={GREAT.blade} style={{ clipPath: `inset(-4px ${(1 - intent) * 100}% -4px 0)` }} />
       </svg>
-      <p aria-hidden="true">{INTENT.meaning}</p>
+      <p aria-hidden="true">{label}</p>
     </div>
   );
 }

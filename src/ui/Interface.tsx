@@ -38,7 +38,7 @@ const PLAY_GUARDS = {
   onContextMenu: (event: MouseEvent) => event.preventDefault(),
 };
 
-export function Interface({ game }: { game: PlayableGame | null }) {
+export function Interface({ game, direct, joinWorld }: { game: PlayableGame | null; direct?: boolean; joinWorld?: () => void }) {
   const screen = useHud((s) => s.screen);
   const ladder = useHud((s) => s.ladderOpen);
   const settings = useHud((s) => s.settingsOpen);
@@ -61,7 +61,7 @@ export function Interface({ game }: { game: PlayableGame | null }) {
           {playing && touch && <TouchControls input={game.input} />}
           {screen === 'replay' && <Replay game={game} />}
           <PerfPanel game={game} active={playing || screen === 'title'} />
-          <Fading when={screen === 'title'}>{(open) => <Title {...menu} game={game} open={open} />}</Fading>
+          <Fading when={screen === 'title'}>{(open) => <Title {...menu} direct={direct} joinWorld={joinWorld} game={game} open={open} />}</Fading>
           <Fading when={screen === 'record'}>{(open) => <Record {...menu} game={game} open={open} />}</Fading>
           <Fading when={screen === 'paused'}>{(open) => <Paused {...menu} game={game} open={open} />}</Fading>
           <Fading when={screen === 'picture'}>{(open) => <Picture {...menu} game={game} open={open} />}</Fading>

@@ -1,0 +1,133 @@
+import { current, recipes, type Hero, type Recipe } from './build';
+import { wardenLimit, type Frame } from './protocol';
+import { bellRoad, camps, distance, lakePlaces, marks, places, type Point } from './shore';
+
+export type Destination = [id: string, instruction: string];
+export function wardenStatus(w: Frame['warden']) {
+  if (!w) return 'Có thể gọi';
+  if ('wait' in w) return 'Hồi sau ' + w.wait + ' giây';
+  if (!w.joined && w.count >= wardenLimit) return 'Đã đủ người';
+  return w.count + '/' + wardenLimit + ' đang đánh';
+}
+
+export function nextRecipe(hero: Hero): Recipe | undefined {
+  const owns = (item: Recipe) => hero.owned.includes(item);
+  const mist = current(hero).weapon === 'mist';
+  if (!owns('link')) return 'link';
+  if (!owns('sun') && !owns('mist')) return 'sun';
+  if (!owns('coal') && !owns('pearl')) return mist ? 'pearl' : 'coal';
+  return (['anchor', 'form', 'ink'] as const).find((r) => !owns(r));
+}
+
+export function progressHint(h: Hero) {
+  if (!h.rootKnown) return h.xp < 40 ? 'Nhập môn · ' + h.xp + '/40 XP' : 'Chọn nhánh tại bia hoặc lò rèn';
+  const r = nextRecipe(h);
+  if (!r) return 'Đã mở đủ các bậc tu luyện';
+  const [xp, ash, label] = recipes[r];
+  const name = r === 'sun' ? 'Vũ khí' : r === 'pearl' || r === 'coal' ? 'Bùa hộ thân' : label;
+  const remaining = [xp > h.xp ? xp - h.xp + ' XP' : '', ash > h.ash ? ash - h.ash + ' tro' : ''].filter(Boolean);
+  return name + ' · ' + (remaining.length ? 'Còn ' + remaining.join(' và ') : 'Đã đủ nguyên liệu');
+}
+
+/** A confirmed monster camp is a better destination than the nearest empty one. */
+export function hunt(f: Pick<Frame, 'camps'>, self: Point) {
+  let near = Infinity;
+  let id = '';
+  for (const i of f.camps) {
+    if (!camps[i]) continue;
+    const d = distance(self, camps[i]);
+    if (d < near) {
+      near = d;
+      id = 'camp' + i;
+    }
+  }
+  return id;
+}
+
+export function campStatus(f: Frame, index: number) {
+  const wait = f.campWait?.[index];
+  if (f.camps.includes(index)) return 'Còn quái';
+  return wait ? 'Hồi sau khoảng ' + wait + ' giây' : 'Đang hồi';
+}
+export function quest(h: Hero, f: Frame, self: Point): Destination {
+  const has = (q: string) => h.quests.includes(q);
+  if (f.area === 'lake') {
+    const north = self.z < -15;
+    if (north && bellRoad(f.area, self, h.quests)) return ['shrine', 'Dùng lối tắt về Bến tuyết'];
+    if (has('lake') !== north) return has('lake') ? ['ferry', 'Về bến gọi Thạch Vệ'] : ['shrine', 'Gióng chuông ở Miếu cổ'];
+    if (f.winter && !f.iceOpen) return ['ice', 'Dụ cú nện vào vòng băng'];
+    return f.winter
+      ? ['ice', north ? 'Trở lại qua khe băng' : 'Qua khe băng phía tây']
+      : ['crossing', north ? 'Trở lại qua cầu đá' : 'Qua cầu đá phía đông'];
+  }
+  if (distance(self, places.gate) < 22 && f.gate.phase !== 'rest') {
+    if (f.gate.phase === 'fight') {
+      if (f.gate.creditLeft !== undefined && f.gate.creditLeft <= 10)
+        return ['gate', f.gate.creditLeft ? 'Góp công tiếp · còn ' + f.gate.creditLeft + ' giây' : 'Đánh tiếp để giữ công'];
+      if (f.gate.open) return ['gate', 'Đánh vào cửa đang mở'];
+      return ['gate', current(h).pair.includes('crush') ? 'Phóng Phá Sơn để phá khóa' : 'Chờ mở cửa rồi đánh ba lần'];
+    }
+    return ['gate', 'Tập hợp · né dải sáng'];
+  }
+  if (h.xp < 40 && !has('shrine'))
+    return ['shrine', distance(self, places.shrine) < 8 ? 'Thắp bia để hồi sinh tại đây' : 'Đến bia · hạ quái dọc đường'];
+  const nearby = hunt(f, self);
+  const farm: Destination = nearby
+    ? [
+        nearby,
+        h.xp < 40
+          ? 'Hạ quái · ' + h.xp + '/40 XP'
+          : 'Tích ' + Math.min(h.ash, 36) + '/36 tro · ' + Math.min(h.xp, 180) + '/180 XP',
+      ]
+    : f.gate.phase !== 'rest'
+      ? ['gate', 'Các bãi đang hồi · đến cổng']
+      : ['dummy', 'Chờ quái hồi · luyện đỡ đòn'];
+  if (h.xp < 40) return farm;
+  if (!h.rootKnown)
+    return distance(self, places.forge) < distance(self, places.shrine)
+      ? ['forge', 'Chọn nhánh tại lò rèn']
+      : ['shrine', 'Chọn nhánh tại bia đá'];
+  if (!h.owned.includes('link')) return h.xp < 180 || h.ash < 36 ? farm : ['forge', 'Rèn ô kỹ năng thứ hai'];
+  if (!has('bridge')) return ['bridge', 'Mở đường tắt về bến'];
+  if (!has('bamboo')) return ['grove', 'Nhặt đèn trong Trúc Lâm'];
+  if (!has('gate')) {
+    const east = h.quests.filter((q) => q.startsWith('watch-east')).length;
+    const north = h.quests.filter((q) => q.startsWith('watch-north')).length;
+    const candidates = [...(east < 4 ? [6] : []), ...(north < 4 ? [7] : [])];
+    const active = hunt({ camps: candidates.filter((i) => f.camps.includes(i)) }, self);
+    if (f.gate.phase === 'rest' || east + north > 0)
+      return [active || 'camp' + candidates[0], 'Giữ hai đèn · ' + (east + north) + '/8 quái'];
+    return ['gate', 'Phá cổng hoặc giữ hai đèn'];
+  }
+  if (!has('ferry')) return ['ferry', 'Cắt đèn trên Vong Thuyền'];
+  if (!has('lake')) return ['ferry', 'Theo thuyền tới Băng Hồ'];
+  const rest = f.warden && 'wait' in f.warden;
+  if (!has('warden')) {
+    if (rest) return [nearby || 'boss', 'Thạch Vệ · ' + wardenStatus(f.warden)];
+    return ['boss', f.warden ? 'Thạch Vệ · ' + wardenStatus(f.warden) : 'Gọi Thạch Vệ bên bờ tây'];
+  }
+  const recipe = nextRecipe(h);
+  if (recipe) {
+    const [xp, ash, name] = recipes[recipe];
+    if (h.xp >= xp && h.ash >= ash) return ['forge', recipe === 'sun' ? 'Chọn vũ khí tại lò rèn' : 'Rèn ' + name];
+    return [nearby || (f.gate.phase === 'rest' && !rest ? 'boss' : 'gate'), progressHint(h)];
+  }
+  const train = current(h).pair.some(
+    (k) => (h.mastery[k] >= 48 && !has('test-' + k)) || (h.mastery[k] >= 960 && !has('master-' + k)),
+  );
+  return train
+    ? ['dummy', 'Thử kiếm tại hình nhân']
+    : f.gate.phase === 'rest' && !rest
+      ? ['boss', 'Săn vân kiếm bên bờ tây']
+      : ['gate', 'Phá cổng để lấy vân kiếm'];
+}
+
+/** Manual pins across the lake must also lead through the open pass. */
+export function direction(f: Frame, id: string, self: Point) {
+  const target = marks(f.area)[id];
+  if (f.area !== 'lake' || !target) return target;
+  const pass = f.winter ? lakePlaces.ice : lakePlaces.crossing;
+  if (target !== pass && target.z < -15 === self.z < -15) return target;
+  if (!f.iceOpen) return pass;
+  return { ...pass, z: self.z < -15 ? -8 : -22 };
+}

@@ -1,0 +1,233 @@
+import { WorldLink } from '../net/world';
+import { WorldView } from '../render/worldView';
+import type { LoadedAssets } from '../render/assets';
+import { key, neutral, type Effect, type Reply } from '../world/protocol';
+import { distance, pt, type Point } from '../world/shore';
+import { Soundscape } from '../audio/Soundscape';
+import type { Cue } from '../audio/cues';
+import { level } from '../world/build';
+
+import { InputController } from './input';
+import { hud } from '../ui/store';
+
+export class WorldApp {
+  private stop = new AbortController();
+  private view?: WorldView;
+  private frame = 0;
+  readonly input: InputController;
+  private slashing = false;
+  private now = 0;
+  private since = 0;
+
+  private axes = pt(0, 0);
+  private hidden = document.hidden;
+  private lost = false;
+  private modal = true;
+  private sound: Soundscape;
+  private audible: 'full' | 'soft' = 'full';
+  private lastLevel = 1;
+  private lastRumble = 0;
+  readonly link: WorldLink;
+  set menu(open: boolean) {
+    this.modal = open;
+    this.updateControls();
+  }
+  private updateControls() {
+    const enabled = !this.modal && !this.hidden && !this.lost;
+    if (this.input.enabled === enabled) return;
+    this.release();
+    this.input.enabled = enabled;
+  }
+  private release = () => {
+    this.input.release();
+    this.slashing = false;
+    this.axes = pt(0, 0);
+    this.link.input(neutral());
+  };
+  get mute() {
+    return this.sound.level === 'off';
+  }
+  set mute(muted: boolean) {
+    this.sound.setLevel(muted ? 'off' : this.audible);
+  }
+  goal = 'grove';
+
+  constructor(
+    private host: HTMLElement,
+    receive: (msg: Reply) => void,
+    state: (s: string) => void,
+    private shortcut: (k: string) => void,
+  ) {
+    const settings = hud.get().settings;
+    this.sound = new Soundscape(settings.sound);
+    if (settings.sound !== 'off') this.audible = settings.sound;
+    this.sound.setOutput(settings.output);
+    this.sound.setVolumes(0, settings.effects / 100);
+    this.input = new InputController(host, {
+      onPause: () => shortcut('Escape'),
+      onSound: () => shortcut('mute'),
+      onPadLost: () => this.input.release(),
+      onDevice: (pad) => hud.set({ pad }),
+      onPadPress: this.sound.wake,
+      onDebug: () => {},
+      onPicture: () => {},
+      onLook: () => {},
+      onBiome: () => {},
+    });
+    this.input.bind(settings.keys);
+    this.input.precise = settings.precise;
+    this.link = new WorldLink((msg) => {
+      if (msg.op === 'frame' && !this.lost && !this.hidden) {
+        const self = this.link.actors.get(this.link.me);
+        if (self) {
+          // Reserve the sound and particle budgets for this player's actions first.
+          msg.events.sort((a, b) => Number(!!a.remote) - Number(!!b.remote) || distance(a, self) - distance(b, self));
+          this.view?.receive(msg, self);
+          this.feedback(self, msg.events, msg.area === 'lake' && msg.winter);
+        }
+      }
+      if (msg.op === 'welcome') this.view?.motion.reset();
+      if (msg.op === 'welcome' || msg.op === 'hero') {
+        const n = level(msg.hero.xp);
+        if (msg.op === 'hero' && n > this.lastLevel) this.sound.effect({ sound: 'rank' }, 0, 'spring');
+        this.lastLevel = n;
+      }
+      receive(msg);
+    }, state);
+  }
+  async start(assets: LoadedAssets, progress: (p: number) => void, graphics: (lost: boolean) => void) {
+    const signal = this.stop.signal;
+    // The development mount check can stop the first engine before it owns any assets.
+    await Promise.resolve();
+    if (signal.aborted) return;
+    void this.sound
+      .prepare()
+      .then(this.sound.wake)
+      .catch(() => {});
+    this.view = await WorldView.start(this.host, assets, signal, progress, hud.get().settings);
+    if (signal.aborted) {
+      this.view.dispose();
+      return;
+    }
+    this.host.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
+    this.hidden = document.hidden;
+    const visibility = () => {
+      const paused = this.hidden || this.lost;
+      this.sound.sleep(paused);
+      this.updateControls();
+      if (!paused) {
+        this.view?.resume(this.link);
+        this.now = performance.now();
+      }
+    };
+    this.view.watchContext(signal, (lost) => {
+      this.lost = lost;
+      visibility();
+      graphics(lost);
+    });
+    window.addEventListener('blur', this.release, { signal });
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        this.hidden = document.hidden;
+        visibility();
+      },
+      { signal },
+    );
+    this.now = performance.now();
+    this.frame = requestAnimationFrame(this.loop);
+  }
+  join(take = false) {
+    this.sound.wake();
+    this.link.connect(take);
+  }
+  private feedback(self: Point, events: Effect[], winter: boolean) {
+    if (this.hidden || !events.length) return;
+    const seen = new Set<string>();
+    for (const e of events) {
+      const d = distance(e, self),
+        local = !e.remote && d < 0.8;
+      if (d > 12 || (e.remote && e.type === 'soul')) continue;
+      const sound: Cue['sound'] =
+        e.type === 'parry'
+          ? 'catch'
+          : e.type === 'swing'
+            ? 'slash'
+            : e.type === 'hit'
+              ? e.hurt && !e.remote
+                ? 'hurt'
+                : 'cut'
+              : e.type === 'heal'
+                ? 'gain'
+                : e.type === 'soul'
+                  ? 'soul'
+                  : e.type === 'dash'
+                    ? 'dash'
+                    : e.type === 'cast'
+                      ? 'volley'
+                      : e.type === 'death'
+                        ? 'ash'
+                        : e.type === 'fall'
+                          ? 'cleave'
+                          : 'bolt';
+      if (seen.has(sound)) continue;
+      seen.add(sound);
+      this.sound.effect(
+        {
+          sound,
+          x: e.x,
+          gain: local ? 1 : Math.max(0.12, 0.64 - d * 0.05) * (e.remote ? 0.34 : 1),
+          rate: e.type === 'parry' ? (e.amount ? 2.55 : 2.05) : 1,
+        },
+        self.x,
+        winter ? 'winter' : 'spring',
+      );
+      if (local && (e.type === 'parry' || e.hurt) && this.now - this.lastRumble > 120 && hud.get().settings.rumble) {
+        this.lastRumble = this.now;
+        this.input.rumble(e.type === 'parry' ? 0.62 : 0.33);
+      }
+    }
+  }
+  private loop = (now: number) => {
+    const dt = Math.max(0, Math.min(0.08, (now - this.now) / 1000));
+    this.now = now;
+    this.frame = requestAnimationFrame(this.loop);
+    if (this.hidden || this.lost) return;
+    if (this.link.me) {
+      this.input.poll(dt);
+      if (this.input.enabled) {
+        const sample = this.input.sample();
+        if (sample.formation) this.shortcut('interact');
+        else if (sample.wheel) this.shortcut('map');
+        else if (sample.myriad) this.shortcut('party');
+        else if (sample.cycleTarget) this.shortcut('forge');
+        if (this.input.enabled) {
+          this.axes = pt(sample.moveX, sample.moveZ);
+          const keys =
+            (sample.dash ? key.dash : 0) |
+            (sample.volley ? key.cast : 0) |
+            (sample.toggleAuto ? key.auto : 0) |
+            (sample.slash && !this.slashing ? key.slash : 0);
+          this.slashing = sample.slash;
+          if (keys || now - this.since >= 48) {
+            const data = { ...this.axes, keys };
+            const seq = this.link.input(data);
+            const self = this.link.actors.get(this.link.me);
+            if (keys && self && this.link.frame)
+              this.view?.motion.press(seq, data, performance.now(), this.link.frame, self, this.link.actors.values());
+            this.since = now;
+          }
+        }
+      }
+    }
+    this.view?.draw(this.link, dt, this.axes, this.goal);
+  };
+  dispose() {
+    this.input.dispose();
+    this.stop.abort();
+    cancelAnimationFrame(this.frame);
+    this.link.dispose();
+    this.view?.dispose();
+    this.sound.dispose();
+  }
+}

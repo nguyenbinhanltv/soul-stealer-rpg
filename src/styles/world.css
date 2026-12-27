@@ -1,0 +1,459 @@
+/* The title, HUD, menus and touch controls inherit the game's own layout and breakpoints. */
+.world-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.world-stage canvas + canvas {
+  pointer-events: none;
+}
+.world-entry .title__start {
+  margin-block: clamp(10px, 3vh, 26px);
+}
+.world-entry__fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: 100%;
+}
+.world-entry input {
+  pointer-events: auto;
+  background: none;
+  border: none;
+  padding: 6px 0;
+  width: min(280px, 100%);
+  color: var(--text);
+  font: 500 24px var(--display);
+  text-shadow: inherit;
+  border-bottom: 1px solid var(--text-soft);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.world-entry input::placeholder {
+  color: var(--text-soft);
+}
+.world-entry input:focus {
+  outline: none;
+  box-shadow: none;
+  border-color: currentColor;
+}
+.world-entry__note {
+  grid-area: season;
+  color: var(--text-soft);
+  font-size: 13px;
+}
+.world-count {
+  font-size: 13px;
+  color: var(--text-soft);
+  padding: 0 9px 8px;
+}
+.world-track i {
+  display: inline-block;
+  font-style: normal;
+}
+.world-actions,
+.world-message {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  max-width: 90%;
+  width: max-content;
+  text-align: center;
+}
+.world-actions {
+  bottom: calc(var(--bottom) + 142px);
+}
+.world-actions .button {
+  color: var(--text);
+  font-size: 22px;
+}
+.world-message {
+  bottom: 33%;
+  background: linear-gradient(90deg, transparent, rgb(var(--ink) / 0.8) 18%, rgb(var(--ink) / 0.8) 82%, transparent);
+  padding: 8px 38px;
+}
+.world-panel .settings__part {
+  display: grid;
+  gap: 12px;
+}
+.world-panel .settings__part > p:not(.settings__label),
+.world-recipe p {
+  color: var(--text-soft);
+  line-height: 1.65;
+}
+.world-panel .settings__part > .button {
+  justify-self: start;
+}
+.world-panel h3 {
+  font-size: 26px;
+  margin-top: 6px;
+}
+.world-panel .choice {
+  flex-wrap: wrap;
+}
+.world-panel .choice__option:disabled {
+  opacity: 0.56;
+  cursor: default;
+}
+.world-panel .choice__option:disabled[aria-pressed='true'] {
+  opacity: 1;
+}
+.world-panel .world-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+.world-row .button {
+  font-size: 23px;
+}
+.world-pair {
+  flex-wrap: wrap;
+  gap: 5px 20px;
+}
+.world-pair b {
+  font-weight: 400;
+}
+.world-pair .choice__option {
+  min-height: 40px;
+}
+.world-recipe {
+  border-top: 1px solid var(--rule);
+  padding-block: 10px 2px;
+  flex-wrap: nowrap;
+}
+.world-recipe b {
+  font-size: 16px;
+  font-weight: 400;
+}
+.world-recipe button,
+.world-panel .settings__part > .choice__option {
+  justify-self: start;
+  min-height: 40px;
+  flex-shrink: 0;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  color: var(--text);
+}
+.world-panel .controls {
+  width: 100%;
+}
+.world-atlas {
+  width: min(100%, 560px);
+  justify-self: center;
+  max-height: clamp(224px, 48vh, 406px);
+  color: var(--text);
+  user-select: none;
+}
+.world-atlas__point {
+  cursor: pointer;
+}
+.world-atlas__point text {
+  font: 500 10px var(--body);
+  stroke: rgb(var(--ink) / 0.95);
+  stroke-width: 3px;
+  paint-order: stroke;
+  stroke-linejoin: round;
+  fill: currentColor;
+}
+.world-atlas__point:hover {
+  color: white;
+}
+.world-atlas__point:hover text {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.world-atlas__goal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.world-atlas__goal span:first-child {
+  color: var(--text);
+}
+.world-atlas__key {
+  text-align: center;
+  font-size: 13px;
+}
+.world-atlas__key span {
+  color: #8dd7cb;
+}
+@media (max-width: 900px), (max-height: 560px) {
+  .world-actions {
+    bottom: calc(var(--bottom) + 108px);
+  }
+  .world-entry input {
+    width: min(200px, 100%);
+    font-size: 20px;
+  }
+}
+@media (max-width: 620px) {
+  .world-entry .title__start {
+    column-gap: 18px;
+  }
+  .world-entry .controls {
+    display: none;
+  }
+  .world-entry__note {
+    font-size: 12px;
+  }
+  .world-actions {
+    bottom: 28%;
+  }
+  .world-actions .button {
+    font-size: 19px;
+  }
+  .world .rank__title {
+    flex-wrap: wrap;
+  }
+  .world .rank__name {
+    overflow-wrap: anywhere;
+  }
+  .world-recipe {
+    gap: 10px;
+  }
+}
+@media (max-height: 480px) {
+  .world-entry .title__start {
+    gap: 6px 16px;
+    margin-block: 6px;
+  }
+  .world-entry .controls {
+    display: none;
+  }
+  .world-entry .title__sub {
+    margin-top: 0;
+  }
+  .world-entry input {
+    width: 145px;
+  }
+  .world-actions {
+    bottom: 29%;
+  }
+  .world-actions .button {
+    font-size: 18px;
+  }
+}
+@media (max-width: 620px) and (min-height: 560px) {
+  .world[data-touch='true'] .world-actions {
+    bottom: max(34%, 294px);
+  }
+}
+.world .note {
+  white-space: normal;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.world-panel .choice__option:disabled {
+  color: var(--text-soft);
+  opacity: 0.78;
+}
+
+.world-restore {
+  color: var(--text);
+  pointer-events: auto;
+  margin-inline-start: 10px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  padding-block: 5px;
+}
+.world .rank__name {
+  pointer-events: auto;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.world .rank__name:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.world-panel .world-code {
+  user-select: text;
+  -webkit-user-select: text;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: none;
+  width: min(100%, 390px);
+  padding: 8px 0;
+}
+.world-journal {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.world-journal li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 6px 18px;
+  border-bottom: 1px solid var(--rule);
+  padding: 12px 0;
+}
+.world-journal time,
+.world-journal li span:last-child {
+  font-size: 13px;
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 620px) {
+  .world-journal li {
+    grid-template-columns: 1fr auto;
+  }
+  .world-journal li span:first-of-type {
+    grid-column: 1/-1;
+    grid-row: 1;
+  }
+}
+
+/* Only buttons in the HUD capture touches. Let the rest of the left half reach the move stick. */
+.world[data-touch='true'] .hud:not([inert]) {
+  z-index: 1;
+}
+.world .world-message {
+  z-index: 2;
+}
+
+.world .boss {
+  animation-delay: 0ms;
+  animation-duration: 320ms;
+}
+.world .boss__line {
+  line-height: 1.45;
+}
+.world .wave__detail {
+  text-align: left;
+}
+@media (max-width: 620px) {
+  .world .boss__name {
+    font-size: 24px;
+  }
+  .world .boss__line {
+    font-size: 12px;
+  }
+  .world .rank__goal {
+    max-width: 100%;
+  }
+}
+
+.world-panel[inert] {
+  visibility: hidden;
+}
+.world-panel__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+}
+.world-panel__heading [role='status'] {
+  color: var(--text-soft);
+  font-size: 13px;
+  line-height: 1.4;
+  flex: 1 1 172px;
+  overflow-wrap: anywhere;
+}
+.world-panel__heading [role='status']:empty {
+  display: none;
+}
+/* Keep the second sword under the thumb when the first selection is acknowledged. */
+@media (max-width: 440px) {
+  .world-panel__heading {
+    column-gap: 10px;
+  }
+  .world-panel__heading [role='status'] {
+    flex-basis: 96px;
+    min-width: 0;
+  }
+}
+
+/* In portrait the thumb cluster lifts the vitals into the middle of a short screen. */
+.world[data-touch='true'] .world-actions .button {
+  min-height: 40px;
+}
+@media (max-width: 620px) and (min-height: 440px) and (max-height: 729px) {
+  .ui.world[data-touch='true'] {
+    --thumb: clamp(58px, 10.7vh, 72px);
+  }
+  .ui.world[data-touch='true'] .hud__bottom {
+    bottom: calc(var(--deck) - 88px);
+  }
+  .world[data-touch='true'] .world-actions {
+    bottom: auto;
+    right: var(--right);
+    left: auto;
+    top: calc(var(--top) + 112px);
+    transform: none;
+    max-width: 42%;
+    justify-content: end;
+    text-align: right;
+  }
+  .world .rank__title {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .world .rank__name {
+    min-width: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .world .rank__meaning {
+    flex-shrink: 0;
+  }
+  .world .hud__top:has(.boss) .rank__power {
+    display: none;
+  }
+  .world .hud__top:has(.boss) .wave__marks {
+    display: none;
+  }
+  .world .hud__top:has(.boss) .rank {
+    margin-top: 3px;
+  }
+  .world .boss {
+    margin-top: 6px;
+  }
+}
+@media (max-width: 620px) and (max-height: 375px) {
+  .world[data-touch='true'] .world-actions {
+    bottom: calc(var(--bottom) + 72px);
+    max-width: 38%;
+  }
+  .world[data-touch='true'] .world-actions .button {
+    min-height: 36px;
+  }
+}
+
+.world-camps summary {
+  cursor: pointer;
+  padding-block: 10px;
+}
+.world-camps button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--text-soft);
+}
+.world-camps button span:last-child {
+  text-align: right;
+  margin-left: auto;
+  font-size: 13px;
+}
+.world-camps button:is(:hover, [aria-pressed='true']) {
+  color: var(--text);
+}
+.world-camps button[aria-pressed='true'] span:first-child {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}

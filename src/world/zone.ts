@@ -1,0 +1,993 @@
+import { BLADES, ENEMIES, PARRY, PLAYER, SLASH } from '../game/config';
+import { bladeTier, canSpread, current, resolveHero, type Area, type Family, type Hero, type Reward } from './build';
+import {
+  actor,
+  gateDamage,
+  gateRank,
+  participationWindow,
+  player,
+  recentCredit,
+  recordBeat,
+  resolveHits,
+  type Contribution,
+  type Fighter,
+  type Hit,
+  type Marks,
+} from './hits';
+import {
+  fallTicks,
+  greetingClip,
+  HZ,
+  key,
+  neutral,
+  wardenLimit,
+  type Effect,
+  type Frame,
+  type GateInfo,
+  type Pose,
+} from './protocol';
+import {
+  bruteCamp,
+  camps,
+  constrain,
+  distance,
+  fallLength,
+  lakePlaces,
+  move,
+  offset,
+  origin,
+  places,
+  safe,
+  toward,
+  trees,
+  underBamboo,
+  winterCamps,
+  type Point,
+} from './shore';
+import { follow, guardAt, perfect } from './timing';
+import { threatened, windup } from './telegraph';
+
+type EnemyKind = 'husk' | 'wisp' | 'brute' | 'warden' | 'gate' | 'dummy';
+type Mob = Pose & {
+  kind: EnemyKind;
+  home: Point;
+  target: string;
+  next: number;
+  lock: number;
+  born: number;
+  respawn: number;
+  child: boolean;
+  extras: boolean;
+  reserveFor?: number;
+  reserveSlot?: number;
+  credit: Record<string, Contribution>;
+  circle?: { members: string[]; untouched: string[] };
+};
+type Stalk = { angle: number; lands: number; owner: string; back: number };
+type Missile = Point & { owner: string; family: Family; target: string; power: number; expires: number };
+export type Grants = Record<string, Reward>;
+export type GateState = {
+  phase: GateInfo['phase'];
+  end: number;
+  layer: number;
+  cracks: number;
+  marks: Record<string, Marks>;
+  id: string;
+  breath: number;
+  broken: boolean;
+  opens: number;
+  hp: number;
+  max: number;
+  shards: number;
+};
+export type Settlement = { grants: Grants; gate?: GateState };
+export type ZoneState = {
+  area: Area;
+  epoch: string;
+  serial: number;
+  bossReady: number;
+  iceUntil: number;
+  stalks: Stalk[];
+  mobs: Mob[];
+  gate: GateState;
+};
+export const emptyGate = (): GateState => ({
+  phase: 'ready',
+  end: 0,
+  layer: 1,
+  cracks: 0,
+  marks: {},
+  id: '',
+  breath: 0,
+  broken: false,
+  opens: 0,
+  hp: 0,
+  max: 0,
+  shards: 0,
+});
+const sec = (n: number) => Math.round(n * HZ);
+const campRespawn = sec(75);
+// The first-zone Brute guards a regular camp. Keep the lake's 330 HP encounter intact.
+const groveBruteHP = 220;
+const here = ({ x, z }: Point) => ({ x, z });
+const alive = (p: Fighter) => !p.dead && p.hp > 0;
+const strikes = (p: Point, angle: number, target: Point, arc: number) => Math.cos(angle - toward(p, target)) >= Math.cos(arc);
+export const eligible = (f: Fighter, e: Point, t: number) => distance(f, e) <= 24 && f.lastActive >= t - sec(15);
+export function equip(p: Fighter, h: Hero) {
+  p.hero = h;
+  const exhausted = p.stats.poise - p.poise;
+  p.stats = resolveHero(h);
+  p.poise = Math.max(0, p.stats.poise - exhausted);
+  p.max = p.stats.max;
+  p.hp = Math.min(p.hp, p.max);
+  p.name = h.name;
+  p.style = h.style;
+}
+
+export class Zone {
+  readonly people = new Map<string, Fighter>();
+  get online() {
+    let count = 0;
+    for (const p of this.people.values()) if (p.session) count++;
+    return count;
+  }
+  readonly mobs = new Map<string, Mob>();
+  readonly events: Effect[] = [];
+  /** Recipients who should not wait up to three extra ticks for the normal snapshot. */
+  readonly urgent = new Set<string>();
+  private readonly audience = new WeakMap<Effect, string | Map<string, number>>();
+  readonly settlements: Settlement[] = [];
+  readonly stalks: Stalk[] = [];
+  readonly flying: Missile[] = [];
+  readonly hits = new Map<Mob, Hit[]>();
+  gate = emptyGate();
+  deaths = 0;
+  t = 0;
+  winter = true;
+  iceUntil = 0;
+  get iceOpen() {
+    return !this.winter || this.iceUntil > this.t;
+  }
+  activeCamps: number[] = [];
+  campWait?: number[];
+  private serial = 0;
+  private readonly crowdedSince = new Map<number, number>();
+  private readonly busyCamps = new Map<number, number>();
+  private standing = new Map<string, number>();
+  private groveRespawn?: Mob;
+  private bossReady = 0;
+  private warden?: Mob;
+  constructor(
+    readonly area: Area,
+    readonly epoch: string,
+  ) {
+    const sites = area === 'shore' ? camps : winterCamps;
+    for (const [i, c] of sites.entries()) {
+      // Swap one Husk in place to preserve camp size and stable spawn IDs.
+      const hasBrute = area === 'lake' || i === bruteCamp;
+      for (let j = 0; j < 4; j++) this.spawn(j === 3 ? 'wisp' : hasBrute && j === 2 ? 'brute' : 'husk', offset(c, j * 1.57, 2.4));
+      // Keep the original spawn order, including the first two reserves, for saved encounter IDs.
+      if (i === 1 || i === 6)
+        for (let j = 0; j < 4; j++) {
+          const reserve = this.spawn('husk', offset(c, j * 1.57, 7));
+          reserve.extras = true;
+          reserve.reserveFor = i;
+          reserve.reserveSlot = j;
+        }
+    }
+    if (area === 'lake') this.spawn('brute', offset(lakePlaces.ice, 0, 6));
+    if (area === 'shore') {
+      this.spawn('dummy', places.dummy);
+      for (const _ of trees) this.stalks.push({ angle: 0, lands: 0, owner: '', back: 0 });
+    }
+  }
+  join(id: string, h: Hero, pos: Point = origin) {
+    const p = player(id, h, pos);
+    if (distance(p, origin) < 1) {
+      for (let i = 0; i < 24 && [...this.people.values()].some((other) => distance(other, p) < 1.6); i++) {
+        Object.assign(p, offset(origin, 1.57 + i * 2.4, 2.6 + Math.floor(i / 6) * 1.7));
+      }
+    }
+    this.people.set(id, p);
+    return p;
+  }
+  remove(id: string) {
+    this.people.delete(id);
+    this.flying.splice(0, this.flying.length, ...this.flying.filter((m) => m.owner !== id));
+  }
+  /** Base camps are deterministic. Only store changed spawns and event enemies. */
+  snapshot(): ZoneState {
+    return structuredClone({
+      area: this.area,
+      epoch: this.epoch,
+      serial: this.serial,
+      bossReady: this.bossReady,
+      iceUntil: this.iceUntil,
+      stalks: this.stalks,
+      gate: this.gate,
+      mobs: [...this.mobs.values()].filter(
+        (m) =>
+          m.child ||
+          m.kind === 'gate' ||
+          m.kind === 'warden' ||
+          m.born ||
+          m.target ||
+          m.hp !== m.max ||
+          m.warn ||
+          Object.keys(m.credit).length,
+      ),
+    });
+  }
+  static resume(state: ZoneState, tick: number) {
+    const z = new Zone(state.area, state.epoch);
+    z.t = tick;
+    z.serial = Math.max(z.serial, state.serial);
+    z.bossReady = state.bossReady;
+    z.iceUntil = state.iceUntil;
+    z.gate = state.gate;
+    z.stalks.splice(0, z.stalks.length, ...state.stalks);
+    for (const m of state.mobs) {
+      // Older checkpoints have a Husk in the grove Brute's slot. Finish
+      // any active fight and respect the saved cooldown before replacing it.
+      const base = z.mobs.get(m.id);
+      if (z.area === 'shore' && base?.kind === 'brute' && m.kind === 'husk') {
+        if (m.hp === m.max && !m.target && !m.warn && !Object.keys(m.credit).length) {
+          base.born = m.born;
+          base.next = m.next;
+          continue;
+        }
+        z.groveRespawn = base;
+      }
+      if (m.kind === 'warden') {
+        m.circle ??= { members: [], untouched: [] };
+        z.warden = m;
+      }
+      if (m.extras && m.reserveFor === undefined) m.reserveFor = z.mobs.get(m.id)?.reserveFor;
+      // Checkpoints can omit untouched reserves. Recover each slot from its
+      // position for snapshots written before the two packs opened separately.
+      if (m.reserveFor !== undefined && m.reserveSlot === undefined) {
+        const center = (state.area === 'shore' ? camps : winterCamps)[m.reserveFor];
+        const octant = (Math.round((toward(center, m.home) * 4) / Math.PI) + 8) % 8;
+        m.reserveSlot = (octant % 2) * 4 + Math.floor(octant / 2);
+      }
+      // Never release an expired telegraph on players who have just reconnected.
+      if (m.warn && m.warn <= tick) {
+        m.warn = 0;
+        m.next = tick + HZ;
+      }
+      z.mobs.set(m.id, m);
+    }
+    return z;
+  }
+  private spawn(kind: EnemyKind, home: Point, child = false): Mob {
+    const id = 'm' + ++this.serial;
+    const hp = kind === 'dummy' ? 999 : kind === 'brute' && this.area === 'shore' ? groveBruteHP : ENEMIES[kind].hp;
+    const mob: Mob = {
+      ...actor(id, kind, home, hp),
+      kind,
+      home: here(home),
+      target: '',
+      next: this.t + sec(1),
+      lock: 0,
+      born: this.t,
+      respawn: 0,
+      child,
+      extras: false,
+      credit: {},
+    };
+    this.mobs.set(id, mob);
+    return mob;
+  }
+  private source(m: Mob) {
+    return this.epoch + '/' + this.area + '/' + m.id + '/' + m.born;
+  }
+  private enabled(m: Mob) {
+    return !m.extras || (this.busyCamps.get(m.reserveFor ?? -1) ?? 0) > (m.reserveSlot ?? 0);
+  }
+  visible(m: Mob) {
+    return m.hp > 0 && (this.enabled(m) || !!m.target || !!m.warn);
+  }
+  private openReserves(index: number, center: Point, count: number) {
+    const current = this.busyCamps.get(index) ?? 0;
+    if (count <= current) return;
+    this.busyCamps.set(index, count);
+    const reserves = [...this.mobs.values()].filter((m) => m.reserveFor === index);
+    for (let j = current; j < count; j++) {
+      let mob = reserves.find((m) => m.reserveSlot === j);
+      if (!mob) {
+        const angle = ((j % 4) * Math.PI) / 2 + (j >= 4 ? Math.PI / 4 : 0);
+        mob = this.spawn(j % 4 === 3 ? 'wisp' : 'husk', offset(center, angle, 7));
+        mob.extras = true;
+        mob.reserveFor = index;
+        mob.reserveSlot = j;
+      }
+      // Use the regular spawn check and warning. Never reset a live encounter
+      // or shorten a defeated reserve's cooldown when players re-enter.
+      if (mob.hp === mob.max && !mob.target && !mob.warn) {
+        mob.hp = 0;
+        mob.respawn = this.t;
+      }
+    }
+  }
+  private updateCamps() {
+    const active = [...this.people.values()].filter((p) => p.session && alive(p) && p.lastActive >= this.t - sec(15));
+    const sites = this.area === 'shore' ? camps : winterCamps;
+    for (const [index, center] of sites.entries()) {
+      if (active.length < 6 || active.filter((p) => distance(p, center) < 16).length < 6) {
+        this.crowdedSince.delete(index);
+        this.busyCamps.delete(index);
+        continue;
+      }
+      const start = this.crowdedSince.get(index) ?? this.t;
+      this.crowdedSince.set(index, start);
+      if (this.t - start >= sec(30)) this.openReserves(index, center, 8);
+      else if (!this.busyCamps.has(index) && this.t - start >= HZ) {
+        // A moving crowd clears the four regular enemies long before the
+        // sustained-crowd timer elapses. A recent local kill opens one pack.
+        const recent = [...this.mobs.values()].some(
+          (m) => !m.extras && !m.child && !m.hp && m.respawn - campRespawn > this.t - sec(5) && distance(center, m.home) < 8,
+        );
+        if (recent) this.openReserves(index, center, 4);
+      }
+    }
+    if (this.area !== 'shore') return;
+    this.activeCamps = [];
+    const wait = camps.map((center, index) => {
+      let first = Infinity;
+      for (const m of this.mobs.values()) {
+        if (m.child || distance(center, m.home) >= 8) continue;
+        if (this.visible(m)) {
+          this.activeCamps.push(index);
+          return 0;
+        }
+        if (m.respawn && this.enabled(m)) first = Math.min(first, m.respawn);
+      }
+      // A player standing on the spawn point can still postpone the return.
+      return Number.isFinite(first) ? Math.max(1, Math.ceil((first - this.t) / HZ)) : 0;
+    });
+    this.campWait = wait.some(Boolean) ? wait : undefined;
+  }
+  private emit(
+    type: Effect['type'],
+    p: Point,
+    amount?: number,
+    to?: Point,
+    family?: Family,
+    viewer?: string | Map<string, number>,
+  ) {
+    const e: Effect = { ...here(p), type, amount, to: to ? here(to) : undefined, family };
+    if ('kind' in p && p.kind === 'ronin' && 'id' in p && typeof p.id === 'string') {
+      viewer = p.id;
+      if (type === 'hit') e.hurt = true;
+      if (type === 'hit' || type === 'parry') this.urgent.add(p.id);
+    }
+    if (viewer) this.audience.set(e, viewer);
+    this.events.push(e);
+  }
+  effectsFor(p: Fighter, after?: Effect) {
+    const events: Effect[] = [];
+    for (let i = after ? this.events.indexOf(after) + 1 : 0; i < this.events.length; i++) {
+      const e = this.events[i];
+      if (distance(p, e) >= 35) continue;
+      const owner = this.audience.get(e);
+      if (!owner || owner === p.id) events.push(e);
+      else if (typeof owner !== 'string' && owner.has(p.id)) events.push({ ...e, amount: owner.get(p.id) });
+      else events.push({ ...e, remote: true });
+    }
+    return events;
+  }
+  private animate(p: Pose, anim: string, duration: number) {
+    p.anim = anim;
+    p.until = this.t + duration;
+  }
+  private hit(m: Mob, p: Fighter, power: number, family?: Family, support = false) {
+    if (m.circle && !m.circle.members.includes(p.id)) return;
+    const list = this.hits.get(m) ?? [];
+    list.push({ from: p, power: Math.max(1, Math.round(power)), family, support });
+    this.hits.set(m, list);
+  }
+  private targets(p: Fighter, reach: number) {
+    const nearby: Mob[] = [];
+    for (const m of this.mobs.values())
+      if (
+        this.visible(m) &&
+        distance(p, m) <= reach + (m.kind === 'gate' ? 1.6 : 0) &&
+        (m.kind !== 'dummy' || p.train > this.t) &&
+        (!m.circle || m.circle.members.includes(p.id))
+      )
+        nearby.push(m);
+    return nearby.sort((a, b) => distance(a, p) - distance(b, p) || a.id.localeCompare(b.id));
+  }
+  private cut(p: Fighter) {
+    const extra = p.combo === 3 && p.hero.owned.includes('form'),
+      sweep = extra && current(p.hero).sweep;
+    let connected = false;
+    for (const m of this.targets(p, extra && !sweep ? 4 : 3)) {
+      if (!strikes(p, p.attackFace, m, sweep ? Math.PI : extra ? 0.65 : SLASH.halfAngle)) continue;
+      this.hit(m, p, p.power);
+      connected = true;
+    }
+    if (connected && p.branch && p.stats.skills.includes('flow')) p.dash = Math.max(this.t, p.dash - sec(0.4));
+    this.emit('swing', p, p.combo, offset(p, p.attackFace, 2.8));
+    if (this.area === 'shore')
+      trees.forEach((b, i) => {
+        if (distance(p, b) < 3.5 && strikes(p, p.attackFace, b, 1.45)) this.fell(i, p.id, p.attackFace);
+      });
+  }
+  private fell(i: number, id: string, angle: number) {
+    const stalk = this.stalks[i];
+    if (stalk.back > this.t) return;
+    stalk.angle = angle;
+    stalk.lands = this.t + fallTicks(!id);
+    stalk.owner = id;
+    stalk.back = this.t + sec(45);
+  }
+  private bamboo() {
+    this.stalks.forEach((s, i) => {
+      if (s.lands !== this.t) return;
+      const b = trees[i],
+        end = offset(b, s.angle, fallLength),
+        owner = this.people.get(s.owner);
+      this.emit('fall', b, undefined, end);
+      for (const m of this.mobs.values())
+        if (this.visible(m) && underBamboo(b, s.angle, m)) {
+          if (owner) this.hit(m, owner, 55, undefined, true);
+          else m.hp = Math.max(1, m.hp - 55);
+        }
+      if (!s.owner)
+        for (const f of this.people.values()) {
+          if (!alive(f) || !underBamboo(b, s.angle, f)) continue;
+          f.combat = this.t + sec(5);
+          this.hurt(f, 15);
+        }
+    });
+  }
+  private cast(p: Fighter) {
+    const targets = this.targets(p, 17);
+    if (!targets.length) return;
+    p.cast = this.t + sec(3.5);
+    this.animate(p, 'cast', 18);
+    const preset = current(p.hero);
+    const split = preset.spread && canSpread(p.hero) && targets.length > 1;
+    preset.pair.forEach((family, i) => {
+      const m = targets[split ? i : 0];
+      const tier = bladeTier(p.souls, i);
+      const power = BLADES[family].damage * (1 + (tier - 1) * 0.35) * (this.t < p.still ? 1.25 : 1);
+      this.flying.push({ ...here(p), owner: p.id, family, target: m.id, expires: this.t + sec(1), power });
+      this.emit('cast', p, tier, m, family);
+    });
+  }
+  private missiles() {
+    for (let i = this.flying.length - 1; i >= 0; i--) {
+      const b = this.flying[i],
+        m = this.mobs.get(b.target),
+        p = this.people.get(b.owner);
+      if (m && p && this.visible(m) && alive(p) && this.t <= b.expires) {
+        const step = BLADES[b.family].speed / HZ;
+        if (distance(b, m) > step + 0.4) {
+          Object.assign(b, offset(b, toward(b, m), step));
+          continue;
+        }
+        const stop = b.family === 'pierce' && m.kind === 'wisp' && m.warn > this.t;
+        if (stop) {
+          m.warn = 0;
+          m.next = this.t + HZ;
+        }
+        this.hit(m, p, b.power * (b.family === 'slash' && m.kind === 'husk' ? 1.5 : 1), b.family, stop);
+      }
+      this.flying.splice(i, 1);
+    }
+  }
+  private heroStep(p: Fighter) {
+    const t = this.t;
+    if (!alive(p)) return;
+    if (t >= p.recoverAt && p.poise < p.stats.poise) p.poise = Math.min(p.stats.poise, p.poise + 0.5);
+    if (t - p.lastInput > 15 || !p.session) p.input = neutral();
+    const { x, z, keys } = p.input;
+    p.input.keys = 0;
+    const moving = Math.hypot(x, z) > 0.1;
+    if (p.anim === greetingClip && (moving || keys)) p.until = t;
+    if (keys & (key.slash | key.dash | key.cast)) p.lastActive = t;
+    if (!moving) p.intentX = p.intentZ = 0;
+    else if (Math.hypot(x - p.intentX, z - p.intentZ) > 0.25) {
+      p.intentX = x;
+      p.intentZ = z;
+      p.lastActive = t;
+    }
+    if (keys & key.auto) p.auto = !p.auto;
+    if (keys & key.slash) p.slashUntil = t + 12;
+    if (keys & key.cast) p.castUntil = t + 30;
+    if (p.hitAt === t) this.cut(p);
+    if (t >= p.endDash && keys & key.dash && t >= p.dash) {
+      if (moving) p.face = Math.atan2(x, z);
+      p.endDash = t + sec(PLAYER.dashDuration);
+      p.dash = t + sec(PLAYER.dashCooldown);
+      p.immune = t + sec(PLAYER.dashInvuln);
+      p.hitAt = 0;
+      p.guard = -1000;
+      this.animate(p, 'dash', sec(PLAYER.dashDuration));
+      this.emit('dash', p);
+      if (this.area === 'shore')
+        trees.forEach((b, i) => {
+          if (this.stalks[i].back <= t && distance(b, p) < 1.6) p.dash = p.endDash;
+        });
+    }
+    if (t < p.endDash) {
+      move(
+        p,
+        Math.sin(p.face),
+        Math.cos(p.face),
+        PLAYER.dashSpeed / HZ,
+        this.area,
+        this.winter,
+        this.iceOpen || p.hero.quests.includes('lake'),
+      );
+      p.free = t + 1;
+    } else {
+      move(
+        p,
+        x,
+        z,
+        (PLAYER.speed / HZ) * (p.anim.startsWith('slash') && p.until > t ? 0.65 : 1),
+        this.area,
+        this.winter,
+        this.iceOpen || p.hero.quests.includes('lake'),
+      );
+      if (p.until <= t) {
+        p.anim = moving ? 'run' : 'idle';
+        if (moving) p.face = Math.atan2(x, z);
+      }
+      if (keys & key.slash) {
+        const threat = this.targets(p, 13)
+          .filter((m) => m.warn >= t && m.kind !== 'gate' && this.inBlow(m, p))
+          .sort((a, b) => a.warn - b.warn)[0];
+        const start = threat ? guardAt(t, threat.warn, p.latency, p.free, p.lastSlash) : null;
+        p.lastSlash = t;
+        if (start !== null) {
+          p.guard = start;
+          p.hitAt = 0;
+          p.slashUntil = -1;
+          p.face = toward(p, threat);
+          this.animate(p, 'guard', sec(PARRY.holds));
+          return;
+        }
+      }
+      if (p.castUntil >= t && t >= p.cast && p.until <= t) {
+        p.castUntil = -1;
+        this.cast(p);
+      }
+      if (p.until <= t && (p.slashUntil >= t || (p.auto && p.session && t - p.lastInput <= 15))) {
+        const m = this.targets(p, SLASH.triggerRange + 0.5)[0];
+        if (m || p.slashUntil >= t) {
+          if (m) p.face = toward(p, m);
+          p.branch = p.slashUntil >= t && follow(t - p.endDash, p.stats.skills.includes('pursuit'));
+          p.slashUntil = -1;
+          p.combo = p.branch ? 3 : t < p.comboUntil ? (p.combo % 3) + 1 : 1;
+          const duration = sec((SLASH.duration[p.combo - 1] * 100) / p.stats.tempo);
+          p.comboUntil = t + duration + sec(0.5);
+          p.hitAt = t + Math.round(duration * SLASH.hitAt);
+          p.attackFace = p.face;
+          p.power = ((SLASH.damage * SLASH.comboMul[p.combo - 1] * p.stats.power) / 100) * (p.still > t ? 1.25 : 1);
+          this.animate(p, 'slash_' + p.combo, duration);
+        }
+      }
+    }
+    p.home = this.area === 'shore' && safe(p);
+    if (p.home) {
+      p.souls = 0;
+      if (p.train <= t && distance(p, origin) < 4) p.hp = p.max;
+    }
+  }
+  private inBlow(m: Mob, p: Fighter) {
+    return (!m.circle || m.circle.members.includes(p.id)) && threatened(m, p, m.target === p.id);
+  }
+  private alert(m: Mob) {
+    for (const p of this.people.values()) {
+      if (alive(p) && this.inBlow(m, p) && (m.kind !== 'dummy' || p.train > this.t)) this.urgent.add(p.id);
+    }
+  }
+  private hurt(p: Fighter, damage: number) {
+    if (p.immune > this.t || !alive(p)) return;
+    const taken = Math.min(p.hp, damage);
+    const circle = this.warden?.circle;
+    if (circle?.untouched.includes(p.id)) circle.untouched = circle.untouched.filter((id) => id !== p.id);
+    p.hp -= taken;
+    p.poise = Math.max(0, p.poise - taken);
+    p.recoverAt = this.t + 75;
+    p.immune = this.t + sec(PLAYER.hurtInvuln);
+    this.emit('hit', p, taken);
+    // As in school combat, a third cut with poise left can finish its wind-up under a blow.
+    const held = p.poise > 0 && p.anim === 'slash_3' && p.hitAt > this.t;
+    if (p.hp && !held) {
+      p.hitAt = p.comboUntil = 0;
+      p.slashUntil = -1;
+      this.animate(p, 'hurt', sec(0.3));
+      p.free = p.until;
+    }
+    if (!p.hp) {
+      p.dead = this.t + sec(8);
+      this.deaths++;
+      p.souls = 0;
+      p.hitAt = 0;
+      p.input = neutral();
+      this.animate(p, 'death', sec(8));
+    }
+  }
+  private strike(m: Mob) {
+    const t = this.t;
+    for (const p of this.people.values()) {
+      if (!alive(p) || !this.inBlow(m, p) || (m.kind === 'dummy' ? p.train <= t : this.area === 'shore' && safe(p))) continue;
+      const training = m.kind === 'dummy';
+      if (!training) p.combat = t + sec(5);
+      if (t < p.immune) {
+        if (t - p.endDash + sec(PLAYER.dashDuration) <= sec(0.18) && p.cool <= t) {
+          p.still = t + sec(1.7);
+          p.cool = t + sec(6);
+          p.dash = t;
+          this.emit('parry', p);
+        }
+        continue;
+      }
+      if (m.kind !== 'gate' && p.anim === 'guard' && t <= p.until) {
+        const good = perfect(t - p.guard, p.focus);
+        if (training && good) p.lessonUntil = t + sec(4);
+        p.focus = good && p.stats.skills.includes('focus');
+        if (good && p.hp < p.max && p.stats.skills.includes('riposte')) {
+          const restored = Math.min(p.max - p.hp, 2);
+          p.hp += restored;
+          this.emit('heal', p, restored);
+        }
+        this.animate(p, 'parry_1', sec(0.34));
+        p.lastSlash = -1000;
+        this.emit('parry', p, Number(good));
+        this.hit(m, p, ((36 * p.stats.power) / 100) * (good ? 1.35 : 1), undefined, !m.child || good || m.target !== p.id);
+      } else if (training) {
+        p.hp = Math.max(1, p.hp - 3);
+        this.emit('hit', p, 3);
+      } else this.hurt(p, ENEMIES[m.kind as Exclude<EnemyKind, 'dummy'>].damage);
+    }
+    if (m.kind === 'brute' && this.area === 'lake' && this.winter && distance(m, lakePlaces.ice) < 5) {
+      this.iceUntil = t + sec(90);
+      this.emit('parry', lakePlaces.ice);
+    }
+    if (m.kind === 'brute' && this.area === 'shore')
+      trees.forEach((b, i) => {
+        if (distance(b, m) < 3) this.fell(i, '', toward(m, b));
+      });
+    this.animate(m, m.kind === 'wisp' ? 'bolt' : m.kind === 'warden' ? 'cleave' : m.kind === 'brute' ? 'slam' : 'claw', 25);
+    m.warn = 0;
+    m.next = t + (m.kind === 'dummy' ? 90 : 65);
+  }
+  private enemyStep(m: Mob) {
+    const t = this.t;
+    if (!m.hp) {
+      if (!m.respawn || m.respawn > t) return;
+      if ([...this.people.values()].some((p) => distance(p, m.home) < 2)) {
+        m.respawn += HZ;
+        return;
+      }
+      if (this.groveRespawn?.id === m.id) {
+        Object.assign(m, this.groveRespawn);
+        this.groveRespawn = undefined;
+      }
+      m.hp = m.max;
+      m.born = t;
+      m.credit = {};
+      m.target = '';
+      m.warn = 0;
+      m.next = t + 120 + (m.reserveSlot ?? 0) * 8;
+      Object.assign(m, m.home);
+      this.animate(m, 'spawn', 120);
+      return;
+    }
+    if (!this.visible(m) || m.kind === 'gate') return;
+    if (m.warn) {
+      if (t >= m.warn) this.strike(m);
+      return;
+    }
+    if (m.until > t) return;
+    const training = m.kind === 'dummy';
+    // Distant idle enemies need awareness updates, but not a per-tick search for targets.
+    if (!m.target && m.anim === 'idle' && m.hp === m.max && !training && (t + Number(m.id.slice(1))) % 6 !== 0) return;
+    const options = [...this.people.values()].filter(
+      (p) =>
+        alive(p) &&
+        (!m.circle || m.circle.members.includes(p.id)) &&
+        (training ? p.train > t : this.area === 'lake' || !safe(p)) &&
+        distance(p, m.home) < (m.kind === 'warden' ? 24 : 23),
+    );
+    let target = options.find((p) => p.id === m.target);
+    if (!target || t >= m.lock) {
+      const score = (p: Fighter) => distance(p, m) - (m.credit[p.id]?.last > t - sec(4) ? 6 : 0);
+      target = options
+        .filter((p) => distance(m, p) < (m.kind === 'warden' || m.child ? 22 : 10) || p.id === m.target || m.credit[p.id])
+        .sort((a, b) => score(a) - score(b))[0];
+      m.target = target?.id ?? '';
+      m.lock = t + 60;
+    }
+    if (!target) {
+      if (m.kind !== 'warden' && m.kind !== 'dummy' && t - m.next > sec(5)) {
+        m.hp = m.max;
+        m.credit = {};
+      }
+      if (distance(m, m.home) > 0.2) {
+        m.face = toward(m, m.home);
+        Object.assign(m, offset(m, m.face, 5 / HZ));
+        m.anim = 'move';
+      } else m.anim = 'idle';
+      return;
+    }
+    const ranged = m.kind === 'wisp';
+    m.face = toward(m, target);
+    m.radius = ranged ? 12 : m.kind === 'warden' ? 5 : m.kind === 'brute' ? 3.5 : 2.65;
+    if (distance(m, target) > (ranged ? 8 : m.radius - 0.75) && !training) {
+      const step = ENEMIES[m.kind as Exclude<EnemyKind, 'dummy'>].speed / HZ;
+      Object.assign(m, offset(m, m.face, step));
+      constrain(m, this.area, this.winter, this.iceOpen);
+      m.anim = 'move';
+    } else if (t >= m.next) {
+      const count = this.standing.get(m.target + (ranged ? 'r' : 'm')) ?? 0;
+      if (count >= (ranged ? 2 : 3)) return;
+      this.standing.set(m.target + (ranged ? 'r' : 'm'), count + 1);
+      m.warn = t + windup(m.kind);
+      this.alert(m);
+      this.animate(
+        m,
+        ranged ? 'bolt_windup' : m.kind === 'warden' ? 'cleave_windup' : m.kind === 'brute' ? 'slam_windup' : 'claw_windup',
+        m.warn - t,
+      );
+    } else m.anim = 'idle';
+  }
+
+  get gateMob() {
+    return [...this.mobs.values()].find((m) => m.kind === 'gate');
+  }
+  get open() {
+    const g = this.gate;
+    return g.phase === 'fight' && (g.cracks >= 4 || (this.t >= g.breath && this.t < g.breath + sec(3.8)));
+  }
+  private layerHP() {
+    // Lock each layer on creation. A disconnect or a late arrival never heals the current layer.
+    const n = [...this.people.values()].filter((p) => p.session && alive(p) && distance(p, places.gate) <= 22).length;
+    return 2100 * Math.max(1, Math.min(20, n));
+  }
+  gateInfo(id: string): GateInfo {
+    const g = this.gate;
+    const mark = g.marks[id];
+    return {
+      phase: g.phase,
+      left: Math.max(0, Math.ceil((g.end - this.t) / HZ)),
+      layer: g.layer,
+      cracks: g.cracks,
+      open: this.open,
+      credit: mark?.beats.length ?? 0,
+      creditLeft: mark?.beats.length ? Math.max(0, Math.ceil((mark.last + participationWindow - this.t) / HZ)) : undefined,
+      recorded: mark?.beats.includes(Math.floor((this.t - g.end + sec(240)) / sec(10))) || undefined,
+      hp: g.hp,
+      max: g.max,
+    };
+  }
+  restoreGate(saved: GateState) {
+    this.gate = saved;
+    if (saved.phase === 'fight') {
+      const m = this.spawn('gate', places.gate);
+      m.hp = saved.hp;
+      m.max = saved.max;
+    }
+  }
+  private endGate(won: boolean) {
+    const g = this.gate;
+    const grants: Grants = {};
+    if (won)
+      for (const [id, mark] of Object.entries(g.marks)) {
+        const kind = gateRank(mark, this.t);
+        if (!kind) continue;
+        const family = (Object.keys(mark.families) as Family[]).sort((a, b) => mark.families[b]! - mark.families[a]!)[0];
+        grants[id] = { kind, source: g.id, family };
+        const p = this.people.get(id);
+        if (p && alive(p) && !p.home) p.souls += g.shards;
+      }
+    for (const [id, m] of this.mobs) if (m.child || m.kind === 'gate') this.mobs.delete(id);
+    this.gate = { ...emptyGate(), phase: 'rest', end: this.t + sec(240) };
+    this.settlements.push({ grants, gate: structuredClone(this.gate) });
+    this.emit('death', places.gate);
+  }
+  private gateStep() {
+    const g = this.gate,
+      t = this.t;
+    if (g.phase === 'rest' && t >= g.end) g.phase = 'ready';
+    if (g.phase === 'ready' && [...this.people.values()].some((p) => alive(p) && distance(p, places.gate) <= 22)) {
+      g.phase = 'calling';
+      g.id = this.epoch + '/gate/' + t;
+      g.end = t + sec(15);
+    }
+    if (g.phase === 'calling' && t >= g.end) {
+      g.phase = 'fight';
+      g.end = t + sec(240);
+      g.breath = t + sec(1);
+      g.max = g.hp = this.layerHP();
+      const m = this.spawn('gate', places.gate);
+      m.hp = m.max = g.hp;
+    }
+    if (g.phase !== 'fight') return;
+    if (t >= g.end) {
+      this.endGate(false);
+      return;
+    }
+    const m = this.gateMob!;
+    if (t >= g.breath + sec(7.5)) g.breath = t + HZ;
+    m.warn = t < g.breath ? g.breath : 0;
+    m.radius = 8;
+    if (m.warn === t + HZ) this.alert(m);
+    if (t === g.breath) {
+      this.strike(m);
+      const count = [...this.mobs.values()].filter((e) => e.child).length;
+      for (let i = 0; i < Math.min(6 - count, 3); i++) this.spawn('husk', offset(m, (i - 1) * 0.6, 2.8), true);
+    }
+    m.style = this.open ? 'open' : '';
+  }
+  private resolve(m: Mob, hits: Hit[]) {
+    if (m.kind === 'dummy') {
+      for (const { from: p, power, family } of hits) {
+        this.emit('hit', m, power, undefined, undefined, p.id);
+        if (!family || p.lessonUntil <= this.t || p.train <= this.t || p.hero.mastery[family] < 48) continue;
+        const rank = p.hero.mastery[family] >= 960 ? 'master' : 'test';
+        if (p.hero.quests.includes(rank + '-' + family)) continue;
+        this.settlements.push({ grants: { [p.id]: { kind: 'lesson', source: rank + '/' + family, family } } });
+        p.lessonUntil = 0;
+      }
+      return;
+    }
+    if (!this.mobs.has(m.id)) return;
+    const t = this.t,
+      g = this.gate,
+      start = g.end - sec(240);
+    for (const hit of hits) {
+      const p = hit.from;
+      p.combat = t + sec(5);
+      if (m.kind === 'gate') {
+        const open = this.open;
+        if (hit.family === 'crush' && !open) {
+          g.cracks++;
+          hit.support = true;
+        }
+        if (!open) hit.power = Math.max(1, Math.round(hit.power * 0.2));
+        else if (!g.broken && ++g.opens >= 3) g.broken = true;
+        if (g.cracks >= 4) g.broken = true;
+      } else if (m.child && hit.support && eligible(p, m, t)) {
+        recordBeat(g.marks, p.id, t, hit.family, start);
+        g.broken = true;
+      }
+    }
+    // The gate has an event ledger of its own. It never awards an ordinary kill.
+    const total = hits.reduce((sum, h) => sum + h.power, 0);
+    const damage =
+      m.kind === 'gate' ? Math.min(g.broken ? m.hp : Math.max(0, m.hp - 1), total) : resolveHits(m.hp, hits, m.credit, t);
+    if (m.kind === 'gate') {
+      const ratio = damage / Math.max(1, total);
+      for (const hit of hits)
+        if (alive(hit.from) && eligible(hit.from, m, t))
+          gateDamage(g.marks, hit.from.id, t, start, g.layer, m.max, hit.power * ratio, !!hit.support, hit.family);
+    }
+    const contributions = new Map<string, number>();
+    for (const hit of hits) contributions.set(hit.from.id, (contributions.get(hit.from.id) ?? 0) + hit.power);
+    for (const [id, power] of contributions) contributions.set(id, Math.round((damage * power) / total));
+    this.emit('hit', m, damage, undefined, undefined, contributions);
+    m.hp -= damage;
+    if (m.kind === 'gate') {
+      g.hp = m.hp;
+      if (m.hp <= 0) {
+        if (g.layer === 3) {
+          this.endGate(true);
+          return;
+        }
+        g.layer++;
+        g.broken = false;
+        g.cracks = 0;
+        g.opens = 0;
+        g.max = g.hp = m.max = m.hp = this.layerHP();
+      }
+      return;
+    }
+    if (m.hp) return;
+    this.emit('death', m);
+    if (m.child) {
+      g.shards = Math.min(12, g.shards + 1);
+      this.mobs.delete(m.id);
+      return;
+    }
+    const grants: Grants = {};
+    const boss = m.kind === 'warden';
+    for (const [id, c] of Object.entries(m.credit)) {
+      const p = this.people.get(id);
+      if (!p || !eligible(p, m, t) || c.last < t - sec(15)) continue;
+      recentCredit(c, t);
+      if (!c.defended && c.damage < m.max * (boss ? 0.01 : 0.1)) continue;
+      const watch =
+        this.area === 'shore' && !boss
+          ? distance(m.home, camps[6]) < 8
+            ? 'east'
+            : distance(m.home, camps[7]) < 8
+              ? 'north'
+              : undefined
+          : undefined;
+      grants[id] = { source: this.source(m), kind: boss ? 'boss' : 'mob', family: c.family, watch };
+      if (m.circle?.untouched.includes(id)) grants[id].untouched = true;
+      const drop = m.kind === 'wisp' ? 2 : 1;
+      if (alive(p)) {
+        p.souls += drop;
+        p.hp = Math.min(p.max, p.hp + 2 * drop);
+      }
+      this.emit('soul', m, drop, p, undefined, p.id);
+    }
+    if (boss) {
+      this.mobs.delete(m.id);
+      this.warden = undefined;
+      this.bossReady = t + sec(300);
+    } else m.respawn = t + campRespawn;
+    if (Object.keys(grants).length) this.settlements.push({ grants });
+  }
+  /** Hold seats for people already fighting. Vacancies go to the closest living swordsmen. */
+  private gather(m: Mob, summoner?: string) {
+    const inside = (p?: Fighter): p is Fighter => !!p && alive(p) && p.session && distance(p, m.home) < 24;
+    const old = m.circle;
+    const members = old?.members.filter((id) => inside(this.people.get(id))) ?? [];
+    if (members.length < wardenLimit) {
+      const next = [...this.people.values()].filter((p) => inside(p) && !members.includes(p.id));
+      next.sort(
+        (a, b) =>
+          Number(b.id === summoner) - Number(a.id === summoner) ||
+          distance(a, m.home) - distance(b, m.home) ||
+          a.id.localeCompare(b.id),
+      );
+      for (const p of next.slice(0, wardenLimit - members.length)) members.push(p.id);
+    }
+    // Only an unbroken run from the opening bell earns the optional distinction.
+    m.circle = { members, untouched: old ? old.untouched.filter((id) => members.includes(id)) : members.slice() };
+  }
+  wardenInfo(id: string): Frame['warden'] {
+    const circle = this.warden?.circle;
+    if (circle)
+      return { count: circle.members.length, joined: circle.members.includes(id), untouched: circle.untouched.includes(id) };
+    if (this.bossReady > this.t) return { wait: Math.ceil((this.bossReady - this.t) / HZ) };
+  }
+  summon(summoner?: string) {
+    if (this.area !== 'shore' || this.t < this.bossReady || this.warden) return false;
+    this.warden = this.spawn('warden', places.boss);
+    this.gather(this.warden, summoner);
+    return true;
+  }
+  respawn(p: Fighter, atStone: boolean) {
+    if (!p.dead || this.t < p.dead) return false;
+    const shrine = atStone && p.hero.quests.includes('shrine') && this.area === 'shore';
+    const q = player(p.id, p.hero, shrine ? places.shrine : origin);
+    q.auto = p.auto;
+    q.session = p.session;
+    q.latency = p.latency;
+    q.hp = shrine ? Math.ceil(q.max * 0.7) : q.max;
+    q.immune = this.t + sec(3);
+    Object.assign(p, q);
+    return true;
+  }
+  step() {
+    this.urgent.clear();
+    this.t++;
+    if (this.t % HZ === 1) this.updateCamps();
+    this.hits.clear();
+    this.standing.clear();
+    if (this.area === 'shore') {
+      if (this.warden) this.gather(this.warden);
+      this.gateStep();
+      this.bamboo();
+    }
+    for (const p of this.people.values()) this.heroStep(p);
+    for (const m of this.mobs.values())
+      if (m.warn && m.target) {
+        const k = m.target + (m.kind === 'wisp' ? 'r' : 'm');
+        this.standing.set(k, 1 + (this.standing.get(k) ?? 0));
+      }
+    for (const m of this.mobs.values()) this.enemyStep(m);
+    this.missiles();
+    for (const [m, hits] of this.hits) this.resolve(m, hits);
+  }
+}

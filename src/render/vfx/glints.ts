@@ -137,7 +137,7 @@ export class Glints {
     born: 0, life: 1, kind: 0, from: new Vector3(), to: new Vector3(), follow: null, size: 1, start: 0, line: 0.03, stroke: 0.4, heat: 1, turn: 0, power: 1, cover: 0.3, pull: 0.5, tint: new Color(), seed: 0,
   }));
 
-  constructor(ctx: RenderContext, uniforms: Record<string, IUniform>) {
+  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>) {
     this.batch = new LiveBatch(ctx.scene, {
       name: 'glints',
       shape: new PlaneGeometry(1, 1),

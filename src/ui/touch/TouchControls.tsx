@@ -15,7 +15,7 @@ const TAP_SLASH_MS = 400;
 
 const at = (x: number, y: number) => ({ transform: `translate(${x}px, ${y}px)` });
 
-function Stick({ input }: { input: TouchInput }) {
+export function Stick({ input }: { input: TouchInput }) {
   const [held, setHeld] = useState<(Grip & { pointer: number }) | null>(null);
   useEffect(() => () => input.setStick(0, 0), [input]);
 
@@ -61,7 +61,7 @@ interface TouchButtonProps {
 }
 
 /** Acts when the finger lands: waiting for a click would cost a dash its timing. */
-function TouchButton({ icon, children, className, ready = 1, onPress, onRelease, onTap = onPress, crest }: TouchButtonProps) {
+export function TouchButton({ icon, children, className, ready = 1, onPress, onRelease, onTap = onPress, crest }: TouchButtonProps) {
   return (
     <button
       type="button"

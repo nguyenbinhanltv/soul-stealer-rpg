@@ -18,6 +18,7 @@ const HUSH: Shot = { distance: 11.5, pitch: 0.52, yaw: 0, lift: 1.05, aside: 0, 
 const HUSH_WINGED: Shot = { distance: 14.2, pitch: 0.55, yaw: 0, lift: 1.6, aside: 0, fov: 30 };
 /** A ghost gate stands at the rim and is as tall as a house, so a little of that. */
 const GATE: Shot = { distance: 20, pitch: 0.76, yaw: 0, lift: 1.2, aside: 0, fov: 31 };
+export const arenaShots = { play: PLAY, boss: BOSS, quiet: HUSH, gate: GATE } as const;
 const TITLE: Shot = { distance: 8.2, pitch: 0.075, yaw: 0.42, lift: 1.62, aside: 0.26, fov: 32 };
 /** A new season is seen from further back and lower down, trees and all. */
 const SEASON: Shot = { distance: 27, pitch: 0.56, yaw: 0, lift: 1.4, aside: 0, fov: 33 };

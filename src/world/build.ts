@@ -1,0 +1,310 @@
+import { resolveBuild, starter, type Build, type Skill } from '../game/schoolBuild';
+
+/** A field trial earned a full trip in 149 s at one credit per kill. Keep the hit rate, scale persistent loot only. */
+export const monstersPerCredit = 5;
+export const thresholds = [0, 40, 180, 480, 1200, 2880, 6000, 12000];
+export const canGreet = (xp: number) => xp >= thresholds[thresholds.length - 1];
+export const level = (xp: number) => thresholds.filter((n) => xp >= n).length;
+export const families = ['slash', 'pierce', 'crush'] as const;
+export const bladeTier = (souls: number, slot: number) =>
+  Math.min(3, 1 + Math.floor((souls + 12 * (1 - slot)) / 24)) as 1 | 2 | 3;
+export type Family = (typeof families)[number];
+export const familyName = { slash: 'Nguyệt Đao', pierce: 'Kinh Lôi', crush: 'Phá Sơn' };
+export type Area = 'shore' | 'lake';
+export type Root = 'focus' | 'pursuit';
+export type Preset = {
+  root: Root;
+  third: boolean;
+  pair: [Family, Family];
+  weapon: Build['weapon'];
+  charm: Build['charm'];
+  spread: boolean;
+  sweep: boolean;
+};
+export const recipes = {
+  link: [180, 36, 'Ô kỹ năng II', 'Phản đòn hồi 2 HP hoặc lướt hoàn 0,4 giây'],
+  sun: [480, 60, 'Nhật kiếm', 'Bình Minh · +8 lực'],
+  mist: [480, 60, 'Vũ kiếm', 'Sương Mai · +8 tốc'],
+  coal: [1200, 120, 'Bùa lửa', 'Bình Minh · +6% lực'],
+  pearl: [1200, 120, 'Ngọc trai', 'Sương Mai · +14 HP'],
+  anchor: [2880, 240, 'Đột phá I', 'Ô III · neo trụ hoặc gốc nhánh kia'],
+  form: [6000, 480, 'Đột phá II', 'Biến thể nhát ba · quét hoặc đâm'],
+  ink: [12000, 960, 'Mực thiên thanh', 'Hào quang của bậc thầy'],
+  dye: [0, 120, 'Nhuộm kiếm', 'Vệt kiếm hổ phách'],
+  shrine: [0, 300, 'Hoa đăng', 'Đèn sen bên bến'],
+} as const;
+export type Recipe = keyof typeof recipes;
+export type Hero = {
+  name: string;
+  xp: number;
+  ash: number;
+  fragments: number;
+  seals: number;
+  misses: number;
+  remainder: number;
+  mastery: Record<Family, number>;
+  owned: Recipe[];
+  style: string;
+  rootKnown: boolean;
+  presets: Preset[];
+  active: number;
+  quests: string[];
+  week: number;
+  version: number;
+  bag?: Collection;
+};
+export function freshHero(name: string): Hero {
+  const preset = (): Preset => ({
+    root: 'focus',
+    third: false,
+    pair: ['slash', 'crush'],
+    weapon: 'reed',
+    charm: 'cord',
+    spread: false,
+    sweep: false,
+  });
+  return {
+    name,
+    bag: emptyBag(),
+    xp: 0,
+    ash: 0,
+    fragments: 0,
+    seals: 0,
+    misses: 0,
+    remainder: 0,
+    mastery: { slash: 0, pierce: 0, crush: 0 },
+    owned: [],
+    style: '',
+    rootKnown: false,
+    presets: [preset(), preset(), preset()],
+    active: 0,
+    quests: [],
+    week: 0,
+    version: 0,
+  };
+}
+export const current = (h: Hero) => h.presets[h.active];
+/** Either sword can unlock split targeting for the equipped pair. */
+export const canSpread = (h: Hero) => current(h).pair.some((family) => h.mastery[family] >= 240);
+export function resolveHero(h: Hero) {
+  const p = current(h);
+  const skills: Skill[] = [];
+  if (h.rootKnown) skills.push(p.root);
+  if (h.owned.includes('link')) skills.push(p.root === 'focus' ? 'riposte' : 'flow');
+  if (h.owned.includes('anchor')) skills.push(p.third ? (p.root === 'focus' ? 'pursuit' : 'focus') : 'anchor');
+  const stats = resolveBuild({ ...starter(), weapon: p.weapon, charm: p.charm, skills });
+  return { ...stats, max: 120 + stats.health, skills };
+}
+export type Reward = {
+  source: string;
+  kind: 'mob' | 'gate' | 'late' | 'boss' | 'lesson';
+  watch?: 'east' | 'north';
+  family?: Family;
+  untouched?: boolean;
+};
+
+export const guideWeek = (at: number) => Math.floor(at / 604800000);
+export function canGuide(h: Hero, week: number) {
+  return h.quests.includes('lake') && h.quests.includes('warden') && h.week < week;
+}
+export function rewardGuide(h: Hero, week: number) {
+  requireRule(canGuide(h, week), 'Chưa đủ điều kiện hướng dẫn');
+  h.week = week;
+  h.seals++;
+  return 'Dẫn bạn đến Miếu cổ · +1 ấn';
+}
+
+export function grant(h: Hero, r: Reward, random = Math.random) {
+  if (r.kind === 'lesson') {
+    requireRule(r.family && h.mastery[r.family] >= 48, 'Chưa mở bài luyện');
+    const name = 'test-' + r.family;
+    if (h.mastery[r.family] >= 960) {
+      flag(h, 'master-' + r.family);
+      h.style = 'master-' + r.family;
+    }
+    flag(h, name);
+    return familyName[r.family] + ' · ' + (h.mastery[r.family] >= 960 ? 'Đã mở nét mực' : 'Đã qua bài luyện');
+  }
+  if (r.kind === 'mob' && r.watch && h.quests.includes('bamboo') && !h.quests.includes('gate')) {
+    const mark = 'watch-' + r.watch;
+    const count = h.quests.filter((q) => q.startsWith(mark)).length;
+    if (count < 4) flag(h, mark + count);
+    if (h.quests.filter((q) => q.startsWith('watch-')).length >= 8) flag(h, 'gate');
+  }
+  const old = h.seals;
+  const roll = (chance: number) => {
+    if (h.misses >= 11 || random() < chance) {
+      h.seals++;
+      h.misses = 0;
+    } else h.misses++;
+  };
+  const full = r.kind === 'gate' || r.kind === 'boss';
+  const mob = r.kind === 'mob';
+  if (mob) h.fragments = ((h.fragments ?? 0) + 1) % monstersPerCredit;
+  const credit = mob && h.fragments === 0;
+  const xp = full ? 60 : r.kind === 'late' ? 20 : 1;
+  const ash = full ? 12 : r.kind === 'late' ? 4 : credit ? 1 + Number(random() < 0.25) : 0;
+  if (full) roll(0.25);
+  if (credit && ++h.remainder >= 12) {
+    h.remainder = 0;
+    roll(0.1);
+  }
+  if (r.family && r.kind !== 'late') h.mastery[r.family] += full ? 12 : 1;
+  if (r.kind === 'gate' && h.quests.includes('bamboo')) flag(h, 'gate');
+  const flawless = r.kind === 'boss' && r.untouched && !h.quests.includes('warden-clean');
+  if (r.kind === 'boss') flag(h, 'warden');
+  if (flawless) flag(h, 'warden-clean');
+  h.xp += xp;
+  h.ash += ash;
+  const imprint = full
+    ? collect((h.bag ??= emptyBag()), {
+        source: r.source,
+        pattern: Math.min(patterns.length - 1, Math.floor(random() * patterns.length)),
+      })
+    : '';
+  const reason =
+    r.kind === 'boss'
+      ? flawless
+        ? 'Thạch Vệ · Không trúng đòn · '
+        : 'Thạch Vệ · '
+      : r.kind === 'gate'
+        ? 'Quỷ Môn · Đủ công · '
+        : r.kind === 'late'
+          ? 'Quỷ Môn · Chưa đủ 3 nhịp · '
+          : '';
+  return (
+    reason +
+    '+' +
+    xp +
+    ' XP   ·   ' +
+    (ash ? '+' + ash + ' tro' : h.fragments + '/5 mảnh tro') +
+    (h.seals > old ? '   ·   +' + (h.seals - old) + ' ấn' : '') +
+    imprint
+  );
+}
+export function flag(h: Hero, key: string) {
+  if (!h.quests.includes(key)) h.quests.push(key);
+}
+export function requireRule(ok: unknown, message: string): asserts ok {
+  if (!ok) throw new RuleError(message);
+}
+export class RuleError extends Error {}
+export const presetCount = (h: Hero) => 1 + Number(h.xp >= 1200) + Number(h.xp >= 6000);
+/** Commands are IDs only. The caller checks the location and wraps this in a versioned transaction. */
+export function craft(h: Hero, id: string) {
+  const p = current(h);
+  if (/^(store|take|wear|print)-[0-9]+$/.test(id)) return decorate(h, id);
+  if (id === 'focus' || id === 'pursuit') {
+    requireRule(h.xp >= 40, 'Cần 40 XP');
+    p.root = id;
+    h.rootKnown = true;
+    return id === 'focus' ? 'Đã chọn Phản Kiếm' : 'Đã chọn Lướt Kiếm';
+  } else if (id.startsWith('preset-')) {
+    const index = Number(id.slice(7));
+    requireRule(Number.isInteger(index) && index >= 0 && index < presetCount(h), 'Chưa mở bộ kiếm này');
+    h.active = index;
+    return 'Đang dùng bộ kiếm ' + (index + 1);
+  } else if (id.startsWith('pair-')) {
+    const [a, b] = id.slice(5).split('-') as Family[];
+    requireRule(
+      families.includes(a) && families.includes(b) && a !== b && id === 'pair-' + a + '-' + b,
+      'Cần hai họ kiếm khác nhau',
+    );
+    p.pair = [a, b];
+    if (!canSpread(h)) p.spread = false;
+    return 'I · ' + familyName[a] + '　II · ' + familyName[b];
+  } else if (id === 'third' || id === 'spread' || id === 'sweep') {
+    requireRule(
+      id === 'third' ? h.owned.includes('anchor') : id === 'sweep' ? h.owned.includes('form') : canSpread(h),
+      'Chưa mở biến thể',
+    );
+    p[id] = !p[id];
+    if (id === 'third') return p.third ? 'Ô III · Nhánh phụ' : 'Ô III · Neo trụ';
+    if (id === 'sweep') return p.sweep ? 'Nhát ba · Quét' : 'Nhát ba · Đâm';
+    return p.spread ? 'Phi kiếm · Chia mục tiêu' : 'Phi kiếm · Gom mục tiêu';
+  } else if (id === 'seal') {
+    requireRule(h.seals > 0 && !h.quests.includes('seal'), 'Cần một ấn mới');
+    h.seals--;
+    flag(h, 'seal');
+    h.style = 'seal';
+    return 'Đã khắc vân đào · −1 ấn';
+  } else if (id.startsWith('style-')) {
+    const s = id.slice(6);
+    requireRule(
+      !s ||
+        (s.startsWith('master-') && h.quests.includes(s)) ||
+        (s === 'seal' && h.quests.includes(s)) ||
+        (s === 'ink' && h.owned.includes(s)) ||
+        (s === 'dye' && h.owned.includes(s)),
+      'Chưa mở nét mực',
+    );
+    h.style = s;
+    return s ? 'Đã đổi nét mực' : 'Đã gỡ nét mực';
+  } else {
+    requireRule(Object.hasOwn(recipes, id), 'Công thức không tồn tại');
+    const key = id as Recipe;
+    const [xp, cost, name] = recipes[key];
+    const owned = h.owned.includes(key);
+    if (!owned) {
+      requireRule(h.xp >= xp && h.ash >= cost, 'Thiếu XP hoặc tro');
+      if (key === 'link') requireRule(h.rootKnown, 'Chọn kỹ năng gốc trước');
+      if (key === 'anchor') requireRule(h.owned.includes('link'), 'Cần mở ô II');
+      if (key === 'form') requireRule(h.owned.includes('anchor'), 'Cần đột phá lần I');
+      h.ash -= cost;
+      h.owned.push(key);
+    } else requireRule(['sun', 'mist', 'coal', 'pearl'].includes(key), 'Đã mở');
+    if (key === 'sun' || key === 'mist') p.weapon = key;
+    if (key === 'coal' || key === 'pearl') p.charm = key;
+    if (key === 'dye' || key === 'ink') h.style = key;
+    return owned ? 'Đã trang bị ' + name : 'Đã mở ' + name + ' · −' + cost + ' tro';
+  }
+}
+
+/** Each full hunt leaves an impression. Nothing here changes damage or the ash budget.
+ * The receipt transaction deduplicates the drop. Stored pieces retain that source when moved. */
+export type Impression = { source: string; pattern: number };
+export type Collection = { pouch: Impression[]; waiting: Impression[]; petals: number };
+export const pouchSize = 24;
+const motifs = ['Nguyệt', 'Trúc', 'Đào', 'Sen', 'Tuyết', 'Vân'];
+const hues = ['bạch', 'lam', 'hồng', 'tím', 'lục'];
+export const patterns = Array.from({ length: motifs.length * hues.length }, (_, i) => ({
+  name: motifs[Math.floor(i / hues.length)] + ' ' + hues[i % hues.length],
+  color: ['#eeeade', '#93bde8', '#e59db0', '#b5a0d2', '#8dc4ab'][i % hues.length],
+}));
+export const emptyBag = (): Collection => ({ pouch: [], waiting: [], petals: 0 });
+export function collect(bag: Collection, piece: Impression) {
+  if ([...bag.pouch, ...bag.waiting].some((p) => p.source === piece.source)) return '';
+  if ([...bag.pouch, ...bag.waiting].some((p) => p.pattern === piece.pattern)) {
+    bag.petals++;
+    return ' · +1 cánh hoa';
+  }
+  const full = bag.pouch.length >= pouchSize;
+  (full ? bag.waiting : bag.pouch).push(piece);
+  return ' · ' + patterns[piece.pattern].name + (full ? ' (kho bến)' : '');
+}
+
+function decorate(h: Hero, id: string) {
+  const bag = (h.bag ??= emptyBag());
+  const [op, raw] = id.split('-');
+  const n = Number(raw);
+  requireRule(Number.isInteger(n) && patterns[n] && String(n) === raw, 'Mẫu không hợp lệ');
+  if (op === 'print') {
+    requireRule(
+      bag.petals >= 5 && ![...bag.pouch, ...bag.waiting].some((p) => p.pattern === n),
+      'Cần 5 cánh hoa và một mẫu chưa có',
+    );
+    bag.petals -= 5;
+    return 'Đã in' + collect(bag, { source: 'print/' + n, pattern: n });
+  }
+  const from = op === 'take' ? bag.waiting : bag.pouch;
+  const index = from.findIndex((p) => p.pattern === n);
+  requireRule(index !== -1, 'Mẫu không có trong kho này');
+  if (op === 'wear') {
+    h.style = 'mark-' + n;
+    return 'Đã khắc ' + patterns[n].name;
+  }
+  if (op === 'take') requireRule(bag.pouch.length < pouchSize, 'Cất một mẫu vào kho trước');
+  if (h.style === 'mark-' + n) h.style = '';
+  (op === 'take' ? bag.pouch : bag.waiting).push(from.splice(index, 1)[0]);
+  return op === 'take' ? 'Đã lấy mẫu' : 'Đã cất mẫu';
+}

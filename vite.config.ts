@@ -63,6 +63,12 @@ function board(): Plugin {
 
 export default defineConfig({
   plugins: [react(), board()],
+  server: {
+    proxy: process.env.WORLD_URL ? { '/world/': { target: process.env.WORLD_URL, ws: true } } : undefined,
+    // Setting deny replaces Vite's built-ins. Keep them and exclude the board and world stores.
+    fs: { deny: ['.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**', '**/.data/**'] },
+    watch: { ignored: ['**/.data/**', '**/artifacts/**'] },
+  },
   // The optional compact profile uses this CSP-compatible reference decoder.
   resolve: { alias: { 'virtual:meshopt-reference': join(dirname(createRequire(import.meta.url).resolve('meshoptimizer')), 'meshopt_decoder_reference.js') } },
   preview: { headers: securityHeaders },

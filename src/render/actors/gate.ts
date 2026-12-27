@@ -17,7 +17,7 @@ import { RIM, type Rims } from './weld';
 import { woundable, Wounds } from './wounds';
 
 /** Only its timber cracks, which is known by its share of the rim light. */
-const RIMS: Rims = { default: 0.7, M_Wood: 0.8, M_Bronze: 0.95, M_Glow: 0 };
+export const GATE_RIMS: Rims = { default: 0.7, M_Wood: 0.8, M_Bronze: 0.95, M_Glow: 0 };
 const FABRIC = { height: 3.4, rim: 0.8 };
 /** Radians by which the doors stand open, and how much further they are flung at first. */
 const WIDE = 1.92;
@@ -69,7 +69,7 @@ const FLAME = [[0, -0.03], [0.036, 0.0], [0.05, 0.045], [0.042, 0.1], [0.022, 0.
 
 export function createGate(ctx: RenderContext): SceneSystem {
   const { env, scene } = ctx;
-  const shape = new Shape(ctx.assets, 'gate', RIMS);
+  const shape = new Shape(ctx.assets, 'gate', GATE_RIMS);
   const wounds = new Wounds();
   const body = new Body(ctx, shape, (material) => woundable(material, 'crush', FABRIC, RIM, wounds.controls));
   const { model } = body;

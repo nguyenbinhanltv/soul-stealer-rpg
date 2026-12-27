@@ -174,7 +174,13 @@ export class Soundscape {
     if (event.type === 'biome') this.gust(mixer, event.biome, event.passage, mixer.context.currentTime + delay);
     if (event.type === 'windRise' || event.type === 'windBlow') this.blow(mixer, sim.biome, event.type === 'windBlow', event.duration, mixer.context.currentTime + delay);
     const cue = cueFor(event, unseen);
-    if (!cue) return;
+    if (cue) this.effect(cue, sim.player.x, sim.biome, delay);
+  }
+
+  /** Spatial combat feedback is independent of which simulation produced the hit. */
+  effect(cue: Cue, listenerX: number, biome: BiomeId, delay = 0): void {
+    const { mixer } = this;
+    if (!mixer || mixer.context.state !== 'running') return;
     const now = mixer.context.currentTime + delay;
     const { sound } = cue;
     const { soundOf } = this.bank!;
@@ -185,9 +191,9 @@ export class Soundscape {
     if (sound === 'soul') {
       this.soulStep = now - this.lastSoul < SOUL_CHAIN ? Math.min(SOUL_TOP, this.soulStep + 1) : 0;
       this.lastSoul = now;
-      cue.rate = pitchOf(sim.biome, this.soulStep);
+      cue.rate = pitchOf(biome, this.soulStep);
     }
-    this.play(mixer, mixer.effects, cue, now, cue.x === undefined ? 0 : cue.x - sim.player.x);
+    this.play(mixer, mixer.effects, cue, now, cue.x === undefined ? 0 : cue.x - listenerX);
   }
 
   /** Once per frame: lays down the next notes and follows the season. */

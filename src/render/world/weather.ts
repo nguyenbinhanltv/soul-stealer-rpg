@@ -226,6 +226,9 @@ uniform float uTime;
 uniform float uAmount;
 varying vec2 vUv;
 varying float vGlow;
+#ifdef OPEN_WORLD
+uniform vec3 uCenter;
+#endif
 void main() {
   float a = aSeed.x * 6.2832 + sin(uTime * 0.05 + aSeed.y * 9.0) * 0.5;
   float r = 4.0 + aSeed.y * 12.0;
@@ -233,6 +236,9 @@ void main() {
   vec3 p = vec3(sin(a) * r, 0.15 + rise * 3.4, cos(a) * r);
   p.x += sin(uTime * 0.7 + aSeed.w * 30.0) * 0.4;
   p.z += cos(uTime * 0.6 + aSeed.z * 30.0) * 0.4;
+#ifdef OPEN_WORLD
+  p.xz = mod(p.xz - uCenter.xz + 18.0, 36.0) - 18.0 + uCenter.xz;
+#endif
   vGlow = smoothstep(0.0, 0.15, rise) * (1.0 - smoothstep(0.6, 1.0, rise)) * (0.45 + 0.55 * sin(uTime * 2.0 + aSeed.x * 40.0)) * uAmount;
   vUv = uv - 0.5;
   vec4 view = viewMatrix * vec4(p, 1.0);
@@ -282,7 +288,12 @@ export function lightLeaves(uniforms: Record<string, IUniform>, { palette }: Env
 }
 
 export function createWeather(ctx: RenderContext): SceneSystem {
-  const { env, scene, assets, anchors } = ctx;
+  return createWeatherLayer(ctx, ctx.anchors.root);
+}
+
+/** A moving view shares the same seasonal meshes and lighting. The pond's rings stay in the arena. */
+export function createWeatherLayer(ctx: Pick<RenderContext, 'env' | 'scene' | 'assets' | 'quality'>, center: Pick<Vector3,'x'|'z'>, field=false) {
+  const { env, scene, assets } = ctx;
   const { palette } = env;
   const identity = new Matrix4();
   const shared: Record<string, IUniform> = {
@@ -319,15 +330,17 @@ export function createWeather(ctx: RenderContext): SceneSystem {
   };
   KINDS.forEach((kind, i) => {
     addLayer(kind, 'falling', i * 3 + 1);
+    if (field) return;
     addLayer(kind, 'floating', i * 3 + 2);
     addLayer(kind, 'rolling', i * 3 + 3);
   });
 
   const moteGeometry = instanced(new PlaneGeometry(1, 1), { aSeed: seeds(MOTES, 40) });
   const moteMaterial = new ShaderMaterial({
+    defines: field ? { OPEN_WORLD: 1 } : {},
     vertexShader: MOTE_VERTEX,
     fragmentShader: MOTE_FRAGMENT,
-    uniforms: { uTime: env.uniforms.uTime, uAmount: { value: 1 }, uColor: { value: new Color() } },
+    uniforms: { uTime: env.uniforms.uTime, uAmount: { value: 1 }, uColor: { value: new Color() }, uCenter: shared.uCenter },
     blending: AdditiveBlending,
     transparent: true,
     depthWrite: false,
@@ -343,7 +356,7 @@ export function createWeather(ctx: RenderContext): SceneSystem {
     name: 'weather',
     update() {
       lightLeaves(shared, env);
-      (shared.uCenter.value as Vector3).set(anchors.root.x, 0, anchors.root.z + 1);
+      (shared.uCenter.value as Vector3).set(center.x, 0, center.z + 1);
       const changing = env.turning;
       for (const { biome, way, mesh, turn, full } of layers) {
         const comes = biome === env.biome;

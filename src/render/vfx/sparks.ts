@@ -189,7 +189,7 @@ export class Sparks {
   private now = 0;
 
   constructor(
-    private readonly ctx: RenderContext,
+    private readonly ctx: Pick<RenderContext, 'scene' | 'quality'>,
     uniforms: Record<string, IUniform>,
   ) {
     this.batch = new RingBatch(ctx.scene, {

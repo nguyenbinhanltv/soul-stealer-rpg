@@ -1,0 +1,144 @@
+import type { Area, Hero, Family } from './build';
+import type { boarding, Point } from './shore';
+export const VERSION = 2;
+export const HZ = 60;
+export const wardenLimit = 20;
+/** A quiet two-second bow, layered on the existing ronin title stance. */
+export const greetingClip = 'title';
+export const greetingTicks = 2 * HZ;
+export const key = { slash: 1, dash: 2, cast: 4, auto: 8 } as const;
+export type Input = { x: number; z: number; keys: number };
+export const neutral = (): Input => ({ x: 0, z: 0, keys: 0 });
+export type Intent =
+  | { op: 'input'; data: Input }
+  | { op: 'action'; id: string; arg: string; version: number }
+  | { op: 'pong'; nonce: number }
+  | { op: 'sync' | 'leave' };
+export type Request = Intent & { seq: number; epoch: string };
+export type Kind = 'ronin' | 'husk' | 'wisp' | 'brute' | 'gate' | 'warden' | 'dummy';
+export type Pose = Point & {
+  id: string;
+  kind: Kind;
+  hp: number;
+  max: number;
+  face: number;
+  anim: string;
+  until: number;
+  name: string;
+  style: string;
+  warn: number;
+  radius: number;
+};
+export type Compact = [string, Kind, number, number, number, number, number, string, number, string, string, number, number];
+export function pack(a: Pose): Compact {
+  return [
+    a.id,
+    a.kind,
+    Math.round(a.x * 100),
+    Math.round(a.z * 100),
+    Math.round(a.face * 100),
+    a.hp,
+    a.max,
+    a.anim,
+    a.until,
+    a.name,
+    a.style,
+    a.warn,
+    a.radius,
+  ];
+}
+export function unpack([id, kind, x, z, face, hp, max, anim, until, name, style, warn, radius]: Compact): Pose {
+  return { id, kind, x: x / 100, z: z / 100, face: face / 100, hp, max, anim, until, name, style, warn, radius };
+}
+export type Effect = Point & {
+  type: 'hit' | 'heal' | 'cast' | 'parry' | 'dash' | 'soul' | 'swing' | 'fall' | 'death' | 'bolt';
+  to?: Point;
+  amount?: number;
+  family?: Family;
+  /** Per-viewer hints. Ownership IDs and the other attackers' shares stay on the server. */
+  remote?: boolean;
+  hurt?: boolean;
+};
+export type Member = Point & {
+  id: string;
+  name: string;
+  area: Area;
+  hp: number;
+  max: number;
+  goal: string;
+  online?: boolean;
+  boat?: ReturnType<typeof boarding>;
+};
+export type Signal = Point & { text: string; area: Area };
+export type GateInfo = {
+  phase: 'ready' | 'calling' | 'fight' | 'rest';
+  left: number;
+  layer: number;
+  cracks: number;
+  open: boolean;
+  credit: number;
+  /** Seconds before this fighter needs to earn another beat to stay eligible. */
+  creditLeft?: number;
+  recorded?: boolean;
+  hp: number;
+  max: number;
+};
+export const fallTicks = (hostile: boolean) => Math.round((hostile ? 1.2 : 0.8) * HZ);
+export type TreeState = { index: number; angle: number; time: number; hostile?: true };
+// Stable slot numbers between keyframes avoid repeating names, UUIDs and static actor data.
+export type Motion = [number, number, number, number, number, string, number, number, number];
+export type Frame = {
+  op: 'frame';
+  tick: number;
+  /** Server estimate of the one-way trip, in simulation ticks. */
+  transit?: number;
+  /** Percentage remaining. Omitted at full poise. */
+  poise?: number;
+  ack: number;
+  area: Area;
+  winter: boolean;
+  iceOpen: boolean;
+  camps: number[];
+  /** Seconds to the first expected return per cleared camp. Omitted if none are waiting. */
+  campWait?: number[];
+  full: boolean;
+  actors: Compact[];
+  slots: number[];
+  motion: Motion[];
+  removed: number[];
+  events: Effect[];
+  aimed?: string[];
+  gate: GateInfo;
+  /** Missing at rest with the bell ready. No identities are sent outside interest range. */
+  warden?: { wait: number } | { count: number; joined: boolean; untouched: boolean };
+  trees: TreeState[];
+  dash: number;
+  cast: number;
+  guard: boolean;
+  still: number;
+  auto: boolean;
+  dead: number;
+  combat: boolean;
+  souls: number;
+  online: number;
+  shards: number;
+  held: boolean;
+};
+export type Reply =
+  | Frame
+  | { op: 'welcome'; me: string; epoch: string; hero: Hero; receipt: string }
+  | { op: 'hero'; hero: Hero; message: string }
+  | { op: 'notice'; message: string }
+  | { op: 'saving'; active: boolean }
+  | { op: 'team'; members: Member[]; invite?: { name: string; id: string }; ping?: Signal }
+  | { op: 'ping'; nonce: number }
+  | { op: 'blocked'; message: string };
+export const label: Record<Kind, string> = {
+  husk: 'Xác đuối',
+  brute: 'Thạch quỷ',
+  wisp: 'Ma đèn',
+  gate: 'Quỷ Môn',
+  warden: 'Thạch Vệ',
+  dummy: 'Hình nhân',
+  ronin: 'Kiếm sĩ',
+};

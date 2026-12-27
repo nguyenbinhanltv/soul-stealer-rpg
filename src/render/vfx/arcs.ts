@@ -131,7 +131,7 @@ export class Arcs {
     reach: 1, gather: 0, width: 0.5, thick: 0.1, sweep: 0.1, fade: 0.2, power: 1, tint: new Color(), seed: 0,
   }));
 
-  constructor(ctx: RenderContext, uniforms: Record<string, IUniform>) {
+  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>) {
     this.batch = new LiveBatch(ctx.scene, {
       name: 'arcs',
       shape: strokeShape(),

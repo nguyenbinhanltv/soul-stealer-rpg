@@ -1,5 +1,5 @@
 /** Warnings on the ground: a crisp rim, ink drifting inside, and a fill that touches the rim when the blow lands. */
-import { PlaneGeometry } from 'three';
+import { PlaneGeometry, type IUniform, type Scene } from 'three';
 import { threats } from './threatPriority';
 import { TICK } from '../../game/config';
 import type { TelegraphState } from '../../game/types';
@@ -169,10 +169,25 @@ interface View {
 
 export function createTelegraphs(kit: Kit): SceneSystem {
   const { ctx, clock, uniforms } = kit;
-  const batch = new LiveBatch(ctx.scene, {
+  const layer = createTelegraphLayer(ctx.scene, uniforms.uNoise, ctx.env.uniforms.uSnow);
+  return {
+    name: 'vfx.telegraphs',
+    onEvent(event) {
+      if (event.type === 'runStart') layer.clear();
+    },
+    update(frame, sim) {
+      layer.draw(sim.telegraphs, sim.player, frame, clock.now, ctx.env.patterns);
+    },
+    dispose: layer.dispose,
+  };
+}
+
+/** Same ink, wind-up timing and hit flash for the arena and the persistent world. */
+export function createTelegraphLayer(scene: Scene, noise: IUniform, snow: IUniform) {
+  const batch = new LiveBatch(scene, {
     name: 'telegraphs',
     shape: new PlaneGeometry(1, 1),
-    material: effectMaterial('telegraphs', { uNoise: uniforms.uNoise, uSnow: ctx.env.uniforms.uSnow, uTint: { value: COLORS.hostile } }, VERTEX, FRAGMENT),
+    material: effectMaterial('telegraphs', { uNoise: noise, uSnow: snow, uTint: { value: COLORS.hostile } }, VERTEX, FRAGMENT),
     layout: { aPlace: 4, aSize: 4, aState: 4, aPattern: 1 },
     capacity: MAX_SHOWN,
     order: ORDER.telegraph,
@@ -193,14 +208,19 @@ export function createTelegraphs(kit: Kit): SceneSystem {
   };
 
   return {
-    name: 'vfx.telegraphs',
-    onEvent(event) {
-      if (event.type === 'runStart') for (const view of views) view.id = 0;
+    clear() {
+      for (const view of views) view.id = 0;
     },
-    update(frame, sim) {
+    draw(
+      list: readonly TelegraphState[],
+      player: { threatId: number; x: number; z: number },
+      frame: { foeAlpha: number; simDt: number },
+      now: number,
+      patterns: boolean,
+    ) {
       const { data } = batch;
       for (const view of views) view.seen = false;
-      const selected = threats(sim.telegraphs, sim.player.threatId, sim.player.x, sim.player.z, MAX_SHOWN);
+      const selected = threats(list, player.threatId, player.x, player.z, MAX_SHOWN);
       for (const t of selected) {
         let view = viewOf(t);
         // A fading marker must never deny a live attack its slot.
@@ -213,7 +233,7 @@ export function createTelegraphs(kit: Kit): SceneSystem {
         view.time = Math.max(0, t.time - TICK * (1 - frame.foeAlpha));
         view.fill = clamp01(view.time / t.duration);
         view.left = t.duration - t.time;
-        view.pattern = !ctx.env.patterns ? 0 : t.ownerId > 0 && sim.player.threatId === t.ownerId ? 3 : t.shape === 'circle' ? 2 : 1;
+        view.pattern = !patterns ? 0 : t.ownerId > 0 && player.threatId === t.ownerId ? 3 : t.shape === 'circle' ? 2 : 1;
         view.shape = SHAPES[t.shape];
         view.x = t.x;
         view.z = t.z;
@@ -228,11 +248,11 @@ export function createTelegraphs(kit: Kit): SceneSystem {
         let presence = Math.min(1, view.time / APPEAR);
         if (!view.seen) {
           if (view.ended < 0) {
-            view.ended = clock.now;
+            view.ended = now;
             // It is taken off the field on the very tick it runs out, or earlier if its owner was stopped.
             view.landed = view.left <= frame.simDt + TICK * 0.5;
           }
-          const since = clock.now - view.ended;
+          const since = now - view.ended;
           if (since >= (view.landed ? SNAP : CANCEL)) {
             view.id = 0;
             continue;

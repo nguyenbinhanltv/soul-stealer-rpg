@@ -1,0 +1,114 @@
+/** Enter from the original game's menu, fail a request, retry, leave and play an ordinary run. */
+import { strict as assert } from 'node:assert';
+import { setTimeout as wait } from 'node:timers/promises';
+import { launch } from './world-browser.mjs';
+import reference from '../../tests/fixtures/world/ordinary.json' with { type: 'json' };
+
+const count = Number(process.env.HK_TITLE_LOOPS ?? '2');
+assert(Number.isSafeInteger(count) && count > 0);
+const f = await launch();
+const context = await f.browser.newContext({ viewport: { width: 1280, height: 720 } });
+const page = await context.newPage();
+page.setDefaultTimeout(40000);
+const errors = [],
+  board = [],
+  heap = [];
+const shot = (name) => page.screenshot({ path: 'artifacts/world-play/title-' + name + '.jpg', quality: 90 });
+const original = () => page.getByRole('button', { name: 'Open world', exact: true });
+const save = () =>
+  page.evaluate(() =>
+    Object.fromEntries(['record', 'school', 'arms', 'souls', 'duels'].map((s) => [s, localStorage.getItem('hon-kiem.' + s)])),
+  );
+const trace = () =>
+  page.evaluate(() => {
+    const files = performance
+      .getEntriesByType('resource')
+      .map((r) => r.name)
+      .filter((x) => x.includes('.glb?'));
+    return { models: files.length, repeats: files.filter((x, i) => files.indexOf(x) !== i).map((u) => u.split('/').at(-1)) };
+  });
+page.on('pageerror', (e) => errors.push(e.message));
+page.on('request', (req) => {
+  if (req.url().includes('/api/') && req.method() === 'POST' && req.url().includes('scores')) board.push(req.url());
+});
+try {
+  const cdp = await context.newCDPSession(page);
+  let offline = true,
+    incompatible = false;
+  await page.route('**/world/session', async (route) => {
+    if (offline) return route.fulfill({ status: 503, json: {} });
+    if (incompatible) return route.fulfill({ json: { name: null, v: 0, invite: false } });
+    await route.continue();
+  });
+  await page.goto(f.origin);
+  await original().waitFor();
+  await wait(500);
+  await shot('original');
+  const before = await save();
+  await original().click();
+  await page.getByText(/Thế giới đang bảo trì/).waitFor();
+  await shot('offline');
+  await page.keyboard.press('Escape');
+  await original().waitFor();
+  offline = false;
+  incompatible = true;
+  await original().click();
+  await page.getByText(/Thế giới đang bảo trì/).waitFor();
+  incompatible = false;
+  await page.locator('.world-restore').click();
+  await page.locator('input[name=name]').fill('Huyền Sương');
+  await wait(300);
+  await shot('entry');
+  await page.unroute('**/world/session');
+  for (let i = 1; i <= count; i++) {
+    if (i > 1) {
+      await original().click();
+      await page.locator('form .button--primary').waitFor();
+    }
+    await page.locator('form .button--primary').click();
+    await page.locator('.world .vitals').waitFor();
+    await page.getByRole('button', { name: 'Nhân vật · Huyền Sương' }).waitFor();
+    await wait(500);
+    assert.deepEqual(await save(), before);
+    assert.deepEqual(board, []);
+    const models = await trace();
+    if (i === 1) await shot('joined');
+    assert.equal(await page.locator('.stage canvas').count(), 2);
+    await cdp.send('HeapProfiler.collectGarbage');
+    const usage = await cdp.send('Runtime.getHeapUsage');
+    const row = {
+      loop: i,
+      jsMiB: Math.round(usage.usedSize / 1048576),
+      backingMiB: Math.round(usage.backingStorageSize / 1048576),
+      ...models,
+    };
+    console.log(row);
+    heap.push(row.jsMiB);
+    assert.deepEqual(models.repeats, []);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Về sân hồ', exact: true }).click();
+    await original().waitFor();
+    assert.equal(await page.locator('.world-stage').count(), 0);
+  }
+  assert.deepEqual(await save(), before);
+  assert.deepEqual(board, []);
+  await page.getByRole('button', { name: /^Begin/ }).click();
+  await page.locator('.hud .vitals').waitFor();
+  await wait(900);
+  await shot('classic');
+  const replays = await page.evaluate(async ({ base64, seed, ticks }) => {
+    const { replay } = await import('/rules.js');
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    return Array.from({ length: 3 }, () => replay(bytes, seed, ticks));
+  }, reference);
+  for (const result of replays) assert.deepEqual(result, reference.outcome);
+  console.log('Chromium replayed the original arena tape three times', reference.commit, reference.ticks, reference.rules);
+  assert.deepEqual(errors, []);
+  console.log('Fallback, version check, retry, entry, exit, unchanged saves, original run OK', heap);
+} catch (e) {
+  console.log('Page errors', errors);
+  await shot('stop').catch(() => {});
+  throw e;
+} finally {
+  await f.stop();
+}

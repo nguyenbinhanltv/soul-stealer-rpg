@@ -43,7 +43,7 @@ export class Outfit {
   private readonly foot = new Vector3();
   private readonly ahead = new Vector3();
 
-  constructor({ assets, env }: RenderContext, body: Body, tone: Color) {
+  constructor({ assets, env }: Pick<RenderContext, 'assets' | 'env'>, body: Body, tone: Color) {
     const { trunk, shoulders, skirts } = this;
     this.joints = [
       { to: trunk.a, bone: body.part('hips') },

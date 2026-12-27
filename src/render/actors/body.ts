@@ -75,7 +75,7 @@ export class Body {
   readonly fx: FxUniforms;
 
   /** `finish` may add to the material, which belongs to this body alone. */
-  constructor({ env }: RenderContext, shape: Shape, finish: (material: MeshStandardMaterial) => MeshStandardMaterial = (material) => material) {
+  constructor({ env }: Pick<RenderContext, 'env'>, shape: Shape, finish: (material: MeshStandardMaterial) => MeshStandardMaterial = (material) => material) {
     const { model, skeleton } = shape.bones();
     const material = finish(riseWhenBurning(weldedMaterial(env, shape.look), shape.span));
     this.model = model;

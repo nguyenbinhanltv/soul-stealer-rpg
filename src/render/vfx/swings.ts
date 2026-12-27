@@ -1,3 +1,4 @@
+import type { Arc } from './arcs';
 import type { CutForm } from '../../game/types';
 
 /**
@@ -33,3 +34,25 @@ const DRAWN: Swing = { start: 0.155, travel: 0.1, roll: -0.1 };
 
 export const swingOf = ({ combo, drawn, form }: Readonly<{ combo: 0 | 1 | 2; drawn: boolean; form: CutForm }>): Swing =>
   drawn ? DRAWN : combo === 2 ? THIRDS[form] : SWINGS[combo];
+
+/** The three katana strokes share the same silhouette in a run and in the open world. */
+export function shapeSwing(arc:Arc,combo:0|1|2,range:number,halfAngle:number,burst=false,echo=false) {
+  const {roll}=SWINGS[combo];
+  arc.reach = range * (echo ? 0.84 : 1);
+  arc.width = range * (burst ? 0.46 : 0.42) * (echo ? 0.5 : 1);
+  arc.thick = 0.22;
+  arc.power = (burst ? 1.3 : 1) * (echo ? 0.6 : 1);
+  if (combo === 2) {
+    // From behind the shoulder, over the hat, down to the ground in front.
+    arc.roll = roll - (echo ? 0.17 : 0);
+    arc.from = 2.35;
+    arc.to = -0.36;
+    arc.gather = 0.3;
+    arc.width *= 1.15;
+  } else {
+    const way = combo === 0 ? 1 : -1;
+    arc.roll = roll - (echo ? 0.22 : 0);
+    arc.from = -way * halfAngle;
+    arc.to = way * halfAngle;
+  }
+}

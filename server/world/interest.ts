@@ -1,0 +1,91 @@
+import { pack, type Compact, type Frame, type Effect } from '../../src/world/protocol';
+import { distance } from '../../src/world/shore';
+import type { Fighter } from '../../src/world/hits';
+import type { Zone } from '../../src/world/zone';
+
+export class Interest {
+  private previous = new Map<string, Compact>();
+  private slots = new Map<string, number>();
+  private cursor = 0;
+  private frameCount = 0;
+  private lastEvent?: Effect;
+  clear() {
+    this.previous.clear();
+    this.slots.clear();
+    this.cursor = 0;
+  }
+  frame(zone: Zone, p: Fighter, ack: number, limited = false, early = false): Frame {
+    const t = zone.t,
+      full = !this.previous.size || (!early && ++this.frameCount % 30 === 0);
+    if (full) this.clear();
+    const actors: Compact[] = [],
+      removed: number[] = [],
+      slots: number[] = [],
+      motion: Frame['motion'] = [];
+    const seen = new Set<string>();
+    const aimed: string[] = [];
+    for (const unit of [...zone.people.values(), ...zone.mobs.values()]) {
+      if ('respawn' in unit && !zone.visible(unit)) continue;
+      const d = distance(p, unit);
+      if (d > 64) continue;
+      if ('target' in unit && unit.kind === 'wisp' && unit.warn > t && unit.target === p.id) aimed.push(unit.id);
+      seen.add(unit.id);
+      const old = this.previous.get(unit.id);
+      if (!full && old && d > 32 && this.frameCount % (limited ? 6 : 3) !== 0 && !unit.warn) continue;
+      const packed = pack(unit);
+      if (full || !old || packed.some((v, i) => v !== old[i])) {
+        const slot = this.slots.get(unit.id) ?? this.cursor++;
+        if (!old || old[6] !== packed[6] || old[10] !== packed[10] || old[9] !== packed[9]) {
+          this.slots.set(unit.id, slot);
+          slots.push(slot);
+          actors.push(packed);
+        } else motion.push([slot, packed[2], packed[3], packed[4], packed[5], packed[7], packed[8], packed[11], packed[12]]);
+        this.previous.set(unit.id, packed);
+      }
+    }
+    for (const id of this.previous.keys())
+      if (!seen.has(id)) {
+        removed.push(this.slots.get(id)!);
+        this.previous.delete(id);
+        this.slots.delete(id);
+      }
+    const trees = zone.stalks.flatMap((s, index) =>
+      s.back > t ? [{ index, angle: s.angle, time: s.lands - t, hostile: s.owner ? undefined : (true as const) }] : [],
+    );
+    const events = zone.effectsFor(p, this.lastEvent);
+    this.lastEvent = early ? zone.events.at(-1) : undefined;
+    return {
+      op: 'frame',
+      tick: t,
+      full,
+      ack,
+      area: zone.area,
+      winter: zone.winter,
+      iceOpen: zone.iceOpen || p.hero.quests.includes('lake'),
+      camps: zone.activeCamps,
+      campWait: zone.campWait,
+      actors,
+      removed,
+      slots,
+      motion,
+      trees,
+      events,
+      transit: Math.round(p.latency),
+      poise: p.poise < p.stats.poise ? Math.round((100 * p.poise) / p.stats.poise) : undefined,
+      aimed: aimed.length ? aimed : undefined,
+      gate: zone.gateInfo(p.id),
+      warden: zone.wardenInfo(p.id),
+      auto: p.auto,
+      dead: p.dead ? Math.max(1, p.dead - t) : 0,
+      combat: p.combat > t,
+      guard: p.focus,
+      still: Math.max(0, p.still - t),
+      dash: Math.max(0, p.dash - t),
+      cast: Math.max(0, p.cast - t),
+      souls: p.souls,
+      shards: zone.gate.shards,
+      held: p.train > t,
+      online: zone.online,
+    };
+  }
+}
