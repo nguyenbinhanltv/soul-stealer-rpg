@@ -94,10 +94,15 @@ export function WorldJournal({
   }
   return (
     <>
-      <p className="settings__label">
-        {hero.name} ·{' '}
-        {rank ? rank.title + '　' + xpText(hero.xp) + ' tu vi' : 'Cấp ' + level(hero.xp) + '　' + hero.xp + ' XP'}　
-        {hero.ash} tro　{hero.seals} ấn
+      <p className="settings__label world-row">
+        <span>
+          {hero.name} · {rank?.title ?? 'Cấp ' + level(hero.xp)}
+        </span>
+        <span>
+          {xpText(hero.xp)} {rank ? 'tu vi' : 'XP'}
+        </span>
+        <span>{xpText(hero.ash)} tro</span>
+        <span>{xpText(hero.seals)} ấn</span>
       </p>
       <Choice
         label="Nhân vật"
@@ -124,7 +129,7 @@ export function WorldJournal({
               </p>
             )}
             {rank && first?.realm && first.realm !== rank.title && (
-              <p className="display">
+              <p className="settings__label">
                 {first.realm} → {rank.title}
               </p>
             )}
@@ -134,7 +139,7 @@ export function WorldJournal({
                 {rank.held > 0 && ' Đã giữ ' + xpText(rank.held) + ' tu vi cho cảnh sau.'}
               </p>
             )}
-            <p>{progressHint(hero)}</p>
+            {!rank?.waiting && <p>{progressHint(hero)}</p>}
             {canGreet(hero.xp) && <p>Đã mở Thi lễ trong bảng Đồng hành.</p>}
             {hero.quests.includes('warden-clean') && <p>Thành tích · Hạ Thạch Vệ không trúng đòn.</p>}
             <p>
