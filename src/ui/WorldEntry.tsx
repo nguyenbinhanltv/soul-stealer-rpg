@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import '../styles/world.css';
+import { enterLandscape, leaveLandscape } from '../engine/landscape';
 import { VERSION } from '../world/protocol';
 import { Button, KeyHint } from './parts/Button';
 import { type Control, ControlList } from './parts/ControlList';
@@ -19,7 +20,10 @@ export const worldControls: readonly Control[] = [
   { action: 'Tự chém', does: ['toggleAuto'], pad: ['r3'] },
   { action: 'Trình đơn', keys: [['Esc']], pad: ['start'] },
 ];
-export const exit = () => location.assign(location.pathname);
+export const exit = () => {
+  leaveLandscape();
+  location.assign(location.pathname);
+};
 
 export default function WorldEntry({
   touch,
@@ -60,7 +64,7 @@ export default function WorldEntry({
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (e.repeat) return;
-      if (e.code === 'Escape') back();
+      if (e.code === 'Escape') { leaveLandscape(); back(); }
       if (e.code === 'Enter' && !(e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement))
         form.current?.requestSubmit();
     }
@@ -70,6 +74,7 @@ export default function WorldEntry({
   async function enter(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!account || busy || posting.current) return;
+    void enterLandscape();
     setBusy(true);
     const controller = new AbortController();
     posting.current = controller;
@@ -90,6 +95,7 @@ export default function WorldEntry({
       const data = await res.json();
       if (controller.signal.aborted) return;
       if (!res.ok) {
+        leaveLandscape();
         if (res.status === 401 && account.name) {
           setAccount(undefined);
           retry((n) => n + 1);
@@ -100,6 +106,7 @@ export default function WorldEntry({
       }
     } catch {
       if (controller.signal.aborted) return;
+      leaveLandscape();
       say('Không thể kết nối đến bến');
       setBusy(false);
       return;
@@ -152,7 +159,7 @@ export default function WorldEntry({
             {!touch && <KeyHint pad="start">Enter</KeyHint>}
           </button>
         )}
-        <Button onClick={back}>Về sân hồ</Button>
+        <Button onClick={() => { leaveLandscape(); back(); }}>Về sân hồ</Button>
       </form>
       <p className="world-entry__note" role="status">
         {message ||

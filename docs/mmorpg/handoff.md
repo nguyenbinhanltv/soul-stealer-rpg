@@ -13,3 +13,8 @@ Nhánh `codex/mmorpg-realms` từ `997ce6e`, dành cho MMORPG web. Mở [kế ho
 - Đã làm luật 28 mốc, 3 cửa, bài từng bước tại hình nhân và ghi nhận hành động trong vùng. Mở Nhân vật → Võ cảnh. Dùng bia đá để chốt. Sổ lưu ở `hero.journey`. `world_realm_start` lưu XP lần bật đầu của cohort. Bật với `WORLD_FEATURES=realm` hoặc `all`, có thể chỉ định UUID bằng `WORLD_PREVIEW_IDS`. Server độc lập tắt mặc định. `pnpm world` dùng DB cục bộ mặc định bật.
 - Đã kiểm tra 102 bài thế giới mở kèm PostgreSQL tạm, `pnpm typecheck`, build web và server World, `node scripts/verify/world-realms.mjs` với sáu kích thước. Ảnh trong `artifacts/world-play/realm-*`. Chưa thay máy chủ cũ.
 - Tiếp tục E05–08 về mục tiêu, tuyến và nội dung, E09–34 và V01–06. Cần rà lại bằng chứng nhận thực địa của ba ải khi thêm tự săn.
+
+### Điện thoại ngang · E03 và T01b
+
+- Đã thêm vào kế hoạch tổng và triển khai ở sân hồ, Bến Đèn. `src/engine/landscape.ts` xin toàn màn hình rồi khóa ngang từ thao tác vào chơi. Nếu không được, `RotateTip` tự ẩn, không bắt chạm. Điều khiển thả khi đổi tư thế.
+- `pnpm typecheck`, hai bản build và `node scripts/verify/world-mobile.mjs` đã qua trên Chromium với API mô phỏng, cả trạng thái từ chối, thiếu API, thoát toàn màn hình, desktop, giữ bảng và phiên. Ảnh trong `artifacts/world-play/rotate-*`. Còn E32 Android Chrome và Safari trên thiết bị thật, gồm bàn phím ảo, tai thỏ và quyền xoay của hệ điều hành.

@@ -88,6 +88,15 @@ Hoàn tất tuyến mở một trang lưu bộ kiếm, thời gian, số lần t
 
 **Mốc duyệt hình là game đang chạy.** Lấy ảnh sân hồ → Open world → Nhân vật → Kiếm phổ → Bản đồ → Đồng hành của cùng commit ở cùng kích thước. Đặt ảnh mới cạnh ảnh cũ. Duyệt riêng thao tác bằng tay cầm và trên màn hình hẹp trước khi nhân rộng mẫu.
 
+<a id="mobile"></a>
+### Chơi ngang trên điện thoại
+
+**Mặc định chơi ngang ở cả sân hồ và thế giới mở.** Cho phép mở màn đầu, nhập tên, đăng nhập và khôi phục ở tư thế dọc. Khi chạm **Begin**, bắt đầu một trận hoặc gửi **Vào thế giới** / **Tiếp tục**, yêu cầu toàn màn hình và khóa ngang theo cả hai chiều cầm máy nếu trình duyệt hỗ trợ. Gọi ngay khi chạm, trước khi chờ máy chủ. Không tự bật trên máy tính, khi mở trang, gõ tên hoặc chuyển bảng. Trả quyền xoay khi rời game, hủy đăng nhập hoặc thoát toàn màn hình.
+
+- **Khi máy vẫn dựng dọc**, gợi ý ngắn “Xoay ngang để chơi” cùng nét vẽ điện thoại trên nền cảnh hiện có. Tự ẩn sau vài giây hoặc ngay khi xoay. Không chặn thao tác, tự bật lại toàn màn hình hay thay đổi cài đặt hệ thống. Người chơi vẫn làm được mọi việc nếu thiết bị khóa xoay. Xem giới hạn của [toàn màn hình](https://developer.mozilla.org/en-US/docs/Web/API/Element/requestFullscreen) và [khóa hướng](https://developer.mozilla.org/en-US/docs/Web/API/ScreenOrientation/lock).
+- **Bố cục ngang** dùng vùng an toàn bốn cạnh, cần bên trái, chém, lướt, phi kiếm và bản đồ bên phải. Giữ khoảng trống nhìn kiếm sĩ và dấu báo đòn ở giữa. Tên và cảnh giới, hành động gần và nút quay lại luôn chạm được. Bảng cũ cuộn phần nội dung, dùng chung chữ, giấy, mực và phím tắt. Khi đổi chiều, thả ngay các nút đang giữ, cập nhật camera, giữ bảng, ghim, phiên, vị trí và biên nhận.
+- **Nghiệm thu E03 và E32** ở 568×320, 667×375, 844×390, 932×430 và các cặp dọc tương ứng. Kiểm tra hai hướng ngang có tai thỏ, thanh địa chỉ co giãn, bàn phím ảo khi nhập tên, xoay lúc kéo cần, mở bảng Võ cảnh, chuyển vùng, mất mạng và ra vào toàn màn hình. Đo riêng Android Chrome và iPhone Safari thật trước khi mở rộng. Tách bằng chứng giả lập khỏi thiết bị thật. So ảnh desktop 1100×680 và 1440×900.
+
 ### Bản đồ điều hướng
 
 | Cửa vào đang có | Nội dung mở thêm bên trong | Quy tắc quay lại |

@@ -2,6 +2,8 @@
 
 **Giai đoạn tiếp theo sau bản mời trên K3s** · [Thiết kế đầy đủ 10 nhóm tính năng](expansion-plan.md#scope) · [Nhịp cày năm đầu và giá rèn](expansion-balance.md#pace) · [Lộ trình E01–E34 và V01–V06](expansion-delivery.md#realms). Các đề xuất này chưa được triển khai.
 
+**Chơi trên điện thoại** · [Ưu tiên ngang ở sân hồ và thế giới mở](expansion-plan.md#mobile). Yêu cầu xoay khi bắt đầu chơi, giữ điều khiển cảm ứng và cho phép xoay thủ công khi trình duyệt giới hạn.
+
 **Bổ sung về cấp nhân vật** · Đề xuất mới dùng [10 võ cảnh, 3 lần phá cảnh và 9 lớp phát triển](realm-progression.md) từ Nhập Môn đến Quy Chân, giữ tu vi và quyền của kiếm sĩ cũ. [Nghiên cứu truyện và các bản phim Kiếm Lai](kiem-lai-research.md) giải thích các lựa chọn. Khi triển khai phần mở rộng, dùng [bảng tu vi mới](expansion-balance.md#realms) thay cho mốc cấp số trong kế hoạch lịch sử bên dưới.
 
 > **Đã có bản thử trên web.** [Vào Bến Đèn và xem điều khiển](operations.md) · [Đối chiếu M01–M23, kết quả và phần chưa kiểm chứng](playtest.md#checklist). Các mốc thời gian và công thức dưới đây là giả thuyết lúc lập kế hoạch. Bản chơi hiện tại cho 1 XP mỗi quái thường và ít nhất 1 tro mỗi 5 quái. Để học gốc cần 40 XP, để nối chiêu cần 180 XP và 36 tro. Quỷ Môn vẫn cho 60 XP và 12 tro khi đủ công.

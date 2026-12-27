@@ -36,7 +36,7 @@ Mỗi hàng ghi người phụ trách chính **web**, **server**, **nội dung**
 | --- | --- | --- | --- |
 | E01 · QA · S | #199 | Ghi commit, ảnh, bản phát lại, khung hình và biên nhận của ba khách thử ở cấp 1, cấp 8 và trên 12.000 XP | Lặp T01, T04, T13. Ghi rõ môi trường, ảnh tham chiếu, chi phí vào vùng. Không dùng dữ liệu thật |
 | E02 · vận hành · L | E01 | Sổ phiên bản schema, thay đổi bổ sung, bộ cờ, kiểm tra sao lưu ngoài nút, cách đọc số liệu và ngắt ghi | Phục hồi sang DB độc lập, đối chiếu năm bảng gốc, mô phỏng lỗi sau chốt. Chưa có nơi sao lưu thì chặn mở rộng nhóm |
-| E03 · web · M | E01 | Tách Sheet dùng chung nếu cần, quay lại trong bảng, giữ focus, hàng báo thiếu/đang gửi/lỗi. Bổ sung kiểm tra bố cục | Tất cả màn cũ và phím cũ hoạt động, ảnh chưa mở tính năng không đổi ngoài vùng được duyệt |
+| E03 · web · M | E01 | Tách Sheet dùng chung nếu cần, quay lại trong bảng, giữ focus, hàng báo thiếu/đang gửi/lỗi. Ưu tiên [chơi ngang trên mobile](expansion-plan.md#mobile), kiểm tra bố cục và mất quyền toàn màn hình | Tất cả màn cũ và phím cũ hoạt động, ảnh chưa mở tính năng không đổi ngoài vùng được duyệt |
 
 ### R1 · Một vòng cày mới hoàn chỉnh
 
@@ -208,6 +208,7 @@ Tên dưới đây là đề xuất cho migration, ngoại trừ năm bảng g�
 | Ca | PR áp dụng | Bổ sung khi triển khai |
 | --- | --- | --- |
 | T01 · Luật cũ | E01, E03, E12, E26 | Cùng tape và seed cho cùng kết quả. Chơi sân hồ, ngày, duel, Sandbox, Kiếm Đường, replay và bảng điểm, không tham chiếu đồ online |
+| T01b · Xoay điện thoại | E03, E32 | Chạm vào trận, chấp nhận hoặc từ chối khóa, thả tay khi xoay, thử ngang hai chiều ở cả hai chế độ. Giữ một phiên, các nút ngoài tai thỏ, không gửi lại lệnh khi đổi chiều. Thử thật và giả lập ghi riêng |
 | T02 · Cùng đánh | E13, E16, E18, E20 | Tay và auto cùng bãi, thú đứng gần, đảo thứ tự nhập. Không nhận thay người khác, không tạo công từ thú |
 | T03 · Phản đòn | E12, E15, E21, E26 | Thử các biên tick với chuyển trạng thái cưỡi, biến thể kiếm, khung PvP và mạng chập chờn |
 | T04 · Vào bến | E03, E09, E17 | Khách cũ, có lời mời, hết hạn, nhà cung cấp bận. Có lối quay lại, bấm hai lần chỉ tạo một nhân vật |

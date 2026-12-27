@@ -16,6 +16,7 @@ import { Meter } from './parts/Meter';
 import { LoadingBar } from './screens/Loading';
 import { Menu } from './screens/Menu';
 import { useHud } from './store';
+import { RotateTip } from './touch/RotateTip';
 import { Stick, TouchButton } from './touch/TouchControls';
 import { exit, worldControls } from './WorldEntry';
 import { direction, quest, wardenStatus } from '../world/route';
@@ -75,6 +76,7 @@ const volleyReady = (f: Frame) => Math.max(0, 1 - f.cast / (3.5 * HZ));
 
 export default function World({ assets }: { assets: LoadedAssets }) {
   const touchDevice = useMediaQuery('(pointer: coarse)');
+  const portrait = useMediaQuery('(orientation: portrait)');
   const pad = useHud((s) => s.pad);
   const touch = touchDevice && !pad;
   const warning = useHud((s) => s.settings.warning);
@@ -548,7 +550,8 @@ export default function World({ assets }: { assets: LoadedAssets }) {
               )}
             </div>
             {!modal && touch && (
-              <div className="touch">
+            {touch && <RotateTip vi hidden={modal} />}
+              <div className="touch" key={String(portrait)}>
                 <Stick input={game.input} />
                 <div className="touch__buttons" role="group" aria-label="Tác chiến">
                   <TouchButton icon="map" className="thumb--formation" onPress={() => panel('map')}>
