@@ -2,24 +2,32 @@
 
 Nhánh `codex/mmorpg-realms` từ `997ce6e`, dành cho MMORPG web. Mở [kế hoạch tổng](expansion-plan.md), [lộ trình E01–34, V01–06](expansion-delivery.md), [võ cảnh](realm-progression.md) và [cân bằng](expansion-balance.md). Ưu tiên R0–R1, cày lâu dài và giao diện đồng nhất. Giữ nguyên sân hồ, UE5, các worktree khác và game đang phục vụ. Không chạy thử tải, không dùng dữ liệu thật cho bài thử. Thay đổi chưa được đưa lên K3s.
 
-## Điểm dừng mới nhất · 27/12/2026, 22:21
+## Điểm dừng mới nhất · 27/12/2026, 23:00
 
-Dừng theo yêu cầu để làm tiếp ở nơi khác. Mã đã commit đủ, không còn phần viết dở. Xem [trạng thái từng mã việc và những gì mới](implementation-status.md). Đợt này sửa trên một bản sao riêng, chưa đụng thư mục, cơ sở dữ liệu hay tiến trình trên máy của chủ dự án.
+Đã chạy đủ bốn mục còn nợ của mốc 22:21, đọc và sửa phần chưa audit, rồi thêm diễn mẫu và nét khắc. Xem [trạng thái từng mã việc](implementation-status.md). Làm trên worktree riêng `../soul-stealer-rpg-realms`, không đụng thư mục đang phục vụ game.
 
-**Đã qua trên mã hiện tại.** `pnpm typecheck`. 192/192 bài `tests/world` với PostgreSQL 18.7 tạm. `verify:world:dungeons`, `verify:world:years`. Bộ 12 bài trước đó đã xong 12/12 trên `dd5f9ff`, trước các thay đổi này.
+**Đã qua trên mã hiện tại**
 
-**Chưa chạy lại, phải chạy trước khi coi là xong**
+- `pnpm typecheck`, `pnpm assets:check`, `pnpm build`, `verify:world:years`, `verify:world:dungeons`.
+- 1.455 bài `vitest` không cần CSDL. 231/231 bài `tests/world` với PostgreSQL tạm, trong `HK_LOAD_SECONDS=0 pnpm verify:world`.
+- 13 bài của `verify:world:expansion`, `verify:world:pages` ở 19 khổ, và các bài của `verify:world:play`, `verify:world:recovery`, `verify:world:restore`. Các bài chạy riêng từng cái, ba luồng cùng lúc.
+- Năm trận phụ bản trong trình duyệt thật bằng `node scripts/verify/world-fights.mjs`. Bot nhấn phím và đọc trạng thái trận từ máy chủ, đi một mình ở độ khó thường.
 
-1. `pnpm verify:world:expansion`, nay có 13 bài. Chú ý `runs` vì trận dài hơn, `market` và `guild` vì đổi sang phân trang.
-2. `pnpm verify:world:pages` đã qua 19 khổ, sau đó còn thêm mục đèn, sửa chữ ở phụ bản và thử thách, đổi cách chụp ảnh. Chạy lại.
-3. Toàn bộ `vitest` ngoài `tests/world`, `pnpm assets:check`, `pnpm build`, `verify:world`, `verify:world:play`, `verify:world:restore`.
-4. Xem tận mắt đèn trên nước ở bến, nét vòng mới dưới chân và chơi tay cả năm trận phụ bản. Các phần này mới có test luật, chưa ai nhìn hoặc chơi.
+**Đã nhìn ảnh chụp.** Đèn hoa đăng nổi đúng quanh bến và tắt với người khác. Nét vòng phân biệt được bằng màu, dấu họ kiếm có thêm 2, 3 hoặc 4 chấm. Chưa có người thật chơi tay năm trận hay xem trên điện thoại thật.
 
-**Lỗi đã gặp, chưa kết luận.** Trên máy không GPU, `world-realms.mjs` hết giờ ở bước tự đi về Bến Đèn (`departure`), cả với mã gốc `dd5f9ff`. Nghi do trình duyệt vẽ quá chậm nên máy chủ ngắt dẫn đường sau một giây không có tín hiệu. `HK_STILL=1` bỏ vẽ cảnh trừ lúc chụp, chưa kịp chạy lại bài này với chế độ đó.
+**Cổng 5188 và 5189** đều chạy từ thư mục gốc `soul-stealer-rpg`, đang ở `dd5f9ff`. Chưa kéo mã mới về đó. Khi kéo phải dừng và chạy lại cả hai máy chủ, vì web mới cần máy chủ mới.
 
-**Khi kéo mã về.** Bản web mới cần máy chủ mới (`HallView` có thêm `look`, `guildPage`, chợ có `own`, `led`). Vite của bản xem thử đọc trực tiếp thư mục này, nên sau khi kéo phải dừng rồi chạy lại `pnpm world:realms`, nếu không Chợ bến và Nhà đèn sẽ lỗi. Kiểm tra xem cổng 5188 có chạy từ cùng thư mục không trước khi kéo. Nếu có, dùng worktree riêng để giữ nguyên game cũ.
+**`departure` của `world-realms.mjs`.** Qua trên máy có GPU. Lỗi hết giờ trước đây chỉ gặp trên máy không GPU, chưa tìm cách sửa.
 
-**Việc nên làm kế.** Chạy bốn mục trên. Đọc nốt `versus.ts`, `spar.ts`, `accounts.ts`, `identity.ts`. Lấp chuỗi buổi không có mốc mới ở nhịp 10–20 phút. Biểu diễn lại bài người dạy, vai trò tổ, trang trí công trình bang. Tách phép cộng ví toàn cục trong `auditMarket`.
+**Luật đổi, cần biết khi chơi**
+
+1. Rời trận hoặc mất kết nối quá 30 giây sau khi trận bắt đầu là nhường trận. Tỉ thí có người nhường thì không ai được tính lượt hay huy hiệu. Tranh đèn thì chỉ người bỏ trận mất phần đó, ba người còn lại vẫn được tính.
+2. Đôi hộ đăng ra đòn cách nhau ít nhất 75 nhịp khi đi một mình, 40 nhịp khi đi tổ. Đây vẫn là trận khó nhất: nhân vật mới hụt 20% số lần đỡ thì bot thua cả 12 lượt ở độ khó thường.
+3. Thắng một ải làm mới điểm lưu 72 giờ.
+
+**Bản công khai.** Merge vào `main` tự đưa bản mới lên K3s. Đã sao lưu CSDL thật ra ngoài máy chủ trước khi merge, phục hồi vào PostgreSQL tạm rồi chạy lần lượt máy chủ cũ, mới và cũ trên đó, nên có thể quay lại `7f924e3`. Lúc sao lưu chưa có nhân vật nào. `WORLD_FEATURES` chưa đặt trong `deploy/k3s/app.yaml` nên mọi phần mở rộng vẫn tắt với người chơi. Bật từng cờ là quyết định riêng. Các cờ cần liên kết tài khoản còn cần nhà cung cấp OIDC thật.
+
+**Việc nên làm kế.** Rút chuỗi 18 buổi không có mốc mới ở nhịp 10–20 phút. Diễn lại đúng nhịp tay của người dạy. Vai trò tổ, trang trí công trình bang. Tách phép cộng ví toàn cục trong `auditMarket`. Đọc nốt `host.ts`, `interest.ts`, `zone.ts`. Sao lưu CSDL định kỳ ngoài máy chủ, hiện chưa có.
 
 ## Mốc trước của Codex · 27/12/2026
 
@@ -68,7 +76,7 @@ Các dòng dưới ghi trạng thái tại từng mốc. Ưu tiên thông tin �
 
 ### Sở trường · V01–V03
 
-- Nhân vật từ Nội Kình vào Kiếm phổ → Sở trường, học tại hình nhân rồi chọn ở lò. Đã nối Tá Lực, Truy Ảnh và Trấn Lộ (30 giây, 6 m) vào mô phỏng. Có bản mệnh theo họ, giữ cấu hình ba bộ, bỏ trống, ghi so sánh tại bãi và biến thể theo cảnh. Bài học dùng tình huống từng bước. Chưa có cảnh NPC diễn lại bài hoặc sư đồ V04–06.
+- Nhân vật từ Nội Kình vào Kiếm phổ → Sở trường, học tại hình nhân rồi chọn ở lò. Đã nối Tá Lực, Truy Ảnh và Trấn Lộ (30 giây, 6 m) vào mô phỏng. Có bản mệnh theo họ, giữ cấu hình ba bộ, bỏ trống, ghi so sánh tại bãi và biến thể theo cảnh. Bài học dùng tình huống từng bước. Cảnh thầy Giang diễn bài đã có từ 27/12, xem điểm dừng mới nhất.
 - Năm bài `tests/world/arts.test.ts` qua. Lần chạy toàn bộ trước đó có một timeout ở chế độ ngày của sân hồ, chạy riêng qua 7/7. `pnpm exec vitest run --maxWorkers=4 --testTimeout=30000` qua 1.358, bỏ qua 3 khi chưa có PG (bắt đầu trước khi thêm tệp arts).
 
 ### E09 · Nhận dạng
@@ -105,7 +113,7 @@ Các dòng dưới ghi trạng thái tại từng mốc. Ưu tiên thông tin �
 ### E26–27 · Tranh đèn
 
 - Đồng hành → Tranh đèn. Mời trực tiếp hoặc hai cờ tự nguyện tại bãi phía tây hồ. Máy chủ dựng sân riêng với sinh lực 300, báo đòn, đỡ, lướt, chặn đòn ngoài biên, trả nhân vật cũ. Có cửa sổ nối lại 30 giây. Tách người đứng xem, không cấp tu vi, đồ hay tiền. Hai bang hẹn từ bến, mỗi bên hai người đã ở bang 72 giờ, xác nhận lúc hẹn. Đếm điểm hai đèn mỗi 10 giây, hòa thì tranh đèn giữa. Kết quả và cờ chốt đúng một lần theo mã trận trong PG.
-- 155 bài World với PG, gồm thử rời đúng nhịp đòn, tắt cờ tính năng, mất kết nối, chốt hai lần, hòa, thành viên mới. Hai màn cảm ứng 844×390 và 568×320 qua `node scripts/verify/world-versus.mjs`. Sửa lỗi trang hồ khi có tính năng thú và căn lại camera để thấy cả hai. Chưa thử trận chiến bang với bốn thiết bị thật, độ trễ mạng xa hoặc cơ chế khiếu nại có nhân viên trực. Worker mất giữa trận thì không cấp thưởng. Trận bang mất người quá hạn hủy và lịch tự dọn sau 14 phút.
+- 155 bài World với PG, gồm thử rời đúng nhịp đòn, tắt cờ tính năng, mất kết nối, chốt hai lần, hòa, thành viên mới. Hai màn cảm ứng 844×390 và 568×320 qua `node scripts/verify/world-versus.mjs`. Sửa lỗi trang hồ khi có tính năng thú và căn lại camera để thấy cả hai. Chưa thử trận chiến bang với bốn thiết bị thật, độ trễ mạng xa hoặc cơ chế khiếu nại có nhân viên trực. Worker mất giữa trận thì không cấp thưởng. Lịch tự dọn sau 14 phút. Từ 27/12, rời trận hoặc mất kết nối quá 30 giây sau khi trận bắt đầu là nhường trận, cả tỉ thí lẫn tranh đèn.
 
 ### V04 · Truyền dạy
 

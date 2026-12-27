@@ -18,7 +18,7 @@ try {
     return p;
   };
   const a = await enter('Vân', 844, 390);
-  await a.page.locator('.world-field').fill('Bến Mưa');
+  await a.page.getByRole('textbox', { name: 'Tên bang', exact: true }).fill('Bến Mưa');
   await a.tap('Lập bang');
   await until(() => a.hero.journey.friends.guild?.rank === 3, 'create');
   const b = await enter('Nguyệt', 568, 320);
