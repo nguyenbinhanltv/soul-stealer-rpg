@@ -1,6 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
-import { cut, firstLook, guildRows, parseLook, plain, saleRows, type Look } from '../../src/world/pages';
+import {
+  cut,
+  extend,
+  firstLook,
+  guildRead,
+  guildRows,
+  parseLook,
+  plain,
+  saleRead,
+  saleRows,
+  type Look,
+} from '../../src/world/pages';
 import type { Listing } from '../../src/world/market';
 import { isolated } from './isolated';
 
@@ -23,6 +34,27 @@ it('accepts only pages, goods and orders that exist', () => {
 it('never leaves a reader on a page that has emptied', () => {
   expect(cut([1, 2, 3], 9, 2)).toEqual({ rows: [3], at: { page: 1, pages: 2, total: 3 } });
   expect(cut([], 4, 2)).toEqual({ rows: [], at: { page: 0, pages: 1, total: 0 } });
+});
+const read = (look: Look, cmd: string) => parseLook(look, cmd.slice('read:'.length))!;
+it('turns the pages of the search on the screen, not of a name still being typed', () => {
+  const look = read(firstLook, guildRead(0, ' Trúc Lâm '));
+  expect(look).toMatchObject({ find: 'Trúc Lâm', guilds: 0 });
+  expect(read(look, guildRead(1, look.find))).toMatchObject({ find: 'Trúc Lâm', guilds: 1 });
+});
+it('adds up two quick choices on the market before the first answer is back', () => {
+  const goods = saleRead(firstLook, undefined, { good: 'ore' }),
+    order = saleRead(firstLook, goods.asked, { order: 'price' }),
+    page = saleRead(firstLook, order.asked, {}, 1);
+  let look = firstLook;
+  for (const step of [goods, order]) look = read(look, step.cmd);
+  expect(look).toMatchObject({ good: 'ore', order: 'price', sales: 0 });
+  expect(read(look, page.cmd)).toMatchObject({ good: 'ore', order: 'price', sales: 1 });
+});
+it('leaves no gap in the journal when the first page moved on during the request', () => {
+  const rows = (from: number, to: number) => Array.from({ length: from - to + 1 }, (_, i) => ({ revision: from - i }));
+  const moved = rows(101, 77);
+  expect(extend(moved, 76, rows(75, 51))).toBe(moved);
+  expect(extend(rows(100, 76), 76, rows(75, 51))).toEqual(rows(100, 51));
 });
 it.skipIf(!process.env.WORLD_TEST_DB)('reaches every guild, lot and old entry through short pages', () =>
   isolated(async (current, _, admin) => {

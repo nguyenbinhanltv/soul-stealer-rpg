@@ -12,6 +12,7 @@ import {
   marksOf,
   merits,
   milestones,
+  openPage,
   openVerses,
   pageLimit,
   pathOpen,
@@ -46,7 +47,7 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
   const toForge = <Button onClick={() => track(frame.area === 'shore' ? 'forge' : 'ferry')}>Ghim lò rèn</Button>;
   const locked = (xp: number) => h.xp < xp && <p>Mở ở {xpText(xp)} tu vi.</p>;
   const choices = (Object.keys(paths) as Path[]).filter((p) => pathOpen(h, p));
-  const blank = Array.from({ length: marks }, (_, i) => marks - i).find((m) => !b.pages.some((p) => p.mark === m));
+  const blank = openPage(h);
   const task = focusTask(h);
   return (
     <>

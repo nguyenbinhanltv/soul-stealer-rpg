@@ -1,5 +1,18 @@
 import { useState } from 'react';
-import { ending, journal, meet, repeat, repeatGoal, storyGoal, type PointOfInterest } from '../world/story';
+import {
+  carved,
+  carveAt,
+  carvings,
+  ending,
+  journal,
+  meet,
+  nextCarving,
+  repeat,
+  repeatGoal,
+  storyGoal,
+  workReady,
+  type PointOfInterest,
+} from '../world/story';
 import { marks } from '../world/shore';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
@@ -139,7 +152,8 @@ export function WorldStory({ hero: h, frame, self, send, track, open }: Adventur
           <p>Thành quả của từng việc đều được lưu. Chỉ một việc xuất hiện trên đường đi.</p>
           {repeat.map(([title, visitor, award], i) => {
             const target = repeatGoal(h, i);
-            const ready = target === [journal[0].stop, journal[1].stop, journal[3].stop, journal[1].stop][i];
+            const ready = workReady(h, i),
+              next = nextCarving(s, i);
             return (
               <section key={title} className="world-recipe">
                 <h3 className="display">
@@ -147,6 +161,10 @@ export function WorldStory({ hero: h, frame, self, send, track, open }: Adventur
                 </h3>
                 <p>
                   {ready ? 'Đủ công · Gặp ' + visitor : target.text} · {award}
+                </p>
+                <p className="settings__label">
+                  Khắc {carved(s, i)}/{carveAt.length} ·{' '}
+                  {next ? 'Còn ' + next.left + ' lần tới ' + next.name : 'Đã đủ nét'}
                 </p>
                 {ready && at(target) ? (
                   <Button primary onClick={() => act('work:' + i + ':' + s.records[i])}>
@@ -166,6 +184,21 @@ export function WorldStory({ hero: h, frame, self, send, track, open }: Adventur
             {s.marks} dấu việc · {n ? ending(s) : 'Hãy gặp bà Tầm và thắp đèn cho bến.'}
           </p>
           {h.journey?.heritage && <Button onClick={() => open('memories')}>Bốn hồi chuông</Button>}
+          {repeat.map(
+            ([title, , award], i) =>
+              carved(s, i) > 0 && (
+                <details key={title} className="world-camps">
+                  <summary>
+                    {award} · {carved(s, i)}/{carveAt.length}
+                  </summary>
+                  {carvings[i].slice(0, carved(s, i)).map(([name, line]) => (
+                    <p key={name}>
+                      {name} · {line}
+                    </p>
+                  ))}
+                </details>
+              ),
+          )}
           {s.choices.map((chosen, i) => {
             const a = journal[i],
               index = alternative ? 1 - chosen : chosen;

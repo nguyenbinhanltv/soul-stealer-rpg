@@ -62,6 +62,14 @@ export const merits = (h: Hero) => (h.journey?.active ? h.journey.merits : undef
 export const marksOf = (h: Hero) => profile(h)?.marks ?? 0;
 export const goalsDone = (b: Merits) => b.goals.filter((g) => g.done).length;
 export const openVerses = (b: Merits) => 3 + goalsDone(b);
+/** A full book gives up its lowest page, so only a newer mark may take the place. */
+const lowestPage = (b: Merits) => (b.pages.length < pageLimit ? 0 : Math.min(...b.pages.map((p) => p.mark)));
+/** The newest mark that can still be written down. */
+export function openPage(h: Hero) {
+  const b = merits(h);
+  if (!b) return;
+  for (let m = marksOf(h); m > lowestPage(b); m--) if (!b.pages.some((p) => p.mark === m)) return m;
+}
 export const strokeOpen = (h: Hero, i: number) => {
   const b = merits(h),
     s = strokes[i];
@@ -231,7 +239,9 @@ export function meritCommand(h: Hero, site: Site, arg: string, now: number): str
     requireRule(mark >= 1 && mark <= last, last ? 'Chưa tới dấu này' : 'Dấu ghi công mở sau Quy Chân');
     requireRule(!b.pages.some((p) => p.mark === mark), 'Dấu này đã có trang');
     requireRule(verse < openVerses(b), 'Chưa mở lời đề này');
-    if (b.pages.length >= pageLimit) b.pages.splice(b.pages.indexOf(b.pages.reduce((a, p) => (p.mark < a.mark ? p : a))), 1);
+    const lowest = lowestPage(b);
+    requireRule(mark > lowest, 'Sổ đã đủ trang mới hơn');
+    b.pages = b.pages.filter((p) => p.mark !== lowest);
     b.pages.push({ ...snapshot(h), mark, verse, at: now });
     b.pages.sort((x, y) => y.mark - x.mark);
     return 'Đã ghi trang cho dấu ' + mark;

@@ -1,7 +1,18 @@
 import { expect, it } from 'vitest';
 import { freshHero, grant, resolveHero, type Hero, type Reward } from '../../src/world/build';
 import { features, journeyCommand, unlock } from '../../src/world/journey';
-import { dares, goalMarks, goalState, marksOf, meritLoot, merits, pageLimit, strokes, verses } from '../../src/world/merits';
+import {
+  dares,
+  goalMarks,
+  goalState,
+  marksOf,
+  meritLoot,
+  merits,
+  openPage,
+  pageLimit,
+  strokes,
+  verses,
+} from '../../src/world/merits';
 import { work } from '../../src/world/workshop';
 import { places } from '../../src/world/shore';
 import { quest } from '../../src/world/route';
@@ -174,9 +185,17 @@ it('writes one page for each mark after Quy Chân and never before the last door
   expect(pages).toHaveLength(pageLimit);
   expect(pages[0].mark).toBe(30);
   expect(pages.at(-1)!.mark).toBe(7);
+  // The book is full. A mark that already gave its place up may not push a kept page out again.
+  expect(openPage(h)).toBeUndefined();
+  expect(() => run(h, 'page:6:0', away, 99)).toThrow(/trang mới hơn/);
+  expect(merits(h)!.pages.map((p) => [p.mark, p.at])).toEqual(Array.from({ length: 24 }, (_, i) => [30 - i, 30 - i]));
   h.presets[0].pair = ['pierce', 'crush'];
   run(h, 'wear:30');
   expect(h.presets[0].pair).toEqual(['slash', 'crush']);
+  h.xp += 3000;
+  expect(openPage(h)).toBe(31);
+  run(h, 'page:31:0', away, 31);
+  expect(merits(h)!.pages.map((p) => p.mark)).toEqual(Array.from({ length: 24 }, (_, i) => 31 - i));
   for (const i of [3, 4]) run(h, 'style:stroke:' + i, away);
   expect(() => run(h, 'style:stroke:5', away)).toThrow();
   expect(strokes[5][3]).toBe(36);

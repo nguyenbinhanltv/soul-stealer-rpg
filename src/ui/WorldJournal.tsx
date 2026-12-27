@@ -1,3 +1,4 @@
+import { extend } from '../world/pages';
 import { profile, xpText } from '../world/progression';
 import { useEffect, useState, type ReactNode } from 'react';
 import { canGreet, level, monstersPerCredit, type Hero } from '../world/build';
@@ -37,17 +38,13 @@ export function WorldJournal({
   const [code, show] = useState('');
   const [copied, copiedToClipboard] = useState(false);
   const [reload, refresh] = useState(0);
-  const [older, append] = useState<{ rows: Entry[]; more: boolean }>();
   useEffect(() => {
     const request = new AbortController();
     void fetch('/world/journal', { signal: AbortSignal.any([request.signal, AbortSignal.timeout(8000)]) })
       .then(async (r) => {
         if (!r.ok) throw Error();
         const data = (await r.json()) as Journal;
-        if (!request.signal.aborted) {
-          read(data);
-          append(undefined);
-        }
+        if (!request.signal.aborted) read(data);
       })
       .catch(() => {
         if (!request.signal.aborted) warn('Chưa tải được nhật ký. Hãy mở lại sau.');
@@ -62,14 +59,19 @@ export function WorldJournal({
       const r = await fetch('/world/journal?before=' + before, { signal: AbortSignal.timeout(8000) });
       if (!r.ok) throw Error();
       const data = (await r.json()) as Journal;
-      append((o) => ({ rows: [...(o?.rows ?? []), ...data.rows], more: !!data.more }));
+      read((j) => {
+        if (!j) return j;
+        // The first page may have moved on while this one was on its way.
+        const rows = extend(j.rows, before, data.rows);
+        return rows === j.rows ? j : { ...j, rows, more: !!data.more };
+      });
     } catch {
       warn('Chưa tải được trang cũ hơn. Hãy thử lại.');
     } finally {
       wait(false);
     }
   }
-  const entries = [...(journal?.rows ?? []), ...(older?.rows ?? [])];
+  const entries = journal?.rows ?? [];
   async function action(value: string, device?: string) {
     if (busy) return;
     wait(true);
@@ -183,7 +185,7 @@ export function WorldJournal({
                 ))}
               </ol>
             )}
-            {(older ? older.more : journal.more) && entries.length > 0 && (
+            {journal.more && entries.length > 0 && (
               <Button onClick={() => void earlier(entries[entries.length - 1].revision)}>
                 {busy ? 'Đang mở…' : 'Xem cũ hơn'}
               </Button>

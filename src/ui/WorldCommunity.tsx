@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { complaints, crests, notices, projects, projectGoal, ranks } from '../world/community';
-import { type Cut } from '../world/pages';
+import { guildRead, type Cut } from '../world/pages';
 import { feeQuestions, refundReasons } from '../world/market';
 import { display, memories } from '../world/heritage';
 import { enabled } from '../world/journey';
@@ -29,7 +29,7 @@ export function Pager({ at, go }: { at: Cut; go: (page: number) => void }) {
 export function useDirectory(ask: (cmd: string) => void, saved = '') {
   const [typed, write] = useState<string>();
   const find = typed ?? saved;
-  const turn = (page: number, text = find) => ask('read:guilds:' + page + ':' + text.trim());
+  const search = (text: string) => ask(guildRead(0, text));
   const field = (
     <div className="world-row">
       <input
@@ -41,15 +41,15 @@ export function useDirectory(ask: (cmd: string) => void, saved = '') {
         onChange={(e) => write(e.target.value.replace(/[^\p{L}\p{M}0-9 ]/gu, ''))}
         onKeyDown={(e) => {
           e.stopPropagation();
-          if (e.key === 'Enter') turn(0);
+          if (e.key === 'Enter') search(find);
         }}
       />
-      <Button onClick={() => turn(0)}>Tìm</Button>
+      <Button onClick={() => search(find)}>Tìm</Button>
       {find && (
         <Button
           onClick={() => {
             write('');
-            turn(0, '');
+            search('');
           }}
         >
           Bỏ lọc
@@ -57,7 +57,7 @@ export function useDirectory(ask: (cmd: string) => void, saved = '') {
       )}
     </div>
   );
-  return { field, turn };
+  return { field, turn: (page: number) => ask(guildRead(page, saved)) };
 }
 export function WorldCommunity({ hero: h, hall: v, send, self }: AdventureProps) {
   const act = useHall(send);

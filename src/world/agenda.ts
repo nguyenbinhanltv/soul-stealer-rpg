@@ -1,17 +1,40 @@
 import { canSpread, current, families, familyName, recipes, type Hero } from './build';
-import { drills as artDrills, schools, tier, titles, trained, paths as artPaths } from './arts';
+import {
+  drills as artDrills,
+  equippedArt,
+  schools,
+  tier,
+  titles,
+  trained,
+  paths as artPaths,
+  type Arts,
+} from './arts';
 import { animals, grade, levels, stable, ticksFor, hint } from './animals';
 import { heritage, bells, lampFrom, lampLimit, lampPrice } from './heritage';
 import { enabled } from './journey';
-import { dares, focusTask, goalState, marksOf, merits, paths } from './merits';
+import { dares, focusTask, goalState, marksOf, merits, milestones, paths } from './merits';
 import { marketLock } from './market';
 import { doors, profile, xpText } from './progression';
 import { nextRecipe } from './route';
 import { allowed, expeditions, ticketFor, type Dungeon } from './runs';
 import type { Area } from './build';
-import { journal, storyGoal, storyPin } from './story';
+import { marks as landmarks } from './shore';
+import { carved, carveAt, journal, nextWork, repeat, repeatGoal, storyGoal, storyPin, workReady } from './story';
 import { forms, school } from './teaching';
-import { canWork, deposits, gearNames, jobGrades, jobs, slotOf, stock, techniques, total, upgrade } from './workshop';
+import {
+  canWork,
+  deposits,
+  gearNames,
+  jobGrades,
+  jobs,
+  slotOf,
+  stock,
+  techniques,
+  total,
+  upgrade,
+  type Bench,
+  type Material,
+} from './workshop';
 
 export type Chapter =
   | 'realm'
@@ -39,6 +62,26 @@ export type Step = {
 export const pace = { xp: 15, ash: 3.5 };
 const hunting = (xp: number, ash = 0) => Math.max(1, Math.ceil(Math.max(xp / pace.xp, ash / pace.ash)));
 
+/** Reed and ore still to gather before one piece can be made from what is in the chest. */
+function missing(b: Bench, id: Material) {
+  const have = new Map(techniques.map((t) => [t.id, total(b, t.id)]));
+  const raw = { reed: 0, ore: 0 };
+  const cost = (m: Material) => Object.entries(techniques.find((t) => t.id === m)!.cost) as [Material, number][];
+  const need = (m: Material, n: number) => {
+    const used = Math.min(have.get(m)!, n);
+    have.set(m, have.get(m)! - used);
+    if (m === 'reed' || m === 'ore') raw[m] += n - used;
+    else if (n > used) for (const [part, k] of cost(m)) need(part, k * (n - used));
+  };
+  for (const [part, n] of cost(id)) need(part, n);
+  return raw;
+}
+
+/** Two tries at one camp, with an art and without. */
+const compared = (b: Arts) => {
+  const tries = Object.values(b.studies);
+  return tries.some((s) => s.art !== 'none' && tries.some((o) => o.art === 'none' && o.camp === s.camp));
+};
 /** Everything a swordsman can do now, best first. Reads the hero only, so the panel, the HUD and the tests agree. */
 export function agenda(h: Hero, now: number): Step[] {
   const j = h.journey,
@@ -206,18 +249,17 @@ export function agenda(h: Hero, now: number): Step[] {
   if (finished && h.owned.includes('form')) {
     // Both pieces are done. The other way to fight wants its own pair, and ash keeps coming.
     const other = (['mist', 'pearl', 'sun', 'coal'] as const).find((k) => !h.owned.includes(k));
-    if (other)
+    if (other) {
+      const lack = Math.max(0, recipes[other][1] - h.ash);
       add({
         kind: 'forge',
         title: 'Rèn ' + gearNames[other],
-        detail:
-          h.ash >= recipes[other][1]
-            ? 'Mở món cho bộ thứ hai · ' + recipes[other][1] + ' tro'
-            : 'Còn ' + (recipes[other][1] - h.ash) + ' tro',
-        minutes: 2,
+        detail: lack ? 'Còn ' + lack + ' tro' : 'Mở món cho bộ thứ hai · ' + recipes[other][1] + ' tro',
+        minutes: lack ? hunting(0, lack) + 2 : 2,
         page: 'forge',
-        pin: 'forge',
+        pin: lack ? undefined : 'forge',
       });
+    }
     const lamps = heritage(h)?.lamps ?? 0;
     if (enabled(h, 'home') && heritage(h) && h.xp >= lampFrom && lamps < lampLimit && h.ash >= lampPrice(lamps))
       add({
@@ -236,7 +278,12 @@ export function agenda(h: Hero, now: number): Step[] {
       const proof = techniques[k * 4 + g - 1].id,
         left = Math.max(0, jobGrades[g] - b.skill[k]);
       const ready = !left && total(b, proof) > 0;
-      const node = deposits.findIndex((d, i) => d.area === 'shore' && (k === 2 || d.job === k) && !((b.due[i] ?? 0) > now));
+      // A smith learns only at the anvil, and every craft proves its grade there. Gather only what that piece still lacks.
+      const made = left ? (k === 2 ? 'blank' : undefined) : proof;
+      const lacks = made && missing(b, made);
+      const stocked = !!lacks && made !== 'reed' && made !== 'ore' && !lacks.reed && !lacks.ore;
+      const wanted = k < 2 ? k : lacks?.ore ? 1 : 0;
+      const node = deposits.findIndex((d, i) => d.area === 'shore' && d.job === wanted && !((b.due[i] ?? 0) > now));
       add({
         kind: 'job',
         title: jobs[k] + ' · Bậc ' + g,
@@ -247,7 +294,7 @@ export function agenda(h: Hero, now: number): Step[] {
             : 'Cần một ' + stock[proof],
         minutes: ready ? 2 : 10,
         page: 'professions',
-        pin: ready ? 'forge' : node >= 0 ? deposits[node].id : undefined,
+        pin: ready || stocked ? 'forge' : node >= 0 ? deposits[node].id : undefined,
       });
     }
   }
@@ -261,6 +308,42 @@ export function agenda(h: Hero, now: number): Step[] {
         title: 'Học ' + schools[a],
         detail: titles[a] + ' · ' + arts.lessons[a] + '/' + artDrills[a].length + ' bài',
         minutes: 4,
+        page: 'arts',
+        pin: 'dummy',
+      });
+    else if (tier(h) >= 5 && !compared(arts)) {
+      const using = !!equippedArt(h),
+        tries = Object.values(arts.studies),
+        bare = tries.find((s) => s.art === 'none'),
+        camp = (bare ?? tries[0])?.camp ?? 5,
+        // The first try is the one without an art unless that one has been written down already.
+        change = using === !bare;
+      const place = landmarks('shore')['camp' + camp].label;
+      add({
+        kind: 'art',
+        title: 'So hai lần thử',
+        detail: change
+          ? (bare ? 'Dùng một sở trường' : 'Để trống sở trường') + ' · Rồi hạ quái ở ' + place
+          : 'Hạ quái ở ' + place + (bare ? ' khi dùng sở trường' : ' khi để trống sở trường'),
+        minutes: 5,
+        page: 'arts',
+        pin: change ? 'forge' : 'camp' + camp,
+      });
+    } else if (tier(h) >= 6 && !Object.keys(arts.situations).length)
+      add({
+        kind: 'art',
+        title: 'Lưu một thế luyện',
+        detail: 'Chọn một bài đã học để dựng lại khi cần',
+        minutes: 2,
+        page: 'arts',
+        pin: 'dummy',
+      });
+    else if (tier(h) >= 7 && arts.mercy === undefined)
+      add({
+        kind: 'art',
+        title: 'Trả lời người lái đò',
+        detail: 'Khi bị vây, đỡ giúp hay mở lối',
+        minutes: 2,
         page: 'arts',
         pin: 'dummy',
       });
@@ -378,12 +461,35 @@ export function agenda(h: Hero, now: number): Step[] {
       minutes: 1,
       page: 'merits',
     });
+  // Bà Tầm and the others remember the work once the first chapter is told.
+  const told = enabled(h, 'story') && j.story.choices.length > 0,
+    chore = told && !j.story.pinned.startsWith('work') ? nextWork(h) : undefined;
+  if (chore !== undefined) {
+    const target = repeatGoal(h, chore);
+    add({
+      kind: 'work',
+      title: repeat[chore][0] + ' · Khắc ' + (carved(j.story, chore) + 1) + '/' + carveAt.length,
+      detail: target.text,
+      minutes: workReady(h, chore) ? 2 : 5,
+      page: 'story',
+      pin: target.id,
+      area: target.area,
+    });
+  }
   if (book?.dare)
     add({
       kind: 'dare',
       title: dares[book.dare.kind][0],
       detail: book.dare.count + '/' + dares[book.dare.kind][1] + ' · Thử thách đang nhận',
       minutes: 10,
+      page: 'merits',
+    });
+  else if (book && h.xp >= milestones.dare && book.won.includes(0))
+    add({
+      kind: 'dare',
+      title: 'Chọn thử thách',
+      detail: 'Đã qua ' + book.won.filter(Boolean).length + '/' + dares.length + ' · Tự chọn, bỏ lúc nào cũng được',
+      minutes: 1,
       page: 'merits',
     });
 
@@ -434,13 +540,17 @@ export function sitting(h: Hero, minutes: number, now: number) {
     left -= s.minutes;
     return true;
   };
-  for (const s of all) if (s.kind !== 'hunt' && s.minutes <= 2) take(s);
+  // An optional dare is only an offer. It waits its turn, or ignoring it would shut out a layer every evening.
+  for (const s of all) if (!['hunt', 'dare'].includes(s.kind) && s.minutes <= 2) take(s);
   // The road first. Everything beside it takes turns by the day, or a short sitting would always end before the last layers.
   // They also leave half of the sitting for the hunt itself.
-  const main = ['realm', 'recipe', 'story'],
-    beside = all.filter((s) => s.kind !== 'hunt' && !main.includes(s.kind)),
-    turn = beside.length ? Math.floor(now / 86400000) % beside.length : 0;
+  const main = ['realm', 'recipe', 'story'];
   for (const s of all) if (main.includes(s.kind)) take(s);
+  // Saving up for a piece is the hunt itself. With time for a hunt it carries the name of the piece, and work that
+  // needs a visit gets the place.
+  const saving = left >= 10 ? all.find((s) => s.kind === 'forge' && !s.pin) : undefined;
+  const beside = all.filter((s) => s.kind !== 'hunt' && s !== saving && !main.includes(s.kind)),
+    turn = beside.length ? Math.floor(now / 86400000) % beside.length : 0;
   // Work that adds up can be cut to size. A lesson cannot.
   const divisible = ['goal', 'job', 'pet', 'memory', 'mastery', 'dare', 'order', 'work', 'forge'];
   let spare = Math.max(5, minutes / 2);
@@ -449,7 +559,13 @@ export function sitting(h: Hero, minutes: number, now: number) {
       divisible.includes(s.kind) && spare >= 5 ? { ...s, minutes: Math.min(s.minutes, spare, Math.max(5, left)) } : s;
     if (part.minutes <= spare && take(part)) spare -= part.minutes;
   }
-  const road = all.find((s) => s.kind === 'hunt');
+  const last = all.find((s) => s.kind === 'hunt'),
+    piece = saving?.title.replace('Rèn ', '');
+  const road = last && {
+    ...last,
+    page: saving?.page,
+    detail: piece ? last.detail.replace('Săn hoặc giữ cổng', 'Gom cho ' + piece) : last.detail,
+  };
   if (road && left >= 5)
     chosen.push(
       road.minutes <= left

@@ -12,6 +12,7 @@ import {
   type Offer,
   type SaleView,
 } from '../world/market';
+import { saleRead, type Shelf } from '../world/pages';
 import { lot, stock } from '../world/workshop';
 import { distance, origin } from '../world/shore';
 import { xpText as money } from '../world/progression';
@@ -29,6 +30,7 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
   const request = useHall(send),
     latest = useRef(request);
   latest.current = request;
+  const asked = useRef<Shelf>(undefined);
   const act = (cmd: string) => {
     setConfirm('');
     request('market:' + cmd);
@@ -51,6 +53,9 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
     const timer = window.setInterval(() => latest.current('read'), 2000);
     return () => window.clearInterval(timer);
   }, [w.deal]);
+  useEffect(() => {
+    if (v?.look.good === asked.current?.good && v?.look.order === asked.current?.order) asked.current = undefined;
+  }, [v]);
   const field = (label: string, value: string, set: (s: string) => void, max = 7) => (
     <label className="settings__label world-row">
       <span>{label}</span>
@@ -111,9 +116,11 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
     );
   const reason = marketLock(h, v.linkedAt, v.at);
   const look = v.look;
-  const view = (good: string, order: string, page: number) => {
+  const view = (change: Partial<Shelf>, page = 0) => {
+    const next = saleRead(look, asked.current, change, page);
+    asked.current = next.asked;
     setConfirm('');
-    request(['read', 'sales', good, order, page].join(':'));
+    request(next.cmd);
   };
   const sale = +price;
   const lotRow = (l: SaleView) => {
@@ -240,14 +247,14 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
             label="Lọc lô"
             className="choice--words"
             value={look.good as string}
-            onChange={(f) => view(f, look.order, 0)}
+            onChange={(good) => view({ good: good as Shelf['good'] })}
             options={[{ name: 'Tất cả', value: 'all', content: 'Tất cả' }, ...names]}
           />
           <Choice
             label="Sắp xếp"
             className="choice--words"
             value={look.order as string}
-            onChange={(o) => view(look.good, o, 0)}
+            onChange={(order) => view({ order: order as Shelf['order'] })}
             options={['Giá đơn vị', 'Giá lô', 'Sắp hết', 'Số lượng'].map((name, i) => ({
               value: ['unit', 'price', 'time', 'count'][i],
               name,
@@ -259,7 +266,7 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
           <p className="settings__label">{market.salePage.total} lô đang bán</p>
           {!market.sales.length && <p>Chưa có lô phù hợp.</p>}
           {market.sales.map(lotRow)}
-          <Pager at={market.salePage} go={(page) => view(look.good, look.order, page)} />
+          <Pager at={market.salePage} go={(page) => view({}, page)} />
         </>
       )}
       {tab === 'Trao tay' &&

@@ -105,6 +105,75 @@ export const repeat = [
   ['Qua mùa', 'Người giữ miếu', 'Hoa tuyết'],
   ['Thử kiếm', 'Thợ Lâm', 'Vết kiếm'],
 ];
+/** The marks of a job open its ten carvings at these counts. Read from `records` alone, so an old save already has
+ * the ones it earned and a carving can never be given twice. */
+export const carveAt = [1, 3, 6, 10, 15, 21, 28, 36, 45, 55];
+export const carvings = [
+  [
+    ['Mắt tre', 'Bà Tầm khắc mắt tre này năm bến mới có một con đò.'],
+    ['Bấc khô', 'Năm nước lớn, cả bến chia nhau một cuộn bấc khô.'],
+    ['Mái chèo', 'Người lái đò cũ để lại mái chèo và một câu hò dở.'],
+    ['Con nước', 'Bà đọc con nước bằng vết bùn trên cọc tre.'],
+    ['Đôi sáo', 'Hai đứa trẻ thổi sáo gọi đò mỗi chiều.'],
+    ['Bếp lửa', 'Đêm đông, khách lỡ đò ngủ quanh bếp nhà bà.'],
+    ['Gánh muối', 'Gánh muối đầu tiên qua cầu trúc là của mẹ bà.'],
+    ['Đèn đò', 'Chiếc đèn này từng tắt ba đêm, rồi không tắt nữa.'],
+    ['Rặng trúc', 'Cháy một rặng, mùa sau măng mọc dày gấp đôi.'],
+    ['Lối về', 'Bà nói ai từng thắp đèn ở bến đều biết lối về.'],
+  ],
+  [
+    ['Thế đứng', 'Người dạy thợ Lâm bắt đứng yên trọn một mùa mưa.'],
+    ['Nhịp bễ', 'Thợ Lâm đếm nhịp thở theo tiếng bễ lò.'],
+    ['Vòng tròn', 'Vòng tròn trên trụ cầu là chỗ người gác từng đứng.'],
+    ['Vết nện', 'Cú nện ấy đỡ được, thanh kiếm thì không.'],
+    ['Nước tôi', 'Thép nóng vào nước phải lặng tay, như lúc đỡ đòn.'],
+    ['Tay áo sờn', 'Tay áo sờn vì đỡ, không phải vì chém.'],
+    ['Người gác', 'Có người gác cầu cả đời chưa rút kiếm trước.'],
+    ['Đe nguội', 'Ngày lò nghỉ, thợ Lâm vẫn gõ đe để giữ nhịp.'],
+    ['Bóng cầu', 'Lúc đỡ, hãy nhìn vai người, đừng nhìn kiếm.'],
+    ['Nét trống', 'Nét cuối để trống. Thợ Lâm bảo đó là phần của con.'],
+  ],
+  [
+    ['Bông đầu mùa', 'Người giữ miếu ghi ngày tuyết đầu lên cột gỗ.'],
+    ['Khe băng', 'Mỗi mùa đông khe băng mở một chỗ khác.'],
+    ['Dấu chân', 'Có dấu chân tới miếu mà không có dấu chân về.'],
+    ['Cầu đá', 'Khách qua hồ mỗi người góp một viên đá.'],
+    ['Đèn sương', 'Sương dày, khách theo đèn chứ không theo đường.'],
+    ['Ba hồi', 'Chuông miếu ngân ba hồi khi có người lỡ bước.'],
+    ['Áo tơi', 'Chiếc áo tơi ở cửa dành cho người tới sau.'],
+    ['Lông cú', 'Cú trắng về đậu mái miếu vào đêm lặng gió.'],
+    ['Mặt hồ', 'Mùa hạ nhìn xuống hồ còn thấy vệt đèn mùa đông.'],
+    ['Tròn năm', 'Đi đủ bốn mùa mới biết hồ không rộng.'],
+  ],
+  [
+    ['Nét lệch', 'Nét đầu tiên luôn lệch. Thợ Lâm giữ lại để nhớ.'],
+    ['Đường về', 'Kiếm bay đi ai cũng nhìn. Hãy nhìn đường về.'],
+    ['Chuôi gỗ', 'Chuôi này đã thay ba lần, lưỡi thì chưa.'],
+    ['Vết mẻ', 'Vết mẻ do chém đá. Thợ Lâm không mài đi.'],
+    ['Gió lò', 'Gió lò đổi hướng, kiếm rời tay cũng đổi theo.'],
+    ['Cọc gỗ', 'Sau lò đã gãy mười hai cây cọc gỗ.'],
+    ['Đáy đe', 'Dưới đáy đe khắc tên từng người học kiếm.'],
+    ['Kiếm gãy', 'Thanh kiếm gãy trên vách từng qua cầu trước con.'],
+    ['Không tiếng', 'Nhát hay nhất là nhát không ai nghe thấy.'],
+    ['Cất búa', 'Thợ Lâm cất búa, bảo từ nay con tự khắc lấy.'],
+  ],
+];
+export const carved = (s: Story, i: number) => carveAt.filter((n) => s.records[i] >= n).length;
+export function nextCarving(s: Story, i: number) {
+  const n = carved(s, i);
+  if (n < carveAt.length) return { n, name: carvings[i][n][0], left: carveAt[n] - s.records[i] };
+}
+/** The job a visit brings closest to something new. The least practised one goes first among equals. */
+export function nextWork(h: Hero) {
+  const s = h.journey!.story;
+  return repeat
+    .map((_, i) => ({ i, left: nextCarving(s, i)?.left ?? Infinity }))
+    .filter((w) => w.left < Infinity && (w.i !== 2 || h.quests.includes('lake')))
+    .sort((a, b) => a.left - b.left || s.records[a.i] - s.records[b.i])[0]?.i;
+}
+const repeatStop = [0, 1, 3, 1];
+/** Everything the job asked for is done and only the visit is left. */
+export const workReady = (h: Hero, i: number) => repeatGoal(h, i) === journal[repeatStop[i]].stop;
 export const meet = (target: PointOfInterest, point: Site) =>
   point.area === target.area && distance(point, marks(point.area)[target.id]) <= (target.id === 'dummy' ? 3 : 6);
 
@@ -243,7 +312,7 @@ export function tale(h: Hero, p: Site, arg: string) {
     turn = s.records[i];
   const npc = repeatGoal(h, i);
   requireRule(
-    +work[2] === turn && [journal[0].stop, journal[1].stop, journal[3].stop, journal[1].stop][i] === npc && meet(npc, p),
+    +work[2] === turn && workReady(h, i) && meet(npc, p),
     'Chưa đủ công hoặc chưa gặp người giao',
   );
   if (i === 0) {
@@ -258,5 +327,6 @@ export function tale(h: Hero, p: Site, arg: string) {
   if (i === 3) s.hunting = 0;
   s.records[i]++;
   s.marks++;
-  return repeat[i][2] + ' · Lần ' + s.records[i];
+  const at = carveAt.indexOf(s.records[i]);
+  return repeat[i][2] + ' · Lần ' + s.records[i] + (at < 0 ? '' : ' · ' + carvings[i][at].join(' · '));
 }

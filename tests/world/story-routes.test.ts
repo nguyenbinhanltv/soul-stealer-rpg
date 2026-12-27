@@ -1,7 +1,18 @@
 import { expect, it } from 'vitest';
 import { freshHero, type Hero } from '../../src/world/build';
 import { features, unlock, journeyCommand, applyField } from '../../src/world/journey';
-import { journal, ending, storyPin, storyLoot, type PointOfInterest } from '../../src/world/story';
+import {
+  carveAt,
+  carved,
+  carvings,
+  journal,
+  ending,
+  nextCarving,
+  repeat,
+  storyPin,
+  storyLoot,
+  type PointOfInterest,
+} from '../../src/world/story';
 import { marks, places, distance, move, origin, lakePlaces } from '../../src/world/shore';
 import { routeTo, startWalk, steer, type Terrain } from '../../src/world/navigation';
 import { initial } from '../../server/world/store';
@@ -69,6 +80,52 @@ it('accepts real work once per turn and never spends story flags when disabled',
   expect(() => run('pin:off')).toThrow();
   unlock(h, [...features], 0);
   expect(s.pinned).toBe('story');
+});
+it('opens a carving exactly at its count, once, and pays nothing for it', () => {
+  const h = hero(),
+    s = h.journey!.story;
+  Object.assign(h, { xp: 500, ash: 70, seals: 2 });
+  const ready = [
+    () => Object.assign(s, { trees: 2, reeds: 3 }),
+    () => Object.assign(s, { guards: 5, places: ['camp0', 'camp1'] }),
+    () => Object.assign(s, { crossings: 1 }),
+    () => Object.assign(s, { hunting: 30 }),
+  ];
+  const stops = [0, 1, 3, 1].map((i) => journal[i].stop);
+  for (const [i, prepare] of ready.entries())
+    for (const [n, at] of carveAt.entries()) {
+      const [name, line] = carvings[i][n];
+      for (const from of [at - 2, at - 1, at]) {
+        if (from < 0) continue;
+        s.records[i] = from;
+        const had = carved(s, i);
+        prepare();
+        const said = speak(h, stops[i], 'work:' + i + ':' + from);
+        const opens = carveAt.includes(from + 1);
+        expect(said.includes(name + ' · ' + line), said).toBe(from === at - 1);
+        expect(carved(s, i) - had).toBe(opens ? 1 : 0);
+        // The same request again opens nothing, even with the work done a second time.
+        prepare();
+        expect(() => speak(h, stops[i], 'work:' + i + ':' + from)).toThrow();
+        expect(s.records[i]).toBe(from + 1);
+      }
+    }
+  expect(h).toMatchObject({ xp: 500, ash: 70, seals: 2 });
+});
+it('gives an old save the carvings its counts already earned', () => {
+  const s = { ...hero().journey!.story, records: [0, 12, 3, 40] as [number, number, number, number] };
+  expect(repeat.map((_, i) => carved(s, i))).toEqual([0, 4, 2, 8]);
+  expect(repeat.map((_, i) => nextCarving(s, i))).toEqual([
+    { n: 0, name: 'Mắt tre', left: 1 },
+    { n: 4, name: 'Nước tôi', left: 3 },
+    { n: 2, name: 'Dấu chân', left: 3 },
+    { n: 8, name: 'Không tiếng', left: 5 },
+  ]);
+  s.records = [55, 99, 54, 0];
+  expect(repeat.map((_, i) => nextCarving(s, i)?.left)).toEqual([undefined, undefined, 1, 1]);
+  const names = carvings.flat().map(([name]) => name);
+  expect(new Set(names).size).toBe(repeat.length * carveAt.length);
+  expect(Math.max(...names.map((n) => n.length))).toBeLessThanOrEqual(12);
 });
 it('reaches every shore pin and crosses both seasonal passes with actual collision rules', () => {
   for (const terrain of [

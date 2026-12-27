@@ -109,7 +109,9 @@ function live(name, seed) {
     story.storyLoot(h, r);
     heritage.echoLoot(h, r);
     arts.artLoot(h, r);
-    if (merits.meritLoot(h, r)) once('thử thách ' + h.journey.merits.won.join('/'));
+    // Winning the same dare again is a counter, not something new.
+    merits.meritLoot(h, r);
+    for (const [i, n] of h.journey.merits.won.entries()) if (n) once('Thử thách ' + merits.dares[i][0]);
     flow.ash += h.ash - before;
   };
   function hunt(minutes) {
@@ -117,9 +119,11 @@ function live(name, seed) {
       kills = Math.round(minutes * killsPerMinute * (plan.pace ?? 1));
     for (let i = 0; i < kills; i++) {
       const roll = random();
+      const camp = Math.floor(random() * 6);
       pay({
         kind: 'mob',
-        camp: Math.floor(random() * 6),
+        camp,
+        study: { camp, ticks: 300, hits: 0, lamp: true, art: arts.equippedArt(h)?.art ?? 'none' },
         family: roll < bladeShare[0] ? pair[0] : roll < bladeShare[0] + bladeShare[1] ? pair[1] : undefined,
         pet: j.stable?.pet && i % 75 === 0 ? j.stable.pet : undefined,
       });
@@ -228,6 +232,7 @@ function live(name, seed) {
       flow.spent += heritage.lampPrice(n);
       once('Đèn ' + (n + 1));
     } else if (step.kind === 'forge' && step.title.startsWith('Rèn ')) {
+      if (step.minutes > 2) hunt(Math.max(0, use - 2));
       const id = Object.keys(workshop.gearNames).find((k) => step.title.endsWith(workshop.gearNames[k]));
       if (h.ash >= recipes[id][1]) {
         craft(h, id);
@@ -241,6 +246,17 @@ function live(name, seed) {
     } else if (step.kind === 'job') {
       gather(use);
       bench();
+    } else if (step.title === 'So hai lần thử') {
+      if (step.pin === 'forge') say('art:set:' + (arts.equippedArt(h) ? 'none' : 'body') + ':0', site('forge'));
+      hunt(use);
+      const tries = Object.values(j.arts.studies);
+      if (tries.some((s) => s.art !== 'none' && tries.some((o) => o.art === 'none' && o.camp === s.camp))) once(step.title);
+    } else if (step.title === 'Lưu một thế luyện') {
+      say('art:save:body:1', site('dummy'));
+      once(step.title);
+    } else if (step.title === 'Trả lời người lái đò') {
+      say('art:aid', site('dummy'));
+      once(step.title);
     } else if (step.kind === 'art') {
       const a = arts.paths.find((p) => !arts.trained(j.arts, p));
       if (a) {
@@ -309,16 +325,31 @@ function live(name, seed) {
         once(build.familyName[f] + (h.mastery[f] >= 960 ? ' nét mực' : ' bài đầu'));
       } else hunt(use);
     } else if (step.kind === 'work') chores(use);
-    else hunt(use);
+    else if (step.title === 'Chọn thử thách') {
+      const n = j.merits.won.findIndex((n, i) => !n && (i !== 1 || h.quests.includes('lake')));
+      if (n >= 0) say('merit:dare:' + n + (n ? '' : ':' + h.presets[h.active].pair[0]), site('dock'));
+    } else if (step.kind === 'dare' && j.merits.dare?.kind === 1) {
+      hunt(use * 0.6);
+      pay({ kind: 'boss', untouched: random() < 0.1 });
+    } else hunt(use);
     return use;
   }
   function chores(minutes) {
     hunt(minutes);
     for (let t = 0; t < minutes; t += 5) {
-      for (const k of ['cut', 'lure']) field(k);
-      j.story.reeds = 3;
-      if (story.repeatGoal(h, 0) === story.journal[0].stop) say('story:work:0:' + j.story.records[0], site('dock'));
-      if (story.repeatGoal(h, 3) === story.journal[1].stop) say('story:work:3:' + j.story.records[3], site('forge'));
+      // One job in five minutes, the one the plan names. Its blows, trees and crossing are taken as done on the way.
+      const i = story.nextWork(h) ?? 0;
+      if (i === 0) {
+        for (const k of ['cut', 'lure']) field(k);
+        j.story.reeds = 3;
+      }
+      if (i === 1) for (let n = 0; n < 5; n++) field('guard', { place: 'camp' + (n % 2) });
+      if (i === 2) field('light', { winter: false });
+      if (!story.workReady(h, i)) continue;
+      const stop = story.repeatGoal(h, i),
+        before = story.carved(j.story, i);
+      say('story:work:' + i + ':' + j.story.records[i], site(stop.id, stop.area));
+      if (story.carved(j.story, i) > before) once('Khắc ' + story.carvings[i][before][0]);
     }
   }
   function dungeon(kind, left) {
@@ -492,9 +523,13 @@ const table = Object.keys(profiles).map((name) => {
             0.5,
           ),
       ) + '%',
-    'Chuỗi dài nhất': at(
+    'Chuỗi dài nhất p50': at(
       all.map((l) => l.longest),
       0.5,
+    ),
+    'Chuỗi dài nhất p90': at(
+      all.map((l) => l.longest),
+      0.9,
     ),
     'Tro kiếm': at(
       all.map((l) => l.flow.ash),
@@ -517,4 +552,9 @@ writeFileSync(
   'artifacts/world-play/years.json',
   JSON.stringify({ days, seeds, killsPerMinute, bladeShare, dungeonMinutes, table, lives }, null, 1),
 );
+// Sittings in a row without anything new, in any life. Twenty seeds stayed at or below 18, 20, 9 and 7.
+if (days <= 365)
+  for (const [name, most] of Object.entries({ '10 phút': 22, '20 phút': 24, '40 phút': 11, '60 phút': 9 }))
+    for (const l of lives.filter((l) => l.name === name))
+      assert(l.longest <= most, name + ', seed ' + l.seed + ': ' + l.longest + ' sittings in a row without anything new');
 console.log('Simulated ' + lives.length + ' years. No real player is in these numbers.');
