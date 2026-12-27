@@ -39,3 +39,8 @@ Nhánh `codex/mmorpg-realms` từ `997ce6e`, dành cho MMORPG web. Mở [kế ho
 
 - Tài khoản, liên kết và thiết bị đã tích hợp qua `openid-client`. Cấu hình trong [vận hành](operations.md). Tắt đăng nhập nếu thiếu issuer, client ID hoặc secret. Không đưa khóa thật vào repo. Cột `hero.linked` cấp sau khi xác minh và chốt. Các tính năng cần tài khoản phải kiểm tra lại quyền trên máy chủ.
 - `node scripts/verify/world-identity.mjs` qua callback đã ký, PKCE, nonce sai, callback lặp, xung đột, mã cũ, mã mời, thu hồi đúng socket và xác nhận trên Chromium 320/568/844. 117 bài gồm PostgreSQL tạm đã qua. Chưa dùng nhà cung cấp thật. Kiểm tra giới hạn phiên và thao tác với K3s trước khi bật ra ngoài.
+
+### E15–17 · Thú
+
+- Nhật ký → Thú. Đã có ngựa, hươu, cáo, chim và dáng đi trong cảnh 3D. Đi nhanh 25% trên đường rộng, tự xuống khi có nguy hiểm. Thú theo có gợi ý, mốc 3/9/18, tùy chọn ẩn thú người khác. Máy chủ ghi mốc đường riêng từng loài và công sau 5 phút hoạt động kèm hạ địch. Bộ đếm phút hiện bắt đầu lại nếu mất kết nối.
+- `tests/world/companions.test.ts` qua 2 bài. `node scripts/verify/world-pets.mjs` qua cưỡi, nhận mốc và xuống thú cùng ảnh bốn cỡ Chromium. Cần đánh giá thêm hoạt ảnh từ máy thật, bóng và chi phí ở cảnh đông người.

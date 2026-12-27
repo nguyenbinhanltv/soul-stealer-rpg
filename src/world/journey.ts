@@ -1,3 +1,4 @@
+import { animals, newStable, stable, keep, type Mount, type Stable } from './animals';
 import { newArts, walkArt, type Arts } from './arts';
 import { syncBench, work, type Bench } from './workshop';
 import { newStory, relevant, storyField, tale, type Story } from './story';
@@ -32,6 +33,7 @@ export type Journey = {
   story: Story;
   bench?: Bench;
   arts?: Arts;
+  stable?: Stable;
 };
 export function unlock(h: Hero, flags: Feature[], inherited: number) {
   if (!flags.length && !h.journey) return;
@@ -40,6 +42,7 @@ export function unlock(h: Hero, flags: Feature[], inherited: number) {
   j.features = flags;
   j.story ??= newStory();
   syncBench(h);
+  if (enabled(h, 'pets')) h.journey!.stable ??= newStable();
   if (enabled(h, 'arts')) h.journey!.arts ??= newArts();
 }
 export type Site = Point & { area: Area };
@@ -47,7 +50,8 @@ export type FieldEvent = {
   id: string;
   source: string;
   place?: string;
-  kind: 'guard' | 'cut' | 'lure' | 'reply' | 'light' | 'temper';
+  mount?: Mount;
+  kind: 'guard' | 'cut' | 'lure' | 'reply' | 'light' | 'temper' | 'visit';
 };
 export function fieldStep(h: Hero, e: FieldEvent) {
   const j = h.journey;
@@ -59,6 +63,10 @@ export function fieldStep(h: Hero, e: FieldEvent) {
   if (b.passed >= 2 && ['lure', 'reply', 'light'][a.return.steps.length] === e.kind) return doors[2];
 }
 export function wantsField(h: Hero, e: FieldEvent) {
+  if (e.kind === 'visit') {
+    const b = animals(h);
+    return !!(e.mount && e.place && b?.mount === e.mount && !b.visits[e.mount].includes(e.place));
+  }
   if (e.kind === 'temper') {
     const b = h.journey?.bench;
     return !!(
@@ -77,6 +85,10 @@ export function wantsField(h: Hero, e: FieldEvent) {
 export function applyField(h: Hero, e: FieldEvent) {
   const gate = fieldStep(h, e);
   requireRule(h.journey && wantsField(h, e), 'Thế này đã lưu');
+  if (e.kind === 'visit') {
+    const count = h.journey.stable!.visits[e.mount!].push(e.place!);
+    return stable[e.mount!] + ' · Cột mốc thứ ' + count;
+  }
   if (e.kind === 'temper') {
     const b = h.journey.bench!;
     b.proof = true;
@@ -99,6 +111,7 @@ export function journeyCommand(hero: Hero, site: Site, command: string, now: num
   const j = hero.journey;
   requireRule(j?.active, 'Chưa mở tu luyện');
   const near = (point: Point, radius: number) => site.area === 'shore' && distance(site, point) <= radius;
+  if (enabled(hero, 'pets') && command.startsWith('pet:')) return keep(hero, site, command.slice(4));
   if (enabled(hero, 'arts') && command.startsWith('art:')) return walkArt(hero, site, command.slice(4));
   if (enabled(hero, 'gear') && command.startsWith('shop:')) return work(hero, site, command.slice(5), now);
   if (enabled(hero, 'story') && command.startsWith('story:')) return tale(hero, site, command.slice(6));

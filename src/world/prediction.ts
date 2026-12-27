@@ -1,3 +1,4 @@
+import { onRoad } from './animals';
 import { PARRY, PLAYER, SLASH } from '../game/config';
 import { HZ, key, type Frame, type Input, type Pose } from './protocol';
 import { distance, move, origin, toward, type Point } from './shore';
@@ -53,7 +54,13 @@ export class LocalMotion {
     if (!seq || !self.hp || f.dead || now - this.received > 150 || !(keys & (key.slash | key.cast | key.dash))) return;
     const tick = f.tick + (f.transit ?? 0) + Math.round(((now - this.received) * HZ) / 1000);
     const begin = (anim: string, seconds: number, face = self.face) => {
-      this.action = { seq, anim, face, until: tick + Math.round(seconds * HZ), expires: now + Math.min(220, seconds * 1000) };
+      this.action = {
+        seq,
+        anim,
+        face,
+        until: tick + Math.round(seconds * HZ),
+        expires: now + Math.min(220, seconds * 1000),
+      };
     };
     if (keys & key.dash && !f.dash && self.anim !== 'dash' && now >= this.dashEnd) {
       begin('dash', PLAYER.dashDuration, Math.hypot(x, z) > 0.1 ? Math.atan2(x, z) : self.face);
@@ -101,7 +108,15 @@ export class LocalMotion {
       move(this.position, Math.sin(pose.face), Math.cos(pose.face), PLAYER.dashSpeed * dt, f.area, f.winter, f.iceOpen);
     } else if (pose.anim !== 'dash') {
       const slow = pose.anim.startsWith('slash') ? 0.65 : 1;
-      move(this.position, axes.x, axes.z, PLAYER.speed * dt * slow, f.area, f.winter, f.iceOpen);
+      move(
+        this.position,
+        axes.x,
+        axes.z,
+        PLAYER.speed * dt * slow * (f.riding && onRoad(this.position, f.area, f.winter) ? 1.25 : 1),
+        f.area,
+        f.winter,
+        f.iceOpen,
+      );
     }
     return pose;
   }

@@ -107,6 +107,7 @@ export function resolveHero(h: Hero) {
 export type Reward = {
   source: string;
   kind: 'mob' | 'gate' | 'late' | 'boss' | 'lesson';
+  pet?: import('./animals').Pet;
   study?: import('./arts').Study;
   watch?: 'east' | 'north';
   camp?: number;
@@ -165,6 +166,8 @@ export function grant(h: Hero, r: Reward, random = Math.random) {
   const flawless = r.kind === 'boss' && r.untouched && !h.quests.includes('warden-clean');
   if (r.kind === 'boss') flag(h, 'warden');
   if (flawless) flag(h, 'warden-clean');
+  if (r.pet && h.journey?.active && h.journey.features.includes('pets') && h.journey.stable?.owned.includes(r.pet))
+    h.journey.stable.trips[r.pet]++;
   h.xp += xp;
   syncBench(h);
   h.ash += ash;

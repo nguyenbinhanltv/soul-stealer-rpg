@@ -1,3 +1,4 @@
+import { animals, onRoad } from '../world/animals';
 import { equippedArt, tier } from '../world/arts';
 import { canWork, deposits, nodesAt, stock } from '../world/workshop';
 import type { Page } from './WorldAdventure';
@@ -74,6 +75,15 @@ export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>
       if (f.area === 'shore' && near('forge', 12)) list.push(['professions', 'Sổ nghề']);
     }
   }
+  const herd = animals(h);
+  if (herd?.mount && onRoad(p, f.area, f.winter)) list.push(['ride', f.riding ? 'Xuống thú' : 'Lên thú']);
+  if (
+    herd &&
+    ((near('bridge') && f.area === 'shore') ||
+      (near('shrine') && f.area === 'lake') ||
+      (near('ferry') && f.area === 'shore'))
+  )
+    list.push(['stable', 'Thú']);
   const road = bellRoad(f.area, p, h.quests);
   if (road) list.push([road.action, 'Lối tắt · ' + road.target.label]);
   if (distance(p, marks(f.area).ferry) <= boardingRadius && h.quests.includes('ferry'))

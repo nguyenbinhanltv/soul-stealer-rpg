@@ -1,3 +1,4 @@
+import { animals, onRoad, waypoint } from './animals';
 import { aim, equippedArt } from './arts';
 import { applied } from './workshop';
 import { wantsField, type FieldEvent } from './journey';
@@ -129,6 +130,8 @@ function clearArt(p: Fighter) {
   Object.assign(p.artState, { ward: undefined, turn: -1, angle: 0, target: '', chase: -1, cut: '', hits: 0, since: -1 });
 }
 export function equip(p: Fighter, h: Hero) {
+  if (animals(h)?.pet !== animals(p.hero)?.pet) p.petTicks = 0;
+  if (animals(h)?.mount !== animals(p.hero)?.mount) p.mounted = false;
   if (h.active !== p.hero.active || JSON.stringify(equippedArt(h)) !== JSON.stringify(equippedArt(p.hero))) clearArt(p);
   p.hero = h;
   if (!applied(h).light) p.lightStep = false;
@@ -555,6 +558,24 @@ export class Zone {
     if (t >= p.recoverAt && p.poise < p.stats.poise) p.poise = Math.min(p.stats.poise, p.poise + 0.5);
     if (t - p.lastInput > 15 || !p.session) p.input = neutral();
     const { x, z, keys } = p.input;
+    const stable = animals(p.hero);
+    if (stable?.pet && p.session && t - p.lastInput <= 15 && t - p.lastActive < 10 * HZ) p.petTicks++;
+    if (p.mounted && (keys || t < p.combat || !p.session || !stable?.mount || !onRoad(p, this.area, this.winter)))
+      p.mounted = false;
+    if (p.mounted && stable?.mount && t % 12 === 0) {
+      const id = waypoint(p, this.area);
+      if (id && p.travelMark !== id) {
+        p.travelMark = id;
+        const visit = {
+          id: p.id,
+          kind: 'visit' as const,
+          mount: stable.mount,
+          place: this.area + '/' + id,
+          source: 'visit/' + stable.mount + '/' + this.area + '/' + id,
+        };
+        if (wantsField(p.hero, visit)) this.settlements.push({ grants: {}, field: [visit] });
+      }
+    }
     p.input.keys = 0;
     const moving = Math.hypot(x, z) > 0.1;
     if (p.anim === greetingClip && (moving || keys)) p.until = t;
@@ -600,7 +621,7 @@ export class Zone {
         p,
         x,
         z,
-        (PLAYER.speed / HZ) * (p.anim.startsWith('slash') && p.until > t ? 0.65 : 1),
+        (PLAYER.speed / HZ) * (p.mounted ? 1.25 : 1) * (p.anim.startsWith('slash') && p.until > t ? 0.65 : 1),
         this.area,
         this.winter,
         this.iceOpen || p.hero.quests.includes('lake'),
@@ -631,6 +652,7 @@ export class Zone {
       if (p.until <= t && (p.slashUntil >= t || (p.auto && p.session && t - p.lastInput <= 15))) {
         const m = this.targets(p, SLASH.triggerRange + 0.5)[0];
         if (m || p.slashUntil >= t) {
+          p.mounted = false;
           p.handCut = p.slashUntil >= t;
           if (m) p.face = toward(p, m);
           p.branch = p.slashUntil >= t && follow(t - p.endDash, p.stats.skills.includes('pursuit'));
@@ -676,6 +698,7 @@ export class Zone {
   }
   private hurt(p: Fighter, damage: number) {
     if (p.immune > this.t || !alive(p)) return;
+    p.mounted = false;
     const taken = Math.min(p.hp, damage);
     if (p.artState.since >= 0) p.artState.hits++;
     const circle = this.warden?.circle;
@@ -709,6 +732,7 @@ export class Zone {
       if (!alive(p) || !this.inBlow(m, p) || (m.kind === 'dummy' ? p.train <= t : this.area === 'shore' && safe(p)))
         continue;
       const training = m.kind === 'dummy';
+      p.mounted = false;
       if (!training) p.combat = t + sec(5);
       if (t < p.immune) {
         if (t - p.endDash + sec(PLAYER.dashDuration) <= sec(0.18) && p.cool <= t) {
@@ -1038,6 +1062,10 @@ export class Zone {
         };
         artState.since = -1;
         artState.hits = 0;
+      }
+      if (p.petTicks >= 300 * HZ && animals(p.hero)?.pet) {
+        grants[id].pet = animals(p.hero)!.pet;
+        p.petTicks = 0;
       }
       if (m.circle?.untouched.includes(id)) grants[id].untouched = true;
       const drop = m.kind === 'wisp' ? 2 : 1;

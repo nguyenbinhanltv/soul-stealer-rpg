@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { WorldCompanions } from './worldCompanions';
 import { WorldActor, WorldCast } from './worldActor';
 import { Governor, QUALITY, settingsFor, stepsOf } from './quality';
 import { PostPipeline } from './post';
@@ -23,6 +24,7 @@ import { radial, Shore } from './shore';
 type Avatar = {
   root: T.Group;
   actor: WorldActor;
+  companions?: WorldCompanions;
   target: Point;
 };
 const ink = '#e9e6df',
@@ -142,7 +144,8 @@ export class WorldView {
     this.h = this.host.clientHeight;
     // Keep the feet and attack tells above the raised touch HUD on short phones.
     // Offset the frustum so projection, water reflections and labels still agree.
-    const lift = this.w < this.h && matchMedia('(pointer: coarse)').matches ? T.MathUtils.clamp((742 - this.h) * 0.28, 0, 56) : 0;
+    const lift =
+      this.w < this.h && matchMedia('(pointer: coarse)').matches ? T.MathUtils.clamp((742 - this.h) * 0.28, 0, 56) : 0;
     if (lift && this.w > 0) this.camera.setViewOffset(this.w, this.h, 0, lift, this.w, this.h);
     else {
       this.camera.aspect = this.w / Math.max(this.h, 1);
@@ -220,6 +223,7 @@ export class WorldView {
   }
   private remove(a: Avatar) {
     a.root.removeFromParent();
+    a.companions?.dispose();
     a.actor.dispose();
   }
   private play(v: Avatar, a: Pose, dt: number, own: boolean, link: WorldLink, time: number) {
@@ -231,7 +235,21 @@ export class WorldView {
     root.position.x += dx;
     root.position.z += dz;
     const tick = (link.frame?.tick ?? 0) + Math.min(4, Math.max(0, (time - this.stamp / 1000) * HZ));
-    v.actor.pose(a, dt, tick, dx, dz, link.frame?.souls ?? 0, distance(a, this.predicted), own && a !== v.target);
+    v.companions?.reset(v.actor.body);
+    const animals = link.frame?.animals?.find((row) => row[0] === a.id);
+    v.actor.pose(
+      a,
+      dt,
+      tick,
+      dx,
+      dz,
+      link.frame?.souls ?? 0,
+      distance(a, this.predicted),
+      own && a !== v.target,
+      !!animals?.[1],
+    );
+    if (animals && !v.companions) v.companions = new WorldCompanions(v.root);
+    v.companions?.draw(v.actor.body, animals, dt, time, Math.hypot(dx, dz));
   }
   receive(frame: Frame, self: Pose) {
     this.stamp = performance.now();
@@ -477,9 +495,11 @@ export class WorldView {
     this.occupied = this.guards.slice();
     const [cx, cy] = this.project(p, 2.2);
     const foot = this.project(p)[1];
-    const crowded = frame.combat && [...link.actors.values()].filter((a) => a.kind === 'ronin' && distance(p, a) < 8).length >= 6;
+    const crowded =
+      frame.combat && [...link.actors.values()].filter((a) => a.kind === 'ronin' && distance(p, a) < 8).length >= 6;
     const gateRisk = [...this.threats.active].some(([id]) => link.actors.get(id)?.kind === 'gate');
     const falling = this.fallingBamboo(frame.trees, p);
+    if (frame.ward) this.ring(frame.ward, 0.67, jade, 1.8);
     if (gateRisk || falling) {
       const [x, y] = this.project(p, 2.1);
       // Leave room for the boss strip even with two lines of instructions.
@@ -506,7 +526,8 @@ export class WorldView {
       const [x, y] = this.project(a, 2.2);
       const other = a.kind === 'ronin';
       if ((other || a.kind === 'dummy') && !this.placeLabel(x, y, Math.max(48, a.name.length * 8), 28)) continue;
-      if (other || a.kind === 'dummy') this.text(ally ? '◇ ' + a.name : a.name, x, y - 7, ally ? jade : other ? silk : ink, 13);
+      if (other || a.kind === 'dummy')
+        this.text(ally ? '◇ ' + a.name : a.name, x, y - 7, ally ? jade : other ? silk : ink, 13);
       if (a.kind !== 'dummy') {
         g.fillStyle = '#170d14cc';
         g.fillRect(x - 21, y, 42, 4);

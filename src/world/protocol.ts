@@ -97,6 +97,9 @@ export type Frame = {
   ack: number;
   area: Area;
   ward?: { x: number; z: number; left: number };
+  riding?: boolean;
+  animals?: import('./animals').AnimalRow[];
+  petHint?: string;
   walking?: string;
   winter: boolean;
   iceOpen: boolean;

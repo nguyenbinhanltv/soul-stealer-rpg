@@ -385,7 +385,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                               ' giây · ' +
                               Math.ceil(distance(self, frame.ward)) +
                               ' m'
-                            : task}
+                            : (frame.petHint ?? task)}
                     </p>
                     <p className="rank__power">
                       {hero.ash} tro　·　{hero.seals} ấn
@@ -642,6 +642,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                         <div className="world-row">
                           <Button onClick={() => openPage('realm')}>Võ cảnh</Button>
                           {enabled(hero, 'story') && <Button onClick={() => openPage('story')}>Theo đuổi</Button>}
+                          {enabled(hero, 'pets') && <Button onClick={() => openPage('stable')}>Thú</Button>}
                         </div>
                       )
                     }

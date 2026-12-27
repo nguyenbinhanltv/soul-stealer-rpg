@@ -1,4 +1,5 @@
 import { enabled, type Site } from '../../src/world/journey';
+import { animals, onRoad } from '../../src/world/animals';
 import { placeWard } from '../../src/world/arts';
 import { startWalk, steer } from '../../src/world/navigation';
 import { clockMs } from './timing';
@@ -183,6 +184,7 @@ export class Region {
     return party.map((member) => {
       const c = member!;
       c.p.walk = undefined;
+      c.p.mounted = false;
       c.frozen = q.ticket;
       c.p.input = neutral();
       z.remove(c.p.id);
@@ -239,6 +241,7 @@ export class Region {
       c.seq = 0;
       c.interest.clear();
       p.session = m.connected;
+      p.mounted = false;
       p.walk = undefined;
       p.input = neutral();
       if (!m.connected && !c.frozen) this.checkpoint();
@@ -274,6 +277,24 @@ export class Region {
       p.input = neutral();
     }
     if (arg === 'halt') return;
+    if (arg === 'ride') {
+      requireRule(
+        !p.dead &&
+          p.hp > 0 &&
+          z.t >= p.combat &&
+          p.free <= z.t &&
+          z.t >= p.endDash &&
+          p.until <= z.t &&
+          animals(p.hero)?.mount &&
+          onRoad(p, z.area, z.winter),
+        'Đến đường lớn, ngoài giao tranh để lên thú',
+      );
+      p.mounted = !p.mounted;
+      p.travelMark = '';
+      note(p.mounted ? 'Đã lên thú · Nhanh hơn 25% trên đường' : 'Đã xuống thú');
+      return;
+    }
+    if (!arg.startsWith('walk:')) p.mounted = false;
     if (arg === 'revive' || arg === 'stone') {
       requireRule(z.respawn(p, arg === 'stone'), 'Chưa thể hồi sinh');
       this.checkpoint();

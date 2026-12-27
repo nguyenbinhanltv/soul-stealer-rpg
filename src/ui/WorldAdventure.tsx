@@ -1,10 +1,12 @@
 import type { Hero } from '../world/build';
 import type { Frame, Pose } from '../world/protocol';
+import { WorldStable } from './WorldStable';
 import { WorldArts } from './WorldArts';
 import { WorldWorkshop } from './WorldWorkshop';
 import { WorldStory } from './WorldStory';
 import { WorldRealm } from './WorldRealm';
 export const chapters = {
+  stable: 'Thú',
   arts: 'Sở trường',
   realm: 'Võ cảnh',
   story: 'Theo đuổi',
@@ -24,6 +26,7 @@ export function WorldAdventure({ page, ...args }: AdventureProps & { page: Page 
   if ((page === 'workshop' || page === 'professions') && args.hero.journey?.bench)
     return <WorldWorkshop {...args} jobsFirst={page === 'professions'} />;
   if (page === 'arts' && args.hero.journey?.arts) return <WorldArts {...args} />;
+  if (page === 'stable' && args.hero.journey?.stable) return <WorldStable {...args} />;
   if (page === 'story') return <WorldStory {...args} />;
   if (page === 'realm') return <WorldRealm {...args} />;
   return null;
