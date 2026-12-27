@@ -65,3 +65,6 @@ key.properties
 
 # Grade and sharpen the desktop view from render/post.ts.
 /HonKiem/Content/PondGrade/
+
+# Original steel separated at the per-vertex _PIECE attribute.
+/HonKiem/Content/PondPieces/
