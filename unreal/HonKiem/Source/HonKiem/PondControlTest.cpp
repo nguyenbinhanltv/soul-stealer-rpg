@@ -51,6 +51,36 @@ bool APondController::TestControls()
             ++Count;
         }
     }
+    for (int32 I = 0; I < 100; ++I)
+    {
+        Tap(EKeys::Gamepad_FaceButton_Top);
+        if (Read().Keys != hk::Wheel || Read().Keys) return false;
+        Tap(EKeys::Gamepad_FaceButton_Right);
+        if (Read().Keys != hk::Formation || Read().Keys) return false;
+        Send(EKeys::Gamepad_LeftTriggerAxis, IE_Axis, 0.35f);
+        if (Read().Keys) return false;
+        Send(EKeys::Gamepad_LeftTriggerAxis, IE_Axis, 0.36f);
+        if (Read().Keys != hk::Myriad) return false;
+        Send(EKeys::Gamepad_LeftTriggerAxis, IE_Axis, 0.9f);
+        if (Read().Keys) return false;
+        Send(EKeys::Gamepad_LeftTriggerAxis, IE_Axis, 0);
+    }
+    // Holding both zoom triggers through resume must not cast a volley or Myriad.
+    Tap(EKeys::P);
+    for (const auto& Key : {EKeys::Gamepad_LeftTriggerAxis, EKeys::Gamepad_RightTriggerAxis})
+        Send(Key, IE_Axis, 1);
+    Tap(EKeys::P);
+    if (Match->Paused) return false;
+    for (const auto& Key : {EKeys::Gamepad_LeftTriggerAxis, EKeys::Gamepad_RightTriggerAxis})
+    {
+        Send(Key, IE_Axis, 1);
+        if (Read().Keys) return false;
+        Send(Key, IE_Axis, 0);
+    }
+    Send(EKeys::Gamepad_LeftTriggerAxis, IE_Axis, 1);
+    if (Read().Keys != hk::Myriad) return false;
+    Send(EKeys::Gamepad_LeftTriggerAxis, IE_Axis, 0);
+    UE_LOG(LogTemp, Display, TEXT("Pond pad 300 synthetic wheel, formation and Myriad presses, zoom release passed"));
     Send(EKeys::W, IE_Pressed);
     Send(EKeys::D, IE_Pressed);
     auto Axis = Read();
