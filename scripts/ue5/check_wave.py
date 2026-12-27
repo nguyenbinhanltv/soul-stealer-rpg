@@ -46,35 +46,40 @@ def stage(diagnostics):
 
 FULL = {
     'ordinary': (77, 885, 130., 97, 4, 664569306, 1405, 5603, 23),
+    'bear': (77, 885, 136., 97, 4, 160616030, 1393, 5603, 11),
     'call': (75, 860, 125.25, 100, 3, 1743993355, 1354, 5478, 45),
 }
 
 
-def milestones(call):
+def milestones(call, bear=False):
     events = ['109 waveStart', '1059 waveClear', '1296 waveStart', '1956 intentReady']
     if call:
         events += ['1957 myriad', '2001 myriadRise', '2121 myriadGather', '2163 myriadFall']
     end = 2508 if call else 2615
-    return [*events, f'{end} waveClear', f'{end} ordeal', f'{end+224} skyfall',
-            f'{end+330} skyfall', f'{end+487} skyfall', f'{end+487} ordealPassed',
-            '3308 waveStart' if call else '3487 waveStart']
+    strike = 'boltCaught' if bear else 'skyfall'
+    return [*events, f'{end} waveClear', f'{end} ordeal', f'{end+224} {strike}',
+            f'{end+330} {strike}', f'{end+487} {strike}', f'{end+487} ordealPassed',
+            '3308 waveStart' if call else '3415 waveStart' if bear else '3487 waveStart']
 
 
-def verify(log, metal=False, second=False, full=False, call=False):
+def verify(log, metal=False, second=False, full=False, call=False, bear=False):
     if re.search(r'Fatal error|Assertion failed|Ensure condition failed|: Error:', log, re.I):
         raise ValueError('engine error during wave')
     if metal and not re.search(r'LogMetal: Display:\s+Device ID:\s+\d+', log):
         raise ValueError('Metal device missing')
-    if sum((second, full, call)) > 1:
+    if sum((second, full, call, bear)) > 1:
         raise ValueError('choose a single run')
     totals = re.findall(r'LogTemp: Display: Pond full ([^\r\n]+)', log)
     beats = re.findall(r'LogTemp: Display: Pond milestone ([^\r\n]+)', log)
-    if full or call:
-        key = 'call' if call else 'ordinary'
+    charge = re.findall(r'LogTemp: Display: Pond laden ([^\r\n]+)', log)
+    if charge != (['11'] if bear else []):
+        raise ValueError('unexpected remaining lightning charge')
+    if full or call or bear:
+        key = 'call' if call else 'bear' if bear else 'ordinary'
         kills, points, hp, souls, fan, rng, draws, dealt, taken = FULL[key]
         expected = (f'{key} tick 3600 wave 3 kills {kills} points {points} hp {hp:.2f} souls {souls} '
                     f'fan {fan} rng {rng} draws {draws} dealt {dealt} taken {taken} passed 1')
-        if beats != milestones(call) or totals != [expected] or 'Pond wave tick' in log:
+        if beats != milestones(call, bear) or totals != [expected] or 'Pond wave tick' in log:
             raise ValueError('divergent 3600-tick milestones or result')
         return dict(run=key, tick=3600, wave=3, kills=kills, points=points, hp=hp, souls=souls,
                     blades=fan, rng=rng, draws=draws, dealt=dealt, taken=taken)
@@ -116,6 +121,7 @@ if __name__ == '__main__':
     parser.add_argument('--metal', action='store_true', help='require a Metal device in the log')
     workload = parser.add_mutually_exclusive_group()
     workload.add_argument('--full', action='store_true', help='verify -HonKiemFullTape')
+    workload.add_argument('--bear', action='store_true', help='verify -HonKiemBearTape with three deliberate guards')
     workload.add_argument('--call', action='store_true', help='verify -HonKiemCallTape with a single extra X')
     workload.add_argument('--second', action='store_true', help='verify -HonKiemSecondWave')
     args = parser.parse_args()
@@ -123,4 +129,4 @@ if __name__ == '__main__':
         print(stage(args.stage))
     else:
         print(verify(args.log.read_text(encoding='utf-8', errors='replace'), metal=args.metal,
-                     second=args.second, full=args.full, call=args.call))
+                     second=args.second, full=args.full, call=args.call, bear=args.bear))

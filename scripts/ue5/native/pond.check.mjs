@@ -361,7 +361,7 @@ it('raises the sword under three bolts, then discharges on incoming enemies', ()
   const step = sim.resumeTape(readFileSync('docs/ue5/ordinary-12345.tape'), reference.seed);
   const stages = [];
   while (step()) for (const e of sim.drainEvents()) {
-    if (['guard', 'boltCaught', 'skyfall', 'ordealPassed', 'thunder'].includes(e.type) || e.source === 'levin')
+    if (['waveStart', 'guard', 'boltCaught', 'skyfall', 'ordealPassed', 'thunder'].includes(e.type) || e.source === 'levin')
       stages.push([sim.state.tick, e.type, e.laden ?? e.damage ?? e.caught ?? e.enemyId]);
   }
   if (process.env.HK_POND_TRACE) {
@@ -369,6 +369,7 @@ it('raises the sword under three bolts, then discharges on incoming enemies', ()
     console.log('LIGHTNING', JSON.stringify([tick, wave.number, stats.kills, rank.points, player.hp, soul.devoured,
       blades.length, stats.damageDealt, stats.damageTaken, laden, stages.filter(([_, type]) => type !== 'hit')]));
   }
+  assert.deepEqual(stages.filter(row => row[1] === 'waveStart').map(row => row[0]), [109, 1296, 3415]);
   assert.deepEqual(stages.filter(row => row[1] === 'boltCaught'), [[2839, 'boltCaught', 4], [2945, 'boltCaught', 8], [3102, 'boltCaught', 16]]);
   assert.deepEqual(stages.filter(row => row[1] === 'ordealPassed'), [[3102, 'ordealPassed', 3]]);
   assert.deepEqual(stages.filter(row => row[1] === 'thunder').map(row => row[0]),

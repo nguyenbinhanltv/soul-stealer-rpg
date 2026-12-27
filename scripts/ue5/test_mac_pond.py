@@ -50,6 +50,22 @@ class PondLaunchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify(log, call=True)
 
+    def test_three_bolts_require_both_timings_and_charge(self):
+        beats = ('109 waveStart', '1059 waveClear', '1296 waveStart', '1956 intentReady',
+                 '2615 waveClear', '2615 ordeal', '2839 boltCaught', '2945 boltCaught', '3102 boltCaught',
+                 '3102 ordealPassed', '3415 waveStart')
+        log = ''.join(f'LogTemp: Display: Pond milestone {b}\n' for b in beats)
+        log += ('LogTemp: Display: Pond laden 11\n'
+                'LogTemp: Display: Pond full bear tick 3600 wave 3 kills 77 points 885 hp 136.00 '
+                'souls 97 fan 4 rng 160616030 draws 1393 dealt 5603 taken 11 passed 1\n')
+        self.assertEqual(verify(log, bear=True)['hp'], 136)
+        for invalid in [log.replace('laden 11', 'laden 12'), log.replace('boltCaught', 'skyfall', 1),
+                        log.replace('3102 boltCaught', '3101 boltCaught'), log.replace('3415', '3487')]:
+            with self.assertRaises(ValueError):
+                verify(invalid, bear=True)
+        with self.assertRaises(ValueError):
+            verify(log, call=True, bear=True)
+
     def test_second_wave_requires_timing_rigs_and_result(self):
         rows = ''.join('[0]LogTemp: Display: Pond ranged ' + event + '\n' for event in RANGED)
         result = ('[0]LogTemp: Display: Pond wave tick 2615 kills 71 points 815 hp 129.5 souls 90 '
