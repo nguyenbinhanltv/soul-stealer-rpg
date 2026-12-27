@@ -7,6 +7,7 @@
 #include "Misc/CommandLine.h"
 #include "HAL/PlatformTime.h"
 #include "PondSurface.h"
+#include "PondPicture.h"
 
 void FPondDesktop::Exercise(const FPondMatch& Match, APondController& Controls)
 {
@@ -25,6 +26,42 @@ void FPondDesktop::Exercise(const FPondMatch& Match, APondController& Controls)
         return;
     }
     if (!bReady || Age < 2.5 + Stage * 0.9) return;
+    if (FParse::Param(FCommandLine::Get(), TEXT("HonKiemPictureCapture")))
+    {
+        if (Capture && Capture->Busy()) return;
+        const auto& Lens = Match.Lens;
+        const bool Active = Lens.Picture.has_value();
+        const auto At = Active ? Lens.Picture->Eye() : Lens.Shot.Eye();
+        UE_LOG(LogTemp, Display, TEXT("Pond UI probe %d %s tick %d camera %.6f %.6f %.6f style %d"),
+               Stage, *Screen, Match.Round.Tick, At.X, At.Y, At.Z, int32(Lens.Style));
+        const auto Button = [&](const TCHAR* Text) {
+            Surface->Script(FString::Printf(TEXT("[...document.querySelectorAll('.menu:not([inert]) button')].find("
+                "b=>(b.getAttribute('aria-label')||b.innerText).trim().toLowerCase()==='%s')?.click()"), Text));
+        };
+        switch (Stage++)
+        {
+        case 0: Surface->Script(TEXT("document.activeElement.click()")); break;
+        case 1: case 14: Surface->Script(TEXT("window.honkiem.key('KeyV')")); break;
+        case 2: case 6: case 9: Button(TEXT("save picture")); break;
+        case 3: case 7: case 10:
+            Surface->Script(TEXT("window.webkit.messageHandlers.honkiem.postMessage(JSON.stringify({action:'check',"
+                "value:'picture '+document.querySelector('.picture__said')?.textContent}))"));
+            break;
+        case 4: Button(TEXT("woodblock print")); break;
+        case 5:
+            Surface->Script(TEXT("(()=>{const t=document.querySelector('.picture .turntable');"
+                "t.dispatchEvent(new WheelEvent('wheel',{deltaY:-260,bubbles:true,cancelable:true}));"
+                "window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW',key:'w',cancelable:true}))})()"));
+            break;
+        case 8: Button(TEXT("as it is")); break;
+        case 11: Button(TEXT("back")); break;
+        case 12: Button(TEXT("paint this moment")); break;
+        case 15: Surface->Script(TEXT("window.honkiem.key('Escape')")); break;
+        case 16: FPlatformMisc::RequestExitWithStatus(false, Match.Paused || Match.Intro || Active ? 1 : 0); break;
+        default: break;
+        }
+        return;
+    }
     // Test both Begin and Restart, then enter practice in the same process.
     const bool bRun = Match.FirstWave && Match.WaveLimit == 2 && Match.bFinishOrdeal && !Match.Round.Training;
     if (((Stage == 10 || Stage == 21) && (!bRun || Match.Session.RunSeed != 12345 || Match.Round.Safe)) ||

@@ -303,6 +303,11 @@ void FPondInk::Update(const FPondMatch& Match)
     DrawDigits(Match);
     DrawFire(Match);
     DrawSigns(Match, Previous, Restart);
+    // GameApp.NOT_PAINTED leaves the scene and attack effects on the sheet.
+    // Bars are owned by APondHUD. Keep updating the other layers while hidden.
+    const bool ShowLabels = !Match.Lens.Picture;
+    for (auto* Layer : {Aim.Mesh, Digits.Mesh, Pointing.Mesh})
+        if (Layer->IsVisible() != ShowLabels) Layer->SetVisibility(ShowLabels);
     Storm->Show(Match, Previous, Now, Restart);
     Myriad->Show(Match, Previous, Now, Restart);
     for (const auto& Soul : Match.Round.Souls)

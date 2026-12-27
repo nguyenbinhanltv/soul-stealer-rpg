@@ -1,5 +1,6 @@
 /** UI only. No GameApp, simulation loop, network or WebGL canvas. */
 import { resetHints, signal } from './notes';
+import { printed as finishPicture, sheet } from './print';
 import { createRoot } from 'react-dom/client';
 import { Interface } from '../../../src/ui/Interface';
 import { hud, type GameCommands, type HudState } from '../../../src/ui/store';
@@ -27,6 +28,7 @@ declare global {
       place(points: number[][]): void;
       key(code: string): void;
       notice(message: string): void;
+      printed(ticket: number, saved: boolean): void;
       auto(value: boolean): void;
       frame(fps: number): void;
       pad(button: string): void;
@@ -36,7 +38,8 @@ declare global {
 }
 
 const style = document.createElement('style');
-style.textContent = styles + '\nhtml, body { background: transparent; }';
+// A saved status can overlap a paint choice. Keep the layout, let the click through.
+style.textContent = styles + '\nhtml, body { background: transparent; }\n.picture__said { pointer-events: none; }';
 document.head.append(style);
 function send(action: string, value: unknown = null) {
   window.webkit?.messageHandlers?.honkiem?.postMessage(JSON.stringify({ action, value }));
@@ -106,7 +109,7 @@ function sample(patch: Partial<HudState>, frames: TrainingFrame[], fresh: boolea
     stats.parries += parries;
   }
   patch.coaching = stats.feedback;
-  if (patch.screen === 'paused' || patch.screen === 'dead') {
+  if (patch.screen === 'paused' || patch.screen === 'picture' || patch.screen === 'dead') {
     stats.interrupt();
     patch.sample = stats.summary();
   }
@@ -141,10 +144,19 @@ const game: GameCommands = {
   closeRecord: () => hud.set({ screen: 'title' }),
   openLadder: span => hud.set({ ladderOpen: true, ladder: { span, state: 'failed', board: null, opened: 0 } }),
   closeLadder: () => hud.set({ ladderOpen: false }),
-  openPicture: unavailable,
-  closePicture: () => hud.set({ screen: 'paused' }),
-  takePicture: () => null,
-  setPaint: unavailable, driftPicture: unavailable, turnPage: () => {}, approachPage: () => {},
+  openPicture() {
+    const { screen, paint, settingsOpen } = hud.get();
+    if (!settingsOpen && (screen === 'playing' || screen === 'paused')) send('picture', paint);
+  },
+  closePicture: () => send('unframe'),
+  takePicture: () => hud.get().screen === 'picture' ? sheet() : null,
+  setPaint(paint) {
+    hud.set({ paint });
+    send('paint', paint);
+  },
+  driftPicture: (right, up) => send('drift', { right, up }),
+  turnPage: (yaw, pitch) => send('turn', { yaw, pitch }),
+  approachPage: factor => send('approach', factor),
   exportBenchmark() {
     const { screen, practice } = hud.get();
     if (stats && practice && (screen === 'paused' || screen === 'dead')) {
@@ -200,11 +212,12 @@ function key(code: string) {
     else if (s.sandboxOpen) game.showSandbox(false);
     else if (s.ladderOpen) game.closeLadder();
     else if (s.screen === 'record') game.closeRecord();
+    else if (s.screen === 'picture') game.closePicture();
     else if (s.screen === 'paused') game.resume();
     else if (s.screen === 'playing') game.pause();
   } else if (code === 'KeyM') game.toggleSound();
   else if (code === 'F3' || code === 'Backquote') game.toggleDebug();
-  else if (code === 'KeyV') game.openPicture();
+  else if (code === 'KeyV') s.screen === 'picture' ? game.closePicture() : game.openPicture();
   else if (/^Digit[1-4]$/.test(code)) game.setBiome(BIOME_ORDER[Number(code.slice(-1)) - 1]);
 }
 
@@ -235,6 +248,10 @@ window.honkiem = {
     hud.set(patch);
   },
   key, notice, signal,
+  printed(ticket, saved) {
+    finishPicture(ticket, saved);
+    if (!saved) notice('Could not save picture');
+  },
   frame(fps) {
     if (fps > 0) hud.set({ perf: { ...hud.get().perf, fps, frameMs: 1000 / fps, dpr: devicePixelRatio } });
   },

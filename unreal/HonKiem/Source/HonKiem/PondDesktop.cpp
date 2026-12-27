@@ -3,6 +3,9 @@
 #include "PondAudio.h"
 #include "PondController.h"
 #include "PondMatch.h"
+#include "PondPicture.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
 #include "PondSurface.h"
 #include "Dom/JsonObject.h"
 #include "Policies/CondensedJsonPrintPolicy.h"
@@ -28,6 +31,35 @@ FString NameOf(const FJsonObject& Object, const TCHAR* Field)
     FString Value;
     Object.TryGetStringField(Field, Value);
     return Value;
+}
+
+void SelectPaint(FPondLens& Lens, const FJsonObject& Request)
+{
+    const FString Style = NameOf(Request, TEXT("value"));
+    if (Style == TEXT("plain")) Lens.Style = FPondLens::EPaint::Plain;
+    else if (Style == TEXT("ink")) Lens.Style = FPondLens::EPaint::Ink;
+    else if (Style == TEXT("print")) Lens.Style = FPondLens::EPaint::Print;
+}
+
+void Reframe(hk::PondRoam& View, const FString& Action, const FJsonObject& Request)
+{
+    double A = 0, B = 0;
+    if (Action == TEXT("approach"))
+    {
+        if (Request.TryGetNumberField(TEXT("value"), A) && FMath::IsFinite(A) && A > 0)
+            View.Approach(FMath::Clamp(A, .001, 1000.));
+        return;
+    }
+    const bool Turn = Action == TEXT("turn");
+    const TSharedPtr<FJsonObject>* Pair;
+    if ((Turn || Action == TEXT("drift")) && Request.TryGetObjectField(TEXT("value"), Pair) &&
+        (*Pair)->TryGetNumberField(Turn ? TEXT("yaw") : TEXT("right"), A) &&
+        (*Pair)->TryGetNumberField(Turn ? TEXT("pitch") : TEXT("up"), B) &&
+        FMath::IsFinite(A) && FMath::IsFinite(B) && FMath::Abs(A) <= 64 && FMath::Abs(B) <= 64)
+    {
+        if (Turn) View.Turn(A, B);
+        else View.Drift(A, B);
+    }
 }
 
 bool Enabled(const FJsonObject& Object, const TCHAR* Field, bool Fallback = false)
@@ -93,6 +125,7 @@ void FPondDesktop::Settings(const FJsonObject& Data, APondController& Controls, 
 
 bool FPondDesktop::Poll(APondController& Controls, FPondMatch& Match, UPondAudio& Audio)
 {
+    if (Capture) Capture->Poll();
     FString Line;
     while (Surface->Receive(Line))
     {
@@ -123,7 +156,33 @@ bool FPondDesktop::Poll(APondController& Controls, FPondMatch& Match, UPondAudio
         const bool bLive = Match.Round.State == hk::RoundState::Playing;
         const bool bRunning = bLive && !Match.Paused && !Match.Intro;
         const double Now = FPlatformTime::Seconds() * 1000;
-        if (Action == TEXT("debug"))
+        if (Action == TEXT("picture") && bLive && !Match.Intro && !Match.Lens.Picture && Match.Lens.Shot.Ready)
+        {
+            Controls.ResetControls();
+            Match.Paused = true;
+            Match.Lens.Picture.emplace(Match.Lens.Shot);
+            SelectPaint(Match.Lens, *Request);
+        }
+        else if (Match.Lens.Picture)
+        {
+            if (Action == TEXT("unframe"))
+            {
+                Match.Lens.Picture.reset();
+                Controls.ResetControls();
+            }
+            else if (Action == TEXT("paint")) SelectPaint(Match.Lens, *Request);
+            else if (Action == TEXT("inscription"))
+            {
+                int32 Ticket = 0;
+                if (!Request->TryGetNumberField(TEXT("ticket"), Ticket) || Ticket <= 0) continue;
+                if (!Capture) Capture = MakeShared<FPondPicture>();
+                auto* Client = Controls.GetWorld()->GetGameViewport();
+                const int32 Wave = Match.FirstWave ? Match.Session.Wave : 1;
+                Capture->Save(Client ? Client->Viewport : nullptr, Surface, Ticket, Wave, NameOf(*Request, TEXT("value")));
+            }
+            else Reframe(*Match.Lens.Picture, Action, *Request);
+        }
+        else if (Action == TEXT("debug"))
             bDebug = Enabled(*Request, TEXT("value"));
         else if (Action == TEXT("export") && Practice && !bRunning && !Match.Intro)
             ExportPractice(*Request, Match);
@@ -206,7 +265,7 @@ void FPondDesktop::Present(const FPondMatch& Match, double Delta)
     const bool bDone = Round.State != hk::RoundState::Playing && Match.EndSeconds > 0.45;
     const FString Next = Match.Intro ? TEXT("title") :
         bDone && Round.State == hk::RoundState::Defeat ? TEXT("dead") :
-        Match.Paused || bDone ? TEXT("paused") : TEXT("playing");
+        Match.Lens.Picture ? TEXT("picture") : Match.Paused || bDone ? TEXT("paused") : TEXT("playing");
     const bool Changed = Next != Screen;
     NextHud -= Delta;
     SampleTime += Delta;

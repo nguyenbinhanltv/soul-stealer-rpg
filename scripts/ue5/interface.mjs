@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { build } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -14,8 +14,14 @@ const temp = mkdtempSync(join(dir, 'desktop-'));
 const bundle = await build({
   configFile: false, publicDir: false, logLevel: 'error',
   plugins: [react(), {
-    name: 'desktop-rules',
-    resolveId(id) { if (id === 'virtual:rules') return '\0desktop:rules'; },
+    name: 'desktop-rules', enforce: 'pre',
+    resolveId(id, importer) {
+      if (id === 'virtual:rules') return '\0desktop:rules';
+      // Keep the React screen and inscription. The native viewport owns the file.
+      if (id === '../picture' && importer?.replaceAll('\\', '/').endsWith('/src/ui/screens/Picture.tsx')) {
+        return resolve('scripts/ue5/interface/print.ts');
+      }
+    },
     load(id) { if (id === '\0desktop:rules') return 'export const RULES=' + JSON.stringify(ref.rules); },
   }],
   define: { 'process.env.NODE_ENV': '"production"' },

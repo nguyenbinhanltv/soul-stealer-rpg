@@ -234,7 +234,7 @@ void APondHUD::DrawHUD()
     if (!Canvas || !PlayerOwner) return;
     auto* Scene = Cast<APondScene>(PlayerOwner->GetViewTarget());
     auto* Match = Scene ? Scene->GetMatch() : nullptr;
-    if (!Match) return;
+    if (!Match || Match->Lens.Picture) return;
     if (Scene->HasSurface() && (Scene->IsPreparing() || Match->Intro)) return;
     if (!Fonts())
     {
