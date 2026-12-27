@@ -50,6 +50,8 @@ def launch(mode, screen=100):
             args.extend(['-Unattended', '-NoSound', '-HonKiemRoundCapture', '-HonKiemMeasureInk',
                          '-HonKiemMeasureStroke', '-HonKiemMeasureColor', '-HonKiemMeasureLive',
                          '-stdout', '-FullStdOutLogOutput'])
+        elif mode == 'wave':
+            args.extend(['-Unattended', '-NoSound', '-HonKiemWaveCapture', '-stdout', '-FullStdOutLogOutput'])
         elif mode != 'play':
             raise ValueError('unknown mode')
     return args + ['-ExecCmds=' + ','.join(profile)]
@@ -67,6 +69,9 @@ def run(root, mode, diagnostics, screen=100):
     if mode == 'play':
         subprocess.run([binary, *args], cwd=root, check=True)
         return
+    if mode == 'wave':
+        from check_wave import stage
+        stage(diagnostics)
     dest = Path(tempfile.mkdtemp(dir=root, prefix=mode + '-'))
     print('Output', dest, flush=True)
     start = datetime.now(timezone.utc).isoformat()
@@ -82,6 +87,12 @@ def run(root, mode, diagnostics, screen=100):
         from check_pond import verify
         print(verify(data))
         return
+    if mode == 'wave':
+        from check_wave import verify as verify_wave
+        report = verify_wave(data, metal=True)
+        (dest / 'report.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+        print(report)
+        return
     result = summarize(data, diagnostics)
     if (result['smoke_only'] != (mode == 'smoke') or result['rhi'] != 'Metal' or
             result['viewport'] != [1920, 1080] or result['settings'] !=
@@ -95,13 +106,13 @@ def run(root, mode, diagnostics, screen=100):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('root', type=Path)
-    parser.add_argument('--mode', default='play', choices=['play', 'capture', 'smoke', 'measure'])
+    parser.add_argument('--mode', default='play', choices=['play', 'wave', 'capture', 'smoke', 'measure'])
     parser.add_argument('--diagnostics', type=Path, help='Path to HonKiem/Saved/Diagnostics')
     parser.add_argument('--screen', type=int, choices=[80, 100], default=100,
                         help='3D scale in percent. 80 is restricted to smoke runs.')
     args = parser.parse_args()
     if args.screen != 100 and args.mode != 'smoke':
         parser.error('use --mode smoke to test the 80% scale')
-    if args.mode in ('measure', 'smoke') and not args.diagnostics:
-        parser.error('pass --diagnostics to read the original CSV')
+    if args.mode in ('measure', 'smoke', 'wave') and not args.diagnostics:
+        parser.error('pass --diagnostics for the reference tape or workload CSV')
     run(args.root.resolve(), args.mode, args.diagnostics, args.screen)
