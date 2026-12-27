@@ -4,7 +4,7 @@
 
 ## Lộ trình desktop và mobile · 27/12/2026
 
-**P0 đang kiểm chứng.** Đã chạy [bản tích hợp Mac cục bộ](09-mac-trial.md) ở sân hồ với hai Husk và đối chiếu riêng đoạn đầu lượt thường. Từng thay đổi được đưa lên `main` qua PR riêng. Xem [bộ công cụ](04-toolchain.md) để phân biệt những bản đã chạy trên thiết bị.
+**P0 đang kiểm chứng.** Đã chơi [bản Mac Development](12-mac-spring.md) với hai Husk và đợt đầu 32 Husk. Nhấn M ở màn hình đầu để chuyển chế độ, rồi Enter để vào trận. Đợt đầu dừng sau khi thắng hoặc tử trận. Từng thay đổi được đưa lên `main` qua PR riêng. Xem [bộ công cụ](04-toolchain.md) để phân biệt những bản đã chạy trên thiết bị.
 
 Bản cập nhật này dùng [main sau PR #52](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/09d97f40b903b91ea73883817802f3e9f656b5d9). Tiếp tục **U02** trên Windows và Android, sau đó iOS. Mốc người chơi thử được là **P1**, một trận ở sân hồ với hai Husk.
 
@@ -104,7 +104,7 @@ Khớp diễn biến ba đòn với bộ dữ liệu cô lập và chỉ ra tick
 
 ### U05 · Dựng trận thử chơi trọn vẹn
 
-**Cả bốn** · [Đã thử thắng, thua và chơi lại trên Mac](09-mac-trial.md) · Sau U03, U04
+**Cả bốn** · [Đã thử thắng, thua và chơi lại trên Mac](12-mac-spring.md) · Sau U03, U04
 
 Dùng hai Husk để thử đổi địch. Tiếp cận, chém ba nhát, né báo đòn, phóng kiếm, hạ địch, nhận hồn, chết và thử lại.
 
