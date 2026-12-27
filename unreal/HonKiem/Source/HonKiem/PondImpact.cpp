@@ -1,6 +1,8 @@
 #include "PondInk.h"
 #include "PondMatch.h"
 #include "Math/RandomStream.h"
+#include "PondPose.h"
+#include "Components/PoseableMeshComponent.h"
 
 namespace
 {
@@ -14,7 +16,7 @@ FColor TintFor(hk::HitSource Source)
 }
 }
 
-void FPondInk::Impact(const FPondSignal& Cue)
+void FPondInk::Impact(const FPondSignal& Cue, const FPondMatch& Match)
 {
     using hk::HitSource;
     const auto& E = Cue.Event;
@@ -36,21 +38,17 @@ void FPondInk::Impact(const FPondSignal& Cue)
             Main ? 0.72 : Moon ? 0.8 : 0.95, Main ? 0.085 : Moon ? 0.055 : 0.07,
             Main ? 1.0 : Moon ? 0.7 : 0.9, Main ? 9 : Moon ? 5 : 6, E.Critical});
     }
-    const int32 Target = Hurt ? -1 : E.Foe;
-    for (auto& Item : Figures)
+    FVector Anchor = Point;
+    if (Hurt)
     {
-        if (Item.Target != Target || Now - Item.Struck > 0.24 || Now - Item.Born >= Item.Life) continue;
-        Item.Value += E.Value;
-        Item.Critical |= E.Critical;
-        Item.Strong |= E.Strong;
-        Item.Struck = Now;
-        Item.Born = FMath::Max(Item.Born, Now - 0.72 * 0.3);
-        return;
+        const auto* Hero = Match.Hero->Mesh;
+        Anchor = Hero->GetSocketTransform(TEXT("socket_hat"))
+            .GetRelativeTransform(Hero->GetAttachParent()->GetComponentTransform()).GetLocation() * .01;
     }
+    const bool Cold = E.Source != HitSource::Katana && E.Source != HitSource::Deflect &&
+        E.Source != HitSource::Parry && E.Source != HitSource::Crescent;
     const double Drift = (E.DirX < 0 ? -1 : 1) * Random.FRandRange(0.5f, 0.9f) + Random.FRandRange(-0.15f, 0.15f);
-    if (Figures.Num() == 26) Figures.RemoveAt(0, 1, EAllowShrinking::No);
-    Figures.Add({Point + FVector(0, 0, Hurt ? 1.18 : 0.45), Now, Now, E.Critical ? 0.864 : 0.72,
-                 E.Value, Drift, Target, E.Critical, E.Strong, E.FromBlade()});
+    Figures.Show(Now, Hurt ? -1 : E.Foe, E.Value, E.Critical, E.Strong, Cold, Anchor.X, Anchor.Z, Anchor.Y, Drift);
 }
 
 void FPondInk::Streak(FVector At, FVector Along, double Width, double Light, double Cover, FColor Tint)
@@ -64,7 +62,6 @@ void FPondInk::Streak(FVector At, FVector Along, double Width, double Light, dou
 
 void FPondInk::DrawHits()
 {
-    Figures.RemoveAll([&](const FScore& N) { return Now - N.Born >= N.Life; });
     Showers.RemoveAll([&](const FShower& H) { return Now - H.Born >= 0.3; });
     for (const auto& H : Showers)
     {

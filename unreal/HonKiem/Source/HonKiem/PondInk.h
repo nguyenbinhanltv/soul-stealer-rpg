@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Sim/PondHusk.h"
+#include "Sim/PondDigits.h"
 #include "Sim/PondReticle.h"
 #include "Sim/PondSigns.h"
 
@@ -36,14 +37,6 @@ class FPondInk
 public:
     bool Setup(AActor* Owner, USceneComponent* Arena);
     void Update(const FPondMatch& Match);
-    struct FScore
-    {
-        FVector At;
-        double Born, Struck, Life, Value, Drift;
-        int32 Target;
-        bool Critical, Strong, Blade;
-    };
-    TConstArrayView<FScore> Numbers() const { return Figures; }
     double Time() const { return Now; }
 #if !UE_BUILD_SHIPPING
     TConstArrayView<FVector> StrokeVertices() const { return Arcs.Points; }
@@ -72,9 +65,12 @@ private:
         int32 Count;
         bool Critical;
     };
-    TArray<FScore> Figures;
+    hk::PondDigits Figures;
+    FPondInkLayer Digits;
+    bool SetupDigits(AActor* Owner, USceneComponent* Arena);
+    void DrawDigits(const FPondMatch& Match);
     TArray<FShower> Showers;
-    void Impact(const FPondSignal& Cue);
+    void Impact(const FPondSignal& Cue, const FPondMatch& Match);
     void DrawHits();
     void Streak(FVector At, FVector Along, double Width, double Light, double Cover, FColor Tint);
     TSharedPtr<FPondLotusView> Lotuses;
