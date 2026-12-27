@@ -1,12 +1,35 @@
 import { distance } from '../../src/world/shore';
 import { requireRule } from '../../src/world/build';
 import type { Member, Reply } from '../../src/world/protocol';
-export type Social = { info: () => Member; send: (msg: Reply) => void; locked?: () => boolean };
+export type Social = {
+  safety?: () => import('../../src/world/community').Friendship | undefined;
+  info: () => Member;
+  send: (msg: Reply) => void;
+  locked?: () => boolean;
+};
 export class Parties {
   private roster = new Map<string, Social>();
   private groups = new Map<string, Set<string>>();
   private invites = new Map<string, { id: string; until: number }>();
   private pings = new Map<string, number>();
+  private contacts = new Map<string, number[]>();
+  private permits(a: string, b: string, invitation = false) {
+    const left = this.roster.get(a)?.safety?.(),
+      right = this.roster.get(b)?.safety?.();
+    return (
+      !left?.blocks.some((p) => p.id === b) &&
+      !right?.blocks.some((p) => p.id === a) &&
+      (!invitation || !right?.quiet) &&
+      (left?.restricted ?? 0) <= Date.now() &&
+      (right?.restricted ?? 0) <= Date.now()
+    );
+  }
+  block(id: string, who: string) {
+    for (const [target, inv] of this.invites)
+      if ((target === id && inv.id === who) || (target === who && inv.id === id)) this.invites.delete(target);
+    if (this.ids(id).includes(who)) this.leave(id);
+    this.update();
+  }
   add(id: string, client: Social) {
     this.roster.set(id, client);
   }
@@ -28,6 +51,7 @@ export class Parties {
     this.leave(id);
     this.roster.delete(id);
     this.pings.delete(id);
+    this.contacts.delete(id);
   }
   update() {
     for (const [id, u] of this.roster) {
@@ -47,7 +71,10 @@ export class Parties {
     requireRule(this.roster.has(id) && !members.some((m) => this.roster.get(m)?.locked?.()), 'Nhóm đang sang sông');
     if (arg.startsWith('lead-')) {
       const who = arg.slice(5);
-      requireRule(members[0] === id && who !== id && members.includes(who), 'Chỉ trưởng nhóm mới có thể trao quyền cho đồng đội');
+      requireRule(
+        members[0] === id && who !== id && members.includes(who),
+        'Chỉ trưởng nhóm mới có thể trao quyền cho đồng đội',
+      );
       requireRule(this.roster.get(who)?.info().online !== false, 'Đồng đội đang mất kết nối');
       const group = new Set([who, ...members]);
       for (const member of group) this.groups.set(member, group);
@@ -60,6 +87,13 @@ export class Parties {
       const b = this.roster.get(who)!.info();
       requireRule(b.online !== false, 'Kiếm sĩ đang mất kết nối');
       requireRule(a.area === b.area && distance(a, b) <= 64, 'Đến gần nhau để mời');
+      requireRule(
+        members.every((i) => this.permits(i, who, true)),
+        'Không thể gửi lời mời',
+      );
+      const sent = (this.contacts.get(id) ?? []).filter((t) => t > now - 60000);
+      requireRule(sent.length < 6, 'Tối đa sáu lời mời trong một phút');
+      this.contacts.set(id, [...sent, now]);
       this.invites.set(who, { id, until: now + 30000 });
     } else if (arg === 'accept') {
       const invite = this.invites.get(id);
@@ -72,6 +106,10 @@ export class Parties {
       );
       requireRule(![...group].some((m) => this.roster.get(m)?.locked?.()), 'Nhóm đang sang sông');
       requireRule(group.size < 4 && [...group][0] === invite.id, 'Nhóm đã đầy hoặc đổi trưởng nhóm');
+      requireRule(
+        [...group].every((m) => this.permits(m, id, true)),
+        'Lời mời không còn hiệu lực',
+      );
       group.add(id);
       for (const member of group) this.groups.set(member, group);
       this.invites.delete(id);
@@ -86,11 +124,12 @@ export class Parties {
       const { name, x, z, area } = this.roster.get(id)!.info();
       const party = members.map((k) => this.roster.get(k)!.info());
       for (const m of members)
-        this.roster.get(m)?.send({
-          op: 'team',
-          members: party,
-          ping: { text: name + ' · ' + arg, x, z, area },
-        });
+        if (this.permits(id, m) && !this.roster.get(m)?.safety?.()?.muted.includes(id))
+          this.roster.get(m)?.send({
+            op: 'team',
+            members: party,
+            ping: { text: name + ' · ' + arg, x, z, area },
+          });
       return;
     }
     this.update();

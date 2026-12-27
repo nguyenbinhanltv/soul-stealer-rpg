@@ -5,6 +5,7 @@ import { key, neutral, type Effect, type Reply } from '../world/protocol';
 import { distance, pt, type Point } from '../world/shore';
 import { Soundscape } from '../audio/Soundscape';
 import type { Cue } from '../audio/cues';
+import { profile } from '../world/progression';
 import { level } from '../world/build';
 
 import { InputController } from './input';
@@ -42,6 +43,7 @@ export class WorldApp {
     this.input.release();
     this.slashing = false;
     this.axes = pt(0, 0);
+    if (this.link.frame?.walking || this.link.frame?.trip) this.link.action('halt');
     this.link.input(neutral());
   };
   get mute() {
@@ -88,7 +90,7 @@ export class WorldApp {
       }
       if (msg.op === 'welcome') this.view?.motion.reset();
       if (msg.op === 'welcome' || msg.op === 'hero') {
-        const n = level(msg.hero.xp);
+        const n = profile(msg.hero)?.index ?? level(msg.hero.xp);
         if (msg.op === 'hero' && n > this.lastLevel) this.sound.effect({ sound: 'rank' }, 0, 'spring');
         this.lastLevel = n;
       }

@@ -206,3 +206,21 @@
     display: none;
   }
 }
+
+.rotate-tip {
+  position: absolute;
+  left: 50%;
+  top: 35%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  padding: 7px 40px;
+  background: linear-gradient(90deg, transparent, rgb(var(--ink) / 0.74) 20% 80%, transparent);
+  animation: appear 260ms backwards;
+}
+.rotate-tip .icon {
+  width: 28px;
+}

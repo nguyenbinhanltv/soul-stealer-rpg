@@ -1,5 +1,6 @@
 /** Owns the renderer, the simulation, every visual system and the frame loop. */
 import { Group, MathUtils, PCFShadowMap, PerspectiveCamera, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer } from 'three';
+import { enterLandscape, leaveLandscape } from './landscape';
 import { RULES } from 'virtual:rules';
 import { cueDelay, stamp, type Presented } from './combatClock';
 import { compatible } from '../storage/compat';
@@ -851,6 +852,7 @@ export class GameApp implements GameCommands {
 
   /** Whatever it is that begins, he begins it fresh. */
   private setOut(practice: Practice | null = null): void {
+    void enterLandscape();
     this.paused = false;
     this.hitstop = 0;
     this.feeling.clear();
@@ -941,6 +943,7 @@ export class GameApp implements GameCommands {
 
   toTitle(): void {
     if (this.lost) return;
+    leaveLandscape();
     this.closePicture();
     this.endRun();
     this.playback = this.restoring = null;

@@ -7,6 +7,7 @@ import { createServer } from 'vite';
 
 const { values } = parseArgs({
   options: {
+    goals: { type: 'boolean' },
     trips: { type: 'string', default: '60' },
     sizes: { type: 'string', default: '1,2,4' },
     log: { type: 'string', default: 'balance' },
@@ -26,7 +27,9 @@ const loader = await createServer({
   optimizeDeps: { noDiscovery: true },
 });
 const modules = await Promise.all(
-  ['zone', 'protocol', 'build', 'shore', 'route'].map((part) => loader.ssrLoadModule('/src/world/' + part + '.ts')),
+  ['zone', 'protocol', 'build', 'shore', 'route', 'journey', 'progression', 'story', 'heritage', 'arts'].map((part) =>
+    loader.ssrLoadModule('/src/world/' + part + '.ts'),
+  ),
 ).finally(() => loader.close());
 const [
   { Zone, equip },
@@ -34,12 +37,16 @@ const [
   { craft, flag, freshHero, grant, recipes, level, monstersPerCredit },
   { places, origin, camps, distance, offset },
   { nextRecipe, hunt },
+  { unlock, features, wantsField, applyField },
+  { profile },
+  { storyGoal, storyLoot },
+  { echoLoot },
+  { artLoot },
 ] = modules;
 function dice(seed) {
   let state = seed;
   return () => (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 2 ** 32;
 }
-const seconds = 20 * 60;
 const round = (n) => Math.round(n * 100) / 100;
 function median(list) {
   const a = [...list].sort((a, b) => a - b);
@@ -104,7 +111,7 @@ function practice(z, b, gate, finish) {
   p.lastInput = z.t;
 }
 
-function run(route, size) {
+function run(route, size, seconds = 20 * 60, expanded = false) {
   const circuit =
     values.routes === 'roam'
       ? camps.map((_, i) => i)
@@ -114,8 +121,9 @@ function run(route, size) {
           ? [6, 7, 8]
           : [0, 1, 5, 6, 7, 8];
   const heroes = Array.from({ length: size }, (_, index) => freshHero('Test ' + index));
+  if (expanded) for (const h of heroes) unlock(h, [...features], 0);
   const rows = [];
-  for (let trip = 1; trip <= trips; trip++) {
+  for (let trip = 1; trip <= (values.goals ? 1 : trips); trip++) {
     const z = new Zone('shore', route + '/' + trip);
     const players = heroes.map((hero, index) => {
       const p = z.join('h' + index, hero);
@@ -159,8 +167,16 @@ function run(route, size) {
       }
       for (const event of z.settlements.splice(0)) {
         for (const { p, hero, row, random } of players) {
+          if (expanded) {
+            for (const e of event.field ?? []) if (e.id === p.id && wantsField(hero, e)) applyField(hero, e);
+          }
           const reward = event.grants[p.id];
           if (!reward) continue;
+          if (expanded) {
+            storyLoot(hero, reward);
+            echoLoot(hero, reward);
+            artLoot(hero, reward);
+          }
           grant(hero, reward, random);
           if (reward.kind === 'mob') row.mobs++;
           else if (reward.kind === 'gate' || reward.kind === 'late') row[reward.kind]++;
@@ -176,7 +192,20 @@ function run(route, size) {
       assert.equal(xp, row.mobs + 60 * row.gate + 20 * row.late);
       assert(ash >= Math.floor(row.mobs / monstersPerCredit) + 12 * row.gate + 4 * row.late);
       assert(row.gate + row.late <= 1);
-      rows.push({ ...row, gateTime, xp, ash, seals: hero.seals, after: hero.xp, rank: level(hero.xp), reserve: hero.ash });
+      if (expanded) {
+        const reached = profile(hero);
+        const next = storyGoal(hero)?.text;
+        assert.ok(next && reached && hero.rootKnown, 'No clear next step');
+        const copy = structuredClone(hero);
+        unlock(copy, [], 0);
+        assert.equal(profile(copy), undefined);
+        unlock(copy, [...features], 0);
+        assert.equal(profile(copy).title, reached.title);
+        assert.equal(storyGoal(copy)?.text, next);
+        assert.deepEqual(copy.owned, hero.owned);
+        Object.assign(row, { realm: reached.title, next, remaining: reached.remaining });
+      }
+      rows.push({ ...row, gateTime, xp, ash, mastery: { ...hero.mastery }, seals: hero.seals, after: hero.xp, rank: level(hero.xp), reserve: hero.ash });
     }
     if (trip % 10 === 0) console.log('completed', route, size, trip);
   }
@@ -233,31 +262,48 @@ function projected(pairs, monsterPercent, payGate = true) {
 }
 mkdirSync('artifacts/world-play', { recursive: true });
 const reports = [];
-for (const size of sizes) {
-  const forest = run('forest', size),
-    gate = run('gate', size);
-  const [a, b] = [forest, gate].map(report);
-  const paired = forest.map((f, i) => [f, gate[i]]).filter(([left, right]) => left.level === right.level);
-  const hourly = (col) => [0, 1].map((i) => median(paired.map((pair) => 3 * pair[i][col])));
-  const xp = hourly('xp'),
-    ash = hourly('ash');
-  const summary = {
-    routes: values.routes,
-    forest: a,
-    gate: b,
-    paired: paired.length,
-    pairedXpHour: xp,
-    pairedAshHour: ash,
-    xpGap: gap(...xp),
-    ashGap: gap(...ash),
-    projection: {
-      faster: projected(paired, 130),
-      crowded: projected(paired, 75),
-      missedGate: projected(paired, 100, false),
-      crowdedAndMissed: projected(paired, 75, false),
-    },
-  };
-  console.log(JSON.stringify(summary));
-  reports.push({ summary, forest, gate });
-  writeFileSync('artifacts/world-play/' + values.log + '.json', JSON.stringify(reports, null, 2));
-}
+// The goals run is always one offline actor, with identical input and loot seeds for both configurations.
+if (values.goals) {
+  for (const minutes of [10, 20, 40]) {
+    for (const route of ['forest', 'gate']) {
+      const [base] = run(route, 1, minutes * 60);
+      const [now] = run(route, 1, minutes * 60, true);
+      for (const key of ['xp', 'ash', 'reserve', 'purchases', 'gate', 'deaths', 'home']) {
+        assert.deepEqual(now[key], base[key], route + ' ' + minutes + ' min · ' + key);
+      }
+      const { xp, ash, home, realm, next, remaining, purchases, deaths, gate } = now;
+      assert(home && home <= minutes * 60, 'Did not return to the dock');
+      console.log(JSON.stringify({ minutes, route, xp, ash, home, realm, next, remaining, purchases, deaths, gate }));
+      reports.push({ minutes, base, now });
+    }
+  }
+  writeFileSync('artifacts/world-play/goals.json', JSON.stringify(reports, null, 2));
+} else
+  for (const size of sizes) {
+    const forest = run('forest', size),
+      gate = run('gate', size);
+    const [a, b] = [forest, gate].map(report);
+    const paired = forest.map((f, i) => [f, gate[i]]).filter(([left, right]) => left.level === right.level);
+    const hourly = (col) => [0, 1].map((i) => median(paired.map((pair) => 3 * pair[i][col])));
+    const xp = hourly('xp'),
+      ash = hourly('ash');
+    const summary = {
+      routes: values.routes,
+      forest: a,
+      gate: b,
+      paired: paired.length,
+      pairedXpHour: xp,
+      pairedAshHour: ash,
+      xpGap: gap(...xp),
+      ashGap: gap(...ash),
+      projection: {
+        faster: projected(paired, 130),
+        crowded: projected(paired, 75),
+        missedGate: projected(paired, 100, false),
+        crowdedAndMissed: projected(paired, 75, false),
+      },
+    };
+    console.log(JSON.stringify(summary));
+    reports.push({ summary, forest, gate });
+    writeFileSync('artifacts/world-play/' + values.log + '.json', JSON.stringify(reports, null, 2));
+  }

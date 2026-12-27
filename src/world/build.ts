@@ -1,3 +1,7 @@
+import { applied, syncBench } from './workshop';
+import type { Journey } from './journey';
+import { requireRule } from './rules';
+export { requireRule, RuleError } from './rules';
 import { resolveBuild, starter, type Build, type Skill } from '../game/schoolBuild';
 
 /** A field trial earned a full trip in 149 s at one credit per kill. Keep the hit rate, scale persistent loot only. */
@@ -52,6 +56,8 @@ export type Hero = {
   week: number;
   version: number;
   bag?: Collection;
+  linked?: true;
+  journey?: Journey;
 };
 export function freshHero(name: string): Hero {
   const preset = (): Preset => ({
@@ -93,12 +99,19 @@ export function resolveHero(h: Hero) {
   if (h.owned.includes('link')) skills.push(p.root === 'focus' ? 'riposte' : 'flow');
   if (h.owned.includes('anchor')) skills.push(p.third ? (p.root === 'focus' ? 'pursuit' : 'focus') : 'anchor');
   const stats = resolveBuild({ ...starter(), weapon: p.weapon, charm: p.charm, skills });
-  return { ...stats, max: 120 + stats.health, skills };
+  const gear = applied(h);
+  const power = stats.power * (1 + gear.weapon * 0.005);
+  const max = Math.round((120 + stats.health) * (1 + gear.charm * 0.01)) - (gear.light ? 5 : 0);
+  return { ...stats, max, power, skills, gear };
 }
 export type Reward = {
+  automatic?: import('./expedition').Stamp;
   source: string;
   kind: 'mob' | 'gate' | 'late' | 'boss' | 'lesson';
+  pet?: import('./animals').Pet;
+  study?: import('./arts').Study;
   watch?: 'east' | 'north';
+  camp?: number;
   family?: Family;
   untouched?: boolean;
 };
@@ -154,7 +167,10 @@ export function grant(h: Hero, r: Reward, random = Math.random) {
   const flawless = r.kind === 'boss' && r.untouched && !h.quests.includes('warden-clean');
   if (r.kind === 'boss') flag(h, 'warden');
   if (flawless) flag(h, 'warden-clean');
+  if (r.pet && h.journey?.active && h.journey.features.includes('pets') && h.journey.stable?.owned.includes(r.pet))
+    h.journey.stable.trips[r.pet]++;
   h.xp += xp;
+  syncBench(h);
   h.ash += ash;
   const imprint = full
     ? collect((h.bag ??= emptyBag()), {
@@ -176,7 +192,7 @@ export function grant(h: Hero, r: Reward, random = Math.random) {
     reason +
     '+' +
     xp +
-    ' XP   ·   ' +
+    (h.journey?.active ? ' tu vi   ·   ' : ' XP   ·   ') +
     (ash ? '+' + ash + ' tro' : h.fragments + '/5 mảnh tro') +
     (h.seals > old ? '   ·   +' + (h.seals - old) + ' ấn' : '') +
     imprint
@@ -185,17 +201,13 @@ export function grant(h: Hero, r: Reward, random = Math.random) {
 export function flag(h: Hero, key: string) {
   if (!h.quests.includes(key)) h.quests.push(key);
 }
-export function requireRule(ok: unknown, message: string): asserts ok {
-  if (!ok) throw new RuleError(message);
-}
-export class RuleError extends Error {}
 export const presetCount = (h: Hero) => 1 + Number(h.xp >= 1200) + Number(h.xp >= 6000);
 /** Commands are IDs only. The caller checks the location and wraps this in a versioned transaction. */
 export function craft(h: Hero, id: string) {
   const p = current(h);
   if (/^(store|take|wear|print)-[0-9]+$/.test(id)) return decorate(h, id);
   if (id === 'focus' || id === 'pursuit') {
-    requireRule(h.xp >= 40, 'Cần 40 XP');
+    requireRule(h.xp >= 40, h.journey?.active ? 'Cần 40 tu vi' : 'Cần 40 XP');
     p.root = id;
     h.rootKnown = true;
     return id === 'focus' ? 'Đã chọn Phản Kiếm' : 'Đã chọn Lướt Kiếm';
@@ -246,7 +258,7 @@ export function craft(h: Hero, id: string) {
     const [xp, cost, name] = recipes[key];
     const owned = h.owned.includes(key);
     if (!owned) {
-      requireRule(h.xp >= xp && h.ash >= cost, 'Thiếu XP hoặc tro');
+      requireRule(h.xp >= xp && h.ash >= cost, h.journey?.active ? 'Thiếu tu vi hoặc tro' : 'Thiếu XP hoặc tro');
       if (key === 'link') requireRule(h.rootKnown, 'Chọn kỹ năng gốc trước');
       if (key === 'anchor') requireRule(h.owned.includes('link'), 'Cần mở ô II');
       if (key === 'form') requireRule(h.owned.includes('anchor'), 'Cần đột phá lần I');
@@ -255,6 +267,7 @@ export function craft(h: Hero, id: string) {
     } else requireRule(['sun', 'mist', 'coal', 'pearl'].includes(key), 'Đã mở');
     if (key === 'sun' || key === 'mist') p.weapon = key;
     if (key === 'coal' || key === 'pearl') p.charm = key;
+    syncBench(h);
     if (key === 'dye' || key === 'ink') h.style = key;
     return owned ? 'Đã trang bị ' + name : 'Đã mở ' + name + ' · −' + cost + ' tro';
   }

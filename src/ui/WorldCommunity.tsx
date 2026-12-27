@@ -1,0 +1,387 @@
+import { useEffect, useState } from 'react';
+import { complaints, crests, notices, projects, projectGoal, ranks } from '../world/community';
+import { guildRead, type Cut } from '../world/pages';
+import { feeQuestions, refundReasons } from '../world/market';
+import { display, memories } from '../world/heritage';
+import { enabled } from '../world/journey';
+import { Button } from './parts/Button';
+import { Choice } from './parts/Choice';
+import type { AdventureProps } from './WorldAdventure';
+export function useHall(send: AdventureProps['send'], available = true) {
+  useEffect(() => {
+    if (available) send('hall:read');
+  }, [available]);
+  return (id: string) => send('hall:' + id);
+}
+export function Pager({ at, go }: { at: Cut; go: (page: number) => void }) {
+  if (at.pages < 2) return null;
+  return (
+    <div className="world-row" role="group" aria-label="Trang">
+      {at.page > 0 && <Button onClick={() => go(at.page - 1)}>Trước</Button>}
+      <span className="settings__label">
+        {at.page + 1}/{at.pages}
+      </span>
+      {at.page + 1 < at.pages && <Button onClick={() => go(at.page + 1)}>Sau</Button>}
+    </div>
+  );
+}
+/** Search and pages of the guild list. The server keeps the last page, so a refresh does not jump back. */
+export function useDirectory(ask: (cmd: string) => void, saved = '') {
+  const [typed, write] = useState<string>();
+  const find = typed ?? saved;
+  const search = (text: string) => ask(guildRead(0, text));
+  const field = (
+    <div className="world-row">
+      <input
+        className="world-field"
+        placeholder="Tìm tên bang"
+        aria-label="Tìm tên bang"
+        value={find}
+        maxLength={20}
+        onChange={(e) => write(e.target.value.replace(/[^\p{L}\p{M}0-9 ]/gu, ''))}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') search(find);
+        }}
+      />
+      <Button onClick={() => search(find)}>Tìm</Button>
+      {find && (
+        <Button
+          onClick={() => {
+            write('');
+            search('');
+          }}
+        >
+          Bỏ lọc
+        </Button>
+      )}
+    </div>
+  );
+  return { field, turn: (page: number) => ask(guildRead(page, saved)) };
+}
+export function WorldCommunity({ hero: h, hall: v, send, self }: AdventureProps) {
+  const act = useHall(send);
+  const directory = useDirectory(act, v?.look.find);
+  const [tab, set] = useState('Bang hội'),
+    [name, write] = useState(''),
+    [crest, pick] = useState('0'),
+    [asked, confirm] = useState(''),
+    [member, detail] = useState('');
+  const s = h.journey!.friends!,
+    g = v?.guild,
+    me = g?.members.find((m) => m.id === g.owner),
+    rank = s.guild?.rank ?? -1,
+    shelf = display(h),
+    own = g?.members.find((m) => m.id === self.id);
+  const tabNames = [...(enabled(h, 'guild') ? ['Bang hội'] : []), 'Quanh đây', 'Riêng tư', ...(v?.staff ? ['Hỗ trợ'] : [])];
+  const guild = (a: string) => act('guild:' + a);
+  const safe = (a: string) => act('safe:' + a);
+  const ask = (label: string, id: string) =>
+    asked === id ? (
+      <div className="world-row">
+        <Button
+          primary
+          onClick={() => {
+            confirm('');
+            if (id.startsWith('review:')) act(id);
+            else guild(id);
+          }}
+        >
+          Xác nhận · {label}
+        </Button>
+        <Button onClick={() => confirm('')}>Hủy</Button>
+      </div>
+    ) : (
+      <Button onClick={() => confirm(id)}>{label}</Button>
+    );
+  const page = tabNames.includes(tab) ? tab : 'Quanh đây';
+  return (
+    <>
+      <Choice
+        label="Nhà đèn"
+        className="choice--words"
+        options={tabNames.map((name) => ({ name, value: name, content: name }))}
+        value={page}
+        onChange={(value) => {
+          set(value);
+          confirm('');
+          detail('');
+        }}
+      />
+      {!v ? (
+        <p>Đang mở sổ…</p>
+      ) : (
+        <>
+          {page === 'Bang hội' &&
+            (!h.linked ? (
+              <p>
+                Liên kết tài khoản trong Nhật ký → Khôi phục để xin vào bang. Muốn lập bang, hãy gióng chuông ở hồ rồi về Bến
+                Đèn.
+              </p>
+            ) : !g ? (
+              <>
+                {directory.field}
+                {v.directory.length === 0 && <p>Không thấy bang nào.</p>}
+                {v.directory.map((a) => (
+                  <div key={a.id} className="world-recipe">
+                    <p>
+                      {crests[a.crest]} · {a.name} 〈{a.id.slice(0, 4)}〉 · {a.count}/24
+                    </p>
+                    {a.closed ? (
+                      <p>Chờ giải tán</p>
+                    ) : a.count >= 24 && !a.asked && !a.invited ? (
+                      <p>Đã đủ người</p>
+                    ) : a.invited ? (
+                      <div className="world-row">
+                        <Button onClick={() => guild('join:' + a.id)}>Nhận lời</Button>
+                        <Button onClick={() => guild('withdraw:' + a.id)}>Từ chối</Button>
+                      </div>
+                    ) : (
+                      <Button onClick={() => guild((a.asked ? 'withdraw:' : 'apply:') + a.id)}>
+                        {a.asked ? 'Rút đơn' : 'Xin gia nhập'}
+                      </Button>
+                    )}
+                  </div>
+                ))}
+                <Pager at={v.guildPage} go={directory.turn} />
+                <p className="settings__label">Lập bang tại Bến Đèn</p>
+                <input
+                  className="world-field"
+                  placeholder="Tên bang"
+                  aria-label="Tên bang"
+                  value={name}
+                  maxLength={20}
+                  onChange={(e) => write(e.target.value)}
+                  onKeyDown={(e) => e.stopPropagation()}
+                />
+                <Choice
+                  label="Biểu trưng"
+                  className="choice--words"
+                  options={crests.map((name, i) => ({ name, value: String(i), content: name }))}
+                  value={crest}
+                  onChange={pick}
+                />
+                <Button primary onClick={() => guild('create:' + crest + ':' + name)}>
+                  Lập bang
+                </Button>
+              </>
+            ) : (
+              <>
+                <p className="settings__label">
+                  {crests[g.crest]} · {g.name} 〈{g.id.slice(0, 4)}〉 · {g.members.length}/24
+                </p>
+                <p>
+                  {ranks[rank]} · Bang chủ {me?.name} · {notices[g.message]}
+                </p>
+                {g.closing && <p>Chờ giải tán · {Math.ceil((g.closing - v.at) / 3600000)} giờ</p>}
+                {enabled(h, 'home') && (
+                  <div className="world-row">
+                    {shelf !== undefined && own?.display !== memories[shelf][0] && (
+                      <Button onClick={() => guild('exhibit')}>Góp bản {memories[shelf][0]}</Button>
+                    )}
+                    {own?.display && <Button onClick={() => guild('collect')}>Cất bản trưng bày</Button>}
+                  </div>
+                )}
+                {g.stage < projects.length ? (
+                  <>
+                    <p className="settings__label">
+                      {projects[g.stage]} · {g.points}/{projectGoal(g.stage)} điểm
+                    </p>
+                    <p>
+                      10 quái đánh tay cho một đèn công · Đang có {s.lamps} đèn · {s.hunted}/10 quái
+                    </p>
+                    <div className="world-row">
+                      <Button onClick={() => guild('give:light')}>Góp đèn · 1 điểm</Button>
+                      <Button onClick={() => guild('give:blank')}>Góp phôi khóa · 3 điểm</Button>
+                    </div>
+                  </>
+                ) : (
+                  <p>Đã hoàn thành ba công trình</p>
+                )}
+                {s.earned.length > 0 && <p>Kỷ vật · {s.earned.join(' · ')}</p>}
+                {g.requests.map((r) => (
+                  <div className="world-recipe" key={r.id}>
+                    <p>Đơn của {r.name}</p>
+                    <div className="world-row">
+                      <Button onClick={() => guild('accept:' + r.id)}>Duyệt đơn</Button>
+                      <Button onClick={() => guild('deny:' + r.id)}>Từ chối</Button>
+                    </div>
+                  </div>
+                ))}
+                <p className="settings__label">Thành viên</p>
+                {g.members.map((m) => (
+                  <div key={m.id}>
+                    <Button onClick={() => detail(m.id === member ? '' : m.id)}>
+                      {m.name} · {ranks[m.rank]} · {m.points} điểm{enabled(h, 'home') && m.display ? ' · ' + m.display : ''}
+                    </Button>
+                    {member === m.id && (
+                      <div className="world-row">
+                        {rank >= 2 && rank > m.rank && (
+                          <>
+                            {ranks.map(
+                              (label, i) =>
+                                i !== m.rank &&
+                                i < rank && (
+                                  <Button key={i} onClick={() => guild('role:' + m.id + ':' + i)}>
+                                    {label}
+                                  </Button>
+                                ),
+                            )}
+                            {ask('Mời rời bang', 'expel:' + m.id)}
+                          </>
+                        )}
+                        {m.rank === 2 && rank === 3 && ask('Trao chức', 'offer:' + m.id)}
+                        {m.rank === 2 && rank === 2 && v.at - g.active >= 2592000000 && ask('Đề cử', 'elect:' + m.id)}
+                        <Button onClick={() => safe('block:' + m.id)}>Chặn</Button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+                {g.successor && (
+                  <>
+                    <p>
+                      Đề cử {g.members.find((m) => m.id === g.successor?.id)?.name} · Đổi chủ cần đăng nhập lại trong 10
+                      phút.
+                    </p>
+                    <div className="world-row">
+                      <Button onClick={() => guild('agree')}>{g.successor.voters ? 'Tán thành' : 'Nhận chức'}</Button>
+                      <Button onClick={() => guild('undo')}>Hủy đề cử</Button>
+                    </div>
+                  </>
+                )}
+                {rank >= 2 && (
+                  <>
+                    <p className="settings__label">Đăng bảng tin</p>
+                    <div className="world-row">
+                      {notices.map((n, i) => (
+                        <Button key={n} onClick={() => guild('notice:' + i)}>
+                          {n}
+                        </Button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                <p className="settings__label">Sổ thay đổi</p>
+                {g.log.map((line, i) => (
+                  <p key={i}>{line}</p>
+                ))}
+                {rank === 3 ? (
+                  g.closing ? (
+                    <Button onClick={() => guild('cancel')}>Hủy giải tán</Button>
+                  ) : (
+                    ask('Giải tán sau 72 giờ', 'close:' + g.id)
+                  )
+                ) : (
+                  ask('Rời bang', 'leave')
+                )}
+              </>
+            ))}
+          {page === 'Quanh đây' && (
+            <>
+              {!v.near.length && <p>Chưa có kiếm sĩ khác trong vòng 32 m.</p>}
+              {v.near.map((p) => (
+                <div className="world-recipe" key={p.id}>
+                  <p>
+                    {p.name} 〈{p.id.slice(0, 4)}〉
+                  </p>
+                  <div className="world-row">
+                    {rank >= 2 && !g?.members.some((m) => m.id === p.id) && (
+                      <Button onClick={() => guild('invite:' + p.id)}>Mời vào bang</Button>
+                    )}
+                    <Button onClick={() => safe((s.muted.includes(p.id) ? 'unmute:' : 'mute:') + p.id)}>
+                      {s.muted.includes(p.id) ? 'Bật tín hiệu' : 'Tắt tín hiệu'}
+                    </Button>
+                    <Button onClick={() => safe('block:' + p.id)}>Chặn</Button>
+                    <Button onClick={() => detail(member === p.id ? '' : p.id)}>Báo cáo</Button>
+                  </div>
+                  {member === p.id && (
+                    <>
+                      <p>Chọn lý do để gửi phiếu hỗ trợ.</p>
+                      {complaints.map((c, i) => (
+                        <Button
+                          key={c}
+                          onClick={() => {
+                            safe('report:' + p.id + ':' + i);
+                            detail('');
+                          }}
+                        >
+                          {c}
+                        </Button>
+                      ))}
+                    </>
+                  )}
+                </div>
+              ))}
+            </>
+          )}
+          {page === 'Riêng tư' && (
+            <>
+              <p>Chỉ đồng đội thấy vị trí từ xa. Chặn ngắt lời mời và rời nhóm chung.</p>
+              <Button onClick={() => safe('quiet')}>{s.quiet ? 'Mở lời mời' : 'Đóng lời mời'}</Button>
+              {s.blocks.map((p) => (
+                <Button key={p.id} onClick={() => safe('unblock:' + p.id)}>
+                  Bỏ chặn {p.name}
+                </Button>
+              ))}
+              {s.muted.map((id) => (
+                <Button key={id} onClick={() => safe('unmute:' + id)}>
+                  Bật tín hiệu 〈{id.slice(0, 4)}〉
+                </Button>
+              ))}
+            </>
+          )}
+          {page === 'Hỗ trợ' &&
+            v.cases?.map((r) => (
+              <div key={r.id}>
+                <p>
+                  {r.id.slice(0, 8)} · {r.target.name} · {complaints[r.reason]}
+                </p>
+                {r.review ? (
+                  <>
+                    <p>
+                      Giao dịch {r.review.charge.ref.slice(0, 8)} · Phí {r.review.charge.amount} đồng ·{' '}
+                      {feeQuestions[r.review.question]}
+                    </p>
+                    {r.from === self.id ? (
+                      <p>Cần người khác xử lý phiếu này.</p>
+                    ) : (
+                      <>
+                        {r.review.proposal && r.review.proposal.at + 86400000 >= v.at ? (
+                          <>
+                            <p>Đề nghị hoàn · {refundReasons[r.review.proposal.reason]}</p>
+                            {r.review.proposal.by === self.id ? (
+                              <p>Chờ người duyệt thứ hai</p>
+                            ) : (
+                              ask(
+                                'Duyệt hoàn ' + r.review.charge.amount + ' đồng',
+                                'review:accept:' + r.id + ':' + r.review.proposal.code,
+                              )
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            <p>Đối chiếu giao dịch gốc trước khi đề nghị hoàn.</p>
+                            {refundReasons.map((reason, i) => (
+                              <div key={i}>{ask('Đề nghị · ' + reason, 'review:offer:' + r.id + ':' + i)}</div>
+                            ))}
+                          </>
+                        )}
+                        {ask('Giữ nguyên phí', 'review:reject:' + r.id)}
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <div className="world-row">
+                    <Button onClick={() => safe('resolve:' + r.id)}>Đóng phiếu</Button>
+                    <Button onClick={() => safe('restrict:' + r.id)}>Hạn chế 24 giờ</Button>
+                    <Button onClick={() => safe('restore:' + r.id)}>Mở lại</Button>
+                  </div>
+                )}
+              </div>
+            ))}
+        </>
+      )}
+      <Button onClick={() => act('read')}>Cập nhật sổ</Button>
+    </>
+  );
+}

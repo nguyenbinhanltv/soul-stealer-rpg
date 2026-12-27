@@ -88,6 +88,7 @@ export type TreeState = { index: number; angle: number; time: number; hostile?: 
 // Stable slot numbers between keyframes avoid repeating names, UUIDs and static actor data.
 export type Motion = [number, number, number, number, number, string, number, number, number];
 export type Frame = {
+  practice?: import('./teaching').Training;
   op: 'frame';
   tick: number;
   /** Server estimate of the one-way trip, in simulation ticks. */
@@ -96,6 +97,16 @@ export type Frame = {
   poise?: number;
   ack: number;
   area: Area;
+  ward?: { x: number; z: number; left: number };
+  riding?: boolean;
+  animals?: import('./animals').AnimalRow[];
+  petHint?: string;
+  walking?: string;
+  duel?: import('./versus').DuelView;
+  challenge?: import('./versus').ChallengeView;
+  lobby?: import('./runs').LobbyView;
+  run?: import('./runs').RunView;
+  trip?: import('./expedition').HuntView;
   winter: boolean;
   iceOpen: boolean;
   camps: number[];
@@ -127,6 +138,7 @@ export type Frame = {
 export type Reply =
   | Frame
   | { op: 'welcome'; me: string; epoch: string; hero: Hero; receipt: string }
+  | { op: 'hall'; view: import('./community').HallView }
   | { op: 'hero'; hero: Hero; message: string }
   | { op: 'notice'; message: string }
   | { op: 'saving'; active: boolean }

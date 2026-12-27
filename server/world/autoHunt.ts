@@ -1,0 +1,205 @@
+import { randomUUID } from 'node:crypto';
+import {
+  budget,
+  journal,
+  nodeFor,
+  packed,
+  parseHunt,
+  type HuntEvent,
+  type HuntView,
+  type Trip,
+} from '../../src/world/expedition';
+import type { Fighter } from '../../src/world/hits';
+import { requireRule } from '../../src/world/rules';
+import { startWalk, steer } from '../../src/world/navigation';
+import { HZ, key, neutral } from '../../src/world/protocol';
+import { camps, distance, places, type Point } from '../../src/world/shore';
+import type { Zone } from '../../src/world/zone';
+
+export function beginHunt(z: Zone, p: Fighter, arg: string) {
+  requireRule(
+    z.area === 'shore' &&
+      p.session &&
+      p.hp > 0 &&
+      !p.dead &&
+      z.t >= p.combat &&
+      p.train <= z.t &&
+      p.until <= z.t &&
+      z.t >= p.endDash &&
+      distance(p, places.gate) > 23 &&
+      distance(p, places.boss) > 22,
+    'Rời khu đặc biệt và thoát giao tranh trước',
+  );
+  const options = parseHunt(p.hero, arg, Date.now());
+  p.trip = {
+    ...options,
+    run: randomUUID(),
+    start: z.t,
+    index: 0,
+    end: z.t + options.minutes * 60 * HZ,
+    target: '',
+    why: '',
+    empty: 0,
+    retry: 0,
+    waits: 0,
+    passed: 0,
+    gatherAt: z.t + 300 * HZ,
+    stall: z.t,
+    nearest: Infinity,
+  };
+  p.mounted = false;
+  p.walk = undefined;
+  p.input = neutral();
+  p.lastInput = z.t;
+  p.slashUntil = p.castUntil = -1;
+  p.hitAt = 0;
+  p.riposteId = '';
+}
+export function huntView(z: Zone, p: Fighter): HuntView | undefined {
+  const q = p.trip;
+  if (q)
+    return {
+      camp: q.route[q.index],
+      seconds: Math.max(0, Math.ceil((q.end - z.t) / HZ)),
+      state: q.why ? 'về bến' : q.empty ? 'chờ' : q.target ? 'đánh' : 'tới bãi',
+    };
+}
+function event(z: Zone, p: Fighter, q: Trip): HuntEvent {
+  return {
+    id: p.id,
+    run: q.run,
+    seconds: Math.floor((z.t - q.start) / HZ),
+    waits: Math.floor(q.waits / HZ),
+    passed: q.passed,
+  };
+}
+export function stopHunt(z: Zone, p: Fighter, reason: string) {
+  const q = p.trip;
+  if (!q) return;
+  z.settlements.push({ grants: {}, hunt: { ...event(z, p, q), reason } });
+  p.trip = undefined;
+  p.input = neutral();
+  p.hitAt = 0;
+  p.slashUntil = p.castUntil = -1;
+}
+function home(q: Trip, why: string) {
+  if (!q.why) q.path = undefined;
+  q.target = '';
+  q.why = why;
+  q.empty = 0;
+}
+function towards(p: Fighter, m: Point, back = false) {
+  const d = Math.max(0.001, distance(p, m)) * (back ? -1 : 1);
+  p.input.x = (m.x - p.x) / d;
+  p.input.z = (m.z - p.z) / d;
+}
+function travel(z: Zone, p: Fighter, q: Trip, id: string) {
+  const terrain = { area: z.area, winter: z.winter, iceOpen: z.iceOpen };
+  q.path ??= startWalk(p, id, terrain, z.t);
+  const step = q.path && steer(p, q.path, terrain, z.t);
+  if (!step || typeof step === 'string') return stopHunt(z, p, 'Đường bị chắn');
+  p.input = { ...step, keys: 0 };
+}
+export function directHunt(z: Zone, p: Fighter) {
+  const q = p.trip;
+  if (!q) return;
+  const log = journal(p.hero),
+    t = z.t;
+  p.input = neutral();
+  if (!p.session || t - p.lastInput > 15 || !p.hero.linked || !log) return stopHunt(z, p, 'Mất liên lạc');
+  if (p.dead || p.hp <= 0) return stopHunt(z, p, 'Đã ngã xuống');
+  if (z.area !== 'shore' || distance(p, places.gate) < 22 || distance(p, places.boss) < 21)
+    return stopHunt(z, p, 'Đến khu đặc biệt');
+  if (t >= q.end) home(q, 'Hết giờ');
+  else if (packed(p.hero)) home(q, 'Đầy túi');
+  else if (t % HZ === 0 && budget(log, Date.now()).day <= 0) home(q, 'Hết hạn mức ngày');
+  else if (!q.why && p.hp * 100 <= q.retreat * p.max) home(q, 'Cần hồi phục');
+  if (!q.why && q.gather) {
+    const n = log.reports.find((r) => r.run === q.run)?.amount ?? 0;
+    if (q.limit && n >= q.limit) home(q, 'Đủ vật liệu');
+    else if (t >= q.gatherAt && q.route.some((i) => nodeFor(q.gather!, i) && distance(p, camps[i]) <= 6)) {
+      z.settlements.push({ grants: {}, hunt: { ...event(z, p, q), gather: q.gather } });
+      q.gatherAt = t + 300 * HZ;
+    }
+  }
+  if (q.why) {
+    if (distance(p, places.dock) > 3) return travel(z, p, q, 'dock');
+    if (!q.loop || !['Cần hồi phục', 'Hết mục tiêu'].includes(q.why)) return stopHunt(z, p, q.why);
+    if (p.hp < p.max || p.combat > t) return;
+    q.why = '';
+    q.path = undefined;
+    q.index = 0;
+    q.retry = 0;
+  }
+  // Only visible windups. Automatic input never queues a guard, parry or dash.
+  for (const m of z.mobs.values())
+    if (z.visible(m) && m.warn > t && distance(p, m) < m.radius + 0.65) {
+      towards(p, m, true);
+      return;
+    }
+  if (q.retry > t) {
+    q.waits++;
+    return;
+  }
+  let changed = false;
+  for (let j = 0; j < q.route.length; j++) {
+    const i = q.route[q.index],
+      center = camps[i];
+    let target: (Point & { id: string }) | undefined;
+    let best = Infinity;
+    for (const m of z.mobs.values()) {
+      if (
+        !z.visible(m) ||
+        m.child ||
+        m.circle ||
+        !['husk', 'wisp'].includes(m.kind) ||
+        distance(m.home, center) > 8 ||
+        distance(m, center) > q.radius
+      )
+        continue;
+      if (
+        !m.credit[p.id] &&
+        (Object.keys(m.credit).some((id) => id !== p.id) ||
+          [...z.people.values()].some(
+            (other) =>
+              other !== p &&
+              other.session &&
+              !other.dead &&
+              (!other.trip ? distance(m, other) < 10 : other.trip.target === m.id),
+          ))
+      )
+        continue;
+      const d = m.id === q.target ? -1 : distance(p, m);
+      if (d < best) {
+        best = d;
+        target = m;
+      }
+    }
+    if (target) {
+      q.empty = 0;
+      if (distance(p, center) > q.radius + 1) {
+        q.target = '';
+        return travel(z, p, q, 'camp' + i);
+      }
+      q.path = undefined;
+      const d = distance(p, target);
+      if (target.id !== q.target || d < q.nearest - 0.3 || d < 2.4) {
+        q.stall = t;
+        q.nearest = d;
+      } else if (t - q.stall > HZ * 6) return stopHunt(z, p, 'Đường bị chắn');
+      q.target = target.id;
+      p.lastActive = t;
+      if (d > 2.05) towards(p, target);
+      if (q.cast && d < 13 && t >= p.cast && t >= p.until) p.input.keys = key.cast;
+      return;
+    }
+    q.target = '';
+    q.path = undefined;
+    q.index = (q.index + 1) % q.route.length;
+    if (!q.empty) changed = true;
+  }
+  if (changed) q.passed += q.route.length;
+  q.empty ||= t + 1;
+  q.retry = t + HZ / 2;
+  if (t + 1 - q.empty >= 30 * HZ) home(q, 'Hết mục tiêu');
+}

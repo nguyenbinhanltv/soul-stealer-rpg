@@ -1,5 +1,10 @@
+import { animals, onRoad } from '../world/animals';
+import { equippedArt, tier } from '../world/arts';
+import { canWork, deposits, nodesAt, stock } from '../world/workshop';
+import type { Page } from './WorldAdventure';
+import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
-import { useState } from 'react';
+import { useMemo } from 'react';
 import {
   canGreet,
   canSpread,
@@ -18,6 +23,8 @@ import {
   type Hero,
   type Recipe,
 } from '../world/build';
+import { routeTo } from '../world/navigation';
+import { PLAYER } from '../game/config';
 import { Atlas } from './WorldAtlas';
 import { bellRoad, boardingRadius, bruteCamp, camps, distance, marks, places } from '../world/shore';
 import { campStatus, hunt, progressHint, quest, wardenStatus } from '../world/route';
@@ -25,21 +32,57 @@ import type { Frame, Pose, Reply, Signal } from '../world/protocol';
 
 type Props = { hero: Hero; frame: Frame; self: Pose; send: (s: string) => void };
 export type Team = Extract<Reply, { op: 'team' }>;
+
+import { enabled } from '../world/journey';
+import { profile, xpText } from '../world/progression';
+import { journal, meet, storyGoal } from '../world/story';
 export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>) {
   const list: [string, string][] = [];
   const near = (id: string, r = 6) => distance(p, marks(f.area)[id]) < r;
   if (f.area === 'shore') {
     if (near('forge', 12)) list.push(['open', 'Lò rèn']);
+    if (enabled(h, 'market') && near('dock', 14) && h.linked) list.push(['market', 'Chợ bến']);
+    if (enabled(h, 'runs') && near('dock', 18) && h.quests.includes('warden')) list.push(['runs', 'Vào phụ bản']);
     if (near('dummy', 3)) list.unshift(['train', 'Luyện đỡ đòn']);
+    const rank = profile(h);
+    if (rank && near('dummy', 3)) list.splice(1, 0, ['realm', 'Tập phá cảnh']);
+    if (enabled(h, 'teaching') && near('dummy', 3)) list.push(['teaching', 'Mượn kiếm']);
     if (near('shrine', 8)) {
+      if (rank?.waiting) list.push(['realm', 'Phá cảnh']);
       if (!h.quests.includes('shrine')) list.push(['shrine', 'Thắp bia hồi sinh']);
       if (h.xp >= 40 && !h.rootKnown) list.push(['open', 'Chọn nhánh kiếm']);
     }
-    if (near('bridge')) list.push(h.quests.includes('bridge') ? ['bridge-home', 'Qua cầu về bến'] : ['bridge', 'Hạ cầu trúc']);
+    if (near('bridge'))
+      list.push(h.quests.includes('bridge') ? ['bridge-home', 'Qua cầu về bến'] : ['bridge', 'Hạ cầu trúc']);
     if (near('grove') && h.quests.includes('bridge') && !h.quests.includes('bamboo')) list.push(['bamboo', 'Nhặt đèn trúc']);
     if (near('ferry', 4) && h.quests.includes('gate') && !h.quests.includes('ferry')) list.push(['ferry', 'Cắt đèn thuyền']);
     if (near('boss') && h.quests.includes('lake') && !f.warden) list.push(['summon', 'Gọi Thạch Vệ']);
   } else if (near('shrine') && !h.quests.includes('lake')) list.push(['lake', 'Gióng chuông']);
+  if (enabled(h, 'story')) {
+    const site = { ...p, area: f.area };
+    const goal = storyGoal(h);
+    const npc = journal.find((a) => meet(a.stop, site));
+    if (npc || (goal && meet(goal, site))) list.push(['story', npc?.visitor ?? 'Theo đuổi']);
+  }
+  if (enabled(h, 'arts') && tier(h) >= 4) {
+    if (f.area === 'shore' && near('dummy', 3)) list.push(['arts', 'Luyện sở trường']);
+    const ward = equippedArt(h)?.art === 'ward' && Object.keys(marks(f.area)).find((id) => near(id));
+    if (ward) list.push(['ward:' + ward, 'Đặt Trấn Lộ']);
+  }
+  if (enabled(h, 'gear') && canWork(h)) {
+    if (f.area === 'shore' && near('forge', 12)) list.push(['workshop', 'Cường hóa']);
+    if (enabled(h, 'jobs')) {
+      const node = nodesAt({ ...p, area: f.area });
+      if (node !== -1 && !(h.journey!.bench!.due[node] > Date.now()))
+        list.push(['path:shop:gather:' + node, 'Thu ' + stock[deposits[node].job ? 'ore' : 'reed']]);
+      if (f.area === 'shore' && near('forge', 12)) list.push(['professions', 'Sổ nghề']);
+    }
+  }
+  if (enabled(h, 'pvp') && f.area === 'lake' && near('contest', 12))
+    list.unshift(['versus', f.challenge?.from ? 'Nhận lời mời' : 'Tranh đèn']);
+  const herd = animals(h);
+  if (herd?.mount && onRoad(p, f.area, f.winter)) list.push(['ride', f.riding ? 'Xuống thú' : 'Lên thú']);
+  if (herd && (f.area === 'shore' ? near('bridge') || near('ferry') : near('shrine'))) list.push(['stable', 'Thú']);
   const road = bellRoad(f.area, p, h.quests);
   if (road) list.push([road.action, 'Lối tắt · ' + road.target.label]);
   if (distance(p, marks(f.area).ferry) <= boardingRadius && h.quests.includes('ferry'))
@@ -59,6 +102,8 @@ export function MapPanel({
   team,
   ping,
   pinned,
+  open,
+  go,
 }: Omit<Props, 'send'> & {
   goal: string;
   actors: Pose[];
@@ -66,8 +111,19 @@ export function MapPanel({
   team?: Team;
   ping?: Signal;
   pinned: boolean;
+  open: (page: Page) => void;
+  go: (id: string) => void;
 }) {
   const camp = frame.area === 'shore' ? hunt(frame, self) : '';
+  const walking = enabled(hero, 'routes') && goal && Object.hasOwn(marks(frame.area), goal);
+  const { area, winter, iceOpen } = frame;
+  const x = Math.round(self.x),
+    z = Math.round(self.z);
+  const path = useMemo(
+    () => (walking ? routeTo({ x, z }, goal, { area, winter, iceOpen }) : []),
+    [walking, x, z, goal, area, winter, iceOpen],
+  );
+  const len = path.reduce((sum, p, i) => sum + distance(p, i ? path[i - 1] : self), 0);
   const atWarden =
     frame.area === 'shore' &&
     (frame.warden || hero.quests.includes('lake')) &&
@@ -88,6 +144,43 @@ export function MapPanel({
               : 'Cầu đá · lối đông'}
         </span>
       </p>
+      {enabled(hero, 'auto') && <Button onClick={() => open('hunt')}>Tự săn</Button>}
+      {walking && (
+        <div className="world-row">
+          {frame.combat ? (
+            <p>Hãy thoát giao tranh trước khi đi.</p>
+          ) : !path.length ? (
+            <p>Đường chưa thông · Kiểm tra cầu và khe băng</p>
+          ) : len < 1 ? (
+            <p>Đã đến nơi</p>
+          ) : (
+            <>
+              <Button onClick={() => go(goal)}>Đi tới {marks(frame.area)[goal].label}</Button>
+              <p>
+                {Math.ceil(len)} m · Khoảng {Math.ceil(len / PLAYER.speed)} giây · Chạm hướng đi để dừng
+              </p>
+            </>
+          )}
+        </div>
+      )}
+      {enabled(hero, 'gear') && enabled(hero, 'jobs') && hero.journey?.bench?.pin !== undefined && (
+        <div className="world-row choice choice--words">
+          {hero.journey.bench.pin === 2 ? (
+            <Button onClick={() => select(frame.area === 'shore' ? 'forge' : 'ferry')}>Tới lò rèn</Button>
+          ) : (
+            deposits.map(
+              (d, i) =>
+                d.area === frame.area &&
+                d.job === hero.journey!.bench!.pin && (
+                  <button key={i} className="choice__option" onClick={() => select(d.id)}>
+                    {d.job ? 'Quặng' : 'Trúc'} · {marks(d.area)[d.id].label}{' '}
+                    {hero.journey!.bench!.due[i] > Date.now() ? '· Đang hồi' : ''}
+                  </button>
+                ),
+            )
+          )}
+        </div>
+      )}
       <Atlas frame={frame} self={self} goal={goal} actors={actors} select={select} team={team} ping={ping} />
       <p className="world-atlas__key">
         ● Bạn　{frame.area === 'shore' ? '◆ Còn quái　◇ Đang hồi　' : ''}
@@ -116,7 +209,9 @@ export function MapPanel({
       <div role="group" className="world-row choice choice--words">
         {Object.entries(marks(frame.area))
           .filter(([k]) =>
-            frame.area === 'lake' ? k !== (frame.winter ? 'crossing' : 'ice') : !k.startsWith('camp') || k === goal,
+            frame.area === 'lake'
+              ? (k !== 'contest' || enabled(hero, 'pvp')) && k !== (frame.winter ? 'crossing' : 'ice')
+              : !k.startsWith('camp') || k === goal,
           )
           .map(([k, p]) => (
             <button className="choice__option" key={k} onClick={() => select(k)} aria-pressed={goal === k}>
@@ -162,15 +257,16 @@ export function MapPanel({
         <p>
           {hero.quests.includes('lake') &&
             'Đã mở lối tắt hai chiều. Đến sát Miếu cổ hoặc Bến tuyết để đi khi đã thoát giao tranh. '}
-          Mùa đông, dẫn quái cầm chùy vào vòng ở khe băng và lướt tránh cú nện. Đường mở trong 90 giây. Mùa khác, qua cầu đá phía
-          đông.
+          Mùa đông, dẫn quái cầm chùy vào vòng ở khe băng và lướt tránh cú nện. Đường mở trong 90 giây. Mùa khác, qua cầu đá
+          phía đông.
         </p>
       ) : (
         <p>
-          Ở Trúc Lâm, chặt tre đè quái. Tại Bãi trúc {bruteCamp + 1}, Thạch quỷ cũng có thể xô tre. Lướt ngang để tránh dải sọc.
-          Sang đông bắc, đánh Quỷ Môn khi mở hoặc dùng Phá Sơn phá khóa. Đóng góp trong ba nhịp 10 giây khác nhau để nhận 60 XP và
-          12 tro. Một hoặc hai nhịp nhận 20 XP và 4 tro. Dấu ✓ cho biết đã ghi công trong nhịp này. Góp công trong 45 giây cuối để
-          được chia thưởng.
+          Ở Trúc Lâm, chặt tre đè quái. Tại Bãi trúc {bruteCamp + 1}, Thạch quỷ cũng có thể xô tre. Lướt ngang để tránh dải
+          sọc. Sang đông bắc, đánh Quỷ Môn khi mở hoặc dùng Phá Sơn phá khóa. Đóng góp trong ba nhịp 10 giây khác nhau để
+          nhận 60 {hero.journey?.active ? 'tu vi' : 'XP'} và 12 tro. Một hoặc hai nhịp nhận 20{' '}
+          {hero.journey?.active ? 'tu vi' : 'XP'} và 4 tro. Dấu ✓ cho biết đã ghi công trong nhịp này. Góp công trong 45 giây
+          cuối để được chia thưởng.
         </p>
       )}
     </>
@@ -183,8 +279,15 @@ const skillNames: Record<string, string> = {
   flow: 'Lưu Thủy',
   anchor: 'Neo trụ',
 };
-export function Forge({ hero: h, self, frame, send }: Props) {
-  const [tab, setTab] = useState('Kiếm kỹ');
+export function Forge({
+  hero: h,
+  self,
+  frame,
+  send,
+  open,
+  tab,
+  setTab,
+}: Props & { open: (p: Page) => void; tab: string; setTab: (s: string) => void }) {
   const bag = h.bag ?? emptyBag();
   const p = current(h),
     st = resolveHero(h),
@@ -215,7 +318,7 @@ export function Forge({ hero: h, self, frame, send }: Props) {
           <b>{title}</b>
           <p>
             {info}
-            {!owned && need > h.xp ? ' · Cần ' + need + ' XP' : ''}
+            {!owned && need > h.xp ? ' · Cần ' + need + (h.journey?.active ? ' tu vi' : ' XP') : ''}
           </p>
         </div>
         {button(
@@ -236,10 +339,11 @@ export function Forge({ hero: h, self, frame, send }: Props) {
   return (
     <>
       <p className="settings__label">
-        {h.name} · Cấp {n}
+        {h.name} · {profile(h)?.title ?? 'Cấp ' + n}
       </p>
       <p>
-        {h.xp} XP {thresholds[n] && '/ ' + thresholds[n]}　 {h.ash} tro　 {h.seals} ấn　 {h.misses}/12 lượt bảo đảm
+        {profile(h) ? xpText(h.xp) + ' tu vi' : h.xp + ' XP ' + (thresholds[n] ? '/ ' + thresholds[n] : '')}　 {h.ash} tro　{' '}
+        {h.seals} ấn　 {h.misses}/12 lượt bảo đảm
       </p>
       <p>{progressHint(h)}</p>
       {!ready && (
@@ -262,6 +366,13 @@ export function Forge({ hero: h, self, frame, send }: Props) {
         value={tab}
         onChange={setTab}
       />
+      {enabled(h, 'arts') && tab === 'Kiếm kỹ' && <Button onClick={() => open('arts')}>Sở trường</Button>}
+      {enabled(h, 'gear') && (
+        <div className="world-row">
+          <Button onClick={() => open('workshop')}>Cường hóa</Button>
+          {enabled(h, 'jobs') && <Button onClick={() => open('professions')}>Sổ nghề</Button>}
+        </div>
+      )}
       {tab === 'Kiếm kỹ' && (
         <>
           <h3 className="display">Chọn đường tu luyện</h3>
@@ -270,15 +381,18 @@ export function Forge({ hero: h, self, frame, send }: Props) {
             {button('pursuit', 'Lướt Kiếm · Pursuit', h.rootKnown && p.root === 'pursuit', h.xp < 40)}
           </div>
           <p>
-            {h.xp < 40 ? 'Hạ 40 quái để đạt 40 XP. ' : ''}Focus mở rộng nhịp đỡ chuẩn kế tiếp. Pursuit kéo dài thời gian nối nhát
-            thứ ba sau lướt. Đổi nhánh miễn phí.
+            {h.xp < 40 ? 'Hạ 40 quái để đạt 40 ' + (h.journey?.active ? 'tu vi' : 'XP') + '. ' : ''}Focus mở rộng nhịp đỡ
+            chuẩn kế tiếp. Pursuit kéo dài thời gian nối nhát thứ ba sau lướt. Đổi nhánh miễn phí.
           </p>
-          <h3 className="display">{!h.rootKnown ? 'Chưa nhập môn' : st.skills.map((id) => skillNames[id] ?? id).join(' → ')}</h3>
+          <h3 className="display">
+            {!h.rootKnown ? 'Chưa nhập môn' : st.skills.map((id) => skillNames[id] ?? id).join(' → ')}
+          </h3>
           {recipe('link')}
           {recipe('anchor')}
           {recipe('form')}
           <div role="group" className="world-row choice choice--words">
-            {h.owned.includes('anchor') && button('third', p.third ? 'Ô III · Đổi sang Neo trụ' : 'Ô III · Đổi sang nhánh phụ')}
+            {h.owned.includes('anchor') &&
+              button('third', p.third ? 'Ô III · Đổi sang Neo trụ' : 'Ô III · Đổi sang nhánh phụ')}
             {h.owned.includes('form') && button('sweep', p.sweep ? 'Đổi sang đâm' : 'Đổi sang quét')}
           </div>
         </>
@@ -293,8 +407,8 @@ export function Forge({ hero: h, self, frame, send }: Props) {
           </p>
           {(['sun', 'coal', 'mist', 'pearl'] as const).map(recipe)}
           <p>
-            Đeo đủ hai món cùng bộ. Bình Minh +10% lực, Sương Mai +8% tốc và 10 tư thế. Còn tư thế sau khi trúng đòn sẽ giữ được
-            nhát chém thứ ba. Đồ đã mở có thể trang bị lại miễn phí.
+            Đeo đủ hai món cùng bộ. Bình Minh +10% lực, Sương Mai +8% tốc và 10 tư thế. Còn tư thế sau khi trúng đòn sẽ giữ
+            được nhát chém thứ ba. Đồ đã mở có thể trang bị lại miễn phí.
           </p>
         </>
       )}
@@ -311,7 +425,13 @@ export function Forge({ hero: h, self, frame, send }: Props) {
                     const other = family === p.pair[1 - slot] ? equipped : p.pair[1 - slot];
                     const pair = slot ? [other, family] : [family, other];
                     // Keep the touch target mounted when swapping a sword changes the command for the other slot.
-                    return button('pair-' + pair.join('-'), familyName[family], equipped === family, equipped === family, family);
+                    return button(
+                      'pair-' + pair.join('-'),
+                      familyName[family],
+                      equipped === family,
+                      equipped === family,
+                      family,
+                    );
                   })}
                 </div>
               </div>
@@ -327,9 +447,9 @@ export function Forge({ hero: h, self, frame, send }: Props) {
             </div>
           ))}
           <p>
-            Đánh trúng bằng phi kiếm để luyện từng họ. Đạt 48 điểm để luyện tại hình nhân. Đỡ chuẩn rồi phóng kiếm trong 4 giây.
-            Khi một trong hai họ đang mang đạt 240 điểm, có thể chia kiếm đánh hai mục tiêu gần nhất. Đạt 960 điểm và hoàn thành
-            lại bài luyện để mở nét mực.
+            Đánh trúng bằng phi kiếm để luyện từng họ. Đạt 48 điểm để luyện tại hình nhân. Đỡ chuẩn rồi phóng kiếm trong 4
+            giây. Khi một trong hai họ đang mang đạt 240 điểm, có thể chia kiếm đánh hai mục tiêu gần nhất. Đạt 960 điểm và
+            hoàn thành lại bài luyện để mở nét mực.
           </p>
           <div role="group" className="world-row choice choice--words">
             {button('spread', split ? 'Gom mục tiêu' : 'Chia mục tiêu', split, !spreadReady)}
@@ -342,8 +462,8 @@ export function Forge({ hero: h, self, frame, send }: Props) {
             Vân kiếm · {bag.pouch.length}/{pouchSize}
           </h3>
           <p>
-            Hạ Thạch Vệ hoặc phá cổng đủ công để nhận vân kiếm. Vân đổi màu và nét vòng dưới chân. Mẫu trùng cho 1 cánh hoa. Mẫu
-            vượt chỗ được giữ lại ở bến.
+            Hạ Thạch Vệ hoặc phá cổng đủ công để nhận vân kiếm. Vân đổi màu và nét vòng dưới chân. Mẫu trùng cho 1 cánh hoa.
+            Mẫu vượt chỗ được giữ lại ở bến.
           </p>
           {bag.pouch.map(({ pattern: i, source }) => (
             <div key={source} className="settings__line world-recipe">
@@ -374,13 +494,14 @@ export function Forge({ hero: h, self, frame, send }: Props) {
       {tab === 'Nét mực' && (
         <>
           <p>
-            Mỗi 5 quái nhận 1 tro. Thử ấn sau mỗi 12 phần thưởng ({h.remainder}/12) hoặc khi nhận đủ thưởng cổng. Lượt 12 chắc
-            chắn rơi nếu trượt liên tiếp.
+            Mỗi 5 quái nhận 1 tro. Thử ấn sau mỗi 12 phần thưởng ({h.remainder}/12) hoặc khi nhận đủ thưởng cổng. Lượt 12
+            chắc chắn rơi nếu trượt liên tiếp.
           </p>
           {!h.quests.includes('seal') && button('seal', 'Khắc vân đào · 1 ấn', false, !h.seals)}
           <div role="group" className="world-row choice choice--words">
             {families.map(
-              (a) => h.quests.includes('master-' + a) && button('style-master-' + a, familyName[a], h.style === 'master-' + a),
+              (a) =>
+                h.quests.includes('master-' + a) && button('style-master-' + a, familyName[a], h.style === 'master-' + a),
             )}
           </div>
           {recipe('dye')}
@@ -398,7 +519,9 @@ export function Forge({ hero: h, self, frame, send }: Props) {
         {[0, 1, 2].map((i) =>
           button(
             'preset-' + i,
-            'Bộ ' + (i + 1) + (i >= presetCount(h) ? (i === 1 ? ' · 1200 XP' : ' · 6000 XP') : ''),
+            'Bộ ' +
+              (i + 1) +
+              (i >= presetCount(h) ? (i === 1 ? ' · 1200' : ' · 6000') + (h.journey?.active ? ' tu vi' : ' XP') : ''),
             h.active === i,
             i >= presetCount(h),
           ),
@@ -436,7 +559,9 @@ export function Party({
     if (m.area !== area) return marks(m.area).dock.label;
     if (!sailing || !m.boat) return marks(area)[m.goal]?.label ?? marks(area).dock.label;
     if (m.boat === 'away') return 'Cách thuyền ' + Math.ceil(distance(m, ferry)) + ' m';
-    return { fallen: 'Đợi hồi sinh', unlit: 'Chưa đủ ba đèn', fighting: 'Đang giao tranh', ready: 'Sẵn sàng lên thuyền' }[m.boat];
+    return { fallen: 'Đợi hồi sinh', unlit: 'Chưa đủ ba đèn', fighting: 'Đang giao tranh', ready: 'Sẵn sàng lên thuyền' }[
+      m.boat
+    ];
   }
   return (
     <>
@@ -528,8 +653,8 @@ export function Party({
           : hero.quests.includes('lake') && hero.quests.includes('warden')
             ? 'Bạn có thể hướng dẫn đồng đội. '
             : 'Gióng chuông ở Miếu cổ và hạ Thạch Vệ để mở hướng dẫn. '}
-        Đứng trong vòng 8 m quanh miếu khi đồng đội gióng chuông lần đầu để nhận 1 ấn mỗi tuần. Có thể dùng ấn khắc vân đào tại lò
-        rèn.
+        Đứng trong vòng 8 m quanh miếu khi đồng đội gióng chuông lần đầu để nhận 1 ấn mỗi tuần. Có thể dùng ấn khắc vân đào
+        tại lò rèn.
       </p>
     </>
   );

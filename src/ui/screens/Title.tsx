@@ -11,6 +11,7 @@ import { ControlList } from '../parts/ControlList';
 import { Outdated } from '../parts/Outdated';
 import { useHud, type GameCommands } from '../store';
 import { Sandbox } from './Sandbox';
+import { Stale } from './Stale';
 import { Menu, type MenuScreenProps } from './Menu';
 
 function BestRun() {
@@ -46,7 +47,7 @@ function useEnterToBegin(open: boolean, game: GameCommands): void {
   }, [open, game]);
 }
 
-const Entry = import.meta.env.VITE_WORLD === '1' ? lazy(() => import('../WorldEntry')) : null;
+const Entry = import.meta.env.VITE_WORLD === '1' ? lazy(() => import('../WorldEntry').catch(() => ({ default: Stale }))) : null;
 
 export function Title({ game, open, touch, direct, joinWorld }: MenuScreenProps<GameCommands> & { direct?: boolean; joinWorld?: () => void }) {
   const [joining, showEntry] = useState(!!direct);

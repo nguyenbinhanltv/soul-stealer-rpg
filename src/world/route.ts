@@ -1,4 +1,9 @@
 import { current, recipes, type Hero, type Recipe } from './build';
+import { enabled } from './journey';
+import { agenda } from './agenda';
+import { focusTask } from './merits';
+import { storyPin } from './story';
+import { profile, xpText } from './progression';
 import { wardenLimit, type Frame } from './protocol';
 import { bellRoad, camps, distance, lakePlaces, marks, places, type Point } from './shore';
 
@@ -19,13 +24,19 @@ export function nextRecipe(hero: Hero): Recipe | undefined {
   return (['anchor', 'form', 'ink'] as const).find((r) => !owns(r));
 }
 
+const unit = (h: Hero) => (h.journey?.active ? ' tu vi' : ' XP');
 export function progressHint(h: Hero) {
-  if (!h.rootKnown) return h.xp < 40 ? 'Nhập môn · ' + h.xp + '/40 XP' : 'Chọn nhánh tại bia hoặc lò rèn';
+  if (!h.rootKnown) return h.xp < 40 ? 'Nhập môn · ' + h.xp + '/40' + unit(h) : 'Chọn nhánh tại bia hoặc lò rèn';
   const r = nextRecipe(h);
-  if (!r) return 'Đã mở đủ các bậc tu luyện';
+  if (!r) {
+    const rank = profile(h);
+    if (!rank) return 'Đã mở đủ các bậc tu luyện';
+    if (rank.waiting) return 'Đủ tu vi · ' + rank.door.name;
+    return 'Còn ' + xpText(rank.remaining) + ' tu vi tới ' + rank.next;
+  }
   const [xp, ash, label] = recipes[r];
   const name = r === 'sun' ? 'Vũ khí' : r === 'pearl' || r === 'coal' ? 'Bùa hộ thân' : label;
-  const remaining = [xp > h.xp ? xp - h.xp + ' XP' : '', ash > h.ash ? ash - h.ash + ' tro' : ''].filter(Boolean);
+  const remaining = [xp > h.xp ? xp - h.xp + unit(h) : '', ash > h.ash ? ash - h.ash + ' tro' : ''].filter(Boolean);
   return name + ' · ' + (remaining.length ? 'Còn ' + remaining.join(' và ') : 'Đã đủ nguyên liệu');
 }
 
@@ -51,6 +62,11 @@ export function campStatus(f: Frame, index: number) {
 }
 export function quest(h: Hero, f: Frame, self: Point): Destination {
   const has = (q: string) => h.quests.includes(q);
+  const pin = enabled(h, 'story') ? storyPin(h) : undefined;
+  if (pin && !f.combat) {
+    if (pin.area === f.area) return [pin.id, pin.text];
+    if (h.quests.includes('ferry')) return ['ferry', pin.area === 'lake' ? 'Qua hồ · ' + pin.text : 'Về bến · ' + pin.text];
+  }
   if (f.area === 'lake') {
     const north = self.z < -15;
     if (north && bellRoad(f.area, self, h.quests)) return ['shrine', 'Dùng lối tắt về Bến tuyết'];
@@ -71,13 +87,22 @@ export function quest(h: Hero, f: Frame, self: Point): Destination {
   }
   if (h.xp < 40 && !has('shrine'))
     return ['shrine', distance(self, places.shrine) < 8 ? 'Thắp bia để hồi sinh tại đây' : 'Đến bia · hạ quái dọc đường'];
+  const focus = f.combat ? undefined : focusTask(h);
+  if (focus) return [focus[0] || hunt(f, self) || 'gate', focus[1]];
+  const rank = profile(h);
+  if (rank?.waiting && !f.combat) {
+    const gate = rank.door;
+    return h.journey!.book.trials[gate.id].steps.length === gate.hints.length
+      ? ['shrine', 'Về bia · Phá cảnh']
+      : ['dummy', 'Tập ' + gate.name + ' ở bến'];
+  }
   const nearby = hunt(f, self);
   const farm: Destination = nearby
     ? [
         nearby,
         h.xp < 40
-          ? 'Hạ quái · ' + h.xp + '/40 XP'
-          : 'Tích ' + Math.min(h.ash, 36) + '/36 tro · ' + Math.min(h.xp, 180) + '/180 XP',
+          ? 'Hạ quái · ' + h.xp + '/40' + unit(h)
+          : 'Tích ' + Math.min(h.ash, 36) + '/36 tro · ' + Math.min(h.xp, 180) + '/180' + unit(h),
       ]
     : f.gate.phase !== 'rest'
       ? ['gate', 'Các bãi đang hồi · đến cổng']
@@ -112,14 +137,22 @@ export function quest(h: Hero, f: Frame, self: Point): Destination {
     if (h.xp >= xp && h.ash >= ash) return ['forge', recipe === 'sun' ? 'Chọn vũ khí tại lò rèn' : 'Rèn ' + name];
     return [nearby || (f.gate.phase === 'rest' && !rest ? 'boss' : 'gate'), progressHint(h)];
   }
+  // Once every recipe is known the road is the player's own. Point at the first thing that can be done now.
+  const step = rank && !f.combat ? agenda(h, Date.now()).find((s) => s.pin) : undefined;
+  if (step?.pin) {
+    const text = ['story', 'side', 'work'].includes(step.kind) ? step.detail : step.title;
+    return step.area === 'lake' ? ['ferry', 'Qua hồ · ' + text] : [step.pin, text];
+  }
   const train = current(h).pair.some(
     (k) => (h.mastery[k] >= 48 && !has('test-' + k)) || (h.mastery[k] >= 960 && !has('master-' + k)),
   );
   return train
     ? ['dummy', 'Thử kiếm tại hình nhân']
-    : f.gate.phase === 'rest' && !rest
-      ? ['boss', 'Săn vân kiếm bên bờ tây']
-      : ['gate', 'Phá cổng để lấy vân kiếm'];
+    : rank
+      ? [nearby || (f.gate.phase === 'rest' && !rest ? 'boss' : 'gate'), progressHint(h)]
+      : f.gate.phase === 'rest' && !rest
+        ? ['boss', 'Săn vân kiếm bên bờ tây']
+        : ['gate', 'Phá cổng để lấy vân kiếm'];
 }
 
 /** Manual pins across the lake must also lead through the open pass. */

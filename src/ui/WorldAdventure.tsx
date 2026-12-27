@@ -1,0 +1,61 @@
+import type { Hero } from '../world/build';
+import type { Frame, Pose } from '../world/protocol';
+import { WorldHeritage } from './WorldHeritage';
+import { WorldTeaching } from './WorldTeaching';
+import { WorldVersus } from './WorldVersus';
+import { WorldMarket } from './WorldMarket';
+import { WorldCommunity } from './WorldCommunity';
+import { WorldRuns } from './WorldRuns';
+import { WorldHunt } from './WorldHunt';
+import { WorldStable } from './WorldStable';
+import { WorldArts } from './WorldArts';
+import { WorldWorkshop } from './WorldWorkshop';
+import { WorldStory } from './WorldStory';
+import { WorldRealm } from './WorldRealm';
+import { WorldMerits } from './WorldMerits';
+import { WorldPlan } from './WorldPlan';
+export const chapters = {
+  plan: 'Việc kế',
+  merits: 'Dấu ghi công',
+  memories: 'Hồi tưởng',
+  teaching: 'Truyền dạy',
+  versus: 'Tranh đèn',
+  market: 'Chợ bến',
+  community: 'Nhà đèn',
+  runs: 'Tìm nhóm',
+  hunt: 'Tự săn',
+  stable: 'Thú',
+  arts: 'Sở trường',
+  realm: 'Võ cảnh',
+  story: 'Theo đuổi',
+  workshop: 'Cường hóa',
+  professions: 'Sổ nghề',
+};
+export type Page = keyof typeof chapters;
+export type AdventureProps = {
+  hero: Hero;
+  hall?: import('../world/community').HallView;
+  frame: Frame;
+  self: Pose;
+  send: (s: string) => void;
+  track: (id: string) => void;
+  open: (page: Page | 'forge') => void;
+};
+export function WorldAdventure({ page, ...args }: AdventureProps & { page: Page }) {
+  if ((page === 'workshop' || page === 'professions') && args.hero.journey?.bench)
+    return <WorldWorkshop {...args} jobsFirst={page === 'professions'} />;
+  if (page === 'plan') return <WorldPlan {...args} />;
+  if (page === 'merits' && args.hero.journey?.merits) return <WorldMerits {...args} />;
+  if (page === 'memories') return <WorldHeritage {...args} />;
+  if (page === 'teaching') return <WorldTeaching {...args} />;
+  if (page === 'versus' && args.hero.journey?.record) return <WorldVersus {...args} />;
+  if (page === 'market' && args.hero.journey?.wallet) return <WorldMarket {...args} />;
+  if (page === 'community' && args.hero.journey?.friends) return <WorldCommunity {...args} />;
+  if (page === 'runs' && args.hero.journey?.runs) return <WorldRuns {...args} />;
+  if (page === 'hunt' && args.hero.journey?.hunt) return <WorldHunt {...args} />;
+  if (page === 'arts' && args.hero.journey?.arts) return <WorldArts {...args} />;
+  if (page === 'stable' && args.hero.journey?.stable) return <WorldStable {...args} />;
+  if (page === 'story') return <WorldStory {...args} />;
+  if (page === 'realm') return <WorldRealm {...args} />;
+  return null;
+}

@@ -1,3 +1,7 @@
+import { wornFinery } from '../../src/world/market';
+import { heritage } from '../../src/world/heritage';
+import { huntView } from './autoHunt';
+import { animals, companionTip, grade, type AnimalRow } from '../../src/world/animals';
 import { pack, type Compact, type Frame, type Effect } from '../../src/world/protocol';
 import { distance } from '../../src/world/shore';
 import type { Fighter } from '../../src/world/hits';
@@ -23,16 +27,35 @@ export class Interest {
       slots: number[] = [],
       motion: Frame['motion'] = [];
     const seen = new Set<string>();
+    const herd: AnimalRow[] = [],
+      stable = animals(p.hero);
     const aimed: string[] = [];
-    for (const unit of [...zone.people.values(), ...zone.mobs.values()]) {
+    for (const unit of [...zone.people.values(), ...zone.mobs.values(), ...zone.spectators.values()]) {
       if ('respawn' in unit && !zone.visible(unit)) continue;
       const d = distance(p, unit);
       if (d > 64) continue;
       if ('target' in unit && unit.kind === 'wisp' && unit.warn > t && unit.target === p.id) aimed.push(unit.id);
+      if (stable && 'hero' in unit && unit.hp > 0 && d <= 24) {
+        const s = animals(unit.hero);
+        if (s) {
+          const pet = (unit === p || !stable.hideOthers) && !limited ? s.pet : null;
+          const ride = unit.mounted ? s.mount : null;
+          if (ride || pet)
+            herd.push([
+              unit.id,
+              ride ?? null,
+              pet ?? null,
+              ride ? grade(s, ride) : 0,
+              (heritage(unit.hero)?.keeps.includes(2) ? 2 : (unit.hero.journey?.story.choices[2] ?? 0)) |
+                (wornFinery(unit.hero, 2) ? 4 : 0),
+            ]);
+        }
+      }
       seen.add(unit.id);
       const old = this.previous.get(unit.id);
       if (!full && old && d > 32 && this.frameCount % (limited ? 6 : 3) !== 0 && !unit.warn) continue;
       const packed = pack(unit);
+      if (zone.spectators.has(unit.id)) packed[11] = 0;
       if (full || !old || packed.some((v, i) => v !== old[i])) {
         const slot = this.slots.get(unit.id) ?? this.cursor++;
         if (!old || old[6] !== packed[6] || old[10] !== packed[10] || old[9] !== packed[9]) {
@@ -76,6 +99,18 @@ export class Interest {
       gate: zone.gateInfo(p.id),
       warden: zone.wardenInfo(p.id),
       auto: p.auto,
+      walking: p.walk?.target,
+      trip: huntView(zone, p),
+      riding: p.mounted || undefined,
+      animals: herd.length ? herd : undefined,
+      petHint:
+        stable?.pet && !p.dead && p.combat <= t
+          ? companionTip(p.hero, p, zone.area, zone.activeCamps, Date.now())
+          : undefined,
+      ward:
+        p.artState.ward && p.artState.ward.until > t
+          ? { x: p.artState.ward.x, z: p.artState.ward.z, left: p.artState.ward.until - t }
+          : undefined,
       dead: p.dead ? Math.max(1, p.dead - t) : 0,
       combat: p.combat > t,
       guard: p.focus,

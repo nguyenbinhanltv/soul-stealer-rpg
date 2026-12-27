@@ -1,0 +1,55 @@
+import { randomUUID } from 'node:crypto';
+import { contact } from '../../src/world/community';
+import { canTeach, school, forms, type Lesson } from '../../src/world/teaching';
+import { requireRule } from '../../src/world/rules';
+import type { Hall } from './hall';
+
+export function retract(tx: Hall, id: string, who: string) {
+  const a = tx.get(id).journey?.school,
+    b = tx.get(who).journey?.school;
+  if (a?.sent?.peer.id === who) delete a.sent;
+  if (a?.received?.peer.id === who) delete a.received;
+  if (b?.sent?.peer.id === id) delete b.sent;
+  if (b?.received?.peer.id === id) delete b.received;
+}
+export function teach(tx: Hall, cmd: string) {
+  const [op, who, form, tip] = cmd.split(':'),
+    id = tx.id;
+  requireRule(who && who !== id, 'Không thể tự gửi bài');
+  const h = tx.get(id),
+    target = tx.get(who);
+  if (op === 'remove') {
+    const s = h.journey?.school;
+    requireRule(s?.sent?.peer.id === who || s?.received?.peer.id === who, 'Không còn chia sẻ');
+    retract(tx, id, who);
+    return 'Đã dừng chia sẻ · Giữ bài đã giải';
+  }
+  const a = school(h),
+    b = school(target);
+  requireRule(h.linked && target.linked && a && b && tx.canContact(who), 'Không thể truyền bài');
+  if (op === 'invite') {
+    requireRule(
+      tx.near(who) && tx.here(id) && tx.here(who) && !a.sent && !b.received && a.received?.peer.id !== who,
+      'Cả hai cần có mặt tại bến và còn chỗ trống',
+    );
+    requireRule(/^[0-3]$/.test(form) && /^[01]$/.test(tip) && canTeach(h, +form), 'Cần tự giải bài trước khi truyền');
+    contact(h, tx.now);
+    const lesson: Lesson = { v: 1, form: +form, tip: +tip, loan: 'base', key: randomUUID() };
+    a.sent = { peer: tx.peer(who), lesson, accepted: false };
+    b.received = { peer: tx.peer(id), lesson: structuredClone(lesson), accepted: false };
+    return 'Đã gửi bài ' + forms[+form];
+  }
+  const letter = a.received,
+    out = b.sent;
+  requireRule(letter?.peer.id === who && out?.peer.id === id && letter.lesson.key === out.lesson.key, 'Bài đã thu hồi');
+  if (op === 'accept') {
+    requireRule(!letter.accepted, 'Đã nhận bài');
+    letter.accepted = out.accepted = true;
+    return 'Đã nhận bài · Đến hình nhân để thử';
+  }
+  requireRule(op === 'reply' && letter.solved && !letter.shared, 'Cần giải xong bài trước khi gửi lời đáp');
+  letter.shared = out.shared = true;
+  out.solved = letter.solved;
+  if (!b.replies.includes(letter.lesson.form)) b.replies.push(letter.lesson.form);
+  return 'Đã gửi lời đáp cho ' + letter.peer.name;
+}

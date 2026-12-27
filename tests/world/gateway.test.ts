@@ -1,0 +1,177 @@
+import { EventEmitter } from 'node:events';
+import { expect, it, vi } from 'vitest';
+import { WebSocket } from 'ws';
+import { runRegion } from '../../server/world/host';
+import { WorldGame } from '../../server/world/game';
+import { Region } from '../../server/world/region';
+import { digest, session } from '../../server/world/accounts';
+import { initial, type WorldStore } from '../../server/world/store';
+import { freshHero, type Area } from '../../src/world/build';
+import { unlock, features } from '../../src/world/journey';
+import { neutral, type Reply } from '../../src/world/protocol';
+import { isolated } from './isolated';
+
+const hero = () => {
+  const h = freshHero('An');
+  h.linked = true;
+  unlock(h, [...features], 0);
+  return h;
+};
+/** A socket the test drives itself. Like the real one, it keeps delivering messages until it is really gone. */
+function connect(game: WorldGame, id: string, h = hero(), version = 0) {
+  const socket = new EventEmitter(),
+    replies: Reply[] = [];
+  const ws = Object.assign(socket, {
+    readyState: WebSocket.OPEN as number,
+    bufferedAmount: 0,
+    send: (payload: string | Uint8Array) => {
+      if (typeof payload === 'string') replies.push(JSON.parse(payload));
+    },
+    close: vi.fn(() => (ws.readyState = WebSocket.CLOSING)),
+    terminate: vi.fn(() => (ws.readyState = WebSocket.CLOSED)),
+  });
+  game.join(ws as unknown as WebSocket, { id, hero: h, place: initial(), receipt: '' }, false, '');
+  const { epoch } = replies.find((r) => r.op === 'welcome')! as { epoch: string };
+  let seq = 0;
+  return {
+    ws,
+    replies,
+    raw: (value: string) => socket.emit('message', value),
+    send: (m: object) => socket.emit('message', JSON.stringify({ epoch, seq: ++seq, ...m })),
+    act: (arg: string) =>
+      socket.emit('message', JSON.stringify({ epoch, seq: ++seq, op: 'action', version, id: 'k' + seq, arg })),
+  };
+}
+async function open(store: object, fail = vi.fn()) {
+  const inputs: unknown[] = [];
+  const game = new WorldGame(store as WorldStore, fail, 8, async (boot, emit) => {
+    const r = new Region(boot, emit);
+    return {
+      send: (m) => {
+        if (m.op === 'input') inputs.push(m);
+        r.handle(m);
+      },
+      ask: async (q) => r.ask(q),
+      dispose: () => {},
+    };
+  });
+  await game.open();
+  return { game, fail, inputs };
+}
+const bad = ['\u0000', '\ud800', '\u001b'];
+
+it('drops text the database cannot store before it reaches the queue', async () => {
+  const hall = vi.fn(async () => ({ rows: [], view: undefined, message: '' }));
+  const { game, fail } = await open({ restore: async () => null, restoreGate: async () => null, hall });
+  const p = connect(game, 'A');
+  for (const c of bad) p.act('hall:safe:quiet:' + c);
+  expect(hall).not.toHaveBeenCalled();
+  p.act('hall:safe:quiet');
+  p.act('hall:guild:find:Mưa Thu 🏮');
+  expect(hall).toHaveBeenCalledTimes(2);
+  expect(fail).not.toHaveBeenCalled();
+});
+
+it('ends a socket that floods it, whatever the messages say, and never reads it again', async () => {
+  const { game, inputs } = await open({ restore: async () => null, restoreGate: async () => null });
+  const now = vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
+  try {
+    const step = { op: 'input', data: neutral() };
+    const steady = connect(game, 'steady');
+    for (let i = 0; i < 60; i++) steady.send(step);
+    expect(steady.ws.terminate).not.toHaveBeenCalled();
+    expect(inputs).toHaveLength(60);
+    const floods = [
+      (p: ReturnType<typeof connect>) => p.raw('{}'),
+      (p: ReturnType<typeof connect>) => p.send({ ...step, epoch: 'old' }),
+      (p: ReturnType<typeof connect>) => p.send({ ...step, seq: 0 }),
+    ];
+    for (const [i, flood] of floods.entries()) {
+      const p = connect(game, 'flood ' + i);
+      for (let n = 0; n < 65; n++) flood(p);
+      expect(p.ws.terminate).not.toHaveBeenCalled();
+      for (let n = 0; n < 300; n++) flood(p);
+      expect(p.ws.terminate).toHaveBeenCalledTimes(1);
+      now.mockReturnValue(Date.now() + 1000);
+      p.send({ ...step, seq: 1000 });
+      expect(inputs).toHaveLength(60);
+    }
+    const p = connect(game, 'noise');
+    p.raw('{');
+    p.raw('{');
+    expect(p.ws.close).toHaveBeenCalledTimes(1);
+  } finally {
+    now.mockRestore();
+  }
+});
+
+it('saves the region that still answers when the other one cannot, then closes and reports it', async () => {
+  const log: string[] = [];
+  const store = {
+    restore: async () => null,
+    restoreGate: async () => null,
+    close: async () => void log.push('closed'),
+  };
+  const game = new WorldGame(store as unknown as WorldStore, vi.fn(), 4, async ({ area }: { area: Area }) => ({
+    send: () => {},
+    dispose: () => void log.push('end ' + area),
+    ask: async (q) => {
+      if (q.op !== 'flush') return [];
+      if (area === 'shore') throw Error('shore is gone');
+      await new Promise((r) => setTimeout(r, 20));
+      log.push('answer ' + area);
+      return [];
+    },
+  }));
+  await game.open();
+  await expect(game.stop()).rejects.toThrow('shore is gone');
+  expect(log).toEqual(['answer lake', 'end lake', 'end shore', 'closed']);
+});
+
+it('keeps a region worker alive through Ctrl+C, so the gateway can ask it for a last checkpoint', () => {
+  const events = ['SIGINT', 'SIGTERM', 'disconnect', 'message'] as const;
+  const before = events.map((e) => process.listeners(e as 'SIGINT'));
+  runRegion();
+  const added = events.map((e, i) => process.listeners(e as 'SIGINT').filter((l) => !before[i].includes(l)));
+  events.forEach((e, i) => added[i].forEach((l) => process.removeListener(e, l)));
+  expect(added.map((l) => l.length)).toEqual([1, 0, 1, 1]);
+});
+
+it.skipIf(!process.env.WORLD_TEST_DB)('keeps the world open for everybody after text PostgreSQL would refuse', () =>
+  isolated(async (current, _reopen, admin) => {
+    const token = await current().create('An'),
+      { id } = await current().lookup(token);
+    await admin.query('UPDATE world_character SET hero=$2 WHERE id=$1', [id, hero()]);
+    const fail = vi.fn();
+    const { game } = await open(current(), fail);
+    const a = await current().lookup(token);
+    const p = connect(game, id, a.hero, a.hero.version);
+    for (const c of bad) p.act('hall:safe:quiet:' + c);
+    await vi.waitFor(async () => expect(current().pending).toBe(0));
+    p.act('hall:safe:quiet');
+    await vi.waitFor(async () => expect((await current().lookup(token)).hero.journey!.friends!.quiet).toBe(true));
+    expect(fail).not.toHaveBeenCalled();
+  }),
+);
+
+it.skipIf(!process.env.WORLD_TEST_DB)('finds the owner of a cookie through an index, for guests and for devices', () =>
+  isolated(async (current, _reopen, admin) => {
+    const token = await current().create('An');
+    const { id } = await current().lookup(token);
+    await admin.query(
+      `INSERT INTO world_character(id,session_key,hero,place)
+       SELECT gen_random_uuid(),'other '||n,hero,place FROM world_character,generate_series(1,400) n`,
+    );
+    await admin.query('ANALYZE');
+    await admin.query('SET enable_seqscan=off');
+    const { rows } = await admin.query(`EXPLAIN SELECT k.id FROM ${session} JOIN world_character c ON c.id=k.id`, [
+      digest(token),
+    ]);
+    const plan = rows.map((r) => r['QUERY PLAN']).join('\n');
+    expect(plan).toMatch(/Index Cond: \(session_key = /);
+    expect(plan).toMatch(/Index Cond: \(session_hash = /);
+    expect(plan).not.toContain('Seq Scan');
+    expect((await current().lookup(token)).id).toBe(id);
+    expect(await current().lookup('nobody')).toBeUndefined();
+  }),
+);

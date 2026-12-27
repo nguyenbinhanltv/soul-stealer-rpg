@@ -17,7 +17,15 @@ export class WorldThreats {
   constructor(scene: Scene) {
     this.layer = createTelegraphLayer(scene, { value: this.noise }, { value: this.snow });
   }
-  draw(actors: Iterable<Pose>, frame: Frame | undefined, p: Point, since: number, dt: number, time: number, patterns: boolean) {
+  draw(
+    actors: Iterable<Pose>,
+    frame: Frame | undefined,
+    p: Point,
+    since: number,
+    dt: number,
+    time: number,
+    patterns: boolean,
+  ) {
     this.list.length = 0;
     this.active.clear();
     let threatId = 0,
@@ -28,7 +36,7 @@ export class WorldThreats {
       this.snow.setScalar(frame.area === 'lake' && frame.winter ? 1 : 0);
       const tick = frame.tick + (frame.transit ?? 0) + Math.min(0.2, since) * HZ;
       for (const unit of actors) {
-        if (unit.warn <= tick) continue;
+        if (unit.warn <= tick || (unit.kind === 'ronin' && !frame.duel?.opponents.includes(unit.id))) continue;
         if (unit.kind === 'warden' && frame.warden && 'joined' in frame.warden && !frame.warden.joined) continue;
         const ticks = unit.warn - tick,
           targeted = frame.aimed?.includes(unit.id) ?? false;

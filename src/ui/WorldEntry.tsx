@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import '../styles/world.css';
+import { enterLandscape, leaveLandscape } from '../engine/landscape';
 import { VERSION } from '../world/protocol';
 import { Button, KeyHint } from './parts/Button';
 import { type Control, ControlList } from './parts/ControlList';
@@ -19,8 +20,24 @@ export const worldControls: readonly Control[] = [
   { action: 'Tự chém', does: ['toggleAuto'], pad: ['r3'] },
   { action: 'Trình đơn', keys: [['Esc']], pad: ['start'] },
 ];
-export const exit = () => location.assign(location.pathname);
+export const exit = () => {
+  leaveLandscape();
+  location.assign(location.pathname);
+};
 
+type Traveler = { name: string; rank?: string; xp: number; area: string };
+type Account = {
+  name: string | null;
+  invite: boolean;
+  provider?: string;
+  linked?: boolean;
+  pending?: { target?: Traveler; current?: Traveler };
+};
+function summary(player: Traveler) {
+  return [player.name, player.rank, player.xp + ' tu vi', player.area === 'lake' ? 'Băng Hồ' : 'Bến Đèn']
+    .filter(Boolean)
+    .join(' · ');
+}
 export default function WorldEntry({
   touch,
   join,
@@ -32,8 +49,10 @@ export default function WorldEntry({
   touch: boolean;
   join: () => void;
 }) {
-  const [account, setAccount] = useState<{ name: string | null; invite: boolean }>();
-  const [message, say] = useState(''),
+  const [account, setAccount] = useState<Account>();
+  const [message, say] = useState(
+      new URLSearchParams(location.search).has('login') ? 'Đăng nhập chưa hoàn tất. Bạn có thể thử lại.' : '',
+    ),
     [busy, setBusy] = useState(false);
   const [restore, setRestore] = useState(false);
   const [attempt, retry] = useState(0);
@@ -60,16 +79,44 @@ export default function WorldEntry({
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (e.repeat) return;
-      if (e.code === 'Escape') back();
+      if (e.code === 'Escape') {
+        leaveLandscape();
+        back();
+      }
       if (e.code === 'Enter' && !(e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement))
         form.current?.requestSubmit();
     }
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [back]);
+  async function accountAction(action: 'signin' | 'discard' | 'link') {
+    if (busy) return;
+    setBusy(true);
+    say('');
+    try {
+      const response = await fetch('/world/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+        signal: AbortSignal.timeout(12000),
+      });
+      const data = await response.json();
+      if (!response.ok) say(data.error || 'Đăng nhập không thành công');
+      else if (data.url) location.assign(data.url);
+      else {
+        setAccount(undefined);
+        retry((t) => t + 1);
+      }
+    } catch {
+      say('Chưa thể đăng nhập. Vui lòng thử lại.');
+    } finally {
+      setBusy(false);
+    }
+  }
   async function enter(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!account || busy || posting.current) return;
+    void enterLandscape();
     setBusy(true);
     const controller = new AbortController();
     posting.current = controller;
@@ -79,17 +126,20 @@ export default function WorldEntry({
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
-          account.name
-            ? { action: 'continue' }
-            : {
-                ...Object.fromEntries(new FormData(e.currentTarget)),
-                action: restore ? 'restore' : undefined,
-              },
+          account.pending
+            ? { ...Object.fromEntries(new FormData(e.currentTarget)), action: 'confirm' }
+            : account.name
+              ? { action: 'continue' }
+              : {
+                  ...Object.fromEntries(new FormData(e.currentTarget)),
+                  action: restore ? 'restore' : undefined,
+                },
         ),
       });
       const data = await res.json();
       if (controller.signal.aborted) return;
       if (!res.ok) {
+        leaveLandscape();
         if (res.status === 401 && account.name) {
           setAccount(undefined);
           retry((n) => n + 1);
@@ -100,6 +150,7 @@ export default function WorldEntry({
       }
     } catch {
       if (controller.signal.aborted) return;
+      leaveLandscape();
       say('Không thể kết nối đến bến');
       setBusy(false);
       return;
@@ -119,6 +170,7 @@ export default function WorldEntry({
       <form ref={form} className="title__start" onSubmit={enter}>
         {account &&
           !account.name &&
+          !account.pending?.target &&
           (restore ? (
             <div className="world-entry__fields">
               <input
@@ -146,23 +198,62 @@ export default function WorldEntry({
               {account.invite && <input aria-label="Mã mời" placeholder="Mã mời" name="invite" type="password" required />}
             </div>
           ))}
+        {account?.pending && (
+          <div className="world-entry__identity">
+            {account.pending.current && <p>Khách · {summary(account.pending.current)}</p>}
+            {account.pending.target && (
+              <p>
+                {account.provider} · {summary(account.pending.target)}
+              </p>
+            )}
+            {account.pending.current && account.pending.target && (
+              <p>Giữ riêng hai kiếm sĩ. Cần mã khôi phục khách để chuyển.</p>
+            )}
+          </div>
+        )}
         {account && (
           <button type="submit" className="button button--primary display" disabled={busy}>
-            {busy ? 'Đang vào…' : account.name ? 'Tiếp tục' : restore ? 'Khôi phục' : 'Vào thế giới'}
+            {busy
+              ? 'Đang vào…'
+              : account.pending
+                ? account.pending.target
+                  ? 'Chọn kiếm sĩ này'
+                  : account.name
+                    ? 'Xác nhận liên kết'
+                    : 'Tạo và liên kết'
+                : account.name
+                  ? 'Tiếp tục'
+                  : restore
+                    ? 'Khôi phục'
+                    : 'Vào thế giới'}
             {!touch && <KeyHint pad="start">Enter</KeyHint>}
           </button>
         )}
-        <Button onClick={back}>Về sân hồ</Button>
+        {account?.provider && !account.linked && (
+          <Button onClick={() => void accountAction(account.pending ? 'discard' : account.name ? 'link' : 'signin')}>
+            {account.pending ? 'Hủy đăng nhập' : account.name ? 'Đổi tài khoản' : 'Đăng nhập · ' + account.provider}
+          </Button>
+        )}
+        <Button
+          onClick={() => {
+            leaveLandscape();
+            back();
+          }}
+        >
+          Về sân hồ
+        </Button>
       </form>
       <p className="world-entry__note" role="status">
         {message ||
-          (account?.name
-            ? 'Kiếm sĩ · ' + account.name
-            : account
-              ? restore
-                ? 'Dùng mã sẽ kết thúc phiên cũ.'
-                : 'Đã có kiếm sĩ?'
-              : 'Đang kết nối…')}
+          (account?.pending
+            ? 'Xác nhận với ' + account.provider
+            : account?.name
+              ? 'Kiếm sĩ · ' + account.name
+              : account
+                ? restore
+                  ? 'Dùng mã sẽ kết thúc phiên cũ.'
+                  : 'Đã có kiếm sĩ?'
+                : 'Đang kết nối…')}
         {!account && message && (
           <button
             type="button"
@@ -175,7 +266,7 @@ export default function WorldEntry({
             Kết nối lại
           </button>
         )}
-        {account && !account.name && (
+        {account && !account.name && !account.pending && (
           <button
             type="button"
             disabled={busy}

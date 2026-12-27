@@ -3,7 +3,10 @@ import type { Area } from './build';
 export type Point = { x: number; z: number };
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 export const toward = (a: Point, b: Point) => Math.atan2(b.x - a.x, b.z - a.z);
-export const offset = (p: Point, angle: number, d: number) => ({ x: p.x + Math.sin(angle) * d, z: p.z + Math.cos(angle) * d });
+export const offset = (p: Point, angle: number, d: number) => ({
+  x: p.x + Math.sin(angle) * d,
+  z: p.z + Math.cos(angle) * d,
+});
 export const pt = (x: number, z: number): Point => ({ x, z });
 export const origin = pt(0, 78);
 export const places = {
@@ -18,6 +21,7 @@ export const places = {
   boss: { ...pt(-71, 77), label: 'Thạch Vệ' },
 };
 export const lakePlaces = {
+  contest: { ...pt(-71, 43), label: 'Bãi tranh đèn' },
   dock: { ...origin, label: 'Bến tuyết' },
   ferry: { ...pt(9, 74), label: 'Về Bến Đèn' },
   ice: { ...pt(-35, -9), label: 'Khe băng' },
@@ -96,7 +100,8 @@ export function constrain(p: Point, area: Area, winter: boolean, iceOpen = true)
   p.x = Math.max(-edgeX, Math.min(edgeX, p.x));
   p.z = Math.max(-edgeZ, Math.min(edgeZ, p.z));
   if (area === 'lake') {
-    if (Math.abs(p.z + 15) < 6 && ((winter && !iceOpen) || Math.abs(p.x - (winter ? -35 : 30)) > 5)) p.z = p.z < -15 ? -21 : -9;
+    if (Math.abs(p.z + 15) < 6 && ((winter && !iceOpen) || Math.abs(p.x - (winter ? -35 : 30)) > 5))
+      p.z = p.z < -15 ? -21 : -9;
   } else
     for (const rock of stones) {
       if (distance(p, rock) < 2.1) Object.assign(p, offset(rock, toward(rock, p), 2.1));

@@ -72,6 +72,7 @@ try {
   await page.locator('form .button--primary').tap();
   await page.locator('.world .vitals').waitFor();
   await until(() => player.self, 'Missing actor');
+  await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });
     await check(width + '-hud', hud);

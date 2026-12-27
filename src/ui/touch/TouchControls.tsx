@@ -5,6 +5,8 @@ import { ISSEN, WHEEL } from '../../game/config';
 import { VOLLEY_LABEL } from '../hud/Arsenal';
 import { Icon, type IconName } from '../parts/icons';
 import { Lords } from '../parts/Lords';
+import { RotateTip } from './RotateTip';
+import { useMediaQuery } from '../hooks';
 import { useHud } from '../store';
 import { follow, tilt, type Grip } from './stick';
 
@@ -38,7 +40,7 @@ export function Stick({ input }: { input: TouchInput }) {
   };
 
   return (
-    <div className="stick" data-held={held !== null} onPointerDown={grab} onPointerMove={drag} onPointerUp={release} onPointerCancel={release}>
+    <div className="stick" data-held={held !== null} onPointerDown={grab} onPointerMove={drag} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
       <div className="stick__base" style={held ? at(held.x, held.y) : undefined}>
         <div className="stick__knob" style={held ? at(held.dx, held.dy) : undefined} />
       </div>
@@ -136,8 +138,10 @@ function SlashButton({ input }: { input: TouchInput }) {
 }
 
 export function TouchControls({ input }: { input: TouchInput }) {
+  const portrait = useMediaQuery('(orientation: portrait)');
   return (
-    <div className="touch">
+    <div className="touch" key={String(portrait)}>
+      <RotateTip />
       <Stick input={input} />
       <div className="touch__buttons" role="group" aria-label="Actions">
         <WheelButton input={input} />

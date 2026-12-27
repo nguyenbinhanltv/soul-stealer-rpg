@@ -1,0 +1,340 @@
+import {
+  exchange,
+  marketScope,
+  maintainMarket,
+  marketView,
+  balance,
+  verifyMarket,
+  emptyMarket,
+  auditMarket,
+  type Exchange,
+  type Presence,
+} from './exchange';
+import { randomUUID } from 'node:crypto';
+import type { Client } from 'pg';
+import { blocked, complaints, reachable, social, type Guild, type HallView, type Report } from '../../src/world/community';
+import { requireRule, type Hero } from '../../src/world/build';
+import { teach, retract } from './teaching';
+import { reviewFee, verifyAdjustment } from './reviews';
+import type { Charge, Adjustment } from '../../src/world/market';
+import { scheduled, warAction, expireWars } from './lanternWars';
+import { guildAction, maintainGuilds } from './guilds';
+import { cut, firstLook, guildRows, plain, type Look } from '../../src/world/pages';
+
+export const hallSchema = `
+CREATE TABLE IF NOT EXISTS world_match(id uuid PRIMARY KEY,detail jsonb NOT NULL,at timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS world_hall(slot integer PRIMARY KEY CHECK(slot=1),state jsonb NOT NULL);
+INSERT INTO world_hall VALUES(1,'{"guilds":[],"cases":[]}') ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS world_hall_log(
+ id bigserial PRIMARY KEY, actor uuid REFERENCES world_character(id),request text NOT NULL,op text NOT NULL,
+ result text NOT NULL, at timestamptz NOT NULL DEFAULT now(), changes jsonb NOT NULL, UNIQUE(actor,request)
+);
+CREATE INDEX IF NOT EXISTS world_hall_time ON world_hall_log(at);
+CREATE UNIQUE INDEX IF NOT EXISTS world_one_refund ON world_hall_log((changes#>>'{adjustment,id}')) WHERE changes?'adjustment';
+`;
+export type Context = { look?: Look; close?: string[]; live?: Presence; dock: string[]; near: string[]; device?: string };
+export type HallData = {
+  wars?: import('../../src/world/versus').Banner[];
+  exchange?: Exchange;
+  guilds: Guild[];
+  cases: Report[];
+};
+export type Person = { id: string; hero: Hero; linked_at?: number; seen?: number; recent?: boolean; inherited?: number };
+export type HallRequest = Context & { id: string; key: string; cmd: string; version: number };
+const hour = 3600000;
+const staffIds = () =>
+  new Set(
+    (process.env.WORLD_SUPPORT_IDS ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+  );
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const newHall = (): HallData => ({ guilds: [], cases: [] });
+export class Hall {
+  readonly id: string;
+  readonly staff: boolean;
+  readonly consumed: Record<string, number> = {};
+  readonly sales: import('./economy').Activity[] = [];
+  readonly charges: Charge[] = [];
+  adjustment?: Adjustment;
+  readonly recent: boolean;
+  constructor(
+    public data: HallData,
+    readonly people: Map<string, Person>,
+    readonly req: HallRequest,
+    readonly now: number,
+  ) {
+    this.id = req.id;
+    this.recent = !!people.get(req.id)?.recent;
+    this.staff = staffIds().has(req.id) && this.recent;
+  }
+  get(id: string) {
+    const h = this.people.get(id)?.hero;
+    requireRule(h, 'Không có kiếm sĩ này');
+    return h;
+  }
+  friends(id: string) {
+    const s = social(this.get(id));
+    requireRule(s, 'Chưa mở Đồng hành');
+    return s;
+  }
+  peer(id: string) {
+    return { id, name: this.get(id).name };
+  }
+  here(id: string) {
+    return this.req.dock.includes(id);
+  }
+  near(id: string) {
+    return id !== this.id && this.req.near.includes(id);
+  }
+  guild(id: string) {
+    return this.data.guilds.find((g) => g.members.some((m) => m.id === id));
+  }
+  canContact(id: string) {
+    return reachable(this.get(this.id), this.id, this.get(id), id, this.now);
+  }
+  view(): HallView {
+    const id = this.id,
+      me = this.get(id),
+      g = this.guild(id),
+      rank = g?.members.find((m) => m.id === id)?.rank ?? 0;
+    const look = this.req.look ?? firstLook,
+      find = plain(look.find);
+    const directory = cut(
+      this.data.guilds
+        .filter((a) => !find || plain(a.name).includes(find))
+        .map((a) => ({
+          id: a.id,
+          name: a.name,
+          crest: a.crest,
+          count: a.members.length,
+          closed: !!a.closing,
+          asked: a.requests.some((r) => r.id === id),
+          invited: a.invited.includes(id),
+        }))
+        .sort(
+          (a, b) =>
+            Number(b.invited) - Number(a.invited) ||
+            Number(b.asked) - Number(a.asked) ||
+            a.name.localeCompare(b.name, 'vi') ||
+            a.id.localeCompare(b.id),
+        ),
+      look.guilds,
+      guildRows,
+    );
+    const guild = g ? { ...g, requests: rank >= 2 ? g.requests : [], invited: rank >= 2 ? g.invited : [] } : undefined;
+    return {
+      at: this.now,
+      war: g ? scheduled(this.data, g.id) : undefined,
+      market: marketView(this),
+      staff: this.staff,
+      guild,
+      cases: this.staff ? this.data.cases.slice(-40) : undefined,
+      linkedAt: this.people.get(id)?.linked_at,
+      near: this.req.near
+        .filter((i) => i !== id && this.people.has(i) && !blocked(me, id, this.get(i), i))
+        .map((i) => this.peer(i)),
+      directory: directory.rows,
+      guildPage: directory.at,
+      look,
+    };
+  }
+  private privacy(cmd: string) {
+    const { id, data, now } = this,
+      s = this.friends(id);
+    const [op, who, v, ref] = cmd.split(':');
+    if (op === 'quiet') {
+      s.quiet = !s.quiet;
+      return s.quiet ? 'Đã đóng lời mời' : 'Đã mở lời mời';
+    }
+    if (op === 'unblock') {
+      s.blocks = s.blocks.filter((p) => p.id !== who);
+      return 'Đã bỏ chặn';
+    }
+    if (op === 'unmute') {
+      s.muted = s.muted.filter((i) => i !== who);
+      return 'Đã bật tín hiệu';
+    }
+    if (op === 'resolve' || op === 'restrict' || op === 'restore') {
+      requireRule(this.staff, 'Cần quyền hỗ trợ và phiên mới');
+      const report = data.cases.find((c) => c.id === who);
+      requireRule(report && !report.review, 'Không còn phiếu này');
+      if (op !== 'resolve') this.friends(report.target.id).restricted = op === 'restrict' ? now + 24 * hour : undefined;
+      data.cases = data.cases.filter((c) => c !== report);
+      return 'Đã xử lý phiếu ' + who.slice(0, 8);
+    }
+    requireRule(
+      id !== who &&
+        (this.near(who) ||
+          this.get(id).journey?.school?.sent?.peer.id === who ||
+          this.get(id).journey?.school?.received?.peer.id === who ||
+          this.get(id).journey?.record?.last.some((m) => m.opponent.id === who) ||
+          this.guild(id)?.members.some((m) => m.id === who) ||
+          s.blocks.some((b) => b.id === who)),
+      'Chọn người ở gần hoặc cùng bang',
+    );
+    if (op === 'report') {
+      s.reported = s.reported.filter((t) => t > now - hour);
+      requireRule(/^[0-3]$/.test(v) && s.reported.length < 5, 'Chọn lý do · Tối đa năm phiếu mỗi giờ');
+      const report = {
+        id: randomUUID(),
+        at: now,
+        from: id,
+        target: this.peer(who),
+        reason: +v,
+        ref: ref && /^[a-z0-9-]{1,22}$/i.test(ref) ? ref : undefined,
+      };
+      data.cases.push(report);
+      s.reported.push(now);
+      return 'Đã ghi phiếu ' + report.id.slice(0, 8) + ' · ' + complaints[+v];
+    }
+    if (op === 'block') {
+      requireRule(!s.blocks.some((p) => p.id === who) && s.blocks.length < 128, 'Đã chặn hoặc danh sách đầy');
+      s.blocks.push(this.peer(who));
+      retract(this, id, who);
+      for (const g of data.guilds) {
+        if (g.owner === id) g.requests = g.requests.filter((p) => p.id !== who);
+        if (g.owner === who) g.invited = g.invited.filter((i) => i !== id);
+      }
+      return 'Đã chặn liên hệ';
+    }
+    if (op === 'mute') {
+      requireRule(!s.muted.includes(who) && s.muted.length < 128, 'Đã tắt tín hiệu');
+      s.muted.push(who);
+      return 'Đã tắt tín hiệu';
+    }
+    requireRule(false, 'Không rõ thao tác');
+  }
+  perform() {
+    const {
+      id,
+      req: { cmd },
+      now,
+    } = this;
+    if (cmd === 'sweep') {
+      expireWars(this);
+      maintainGuilds(this);
+      maintainMarket(this);
+      return 'Ghi hạn nhà đèn';
+    }
+    const h = this.get(id),
+      s = this.friends(id);
+    requireRule(h.journey?.active, 'Chưa mở tính năng');
+    if (cmd === 'read') return '';
+    if (cmd.startsWith('review:')) return reviewFee(this, cmd.slice(7), staffIds());
+    if (cmd.startsWith('market:')) return exchange(this, cmd.slice(7));
+    if (cmd.startsWith('safe:')) return this.privacy(cmd.slice(5));
+    if (cmd.startsWith('teach:remove:')) return teach(this, cmd.slice(6));
+    requireRule((s.restricted ?? 0) <= now, 'Quyền liên hệ tạm khóa');
+    if (cmd.startsWith('teach:')) return teach(this, cmd.slice(6));
+    if (cmd.startsWith('war:')) return warAction(this, cmd.slice(4));
+    if (cmd.startsWith('guild:')) return guildAction(this, cmd.slice(6));
+    requireRule(false, 'Không rõ thao tác');
+  }
+}
+export function scope(data: HallData, req: HallRequest, now: number) {
+  const ids = new Set([req.id, ...req.near]);
+  for (const arg of req.cmd.split(':')) if (uuid.test(arg)) ids.add(arg);
+  marketScope(data.exchange, req, now, ids);
+  if (req.cmd === 'sweep' || req.cmd.startsWith('war:'))
+    for (const w of data.wars ?? [])
+      if (req.cmd === 'sweep' || ids.has(w.id)) {
+        for (const id of w.squads.flat()) ids.add(id);
+      }
+  for (const g of data.guilds)
+    if (
+      g.members.some((m) => m.id === req.id) ||
+      ids.has(g.id) ||
+      (req.cmd === 'sweep' && ((g.closing ?? Infinity) <= now || (g.successor?.end ?? Infinity) <= now))
+    ) {
+      for (const m of g.members) ids.add(m.id);
+    }
+  for (const c of data.cases) if (ids.has(c.id)) ids.add(c.target.id);
+  return [...ids].filter((id) => uuid.test(id));
+}
+export type Change = { id: string; hero: Hero; version: number; message: string };
+export async function transact(db: Client, req: HallRequest, prepare: (id: string, h: Hero, inherited?: number) => Hero) {
+  const { id, key, cmd } = req;
+  const system = cmd === 'sweep' && !id;
+  requireRule(cmd !== 'sweep' || system, 'Lệnh không hợp lệ');
+  const {
+    rows: [row],
+  } = await db.query(
+    'SELECT state,(extract(epoch FROM clock_timestamp())*1000)::float8 AS ms FROM world_hall WHERE slot=1 FOR UPDATE',
+  );
+  const now = Math.floor(row.ms);
+  const data: HallData = row.state;
+  const original = JSON.stringify(data);
+  const changed: Change[] = [];
+  const ids = scope(data, req, now);
+  const { rows } = await db.query<Person>(
+    `SELECT c.id,c.hero,s.xp AS inherited,
+  (EXTRACT(epoch FROM i.created)*1000)::float8 AS linked_at,
+  (SELECT (EXTRACT(epoch FROM MAX(d.seen))*1000)::float8 FROM world_device d WHERE d.owner=c.id) AS seen,
+  EXISTS (SELECT 1 FROM world_device d WHERE d.owner=c.id AND d.id=$2 AND d.created>now()-interval '10 minutes' AND d.expires>now()) AS recent
+  FROM world_character c LEFT JOIN world_identity i ON i.owner=c.id LEFT JOIN world_realm_start s ON s.id=c.id
+  WHERE c.id=ANY($1::uuid[]) ORDER BY c.id FOR UPDATE OF c`,
+    [ids, req.device ?? null],
+  );
+  const people = new Map(rows.map((p) => [p.id, { ...p, hero: prepare(p.id, p.hero, p.inherited) }]));
+  for (const g of data.guilds) g.active = Math.max(g.active, people.get(g.owner)?.seen ?? 0);
+  const tx = new Hall(data, people, req, now);
+  const before = new Map([...people].map(([i, p]) => [i, JSON.stringify(p.hero)]));
+  const prior =
+    !system && cmd !== 'read'
+      ? (await db.query('SELECT op,result FROM world_hall_log WHERE actor=$1 AND request=$2', [id, key])).rows[0]
+      : null;
+  if (prior) {
+    requireRule(prior.op === cmd, 'Mã lệnh đã dùng');
+    return { changed, view: tx.view(), message: String(prior.result) };
+  }
+  if (!system && cmd !== 'read') requireRule(tx.get(id).version === req.version, 'Sổ vừa thay đổi, hãy kiểm tra lại');
+  const market = cmd.startsWith('review:accept:') || cmd.startsWith('market:') || (system && !!data.exchange);
+  const balances = market ? balance(tx) : undefined;
+  const previous = market ? { fees: data.exchange?.fees ?? 0, issued: data.exchange?.issued ?? 0 } : undefined;
+  if (!system && market && !['market:cancel:', 'market:trade:cancel:', 'market:drop'].some((v) => cmd.startsWith(v))) {
+    const totals = await auditMarket(db, data.exchange ?? emptyMarket());
+    requireRule(!totals.difference, 'Sổ đồng đang đối soát · Ngừng lệnh mới');
+  }
+  const message = tx.perform();
+  if (tx.adjustment) await verifyAdjustment(db, tx.adjustment);
+  if (balances) verifyMarket(tx, balances);
+  if (cmd !== 'read') {
+    for (const [who, p] of people)
+      if (who === id || JSON.stringify(p.hero) !== before.get(who))
+        changed.push({
+          id: who,
+          hero: p.hero,
+          version: p.hero.version,
+          message: who === id ? message : 'Sổ đồng hành đã cập nhật',
+        });
+    const board = JSON.stringify(data);
+    if (board !== original) await db.query('UPDATE world_hall SET state=$1 WHERE slot=1', [board]);
+    if (changed.length || board !== original)
+      await db.query('INSERT INTO world_hall_log(actor,request,op,result,changes) VALUES ($1,$2,$3,$4,$5)', [
+        id || null,
+        key,
+        cmd,
+        message,
+        JSON.stringify({
+          users: changed.map((c) => ({
+            id: c.id,
+            revision: c.version + 1,
+            before: market ? JSON.parse(before.get(c.id)!).journey?.wallet?.coins : undefined,
+            after: market ? c.hero.journey?.wallet?.coins : undefined,
+          })),
+          previous,
+          charges: tx.charges.length ? tx.charges : undefined,
+          sales: tx.sales.length ? tx.sales : undefined,
+          adjustment: tx.adjustment,
+          issued: market ? data.exchange?.issued : undefined,
+          fees: market ? data.exchange?.fees : undefined,
+        }),
+      ]);
+  }
+  const view = system ? undefined : tx.view();
+  if (view?.market && view.staff && cmd === 'read')
+    view.market.audit = await auditMarket(db, data.exchange ?? emptyMarket());
+  return { changed, view, message };
+}

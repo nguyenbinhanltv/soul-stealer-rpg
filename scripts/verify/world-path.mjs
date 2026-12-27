@@ -83,7 +83,13 @@ try {
   }
   async function interact(label, button, ok) {
     await aim();
-    await until(() => !p.frame.combat, 'Still fighting before ' + label, 18000);
+    if (p.frame.combat) {
+      // Whoever followed us here keeps attacking. Finish the fight instead of standing still, then step back.
+      const spot = pt(p.self.x, p.self.z);
+      await go('clear before ' + label, spot, () => !p.frame.combat, { hunt: true, time: 45 });
+      await go('back to ' + label, spot, undefined, { reach: 1.2 });
+      await until(() => !p.frame.combat, 'Still fighting before ' + label, 18000);
+    }
     await page.locator('.world-actions').getByRole('button', { name: button }).click({ timeout: 4500 });
     await until(ok, 'Could not ' + label, 6000);
     record(label);

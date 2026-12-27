@@ -185,8 +185,13 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha
 
+  # A pull request runs this check from its own file. What goes live has to pass it too.
+  world:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    uses: ./.github/workflows/world.yml
+
   deploy:
-    needs: [publish, play]
+    needs: [publish, play, world]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

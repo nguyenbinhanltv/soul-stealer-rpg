@@ -201,6 +201,10 @@ Open the address it prints. The models are already in the repository, so Blender
 |---|---|
 | `pnpm dev` | Development server with live reload |
 | `pnpm world` | Open [Bến Đèn](http://127.0.0.1:5188/?world) with a private local PostgreSQL instance. Requires Node 24 and Docker. |
+| `pnpm world:realms` | Play [Võ cảnh](http://localhost:5189/?world) with a separate local save and guest features on. Requires Node 24 and Docker. |
+| `pnpm verify:world:expansion` | Run twelve browser checks for the expansion on disposable saves |
+| `pnpm verify:world:restore` | Restore synthetic characters, progression and escrow into a fresh PostgreSQL container |
+| `pnpm verify:world:study --init` | Create a local [follow-up sheet](docs/mmorpg/expansion-recovery.md) for voluntary sessions through day 180 |
 | `pnpm verify:world` | Exercise the shared world with Playwright, a disposable database, concurrent players and a restore |
 | `pnpm verify:world:play` | Hunt, forge, take down the gate with a partner, cross the lake and restore three sword presets in Chromium |
 | `pnpm verify:world:balance` | Compare two 20-minute routes for 60 trips with the actual combat and reward rules |
@@ -258,6 +262,8 @@ Commit the GLB files together with the manifest. The game requests each model wi
 | [Open world](docs/mmorpg/operations.md) | Local setup, controls, persistence and optional deployment |
 | [Open world playtests](docs/mmorpg/playtest.md) | Tested routes, device measurements and remaining release checks |
 | [MMORPG plan](docs/mmorpg/plan.md) | Character progression, zones, acceptance criteria and the [planning prompt](docs/mmorpg/master-prompt.md) |
+| [MMORPG expansion plan](docs/mmorpg/expansion-plan.md) | Ten proposed features, the [first-year progression model](docs/mmorpg/expansion-balance.md) and [delivery and release checks](docs/mmorpg/expansion-delivery.md) |
+| [Martial realms and character paths](docs/mmorpg/realm-progression.md) | Proposed breakthroughs, playstyles and long-term mastery, with [research on Kiếm Lai](docs/mmorpg/kiem-lai-research.md) |
 | [Unreal Engine 5](docs/ue5/README.md) | [Resume on Windows](docs/ue5/11-windows.md), desktop and mobile port, priorities and acceptance criteria |
 | [Rebuild plan](docs/rebuild-plan.md) | How the ronin was made, and what is to follow |
 

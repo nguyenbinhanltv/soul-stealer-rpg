@@ -1,4 +1,8 @@
 import * as T from 'three';
+import { heritage } from '../world/heritage';
+import { ringCenter, ringRadius } from '../world/versus';
+import { court } from '../world/runs';
+import { WorldCompanions } from './worldCompanions';
 import { WorldActor, WorldCast } from './worldActor';
 import { Governor, QUALITY, settingsFor, stepsOf } from './quality';
 import { PostPipeline } from './post';
@@ -15,6 +19,7 @@ import { WorldEffects } from './worldEffects';
 import { WorldThreats } from './worldThreats';
 import type { WorldLink } from '../net/world';
 import { current, patterns } from '../world/build';
+import { crestHue, strokes } from '../world/merits';
 import type { Effect, Frame, Pose, TreeState } from '../world/protocol';
 import { distance, fallHalfWidth, fallLength, marks, offset, origin, trees, underBamboo, type Point } from '../world/shore';
 import type { LoadedAssets } from './assets';
@@ -23,6 +28,7 @@ import { radial, Shore } from './shore';
 type Avatar = {
   root: T.Group;
   actor: WorldActor;
+  companions?: WorldCompanions;
   target: Point;
 };
 const ink = '#e9e6df',
@@ -37,7 +43,11 @@ const style: Record<string, string> = {
   'master-slash': '#fbdaea',
   'master-pierce': '#cee5ff',
   'master-crush': '#ffce80',
+  ...Object.fromEntries(strokes.map(([, color], i) => ['stroke-' + i, color])),
+  ...Object.fromEntries(Object.entries(crestHue).map(([family, color]) => ['crest-' + family, color])),
 };
+// One dot for every point of the family's sign: a crescent, a bolt and a square block.
+const crestDots: Record<string, number> = { 'crest-slash': 2, 'crest-pierce': 3, 'crest-crush': 4 };
 export class WorldView {
   private canvas = new T.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' });
   private scene = new T.Scene();
@@ -142,7 +152,8 @@ export class WorldView {
     this.h = this.host.clientHeight;
     // Keep the feet and attack tells above the raised touch HUD on short phones.
     // Offset the frustum so projection, water reflections and labels still agree.
-    const lift = this.w < this.h && matchMedia('(pointer: coarse)').matches ? T.MathUtils.clamp((742 - this.h) * 0.28, 0, 56) : 0;
+    const lift =
+      this.w < this.h && matchMedia('(pointer: coarse)').matches ? T.MathUtils.clamp((742 - this.h) * 0.28, 0, 56) : 0;
     if (lift && this.w > 0) this.camera.setViewOffset(this.w, this.h, 0, lift, this.w, this.h);
     else {
       this.camera.aspect = this.w / Math.max(this.h, 1);
@@ -220,6 +231,7 @@ export class WorldView {
   }
   private remove(a: Avatar) {
     a.root.removeFromParent();
+    a.companions?.dispose();
     a.actor.dispose();
   }
   private play(v: Avatar, a: Pose, dt: number, own: boolean, link: WorldLink, time: number) {
@@ -231,14 +243,30 @@ export class WorldView {
     root.position.x += dx;
     root.position.z += dz;
     const tick = (link.frame?.tick ?? 0) + Math.min(4, Math.max(0, (time - this.stamp / 1000) * HZ));
-    v.actor.pose(a, dt, tick, dx, dz, link.frame?.souls ?? 0, distance(a, this.predicted), own && a !== v.target);
+    v.companions?.reset(v.actor.body);
+    const animals = link.frame?.animals?.find((row) => row[0] === a.id);
+    if (own) v.actor.bamboo(!!link.hero && !link.frame?.duel && !!heritage(link.hero)?.keeps.includes(0));
+    v.actor.pose(
+      a,
+      dt,
+      tick,
+      dx,
+      dz,
+      link.frame?.souls ?? 0,
+      distance(a, this.predicted),
+      own && a !== v.target,
+      !!animals?.[1],
+    );
+    if (animals && !v.companions) v.companions = new WorldCompanions(v.root);
+    v.companions?.draw(v.actor.body, animals, dt, time, Math.hypot(dx, dz));
   }
   receive(frame: Frame, self: Pose) {
     this.stamp = performance.now();
-    const fresh = this.lastArea !== frame.area;
+    const sceneId = frame.area + (frame.run?.boss ?? frame.duel?.id ?? '');
+    const fresh = this.lastArea !== sceneId;
     if (fresh) {
       this.motion.reset();
-      this.lastArea = frame.area;
+      this.lastArea = sceneId;
       this.flashes = [];
       this.effects.clear();
       this.blades.clearMotion();
@@ -397,12 +425,34 @@ export class WorldView {
     // Keep a short border between seasons, so pacing across a path never restarts a transition.
     const west = p.x < (env.biome === 'summer' ? -24 : -32);
     const north = p.z < (env.biome === 'autumn' ? 24 : 16);
-    const season = area === 'lake' ? 'winter' : west ? 'summer' : north ? 'autumn' : 'spring';
+    const season = frame.run
+      ? frame.run.kind === 'kiln'
+        ? 'autumn'
+        : 'winter'
+      : area === 'lake'
+        ? 'winter'
+        : west
+          ? 'summer'
+          : north
+            ? 'autumn'
+            : 'spring';
     if (env.biome !== season && !env.turning) env.setBiome(season, p.x, p.z, true);
     env.update(dt);
     this.weather.update();
     const delta = 1 - Math.exp(-dt * 12);
     this.look.set(p.x, 0, p.z);
+    if (frame.duel) {
+      const d = frame.duel;
+      const rival = [...link.actors.values()]
+        .filter((a) => d.opponents.includes(a.id) && a.hp > 0)
+        .sort((a, b) => distance(a, p) - distance(b, p))[0];
+      const focus = d.war ? court : (rival ?? ringCenter);
+      this.look.x += T.MathUtils.clamp((focus.x - p.x) * 0.5, -4, 4);
+      this.look.z += T.MathUtils.clamp((focus.z - p.z) * 0.5, -2, 2);
+    } else if (frame.run) {
+      this.look.x += Math.max(-2.2, Math.min(2.2, (court.x - p.x) * 0.37));
+      this.look.z += Math.max(-3.2, Math.min(1.7, (court.z - p.z) * 0.56));
+    }
     this.eye.lerp(this.look, this.eye.distanceTo(this.look) > 5 ? 1 : delta);
     const quiet = this.settings.looks && !frame?.combat && distance(p, origin) < 5;
     let target = quiet ? arenaShots.quiet : arenaShots.play;
@@ -412,7 +462,7 @@ export class WorldView {
     const shot = this.shot;
     for (const k of ['pitch', 'distance', 'lift', 'fov'] as const)
       shot[k] = T.MathUtils.damp(shot[k], target[k], quiet ? 2 : 4, dt);
-    const zoom = this.w < this.h ? 1.45 : 1;
+    const zoom = this.w < this.h ? 1.45 : frame.duel ? 1.23 : frame.run ? 1.14 : 1;
     this.camera.position.set(
       this.eye.x,
       shot.lift + Math.sin(shot.pitch) * shot.distance * zoom,
@@ -424,7 +474,7 @@ export class WorldView {
       this.camera.updateProjectionMatrix();
     }
     this.camera.updateMatrixWorld();
-    this.map.update(p, frame, dt, !!link.hero?.owned.includes('shrine'), this.camera.position, link.hero?.quests ?? []);
+    this.map.update(p, frame, dt, !!link.hero?.owned.includes('shrine'), this.camera.position, link.hero);
     const palette = this.cast.env.palette;
     this.skyLight.color.copy(palette.hemiSky);
     this.skyLight.groundColor.copy(palette.hemiGround);
@@ -454,7 +504,7 @@ export class WorldView {
         time,
         this.actors.get(link.me)?.root.position ?? p,
         local,
-        current(link.hero).pair,
+        frame.duel ? [frame.duel.blade] : frame.practice ? ['slash', 'crush'] : current(link.hero).pair,
         frame.souls,
         link.actors.values(),
       );
@@ -477,9 +527,29 @@ export class WorldView {
     this.occupied = this.guards.slice();
     const [cx, cy] = this.project(p, 2.2);
     const foot = this.project(p)[1];
-    const crowded = frame.combat && [...link.actors.values()].filter((a) => a.kind === 'ronin' && distance(p, a) < 8).length >= 6;
+    const crowded =
+      frame.combat && [...link.actors.values()].filter((a) => a.kind === 'ronin' && distance(p, a) < 8).length >= 6;
     const gateRisk = [...this.threats.active].some(([id]) => link.actors.get(id)?.kind === 'gate');
     const falling = this.fallingBamboo(frame.trees, p);
+    if (frame.duel || (frame.challenge && area === 'lake')) {
+      this.ring(frame.duel?.war ? court : ringCenter, ringRadius, ink + 'bb', 2);
+      for (const [i, l] of (frame.duel?.lights ?? []).entries()) {
+        const color = l.owner === null ? ink : l.owner === frame.duel?.side ? jade : red;
+        this.ring(l, 3, color, 2, true);
+        const [x, y] = this.project(l, 0.2);
+        this.text((l.owner === null ? '◇ ' : '◆ ') + 'Đèn ' + (i + 1), x, y, color, 14);
+      }
+    }
+    if (frame.run) {
+      this.ring(court, 12, ink + '66', 1.5);
+      for (const m of frame.run.marks) {
+        const color = m.done ? jade : '#f1cc88',
+          [x, y] = this.project(m, 0.25);
+        this.ring(m, 1.9, color, m.done ? 1 : 2, !m.done);
+        if (this.placeLabel(x, y + 18, 90, 22)) this.text((m.done ? '◆ ' : '◇ ') + m.label, x, y + 18, color, 14);
+      }
+    }
+    if (frame.ward) this.ring(frame.ward, 0.67, jade, 1.8);
     if (gateRisk || falling) {
       const [x, y] = this.project(p, 2.1);
       // Leave room for the boss strip even with two lines of instructions.
@@ -491,26 +561,35 @@ export class WorldView {
       const range = distance(self, a);
       if (range > 23) continue;
       if (a.kind === 'gate' || a.kind === 'warden') continue;
-      const ally = link.companions.has(id);
+      const rival = frame.duel?.opponents.includes(id);
+      const ally = frame.duel ? a.kind === 'ronin' && !rival : link.companions.has(id);
       if (a.kind === 'ronin') {
         if (id !== link.me && crowded && !ally && range < 8) continue;
         const at = id === link.me ? p : a;
         const pattern = a.style.startsWith('mark-') ? Number(a.style.slice(5)) : -1;
-        const color = patterns[pattern]?.color ?? style[a.style];
+        const crest = crestDots[a.style] ?? 0;
+        const color = rival ? red : frame.duel && id !== link.me ? jade : (patterns[pattern]?.color ?? style[a.style]);
         if (color || id === link.me) this.ring(at, 0.76, color ?? '#e9e6df77', color ? 2 : 1);
-        if (pattern >= 0)
-          for (let i = 0, n = 3 + Math.floor(pattern / 5); i < n; i++)
+        if (pattern >= 0 || crest)
+          for (let i = 0, n = crest || 3 + Math.floor(pattern / 5); i < n; i++)
             this.ring(offset(at, time * 0.35 + (i * tau) / n, 0.76), 0.06, color, 1);
         if (id === link.me) continue;
       }
       const [x, y] = this.project(a, 2.2);
       const other = a.kind === 'ronin';
       if ((other || a.kind === 'dummy') && !this.placeLabel(x, y, Math.max(48, a.name.length * 8), 28)) continue;
-      if (other || a.kind === 'dummy') this.text(ally ? '◇ ' + a.name : a.name, x, y - 7, ally ? jade : other ? silk : ink, 13);
+      if (other || a.kind === 'dummy')
+        this.text(
+          rival ? '× ' + a.name : ally ? '◇ ' + a.name : a.name,
+          x,
+          y - 7,
+          rival ? red : ally ? jade : other ? silk : ink,
+          13,
+        );
       if (a.kind !== 'dummy') {
         g.fillStyle = '#170d14cc';
         g.fillRect(x - 21, y, 42, 4);
-        g.fillStyle = ally ? jade : other ? silk : red;
+        g.fillStyle = rival ? red : ally ? jade : other ? silk : red;
         g.fillRect(x - 20, y + 1, (40 * a.hp) / a.max, 2);
       }
       const ticks = this.threats.active.get(id);
@@ -527,6 +606,7 @@ export class WorldView {
         d < 3 ||
         id.startsWith('camp') ||
         id === 'dock' ||
+        id === 'contest' ||
         id === 'dummy' ||
         id === 'gate' ||
         (id === 'boss' && [...link.actors.values()].some((a) => a.kind === 'warden'))

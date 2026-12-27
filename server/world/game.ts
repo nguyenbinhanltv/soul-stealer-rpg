@@ -1,8 +1,10 @@
+import { journeyCommand } from '../../src/world/journey';
 import { randomUUID } from 'node:crypto';
 import { WebSocket } from 'ws';
 import { requireRule, resolveHero, RuleError, type Area } from '../../src/world/build';
-import { boarding, marks, origin } from '../../src/world/shore';
+import { boarding, marks, origin, distance } from '../../src/world/shore';
 import { type Reply, type Request } from '../../src/world/protocol';
+import { firstLook, parseLook } from '../../src/world/pages';
 import { localRegion, unavailable, type OpenRegion, type RegionPort } from './host';
 import { mutation, type Action, type RegionEvent, type Seat } from './region';
 import { Parties } from './party';
@@ -17,6 +19,7 @@ class Client {
   epoch: string = randomUUID();
   ws?: WebSocket;
   goal = 'shrine';
+  look = firstLook;
   gone = 0;
   last = Date.now();
   nonce = 0;
@@ -26,6 +29,7 @@ class Client {
   syncs = 0;
   period = 0;
   moving = false;
+  duel = false;
   skipping = false;
   max: number;
   constructor(public account: Account) {
@@ -80,6 +84,7 @@ export class WorldGame {
   }
   private lastUpdate = 0;
   private lastPing = 0;
+  private maintained = 0;
   constructor(
     readonly db: WorldStore,
     readonly fail: (e: unknown) => void,
@@ -132,6 +137,15 @@ export class WorldGame {
     for (const c of this.players.values()) if (c.area === area) n++;
     return n;
   }
+  private atDock() {
+    const live: import('./exchange').Presence = {};
+    for (const [id, c] of this.players) {
+      const p = c.account.place;
+      if (c.ws && !c.moving && c.area === 'shore' && p.hp > 0 && distance(p, origin) < 14)
+        live[id] = { epoch: c.epoch, x: p.x, z: p.z };
+    }
+    return live;
+  }
   private apply(r: Receipt) {
     const c = this.players.get(r.id);
     if (!c || c.account.hero.version > r.hero.version) return;
@@ -170,6 +184,7 @@ export class WorldGame {
         if (!c || c.area !== area || c.owner !== u.place.owner || c.epoch !== u.epoch || c.moving) continue;
         c.account.place = u.place;
         c.max = u.max;
+        c.duel = !!u.duel;
         const ws = c.ws;
         if (!ws || ws.readyState !== WebSocket.OPEN || !u.payload) continue;
         if (ws.bufferedAmount > 512 * 1024) {
@@ -195,6 +210,36 @@ export class WorldGame {
     if (m.op === 'notice') c.note(m.message);
     else if (m.owner === c.owner && m.request.epoch === c.epoch) {
       const d = m.request;
+      if (m.hall && d.arg.startsWith('hall:')) {
+        const epoch = c.epoch,
+          read = /^hall:read(?::|$)(.*)$/su.exec(d.arg);
+        if (read) {
+          const look = parseLook(c.look, read[1]);
+          if (!look) return c.note('Trang sổ không hợp lệ');
+          c.look = look;
+        }
+        this.db
+          .hall({
+            ...m.hall,
+            live: this.atDock(),
+            id: c.id,
+            device: c.account.device,
+            key: d.id,
+            cmd: read ? 'read' : d.arg.slice(5),
+            look: c.look,
+            version: d.version,
+          })
+          .then(({ rows, view, message }) => {
+            for (const row of rows) this.apply(row);
+            // A block that has been saved also ends the party when its owner reconnected meanwhile.
+            if (d.arg.startsWith('hall:safe:block:')) this.parties.block(c.id, d.arg.slice(16));
+            if (c.epoch !== epoch) return;
+            if (view) c.send({ op: 'hall', view });
+            if (!rows.length && message) c.note(message);
+          })
+          .catch((e) => this.error(c, e));
+        return;
+      }
       if (d.arg === 'lake' && area === 'lake' && m.quest) {
         const guides = this.parties.ids(c.id).filter((id) => {
           const member = this.players.get(id);
@@ -207,7 +252,13 @@ export class WorldGame {
         return;
       }
       this.db
-        .command(c.id, d.id, d.arg, d.version, mutation(d.arg, m.quest))
+        .command(
+          c.id,
+          d.id,
+          d.arg,
+          d.version,
+          m.site ? (h) => journeyCommand(h, m.site!, d.arg.slice(5), Date.now()) : mutation(d.arg, m.quest),
+        )
         .then((r) => this.apply(r))
         .catch((e) => this.error(c, e));
     }
@@ -216,9 +267,9 @@ export class WorldGame {
     if (e instanceof RuleError) c.note(e.message);
     else this.fail(e);
   }
-  revoke(id: string) {
+  revoke(id: string, device?: string) {
     const c = this.players.get(id);
-    if (!c) return;
+    if (!c || (device && c.account.device !== device)) return;
     const ws = c.ws;
     c.ws = undefined;
     c.gone = Date.now();
@@ -248,6 +299,12 @@ export class WorldGame {
     const client = c;
     c.ws?.close(4003, 'Another session');
     c.ws = ws;
+    c.account.device = account.device;
+    c.account.expires = account.expires;
+    if (account.hero.linked && !c.account.hero.linked) {
+      c.account.hero.linked = true;
+      this.regions[c.area]?.send({ op: 'update', id, hero: c.account.hero });
+    }
     c.last = Date.now();
     c.gone = 0;
     c.welcome();
@@ -256,6 +313,7 @@ export class WorldGame {
     else port.send({ op: 'presence', id, epoch: c.epoch, connected: true });
     this.parties.add(id, {
       send: (msg) => client.send(msg),
+      safety: () => client.account.hero.journey?.friends,
       info: () => ({
         id,
         name: client.account.hero.name,
@@ -273,11 +331,18 @@ export class WorldGame {
           (client.account.place.until?.combat ?? 0) > Date.now(),
         ),
       }),
-      locked: () => client.moving,
+      locked: () => client.moving || client.duel,
     });
     this.parties.update();
     ws.on('message', (raw) => {
-      if (ws !== client.ws || this.quitting) return;
+      if (ws !== client.ws || ws.readyState !== WebSocket.OPEN || this.quitting) return;
+      // Counted before it is read, or messages that lead nowhere would be free.
+      const now = Date.now();
+      if (now - client.period >= 1000) {
+        client.period = now;
+        client.inputs = client.actions = client.syncs = 0;
+      }
+      if (++client.inputs > 65) return ws.terminate();
       let data: Request;
       try {
         data = JSON.parse(raw.toString());
@@ -287,15 +352,6 @@ export class WorldGame {
       }
       if (!data || data.epoch !== client.epoch || !Number.isSafeInteger(data.seq) || data.seq <= client.seq) return;
       client.seq = data.seq;
-      const now = Date.now();
-      if (now - client.period >= 1000) {
-        client.period = now;
-        client.inputs = client.actions = client.syncs = 0;
-      }
-      if (++client.inputs > 65) {
-        ws.close(1008);
-        return;
-      }
       client.last = now;
       const target = this.regions[client.area];
       if (data.op === 'pong') {
@@ -329,6 +385,8 @@ export class WorldGame {
             !/^[a-z0-9-]{1,50}$/i.test(data.id) ||
             typeof data.arg !== 'string' ||
             data.arg.length > 80 ||
+            // PostgreSQL stores neither, and an error from the database stops the world for everybody.
+            /[\p{Cc}\p{Cs}]/u.test(data.arg) ||
             !Number.isSafeInteger(data.version)
           )
             return;
@@ -339,7 +397,11 @@ export class WorldGame {
             if (Object.hasOwn(marks(client.area), goal)) client.goal = goal;
             return;
           }
-          if (++client.actions > 3) {
+          const reading = /^hall:read(:|$)/.test(data.arg);
+          if (reading) {
+            if (++client.syncs > 3) return;
+          }
+          if (data.arg !== 'halt' && !reading && ++client.actions > 3) {
             if (client.actions === 4) client.note('Thao tác quá nhanh. Đợi một giây rồi thử lại.');
             return;
           }
@@ -361,12 +423,19 @@ export class WorldGame {
   }
   private action(c: Client, d: Action, port: RegionPort) {
     const { arg } = d;
+    if (arg.startsWith('team:') || arg === 'travel') port.send({ op: 'action', id: c.id, request: { ...d, arg: 'halt' } });
     if (arg.startsWith('team:')) this.parties.action(c.id, arg.slice(5));
     else if (arg === 'travel') {
       const move = this.travel(c, port);
       this.trips.add(move);
       move.catch((e) => this.error(c, e)).finally(() => this.trips.delete(move));
-    } else port.send({ op: 'action', id: c.id, request: d });
+    } else
+      port.send({
+        op: 'action',
+        id: c.id,
+        request: d,
+        ...(arg.startsWith('run:') || arg.startsWith('vs:') ? { party: this.parties.ids(c.id) } : {}),
+      });
   }
   private async travel(leader: Client, source: RegionPort) {
     const from = leader.area,
@@ -409,7 +478,7 @@ export class WorldGame {
       committed = true;
       source.send({ op: 'release', ticket, committed });
       for (const c of party) {
-        c.account = accounts.find((a) => a.id === c.id)!;
+        c.account = { ...accounts.find((a) => a.id === c.id)!, device: c.account.device, expires: c.account.expires };
         c.goal = to === 'lake' ? 'shrine' : 'boss';
         c.welcome();
         c.note('Đã sang ' + marks(to).dock.label);
@@ -439,7 +508,17 @@ export class WorldGame {
     }
     const ping = now - this.lastPing >= 5000;
     if (ping) this.lastPing = now;
+    if (!this.quitting && !this.paused && now - this.maintained >= 5000 && this.db.maintain) {
+      this.maintained = now;
+      this.db
+        .maintain(this.atDock())
+        .then((rows) => {
+          for (const row of rows) this.apply(row);
+        })
+        .catch(this.fail);
+    }
     for (const [id, c] of this.players) {
+      if (c.ws && c.account.expires && now >= c.account.expires) this.revoke(id);
       if (!c.ws) {
         if (c.gone && now - c.gone >= 30000 && !c.moving) {
           const place = c.account.place;
@@ -476,11 +555,11 @@ export class WorldGame {
     }
     await Promise.allSettled([...this.trips]);
     const ports = Object.values(this.regions);
-    try {
-      await Promise.all(ports.map((port) => port.ask({ op: 'flush' })));
-    } finally {
-      for (const port of ports) port.dispose();
-      await this.db.close();
-    }
+    // One region that cannot answer must not cost the other one its last checkpoint.
+    const flushed = await Promise.allSettled(ports.map((port) => port.ask({ op: 'flush' })));
+    for (const port of ports) port.dispose();
+    await this.db.close();
+    const lost = flushed.find((r) => r.status === 'rejected');
+    if (lost) throw lost.reason;
   }
 }

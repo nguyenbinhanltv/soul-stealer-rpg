@@ -1,5 +1,11 @@
 # Chơi thử và vận hành thế giới mở
 
+## Bản mời trên K3s
+
+Mở [Bến Đèn trên máy chủ thử](https://soul-stealer.alandev.io.vn/?world) hoặc chọn **Open world** từ màn hình đầu. Nhân vật mới cần tên và mã mời do người vận hành cung cấp riêng. Nhân vật đã có trên trình duyệt này dùng **Tiếp tục**. Sau khi vào, nhấn tên kiếm sĩ → **Khôi phục** để tạo mã dùng một lần cho thiết bị khác. Mã mời dùng khi tạo nhân vật mới. Mã khôi phục cho phép chuyển quyền truy cập nhân vật nên cần giữ riêng.
+
+Bản mời dùng PostgreSQL trên cluster, tách khỏi kho cục bộ bên dưới. Cấu hình khi mở thử là bốn chỗ mỗi vùng. Xem [triển khai qua Argo CD](../DEPLOYMENT.md), [giới hạn còn phải kiểm chứng](playtest.md#checklist) và [kế hoạch mở rộng](expansion-plan.md#scope).
+
 ## Vào Bến Đèn
 
 Tại thư mục gốc, dùng Node 24, pnpm theo phiên bản trong `package.json` và Docker đang chạy.
@@ -155,6 +161,9 @@ Bản web mặc định và `pnpm dev` giữ chế độ sân hồ. Cờ `VITE_W
 | `WORLD_INVITE` | Mã mời khi tạo nhân vật. Bắt buộc khi origin không phải localhost hoặc 127.0.0.1. Đổi mã để ngừng nhận đăng ký bằng mã cũ. |
 | `WORLD_LIMIT` | Số chỗ mỗi vùng. Máy cục bộ mặc định 20. Manifest thử để 4. |
 | `WORLD_HOST`, `WORLD_PORT` | Địa chỉ lắng nghe. Container dùng 0.0.0.0 và 8092. |
+| `WORLD_ADDRESS_HEADER` | Tên header chứa địa chỉ thật của khách, do lớp ngoài cùng ghi đè. Bản K3s dùng `CF-Connecting-IP`. Bỏ trống thì lấy địa chỉ của kết nối. |
+
+Mỗi địa chỉ có 100 yêu cầu thay đổi và 600 lượt đọc hoặc mở kết nối trong một phút. Cả dịch vụ nhận tối đa 100 lần nhập sai mã mời hoặc mã liên kết mỗi phút, và 16 lượt đọc chờ kho cùng lúc. Địa chỉ IPv6 gộp theo /64. Chỉ đặt header mà khách không tự gửi được qua lớp ngoài. `X-Forwarded-For` và `X-Real-IP` không đạt điều này trên ingress hiện tại. Ai gọi thẳng vào ingress, không qua Cloudflare, vẫn tự ghi được `CF-Connecting-IP`.
 
 Ba biến đầu lấy từ Secret `hon-kiem-world` trong namespace thử. Không ghi giá trị thật vào Git. Giữ một replica với chiến lược Recreate. Một tiến trình điều phối giữ khóa PostgreSQL và kết nối trình duyệt. Bến Đèn và Băng Hồ chạy trong hai tiến trình con riêng, mỗi tiến trình mô phỏng 60 Hz. Khi tiến trình vùng dừng, dịch vụ nạp lại điểm lưu của vùng đó. Chuyển vùng giữ chỗ trước, tạo vé 15 giây rồi đổi chủ theo phiên bản cho cả nhóm trong một giao dịch. Khi mất phản hồi, dịch vụ đọc lại trạng thái vé trước khi gắn lại nhân vật. Mô hình này chưa hỗ trợ mở rộng ngang.
 
@@ -183,3 +192,22 @@ Sau khi đóng kết nối và ghi xong, công cụ so từng xác nhận máy k
 - Khoản thưởng của cả nhóm và trạng thái kết thúc cổng cùng nằm trong giao dịch. Sau lỗi, kiểm tra `world_receipt` theo nhân vật và nguồn, không trả thêm chỉ vì giao diện chưa kịp báo. Vị trí lưu định kỳ 10 giây và lúc ngắt kết nối. Khi máy chủ dừng đột ngột, vị trí có thể lùi về lần ghi gần nhất.
 
 Xem [kết quả thử](playtest.md) trước khi tăng giới hạn hoặc mở cho nhóm rộng hơn.
+
+## Đăng nhập thế giới mở và thu hồi thiết bị
+
+Cổng thế giới hỗ trợ khách song song với **một** nhà cung cấp OpenID Connect. Chỉ đặt `WORLD_OIDC_ISSUER`, `WORLD_OIDC_CLIENT_ID`, `WORLD_OIDC_SECRET` khi đã có cấu hình ứng dụng web bảo mật và HTTPS ở cả hai đầu. `WORLD_OIDC_LABEL` là tên hiển thị. Giữ bí mật trong Secret của máy chủ, không đưa vào Vite hoặc Git. Đăng ký đúng địa chỉ `<WORLD_ORIGIN>/world/identity/return`. Loại query callback và cookie khỏi mọi nhật ký proxy. Không đổi issuer khi đang có người dùng liên kết mà chưa lên phương án bảo toàn định danh. Nếu mất dịch vụ, giữ khách và phiên chưa hết hạn, khôi phục đúng cấu hình cho người đã liên kết.
+
+Cổng dùng [openid-client](https://github.com/panva/openid-client/blob/main/examples/oidc.ts), [Authorization Code với PKCE](https://www.rfc-editor.org/rfc/rfc9700.html#section-2.1), state và nonce một lần. Khóa danh tính là [issuer và subject](https://openid.net/specs/openid-connect-core-1_0.html#ClaimStability). Phiên đăng nhập chờ 10 phút trong bộ nhớ của cổng sở hữu vùng. Khởi động lại hủy yêu cầu dở, có thể đăng nhập lại. Sau callback, trình duyệt phải xác nhận cùng nguồn từ cookie ban đầu. Mỗi thiết bị có phiên riêng, một thiết bị điều khiển tại một thời điểm. Giữ nguyên UUID và kho khi gắn khách. Khách chưa lưu mã phải tạo mã trước khi chuyển sang kiếm sĩ khác. Khách đã gắn dùng khôi phục của nhà cung cấp.
+
+Chạy `pnpm build:world && pnpm build:world:web && node scripts/verify/world-identity.mjs` trên máy có Docker. Bài thử dùng DB riêng, máy cấp danh tính giả lập, khóa tạm và cả hai địa chỉ 127.0.0.1. Không cấu hình `WORLD_OIDC_LOOPBACK_TEST` cho môi trường phục vụ. Kiểm chứng lại với nhà cung cấp thật trước khi mở cho người chơi.
+
+### Chợ và Nhà đèn trong nhánh thử
+
+- Cờ `realm,gear,jobs,market` mở Chợ bến. Cần liên kết đã đủ 72 giờ và qua hồ. `guild` mở bang, `runs` mở phụ bản. Mặc định không mở trên máy chủ có `WORLD_DB`. Không cấp đồng bằng tay khi khai trương. Chỉ giao đơn mới sinh đồng. Máy chủ ghi các lần giữ, thay đề nghị, chấp thuận và nhận vào `world_hall_log`, ví và `world_receipt` trong cùng giao dịch.
+- Đặt `WORLD_MARKET_PAUSE=sell,bid,buy,orders,trade` hoặc một phần danh sách rồi khởi động lại có kiểm soát để dừng thao tác mới. Hệ thống tiếp tục hoàn tài sản trao tay và chốt các tin có giá hợp lệ theo giờ PostgreSQL. Giữ bản phần mềm có xử lý phần giữ cho tới khi không còn lô treo. Không quay về phiên bản cũ hơn khi còn tiền hoặc hàng bị giữ.
+- Cấp DSN chỉ đọc bằng biến môi trường `WORLD_DB` rồi chạy `node scripts/verify/world-audit.mjs` với Node 24. Báo cáo lấy cùng một ảnh dữ liệu, không in DSN hoặc danh tính. Tổng khả dụng + giữ + phí phải bằng tổng phát từ đơn + khoản hoàn đã duyệt. Nếu thiếu biên nhận, ví âm, trùng ID món của cùng chủ, âm vật liệu, hoàn không khớp hoặc chênh lệch, lệnh trả mã 1. Khóa thao tác liên quan, giữ chứng từ và bản sao, đối chiếu mã lệnh cùng phiên bản từng bên.
+
+**Hoàn phí có kiểm soát.** Trong Sổ ví chọn Kiểm tra phí trên biên nhận chứa khoản phí và chọn lý do. Các khoản cũ chưa có chứng từ phí không đủ điều kiện. Hai người có mặt trong `WORLD_SUPPORT_IDS` đăng nhập mới, mở Nhà đèn → Hỗ trợ. Người thứ nhất đối chiếu giao dịch và đề nghị hoàn, người thứ hai đối chiếu độc lập rồi xác nhận trong 24 giờ. Không cho chủ ví tham gia xử lý phiếu của mình. Chỉ hoàn đúng số phí đã ghi trong `world_hall_log` có biên nhận gốc. Người chơi không chọn số tiền, không thay đổi lịch sử. Một mã phí có tối đa một bút toán bù, kết quả vào Sổ ví. Đặt `refund` trong `WORLD_MARKET_PAUSE` để dừng duyệt hoàn. Không dùng lệnh SQL thay đổi số dư. Phiếu giao vật phẩm nhầm cần điều tra riêng.
+
+**Đọc cảnh báo.** `index.history` trong báo cáo lấy ba tuần trọn vẹn gần nhất tính từ thứ hai theo UTC. Báo cáo tính cung ròng trên số người có lệnh chợ, số tin, tỷ lệ bán trong các lô đã đóng và giá giỏ bằng tổng trung vị giá đơn vị từng loại. Mỗi bên chỉ được góp vào trung vị một lần mỗi loại mỗi tuần. `warning: null` khi có loại chưa đủ 30 giao dịch độc lập mỗi tuần. `true` khi đủ mẫu và giá giỏ tăng trên 15% hai tuần liên tiếp. Xem kỹ nguồn phát, tỷ lệ bán và giỏ theo loại trước khi thử điều chỉnh. Không tự sửa giá.
+- `WORLD_SUPPORT_IDS` là danh sách UUID phân tách bằng dấu phẩy. Mặc định không cấp quyền. Để xử lý báo cáo, cần đăng nhập mới trong 10 phút. Sau khi thay danh sách, khởi động lại có kiểm soát. Bảng tin chỉ dùng câu soạn sẵn. Kênh chữ tự do chưa mở.

@@ -8,7 +8,13 @@ import { docker, serve, temporaryDatabase, until } from './world-fixture.mjs';
 import { decodeFrame } from '../../src/world/wire.ts';
 import { unpack } from '../../src/world/protocol.ts';
 
-export async function launch({ serverBundle, webDir = 'artifacts/world-web', invite } = {}) {
+export async function launch({
+  serverBundle,
+  webDir = process.env.HK_WORLD_WEB_DIR || 'artifacts/world-web',
+  invite,
+  features,
+  provider,
+} = {}) {
   const webImage = process.env.HK_WORLD_WEB_IMAGE;
   const image = webImage ? process.env.HK_WORLD_IMAGE : undefined;
   if (webImage) assert(image && !serverBundle, 'Pass both images and use an uninstrumented browser test');
@@ -50,7 +56,7 @@ export async function launch({ serverBundle, webDir = 'artifacts/world-web', inv
     socket.close();
     await once(socket, 'close');
     const origin = 'http://127.0.0.1:' + port;
-    server = await serve(db, { origin, path: serverBundle, image, invite });
+    server = await serve(db, { origin, path: serverBundle, image, invite, features, provider });
     const proxy = { '/world/': { target: server.api, ws: true } };
     if (webImage) {
       nginx = docker(
@@ -161,7 +167,33 @@ export async function launch({ serverBundle, webDir = 'artifacts/world-web', inv
           player.self = [...player.slots.values()].find((a) => a.id === player.me);
         }),
       );
-      player.shot = async (name) => page.screenshot({ path: folder + '/' + name + '.jpg', quality: 92 });
+      // Without a GPU each drawn frame takes about a second. HK_STILL skips drawing except for pictures.
+      // The page, its input and the connection keep running, only what a player sees between two pictures is not tested.
+      const draw = (on) =>
+        page.evaluate(
+          (on) =>
+            new Promise((r) => {
+              window.__still = !on;
+              requestAnimationFrame(() => requestAnimationFrame(r));
+            }),
+          on,
+        );
+      if (process.env.HK_STILL)
+        await page.addInitScript(() => {
+          window.__still = true;
+          const gl = WebGL2RenderingContext.prototype;
+          for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
+            const call = gl[k];
+            gl[k] = function (...args) {
+              if (!window.__still) call.apply(this, args);
+            };
+          }
+        });
+      player.shot = async (name) => {
+        if (process.env.HK_STILL) await draw(true);
+        await page.screenshot({ path: folder + '/' + name + '.jpg', quality: 92 });
+        if (process.env.HK_STILL) await draw(false);
+      };
       if (prepare) await prepare(page);
       if (lobby) {
         await page.goto(origin);

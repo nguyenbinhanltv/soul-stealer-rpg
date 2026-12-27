@@ -1,0 +1,560 @@
+/** A year with the live rules, for swordsmen who do what "Việc kế" tells them.
+ * Rewards, prices, doors and goals come from the game. The number of kills in a minute, the share finished by flying
+ * swords and the length of a dungeon come from the measured solo runs. Walking, reading, waiting for a camp and the
+ * choices of real people are not in here, so this shows gaps and gluts, never how many players come back. */
+import { strict as assert } from 'node:assert';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
+import { createServer } from 'vite';
+
+const { values } = parseArgs({
+  options: { days: { type: 'string', default: '365' }, seeds: { type: 'string', default: '5' } },
+});
+const days = Number(values.days),
+  seeds = Number(values.seeds);
+assert(Number.isInteger(days) && days > 0 && days <= 730 && Number.isInteger(seeds) && seeds > 0 && seeds <= 20);
+
+const loader = await createServer({
+  configFile: false,
+  server: { middlewareMode: true, watch: null, hmr: false },
+  optimizeDeps: { noDiscovery: true },
+});
+const load = (f) => loader.ssrLoadModule('/src/world/' + f + '.ts');
+const [
+  build,
+  journey,
+  agendaModule,
+  progress,
+  trials,
+  arts,
+  story,
+  workshop,
+  runs,
+  merits,
+  shore,
+  animals,
+  teaching,
+  heritage,
+] = await Promise.all(
+  [
+    'build',
+    'journey',
+    'agenda',
+    'progression',
+    'realmTrials',
+    'arts',
+    'story',
+    'workshop',
+    'runs',
+    'merits',
+    'shore',
+    'animals',
+    'teaching',
+    'heritage',
+  ].map(load),
+).finally(() => loader.close());
+const { craft, flag, freshHero, grant, recipes } = build;
+const { applyField, features, journeyCommand, unlock, wantsField } = journey;
+const { places, marks } = shore;
+
+const day = 86400000;
+const killsPerMinute = 15; // between the 14 and 17 of the two solo routes
+const bladeShare = [0.27, 0.09]; // sword I and sword II
+const dungeonMinutes = 3.5; // one guardian, twice the time of the bot that never misses a guard
+
+function dice(seed) {
+  let state = seed;
+  return () => (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 2 ** 32;
+}
+const profiles = {
+  '10 phút': { minutes: 10 },
+  '20 phút': { minutes: 20 },
+  '40 phút': { minutes: 40 },
+  '60 phút': { minutes: 60 },
+  '40 phút, 5 ngày/tuần': { minutes: 40, rest: 2 / 7 },
+  '40 phút, bãi đông, hụt cổng': { minutes: 40, pace: 0.75, gate: 0 },
+  '40 phút, nghỉ ngày 31–60': { minutes: 40, away: [31, 60] },
+};
+
+function live(name, seed) {
+  const plan = profiles[name],
+    random = dice(seed * 7919 + name.length * 131),
+    h = freshHero('An');
+  unlock(h, [...features], 0);
+  const j = h.journey,
+    b = j.bench;
+  const seen = {},
+    gains = [],
+    flow = { ash: 0, spent: 0, crystals: 0 };
+  let now = Date.UTC(2027, 0, 1),
+    today = 0,
+    played = 0,
+    serial = 0;
+  const once = (key) => {
+    if (key in seen) return;
+    seen[key] = { day: today, played: Math.round(played) };
+    gains.push(today);
+  };
+  const site = (id, area = 'shore') => ({ ...marks(area)[id], area });
+  const say = (command, where) => journeyCommand(h, where, command, now);
+  const shop = (command) => {
+    const before = h.ash;
+    const text = say('shop:' + command, { ...places.forge, area: 'shore' });
+    flow.spent += before - h.ash;
+    return text;
+  };
+  const pay = (r) => {
+    const before = h.ash;
+    grant(h, { source: 's' + ++serial, ...r }, random);
+    story.storyLoot(h, r);
+    heritage.echoLoot(h, r);
+    arts.artLoot(h, r);
+    // Winning the same dare again is a counter, not something new.
+    merits.meritLoot(h, r);
+    for (const [i, n] of h.journey.merits.won.entries()) if (n) once('Thử thách ' + merits.dares[i][0]);
+    flow.ash += h.ash - before;
+  };
+  function hunt(minutes) {
+    const pair = h.presets[h.active].pair,
+      kills = Math.round(minutes * killsPerMinute * (plan.pace ?? 1));
+    for (let i = 0; i < kills; i++) {
+      const roll = random();
+      const camp = Math.floor(random() * 6);
+      pay({
+        kind: 'mob',
+        camp,
+        study: { camp, ticks: 300, hits: 0, lamp: true, art: arts.equippedArt(h)?.art ?? 'none' },
+        family: roll < bladeShare[0] ? pair[0] : roll < bladeShare[0] + bladeShare[1] ? pair[1] : undefined,
+        pet: j.stable?.pet && i % 75 === 0 ? j.stable.pet : undefined,
+      });
+    }
+    // One gate in twenty minutes replaces the forty kills made while it stands.
+    if (random() < (minutes / 20) * (plan.gate ?? 1) && h.rootKnown) pay({ kind: 'gate', family: pair[0] });
+    played += minutes;
+  }
+  const field = (kind, extra = {}) => {
+    const e = { id: 'a', source: 'f' + ++serial, kind, ...extra };
+    if (wantsField(h, e)) applyField(h, e);
+  };
+  function gather(minutes) {
+    for (let t = 0; t < minutes; t += 1.5) {
+      const i = workshop.deposits.findIndex((d, k) => d.area === 'shore' && !((b.due[k] ?? 0) > now));
+      if (i >= 0) shop0('gather:' + i, workshop.deposits[i].id);
+      now += 90000;
+      hunt(1);
+      played += 0.5;
+    }
+  }
+  const shop0 = (command, id) => say('shop:' + command, site(id));
+  /** Do what the plan names. Returns the minutes used. */
+  function act(step, left) {
+    const use = Math.min(step.minutes, left);
+    if (step.kind === 'realm') {
+      const door = progress.doors[j.book.passed],
+        trial = j.book.trials[door.id];
+      if (trial.steps.length === door.hints.length) {
+        say('door:' + door.id, site('shrine'));
+        once('Vào ' + progress.profile(h).name + ' · phá cảnh');
+      } else
+        while (trial.steps.length < door.hints.length) {
+          const n = trial.steps.length,
+            s = trial.stage;
+          say(['lesson', door.id, n, s, trials.drills[door.id][n][s][2]].join(':'), site('dummy'));
+        }
+      if (trial.steps.length === door.hints.length) once('Bài ' + door.name);
+    } else if (step.kind === 'goal') {
+      const g = merits.goalState(h);
+      if (g.ready) {
+        say('merit:claim', site('dock'));
+        once('Mục tiêu ' + merits.goalsDone(j.merits));
+      } else if (!g.current) say('merit:goal:' + ['hunt', 'craft', 'dock'][Math.floor(random() * 3)], site('dock'));
+      else if (g.current.path === 'craft') gather(use);
+      else if (g.current.path === 'dock') chores(use);
+      else hunt(use);
+    } else if (step.kind === 'page') {
+      const m = merits.marksOf(h);
+      say('merit:page:' + m + ':0', site('dock'));
+      once('Trang dấu ' + m);
+    } else if (step.kind === 'recipe') {
+      if (!h.rootKnown) {
+        if (h.xp < 40) hunt(use);
+        else {
+          craft(h, 'focus');
+          once('Chọn gốc');
+        }
+      } else {
+        if (step.minutes > 2) hunt(Math.max(0, use - 2));
+        const id =
+          Object.keys(recipes).find((k) => step.title.endsWith(recipes[k][2])) ??
+          (step.title.includes('vũ khí') ? 'sun' : 'coal');
+        const [xp, ash] = recipes[id];
+        if (h.xp >= xp && h.ash >= ash) {
+          craft(h, id);
+          flow.spent += ash;
+          once('Rèn ' + recipes[id][2]);
+        }
+      }
+    } else if (step.kind === 'story') {
+      const n = j.story.choices.length,
+        order = {
+          0: ['shrine'],
+          1: ['bridge', 'bamboo'],
+          2: ['gate', 'ferry'],
+          3: ['lake'],
+          4: ['warden', 'kiln'],
+          5: ['palace'],
+        }[n];
+      hunt(use * 0.6);
+      if (n === 0) {
+        field('cut');
+        j.story.reeds = 3;
+      }
+      const next = order.find((q) => !h.quests.includes(q));
+      if (next === 'warden') pay({ kind: 'boss', untouched: random() < 0.1 });
+      else if (next === 'kiln' || next === 'palace') return dungeon(next, left);
+      else if (next) flag(h, next);
+      if (n === 3 && h.quests.includes('lake') && !j.story.oath) say('story:oath:bell', site('shrine', 'lake'));
+      const goal = story.storyGoal(h),
+        stop = story.journal[n].stop;
+      if (goal === stop) {
+        say('story:choose:' + n + ':' + Math.floor(random() * 2), site(stop.id, stop.area));
+        once('Chương ' + (n + 1));
+      }
+    } else if (step.kind === 'side') {
+      const i = j.story.choices.findIndex((_, k) => !j.story.side.includes(k)),
+        s = story.journal[i].side;
+      hunt(use * 0.5);
+      say('story:side:' + i, site(s.id, s.area));
+      once('Việc phụ ' + (i + 1));
+    } else if (step.kind === 'home') {
+      const n = j.heritage.lamps ?? 0;
+      say('memory:lamp:' + n, site('dock'));
+      flow.spent += heritage.lampPrice(n);
+      once('Đèn ' + (n + 1));
+    } else if (step.kind === 'forge' && step.title.startsWith('Rèn ')) {
+      if (step.minutes > 2) hunt(Math.max(0, use - 2));
+      const id = Object.keys(workshop.gearNames).find((k) => step.title.endsWith(workshop.gearNames[k]));
+      if (h.ash >= recipes[id][1]) {
+        craft(h, id);
+        craft(h, id === 'mist' ? 'sun' : id === 'pearl' ? 'coal' : id);
+        flow.spent += recipes[id][1];
+        once('Rèn ' + recipes[id][2]);
+      }
+    } else if (step.kind === 'forge') {
+      if (step.minutes > 2) hunt(Math.max(0, use - 2));
+      smith();
+    } else if (step.kind === 'job') {
+      gather(use);
+      bench();
+    } else if (step.title === 'So hai lần thử') {
+      if (step.pin === 'forge') say('art:set:' + (arts.equippedArt(h) ? 'none' : 'body') + ':0', site('forge'));
+      hunt(use);
+      const tries = Object.values(j.arts.studies);
+      if (tries.some((s) => s.art !== 'none' && tries.some((o) => o.art === 'none' && o.camp === s.camp))) once(step.title);
+    } else if (step.title === 'Lưu một thế luyện') {
+      say('art:save:body:1', site('dummy'));
+      once(step.title);
+    } else if (step.title === 'Trả lời người lái đò') {
+      say('art:aid', site('dummy'));
+      once(step.title);
+    } else if (step.kind === 'art') {
+      const a = arts.paths.find((p) => !arts.trained(j.arts, p));
+      if (a) {
+        const n = j.arts.lessons[a];
+        say(['art:study', a, n, arts.drills[a][n][3]].join(':'), site('dummy'));
+        if (arts.trained(j.arts, a)) once('Học ' + arts.titles[a]);
+      } else {
+        const v = arts.paths.find((p) => !j.arts.alternate.includes(p));
+        say(['art:reverse', v, j.arts.lessons[v], arts.reverse[v][3]].join(':'), site('dummy'));
+        once('Biến thể ' + arts.titles[v]);
+      }
+    } else if (step.kind === 'dojo') {
+      const form = j.school.best.findIndex((t) => !t);
+      if (random() < 0.5) {
+        teaching.solveLesson(h, {
+          id: 'a',
+          attempt: 'x',
+          ticks: 900,
+          lesson: { v: 1, form, tip: 0, loan: 'base', key: 'npc' },
+        });
+        once('Tự giải ' + teaching.forms[form]);
+      }
+    } else if (step.kind === 'run') return dungeon(step.title === 'Lò chìm' ? 'kiln' : 'palace', left);
+    else if (step.kind === 'pet') {
+      const s = j.stable;
+      const want = ['fox', 'horse', 'bird', 'deer'].find((k) => !s.owned.includes(k) && step.title === animals.stable[k]);
+      if (want) {
+        if (want === 'horse') say('pet:trail', site('bridge'));
+        if (want === 'deer') workshop.add(b, 'reins', 1, true);
+        try {
+          say(
+            'pet:' + want,
+            { fox: site('bridge'), horse: site('ferry'), bird: site('shrine', 'lake'), deer: site('shrine', 'lake') }[want],
+          );
+          once('Đón ' + animals.stable[want]);
+        } catch {
+          hunt(use); // a side story is still missing
+        }
+      } else {
+        const was = animals.grade(s, s.pet ?? s.mount);
+        hunt(use);
+        if (animals.grade(s, s.pet ?? s.mount) > was) once(animals.stable[s.pet ?? s.mount] + ' bậc ' + (was + 1));
+      }
+    } else if (step.kind === 'memory') {
+      hunt(use * 0.6);
+      const m = j.heritage,
+        had = m.keeps.length;
+      if (!m.keeps.includes(0)) {
+        for (const k of ['cut', 'lure', 'guard']) field(k, { place: 'camp0' });
+        if (Object.keys(m.bamboo.first).length && build.presetCount(h) > 1) {
+          h.active = 1 - Math.min(1, h.active);
+          pay({ kind: 'mob', camp: Number(Object.keys(m.bamboo.first)[0]) });
+          h.active = 0;
+        }
+      } else if (!m.keeps.includes(1)) for (const winter of [true, false]) field('light', { winter });
+      else dungeon(m.keeps.includes(2) ? 'palace' : 'kiln', left);
+      if (m.keeps.length > had) once('Kỷ vật ' + m.keeps.length);
+    } else if (step.kind === 'mastery') {
+      const f = ['slash', 'pierce', 'crush'].find(
+        (k) =>
+          (h.mastery[k] >= 48 && !h.quests.includes('test-' + k)) ||
+          (h.mastery[k] >= 960 && !h.quests.includes('master-' + k)),
+      );
+      if (f) {
+        pay({ kind: 'lesson', family: f });
+        once(build.familyName[f] + (h.mastery[f] >= 960 ? ' nét mực' : ' bài đầu'));
+      } else hunt(use);
+    } else if (step.kind === 'work') chores(use);
+    else if (step.title === 'Chọn thử thách') {
+      const n = j.merits.won.findIndex((n, i) => !n && (i !== 1 || h.quests.includes('lake')));
+      if (n >= 0) say('merit:dare:' + n + (n ? '' : ':' + h.presets[h.active].pair[0]), site('dock'));
+    } else if (step.kind === 'dare' && j.merits.dare?.kind === 1) {
+      hunt(use * 0.6);
+      pay({ kind: 'boss', untouched: random() < 0.1 });
+    } else hunt(use);
+    return use;
+  }
+  function chores(minutes) {
+    hunt(minutes);
+    for (let t = 0; t < minutes; t += 5) {
+      // One job in five minutes, the one the plan names. Its blows, trees and crossing are taken as done on the way.
+      const i = story.nextWork(h) ?? 0;
+      if (i === 0) {
+        for (const k of ['cut', 'lure']) field(k);
+        j.story.reeds = 3;
+      }
+      if (i === 1) for (let n = 0; n < 5; n++) field('guard', { place: 'camp' + (n % 2) });
+      if (i === 2) field('light', { winter: false });
+      if (!story.workReady(h, i)) continue;
+      const stop = story.repeatGoal(h, i),
+        before = story.carved(j.story, i);
+      say('story:work:' + i + ':' + j.story.records[i], site(stop.id, stop.area));
+      if (story.carved(j.story, i) > before) once('Khắc ' + story.carvings[i][before][0]);
+    }
+  }
+  function dungeon(kind, left) {
+    const need = runs.allowed(h, kind);
+    if (need) {
+      hunt(Math.min(10, left));
+      return Math.min(10, left);
+    }
+    const spec = runs.expeditions[kind];
+    let used = 0;
+    while (used + dungeonMinutes <= left) {
+      const saved = runs.ticketFor(h, kind, now),
+        step = saved?.step ?? 0;
+      const ticket = {
+        v: 1,
+        kind,
+        hard: false,
+        seed: 1,
+        id: saved?.id ?? kind + ++serial,
+        step,
+        members: ['a'],
+        expires: saved?.expires ?? now + runs.ticketHours * 3600000,
+      };
+      const before = h.ash;
+      runs.passage(h, 'a', { ticket, won: false, earned: [] });
+      runs.passage(h, 'a', {
+        ticket,
+        won: true,
+        earned: ['a'],
+        ending: 'bell',
+        proof: { a: { ticks: 6000, hits: 2, solved: true, defended: true } },
+      });
+      flow.ash += h.ash - before;
+      used += dungeonMinutes;
+      played += dungeonMinutes;
+      if (step === spec.bosses.length - 1) {
+        once('Vượt ' + spec.name);
+        if (kind === 'palace' && j.heritage.stone && !j.heritage.keeps.includes(3)) say('memory:light', site('dock'));
+        break;
+      }
+    }
+    if (!used) hunt(left);
+    return used || left;
+  }
+  function smith() {
+    for (let guard = 0; guard < 30; guard++) {
+      const worn = (x) => [h.active, 0, 1, 2].findIndex((i) => Object.values(b.refs[i]).some((r) => r.id === x.id)) >>> 0;
+      const it = b.items.filter((x) => x.level < 9).sort((x, y) => worn(x) - worn(y) || x.level - y.level)[0];
+      if (!it || !workshop.canWork(h)) return;
+      if (it.level >= 2 && !b.learned) shop('lesson:blank');
+      if (it.level === 8 && !b.proof) field('temper');
+      const q = workshop.upgrade(h, it),
+        lack = q.blanks - workshop.total(b, 'blank');
+      if (lack > 0 && h.ash >= q.ash + 15 * lack) for (let i = 0; i < lack; i++) shop('buy:blank:1');
+      if (workshop.upgrade(h, it).missing.length) return;
+      shop(['raise', it.id, it.revision].join(':'));
+      flow.crystals += q.crystals;
+      once(workshop.gearNames[it.model] + ' +' + it.level);
+    }
+  }
+  function bench() {
+    for (let k = 0; k < 3; k++) {
+      const g = b.grades[k] + 1;
+      if (g > 3) continue;
+      const proof = k * 4 + g - 1;
+      if (proof % 4 && workshop.total(b, workshop.techniques[proof].id) < 1)
+        try {
+          for (let guard = 0; guard < 3; guard++) shop('make:' + proof + ':1');
+        } catch {
+          /* materials are still missing */
+        }
+      if (k === 2)
+        try {
+          shop('make:8:5');
+        } catch {
+          /* no ore or bamboo */
+        }
+      try {
+        shop('learn:' + k + ':' + g);
+        once(workshop.jobs[k] + ' bậc ' + g);
+      } catch {
+        /* not enough work yet */
+      }
+    }
+  }
+
+  let empty = 0,
+    sessions = 0,
+    idle = 0,
+    longest = 0,
+    lastGain = 0;
+  const snapshots = {};
+  for (today = 1; today <= days; today++) {
+    now = Date.UTC(2027, 0, today, 13);
+    if (plan.rest && random() < plan.rest) continue;
+    if (plan.away && today >= plan.away[0] && today <= plan.away[1]) continue;
+    sessions++;
+    const count = gains.length,
+      rank = progress.profile(h).title;
+    let left = plan.minutes;
+    const steps = agendaModule.sitting(h, plan.minutes, now);
+    if (!steps.length) idle++;
+    for (const step of steps) if (left > 0) left -= Math.max(1, act(step, left));
+    if (left > 0) hunt(left);
+    smith();
+    const title = progress.profile(h).title;
+    if (title !== rank) once(title);
+    if (gains.length === count) empty++;
+    else {
+      longest = Math.max(longest, sessions - lastGain);
+      lastGain = sessions;
+    }
+    if ([1, 7, 30, 90, 180, 365].includes(today))
+      snapshots[today] = {
+        title,
+        xp: h.xp,
+        ash: h.ash,
+        crystals: b.issued - b.spent,
+        gear: b.items
+          .filter((x) => b.refs[0].weapon?.id === x.id || b.refs[0].charm?.id === x.id)
+          .map((x) => '+' + x.level)
+          .join(' '),
+        chapters: j.story.choices.length,
+        goals: merits.goalsDone(j.merits),
+        gains: gains.length,
+      };
+  }
+  assert.equal(idle, 0, name + ' had a sitting without a next step');
+  return {
+    name,
+    seed,
+    seen,
+    snapshots,
+    sessions,
+    empty,
+    longest: Math.max(longest, sessions - lastGain),
+    flow,
+    xp: h.xp,
+    ash: h.ash,
+  };
+}
+
+const at = (list, q) => [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(q * list.length))];
+const lives = [];
+for (const name of Object.keys(profiles)) for (let s = 1; s <= seeds; s++) lives.push(live(name, s));
+const plus9 = (all) => {
+  const d = at(
+    all.map((l) => Math.max(...['Nhật kiếm +9', 'Bùa lửa +9'].map((k) => l.seen[k]?.day ?? Infinity))),
+    0.5,
+  );
+  return Number.isFinite(d) ? d : '—';
+};
+const table = Object.keys(profiles).map((name) => {
+  const all = lives.filter((l) => l.name === name);
+  const when = (key) => {
+    const list = all.map((l) => l.seen[key]?.day ?? Infinity),
+      d = at(list, 0.5);
+    return Number.isFinite(d) ? d : '—';
+  };
+  return {
+    'Nhịp chơi': name,
+    'Nội Kình': when('Vào Nội Kình · phá cảnh'),
+    'Minh Tâm': when('Vào Minh Tâm · phá cảnh'),
+    'Quy Chân': when('Vào Quy Chân · phá cảnh'),
+    'Hai món +9': plus9(all),
+    'Buổi không mốc mới':
+      Math.round(
+        100 *
+          at(
+            all.map((l) => l.empty / l.sessions),
+            0.5,
+          ),
+      ) + '%',
+    'Chuỗi dài nhất p50': at(
+      all.map((l) => l.longest),
+      0.5,
+    ),
+    'Chuỗi dài nhất p90': at(
+      all.map((l) => l.longest),
+      0.9,
+    ),
+    'Tro kiếm': at(
+      all.map((l) => l.flow.ash),
+      0.5,
+    ),
+    'Tro tiêu': at(
+      all.map((l) => l.flow.spent),
+      0.5,
+    ),
+  };
+});
+console.table(table);
+for (const name of Object.keys(profiles)) {
+  const one = lives.find((l) => l.name === name);
+  console.log('\n' + name);
+  console.table(one.snapshots);
+}
+mkdirSync('artifacts/world-play', { recursive: true });
+writeFileSync(
+  'artifacts/world-play/years.json',
+  JSON.stringify({ days, seeds, killsPerMinute, bladeShare, dungeonMinutes, table, lives }, null, 1),
+);
+// Sittings in a row without anything new, in any life. Twenty seeds stayed at or below 18, 20, 9 and 7.
+if (days <= 365)
+  for (const [name, most] of Object.entries({ '10 phút': 22, '20 phút': 24, '40 phút': 11, '60 phút': 9 }))
+    for (const l of lives.filter((l) => l.name === name))
+      assert(l.longest <= most, name + ', seed ' + l.seed + ': ' + l.longest + ' sittings in a row without anything new');
+console.log('Simulated ' + lives.length + ' years. No real player is in these numbers.');

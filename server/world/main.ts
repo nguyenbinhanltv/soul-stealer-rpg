@@ -1,15 +1,26 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { VERSION } from '../../src/world/protocol';
+import { accountName, summary } from './accounts';
+import { SignIn } from './identity';
+import { RuleError } from '../../src/world/rules';
 import { WorldGame } from './game';
 import { WorldStore } from './store';
 import { forkRegion, percentile, runRegion } from './host';
+import { address as addressOf, Budget, Slots } from './limits';
 
 if (process.argv[2] === '--region' && process.send) runRegion();
 else await gateway();
 
 async function gateway() {
-  const { WORLD_DB, WORLD_ORIGIN, WORLD_HOST = '127.0.0.1', WORLD_PORT = '8092', WORLD_LIMIT = '20', WORLD_INVITE } = process.env;
+  const {
+    WORLD_DB,
+    WORLD_ORIGIN,
+    WORLD_HOST = '127.0.0.1',
+    WORLD_PORT = '8092',
+    WORLD_LIMIT = '20',
+    WORLD_INVITE,
+  } = process.env;
   if (!WORLD_DB || !WORLD_ORIGIN) throw Error('Set WORLD_DB and WORLD_ORIGIN');
   if (!Number.isSafeInteger(Number(WORLD_LIMIT)) || Number(WORLD_LIMIT) < 1)
     throw Error('WORLD_LIMIT must be a positive integer');
@@ -22,13 +33,20 @@ async function gateway() {
     if (!ending) process.exit(1);
     process.exitCode = 1;
   };
-  const store = new WorldStore(WORLD_DB, fail);
+  const store = new WorldStore(WORLD_DB, fail, process.env.WORLD_FEATURES, process.env.WORLD_PREVIEW_IDS);
   await store.open();
   const game = new WorldGame(store, fail, Number(WORLD_LIMIT), forkRegion);
   await game.open();
+  const signIn = new SignIn(origin);
   const online = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });
   const cookie = (r: IncomingMessage) => r.headers.cookie?.match(/(?:^|; *)hk_world=([a-f0-9]{64})(?:;|$)/)?.[1] ?? '';
-  let remaining = 100;
+  const header = process.env.WORLD_ADDRESS_HEADER;
+  // Changes, then everything that asks who a cookie belongs to. A journal left open asks again after every reward.
+  const changes = new Budget(100),
+    visits = new Budget(600),
+    // Wrong invitations and codes count together, wherever they come from. Players who are already in are not held up.
+    guesses = new Budget(100);
+  const reads = new Slots(16);
   let lastCpu = process.cpuUsage(),
     lastTime = performance.now();
   const http = createServer(async (req, res) => {
@@ -79,26 +97,123 @@ async function gateway() {
           '; Path=/world; HttpOnly; SameSite=Strict' +
           (origin.startsWith('https:') ? '; Secure' : ''),
       );
+    const wrong = (error: string) => {
+      guesses.take('');
+      return reply({ error }, 403);
+    };
+    const loginKey = req.headers.cookie?.match(/(?:^|; *)hk_login=([a-f0-9]{64})(?:;|$)/)?.[1] ?? '';
+    const setLogin = (key: string) =>
+      res.appendHeader(
+        'Set-Cookie',
+        'hk_login=' +
+          key +
+          '; Max-Age=' +
+          (key ? 600 : 0) +
+          '; Path=/world; HttpOnly; SameSite=Lax' +
+          (origin.startsWith('https:') ? '; Secure' : ''),
+      );
     try {
-      if (req.method === 'GET' && req.url === '/world/journal') {
-        const journal = cookie(req) && (await store.journal(cookie(req)));
-        return journal ? reply(journal) : reply({}, 401);
+      if (req.method === 'GET' && req.url?.startsWith('/world/identity/return?')) {
+        res.setHeader('Referrer-Policy', 'no-referrer');
+        let success = false;
+        try {
+          await signIn.complete(loginKey, new URL(req.url, origin));
+          success = true;
+        } catch {
+          /* keep the guest and discard token errors */
+        }
+        res.writeHead(303, { Location: success ? '/?world' : '/?world&login=retry' });
+        res.end();
+        return;
+      }
+      const from = addressOf(req, header);
+      if (req.method === 'GET' && !visits.take(from)) return reply({}, 429);
+      const book = req.method === 'GET' && /^\/world\/journal(?:\?before=(\d{1,15}))?$/.exec(req.url ?? '');
+      if (book) {
+        const journal = cookie(req) && (await reads.run(() => store.journal(cookie(req), book[1] ? Number(book[1]) : undefined)));
+        return journal ? reply({ ...journal, provider: signIn.label }) : reply({}, 401);
       }
       if (req.url !== '/world/session') return reply({}, 404);
       if (req.method === 'GET') {
-        const a = cookie(req) && (await store.lookup(cookie(req)));
-        return reply({ name: a ? a.hero.name : null, invite: !!WORLD_INVITE, v: VERSION });
+        const a = cookie(req) && (await reads.run(() => store.lookup(cookie(req))));
+        const proof = signIn.proof(loginKey, cookie(req));
+        let pending;
+        if (proof) {
+          const target = await store.owner(proof.who);
+          if (proof.expected !== undefined && proof.expected !== (target?.id ?? null)) {
+            signIn.discard(loginKey);
+            return reply({ name: a ? a.hero.name : null, invite: !!WORLD_INVITE, v: VERSION, provider: signIn.label });
+          }
+          proof.expected = target?.id ?? null;
+          pending = { target: target?.hero, current: a ? summary(a.hero, a.place) : undefined };
+        }
+        return reply({
+          name: a ? a.hero.name : null,
+          invite: !!WORLD_INVITE,
+          v: VERSION,
+          provider: signIn.label,
+          pending,
+          linked: a ? a.hero.linked : undefined,
+        });
       }
-      if (req.method !== 'POST' || req.headers.origin !== origin || !req.headers['content-type']?.startsWith('application/json'))
+      if (
+        req.method !== 'POST' ||
+        req.headers.origin !== origin ||
+        !req.headers['content-type']?.startsWith('application/json')
+      )
         return reply({}, 403);
-      if (--remaining < 0) return reply({}, 429);
+      if (!changes.take(from)) return reply({}, 429);
       let raw = '';
       for await (const chunk of req) {
         raw += chunk;
         if (raw.length > 512) return reply({}, 413);
       }
-      const { name, invite, action, code } = JSON.parse(raw) ?? {};
+      const { name, invite, action, code, device } = JSON.parse(raw) ?? {};
       const current = cookie(req);
+      if (action === 'signin' || action === 'link') {
+        if (!signIn.label) return reply({ error: 'Chưa cấu hình đăng nhập.' }, 503);
+        const active = current && (await reads.run(() => store.lookup(current)));
+        if (action === 'link' ? !active || active.device : !!active)
+          return reply({ error: 'Phiên vừa thay đổi. Hãy tải lại.' }, 409);
+        signIn.discard(loginKey);
+        try {
+          if (!active && current) setCookie('');
+          const start = await signIn.begin(active ? current : '', from);
+          setLogin(start.key);
+          return reply({ url: start.url });
+        } catch {
+          return reply({ error: 'Tạm thời không đăng nhập được. Kiếm sĩ khách vẫn dùng được.' }, 503);
+        }
+      }
+      if (action === 'discard') {
+        signIn.discard(loginKey);
+        setLogin('');
+        return reply({ ok: true });
+      }
+      if (action === 'confirm') {
+        const proof = signIn.proof(loginKey, current);
+        if (!proof || proof.expected === undefined) return reply({ error: 'Xác nhận đã hết hạn. Đăng nhập lại.' }, 409);
+        const creating = !proof.expected && !current;
+        if (creating && WORLD_INVITE && invite !== WORLD_INVITE) return wrong('Mã mời không đúng');
+        if (creating && (typeof name !== 'string' || !/^([\p{L}\p{M}0-9 _-]){2,18}$/u.test(name.trim())))
+          return reply({ error: 'Tên cần 2–18 chữ hoặc số' }, 400);
+        signIn.discard(loginKey);
+        const data = await store.login(
+          { who: proof.who, current, expected: proof.expected, label: accountName(req.headers['user-agent']) },
+          creating ? name.trim() : undefined,
+        );
+        if (data.prior) game.revoke(data.prior);
+        setCookie(data.token);
+        setLogin('');
+        return reply({ ok: true });
+      }
+      if (action === 'revoke' && current && typeof device === 'string' && device) {
+        const removed = await store.endDevice(current, device);
+        if (!removed) return reply({ error: 'Thiết bị không còn phiên.' }, 409);
+        game.revoke(removed.id, removed.device);
+        if (removed.current) setCookie('');
+        return reply({ ok: true, out: removed.current });
+      }
       if (action === 'issue' || action === 'cancel') {
         const data = current && (await store.recovery(current, action === 'issue'));
         return data ? reply(data) : reply({ error: 'Phiên đã hết hạn' }, 401);
@@ -111,27 +226,29 @@ async function gateway() {
             { error: logout ? 'Hãy lưu mã khôi phục trước khi đăng xuất.' : 'Phiên đã hết hạn. Hãy tải lại trang.' },
             401,
           );
-        if (logout) game.revoke(data.id);
+        if (logout) game.revoke(data.id, data.device);
         setCookie(logout ? '' : current);
         return reply({ name: logout ? null : data.name });
       }
-      if (current && (await store.lookup(current))) return reply({ error: 'Đã có nhân vật trên thiết bị này.' }, 409);
+      if (current && (await reads.run(() => store.lookup(current)))) return reply({ error: 'Đã có nhân vật trên thiết bị này.' }, 409);
+      if (guesses.spent('')) return reply({}, 429);
       if (action === 'restore') {
         const value = typeof code === 'string' ? code.replace(/[\s-]/g, '').toLowerCase() : '';
         const data = /^[a-f0-9]{32}$/.test(value) && (await store.redeem(value));
-        if (!data) return reply({ error: 'Mã đã dùng, hết hạn hoặc không đúng.' }, 403);
+        if (!data) return wrong('Mã đã dùng, hết hạn hoặc không đúng.');
         game.revoke(data.id);
         setCookie(data.token);
         return reply({ name: data.name });
       }
       if (action !== undefined) return reply({}, 400);
-      if (WORLD_INVITE && invite !== WORLD_INVITE) return reply({ error: 'Mã mời không đúng' }, 403);
+      if (WORLD_INVITE && invite !== WORLD_INVITE) return wrong('Mã mời không đúng');
       if (typeof name !== 'string' || !/^([\p{L}\p{M}0-9 _-]){2,18}$/u.test(name.trim()))
         return reply({ error: 'Tên cần 2–18 chữ hoặc số' }, 400);
       const token = await store.create(name.trim());
       setCookie(token);
       reply({ name: name.trim() });
     } catch (e) {
+      if (e instanceof RuleError) return reply({ error: e.message }, 409);
       reply({}, e instanceof SyntaxError ? 400 : 503);
     }
   });
@@ -148,7 +265,8 @@ async function gateway() {
         !cookie(req)
       )
         return socket.destroy();
-      const a = await store.lookup(cookie(req));
+      if (!visits.take(addressOf(req, header))) return socket.destroy();
+      const a = await reads.run(() => store.lookup(cookie(req)));
       if (ending || !a || socket.destroyed) return socket.destroy();
       online.handleUpgrade(req, socket, head, (ws) => {
         ws.on('error', () => ws.terminate());
@@ -159,9 +277,6 @@ async function gateway() {
     }
   });
   const clock = setInterval(() => game.tick(), 100);
-  const reset = setInterval(() => {
-    remaining = 100;
-  }, 60000);
   http.listen(Number(WORLD_PORT), WORLD_HOST, () => {
     const address = http.address();
     if (address && typeof address !== 'string') console.log('Hồn Kiếm · World ready on ' + WORLD_HOST + ':' + address.port);
@@ -170,7 +285,6 @@ async function gateway() {
     if (ending) return;
     ending = true;
     clearInterval(clock);
-    clearInterval(reset);
     http.close();
     // Half-open peers may never finish the close handshake. Bound only the network drain,
     // leaving the region checkpoints and database queue free to finish.

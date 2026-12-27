@@ -1,0 +1,117 @@
+import type { Hero } from './build';
+import { requireRule } from './rules';
+
+export const realms = [
+  ['Nhập Môn', 0, 40, 180],
+  ['Luyện Cốt', 480, 1200, 2880],
+  ['Thông Mạch', 6000, 8000, 10000],
+  ['Nội Kình', 12000, 14000, 16000],
+  ['Hóa Kình', 18000, 20000, 22000],
+  ['Ngự Khí', 24000, 27000, 30000],
+  ['Minh Tâm', 33000, 38000, 43000],
+  ['Thông Huyền', 48000, 56000, 64000],
+  ['Tông Sư', 72000, 84000, 96000],
+  ['Quy Chân', 108000],
+] as const;
+export const periods = ['Sơ kỳ', 'Trung kỳ', 'Hậu kỳ'];
+export const doors = [
+  { id: 'bamboo', name: 'Mượn lực', xp: realms[3][1], hints: ['Dẫn cú nện hoặc chặt tre trúng quái ở Bãi trúc 6.'] },
+  {
+    id: 'rhythm',
+    name: 'Giữ nhịp',
+    xp: realms[6][1],
+    hints: ['Đỡ chuẩn hoặc né đúng rồi phóng kiếm trúng trong 4 giây.', 'Lặp lại sau một đòn khác. Có thể để chuyến sau.'],
+  },
+  {
+    id: 'return',
+    name: 'Trả kiếm',
+    xp: realms[9][1],
+    hints: [
+      'Dẫn Thạch quỷ nện tre trúng quái rồi thoát đường tre đổ.',
+      'Đỡ chuẩn hoặc né đúng rồi phóng kiếm trúng trong 4 giây.',
+      'Đưa đèn qua lối băng hoặc cầu đá rồi đến Miếu cổ.',
+    ],
+  },
+] as const;
+export type Door = (typeof doors)[number]['id'];
+export type Method = 'field' | 'lesson';
+export type Trial = { steps: Method[]; stage: number; wrong?: boolean; at?: number; set?: number };
+export type RealmBook = {
+  revision: 1;
+  inherited: number;
+  passed: number;
+  trials: Record<Door, Trial>;
+};
+export const xpText = (xp: number) => xp.toLocaleString('vi-VN');
+export function newBook(inherited = 0): RealmBook {
+  const trial = (): Trial => ({ steps: [], stage: 0 });
+  return {
+    revision: 1,
+    inherited,
+    passed: doors.filter((d) => inherited >= d.xp).length,
+    trials: { bamboo: trial(), rhythm: trial(), return: trial() },
+  };
+}
+const steps = realms.flatMap(([name, ...values], rank) => values.map((xp, phase) => ({ name, rank, xp, phase })));
+export const summit = realms[9][1];
+export const meritSpan = 3000;
+
+/** The proof index caps the displayed rank. XP never becomes a spendable balance. */
+export function progression(xp: number, passed: number) {
+  const door = doors[passed];
+  const waiting = !!door && xp >= door.xp;
+  const shown = waiting ? door.xp - 1 : xp;
+  const index = steps.findLastIndex((s) => s.xp <= shown);
+  const s = steps[Math.max(0, index)];
+  const final = s.xp === summit;
+  const marks = final ? Math.floor((xp - summit) / meritSpan) : 0;
+  const span = final ? meritSpan : steps[index + 1].xp - s.xp;
+  const earned = waiting ? span : xp - s.xp - marks * meritSpan;
+  const held = waiting ? xp - door.xp : 0;
+  const period = waiting ? 'Viên mãn' : final ? marks + ' dấu' : periods[s.phase];
+  return {
+    ...s,
+    index,
+    title: s.name + ' · ' + period,
+    period,
+    waiting,
+    door,
+    held,
+    final,
+    marks,
+    span,
+    earned,
+    ratio: earned / span,
+    remaining: span - earned,
+    meter: waiting ? 'Đủ tu vi' : xpText(earned) + ' / ' + xpText(span),
+    next: final ? 'dấu ghi công' : steps[index + 1].name === s.name ? periods[s.phase + 1] : steps[index + 1].name,
+  };
+}
+
+export function profile(h: Hero) {
+  return h.journey?.active ? progression(h.xp, h.journey.book.passed) : undefined;
+}
+
+export function proof(book: RealmBook, id: Door, step: number, method: Method) {
+  const t = book.trials[id];
+  const index = doors.findIndex((d) => d.id === id);
+  if (!t || index < 0 || book.passed < index || t.steps.length !== step || step >= doors[index].hints.length) return false;
+  t.steps.push(method);
+  t.stage = 0;
+  delete t.wrong;
+  return true;
+}
+export function confirmDoor(h: Hero, id: string, now: number) {
+  const b = h.journey?.book;
+  requireRule(h.journey?.active && b, 'Chưa mở võ cảnh');
+  const d = doors[b.passed];
+  requireRule(d && d.id === id, 'Hãy xem lại cửa đang luyện');
+  requireRule(h.xp >= d.xp, 'Chưa đủ tu vi');
+  const t = b.trials[d.id];
+  requireRule(t.steps.length === d.hints.length, 'Hãy hoàn thành bài ' + d.name);
+  t.at = now;
+  t.set = h.active;
+  b.passed++;
+  const current = progression(h.xp, b.passed);
+  return 'Đã vào ' + current.name + ' · Giữ đủ ' + xpText(h.xp) + ' tu vi';
+}
