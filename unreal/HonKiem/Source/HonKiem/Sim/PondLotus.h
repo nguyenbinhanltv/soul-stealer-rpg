@@ -135,8 +135,8 @@ struct PondLotus
         Shape Vertex(Point3 V, Point3 Normal) const
         {
             const double A = V.X * P.Girth, B = V.Y * P.Height, D = (V.Z - V.Y * V.Y * Curl) * P.Height;
-            const double Z = B * S + D * C + .1, NZ = Normal.Y * S + Normal.Z * C;
-            return {{P.Root.X + A * HC + Z * HS, P.Root.Y + B * C - D * S, P.Root.Z + Z * HC - A * HS},
+            const double OffsetZ = B * S + D * C + .1, NZ = Normal.Y * S + Normal.Z * C;
+            return {{P.Root.X + A * HC + OffsetZ * HS, P.Root.Y + B * C - D * S, P.Root.Z + OffsetZ * HC - A * HS},
                     {Normal.X * HC + NZ * HS, Normal.Y * C - Normal.Z * S, NZ * HC - Normal.X * HS}};
         }
     };
