@@ -129,11 +129,16 @@ bool APondScene::SetupMatch(const TSharedPtr<FJsonObject>& Objects)
         UE_LOG(LogTemp, Error, TEXT("Pond audio failed. Run effects.py --install before cooking."));
         return false;
     }
-    Ink = MakeShared<FPondInk>();
-    if (!Ink->Setup(this, Arena))
+    // NullRHI control and replay probes have no material resources. Keep every
+    // effect and its blend-mode checks mandatory when rendering the scene.
+    if (FApp::CanEverRender())
     {
-        UE_LOG(LogTemp, Error, TEXT("Pond ink missing. Run ink.py --install before cooking."));
-        return false;
+        Ink = MakeShared<FPondInk>();
+        if (!Ink->Setup(this, Arena))
+        {
+            UE_LOG(LogTemp, Error, TEXT("Pond effect setup failed. Check the cooked materials and input data."));
+            return false;
+        }
     }
 #if !UE_BUILD_SHIPPING
     if (FParse::Param(FCommandLine::Get(), TEXT("HonKiemTouchPreview"))) NewMatch->Touch.Visible = true;
@@ -201,7 +206,7 @@ void APondScene::RunMatch(double Dt)
     Colors->Update(*Match, Match->Lens.Time);
     Audio->Update(this, *Match);
     if (Desktop) Desktop->Present(*Match, Dt);
-    Ink->Update(*Match);
+    if (Ink) Ink->Update(*Match);
     Grade(Elapsed);
 
 #if !UE_BUILD_SHIPPING

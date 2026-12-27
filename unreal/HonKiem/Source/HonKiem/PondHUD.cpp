@@ -31,8 +31,9 @@ UFont* TypefaceFor(UObject* Owner, const TCHAR* Family)
     Face->FontCacheType = EFontCacheType::Runtime;
     Face->LegacyFontName = TEXT("Regular");
     Face->LegacyFontSize = 16;
-    Face->CompositeFont.DefaultTypeface = FTypeface(Face->LegacyFontName, Latin, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
-    FCompositeSubFont& Sub = Face->CompositeFont.SubTypefaces.AddDefaulted_GetRef();
+    auto& Font = Face->GetMutableInternalCompositeFont();
+    Font.DefaultTypeface = FTypeface(Face->LegacyFontName, Latin, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+    FCompositeSubFont& Sub = Font.SubTypefaces.AddDefaulted_GetRef();
     Sub.Typeface = FTypeface(Face->LegacyFontName, Viet, EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
     const int32 Ranges[][2] = {{0x102, 0x103}, {0x110, 0x111}, {0x128, 0x129}, {0x168, 0x169},
         {0x1a0, 0x1a1}, {0x1af, 0x1b0}, {0x300, 0x301}, {0x303, 0x304}, {0x308, 0x309},

@@ -36,7 +36,7 @@ def main():
     objects = {}
     for row in result['objects']:
         path = row['path']
-        name = path.split('.')[-1]
+        name = importer['source_name'](asset, row)
         if row['kind'] == 'MaterialInstanceConstant':
             surface['bind_instance'](path, master, recipe['surfaces'][name])
         if row['kind'] in ('SkeletalMesh', 'AnimSequence'):

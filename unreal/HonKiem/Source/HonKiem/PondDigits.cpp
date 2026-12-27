@@ -1,3 +1,4 @@
+#include "Sim/PondDigits.h"
 #include "PondInk.h"
 #include "PondMatch.h"
 #include "Misc/CommandLine.h"

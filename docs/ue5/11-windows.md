@@ -1,6 +1,6 @@
 # Tiếp tục Hồn Kiếm trên Windows
 
-Bắt đầu ở **U02 và U07** với UE 5.6.1 và Win64 Development. Mốc chạy trên Mac là [5484c4c](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/5484c4c59be69d43b5d21ee7a35f0fa5b1424fcc), cùng cây tệp với [main sau PR #135](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/1932184ffe4a944f170c15ce71d6cf5736e1483a). Dùng `main` mới nhất để có cả các công cụ kiểm tra. Gói nội dung vẫn ở mốc e1f1f5a. Chưa xác nhận build UE hoặc chạy DX12 trên PC.
+Bắt đầu ở **U02 và U07** với UE 5.9.0 và Win64 Development. Mốc Mac trước khi nâng cấp là [5484c4c](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/5484c4c59be69d43b5d21ee7a35f0fa5b1424fcc), cùng cây tệp với [main sau PR #135](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/1932184ffe4a944f170c15ce71d6cf5736e1483a). Dùng `main` mới nhất để có cả các công cụ kiểm tra. Gói nội dung vẫn ở mốc e1f1f5a. Chưa xác nhận build UE hoặc chạy DX12 trên PC.
 
 ## 1. Khôi phục sân hồ
 
@@ -41,10 +41,10 @@ python scripts/ue5/wisp.py --install
 
 ## 2. Kiểm tra SDK, build và mở game
 
-Cài UE 5.6.1, Visual Studio 2022 với C++ cho Unreal, MSVC x64 và Windows SDK. Chỉnh `UE_ROOT` cho đúng nơi cài engine. Chạy lần lượt, dừng khi có lỗi. [package.py](../../scripts/ue5/package.py) yêu cầu Turnkey báo đúng một trạng thái SDK hợp lệ trước khi build.
+Cài UE 5.9.0, Visual Studio với C++ cho Unreal và Windows SDK. Theo `Engine/Config/Windows/Windows_SDK.json` trong bản Epic CL 61469031, có thể dùng VS 2022 17.14 với MSVC x64 14.44.35211 trở lên thuộc nhánh 14.44 hoặc VS 2026 với 14.50.35723 trở lên thuộc nhánh 14.50. Chọn SDK 10.0.26100.0. Chỉnh `UE_ROOT` cho đúng nơi cài engine. Chạy lần lượt, dừng khi có lỗi. [package.py](../../scripts/ue5/package.py) yêu cầu Turnkey báo đúng một trạng thái SDK hợp lệ trước khi build.
 
 ```powershell
-$env:UE_ROOT = 'C:\Program Files\Epic Games\UE_5.6'
+$env:UE_ROOT = 'C:\Program Files\Epic Games\UE_5.9'
 python scripts/ue5/package.py Win64
 if ($LASTEXITCODE -ne 0) { throw 'Xem turnkey.log' }
 python scripts/ue5/package.py Win64 --editor

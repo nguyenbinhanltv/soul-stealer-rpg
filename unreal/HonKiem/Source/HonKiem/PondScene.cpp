@@ -163,10 +163,10 @@ bool APondScene::LoadPond()
         {
             const FString Path = Pair.Value->AsString();
             if (!ValidPath(Path, Asset)) return false;
-            if (!Path.Contains(TEXT("/SkeletalMeshes/")) || Pair.Key.EndsWith(TEXT("_body"))) continue;
+            if (!Path.Contains(TEXT("/SkeletalMeshes/")) || Pair.Key.ToView().EndsWith(TEXT("_body"))) continue;
             auto* Clip = LoadObject<UAnimSequence>(nullptr, *Path);
             if (!Clip || Clip->GetPlayLength() <= 0) return false;
-            Clips.Add(Asset + TEXT("/") + Pair.Key, Clip);
+            Clips.Add(Asset + TEXT("/") + *Pair.Key, Clip);
         }
     }
     if (Clips.Num() != 38) return false;
@@ -244,16 +244,6 @@ void APondScene::BeginPlay()
     if (Match && !bCapture && !Metrics) Match->Paused = Match->Intro = true;
     bPreparing = Match.IsValid() && (!bCapture || bRoundCapture) && FApp::CanEverRender();
     WarmStart = FPlatformTime::Seconds();
-#if PLATFORM_MAC && !WITH_EDITOR && !UE_BUILD_SHIPPING
-    const bool bWatch = bWaveCapture && FParse::Param(FCommandLine::Get(), TEXT("HonKiemWaveInterface"));
-    if (bPreparing && (!bCapture || bWatch) && !Metrics)
-    {
-        const bool bProbe = !bWatch && FParse::Param(FCommandLine::Get(), TEXT("HonKiemInterfaceCapture"));
-        if (auto Surface = FPondSurface::Open(GetWorld()->GetGameViewport(), bProbe || bWatch))
-            Desktop = MakeShared<FPondDesktop>(MoveTemp(Surface), bProbe);
-        else if (bProbe || bWatch) FPlatformMisc::RequestExitWithStatus(false, 1);
-    }
-#endif
     UE_LOG(LogTemp, Display, TEXT("Pond ready: %d parts, %d clips"), Parts.Num(), Clips.Num());
 }
 
@@ -312,6 +302,22 @@ bool APondScene::WaitForDrawables()
     if (Waiting > 0) StableFrames = 0;
     else if (++StableFrames >= 3)
     {
+        // In UE 5.9 BeginPlay can precede the native viewport. Attach once
+        // Slate has rendered the scene, before unblocking gameplay input.
+#if PLATFORM_MAC && !WITH_EDITOR && !UE_BUILD_SHIPPING
+        const bool bWatch = bWaveCapture && FParse::Param(FCommandLine::Get(), TEXT("HonKiemWaveInterface"));
+        if ((!bCapture || bWatch) && !Metrics)
+        {
+            const bool bProbe = !bWatch && FParse::Param(FCommandLine::Get(), TEXT("HonKiemInterfaceCapture"));
+            if (auto Surface = FPondSurface::Open(GetWorld()->GetGameViewport(), bProbe || bWatch))
+                Desktop = MakeShared<FPondDesktop>(MoveTemp(Surface), bProbe);
+            else
+            {
+                UE_LOG(LogTemp, Error, TEXT("Pond UI could not attach to the game window"));
+                if (bProbe || bWatch) FPlatformMisc::RequestExitWithStatus(false, 1);
+            }
+        }
+#endif
         bPreparing = false;
         UE_LOG(LogTemp, Display, TEXT("Pond drawables ready in %.3f s at tick %d"),
                FPlatformTime::Seconds() - WarmStart, Match->Round.Tick);

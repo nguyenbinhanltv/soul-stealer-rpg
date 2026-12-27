@@ -15,10 +15,10 @@ class LauncherTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory(prefix='hk u02 ')
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        (self.root / 'HonKiem.uproject').touch()
+        (self.root / 'HonKiem.uproject').write_text(json.dumps(dict(EngineAssociation='5.9')))
         engine = self.root / 'Engine/Build'
         (engine / 'BatchFiles/Mac').mkdir(parents=True)
-        (engine / 'Build.version').write_text(json.dumps(dict(MajorVersion=5, MinorVersion=0, PatchVersion=0)))
+        (engine / 'Build.version').write_text(json.dumps(dict(MajorVersion=5, MinorVersion=9, PatchVersion=0)))
         for file in ['RunUAT.sh', 'Mac/Build.sh', 'RunUAT.bat', 'Build.bat']:
             (engine / 'BatchFiles' / file).touch()
 
@@ -49,6 +49,18 @@ class LauncherTests(unittest.TestCase):
                     package.check_cook(log)
         log.write_text('Missing cached shadermap for /Game/PondGrove/Bamboo, compiling.\nBUILD SUCCESSFUL\n')
         package.check_cook(log)
+
+    def test_previous_engine_cannot_modify_the_migrated_project(self):
+        (self.root / 'Engine/Build/Build.version').write_text(json.dumps(dict(MajorVersion=5, MinorVersion=6, PatchVersion=1)))
+        with self.assertRaisesRegex(SystemExit, 'requires UE 5.9.0'):
+            self.invoke('Darwin', 'Mac', '--package')
+        self.run_command.assert_not_called()
+
+    def test_previous_association_blocks_build(self):
+        (self.root / 'HonKiem.uproject').write_text(json.dumps(dict(EngineAssociation='5.6')))
+        with self.assertRaisesRegex(SystemExit, 'project 5.6'):
+            self.invoke('Windows', 'Win64', '--editor')
+        self.run_command.assert_not_called()
 
     def test_verify_only(self):
         self.invoke('Darwin', 'Mac')

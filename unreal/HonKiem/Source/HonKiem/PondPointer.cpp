@@ -52,16 +52,15 @@ bool APondController::MenuPress(FPondMatch& Game, FVector2D At)
     return false;
 }
 
-bool APondController::InputTouch(FInputDeviceId Device, uint32 Handle, ETouchType::Type Type,
-                                 const FVector2D& Where, float Force, uint32 PadIndex, uint64 Timestamp)
+bool APondController::InputTouch(FTouchId TouchId, ETouchType::Type Type, const FVector2D& Where,
+                                 float Force, uint64 Timestamp)
 {
     auto* Game = Playing();
-    if (!Game || PadIndex != 0 || !Game->Touch.Ready)
-        return Super::InputTouch(Device, Handle, Type, Where, Force, PadIndex, Timestamp);
+    if (!Game || !Game->Touch.Ready)
+        return Super::InputTouch(TouchId, Type, Where, Force, Timestamp);
     auto& UI = Game->Touch;
     UI.Visible = true;
-    const uint64 Id = (static_cast<uint64>(static_cast<uint32>(Device.GetId())) << 32) | Handle;
-    const bool IsStick = UI.Thumb.IsSet() && UI.Thumb.GetValue() == Id;
+    const bool IsStick = UI.Thumb.IsSet() && UI.Thumb.GetValue() == TouchId;
     if (Type == ETouchType::Ended)
     {
         if (IsStick)
@@ -70,7 +69,7 @@ bool APondController::InputTouch(FInputDeviceId Device, uint32 Handle, ETouchTyp
             UI.Knob = FVector2D::ZeroVector;
             UI.Axis = {};
         }
-        UI.Held.Remove(Id);
+        UI.Held.Remove(TouchId);
         ReadControls(*Game);
         return true;
     }
@@ -83,19 +82,19 @@ bool APondController::InputTouch(FInputDeviceId Device, uint32 Handle, ETouchTyp
         }
         return true;
     }
-    if (IsStick || UI.Held.Contains(Id) || Where.ContainsNaN() || MenuPress(*Game, Where)) return true;
+    if (IsStick || UI.Held.Contains(TouchId) || Where.ContainsNaN() || MenuPress(*Game, Where)) return true;
     for (const auto& Button : UI.Buttons)
     {
         if (!Button.Contains(Where)) continue;
         const bool AlreadyDown = UI.Held.FindKey(Button.Button) != nullptr;
-        UI.Held.Add(Id, Button.Button);
+        UI.Held.Add(TouchId, Button.Button);
         ReadControls(*Game);
         if (!AlreadyDown) Game->Keys.Press(Button.Button, Game->Axis, FPlatformTime::Seconds() * 1000.0);
         return true;
     }
     if (Where.X < UI.Middle && !UI.Thumb.IsSet())
     {
-        UI.Thumb = Id;
+        UI.Thumb = TouchId;
         UI.Base = Where;
         UI.Move(Where);
     }

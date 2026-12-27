@@ -22,14 +22,25 @@ def package_name(key, obj):
     return match[1] + '.uasset'
 
 
+def source_name(asset, row):
+    # Interchange 5.9 appends the skeleton root to the package name of the
+    # single skinned GLB node. Keep its actual path and expose its source ID.
+    name = row['path'].rsplit('.', 1)[-1]
+    body = asset['id'] + '_body'
+    if (row['kind'] == 'SkeletalMesh' and set(asset['meshes']) - set(asset['bounds']) == {body} and
+            'root' in asset['joints'] and name == body + '_root'):
+        return body
+    return name
+
+
 def bundle(folder, manifest, recipe):
     root = folder / 'Content/Generated'
     report = read(folder / 'report.json')
     poses = read(folder / 'pose-diff.json')
     engine = read(folder / 'Build.version')
     version = [engine[k] for k in ('MajorVersion', 'MinorVersion', 'PatchVersion')]
-    if version != [5, 6, 1] or recipe['profile'] != 'source-60' or recipe != read(folder / 'recipe.json'):
-        raise ValueError('expected a fresh UE 5.6.1 source-60 import')
+    if version != [5, 9, 0] or recipe['profile'] != 'source-60' or recipe != read(folder / 'recipe.json'):
+        raise ValueError('expected a fresh UE 5.9.0 source-60 import')
     if manifest['revision'] != recipe['revision']:
         raise ValueError('revision mismatch')
     objects, files = {}, {}
@@ -60,7 +71,10 @@ def bundle(folder, manifest, recipe):
                 raise ValueError('missing or linked package ' + path)
             files[name] = digest(src)
             if row['kind'] in ('StaticMesh', 'SkeletalMesh', 'AnimSequence', 'Texture2D'):
-                entries[path.split('.')[-1]] = path
+                node = source_name(asset, row)
+                if node in entries:
+                    raise ValueError('duplicate source ID ' + node)
+                entries[node] = path
         for name in asset['meshes'] + list(asset['clips']):
             if name not in entries:
                 raise ValueError(f'{key} missing {name}')

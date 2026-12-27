@@ -20,21 +20,28 @@ bool APondScene::LoadWisp()
     if (!Objects || !Times || Objects->Values.Num() != 9 || Times->Values.Num() != 8) return false;
     for (const auto& Row : Objects->Values)
     {
+        const FString Name(Row.Key.ToView());
         const FString Path = Row.Value->AsString();
-        if (!Path.StartsWith(TEXT("/Game/PondWisp/wisp/")) || Path.Contains(TEXT("..")) ||
-            !Path.EndsWith(TEXT(".") + Row.Key)) return false;
-        if (Row.Key == TEXT("wisp_body"))
+        if (!Path.StartsWith(TEXT("/Game/PondWisp/wisp/")) || Path.Contains(TEXT(".."))) return false;
+        if (Name == TEXT("wisp_body"))
         {
+            // Interchange 5.9 adds the root joint to the physical mesh name.
+            if (!Path.EndsWith(TEXT("/wisp_body_root.wisp_body_root")) &&
+                !Path.EndsWith(TEXT("/wisp_body.wisp_body"))) return false;
             WispModel = LoadObject<USkeletalMesh>(nullptr, *Path);
             if (!WispModel || WispModel->GetRefSkeleton().GetNum() != 27) return false;
             continue;
         }
+        if (!Path.EndsWith(TEXT(".") + Name) || !Times->HasField(Name)) return false;
         auto* Clip = LoadObject<UAnimSequence>(nullptr, *Path);
         if (!Clip || Clip->GetPlayLength() <= 0 ||
-            FMath::Abs(Clip->GetPlayLength() - Times->GetNumberField(Row.Key)) > .00001) return false;
-        WispClips.Add(TEXT("wisp/") + Row.Key, Clip);
+            FMath::Abs(Clip->GetPlayLength() - Times->GetNumberField(Name)) > .00001) return false;
+        WispClips.Add(TEXT("wisp/") + Name, Clip);
     }
-    return WispModel && WispClips.Num() == 8;
+    if (!WispModel || WispClips.Num() != 8) return false;
+    for (const auto& Clip : WispClips)
+        if (Clip.Value->GetSkeleton() != WispModel->GetSkeleton()) return false;
+    return true;
 }
 
 FPondPose* APondScene::AddWisp()

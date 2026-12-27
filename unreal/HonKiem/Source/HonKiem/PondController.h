@@ -21,8 +21,8 @@ public:
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     virtual void FlushPressedKeys() override;
-    virtual bool InputTouch(FInputDeviceId Device, uint32 Handle, ETouchType::Type Type, const FVector2D& Where,
-                            float Force, uint32 PadIndex, uint64 Timestamp) override;
+    virtual bool InputTouch(FTouchId TouchId, ETouchType::Type Type, const FVector2D& Where,
+                            float Force, uint64 Timestamp) override;
     virtual bool InputKey(const FInputKeyEventArgs& Params) override;
 
 private:

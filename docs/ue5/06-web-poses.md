@@ -50,7 +50,7 @@ Hai lần nhập độc lập trên M4, macOS 15.1, UE 5.6.1 Editor với NullRH
 
 ## Đưa nội dung vào dự án thử
 
-Trên máy có UE 5.6.1 chạy `python3 scripts/ue5/stage.py --install-preview` từ thư mục gốc. Lệnh tự chạy lại cả hai tiến trình Editor, kiểm tra thời lượng, tư thế và đường dẫn gói. Nó tạo `unreal/HonKiem/Content/Generated/` sau khi đối chiếu SHA-256 bản sao từng gói. `PondData/Scene.json` đi cùng gói cook và giữ các đường dẫn UE, tư thế gắn cùng tên khớp. Các gói sinh lại được nằm ngoài Git.
+Trên máy có UE 5.9.0 chạy `python3 scripts/ue5/stage.py --install-preview` từ thư mục gốc. Lệnh nhập mesh và đo tư thế với NullRHI. Các bước tạo vật liệu dùng `-AllowCommandletRendering` và cần GPU. Giữ nguyên tên node nguồn khi Interchange thêm `_root` vào tên gói của mesh có xương. Lệnh kiểm tra thời lượng, tư thế và đường dẫn gói. Nó tạo `unreal/HonKiem/Content/Generated/` sau khi đối chiếu SHA-256 bản sao từng gói. `PondData/Scene.json` đi cùng gói cook và giữ các đường dẫn UE, tư thế gắn cùng tên khớp. Các gói sinh lại được nằm ngoài Git.
 
 Nếu đã có thư mục đích, lệnh dừng để bảo toàn các gói hiện tại. Dùng một worktree mới cho lần so sánh tiếp theo. Có thể dùng `--import-glb --source-keys` riêng để đo lại mà không ghi vào Content. Phép kiểm tra trước khi chép chưa xác nhận các shader, tham chiếu lúc chạy hay hình ảnh cuối.
 

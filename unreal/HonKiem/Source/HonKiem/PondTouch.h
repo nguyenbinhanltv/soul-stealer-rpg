@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "InputCoreTypes.h"
 #include "Sim/PondInput.h"
 
 // Both the canvas and pointer routing use viewport pixels, with no independent
@@ -19,8 +20,8 @@ struct FPondTouch
     double Unit = 1, Scale = 1, Middle = 0, Top = 0, Bottom = 0;
     double Left = 0, Right = 0, MenuTop = 0;
     TArray<FCircle> Buttons;
-    TMap<uint64, hk::Key> Held;
-    TOptional<uint64> Thumb;
+    TMap<FTouchId, hk::Key> Held;
+    TOptional<FTouchId> Thumb;
     FVector2D Base = FVector2D::ZeroVector, Knob = FVector2D::ZeroVector;
     hk::Stick Axis;
 

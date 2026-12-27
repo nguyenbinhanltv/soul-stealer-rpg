@@ -139,9 +139,10 @@ bool UPondAudio::Load(APondScene* Scene)
             return nullptr;
         for (const auto& Item : Sounds->Values)
         {
-            const FString Stem = TEXT("HK_") + Item.Key;
+            const FString Name(Item.Key.ToView());
+            const FString Stem = TEXT("HK_") + Name;
             const FString Object = FString(TEXT("/Game/")) + Folder + TEXT("/") + Stem + TEXT(".") + Stem;
-            if (Item.Key.IsEmpty() || !FChar::IsAlpha(Item.Key[0]) || Object.Contains(TEXT("..")) ||
+            if (Name.IsEmpty() || !FChar::IsAlpha(Name[0]) || Object.Contains(TEXT("..")) ||
                 Object != Item.Value->AsObject()->GetStringField(TEXT("object"))) return nullptr;
         }
         return Json;

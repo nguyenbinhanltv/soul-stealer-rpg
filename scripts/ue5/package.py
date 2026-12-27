@@ -121,9 +121,10 @@ def main():
         if not path.is_file():
             parser.error(f'missing {path}')
     info = json.loads(version.read_text(encoding='utf-8-sig'))
-    if info['MajorVersion'] != 5:
-        parser.error('expected UE5')
     patch = '.'.join(str(info[k]) for k in ('MajorVersion', 'MinorVersion', 'PatchVersion'))
+    association = json.loads(PROJECT.read_text(encoding='utf-8-sig'))['EngineAssociation']
+    if patch != '5.9.0' or association != '5.9':
+        sys.exit(f'HonKiem requires UE 5.9.0. Found engine {patch}, project {association}')
     parent = ROOT / 'artifacts/ue5/u02'
     parent.mkdir(parents=True, exist_ok=True)
     out = Path(tempfile.mkdtemp(dir=parent, prefix=f'{args.target}-{patch}-'))
