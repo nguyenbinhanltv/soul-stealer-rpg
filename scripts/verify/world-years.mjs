@@ -157,19 +157,22 @@ function live(name, seed) {
   /** Do what the plan names. Returns the minutes used. */
   function act(step, left) {
     const use = Math.min(step.minutes, left);
-    if (step.kind === 'realm') {
+    if (step.kind === 'realm' || step.kind === 'practice') {
       const door = progress.doors[j.book.passed],
         trial = j.book.trials[door.id];
       if (trial.steps.length === door.hints.length) {
         say('door:' + door.id, site('shrine'));
         once('Vào ' + progress.profile(h).name + ' · phá cảnh');
-      } else
-        while (trial.steps.length < door.hints.length) {
+      } else {
+        // Ahead of the door one form is one visit. At the door the rest is done in one go.
+        const until = step.kind === 'practice' ? trial.steps.length + 1 : door.hints.length;
+        while (trial.steps.length < until) {
           const n = trial.steps.length,
             s = trial.stage;
           say(['lesson', door.id, n, s, trials.drills[door.id][n][s][2]].join(':'), site('dummy'));
         }
-      if (trial.steps.length === door.hints.length) once('Bài ' + door.name);
+        once('Thế ' + door.name + ' ' + trial.steps.length);
+      }
     } else if (step.kind === 'goal') {
       const g = merits.goalState(h);
       if (g.ready) {
@@ -232,6 +235,8 @@ function live(name, seed) {
         field('cut');
         j.story.reeds = 3;
       }
+      // Chapter II is over once two blows have been read.
+      while (story.reading(j.story)) field('guard', { place: 'camp0' });
       const next = order.find((q) => !h.quests.includes(q));
       if (next === 'warden') pay({ kind: 'boss', untouched: random() < 0.1 });
       else if (next === 'kiln' || next === 'palace') return dungeon(next, left);
@@ -368,6 +373,17 @@ function live(name, seed) {
         pay({ kind: 'lesson', family: f });
         once(build.familyName[f] + (h.mastery[f] >= 960 ? ' nét mực' : ' bài đầu'));
       } else hunt(use);
+    } else if (step.kind === 'family') {
+      // The practised blade goes first, beside the better known of the other two. Then the usual pair comes back.
+      const p = h.presets[h.active],
+        kept = p.pair,
+        order = [...build.families].sort((x, y) => h.mastery[y] - h.mastery[x]),
+        f = order[2],
+        before = h.mastery[f];
+      p.pair = [f, order[0]];
+      hunt(use);
+      p.pair = kept;
+      if (before < 240 && h.mastery[f] >= 240) once(build.familyName[f] + ' đủ 240');
     } else if (step.kind === 'work') chores(use);
     else if (step.title === 'Chọn thử thách') {
       const n = j.merits.won.findIndex((n, i) => !n && (i !== 1 || h.quests.includes('lake')));

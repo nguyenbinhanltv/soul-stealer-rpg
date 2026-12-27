@@ -8,14 +8,22 @@ import { SignJWT, generateKeyPair, exportJWK } from 'jose';
 import { calculatePKCECodeChallenge } from 'openid-client';
 import { launch } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
+import { places } from '../../src/world/shore.ts';
 const { publicKey, privateKey } = await generateKeyPair('RS256');
 const jwk = { ...(await exportJWK(publicKey)), alg: 'RS256', kid: 'fixture', use: 'sig' };
 const codes = new Map();
 let sub = 'river',
-  replayNonce = false;
+  replayNonce = false,
+  // 'all' closes every connection at once. 'token' fails only after the browser has come back with a code.
+  down = '';
 const provider = createServer(async (req, res) => {
   const url = new URL(req.url, issuer),
     query = url.searchParams;
+  if (down === 'all') return req.socket.destroy();
+  if (down === 'token' && url.pathname === '/token') {
+    res.statusCode = 500;
+    return res.end();
+  }
   res.setHeader('Content-Type', 'application/json');
   const send = (data) => res.end(JSON.stringify(data));
   if (url.pathname === '/.well-known/openid-configuration')
@@ -96,20 +104,95 @@ try {
     const callback = () =>
       fetch(s.api + next.pathname + next.search, { redirect: 'manual', headers: { cookie: start.cookie } });
     const a = await callback();
-    assert.equal(a.headers.get('location'), replayNonce ? '/?world&login=retry' : '/?world');
+    assert.equal(a.headers.get('location'), replayNonce || down ? '/?world&login=retry' : '/?world');
     if (replay) assert.equal((await callback()).headers.get('location'), '/?world&login=retry');
     const cookie = [guest, start.cookie].filter(Boolean).join('; ');
     const state = await get(cookie);
-    return { pending: state.pending, confirm: (data = {}) => s.session({ action: 'confirm', ...data }, cookie) };
+    return {
+      key: start.cookie,
+      pending: state.pending,
+      confirm: (data = {}) => s.session({ action: 'confirm', ...data }, cookie),
+      cancel: () => s.session({ action: 'discard' }, cookie),
+    };
   }
-  const left = await s.create('Thiều', { x: 7, z: 74 }),
+  const left = await s.create('Thiều', places.forge),
     right = await s.create('Vân');
+  const read = async ({ id }) => {
+    const { rows } = await db.connection.query('SELECT hero,place FROM world_character WHERE id=$1', [id]);
+    const { rows: receipts } = await db.connection.query(
+      'SELECT * FROM world_receipt WHERE character_id=$1 ORDER BY source',
+      [id],
+    );
+    return { ...rows[0], receipts };
+  };
+  // A guest with something of everything, and with receipts the game itself has written.
+  const { hero: rich } = await read(left);
+  Object.assign(rich, { xp: 20315, ash: 645, fragments: 2, seals: 3, misses: 5, remainder: 7, rootKnown: true });
+  rich.mastery = { slash: 310, pierce: 45, crush: 120 };
+  rich.owned = ['sun', 'mist', 'coal', 'pearl', 'link'];
+  Object.assign(rich.presets[0], { weapon: 'sun', charm: 'coal' });
+  Object.assign(rich.presets[1], { weapon: 'mist', charm: 'pearl', pair: ['pierce', 'slash'], root: 'pursuit' });
+  Object.assign(rich.presets[2], { weapon: 'sun', charm: 'pearl', pair: ['crush', 'pierce'] });
+  Object.assign(rich.bag, { pouch: [{ source: 'a', pattern: 3 }], waiting: [{ source: 'b', pattern: 8 }], petals: 4 });
+  await db.connection.query('UPDATE world_character SET hero=$2 WHERE id=$1', [left.id, rich]);
+  const guest = await s.connect(left);
+  for (const [i, arg] of ['path:shop:buy:blank:5', 'path:shop:raise:sun:0', 'preset-1'].entries()) {
+    guest.act(arg);
+    await until(() => guest.receipts === i + 1, 'no receipt for ' + arg);
+  }
+  // Once the fighter is out of the world and the last checkpoint is written, only the link may touch these rows.
+  const leave = async (bot) => {
+    bot.send({ op: 'leave' });
+    await until(async () => (await s.metrics()).population === 0, 'guest still in the world');
+    await wait(500);
+    return read(left);
+  };
+  const played = await leave(guest);
+  assert.equal(played.receipts.length, 3);
+
+  // The provider cannot be reached, then it fails between the return of the browser and the token.
+  down = 'all';
+  const refused = await s.session({ action: 'link' }, left.cookie);
+  assert.equal(refused.status, 503);
+  assert.match(refused.body.error, /Kiếm sĩ khách vẫn dùng được/);
+  assert.equal(refused.cookie, undefined);
+  assert.equal((await s.session({ action: 'signin' })).status, 503);
+  down = 'token';
+  assert.equal((await login(left.cookie)).pending, undefined);
+  down = '';
+  assert.equal((await get(left.cookie)).name, 'Thiều');
+  const still = await s.connect(left);
+  assert.deepEqual(still.hero, guest.hero);
+  const before = await leave(still);
+  assert.deepEqual([before.hero, before.receipts], [played.hero, played.receipts]);
+
+  // Started in one browser and confirmed in another. Both are guests the account is still free for.
+  const both = async () => [await read(left), await read(right)];
+  const linked = async () => (await db.connection.query('SELECT count(*)::int AS n FROM world_identity')).rows[0].n;
+  const guests = await both();
+  const [here, there] = [await login(left.cookie), await login(right.cookie)];
+  assert.deepEqual([here.pending.current.name, there.pending.current.name], ['Thiều', 'Vân']);
+  for (const cookie of [left.cookie + '; ' + there.key, right.cookie + '; ' + here.key]) {
+    assert.equal((await get(cookie)).pending, undefined);
+    assert.equal((await s.session({ action: 'confirm' }, cookie)).status, 409);
+  }
+  assert.equal(await linked(), 0);
+  assert.deepEqual(await both(), guests);
+  // Cancelled before anything was linked. The old login cookie proves nothing any more.
+  for (const start of [here, there]) {
+    assert.equal((await start.cancel()).status, 200);
+    assert.equal((await start.confirm()).status, 409);
+  }
+  assert.equal(await linked(), 0);
+  assert.deepEqual(await both(), guests);
+  assert.deepEqual([(await get(left.cookie)).name, (await get(right.cookie)).name], ['Thiều', 'Vân']);
+
   const old = await s.session({ action: 'issue' }, left.cookie);
-  await db.connection.query(`UPDATE world_character SET hero=hero||'{"xp":20315,"ash":620}'::jsonb WHERE id=$1`, [left.id]);
   const [first, second] = await Promise.all([login(left.cookie, true), login(right.cookie)]);
   assert.equal(first.pending.current.xp, 20315);
   const one = await first.confirm();
   assert.equal(one.status, 200);
+  assert.deepEqual(await read(left), { ...before, hero: { ...before.hero, linked: true } });
   assert.equal((await first.confirm()).status, 409);
   assert.equal((await second.confirm()).status, 409);
   assert.equal((await get(right.cookie)).name, 'Vân');
@@ -120,7 +203,17 @@ try {
   const linkConflict = await login(right.cookie);
   assert.equal(linkConflict.pending.target.xp, 20315);
   assert.equal((await linkConflict.confirm()).status, 409);
+  // With a way back for the guest nothing but the cancellation stands between the two fighters.
+  assert.equal((await s.session({ action: 'issue' }, right.cookie)).status, 200);
+  const pair = await both(),
+    dropped = await login(right.cookie);
+  assert.deepEqual([dropped.pending.current.name, dropped.pending.target.name], ['Vân', 'Thiều']);
+  assert.equal((await dropped.cancel()).status, 200);
+  assert.match((await dropped.confirm()).body.error, /^Xác nhận đã hết hạn/);
+  assert.deepEqual(await both(), pair);
+  assert.deepEqual([(await get(right.cookie)).name, (await get(one.cookie)).name], ['Vân', 'Thiều']);
   const active = await s.connect(one);
+  assert.deepEqual(active.hero, { ...guest.hero, linked: true });
   const back = await login();
   assert.equal(back.pending.target.name, 'Thiều');
   const two = await back.confirm();
@@ -142,6 +235,28 @@ try {
   assert.equal((await fresh.confirm({ name: 'Diệp', invite })).status, 200);
   const result = await db.connection.query('SELECT count(*)::int as n FROM world_character');
   assert.equal(result.rows[0].n, 3);
+  // The reply with the cookie is lost. The same try is answered again, another one is not.
+  const [mine, theirs] = [randomUUID(), randomUUID()];
+  const { body: issued } = await s.session({ action: 'issue' }, right.cookie);
+  const restore = (attempt) => s.session({ action: 'restore', code: issued.code, attempt });
+  const lost = await restore(mine);
+  assert.equal(lost.status, 200);
+  assert.equal((await restore(theirs)).status, 403);
+  assert.equal((await restore()).status, 403);
+  const found = await restore(mine);
+  assert.equal(found.status, 200);
+  assert.equal((await get(lost.cookie)).name, null);
+  assert.equal((await get(found.cookie)).name, 'Vân');
+  const twice = [];
+  for (const attempt of [mine, mine]) twice.push(await s.session({ name: 'Sen', invite, attempt }));
+  assert.deepEqual(
+    twice.map((r) => r.status),
+    [200, 200],
+  );
+  assert.equal((await get(twice[0].cookie)).name, null);
+  assert.equal((await get(twice[1].cookie)).name, 'Sen');
+  const made = await db.connection.query(`SELECT count(*)::int AS n FROM world_character WHERE hero->>'name'='Sen'`);
+  assert.equal(made.rows[0].n, 1);
   p = await f.play(null, { touch: true, width: 844, height: 390 });
   const page = p.page;
   page.setDefaultTimeout(7000);
@@ -179,7 +294,8 @@ try {
   await p.shot('identity-devices');
   assert.equal(p.hero.name, 'Diệp');
   console.log(
-    'Signed OIDC, code + PKCE, link race, replay, wrong nonce, guest conflict, restore invalidation, invite, devices and browser OK',
+    'Signed OIDC, code + PKCE, link race, replay, wrong nonce, provider down, whole guest kept, guest conflict, ' +
+      'cancelled and changed browser, restore invalidation, lost replies, invite, devices and browser OK',
   );
 } catch (e) {
   await p?.shot('identity-stopped').catch(() => {});

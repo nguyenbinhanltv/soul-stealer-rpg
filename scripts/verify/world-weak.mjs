@@ -73,6 +73,8 @@ for (const features of ['', 'all']) {
       height: 390,
       prepare: async (page) => {
         await page.addInitScript(() => {
+          // The empty page that ends the check has no storage.
+          if (location.origin === 'null') return;
           localStorage.setItem(
             'hon-kiem.settings',
             JSON.stringify({ version: 1, chosen: { quality: 'low', adaptive: true } }),

@@ -122,7 +122,7 @@ try {
     await p.page.setViewportSize({ width: 844, height: 390 });
     while (await panel.isVisible()) {
       await panel.locator('.settings__foot button').click();
-      await wait(250);
+      await panel.waitFor({ state: 'detached', timeout: 700 }).catch(() => {});
     }
   }
 } finally {

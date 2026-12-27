@@ -65,7 +65,8 @@ try {
       p.close = async () => {
         while (await p.page.locator('.world-panel').isVisible()) {
           await p.page.locator('.world-panel .settings__foot button').tap();
-          await p.page.waitForTimeout(200);
+          // The last page fades out, and one on the way back stays.
+          await p.page.locator('.world-panel').waitFor({ state: 'detached', timeout: 700 }).catch(() => {});
         }
       };
       players[i] = p;

@@ -91,6 +91,15 @@ try {
   await wait(350);
   await b.shot('teaching-letter');
   await a.page.close();
+  // The teacher is gone, but the letter still shows the lesson in their own time and under their name.
+  await b.tap('Xem Thủy diễn');
+  await until(() => b.frame.practice?.demo && b.frame.practice.by === 'Thủy', 'own timing of the teacher');
+  await until(() => [...b.slots.values()].some((m) => m.name === 'Thủy'), 'figure of the teacher');
+  await b.shot('teaching-own-timing');
+  await b.press(/Thôi xem/);
+  await until(() => !b.frame.practice, 'end of the own timing');
+  await wait(1000);
+  await b.enter();
   await solve(b);
   await b.enter();
   await b.tap('Gửi lời đáp');
