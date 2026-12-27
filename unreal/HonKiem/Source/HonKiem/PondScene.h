@@ -83,6 +83,12 @@ private:
     double IdleSeconds = 0;
     bool LoadPond();
     bool MeasurePoses();
+    UPROPERTY()
+    TObjectPtr<UMaterialInstanceDynamic> Horizon;
+    FVector DiscDirection = FVector(-.38, .165, -.92).GetSafeNormal();
+    FVector2D DiscShape = FVector2D(.99905, 1);
+    bool MakeSky();
+    void MoveMoon(double Delta);
     bool PlantTrees();
     bool Spring(const TSharedPtr<FJsonObject>& Scene);
     void Flicker(double Time);
