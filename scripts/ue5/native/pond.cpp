@@ -183,7 +183,8 @@ int main(int Argc, char** Argv)
     std::uint32_t Seed;
     Direction A, B;
     bool Auto, WithPair;
-    if (!(std::cin >> Seed >> A.X >> A.Z >> B.X >> B.Z >> Auto >> WithPair)) return 1;
+    int Mirror;
+    if (!(std::cin >> Seed >> A.X >> A.Z >> B.X >> B.Z >> Auto >> WithPair >> Mirror) || Mirror < 0 || Mirror > 3) return 1;
     std::vector<Input> Commands;
     Input Next;
     while (std::cin >> Next.X >> Next.Z >> Next.Keys) Commands.push_back(Next);
@@ -192,6 +193,7 @@ int main(int Argc, char** Argv)
     for (int Trial = 0; Trial < 2; ++Trial)
     {
         Round.Restart(Seed, A, B, Auto, WithPair);
+        Round.Gifts.Levels[SpringOffer::Mirror] = Mirror;
         for (const auto& Command : Commands)
         {
             Round.Step(Command);
