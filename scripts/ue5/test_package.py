@@ -107,6 +107,27 @@ class LauncherTests(unittest.TestCase):
                 self.assertEqual(calls[1][1], 'scripts/ue5/garden.py')
                 self.assertIn('--install', calls[1])
 
+    def test_glints_extend_an_existing_ink_set_only_once(self):
+        ink = self.root / 'PondInk'
+        ink.mkdir()
+        for brush in ['PondSpark', 'PondSector', 'PondArc']:
+            (ink / (brush + '.uasset')).write_bytes(b'original')
+        calls = []
+
+        def add(*args):
+            calls.append(args)
+            (ink / 'Glints.uasset').write_bytes(b'new')
+
+        package.ensure_ink(self.root, self.root, add)
+        package.ensure_ink(self.root, self.root, add)
+        self.assertEqual(calls, [('glints', sys.executable, 'scripts/ue5/ink.py',
+                                  '--engine', str(self.root), '--add-glints')])
+        self.assertEqual((ink / 'PondSpark.uasset').read_bytes(), b'original')
+        (ink / 'PondArc.uasset').unlink()
+        with self.assertRaisesRegex(SystemExit, 'Incomplete PondInk'):
+            package.ensure_ink(self.root, self.root, add)
+        self.assertEqual(len(calls), 1)
+
     def test_editor_only(self):
         self.invoke('Darwin', 'Mac', '--editor', '--jobs', '2')
         _, editor = [call.args[0] for call in self.run_command.call_args_list]

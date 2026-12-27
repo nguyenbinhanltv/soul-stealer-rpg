@@ -1,6 +1,7 @@
 """Stage the U01 tape without replacing user data, or verify a Development wave log."""
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import re
 
@@ -67,6 +68,33 @@ def milestones(call, bear=False):
 # ticks, since a frozen hit can be drawn on several consecutive display frames.
 STORM = ((253, 2761, 2839, 1.9), (254, 2867, 2945, 1.9), (255, 2988, 3102, 4.8))
 CHARGES = ((2839, 4), (2945, 8), (3102, 16), (3549, 15), (3553, 14), (3554, 13), (3557, 12), (3563, 11))
+
+
+# [first tick, last tick, target, first star or zero], checked against
+# createSim() by the ordinary tape in native/pond.check.mjs.
+PARRY_SPANS = json.loads((Path(__file__).parent / 'native/parry-spans.json').read_bytes())
+
+
+def verify_parry(log):
+    expected = {tick: (target, bool(star and tick >= star))
+                for first, last, target, star in PARRY_SPANS for tick in range(first, last + 1)}
+    rows = re.findall(r'Pond parry (\d+) id (-?\d+) left ([0-9.]+) vertices (\d+)', log)
+    if not rows or len(rows) != log.count('Pond parry '):
+        raise ValueError('missing or malformed parry measurements')
+    ticks = []
+    for at, owner, seconds, count in rows:
+        tick, left, vertices = int(at), float(seconds), int(count)
+        star = left <= .28
+        if expected.get(tick) != (int(owner), star) or not 0 <= left <= .5:
+            raise ValueError(f'unexpected parry warning at {tick}')
+        # A spent ring disappears at contact. Very small positive remaining
+        # times also print as 0.000000000, with the ring still allocated.
+        if vertices not in ((4, 8) if not left else (8,) if star else (4,)):
+            raise ValueError(f'incorrect parry geometry at {tick}')
+        ticks.append(tick)
+    if ticks != sorted(ticks) or set(ticks) != set(expected):
+        raise ValueError('parry warning sequence')
+    return dict(ticks=len(expected), stars=sum(star for _, star in expected.values()))
 
 
 def verify_storm(log, bear=False):
@@ -176,6 +204,7 @@ if __name__ == '__main__':
     mode.add_argument('--stage', type=Path, help='HonKiem/Saved/Diagnostics folder')
     mode.add_argument('--log', type=Path, help='Development -HonKiemWaveCapture log')
     parser.add_argument('--metal', action='store_true', help='require a Metal device in the log')
+    parser.add_argument('--parry', action='store_true', help='check -HonKiemMeasureParry on the ordinary tape')
     parser.add_argument('--storm', action='store_true', help='also verify -HonKiemMeasureStorm with --full, --ordeal or --bear')
     workload = parser.add_mutually_exclusive_group()
     workload.add_argument('--full', action='store_true', help='verify -HonKiemFullTape')
@@ -184,14 +213,18 @@ if __name__ == '__main__':
     workload.add_argument('--ordeal', action='store_true', help='verify -HonKiemOrdeal through the intermission')
     workload.add_argument('--second', action='store_true', help='verify -HonKiemSecondWave')
     args = parser.parse_args()
+    if args.parry and (not args.log or not (args.full or args.ordeal)):
+        parser.error('--parry requires --log with --full or --ordeal')
     if args.storm and (not args.log or not (args.full or args.bear or args.ordeal)):
-        parser.error('--storm requires --log with --full or --bear')
+        parser.error('--storm requires --log with --full, --ordeal or --bear')
     if args.stage:
         print(stage(args.stage))
     else:
         log = args.log.read_text(encoding='utf-8', errors='replace')
         result = verify(log, metal=args.metal, second=args.second, full=args.full, call=args.call,
                         bear=args.bear, ordeal=args.ordeal)
+        if args.parry:
+            result['parry'] = verify_parry(log)
         if args.storm:
             result['storm'] = verify_storm(log, bear=args.bear)
         print(result)
