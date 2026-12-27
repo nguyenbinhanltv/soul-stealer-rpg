@@ -103,6 +103,24 @@ try {
   }, reference);
   for (const result of replays) assert.deepEqual(result, reference.outcome);
   console.log('Chromium replayed the original arena tape three times', reference.commit, reference.ticks, reference.rules);
+  // A tab from before a release asks for files that are gone. It has to say so, not go blank.
+  for (const [file, direct] of [
+    ['WorldEntry', false],
+    ['World', true],
+  ]) {
+    const old = await context.newPage();
+    await old.route(new RegExp('/' + file + '-[^/]*\\.js'), (route) => route.fulfill({ status: 404, body: '' }));
+    await old.goto(f.origin + (direct ? '/?world' : ''));
+    if (direct) await old.locator('form .button--primary').click();
+    else await old.getByRole('button', { name: 'Open world', exact: true }).click();
+    await old.getByRole('heading', { name: 'Chưa vào được Thế giới mở' }).waitFor();
+    await old.screenshot({ path: 'artifacts/world-play/title-stale-' + file + '.jpg', quality: 90 });
+    await old.unrouteAll();
+    await old.getByRole('button', { name: 'Tải lại' }).click();
+    if (direct) await old.locator('form .button--primary').waitFor();
+    else await old.getByRole('button', { name: 'Open world', exact: true }).waitFor();
+    await old.close();
+  }
   assert.deepEqual(errors, []);
   console.log('Fallback, version check, retry, entry, exit, unchanged saves, original run OK', heap);
 } catch (e) {

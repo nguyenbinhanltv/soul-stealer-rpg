@@ -8,8 +8,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import {
   accountSchema,
-  accessJoin,
-  validSession,
+  session,
   sessionColumns,
   digest,
   identityOwner,
@@ -197,8 +196,8 @@ export class WorldStore {
       const {
         rows: [a],
       } = await this.db.query<Account & { inherited: number }>(
-        `SELECT c.id,c.hero,c.place,c.receipt,s.xp AS inherited,${sessionColumns} FROM world_character c
-         LEFT JOIN world_realm_start s ON s.id=c.id ${accessJoin} WHERE ${validSession}`,
+        `SELECT c.id,c.hero,c.place,c.receipt,s.xp AS inherited,${sessionColumns} FROM ${session}
+         JOIN world_character c ON c.id=k.id LEFT JOIN world_realm_start s ON s.id=c.id`,
         [digest(token)],
       );
       if (a?.device)
@@ -233,8 +232,8 @@ export class WorldStore {
       const {
         rows: [profile],
       } = await this.db.query(
-        `SELECT c.id,d.id AS device,CASE WHEN c.recovery_until>now() THEN c.recovery_until END AS expires
-         FROM world_character c ${accessJoin} WHERE ${validSession}`,
+        `SELECT c.id,k.device,CASE WHEN c.recovery_until>now() THEN c.recovery_until END AS expires
+         FROM ${session} JOIN world_character c ON c.id=k.id`,
         [digest(token)],
       );
       if (!profile) return;

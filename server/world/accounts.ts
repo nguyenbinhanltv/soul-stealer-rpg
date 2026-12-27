@@ -23,9 +23,11 @@ export type Identity = { issuer: string; subject: string };
 export type Device = { device?: string; expires?: number };
 export const digest = (s: string) => createHash('sha256').update(s).digest('hex');
 export const secret = () => randomBytes(32).toString('hex');
-export const accessJoin = `LEFT JOIN world_device d ON d.owner=c.id AND d.session_hash=$1 AND d.expires>now()`;
-export const validSession = `((c.session_key=$1 AND c.session_until>now()) OR d.id IS NOT NULL)`;
-export const sessionColumns = `d.id AS device, floor(extract(epoch from COALESCE(d.expires,c.session_until))*1000)::float8 AS expires`;
+/** Whose session $1 is, one index probe for a signed-in device and one for a guest.
+ * Asking for either in one condition would read every character for each visitor. */
+export const session = `(SELECT owner AS id,id AS device,expires FROM world_device WHERE session_hash=$1 AND expires>now()
+ UNION ALL SELECT id,NULL::uuid,session_until FROM world_character WHERE session_key=$1 AND session_until>now()) k`;
+export const sessionColumns = `k.device, floor(extract(epoch from k.expires)*1000)::float8 AS expires`;
 export const accountName = (agent = '') => {
   const os = /Android/.test(agent)
     ? 'Android'

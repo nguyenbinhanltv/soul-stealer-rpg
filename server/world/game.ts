@@ -335,7 +335,14 @@ export class WorldGame {
     });
     this.parties.update();
     ws.on('message', (raw) => {
-      if (ws !== client.ws || this.quitting) return;
+      if (ws !== client.ws || ws.readyState !== WebSocket.OPEN || this.quitting) return;
+      // Counted before it is read, or messages that lead nowhere would be free.
+      const now = Date.now();
+      if (now - client.period >= 1000) {
+        client.period = now;
+        client.inputs = client.actions = client.syncs = 0;
+      }
+      if (++client.inputs > 65) return ws.terminate();
       let data: Request;
       try {
         data = JSON.parse(raw.toString());
@@ -345,15 +352,6 @@ export class WorldGame {
       }
       if (!data || data.epoch !== client.epoch || !Number.isSafeInteger(data.seq) || data.seq <= client.seq) return;
       client.seq = data.seq;
-      const now = Date.now();
-      if (now - client.period >= 1000) {
-        client.period = now;
-        client.inputs = client.actions = client.syncs = 0;
-      }
-      if (++client.inputs > 65) {
-        ws.close(1008);
-        return;
-      }
       client.last = now;
       const target = this.regions[client.area];
       if (data.op === 'pong') {
@@ -387,6 +385,8 @@ export class WorldGame {
             !/^[a-z0-9-]{1,50}$/i.test(data.id) ||
             typeof data.arg !== 'string' ||
             data.arg.length > 80 ||
+            // PostgreSQL stores neither, and an error from the database stops the world for everybody.
+            /[\p{Cc}\p{Cs}]/u.test(data.arg) ||
             !Number.isSafeInteger(data.version)
           )
             return;
@@ -555,11 +555,11 @@ export class WorldGame {
     }
     await Promise.allSettled([...this.trips]);
     const ports = Object.values(this.regions);
-    try {
-      await Promise.all(ports.map((port) => port.ask({ op: 'flush' })));
-    } finally {
-      for (const port of ports) port.dispose();
-      await this.db.close();
-    }
+    // One region that cannot answer must not cost the other one its last checkpoint.
+    const flushed = await Promise.allSettled(ports.map((port) => port.ask({ op: 'flush' })));
+    for (const port of ports) port.dispose();
+    await this.db.close();
+    const lost = flushed.find((r) => r.status === 'rejected');
+    if (lost) throw lost.reason;
   }
 }

@@ -4,6 +4,7 @@ import type { GameApp } from '../engine/GameApp';
 import type { LoadedAssets } from '../render/assets';
 import { initSaves } from '../storage/database';
 import { Interface } from './Interface';
+import { Stale } from './screens/Stale';
 import { hud } from './store';
 
 const NO_WEBGL = 'This browser could not start WebGL 2. Turn on hardware acceleration or try another browser, then reload.';
@@ -36,7 +37,7 @@ function launch(host: HTMLElement, prepareRuns: boolean, onReady: (app: GameApp 
 }
 
 const worldEnabled = import.meta.env.VITE_WORLD === '1';
-const World = worldEnabled ? lazy(() => import('./World')) : null;
+const World = worldEnabled ? lazy(() => import('./World').catch(() => ({ default: Stale }))) : null;
 
 export function App() {
   const host = useRef<HTMLDivElement>(null);

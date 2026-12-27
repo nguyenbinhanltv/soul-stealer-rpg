@@ -219,6 +219,9 @@ spec:
                 secretKeyRef: { name: soul-stealer-rpg-world-access, key: WORLD_INVITE }
             - { name: WORLD_ORIGIN, value: "https://soul-stealer.alandev.io.vn" }
             - { name: WORLD_LIMIT, value: "4" }
+            # Request limits count each visitor on their own. Cloudflare always overwrites this header.
+            # The ingress trusts X-Forwarded-For as it arrives, so X-Real-IP is only what a visitor claims.
+            - { name: WORLD_ADDRESS_HEADER, value: CF-Connecting-IP }
           resources:
             requests: { cpu: 500m, memory: 256Mi }
             limits: { memory: 512Mi }

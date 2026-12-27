@@ -2,7 +2,7 @@ import * as oidc from 'openid-client';
 import { digest, secret, type Identity } from './accounts';
 import { requireRule } from '../../src/world/rules';
 
-type Start = { until: number; session: string; nonce: string; state: string; verifier: string };
+type Start = { until: number; from: string; session: string; nonce: string; state: string; verifier: string };
 type Proof = { until: number; session: string; who: Identity; expected?: string | null };
 const lifetime = 10 * 60 * 1000;
 const local = (u: URL) => u.protocol === 'http:' && u.hostname === '127.0.0.1';
@@ -46,8 +46,10 @@ export class SignIn {
     for (const table of [this.pending, this.approved])
       for (const [k, v] of table) if (v.until <= Date.now()) table.delete(k);
   }
-  async begin(cookie: string) {
+  async begin(cookie: string, from = '') {
     this.prune();
+    const mine = [...this.pending.values()].filter((s) => s.from === from).length;
+    requireRule(mine < 40, 'Quá nhiều yêu cầu đăng nhập');
     requireRule(this.pending.size + this.approved.size < 500, 'Quá nhiều yêu cầu đăng nhập');
     const cfg = await this.client();
     const verifier = oidc.randomPKCECodeVerifier(),
@@ -65,7 +67,7 @@ export class SignIn {
     });
     requireRule(url.protocol === 'https:' || (this.test && local(url)), 'Địa chỉ đăng nhập chưa sẵn sàng');
     const key = secret();
-    this.pending.set(digest(key), { until: Date.now() + lifetime, session: digest(cookie), state, nonce, verifier });
+    this.pending.set(digest(key), { until: Date.now() + lifetime, from, session: digest(cookie), state, nonce, verifier });
     return { key, url: url.href };
   }
   async complete(cookie: string, url: URL) {

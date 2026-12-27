@@ -126,6 +126,8 @@ export function runRegion() {
       if (err) process.exit(1);
     });
   }
+  // Ctrl+C reaches the whole process group. The gateway asks for a last checkpoint and then ends this worker itself.
+  process.on('SIGINT', () => {});
   process.once('disconnect', () => process.exit(0));
   process.on('message', (m: Inbound) => {
     if (m.op === 'boot') {
