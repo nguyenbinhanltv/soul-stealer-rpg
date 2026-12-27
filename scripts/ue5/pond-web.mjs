@@ -87,8 +87,7 @@ try {
           return bone.matrixWorld.toArray();
         });
         const fan = app.scene.children.filter(obj => obj.visible && obj.isMesh &&
-          obj.children.some(child => child.material?.name === 'sword light')).map(obj => obj.matrixWorld.toArray());
-        if (fan.length !== 2) throw Error('unexpected paired blade count ' + fan.length);
+          obj.children.some(child => child.material?.name === 'sword light')).map(obj => [obj.id, obj.matrixWorld.toArray()]);
         frames.push({ tick, action: player.action, alpha: app.frameInfo.alpha, bones, fan,
           base: app.anchors.bladeBase.toArray(), tip: app.anchors.bladeTip.toArray() });
       }
@@ -105,6 +104,15 @@ try {
     await page.screenshot({ path: join(out, tick + '.png') });
   }
   const frames = await page.evaluate(() => window.pond.frames);
+  // The title fan is still fading at the start. Track the two meshes that
+  // remain visible throughout the fight, including during hitstop.
+  const ids = frames.at(-1).fan.map(([id]) => id);
+  assert.equal(new Set(ids).size, 2);
+  for (const frame of frames) {
+    const visible = new Map(frame.fan);
+    assert.ok(ids.every(id => visible.has(id)));
+    frame.fan = ids.map(id => visible.get(id));
+  }
   assert.deepEqual(errors, []);
   writeFileSync(join(out, 'frames.ndjson'), frames.map(f => JSON.stringify(f)).join('\n') + '\n');
   writeFileSync(join(out, 'source.json'), JSON.stringify({ revision: meta.revision, rules: meta.rules,
