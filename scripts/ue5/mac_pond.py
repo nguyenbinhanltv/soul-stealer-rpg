@@ -50,6 +50,9 @@ def launch(mode, screen=100):
             args.extend(['-Unattended', '-NoSound', '-HonKiemRoundCapture', '-HonKiemMeasureInk',
                          '-HonKiemMeasureStroke', '-HonKiemMeasureColor', '-HonKiemMeasureLive',
                          '-stdout', '-FullStdOutLogOutput'])
+        elif mode == 'mix':
+            args.extend(['-Unattended', '-AudioMixer', '-UseNullAudioBackend', '-HonKiemRoundCapture',
+                         '-HonKiemMeasureAudio', '-stdout', '-FullStdOutLogOutput'])
         elif mode == 'wave':
             args.extend(['-Unattended', '-NoSound', '-HonKiemWaveCapture', '-stdout', '-FullStdOutLogOutput'])
         elif mode != 'play':
@@ -83,6 +86,17 @@ def run(root, mode, diagnostics, screen=100):
         subprocess.run([binary, *args, '-abslog=' + str(dest / 'run.log')], cwd=root,
                        stdout=output, stderr=subprocess.STDOUT, check=True)
     data = log.read_text(encoding='utf-8', errors='replace')
+    if mode == 'mix':
+        import os
+        import shutil
+        pnpm = shutil.which('pnpm')
+        if not pnpm:
+            raise SystemExit('Install pnpm to compare mixer output with web events')
+        subprocess.run([pnpm, 'exec', 'vitest', 'run', '--reporter', 'verbose',
+                        '--config', 'scripts/ue5/native/vitest.config.mjs', 'scripts/ue5/native/mix.check.mjs'],
+                       cwd=Path(__file__).resolve().parents[2], check=True,
+                       env=dict(os.environ, HK_MIX_LOG=str(log.resolve())))
+        return
     if mode == 'capture':
         from check_pond import verify
         print(verify(data))
@@ -106,7 +120,7 @@ def run(root, mode, diagnostics, screen=100):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('root', type=Path)
-    parser.add_argument('--mode', default='play', choices=['play', 'wave', 'capture', 'smoke', 'measure'])
+    parser.add_argument('--mode', default='play', choices=['play', 'mix', 'wave', 'capture', 'smoke', 'measure'])
     parser.add_argument('--diagnostics', type=Path, help='Path to HonKiem/Saved/Diagnostics')
     parser.add_argument('--screen', type=int, choices=[80, 100], default=100,
                         help='3D scale in percent. 80 is restricted to smoke runs.')
