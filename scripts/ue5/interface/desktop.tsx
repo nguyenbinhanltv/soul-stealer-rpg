@@ -9,14 +9,15 @@ import { readSouls } from '../../../src/engine/souls';
 import { readDuels } from '../../../src/engine/duels';
 import { readArms } from '../../../src/engine/arms';
 import { ACTIONS, keysOf } from '../../../src/engine/keys';
-import { BIOME_ORDER } from '../../../src/game/config';
+import { BIOME_ORDER, BLESSING_ORDER } from '../../../src/game/config';
 import styles from '../../../src/styles/index.css?inline';
 
 declare global {
   interface Window {
     webkit?: { messageHandlers?: { honkiem?: { postMessage(data: string): void } } };
     honkiem: {
-      update(patch: Partial<HudState>): void;
+      update(patch: Partial<HudState> & { flowers?: number[]; levels?: number[] }): void;
+      place(points: number[][]): void;
       key(code: string): void;
       notice(message: string): void;
       auto(value: boolean): void;
@@ -61,6 +62,18 @@ function notice(message: string) {
   hud.set({ awaits: true, preparing: message });
   dismiss = window.setTimeout(() => hud.set({ awaits: false }), 2400);
 }
+// The same full-viewport pins as GameApp.placeLabel. Remember the latest
+// projection if a frame arrives before React has attached the label.
+const labels = new Map<number, HTMLElement>();
+let projections: number[][] = [];
+function place(index: number, node: HTMLElement) {
+  const point = projections[index];
+  if (!point) return;
+  const left = Math.max(8, Math.min(92, point[0] * 50 + 50));
+  const top = Math.max(20, Math.min(78, 50 - point[1] * 50));
+  node.style.transform = `translate(${left.toFixed(3)}%, ${top.toFixed(3)}%)`;
+}
+
 const game: GameCommands = {
   start: () => send('begin'),
   practice: options => send('practice', options),
@@ -98,7 +111,13 @@ const game: GameCommands = {
   changeStance: unavailable, nextGate: unavailable, duel: unavailable, leaveDuel: unavailable,
   localRun: unavailable, raceGhost: unavailable, watch: unavailable, seek: unavailable, speed: unavailable,
   sign: unavailable, rename: unavailable, makeCode: unavailable, useCode: unavailable,
-  leaveLadder: unavailable, extendLadder: unavailable, putAway: unavailable, pin: () => {},
+  leaveLadder: unavailable, extendLadder: unavailable, putAway: unavailable,
+  pin(index, element) {
+    if (element) {
+      labels.set(index, element);
+      place(index, element);
+    } else labels.delete(index);
+  },
 };
 
 let pointer = 0, physical = 0;
@@ -146,8 +165,22 @@ function key(code: string) {
 }
 
 window.honkiem = {
-  update(patch) {
+  place(points) {
+    projections = points;
+    labels.forEach((node, index) => place(index, node));
+  },
+  update({ flowers, levels, ...patch }) {
     const s = hud.get();
+    if (flowers && levels) {
+      // No bonds in the first offer. Keep identical references for useLinger.
+      if (flowers.length === 0) patch.offer = null;
+      else if (!s.offer || flowers.some((id, i) => s.offer?.[i]?.blessing !== BLESSING_ORDER[id])) {
+        patch.offer = flowers.map(id => ({ blessing: BLESSING_ORDER[id], level: levels[id] + 1, bond: null }));
+      }
+      if (s.gifts.length !== levels.filter(Boolean).length || s.gifts.some(g => levels[BLESSING_ORDER.indexOf(g.blessing)] !== g.level)) {
+        patch.gifts = BLESSING_ORDER.flatMap((blessing, i) => levels[i] > 0 ? [{ blessing, level: levels[i], bond: null }] : []);
+      }
+    }
     if (patch.screen && patch.screen !== s.screen) {
       release();
       patch.settingsOpen = patch.sandboxOpen = patch.ladderOpen = false;

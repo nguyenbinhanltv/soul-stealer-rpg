@@ -25,6 +25,22 @@ void FPondDesktop::Hud(const FPondMatch& Match, const TSharedRef<FJsonObject>& P
     Patch->SetStringField(TEXT("wavePhase"), C.State == hk::RoundState::Victory ? TEXT("cleared") :
         C.Training || Match.Session.Fighting ? TEXT("fighting") : TEXT("intermission"));
     Patch->SetNumberField(TEXT("remaining"), C.Training ? 2 - C.Kills : Match.Session.Director.Remaining);
+    const auto& Gifts = C.Gifts;
+    TArray<TSharedPtr<FJsonValue>> Flowers, Levels;
+    int32 Near = INDEX_NONE;
+    if (Gifts.Open && C.State == hk::RoundState::Playing)
+    {
+        for (const auto& B : Gifts.Flowers)
+        {
+            if (Near == INDEX_NONE && hk::Length(P.Pose.X - B.X, P.Pose.Z - B.Z) < 1.1 * 1.6)
+                Near = Flowers.Num();
+            Flowers.Add(MakeShared<FJsonValueNumber>(int32(B.Kind)));
+        }
+    }
+    for (int Level : Gifts.Levels) Levels.Add(MakeShared<FJsonValueNumber>(Level));
+    Patch->SetArrayField(TEXT("flowers"), Flowers);
+    Patch->SetArrayField(TEXT("levels"), Levels);
+    Patch->SetNumberField(TEXT("near"), Near);
     Patch->SetNumberField(TEXT("rank"), C.Rank);
     Patch->SetNumberField(TEXT("rankPoints"), C.Points);
     Patch->SetNumberField(TEXT("rankFloor"), C.Threshold(C.Rank));

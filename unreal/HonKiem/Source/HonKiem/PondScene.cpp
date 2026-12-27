@@ -245,12 +245,13 @@ void APondScene::BeginPlay()
     bPreparing = Match.IsValid() && (!bCapture || bRoundCapture) && FApp::CanEverRender();
     WarmStart = FPlatformTime::Seconds();
 #if PLATFORM_MAC && !WITH_EDITOR && !UE_BUILD_SHIPPING
-    if (bPreparing && !bCapture && !Metrics)
+    const bool bWatch = bWaveCapture && FParse::Param(FCommandLine::Get(), TEXT("HonKiemWaveInterface"));
+    if (bPreparing && (!bCapture || bWatch) && !Metrics)
     {
-        const bool bProbe = FParse::Param(FCommandLine::Get(), TEXT("HonKiemInterfaceCapture"));
-        if (auto Surface = FPondSurface::Open(GetWorld()->GetGameViewport(), bProbe))
+        const bool bProbe = !bWatch && FParse::Param(FCommandLine::Get(), TEXT("HonKiemInterfaceCapture"));
+        if (auto Surface = FPondSurface::Open(GetWorld()->GetGameViewport(), bProbe || bWatch))
             Desktop = MakeShared<FPondDesktop>(MoveTemp(Surface), bProbe);
-        else if (bProbe) FPlatformMisc::RequestExitWithStatus(false, 1);
+        else if (bProbe || bWatch) FPlatformMisc::RequestExitWithStatus(false, 1);
     }
 #endif
     UE_LOG(LogTemp, Display, TEXT("Pond ready: %d parts, %d clips"), Parts.Num(), Clips.Num());

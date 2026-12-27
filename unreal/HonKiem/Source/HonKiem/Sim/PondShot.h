@@ -3,6 +3,7 @@
 #include "SwordFan.h"
 #include <algorithm>
 #include <cmath>
+#include <span>
 
 namespace hk
 {
@@ -17,7 +18,7 @@ struct PondShot
     bool Ready = false;
 
     void Update(PondView View, double Aspect, double Dt, double Clock, Point3 Root, Point3 Velocity,
-                bool Ride, double Wheel)
+                bool Ride, double Wheel, std::span<const Point3> Flowers = {})
     {
         const bool Title = View == PondView::Title;
         const bool Playing = !Title && View != PondView::Dead;
@@ -46,10 +47,16 @@ struct PondShot
             Fov *= 1 + Narrow * .35;
             Distance = Width / (std::tan(Fov * exact::Pi / 360) * Fit);
         }
-        if (Playing) Distance *= 1 + std::max(Ride ? .07 : 0., .12 * Wheel);
+        if (Playing) Distance *= 1 + std::max({Ride ? .07 : 0., .12 * Wheel, Flowers.empty() ? 0. : .08});
         const double Ahead = Playing ? (Ride ? .2 : .16) : 0.;
-        Lean.X = Damp(Lean.X, Velocity.X * Ahead, 3.2);
-        Lean.Z = Damp(Lean.Z, Velocity.Z * Ahead, 3.2);
+        double LookX = Velocity.X * Ahead, LookZ = Velocity.Z * Ahead;
+        for (const auto& Place : Flowers)
+        {
+            LookX += (Place.X - Root.X) / Flowers.size() * .5;
+            LookZ += (Place.Z - Root.Z) / Flowers.size() * .5;
+        }
+        Lean.X = Damp(Lean.X, LookX, 3.2);
+        Lean.Z = Damp(Lean.Z, LookZ, 3.2);
         const double Share = View == PondView::Season ? .8 - .4 * std::clamp(Aspect - .6, 0., 1.) : (Playing ? .94 : 1.);
         Focus.X = Damp(Focus.X, (Root.X + Lean.X) * Share, 7);
         Focus.Y = Damp(Focus.Y, Height, 3);
@@ -60,6 +67,22 @@ struct PondShot
         Field = Damp(Field, Fov, 2.6);
         Aside = Damp(Aside, Title && Aspect > 1.2 ? .26 : 0., 2.6);
         Ready = true;
+    }
+
+    // Normalized device coordinates for GameApp.placeLabel. The same pose
+    // and roll used to draw this frame, without a one-frame camera lag.
+    Point3 Project(Point3 Point, Point3 At, Point3 Target, double Roll, double Aspect) const
+    {
+        const Point3 Back{At.X - Target.X, At.Y - Target.Y, At.Z - Target.Z};
+        const double Flat = std::hypot(Back.X, Back.Z);
+        const Point3 D{Point.X - At.X, Point.Y - At.Y, Point.Z - At.Z};
+        const double Along = (D.X * Back.X + D.Z * Back.Z) / Flat;
+        const double X = (D.X * Back.Z - D.Z * Back.X) / Flat;
+        const double Y = (D.Y * Flat - Along * Back.Y) / Back.Size();
+        const double Depth = -(Along * Flat + D.Y * Back.Y) / Back.Size();
+        const double Scale = Depth * std::tan(Field * exact::Pi / 360);
+        const double S = std::sin(Roll), C = std::cos(Roll);
+        return {(X * C + Y * S) / (Aspect * Scale) + Aside, (Y * C - X * S) / Scale, Depth};
     }
 
     Point3 Eye() const

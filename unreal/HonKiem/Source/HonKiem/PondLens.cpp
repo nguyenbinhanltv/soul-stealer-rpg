@@ -57,13 +57,17 @@ void FPondLens::Update(const FPondMatch& Game, double Seconds)
     }
     const bool Fallen = R.State == hk::RoundState::Defeat;
     const double Wheel = R.Pair ? R.Pair->Hub.Presence : 0;
-    const bool Quiet = Game.Looks && !Fallen && Wheel == 0 && (R.Hero.Act == hk::Action::Sheathe ||
+    const bool Quiet = Game.Looks && !R.Gifts.Open && !Fallen && Wheel == 0 && (R.Hero.Act == hk::Action::Sheathe ||
         (R.Hero.Home && R.Hero.Act == hk::Action::Idle)) &&
         std::none_of(R.Foes.begin(), R.Foes.end(), [](const auto& Foe) { return Foe.Life.HP > 0; });
     const FVector Root = Game.ActorLocation * .01;
+    std::array<hk::Point3, 3> Places{};
+    if (R.Gifts.Open)
+        for (size_t I = 0; I < Places.size(); ++I)
+            Places[I] = {R.Gifts.Flowers[I].X, 0, R.Gifts.Flowers[I].Z};
     Shot.Update(Fallen ? hk::PondView::Dead : Quiet ? hk::PondView::Rest : hk::PondView::Play,
         Game.DisplayAspect, Dt, DisplayTime, {Root.X, Root.Z, Root.Y}, {R.Hero.Pose.VX, 0, R.Hero.Pose.VZ},
-        R.Hero.Act == hk::Action::Ride, Wheel);
+        R.Hero.Act == hk::Action::Ride, Wheel, std::span(Places).first(R.Gifts.Open ? Places.size() : 0));
     Kick *= FMath::Exp(-9 * Dt);
     Shake = FMath::Max(0.0, Shake - Dt * 1.7);
 }

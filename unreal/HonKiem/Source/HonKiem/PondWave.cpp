@@ -32,6 +32,8 @@ bool APondScene::LoadWaveTape()
 void APondScene::CheckWave()
 {
     const auto& R = Match->Round;
+    if (Desktop && R.Tick > 0 && R.Tick % 15 == 0 && R.State == hk::RoundState::Playing)
+        UE_LOG(LogTemp, Display, TEXT("Pond UI replay %d offer %d"), R.Tick, int(R.Gifts.Open));
     if (Match->WaveLimit == 2)
     {
         for (const auto& Cue : Match->Cues)

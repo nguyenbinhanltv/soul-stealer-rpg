@@ -25,7 +25,8 @@ private:
     bool bProbe, bReady = false, bAutomatic = true;
     TSharedPtr<FJsonObject> Practice;
     FString Screen;
-    double NextHud = 0;
+    double NextHud = 0, LabelTime = 0;
+    bool bOffer = false;
     bool bBellShown = false;
     bool bAutoPending = false;
     void Announce(const FPondMatch& Match);

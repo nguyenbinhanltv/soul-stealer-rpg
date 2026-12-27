@@ -91,6 +91,24 @@ try {
   });
   await page.locator('.note[data-kind="toll"]').waitFor();
   assert.equal(await page.locator('.note[data-kind="toll"]').count(), 1);
+  const levels = Array(8).fill(0);
+  await page.evaluate(() => window.honkiem.place([[-1, 1], [0, .4], [1, -1]]));
+  await update({ flowers: [0, 1, 2], near: 1, levels });
+  const pins = page.locator('.offer__pin');
+  await pins.first().waitFor({ state: 'attached' });
+  assert.deepEqual(await pins.locator('.offer__name').allTextContents(), ['Phong Bộ', 'Lôi Ấn', 'Tam Nguyệt']);
+  assert.deepEqual(await pins.evaluateAll(list => list.map(node => [node.style.transform, node.dataset.near])), [
+    ['translate(8%, 20%)', 'false'], ['translate(50%, 30%)', 'true'], ['translate(92%, 78%)', 'false'],
+  ]);
+  await page.evaluate(() => window.honkiem.place([[-.4, .2], [0, .1], [.4, .2]]));
+  assert.equal(await pins.last().evaluate(n => n.style.transform), 'translate(70%, 40%)');
+  await update({ flowers: [0, 1, 2], near: 0, levels });
+  await page.locator('.offer__pin:first-child[data-near=true]').waitFor({ state: 'attached' });
+  levels[0] = 1;
+  await update({ flowers: [], near: -1, levels });
+  await page.locator('.offer[data-leaving=true]').waitFor({ state: 'attached' });
+  await pins.first().waitFor({ state: 'detached' });
+  await update({ flowers: [], near: -1, levels: Array(8).fill(0) });
   await page.mouse.move(1094, 42);
   await page.mouse.down();
   await page.mouse.move(913, 152);

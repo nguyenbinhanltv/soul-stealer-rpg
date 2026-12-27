@@ -75,6 +75,10 @@ bool FPondDesktop::Poll(APondController& Controls, FPondMatch& Match, UPondAudio
         if (bProbe && Action == TEXT("check"))
             UE_LOG(LogTemp, Display, TEXT("Pond UI focus %.40s"), *NameOf(*Request, TEXT("value")));
         if (Action == TEXT("lost")) return false;
+#if !UE_BUILD_SHIPPING
+        // Tape playback owns the input and settings, even with a visible UI.
+        if (!Match.Tape.IsEmpty() && Action != TEXT("ready")) continue;
+#endif
         if (Action == TEXT("settings"))
         {
             const TSharedPtr<FJsonObject>* Data;
@@ -178,6 +182,34 @@ void FPondDesktop::Present(const FPondMatch& Match, double Delta)
     SampleTime += Delta;
     ++Frames;
     if (!Match.Cues.IsEmpty()) Announce(Match);
+    const bool Open = Round.Gifts.Open && Round.State == hk::RoundState::Playing;
+    if (Open != bOffer)
+    {
+        bOffer = Open;
+        NextHud = 0;
+    }
+    // Labels follow the camera at render rate, including their 320 ms exit.
+    if (Open) LabelTime = .32;
+    if (LabelTime > 0 && !Match.Intro)
+    {
+        const auto& Lens = Match.Lens;
+        FVector Eye, Target;
+        float Fov;
+        double Roll;
+        Lens.Frame(Match.DisplayAspect, Eye, Target, Roll, Fov);
+        const auto Point = [](const FVector& V) { return hk::Point3{V.X * .01, V.Z * .01, V.Y * .01}; };
+        FString Pins;
+        for (const auto& Bloom : Round.Gifts.Flowers)
+        {
+            const auto Place = Lens.Shot.Project({Bloom.X, 2.55, Bloom.Z}, Point(Eye), Point(Target),
+                                                  -FMath::DegreesToRadians(Roll), Match.DisplayAspect);
+            if (!Pins.IsEmpty()) Pins += TEXT(",");
+            Pins += FString::Printf(TEXT("[%.8f,%.8f]"), Place.X, Place.Y);
+        }
+        Surface->Script(TEXT("window.honkiem.place([") + Pins + TEXT("])"));
+        if (!Open) LabelTime -= Delta;
+    }
+    else if (Match.Intro) LabelTime = 0;
     const bool bSample = SampleTime >= 0.5;
     if (!Changed && !(bSample && bDebug) && (NextHud > 0 || Next != TEXT("playing"))) return;
     NextHud = 1. / 12.;
@@ -216,6 +248,19 @@ void FPondDesktop::Announce(const FPondMatch& Match)
         case PondCue::AutoSlash:
             bAutomatic = Match.Round.Hero.AutoSlash;
             Surface->Script(bAutomatic ? TEXT("window.honkiem.auto(true)") : TEXT("window.honkiem.auto(false)"));
+            break;
+        case PondCue::Offer:
+            if (Match.Round.State == hk::RoundState::Playing) Type = TEXT("offer");
+            break;
+        case PondCue::Blessing:
+            for (const auto& Bloom : Match.Round.Gifts.Flowers)
+            {
+                if (Bloom.Held < 1) continue;
+                Value = int32(Bloom.Kind);
+                Tier = Match.Round.Gifts.Levels[Value];
+                Type = TEXT("blessing");
+                break;
+            }
             break;
         case PondCue::WaveStart: Type = TEXT("wave"); Value = int32(E.Value); break;
         case PondCue::RankUp: Type = TEXT("rank"); Value = int32(E.Value); break;
