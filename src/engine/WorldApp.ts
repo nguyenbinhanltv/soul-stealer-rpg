@@ -43,7 +43,7 @@ export class WorldApp {
     this.input.release();
     this.slashing = false;
     this.axes = pt(0, 0);
-    if (this.link.frame?.walking) this.link.action('halt');
+    if (this.link.frame?.walking || this.link.frame?.trip) this.link.action('halt');
     this.link.input(neutral());
   };
   get mute() {

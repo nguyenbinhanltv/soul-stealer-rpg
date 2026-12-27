@@ -231,7 +231,8 @@ export default function World({ assets }: { assets: LoadedAssets }) {
   };
   const [target, task] = fields ? quest(fields.hero, fields.frame, fields.self) : ['', ''];
   const manual = frame && Object.hasOwn(marks(frame.area), goal);
-  const pinId = frame?.walking || (manual ? goal : target);
+  const trip = frame?.trip;
+  const pinId = trip ? (trip.state === 'về bến' ? 'dock' : 'camp' + trip.camp) : frame?.walking || (manual ? goal : target);
   const dest = frame && self ? direction(frame, pinId, self) : null;
   const atDestination = !!(self && dest && distance(self, dest) < 2);
   const reachedPin = !!(manual && frame && self && distance(self, marks(frame.area)[goal]) < 2);
@@ -338,11 +339,21 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                     {dest && (
                       <button
                         className="wave__detail world-track"
-                        onClick={() => (frame.walking ? send('halt') : panel('map'))}
+                        onClick={() => (frame.walking || trip ? send('halt') : panel('map'))}
                       >
-                        <span className="wave__season display-italic">{dest.label}</span>
+                        <span className="wave__season display-italic">
+                          {trip
+                            ? 'Tự săn · ' +
+                              (trip.state === 'về bến'
+                                ? 'Về bến'
+                                : (trip.camp < 6 ? 'Trúc ' : 'Chuông ') + ((trip.camp % 6) + 1)) +
+                              ' · ' +
+                              Math.ceil(trip.seconds / 60) +
+                              '′'
+                            : dest.label}
+                        </span>
                         <span>
-                          {frame.walking ? (
+                          {frame.walking || trip ? (
                             'Dừng'
                           ) : atDestination ? (
                             'Đã đến'
@@ -642,6 +653,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                         <div className="world-row">
                           <Button onClick={() => openPage('realm')}>Võ cảnh</Button>
                           {enabled(hero, 'story') && <Button onClick={() => openPage('story')}>Theo đuổi</Button>}
+                          {enabled(hero, 'auto') && <Button onClick={() => openPage('hunt')}>Tự săn</Button>}
                           {enabled(hero, 'pets') && <Button onClick={() => openPage('stable')}>Thú</Button>}
                         </div>
                       )
@@ -672,6 +684,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                 )}
                 {menu === 'map' && (
                   <MapPanel
+                    open={openPage}
                     {...fields}
                     goal={pinId}
                     actors={actors}

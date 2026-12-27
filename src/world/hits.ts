@@ -32,6 +32,7 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
     mounted: false,
     travelMark: '',
     petTicks: 0,
+    trip: undefined as import('./expedition').Trip | undefined,
     walk: undefined as import('./navigation').Walk | undefined,
     input: neutral(),
     lastInput: -1000,
@@ -84,9 +85,15 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
   };
 };
 export type Fighter = ReturnType<typeof player>;
-export type Hit = { from: Fighter; power: number; family?: Family; support?: boolean };
+export type Hit = {
+  automatic?: import('./expedition').Stamp;
+  from: Fighter;
+  power: number;
+  family?: Family;
+  support?: boolean;
+};
 type ActionCredit = { last: number; damage: number; defended: boolean; family?: Family };
-export type Contribution = ActionCredit & { recent?: ActionCredit[] };
+export type Contribution = ActionCredit & { automatic?: import('./expedition').Stamp; recent?: ActionCredit[] };
 export type Marks = {
   last: number;
   beats: number[];
@@ -148,7 +155,7 @@ export function recentCredit(c: Contribution, t: number) {
 /** Resolve against one pre-hit state. Neither iteration order nor the killing blow owns the reward. */
 export function resolveHits(hp: number, hits: Hit[], credits: Record<string, Contribution>, t: number) {
   let damage = 0;
-  for (const { from, power, family, support } of hits) {
+  for (const { from, power, family, support, automatic } of hits) {
     damage += power;
     if (from.lastActive < t - 15 * HZ || from.dead) continue;
     const id = from.id;
@@ -158,6 +165,7 @@ export function resolveHits(hp: number, hits: Hit[], credits: Record<string, Con
     c.damage += power;
     c.defended ||= !!support;
     c.family ??= family;
+    if (automatic) c.automatic = automatic;
     credits[id] = c;
   }
   return Math.min(hp, damage);

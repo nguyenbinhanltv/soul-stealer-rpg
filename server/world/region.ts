@@ -1,3 +1,4 @@
+import { beginHunt, directHunt, stopHunt } from './autoHunt';
 import { enabled, type Site } from '../../src/world/journey';
 import { animals, onRoad } from '../../src/world/animals';
 import { placeWard } from '../../src/world/arts';
@@ -134,6 +135,7 @@ export class Region {
   ask(q: Question): Positions {
     const z = this.zone;
     if (q.op === 'flush') {
+      for (const p of z.people.values()) stopHunt(z, p, 'Máy chủ tạm dừng');
       this.stopped = true;
       this.checkpoint();
       return [];
@@ -183,6 +185,7 @@ export class Region {
     );
     return party.map((member) => {
       const c = member!;
+      stopHunt(z, c.p, 'Đổi vùng');
       c.p.walk = undefined;
       c.p.mounted = false;
       c.frozen = q.ticket;
@@ -203,6 +206,7 @@ export class Region {
       if (this.paused)
         for (const { p } of this.actors.values()) {
           p.input = neutral();
+          stopHunt(z, p, 'Tạm dừng');
           p.walk = undefined;
           p.slashUntil = p.castUntil = -1;
           p.lastInput = z.t - HZ;
@@ -234,12 +238,14 @@ export class Region {
     if (!c) return;
     const p = c.p;
     if (m.op === 'remove') {
+      stopHunt(z, p, 'Rời thế giới');
       z.remove(m.id);
       this.actors.delete(m.id);
     } else if (m.op === 'presence') {
       c.epoch = m.epoch;
       c.seq = 0;
       c.interest.clear();
+      stopHunt(z, p, 'Đổi phiên');
       p.session = m.connected;
       p.mounted = false;
       p.walk = undefined;
@@ -250,10 +256,20 @@ export class Region {
         equip(p, m.hero);
     } else if (m.op === 'sync') c.interest.clear();
     else if (m.op === 'latency') p.latency = m.ticks;
+    else if (
+      this.waiting &&
+      p.trip &&
+      ((m.op === 'action' && m.request.epoch === c.epoch) ||
+        (m.op === 'input' && (m.data.keys || Math.hypot(m.data.x, m.data.z) > 0.1)))
+    )
+      stopHunt(z, p, 'Đã dừng');
     else if (!c.frozen && !this.stopped && !this.paused && !this.waiting && p.session) {
       if (m.op === 'input') {
         const d = m.data;
-        if (d.keys || Math.hypot(d.x, d.z) > 0.1) p.walk = undefined;
+        if (d.keys || Math.hypot(d.x, d.z) > 0.1) {
+          p.walk = undefined;
+          stopHunt(z, p, 'Chơi tay');
+        }
         p.input = { x: d.x, z: d.z, keys: p.input.keys | d.keys };
         p.lastInput = z.t;
         c.seq = m.seq;
@@ -276,7 +292,9 @@ export class Region {
       p.walk = undefined;
       p.input = neutral();
     }
+    stopHunt(z, p, 'Đã dừng');
     if (arg === 'halt') return;
+    if (arg.startsWith('trip:')) return beginHunt(z, p, arg);
     if (arg === 'ride') {
       requireRule(
         !p.dead &&
@@ -423,8 +441,11 @@ export class Region {
     const previous = z.gate,
       { phase, layer } = previous,
       deaths = z.deaths;
-    for (const p of z.people.values()) if (p.walk) this.direct(p);
+    for (const p of z.people.values())
+      if (p.trip) directHunt(z, p);
+      else if (p.walk) this.direct(p);
     z.step();
+    if (deaths !== z.deaths) for (const p of z.people.values()) if (p.dead) stopHunt(z, p, 'Đã ngã xuống');
     if (phase === 'fight' && z.gate.phase === 'rest') {
       const won = z.t < previous.end;
       for (const [id, c] of this.actors) {

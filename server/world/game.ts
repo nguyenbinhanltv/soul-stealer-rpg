@@ -374,6 +374,7 @@ export class WorldGame {
   }
   private action(c: Client, d: Action, port: RegionPort) {
     const { arg } = d;
+    if (arg.startsWith('team:') || arg === 'travel') port.send({ op: 'action', id: c.id, request: { ...d, arg: 'halt' } });
     if (arg.startsWith('team:')) this.parties.action(c.id, arg.slice(5));
     else if (arg === 'travel') {
       const move = this.travel(c, port);

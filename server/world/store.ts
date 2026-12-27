@@ -1,3 +1,4 @@
+import { huntCredit, journal, ordinary, recordHunt } from '../../src/world/expedition';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import {
@@ -342,7 +343,7 @@ export class WorldStore {
       syncBench(hero);
       const bench = hero.journey?.bench;
       const inventory =
-        bench && source.startsWith('cmd/')
+        bench && (source.startsWith('cmd/') || source.startsWith('hunt/'))
           ? structuredClone(bench)
           : bench && bench.issued !== issued
             ? { issued: bench.issued, spent: bench.spent }
@@ -422,6 +423,15 @@ export class WorldStore {
     let gate = state?.area === 'shore' ? state.gate : undefined;
     for (const event of events) {
       gate ??= event.gate;
+      const e = event.hunt;
+      if (e)
+        actions.push({
+          id: e.id,
+          source: 'hunt/' + e.run + '/' + (e.reason ? 'end' : e.seconds),
+          command: 'hunt',
+          version: null,
+          apply: (h) => recordHunt(h, e, Date.now()),
+        });
       for (const e of event.field ?? []) {
         actions.push({
           id: e.id,
@@ -445,6 +455,10 @@ export class WorldStore {
               .update(id + '/' + source)
               .digest();
             let offset = 0;
+            if (r.automatic) return huntCredit(h, r, Date.now(), () => rolls.readUInt32LE((offset++ % 8) * 4) / 4294967296);
+            const book = journal(h);
+            if (book && r.kind === 'mob' && r.camp !== undefined && ordinary(r.camp) && !book.known.includes(r.camp))
+              book.known.push(r.camp);
             if (enabled(h, 'story')) storyLoot(h, r);
             if (enabled(h, 'arts')) artLoot(h, r);
             return grant(h, r, () => rolls.readUInt32LE((offset++ % 8) * 4) / 4294967296);

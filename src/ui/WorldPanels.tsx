@@ -103,6 +103,7 @@ export function MapPanel({
   team,
   ping,
   pinned,
+  open,
   go,
 }: Omit<Props, 'send'> & {
   goal: string;
@@ -111,6 +112,7 @@ export function MapPanel({
   team?: Team;
   ping?: Signal;
   pinned: boolean;
+  open: (page: Page) => void;
   go: (id: string) => void;
 }) {
   const camp = frame.area === 'shore' ? hunt(frame, self) : '';
@@ -143,6 +145,7 @@ export function MapPanel({
               : 'Cầu đá · lối đông'}
         </span>
       </p>
+      {enabled(hero, 'auto') && <Button onClick={() => open('hunt')}>Tự săn</Button>}
       {walking && (
         <div className="world-row">
           {frame.combat ? (

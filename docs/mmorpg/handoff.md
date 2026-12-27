@@ -44,3 +44,8 @@ Nhánh `codex/mmorpg-realms` từ `997ce6e`, dành cho MMORPG web. Mở [kế ho
 
 - Nhật ký → Thú. Đã có ngựa, hươu, cáo, chim và dáng đi trong cảnh 3D. Đi nhanh 25% trên đường rộng, tự xuống khi có nguy hiểm. Thú theo có gợi ý, mốc 3/9/18, tùy chọn ẩn thú người khác. Máy chủ ghi mốc đường riêng từng loài và công sau 5 phút hoạt động kèm hạ địch. Bộ đếm phút hiện bắt đầu lại nếu mất kết nối.
 - `tests/world/companions.test.ts` qua 2 bài. `node scripts/verify/world-pets.mjs` qua cưỡi, nhận mốc và xuống thú cùng ảnh bốn cỡ Chromium. Cần đánh giá thêm hoạt ảnh từ máy thật, bóng và chi phí ở cảnh đông người.
+
+### E18 · Tự săn
+
+- Bản đồ hoặc Nhật ký → Tự săn. Cần tài khoản liên kết, xong chương I và từng hạ quái tay tại bãi thường. Chọn 1–3 bãi ở Bến Đèn, thời lượng, bán kính, mức rút, phi kiếm, lặp và vật liệu. Bờ chuông 1–2 có quặng, Bãi trúc 1 có trúc. Chỉ nhận lô khóa gần điểm. Bấm Dừng trên dòng chỉ đường, mở sổ, chuyển tay hoặc mất kết nối đều hủy. Phím F giữ trạng thái cũ.
+- `tests/world/hunt.test.ts` có đường đi, hạ, rút, hồi, lặp, nguồn phi kiếm, khóa lô, cửa sổ 60 giây/24 giờ, phát lại khi mở lại kho. 126 bài World đã qua với PostgreSQL tạm. `node scripts/verify/world-hunt.mjs` qua trên Chromium cảm ứng 844×390 với tài khoản tạo cho bài thử. Chưa có đo thực địa nhiều người về thời gian chờ và hiệu suất, không chạy tải. Chưa thấy nhà cung cấp OIDC thật của máy chủ để mở cho người chơi.

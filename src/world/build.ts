@@ -105,6 +105,7 @@ export function resolveHero(h: Hero) {
   return { ...stats, max, power, skills, gear };
 }
 export type Reward = {
+  automatic?: import('./expedition').Stamp;
   source: string;
   kind: 'mob' | 'gate' | 'late' | 'boss' | 'lesson';
   pet?: import('./animals').Pet;

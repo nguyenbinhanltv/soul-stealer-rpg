@@ -69,6 +69,7 @@ type Mob = Pose & {
 };
 type Stalk = { guided?: string; hand?: boolean; angle: number; lands: number; owner: string; back: number };
 type Missile = Point & {
+  automatic?: import('./expedition').Stamp;
   reply?: string;
   replyAt?: number;
   owner: string;
@@ -92,7 +93,7 @@ export type GateState = {
   max: number;
   shards: number;
 };
-export type Settlement = { field?: FieldEvent[]; grants: Grants; gate?: GateState };
+export type Settlement = { hunt?: import('./expedition').HuntEvent; field?: FieldEvent[]; grants: Grants; gate?: GateState };
 export type ZoneState = {
   area: Area;
   epoch: string;
@@ -401,11 +402,14 @@ export class Zone {
     p.anim = anim;
     p.until = this.t + duration;
   }
-  private hit(m: Mob, p: Fighter, power: number, family?: Family, support = false) {
+  private stamp(p: Fighter) {
+    return p.trip ? { run: p.trip.run, seconds: Math.floor((this.t - p.trip.start) / HZ) } : undefined;
+  }
+  private hit(m: Mob, p: Fighter, power: number, family?: Family, support = false, automatic = this.stamp(p)) {
     if (m.circle && !m.circle.members.includes(p.id)) return;
     if (p.hero.journey?.active && p.artState.since < 0 && m.kind !== 'dummy') p.artState.since = this.t;
     const list = this.hits.get(m) ?? [];
-    list.push({ from: p, power: Math.max(1, Math.round(power)), family, support });
+    list.push({ from: p, power: Math.max(1, Math.round(power)), family, support, automatic });
     this.hits.set(m, list);
   }
   private targets(p: Fighter, reach: number) {
@@ -413,6 +417,7 @@ export class Zone {
     for (const m of this.mobs.values())
       if (
         this.visible(m) &&
+        (!p.trip || m.id === p.trip.target) &&
         distance(p, m) <= reach + (m.kind === 'gate' ? 1.6 : 0) &&
         (m.kind !== 'dummy' || p.train > this.t) &&
         (!m.circle || m.circle.members.includes(p.id))
@@ -433,13 +438,13 @@ export class Zone {
     }
     if (connected && p.branch && p.stats.skills.includes('flow')) p.dash = Math.max(this.t, p.dash - sec(0.4));
     this.emit('swing', p, p.combo, offset(p, p.attackFace, 2.8));
-    if (this.area === 'shore')
+    if (!p.trip && this.area === 'shore')
       trees.forEach((b, i) => {
         if (distance(p, b) < 3.5 && strikes(p, p.attackFace, b, 1.45)) this.fell(i, p.id, p.attackFace, '', p.handCut);
       });
   }
   private record(p: Fighter, kind: FieldEvent['kind'], source: string) {
-    if (!p.hero.journey?.active || !p.session || !alive(p)) return;
+    if (p.trip || !p.hero.journey?.active || !p.session || !alive(p)) return;
     const camp = kind === 'guard' ? (this.area === 'shore' ? camps : winterCamps).findIndex((q) => distance(q, p) < 16) : -1;
     const e = {
       id: p.id,
@@ -516,6 +521,7 @@ export class Zone {
         ...here(p),
         reply,
         replyAt: p.riposteAt,
+        automatic: this.stamp(p),
         owner: p.id,
         family,
         target: m.id,
@@ -536,14 +542,14 @@ export class Zone {
           Object.assign(b, offset(b, toward(b, m), step));
           continue;
         }
-        if (b.reply && b.replyAt !== undefined && this.t - b.replyAt <= sec(4) && m.kind !== 'dummy')
+        if (!b.automatic && b.reply && b.replyAt !== undefined && this.t - b.replyAt <= sec(4) && m.kind !== 'dummy')
           this.record(p, 'reply', b.reply);
         const stop = b.family === 'pierce' && m.kind === 'wisp' && m.warn > this.t;
         if (stop) {
           m.warn = 0;
           m.next = this.t + HZ;
         }
-        this.hit(m, p, b.power * (b.family === 'slash' && m.kind === 'husk' ? 1.5 : 1), b.family, stop);
+        this.hit(m, p, b.power * (b.family === 'slash' && m.kind === 'husk' ? 1.5 : 1), b.family, stop, b.automatic);
       }
       this.flying.splice(i, 1);
     }
@@ -559,7 +565,7 @@ export class Zone {
     if (t - p.lastInput > 15 || !p.session) p.input = neutral();
     const { x, z, keys } = p.input;
     const stable = animals(p.hero);
-    if (stable?.pet && p.session && t - p.lastInput <= 15 && t - p.lastActive < 10 * HZ) p.petTicks++;
+    if (!p.trip && stable?.pet && p.session && t - p.lastInput <= 15 && t - p.lastActive < 10 * HZ) p.petTicks++;
     if (p.mounted && (keys || t < p.combat || !p.session || !stable?.mount || !onRoad(p, this.area, this.winter)))
       p.mounted = false;
     if (p.mounted && stable?.mount && t % 12 === 0) {
@@ -649,7 +655,7 @@ export class Zone {
         p.castUntil = -1;
         this.cast(p);
       }
-      if (p.until <= t && (p.slashUntil >= t || (p.auto && p.session && t - p.lastInput <= 15))) {
+      if (p.until <= t && (p.slashUntil >= t || ((p.trip ? p.trip.target : p.auto) && p.session && t - p.lastInput <= 15))) {
         const m = this.targets(p, SLASH.triggerRange + 0.5)[0];
         if (m || p.slashUntil >= t) {
           p.mounted = false;
@@ -884,7 +890,9 @@ export class Zone {
   }
   private layerHP() {
     // Lock each layer on creation. A disconnect or a late arrival never heals the current layer.
-    const n = [...this.people.values()].filter((p) => p.session && alive(p) && distance(p, places.gate) <= 22).length;
+    const n = [...this.people.values()].filter(
+      (p) => !p.trip && p.session && alive(p) && distance(p, places.gate) <= 22,
+    ).length;
     return 2100 * Math.max(1, Math.min(20, n));
   }
   gateInfo(id: string): GateInfo {
@@ -932,7 +940,10 @@ export class Zone {
     const g = this.gate,
       t = this.t;
     if (g.phase === 'rest' && t >= g.end) g.phase = 'ready';
-    if (g.phase === 'ready' && [...this.people.values()].some((p) => alive(p) && distance(p, places.gate) <= 22)) {
+    if (
+      g.phase === 'ready' &&
+      [...this.people.values()].some((p) => !p.trip && alive(p) && distance(p, places.gate) <= 22)
+    ) {
       g.phase = 'calling';
       g.id = this.epoch + '/gate/' + t;
       g.end = t + sec(15);
@@ -1050,9 +1061,10 @@ export class Zone {
       grants[id] = { source: this.source(m), kind: boss ? 'boss' : 'mob', family: c.family, watch };
       if (p.hero.journey?.active && this.area === 'shore' && !boss)
         grants[id].camp = camps.findIndex((site) => distance(site, m.home) < 8);
+      if (c.automatic) grants[id].automatic = c.automatic;
       const camp = grants[id].camp,
         artState = p.artState;
-      if (p.hero.journey?.arts && camp !== undefined && camp >= 0 && artState.since >= 0) {
+      if (!c.automatic && p.hero.journey?.arts && camp !== undefined && camp >= 0 && artState.since >= 0) {
         grants[id].study = {
           camp,
           ticks: this.t - artState.since + 1,
@@ -1063,7 +1075,7 @@ export class Zone {
         artState.since = -1;
         artState.hits = 0;
       }
-      if (p.petTicks >= 300 * HZ && animals(p.hero)?.pet) {
+      if (!c.automatic && p.petTicks >= 300 * HZ && animals(p.hero)?.pet) {
         grants[id].pet = animals(p.hero)!.pet;
         p.petTicks = 0;
       }

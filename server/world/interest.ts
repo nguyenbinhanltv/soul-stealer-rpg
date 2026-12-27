@@ -1,3 +1,4 @@
+import { huntView } from './autoHunt';
 import { animals, companionTip, grade, type AnimalRow } from '../../src/world/animals';
 import { pack, type Compact, type Frame, type Effect } from '../../src/world/protocol';
 import { distance } from '../../src/world/shore';
@@ -95,6 +96,7 @@ export class Interest {
       warden: zone.wardenInfo(p.id),
       auto: p.auto,
       walking: p.walk?.target,
+      trip: huntView(zone, p),
       riding: p.mounted || undefined,
       animals: herd.length ? herd : undefined,
       petHint:
