@@ -1,11 +1,38 @@
 /** Recovery drill for disposable fixtures only. No cluster context, database DSN or player data from the environment. */
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, symlinkSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { temporaryDatabase, serve, until } from './world-fixture.mjs';
 import { checkWallets } from './world-audit.mjs';
 
-const baseline = 'artifacts/realms/baseline/main.mjs';
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+/** Build the version players run now, to show that it can still open what this version writes. */
+function released() {
+  let commit;
+  try {
+    // Branch `deploy` names the commit in its message. After a rollback it does not, then main is the nearest answer.
+    commit = /^Deploy ([0-9a-f]{40})$/.exec(git('log', '-1', '--format=%s', 'origin/deploy'))?.[1];
+    commit ??= git('rev-parse', '--verify', 'origin/main');
+    git('cat-file', '-e', commit + '^{commit}');
+  } catch {
+    return;
+  }
+  const dir = resolve('artifacts/released', commit),
+    main = dir + '/artifacts/world/main.mjs';
+  if (!existsSync(main)) {
+    mkdirSync(dir, { recursive: true });
+    const files = execFileSync('git', ['archive', commit, 'server', 'src', 'scripts', 'package.json', 'tsconfig.json'], {
+      maxBuffer: 256 * 1024 * 1024,
+    });
+    execFileSync('tar', ['-x', '-C', dir], { input: files });
+    if (!existsSync(dir + '/node_modules')) symlinkSync(resolve('node_modules'), dir + '/node_modules');
+    execFileSync(process.execPath, ['scripts/world-build.mjs'], { cwd: dir, stdio: ['ignore', 'ignore', 'inherit'] });
+  }
+  return { commit, main };
+}
+const baseline = released();
+if (process.env.CI) assert(baseline, 'The released version was not fetched');
 const snapshot = async (db) => {
   const tables = (
     await db.query(
@@ -95,14 +122,16 @@ try {
   const check = await checkWallets(copy.connection);
   assert.deepEqual(check, audit);
   summary.rollback = false;
-  if (existsSync(baseline)) {
-    server = await serve(copy, { path: baseline });
+  // Once as players have it today, once with the expansion on.
+  for (const features of baseline ? ['', 'all'] : []) {
+    server = await serve(copy, { path: baseline.main, features });
     const guest = await server.connect(player);
     assert.equal(guest.hero.xp, 72500);
     assert.equal(guest.hero.journey.book.passed, 2);
+    assert.equal(guest.hero.journey.wallet.coins, 48);
     guest.ws.close();
     await stop();
-    summary.rollback = true;
+    summary.rollback = baseline.commit.slice(0, 7);
   }
   server = await serve(copy, { features: 'all' });
   const next = await server.connect(player);

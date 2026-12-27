@@ -6,7 +6,8 @@
 #
 #   scripts/k3s.sh deploy [commit]   run the image CI built for a commit (default: HEAD), check it,
 #                              and go back to the previous one if the check fails
-#   scripts/k3s.sh rollback    return to the previous version, until the next push to main
+#   scripts/k3s.sh rollback    return to the previous version, until the next push to main; stops while
+#                              the market still holds coins or goods, unless --held is added
 #   scripts/k3s.sh status      what is running
 #   scripts/k3s.sh check       check the running version, inside the cluster and on the domain
 #   scripts/k3s.sh release <commit>  only point the branch at a commit's image; CI uses this
@@ -29,7 +30,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
 TEMP=''
 FORWARD=''
@@ -298,10 +299,33 @@ deploy() {
   die "version ${commit:0:12} was not deployed"
 }
 
+# An older version may not know how to give back what open lots and trades hold, so somebody has to look first.
+check_held() {
+  local pod held result=0
+  has_world || result=$?
+  if [ "$result" = 1 ]; then return 0; fi
+  pod="$(kube -n "$NAMESPACE" get pods -l "cnpg.io/cluster=$APP-db,cnpg.io/instanceRole=primary" -o 'jsonpath={.items[0].metadata.name}' 2>/dev/null || true)"
+  held="$([ -z "$pod" ] || kube -n "$NAMESPACE" exec -i "$pod" -c postgres -- \
+    env PGOPTIONS='-c default_transaction_read_only=on' psql -X -q -At -v ON_ERROR_STOP=1 honkiem 2>/dev/null <<'SQL' || true
+SELECT to_regclass('world_hall') IS NOT NULL AS hall \gset
+\if :hall
+SELECT coalesce(jsonb_array_length(state->'exchange'->'sales'),0)||' lots, '||
+  coalesce(jsonb_array_length(state->'exchange'->'deals'),0)||' trades' FROM world_hall WHERE slot=1;
+\else
+SELECT '0 lots, 0 trades';
+\endif
+SQL
+)"
+  if [ "$held" = '0 lots, 0 trades' ]; then return 0; fi
+  say "The market holds: ${held:-unknown, the database did not answer}"
+  [ "${1:-}" = --held ] || die 'close or settle them first (docs/mmorpg/operations.md), or add --held to go back anyway'
+}
+
 rollback() {
   local tree
   need_access
   need_application
+  check_held "${1:-}"
   fetch_branch
   tree="$(git -C "$ROOT" rev-parse -q --verify "${TIP:-none}~1^{tree}")" || die 'there is no previous version'
   push_tree "$tree" 'Return to the previous version'
@@ -320,7 +344,7 @@ status() {
 case "${1:-}" in
   kubeconfig) shift; store_kubeconfig "$@" ;;
   deploy) shift; deploy "$@" ;;
-  rollback) rollback ;;
+  rollback) shift; rollback "$@" ;;
   release) [ $# -eq 2 ] || usage 2; release "$2" ;;
   status) status ;;
   check) need_access; check_service; check_domain ;;
