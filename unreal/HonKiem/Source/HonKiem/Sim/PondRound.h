@@ -269,8 +269,8 @@ struct PondRound
             Fervor = std::min(1.0, Fervor + 0.06);
             if (Hero.DodgeLeft >= 0.3 - 0.18 - Epsilon && FoeTime.RestLeft <= 0)
             {
-                FoeTime.Left = 1.7;
-                FoeTime.RestLeft = 6;
+                FoeTime.Left = 1.7 + 0.6 * Gifts.Levels[SpringOffer::Mirror];
+                FoeTime.RestLeft = 6 - 1.3 * Gifts.Levels[SpringOffer::Mirror];
                 Hero.DashLeft = 0;
                 Events.push_back({PondCue::Still});
             }
@@ -405,7 +405,7 @@ struct PondRound
             Events.push_back({PondCue::Collected, 0, double(Value)});
             Collected += Value;
             Fervor = std::min(1.0, Fervor + Value * 0.04 * (1 + Gifts.Levels[SpringOffer::Ember] * 0.18));
-            Health = std::min(MaxHealth, Health + Value * 0.5);
+            Health = std::min(MaxHealth, Health + Value * (0.5 + 0.5 * Gifts.Levels[SpringOffer::Lotus]));
             if (!Training)
             {
                 const int Before = Arsenal.Edge;

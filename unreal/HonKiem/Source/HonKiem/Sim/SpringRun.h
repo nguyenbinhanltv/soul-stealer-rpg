@@ -72,6 +72,7 @@ struct SpringRun
                 {
                     C.MaxHealth += 20;
                     C.Health += 20;
+                    C.Events.push_back({PondCue::Heal, 0, 20});
                 }
                 if (Gift != SpringOffer::Count) C.Events.push_back({PondCue::Blessing});
                 return;

@@ -60,10 +60,11 @@ function snapshot(world, phase, events) {
 
 // Assemble only the ordinary pond systems under test, in sim.ts order.
 // Neither side starts the wave director or a school session.
-function run({ observe, ticks = 3600, seed = 12345, spawn = [-1.8, 5, 2.4, 6.5], auto = true, armed = false, choose = () => [0, 0, 0] }) {
+function run({ observe, mirror = 0, ticks = 3600, seed = 12345, spawn = [-1.8, 5, 2.4, 6.5], auto = true, armed = false, choose = () => [0, 0, 0] }) {
   const { w, step } = training(seed, spawn, auto, armed);
   const s = w.state;
-  const input = [[seed, ...spawn, +auto, +armed]], expected = [], cuesAt = [];
+  s.blessings.mirror = mirror;
+  const input = [[seed, ...spawn, +auto, +armed, mirror]], expected = [], cuesAt = [];
   for (let i = 0; i < ticks; i++) {
     const [x, z, buttons] = choose(s, i + 1);
     input.push([x, z, buttons]);
@@ -121,9 +122,14 @@ it('answers the first claw with a parry and follows with a third cut', () => {
   assert.equal(cuesAt.find(e => e[1] === 'slash')[3], 2);
 });
 
-it('dashes on the contact tick and enters still water without double-counting a claw', () => {
+it.each([0, 1, 2, 3])('dodges one claw on the contact tick with mirror at level %i', mirror => {
   let dodged = false;
-  const { types } = run({ seed: 67, auto: false, spawn: [0, 2, 6, -5], choose(s) {
+  const { types } = run({ mirror, observe(s, events) {
+    if (events.some(e => e.type === 'still')) {
+      assert.equal(s.still.left, 1.7 + 0.6 * mirror);
+      assert.equal(s.still.restLeft, 6 - 1.3 * mirror);
+    }
+  }, seed: 67, auto: false, spawn: [0, 2, 6, -5], choose(s) {
     if (!dodged && s.enemies.some(e => e.warning && e.warning.duration - e.warning.time <= TICK)) {
       dodged = true;
       return [99, 0, 1026];
@@ -201,7 +207,7 @@ it('advances the spring tape from the title with no injected world state', () =>
 
 // Test-only substitution after the first offer opens. The unmodified U01
 // recording still runs separately from the title to tick 3600.
-for (const gift of ['mirror', 'ember']) {
+for (const gift of ['mirror', 'ember', 'lotus', 'bones']) {
   it('compares Spring with the first lotus holding ' + gift, () => {
     const file = 'docs/ue5/ordinary-12345.tape';
     compareSpring(file, readFileSync(file), 2450, null, gift);
