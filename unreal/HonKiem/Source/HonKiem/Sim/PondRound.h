@@ -33,6 +33,8 @@ struct PondEvent
     bool Strong = false;
     bool Wisp = false, Climax = false, Full = false;
     int Contacts = 0;
+    double X = 0, Y = 0, Z = 0;
+    double DirX = 0, DirZ = 0;
 
     bool FromBlade() const { return (Source >= HitSource::Slash && Source <= HitSource::Cleave) || Source == HitSource::WheelCut; }
 };
@@ -209,6 +211,12 @@ struct PondRound
         if (!Damage) return;
         DamageDealt += Before - Foe.Life.HP;
         Events.push_back({PondCue::Hit, Foe.Id, double(Damage), Blow.Critical, Source, 0, Strong});
+        auto& Impact = Events.back();
+        Impact.X = Foe.Pose.X - Blow.DirX * Foe.Radius * 0.6;
+        Impact.Y = Foe.Y + (Foe.Wisp ? 1.9 : 1.6) * 0.55;
+        Impact.Z = Foe.Pose.Z - Blow.DirZ * Foe.Radius * 0.6;
+        Impact.DirX = Blow.DirX;
+        Impact.DirZ = Blow.DirZ;
         if (Wound || (Caught && Foe.Alive()))
         {
             Events.push_back({PondCue::Counter, Foe.Id});
@@ -276,6 +284,12 @@ struct PondRound
         Hero.Push = {(Gap > 0 ? X / Gap : -exact::Sin(Hero.Facing)) * 7,
                      (Gap > 0 ? Z / Gap : -exact::Cos(Hero.Facing)) * 7};
         Events.push_back({PondCue::PlayerHit, 0, Taken});
+        auto& Impact = Events.back();
+        Impact.X = Hero.Pose.X;
+        Impact.Y = 1;
+        Impact.Z = Hero.Pose.Z;
+        Impact.DirX = Hero.Push.X / 7;
+        Impact.DirZ = Hero.Push.Z / 7;
         if (Health > 0) return Hero.SetAction(Action::Hurt, 0.3);
         Hero.Invulnerable = FoeTime.Left = 0;
         Hero.SetAction(Action::Dead);

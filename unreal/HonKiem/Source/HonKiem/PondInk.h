@@ -31,6 +31,15 @@ class FPondInk
 public:
     bool Setup(AActor* Owner, USceneComponent* Arena);
     void Update(const FPondMatch& Match);
+    struct FScore
+    {
+        FVector At;
+        double Born, Struck, Life, Value, Drift;
+        int32 Target;
+        bool Critical, Strong, Blade;
+    };
+    TConstArrayView<FScore> Numbers() const { return Figures; }
+    double Time() const { return Now; }
 
 private:
     struct FMark
@@ -47,6 +56,19 @@ private:
         FVector At = FVector::ZeroVector;
         bool Hostile = false;
     };
+    struct FShower
+    {
+        FVector At, Direction;
+        FColor Tint;
+        double Born, Seed, Half, Width, Power;
+        int32 Count;
+        bool Critical;
+    };
+    TArray<FScore> Figures;
+    TArray<FShower> Showers;
+    void Impact(const FPondSignal& Cue);
+    void DrawHits();
+    void Streak(FVector At, FVector Along, double Width, double Light, double Cover, FColor Tint);
     FPondInkLayer Arcs, Sectors, Sparks;
     TArray<FMark> Marks;
     TArray<FStroke> Strokes;
