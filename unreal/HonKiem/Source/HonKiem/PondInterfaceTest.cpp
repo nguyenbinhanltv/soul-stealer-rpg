@@ -25,6 +25,14 @@ void FPondDesktop::Exercise(const FPondMatch& Match, APondController& Controls)
         return;
     }
     if (!bReady || Age < 2.5 + Stage * 0.9) return;
+    // Test both Begin and Restart, then enter practice in the same process.
+    if (((Stage == 10 || Stage == 21) && (!Match.FirstWave || Match.WaveLimit != 2 || Match.Round.Training)) ||
+        (Stage == 25 && (Match.FirstWave || Match.WaveLimit != 1 || !Match.Round.Training)))
+    {
+        UE_LOG(LogTemp, Error, TEXT("Pond UI wrong session at stage %d"), Stage);
+        FPlatformMisc::RequestExitWithStatus(false, 1);
+        return;
+    }
     // Direct mode is deterministic when the OS directs keyboard focus to a
     // different application. AppKit mode separately verifies real window routing.
     const auto Send = [&](const FKey& Key, bool Down) {
