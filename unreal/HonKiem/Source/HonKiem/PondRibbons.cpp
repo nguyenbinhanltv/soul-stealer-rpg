@@ -1,4 +1,5 @@
 #include "PondRibbons.h"
+#include "Sim/BladeCoils.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
@@ -28,12 +29,29 @@ bool FPondRibbons::Setup(AActor* Owner, USceneComponent* Root)
                                Row[3]->AsNumber(), Row[4]->AsNumber()});
         }
     }
+    TSharedPtr<FJsonObject> BladeData;
+    if (!FFileHelper::LoadFileToString(Text, *(FPaths::ProjectContentDir() / TEXT("PondCoils/Data/Edges.json"))) ||
+        !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), BladeData) || !BladeData ||
+        BladeData->GetStringField(TEXT("blades")) != Data->GetStringField(TEXT("blades"))) return false;
+    const auto& Edges = BladeData->GetArrayField(TEXT("edges"));
+    if (Edges.Num() != 9) return false;
+    for (int32 I = 0; I < Edges.Num(); ++I)
+    {
+        const auto& Edge = Edges[I]->AsArray();
+        if (Edge.Num() != 2) return false;
+        Tips[I] = Edge[1]->AsNumber();
+        if (!(Tips[I] > Edge[0]->AsNumber() && Tips[I] < 3)) return false;
+    }
+    if (!Coils.Setup(Owner, Root, TEXT("/Game/PondCoils/BladeCoil.BladeCoil"), 5)) return false;
     return Cloth.Setup(Owner, Root, TEXT("/Game/PondRibbons/BladeRibbon.BladeRibbon"), 4);
 }
 
 void FPondRibbons::Clear()
 {
     Blades.Reset();
+    Calm = 1;
+    Coils.Reset();
+    Coils.Flush();
     Cloth.Reset();
     Cloth.Flush();
 }
@@ -41,6 +59,7 @@ void FPondRibbons::Clear()
 void FPondRibbons::Show(const FPondMatch& Match, hk::Point3 Camera, double Dt, double Yaw)
 {
     Time += Dt;
+    DrawCoils(Match, Camera, Dt);
     const double Gust = .5 + .5 * FMath::Sin(Time * .37) * FMath::Sin(Time * .83 + 1.7);
     const double Wind = .5 * (.55 + .9 * Gust);
     const hk::Point3 Air{.86 * Wind - .9 * FMath::Sin(Yaw), .5 * Gust, .51 * Wind - .9 * FMath::Cos(Yaw)};
@@ -123,4 +142,45 @@ void FPondRibbons::Draw(const hk::BladeSilk& Silk, FVector Eye, double Seed, dou
             Cloth.Quad(First - 2, 3);
         }
     }
+}
+
+void FPondRibbons::DrawCoils(const FPondMatch& Match, hk::Point3 Camera, double Dt)
+{
+    static const FLinearColor Violet = FLinearColor::FromSRGBColor(FColor(138,107,255));
+    const bool Danger = !Match.Intro && Match.Round.Threat(.6) != 0;
+    Calm += ((Danger ? 0. : 1.) - Calm) * (1 - FMath::Exp(-(Danger ? 30. : 4.) * Dt));
+    Coils.Reset();
+    for (const auto& Blade : Match.DrawnBlades())
+    {
+        const bool Aim = Blade.Phase == hk::BladePhase::Aim;
+        if (!Aim && Blade.Phase != hk::BladePhase::Orbit) continue;
+        const int32 Form = int32(Blade.Kind) * 3 + (Blade.Tier - 1) / 2;
+        const auto& Pose = Match.Blades[Blade.Slot]->GetRelativeTransform();
+        const auto Grip = Pose.GetLocation() * .01;
+        const auto Axis = Pose.GetRotation().RotateVector(FVector::UpVector);
+        const bool Blue = Blade.Kind == hk::BladeKind::Pierce;
+        const auto Dye = FLinearColor::FromSRGBColor(Blade.Kind == hk::BladeKind::Slash ? FColor(220,236,255) :
+            Blue ? FColor(91,155,255) : FColor(47,208,140));
+        const double Age = Match.Intro ? Match.TitleAge() : Blade.PhaseTime;
+        hk::BladeCoils::Show(Blade.Id, Blade.Kind, Blade.Tier, Aim, Age, Time, Calm, 0, Match.Glare == 0,
+            {Grip.X, Grip.Z, Grip.Y}, {Axis.X, Axis.Z, Axis.Y}, Camera, Tips[Form] * Pose.GetScale3D().X,
+            [&](int32 Step, const hk::BladeCoils::Rung& R) {
+                const auto Tint = (Blue ? FMath::Lerp(Dye, Violet, float(R.Age)) : Dye) * float(R.Strength);
+                const int32 Start = Coils.Points.Num();
+                for (int32 I = 0; I < 3; ++I)
+                {
+                    const auto& A = R.Left;
+                    const auto& B = R.Right;
+                    const auto P = FMath::Lerp(FVector(A.X,A.Z,A.Y), FVector(B.X,B.Z,B.Y), I * .5);
+                    Coils.Vertex(P, FVector2D(I * .5, R.Along), FVector2D(R.Seed, R.Ink),
+                                 FVector2D(Tint.R, Tint.G), FVector2D(Tint.B, 0), FColor::White);
+                }
+                if (Step > 0)
+                {
+                    Coils.Quad(Start - 3, 3);
+                    Coils.Quad(Start - 2, 3);
+                }
+            });
+    }
+    Coils.Flush();
 }

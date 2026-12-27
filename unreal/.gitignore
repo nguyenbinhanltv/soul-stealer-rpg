@@ -68,3 +68,6 @@ key.properties
 
 # Original steel separated at the per-vertex _PIECE attribute.
 /HonKiem/Content/PondPieces/
+
+# Blade strokes drawn from brush.glb.
+/HonKiem/Content/PondCoils/
