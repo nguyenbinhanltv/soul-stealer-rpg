@@ -503,7 +503,7 @@ function compareSpring(file, bytes, limit, { final = null, gift = null, alternat
       const expected = [...input, draws, wave.timer, +(wave.phase === 'fighting'), wave.remaining, w.director.groupTimer,
         w.state.soul.gauge, w.state.soul.need, w.state.soul.edge, w.arsenal.gained,
         w.arsenal.surplus, w.arsenal.manifestLeft, w.arsenal.mergeLeft, w.state.stats.merges, +w.state.wheel.ready,
-        wave.number, rank.points, rank.tempered, player.maxHp, rank.index, rank.floor, rank.next, w.director.trial,
+        player.threatId, player.threatIn, wave.number, rank.points, rank.tempered, player.maxHp, rank.index, rank.floor, rank.next, w.director.trial,
         w.state.laden, w.state.intent.charge, +w.state.intent.ready, +!!offer,
         +w.state.myriad.active, w.state.myriad.time, w.state.myriad.preyId, w.state.myriad.x, w.state.myriad.z, player.myriadBuffer,
         ...BLESSING_ORDER.map(id => blessings[id]),

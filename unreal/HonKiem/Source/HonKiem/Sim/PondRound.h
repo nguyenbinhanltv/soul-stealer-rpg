@@ -131,6 +131,7 @@ struct PondRound
         Chime = {};
         DamageDealt = DamageTaken = Fervor = 0;
         State = RoundState::Playing;
+        Watched = {};
         Foes.clear();
         Souls.clear();
         Rings.clear();
@@ -190,9 +191,17 @@ struct PondRound
     double KatanaPower() const { return Power() * (Pair ? Arsenal.Resonance(*Pair) : 1); }
     double SwordPower() const { return KatanaPower() * (Hero.AutoSlash ? 1 : 1.3); }
 
-    int Threat(double Horizon) const
+    struct Forecast
     {
-        int Result = 0;
+        int Id = 0;
+        double In = 0;
+    };
+
+    Forecast Watched;
+
+    Forecast ComingBlow(double Horizon) const
+    {
+        Forecast Result;
         for (const auto& Foe : Foes)
         {
             const auto& W = Foe.Warning;
@@ -205,9 +214,25 @@ struct PondRound
             if (D >= Ronin::Radius && X * exact::Sin(W.Facing) + Z * exact::Cos(W.Facing) <
                 D * exact::Cos(W.HalfAngle)) continue;
             Horizon = Left;
-            Result = Foe.Id;
+            Result = {Foe.Id, Left};
         }
         return Result;
+    }
+
+    int Threat(double Horizon) const { return ComingBlow(Horizon).Id; }
+
+    // watchBlades in game/parry.ts. A sky bolt wins only if strictly earlier.
+    Forecast WatchBlades() const
+    {
+        if (State != RoundState::Playing) return {};
+        Forecast Next = ComingBlow(.5);
+        for (const auto& M : Storm.Circles)
+        {
+            const double Left = M.Notice - M.Time;
+            if (Left < (Next.Id ? Next.In : .5) && Length(Hero.Pose.X - M.X, Hero.Pose.Z - M.Z) <= M.Radius + .15)
+                Next = {-1, Left};
+        }
+        return Next;
     }
 
     void Hit(PondHusk& Foe, Strike Blow, HitSource Source = HitSource::Katana, bool Strong = false)
@@ -722,7 +747,11 @@ struct PondRound
         const bool Advance = FoeTime.Advance(false, false, Call.Awed());
         ++Tick;
         if (Pair) Pair->BeginStep(Command);
-        if (Advance) for (auto& Foe : Foes) Foe.BeginStep();
+        if (Advance)
+        {
+            for (auto& Foe : Foes) Foe.BeginStep();
+            Storm.BeginStep();
+        }
 
         Targets.resize(Foes.size());
         const int Danger = Threat(0.28);
@@ -786,6 +815,8 @@ struct PondRound
                     [Id](const auto& B) { return B.Id == Id && B.Phase == BladePhase::Dart; });
             }
         });
+        // updatePlayer watches after movement, before the hostile step.
+        Watched = WatchBlades();
         const double CutPower = Stats.Power * (Hero.AutoSlash ? 1 : 1.3);
         if (!Opened.empty()) Lightning(Opened, CutPower);
         if (Charged && Hero.Sword.Landed)
