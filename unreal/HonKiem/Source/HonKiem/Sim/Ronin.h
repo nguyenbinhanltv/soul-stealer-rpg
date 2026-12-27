@@ -17,6 +17,7 @@ struct Modifiers
     const Mark* Locked = nullptr;
     const Mark* Incoming = nullptr;
     bool UnderTrial = false;
+    const Mark* Bamboo = nullptr;
 };
 
 struct Ronin
@@ -79,7 +80,7 @@ struct Ronin
     }
 
     void Choose(const Input& Command, std::span<const Mark> Targets, bool Moving, double AttackSpeed,
-                const Mark* Incoming, bool UnderTrial)
+                const Mark* Incoming, bool UnderTrial, const Mark* Bamboo)
     {
         if (Act != Action::Idle && Act != Action::Run && Act != Action::Sheathe) return;
         const bool MeetBolt = Incoming && (SlashBuffer > 0 || (AutoSlash && Home));
@@ -87,7 +88,7 @@ struct Ronin
         if (SlashBuffer > 0 || (AutoSlash ? Foe != nullptr : Command.Down(Slash)))
         {
             const double Way = Moving ? exact::Atan2(Command.MoveX(), Command.MoveZ()) : Facing;
-            Sword.Begin(Pose, Foe, Command, Home, ComboLeft > 0, Way);
+            Sword.Begin(Pose, Foe ? Foe : Bamboo, Command, Home, ComboLeft > 0, Way);
             if (MeetBolt) Sword.Style = Form::Fall;
             SlashBuffer = 0;
             SetAction(Action::Slash, Sword.Duration(AttackSpeed));
@@ -239,7 +240,7 @@ struct Ronin
         if (Duration > 0 && Age >= Duration - Epsilon && Act != Action::Ride &&
             !(Act == Action::Guard && Stats.Threat) &&
             !(Act == Action::Dash && Command.Down(DashHeld) && Mount())) Finish();
-        Choose(Command, Targets, Moving, Stats.Speed * (AutoSlash ? 1 : 1.25), Stats.Incoming, Stats.UnderTrial);
+        Choose(Command, Targets, Moving, Stats.Speed * (AutoSlash ? 1 : 1.25), Stats.Incoming, Stats.UnderTrial, Stats.Bamboo);
         const auto* Foe = Find(Targets);
         Turn(Command, Moving, Foe, Stats.Locked);
         if (Act == Action::Ride) Cruise();

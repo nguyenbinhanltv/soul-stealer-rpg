@@ -94,7 +94,7 @@ static bool Edges()
     return !Lock.Update(Hero, Foes, true) && !Lock.Manual && Lock.Id == 0;
 }
 
-static int Replay(const char* File, bool Alter, bool Complete = false)
+static int Replay(const char* File, bool Alter, bool Complete = false, int Choice = -1)
 {
     std::ifstream Stream(File, std::ios::binary);
     std::vector<std::uint8_t> Bytes(std::istreambuf_iterator<char>(Stream), {});
@@ -103,7 +103,7 @@ static int Replay(const char* File, bool Alter, bool Complete = false)
     if (!Opt || Opt->Biome != 0 || !Opt->AutoSlash || Opt->Arms != 0) return 4;
     SpringRun Run(12345);
     int Limit;
-    if (!(std::cin >> Limit) || (Complete ? Limit <= 0 || Limit > 3600 : Limit != 3600)) return 5;
+    if (!(std::cin >> Limit) || (Complete || Choice >= 0 ? Limit <= 0 || Limit > 3600 : Limit != 3600)) return 5;
     std::cout << std::setprecision(17);
     for (int I = 0; I < Limit; ++I)
     {
@@ -111,6 +111,15 @@ static int Replay(const char* File, bool Alter, bool Complete = false)
         bool Change = false;
         if (Reader.Next(Command, [&](int) { Change = true; }) != TapeResult::Step || Change) return 6;
         if (Alter && I == 254) Command.Keys |= Dash;
+        if (I == 1059 && Choice >= 0)
+        {
+            auto& Gifts = Run.Combat.Gifts;
+            if (!Gifts.Open) return 11;
+            auto& First = Gifts.Flowers[0].Kind;
+            for (auto& Other : Gifts.Flowers)
+                if (Other.Kind == Choice) Other.Kind = First;
+            First = static_cast<SpringOffer::Gift>(Choice);
+        }
         Run.Step(Command);
         if (Complete && (Run.Combat.State == RoundState::Defeat) != (I + 1 == Limit)) return 10;
         const auto& A = Run.Combat.Arsenal;
@@ -139,7 +148,7 @@ static int Replay(const char* File, bool Alter, bool Complete = false)
             for (const auto& M : O.Circles) Fields(M.Id, M.X, M.Z, M.Radius, M.Notice, M.Time, M.Follows);
         }
         Fields(C.Grove.Stalks.size());
-        for (const auto& S : C.Grove.Stalks) Fields(S.Id, S.X, S.Z, S.Height, S.Notch, S.Age, -1);
+        for (const auto& S : C.Grove.Stalks) Fields(S.Id, S.X, S.Z, S.Height, S.Notch, S.Age, S.Cut, S.Heading, S.Rest, S.Strip);
         for (const auto* Shots : {&C.Shots.Out, &C.Shots.Returned})
         {
             Fields(Shots->size());
@@ -155,12 +164,18 @@ static int Replay(const char* File, bool Alter, bool Complete = false)
         Snapshot(Run.Combat);
         if (Alter && I == 254) return Run.Combat.Hero.Act == Action::Dash ? 0 : 8;
     }
-    return Reader.Exhausted() ? 0 : 7;
+    return Choice >= 0 || Reader.Exhausted() ? 0 : 7;
 }
 
 int main(int Argc, char** Argv)
 {
     if (Argc == 3 && std::string_view(Argv[2]) == "--complete") return Replay(Argv[1], false, true);
+    if (Argc == 3)
+    {
+        const std::string_view Flag(Argv[2]);
+        if (Flag.size() == 8 && Flag.starts_with("--gift=") && Flag[7] >= '0' && Flag[7] <= '7')
+            return Replay(Argv[1], false, false, Flag[7] - '0');
+    }
     if (Argc == 2) return Replay(Argv[1], false);
     if (Argc == 3 && std::string_view(Argv[2]) == "--dash-at-contact") return Replay(Argv[1], true);
     if (Argc != 1) return 9;

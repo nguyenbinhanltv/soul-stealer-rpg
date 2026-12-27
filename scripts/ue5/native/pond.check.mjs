@@ -21,7 +21,7 @@ const gaits = ['spawn', 'idle', 'move', 'windup', 'attack', 'recover', 'hurt', '
 const cues = ['slash', 'dash', 'guard', 'parry', 'enemyWindup', 'enemyAttack', 'hit', 'kill', 'playerHit',
   'dodge', 'still', 'devour', 'playerDeath', 'won', 'tossed', 'landed', 'collide', 'sheathe', 'lock',
   'volleyLaunch', 'bladeLaunch', 'bladeImpact', 'recallStart', 'bladeReturn', 'counter', 'autoSlash', 'sheathed', 'runStart', 'waveStart', 'enemySpawn', 'gaugeFull', 'edgeFull', 'bladeGained', 'bladeMerged', 'groundImpact', 'recallCleave', 'crescent', 'wheelReady', 'wheelForm', 'wheelTurn', 'wheelRelease', 'waveClear', 'offer', 'blessing', 'bambooRise',
-  'boltWindup', 'boltAttack', 'shoot', 'projectileEnd', 'boltTurned', 'returnEnd', 'rankUp', 'intentReady', 'rideStart', 'rideEnd', 'ordeal', 'skyfall', 'playerHeal', 'ordealPassed', 'toll', 'tollReady'];
+  'boltWindup', 'boltAttack', 'shoot', 'projectileEnd', 'boltTurned', 'returnEnd', 'rankUp', 'intentReady', 'rideStart', 'rideEnd', 'ordeal', 'skyfall', 'playerHeal', 'ordealPassed', 'toll', 'tollReady', 'bambooCut', 'bambooFall', 'bambooSpring'];
 
 function pairSnapshot(w) {
   const { blades, volley: v, player } = w.state;
@@ -54,7 +54,7 @@ function snapshot(world, phase, events) {
     ...pairSnapshot(world),
     events.length, ...events.flatMap(e => [cues.indexOf(e.attack === 'bolt' ? e.type === 'enemyWindup' ? 'boltWindup' : 'boltAttack' : e.type), e.type === 'slash' ? p.slashTarget : e.enemyId ?? e.bladeId ?? e.stalkId ?? 0,
       e.combo ?? e.damage ?? e.amount ?? e.value ?? e.otherId ?? e.number ?? e.index ?? e.side ?? +!!e.enabled, +!!e.crit,
-      e.type === 'hit' ? ['katana', 'parry', 'hurl', 'slash', 'pierce', 'recall', 'crush', 'cleave', 'crescent', 'wheel', 'turned', 'ride'].indexOf(e.source) : 0, +!!e.strong,
+      e.type === 'hit' ? ['katana', 'parry', 'hurl', 'slash', 'pierce', 'recall', 'crush', 'cleave', 'crescent', 'wheel', 'turned', 'ride', 'bamboo'].indexOf(e.source) : 0, +!!e.strong,
       e.type !== 'slash' ? 0 : e.drawn ? 6 : e.combo === 2 ? 2 + ['fall', 'thrust', 'whirl', 'rise'].indexOf(e.form) : e.combo])];
 }
 
@@ -199,12 +199,22 @@ it('advances the spring tape from the title with no injected world state', () =>
   compareSpring(file, bytes, limit);
 });
 
-function compareSpring(file, bytes, limit, final = null) {
+// Test-only substitution after the first offer opens. The unmodified U01
+// recording still runs separately from the title to tick 3600.
+for (const gift of ['mirror', 'ember']) {
+  it('compares Spring with the first lotus holding ' + gift, () => {
+    const file = 'docs/ue5/ordinary-12345.tape';
+    compareSpring(file, readFileSync(file), 2450, null, gift);
+  });
+}
+
+function compareSpring(file, bytes, limit, final = null, gift = null) {
   const make = vi.spyOn(world, 'createWorld');
   const sim = createSim(), w = make.mock.results[0].value;
   make.mockRestore();
   const keys = ['slash', 'dash', 'dashHeld', 'volley', 'volleyHeld', 'wheel', 'myriad', 'formation', 'cycleTarget', 'toggleAuto', 'preciseDash'];
   let input, draws = 0, comparisons = 0, events = 0;
+  const grove = [];
   const next = Rng.prototype.next;
   const spy = vi.spyOn(Rng.prototype, 'next').mockImplementation(function () {
     if (this === w.rng) ++draws;
@@ -215,13 +225,13 @@ function compareSpring(file, bytes, limit, final = null) {
       const mask = keys.reduce((bits, key, k) => bits | (+action[key] << k), 0);
       input = [Math.round(action.moveX * 99), Math.round(action.moveZ * 99), mask];
     });
-    const p = spawnSync(process.env.HK_NATIVE_DIR + '/pond', final ? [file, '--complete'] : [file], {
+    const p = spawnSync(process.env.HK_NATIVE_DIR + '/pond', gift ? [file, '--gift=' + BLESSING_ORDER.indexOf(gift)] : final ? [file, '--complete'] : [file], {
       input: String(limit) + '\n', encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,
     });
     assert.equal(p.status, 0, p.stderr || String(p.error));
     const rows = p.stdout.trim().split(/\r?\n/);
     assert.equal(rows.length, limit);
-    if (!final) {
+    if (!final && !gift) {
       const changed = spawnSync(process.env.HK_NATIVE_DIR + '/pond', [file, '--dash-at-contact'], {
         input: String(limit) + '\n', encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
       });
@@ -235,9 +245,18 @@ function compareSpring(file, bytes, limit, final = null) {
         rows[254].trim().split(/\s+/).slice(3).join(' '), 'expected a gameplay difference as well as the input bit');
     }
     for (let i = 0; i < limit; ++i) {
+      if (gift && i === 1059) {
+        const list = w.state.offer.lotuses;
+        const other = list.find(l => l.blessing === gift);
+        if (other) other.blessing = list[0].blessing;
+        list[0].blessing = gift;
+      }
       assert(step());
       const e = sim.drainEvents();
       const wave = w.state.wave;
+      if (gift === 'mirror') for (const event of e) {
+        if (event.type === 'bambooCut' || event.type === 'bambooFall') grove.push([i + 1, event.type, event.stalkId]);
+      }
       if (!final && i < 1059) {
         assert.equal(wave.number, i === 1058 ? 2 : 1);
         if (i === 1058) {
@@ -258,7 +277,7 @@ function compareSpring(file, bytes, limit, final = null) {
         ...(o ? [['', 'gathers', 'falls', 'passes'].indexOf(o.phase), o.rank, o.ownerId, o.bolts, o.sent,
           o.time, o.left, o.wounds, o.fates.length, ...o.fates.map(f => +(f === 'struck')),
           warnings.length, ...warnings.flatMap(m => [m.id, m.x, m.z, m.radius, m.duration, m.time, +o.marks.includes(m)])] : [0]),
-        w.state.grove.stalks.length, ...w.state.grove.stalks.flatMap(s => [s.id, s.x, s.z, s.height, s.at, s.age, s.cut]),
+        w.state.grove.stalks.length, ...w.state.grove.stalks.flatMap(s => [s.id, s.x, s.z, s.height, s.at, s.age, s.cut, s.heading, s.rest, s.strip?.id ?? 0]),
         ...[w.state.projectiles, w.state.returned].flatMap(shots => [shots.length,
           ...shots.flatMap(b => [b.id, b.ownerId ?? b.preyId, b.x, b.z, b.vx, b.vz, b.age, b.damage, +!!b.spent])]),
         w.state.ride.bladeId, w.state.ride.headX, w.state.ride.headZ, w.state.ride.lean,
@@ -282,6 +301,15 @@ function compareSpring(file, bytes, limit, final = null) {
         assert.fail('ordinary tick ' + (i + 1) + ' field ' + first + ' expected ' + expected[first] +
           ' got ' + actual[first] + ' (' + path + ')');
       }
+    }
+    if (gift) {
+      assert.equal(w.state.blessings[gift], 1);
+      if (gift === 'mirror') assert.deepEqual(grove.slice(0, 7), [
+        ...[108, 110, 111].map(id => [2041, 'bambooCut', id]),
+        [2065, 'bambooCut', 112],
+        ...[108, 110, 111].map(id => [2078, 'bambooFall', id]),
+      ]);
+      return;
     }
     assert.equal(step(), false);
     if (final) {

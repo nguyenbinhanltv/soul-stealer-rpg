@@ -16,10 +16,10 @@ enum class PondCue
     Still, Collected, Died, Won, Tossed, Landed, Collision, Sheathe, Lock,
     VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter, AutoSlash, Sheathed, RunStart, WaveStart, Spawn, GaugeFull, EdgeFull, BladeGained, BladeMerged, GroundImpact, RecallCleave, Crescent, WheelReady, WheelForm, WheelTurn, WheelRelease,
     WaveClear, Offer, Blessing, BambooRise, BoltWindup, BoltAttack, Shoot, BoltEnd, Turned, ReturnEnd, RankUp, IntentReady, RideStart, RideEnd,
-    Ordeal, Skyfall, Heal, OrdealPassed, Toll, TollReady
+    Ordeal, Skyfall, Heal, OrdealPassed, Toll, TollReady, BambooCut, BambooFall, BambooSpring
 };
 
-enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall, Crush, Cleave, Crescent, WheelCut, Deflect, Ride };
+enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall, Crush, Cleave, Crescent, WheelCut, Deflect, Ride, Bamboo };
 
 struct PondEvent
 {
@@ -34,7 +34,7 @@ struct PondEvent
     bool Wisp = false, Climax = false, Full = false;
     int Contacts = 0;
     double X = 0, Y = 0, Z = 0;
-    double DirX = 0, DirZ = 0;
+    double DirX = 0, DirZ = 0, Radius = 0;
 
     bool FromBlade() const { return (Source >= HitSource::Slash && Source <= HitSource::Cleave) || Source == HitSource::WheelCut; }
 };
@@ -440,7 +440,124 @@ struct PondRound
         }
     }
 
-    void Step(const Input& Command, bool Fighting = true)
+    using Stem = SpringGrove::Stem;
+
+    void StalkEvent(PondCue Cue, const Stem& S)
+    {
+        Events.push_back({Cue, S.Id});
+        auto& E = Events.back();
+        E.X = S.X;
+        E.Z = S.Z;
+        E.Y = S.Notch;
+        E.DirX = exact::Sin(S.Heading);
+        E.DirZ = exact::Cos(S.Heading);
+        E.Radius = S.Height - S.Notch;
+    }
+
+    void Fell(Stem& S, double Heading, bool Hostile)
+    {
+        S.Cut = 0;
+        S.Heading = Heading;
+        S.Hostile = Hostile;
+        if (Hostile) S.Strip = ++LastId;
+        StalkEvent(PondCue::BambooCut, S);
+    }
+
+    void LandStem(Stem& S, int Number)
+    {
+        const double X = exact::Sin(S.Heading), Z = exact::Cos(S.Heading);
+        const double Size = Length(X, Z), Reach = S.Height - S.Notch;
+        int Count = 0;
+        if (State == RoundState::Playing) for (auto& Foe : Foes)
+        {
+            const double DX = Foe.Pose.X - S.X, DZ = Foe.Pose.Z - S.Z, Ahead = DX * X + DZ * Z;
+            if (!Foe.Target().Hittable || Ahead < 0.2 - Foe.Radius || Ahead > Reach + Foe.Radius ||
+                std::abs(DX * Z - DZ * X) > 0.45 + Foe.Radius) continue;
+            Hit(Foe, {Foe.Id, X / Size, Z / Size, 45 * exact::Pow(1.2, Number - 1), 2.2, 0.75, false, false}, HitSource::Bamboo);
+            ++Count;
+        }
+        if (S.Strip)
+        {
+            const double DX = Hero.Pose.X - S.X, DZ = Hero.Pose.Z - S.Z, Ahead = DX * X + DZ * Z;
+            if (Ahead >= -0.15 && Ahead <= Reach + 0.15 && std::abs(DX * Z - DZ * X) <= 0.45 + 0.15)
+                Harm(12 * exact::Pow(1.14, Number - 1), X, Z);
+            S.Strip = 0;
+        }
+        StalkEvent(PondCue::BambooFall, S);
+        Events.back().Contacts = Count;
+    }
+
+    std::optional<double> SteelAt(const Stem& S, std::size_t Index) const
+    {
+        for (const auto& C : Crescents)
+        {
+            const double X = S.X - C.X, Z = S.Z - C.Z, Ahead = X * C.DX + Z * C.DZ, Aside = X * C.DZ - Z * C.DX;
+            if (Ahead <= 0.1 && Ahead >= -Length(C.X - C.PreviousX, C.Z - C.PreviousZ) - 0.1 && std::abs(Aside) <= 1.9)
+                return exact::Atan2(C.DX, C.DZ) + Aside * 0.45;
+        }
+        if (!Pair) return {};
+        for (const auto& B : Pair->Blades)
+        {
+            if (B.Phase != BladePhase::Flight && B.Phase != BladePhase::Recall && B.Phase != BladePhase::Dart) continue;
+            if (B.DistanceToPath(S.X, S.Z) <= 0.12 + 0.1)
+                return exact::Atan2(B.Pose.Place.X - B.Previous.Place.X, B.Pose.Place.Z - B.Previous.Place.Z) +
+                    (int(Index % 3) - 1) * 0.45;
+        }
+        const auto& Hub = Pair->Hub;
+        if (Hub.Presence > 0.6 && Length(S.X - Hub.X, S.Z - Hub.Z) <= 3.5 * Hub.Presence)
+            return exact::Atan2(S.X - Hub.X, S.Z - Hub.Z) + 0.6;
+        const double X = S.X - Hero.Pose.X, Z = S.Z - Hero.Pose.Z;
+        if (Hero.Act == Action::Ride && Length(X, Z) <= 0.75)
+        {
+            const auto& Head = Pair->Ride.Head;
+            return exact::Atan2(Head.X, Head.Z) + (X * Head.Z - Z * Head.X < 0 ? -1.05 : 1.05);
+        }
+        return {};
+    }
+
+    void AdvanceGrove(bool FoesMove, int Number)
+    {
+        if (Grove.Stalks.empty()) return;
+        Grove.Grow(FoesMove, [&](const Stem& S) { StalkEvent(PondCue::BambooRise, S); },
+                   [&](Stem& S) { LandStem(S, Number); });
+        if (Hero.Act == Action::Dash && Hero.DashLeft > 0)
+        {
+            for (auto& S : Grove.Stalks)
+            {
+                if (S.Rest > 0 || !S.Standing() || Length(S.X - Hero.Pose.X, S.Z - Hero.Pose.Z) > 0.85) continue;
+                S.Rest = 5;
+                Hero.DashLeft = 0;
+                StalkEvent(PondCue::BambooSpring, S);
+                Events.back().DirX = Hero.DashWay.X;
+                Events.back().DirZ = Hero.DashWay.Z;
+                break;
+            }
+        }
+        // Snapshot the end and copy the event. A fall can append to this same list.
+        for (std::size_t I = 0, End = Events.size(); I < End; ++I)
+        {
+            const auto E = Events[I];
+            if (E.Type != PondCue::GroundImpact && E.Type != PondCue::Skyfall && E.Type != PondCue::RecallCleave) continue;
+            for (auto& S : Grove.Stalks)
+                if (S.Standing() && Length(S.X - E.X, S.Z - E.Z) <= E.Radius)
+                    Fell(S, exact::Atan2(S.X - E.X, S.Z - E.Z), E.Type == PondCue::Skyfall);
+        }
+        for (std::size_t I = 0; I < Grove.Stalks.size(); ++I)
+        {
+            auto& S = Grove.Stalks[I];
+            if (!S.Standing()) continue;
+            if (const auto Heading = SteelAt(S, I)) Fell(S, *Heading, false);
+            else for (const auto& Foe : Foes)
+            {
+                if (!Foe.Surging || Foe.PushSpeed() <= 1.5 ||
+                    Length(S.X - Foe.Pose.X, S.Z - Foe.Pose.Z) > Foe.Radius + 0.12) continue;
+                Fell(S, exact::Atan2(Foe.Life.Push.X, Foe.Life.Push.Z), false);
+                break;
+            }
+        }
+    }
+
+    void Step(const Input& Command, bool Fighting = true, int Number = 1)
     {
         Events.clear();
         if (State != RoundState::Playing) return;
@@ -454,6 +571,10 @@ struct PondRound
         const auto Incoming = Shots.Coming(Hero.Pose);
         Modifiers Stats{1 + Fervor * 0.55, KatanaPower(), 0.85, FoeTime.Left > 0};
         Stats.UnderTrial = Storm.Phase != SpringOrdeal::Stage::Clear;
+        const double Way = Length(Command.MoveX(), Command.MoveZ()) > 0.1 ?
+            exact::Atan2(Command.MoveX(), Command.MoveZ()) : Hero.Facing;
+        const auto Bamboo = Grove.NearCut(Hero.Pose, Way);
+        if (Bamboo) Stats.Bamboo = &*Bamboo;
         if (Incoming) Stats.Incoming = &*Incoming;
         for (std::size_t I = 0; I < Foes.size(); ++I)
         {
@@ -481,18 +602,21 @@ struct PondRound
             if (!Pair->Ride.Move(Hero, Command, Pair->Blades, Foes, Power(), Called, RideHit))
                 Events.push_back({PondCue::RideEnd, Id});
         });
-        const bool ChargedBell = Chime.Charge >= 1;
-        if (Winding && Hero.Sword.Landed && Chime.Blade(Origin, Hero.Sword))
-        {
-            Events.push_back({PondCue::Toll});
-            Events.back().Full = ChargedBell;
-        }
         if (Charged && Hero.Sword.Landed)
         {
             Arsenal.Edge = 0;
             Crescents.emplace_back(++LastId, Origin, Hero.Sword.Facing, SwordPower());
             Events.push_back({PondCue::Crescent});
         }
+        const bool ChargedBell = Chime.Charge >= 1;
+        if (Winding && Hero.Sword.Landed && Chime.Blade(Origin, Hero.Sword))
+        {
+            Events.push_back({PondCue::Toll});
+            Events.back().Full = ChargedBell;
+        }
+        if (Winding && Hero.Sword.Landed)
+            Grove.Slash(Origin, Hero.Sword.Facing, Hero.Sword.Spec().Shape,
+                        [&](Stem& S, double Heading, bool Hostile) { Fell(S, Heading, Hostile); });
         if (Hero.Act == Action::Slash && Hero.Sword.Landed &&
             Hero.Age < Hero.Sword.LandsAt(Hero.Duration) + 0.12 &&
             Shots.Turn(Origin, Hero.Sword, SwordPower(), Foes, LastId)) Events.push_back({PondCue::Turned});
@@ -530,6 +654,9 @@ struct PondRound
             Storm.Advance(Hero.Pose, Random, LastId, [&](const SpringOrdeal::Mark& M, double HarmAt) {
                 const double Before = Health, DX = Hero.Pose.X - M.X, DZ = Hero.Pose.Z - M.Z;
                 Events.push_back({PondCue::Skyfall});
+                Events.back().X = M.X;
+                Events.back().Z = M.Z;
+                Events.back().Radius = M.Radius;
                 if (Length(DX, DZ) <= M.Radius + 0.15) Harm(HarmAt, DX, DZ, true);
                 return Before - Health;
             }, [&](double Wounds) {
@@ -593,6 +720,9 @@ struct PondRound
                 {
                     const auto& B = Pair->Blades[Id];
                     Events.push_back({PondCue::GroundImpact});
+                    Events.back().X = B.Aim.X;
+                    Events.back().Z = B.Aim.Z;
+                    Events.back().Radius = 2.6 * B.Scale();
                     if (Length(Bell.X - B.Aim.X, Bell.Z - B.Aim.Z) <= Bell.Radius + 2.6 * B.Scale())
                         HeavyAtBell = true;
                     Rings.push_back({++LastId, B.Aim.X, B.Aim.Z, 0.4, 2.6 * B.Scale() * 1.25});
@@ -601,6 +731,9 @@ struct PondRound
                 if (Cue == PairEvent::Cleave)
                 {
                     Events.push_back({PondCue::RecallCleave});
+                    Events.back().X = Hero.Pose.X;
+                    Events.back().Z = Hero.Pose.Z;
+                    Events.back().Radius = 3.8;
                     const double Damage = 26 * std::sqrt(Pair->ReturnPower / Pair->ReturningCount) * Power();
                     for (auto& Foe : Foes)
                     {
@@ -628,12 +761,7 @@ struct PondRound
         }
         if (Chime.Advance(Foes, Shots, Fighting, [&] { Events.push_back({PondCue::BoltEnd}); }))
             Events.push_back({PondCue::TollReady});
-        for (auto& Stalk : Grove.Stalks)
-        {
-            const double Before = Stalk.Age;
-            Stalk.Age += TickSeconds;
-            if (Before < 0 && Stalk.Age >= 0) Events.push_back({PondCue::BambooRise, Stalk.Id});
-        }
+        AdvanceGrove(Advance, Number);
         AdvanceSouls();
     }
 };

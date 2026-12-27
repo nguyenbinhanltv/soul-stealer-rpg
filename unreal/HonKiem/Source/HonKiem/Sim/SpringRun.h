@@ -30,7 +30,7 @@ struct SpringRun
     {
         auto& C = Combat;
         if (C.State != RoundState::Playing) return;
-        C.Step(Command, Fighting);
+        C.Step(Command, Fighting, Wave);
         // play() enters beginVigil immediately on death. The wave clock and
         // end-of-tick progression no longer advance, even on the lethal tick.
         if (C.State == RoundState::Defeat)
