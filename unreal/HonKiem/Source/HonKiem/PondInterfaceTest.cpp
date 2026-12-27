@@ -14,10 +14,11 @@ void FPondDesktop::Exercise(const FPondMatch& Match, APondController& Controls)
     const double Now = FPlatformTime::Seconds();
     const bool Direct = FParse::Param(FCommandLine::Get(), TEXT("HonKiemDirectInput"));
     const bool PictureProbe = FParse::Param(FCommandLine::Get(), TEXT("HonKiemPictureCapture"));
+    const bool PadPicture = PictureProbe && FParse::Param(FCommandLine::Get(), TEXT("HonKiemPicturePad"));
     if (!TestStart)
     {
         TestStart = Now;
-        UE_LOG(LogTemp, Display, TEXT("Pond UI input path %s"), PictureProbe ? TEXT("picture DOM") : Direct ? TEXT("controller and DOM") : TEXT("AppKit"));
+        UE_LOG(LogTemp, Display, TEXT("Pond UI input path %s"), PadPicture ? TEXT("picture synthetic pad") : PictureProbe ? TEXT("picture DOM") : Direct ? TEXT("controller and DOM") : TEXT("AppKit"));
     }
     const double Age = Now - TestStart;
     if (Age > 34)
@@ -39,6 +40,42 @@ void FPondDesktop::Exercise(const FPondMatch& Match, APondController& Controls)
             Surface->Script(FString::Printf(TEXT("[...document.querySelectorAll('.menu:not([inert]) button')].find("
                 "b=>(b.getAttribute('aria-label')||b.innerText).trim().toLowerCase()==='%s')?.click()"), Text));
         };
+        const auto Input = [&](FKey Key, EInputEvent Type, float Amount) {
+            FInputKeyEventArgs Event;
+            Event.Key = Key;
+            Event.Event = Type;
+            Event.AmountDepressed = Amount;
+            Event.InputDevice = IPlatformInputDeviceMapper::Get().GetDefaultInputDevice();
+            Controls.InputKey(Event);
+        };
+        const auto Press = [&](FKey Key) {
+            Input(Key, IE_Pressed, 1);
+            Input(Key, IE_Released, 0);
+        };
+        if (PadPicture)
+        {
+            if (Stage == 6)
+            {
+                Input(EKeys::Gamepad_RightX, IE_Axis, 0);
+                Input(EKeys::Gamepad_RightY, IE_Axis, 0);
+                Input(EKeys::Gamepad_RightTriggerAxis, IE_Axis, 0);
+            }
+            if (Stage == 0 || Stage == 2 || Stage == 6 || Stage == 9 || Stage == 11 || Stage == 15)
+            {
+                if (Stage == 0) Press(EKeys::Gamepad_FaceButton_Bottom);
+                else Press(Stage == 11 ? EKeys::Gamepad_FaceButton_Right : EKeys::Gamepad_Special_Right);
+                ++Stage;
+                return;
+            }
+            if (Stage == 5)
+            {
+                Input(EKeys::Gamepad_RightX, IE_Axis, .55f);
+                Input(EKeys::Gamepad_RightY, IE_Axis, .25f);
+                Input(EKeys::Gamepad_RightTriggerAxis, IE_Axis, .95f);
+                ++Stage;
+                return;
+            }
+        }
         switch (Stage++)
         {
         case 0: Surface->Script(TEXT("document.activeElement.click()")); break;

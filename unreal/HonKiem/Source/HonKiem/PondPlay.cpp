@@ -193,6 +193,7 @@ void APondScene::RunMatch(double Dt)
             Match->Paused = true;
             Match->ResetInput();
         }
+        else Pad->PollMenuPad(*Desktop, *Match, Elapsed);
     }
     if (bWaveCapture && Desktop && !Desktop->Ready())
     {
