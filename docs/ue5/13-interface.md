@@ -133,3 +133,26 @@ Hiệu ứng cuộn quanh kiếm nhường chỗ cho vòng báo đòn theo `src/
 Mỗi lưỡi kiếm ở vị trí chờ hoặc ngắm kiểm tra sáu điểm chiếu lên ảnh, theo `stage.ts`. Nếu kiếm che địch đang lấy đà, lớp thép và ánh cuộn quanh kiếm mờ dần. Kiếm đang bay lấy lại độ đậm nhanh hơn. Bộ so sánh dáng kiếm đã kiểm tra thêm giá trị thứ 11, độ mờ, cho cả 2.880 mẫu.
 
 Phần thép cần vật liệu `Generated/Surface/PondSteel` có tham số `PondThin`. Gói Editor ở `48c30a0` chưa có tham số này. Để tự tạo, chạy `python3 scripts/ue5/stage.py --install-preview` ở bản sao sạch chưa có `Content/Generated`. Không thay từng mesh, animation hoặc khớp xương. Trong bản Development, `-HonKiemMeasureVeil` ghi số khe vật liệu nhận giá trị tại mỗi lần kiếm mờ. Kiểm tra các dòng `Pond veil` trong log trước khi xác nhận.
+
+## Họa Quyển trên Mac 5.9.0
+
+Trong trận, nhấn `V` hoặc mở menu tạm dừng và chọn **Paint this moment**. Kéo trái để xoay, kéo phải hoặc dùng các phím di chuyển để dịch khung, cuộn để phóng gần. Chọn **Ink**, **Woodblock print** hoặc **As it is** rồi nhấn **Save picture**. Chờ **Saved**. **Back**, `V` hoặc `Esc` đưa người chơi về trạng thái tạm dừng. Tiếp tục trận bằng **Resume**.
+
+Bản Mac dùng lại màn hình React, chữ và triện của web. UE chỉ chụp cảnh trong cửa sổ game. Ảnh không chứa bảng điều khiển hoặc thanh máu. Mỗi ảnh dùng tên riêng trong `Saved/Screenshots/Mac`. Ở khung 1280 × 720, chữ Saved trùng lên As it is trên web và Mac. Trên Mac có thể nhấp xuyên qua thông báo. Mã web giữ nguyên.
+
+### Kiểm tra trên bản Development
+
+Dùng thư mục `out` chứa `archive/HonKiem.app`. Lệnh dưới đây mở ứng dụng ở phía trước, thực hiện thao tác DOM và ghi ba ảnh vào thư mục của game. Chỉ dùng log mà lượt mới tạo.
+
+```sh
+saved="$HOME/Library/Containers/com.YourCompany.HonKiem/Data/Library/Application Support/Epic/HonKiem/Saved"
+log="$saved/Logs/picture-$(uuidgen).log"
+open -W -n "$out/archive/HonKiem.app" --args -windowed -ResX=1280 -ResY=720 \
+  -NoSplash -NoP4 -NoSound -HonKiemInterfaceCapture -HonKiemPictureCapture -abslog="$log"
+python3 scripts/ue5/check_picture.py "$log" "$saved/Screenshots/Mac"
+```
+
+Trên M4 với Metal, `7c80ff5` qua 17 bước ở 1280 × 720. Cả ba lần lưu đều ghi PNG 2560 × 1440 khác nhau tại tick 54 rồi báo Saved. Khi trở lại trận, tick tiếp theo là 55. Đã xem từng ảnh. Công cụ kiểm tra các bước, phản hồi, kích thước, cấu trúc tệp và CRC. Cần xem ảnh để kết luận về màu và nét.
+
+- Lượt thử Chromium so lớp giao diện ngoại tuyến với bản web `09d97f4` gồm 340 phần tử trên 11 ảnh. Độ lệch lớn nhất 0,015625 px CSS. Ba trạng thái Họa Quyển có 25 phần tử, độ lệch bằng 0. Để đo đủ, chạy công cụ `interface-web.mjs` mới với thư mục làm việc là bản web đã khóa, rồi dùng `layout.json` của lần đó cho `interface-test.mjs`.
+- Lượt thử AppKit riêng trên `7c80ff5` qua 30 bước. Cả 245 phần tử trên năm màn hình WebKit có độ lệch bằng 0 ở 1280 × 720. Lượt này không đo bố cục Họa Quyển. Chưa xác nhận toàn bộ cảnh 3D khớp web.
