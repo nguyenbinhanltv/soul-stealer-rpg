@@ -39,6 +39,10 @@ void FPondDesktop::Exercise(const FPondMatch& Match, APondController& Controls)
         if (Direct) Send(EKeys::W, Down);
         else Surface->Key(13, 'w', Down);
     };
+    const auto Volley = [&](bool Down) {
+        if (Direct) Send(EKeys::E, Down);
+        else Surface->Key(14, 'e', Down);
+    };
     const auto Tap = [&](int32 Code, TCHAR Key) {
         if (!Direct)
         {
@@ -91,17 +95,22 @@ void FPondDesktop::Exercise(const FPondMatch& Match, APondController& Controls)
         break;
     case 15: Surface->Capture(TEXT("PondPaused")); break;
     case 16: Tap(53, 27); break;
-    case 17: Tap(3, 'f'); break;
-    case 18: Click(1237, 42); break;
-    case 19: Click(150, 248); break;
-    case 20: Tap(35, 'p'); break;
-    case 21: Click(154, 397); break;
-    case 22: Click(1108, 84); break;
-    case 23: Click(331, 660); break;
-    case 24: Click(532, 319); break;
-    case 25: Tap(53, 27); break;
-    case 26: Click(154, 397); break;
-    case 27: FPlatformMisc::RequestExitWithStatus(false, Match.Intro ? 0 : 1); break;
+    case 17: Tap(3, 'f'); Volley(true); break;
+    case 18:
+        Surface->Script(TEXT("window.webkit.messageHandlers.honkiem.postMessage(JSON.stringify({action:'check',"
+            "value:'volley '+document.querySelector('.hud .fan')?.dataset.volley}))"));
+        Volley(false);
+        break;
+    case 19: Click(1237, 42); break;
+    case 20: Click(150, 248); break;
+    case 21: Tap(35, 'p'); break;
+    case 22: Click(154, 397); break;
+    case 23: Click(1108, 84); break;
+    case 24: Click(331, 660); break;
+    case 25: Click(532, 319); break;
+    case 26: Tap(53, 27); break;
+    case 27: Click(154, 397); break;
+    case 28: FPlatformMisc::RequestExitWithStatus(false, Match.Intro ? 0 : 1); break;
     default: break;
     }
 }

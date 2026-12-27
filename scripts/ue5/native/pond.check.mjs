@@ -17,24 +17,25 @@ import { Rng } from '../../../src/game/rng';
 import { Bot, IDLE } from '../../../tests/bot';
 import { training } from './training.mjs';
 
-const acts = ['idle', 'run', 'sheathe', 'recall', 'slash', 'dash', 'hurt', 'dead', 'cast', 'guard', 'parry', 'ride'];
+const acts = ['idle', 'run', 'sheathe', 'recall', 'slash', 'dash', 'hurt', 'dead', 'cast', 'guard', 'parry', 'ride', 'point'];
 const gaits = ['spawn', 'idle', 'move', 'windup', 'attack', 'recover', 'hurt', 'stagger', 'death'];
 const cues = ['slash', 'dash', 'guard', 'parry', 'enemyWindup', 'enemyAttack', 'hit', 'kill', 'playerHit',
   'dodge', 'still', 'devour', 'playerDeath', 'won', 'tossed', 'landed', 'collide', 'sheathe', 'lock',
   'volleyLaunch', 'bladeLaunch', 'bladeImpact', 'recallStart', 'bladeReturn', 'counter', 'autoSlash', 'sheathed', 'runStart', 'waveStart', 'enemySpawn', 'gaugeFull', 'edgeFull', 'bladeGained', 'bladeMerged', 'groundImpact', 'recallCleave', 'crescent', 'wheelReady', 'wheelForm', 'wheelTurn', 'wheelRelease', 'waveClear', 'offer', 'blessing', 'bambooRise',
-  'boltWindup', 'boltAttack', 'shoot', 'projectileEnd', 'boltTurned', 'returnEnd', 'rankUp', 'intentReady', 'rideStart', 'rideEnd', 'ordeal', 'skyfall', 'playerHeal', 'ordealPassed', 'toll', 'tollReady', 'bambooCut', 'bambooFall', 'bambooSpring', 'thunder', 'formation', 'bellRing', 'bellReady'];
+  'boltWindup', 'boltAttack', 'shoot', 'projectileEnd', 'boltTurned', 'returnEnd', 'rankUp', 'intentReady', 'rideStart', 'rideEnd', 'ordeal', 'skyfall', 'playerHeal', 'ordealPassed', 'toll', 'tollReady', 'bambooCut', 'bambooFall', 'bambooSpring', 'thunder', 'formation', 'bellRing', 'bellReady', 'mark', 'loosed', 'markStruck'];
 const layouts = ['peacock', 'bell', 'geese'];
 
 function pairSnapshot(w) {
   const { blades, volley: v, player } = w.state;
   if (!blades.length) return [];
-  return [w.state.time, ['ready', 'flying', 'recalling', 'cooldown', 'wheel'].indexOf(v.phase),
+  return [w.state.time, ['ready', 'flying', 'recalling', 'cooldown', 'wheel', 'pointing'].indexOf(v.phase),
     player.volleyBuffer, w.volley.age, +w.volley.recallWanted, v.cooldownLeft, w.fan.yaw, w.fan.yawSpeed, w.fan.fold,
     layouts.indexOf(w.state.formation.id), layouts.indexOf(w.fan.before), w.state.formation.time, w.state.formation.turn,
-    w.state.formation.restLeft, +w.state.formation.spent, layouts.indexOf(w.volley.formation), blades.length,
+    w.state.formation.restLeft, +w.state.formation.spent, layouts.indexOf(w.volley.formation),
+    +w.volley.holds, +w.volley.pointed, w.volley.markLeft, w.volley.marks, w.volley.lookId, blades.length,
     ...blades.flatMap(b => [b.id, ['slash', 'pierce', 'crush'].indexOf(b.archetype), b.tier, b.partnerId, b.settleLeft,
       ['orbit', 'aim', 'flight', 'hold', 'recall', 'wheel', 'ride', 'dart'].indexOf(b.phase),
-      b.phaseTime, b.delay, b.targetId, b.side, b.lane, b.headX, b.headZ, b.aimX, b.aimZ,
+      b.phaseTime, b.delay, b.targetId, b.markId, b.side, b.lane, b.headX, b.headZ, b.aimX, b.aimZ,
       b.span, b.duration, b.flown, b.beyond, +b.landed, b.x, b.y, b.z, b.dx, b.dy, b.dz, b.vx, b.vy, b.vz,
       b.spin, b.roll, b.struck.length, ...b.struck])];
 }
@@ -57,9 +58,10 @@ function snapshot(world, phase, events) {
     world.state.shockwaves.length, ...world.state.shockwaves.flatMap(r => [r.id, r.x, r.z, r.radius, r.maxRadius]),
     ...pairSnapshot(world),
     events.length, ...events.flatMap(e => [cues.indexOf(e.attack === 'bolt' ? e.type === 'enemyWindup' ? 'boltWindup' : 'boltAttack' : e.type), e.type === 'slash' ? p.slashTarget : e.enemyId ?? e.bladeId ?? e.stalkId ?? 0,
-      e.type === 'formation' ? layouts.indexOf(e.formation) : e.combo ?? e.damage ?? e.amount ?? e.value ?? e.otherId ?? e.number ?? e.index ?? e.side ?? +!!e.enabled, +!!e.crit,
+      e.type === 'mark' ? e.order : e.type === 'loosed' ? e.count : e.type === 'formation' ? layouts.indexOf(e.formation) : e.combo ?? e.damage ?? e.amount ?? e.value ?? e.otherId ?? e.number ?? e.index ?? e.side ?? +!!e.enabled, +!!e.crit,
       e.type === 'hit' ? ['katana', 'parry', 'hurl', 'slash', 'pierce', 'recall', 'crush', 'cleave', 'crescent', 'wheel', 'turned', 'ride', 'bamboo', 'gale', 'thunder', 'bell'].indexOf(e.source) : 0, +!!e.strong,
-      e.type !== 'slash' ? 0 : e.drawn ? 6 : e.combo === 2 ? 2 + ['fall', 'thrust', 'whirl', 'rise'].indexOf(e.form) : e.combo])];
+      e.type !== 'slash' ? 0 : e.drawn ? 6 : e.combo === 2 ? 2 + ['fall', 'thrust', 'whirl', 'rise'].indexOf(e.form) : e.combo,
+      e.type === 'mark' || e.type === 'markStruck' ? e.bladeId : 0])];
 }
 
 // Assemble only the ordinary pond systems under test, in sim.ts order.
@@ -121,6 +123,24 @@ for (const formation of ['bell', 'geese']) {
     assert.equal(types.filter(e => e === 'bladeLaunch').length, 2);
     assert.equal(types.filter(e => e === 'bladeReturn').length, 2);
     assert.ok(types.includes('hit'));
+  });
+}
+
+it('holds the volley to mark two enemies, releases in order and spends marks on impact', () => {
+  const { types } = run({ armed: true, auto: false, ticks: 214,
+    choose: (_, t) => [0, 0, t === 1 ? 24 : t < 56 ? 16 : t === 92 ? 8 : 0] });
+  assert.equal(types.filter(e => e === 'mark').length, 2);
+  assert.equal(types.filter(e => e === 'loosed').length, 1);
+  assert.ok(types.includes('markStruck'));
+});
+
+for (const dash of [true, false]) {
+  it('loosens Kiếm Chỉ on ' + (dash ? 'dash' : 'timeout') + ' without losing a blade', () => {
+    const { types, cuesAt } = run({ armed: true, auto: false, spawn: [4, 9, -5, 8], ticks: 278,
+      choose: (_, t) => [0, 0, 16 | (t === 1 ? 8 : dash && t === 35 ? 2 : 0)] });
+    const when = cuesAt.find(e => e[1] === 'loosed');
+    assert.ok(when && (dash ? when[0] === 35 : when[0] > 156));
+    assert.equal(types.filter(e => e === 'bladeLaunch').length, 2);
   });
 }
 
@@ -295,6 +315,12 @@ function exercise(limit, change) {
 it('credits intent for a Kim Chung block in a spring run', () => {
   const events = exercise(374, (_, tick) => ({ ...IDLE, formation: tick === 1, toggleAuto: tick === 1 }));
   assert.equal(events.filter(e => e.type === 'bellRing').length, 1);
+});
+
+it('holds the larger fan through a change to geese', () => {
+  const events = exercise(2450, (_, tick) => ({ formation: [1062, 1540, 1936].includes(tick) }));
+  assert.ok(events.some(e => e.type === 'toll' && e.by === 'foe' && e.full));
+  assert.ok(events.some(e => e.type === 'loosed' && e.count > 0));
 });
 
 it('launches all three formations as the fan grows in a spring run', () => {

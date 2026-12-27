@@ -60,7 +60,7 @@ void FPondDesktop::Hud(const FPondMatch& Match, const TSharedRef<FJsonObject>& P
     if (C.Pair)
     {
         const auto& Fan = *C.Pair;
-        static const TCHAR* States[] = {TEXT("ready"), TEXT("flying"), TEXT("recalling"), TEXT("cooldown"), TEXT("wheel")};
+        static const TCHAR* States[] = {TEXT("ready"), TEXT("flying"), TEXT("recalling"), TEXT("cooldown"), TEXT("wheel"), TEXT("pointing")};
         static const TCHAR* Families[] = {TEXT("slash"), TEXT("pierce"), TEXT("crush")};
         static const TCHAR* Phases[] = {TEXT("orbit"), TEXT("aim"), TEXT("flight"), TEXT("hold"),
             TEXT("recall"), TEXT("wheel"), TEXT("ride"), TEXT("dart")};

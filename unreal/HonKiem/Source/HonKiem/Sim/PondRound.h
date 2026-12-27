@@ -17,7 +17,7 @@ enum class PondCue
     VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter, AutoSlash, Sheathed, RunStart, WaveStart, Spawn, GaugeFull, EdgeFull, BladeGained, BladeMerged, GroundImpact, RecallCleave, Crescent, WheelReady, WheelForm, WheelTurn, WheelRelease,
     WaveClear, Offer, Blessing, BambooRise, BoltWindup, BoltAttack, Shoot, BoltEnd, Turned, ReturnEnd, RankUp, IntentReady, RideStart, RideEnd,
     Ordeal, Skyfall, Heal, OrdealPassed, Toll, TollReady, BambooCut, BambooFall, BambooSpring, Thunder,
-    FormationChanged, BellRing, BellReady
+    FormationChanged, BellRing, BellReady, Assigned, Loosed, MarkStruck
 };
 
 enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall, Crush, Cleave, Crescent, WheelCut, Deflect, Ride, Bamboo, Gale, Thunder, BellHit };
@@ -38,6 +38,8 @@ struct PondEvent
     double X = 0, Y = 0, Z = 0;
     double DirX = 0, DirZ = 0, Radius = 0;
     double FromX = 0, FromY = 0, FromZ = 0;
+
+    int BladeId = 0;
 
     bool FromBlade() const { return (Source >= HitSource::Slash && Source <= HitSource::Cleave) || Source == HitSource::WheelCut; }
 };
@@ -365,6 +367,13 @@ struct PondRound
     {
         if (!Foe.Surging || Foe.Life.Push.X * Normal.X + Foe.Life.Push.Z * Normal.Z < 1.5) return;
         Foe.Surging.reset();
+        if (Length(Bell.X - Foe.Pose.X, Bell.Z - Foe.Pose.Z) <= Bell.Radius + (Foe.Radius + 0.3) && Chime.Ring(false))
+        {
+            Events.push_back({PondCue::Toll});
+            Events.back().Full = true;
+            Events.back().DirX = Normal.X;
+            Events.back().DirZ = Normal.Z;
+        }
         Foe.Life.Push = {};
         Events.push_back({PondCue::Collision, Foe.Id});
         Events.back().Contacts = 1;
@@ -681,6 +690,7 @@ struct PondRound
             Targets[I] = Foes[I].Target();
             if (Targets[I].Id == Danger) Stats.Threat = &Targets[I];
             if (Targets[I].Id == Target.Id) Stats.Locked = &Targets[I];
+            if (Pair && Targets[I].Id == Pair->LookId) Stats.Selected = &Targets[I];
         }
         if (Command.Down(ToggleAuto)) Events.push_back({PondCue::AutoSlash, 0, double(!Hero.AutoSlash)});
         if (Pair && Command.Down(Formation))
@@ -857,7 +867,15 @@ struct PondRound
                     (Hub.Age >= 0.7 && (Pair->Buffer > 0 || Hub.Buffer > 0));
                 if (ReleaseNow) Events.push_back({PondCue::WheelRelease});
             }
-            Pair->Advance(Hero, Target, Foes, Flying(), Random, ReleaseNow, [&](PairEvent Cue, int Id) {
+            Pair->Advance(Hero, Target, Foes, Flying(), Random, ReleaseNow, [&](PairEvent Cue, int Id, int BladeId = 0, int Value = 0) {
+                if (Cue == PairEvent::Assigned || Cue == PairEvent::Loosed || Cue == PairEvent::Spent)
+                {
+                    const auto Kind = Cue == PairEvent::Assigned ? PondCue::Assigned :
+                        Cue == PairEvent::Loosed ? PondCue::Loosed : PondCue::MarkStruck;
+                    Events.push_back({Kind, Id, double(Value)});
+                    Events.back().BladeId = BladeId;
+                    return;
+                }
                 if (Cue == PairEvent::Ground)
                 {
                     const auto& B = Pair->Blades[Id];

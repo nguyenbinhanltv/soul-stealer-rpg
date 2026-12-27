@@ -50,12 +50,12 @@ static void Snapshot(const PondRound& R)
         const auto& V = *R.Pair;
         Fields(V.Time, int(V.Phase), V.Buffer, V.Age, V.Wanted, V.Cooldown, V.Fan.Yaw, V.Fan.Rate, V.Fan.Fold,
                int(V.Fan.Current), int(V.Fan.Before), V.Fan.Elapsed, V.Fan.Turn, V.Fan.Rest, V.Fan.Spent,
-               int(V.Outbound), V.Blades.size());
+               int(V.Outbound), V.Holds, V.Pointed, V.MarkLeft, V.Marks, V.LookId, V.Blades.size());
         for (const auto& B : V.Blades)
         {
             const auto& Place = B.Pose.Place;
             const auto& D = B.Pose.Axis;
-            Fields(B.Id, int(B.Kind), B.Tier, B.PartnerId, B.SettleLeft, int(B.Phase), B.PhaseTime, B.Delay, B.TargetId, B.Side, B.Lane, B.Head.X, B.Head.Z,
+            Fields(B.Id, int(B.Kind), B.Tier, B.PartnerId, B.SettleLeft, int(B.Phase), B.PhaseTime, B.Delay, B.TargetId, B.MarkId, B.Side, B.Lane, B.Head.X, B.Head.Z,
                    B.Aim.X, B.Aim.Z, B.Span, B.Duration, B.Flown, B.Beyond, B.Landed,
                    Place.X, Place.Y, Place.Z, D.X, D.Y, D.Z, B.V.X, B.V.Y, B.V.Z,
                    B.Spin, B.Pose.Roll, B.Struck.size());
@@ -63,7 +63,7 @@ static void Snapshot(const PondRound& R)
         }
     }
     Fields(R.Events.size());
-    for (const auto& E : R.Events) Fields(int(E.Type), E.Foe, E.Value, E.Critical, E.Type == PondCue::Hit ? int(E.Source) : 0, E.Strong, E.CutIndex);
+    for (const auto& E : R.Events) Fields(int(E.Type), E.Foe, E.Value, E.Critical, E.Type == PondCue::Hit ? int(E.Source) : 0, E.Strong, E.CutIndex, E.BladeId);
     std::cout << '\n';
 }
 
