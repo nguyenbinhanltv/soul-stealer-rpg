@@ -6,6 +6,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "PondMatch.h"
+#include "Sim/PondClear.h"
 #include "Serialization/JsonSerializer.h"
 
 bool FPondRibbons::Setup(AActor* Owner, USceneComponent* Root)
@@ -149,9 +150,7 @@ void FPondRibbons::Draw(const hk::BladeSilk& Silk, FVector Eye, double Seed, dou
 void FPondRibbons::DrawCoils(const FPondMatch& Match, hk::Point3 Camera, double Dt)
 {
     static const FLinearColor Violet = FLinearColor::FromSRGBColor(FColor(138,107,255));
-    const bool Danger = !Match.Intro && (Match.Round.Threat(.6) != 0 ||
-        Match.Round.Storm.Threatens(Match.Round.Hero.Pose, .5));
-    Calm += ((Danger ? 0. : 1.) - Calm) * (1 - FMath::Exp(-(Danger ? 30. : 4.) * Dt));
+    Calm = hk::PondClear::Calm(Calm, !Match.Intro && hk::PondClear::Danger(Match.Round), Dt);
     Coils.Reset();
     for (const auto& Blade : Match.DrawnBlades())
     {

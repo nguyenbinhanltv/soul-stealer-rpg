@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmdirSync, unlinkSync, writeFileS
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import reference from '../../../docs/ue5/ordinary-12345.json';
+import { threatens } from '../../../src/render/vfx/clear';
 import { createSim } from '../../../src/game/sim';
 import { pathToFileURL } from 'node:url';
 import { bundleRules } from '../../rules';
@@ -518,11 +519,13 @@ function compareSpring(file, bytes, limit, { final = null, gift = null, alternat
         row[1] = i + 1;
         if (!row[3] && player.threatIn <= .28) row[3] = i + 1;
       }
+      const danger = player.threatId !== 0 || telegraphs.some(t => t.duration - t.time < .6 && threatens(t, player));
       const warnings = o && telegraphs.filter(m => m.ownerId === o.ownerId);
       const expected = [...input, draws, wave.timer, +(wave.phase === 'fighting'), wave.remaining, w.director.groupTimer,
         w.state.soul.gauge, w.state.soul.need, w.state.soul.edge, w.arsenal.gained,
         w.arsenal.surplus, w.arsenal.manifestLeft, w.arsenal.mergeLeft, w.state.stats.merges, +w.state.wheel.ready,
-        player.threatId, player.threatIn, wave.number, rank.points, rank.tempered, player.maxHp, rank.index, rank.floor, rank.next, w.director.trial,
+        player.threatId, player.threatIn, +danger,
+        wave.number, rank.points, rank.tempered, player.maxHp, rank.index, rank.floor, rank.next, w.director.trial,
         w.state.laden, w.state.intent.charge, +w.state.intent.ready, +!!offer,
         +w.state.myriad.active, w.state.myriad.time, w.state.myriad.preyId, w.state.myriad.x, w.state.myriad.z, player.myriadBuffer,
         ...BLESSING_ORDER.map(id => blessings[id]),

@@ -117,3 +117,7 @@ Trong lượt Xuân qua Độ Kiếp trên M4, đã kiểm tra 206 tick cảnh b
 Chạy `python3 scripts/ue5/mac_pond.py <thư-mục-bản-đóng-gói> --mode counter --diagnostics <Saved/Diagnostics>` trên Mac. Bài thử Development dùng 420 tick riêng với tự chém tắt ở tick 1 và nhấn chém ở tick 345 và 390. Không sửa băng thường. Để kiểm tra lại log, chạy `python3 scripts/ue5/check_wave.py --log <pond.stdout> --metal --counter`.
 
 Trên M4 với Metal, hai lần đỡ trúng địch 8 và 11 ở tick 353 và 398. Hướng vung lần lượt là 1 và 0. Vị trí và góc va khớp dữ liệu web trong sai số 10⁻⁸ m và 10⁻⁸ rad. Ở cả hai lần, số đỉnh đi qua đủ bốn mức 16, 12, 8 và 4 khi hai nét kiếm, ngôi sao và vòng lan lần lượt tắt. Phép đếm tách riêng dấu hiệu của đòn sắp tới. Bài thử chưa xác nhận hạt sáng, gợn nước hay chớp toàn màn hình.
+
+### Độ sáng của kiếm quanh nhân vật
+
+Hiệu ứng cuộn quanh kiếm nhường chỗ cho vòng báo đòn theo `src/render/vfx/clear.ts`. Kiếm giảm sáng nếu nhân vật đã nhận diện đòn sắp tới hoặc còn dưới 0,6 giây và đứng trong vùng cảnh báo tính cả khoảng đệm 0,5 m. Cạnh bên của hình quạt tính theo khoảng cách vuông góc. Đã đối chiếu 73 khung khi vào, ra và đứng ở ranh giới, gồm cả lúc ngưng và nhảy 150 ms. Bộ kiểm thử lượt Xuân còn so trạng thái này mỗi tick. Quy tắc đỡ kiếm và phạm vi sát thương dùng phép tính riêng.
