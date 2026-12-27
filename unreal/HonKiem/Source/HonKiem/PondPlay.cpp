@@ -36,7 +36,7 @@ FPondPose* APondScene::AddHusk()
     auto Body = MakeShared<FPondPose>();
     if (!Body->Bind(Enemy, TEXT("husk/"), Clips) || !Colors->BindHusk(Enemy)) return nullptr;
     ExtraHusks.Add(Body);
-    return Body.Get();
+    return ExtraHusks.Last().Get();
 }
 
 bool APondScene::SetupMatch(const TSharedPtr<FJsonObject>& Objects)
