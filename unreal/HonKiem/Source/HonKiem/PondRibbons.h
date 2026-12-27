@@ -1,0 +1,30 @@
+#pragma once
+
+#include "PondInk.h"
+#include "Sim/BladeSilk.h"
+
+class FPondRibbons
+{
+public:
+    bool Setup(AActor* Owner, USceneComponent* Root);
+    void Clear();
+    void Show(const FPondMatch& Match, hk::Point3 Camera, double Dt, double Yaw);
+
+private:
+    struct FKnot
+    {
+        FVector At;
+        double Length, Width;
+    };
+    struct FStrands
+    {
+        hk::BladeSilk Silk[3];
+        int32 Count = 0, View = 0;
+        double Age = 0;
+    };
+    TArray<FKnot> Forms[9];
+    TMap<int32, FStrands> Blades;
+    FPondInkLayer Cloth;
+    double Time = 0;
+    void Draw(const hk::BladeSilk& Silk, FVector Eye, double Seed, double HalfWidth, double Here, FLinearColor Dye);
+};

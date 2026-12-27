@@ -8,8 +8,8 @@ M = u.MaterialEditingLibrary
 LIB = u.EditorAssetLibrary
 
 
-def create(name, fragment, tex):
-    mat = u.AssetToolsHelpers.get_asset_tools().create_asset(name, '/Game/PondInk', u.Material, u.MaterialFactoryNew())
+def create(name, fragment, tex, root='/Game/PondInk'):
+    mat = u.AssetToolsHelpers.get_asset_tools().create_asset(name, root, u.Material, u.MaterialFactoryNew())
     mat.set_editor_property('shading_model', u.MaterialShadingModel.MSM_UNLIT)
     mat.set_editor_property('blend_mode', u.BlendMode.BLEND_ALPHA_COMPOSITE)
     mat.set_editor_property('two_sided', True)
@@ -60,4 +60,5 @@ def main():
     create('PondSpark', Path(__file__).with_name('pond-spark.ush').read_text(encoding='utf-8'), None)
 
 
-main()
+if __name__ == '__main__':
+    main()
