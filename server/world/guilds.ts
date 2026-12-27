@@ -69,6 +69,13 @@ export function guildAction(tx: Hall, cmd: string) {
   requireRule(enabled(h, 'guild') && h.linked, 'Cần liên kết tài khoản để vào bang');
   const [op, who, value] = cmd.split(':');
   const mine = tx.guild(id);
+  const war = mine && data.wars?.find((w) => w.guilds.includes(mine.id));
+  if (war)
+    requireRule(
+      !['close', 'offer', 'elect', 'agree'].includes(op) &&
+        !(['leave', 'expel'].includes(op) && war.squads.flat().includes(op === 'leave' ? id : who)),
+      'Rút hoặc hủy lịch giữ đèn trước',
+    );
   const eligible = (id: string) => {
     const h = tx.get(id);
     requireRule(

@@ -77,15 +77,11 @@ export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>
       if (f.area === 'shore' && near('forge', 12)) list.push(['professions', 'Sổ nghề']);
     }
   }
+  if (enabled(h, 'pvp') && f.area === 'lake' && near('contest', 12))
+    list.unshift(['versus', f.challenge?.from ? 'Nhận lời mời' : 'Tranh đèn']);
   const herd = animals(h);
   if (herd?.mount && onRoad(p, f.area, f.winter)) list.push(['ride', f.riding ? 'Xuống thú' : 'Lên thú']);
-  if (
-    herd &&
-    ((near('bridge') && f.area === 'shore') ||
-      (near('shrine') && f.area === 'lake') ||
-      (near('ferry') && f.area === 'shore'))
-  )
-    list.push(['stable', 'Thú']);
+  if (herd && (f.area === 'shore' ? near('bridge') || near('ferry') : near('shrine'))) list.push(['stable', 'Thú']);
   const road = bellRoad(f.area, p, h.quests);
   if (road) list.push([road.action, 'Lối tắt · ' + road.target.label]);
   if (distance(p, marks(f.area).ferry) <= boardingRadius && h.quests.includes('ferry'))
@@ -212,7 +208,9 @@ export function MapPanel({
       <div role="group" className="world-row choice choice--words">
         {Object.entries(marks(frame.area))
           .filter(([k]) =>
-            frame.area === 'lake' ? k !== (frame.winter ? 'crossing' : 'ice') : !k.startsWith('camp') || k === goal,
+            frame.area === 'lake'
+              ? (k !== 'contest' || enabled(hero, 'pvp')) && k !== (frame.winter ? 'crossing' : 'ice')
+              : !k.startsWith('camp') || k === goal,
           )
           .map(([k, p]) => (
             <button className="choice__option" key={k} onClick={() => select(k)} aria-pressed={goal === k}>

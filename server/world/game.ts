@@ -27,6 +27,7 @@ class Client {
   syncs = 0;
   period = 0;
   moving = false;
+  duel = false;
   skipping = false;
   max: number;
   constructor(public account: Account) {
@@ -181,6 +182,7 @@ export class WorldGame {
         if (!c || c.area !== area || c.owner !== u.place.owner || c.epoch !== u.epoch || c.moving) continue;
         c.account.place = u.place;
         c.max = u.max;
+        c.duel = !!u.duel;
         const ws = c.ws;
         if (!ws || ws.readyState !== WebSocket.OPEN || !u.payload) continue;
         if (ws.bufferedAmount > 512 * 1024) {
@@ -319,7 +321,7 @@ export class WorldGame {
           (client.account.place.until?.combat ?? 0) > Date.now(),
         ),
       }),
-      locked: () => client.moving,
+      locked: () => client.moving || client.duel,
     });
     this.parties.update();
     ws.on('message', (raw) => {
@@ -421,7 +423,7 @@ export class WorldGame {
         op: 'action',
         id: c.id,
         request: d,
-        ...(arg.startsWith('run:') ? { party: this.parties.ids(c.id) } : {}),
+        ...(arg.startsWith('run:') || arg.startsWith('vs:') ? { party: this.parties.ids(c.id) } : {}),
       });
   }
   private async travel(leader: Client, source: RegionPort) {

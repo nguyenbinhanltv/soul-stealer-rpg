@@ -101,6 +101,8 @@ export type Frame = {
   animals?: import('./animals').AnimalRow[];
   petHint?: string;
   walking?: string;
+  duel?: import('./versus').DuelView;
+  challenge?: import('./versus').ChallengeView;
   lobby?: import('./runs').LobbyView;
   run?: import('./runs').RunView;
   trip?: import('./expedition').HuntView;

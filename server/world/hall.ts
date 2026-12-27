@@ -14,9 +14,11 @@ import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import { blocked, complaints, reachable, social, type Guild, type HallView, type Report } from '../../src/world/community';
 import { requireRule, type Hero } from '../../src/world/build';
+import { scheduled, warAction, expireWars } from './lanternWars';
 import { guildAction, maintainGuilds } from './guilds';
 
 export const hallSchema = `
+CREATE TABLE IF NOT EXISTS world_match(id uuid PRIMARY KEY,detail jsonb NOT NULL,at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS world_hall(slot integer PRIMARY KEY CHECK(slot=1),state jsonb NOT NULL);
 INSERT INTO world_hall VALUES(1,'{"guilds":[],"cases":[]}') ON CONFLICT DO NOTHING;
 CREATE TABLE IF NOT EXISTS world_hall_log(
@@ -26,7 +28,12 @@ CREATE TABLE IF NOT EXISTS world_hall_log(
 CREATE INDEX IF NOT EXISTS world_hall_time ON world_hall_log(at);
 `;
 export type Context = { close?: string[]; live?: Presence; dock: string[]; near: string[]; device?: string };
-export type HallData = { exchange?: Exchange; guilds: Guild[]; cases: Report[] };
+export type HallData = {
+  wars?: import('../../src/world/versus').Banner[];
+  exchange?: Exchange;
+  guilds: Guild[];
+  cases: Report[];
+};
 export type Person = { id: string; hero: Hero; linked_at?: number; seen?: number; recent?: boolean; inherited?: number };
 export type HallRequest = Context & { id: string; key: string; cmd: string; version: number };
 const hour = 3600000;
@@ -87,6 +94,7 @@ export class Hall {
     const guild = g ? { ...g, requests: rank >= 2 ? g.requests : [], invited: rank >= 2 ? g.invited : [] } : undefined;
     return {
       at: this.now,
+      war: g ? scheduled(this.data, g.id) : undefined,
       market: marketView(this),
       staff: this.staff,
       guild,
@@ -135,7 +143,10 @@ export class Hall {
     }
     requireRule(
       id !== who &&
-        (this.near(who) || this.guild(id)?.members.some((m) => m.id === who) || s.blocks.some((b) => b.id === who)),
+        (this.near(who) ||
+          this.get(id).journey?.record?.last.some((m) => m.opponent.id === who) ||
+          this.guild(id)?.members.some((m) => m.id === who) ||
+          s.blocks.some((b) => b.id === who)),
       'Chọn người ở gần hoặc cùng bang',
     );
     if (op === 'report') {
@@ -176,6 +187,7 @@ export class Hall {
       now,
     } = this;
     if (cmd === 'sweep') {
+      expireWars(this);
       maintainGuilds(this);
       maintainMarket(this);
       return 'Ghi hạn nhà đèn';
@@ -187,6 +199,7 @@ export class Hall {
     if (cmd.startsWith('market:')) return exchange(this, cmd.slice(7));
     if (cmd.startsWith('safe:')) return this.privacy(cmd.slice(5));
     requireRule((s.restricted ?? 0) <= now, 'Quyền liên hệ tạm khóa');
+    if (cmd.startsWith('war:')) return warAction(this, cmd.slice(4));
     if (cmd.startsWith('guild:')) return guildAction(this, cmd.slice(6));
     requireRule(false, 'Không rõ thao tác');
   }
@@ -195,6 +208,11 @@ export function scope(data: HallData, req: HallRequest, now: number) {
   const ids = new Set([req.id, ...req.near]);
   for (const arg of req.cmd.split(':')) if (uuid.test(arg)) ids.add(arg);
   marketScope(data.exchange, req, now, ids);
+  if (req.cmd === 'sweep' || req.cmd.startsWith('war:'))
+    for (const w of data.wars ?? [])
+      if (req.cmd === 'sweep' || ids.has(w.id)) {
+        for (const id of w.squads.flat()) ids.add(id);
+      }
   for (const g of data.guilds)
     if (
       g.members.some((m) => m.id === req.id) ||

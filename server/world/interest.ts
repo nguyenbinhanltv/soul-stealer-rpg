@@ -28,7 +28,7 @@ export class Interest {
     const herd: AnimalRow[] = [],
       stable = animals(p.hero);
     const aimed: string[] = [];
-    for (const unit of [...zone.people.values(), ...zone.mobs.values()]) {
+    for (const unit of [...zone.people.values(), ...zone.mobs.values(), ...zone.spectators.values()]) {
       if ('respawn' in unit && !zone.visible(unit)) continue;
       const d = distance(p, unit);
       if (d > 64) continue;
@@ -52,6 +52,7 @@ export class Interest {
       const old = this.previous.get(unit.id);
       if (!full && old && d > 32 && this.frameCount % (limited ? 6 : 3) !== 0 && !unit.warn) continue;
       const packed = pack(unit);
+      if (zone.spectators.has(unit.id)) packed[11] = 0;
       if (full || !old || packed.some((v, i) => v !== old[i])) {
         const slot = this.slots.get(unit.id) ?? this.cursor++;
         if (!old || old[6] !== packed[6] || old[10] !== packed[10] || old[9] !== packed[9]) {

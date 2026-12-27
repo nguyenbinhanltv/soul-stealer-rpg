@@ -1,3 +1,5 @@
+import { closeMatch } from './lanternWars';
+import { battleReceipt } from '../../src/world/versus';
 import { hallSchema, transact, type HallRequest } from './hall';
 import { passage } from '../../src/world/runs';
 import { huntCredit, journal, ordinary, recordHunt } from '../../src/world/expedition';
@@ -518,7 +520,21 @@ export class WorldStore {
         });
       }
     }
-    return this.run(() => this.write(actions, positions, t, state, gate));
+    return this.run(async () => {
+      for (const e of events)
+        if (e.match && (await closeMatch(this.db, e.match))) {
+          const b = e.match;
+          for (const { id } of b.members)
+            actions.push({
+              id,
+              source: 'battle/' + b.id,
+              command: b.war ? 'war' : 'duel',
+              version: null,
+              apply: (h) => battleReceipt(h, id, b, Date.now()),
+            });
+        }
+      return this.write(actions, positions, t, state, gate);
+    });
   }
   restore(area: Area) {
     return this.run(async (): Promise<Checkpoint | null> => {

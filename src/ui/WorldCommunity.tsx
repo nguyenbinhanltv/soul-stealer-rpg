@@ -4,10 +4,10 @@ import { enabled } from '../world/journey';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 import type { AdventureProps } from './WorldAdventure';
-export function useHall(send: AdventureProps['send']) {
+export function useHall(send: AdventureProps['send'], available = true) {
   useEffect(() => {
-    send('hall:read');
-  }, []);
+    if (available) send('hall:read');
+  }, [available]);
   return (id: string) => send('hall:' + id);
 }
 export function WorldCommunity({ hero: h, hall: v, send }: AdventureProps) {

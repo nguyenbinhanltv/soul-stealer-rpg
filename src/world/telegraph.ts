@@ -18,7 +18,10 @@ export function telegraph(a: Pose, p: Point, ticks: number, targeted: boolean): 
   if (!a.warn || ticks <= 0 || (a.kind === 'wisp' && !targeted)) return null;
   const gate = a.kind === 'gate',
     bolt = a.kind === 'wisp';
-  const id = Number(a.id.slice(1)),
+  const id =
+      a.kind === 'ronin'
+        ? [...a.id].reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) & 0x7fffffff, 0)
+        : Number(a.id.slice(1)),
     duration = windup(a.kind);
   return {
     id,

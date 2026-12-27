@@ -489,15 +489,15 @@ export class Shore {
   }
   update(p: Point, frame: Frame | undefined, dt: number, lit: boolean, camera: T.Vector3, quests: readonly string[]) {
     this.blossom.visible = lit;
-    this.hall.visible = !!frame?.run;
-    if (frame?.run) {
-      this.launch.visible = frame.run.kind === 'palace';
+    this.hall.visible = !!frame?.run || !!frame?.duel?.war;
+    if (this.hall.visible) {
+      this.launch.visible = frame?.run?.kind === 'palace';
       this.altar.forEach((node, i) => {
-        const mark = frame.run!.marks[i];
+        const mark = frame?.run?.marks[i] ?? frame?.duel?.lights[i];
         node.visible = !!mark;
         if (mark) {
           node.position.set(mark.x - court.x, 0, mark.z - court.z);
-          node.children[1].visible = mark.done;
+          node.children[1].visible = 'done' in mark ? mark.done : mark.owner !== null;
         }
       });
     }
@@ -506,7 +506,7 @@ export class Shore {
     this.craft.position.y = 0.04 * Math.sin(this.elapsed * 1.1);
     this.craft.rotation.z = 0.026 * Math.sin(this.elapsed * 0.81);
     this.gap.visible = !!frame?.iceOpen;
-    for (const tile of this.tiles.values()) tile.visible = !frame?.run && distance(p, tile.userData.center) < 66;
+    for (const tile of this.tiles.values()) tile.visible = !this.hall.visible && distance(p, tile.userData.center) < 66;
     for (const [i, obj] of this.stalks) {
       const state = frame?.trees.find((t) => t.index === i);
       obj.visible = !state || state.time > -12;

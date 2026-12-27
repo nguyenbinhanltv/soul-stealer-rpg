@@ -94,6 +94,7 @@ export type GateState = {
   shards: number;
 };
 export type Settlement = {
+  match?: import('./versus').Match;
   passage?: import('./runs').Passage;
   hunt?: import('./expedition').HuntEvent;
   field?: FieldEvent[];
@@ -171,6 +172,7 @@ export class Zone {
   readonly urgent = new Set<string>();
   private readonly audience = new WeakMap<Effect, string | Map<string, number>>();
   readonly settlements: Settlement[] = [];
+  spectators = new Map<string, Fighter>();
   readonly stalks: Stalk[] = [];
   readonly flying: Missile[] = [];
   readonly hits = new Map<Mob, Hit[]>();
@@ -382,14 +384,7 @@ export class Zone {
     });
     this.campWait = wait.some(Boolean) ? wait : undefined;
   }
-  private emit(
-    type: Effect['type'],
-    p: Point,
-    amount?: number,
-    to?: Point,
-    family?: Family,
-    viewer?: string | Map<string, number>,
-  ) {
+  emit(type: Effect['type'], p: Point, amount?: number, to?: Point, family?: Family, viewer?: string | Map<string, number>) {
     const e: Effect = { ...here(p), type, amount, to: to ? here(to) : undefined, family };
     if ('kind' in p && p.kind === 'ronin' && 'id' in p && typeof p.id === 'string') {
       viewer = p.id;

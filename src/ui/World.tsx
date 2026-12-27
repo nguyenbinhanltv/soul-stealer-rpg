@@ -3,7 +3,7 @@ import { WorldApp } from '../engine/WorldApp';
 import type { LoadedAssets } from '../render/assets';
 import { PLAYER } from '../game/config';
 import { expeditions } from '../world/runs';
-import { bladeTier, current, level, thresholds } from '../world/build';
+import { bladeTier, current, level, thresholds, familyName } from '../world/build';
 import { HZ, type Frame, type Signal } from '../world/protocol';
 import { distance, marks, places, toward } from '../world/shore';
 import { useFocusWhen, useMediaQuery } from './hooks';
@@ -73,8 +73,8 @@ function Sheet({
   );
 }
 
-const dashReady = (f: Frame) => Math.max(0, 1 - f.dash / Math.round(PLAYER.dashCooldown * HZ));
-const volleyReady = (f: Frame) => Math.max(0, 1 - f.cast / (3.5 * HZ));
+const dashReady = (f: Frame) => Math.max(0, 1 - f.dash / Math.round((f.duel ? 3 : PLAYER.dashCooldown) * HZ));
+const volleyReady = (f: Frame) => Math.max(0, 1 - f.cast / ((f.duel ? 4 : 3.5) * HZ));
 
 export default function World({ assets }: { assets: LoadedAssets }) {
   const [forgeTab, setForgeTab] = useState('Kiếm kỹ');
@@ -200,15 +200,16 @@ export default function World({ assets }: { assets: LoadedAssets }) {
     });
   }
   const fields = hero && frame && self ? { hero, frame, self, send } : null;
-  const run = frame?.run;
+  const run = frame?.run,
+    duel = frame?.duel;
   useLayoutEffect(() => {
-    if (run) {
+    if (run || duel) {
       trail.current = [];
       setMenu('');
       tell('');
     }
-  }, [run?.boss]);
-  const nearby = run || frame?.lobby ? [] : fields ? localActions(fields) : [];
+  }, [run?.boss, duel?.id]);
+  const nearby = duel || run || frame?.lobby ? [] : fields ? localActions(fields) : [];
   const actions: [string, string][] = run?.choice
     ? [
         ['run:boat', 'Giữ thuyền'],
@@ -280,7 +281,11 @@ export default function World({ assets }: { assets: LoadedAssets }) {
   const xp = hero && next ? (hero.xp - prev) / (next - prev) : 1;
   const gate = frame?.area === 'shore' && self && distance(self, places.gate) < 25;
   const foes = run ? actors.filter((a) => a.kind !== 'ronin') : [];
-  const guardian = run ? foes[0] : self && actors.find((a) => a.kind === 'warden' && distance(a, self) < 24);
+  const guardian = duel
+    ? actors.find((a) => duel.opponents.includes(a.id) && a.hp > 0)
+    : run
+      ? foes[0]
+      : self && actors.find((a) => a.kind === 'warden' && distance(a, self) < 24);
   const challenge = frame?.warden && 'count' in frame.warden ? frame.warden : undefined;
   const waiting =
     frame?.warden && 'wait' in frame.warden && (pinId === 'boss' || (self && distance(self, places.boss) < 12));
@@ -340,7 +345,15 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                 <div className="hud__status">
                   <section className="wave">
                     <p className="wave__title display">
-                      {run ? expeditions[run.kind].name : frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ'}
+                      {duel
+                        ? duel.war
+                          ? 'Giữ đèn'
+                          : 'Tỉ thí'
+                        : run
+                          ? expeditions[run.kind].name
+                          : frame.area === 'shore'
+                            ? 'Bến Đèn'
+                            : 'Băng Hồ'}
                     </p>
                     <ol className="wave__marks" aria-label={martial?.title ?? 'Cấp ' + rank}>
                       {(martial ? (martial.final ? [0] : [0, 1, 2]) : thresholds).map((t, i) => (
@@ -357,7 +370,16 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                         />
                       ))}
                     </ol>
-                    {run ? (
+                    {duel ? (
+                      <button className="wave__detail world-track" onClick={() => openPage('versus')}>
+                        <span>
+                          {duel.count
+                            ? 'Chuẩn bị · ' + duel.count
+                            : Math.floor(duel.left / 60) + '′' + String(duel.left % 60).padStart(2, '0')}
+                        </span>
+                        <span>{duel.count ? 'Hủy' : 'Rút'}</span>
+                      </button>
+                    ) : run ? (
                       <button className="wave__detail world-track" onClick={() => openPage('runs')}>
                         <span className="wave__season display-italic">
                           Ải {run.step + 1} · {Math.floor(run.seconds / 60)}′{String(run.seconds % 60).padStart(2, '0')}
@@ -416,23 +438,31 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                       text={martial?.meter ?? hero.xp + ' XP'}
                     />
                     <p className="rank__goal">
-                      {run
-                        ? self.hp
-                          ? run.shield
-                            ? 'Phá thế · ' + run.alive + ' người'
-                            : 'Tấn công · ' + run.alive + ' người'
-                          : 'Đã gục · Chờ đồng đội'
-                        : waiting && !frame.combat
-                          ? 'Thạch Vệ · ' + wardenStatus(frame.warden)
-                          : campWait && !frame.combat && !gate
-                            ? 'Bãi hồi sau khoảng ' + campWait + ' giây'
-                            : frame.ward
-                              ? 'Trấn Lộ · ' +
-                                Math.ceil(frame.ward.left / HZ) +
-                                ' giây · ' +
-                                Math.ceil(distance(self, frame.ward)) +
-                                ' m'
-                              : (frame.petHint ?? task)}
+                      {duel
+                        ? duel.respawn
+                          ? 'Hồi sinh sau ' + duel.respawn + ' giây'
+                          : duel.protection
+                            ? 'Bảo hộ · ' + duel.protection + ' giây'
+                            : 'Bên ' + (duel.side + 1) + ' · ' + duel.score.join(' – ')
+                        : frame.challenge?.from
+                          ? 'Có lời mời tỉ thí'
+                          : run
+                            ? self.hp
+                              ? run.shield
+                                ? 'Phá thế · ' + run.alive + ' người'
+                                : 'Tấn công · ' + run.alive + ' người'
+                              : 'Đã gục · Chờ đồng đội'
+                            : waiting && !frame.combat
+                              ? 'Thạch Vệ · ' + wardenStatus(frame.warden)
+                              : campWait && !frame.combat && !gate
+                                ? 'Bãi hồi sau khoảng ' + campWait + ' giây'
+                                : frame.ward
+                                  ? 'Trấn Lộ · ' +
+                                    Math.ceil(frame.ward.left / HZ) +
+                                    ' giây · ' +
+                                    Math.ceil(distance(self, frame.ward)) +
+                                    ' m'
+                                  : (frame.petHint ?? task)}
                     </p>
                     <p className="rank__power">
                       {hero.ash} tro　·　{hero.seals} ấn
@@ -441,10 +471,10 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                 </div>
                 {guardian && (
                   <section className="boss">
-                    <h2 className="boss__name display">{run?.boss ?? 'Thạch Vệ'}</h2>
+                    <h2 className="boss__name display">{duel ? guardian.name : (run?.boss ?? 'Thạch Vệ')}</h2>
                     <div className="boss__health">
                       <Meter
-                        label={run?.boss ?? 'Thạch Vệ'}
+                        label={duel ? guardian.name : (run?.boss ?? 'Thạch Vệ')}
                         className="meter--boss"
                         value={guardian.hp / guardian.max}
                         text={String(guardian.hp)}
@@ -452,13 +482,19 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                       />
                     </div>
                     <p className="boss__line">
-                      {run
-                        ? run.hint
-                        : challenge && !challenge.joined
-                          ? wardenStatus(challenge)
-                          : challenge?.untouched
-                            ? 'Chưa trúng đòn · Đỡ hoặc lướt'
-                            : 'Đỡ nhát quét hoặc lướt ra sau lưng'}
+                      {duel
+                        ? duel.count
+                          ? 'Bắt đầu sau ' + duel.count + ' giây'
+                          : duel.war
+                            ? 'Giữ đèn · ' + duel.score.join(' – ')
+                            : 'Đỡ khi đường kiếm khép lại'
+                        : run
+                          ? run.hint
+                          : challenge && !challenge.joined
+                            ? wardenStatus(challenge)
+                            : challenge?.untouched
+                              ? 'Chưa trúng đòn · Đỡ hoặc lướt'
+                              : 'Đỡ nhát quét hoặc lướt ra sau lưng'}
                     </p>
                   </section>
                 )}
@@ -538,28 +574,44 @@ export default function World({ assets }: { assets: LoadedAssets }) {
               <div className="hud__bottom">
                 <section className="vitals">
                   <HealthBar hp={self.hp} max={self.max} />
-                  <div className="souls">
-                    <Meter
-                      label="Hồn"
-                      className="meter--souls"
-                      value={frame.souls >= 48 ? 1 : (frame.souls % 12) / 12}
-                      text={frame.souls + ' hồn'}
-                    />
-                    <span>
-                      {frame.souls} {frame.souls < 48 && '/ ' + (Math.floor(frame.souls / 12) + 1) * 12} hồn
-                    </span>
-                    <span />
-                    <span>
-                      {frame.held
-                        ? 'Luyện đỡ'
-                        : frame.still
-                          ? 'Tĩnh Thủy'
-                          : frame.guard
-                            ? 'Focus'
-                            : (martial?.meter ?? hero.xp + (next ? ' / ' + next : '') + ' XP')}
-                    </span>
-                  </div>
-                  <SwordGauge label="Tư thế" value={(frame.poise ?? 100) / 100} />
+                  {duel ? (
+                    <div className="souls">
+                      <Meter
+                        label="Phi kiếm"
+                        className="meter--souls"
+                        value={volleyReady(frame)}
+                        text={familyName[duel.blade]}
+                      />
+                      <span>{familyName[duel.blade]}</span>
+                      <span />
+                      <span>{frame.cast ? Math.ceil(frame.cast / HZ) + ' giây' : 'Sẵn sàng'}</span>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="souls">
+                        <Meter
+                          label="Hồn"
+                          className="meter--souls"
+                          value={frame.souls >= 48 ? 1 : (frame.souls % 12) / 12}
+                          text={frame.souls + ' hồn'}
+                        />
+                        <span>
+                          {frame.souls} {frame.souls < 48 && '/ ' + (Math.floor(frame.souls / 12) + 1) * 12} hồn
+                        </span>
+                        <span />
+                        <span>
+                          {frame.held
+                            ? 'Luyện đỡ'
+                            : frame.still
+                              ? 'Tĩnh Thủy'
+                              : frame.guard
+                                ? 'Focus'
+                                : (martial?.meter ?? hero.xp + (next ? ' / ' + next : '') + ' XP')}
+                        </span>
+                      </div>
+                      <SwordGauge label="Tư thế" value={(frame.poise ?? 100) / 100} />
+                    </>
+                  )}
                 </section>
                 <section className="arsenal">
                   {!touch && (
@@ -568,7 +620,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                   <div className="fan">
                     <FanRail ready={volleyReady(frame)} />
                     <ol aria-label="Phi kiếm">
-                      {current(hero).pair.map((family, i) => (
+                      {(duel ? [duel.blade] : current(hero).pair).map((family, i) => (
                         <Slot
                           key={family}
                           index={i + 2}
@@ -701,16 +753,17 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                 )}
                 {menu === 'party' && (
                   <>
-                    {!run && enabled(hero, 'market') && <Button onClick={() => openPage('market')}>Chợ bến</Button>}
-                    {!run && hero.journey?.active && hero.journey.friends && (
+                    {!run && enabled(hero, 'pvp') && <Button onClick={() => openPage('versus')}>Tranh đèn</Button>}
+                    {!duel && !run && enabled(hero, 'market') && <Button onClick={() => openPage('market')}>Chợ bến</Button>}
+                    {!duel && !run && hero.journey?.active && hero.journey.friends && (
                       <Button onClick={() => openPage('community')}>Nhà đèn</Button>
                     )}
-                    {enabled(hero, 'runs') && (
+                    {!duel && enabled(hero, 'runs') && (
                       <Button onClick={() => openPage('runs')}>
                         {run ? 'Phụ bản' : frame.lobby ? 'Xác nhận nhóm' : 'Tìm nhóm'}
                       </Button>
                     )}
-                    {!run && (
+                    {!duel && !run && (
                       <Party
                         team={team}
                         hero={hero}

@@ -1,3 +1,4 @@
+import { Versus } from './versus';
 import { Rooms } from './rooms';
 import { beginHunt, directHunt, stopHunt } from './autoHunt';
 import { enabled, type Site } from '../../src/world/journey';
@@ -34,7 +35,14 @@ export type Question =
   | { op: 'freeze'; ids: string[]; ticket: string }
   | { op: 'stage'; trip: Crossing; accounts: Account[] }
   | { op: 'flush' };
-export type Update = { id: string; place: LocationState; max: number; epoch: string; payload?: string | Uint8Array };
+export type Update = {
+  duel?: boolean;
+  id: string;
+  place: LocationState;
+  max: number;
+  epoch: string;
+  payload?: string | Uint8Array;
+};
 export type RegionEvent =
   | { op: 'frames'; updates: Update[]; at: number }
   | {
@@ -100,6 +108,7 @@ class Actor {
 export class Region {
   readonly zone: Zone;
   readonly rooms: Rooms;
+  readonly versus: Versus;
   private actors = new Map<string, Actor>();
   private staged = new Map<string, Crossing>();
   private paused = false;
@@ -115,6 +124,12 @@ export class Region {
     const { saved, area, legacy } = boot;
     this.limit = boot.limit;
     this.zone = saved ? Zone.resume(saved.state, saved.t) : new Zone(area, randomUUID());
+    this.versus = new Versus(
+      this.zone,
+      this.actors,
+      (id, message) => this.emit({ op: 'notice', id, message }),
+      (id) => this.rooms.occupied(id),
+    );
     this.rooms = new Rooms(this.zone, this.actors, (id, message) => this.emit({ op: 'notice', id, message }));
     if (!saved && legacy && area === 'shore') {
       this.zone.t = legacy.t;
@@ -139,7 +154,7 @@ export class Region {
   private checkpoint() {
     const z = this.zone;
     const events = z.settlements.splice(0);
-    const blocking = events.some((e) => !!e.gate || !!e.passage);
+    const blocking = events.some((e) => !!e.gate || !!e.passage || !!e.match);
     this.waiting ||= blocking;
     const positions: Positions = [];
     for (const [id, c] of this.actors) if (!c.frozen) positions.push([id, c.location(z)]);
@@ -191,6 +206,7 @@ export class Region {
           c &&
           c.p.session &&
           !c.frozen &&
+          !c.parked &&
           !this.rooms.occupied(c.p.id) &&
           !c.p.dead &&
           boarding(c.p, z.area, c.p.hero.quests.includes('ferry'), c.p.combat > z.t) === 'ready',
@@ -252,6 +268,7 @@ export class Region {
     if (!c) return;
     const p = c.p;
     if (m.op === 'remove') {
+      this.versus.remove(m.id);
       this.rooms.remove(m.id);
       stopHunt(z, p, 'Rời thế giới');
       z.remove(m.id);
@@ -267,8 +284,12 @@ export class Region {
       p.input = neutral();
       if (!m.connected && !c.frozen) this.checkpoint();
     } else if (m.op === 'update') {
-      if (p.hero.version < m.hero.version || (m.hero.linked && !p.hero.linked && p.hero.version === m.hero.version))
-        equip(p, m.hero);
+      const actor = this.versus.playing(m.id) && c.parked ? c.parked : p;
+      if (
+        actor.hero.version < m.hero.version ||
+        (m.hero.linked && !actor.hero.linked && actor.hero.version === m.hero.version)
+      )
+        equip(actor, m.hero);
     } else if (m.op === 'sync') c.interest.clear();
     else if (m.op === 'latency') p.latency = m.ticks;
     else if (
@@ -309,6 +330,11 @@ export class Region {
     }
     stopHunt(z, p, 'Đã dừng');
     if (arg === 'halt') return;
+    if (arg.startsWith('vs:')) {
+      requireRule(!this.rooms.occupied(p.id), 'Rời hàng chờ trước');
+      return this.versus.action(p.id, arg, party);
+    }
+    requireRule(!this.versus.playing(p.id), 'Đang giao đấu');
     if (arg.startsWith('hall:')) {
       requireRule(
         !c.parked &&
@@ -469,7 +495,7 @@ export class Region {
     const z = this.zone;
     this.tickCount++;
     if (z.area === 'lake') z.winter = Math.floor(Date.now() / 3600000) % 2 === 0;
-    if (!z.people.size && !this.rooms.busy && !z.settlements.length && z.gate.phase === 'ready') {
+    if (!z.people.size && !this.versus.busy && !this.rooms.busy && !z.settlements.length && z.gate.phase === 'ready') {
       z.t++;
       return;
     }
@@ -481,6 +507,7 @@ export class Region {
       else if (p.walk) this.direct(p);
     z.step();
     this.rooms.step();
+    this.versus.step();
     if (deaths !== z.deaths) for (const p of z.people.values()) if (p.dead) stopHunt(z, p, 'Đã ngã xuống');
     if (phase === 'fight' && z.gate.phase === 'rest') {
       const won = z.t < previous.end;
@@ -517,8 +544,17 @@ export class Region {
         epoch: c.epoch,
         place: c.location(z, now),
         max: p.max,
+        duel: this.versus.playing(id) || undefined,
         payload: p.session
-          ? encodeFrame(this.rooms.view(id, c.interest.frame(this.rooms.zone(id), p, c.seq, this.limited, early)))
+          ? encodeFrame(
+              this.versus.view(
+                id,
+                this.rooms.view(
+                  id,
+                  c.interest.frame(this.versus.zone(id) ?? this.rooms.zone(id), p, c.seq, this.limited, early),
+                ),
+              ),
+            )
           : undefined,
       });
     }
@@ -526,6 +562,7 @@ export class Region {
     if (!early) {
       z.events.length = 0;
       this.rooms.clearEvents();
+      this.versus.clearEvents();
     }
   }
 }

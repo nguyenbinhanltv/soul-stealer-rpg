@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { ringCenter, ringRadius } from '../world/versus';
 import { court } from '../world/runs';
 import { WorldCompanions } from './worldCompanions';
 import { WorldActor, WorldCast } from './worldActor';
@@ -254,7 +255,7 @@ export class WorldView {
   }
   receive(frame: Frame, self: Pose) {
     this.stamp = performance.now();
-    const sceneId = frame.area + (frame.run?.boss ?? '');
+    const sceneId = frame.area + (frame.run?.boss ?? frame.duel?.id ?? '');
     const fresh = this.lastArea !== sceneId;
     if (fresh) {
       this.motion.reset();
@@ -433,7 +434,15 @@ export class WorldView {
     this.weather.update();
     const delta = 1 - Math.exp(-dt * 12);
     this.look.set(p.x, 0, p.z);
-    if (frame.run) {
+    if (frame.duel) {
+      const d = frame.duel;
+      const rival = [...link.actors.values()]
+        .filter((a) => d.opponents.includes(a.id) && a.hp > 0)
+        .sort((a, b) => distance(a, p) - distance(b, p))[0];
+      const focus = d.war ? court : (rival ?? ringCenter);
+      this.look.x += T.MathUtils.clamp((focus.x - p.x) * 0.5, -4, 4);
+      this.look.z += T.MathUtils.clamp((focus.z - p.z) * 0.5, -2, 2);
+    } else if (frame.run) {
       this.look.x += Math.max(-2.2, Math.min(2.2, (court.x - p.x) * 0.37));
       this.look.z += Math.max(-3.2, Math.min(1.7, (court.z - p.z) * 0.56));
     }
@@ -446,7 +455,7 @@ export class WorldView {
     const shot = this.shot;
     for (const k of ['pitch', 'distance', 'lift', 'fov'] as const)
       shot[k] = T.MathUtils.damp(shot[k], target[k], quiet ? 2 : 4, dt);
-    const zoom = this.w < this.h ? 1.45 : frame.run ? 1.14 : 1;
+    const zoom = this.w < this.h ? 1.45 : frame.duel ? 1.23 : frame.run ? 1.14 : 1;
     this.camera.position.set(
       this.eye.x,
       shot.lift + Math.sin(shot.pitch) * shot.distance * zoom,
@@ -515,6 +524,15 @@ export class WorldView {
       frame.combat && [...link.actors.values()].filter((a) => a.kind === 'ronin' && distance(p, a) < 8).length >= 6;
     const gateRisk = [...this.threats.active].some(([id]) => link.actors.get(id)?.kind === 'gate');
     const falling = this.fallingBamboo(frame.trees, p);
+    if (frame.duel || (frame.challenge && area === 'lake')) {
+      this.ring(frame.duel?.war ? court : ringCenter, ringRadius, ink + 'bb', 2);
+      for (const [i, l] of (frame.duel?.lights ?? []).entries()) {
+        const color = l.owner === null ? ink : l.owner === frame.duel?.side ? jade : red;
+        this.ring(l, 3, color, 2, true);
+        const [x, y] = this.project(l, 0.2);
+        this.text((l.owner === null ? '◇ ' : '◆ ') + 'Đèn ' + (i + 1), x, y, color, 14);
+      }
+    }
     if (frame.run) {
       this.ring(court, 12, ink + '66', 1.5);
       for (const m of frame.run.marks) {
@@ -536,12 +554,13 @@ export class WorldView {
       const range = distance(self, a);
       if (range > 23) continue;
       if (a.kind === 'gate' || a.kind === 'warden') continue;
-      const ally = link.companions.has(id);
+      const rival = frame.duel?.opponents.includes(id);
+      const ally = frame.duel ? a.kind === 'ronin' && !rival : link.companions.has(id);
       if (a.kind === 'ronin') {
         if (id !== link.me && crowded && !ally && range < 8) continue;
         const at = id === link.me ? p : a;
         const pattern = a.style.startsWith('mark-') ? Number(a.style.slice(5)) : -1;
-        const color = patterns[pattern]?.color ?? style[a.style];
+        const color = rival ? red : frame.duel && id !== link.me ? jade : (patterns[pattern]?.color ?? style[a.style]);
         if (color || id === link.me) this.ring(at, 0.76, color ?? '#e9e6df77', color ? 2 : 1);
         if (pattern >= 0)
           for (let i = 0, n = 3 + Math.floor(pattern / 5); i < n; i++)
@@ -552,11 +571,17 @@ export class WorldView {
       const other = a.kind === 'ronin';
       if ((other || a.kind === 'dummy') && !this.placeLabel(x, y, Math.max(48, a.name.length * 8), 28)) continue;
       if (other || a.kind === 'dummy')
-        this.text(ally ? '◇ ' + a.name : a.name, x, y - 7, ally ? jade : other ? silk : ink, 13);
+        this.text(
+          rival ? '× ' + a.name : ally ? '◇ ' + a.name : a.name,
+          x,
+          y - 7,
+          rival ? red : ally ? jade : other ? silk : ink,
+          13,
+        );
       if (a.kind !== 'dummy') {
         g.fillStyle = '#170d14cc';
         g.fillRect(x - 21, y, 42, 4);
-        g.fillStyle = ally ? jade : other ? silk : red;
+        g.fillStyle = rival ? red : ally ? jade : other ? silk : red;
         g.fillRect(x - 20, y + 1, (40 * a.hp) / a.max, 2);
       }
       const ticks = this.threats.active.get(id);
@@ -573,6 +598,7 @@ export class WorldView {
         d < 3 ||
         id.startsWith('camp') ||
         id === 'dock' ||
+        id === 'contest' ||
         id === 'dummy' ||
         id === 'gate' ||
         (id === 'boss' && [...link.actors.values()].some((a) => a.kind === 'warden'))
