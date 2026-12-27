@@ -89,3 +89,32 @@ python3 scripts/ue5/mac_insights.py "$UE_ROOT" "$MAC_OUT" "$DIAGNOSTICS"
 Tệp `.utrace` nằm ở Diagnostics. Thư mục `insights-*` trong bản build lưu lệnh xuất, log, CSV và `report.json`. Kiểm tra SHA-256 của tệp thực thi và tệp trace khi so sánh. Các bộ đếm có toàn số 0 trả về `null`. Cùng tên thời gian có thể chỉ nhiều phạm vi khác nhau. Không cộng thời lượng lồng nhau hay dùng số lần gọi BasePass làm số khung hình.
 
 Trên M4, Metal, bản thử liên kết lại từ `8328efa`, đã chạy và xuất trace `5f0ea5c8d822ba92ef517899c552cb7873143f0d2eb5da18dd1b1bfb0d3ed5b9`. Giá trị cao nhất của `STAT_MeshDrawCalls` là 550. Cả 2.096 mẫu trên hàng đợi đồ họa và 4.192 mẫu RHI đều trả 0 cho số lệnh vẽ và số primitive. **Chưa xác định tổng lệnh vẽ và tam giác mỗi khung.** Metal System Trace 7 giây trên Xcode 16.2 có cảnh báo mất thông điệp, chưa xác nhận được hai giới hạn này. Giữ các tệp đo cục bộ.
+
+## U08 · Ba lượt Metal trên UE 5.9.0
+
+**Chưa đạt ngân sách desktop.** Bản Mac arm64 Development `f8e7d3d`, Apple M4, RAM 16 GiB, macOS 15.1. Máy này khác cấu hình M1 của [checklist](05-parity-checklist.md). Cả ba lượt dùng cùng tệp thực thi. Mỗi lượt làm nóng 120 giây, đo 600 giây ở 1920 × 1080, tỉ lệ 100%, tắt VSync và độ phân giải động, không giới hạn FPS. Bài đo lặp trận tập hai Husk, tách khỏi lượt thường 3.600 tick và bài thử Họa Quyển.
+
+| Lượt | Khung | FPS trung bình | Khung p95 / p99 (ms) | Game / Render / GPU p95 (ms) | Khung >100 ms | FPS 120 giây cuối | Hụt âm |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 37716 | 62,86 | 20,29 / 37,26 | 2,45 / 20,39 / 17,73 | 49 | 67,35 | 4 |
+| 2 | 35768 | 59,61 | 22,41 / 67,76 | 2,35 / 22,37 / 18,12 | 150 | 58,61 | 2 |
+| 3 | 26375 | 43,96 | 37,00 / 91,50 | 3,18 / 37,15 / 28,82 | 233 | 41,72 | 1 |
+
+Trong 99.859 khung sau làm nóng, có 432 khung quá 100 ms. Mục tiêu là 0. Khoảng cách giữa hai khung có thể gồm thời gian chờ. Các bộ đếm render và GPU cập nhật không đồng bộ. Không suy ra độ trễ phím hay thời gian hiển thị thực từ các cột này. Cột hụt âm đếm thông báo của bộ trộn dùng đầu ra ảo trên toàn bộ log, kể cả làm nóng.
+
+Đỉnh bộ nhớ lấy mẫu là 2,51 GiB của tiến trình và 1,64 GiB cấp phát Metal. RHI trả về toàn số 0 cho số lệnh vẽ và primitive nên chưa xác định được hai chỉ số này. Chạy lại trận không thay cho 20 lần tải lại bản đồ. Cần tách các đoạn khựng bằng trace riêng và kiểm tra trên thiết bị đích. Không giảm độ phân giải hoặc bỏ hiệu ứng gốc trong ba lượt này.
+
+### Tái hiện
+
+Dùng thư mục `out` của gói tương ứng và `diag` từ [bàn giao Mac](15-mac-590.md). Lặp lệnh đo ba lần liên tiếp, chờ mỗi lượt thoát. Với ba thư mục đầu ra theo thứ tự bắt đầu, chạy lệnh tổng hợp để đọc lại log và CSV gốc.
+
+```sh
+python3 scripts/ue5/mac_pond.py "$out" --mode measure --diagnostics "$diag" --screen 100
+python3 scripts/ue5/metal_review.py "$diag" "$run1" "$run2" "$run3"
+```
+
+SHA-256 của tệp thực thi là `21aa3eb5d6c24c54a454d1e50ed4286536d4424937cf0d6cdd50ce9f4651df3b`. Các mã sau khớp ba tệp CSV theo thứ tự trong bảng.
+
+1. `5016f8c47cab9d464a1a1307c9922f3840ef59bcd1b1b7a0b8fb61b1c31847c4`
+2. `254c55536b6eb2337b1246b60b792d59737cdc11af01b65b5a3d49ccdd344a6f`
+3. `07fcff577ef6dd24ec0161194158818c7a41795e64c786210ce494e8769c4b48`
