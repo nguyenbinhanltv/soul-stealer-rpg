@@ -25,6 +25,7 @@ private:
     FPondMatch* Playing() const;
     bool MenuPress(FPondMatch& Game, FVector2D At);
     bool TestTouch(FPondMatch& Game);
+    void ChangeMode(FPondMatch& Game);
     void ContinueGame(FPondMatch& Game);
     void ResetControls();
     void Suspend();

@@ -80,11 +80,22 @@ void APondHUD::Menu(const FPondMatch& Match)
         Won ? TEXT("Toàn thắng") : TEXT("Thất bại");
     DrawRect(Ink.CopyWithNewOpacity(Playing ? 0.48f : 0.58f), 0, 0, Canvas->SizeX, Canvas->SizeY);
     const float Y = Match.Touch.MenuTop;
-    Label(TEXT("S Â N   H Ồ     /     S O N G   K I Ế M"), Middle, Y - 28 * Unit, 13, Paper, false, true);
+    if (Match.Intro || !Playing)
+    {
+        const float Tab = Y - 53 * Unit;
+        DrawRect(Cold.CopyWithNewOpacity(0.08f), Middle - 210 * Unit, Tab - 18 * Unit, 420 * Unit, 37 * Unit);
+        Label(Match.FirstWave ? TEXT("M    ·    Đợt đầu     /     Chuyển sang tập") :
+            TEXT("M    ·    Tập đối kháng     /     Chuyển sang đợt đầu"),
+            Middle, Tab - 10 * Unit, 14, Cold, false, true);
+    }
+    Label(TEXT("S Â N   H Ồ     /     S O N G   K I Ế M"), Middle, Y - 21 * Unit, 13, Paper, false, true);
     Label(Title, Middle, Y, 78, Paper, true, true);
     const float Span = 178 * Unit;
     DrawLine(Middle - Span, Y + 116 * Unit, Middle + Span, Y + 116 * Unit, Paper.CopyWithNewOpacity(0.6f), Unit);
-    const auto Summary = Playing ? FString(TEXT("Hạ hai Husk và thu hết hồn")) :
+    const auto Summary = Match.FirstWave ? (Playing ?
+        FString(TEXT("Đợt 1    ·    Hạ 32 Husk    ·    R dùng Kiếm Luân")) :
+        FString::Printf(TEXT("Hạ %d / 32     ·     %d điểm     ·     %.1f giây"), Sim.Kills, Sim.Points,
+                        Sim.Tick * hk::TickSeconds)) : Playing ? FString(TEXT("Hạ hai Husk và thu hết hồn")) :
         FString::Printf(TEXT("Hạ %d / 2     ·     %d hồn     ·     %.1f giây"), Sim.Kills, Sim.Collected,
             Sim.Tick * hk::TickSeconds);
     Label(Summary, Middle, Y + 137 * Unit, 18, Paper, false, true);
@@ -118,8 +129,15 @@ void APondHUD::Vitals(const FPondMatch& Match)
 {
     const auto& Sim = Match.Round;
     const float U = Unit;
-    Label(TEXT("Sân hồ"), Left, Top, 32, Paper, true);
-    Label(FString::Printf(TEXT("Mùa xuân    ·    Đã hạ %d / 2"), Sim.Kills), Left, Top + 46 * U, 15, Paper);
+    Label(Match.FirstWave ? TEXT("Đợt 1") : TEXT("Sân hồ"), Left, Top, 32, Paper, true);
+    Label(FString::Printf(TEXT("Mùa xuân    ·    Đã hạ %d / %d"), Sim.Kills, Match.FirstWave ? 32 : 2),
+          Left, Top + 46 * U, 15, Paper);
+    if (Match.FirstWave)
+    {
+        Label(FString::Printf(TEXT("%d điểm"), Sim.Points), Left, Top + 72 * U, 17, Cold);
+        if (!Match.Session.Fighting && Match.Session.Wave == 1)
+            Label(FString::Printf(TEXT("Bắt đầu sau %.1f"), Match.Session.Timer), Middle, Top + 90 * U, 22, Paper, true, true);
+    }
     if (Match.Touch.Visible) return Thumbs(Match);
     Label(Sim.Hero.AutoSlash ? TEXT("F   Tự chém bật") : TEXT("F   Tự chém tắt"),
         Right - 191 * U, Top + 10 * U, 14, Paper, false, true);
@@ -127,14 +145,23 @@ void APondHUD::Vitals(const FPondMatch& Match)
 
     const double Health = FMath::CeilToDouble(Sim.Health);
     const auto& Tint = Health < 36 ? Danger : Paper;
-    Label(FString::Printf(TEXT("%.0f / 120"), Health), Left, Bottom - 92 * U, 30, Tint, true);
-    Gauge(Left, Bottom - 49 * U, 230 * U, 6 * U, Health / 120, Tint);
+    Label(FString::Printf(TEXT("%.0f / %.0f"), Health, Sim.MaxHealth), Left, Bottom - 92 * U, 30, Tint, true);
+    Gauge(Left, Bottom - 49 * U, 230 * U, 6 * U, Health / Sim.MaxHealth, Tint);
     Gauge(Left, Bottom - 37 * U, 230 * U, 2 * U, Sim.Fervor, Cold);
     Label(FString::Printf(TEXT("%d hồn"), Sim.Collected), Left, Bottom - 24 * U, 15, Paper);
     const auto& Pair = *Sim.Pair;
     const auto Ready = Pair.Phase == hk::PairPhase::Ready;
     const auto Away = Pair.Phase == hk::PairPhase::Flying;
-    Label(TEXT("Song Kiếm"), Middle, Bottom - 87 * U, 30, Paper, true, true);
+    if (Match.FirstWave)
+    {
+        const auto& A = Sim.Arsenal;
+        Label(FString::Printf(TEXT("%d kiếm   ·   %d / %d hồn"), static_cast<int32>(Pair.Blades.size()), A.Gauge, A.Need),
+              Middle, Bottom - 80 * U, 23, Paper, true, true);
+        Gauge(Middle - 95 * U, Bottom - 48 * U, 190 * U, 2 * U, double(A.Gauge) / A.Need, Cold);
+        Label(TEXT("R   Kiếm Luân"), Right - 114 * U, Bottom - 65 * U, 15,
+              Sim.WheelReady ? Cold : Paper.CopyWithNewOpacity(0.6f));
+    }
+    else Label(TEXT("Song Kiếm"), Middle, Bottom - 87 * U, 30, Paper, true, true);
     Label(TEXT("Space   Né"), Middle - 86 * U, Bottom - 32 * U, 14, Paper, false, true);
     Label(Away ? TEXT("E   Thu kiếm") : Pair.Phase == hk::PairPhase::Recalling ? TEXT("Đang thu kiếm") :
         TEXT("E   Phóng kiếm"), Middle + 86 * U, Bottom - 32 * U, 14, Away ? Cold : Paper, false, true);
@@ -257,9 +284,9 @@ void APondHUD::Thumbs(const FPondMatch& Match)
     Label(Sim.Hero.AutoSlash ? TEXT("Tự chém bật") : TEXT("Tự chém tắt"),
         Right - 191 * Unit, Top + 5 * Unit, 20, Paper, false, true);
     Label(TEXT("Dừng"), Right - 40 * Unit, Top + 5 * Unit, 20, Paper, false, true);
-    Label(FString::Printf(TEXT("%.0f / 120    ·    %d hồn"), FMath::CeilToDouble(Sim.Health), Sim.Collected),
+    Label(FString::Printf(TEXT("%.0f / %.0f    ·    %d hồn"), FMath::CeilToDouble(Sim.Health), Sim.MaxHealth, Sim.Collected),
         Middle, Top, 22, Paper, false, true);
-    Gauge(Middle - 124 * Unit, Top + 37 * Unit, 248 * Unit, 6 * Unit, Sim.Health / 120, Paper);
+    Gauge(Middle - 124 * Unit, Top + 37 * Unit, 248 * Unit, 6 * Unit, Sim.Health / Sim.MaxHealth, Paper);
     Gauge(Middle - 124 * Unit, Top + 48 * Unit, 248 * Unit, 3 * Unit, Sim.Fervor, Cold);
 
     auto Disc = [&](FVector2D Center, double Radius, const FLinearColor& Color) {

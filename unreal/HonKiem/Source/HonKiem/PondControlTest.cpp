@@ -135,6 +135,28 @@ bool APondController::TestControls()
     Fan[3].PartnerId = Fan[0].Id;
     if (!R.Arsenal.Finish(*R.Pair) || !Match->Advance(0, 0, false) || Match->Blades[5]->IsVisible()) return false;
     if (!Match->Start(true) || Match->Blades[2]->IsVisible()) return false;
+    Match->Paused = Match->Intro = true;
+    Tap(EKeys::M);
+    if (!Match->FirstWave || !Match->Intro || R.Training || !R.Foes.empty()) return false;
+    Tap(EKeys::Enter);
+    if (Match->Paused || Match->Intro) return false;
+    Tap(EKeys::R);
+    if (Read().Keys != hk::Wheel) return false;
+    // The idle web control turns auto-slash off on tick one.
+    if (R.Hero.AutoSlash) Tap(EKeys::F);
+    for (int32 I = 0; I < 1600 && R.State == hk::RoundState::Playing; ++I)
+        if (!Match->Advance(hk::TickSeconds, I * 1000.0 / 60, false)) return false;
+    if (R.State != hk::RoundState::Defeat || R.Tick != 935 || R.Kills)
+    {
+        UE_LOG(LogTemp, Error, TEXT("Pond idle diverged tick %d kills %d auto %d"), R.Tick, R.Kills, int32(R.Hero.AutoSlash));
+        return false;
+    }
+    Tap(EKeys::Enter);
+    if (R.Tick || R.Kills || R.Points || R.Health != 120 || !Match->FirstWave) return false;
+    Match->Paused = Match->Intro = true;
+    Tap(EKeys::Gamepad_Special_Left);
+    if (Match->FirstWave || !R.Training || R.Foes.size() != 2) return false;
+    UE_LOG(LogTemp, Display, TEXT("Pond spring idle defeat 935, retry and return passed"));
     UE_LOG(LogTemp, Display, TEXT("Pond arsenal 6 blades, 5 tiers, merge and reset passed"));
     UE_LOG(LogTemp, Display, TEXT("Pond roster 20 simultaneous, 24 replacements, reset to pair passed"));
     return true;
