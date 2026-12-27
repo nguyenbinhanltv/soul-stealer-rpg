@@ -58,6 +58,9 @@ def verify(log, metal=False, second=False):
     if events != (RANGED if second else ()):
         raise ValueError('missing or divergent ranged events')
     if second:
+        petals = re.findall(r'LogTemp: Display: Pond lotus ([^\r\n]+)', log)
+        if petals != ['vertices 4347 indices 19872 seals 12 signs 12 sockets 1']:
+            raise ValueError('incomplete offer mesh or missing sockets')
         wisps = int(result.group(1))
         if wisps < 2:
             raise ValueError('incomplete Wisp pool')
