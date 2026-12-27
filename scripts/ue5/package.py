@@ -58,6 +58,17 @@ def android_game(path):
         return False
 
 
+def check_cook(log):
+    # UAT can return success after substituting the default material. Treat a
+    # missing shader map as a failed build before reporting a usable archive.
+    invalid = re.compile(r'Failed to compile Material\b|Default Material will be used in game|'
+                         r"(?:doesn't have a valid|invalid) ShaderMap\b", re.IGNORECASE)
+    with log.open(encoding='utf-8-sig', errors='replace') as stream:
+        for line, text in enumerate(stream, 1):
+            if invalid.search(text):
+                sys.exit(f'Material failed to cook. See {log}:{line}')
+
+
 def verify_archive(root, target):
     if not any(p.is_file() and p.stat().st_size for p in root.rglob('*')):
         sys.exit('BuildCookRun returned without archived files')
@@ -184,6 +195,7 @@ def main():
         '-map=/Engine/Maps/Entry', '-build', '-cook', '-stage', '-pak', '-package',
         '-archive', f'-archivedirectory={out / "archive"}', '-unattended', '-utf8output', *extra)
     check_config(PROJECT.parent / 'Config')
+    check_cook(out / 'package.log')
     verify_archive(out / 'archive', args.target)
     print('Archive created. Device install and launch still need verification.')
 
