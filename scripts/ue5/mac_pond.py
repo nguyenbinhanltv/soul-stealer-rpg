@@ -35,7 +35,7 @@ def launch(mode):
     args = ['-windowed', '-NoSplash', '-NoP4']
     profile = PROFILE.copy()
     if mode in ('measure', 'smoke'):
-        args.extend(['-ForceRes', '-ResX=1920', '-ResY=1080', '-Unattended', '-AudioMixer',
+        args.extend(['-NoBorder', '-ForceRes', '-ResX=1920', '-ResY=1080', '-Unattended', '-AudioMixer',
                      '-UseNullAudioBackend', '-HonKiemBenchmark', '-stdout', '-FullStdOutLogOutput'])
         profile.extend(['r.VSync 0', 't.MaxFPS 0'])
         if mode == 'smoke':

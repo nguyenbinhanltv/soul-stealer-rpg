@@ -26,6 +26,7 @@ class PondLaunchTests(unittest.TestCase):
         for mode in ['measure', 'smoke', 'capture', 'play']:
             measured = mode in ('measure', 'smoke')
             args = launch(mode)
+            self.assertEqual('-NoBorder' in args, measured)
             self.assertIn('-ResX=1920' if measured else '-ResX=1280', args)
             self.assertIn('-ResY=1080' if measured else '-ResY=720', args)
             commands, = [arg.split('=', 1)[1] for arg in args if arg.startswith('-ExecCmds=')]
