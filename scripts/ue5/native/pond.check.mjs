@@ -25,7 +25,8 @@ const acts = ['idle', 'run', 'sheathe', 'recall', 'slash', 'dash', 'hurt', 'dead
 const gaits = ['spawn', 'idle', 'move', 'windup', 'attack', 'recover', 'hurt', 'stagger', 'death'];
 const cues = ['slash', 'dash', 'guard', 'parry', 'enemyWindup', 'enemyAttack', 'hit', 'kill', 'playerHit',
   'dodge', 'still', 'devour', 'playerDeath', 'won', 'tossed', 'landed', 'collide', 'sheathe', 'lock',
-  'volleyLaunch', 'bladeLaunch', 'bladeImpact', 'recallStart', 'bladeReturn', 'counter', 'autoSlash', 'sheathed', 'runStart', 'waveStart', 'enemySpawn', 'gaugeFull', 'edgeFull', 'bladeGained', 'bladeMerged', 'groundImpact', 'recallCleave', 'crescent', 'wheelReady', 'wheelForm', 'wheelTurn', 'wheelRelease', 'waveClear', 'offer', 'blessing', 'bambooRise'];
+  'volleyLaunch', 'bladeLaunch', 'bladeImpact', 'recallStart', 'bladeReturn', 'counter', 'autoSlash', 'sheathed', 'runStart', 'waveStart', 'enemySpawn', 'gaugeFull', 'edgeFull', 'bladeGained', 'bladeMerged', 'groundImpact', 'recallCleave', 'crescent', 'wheelReady', 'wheelForm', 'wheelTurn', 'wheelRelease', 'waveClear', 'offer', 'blessing', 'bambooRise',
+  'boltWindup', 'boltAttack', 'shoot', 'projectileEnd', 'boltTurned', 'returnEnd', 'rankUp', 'intentReady'];
 
 function pairSnapshot(w) {
   const { blades, volley: v, player } = w.state;
@@ -56,9 +57,9 @@ function snapshot(world, phase, events) {
       [c.id, c.x, c.z, c.dirX, c.dirZ, c.flown, c.range, c.damage, c.struck.length, ...c.struck]),
     world.state.shockwaves.length, ...world.state.shockwaves.flatMap(r => [r.id, r.x, r.z, r.radius, r.maxRadius]),
     ...pairSnapshot(world),
-    events.length, ...events.flatMap(e => [cues.indexOf(e.type), e.type === 'slash' ? p.slashTarget : e.enemyId ?? e.bladeId ?? e.stalkId ?? 0,
-      e.combo ?? e.damage ?? e.value ?? e.otherId ?? e.number ?? e.side ?? +!!e.enabled, +!!e.crit,
-      e.type === 'hit' ? ['katana', 'parry', 'hurl', 'slash', 'pierce', 'recall', 'crush', 'cleave', 'crescent', 'wheel'].indexOf(e.source) : 0,
+    events.length, ...events.flatMap(e => [cues.indexOf(e.attack === 'bolt' ? e.type === 'enemyWindup' ? 'boltWindup' : 'boltAttack' : e.type), e.type === 'slash' ? p.slashTarget : e.enemyId ?? e.bladeId ?? e.stalkId ?? 0,
+      e.combo ?? e.damage ?? e.value ?? e.otherId ?? e.number ?? e.index ?? e.side ?? +!!e.enabled, +!!e.crit,
+      e.type === 'hit' ? ['katana', 'parry', 'hurl', 'slash', 'pierce', 'recall', 'crush', 'cleave', 'crescent', 'wheel', 'turned'].indexOf(e.source) : 0,
       e.type !== 'slash' ? 0 : e.drawn ? 6 : e.combo === 2 ? 2 + ['fall', 'thrust', 'whirl', 'rise'].indexOf(e.form) : e.combo])];
 }
 
@@ -208,7 +209,7 @@ it('completes both automatic recalls when the first volley misses', () => {
 });
 
 it('advances the spring tape from the title with no injected world state', () => {
-  const file = 'docs/ue5/ordinary-12345.tape', limit = 1736;
+  const file = 'docs/ue5/ordinary-12345.tape', limit = 2418;
   const make = vi.spyOn(world, 'createWorld');
   const sim = createSim(), w = make.mock.results[0].value;
   make.mockRestore();
@@ -227,9 +228,12 @@ it('advances the spring tape from the title with no injected world state', () =>
     const expected = [wave.timer, +(wave.phase === 'fighting'), wave.remaining, w.director.groupTimer,
       w.state.soul.gauge, w.state.soul.need, w.state.soul.edge, w.arsenal.gained,
       w.arsenal.surplus, w.arsenal.manifestLeft, w.arsenal.mergeLeft, w.state.stats.merges, +w.state.wheel.ready,
-      wave.number, rank.points, rank.tempered, player.maxHp, +!!offer, ...BLESSING_ORDER.map(id => blessings[id]),
+      wave.number, rank.points, rank.tempered, player.maxHp, rank.index, rank.floor, rank.next, w.director.trial,
+      w.state.intent.charge, +w.state.intent.ready, +!!offer, ...BLESSING_ORDER.map(id => blessings[id]),
       ...(offer ? [offer.time, ...offer.lotuses.flatMap(b => [BLESSING_ORDER.indexOf(b.blessing), b.x, b.z, b.held])] : []),
       w.state.grove.stalks.length, ...w.state.grove.stalks.flatMap(s => [s.id, s.x, s.z, s.height, s.at, s.age, s.cut]),
+      ...[w.state.projectiles, w.state.returned].flatMap(shots => [shots.length,
+        ...shots.flatMap(b => [b.id, b.ownerId ?? b.preyId, b.x, b.z, b.vx, b.vz, b.age, b.damage, +!!b.spent])]),
       w.state.wheel.x, w.state.wheel.z, w.state.wheel.angle, w.state.wheel.presence, w.wheel.age, w.wheel.heard,
       w.state.player.wheelBuffer, ...w.state.enemies.flatMap(f => [f.spared, +(f.kind === 'wisp'), f.radius, f.speed, f.wounds, f.cooldown, f.circle, f.circleLeft]), ...w.state.blades.map(b => b.bearing),
       ...snapshot(w, 0, e)];

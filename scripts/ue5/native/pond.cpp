@@ -112,7 +112,8 @@ static int Replay(const char* File)
         Fields(Run.Timer, Run.Fighting, Run.Director.Remaining, Run.Director.Timer,
                A.Gauge, A.Need, A.Edge, A.Gained, A.Surplus, A.ManifestLeft, A.MergeLeft, A.Merges, Run.Combat.WheelReady);
         const auto& C = Run.Combat;
-        Fields(Run.Wave, C.Points, C.Tempered, C.MaxHealth, C.Gifts.Open);
+        Fields(Run.Wave, C.Points, C.Tempered, C.MaxHealth, C.Rank, C.Threshold(C.Rank), C.Threshold(C.Rank + 1),
+               C.Trial, C.Intent, C.Intent == 1, C.Gifts.Open);
         for (const auto Level : C.Gifts.Levels) Fields(Level);
         if (C.Gifts.Open)
         {
@@ -121,6 +122,11 @@ static int Replay(const char* File)
         }
         Fields(C.Grove.Stalks.size());
         for (const auto& S : C.Grove.Stalks) Fields(S.Id, S.X, S.Z, S.Height, S.Notch, S.Age, -1);
+        for (const auto* Shots : {&C.Shots.Out, &C.Shots.Returned})
+        {
+            Fields(Shots->size());
+            for (const auto& S : *Shots) Fields(S.Id, S.Owner, S.X, S.Z, S.VX, S.VZ, S.Age, S.Damage, S.Spent);
+        }
         const auto& Hub = Run.Combat.Pair->Hub;
         Fields(Hub.X, Hub.Z, Hub.Angle, Hub.Presence, Hub.Age, Hub.Heard, Hub.Buffer);
         for (const auto& F : Run.Combat.Foes) Fields(F.Spared, F.Wisp, F.Radius, F.Speed, F.Wounds, F.Cooldown, F.Circle, F.CircleLeft);
