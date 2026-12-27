@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import io
+import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -11,6 +12,27 @@ PROJECT = Path(__file__).resolve().parents[2] / 'unreal/HonKiem'
 ASSET = 'repos/nguyenbinhanltv/soul-stealer-rpg/releases/assets/950043056'
 SHA256 = '062083370c7d85ca8ca1bcb03c9230e4113eff138e18c7ac81a35851aa34a85b'
 FOLDERS = ('Generated', 'PondEffects', 'PondFonts', 'PondInk')
+
+
+# The packaged Mac trial used the reimported steel material. Only the import
+# inventory in its editor backup still refers to the earlier material.
+OLD_STEEL = '4c6c920ddad4c7252e961dfc7e42afe6862d08cad2dfb6e1bd53cff2a2e0ca6b'
+STEEL = '08c6d6a77eebd489bcbc76b28945104cda8f87289a4cc63d2fddbac04e5f4175'
+
+
+def verify_scene(generated):
+    path = generated / 'PondData/Scene.json'
+    raw = path.read_bytes()
+    files = json.loads(raw)['packages']
+    key = 'Surface/PondSteel.uasset'
+    if files[key] != OLD_STEEL or raw.count(OLD_STEEL.encode()) != 1:
+        raise ValueError('Unexpected steel metadata in e1f1f5a')
+    files[key] = STEEL
+    actual = {p.relative_to(generated).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+              for p in generated.rglob('*.uasset')}
+    if files != actual:
+        raise ValueError('Scene package mismatch')
+    path.write_bytes(raw.replace(OLD_STEEL.encode(), STEEL.encode()))
 
 
 def restore(data, project):
@@ -25,6 +47,7 @@ def restore(data, project):
         with ZipFile(io.BytesIO(data)) as archive:
             archive.extractall(temp)
         source = Path(temp) / 'unreal/HonKiem/Content'
+        verify_scene(source / 'Generated')
         pending = []
         for name in FOLDERS:
             target = content / name
@@ -62,7 +85,7 @@ def main():
         installed = restore(data, PROJECT)
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f'{exc}\nSee docs/ue5/11-windows.md for access and offline setup.\n')
-    print('Verified 158 files for UE 5.6.1. Installed:', ', '.join(installed) or 'already present')
+    print('Verified 158 files for UE 5.6.1 and updated the steel inventory. Installed:', ', '.join(installed) or 'already present')
 
 
 if __name__ == '__main__':

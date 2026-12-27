@@ -21,6 +21,8 @@ python scripts/ue5/restore.py
 python scripts/ue5/restore.py "$HOME\Downloads\HonKiem-UE5-Content-e1f1f5a.zip"
 ```
 
+Dùng lệnh khôi phục cả khi có ZIP. Bản sao gốc giữ nguyên trạng thái Mac sau khi nhập lại vật liệu thép. Trong thư mục tạm, công cụ cập nhật duy nhất mã SHA-256 cũ của `Surface/PondSteel.uasset` trong `Scene.json`, kiểm tra cả 127 gói của cảnh rồi mới cài. Nội dung nhị phân giữ nguyên.
+
 Bốn thư mục dưới `unreal/HonKiem/Content` gồm Generated (128 tệp), PondEffects (21), PondFonts (6) và PondInk (3). Tổng cộng 150 tài sản UE, hai tệp JSON, bốn phông và hai giấy phép. Giữ các tệp phát sinh ngoài Git. Gói Mac không cần cho Win64. Không đưa khóa, token, chứng chỉ, log thô hay cấu hình ký vào PR.
 
 ## 2. Kiểm tra SDK, build và mở game
