@@ -41,7 +41,7 @@ def glb(data, name):
 def describe(entry, reference):
     name = entry['id']
     filename = name + '.glb'
-    if name not in IDS + ('blades', 'trees', 'wisp') or entry['file'] != filename:
+    if name not in IDS + ('blades', 'trees', 'wisp', 'grove') or entry['file'] != filename:
         raise ValueError(f'{name}: invalid source')
     path = SOURCE / filename
     if path.is_symlink() or path.resolve().parent != SOURCE.resolve():

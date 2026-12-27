@@ -80,3 +80,6 @@ key.properties
 
 # Generated Wisp projectile material
 /HonKiem/Content/PondFlame/
+
+# Imported bamboo geometry and materials rebuilt from grove.glb.
+/HonKiem/Content/PondGrove/

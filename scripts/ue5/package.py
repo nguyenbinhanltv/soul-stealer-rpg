@@ -141,6 +141,9 @@ def main():
     if args.package and (content / 'Generated/PondData/Scene.json').is_file():
         scenery = [
             ('garden', 'PondGarden', ['Data/Garden.json', 'PondBark.uasset', 'PondCrown.uasset']),
+            ('grove', 'PondGrove', ['Bamboo.uasset', 'PondShoot.uasset',
+                                     'Bamboo/grove/StaticMeshes/bamboo_shoot.uasset',
+                                     'Bamboo/grove/StaticMeshes/bamboo_stalk.uasset']),
             ('sky', 'PondSky', ['PondHorizon.uasset']),
             ('mirror', 'PondMirror', ['PondReflection.uasset']),
             ('petals', 'PondPetals', ['Falling.uasset', 'Floating.uasset']),
