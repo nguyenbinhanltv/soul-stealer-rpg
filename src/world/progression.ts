@@ -41,6 +41,8 @@ export type RealmBook = {
   inherited: number;
   passed: number;
   trials: Record<Door, Trial>;
+  /** Forms done in the open after the dummy had already passed them. They only mark, and never open a door. */
+  field?: Partial<Record<Door, number[]>>;
 };
 export const xpText = (xp: number) => xp.toLocaleString('vi-VN');
 export function newBook(inherited = 0): RealmBook {
@@ -100,6 +102,14 @@ export function proof(book: RealmBook, id: Door, step: number, method: Method) {
   t.stage = 0;
   delete t.wrong;
   return true;
+}
+/** Whether this form was ever done against a real enemy, on the way through the door or after it. */
+export const fought = (book: RealmBook, id: Door, form: number) =>
+  book.trials[id].steps[form] === 'field' || !!book.field?.[id]?.includes(form);
+/** Combat marks of one door, for the realm page and the receipts. */
+export function combatMarks(book: RealmBook, id: Door) {
+  const { hints } = doors.find((d) => d.id === id)!;
+  return { done: hints.filter((_, form) => fought(book, id, form)).length, need: hints.length };
 }
 export function confirmDoor(h: Hero, id: string, now: number) {
   const b = h.journey?.book;

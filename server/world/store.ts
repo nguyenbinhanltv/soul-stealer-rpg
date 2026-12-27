@@ -1,6 +1,7 @@
 import { solveLesson, validLesson } from '../../src/world/teaching';
 import { closeMatch } from './lanternWars';
 import { battleReceipt } from '../../src/world/versus';
+import { Books } from './exchange';
 import { hallSchema, transact, type HallRequest } from './hall';
 import { passage } from '../../src/world/runs';
 import { huntCredit, journal, ordinary, recordHunt } from '../../src/world/expedition';
@@ -61,7 +62,17 @@ type Mutation = {
   apply: (h: Hero) => string;
 };
 export type Receipt = { id: string; hero: Hero; message: string };
+/** What the audit compares with the last receipt that holds the whole bench. */
+function holdings(h: Hero) {
+  const b = h.journey?.bench;
+  return b && JSON.stringify([b.items, b.waiting, b.supply, b.spent]);
+}
 export { digest } from './accounts';
+/** How long a guest may stay away. The game is planned for a year, and a guest has nothing but this session. */
+export const guestDays = 180;
+/** Every change to the tables adds to what is there: 1 the first tables, 2 the repeated try, 3 the first opening of a
+ * feature to everybody. A database shows the highest number it has seen, also after a return to an earlier release. */
+export const schemaVersion = 3;
 const schema = `
 CREATE TABLE IF NOT EXISTS world_character(
  id uuid PRIMARY KEY, session_key text UNIQUE NOT NULL, hero jsonb NOT NULL, place jsonb NOT NULL,
@@ -71,6 +82,9 @@ CREATE TABLE IF NOT EXISTS world_character(
 ALTER TABLE world_character ADD COLUMN IF NOT EXISTS session_until timestamptz NOT NULL DEFAULT (now()+interval '30 days'),
  ADD COLUMN IF NOT EXISTS recovery_key text, ADD COLUMN IF NOT EXISTS recovery_until timestamptz;
 CREATE UNIQUE INDEX IF NOT EXISTS world_recovery ON world_character(recovery_key) WHERE recovery_key IS NOT NULL;
+ALTER TABLE world_character ADD COLUMN IF NOT EXISTS attempt_key text,
+ ADD COLUMN IF NOT EXISTS attempt_until timestamptz;
+CREATE INDEX IF NOT EXISTS world_attempt ON world_character(attempt_key) WHERE attempt_key IS NOT NULL;
 CREATE TABLE IF NOT EXISTS world_receipt(
  character_id uuid NOT NULL REFERENCES world_character(id), source text NOT NULL, command text NOT NULL,
  message text NOT NULL, revision bigint NOT NULL, xp int NOT NULL, ash int NOT NULL, at timestamptz DEFAULT now(),
@@ -102,6 +116,7 @@ export class WorldStore {
   }
   private readonly db: pg.Client;
   private tail: Promise<unknown> = Promise.resolve();
+  private readonly books = new Books();
   pending = 0;
   oldest = 0;
   readonly latencies: number[] = [];
@@ -129,23 +144,41 @@ export class WorldStore {
     await this.db.query(schema);
     await this.db.query(accountSchema);
     await this.db.query(hallSchema);
-    // Snapshot the whole cohort before opening the listener, including dormant heroes.
+    // Snapshot the whole cohort before opening the listener, including dormant heroes. Whoever came after the realm had
+    // opened to everybody starts at its beginning, also when an older release made them.
     // ON CONFLICT makes toggling the feature or restarting harmless.
     await this.db.query(`CREATE TABLE IF NOT EXISTS world_migration(
       version integer PRIMARY KEY, applied timestamptz NOT NULL DEFAULT now());
       CREATE TABLE IF NOT EXISTS world_realm_start(
         id uuid PRIMARY KEY REFERENCES world_character, xp integer NOT NULL CHECK(xp>=0));
-      INSERT INTO world_migration(version) VALUES (1) ON CONFLICT DO NOTHING`);
+      CREATE TABLE IF NOT EXISTS world_opening(
+        feature text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now());
+      INSERT INTO world_migration(version) SELECT generate_series(1,${schemaVersion}) ON CONFLICT DO NOTHING`);
     if (this.flags.includes('realm')) {
       await this.db.query(
         `INSERT INTO world_realm_start(id,xp)
-        SELECT id, (hero->>'xp')::int FROM world_character
+        SELECT id, CASE WHEN created > (SELECT at FROM world_opening WHERE feature='realm') THEN 0
+          ELSE (hero->>'xp')::int END FROM world_character
         WHERE ($1::uuid[] IS NULL OR id=ANY($1)) AND NOT EXISTS
         (SELECT FROM world_realm_start s WHERE s.id=world_character.id)
         ON CONFLICT DO NOTHING`,
         [this.preview.size ? [...this.preview] : null],
       );
     }
+    if (!this.preview.size)
+      await this.db.query('INSERT INTO world_opening(feature) SELECT unnest($1::text[]) ON CONFLICT DO NOTHING', [
+        this.flags,
+      ]);
+  }
+  /** A new fighter starts the road at its beginning, also one who comes while it is switched off for a time. Before it
+   * has been open to everybody, one outside the preview keeps what they earn until that day. */
+  private async begin(id: string) {
+    const here = this.flags.includes('realm') && (!this.preview.size || this.preview.has(id));
+    await this.db.query(
+      `INSERT INTO world_realm_start(id,xp) SELECT $1,0
+       WHERE $2 OR EXISTS (SELECT FROM world_opening WHERE feature='realm') ON CONFLICT DO NOTHING`,
+      [id, here],
+    );
   }
   async close() {
     await this.tail;
@@ -176,18 +209,30 @@ export class WorldStore {
       });
     return next;
   }
-  create(name: string) {
+  /** The code is spent or the character made, but the reply with the cookie can still be lost on the way. For ten
+   * minutes the same try may ask again. It gets a new session, because only a digest of the first one is kept. */
+  private async repeat(key: string, token: string) {
+    const {
+      rows: [account],
+    } = await this.db.query<{ id: string; name: string }>(
+      `UPDATE world_character SET session_key=$2,session_until=now()+interval '${guestDays} days'
+       WHERE attempt_key=$1 AND attempt_until>now() RETURNING id,hero->>'name' AS name`,
+      [key, digest(token)],
+    );
+    return account;
+  }
+  create(name: string, attempt = '') {
     return this.run(async () => {
       const id = randomUUID(),
-        token = randomBytes(32).toString('hex');
-      await this.db.query('INSERT INTO world_character(id,session_key,hero,place) VALUES ($1,$2,$3,$4)', [
-        id,
-        digest(token),
-        this.prepare(id, freshHero(name)),
-        initial(),
-      ]);
-      if (this.flags.includes('realm') && (!this.preview.size || this.preview.has(id)))
-        await this.db.query('INSERT INTO world_realm_start(id,xp) VALUES ($1,0)', [id]);
+        token = randomBytes(32).toString('hex'),
+        key = attempt ? digest('create/' + attempt + '/' + name) : null;
+      if (key && (await this.repeat(key, token))) return token;
+      await this.db.query(
+        `INSERT INTO world_character(id,session_key,hero,place,attempt_key,attempt_until,session_until)
+         VALUES ($1,$2,$3,$4,$5,now()+interval '10 minutes',now()+interval '${guestDays} days')`,
+        [id, digest(token), this.prepare(id, freshHero(name)), initial(), key],
+      );
+      await this.begin(id);
       return token;
     });
   }
@@ -219,8 +264,7 @@ export class WorldStore {
         ...data,
         create: name ? { hero: freshHero(name), place: initial() } : undefined,
       });
-      if (auth.created && this.flags.includes('realm') && (!this.preview.size || this.preview.has(auth.id)))
-        await this.db.query('INSERT INTO world_realm_start(id,xp) VALUES ($1,0) ON CONFLICT DO NOTHING', [auth.id]);
+      if (auth.created) await this.begin(auth.id);
       return auth;
     });
   }
@@ -261,7 +305,7 @@ export class WorldStore {
       const {
         rows: [account],
       } = await this.db.query(
-        `UPDATE world_character SET recovery_key=$2,recovery_until=CASE WHEN $2::text IS NULL THEN NULL
+        `UPDATE world_character SET recovery_key=$2,attempt_key=NULL,recovery_until=CASE WHEN $2::text IS NULL THEN NULL
          ELSE now()+interval '90 days' END WHERE session_key=$1 AND session_until>now() RETURNING recovery_until AS expires`,
         [digest(token), code ? digest(code) : null],
       );
@@ -269,18 +313,20 @@ export class WorldStore {
       return { code: code?.match(/.{4}/g)?.join('-'), expires: account.expires };
     });
   }
-  redeem(code: string) {
+  redeem(code: string, attempt = '') {
     return this.run(async () => {
-      const token = randomBytes(32).toString('hex');
+      const token = randomBytes(32).toString('hex'),
+        key = attempt ? digest('redeem/' + attempt + '/' + code) : null;
       const {
         rows: [account],
-      } = await this.db.query(
-        `UPDATE world_character SET session_key=$2,session_until=now()+interval '30 days',recovery_key=NULL,recovery_until=NULL
+      } = await this.db.query<{ id: string; name: string }>(
+        `UPDATE world_character SET session_key=$2,session_until=now()+interval '${guestDays} days',recovery_key=NULL,
+         recovery_until=NULL,attempt_key=$3,attempt_until=now()+interval '10 minutes'
          WHERE recovery_key=$1 AND recovery_until>now() RETURNING id,hero->>'name' AS name`,
-        [digest(code), digest(token)],
+        [digest(code), digest(token), key],
       );
-      if (!account) return;
-      return { id: account.id as string, name: account.name as string, token };
+      const found = account ?? (key ? await this.repeat(key, token) : undefined);
+      return found && { ...found, token };
     });
   }
   session(token: string, logout: boolean) {
@@ -298,8 +344,8 @@ export class WorldStore {
       const {
         rows: [account],
       } = await this.db.query(
-        `UPDATE world_character SET session_until=CASE WHEN $2 THEN now() ELSE now()+interval '30 days' END,
-         session_key=CASE WHEN $2 THEN $3 ELSE session_key END
+        `UPDATE world_character SET session_until=CASE WHEN $2 THEN now() ELSE now()+interval '${guestDays} days' END,
+         session_key=CASE WHEN $2 THEN $3 ELSE session_key END,attempt_key=CASE WHEN $2 THEN NULL ELSE attempt_key END
          WHERE session_key=$1 AND session_until>now() AND (NOT $2 OR recovery_until>now())
          RETURNING id,hero->>'name' AS name`,
         [digest(token), logout, digest(randomBytes(32).toString('hex'))],
@@ -316,7 +362,8 @@ export class WorldStore {
     gate?: GateState,
   ): Promise<Receipt[]> {
     type Prior = { id: string; inherited: number; hero: Hero; source: string; command: string | null; message: string };
-    const accounts = new Map<string, Hero>();
+    const accounts = new Map<string, Hero>(),
+      held = new Map<string, string | undefined>();
     const previous = new Map<string, { command: string; message: string }>();
     const changes = new Map<string, { id: string; place?: LocationState; hero?: Hero; message?: string }>();
     for (const [id, place] of positions) changes.set(id, { id, place });
@@ -332,6 +379,7 @@ export class WorldStore {
       );
       if (rows.length !== actions.length) throw Error('Missing world character');
       for (const r of rows) {
+        held.set(r.id, holdings(r.hero));
         accounts.set(r.id, this.prepare(r.id, r.hero, r.inherited ?? 0));
         if (r.command !== null) previous.set(r.id + '/' + r.source, { command: r.command, message: r.message });
       }
@@ -353,8 +401,11 @@ export class WorldStore {
       const message = apply(hero);
       syncBench(hero);
       const bench = hero.journey?.bench;
+      const holding = holdings(hero),
+        moved = held.get(id) !== holding;
+      held.set(id, holding);
       const inventory =
-        bench && (source.startsWith('cmd/') || source.startsWith('hunt/') || source.startsWith('hall/'))
+        bench && (moved || source.startsWith('cmd/') || source.startsWith('hunt/') || source.startsWith('hall/'))
           ? structuredClone(bench)
           : bench && bench.issued !== issued
             ? { issued: bench.issued, spent: bench.spent }
@@ -389,7 +440,7 @@ export class WorldStore {
   }
   hall(req: HallRequest) {
     return this.run(async () => {
-      const r = await transact(this.db, req, this.prepare.bind(this));
+      const r = await transact(this.db, req, this.prepare.bind(this), this.books);
       const rows = await this.write(
         r.changed.map((change) => ({
           id: change.id,

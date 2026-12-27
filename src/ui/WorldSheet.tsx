@@ -1,0 +1,111 @@
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent as Pressed, type ReactNode } from 'react';
+import { Button } from './parts/Button';
+import { Menu } from './screens/Menu';
+import { exit } from './WorldEntry';
+
+/** One page on the way to the one that is open. It is found again as it was left. */
+export type Stop<Page extends string> = { id: number; page: Page; tab?: string; top: number; focus?: HTMLElement };
+export type Notice = { text: string; refused?: boolean };
+
+const LEAVE = ['Escape', 'ArrowUp', 'ArrowDown'];
+/** A field keeps its letters to itself. The keys that leave it or walk the page go on as if pressed beside it. */
+export function leaveField(event: Pressed) {
+  const { key, target, nativeEvent } = event;
+  if (!(target instanceof HTMLInputElement) || !LEAVE.includes(key) || nativeEvent.isComposing) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const { code, repeat } = nativeEvent;
+  const again = new KeyboardEvent('keydown', { key, code, repeat, bubbles: true, cancelable: true });
+  target.parentElement?.dispatchEvent(again);
+}
+
+/** The one sheet of the open world. Its pages change inside it. */
+export function Sheet({
+  title,
+  children,
+  close,
+  touch,
+  notice,
+  busy,
+  open = true,
+  waiting,
+  at,
+}: {
+  title: string;
+  children: ReactNode;
+  close?: () => void;
+  touch: boolean;
+  notice?: Notice;
+  busy?: boolean;
+  /** False while it fades out. */
+  open?: boolean;
+  /** The connection is gone. The page stays as it is and takes nothing until it is back. */
+  waiting?: boolean;
+  at?: Stop<string>;
+}) {
+  const ref = useRef<HTMLElement>(null),
+    list = useRef<HTMLDivElement>(null);
+  const usable = open && !waiting;
+  useLayoutEffect(() => {
+    if (!usable) return;
+    if (at && list.current) list.current.scrollTop = at.top;
+    const kept = at?.focus;
+    (kept?.isConnected && kept.getClientRects().length ? kept : ref.current)?.focus({ preventScroll: true });
+  }, [usable, at]);
+  // What had the focus may be gone with an answer. The keys go on working from the page itself.
+  useEffect(() => {
+    if (usable && document.activeElement === document.body) ref.current?.focus({ preventScroll: true });
+  });
+  const shown = waiting ? { text: 'Đang đối chiếu…' } : busy ? { text: 'Đang gửi…' } : notice;
+  return (
+    <Menu
+      ref={ref}
+      className={'settings world-panel' + (close ? ' world-page' : '') + (waiting ? ' world-panel--waiting' : '')}
+      open={usable}
+      modal
+      labelledBy="world-title"
+    >
+      <div
+        className="settings__sheet"
+        onKeyDownCapture={leaveField}
+        onFocusCapture={(e) => {
+          if (at) at.focus = e.target;
+        }}
+      >
+        <header className="world-panel__heading">
+          <h2 className="menu__title display" id="world-title">
+            {title}
+          </h2>
+          {shown?.refused ? (
+            <span key="refused" role="alert" className="world-alert">
+              {shown.text}
+            </span>
+          ) : (
+            <span key="status" role="status" className={busy && !waiting ? 'world-sending' : undefined}>
+              {shown?.text}
+            </span>
+          )}
+        </header>
+        <div
+          ref={list}
+          className="settings__list"
+          tabIndex={0}
+          onScroll={(e) => {
+            if (at && usable) at.top = e.currentTarget.scrollTop;
+          }}
+        >
+          <div className="settings__part">{children}</div>
+        </div>
+        <div className="settings__foot">
+          {close ? (
+            <Button hint={touch ? undefined : 'Esc'} onClick={close}>
+              Đóng
+            </Button>
+          ) : (
+            <Button onClick={exit}>Về sân hồ</Button>
+          )}
+        </div>
+      </div>
+    </Menu>
+  );
+}

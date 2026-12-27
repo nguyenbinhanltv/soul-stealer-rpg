@@ -3,10 +3,12 @@ import {
   carved,
   carveAt,
   carvings,
+  chapterOf,
   ending,
   journal,
   meet,
   nextCarving,
+  reading,
   repeat,
   repeatGoal,
   storyGoal,
@@ -14,6 +16,7 @@ import {
   type PointOfInterest,
 } from '../world/story';
 import { marks } from '../world/shore';
+import { vowed } from '../world/runs';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 import type { AdventureProps } from './WorldAdventure';
@@ -28,7 +31,7 @@ export function WorldStory({ hero: h, frame, self, send, track, open }: Adventur
   const point = { ...self, area: frame.area };
   const at = (target: PointOfInterest) => meet(target, point) && !frame.dead && !frame.combat;
   const act = (arg: string) => send('path:story:' + arg);
-  const n = s.choices.length,
+  const n = chapterOf(s),
     part = journal[n],
     goal = storyGoal(h);
   function pin(key: string, target: PointOfInterest) {
@@ -100,6 +103,7 @@ export function WorldStory({ hero: h, frame, self, send, track, open }: Adventur
               ) : goal === part.stop && at(goal) ? (
                 <>
                   <p>{part.line}</p>
+                  {n === 5 && vowed(h) && <p>{vowed(h)}</p>}
                   {decision(
                     part.choices,
                     part.choices.map((_, i) => 'choose:' + n + ':' + i),
@@ -114,6 +118,12 @@ export function WorldStory({ hero: h, frame, self, send, track, open }: Adventur
                     <p>
                       Ta cần một bấc khô. Ở bãi cuối gần cầu, chặt tre đổ vào quái hoặc dụ Thạch quỷ nện sát cây. Hạ quái tại
                       bãi để nhặt ba đốt.
+                    </p>
+                  )}
+                  {reading(s) && (
+                    <p>
+                      Dạy người thì mình phải làm được. Đỡ lúc vòng báo vừa khép, hoặc lướt khỏi vùng nện sát nhịp. Đỡ ở
+                      hình nhân cũng tính.
                     </p>
                   )}
                   {pin('story', goal)}
@@ -142,7 +152,7 @@ export function WorldStory({ hero: h, frame, self, send, track, open }: Adventur
                     </div>
                   ),
               )}
-              {s.side.length === n && <p>Đã trọn các việc gặp trên đường.</p>}
+              {s.side.length === s.choices.length && <p>Đã trọn các việc gặp trên đường.</p>}
             </>
           )}
         </>

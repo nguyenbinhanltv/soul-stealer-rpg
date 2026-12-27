@@ -151,5 +151,7 @@ export type Trip = ReturnType<typeof parseHunt> & {
   gatherAt: number;
   stall: number;
   nearest: number;
+  /** Camps of the route left to somebody who fights there by hand, each with the tick until which. */
+  kept: Record<number, number>;
 };
 export type HuntView = { camp: number; seconds: number; state: 'về bến' | 'chờ' | 'đánh' | 'tới bãi' };

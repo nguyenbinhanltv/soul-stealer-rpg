@@ -1,17 +1,19 @@
 import { useState } from 'react';
-import { sitting } from '../world/agenda';
+import { afield, sitting } from '../world/agenda';
 import { profile, xpText } from '../world/progression';
+import { hunt } from '../world/route';
+import { camps } from '../world/shore';
+import { serverNow } from '../net/world';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
+import { recall, remember } from './remember';
 import type { AdventureProps } from './WorldAdventure';
 
 const lengths = ['10', '20', '40', '60'];
-// Kept while the page is open, so coming back from a lesson shows the same sitting.
-let last = '20';
-export function WorldPlan({ hero, frame, track, open }: AdventureProps) {
-  const [minutes, choose] = useState(last);
+export function WorldPlan({ hero, frame, self, track, open }: AdventureProps) {
+  const [minutes, choose] = useState(() => lengths.find((n) => n === recall('sitting')) ?? '20');
   const rank = profile(hero)!;
-  const steps = sitting(hero, Number(minutes), Date.now());
+  const steps = sitting(hero, Number(minutes), serverNow());
   return (
     <>
       <p className="settings__label">
@@ -23,12 +25,16 @@ export function WorldPlan({ hero, frame, track, open }: AdventureProps) {
         options={lengths.map((value) => ({ value, name: value + ' phút', content: value + ' phút' }))}
         value={minutes}
         onChange={(value) => {
-          last = value;
+          remember('sitting', value);
           choose(value);
         }}
       />
       {steps.map((s) => {
-        const here = (s.area ?? 'shore') === frame.area;
+        const field = !s.pin && afield.includes(s.kind),
+          here = (s.area ?? 'shore') === frame.area,
+          // A camp that rests is still a place to go to. Its pin says when it comes back.
+          near = field && here ? hunt(frame, self) || hunt({ camps: camps.map((_, i) => i) }, self) : '',
+          pin = s.pin ?? (field ? near || 'ferry' : '');
         return (
           <section key={s.kind} className="world-recipe">
             <h3 className="display">{s.title}</h3>
@@ -36,8 +42,10 @@ export function WorldPlan({ hero, frame, track, open }: AdventureProps) {
               {s.detail} · khoảng {s.minutes} phút
             </p>
             <div className="world-row">
-              {s.pin && (
-                <Button onClick={() => track(here ? s.pin! : 'ferry')}>{here ? 'Ghim đường' : 'Ghim thuyền'}</Button>
+              {pin && (
+                <Button onClick={() => track(here ? pin : 'ferry')}>
+                  {!here ? 'Ghim thuyền' : field ? 'Ghim bãi gần' : 'Ghim đường'}
+                </Button>
               )}
               {s.page && <Button onClick={() => open(s.page!)}>Xem</Button>}
             </div>

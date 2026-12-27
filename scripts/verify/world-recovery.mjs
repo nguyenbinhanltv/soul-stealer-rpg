@@ -1,8 +1,8 @@
-/** Interrupt only child processes in a disposable world, before and during a crossing. */
+/** Interrupt only child processes in a disposable world, before and during a crossing and in a dungeon. */
 import { strict as assert } from 'node:assert';
 import { setTimeout as wait } from 'node:timers/promises';
 import { temporaryDatabase, serve, until } from './world-fixture.mjs';
-import { places, lakePlaces } from '../../src/world/shore.ts';
+import { origin, places, lakePlaces } from '../../src/world/shore.ts';
 import { unpack } from '../../src/world/protocol.ts';
 
 const db = await temporaryDatabase();
@@ -109,6 +109,36 @@ try {
     ['cancelled', 'committed', 'committed'],
   );
   console.log('Team transferred both ways after three isolated process failures. No extra owner or stale session.');
+
+  // A dungeon lives only in the worker of the shore. The door is saved, the fight and its room are not.
+  for (const s of sockets.splice(0)) s.ws.close();
+  await server.stop();
+  server = await serve(db, { features: 'all' });
+  const diver = await server.connect(await server.create('Lam', {}, ['warden', 'lake']));
+  sockets.push(diver);
+  const enter = async () => {
+    const { version } = diver.hero;
+    diver.act('run:kiln:0:solo:lead:vi');
+    await until(() => diver.frame?.run?.kind === 'kiln' && diver.hero.version > version, 'No entry');
+    return diver.hero.journey.runs.tickets.kiln;
+  };
+  const door = await enter(),
+    { xp, ash } = diver.hero,
+    session = diver.epochs;
+  await wait(3000);
+  await server.crash('shore');
+  await until(() => diver.epochs > session && diver.frame, 'No return after the shore stopped', 20000);
+  assert(!diver.frame.run, 'The fight must not go on in a new worker');
+  assert.equal((await server.metrics()).restarts.shore, 1);
+  const saved = (await sql('SELECT hero,place FROM world_character WHERE id=$1', [diver.me])).rows[0];
+  assert.deepEqual(saved.hero.journey.runs.tickets.kiln, door);
+  assert.deepEqual([saved.hero.xp, saved.hero.ash], [xp, ash]);
+  assert.equal(saved.place.area, 'shore');
+  assert(Math.hypot(saved.place.x - origin.x, saved.place.z - origin.z) < 6, 'Not back at the dock');
+  const { rowCount } = await sql("SELECT 1 FROM world_receipt WHERE character_id=$1 AND command='won'", [diver.me]);
+  assert.equal(rowCount, 0);
+  assert.equal((await enter()).step, door.step);
+  console.log('A worker stopped in a dungeon leaves the player at the dock with the same door and no payment.');
 } finally {
   await sql('ROLLBACK; SELECT pg_advisory_unlock_all()').catch(() => {});
   for (const s of sockets) s.ws.close();

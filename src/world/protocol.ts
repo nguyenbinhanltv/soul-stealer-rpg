@@ -137,10 +137,10 @@ export type Frame = {
 };
 export type Reply =
   | Frame
-  | { op: 'welcome'; me: string; epoch: string; hero: Hero; receipt: string }
+  | { op: 'welcome'; me: string; epoch: string; hero: Hero; receipt: string; at?: number }
   | { op: 'hall'; view: import('./community').HallView }
   | { op: 'hero'; hero: Hero; message: string }
-  | { op: 'notice'; message: string }
+  | { op: 'notice'; message: string; refused?: true }
   | { op: 'saving'; active: boolean }
   | { op: 'team'; members: Member[]; invite?: { name: string; id: string }; ping?: Signal }
   | { op: 'ping'; nonce: number }

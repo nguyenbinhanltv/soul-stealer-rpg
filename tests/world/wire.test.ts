@@ -1,8 +1,9 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { encodeFrame, decodeFrame } from '../../src/world/wire';
 import { freshHero } from '../../src/world/build';
 import { Zone } from '../../src/world/zone';
 import { Interest } from '../../server/world/interest';
+import { WorldLink, serverNow } from '../../src/net/world';
 
 it('round-trips compact frames including zero-damage parries and attribute changes at the map edges', () => {
   const z = new Zone('shore', 'frames'),
@@ -38,5 +39,42 @@ it('always re-sends a complete state at 2s intervals even after a restore betwee
   for (let i = 1; i <= 60; i++) {
     z.t += 4;
     expect(s.frame(z, p, i).full).toBe(i % 30 === 0);
+  }
+});
+it('counts waits on the clock of the server, whatever the clock of the device says', () => {
+  const sockets: Partial<WebSocket>[] = [];
+  const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+  vi.stubGlobal('window', { addEventListener() {}, setTimeout() {} });
+  vi.stubGlobal('location', { href: 'http://localhost/', protocol: 'http:' });
+  const Socket = class {
+    static OPEN = 1;
+    close() {}
+    constructor() {
+      sockets.push(this);
+    }
+  };
+  vi.stubGlobal('WebSocket', Socket);
+  try {
+    const link = new WorldLink(
+      () => {},
+      () => {},
+    );
+    link.connect();
+    const welcome = (at?: number) =>
+      sockets[0].onmessage!.call(
+        null as never,
+        { data: JSON.stringify({ op: 'welcome', me: 'a', epoch: 'e', hero: freshHero('An'), at }) } as MessageEvent,
+      );
+    welcome(700_000);
+    expect(serverNow()).toBe(700_000);
+    now.mockReturnValue(1_005_000);
+    expect(serverNow()).toBe(705_000);
+    // The release before this one sends no time.
+    welcome();
+    expect(serverNow()).toBe(705_000);
+    link.dispose();
+  } finally {
+    now.mockRestore();
+    vi.unstubAllGlobals();
   }
 });

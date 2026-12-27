@@ -44,9 +44,19 @@ export const deposits: { area: Site['area']; id: string; job: number }[] = [
   { area: 'shore', id: 'shrine', job: 1 },
   { area: 'lake', id: 'shrine', job: 1 },
   { area: 'lake', id: 'ferry', job: 1 },
+  { area: 'lake', id: 'ice', job: 0 },
+  { area: 'lake', id: 'crossing', job: 0 },
 ];
 export const nodeTime = 5 * 60 * 1000;
-export const nodesAt = (p: Site) => deposits.findIndex((d) => d.area === p.area && distance(p, marks(p.area)[d.id]) <= 6);
+/** From the bank to the middle of a closed pass is six metres, so its bamboo can be cut in either season. */
+const nodeReach = 8;
+export const nodesAt = (p: Site) =>
+  deposits.findIndex((d) => d.area === p.area && distance(p, marks(p.area)[d.id]) <= nodeReach);
+/** What the map and the job book say about a point that rests, or nothing once it can be used. */
+export function restLeft(b: Bench, i: number, now: number) {
+  const left = Math.ceil(((b.due[i] ?? 0) - now) / 1000);
+  return left > 0 ? 'Còn ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : '';
+}
 export const gearNames = { sun: 'Nhật kiếm', mist: 'Vũ kiếm', pearl: 'Ngọc trai', coal: 'Bùa lửa' } as const;
 export type Model = keyof typeof gearNames;
 export const isModel = (k: string): k is Model => Object.hasOwn(gearNames, k);
@@ -63,6 +73,8 @@ export type Item = {
   revision: number;
   guarded: boolean;
   lines: Line[];
+  /** Slots whose first engraving, the free one, has been used. */
+  carved?: number[];
   bound: true;
 };
 export type Slot = 'weapon' | 'charm';
@@ -76,6 +88,8 @@ export type Bench = {
   items: Item[];
   waiting: Item[];
   refs: Partial<Record<Slot, Ref>>[];
+  /** What each set took off, newest first. */
+  past?: Ref[][];
   supply: Partial<Record<Material, Lot>>;
   due: Record<number, number>;
   skill: number[];
@@ -111,6 +125,13 @@ export const newBench = (): Bench => ({
 function item(id: string, model: Model): Item {
   return { id, model, level: 0, revision: 0, guarded: false, bound: true, lines: ['plain'] };
 }
+/** Remembered per set, so a copy and its engraving come back together with that weapon or charm. */
+export function putAway(b: Bench, i: number, slot: Slot) {
+  const ref = b.refs[i]?.[slot];
+  if (!ref) return;
+  const past = (b.past ??= [[], [], []]);
+  past[i] = [{ ...ref }, ...(past[i] ?? []).filter((r) => r.id !== ref.id)];
+}
 export function syncBench(h: Hero) {
   const j = h.journey;
   if (!j?.active || !j.features.includes('gear')) return;
@@ -120,15 +141,29 @@ export function syncBench(h: Hero) {
   h.presets.forEach((p, i) => {
     const refs = (b.refs[i] ??= {});
     for (const slot of ['weapon', 'charm'] as const) {
-      const model = p[slot],
-        ref = refs[slot];
+      const model = p[slot];
+      const same = b.items.filter((it) => it.model === model),
+        fits = (r?: Ref) => same.some((it) => it.id === r?.id);
       if (!isModel(model) || !h.owned.includes(model)) {
+        putAway(b, i, slot);
         delete refs[slot];
         continue;
       }
-      if (!ref || !b.items.some((it) => it.id === ref.id && it.model === model)) refs[slot] = { id: model, line: 0 };
+      if (fits(refs[slot])) continue;
+      putAway(b, i, slot);
+      const best = same.reduce((a, it) => (it.level > a.level ? it : a));
+      refs[slot] = { ...(b.past?.[i]?.find(fits) ?? { id: best.id, line: 0 }) };
     }
   });
+}
+/** Raise this with any price in this file. An open page shows the prices it was built with and must not pay others. */
+export const tariff = 1;
+const unpriced = /^(gather|pin|lesson|take|protect|equip|switch):/;
+/** The page adds the list it shows to each command. Pages from before that showed the first list. */
+export function checkPrices(request: string) {
+  const [command, seen = '1'] = request.split('@');
+  requireRule(seen === String(tariff) || unpriced.test(command), 'Giá vừa đổi, hãy xem lại');
+  return command;
 }
 export const quality = (n: number) => ['Thô', 'Tinh', 'Linh', 'Huyền'][Math.floor(n / 3)];
 export const costs = [2, 4, 6, 12, 20, 28, 48, 96, 144] as const;
@@ -166,6 +201,14 @@ export function applied(h: Hero, idx = h.active) {
     c = read('charm');
   return { weapon: w.n, charm: c.n, wide: w.line === 'wide', light: c.line === 'light' };
 }
+/** Only the sweep of Đột phá II is wider with Lưỡi rộng, so a set without that sweep has no use for it. */
+export const wideHelps = (h: Hero) => h.owned.includes('form') && h.presets[h.active].sweep;
+/** The first engraving of a slot comes with the step that opened it, and taking one off is free. */
+export function linePrice(b: Bench, it: Item, pos: number, tone: Line) {
+  const used = it.lines[pos] !== 'plain' || it.carved?.includes(pos);
+  if (tone === 'plain' || !used) return 'free';
+  return total(b, 'inscription') ? 'paper' : 'ash';
+}
 export const lot = (b: Bench, id: Material) => b.supply[id] ?? { free: 0, bound: 0 };
 export const total = (b: Bench, id: Material) => lot(b, id).free + lot(b, id).bound;
 export function add(b: Bench, id: Material, n: number, locked: boolean) {
@@ -197,6 +240,8 @@ function make(b: Bench, i: number, n: number) {
   b.skill[profession] += n;
   return 'Đã làm ' + n + ' ' + stock[spec.id];
 }
+/** One for each piece handed in. The order takes them for good. */
+export const orderSkill = 3;
 export const canWork = (h: Hero) => h.xp >= 1200 && h.owned.includes('link');
 export function work(h: Hero, p: Site, arg: string, now: number): string {
   const j = h.journey!,
@@ -204,7 +249,7 @@ export function work(h: Hero, p: Site, arg: string, now: number): string {
   requireRule(canWork(h), 'Cần 1.200 tu vi và ô kỹ năng II');
   const jobsOn = j.features.includes('jobs');
   const at = (id: 'forge' | 'dummy', r: number) => p.area === 'shore' && distance(p, places[id]) <= r;
-  const gather = /^gather:([0-7])$/.exec(arg);
+  const gather = /^gather:(\d)$/.exec(arg);
   if (jobsOn && gather) {
     const i = +gather[1],
       d = deposits[i];
@@ -256,7 +301,8 @@ export function work(h: Hero, p: Site, arg: string, now: number): string {
     requireRule(b.orders[job] === +order[2], 'Đã giao đơn này');
     use(b, techniques[job * 4].id, 3);
     b.orders[job]++;
-    return jobs[job] + ' · Đơn luyện thứ ' + b.orders[job];
+    b.skill[job] += orderSkill;
+    return jobs[job] + ' · Đơn luyện thứ ' + b.orders[job] + ' · +' + orderSkill + ' công';
   }
   if (arg === 'exchange') {
     requireRule(b.items.some((i) => i.level === 9) && b.issued - b.spent >= 10, 'Cần món +9 và 10 tinh thạch');
@@ -301,6 +347,7 @@ export function work(h: Hero, p: Site, arg: string, now: number): string {
   } else if (op === 'melt') {
     requireRule(!it.guarded && !usedBy(b, id).length && id !== it.model, 'Không tháo được món gốc, đang đeo hoặc đã bảo vệ');
     b.items.splice(b.items.indexOf(it), 1);
+    if (b.past) b.past = b.past.map((set) => set.filter((r) => r.id !== id));
     add(b, 'blank', 1, true);
     return 'Tháo ' + model + ' · +1 phôi khóa';
   } else if (op === 'protect') it.guarded = !it.guarded;
@@ -308,7 +355,8 @@ export function work(h: Hero, p: Site, arg: string, now: number): string {
     const preset: Preset = h.presets[h.active];
     if (it.model === 'mist' || it.model === 'sun') preset.weapon = it.model;
     else preset.charm = it.model;
-    idx[slot] = { id, line: 0 };
+    putAway(b, h.active, slot);
+    idx[slot] = { id, line: b.past?.[h.active]?.find((r) => r.id === id)?.line ?? 0 };
   } else if (op === 'switch') {
     requireRule(idx[slot]?.id === id && it.lines[pos] !== undefined, 'Chưa mở nét này trong bộ hiện tại');
     idx[slot]!.line = pos;
@@ -318,10 +366,11 @@ export function work(h: Hero, p: Site, arg: string, now: number): string {
       'Nét khắc chưa mở hoặc không đổi',
     );
     requireRule(tone === 'plain' || tone === (slot === 'weapon' ? 'wide' : 'light'), 'Sai loại đặc tính');
-    const paper = total(b, 'inscription') > 0;
-    requireRule(paper || h.ash >= 30, 'Cần một bản khắc hoặc 30 tro');
-    if (paper) use(b, 'inscription', 1);
-    else h.ash -= 30;
+    const price = linePrice(b, it, pos, tone as Line);
+    requireRule(price !== 'ash' || h.ash >= 30, 'Cần một bản khắc hoặc 30 tro');
+    if (price === 'paper') use(b, 'inscription', 1);
+    if (price === 'ash') h.ash -= 30;
+    if (!it.carved?.includes(pos)) (it.carved ??= []).push(pos);
     it.lines[pos] = tone as Line;
   }
   it.revision++;

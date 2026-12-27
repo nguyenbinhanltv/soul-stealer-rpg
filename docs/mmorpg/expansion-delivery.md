@@ -36,7 +36,7 @@ Mỗi hàng ghi người phụ trách chính **web**, **server**, **nội dung**
 | --- | --- | --- | --- |
 | E01 · QA · S | #199 | Ghi commit, ảnh, bản phát lại, khung hình và biên nhận của ba khách thử ở cấp 1, cấp 8 và trên 12.000 XP | Lặp T01, T04, T13. Ghi rõ môi trường, ảnh tham chiếu, chi phí vào vùng. Không dùng dữ liệu thật |
 | E02 · vận hành · L | E01 | Sổ phiên bản schema, thay đổi bổ sung, bộ cờ, kiểm tra sao lưu ngoài nút, cách đọc số liệu và ngắt ghi | Phục hồi sang DB độc lập, đối chiếu năm bảng gốc, mô phỏng lỗi sau chốt. Chưa có nơi sao lưu thì chặn mở rộng nhóm |
-| E03 · web · M | E01 | Tách Sheet dùng chung nếu cần, quay lại trong bảng, giữ focus, hàng báo thiếu/đang gửi/lỗi. Ưu tiên [chơi ngang trên mobile](expansion-plan.md#mobile), kiểm tra bố cục và mất quyền toàn màn hình | Tất cả màn cũ và phím cũ hoạt động, ảnh chưa mở tính năng không đổi ngoài vùng được duyệt |
+| E03 · web · M | E01 | Tách Sheet dùng chung nếu cần, quay lại trong bảng, giữ focus, hàng báo thiếu/đang gửi/lỗi. Ưu tiên [chơi ngang trên mobile](expansion-plan.md#mobile), kiểm tra bố cục và mất quyền toàn màn hình | Tất cả màn cũ và phím cũ hoạt động, ảnh chưa mở tính năng không đổi ngoài vùng được duyệt. Đã có: trang đang mở, thẻ, chỗ cuộn và chữ đã gõ được giữ khi quay lại và khi mất kết nối, lúc chờ bảng ghi *Đang đối chiếu…*. Lệnh lưu sổ chỉ gửi một lần cho tới khi có trả lời hoặc sau 4 giây |
 
 ### R1 · Một vòng cày mới hoàn chỉnh
 
@@ -63,10 +63,10 @@ Mỗi hàng ghi người phụ trách chính **web**, **server**, **nội dung**
 
 | PR | Phụ thuộc | Thay đổi và phạm vi | Bằng chứng trước khi nhận |
 | --- | --- | --- | --- |
-| E15 · web · L | E07, E11 | Hệ thống cưỡi, ngựa và hươu, hoạt ảnh lên xuống, tốc độ theo địa hình và hạ chi tiết | Server và dự đoán đồng ý khi xuống, không vượt đường cấm. Kiểm tra khớp yên, bóng, hoạt ảnh ở cả hai vùng |
+| E15 · web · L | E07, E11 | Hệ thống cưỡi, ngựa và hươu, hoạt ảnh lên xuống, tốc độ theo địa hình và hạ chi tiết | Server và dự đoán đồng ý khi xuống, không vượt đường cấm. Kiểm tra khớp yên, bóng, hoạt ảnh ở cả hai vùng. Đã có: bóng mềm dưới chân kéo dài theo thân thú và xoay theo hướng đi, thú đổ bóng thật ở mức đồ họa vừa và cao, trên điện thoại chỉ ở mức cao |
 | E16 · web · M | E05, E13, E15 | Chim đèn, cáo trúc, sổ huấn luyện, ẩn thú người khác và gợi ý theo tầm nhìn | Không thêm người chiến đấu hoặc phần thưởng. Đổi chủ, trở về, nhóm chồng hình vẫn đọc rõ cảnh báo |
 | E17 · nội dung · L | E06, E14–16 | Chương III–IV, hai mùa, lời hẹn tại miếu, mở thú, việc lặp, doanh trại NPC và gợi ý thực địa Giữ nhịp | Cả hai mùa và hai đường qua cổng chơi được. Người đã gióng chuông thấy việc mới mà không mất lối tắt |
-| E18 · server · L | E07, E09–10, E13, E17 | Toàn bộ vòng tự săn, hạn mức trượt, bàn giao điều khiển, ghi nguồn tự động và tổng kết | Một chuyến chọn tuyến → đánh → thu → về → lặp. Hủy tay ở mọi trạng thái. Không phát đồ bán được, không nhận bù ngoại tuyến |
+| E18 · server · L | E07, E09–10, E13, E17 | Toàn bộ vòng tự săn, hạn mức trượt, bàn giao điều khiển, ghi nguồn tự động và tổng kết | Một chuyến chọn tuyến → đánh → thu → về → lặp. Hủy tay ở mọi trạng thái. Mất tín hiệu ngắn thì chuyến đứng yên, quá 5 giây mới dừng. Không phát đồ bán được, không nhận bù ngoại tuyến |
 
 ### R4 · Tổ đội và boss
 
@@ -84,7 +84,7 @@ Mỗi hàng ghi người phụ trách chính **web**, **server**, **nội dung**
 | E23 · server · M | E03, E09 | Quyền riêng tư, chặn, báo cáo, hạn mức liên lạc, vai trò hỗ trợ và nhật ký xử lý | Chặn hai chiều trong mời/nhắn, tách xử lý hành vi khỏi dùng chung mạng, thu hồi quyền có hiệu lực ngay |
 | E24 · server · L | E10, E23 | Tạo, xin vào, duyệt, rời, chuyển chủ, giải tán, bảng tin, kênh bang có kiểm duyệt | Thử cuộc đua hai lệnh duyệt, chủ vắng, đủ thành viên, thu hồi quyền khi bảng đang mở, lịch sử không mất |
 | E25 · nội dung · M | E14, E24 | Công trình, mục tiêu cá nhân đóng góp, dấu ghi công, quà trang trí | Hai người hoàn tất được một dự án dài. Rời ngay lúc chốt không nhân đôi quà |
-| E26 · server · L | E07, E12, E18, E23 | Khu PvP tự nguyện, chốt cờ, luật đánh, chuẩn hóa sát thương, bảo hộ, bỏ cuộc và kết quả | Mọi nguồn sát thương đều tôn trọng người tắt cờ. Tắt tính năng trong trận đưa về bến, không công bố kết quả dở |
+| E26 · server · L | E07, E12, E18, E23 | Khu PvP tự nguyện, chốt cờ, luật đánh, chuẩn hóa sát thương, bảo hộ, bỏ cuộc và kết quả | Mọi nguồn sát thương đều tôn trọng người tắt cờ. Tắt tính năng trong trận đưa về bến, không công bố kết quả dở. Biên bản trận ghi họ kiếm và cách điều khiển, cảm ứng hay máy tính, theo thứ tự thành viên. Bản cũ không có hai mục này |
 | E27 · server · L | E19, E25–26 | Lịch đấu, danh sách chốt, trận giữ đèn 2 đấu 2, xử lý hủy, chấm điểm và phần thưởng | Hết chỗ, đến muộn, hòa, trưởng bang rời, vùng gián đoạn, phát kết quả hai lần không làm lệch điểm |
 
 ### R6 · Kinh tế có đối soát
@@ -100,7 +100,7 @@ Mỗi hàng ghi người phụ trách chính **web**, **server**, **nội dung**
 
 | PR | Phụ thuộc | Thay đổi và phạm vi | Bằng chứng trước khi nhận |
 | --- | --- | --- | --- |
-| E32 · QA · M | E08, E22, E27, E31 | Chốt so sánh các nhóm chơi, thử thiết bị thật, truyện, rèn, quay lại, phản hồi và vấn đề hỗ trợ | Báo cáo mốc đã quan sát, phần chưa có số liệu và quyết định giữ/sửa/dừng theo từng tính năng. Không giả định ngày 180 đã trôi qua |
+| E32 · QA · M | E08, E22, E27, E31 | Chốt so sánh các nhóm chơi, thử thiết bị thật, truyện, rèn, quay lại, phản hồi và vấn đề hỗ trợ | Báo cáo mốc đã quan sát, phần chưa có số liệu và quyết định giữ/sửa/dừng theo từng tính năng. Không giả định ngày 180 đã trôi qua. Bản đầu là [expansion-playtest.md](expansion-playtest.md), mới có số mô phỏng, chưa có người chơi |
 | E33 · vận hành · L | E02, E19, E32 | Kiểm chứng T14 và T16 trên môi trường cô lập khi được cho phép. Đo ngân sách, thử khôi phục và quay lui | Nếu thiếu kết quả hoặc trượt, giữ bốn chỗ/vùng và bản mời. Chỉ nâng tới số đo được với biên dự phòng |
 | E34 · server · L | E21, E27, E33 đạt | Raid 2 tổ × 4 và chiến bang 4 đấu 4 trong phiên riêng. Quyền trưởng từng tổ và chỉ huy, điểm chung và trở về | Đủ chỗ cả chiều về, hai tổ mất liên lạc độc lập, đo từng boss và chiến bang ở quy mô thực. Tắt lại được mà không làm hỏng bản bốn người |
 
@@ -132,7 +132,7 @@ Mọi tài sản phát hành phải có quyền sử dụng, tệp nguồn tách
 | V01 · Võ học · L | E08, E12 | Ô sở trường theo bộ, chọn để trống, ba bài thân pháp, Tá Lực và biến thể ở Thông Huyền. Dùng Kiếm kỹ, hình nhân và luật nhát ba | Thử cả hai gốc và nhát ba ở cận chiến. Đỡ không sinh thêm đòn. Tắt `body_art` trả về đòn gốc, vẫn đọc được bộ |
 | V02 · Luyện khí và kiếm tu · X | V01, E11–12 | Bốn bài điều khí, bản mệnh theo họ, Truy Ảnh, kiểm tra đổi cặp và các lựa chọn đã lưu | Đổi họ ở 239/240 và 959/960, mục tiêu chết giữa lúc phóng, bỏ bộ và nhận lại. Tắt `sword_bond` giữ quan hệ và trả chọn mục tiêu về luật cũ |
 | V03 · Trận pháp · L | V01, E14, E17 | Lối học đơn qua thợ, dấu tạm Trấn Lộ, bài đèn qua trúc dùng chung cho ba bộ | So [ba bộ và bộ trống](realm-progression.md#builds). Không đặt được qua vùng, không tăng tầm, không nhớ dấu sau chết. Tắt `formations` xóa dấu tạm |
-| V04 · Sư đồ · X | E08, E22–23 | Mẫu bài có phiên bản, bạn tập NPC, mời và chấp nhận, giới hạn liên hệ, giải bằng bộ mượn, quyền rút chia sẻ | Tự giải được khi thầy vắng. Không có vòng tự nhận ấn. Chặn hai chiều. Tắt `teaching` dừng mời và tải bài mới, giữ ghi nhận |
+| V04 · Sư đồ · X | E08, E22–23 | Mẫu bài có phiên bản, bạn tập NPC, mời và chấp nhận, giới hạn liên hệ, giải bằng bộ mượn, quyền rút chia sẻ | Tự giải được khi thầy vắng. Không có vòng tự nhận ấn. Chặn hai chiều. Tắt `teaching` dừng mời và tải bài mới, giữ ghi nhận. Thư chỉ gửi tên bài, chỉ dẫn hoặc thời gian và vài số nguyên về nhịp, không gửi phím bấm. Nhịp không còn giải được bài thì thầy Giang diễn thay |
 | V05 · Bến nhà · L | E22, E25 | Bốn cảnh kết của bến đã có ở E22. Thêm góc kỷ vật cá nhân, đóng góp bản trưng bày ở bang và quyền giữ khi rời | Hai người đứng cùng nơi thấy đúng cảnh của mình. Tắt `home` ẩn lớp trang trí, giữ cảnh truyện và sổ kỷ vật |
 | V06 · Hồi tưởng dài hạn · M | E22, V04–05 | Dùng lại mẫu Bốn hồi chuông của E22 để thêm một tuyến gắn bài người dạy và dấu quê nhà. Tách kỷ lục theo đợt khỏi tiến độ vĩnh viễn | Vào muộn vẫn xem chuyện và nhận đúng một lần, kỷ lục cũ không bị viết lại. Tắt `echoes` dừng tuyến mới, giữ hồi tưởng gốc |
 
@@ -330,7 +330,7 @@ Ghép từng dòng với [điều kiện nhận PR tương ứng](#tickets). C�
 | E28 | `server/world/store.ts` | `server/world/wallet.ts` | Tạo đồng ngoài ngân sách. Khóa nguồn phát, giữ tra cứu |
 | E29 | `src/ui/WorldPanels.tsx` | `server/world/trade.ts`, `src/ui/WorldTrade.tsx` | Đổi vật sau xác nhận. Hủy đề nghị chưa chốt, hoàn phần giữ |
 | E30 | `server/world/main.ts` | `server/world/market.ts`, `src/ui/WorldMarket.tsx` | Bán hai lần. Khóa tin mới, xử lý hoàn hoặc kết toán theo trạng thái bền vững |
-| E31 | `server/world/timing.ts` | `scripts/verify/world-reconcile.mjs` | Đối soát bỏ sót khoản giữ. Chạy lại trên ảnh đọc nhất quán, không sửa số dư tự động |
+| E31 | `server/world/timing.ts` | `scripts/verify/world-audit.mjs` | Đối soát bỏ sót khoản giữ. Chạy lại trên ảnh đọc nhất quán, không sửa số dư tự động |
 | E32 | `docs/mmorpg/playtest.md` | `docs/mmorpg/expansion-playtest.md` | Mẫu sai lệch. Tách phiên bản, giữ báo cáo cũ, hoãn kết luận |
 | E33 | `deploy/k3s/app.yaml`, `scripts/verify/world-limits.mjs` | `docs/mmorpg/expansion-recovery.md` | Trượt ngân sách hoặc mất dữ liệu. Quay mức mời trước, không tăng replica ghi |
 | E34 | `server/world/host.ts`, `server/world/party.ts` | `server/world/raidRoster.ts` | Không đủ chỗ về. Dừng lập tổ lớn, đưa tổ cũ về theo mốc và giữ bản bốn người |

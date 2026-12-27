@@ -1,8 +1,16 @@
-import { expect, it } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { freshHero } from '../../src/world/build';
+import * as net from '../../src/net/world';
+import * as hooks from '../../src/ui/hooks';
+import { WorldVersus } from '../../src/ui/WorldVersus';
+import { freshHero, recipes, resolveHero, type Recipe } from '../../src/world/build';
 import { features, unlock } from '../../src/world/journey';
 import { HZ, key, neutral, type Frame } from '../../src/world/protocol';
+import { equippedArt, paths } from '../../src/world/arts';
+import { syncBench } from '../../src/world/workshop';
+import { distance, origin } from '../../src/world/shore';
 import { Zone } from '../../src/world/zone';
 import type { Fighter } from '../../src/world/hits';
 import { battleReceipt, ringCenter, type Banner, type Match } from '../../src/world/versus';
@@ -88,9 +96,162 @@ it('requires mutual intent, isolates spectators and restores the actual player o
   a.hero.journey!.active = false;
   tick();
   expect(p.hp).toBe(300);
+  // Switched off in the middle of a match, both stand beside the ring.
+  for (const id of ['a', 'b']) expect(distance(seats.get(id)!.p, ringCenter)).toBeCloseTo(14);
   expect(z.people.size).toBe(4);
   expect(z.spectators.size).toBe(0);
   expect(z.settlements).toHaveLength(0);
+});
+it('fights without any art, ends the ward and the open window outside, and gives the art back', () => {
+  const { seats, act, tick } = fight();
+  const a = seats.get('a')!.p,
+    h = a.hero;
+  h.xp = 20000;
+  h.journey!.book.passed = 1;
+  h.journey!.arts!.lessons.body = 3;
+  h.journey!.arts!.kits[0].art = 'body';
+  expect(equippedArt(h)?.art).toBe('body');
+  const ward = { ...ringCenter, until: 99999, post: 'contest' };
+  Object.assign(a.artState, { ward, turn: 9999, chase: 9999, target: 'm1' });
+  act('a', 'open:slash');
+  act('b', 'open:pierce');
+  const inside = seats.get('a')!.p;
+  expect(inside).not.toBe(a);
+  expect(equippedArt(inside.hero)).toBeUndefined();
+  expect(inside.artState).toMatchObject({ ward: undefined, turn: -1, chase: -1 });
+  tick(3);
+  act('a', 'leave');
+  expect(seats.get('a')!.p).toBe(a);
+  expect(equippedArt(a.hero)?.art).toBe('body');
+  expect(a.artState).toMatchObject({ ward: undefined, turn: -1, chase: -1, target: '' });
+});
+it('gives a hero with everything the health and the damage of a starter, and nothing to take home', () => {
+  const { z, seats, vs, act, tick } = fight();
+  const rich = seats.get('a')!.p.hero,
+    poor = seats.get('b')!.p.hero;
+  Object.assign(rich, { xp: 108000, ash: 5000, seals: 9, rootKnown: true });
+  rich.mastery = { slash: 5000, pierce: 5000, crush: 5000 };
+  rich.owned = Object.keys(recipes) as Recipe[];
+  Object.assign(rich.presets[0], { weapon: 'sun', charm: 'pearl', sweep: true, spread: true });
+  syncBench(rich);
+  for (const it of rich.journey!.bench!.items) Object.assign(it, { level: 9, lines: ['plain', 'plain'] });
+  rich.journey!.book.passed = 3;
+  Object.assign(rich.journey!.arts!, { lessons: { body: 3, breath: 5, ward: 3 }, alternate: [...paths] });
+  rich.journey!.arts!.kits[0] = { art: 'ward', alternate: true };
+  expect(equippedArt(rich)?.art).toBe('ward');
+  const [strong, weak] = [rich, poor].map(resolveHero);
+  expect(strong.max).toBeGreaterThan(weak.max * 1.15);
+  expect(strong.power).toBeGreaterThan(weak.power * 1.1);
+  // Far below three hundred on the shore, exactly three hundred in the ring.
+  for (const id of ['a', 'b']) {
+    const { p } = seats.get(id)!;
+    Object.assign(p, { stats: resolveHero(p.hero), max: resolveHero(p.hero).max });
+    p.hp = p.max;
+  }
+  const before = [rich, poor].map((h) => structuredClone(h));
+  act('a', 'open:pierce');
+  act('b', 'open:pierce');
+  tick(5 * HZ);
+  const ring = ['a', 'b'].map((id) => seats.get(id)!.p);
+  expect(ring.map((p) => [p.hp, p.max])).toEqual([
+    [300, 300],
+    [300, 300],
+  ]);
+  expect(ring[0].stats).toEqual(ring[1].stats);
+  /** Both ask for the same blow at once. What each of them loses, and how many ticks it took. */
+  const trade = (keys: number, apart: number) => {
+    const hp = ring.map((p) => p.hp);
+    ring.forEach((p, i) => {
+      Object.assign(p, ringCenter, { until: 0, cast: 0, lastInput: z.t });
+      p.x += (i ? apart : -apart) / 2;
+      p.input = { ...neutral(), keys };
+    });
+    tick();
+    expect(ring[0].warn).toBe(ring[1].warn);
+    expect(ring[0].warn).toBeGreaterThan(z.t);
+    tick(ring[0].warn - z.t);
+    return ring.map((p, i) => hp[i] - p.hp);
+  };
+  expect(trade(key.cast, 8)).toEqual([24, 24]);
+  expect(trade(key.slash, 3)).toEqual([11, 11]);
+  ring[1].hp = 11;
+  Object.assign(ring[0], { immune: z.t + 9 * HZ });
+  trade(key.slash, 3);
+  expect(vs.playing('a')).toBe(false);
+  expect(z.settlements).toHaveLength(1);
+  const { grants, match, ...rest } = z.settlements[0];
+  expect([grants, rest]).toEqual([{}, {}]);
+  expect(match!.forfeited).toBeUndefined();
+  expect(match!.members[match!.winner!].id).toBe('a');
+  expect([rich, poor]).toEqual(before);
+  // The result adds a badge and a line in the list, and touches nothing that makes anybody stronger.
+  [rich, poor].forEach((h, i) => {
+    battleReceipt(h, ids[i], match!, 1000);
+    expect(h.journey!.record).toMatchObject({ count: 1, medals: 1 });
+    h.journey!.record = before[i].journey!.record;
+    expect(h).toEqual(before[i]);
+  });
+});
+it('writes the blades and the devices into the result, and nothing for a client that does not say', () => {
+  const record = (first: string, second: string) => {
+    const { z, act, tick } = fight();
+    act('a', first);
+    act('b', second);
+    tick(6 * HZ);
+    act('a', 'leave');
+    return z.settlements[0].match!;
+  };
+  expect(record('open:slash:touch', 'open:crush:desk')).toMatchObject({
+    members: [{ id: 'b' }, { id: 'a' }],
+    blades: ['crush', 'slash'],
+    touch: [false, true],
+  });
+  expect(record('invite:pierce:b:desk', 'accept:slash:a')).toMatchObject({
+    members: [{ id: 'a' }, { id: 'b' }],
+    blades: ['pierce', 'slash'],
+    touch: [false, null],
+  });
+  const { act } = fight();
+  expect(() => act('a', 'open:slash:phone')).toThrow('Chọn họ kiếm');
+});
+it('counts the wait before the next duel in the time of the server, not of a phone that is minutes off', () => {
+  const h = hero('a');
+  h.journey!.record!.protection = Date.now() + 9500;
+  const pointer = vi.spyOn(hooks, 'useMediaQuery').mockReturnValue(false);
+  const page = (ahead: number) => {
+    const clock = vi.spyOn(net, 'serverNow').mockReturnValue(Date.now() + ahead);
+    const props = { hero: h, self: { ...ringCenter, id: 'a' }, frame: { area: 'lake' }, send() {}, track() {} };
+    const html = renderToStaticMarkup(createElement(WorldVersus, props as never));
+    clock.mockRestore();
+    return /Có thể đăng ký sau (\d+) giây/.exec(html)?.[1] ?? html.includes('Bật cờ');
+  };
+  expect(page(0)).toBe('10');
+  expect(page(5000)).toBe('5');
+  expect(page(300000)).toBe(true);
+  pointer.mockRestore();
+});
+it('names who is still missing at the appointed time', () => {
+  const z = new Zone('shore', 'war'),
+    w = banner();
+  const seats = new Map(
+    ids.slice(0, 3).map((id) => {
+      const p = z.join(id, hero(id), origin);
+      p.session = true;
+      p.hero.journey!.record!.banner = w;
+      p.hero.journey!.friends!.guild = { id: w.guilds[w.squads[0].includes(id) ? 0 : 1], rank: 1, since: 0 };
+      return [id, { p, parked: undefined as Fighter | undefined, interest: new Interest(), frozen: '' }];
+    }),
+  );
+  const vs = new Versus(z, seats, () => {});
+  const seen = () => vs.view('a', {} as Frame).challenge;
+  expect(seen()).toMatchObject({ ready: 0, waiting: ['a', 'b', 'c'], away: 1 });
+  vs.action('a', 'vs:war:slash:touch', []);
+  expect(seen()).toMatchObject({ ready: 1, waiting: ['b', 'c'], away: 1, flag: true });
+  seats.get('c')!.p.session = false;
+  expect(seen()).toMatchObject({ ready: 1, waiting: ['b'], away: 2 });
+  delete seats.get('a')!.p.hero.journey!.record!.banner;
+  z.people.get('a')!.x = 0;
+  expect(vs.view('a', {} as Frame).challenge).toBeUndefined();
 });
 it('resolves parries, evasion and the boundary before damage, with no PvE grants', () => {
   for (const defend of [key.slash, key.dash, 0, -1]) {
@@ -342,12 +503,32 @@ it.skipIf(!process.env.WORLD_TEST_DB)('locks two signed rosters, refuses young m
     await call(3, 'guild:apply:' + k);
     await call(0, 'guild:accept:' + party[1].id);
     await call(2, 'guild:accept:' + party[3].id);
-    const w = (await call(0, 'war:invite:' + k + ':5')).view!.war!;
-    await call(2, 'war:accept:' + w.id);
-    await expect(call(0, 'war:sign:' + w.id)).rejects.toThrow();
+    const first = (await call(0, 'war:invite:' + k + ':5')).view!.war!;
+    await call(2, 'war:accept:' + first.id);
+    await expect(call(0, 'war:sign:' + first.id)).rejects.toThrow();
     const data = (await admin.query('select state from world_hall')).rows[0].state;
     for (const x of data.guilds) for (const member of x.members) member.since -= 86400000 * 4;
     await admin.query('update world_hall set state=$1', [data]);
+    const banners = async () => {
+      const heroes = await Promise.all(party.map(async (p) => (await current().lookup(p.token)).hero));
+      return heroes.map((h) => h.journey?.record?.banner?.squads.flat());
+    };
+    const names = party.map((p) => p.id);
+    for (let i = 0; i < 4; i++) await call(i, 'war:sign:' + first.id);
+    expect(await banners()).toEqual([names, names, names, names]);
+    // Whoever takes the name back is gone from everybody's banner, and may sign again.
+    await call(1, 'war:withdraw:' + first.id);
+    const rest = names.filter((id) => id !== party[1].id);
+    expect(await banners()).toEqual([rest, undefined, rest, rest]);
+    await expect(call(1, 'war:withdraw:' + first.id)).rejects.toThrow('Chưa đăng ký');
+    await call(1, 'war:sign:' + first.id);
+    // Only a deputy may call it off, and then nobody stays signed to it.
+    await expect(call(1, 'war:cancel:' + first.id)).rejects.toThrow('Trận đã chốt');
+    await call(2, 'war:cancel:' + first.id);
+    expect(await banners()).toEqual([undefined, undefined, undefined, undefined]);
+    await expect(call(0, 'war:sign:' + first.id)).rejects.toThrow('Lịch đấu đã thay đổi');
+    const w = (await call(0, 'war:invite:' + k + ':5')).view!.war!;
+    await call(2, 'war:accept:' + w.id);
     for (let i = 0; i < 4; i++) await call(i, 'war:sign:' + w.id);
     await expect(call(0, 'guild:expel:' + party[1].id)).rejects.toThrow();
     for (const p of party)

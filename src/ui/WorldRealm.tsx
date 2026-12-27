@@ -1,12 +1,21 @@
-import { useState } from 'react';
-import { doors, profile, realms, xpText } from '../world/progression';
+import { useEffect, useState } from 'react';
+import { combatMarks, doors, fought, profile, realms, xpText, type Door } from '../world/progression';
 import { drills } from '../world/realmTrials';
-import { distance, places } from '../world/shore';
+import { hunt } from '../world/route';
+import { distance, marks, places } from '../world/shore';
 import type { AdventureProps } from './WorldAdventure';
 import { Meter } from './parts/Meter';
 import { Button } from './parts/Button';
+import { Confirm } from './parts/Confirm';
 
-export function WorldRealm({ hero, self, frame, send, track, open }: AdventureProps) {
+/** Where each form of a door can be done against something that hits back. */
+const grounds: Record<Door, ('lure' | 'reply' | 'light')[]> = {
+  bamboo: ['lure'],
+  rhythm: ['reply', 'reply'],
+  return: ['lure', 'reply', 'light'],
+};
+
+export function WorldRealm({ hero, self, frame, send, track, open, busy }: AdventureProps) {
   const now = profile(hero)!;
   const book = hero.journey!.book;
   const [picked, choose] = useState<number>();
@@ -21,7 +30,18 @@ export function WorldRealm({ hero, self, frame, send, track, open }: AdventurePr
   const atStone = shore && distance(self, places.shrine) <= 8;
   const atDummy = shore && distance(self, places.dummy) <= 3;
   const gate = selected === book.passed && now.waiting;
+  const proven = combatMarks(book, door.id);
+  // The dummy opens the door. What it taught can still be done in the open, form by form.
+  const form = ready ? door.hints.findIndex((_, i) => !fought(book, door.id, i)) : step;
+  const kind = grounds[door.id][form];
+  const field = shore
+    ? { lure: 'camp5', reply: hunt(frame, self), light: 'ferry', '': '' }[kind ?? '']
+    : kind === 'light'
+      ? 'shrine'
+      : '';
   const canAct = !frame.combat && !frame.dead;
+  // A fight or a walk away from the stone ends what the first tap agreed to.
+  useEffect(() => confirm(''), [canAct, atStone]);
   return (
     <>
       <p className="settings__label">
@@ -45,6 +65,11 @@ export function WorldRealm({ hero, self, frame, send, track, open }: AdventurePr
       ) : (
         <p>{door.hints[step]}</p>
       )}
+      <p className="settings__label">
+        Thực chiến {proven.done}/{proven.need}
+      </p>
+      {ready && form >= 0 && <p>{door.hints[form]}</p>}
+      {field && canAct && <Button onClick={() => track(field)}>Ghim {marks(frame.area)[field].label}</Button>}
       {trial.at && (
         <p>
           Đã phá cảnh bằng bộ {(trial.set ?? 0) + 1} · {new Date(trial.at).toLocaleDateString('vi-VN')}
@@ -55,26 +80,21 @@ export function WorldRealm({ hero, self, frame, send, track, open }: AdventurePr
         <p>Hãy rời giao tranh trước.</p>
       ) : gate && ready && atStone ? (
         ask === door.id ? (
-          <>
+          <Confirm
+            label="Xác nhận"
+            busy={busy}
+            onConfirm={() => {
+              choose(undefined);
+              send('path:door:' + door.id);
+            }}
+            onCancel={() => confirm('')}
+          >
             <p>
               Vào {realms[3 * (selected + 1)][0]} · Giữ đủ {xpText(hero.xp)} tu vi, không tốn tro.
             </p>
-            <div className="world-row">
-              <Button
-                primary
-                onClick={() => {
-                  confirm('');
-                  choose(undefined);
-                  send('path:door:' + door.id);
-                }}
-              >
-                Xác nhận
-              </Button>
-              <Button onClick={() => confirm('')}>Để sau</Button>
-            </div>
-          </>
+          </Confirm>
         ) : (
-          <Button primary onClick={() => confirm(door.id)}>
+          <Button primary disabled={busy} onClick={() => confirm(door.id)}>
             Phá cảnh
           </Button>
         )
@@ -98,7 +118,6 @@ export function WorldRealm({ hero, self, frame, send, track, open }: AdventurePr
           <Button primary onClick={() => track('dummy')}>
             Ghim hình nhân
           </Button>
-          {door.id === 'bamboo' && <Button onClick={() => track('camp5')}>Ghim Bãi trúc 6</Button>}
         </div>
       ) : gate ? (
         <Button primary onClick={() => track('shrine')}>

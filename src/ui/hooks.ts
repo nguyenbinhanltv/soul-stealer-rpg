@@ -29,6 +29,46 @@ export function useLinger<T>(value: T | null, ms: number): { shown: T | null; le
   return { shown: value ?? last, leaving: value === null && last !== null };
 }
 
+/** What is less than this is a bar of the browser, not a keyboard. */
+const KEYBOARD = 80;
+
+/** How much of the page the on-screen keyboard covers from below. A page that is pinched larger has none. */
+export function keyboardInset(height: number, view: Pick<VisualViewport, 'height' | 'offsetTop' | 'scale'>): number {
+  if (view.scale > 1.01) return 0;
+  const covered = Math.round(height - view.height - view.offsetTop);
+  return covered > KEYBOARD ? covered : 0;
+}
+
+/** Lets the styles make room for the keyboard, and keeps the field that is typed in at the top of its list. */
+export function useKeyboardInset(): void {
+  useEffect(() => {
+    const view = window.visualViewport;
+    if (!view) return;
+    const page = document.documentElement;
+    const fit = (event?: Event) => {
+      const inset = keyboardInset(window.innerHeight, view);
+      page.style.setProperty('--keyboard', inset + 'px');
+      page.toggleAttribute('data-keyboard', inset > 0);
+      const field = document.activeElement;
+      const list = field instanceof HTMLInputElement && field.closest('.settings__list');
+      // Whoever moves the page about with a finger is not pulled back.
+      if (inset && list && event?.type !== 'scroll')
+        list.scrollTop += field.getBoundingClientRect().top - list.getBoundingClientRect().top - 4;
+    };
+    fit();
+    view.addEventListener('resize', fit);
+    view.addEventListener('scroll', fit);
+    document.addEventListener('focusin', fit);
+    return () => {
+      view.removeEventListener('resize', fit);
+      view.removeEventListener('scroll', fit);
+      document.removeEventListener('focusin', fit);
+      page.style.removeProperty('--keyboard');
+      page.removeAttribute('data-keyboard');
+    };
+  }, []);
+}
+
 /** Moves focus to an element as soon as it becomes active, so keys act on what is on screen. */
 export function useFocusWhen(active: boolean, target: RefObject<HTMLElement | null>): void {
   useEffect(() => {

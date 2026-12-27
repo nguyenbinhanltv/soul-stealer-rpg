@@ -1,6 +1,7 @@
 import { journeyCommand } from '../../src/world/journey';
 import { randomUUID } from 'node:crypto';
 import { WebSocket } from 'ws';
+import { blocked } from '../../src/world/community';
 import { requireRule, resolveHero, RuleError, type Area } from '../../src/world/build';
 import { boarding, marks, origin, distance } from '../../src/world/shore';
 import { type Reply, type Request } from '../../src/world/protocol';
@@ -50,14 +51,15 @@ class Client {
   send(msg: Reply) {
     if (this.ws) send(this.ws, msg);
   }
-  note(message: string) {
-    this.send({ op: 'notice', message });
+  note(message: string, refused?: true) {
+    this.send({ op: 'notice', message, ...(refused && { refused }) });
   }
   welcome() {
     this.epoch = randomUUID();
     this.seq = 0;
     this.skipping = false;
-    this.send({ op: 'welcome', epoch: this.epoch, me: this.id, hero: this.account.hero, receipt: this.account.receipt });
+    const { hero, receipt } = this.account;
+    this.send({ op: 'welcome', epoch: this.epoch, me: this.id, hero, receipt, at: Date.now() });
     this.nonce = Date.now();
     this.send({ op: 'ping', nonce: this.nonce });
   }
@@ -207,7 +209,7 @@ export class WorldGame {
     }
     const c = this.players.get(m.id);
     if (!c || c.area !== area) return;
-    if (m.op === 'notice') c.note(m.message);
+    if (m.op === 'notice') c.note(m.message, m.refused);
     else if (m.owner === c.owner && m.request.epoch === c.epoch) {
       const d = m.request;
       if (m.hall && d.arg.startsWith('hall:')) {
@@ -215,7 +217,7 @@ export class WorldGame {
           read = /^hall:read(?::|$)(.*)$/su.exec(d.arg);
         if (read) {
           const look = parseLook(c.look, read[1]);
-          if (!look) return c.note('Trang sổ không hợp lệ');
+          if (!look) return c.note('Trang sổ không hợp lệ', true);
           c.look = look;
         }
         this.db
@@ -233,6 +235,8 @@ export class WorldGame {
             for (const row of rows) this.apply(row);
             // A block that has been saved also ends the party when its owner reconnected meanwhile.
             if (d.arg.startsWith('hall:safe:block:')) this.parties.block(c.id, d.arg.slice(16));
+            // A repeated request is answered from the log and tells nobody again.
+            if (rows.length && d.arg.startsWith('hall:market:trade:start:')) this.offer(c, d.arg.slice(24));
             if (c.epoch !== epoch) return;
             if (view) c.send({ op: 'hall', view });
             if (!rows.length && message) c.note(message);
@@ -263,8 +267,38 @@ export class WorldGame {
         .catch((e) => this.error(c, e));
     }
   }
+  /** A trade invitation changes nothing in the hero of the one invited, so they are told and shown the book here. */
+  private offer(from: Client, id: string) {
+    const c = this.players.get(id);
+    if (!c?.ws || c.moving || c.account.hero.journey?.friends?.muted.includes(from.id)) return;
+    if (blocked(from.account.hero, from.id, c.account.hero, id)) return;
+    c.note(from.account.hero.name + ' mời trao đổi · Đồng hành → Chợ bến');
+    const { epoch } = c,
+      live = this.atDock(),
+      within = (radius: number) =>
+        [...this.players.values()]
+          .filter((o) => o !== c && o.ws && o.area === c.area && distance(o.account.place, c.account.place) <= radius)
+          .map((o) => o.id);
+    this.db
+      .hall({
+        id,
+        key: randomUUID(),
+        cmd: 'read',
+        version: 0,
+        device: c.account.device,
+        look: c.look,
+        live,
+        dock: Object.keys(live),
+        near: within(32),
+        close: within(5).filter((other) => live[other]),
+      })
+      .then(({ view }) => {
+        if (view && c.epoch === epoch) c.send({ op: 'hall', view });
+      })
+      .catch((e) => this.error(c, e));
+  }
   private error(c: Client, e: unknown) {
-    if (e instanceof RuleError) c.note(e.message);
+    if (e instanceof RuleError) c.note(e.message, true);
     else this.fail(e);
   }
   revoke(id: string, device?: string) {
@@ -402,7 +436,7 @@ export class WorldGame {
             if (++client.syncs > 3) return;
           }
           if (data.arg !== 'halt' && !reading && ++client.actions > 3) {
-            if (client.actions === 4) client.note('Thao tác quá nhanh. Đợi một giây rồi thử lại.');
+            if (client.actions === 4) client.note('Thao tác quá nhanh. Đợi một giây rồi thử lại.', true);
             return;
           }
           try {

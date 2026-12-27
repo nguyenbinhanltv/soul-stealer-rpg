@@ -2,6 +2,10 @@ import { VERSION, unpack, type Frame, type Input, type Intent, type Pose, type R
 import { type Hero } from '../world/build';
 import { decodeFrame } from '../world/wire';
 
+let ahead = 0;
+/** Waits are kept in the server's time, and the clock of a phone can be minutes off. */
+export const serverNow = () => Date.now() + ahead;
+
 export class WorldLink {
   readonly actors = new Map<string, Pose>();
   readonly companions = new Set<string>();
@@ -64,6 +68,7 @@ export class WorldLink {
       }
       if (msg.op === 'welcome') {
         this.ready = true;
+        if (msg.at) ahead = msg.at - Date.now();
         this.hero = msg.hero;
         this.me = msg.me;
         this.epoch = msg.epoch;

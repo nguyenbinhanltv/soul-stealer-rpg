@@ -1,6 +1,6 @@
-import { memo } from 'react';
+import { memo, type MouseEvent } from 'react';
 import { campStatus } from '../world/route';
-import { camps, marks, stones, trails, type Point } from '../world/shore';
+import { camps, distance, marks, stones, trails, type Point } from '../world/shore';
 import type { Frame, Pose, Reply, Signal } from '../world/protocol';
 import type { Area } from '../world/build';
 
@@ -73,7 +73,7 @@ const Terrain = memo(function Terrain({ area, winter, open }: { area: Area; wint
         {!lake && stones.map((p, i) => <path key={i} d="M-3 2L-2 -1 1 -2 3 2Z" transform={shift(p)} />)}
       </g>
       {lake ? (
-        <g stroke="#bad2d8">
+        <g stroke="currentColor">
           <path d="M-153 -15H153" strokeWidth="12" opacity=".14" />
           <path d="M-153 -21H153M-153 -9H153" opacity=".48" strokeWidth=".8" />
           <path d={winter ? 'M-35 -22V-8' : 'M30 -22V-8'} strokeWidth="10" opacity={open ? '.6' : '.12'} />
@@ -103,12 +103,45 @@ const Terrain = memo(function Terrain({ area, winter, open }: { area: Area; wint
   );
 });
 
+/** The landmark meant by a touch at this place, if there is one within reach. */
+export function nearest(points: Record<string, Point>, at: Point, reach: number): string | undefined {
+  let found: string | undefined;
+  for (const [id, p] of Object.entries(points)) {
+    const d = distance(p, at);
+    if (d > reach) continue;
+    reach = d;
+    found = id;
+  }
+  return found;
+}
+
 export function Atlas({ frame: f, self, actors, goal, team, ping, select }: Props) {
   const lake = f.area === 'lake';
   const points = marks(f.area);
   const active = points[goal];
+  const shown = Object.entries(points).filter(
+    ([id]) => labels[id] && (id === goal || !(lake && id === (f.winter ? 'crossing' : 'ice'))),
+  );
+  function touch(e: MouseEvent<SVGSVGElement>) {
+    const label = e.target instanceof SVGTextElement && e.target.closest<SVGElement>('[data-mark]');
+    const grid = e.currentTarget.getScreenCTM();
+    if (label) return select(label.dataset.mark!);
+    if (!grid) return;
+    const { x, y } = new DOMPoint(e.clientX, e.clientY).matrixTransform(grid.inverse());
+    // The marks are smaller than a fingertip, and some stand closer together than two of them.
+    const finger = (e.nativeEvent as PointerEvent).pointerType !== 'mouse';
+    const places = { ...Object.fromEntries(shown), ...(!lake && Object.fromEntries(camps.map((c, i) => ['camp' + i, c]))) };
+    const id = nearest(places, { x, z: y }, finger ? Math.max(11, 22 / grid.a) : 11);
+    if (id) select(id);
+  }
   return (
-    <svg className="world-atlas" viewBox="-162 -119 324 232" role="img" aria-label={lake ? 'Bản đồ Băng Hồ' : 'Bản đồ Bến Đèn'}>
+    <svg
+      className="world-atlas"
+      viewBox="-162 -119 324 232"
+      role="img"
+      aria-label={lake ? 'Bản đồ Băng Hồ' : 'Bản đồ Bến Đèn'}
+      onClick={touch}
+    >
       <defs>
         <radialGradient id="ink-hills">
           <stop stopColor="currentColor" stopOpacity=".12" />
@@ -120,7 +153,7 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, select }: Prop
         camps.map((c, i) => {
           const id = 'camp' + i;
           return (
-            <g className="world-atlas__point" key={id} transform={shift(c)} onClick={() => select(id)}>
+            <g className="world-atlas__point" key={id} data-mark={id} transform={shift(c)}>
               <title>
                 {points[id].label} · {campStatus(f, i)}
               </title>
@@ -134,11 +167,10 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, select }: Prop
             </g>
           );
         })}
-      {Object.entries(points).map(([id, b]) => {
-        if (!labels[id] || (lake && id === (f.winter ? 'crossing' : 'ice'))) return null;
+      {shown.map(([id, b]) => {
         const [x, y, anchor] = labels[id];
         return (
-          <g className="world-atlas__point" key={id} onClick={() => select(id)} transform={shift(b)}>
+          <g className="world-atlas__point" key={id} data-mark={id} transform={shift(b)}>
             <circle r="11" fill="transparent" />
             <circle r="7" fill="rgb(var(--ink))" opacity=".9" />
             <path
@@ -177,13 +209,21 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, select }: Prop
               key={m.id}
               d="M0 -7L7 0L0 7L-7 0Z"
               transform={shift(m)}
-              stroke={m.online === false ? '#7f7b80' : '#8dd7cb'}
+              stroke={m.online === false ? 'var(--text-faint)' : 'rgb(var(--companion))'}
               strokeWidth="2"
               fill="rgb(var(--ink))"
             />
           ))}
         {ping?.area === f.area && (
-          <circle cx={ping.x} cy={ping.z} r="10" stroke="#8dd7cb" strokeDasharray="6 2" strokeWidth="1.4" fill="none" />
+          <circle
+            cx={ping.x}
+            cy={ping.z}
+            r="10"
+            stroke="rgb(var(--companion))"
+            strokeDasharray="6 2"
+            strokeWidth="1.4"
+            fill="none"
+          />
         )}
         <circle cx={self.x} cy={self.z} r="4" fill="currentColor" stroke="rgb(var(--ink))" strokeWidth="1.6" />
         <path d="M-2.5 5L0 9L2.5 5Z" transform={`${shift(self)} rotate(${(-self.face * 180) / Math.PI})`} fill="currentColor" />

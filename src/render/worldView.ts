@@ -4,7 +4,8 @@ import { ringCenter, ringRadius } from '../world/versus';
 import { court } from '../world/runs';
 import { WorldCompanions } from './worldCompanions';
 import { WorldActor, WorldCast } from './worldActor';
-import { Governor, QUALITY, settingsFor, stepsOf } from './quality';
+import { Governor, pressure, settingsFor, stepsOf } from './quality';
+import { labelScale, shadowsAt } from './worldQuality';
 import { PostPipeline } from './post';
 import { PassMeter } from './meter';
 import type { PondContext } from './world/water';
@@ -28,6 +29,7 @@ import { radial, Shore } from './shore';
 type Avatar = {
   root: T.Group;
   actor: WorldActor;
+  shadow: T.Mesh;
   companions?: WorldCompanions;
   target: Point;
 };
@@ -83,6 +85,7 @@ export class WorldView {
   private flashes: (Effect & { age: number })[] = [];
   private light = new T.DirectionalLight(0xffdcc3, 2.35);
   private stamp = 0;
+  private cpuMs = 0;
   readonly motion = new LocalMotion();
   private readonly predicted = this.motion.position;
   private lastArea = '';
@@ -96,13 +99,12 @@ export class WorldView {
     private assets: LoadedAssets,
     private settings: Settings,
   ) {
-    setWarning(settings.warning);
     this.cast = new WorldCast(assets, this.scene, settings);
     this.canvas.info.autoReset = false;
     this.governor = new Governor(stepsOf(settings.quality));
     const quality = settingsFor(settings.quality, devicePixelRatio);
     this.pipeline = new PostPipeline(this.canvas, this.meter, quality);
-    this.pipeline.feedback.yellow = settings.warning === 'yellow';
+    this.warn();
     this.context = {
       env: this.cast.env,
       scene: this.scene,
@@ -114,21 +116,37 @@ export class WorldView {
     };
     this.blades = new WorldBlades(this.context);
     this.weather = createWeatherLayer(this.context, this.predicted, true);
-    this.effects = new WorldEffects(this.context, this.cast.flash, this.blades);
-    this.cast.env.adaptiveMirror = settings.adaptive;
-    this.cast.env.temporal = settings.temporal;
+    this.effects = new WorldEffects(this.context, this.cast, this.blades);
     this.host.append(this.canvas.domElement, this.hud);
     this.scene.background = this.cast.env.palette.skyMid;
     this.scene.fog = new T.FogExp2(0x9c8b96, 0.029);
     this.scene.add(this.skyLight, this.light, this.light.target);
     this.light.position.set(9, 18, -8);
-    this.canvas.shadowMap.enabled = settings.quality !== 'low' && innerWidth >= 840;
+    this.canvas.shadowMap.enabled = true;
     this.canvas.shadowMap.type = T.PCFShadowMap;
-    this.light.castShadow = true;
-    this.light.shadow.mapSize.set(1024, 1024);
     Object.assign(this.light.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, far: 62 });
     this.light.shadow.normalBias = 0.028;
     this.resize();
+    if (new URLSearchParams(location.search).has('automation'))
+      Object.assign(window, { __HON_KIEM__: { world: this } });
+  }
+  private warn() {
+    setWarning(this.settings.warning);
+    this.pipeline.feedback.yellow = this.settings.warning === 'yellow';
+  }
+  /** Takes over what the player has just changed. Sound and keys belong to WorldApp. */
+  set(settings: Settings) {
+    const before = this.settings;
+    this.settings = settings;
+    this.warn();
+    this.cast.set(settings);
+    if ((['quality', 'adaptive', 'targetFps'] as const).every((k) => settings[k] === before[k])) return;
+    this.governor.reset(stepsOf(settings.quality));
+    this.resolution();
+  }
+  /** For the browser checks, see `Shore.seen`. */
+  seen() {
+    return this.map?.seen();
   }
   static async start(
     host: HTMLElement,
@@ -159,12 +177,8 @@ export class WorldView {
       this.camera.aspect = this.w / Math.max(this.h, 1);
       this.camera.clearViewOffset();
     }
-    const scale = Math.min(devicePixelRatio, QUALITY[this.settings.quality].maxDpr);
     this.canvas.setSize(this.w, this.h, false);
     this.resolution();
-    this.hud.width = this.w * scale;
-    this.hud.height = this.h * scale;
-    this.g.setTransform(scale, 0, 0, scale, 0, 0);
   }
   watchContext(signal: AbortSignal, change: (lost: boolean) => void) {
     const surface = this.canvas.domElement;
@@ -200,12 +214,27 @@ export class WorldView {
     }
   }
   private resolution() {
-    const quality = settingsFor(this.settings.quality, devicePixelRatio, this.governor.given);
+    const quality = settingsFor(this.settings.quality, devicePixelRatio, this.governor.given),
+      mirror = this.context.quality.reflection;
     this.context.quality = quality;
     const ratio = Math.min(devicePixelRatio, quality.maxDpr) * this.governor.scale;
     this.canvas.setPixelRatio(ratio);
     this.pipeline.setQuality(quality);
     this.pipeline.setSize(Math.max(1, Math.floor(this.w * ratio)), Math.max(1, Math.floor(this.h * ratio)));
+    if (quality.reflection !== mirror) this.map?.setQuality(quality);
+    const { shadow } = this.light,
+      size = shadowsAt(quality, matchMedia('(pointer: coarse)').matches);
+    // Three compiles again for another number of lights with a shadow, but not when the renderer turns them all off.
+    this.light.castShadow = size > 0;
+    if (size !== shadow.mapSize.x || !size) {
+      shadow.map?.dispose();
+      shadow.map = null;
+      if (size) shadow.mapSize.set(size, size);
+    }
+    const scale = labelScale(devicePixelRatio, ratio);
+    this.hud.width = this.w * scale;
+    this.hud.height = this.h * scale;
+    this.g.setTransform(scale, 0, 0, scale, 0, 0);
   }
   private project(p: Point, y = 0) {
     this.marker.set(p.x, y, p.z).project(this.camera);
@@ -224,6 +253,7 @@ export class WorldView {
     const v: Avatar = {
       root,
       actor,
+      shadow,
       target: a,
     };
     this.actors.set(a.id, v);
@@ -257,8 +287,9 @@ export class WorldView {
       own && a !== v.target,
       !!animals?.[1],
     );
-    if (animals && !v.companions) v.companions = new WorldCompanions(v.root);
-    v.companions?.draw(v.actor.body, animals, dt, time, Math.hypot(dx, dz));
+    if (animals && !v.companions) v.companions = new WorldCompanions(v.root, v.shadow);
+    const hoof = v.companions?.draw(v.actor.body, animals, dt, time, Math.hypot(dx, dz));
+    if (hoof) this.effects.hoof(root.position, v.actor.body.model.rotation.y, hoof, !!this.map?.winter);
   }
   receive(frame: Frame, self: Pose) {
     this.stamp = performance.now();
@@ -404,15 +435,17 @@ export class WorldView {
   }
   draw(link: WorldLink, dt: number, input: Point, goal: string) {
     if (this.w !== this.host.clientWidth || this.h !== this.host.clientHeight) this.resize();
-    const time = performance.now() / 1000,
+    const begun = performance.now(),
+      time = begun / 1000,
       frame = link.frame,
       self = link.actors.get(link.me);
     if (!frame || !self) return;
     const area = frame.area,
       winter = area === 'lake' && !!frame?.winter;
-    if (this.settings.adaptive && this.governor.update(dt, !frame?.combat, this.settings.targetFps)) {
-      this.resolution();
-    }
+    // Fewer pixels help the graphics card alone. Its time goes unmeasured, as in the lake game outside of its tests.
+    const fps = this.settings.targetFps,
+      busy = pressure(this.cpuMs, null, fps) === 'CPU';
+    if (this.settings.adaptive && this.governor.update(dt, !frame.combat, fps, busy)) this.resolution();
     if (!this.map || this.map.area !== area || this.map.winter !== winter) {
       this.map?.dispose();
       this.map = new Shore(this.context, area, winter, this.glow);
@@ -508,6 +541,7 @@ export class WorldView {
         frame.souls,
         link.actors.values(),
       );
+    this.cpuMs += (performance.now() - begun - this.cpuMs) * 0.08;
     this.meter.startFrame();
     this.map.reflect(p, dt);
     const feedback = this.pipeline.feedback;
@@ -616,6 +650,11 @@ export class WorldView {
       const label = (id === goal ? '◆ ' : '') + b.label + ' · ' + Math.ceil(d) + ' m';
       if (this.placeLabel(x, y, label.length * 8 + 8, 21)) this.text(label, x, y, ink, 14);
     }
+    for (const who of frame.duel ? [] : this.map.company) {
+      if (distance(self, who) > 6) continue;
+      const [x, y] = this.project(who, who.y + 1.8);
+      if (this.placeLabel(x, y, who.name.length * 8, 21)) this.text(who.name, x, y, silk, 13);
+    }
     if (frame.area === 'lake' && frame.winter && !frame.iceOpen) {
       const edge = marks('lake').ice;
       const [x, y] = this.project(edge, 0.3);
@@ -627,6 +666,8 @@ export class WorldView {
     this.drawFx(dt);
   }
   dispose() {
+    const target = window as Window & { __HON_KIEM__?: { world?: WorldView } };
+    if (target.__HON_KIEM__?.world === this) Reflect.deleteProperty(target, '__HON_KIEM__');
     this.weather.dispose();
     this.effects.dispose();
     this.blades.dispose();

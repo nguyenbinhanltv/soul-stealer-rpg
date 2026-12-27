@@ -12,10 +12,12 @@ const checks = [
   'runs',
   'guild',
   'versus',
+  'war',
   'market',
   'teaching',
   'heritage',
   'pages',
+  'compare',
 ];
 const failed = [];
 for (const item of checks) {

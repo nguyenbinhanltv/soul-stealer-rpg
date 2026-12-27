@@ -5,12 +5,13 @@ import { HZ, neutral, type Frame } from '../../src/world/protocol';
 import { distance, origin, offset } from '../../src/world/shore';
 import { requireRule, type Family } from '../../src/world/build';
 import type { Fighter } from '../../src/world/hits';
-import type { Zone } from '../../src/world/zone';
+import { clearArt, type Zone } from '../../src/world/zone';
 import type { Interest } from './interest';
 import { Spar } from './spar';
 type Seat = { p: Fighter; parked?: Fighter; interest: Interest; frozen: string };
-type Offer = { from: string; until: number; blade: Family };
-type Choice = { key: string; blade: Family; until: number };
+type Arms = { blade: Family; touch?: boolean };
+type Offer = Arms & { from: string; until: number };
+type Choice = Arms & { key: string; until: number };
 export class Versus {
   private fights = new Set<Spar>();
   private active = new Map<string, Spar>();
@@ -73,11 +74,15 @@ export class Versus {
     const out = [...this.offers.entries()].find(([, o]) => o.from === id);
     const banner = p.hero.journey.record.banner;
     if ((this.world.area === 'lake' && distance(p, ringCenter) < 18) || banner) {
+      const missing = banner?.squads.flat().filter((i) => this.flags.get(i)?.key !== banner.id) ?? [],
+        here = missing.filter((i) => this.seats.get(i)?.p.session);
       f.challenge = {
         from: name && invite ? { id: invite.from, name } : undefined,
         out: out ? this.seats.get(out[0])?.p.name : undefined,
         flag: this.flags.has(id),
-        ready: banner ? banner.squads.flat().filter((i) => this.flags.get(i)?.key === banner.id).length : undefined,
+        ready: banner ? banner.squads.flat().length - missing.length : undefined,
+        waiting: banner ? here.map((i) => this.seats.get(i)!.p.name) : undefined,
+        away: banner ? missing.length - here.length : undefined,
         peers:
           this.world.area === 'lake'
             ? [...this.seats.entries()]
@@ -118,10 +123,10 @@ export class Versus {
       this.free(id, war),
       war ? 'Tập hợp tại Bến Đèn' : 'Cần tài khoản đã liên kết, ở trong bãi, xuống thú và hết bảo hộ',
     );
-    const m = /^vs:(open|war|invite|accept):(slash|crush|pierce)(?::([a-f0-9-]{1,36}))?$/.exec(arg);
+    const m = /^vs:(open|war|invite|accept):(slash|crush|pierce)(?::([a-f0-9-]{1,36}))?(?::(touch|desk))?$/.exec(arg);
     requireRule(m, 'Chọn họ kiếm');
     const p = this.seats.get(id)!.p,
-      blade = m[2] as Family;
+      arms: Arms = { blade: m[2] as Family, touch: m[4] ? m[4] === 'touch' : undefined };
     if (war) {
       const w = p.hero.journey!.record!.banner;
       requireRule(
@@ -129,7 +134,7 @@ export class Versus {
         'Chờ giờ hẹn và đủ cả hai đội',
       );
       const ids = w.squads.flat();
-      this.flags.set(id, { key: w.id, until: t + 90 * HZ, blade });
+      this.flags.set(id, { key: w.id, until: t + 90 * HZ, ...arms });
       if (ids.every((i) => this.flags.get(i)?.key === w.id)) {
         requireRule(
           ids.every((i, k) => {
@@ -145,7 +150,7 @@ export class Versus {
         );
         this.start(
           ids,
-          ids.map((i) => this.flags.get(i)!.blade),
+          ids.map((i) => this.flags.get(i)!),
           w,
         );
       }
@@ -164,8 +169,8 @@ export class Versus {
     if (m[1] === 'open') {
       this.clear(id);
       const rival = [...this.flags.keys()].find((k) => this.flags.get(k)?.key === 'open' && compatible(k, true));
-      if (!rival) this.flags.set(id, { key: 'open', blade, until: t + 60 * HZ });
-      else this.start([id, rival], [blade, this.flags.get(rival)!.blade]);
+      if (!rival) this.flags.set(id, { key: 'open', ...arms, until: t + 60 * HZ });
+      else this.start([id, rival], [arms, this.flags.get(rival)!]);
       return;
     }
     const who = m[3];
@@ -174,24 +179,25 @@ export class Versus {
     if (m[1] === 'accept') {
       const o = this.offers.get(id);
       requireRule(o && o.from === who && o.until > t, 'Lời mời đã hết');
-      this.start([who, id], [o.blade, blade]);
+      this.start([who, id], [o, arms]);
     } else {
       requireRule(
         !this.offers.has(who) && t - (this.last.get(id) ?? -10000) >= 10 * HZ,
         'Đã có lời mời hoặc cần chờ 10 giây',
       );
       this.clear(id);
-      this.offers.set(who, { from: id, until: t + 30 * HZ, blade });
+      this.offers.set(who, { from: id, until: t + 30 * HZ, ...arms });
       this.last.set(id, t);
       this.tell(who, p.name + ' mời tranh đèn · Mở Đồng hành');
     }
   }
-  private start(ids: string[], blades: Family[], w?: Banner) {
+  private start(ids: string[], arms: Arms[], w?: Banner) {
     const match = new Spar(
       w?.id ?? randomUUID(),
       ids.map((id, i) => {
         const p = this.seats.get(id)!.p;
-        return { id, name: p.name, blade: blades[i], auto: p.auto, session: true };
+        const { blade, touch } = arms[i];
+        return { id, name: p.name, blade, touch, auto: p.auto, session: true };
       }),
       this.world.t,
       w,
@@ -204,6 +210,7 @@ export class Versus {
       this.world.remove(id);
       a.parked = a.p;
       a.parked.input = neutral();
+      clearArt(a.parked);
       a.p = match.z.people.get(id)!;
       a.p.latency = a.parked.latency;
       a.interest.clear();

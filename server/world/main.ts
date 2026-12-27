@@ -5,7 +5,7 @@ import { accountName, summary } from './accounts';
 import { SignIn } from './identity';
 import { RuleError } from '../../src/world/rules';
 import { WorldGame } from './game';
-import { WorldStore } from './store';
+import { guestDays, WorldStore } from './store';
 import { forkRegion, percentile, runRegion } from './host';
 import { address as addressOf, Budget, Slots } from './limits';
 
@@ -93,7 +93,7 @@ async function gateway() {
         'hk_world=' +
           token +
           '; Max-Age=' +
-          (token ? 2592000 : 0) +
+          (token ? guestDays * 86400 : 0) +
           '; Path=/world; HttpOnly; SameSite=Strict' +
           (origin.startsWith('https:') ? '; Secure' : ''),
       );
@@ -168,7 +168,8 @@ async function gateway() {
         raw += chunk;
         if (raw.length > 512) return reply({}, 413);
       }
-      const { name, invite, action, code, device } = JSON.parse(raw) ?? {};
+      const { name, invite, action, code, device, attempt } = JSON.parse(raw) ?? {};
+      const same = typeof attempt === 'string' && /^[a-f0-9-]{36}$/.test(attempt) ? attempt : undefined;
       const current = cookie(req);
       if (action === 'signin' || action === 'link') {
         if (!signIn.label) return reply({ error: 'Chưa cấu hình đăng nhập.' }, 503);
@@ -194,6 +195,7 @@ async function gateway() {
         const proof = signIn.proof(loginKey, current);
         if (!proof || proof.expected === undefined) return reply({ error: 'Xác nhận đã hết hạn. Đăng nhập lại.' }, 409);
         const creating = !proof.expected && !current;
+        if (creating && guesses.spent('')) return reply({}, 429);
         if (creating && WORLD_INVITE && invite !== WORLD_INVITE) return wrong('Mã mời không đúng');
         if (creating && (typeof name !== 'string' || !/^([\p{L}\p{M}0-9 _-]){2,18}$/u.test(name.trim())))
           return reply({ error: 'Tên cần 2–18 chữ hoặc số' }, 400);
@@ -234,7 +236,7 @@ async function gateway() {
       if (guesses.spent('')) return reply({}, 429);
       if (action === 'restore') {
         const value = typeof code === 'string' ? code.replace(/[\s-]/g, '').toLowerCase() : '';
-        const data = /^[a-f0-9]{32}$/.test(value) && (await store.redeem(value));
+        const data = /^[a-f0-9]{32}$/.test(value) && (await store.redeem(value, same));
         if (!data) return wrong('Mã đã dùng, hết hạn hoặc không đúng.');
         game.revoke(data.id);
         setCookie(data.token);
@@ -244,7 +246,7 @@ async function gateway() {
       if (WORLD_INVITE && invite !== WORLD_INVITE) return wrong('Mã mời không đúng');
       if (typeof name !== 'string' || !/^([\p{L}\p{M}0-9 _-]){2,18}$/u.test(name.trim()))
         return reply({ error: 'Tên cần 2–18 chữ hoặc số' }, 400);
-      const token = await store.create(name.trim());
+      const token = await store.create(name.trim(), same);
       setCookie(token);
       reply({ name: name.trim() });
     } catch (e) {

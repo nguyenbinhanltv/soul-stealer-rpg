@@ -37,6 +37,8 @@ const bench = (tx: Hall, id: string) => {
   return b;
 };
 const tradeAllowed = (tx: Hall, id: string) => !marketLock(tx.get(id), tx.people.get(id)?.linked_at, tx.now);
+/** The other side's reason is theirs alone. */
+const checkOther = (tx: Hall, id: string) => requireRule(tradeAllowed(tx, id), 'Người này chưa trao đổi được');
 function check(tx: Hall, id: string) {
   const reason = marketLock(tx.get(id), tx.people.get(id)?.linked_at, tx.now);
   requireRule(!reason, reason);
@@ -94,17 +96,21 @@ function current(tx: Hall, d: Trade) {
   );
 }
 function cancel(tx: Hall, d: Trade) {
-  const x = tx.data.exchange!;
+  const x = tx.data.exchange!,
+    text = d.accepted ? 'Đã hoàn tài sản cho hai bên' : 'Lời mời trao đổi đã khép';
+  x.deals = x.deals.filter((order) => order !== d);
   d.members.forEach(({ id }, i) => {
     const w = money(tx, id),
       o = d.gifts[i];
+    delete w.deal;
+    tx.words.set(id, text);
+    // Nothing is held before the answer, and an unanswered invitation must not push receipts out of the book.
+    if (!d.accepted) return;
     receive(tx, id, o);
     w.coins += o.fee;
-    delete w.deal;
     note(tx, id, d.id, 'Đã trả phần giữ');
   });
-  x.deals = x.deals.filter((order) => order !== d);
-  return 'Đã hoàn tài sản cho hai bên';
+  return text;
 }
 function settle(tx: Hall, sale: Listing, refund = false) {
   const x = tx.data.exchange!,
@@ -230,16 +236,36 @@ export async function auditMarket(db: Client, x: Exchange) {
     difference: available + escrow + x.fees - x.issued - refunds,
   };
 }
+/** The sum above reads every character, on the one connection that also saves progress. One result serves a minute of
+ * orders, and each order still has to balance on its own in verifyMarket. A difference is looked at again after a few
+ * seconds, so trade opens soon after it has been put right. */
+export class Books {
+  private due = -Infinity;
+  private difference = 0;
+  async check(db: Client, x: Exchange, now: number) {
+    if (now >= this.due) {
+      this.difference = (await auditMarket(db, x)).difference;
+      this.due = now + (this.difference ? 5000 : 60000);
+    }
+    requireRule(!this.difference, 'Sổ đồng đang đối soát · Ngừng lệnh mới');
+  }
+}
 function deal(tx: Hall, x: Exchange, args: string[]) {
   const { id, now } = tx,
     [op, ref, version, k, n] = args;
-  const d = activity(x, id);
+  let d = activity(x, id);
   if (op === 'start') {
+    // An invitation nobody answered does not bind the one who received it.
+    if (d && !d.accepted && d.members[1].id === id) {
+      cancel(tx, d);
+      d = undefined;
+    }
+    requireRule(!d && !activity(x, ref), 'Một trong hai người đang trao đổi');
     requireRule(
-      !d && !activity(x, ref) && tx.req.close?.includes(ref) && tx.canContact(ref) && tx.here(ref),
+      tx.req.close?.includes(ref) && tx.canContact(ref) && tx.here(ref),
       'Cần hai người ở bến, trong vòng 5 m',
     );
-    check(tx, ref);
+    checkOther(tx, ref);
     contact(tx.get(id), now);
     const peers = [id, ref],
       live = tx.req.live;
@@ -256,7 +282,7 @@ function deal(tx: Hall, x: Exchange, args: string[]) {
       accepted: false,
     };
     x.deals.push(trade);
-    for (const who of peers) money(tx, who).deal = trade.id;
+    money(tx, id).deal = trade.id;
     return 'Đã mời trao đổi';
   }
   requireRule(d && d.id === ref, 'Giao dịch không còn hiệu lực');
@@ -269,6 +295,7 @@ function deal(tx: Hall, x: Exchange, args: string[]) {
     requireRule(i === 1 && !d.accepted, 'Đã nhận lời');
     d.accepted = true;
     d.revision++;
+    money(tx, id).deal = d.id;
     return 'Đã nhận lời';
   }
   requireRule(d.accepted, 'Chờ bên kia nhận lời');
@@ -441,8 +468,9 @@ export function exchange(tx: Hall, cmd: string) {
     l && l.expires > now && l.seller.id !== id && l.format === op && String(l.revision) === b,
     'Tin đã đổi hoặc đã đóng',
   );
-  requireRule(!paused.has(op) && !blocked(tx.get(id), id, tx.get(l.seller.id), l.seller.id), 'Chưa thể giao dịch');
-  check(tx, l.seller.id);
+  requireRule(!paused.has(op), op === 'buy' ? 'Tạm ngừng mua ngay' : 'Tạm ngừng đặt giá');
+  requireRule(!blocked(tx.get(id), id, tx.get(l.seller.id), l.seller.id), 'Chưa thể giao dịch');
+  checkOther(tx, l.seller.id);
   if (op === 'buy') {
     debit(tx, id, l.price);
     l.leader = id;

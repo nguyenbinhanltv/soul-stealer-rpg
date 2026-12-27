@@ -71,6 +71,8 @@ export function scene(h?: Hero) {
   if (!h || !heritage(h)) return 0;
   return h.journey!.story.lamp;
 }
+/** Who got the wick of the first chapter: 0 the dock, 1 thợ Lâm. Shown there from that answer on. */
+export const wick = (h?: Hero) => (h && heritage(h) ? h.journey!.story.choices[0] : undefined);
 export function trophies(h: Hero) {
   const b = heritage(h);
   if (!b) return [];
@@ -121,6 +123,11 @@ export function echoLoot(h: Hero, r: Reward) {
 }
 export function signature(h: Hero) {
   return JSON.stringify([h.active, h.presets[h.active], h.journey?.bench?.refs[h.active], h.journey?.arts?.kits[h.active]]);
+}
+/** A party that does not share one ticket goes on with a new one. The first valve still belongs to this visit. */
+export function carryEcho(h: Hero, from: string, to: string) {
+  const b = heritage(h);
+  if (b?.kiln?.id === from) b.kiln.id = to;
 }
 export function echoRun(h: Hero, id: string, e: Passage, now: number) {
   const b = heritage(h),

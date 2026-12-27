@@ -32,7 +32,12 @@ try {
         for (const el of document.querySelectorAll(
           '.settings__list,.world-panel,.rank__title,.settings__part,.world-row,.world-actions',
         )) {
-          if (el.scrollWidth > el.clientWidth + 3) bad.push([el.className, el.scrollWidth, el.clientWidth]);
+          // The wash behind an action is wider than its words on purpose, so there the buttons themselves are measured.
+          const right = Math.max(0, ...[...el.children].map((c) => c.getBoundingClientRect().right));
+          const wide = el.matches('.world-actions')
+            ? Math.round(right - el.getBoundingClientRect().left)
+            : el.scrollWidth;
+          if (wide > el.clientWidth + 3) bad.push([el.className, wide, el.clientWidth]);
         }
         for (const el of document.querySelectorAll(
           '.world-panel .settings__foot button,.world:not(:has(.world-panel)) .world-actions button',

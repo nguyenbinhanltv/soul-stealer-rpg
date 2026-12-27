@@ -76,6 +76,8 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
       cut: '',
       hits: 0,
       since: -1,
+      camp: -1,
+      kills: 0,
     },
     handCut: false,
     lightStep: false,

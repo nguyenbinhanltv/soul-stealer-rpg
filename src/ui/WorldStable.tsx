@@ -5,6 +5,14 @@ import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 import type { AdventureProps } from './WorldAdventure';
 
+/** What each grade adds. A mount only changes how it looks and waits, and a pet notices a little more. */
+const gains: Record<Mount | Pet, string[]> = {
+  horse: ['Biết cúi đầu chờ chủ', 'Khăn yên màu', 'Ngù đỏ trên trán'],
+  deer: ['Biết cúi đầu chờ chủ', 'Khăn yên màu', 'Ngù đỏ trên trán'],
+  bird: ['Thấy dấu xa hơn 3 m', 'Thấy xa hơn 6 m, chọn được dấu cũ', 'Thấy dấu xa hơn 9 m'],
+  fox: ['Nghe quái xa hơn 4 m', 'Nghe quái xa hơn 8 m', 'Nghe quái xa hơn 12 m'],
+};
+
 export function WorldStable({ hero: h, self, frame, track, send, open }: AdventureProps) {
   const [tab, set] = useState('Thú cưỡi');
   const b = animals(h)!;
@@ -29,7 +37,7 @@ export function WorldStable({ hero: h, self, frame, track, send, open }: Adventu
       <p>
         {riding
           ? 'Nhanh hơn 25% trên đường lớn. Xuống thú khi đánh, rời đường hoặc tới cửa hẹp.'
-          : 'Một chuyến cần 5 phút hoạt động và một lần góp công hạ địch. Bạn đường chỉ dẫn lối.'}
+          : 'Một chuyến là 5 phút hoạt động rồi góp công hạ địch, hoặc một ải phụ bản. Bạn đường chỉ dẫn lối.'}
       </p>
       {riding && b.mount && onRoad(self, frame.area, frame.winter) && !frame.combat && (
         <Button primary onClick={() => send('ride')}>
@@ -53,9 +61,16 @@ export function WorldStable({ hero: h, self, frame, track, send, open }: Adventu
               {active ? ' · Đang chọn' : ''}
             </h3>
             {owned ? (
-              <p>
-                Bậc {grade(b, k)} · {count} {riding ? 'cột mốc' : 'chuyến'} · Mốc {levels(k).join(' / ')}
-              </p>
+              <>
+                <p>
+                  Bậc {grade(b, k)} · {count} {riding ? 'cột mốc' : 'chuyến'} · Mốc {levels(k).join(' / ')}
+                </p>
+                <p>
+                  {grade(b, k) > 0 && 'Đang có · ' + gains[k][grade(b, k) - 1]}
+                  {grade(b, k) > 0 && grade(b, k) < 3 && '. '}
+                  {grade(b, k) < 3 && 'Bậc sau · ' + gains[k][grade(b, k)]}
+                </p>
+              </>
             ) : (
               <p>{hint[k]}</p>
             )}
@@ -76,7 +91,9 @@ export function WorldStable({ hero: h, self, frame, track, send, open }: Adventu
                     Ghim {frame.area === region ? label : 'thuyền'}
                   </Button>
                 ))}
-              {!owned && h.journey?.features.includes('story') && <Button onClick={() => open('story')}>Theo đuổi</Button>}
+              {!owned && h.journey?.features.includes('story') && (
+                <Button onClick={() => open('story')}>Theo đuổi</Button>
+              )}
               {active && dock && <Button onClick={() => act(riding ? 'rest' : 'dismiss')}>Về chuồng</Button>}
               {active && k === 'bird' && grade(b, k) >= 2 && (
                 <Button aria-pressed={b.rare} onClick={() => act('rare')}>

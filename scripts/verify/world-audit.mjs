@@ -42,6 +42,15 @@ export async function checkWallets(db) {
       WHERE (material.value->>'free')::int<0 OR (material.value->>'bound')::int<0
     ) SELECT (SELECT count(*) FROM (SELECT id,code FROM items GROUP BY id,code HAVING count(*)>1 OR code IS NULL) a) AS duplicates,
       (SELECT count(*) FROM negative) AS invalid`);
+    // Every change of pieces, materials or spent stones leaves a receipt with the whole bench.
+    // The hero must still say the same.
+    const {
+      rows: [bench],
+    } = await db.query(`SELECT count(*) AS compared, count(*) FILTER (WHERE
+      (now->'items',now->'waiting',now->'supply',now->'spent') IS DISTINCT FROM
+      (last->'items',last->'waiting',last->'supply',last->'spent')) AS changed
+      FROM world_character c CROSS JOIN LATERAL (SELECT c.hero#>'{journey,bench}' AS now,r.inventory AS last
+        FROM world_receipt r WHERE r.character_id=c.id AND r.inventory?'items' ORDER BY revision DESC LIMIT 1) b`);
     const held =
       x.sales.reduce((sum, l) => sum + (l.leader ? l.price : 0), 0) +
       x.deals.flatMap((d) => d.gifts).reduce((sum, o) => sum + o.coins + o.fee, 0);
@@ -54,6 +63,7 @@ export async function checkWallets(db) {
       Number(totals.conflict) > 0 ||
       Number(inventory.duplicates) > 0 ||
       Number(inventory.invalid) > 0 ||
+      Number(bench.changed) > 0 ||
       Number(log.broken) > 0 ||
       Number(sum.invalid) > 0;
     return {
@@ -67,6 +77,8 @@ export async function checkWallets(db) {
       conflicts: Number(totals.conflict),
       duplicateItems: Number(inventory.duplicates),
       negativeMaterials: Number(inventory.invalid),
+      benches: Number(bench.compared),
+      unexplainedStock: Number(bench.changed),
       index,
       negative: Number(sum.invalid),
       missing: Number(log.broken),

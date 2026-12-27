@@ -3,7 +3,12 @@ import type { FieldEvent, Site } from './journey';
 import { distance, marks } from './shore';
 import { requireRule } from './rules';
 
+/** The order of chapters, side jobs and repeat jobs. Choices, side jobs and records are kept by their place in it, so
+ * whoever moves or inserts one raises this number and rewrites what older saves hold. */
+export const storyVersion = 1;
 export type Story = {
+  /** Missing in saves from before the first change, which all follow version 1. */
+  v?: number;
   choices: number[];
   side: number[];
   oath?: 'boat' | 'bell' | 'later';
@@ -18,8 +23,11 @@ export type Story = {
   hunting: number;
   records: [number, number, number, number];
   lamp: number;
+  /** Blows read after the choice of chapter II. Missing for whoever finished that chapter before it asked for any. */
+  read?: number;
 };
 export const newStory = (): Story => ({
+  v: storyVersion,
   choices: [],
   side: [],
   trees: 0,
@@ -105,9 +113,10 @@ export const repeat = [
   ['Qua mùa', 'Người giữ miếu', 'Hoa tuyết'],
   ['Thử kiếm', 'Thợ Lâm', 'Vết kiếm'],
 ];
-/** The marks of a job open its ten carvings at these counts. Read from `records` alone, so an old save already has
- * the ones it earned and a carving can never be given twice. */
-export const carveAt = [1, 3, 6, 10, 15, 21, 28, 36, 45, 55];
+/** The marks of a job open its fourteen carvings at these counts, never more than five visits apart. Read from `records`
+ * alone, so an old save already has the ones it earned and a carving can never be given twice. New ones go before the
+ * last and may only lower a count, or somebody would lose a line. */
+export const carveAt = [1, 3, 6, 10, 14, 18, 22, 26, 30, 35, 40, 45, 50, 55];
 export const carvings = [
   [
     ['Mắt tre', 'Bà Tầm khắc mắt tre này năm bến mới có một con đò.'],
@@ -119,6 +128,10 @@ export const carvings = [
     ['Gánh muối', 'Gánh muối đầu tiên qua cầu trúc là của mẹ bà.'],
     ['Đèn đò', 'Chiếc đèn này từng tắt ba đêm, rồi không tắt nữa.'],
     ['Rặng trúc', 'Cháy một rặng, mùa sau măng mọc dày gấp đôi.'],
+    ['Sợi lạt', 'Một sợi lạt chẻ đúng thớ buộc được cả con thuyền.'],
+    ['Ấm chè', 'Ấm chè ở bến chưa đêm nào để nguội hẳn.'],
+    ['Nón cũ', 'Chiếc nón treo cửa là của người chưa kịp quay lại.'],
+    ['Bậc đá', 'Bậc đá thứ ba mòn nhất, vì ai cũng ngồi đó đợi đò.'],
     ['Lối về', 'Bà nói ai từng thắp đèn ở bến đều biết lối về.'],
   ],
   [
@@ -131,6 +144,10 @@ export const carvings = [
     ['Người gác', 'Có người gác cầu cả đời chưa rút kiếm trước.'],
     ['Đe nguội', 'Ngày lò nghỉ, thợ Lâm vẫn gõ đe để giữ nhịp.'],
     ['Bóng cầu', 'Lúc đỡ, hãy nhìn vai người, đừng nhìn kiếm.'],
+    ['Bàn chân', 'Nhìn vết chân trên cát là biết ai đã hoảng.'],
+    ['Than hồng', 'Than hồng lâu là than biết chờ gió.'],
+    ['Cán búa', 'Cán búa nhẵn đúng chỗ bàn tay thôi gồng.'],
+    ['Nhịp mưa', 'Mưa trên mái lò, thợ Lâm nghe ra bốn nhịp đỡ.'],
     ['Nét trống', 'Nét cuối để trống. Thợ Lâm bảo đó là phần của con.'],
   ],
   [
@@ -143,6 +160,10 @@ export const carvings = [
     ['Áo tơi', 'Chiếc áo tơi ở cửa dành cho người tới sau.'],
     ['Lông cú', 'Cú trắng về đậu mái miếu vào đêm lặng gió.'],
     ['Mặt hồ', 'Mùa hạ nhìn xuống hồ còn thấy vệt đèn mùa đông.'],
+    ['Vỏ ốc', 'Vỏ ốc trên bậc miếu kể rằng hồ từng dâng tới đây.'],
+    ['Dây chuông', 'Dây chuông đứt hai lần, lần nào cũng có người nối.'],
+    ['Vết sào', 'Vết sào trên đá cho biết mùa cạn năm nào.'],
+    ['Lửa canh', 'Người giữ miếu thức thêm một canh khi hồ nổi gió.'],
     ['Tròn năm', 'Đi đủ bốn mùa mới biết hồ không rộng.'],
   ],
   [
@@ -155,6 +176,10 @@ export const carvings = [
     ['Đáy đe', 'Dưới đáy đe khắc tên từng người học kiếm.'],
     ['Kiếm gãy', 'Thanh kiếm gãy trên vách từng qua cầu trước con.'],
     ['Không tiếng', 'Nhát hay nhất là nhát không ai nghe thấy.'],
+    ['Vỏ gỗ', 'Vỏ kiếm gỗ nứt vì tra vội, không phải vì cũ.'],
+    ['Sợi gân', 'Thép tốt có một đường gân, kiếm bay thẳng nhờ nó.'],
+    ['Bóng lửa', 'Nhìn bóng lửa trên lưỡi là biết kiếm đã chín.'],
+    ['Tay trái', 'Về già, thợ Lâm tập lại từ đầu bằng tay trái.'],
     ['Cất búa', 'Thợ Lâm cất búa, bảo từ nay con tự khắc lấy.'],
   ],
 ];
@@ -177,10 +202,16 @@ export const workReady = (h: Hero, i: number) => repeatGoal(h, i) === journal[re
 export const meet = (target: PointOfInterest, point: Site) =>
   point.area === target.area && distance(point, marks(point.area)[target.id]) <= (target.id === 'dummy' ? 3 : 6);
 
+const blows = 2;
+/** The bridge keeper has chosen what to teach and still has to show it. Nothing on the road waits for this. */
+export const reading = (s: Story) => s.choices.length === 2 && (s.read ?? blows) < blows;
+/** The chapter in hand. The second one is over only once its two blows have been read. */
+export const chapterOf = (s: Story) => (reading(s) ? 1 : s.choices.length);
 export function storyGoal(h: Hero): PointOfInterest | undefined {
   const s = h.journey!.story;
   const has = (q: string) => h.quests.includes(q);
   const n = s.choices.length;
+  if (reading(s)) return shore('camp0', 'Đỡ chuẩn hoặc né đúng · ' + s.read + '/' + blows);
   const part = journal[n];
   if (!part) return;
   if (n === 0 && !has('bamboo')) {
@@ -235,11 +266,15 @@ export function storyLoot(h: Hero, r: Reward) {
   if (r.kind === 'mob' && r.camp === 5) s.reeds = Math.min(3, s.reeds + 1);
   if (r.family && r.kind !== 'late' && r.kind !== 'lesson') s.hunting = Math.min(30, s.hunting + 1);
 }
+// A guard at the dummy is told apart from one in a fight, but it reads the same warning.
+const parries: FieldEvent['kind'][] = ['guard', 'dodge', 'temper'];
 export function relevant(s: Story, e: FieldEvent) {
+  if (reading(s) && parries.includes(e.kind)) return true;
   if (e.kind === 'lure' || e.kind === 'cut') return s.trees < 2;
   if (e.kind === 'guard' && e.place) return s.guards < 5 || (s.places.length < 2 && !s.places.includes(e.place));
   return e.kind === 'light' && !s.crossings;
 }
+/** Returns what to say about it, when that is not plain from the job. */
 export function storyField(s: Story, e: FieldEvent) {
   if (e.kind === 'cut' || e.kind === 'lure') s.trees = Math.min(2, s.trees + 1);
   if (e.kind === 'guard' && e.place) {
@@ -247,6 +282,9 @@ export function storyField(s: Story, e: FieldEvent) {
     if (s.places.length < 2 && !s.places.includes(e.place)) s.places.push(e.place);
   }
   if (e.kind === 'light') s.crossings = 1;
+  if (!reading(s) || !parries.includes(e.kind)) return '';
+  s.read!++;
+  return 'Người gác cầu · ' + (reading(s) ? s.read + '/' + blows : 'Đã đọc được hai đòn');
 }
 export function ending(s: Story) {
   if (!s.choices.length) return '';
@@ -291,6 +329,7 @@ export function tale(h: Hero, p: Site, arg: string) {
     requireRule(n === Number(resolve[1]) && target === part.stop && meet(target, p), 'Còn việc chưa hoàn thành');
     const choice = Number(resolve[2]);
     s.choices.push(choice);
+    if (n === 1) s.read = 0;
     if (n === 5) {
       if (s.pinned === 'story') s.pinned = '';
       s.lamp = s.choices[0] * 2 + choice + 1;

@@ -279,12 +279,24 @@ try {
   docker('exec', tmp, 'pg_dump', '-U', 'postgres', '-Fc', '-f', '/tmp/check.dump', 'postgres');
   docker('exec', tmp, 'createdb', '-U', 'postgres', 'restore_test');
   docker('exec', tmp, 'pg_restore', '-U', 'postgres', '-d', 'restore_test', '--exit-on-error', '/tmp/check.dump');
-  for (const table of ['world_character', 'world_receipt', 'world_gate', 'world_region', 'world_crossing']) {
+  const tables = docker(
+    'exec',
+    tmp,
+    'psql',
+    '-U',
+    'postgres',
+    '-Atc',
+    "SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename LIKE 'world_%' ORDER BY 1",
+  ).split('\n');
+  // Every table, so a new one cannot be left out of a restore unnoticed.
+  for (const table of ['world_character', 'world_receipt', 'world_hall', 'world_hall_log', 'world_identity'])
+    assert(tables.includes(table), 'Missing ' + table);
+  for (const table of tables) {
     const sql = 'SELECT md5(string_agg(row_to_json(t)::text, chr(10) ORDER BY row_to_json(t)::text)) FROM ' + table + ' t';
     const checksum = (name) => docker('exec', tmp, 'psql', '-U', 'postgres', '-Atc', sql, name);
     assert.equal(checksum('postgres'), checksum('restore_test'));
   }
-  console.log('Backup and restore verified');
+  console.log('Backup and restore verified for ' + tables.length + ' tables');
   console.log('World browser and storage checks passed');
 } finally {
   await browser?.close();

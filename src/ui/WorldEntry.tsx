@@ -3,6 +3,7 @@ import '../styles/world.css';
 import { enterLandscape, leaveLandscape } from '../engine/landscape';
 import { VERSION } from '../world/protocol';
 import { Button, KeyHint } from './parts/Button';
+import { useKeyboardInset } from './hooks';
 import { type Control, ControlList } from './parts/ControlList';
 import { Icon } from './parts/icons';
 import { Menu } from './screens/Menu';
@@ -24,6 +25,30 @@ export const exit = () => {
   leaveLandscape();
   location.assign(location.pathname);
 };
+
+const tryKey = 'hk-world-try';
+let lastTry = '';
+/** Making or restoring a fighter keeps one name until it has worked, also across a reload. When only the reply was
+ * lost, the server knows the same try again and answers with the same fighter, even if the code is spent. */
+function tryId() {
+  try {
+    lastTry ||= sessionStorage.getItem(tryKey) ?? '';
+    lastTry ||= crypto.randomUUID();
+    sessionStorage.setItem(tryKey, lastTry);
+  } catch {
+    /* Without storage it lasts as long as this page. */
+    lastTry ||= crypto.randomUUID();
+  }
+  return lastTry;
+}
+function endTry() {
+  lastTry = '';
+  try {
+    sessionStorage.removeItem(tryKey);
+  } catch {
+    /* Nothing was kept. */
+  }
+}
 
 type Traveler = { name: string; rank?: string; xp: number; area: string };
 type Account = {
@@ -49,6 +74,7 @@ export default function WorldEntry({
   touch: boolean;
   join: () => void;
 }) {
+  useKeyboardInset();
   const [account, setAccount] = useState<Account>();
   const [message, say] = useState(
       new URLSearchParams(location.search).has('login') ? 'Đăng nhập chưa hoàn tất. Bạn có thể thử lại.' : '',
@@ -133,6 +159,7 @@ export default function WorldEntry({
               : {
                   ...Object.fromEntries(new FormData(e.currentTarget)),
                   action: restore ? 'restore' : undefined,
+                  attempt: tryId(),
                 },
         ),
       });
@@ -140,7 +167,8 @@ export default function WorldEntry({
       if (controller.signal.aborted) return;
       if (!res.ok) {
         leaveLandscape();
-        if (res.status === 401 && account.name) {
+        // Someone is signed in after all, or no longer. Ask again who it is before offering a button.
+        if (res.status === 409 || (res.status === 401 && account.name)) {
           setAccount(undefined);
           retry((n) => n + 1);
         }
@@ -148,10 +176,15 @@ export default function WorldEntry({
         setBusy(false);
         return;
       }
+      endTry();
     } catch {
       if (controller.signal.aborted) return;
       leaveLandscape();
-      say('Không thể kết nối đến bến');
+      say(
+        restore && !account.name
+          ? 'Chưa nhận được trả lời. Thử lại ngay, mã này vẫn dùng được.'
+          : 'Không thể kết nối đến bến',
+      );
       setBusy(false);
       return;
     } finally {

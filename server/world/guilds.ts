@@ -2,10 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { requireRule } from '../../src/world/rules';
 import {
   guildName,
+  helped,
   notices,
   projectGoal,
   projects,
-  reachable,
+  permitted,
   contact,
   social,
   type Guild,
@@ -18,14 +19,39 @@ import type { Hall } from './hall';
 
 const day = 86400000;
 const member = (tx: Hall, id: string, rank: number): GuildMember => ({ ...tx.peer(id), rank, since: tx.now, points: 0 });
-function entry(g: Guild, text: string, now: number) {
-  g.log.unshift(new Date(now).toISOString().slice(0, 10) + ' · ' + text);
-  g.log.length = Math.min(36, g.log.length);
+const dated = (text: string, now: number) => new Date(now).toISOString().slice(0, 10) + ' · ' + text;
+// Anybody can add these again and again, so they make room before a line about who joined, left or took over.
+const routine = new RegExp(
+  ' góp (\\d+ điểm|bản trưng bày .+)$|Giữ đèn · .+ · Đã hủy$| đổi chức của | · (' + notices.join('|') + ')$',
+);
+export function record(g: Guild, line: string) {
+  g.log.unshift(line);
+  while (g.log.length > 36) {
+    const old = g.log.findLastIndex((l) => routine.test(l));
+    g.log.splice(old > 0 ? old : -1, 1);
+  }
+}
+export function entry(g: Guild, text: string, now: number) {
+  record(g, dated(text, now));
   return text;
 }
+/** One line a day for each giver. */
+function gift(g: Guild, m: GuildMember, n: number, now: number) {
+  const day = dated('', now),
+    line = (sum: number) => day + m.name + ' góp ' + sum + ' điểm';
+  const before = m.gave?.day === day ? m.gave.n : 0,
+    at = before ? g.log.indexOf(line(before)) : -1;
+  if (at >= 0) g.log.splice(at, 1);
+  m.gave = { day, n: before + n };
+  record(g, line(before + n));
+}
+/** What a hero shows of the guild when nobody has the book open. */
 function set(tx: Hall, g: Guild, m: GuildMember) {
   const s = tx.friends(m.id);
-  s.guild = { id: g.id, rank: m.rank, since: m.since };
+  s.guild = { id: g.id, rank: m.rank, since: m.since, crest: g.crest, stage: g.stage, closing: g.closing };
+}
+function announce(tx: Hall, g: Guild, text: string) {
+  for (const m of g.members) tx.words.set(m.id, text);
 }
 function transfer(tx: Hall, g: Guild) {
   const next = g.members.find((m) => m.id === g.successor?.id),
@@ -44,6 +70,7 @@ export function maintainGuilds(tx: Hall) {
   for (const g of tx.data.guilds) {
     if (g.closing && g.closing <= tx.now) {
       for (const m of g.members) delete tx.friends(m.id).guild;
+      announce(tx, g, 'Bang ' + g.name + ' đã giải tán · Kỷ vật vẫn là của bạn');
       tx.data.guilds = tx.data.guilds.filter((x) => x !== g);
       continue;
     }
@@ -75,7 +102,8 @@ export function guildAction(tx: Hall, cmd: string) {
     requireRule(
       !['close', 'offer', 'elect', 'agree'].includes(op) &&
         !(['leave', 'expel'].includes(op) && war.squads.flat().includes(op === 'leave' ? id : who)),
-      'Rút hoặc hủy lịch giữ đèn trước',
+      // From the appointed time on, nobody can withdraw or cancel any more.
+      now < war.at ? 'Rút hoặc hủy lịch giữ đèn trước' : 'Đợi trận giữ đèn khép lại',
     );
   const eligible = (id: string) => {
     const h = tx.get(id);
@@ -138,7 +166,7 @@ export function guildAction(tx: Hall, cmd: string) {
       g.invited = g.invited.filter((m) => m !== id);
       return 'Đã rút đơn';
     }
-    requireRule(tx.canContact(g.owner), 'Chưa thể liên hệ');
+    requireRule(permitted(h, id, tx.get(g.owner), g.owner, now), 'Chưa thể liên hệ');
     if (op === 'join') {
       requireRule(g.invited.includes(id), 'Lời mời đã hết');
       return admit(g, id);
@@ -179,6 +207,8 @@ export function guildAction(tx: Hall, cmd: string) {
       requireRule(g.closing, 'Chưa yêu cầu giải tán');
       delete g.closing;
     }
+    for (const m of g.members) set(tx, g, m);
+    announce(tx, g, 'Bang ' + g.name + (g.closing ? ' sẽ giải tán sau 72 giờ' : ' không giải tán nữa'));
     return entry(g, g.closing ? 'Chờ giải tán trong 72 giờ' : 'Đã hủy giải tán', now);
   }
   if (op === 'leave' || op === 'expel') {
@@ -207,7 +237,7 @@ export function guildAction(tx: Hall, cmd: string) {
   if (op === 'accept' || op === 'deny') {
     requireRule(staff && g.requests.some((r) => r.id === who), 'Không còn đơn hoặc không có quyền');
     if (op === 'accept') {
-      requireRule(reachable(h, id, tx.get(who), who, now), 'Không thể liên hệ');
+      requireRule(permitted(h, id, tx.get(who), who, now), 'Không thể liên hệ');
       return admit(g, who);
     }
     g.requests = g.requests.filter((r) => r.id !== who);
@@ -222,6 +252,7 @@ export function guildAction(tx: Hall, cmd: string) {
   }
   if (op === 'notice') {
     requireRule(staff && /^[0-5]$/.test(who), 'Cần quyền phó bang');
+    requireRule(g.message !== +who, 'Lời nhắn này đang treo');
     g.message = +who;
     return entry(g, me.name + ' · ' + notices[g.message], now);
   }
@@ -267,20 +298,27 @@ export function guildAction(tx: Hall, cmd: string) {
       n = 1;
     }
     requireRule(n, 'Chọn việc đóng góp');
+    const shares = g.members.map((m) => helped(g, m));
+    g.members.forEach((m, i) => (m.work = shares[i]));
+    me.work! += n;
     me.points += n;
     g.points += n;
-    let note = me.name + ' góp ' + n + ' điểm';
-    if (g.points >= projectGoal(g.stage)) {
-      g.points -= projectGoal(g.stage);
-      const name = projects[g.stage++];
-      for (const m of g.members)
-        if (m.points > 0) {
-          const earned = tx.friends(m.id).earned;
-          if (!earned.includes(name)) earned.push(name);
-        }
-      note += ' · Hoàn thành ' + name;
+    gift(g, me, n, now);
+    const note = me.name + ' góp ' + n + ' điểm';
+    if (g.points < projectGoal(g.stage)) return note;
+    g.points -= projectGoal(g.stage);
+    const done = 'Hoàn thành ' + projects[g.stage];
+    announce(tx, g, 'Bang ' + g.name + ' · ' + done);
+    for (const m of g.members) {
+      const { earned } = tx.friends(m.id);
+      if (m.work && !earned.includes(projects[g.stage])) earned.push(projects[g.stage]);
+      m.work = 0;
     }
-    return entry(g, note, now);
+    // What the last gift had left over already belongs to the next work.
+    if (g.points) me.work = g.points;
+    g.stage++;
+    for (const m of g.members) set(tx, g, m);
+    return note + ' · ' + entry(g, done, now);
   }
   requireRule(false, 'Thao tác bang không hợp lệ');
 }

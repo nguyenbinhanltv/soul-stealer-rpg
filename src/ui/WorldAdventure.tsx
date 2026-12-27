@@ -1,4 +1,5 @@
 import type { Hero } from '../world/build';
+import { enabled, type Feature } from '../world/journey';
 import type { Frame, Pose } from '../world/protocol';
 import { WorldHeritage } from './WorldHeritage';
 import { WorldTeaching } from './WorldTeaching';
@@ -32,6 +33,8 @@ export const chapters = {
   professions: 'Sổ nghề',
 };
 export type Page = keyof typeof chapters;
+/** Pages that read what is only there while a feature is on. It can go off while the page is open. */
+const needs: Partial<Record<Page, Feature>> = { plan: 'realm', merits: 'realm', realm: 'realm', stable: 'pets' };
 export type AdventureProps = {
   hero: Hero;
   hall?: import('../world/community').HallView;
@@ -39,9 +42,15 @@ export type AdventureProps = {
   self: Pose;
   send: (s: string) => void;
   track: (id: string) => void;
-  open: (page: Page | 'forge') => void;
+  open: (page: Page | 'forge' | 'map') => void;
+  /** A command that is saved is still on its way. */
+  busy?: boolean;
+  /** Where the page starts when it was not opened from its own list. */
+  tab?: string;
 };
 export function WorldAdventure({ page, ...args }: AdventureProps & { page: Page }) {
+  const need = needs[page];
+  if (need && !enabled(args.hero, need)) return <p>{chapters[page]} đang tạm nghỉ.</p>;
   if ((page === 'workshop' || page === 'professions') && args.hero.journey?.bench)
     return <WorldWorkshop {...args} jobsFirst={page === 'professions'} />;
   if (page === 'plan') return <WorldPlan {...args} />;

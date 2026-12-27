@@ -7,10 +7,10 @@ import { newRuns, type RunBook } from './runs';
 import { newLog, type HuntLog } from './expedition';
 import { animals, newStable, stable, keep, type Mount, type Stable } from './animals';
 import { newArts, walkArt, type Arts } from './arts';
-import { syncBench, work, type Bench } from './workshop';
+import { checkPrices, syncBench, work, type Bench } from './workshop';
 import { newStory, relevant, storyField, tale, type Story } from './story';
 import type { Hero } from './build';
-import { newBook, doors, proof, confirmDoor, type RealmBook } from './progression';
+import { combatMarks, confirmDoor, doors, fought, newBook, proof, type Door, type RealmBook } from './progression';
 import { answerTrial } from './realmTrials';
 import { requireRule } from './rules';
 import { meritCommand, newMerits, type Merits } from './merits';
@@ -58,6 +58,9 @@ export function unlock(h: Hero, flags: Feature[], inherited: number) {
   if (!flags.length && !h.journey) return;
   const j = (h.journey ??= { schema: 1, book: newBook(inherited), story: newStory(), features: [], active: false });
   j.active = flags.includes('realm');
+  // Another feature may have been opened first. The untouched book then still holds no inheritance.
+  if (j.active && inherited && !j.book.inherited && !j.book.passed && doors.every((d) => !j.book.trials[d.id].steps.length))
+    j.book = newBook(inherited);
   j.features = flags;
   j.story ??= newStory();
   if (j.active) j.merits ??= newMerits();
@@ -79,45 +82,65 @@ export type FieldEvent = {
   place?: string;
   mount?: Mount;
   winter?: boolean;
-  kind: 'guard' | 'cut' | 'lure' | 'reply' | 'light' | 'temper' | 'visit';
+  kind: 'guard' | 'dodge' | 'cut' | 'lure' | 'reply' | 'light' | 'temper' | 'visit';
 };
+/** The deeds that answer each form of a door, in the order of its hints. */
+const answers: Record<Door, FieldEvent['kind'][][]> = {
+  bamboo: [['cut', 'lure']],
+  rhythm: [['reply'], ['reply']],
+  return: [['lure'], ['reply'], ['light']],
+};
+/** The door whose next form this deed passes. */
 export function fieldStep(h: Hero, e: FieldEvent) {
   const j = h.journey;
   if (!j?.active) return;
-  const b = j.book;
-  const a = b.trials;
-  if ((e.kind === 'cut' || e.kind === 'lure') && !a.bamboo.steps.length) return doors[0];
-  if (e.kind === 'reply' && b.passed >= 1 && a.rhythm.steps.length < 2) return doors[1];
-  if (b.passed >= 2 && ['lure', 'reply', 'light'][a.return.steps.length] === e.kind) return doors[2];
+  const { passed, trials } = j.book;
+  return doors.find((d, i) => i <= passed && answers[d.id][trials[d.id].steps.length]?.includes(e.kind));
+}
+/** The first form this deed can still mark, out of those that were passed at the dummy. */
+export function fieldMark(h: Hero, e: FieldEvent) {
+  const j = h.journey;
+  if (!j?.active) return;
+  for (const door of doors) {
+    const form = answers[door.id].findIndex(
+      (kinds, i) => kinds.includes(e.kind) && i < j.book.trials[door.id].steps.length && !fought(j.book, door.id, i),
+    );
+    if (form >= 0) return { door, form };
+  }
+}
+function wantsTemper(h: Hero) {
+  const b = h.journey?.bench;
+  return !!(
+    enabled(h, 'gear') &&
+    b &&
+    b.items.some(
+      (x) =>
+        x.level >= 8 &&
+        (!b.proof || (x.level === 9 && !b.badges.includes(x.id))) &&
+        (b.refs[h.active].weapon?.id === x.id || b.refs[h.active].charm?.id === x.id),
+    )
+  );
 }
 export function wantsField(h: Hero, e: FieldEvent) {
   if (e.kind === 'visit') {
     const b = animals(h);
     return !!(e.mount && e.place && b?.mount === e.mount && !b.visits[e.mount].includes(e.place));
   }
-  if (e.kind === 'temper') {
-    const b = h.journey?.bench;
-    return !!(
-      enabled(h, 'gear') &&
-      b &&
-      b.items.some(
-        (x) =>
-          x.level >= 8 &&
-          (!b.proof || (x.level === 9 && !b.badges.includes(x.id))) &&
-          (b.refs[h.active].weapon?.id === x.id || b.refs[h.active].charm?.id === x.id),
-      )
-    );
-  }
-  return wantsEcho(h, e) || !!fieldStep(h, e) || (enabled(h, 'story') && relevant(h.journey!.story, e));
+  return (
+    (e.kind === 'temper' && wantsTemper(h)) ||
+    wantsEcho(h, e) ||
+    !!(fieldStep(h, e) ?? fieldMark(h, e)) ||
+    (enabled(h, 'story') && relevant(h.journey!.story, e))
+  );
 }
 export function applyField(h: Hero, e: FieldEvent) {
-  const gate = fieldStep(h, e);
   requireRule(h.journey && wantsField(h, e), 'Thế này đã lưu');
   if (e.kind === 'visit') {
     const count = h.journey.stable!.visits[e.mount!].push(e.place!);
     return stable[e.mount!] + ' · Cột mốc thứ ' + count;
   }
-  if (e.kind === 'temper') {
+  const said: string[] = [];
+  if (e.kind === 'temper' && wantsTemper(h)) {
     const b = h.journey.bench!;
     b.proof = true;
     for (const x of b.items)
@@ -127,15 +150,25 @@ export function applyField(h: Hero, e: FieldEvent) {
         (b.refs[h.active].weapon?.id === x.id || b.refs[h.active].charm?.id === x.id)
       )
         b.badges.push(x.id);
-    return 'Đỡ chuẩn · Đã hoàn thành bài thử rèn';
+    said.push('Đỡ chuẩn · Đã hoàn thành bài thử rèn');
   }
-  if (enabled(h, 'story')) storyField(h.journey.story, e);
-  const memory = echoField(h, e);
-  if (memory && !gate) return memory;
-  if (!gate) return e.kind === 'light' ? 'Đã qua hồ' : e.kind === 'guard' ? 'Bình tâm · Đỡ chuẩn' : 'Trúc cháy · Đã hạ tre';
-  const trial = h.journey.book.trials[gate.id];
-  proof(h.journey.book, gate.id, trial.steps.length, 'field');
-  return gate.name + ' · Thực chiến ' + trial.steps.length + '/' + gate.hints.length;
+  const { book, story } = h.journey;
+  const gate = fieldStep(h, e),
+    mark = gate ? undefined : fieldMark(h, e);
+  if (gate) proof(book, gate.id, book.trials[gate.id].steps.length, 'field');
+  if (mark) ((book.field ??= {})[mark.door.id] ??= []).push(mark.form);
+  const door = gate ?? mark?.door;
+  if (door) {
+    const { done, need } = combatMarks(book, door.id),
+      ready = gate && book.trials[door.id].steps.length === need;
+    said.push(door.name + (ready ? ' · Đã qua bài' : '') + ' · Thực chiến ' + done + '/' + need);
+  }
+  if (enabled(h, 'story')) said.push(storyField(story, e));
+  said.push(echoField(h, e));
+  return (
+    said.filter(Boolean).join(' · ') ||
+    (e.kind === 'light' ? 'Đã qua hồ' : e.kind === 'guard' ? 'Bình tâm · Đỡ chuẩn' : 'Trúc cháy · Đã hạ tre')
+  );
 }
 export function journeyCommand(hero: Hero, site: Site, command: string, now: number) {
   const j = hero.journey;
@@ -145,7 +178,7 @@ export function journeyCommand(hero: Hero, site: Site, command: string, now: num
   if (command.startsWith('memory:')) return memoryCommand(hero, site, command.slice(7), now);
   if (enabled(hero, 'pets') && command.startsWith('pet:')) return keep(hero, site, command.slice(4));
   if (enabled(hero, 'arts') && command.startsWith('art:')) return walkArt(hero, site, command.slice(4));
-  if (enabled(hero, 'gear') && command.startsWith('shop:')) return work(hero, site, command.slice(5), now);
+  if (enabled(hero, 'gear') && command.startsWith('shop:')) return work(hero, site, checkPrices(command.slice(5)), now);
   if (enabled(hero, 'story') && command.startsWith('story:')) return tale(hero, site, command.slice(6));
   if (command.startsWith('door:')) {
     requireRule(near(places.shrine, 8), 'Đến bia đá để phá cảnh');

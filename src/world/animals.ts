@@ -31,6 +31,8 @@ export function animals(h: Hero) {
 export const levels = (kind: Mount | Pet) => (kind === 'bird' || kind === 'fox' ? [5, 20, 60] : [3, 9, 18]);
 export const ticksFor = (b: Stable, k: Mount | Pet) => (k === 'bird' || k === 'fox' ? b.trips[k] : b.visits[k].length);
 export const grade = (b: Stable, k: Mount | Pet) => levels(k).filter((n) => ticksFor(b, k) >= n).length;
+/** How far a pet notices things. Practice widens it a little. It only tells what the map or the owner's book shows. */
+export const tipRange = (b: Stable, k: Pet) => (k === 'bird' ? 18 + 3 * grade(b, k) : 50 + 4 * grade(b, k));
 export const hint = {
   horse: 'Xong chương III, tìm dấu vó ở cầu trúc rồi gặp cô Vân bên thuyền.',
   deer: 'Hoàn tất việc phụ chương IV và mang dây cương tới miếu.',
@@ -101,10 +103,11 @@ export type AnimalRow = [id: string, mount: Mount | null, pet: Pet | null, rank:
 export function companionTip(h: Hero, p: Point, area: Area, active: number[], now: number) {
   const b = animals(h);
   if (!b?.pet) return;
+  const far = tipRange(b, b.pet);
   if (b.pet === 'bird' && h.journey?.bench && h.journey.features.includes('jobs')) {
     const due = h.journey.bench.due;
     const candidates = deposits.flatMap((d, i) =>
-      d.area === area && !(due[i] > now) && distance(p, marks(area)[d.id]) <= 18 ? [{ ...d, found: !!due[i] }] : [],
+      d.area === area && !(due[i] > now) && distance(p, marks(area)[d.id]) <= far ? [{ ...d, found: !!due[i] }] : [],
     );
     const first = candidates.sort(
       (a, b1) =>
@@ -115,7 +118,7 @@ export function companionTip(h: Hero, p: Point, area: Area, active: number[], no
   }
   if (b.pet === 'fox' && area === 'shore') {
     const id = active
-      .filter((i) => camps[i] && distance(p, camps[i]) < 50)
+      .filter((i) => camps[i] && distance(p, camps[i]) < far)
       .sort((i, j) => distance(p, camps[i]) - distance(p, camps[j]))[0];
     if (id !== undefined) return 'Cáo trúc · ' + marks(area)['camp' + id].label + ' còn quái';
   }

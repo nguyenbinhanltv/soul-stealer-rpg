@@ -13,13 +13,14 @@ type Contender = {
   side: Side;
   target: string;
   blade: Family;
+  touch?: boolean;
   cast: boolean;
   shield: number;
   dash: Point;
   lastHit: number;
   joined: boolean;
 };
-export type Entrant = { id: string; name: string; blade: Family; auto: boolean; session: boolean };
+export type Entrant = { id: string; name: string; blade: Family; touch?: boolean; auto: boolean; session: boolean };
 const alive = (p: Fighter) => p.hp > 0 && !p.dead;
 export class Spar {
   readonly z: Zone;
@@ -56,6 +57,7 @@ export class Spar {
       this.fighters.set(a.id, {
         p,
         blade: a.blade,
+        touch: a.touch,
         side,
         cast: false,
         target: '',
@@ -121,6 +123,8 @@ export class Spar {
       war: !!this.banner,
       guilds: this.banner?.guilds,
       members: members.map((a) => ({ id: a.p.id, name: a.p.name })),
+      blades: members.map((a) => a.blade),
+      touch: members.map((a) => a.touch ?? null),
       score: this.score,
       winner,
       forfeited,

@@ -4,6 +4,7 @@ import { Rooms } from './rooms';
 import { beginHunt, directHunt, stopHunt } from './autoHunt';
 import { enabled, type Site } from '../../src/world/journey';
 import { animals, onRoad } from '../../src/world/animals';
+import { dropTicket, type Dungeon } from '../../src/world/runs';
 import { placeWard } from '../../src/world/arts';
 import { startWalk, steer } from '../../src/world/navigation';
 import { clockMs } from './timing';
@@ -33,7 +34,9 @@ export type Instruction =
   | { op: 'limit'; value: boolean }
   | { op: 'settled' };
 export type Question =
-  { op: 'freeze'; ids: string[]; ticket: string } | { op: 'stage'; trip: Crossing; accounts: Account[] } | { op: 'flush' };
+  | { op: 'freeze'; ids: string[]; ticket: string }
+  | { op: 'stage'; trip: Crossing; accounts: Account[] }
+  | { op: 'flush' };
 export type Update = {
   duel?: boolean;
   id: string;
@@ -53,7 +56,7 @@ export type RegionEvent =
       positions: Positions;
       blocking: boolean;
     }
-  | { op: 'notice'; id: string; message: string }
+  | { op: 'notice'; id: string; message: string; refused?: true }
   | {
       op: 'command';
       id: string;
@@ -67,6 +70,8 @@ export type RegionEvent =
 
 export function mutation(action: string, quest?: string) {
   return (hero: Hero) => {
+    const kind = /^run:drop:(kiln|palace)$/.exec(action)?.[1];
+    if (kind) return dropTicket(hero, kind as Dungeon, Date.now());
     if (!quest) return craft(hero, action === 'lantern' ? 'shrine' : action);
     requireRule(!hero.quests.includes(action), 'Đã hoàn thành');
     flag(hero, action);
@@ -114,6 +119,8 @@ export class Region {
   private paused = false;
   private limited = false;
   private waiting = false;
+  /** Asked for while a win was being written. Answered right after it, or the button would seem to do nothing. */
+  private held: Instruction[] = [];
   private stopped = false;
   private tickCount = 0;
   private readonly limit: number;
@@ -250,6 +257,7 @@ export class Region {
     }
     if (m.op === 'settled') {
       this.waiting = false;
+      for (const asked of this.held.splice(0)) this.handle(asked);
       return;
     }
     if (m.op === 'release') {
@@ -294,14 +302,7 @@ export class Region {
         equip(actor, m.hero);
     } else if (m.op === 'sync') c.interest.clear();
     else if (m.op === 'latency') p.latency = m.ticks;
-    else if (
-      this.waiting &&
-      p.trip &&
-      ((m.op === 'action' && m.request.epoch === c.epoch) ||
-        (m.op === 'input' && (m.data.keys || Math.hypot(m.data.x, m.data.z) > 0.1)))
-    )
-      stopHunt(z, p, 'Đã dừng');
-    else if (!c.frozen && !this.stopped && !this.paused && !this.waiting && p.session) {
+    else if (!c.frozen && !this.stopped && !this.paused && p.session) {
       if (m.op === 'input') {
         const d = m.data;
         if (d.keys || Math.hypot(d.x, d.z) > 0.1) {
@@ -312,11 +313,16 @@ export class Region {
         p.lastInput = z.t;
         c.seq = m.seq;
       } else if (m.op === 'action' && m.request.epoch === c.epoch) {
+        if (this.waiting) {
+          stopHunt(z, p, 'Đã dừng');
+          this.held.push(m);
+          return;
+        }
         try {
           this.action(c, m.request, m.party);
         } catch (e) {
           if (!(e instanceof RuleError)) throw e;
-          this.emit({ op: 'notice', id: p.id, message: e.message });
+          this.emit({ op: 'notice', id: p.id, message: e.message, refused: true });
         }
       }
     }
@@ -346,22 +352,29 @@ export class Region {
     requireRule(!this.versus.playing(p.id), 'Đang giao đấu');
     if (arg.startsWith('hall:')) {
       requireRule(
-        !c.parked &&
-          (/^hall:read(:|$)/.test(arg) ||
-            arg.startsWith('hall:safe:') ||
-            (!this.rooms.occupied(p.id) && !p.dead && p.hp > 0 && p.combat <= z.t)),
+        /^hall:read(:|$)/.test(arg) ||
+          arg.startsWith('hall:safe:') ||
+          (!this.rooms.occupied(p.id) && !p.dead && p.hp > 0 && p.combat <= z.t),
         'Trở về bến sau khi rời trận',
       );
+      // Trouble in a dungeon can be named on the spot. A block ends the shared team at once, while the fight that is on
+      // goes on for everybody, and the two are not matched for the next stage.
+      const mates = this.rooms.mates(p.id);
       const active = [...z.people.values()].filter((m) => m.session && !m.dead && !m.trip);
       const dock = active
         .filter((m) => z.area === 'shore' && m.combat <= z.t && distance(m, origin) < 14 && !this.rooms.occupied(m.id))
         .map((m) => m.id);
-      const near = active.filter((m) => m.id !== p.id && distance(m, p) <= 32).map((m) => m.id);
+      const near = mates ?? active.filter((m) => m.id !== p.id && distance(m, p) <= 32).map((m) => m.id);
       const close = active.filter((m) => m.id !== p.id && distance(m, p) <= 5 && dock.includes(m.id)).map((m) => m.id);
       this.emit({ op: 'command', id: p.id, request: d, owner: c.owner, hall: { dock, near, close } });
       return;
     }
     requireRule(!p.hero.journey?.wallet?.deal, 'Kết thúc trao đổi trước');
+    if (arg.startsWith('run:drop:')) {
+      requireRule(this.rooms.idle(p.id), 'Hãy đứng ở Bến Đèn, ngoài hàng chờ và giao tranh');
+      this.emit({ op: 'command', id: p.id, owner: c.owner, request: d });
+      return;
+    }
     if (arg.startsWith('run:') || c.parked) return this.rooms.action(p.id, arg, party);
     requireRule(!this.rooms.occupied(p.id), 'Rời hàng chờ trước');
     if (arg.startsWith('trip:')) return beginHunt(z, p, arg);
@@ -399,8 +412,9 @@ export class Region {
     requireRule(z.t >= p.combat, 'Hãy thoát giao tranh trước');
     const h = p.hero;
     if (arg.startsWith('ward:')) {
-      requireRule(z.area !== 'lake' || !['ward:ice', 'ward:crossing'].includes(arg), 'Chọn cọc xa cửa hẹp');
-      p.artState.ward = placeWard(h, { area: z.area, x: p.x, z: p.z }, arg.slice(5), z.t, HZ);
+      const [, post, end] = arg.split(':');
+      requireRule(z.area !== 'lake' || !['ice', 'crossing'].includes(post), 'Chọn cọc xa cửa hẹp');
+      p.artState.ward = placeWard(h, { area: z.area, x: p.x, z: p.z }, post, z.t, HZ, end);
       note('Trấn Lộ · 30 giây');
       return;
     }

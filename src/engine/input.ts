@@ -233,7 +233,8 @@ export class InputController {
     const target = menu.contains(document.activeElement) ? (document.activeElement as HTMLElement) : menu;
     const send = (key: string) => target.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true, cancelable: true }));
     if (step) send(step);
-    if (pad.pressed('east')) send('Escape');
+    // A page of the open world may be asking about a price, so there this button only closes, as its hint says.
+    if (pad.pressed('east') || (pad.pressed('start') && menu.matches('.world-page'))) send('Escape');
     else if (pad.pressed('south')) target.click();
     else if (pad.pressed('start')) menu.querySelector<HTMLElement>('.button--primary')?.click();
   }

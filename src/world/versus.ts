@@ -15,6 +15,9 @@ export type Match = {
   war: boolean;
   guilds?: [string, string];
   members: Peer[];
+  /** In the order of the members, to judge the balance later. Missing in older records, null for an older client. */
+  blades?: Family[];
+  touch?: (boolean | null)[];
   score: [number, number];
   winner: Side | null;
   forfeited?: string;
@@ -45,7 +48,16 @@ export type DuelView = {
   lights: (Point & { owner: Side | null })[];
   respawn: number;
 };
-export type ChallengeView = { from?: Peer; out?: string; flag?: boolean; ready?: number; peers: Peer[] };
+export type ChallengeView = {
+  from?: Peer;
+  out?: string;
+  flag?: boolean;
+  ready?: number;
+  /** Signed fighters who are here but not ready, and how many are not here at all. */
+  waiting?: string[];
+  away?: number;
+  peers: Peer[];
+};
 export function readyToFight(h: Hero, now: number) {
   const j = h.journey;
   return !!(

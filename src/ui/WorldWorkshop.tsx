@@ -7,22 +7,29 @@ import {
   gearNames,
   jobGrades,
   jobs,
+  linePrice,
   lot,
   nodesAt,
+  orderSkill,
   quality,
+  restLeft,
   slotOf,
   stock,
+  tariff,
   techniques,
   total,
   upgrade,
   usedBy,
+  wideHelps,
   work,
   type Item,
   type Material,
 } from '../world/workshop';
 import { resolveHero, type Hero } from '../world/build';
 import { enabled } from '../world/journey';
+import { orderPoints } from '../world/market';
 import { distance, marks, places } from '../world/shore';
+import { serverNow } from '../net/world';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 import type { AdventureProps } from './WorldAdventure';
@@ -34,6 +41,7 @@ const describe = (h: Hero) => {
 };
 const model = (it: Item) => gearNames[it.model] + ' +' + it.level + (it.id === it.model ? '' : ' · ' + it.id.slice(1));
 const sets = ['I', 'II', 'III'];
+const linePrices = { free: 'miễn phí', paper: '1 bản khắc', ash: '30 tro' };
 const names = Object.keys(stock) as Material[];
 type Offer = { cmd: string; name: string; rev: number };
 export function WorldWorkshop({
@@ -55,12 +63,12 @@ export function WorldWorkshop({
   const idx = jobs.indexOf(selected);
   const can = canWork(h),
     ready = frame.area === 'shore' && distance(self, places.forge) <= 12 && !frame.combat;
-  const now = Date.now(),
+  const now = serverNow(),
     here = { ...self, area: frame.area },
     node = nodesAt(here);
   const usable = ready && can;
   const n = Number(count);
-  const act = (arg: string) => send('path:shop:' + arg);
+  const act = (arg: string) => send('path:shop:' + arg + '@' + tariff);
   useEffect(() => {
     if (offer && (h.version !== offer.rev || frame.combat || frame.dead || !ready)) ask(undefined);
   }, [offer, h.version, ready, frame.combat, frame.dead]);
@@ -72,6 +80,9 @@ export function WorldWorkshop({
   const pointing = (id: string, label: string) => <Button onClick={() => track(id)}>Ghim {label}</Button>;
   const quantity = (
     <Choice className="choice--words" label="Số lượng" value={count} onChange={size} options={options(['1', '5', '10'])} />
+  );
+  const wideNote = (
+    <p>Lưỡi rộng chỉ đổi nhát quét của Đột phá II.{wideHelps(h) ? '' : ' Chưa có tác dụng với bộ này.'}</p>
   );
   const inventory = (
     <p>
@@ -112,6 +123,7 @@ export function WorldWorkshop({
                 <p>Sau · {describe(copy)}</p>
               </>
             )}
+            {offer.cmd.endsWith(':wide') && wideNote}
             {offer.cmd.startsWith('melt') && <p>Tháo vĩnh viễn. Chỉ nhận lại một phôi khóa.</p>}
           </>
         )}
@@ -229,9 +241,11 @@ export function WorldWorkshop({
                   {frame.area === 'shore' && pointing('dummy', 'hình nhân')}
                 </>
               )}
+              {it.level >= 3 && slotOf(it.model) === 'weapon' && wideNote}
               {it.level >= 3 &&
                 it.lines.map((tone, i) => {
-                  const line = slotOf(it.model) === 'weapon' ? 'wide' : 'light';
+                  const line = slotOf(it.model) === 'weapon' ? 'wide' : 'light',
+                    next = tone === 'plain' ? line : 'plain';
                   return (
                     <div key={i} className="world-recipe">
                       <p>
@@ -242,10 +256,8 @@ export function WorldWorkshop({
                       {usable && (
                         <div className="world-row">
                           {offerFor(
-                            'line:' + id + ':' + i + ':' + (tone === 'plain' ? line : 'plain'),
-                            (tone === 'plain' ? 'Khắc' : 'Bỏ nét') +
-                              ' · ' +
-                              (total(b, 'inscription') ? '1 bản khắc' : '30 tro'),
+                            'line:' + id + ':' + i + ':' + next,
+                            (tone === 'plain' ? 'Khắc' : 'Bỏ nét') + ' · ' + linePrices[linePrice(b, it, i, next)],
                           )}
                           {pick?.id === it.id &&
                             pick.line !== i &&
@@ -291,7 +303,11 @@ export function WorldWorkshop({
                 {b.pin === idx ? 'Bỏ ghim nghề' : 'Ghim nghề'}
               </Button>
             )}
-            {usable && offerFor('order:' + idx + ':' + b.orders[idx], 'Giao 3 ' + stock[product] + ' cho thợ')}
+            {usable &&
+              offerFor(
+                'order:' + idx + ':' + b.orders[idx],
+                'Giao 3 ' + stock[product] + ' cho thợ · +' + orderSkill + ' công',
+              )}
           </div>
           {deposits.map(
             (d, i) =>
@@ -299,7 +315,8 @@ export function WorldWorkshop({
                 <div key={i} className="world-row">
                   <p>
                     {marks(d.area)[d.id].label} · {d.area === 'lake' ? 'Băng Hồ' : 'Bến Đèn'} ·{' '}
-                    {b.due[i] > now ? 'Còn ' + Math.ceil((b.due[i] - now) / 1000) + ' giây' : 'Đến lượt'}
+                    {restLeft(b, i, now) || 'Đến lượt'}
+                    {h.journey!.wallet?.job && i >= orderPoints && ' · Chưa tính vào đơn thợ'}
                   </p>
                   {can && node === i && !frame.combat ? (
                     b.due[i] > now ? null : (

@@ -1,10 +1,13 @@
 import { it, expect } from 'vitest';
 import { features, unlock, journeyCommand } from '../../src/world/journey';
 import { aim, artLoot, drills, equippedArt, paths, placeWard, reverse, tier, type Art } from '../../src/world/arts';
-import { freshHero, craft } from '../../src/world/build';
-import { places, pt } from '../../src/world/shore';
-import { Zone, equip } from '../../src/world/zone';
-import { HZ, key } from '../../src/world/protocol';
+import { freshHero, craft, families, resolveHero, type Area, type Hero, type Root } from '../../src/world/build';
+import { camps, distance, marks, offset, places, pt, type Point } from '../../src/world/shore';
+import { Zone, clearArt, equip } from '../../src/world/zone';
+import { HZ, key, neutral, type Frame } from '../../src/world/protocol';
+import { localActions } from '../../src/ui/WorldPanels';
+import { Region, type RegionEvent } from '../../server/world/region';
+import { initial } from '../../server/world/store';
 const dummy = { ...places.dummy, area: 'shore' as const },
   forge = { ...places.forge, area: 'shore' as const };
 function setup(n = 20315) {
@@ -115,4 +118,458 @@ it('directs a single manual third cut after a parry without creating a fourth st
     expect(p.attackFace).toBeCloseTo(alt ? Math.PI : Math.PI / 2);
     expect(p.artState.turn).toBe(-1);
   }
+});
+/** A hero who has learnt everything and wears one art, alone in an empty clearing without bamboo. */
+const meadow = pt(-30, -10);
+function master(art: Art, alternate = false, root: Root = 'focus', change: (h: Hero) => void = () => {}) {
+  const { h } = setup(48000);
+  h.owned.push('link', 'anchor', 'form');
+  Object.assign(h.presets[0], { root });
+  h.mastery = { slash: 960, pierce: 960, crush: 960 };
+  h.quests.push('test-slash');
+  h.journey!.book.passed = 3;
+  Object.assign(h.journey!.arts!, {
+    lessons: { body: 3, breath: 5, ward: 3 },
+    alternate: [...paths],
+    bonds: ['slash'],
+  });
+  h.journey!.arts!.kits[0] = { art, alternate, bond: 'slash' };
+  change(h);
+  return h;
+}
+function clearing(h: Hero, ...foes: [Parameters<Zone['spawn']>[0], number, number][]) {
+  const z = new Zone('shore', 'clearing');
+  z.mobs.clear();
+  z.t = 1000;
+  const p = z.join('u', h, meadow);
+  Object.assign(p, { auto: false, session: true, lastActive: z.t });
+  const mobs = foes.map(([kind, x, dz]) => {
+    const m = z.spawn(kind, pt(meadow.x + x, meadow.z + dz));
+    m.next = Infinity;
+    return m;
+  });
+  const tick = (keys = 0, x = 0, dz = 0) => {
+    p.input = { x, z: dz, keys };
+    p.lastInput = z.t;
+    z.step();
+  };
+  return { z, p, mobs, tick };
+}
+it.each(
+  (['focus', 'pursuit'] as const).flatMap((root) => [false, true].map((alternate) => [root, alternate] as const)),
+)('answers one real blow with exactly three cuts next to it, root %s, variant %s', (root, alternate) => {
+  const { z, p, mobs, tick } = clearing(master('body', alternate, root), ['brute', 0, -2]);
+  const [m] = mobs;
+  m.next = 0;
+  m.max = m.hp = 5000;
+  const events: string[] = [];
+  const hits: number[] = [];
+  let guarded = 0,
+    cuts = 0;
+  for (let i = 0; i < 200; i++) {
+    const before = m.hp;
+    let keys = 0;
+    if (!guarded) keys = m.warn - z.t === 4 ? key.slash : 0;
+    else if (cuts < 3 && z.t >= p.until + 5) {
+      keys = key.slash;
+      cuts++;
+    }
+    // Steer the third cut back at the brute. The variant has kept the side from which the blow came.
+    tick(keys, 0, keys && cuts === 3 ? -1 : 0);
+    for (const e of z.events.splice(0)) {
+      if (e.type === 'parry') {
+        expect(e.amount).toBe(1);
+        guarded = z.t;
+        m.next = Infinity;
+        hits.push(-1);
+        expect(p.artState.turn).toBe(z.t + 4 * HZ);
+      }
+      if (e.type === 'swing') {
+        events.push('swing' + e.amount);
+        expect(cuts).toBe(e.amount);
+      }
+    }
+    if (guarded && guarded !== z.t && m.hp < before) hits.push(before - m.hp);
+  }
+  expect(events).toEqual(['swing1', 'swing2', 'swing3']);
+  expect(hits).toHaveLength(4);
+  expect(p.artState.turn).toBe(-1);
+  expect(p.hp).toBe(p.max);
+});
+it('turns the third cut without lending the reach or the circle of Đột phá II', () => {
+  // How far and how wide the third cut lands, as the distance and the angle away from where it is steered.
+  const lands = (art: Art | 'none', alternate: boolean, form: boolean, d: number, angle: number, sweep = false) => {
+    const h = master('body', alternate, 'focus', (h) => {
+      h.journey!.arts!.kits[0].art = art;
+      h.presets[0].sweep = sweep;
+      if (!form) h.owned = ['link', 'anchor'];
+    });
+    const { z, p, mobs, tick } = clearing(h, ['brute', Math.sin(angle) * d, Math.cos(angle) * d]);
+    Object.assign(p, { combo: 2, comboUntil: z.t + 60, face: 0 });
+    Object.assign(p.artState, { turn: z.t + 100, angle: 0 });
+    // Pushing sideways has to leave the variant where the guard left it.
+    tick(key.slash, alternate ? 1 : 0, alternate ? 0 : 1);
+    if (art === 'none') p.attackFace = 0;
+    expect(p.combo).toBe(3);
+    for (let i = 0; i < 40; i++) tick();
+    return mobs[0].hp < mobs[0].max;
+  };
+  for (const form of [false, true]) {
+    // Steered: narrow, and only as long as the thrust one has learnt.
+    expect(lands('body', false, form, 2.8, 0)).toBe(true);
+    expect(lands('body', false, form, 3.6, 0)).toBe(form);
+    expect(lands('body', false, form, 2.8, 1)).toBe(false);
+    // The variant keeps the common arc in front, and the circle only for those who own it.
+    expect(lands('body', true, form, 2.8, 1)).toBe(true);
+    expect(lands('body', true, form, 2.8, Math.PI)).toBe(form);
+    expect(lands('body', true, form, 3.4, 0)).toBe(false);
+  }
+  // Nothing changes for a third cut without the art.
+  expect(lands('none', false, false, 2.8, 1)).toBe(true);
+  expect(lands('none', false, true, 3.6, 0)).toBe(true);
+  expect(lands('none', false, true, 2.8, Math.PI, true)).toBe(true);
+});
+it('loses the swords and nothing else when their target falls while they are in the air', () => {
+  for (const alternate of [false, true])
+    for (const gone of [false, true]) {
+      const h = master('breath', alternate);
+      const { z, p, mobs, tick } = clearing(h, ['brute', 0, 9], ['husk', 0, 4]);
+      const [m, near] = mobs;
+      Object.assign(p.artState, { target: m.id, chase: z.t + 100 });
+      tick(key.cast);
+      const aimed = z.flying.map((b) => b.target);
+      expect(aimed).toEqual([alternate ? near.id : m.id, m.id]);
+      tick();
+      if (gone) z.mobs.delete(m.id);
+      else Object.assign(m, { hp: 0, respawn: z.t + 9999 });
+      for (let i = 0; i < 90; i++) tick();
+      expect(z.flying).toHaveLength(0);
+      expect(m.hp).toBe(gone ? m.max : 0);
+      expect(z.settlements.flatMap((s) => Object.keys(s.grants))).toEqual([]);
+      expect(near.hp < near.max).toBe(alternate);
+      // The window went with the first volley. The next one follows the ordinary rule.
+      Object.assign(near, { hp: near.max });
+      p.cast = 0;
+      tick(key.cast);
+      expect(z.flying.map((b) => b.target)).toEqual([near.id, near.id]);
+    }
+});
+it('forgets the ward at death, and does not bring it back with the next life', () => {
+  const { z, p, mobs, tick } = clearing(master('ward'), ['brute', 0, -2]);
+  const ward = () => ({ ...meadow, until: z.t + 30 * HZ, post: 'camp0' });
+  p.artState.ward = ward();
+  tick();
+  expect(p.artState.ward).toBeDefined();
+  p.hp = 1;
+  mobs[0].next = 0;
+  for (let i = 0; i < 60 && !p.dead; i++) tick();
+  expect(p.dead).toBeGreaterThan(z.t);
+  expect(p.artState.ward).toBeUndefined();
+  z.t = p.dead;
+  expect(z.respawn(p, false)).toBe(true);
+  expect(p.artState).toMatchObject({ ward: undefined, turn: -1, chase: -1, since: -1 });
+});
+it('removes a ward that is standing when the arts are switched off, and keeps every lesson and choice', () => {
+  for (const art of paths) {
+    const h = master(art, true),
+      b = h.journey!.arts!;
+    b.situations.body = 2;
+    const before = structuredClone(b),
+      kit = equippedArt(h);
+    expect(kit?.art).toBe(art);
+    const { p } = clearing(h);
+    p.artState.ward = { ...meadow, until: 9999, post: 'camp0' };
+    const off = structuredClone(h);
+    unlock(off, ['realm'], 48000);
+    equip(p, off);
+    expect(p.artState.ward).toBeUndefined();
+    expect(equippedArt(off)).toBeUndefined();
+    expect(off.journey!.arts).toEqual(before);
+    unlock(off, [...features], 48000);
+    expect(off.journey!.arts).toEqual(before);
+    expect(equippedArt(off)).toEqual(kit);
+  }
+});
+function region(hero = master('ward'), area: Area = 'shore') {
+  const events: RegionEvent[] = [];
+  const r = new Region({ area, limit: 4, saved: null }, (e) => events.push(e));
+  const at = { ...initial(), area, x: camps[0].x, z: camps[0].z };
+  r.handle({
+    op: 'join',
+    seats: [{ id: 'a', hero, receipt: '', place: at, epoch: 'a', connected: true }],
+  });
+  const act = (arg: string) =>
+    r.handle({ op: 'action', id: 'a', request: { op: 'action', id: 'x', arg, version: 0, seq: 1, epoch: 'a' } });
+  const notes = () => events.flatMap((e) => (e.op === 'notice' ? [e.message] : []));
+  return { r, act, notes, events, p: () => r.zone.people.get('a')! };
+}
+const pairs = families.flatMap((a) => families.filter((b) => b !== a).map((b) => [a, b] as const));
+it.each((['focus', 'pursuit'] as const).flatMap((root) => pairs.map((pair) => [root, ...pair] as const)))(
+  'follows the same conditions and gives no strength with root %s and the pair %s, %s',
+  (root, first, second) => {
+    const wear = (art: Art | 'none', change: (h: Hero) => void) =>
+      master('body', false, root, (h) => {
+        h.presets[0].pair = [first, second];
+        h.journey!.arts!.kits[0].art = art;
+        change(h);
+      });
+    for (const strong of families) {
+      const only = (h: Hero) => (h.mastery = { slash: 0, pierce: 0, crush: 0, [strong]: 240 });
+      const bare = resolveHero(wear('none', only));
+      // Bonded with slash alone. The ward takes whichever sword of the pair has 240.
+      const works = {
+        none: false,
+        body: true,
+        breath: strong === 'slash' && [first, second].includes('slash'),
+        ward: [first, second].includes(strong),
+      };
+      for (const art of [...paths, 'none'] as const) {
+        const h = wear(art, only);
+        expect(equippedArt(h)?.art, art + ' with ' + strong).toBe(works[art] ? art : undefined);
+        expect(resolveHero(h)).toEqual(bare);
+        const green = wear(art, (h) => {
+          only(h);
+          if (art !== 'none') h.journey!.arts!.lessons[art]--;
+        });
+        expect(equippedArt(green)).toBeUndefined();
+        expect(resolveHero(green)).toEqual(bare);
+      }
+    }
+  },
+);
+it('sends both swords after the attacker of a real dodge, and after the nearest once the window is over', () => {
+  for (const alternate of [false, true])
+    for (const late of [false, true]) {
+      const { z, p, mobs, tick } = clearing(master('breath', alternate), ['brute', 0, -2.5], ['husk', 1, 0]);
+      const [m, near] = mobs;
+      m.next = 0;
+      for (let i = 0; i < 120 && !p.cool; i++) {
+        // Straight through the blow. Dashing back would leave its reach and dodge nothing.
+        tick(m.warn - z.t === 4 ? key.dash : 0, 0, m.warn - z.t === 4 ? -1 : 0);
+        if (m.warn) m.next = Infinity;
+      }
+      expect(p.hp).toBe(p.max);
+      expect(p.artState).toMatchObject({ target: m.id, chase: z.t + 4 * HZ });
+      for (let i = 0; i < (late ? 4 * HZ : 0); i++) tick();
+      for (let i = 0; i < 20 && !z.flying.length; i++) {
+        Object.assign(m, offset(p, 0, 6));
+        Object.assign(near, offset(p, 1, 3));
+        tick(key.cast);
+      }
+      const aimed = late ? [near.id, near.id] : [alternate ? near.id : m.id, m.id];
+      expect(z.flying.map((b) => b.target)).toEqual(aimed);
+    }
+});
+it('splits the volley by itself while a ward stands within 6 m, for 30 seconds, and only between two enemies', () => {
+  const h = master('ward', false, 'focus', (h) => (h.mastery = { slash: 240, pierce: 0, crush: 0 }));
+  expect(h.presets[0].spread).toBe(false);
+  const { z, p, mobs, tick } = clearing(h, ['brute', 0, 3], ['brute', 5, 0], ['brute', -7, 0]);
+  const [a, b, c] = mobs;
+  const post = camps[0],
+    set = () => (p.artState.ward = placeWard(h, { ...post, area: 'shore' }, 'camp0', z.t, HZ));
+  /** Where the two swords fly with the hero this far from the ward, and the third enemy right beside it. */
+  const volley = (away: number) => {
+    Object.assign(p, { x: post.x + away, z: post.z, cast: 0, until: 0 });
+    Object.assign(a, offset(p, 0, 3));
+    Object.assign(b, offset(p, 0.5, 5));
+    Object.assign(c, { x: post.x, z: post.z - 5 });
+    for (const m of mobs) Object.assign(m, { hp: m.hp && m.max, target: '' });
+    z.flying.length = 0;
+    tick(key.cast);
+    return z.flying.map((s) => mobs.findIndex((m) => m.id === s.target));
+  };
+  expect(volley(5.9)).toEqual([0, 0]);
+  const { until } = set();
+  expect(until).toBe(z.t + 30 * HZ);
+  expect(volley(5.9)).toEqual([0, 2]);
+  expect(volley(6.1)).toEqual([0, 0]);
+  // The ward guides the second sword. Somebody who splits anyway keeps the ordinary second target outside.
+  h.presets[0].spread = true;
+  expect(volley(5.9)).toEqual([0, 2]);
+  expect(volley(6.1)).toEqual([0, 1]);
+  h.presets[0].spread = false;
+  for (const m of [b, c]) m.hp = 0;
+  expect(volley(5.9)).toEqual([0, 0]);
+  for (const m of [b, c]) m.hp = m.max;
+  while (z.t < until - 2) tick();
+  expect(volley(5.9)).toEqual([0, 2]);
+  expect(volley(5.9)).toEqual([0, 0]);
+});
+it('takes the ward away with a pair in which no sword has 240, and does not bring it back', () => {
+  const h = master('ward', false, 'focus', (h) => (h.mastery = { slash: 240, pierce: 239, crush: 0 }));
+  const { z, p, mobs, tick } = clearing(h, ['brute', 0, 3], ['brute', 5, 0]);
+  p.artState.ward = { ...meadow, until: z.t + 30 * HZ, post: 'camp0' };
+  const swap = (pair: string) => {
+    const next = structuredClone(p.hero);
+    craft(next, 'pair-' + pair);
+    equip(p, next);
+  };
+  swap('crush-slash');
+  expect(p.artState.ward).toBeDefined();
+  swap('pierce-crush');
+  expect(equippedArt(p.hero)).toBeUndefined();
+  expect(p.artState.ward).toBeUndefined();
+  tick(key.cast);
+  expect(z.flying.map((b) => b.target)).toEqual([mobs[0].id, mobs[0].id]);
+  swap('slash-crush');
+  expect(equippedArt(p.hero)?.art).toBe('ward');
+  expect(p.artState.ward).toBeUndefined();
+});
+it.each(['shore', 'lake'] as const)('lets the variant choose which end to guard at every post of the %s', (area) => {
+  const variant = region(master('ward', true), area),
+    plain = region(master('ward'), area);
+  const posts = Object.entries(marks(area));
+  for (const [id, post] of posts) {
+    const narrow = ['ice', 'crossing'].includes(id) && area === 'lake';
+    for (const { act, notes, events, p } of [variant, plain]) {
+      const self = p(),
+        two = self.hero.journey!.arts!.kits[0].alternate;
+      // Another post may be nearer than six metres. Then the first of the two is the one on offer.
+      Object.assign(self, { x: post.x, z: post.z, combat: 0 });
+      const nearby = localActions({ hero: self.hero, frame: { area } as Frame, self }),
+        offers = nearby.filter(([cmd]) => cmd.startsWith('ward:'));
+      const at = offers[0][0].split(':')[1];
+      expect(offers).toEqual(
+        two
+          ? [
+              ['ward:' + at + ':north', 'Trấn Lộ · Đầu bắc'],
+              ['ward:' + at + ':south', 'Trấn Lộ · Đầu nam'],
+            ]
+          : [['ward:' + at, 'Đặt Trấn Lộ']],
+      );
+      const place = (cmd: string) => {
+        self.artState.ward = undefined;
+        events.length = 0;
+        act(cmd);
+        const ward = self.artState.ward as Point | undefined;
+        return ward ? [ward.x - post.x, ward.z - post.z] : notes().join();
+      };
+      const refused = 'Chọn cọc xa cửa hẹp';
+      // The command of a page from before the choice goes on putting it where it always did.
+      expect(place('ward:' + id)).toEqual(narrow ? refused : [0, two ? (post.z > 0 ? -4 : 4) : 0]);
+      for (const [end, z] of [
+        ['north', -4],
+        ['south', 4],
+      ] as const)
+        expect(place('ward:' + id + ':' + end)).toEqual(
+          narrow ? refused : two ? [0, z] : 'Cần biến thể Trấn Lộ để chọn đầu canh',
+        );
+      if (!narrow) expect(place('ward:' + id + ':east')).toBe('Cần biến thể Trấn Lộ để chọn đầu canh');
+    }
+  }
+});
+it('measures the 6 m to the post itself, whichever end is guarded', () => {
+  const { act, notes, p } = region(master('ward', true));
+  const ward = () => p().artState.ward;
+  for (const [end, z] of [
+    ['north', -4],
+    ['south', 4],
+  ] as const)
+    for (const side of [-1, 1]) {
+      Object.assign(p(), { x: camps[0].x, z: camps[0].z + side * 5.99 });
+      act('ward:camp0:' + end);
+      expect(ward()).toMatchObject({ x: camps[0].x, z: camps[0].z + z, post: 'camp0' });
+      p().artState.ward = undefined;
+      p().z = camps[0].z + side * 6.01;
+      act('ward:camp0:' + end);
+      expect(ward()).toBeUndefined();
+      expect(notes().pop()).toBe('Cần Trấn Lộ và một cọc ở gần');
+    }
+  p().z = camps[0].z;
+  p().combat = 9999;
+  act('ward:camp0:north');
+  expect(ward()).toBeUndefined();
+  expect(notes().pop()).toBe('Hãy thoát giao tranh trước');
+});
+it('leaves the ward behind when its owner crosses to the other area', () => {
+  const { r, act, p } = region();
+  act('ward:camp0');
+  expect(p().artState.ward).toMatchObject({ post: 'camp0' });
+  const { hero } = p();
+  Object.assign(p(), places.ferry);
+  hero.quests.push('ferry');
+  const [[, place]] = r.ask({ op: 'freeze', ids: ['a'], ticket: 'trip' });
+  expect(JSON.stringify(place)).not.toContain('ward');
+  r.handle({ op: 'release', ticket: 'trip', committed: true });
+  const lake = new Region({ area: 'lake', limit: 4, saved: null }, () => {});
+  lake.handle({
+    op: 'join',
+    seats: [{ id: 'a', hero, receipt: '', place: { ...place, area: 'lake' }, epoch: 'b', connected: true }],
+  });
+  expect(lake.zone.people.get('a')!.artState.ward).toBeUndefined();
+});
+it('ends the ward and the open window when a dungeon begins', () => {
+  const { r, act, notes, p } = region();
+  const outside = p();
+  Object.assign(outside, places.dock);
+  outside.hero.quests.push('warden');
+  act('ward:dock');
+  Object.assign(outside.artState, { turn: 9999, chase: 9999, target: 'm1' });
+  expect(outside.artState.ward).toBeDefined();
+  act('run:kiln:0:solo:blade:vi');
+  expect(r.rooms.occupied('a'), notes().join()).toBe(true);
+  expect(r.zone.people.has('a')).toBe(false);
+  expect(outside.artState).toMatchObject({ ward: undefined, turn: -1, chase: -1, target: '' });
+});
+it('refuses to change the art in the middle of a fight', () => {
+  const { r, act, notes, events, p } = region();
+  Object.assign(p(), places.forge);
+  p().combat = r.zone.t + 60;
+  act('path:art:set:none:0');
+  expect(notes()).toEqual(['Hãy thoát giao tranh trước']);
+  expect(events.some((e) => e.op === 'command')).toBe(false);
+  p().combat = 0;
+  act('path:art:set:none:0');
+  expect(events.some((e) => e.op === 'command')).toBe(true);
+});
+/** Clear a camp by hand, one enemy after the other, and collect what the zone writes down. */
+function clearCamp(at: number, art: Art | 'none', skip = 0, wait = 0) {
+  const h = master('body', false, 'focus', (h) => (h.journey!.arts!.kits[0].art = art));
+  const z = new Zone('shore', 'camp'),
+    p = z.join('u', h, camps[at]);
+  Object.assign(p, { session: true, auto: false, lastActive: 0 });
+  const mobs = [...z.mobs.values()].filter((m) => distance(m.home, camps[at]) < 8 && !m.extras);
+  expect(mobs).toHaveLength(4);
+  for (const m of z.mobs.values()) m.next = Infinity;
+  const reach = (q: Point) => Object.assign(p, offset(q, 0, 1.5), { hp: p.max });
+  for (const [i, m] of mobs.entries()) {
+    if (i < skip) {
+      Object.assign(m, { hp: 0, respawn: 99999 });
+      continue;
+    }
+    if (i === 2) for (let k = 0; k < wait; k++) z.step();
+    while (m.hp) {
+      reach(m);
+      p.input = { ...neutral(), keys: key.slash };
+      p.lastInput = p.lastActive = z.t;
+      z.step();
+    }
+  }
+  return { h, z, p, studies: z.settlements.flatMap((s) => (s.grants.u?.study ? [s.grants.u] : [])) };
+}
+it('writes down one way through a whole camp and keeps the fastest of each kind', () => {
+  const { h, z, p, studies } = clearCamp(0, 'body');
+  expect(studies).toHaveLength(1);
+  expect(studies[0].study).toMatchObject({ camp: 0, kills: 4, art: 'body', hits: 0 });
+  expect(studies[0].study!.ticks).toBeLessThanOrEqual(z.t);
+  expect(studies[0].study!.ticks).toBeGreaterThan(z.t - 60);
+  expect(p.artState).toMatchObject({ since: -1, kills: 0 });
+  expect(clearCamp(0, 'none').studies[0].study!.art).toBe('none');
+  // Somebody who joins for the rest of a camp, or walks away in the middle, has not passed it.
+  expect(clearCamp(0, 'body', 1).studies).toEqual([]);
+  expect(clearCamp(0, 'body', 0, 11 * HZ).studies).toEqual([]);
+  const b = h.journey!.arts!,
+    note = (ticks: number, art: Art | 'none' = 'body') =>
+      artLoot(h, { kind: 'mob', source: 's', study: { camp: 0, ticks, hits: 1, kills: 4, art } });
+  // A note from before tells of a single enemy, so it gives way to the first whole camp.
+  b.studies['0/body'] = { camp: 0, ticks: 9, hits: 0, art: 'body' };
+  for (const ticks of [900, 700, 800]) note(ticks);
+  note(1000, 'none');
+  expect(b.studies).toMatchObject({ '0/body': { ticks: 700 }, '0/none': { ticks: 1000 } });
+});
+it('starts the count of a camp again after death', () => {
+  const { p } = clearCamp(0, 'body', 2);
+  expect(p.artState.kills).toBe(2);
+  clearArt(p);
+  expect(p.artState).toMatchObject({ since: -1, camp: -1, kills: 0, hits: 0 });
 });

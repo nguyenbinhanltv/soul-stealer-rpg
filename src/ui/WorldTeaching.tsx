@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { canTeach, forms, school, tasks, cues, loan } from '../world/teaching';
+import { canTeach, forms, school, tasks, cues, loan, validLesson } from '../world/teaching';
 import { distance, places } from '../world/shore';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
@@ -18,18 +18,19 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall }: Adven
   const here = f.area === 'shore' && distance(self, places.dummy) <= 3;
   const act = (cmd: string) => chat('teach:' + cmd);
   const k = Number(pick);
-  const action = (choice: string) =>
+  const onward = <Button onClick={() => track(f.area === 'shore' ? 'dummy' : 'ferry')}>Tới hình nhân</Button>;
+  const action = (choice: string, by = 'thầy Giang') =>
     here ? (
       <>
         <Button primary onClick={() => send('study:' + choice)}>
           Mượn kiếm và tập
         </Button>
         <Button onClick={() => send('study:show:' + (choice === 'letter' ? choice : choice + ':' + tip))}>
-          Xem thầy Giang diễn
+          Xem {by} diễn
         </Button>
       </>
     ) : (
-      <Button onClick={() => track(f.area === 'shore' ? 'dummy' : 'ferry')}>Tới hình nhân</Button>
+      onward
     );
   const tips = (i: number, t: number) => (
     <>
@@ -90,13 +91,18 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall }: Adven
             <p className="settings__label">
               {a.peer.name} · {forms[a.lesson.form]} · Bản {a.lesson.v}
             </p>
-            {a.accepted ? (
+            {a.accepted && !validLesson(hero, a.lesson) ? (
+              <p>Bài này thuộc bản khác nên chưa tập được. Có thể trả bài.</p>
+            ) : a.accepted ? (
               <>
                 {tips(a.lesson.form, a.lesson.tip)}
-                {action('letter')}
+                {action('letter', a.lesson.beat && a.peer.name)}
                 {!!a.solved && (
                   <>
-                    <p>Đã giải trong {(a.solved / 60).toFixed(1)} giây. Chỉ gửi thời gian và tên bài nếu bạn muốn.</p>
+                    <p>
+                      Đã giải trong {(a.solved / 60).toFixed(1)} giây. Lời đáp chỉ gồm{' '}
+                      {a.beat ? 'thời gian, tên bài và nhịp ra đòn' : 'thời gian và tên bài'}. Gửi khi bạn muốn.
+                    </p>
                     {a.shared ? (
                       <p>Đã gửi lời đáp</p>
                     ) : (
@@ -133,6 +139,9 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall }: Adven
                     ? 'Đã nhận bài'
                     : 'Chờ nhận'}
               </p>
+              {b.shared &&
+                b.beat &&
+                (here ? <Button onClick={() => send('study:show:reply')}>Xem {b.peer.name} diễn</Button> : onward)}
               <Button onClick={() => act('remove:' + b.peer.id)}>Thu hồi bài</Button>
             </>
           ) : (
@@ -146,7 +155,13 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall }: Adven
                 <>
                   {which}
                   {tips(k, +tip)}
-                  <p>Mời một kiếm sĩ ở Bến Đèn. Có thể thu hồi sau khi gửi.</p>
+                  <p>
+                    Mời một kiếm sĩ ở Bến Đèn.{' '}
+                    {s.beats?.[k]
+                      ? 'Gửi tên bài, lời chỉ dẫn và nhịp ra đòn lúc bạn giải.'
+                      : 'Gửi tên bài và lời chỉ dẫn. Tự giải lại một lần để gửi kèm nhịp của bạn.'}{' '}
+                    Có thể thu hồi sau khi gửi.
+                  </p>
                   {hall?.near.map((p) => (
                     <Button key={p.id} onClick={() => act('invite:' + p.id + ':' + pick + ':' + tip)}>
                       Truyền cho {p.name}
