@@ -267,6 +267,7 @@ void FPondInk::Update(const FPondMatch& Match)
         Ticked = Now = 0;
         Reticle = {};
         Watch = {};
+        Clashes.Reset();
     }
     // GameApp delivers every event in the batch before vfx/clock.ts advances.
     for (const auto& Signal : Match.Cues)
@@ -298,7 +299,7 @@ void FPondInk::Update(const FPondMatch& Match)
     Telegraphs(Match);
     DrawLock(Match, Now - Previous);
     DrawHits();
-    DrawParry(Match);
+    DrawParry(Match, Previous);
     DrawDigits(Match);
     DrawFire(Match);
     DrawSigns(Match, Previous, Restart);

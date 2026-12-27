@@ -62,4 +62,51 @@ struct ParryWatch
         Show(ParryGlint{ParryGlint::Closing, X, Height, Z, Size, Power, .4, 1.2, T, 0, Radius / Size, .055 / Size});
     }
 };
+struct ParryClash
+{
+    double Born, X, Z, Facing, Turn;
+    int Side;
+
+    static double Ease(double T, double Power)
+    {
+        return 1 - std::pow(1 - std::clamp(T, 0., 1.), Power);
+    }
+
+    template<class Draw>
+    void Update(double Now, Draw Show) const
+    {
+        const double Age = Now - Born;
+        if (Age < 0 || Age >= .34) return;
+        const double Ahead = std::sin(Facing), Aside = std::cos(Facing);
+        const double Way = Side == 0 ? -1. : 1.;
+        const double DX = Way * Aside, DZ = -Way * Ahead;
+        if (Age < .3)
+        {
+            const double T = Age / .3;
+            ParryGlint Star{ParryGlint::Star, X, 1.28, Z, 1.9 * (.5 + .5 * Ease(T * 3.5, 3)),
+                            1.6 * std::pow(1 - T, 1.6), .5, 1.4, T, Way * Turn};
+            Star.Steel = true;
+            Show(Star);
+        }
+        const double Phase = Age / .34;
+        const double Radius = .2 + 1.5 * Ease(Phase, 2.8);
+        const double Size = Radius * 1.02 + .05 * 1.6;
+        Show(ParryGlint{ParryGlint::Ring, X, 1.28, Z, Size, 1.2 * std::pow(1 - Phase, 1.3),
+                         .25, 1.2, Phase, 0, Radius / Size, .05 / Size});
+        auto Cut = [&](bool His) {
+            const double T = Age / (His ? .26 : .2);
+            if (T >= 1) return;
+            const double Start = His ? -.7 : .8;
+            const double End = His ? 1.9 : -1.1;
+            const double Shift = His ? 0 : .6;
+            Show(ParryGlint{ParryGlint::Cut,
+                X + DX * Start, 1.28 - (His ? .5 : .35), Z + DZ * Start, His ? .1 : .07,
+                (His ? 1.5 : 1.1) * (1 - ParryWatch::Smooth(.55, 1, T)), His ? .5 : .4, 1.,
+                T, 0, Ease(T / .42, 2.2), std::pow(std::clamp((T - .16) / .84, 0., 1.), 1.5),
+                X + DX * End + Ahead * Shift, 1.28 + (His ? .75 : 1.25), Z + DZ * End + Aside * Shift, !His});
+        };
+        Cut(true);
+        Cut(false);
+    }
+};
 }
