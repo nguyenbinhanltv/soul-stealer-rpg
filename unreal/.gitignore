@@ -91,3 +91,6 @@ key.properties
 
 # Original one-shots imported for the Spring run.
 /HonKiem/Content/PondSpringSounds/
+
+# Offline post-process material rebuilt from painting.ts by scripts/ue5/paper.py.
+/HonKiem/Content/PondPaper/

@@ -6,6 +6,7 @@ struct FKey;
 class APondController;
 class FPondMatch;
 class FPondSurface;
+class FPondPicture;
 class FJsonObject;
 class UPondAudio;
 
@@ -22,6 +23,7 @@ public:
 
 private:
     TSharedPtr<FPondSurface> Surface;
+    TSharedPtr<FPondPicture> Capture;
     bool bProbe, bReady = false, bAutomatic = true;
     TSharedPtr<FJsonObject> Practice;
     TArray<TSharedPtr<class FJsonValue>> PracticeFrames;

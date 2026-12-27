@@ -42,7 +42,10 @@ using FPondMessages = TQueue<FString, EQueueMode::Spsc>;
     NSString* Body = Message.body;
     // A user-exported report includes up to 3,600 frame intervals.
     const bool Report = [Body hasPrefix:@"{\"action\":\"export\",\"value\":"];
-    if (Body.length <= (Report ? 98304 : 16384)) Messages->Enqueue(FString(UTF8_TO_TCHAR(Body.UTF8String)));
+    // Only the transparent PNG from the picture screen may exceed the report limit.
+    const bool Stamp = [Body hasPrefix:@"{\"action\":\"inscription\",\"ticket\":"];
+    const NSUInteger Limit = Stamp ? 1048576 + 96 : (Report ? 98304 : 16384);
+    if (Body.length <= Limit) Messages->Enqueue(FString(UTF8_TO_TCHAR(Body.UTF8String)));
 }
 
 - (void)webView:(WKWebView*)WebView didFailProvisionalNavigation:(WKNavigation*)Navigation withError:(NSError*)Error
