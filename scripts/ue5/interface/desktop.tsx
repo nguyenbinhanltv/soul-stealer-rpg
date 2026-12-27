@@ -4,6 +4,9 @@ import { createRoot } from 'react-dom/client';
 import { Interface } from '../../../src/ui/Interface';
 import { hud, type GameCommands, type HudState } from '../../../src/ui/store';
 import { readChosen, settingsOf, writeChosen, type Chosen } from '../../../src/engine/settings';
+import { RULES } from 'virtual:rules';
+import { PracticeStats } from '../../../src/engine/practice';
+import type { PlayerState } from '../../../src/game/types';
 import { readRecord } from '../../../src/engine/record';
 import { readSouls } from '../../../src/engine/souls';
 import { readDuels } from '../../../src/engine/duels';
@@ -12,11 +15,15 @@ import { ACTIONS, keysOf } from '../../../src/engine/keys';
 import { BIOME_ORDER, BLESSING_ORDER } from '../../../src/game/config';
 import styles from '../../../src/styles/index.css?inline';
 
+type Step = Pick<PlayerState, 'action' | 'threatId' | 'threatIn'> & { tick: number; dash: boolean; slash: boolean };
+type TrainingFrame = { ms: number; discarded: number; hits: number; parries: number; steps: Step[] };
+type Patch = Partial<HudState> & { flowers?: number[]; levels?: number[]; training?: TrainingFrame[]; fresh?: boolean };
+
 declare global {
   interface Window {
     webkit?: { messageHandlers?: { honkiem?: { postMessage(data: string): void } } };
     honkiem: {
-      update(patch: Partial<HudState> & { flowers?: number[]; levels?: number[] }): void;
+      update(patch: Patch): void;
       place(points: number[][]): void;
       key(code: string): void;
       notice(message: string): void;
@@ -74,6 +81,37 @@ function place(index: number, node: HTMLElement) {
   node.style.transform = `translate(${left.toFixed(3)}%, ${top.toFixed(3)}%)`;
 }
 
+let stats: PracticeStats | null = null;
+
+// Reuse the web coach and frame ring. No JS clock or second simulation.
+function sample(patch: Partial<HudState>, frames: TrainingFrame[], fresh: boolean) {
+  if (fresh || patch.screen === 'title') {
+    stats = patch.practice && patch.screen !== 'title' ? new PracticeStats() : null;
+    patch.sample = null;
+    patch.coaching = '';
+  }
+  if (!stats) return;
+  for (const { ms, discarded, hits, parries, steps } of frames) {
+    stats.frame(ms);
+    stats.discard(discarded);
+    for (const step of steps) {
+      // The two supported Spring waves have no grabs.
+      const { action, threatId, threatIn } = step;
+      const p = { action, threatId, threatIn, heldBy: 0 } as PlayerState;
+      if (step.dash) stats.respond(step.tick);
+      stats.observe(step.tick, p, step.dash, step.slash);
+      stats.coach(step.tick, p, step.slash);
+    }
+    stats.hits += hits;
+    stats.parries += parries;
+  }
+  patch.coaching = stats.feedback;
+  if (patch.screen === 'paused' || patch.screen === 'dead') {
+    stats.interrupt();
+    patch.sample = stats.summary();
+  }
+}
+
 const game: GameCommands = {
   start: () => send('begin'),
   practice: options => send('practice', options),
@@ -107,7 +145,13 @@ const game: GameCommands = {
   closePicture: () => hud.set({ screen: 'paused' }),
   takePicture: () => null,
   setPaint: unavailable, driftPicture: unavailable, turnPage: () => {}, approachPage: () => {},
-  exportBenchmark: unavailable, startDaily: unavailable, startRush: unavailable, rewind: unavailable,
+  exportBenchmark() {
+    const { screen, practice } = hud.get();
+    if (stats && practice && (screen === 'paused' || screen === 'dead')) {
+      send('export', { rules: RULES, summary: stats.summary(), actions: stats.timeline, intervalsMs: stats.intervalsMs() });
+    }
+  },
+  startDaily: unavailable, startRush: unavailable, rewind: unavailable,
   changeStance: unavailable, nextGate: unavailable, duel: unavailable, leaveDuel: unavailable,
   localRun: unavailable, raceGhost: unavailable, watch: unavailable, seek: unavailable, speed: unavailable,
   sign: unavailable, rename: unavailable, makeCode: unavailable, useCode: unavailable,
@@ -169,8 +213,9 @@ window.honkiem = {
     projections = points;
     labels.forEach((node, index) => place(index, node));
   },
-  update({ flowers, levels, ...patch }) {
+  update({ flowers, levels, training = [], fresh = false, ...patch }) {
     const s = hud.get();
+    sample(patch, training, fresh);
     if (flowers && levels) {
       // No bonds in the first offer. Keep identical references for useLinger.
       if (flowers.length === 0) patch.offer = null;

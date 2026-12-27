@@ -84,6 +84,7 @@ bool FPondMatch::StartLocal(ELocalMode Mode, bool Automatic, const hk::SpringRun
 bool FPondMatch::Start(bool Automatic, const hk::SpringRun::Practice* Setup)
 {
     Intro = false;
+    bRehearsing = Setup != nullptr;
     Title.reset();
     if (Ribbons) Ribbons->Clear();
     if (Pieces) Pieces->Clear();
@@ -142,6 +143,8 @@ bool FPondSignal::BindBlade(const hk::PondVolley& Fan)
 
 void FPondMatch::AdvanceStep(hk::Input Command, int32 Batch)
 {
+    if (bRehearsing)
+        PracticeSteps.Add({Round.Tick, Round.Hero.Act, Round.Watched, Command.Down(hk::Dash), Command.Down(hk::Slash)});
     Prior = Position(Round.Hero.Pose);
     const bool MoveFoes = Round.FoeTime.Since + 1 >= Round.FoeTime.Span;
     if (MoveFoes)
@@ -177,6 +180,8 @@ void FPondMatch::AdvanceStep(hk::Input Command, int32 Batch)
 bool FPondMatch::Advance(double Dt, double NowMs, bool Demo)
 {
     Cues.Reset();
+    PracticeSteps.Reset();
+    PracticeFrameMs = 0;
     if (Paused) return true;
     if (Round.State != hk::RoundState::Playing)
     {
@@ -185,6 +190,7 @@ bool FPondMatch::Advance(double Dt, double NowMs, bool Demo)
             return DrawHero(Dt);
         return true;
     }
+    if (bRehearsing) PracticeFrameMs = NowMs;
     int32 Batch = 0;
     Frame = Clock.Advance(Dt, Round.FoeTime, [&]() {
         const int32 Next = Round.Tick + 1;

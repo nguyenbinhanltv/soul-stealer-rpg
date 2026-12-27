@@ -40,7 +40,9 @@ using FPondMessages = TQueue<FString, EQueueMode::Spsc>;
 {
     if (!Messages || !Message.frameInfo.isMainFrame || ![Message.body isKindOfClass:[NSString class]]) return;
     NSString* Body = Message.body;
-    if (Body.length <= 16384) Messages->Enqueue(FString(UTF8_TO_TCHAR(Body.UTF8String)));
+    // A user-exported report includes up to 3,600 frame intervals.
+    const bool Report = [Body hasPrefix:@"{\"action\":\"export\",\"value\":"];
+    if (Body.length <= (Report ? 98304 : 16384)) Messages->Enqueue(FString(UTF8_TO_TCHAR(Body.UTF8String)));
 }
 
 - (void)webView:(WKWebView*)WebView didFailProvisionalNavigation:(WKNavigation*)Navigation withError:(NSError*)Error

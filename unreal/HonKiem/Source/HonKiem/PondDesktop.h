@@ -24,6 +24,9 @@ private:
     TSharedPtr<FPondSurface> Surface;
     bool bProbe, bReady = false, bAutomatic = true;
     TSharedPtr<FJsonObject> Practice;
+    TArray<TSharedPtr<class FJsonValue>> PracticeFrames;
+    void RecordPractice(const FPondMatch& Match);
+    void ExportPractice(const FJsonObject& Request, const FPondMatch& Match);
     FString Screen;
     double NextHud = 0, LabelTime = 0;
     bool bOffer = false;

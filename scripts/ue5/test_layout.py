@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from check_interface import check
+from check_interface import check, check_report
 from check_layout import REVISION, SCREENS, compare, measure
 
 
@@ -46,6 +46,24 @@ class LayoutTests(unittest.TestCase):
         for error in ['LogSlate: Error: attach', 'Ensure condition failed', 'Assertion failed', 'LogTemp: Fatal:']:
             with self.subTest(error=error), self.assertRaisesRegex(ValueError, 'exit cleanly'):
                 check(error + '\nLogExit: Exiting.')
+
+    def test_practice_report_matches_native_clock_and_one_manual_press(self):
+        name = 'hon-kiem-benchmark-' + 'A' * 32 + '.json'
+        log = 'Pond UI export ' + name
+        data = dict(build='UE 5.9.0', rules='89316244f358ac4d', seed=321, intervalsMs=[10, 30],
+                    summary=dict(frames=2, fps=50, hits=0), actions=[dict(tick=12, event='Slash requested')],
+                    setup=dict(wave=1, blade='standard', safe=True, biome='spring'))
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp)
+            path = folder / name
+            path.write_text(json.dumps(data))
+            self.assertIn('2 practice intervals', check_report(log, folder))
+            for change in [dict(intervalsMs=[10, 31]), dict(intervalsMs=[0, 40]), dict(intervalsMs=[10]),
+                           dict(seed=12345), dict(setup={}), dict(actions=data['actions'] * 2),
+                           dict(rules='old'), dict(extra=1)]:
+                path.write_text(json.dumps({**data, **change}))
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    check_report(log, folder)
 
     def test_missing_or_invalid_measurement_fails(self):
         for change in [dict(size=[2560, 1440]), dict(buttons=[]),

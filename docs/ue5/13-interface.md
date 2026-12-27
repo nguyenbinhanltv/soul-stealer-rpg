@@ -72,7 +72,7 @@ python3 scripts/ue5/check_layout.py "$REF/layout.json" "$SHOT"
 
 Trình đo so tên, thẻ, lớp CSS, phông, cỡ chữ, màu và tọa độ cùng kích thước hộp bao theo thứ tự DOM. Báo lỗi khi thiếu hoặc thừa phần tử, sai kiểu chữ hoặc vị trí, kích thước lệch quá 1 pixel CSS. Dùng ảnh thực tế để kiểm tra cảnh 3D và độ tương phản. Phép đo không xác nhận tất cả chức năng, chuyển động hoặc độ trễ phần cứng.
 
-Đã thử trên M4, macOS 15.1, Metal, UE 5.9.0. Cả AppKit và controller cùng DOM đều qua 29 bước, giữ tạm dừng ở tick 270 và 268. Cả hai lượt khớp 245 phần tử với web `09d97f4` trong WKWebView, sai lệch tối đa 0 px. Có 16 phần tử ở tiêu đề, 143 ở cài đặt, 61 ở sân tập, 9 khi chơi và 16 lúc tạm dừng. Chromium và WebKit có khác biệt về chiều cao dòng và cách trả kích thước cho mục Kiếm Đường đang gập. Luôn dùng đúng bộ tham chiếu của từng trình duyệt. Bài thử Chromium độc lập vẫn khớp 315 phần tử qua tám màn hình.
+Ở bản đo bố cục đầu tiên trên M4, macOS 15.1, Metal, UE 5.9.0, cả AppKit và controller cùng DOM đều qua 29 bước, giữ tạm dừng ở tick 270 và 268. Cả hai lượt khớp 245 phần tử với web `09d97f4` trong WKWebView, sai lệch tối đa 0 px. Có 16 phần tử ở tiêu đề, 143 ở cài đặt, 61 ở sân tập, 9 khi chơi và 16 lúc tạm dừng. Chromium và WebKit có khác biệt về chiều cao dòng và cách trả kích thước cho mục Kiếm Đường đang gập. Luôn dùng đúng bộ tham chiếu của từng trình duyệt. Bài thử Chromium độc lập vẫn khớp 315 phần tử qua tám màn hình.
 
 ## Ba nhãn phúc lành
 
@@ -93,3 +93,11 @@ Sau khi chuẩn bị sân hồ, dùng `pnpm exec playwright install chromium` n�
 `scripts/ue5/native/lotus.check.mjs` đọc các thuộc tính instance trực tiếp trên ba đối tượng được `createLotuses` của web dựng. Đã so 240 khung ở 60 Hz bao gồm các cánh nở lệch nhau, vòng tiến độ, lúc chọn Hồn Hỏa, dấu hiệu về ngực rồi sau lưng và hai hoa còn lại chìm xuống. Các trường kiểm tra gồm vị trí, hướng, kích thước, độ tan, sức sáng và chỉ số biểu tượng, sai số tuyệt đối dưới 0,000002. Bài này mô phỏng hai điểm neo cố định.
 
 Đã chạy Mac M4 Development bằng binary liên kết lại, dữ liệu cook Metal SM5. Tại tick 1.140 trong băng U01 ghi nhận 4.347 đỉnh và 19.872 chỉ số cho 69 cánh, 12 đỉnh vòng chọn, 12 đỉnh biểu tượng và cả `socket_chest` lẫn `socket_back`. Đã xem trong cửa sổ WebKit đặt trên Metal. Phép đo không so màu từng pixel hoặc số hạt nước ngẫu nhiên.
+
+### Bảng kết quả Sandbox trên Mac
+
+Khi tạm dừng hoặc tử trận, giao diện gốc dùng `PracticeStats` và `PracticeResult`. UE cung cấp thời điểm mỗi khung game, số giây bỏ qua, lần trúng đòn, lần phản đòn và trạng thái trước từng bước mô phỏng. Các khung được gửi theo đợt cùng HUD. Khi tiếp tục, mẫu đầu tiên đặt lại mốc đo. Chơi lại xóa mẫu của lượt trước.
+
+Bấm **Export JSON** để lưu tại thư mục `Saved/Diagnostics` của ứng dụng, với tên `hon-kiem-benchmark-<mã>.json`. Gói Mac Development dùng sandbox của macOS. Trên máy thử, thư mục này ở `~/Library/Containers/com.YourCompany.HonKiem/Data/Library/Application Support/Epic/HonKiem/Saved/Diagnostics`. Báo cáo chỉ chứa phiên bản, luật, thiết lập tập, seed, tóm tắt, tối đa 80 thao tác và 3.600 khoảng thời gian giữa các khung. Phép đo là khoảng thời gian trên game thread. Dùng công cụ đo Metal riêng để xác định thời gian GPU.
+
+Đã chạy lại cả hai đường nhập trên M4 bằng binary liên kết lại và gói thử chứa giao diện mới. Mỗi lượt qua 30 bước, khớp 245 phần tử của năm màn hình chuẩn trong WebKit và xuất một báo cáo Sandbox. Đã so 132 và 111 khoảng khung với FPS trong báo cáo, mỗi lượt ghi nhận một lần bấm chém. Chạy `python3 scripts/ue5/check_interface.py <log> <thư-mục-Diagnostics>` để kiểm tra cả tệp xuất của đúng lượt. Dùng cửa sổ 1280 × 720 và giữ nguyên các thiết lập mặc định cho phép thử này.

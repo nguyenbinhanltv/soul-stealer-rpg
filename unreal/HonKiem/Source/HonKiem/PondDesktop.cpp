@@ -7,6 +7,10 @@
 #include "Dom/JsonObject.h"
 #include "Policies/CondensedJsonPrintPolicy.h"
 #include "HAL/PlatformTime.h"
+#include "HAL/FileManager.h"
+#include "Misc/EngineVersion.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "Serialization/JsonSerializer.h"
 
 namespace
@@ -121,6 +125,8 @@ bool FPondDesktop::Poll(APondController& Controls, FPondMatch& Match, UPondAudio
         const double Now = FPlatformTime::Seconds() * 1000;
         if (Action == TEXT("debug"))
             bDebug = Enabled(*Request, TEXT("value"));
+        else if (Action == TEXT("export") && Practice && !bRunning && !Match.Intro)
+            ExportPractice(*Request, Match);
         else if (Action == TEXT("season"))
         {
             if (NameOf(*Request, TEXT("value")) != TEXT("spring"))
@@ -174,6 +180,7 @@ bool FPondDesktop::Poll(APondController& Controls, FPondMatch& Match, UPondAudio
             if (!Match.StartLocal(bTitle ? EMode::Title : EMode::Spring, bAutomatic, Selected ? &Options : nullptr))
                 return false;
             Practice = Selected;
+            PracticeFrames.Reset();
             Match.Paused = Match.Intro = bTitle;
             bBellShown = bAutoPending = false;
             NextHud = 0;
@@ -233,12 +240,19 @@ void FPondDesktop::Present(const FPondMatch& Match, double Delta)
         if (!Open) LabelTime -= Delta;
     }
     else if (Match.Intro) LabelTime = 0;
+    if (Practice && Match.PracticeFrameMs > 0) RecordPractice(Match);
     const bool bSample = SampleTime >= 0.5;
     if (!Changed && !(bSample && bDebug) && (NextHud > 0 || Next != TEXT("playing"))) return;
     NextHud = 1. / 12.;
     auto Patch = MakeShared<FJsonObject>();
+    if (!PracticeFrames.IsEmpty())
+    {
+        Patch->SetArrayField(TEXT("training"), MoveTemp(PracticeFrames));
+        PracticeFrames.Reset();
+    }
     if (Changed)
     {
+        Patch->SetBoolField(TEXT("fresh"), Screen.IsEmpty());
         Screen = Next;
         Patch->SetStringField(TEXT("screen"), Screen);
         Patch->SetField(TEXT("banner"), MakeShared<FJsonValueNull>());
@@ -256,6 +270,73 @@ void FPondDesktop::Present(const FPondMatch& Match, double Delta)
     }
     if (!Match.Intro) Hud(Match, Patch);
     Surface->Script(TEXT("window.honkiem.update(") + Json(Patch) + TEXT(")"));
+}
+
+// Use native frame times and all pre-step samples, even though the HUD only
+// refreshes at 12 Hz. WebKit delivery times would include the IPC delay.
+void FPondDesktop::RecordPractice(const FPondMatch& Match)
+{
+    static constexpr const TCHAR* Actions[] = {
+        TEXT("idle"), TEXT("run"), TEXT("sheathe"), TEXT("recall"), TEXT("slash"), TEXT("dash"),
+        TEXT("hurt"), TEXT("dead"), TEXT("cast"), TEXT("guard"), TEXT("parry"), TEXT("ride"),
+        TEXT("point"), TEXT("myriad"), TEXT("bear")
+    };
+    static_assert(UE_ARRAY_COUNT(Actions) == int(hk::Action::Bear) + 1);
+    int32 Hits = 0, Parries = 0;
+    for (const auto& Cue : Match.Cues)
+    {
+        if (Cue.Event.Type == hk::PondCue::PlayerHit) ++Hits;
+        if (Cue.Event.Type == hk::PondCue::Parry) ++Parries;
+    }
+    auto Frame = MakeShared<FJsonObject>();
+    Frame->SetNumberField(TEXT("ms"), Match.PracticeFrameMs);
+    Frame->SetNumberField(TEXT("discarded"), Match.Frame.Discarded);
+    Frame->SetNumberField(TEXT("hits"), Hits);
+    Frame->SetNumberField(TEXT("parries"), Parries);
+    TArray<TSharedPtr<FJsonValue>> Steps;
+    for (const auto& Input : Match.PracticeSteps)
+    {
+        auto Row = MakeShared<FJsonObject>();
+        Row->SetNumberField(TEXT("tick"), Input.Tick);
+        Row->SetStringField(TEXT("action"), Actions[int(Input.Action)]);
+        Row->SetBoolField(TEXT("dash"), Input.Dash);
+        Row->SetBoolField(TEXT("slash"), Input.Slash);
+        Row->SetNumberField(TEXT("threatId"), Input.Threat.Id);
+        Row->SetNumberField(TEXT("threatIn"), Input.Threat.In);
+        Steps.Add(MakeShared<FJsonValueObject>(Row));
+    }
+    Frame->SetArrayField(TEXT("steps"), MoveTemp(Steps));
+    PracticeFrames.Add(MakeShared<FJsonValueObject>(Frame));
+}
+
+void FPondDesktop::ExportPractice(const FJsonObject& Request, const FPondMatch& Match)
+{
+    const TSharedPtr<FJsonObject>* Data;
+    const TSharedPtr<FJsonObject>* Summary;
+    const TArray<TSharedPtr<FJsonValue>>* Actions;
+    const TArray<TSharedPtr<FJsonValue>>* Intervals;
+    if (!Request.TryGetObjectField(TEXT("value"), Data) ||
+        !(*Data)->TryGetObjectField(TEXT("summary"), Summary) ||
+        !(*Data)->TryGetArrayField(TEXT("actions"), Actions) || Actions->Num() > 80 ||
+        !(*Data)->TryGetArrayField(TEXT("intervalsMs"), Intervals) || Intervals->Num() > 3600) return;
+
+    auto Report = MakeShared<FJsonObject>();
+    Report->SetStringField(TEXT("build"), TEXT("UE ") + FEngineVersion::Current().ToString(EVersionComponent::Patch));
+    Report->SetStringField(TEXT("rules"), NameOf(**Data, TEXT("rules")));
+    Report->SetNumberField(TEXT("seed"), Match.Session.RunSeed);
+    Report->SetObjectField(TEXT("setup"), Practice);
+    Report->SetObjectField(TEXT("summary"), *Summary);
+    Report->SetArrayField(TEXT("actions"), *Actions);
+    Report->SetArrayField(TEXT("intervalsMs"), *Intervals);
+
+    const FString Dir = FPaths::ProjectSavedDir() / TEXT("Diagnostics");
+    const FString Name = TEXT("hon-kiem-benchmark-") + FGuid::NewGuid().ToString(EGuidFormats::Digits) + TEXT(".json");
+    const bool Saved = IFileManager::Get().MakeDirectory(*Dir, true) &&
+        FFileHelper::SaveStringToFile(Json(Report), *(Dir / Name), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,
+                                      &IFileManager::Get(), FILEWRITE_NoReplaceExisting);
+    if (bProbe && Saved) UE_LOG(LogTemp, Display, TEXT("Pond UI export %s"), *Name);
+    Surface->Script(Saved ? TEXT("window.honkiem.notice('Saved in HonKiem/Saved/Diagnostics')")
+                          : TEXT("window.honkiem.notice('Could not save the practice report')"));
 }
 
 void FPondDesktop::Announce(const FPondMatch& Match)
