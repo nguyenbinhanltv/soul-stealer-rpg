@@ -108,6 +108,18 @@ class RestoreTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'scene mismatch'):
                 restore.restore(damaged, self.project)
 
+    def test_previous_stone_snapshot_is_offline_only(self):
+        data = self.modern()
+        with patch.object(restore, 'STONE_590', hashlib.sha256(data).hexdigest()), \
+                patch.object(restore, 'PROJECT', self.project), \
+                patch.object(restore.subprocess, 'check_output', return_value=data), \
+                patch('sys.argv', ['restore.py']), patch('sys.stderr', new_callable=io.StringIO):
+            with self.assertRaises(SystemExit):
+                restore.main()
+            self.assertFalse(any(self.content.iterdir()))
+            self.assertTrue(restore.restore(data, self.project))
+            self.assertFalse(restore.restore(data, self.project))
+
     def test_github_rejects_a_valid_but_outdated_snapshot(self):
         data = self.modern()
         with patch.object(restore, 'INITIAL_590', hashlib.sha256(data).hexdigest()), \

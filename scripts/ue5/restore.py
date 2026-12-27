@@ -9,10 +9,11 @@ import tempfile
 from zipfile import ZipFile
 
 PROJECT = Path(__file__).resolve().parents[2] / 'unreal/HonKiem'
-ASSET = 'repos/nguyenbinhanltv/soul-stealer-rpg/releases/assets/952128151'
-SHA256 = '07111aa96d741a9e38da664d5ab80369fd3c19205b474675a36370312781ece9'
+ASSET = 'repos/nguyenbinhanltv/soul-stealer-rpg/releases/assets/952335924'
+SHA256 = '670d1d8fed52632a591d641792b84b5966530e8c575a9faaffe8c305388ba2e0'
+STONE_590 = '07111aa96d741a9e38da664d5ab80369fd3c19205b474675a36370312781ece9'
 INITIAL_590 = '4ba54b1d561cdc782443db93df8514d727687fcfceb579e0104c2d80d0fb8227'
-ARCHIVE = 'HonKiem-UE590-Content-48c30a0.zip'
+ARCHIVE = 'HonKiem-UE590-Content-f8e7d3d.zip'
 LEGACY_SHA256 = '062083370c7d85ca8ca1bcb03c9230e4113eff138e18c7ac81a35851aa34a85b'
 LEGACY_FOLDERS = ('Generated', 'PondEffects', 'PondFonts', 'PondInk')
 FOLDERS = (
@@ -64,7 +65,7 @@ def restore(data, project):
     # ZIP has different metadata and applies its correction in staging only.
     digest = hashlib.sha256(data).hexdigest()
     legacy = digest == LEGACY_SHA256
-    if not legacy and digest not in (SHA256, INITIAL_590):
+    if not legacy and digest not in (SHA256, STONE_590, INITIAL_590):
         raise ValueError(f'Expected {ARCHIVE}. SHA-256 mismatch.')
     folders = LEGACY_FOLDERS if legacy else FOLDERS
     content = project / 'Content'
@@ -117,8 +118,8 @@ def main():
         installed = restore(data, PROJECT)
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f'{exc}\nSee docs/ue5/11-windows.md for access and offline setup.\n')
-    label = {LEGACY_SHA256: 'legacy e1f1f5a', INITIAL_590: 'UE 5.9.0 initial 7b4bad5'}.get(
-        hashlib.sha256(data).hexdigest(), 'UE 5.9.0')
+    label = {LEGACY_SHA256: 'legacy e1f1f5a', INITIAL_590: 'UE 5.9.0 initial 7b4bad5',
+             STONE_590: 'UE 5.9.0 stone 48c30a0'}.get(hashlib.sha256(data).hexdigest(), 'UE 5.9.0 f8e7d3d')
     print(f'Verified {label}. Installed:', ', '.join(installed) or 'already present')
 
 
