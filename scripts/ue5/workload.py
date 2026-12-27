@@ -84,6 +84,7 @@ def summarize(log, diagnostics):
     measured = [f for f in frames if f['elapsed_s'] >= warmup]
     require(measured, 'no frames after warmup')
     ms = [f['frame_ms'] for f in measured]
+    tail = [f['frame_ms'] for f in measured if f['elapsed_s'] >= warmup + duration - 120]
     # These are most recently reported RHI values. No per-frame alignment claim.
     def counter(name, quantile=1):
         values = [f[name] for f in measured if f[name] > 0]
@@ -106,6 +107,13 @@ def summarize(log, diagnostics):
         'first_cast_frame_ms': first['frame_ms'], 'completed_rounds': int(rounds),
         'measured_frames': len(ms), 'mean_fps': round(1000 * len(ms) / sum(ms), 3),
         'frame_p95_ms': percentile(ms, .95), 'frame_p99_ms': percentile(ms, .99),
+        'final_120_s': None if duration < 120 else {
+            'mean_fps': round(1000 * len(tail) / sum(tail), 3),
+            'frame_p95_ms': percentile(tail, .95), 'frame_p99_ms': percentile(tail, .99),
+            'frames_over_100_ms': sum(v > 100 for v in tail),
+        },
+        'warmup_frames_over_100_ms': sum(f['elapsed_s'] < warmup and f['frame_ms'] > 100 for f in frames),
+        'audio_underrun_messages': log.count('Audio Buffer Underrun'),
         'frame_max_ms': max(ms), 'frames_over_100_ms': sum(v > 100 for v in ms),
         'game_p95_ms': counter('game_ms', .95), 'render_p95_ms': counter('render_ms', .95),
         'gpu_p95_ms': counter('gpu_ms', .95), 'draws_max': counter('draws'),
