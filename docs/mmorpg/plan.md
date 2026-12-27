@@ -1,5 +1,9 @@
 # Hồn Kiếm · Kế hoạch thế giới mở MMORPG
 
+**Giai đoạn tiếp theo sau bản mời trên K3s** · [Thiết kế đầy đủ 10 nhóm tính năng](expansion-plan.md#scope) · [Nhịp cày năm đầu và giá rèn](expansion-balance.md#pace) · [Lộ trình E01–E34 và V01–V06](expansion-delivery.md#realms). Các đề xuất này chưa được triển khai.
+
+**Bổ sung về cấp nhân vật** · Đề xuất mới dùng [10 võ cảnh, 3 lần phá cảnh và 9 lớp phát triển](realm-progression.md) từ Nhập Môn đến Quy Chân, giữ tu vi và quyền của kiếm sĩ cũ. [Nghiên cứu truyện và các bản phim Kiếm Lai](kiem-lai-research.md) giải thích các lựa chọn. Khi triển khai phần mở rộng, dùng [bảng tu vi mới](expansion-balance.md#realms) thay cho mốc cấp số trong kế hoạch lịch sử bên dưới.
+
 > **Đã có bản thử trên web.** [Vào Bến Đèn và xem điều khiển](operations.md) · [Đối chiếu M01–M23, kết quả và phần chưa kiểm chứng](playtest.md#checklist). Các mốc thời gian và công thức dưới đây là giả thuyết lúc lập kế hoạch. Bản chơi hiện tại cho 1 XP mỗi quái thường và ít nhất 1 tro mỗi 5 quái. Để học gốc cần 40 XP, để nối chiêu cần 180 XP và 36 tro. Quỷ Môn vẫn cho 60 XP và 12 tro khi đủ công.
 
 **Tối nay có 20 phút để luyện phản đòn?** Chọn Phản Kiếm ở Bến Đèn, theo lối tre đánh tám xác chết đuối để mở `focus`. Nếu nghe chuông, sang Quỷ Môn đỡ đòn cho người đang phá cửa. Nếu cổng vừa vỡ, tiếp tục săn trong rừng. Cả hai đường đều đủ để về bến học `riposte` ngay tối nay. Ngày mai, thử giữ máu bằng phản đòn thay vì lùi ra chờ hồi phục, rồi quyết định có đổi sang lối lướt kết liễu hay không.
@@ -403,6 +407,8 @@ Giả định hai lập trình viên, một thiên về mô phỏng và máy ch�
 
 <a id="tests"></a>
 ## 8. Nghiệm thu và đo tác động lên lối chơi
+
+Xem [ma trận áp dụng lại T01–T16 cho phần mở rộng](expansion-delivery.md#qa) và [những gì đã đo trong bản chơi](playtest.md#checklist).
 
 ### 8.1. Ngưỡng đề xuất, chưa phải kết quả chạy
 

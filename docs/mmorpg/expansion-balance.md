@@ -1,0 +1,203 @@
+# Hồn Kiếm · Nhịp cày, cường hóa và kinh tế năm đầu
+
+[Kế hoạch mở rộng](expansion-plan.md#journey) · [Võ cảnh và đường tu](realm-progression.md) · [Các PR và kiểm thử](expansion-delivery.md#tickets) · [Luật bản đang chơi](operations.md#công-phần-thưởng-và-trang-bị)
+
+**Câu hỏi để cân bằng.** Chơi 20 phút có thể hoàn thành một việc không? Một người chơi đều 40 phút mỗi ngày còn lựa chọn nào sau ba tháng? Nếu bỏ chợ và PvP, kiếm sĩ có đạt trần sức mạnh được không? Mọi giá trị dưới đây, trừ cột ghi rõ nguồn hiện có, là thông số khởi điểm cần thử. Không có dữ liệu giữ chân người thật để suy ra doanh thu hoặc tỷ lệ quay lại.
+
+<a id="pace"></a>
+## 1. Điểm xuất phát và mốc tăng trưởng
+
+### Dữ liệu gốc
+
+- [build.ts](../../src/world/build.ts) có tám mốc XP tích lũy **0 · 40 · 180 · 480 · 1.200 · 2.880 · 6.000 · 12.000**. Ô II cần gốc, 180 XP và 36 tro. Bộ thứ hai ở 1.200 XP, bộ thứ ba ở 6.000 XP. Giữ ba mốc thông thạo 48, 240 và 960 của từng họ.
+- Quái thường cho 1 XP khi đủ công. Năm quái trả 1 tro và có 25% cơ hội thêm 1. Quỷ Môn đủ công hoặc Thạch Vệ đủ công cho 60 XP và 12 tro, lượt cổng muộn cho 20 XP và 4 tro. Giữ số lẻ, bộ đếm bảo đảm ấn, vân và ngăn chờ cũ. Không chuyển hồn tạm thành tài sản vĩnh viễn.
+- [Mô phỏng trước đây](playtest.md#hai-đường-săn) đo tuyến trúc và tuyến qua cổng. Khi đi một mình, trung vị lần lượt là 936 và 1.020 XP/giờ, 237 và 246 tro/giờ. Khi đi bốn người là 807 và 819 XP/giờ, 189 và 192 tro/giờ. Sau 60 chuyến 20 phút, một kiếm sĩ solo đã tích 18.752 hoặc 20.315 XP. Con số này đến từ mô phỏng có hạt giống cố định, không đo thời gian đọc truyện hoặc dò menu.
+
+<a id="realms"></a>
+### Bảng tu vi của mười võ cảnh
+
+Đây là **bảng ngưỡng duy nhất** cho thiết kế mới. [Tên cảnh và ba ải](realm-progression.md#breakthrough) thay cho cách hiển thị cấp số và 60 tầng nối đuôi. Chỉ có một tổng tu vi `x = hero.xp`. Không cộng hệ số sát thương, máu hay tốc độ khi đổi tên cảnh. XP trong công thức cũ và tu vi trên màn hình có cùng giá trị.
+
+| Võ cảnh | Sơ kỳ | Trung kỳ | Hậu kỳ | Ngày đủ tu vi vào sơ kỳ ở 40 phút/ngày | Đích luyện gợi ý |
+| --- | ---: | ---: | ---: | ---: | --- |
+| I · Nhập Môn | 0 | 40 | 180 | 1 | Biết đứng đâu, chọn gốc, mở ô II |
+| II · Luyện Cốt | 480 | 1.200 | 2.880 | 1 | Thử vũ khí, bùa, bộ II rồi ô III |
+| III · Thông Mạch | 6.000 | 8.000 | 10.000 | 10 | Bộ III và nhát ba. Tập mượn lực ở bãi trúc |
+| IV · Nội Kình | 12.000 | 14.000 | 16.000 | 20 | Qua ải Mượn lực. Lưu một lần xử lý thế nện |
+| V · Hóa Kình | 18.000 | 20.000 | 22.000 | 30 | Thử cùng bãi bằng hai cách. So bộ cũ và mới |
+| VI · Ngự Khí | 24.000 | 27.000 | 30.000 | 40 | Phối nhịp thân pháp và kiếm. Ghi bài luyện riêng |
+| VII · Minh Tâm | 33.000 | 38.000 | 43.000 | 55 | Qua ải Giữ nhịp. Đặt lời hẹn trở về bến |
+| VIII · Thông Huyền | 48.000 | 56.000 | 64.000 | 80 | Đem sở trường sang địa hình khác. Ghi mẫu theo họ |
+| IX · Tông Sư | 72.000 | 84.000 | 96.000 | 120 | Soạn bài cho bạn tập. Mở một cách giải thứ hai |
+| X · Quy Chân | 108.000 | — | — | 180 | Qua ải Trả kiếm. Khép một đường tu và truyền lại bài |
+
+I–III luyện thân, IV–VI luyện kình, VII–IX luyện tâm, X là cảnh cuối trong bản này. I bắt đầu ngay khi tạo nhân vật. IX hậu kỳ là mốc cuối trước X. Các đích luyện mô tả hướng chơi khi đủ nội dung. Chỉ **12.000, 33.000 và 108.000** cần thêm thao tác phá cảnh. Các đích như soạn bài hoặc lời hẹn chưa phát hành không được dùng làm điều kiện chặn.
+
+- **Đang luyện.** Lấy mốc cao nhất không vượt `x` và chưa bị ải chặn. Với mốc đó là `a`, mốc kế là `b`, thanh hiện `(x − a) / (b − a)`. Đúng mốc tự vào tiểu cảnh mới. Khi viên mãn chờ phá, thanh đầy, ghi riêng `x − b` đang giữ. Sau khi qua ải tính lại từ toàn bộ `x`, dừng tại ải kế nếu còn thiếu. Thông thạo, thử thách và phần thưởng dùng sổ riêng theo [luật đối chiếu](realm-progression.md#save).
+- **Đã Quy Chân.** Mỗi 3.000 tu vi sau 108.000 thêm một dấu ghi công. Số dấu bằng phần nguyên của `(x − 108.000) / 3.000`, phần dư là tiến độ đến dấu sau. Dấu mở trang lưu bộ, nét khắc, lời đề hoặc kỷ lục. Không có chỉ số vô hạn. Nếu đủ tu vi nhưng chưa qua ải cuối, ghi nhận tổng trước, chỉ hiện số dấu khi qua.
+- **Phần thưởng phụ.** Giữ quyền ghim bài họ kiếm ở 12.600, lưu một phương án chiêu dự phòng ở 15.000, ghi thử thách cá nhân ở 25.500, lấy mẫu dấu theo họ đã qua bài ở 48.000. Sau đó có sáu mục tiêu tùy chọn tại 58.000, 68.000, 78.000, 88.000, 98.000 và 108.000. Cho chọn săn, nghề hoặc hướng dẫn, có bản đơn tương đương. Nếu một nhánh chưa mở, lưu quyền nhận. Phương án dự phòng không tạo bộ thứ tư hoặc thêm ô kích hoạt.
+- **Đồ và công thức.** Điều kiện rèn đọc tổng tu vi, số dư và bài học của món. Cửa ải nhân vật chỉ xác lập cảnh giới, mở trang ghi dấu và đường tu gắn với cảnh. Không bắt phá cảnh để nhận Thi lễ, chọn bộ hoặc tiêu quyền rèn đã tích. Xem [bảng giá](#forge).
+- **Hai nhân vật cùng 20.315 XP.** Kiếm sĩ đã có trước chuyển đổi vào **Hóa Kình · Trung kỳ**, thanh 315/2.000, còn 1.685 tới hậu kỳ. Kiếm sĩ mới chưa qua ải đầu vẫn là **Thông Mạch · Viên mãn**, đã giữ 8.315. Làm xong ải sẽ tới cùng kết quả ngay. Cả hai đạt tổng quyền 191 tinh thạch khi hệ rèn mở. Không phát lại số đã lĩnh và không tặng chứng nhận thực chiến cho nhân vật cũ.
+
+### Bảng dự báo cho từng nhịp chơi
+
+Giả định 900 XP và 210 tro mỗi giờ săn. Một chuyến 20 phút trung bình 300 XP, 70 tro. Bảng ghi **tu vi tích lũy và cảnh có thể đạt nếu qua ải ngay**. Số La Mã và chữ viết ngắn chỉ dùng để đọc bảng. Ngày là số ngày đã chơi đủ số phút, không dùng làm điều kiện mở. Chưa trừ thời gian đọc truyện, chờ, rèn, luyện bài, chết hay nghỉ ngày.
+
+| Ngày có chơi | 10 phút/ngày | 20 phút/ngày | 40 phút/ngày | 60 phút/ngày |
+| ---: | --- | --- | --- | --- |
+| 1 | 150 · I trung | 300 · I hậu | 600 · II sơ | 900 · II sơ |
+| 7 | 1.050 · II sơ | 2.100 · II trung | 4.200 · II hậu | 6.300 · III sơ |
+| 30 | 4.500 · II hậu | 9.000 · III trung | 18.000 · V sơ | 27.000 · VI trung |
+| 60 | 9.000 · III trung | 18.000 · V sơ | 36.000 · VII sơ | 54.000 · VIII sơ |
+| 90 | 13.500 · IV sơ | 27.000 · VI trung | 54.000 · VIII sơ | 81.000 · IX sơ |
+| 180 | 27.000 · VI trung | 54.000 · VIII sơ | 108.000 · X | 162.000 · X + 18 dấu |
+| 365 | 54.750 · VIII sơ | 109.500 · X | 219.000 · X + 37 dấu | 328.500 · X + 73 dấu |
+
+Ở nhịp 40 phút/ngày, lấy ngưỡng chia cho XP mỗi ngày rồi làm tròn lên. Đây là ngày **đủ tu vi**, chưa cộng thời gian chờ người chơi chọn vượt ải.
+
+| Tốc độ | IV · 12.000 | V · 18.000 | VII · 33.000 | VIII · 48.000 | IX · 72.000 | X · 108.000 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 675 XP/giờ, giảm 25% | 27 | 40 | 74 | 107 | 160 | 240 |
+| 900 XP/giờ | 20 | 30 | 55 | 80 | 120 | 180 |
+| 1.170 XP/giờ, tăng 30% | 16 | 24 | 43 | 62 | 93 | 139 |
+
+Nếu 40 phút có 10 phút làm nghề và đọc truyện, còn 30 phút săn ở 900 XP/giờ thì thu 450 XP/ngày, bằng hàng đầu bảng. Với 5 ngày chơi/tuần, 180 ngày có chơi tương đương 36 tuần. Người nghỉ lâu nối đúng việc còn dở. Không tăng giá ô II chỉ vì bot đi nhanh. Kiểm tra mốc gốc trong 5 phút và ô II khoảng 15–20 phút với người mới.
+
+**Chống khoảng trống cuối đường.** Từ 72.000 tới 84.000 cần 20 ngày chơi 40 phút hoặc 80 ngày chơi 10 phút. Mỗi chặng dài vẫn chia được thành bài 5–10 phút, việc 300 tu vi và thử bộ khoảng 3.000 tu vi. Đây là nhắc tiến độ của cùng một tổng. Không nhân thưởng, không thêm thanh hay chuỗi ngày. Theo dõi tỷ lệ chuyến có một việc xong và tỷ lệ đổi cách đánh. Nếu giảm kéo dài, bổ sung bài và tuyến thay thế trước khi kéo dài ngưỡng.
+
+### Một ngày chơi thực tế ảnh hưởng tới lúc đủ tu vi ra sao?
+
+Giữ cùng 40 phút có mặt trong game. Với tự săn, tính từ ngày đã đủ điều kiện mở và giả sử luôn có bãi, đạt tối đa 9 XP/phút, chưa dùng hạn mức trong 24 giờ trượt. Số ngày ở hai hàng có tự săn chỉ là phép chia từ 0 để so tốc độ. Khi đã có tiến độ, dùng phần còn thiếu chia thu nhập mỗi buổi rồi làm tròn lên.
+
+| Phân bổ 40 phút | Tu vi mỗi buổi | Đủ 12.000 | Đủ 33.000 | Đủ 108.000 |
+| --- | ---: | ---: | ---: | ---: |
+| 40 phút săn tay | 600 | 20 | 55 | 180 |
+| 30 phút săn tay, 10 phút làm nghề | 450 | 27 | 74 | 240 |
+| 20 phút săn tay, 20 phút tự săn | 480 | 25 | 69 | 225 |
+| 40 phút tự săn | 360 | 34 | 92 | 300 |
+
+Tự săn trọn buổi vẫn cần có lúc người chơi tự qua bài và chủ động xác nhận tại bia. Đủ tu vi ở hàng cuối không tự thành Quy Chân. Để tránh người bận phải chọn giữa nghề và võ học mỗi tối, thiết kế đơn thợ đi qua bãi đã ghim. Trả XP từ công quái, công nghề từ việc làm thực, không trả XP chiến đấu lần hai.
+
+<a id="forge"></a>
+## 2. Giá rèn, phẩm chất và khả năng tự kiếm
+
+**Nguồn tinh thạch.** Quyền đã tích lũy bằng phần nguyên của `max(0, XP − 1.200) / 100`. Cấp thêm đúng phần vượt tổng đã cấp, kể cả khi vượt nhiều mốc cùng lúc. Đã tiêu vẫn nằm trong tổng đã cấp. Lưu sổ theo nhân vật và số mốc, xử lý cả XP trước ngày mở tính năng. Người đang có 20.315 XP được tính 191 viên tổng cộng. Tinh thạch khóa, không mua bán.
+
+**Nguồn phôi.** Một phôi từ hai quặng và một đốt trúc. Mỗi quyền thu cho một đơn vị. Mục tiêu tìm đủ một phôi trong 8–12 phút nếu chuyên đi nghề. Cửa hàng bán vật liệu khóa giá 5 tro/đơn vị hoặc phôi khóa giá 15 tro, để người chơi solo vẫn rèn được nếu bãi quá đông. Chỉ lưu một lần cho cả lô. Khóa đầu vào phải truyền xuyên mọi bước tinh chế.
+
+| Nâng tới | Phẩm sau nâng | Tinh thạch bước này | Tro bước này | Phôi bước này | Tổng tinh thạch / tro / phôi tới mốc | Điều kiện |
+| --- | --- | ---: | ---: | ---: | --- | --- |
+| +1 | Thô | 2 | 24 | 1 | 2 / 24 / 1 | 1.200 XP, đã có món và ô II |
+| +2 | Thô | 4 | 48 | 1 | 6 / 72 / 2 | Như trên |
+| +3 | Tinh | 6 | 72 | 1 | 12 / 144 / 3 | Hoàn thành bài học khắc tại lò, có bản đơn |
+| +4 | Tinh | 12 | 144 | 2 | 24 / 288 / 5 | 12.000 tu vi |
+| +5 | Tinh | 20 | 240 | 2 | 44 / 528 / 7 | 12.000 tu vi |
+| +6 | Linh | 28 | 336 | 2 | 72 / 864 / 9 | 12.000 tu vi |
+| +7 | Linh | 48 | 576 | 4 | 120 / 1.440 / 13 | 18.000 tu vi |
+| +8 | Linh | 96 | 1.152 | 4 | 216 / 2.592 / 17 | 18.000 tu vi |
+| +9 | Huyền | 144 | 1.728 | 4 | 360 / 4.320 / 21 | 33.000 tu vi, hoàn thành bài thử rèn tại hình nhân |
+
+Lấy giá tro mỗi bước bằng 12 lần số tinh thạch. Mỗi mức vũ khí tăng 0,5% lực PvE, bùa tăng 1% HP tối đa từ chỉ số nền của bộ trước cường hóa. Tính trên nền một lần rồi làm tròn ở đầu ra theo luật chiến đấu hiện có. Trần +9 lần lượt là 4,5% và 9%. Không cộng thêm hệ số theo phẩm. Giữ nguyên lực cơ bản của Nhật kiếm, tốc của Vũ kiếm, Bùa lửa, Ngọc trai và tương tác bộ. Hiệu ứng tạm không trở thành nền cho lần tính sau. Khi giảm HP tối đa, chặn HP hiện còn ở trần mới. Không hồi máu bằng đổi bộ.
+
+**Ngưỡng cân bằng.** Cùng người, cùng bộ gốc và tuyến, nâng từ +0 lên +9 cả hai món đặt mục tiêu giảm thời gian hạ quái thường tối đa 12%, thời gian hạ boss tối đa 10%. Không áp hệ số này trong PvP. Lệch ngưỡng thì giảm hệ số hoặc sửa đặc tính tương tác trước khi tăng HP toàn bản đồ. Mỗi đặc tính có đánh đổi và nhóm loại trừ. Thử miễn phí ở hình nhân. Lần khắc đầu đi kèm mốc, mỗi lần thay đặc tính mới trên một ô tốn 30 tro và một phôi. Chuyển giữa hai phương án đã lưu ở Linh miễn phí tại lò.
+
+**Tận dụng đồ cũ.** Bộ cơ bản cũ vẫn giữ đủ chỉ số ở +0. Món phụ cùng loại cần ba phôi và 90 tro sau khi sở hữu công thức. Tháo đồ dự phòng trả một phôi khóa nếu đã dùng ít nhất ba phôi, không trả nguyên liệu cao cấp. Đổi 10 tinh thạch dư lấy một phôi khóa sau khi đã có một món +9. Hiển thị cảnh báo chi phí cơ hội, không tự đổi. Không có vòng tháo rồi rèn tạo lãi hoặc cho điểm nghề vượt nguyên liệu đã thực tiêu.
+
+### Kiểm tra có đủ tiền ngay tại mốc
+
+Giả sử mở một nhánh hoàn chỉnh cũ, gồm ô II 36, một vũ khí 60, một bùa 120, đột phá I 240 và II 480, tổng **936 tro**. Cả hai món dùng phôi từ thợ với giá tối đa trong kịch bản solo. Không mua mỹ phẩm, không khắc lại và không dùng chợ. Số dư trong bảng tính từ lúc tạo nhân vật, không cộng dồn các hàng.
+
+| Mốc chơi 40 phút/ngày | Tinh thạch có / dùng | Tro kiếm | Tro cho rèn và phôi | Tro còn sau cả 936 tro cũ | Lựa chọn |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Ngày 30 | 168 / 144 | 4.200 | 1.728 + 270 | 1.266 | Hai món +6 |
+| Ngày 90 | 528 / 432 | 12.600 | 5.184 + 510 | 5.970 | Hai món +8 |
+| Ngày 90, ưu tiên vũ khí | 528 / 432 | 12.600 | 5.184 + 450 | 6.030 | Một món +9, một món +6 |
+| Ngày 180 | 1.068 / 720 | 25.200 | 8.640 + 630 | 14.994 | Hai món +9, còn 348 tinh thạch cho bộ thứ hai |
+
+Hai món +9 cần ít nhất 73.200 XP nếu không tiêu tinh thạch vào việc khác. Ở tốc độ chuẩn là ngày chơi thứ 122. Từ đây đến ngày 180 ưu tiên bộ thứ hai, thử họ kiếm khác, ấn trang trí và thành tích thay cho nâng trần liên tục. Nếu người chơi đạt mọi lựa chọn quá sớm, thêm bài luyện có điều kiện và mẫu trang trí, không tịch thu số dư hoặc làm mất giá đồ đã rèn.
+
+**Giảm tồn tro có chủ đích.** Cho mua bộ vân 300–960 tro, nhuộm yên 240, bố trí đèn tại nhà bang 120–480 và khắc lại có chủ đích. Không áp phí sửa đồ định kỳ. Theo dõi số ngày để đủ món kế tiếp và tỷ lệ tiêu tro theo võ cảnh. Phần tồn của nhân vật đã đủ bộ không đi vào chợ vì tro luôn khóa.
+
+## 3. Mỗi hoạt động có lý do để quay lại
+
+| Hoạt động | Giá trị đề xuất | Giới hạn và cách tránh trả trùng |
+| --- | --- | --- |
+| Hai tuyến săn cũ | Theo công quái hoặc cổng thật, không cộng thêm vì vào tổ | Chênh trung vị cùng võ cảnh, cùng khoảng tu vi ≤10% XP và ≤15% tro. Lưu người chết, thời gian chờ và lượt hụt cổng vào mẫu |
+| Việc lặp, truyện và thăm miếu | Công thức, ký ức, dấu khắc, nguyên liệu khóa hoặc ngoại hình | Quái đã cho XP thì nhiệm vụ không trả lần nữa. Thưởng lần đầu gắn bước truyện, việc lặp gắn ID lần nhận |
+| Phụ bản 12 phút | Hai mốc, mỗi mốc 90 XP và 21 tro. Tổng 180 XP, 42 tro | Đã gồm công quái và boss trong ải. Không gọi lại thưởng boss ngoài thế giới. Mỗi mốc cần công cá nhân |
+| Raid chuẩn 20 phút | 100 XP và 23 tro mỗi boss. Tổng 300 XP, 69 tro | Vật liệu hiếm đổi sang kiểu khắc, huy hiệu theo thử thách. Có thể kiếm hiệu quả chiến đấu tương đương bằng tuyến solo |
+| Thu hoạch và chế tạo | Vật liệu, kinh nghiệm nghề, ngọc khắc trang trí và quyền nhận đơn | Không tăng XP chiến đấu chỉ bằng mua rồi chế tạo. Nút do vùng cấp, đơn thợ có mã nguồn riêng |
+| Hướng dẫn, bang và PvP | Giữ ấn hướng dẫn theo tuần. Công trình, cờ, màu và danh hiệu | Không bán lợi thế, không nhân thưởng bằng cùng một cặp gặp lại, không nhân số phần nhờ thú |
+
+**Chống cày lại ải đầu.** Xét công bằng các khoảng 10 giây có sát thương hợp lệ, đỡ đúng, tín hiệu cơ chế được hoàn tất hoặc cứu trợ hợp lệ. Mục tiêu đầu là tham gia ít nhất 30% khoảng có thể góp công và hai khoảng riêng biệt, hoặc hoàn thành một cơ chế bắt buộc cùng ít nhất một khoảng khác. Trận ngắn hơn hai khoảng yêu cầu góp công ở mọi khoảng có thể. Người chết giữ phần đã ghi. Đứng cạnh, tự gây sát thương hoặc lặp tín hiệu không tính.
+
+Chốt bảng thưởng theo phiên bản lúc lập run. Không lấy lại thưởng boss đã thắng cùng run. Theo dõi riêng người tạo run mới rồi bỏ sau ải đầu. Nếu ải đầu lặp lại vượt tuyến chuẩn trên 10%, điều chuyển một phần thưởng sang các ải sau cho run mới, giữ nguyên quyền đã hứa trong run đang chơi. Nếu đội thua quá thường xuyên, sửa dấu hiệu đòn hoặc đường quay lại trước khi tăng thưởng.
+
+<a id="automated"></a>
+## 4. Tự săn có ích cho người bận
+
+Giữ tự chém F là hỗ trợ chiến đấu hiện có. Phân biệt với chuyến tự săn do máy chủ điều phối, có mã chuyến, thời điểm bắt đầu, mục tiêu, ngân sách và tổng kết. Chỉ mở chuyến tự săn sau khi đã có tài khoản và hoàn tất bài hướng dẫn đi tay. Hệ thống không tự chơi khi đã thoát game.
+
+- Mỗi quái đủ công có tham gia của chế độ tự săn cộng 3 vào bộ đếm. Mỗi khi đủ 5 trừ 5 và tạo một lượt công quái thường nếu còn ngân sách. Số dư 0–4 được lưu qua phiên. Không cấp thưởng cơ bản trước rồi cộng thêm 60%. Quái không đủ công không đóng góp.
+- Một lượt công tự động cấp 1 XP trong ngân sách chung 9 XP/60 giây và 360 XP/24 giờ trượt mỗi tài khoản. Kiểm tra bằng thời gian máy chủ, không tích trữ lượt vượt trần để xả về sau. Giữ phần lẻ hợp lệ, bỏ lượt nguyên vượt hạn mức, khi hết hạn mức ngày thì về bến và thông báo thời điểm có thể kiếm tiếp. Chơi tay vẫn tiếp tục bình thường.
+- Tự săn tích tu vi theo giới hạn trên. Không tự hoàn thành nhịp phá cảnh, lập lời hẹn, chọn truyền thừa, chứng nhận bài hoặc đổi cảnh ở bia. Phần vượt ải được giữ nguyên. F chỉ giúp chém, giữ nguyên luật cũ. [Điều kiện của đòn tay](realm-progression.md#breakthrough) phân biệt hai nguồn này.
+- Chỉ lượt đã cấp XP mới đi qua bộ đếm tro, thông thạo và bảo đảm ấn thông thường. Tinh thạch tính từ XP thực nhận. Đồ từ chuyến tự săn luôn khóa. Tối đa một đơn vị nguyên liệu thường mỗi 5 phút hoạt động, tối đa tám đơn vị trong 24 giờ. Lưu nguồn ở từng chồng. Không cộng công nghề, công hướng dẫn, công chiến, đồng hoặc doanh số đơn hàng.
+- Từ lúc phát đòn đến khi cấp công, lưu cờ tự động vào phần tham gia của từng người trên từng mục tiêu. Chuyển tay phút cuối, ngắt mạng, đổi phiên hay lập tổ không rửa nguồn của phần thưởng cá nhân. Quyền thưởng người chơi tay khác không bị giảm vì có người auto ở gần.
+- Tự săn ưu tiên bãi trống. Khi người chơi tay đến, không giành mục tiêu chưa đánh, chọn bãi khác nếu không còn mục tiêu hợp lệ. Không chiếm chỗ qua lúc mất liên lạc vượt thời gian nối lại. Ghi thời gian chờ, số lần bỏ bãi và tỷ lệ giành quái, giảm số phiên tự săn đồng thời nếu ảnh hưởng người chơi tay.
+
+| Cùng giả định 15 quái có công/phút, chỉ quái thường | XP | Tro kỳ vọng khi bắt đầu từ 0 mảnh | Điều cần đo |
+| --- | ---: | ---: | --- |
+| 20 phút tay, 300 quái | 300 | 75 | 60 lượt tro cơ bản × 1,25 |
+| 20 phút tự săn, 300 quái | 180 | 45 | 36 lượt tro cơ bản × 1,25 |
+| 40 phút tự săn, 600 quái | 360 | 90 | Chạm hạn mức 24 giờ nếu liên tục đủ công |
+| 40 phút tay và một chuyến tự săn 20 phút | 780 | 195 | Đây là 60 phút chơi, chỉ 180 XP tính vào hạn mức |
+
+Bảng này chỉ tính quái thường nên số tro khác mô hình hỗn hợp ở mục 1. Mục tiêu là 45–65% XP/giờ so với tay ở cùng bãi, cùng võ cảnh, cùng ngày. Nếu tự săn trở thành việc bắt buộc mỗi ngày trong phản hồi người chơi, hạ phần thưởng tương lai hoặc điều chỉnh mục tiêu theo thời gian thực chơi. Nếu tự săn làm tăng thời gian chờ bãi của người chơi tay trên 10%, dừng mở thêm phiên. Không tự động cân bằng bằng cách giảm phần đã kiếm.
+
+<a id="market"></a>
+## 5. Kinh tế giữa người chơi
+
+### Tách nguồn và quyền sử dụng
+
+| Tài sản | Nguồn | Nơi tiêu | Có chuyển chủ không |
+| --- | --- | --- | --- |
+| Tu vi, võ cảnh, thông thạo, nghề | Chơi, thực hành và hoàn tất việc | Điều kiện mở, không chi tiêu | Không |
+| Hồn tạm | Hạ mục tiêu trong chuyến | Lên bậc phi kiếm trong chuyến | Không |
+| Tro, ấn, tinh thạch, vân cũ | Sổ thưởng cá nhân | Rèn, khắc, trang trí | Không |
+| Quặng, tre, phôi mới | Thu hoạch hoặc chế tạo có đủ chứng từ | Nghề, cường hóa, trao đổi | Chỉ phần thủ công có nguồn rõ, chưa gắn và không pha nguyên liệu khóa |
+| Đồng | Đơn hàng hệ thống do người có tài khoản thực hiện bằng tay | Dịch vụ thợ, trang trí, giá mua, phí | Qua trao đổi hoặc chợ có ghi sổ |
+| Điểm bang và huy hiệu | Mục tiêu chung hoặc chiến tích | Mở ngoại hình, lịch sử | Không |
+
+**Đồng ban đầu.** Yêu cầu tài khoản đã liên kết ít nhất 72 giờ, đã qua hồ, không có tranh chấp hoặc hạn chế giao dịch. Khách vẫn luyện đủ sức mạnh. Một đơn thủ công tiêu ba nguyên liệu hợp lệ từ ít nhất hai nút sau lúc nhận đơn, cho 50 đồng. Tối đa sáu đơn/7 ngày trượt mỗi tài khoản. Không cấp đồng chỉ vì đăng ký, liên kết, chuyển nhân vật, nhận quà, mua nguyên liệu hoặc vào bang. Chỉ quyền thu trực tiếp được dùng cho đơn hệ thống. Cửa hàng bán dấu khắc và màu yên 30–150 đồng để hút tiền. Không có đường đổi đồng thành XP, tro hoặc tinh thạch.
+
+**Ràng buộc thị trường.** Mỗi tài khoản tối đa năm tin đang mở, mỗi lô 1–99 đơn vị cùng loại và cùng trạng thái, giá nguyên từ 2 đến 1.000.000 đồng/lô. Thu phí đăng 2 đồng khi đăng thành công, không trả lại khi hủy. Phí bán thành công bằng 5% giá chốt làm tròn lên, người bán trả. Hiển thị số ròng trước khi xác nhận, từ chối nếu phí bán làm số thực nhận bằng 0. Bước đấu giá là số lớn hơn giữa 1 đồng và 5% giá đang dẫn làm tròn lên.
+
+Trao trực tiếp có tiền thì chỉ cho tiền đi một chiều, phía còn lại có hàng. Cùng mức phí bán 5%, không có phí đăng. Đổi vật lấy vật thì mỗi bên trả 1 đồng. Không có tặng đồng trống hoặc đặt giá cho tin cùng tài khoản. Thêm hạn mức giá trị theo tuổi tài khoản nếu dữ liệu thử cho thấy lạm dụng. Chặn tự động chỉ với vi phạm quy tắc xác định được. Mẫu giá bất thường cần điều tra riêng.
+
+### Ba ví dụ phải đối soát được
+
+1. **Bán lô 100 đồng.** Bên bán có 20, trả phí đăng còn 18. Người mua có 160, thanh toán 100 còn 60. Bên bán nhận 95 thành 113. Hai ví còn 173, phí hệ thống 7, bằng tổng 180 lúc đầu. Người mua sở hữu đúng một lô trong kho hoặc ngăn chờ.
+2. **Giá bị vượt.** A có 150, dẫn 100 nên khả dụng 50. B có 200 đặt 110, B còn 90 khả dụng, giữ 110. A được trả đủ 100 và có 150 khả dụng. Khi chốt, 110 tách thành 104 cho người bán và 6 phí. Không thu phí hai lần nếu xử lý lại.
+3. **Đổi ngang bị hủy.** A và B mỗi bên có ba phôi và 10 đồng. Giữ hai phôi mỗi bên và tiền phí khi lập đề nghị. Một bên rời bến trước khi xác nhận lần cuối. Mỗi bên lại có ba phôi và 10 đồng. Không còn khoản giữ hoặc vật phẩm mới trong ngăn chờ.
+
+**Đối chiếu mỗi ngày.** Tổng đồng khả dụng, đang giữ và chưa nhận cuối kỳ bằng tổng đầu kỳ cộng phát qua đơn, trừ phí và chi tại NPC, cộng hoặc trừ bút toán bù đã duyệt. Trao giữa hai người làm thay đổi chủ, tổng bằng 0. Với từng vật, tổng đầu cộng nguồn hợp lệ trừ lượng tiêu phải bằng tổng ở mọi vị trí. Một ID không thể vừa ở kho vừa đang giữ. Với lô tách hoặc nhập, lưu quan hệ nguồn và giữ nguyên tổng lượng cùng trạng thái khóa.
+
+Ví dụ 100 tài khoản làm đủ sáu đơn phát 30.000 đồng/tuần. Nếu có 200 tin giá 100 đều bán được thì phí thu 1.400, còn 28.600 trước chi NPC. Nếu chỉ tiêu thêm 6.000 thì cung ròng tăng 22.600. Đây là tình huống cảnh báo lạm phát. Thử giảm phát, thêm mẫu trang trí tự chọn và đo lại, không lấy giá đấu thành bằng chứng duy nhất.
+
+## 6. Cách kiểm chứng trước khi chốt thông số
+
+| Thí nghiệm đề xuất | Cách làm | Ngưỡng quyết định |
+| --- | --- | --- |
+| Tăng trưởng và công thức | Bảng tính theo từng phần thưởng, qua các mốc −1, đúng mốc, +1, nhân vật cũ, số dư rất lớn, cùng giao dịch gửi lại | Không cấp trùng mốc, không âm, không tràn số. Đủ tiền và đường solo cho mọi mốc sức mạnh |
+| Phá cảnh và phần dư | [Bộ ca C01–C10](realm-progression.md#tests), ba ải ở cả chế độ hoãn và qua ngay, mở lại sau chuyển đổi | Mọi XP đã kiếm được giữ nguyên. Quyền rèn không mất vì hoãn phá. Không chứng nhận chiến thắng từ dữ liệu chuyển tiếp |
+| Chuyến dài | Mở rộng mô phỏng hiện hữu tới tương đương 180 ngày và kiểm tra thêm mốc 365. Có người nghỉ, chỉ đi nghề, kẹt hồ, hụt cổng, thắng nhanh, chết nhiều và đổi đồ giữa chừng | Báo phân vị 10/50/90 cho số phút tới mỗi mốc, số chuyến chưa nhận gì hữu ích và số dư. Cảnh báo khi trung vị lệch mô hình trên 20% |
+| Chọn lối chơi | Ghép cặp cùng võ cảnh, khoảng tu vi, bộ và thời gian, đổi thứ tự tuyến. Tách solo, tổ, phụ bản và tự săn. Tính cả thời gian di chuyển và chuẩn bị | Lệch XP trên 10% hoặc tro trên 15% giữa hai tuyến chủ động thì phân tích thời gian chờ, công hụt và nguồn thưởng |
+| Giá trị một phiên | Quan sát người mới và người đã đạt trần. Hỏi cần làm gì tiếp, hiện thiếu gì và có thể làm solo ở đâu | Mục tiêu 10/12 người tự tìm được việc tiếp theo trong 30 giây. Nếu trượt, chỉnh ghim và văn bản trước khi thêm việc |
+| Lạm phát | Mô phỏng thị trường tách biệt với hoạt động thấp, bình thường, người tích trữ và giao dịch vòng. Tính cung ròng trên tài khoản hoạt động, giá giỏ hàng và tỷ lệ bán | Đối soát tuyệt đối. Khi mỗi mặt hàng đủ 30 giao dịch độc lập/tuần, giá giỏ tăng trên 15% hai tuần liên tiếp là tín hiệu điều tra, không tự sửa giá |
+| Quay lại | Theo dõi nhóm có đồng ý đo ở ngày 1/7/30/90/180. Tách người mới, người quay lại, solo, nhóm và thiết bị | Báo cả tử số và mẫu ban đầu. Loại nhân vật kiểm thử, phân biệt thời gian tự động. Không suy từ 12 người ra tỷ lệ giữ chân toàn game |
+
+### Đối chiếu số học của đề xuất ngày 27/12/2026
+
+Đã kiểm tra riêng bảng số, ngoài game. Quét từng số nguyên từ 0 tới 328.500 tu vi, tương ứng tối đa 365 buổi săn một giờ theo tốc độ chuẩn. Ở mỗi giá trị, xét mọi số cửa đã chốt hợp lệ theo thứ tự, từ 0 đến số cửa đã đủ tu vi. Cả **1.161.004** tổ hợp đều khôi phục đúng tổng ban đầu từ mốc và tiến độ, từ ngưỡng cửa và phần giữ, hoặc từ 108.000 cộng số dấu nhân 3.000 và phần dư. Khi tăng số cửa đã chốt tại cùng tổng, kết quả không lùi cảnh. Đã đối chiếu cả tám mốc cũ với [build.ts](../../src/world/build.ts).
+
+Những ca trên bảng kiểm thử vẫn cần làm khi triển khai. Kết quả mô phỏng số học không thay thế thử nghiệm người thật, kiểm thử giao dịch hoặc đo tải. Mọi lần chỉnh giá ghi phiên bản, ngày hiệu lực, lý do và cách trả về cấu hình trước. Giữ nguyên đơn và giao dịch đã chốt theo giá của phiên bản cũ.

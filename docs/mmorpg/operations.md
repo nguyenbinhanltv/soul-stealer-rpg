@@ -1,5 +1,11 @@
 # Chơi thử và vận hành thế giới mở
 
+## Bản mời trên K3s
+
+Mở [Bến Đèn trên máy chủ thử](https://soul-stealer.alandev.io.vn/?world) hoặc chọn **Open world** từ màn hình đầu. Nhân vật mới cần tên và mã mời do người vận hành cung cấp riêng. Nhân vật đã có trên trình duyệt này dùng **Tiếp tục**. Sau khi vào, nhấn tên kiếm sĩ → **Khôi phục** để tạo mã dùng một lần cho thiết bị khác. Mã mời dùng khi tạo nhân vật mới. Mã khôi phục cho phép chuyển quyền truy cập nhân vật nên cần giữ riêng.
+
+Bản mời dùng PostgreSQL trên cluster, tách khỏi kho cục bộ bên dưới. Cấu hình khi mở thử là bốn chỗ mỗi vùng. Xem [triển khai qua Argo CD](../DEPLOYMENT.md), [giới hạn còn phải kiểm chứng](playtest.md#checklist) và [kế hoạch mở rộng](expansion-plan.md#scope).
+
 ## Vào Bến Đèn
 
 Tại thư mục gốc, dùng Node 24, pnpm theo phiên bản trong `package.json` và Docker đang chạy.

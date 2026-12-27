@@ -258,6 +258,8 @@ Commit the GLB files together with the manifest. The game requests each model wi
 | [Open world](docs/mmorpg/operations.md) | Local setup, controls, persistence and optional deployment |
 | [Open world playtests](docs/mmorpg/playtest.md) | Tested routes, device measurements and remaining release checks |
 | [MMORPG plan](docs/mmorpg/plan.md) | Character progression, zones, acceptance criteria and the [planning prompt](docs/mmorpg/master-prompt.md) |
+| [MMORPG expansion plan](docs/mmorpg/expansion-plan.md) | Ten proposed features, the [first-year progression model](docs/mmorpg/expansion-balance.md) and [delivery and release checks](docs/mmorpg/expansion-delivery.md) |
+| [Martial realms and character paths](docs/mmorpg/realm-progression.md) | Proposed breakthroughs, playstyles and long-term mastery, with [research on Kiếm Lai](docs/mmorpg/kiem-lai-research.md) |
 | [Unreal Engine 5](docs/ue5/README.md) | [Resume on Windows](docs/ue5/11-windows.md), desktop and mobile port, priorities and acceptance criteria |
 | [Rebuild plan](docs/rebuild-plan.md) | How the ronin was made, and what is to follow |
 
