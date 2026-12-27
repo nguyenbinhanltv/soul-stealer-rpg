@@ -35,7 +35,8 @@ const anchors = prefix => root.listNodes().filter(n => n.getName().startsWith(pr
     return [...n.getWorldTranslation(), Math.atan2(forward.x, forward.z), n.getWorldScale()[0]];
   });
 const colors = Object.fromEntries(Object.entries({ Deep: '#071820', Shallow: '#1d4a52',
-  Sky: '#2b4058', Key: '#ffdcca', Flame: '#ffc27a' }).map(([k, v]) => [k, new Color(v).toArray()]));
+  Sky: '#2b4058', Key: '#ffdcca', Flame: '#ffc27a', Hemi: '#9db8da', Ground: '#2a2c33',
+  Rim: '#ffc9da', Soul: '#5ff0ff' }).map(([k, v]) => [k, new Color(v).toArray()]));
 const spring = { colors, lotus: anchors('anchor_lotus_'), reeds: anchors('anchor_reed_'),
   lanterns: anchors('anchor_lantern_'), noise: createHash('sha256').update(data).digest('hex') };
 assert.equal(spring.lanterns.length, 12);

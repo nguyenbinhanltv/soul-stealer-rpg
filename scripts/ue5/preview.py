@@ -65,7 +65,8 @@ def bundle(folder, manifest, recipe):
             if name not in entries:
                 raise ValueError(f'{key} missing {name}')
     surfaces = read(folder / 'surface.json')
-    if len(surfaces) != 2 or len(set(surfaces)) != 2:
+    from light import PARENTS
+    if sorted(surfaces) != sorted(f'/Game/Generated/Surface/{p}.{p}' for p in PARENTS):
         raise ValueError('missing pond surfaces')
     for entry in surfaces:
         file = package_name('Surface', entry)

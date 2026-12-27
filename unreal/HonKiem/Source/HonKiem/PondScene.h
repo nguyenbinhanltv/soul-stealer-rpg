@@ -7,7 +7,6 @@
 class UAnimSequence;
 class UPondAudio;
 class UMaterialInstanceDynamic;
-class UPointLightComponent;
 class FPondPose;
 class FPondMatch;
 class FPondInk;
@@ -47,9 +46,6 @@ private:
 
     UPROPERTY()
     TArray<TObjectPtr<UMaterialInstanceDynamic>> Halos;
-
-    UPROPERTY()
-    TArray<TObjectPtr<UPointLightComponent>> Lights;
 
     UPROPERTY()
     TObjectPtr<UPondAudio> Audio;

@@ -3,7 +3,6 @@
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/MaterialBillboardComponent.h"
-#include "Components/PointLightComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -81,18 +80,6 @@ bool APondScene::Spring(const TSharedPtr<FJsonObject>& Scene)
         Halo->AddElement(Tint, nullptr, false, 170, 170, nullptr);
         Halo->RegisterComponent();
         Halo->SetWorldLocation(Origin + FVector(FMath::Cos(0.82), 0, FMath::Sin(0.82)) * 70);
-        if (I >= 8) continue;
-        auto* Light = NewObject<UPointLightComponent>(this);
-        Light->SetupAttachment(RootComponent);
-        Light->SetMobility(EComponentMobility::Movable);
-        Light->SetCastShadows(false);
-        Light->SetUseInverseSquaredFalloff(false);
-        Light->SetAttenuationRadius(650);
-        Light->SetLightFalloffExponent(2);
-        Light->SetLightColor(Flame);
-        Light->RegisterComponent();
-        Light->SetWorldLocation(Origin);
-        Lights.Add(Light);
     }
     // Match the spring FogExp2 transmittance at the reference camera distance.
     auto* Fog = NewObject<UExponentialHeightFogComponent>(this);
@@ -117,6 +104,5 @@ void APondScene::Flicker(double Time)
             0.22 * FMath::Max(0.0, FMath::Sin(T * 0.31) * FMath::Sin(T * 1.13) - 0.72));
         Lamps[I]->SetScalarParameterValue(TEXT("PondGlow"), 3.1f * Power);
         Halos[I]->SetScalarParameterValue(TEXT("Strength"), Power);
-        if (Lights.IsValidIndex(I)) Lights[I]->SetIntensity(1.25f * Power);
     }
 }
