@@ -2,11 +2,12 @@
 import hashlib
 
 
-# Three constructors/helpers now accept just the context fields they use.
+# The constructors/helpers now accept just the context fields they use.
 # Restore only that single type annotation for the original whole-file digest.
 CONTEXT = {
     'actors/enemyView': "Pick<RenderContext, 'assets'>",
     'actors/silks': "Pick<RenderContext, 'scene' | 'env'>",
+    'vfx/glints': "Pick<RenderContext, 'scene'>",
     'vfx/arcs': "Pick<RenderContext, 'scene'>",
 }
 

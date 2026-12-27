@@ -101,6 +101,7 @@ bool FPondInk::Setup(AActor* Owner, USceneComponent* Arena)
         Arcs.Setup(Owner, Arena, TEXT("/Game/PondInk/PondArc.PondArc"), 9) &&
         Sectors.Setup(Owner, Arena, TEXT("/Game/PondStorm/Warnings.Warnings"), 1) &&
         Aim.Setup(Owner, Arena, TEXT("/Game/PondInk/PondSpark.PondSpark"), 3) &&
+        Glints.Setup(Owner, Arena, TEXT("/Game/PondInk/Glints.Glints"), 12) &&
         Sparks.Setup(Owner, Arena, TEXT("/Game/PondInk/PondSpark.PondSpark"), 10);
     if (Success) Sectors.Mesh->SetHiddenInSceneCapture(true);
     return Success;
@@ -265,6 +266,7 @@ void FPondInk::Update(const FPondMatch& Match)
         LastTick = 0;
         Ticked = Now = 0;
         Reticle = {};
+        Watch = {};
     }
     // GameApp delivers every event in the batch before vfx/clock.ts advances.
     for (const auto& Signal : Match.Cues)
@@ -296,6 +298,7 @@ void FPondInk::Update(const FPondMatch& Match)
     Telegraphs(Match);
     DrawLock(Match, Now - Previous);
     DrawHits();
+    DrawParry(Match);
     DrawDigits(Match);
     DrawFire(Match);
     DrawSigns(Match, Previous, Restart);

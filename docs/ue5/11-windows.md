@@ -29,7 +29,7 @@ Gói mặc định tại `48c30a0` có vân và lớp đá ướt của [PR #204
 
 Bản cũ `HonKiem-UE5-Content-e1f1f5a.zip` có 158 tệp của UE 5.6.1. Công cụ vẫn đọc bản cũ khi chỉ rõ đường dẫn cho công việc đối chiếu. Dùng riêng một thư mục nếu cần khôi phục mốc này. Không ghép các gói hoặc đưa nội dung sinh ra, chứng chỉ hay khóa ký vào Git.
 
-[Gói Mac tại mốc nâng cấp](https://github.com/nguyenbinhanltv/soul-stealer-rpg/releases/tag/untagged-f02427bd33ee1661cecf) dùng cho Apple Silicon. Gói này có một đợt chơi trực tiếp. Tính năng mở đợt hai từ Begin nằm trong [PR #200](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/200). Trên PC chỉ cần gói nội dung Editor. Giao diện React trong WKWebView hiện chỉ có trên gói Mac Development. Cửa sổ Editor và Win64 dùng HUD thử nghiệm của UE.
+[Bản Mac 5b126d0](https://github.com/nguyenbinhanltv/soul-stealer-rpg/releases/tag/untagged-71c0ed767f22cf2ab66b) cho Apple Silicon đã mở hai đợt Xuân, Độ Kiếp và bảng kết quả Sandbox. Trên PC chỉ cần gói nội dung Editor. Khi đóng gói, công cụ tự thêm `PondInk/Glints.uasset` nếu bản sao đang dùng có ba vật liệu cũ. Muốn xem trước hiệu ứng Phản Kiếm trong Editor, chạy `python scripts/ue5/ink.py --add-glints` sau khi đặt `UE_ROOT` và trước khi mở Editor lần đầu nếu thiếu tệp này. Đã thử nâng cấp trên Mac và so lại 287 tệp gốc. Giao diện React trong WKWebView hiện chỉ có trên gói Mac Development. Cửa sổ Editor và Win64 dùng HUD thử nghiệm của UE.
 
 ## 2. Kiểm tra SDK, build và mở game
 

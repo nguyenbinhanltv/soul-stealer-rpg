@@ -101,3 +101,13 @@ Khi tạm dừng hoặc tử trận, giao diện gốc dùng `PracticeStats` và
 Bấm **Export JSON** để lưu tại thư mục `Saved/Diagnostics` của ứng dụng, với tên `hon-kiem-benchmark-<mã>.json`. Gói Mac Development dùng sandbox của macOS. Trên máy thử, thư mục này ở `~/Library/Containers/com.YourCompany.HonKiem/Data/Library/Application Support/Epic/HonKiem/Saved/Diagnostics`. Báo cáo chỉ chứa phiên bản, luật, thiết lập tập, seed, tóm tắt, tối đa 80 thao tác và 3.600 khoảng thời gian giữa các khung. Phép đo là khoảng thời gian trên game thread. Dùng công cụ đo Metal riêng để xác định thời gian GPU.
 
 Đã chạy lại cả hai đường nhập trên M4 bằng binary liên kết lại và gói thử chứa giao diện mới. Mỗi lượt qua 30 bước, khớp 245 phần tử của năm màn hình chuẩn trong WebKit và xuất một báo cáo Sandbox. Đã so 132 và 111 khoảng khung với FPS trong báo cáo, mỗi lượt ghi nhận một lần bấm chém. Chạy `python3 scripts/ue5/check_interface.py <log> <thư-mục-Diagnostics>` để kiểm tra cả tệp xuất của đúng lượt. Dùng cửa sổ 1280 × 720 và giữ nguyên các thiết lập mặc định cho phép thử này.
+
+### Dấu hiệu Phản Kiếm
+
+Vòng sáng xuất hiện khi đòn địch hoặc sét sắp tới trong 0,5 giây. Ngôi sao hiện khi còn tối đa 0,28 giây. Khi địch chậm lại, vòng tiếp tục bám thời gian của đòn đó. Bản thử dùng `src/render/vfx/glints.ts`, `shading.ts` và `PondNoise` để tạo vật liệu UE. Mẫu vân dùng biến thiên riêng, tách khỏi RNG chiến đấu.
+
+Khi đóng gói một bản sao Editor có ba vật liệu trong `Content/PondInk`, `package.py` tự thêm vật liệu mới. Để chuẩn bị riêng trong Editor, chạy `python scripts/ue5/ink.py --add-glints` với `UE_ROOT` trỏ đến UE 5.9.0 trước khi đóng gói. Lệnh chỉ thêm `Glints.uasset` nếu chưa có. Tạo mới bằng `python scripts/ue5/ink.py --install` sẽ tạo cả bốn vật liệu ở thư mục chưa tồn tại.
+
+Đã so 181 khung với `createParry` và `Glints` của web, gồm đổi mục tiêu, địch biến mất, sét và ngưỡng 280 ms. Dùng `-HonKiemMeasureParry` trong bản Development để ghi tick, mục tiêu, thời gian còn lại và số đỉnh.
+
+Trong lượt Xuân qua Độ Kiếp trên M4, đã kiểm tra 206 tick cảnh báo, gồm 110 tick hiện ngôi sao. Trường hợp đòn cận chiến ở tick 414 và sét ở tick 2.823 khớp web. Thêm `--parry` khi chạy `check_wave.py --log <log> --metal --ordeal` để so log với danh sách đã kiểm tra trực tiếp bằng mô phỏng web. Mỗi dòng `parry-spans.json` lưu tick đầu và cuối, ID địch hoặc -1 cho sét, rồi tick đầu có ngôi sao hoặc 0 nếu không xuất hiện.

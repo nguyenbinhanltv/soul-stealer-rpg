@@ -435,6 +435,7 @@ function compareSpring(file, bytes, limit, { final = null, gift = null, alternat
   const keys = ['slash', 'dash', 'dashHeld', 'volley', 'volleyHeld', 'wheel', 'myriad', 'formation', 'cycleTarget', 'toggleAuto', 'preciseDash'];
   let input, draws = 0, comparisons = 0, events = 0;
   const grove = [];
+  const watch = !practice && !final && !gift && !alternate ? [] : null;
   const next = Rng.prototype.next;
   const spy = vi.spyOn(Rng.prototype, 'next').mockImplementation(function () {
     if (this === w.rng) ++draws;
@@ -499,6 +500,13 @@ function compareSpring(file, bytes, limit, { final = null, gift = null, alternat
         }
       }
       const { rank, player, blessings, offer, ordeal: o, telegraphs } = w.state;
+      if (watch && player.threatId && (player.threatId === -1 || w.state.enemies.some(f => f.id === player.threatId))) {
+        const previous = watch.at(-1);
+        if (!previous || previous[1] !== i || previous[2] !== player.threatId) watch.push([i + 1, i + 1, player.threatId, 0]);
+        const row = watch.at(-1);
+        row[1] = i + 1;
+        if (!row[3] && player.threatIn <= .28) row[3] = i + 1;
+      }
       const warnings = o && telegraphs.filter(m => m.ownerId === o.ownerId);
       const expected = [...input, draws, wave.timer, +(wave.phase === 'fighting'), wave.remaining, w.director.groupTimer,
         w.state.soul.gauge, w.state.soul.need, w.state.soul.edge, w.arsenal.gained,
@@ -537,6 +545,7 @@ function compareSpring(file, bytes, limit, { final = null, gift = null, alternat
           ' got ' + actual[first] + ' (' + path + ')');
       }
     }
+    if (watch) assert.deepEqual(watch, JSON.parse(readFileSync('scripts/ue5/native/parry-spans.json')));
     if (practice) {
       assert.equal(w.state.stats.damageTaken === 0, practice.safe);
       if (!practice.idle) assert.ok(w.state.stats.kills > 0);

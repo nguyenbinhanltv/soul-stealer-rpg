@@ -59,6 +59,7 @@ def main():
         raise RuntimeError('missing spring noise')
     create('PondArc', (folder / 'arcs.ush').read_text(encoding='utf-8'), tex)
     create('PondSector', (folder / 'telegraphs.ush').read_text(encoding='utf-8'), tex)
+    create('Glints', (folder / 'glints.ush').read_text(encoding='utf-8'), tex)
     create('PondSpark', Path(__file__).with_name('pond-spark.ush').read_text(encoding='utf-8'), None)
 
 

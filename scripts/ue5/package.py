@@ -24,6 +24,21 @@ def check_config(root):
                 sys.exit(f'Local credentials found in {ini.name}. Do not commit or distribute this build.')
 
 
+def ensure_ink(content, root, run):
+    # The initial 5.9.0 snapshots contain the three older brush materials.
+    # Install only the new brush alongside them, preserving user assets.
+    folder = content / 'PondInk'
+    original = ['PondArc.uasset', 'PondSector.uasset', 'PondSpark.uasset']
+    if content.is_symlink() or folder.is_symlink() or folder.resolve() != content.resolve() / 'PondInk':
+        sys.exit(f'Expected a local PondInk folder at {folder}')
+    if not folder.exists():
+        run('ink', sys.executable, 'scripts/ue5/ink.py', '--engine', str(root), '--install')
+    elif all((folder / f).is_file() for f in original) and not (folder / 'Glints.uasset').exists():
+        run('glints', sys.executable, 'scripts/ue5/ink.py', '--engine', str(root), '--add-glints')
+    if not all((folder / f).is_file() for f in [*original, 'Glints.uasset']):
+        sys.exit(f'Incomplete PondInk at {folder}')
+
+
 def win64_game(path):
     """Check the game executable itself, not the bootstrapper at the archive root."""
     with path.open('rb') as stream:
@@ -195,6 +210,7 @@ def main():
                 run(name, sys.executable, f'scripts/ue5/{name}.py', '--engine', str(engine.parent), '--install')
             if not all((path / file).is_file() for file in required):
                 sys.exit(f'Incomplete {directory} at {path}')
+        ensure_ink(content, engine.parent, run)
     if args.package and args.target == 'Mac':
         run('interface', 'node', 'scripts/ue5/interface.mjs', '--install')
     limit = [f'-MaxParallelActions={args.jobs}'] if args.jobs else []

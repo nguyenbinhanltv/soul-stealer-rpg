@@ -1,6 +1,6 @@
 import unittest
 
-from check_wave import CHARGES, STORM, verify_storm
+from check_wave import CHARGES, PARRY_SPANS, STORM, verify_parry, verify_storm
 
 
 def trace(bear=False):
@@ -22,6 +22,19 @@ def trace(bear=False):
 
 
 class StormTests(unittest.TestCase):
+    def test_parry_view_tracks_all_windows_and_does_not_count_frozen_frames_twice(self):
+        lines = []
+        for first, last, owner, star in PARRY_SPANS:
+            for tick in range(first, last + 1):
+                bright = bool(star and tick >= star)
+                lines.append(f'Pond parry {tick} id {owner} left {0.2 if bright else 0.4} vertices {8 if bright else 4}')
+        log = '\n'.join([lines[0], *lines])
+        self.assertEqual(verify_parry(log), dict(ticks=206, stars=110))
+        for change in [log.replace('vertices 8', 'vertices 4', 1), log.replace('id -1', 'id 11', 1),
+                       log.replace('left 0.2', 'left 0.4', 1), log.replace(lines[-1], ''), log + '\n' + lines[0]]:
+            with self.assertRaises(ValueError):
+                verify_parry(change)
+
     def test_three_impacts_and_frozen_display_frames(self):
         self.assertEqual(verify_storm(trace()), dict(circles=3, lightning_ticks=75, peak_links=15))
         self.assertEqual(verify_storm(trace(True), True)['peak_links'], 18)
