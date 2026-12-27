@@ -238,6 +238,14 @@ function compareSpring(file, bytes, limit, final = null) {
       assert(step());
       const e = sim.drainEvents();
       const wave = w.state.wave;
+      if (!final && i < 1059) {
+        assert.equal(wave.number, i === 1058 ? 2 : 1);
+        if (i === 1058) {
+          const { stats, rank, player, soul, blades } = w.state;
+          assert.deepEqual([draws, w.rng.state, stats.kills, rank.points, player.hp, soul.devoured,
+            blades.length, stats.damageDealt, stats.damageTaken], [532, 3730415965, 32, 345, 123, 35, 4, 2112, 0]);
+        }
+      }
       const { rank, player, blessings, offer, ordeal: o, telegraphs } = w.state;
       const warnings = o && telegraphs.filter(m => m.ownerId === o.ownerId);
       const expected = [...input, draws, wave.timer, +(wave.phase === 'fighting'), wave.remaining, w.director.groupTimer,

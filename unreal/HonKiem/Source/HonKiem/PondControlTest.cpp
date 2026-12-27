@@ -142,9 +142,15 @@ bool APondController::TestControls()
     if (Match->Paused || Match->Intro) return false;
     Tap(EKeys::R);
     if (Read().Keys != hk::Wheel) return false;
+    // The idle web control turns auto-slash off on tick one.
+    if (R.Hero.AutoSlash) Tap(EKeys::F);
     for (int32 I = 0; I < 1600 && R.State == hk::RoundState::Playing; ++I)
         if (!Match->Advance(hk::TickSeconds, I * 1000.0 / 60, false)) return false;
-    if (R.State != hk::RoundState::Defeat || R.Tick != 935 || R.Kills) return false;
+    if (R.State != hk::RoundState::Defeat || R.Tick != 935 || R.Kills)
+    {
+        UE_LOG(LogTemp, Error, TEXT("Pond idle diverged tick %d kills %d auto %d"), R.Tick, R.Kills, int32(R.Hero.AutoSlash));
+        return false;
+    }
     Tap(EKeys::Enter);
     if (R.Tick || R.Kills || R.Points || R.Health != 120 || !Match->FirstWave) return false;
     Match->Paused = Match->Intro = true;
