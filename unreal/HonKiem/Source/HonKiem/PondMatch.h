@@ -45,6 +45,8 @@ public:
 #endif
     FPondLens Lens;
     int32 Quality = 2;
+    double ShakeScale = 1;
+    bool Looks = true;
     double DisplayAspect = 16.0 / 9.0;
     hk::CombatClock Clock;
     FPondTouch Touch;
@@ -68,7 +70,7 @@ public:
     double EndSeconds = 0;
     hk::Frame Frame;
     bool Start(bool Automatic);
-    bool ShowTitle(double Dt, double Seconds);
+    bool ShowTitle(double Dt);
     std::span<const hk::PondBlade> DrawnBlades() const;
     double TitleElapsed = 0;
     bool Advance(double Dt, double NowMs, bool Demo);
@@ -77,7 +79,7 @@ public:
 private:
     hk::PondDisplay FanView;
     std::optional<hk::TitleFan> Title;
-    double TitleRemainder = 0, TitleSeconds = 0;
+    double TitleRemainder = 0;
     struct FFlight
     {
         int32 Id = 0;

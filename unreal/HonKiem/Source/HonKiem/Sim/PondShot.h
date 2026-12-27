@@ -1,0 +1,71 @@
+#pragma once
+
+#include "SwordFan.h"
+#include <algorithm>
+#include <cmath>
+
+namespace hk
+{
+// Desktop and touch framing from render/camera.ts. Field is vertical.
+// Apply the horizontal shift in projection space to keep the horizon level.
+enum class PondView { Title, Play, Rest, Dead, Season };
+
+struct PondShot
+{
+    Point3 Focus{0, .9, 0}, Lean;
+    double Field = 30, Range = 18.5, Pitch = .82, Yaw = 0, Aside = 0;
+    bool Ready = false;
+
+    void Update(PondView View, double Aspect, double Dt, double Clock, Point3 Root, Point3 Velocity,
+                bool Ride, double Wheel)
+    {
+        const bool Title = View == PondView::Title;
+        const bool Playing = !Title && View != PondView::Dead;
+        const auto Damp = [this, Dt](double A, double B, double Rate) {
+            return Ready ? A + (B - A) * (1 - std::exp(-Rate * Dt)) : B;
+        };
+        double Distance = 18.5, Elevation = .82, Turn = 0, Height = .9, Fov = 30;
+        switch (View)
+        {
+        case PondView::Title:
+            Distance = 8.2; Elevation = .075; Turn = .42 + std::sin(Clock * .11) * .35; Height = 1.62; Fov = 32; break;
+        case PondView::Rest:
+            Distance = 11.5; Elevation = .52; Height = 1.05; break;
+        case PondView::Dead:
+            Distance = 11; Elevation = .6; Turn = .25; Height = .5; break;
+        case PondView::Season:
+            Distance = 27; Elevation = .56; Height = 1.4; Fov = 33; break;
+        default: break;
+        }
+        const double Fit = std::max(.46, Aspect);
+        const double Narrow = std::clamp((1.45 - Fit) / (1.45 - .46), 0., 1.);
+        if (Title) Fov += Narrow * 20;
+        else if (Narrow > 0)
+        {
+            const double Width = Distance * std::tan(Fov * exact::Pi / 360) * 1.45 * (1 - Narrow * .15);
+            Fov *= 1 + Narrow * .35;
+            Distance = Width / (std::tan(Fov * exact::Pi / 360) * Fit);
+        }
+        if (Playing) Distance *= 1 + std::max(Ride ? .07 : 0., .12 * Wheel);
+        const double Ahead = Playing ? (Ride ? .2 : .16) : 0.;
+        Lean.X = Damp(Lean.X, Velocity.X * Ahead, 3.2);
+        Lean.Z = Damp(Lean.Z, Velocity.Z * Ahead, 3.2);
+        const double Share = View == PondView::Season ? .8 - .4 * std::clamp(Aspect - .6, 0., 1.) : (Playing ? .94 : 1.);
+        Focus.X = Damp(Focus.X, (Root.X + Lean.X) * Share, 7);
+        Focus.Y = Damp(Focus.Y, Height, 3);
+        Focus.Z = Damp(Focus.Z, (Root.Z + Lean.Z) * Share, 7);
+        Range = Damp(Range, Distance, 2.6);
+        Pitch = Damp(Pitch, Elevation, 2.6);
+        Yaw = Damp(Yaw, Turn, 2.6);
+        Field = Damp(Field, Fov, 2.6);
+        Aside = Damp(Aside, Title && Aspect > 1.2 ? .26 : 0., 2.6);
+        Ready = true;
+    }
+
+    Point3 Eye() const
+    {
+        const double Flat = Range * std::cos(Pitch);
+        return {Focus.X + std::sin(Yaw) * Flat, Focus.Y + std::sin(Pitch) * Range, Focus.Z + std::cos(Yaw) * Flat};
+    }
+};
+}
