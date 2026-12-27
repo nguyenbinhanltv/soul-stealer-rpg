@@ -73,20 +73,27 @@ struct SpringShots
         return Result;
     }
 
-    bool Turn(const Body& Hero, const Katana& K, double Power, std::span<const PondHusk> Foes, int& LastId)
+    bool Turn(const Body& Hero, const Katana& K, double Power, std::span<const PondHusk> Foes, int& LastId, Direction& Center)
     {
         const Arc Shape = K.Drawn ? DrawCut.Shape : K.Combo == 2 && K.Style == Form::Whirl ?
             Forms[2].Shape : Forms[0].Shape;
-        return std::erase_if(Out, [&](const WispShot& B) {
+        Center = {};
+        const auto Count = std::erase_if(Out, [&](const WispShot& B) {
             const double X = B.X - Hero.X, Z = B.Z - Hero.Z;
             if (B.Spent || Length(X, Z) - B.Radius > Shape.Range ||
                 std::abs(TurnBetween(K.Facing, exact::Atan2(X, Z))) > Shape.HalfAngle) return false;
+            Center.X += B.X;
+            Center.Z += B.Z;
             const auto* Foe = B.Prey(Foes);
             const double A = Foe ? exact::Atan2(Foe->Pose.X - B.X, Foe->Pose.Z - B.Z) : exact::Atan2(X, Z);
             Returned.push_back({++LastId, Foe ? Foe->Id : 0, B.X, B.Z, exact::Sin(A) * 17, exact::Cos(A) * 17,
                                 15 * 2 * 2.2 * Power});
             return true;
-        }) > 0;
+        });
+        if (!Count) return false;
+        Center.X /= double(Count);
+        Center.Z /= double(Count);
+        return true;
     }
 
     template<class Hit, class BurnOut>
@@ -111,11 +118,11 @@ struct SpringShots
                 const double Speed = Length(B.VX, B.VZ);
                 const double Damage = std::max(B.Damage, Foe.Wisp ? double(Foe.MaxHealth) : 0.0);
                 StrikeFoe(Foe, Strike{Foe.Id, B.VX / Speed, B.VZ / Speed, Damage, 5, 0.9, true, false});
-                End();
+                End(B, true);
                 return true;
             }
             if (B.Age < 2.4 - Epsilon && Length(B.X, B.Z) < PondRadius + 1.5) return false;
-            End();
+            End(B, false);
             return true;
         });
     }

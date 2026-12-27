@@ -33,6 +33,7 @@ struct PondEvent
     bool Strong = false;
     bool Wisp = false, Climax = false, Full = false;
     int Contacts = 0;
+    bool Broken = false, Hostile = false, Connected = false;
     double X = 0, Y = 0, Z = 0;
     double DirX = 0, DirZ = 0, Radius = 0;
     double FromX = 0, FromY = 0, FromZ = 0;
@@ -226,6 +227,7 @@ struct PondRound
         if (Wound || (Caught && Foe.Alive()))
         {
             Events.push_back({PondCue::Counter, Foe.Id});
+            Events.back().Wisp = Foe.Wisp;
             Events.back().Climax = Caught && Foe.Alive() && Foe.Anim != Gait::Spawn;
         }
         if (Air == 0 && Foe.Thrown > 0) Events.push_back({PondCue::Tossed, Foe.Id});
@@ -377,6 +379,8 @@ struct PondRound
                 {
                     Shots.Shoot(Foe, ++LastId);
                     Events.push_back({PondCue::Shoot});
+                    Events.back().X = Shots.Out.back().X;
+                    Events.back().Z = Shots.Out.back().Z;
                 }
             }
             Foe.Soar();
@@ -454,6 +458,8 @@ struct PondRound
         E.X = S.X;
         E.Z = S.Z;
         E.Y = S.Notch;
+        E.Broken = S.Broken;
+        E.Hostile = S.Hostile;
         E.DirX = exact::Sin(S.Heading);
         E.DirZ = exact::Cos(S.Heading);
         E.Radius = S.Height - S.Notch;
@@ -557,7 +563,7 @@ struct PondRound
                 if (!Foe.Surging || Foe.PushSpeed() <= 1.5 ||
                     Length(S.X - Foe.Pose.X, S.Z - Foe.Pose.Z) > Foe.Radius + 0.12) continue;
                 Fell(S, exact::Atan2(Foe.Life.Push.X, Foe.Life.Push.Z), false);
-                S.Broken = true;
+                S.Broken = Events.back().Broken = true;
                 break;
             }
         }
@@ -664,7 +670,11 @@ struct PondRound
                 (Pair->Buffer > 0 || (Pair->Hub.Buffer > 0 && WheelReady));
             const int Id = Pair->Ride.Id;
             if (!Pair->Ride.Move(Hero, Command, Pair->Blades, Foes, Flying(), Called, RideHit))
+            {
                 Events.push_back({PondCue::RideEnd, Id});
+                Events.back().Connected = !Called && std::any_of(Pair->Blades.begin(), Pair->Blades.end(),
+                    [Id](const auto& B) { return B.Id == Id && B.Phase == BladePhase::Dart; });
+            }
         });
         const double CutPower = Stats.Power * (Hero.AutoSlash ? 1 : 1.3);
         if (!Opened.empty()) Lightning(Opened, CutPower);
@@ -673,6 +683,8 @@ struct PondRound
             Arsenal.Edge = 0;
             Crescents.emplace_back(++LastId, Origin, Hero.Sword.Facing, CutPower);
             Events.push_back({PondCue::Crescent});
+            Events.back().X = Crescents.back().X;
+            Events.back().Z = Crescents.back().Z;
             const int Moons = Gifts.Levels[SpringOffer::Moons];
             if (Moons > 0) for (int Side : {-1, 1})
             {
@@ -689,9 +701,15 @@ struct PondRound
         if (Winding && Hero.Sword.Landed)
             Grove.Slash(Origin, Hero.Sword.Facing, Hero.Sword.Spec().Shape,
                         [&](Stem& S, double Heading, bool Hostile) { Fell(S, Heading, Hostile); });
+        Direction Center;
         if (Hero.Act == Action::Slash && Hero.Sword.Landed &&
             Hero.Age < Hero.Sword.LandsAt(Hero.Duration) + 0.12 &&
-            Shots.Turn(Origin, Hero.Sword, SwordPower(), Foes, LastId)) Events.push_back({PondCue::Turned});
+            Shots.Turn(Origin, Hero.Sword, SwordPower(), Foes, LastId, Center))
+        {
+            Events.push_back({PondCue::Turned});
+            Events.back().X = Center.X;
+            Events.back().Z = Center.Z;
+        }
         if (Hero.JustSheathed) Events.push_back({PondCue::Sheathed});
         if (Hero.Age == 0)
         {
@@ -747,6 +765,7 @@ struct PondRound
                 Health += Amount;
                 if (Amount >= 5) Events.push_back({PondCue::Heal, 0, Amount});
                 Events.push_back({PondCue::OrdealPassed});
+                Events.back().Full = Wounds == 0;
             });
         }
         if (State != RoundState::Playing) return;
@@ -754,7 +773,12 @@ struct PondRound
             Wave.Advance(Foes, [&](PondHusk& Foe, Strike Blow) { Hit(Foe, Blow, HitSource::Crescent); });
         std::erase_if(Crescents, [](const auto& Wave) { return Wave.Flown >= Wave.Range; });
         Shots.Home(Foes, [&](PondHusk& Foe, Strike Blow) { Hit(Foe, Blow, HitSource::Deflect); },
-                   [&]() { Events.push_back({PondCue::ReturnEnd}); });
+                   [&](const WispShot& B, bool Connected) {
+                       Events.push_back({PondCue::ReturnEnd});
+                       Events.back().X = B.X;
+                       Events.back().Z = B.Z;
+                       Events.back().Connected = Connected;
+                   });
         if (Target.Update(Hero, Foes, Command.Down(CycleTarget))) Events.push_back({PondCue::Lock, Target.Id});
         bool HeavyAtBell = false;
         if (Pair)
