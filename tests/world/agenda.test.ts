@@ -1,10 +1,13 @@
 import { expect, it } from 'vitest';
 import { freshHero, type Hero } from '../../src/world/build';
+import { merits, trialState } from '../../src/world/merits';
 import { features, unlock } from '../../src/world/journey';
-import { agenda, sitting } from '../../src/world/agenda';
+import { agenda, rideable, sitting } from '../../src/world/agenda';
 import { quest } from '../../src/world/route';
 import { marks, places } from '../../src/world/shore';
 import { deposits } from '../../src/world/workshop';
+import { hardMedal } from '../../src/world/runs';
+import { grade, onRoad, waypoint } from '../../src/world/animals';
 import type { Frame } from '../../src/world/protocol';
 
 function hero(xp: number, passed: number, change: (h: Hero) => void = () => {}) {
@@ -141,14 +144,14 @@ it('offers the job nearest to its next carving when nothing is pinned', () => {
   expect(step()).toBeUndefined();
   s.choices = [0];
   s.records = [2, 4, 7, 20];
-  expect(step()).toMatchObject({ title: 'Trúc cháy · Khắc 2/10', pin: 'camp5', minutes: 5, page: 'story' });
-  s.records = [3, 4, 7, 20];
-  expect(step()!.title).toBe('Thử kiếm · Khắc 6/10');
+  expect(step()).toMatchObject({ title: 'Trúc cháy · Khắc 2/14', pin: 'camp5', minutes: 5, page: 'story' });
+  s.records = [3, 4, 7, 21];
+  expect(step()!.title).toBe('Thử kiếm · Khắc 7/14');
   s.hunting = 30;
   expect(step()).toMatchObject({ detail: 'Gặp thợ Lâm', pin: 'forge', minutes: 2 });
   // The winter shrine waits until its bell has been rung once.
   s.records = [55, 55, 0, 55];
-  expect(step()).toMatchObject({ title: 'Qua mùa · Khắc 1/10', area: 'lake' });
+  expect(step()).toMatchObject({ title: 'Qua mùa · Khắc 1/14', area: 'lake' });
   h.quests = h.quests.filter((q) => q !== 'lake');
   expect(step()).toBeUndefined();
   // A pinned job stays the only one on the road.
@@ -185,15 +188,84 @@ it('names each later lesson of the arts until it is done', () => {
   b.studies['1/body'] = tried('body', 1);
   expect(art()!.title).toBe('So hai lần thử');
   b.studies['2/body'] = tried('body', 2);
-  expect(art()).toMatchObject({ title: 'Lưu một thế luyện', pin: 'dummy' });
+  expect(art()).toMatchObject({ title: 'Lưu thế luyện Võ học', pin: 'dummy' });
   b.situations.body = 0;
+  expect(art()!.title).toBe('Lưu thế luyện Luyện khí');
+  Object.assign(b.situations, { breath: 0, ward: 0 });
   expect(art()).toMatchObject({ title: 'Trả lời người lái đò', pin: 'dummy' });
   b.mercy = false;
+  expect(art()).toBeUndefined();
+  // A family that is ready to be pledged is led from the forge to the hunt and back.
+  h.mastery.slash = 240;
+  h.quests.push('test-slash');
+  h.presets[0].pair = ['slash', 'crush'];
+  expect(art()).toMatchObject({ title: 'Kết duyên Nguyệt Đao', pin: 'forge' });
+  b.vow = 'slash';
+  expect(art()!.pin).toBeUndefined();
+  b.met = true;
+  expect(art()).toMatchObject({ detail: 'Về lò để nhận bản mệnh', pin: 'forge' });
+  b.bonds.push('slash');
   expect(art()).toBeUndefined();
   // Below each rank the lesson is not mentioned.
   const young = hero(17000, 1, veteran);
   Object.assign(young.journey!.arts!.lessons, { body: 3, breath: 5, ward: 3 });
   expect(agenda(young, 1).find((s) => s.kind === 'art')).toBeUndefined();
+});
+it('leads every companion to its last grade, a mount only to places a road passes', () => {
+  const h = hero(33500, 2, veteran),
+    b = h.journey!.stable!;
+  h.journey!.story.choices = [0, 0, 0, 0, 0, 0];
+  const step = (day: number) => agenda(h, day * 86400000 + 1).find((s) => s.kind === 'pet');
+  b.owned = ['fox', 'horse', 'bird', 'deer'];
+  Object.assign(b, { pet: 'fox', mount: 'horse' });
+  expect(step(0)).toMatchObject({ title: 'Ngựa đường trúc · Bậc 1', pin: 'dock', far: 15 });
+  expect(step(1)!.title).toBe('Cáo trúc · Bậc 1');
+  for (const [area, id] of rideable) {
+    if (grade(b, 'horse') === 3) break;
+    expect(step(0)).toMatchObject({ area, pin: id });
+    const spot = marks(area)[id];
+    // Somewhere within reach of the landmark there has to be a road, or the visit could never count.
+    const near = Array.from({ length: 24 }, (_, i) => ({
+      x: spot.x + 4 * Math.sin((i * Math.PI) / 12),
+      z: spot.z + 4 * Math.cos((i * Math.PI) / 12),
+    }));
+    expect(
+      near.some((p) => waypoint(p, area) === id && onRoad(p, area, true)),
+      id,
+    ).toBe(true);
+    b.visits.horse.push(area + '/' + id);
+  }
+  expect(grade(b, 'horse')).toBe(3);
+  b.trips.fox = 60;
+  expect(step(0)).toMatchObject({ detail: expect.stringMatching(/^Đổi thú tại bến/), pin: 'dock', minutes: 2 });
+  b.trips.bird = 60;
+  b.visits.deer = [...b.visits.horse];
+  expect(step(0)).toBeUndefined();
+});
+it('opens the hard guardians after both halls and stops at their medals', () => {
+  const h = hero(33500, 2, veteran);
+  h.journey!.story.choices = [0, 0, 0, 0, 0, 0];
+  const run = () => agenda(h, 1).find((s) => s.kind === 'run');
+  h.quests.push('kiln');
+  expect(run()!.title).toBe('Điện Vọng Chuông');
+  h.quests.push('palace');
+  expect(run()).toMatchObject({ title: 'Lò chìm · Hiểm', far: 10 });
+  h.journey!.runs!.medals.push(hardMedal('kiln'));
+  expect(run()!.title).toBe('Điện Vọng Chuông · Hiểm');
+  h.journey!.runs!.medals.push(hardMedal('palace'));
+  expect(run()).toBeUndefined();
+});
+it('puts the work nearest to its next mark first every other day', () => {
+  const h = hero(33500, 2, veteran);
+  h.journey!.story.choices = [0, 0, 0, 0, 0, 0];
+  h.journey!.story.side = [0, 1, 2, 3, 4, 5];
+  h.journey!.story.records = [9, 14, 14, 14];
+  h.journey!.school!.best = [900, 900, 900, 900];
+  // The page of this stretch is written, so no other short job stands in front.
+  const road = trialState(h)!;
+  merits(h)!.trials = [{ preset: h.presets[0], mark: road.step, verse: 0, at: 1 }];
+  for (let day = 1; day < 20; day += 2)
+    expect(sitting(h, 10, day * 86400000 + 1).map((s) => s.title)).toContain('Trúc cháy · Khắc 4/14');
 });
 it('offers the marks of Quy Chân and the goals before them', () => {
   const h = hero(111500, 3, veteran);

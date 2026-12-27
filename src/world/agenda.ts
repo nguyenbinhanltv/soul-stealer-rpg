@@ -6,20 +6,32 @@ import {
   tier,
   titles,
   trained,
+  validBond,
   paths as artPaths,
   type Arts,
 } from './arts';
-import { animals, grade, levels, stable, ticksFor, hint } from './animals';
-import { heritage, bells, lampFrom, lampLimit, lampPrice } from './heritage';
+import { animals, grade, levels, stable, ticksFor, hint, type Mount, type Pet } from './animals';
+import { heritage, bells, lampFrom, lampLimit, lampPrice, scene } from './heritage';
 import { enabled } from './journey';
-import { dares, focusTask, goalState, marksOf, merits, milestones, paths } from './merits';
+import { dares, focusTask, goalState, marksOf, merits, milestones, paths, trial, trialState } from './merits';
 import { marketLock } from './market';
 import { doors, profile, xpText } from './progression';
 import { nextRecipe } from './route';
-import { allowed, expeditions, ticketFor, type Dungeon } from './runs';
+import { allowed, expeditions, hardMedal, ticketFor, type Dungeon } from './runs';
 import type { Area } from './build';
 import { marks as landmarks } from './shore';
-import { carved, carveAt, journal, nextWork, repeat, repeatGoal, storyGoal, storyPin, workReady } from './story';
+import {
+  carved,
+  carveAt,
+  journal,
+  nextCarving,
+  nextWork,
+  repeat,
+  repeatGoal,
+  storyGoal,
+  storyPin,
+  workReady,
+} from './story';
 import { forms, school } from './teaching';
 import {
   canWork,
@@ -54,6 +66,8 @@ export type Step = {
   title: string;
   detail: string;
   minutes: number;
+  /** Minutes of the same work until it brings something new, when one visit is not enough. */
+  far?: number;
   page?: Chapter | 'forge';
   pin?: string;
   area?: Area;
@@ -77,6 +91,44 @@ function missing(b: Bench, id: Material) {
   return raw;
 }
 
+/** Every landmark a road passes, so a mount can carry its rider there. Eighteen of them are its last grade. */
+export const rideable: [Area, string][] = [
+  ...Object.keys(landmarks('shore'))
+    .filter((id) => id !== 'bridge')
+    .map((id): [Area, string] => ['shore', id]),
+  ['lake', 'dock'],
+  ['lake', 'shrine'],
+];
+/** The next grade of one companion. The one at your side first, then the ones left in the stable. */
+function companion(h: Hero, now: number): Step | undefined {
+  const b = animals(h)!;
+  const growing = b.owned.filter((k) => grade(b, k) < 3);
+  const riding = (k: Pet | Mount): k is Mount => k === 'horse' || k === 'deer';
+  const active = (k: Pet | Mount) => k === b.pet || k === b.mount;
+  // A bird or fox earns its trips on the ordinary hunt. A mount wants a road of its own, so the two take turns.
+  const turn = Math.floor(now / 86400000) % 2 === 0;
+  const k = growing.sort(
+    (x, y) => Number(active(y)) - Number(active(x)) || Number(riding(y) === turn) - Number(riding(x) === turn),
+  )[0];
+  if (!k) return;
+  const step = {
+    kind: 'pet',
+    title: stable[k] + ' · Bậc ' + (grade(b, k) + 1),
+    far: 5 * (levels(k)[grade(b, k)] - ticksFor(b, k)),
+    page: 'stable' as const,
+  };
+  const count = ticksFor(b, k) + '/' + levels(k)[grade(b, k)];
+  if (!active(k)) return { ...step, detail: 'Đổi thú tại bến · ' + count, minutes: 2, pin: 'dock' };
+  if (!riding(k)) return { ...step, detail: count + ' chuyến · Săn cùng nhau 5 phút mỗi chuyến', minutes: 10 };
+  const [area, pin] = rideable.find(([area, id]) => !b.visits[k].includes(area + '/' + id))!;
+  return {
+    ...step,
+    detail: count + ' cột mốc · Cưỡi tới ' + landmarks(area)[pin].label,
+    minutes: 5,
+    pin,
+    area,
+  };
+}
 /** Two tries at one camp, with an art and without. */
 const compared = (b: Arts) => {
   const tries = Object.values(b.studies);
@@ -293,6 +345,7 @@ export function agenda(h: Hero, now: number): Step[] {
             ? 'Còn ' + left + ' công nghề'
             : 'Cần một ' + stock[proof],
         minutes: ready ? 2 : 10,
+        far: left * (k < 2 ? 1.5 : 3),
         page: 'professions',
         pin: ready || stocked ? 'forge' : node >= 0 ? deposits[node].id : undefined,
       });
@@ -301,13 +354,17 @@ export function agenda(h: Hero, now: number): Step[] {
 
   const arts = j.arts;
   if (arts && enabled(h, 'arts') && tier(h) >= 4) {
-    const a = artPaths.find((p) => !trained(arts, p));
+    const a = artPaths.find((p) => !trained(arts, p)),
+      // A family can be pledged only while it is worn, so this follows the pair in use.
+      vow = current(h).pair.find((f) => !arts.bonds.includes(f) && validBond(h, f)),
+      unsaved = artPaths.find((p) => arts.situations[p] === undefined);
     if (a)
       add({
         kind: 'art',
         title: 'Học ' + schools[a],
         detail: titles[a] + ' · ' + arts.lessons[a] + '/' + artDrills[a].length + ' bài',
         minutes: 4,
+        far: 4 * (artDrills[a].length - arts.lessons[a]),
         page: 'arts',
         pin: 'dummy',
       });
@@ -329,10 +386,24 @@ export function agenda(h: Hero, now: number): Step[] {
         page: 'arts',
         pin: change ? 'forge' : 'camp' + camp,
       });
-    } else if (tier(h) >= 6 && !Object.keys(arts.situations).length)
+    } else if (vow)
       add({
         kind: 'art',
-        title: 'Lưu một thế luyện',
+        title: 'Kết duyên ' + familyName[vow],
+        detail:
+          arts.vow !== vow
+            ? 'Hẹn với họ kiếm này tại lò'
+            : arts.met
+              ? 'Về lò để nhận bản mệnh'
+              : 'Hạ quái bằng ' + familyName[vow] + ' rồi về lò',
+        minutes: arts.vow === vow && !arts.met ? 5 : 2,
+        page: 'arts',
+        pin: arts.vow === vow && !arts.met ? undefined : 'forge',
+      });
+    else if (tier(h) >= 6 && unsaved)
+      add({
+        kind: 'art',
+        title: 'Lưu thế luyện ' + schools[unsaved],
         detail: 'Chọn một bài đã học để dựng lại khi cần',
         minutes: 2,
         page: 'arts',
@@ -372,17 +443,24 @@ export function agenda(h: Hero, now: number): Step[] {
   }
 
   if (enabled(h, 'runs')) {
-    const kind = (['palace', 'kiln'] as Dungeon[]).find((k) => !allowed(h, k) && !h.quests.includes(k));
+    // Both halls told once, the same guardians wait in their hard form. One medal each, and never more power.
+    const hard = (['kiln', 'palace'] as Dungeon[]).find(
+      (k) => tier(h) >= 6 && !allowed(h, k) && !j.runs!.medals.includes(hardMedal(k)),
+    );
+    const kind = (['palace', 'kiln'] as Dungeon[]).find((k) => !allowed(h, k) && !h.quests.includes(k)) ?? hard;
     const saved = (['kiln', 'palace'] as Dungeon[]).find((k) => ticketFor(h, k, now));
     const pick = saved ?? kind;
     // The chapter above already leads there.
     if (pick && !out.some((s) => s.kind === 'story' && s.page === 'runs')) {
-      const step = ticketFor(h, pick, now)?.step ?? 0;
+      const ticket = ticketFor(h, pick, now),
+        step = ticket?.step ?? 0;
       add({
         kind: 'run',
-        title: expeditions[pick].name,
-        detail: (saved ? 'Tiếp từ ải ' : 'Ải ') + (step + 1) + ' · ' + expeditions[pick].bosses[step] + ' · Lưu sau từng ải',
+        title: expeditions[pick].name + ((ticket ? ticket.hard : h.quests.includes(pick)) ? ' · Hiểm' : ''),
+        detail:
+          (saved ? 'Tiếp từ ải ' : 'Ải ') + (step + 1) + ' · ' + expeditions[pick].bosses[step] + ' · Lưu sau từng ải',
         minutes: 5,
+        far: 5 * (expeditions[pick].bosses.length - step),
         page: 'runs',
         pin: 'dock',
       });
@@ -393,16 +471,9 @@ export function agenda(h: Hero, now: number): Step[] {
     const want = (['fox', 'horse', 'bird', 'deer'] as const).find(
       (k) => !pets.owned.includes(k) && j.story.choices.length >= { fox: 2, horse: 3, bird: 4, deer: 4 }[k],
     );
-    const active = pets.pet ?? pets.mount;
+    const next = companion(h, now);
     if (want) add({ kind: 'pet', title: stable[want], detail: hint[want], minutes: 8, page: 'stable' });
-    else if (active && grade(pets, active) < 3)
-      add({
-        kind: 'pet',
-        title: 'Đồng hành ' + stable[active],
-        detail: ticksFor(pets, active) + '/' + levels(active)[grade(pets, active)] + ' công',
-        minutes: 10,
-        page: 'stable',
-      });
+    else if (next) add(next);
   }
   const memories = heritage(h);
   if (memories && j.story.choices.length) {
@@ -410,7 +481,24 @@ export function agenda(h: Hero, now: number): Step[] {
       (k) => !memories.keeps.includes(k) && (k < 1 || h.quests.includes(['', 'lake', 'warden', 'kiln'][k])),
     );
     if (i !== undefined)
-      add({ kind: 'memory', title: bells[i], detail: 'Kỷ vật còn thiếu · Xem điều kiện', minutes: 10, page: 'memories' });
+      add({
+        kind: 'memory',
+        title: bells[i],
+        detail: 'Kỷ vật còn thiếu · Xem điều kiện',
+        minutes: 10,
+        page: 'memories',
+      });
+    else if (enabled(h, 'echoes') && enabled(h, 'home') && forms_?.best[3] && !memories.echo && scene(h)) {
+      const shown = memories.display !== undefined;
+      add({
+        kind: 'memory',
+        title: shown ? 'Lời truyền' : 'Đặt một kỷ vật',
+        detail: shown ? 'Đủ bốn hồi · Ghi dấu tại bến' : 'Chọn một món để ở Bến nhà',
+        minutes: 2,
+        page: 'memories',
+        pin: 'dock',
+      });
+    }
   }
 
   const focus = focusTask(h);
@@ -442,6 +530,7 @@ export function agenda(h: Hero, now: number): Step[] {
         title: 'Luyện ' + familyName[best],
         detail: h.mastery[best] + '/240 · Mở chia mục tiêu',
         minutes: 15,
+        far: (240 - h.mastery[best]) / 4,
       });
     }
   }
@@ -451,6 +540,7 @@ export function agenda(h: Hero, now: number): Step[] {
       title: paths[goal.current.path][0],
       detail: goal.done + '/' + goal.need + ' ' + paths[goal.current.path][2],
       minutes: 10,
+      far: (goal.need! - goal.done!) * { hunt: 0.2, craft: 1.5, dock: 5 }[goal.current.path],
       page: 'merits',
     });
   else if (goal?.open)
@@ -471,6 +561,7 @@ export function agenda(h: Hero, now: number): Step[] {
       title: repeat[chore][0] + ' · Khắc ' + (carved(j.story, chore) + 1) + '/' + carveAt.length,
       detail: target.text,
       minutes: workReady(h, chore) ? 2 : 5,
+      far: 5 * nextCarving(j.story, chore)!.left,
       page: 'story',
       pin: target.id,
       area: target.area,
@@ -490,6 +581,22 @@ export function agenda(h: Hero, now: number): Step[] {
       title: 'Chọn thử thách',
       detail: 'Đã qua ' + book.won.filter(Boolean).length + '/' + dares.length + ' · Tự chọn, bỏ lúc nào cũng được',
       minutes: 1,
+      // Only an offer, so it never counts as nearly done.
+      far: 60,
+      page: 'merits',
+    });
+
+  const road = trialState(h);
+  if (road)
+    add({
+      kind: 'trial',
+      title: road.ready ? 'Ghi trang chặng ' + road.step : 'Thử một bộ khác',
+      detail: road.ready
+        ? 'Lưu bộ kiếm vừa thử kèm một lời đề'
+        : road.fresh
+          ? road.done + '/' + trial.kills + ' quái với bộ đang dùng'
+          : 'Đổi gốc, họ kiếm hoặc sở trường rồi săn ' + trial.kills + ' quái',
+      minutes: road.ready ? 1 : 5,
       page: 'merits',
     });
 
@@ -550,11 +657,16 @@ export function sitting(h: Hero, minutes: number, now: number) {
   // needs a visit gets the place.
   const saving = left >= 10 ? all.find((s) => s.kind === 'forge' && !s.pin) : undefined;
   const beside = all.filter((s) => s.kind !== 'hunt' && s !== saving && !main.includes(s.kind)),
-    turn = beside.length ? Math.floor(now / 86400000) % beside.length : 0;
+    day = Math.floor(now / 86400000),
+    turn = beside.length ? Math.floor(day / 2) % beside.length : 0;
   // Work that adds up can be cut to size. A lesson cannot.
   const divisible = ['goal', 'job', 'pet', 'memory', 'mastery', 'dare', 'order', 'work', 'forge'];
   let spare = Math.max(5, minutes / 2);
-  for (const s of [...beside.slice(turn), ...beside.slice(0, turn)]) {
+  // Taking turns keeps every layer alive but leaves all of them half done together. Every other day the work closest to
+  // its next mark goes first, so a short sitting finishes something more often.
+  const order = [...beside.slice(turn), ...beside.slice(0, turn)];
+  if (day % 2) order.sort((x, y) => (x.far ?? x.minutes) - (y.far ?? y.minutes));
+  for (const s of order) {
     const part =
       divisible.includes(s.kind) && spare >= 5 ? { ...s, minutes: Math.min(s.minutes, spare, Math.max(5, left)) } : s;
     if (part.minutes <= spare && take(part)) spare -= part.minutes;

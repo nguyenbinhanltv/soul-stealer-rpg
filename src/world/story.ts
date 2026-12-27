@@ -105,9 +105,10 @@ export const repeat = [
   ['Qua mùa', 'Người giữ miếu', 'Hoa tuyết'],
   ['Thử kiếm', 'Thợ Lâm', 'Vết kiếm'],
 ];
-/** The marks of a job open its ten carvings at these counts. Read from `records` alone, so an old save already has
- * the ones it earned and a carving can never be given twice. */
-export const carveAt = [1, 3, 6, 10, 15, 21, 28, 36, 45, 55];
+/** The marks of a job open its fourteen carvings at these counts, never more than five visits apart. Read from `records`
+ * alone, so an old save already has the ones it earned and a carving can never be given twice. New ones go before the
+ * last and may only lower a count, or somebody would lose a line. */
+export const carveAt = [1, 3, 6, 10, 14, 18, 22, 26, 30, 35, 40, 45, 50, 55];
 export const carvings = [
   [
     ['Mắt tre', 'Bà Tầm khắc mắt tre này năm bến mới có một con đò.'],
@@ -119,6 +120,10 @@ export const carvings = [
     ['Gánh muối', 'Gánh muối đầu tiên qua cầu trúc là của mẹ bà.'],
     ['Đèn đò', 'Chiếc đèn này từng tắt ba đêm, rồi không tắt nữa.'],
     ['Rặng trúc', 'Cháy một rặng, mùa sau măng mọc dày gấp đôi.'],
+    ['Sợi lạt', 'Một sợi lạt chẻ đúng thớ buộc được cả con thuyền.'],
+    ['Ấm chè', 'Ấm chè ở bến chưa đêm nào để nguội hẳn.'],
+    ['Nón cũ', 'Chiếc nón treo cửa là của người chưa kịp quay lại.'],
+    ['Bậc đá', 'Bậc đá thứ ba mòn nhất, vì ai cũng ngồi đó đợi đò.'],
     ['Lối về', 'Bà nói ai từng thắp đèn ở bến đều biết lối về.'],
   ],
   [
@@ -131,6 +136,10 @@ export const carvings = [
     ['Người gác', 'Có người gác cầu cả đời chưa rút kiếm trước.'],
     ['Đe nguội', 'Ngày lò nghỉ, thợ Lâm vẫn gõ đe để giữ nhịp.'],
     ['Bóng cầu', 'Lúc đỡ, hãy nhìn vai người, đừng nhìn kiếm.'],
+    ['Bàn chân', 'Nhìn vết chân trên cát là biết ai đã hoảng.'],
+    ['Than hồng', 'Than hồng lâu là than biết chờ gió.'],
+    ['Cán búa', 'Cán búa nhẵn đúng chỗ bàn tay thôi gồng.'],
+    ['Nhịp mưa', 'Mưa trên mái lò, thợ Lâm nghe ra bốn nhịp đỡ.'],
     ['Nét trống', 'Nét cuối để trống. Thợ Lâm bảo đó là phần của con.'],
   ],
   [
@@ -143,6 +152,10 @@ export const carvings = [
     ['Áo tơi', 'Chiếc áo tơi ở cửa dành cho người tới sau.'],
     ['Lông cú', 'Cú trắng về đậu mái miếu vào đêm lặng gió.'],
     ['Mặt hồ', 'Mùa hạ nhìn xuống hồ còn thấy vệt đèn mùa đông.'],
+    ['Vỏ ốc', 'Vỏ ốc trên bậc miếu kể rằng hồ từng dâng tới đây.'],
+    ['Dây chuông', 'Dây chuông đứt hai lần, lần nào cũng có người nối.'],
+    ['Vết sào', 'Vết sào trên đá cho biết mùa cạn năm nào.'],
+    ['Lửa canh', 'Người giữ miếu thức thêm một canh khi hồ nổi gió.'],
     ['Tròn năm', 'Đi đủ bốn mùa mới biết hồ không rộng.'],
   ],
   [
@@ -155,6 +168,10 @@ export const carvings = [
     ['Đáy đe', 'Dưới đáy đe khắc tên từng người học kiếm.'],
     ['Kiếm gãy', 'Thanh kiếm gãy trên vách từng qua cầu trước con.'],
     ['Không tiếng', 'Nhát hay nhất là nhát không ai nghe thấy.'],
+    ['Vỏ gỗ', 'Vỏ kiếm gỗ nứt vì tra vội, không phải vì cũ.'],
+    ['Sợi gân', 'Thép tốt có một đường gân, kiếm bay thẳng nhờ nó.'],
+    ['Bóng lửa', 'Nhìn bóng lửa trên lưỡi là biết kiếm đã chín.'],
+    ['Tay trái', 'Về già, thợ Lâm tập lại từ đầu bằng tay trái.'],
     ['Cất búa', 'Thợ Lâm cất búa, bảo từ nay con tự khắc lấy.'],
   ],
 ];

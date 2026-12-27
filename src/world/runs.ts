@@ -94,6 +94,7 @@ export type RunView = {
   role?: Role;
   choice?: boolean;
 };
+export const hardMedal = (kind: Dungeon) => 'Vượt hiểm · ' + expeditions[kind].name;
 export const spoils = (hard: boolean) => (hard ? { xp: 36, ash: 7 } : { xp: 24, ash: 5 });
 export const ticketFor = (h: Hero, kind: Dungeon, now: number) => {
   const t = h.journey?.runs?.tickets[kind];
@@ -123,7 +124,7 @@ export function passage(h: Hero, id: string, e: Passage) {
     delete b.tickets[t.kind];
     flag(h, t.kind);
     b.clears[t.kind]++;
-    const badge = t.hard ? 'Vượt hiểm · ' + spec.name : t.kind === 'kiln' ? 'Vân than' : 'Nét chuông';
+    const badge = t.hard ? hardMedal(t.kind) : t.kind === 'kiln' ? 'Vân than' : 'Nét chuông';
     if (!b.medals.includes(badge)) b.medals.push(badge);
     if (e.ending) flag(h, 'run-' + e.ending);
   } else b.tickets[t.kind] = { ...structuredClone(t), step: t.step + 1 };

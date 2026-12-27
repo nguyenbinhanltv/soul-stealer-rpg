@@ -11,6 +11,8 @@ import {
   openPage,
   pageLimit,
   strokes,
+  trial,
+  trialState,
   verses,
 } from '../../src/world/merits';
 import { work } from '../../src/world/workshop';
@@ -131,6 +133,55 @@ it('counts a goal from the moment it was chosen and pays it once', () => {
   run(h, 'style:stroke:2', away);
   expect(h.style).toBe('stroke-2');
   expect(() => run(h, 'style:stroke:3', away)).toThrow();
+});
+it('writes one page for each stretch before Quy Chân, each with a set unlike the last two', () => {
+  const kill = (h: Hero, n: number, r: Partial<Reward> = {}) => {
+    for (let i = 0; i < n; i++) loot(h, r);
+  };
+  expect(trialState(hero(trial.from - 1, 0))).toBeUndefined();
+  expect(() => run(hero(trial.from - 1, 0), 'trial:0', away)).toThrow(/Cần/);
+  const h = hero(trial.from, 1);
+  h.presets[0].pair = ['slash', 'pierce'];
+  kill(h, trial.kills, { automatic: { run: 'r', seconds: 1 } });
+  kill(h, 1, { kind: 'lesson' });
+  expect(trialState(h)).toMatchObject({ step: 1, fresh: true, done: 0 });
+  kill(h, trial.kills - 1);
+  expect(() => run(h, 'trial:0', away)).toThrow(/Săn thêm 1/);
+  // Another set starts its own count.
+  h.presets[0].pair = ['crush', 'slash'];
+  expect(trialState(h)!.done).toBe(0);
+  kill(h, trial.kills - 1);
+  expect(loot(h, {})).toMatch(/Ghi trang chặng 1/);
+  expect(loot(h, {})).toBe('');
+  expect(() => run(h, 'trial:9', away)).toThrow(/lời đề/);
+  run(h, 'trial:0', away);
+  expect(() => run(h, 'trial:0', away)).toThrow(/đã có trang/);
+  expect(trialState(h)).toBeUndefined();
+  // The order of the pair does not make a new set.
+  h.xp += trial.every;
+  h.presets[0].pair = ['slash', 'crush'];
+  expect(trialState(h)).toMatchObject({ step: 2, fresh: false, done: 0 });
+  kill(h, trial.kills);
+  expect(() => run(h, 'trial:0', away)).toThrow(/hai trang trước/);
+  // A long absence leaves one page to write, not a pile.
+  h.xp += trial.every * 10;
+  h.presets[0].pair = ['pierce', 'crush'];
+  kill(h, trial.kills);
+  run(h, 'trial:0', away);
+  expect(merits(h)!.trials!.map((p) => p.mark)).toEqual([12, 1]);
+  h.presets[0].pair = ['slash', 'pierce'];
+  run(h, 'wear:road:1');
+  expect(h.presets[0].pair).toEqual(['crush', 'slash']);
+  expect(() => run(h, 'wear:1')).toThrow();
+  // Nothing after Quy Chân: from there on the marks have their own pages.
+  h.xp = 500000;
+  h.presets[0].pair = ['slash', 'pierce'];
+  kill(h, trial.kills);
+  run(h, 'trial:0', away);
+  expect(trialState(h)).toBeUndefined();
+  const bare = structuredClone(h);
+  delete merits(bare)!.trials;
+  expect(resolveHero(h)).toEqual(resolveHero(bare));
 });
 it('waits for the threshold of each goal in turn', () => {
   for (const [i, xp] of goalMarks.entries()) {

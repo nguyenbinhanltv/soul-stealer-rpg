@@ -20,6 +20,8 @@ import {
   setupText,
   strokeOpen,
   strokes,
+  trial,
+  trialState,
   verses,
   type Path,
 } from '../world/merits';
@@ -36,7 +38,9 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
     rank = profile(h)!,
     marks = marksOf(h),
     goal = goalState(h)!;
-  const [tab, set] = useState(marks && !b.pages.some((p) => p.mark === marks) ? 'Trang ghi' : 'Mục tiêu');
+  const [tab, set] = useState(
+    (marks && !b.pages.some((p) => p.mark === marks)) || trialState(h)?.ready ? 'Trang ghi' : 'Mục tiêu',
+  );
   const [verse, pick] = useState('0');
   const [confirm, ask] = useState('');
   const act = (arg: string) => {
@@ -48,11 +52,21 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
   const locked = (xp: number) => h.xp < xp && <p>Mở ở {xpText(xp)} tu vi.</p>;
   const choices = (Object.keys(paths) as Path[]).filter((p) => pathOpen(h, p));
   const blank = openPage(h);
-  const task = focusTask(h);
+  const task = focusTask(h),
+    road = trialState(h);
+  const words = (
+    <Choice
+      label="Lời đề"
+      className="choice--words"
+      options={verses.slice(0, openVerses(b)).map((name, i) => ({ name, value: String(i), content: name }))}
+      value={verse}
+      onChange={pick}
+    />
+  );
   return (
     <>
       <p className="settings__label">
-        {goalsDone(b)}/6 mục tiêu · {marks} dấu · {b.pages.length} trang
+        {goalsDone(b)}/6 mục tiêu · {marks} dấu · {b.pages.length + (b.trials?.length ?? 0)} trang
       </p>
       <Choice
         label="Dấu ghi công"
@@ -238,14 +252,10 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
               {blank && (
                 <>
                   <h3 className="display">Trang cho dấu {blank}</h3>
-                  <Choice
-                    label="Lời đề"
-                    className="choice--words"
-                    options={verses.slice(0, openVerses(b)).map((name, i) => ({ name, value: String(i), content: name }))}
-                    value={verse}
-                    onChange={pick}
-                  />
-                  {b.pages.length >= pageLimit && <p>Sổ đủ {pageLimit} trang. Trang của dấu thấp nhất sẽ nhường chỗ.</p>}
+                  {words}
+                  {b.pages.length >= pageLimit && (
+                    <p>Sổ đủ {pageLimit} trang. Trang của dấu thấp nhất sẽ nhường chỗ.</p>
+                  )}
                   <Button primary onClick={() => act('page:' + blank + ':' + verse)}>
                     Ghi trang
                   </Button>
@@ -263,7 +273,55 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
               {forge && <Button onClick={() => act('wear:' + p.mark)}>Dùng lại cho bộ {h.active + 1}</Button>}
             </div>
           ))}
-          {b.pages.length > 0 && !forge && toForge}
+          <h3 className="display">Trang chặng{road ? ' ' + road.step : ''}</h3>
+          {h.xp < trial.from ? (
+            <p>Mở ở {xpText(trial.from)} tu vi.</p>
+          ) : road ? (
+            <>
+              <p>
+                {road.ready
+                  ? 'Đã thử đủ. Chọn một lời đề.'
+                  : road.fresh
+                    ? 'Bộ này chưa có ở hai trang trước.'
+                    : 'Bộ này đã có ở hai trang trước. Đổi gốc, họ kiếm hoặc sở trường ở Kiếm phổ.'}
+              </p>
+              <Meter
+                label="Thử bộ"
+                className="meter--thin"
+                value={road.done / trial.kills}
+                text={road.done + ' / ' + trial.kills}
+              />
+              {road.ready ? (
+                <>
+                  {words}
+                  <Button primary onClick={() => act('trial:' + verse)}>
+                    Ghi trang
+                  </Button>
+                </>
+              ) : (
+                <p>
+                  {road.done}/{trial.kills} quái đánh tay
+                </p>
+              )}
+            </>
+          ) : (
+            <p>
+              {h.xp < trial.to
+                ? 'Chặng này đã ghi. Mỗi ' + xpText(trial.every) + ' tu vi mở một chặng.'
+                : 'Đã ghi trang cuối trước Quy Chân.'}
+            </p>
+          )}
+          {b.trials?.map((p) => (
+            <div key={p.mark} className="world-recipe">
+              <p>
+                Chặng {p.mark} · {new Date(p.at).toLocaleDateString('vi-VN')}
+              </p>
+              <p className="display-italic">{verses[p.verse]}</p>
+              <p>{setupText(p)}</p>
+              {forge && <Button onClick={() => act('wear:road:' + p.mark)}>Dùng lại cho bộ {h.active + 1}</Button>}
+            </div>
+          ))}
+          {b.pages.length + (b.trials?.length ?? 0) > 0 && !forge && toForge}
         </>
       )}
       {tab === 'Nét dấu' && (

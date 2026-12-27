@@ -114,13 +114,17 @@ it('opens a carving exactly at its count, once, and pays nothing for it', () => 
 });
 it('gives an old save the carvings its counts already earned', () => {
   const s = { ...hero().journey!.story, records: [0, 12, 3, 40] as [number, number, number, number] };
-  expect(repeat.map((_, i) => carved(s, i))).toEqual([0, 4, 2, 8]);
+  expect(repeat.map((_, i) => carved(s, i))).toEqual([0, 4, 2, 11]);
   expect(repeat.map((_, i) => nextCarving(s, i))).toEqual([
     { n: 0, name: 'Mắt tre', left: 1 },
-    { n: 4, name: 'Nước tôi', left: 3 },
+    { n: 4, name: 'Nước tôi', left: 2 },
     { n: 2, name: 'Dấu chân', left: 3 },
-    { n: 8, name: 'Không tiếng', left: 5 },
+    { n: 11, name: 'Bóng lửa', left: 5 },
   ]);
+  // The first ten counts this shipped with. Whoever had a line then still has it, the closing one included.
+  for (const [n, at] of [1, 3, 6, 10, 15, 21, 28, 36, 45].entries()) expect(carveAt[n]).toBeLessThanOrEqual(at);
+  expect(carveAt.at(-1)).toBe(55);
+  expect(Math.max(...carveAt.map((at, n) => at - (carveAt[n - 1] ?? 0)))).toBe(5);
   s.records = [55, 99, 54, 0];
   expect(repeat.map((_, i) => nextCarving(s, i)?.left)).toEqual([undefined, undefined, 1, 1]);
   const names = carvings.flat().map(([name]) => name);

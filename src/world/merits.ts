@@ -55,6 +55,9 @@ export type Merits = {
   won: number[];
   goals: Goal[];
   pages: Leaf[];
+  /** One page for each stretch before Quy Chân. `mark` is the number of the stretch. */
+  trials?: Leaf[];
+  tried?: { key: string; n: number };
 };
 export const newMerits = (): Merits => ({ v: 1, won: [0, 0, 0], goals: [], pages: [] });
 export const merits = (h: Hero) => (h.journey?.active ? h.journey.merits : undefined);
@@ -75,7 +78,26 @@ export const strokeOpen = (h: Hero, i: number) => {
     s = strokes[i];
   return !!b && !!s && (s[2] === 'goal' ? goalsDone(b) : marksOf(h)) >= s[3];
 };
-export const crestOpen = (h: Hero, f: Family) => !!merits(h) && h.xp >= milestones.crest && h.quests.includes('test-' + f);
+export const crestOpen = (h: Hero, f: Family) =>
+  !!merits(h) && h.xp >= milestones.crest && h.quests.includes('test-' + f);
+
+/** From Hóa Kình to Quy Chân every stretch of tu vi asks for one page, written with a set unlike the last two. The long
+ * way there then changes hands now and again. Roots and families change free of charge, so no new piece is ever needed. */
+export const trial = { from: 18000, every: 3000, to: 108000, kills: 60 } as const;
+const trialKey = (s: Setup) =>
+  [s.preset.root, s.preset.weapon, s.preset.charm, [...s.preset.pair].sort().join('+'), s.kit?.art ?? 'none'].join('/');
+export function trialState(h: Hero) {
+  const b = merits(h);
+  if (!b || h.xp < trial.from) return;
+  const step = Math.floor((Math.min(h.xp, trial.to) - trial.from) / trial.every) + 1,
+    written = b.trials ?? [],
+    key = trialKey({ preset: h.presets[h.active], kit: h.journey?.arts?.kits[h.active] });
+  // Only the stretch being walked can be written, so a long absence leaves no pile of pages to fill.
+  if (written.some((p) => p.mark >= step)) return;
+  const fresh = !written.slice(0, 2).some((p) => trialKey(p) === key),
+    done = fresh && b.tried?.key === key ? Math.min(b.tried.n, trial.kills) : 0;
+  return { step, key, fresh, done, ready: done >= trial.kills };
+}
 
 /** Counters that only grow, so a goal needs no ledger of its own and nothing is paid twice. */
 export function tally(h: Hero, path: Path) {
@@ -145,7 +167,16 @@ function wear(h: Hero, s: Setup) {
 export function meritLoot(h: Hero, r: Reward) {
   const b = merits(h),
     d = b?.dare;
-  if (!b || !d || r.automatic || r.kind === 'lesson') return '';
+  if (!b || r.automatic || r.kind === 'lesson') return '';
+  let note = '';
+  const now = r.kind === 'mob' ? trialState(h) : undefined;
+  if (now?.fresh && !now.ready) {
+    b.tried = { key: now.key, n: now.done + 1 };
+    if (b.tried.n >= trial.kills) note = ' · Đã thử đủ bộ này · Ghi trang chặng ' + now.step;
+  }
+  return note + (d ? dareLoot(b, d, r) : '');
+}
+function dareLoot(b: Merits, d: NonNullable<Merits['dare']>, r: Reward) {
   if (d.kind === 0) {
     // Blades finish about a third of the kills of an ordinary hunt, and both fly at once. Only the balance can be aimed for.
     if (r.kind !== 'mob' || !r.family) return '';
@@ -246,13 +277,25 @@ export function meritCommand(h: Hero, site: Site, arg: string, now: number): str
     b.pages.sort((x, y) => y.mark - x.mark);
     return 'Đã ghi trang cho dấu ' + mark;
   }
-  const use = /^wear:(\d{1,4})$/.exec(arg);
+  const note = /^trial:(\d)$/.exec(arg);
+  if (note) {
+    const verse = +note[1],
+      state = trialState(h);
+    requireRule(state, h.xp < trial.from ? 'Cần ' + xpText(trial.from) + ' tu vi' : 'Chặng này đã có trang');
+    requireRule(state.fresh, 'Bộ này đã có ở hai trang trước · Hãy thử bộ khác');
+    requireRule(state.ready, 'Săn thêm ' + (trial.kills - state.done) + ' quái với bộ này');
+    requireRule(verse < openVerses(b), 'Chưa mở lời đề này');
+    b.trials = [{ ...snapshot(h), mark: state.step, verse, at: now }, ...(b.trials ?? [])].slice(0, pageLimit);
+    delete b.tried;
+    return 'Đã ghi trang chặng ' + state.step;
+  }
+  const use = /^wear:(road:)?(\d{1,4})$/.exec(arg);
   if (use) {
     forge();
-    const leaf = b.pages.find((p) => p.mark === +use[1]);
+    const leaf = (use[1] ? (b.trials ?? []) : b.pages).find((p) => p.mark === +use[2]);
     requireRule(leaf, 'Không còn trang này');
     wear(h, leaf);
-    return 'Đã dùng lại bộ ở dấu ' + leaf.mark;
+    return 'Đã dùng lại bộ ở ' + (use[1] ? 'chặng ' : 'dấu ') + leaf.mark;
   }
   requireRule(false, 'Thao tác không hợp lệ');
 }
