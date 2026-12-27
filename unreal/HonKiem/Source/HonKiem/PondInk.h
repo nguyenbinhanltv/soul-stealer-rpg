@@ -9,6 +9,7 @@ class USceneComponent;
 class UProceduralMeshComponent;
 class FPondMatch;
 class FPondLotusView;
+class FPondBambooView;
 struct FPondSignal;
 
 // Arena coordinates are web X,Z,Y in metres until vertices reach the component.
@@ -75,6 +76,7 @@ private:
     void DrawHits();
     void Streak(FVector At, FVector Along, double Width, double Light, double Cover, FColor Tint);
     TSharedPtr<FPondLotusView> Lotuses;
+    TSharedPtr<FPondBambooView> Bamboo;
     FPondInkLayer Arcs, Sectors, Sparks, Aim, Fire, Pools;
     void DrawFire(const FPondMatch& Match);
     hk::PondReticle Reticle;

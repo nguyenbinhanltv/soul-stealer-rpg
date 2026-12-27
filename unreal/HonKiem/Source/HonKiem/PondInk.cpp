@@ -1,6 +1,7 @@
 #include "PondInk.h"
 #include "PondMatch.h"
 #include "PondLotusView.h"
+#include "PondBambooView.h"
 
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInterface.h"
@@ -80,6 +81,8 @@ void FPondInkLayer::Flush()
 
 bool FPondInk::Setup(AActor* Owner, USceneComponent* Arena)
 {
+    Bamboo = MakeShared<FPondBambooView>();
+    if (!Bamboo->Setup(Owner, Arena)) return false;
     Lotuses = MakeShared<FPondLotusView>();
     if (!Lotuses->Setup(Owner, Arena)) return false;
     Figures.Reserve(26);
@@ -299,6 +302,7 @@ void FPondInk::Update(const FPondMatch& Match)
         if (Age >= 0) DrawStroke(A, Age);
     }
     Lotuses->Show(Match, Previous, Now, Restart);
+    Bamboo->Show(Match, Now, Restart);
     Telegraphs(Match);
     DrawLock(Match, Now - Previous);
     DrawHits();
