@@ -84,6 +84,18 @@ try {
   assert.deepEqual((await commands()).map(c => c.action), ['begin']);
   await update({ screen: 'playing', wave: 1, time: 2.5, wavePhase: 'fighting', remaining: 32 });
   await compare('playing');
+  await page.evaluate(() => {
+    window.honkiem.signal('wave', 1);
+    window.honkiem.signal('toll');
+    window.honkiem.signal('toll');
+  });
+  await page.locator('.note[data-kind="toll"]').waitFor();
+  assert.equal(await page.locator('.note[data-kind="toll"]').count(), 1);
+  await page.mouse.move(1094, 42);
+  await page.mouse.down();
+  await page.mouse.move(913, 152);
+  await page.mouse.up();
+  assert.deepEqual((await commands()).map(c => c.action).filter(a => a === 'pointer'), []);
   await button('Auto-slash').click();
   assert.deepEqual((await commands()).map(c => c.action), ['auto']);
   await page.mouse.click(400, 270);
