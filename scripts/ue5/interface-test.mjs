@@ -1,0 +1,102 @@
+// Exercise the offline view in isolation. The returned commands are recorded, never submitted.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { chromium } from 'playwright';
+
+const baseline = process.argv[2] ? JSON.parse(readFileSync(process.argv[2])) : null;
+if (baseline) assert.equal(baseline.ref, JSON.parse(readFileSync('docs/ue5/ordinary-12345.json')).revision);
+const build = execFileSync(process.execPath, ['scripts/ue5/interface.mjs'], { encoding: 'utf8' });
+const file = build.split(' ')[0];
+const html = readFileSync(file, 'utf8');
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  page.setDefaultTimeout(6000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.route('**/*', route => {
+    if (route.request().url() === 'https://hon-kiem.invalid/') {
+      return route.fulfill({ contentType: 'text/html;charset=utf-8', body: html });
+    }
+    errors.push('External request ' + route.request().url());
+    return route.abort();
+  });
+  await page.addInitScript(() => {
+    window.commands = [];
+    window.webkit = { messageHandlers: { honkiem: { postMessage: s => window.commands.push(JSON.parse(s)) } } };
+  });
+  await page.goto('https://hon-kiem.invalid/');
+  await page.waitForFunction(() => window.commands.some(c => c.action === 'ready'));
+  const button = name => page.getByRole('button', { name, exact: true });
+  const commands = () => page.evaluate(() => window.commands.splice(0));
+  const update = patch => page.evaluate(p => window.honkiem.update(p), patch);
+  const key = name => page.keyboard.press(name);
+
+  async function compare(name) {
+    await page.waitForTimeout(name === 'title' ? 1760 : 980);
+    const buttons = await page.evaluate(() => {
+      const selector = '.ui h1,.ui h2,.ui button,.ui .controls,.ui .title__sub,.ui [role=group]';
+      return [...document.querySelectorAll(selector)].filter(e => e.offsetWidth).map(e => {
+        const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+        return { name: e.getAttribute('aria-label') || e.innerText, tag: e.tagName, classes: e.className,
+          rect: [r.x, r.y, r.width, r.height], font: s.fontFamily, size: s.fontSize, color: s.color };
+      });
+    });
+    if (name.startsWith('title')) {
+      assert.deepEqual(buttons.filter(b => b.tag === 'BUTTON').map(b => b.name.replace(/\s+/g, ' ')),
+        ['Begin Enter', 'Leaderboard', 'Book of souls', 'Trial of the day', 'Xuân, Spring',
+         'Hạ, Summer', 'Thu, Autumn', 'Đông, Winter', 'Sandbox', 'Sound', 'Settings']);
+    }
+    await page.screenshot({ path: join(dirname(file), name + '.png'), omitBackground: true });
+    let max = 0;
+    if (baseline) {
+      const expected = baseline.screens[name].buttons;
+      assert.equal(buttons.length, expected.length, name);
+      for (const [i, { rect, ...b }] of buttons.entries()) {
+        const { rect: target, ...other } = expected[i];
+        assert.deepEqual(b, other, name + ' #' + i + ' ' + b.name);
+        const d = Math.max(...rect.map((x, j) => Math.abs(x - target[j])));
+        assert(d <= 1, name + ' ' + b.name + ' ' + d + 'px ' + rect + ' vs ' + target);
+        max = Math.max(max, d);
+      }
+    }
+    console.log(name, buttons.length, baseline ? 'max CSS delta ' + max : 'elements');
+  }
+  await compare('title');
+  assert.deepEqual((await commands()).map(c => c.action), ['settings', 'ready']);
+  await key('KeyM');
+  await key('KeyM');
+  const sound = (await commands()).map(c => c.value.sound);
+  assert.equal(sound[0], 'off');
+  assert.notEqual(sound[1], 'off');
+  await button('Settings').click();
+  await compare('settings');
+  await key('Escape');
+  await page.waitForTimeout(750);
+  await button('Sandbox').click();
+  await compare('sandbox');
+  await key('Escape');
+  await page.waitForTimeout(750);
+  await key('Enter');
+  assert.deepEqual((await commands()).map(c => c.action), ['begin']);
+  await update({ screen: 'playing', wave: 1, time: 2.5, wavePhase: 'fighting', remaining: 32 });
+  await compare('playing');
+  await key('Escape');
+  assert.equal((await commands())[0]?.action, 'pause');
+  await update({ screen: 'paused' });
+  await compare('paused');
+  await page.getByRole('button', { name: 'Back to title' }).click();
+  assert.equal((await commands())[0]?.action, 'title');
+  await update({ screen: 'title' });
+  for (const [width, height] of [[960,720], [1680,720], [1920,1080]]) {
+    await page.setViewportSize({ width, height });
+    await compare('title-' + width);
+  }
+  assert.deepEqual(errors, []);
+  console.log('Verified', file);
+} finally {
+  await browser.close();
+}

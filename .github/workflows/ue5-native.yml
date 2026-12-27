@@ -48,5 +48,10 @@ jobs:
           python3 -m unittest discover -s scripts/ue5 -v
           python3 scripts/ue5/native.py
       - if: runner.os == 'Linux'
+        name: Check offline desktop interface
+        run: |
+          pnpm exec tsc -p scripts/ue5/interface/tsconfig.json
+          node scripts/ue5/interface.mjs
+      - if: runner.os == 'Linux'
         name: Android arm64 cross-link only
         run: python3 scripts/ue5/native.py --android
