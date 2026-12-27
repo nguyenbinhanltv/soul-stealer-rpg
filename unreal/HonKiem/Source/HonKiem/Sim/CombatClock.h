@@ -57,11 +57,14 @@ struct CombatClock
     double Rest = 0;
     int Weight = 0;
     double SlowLeft = 0;
+    double ImpactScale = 1;
+    bool SlowFinish = true;
     double FoeNow = 0;
 
     // Apply cues after all steps of a frame, in the original batch order.
     void Freeze(double Seconds, int Strength, double Impact = 1.0)
     {
+        Impact *= ImpactScale;
         if (Impact <= 0 || Seconds <= 0) return;
         if (Rest > 0 && Strength <= Weight && Strength < 2) return;
         Hitstop = std::max(Hitstop, Seconds * Impact);
@@ -69,7 +72,7 @@ struct CombatClock
         Weight = Strength;
     }
 
-    void Crawl(double Seconds) { SlowLeft = std::max(SlowLeft, Seconds); }
+    void Crawl(double Seconds) { if (SlowFinish) SlowLeft = std::max(SlowLeft, Seconds); }
 
     // A held load clears the accumulator. A pause preserves it. A step may begin a load.
     template<class AdvanceTick>

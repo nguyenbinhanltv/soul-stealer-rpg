@@ -156,6 +156,13 @@ bool UPondAudio::Load(APondScene* Scene)
     return Waves.Num() == 20 && Bank.Num() == 43 && Scale.Num() == 13;
 }
 
+void UPondAudio::SetLevel(float Value)
+{
+    if (Value == Level) return;
+    Level = FMath::Clamp(Value, 0.f, 1.f);
+    Stop();
+}
+
 void UPondAudio::Stop()
 {
     for (UAudioComponent* VoicePtr : Voices) if (IsValid(VoicePtr)) VoicePtr->Stop();
@@ -183,7 +190,7 @@ UAudioComponent* UPondAudio::Voice(APondScene* Scene, USoundWave* Wave)
 void UPondAudio::Update(APondScene* Scene, const FPondMatch& Match)
 {
     if (Match.Round.Tick < LastTick || (Match.Paused && LastTick)) Stop();
-    if (Match.Paused || !Scene->GetWorld()->AllowAudioPlayback()) return;
+    if (Level == 0 || Match.Paused || !Scene->GetWorld()->AllowAudioPlayback()) return;
     LastTick = Match.Round.Tick;
     const double Now = Scene->GetWorld()->GetAudioTimeSeconds();
     int32 Active = Queue.Num();
@@ -220,7 +227,7 @@ void UPondAudio::Update(APondScene* Scene, const FPondMatch& Match)
         auto* Slot = Voice(Scene, Waves.FindChecked(Note.Sound));
         if (Slot)
         {
-            Slot->SetVolumeMultiplier(Note.Volume);
+            Slot->SetVolumeMultiplier(Note.Volume * Level);
             Slot->SetPitchMultiplier(Note.Pitch);
             Slot->Play();
             ++Played;

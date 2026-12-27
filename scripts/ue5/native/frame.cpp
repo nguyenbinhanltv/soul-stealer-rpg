@@ -21,6 +21,15 @@ struct Signals
 
 static bool Boundaries()
 {
+    CombatClock Calm;
+    Calm.ImpactScale = 0;
+    Calm.SlowFinish = false;
+    Calm.Freeze(0.25, 2);
+    Calm.Crawl(1.1);
+    if (Calm.Rest || Calm.Hitstop || Calm.SlowLeft) return false;
+    Calm.ImpactScale = 0.4;
+    Calm.Freeze(0.25, 2);
+    if (Calm.Hitstop != 0.1) return false;
     FoeClock Foes;
     CombatClock Clock;
     const auto Step = [&] { Foes.Advance(); return true; };
