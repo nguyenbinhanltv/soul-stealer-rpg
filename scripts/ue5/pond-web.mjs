@@ -97,7 +97,13 @@ try {
           return bone.matrixWorld.toArray();
         });
         const fan = app.scene.children.filter(obj => obj.visible && obj.isMesh &&
-          obj.children.some(child => child.material?.name === 'sword light')).map(obj => [obj.id, obj.matrixWorld.toArray()]);
+          obj.children.some(child => child.material?.name === 'sword light')).map(obj => {
+            const { emissiveIntensity, emissive, userData } = obj.material;
+            const light = obj.children.find(child => child.material?.name === 'sword light');
+            const aura = userData.fx.aura.value.b / emissive.b;
+            return [obj.id, { pose: obj.matrixWorld.toArray(),
+              steel: [emissiveIntensity, aura, light.material.uniforms.uClock.value] }];
+          });
         frames.push({ tick, eye, render, action: player.action, alpha: app.frameInfo.alpha, bones, fan,
           base: app.anchors.bladeBase.toArray(), tip: app.anchors.bladeTip.toArray() });
       }
@@ -121,7 +127,8 @@ try {
   for (const frame of frames) {
     const visible = new Map(frame.fan);
     assert.ok(ids.every(id => visible.has(id)));
-    frame.fan = ids.map(id => visible.get(id));
+    frame.fan = ids.map(id => visible.get(id).pose);
+    frame.steel = ids.map(id => visible.get(id).steel);
   }
   assert.deepEqual(errors, []);
   writeFileSync(join(out, 'frames.ndjson'), frames.map(f => JSON.stringify(f)).join('\n') + '\n');
