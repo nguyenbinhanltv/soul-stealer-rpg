@@ -19,6 +19,7 @@ struct SpringRun
         Combat.Reset(Seed, true, true, false);
         // createSim first creates the five swords on the title page.
         Combat.LastId += TitleCount;
+        Combat.Pair->Reset(Combat.Hero, TitleCount + 1);
         Combat.Foes.reserve(24);
         Combat.Targets.reserve(24);
     }
@@ -28,9 +29,6 @@ struct SpringRun
         auto& C = Combat;
         C.Step(Command);
         if (C.Tick == 1) C.Events.insert(C.Events.begin(), PondEvent{PondCue::RunStart});
-        for (auto& E : C.Events)
-            if (E.Type == PondCue::BladeLaunch || E.Type == PondCue::BladeImpact || E.Type == PondCue::BladeReturn)
-                E.Foe += TitleCount;
         if (!Fighting)
         {
             Timer = CountDown(Timer);

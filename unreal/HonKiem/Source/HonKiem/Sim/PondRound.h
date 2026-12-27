@@ -1,6 +1,6 @@
 #pragma once
 
-#include "PondVolley.h"
+#include "SpringArsenal.h"
 #include "PondSoul.h"
 
 namespace hk
@@ -9,7 +9,7 @@ enum class PondCue
 {
     Cut, Dash, Guard, Parry, Windup, Claw, Hit, Killed, PlayerHit, Dodged,
     Still, Collected, Died, Won, Tossed, Landed, Collision, Sheathe, Lock,
-    VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter, AutoSlash, Sheathed, RunStart, WaveStart, Spawn
+    VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter, AutoSlash, Sheathed, RunStart, WaveStart, Spawn, GaugeFull, EdgeFull, BladeGained, BladeMerged
 };
 
 enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall };
@@ -42,6 +42,7 @@ struct PondRound
     std::vector<PondHusk> Foes;
     std::vector<Mark> Targets;
     bool Training = true;
+    SpringArsenal Arsenal;
     std::vector<PondSoul> Souls;
     std::vector<PondEvent> Events;
     std::vector<Burst> Released;
@@ -70,6 +71,7 @@ struct PondRound
     void Reset(std::uint32_t Seed, bool Automatic, bool WithPair, bool Practice = true)
     {
         Training = Practice;
+        Arsenal = {};
         Random = RunRandom(Seed);
         Hero = {};
         Hero.AutoSlash = Automatic;
@@ -92,7 +94,8 @@ struct PondRound
     }
 
     double Power() const { return 1 + Fervor * 0.6; }
-    double SwordPower() const { return Power() * (Hero.AutoSlash ? 1 : 1.3); }
+    double KatanaPower() const { return Power() * (Pair ? Arsenal.Resonance(*Pair) : 1); }
+    double SwordPower() const { return KatanaPower() * (Hero.AutoSlash ? 1 : 1.3); }
 
     int Threat(double Horizon) const
     {
@@ -265,8 +268,32 @@ struct PondRound
             Collected += Value;
             Fervor = std::min(1.0, Fervor + Value * 0.04);
             Health = std::min(120.0, Health + Value * 0.5);
+            if (!Training)
+            {
+                const int Before = Arsenal.Edge;
+                Arsenal.Edge = std::min(12, Before + Value);
+                if (Arsenal.Edge == 12 && Before < 12) Events.push_back({PondCue::EdgeFull});
+                if (Arsenal.Feed(Value)) Events.push_back({PondCue::GaugeFull});
+            }
         }
         Souls.resize(Kept);
+        if (!Training && Pair)
+        {
+            auto& A = Arsenal;
+            if (A.ManifestLeft > 0) A.ManifestLeft = CountDown(A.ManifestLeft);
+            if (A.ManifestLeft == 0 && Pair->Blades.size() < 6)
+            {
+                A.Gain(*Pair, Hero, Random, ++LastId);
+                Events.push_back({PondCue::BladeGained, LastId});
+                A.ManifestLeft = -1;
+                A.Gauge = 0;
+                A.Need = 6 + 5 * ++A.Gained;
+                const int Extra = A.Surplus;
+                A.Surplus = 0;
+                if (Extra > 0 && A.Feed(Extra)) Events.push_back({PondCue::GaugeFull});
+            }
+            if (const int Id = A.Merge(*Pair)) Events.push_back({PondCue::BladeMerged, Id});
+        }
         Fervor = std::max(0.0, Fervor - 0.11 * (0.25 + 0.75 * Fervor) * TickSeconds);
         if (Training && Foes.empty() && Souls.empty() && Kills == 2)
         {
@@ -286,7 +313,7 @@ struct PondRound
 
         Targets.resize(Foes.size());
         const int Danger = Threat(0.28);
-        Modifiers Stats{1 + Fervor * 0.55, Power(), 0.85, FoeTime.Left > 0};
+        Modifiers Stats{1 + Fervor * 0.55, KatanaPower(), 0.85, FoeTime.Left > 0};
         for (std::size_t I = 0; I < Foes.size(); ++I)
         {
             Targets[I] = Foes[I].Target();

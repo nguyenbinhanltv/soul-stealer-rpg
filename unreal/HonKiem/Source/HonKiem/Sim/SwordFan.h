@@ -17,7 +17,7 @@ struct SwordPose
     double Roll = 0;
 };
 
-// Peacock formation, starting pair. Keep the same yaw spring and slot axes as fan.ts.
+// Peacock formation, including a fractional meeting slot for a merge. Keep the same yaw spring and slot axes as fan.ts.
 struct SwordFan
 {
     double Yaw = 0, Rate = 0, Fold = 0;
@@ -29,14 +29,14 @@ struct SwordFan
         Fold += ((Hero.Act == Action::Dash ? 1 : 0) - Fold) * (1 - exact::Exp(-12 * TickSeconds));
     }
 
-    SwordPose Home(const Body& Hero, int Slot, double Time) const
+    SwordPose Home(const Body& Hero, double Slot, double Time, int Count = 2, double Raise = 0) const
     {
         const double FX = exact::Sin(Yaw), FZ = exact::Cos(Yaw);
         const double Breath = exact::Sin(Time * 1.55 + Slot * 0.7);
         const double Spread = (62 * exact::Pi) / 180;
-        const double Angle = Spread * (1 - 2 * Slot) * (1 + 0.02 * Breath) * (1 - 0.45 * Fold);
+        const double Angle = (Count < 2 ? 0 : Spread * (1 - 2 * Slot / (Count - 1))) * (1 + 0.02 * Breath) * (1 - 0.45 * Fold);
         const double Aside = exact::Sin(Angle), Up = exact::Cos(Angle);
-        const double Radius = 0.38 + 0.02 * Breath;
+        const double Radius = 0.38 + 0.02 * Breath + Raise;
         const double Lean = 0.2 + 0.35 * Fold;
         const double Flat = exact::Cos(Lean), Back = exact::Sin(Lean);
         return {{Hero.X - FX * 0.42 + FZ * Aside * Radius,
@@ -109,9 +109,10 @@ struct FlyingSword
         Pose.Roll += Spin * TickSeconds;
     }
 
-    void Follow(const SwordFan& Fan, const Body& Hero, double Time)
+    void Follow(const SwordFan& Fan, const Body& Hero, double Time, int Count = 2, int Partner = -1)
     {
-        const auto Goal = Fan.Home(Hero, Slot, Time);
+        const double At = Partner < 0 ? Slot : (Slot + Partner) * 0.5;
+        const auto Goal = Fan.Home(Hero, At, Time, Count, Partner < 0 ? 0 : 0.3);
         Spring(Goal.Place, 15, 0.6, Hero.VX * 0.5, Hero.VZ * 0.5);
         PointAt({Goal.Axis.X + (Pose.Place.X - Goal.Place.X) * 0.6,
                  Goal.Axis.Y + (Pose.Place.Y - Goal.Place.Y) * 0.6,

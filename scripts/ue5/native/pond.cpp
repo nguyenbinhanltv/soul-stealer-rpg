@@ -42,7 +42,7 @@ static void Snapshot(const PondRound& R)
         {
             const auto& Place = B.Pose.Place;
             const auto& D = B.Pose.Axis;
-            Fields(int(B.Phase), B.PhaseTime, B.Delay, B.TargetId, B.Side, B.Lane, B.Head.X, B.Head.Z,
+            Fields(B.Id, int(B.Kind), B.Tier, B.PartnerId, B.SettleLeft, int(B.Phase), B.PhaseTime, B.Delay, B.TargetId, B.Side, B.Lane, B.Head.X, B.Head.Z,
                    B.Aim.X, B.Aim.Z, B.Span, B.Duration, B.Flown, B.Beyond, B.Landed,
                    Place.X, Place.Y, Place.Z, D.X, D.Y, D.Z, B.V.X, B.V.Y, B.V.Z,
                    B.Spin, B.Pose.Roll, B.StrikeAt(0), B.StrikeAt(1));
@@ -98,7 +98,9 @@ static int Replay(const char* File)
         Input Command;
         if (Reader.Next(Command, [](int) {}) != TapeResult::Step) return 6;
         Run.Step(Command);
-        Fields(Run.Timer, Run.Fighting, Run.Director.Remaining, Run.Director.Timer);
+        const auto& A = Run.Combat.Arsenal;
+        Fields(Run.Timer, Run.Fighting, Run.Director.Remaining, Run.Director.Timer,
+               A.Gauge, A.Need, A.Edge, A.Gained, A.Surplus, A.ManifestLeft, A.MergeLeft, A.Merges);
         std::cout << ' ';
         Snapshot(Run.Combat);
     }
