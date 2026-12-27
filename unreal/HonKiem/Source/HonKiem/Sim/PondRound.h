@@ -463,7 +463,7 @@ struct PondRound
     {
         S.Cut = 0;
         S.Heading = Heading;
-        S.Hostile = Hostile;
+        S.Hostile = S.Broken = Hostile;
         if (Hostile) S.Strip = ++LastId;
         StalkEvent(PondCue::BambooCut, S);
     }
@@ -557,6 +557,7 @@ struct PondRound
                 if (!Foe.Surging || Foe.PushSpeed() <= 1.5 ||
                     Length(S.X - Foe.Pose.X, S.Z - Foe.Pose.Z) > Foe.Radius + 0.12) continue;
                 Fell(S, exact::Atan2(Foe.Life.Push.X, Foe.Life.Push.Z), false);
+                S.Broken = true;
                 break;
             }
         }

@@ -16,7 +16,7 @@ struct SpringGrove
         int Id;
         double X, Z, Height, Notch, Age;
         double Cut = -1, Heading = 0, Rest = 0;
-        bool Hostile = false;
+        bool Hostile = false, Broken = false;
         int Strip = 0;
 
         bool Standing() const { return Age >= 1.5 && Cut < 0; }
