@@ -3,9 +3,11 @@
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
 #include "GenericPlatform/GenericPlatformInputDeviceMapper.h"
+#include "Sim/PondMenuPad.h"
 #include "PondController.generated.h"
 
 class FPondMatch;
+class FPondDesktop;
 class FJsonObject;
 
 UCLASS()
@@ -16,6 +18,7 @@ class APondController : public APlayerController
 public:
     bool TestControls();
     void ResetControls();
+    void PollMenuPad(FPondDesktop& View, FPondMatch& Match, double Seconds);
     void BindDesktop(const FJsonObject& Map);
     void SetPointer(FPondMatch& Game, int32 Buttons);
     virtual void BeginPlay() override;
@@ -40,6 +43,8 @@ private:
     TSet<FKey> Down;
     // Analogue triggers keep reporting while held across a menu transition.
     TSet<FKey> CarriedTriggers;
+    hk::PondMenuPad MenuPad;
+    void MenuKey(FPondDesktop& View, const FInputKeyEventArgs& Params, bool Pressed);
     FVector2D Stick = FVector2D::ZeroVector;
     FInputDeviceId Pad = INPUTDEVICEID_NONE;
 };

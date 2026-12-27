@@ -63,6 +63,7 @@ void APondController::ResetControls()
 
 void APondController::Suspend()
 {
+    MenuPad = {};
     ResetControls();
     if (auto* Game = Playing()) Game->Paused = true;
 }
@@ -102,6 +103,66 @@ void APondController::ReadControls(FPondMatch& Game)
     for (const auto& Pair : Game.Touch.Held) Game.Held |= Pair.Value;
 }
 
+namespace
+{
+void Navigate(FPondDesktop& View, hk::PondMenuPad::Step Way)
+{
+    using Step = hk::PondMenuPad::Step;
+    switch (Way)
+    {
+    case Step::Up: View.Pad(EKeys::Gamepad_DPad_Up); break;
+    case Step::Down: View.Pad(EKeys::Gamepad_DPad_Down); break;
+    case Step::Left: View.Pad(EKeys::Gamepad_DPad_Left); break;
+    case Step::Right: View.Pad(EKeys::Gamepad_DPad_Right); break;
+    case Step::Still: break;
+    }
+}
+}
+
+void APondController::MenuKey(FPondDesktop& View, const FInputKeyEventArgs& Params, bool Pressed)
+{
+    const auto& Key = Params.Key;
+    const double Amount = FMath::IsFinite(Params.AmountDepressed) ? Params.AmountDepressed : 0.;
+    if (Key == EKeys::Gamepad_LeftX) MenuPad.Move.X = Amount;
+    else if (Key == EKeys::Gamepad_LeftY) MenuPad.Move.Z = -Amount;
+    else if (Key == EKeys::Gamepad_RightX) MenuPad.Look.X = Amount;
+    else if (Key == EKeys::Gamepad_RightY) MenuPad.Look.Z = -Amount;
+    else if (Key == EKeys::Gamepad_LeftTriggerAxis) MenuPad.Further = Pressed;
+    else if (Key == EKeys::Gamepad_RightTriggerAxis) MenuPad.Nearer = Pressed;
+    else
+    {
+        if (Params.Event == IE_Repeat) return;
+        if (Key == EKeys::Gamepad_DPad_Left) MenuPad.Left = Pressed;
+        else if (Key == EKeys::Gamepad_DPad_Right) MenuPad.Right = Pressed;
+        else if (Key == EKeys::Gamepad_DPad_Up) MenuPad.Up = Pressed;
+        else if (Key == EKeys::Gamepad_DPad_Down) MenuPad.Down = Pressed;
+        else
+        {
+            if (Pressed && MenuPad.Ready()) View.Pad(Key);
+            return;
+        }
+        // Preserve taps that begin and end between two engine frames.
+        Navigate(View, MenuPad.Walk(0));
+    }
+}
+
+void APondController::PollMenuPad(FPondDesktop& View, FPondMatch& Match, double Seconds)
+{
+    if (!Match.Intro && !Match.Paused && Match.Round.State == hk::RoundState::Playing)
+    {
+        MenuPad = {};
+        return;
+    }
+    const double Dt = FMath::Clamp(Seconds, 0., .1);
+    Navigate(View, MenuPad.Walk(Dt));
+    if (auto& Picture = Match.Lens.Picture)
+    {
+        const auto Motion = MenuPad.Camera(Dt);
+        Picture->Turn(Motion.Yaw, Motion.Pitch);
+        Picture->Approach(Motion.Zoom);
+    }
+}
+
 bool APondController::InputKey(const FInputKeyEventArgs& Params)
 {
     auto* Game = Playing();
@@ -128,7 +189,7 @@ bool APondController::InputKey(const FInputKeyEventArgs& Params)
         if (MenuOpen)
         {
             if (!Press) Down.Remove(Key);
-            if (Params.IsGamepad() && Press) Desktop->Pad(Key);
+            if (Params.IsGamepad()) MenuKey(*Desktop, Params, Press);
             return Params.IsGamepad();
         }
         if (!Params.IsGamepad() && (Key == EKeys::M || Key == EKeys::V || Key == EKeys::F3 ||
