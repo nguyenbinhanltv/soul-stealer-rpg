@@ -63,4 +63,19 @@ struct PondBlade : SwordFlight
         }
     }
 };
+
+// Keep the order of combat.damageOf, including the blessing after base power.
+struct BladeStrength
+{
+    double Power;
+    int Level;
+
+    double Damage(const PondBlade& B) const
+    {
+        const int Base = B.Kind == BladeKind::Slash ? 20 : B.Kind == BladeKind::Pierce ? 30 : 34;
+        return Base * B.Force() * Power * (1 + 0.1 * Level);
+    }
+
+    double Cooldown() const { return 2.2 * (1 - 0.14 * Level); }
+};
 }

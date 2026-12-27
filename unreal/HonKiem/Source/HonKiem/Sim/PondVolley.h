@@ -22,15 +22,14 @@ struct PondVolley
     }
 
     template<class Resolve>
-    void Drive(std::span<PondHusk> Foes, double Power, Resolve Hit)
+    void Drive(std::span<PondHusk> Foes, BladeStrength Power, Resolve Hit)
     {
         double Total = 0;
         for (auto& B : Blades)
         {
             if (B.Phase == BladePhase::Orbit && !B.SettleLeft) Mount(B);
             if (B.Phase != BladePhase::Riding) continue;
-            const int Base = B.Kind == BladeKind::Slash ? 20 : B.Kind == BladeKind::Pierce ? 30 : 34;
-            Total += Base * B.Force() * Power;
+            Total += Power.Damage(B);
         }
         for (auto& Foe : Foes)
         {
@@ -164,7 +163,7 @@ struct PondVolley
     }
 
     template<class Emit>
-    void Plan(Ronin& Hero, const PondLock& Lock, std::span<const PondHusk> Foes, RunRandom& Random, Emit Notify)
+    void Plan(Ronin& Hero, const PondLock& Lock, std::span<const PondHusk> Foes, RunRandom& Random, BladeStrength Power, Emit Notify)
     {
         auto& P = Hero.Pose;
         if (Phase == PairPhase::Ready)
@@ -238,7 +237,7 @@ struct PondVolley
         {
             for (const auto& B : Blades) if (B.Phase == BladePhase::Recall) return;
             Phase = PairPhase::Cooldown;
-            Cooldown = 2.2;
+            Cooldown = Power.Cooldown();
             if (ReturningCount >= 3) Notify(PairEvent::Cleave, 0);
         }
         else
@@ -249,7 +248,7 @@ struct PondVolley
     }
 
     template<class Resolve>
-    void Cut(PondBlade& B, std::span<PondHusk> Foes, double Power, bool Returning, Resolve Hit)
+    void Cut(PondBlade& B, std::span<PondHusk> Foes, BladeStrength Power, bool Returning, Resolve Hit)
     {
         const bool SlashFamily = B.Kind == BladeKind::Slash, Heavy = B.Kind == BladeKind::Crush;
         const double Reach = (SlashFamily ? 1.15 : Heavy ? 0.9 : 0.7) * B.Scale();
@@ -265,7 +264,7 @@ struct PondVolley
             const double DX = Speed > 0 ? B.V.X / Speed : 0, DZ = Speed > 0 ? B.V.Z / Speed : 1;
             const double Gather = Returning ? 1.35 : Gathered(Foe.Id);
             const bool Strong = Foe.Wisp ? B.Kind == BladeKind::Pierce : SlashFamily;
-            const double Damage = (SlashFamily ? 20 : Heavy ? 34 : 30) * B.Force() * Power *
+            const double Damage = Power.Damage(B) *
                 Gather * (Strong ? 1.25 : 1);
             Hit(Foe, Strike{Foe.Id, DX, DZ, Damage, (SlashFamily ? 3.5 : Heavy ? 6 : 3) * 0.8,
                             SlashFamily ? 0.15 : Heavy ? 0.3 : 0.2, false, false}, Strong, B.Kind, Returning);
@@ -273,12 +272,12 @@ struct PondVolley
     }
 
     template<class Emit, class Resolve, class ResolveRide>
-    void Advance(Ronin& Hero, const PondLock& Lock, std::span<PondHusk> Foes, double Power,
+    void Advance(Ronin& Hero, const PondLock& Lock, std::span<PondHusk> Foes, BladeStrength Power,
                  RunRandom& Random, bool ReleaseNow, Emit Notify, Resolve Hit, ResolveRide RideHit)
     {
         const int Count = static_cast<int>(Blades.size());
         if (ReleaseNow) Release(Hero, Foes, Random);
-        else if (Phase != PairPhase::Turning) Plan(Hero, Lock, Foes, Random, Notify);
+        else if (Phase != PairPhase::Turning) Plan(Hero, Lock, Foes, Random, Power, Notify);
         Hub.Spin(Hero.Pose, Phase == PairPhase::Turning);
         for (auto& B : Blades)
         {
@@ -338,7 +337,7 @@ struct PondVolley
                         if (!Foe.Target().Hittable || Gap - Foe.Radius > 2.6 * B.Scale()) continue;
                         const double DX = X != 0 ? X : B.Head.X, DZ = Z != 0 ? Z : B.Head.Z;
                         const double D = Length(DX, DZ);
-                        const double Damage = 34 * B.Force() * Power * Gathered(Foe.Id);
+                        const double Damage = Power.Damage(B) * Gathered(Foe.Id);
                         Hit(Foe, Strike{Foe.Id, D > 0 ? DX / D : 0, D > 0 ? DZ / D : 1,
                                       Damage, Gap < 0.6 ? 3.5 : 6, 0.7, false, false}, false, B.Kind, false);
                     }

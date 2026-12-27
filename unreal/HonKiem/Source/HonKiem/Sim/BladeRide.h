@@ -76,7 +76,7 @@ struct BladeRide
     }
 
     template<class Resolve>
-    static void Ram(PondBlade& B, std::span<PondHusk> Foes, double Power, const Body* Rider, Direction Way, Resolve Hit)
+    static void Ram(PondBlade& B, std::span<PondHusk> Foes, BladeStrength Power, const Body* Rider, Direction Way, Resolve Hit)
     {
         const bool SlashFamily = B.Kind == BladeKind::Slash, Heavy = B.Kind == BladeKind::Crush;
         for (auto& F : Foes)
@@ -95,7 +95,7 @@ struct BladeRide
             B.Struck.push_back(F.Id);
             const double D = Length(Push.X, Push.Z);
             const bool Strong = F.Wisp ? B.Kind == BladeKind::Pierce : SlashFamily;
-            const double Damage = (SlashFamily ? 20 : Heavy ? 34 : 30) * B.Force() * Power *
+            const double Damage = Power.Damage(B) *
                 (Rider ? 1 : 2) * (Strong ? 1.25 : 1);
             Hit(F, Strike{F.Id, Push.X / D, Push.Z / D, Damage, Rider ? 8.0 : 6.0, 0.4, false, false}, Strong);
         }
@@ -103,7 +103,7 @@ struct BladeRide
 
     template<class Resolve>
     bool Move(Ronin& Hero, const Input& Command, std::span<PondBlade> Blades, std::span<PondHusk> Foes,
-              double Power, bool Called, Resolve Hit)
+              BladeStrength Power, bool Called, Resolve Hit)
     {
         auto& P = Hero.Pose;
         auto* B = Current(Blades);
@@ -134,7 +134,7 @@ struct BladeRide
     }
 
     template<class Resolve>
-    static void Dart(PondBlade& B, const Body& P, std::span<PondHusk> Foes, double Power, Resolve Hit)
+    static void Dart(PondBlade& B, const Body& P, std::span<PondHusk> Foes, BladeStrength Power, Resolve Hit)
     {
         constexpr double Step = 32 * TickSeconds;
         B.Flown += Step;

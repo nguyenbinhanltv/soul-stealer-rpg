@@ -207,7 +207,7 @@ it('advances the spring tape from the title with no injected world state', () =>
 
 // Test-only substitution after the first offer opens. The unmodified U01
 // recording still runs separately from the title to tick 3600.
-for (const gift of ['mirror', 'ember', 'lotus', 'bones']) {
+for (const gift of ['moons', 'swords', 'mirror', 'ember', 'lotus', 'bones']) {
   it('compares Spring with the first lotus holding ' + gift, () => {
     const file = 'docs/ue5/ordinary-12345.tape';
     compareSpring(file, readFileSync(file), 2450, null, gift);
