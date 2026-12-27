@@ -125,6 +125,13 @@ bool APondScene::Place(const TSharedPtr<FJsonObject>& Row, const TSharedPtr<FJso
         if (!Model) return false;
         auto* Rigid = NewObject<UStaticMeshComponent>(this);
         Rigid->SetStaticMesh(Model);
+        if (Id == TEXT("bell_body"))
+        {
+            // The rack and bell share bronze in the GLB. Only the bell body is smoother.
+            auto* Bell = Rigid->CreateDynamicMaterialInstance(0);
+            if (!Bell) return false;
+            Bell->SetScalarParameterValue(TEXT("PondDetail"), .35f);
+        }
         Part = Rigid;
     }
     Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
