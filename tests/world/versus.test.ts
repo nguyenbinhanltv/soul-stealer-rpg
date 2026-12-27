@@ -2,8 +2,9 @@ import { expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { freshHero } from '../../src/world/build';
 import { features, unlock } from '../../src/world/journey';
-import { HZ, key, neutral } from '../../src/world/protocol';
+import { HZ, key, neutral, type Frame } from '../../src/world/protocol';
 import { Zone } from '../../src/world/zone';
+import type { Fighter } from '../../src/world/hits';
 import { battleReceipt, ringCenter, type Banner, type Match } from '../../src/world/versus';
 import { Versus } from '../../server/world/versus';
 import { Interest } from '../../server/world/interest';
@@ -43,7 +44,7 @@ const fight = () => {
     ids.map((id) => {
       const p = z.join(id, hero(id), ringCenter);
       p.session = true;
-      return [id, { p, interest: new Interest(), frozen: '' }];
+      return [id, { p, parked: undefined as Fighter | undefined, interest: new Interest(), frozen: '' }];
     }),
   );
   const vs = new Versus(z, seats, () => {});
@@ -150,6 +151,131 @@ it('counts uncontested lights once per ten seconds, then uses one central light 
   expect(r.result?.winner).toBe(0);
   expect(r.score).toEqual([7, 1]);
   expect(r.result?.duration).toBe(660);
+});
+it('gives a conceded war to the side that stayed, and the medal to everyone but the one who left', () => {
+  const early = spar(banner());
+  early.retire('c');
+  expect(early.aborted).toBe(true);
+  const r = spar(banner());
+  advance(r, r.begins + 60);
+  r.score[0] = 40;
+  r.score[1] = 10;
+  r.retire('c');
+  expect(r.aborted).toBe(false);
+  expect(r.result).toMatchObject({ winner: 0, forfeited: 'c', score: [40, 10] });
+  const medals = ids.map((id) => {
+    const h = hero(id);
+    const text = battleReceipt(h, id, r.result!, 1000);
+    return [h.journey!.record!.medals, h.journey!.record!.count, text.split(' · ')[1]];
+  });
+  expect(medals).toEqual([
+    [1, 1, 'Thắng'],
+    [1, 1, 'Thắng'],
+    [0, 0, 'Rút lui'],
+    [1, 1, 'Thua'],
+  ]);
+});
+it('treats blocking an opponent in the middle of a match as leaving it', () => {
+  const { z, seats, act, tick } = fight();
+  act('a', 'open:slash');
+  act('b', 'open:pierce');
+  tick(6 * HZ);
+  seats.get('b')!.parked!.hero.journey!.friends!.blocks.push({ id: 'a', name: 'a' });
+  tick();
+  expect(z.settlements).toHaveLength(1);
+  expect(z.settlements[0].match).toMatchObject({ members: [{ id: 'b' }, { id: 'a' }], winner: 1, forfeited: 'b' });
+});
+it('lands blows on a war fighter who stands at the edge of the field', () => {
+  const r = spar(banner()),
+    [a, b, c] = ids.map((id) => r.z.people.get(id)!);
+  advance(r, r.begins);
+  const spots = [];
+  for (let k = 0; k < 24; k++) {
+    // Walk out in a different direction each time, then stay where the edge holds.
+    const angle = (k * Math.PI) / 12;
+    for (let n = 0; n < 240; n++) {
+      Object.assign(b, {
+        hp: 300,
+        dead: 0,
+        input: { ...neutral(), x: Math.sin(angle), z: Math.cos(angle) },
+        lastInput: r.z.t,
+      });
+      r.step();
+    }
+    const d = Math.hypot(r.center.x - b.x, r.center.z - b.z);
+    Object.assign(a, { x: 2 * r.center.x - b.x, z: 2 * r.center.z - b.z });
+    Object.assign(c, { x: b.x + ((r.center.x - b.x) * 2) / d, z: b.z + ((r.center.z - b.z) * 2) / d, cast: 0, until: 0 });
+    Object.assign(c, { input: { ...neutral(), keys: key.cast }, lastInput: r.z.t });
+    r.step();
+    const hit = c.warn;
+    expect(hit).toBeGreaterThan(r.z.t);
+    advance(r, hit);
+    spots.push(b.hp);
+  }
+  expect(spots).toEqual(Array(24).fill(278));
+});
+it('counts a clean win over somebody who fought back, and voids one over somebody who never moved', () => {
+  for (const active of [true, false]) {
+    const r = spar(),
+      a = r.z.people.get('a')!,
+      b = r.z.people.get('b')!;
+    advance(r, r.begins);
+    if (active) {
+      Object.assign(b, { input: { ...neutral(), keys: key.cast }, lastInput: r.z.t });
+      r.step();
+      advance(r, b.warn - 5);
+      Object.assign(a, { input: { ...neutral(), keys: key.slash }, lastInput: r.z.t });
+      advance(r, r.z.t + 30);
+      expect(a.hp).toBe(300);
+    }
+    b.hp = 22;
+    Object.assign(a, { input: { ...neutral(), keys: key.cast }, lastInput: r.z.t, until: 0 });
+    r.step();
+    advance(r, a.warn);
+    expect(b.hp).toBe(0);
+    expect(r.aborted).toBe(!active);
+    expect(r.result?.winner).toBe(active ? 0 : undefined);
+  }
+});
+it('lets somebody who closed invitations still use their own, and drops one after a block', () => {
+  for (const flags of [false, true]) {
+    const { seats, vs, act } = fight();
+    seats.get('a')!.p.hero.journey!.friends!.quiet = true;
+    expect(() => act('b', 'invite:slash:a')).toThrow('Không thể giao đấu');
+    act('a', flags ? 'open:slash' : 'invite:slash:b');
+    act('b', flags ? 'open:pierce' : 'accept:crush:a');
+    expect(vs.playing('a') && vs.playing('b')).toBe(true);
+  }
+  const { seats, vs, act, tick } = fight();
+  act('a', 'invite:slash:b');
+  seats.get('b')!.p.hero.journey!.friends!.blocks.push({ id: 'a', name: 'a' });
+  tick();
+  expect(vs.view('b', {} as Frame).challenge?.from).toBeUndefined();
+  act('c', 'invite:slash:b');
+  expect(vs.view('b', {} as Frame).challenge?.from?.id).toBe('c');
+  expect(() => act('c', 'invite:slash:d', ['c', 'd'])).toThrow('Cùng tổ');
+});
+it('gives a war medal once a day for the same rivals and none when no lamp was held', () => {
+  const h = hero('a'),
+    day = 86400000;
+  const war = (score: [number, number]): Match => ({
+    id: randomUUID(),
+    war: true,
+    members: ids.map((id) => ({ id, name: id })),
+    winner: score[0] === score[1] ? null : 0,
+    score,
+    objectives: score,
+    duration: 600,
+  });
+  const medals = (m: Match, now: number) => {
+    battleReceipt(h, 'a', m, now);
+    return h.journey!.record!.medals;
+  };
+  expect(medals(war([0, 0]), day)).toBe(0);
+  expect(medals(war([3, 1]), day + 1)).toBe(1);
+  expect(medals(war([3, 1]), day + 3600000)).toBe(1);
+  expect(h.journey!.record!.count).toBe(3);
+  expect(medals(war([3, 1]), 2 * day + 7200000)).toBe(2);
 });
 it.skipIf(!process.env.WORLD_TEST_DB)(
   'stores one match and grants one cosmetic credit per pair per day across restarts',

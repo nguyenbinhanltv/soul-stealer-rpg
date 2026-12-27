@@ -38,7 +38,12 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v }: A
         <p>
           {d.war ? 'Giữ đèn' : 'Tỉ thí'} · {d.left} giây · {d.score.join(' – ')}
         </p>
-        <p>Rút khỏi bãi khi đang đấu sẽ không được nhận huy hiệu. Không rơi vật phẩm hoặc tu vi.</p>
+        <p>
+          {d.war
+            ? 'Một người bỏ cuộc là cả đội thua. Người bỏ cuộc không được nhận huy hiệu.'
+            : 'Rút khỏi bãi khi đang đấu sẽ không được nhận huy hiệu.'}{' '}
+          Không rơi vật phẩm hoặc tu vi.
+        </p>
         <Button
           onClick={() => {
             send('vs:leave');

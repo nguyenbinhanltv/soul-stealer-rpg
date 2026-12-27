@@ -99,8 +99,10 @@ export class Spar {
       respawn: Math.max(0, Math.ceil((f.p.dead - t) / HZ)),
     };
   }
+  /** Before the count ends nothing is at stake. After that, whoever leaves gives the match to the other side,
+   * in a guild war too, or one losing player could undo it for all four. */
   retire(id: string) {
-    if (this.z.t < this.begins || this.banner) {
+    if (this.z.t < this.begins) {
       this.aborted = true;
       return;
     }
@@ -150,6 +152,7 @@ export class Spar {
     const target = foes[0]?.p;
     const length = Math.hypot(x, dz);
     if (keys & key.dash && t >= p.dash) {
+      a.joined = true;
       p.dash = t + 3 * HZ;
       p.endDash = t + 11;
       p.immune = t + 15;
@@ -183,6 +186,7 @@ export class Spar {
       foes.some((b) => b.target === p.id && b.p.warn >= t && b.p.warn - t <= 12) &&
       t - p.lastSlash >= 25
     ) {
+      a.joined = true;
       p.guard = t + 12;
       p.lastSlash = t;
       p.warn = 0;
@@ -194,6 +198,7 @@ export class Spar {
     const d = distance(p, target),
       cast = !!(keys & key.cast) && d <= 11 && t >= p.cast;
     if (!cast && ((!(keys & key.slash) && (!p.auto || d > 2.6)) || d > 3.6)) return;
+    a.joined = true;
     a.shield = 0;
     a.target = target.id;
     a.cast = cast;
@@ -224,7 +229,8 @@ export class Spar {
         !alive(b.p) ||
         b.shield > t ||
         b.p.immune > t ||
-        distance(b.p, this.center) > ringRadius ||
+        // In a war the edge holds a fighter in place, and rounding can leave them a hair outside it.
+        (!this.banner && distance(b.p, this.center) > ringRadius) ||
         !threatened(p, b.p, true)
       )
         continue;
@@ -233,12 +239,10 @@ export class Spar {
       if (b.p.guard >= t) {
         z.emit('parry', b.p, 1);
         b.p.dash = t;
-        b.joined = true;
         continue;
       }
       const power = a.cast ? { slash: 22, crush: 27, pierce: 24 }[a.blade] : 11;
       damage.set(b, (damage.get(b) ?? 0) + power);
-      a.joined = true;
     }
     for (const [b, d] of damage) {
       const { p } = b;

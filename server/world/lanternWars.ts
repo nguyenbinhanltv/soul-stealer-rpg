@@ -91,7 +91,8 @@ export async function closeMatch(db: Client, m: Match) {
   data.wars = data.wars!.filter((v) => v !== w);
   for (const [i, id] of w.guilds.entries()) {
     const g = data.guilds.find((g) => g.id === id)!;
-    if (m.winner === i && !m.forfeited) g.flags++;
+    // A concession counts for a side that has already held a lamp, so two friendly guilds cannot trade flags in seconds.
+    if (m.winner === i && (!m.forfeited || m.score[i] > 0)) g.flags++;
     g.log.unshift('Giữ đèn · ' + w.names.join(' – ') + ' · ' + m.score.join(' – '));
     g.log.length = Math.min(g.log.length, 36);
   }

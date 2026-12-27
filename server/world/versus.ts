@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { blocked, reachable } from '../../src/world/community';
+import { blocked, reachable, social } from '../../src/world/community';
 import { readyToFight, ringCenter, ringRadius, type Banner } from '../../src/world/versus';
 import { HZ, neutral, type Frame } from '../../src/world/protocol';
 import { distance, origin, offset } from '../../src/world/shore';
@@ -151,19 +151,26 @@ export class Versus {
       }
       return;
     }
-    const compatible = (who: string) => {
+    // Closing invitations stops new ones. It does not stop an answer to one's own invitation or flag.
+    const compatible = (who: string, open = false) => {
       const b = this.seats.get(who)?.p;
-      return !!(b && !party.includes(who) && this.free(who) && reachable(p.hero, id, b.hero, who));
+      return !!(
+        b &&
+        !party.includes(who) &&
+        this.free(who) &&
+        (open ? !blocked(p.hero, id, b.hero, who) : reachable(p.hero, id, b.hero, who))
+      );
     };
     if (m[1] === 'open') {
       this.clear(id);
-      const rival = [...this.flags.keys()].find((k) => this.flags.get(k)?.key === 'open' && compatible(k));
+      const rival = [...this.flags.keys()].find((k) => this.flags.get(k)?.key === 'open' && compatible(k, true));
       if (!rival) this.flags.set(id, { key: 'open', blade, until: t + 60 * HZ });
       else this.start([id, rival], [blade, this.flags.get(rival)!.blade]);
       return;
     }
     const who = m[3];
-    requireRule(who && who !== id && compatible(who), 'Không thể giao đấu với kiếm sĩ này');
+    requireRule(!who || !party.includes(who), 'Cùng tổ không thể tỉ thí · Rời nhóm trước');
+    requireRule(who && who !== id && compatible(who, m[1] === 'accept'), 'Không thể giao đấu với kiếm sĩ này');
     if (m[1] === 'accept') {
       const o = this.offers.get(id);
       requireRule(o && o.from === who && o.until > t, 'Lời mời đã hết');
@@ -234,12 +241,23 @@ export class Versus {
   step() {
     for (const [id, f] of this.flags) if (f.until <= this.world.t || !this.free(id, f.key !== 'open')) this.clear(id);
     for (const [id, o] of this.offers)
-      if (o.until <= this.world.t || !this.free(id) || !this.free(o.from)) this.offers.delete(id);
+      if (
+        o.until <= this.world.t ||
+        !this.free(id) ||
+        !this.free(o.from) ||
+        blocked(this.seats.get(o.from)!.p.hero, o.from, this.seats.get(id)!.p.hero, id)
+      )
+        this.offers.delete(id);
     for (const r of this.fights) {
       const ids = [...r.fighters.keys()];
       for (const id of ids) {
         const c = this.seats.get(id),
           h = c?.parked?.hero;
+        // Blocking an opponent ends the match at once, as a concession by whoever did it.
+        if (h && social(h)?.blocks.some((p) => ids.includes(p.id))) {
+          r.retire(id);
+          break;
+        }
         if (
           !c ||
           !h ||

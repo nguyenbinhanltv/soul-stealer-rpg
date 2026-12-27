@@ -79,13 +79,13 @@ export function battleReceipt(h: Hero, id: string, b: Match, now: number) {
   book.last.length = Math.min(12, book.last.length);
   book.pairs = book.pairs.filter((p) => p.at > now - 86400000);
   if (b.war) delete book.banner;
-  if (!b.forfeited) {
-    book.count++;
-    if (b.war || !book.pairs.some((p) => p.id === opponent.id)) {
-      if (!b.war) book.pairs.push({ id: opponent.id, at: now });
-      book.medals++;
-      return summary + ' · +1 huy hiệu';
-    }
-  }
-  return summary;
+  if (b.war ? b.forfeited === id : b.forfeited) return summary;
+  book.count++;
+  // One medal a day for each opponent. A war needs a new face among its two, and a lamp that somebody held.
+  const met = b.war ? b.members.slice(side ? 0 : 2, side ? 2 : 4) : [opponent];
+  const fresh = met.filter((m) => !book.pairs.some((p) => p.id === m.id));
+  if (!fresh.length || (b.war && !(b.score[0] + b.score[1]))) return summary;
+  book.pairs.push(...fresh.map((m) => ({ id: m.id, at: now })));
+  book.medals++;
+  return summary + ' · +1 huy hiệu';
 }
