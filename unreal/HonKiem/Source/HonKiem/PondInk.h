@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Sim/PondHusk.h"
+#include "Sim/PondReticle.h"
 
 class AActor;
 class USceneComponent;
@@ -72,7 +73,9 @@ private:
     void Impact(const FPondSignal& Cue);
     void DrawHits();
     void Streak(FVector At, FVector Along, double Width, double Light, double Cover, FColor Tint);
-    FPondInkLayer Arcs, Sectors, Sparks;
+    FPondInkLayer Arcs, Sectors, Sparks, Aim;
+    hk::PondReticle Reticle;
+    void DrawLock(const FPondMatch& Match, double Dt);
     TArray<FMark> Marks;
     TArray<FStroke> Strokes;
     double Now = 0, Ticked = 0;

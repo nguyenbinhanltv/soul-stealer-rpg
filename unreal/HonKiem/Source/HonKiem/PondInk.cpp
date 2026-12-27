@@ -85,6 +85,7 @@ bool FPondInk::Setup(AActor* Owner, USceneComponent* Arena)
     Strokes.Reserve(18);
     return Arcs.Setup(Owner, Arena, TEXT("/Game/PondInk/PondArc.PondArc"), 9) &&
         Sectors.Setup(Owner, Arena, TEXT("/Game/PondInk/PondSector.PondSector"), 1) &&
+        Aim.Setup(Owner, Arena, TEXT("/Game/PondInk/PondSpark.PondSpark"), 3) &&
         Sparks.Setup(Owner, Arena, TEXT("/Game/PondInk/PondSpark.PondSpark"), 10);
 }
 
@@ -265,6 +266,7 @@ void FPondInk::Update(const FPondMatch& Match)
         Strokes.Reset();
         LastTick = 0;
         Ticked = Now = 0;
+        Reticle = {};
     }
     // GameApp delivers every event in the batch before vfx/clock.ts advances.
     for (const auto& Signal : Match.Cues)
@@ -272,6 +274,7 @@ void FPondInk::Update(const FPondMatch& Match)
         Emit(Signal, Now);
         Impact(Signal);
     }
+    const double Previous = Now;
     Ticked += (Tick - LastTick) * hk::TickSeconds;
     LastTick = Tick;
     Now = FMath::Max(Now, Ticked + Match.Frame.Alpha * hk::TickSeconds);
@@ -290,6 +293,7 @@ void FPondInk::Update(const FPondMatch& Match)
         if (Age >= 0) DrawStroke(A, Age);
     }
     Telegraphs(Match);
+    DrawLock(Match, Now - Previous);
     DrawHits();
     for (const auto& Soul : Match.Round.Souls)
     {
