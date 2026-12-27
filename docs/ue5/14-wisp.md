@@ -38,3 +38,9 @@ Chạy `python3 scripts/ue5/mac_pond.py "<gói Mac>" --mode second --diagnostics
 - Khi bắt đầu ngự kiếm tại tick 2.419, ronin dùng clip `ride`. Nếu kiếm còn trong vỏ, phần thân trên dùng `poised` theo `player.ts`.
 
 Phép thử xác nhận diễn biến và ánh xạ nhân vật. Ảnh chế độ chẩn đoán vẫn có HUD kiểm thử của đợt đầu. Chưa dùng các ảnh đó để duyệt giao diện, cảnh báo tầm xa hoặc hiệu ứng. Đợt hai hiện chỉ mở trong phép thử.
+
+## Đạn và phản đạn
+
+`scripts/ue5/flame.py --install` dùng tệp shader của Wisp và nhiễu gốc, dựng vật liệu cục bộ cho đạn, đuôi lửa và vùng sáng dưới nước. `package.py` gọi bước này khi cần. `PondFire` nội suy vị trí theo đồng hồ địch với đạn đang tới, theo đồng hồ nhân vật với đạn bị đánh trả. Không dùng giá trị mô phỏng ngẫu nhiên để dựng hiệu ứng.
+
+Đã so 3.600 tick của băng U01 với bộ đệm `vfx.bolts` do web tạo, đặt hệ số nội suy 0,18 phía địch và 0,73 phía nhân vật. Qua 428 mẫu bay tới và 6 mẫu phản lại, ngưỡng sai số tuyệt đối 0,000002 cho các thuộc tính instance và hướng chiếu thử nghiệm. Trên M4 đã thấy lửa đỏ ở tick 1.749 và lửa xanh ở tick 1.762. Kiểm tra hình học trong `check_wave.py --second` đòi 6 đỉnh đạn và 4 đỉnh vùng sáng cho mỗi viên ở cả hai mốc, gấp đôi ở tick 2.417. Chưa đo ngọn lửa trong ảnh phản chiếu hoặc đối chiếu hạt tàn.

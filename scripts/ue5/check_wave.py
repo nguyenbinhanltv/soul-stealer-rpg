@@ -61,6 +61,13 @@ def verify(log, metal=False, second=False):
         petals = re.findall(r'LogTemp: Display: Pond lotus ([^\r\n]+)', log)
         if petals != ['vertices 4347 indices 19872 seals 12 signs 12 sockets 1']:
             raise ValueError('incomplete offer mesh or missing sockets')
+        flames = re.findall(r'LogTemp: Display: Pond fire ([^\r\n]+)', log)
+        if flames != [
+            'tick 1749 out 1 returned 0 vertices 6 ground 4',
+            'tick 1762 out 0 returned 1 vertices 6 ground 4',
+            'tick 2417 out 2 returned 0 vertices 12 ground 8',
+        ]:
+            raise ValueError('missing or divergent fire geometry')
         wisps = int(result.group(1))
         if wisps < 2:
             raise ValueError('incomplete Wisp pool')

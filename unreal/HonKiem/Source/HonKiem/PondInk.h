@@ -75,7 +75,8 @@ private:
     void DrawHits();
     void Streak(FVector At, FVector Along, double Width, double Light, double Cover, FColor Tint);
     TSharedPtr<FPondLotusView> Lotuses;
-    FPondInkLayer Arcs, Sectors, Sparks, Aim;
+    FPondInkLayer Arcs, Sectors, Sparks, Aim, Fire, Pools;
+    void DrawFire(const FPondMatch& Match);
     hk::PondReticle Reticle;
     void DrawLock(const FPondMatch& Match, double Dt);
     TArray<FMark> Marks;

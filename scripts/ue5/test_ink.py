@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import flame
 import ink
 
 
@@ -19,6 +20,14 @@ class BrushTests(unittest.TestCase):
         self.assertIn('float4(U0, U1)', arc)
         self.assertIn('Brush.slice(vAt, vSize.y, r)', sector)
         self.assertIn('if (d > 0.35)', sector)
+
+    def test_foe_and_returned_fire(self):
+        shader = flame.fragment()
+        self.assertEqual(shader.count('Texture2DSample(Field, FieldSampler,'), 2)
+        self.assertIn('Eye.z < 0.0 ? .35 : 1.', shader)
+        self.assertIn('lerp(uDeep, uHisDeep, vHis)', shader)
+        self.assertIn('return Brush.paint(c * shape * vPower', shader)
+        self.assertNotRegex(shader, r'\b(?:mix|texture2D|vec[234]|uniform|discard|varying)\b|\$\{')
 
     def test_unapproved_source(self):
         with tempfile.TemporaryDirectory() as d, patch.object(ink, 'ROOT', Path(d)):

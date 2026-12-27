@@ -147,6 +147,7 @@ def main():
             ('ribbons', 'PondRibbons', ['BladeRibbon.uasset', 'Data/Hems.json']),
             ('pieces', 'PondPieces', ['Data/Steel.json']),
             ('coils', 'PondCoils', ['Data/Edges.json', 'BladeBrush.uasset', 'BladeCoil.uasset']),
+            ('flame', 'PondFlame', ['Fire.uasset']),
             ('lotus', 'PondLotus', ['Data/Lotus.json', 'GiftSigns.uasset', 'Petal.uasset', 'Seal.uasset', 'Sign.uasset']),
             ('wisp', 'PondWisp', ['Data/Wisp.json', 'Surface/PondShade.uasset']),
         ]
