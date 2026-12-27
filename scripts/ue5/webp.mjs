@@ -1,4 +1,4 @@
-// Stage the pinned Ronin or sword atlas. All original mesh, skin, inverse bind and animation
+// Stage the pinned Ronin, sword or brush atlas. All original mesh, skin, inverse bind and animation
 // buffers keep their offsets. No retargeting or texture resampling.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 
 const folder = process.argv[2];
 const id = process.argv[3] ?? 'ronin';
-assert(['ronin', 'blades'].includes(id));
+assert(['ronin', 'blades', 'brush'].includes(id));
 const bytes = readFileSync(join(folder, 'Input', id + '.glb'));
 const recipe = JSON.parse(readFileSync(join(folder, 'recipe.json'), 'utf8'));
 const sha256 = (buffer) => createHash('sha256').update(buffer).digest('hex');
@@ -57,6 +57,11 @@ function convert() {
 }
 const { png, pixels, rgba } = convert();
 assert.ok(pixels.length && pixels.equals(rgba), 'RGBA differs after conversion');
+if (id === 'brush') {
+  writeFileSync(join(folder, 'Derived', 'BladeBrush.png'), png, { flag: 'wx' });
+  console.log(JSON.stringify({ pixelCount: rgba.length / 4, pixels: sha256(rgba) }));
+  process.exit(0);
+}
 const align = (buffer, pad) => Buffer.concat([buffer, Buffer.alloc((-buffer.length) & 3, pad)]);
 const binary = Buffer.concat([bin, align(png, 0)]);
 document.buffers[0].byteLength = binary.length;

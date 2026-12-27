@@ -24,7 +24,10 @@ private:
     };
     TArray<FKnot> Forms[9];
     TMap<int32, FStrands> Blades;
-    FPondInkLayer Cloth;
+    FPondInkLayer Cloth, Coils;
+    double Tips[9] = {};
+    double Calm = 1;
+    void DrawCoils(const FPondMatch& Match, hk::Point3 Camera, double Dt);
     double Time = 0;
     void Draw(const hk::BladeSilk& Silk, FVector Eye, double Seed, double HalfWidth, double Here, FLinearColor Dye);
 };

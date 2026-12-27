@@ -73,6 +73,8 @@ public:
     bool ShowTitle(double Dt);
     std::span<const hk::PondBlade> DrawnBlades() const;
     double TitleElapsed = 0;
+    double Glare = 1;
+    double TitleAge() const { return Title ? Title->Time : 0; }
     bool Advance(double Dt, double NowMs, bool Demo);
     void ResetInput();
 

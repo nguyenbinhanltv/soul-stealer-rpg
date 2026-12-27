@@ -35,6 +35,7 @@ python scripts/ue5/petals.py --install
 python scripts/ue5/ribbons.py --install
 python scripts/ue5/grade.py --install
 python scripts/ue5/pieces.py --install
+python scripts/ue5/coils.py --install
 ```
 
 ## 2. Kiểm tra SDK, build và mở game
