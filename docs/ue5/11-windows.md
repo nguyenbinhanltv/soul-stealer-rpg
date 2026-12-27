@@ -4,7 +4,7 @@ Dùng **UE 5.9.0** và nhánh `main` mới nhất. Ưu tiên U02, U07 và Win64 
 
 ## 1. Khôi phục sân hồ
 
-Cần Git, Python 3.11 trở lên và quyền xem [gói Editor nháp](https://github.com/nguyenbinhanltv/soul-stealer-rpg/releases/tag/untagged-1e28b895f3765d024505). Dùng GitHub CLI đã đăng nhập hoặc tải ZIP bằng trình duyệt. Giữ thư mục cũ nếu còn công việc local. Để tránh trùng nội dung UE 5.6, clone vào đường dẫn mới, ngắn.
+Cần Git, Python 3.11 trở lên và quyền xem [gói Editor nháp](https://github.com/nguyenbinhanltv/soul-stealer-rpg/releases/tag/untagged-237b2d08f61a95a8afca). Dùng GitHub CLI đã đăng nhập hoặc tải ZIP bằng trình duyệt. Giữ thư mục cũ nếu còn công việc local. Để tránh trùng nội dung UE 5.6, clone vào đường dẫn mới, ngắn.
 
 ```powershell
 git clone -b main https://github.com/nguyenbinhanltv/soul-stealer-rpg.git HK
@@ -19,17 +19,17 @@ if ($LASTEXITCODE -ne 0) { throw 'Kiểm tra quyền tải và nội dung local'
 Nếu có ZIP, bỏ qua `gh auth status` và dùng lệnh sau để khôi phục ngoại tuyến.
 
 ```powershell
-python scripts/ue5/restore.py "$HOME\Downloads\HonKiem-UE590-Content-48c30a0.zip"
+python scripts/ue5/restore.py "$HOME\Downloads\HonKiem-UE590-Content-f8e7d3d.zip"
 if ($LASTEXITCODE -ne 0) { throw 'Kiểm tra tệp ZIP và nội dung local' }
 ```
 
-[restore.py](../../scripts/ue5/restore.py) xác minh SHA-256 `07111aa96d741a9e38da664d5ab80369fd3c19205b474675a36370312781ece9` trước khi giải nén. Kết quả bắt đầu bằng `Verified UE 5.9.0`. Gói chứa 287 tệp trong 22 thư mục dưới `unreal/HonKiem/Content`, gồm 270 tài sản UE, 11 JSON, bốn phông và hai giấy phép. Đã tạo mới bằng UE 5.9.0, kiểm tra 127 gói của cảnh, tải lại từ GitHub và so từng tệp trên Mac. Chạy lại với cùng dữ liệu in `already present`. Nếu gặp tệp khác nội dung, công cụ dừng trước khi cài bất kỳ thư mục nào.
+[restore.py](../../scripts/ue5/restore.py) xác minh SHA-256 `670d1d8fed52632a591d641792b84b5966530e8c575a9faaffe8c305388ba2e0` trước khi giải nén. Kết quả bắt đầu bằng `Verified UE 5.9.0`. Gói chứa 288 tệp trong 22 thư mục dưới `unreal/HonKiem/Content`, gồm 271 tài sản UE, 11 JSON, bốn phông và hai giấy phép. Đã tạo mới bằng UE 5.9.0, kiểm tra 127 gói của cảnh, tải lại từ GitHub và so từng tệp trên Mac. Chạy lại với cùng dữ liệu in `already present`. Nếu gặp tệp khác nội dung, công cụ dừng trước khi cài bất kỳ thư mục nào.
 
-Gói mặc định tại `48c30a0` có vân và lớp đá ướt của [PR #204](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/204). Nếu cần đối chiếu hình ảnh trước thay đổi, chỉ rõ đường dẫn tới [gói UE 5.9.0 đầu tiên](https://github.com/nguyenbinhanltv/soul-stealer-rpg/releases/tag/untagged-fb87719525ee749d6d5f) khi chạy lệnh ngoại tuyến trong bản sao sạch khác.
+Gói mặc định `f8e7d3d` có vân đá và lớp đá ướt, vòng Phản Kiếm `Glints` và độ mờ `PondThin` khi kiếm che địch đang lấy đà. Giữ nguyên bản cũ nếu đã sửa tài sản local. Dùng thư mục mới khi chuyển gói. Để đối chiếu, truyền đường dẫn [gói cũ 48c30a0](https://github.com/nguyenbinhanltv/soul-stealer-rpg/releases/tag/untagged-1e28b895f3765d024505) hoặc [gói đầu tiên 7b4bad5](https://github.com/nguyenbinhanltv/soul-stealer-rpg/releases/tag/untagged-fb87719525ee749d6d5f) vào lệnh khôi phục ngoại tuyến.
 
 Bản cũ `HonKiem-UE5-Content-e1f1f5a.zip` có 158 tệp của UE 5.6.1. Công cụ vẫn đọc bản cũ khi chỉ rõ đường dẫn cho công việc đối chiếu. Dùng riêng một thư mục nếu cần khôi phục mốc này. Không ghép các gói hoặc đưa nội dung sinh ra, chứng chỉ hay khóa ký vào Git.
 
-[Bản Mac 5b126d0](https://github.com/nguyenbinhanltv/soul-stealer-rpg/releases/tag/untagged-71c0ed767f22cf2ab66b) cho Apple Silicon đã mở hai đợt Xuân, Độ Kiếp và bảng kết quả Sandbox. Trên PC chỉ cần gói nội dung Editor. Khi đóng gói, công cụ tự thêm `PondInk/Glints.uasset` nếu bản sao đang dùng có ba vật liệu cũ. Muốn xem trước hiệu ứng Phản Kiếm trong Editor, chạy `python scripts/ue5/ink.py --add-glints` sau khi đặt `UE_ROOT` và trước khi mở Editor lần đầu nếu thiếu tệp này. Đã thử nâng cấp trên Mac và so lại 287 tệp gốc. Giao diện React trong WKWebView hiện chỉ có trên gói Mac Development. Cửa sổ Editor và Win64 dùng HUD thử nghiệm của UE.
+[Bản Mac f8e7d3d](https://github.com/nguyenbinhanltv/soul-stealer-rpg/releases/tag/untagged-f6825d1914eea62bb09c) cho Apple Silicon đã chạy Độ Kiếp, đỡ kiếm hai phía và xuất kết quả Sandbox. Trên PC chỉ cần gói nội dung Editor. Giao diện React trong WKWebView hiện chỉ có trên gói Mac Development. Cửa sổ Editor và Win64 dùng HUD thử nghiệm của UE.
 
 ## 2. Kiểm tra SDK, build và mở game
 

@@ -1,6 +1,6 @@
 # Hồn Kiếm trên Unreal Engine 5
 
-**[Tiếp tục trên Windows](11-windows.md)** · Khôi phục 287 tệp nội dung UE 5.9.0, build Win64 và đối chiếu với mốc Mac.
+**[Tiếp tục trên Windows](11-windows.md)** · Khôi phục 288 tệp nội dung UE 5.9.0, build Win64 và đối chiếu với mốc Mac.
 
 **[Bàn giao Mac UE 5.9.0](15-mac-590.md)** · Link tải bản thử, kết quả theo commit và phần cần kiểm tra tiếp.
 
