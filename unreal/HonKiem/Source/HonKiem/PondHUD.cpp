@@ -1,5 +1,6 @@
 #include "PondHUD.h"
 #include "PondMatch.h"
+#include "PondInk.h"
 #include "PondScene.h"
 
 #include "Application/SlateApplicationBase.h"
@@ -58,7 +59,7 @@ void APondHUD::Label(const FString& Text, float X, float Y, float Size, const FL
     const FSlateFontInfo Typeface(Font, FMath::Max(8.f, Size * Unit * 0.75f), Font->LegacyFontName);
     FCanvasTextItem Item(FVector2D(X, Y), FText::FromString(Text), Typeface, Color);
     Item.bCentreX = Center;
-    Item.EnableShadow(Ink.CopyWithNewOpacity(0.92f), FVector2D(1, 1));
+    Item.EnableShadow(Ink.CopyWithNewOpacity(0.92f * Color.A), FVector2D(1, 1));
     Canvas->DrawItem(Item);
 }
 
@@ -177,6 +178,25 @@ void APondHUD::DrawHUD()
     else
     {
         Targets(*Scene, *Match);
+        if (const auto* FX = Scene->GetInk())
+        {
+            for (const auto& N : FX->Numbers())
+            {
+                const double Age = FX->Time() - N.Born, T = Age / N.Life;
+                const double Punch = FMath::Clamp(1 - (FX->Time() - N.Struck) / 0.13, 0.0, 1.0);
+                const double Size = (N.Critical ? 0.05 : 0.03) * (N.Strong ? 1.22 : 1) *
+                    (1 + (N.Critical ? 0.75 : 0.45) * Punch * Punch * Punch) * FMath::SmoothStep(0.0, 0.03, Age + 0.012);
+                const double Rest = FMath::Max(0.0, 1 - Age / 0.7);
+                const auto At = N.At + FVector(N.Drift * (1 - Rest * Rest), 0, 2.1 * Age - 1.9 * Age * Age);
+                const auto P = Project(Scene->WorldPoint(At * 100));
+                if (P.Z <= 0 || Unit <= 0) continue;
+                const auto Color = N.Target < 0 ? FLinearColor(1.5, 0.2, 0.12) : N.Blade ? Cold : Paper;
+                const int32 Damage = FMath::Clamp(FMath::RoundToInt(N.Value), 1, 99999);
+                const FString Text = (N.Strong ? FString(TEXT("*")) : FString()) + FString::FromInt(Damage);
+                Label(Text, P.X, P.Y - Height * Size * 0.5, Height * Size / Unit,
+                      Color.CopyWithNewOpacity(1 - FMath::SmoothStep(0.62, 1.0, T)), false, true);
+            }
+        }
         Vitals(*Match);
     }
 }

@@ -79,6 +79,8 @@ void FPondInkLayer::Flush()
 
 bool FPondInk::Setup(AActor* Owner, USceneComponent* Arena)
 {
+    Figures.Reserve(26);
+    Showers.Reserve(24);
     Marks.Reserve(4);
     Strokes.Reserve(18);
     return Arcs.Setup(Owner, Arena, TEXT("/Game/PondInk/PondArc.PondArc"), 9) &&
@@ -161,7 +163,7 @@ void FPondInk::Emit(const FPondSignal& Cue, double At)
             A.Born = At + I * 0.012;
             A.Sweep = 0.09; A.Fade = 0.15;
             A.From = 0.85; A.To = -0.75; A.Roll = -0.5;
-            A.Reach = hk::PondHusk::Radius + 0.85 + I * 0.08;
+            A.Reach = 0.45 + 0.85 + I * 0.08; // spring Husk claw
             A.Width = 0.17; A.Thick = 0.03; A.Power = 0.85;
             continue;
         }
@@ -257,13 +259,19 @@ void FPondInk::Update(const FPondMatch& Match)
     const int32 Tick = Match.Round.Tick;
     if (Tick < LastTick)
     {
+        Figures.Reset();
+        Showers.Reset();
         Marks.Reset();
         Strokes.Reset();
         LastTick = 0;
         Ticked = Now = 0;
     }
     // GameApp delivers every event in the batch before vfx/clock.ts advances.
-    for (const auto& Signal : Match.Cues) Emit(Signal, Now);
+    for (const auto& Signal : Match.Cues)
+    {
+        Emit(Signal, Now);
+        Impact(Signal);
+    }
     Ticked += (Tick - LastTick) * hk::TickSeconds;
     LastTick = Tick;
     Now = FMath::Max(Now, Ticked + Match.Frame.Alpha * hk::TickSeconds);
@@ -282,6 +290,7 @@ void FPondInk::Update(const FPondMatch& Match)
         if (Age >= 0) DrawStroke(A, Age);
     }
     Telegraphs(Match);
+    DrawHits();
     for (const auto& Soul : Match.Round.Souls)
     {
         const FVector At(Soul.X, Soul.Z, Soul.Y);

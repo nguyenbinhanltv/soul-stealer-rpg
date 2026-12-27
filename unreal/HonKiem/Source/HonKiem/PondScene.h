@@ -23,6 +23,7 @@ public:
     static bool Requested();
     bool AcceptsInput() const { return Match.IsValid() && !bPreparing && !bRoundCapture; }
     bool IsPreparing() const { return bPreparing; }
+    const FPondInk* GetInk() const { return Ink.Get(); }
     FPondMatch* GetMatch() const { return Match.Get(); }
     FVector WorldPoint(const FVector& Local) const;
     virtual void BeginPlay() override;
