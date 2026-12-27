@@ -55,7 +55,7 @@ void FPondColors::Update(const FPondMatch& Scene, double Time)
     Alpha = Frame.Alpha;
     if (R.Tick == Tick && R.State != hk::RoundState::Playing) return;
     Tick = R.Tick;
-    PaintSteel(Scene, Dt);
+    PaintSteel(Scene, Scene.Intro ? Scene.TitleElapsed : Dt);
     for (int32 I = 0; I < Shadows.Num(); ++I)
         if (Shadows[I].Id != Scene.Views[I].Id)
         {
@@ -135,7 +135,7 @@ void FPondColors::Update(const FPondMatch& Scene, double Time)
 void FPondColors::PaintSteel(const FPondMatch& Scene, double Dt)
 {
     const auto& R = Scene.Round;
-    for (const auto& Blade : R.Pair->Blades)
+    for (const auto& Blade : Scene.DrawnBlades())
     {
         const int32 I = Blade.Slot;
         auto& L = Lights[I];

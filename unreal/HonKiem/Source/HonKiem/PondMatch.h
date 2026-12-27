@@ -7,6 +7,7 @@
 #include "Sim/SpringRun.h"
 #include "Sim/PondFeeling.h"
 #include "Sim/PondDisplay.h"
+#include "Sim/TitleFan.h"
 
 class FPondPose;
 class UStaticMeshComponent;
@@ -64,11 +65,16 @@ public:
     double EndSeconds = 0;
     hk::Frame Frame;
     bool Start(bool Automatic);
+    bool ShowTitle(double Dt, double Seconds);
+    std::span<const hk::PondBlade> DrawnBlades() const;
+    double TitleElapsed = 0;
     bool Advance(double Dt, double NowMs, bool Demo);
     void ResetInput();
 
 private:
     hk::PondDisplay FanView;
+    std::optional<hk::TitleFan> Title;
+    double TitleRemainder = 0, TitleSeconds = 0;
     struct FFlight
     {
         int32 Id = 0;
