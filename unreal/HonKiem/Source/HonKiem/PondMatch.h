@@ -42,7 +42,7 @@ public:
     FPondActorView Views[2];
     FPondRoninMotion Motion;
     FVector ActorLocation = FVector::ZeroVector;
-    bool Paused = false, Precise = false;
+    bool Paused = false, Precise = false, Intro = false;
     double EndSeconds = 0;
     hk::Frame Frame;
     bool Start(bool Automatic);

@@ -58,10 +58,22 @@ APondScene::APondScene()
     Arena->SetRelativeRotation(FRotator(0, -90, 0));
 }
 
+namespace
+{
+bool WantsFight()
+{
+    if (FParse::Param(FCommandLine::Get(), TEXT("HonKiemPlay"))) return true;
+    for (const TCHAR* Flag : {TEXT("HonKiemPond"), TEXT("HonKiemPondCapture"), TEXT("HonKiemPoseCapture"),
+                              TEXT("HonKiemProbeCapture"), TEXT("HonKiemProbe")})
+        if (FParse::Param(FCommandLine::Get(), Flag)) return false;
+    return FPaths::FileExists(FPaths::ProjectContentDir() / TEXT("Generated/PondData/Scene.json"));
+}
+}
+
 bool APondScene::Requested()
 {
     return FParse::Param(FCommandLine::Get(), TEXT("HonKiemControlsCapture")) ||
-           FParse::Param(FCommandLine::Get(), TEXT("HonKiemPlay")) ||
+           WantsFight() ||
            FParse::Param(FCommandLine::Get(), TEXT("HonKiemRoundCapture")) ||
            FParse::Param(FCommandLine::Get(), TEXT("HonKiemPond")) ||
            FParse::Param(FCommandLine::Get(), TEXT("HonKiemPoseCapture")) ||
@@ -161,7 +173,7 @@ bool APondScene::LoadPond()
     }
     if (Parts.Num() != 43 || !Spring(Scene)) return false;
     return !(bRoundCapture || FParse::Param(FCommandLine::Get(), TEXT("HonKiemControlsCapture")) ||
-             FParse::Param(FCommandLine::Get(), TEXT("HonKiemPlay"))) ||
+             WantsFight()) ||
         SetupMatch(Objects);
 }
 
@@ -199,6 +211,7 @@ void APondScene::BeginPlay()
     Illuminate(FVector(5, 6, 11), FColor(255, 220, 202), 3.1f, true);
     Illuminate(FVector(-5, -6, 6), FColor(157, 184, 218), 1.0f, false);
     Controller->SetViewTarget(this);
+    if (Match && !bCapture) Match->Paused = Match->Intro = true;
     UE_LOG(LogTemp, Display, TEXT("Pond ready: %d parts, %d clips"), Parts.Num(), Clips.Num());
 }
 

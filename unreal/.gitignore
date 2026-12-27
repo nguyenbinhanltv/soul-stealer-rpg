@@ -36,6 +36,9 @@ key.properties
 # Rebuilt by scripts/ue5/stage.py from the pinned GLBs.
 /HonKiem/Content/Generated/
 
+# Font subsets and notices staged from the locked web packages.
+/HonKiem/Content/PondFonts/
+
 # Locally verified one-shot effects built by scripts/ue5/effects.py.
 /HonKiem/Content/PondEffects/
 

@@ -61,6 +61,19 @@ void APondScene::RunMatch(double Dt)
         SetActorTickEnabled(false);
         if (bRoundCapture) FPlatformMisc::RequestExitWithStatus(false, 1);
     };
+#if !UE_BUILD_SHIPPING
+    if (bRoundCapture && TestRound == 0 && Frames == 90)
+    {
+        Match->Paused = Match->Intro = true;
+        FScreenshotRequest::RequestScreenshot(TEXT("PondIntro.png"), true, true);
+        return;
+    }
+    if (bRoundCapture && Match->Intro)
+    {
+        if (FScreenshotRequest::IsScreenshotRequested()) return;
+        Match->Paused = Match->Intro = false;
+    }
+#endif
     const double Elapsed = bRoundCapture ? hk::TickSeconds : Dt;
     if (!Match->Advance(Elapsed, FPlatformTime::Seconds() * 1000.0, bRoundCapture && TestRound != 1))
         return Fail();
