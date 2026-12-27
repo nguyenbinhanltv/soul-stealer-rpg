@@ -1,0 +1,29 @@
+"""Guard the shader inputs and conversion before opening the Editor."""
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import ink
+
+
+class BrushTests(unittest.TestCase):
+    def test_shader_channels(self):
+        arc, sector = ink.fragment('arcs'), ink.fragment('telegraphs')
+        for text in (arc, sector):
+            self.assertEqual(text.count('return Brush.paint('), 1)
+            self.assertIn('return float4(0,0,0,0);', text)
+            self.assertIn('saturate(cover)', text)
+            self.assertNotRegex(text, r'\b(?:mix|texture2D|vec[234]|gl_FragColor|uniform|discard|varying)\b|\$\{')
+        self.assertEqual(arc.count('Texture2DSampleBias(Field, FieldSampler,'), 2)
+        self.assertIn('float4(U0, U1)', arc)
+        self.assertIn('Brush.slice(vAt, vSize.y, r)', sector)
+        self.assertIn('if (d > 0.35)', sector)
+
+    def test_unapproved_source(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(ink, 'ROOT', Path(d)):
+            path = Path(d) / 'src/render/vfx/arcs.ts'
+            path.parent.mkdir(parents=True)
+            path.write_text('// drift', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, '09d97f4'):
+                ink.source('arcs')
