@@ -17,14 +17,17 @@ import {
 import type { Area, Hero } from '../world/build';
 import { CraneBanner } from './worldFinery';
 import { wornFinery } from '../world/market';
-import { afloat, display, scene, heritage } from '../world/heritage';
+import { afloat, display, scene, heritage, wick } from '../world/heritage';
 import { fallTicks, type Frame } from '../world/protocol';
-import { LAYER_REFLECT, type AssetName } from './contracts';
+import { LAYER_REFLECT, type AssetName, type QualitySettings } from './contracts';
 import { createPond, type PondContext } from './world/water';
 import { LANTERN_LIGHTS, WATER_LEVEL } from './environment';
 import { stageSurface } from './world/diorama';
 import { stylize } from './stylized';
 import { WorldCover } from './worldCover';
+import { figureOf, folk, met, type Person } from './worldFolk';
+import { handleOf, hook, lightsOf, wickAt, wickRow } from './worldWick';
+import { GuildWorks, worksAt } from './worldWorks';
 import { FERRY } from '../game/config';
 
 const tau = Math.PI * 2;
@@ -128,6 +131,7 @@ export class Shore {
   private granite = new T.MeshStandardMaterial({ color: 0x68645c, roughness: 0.92, flatShading: true });
   private snow = new T.MeshStandardMaterial({ color: 0xb9d4d9, roughness: 0.81, flatShading: true });
   private basalt = new T.MeshStandardMaterial({ color: 0x373641, roughness: 0.91, flatShading: true });
+  private painted = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
   private gap = new T.Group();
   private craft = new T.Group();
   private elapsed = 0;
@@ -144,9 +148,16 @@ export class Shore {
   private lotus = new T.Group();
   private banner?: CraneBanner;
   private epilogue = new T.Group();
+  /** One for each answer of the first chapter. */
+  private wicks = new T.Group();
+  private wickParts: T.BufferGeometry[] = [];
   private shelf = new T.Group();
   private offering = new T.Group();
   private afloat = new T.Group();
+  private works?: GuildWorks;
+  private people: { who: Person; body: T.Group; figure: T.Mesh }[] = [];
+  /** Whoever of the story stands in this area for this player. */
+  company: Person[] = [];
   private hall = new T.Group();
   private altar: T.Group[] = [];
   private launch = new T.Group();
@@ -184,6 +195,7 @@ export class Shore {
     });
     for (const material of [this.granite, this.basalt, this.snow])
       stylize(material, context.env, { detail: 0.75, rim: 0.3, snow: true });
+    stylize(this.painted, context.env, { detail: 0.35, rim: 0.45, lamp: 0.8, snow: true });
     const ground = plane(2048 / 6, 2048 / 6, this.ground);
     ground.position.y = -0.135;
     ground.receiveShadow = true;
@@ -406,10 +418,44 @@ export class Shore {
       }
       this.banner = new CraneBanner();
       add(this.banner.root, pt(-4.4, 74.6), 0, 1, 0.24);
-      place(this.epilogue, 'lamp', 0.82, 0, 0.45, 0.9);
-      place(this.epilogue, 'bell', 0.98, 0, 0.56, 0.51);
-      place(this.epilogue, 'boat', -0.3, 0, -0.7, 0.51, 0.87);
-      place(this.epilogue, 'bell', -0.45, 0, -0.6, 0.74);
+      place(this.epilogue, 'lamp', 0.82, 0, 0.45, 0.9).name = 'dock lamp';
+      place(this.epilogue, 'bell', 0.98, 0, 0.56, 0.51).name = 'forge bell';
+      place(this.epilogue, 'boat', -0.3, 0, -0.7, 0.51, 0.87).name = 'boat';
+      place(this.epilogue, 'bell', -0.45, 0, -0.6, 0.74).name = 'dock bell';
+      const cloth = (map: T.Texture) =>
+        stylize(new T.MeshStandardMaterial({ map, side: T.DoubleSide, roughness: 0.95 }), context.env, { rim: 0.2 });
+      const works = new GuildWorks(mesh('ferry', 'ferry_lamp'), this.painted, cloth, this.flame, this.lamp);
+      this.works = works;
+      this.cover.add(add(works.lanterns, worksAt.lanterns), 1.6, 1.7);
+      this.cover.add(add(works.flag, worksAt.flag, 0.15), 1.4, 2.4);
+      this.cover.add(add(works.stele, worksAt.stele, 0.15, 1, -0.1), 0.9, 1.75);
+      this.lamps.push({ point: worksAt.lanterns, light: works.lanterns, glow: works.lanterns });
+      const guides = new T.Group(),
+        hung = new T.Group(),
+        { stakes, flames } = lightsOf(),
+        handle = handleOf();
+      this.wickParts.push(stakes, flames, handle);
+      const solid = (shape: T.BufferGeometry) => {
+        const body = new T.Mesh(shape, this.painted);
+        body.castShadow = body.receiveShadow = true;
+        return body;
+      };
+      const shine = (group: T.Group, x: number, y: number, z: number, size: number) => {
+        const flare = new T.Sprite(this.lamp);
+        flare.position.set(x, y, z);
+        flare.scale.setScalar(size);
+        group.add(flare);
+      };
+      guides.name = 'bridge lights';
+      guides.add(solid(stakes), new T.Mesh(flames, this.flame));
+      for (const z of wickRow) shine(guides, 0, 0.66, z, 1.15);
+      hung.name = 'iron handle';
+      const lantern = mesh('ferry', 'ferry_lamp');
+      lantern.position.set(...hook);
+      hung.add(solid(handle), lantern);
+      shine(hung, hook[0], hook[1] - 0.47, hook[2] + 0.05, 1.25);
+      this.wicks.add(guides, hung);
+      this.cover.add(add(this.wicks, wickAt), 0.6, 1.7);
       add(this.shelf, pt(-3.1, 75.65));
       place(this.shelf, 'stone', 0, -0.01, 0, 0.13);
       for (let i = 0; i < 7; i++) {
@@ -544,6 +590,17 @@ export class Shore {
       this.launch.rotation.y = Math.PI / 2;
       this.hall.add(this.launch);
     }
+    for (const who of folk) {
+      if (who.area !== area) continue;
+      const body = new T.Group(),
+        figure = new T.Mesh(figureOf(who.figure), this.painted),
+        dark = plane(1.7, 1.3, this.shadow);
+      figure.castShadow = figure.receiveShadow = true;
+      dark.position.y = 0.021;
+      body.add(figure, dark);
+      this.cover.add(add(body, who, who.y, 1, who.turn), 0.6, 1.6);
+      this.people.push({ who, body, figure });
+    }
     const ferry = lake ? lakePlaces.ferry : places.ferry;
     lamp(pt(ferry.x - 2.1, ferry.z - 1.7));
     lamp(pt(ferry.x - 2.1, ferry.z + 1.8));
@@ -584,6 +641,8 @@ export class Shore {
       this.epilogue.children.forEach((v, i) => (v.visible = i === (lamp > 2 ? 1 : 0) || i === (lamp % 2 ? 2 : 3)));
       this.epilogue.children[2].position.y = 0.045 * Math.sin(1.6 * this.elapsed);
     }
+    const kept = wick(hero);
+    this.wicks.children.forEach((v, i) => (v.visible = i === kept));
     this.shelf.visible = exhibit !== undefined;
     if (this.shelf.visible) this.shelf.children.forEach((v, i) => (v.visible = i === 0 || i === exhibit! + 1));
     const lights = afloat(hero);
@@ -607,6 +666,8 @@ export class Shore {
         }
       });
     }
+    this.company = this.hall.visible ? [] : met(hero, this.area, frame?.warden);
+    for (const { who, body } of this.people) body.visible = this.company.includes(who);
     this.cover.update(p, camera);
     this.elapsed += dt;
     this.craft.position.y = 0.04 * Math.sin(this.elapsed * 1.1);
@@ -625,13 +686,12 @@ export class Shore {
     const { lantern, lanternIntensity } = lighting.palette;
     this.flame.color.copy(lantern).multiplyScalar(3.1 * lanternIntensity);
     this.lamp.color.copy(lantern);
+    const gust = lighting.uniforms.uWind.value.y;
+    this.works?.update(hero, distance(p, origin) < 48 && !this.hall.visible, this.elapsed, gust);
     let slot = 0;
     for (const { point: lamp, light, glow, watch } of this.lamps) {
-      if (watch) {
-        light.visible = glow.visible = quests.includes(watch) || quests.includes('gate');
-        if (!light.visible) continue;
-      }
-      if (distance(lamp, p) > 18) continue;
+      if (watch) light.visible = glow.visible = quests.includes(watch) || quests.includes('gate');
+      if (!light.visible || distance(lamp, p) > 18) continue;
       if (slot === LANTERN_LIGHTS) continue;
       const power = lanternIntensity * (0.96 + 0.04 * Math.sin(4 * this.elapsed + lamp.z));
       uLightPosition.value[slot].set(lamp.x, 1.24, lamp.z, 4.5);
@@ -650,6 +710,20 @@ export class Shore {
   onContextRestored() {
     this.pond.onContextRestored?.();
   }
+  setQuality(quality: QualitySettings) {
+    this.pond.setQuality?.(quality);
+  }
+  /** What this player has before them of their own story and guild. Browser checks compare it between two players. */
+  seen() {
+    const shown = (o: T.Object3D | null): boolean => !o || (o.visible && shown(o.parent));
+    const names = (parts: T.Object3D[]) => parts.filter(shown).map((part) => part.name);
+    return {
+      epilogue: names(this.epilogue.children),
+      wick: names(this.wicks.children),
+      works: this.works ? names([this.works.lanterns, this.works.flag, this.works.stele]) : [],
+      people: this.people.filter(({ body }) => shown(body)).map(({ who }) => who.name),
+    };
+  }
   reflect(p: Point, dt: number) {
     const nearDock = distance(origin, p) < 38;
     this.pond.water.visible = nearDock;
@@ -658,10 +732,13 @@ export class Shore {
   }
   dispose() {
     this.banner?.dispose();
+    this.works?.dispose();
+    for (const { figure } of this.people) figure.geometry.dispose();
+    this.painted.dispose();
     this.root.removeFromParent();
     this.pond.dispose();
     this.wet.removeFromParent();
-    for (const part of this.waterParts) part.dispose();
+    for (const part of [...this.waterParts, ...this.wickParts]) part.dispose();
     this.ground.dispose();
     this.texture.dispose();
     this.cover.dispose();

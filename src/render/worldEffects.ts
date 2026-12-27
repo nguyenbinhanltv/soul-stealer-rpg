@@ -10,6 +10,7 @@ import { Sparks, type SparkRecipe } from './vfx/sparks';
 import { shapeSwing, SWINGS } from './vfx/swings';
 import type { PondContext } from './world/water';
 import type { WorldBlades } from './worldBlades';
+import { WorldTracks } from './worldTracks';
 
 const sparks: SparkRecipe = {
   kind: 'spark',
@@ -41,6 +42,7 @@ export class WorldEffects {
   private readonly lights: Glints;
   private readonly sparks: Sparks;
   private readonly ribbons: Ribbons;
+  private readonly tracks: WorldTracks;
   private readonly body = new Vector3();
   private readonly dir = new Vector3();
   private readonly rung = new Float64Array(RUNG.floats);
@@ -55,7 +57,7 @@ export class WorldEffects {
   private now = 0;
   constructor(
     private readonly ctx: PondContext,
-    private readonly flash: number,
+    private readonly light: { readonly flash: number },
     private readonly blades: WorldBlades,
   ) {
     const uniforms = { ...ctx.env.uniforms, ...this.uniforms };
@@ -63,12 +65,17 @@ export class WorldEffects {
     this.lights = new Glints(ctx, uniforms);
     this.sparks = new Sparks(ctx, uniforms);
     this.ribbons = new Ribbons(ctx, uniforms);
+    this.tracks = new WorldTracks(ctx.scene);
   }
   clear() {
     for (const f of this.flights) this.release(f);
     this.flights.length = 0;
     this.now += 2;
     this.sparks.setTime(this.now);
+    this.tracks.clear();
+  }
+  hoof(at: Point, facing: number, side: number, winter: boolean) {
+    this.tracks.step(at, facing, side, winter, this.now);
   }
   private sword(e: Effect) {
     const name = 'blade_' + e.family + '_' + Math.min(3, Math.max(1, e.amount ?? 1));
@@ -106,7 +113,7 @@ export class WorldEffects {
         arc.at.set(e.x, 1.08, e.z);
         arc.facing = toward(e, e.to);
         arc.tint.copy(COLORS.soul);
-        arc.power *= visibility * (d < 0.85 ? 1 : close ? 0.62 : 0.35) * (0.55 + 0.45 * this.flash);
+        arc.power *= visibility * (d < 0.85 ? 1 : close ? 0.62 : 0.35) * (0.55 + 0.45 * this.light.flash);
       }
       if (e.to && (e.type === 'soul' || e.type === 'cast' || e.type === 'bolt') && this.flights.length < (e.remote ? 9 : 18)) {
         const launch = e.type === 'cast' && e.family;
@@ -127,7 +134,7 @@ export class WorldEffects {
           gone = e.type === 'death',
           hit = e.type === 'hit';
         const tint = hit ? (e.hurt ? COLORS.hostile : COLORS.slash) : COLORS.soul;
-        if (this.flash) {
+        if (this.light.flash) {
           const light = this.lights.add(
             parry ? 'star' : 'halo',
             this.now,
@@ -138,7 +145,7 @@ export class WorldEffects {
             parry ? 1.75 : gone ? 0.93 : 0.45,
           );
           light.tint.copy(tint);
-          light.power = (parry ? 2.8 : 1.35) * this.flash * (close ? 1 : 0.55) * visibility;
+          light.power = (parry ? 2.8 : 1.35) * this.light.flash * (close ? 1 : 0.55) * visibility;
           light.turn = 0.56;
           this.sparks.burst(
             sparks,
@@ -150,7 +157,7 @@ export class WorldEffects {
             1,
             0,
             tint,
-            this.flash * visibility,
+            this.light.flash * visibility,
           );
         }
         if (!e.remote && (parry || e.type === 'heal')) {
@@ -237,6 +244,7 @@ export class WorldEffects {
     this.lights.flush(this.now);
     this.ribbons.flush();
     this.sparks.flush();
+    this.tracks.draw(this.now);
   }
   dispose() {
     this.clear();
@@ -245,5 +253,6 @@ export class WorldEffects {
     this.arcs.dispose();
     this.lights.dispose();
     this.ribbons.dispose();
+    this.tracks.dispose();
   }
 }

@@ -24,15 +24,20 @@ type Pattern = { shape: Shape; clips: AnimationClip[] };
 export class WorldCast {
   readonly env = new Environment('spring');
   private readonly patterns = new Map<Model, Pattern>();
-  readonly flash: number;
+  flash = 1;
   constructor(
     readonly assets: AssetLibrary,
     readonly scene: Scene,
     settings: Settings,
   ) {
+    this.set(settings);
+  }
+  set(settings: Settings) {
     this.flash = settings.flashes === 'full' ? 1 : settings.flashes === 'soft' ? 0.36 : 0;
     this.env.glareScale = this.flash;
     this.env.patterns = settings.patterns;
+    this.env.adaptiveMirror = settings.adaptive;
+    this.env.temporal = settings.temporal;
   }
 
   pattern(kind: Pose['kind']) {
