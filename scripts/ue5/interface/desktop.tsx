@@ -1,4 +1,5 @@
 /** UI only. No GameApp, simulation loop, network or WebGL canvas. */
+import { resetHints, signal } from './notes';
 import { createRoot } from 'react-dom/client';
 import { Interface } from '../../../src/ui/Interface';
 import { hud, type GameCommands, type HudState } from '../../../src/ui/store';
@@ -21,6 +22,7 @@ declare global {
       auto(value: boolean): void;
       frame(fps: number): void;
       pad(button: string): void;
+      signal: typeof signal;
     };
   }
 }
@@ -99,7 +101,7 @@ const game: GameCommands = {
   leaveLadder: unavailable, extendLadder: unavailable, putAway: unavailable, pin: () => {},
 };
 
-let pointer = 0;
+let pointer = 0, physical = 0;
 function buttons(mask: number) {
   if (mask === pointer) return;
   pointer = mask;
@@ -110,13 +112,22 @@ const aim = (event: PointerEvent) => {
   const target = event.target;
   // Pressing the corner controls must never also swing the katana.
   const control = target instanceof Element && target.closest('button,input,summary,.quick,[role="dialog"]');
-  buttons(event.buttons & (control ? pointer : 3));
+  const first = event.type === 'pointerdown' && event.button === 0 ? 1 :
+    event.type === 'pointerdown' && event.button === 2 ? 2 : 0;
+  const held = (event.buttons | first) & 3;
+  const press = control ? 0 : held & ~physical;
+  physical = held;
+  buttons((pointer & held) | press);
 };
 window.addEventListener('pointerdown', aim);
 window.addEventListener('pointermove', aim);
-window.addEventListener('pointerup', e => buttons(e.buttons & pointer));
-window.addEventListener('pointercancel', () => buttons(0));
-window.addEventListener('blur', () => buttons(0));
+window.addEventListener('pointerup', e => {
+  physical = e.buttons & 3;
+  buttons(physical & pointer);
+});
+const release = () => { physical = 0; buttons(0); };
+window.addEventListener('pointercancel', release);
+window.addEventListener('blur', release);
 window.addEventListener('contextmenu', event => event.preventDefault());
 
 function key(code: string) {
@@ -138,13 +149,14 @@ window.honkiem = {
   update(patch) {
     const s = hud.get();
     if (patch.screen && patch.screen !== s.screen) {
-      buttons(0);
+      release();
       patch.settingsOpen = patch.sandboxOpen = patch.ladderOpen = false;
       patch.awaits = false;
     }
+    if (patch.screen === 'title' || (patch.screen === 'playing' && patch.time !== undefined && patch.time < 0.09)) resetHints();
     hud.set(patch);
   },
-  key, notice,
+  key, notice, signal,
   frame(fps) {
     if (fps > 0) hud.set({ perf: { ...hud.get().perf, fps, frameMs: 1000 / fps, dpr: devicePixelRatio } });
   },

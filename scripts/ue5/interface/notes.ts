@@ -1,0 +1,45 @@
+/** Presentation for native events. Keep the lifetimes, grouping, names and typography of Banners. */
+import { BIOME_NAMES, BLADES, CRESCENT, DIPPER, INTENT, PARRY, POINT, STILL, TOLL, WHEEL } from '../../../src/game/config';
+import { rankAt, roman } from '../../../src/ui/format';
+import { hud, type HudBanner } from '../../../src/ui/store';
+
+let next = 0, claws = 0, volleys = 0;
+const told = new Set<string>();
+export function resetHints() {
+  claws = volleys = 0;
+  told.clear();
+}
+function show(kind: HudBanner['kind'], title: string, sub: string, once = false) {
+  if (once && told.has(title)) return;
+  if (once) told.add(title);
+  hud.set({ banner: { id: ++next, kind, title, sub } });
+}
+
+export function signal(type: string, value = 0, tier = 0) {
+  switch (type) {
+    case 'wave': return show('wave', 'Wave ' + value, BIOME_NAMES[hud.get().biome].meaning);
+    case 'toll': return show('toll', TOLL.name, 'Strike the great bell: all who hear it reel', true);
+    case 'claw':
+      if (++claws === 5) show('turned', PARRY.name, 'Slash as the ring closes, and the blow turns aside', true);
+      return;
+    case 'volley':
+      if (++volleys === 4) show('point', POINT.name, 'Hold the volley: every blade gets a foe of its own', true);
+      return;
+    case 'edge': return show('edge', CRESCENT.name, 'The katana is full of souls: its third cut lets them fly', true);
+    case 'wheel': return show('wheel', WHEEL.name, 'Fervor can turn the blades into a wheel', true);
+    case 'still': return show('still', STILL.name, 'A dodge at the last moment stills the pond', true);
+    case 'turned': return show('turned', DIPPER.name, 'Slash as fire reaches you, and it flies back', true);
+    case 'intent': return show('myriad', INTENT.name, 'Your sword intent is full: call the ten thousand swords', true);
+    case 'rank': {
+      const { name, meaning } = rankAt(value);
+      return show('rank', name, meaning);
+    }
+    case 'merge':
+    case 'blade': {
+      const blade = BLADES[(['slash', 'pierce', 'crush'] as const)[value]];
+      if (!blade) return;
+      if (type === 'merge') show('merge', blade.name + ' ' + roman(tier), 'Two blades became one');
+      else show('blade', blade.name, blade.meaning + ' joins the fan');
+    }
+  }
+}
