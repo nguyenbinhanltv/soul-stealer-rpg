@@ -9,6 +9,7 @@ public:
     bool Setup(AActor* Owner, USceneComponent* Root);
     void Clear();
     double Tip(int32 Family, int32 Tier) const { return Tips[Family * 3 + (Tier - 1) / 2]; }
+    double Middle(int32 Family, int32 Tier) const { return Centers[Family * 3 + (Tier - 1) / 2]; }
     void Show(const FPondMatch& Match, hk::Point3 Camera, double Dt, double Yaw);
 
 private:
@@ -26,7 +27,7 @@ private:
     TArray<FKnot> Forms[9];
     TMap<int32, FStrands> Blades;
     FPondInkLayer Cloth, Coils;
-    double Tips[9] = {};
+    double Tips[9] = {}, Centers[9] = {};
     double Calm = 1;
     void DrawCoils(const FPondMatch& Match, hk::Point3 Camera, double Dt);
     double Time = 0;
