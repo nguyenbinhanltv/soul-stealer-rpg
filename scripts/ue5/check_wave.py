@@ -62,6 +62,58 @@ def milestones(call, bear=False):
             '3308 waveStart' if call else '3415 waveStart' if bear else '3487 waveStart']
 
 
+# The reference and guard tapes share the same storm. Count distinct simulation
+# ticks, since a frozen hit can be drawn on several consecutive display frames.
+STORM = ((253, 2761, 2839, 1.9), (254, 2867, 2945, 1.9), (255, 2988, 3102, 4.8))
+CHARGES = ((2839, 4), (2945, 8), (3102, 16), (3549, 15), (3553, 14), (3554, 13), (3557, 12), (3563, 11))
+
+
+def verify_storm(log, bear=False):
+    """Verify the circles and lightning emitted by -HonKiemMeasureStorm."""
+    circles = re.findall(r'Pond circle (\d+) id (\d+) radius (\S+) fill (\S+) snap (\S+) presence (\S+) '
+                         r'pattern (\d+) yellow (\d+)', log)
+    if len(circles) != log.count('Pond circle ') or {int(row[1]) for row in circles} != {s[0] for s in STORM}:
+        raise ValueError('unexpected or incomplete storm circle')
+    for owner, start, hit, radius in STORM:
+        rows = [row for row in circles if int(row[1]) == owner]
+        ticks = [int(row[0]) for row in rows]
+        if sorted(set(ticks)) != list(range(start, hit + 11)) or sorted(ticks) != ticks:
+            raise ValueError(f'storm circle timing {owner}')
+        last = 0.
+        for tick, _, width, fill, snap, visible, pattern, yellow in rows:
+            age = int(tick) - hit
+            impact = max(.001, age / 10.2) if age >= 0 else 0.
+            f = float(fill)
+            if not (float(width) == radius and last <= f <= 1 and (f == 1) == (age >= 0)
+                    and abs(float(snap) - impact) <= 1e-6 and 0 <= float(visible) <= 1
+                    and (age < 0 or float(visible) == 1) and pattern == yellow == '0'):
+                raise ValueError(f'invalid storm fill or impact {owner} at tick {tick}')
+            last = f
+
+    bolts = [tuple(map(int, row)) for row in re.findall(
+        r'Pond lightning (\d+) links (\d+) vertices (\d+) laden (\d+)', log)]
+    if not bolts or len(bolts) != log.count('Pond lightning '):
+        raise ValueError('incomplete lightning trace')
+    ticks = [row[0] for row in bolts]
+    if sorted(ticks) != ticks:
+        raise ValueError('lightning out of order')
+    for tick, links, vertices, power in bolts:
+        if not (0 < links <= 390 and vertices == links * 4 and 2839 <= tick <= 3600):
+            raise ValueError(f'invalid lightning geometry at {tick}')
+        if bear:
+            expected = next(n for start, n in reversed(CHARGES) if tick >= start)
+            if power != expected or (tick in (2839, 2945, 3102) and links <= 15):
+                raise ValueError(f'invalid lightning charge at {tick}')
+        elif links != 15 or power:
+            raise ValueError(f'unexpected charge or branch at {tick}')
+    if bear:
+        if not {start for start, _ in CHARGES}.issubset(ticks) or ticks[-1] != 3600:
+            raise ValueError('missing lightning catch or discharge')
+    elif set(ticks) != {tick for _, _, hit, _ in STORM for tick in range(hit, hit + 25)}:
+        raise ValueError('wrong duration of ordinary lightning')
+    return dict(circles=len(STORM), lightning_ticks=len(set(ticks)), peak_links=max(row[1] for row in bolts))
+
+
 def verify(log, metal=False, second=False, full=False, call=False, bear=False):
     if re.search(r'Fatal error|Assertion failed|Ensure condition failed|: Error:', log, re.I):
         raise ValueError('engine error during wave')
@@ -119,14 +171,20 @@ if __name__ == '__main__':
     mode.add_argument('--stage', type=Path, help='HonKiem/Saved/Diagnostics folder')
     mode.add_argument('--log', type=Path, help='Development -HonKiemWaveCapture log')
     parser.add_argument('--metal', action='store_true', help='require a Metal device in the log')
+    parser.add_argument('--storm', action='store_true', help='also verify -HonKiemMeasureStorm with --full or --bear')
     workload = parser.add_mutually_exclusive_group()
     workload.add_argument('--full', action='store_true', help='verify -HonKiemFullTape')
     workload.add_argument('--bear', action='store_true', help='verify -HonKiemBearTape with three deliberate guards')
     workload.add_argument('--call', action='store_true', help='verify -HonKiemCallTape with a single extra X')
     workload.add_argument('--second', action='store_true', help='verify -HonKiemSecondWave')
     args = parser.parse_args()
+    if args.storm and (not args.log or not (args.full or args.bear)):
+        parser.error('--storm requires --log with --full or --bear')
     if args.stage:
         print(stage(args.stage))
     else:
-        print(verify(args.log.read_text(encoding='utf-8', errors='replace'), metal=args.metal,
-                     second=args.second, full=args.full, call=args.call, bear=args.bear))
+        log = args.log.read_text(encoding='utf-8', errors='replace')
+        result = verify(log, metal=args.metal, second=args.second, full=args.full, call=args.call, bear=args.bear)
+        if args.storm:
+            result['storm'] = verify_storm(log, bear=args.bear)
+        print(result)
