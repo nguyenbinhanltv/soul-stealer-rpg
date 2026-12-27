@@ -298,19 +298,24 @@ function exercise(limit, change) {
     sim.step({ ...input, ...change(sim.state, sim.state.tick + 1, input) });
     events.push(...sim.drainEvents());
   }
+  assert.equal(sim.state.tick, limit);
+  compareAlternate(sim);
+  return events;
+}
+
+function compareAlternate(sim) {
   const bytes = sim.takeTape();
-  assert(bytes && sim.state.tick === limit);
+  assert(bytes);
   const base = 'artifacts/ue5/u04';
   mkdirSync(base, { recursive: true });
   const dir = mkdtempSync(join(base, 'input-')), file = join(dir, 'alternate.tape');
   writeFileSync(file, bytes, { flag: 'wx' });
   try {
-    compareSpring(file, bytes, limit, { alternate: true });
+    compareSpring(file, bytes, sim.state.tick, { alternate: true });
   } finally {
     unlinkSync(file);
     rmdirSync(dir);
   }
-  return events;
 }
 
 it('credits intent for a Kim Chung block in a spring run', () => {
@@ -328,6 +333,22 @@ it('calls Vạn Kiếm Quy Tông as soon as intent fills and follows the final s
   assert.deepEqual(events.filter(e => e.type.startsWith('myriad')).map(e => e.type),
     ['myriad', 'myriadRise', 'myriadGather', 'myriadFall']);
   assert.ok(events.some(e => e.type === 'hit' && e.source === 'myriad'));
+});
+
+it('replays the U01 inputs with exactly one X at tick 1957', () => {
+  const sim = recorded(createSim());
+  const advance = sim.step;
+  sim.step = input => advance(sim.state.tick === 1956 ? { ...input, myriad: true } : input);
+  const step = sim.resumeTape(readFileSync('docs/ue5/ordinary-12345.tape'), reference.seed);
+  const stages = [];
+  while (step()) {
+    for (const e of sim.drainEvents()) if (e.type.startsWith('myriad') || e.type === 'skyfall') stages.push([sim.state.tick, e.type]);
+  }
+  assert.deepEqual(stages, [[1957, 'myriad'], [2001, 'myriadRise'], [2121, 'myriadGather'], [2163, 'myriadFall'],
+    [2732, 'skyfall'], [2838, 'skyfall'], [2995, 'skyfall']]);
+  const { stats, player, tick, rank, soul } = sim.state;
+  assert.deepEqual([tick, stats.kills, rank.points, player.hp, soul.devoured], [3600, 75, 860, 125.25, 100]);
+  compareAlternate(sim);
 });
 
 it('buffers the call on the prior beat and keeps the original dash controls', () => {
@@ -465,7 +486,10 @@ function compareSpring(file, bytes, limit, { final = null, gift = null, alternat
       return;
     }
     assert.equal(step(), false);
-    if (alternate) return;
+    if (alternate) {
+      if (process.env.HK_POND_TRACE) console.log(JSON.stringify({ limit, draws, rng: w.rng.state, comparisons, events }));
+      return;
+    }
     if (final) {
       assert.equal(sim.state.phase, 'dead');
       assert.deepEqual(outcomeOf(sim.state), final);
