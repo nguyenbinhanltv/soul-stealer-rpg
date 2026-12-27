@@ -17,7 +17,8 @@ struct FPondTints
 class FPondColors
 {
 public:
-    FPondTints Player, Enemies[2], Steel[2];
+    FPondTints Player, Steel[2];
+    bool BindHusk(UMeshComponent* Mesh);
     void Update(const FPondMatch& Scene, double Time);
 
 private:
@@ -31,7 +32,9 @@ private:
     void PaintSteel(const FPondMatch& Scene, double Dt);
     struct FShadow
     {
-        int32 Contact = -100;
+        int32 Id = 0, Contact = -100;
         double Since = 0.3, Shine = 0, Previous = 0, Alarm = 0;
-    } Shadows[2];
+    };
+    TArray<FShadow> Shadows;
+    TArray<FPondTints> Enemies;
 };

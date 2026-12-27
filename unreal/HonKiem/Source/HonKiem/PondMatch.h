@@ -43,9 +43,10 @@ public:
     TArray<FPondSignal> Cues;
 
     FPondPose* Hero = nullptr;
-    FPondPose* Foes[2] = {};
+    TArray<FPondPose*> Foes;
+    TFunction<FPondPose*()> MoreHusks;
     UStaticMeshComponent* Blades[2] = {};
-    FPondActorView Views[2];
+    TArray<FPondActorView> Views;
     FPondRoninMotion Motion;
     FVector ActorLocation = FVector::ZeroVector;
     bool Paused = false, Precise = false, Intro = false;
@@ -63,6 +64,7 @@ private:
     double Facing = 0, ActionAge = 0, LastAlpha = 0;
     void AdvanceStep(hk::Input Command, int32 Batch);
     bool DrawHero(double Dt);
+    bool BindHusks();
     bool DrawHusks();
     void DrawBlades(double Dt);
 };

@@ -55,7 +55,8 @@ private:
     TSharedPtr<FPondColors> Colors;
     TSharedPtr<FPondMetrics> Metrics;
     TSharedPtr<FPondMatch> Match;
-    TSharedPtr<FPondPose> SecondHusk;
+    TArray<TSharedPtr<FPondPose>> ExtraHusks;
+    FPondPose* AddHusk();
     bool SetupMatch(const TSharedPtr<FJsonObject>& Objects);
     void RunMatch(double Dt);
     bool WaitForDrawables();

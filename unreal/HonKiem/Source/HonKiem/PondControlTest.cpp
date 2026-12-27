@@ -3,6 +3,8 @@
 #if !UE_BUILD_SHIPPING
 #include "InputKeyEventArgs.h"
 #include "PondMatch.h"
+#include "PondPose.h"
+#include "Components/PoseableMeshComponent.h"
 
 bool APondController::TestControls()
 {
@@ -90,7 +92,28 @@ bool APondController::TestControls()
         if (!Match->Advance(hk::TickSeconds, FPlatformTime::Seconds() * 1000, false)) return false;
     if (Match->Round.Tick != 1 || Match->Round.Hero.Act != hk::Action::Dash || Read().Keys) return false;
     UE_LOG(LogTemp, Display, TEXT("Pond controls %d synthetic taps, axes, holds, focus, pause, disconnect and freeze passed"), Count);
-    return Match->Start(true) && TestTouch(*Match) && Match->Start(true);
+    if (!Match->Start(true) || !TestTouch(*Match) || !Match->Start(true)) return false;
+    auto& R = Match->Round;
+    for (int32 Pass = 0; Pass < 3; ++Pass)
+    {
+        while (R.Foes.size() < 20)
+            R.Foes.push_back(hk::PondHusk::Spawn(++R.LastId, 3, 4, R.Hero, R.Random));
+        if (!Match->Advance(0, 0, false) || Match->Views.Num() != 20) return false;
+        TSet<int32> Unique;
+        for (int32 I = 0; I < Match->Views.Num(); ++I)
+        {
+            const auto Id = Match->Views[I].Id;
+            if (!hk::PondLock{Id}.Find(R.Foes) || !Match->Foes[I]->Mesh->IsVisible()) return false;
+            Unique.Add(Id);
+        }
+        if (Unique.Num() != 20) return false;
+        R.Foes.erase(R.Foes.begin() + 1, R.Foes.begin() + 13);
+    }
+    if (!Match->Start(true)) return false;
+    for (int32 I = 0; I < Match->Views.Num(); ++I)
+        if (Match->Foes[I]->Mesh->IsVisible() != (I < 2)) return false;
+    UE_LOG(LogTemp, Display, TEXT("Pond roster 20 simultaneous, 24 replacements, reset to pair passed"));
+    return true;
 }
 
 bool APondController::TestTouch(FPondMatch& Game)

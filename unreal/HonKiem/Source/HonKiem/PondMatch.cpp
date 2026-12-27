@@ -72,18 +72,11 @@ bool FPondMatch::Start(bool Automatic)
     if (!Hero || !Motion.Setup(*Hero)) return false;
     for (int32 I = 0; I < 2; ++I)
     {
-        const auto& Foe = Round.Foes[I];
-        auto& View = Views[I];
         LastRoll[I] = Round.Pair->Blades[I].Previous.Roll;
         Rotation[I] = FQuat::Identity;
-        View = {};
-        View.Shown = View.Previous = Position(Foe.Pose, Foe.Y);
-        View.Id = Foe.Id;
-        View.Facing = Foe.Facing;
-        View.Loop = FMath::Fmod(Foe.Id * 0.618, 1.0) * 10;
-        View.Gait = FMath::Fmod(Foe.Id * 0.382, 1.0);
-        if (!Foes[I] || !Blades[I] || !View.Motion.Setup(*Foes[I], false)) return false;
+        if (!Blades[I]) return false;
     }
+    for (auto& View : Views) View.Id = 0;
     FanView = {};
     DrawBlades(0);
     // GameApp evaluates the title pose before the first update. Its 0.45 s
@@ -222,15 +215,53 @@ void FPondMatch::DrawBlades(double Dt)
     }
 }
 
+bool FPondMatch::BindHusks()
+{
+    // A death pose owns its slot until the simulation removes the body.
+    // Reuse the component, never the previous enemy's gait or blend history.
+    for (int32 I = 0; I < Views.Num(); ++I)
+    {
+        auto& View = Views[I];
+        if (!View.Id || !hk::PondLock{View.Id}.Find(Round.Foes))
+        {
+            View.Id = 0;
+            Foes[I]->Mesh->SetVisibility(false, true);
+        }
+    }
+    for (const auto& Foe : Round.Foes)
+    {
+        if (Views.ContainsByPredicate([&](const FPondActorView& V) { return V.Id == Foe.Id; })) continue;
+        int32 I = Views.IndexOfByPredicate([](const FPondActorView& V) { return V.Id == 0; });
+        if (I == INDEX_NONE)
+        {
+            auto* Next = MoreHusks ? MoreHusks() : nullptr;
+            if (!Next) return false;
+            I = Foes.Add(Next);
+            Views.AddDefaulted();
+        }
+        auto& View = Views[I];
+        View = {};
+        View.Shown = View.Previous = Position(Foe.Pose, Foe.Y);
+        View.Id = Foe.Id;
+        View.Facing = Foe.Facing;
+        View.Loop = FMath::Fmod(Foe.Id * 0.618, 1.0) * 10;
+        View.Gait = FMath::Fmod(Foe.Id * 0.382, 1.0);
+        if (!View.Motion.Setup(*Foes[I], false)) return false;
+    }
+    return true;
+}
+
 bool FPondMatch::DrawHusks()
 {
     static const FName Names[] = {TEXT("spawn"), TEXT("idle"), TEXT("move"), TEXT("claw_windup"),
         TEXT("claw"), TEXT("idle"), TEXT("hurt"), TEXT("stagger"), TEXT("death")};
     static constexpr double Fades[] = {0, 0.2, 0.2, 0.1, 0.04, 0, 0.04, 0.07, 0.06};
+    if (!BindHusks()) return false;
     const double Dt = Frame.FoeDt, Alpha = Frame.FoeAlpha;
-    for (int32 I = 0; I < 2; ++I)
+    for (int32 I = 0; I < Views.Num(); ++I)
     {
         auto& View = Views[I];
+        if (!View.Id) continue;
         auto& Body = *Foes[I];
         const auto* Foe = hk::PondLock{View.Id}.Find(Round.Foes);
         Body.Mesh->SetVisibility(Foe != nullptr, true);
