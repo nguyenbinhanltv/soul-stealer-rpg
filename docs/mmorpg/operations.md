@@ -189,3 +189,11 @@ Sau khi đóng kết nối và ghi xong, công cụ so từng xác nhận máy k
 - Khoản thưởng của cả nhóm và trạng thái kết thúc cổng cùng nằm trong giao dịch. Sau lỗi, kiểm tra `world_receipt` theo nhân vật và nguồn, không trả thêm chỉ vì giao diện chưa kịp báo. Vị trí lưu định kỳ 10 giây và lúc ngắt kết nối. Khi máy chủ dừng đột ngột, vị trí có thể lùi về lần ghi gần nhất.
 
 Xem [kết quả thử](playtest.md) trước khi tăng giới hạn hoặc mở cho nhóm rộng hơn.
+
+## Đăng nhập thế giới mở và thu hồi thiết bị
+
+Cổng thế giới hỗ trợ khách song song với **một** nhà cung cấp OpenID Connect. Chỉ đặt `WORLD_OIDC_ISSUER`, `WORLD_OIDC_CLIENT_ID`, `WORLD_OIDC_SECRET` khi đã có cấu hình ứng dụng web bảo mật và HTTPS ở cả hai đầu. `WORLD_OIDC_LABEL` là tên hiển thị. Giữ bí mật trong Secret của máy chủ, không đưa vào Vite hoặc Git. Đăng ký đúng địa chỉ `<WORLD_ORIGIN>/world/identity/return`. Loại query callback và cookie khỏi mọi nhật ký proxy. Không đổi issuer khi đang có người dùng liên kết mà chưa lên phương án bảo toàn định danh. Nếu mất dịch vụ, giữ khách và phiên chưa hết hạn, khôi phục đúng cấu hình cho người đã liên kết.
+
+Cổng dùng [openid-client](https://github.com/panva/openid-client/blob/main/examples/oidc.ts), [Authorization Code với PKCE](https://www.rfc-editor.org/rfc/rfc9700.html#section-2.1), state và nonce một lần. Khóa danh tính là [issuer và subject](https://openid.net/specs/openid-connect-core-1_0.html#ClaimStability). Phiên đăng nhập chờ 10 phút trong bộ nhớ của cổng sở hữu vùng. Khởi động lại hủy yêu cầu dở, có thể đăng nhập lại. Sau callback, trình duyệt phải xác nhận cùng nguồn từ cookie ban đầu. Mỗi thiết bị có phiên riêng, một thiết bị điều khiển tại một thời điểm. Giữ nguyên UUID và kho khi gắn khách. Khách chưa lưu mã phải tạo mã trước khi chuyển sang kiếm sĩ khác. Khách đã gắn dùng khôi phục của nhà cung cấp.
+
+Chạy `pnpm build:world && pnpm build:world:web && node scripts/verify/world-identity.mjs` trên máy có Docker. Bài thử dùng DB riêng, máy cấp danh tính giả lập, khóa tạm và cả hai địa chỉ 127.0.0.1. Không cấu hình `WORLD_OIDC_LOOPBACK_TEST` cho môi trường phục vụ. Kiểm chứng lại với nhà cung cấp thật trước khi mở cho người chơi.

@@ -243,7 +243,8 @@ export class Region {
       p.input = neutral();
       if (!m.connected && !c.frozen) this.checkpoint();
     } else if (m.op === 'update') {
-      if (p.hero.version < m.hero.version) equip(p, m.hero);
+      if (p.hero.version < m.hero.version || (m.hero.linked && !p.hero.linked && p.hero.version === m.hero.version))
+        equip(p, m.hero);
     } else if (m.op === 'sync') c.interest.clear();
     else if (m.op === 'latency') p.latency = m.ticks;
     else if (!c.frozen && !this.stopped && !this.paused && !this.waiting && p.session) {

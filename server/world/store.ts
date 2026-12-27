@@ -1,5 +1,19 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import pg from 'pg';
+import {
+  accountSchema,
+  accessJoin,
+  validSession,
+  sessionColumns,
+  digest,
+  identityOwner,
+  endDevice,
+  finishLogin,
+  summary,
+  type Login,
+  type Identity,
+  type Device,
+} from './accounts';
 import { artLoot } from '../../src/world/arts';
 import { syncBench } from '../../src/world/workshop';
 import { storyLoot } from '../../src/world/story';
@@ -30,7 +44,7 @@ export type Positions = [string, LocationState][];
 export type Checkpoint = { t: number; state: ZoneState };
 export type Crossing = { ticket: string; from: Area; to: Area; expires: number; seats: Positions };
 export const initial = (): LocationState => ({ ...origin, hp: 120, area: 'shore', owner: 1, readyAt: 0 });
-export type Account = { id: string; hero: Hero; place: LocationState; receipt: string };
+export type Account = Device & { id: string; hero: Hero; place: LocationState; receipt: string };
 type Mutation = {
   id: string;
   source: string;
@@ -40,7 +54,7 @@ type Mutation = {
   apply: (h: Hero) => string;
 };
 export type Receipt = { id: string; hero: Hero; message: string };
-export const digest = (token: string) => createHash('sha256').update(token).digest('hex');
+export { digest } from './accounts';
 const schema = `
 CREATE TABLE IF NOT EXISTS world_character(
  id uuid PRIMARY KEY, session_key text UNIQUE NOT NULL, hero jsonb NOT NULL, place jsonb NOT NULL,
@@ -106,6 +120,7 @@ export class WorldStore {
       throw Error('World already has an owner');
     }
     await this.db.query(schema);
+    await this.db.query(accountSchema);
     // Snapshot the whole cohort before opening the listener, including dormant heroes.
     // ON CONFLICT makes toggling the feature or restarting harmless.
     await this.db.query(`CREATE TABLE IF NOT EXISTS world_migration(
@@ -173,21 +188,42 @@ export class WorldStore {
       const {
         rows: [a],
       } = await this.db.query<Account & { inherited: number }>(
-        `SELECT c.id,c.hero,c.place,c.receipt,s.xp AS inherited FROM world_character c
-         LEFT JOIN world_realm_start s ON s.id=c.id WHERE session_key=$1 AND session_until>now()`,
+        `SELECT c.id,c.hero,c.place,c.receipt,s.xp AS inherited,${sessionColumns} FROM world_character c
+         LEFT JOIN world_realm_start s ON s.id=c.id ${accessJoin} WHERE ${validSession}`,
         [digest(token)],
       );
       if (a) this.prepare(a.id, a.hero, a.inherited ?? 0);
       return a;
     });
   }
+  owner(who: Identity) {
+    return this.run(async () => {
+      const a = await identityOwner(this.db, who);
+      if (!a) return;
+      return { id: a.id, hero: summary(a.hero, a.place) };
+    });
+  }
+  login(data: Omit<Login, 'create'>, name?: string) {
+    return this.run(async () => {
+      const auth = await finishLogin(this.db, {
+        ...data,
+        create: name ? { hero: freshHero(name), place: initial() } : undefined,
+      });
+      if (auth.created && this.flags.includes('realm') && (!this.preview.size || this.preview.has(auth.id)))
+        await this.db.query('INSERT INTO world_realm_start(id,xp) VALUES ($1,0) ON CONFLICT DO NOTHING', [auth.id]);
+      return auth;
+    });
+  }
+  endDevice(token: string, id: string) {
+    return this.run(() => endDevice(this.db, token, id));
+  }
   journal(token: string) {
     return this.run(async () => {
       const {
         rows: [profile],
       } = await this.db.query(
-        `SELECT id, CASE WHEN recovery_until>now() THEN recovery_until END AS expires
-         FROM world_character WHERE session_key=$1 AND session_until>now()`,
+        `SELECT c.id,d.id AS device,CASE WHEN c.recovery_until>now() THEN c.recovery_until END AS expires
+         FROM world_character c ${accessJoin} WHERE ${validSession}`,
         [digest(token)],
       );
       if (!profile) return;
@@ -196,7 +232,15 @@ export class WorldStore {
          WHERE character_id=$1 ORDER BY revision DESC LIMIT 25`,
         [profile.id],
       );
-      return { expires: profile.expires, rows };
+      const devices = profile.device
+        ? (
+            await this.db.query(
+              'SELECT id,label,seen,id=$2 AS current FROM world_device WHERE owner=$1 AND expires>now() ORDER BY seen DESC',
+              [profile.id, profile.device],
+            )
+          ).rows
+        : undefined;
+      return { expires: profile.expires, rows, devices };
     });
   }
   recovery(token: string, issue: boolean) {
@@ -229,6 +273,16 @@ export class WorldStore {
   }
   session(token: string, logout: boolean) {
     return this.run(async () => {
+      const active = logout
+        ? await endDevice(this.db, token)
+        : (
+            await this.db.query(
+              `UPDATE world_device d SET seen=now(),expires=now()+interval '30 days' FROM world_character c
+         WHERE d.session_hash=$1 AND d.expires>now() AND c.id=d.owner RETURNING d.owner AS id,d.id AS device,c.hero->>'name' AS name`,
+              [digest(token)],
+            )
+          ).rows[0];
+      if (active) return active;
       const {
         rows: [account],
       } = await this.db.query(

@@ -223,9 +223,9 @@ export class WorldGame {
     if (e instanceof RuleError) c.note(e.message);
     else this.fail(e);
   }
-  revoke(id: string) {
+  revoke(id: string, device?: string) {
     const c = this.players.get(id);
-    if (!c) return;
+    if (!c || (device && c.account.device !== device)) return;
     const ws = c.ws;
     c.ws = undefined;
     c.gone = Date.now();
@@ -255,6 +255,12 @@ export class WorldGame {
     const client = c;
     c.ws?.close(4003, 'Another session');
     c.ws = ws;
+    c.account.device = account.device;
+    c.account.expires = account.expires;
+    if (account.hero.linked && !c.account.hero.linked) {
+      c.account.hero.linked = true;
+      this.regions[c.area]?.send({ op: 'update', id, hero: c.account.hero });
+    }
     c.last = Date.now();
     c.gone = 0;
     c.welcome();
@@ -416,7 +422,7 @@ export class WorldGame {
       committed = true;
       source.send({ op: 'release', ticket, committed });
       for (const c of party) {
-        c.account = accounts.find((a) => a.id === c.id)!;
+        c.account = { ...accounts.find((a) => a.id === c.id)!, device: c.account.device, expires: c.account.expires };
         c.goal = to === 'lake' ? 'shrine' : 'boss';
         c.welcome();
         c.note('Đã sang ' + marks(to).dock.label);
@@ -447,6 +453,7 @@ export class WorldGame {
     const ping = now - this.lastPing >= 5000;
     if (ping) this.lastPing = now;
     for (const [id, c] of this.players) {
+      if (c.ws && c.account.expires && now >= c.account.expires) this.revoke(id);
       if (!c.ws) {
         if (c.gone && now - c.gone >= 30000 && !c.moving) {
           const place = c.account.place;

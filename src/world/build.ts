@@ -56,6 +56,7 @@ export type Hero = {
   week: number;
   version: number;
   bag?: Collection;
+  linked?: true;
   journey?: Journey;
 };
 export function freshHero(name: string): Hero {

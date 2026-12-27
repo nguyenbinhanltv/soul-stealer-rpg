@@ -471,3 +471,15 @@
     min-height: 44px;
   }
 }
+
+.world-entry__identity {
+  font: 400 14px/1.55 var(--body);
+  color: var(--text-soft);
+  white-space: normal;
+  max-width: min(480px, 100%);
+}
+.world-entry .title__start:has(.world-entry__identity) {
+  overflow-y: auto;
+  max-height: 56dvh;
+  pointer-events: auto;
+}

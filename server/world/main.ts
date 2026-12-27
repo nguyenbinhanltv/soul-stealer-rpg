@@ -1,6 +1,9 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import { WebSocketServer } from 'ws';
 import { VERSION } from '../../src/world/protocol';
+import { accountName, summary } from './accounts';
+import { SignIn } from './identity';
+import { RuleError } from '../../src/world/rules';
 import { WorldGame } from './game';
 import { WorldStore } from './store';
 import { forkRegion, percentile, runRegion } from './host';
@@ -33,6 +36,7 @@ async function gateway() {
   await store.open();
   const game = new WorldGame(store, fail, Number(WORLD_LIMIT), forkRegion);
   await game.open();
+  const signIn = new SignIn(origin);
   const online = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });
   const cookie = (r: IncomingMessage) => r.headers.cookie?.match(/(?:^|; *)hk_world=([a-f0-9]{64})(?:;|$)/)?.[1] ?? '';
   let remaining = 100;
@@ -86,15 +90,57 @@ async function gateway() {
           '; Path=/world; HttpOnly; SameSite=Strict' +
           (origin.startsWith('https:') ? '; Secure' : ''),
       );
+    const loginKey = req.headers.cookie?.match(/(?:^|; *)hk_login=([a-f0-9]{64})(?:;|$)/)?.[1] ?? '';
+    const setLogin = (key: string) =>
+      res.appendHeader(
+        'Set-Cookie',
+        'hk_login=' +
+          key +
+          '; Max-Age=' +
+          (key ? 600 : 0) +
+          '; Path=/world; HttpOnly; SameSite=Lax' +
+          (origin.startsWith('https:') ? '; Secure' : ''),
+      );
     try {
+      if (req.method === 'GET' && req.url?.startsWith('/world/identity/return?')) {
+        res.setHeader('Referrer-Policy', 'no-referrer');
+        let success = false;
+        try {
+          await signIn.complete(loginKey, new URL(req.url, origin));
+          success = true;
+        } catch {
+          /* keep the guest and discard token errors */
+        }
+        res.writeHead(303, { Location: success ? '/?world' : '/?world&login=retry' });
+        res.end();
+        return;
+      }
       if (req.method === 'GET' && req.url === '/world/journal') {
         const journal = cookie(req) && (await store.journal(cookie(req)));
-        return journal ? reply(journal) : reply({}, 401);
+        return journal ? reply({ ...journal, provider: signIn.label }) : reply({}, 401);
       }
       if (req.url !== '/world/session') return reply({}, 404);
       if (req.method === 'GET') {
         const a = cookie(req) && (await store.lookup(cookie(req)));
-        return reply({ name: a ? a.hero.name : null, invite: !!WORLD_INVITE, v: VERSION });
+        const proof = signIn.proof(loginKey, cookie(req));
+        let pending;
+        if (proof) {
+          const target = await store.owner(proof.who);
+          if (proof.expected !== undefined && proof.expected !== (target?.id ?? null)) {
+            signIn.discard(loginKey);
+            return reply({ name: a ? a.hero.name : null, invite: !!WORLD_INVITE, v: VERSION, provider: signIn.label });
+          }
+          proof.expected = target?.id ?? null;
+          pending = { target: target?.hero, current: a ? summary(a.hero, a.place) : undefined };
+        }
+        return reply({
+          name: a ? a.hero.name : null,
+          invite: !!WORLD_INVITE,
+          v: VERSION,
+          provider: signIn.label,
+          pending,
+          linked: a ? a.hero.linked : undefined,
+        });
       }
       if (
         req.method !== 'POST' ||
@@ -108,8 +154,52 @@ async function gateway() {
         raw += chunk;
         if (raw.length > 512) return reply({}, 413);
       }
-      const { name, invite, action, code } = JSON.parse(raw) ?? {};
+      const { name, invite, action, code, device } = JSON.parse(raw) ?? {};
       const current = cookie(req);
+      if (action === 'signin' || action === 'link') {
+        if (!signIn.label) return reply({ error: 'Chưa cấu hình đăng nhập.' }, 503);
+        const active = current && (await store.lookup(current));
+        if (action === 'link' ? !active || active.device : !!active)
+          return reply({ error: 'Phiên vừa thay đổi. Hãy tải lại.' }, 409);
+        signIn.discard(loginKey);
+        try {
+          if (!active && current) setCookie('');
+          const start = await signIn.begin(active ? current : '');
+          setLogin(start.key);
+          return reply({ url: start.url });
+        } catch {
+          return reply({ error: 'Tạm thời không đăng nhập được. Kiếm sĩ khách vẫn dùng được.' }, 503);
+        }
+      }
+      if (action === 'discard') {
+        signIn.discard(loginKey);
+        setLogin('');
+        return reply({ ok: true });
+      }
+      if (action === 'confirm') {
+        const proof = signIn.proof(loginKey, current);
+        if (!proof || proof.expected === undefined) return reply({ error: 'Xác nhận đã hết hạn. Đăng nhập lại.' }, 409);
+        const creating = !proof.expected && !current;
+        if (creating && WORLD_INVITE && invite !== WORLD_INVITE) return reply({ error: 'Mã mời không đúng' }, 403);
+        if (creating && (typeof name !== 'string' || !/^([\p{L}\p{M}0-9 _-]){2,18}$/u.test(name.trim())))
+          return reply({ error: 'Tên cần 2–18 chữ hoặc số' }, 400);
+        signIn.discard(loginKey);
+        const data = await store.login(
+          { who: proof.who, current, expected: proof.expected, label: accountName(req.headers['user-agent']) },
+          creating ? name.trim() : undefined,
+        );
+        if (data.prior) game.revoke(data.prior);
+        setCookie(data.token);
+        setLogin('');
+        return reply({ ok: true });
+      }
+      if (action === 'revoke' && current && typeof device === 'string' && device) {
+        const removed = await store.endDevice(current, device);
+        if (!removed) return reply({ error: 'Thiết bị không còn phiên.' }, 409);
+        game.revoke(removed.id, removed.device);
+        if (removed.current) setCookie('');
+        return reply({ ok: true, out: removed.current });
+      }
       if (action === 'issue' || action === 'cancel') {
         const data = current && (await store.recovery(current, action === 'issue'));
         return data ? reply(data) : reply({ error: 'Phiên đã hết hạn' }, 401);
@@ -122,7 +212,7 @@ async function gateway() {
             { error: logout ? 'Hãy lưu mã khôi phục trước khi đăng xuất.' : 'Phiên đã hết hạn. Hãy tải lại trang.' },
             401,
           );
-        if (logout) game.revoke(data.id);
+        if (logout) game.revoke(data.id, data.device);
         setCookie(logout ? '' : current);
         return reply({ name: logout ? null : data.name });
       }
@@ -143,6 +233,7 @@ async function gateway() {
       setCookie(token);
       reply({ name: name.trim() });
     } catch (e) {
+      if (e instanceof RuleError) return reply({ error: e.message }, 409);
       reply({}, e instanceof SyntaxError ? 400 : 503);
     }
   });

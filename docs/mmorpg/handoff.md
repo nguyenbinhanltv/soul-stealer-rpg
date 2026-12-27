@@ -34,3 +34,8 @@ Nhánh `codex/mmorpg-realms` từ `997ce6e`, dành cho MMORPG web. Mở [kế ho
 
 - Nhân vật từ Nội Kình vào Kiếm phổ → Sở trường, học tại hình nhân rồi chọn ở lò. Đã nối Tá Lực, Truy Ảnh và Trấn Lộ (30 giây, 6 m) vào mô phỏng. Có bản mệnh theo họ, giữ cấu hình ba bộ, bỏ trống, ghi so sánh tại bãi và biến thể theo cảnh. Bài học dùng tình huống từng bước. Chưa có cảnh NPC diễn lại bài hoặc sư đồ V04–06.
 - Năm bài `tests/world/arts.test.ts` qua. Lần chạy toàn bộ trước đó có một timeout ở chế độ ngày của sân hồ, chạy riêng qua 7/7. `pnpm exec vitest run --maxWorkers=4 --testTimeout=30000` qua 1.358, bỏ qua 3 khi chưa có PG (bắt đầu trước khi thêm tệp arts).
+
+### E09 · Nhận dạng
+
+- Tài khoản, liên kết và thiết bị đã tích hợp qua `openid-client`. Cấu hình trong [vận hành](operations.md). Tắt đăng nhập nếu thiếu issuer, client ID hoặc secret. Không đưa khóa thật vào repo. Cột `hero.linked` cấp sau khi xác minh và chốt. Các tính năng cần tài khoản phải kiểm tra lại quyền trên máy chủ.
+- `node scripts/verify/world-identity.mjs` qua callback đã ký, PKCE, nonce sai, callback lặp, xung đột, mã cũ, mã mời, thu hồi đúng socket và xác nhận trên Chromium 320/568/844. 117 bài gồm PostgreSQL tạm đã qua. Chưa dùng nhà cung cấp thật. Kiểm tra giới hạn phiên và thao tác với K3s trước khi bật ra ngoài.

@@ -6,7 +6,12 @@ import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 
 type Entry = { revision: number; at: string; message: string; xp: number; ash: number };
-type Journal = { expires: string | null; rows: Entry[] };
+type Journal = {
+  expires: string | null;
+  rows: Entry[];
+  provider?: string;
+  devices?: { id: string; label: string; seen: string; current: boolean }[];
+};
 const clock = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
 const tabs = [
   { value: 'history', name: 'Nhật ký', content: 'Nhật ký' },
@@ -44,7 +49,7 @@ export function WorldJournal({
       });
     return () => request.abort();
   }, [hero.version, reload]);
-  async function action(value: string) {
+  async function action(value: string, device?: string) {
     if (busy) return;
     wait(true);
     warn('');
@@ -53,14 +58,18 @@ export function WorldJournal({
         method: 'POST',
         signal: AbortSignal.timeout(12000),
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: value }),
+        body: JSON.stringify({ action: value, device }),
       });
       const data = await r.json();
       if (!r.ok) {
         warn(data.error || 'Không lưu được thay đổi.');
         return;
       }
-      if (value === 'logout') {
+      if (data.url) {
+        location.assign(data.url);
+        return;
+      }
+      if (value === 'logout' || data.out) {
         location.replace(location.pathname + '?world');
         return;
       }
@@ -138,9 +147,52 @@ export function WorldJournal({
               </ol>
             )}
           </>
+        ) : journal.devices ? (
+          <>
+            <h3 className="display">
+              {hero.name} · {journal.provider ?? 'Tài khoản đã liên kết'}
+            </h3>
+            <p>Dùng tài khoản đã liên kết để vào lại. Mã khách cũ đã hết hiệu lực.</p>
+            {journal.devices.map((d) => (
+              <div key={d.id} className="world-recipe">
+                <p>
+                  {d.label} · {clock.format(new Date(d.seen))}
+                  {d.current ? ' · Đang dùng' : ''}
+                </p>
+                {busy ? (
+                  <p>Đang lưu…</p>
+                ) : confirm === d.id ? (
+                  <div className="world-row">
+                    <Button onClick={() => void action('revoke', d.id)}>Xác nhận đăng xuất</Button>
+                    <Button onClick={() => ask('')}>Giữ phiên</Button>
+                  </div>
+                ) : (
+                  <Button onClick={() => ask(d.id)}>{d.current ? 'Đăng xuất' : 'Đăng xuất thiết bị'}</Button>
+                )}
+              </div>
+            ))}
+          </>
         ) : (
           <>
             <h3 className="display">Giữ lại kiếm sĩ</h3>
+            {journal.provider && (
+              <div className="world-recipe">
+                <p>
+                  {hero.name} · {rank?.title} · {hero.xp} tu vi · {journal.provider}
+                </p>
+                {confirm === 'link' ? (
+                  <>
+                    <p>Giữ nguyên kiếm sĩ và kho. Khi liên kết xong, mã khôi phục khách sẽ hết hiệu lực.</p>
+                    <div className="world-row">
+                      <Button onClick={() => void action('link')}>Đăng nhập để liên kết</Button>
+                      <Button onClick={() => ask('')}>Quay lại</Button>
+                    </div>
+                  </>
+                ) : (
+                  <Button onClick={() => ask('link')}>Liên kết tài khoản</Button>
+                )}
+              </div>
+            )}
             <p>
               Lưu mã ở nơi riêng tư để chơi trên thiết bị khác hoặc lấy lại kiếm sĩ khi mất cookie. Ai có mã đều có thể tiếp
               quản nhân vật.
@@ -167,7 +219,7 @@ export function WorldJournal({
             )}
             {busy ? (
               <p role="status">Đang lưu…</p>
-            ) : confirm ? (
+            ) : confirm === 'link' ? null : confirm ? (
               <>
                 <p>
                   {confirm === 'issue'
