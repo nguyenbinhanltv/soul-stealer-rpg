@@ -17,13 +17,13 @@ import { Rng } from '../../../src/game/rng';
 import { Bot, IDLE } from '../../../tests/bot';
 import { training } from './training.mjs';
 
-const acts = ['idle', 'run', 'sheathe', 'recall', 'slash', 'dash', 'hurt', 'dead', 'cast', 'guard', 'parry', 'ride', 'point', 'myriad'];
+const acts = ['idle', 'run', 'sheathe', 'recall', 'slash', 'dash', 'hurt', 'dead', 'cast', 'guard', 'parry', 'ride', 'point', 'myriad', 'bear'];
 const gaits = ['spawn', 'idle', 'move', 'windup', 'attack', 'recover', 'hurt', 'stagger', 'death'];
 const cues = ['slash', 'dash', 'guard', 'parry', 'enemyWindup', 'enemyAttack', 'hit', 'kill', 'playerHit',
   'dodge', 'still', 'devour', 'playerDeath', 'won', 'tossed', 'landed', 'collide', 'sheathe', 'lock',
   'volleyLaunch', 'bladeLaunch', 'bladeImpact', 'recallStart', 'bladeReturn', 'counter', 'autoSlash', 'sheathed', 'runStart', 'waveStart', 'enemySpawn', 'gaugeFull', 'edgeFull', 'bladeGained', 'bladeMerged', 'groundImpact', 'recallCleave', 'crescent', 'wheelReady', 'wheelForm', 'wheelTurn', 'wheelRelease', 'waveClear', 'offer', 'blessing', 'bambooRise',
   'boltWindup', 'boltAttack', 'shoot', 'projectileEnd', 'boltTurned', 'returnEnd', 'rankUp', 'intentReady', 'rideStart', 'rideEnd', 'ordeal', 'skyfall', 'playerHeal', 'ordealPassed', 'toll', 'tollReady', 'bambooCut', 'bambooFall', 'bambooSpring', 'thunder', 'formation', 'bellRing', 'bellReady', 'mark', 'loosed', 'markStruck',
-  'myriad', 'myriadRise', 'myriadGather', 'myriadFall'];
+  'myriad', 'myriadRise', 'myriadGather', 'myriadFall', 'boltCaught'];
 const layouts = ['peacock', 'bell', 'geese'];
 
 function pairSnapshot(w) {
@@ -60,7 +60,7 @@ function snapshot(world, phase, events) {
     ...pairSnapshot(world),
     events.length, ...events.flatMap(e => [cues.indexOf(e.attack === 'bolt' ? e.type === 'enemyWindup' ? 'boltWindup' : 'boltAttack' : e.type), e.type === 'slash' ? p.slashTarget : e.enemyId ?? e.bladeId ?? e.stalkId ?? 0,
       e.type === 'mark' ? e.order : e.type === 'loosed' ? e.count : e.type === 'formation' ? layouts.indexOf(e.formation) : e.combo ?? e.damage ?? e.amount ?? e.value ?? e.otherId ?? e.number ?? e.index ?? e.side ?? +!!e.enabled, +!!e.crit,
-      e.type === 'hit' ? ['katana', 'parry', 'hurl', 'slash', 'pierce', 'recall', 'crush', 'cleave', 'crescent', 'wheel', 'turned', 'ride', 'bamboo', 'gale', 'thunder', 'bell', 'myriad'].indexOf(e.source) : 0, +!!e.strong,
+      e.type === 'hit' ? ['katana', 'parry', 'hurl', 'slash', 'pierce', 'recall', 'crush', 'cleave', 'crescent', 'wheel', 'turned', 'ride', 'bamboo', 'gale', 'thunder', 'bell', 'myriad', 'levin'].indexOf(e.source) : 0, +!!e.strong,
       e.type !== 'slash' ? 0 : e.drawn ? 6 : e.combo === 2 ? 2 + ['fall', 'thrust', 'whirl', 'rise'].indexOf(e.form) : e.combo,
       e.type === 'mark' || e.type === 'markStruck' ? e.bladeId : 0])];
 }
@@ -351,6 +351,33 @@ it('replays the U01 inputs with exactly one X at tick 1957', () => {
   compareAlternate(sim);
 });
 
+it('raises the sword under three bolts, then discharges on incoming enemies', () => {
+  const sim = recorded(createSim());
+  const advance = sim.step;
+  sim.step = input => {
+    const tick = sim.state.tick + 1;
+    advance(tick >= 2616 && tick <= 3102 ? { ...IDLE, slash: [2830, 2936, 3093].includes(tick) } : input);
+  };
+  const step = sim.resumeTape(readFileSync('docs/ue5/ordinary-12345.tape'), reference.seed);
+  const stages = [];
+  while (step()) for (const e of sim.drainEvents()) {
+    if (['guard', 'boltCaught', 'skyfall', 'ordealPassed', 'thunder'].includes(e.type) || e.source === 'levin')
+      stages.push([sim.state.tick, e.type, e.laden ?? e.damage ?? e.caught ?? e.enemyId]);
+  }
+  if (process.env.HK_POND_TRACE) {
+    const { player, stats, wave, rank, tick, blades, soul, laden } = sim.state;
+    console.log('LIGHTNING', JSON.stringify([tick, wave.number, stats.kills, rank.points, player.hp, soul.devoured,
+      blades.length, stats.damageDealt, stats.damageTaken, laden, stages.filter(([_, type]) => type !== 'hit')]));
+  }
+  assert.deepEqual(stages.filter(row => row[1] === 'boltCaught'), [[2839, 'boltCaught', 4], [2945, 'boltCaught', 8], [3102, 'boltCaught', 16]]);
+  assert.deepEqual(stages.filter(row => row[1] === 'ordealPassed'), [[3102, 'ordealPassed', 3]]);
+  assert.deepEqual(stages.filter(row => row[1] === 'thunder').map(row => row[0]),
+    [3549, 3549, 3549, 3553, 3553, 3553, 3554, 3554, 3554, 3557, 3557, 3557, 3563]);
+  assert.equal(sim.state.laden, 11);
+  assert.equal(sim.state.player.hp, 136);
+  compareAlternate(sim);
+});
+
 it('buffers the call on the prior beat and keeps the original dash controls', () => {
   let started = 0;
   const events = exercise(2750, (s, t) => {
@@ -443,13 +470,13 @@ function compareSpring(file, bytes, limit, { final = null, gift = null, alternat
         w.state.soul.gauge, w.state.soul.need, w.state.soul.edge, w.arsenal.gained,
         w.arsenal.surplus, w.arsenal.manifestLeft, w.arsenal.mergeLeft, w.state.stats.merges, +w.state.wheel.ready,
         wave.number, rank.points, rank.tempered, player.maxHp, rank.index, rank.floor, rank.next, w.director.trial,
-        w.state.intent.charge, +w.state.intent.ready, +!!offer,
+        w.state.laden, w.state.intent.charge, +w.state.intent.ready, +!!offer,
         +w.state.myriad.active, w.state.myriad.time, w.state.myriad.preyId, w.state.myriad.x, w.state.myriad.z, player.myriadBuffer,
         ...BLESSING_ORDER.map(id => blessings[id]),
         ...(offer ? [offer.time, ...offer.lotuses.flatMap(b => [BLESSING_ORDER.indexOf(b.blessing), b.x, b.z, b.held])] : []),
         w.state.toll.charge, w.state.toll.age, w.heard.length, ...w.heard, ...w.state.enemies.map(f => f.tolled),
         ...(o ? [['', 'gathers', 'falls', 'passes'].indexOf(o.phase), o.rank, o.ownerId, o.bolts, o.sent,
-          o.time, o.left, o.wounds, o.fates.length, ...o.fates.map(f => +(f === 'struck')),
+          o.time, o.left, o.wounds, +o.touched, o.fates.filter(f => f === 'caught').length, o.fates.length, ...o.fates.map(f => +(f === 'struck')),
           warnings.length, ...warnings.flatMap(m => [m.id, m.x, m.z, m.radius, m.duration, m.time, +o.marks.includes(m)])] : [0]),
         w.state.grove.stalks.length, ...w.state.grove.stalks.flatMap(s => [s.id, s.x, s.z, s.height, s.at, s.age, s.cut, s.heading, s.rest, s.strip?.id ?? 0]),
         ...[w.state.projectiles, w.state.returned].flatMap(shots => [shots.length,

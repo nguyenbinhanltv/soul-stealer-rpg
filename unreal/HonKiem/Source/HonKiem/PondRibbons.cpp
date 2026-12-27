@@ -147,7 +147,8 @@ void FPondRibbons::Draw(const hk::BladeSilk& Silk, FVector Eye, double Seed, dou
 void FPondRibbons::DrawCoils(const FPondMatch& Match, hk::Point3 Camera, double Dt)
 {
     static const FLinearColor Violet = FLinearColor::FromSRGBColor(FColor(138,107,255));
-    const bool Danger = !Match.Intro && Match.Round.Threat(.6) != 0;
+    const bool Danger = !Match.Intro && (Match.Round.Threat(.6) != 0 ||
+        Match.Round.Storm.Threatens(Match.Round.Hero.Pose, .5));
     Calm += ((Danger ? 0. : 1.) - Calm) * (1 - FMath::Exp(-(Danger ? 30. : 4.) * Dt));
     Coils.Reset();
     for (const auto& Blade : Match.DrawnBlades())

@@ -5,7 +5,7 @@
 
 namespace hk
 {
-enum class Action { Idle, Run, Sheathe, Recall, Slash, Dash, Hurt, Dead, Cast, Guard, Parry, Ride, Pointing, Calling };
+enum class Action { Idle, Run, Sheathe, Recall, Slash, Dash, Hurt, Dead, Cast, Guard, Parry, Ride, Pointing, Calling, Bear };
 
 struct Modifiers
 {
@@ -21,7 +21,7 @@ struct Modifiers
     int Thunder = 0;
     double RunSpeed = 1;
     const Mark* Selected = nullptr;
-    bool CastMyriad = false, LockedByCall = false;
+    bool CastMyriad = false, LockedByCall = false, UnderBolt = false;
 };
 
 struct Ronin
@@ -48,7 +48,7 @@ struct Ronin
     void SetAction(Action Next, double Seconds = 0)
     {
         if (Next == Action::Slash || Next == Action::Hurt || Next == Action::Dead ||
-            Next == Action::Guard || Next == Action::Parry || Next == Action::Calling) Home = false;
+            Next == Action::Guard || Next == Action::Parry || Next == Action::Calling || Next == Action::Bear) Home = false;
         Age = Calm = 0;
         Act = Next;
         Duration = Seconds;
@@ -161,7 +161,8 @@ struct Ronin
             double GoalX = 0, GoalZ = 0;
             if (Moving)
             {
-                const double Pace = Speed * (Act == Action::Calling ? 0 : Act == Action::Slash || Act == Action::Hurt || Act == Action::Cast
+                const double Pace = Speed * (Act == Action::Calling ? 0 : Act == Action::Bear ? .15 :
+                    Act == Action::Slash || Act == Action::Hurt || Act == Action::Cast
                     ? 0.5 : Act == Action::Pointing ? 0.6 : Act == Action::Guard || Act == Action::Parry ? 0.3 : 1.0) * Swift;
                 GoalX = Command.MoveX() * Pace;
                 GoalZ = Command.MoveZ() * Pace;
@@ -222,10 +223,10 @@ struct Ronin
         {
             const bool Deliberate = Restless == 0;
             Restless = 0.4;
-            if (Deliberate && Stats.Threat && Act != Action::Dash && Act != Action::Hurt &&
+            if (Deliberate && (Stats.Threat || Stats.UnderBolt) && Act != Action::Dash && Act != Action::Hurt &&
                 Act != Action::Ride && Act != Action::Calling)
             {
-                Sword.Facing = exact::Atan2(Stats.Threat->X - Pose.X, Stats.Threat->Z - Pose.Z);
+                Sword.Facing = Stats.Threat ? exact::Atan2(Stats.Threat->X - Pose.X, Stats.Threat->Z - Pose.Z) : Facing;
                 SetAction(Action::Guard, 0.32);
             }
             else SlashBuffer = 0.2;
@@ -249,7 +250,7 @@ struct Ronin
         if (Act == Action::Slash && !Sword.Landed && Age >= Sword.LandsAt(Duration) - Epsilon)
             Sword.Land(Pose, Targets, Random, Stats.Power * (AutoSlash ? 1 : 1.3), Stats.Still, Resolve, Stats.Thunder);
         if (Duration > 0 && Age >= Duration - Epsilon && Act != Action::Ride &&
-            !(Act == Action::Guard && Stats.Threat) &&
+            !(Act == Action::Guard && (Stats.Threat || Stats.UnderBolt)) &&
             !(Act == Action::Dash && Command.Down(DashHeld) && Mount())) Finish();
         Choose(Command, Targets, Moving, Stats.Speed * (AutoSlash ? 1 : 1.25), Stats.Incoming, Stats.UnderTrial, Stats.Bamboo);
         const auto* Foe = Find(Targets);

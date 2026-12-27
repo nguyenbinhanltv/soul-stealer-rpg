@@ -17,11 +17,21 @@ struct SpringOrdeal
         double X, Z, Radius, Notice, Time;
         bool Follows;
     };
+    struct Outcome { double Wounds; bool Touched, Caught; };
+    int Caught = 0;
+    bool Touched = false;
     Stage Phase = Stage::Clear;
     int Rank = 0, Owner = 0, Bolts = 0, Sent = 0, Wave = 0;
     double Time = 0, Left = 0, Wounds = 0;
     std::vector<Mark> Circles;
     std::vector<bool> Struck;
+
+    bool Threatens(const Body& Hero, double Within) const
+    {
+        for (const auto& M : Circles)
+            if (M.Notice - M.Time < Within && Length(Hero.X - M.X, Hero.Z - M.Z) <= M.Radius + .15) return true;
+        return false;
+    }
 
     void Enter(Stage Next)
     {
@@ -92,9 +102,14 @@ struct SpringOrdeal
         std::erase_if(Circles, [&](const Mark& M) {
             if (M.Time < M.Notice - Epsilon) return false;
             const bool Great = M.Follows && static_cast<int>(Struck.size()) == Bolts - 1;
-            const double Damage = Hit(M, (Great ? 16 : 9) * exact::Pow(1.14, Wave - 1));
-            Wounds += Damage;
-            if (M.Follows) Struck.push_back(Damage > 0);
+            const auto Result = Hit(M, (Great ? 16 : 9) * exact::Pow(1.14, Wave - 1), Great);
+            Wounds += Result.Wounds;
+            Touched |= Result.Touched;
+            if (M.Follows)
+            {
+                Struck.push_back(Result.Touched);
+                if (Result.Caught) ++Caught;
+            }
             return true;
         });
         if (static_cast<int>(Struck.size()) == Bolts)

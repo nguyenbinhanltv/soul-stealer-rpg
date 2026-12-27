@@ -105,6 +105,7 @@ FName Key(const FPondSignal& Signal, bool Hidden)
     case PondCue::BellReady: return TEXT("bellReady");
     case PondCue::BellRing: return TEXT("bellRing");
     case PondCue::Thunder: return TEXT("thunder");
+    case PondCue::BoltCaught:
     case PondCue::Skyfall: return TEXT("skyfall");
     case PondCue::Ordeal: return TEXT("ordeal");
     case PondCue::OrdealPassed: return E.Full ? TEXT("flawless") : TEXT("ordealPassed");
@@ -284,6 +285,12 @@ void UPondAudio::Update(APondScene* Scene, const FPondMatch& Match)
             (Active >= FMath::Min(24, Limit - 2) && !Clip.bVital)) continue;
         Last.Add(Clip.Sound, Due);
         double Rate = Clip.Rate, Gain = Clip.Gain;
+        if (E.Type == hk::PondCue::BoltCaught)
+        {
+            // The same boom source as skyfall, with the web catch envelope.
+            Rate = E.Full ? .72 : .95;
+            Gain *= 1.4 / 1.35;
+        }
         if (E.Type == hk::PondCue::Assigned)
         {
             Rate = 1 + E.Value * 0.12;
@@ -317,6 +324,7 @@ void UPondAudio::Update(APondScene* Scene, const FPondMatch& Match)
         case hk::PondCue::BambooFall:
         case hk::PondCue::BambooSpring:
         case hk::PondCue::GroundImpact:
+        case hk::PondCue::BoltCaught:
         case hk::PondCue::Skyfall:
         case hk::PondCue::Crescent:
         case hk::PondCue::MyriadFall:
