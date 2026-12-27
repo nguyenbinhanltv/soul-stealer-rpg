@@ -143,13 +143,42 @@ def verify_storm(log, bear=False):
     return dict(circles=len(STORM), lightning_ticks=len(set(ticks)), peak_links=max(row[1] for row in bolts))
 
 
-def verify(log, metal=False, second=False, full=False, call=False, bear=False, ordeal=False):
+# From the two manual presses in native/pond.check.mjs. Tick, enemy, side,
+# point of contact in metres, blade angle in radians.
+CONTACTS = ((353, 8, 1, .119550067, .804910874, .147447919),
+            (398, 11, 0, -.926575303, .065980341, -1.199105977))
+
+
+def verify_counter(log):
+    rows = re.findall(r'Pond counter (\d+) foe (\d+) side (\d+) x ([-.\d]+) z ([-.\d]+) facing ([-.\d]+)', log)
+    if len(rows) != 2 or log.count('Pond counter ') != 3 or log.count('Pond counter trial 420 passed 1') != 1:
+        raise ValueError('missing or duplicate counter')
+    lights = re.findall(r'Pond clash (\d+) side (\d+) vertices (\d+)', log)
+    if (len(lights) != log.count('Pond clash ') or any(side not in ('0', '1') for _, side, _ in lights)
+            or [int(t) for t, _, _ in lights] != sorted(int(t) for t, _, _ in lights)):
+        raise ValueError('malformed clash measurement')
+    for row, target in zip(rows, CONTACTS):
+        if tuple(map(int, row[:3])) != target[:3] or any(
+                abs(float(v) - ref) > 1e-8 for v, ref in zip(row[3:], target[3:])):
+            raise ValueError('counter location or timing')
+        hits = [(int(at), int(count)) for at, side, count in lights if int(side) == target[2]]
+        # Four quads at contact. The two strokes expire first, then the star
+        # and the expanding ring. Exclude any simultaneous threat warning.
+        stages = [n for i, (_, n) in enumerate(hits) if not i or n != hits[i - 1][1]]
+        if stages != [16, 12, 8, 4] or hits[0][0] != target[0] or hits[-1][0] > target[0] + 20:
+            raise ValueError('counter light timing')
+    return dict(run='counter', tick=420, contacts=2, peak_vertices=max(int(n) for _, _, n in lights))
+
+
+def verify(log, metal=False, second=False, full=False, call=False, bear=False, ordeal=False, counter=False):
     if re.search(r'Fatal error|Assertion failed|Ensure condition failed|: Error:', log, re.I):
         raise ValueError('engine error during wave')
     if metal and not re.search(r'LogMetal: Display:\s+Device ID:\s+\d+', log):
         raise ValueError('Metal device missing')
-    if sum((second, full, call, bear, ordeal)) > 1:
+    if sum((second, full, call, bear, ordeal, counter)) > 1:
         raise ValueError('choose a single run')
+    if counter:
+        return verify_counter(log)
     totals = re.findall(r'LogTemp: Display: Pond full ([^\r\n]+)', log)
     beats = re.findall(r'LogTemp: Display: Pond milestone ([^\r\n]+)', log)
     charge = re.findall(r'LogTemp: Display: Pond laden ([^\r\n]+)', log)
@@ -211,6 +240,7 @@ if __name__ == '__main__':
     workload.add_argument('--bear', action='store_true', help='verify -HonKiemBearTape with three deliberate guards')
     workload.add_argument('--call', action='store_true', help='verify -HonKiemCallTape with a single extra X')
     workload.add_argument('--ordeal', action='store_true', help='verify -HonKiemOrdeal through the intermission')
+    workload.add_argument('--counter', action='store_true', help='verify the two manual parries of -HonKiemCounterTape')
     workload.add_argument('--second', action='store_true', help='verify -HonKiemSecondWave')
     args = parser.parse_args()
     if args.parry and (not args.log or not (args.full or args.ordeal)):
@@ -222,7 +252,7 @@ if __name__ == '__main__':
     else:
         log = args.log.read_text(encoding='utf-8', errors='replace')
         result = verify(log, metal=args.metal, second=args.second, full=args.full, call=args.call,
-                        bear=args.bear, ordeal=args.ordeal)
+                        bear=args.bear, ordeal=args.ordeal, counter=args.counter)
         if args.parry:
             result['parry'] = verify_parry(log)
         if args.storm:

@@ -18,7 +18,8 @@ int main()
     while (std::cin >> Now >> Id >> Left >> X >> Z >> FX >> FZ)
     {
         std::cout << Now;
-        Watch.Update(Now, Id, Left, X, Z, FX, FZ, Show);
+        if (Id <= -2) hk::ParryClash{Left, X, Z, FX, FZ, -Id - 2}.Update(Now, Show);
+        else Watch.Update(Now, Id, Left, X, Z, FX, FZ, Show);
         std::cout << '\n';
     }
     return std::cin.eof() ? 0 : 1;

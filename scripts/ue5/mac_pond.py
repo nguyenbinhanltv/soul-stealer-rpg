@@ -53,12 +53,14 @@ def launch(mode, screen=100):
         elif mode == 'mix':
             args.extend(['-Unattended', '-AudioMixer', '-UseNullAudioBackend', '-HonKiemRoundCapture',
                          '-HonKiemMeasureAudio', '-stdout', '-FullStdOutLogOutput'])
-        elif mode in ('wave', 'second', 'ordeal'):
+        elif mode in ('wave', 'second', 'ordeal', 'counter'):
             args.extend(['-Unattended', '-NoSound', '-HonKiemWaveCapture', '-stdout', '-FullStdOutLogOutput'])
             if mode == 'second':
                 args.append('-HonKiemSecondWave')
             if mode == 'ordeal':
-                args.extend(['-HonKiemOrdeal', '-HonKiemMeasureStorm'])
+                args.extend(['-HonKiemOrdeal', '-HonKiemMeasureStorm', '-HonKiemMeasureParry'])
+            if mode == 'counter':
+                args.append('-HonKiemCounterTape')
         elif mode != 'play':
             raise ValueError('unknown mode')
     return args + ['-ExecCmds=' + ','.join(profile)]
@@ -76,7 +78,7 @@ def run(root, mode, diagnostics, screen=100):
     if mode == 'play':
         subprocess.run([binary, *args], cwd=root, check=True)
         return
-    if mode in ('wave', 'second', 'ordeal'):
+    if mode in ('wave', 'second', 'ordeal', 'counter'):
         from check_wave import stage
         stage(diagnostics)
     dest = Path(tempfile.mkdtemp(dir=root, prefix=mode + '-'))
@@ -105,11 +107,12 @@ def run(root, mode, diagnostics, screen=100):
         from check_pond import verify
         print(verify(data))
         return
-    if mode in ('wave', 'second', 'ordeal'):
-        from check_wave import verify as verify_wave, verify_storm
-        report = verify_wave(data, metal=True, second=mode == 'second', ordeal=mode == 'ordeal')
+    if mode in ('wave', 'second', 'ordeal', 'counter'):
+        from check_wave import verify as verify_wave, verify_storm, verify_parry
+        report = verify_wave(data, metal=True, second=mode == 'second', ordeal=mode == 'ordeal', counter=mode == 'counter')
         if mode == 'ordeal':
             report['storm'] = verify_storm(data)
+            report['parry'] = verify_parry(data)
         (dest / 'report.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
         print(report)
         return
@@ -126,13 +129,13 @@ def run(root, mode, diagnostics, screen=100):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('root', type=Path)
-    parser.add_argument('--mode', default='play', choices=['play', 'mix', 'wave', 'second', 'ordeal', 'capture', 'smoke', 'measure'])
+    parser.add_argument('--mode', default='play', choices=['play', 'mix', 'wave', 'second', 'ordeal', 'counter', 'capture', 'smoke', 'measure'])
     parser.add_argument('--diagnostics', type=Path, help='Path to HonKiem/Saved/Diagnostics')
     parser.add_argument('--screen', type=int, choices=[80, 100], default=100,
                         help='3D scale in percent. 80 is restricted to smoke runs.')
     args = parser.parse_args()
     if args.screen != 100 and args.mode != 'smoke':
         parser.error('use --mode smoke to test the 80% scale')
-    if args.mode in ('measure', 'smoke', 'wave', 'second', 'ordeal') and not args.diagnostics:
+    if args.mode in ('measure', 'smoke', 'wave', 'second', 'ordeal', 'counter') and not args.diagnostics:
         parser.error('pass --diagnostics for the reference tape or workload CSV')
     run(args.root.resolve(), args.mode, args.diagnostics, args.screen)

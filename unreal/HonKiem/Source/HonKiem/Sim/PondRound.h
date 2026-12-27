@@ -42,6 +42,7 @@ struct PondEvent
     double FromX = 0, FromY = 0, FromZ = 0;
 
     int BladeId = 0;
+    double Facing = 0;
 
     bool FromBlade() const { return (Source >= HitSource::Slash && Source <= HitSource::Cleave) || Source == HitSource::WheelCut; }
 };
@@ -285,6 +286,12 @@ struct PondRound
         Hero.ComboLeft = 0.34 + 0.5;
         ParrySide = 1 - ParrySide;
         Events.push_back({PondCue::Parry, Foe.Id, double(ParrySide)});
+        auto& Contact = Events.back();
+        const double Reach = std::min(.95, Gap);
+        Contact.X = Hero.Pose.X + (X / Gap) * Reach;
+        Contact.Y = 1.28;
+        Contact.Z = Hero.Pose.Z + (Z / Gap) * Reach;
+        Contact.Facing = Hero.Sword.Facing;
         const double PowerAtStart = SwordPower();
         Fervor = std::min(1.0, Fervor + 0.05);
         const double Size = Length(X, Z);

@@ -30,8 +30,15 @@ bool APondScene::LoadWaveTape()
     const bool Call = FParse::Param(FCommandLine::Get(), TEXT("HonKiemCallTape"));
     const bool Catch = FParse::Param(FCommandLine::Get(), TEXT("HonKiemBearTape"));
     const bool Ordeal = FParse::Param(FCommandLine::Get(), TEXT("HonKiemOrdeal"));
-    if (int(Second) + int(Full) + int(Call) + int(Catch) + int(Ordeal) > 1) return false;
+    const bool Counter = FParse::Param(FCommandLine::Get(), TEXT("HonKiemCounterTape"));
+    if (int(Second) + int(Full) + int(Call) + int(Catch) + int(Ordeal) + int(Counter) > 1) return false;
     // Variants edit a private copy. The source tape stays untouched.
+    if (Counter)
+    {
+        for (auto& Command : Match->Tape) Command = {};
+        Match->Tape[0].Keys = hk::ToggleAuto;
+        for (const int32 Tick : {345, 390}) Match->Tape[Tick - 1].Keys = hk::Slash;
+    }
     if (Catch)
     {
         for (int32 I = 2615; I < 3102; ++I) Match->Tape[I] = {};
@@ -50,6 +57,24 @@ void APondScene::CheckWave()
     const auto& R = Match->Round;
     if (Desktop && R.Tick > 0 && R.Tick % 15 == 0 && R.State == hk::RoundState::Playing)
         UE_LOG(LogTemp, Display, TEXT("Pond UI replay %d offer %d"), R.Tick, int(R.Gifts.Open));
+    if (FParse::Param(FCommandLine::Get(), TEXT("HonKiemCounterTape")))
+    {
+        for (const auto& Cue : Match->Cues)
+        {
+            const auto& E = Cue.Event;
+            if (E.Type == hk::PondCue::Parry)
+                UE_LOG(LogTemp, Display, TEXT("Pond counter %d foe %d side %d x %.9f z %.9f facing %.9f"),
+                       Cue.Tick, E.Foe, int32(E.Value), E.X, E.Z, E.Facing);
+        }
+        if (R.State == hk::RoundState::Playing && R.Tick < 420 && Frames < 1200) return;
+        const bool Passed = R.Tick == 420 && R.Kills == 2 && R.Points == 20 && R.Health == 110.5 &&
+            R.DamageDealt == 345 && R.DamageTaken == 10 && R.Collected == 1 && R.ParrySide == 0 &&
+            R.Random.State == 3023732001u && R.Random.Draws == 72 && Audio->CheckMix(this);
+        UE_LOG(LogTemp, Display, TEXT("Pond counter trial %d passed %d"), R.Tick, int32(Passed));
+        SetActorTickEnabled(false);
+        FPlatformMisc::RequestExitWithStatus(false, Passed ? 0 : 1);
+        return;
+    }
     const bool Ordeal = Match->bFinishOrdeal;
     if (Match->WaveLimit == 3 || Ordeal)
     {

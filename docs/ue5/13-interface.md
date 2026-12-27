@@ -111,3 +111,9 @@ Khi đóng gói một bản sao Editor có ba vật liệu trong `Content/PondIn
 Đã so 181 khung với `createParry` và `Glints` của web, gồm đổi mục tiêu, địch biến mất, sét và ngưỡng 280 ms. Dùng `-HonKiemMeasureParry` trong bản Development để ghi tick, mục tiêu, thời gian còn lại và số đỉnh.
 
 Trong lượt Xuân qua Độ Kiếp trên M4, đã kiểm tra 206 tick cảnh báo, gồm 110 tick hiện ngôi sao. Trường hợp đòn cận chiến ở tick 414 và sét ở tick 2.823 khớp web. Thêm `--parry` khi chạy `check_wave.py --log <log> --metal --ordeal` để so log với danh sách đã kiểm tra trực tiếp bằng mô phỏng web. Mỗi dòng `parry-spans.json` lưu tick đầu và cuối, ID địch hoặc -1 cho sét, rồi tick đầu có ngôi sao hoặc 0 nếu không xuất hiện.
+
+### Điểm va khi đỡ kiếm
+
+Chạy `python3 scripts/ue5/mac_pond.py <thư-mục-bản-đóng-gói> --mode counter --diagnostics <Saved/Diagnostics>` trên Mac. Bài thử Development dùng 420 tick riêng với tự chém tắt ở tick 1 và nhấn chém ở tick 345 và 390. Không sửa băng thường. Để kiểm tra lại log, chạy `python3 scripts/ue5/check_wave.py --log <pond.stdout> --metal --counter`.
+
+Trên M4 với Metal, hai lần đỡ trúng địch 8 và 11 ở tick 353 và 398. Hướng vung lần lượt là 1 và 0. Vị trí và góc va khớp dữ liệu web trong sai số 10⁻⁸ m và 10⁻⁸ rad. Ở cả hai lần, số đỉnh đi qua đủ bốn mức 16, 12, 8 và 4 khi hai nét kiếm, ngôi sao và vòng lan lần lượt tắt. Phép đếm tách riêng dấu hiệu của đòn sắp tới. Bài thử chưa xác nhận hạt sáng, gợn nước hay chớp toàn màn hình.

@@ -17,7 +17,7 @@ class PondLaunchTests(unittest.TestCase):
             launch('benchmark')
 
     def test_59_translucency_console_variables(self):
-        for mode in ('play', 'mix', 'capture', 'wave', 'second', 'ordeal', 'smoke', 'measure'):
+        for mode in ('play', 'mix', 'capture', 'wave', 'second', 'ordeal', 'counter', 'smoke', 'measure'):
             with self.subTest(mode=mode):
                 profile = ' '.join(launch(mode))
                 self.assertIn('r.TranslucencyLightingVolume.Dim 16', profile)
@@ -33,6 +33,24 @@ class PondLaunchTests(unittest.TestCase):
             self.assertNotIn(flag, args)
         with self.assertRaises(ValueError):
             launch('mix', 80)
+
+    def test_counter_rehearsal(self):
+        self.assertIn('-HonKiemCounterTape', launch('counter'))
+        self.assertNotIn('-HonKiemCounterTape', launch('wave'))
+        log = ('Pond counter 353 foe 8 side 1 x 0.119550067 z 0.804910874 facing 0.147447919\n'
+               'Pond clash 353 side 1 vertices 16\nPond clash 365 side 1 vertices 12\n'
+               'Pond clash 368 side 1 vertices 8\nPond clash 371 side 1 vertices 4\n'
+               'Pond counter 398 foe 11 side 0 x -0.926575303 z 0.065980341 facing -1.199105977\n'
+               'Pond clash 398 side 0 vertices 16\nPond clash 410 side 0 vertices 12\n'
+               'Pond clash 413 side 0 vertices 8\nPond clash 416 side 0 vertices 4\n'
+               'Pond counter trial 420 passed 1')
+        self.assertEqual(verify(log, counter=True)['contacts'], 2)
+        for bad in [log * 2, log.replace('353', '352'), log.replace('side 1', 'side 0'),
+                    log.replace('0.804910874', '0.704910874'), log.replace('vertices 16', 'vertices 24'),
+                    log.replace('vertices 12', 'vertices 8'), log.replace('398 side 0', '398 side 2'),
+                    log.replace('371', '377'), log.replace('passed 1', 'passed 0')]:
+            with self.subTest(log=bad), self.assertRaises(ValueError):
+                verify(bad, counter=True)
 
     def test_wave_log(self):
         metal = 'LogMetal: Display:       Device ID: 123\n'

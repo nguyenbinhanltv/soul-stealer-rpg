@@ -1,18 +1,20 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { Scene } from 'three';
+import { Scene, Color } from 'three';
 import { it } from 'vitest';
 import { Glints } from '../../../src/render/vfx/glints';
 import { createParry } from '../../../src/render/vfx/parry';
 
-function reference() {
+function reference(contact = false) {
   const clock = { now: 0 };
   const glints = new Glints({ scene: new Scene() }, { uNoise: { value: null } });
-  const view = createParry({ clock, glints, ctx: {} });
+  const mist = { burst() {} };
+  const marks = { add: () => ({ tint: new Color() }) };
+  const view = createParry({ clock, glints, ctx: { env: { flash() {} } }, sparks: mist, debris: mist, marks });
   const rows = [];
   // Capture the values handed to the batch, ahead of Float32 conversion.
   glints.write = (kind, x, y, z, bx, by, bz, size, tint, cover, t, power, turn, seed, head, tail, pull) => {
-    const closing = kind === 2 && bx === 1;
+    const closing = !contact && kind === 2 && bx === 1;
     rows.at(-1).push(closing ? 5 : kind, x, y, z, size, power, cover, pull, t, turn, head, tail,
       ...(kind === 4 ? [bx, by, bz] : [0, 0, 0]), +(tint.r > .5));
   };
@@ -55,3 +57,26 @@ it('closes the same ring and shows the star at the web parry window for claws an
   assert.equal(rows[61][3], 2.35);
   compare(input, rows);
 });
+
+for (const side of [0, 1]) {
+  it('matches the two cuts, star and opening ring on parry side ' + side, () => {
+    const { view, glints, clock, rows } = reference(true);
+    const input = [], x = .8, z = -1.2, facing = -2.7;
+    const random = Math.random;
+    try {
+      Math.random = () => .5;
+      view.onEvent({ type: 'parry', enemyId: 4, x, z, facing, side }, { enemies: [{ id: 4, kind: 'husk' }] });
+    } finally {
+      Math.random = random;
+    }
+    for (let i = 0; i <= 85; ++i) {
+      clock.now = i / 240;
+      rows.push([clock.now]);
+      glints.flush(clock.now);
+      input.push([clock.now, -side - 2, 0, x, z, facing, .45]);
+    }
+    assert.equal(rows[0].length, 65);
+    assert.equal(rows.at(-1).length, 1);
+    compare(input, rows);
+  });
+}

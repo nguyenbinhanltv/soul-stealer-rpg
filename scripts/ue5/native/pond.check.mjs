@@ -63,7 +63,8 @@ function snapshot(world, phase, events) {
       e.type === 'mark' ? e.order : e.type === 'loosed' ? e.count : e.type === 'formation' ? layouts.indexOf(e.formation) : e.combo ?? e.damage ?? e.amount ?? e.value ?? e.otherId ?? e.number ?? e.index ?? e.side ?? +!!e.enabled, +!!e.crit,
       e.type === 'hit' ? ['katana', 'parry', 'hurl', 'slash', 'pierce', 'recall', 'crush', 'cleave', 'crescent', 'wheel', 'turned', 'ride', 'bamboo', 'gale', 'thunder', 'bell', 'myriad', 'levin'].indexOf(e.source) : 0, +!!e.strong,
       e.type !== 'slash' ? 0 : e.drawn ? 6 : e.combo === 2 ? 2 + ['fall', 'thrust', 'whirl', 'rise'].indexOf(e.form) : e.combo,
-      e.type === 'mark' || e.type === 'markStruck' ? e.bladeId : 0])];
+      e.type === 'mark' || e.type === 'markStruck' ? e.bladeId : 0,
+      ...(e.type === 'parry' ? [e.x, e.z, e.facing] : [])])];
 }
 
 // Assemble only the ordinary pond systems under test, in sim.ts order.
@@ -337,6 +338,16 @@ function compareAlternate(sim, practice = null) {
     rmdirSync(dir);
   }
 }
+
+it('switches sides on two deliberate parries in a 420-tick Spring rehearsal', () => {
+  const contacts = [];
+  const events = exercise(420, (state, tick) => {
+    if (state.player.action === 'parry' && !state.player.actionTime) contacts.push([tick - 1, state.player.parrySide]);
+    return { ...IDLE, toggleAuto: tick === 1, slash: tick === 345 || tick === 390 };
+  });
+  assert.deepEqual(contacts, [[353, 1], [398, 0]]);
+  assert.deepEqual(events.filter(e => e.type === 'parry').map(e => [e.enemyId, e.side]), [[8, 1], [11, 0]]);
+});
 
 it('credits intent for a Kim Chung block in a spring run', () => {
   const events = exercise(374, (_, tick) => ({ ...IDLE, formation: tick === 1, toggleAuto: tick === 1 }));

@@ -79,7 +79,13 @@ private:
     FPondInkLayer Pointing, Shield, Glints;
     hk::ParryWatch Watch;
     double WatchSeed = 0;
-    void DrawParry(const FPondMatch& Match);
+    struct FClash
+    {
+        hk::ParryClash Shape;
+        double Seed;
+    };
+    TArray<FClash> Clashes;
+    void DrawParry(const FPondMatch& Match, double Previous);
     struct FSelection { int32 Target; double Born; };
     TMap<int32, FSelection> Selections;
     hk::BellShell Shell;
