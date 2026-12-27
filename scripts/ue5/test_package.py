@@ -15,6 +15,7 @@ class LauncherTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory(prefix='hk u02 ')
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
+        (self.root / 'HonKiem.uproject').touch()
         engine = self.root / 'Engine/Build'
         (engine / 'BatchFiles/Mac').mkdir(parents=True)
         (engine / 'Build.version').write_text(json.dumps(dict(MajorVersion=5, MinorVersion=0, PatchVersion=0)))
@@ -24,6 +25,7 @@ class LauncherTests(unittest.TestCase):
     def invoke(self, host, target, *options, code=0, report=None):
         args = ['package.py', target, '--engine', str(self.root), *options]
         with patch.object(package, 'ROOT', self.root), patch.object(sys, 'argv', args), \
+                patch.object(package, 'PROJECT', self.root / 'HonKiem.uproject'), \
                 patch('platform.system', return_value=host), patch('subprocess.run') as run:
             self.run_command = run
             def result(command, cwd, stdout, stderr):
@@ -63,6 +65,22 @@ class LauncherTests(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, 'Local credentials') as exc:
                 package.check_config(self.root)
             self.assertNotIn('fixture-value', str(exc.exception))
+
+    def test_missing_or_partial_scenery_never_reaches_cook(self):
+        content = self.root / 'Content'
+        data = content / 'Generated/PondData'
+        data.mkdir(parents=True)
+        (data / 'Scene.json').touch()
+        for created in (False, True):
+            if created:
+                (content / 'PondGarden').mkdir()
+            with self.assertRaisesRegex(SystemExit, 'Incomplete PondGarden'):
+                self.invoke('Windows', 'Win64', '--package')
+            calls = [call.args[0] for call in self.run_command.call_args_list]
+            self.assertEqual(len(calls), 1 if created else 2)
+            if not created:
+                self.assertEqual(calls[1][1], 'scripts/ue5/garden.py')
+                self.assertIn('--install', calls[1])
 
     def test_editor_only(self):
         self.invoke('Darwin', 'Mac', '--editor', '--jobs', '2')

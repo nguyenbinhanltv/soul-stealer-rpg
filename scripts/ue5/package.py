@@ -137,6 +137,13 @@ def main():
     if not (args.package or args.editor):
         print(f'{args.target} SDK verified. No build requested.')
         return
+    content = PROJECT.parent / 'Content'
+    if args.package and (content / 'Generated/PondData/Scene.json').is_file():
+        garden = content / 'PondGarden'
+        if not garden.exists():
+            run('garden', sys.executable, 'scripts/ue5/garden.py', '--engine', str(engine.parent), '--install')
+        if not (garden / 'Data/Garden.json').is_file():
+            sys.exit(f'Incomplete PondGarden at {garden}')
     if args.package and args.target == 'Mac':
         run('interface', 'node', 'scripts/ue5/interface.mjs', '--install')
     limit = [f'-MaxParallelActions={args.jobs}'] if args.jobs else []
