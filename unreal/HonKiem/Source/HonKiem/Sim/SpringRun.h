@@ -29,7 +29,27 @@ struct SpringRun
     void Step(const Input& Command)
     {
         auto& C = Combat;
+        if (C.State != RoundState::Playing) return;
         C.Step(Command, Fighting);
+        // play() enters beginVigil immediately on death. The wave clock and
+        // end-of-tick progression no longer advance, even on the lethal tick.
+        if (C.State == RoundState::Defeat)
+        {
+            C.Target.Id = 0;
+            C.WheelReady = false;
+            auto& Pair = *C.Pair;
+            Pair.Ride.Id = 0;
+            Pair.Ride.Lean = 0;
+            Pair.Hub.Presence = 0;
+            Pair.Phase = PairPhase::Ready;
+            Pair.Cooldown = 0;
+            for (auto& Blade : Pair.Blades)
+            {
+                Blade.PartnerId = 0;
+                Blade.Begin(BladePhase::Hold);
+            }
+            return;
+        }
         if (C.Tick == 1) C.Events.insert(C.Events.begin(), PondEvent{PondCue::RunStart});
         Waves();
         C.DrainFervor();
