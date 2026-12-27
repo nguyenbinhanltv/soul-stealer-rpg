@@ -222,10 +222,11 @@ export class WorldGame {
           })
           .then(({ rows, view, message }) => {
             for (const row of rows) this.apply(row);
+            // A block that has been saved also ends the party when its owner reconnected meanwhile.
+            if (d.arg.startsWith('hall:safe:block:')) this.parties.block(c.id, d.arg.slice(16));
             if (c.epoch !== epoch) return;
             if (view) c.send({ op: 'hall', view });
             if (!rows.length && message) c.note(message);
-            if (d.arg.startsWith('hall:safe:block:')) this.parties.block(c.id, d.arg.slice(16));
           })
           .catch((e) => this.error(c, e));
         return;
