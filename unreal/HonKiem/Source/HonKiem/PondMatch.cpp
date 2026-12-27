@@ -68,7 +68,11 @@ bool FPondMatch::Start(bool Automatic)
     Feeling = {};
     Lens = {};
     Frame = {};
+    const auto Scale = Clock.ImpactScale;
+    const bool Slow = Clock.SlowFinish;
     Clock = {};
+    Clock.ImpactScale = Scale;
+    Clock.SlowFinish = Slow;
     Cues.Reset();
     Paused = false;
     EndSeconds = LastAlpha = ActionAge = 0;

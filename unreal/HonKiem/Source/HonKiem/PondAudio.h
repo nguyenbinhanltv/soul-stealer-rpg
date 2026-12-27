@@ -33,8 +33,10 @@ public:
     bool Load(APondScene* Scene);
     void Update(APondScene* Scene, const FPondMatch& Match);
     void Stop();
+    void SetLevel(float Value);
     bool CheckMix(APondScene* Scene);
 private:
+    float Level = 1;
     UPROPERTY()
     TMap<FName, TObjectPtr<USoundWave>> Waves;
     UPROPERTY()
