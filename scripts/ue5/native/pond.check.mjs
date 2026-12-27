@@ -8,7 +8,7 @@ import * as world from '../../../src/game/world';
 import { createBlade, rememberPose } from '../../../src/game/blade';
 import { resetFan, snapToFan } from '../../../src/game/fan';
 import { updateBlades } from '../../../src/game/volley';
-import { TICK } from '../../../src/game/config';
+import { BLESSING_ORDER, TICK } from '../../../src/game/config';
 import { spawnEnemy } from '../../../src/game/enemies/common';
 import { updateEnemies } from '../../../src/game/enemies';
 import { advanceWarnings } from '../../../src/game/hazards';
@@ -25,7 +25,7 @@ const acts = ['idle', 'run', 'sheathe', 'recall', 'slash', 'dash', 'hurt', 'dead
 const gaits = ['spawn', 'idle', 'move', 'windup', 'attack', 'recover', 'hurt', 'stagger', 'death'];
 const cues = ['slash', 'dash', 'guard', 'parry', 'enemyWindup', 'enemyAttack', 'hit', 'kill', 'playerHit',
   'dodge', 'still', 'devour', 'playerDeath', 'won', 'tossed', 'landed', 'collide', 'sheathe', 'lock',
-  'volleyLaunch', 'bladeLaunch', 'bladeImpact', 'recallStart', 'bladeReturn', 'counter', 'autoSlash', 'sheathed', 'runStart', 'waveStart', 'enemySpawn', 'gaugeFull', 'edgeFull', 'bladeGained', 'bladeMerged', 'groundImpact', 'recallCleave', 'crescent', 'wheelReady', 'wheelForm', 'wheelTurn', 'wheelRelease'];
+  'volleyLaunch', 'bladeLaunch', 'bladeImpact', 'recallStart', 'bladeReturn', 'counter', 'autoSlash', 'sheathed', 'runStart', 'waveStart', 'enemySpawn', 'gaugeFull', 'edgeFull', 'bladeGained', 'bladeMerged', 'groundImpact', 'recallCleave', 'crescent', 'wheelReady', 'wheelForm', 'wheelTurn', 'wheelRelease', 'waveClear', 'offer', 'blessing'];
 
 function pairSnapshot(w) {
   const { blades, volley: v, player } = w.state;
@@ -208,7 +208,7 @@ it('completes both automatic recalls when the first volley misses', () => {
 });
 
 it('advances the spring tape from the title with no injected world state', () => {
-  const file = 'docs/ue5/ordinary-12345.tape', limit = 1058;
+  const file = 'docs/ue5/ordinary-12345.tape', limit = 1295;
   const make = vi.spyOn(world, 'createWorld');
   const sim = createSim(), w = make.mock.results[0].value;
   make.mockRestore();
@@ -223,9 +223,12 @@ it('advances the spring tape from the title with no injected world state', () =>
     assert(step());
     const e = sim.drainEvents();
     const wave = w.state.wave;
+    const { rank, player, blessings, offer } = w.state;
     const expected = [wave.timer, +(wave.phase === 'fighting'), wave.remaining, w.director.groupTimer,
       w.state.soul.gauge, w.state.soul.need, w.state.soul.edge, w.arsenal.gained,
       w.arsenal.surplus, w.arsenal.manifestLeft, w.arsenal.mergeLeft, w.state.stats.merges, +w.state.wheel.ready,
+      wave.number, rank.points, rank.tempered, player.maxHp, +!!offer, ...BLESSING_ORDER.map(id => blessings[id]),
+      ...(offer ? [offer.time, ...offer.lotuses.flatMap(b => [BLESSING_ORDER.indexOf(b.blessing), b.x, b.z, b.held])] : []),
       w.state.wheel.x, w.state.wheel.z, w.state.wheel.angle, w.state.wheel.presence, w.wheel.age, w.wheel.heard,
       w.state.player.wheelBuffer, ...w.state.enemies.map(f => f.spared), ...w.state.blades.map(b => b.bearing),
       ...snapshot(w, 0, e)];

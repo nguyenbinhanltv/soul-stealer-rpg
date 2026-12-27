@@ -152,6 +152,75 @@ struct PondVolley
         }
     }
 
+    void Spread(PondBlade& B, int Side) const
+    {
+        int Same = 0, Order = 0;
+        for (const auto& Other : Blades)
+        {
+            if (Other.Kind != B.Kind) continue;
+            if (B.Id == Other.Id) Order = Same;
+            ++Same;
+        }
+        B.Side = Order % 2 ? -Side : Side;
+        B.Lane = Order / 2;
+        const double Gap = B.Kind == BladeKind::Pierce ? 0.5 : B.Kind == BladeKind::Crush ? 0.9 : 0;
+        B.Spacing = Gap * ((Same - 1) / 2.0 - Order);
+    }
+
+    void Release(Ronin& Hero, std::span<const PondHusk> Foes, RunRandom& Random)
+    {
+        const int Side = Random.Sign();
+        Buffer = Hub.Buffer = Age = 0;
+        Wanted = false;
+        Connected.clear();
+        Phase = PairPhase::Flying;
+        int Order = 0;
+        for (auto& B : Blades)
+        {
+            if (B.Phase != BladePhase::Riding) continue;
+            const double Heading = Hub.Angle + B.Bearing;
+            const PondHusk* Best = nullptr;
+            double BestCost = std::numeric_limits<double>::infinity();
+            for (const auto& Foe : Foes)
+            {
+                const double X = Foe.Pose.X - Hub.X, Z = Foe.Pose.Z - Hub.Z;
+                const double Distance = Length(X, Z);
+                if (!Foe.Target().Hittable || Distance > PondLock::Range) continue;
+                int Taken = 0;
+                for (const auto& Other : Blades)
+                {
+                    if (&B == &Other) break;
+                    if (Other.Phase == BladePhase::Riding && Other.TargetId == Foe.Id) ++Taken;
+                }
+                const double Cost = std::abs(TurnBetween(Heading, exact::Atan2(X, Z))) +
+                    Distance * 0.08 + Taken * 1.4 + (B.Kind == BladeKind::Slash ? -1 : 0);
+                if (Cost >= BestCost) continue;
+                BestCost = Cost;
+                Best = &Foe;
+            }
+            B.TargetId = Best ? Best->Id : 0;
+            if (Best) B.Aim = {Best->Pose.X, Best->Pose.Z};
+            else
+            {
+                const double X = Hub.X + exact::Sin(Heading) * 7;
+                const double Z = Hub.Z + exact::Cos(Heading) * 7;
+                const double D = Length(X, Z), Fit = D > 14 ? 14 / D : 1;
+                B.Aim = {X * Fit, Z * Fit};
+            }
+            B.Struck.clear();
+            B.Delay = B.PhaseTime + 0.05 * Order++;
+            Spread(B, Side);
+        }
+        for (auto& B : Blades)
+        {
+            if (B.Phase != BladePhase::Riding) continue;
+            if (std::none_of(Blades.begin(), Blades.end(), [&](const auto& Other) {
+                return &Other != &B && Other.Phase == BladePhase::Riding && Other.TargetId == B.TargetId;
+            })) B.Spacing = 0;
+        }
+        if (Hero.Act == Action::Idle || Hero.Act == Action::Run) Hero.SetAction(Action::Cast, 0.45);
+    }
+
     template<class Emit>
     void Plan(Ronin& Hero, const PondLock& Lock, std::span<const PondHusk> Foes, RunRandom& Random, Emit Notify)
     {
@@ -171,17 +240,7 @@ struct PondVolley
                 B.Begin(BladePhase::Aim);
                 B.Delay = 0.28 + 0.06 * B.Slot;
                 B.Struck.clear();
-                int Same = 0, Order = 0;
-                for (const auto& Other : Blades)
-                {
-                    if (Other.Kind != B.Kind) continue;
-                    if (B.Id == Other.Id) Order = Same;
-                    ++Same;
-                }
-                B.Side = Order % 2 ? -Side : Side;
-                B.Lane = Order / 2;
-                const double Gap = B.Kind == BladeKind::Pierce ? 0.5 : B.Kind == BladeKind::Crush ? 0.9 : 0;
-                B.Spacing = Gap * ((Same - 1) / 2.0 - Order);
+                Spread(B, Side);
                 B.TargetId = Target ? Target->Id : 0;
                 if (Target) B.Aim = {Target->Pose.X, Target->Pose.Z};
                 else
@@ -269,10 +328,11 @@ struct PondVolley
 
     template<class Emit, class Resolve>
     void Advance(Ronin& Hero, const PondLock& Lock, std::span<PondHusk> Foes, double Power,
-                 RunRandom& Random, Emit Notify, Resolve Hit)
+                 RunRandom& Random, bool ReleaseNow, Emit Notify, Resolve Hit)
     {
         const int Count = static_cast<int>(Blades.size());
-        if (Phase != PairPhase::Turning) Plan(Hero, Lock, Foes, Random, Notify);
+        if (ReleaseNow) Release(Hero, Foes, Random);
+        else if (Phase != PairPhase::Turning) Plan(Hero, Lock, Foes, Random, Notify);
         Hub.Spin(Hero.Pose, Phase == PairPhase::Turning);
         for (auto& B : Blades)
         {
@@ -287,6 +347,17 @@ struct PondVolley
             }
             case BladePhase::Riding:
                 Hub.Ride(B, B.Bearing, Count);
+                if (Phase != PairPhase::Turning && B.PhaseTime >= B.Delay)
+                {
+                    B.Retarget(Foes, false);
+                    const double X = B.Aim.X - B.Pose.Place.X, Z = B.Aim.Z - B.Pose.Place.Z;
+                    const double D = std::max(0.5, Length(X, Z));
+                    B.Aim.X += (Z / D) * B.Spacing;
+                    B.Aim.Z -= (X / D) * B.Spacing;
+                    B.Launch();
+                    B.Begin(BladePhase::Flight);
+                    Notify(PairEvent::BladeLaunch, B.Id);
+                }
                 break;
             case BladePhase::Aim:
                 B.Retarget(Foes, false);

@@ -10,6 +10,7 @@ struct SpringRun
 {
     PondRound Combat;
     SpringDirector Director;
+    int Wave = 1;
     double Timer = 1.8;
     bool Fighting = false;
     static constexpr int TitleCount = 5;
@@ -29,16 +30,34 @@ struct SpringRun
         auto& C = Combat;
         C.Step(Command);
         if (C.Tick == 1) C.Events.insert(C.Events.begin(), PondEvent{PondCue::RunStart});
+        Waves();
+        C.DrainFervor();
         const bool WasReady = C.WheelReady;
         C.WheelReady = C.Pair->Phase != PairPhase::Turning && C.Fervor >= (WasReady ? 0.3 : 0.5);
         if (C.WheelReady && !WasReady) C.Events.push_back({PondCue::WheelReady});
+    }
+
+    void Waves()
+    {
+        auto& C = Combat;
         if (!Fighting)
         {
+            if (C.Gifts.Open)
+            {
+                const auto Gift = C.Gifts.Advance(C.Hero.Pose, Timer);
+                if (Gift == SpringOffer::Bones)
+                {
+                    C.MaxHealth += 20;
+                    C.Health += 20;
+                }
+                if (Gift != SpringOffer::Count) C.Events.push_back({PondCue::Blessing});
+                return;
+            }
             Timer = CountDown(Timer);
             if (Timer == 0)
             {
-                Fighting = Director.Begin(1, C.Random);
-                C.Events.push_back({PondCue::WaveStart, 0, 1});
+                Fighting = Director.Begin(Wave, C.Random);
+                C.Events.push_back({PondCue::WaveStart, 0, double(Wave)});
             }
             return;
         }
@@ -48,6 +67,20 @@ struct SpringRun
             C.Foes.push_back(PondHusk::Spawn(++C.LastId, X, Z, C.Hero, C.Random));
             C.Events.push_back({PondCue::Spawn, C.LastId});
         });
+        if (Director.Remaining != 0) return;
+        C.Events.push_back({PondCue::WaveClear, 0, double(Wave)});
+        C.Points += 25 * Wave;
+        ++C.Tempered;
+        C.MaxHealth += 3;
+        C.Health += 3;
+        ++Wave;
+        Fighting = false;
+        Timer = 3;
+        if (Wave == 2)
+        {
+            C.Gifts.First(C.Hero.Pose, C.Random);
+            C.Events.push_back({PondCue::Offer});
+        }
     }
 };
 }
