@@ -38,6 +38,12 @@ bool FPondColors::BindFoe(UMeshComponent* Mesh)
     return true;
 }
 
+void FPondColors::FShadow::Paint(FPondTints& Tints, bool Picture, double Gone) const
+{
+    const double Strength = Flinch.Strength(Picture);
+    Tints.Paint(Ember, Warning + FLinearColor::White * (1.2 * Strength), 0.3 * Strength, Gone);
+}
+
 void FPondColors::Update(const FPondMatch& Scene, double Time)
 {
     const auto& R = Scene.Round;
@@ -48,7 +54,17 @@ void FPondColors::Update(const FPondMatch& Scene, double Time)
         for (auto& Body : Shadows) Body = {};
         for (auto& Blade : Lights) Blade = {};
     }
-    if (Scene.Paused && Tick > 0) return;
+    const bool Changed = Framed != Scene.Lens.Picture.has_value();
+    Framed = Scene.Lens.Picture.has_value();
+    if (Scene.Paused && Tick > 0)
+    {
+        // Repaint once on entry and exit. Keep the frozen warning and burn mask.
+        if (Changed)
+            for (int32 I = 0; I < Shadows.Num(); ++I)
+                if (Shadows[I].Flinch.Strength(false) > 0)
+                    Shadows[I].Paint(Enemies[I], Framed);
+        return;
+    }
     const auto& Frame = Scene.Frame;
     const double Sim = (R.Tick - Tick) * hk::TickSeconds;
     const double Dt = FMath::Max(0.0, Sim + (Frame.Alpha - Alpha) * hk::TickSeconds);
@@ -94,16 +110,8 @@ void FPondColors::Update(const FPondMatch& Scene, double Time)
         if (!Foe) continue;
         auto& Body = Shadows[I];
         // Combat flashes advance on ronin ticks even when a foe moves at half speed.
-        Body.Since += Sim;
         const double Flash = FMath::Max(0.0, 1 - (Tick - Body.Contact) * hk::TickSeconds / 0.18);
-        if (Flash > Body.Previous)
-        {
-            Body.Shine = Body.Since < 0.3 ? 0.4 : 1.0;
-            Body.Since = 0;
-        }
-        Body.Previous = Flash;
-        const double Strength = Flash * Flash * Body.Shine;
-        const double Whiteout = 0.3 * Strength;
+        Body.Flinch.Update(Flash, Sim);
         double Dissolve = 0;
         const double Age = FMath::Max(0.0, Foe->Age - (1 - Frame.FoeAlpha) * hk::TickSeconds);
         const double P = Foe->Duration > 0 ? FMath::Min(1.0, Age / Foe->Duration) : 0;
@@ -121,9 +129,10 @@ void FPondColors::Update(const FPondMatch& Scene, double Time)
             Color = FMath::Lerp(Hostile, Soul, static_cast<float>(FMath::SmoothStep(0.0, 0.35, P)));
             Glow *= 1.4 - P;
         }
-        Enemies[I].Paint(Color * Glow, Color * ((Foe->Wisp ? 1. : 1.2) * Body.Alarm) + FLinearColor::White * (1.2 * Strength),
-            Whiteout, Dissolve);
-        if (I < 2) { Flashes[I] = Whiteout; Gone[I] = Dissolve; }
+        Body.Ember = Color * Glow;
+        Body.Warning = Color * ((Foe->Wisp ? 1. : 1.2) * Body.Alarm);
+        Body.Paint(Enemies[I], Framed, Dissolve);
+        if (I < 2) { Flashes[I] = 0.3 * Body.Flinch.Strength(Framed); Gone[I] = Dissolve; }
         Scene.Foes[I]->Mesh->SetCastShadow(Dissolve < 0.55);
     }
 #if !UE_BUILD_SHIPPING
