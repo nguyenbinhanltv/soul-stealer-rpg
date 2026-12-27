@@ -50,6 +50,16 @@ struct SpringShots
 {
     std::vector<WispShot> Out, Returned;
 
+    template<class Notify>
+    void Shatter(double X, double Z, double Reach, Notify End)
+    {
+        std::erase_if(Out, [&](const WispShot& B) {
+            if (Length(B.X - X, B.Z - Z) - B.Radius > Reach) return false;
+            End();
+            return true;
+        });
+    }
+
     void Shoot(const PondHusk& Foe, int Id)
     {
         const double S = exact::Sin(Foe.Facing), C = exact::Cos(Foe.Facing);

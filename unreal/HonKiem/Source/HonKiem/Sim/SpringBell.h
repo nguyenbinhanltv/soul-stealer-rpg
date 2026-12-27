@@ -46,11 +46,7 @@ struct SpringBell
         }
         Age += TickSeconds;
         const double Reach = Age * 15;
-        std::erase_if(Shots.Out, [&](const WispShot& B) {
-            if (Length(B.X - Bell.X, B.Z - Bell.Z) - B.Radius > Reach) return false;
-            End();
-            return true;
-        });
+        Shots.Shatter(Bell.X, Bell.Z, Reach, End);
         for (auto& Foe : Foes)
         {
             if (!Foe.Alive() || std::find(Heard.begin(), Heard.end(), Foe.Id) != Heard.end() ||

@@ -131,6 +131,7 @@ static int Replay(const char* File, bool Alter, bool Complete = false, int Choic
         const auto& C = Run.Combat;
         Fields(Run.Wave, C.Points, C.Tempered, C.MaxHealth, C.Rank, C.Threshold(C.Rank), C.Threshold(C.Rank + 1),
                C.Trial, C.Intent, C.Intent == 1, C.Gifts.Open);
+        Fields(C.Call.Active, C.Call.Time, C.Call.PreyId, C.Call.X, C.Call.Z, C.Call.Buffer);
         for (const auto Level : C.Gifts.Levels) Fields(Level);
         if (C.Gifts.Open)
         {

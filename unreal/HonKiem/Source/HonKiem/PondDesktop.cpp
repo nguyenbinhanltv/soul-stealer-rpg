@@ -285,6 +285,8 @@ void FPondDesktop::Announce(const FPondMatch& Match)
         case PondCue::WheelReady: Type = TEXT("wheel"); break;
         case PondCue::Still: Type = TEXT("still"); break;
         case PondCue::Turned: Type = TEXT("turned"); break;
+        case PondCue::MyriadStart: Type = TEXT("myriad"); break;
+        case PondCue::Assigned: Type = TEXT("mark"); break;
         case PondCue::IntentReady: Type = TEXT("intent"); break;
         default: break;
         }
