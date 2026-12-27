@@ -53,6 +53,33 @@ def read_frames(path, expected, warmup, duration):
     return frames
 
 
+def observed(rows, name, quantile=1):
+    # RHI counters are asynchronous. Report distributions, not paired latency.
+    values = [f[name] for f in rows if f[name] > 0]
+    if not values or (not name.endswith('_B') and len(values) < .99 * len(rows)):
+        return None
+    return percentile(values, quantile)
+
+
+def minutes(rows, warmup, duration):
+    # Assign each frame once, according to its start time. Do not clip long stalls.
+    buckets = [[] for _ in range(duration // 60)]
+    for row in rows:
+        buckets[int((row['elapsed_s'] - warmup) // 60)].append(row)
+    result = []
+    for index, bucket in enumerate(buckets):
+        item = dict(minute=index + 1, frames=len(bucket))
+        if bucket:
+            times = [r['frame_ms'] for r in bucket]
+            item.update(frame_p95_ms=percentile(times, .95), frame_p99_ms=percentile(times, .99),
+                        frames_over_100_ms=sum(ms > 100 for ms in times),
+                        game_p95_ms=observed(bucket, 'game_ms', .95),
+                        render_p95_ms=observed(bucket, 'render_ms', .95),
+                        gpu_p95_ms=observed(bucket, 'gpu_ms', .95))
+        result.append(item)
+    return result
+
+
 def summarize(log, diagnostics):
     require(not re.search(r'Pond match stopped|Fatal error|Pond blocked|Failed to compile Material', log, re.I),
             'runtime error in workload')
@@ -87,10 +114,7 @@ def summarize(log, diagnostics):
     tail = [f['frame_ms'] for f in measured if f['elapsed_s'] >= warmup + duration - 120]
     # These are most recently reported RHI values. No per-frame alignment claim.
     def counter(name, quantile=1):
-        values = [f[name] for f in measured if f[name] > 0]
-        if not values or (not name.endswith('_B') and len(values) < .99 * len(measured)):
-            return None
-        return percentile(values, quantile)
+        return observed(measured, name, quantile)
 
     def growth():
         # A round restart resets combat state, it does not reload the map.
@@ -105,6 +129,7 @@ def summarize(log, diagnostics):
                          fps_cap=float(cap), vsync=int(vsync)),
         'first_sample_from_engine_start_s': float(launch),
         'first_cast_frame_ms': first['frame_ms'], 'completed_rounds': int(rounds),
+        'minutes': minutes(measured, warmup, duration) if duration == 600 else [],
         'measured_frames': len(ms), 'mean_fps': round(1000 * len(ms) / sum(ms), 3),
         'frame_p95_ms': percentile(ms, .95), 'frame_p99_ms': percentile(ms, .99),
         'final_120_s': None if duration < 120 else {

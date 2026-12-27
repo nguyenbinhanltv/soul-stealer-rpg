@@ -31,6 +31,13 @@ class ReviewFixtures(unittest.TestCase):
         with patch('metal_review.summarize', side_effect=result):
             return review(self.trials, self.root)
 
+    def test_desktop_limits_keep_unknowns_separate(self):
+        flags = self.review(frame_p95_ms=16.67, frame_p99_ms=20.01, frames_over_100_ms=1,
+                            peak_sampled_process_B=8 * 1024**3)['runs'][0]['desktop_flags']
+        self.assertEqual(flags['over'], ['frame_p99_ms', 'frames_over_100_ms'])
+        self.assertIn('gpu_p95_ms', flags['unavailable'])
+        self.assertNotIn('peak_sampled_process_B', flags['unavailable'])
+
     def test_distinct_traces(self):
         self.assertEqual(len(self.review()['runs']), 3)
         (self.root / '2.csv').write_text('1')
