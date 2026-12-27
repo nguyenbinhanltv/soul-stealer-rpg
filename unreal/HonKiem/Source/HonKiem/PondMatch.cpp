@@ -1,4 +1,5 @@
 #include "PondMatch.h"
+#include "PondRibbons.h"
 #include "PondPose.h"
 
 #include "Components/PoseableMeshComponent.h"
@@ -61,6 +62,7 @@ bool FPondMatch::Start(bool Automatic)
 {
     Intro = false;
     Title.reset();
+    if (Ribbons) Ribbons->Clear();
     TitleRemainder = TitleSeconds = TitleElapsed = 0;
     if (FirstWave)
     {
@@ -305,6 +307,7 @@ bool FPondMatch::DrawBlades(double Dt)
         }
         Part->SetRelativeTransform(FTransform(From, ComponentVector(Shown.Place) * 100, FVector(Shown.Scale * Blade.Scale())));
     }
+    if (Ribbons) Ribbons->Show(*this, Camera, Dt, FanView.Yaw);
     return true;
 }
 

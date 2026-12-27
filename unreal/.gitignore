@@ -59,3 +59,6 @@ key.properties
 
 # Instanced foliage effects generated from weather.ts.
 /HonKiem/Content/PondPetals/
+
+# Cloth material and tie points from blades.glb.
+/HonKiem/Content/PondRibbons/

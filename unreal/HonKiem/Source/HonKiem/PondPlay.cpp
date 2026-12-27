@@ -7,6 +7,7 @@
 #include "PondController.h"
 #include "PondDesktop.h"
 #include "PondInk.h"
+#include "PondRibbons.h"
 #include "PondColors.h"
 #include "PondAudio.h"
 #include "PondPose.h"
@@ -93,6 +94,11 @@ bool APondScene::SetupMatch(const TSharedPtr<FJsonObject>& Objects)
         }
         return true;
     };
+    if (FApp::CanEverRender())
+    {
+        NewMatch->Ribbons = MakeShared<FPondRibbons>();
+        if (!NewMatch->Ribbons->Setup(this, Arena)) return false;
+    }
     if (!NewMatch->Start(true)) return false;
     for (const TCHAR* Id : {TEXT("player"), TEXT("ronin_hat"), TEXT("ronin_sheath"), TEXT("ronin_katana"),
                             TEXT("ronin_scarf_L"), TEXT("ronin_scarf_R")})

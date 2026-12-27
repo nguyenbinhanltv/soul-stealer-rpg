@@ -139,26 +139,19 @@ def main():
         return
     content = PROJECT.parent / 'Content'
     if args.package and (content / 'Generated/PondData/Scene.json').is_file():
-        garden = content / 'PondGarden'
-        if not garden.exists():
-            run('garden', sys.executable, 'scripts/ue5/garden.py', '--engine', str(engine.parent), '--install')
-        if not (garden / 'Data/Garden.json').is_file():
-            sys.exit(f'Incomplete PondGarden at {garden}')
-        sky = content / 'PondSky'
-        if not sky.exists():
-            run('sky', sys.executable, 'scripts/ue5/sky.py', '--engine', str(engine.parent), '--install')
-        if not (sky / 'PondHorizon.uasset').is_file():
-            sys.exit(f'Incomplete PondSky at {sky}')
-        mirror = content / 'PondMirror'
-        if not mirror.exists():
-            run('mirror', sys.executable, 'scripts/ue5/mirror.py', '--engine', str(engine.parent), '--install')
-        if not (mirror / 'PondReflection.uasset').is_file():
-            sys.exit(f'Incomplete PondMirror at {mirror}')
-        petals = content / 'PondPetals'
-        if not petals.exists():
-            run('petals', sys.executable, 'scripts/ue5/petals.py', '--engine', str(engine.parent), '--install')
-        if not all((petals / name).is_file() for name in ('Falling.uasset', 'Floating.uasset')):
-            sys.exit(f'Incomplete PondPetals at {petals}')
+        scenery = [
+            ('garden', 'PondGarden', ['Data/Garden.json', 'PondBark.uasset', 'PondCrown.uasset']),
+            ('sky', 'PondSky', ['PondHorizon.uasset']),
+            ('mirror', 'PondMirror', ['PondReflection.uasset']),
+            ('petals', 'PondPetals', ['Falling.uasset', 'Floating.uasset']),
+            ('ribbons', 'PondRibbons', ['BladeRibbon.uasset', 'Data/Hems.json']),
+        ]
+        for name, directory, required in scenery:
+            path = content / directory
+            if not path.exists():
+                run(name, sys.executable, f'scripts/ue5/{name}.py', '--engine', str(engine.parent), '--install')
+            if not all((path / file).is_file() for file in required):
+                sys.exit(f'Incomplete {directory} at {path}')
     if args.package and args.target == 'Mac':
         run('interface', 'node', 'scripts/ue5/interface.mjs', '--install')
     limit = [f'-MaxParallelActions={args.jobs}'] if args.jobs else []
