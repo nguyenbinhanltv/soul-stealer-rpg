@@ -117,7 +117,7 @@ void FPondInk::Telegraphs(const FPondMatch& Match)
     }
     for (const auto& M : R.Storm.Circles)
         Marks.push_back({M.Id, R.Storm.Owner, M.X, M.Z, 0, M.Radius, M.Notice, M.Time, true});
-    const int Focus = R.State != hk::RoundState::Playing ? 0 : R.Storm.Threatens(R.Hero.Pose, .5) ? -1 : R.Threat(.5);
+    const int Focus = R.State != hk::RoundState::Playing ? 0 : R.Watched.Id;
     Warnings.Show(Marks, Now, Match.Frame.FoeAlpha, Match.Frame.SimDt(), Match.Patterned, Focus,
                   R.Hero.Pose.X, R.Hero.Pose.Z, [&](const hk::PondWarnings::Drawn& V) {
         const auto& W = V.Shape;

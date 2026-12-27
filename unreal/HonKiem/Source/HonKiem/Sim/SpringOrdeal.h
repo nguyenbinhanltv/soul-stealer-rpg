@@ -26,6 +26,11 @@ struct SpringOrdeal
     std::vector<Mark> Circles;
     std::vector<bool> Struck;
 
+    void BeginStep()
+    {
+        for (auto& M : Circles) M.Time = std::min(M.Notice, M.Time + TickSeconds);
+    }
+
     bool Threatens(const Body& Hero, double Within) const
     {
         for (const auto& M : Circles)
@@ -92,7 +97,6 @@ struct SpringOrdeal
         }
         for (auto& M : Circles)
         {
-            M.Time = std::min(M.Notice, M.Time + TickSeconds);
             if (!M.Follows || M.Notice - M.Time <= 0.42) continue;
             const double DX = P.X - M.X, DZ = P.Z - M.Z;
             const double Part = std::min(1.0, 9 * TickSeconds / std::max(1e-6, Length(DX, DZ)));
