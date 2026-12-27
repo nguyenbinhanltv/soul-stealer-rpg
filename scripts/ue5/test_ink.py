@@ -1,15 +1,33 @@
 """Guard the shader inputs and conversion before opening the Editor."""
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import digits
 import flame
 import ink
 import signs
 
 
 class BrushTests(unittest.TestCase):
+    def test_original_digit_edges_and_coverage(self):
+        text = digits.fragment()
+        self.assertIn('Texture2DSampleBias(Field, FieldSampler, vUv, -0.6).rg', text)
+        self.assertIn('smoothstep(0.18, 0.62, ink.g)', text)
+        self.assertIn('float4 vTint = float4(U1, U2)', text)
+        self.assertIn('return Brush.paint(', text)
+        self.assertNotRegex(text, r'\b(?:mix|texture2D|vec[234]|gl_FragColor|uniform|discard|varying)\b')
+        atlas = b'probe'
+        data = dict(width=1100, height=128, coverage=[dict(face=1500, edge=1600) for _ in range(11)],
+                    advance=[.55] * 10 + [.52], sha256=hashlib.sha256(atlas).hexdigest())
+        digits.validate(atlas, data)
+        for invalid in [dict(width=1000), dict(sha256='0' * 64), dict(advance=[.55] * 11),
+                        dict(coverage=data['coverage'][:-1] + [dict(face=1300, edge=0)])]:
+            with self.assertRaises(ValueError):
+                digits.validate(atlas, {**data, **invalid})
+
     def test_shader_channels(self):
         arc, sector = ink.fragment('arcs'), ink.fragment('telegraphs')
         for text in (arc, sector):
