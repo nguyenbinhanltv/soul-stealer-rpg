@@ -19,7 +19,8 @@ struct PondDisplay
 
     double Heading = 0, Speed = 0, Turned = 0, Yaw = 0, Lean = 0.42;
     bool Awake = false, Faced = true;
-    std::array<double, 2> Share{-1, -1};
+    static constexpr int Capacity = 6;
+    std::array<double, Capacity> Share{-1, -1, -1, -1, -1, -1};
 
     static double Turn(double From, double To)
     {

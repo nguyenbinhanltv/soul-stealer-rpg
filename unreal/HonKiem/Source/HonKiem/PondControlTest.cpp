@@ -5,6 +5,7 @@
 #include "PondMatch.h"
 #include "PondPose.h"
 #include "Components/PoseableMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 
 bool APondController::TestControls()
 {
@@ -112,6 +113,29 @@ bool APondController::TestControls()
     if (!Match->Start(true)) return false;
     for (int32 I = 0; I < Match->Views.Num(); ++I)
         if (Match->Foes[I]->Mesh->IsVisible() != (I < 2)) return false;
+    auto& Fan = R.Pair->Blades;
+    while (Fan.size() < FPondMatch::Capacity)
+        R.Arsenal.Gain(*R.Pair, R.Hero, R.Random, ++R.LastId);
+    for (int32 Tier = 1; Tier <= 5; ++Tier)
+    {
+        for (auto& B : Fan)
+        {
+            B.Kind = static_cast<hk::BladeKind>(B.Slot % 3);
+            B.Tier = Tier;
+        }
+        if (!Match->Advance(0, 0, false)) return false;
+        for (const auto& B : Fan)
+        {
+            auto* Blade = Match->Blades[B.Slot];
+            if (!Blade->IsVisible() || !Blade->GetStaticMesh() || !Blade->GetRelativeTransform().IsValid()) return false;
+        }
+    }
+    Fan[0].Tier = Fan[3].Tier = 2;
+    Fan[0].PartnerId = Fan[3].Id;
+    Fan[3].PartnerId = Fan[0].Id;
+    if (!R.Arsenal.Finish(*R.Pair) || !Match->Advance(0, 0, false) || Match->Blades[5]->IsVisible()) return false;
+    if (!Match->Start(true) || Match->Blades[2]->IsVisible()) return false;
+    UE_LOG(LogTemp, Display, TEXT("Pond arsenal 6 blades, 5 tiers, merge and reset passed"));
     UE_LOG(LogTemp, Display, TEXT("Pond roster 20 simultaneous, 24 replacements, reset to pair passed"));
     return true;
 }

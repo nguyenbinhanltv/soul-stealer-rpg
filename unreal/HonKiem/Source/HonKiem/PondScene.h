@@ -5,6 +5,7 @@
 #include "PondScene.generated.h"
 
 class UAnimSequence;
+class UStaticMesh;
 class UPondAudio;
 class UMaterialInstanceDynamic;
 class FPondPose;
@@ -50,6 +51,9 @@ private:
 
     UPROPERTY()
     TObjectPtr<UPondAudio> Audio;
+
+    UPROPERTY()
+    TArray<TObjectPtr<UStaticMesh>> BladeForms;
 
     TSharedPtr<FPondInk> Ink;
     TSharedPtr<FPondColors> Colors;

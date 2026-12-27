@@ -131,7 +131,7 @@ void FPondColors::Update(const FPondMatch& Scene, double Time)
 #endif
 }
 
-// Tier 1 slash and pierce only. Both foes in the pond answer to slash.
+// The first spring wave contains only Husks, which answer to slash.
 void FPondColors::PaintSteel(const FPondMatch& Scene, double Dt)
 {
     const auto& R = Scene.Round;
@@ -139,6 +139,13 @@ void FPondColors::PaintSteel(const FPondMatch& Scene, double Dt)
     {
         const int32 I = Blade.Slot;
         auto& L = Lights[I];
+        if (L.Id != Blade.Id)
+        {
+            int32 Found = I + 1;
+            while (Found < FPondMatch::Capacity && Lights[Found].Id != Blade.Id) ++Found;
+            L = Found < FPondMatch::Capacity ? Lights[Found] : FBladeLight{};
+            L.Id = Blade.Id;
+        }
         L.Age += Dt;
         double Glow = 1, Aura = 0;
         switch (Blade.Phase)
@@ -149,7 +156,8 @@ void FPondColors::PaintSteel(const FPondMatch& Scene, double Dt)
         case hk::BladePhase::Recall: Glow = 1.8; Aura = 0.45; break;
         default: break;
         }
-        const bool Answer = I == 0 && R.Target.Id != 0 && Blade.Phase == hk::BladePhase::Orbit;
+        const bool Slash = Blade.Kind == hk::BladeKind::Slash;
+        const bool Answer = Slash && R.Target.Id != 0 && Blade.Phase == hk::BladePhase::Orbit;
         if (Answer && !L.Called) L.Flare = 1;
         L.Called = Answer;
         L.Answer = FMath::Lerp(L.Answer, Answer ? 1.0 : 0.0, 1 - FMath::Exp(-9 * Dt));
@@ -159,8 +167,10 @@ void FPondColors::PaintSteel(const FPondMatch& Scene, double Dt)
         L.Glow = FMath::Lerp(L.Glow, Glow, Ease);
         L.Aura = FMath::Lerp(L.Aura, Aura, Ease);
         const double Forming = 1 - FMath::SmoothStep(0.0, 0.55, L.Age);
-        const auto Color = FLinearColor::FromSRGBColor(I == 0 ? FColor(220, 236, 255) : FColor(91, 155, 255));
-        const double Peak = (L.Glow + Forming + 0.9 * Eager) * (I == 0 ? 0.8 : 1.6);
+        const auto Color = FLinearColor::FromSRGBColor(Slash ? FColor(220, 236, 255) :
+            Blade.Kind == hk::BladeKind::Pierce ? FColor(91, 155, 255) : FColor(47, 208, 140));
+        constexpr double Tiers[] = {0, 1.6, 2.4, 3.2, 4.2, 5.5};
+        const double Peak = (L.Glow + Forming + 0.9 * Eager) * Tiers[Blade.Tier] * (Slash ? 0.5 : 1.0);
         const double Halo = L.Aura + 0.5 * Eager;
         Steel[I].Paint(Color * Peak, Color * Halo, 0);
         // The five title meshes are still fading when these slots are acquired.

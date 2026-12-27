@@ -45,7 +45,9 @@ public:
     FPondPose* Hero = nullptr;
     TArray<FPondPose*> Foes;
     TFunction<FPondPose*()> MoreHusks;
-    UStaticMeshComponent* Blades[2] = {};
+    static constexpr int32 Capacity = hk::PondDisplay::Capacity;
+    UStaticMeshComponent* Blades[Capacity] = {};
+    TFunction<bool(int32, UStaticMeshComponent*, const hk::PondBlade&)> Wear;
     TArray<FPondActorView> Views;
     FPondRoninMotion Motion;
     FVector ActorLocation = FVector::ZeroVector;
@@ -58,13 +60,17 @@ public:
 
 private:
     hk::PondDisplay FanView;
-    double LastRoll[2] = {};
-    FQuat Rotation[2] = {FQuat::Identity, FQuat::Identity};
+    struct FFlight
+    {
+        int32 Id = 0;
+        double Roll = 0;
+        FQuat Rotation = FQuat::Identity;
+    } Flight[Capacity];
     FVector Prior = FVector::ZeroVector;
     double Facing = 0, ActionAge = 0, LastAlpha = 0;
     void AdvanceStep(hk::Input Command, int32 Batch);
     bool DrawHero(double Dt);
     bool BindHusks();
     bool DrawHusks();
-    void DrawBlades(double Dt);
+    bool DrawBlades(double Dt);
 };

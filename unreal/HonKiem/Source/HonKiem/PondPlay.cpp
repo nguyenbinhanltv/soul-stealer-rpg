@@ -50,38 +50,51 @@ bool APondScene::SetupMatch(const TSharedPtr<FJsonObject>& Objects)
     NewMatch->Foes.Add(HuskPose.Get());
     NewMatch->Views.AddDefaulted();
     NewMatch->MoreHusks = [this]() { return AddHusk(); };
-    int32 Slot = 0;
-    for (const TCHAR* Id : {TEXT("blade_slash_1"), TEXT("blade_pierce_1")})
+    for (const TCHAR* Kind : {TEXT("slash"), TEXT("pierce"), TEXT("crush")})
+        for (int32 Index = 1; Index <= 3; ++Index)
+        {
+            const auto Path = Bank->GetStringField(FString::Printf(TEXT("blade_%s_%d"), Kind, Index));
+            if (!Path.StartsWith(TEXT("/Game/Generated/blades/")) || Path.Contains(TEXT(".."))) return false;
+            auto* Asset = LoadObject<UStaticMesh>(nullptr, *Path);
+            if (!Asset) return false;
+            BladeForms.Add(Asset);
+        }
+    for (int32 Slot = 0; Slot < FPondMatch::Capacity; ++Slot)
     {
-        const auto Path = Bank->GetStringField(Id);
-        if (!Path.StartsWith(TEXT("/Game/Generated/blades/")) || Path.Contains(TEXT(".."))) return false;
-        auto* Asset = LoadObject<UStaticMesh>(nullptr, *Path);
-        if (!Asset) return false;
         auto* Part = NewObject<UStaticMeshComponent>(this);
         Part->SetupAttachment(Arena);
         Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Part->SetGenerateOverlapEvents(false);
-        Part->SetStaticMesh(Asset);
+        Part->SetVisibility(false);
         Part->RegisterComponent();
         if (!Part->IsRegistered()) return false;
-        NewMatch->Blades[Slot++] = Part;
-        Parts.Add(Id, Part);
+        NewMatch->Blades[Slot] = Part;
+        Parts.Add(FString::Printf(TEXT("blade%d"), Slot), Part);
     }
-    if (!NewMatch->Start(true)) return false;
-    for (const TCHAR* Id : {TEXT("player"), TEXT("ronin_hat"), TEXT("ronin_sheath"), TEXT("ronin_katana"),
-                            TEXT("ronin_scarf_L"), TEXT("ronin_scarf_R")})
-        if (!Colors->Player.Attach(Cast<UMeshComponent>(Parts.FindRef(Id).Get()))) return false;
-    for (int32 I = 0; I < 2; ++I)
-    {
-        if (!Colors->Steel[I].Attach(NewMatch->Blades[I])) return false;
-        const auto Box = NewMatch->Blades[I]->GetStaticMesh()->GetBoundingBox();
+    NewMatch->Wear = [this](int32 Slot, UStaticMeshComponent* Part, const hk::PondBlade& Blade) {
+        if (Blade.Tier < 1 || Blade.Tier > 5) return false;
+        const int32 Form = static_cast<int32>(Blade.Kind) * 3 + (Blade.Tier - 1) / 2;
+        if (!BladeForms.IsValidIndex(Form)) return false;
+        auto* Asset = BladeForms[Form].Get();
+        if (Asset == Part->GetStaticMesh()) return true;
+        Part->EmptyOverrideMaterials();
+        if (!Part->SetStaticMesh(Asset)) return false;
+        auto& Tint = Colors->Steel[Slot];
+        Tint.Slots.Reset();
+        if (!Tint.Attach(Part)) return false;
+        const auto Box = Asset->GetBoundingBox();
         if (!Box.IsValid || Box.Max.Z <= Box.Min.Z) return false;
-        for (auto* Material : Colors->Steel[I].Slots)
+        for (auto* Material : Tint.Slots)
         {
             Material->SetScalarParameterValue(TEXT("PondBaseZ"), Box.Min.Z);
             Material->SetScalarParameterValue(TEXT("PondSpanZ"), Box.Max.Z - Box.Min.Z);
         }
-    }
+        return true;
+    };
+    if (!NewMatch->Start(true)) return false;
+    for (const TCHAR* Id : {TEXT("player"), TEXT("ronin_hat"), TEXT("ronin_sheath"), TEXT("ronin_katana"),
+                            TEXT("ronin_scarf_L"), TEXT("ronin_scarf_R")})
+        if (!Colors->Player.Attach(Cast<UMeshComponent>(Parts.FindRef(Id).Get()))) return false;
     Colors->Update(*NewMatch, 0);
     Audio = NewObject<UPondAudio>(this);
     if (!Audio->Load(this))
@@ -186,8 +199,9 @@ void APondScene::RunMatch(double Dt)
             Append(Bones, T);
         }
         FString Fan;
-        for (const auto* Part : Match->Blades)
+        for (const auto& Blade : Sim.Pair->Blades)
         {
+            const auto* Part = Match->Blades[Blade.Slot];
             if (!Part || !Part->GetRelativeTransform().IsValid()) return Fail();
             Append(Fan, Part->GetRelativeTransform());
         }
