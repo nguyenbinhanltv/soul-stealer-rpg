@@ -267,7 +267,7 @@ void APondScene::CalcCamera(float DeltaTime, FMinimalViewInfo& View)
         Match->Lens.Shot.Update(hk::PondView::Title, Aspect, 0, 0, {}, {}, false, 0);
     const auto& Camera = Match ? Match->Lens : Base;
     Camera.Frame(Aspect, Eye, Focus, Roll, View.FOV);
-    View.OffCenterProjectionOffset = FVector2D(-Camera.Shot.Aside, 0);
+    View.OffCenterProjectionOffset = FVector2D(Camera.Picture ? 0. : -Camera.Shot.Aside, 0);
     View.Location = WorldPoint(Eye);
     View.Rotation = (WorldPoint(Focus) - View.Location).Rotation();
     View.Rotation.Roll = Roll;

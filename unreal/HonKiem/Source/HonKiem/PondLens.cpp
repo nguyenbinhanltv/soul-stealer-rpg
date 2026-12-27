@@ -11,6 +11,15 @@ void FPondLens::Update(const FPondMatch& Game, double Seconds)
     Tick = R.Tick;
     ShakeScale = Game.ShakeScale;
     const double Dt = FMath::Clamp(Seconds, 0.0, 0.1);
+    if (Picture)
+    {
+        if (Game.Paused && !Game.Intro)
+        {
+            Picture->Update(Dt);
+            return;
+        }
+        Picture.reset();
+    }
     if (Game.Intro)
     {
         DisplayTime += Game.TitleElapsed;
@@ -85,6 +94,16 @@ void FPondLens::Update(const FPondMatch& Game, double Seconds)
 void FPondLens::Frame(double Aspect, FVector& At, FVector& Target, double& Roll, float& Fov) const
 {
     const double Slope = FMath::Tan(FMath::DegreesToRadians(Shot.Field * .5));
+    Fov = static_cast<float>(2 * FMath::RadiansToDegrees(FMath::Atan(Aspect * Slope)));
+    if (Picture)
+    {
+        const auto From = Picture->Eye();
+        const auto& To = Picture->At.Focus;
+        At = FVector(From.X, From.Z, From.Y) * 100;
+        Target = FVector(To.X, To.Z, To.Y) * 100;
+        Roll = 0;
+        return;
+    }
     const auto Wave = [&](int32 Seed) {
         return (FMath::Sin(Time * 41 + Seed * 17) * 0.6 + FMath::Sin(Time * 67 + Seed * 31) * 0.4) * Shake * Shake * ShakeScale;
     };
@@ -94,7 +113,6 @@ void FPondLens::Frame(double Aspect, FVector& At, FVector& Target, double& Roll,
     At = (FVector(Eye.X + Wave(1) * .45, Eye.Z, Eye.Y + Wave(2) * .35) + Kick * ShakeScale) * 100;
     // Three.js rolls around local +Z (backwards), opposite to UE camera roll.
     Roll = -FMath::RadiansToDegrees(Wave(3) * 0.02);
-    Fov = static_cast<float>(2 * FMath::RadiansToDegrees(FMath::Atan(Aspect * Slope)));
 }
 
 void FPondLens::Axes(double Aspect, FVector& Right, FVector& Up, FVector& Ahead) const
