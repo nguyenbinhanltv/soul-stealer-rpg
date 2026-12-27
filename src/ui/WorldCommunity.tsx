@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { complaints, crests, notices, projects, projectGoal, ranks } from '../world/community';
+import { feeQuestions, refundReasons } from '../world/market';
 import { display, memories } from '../world/heritage';
 import { enabled } from '../world/journey';
 import { Button } from './parts/Button';
@@ -34,7 +35,8 @@ export function WorldCommunity({ hero: h, hall: v, send, self }: AdventureProps)
           primary
           onClick={() => {
             confirm('');
-            guild(id);
+            if (id.startsWith('review:')) act(id);
+            else guild(id);
           }}
         >
           Xác nhận · {label}
@@ -282,11 +284,47 @@ export function WorldCommunity({ hero: h, hall: v, send, self }: AdventureProps)
                 <p>
                   {r.id.slice(0, 8)} · {r.target.name} · {complaints[r.reason]}
                 </p>
-                <div className="world-row">
-                  <Button onClick={() => safe('resolve:' + r.id)}>Đóng phiếu</Button>
-                  <Button onClick={() => safe('restrict:' + r.id)}>Hạn chế 24 giờ</Button>
-                  <Button onClick={() => safe('restore:' + r.id)}>Mở lại</Button>
-                </div>
+                {r.review ? (
+                  <>
+                    <p>
+                      Giao dịch {r.review.charge.ref.slice(0, 8)} · Phí {r.review.charge.amount} đồng ·{' '}
+                      {feeQuestions[r.review.question]}
+                    </p>
+                    {r.from === self.id ? (
+                      <p>Cần người khác xử lý phiếu này.</p>
+                    ) : (
+                      <>
+                        {r.review.proposal && r.review.proposal.at + 86400000 >= v.at ? (
+                          <>
+                            <p>Đề nghị hoàn · {refundReasons[r.review.proposal.reason]}</p>
+                            {r.review.proposal.by === self.id ? (
+                              <p>Chờ người duyệt thứ hai</p>
+                            ) : (
+                              ask(
+                                'Duyệt hoàn ' + r.review.charge.amount + ' đồng',
+                                'review:accept:' + r.id + ':' + r.review.proposal.code,
+                              )
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            <p>Đối chiếu giao dịch gốc trước khi đề nghị hoàn.</p>
+                            {refundReasons.map((reason, i) => (
+                              <div key={i}>{ask('Đề nghị · ' + reason, 'review:offer:' + r.id + ':' + i)}</div>
+                            ))}
+                          </>
+                        )}
+                        {ask('Giữ nguyên phí', 'review:reject:' + r.id)}
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <div className="world-row">
+                    <Button onClick={() => safe('resolve:' + r.id)}>Đóng phiếu</Button>
+                    <Button onClick={() => safe('restrict:' + r.id)}>Hạn chế 24 giờ</Button>
+                    <Button onClick={() => safe('restore:' + r.id)}>Mở lại</Button>
+                  </div>
+                )}
               </div>
             ))}
         </>

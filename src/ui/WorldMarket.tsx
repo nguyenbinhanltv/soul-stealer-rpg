@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { fee, finery, goods, minimum, marketLock, weekly, type Good, type Offer } from '../world/market';
+import { fee, feeQuestions, finery, goods, minimum, marketLock, weekly, type Good, type Offer } from '../world/market';
 import { lot, stock } from '../world/workshop';
 import { distance, origin } from '../world/shore';
 import { Button } from './parts/Button';
@@ -321,14 +321,38 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
           )}
           <p className="settings__label">Biên nhận gần đây</p>
           {w.history.map((r, i) => (
-            <p key={i}>
-              {new Date(r.at).toLocaleDateString('vi-VN')} · {r.note} 〈{r.id.slice(0, 8)}〉
-            </p>
+            <div key={i} className="world-recipe">
+              <p>
+                {new Date(r.at).toLocaleDateString('vi-VN')} · {r.note} 〈{r.id.slice(0, 8)}〉
+              </p>
+              {r.charge &&
+                (r.review ? (
+                  <p>{{ open: 'Chờ đối chiếu', closed: 'Đã đối chiếu', refunded: 'Đã hoàn phí' }[r.review]}</p>
+                ) : confirm === r.charge.id ? (
+                  <>
+                    <p>Chọn lý do để gửi yêu cầu kiểm tra phí {r.charge.amount} đồng.</p>
+                    {feeQuestions.map((text, n) => (
+                      <Button
+                        key={n}
+                        onClick={() => {
+                          setConfirm('');
+                          request('review:claim:' + r.charge!.id + ':' + n);
+                        }}
+                      >
+                        {text}
+                      </Button>
+                    ))}
+                    <Button onClick={() => setConfirm('')}>Quay lại</Button>
+                  </>
+                ) : (
+                  <Button onClick={() => setConfirm(r.charge!.id)}>Kiểm tra phí 〈{r.charge.id.slice(0, 6)}〉</Button>
+                ))}
+            </div>
           ))}
           {market.audit && (
             <p>
               Phát {market.audit.issued} · Phí {market.audit.fees} · Ví {market.audit.available} · Giữ {market.audit.held} ·
-              Lệch {market.audit.difference}
+              Hoàn {market.audit.refunds} · Lệch {market.audit.difference}
             </p>
           )}
         </>

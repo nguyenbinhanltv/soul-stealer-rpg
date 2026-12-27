@@ -15,6 +15,8 @@ import type { Client } from 'pg';
 import { blocked, complaints, reachable, social, type Guild, type HallView, type Report } from '../../src/world/community';
 import { requireRule, type Hero } from '../../src/world/build';
 import { teach, retract } from './teaching';
+import { reviewFee, verifyAdjustment } from './reviews';
+import type { Charge, Adjustment } from '../../src/world/market';
 import { scheduled, warAction, expireWars } from './lanternWars';
 import { guildAction, maintainGuilds } from './guilds';
 
@@ -27,6 +29,7 @@ CREATE TABLE IF NOT EXISTS world_hall_log(
  result text NOT NULL, at timestamptz NOT NULL DEFAULT now(), changes jsonb NOT NULL, UNIQUE(actor,request)
 );
 CREATE INDEX IF NOT EXISTS world_hall_time ON world_hall_log(at);
+CREATE UNIQUE INDEX IF NOT EXISTS world_one_refund ON world_hall_log((changes#>>'{adjustment,id}')) WHERE changes?'adjustment';
 `;
 export type Context = { close?: string[]; live?: Presence; dock: string[]; near: string[]; device?: string };
 export type HallData = {
@@ -51,6 +54,9 @@ export class Hall {
   readonly id: string;
   readonly staff: boolean;
   readonly consumed: Record<string, number> = {};
+  readonly sales: import('./economy').Activity[] = [];
+  readonly charges: Charge[] = [];
+  adjustment?: Adjustment;
   readonly recent: boolean;
   constructor(
     public data: HallData,
@@ -137,7 +143,7 @@ export class Hall {
     if (op === 'resolve' || op === 'restrict' || op === 'restore') {
       requireRule(this.staff, 'Cần quyền hỗ trợ và phiên mới');
       const report = data.cases.find((c) => c.id === who);
-      requireRule(report, 'Không còn phiếu này');
+      requireRule(report && !report.review, 'Không còn phiếu này');
       if (op !== 'resolve') this.friends(report.target.id).restricted = op === 'restrict' ? now + 24 * hour : undefined;
       data.cases = data.cases.filter((c) => c !== report);
       return 'Đã xử lý phiếu ' + who.slice(0, 8);
@@ -200,6 +206,7 @@ export class Hall {
       s = this.friends(id);
     requireRule(h.journey?.active, 'Chưa mở tính năng');
     if (cmd === 'read') return '';
+    if (cmd.startsWith('review:')) return reviewFee(this, cmd.slice(7), staffIds());
     if (cmd.startsWith('market:')) return exchange(this, cmd.slice(7));
     if (cmd.startsWith('safe:')) return this.privacy(cmd.slice(5));
     if (cmd.startsWith('teach:remove:')) return teach(this, cmd.slice(6));
@@ -267,7 +274,7 @@ export async function transact(db: Client, req: HallRequest, prepare: (id: strin
     return { changed, view: tx.view(), message: String(prior.result) };
   }
   if (!system && cmd !== 'read') requireRule(tx.get(id).version === req.version, 'Sổ vừa thay đổi, hãy kiểm tra lại');
-  const market = cmd.startsWith('market:') || (system && !!data.exchange);
+  const market = cmd.startsWith('review:accept:') || cmd.startsWith('market:') || (system && !!data.exchange);
   const balances = market ? balance(tx) : undefined;
   const previous = market ? { fees: data.exchange?.fees ?? 0, issued: data.exchange?.issued ?? 0 } : undefined;
   if (!system && market && !['market:cancel:', 'market:trade:cancel:', 'market:drop'].some((v) => cmd.startsWith(v))) {
@@ -275,6 +282,7 @@ export async function transact(db: Client, req: HallRequest, prepare: (id: strin
     requireRule(!totals.difference, 'Sổ đồng đang đối soát · Ngừng lệnh mới');
   }
   const message = tx.perform();
+  if (tx.adjustment) await verifyAdjustment(db, tx.adjustment);
   if (balances) verifyMarket(tx, balances);
   if (cmd !== 'read') {
     for (const [who, p] of people)
@@ -301,6 +309,9 @@ export async function transact(db: Client, req: HallRequest, prepare: (id: strin
             after: market ? c.hero.journey?.wallet?.coins : undefined,
           })),
           previous,
+          charges: tx.charges.length ? tx.charges : undefined,
+          sales: tx.sales.length ? tx.sales : undefined,
+          adjustment: tx.adjustment,
           issued: market ? data.exchange?.issued : undefined,
           fees: market ? data.exchange?.fees : undefined,
         }),

@@ -3,7 +3,7 @@ import { checkWallets } from './world-audit.mjs';
 import assert from 'node:assert/strict';
 import { launch } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
-const f = await launch({ features: 'all' }),
+const f = await launch({ features: 'all', webDir: process.env.HK_WORLD_WEB_DIR }),
   players = [];
 try {
   const db = f.db.connection;
@@ -71,9 +71,19 @@ try {
   assert.equal(a.wallet().coins, 122);
   assert.equal(b.wallet().coins, 50);
   assert.deepEqual(b.hero.journey.bench.supply.ore, { free: 5, bound: 5 });
+  await wait(1100);
+  await a.tap('Sổ ví');
+  await a
+    .btn(/Kiểm tra phí/)
+    .first()
+    .tap();
+  await a.tap('Mức phí không đúng');
+  await until(() => a.wallet().history.some((r) => r.review === 'open'));
+  await a.shot('market-review');
   const audit = await checkWallets(db);
   assert.equal(audit.unbalanced, false);
   assert.equal(audit.fees, 8);
+  assert.equal(audit.index.warning, null);
   console.log('Market and direct trade across two touch browsers OK', audit);
 } catch (e) {
   for (const p of players) {

@@ -22,13 +22,22 @@ export const finery = [
   ['Yên son', 100],
   ['Cờ vân hạc', 150],
 ] as const;
+export const feeQuestions = ['Mức phí không đúng', 'Nghi thu hai lần', 'Đã mất kết nối khi chốt'];
+export const refundReasons = ['Sai biểu phí', 'Thu trùng', 'Lỗi khi chốt'];
+export type Charge = { id: string; ref: string; owner: string; amount: number };
+export type Review = {
+  charge: Charge;
+  question: number;
+  proposal?: { by: string; reason: number; code: string; at: number };
+};
+export type Adjustment = Charge & { caseId: string; proposedBy: string; approvedBy: string; reason: number };
 export type Wallet = {
   coins: number;
   orders: number[];
   job?: { since: number; nodes: number[] };
   cosmetics: number[];
   deal?: string;
-  history: { id: string; at: number; note: string }[];
+  history: { id: string; at: number; note: string; charge?: Charge; review?: 'open' | 'refunded' | 'closed' }[];
 };
 export const purse = (): Wallet => ({ coins: 0, orders: [], cosmetics: [], history: [] });
 export type Listing = Line & {
@@ -57,7 +66,7 @@ export type MarketView = {
   mine?: Deal;
   members: Peer[];
   paused: string[];
-  audit?: { issued: number; fees: number; available: number; held: number; difference: number };
+  audit?: { issued: number; refunds: number; fees: number; available: number; held: number; difference: number };
 };
 export const day = 86400000;
 export const fee = (n: number) => Math.ceil(n / 20);

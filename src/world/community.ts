@@ -40,7 +40,15 @@ export type Guild = {
   stage: number;
   flags: number;
 };
-export type Report = { id: string; at: number; from: string; target: Peer; reason: number; ref?: string };
+export type Report = {
+  id: string;
+  at: number;
+  from: string;
+  target: Peer;
+  reason: number;
+  ref?: string;
+  review?: import('./market').Review;
+};
 export type Friendship = {
   blocks: Peer[];
   muted: string[];

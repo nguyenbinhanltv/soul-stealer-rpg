@@ -22,7 +22,7 @@ import { distance, type Point } from '../../src/world/shore';
 
 export type Presence = Record<string, Point & { epoch: string }>;
 type Trade = Deal & { sessions: string[] };
-export type Exchange = { issued: number; fees: number; sales: Listing[]; deals: Trade[] };
+export type Exchange = { issued: number; refunds?: number; fees: number; sales: Listing[]; deals: Trade[] };
 export const emptyMarket = (): Exchange => ({ issued: 0, fees: 0, sales: [], deals: [] });
 const closed = () => new Set((process.env.WORLD_MARKET_PAUSE ?? '').split(',').filter(Boolean));
 const money = (tx: Hall, id: string) => {
@@ -49,9 +49,11 @@ function item(raw: string, q: string): Line {
   requireRule(goods.includes(good), 'Không được chuyển loại vật phẩm này');
   return { good, n: integer(q, 1, 99) };
 }
-function note(tx: Hall, id: string, ref: string, text: string) {
+function note(tx: Hall, id: string, ref: string, text: string, amount = 0) {
   const w = money(tx, id);
-  w.history.unshift({ id: ref, at: tx.now, note: text });
+  const charge = amount > 0 ? { id: randomUUID(), owner: id, ref, amount } : undefined;
+  if (charge) tx.charges.push(charge);
+  w.history.unshift({ id: ref, at: tx.now, note: text, charge });
   w.history.length = Math.min(w.history.length, 24);
 }
 function debit(tx: Hall, id: string, n: number) {
@@ -108,6 +110,15 @@ function settle(tx: Hall, sale: Listing, refund = false) {
     seller = sale.seller.id,
     buyer = sale.leader;
   x.sales = x.sales.filter((s) => s !== sale);
+  tx.sales.push({
+    kind: !buyer || refund ? 'returned' : 'sold',
+    ref: sale.id,
+    good: sale.good,
+    n: sale.n,
+    price: sale.price,
+    seller,
+    buyer,
+  });
   if (!buyer || refund) {
     if (buyer) {
       money(tx, buyer).coins += sale.price;
@@ -122,7 +133,7 @@ function settle(tx: Hall, sale: Listing, refund = false) {
   money(tx, seller).coins += net;
   x.fees += cost;
   move(tx, buyer, sale, 1);
-  note(tx, seller, sale.id, 'Bán ' + stock[sale.good] + ' · +' + net + ' đồng · phí ' + cost);
+  note(tx, seller, sale.id, 'Bán ' + stock[sale.good] + ' · +' + net + ' đồng · phí ' + cost, cost);
   note(tx, buyer, sale.id, 'Nhận ' + sale.n + ' ' + stock[sale.good] + ' · −' + sale.price + ' đồng');
   return 'Đã mua ' + sale.n + ' ' + stock[sale.good];
 }
@@ -167,7 +178,7 @@ const held = (x: Exchange) =>
 export function balance(tx: Hall) {
   const x = tx.data.exchange ?? emptyMarket(),
     supply: Record<string, number> = {};
-  let coins = held(x) + x.fees - x.issued;
+  let coins = held(x) + x.fees - x.issued - (x.refunds ?? 0);
   for (const good of goods) supply[good] = 0;
   for (const p of tx.people.values()) {
     const j = p.hero.journey;
@@ -196,7 +207,15 @@ export async function auditMarket(db: Client, x: Exchange) {
   );
   const available = Number(entry.available),
     escrow = held(x);
-  return { issued: x.issued, fees: x.fees, held: escrow, available, difference: available + escrow + x.fees - x.issued };
+  const refunds = x.refunds ?? 0;
+  return {
+    issued: x.issued,
+    refunds,
+    fees: x.fees,
+    held: escrow,
+    available,
+    difference: available + escrow + x.fees - x.issued - refunds,
+  };
 }
 function deal(tx: Hall, x: Exchange, args: string[]) {
   const { id, now } = tx,
@@ -264,6 +283,7 @@ function deal(tx: Hall, x: Exchange, args: string[]) {
           d.members[1 - index].name +
           ' · phí ' +
           (incoming.coins ? fee(incoming.coins) : d.gifts[index].fee),
+        incoming.coins ? fee(incoming.coins) : d.gifts[index].fee,
       );
     });
     x.deals = x.deals.filter((order) => order !== d);
@@ -391,7 +411,8 @@ export function exchange(tx: Hall, cmd: string) {
       revision: 1,
     };
     x.sales.push(listing);
-    note(tx, id, listing.id, 'Đăng ' + stock[line.good] + ' · −2 đồng');
+    tx.sales.push({ kind: 'listed', ref: listing.id, good: line.good, price, n: line.n, seller: id });
+    note(tx, id, listing.id, 'Đăng ' + stock[line.good] + ' · −2 đồng', 2);
     return 'Đã giữ lô trong 24 giờ';
   }
   const l = x.sales.find((s) => s.id === a);
