@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { freshHero } from '../../src/world/build';
 import { features, unlock } from '../../src/world/journey';
-import { passage, ticketFor, type Ticket } from '../../src/world/runs';
+import { passage, spoils, ticketFor, type Ticket } from '../../src/world/runs';
 import { distance, origin, type Point } from '../../src/world/shore';
 import { HZ, key } from '../../src/world/protocol';
 import { Encounter } from '../../server/world/encounter';
@@ -31,8 +31,12 @@ function play(stage: number, count = 1) {
   const r = new Encounter(spec(stage, ids), 0),
     z = r.zone;
   const people = ids.map((id, i) => z.join(id, hero(), { x: i - 1, z: 33 }));
-  for (let t = 0; t < 120 * HZ && !r.won && people.some((p) => !p.dead); t++) {
+  let shields = 0,
+    shielded = false;
+  for (let t = 0; t < 240 * HZ && !r.won && people.some((p) => !p.dead); t++) {
     const v = r.view();
+    if (v.shield && !shielded) shields++;
+    shielded = v.shield;
     for (const [i, p] of people.entries()) {
       if (p.dead) continue;
       p.lastInput = z.t;
@@ -56,16 +60,19 @@ function play(stage: number, count = 1) {
     }
     z.step();
   }
-  return { r, z, people };
+  return { r, z, people, shields };
 }
 for (let i = 0; i < 5; i++)
   it('clears encounter ' + i + ' with starter equipment and real input', () => {
-    const { r, z, people } = play(i);
+    const { r, z, people, shields } = play(i);
     expect(r.won, JSON.stringify([r.view(), r.enemies.map((m) => m.hp), people.map((p) => [p.x, p.z, p.hp]), z.t])).toBe(
       true,
     );
     expect(r.earned()).toEqual(['0']);
     expect(r.proof()['0'].ticks).toBe(z.t);
+    expect(shields).toBe([3, 3, 3, 2, 2][i]);
+    // Twenty-four tu vi may not come faster than the best hunting route plus ten percent.
+    expect((spoils(false).xp * 3600) / (z.t / HZ + 8)).toBeLessThan(1122);
     if (i <= 1) expect(r.proof()['0'].solved).toBe(true);
     if (i === 4) expect(r.proof()['0'].defended).toBe(true);
     expect(z.settlements).toHaveLength(0);
@@ -76,6 +83,16 @@ for (let i = 0; i < 5; i++)
     expect(r.won, JSON.stringify([r.view(), r.enemies.map((m) => m.hp), people.map((p) => p.hp)])).toBe(true);
     expect(r.earned().length).toBe(4);
   });
+it('keeps the first vow when the last guardian raises its shield again', () => {
+  const { r } = play(4);
+  expect(r.ending).toBe('boat');
+  const again = new Encounter(spec(4), 0);
+  const p = again.zone.join('a', hero(), { x: 0, z: 33 });
+  again.choose(p, 'bell');
+  expect(again.ending).toBeUndefined();
+  r.choose(p, 'bell');
+  expect(r.ending).toBe('boat');
+});
 it('locks scaling and gives personal credit for active participants', () => {
   for (let n = 2; n <= 4; n++) {
     const { r } = play(1, n);

@@ -1,0 +1,103 @@
+/** Time every dungeon guardian with the live rules and compare its income with a manual hunt.
+ * Offline and single threaded. The bot guards on time, so a person needs longer than this. */
+import { strict as assert } from 'node:assert';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { createServer } from 'vite';
+
+const loader = await createServer({
+  configFile: false,
+  server: { middlewareMode: true, watch: null, hmr: false },
+  optimizeDeps: { noDiscovery: true },
+});
+const [{ Encounter }, { freshHero, recipes }, { unlock, features }, { expeditions, spoils }, { HZ, key }, { distance }] =
+  await Promise.all(
+    [
+      '/server/world/encounter.ts',
+      ...['build', 'journey', 'runs', 'protocol', 'shore'].map((f) => '/src/world/' + f + '.ts'),
+    ].map((f) => loader.ssrLoadModule(f)),
+  ).finally(() => loader.close());
+
+// Fastest solo route in docs/mmorpg/playtest.md, in tu vi per hour. A dungeon may pay at most ten percent more.
+const route = 1020;
+const limit = route * 1.1;
+// Menu, ready check and the walk back to the dummy or the boat between two guardians.
+const pause = 8;
+
+function hero(mature) {
+  const h = freshHero('An');
+  unlock(h, [...features], 0);
+  h.quests.push('warden', 'lake', 'kiln');
+  if (!mature) return h;
+  h.xp = 108000;
+  h.rootKnown = true;
+  h.owned = Object.keys(recipes);
+  h.mastery = { slash: 960, pierce: 960, crush: 960 };
+  Object.assign(h.presets[0], { root: 'focus', weapon: 'sun', charm: 'coal' });
+  unlock(h, [...features], 0);
+  for (const item of h.journey.bench.items) item.level = 9;
+  return h;
+}
+function fight(kind, step, { mature, hard, size, seed }) {
+  const members = Array.from({ length: size }, (_, i) => 'p' + i);
+  const room = new Encounter({ id: 'measure', v: 1, kind, step, hard, seed, members, expires: Infinity }, 0);
+  const z = room.zone;
+  const people = members.map((id, i) => z.join(id, hero(mature), { x: i - (size - 1) / 2, z: 33 }));
+  while (!room.won && z.t < room.deadline && people.some((p) => !p.dead)) {
+    const v = room.view();
+    for (const [i, p] of people.entries()) {
+      if (p.dead) continue;
+      p.lastInput = z.t;
+      const alive = room.enemies.filter((e) => e.hp > 0);
+      const boss = alive.find((e) => v.hint.includes(e.name)) ?? alive[0];
+      let to = boss;
+      if (v.shield) {
+        const next = v.marks.filter((m) => !m.done);
+        if (next.length) to = next[room.stage === 1 || room.stage === 3 ? i % next.length : 0];
+        if (v.choice) room.choose(p, 'boat');
+      }
+      const d = distance(p, to),
+        running = d > (to === boss ? 1.8 : 0.45);
+      const guard = room.enemies.some((m) => m.warn > z.t && m.warn - z.t <= 6);
+      const strike = room.stage === 2 && v.shield && v.marks[0].done && !running;
+      p.input = {
+        x: running ? (to.x - p.x) / d : 0,
+        z: running ? (to.z - p.z) / d : 0,
+        keys: guard || strike ? key.slash : !v.shield && z.t >= p.cast ? key.cast : 0,
+      };
+    }
+    z.step();
+  }
+  return { won: room.won, seconds: z.t / HZ, down: people.filter((p) => p.dead).length };
+}
+
+const rows = [];
+for (const [kind, spec] of Object.entries(expeditions))
+  for (const hard of [false, true])
+    for (const mature of [false, true])
+      for (const size of [1, 4]) {
+        const bosses = spec.bosses.map((_, step) => {
+          const tries = [1, 2, 3, 4].map((seed) => fight(kind, step, { mature, hard, size, seed }));
+          const seconds = tries.map((t) => t.seconds).sort((a, b) => a - b);
+          return { won: tries.filter((t) => t.won).length, seconds: Math.round((seconds[1] + seconds[2]) / 2) };
+        });
+        const time = bosses.reduce((n, b) => n + b.seconds + pause, 0);
+        const { xp, ash } = spoils(hard);
+        rows.push({
+          kind,
+          hard,
+          build: mature ? 'mature' : 'starter',
+          size,
+          seconds: bosses.map((b) => b.seconds).join(' '),
+          won: bosses.map((b) => b.won + '/4').join(' '),
+          xpHour: Math.round((bosses.length * xp * 3600) / time),
+          ashHour: Math.round((bosses.length * ash * 3600) / time),
+        });
+      }
+console.table(rows);
+mkdirSync('artifacts/world-play', { recursive: true });
+writeFileSync('artifacts/world-play/dungeons.json', JSON.stringify({ route, pause, rows }, null, 1));
+for (const r of rows)
+  assert(r.xpHour <= limit, [r.kind, r.hard ? 'hard' : 'story', r.build, r.size, r.xpHour + ' > ' + limit].join(' '));
+for (const r of rows.filter((r) => !r.hard && r.size === 1))
+  assert(!/0\/4/.test(r.won), r.kind + ' story cannot be finished alone with the ' + r.build + ' set');
+console.log('Dungeon income stays within ten percent of the fastest hunt');

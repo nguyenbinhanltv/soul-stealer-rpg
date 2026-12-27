@@ -57,6 +57,7 @@ export type RunView = {
   alive: number;
   choice?: boolean;
 };
+export const spoils = (hard: boolean) => (hard ? { xp: 36, ash: 7 } : { xp: 24, ash: 5 });
 export const ticketFor = (h: Hero, kind: Dungeon, now: number) => {
   const t = h.journey?.runs?.tickets[kind];
   return t && t.v === 1 && t.expires > now ? t : undefined;
@@ -78,8 +79,7 @@ export function passage(h: Hero, id: string, e: Passage) {
   if (!e.earned.includes(id)) return 'Chưa đủ công · Giữ điểm lưu trước ải';
   echoRun(h, id, e, Date.now());
   const last = t.step === spec.bosses.length - 1;
-  const xp = t.hard ? 36 : 24,
-    ash = t.hard ? 7 : 5;
+  const { xp, ash } = spoils(t.hard);
   h.xp += xp;
   h.ash += ash;
   if (last) {

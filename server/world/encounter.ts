@@ -15,6 +15,10 @@ const sigil = (label: string, x: number, z: number): Rune => ({ x: x + court.x, 
 const inside = (p: Point, r: Point) => distance(p, r) <= 1.9;
 const living = (p: Fighter) => p.session && !p.dead && p.hp > 0;
 type Work = { beats: Set<number>; last: number; solved: boolean };
+// A guardian shields itself again at these shares of its health, with the marks in another place each time.
+const guards = [[2 / 3, 1 / 3], [2 / 3, 1 / 3], [2 / 3, 1 / 3], [], [1 / 2]];
+// Set with scripts/verify/world-dungeons.mjs, so that repeating a dungeon never outpaces a hunt.
+const vigour = [5300, 6900, 5200, 3200, 7700];
 // Rooms have their own actors, projectiles and contribution ledger. The public shore never advances their enemies.
 export class Encounter implements Challenge {
   readonly zone: Zone;
@@ -64,7 +68,7 @@ export class Encounter implements Challenge {
     this.stage = ticket.kind === 'kiln' ? ticket.step : ticket.step + 2;
     this.boss = spec.bosses[ticket.step];
     const n = ticket.members.length;
-    const max = Math.round([730, 1050, 1100, 780, 1600][this.stage] * (1 + 0.66 * (n - 1)) * (ticket.hard ? 1.55 : 1));
+    const max = Math.round(vigour[this.stage] * (1 + 0.9 * (n - 1)) * (ticket.hard ? 1.55 : 1));
     const twin = this.stage === 3;
     for (let i = 0; i < (twin ? 2 : 1); i++) {
       const enemy = z.spawn(this.stage === 0 || i === 1 ? 'brute' : 'warden', {
@@ -80,11 +84,12 @@ export class Encounter implements Challenge {
   }
   private reset() {
     const sign = (this.ticket.seed + this.phase) % 2 ? 1 : -1;
+    const turned = this.phase % 2 === 1;
     const glyphs = [
-      [sigil('Trụ than', 0, 3)],
-      [sigil('Van tây', -5, 2), sigil('Van đông', 5, 2)],
-      [sigil('Thuyền', -4 * sign, 4), sigil('Neo', 4 * sign, 0)],
-      [sigil('Đèn tây', -6, 1), sigil('Đèn đông', 6, 1)],
+      [sigil('Trụ than', this.phase ? 4 * sign : 0, 3)],
+      turned ? [sigil('Van bắc', 0, -5), sigil('Van nam', 0, 5)] : [sigil('Van tây', -5, 2), sigil('Van đông', 5, 2)],
+      [sigil('Thuyền', -4 * sign, turned ? -3 : 4), sigil('Neo', 4 * sign, turned ? 3 : 0)],
+      turned ? [sigil('Đèn bắc', 0, -5), sigil('Đèn nam', 0, 6)] : [sigil('Đèn tây', -6, 1), sigil('Đèn đông', 6, 1)],
       [sigil('Nước', -4 * sign, 4), sigil('Lửa', 5 * sign, 1), sigil('Băng', 0, -4)],
     ];
     this.marks = glyphs[this.stage];
@@ -115,7 +120,8 @@ export class Encounter implements Challenge {
     for (const p of this.zone.people.values()) if (living(p)) p.hp = Math.min(p.max, p.hp + (this.ticket.hard ? 10 : 32));
   }
   choose(p: Fighter, choice: string) {
-    if (this.stage !== 4 || this.lights < 3 || this.opened || !living(p) || !['boat', 'bell'].includes(choice)) return;
+    if (this.stage !== 4 || this.ending || this.lights < 3 || this.opened || !living(p)) return;
+    if (!['boat', 'bell'].includes(choice)) return;
     this.ending = choice;
     this.record(p.id, true);
     this.expose();
@@ -150,7 +156,9 @@ export class Encounter implements Challenge {
       if (this.stage === 3 && this.lights === 2) this.state = 'Đỡ hoặc lướt qua đòn báo đỏ';
       if (this.stage === 4) {
         this.state = ['', 'Tới Lửa', 'Tới Băng', 'Chọn giữ thuyền hoặc phá chuông'][this.lights];
-        if (this.lights === 3) this.litAt = 0;
+        // The vow is made once. The second shield only asks for the three seals again.
+        if (this.lights === 3 && this.ending) this.expose();
+        else if (this.lights === 3) this.litAt = 0;
       }
     }
   }
@@ -192,13 +200,16 @@ export class Encounter implements Challenge {
       damage += hit.power;
       this.record(hit.from.id);
     }
-    const floor = this.phase === 0 && this.stage !== 3 && this.stage !== 4 ? Math.floor(m.max * 0.5) : 0;
-    if (floor && m.hp - damage <= floor) {
+    const floor = Math.floor(m.max * (guards[this.stage][this.phase] ?? 0));
+    const dealt = Math.min(m.hp - floor, damage);
+    // The last of the twins has to be uncovered with the lanterns once more.
+    const widowed = this.stage === 3 && !this.phase && m.hp <= damage;
+    if (widowed) this.turn = 1 - this.turn;
+    if (widowed || (floor && m.hp - damage <= floor)) {
       this.phase++;
       this.reset();
     }
-    if (this.stage === 3 && m.hp <= damage) this.switchAt = 0;
-    return Math.min(m.hp - floor, damage);
+    return dealt;
   }
   get won() {
     return this.enemies.every((m) => m.hp <= 0);
