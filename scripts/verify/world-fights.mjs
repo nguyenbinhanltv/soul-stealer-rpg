@@ -12,6 +12,8 @@ import { distance } from '../../src/world/shore.ts';
 const f = await launch({ features: 'all' });
 const report = [];
 const lanes = [];
+/** Tu vi for each guardian of the story difficulty, as in src/world/runs.ts. */
+const pay = { kiln: [20, 28], palace: [20, 26, 26] };
 /** A swordsman in the middle of the year of play the dungeons were balanced for. */
 const build = {
   xp: 108000,
@@ -131,7 +133,7 @@ async function lane(kind, from, to) {
     await until(() => p.hero.version > before.version && p.hero.xp > before.xp, boss + ' gave nothing');
     const last = step === count - 1,
       ticket = p.hero.journey.runs.tickets[kind];
-    assert.equal(p.hero.xp - before.xp, 24);
+    assert.equal(p.hero.xp - before.xp, pay[kind][step]);
     assert.equal(p.hero.ash - before.ash, 5);
     if (last) assert(!ticket && p.hero.journey.runs.clears[kind] === 1 && p.hero.quests.includes(kind));
     else assert(ticket.step === step + 1 && ticket.expires - Date.now() > 71 * 3600000);

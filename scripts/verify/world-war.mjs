@@ -63,10 +63,15 @@ try {
         await p.tap('Chiến bang');
       };
       p.close = async () => {
-        while (await p.page.locator('.world-panel').isVisible()) {
-          await p.page.locator('.world-panel .settings__foot button').tap();
-          // The last page fades out, and one on the way back stays.
-          await p.page.locator('.world-panel').waitFor({ state: 'detached', timeout: 700 }).catch(() => {});
+        const panel = p.page.locator('.world-panel');
+        for (let tries = 0; await panel.isVisible(); tries++) {
+          assert(tries < 10, 'The page does not close');
+          // The last page fades out and takes no more taps, and one on the way back stays.
+          await panel
+            .locator('.settings__foot button')
+            .tap({ timeout: 1000 })
+            .catch(() => {});
+          await panel.waitFor({ state: 'detached', timeout: 700 }).catch(() => {});
         }
       };
       players[i] = p;
@@ -103,7 +108,8 @@ try {
   // Only the first guild walks to its lamp. The other one stays where nothing counts.
   const lamp = a.frame.duel.lights[0];
   await a.page.keyboard.down('d');
-  await until(() => Math.abs(a.self.x - lamp.x) < 2.6, 'lamp not reached', 6000, 16);
+  // The lamp counts whoever stands within three metres of it, on both axes together.
+  await until(() => Math.hypot(a.self.x - lamp.x, a.self.z - lamp.z) < 2.6, 'lamp not reached', 6000, 16);
   await a.page.keyboard.up('d');
   await until(() => a.frame.duel.score[0] > 0, 'no point', 15000);
   await Promise.all([a.shot('war-lamp'), c.shot('war-lamp-568'), d.shot('war-lamp-390')]);

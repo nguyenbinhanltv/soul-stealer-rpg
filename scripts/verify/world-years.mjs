@@ -616,12 +616,12 @@ for (const name of names) {
 }
 mkdirSync('artifacts/world-play', { recursive: true });
 writeFileSync(
-  'artifacts/world-play/years' + (values.only ? '-' + parseInt(values.only) : '') + '.json',
+  'artifacts/world-play/years' + (values.only ? '-' + Object.keys(profiles).indexOf(values.only) : '') + '.json',
   JSON.stringify({ days, seeds, killsPerMinute, bladeShare, dungeonMinutes, table, lives }, null, 1),
 );
-// Sittings in a row without anything new, in any life. Twenty seeds stayed at or below 17, 12, 5 and 4.
+// Sittings in a row without anything new, in any life. Twenty seeds stayed at or below 18, 11, 5 and 4.
 if (days <= 365)
-  for (const [name, most] of Object.entries({ '10 phút': 20, '20 phút': 15, '40 phút': 7, '60 phút': 6 }))
+  for (const [name, most] of Object.entries({ '10 phút': 20, '20 phút': 13, '40 phút': 7, '60 phút': 6 }))
     for (const l of lives.filter((l) => l.name === name))
       assert(l.longest <= most, name + ', seed ' + l.seed + ': ' + l.longest + ' sittings in a row without anything new');
 console.log('Simulated ' + lives.length + ' years. No real player is in these numbers.');
