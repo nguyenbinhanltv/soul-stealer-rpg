@@ -1,5 +1,6 @@
 #include "PondInk.h"
 #include "PondMatch.h"
+#include "PondLotusView.h"
 
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInterface.h"
@@ -20,10 +21,10 @@ double Fraction(int32 N)
 }
 }
 
-bool FPondInkLayer::Setup(AActor* Owner, USceneComponent* Root, const TCHAR* Asset, int32 Order)
+bool FPondInkLayer::Setup(AActor* Owner, USceneComponent* Root, const TCHAR* Asset, int32 Order, bool bMasked)
 {
     auto* Material = LoadObject<UMaterialInterface>(nullptr, Asset);
-    if (!Material || Material->GetBlendMode() != BLEND_AlphaComposite) return false;
+    if (!Material || Material->GetBlendMode() != (bMasked ? BLEND_Masked : BLEND_AlphaComposite)) return false;
     Mesh = NewObject<UProceduralMeshComponent>(Owner);
     Owner->AddInstanceComponent(Mesh);
     Mesh->SetupAttachment(Root);
@@ -79,6 +80,8 @@ void FPondInkLayer::Flush()
 
 bool FPondInk::Setup(AActor* Owner, USceneComponent* Arena)
 {
+    Lotuses = MakeShared<FPondLotusView>();
+    if (!Lotuses->Setup(Owner, Arena)) return false;
     Figures.Reserve(26);
     Showers.Reserve(24);
     Marks.Reserve(4);
@@ -258,7 +261,8 @@ void FPondInk::Glint(FVector At, double Size, double Light, double Cover, double
 void FPondInk::Update(const FPondMatch& Match)
 {
     const int32 Tick = Match.Round.Tick;
-    if (Tick < LastTick)
+    const bool Restart = Tick < LastTick;
+    if (Restart)
     {
         Figures.Reset();
         Showers.Reset();
@@ -292,6 +296,7 @@ void FPondInk::Update(const FPondMatch& Match)
         }
         if (Age >= 0) DrawStroke(A, Age);
     }
+    Lotuses->Show(Match, Previous, Now, Restart);
     Telegraphs(Match);
     DrawLock(Match, Now - Previous);
     DrawHits();

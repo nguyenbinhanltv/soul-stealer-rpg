@@ -8,6 +8,7 @@ class AActor;
 class USceneComponent;
 class UProceduralMeshComponent;
 class FPondMatch;
+class FPondLotusView;
 struct FPondSignal;
 
 // Arena coordinates are web X,Z,Y in metres until vertices reach the component.
@@ -20,7 +21,7 @@ struct FPondInkLayer
     TArray<int32> Indices;
     int32 Count = 0;
 
-    bool Setup(AActor* Owner, USceneComponent* Root, const TCHAR* Asset, int32 Order);
+    bool Setup(AActor* Owner, USceneComponent* Root, const TCHAR* Asset, int32 Order, bool bMasked = false);
     void Reset();
     void Vertex(FVector P, FVector2D U0, FVector2D U1, FVector2D U2, FVector2D U3, FColor Tint);
     void Quad(int32 K, int32 Row = 2);
@@ -73,6 +74,7 @@ private:
     void Impact(const FPondSignal& Cue);
     void DrawHits();
     void Streak(FVector At, FVector Along, double Width, double Light, double Cover, FColor Tint);
+    TSharedPtr<FPondLotusView> Lotuses;
     FPondInkLayer Arcs, Sectors, Sparks, Aim;
     hk::PondReticle Reticle;
     void DrawLock(const FPondMatch& Match, double Dt);

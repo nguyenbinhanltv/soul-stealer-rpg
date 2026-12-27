@@ -68,3 +68,9 @@ Trên Mac Development, thêm `-HonKiemWaveInterface` vào `-HonKiemWaveCapture -
 Sau khi chuẩn bị sân hồ, dùng `pnpm exec playwright install chromium` nếu máy chưa có Chromium của Playwright, hoặc đặt `CHROMIUM` trỏ đến tệp thực thi tương thích. `python3 scripts/ue5/lotus.py --install` chạy trực tiếp `drawSigns()` và `petalShape()` của dự án trong trang cục bộ chặn truy cập mạng. Đầu vào được đối chiếu mốc `09d97f4`. Hình và lưới được sinh cục bộ trong vùng đệm trước khi chuyển vào `Content/PondLotus`. Công cụ từ chối thay thế thư mục đích.
 
 Đã lấy lưới 63 đỉnh, 96 tam giác và atlas 11 ô, mỗi ô 128 × 128. Các kênh đỏ và xanh lá lưu nét và quầng của từng biểu tượng. Vật liệu cánh sen, vòng chọn trên nước và dấu hiệu phía trên đã qua cook Metal SM5 của UE 5.6.1 trên M4, 0 lỗi và 0 cảnh báo trong tổng kết cook. Việc dựng nguyên liệu này chưa kiểm tra chuyển động.
+
+### Mở, nhận và khép sen
+
+`scripts/ue5/native/lotus.check.mjs` đọc các thuộc tính instance trực tiếp trên ba đối tượng được `createLotuses` của web dựng. Đã so 240 khung ở 60 Hz bao gồm các cánh nở lệch nhau, vòng tiến độ, lúc chọn Hồn Hỏa, dấu hiệu về ngực rồi sau lưng và hai hoa còn lại chìm xuống. Các trường kiểm tra gồm vị trí, hướng, kích thước, độ tan, sức sáng và chỉ số biểu tượng, sai số tuyệt đối dưới 0,000002. Bài này mô phỏng hai điểm neo cố định.
+
+Đã chạy Mac M4 Development bằng binary liên kết lại, dữ liệu cook Metal SM5. Tại tick 1.140 trong băng U01 ghi nhận 4.347 đỉnh và 19.872 chỉ số cho 69 cánh, 12 đỉnh vòng chọn, 12 đỉnh biểu tượng và cả `socket_chest` lẫn `socket_back`. Đã xem trong cửa sổ WebKit đặt trên Metal. Phép đo không so màu từng pixel hoặc số hạt nước ngẫu nhiên.
