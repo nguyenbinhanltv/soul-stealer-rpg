@@ -2,6 +2,7 @@
 #include "PondMatch.h"
 #include "PondLotusView.h"
 #include "PondBambooView.h"
+#include "PondMyriadView.h"
 
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInterface.h"
@@ -83,6 +84,8 @@ bool FPondInk::Setup(AActor* Owner, USceneComponent* Arena)
 {
     Bamboo = MakeShared<FPondBambooView>();
     if (!Bamboo->Setup(Owner, Arena)) return false;
+    Myriad = MakeShared<FPondMyriadView>();
+    if (!Myriad->Setup(Owner, Arena)) return false;
     Lotuses = MakeShared<FPondLotusView>();
     if (!Lotuses->Setup(Owner, Arena)) return false;
     Figures.Reserve(26);
@@ -310,6 +313,7 @@ void FPondInk::Update(const FPondMatch& Match)
     DrawHits();
     DrawFire(Match);
     DrawSigns(Match, Previous, Restart);
+    Myriad->Show(Match, Previous, Now, Restart);
     for (const auto& Soul : Match.Round.Souls)
     {
         const FVector At(Soul.X, Soul.Z, Soul.Y);
