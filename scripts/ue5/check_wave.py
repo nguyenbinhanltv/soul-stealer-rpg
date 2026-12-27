@@ -44,11 +44,42 @@ def stage(diagnostics):
     return target
 
 
-def verify(log, metal=False, second=False):
+FULL = {
+    'ordinary': (77, 885, 130., 97, 4, 664569306, 1405, 5603, 23),
+    'call': (75, 860, 125.25, 100, 3, 1743993355, 1354, 5478, 45),
+}
+
+
+def milestones(call):
+    events = ['109 waveStart', '1059 waveClear', '1296 waveStart', '1956 intentReady']
+    if call:
+        events += ['1957 myriad', '2001 myriadRise', '2121 myriadGather', '2163 myriadFall']
+    end = 2508 if call else 2615
+    return [*events, f'{end} waveClear', f'{end} ordeal', f'{end+224} skyfall',
+            f'{end+330} skyfall', f'{end+487} skyfall', f'{end+487} ordealPassed',
+            '3308 waveStart' if call else '3487 waveStart']
+
+
+def verify(log, metal=False, second=False, full=False, call=False):
     if re.search(r'Fatal error|Assertion failed|Ensure condition failed|: Error:', log, re.I):
         raise ValueError('engine error during wave')
     if metal and not re.search(r'LogMetal: Display:\s+Device ID:\s+\d+', log):
         raise ValueError('Metal device missing')
+    if sum((second, full, call)) > 1:
+        raise ValueError('choose a single run')
+    totals = re.findall(r'LogTemp: Display: Pond full ([^\r\n]+)', log)
+    beats = re.findall(r'LogTemp: Display: Pond milestone ([^\r\n]+)', log)
+    if full or call:
+        key = 'call' if call else 'ordinary'
+        kills, points, hp, souls, fan, rng, draws, dealt, taken = FULL[key]
+        expected = (f'{key} tick 3600 wave 3 kills {kills} points {points} hp {hp:.2f} souls {souls} '
+                    f'fan {fan} rng {rng} draws {draws} dealt {dealt} taken {taken} passed 1')
+        if beats != milestones(call) or totals != [expected] or 'Pond wave tick' in log:
+            raise ValueError('divergent 3600-tick milestones or result')
+        return dict(run=key, tick=3600, wave=3, kills=kills, points=points, hp=hp, souls=souls,
+                    blades=fan, rng=rng, draws=draws, dealt=dealt, taken=taken)
+    if beats or totals:
+        raise ValueError('unexpected long replay')
     rows = re.findall(r'LogTemp: Display: (Pond wave [^\r\n]+)', log)
     pattern = SECOND if second else SUMMARY
     result = pattern.fullmatch(rows[0]) if len(rows) == 1 else None
@@ -82,9 +113,14 @@ if __name__ == '__main__':
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--stage', type=Path, help='HonKiem/Saved/Diagnostics folder')
     mode.add_argument('--log', type=Path, help='Development -HonKiemWaveCapture log')
-    parser.add_argument('--second', action='store_true', help='verify -HonKiemSecondWave')
+    parser.add_argument('--metal', action='store_true', help='require a Metal device in the log')
+    workload = parser.add_mutually_exclusive_group()
+    workload.add_argument('--full', action='store_true', help='verify -HonKiemFullTape')
+    workload.add_argument('--call', action='store_true', help='verify -HonKiemCallTape with a single extra X')
+    workload.add_argument('--second', action='store_true', help='verify -HonKiemSecondWave')
     args = parser.parse_args()
     if args.stage:
         print(stage(args.stage))
     else:
-        print(verify(args.log.read_text(encoding='utf-8', errors='replace'), second=args.second))
+        print(verify(args.log.read_text(encoding='utf-8', errors='replace'), metal=args.metal,
+                     second=args.second, full=args.full, call=args.call))

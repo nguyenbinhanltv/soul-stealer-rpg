@@ -36,6 +36,20 @@ class PondLaunchTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify(bad, metal=True)
 
+    def test_full_tape_and_changed_input_are_distinct(self):
+        beats = ('109 waveStart', '1059 waveClear', '1296 waveStart', '1956 intentReady',
+                 '2615 waveClear', '2615 ordeal', '2839 skyfall', '2945 skyfall', '3102 skyfall',
+                 '3102 ordealPassed', '3487 waveStart')
+        log = ''.join(f'LogTemp: Display: Pond milestone {b}\n' for b in beats)
+        log += ('LogTemp: Display: Pond full ordinary tick 3600 wave 3 kills 77 points 885 hp 130.00 '
+                'souls 97 fan 4 rng 664569306 draws 1405 dealt 5603 taken 23 passed 1\n')
+        self.assertEqual(verify(log, full=True)['tick'], 3600)
+        for bad in (log * 2, log.replace('2945', '2946'), log.replace('1405', '1406'), log.replace('taken 23', 'taken 24')):
+            with self.assertRaises(ValueError):
+                verify(bad, full=True)
+        with self.assertRaises(ValueError):
+            verify(log, call=True)
+
     def test_second_wave_requires_timing_rigs_and_result(self):
         rows = ''.join('[0]LogTemp: Display: Pond ranged ' + event + '\n' for event in RANGED)
         result = ('[0]LogTemp: Display: Pond wave tick 2615 kills 71 points 815 hp 129.5 souls 90 '
