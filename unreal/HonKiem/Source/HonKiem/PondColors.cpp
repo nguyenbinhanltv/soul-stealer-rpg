@@ -1,0 +1,113 @@
+#include "PondColors.h"
+#include "PondMatch.h"
+#include "PondPose.h"
+#include "Components/PoseableMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+bool FPondTints::Attach(UMeshComponent* Mesh)
+{
+    if (!Mesh || Mesh->GetNumMaterials() == 0) return false;
+    for (int32 I = 0; I < Mesh->GetNumMaterials(); ++I)
+    {
+        auto* Material = Mesh->CreateDynamicMaterialInstance(I);
+        if (!Material) return false;
+        Slots.Add(Material);
+    }
+    return true;
+}
+
+void FPondTints::Paint(FLinearColor Ember, FLinearColor Aura, double Flash, double Gone)
+{
+    static const FName FlameId(TEXT("PondFlame")), AuraId(TEXT("PondAura"));
+    static const FName FlashId(TEXT("PondFlash")), GoneId(TEXT("PondGone"));
+    for (auto* Slot : Slots)
+    {
+        Slot->SetVectorParameterValue(FlameId, Ember);
+        Slot->SetVectorParameterValue(AuraId, Aura);
+        Slot->SetScalarParameterValue(FlashId, Flash);
+        if (Gone >= 0) Slot->SetScalarParameterValue(GoneId, Gone);
+    }
+}
+
+void FPondColors::Update(const FPondMatch& Scene, double Time)
+{
+    const auto& R = Scene.Round;
+    if (R.Tick < Tick)
+    {
+        Tick = 0;
+        Hit = Blink = Pulse = Fervor = Alpha = 0;
+        for (auto& Body : Shadows) Body = {};
+    }
+    if (Scene.Paused && Tick > 0) return;
+    const auto& Frame = Scene.Frame;
+    const double Sim = (R.Tick - Tick) * hk::TickSeconds;
+    const double Dt = FMath::Max(0.0, Sim + (Frame.Alpha - Alpha) * hk::TickSeconds);
+    Alpha = Frame.Alpha;
+    if (R.Tick == Tick && R.State != hk::RoundState::Playing) return;
+    Tick = R.Tick;
+    for (const auto& Cue : Scene.Cues)
+    {
+        switch (Cue.Event.Type)
+        {
+        case hk::PondCue::PlayerHit: Hit = 1; Blink = 0.7; break;
+        case hk::PondCue::Collected: Pulse = FMath::Min(1.0, Pulse + 0.35); break;
+        case hk::PondCue::Hit:
+            for (int32 I = 0; I < 2; ++I)
+                if (Scene.Views[I].Id == Cue.Event.Foe) Shadows[I].Contact = Cue.Tick;
+            break;
+        default: break;
+        }
+    }
+    static const auto Soul = FLinearColor::FromSRGBColor(FColor(95, 240, 255));
+    static const auto Hostile = FLinearColor::FromSRGBColor(FColor(255, 58, 31));
+    Hit = FMath::Max(0.0, Hit - 5 * Dt);
+    Blink = R.Hero.Invulnerable > 0 ? FMath::Max(0.0, Blink - Dt) : 0;
+    Pulse *= FMath::Exp(-3.5 * Dt);
+    Fervor = FMath::Lerp(Fervor, R.Fervor, 1 - FMath::Exp(-4 * Dt));
+    const double Soft = 0.5 - 0.5 * FMath::Cos(Blink * 8 * UE_DOUBLE_PI);
+    const double Light = 0.95 * Fervor * (0.9 + 0.1 * FMath::Sin(Time * 3.1)) + 1.1 * Pulse + 0.7 * Soft;
+    const double HeroFlash = FMath::Max(Hit * Hit * 0.5, Soft * 0.06);
+    Player.Paint(Soul * (0.9 + 2.3 * FMath::Min(1.0, Fervor + Pulse)), Soul * Light, HeroFlash);
+
+    double Flashes[2] = {}, Gone[2] = {};
+    for (int32 I = 0; I < 2; ++I)
+    {
+        const int32 Id = Scene.Views[I].Id;
+        const auto* Foe = hk::PondLock{Id}.Find(R.Foes);
+        if (!Foe) continue;
+        auto& Body = Shadows[I];
+        // Combat flashes advance on ronin ticks even when a foe moves at half speed.
+        Body.Since += Sim;
+        const double Flash = FMath::Max(0.0, 1 - (Tick - Body.Contact) * hk::TickSeconds / 0.18);
+        if (Flash > Body.Previous)
+        {
+            Body.Shine = Body.Since < 0.3 ? 0.4 : 1.0;
+            Body.Since = 0;
+        }
+        Body.Previous = Flash;
+        const double Strength = Flash * Flash * Body.Shine;
+        Flashes[I] = 0.3 * Strength;
+        const double Age = FMath::Max(0.0, Foe->Age - (1 - Frame.FoeAlpha) * hk::TickSeconds);
+        const double P = Foe->Duration > 0 ? FMath::Min(1.0, Age / Foe->Duration) : 0;
+        const auto Act = Foe->Anim;
+        const double Wanted = Act == hk::Gait::Windup ? P * P : Act == hk::Gait::Attack ? 1 - 0.6 * P : 0;
+        Body.Alarm = FMath::Lerp(Body.Alarm, Wanted, 1 - FMath::Exp((Wanted > Body.Alarm ? -22 : -6) * Frame.FoeDt));
+        double Glow = FMath::Lerp(2.4 * (0.8 + 0.3 * FMath::Sin(Time * 2.2 + Id)), 7.0, Body.Alarm);
+        if (Act == hk::Gait::Stagger) Glow *= 0.45 + 0.25 * FMath::Sin(Time * 31);
+        auto Color = Hostile;
+        if (Act == hk::Gait::Death)
+        {
+            Gone[I] = FMath::Max(0.0, (P - 0.2) / 0.8);
+            Color = FMath::Lerp(Hostile, Soul, static_cast<float>(FMath::SmoothStep(0.0, 0.35, P)));
+            Glow *= 1.4 - P;
+        }
+        Enemies[I].Paint(Color * Glow, Color * (1.2 * Body.Alarm) + FLinearColor::White * (1.2 * Strength),
+            Flashes[I], Gone[I]);
+        Scene.Foes[I]->Mesh->SetCastShadow(Gone[I] < 0.55);
+    }
+#if !UE_BUILD_SHIPPING
+    if (Tick > 0 && Tick < 256 && FParse::Param(FCommandLine::Get(), TEXT("HonKiemMeasureColor")))
+        UE_LOG(LogTemp, Display, TEXT("Pond tint %d %.8f %.8f %.8f %.8f %.8f"),
+            Tick, HeroFlash, Flashes[0], Gone[0], Flashes[1], Gone[1]);
+#endif
+}

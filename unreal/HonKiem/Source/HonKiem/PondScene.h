@@ -10,6 +10,7 @@ class UMaterialInstanceDynamic;
 class FPondPose;
 class FPondMatch;
 class FPondInk;
+class FPondColors;
 class FPondMetrics;
 class FJsonObject;
 
@@ -51,6 +52,7 @@ private:
     TObjectPtr<UPondAudio> Audio;
 
     TSharedPtr<FPondInk> Ink;
+    TSharedPtr<FPondColors> Colors;
     TSharedPtr<FPondMetrics> Metrics;
     TSharedPtr<FPondMatch> Match;
     TSharedPtr<FPondPose> SecondHusk;
