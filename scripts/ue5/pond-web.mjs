@@ -86,7 +86,10 @@ try {
           if (!bone) throw Error('missing ' + k);
           return bone.matrixWorld.toArray();
         });
-        frames.push({ tick, action: player.action, alpha: app.frameInfo.alpha, bones,
+        const fan = app.scene.children.filter(obj => obj.visible && obj.isMesh &&
+          obj.children.some(child => child.material?.name === 'sword light')).map(obj => obj.matrixWorld.toArray());
+        if (fan.length !== 2) throw Error('unexpected paired blade count ' + fan.length);
+        frames.push({ tick, action: player.action, alpha: app.frameInfo.alpha, bones, fan,
           base: app.anchors.bladeBase.toArray(), tip: app.anchors.bladeTip.toArray() });
       }
       const { stats, soul, tick, player } = w.state;
