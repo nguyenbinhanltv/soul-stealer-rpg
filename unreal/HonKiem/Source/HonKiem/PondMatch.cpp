@@ -184,7 +184,14 @@ void FPondMatch::DrawBlades(double Dt)
     float Fov;
     Lens.Frame(DisplayAspect, Eye, Look, Bank, Fov);
     const auto Source = [](const FVector& V) { return hk::Point3{V.X, V.Z, V.Y}; };
-    const auto Camera = Source(Eye * 0.01);
+    // Stage and BladeView see the preceding camera. The web title shot
+    // has not snapped to the play shot yet on the first update.
+    auto Camera = Source(Eye * 0.01);
+    if (Lens.Time == 0)
+    {
+        const double Flat = 8.2 * FMath::Cos(0.075);
+        Camera = {Flat * FMath::Sin(0.42), 1.62 + 8.2 * FMath::Sin(0.075), Flat * FMath::Cos(0.42)};
+    }
     const FVector Bearer = FMath::Lerp(Prior, Position(Round.Hero.Pose), Frame.Alpha) * 0.01;
     FanView.Advance(Dt, Round.Hero.Facing, FMath::Atan2(Camera.X - Bearer.X, Camera.Z - Bearer.Y));
     for (const auto& Blade : Round.Pair->Blades)

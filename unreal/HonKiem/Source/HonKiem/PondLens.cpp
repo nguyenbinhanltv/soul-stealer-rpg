@@ -1,5 +1,6 @@
 #include "PondLens.h"
 #include "PondMatch.h"
+#include <algorithm>
 
 // Arena axes in metres (web X, Z, Y). Ordinary play, no optional target framing.
 void FPondLens::Update(const FPondMatch& Game, double Seconds)
@@ -47,16 +48,21 @@ void FPondLens::Update(const FPondMatch& Game, double Seconds)
         }
     }
     const bool Fallen = R.State == hk::RoundState::Defeat;
+    // In this paired-Husk arena there is no offer, wheel or companion.
+    // Return to the web's quiet shot as the ronin puts his sword away.
+    const bool Quiet = !Fallen && (R.Hero.Act == hk::Action::Sheathe ||
+        (R.Hero.Home && R.Hero.Act == hk::Action::Idle)) &&
+        std::none_of(R.Foes.begin(), R.Foes.end(), [](const auto& Foe) { return Foe.Life.HP > 0; });
     const FVector Ahead = Fallen ? FVector::ZeroVector : FVector(R.Hero.Pose.VX, R.Hero.Pose.VZ, 0) * 0.16;
     const auto Part = [&](double Rate) { return 1 - FMath::Exp(-Rate * Dt); };
     Lean = FMath::Lerp(Lean, Ahead, Part(3.2));
     const FVector Desired = (Game.ActorLocation * 0.01 + Lean) * (Fallen ? 1.0 : 0.94);
     Focus.X = FMath::Lerp(Focus.X, Desired.X, Part(7));
     Focus.Y = FMath::Lerp(Focus.Y, Desired.Y, Part(7));
-    Focus.Z = FMath::Lerp(Focus.Z, Fallen ? 0.5 : 0.9, Part(3));
-    Distance = FMath::Lerp(Distance, Fallen ? 11.0 : 18.5, Part(2.6));
+    Focus.Z = FMath::Lerp(Focus.Z, Fallen ? 0.5 : (Quiet ? 1.05 : 0.9), Part(3));
+    Distance = FMath::Lerp(Distance, Fallen ? 11.0 : (Quiet ? 11.5 : 18.5), Part(2.6));
     Yaw = FMath::Lerp(Yaw, Fallen ? 0.25 : 0.0, Part(2.6));
-    Pitch = FMath::Lerp(Pitch, Fallen ? 0.6 : 0.82, Part(2.6));
+    Pitch = FMath::Lerp(Pitch, Fallen ? 0.6 : (Quiet ? 0.52 : 0.82), Part(2.6));
     Kick *= FMath::Exp(-9 * Dt);
     Shake = FMath::Max(0.0, Shake - Dt * 1.7);
 }
