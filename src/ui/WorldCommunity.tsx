@@ -398,6 +398,7 @@ export function WorldCommunity({ hero: h, hall: v, frame, send, self, tab: first
                 )}
               </div>
             ))}
+          {page === 'Hỗ trợ' && v.later && <p>Còn {v.later} phiếu mới hơn, hiện ra khi các phiếu trên đã đóng.</p>}
         </>
       )}
       <Button onClick={() => act('read')}>Cập nhật sổ</Button>

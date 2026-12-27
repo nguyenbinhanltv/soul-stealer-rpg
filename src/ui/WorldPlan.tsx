@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { afield, sitting } from '../world/agenda';
 import { profile, xpText } from '../world/progression';
 import { hunt } from '../world/route';
+import { camps } from '../world/shore';
 import { serverNow } from '../net/world';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
@@ -30,8 +31,10 @@ export function WorldPlan({ hero, frame, self, track, open }: AdventureProps) {
       />
       {steps.map((s) => {
         const field = !s.pin && afield.includes(s.kind),
-          pin = s.pin ?? (field ? hunt(frame, self) : ''),
-          here = field || (s.area ?? 'shore') === frame.area;
+          here = (s.area ?? 'shore') === frame.area,
+          // A camp that rests is still a place to go to. Its pin says when it comes back.
+          near = field && here ? hunt(frame, self) || hunt({ camps: camps.map((_, i) => i) }, self) : '',
+          pin = s.pin ?? (field ? near || 'ferry' : '');
         return (
           <section key={s.kind} className="world-recipe">
             <h3 className="display">{s.title}</h3>
@@ -41,7 +44,7 @@ export function WorldPlan({ hero, frame, self, track, open }: AdventureProps) {
             <div className="world-row">
               {pin && (
                 <Button onClick={() => track(here ? pin : 'ferry')}>
-                  {field ? 'Ghim bãi gần' : here ? 'Ghim đường' : 'Ghim thuyền'}
+                  {!here ? 'Ghim thuyền' : field ? 'Ghim bãi gần' : 'Ghim đường'}
                 </Button>
               )}
               {s.page && <Button onClick={() => open(s.page!)}>Xem</Button>}

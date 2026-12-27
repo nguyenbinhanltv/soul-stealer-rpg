@@ -83,7 +83,9 @@ export type HallView = {
   guildPage: import('./pages').Cut;
   look: import('./pages').Look;
   guild?: Guild;
+  /** The oldest open ones. `later` counts those that did not fit. */
   cases?: Report[];
+  later?: number;
   near: Peer[];
   staff: boolean;
   linkedAt?: number;

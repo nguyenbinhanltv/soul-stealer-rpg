@@ -502,36 +502,38 @@ it('keeps a restriction within reach of support and out of the hands of anybody 
     else process.env.WORLD_SUPPORT_IDS = staff;
   }
 });
-it.skipIf(!process.env.WORLD_TEST_DB)('serializes two guild approvals, stale permissions and replay across restart', () =>
-  isolated(async (current, reopen, admin) => {
-    const a = async (name: string) => {
-      const token = await current().create(name),
-        { id } = await current().lookup(token);
-      await current().command(id, 'link', 'link', 0, (h) => {
-        h.linked = true;
-        h.quests.push('lake');
-        return '';
-      });
-      const read = async () => (await current().lookup(token)).hero;
-      const call = async (cmd: string, key: string = randomUUID(), version?: number) => {
-        const input: HallRequest = { id, cmd, version: version ?? (await read()).version, key, dock: [id], near: [] };
-        return current().hall(input);
+it.skipIf(!process.env.WORLD_TEST_DB)(
+  'serializes two guild approvals, stale permissions and replay across restart',
+  () =>
+    isolated(async (current, reopen, admin) => {
+      const a = async (name: string) => {
+        const token = await current().create(name),
+          { id } = await current().lookup(token);
+        await current().command(id, 'link', 'link', 0, (h) => {
+          h.linked = true;
+          h.quests.push('lake');
+          return '';
+        });
+        const read = async () => (await current().lookup(token)).hero;
+        const call = async (cmd: string, key: string = randomUUID(), version?: number) => {
+          const input: HallRequest = { id, cmd, version: version ?? (await read()).version, key, dock: [id], near: [] };
+          return current().hall(input);
+        };
+        return { id, read, call };
       };
-      return { id, read, call };
-    };
-    const [x, y, z] = await Promise.all([a('Nguyệt'), a('Đông'), a('Phong')]);
-    const gx = await x.call('guild:create:1:Miên Sơn', 'once');
-    const gy = await y.call('guild:create:2:Bến Cổ');
-    await z.call('guild:apply:' + gx.view!.guild!.id);
-    await z.call('guild:apply:' + gy.view!.guild!.id);
-    const out = await Promise.allSettled([x.call('guild:accept:' + z.id), y.call('guild:accept:' + z.id)]);
-    expect(out.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
-    await reopen();
-    await x.call('guild:create:1:Miên Sơn', 'once', 1);
-    await expect(x.call('guild:notice:1', 'once', 1)).rejects.toThrow();
-    expect((await z.read()).journey?.friends?.guild).toBeDefined();
-    expect((await admin.query('select count(*) n from world_hall_log')).rows[0].n).toBe('5');
-  }),
+      const [x, y, z] = await Promise.all([a('Nguyệt'), a('Đông'), a('Phong')]);
+      const gx = await x.call('guild:create:1:Miên Sơn', 'once');
+      const gy = await y.call('guild:create:2:Bến Cổ');
+      await z.call('guild:apply:' + gx.view!.guild!.id);
+      await z.call('guild:apply:' + gy.view!.guild!.id);
+      const out = await Promise.allSettled([x.call('guild:accept:' + z.id), y.call('guild:accept:' + z.id)]);
+      expect(out.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      await reopen();
+      await x.call('guild:create:1:Miên Sơn', 'once', 1);
+      await expect(x.call('guild:notice:1', 'once', 1)).rejects.toThrow();
+      expect((await z.read()).journey?.friends?.guild).toBeDefined();
+      expect((await admin.query('select count(*) n from world_hall_log')).rows[0].n).toBe('5');
+    }),
 );
 
 it.skipIf(!process.env.WORLD_TEST_DB)(
@@ -609,3 +611,31 @@ it.skipIf(!process.env.WORLD_TEST_DB)(
       }
     }),
 );
+it('keeps who came and went in the book, however often a notice or a rank changes', () => {
+  const { act, create } = setup(),
+    g = create();
+  const first = [...g.log];
+  for (let i = 0; i < 60; i++) {
+    act('a', 'guild:notice:' + (1 + (i % 2)));
+    act('a', 'guild:role:b:' + (i % 2));
+  }
+  expect(g.log).toHaveLength(36);
+  for (const line of first.filter((l) => /lập bang|gia nhập/.test(l))) expect(g.log).toContain(line);
+  expect(() => act('a', 'guild:notice:' + g.message)).toThrow('đang treo');
+});
+it('shows support the oldest reports first and how many more wait', () => {
+  const { act, data, view } = setup();
+  const staff = process.env.WORLD_SUPPORT_IDS;
+  process.env.WORLD_SUPPORT_IDS = 'c';
+  try {
+    act('b', 'safe:report:a:1');
+    const [first] = data.cases;
+    for (let i = 0; i < 50; i++) data.cases.push({ ...structuredClone(first), id: randomUUID() });
+    const v = view('c');
+    expect([v.cases!.length, v.cases![0].id, v.later]).toEqual([40, first.id, 11]);
+    expect([view('b').cases, view('b').later]).toEqual([undefined, undefined]);
+  } finally {
+    if (staff === undefined) delete process.env.WORLD_SUPPORT_IDS;
+    else process.env.WORLD_SUPPORT_IDS = staff;
+  }
+});

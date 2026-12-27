@@ -255,7 +255,7 @@ async function seed(db: WorldStore, token: string, xp: number, source = 'seed') 
 it.skipIf(!url)(
   'opens feature by feature without putting an old hero back or giving a new one a door',
   () =>
-    sandbox(async (open) => {
+    sandbox(async (open, admin) => {
       let db = await open('');
       const old = await db.create('Cũ');
       await seed(db, old, 20315);
@@ -272,6 +272,14 @@ it.skipIf(!url)(
       await seed(db, late, 15000);
       db = await open('all');
       expect(profile((await db.lookup(late)).hero)).toMatchObject({ waiting: true, held: 3000 });
+      // The release before this one writes no mark for somebody it makes while the realm is off.
+      db = await open('');
+      const older = await db.create('Bản trước');
+      await seed(db, older, 15000);
+      await admin.query('DELETE FROM world_realm_start WHERE id=$1', [(await db.lookup(older)).id]);
+      db = await open('all');
+      expect(profile((await db.lookup(older)).hero)).toMatchObject({ waiting: true, held: 3000 });
+      expect((await db.lookup(old)).hero.journey!.book).toMatchObject({ inherited: 20400, passed: 1 });
     }),
   30000,
 );

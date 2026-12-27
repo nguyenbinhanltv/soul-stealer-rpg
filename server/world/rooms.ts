@@ -325,6 +325,12 @@ export class Rooms {
           this.dequeue(id);
           this.notify(id, 'Đã rời hàng chờ · Hãy đợi ở Bến Đèn, ngoài giao tranh');
         }
+      // Two who no longer want to meet would each be ready and never set off. Whoever came later waits elsewhere.
+      for (const [i, id] of [...q.members].entries())
+        if (i && !this.compatible(q.members.slice(0, q.members.indexOf(id) + 1))) {
+          this.dequeue(id);
+          this.notify(id, 'Đã rời hàng chờ · Không thể ghép nhóm này');
+        }
       // Helpers alone have nowhere to go on from.
       if (!this.owners(q, Date.now()).length)
         for (const id of [...q.members]) {
@@ -347,6 +353,7 @@ export class Rooms {
       q.search = q.open;
       q.ready.clear();
       q.end = t + 30 * HZ;
+      if (!names) continue;
       for (const id of q.members)
         this.notify(id, names + ' chưa sẵn sàng · ' + (q.open ? 'Tìm thêm người' : 'Mở Đồng hành để xác nhận lại'));
     }

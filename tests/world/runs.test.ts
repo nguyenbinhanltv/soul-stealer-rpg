@@ -891,7 +891,10 @@ it('lets the owner of the checkpoint answer the last question, and a helper only
     const [a, b] = ['a', 'b'].map((id, i) => r.zone.join(id, freshHero(id), { x: i, z: 30 }));
     Object.assign(r, { lights: 3 });
     if (fallen) Object.assign(a, { hp: 0, dead: 1 });
+    Object.assign(r, { state: 'Chọn giữ thuyền hoặc phá chuông' });
     const seen = ['a', 'b'].map((id) => r.view(id).choice);
+    // Nobody is told to choose without the buttons for it.
+    expect(['a', 'b'].map((id) => r.view(id).hint.startsWith('Chọn'))).toEqual(seen.map(Boolean));
     r.choose(b, 'bell');
     r.choose(a, 'boat');
     return [seen, r.ending];
@@ -1172,5 +1175,42 @@ it('never lets both twins strike on one beat, alone or in a party, and lets neit
     const gaps = blows.slice(1).map((b, i) => b.t - blows[i].t);
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(gap);
     for (const m of room.enemies) expect(blows.filter((b) => b.who === m.name).length).toBeGreaterThan(blows.length / 3);
+  }
+});
+it('answers what others ask for while a win or an entry is being written', () => {
+  const w = room(),
+    { region, doAt } = w;
+  doAt('a', 'run:kiln:0:solo:lead:vi');
+  region.step();
+  // The region now waits for the database. What b presses in this moment must not be lost.
+  region.handle({ op: 'input', id: 'b', seq: 1, data: { x: 0, z: 0, keys: key.slash } });
+  expect(region.zone.people.get('b')!.input.keys).toBe(key.slash);
+  doAt('b', 'run:kiln:0:solo:lead:vi');
+  doAt('c', 'run:nowhere');
+  expect([inRun(w, 'b'), notices(w.events, 'c')]).toEqual([undefined, []]);
+  region.handle({ op: 'settled' });
+  expect(inRun(w, 'b')).toBeTruthy();
+  expect(notices(w.events, 'c')).toHaveLength(1);
+});
+it('parts two who no longer want to meet instead of asking them to be ready for ever', () => {
+  for (const mode of ['party', 'seek']) {
+    const w = room(),
+      { region, doAt } = w;
+    doAt('a', 'run:kiln:0:' + mode + ':lead:vi', ['a', 'b']);
+    if (mode === 'seek') {
+      doAt('b', 'run:kiln:0:seek:lead:vi');
+      doAt('a', 'run:seal');
+    }
+    expect(lobby(w, 'b')!.names, mode).toHaveLength(2);
+    heroOf(w, 'a').journey!.friends!.blocks.push({ id: 'b', name: 'An' });
+    region.step();
+    expect([lobby(w, 'a')!.names.length, lobby(w, 'b')], mode).toEqual([1, undefined]);
+    expect(notices(w.events, 'b').at(-1), mode).toContain('Đã rời hàng chờ');
+    for (let i = 0; i < 31 * HZ; i++) region.step();
+    for (const id of ['a', 'b'])
+      expect(
+        notices(w.events, id).filter((n) => n.startsWith(' ')),
+        mode,
+      ).toEqual([]);
   }
 });

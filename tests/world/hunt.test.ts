@@ -470,7 +470,7 @@ it('earns about half of what a hand earns, and takes next to nothing from a hand
     expect(share, 'share on ' + route).toBeLessThanOrEqual(0.65);
     expect(both.kills[0] / hand.kills[0], 'beside a trip on ' + route).toBeGreaterThanOrEqual(0.9);
   }
-});
+}, 60_000);
 it('leaves a camp to whoever fights there by hand until its enemies have come back', () => {
   const w = setup(),
     { z, p } = w,

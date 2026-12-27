@@ -144,7 +144,8 @@ export class WorldStore {
     await this.db.query(schema);
     await this.db.query(accountSchema);
     await this.db.query(hallSchema);
-    // Snapshot the whole cohort before opening the listener, including dormant heroes.
+    // Snapshot the whole cohort before opening the listener, including dormant heroes. Whoever came after the realm had
+    // opened to everybody starts at its beginning, also when an older release made them.
     // ON CONFLICT makes toggling the feature or restarting harmless.
     await this.db.query(`CREATE TABLE IF NOT EXISTS world_migration(
       version integer PRIMARY KEY, applied timestamptz NOT NULL DEFAULT now());
@@ -156,7 +157,8 @@ export class WorldStore {
     if (this.flags.includes('realm')) {
       await this.db.query(
         `INSERT INTO world_realm_start(id,xp)
-        SELECT id, (hero->>'xp')::int FROM world_character
+        SELECT id, CASE WHEN created > (SELECT at FROM world_opening WHERE feature='realm') THEN 0
+          ELSE (hero->>'xp')::int END FROM world_character
         WHERE ($1::uuid[] IS NULL OR id=ANY($1)) AND NOT EXISTS
         (SELECT FROM world_realm_start s WHERE s.id=world_character.id)
         ON CONFLICT DO NOTHING`,

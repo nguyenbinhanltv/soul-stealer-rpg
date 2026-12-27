@@ -18,6 +18,7 @@ const inside = (p: Point, r: Point) => distance(p, r) <= 1.9;
 const beats = { alone: 75, party: 40 };
 /** Seconds before the twins trade the shield. */
 const turns = { story: { alone: 10, party: 7 }, hard: { alone: 6, party: 5 } };
+const question = 'Chọn giữ thuyền hoặc phá chuông';
 /** Work is counted in windows of ten seconds, as at the Demon Gate. docs/mmorpg/expansion-balance.md, section 3. */
 const span = 10 * HZ;
 const living = (p: Fighter) => p.session && !p.dead && p.hp > 0;
@@ -229,7 +230,7 @@ export class Encounter implements Challenge {
       if (this.stage === 3 && this.lights === 2) this.state = 'Đỡ hoặc lướt qua đòn báo đỏ';
       if (this.stage === 4) {
         const next = this.marks[this.lights];
-        this.state = next ? 'Tới ' + next.label : 'Chọn giữ thuyền hoặc phá chuông';
+        this.state = next ? 'Tới ' + next.label : question;
         // The vow is made once. The second shield only asks for the three seals again.
         if (this.lights === 3 && this.ending) this.expose();
         else if (this.lights === 3) this.litAt = 0;
@@ -306,16 +307,18 @@ export class Encounter implements Challenge {
     });
   }
   view(id = ''): RunView {
+    const choice = this.asked(id),
+      hint = this.stage === 1 && !this.opened ? this.valves : this.state;
     return {
       kind: this.ticket.kind,
       boss: this.boss,
       step: this.ticket.step,
-      hint: this.stage === 1 && !this.opened ? this.valves : this.state,
+      hint: hint === question && !choice && this.guests.includes(id) ? 'Chờ người giữ điểm lưu chọn' : hint,
       seconds: Math.ceil(Math.max(0, this.deadline - this.zone.t) / HZ),
       marks: this.marks,
       shield: !this.opened,
       alive: [...this.zone.people.values()].filter(living).length,
-      choice: this.asked(id) || undefined,
+      choice: choice || undefined,
     };
   }
 }

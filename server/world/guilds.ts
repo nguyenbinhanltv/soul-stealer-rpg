@@ -21,7 +21,9 @@ const day = 86400000;
 const member = (tx: Hall, id: string, rank: number): GuildMember => ({ ...tx.peer(id), rank, since: tx.now, points: 0 });
 const dated = (text: string, now: number) => new Date(now).toISOString().slice(0, 10) + ' · ' + text;
 // Anybody can add these again and again, so they make room before a line about who joined, left or took over.
-const routine = / góp (\d+ điểm|bản trưng bày .+)$|Giữ đèn · .+ · Đã hủy$/;
+const routine = new RegExp(
+  ' góp (\\d+ điểm|bản trưng bày .+)$|Giữ đèn · .+ · Đã hủy$| đổi chức của | · (' + notices.join('|') + ')$',
+);
 export function record(g: Guild, line: string) {
   g.log.unshift(line);
   while (g.log.length > 36) {
@@ -250,6 +252,7 @@ export function guildAction(tx: Hall, cmd: string) {
   }
   if (op === 'notice') {
     requireRule(staff && /^[0-5]$/.test(who), 'Cần quyền phó bang');
+    requireRule(g.message !== +who, 'Lời nhắn này đang treo');
     g.message = +who;
     return entry(g, me.name + ' · ' + notices[g.message], now);
   }

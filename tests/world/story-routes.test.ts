@@ -26,6 +26,8 @@ import {
 import { marks, places, distance, move, origin, lakePlaces } from '../../src/world/shore';
 import { routeTo, startWalk, steer, type Terrain } from '../../src/world/navigation';
 import { WorldStory } from '../../src/ui/WorldStory';
+import { WorldAdventure, type Page } from '../../src/ui/WorldAdventure';
+import { nodesAt } from '../../src/world/workshop';
 import { initial } from '../../server/world/store';
 import { Region, type RegionEvent } from '../../server/world/region';
 const hero = () => {
@@ -235,7 +237,7 @@ it('reaches every shore pin and crosses both seasonal passes with actual collisi
     { area: 'lake', winter: true, iceOpen: true },
   ] as Terrain[]) {
     for (const [id, p] of Object.entries(marks(terrain.area))) {
-      if (id === (terrain.winter ? 'crossing' : 'ice')) continue;
+      const closed = id === (terrain.winter ? 'crossing' : 'ice');
       const pos = { ...origin };
       const walk = startWalk(pos, id, terrain, 0)!;
       expect(walk, id).toBeTruthy();
@@ -244,7 +246,9 @@ it('reaches every shore pin and crosses both seasonal passes with actual collisi
         if (typeof d === 'string') break;
         move(pos, d.x, d.z, 0.15, terrain.area, terrain.winter, terrain.iceOpen);
       }
-      expect(distance(pos, p), id).toBeLessThan(0.5);
+      // The pass that is closed this season is reached at its bank, near enough for its bamboo.
+      if (closed) expect(nodesAt({ ...pos, area: terrain.area }), id).toBe(nodesAt({ ...p, area: terrain.area }));
+      else expect(distance(pos, p), id).toBeLessThan(0.5);
     }
   }
   const t: Terrain = { area: 'lake', winter: true, iceOpen: true };
@@ -413,4 +417,39 @@ it('leads to a waiting door unless the player has pinned a family or a job', () 
   expect(ask()).toEqual(['dummy', 'Tập Mượn lực ở bến']);
   book.trials.bamboo.steps = ['lesson'];
   expect(ask()).toEqual(['shrine', 'Về bia · Phá cảnh']);
+});
+it('says that a page rests when its feature goes off while it is open', () => {
+  const h = freshHero('An');
+  h.xp = 20315;
+  h.quests = ['shrine', 'bridge', 'bamboo', 'gate', 'ferry', 'lake', 'warden'];
+  unlock(h, [...features], h.xp);
+  const draw = (page: Page, area = 'shore', camps = [0]) =>
+    renderToStaticMarkup(
+      createElement(WorldAdventure, {
+        page,
+        hero: h,
+        frame: { area, camps, gate: { phase: 'rest' } } as unknown as Frame,
+        self: { ...origin, id: 'a', name: 'An' } as never,
+        send: () => {},
+        track: () => {},
+        open: () => {},
+      }),
+    );
+  const pages: Page[] = ['plan', 'merits', 'realm', 'stable'];
+  for (const page of pages) expect(draw(page), page).not.toContain('đang tạm nghỉ');
+  // Hunting has a way to go from everywhere, also when every camp rests.
+  unlock(h, ['realm'], h.xp);
+  expect(draw('plan')).toContain('Ghim bãi gần');
+  expect(draw('plan', 'shore', [])).toContain('Ghim bãi gần');
+  expect(draw('plan', 'lake', [])).not.toContain('Ghim bãi gần');
+  const count = (html: string) => html.split('Ghim ').length;
+  expect(count(draw('plan', 'lake', []))).toBe(count(draw('plan')));
+  unlock(
+    h,
+    features.filter((f) => f !== 'pets'),
+    h.xp,
+  );
+  expect(pages.map((p) => draw(p).includes('đang tạm nghỉ'))).toEqual([false, false, false, true]);
+  unlock(h, [], h.xp);
+  for (const page of pages) expect(draw(page), page).toContain('đang tạm nghỉ');
 });

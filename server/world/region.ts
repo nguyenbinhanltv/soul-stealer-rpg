@@ -34,7 +34,9 @@ export type Instruction =
   | { op: 'limit'; value: boolean }
   | { op: 'settled' };
 export type Question =
-  { op: 'freeze'; ids: string[]; ticket: string } | { op: 'stage'; trip: Crossing; accounts: Account[] } | { op: 'flush' };
+  | { op: 'freeze'; ids: string[]; ticket: string }
+  | { op: 'stage'; trip: Crossing; accounts: Account[] }
+  | { op: 'flush' };
 export type Update = {
   duel?: boolean;
   id: string;
@@ -117,6 +119,8 @@ export class Region {
   private paused = false;
   private limited = false;
   private waiting = false;
+  /** Asked for while a win was being written. Answered right after it, or the button would seem to do nothing. */
+  private held: Instruction[] = [];
   private stopped = false;
   private tickCount = 0;
   private readonly limit: number;
@@ -253,6 +257,7 @@ export class Region {
     }
     if (m.op === 'settled') {
       this.waiting = false;
+      for (const asked of this.held.splice(0)) this.handle(asked);
       return;
     }
     if (m.op === 'release') {
@@ -297,14 +302,7 @@ export class Region {
         equip(actor, m.hero);
     } else if (m.op === 'sync') c.interest.clear();
     else if (m.op === 'latency') p.latency = m.ticks;
-    else if (
-      this.waiting &&
-      p.trip &&
-      ((m.op === 'action' && m.request.epoch === c.epoch) ||
-        (m.op === 'input' && (m.data.keys || Math.hypot(m.data.x, m.data.z) > 0.1)))
-    )
-      stopHunt(z, p, 'Đã dừng');
-    else if (!c.frozen && !this.stopped && !this.paused && !this.waiting && p.session) {
+    else if (!c.frozen && !this.stopped && !this.paused && p.session) {
       if (m.op === 'input') {
         const d = m.data;
         if (d.keys || Math.hypot(d.x, d.z) > 0.1) {
@@ -315,6 +313,11 @@ export class Region {
         p.lastInput = z.t;
         c.seq = m.seq;
       } else if (m.op === 'action' && m.request.epoch === c.epoch) {
+        if (this.waiting) {
+          stopHunt(z, p, 'Đã dừng');
+          this.held.push(m);
+          return;
+        }
         try {
           this.action(c, m.request, m.party);
         } catch (e) {

@@ -23,10 +23,15 @@ function clear(a: Point, b: Point, area: Area, pass: number | undefined) {
     return Math.hypot(a.x + dx * t - s.x, a.z + dz * t - s.z) < Math.min(2.55, distance(a, s) - 0.001);
   });
 }
+/** A pass that is closed this season is reached at its bank, which is as far as its bamboo needs. */
+function bank(start: Point, pass: Point): Point {
+  const sides = [-9, -21].map((z) => ({ x: pass.x, z })).filter((p) => distance(p, pass) <= 6);
+  return sides.find((p) => p.z < -15 === start.z < -15) ?? sides[0];
+}
 export function routeTo(start: Point, target: string, t: Terrain): Point[] {
   const all = marks(t.area);
-  if (!Object.hasOwn(all, target) || (t.area === 'lake' && target === (t.winter ? 'crossing' : 'ice'))) return [];
-  const goal = all[target];
+  if (!Object.hasOwn(all, target)) return [];
+  const goal = t.area === 'lake' && target === (t.winter ? 'crossing' : 'ice') ? bank(start, all[target]) : all[target];
   const pass = t.winter ? (t.iceOpen ? lakePlaces.ice.x : undefined) : lakePlaces.crossing.x;
   const allowed = (a: Point, b: Point) => clear(a, b, t.area, pass);
   const hazards = (t.area === 'shore' ? camps : winterCamps).filter(

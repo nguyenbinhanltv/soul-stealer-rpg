@@ -136,6 +136,8 @@ export class Hall {
       look.guilds,
       guildRows,
     );
+    // Nobody learns here that they were reported themselves. A question about one's own fee stays visible.
+    const open = this.staff ? this.data.cases.filter((c) => c.review || c.target.id !== id) : [];
     const guild = g ? { ...g, requests: rank >= 2 ? g.requests : [], invited: rank >= 2 ? g.invited : [] } : undefined;
     return {
       at: this.now,
@@ -143,13 +145,10 @@ export class Hall {
       market: marketView(this),
       staff: this.staff,
       guild,
-      // Nobody learns here that they were reported themselves. A question about one's own fee stays visible.
       cases: this.staff
-        ? this.data.cases
-            .filter((c) => c.review || c.target.id !== id)
-            .slice(-40)
-            .map((c) => ({ ...c, from: c.from === id ? id : author(c.from) }))
+        ? open.slice(0, 40).map((c) => ({ ...c, from: c.from === id ? id : author(c.from) }))
         : undefined,
+      later: Math.max(0, open.length - 40) || undefined,
       linkedAt: this.people.get(id)?.linked_at,
       near: this.req.near
         .filter((i) => i !== id && this.people.has(i) && !blocked(me, id, this.get(i), i))

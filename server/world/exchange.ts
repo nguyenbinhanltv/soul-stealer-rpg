@@ -37,6 +37,8 @@ const bench = (tx: Hall, id: string) => {
   return b;
 };
 const tradeAllowed = (tx: Hall, id: string) => !marketLock(tx.get(id), tx.people.get(id)?.linked_at, tx.now);
+/** The other side's reason is theirs alone. */
+const checkOther = (tx: Hall, id: string) => requireRule(tradeAllowed(tx, id), 'Người này chưa trao đổi được');
 function check(tx: Hall, id: string) {
   const reason = marketLock(tx.get(id), tx.people.get(id)?.linked_at, tx.now);
   requireRule(!reason, reason);
@@ -263,7 +265,7 @@ function deal(tx: Hall, x: Exchange, args: string[]) {
       tx.req.close?.includes(ref) && tx.canContact(ref) && tx.here(ref),
       'Cần hai người ở bến, trong vòng 5 m',
     );
-    check(tx, ref);
+    checkOther(tx, ref);
     contact(tx.get(id), now);
     const peers = [id, ref],
       live = tx.req.live;
@@ -468,7 +470,7 @@ export function exchange(tx: Hall, cmd: string) {
   );
   requireRule(!paused.has(op), op === 'buy' ? 'Tạm ngừng mua ngay' : 'Tạm ngừng đặt giá');
   requireRule(!blocked(tx.get(id), id, tx.get(l.seller.id), l.seller.id), 'Chưa thể giao dịch');
-  check(tx, l.seller.id);
+  checkOther(tx, l.seller.id);
   if (op === 'buy') {
     debit(tx, id, l.price);
     l.leader = id;

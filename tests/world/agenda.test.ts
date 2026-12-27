@@ -368,3 +368,23 @@ it('names what a trip has finished, each thing once and only what lasts', () => 
   // A swordsman of the released game has no journey yet.
   expect(finished(freshHero('An'), freshHero('An'))).toEqual([]);
 });
+it('gives the same direction on both sides of the water', () => {
+  const side = (area: string, h: Hero, camps = [0]) =>
+    quest(h, { area, camps, gate: { phase: 'rest' }, combat: false, iceOpen: true } as unknown as Frame, places.dock);
+  const h = hero(20315, 1, veteran);
+  const seen = new Set<boolean>();
+  for (let choices = 0; choices <= 6; choices++) {
+    h.journey!.story.choices = Array.from({ length: choices }, () => 0) as never;
+    const [pin, text] = side('shore', h),
+      [there, words] = side('lake', h);
+    expect(words, String(choices)).not.toContain('Thạch Vệ');
+    const across = text.startsWith('Qua hồ · ');
+    seen.add(across);
+    if (across) expect([pin, 'Qua hồ · ' + words]).toEqual(['ferry', text]);
+    else expect([there, words]).toEqual(['ferry', 'Về bến · ' + text]);
+    expect(marks('lake')[there]).toBeDefined();
+  }
+  expect(seen.size).toBe(2);
+  h.quests = h.quests.filter((q) => q !== 'warden');
+  expect(side('lake', h)).toEqual(['ferry', 'Về bến gọi Thạch Vệ']);
+});

@@ -120,7 +120,7 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, select }: Prop
   const points = marks(f.area);
   const active = points[goal];
   const shown = Object.entries(points).filter(
-    ([id]) => labels[id] && !(lake && id === (f.winter ? 'crossing' : 'ice')),
+    ([id]) => labels[id] && (id === goal || !(lake && id === (f.winter ? 'crossing' : 'ice'))),
   );
   function touch(e: MouseEvent<SVGSVGElement>) {
     const label = e.target instanceof SVGTextElement && e.target.closest<SVGElement>('[data-mark]');

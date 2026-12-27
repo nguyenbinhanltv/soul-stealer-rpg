@@ -60,6 +60,25 @@ export function campStatus(f: Frame, index: number) {
   if (f.camps.includes(index)) return 'Còn quái';
   return wait ? 'Hồi sau khoảng ' + wait + ' giây' : 'Đang hồi';
 }
+/** The first thing on the plan that has a place to go to. */
+function onPlan(h: Hero, now: number) {
+  const step = profile(h) && agenda(h, now).find((s) => s.pin);
+  if (step?.pin)
+    return {
+      pin: step.pin,
+      area: step.area,
+      text: ['story', 'side', 'work'].includes(step.kind) ? step.detail : step.title,
+    };
+}
+/** Where the road leads from the lake once its bell has rung. The next step can be on this side of the water. */
+function onward(h: Hero, now: number): Destination {
+  if (!h.quests.includes('warden')) return ['ferry', 'Về bến gọi Thạch Vệ'];
+  const focus = focusTask(h);
+  if (focus) return ['ferry', 'Về bến · ' + focus[1]];
+  const step = !profile(h)?.waiting && nextRecipe(h) ? undefined : onPlan(h, now);
+  if (!step) return ['ferry', 'Về bến săn tiếp'];
+  return step.area === 'lake' ? [step.pin, step.text] : ['ferry', 'Về bến · ' + step.text];
+}
 /** `now` is the time of the server, by which the plan counts its days and tickets. */
 export function quest(h: Hero, f: Frame, self: Point, now = Date.now()): Destination {
   const has = (q: string) => h.quests.includes(q);
@@ -69,9 +88,11 @@ export function quest(h: Hero, f: Frame, self: Point, now = Date.now()): Destina
     if (h.quests.includes('ferry')) return ['ferry', pin.area === 'lake' ? 'Qua hồ · ' + pin.text : 'Về bến · ' + pin.text];
   }
   if (f.area === 'lake') {
-    const north = self.z < -15;
+    const north = self.z < -15,
+      next = has('lake') ? onward(h, now) : undefined;
+    if (next && next[0] !== 'ferry') return next;
     if (north && bellRoad(f.area, self, h.quests)) return ['shrine', 'Dùng lối tắt về Bến tuyết'];
-    if (has('lake') !== north) return has('lake') ? ['ferry', 'Về bến gọi Thạch Vệ'] : ['shrine', 'Gióng chuông ở Miếu cổ'];
+    if (!!next !== north) return next ?? ['shrine', 'Gióng chuông ở Miếu cổ'];
     if (f.winter && !f.iceOpen) return ['ice', 'Dụ cú nện vào vòng băng'];
     return f.winter
       ? ['ice', north ? 'Trở lại qua khe băng' : 'Qua khe băng phía tây']
@@ -139,11 +160,8 @@ export function quest(h: Hero, f: Frame, self: Point, now = Date.now()): Destina
     return [nearby || (f.gate.phase === 'rest' && !rest ? 'boss' : 'gate'), progressHint(h)];
   }
   // Once every recipe is known the road is the player's own. Point at the first thing that can be done now.
-  const step = rank && !f.combat ? agenda(h, now).find((s) => s.pin) : undefined;
-  if (step?.pin) {
-    const text = ['story', 'side', 'work'].includes(step.kind) ? step.detail : step.title;
-    return step.area === 'lake' ? ['ferry', 'Qua hồ · ' + text] : [step.pin, text];
-  }
+  const step = f.combat ? undefined : onPlan(h, now);
+  if (step) return step.area === 'lake' ? ['ferry', 'Qua hồ · ' + step.text] : [step.pin, step.text];
   const train = current(h).pair.some(
     (k) => (h.mastery[k] >= 48 && !has('test-' + k)) || (h.mastery[k] >= 960 && !has('master-' + k)),
   );

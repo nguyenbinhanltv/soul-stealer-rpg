@@ -660,3 +660,14 @@ it('keeps purchased trim separate from trade goods and never charges for equippi
   expect(wornFinery(hero, 2)).toBe(false);
   expect(wallet('a').cosmetics).toEqual([0, 1, 2, 3]);
 });
+it('does not tell a buyer why the seller may not trade', () => {
+  const { action, x, get } = fixture([500, 500, 0]);
+  action('a', 'sell:buy:blank:1:100');
+  const [sale] = x.sales;
+  get('a').journey!.friends!.restricted = Infinity;
+  const buy = () => action('b', 'buy:' + sale.id + ':' + sale.revision);
+  expect(buy).toThrow('Người này chưa trao đổi được');
+  delete get('a').journey!.friends!.restricted;
+  get('b').journey!.friends!.restricted = Infinity;
+  expect(buy).toThrow('Đang bị hạn chế trao đổi');
+});
