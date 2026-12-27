@@ -15,8 +15,8 @@ def require(ok, what):
         raise RuntimeError(what)
 
 
-def master(name, code, noise, span, atlas=None):
-    material = u.AssetToolsHelpers.get_asset_tools().create_asset(name, ROOT, u.Material, u.MaterialFactoryNew())
+def master(name, code, noise, span, atlas=None, *, root=ROOT):
+    material = u.AssetToolsHelpers.get_asset_tools().create_asset(name, root, u.Material, u.MaterialFactoryNew())
     require(material, name)
     material.set_editor_property('two_sided', name in ('PondLeaves', 'PondSilk'))
     material.set_editor_property('used_with_skeletal_mesh', name in ('PondShade', 'PondSilk'))
@@ -118,6 +118,30 @@ def vector(values):
     return 'float3(' + ','.join(format(n, '.10f') for n in values) + ')'
 
 
+def bind_instance(path, master_material, spec):
+    instance = u.load_asset(path)
+    M.set_material_instance_parent(instance, master_material)
+    tint = u.LinearColor(*spec['tint'], 1)
+    M.set_material_instance_vector_parameter_value(instance, 'PondTint', tint)
+    for label, value in spec['params'].items():
+        param = 'Pond' + label
+        M.set_material_instance_scalar_parameter_value(instance, param, value)
+        actual = M.get_material_instance_scalar_parameter_value(instance, param)
+        require(abs(actual - value) < .00001, f'{param} {actual} expected {value}')
+    M.update_material_instance(instance)
+    require(LIB.save_loaded_asset(instance, False), path)
+
+
+def lighting(settings, height):
+    code = Path(__file__).with_name('pond-light.ush').read_text(encoding='utf-8')
+    lamps = [vector([x, y + scale * height, z]) for x, y, z, _, scale in settings['lanterns'][:8]]
+    code = code.replace('HK_LANTERNS', ', '.join(lamps))
+    for key, color in settings['colors'].items():
+        code = code.replace('HK_' + key.upper(), vector(color))
+    require('HK_' not in code, 'unresolved light')
+    return code
+
+
 def main():
     folder = Path(os.environ['HK_UE5_STAGE']).resolve()
     project = Path(u.Paths.convert_relative_path_to_full(u.Paths.get_project_file_path())).resolve()
@@ -132,14 +156,9 @@ def main():
     groups = json.loads((folder / 'lighting.json').read_text(encoding='utf-8'))
     noise = u.load_asset('/Game/Generated/Spring/PondNoise.PondNoise')
     require(noise, 'noise')
-    code = Path(__file__).with_name('pond-light.ush').read_text(encoding='utf-8')
     bounds = next(row['bounds'] for row in report['props']['objects'] if row['path'].endswith('.lantern_light'))
     height = (bounds[2] + bounds[5]) / 200
-    lamps = [vector([x, y + scale * height, z]) for x, y, z, _, scale in settings['lanterns'][:8]]
-    code = code.replace('HK_LANTERNS', ', '.join(lamps))
-    for key, color in settings['colors'].items():
-        code = code.replace('HK_' + key.upper(), vector(color))
-    require('HK_' not in code, 'unresolved light')
+    code = lighting(settings, height)
     parents = {}
     for key, group in groups.items():
         paths = {o['path'].split('.')[-1]: o['path'] for o in report[key]['objects']
@@ -154,17 +173,7 @@ def main():
             parent = spec['parent']
             if parent not in parents:
                 parents[parent] = master(parent, code, noise, span, atlas)
-            instance = u.load_asset(paths[name])
-            M.set_material_instance_parent(instance, parents[parent])
-            tint = u.LinearColor(*spec['tint'], 1)
-            M.set_material_instance_vector_parameter_value(instance, 'PondTint', tint)
-            for label, value in spec['params'].items():
-                param = 'Pond' + label
-                M.set_material_instance_scalar_parameter_value(instance, param, value)
-                actual = M.get_material_instance_scalar_parameter_value(instance, param)
-                require(abs(actual - value) < .00001, f'{param} {actual} expected {value}')
-            M.update_material_instance(instance)
-            require(LIB.save_loaded_asset(instance, False), name)
+            bind_instance(paths[name], parents[parent], spec)
             u.log('HK_STAGE_MATERIAL ' + key + '/' + name)
     paths = [p.get_path_name() for p in parents.values()]
     (folder / 'surface.json').write_text(json.dumps(paths), encoding='utf-8')

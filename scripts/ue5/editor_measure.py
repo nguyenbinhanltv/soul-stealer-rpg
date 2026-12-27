@@ -27,6 +27,10 @@ def measure(folder, asset, imported):
     if sorted(str(n) for n in API.get_bone_names(first)) != sorted(joints):
         raise RuntimeError('joint mismatch ' + key)
     data = dict(id=key, sha256=imported['sha256'], joints=joints, samples=[], hz=60)
+    # Wisp has authored axial stretch at body. Retain the local transforms
+    # too, to verify the full product without flattening parent scale into TRS.
+    space = unreal.AnimPoseSpaces.LOCAL if key == 'wisp' else WORLD
+    data['space'] = 'local' if key == 'wisp' else 'component'
     with (folder / (key + '.poses')).open('xb') as stream:
         for bone in joints:
             stream.write(transform(API.get_ref_bone_pose(first, bone, WORLD)))
@@ -40,7 +44,7 @@ def measure(folder, asset, imported):
                 for frame in range(last + 1):
                     time = frame / 60 if frame < last else duration
                     pose = API.get_anim_pose_at_time(sequence, time, options)
-                    stream.write(b''.join(transform(API.get_bone_pose(pose, n, WORLD)) for n in joints))
+                    stream.write(b''.join(transform(API.get_bone_pose(pose, n, space)) for n in joints))
                     data['samples'].append([mode, clip, frame, time])
             unreal.log('HK_STAGE_MEASURE ' + key + ' ' + mode)
     (folder / (key + '.poses.json')).write_text(json.dumps(data), encoding='utf-8')
@@ -53,7 +57,7 @@ def main():
         raise RuntimeError('unexpected project')
     recipe = json.loads((folder / 'recipe.json').read_text(encoding='utf-8'))
     report = json.loads((folder / 'report.json').read_text(encoding='utf-8'))
-    unreal.AssetRegistryHelpers.get_asset_registry().scan_paths_synchronous(['/Game/Generated'])
+    unreal.AssetRegistryHelpers.get_asset_registry().scan_paths_synchronous(['/Game/Generated', '/Game/PondWisp'])
     for asset in recipe['assets']:
         if asset['joints']:
             measure(folder, asset, report[asset['id']])

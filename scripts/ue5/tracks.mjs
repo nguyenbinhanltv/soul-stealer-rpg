@@ -6,9 +6,13 @@ import { readRig, sampleClips } from './rig.mjs';
 
 // Interchange GLTF yields (X, Z, Y) cm in component space. A single -90 degree
 // actor yaw supplies the remaining conversion into the target arena basis.
-function local(node, previous) {
+function local(node, previous, actor) {
   const p = node.position, s = node.scale;
-  assert.ok(s.x === s.y && s.y === s.z, node.name + ': nonuniform transform');
+  // Wisp stretches its body along the vertical axis. Keep the three authored
+  // scale channels, including squash in the bolt windup and in the death clip.
+  if (actor === 'wisp' && node.name === 'body') {
+    assert.ok(s.x === s.z && Math.min(s.x, s.y) > .5 && Math.max(s.x, s.y) < 1.3, 'Wisp body scale');
+  } else assert.ok(s.x === s.y && s.y === s.z, node.name + ': nonuniform transform');
   assert.ok(Math.abs(node.quaternion.length() - 1) <= 1 / 32767, node.name + ': quaternion');
   const { x, y, z, w } = node.quaternion.clone().normalize();
   const q = [-x, -z, -y, w];
@@ -22,7 +26,8 @@ function local(node, previous) {
 
 const folder = process.argv[2];
 const { assets } = JSON.parse(readFileSync(join(folder, 'recipe.json'), 'utf8'));
-for (const id of ['ronin', 'husk']) {
+const actors = assets.length === 1 && assets[0].id === 'wisp' ? ['wisp'] : ['ronin', 'husk'];
+for (const id of actors) {
   const asset = assets.find(a => a.id === id);
   const rig = await readRig(id);
   assert.equal(asset.sha256, rig.sha256);
@@ -53,7 +58,7 @@ for (const id of ['ronin', 'husk']) {
     for (const node of indexed.get(clip)) {
       const rows = keys[node.name];
       assert.equal(rows.length, frame);
-      rows.push(local(node, rows.at(-1)));
+      rows.push(local(node, rows.at(-1), id));
     }
     if (frame === Math.round(asset.clips[clip] * 60)) {
       writeFileSync(output, JSON.stringify({ clip, frame, keys, sha256: rig.sha256 }) + '\n',

@@ -11,7 +11,7 @@ const rigid = ['ronin_katana', 'ronin_sheath'];
 const markers = ['socket_blade_base', 'socket_blade_tip'];
 
 export async function readRig(id) {
-  assert(['ronin', 'husk'].includes(id));
+  assert(['ronin', 'husk', 'wisp'].includes(id));
   const data = readFileSync(join(ASSET_DIR, id + '.glb'));
   const sha256 = createHash('sha256').update(data).digest('hex');
   assert.equal(sha256, JSON.parse(readFileSync(MANIFEST, 'utf8')).assets[id].sha256, id);

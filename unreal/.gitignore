@@ -71,3 +71,6 @@ key.properties
 
 # Blade strokes drawn from brush.glb.
 /HonKiem/Content/PondCoils/
+
+# Original Wisp rig and clips, validated in a separate editor project.
+/HonKiem/Content/PondWisp/
