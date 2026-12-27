@@ -173,6 +173,7 @@ struct PondRound
     }
 
     double Power() const { return (1 + Fervor * 0.6) * ((1 + Rank * 0.06) * (1 + Tempered * 0.03)); }
+    BladeStrength Flying() const { return {Power(), Gifts.Levels[SpringOffer::Swords]}; }
     double KatanaPower() const { return Power() * (Pair ? Arsenal.Resonance(*Pair) : 1); }
     double SwordPower() const { return KatanaPower() * (Hero.AutoSlash ? 1 : 1.3); }
 
@@ -599,7 +600,7 @@ struct PondRound
             const bool Called = Pair->Phase == PairPhase::Ready &&
                 (Pair->Buffer > 0 || (Pair->Hub.Buffer > 0 && WheelReady));
             const int Id = Pair->Ride.Id;
-            if (!Pair->Ride.Move(Hero, Command, Pair->Blades, Foes, Power(), Called, RideHit))
+            if (!Pair->Ride.Move(Hero, Command, Pair->Blades, Foes, Flying(), Called, RideHit))
                 Events.push_back({PondCue::RideEnd, Id});
         });
         if (Charged && Hero.Sword.Landed)
@@ -607,6 +608,12 @@ struct PondRound
             Arsenal.Edge = 0;
             Crescents.emplace_back(++LastId, Origin, Hero.Sword.Facing, SwordPower());
             Events.push_back({PondCue::Crescent});
+            const int Moons = Gifts.Levels[SpringOffer::Moons];
+            if (Moons > 0) for (int Side : {-1, 1})
+            {
+                Crescents.emplace_back(++LastId, Origin, Hero.Sword.Facing + Side * 0.42, SwordPower());
+                Crescents.back().Damage *= 0.5 + 0.25 * (Moons - 1);
+            }
         }
         const bool ChargedBell = Chime.Charge >= 1;
         if (Winding && Hero.Sword.Landed && Chime.Blade(Origin, Hero.Sword))
@@ -705,7 +712,7 @@ struct PondRound
             else if (Pair->Phase == PairPhase::Turning)
             {
                 Fervor = std::max(0.0, Fervor - 0.22 * TickSeconds);
-                Pair->Drive(Foes, Power(), [&](PondHusk& Foe, Strike Blow) { Hit(Foe, Blow, HitSource::WheelCut); });
+                Pair->Drive(Foes, Flying(), [&](PondHusk& Foe, Strike Blow) { Hit(Foe, Blow, HitSource::WheelCut); });
                 if (Hub.HalfTurns() != Hub.Heard)
                 {
                     Hub.Heard = Hub.HalfTurns();
@@ -715,7 +722,7 @@ struct PondRound
                     (Hub.Age >= 0.7 && (Pair->Buffer > 0 || Hub.Buffer > 0));
                 if (ReleaseNow) Events.push_back({PondCue::WheelRelease});
             }
-            Pair->Advance(Hero, Target, Foes, Power(), Random, ReleaseNow, [&](PairEvent Cue, int Id) {
+            Pair->Advance(Hero, Target, Foes, Flying(), Random, ReleaseNow, [&](PairEvent Cue, int Id) {
                 if (Cue == PairEvent::Ground)
                 {
                     const auto& B = Pair->Blades[Id];

@@ -65,7 +65,7 @@ void FPondDesktop::Hud(const FPondMatch& Match, const TSharedRef<FJsonObject>& P
         static const TCHAR* Phases[] = {TEXT("orbit"), TEXT("aim"), TEXT("flight"), TEXT("hold"),
             TEXT("recall"), TEXT("wheel"), TEXT("ride"), TEXT("dart")};
         Patch->SetStringField(TEXT("volley"), States[int32(Fan.Phase)]);
-        Patch->SetNumberField(TEXT("volleyReady"), Fan.Phase == hk::PairPhase::Cooldown ? 1 - Fan.Cooldown / 2.2 : 1);
+        Patch->SetNumberField(TEXT("volleyReady"), Fan.Phase == hk::PairPhase::Cooldown ? 1 - Fan.Cooldown / C.Flying().Cooldown() : 1);
         for (const auto& B : Fan.Blades)
         {
             auto Blade = MakeShared<FJsonObject>();
