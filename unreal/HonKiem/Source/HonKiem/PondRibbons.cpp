@@ -40,7 +40,9 @@ bool FPondRibbons::Setup(AActor* Owner, USceneComponent* Root)
         const auto& Edge = Edges[I]->AsArray();
         if (Edge.Num() != 2) return false;
         Tips[I] = Edge[1]->AsNumber();
-        if (!(Tips[I] > Edge[0]->AsNumber() && Tips[I] < 3)) return false;
+        const double Base = Edge[0]->AsNumber();
+        if (!(Base > 0 && Tips[I] > Base && Tips[I] < 3)) return false;
+        Centers[I] = (Base + Tips[I]) * .5;
     }
     if (!Coils.Setup(Owner, Root, TEXT("/Game/PondCoils/BladeCoil.BladeCoil"), 5)) return false;
     return Cloth.Setup(Owner, Root, TEXT("/Game/PondRibbons/BladeRibbon.BladeRibbon"), 4);

@@ -14,6 +14,7 @@ class FPondMatch;
 class FPondLotusView;
 class FPondBambooView;
 class FPondMyriadView;
+class FPondStorm;
 struct FPondSignal;
 
 // Arena coordinates are web X,Z,Y in metres until vertices reach the component.
@@ -71,6 +72,7 @@ private:
     TSharedPtr<FPondLotusView> Lotuses;
     TSharedPtr<FPondBambooView> Bamboo;
     TSharedPtr<FPondMyriadView> Myriad;
+    TSharedPtr<FPondStorm> Storm;
     FPondInkLayer Arcs, Sectors, Sparks, Aim, Fire, Pools;
     void DrawFire(const FPondMatch& Match);
     FPondInkLayer Pointing, Shield;
