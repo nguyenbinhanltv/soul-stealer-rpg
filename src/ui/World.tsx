@@ -379,7 +379,13 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                         ? 'Thạch Vệ · ' + wardenStatus(frame.warden)
                         : campWait && !frame.combat && !gate
                           ? 'Bãi hồi sau khoảng ' + campWait + ' giây'
-                          : task}
+                          : frame.ward
+                            ? 'Trấn Lộ · ' +
+                              Math.ceil(frame.ward.left / HZ) +
+                              ' giây · ' +
+                              Math.ceil(distance(self, frame.ward)) +
+                              ' m'
+                            : task}
                     </p>
                     <p className="rank__power">
                       {hero.ash} tro　·　{hero.seals} ấn

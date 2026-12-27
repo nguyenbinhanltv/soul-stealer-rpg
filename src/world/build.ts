@@ -106,6 +106,7 @@ export function resolveHero(h: Hero) {
 export type Reward = {
   source: string;
   kind: 'mob' | 'gate' | 'late' | 'boss' | 'lesson';
+  study?: import('./arts').Study;
   watch?: 'east' | 'north';
   camp?: number;
   family?: Family;

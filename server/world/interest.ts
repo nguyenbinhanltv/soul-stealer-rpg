@@ -77,6 +77,10 @@ export class Interest {
       warden: zone.wardenInfo(p.id),
       auto: p.auto,
       walking: p.walk?.target,
+      ward:
+        p.artState.ward && p.artState.ward.until > t
+          ? { x: p.artState.ward.x, z: p.artState.ward.z, left: p.artState.ward.until - t }
+          : undefined,
       dead: p.dead ? Math.max(1, p.dead - t) : 0,
       combat: p.combat > t,
       guard: p.focus,

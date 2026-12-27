@@ -1,4 +1,5 @@
 import { enabled, type Site } from '../../src/world/journey';
+import { placeWard } from '../../src/world/arts';
 import { startWalk, steer } from '../../src/world/navigation';
 import { clockMs } from './timing';
 import { randomUUID } from 'node:crypto';
@@ -287,6 +288,12 @@ export class Region {
     }
     requireRule(z.t >= p.combat, 'Hãy thoát giao tranh trước');
     const h = p.hero;
+    if (arg.startsWith('ward:')) {
+      requireRule(z.area !== 'lake' || !['ward:ice', 'ward:crossing'].includes(arg), 'Chọn cọc xa cửa hẹp');
+      p.artState.ward = placeWard(h, { area: z.area, x: p.x, z: p.z }, arg.slice(5), z.t, HZ);
+      note('Trấn Lộ · 30 giây');
+      return;
+    }
     if (arg.startsWith('walk:')) {
       requireRule(enabled(h, 'routes'), 'Chưa mở dẫn đường');
       const walk = startWalk(p, arg.slice(5), this.terrain(p), z.t);

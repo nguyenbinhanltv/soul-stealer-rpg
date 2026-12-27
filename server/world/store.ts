@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import pg from 'pg';
+import { artLoot } from '../../src/world/arts';
 import { syncBench } from '../../src/world/workshop';
 import { storyLoot } from '../../src/world/story';
 import { applyField, enabled, wantsField, features, unlock, type Feature } from '../../src/world/journey';
@@ -391,6 +392,7 @@ export class WorldStore {
               .digest();
             let offset = 0;
             if (enabled(h, 'story')) storyLoot(h, r);
+            if (enabled(h, 'arts')) artLoot(h, r);
             return grant(h, r, () => rolls.readUInt32LE((offset++ % 8) * 4) / 4294967296);
           },
         });

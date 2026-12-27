@@ -29,3 +29,8 @@ Nhánh `codex/mmorpg-realms` từ `997ce6e`, dành cho MMORPG web. Mở [kế ho
 - Bật `WORLD_FEATURES=realm,story,routes,gear,jobs`. Trong Kiếm phổ mở Cường hóa hoặc Sổ nghề. Đã làm ID trong kho riêng từng chủ, ba bộ dùng chung, bản phụ, bảo vệ, ngăn chờ, tháo, giá +1 tới +9, hai nét theo bộ, thử rèn +8 tại hình nhân và so sánh bằng chính luật server. Lò có đồ khóa. Tám điểm hai vùng, 3 nghề và 12 đầu ra. Biên nhận có ảnh kho sau lệnh chủ động và mốc tinh thạch. Tắt gear khôi phục chỉ số gốc.
 - 112 bài gồm PostgreSQL tạm, giá hai món +9, lô khóa, đầy kho, phát lại và khởi động lại. `node scripts/verify/world-craft.mjs` qua bốn kích thước. `node scripts/verify/world-realms.mjs` đã qua ghim truyện, tự đi, bia và tải lại. Ảnh `artifacts/world-play/craft-*`.
 - Chưa gán nhận dạng liên thiết bị E09 hoặc chuyển tài sản giữa chủ, chưa đo cân bằng theo thời gian thực. Khi thêm E28–31 chỉ dùng vật liệu có chứng từ, không cho đổi phần khóa hoặc đồ đang đeo.
+
+### Sở trường · V01–V03
+
+- Nhân vật từ Nội Kình vào Kiếm phổ → Sở trường, học tại hình nhân rồi chọn ở lò. Đã nối Tá Lực, Truy Ảnh và Trấn Lộ (30 giây, 6 m) vào mô phỏng. Có bản mệnh theo họ, giữ cấu hình ba bộ, bỏ trống, ghi so sánh tại bãi và biến thể theo cảnh. Bài học dùng tình huống từng bước. Chưa có cảnh NPC diễn lại bài hoặc sư đồ V04–06.
+- Năm bài `tests/world/arts.test.ts` qua. Lần chạy toàn bộ trước đó có một timeout ở chế độ ngày của sân hồ, chạy riêng qua 7/7. `pnpm exec vitest run --maxWorkers=4 --testTimeout=30000` qua 1.358, bỏ qua 3 khi chưa có PG (bắt đầu trước khi thêm tệp arts).

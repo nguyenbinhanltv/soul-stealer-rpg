@@ -96,6 +96,7 @@ export type Frame = {
   poise?: number;
   ack: number;
   area: Area;
+  ward?: { x: number; z: number; left: number };
   walking?: string;
   winter: boolean;
   iceOpen: boolean;

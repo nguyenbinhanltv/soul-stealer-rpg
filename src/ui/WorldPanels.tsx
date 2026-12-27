@@ -1,3 +1,4 @@
+import { equippedArt, tier } from '../world/arts';
 import { canWork, deposits, nodesAt, stock } from '../world/workshop';
 import type { Page } from './WorldAdventure';
 import { Button } from './parts/Button';
@@ -58,6 +59,11 @@ export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>
     const goal = storyGoal(h);
     const npc = journal.find((a) => meet(a.stop, site));
     if (npc || (goal && meet(goal, site))) list.push(['story', npc?.visitor ?? 'Theo đuổi']);
+  }
+  if (enabled(h, 'arts') && tier(h) >= 4) {
+    if (f.area === 'shore' && near('dummy', 3)) list.push(['arts', 'Luyện sở trường']);
+    const ward = equippedArt(h)?.art === 'ward' && Object.keys(marks(f.area)).find((id) => near(id));
+    if (ward) list.push(['ward:' + ward, 'Đặt Trấn Lộ']);
   }
   if (enabled(h, 'gear') && canWork(h)) {
     if (f.area === 'shore' && near('forge', 12)) list.push(['workshop', 'Cường hóa']);
@@ -346,6 +352,7 @@ export function Forge({
         value={tab}
         onChange={setTab}
       />
+      {enabled(h, 'arts') && tab === 'Kiếm kỹ' && <Button onClick={() => open('arts')}>Sở trường</Button>}
       {enabled(h, 'gear') && (
         <div className="world-row">
           <Button onClick={() => open('workshop')}>Cường hóa</Button>

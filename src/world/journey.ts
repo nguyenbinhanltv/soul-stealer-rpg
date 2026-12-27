@@ -1,3 +1,4 @@
+import { newArts, walkArt, type Arts } from './arts';
 import { syncBench, work, type Bench } from './workshop';
 import { newStory, relevant, storyField, tale, type Story } from './story';
 import type { Hero } from './build';
@@ -30,6 +31,7 @@ export type Journey = {
   book: RealmBook;
   story: Story;
   bench?: Bench;
+  arts?: Arts;
 };
 export function unlock(h: Hero, flags: Feature[], inherited: number) {
   if (!flags.length && !h.journey) return;
@@ -38,6 +40,7 @@ export function unlock(h: Hero, flags: Feature[], inherited: number) {
   j.features = flags;
   j.story ??= newStory();
   syncBench(h);
+  if (enabled(h, 'arts')) h.journey!.arts ??= newArts();
 }
 export type Site = Point & { area: Area };
 export type FieldEvent = {
@@ -96,6 +99,7 @@ export function journeyCommand(hero: Hero, site: Site, command: string, now: num
   const j = hero.journey;
   requireRule(j?.active, 'Chưa mở tu luyện');
   const near = (point: Point, radius: number) => site.area === 'shore' && distance(site, point) <= radius;
+  if (enabled(hero, 'arts') && command.startsWith('art:')) return walkArt(hero, site, command.slice(4));
   if (enabled(hero, 'gear') && command.startsWith('shop:')) return work(hero, site, command.slice(5), now);
   if (enabled(hero, 'story') && command.startsWith('story:')) return tale(hero, site, command.slice(6));
   if (command.startsWith('door:')) {

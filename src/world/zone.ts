@@ -1,3 +1,4 @@
+import { aim, equippedArt } from './arts';
 import { applied } from './workshop';
 import { wantsField, type FieldEvent } from './journey';
 import { BLADES, ENEMIES, PARRY, PLAYER, SLASH } from '../game/config';
@@ -124,7 +125,11 @@ const alive = (p: Fighter) => !p.dead && p.hp > 0;
 const strikes = (p: Point, angle: number, target: Point, arc: number) =>
   Math.cos(angle - toward(p, target)) >= Math.cos(arc);
 export const eligible = (f: Fighter, e: Point, t: number) => distance(f, e) <= 24 && f.lastActive >= t - sec(15);
+function clearArt(p: Fighter) {
+  Object.assign(p.artState, { ward: undefined, turn: -1, angle: 0, target: '', chase: -1, cut: '', hits: 0, since: -1 });
+}
 export function equip(p: Fighter, h: Hero) {
+  if (h.active !== p.hero.active || JSON.stringify(equippedArt(h)) !== JSON.stringify(equippedArt(p.hero))) clearArt(p);
   p.hero = h;
   if (!applied(h).light) p.lightStep = false;
   const exhausted = p.stats.poise - p.poise;
@@ -395,6 +400,7 @@ export class Zone {
   }
   private hit(m: Mob, p: Fighter, power: number, family?: Family, support = false) {
     if (m.circle && !m.circle.members.includes(p.id)) return;
+    if (p.hero.journey?.active && p.artState.since < 0 && m.kind !== 'dummy') p.artState.since = this.t;
     const list = this.hits.get(m) ?? [];
     list.push({ from: p, power: Math.max(1, Math.round(power)), family, support });
     this.hits.set(m, list);
@@ -412,10 +418,11 @@ export class Zone {
     return nearby.sort((a, b) => distance(a, p) - distance(b, p) || a.id.localeCompare(b.id));
   }
   private cut(p: Fighter) {
-    const extra = p.combo === 3 && p.hero.owned.includes('form'),
-      sweep = extra && current(p.hero).sweep;
+    const artCut = p.artState.cut;
+    const extra = p.combo === 3 && (p.hero.owned.includes('form') || !!artCut),
+      sweep = extra && (artCut ? artCut === 'fixed' : current(p.hero).sweep);
     let connected = false;
-    const wide = sweep && p.stats.gear.wide;
+    const wide = !artCut && sweep && p.stats.gear.wide;
     for (const m of this.targets(p, extra && !sweep ? 4 : wide ? 3.24 : 3)) {
       if (!strikes(p, p.attackFace, m, sweep ? Math.PI : extra ? 0.65 : SLASH.halfAngle)) continue;
       this.hit(m, p, p.power * (wide ? 0.95 : 1));
@@ -484,11 +491,22 @@ export class Zone {
     p.cast = this.t + sec(3.5);
     this.animate(p, 'cast', 18);
     const preset = current(p.hero);
-    const split = preset.spread && canSpread(p.hero) && targets.length > 1;
+    const art = equippedArt(p.hero),
+      state = p.artState;
+    const foe = state.chase >= this.t ? state.target : '';
+    const ward = state.ward && state.ward.until > this.t && distance(p, state.ward) <= 6 ? state.ward : undefined;
+    const split =
+      (preset.spread ||
+        (art?.art === 'ward' && !!ward) ||
+        (art?.art === 'breath' && art.alternate && targets.some((x) => x.id === foe))) &&
+      canSpread(p.hero) &&
+      targets.length > 1;
+    const selected = aim(targets, split, art, p, foe, ward);
+    state.chase = -1;
     const reply = this.t - p.riposteAt <= sec(4) ? p.riposteId : '';
     p.riposteId = '';
     preset.pair.forEach((family, i) => {
-      const m = targets[split ? i : 0];
+      const m = selected[i];
       const tier = bladeTier(p.souls, i);
       const power = BLADES[family].damage * (1 + (tier - 1) * 0.35) * (this.t < p.still ? 1.25 : 1);
       this.flying.push({
@@ -530,6 +548,10 @@ export class Zone {
   private heroStep(p: Fighter) {
     const t = this.t;
     if (!alive(p)) return;
+    if (p.artState.since >= 0 && t > p.combat + 5 * HZ && t - p.artState.since > 5 * HZ) {
+      p.artState.since = -1;
+      p.artState.hits = 0;
+    }
     if (t >= p.recoverAt && p.poise < p.stats.poise) p.poise = Math.min(p.stats.poise, p.poise + 0.5);
     if (t - p.lastInput > 15 || !p.session) p.input = neutral();
     const { x, z, keys } = p.input;
@@ -614,6 +636,13 @@ export class Zone {
           p.branch = p.slashUntil >= t && follow(t - p.endDash, p.stats.skills.includes('pursuit'));
           p.slashUntil = -1;
           p.combo = p.branch ? 3 : t < p.comboUntil ? (p.combo % 3) + 1 : 1;
+          const art = p.combo === 3 && p.handCut && p.artState.turn >= t ? equippedArt(p.hero) : undefined;
+          p.artState.cut = '';
+          if (art?.art === 'body') {
+            p.face = art.alternate || !moving ? p.artState.angle : Math.atan2(x, z);
+            p.artState.cut = art.alternate ? 'fixed' : 'thrust';
+            p.artState.turn = -1;
+          }
           const duration = sec((SLASH.duration[p.combo - 1] * 100) / p.stats.tempo);
           p.comboUntil = t + duration + sec(0.5);
           p.hitAt = t + Math.round(duration * SLASH.hitAt);
@@ -648,6 +677,7 @@ export class Zone {
   private hurt(p: Fighter, damage: number) {
     if (p.immune > this.t || !alive(p)) return;
     const taken = Math.min(p.hp, damage);
+    if (p.artState.since >= 0) p.artState.hits++;
     const circle = this.warden?.circle;
     if (circle?.untouched.includes(p.id)) circle.untouched = circle.untouched.filter((id) => id !== p.id);
     p.hp -= taken;
@@ -664,6 +694,7 @@ export class Zone {
       p.free = p.until;
     }
     if (!p.hp) {
+      clearArt(p);
       p.dead = this.t + sec(8);
       this.deaths++;
       p.souls = 0;
@@ -685,6 +716,8 @@ export class Zone {
             p.riposteId = m.id + '/' + t;
             p.riposteAt = t;
           }
+          p.artState.target = m.id;
+          p.artState.chase = t + sec(4);
           p.still = t + sec(1.7);
           p.cool = t + sec(6);
           p.dash = t;
@@ -695,6 +728,10 @@ export class Zone {
       }
       if (m.kind !== 'gate' && p.anim === 'guard' && t <= p.until) {
         const good = perfect(t - p.guard, p.focus);
+        if (good) {
+          p.artState.turn = t + sec(4);
+          p.artState.angle = p.face;
+        }
         if (!training && good) {
           this.record(p, 'guard', 'guard/' + m.id + '/' + t);
           p.riposteId = m.id + '/' + t;
@@ -989,6 +1026,19 @@ export class Zone {
       grants[id] = { source: this.source(m), kind: boss ? 'boss' : 'mob', family: c.family, watch };
       if (p.hero.journey?.active && this.area === 'shore' && !boss)
         grants[id].camp = camps.findIndex((site) => distance(site, m.home) < 8);
+      const camp = grants[id].camp,
+        artState = p.artState;
+      if (p.hero.journey?.arts && camp !== undefined && camp >= 0 && artState.since >= 0) {
+        grants[id].study = {
+          camp,
+          ticks: this.t - artState.since + 1,
+          hits: artState.hits,
+          lamp: p.hero.quests.includes('bamboo'),
+          art: equippedArt(p.hero)?.art ?? 'none',
+        };
+        artState.since = -1;
+        artState.hits = 0;
+      }
       if (m.circle?.untouched.includes(id)) grants[id].untouched = true;
       const drop = m.kind === 'wisp' ? 2 : 1;
       if (alive(p)) {
