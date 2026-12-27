@@ -49,7 +49,8 @@ static void Snapshot(const PondRound& R)
     {
         const auto& V = *R.Pair;
         Fields(V.Time, int(V.Phase), V.Buffer, V.Age, V.Wanted, V.Cooldown, V.Fan.Yaw, V.Fan.Rate, V.Fan.Fold,
-               int(V.Fan.Current), int(V.Fan.Before), V.Fan.Elapsed, V.Fan.Turn, V.Fan.Rest, V.Fan.Spent, V.Blades.size());
+               int(V.Fan.Current), int(V.Fan.Before), V.Fan.Elapsed, V.Fan.Turn, V.Fan.Rest, V.Fan.Spent,
+               int(V.Outbound), V.Blades.size());
         for (const auto& B : V.Blades)
         {
             const auto& Place = B.Pose.Place;
@@ -95,7 +96,7 @@ static bool Edges()
     return !Lock.Update(Hero, Foes, true) && !Lock.Manual && Lock.Id == 0;
 }
 
-static int Replay(const char* File, bool Alter, bool Complete = false, int Choice = -1)
+static int Replay(const char* File, bool Alter, bool Complete = false, int Choice = -1, bool Exercise = false)
 {
     std::ifstream Stream(File, std::ios::binary);
     std::vector<std::uint8_t> Bytes(std::istreambuf_iterator<char>(Stream), {});
@@ -104,7 +105,7 @@ static int Replay(const char* File, bool Alter, bool Complete = false, int Choic
     if (!Opt || Opt->Biome != 0 || !Opt->AutoSlash || Opt->Arms != 0) return 4;
     SpringRun Run(12345);
     int Limit;
-    if (!(std::cin >> Limit) || (Complete || Choice >= 0 ? Limit <= 0 || Limit > 3600 : Limit != 3600)) return 5;
+    if (!(std::cin >> Limit) || (Exercise || Complete || Choice >= 0 ? Limit <= 0 || Limit > 3600 : Limit != 3600)) return 5;
     std::cout << std::setprecision(17);
     for (int I = 0; I < Limit; ++I)
     {
@@ -170,6 +171,7 @@ static int Replay(const char* File, bool Alter, bool Complete = false, int Choic
 
 int main(int Argc, char** Argv)
 {
+    if (Argc == 3 && std::string_view(Argv[2]) == "--exercise") return Replay(Argv[1], false, false, -1, true);
     if (Argc == 3 && std::string_view(Argv[2]) == "--complete") return Replay(Argv[1], false, true);
     if (Argc == 3)
     {

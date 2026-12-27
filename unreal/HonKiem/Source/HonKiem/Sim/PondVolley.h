@@ -80,6 +80,7 @@ struct PondVolley
         }
     }
     std::vector<PondBlade> Blades;
+    SwordFan::Layout Outbound = SwordFan::Layout::Peacock;
     PairPhase Phase = PairPhase::Ready;
     double Time = 0, Buffer = 0, Age = 0, Cooldown = 0;
     bool Wanted = false;
@@ -89,6 +90,7 @@ struct PondVolley
 
     double Gathered(int Id)
     {
+        if (Outbound != SwordFan::Layout::Peacock) return 1;
         const int Before = static_cast<int>(std::count(Connected.begin(), Connected.end(), Id));
         Connected.push_back(Id);
         return 1 + 0.1 * Before;
@@ -137,30 +139,26 @@ struct PondVolley
         B.Spacing = Gap * ((Same - 1) / 2.0 - Order);
     }
 
-    void Release(Ronin& Hero, std::span<const PondHusk> Foes, RunRandom& Random)
+    void Hunt(std::span<const PondHusk> Foes, int Side, BladePhase Group, Direction Center)
     {
-        const int Side = Random.Sign();
-        Buffer = Hub.Buffer = Age = 0;
-        Wanted = false;
-        Connected.clear();
-        Phase = PairPhase::Flying;
         int Order = 0;
         for (auto& B : Blades)
         {
-            if (B.Phase != BladePhase::Riding) continue;
-            const double Heading = Hub.Angle + B.Bearing;
+            if (B.Phase != Group) continue;
+            const double Heading = Group == BladePhase::Riding ? Hub.Angle + B.Bearing :
+                Fan.RingAngle(B.Slot, static_cast<int>(Blades.size()));
             const PondHusk* Best = nullptr;
             double BestCost = std::numeric_limits<double>::infinity();
             for (const auto& Foe : Foes)
             {
-                const double X = Foe.Pose.X - Hub.X, Z = Foe.Pose.Z - Hub.Z;
+                const double X = Foe.Pose.X - Center.X, Z = Foe.Pose.Z - Center.Z;
                 const double Distance = Length(X, Z);
                 if (!Foe.Target().Hittable || Distance > PondLock::Range) continue;
                 int Taken = 0;
                 for (const auto& Other : Blades)
                 {
                     if (&B == &Other) break;
-                    if (Other.Phase == BladePhase::Riding && Other.TargetId == Foe.Id) ++Taken;
+                    if (Other.Phase == Group && Other.TargetId == Foe.Id) ++Taken;
                 }
                 const double Cost = std::abs(TurnBetween(Heading, exact::Atan2(X, Z))) +
                     Distance * 0.08 + Taken * 1.4 + (B.Kind == (Foe.Wisp ? BladeKind::Pierce : BladeKind::Slash) ? -1 : 0);
@@ -172,22 +170,33 @@ struct PondVolley
             if (Best) B.Aim = {Best->Pose.X, Best->Pose.Z};
             else
             {
-                const double X = Hub.X + exact::Sin(Heading) * 7;
-                const double Z = Hub.Z + exact::Cos(Heading) * 7;
+                const double X = Center.X + exact::Sin(Heading) * 7;
+                const double Z = Center.Z + exact::Cos(Heading) * 7;
                 const double D = Length(X, Z), Fit = D > 14 ? 14 / D : 1;
                 B.Aim = {X * Fit, Z * Fit};
             }
             B.Struck.clear();
-            B.Delay = B.PhaseTime + 0.05 * Order++;
+            if (Group == BladePhase::Riding) B.Delay = B.PhaseTime + 0.05 * Order++;
             Spread(B, Side);
         }
         for (auto& B : Blades)
         {
-            if (B.Phase != BladePhase::Riding) continue;
+            if (B.Phase != Group) continue;
             if (std::none_of(Blades.begin(), Blades.end(), [&](const auto& Other) {
-                return &Other != &B && Other.Phase == BladePhase::Riding && Other.TargetId == B.TargetId;
+                return &Other != &B && Other.Phase == Group && Other.TargetId == B.TargetId;
             })) B.Spacing = 0;
         }
+    }
+
+    void Release(Ronin& Hero, std::span<const PondHusk> Foes, RunRandom& Random)
+    {
+        const int Side = Random.Sign();
+        Buffer = Hub.Buffer = Age = 0;
+        Wanted = false;
+        Connected.clear();
+        Phase = PairPhase::Flying;
+        Outbound = SwordFan::Layout::BellRing;
+        Hunt(Foes, Side, BladePhase::Riding, {Hub.X, Hub.Z});
         if (Hero.Act == Action::Idle || Hero.Act == Action::Run) Hero.SetAction(Action::Cast, 0.45);
     }
 
@@ -207,13 +216,19 @@ struct PondVolley
             const auto* Target = Lock.Find(Foes);
             if (!Target) Target = PondLock::Nearest(Foes, P.X, P.Z);
             const int Side = Random.Sign();
+            Outbound = Fan.Current;
+            const bool BellAim = Outbound == SwordFan::Layout::BellRing, Flock = Outbound == SwordFan::Layout::Geese;
+            if (BellAim) Hunt(Foes, Side, BladePhase::Orbit, {P.X, P.Z});
+            const double Gap = BellAim ? 0.04 : Flock ? 0 : 0.06;
             for (auto& B : Blades)
             {
                 if (B.Phase != BladePhase::Orbit) continue;
                 B.Begin(BladePhase::Aim);
-                B.Delay = 0.28 + 0.06 * B.Slot;
+                B.Delay = 0.28 + Gap * B.Slot;
+                if (BellAim) continue;
                 B.Struck.clear();
-                Spread(B, Side, true);
+                if (Flock) B.Side = B.Slot > (Blades.size() - 1) / 2. ? -1 : 1;
+                else Spread(B, Side, true);
                 B.TargetId = Target ? Target->Id : 0;
                 if (Target) B.Aim = {Target->Pose.X, Target->Pose.Z};
                 else
@@ -291,11 +306,12 @@ struct PondVolley
             B.Struck.push_back(Foe.Id);
             const double Speed = Length(B.V.X, B.V.Z);
             const double DX = Speed > 0 ? B.V.X / Speed : 0, DZ = Speed > 0 ? B.V.Z / Speed : 1;
-            const double Gather = Returning ? 1.35 : Gathered(Foe.Id);
+            const bool Flock = !Returning && Outbound == SwordFan::Layout::Geese;
+            const double Gather = Returning ? 1.35 : Flock ? (Heavy ? 0.9 : 1.2) : Gathered(Foe.Id);
             const bool Strong = Foe.Wisp ? B.Kind == BladeKind::Pierce : SlashFamily;
             const double Damage = Power.Damage(B) *
                 Gather * (Strong ? 1.25 : 1);
-            Hit(Foe, Strike{Foe.Id, DX, DZ, Damage, (SlashFamily ? 3.5 : Heavy ? 6 : 3) * 0.8,
+            Hit(Foe, Strike{Foe.Id, DX, DZ, Damage, (SlashFamily ? 3.5 : Heavy ? 6 : 3) * 0.8 * (Flock ? 2.4 : 1),
                             SlashFamily ? 0.15 : Heavy ? 0.3 : 0.2, false, false}, Strong, B.Kind, Returning);
         }
     }
@@ -340,21 +356,30 @@ struct PondVolley
                 }
                 break;
             case BladePhase::Aim:
+            {
                 B.Retarget(Foes, false);
-                B.AimAt(Hero.Pose, Count);
+                const auto Way = B.AimAt(Hero.Pose, Count, Outbound, Fan.Turn);
                 if (B.PhaseTime >= B.Delay)
                 {
-                    B.Launch();
+                    if (Outbound == SwordFan::Layout::Geese) B.SetLane(Hero.Pose, Way, Count, Foes);
+                    else
+                    {
+                        B.Aim.X += Way.Z * B.Spacing;
+                        B.Aim.Z -= Way.X * B.Spacing;
+                        B.Launch();
+                    }
                     B.Begin(BladePhase::Flight);
                     Notify(PairEvent::BladeLaunch, B.Id);
                 }
                 break;
+            }
             case BladePhase::Flight:
             {
-                if (B.Beyond < 0) B.Retarget(Foes, true);
-                const bool Impact = B.Fly();
+                const bool Flock = Outbound == SwordFan::Layout::Geese;
+                if (!Flock && B.Beyond < 0) B.Retarget(Foes, true);
+                const bool Impact = Flock ? B.FlyAbreast(B.Spacing) : B.Fly();
                 const bool Heavy = B.Kind == BladeKind::Crush;
-                if (!Heavy) Cut(B, Foes, Power, false, Hit);
+                if (!Heavy || Flock) Cut(B, Foes, Power, false, Hit);
                 if (Impact) Notify(PairEvent::BladeImpact, B.Id);
                 if (Impact && Heavy)
                 {

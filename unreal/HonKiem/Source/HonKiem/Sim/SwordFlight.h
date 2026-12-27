@@ -65,6 +65,50 @@ struct SwordFlight : FlyingSword
             Kind == BladeKind::Crush ? std::clamp((Span + 6.5) / 18, 0.55, 0.95) : Span / 36;
     }
 
+    // Nhạn Hành accelerates along a straight lane. Only the sabre brakes and stays aloft.
+    void BeginGlide(Direction Way, double Aside)
+    {
+        const auto& P = Pose.Place;
+        SetOut({P.X + Way.X, P.Z + Way.Z});
+        const double Tip = Kind == BladeKind::Slash ? 0 : (Kind == BladeKind::Pierce ? 1.5 : 1.2) * Scale();
+        const double Rim = DistanceToRim(P.X + Way.Z * Aside, P.Z - Way.X * Aside, Way, PondRadius - 0.4);
+        Span = std::clamp(Rim - Tip, 0.5, 9.5);
+    }
+
+    bool FlyAbreast(double Aside)
+    {
+        const bool Floats = Kind == BladeKind::Slash;
+        const double Step = 21 * std::min(1., PhaseTime / 0.1) * TickSeconds;
+        const double Speed = Floats ? std::min(Step, (Span - Flown) * 0.22 + 0.004) : Step;
+        Flown += std::min(Speed, Span - Flown);
+        const double Left = Span - Flown, Out = Smooth(Flown / 3);
+        const double X = From.X + Head.X * Flown + Head.Z * Aside * Out;
+        const double Z = From.Z + Head.Z * Flown - Head.X * Aside * Out;
+        const double Cruise = Mix(From.Y, Kind == BladeKind::Crush ? 1.7 : 1, Out);
+        if (Floats)
+        {
+            MoveTo({X, Cruise, Z});
+            const double Across = exact::Cos(0.5) * Side, Back = exact::Sin(0.5);
+            PointAt({Head.Z * Across - Head.X * Back, 0.06, -Head.X * Across - Head.Z * Back}, 0.35);
+            SpinAt(18 * std::min(1., Left));
+            Landed = Left < 0.02;
+            return false;
+        }
+        const bool Needle = Kind == BladeKind::Pierce;
+        const double Pitch = Needle ? 0.75 : 1.4;
+        const double Shown = (Needle ? 1.5 : 1.2) * Scale() - 0.3;
+        const double Ground = exact::Sin(Pitch) * Shown, Dip = Smooth(Left / 2.4);
+        const double Target = Mix(Ground, Cruise, Dip), Height = Pose.Place.Y;
+        const double Y = Height < Target ? std::min(Target, Height + 0.4) : std::max(Target, Height - 0.4);
+        MoveTo({X, Y, Z});
+        if (Needle) PointDown(Pitch * (1 - Dip), 0.6);
+        else PointDown((Pitch + (2 * exact::Pi) * std::floor(Span / 7)) * (Flown / Span), 1);
+        SpinAt(Needle ? 16 : 0);
+        Landed = Left <= 0 && Y <= Ground;
+        if (Landed) Aim = {X + Head.X * exact::Cos(Pitch) * Shown, Z + Head.Z * exact::Cos(Pitch) * Shown};
+        return Landed;
+    }
+
     void ReturnTo(Direction Home)
     {
         SetOut(Home);

@@ -162,9 +162,10 @@ struct PondRound
             switch (Event.Type)
             {
             case PondCue::Still: Gain += 0.15; break;
+            case PondCue::BellRing: Gain += 0.1; break;
             case PondCue::Turned: Gain += 0.05; break;
             case PondCue::Parry: Gain += 0.06; break;
-            case PondCue::Counter: Gain += 0.02; break;
+            case PondCue::Counter: Gain += Event.Climax ? 0.05 : 0.02; break;
             case PondCue::Crescent: Gain += 0.05; break;
             case PondCue::RecallCleave: Gain += 0.035; break;
             case PondCue::Collected: Gain += Event.Value * 0.003; break;
