@@ -9,7 +9,7 @@ namespace hk
 {
 // Desktop and touch framing from render/camera.ts. Field is vertical.
 // Apply the horizontal shift in projection space to keep the horizon level.
-enum class PondView { Title, Play, Rest, Dead, Season };
+enum class PondView { Title, Play, Rest, Dead, Season, Calling, Ordeal };
 
 struct PondShot
 {
@@ -18,7 +18,7 @@ struct PondShot
     bool Ready = false;
 
     void Update(PondView View, double Aspect, double Dt, double Clock, Point3 Root, Point3 Velocity,
-                bool Ride, double Wheel, std::span<const Point3> Flowers = {})
+                bool Ride, double Wheel, std::span<const Point3> Flowers = {}, Point3 Call = {})
     {
         const bool Title = View == PondView::Title;
         const bool Playing = !Title && View != PondView::Dead;
@@ -36,6 +36,10 @@ struct PondShot
             Distance = 11; Elevation = .6; Turn = .25; Height = .5; break;
         case PondView::Season:
             Distance = 27; Elevation = .56; Height = 1.4; Fov = 33; break;
+        case PondView::Calling:
+            Distance = 26; Elevation = .55; Height = 3.5; Fov = 33; break;
+        case PondView::Ordeal:
+            Distance = 23; Elevation = .66; Height = 1.5; Fov = 32; break;
         default: break;
         }
         const double Fit = std::max(.46, Aspect);
@@ -50,6 +54,12 @@ struct PondShot
         if (Playing) Distance *= 1 + std::max({Ride ? .07 : 0., .12 * Wheel, Flowers.empty() ? 0. : .08});
         const double Ahead = Playing ? (Ride ? .2 : .16) : 0.;
         double LookX = Velocity.X * Ahead, LookZ = Velocity.Z * Ahead;
+        const bool Calling = View == PondView::Calling;
+        if (Calling)
+        {
+            LookX = (Call.X - Root.X) * .55;
+            LookZ = (Call.Z - Root.Z) * .55;
+        }
         for (const auto& Place : Flowers)
         {
             LookX += (Place.X - Root.X) / Flowers.size() * .5;
@@ -61,10 +71,11 @@ struct PondShot
         Focus.X = Damp(Focus.X, (Root.X + Lean.X) * Share, 7);
         Focus.Y = Damp(Focus.Y, Height, 3);
         Focus.Z = Damp(Focus.Z, (Root.Z + Lean.Z) * Share, 7);
-        Range = Damp(Range, Distance, 2.6);
-        Pitch = Damp(Pitch, Elevation, 2.6);
+        const double Rate = Calling ? 2.6 * 1.5 : 2.6;
+        Range = Damp(Range, Distance, Rate);
+        Pitch = Damp(Pitch, Elevation, Rate);
         Yaw = Damp(Yaw, Turn, 2.6);
-        Field = Damp(Field, Fov, 2.6);
+        Field = Damp(Field, Fov, Rate);
         Aside = Damp(Aside, Title && Aspect > 1.2 ? .26 : 0., 2.6);
         Ready = true;
     }

@@ -65,9 +65,14 @@ void FPondLens::Update(const FPondMatch& Game, double Seconds)
     if (R.Gifts.Open)
         for (size_t I = 0; I < Places.size(); ++I)
             Places[I] = {R.Gifts.Flowers[I].X, 0, R.Gifts.Flowers[I].Z};
-    Shot.Update(Fallen ? hk::PondView::Dead : Quiet ? hk::PondView::Rest : hk::PondView::Play,
+    using Stage = hk::SpringOrdeal::Stage;
+    const bool Ordeal = R.Storm.Phase == Stage::Gathers || R.Storm.Phase == Stage::Falls;
+    const auto View = Fallen ? hk::PondView::Dead : R.Call.Active ? hk::PondView::Calling :
+        Ordeal ? hk::PondView::Ordeal : Quiet ? hk::PondView::Rest : hk::PondView::Play;
+    Shot.Update(View,
         Game.DisplayAspect, Dt, DisplayTime, {Root.X, Root.Z, Root.Y}, {R.Hero.Pose.VX, 0, R.Hero.Pose.VZ},
-        R.Hero.Act == hk::Action::Ride, Wheel, std::span(Places).first(R.Gifts.Open ? Places.size() : 0));
+        R.Hero.Act == hk::Action::Ride, Wheel, std::span(Places).first(R.Gifts.Open ? Places.size() : 0),
+        {R.Call.X, 0, R.Call.Z});
     Kick *= FMath::Exp(-9 * Dt);
     Shake = FMath::Max(0.0, Shake - Dt * 1.7);
 }
