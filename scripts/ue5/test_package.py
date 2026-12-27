@@ -22,7 +22,7 @@ class LauncherTests(unittest.TestCase):
         for file in ['RunUAT.sh', 'Mac/Build.sh', 'RunUAT.bat', 'Build.bat']:
             (engine / 'BatchFiles' / file).touch()
 
-    def invoke(self, host, target, *options, code=0, report=None):
+    def invoke(self, host, target, *options, code=0, report=None, build_log=None):
         args = ['package.py', target, '--engine', str(self.root), *options]
         with patch.object(package, 'ROOT', self.root), patch.object(sys, 'argv', args), \
                 patch.object(package, 'PROJECT', self.root / 'HonKiem.uproject'), \
@@ -32,10 +32,22 @@ class LauncherTests(unittest.TestCase):
                 if 'Turnkey' in command:
                     line = report if report is not None else f'  {target}: (Status=Valid, Flags="test")'
                     stdout.write(line.encode())
+                elif build_log and 'HonKiemEditor' in command:
+                    stdout.write(build_log.encode())
                 return subprocess.CompletedProcess(command, code)
 
             run.side_effect = result
             package.main()
+
+    def test_zero_exit_does_not_hide_ubt_diagnostics(self):
+        for line in ['PondParry.cpp(1): error: Expected PondParry.h to be first header included.',
+                     'C:/Project/Pond.cpp(10,3): error C2065: unknown identifier',
+                     'Source.cpp:15:2: fatal error: file missing', 'LogTemp: Error: bad input',
+                     'Ensure condition failed: indicator', 'Assertion failed: indicator', 'Result: Failed (Other)']:
+            with self.subTest(line=line), self.assertRaisesRegex(SystemExit, r'editor\.log:2') as error:
+                self.invoke('Darwin', 'Mac', '--editor', build_log='Build\n' + line + '\nResult: Succeeded\n')
+            self.assertNotIn(line, str(error.exception))
+        self.invoke('Darwin', 'Mac', '--editor', build_log='Success - 0 error(s), 0 warning(s)\nResult: Succeeded\n')
 
     def test_shader_fallback_rejects_successful_cook(self):
         log = self.root / 'package.log'
