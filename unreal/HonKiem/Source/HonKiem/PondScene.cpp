@@ -177,7 +177,7 @@ bool APondScene::LoadPond()
             return false;
         }
     }
-    if (Parts.Num() != 43 || !Spring(Scene)) return false;
+    if (Parts.Num() != 43 || !Spring(Scene) || !PlantTrees()) return false;
     return !(bRoundCapture || FParse::Param(FCommandLine::Get(), TEXT("HonKiemControlsCapture")) ||
              WantsFight()) ||
         SetupMatch(Objects);

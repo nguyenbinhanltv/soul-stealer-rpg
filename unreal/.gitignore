@@ -47,3 +47,6 @@ key.properties
 
 # Offline desktop UI generated from the pinned React components.
 /HonKiem/Content/PondUI/
+
+# Imported trees and per-season scenery from scripts/ue5/garden.py.
+/HonKiem/Content/PondGarden/

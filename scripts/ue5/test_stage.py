@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 import stage
+import garden
 
 
 class StageTests(unittest.TestCase):
@@ -40,6 +41,15 @@ class StageTests(unittest.TestCase):
         self.assertEqual(stage.changes(recipe, stage.plan(self.manifest))['blades'], 'create')
         with self.assertRaisesRegex(ValueError, 'blades: SHA-256'):
             stage.describe(swords, {'blades.glb': '0' * 64})
+
+    def test_garden_sources_are_separate(self):
+        trees, scene = garden.recipe()['assets']
+        self.assertEqual(set(trees['bounds']), garden.TREES)
+        self.assertEqual(len(trees['meshes']), 15)
+        self.assertEqual(scene, stage.plan(self.manifest)['assets'][2])
+        self.assertNotIn('trees', stage.IDS)
+        with self.assertRaisesRegex(ValueError, 'trees: SHA-256'):
+            stage.describe(trees, {'trees.glb': '0' * 64})
 
     def test_invalid_input(self):
         with self.assertRaisesRegex(ValueError, 'duplicate key'):

@@ -83,6 +83,7 @@ private:
     double IdleSeconds = 0;
     bool LoadPond();
     bool MeasurePoses();
+    bool PlantTrees();
     bool Spring(const TSharedPtr<FJsonObject>& Scene);
     void Flicker(double Time);
     bool Place(const TSharedPtr<FJsonObject>& Row, const TSharedPtr<FJsonObject>& Objects);
