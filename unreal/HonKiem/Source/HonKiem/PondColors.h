@@ -17,12 +17,18 @@ struct FPondTints
 class FPondColors
 {
 public:
-    FPondTints Player, Enemies[2];
+    FPondTints Player, Enemies[2], Steel[2];
     void Update(const FPondMatch& Scene, double Time);
 
 private:
     int32 Tick = 0;
     double Hit = 0, Blink = 0, Pulse = 0, Fervor = 0, Alpha = 0;
+    struct FBladeLight
+    {
+        double Age = 0, Glow = 1, Aura = 0, Answer = 0, Flare = 0;
+        bool Called = false;
+    } Lights[2];
+    void PaintSteel(const FPondMatch& Scene, double Dt);
     struct FShadow
     {
         int32 Contact = -100;

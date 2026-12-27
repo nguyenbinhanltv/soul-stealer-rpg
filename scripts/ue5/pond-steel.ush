@@ -1,0 +1,23 @@
+// BladeView.forge in the UE world frame. The local Z axis is the source blade's Y.
+float3 spine = normalize(BladeUp);
+float height = saturate((Rest.z - BaseZ) / max(SpanZ, 0.001));
+float3 hollow = normalize(NormWS + spine * ((height - 0.5) * 0.55));
+float3 mirrored = reflect(-normalize(ToEye), hollow);
+float e = dot(mirrored, normalize(float3(0, 0, 1) + spine * 0.7));
+float soft = 0.02 + 0.45 * Rough * Rough;
+float low = smoothstep(0.05 - soft, 0.05 + soft, e) * (1 - smoothstep(0.24 - soft, 0.24 + 1.5 * soft, e));
+float high = smoothstep(0.60 - soft, 0.60 + soft, e) * (1 - smoothstep(0.68 - soft, 0.68 + soft, e));
+float pond = (1 - smoothstep(-0.36 - soft, -0.30 + soft, e)) * smoothstep(-0.60 - soft, -0.52 + soft, e);
+float seen = low + 0.4 * high + 0.35 * pond + 0.05 + 0.10 * saturate(e);
+float clean = smoothstep(0.9, 1, Metal);
+float3 grey = dot(Pigment, float3(0.3, 0.55, 0.15)) * float3(0.90, 0.97, 1.06);
+float3 surface = Metal > 0 ? lerp(pow(max(Pigment, 0), 1.45), grey, clean) : Pigment;
+float shine = saturate((1 - Inlay) / 0.94);
+float wave = 0.74 + 0.26 * sin(height * 21 - BladeTime * 4.2);
+float peak = max(Flame.r, max(Flame.g, Flame.b));
+float3 inside = lerp(Flame, float3(peak, peak, peak), 0.45 * shine * shine * wave) * (shine * wave * 0.62);
+float gleam = -0.25 + 1.5 * fmod(BladeTime, 5.5) / 0.9;
+float band = height + (at.x + at.z) * 0.12 - gleam;
+float3 steel = surface * (1 - shine) * (seen * Metal * 2.1 + clean * 0.9 * smoothstep(0.75, 1.1, seen)
+    + 1.5 * exp(-band * band * 420));
+lit += steel + inside;
