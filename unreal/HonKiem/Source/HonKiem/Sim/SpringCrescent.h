@@ -9,7 +9,7 @@ struct SpringCrescent
 {
     int Id;
     double X, Z, DX, DZ, Range, Damage;
-    double Flown = 0;
+    double Flown = 0, PreviousX = 0, PreviousZ = 0;
     std::vector<int> Struck;
 
     SpringCrescent(int Number, const Body& Origin, double Facing, double Power)
@@ -26,6 +26,8 @@ struct SpringCrescent
     void Advance(std::span<PondHusk> Foes, Resolve Hit)
     {
         const double Step = std::min(21 * TickSeconds, Range - Flown);
+        PreviousX = X;
+        PreviousZ = Z;
         X += DX * Step;
         Z += DZ * Step;
         Flown += Step;
