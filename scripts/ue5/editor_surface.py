@@ -42,7 +42,8 @@ def master(name, code, noise, span, atlas=None):
         expr = node('Custom', -750, y, code=body, inputs=args,
                     output_type=u.CustomMaterialOutputType.CMOT_FLOAT1 if scalar else u.CustomMaterialOutputType.CMOT_FLOAT3)
         for label, output in entries.items():
-            require(M.connect_material_expressions(output, '', expr, label), label)
+            src, pin = output if isinstance(output, tuple) else (output, '')
+            require(M.connect_material_expressions(src, pin, expr, label), label)
         return expr
 
     def product(a, b, x, y):
@@ -88,13 +89,25 @@ return lerp(grain, saturate(Height), 0.7) + 0.12 - Gone * 1.2;
     for i, (key, default) in enumerate(dict(Glow=0, Rim=.3, Lamp=1, Metal=0, Fire=0,
                                             Flash=0, Flame=(0, 0, 0), Aura=(0, 0, 0)).items()):
         inputs[key] = param(key, default, -300 + i * 175)
+    rough = param('Rough', .9, 1200)
+    if name == 'PondSteel':
+        require(atlas, 'missing steel atlas')
+        steel = Path(__file__).with_name('pond-steel.ush').read_text(encoding='utf-8')
+        require(code.count('return lit +') == 1, 'steel insertion')
+        code = code.replace('return lit +', steel + '\nreturn lit +')
+        rest = node('VertexInterpolator', -1000, -3400)
+        require(M.connect_material_expressions(node('PreSkinnedPosition', -1500, -3400), '', rest, 'VS'),
+                'blade local position')
+        inputs.update(Rest=rest, BladeUp=node('ObjectOrientation', -1500, -3200),
+                      Rough=rough, Inlay=(texel, 'A'), BaseZ=param('BaseZ', 0, -3600),
+                      SpanZ=param('SpanZ', 1, -3800), BladeTime=param('BladeTime', 0, -4000))
     lit = custom(code, inputs, -900)
     connect(lit, 'EMISSIVE_COLOR')
     gain = custom('float h = pow(1 - saturate(dot(NormWS, ToEye)), 2.5);\n'
                   'return (1 - 0.85 * Flash) * (1 - 0.9 * saturate(1.6 * max(Aura.r, max(Aura.g, Aura.b)) * h));',
                   {k: inputs[k] for k in ('NormWS', 'ToEye', 'Flash', 'Aura')}, -1475, True)
     connect(product(pigment, gain, -300, -1350), 'BASE_COLOR')
-    connect(param('Rough', .9, 1200), 'ROUGHNESS')
+    connect(rough, 'ROUGHNESS')
     connect(inputs['Metal'], 'METALLIC')
     M.recompile_material(material)
     require(LIB.save_loaded_asset(material, False), 'save ' + name)

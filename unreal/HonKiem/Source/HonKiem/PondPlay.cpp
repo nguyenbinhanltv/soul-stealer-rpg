@@ -13,6 +13,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "HAL/PlatformMisc.h"
 #include "HAL/PlatformTime.h"
 #include "UnrealClient.h"
@@ -62,7 +63,17 @@ bool APondScene::SetupMatch(const TSharedPtr<FJsonObject>& Objects)
                             TEXT("ronin_scarf_L"), TEXT("ronin_scarf_R")})
         if (!Colors->Player.Attach(Cast<UMeshComponent>(Parts.FindRef(Id).Get()))) return false;
     for (int32 I = 0; I < 2; ++I)
-        if (!Colors->Enemies[I].Attach(NewMatch->Foes[I]->Mesh)) return false;
+    {
+        if (!Colors->Enemies[I].Attach(NewMatch->Foes[I]->Mesh) ||
+            !Colors->Steel[I].Attach(NewMatch->Blades[I])) return false;
+        const auto Box = NewMatch->Blades[I]->GetStaticMesh()->GetBoundingBox();
+        if (!Box.IsValid || Box.Max.Z <= Box.Min.Z) return false;
+        for (auto* Material : Colors->Steel[I].Slots)
+        {
+            Material->SetScalarParameterValue(TEXT("PondBaseZ"), Box.Min.Z);
+            Material->SetScalarParameterValue(TEXT("PondSpanZ"), Box.Max.Z - Box.Min.Z);
+        }
+    }
     Colors->Update(*NewMatch, 0);
     Audio = NewObject<UPondAudio>(this);
     if (!Audio->Load(this))

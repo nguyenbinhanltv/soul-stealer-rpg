@@ -37,6 +37,7 @@ void FPondColors::Update(const FPondMatch& Scene, double Time)
         Tick = 0;
         Hit = Blink = Pulse = Fervor = Alpha = 0;
         for (auto& Body : Shadows) Body = {};
+        for (auto& Blade : Lights) Blade = {};
     }
     if (Scene.Paused && Tick > 0) return;
     const auto& Frame = Scene.Frame;
@@ -45,6 +46,7 @@ void FPondColors::Update(const FPondMatch& Scene, double Time)
     Alpha = Frame.Alpha;
     if (R.Tick == Tick && R.State != hk::RoundState::Playing) return;
     Tick = R.Tick;
+    PaintSteel(Scene, Dt);
     for (const auto& Cue : Scene.Cues)
     {
         switch (Cue.Event.Type)
@@ -110,4 +112,47 @@ void FPondColors::Update(const FPondMatch& Scene, double Time)
         UE_LOG(LogTemp, Display, TEXT("Pond tint %d %.8f %.8f %.8f %.8f %.8f"),
             Tick, HeroFlash, Flashes[0], Gone[0], Flashes[1], Gone[1]);
 #endif
+}
+
+// Tier 1 slash and pierce only. Both foes in the pond answer to slash.
+void FPondColors::PaintSteel(const FPondMatch& Scene, double Dt)
+{
+    const auto& R = Scene.Round;
+    for (const auto& Blade : R.Pair->Blades)
+    {
+        const int32 I = Blade.Slot;
+        auto& L = Lights[I];
+        L.Age += Dt;
+        double Glow = 1, Aura = 0;
+        switch (Blade.Phase)
+        {
+        case hk::BladePhase::Aim: Glow = 1.6; Aura = 0.3; break;
+        case hk::BladePhase::Flight: Glow = 2; Aura = 0.6; break;
+        case hk::BladePhase::Hold: Glow = 1.25; Aura = 0.1; break;
+        case hk::BladePhase::Recall: Glow = 1.8; Aura = 0.45; break;
+        default: break;
+        }
+        const bool Answer = I == 0 && R.Target.Id != 0 && Blade.Phase == hk::BladePhase::Orbit;
+        if (Answer && !L.Called) L.Flare = 1;
+        L.Called = Answer;
+        L.Answer = FMath::Lerp(L.Answer, Answer ? 1.0 : 0.0, 1 - FMath::Exp(-9 * Dt));
+        L.Flare *= FMath::Exp(-2.2 * Dt);
+        const double Eager = L.Answer * (0.62 + 0.38 * L.Flare);
+        const double Ease = 1 - FMath::Exp(-14 * Dt);
+        L.Glow = FMath::Lerp(L.Glow, Glow, Ease);
+        L.Aura = FMath::Lerp(L.Aura, Aura, Ease);
+        const double Forming = 1 - FMath::SmoothStep(0.0, 0.55, L.Age);
+        const auto Color = FLinearColor::FromSRGBColor(I == 0 ? FColor(220, 236, 255) : FColor(91, 155, 255));
+        const double Peak = (L.Glow + Forming + 0.9 * Eager) * (I == 0 ? 0.8 : 1.6);
+        const double Halo = L.Aura + 0.5 * Eager;
+        Steel[I].Paint(Color * Peak, Color * Halo, 0);
+        // The five title meshes are still fading when these slots are acquired.
+        const double Clock = (5 + I) * 1.7 + L.Age;
+        for (auto* Slot : Steel[I].Slots)
+            Slot->SetScalarParameterValue(TEXT("PondBladeTime"), Clock);
+#if !UE_BUILD_SHIPPING
+        if (Tick > 0 && FParse::Param(FCommandLine::Get(), TEXT("HonKiemMeasureColor")))
+            UE_LOG(LogTemp, Display, TEXT("Pond steel %d %d %.8f %.8f %.8f"), Tick, I, Peak, Halo, Clock);
+#endif
+    }
 }
