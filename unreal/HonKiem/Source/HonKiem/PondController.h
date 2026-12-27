@@ -6,6 +6,7 @@
 #include "PondController.generated.h"
 
 class FPondMatch;
+class FJsonObject;
 
 UCLASS()
 class APondController : public APlayerController
@@ -14,6 +15,9 @@ class APondController : public APlayerController
 
 public:
     bool TestControls();
+    void ResetControls();
+    void BindDesktop(const FJsonObject& Map);
+    void SetPointer(FPondMatch& Game, int32 Buttons);
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     virtual void FlushPressedKeys() override;
@@ -27,11 +31,12 @@ private:
     bool TestTouch(FPondMatch& Game);
     void ChangeMode(FPondMatch& Game);
     void ContinueGame(FPondMatch& Game);
-    void ResetControls();
     void Suspend();
     void ReadControls(FPondMatch& Match);
     void DeviceChanged(EInputDeviceConnectionState State, FPlatformUserId User, FInputDeviceId Device);
 
+    FKey Logical(FKey Key) const;
+    TMap<FKey, FKey> Bindings;
     TSet<FKey> Down;
     FVector2D Stick = FVector2D::ZeroVector;
     FInputDeviceId Pad = INPUTDEVICEID_NONE;

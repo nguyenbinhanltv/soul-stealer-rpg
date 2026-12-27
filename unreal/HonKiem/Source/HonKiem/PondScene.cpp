@@ -1,4 +1,6 @@
 #include "PondScene.h"
+#include "PondSurface.h"
+#include "PondDesktop.h"
 #include "PondMetrics.h"
 #include "PondPose.h"
 #include "PondMatch.h"
@@ -232,6 +234,15 @@ void APondScene::BeginPlay()
     if (Match && !bCapture && !Metrics) Match->Paused = Match->Intro = true;
     bPreparing = Match.IsValid() && (!bCapture || bRoundCapture) && FApp::CanEverRender();
     WarmStart = FPlatformTime::Seconds();
+#if PLATFORM_MAC && !WITH_EDITOR && !UE_BUILD_SHIPPING
+    if (bPreparing && !bCapture && !Metrics)
+    {
+        const bool bProbe = FParse::Param(FCommandLine::Get(), TEXT("HonKiemInterfaceCapture"));
+        if (auto Surface = FPondSurface::Open(GetWorld()->GetGameViewport(), bProbe))
+            Desktop = MakeShared<FPondDesktop>(MoveTemp(Surface), bProbe);
+        else if (bProbe) FPlatformMisc::RequestExitWithStatus(false, 1);
+    }
+#endif
     UE_LOG(LogTemp, Display, TEXT("Pond ready: %d parts, %d clips"), Parts.Num(), Clips.Num());
 }
 

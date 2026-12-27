@@ -55,7 +55,7 @@ struct PondRound
     std::optional<PondVolley> Pair;
     std::vector<PondHusk> Foes;
     std::vector<Mark> Targets;
-    bool Training = true;
+    bool Training = true, Safe = false;
     int Points = 0, Tempered = 0, Rank = 0, Trial = 0;
     double Intent = 0;
     double MaxHealth = 120;
@@ -96,6 +96,7 @@ struct PondRound
     void Reset(std::uint32_t Seed, bool Automatic, bool WithPair, bool Practice = true)
     {
         Training = Practice;
+        Safe = false;
         Arsenal = {};
         WheelReady = false;
         Random = RunRandom(Seed);
@@ -275,7 +276,7 @@ struct PondRound
             }
             return;
         }
-        if (Hero.Invulnerable > 0) return;
+        if (Safe || Hero.Invulnerable > 0) return;
         const double Gap = Length(X, Z);
         const double Taken = std::min(Spare ? std::max(0.0, Health - 1) : Health, std::max(1.0, exact::Round(Damage * (1 - 0.05 * Gifts.Levels[SpringOffer::Bones]))));
         Health -= Taken;

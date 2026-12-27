@@ -42,3 +42,15 @@ Trên Chromium của Mac M4, mẫu ngoại tuyến khớp 315 phần tử qua 8 
 Bộ hiển thị dùng WKWebView có sẵn trên macOS. Chỉ nạp HTML từ gói cục bộ. Địa chỉ `https://hon-kiem.invalid/` là gốc giả để phân tách lưu trữ. Trình điều hướng chặn mọi lượt mở trang tiếp theo. CSP chặn kết nối và giới hạn mã chạy trong tài liệu. Chỉ nhận thông điệp có kích thước giới hạn từ khung chính. Thử nghiệm dùng vùng dữ liệu tạm, tách khỏi thiết lập của người chơi.
 
 Trên macOS 15.1, đặt màu nền trong suốt vẫn để lại nền đặc của WebKit. Bộ hiển thị Development cần thuộc tính không công khai `drawsBackground` trên Mac. Nếu thiếu, giao diện này không khởi tạo. Chưa dùng đường này cho Shipping hoặc App Store. Không đổi sandbox hay quyền ký. Kiểm tra trong cửa sổ game đang hiển thị vì khi chạy nền WebKit có thể tạm dừng khung hình đầu. Ảnh chụp bên trong Unreal chỉ chứa lớp Metal.
+
+## Chơi và kiểm tra trên Mac
+
+Trong bản Development đóng gói, Enter trên Begin vào lượt thường. Nút hình lông vũ mở Sandbox. Dùng thiết lập mặc định ở sân tập để gặp hai Husk. M đổi Sound. Nhấn F để bật hoặc tắt Auto-slash. Pause, Resume, Restart và Back to title đi qua các nút của bản gốc. Khi chuyển cửa sổ, game xóa trạng thái phím đang giữ và tạm dừng trận đấu.
+
+UE quản lý vị trí, thao tác chiến đấu, trạng thái tạm dừng và tick. Cửa sổ hiển thị các số liệu do UE gửi, truyền lại lựa chọn và vị trí nhấn. Điều khiển chém và phóng kiếm bằng chuột tách khỏi các nút. Không ghi bảng xếp hạng. Kiếm Đường luôn không xếp hạng.
+
+Để thử tự động, khởi chạy gói Development với `-windowed -ResX=1280 -ResY=720 -NoSplash -NoSound -HonKiemInterfaceCapture`. Giữ cửa sổ game phía trước đến khi ứng dụng tự thoát. Trình thử gửi sự kiện AppKit đến cửa sổ đó khi nó đang nhận phím. Dùng thêm `-HonKiemDirectInput` để đưa sự kiện vào controller và DOM. Kiểm tra log mỗi lượt bằng `python3 scripts/ue5/check_interface.py <đường-dẫn-log>`. Tệp ảnh WKWebView ghi vào thư mục Saved của game chỉ chứa giao diện.
+
+Đã chạy cả hai đường trên Mac M4, UE 5.6.1, Metal, 1280 × 720. Mỗi lượt qua 28 bước và chụp năm màn hình. Tick khi tạm dừng giữ ở 269 với AppKit và 268 với controller cùng DOM. Kiểm tra lệnh nhấn và nhả trong sân tập. Đây là sự kiện mô phỏng. Chưa thử tay cầm thật, chưa xác nhận chất lượng âm thanh bằng phép thử này. Chạy nền có thể không nhận được sự kiện sẵn sàng của WebKit.
+
+Phạm vi lần nối HUD đầu tiên gồm Xuân, đợt đầu và sân tập cơ bản. Các mùa khác, biến thể sân tập, bảng xếp hạng trực tuyến và tính năng chưa hỗ trợ vẫn cần đối chiếu. Ảnh chụp cửa sổ còn khác cảnh web ở bầu trời, cây và phản chiếu.

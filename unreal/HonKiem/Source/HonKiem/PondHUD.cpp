@@ -234,6 +234,7 @@ void APondHUD::DrawHUD()
     auto* Scene = Cast<APondScene>(PlayerOwner->GetViewTarget());
     auto* Match = Scene ? Scene->GetMatch() : nullptr;
     if (!Match) return;
+    if (Scene->HasSurface() && (Scene->IsPreparing() || Match->Intro)) return;
     if (!Fonts())
     {
         DrawText(TEXT("Missing PondFonts"), Paper, 20, 20);
@@ -302,7 +303,9 @@ void APondHUD::DrawHUD()
     }
     if (Match->Intro) { Bars.Reset(); BarClock = 0; }
     if (Match->Paused || (Match->Round.State != hk::RoundState::Playing && Match->EndSeconds > 0.45))
-        Menu(*Match);
+    {
+        if (!Scene->HasSurface()) Menu(*Match);
+    }
     else
     {
         Targets(*Scene, *Match);
@@ -325,7 +328,7 @@ void APondHUD::DrawHUD()
                       Color.CopyWithNewOpacity(1 - FMath::SmoothStep(0.62, 1.0, T)), false, true);
             }
         }
-        Vitals(*Match);
+        if (!Scene->HasSurface()) Vitals(*Match);
     }
 }
 
