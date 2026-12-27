@@ -29,7 +29,8 @@ bool APondScene::LoadWaveTape()
     const bool Full = FParse::Param(FCommandLine::Get(), TEXT("HonKiemFullTape"));
     const bool Call = FParse::Param(FCommandLine::Get(), TEXT("HonKiemCallTape"));
     const bool Catch = FParse::Param(FCommandLine::Get(), TEXT("HonKiemBearTape"));
-    if (int(Second) + int(Full) + int(Call) + int(Catch) > 1) return false;
+    const bool Ordeal = FParse::Param(FCommandLine::Get(), TEXT("HonKiemOrdeal"));
+    if (int(Second) + int(Full) + int(Call) + int(Catch) + int(Ordeal) > 1) return false;
     // Variants edit a private copy. The source tape stays untouched.
     if (Catch)
     {
@@ -38,9 +39,9 @@ bool APondScene::LoadWaveTape()
     }
     if (Call) Match->Tape[1956].Keys |= hk::Myriad;
     if (!Reader.Exhausted()) return false;
-    if (Second) return Match->StartLocal(FPondMatch::ELocalMode::Spring, true);
+    if (Ordeal) return Match->StartLocal(FPondMatch::ELocalMode::Spring, true);
     Match->FirstWave = true;
-    Match->WaveLimit = Full || Call || Catch ? 3 : 1;
+    Match->WaveLimit = Second ? 2 : (Full || Call || Catch ? 3 : 1);
     return Match->Start(true);
 }
 
@@ -49,7 +50,8 @@ void APondScene::CheckWave()
     const auto& R = Match->Round;
     if (Desktop && R.Tick > 0 && R.Tick % 15 == 0 && R.State == hk::RoundState::Playing)
         UE_LOG(LogTemp, Display, TEXT("Pond UI replay %d offer %d"), R.Tick, int(R.Gifts.Open));
-    if (Match->WaveLimit == 3)
+    const bool Ordeal = Match->bFinishOrdeal;
+    if (Match->WaveLimit == 3 || Ordeal)
     {
         for (const auto& Cue : Match->Cues)
         {
@@ -74,6 +76,16 @@ void APondScene::CheckWave()
             if (Key) UE_LOG(LogTemp, Display, TEXT("Pond milestone %d %s"), Cue.Tick, Key);
         }
         if (R.State == hk::RoundState::Playing && R.Tick < 3600 && Frames < 8000) return;
+        // Let the desktop present the recap after the clouds have cleared.
+        if (Ordeal && Desktop && R.State == hk::RoundState::Victory && Match->EndSeconds < 1.7)
+        {
+            if (Match->EndSeconds >= 1.0 && SavedTick != R.Tick)
+            {
+                SavedTick = R.Tick;
+                UE_LOG(LogTemp, Display, TEXT("Pond UI replay %d recap"), R.Tick);
+            }
+            return;
+        }
         const bool Call = FParse::Param(FCommandLine::Get(), TEXT("HonKiemCallTape"));
         const bool Catch = FParse::Param(FCommandLine::Get(), TEXT("HonKiemBearTape"));
         struct FResult
@@ -84,17 +96,22 @@ void APondScene::CheckWave()
             uint32 State, Draws;
             int32 Dealt, Taken, Charged;
         };
-        const auto Goal = Call ? FResult{75, 860, 125.25, 100, 3, 1743993355u, 1354, 5478, 45, 0} :
+        const auto Goal = Ordeal ? FResult{71, 815, 130, 97, 4, 743663103u, 1262, 5079, 23, 0} :
+            Call ? FResult{75, 860, 125.25, 100, 3, 1743993355u, 1354, 5478, 45, 0} :
             Catch ? FResult{77, 885, 136, 97, 4, 160616030u, 1393, 5603, 11, 11} :
                     FResult{77, 885, 130, 97, 4, 664569306u, 1405, 5603, 23, 0};
-        const bool Passed = R.State == hk::RoundState::Playing && Match->Session.Wave == 3 && R.Tick == 3600 &&
+        const bool bAtEnd = Ordeal ?
+            R.State == hk::RoundState::Victory && R.Tick == 3307 && R.Storm.Phase == hk::SpringOrdeal::Stage::Clear :
+            R.State == hk::RoundState::Playing && R.Tick == 3600;
+        const bool Passed = bAtEnd && Match->Session.Wave == 3 &&
             R.Kills == Goal.Kills && R.Points == Goal.Points && R.Health == Goal.Health &&
             R.Collected == Goal.Souls && int32(R.Pair->Blades.size()) == Goal.Blades && R.Laden == Goal.Charged &&
             R.Random.State == Goal.State && R.Random.Draws == Goal.Draws &&
             R.DamageDealt == Goal.Dealt && R.DamageTaken == Goal.Taken && Audio->CheckMix(this);
         if (Catch) UE_LOG(LogTemp, Display, TEXT("Pond laden %d"), R.Laden);
         UE_LOG(LogTemp, Display, TEXT("Pond full %s tick %d wave %d kills %d points %d hp %.2f souls %d fan %d rng %u draws %llu dealt %.0f taken %.0f passed %d"),
-            Call ? TEXT("call") : Catch ? TEXT("bear") : TEXT("ordinary"), R.Tick, Match->Session.Wave, R.Kills, R.Points, R.Health, R.Collected,
+            Ordeal ? TEXT("ordeal") : Call ? TEXT("call") : Catch ? TEXT("bear") : TEXT("ordinary"),
+            R.Tick, Match->Session.Wave, R.Kills, R.Points, R.Health, R.Collected,
             int32(R.Pair->Blades.size()), R.Random.State, uint64(R.Random.Draws), R.DamageDealt, R.DamageTaken, int32(Passed));
         SetActorTickEnabled(false);
         FPlatformMisc::RequestExitWithStatus(false, Passed ? 0 : 1);

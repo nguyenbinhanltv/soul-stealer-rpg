@@ -457,6 +457,13 @@ function compareSpring(file, bytes, limit, { final = null, gift = null, alternat
       if (gift === 'mirror') for (const event of e) {
         if (event.type === 'bambooCut' || event.type === 'bambooFall') grove.push([i + 1, event.type, event.stalkId]);
       }
+      if (!final && !alternate && !gift && (i === 3305 || i === 3306)) {
+        const { ordeal, stats, rank, player, soul, blades } = w.state;
+        assert.equal(ordeal?.phase, i === 3305 ? 'passes' : undefined);
+        assert.deepEqual([wave.number, wave.phase, draws, w.rng.state, stats.kills, rank.points, player.hp,
+          soul.devoured, blades.length, stats.damageDealt, stats.damageTaken],
+        [3, 'intermission', 1262, 743663103, 71, 815, 130, 97, 4, 5079, 23]);
+      }
       if (!final && !alternate && i < 1059) {
         assert.equal(wave.number, i === 1058 ? 2 : 1);
         if (i === 1058) {

@@ -50,3 +50,13 @@ Khi phát băng U01 bằng `-HonKiemWaveCapture -HonKiemSecondWave -HonKiemWaveI
 `scripts/ue5/flame.py --install` dùng tệp shader của Wisp và nhiễu gốc, dựng vật liệu cục bộ cho đạn, đuôi lửa và vùng sáng dưới nước. `package.py` gọi bước này khi cần. `PondFire` nội suy vị trí theo đồng hồ địch với đạn đang tới, theo đồng hồ nhân vật với đạn bị đánh trả. Không dùng giá trị mô phỏng ngẫu nhiên để dựng hiệu ứng.
 
 Đã so 3.600 tick của băng U01 với bộ đệm `vfx.bolts` do web tạo, đặt hệ số nội suy 0,18 phía địch và 0,73 phía nhân vật. Qua 428 mẫu bay tới và 6 mẫu phản lại, ngưỡng sai số tuyệt đối 0,000002 cho các thuộc tính instance và hướng chiếu thử nghiệm. Trên M4 đã thấy lửa đỏ ở tick 1.749 và lửa xanh ở tick 1.762. Kiểm tra hình học trong `check_wave.py --second` đòi 6 đỉnh đạn và 4 đỉnh vùng sáng cho mỗi viên ở cả hai mốc, gấp đôi ở tick 2.417. Chưa đo ngọn lửa trong ảnh phản chiếu hoặc đối chiếu hạt tàn.
+
+### Độ Kiếp trong bản chơi cục bộ
+
+Begin và Restart chạy tới khi mây tan sau đợt hai. Trạng thái tử trận luôn được ưu tiên. Trong Độ Kiếp, bộ đếm chuyển sang đợt 3 như web. Chưa mở nhóm địch tiếp theo ở bản này. `--mode second` vẫn là phép đo riêng dừng ở tick 2.615.
+
+```sh
+python3 scripts/ue5/mac_pond.py "$MAC_OUT" --mode ordeal --diagnostics "$DIAGNOSTICS"
+```
+
+Đã chạy trên M4, UE 5.9.0 Development liên kết lại, Metal 1280 × 720, với `-HonKiemWaveCapture -HonKiemOrdeal -HonKiemWaveInterface -HonKiemMeasureStorm`. Đã đối chiếu log bằng `check_wave.py --log <log> --metal --ordeal --storm`. Băng thường 12345 cho ba lần sét đánh ở tick 2.839, 2.945 và 3.102. Còn mây tại tick 3.306 và hết ở 3.307. Kết quả 71 mạng, 815 điểm, 130 HP, 97 hồn, 4 kiếm, 5.079 sát thương gây ra và 23 nhận vào. RNG 743663103 sau 1.262 lần rút. Đã thấy màn hình tạm dừng cuối đoạn trong cửa sổ game. Đây là mốc cục bộ không xếp hạng.

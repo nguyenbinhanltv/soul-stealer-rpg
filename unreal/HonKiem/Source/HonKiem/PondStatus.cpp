@@ -22,8 +22,11 @@ void FPondDesktop::Hud(const FPondMatch& Match, const TSharedRef<FJsonObject>& P
     Patch->SetBoolField(TEXT("autoSlash"), P.AutoSlash);
     Patch->SetNumberField(TEXT("dash"), FMath::Clamp(1 - P.DashLeft / C.DashCooldown(), 0., 1.));
     Patch->SetNumberField(TEXT("ride"), P.Act == hk::Action::Ride && P.Duration > 0 ? 1 - P.Age / P.Duration : 0);
-    Patch->SetNumberField(TEXT("wave"), Match.FirstWave ? FMath::Min(Match.Session.Wave, Match.WaveLimit) : 1);
     const auto& Storm = C.Storm;
+    // The web advances the wave number before announcing the intermission.
+    const bool bOrdeal = Match.bFinishOrdeal && Storm.Phase != hk::SpringOrdeal::Stage::Clear;
+    const int32 Wave = bOrdeal ? Match.Session.Wave : FMath::Min(Match.Session.Wave, Match.WaveLimit);
+    Patch->SetNumberField(TEXT("wave"), Match.FirstWave ? Wave : 1);
     const bool Incoming = Storm.Phase == hk::SpringOrdeal::Stage::Gathers || Storm.Phase == hk::SpringOrdeal::Stage::Falls;
     Patch->SetNumberField(TEXT("bolts"), Incoming ? Storm.Bolts - int32(Storm.Struck.size()) : 0);
     Patch->SetStringField(TEXT("wavePhase"), C.State == hk::RoundState::Victory ? TEXT("cleared") :

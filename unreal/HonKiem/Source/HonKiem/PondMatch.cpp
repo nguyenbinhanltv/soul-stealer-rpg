@@ -74,9 +74,10 @@ void FPondMatch::ResetInput()
 bool FPondMatch::StartLocal(ELocalMode Mode, bool Automatic)
 {
     FirstWave = Mode == ELocalMode::Spring;
-    // Both the title action and the two-wave regression use the same limit.
-    // Beyond this point the director can request rigs outside the local build.
+    // The playable slice includes the ordeal after the second wave. Stop before
+    // the next group can request a Kasa or Brute outside this roster.
     WaveLimit = FirstWave ? 2 : 1;
+    bFinishOrdeal = FirstWave;
     return Start(Automatic);
 }
 
@@ -150,8 +151,9 @@ void FPondMatch::AdvanceStep(hk::Input Command, int32 Batch)
     {
         Session.Step(Command);
         Feeling.Advance(Clock, Round.Events);
-        // Each development workload ends on the chosen web wave-clear tick.
-        if (Session.Wave > WaveLimit) Round.State = hk::RoundState::Victory;
+        if (Round.State == hk::RoundState::Playing && Session.Wave > WaveLimit &&
+            (!bFinishOrdeal || Round.Storm.Phase == hk::SpringOrdeal::Stage::Clear))
+            Round.State = hk::RoundState::Victory;
     }
     else Round.Step(Command);
     for (const auto& Event : Round.Events)
