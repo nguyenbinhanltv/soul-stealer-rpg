@@ -36,6 +36,7 @@
     "verify:world:dungeons": "node scripts/verify/world-dungeons.mjs",
     "verify:world:years": "node scripts/verify/world-years.mjs",
     "verify:world:pages": "node scripts/verify/world-pages.mjs",
+    "verify:world:weak": "node scripts/verify/world-weak.mjs",
     "verify:world:cohort": "node scripts/verify/world-cohort.mjs",
     "verify:world:load": "node scripts/verify/world-load.mjs",
     "verify:world:limits": "node scripts/verify/world-limits.mjs",
