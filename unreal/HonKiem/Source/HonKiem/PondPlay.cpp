@@ -148,6 +148,14 @@ void APondScene::RunMatch(double Dt)
         FParse::Param(FCommandLine::Get(), TEXT("HonKiemMeasureLive")))
     {
         FString Bones;
+        const auto Append = [](FString& Values, const FTransform& T)
+        {
+            const auto P = T.GetTranslation();
+            const auto Q = T.GetRotation();
+            const auto S = T.GetScale3D();
+            Values += FString::Printf(TEXT(",[%.10f,%.10f,%.10f,%.10f,%.10f,%.10f,%.10f,%.10f,%.10f,%.10f]"),
+                P.X, P.Y, P.Z, Q.X, Q.Y, Q.Z, Q.W, S.X, S.Y, S.Z);
+        };
         const auto* Body = Match->Hero->Mesh;
         for (const FName Name : {FName(TEXT("root")), FName(TEXT("hand_R")), FName(TEXT("hand_L")),
              FName(TEXT("socket_hand_R")), FName(TEXT("socket_hand_L")), FName(TEXT("socket_sheath")),
@@ -156,12 +164,15 @@ void APondScene::RunMatch(double Dt)
             if (!Body->DoesSocketExist(Name)) return Fail();
             const auto T = Body->GetSocketTransform(Name).GetRelativeTransform(Arena->GetComponentTransform());
             if (!T.IsValid()) return Fail();
-            const auto P = T.GetTranslation();
-            const auto Q = T.GetRotation();
-            const auto S = T.GetScale3D();
-            Bones += FString::Printf(TEXT(",[%.10f,%.10f,%.10f,%.10f,%.10f,%.10f,%.10f,%.10f,%.10f,%.10f]"),
-                P.X, P.Y, P.Z, Q.X, Q.Y, Q.Z, Q.W, S.X, S.Y, S.Z);
+            Append(Bones, T);
         }
+        FString Fan;
+        for (const auto* Part : Match->Blades)
+        {
+            if (!Part || !Part->GetRelativeTransform().IsValid()) return Fail();
+            Append(Fan, Part->GetRelativeTransform());
+        }
+        UE_LOG(LogTemp, Display, TEXT("Pond fan [%d,%d,%.10f%s]"), TestRound, Sim.Tick, Match->Frame.Alpha, *Fan);
         UE_LOG(LogTemp, Display, TEXT("Pond live [%d,%d,%.10f%s]"), TestRound, Sim.Tick, Match->Frame.Alpha, *Bones);
     }
     for (const auto& C : Match->Cues)

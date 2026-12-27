@@ -17,8 +17,11 @@ import { flow } from '../../../src/game/still';
 import { createPlayer, createWorld } from '../../../src/game/world';
 import { IDLE } from '../../../tests/bot';
 
-export function training(seed, spawn, auto, armed) {
+export function training(seed, spawn, auto, armed, previousId = 0) {
   const w = createWorld(), s = w.state, p = s.player = createPlayer(0.4);
+  // Same ID boundary as reset() in sim.ts. A live browser still has title
+  // meshes. Reusing their IDs would turn tier 3 and 2 blades into tier 1.
+  w.lastId = w.before = previousId;
   s.phase = 'playing';
   p.autoSlash = auto;
   refreshMultipliers(w);

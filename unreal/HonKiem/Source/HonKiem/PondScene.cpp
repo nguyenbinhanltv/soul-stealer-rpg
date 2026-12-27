@@ -242,6 +242,7 @@ void APondScene::CalcCamera(float DeltaTime, FMinimalViewInfo& View)
     FVector Eye, Focus;
     double Roll;
     const FPondLens Base;
+    if (Match) Match->DisplayAspect = Aspect;
     (Match ? Match->Lens : Base).Frame(Aspect, Eye, Focus, Roll, View.FOV);
     View.Location = WorldPoint(Eye);
     View.Rotation = (WorldPoint(Focus) - View.Location).Rotation();

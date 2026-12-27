@@ -84,7 +84,8 @@ bool FPondMatch::Start(bool Automatic)
         View.Gait = FMath::Fmod(Foe.Id * 0.382, 1.0);
         if (!Foes[I] || !Blades[I] || !View.Motion.Setup(*Foes[I], false)) return false;
     }
-    DrawBlades();
+    FanView = {};
+    DrawBlades(0);
     // GameApp evaluates the title pose before the first update. Its 0.45 s
     // transition is visible even in a fresh offline run with no menu delay.
     FPondAct Opening;
@@ -137,7 +138,7 @@ bool FPondMatch::Advance(double Dt, double NowMs, bool Demo)
     for (const auto& Cue : Cues) ApplyPause(Clock, Cue.Event);
     const double DrawDt = FMath::Max(0.0, Frame.SimDt() + (Frame.Alpha - LastAlpha) * hk::TickSeconds);
     LastAlpha = Frame.Alpha;
-    DrawBlades();
+    DrawBlades(DrawDt);
     return DrawHero(DrawDt) && DrawHusks();
 }
 
@@ -176,23 +177,48 @@ bool FPondMatch::DrawHero(double Dt)
     return Motion.Update(Dt, Act, Facing, Moved);
 }
 
-void FPondMatch::DrawBlades()
+void FPondMatch::DrawBlades(double Dt)
 {
+    // The web actor pass uses the previous camera, then advances the lens.
+    FVector Eye, Look;
+    double Bank;
+    float Fov;
+    Lens.Frame(DisplayAspect, Eye, Look, Bank, Fov);
+    const auto Source = [](const FVector& V) { return hk::Point3{V.X, V.Z, V.Y}; };
+    // Stage and BladeView see the preceding camera. The web title shot
+    // has not snapped to the play shot yet on the first update.
+    auto Camera = Source(Eye * 0.01);
+    if (Lens.Time == 0)
+    {
+        const double Flat = 8.2 * FMath::Cos(0.075);
+        Camera = {Flat * FMath::Sin(0.42), 1.62 + 8.2 * FMath::Sin(0.075), Flat * FMath::Cos(0.42)};
+    }
+    const FVector Bearer = FMath::Lerp(Prior, Position(Round.Hero.Pose), Frame.Alpha) * 0.01;
+    FanView.Advance(Dt, Round.Hero.Facing, FMath::Atan2(Camera.X - Bearer.X, Camera.Z - Bearer.Y));
     for (const auto& Blade : Round.Pair->Blades)
     {
         const auto& A = Blade.Previous;
         const auto& B = Blade.Pose;
         auto* Part = Blades[Blade.Slot];
         const FVector At = FMath::Lerp(ComponentVector(A.Place), ComponentVector(B.Place), Frame.Alpha);
-        const FVector Axis = FMath::Lerp(ComponentVector(A.Axis), ComponentVector(B.Axis), Frame.Alpha)
+        const FVector RawAxis = FMath::Lerp(ComponentVector(A.Axis), ComponentVector(B.Axis), Frame.Alpha)
             .GetSafeNormal(UE_DOUBLE_SMALL_NUMBER, FVector::UpVector);
+        const bool Home = Blade.Phase == hk::BladePhase::Orbit;
+        const auto Shown = FanView.Show(Blade.Slot, Home, Dt, Bearer.X, Bearer.Y, Source(At), Source(RawAxis));
+        const FVector Axis = ComponentVector(Shown.Axis);
         auto& From = Rotation[Blade.Slot];
         const auto Turn = FQuat::FindBetweenNormals(From.RotateVector(FVector::UpVector), Axis);
         const double Roll = FMath::Lerp(A.Roll, B.Roll, Frame.Alpha);
         const double Change = Roll - LastRoll[Blade.Slot];
         LastRoll[Blade.Slot] = Roll;
         From = (FQuat(Axis, -Change) * Turn * From).GetNormalized();
-        Part->SetRelativeLocationAndRotation(At * 100, From);
+        if (Home)
+        {
+            const auto Edge = Source(From.RotateVector(FVector::ForwardVector));
+            const double Correction = FanView.Settle(Shown, Edge, Camera, Roll, Dt);
+            From = (FQuat(Axis, -Correction) * From).GetNormalized();
+        }
+        Part->SetRelativeTransform(FTransform(From, ComponentVector(Shown.Place) * 100, FVector(Shown.Scale)));
     }
 }
 
