@@ -38,6 +38,8 @@ private:
     FKey Logical(FKey Key) const;
     TMap<FKey, FKey> Bindings;
     TSet<FKey> Down;
+    // Analogue triggers keep reporting while held across a menu transition.
+    TSet<FKey> CarriedTriggers;
     FVector2D Stick = FVector2D::ZeroVector;
     FInputDeviceId Pad = INPUTDEVICEID_NONE;
 };

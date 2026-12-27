@@ -18,8 +18,8 @@ hk::Key ButtonFor(FKey Key)
     if (Key == EKeys::E || Key == EKeys::K || Key == EKeys::RightMouseButton ||
         Key == EKeys::Gamepad_RightShoulder || Key == EKeys::Gamepad_RightTriggerAxis) return hk::Volley;
     if (Key == EKeys::R || Key == EKeys::L || Key == EKeys::Gamepad_FaceButton_Top) return hk::Wheel;
-    if (Key == EKeys::C || Key == EKeys::I) return hk::Formation;
-    if (Key == EKeys::X || Key == EKeys::O) return hk::Myriad;
+    if (Key == EKeys::C || Key == EKeys::I || Key == EKeys::Gamepad_FaceButton_Right) return hk::Formation;
+    if (Key == EKeys::X || Key == EKeys::O || Key == EKeys::Gamepad_LeftTriggerAxis) return hk::Myriad;
     if (Key == EKeys::Q || Key == EKeys::Gamepad_LeftShoulder) return hk::CycleTarget;
     if (Key == EKeys::F || Key == EKeys::Gamepad_RightThumbstick) return hk::ToggleAuto;
     return static_cast<hk::Key>(0);
@@ -54,6 +54,8 @@ FPondMatch* APondController::Playing() const
 
 void APondController::ResetControls()
 {
+    for (const auto& Key : {EKeys::Gamepad_LeftTriggerAxis, EKeys::Gamepad_RightTriggerAxis})
+        if (Down.Contains(Key)) CarriedTriggers.Add(Key);
     Down.Reset();
     Stick = FVector2D::ZeroVector;
     if (auto* Game = Playing()) Game->ResetInput();
@@ -71,6 +73,7 @@ void APondController::DeviceChanged(EInputDeviceConnectionState State, FPlatform
     {
         Pad = INPUTDEVICEID_NONE;
         Suspend();
+        CarriedTriggers.Reset();
     }
 }
 
@@ -107,15 +110,22 @@ bool APondController::InputKey(const FInputKeyEventArgs& Params)
     auto* Scene = Cast<APondScene>(GetViewTarget());
     auto* Desktop = Scene ? Scene->InterfaceView() : nullptr;
     if (Params.IsGamepad()) Pad = Params.InputDevice;
-    const bool Analog = Key == EKeys::Gamepad_RightTriggerAxis;
-    const bool Press = Analog ? Params.AmountDepressed >= 0.35f :
+    const bool Analog = Key == EKeys::Gamepad_LeftTriggerAxis || Key == EKeys::Gamepad_RightTriggerAxis;
+    const bool Press = Analog ? Params.AmountDepressed > 0.35f :
         Params.Event == IE_Pressed || Params.Event == IE_DoubleClick;
+    const bool MenuOpen = Game->Paused || Game->Round.State != hk::RoundState::Playing || (Desktop && Game->Intro);
+    if (Analog)
+    {
+        if (!Press) CarriedTriggers.Remove(Key);
+        else if (MenuOpen) CarriedTriggers.Add(Key);
+        else if (CarriedTriggers.Contains(Key)) return true;
+    }
     if (Desktop)
     {
         // Cocoa also delivers clicks to WKWebView. Let the DOM hit-test the
         // visible control before issuing any mouse attack to the native match.
         if (Key.IsMouseButton()) return true;
-        if (Game->Paused || Game->Intro || Game->Round.State != hk::RoundState::Playing)
+        if (MenuOpen)
         {
             if (!Press) Down.Remove(Key);
             if (Params.IsGamepad() && Press) Desktop->Pad(Key);
