@@ -11,6 +11,7 @@ class UProceduralMeshComponent;
 class FPondMatch;
 class FPondLotusView;
 class FPondBambooView;
+class FPondMyriadView;
 struct FPondSignal;
 
 // Arena coordinates are web X,Z,Y in metres until vertices reach the component.
@@ -78,6 +79,7 @@ private:
     void Streak(FVector At, FVector Along, double Width, double Light, double Cover, FColor Tint);
     TSharedPtr<FPondLotusView> Lotuses;
     TSharedPtr<FPondBambooView> Bamboo;
+    TSharedPtr<FPondMyriadView> Myriad;
     FPondInkLayer Arcs, Sectors, Sparks, Aim, Fire, Pools;
     void DrawFire(const FPondMatch& Match);
     FPondInkLayer Pointing, Shield;
