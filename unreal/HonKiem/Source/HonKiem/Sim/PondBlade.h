@@ -46,21 +46,53 @@ struct PondBlade : SwordFlight
         Aim.Z += Z * Part;
     }
 
-    void AimAt(const Body& P, int Count)
+    Direction AimAt(const Body& P, int Count, SwordFan::Layout Layout, double Turn)
     {
-        const double X = Aim.X - P.X, Z = Aim.Z - P.Z;
+        const bool Ring = Layout == SwordFan::Layout::BellRing, Flock = Layout == SwordFan::Layout::Geese;
+        const double X = Aim.X - (Ring ? Pose.Place.X : P.X), Z = Aim.Z - (Ring ? Pose.Place.Z : P.Z);
         const double Gap = std::max(0.5, Length(X, Z)), NX = X / Gap, NZ = Z / Gap;
-        const double Aside = ((Count - 1) / 2.0 - Slot) * 0.36;
-        Spring({P.X + NZ * Aside + NX * 0.15, 2.05 + 0.2 - 0.12 * Aside * Aside,
-                P.Z - NX * Aside + NZ * 0.15}, 21, 0.85, P.VX, P.VZ);
-        PointAt({NX, Kind == BladeKind::Crush ? 1.3 : std::clamp((1.1 - Pose.Place.Y) / Gap, -0.5, 0.0), NZ},
-                1 - exact::Exp(-17 * TickSeconds));
-        Settle();
-        if (PhaseTime >= Delay)
+        const double Wing = (Count - 1) / 2. - Slot;
+        Point3 Goal;
+        if (Ring)
         {
-            Aim.X += NZ * Spacing;
-            Aim.Z -= NX * Spacing;
+            const double Angle = Turn + (Slot * (2 * exact::Pi)) / Count;
+            Goal = {P.X + exact::Sin(Angle) * 0.98, 1.95 + 0.75 * 0.8, P.Z + exact::Cos(Angle) * 0.98};
         }
+        else if (Flock)
+        {
+            const double Depth = std::abs(Wing), Over = std::max(0., 1 - Depth * 2);
+            const double Aside = (Wing < 0 ? -1 : 1) * (0.4 + 0.6 * std::max(0., Depth - 0.5)) * (1 - Over);
+            const double Behind = 0.1 + 0.36 * Depth + 0.5;
+            Goal = {P.X - NX * Behind + NZ * Aside, 1.3 + 0.12 * Depth + 0.8 * Over,
+                    P.Z - NZ * Behind - NX * Aside};
+        }
+        else
+        {
+            const double Aside = Wing * 0.36;
+            Goal = {P.X + NZ * Aside + NX * 0.15, 2.05 + 0.2 - 0.12 * Aside * Aside,
+                    P.Z - NX * Aside + NZ * 0.15};
+        }
+        Spring(Goal, 21, 0.85, P.VX, P.VZ);
+        const double Lift = Flock ? 0 : Kind == BladeKind::Crush ? 1.3 : std::clamp((1.1 - Pose.Place.Y) / Gap, -0.5, 0.0);
+        PointAt({NX, Lift, NZ}, 1 - exact::Exp(-17 * TickSeconds));
+        Settle();
+        return {NX, NZ};
+    }
+
+    void SetLane(const Body& P, Direction Way, int Count, std::span<const PondHusk> Foes)
+    {
+        const double Lanes = std::max(1., (Count - 1) / 2.);
+        const double Widest = Lanes * 1.1 + 1.15;
+        double Need = 0;
+        for (const auto& Foe : Foes)
+        {
+            const double X = Foe.Pose.X - P.X, Z = Foe.Pose.Z - P.Z;
+            const double Ahead = X * Way.X + Z * Way.Z, Aside = std::abs(X * Way.Z - Z * Way.X);
+            if (Foe.Target().Hittable && Ahead > 0 && Ahead < 9.5 && Aside < Widest) Need = std::max(Need, Aside);
+        }
+        const double LaneOffset = ((Count - 1) / 2. - Slot) * std::clamp(Need / Lanes, 0.45, 1.1);
+        Spacing = LaneOffset - (Pose.Place.X - P.X) * Way.Z + (Pose.Place.Z - P.Z) * Way.X;
+        BeginGlide(Way, Spacing);
     }
 };
 

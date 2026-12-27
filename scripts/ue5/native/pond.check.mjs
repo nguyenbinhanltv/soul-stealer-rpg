@@ -31,7 +31,7 @@ function pairSnapshot(w) {
   return [w.state.time, ['ready', 'flying', 'recalling', 'cooldown', 'wheel'].indexOf(v.phase),
     player.volleyBuffer, w.volley.age, +w.volley.recallWanted, v.cooldownLeft, w.fan.yaw, w.fan.yawSpeed, w.fan.fold,
     layouts.indexOf(w.state.formation.id), layouts.indexOf(w.fan.before), w.state.formation.time, w.state.formation.turn,
-    w.state.formation.restLeft, +w.state.formation.spent, blades.length,
+    w.state.formation.restLeft, +w.state.formation.spent, layouts.indexOf(w.volley.formation), blades.length,
     ...blades.flatMap(b => [b.id, ['slash', 'pierce', 'crush'].indexOf(b.archetype), b.tier, b.partnerId, b.settleLeft,
       ['orbit', 'aim', 'flight', 'hold', 'recall', 'wheel', 'ride', 'dart'].indexOf(b.phase),
       b.phaseTime, b.delay, b.targetId, b.side, b.lane, b.headX, b.headZ, b.aimX, b.aimZ,
@@ -112,6 +112,17 @@ it('closes Kim Chung, blocks a blow and rings again after the full rest', () => 
   assert.ok(types.includes('bellRing') && types.includes('bellReady'));
   assert.ok(types.indexOf('bellRing') < types.indexOf('bellReady'));
 });
+
+for (const formation of ['bell', 'geese']) {
+  it('holds the ' + formation + ' flight through a formation change and recalls into the new one', () => {
+    const changes = formation === 'bell' ? [1, 48] : [1, 2, 48];
+    const { types } = run({ armed: true, auto: false, ticks: 215, spawn: [-1.7, 6, 1.1, 4.8],
+      choose: (_, t) => [0, 0, changes.includes(t) ? 128 : t === 35 || t === 68 ? 8 : 0] });
+    assert.equal(types.filter(e => e === 'bladeLaunch').length, 2);
+    assert.equal(types.filter(e => e === 'bladeReturn').length, 2);
+    assert.ok(types.includes('hit'));
+  });
+}
 
 it('finishes the two-Husk pond, collects exactly two souls and replays on restart', () => {
   const { types, s } = run({});
@@ -252,11 +263,54 @@ it('advances the spring tape from the title with no injected world state', () =>
 for (const gift of BLESSING_ORDER) {
   it('compares Spring with the first lotus holding ' + gift, () => {
     const file = 'docs/ue5/ordinary-12345.tape';
-    compareSpring(file, readFileSync(file), 2450, null, gift);
+    compareSpring(file, readFileSync(file), 2450, { gift });
   });
 }
 
-function compareSpring(file, bytes, limit, final = null, gift = null) {
+// Record alternate controls against the unmodified web simulation, then check the same tape tick by tick.
+function exercise(limit, change) {
+  const sim = recorded(createSim()), bot = new Bot(reference.seed), events = [];
+  sim.state.player.autoSlash = true;
+  sim.startRun({ seed: reference.seed, arms: 'pair', biome: 'spring' });
+  while (sim.state.phase === 'playing' && sim.state.tick < limit) {
+    const input = bot.decide(sim.state);
+    sim.step({ ...input, ...change(sim.state, sim.state.tick + 1, input) });
+    events.push(...sim.drainEvents());
+  }
+  const bytes = sim.takeTape();
+  assert(bytes && sim.state.tick === limit);
+  const base = 'artifacts/ue5/u04';
+  mkdirSync(base, { recursive: true });
+  const dir = mkdtempSync(join(base, 'input-')), file = join(dir, 'alternate.tape');
+  writeFileSync(file, bytes, { flag: 'wx' });
+  try {
+    compareSpring(file, bytes, limit, { alternate: true });
+  } finally {
+    unlinkSync(file);
+    rmdirSync(dir);
+  }
+  return events;
+}
+
+it('credits intent for a Kim Chung block in a spring run', () => {
+  const events = exercise(374, (_, tick) => ({ ...IDLE, formation: tick === 1, toggleAuto: tick === 1 }));
+  assert.equal(events.filter(e => e.type === 'bellRing').length, 1);
+});
+
+it('launches all three formations as the fan grows in a spring run', () => {
+  const events = exercise(2150, (_, tick) => ({ formation: [1062, 1540, 1936].includes(tick), volleyHeld: false }));
+  assert.deepEqual(events.filter(e => e.type === 'formation').map(e => e.formation), ['bell', 'geese', 'peacock']);
+  assert.ok(events.some(e => e.type === 'volleyLaunch' && e.count >= 4));
+  const fired = new Set();
+  let current = 'peacock';
+  for (const event of events) {
+    if (event.type === 'formation') current = event.formation;
+    if (event.type === 'volleyLaunch') fired.add(current);
+  }
+  assert.deepEqual([...fired].sort(), ['bell', 'geese', 'peacock']);
+});
+
+function compareSpring(file, bytes, limit, { final = null, gift = null, alternate = false } = {}) {
   const make = vi.spyOn(world, 'createWorld');
   const sim = createSim(), w = make.mock.results[0].value;
   make.mockRestore();
@@ -273,13 +327,13 @@ function compareSpring(file, bytes, limit, final = null, gift = null) {
       const mask = keys.reduce((bits, key, k) => bits | (+action[key] << k), 0);
       input = [Math.round(action.moveX * 99), Math.round(action.moveZ * 99), mask];
     });
-    const p = spawnSync(process.env.HK_NATIVE_DIR + '/pond', gift ? [file, '--gift=' + BLESSING_ORDER.indexOf(gift)] : final ? [file, '--complete'] : [file], {
+    const p = spawnSync(process.env.HK_NATIVE_DIR + '/pond', gift ? [file, '--gift=' + BLESSING_ORDER.indexOf(gift)] : final ? [file, '--complete'] : alternate ? [file, '--exercise'] : [file], {
       input: String(limit) + '\n', encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,
     });
     assert.equal(p.status, 0, p.stderr || String(p.error));
     const rows = p.stdout.trim().split(/\r?\n/);
     assert.equal(rows.length, limit);
-    if (!final && !gift) {
+    if (!final && !gift && !alternate) {
       const changed = spawnSync(process.env.HK_NATIVE_DIR + '/pond', [file, '--dash-at-contact'], {
         input: String(limit) + '\n', encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
       });
@@ -305,7 +359,7 @@ function compareSpring(file, bytes, limit, final = null, gift = null) {
       if (gift === 'mirror') for (const event of e) {
         if (event.type === 'bambooCut' || event.type === 'bambooFall') grove.push([i + 1, event.type, event.stalkId]);
       }
-      if (!final && i < 1059) {
+      if (!final && !alternate && i < 1059) {
         assert.equal(wave.number, i === 1058 ? 2 : 1);
         if (i === 1058) {
           const { stats, rank, player, soul, blades } = w.state;
@@ -360,6 +414,7 @@ function compareSpring(file, bytes, limit, final = null, gift = null) {
       return;
     }
     assert.equal(step(), false);
+    if (alternate) return;
     if (final) {
       assert.equal(sim.state.phase, 'dead');
       assert.deepEqual(outcomeOf(sim.state), final);
@@ -444,7 +499,7 @@ for (const [key, stop, end, wave, kills, points] of [
     const file = join(dir, 'end.tape');
     writeFileSync(file, bytes, { flag: 'wx' });
     try {
-      compareSpring(file, bytes, limit, final);
+      compareSpring(file, bytes, limit, { final });
     } finally {
       unlinkSync(file);
       rmdirSync(dir);
