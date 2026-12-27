@@ -33,14 +33,15 @@ def master(name, code, noise, span, atlas=None, *, root=ROOT):
         return node('VectorParameter' if vector else 'ScalarParameter', -1500, y,
                     parameter_name='Pond' + label, default_value=u.LinearColor(*value, 1) if vector else value)
 
-    def custom(body, entries, y, scalar=False):
+    def custom(body, entries, y, scalar=False, rgba=False):
         args = []
         for label in entries:
             item = u.CustomInput()
             item.set_editor_property('input_name', label)
             args.append(item)
+        types = u.CustomMaterialOutputType
         expr = node('Custom', -750, y, code=body, inputs=args,
-                    output_type=u.CustomMaterialOutputType.CMOT_FLOAT1 if scalar else u.CustomMaterialOutputType.CMOT_FLOAT3)
+                    output_type=types.CMOT_FLOAT4 if rgba else types.CMOT_FLOAT1 if scalar else types.CMOT_FLOAT3)
         for label, output in entries.items():
             src, pin = output if isinstance(output, tuple) else (output, '')
             require(M.connect_material_expressions(src, pin, expr, label), label)
@@ -90,6 +91,28 @@ return lerp(grain, saturate(Height), 0.7) + 0.12 - Gone * 1.2;
                                             Flash=0, Flame=(0, 0, 0), Aura=(0, 0, 0)).items()):
         inputs[key] = param(key, default, -300 + i * 175)
     rough = param('Rough', .9, 1200)
+    if name in ('PondVertex', 'PondLeaves'):
+        # Use the source normal here. PixelNormalWS already includes this material's normal map.
+        if name == 'PondVertex':
+            material.set_editor_property('tangent_space_normal', False)
+            base = node('VertexInterpolator', -1200, -3300)
+            require(M.connect_material_expressions(node('VertexNormalWS', -1700, -3300), '', base, 'VS'),
+                    'surface normal')
+            field = node('TextureObject', -1500, -3100, texture=noise,
+                         sampler_type=u.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+            grain = Path(__file__).with_name('pond-grain.ush').read_text(encoding='utf-8')
+            values = custom(grain, dict(Base=base, World=position, Field=field,
+                                        Detail=param('Detail', 0, -3600)), -3300, rgba=True)
+            connect(custom('return D.xyz;', dict(D=values), -3600), 'NORMAL')
+            tone = custom('return D.w;', dict(D=values), -3850, True)
+        else:
+            tone = node('Constant', -1500, -3500, r=0)
+        wet = custom('return Wet * (1 - smoothstep(0.02, 0.42, World.z * 0.01 + 0.06));',
+                     dict(World=position, Wet=param('Wet', 0, -4000)), -4100, True)
+        inputs['Pigment'] = pigment = custom('return Albedo * (1 + Grain * 1.1) * (1 - 0.45 * Wet);',
+                                             dict(Albedo=pigment, Grain=tone, Wet=wet), -4400)
+        rough = custom('return lerp(clamp(Rough + Grain * 0.45, 0.05, 1.0), 0.22, Wet * 0.75);',
+                       dict(Rough=rough, Grain=tone, Wet=wet), -4700, True)
     if name in ('PondSteel', 'PondGreat'):
         require(atlas, 'missing steel atlas')
         steel = Path(__file__).with_name('pond-steel.ush').read_text(encoding='utf-8')

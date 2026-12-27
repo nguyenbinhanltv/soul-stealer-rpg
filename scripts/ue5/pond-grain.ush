@@ -1,0 +1,19 @@
+// ST_DETAIL in render/stylized.ts. Return the perturbed UE world normal
+// and the grain used by both the pigment and the roughness term.
+float3 stNormal = normalize(float3(-Base.y, Base.z, Base.x));
+float3 stW = stNormal * stNormal;
+stW *= stW;
+stW /= stW.x + stW.y + stW.z;
+float3 stP = float3(-World.y, World.z, World.x) * 0.0042;
+float4 stX = Texture2DSample(Field, FieldSampler, stP.zy);
+float4 stY = Texture2DSample(Field, FieldSampler, stP.xz);
+float4 stZ = Texture2DSample(Field, FieldSampler, stP.xy);
+float2 stTurned = float2(stP.x * 0.8 - stP.z * 0.6, stP.x * 0.6 + stP.z * 0.8) * 4.7 + stP.y * 5.3;
+float stFine = Texture2DSample(Field, FieldSampler, stP.xz * 2.3 + stP.y * 2.1).r * 0.45
+             + Texture2DSample(Field, FieldSampler, stTurned).r * 0.55;
+float stGrain = dot(stW, float3(stX.r, stY.r, stZ.r)) * 0.3 + stFine * 0.7 - 0.5;
+float3 stSlope = float3(0.0, stX.a - 0.5, stX.b - 0.5) * stW.x
+               + float3(stY.b - 0.5, 0.0, stY.a - 0.5) * stW.y
+               + float3(stZ.b - 0.5, stZ.a - 0.5, 0.0) * stW.z;
+stNormal = normalize(stNormal - stSlope * 0.34 * Detail);
+return float4(stNormal.z, -stNormal.x, stNormal.y, stGrain * Detail);

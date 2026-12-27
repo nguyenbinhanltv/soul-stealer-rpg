@@ -15,6 +15,8 @@ PINS = {
     'actors/enemyView': '92061d853531f3fc0971f30968c68d45987326d4c80b53c35de0aab39d2cdb13',
     'actors/weld': '2c6c8288175289efaaa3c10299c269a53bf9b392141fdc5f4586188a268b10ff',
     'actors/bladeView': 'a1f6f3ecbba80bf66e5b0b793bb7172cd037f0bcda38ac71a6222693577f0b40',
+    'world/greatBell': '3be728e5facbacc864b43eaaece625d7f9b0ff917bdec258df6f93c4ac41bec3',
+    'noise': '570b644d6894e0e146fee1ec6267ca180de2737297426c6fc4a3f02df7e4b1ae',
     'world/lanterns': '4cc2fa9e0b6b07fa7c7e13ed563aa3f3cd666f76231494fbf9ed39c171e735a7',
     'world/lights': 'deb15249ecd7992e13f582c6cb2865e2311e6ad9ea6db5e6d9b9de7de5519578',
     'palette': 'bb86709fb5949fffd685356959817cb8eaa7a90b626f47ea4c434966a925f4f3',
@@ -25,7 +27,15 @@ ACTORS = {'husk': 'PondShade', 'ronin': 'PondSilk', 'blades': 'PondSteel'}
 PARENTS = ('PondVertex', 'PondLeaves', *ACTORS.values())
 
 
+# The second digest covers the stageSurface extraction used by the shared world renderer.
+DIORAMA = {'8234eef4f9a71b0139d2971e9be175f8edbda2216914c45e19338b5c8d3c5617',
+           '808f7131b64a6334775ff721f17712944044775c734859949ca473a9f5b1e532'}
+
+
 def verify():
+    source = (ROOT / 'src/render/world/diorama.ts').read_text(encoding='utf-8')
+    if render_source.digest(source) not in DIORAMA:
+        raise ValueError('web lighting changed in world/diorama')
     for name, digest in PINS.items():
         text = (ROOT / 'src/render' / (name + '.ts')).read_text(encoding='utf-8')
         if not render_source.matches(name, text, digest):
@@ -56,8 +66,22 @@ def style(key, row):
         rough, metal, rim = byte(rough), byte(metal), byte(rim / 1.25) * 1.25
     if fire:
         tint, glow = [0, 0, 0], 0
-    return dict(parent=parent, tint=tint, params=dict(Rough=rough, Metal=metal, Rim=rim,
-                Lamp=lamp, Glow=glow, Fire=int(fire)))
+    params = dict(Rough=rough, Metal=metal, Rim=rim, Lamp=lamp, Glow=glow, Fire=int(fire))
+    if parent in ('PondVertex', 'PondLeaves'):
+        detail = wet = 0
+        if key == 'diorama':
+            detail = {'M_Stone': .75, 'M_Wood': .5, 'M_Leaf': 0}.get(name, .4)
+            wet = 1
+        elif key == 'props' and name == 'M_Stone':
+            detail, wet = .7, 1
+        elif key == 'bell' and name != 'M_Glow':
+            # The bronze rack shares its material with the body, which overrides detail at runtime.
+            detail, wet = .6, 1
+            params.update(Rim=.45, Lamp=.8)
+        params['Wet'] = wet
+        if parent == 'PondVertex':
+            params['Detail'] = detail
+    return dict(parent=parent, tint=tint, params=params)
 
 
 def rest_span(doc, actor='Husk'):

@@ -7,6 +7,25 @@ import stage
 
 
 class LightTest(unittest.TestCase):
+    def test_web_surface_detail_and_wet_edge(self):
+        def material(asset, name, double=False):
+            return light.style(asset, dict(name=name, pbrMetallicRoughness={}, doubleSided=double))['params']
+
+        expected = (('diorama', 'M_Stone', .75), ('diorama', 'M_Wood', .5),
+                    ('diorama', 'M_Water', .4), ('props', 'M_Stone', .7), ('bell', 'M_Bronze', .6))
+        for group, name, detail in expected:
+            with self.subTest(asset=group, name=name):
+                p = material(group, name)
+                self.assertEqual((p['Detail'], p['Wet']), (detail, 1))
+        bell = material('bell', 'M_Wood')
+        self.assertEqual((bell['Rim'], bell['Lamp']), (.45, .8))
+        leaf = material('diorama', 'M_Leaf', True)
+        self.assertEqual(leaf['Wet'], 1)
+        self.assertNotIn('Detail', leaf)
+        self.assertEqual(material('props', 'M_Glow')['Wet'], 0)
+        for actor in ('ronin', 'husk', 'wisp', 'blades'):
+            self.assertFalse({'Detail', 'Wet'} & material(actor, 'M_Cloth').keys())
+
     def test_web_sources(self):
         light.verify()
 
