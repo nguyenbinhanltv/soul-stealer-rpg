@@ -1,6 +1,6 @@
 # Tiếp tục Hồn Kiếm trên Windows
 
-Bắt đầu ở **U02 và U07** với UE 5.6.1 và Win64 Development. Mốc bàn giao là [e1f1f5a](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/e1f1f5a4a6c655fca02c658cbd143f81a7322389) sau PR #126. Cây mã trùng với bản tích hợp đã thử trên Mac. Chưa xác nhận build UE hoặc chạy DX12 trên PC.
+Bắt đầu ở **U02 và U07** với UE 5.6.1 và Win64 Development. Mốc chạy trên Mac là [5484c4c](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/5484c4c59be69d43b5d21ee7a35f0fa5b1424fcc), cùng cây tệp với [main sau PR #135](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/1932184ffe4a944f170c15ce71d6cf5736e1483a). Dùng `main` mới nhất để có cả các công cụ kiểm tra. Gói nội dung vẫn ở mốc e1f1f5a. Chưa xác nhận build UE hoặc chạy DX12 trên PC.
 
 ## 1. Khôi phục sân hồ
 
@@ -39,13 +39,32 @@ $project = (Resolve-Path 'unreal/HonKiem/HonKiem.uproject').Path
 & "$env:UE_ROOT\Engine\Binaries\Win64\UnrealEditor.exe" $project -game -dx12 -windowed -ResX=1280 -ResY=720 -log
 ```
 
-Vào sân hồ, nhấn Enter, dùng WASD di chuyển, J chém, Space né, E phóng kiếm, Q đổi mục tiêu, F bật hoặc tắt tự chém và Esc tạm dừng. Nếu chỉ thấy màn hình thử U02, kiểm tra `Content/Generated/PondData/Scene.json` và log tải tài sản. Thoát Editor trước khi đóng gói.
+Nhấn Enter để tập với hai Husk hoặc M rồi Enter để chơi đợt 32 Husk. Dùng R cho Kiếm Luân trong đợt đầu, WASD di chuyển, J chém, Space né, E phóng kiếm, Q đổi mục tiêu, F bật hoặc tắt tự chém và Esc tạm dừng. Nếu chỉ thấy màn hình thử U02, kiểm tra `Content/Generated/PondData/Scene.json` và log tải tài sản. Thoát Editor trước khi đóng gói.
 
 ```powershell
 python scripts/ue5/package.py Win64 --package
 ```
 
 Công cụ in thư mục riêng cho từng lần thử trong `artifacts/ue5/u02/Win64-*/`. Khi thành công, chạy `HonKiem.exe` từ thư mục Windows bên trong `archive`. Lưu commit, phiên bản SDK, GPU, driver, log và ảnh thật theo [checklist](05-parity-checklist.md). Kiểm tra `git diff` vì Editor có thể tự ghi lại DefaultInput.ini. Tách từng thay đổi thành PR nhỏ và chỉ merge sau CI của đúng SHA.
+
+### Kiểm tra đợt 1 trong Editor
+
+Chạy từ gốc repo với Editor đã build và đã đóng phiên trước. Đoạn PowerShell dưới đây dành cho PC, chưa chạy Win64. Dùng thư mục Saved của dự án khi chạy Editor với `-game`. Nếu đổi sang gói Development, xác định Saved thực tế của gói đó trước khi đặt tape.
+
+```powershell
+$log = Join-Path $env:TEMP ("HonKiem-wave-" + [guid]::NewGuid() + ".log")
+python scripts/ue5/check_wave.py --stage unreal/HonKiem/Saved/Diagnostics
+if ($LASTEXITCODE -ne 0) { throw 'Kiểm tra tệp U01 hiện có' }
+$editor = Join-Path $env:UE_ROOT 'Engine\Binaries\Win64\UnrealEditor.exe'
+$argsUE = @("`"$project`"", "-game", "-dx12", "-windowed", "-ResX=1280", "-ResY=720",
+            "-Unattended", "-NoSound", "-HonKiemWaveCapture", "-abslog=`"$log`"")
+$run = Start-Process -FilePath $editor -ArgumentList $argsUE -PassThru -Wait
+if ($run.ExitCode -ne 0) { throw "Xem $log" }
+python scripts/ue5/check_wave.py --log "$log"
+if ($LASTEXITCODE -ne 0) { throw "Đợt đầu chưa khớp. Xem $log" }
+```
+
+So với [kết quả Mac](12-mac-spring.md). Kiểm tra riêng trong log rằng máy dùng DX12. Kết quả đợt đầu chỉ đến tick 1.059. Giữ phép thử 3.600 tick riêng biệt. Nếu đổi mã C++, build lại Editor trước khi kiểm tra.
 
 ## 3. Kiểm thử độc lập và dựng lại từ nguồn
 
