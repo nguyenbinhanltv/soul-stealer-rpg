@@ -17,9 +17,9 @@ def require(value, message):
     return value
 
 
-def tree_material(name, crown):
+def tree_material(name, crown, root=ROOT):
     result = require(u.AssetToolsHelpers.get_asset_tools().create_asset(
-        name, ROOT, u.Material, u.MaterialFactoryNew()), name)
+        name, root, u.Material, u.MaterialFactoryNew()), name)
     result.set_editor_property('two_sided', crown)
     result.set_editor_property('used_with_instanced_static_meshes', True)
 
