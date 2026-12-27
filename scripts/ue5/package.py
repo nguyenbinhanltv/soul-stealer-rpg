@@ -146,6 +146,8 @@ def main():
             ('petals', 'PondPetals', ['Falling.uasset', 'Floating.uasset']),
             ('ribbons', 'PondRibbons', ['BladeRibbon.uasset', 'Data/Hems.json']),
         ]
+        if args.target in ('Mac', 'Win64'):
+            scenery.append(('grade', 'PondGrade', ['PondFilm.uasset']))
         for name, directory, required in scenery:
             path = content / directory
             if not path.exists():

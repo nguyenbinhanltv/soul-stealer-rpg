@@ -92,6 +92,11 @@ private:
     FVector2D DiscShape = FVector2D(.99905, 1);
     bool MakeSky();
     UPROPERTY()
+    TObjectPtr<UMaterialInstanceDynamic> Film;
+    float Hurt = 0.f, Drain = 0.f;
+    bool PrepareFilm();
+    void Grade(double Elapsed);
+    UPROPERTY()
     TObjectPtr<USceneCaptureComponent2D> Reflection;
     UPROPERTY()
     TObjectPtr<UMaterialInstanceDynamic> ReflectingSheet;

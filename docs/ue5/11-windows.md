@@ -33,6 +33,7 @@ python scripts/ue5/sky.py --install
 python scripts/ue5/mirror.py --install
 python scripts/ue5/petals.py --install
 python scripts/ue5/ribbons.py --install
+python scripts/ue5/grade.py --install
 ```
 
 ## 2. Kiểm tra SDK, build và mở game
