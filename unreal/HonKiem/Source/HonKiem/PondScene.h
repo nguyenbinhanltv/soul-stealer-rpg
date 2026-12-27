@@ -10,6 +10,7 @@ class UPondAudio;
 class UMaterialInstanceDynamic;
 class FPondPose;
 class FPondMatch;
+class FPondDesktop;
 class FPondInk;
 class FPondColors;
 class FPondMetrics;
@@ -27,6 +28,8 @@ public:
     bool MeasureNeutralLens() const { return bRoundCapture && !bWaveCapture && Frames == 89; }
     bool IsPreparing() const { return bPreparing; }
     const FPondInk* GetInk() const { return Ink.Get(); }
+    bool HasSurface() const { return Desktop.IsValid(); }
+    FPondDesktop* InterfaceView() const { return Desktop.Get(); }
     FPondMatch* GetMatch() const { return Match.Get(); }
     FVector WorldPoint(const FVector& Local) const;
     virtual void BeginPlay() override;
@@ -65,6 +68,7 @@ private:
     bool SetupMatch(const TSharedPtr<FJsonObject>& Objects);
     void RunMatch(double Dt);
     bool WaitForDrawables();
+    TSharedPtr<FPondDesktop> Desktop;
     bool bPreparing = false;
     int32 StableFrames = 0;
     double WarmStart = 0;

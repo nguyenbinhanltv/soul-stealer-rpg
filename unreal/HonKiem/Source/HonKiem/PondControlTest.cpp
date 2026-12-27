@@ -33,6 +33,9 @@ bool APondController::TestControls()
     const FCase Cases[] = {
         {EKeys::J, hk::Slash}, {EKeys::LeftMouseButton, hk::Slash}, {EKeys::SpaceBar, hk::Dash},
         {EKeys::LeftShift, hk::Dash}, {EKeys::E, hk::Volley}, {EKeys::RightMouseButton, hk::Volley},
+        {EKeys::K, hk::Volley}, {EKeys::R, hk::Wheel}, {EKeys::L, hk::Wheel},
+        {EKeys::C, hk::Formation}, {EKeys::I, hk::Formation},
+        {EKeys::X, hk::Myriad}, {EKeys::O, hk::Myriad},
         {EKeys::Q, hk::CycleTarget}, {EKeys::F, hk::ToggleAuto},
         {EKeys::Gamepad_FaceButton_Left, hk::Slash}, {EKeys::Gamepad_FaceButton_Bottom, hk::Dash},
         {EKeys::Gamepad_RightShoulder, hk::Volley}, {EKeys::Gamepad_LeftShoulder, hk::CycleTarget},

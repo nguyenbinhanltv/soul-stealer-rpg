@@ -4,6 +4,8 @@
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
 #include "PondMatch.h"
+#include "PondController.h"
+#include "PondDesktop.h"
 #include "PondInk.h"
 #include "PondColors.h"
 #include "PondAudio.h"
@@ -121,6 +123,7 @@ bool APondScene::SetupMatch(const TSharedPtr<FJsonObject>& Objects)
 void APondScene::EndPlay(const EEndPlayReason::Type Reason)
 {
     if (Audio) Audio->Stop();
+    Desktop.Reset();
     Super::EndPlay(Reason);
 }
 
@@ -149,11 +152,23 @@ void APondScene::RunMatch(double Dt)
 #if !UE_BUILD_SHIPPING
     if (Metrics) Demo = Metrics->Automatic();
 #endif
+    if (Desktop)
+    {
+        auto* Pad = Cast<APondController>(GetWorld()->GetFirstPlayerController());
+        if (!Pad || !Desktop->Poll(*Pad, *Match, *Audio))
+        {
+            UE_LOG(LogTemp, Error, TEXT("Pond interface unavailable, pausing"));
+            Desktop.Reset();
+            Match->Paused = true;
+            Match->ResetInput();
+        }
+    }
     if (!Match->Advance(Elapsed, FPlatformTime::Seconds() * 1000.0, Demo))
         return Fail();
     Match->Lens.Update(*Match, Elapsed);
     Colors->Update(*Match, Match->Lens.Time);
     Audio->Update(this, *Match);
+    if (Desktop) Desktop->Present(*Match, Dt);
     Ink->Update(*Match);
 
 #if !UE_BUILD_SHIPPING
