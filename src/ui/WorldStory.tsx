@@ -1,0 +1,199 @@
+import { useState } from 'react';
+import { ending, journal, meet, repeat, repeatGoal, storyGoal, type PointOfInterest } from '../world/story';
+import { marks } from '../world/shore';
+import { Button } from './parts/Button';
+import { Choice } from './parts/Choice';
+import type { AdventureProps } from './WorldAdventure';
+
+const tabs = ['Chuyện bến', 'Việc lặp', 'Hồi tưởng'].map((t) => ({ name: t, value: t, content: t }));
+export function WorldStory({ hero: h, frame, self, send, track }: AdventureProps) {
+  const s = h.journey!.story;
+  const [tab, set] = useState(s.pinned.startsWith('work') ? 'Việc lặp' : 'Chuyện bến');
+  const [memory, review] = useState(-1);
+  const [alternative, other] = useState(false);
+  const [confirm, ask] = useState('');
+  const point = { ...self, area: frame.area };
+  const at = (target: PointOfInterest) => meet(target, point) && !frame.dead && !frame.combat;
+  const act = (arg: string) => send('path:story:' + arg);
+  const n = s.choices.length,
+    part = journal[n],
+    goal = storyGoal(h);
+  function pin(key: string, target: PointOfInterest) {
+    const id = target.area === frame.area ? target.id : 'ferry';
+    return (
+      <div className="world-row">
+        <Button aria-pressed={s.pinned === key} onClick={() => act('pin:' + (s.pinned === key ? 'off' : key))}>
+          {s.pinned === key ? 'Bỏ theo dõi' : 'Theo đuổi'}
+        </Button>
+        {!at(target) && <Button onClick={() => track(id)}>Ghim {marks(frame.area)[id].label}</Button>}
+      </div>
+    );
+  }
+  function decision(labels: string[], keys: string[]) {
+    const k = keys.indexOf(confirm);
+    if (k >= 0)
+      return (
+        <>
+          <p>{labels[k]} · Sau khi chọn có thể xem lại nhánh kia trong Hồi tưởng.</p>
+          <div className="world-row">
+            <Button
+              primary
+              onClick={() => {
+                act(confirm);
+                ask('');
+              }}
+            >
+              Xác nhận
+            </Button>
+            <Button onClick={() => ask('')}>Xem lại</Button>
+          </div>
+        </>
+      );
+    return (
+      <div className="world-row">
+        {labels.map((t, i) => (
+          <Button key={t} onClick={() => ask(keys[i])}>
+            {t}
+          </Button>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <>
+      <Choice
+        label="Theo đuổi"
+        className="choice--words"
+        value={tab}
+        options={tabs}
+        onChange={(t) => {
+          set(t);
+          ask('');
+        }}
+      />
+      {tab === 'Chuyện bến' && (
+        <>
+          {part && goal ? (
+            <>
+              <p className="settings__label">
+                {part.visitor} · {n}/6 chương
+              </p>
+              <h3 className="display">{part.title}</h3>
+              {n === 3 && h.quests.includes('lake') && !s.oath && at(part.stop) ? (
+                <>
+                  <p>{ending(s)} Khi cả bến lẫn miếu cần người, con sẽ trở về đâu?</p>
+                  {decision(['Đón thuyền', 'Giữ chuông', 'Để lúc khác'], ['oath:boat', 'oath:bell', 'oath:later'])}
+                </>
+              ) : goal === part.stop && at(goal) ? (
+                <>
+                  <p>{part.line}</p>
+                  {decision(
+                    part.choices,
+                    part.choices.map((_, i) => 'choose:' + n + ':' + i),
+                  )}
+                </>
+              ) : (
+                <>
+                  <p>
+                    {goal.text} · {marks(goal.area)[goal.id].label}
+                  </p>
+                  {n === 0 && (
+                    <p>
+                      Ta cần một bấc khô. Ở bãi cuối gần cầu, chặt tre đổ vào quái hoặc dụ Thạch quỷ nện sát cây. Hạ quái tại
+                      bãi để nhặt ba đốt.
+                    </p>
+                  )}
+                  {pin('story', goal)}
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <h3 className="display">Đèn trở về</h3>
+              <p>{ending(s)}</p>
+            </>
+          )}
+          {n > 0 && (
+            <>
+              <h3 className="display">Những việc còn dở</h3>
+              {s.choices.map(
+                (_, i) =>
+                  !s.side.includes(i) && (
+                    <div key={i} className="world-recipe">
+                      <p>{journal[i].side.text}</p>
+                      {at(journal[i].side) ? (
+                        <Button onClick={() => act('side:' + i)}>Hoàn tất</Button>
+                      ) : (
+                        pin('side' + i, journal[i].side)
+                      )}
+                    </div>
+                  ),
+              )}
+              {s.side.length === n && <p>Đã trọn các việc gặp trên đường.</p>}
+            </>
+          )}
+        </>
+      )}
+      {tab === 'Việc lặp' && (
+        <>
+          <p>Thành quả của từng việc đều được lưu. Chỉ một việc xuất hiện trên đường đi.</p>
+          {repeat.map(([title, visitor, award], i) => {
+            const target = repeatGoal(h, i);
+            const ready = target === [journal[0].stop, journal[1].stop, journal[3].stop, journal[1].stop][i];
+            return (
+              <section key={title} className="world-recipe">
+                <h3 className="display">
+                  {title} · {s.records[i]}
+                </h3>
+                <p>
+                  {ready ? 'Đủ công · Gặp ' + visitor : target.text} · {award}
+                </p>
+                {ready && at(target) ? (
+                  <Button primary onClick={() => act('work:' + i + ':' + s.records[i])}>
+                    Nhận dấu khắc
+                  </Button>
+                ) : (
+                  pin('work' + i, target)
+                )}
+              </section>
+            );
+          })}
+        </>
+      )}
+      {tab === 'Hồi tưởng' && (
+        <>
+          <p>
+            {s.marks} dấu việc · {n ? ending(s) : 'Hãy gặp bà Tầm và thắp đèn cho bến.'}
+          </p>
+          {s.choices.map((chosen, i) => {
+            const a = journal[i],
+              index = alternative ? 1 - chosen : chosen;
+            return (
+              <section key={a.title} className="world-recipe">
+                <Button
+                  aria-pressed={memory === i}
+                  onClick={() => {
+                    review(memory === i ? -1 : i);
+                    other(false);
+                  }}
+                >
+                  {a.title}
+                </Button>
+                {memory === i && (
+                  <>
+                    <p>{a.line}</p>
+                    <p>
+                      {a.choices[index]} · {a.echoes[index]}
+                    </p>
+                    {s.side.includes(i) && <p>{a.extra}</p>}
+                    <Button onClick={() => other(!alternative)}>{alternative ? 'Chuyện đã qua' : 'Nếu chọn khác'}</Button>
+                  </>
+                )}
+              </section>
+            );
+          })}
+        </>
+      )}
+    </>
+  );
+}

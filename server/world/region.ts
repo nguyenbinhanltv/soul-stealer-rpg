@@ -1,4 +1,5 @@
-import type { Site } from '../../src/world/journey';
+import { enabled, type Site } from '../../src/world/journey';
+import { startWalk, steer } from '../../src/world/navigation';
 import { clockMs } from './timing';
 import { randomUUID } from 'node:crypto';
 import { canGreet, craft, flag, requireRule, RuleError, type Area, type Hero } from '../../src/world/build';
@@ -180,6 +181,7 @@ export class Region {
     );
     return party.map((member) => {
       const c = member!;
+      c.p.walk = undefined;
       c.frozen = q.ticket;
       c.p.input = neutral();
       z.remove(c.p.id);
@@ -198,6 +200,7 @@ export class Region {
       if (this.paused)
         for (const { p } of this.actors.values()) {
           p.input = neutral();
+          p.walk = undefined;
           p.slashUntil = p.castUntil = -1;
           p.lastInput = z.t - HZ;
         }
@@ -235,6 +238,7 @@ export class Region {
       c.seq = 0;
       c.interest.clear();
       p.session = m.connected;
+      p.walk = undefined;
       p.input = neutral();
       if (!m.connected && !c.frozen) this.checkpoint();
     } else if (m.op === 'update') {
@@ -244,6 +248,7 @@ export class Region {
     else if (!c.frozen && !this.stopped && !this.paused && !this.waiting && p.session) {
       if (m.op === 'input') {
         const d = m.data;
+        if (d.keys || Math.hypot(d.x, d.z) > 0.1) p.walk = undefined;
         p.input = { x: d.x, z: d.z, keys: p.input.keys | d.keys };
         p.lastInput = z.t;
         c.seq = m.seq;
@@ -262,6 +267,11 @@ export class Region {
       z = this.zone,
       arg = d.arg;
     const note = (message: string) => this.emit({ op: 'notice', id: p.id, message });
+    if (p.walk) {
+      p.walk = undefined;
+      p.input = neutral();
+    }
+    if (arg === 'halt') return;
     if (arg === 'revive' || arg === 'stone') {
       requireRule(z.respawn(p, arg === 'stone'), 'Chưa thể hồi sinh');
       this.checkpoint();
@@ -277,6 +287,14 @@ export class Region {
     }
     requireRule(z.t >= p.combat, 'Hãy thoát giao tranh trước');
     const h = p.hero;
+    if (arg.startsWith('walk:')) {
+      requireRule(enabled(h, 'routes'), 'Chưa mở dẫn đường');
+      const walk = startWalk(p, arg.slice(5), this.terrain(p), z.t);
+      requireRule(walk, 'Đường chưa thông · Hãy xem lại bản đồ');
+      p.walk = walk;
+      p.lastInput = z.t;
+      return;
+    }
     if (arg.startsWith('path:')) {
       requireRule(h.journey?.active, 'Chưa mở tu luyện');
       this.emit({ op: 'command', id: p.id, owner: c.owner, request: d, site: { area: z.area, x: p.x, z: p.z } });
@@ -342,6 +360,28 @@ export class Region {
         : undefined;
     this.emit({ op: 'command', id: p.id, owner: c.owner, request: d, quest: message, atShrine });
   }
+  private terrain(p: Fighter) {
+    const z = this.zone;
+    return { area: z.area, winter: z.winter, iceOpen: z.iceOpen || p.hero.quests.includes('lake') };
+  }
+  private direct(p: Fighter) {
+    const z = this.zone;
+    if (!p.walk) return;
+    const danger = [...z.mobs.values()].some((m) => m.warn > z.t && m.kind !== 'dummy' && distance(m, p) < m.radius + 2);
+    const reason =
+      !p.session || p.dead || z.t - p.lastInput > HZ || !enabled(p.hero, 'routes')
+        ? 'Đã dừng dẫn đường'
+        : z.t < p.combat
+          ? 'Giao tranh · Đã dừng'
+          : danger
+            ? 'Coi chừng đòn đánh · Đã dừng'
+            : steer(p, p.walk, this.terrain(p), z.t);
+    if (typeof reason === 'string') {
+      p.walk = undefined;
+      p.input = neutral();
+      this.emit({ op: 'notice', id: p.id, message: reason });
+    } else p.input = { ...reason, keys: 0 };
+  }
   step() {
     if (this.paused || this.stopped || this.waiting) return;
     const z = this.zone;
@@ -354,6 +394,7 @@ export class Region {
     const previous = z.gate,
       { phase, layer } = previous,
       deaths = z.deaths;
+    for (const p of z.people.values()) if (p.walk) this.direct(p);
     z.step();
     if (phase === 'fight' && z.gate.phase === 'rest') {
       const won = z.t < previous.end;

@@ -21,6 +21,7 @@ import { Stick, TouchButton } from './touch/TouchControls';
 import { exit, worldControls } from './WorldEntry';
 import { direction, quest, wardenStatus } from '../world/route';
 import { Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
+import { enabled } from '../world/journey';
 import { profile } from '../world/progression';
 import { chapters, WorldAdventure, type Page } from './WorldAdventure';
 import { WorldJournal } from './WorldJournal';
@@ -75,8 +76,8 @@ const dashReady = (f: Frame) => Math.max(0, 1 - f.dash / Math.round(PLAYER.dashC
 const volleyReady = (f: Frame) => Math.max(0, 1 - f.cast / (3.5 * HZ));
 
 export default function World({ assets }: { assets: LoadedAssets }) {
-  const touchDevice = useMediaQuery('(pointer: coarse)');
   const portrait = useMediaQuery('(orientation: portrait)');
+  const touchDevice = useMediaQuery('(pointer: coarse)');
   const pad = useHud((s) => s.pad);
   const touch = touchDevice && !pad;
   const warning = useHud((s) => s.settings.warning);
@@ -229,7 +230,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
   };
   const [target, task] = fields ? quest(fields.hero, fields.frame, fields.self) : ['', ''];
   const manual = frame && Object.hasOwn(marks(frame.area), goal);
-  const pinId = manual ? goal : target;
+  const pinId = frame?.walking || (manual ? goal : target);
   const dest = frame && self ? direction(frame, pinId, self) : null;
   const atDestination = !!(self && dest && distance(self, dest) < 2);
   const reachedPin = !!(manual && frame && self && distance(self, marks(frame.area)[goal]) < 2);
@@ -334,10 +335,15 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                       ))}
                     </ol>
                     {dest && (
-                      <button className="wave__detail world-track" onClick={() => panel('map')}>
+                      <button
+                        className="wave__detail world-track"
+                        onClick={() => (frame.walking ? send('halt') : panel('map'))}
+                      >
                         <span className="wave__season display-italic">{dest.label}</span>
                         <span>
-                          {atDestination ? (
+                          {frame.walking ? (
+                            'Dừng'
+                          ) : atDestination ? (
                             'Đã đến'
                           ) : (
                             <>
@@ -549,8 +555,8 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                 </div>
               )}
             </div>
-            {!modal && touch && (
             {touch && <RotateTip vi hidden={modal} />}
+            {!modal && touch && (
               <div className="touch" key={String(portrait)}>
                 <Stick input={game.input} />
                 <div className="touch__buttons" role="group" aria-label="Tác chiến">
@@ -628,6 +634,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                       martial && (
                         <div className="world-row">
                           <Button onClick={() => openPage('realm')}>Võ cảnh</Button>
+                          {enabled(hero, 'story') && <Button onClick={() => openPage('story')}>Theo đuổi</Button>}
                         </div>
                       )
                     }
@@ -663,6 +670,11 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                     team={team}
                     ping={ping}
                     pinned={!!manual}
+                    go={(id) => {
+                      pin(id);
+                      panel('');
+                      send('walk:' + id);
+                    }}
                     select={(id) => {
                       pin(id === goal ? '' : id);
                       panel('');

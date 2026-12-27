@@ -1,4 +1,6 @@
 import { current, recipes, type Hero, type Recipe } from './build';
+import { enabled } from './journey';
+import { storyPin } from './story';
 import { profile } from './progression';
 import { wardenLimit, type Frame } from './protocol';
 import { bellRoad, camps, distance, lakePlaces, marks, places, type Point } from './shore';
@@ -58,6 +60,11 @@ export function campStatus(f: Frame, index: number) {
 }
 export function quest(h: Hero, f: Frame, self: Point): Destination {
   const has = (q: string) => h.quests.includes(q);
+  const pin = enabled(h, 'story') ? storyPin(h) : undefined;
+  if (pin && !f.combat) {
+    if (pin.area === f.area) return [pin.id, pin.text];
+    if (h.quests.includes('ferry')) return ['ferry', pin.area === 'lake' ? 'Qua hồ · ' + pin.text : 'Về bến · ' + pin.text];
+  }
   if (f.area === 'lake') {
     const north = self.z < -15;
     if (north && bellRoad(f.area, self, h.quests)) return ['shrine', 'Dùng lối tắt về Bến tuyết'];

@@ -1,3 +1,4 @@
+import { newStory, relevant, storyField, tale, type Story } from './story';
 import type { Hero } from './build';
 import { newBook, doors, proof, confirmDoor, type RealmBook } from './progression';
 import { answerTrial } from './realmTrials';
@@ -26,15 +27,17 @@ export type Journey = {
   features: Feature[];
   active: boolean;
   book: RealmBook;
+  story: Story;
 };
 export function unlock(h: Hero, flags: Feature[], inherited: number) {
   if (!flags.length && !h.journey) return;
-  const j = (h.journey ??= { schema: 1, book: newBook(inherited), features: [], active: false });
+  const j = (h.journey ??= { schema: 1, book: newBook(inherited), story: newStory(), features: [], active: false });
   j.active = flags.includes('realm');
   j.features = flags;
+  j.story ??= newStory();
 }
 export type Site = Point & { area: Area };
-export type FieldEvent = { id: string; source: string; kind: 'cut' | 'lure' | 'reply' | 'light' };
+export type FieldEvent = { id: string; source: string; place?: string; kind: 'guard' | 'cut' | 'lure' | 'reply' | 'light' };
 export function fieldStep(h: Hero, e: FieldEvent) {
   const j = h.journey;
   if (!j?.active) return;
@@ -44,9 +47,14 @@ export function fieldStep(h: Hero, e: FieldEvent) {
   if (e.kind === 'reply' && b.passed >= 1 && a.rhythm.steps.length < 2) return doors[1];
   if (b.passed >= 2 && ['lure', 'reply', 'light'][a.return.steps.length] === e.kind) return doors[2];
 }
+export function wantsField(h: Hero, e: FieldEvent) {
+  return !!fieldStep(h, e) || (enabled(h, 'story') && relevant(h.journey!.story, e));
+}
 export function applyField(h: Hero, e: FieldEvent) {
   const gate = fieldStep(h, e);
-  requireRule(gate && h.journey, 'Thế này đã lưu');
+  requireRule(h.journey && wantsField(h, e), 'Thế này đã lưu');
+  if (enabled(h, 'story')) storyField(h.journey.story, e);
+  if (!gate) return e.kind === 'light' ? 'Đã qua hồ' : e.kind === 'guard' ? 'Bình tâm · Đỡ chuẩn' : 'Trúc cháy · Đã hạ tre';
   const trial = h.journey.book.trials[gate.id];
   proof(h.journey.book, gate.id, trial.steps.length, 'field');
   return gate.name + ' · Thực chiến ' + trial.steps.length + '/' + gate.hints.length;
@@ -55,6 +63,7 @@ export function journeyCommand(hero: Hero, site: Site, command: string, now: num
   const j = hero.journey;
   requireRule(j?.active, 'Chưa mở tu luyện');
   const near = (point: Point, radius: number) => site.area === 'shore' && distance(site, point) <= radius;
+  if (enabled(hero, 'story') && command.startsWith('story:')) return tale(hero, site, command.slice(6));
   if (command.startsWith('door:')) {
     requireRule(near(places.shrine, 8), 'Đến bia đá để phá cảnh');
     return confirmDoor(hero, command.slice(5), now);

@@ -18,3 +18,8 @@ Nhánh `codex/mmorpg-realms` từ `997ce6e`, dành cho MMORPG web. Mở [kế ho
 
 - Đã thêm vào kế hoạch tổng và triển khai ở sân hồ, Bến Đèn. `src/engine/landscape.ts` xin toàn màn hình rồi khóa ngang từ thao tác vào chơi. Nếu không được, `RotateTip` tự ẩn, không bắt chạm. Điều khiển thả khi đổi tư thế.
 - `pnpm typecheck`, hai bản build và `node scripts/verify/world-mobile.mjs` đã qua trên Chromium với API mô phỏng, cả trạng thái từ chối, thiếu API, thoát toàn màn hình, desktop, giữ bảng và phiên. Ảnh trong `artifacts/world-play/rotate-*`. Còn E32 Android Chrome và Safari trên thiết bị thật, gồm bàn phím ảo, tai thỏ và quyền xoay của hệ điều hành.
+
+### Chuyện bến và dẫn đường
+
+- Đã thêm Theo đuổi, 6 chương, nhánh 2 × 3 × 2, 6 việc phụ, 4 việc lặp và ghim. Tích lũy từ sự kiện thật qua cùng giao dịch diệt quái và biên nhận theo nguồn. Đi tới dùng đường đi trên máy chủ, qua luật va chạm cũ và thuyền xác nhận thủ công. Bắt đầu từ Bản đồ. Hủy bằng hướng, thao tác, ẩn tab, mất kết nối, va chạm nguy hiểm, Dừng trên HUD.
+- Đã chạy 106 bài trong 20 tệp với PostgreSQL tạm. Khi dùng cùng một DB, chạy `pnpm exec vitest run --no-file-parallelism tests/world` để giữ đúng khóa một chủ. Không chạy tải. Chương V–VI cần chiến thắng Lò chìm / Điện Vọng Chuông của R4. Còn nối hiệu ứng cảnh, khóa nội dung theo điều kiện cá nhân và kiểm chứng thật E08.

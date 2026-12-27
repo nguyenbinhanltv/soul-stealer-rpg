@@ -1,4 +1,4 @@
-import { fieldStep, type FieldEvent } from './journey';
+import { wantsField, type FieldEvent } from './journey';
 import { BLADES, ENEMIES, PARRY, PLAYER, SLASH } from '../game/config';
 import { bladeTier, canSpread, current, resolveHero, type Area, type Family, type Hero, type Reward } from './build';
 import {
@@ -65,7 +65,15 @@ type Mob = Pose & {
   circle?: { members: string[]; untouched: string[] };
 };
 type Stalk = { guided?: string; hand?: boolean; angle: number; lands: number; owner: string; back: number };
-type Missile = Point & { reply?: string; owner: string; family: Family; target: string; power: number; expires: number };
+type Missile = Point & {
+  reply?: string;
+  replyAt?: number;
+  owner: string;
+  family: Family;
+  target: string;
+  power: number;
+  expires: number;
+};
 export type Grants = Record<string, Reward>;
 export type GateState = {
   phase: GateInfo['phase'];
@@ -419,8 +427,14 @@ export class Zone {
   }
   private record(p: Fighter, kind: FieldEvent['kind'], source: string) {
     if (!p.hero.journey?.active || !p.session || !alive(p)) return;
-    const e = { id: p.id, source: this.epoch + '/' + this.area + '/' + source, kind };
-    if (fieldStep(p.hero, e)) this.settlements.push({ grants: {}, field: [e] });
+    const camp = kind === 'guard' ? (this.area === 'shore' ? camps : winterCamps).findIndex((q) => distance(q, p) < 16) : -1;
+    const e = {
+      id: p.id,
+      place: camp >= 0 ? (this.area === 'shore' ? 'camp' : 'snow') + camp : undefined,
+      source: this.epoch + '/' + this.area + '/' + source,
+      kind,
+    };
+    if (wantsField(p.hero, e)) this.settlements.push({ grants: {}, field: [e] });
   }
   private fell(i: number, id: string, angle: number, guided = '', hand = false) {
     const stalk = this.stalks[i];
@@ -474,7 +488,16 @@ export class Zone {
       const m = targets[split ? i : 0];
       const tier = bladeTier(p.souls, i);
       const power = BLADES[family].damage * (1 + (tier - 1) * 0.35) * (this.t < p.still ? 1.25 : 1);
-      this.flying.push({ ...here(p), reply, owner: p.id, family, target: m.id, expires: this.t + sec(1), power });
+      this.flying.push({
+        ...here(p),
+        reply,
+        replyAt: p.riposteAt,
+        owner: p.id,
+        family,
+        target: m.id,
+        expires: this.t + sec(1),
+        power,
+      });
       this.emit('cast', p, tier, m, family);
     });
   }
@@ -489,7 +512,8 @@ export class Zone {
           Object.assign(b, offset(b, toward(b, m), step));
           continue;
         }
-        if (b.reply && m.kind !== 'dummy') this.record(p, 'reply', b.reply);
+        if (b.reply && b.replyAt !== undefined && this.t - b.replyAt <= sec(4) && m.kind !== 'dummy')
+          this.record(p, 'reply', b.reply);
         const stop = b.family === 'pierce' && m.kind === 'wisp' && m.warn > this.t;
         if (stop) {
           m.warn = 0;
@@ -667,6 +691,7 @@ export class Zone {
       if (m.kind !== 'gate' && p.anim === 'guard' && t <= p.until) {
         const good = perfect(t - p.guard, p.focus);
         if (!training && good) {
+          this.record(p, 'guard', 'guard/' + m.id + '/' + t);
           p.riposteId = m.id + '/' + t;
           p.riposteAt = t;
         }
@@ -954,6 +979,8 @@ export class Zone {
               : undefined
           : undefined;
       grants[id] = { source: this.source(m), kind: boss ? 'boss' : 'mob', family: c.family, watch };
+      if (p.hero.journey?.active && this.area === 'shore' && !boss)
+        grants[id].camp = camps.findIndex((site) => distance(site, m.home) < 8);
       if (m.circle?.untouched.includes(id)) grants[id].untouched = true;
       const drop = m.kind === 'wisp' ? 2 : 1;
       if (alive(p)) {

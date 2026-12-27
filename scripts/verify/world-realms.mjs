@@ -19,6 +19,8 @@ try {
   ]);
   const p = await f.play(guest, { touch: true, width: 320, height: 568 });
   const page = p.page;
+  // Desktop Chromium cannot emulate a new phone size inside native fullscreen.
+  await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
   const button = (name) => page.getByRole('button', { name, exact: true });
   const view = async (label) => {
     for (const [width, height] of sizes) {
@@ -65,6 +67,22 @@ try {
   assert.equal(p.hero.xp, 12315);
   const citizen = await f.server.create('Hoài Sơn', { x: -43, z: 13 }, []);
   await f.db.connection.query(`UPDATE world_character SET hero=$2 WHERE id=$1`, [citizen.id, p.hero]);
+  await page.locator('.rank__name').click();
+  await button('Theo đuổi').click();
+  await wait(1050); // The three rapid quiz answers use this second's action allowance.
+  await page.locator('.settings__part').getByRole('button', { name: 'Theo đuổi', exact: true }).first().click();
+  await until(() => p.hero.journey.story.pinned === 'story', 'story pin', 3500).catch((e) => {
+    console.log(p.messages);
+    throw e;
+  });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.locator('.world-track').click();
+  await page.getByRole('button', { name: /^Bến Đèn · [0-9]+ m/ }).click();
+  await page.locator('.world-track').click();
+  await button('Đi tới Bến Đèn').click();
+  await until(() => p.frame.walking === 'dock', 'departure');
+  await until(() => !p.frame.walking && Math.hypot(p.self.x, p.self.z - 78) < 0.6, 'arrival');
   await p.context.close();
   const other = await f.play(citizen);
   await other.page.locator('.rank__name').click();

@@ -1,5 +1,6 @@
+import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   canGreet,
   canSpread,
@@ -18,6 +19,8 @@ import {
   type Hero,
   type Recipe,
 } from '../world/build';
+import { routeTo } from '../world/navigation';
+import { PLAYER } from '../game/config';
 import { Atlas } from './WorldAtlas';
 import { bellRoad, boardingRadius, bruteCamp, camps, distance, marks, places } from '../world/shore';
 import { campStatus, hunt, progressHint, quest, wardenStatus } from '../world/route';
@@ -25,7 +28,10 @@ import type { Frame, Pose, Reply, Signal } from '../world/protocol';
 
 type Props = { hero: Hero; frame: Frame; self: Pose; send: (s: string) => void };
 export type Team = Extract<Reply, { op: 'team' }>;
+
+import { enabled } from '../world/journey';
 import { profile, xpText } from '../world/progression';
+import { journal, meet, storyGoal } from '../world/story';
 export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>) {
   const list: [string, string][] = [];
   const near = (id: string, r = 6) => distance(p, marks(f.area)[id]) < r;
@@ -45,6 +51,12 @@ export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>
     if (near('ferry', 4) && h.quests.includes('gate') && !h.quests.includes('ferry')) list.push(['ferry', 'Cắt đèn thuyền']);
     if (near('boss') && h.quests.includes('lake') && !f.warden) list.push(['summon', 'Gọi Thạch Vệ']);
   } else if (near('shrine') && !h.quests.includes('lake')) list.push(['lake', 'Gióng chuông']);
+  if (enabled(h, 'story')) {
+    const site = { ...p, area: f.area };
+    const goal = storyGoal(h);
+    const npc = journal.find((a) => meet(a.stop, site));
+    if (npc || (goal && meet(goal, site))) list.push(['story', npc?.visitor ?? 'Theo đuổi']);
+  }
   const road = bellRoad(f.area, p, h.quests);
   if (road) list.push([road.action, 'Lối tắt · ' + road.target.label]);
   if (distance(p, marks(f.area).ferry) <= boardingRadius && h.quests.includes('ferry'))
@@ -64,6 +76,7 @@ export function MapPanel({
   team,
   ping,
   pinned,
+  go,
 }: Omit<Props, 'send'> & {
   goal: string;
   actors: Pose[];
@@ -71,8 +84,18 @@ export function MapPanel({
   team?: Team;
   ping?: Signal;
   pinned: boolean;
+  go: (id: string) => void;
 }) {
   const camp = frame.area === 'shore' ? hunt(frame, self) : '';
+  const walking = enabled(hero, 'routes') && goal && Object.hasOwn(marks(frame.area), goal);
+  const { area, winter, iceOpen } = frame;
+  const x = Math.round(self.x),
+    z = Math.round(self.z);
+  const path = useMemo(
+    () => (walking ? routeTo({ x, z }, goal, { area, winter, iceOpen }) : []),
+    [walking, x, z, goal, area, winter, iceOpen],
+  );
+  const len = path.reduce((sum, p, i) => sum + distance(p, i ? path[i - 1] : self), 0);
   const atWarden =
     frame.area === 'shore' &&
     (frame.warden || hero.quests.includes('lake')) &&
@@ -93,6 +116,24 @@ export function MapPanel({
               : 'Cầu đá · lối đông'}
         </span>
       </p>
+      {walking && (
+        <div className="world-row">
+          {frame.combat ? (
+            <p>Hãy thoát giao tranh trước khi đi.</p>
+          ) : !path.length ? (
+            <p>Đường chưa thông · Kiểm tra cầu và khe băng</p>
+          ) : len < 1 ? (
+            <p>Đã đến nơi</p>
+          ) : (
+            <>
+              <Button onClick={() => go(goal)}>Đi tới {marks(frame.area)[goal].label}</Button>
+              <p>
+                {Math.ceil(len)} m · Khoảng {Math.ceil(len / PLAYER.speed)} giây · Chạm hướng đi để dừng
+              </p>
+            </>
+          )}
+        </div>
+      )}
       <Atlas frame={frame} self={self} goal={goal} actors={actors} select={select} team={team} ping={ping} />
       <p className="world-atlas__key">
         ● Bạn　{frame.area === 'shore' ? '◆ Còn quái　◇ Đang hồi　' : ''}

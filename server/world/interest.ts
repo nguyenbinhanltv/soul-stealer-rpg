@@ -76,6 +76,7 @@ export class Interest {
       gate: zone.gateInfo(p.id),
       warden: zone.wardenInfo(p.id),
       auto: p.auto,
+      walking: p.walk?.target,
       dead: p.dead ? Math.max(1, p.dead - t) : 0,
       combat: p.combat > t,
       guard: p.focus,

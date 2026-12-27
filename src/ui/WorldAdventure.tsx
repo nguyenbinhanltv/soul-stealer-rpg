@@ -1,7 +1,8 @@
 import type { Hero } from '../world/build';
 import type { Frame, Pose } from '../world/protocol';
+import { WorldStory } from './WorldStory';
 import { WorldRealm } from './WorldRealm';
-export const chapters = { realm: 'Võ cảnh' };
+export const chapters = { realm: 'Võ cảnh', story: 'Theo đuổi' };
 export type Page = keyof typeof chapters;
 export type AdventureProps = {
   hero: Hero;
@@ -12,6 +13,7 @@ export type AdventureProps = {
   open: (page: Page) => void;
 };
 export function WorldAdventure({ page, ...args }: AdventureProps & { page: Page }) {
+  if (page === 'story') return <WorldStory {...args} />;
   if (page === 'realm') return <WorldRealm {...args} />;
   return null;
 }

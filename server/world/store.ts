@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { applyField, fieldStep, features, unlock, type Feature } from '../../src/world/journey';
+import { storyLoot } from '../../src/world/story';
+import { applyField, enabled, wantsField, features, unlock, type Feature } from '../../src/world/journey';
 import {
   canGuide,
   flag,
@@ -361,7 +362,7 @@ export class WorldStore {
           source: 'field/' + e.source,
           command: e.kind,
           version: null,
-          when: (h) => !!fieldStep(h, e),
+          when: (h) => wantsField(h, e),
           apply: (h) => applyField(h, e),
         });
       }
@@ -378,6 +379,7 @@ export class WorldStore {
               .update(id + '/' + source)
               .digest();
             let offset = 0;
+            if (enabled(h, 'story')) storyLoot(h, r);
             return grant(h, r, () => rolls.readUInt32LE((offset++ % 8) * 4) / 4294967296);
           },
         });

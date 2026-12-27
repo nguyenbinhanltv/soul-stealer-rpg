@@ -29,6 +29,7 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
     stats,
     poise: stats.poise,
     recoverAt: 0,
+    walk: undefined as import('./navigation').Walk | undefined,
     input: neutral(),
     lastInput: -1000,
     lastActive: -1000,

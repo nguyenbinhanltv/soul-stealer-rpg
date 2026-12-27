@@ -346,7 +346,7 @@ export class WorldGame {
             if (Object.hasOwn(marks(client.area), goal)) client.goal = goal;
             return;
           }
-          if (++client.actions > 3) {
+          if (data.arg !== 'halt' && ++client.actions > 3) {
             if (client.actions === 4) client.note('Thao tác quá nhanh. Đợi một giây rồi thử lại.');
             return;
           }

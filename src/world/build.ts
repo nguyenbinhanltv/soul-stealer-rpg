@@ -103,6 +103,7 @@ export type Reward = {
   source: string;
   kind: 'mob' | 'gate' | 'late' | 'boss' | 'lesson';
   watch?: 'east' | 'north';
+  camp?: number;
   family?: Family;
   untouched?: boolean;
 };
