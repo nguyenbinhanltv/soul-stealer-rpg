@@ -2,7 +2,7 @@
 // buffers keep their offsets. No retargeting or texture resampling.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 
@@ -29,15 +29,33 @@ const start = view.byteOffset ?? 0;
 const webp = bin.subarray(start, start + view.byteLength);
 assert.equal(webp.length, view.byteLength);
 
-const decode = (...args) => execFileSync('dwebp', ['-quiet', ...args, '-o', '-', '--', '-'],
-  { input: webp, maxBuffer: 64 << 20 });
-const png = decode();
-const pam = decode('-pam');
-const end = pam.indexOf('ENDHDR\n');
-assert.ok(end > 0);
-const pixels = pam.subarray(end + 7);
-const rgba = execFileSync('ffmpeg', ['-v', 'error', '-i', 'pipe:0', '-pix_fmt', 'rgba',
-  '-f', 'rawvideo', 'pipe:1'], { input: png, maxBuffer: 64 << 20 });
+// Give the decoders regular files. A blocked stdin socket can otherwise
+// stall an entire unattended import before Unreal has even started.
+function convert() {
+  const dir = mkdtempSync(join(folder, 'Derived', 'atlas-'));
+  const source = join(dir, 'texture.webp'), copy = join(dir, 'texture.png');
+  const opts = { maxBuffer: 64 << 20, timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'] };
+  const decode = (...args) => execFileSync('dwebp', ['-quiet', ...args, '-o', '-', '--', source], opts);
+  const files = [];
+  try {
+    writeFileSync(source, webp, { flag: 'wx' });
+    files.push(source);
+    const png = decode();
+    const pam = decode('-pam');
+    const end = pam.indexOf('ENDHDR\n');
+    assert.ok(end > 0);
+    const pixels = pam.subarray(end + 7);
+    writeFileSync(copy, png, { flag: 'wx' });
+    files.push(copy);
+    const rgba = execFileSync('ffmpeg', ['-nostdin', '-v', 'error', '-i', copy, '-pix_fmt', 'rgba',
+      '-f', 'rawvideo', 'pipe:1'], opts);
+    return { png, pixels, rgba };
+  } finally {
+    for (const file of files) unlinkSync(file);
+    rmdirSync(dir);
+  }
+}
+const { png, pixels, rgba } = convert();
 assert.ok(pixels.length && pixels.equals(rgba), 'RGBA differs after conversion');
 const align = (buffer, pad) => Buffer.concat([buffer, Buffer.alloc((-buffer.length) & 3, pad)]);
 const binary = Buffer.concat([bin, align(png, 0)]);
