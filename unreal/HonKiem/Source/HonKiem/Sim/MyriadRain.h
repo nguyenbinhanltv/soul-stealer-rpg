@@ -187,9 +187,9 @@ struct MyriadRain
 
     Great Raise(double T) const
     {
-        constexpr double Forms = Falls - .15 - .42 - .06;
-        if (T < Forms || T > End) return {};
-        const double Born = Clamp((T - Forms) / .42), Drop = Clamp((T - Falls + .15) / .15);
+        constexpr double FormingAt = Falls - .15 - .42 - .06;
+        if (T < FormingAt || T > End) return {};
+        const double Born = Clamp((T - FormingAt) / .42), Drop = Clamp((T - Falls + .15) / .15);
         const double Left = Clamp((T - Falls - 1.15) / .6), After = std::max(0., T - Falls);
         const double Height = T < Falls ? Mix(2.7 + .9 * BladeCoils::Smooth(.4, 1, Born), -1.05, Drop * Drop)
                                         : -1.05 + .05 * std::exp(-After * 7) * std::sin(After * 60);
