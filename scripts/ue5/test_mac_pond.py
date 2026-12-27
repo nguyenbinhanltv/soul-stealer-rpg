@@ -16,6 +16,15 @@ class PondLaunchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             launch('benchmark')
 
+    def test_59_translucency_console_variables(self):
+        for mode in ('play', 'mix', 'capture', 'wave', 'second', 'smoke', 'measure'):
+            with self.subTest(mode=mode):
+                profile = ' '.join(launch(mode))
+                self.assertIn('r.TranslucencyLightingVolume.Dim 16', profile)
+                self.assertIn('r.TranslucencyLightingVolume.Blur 0', profile)
+                self.assertNotIn('r.TranslucencyLightingVolumeDim', profile)
+                self.assertNotIn('r.TranslucencyVolumeBlur', profile)
+
     def test_mixer_has_audio_without_device_output(self):
         args = launch('mix')
         for flag in ['-AudioMixer', '-UseNullAudioBackend', '-HonKiemRoundCapture', '-HonKiemMeasureAudio']:
