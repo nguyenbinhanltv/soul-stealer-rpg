@@ -7,6 +7,7 @@ import struct
 
 ROOT = Path(__file__).resolve().parents[2]
 PINS = {
+    'actors/rise': '35085968c1161bdd62a8351f4f3ac767ab12c204cfcbb2e84418d8dfe999ad9b',
     'stylized': '3e5c40e426ccf4ce1a77782e49db23ccd00fa27bf84c371b382904bef6f5f857',
     'actors/player': '62eca85b6918b8c700862ab7505e211bffc67206937b7c420ecec3a74c731c79',
     'actors/enemyView': '92061d853531f3fc0971f30968c68d45987326d4c80b53c35de0aab39d2cdb13',
@@ -56,6 +57,16 @@ def style(key, row):
                 Lamp=lamp, Glow=glow, Fire=int(fire)))
 
 
+def rest_span(doc):
+    # Body.Shape uses the merged rest positions, even during a fall.
+    positions = [doc['accessors'][p['attributes']['POSITION']] for m in doc['meshes'] for p in m['primitives']]
+    low = min(v['min'][1] for v in positions)
+    high = max(v['max'][1] for v in positions)
+    if not math.isfinite(high - low) or high <= low:
+        raise ValueError('invalid Husk span')
+    return low * 100, (high - low) * 100
+
+
 def build(folder):
     verify()
     groups = {}
@@ -72,6 +83,8 @@ def build(folder):
                     raise ValueError('unexpected vertex colour channel ' + key)
                 if key in ('blades', 'ronin') and 'TEXCOORD_0' not in part['attributes']:
                     raise ValueError('missing atlas coordinates ' + key)
+        if key == 'husk':
+            (folder / 'husk-span.json').write_text(json.dumps(rest_span(doc)), encoding='utf-8')
         groups[key] = {row['name']: style(key, row) for row in doc['materials']}
     if set(groups) != {'husk', 'diorama', 'props', 'bell', 'blades', 'ronin'}:
         raise ValueError('missing pond material group')

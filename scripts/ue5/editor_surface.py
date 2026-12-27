@@ -15,7 +15,7 @@ def require(ok, what):
         raise RuntimeError(what)
 
 
-def master(name, code, noise, atlas=None):
+def master(name, code, noise, span, atlas=None):
     material = u.AssetToolsHelpers.get_asset_tools().create_asset(name, ROOT, u.Material, u.MaterialFactoryNew())
     require(material, name)
     material.set_editor_property('two_sided', name in ('PondLeaves', 'PondSilk'))
@@ -65,11 +65,18 @@ def master(name, code, noise, atlas=None):
     if name == 'PondShade':
         material.set_editor_property('blend_mode', u.BlendMode.BLEND_MASKED)
         material.set_editor_property('opacity_mask_clip_value', .5)
+        # The web mixes the sampled noise with pre-skin height, so death
+        # still travels from the feet up when the body has fallen over.
+        level = custom(f'return (Rest.z - {span[0]:.10f}) / {span[1]:.10f};',
+                       dict(Rest=node('PreSkinnedPosition', -2000, -3200)), -3200, True)
+        interpolated = node('VertexInterpolator', -550, -3200)
+        require(M.connect_material_expressions(level, '', interpolated, 'VS'), 'bind height')
         burn = custom("""
 if (Gone <= 0) return 1.0;
 float3 p = float3(-World.y, World.z, World.x) * 0.01;
-return Texture2DSample(Field, FieldSampler, p.xy * 0.45 + p.z * 0.31).r + 0.12 - Gone * 1.2;
-""", dict(World=position, Gone=param('Gone', 0, -2600),
+float grain = Texture2DSample(Field, FieldSampler, p.xy * 0.45 + p.z * 0.31).r;
+return lerp(grain, saturate(Height), 0.7) + 0.12 - Gone * 1.2;
+""", dict(World=position, Height=interpolated, Gone=param('Gone', 0, -2600),
           Field=node('TextureObject', -1500, -2400, texture=noise,
                      sampler_type=u.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)), -2400, True)
         connect(custom('return step(0.0, Burn);', {'Burn': burn}, -2100, True), 'OPACITY_MASK')
@@ -108,6 +115,7 @@ def main():
     u.AssetRegistryHelpers.get_asset_registry().scan_paths_synchronous(['/Game/Generated'])
     report = json.loads((folder / 'report.json').read_text(encoding='utf-8'))
     settings = json.loads((folder / 'spring.json').read_text(encoding='utf-8'))
+    span = json.loads((folder / 'husk-span.json').read_text(encoding='utf-8'))
     groups = json.loads((folder / 'lighting.json').read_text(encoding='utf-8'))
     noise = u.load_asset('/Game/Generated/Spring/PondNoise.PondNoise')
     require(noise, 'noise')
@@ -132,7 +140,7 @@ def main():
         for name, spec in group.items():
             parent = spec['parent']
             if parent not in parents:
-                parents[parent] = master(parent, code, noise, atlas)
+                parents[parent] = master(parent, code, noise, span, atlas)
             instance = u.load_asset(paths[name])
             M.set_material_instance_parent(instance, parents[parent])
             tint = u.LinearColor(*spec['tint'], 1)

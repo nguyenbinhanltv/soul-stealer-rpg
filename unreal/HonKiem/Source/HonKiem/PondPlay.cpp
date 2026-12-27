@@ -137,6 +137,26 @@ void APondScene::RunMatch(double Dt)
     if (!bRoundCapture) return;
     const auto& Sim = Match->Round;
     if (Frames > 4000 || Sim.Tick > 1500) return Fail();
+    if (TestRound != 1 && (Sim.State == hk::RoundState::Playing || Match->EndSeconds == 0) &&
+        FParse::Param(FCommandLine::Get(), TEXT("HonKiemMeasureLive")))
+    {
+        FString Bones;
+        const auto* Body = Match->Hero->Mesh;
+        for (const FName Name : {FName(TEXT("root")), FName(TEXT("hand_R")), FName(TEXT("hand_L")),
+             FName(TEXT("socket_hand_R")), FName(TEXT("socket_hand_L")), FName(TEXT("socket_sheath")),
+             FName(TEXT("socket_blade_base")), FName(TEXT("socket_blade_tip"))})
+        {
+            if (!Body->DoesSocketExist(Name)) return Fail();
+            const auto T = Body->GetSocketTransform(Name).GetRelativeTransform(Arena->GetComponentTransform());
+            if (!T.IsValid()) return Fail();
+            const auto P = T.GetTranslation();
+            const auto Q = T.GetRotation();
+            const auto S = T.GetScale3D();
+            Bones += FString::Printf(TEXT(",[%.10f,%.10f,%.10f,%.10f,%.10f,%.10f,%.10f,%.10f,%.10f,%.10f]"),
+                P.X, P.Y, P.Z, Q.X, Q.Y, Q.Z, Q.W, S.X, S.Y, S.Z);
+        }
+        UE_LOG(LogTemp, Display, TEXT("Pond live [%d,%d,%.10f%s]"), TestRound, Sim.Tick, Match->Frame.Alpha, *Bones);
+    }
     for (const auto& C : Match->Cues)
         UE_LOG(LogTemp, Display, TEXT("Pond event %d tick %d kind %d foe %d value %.0f"), TestRound, C.Tick,
             static_cast<int32>(C.Event.Type), C.Event.Foe, C.Event.Value);

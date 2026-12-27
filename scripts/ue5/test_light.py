@@ -10,6 +10,16 @@ class LightTest(unittest.TestCase):
     def test_web_sources(self):
         light.verify()
 
+    def test_pre_skin_span(self):
+        doc = stage.glb((stage.SOURCE / 'husk.glb').read_bytes(), 'husk')
+        low, span = light.rest_span(doc)
+        self.assertAlmostEqual(low, 4.89501953125)
+        self.assertAlmostEqual(low + span, 157.97119140625)
+        for a in doc['accessors']:
+            a['min'] = a['max'] = [0, 0, 0]
+        with self.assertRaisesRegex(ValueError, 'Husk span'):
+            light.rest_span(doc)
+
     def test_surface_coverage(self):
         parents, count = set(), 0
         for key in ['husk', 'diorama', 'props', 'bell', 'ronin', 'blades']:
