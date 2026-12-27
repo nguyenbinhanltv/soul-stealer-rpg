@@ -5,6 +5,7 @@
 
 #include "Application/SlateApplicationBase.h"
 #include "CanvasItem.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Engine/Canvas.h"
 #include "Engine/Font.h"
 #include "Fonts/CompositeFont.h"
@@ -172,14 +173,36 @@ void APondHUD::Vitals(const FPondMatch& Match)
 
 void APondHUD::Targets(const APondScene& Scene, const FPondMatch& Match)
 {
+    const auto* FX = Scene.GetInk();
+    if (!FX || !PlayerOwner->PlayerCameraManager) return;
+    const double Now = FX->Time();
+    if (Now < BarClock || !Match.Round.Tick)
+    {
+        Bars.Reset();
+        BarClock = 0;
+    }
+    const double Dt = Now - BarClock;
+    BarClock = Now;
+    for (auto It = Bars.CreateIterator(); It; ++It)
+        if (!hk::PondLock{It.Key()}.Find(Match.Round.Foes)) It.RemoveCurrent();
+    const FVector Across = PlayerOwner->PlayerCameraManager->GetCameraRotation().RotateVector(FVector::RightVector);
+    const float H = FMath::Max(1.f, Canvas->SizeY * 0.0088f);
     for (const auto& View : Match.Views)
     {
+        if (!View.Id) continue;
         const auto* Enemy = hk::PondLock{View.Id}.Find(Match.Round.Foes);
-        if (!Enemy || !Enemy->Alive()) continue;
-        const bool Selected = View.Id == Match.Round.Target.Id;
-        const auto P = Project(Scene.WorldPoint(View.Shown + FVector(0, 0, 185)));
+        if (!Enemy) continue;
+        auto& Bar = Bars.FindOrAdd(View.Id);
+        Bar.Update(Now, Dt, double(Enemy->Life.HP) / Enemy->MaxHealth);
+        if (Bar.Opacity < 0.01) continue;
+        const FVector Anchor = Scene.WorldPoint(View.Shown + FVector(0, 0, 190));
+        const FVector P = Project(Anchor);
         if (P.Z <= 0) continue;
-        Gauge(P.X - 26 * Unit, P.Y, 52 * Unit, 3 * Unit, Enemy->Life.HP / 66.0, Selected ? Cold : Paper);
+        const float Half = FMath::Abs(Project(Anchor + Across * (30 + 42 * Enemy->Radius)).X - P.X);
+        const float X = P.X - Half, Y = P.Y - H * 0.5f, A = Bar.Opacity;
+        DrawRect(Ink.CopyWithNewOpacity(0.72f * A), X - 1, Y - 1, Half * 2 + 2, H + 2);
+        DrawRect(FLinearColor(1, 0.13f, 0.05f, A), X, Y, Half * 2 * Bar.Was, H);
+        DrawRect(FLinearColor(0.96f, 0.9f, 0.82f, A), X, Y, Half * 2 * Bar.Health, H);
     }
 }
 
@@ -248,6 +271,7 @@ void APondHUD::DrawHUD()
         Label(TEXT("Đang mở sân hồ…"), Middle, Height * 0.5f + 36 * Unit, 18, Paper, false, true);
         return;
     }
+    if (Match->Intro) { Bars.Reset(); BarClock = 0; }
     if (Match->Paused || (Match->Round.State != hk::RoundState::Playing && Match->EndSeconds > 0.45))
         Menu(*Match);
     else

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
+#include "Sim/PondBar.h"
 #include "PondHUD.generated.h"
 
 class APondScene;
@@ -21,6 +22,8 @@ private:
     TObjectPtr<UFont> DisplayFace;
     UPROPERTY()
     TObjectPtr<UFont> BodyFace;
+    TMap<int32, hk::PondBar> Bars;
+    double BarClock = 0;
     bool Tried = false;
     float Unit = 1, Left = 0, Right = 0, Top = 0, Bottom = 0, Middle = 0;
     bool Fonts();
