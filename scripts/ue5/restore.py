@@ -1,4 +1,4 @@
-"""Restore the e1f1f5a editor content in a clean checkout. Never overwrite local work."""
+"""Restore the verified UE 5.9.0 editor snapshot in a clean checkout. Never overwrite local work."""
 import argparse
 import hashlib
 import io
@@ -9,9 +9,18 @@ import tempfile
 from zipfile import ZipFile
 
 PROJECT = Path(__file__).resolve().parents[2] / 'unreal/HonKiem'
-ASSET = 'repos/nguyenbinhanltv/soul-stealer-rpg/releases/assets/950043056'
-SHA256 = '062083370c7d85ca8ca1bcb03c9230e4113eff138e18c7ac81a35851aa34a85b'
-FOLDERS = ('Generated', 'PondEffects', 'PondFonts', 'PondInk')
+ASSET = 'repos/nguyenbinhanltv/soul-stealer-rpg/releases/assets/952128151'
+SHA256 = '07111aa96d741a9e38da664d5ab80369fd3c19205b474675a36370312781ece9'
+INITIAL_590 = '4ba54b1d561cdc782443db93df8514d727687fcfceb579e0104c2d80d0fb8227'
+ARCHIVE = 'HonKiem-UE590-Content-48c30a0.zip'
+LEGACY_SHA256 = '062083370c7d85ca8ca1bcb03c9230e4113eff138e18c7ac81a35851aa34a85b'
+LEGACY_FOLDERS = ('Generated', 'PondEffects', 'PondFonts', 'PondInk')
+FOLDERS = (
+    'Generated', 'PondCoils', 'PondDigits', 'PondEffects', 'PondFlame', 'PondFonts', 'PondForge',
+    'PondGarden', 'PondGrade', 'PondGrove', 'PondInk', 'PondLotus', 'PondMirror', 'PondMyriad',
+    'PondPetals', 'PondPieces', 'PondRibbons', 'PondSigns', 'PondSky', 'PondSpringSounds',
+    'PondStorm', 'PondWisp',
+)
 
 
 # The packaged Mac trial used the reimported steel material. Only the import
@@ -35,11 +44,29 @@ def verify_scene(generated):
     path.write_bytes(raw.replace(OLD_STEEL.encode(), STEEL.encode()))
 
 
+def verify_current(source):
+    if {p.name for p in source.iterdir()} != set(FOLDERS):
+        raise ValueError('Unexpected editor folders')
+    for name in FOLDERS:
+        if not (source / name).is_dir():
+            raise ValueError(f'Missing {name}')
+    generated = source / 'Generated'
+    scene = json.loads((generated / 'PondData/Scene.json').read_bytes())
+    files = {p.relative_to(generated).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+             for p in generated.rglob('*.uasset')}
+    if (scene['engine'] != [5, 9, 0] or scene['revision'] != '09d97f40b903b91ea73883817802f3e9f656b5d9'
+            or not files or files != scene['packages']):
+        raise ValueError('UE 5.9.0 scene mismatch')
+
+
 def restore(data, project):
-    # Authenticate the entire ZIP before reading any members. Only this fixed
-    # editor snapshot is eligible, never a newer release or a Mac executable.
-    if hashlib.sha256(data).hexdigest() != SHA256:
-        raise ValueError('Expected HonKiem-UE5-Content-e1f1f5a.zip. SHA-256 mismatch.')
+    # Only pinned editor snapshots are eligible. The UE 5.6.1 offline
+    # ZIP has different metadata and applies its correction in staging only.
+    digest = hashlib.sha256(data).hexdigest()
+    legacy = digest == LEGACY_SHA256
+    if not legacy and digest not in (SHA256, INITIAL_590):
+        raise ValueError(f'Expected {ARCHIVE}. SHA-256 mismatch.')
+    folders = LEGACY_FOLDERS if legacy else FOLDERS
     content = project / 'Content'
     if not content.is_dir() or content.resolve() != content.absolute() or content.is_symlink():
         raise ValueError('Expected a local project Content directory')
@@ -47,9 +74,12 @@ def restore(data, project):
         with ZipFile(io.BytesIO(data)) as archive:
             archive.extractall(temp)
         source = Path(temp) / 'unreal/HonKiem/Content'
-        verify_scene(source / 'Generated')
+        if legacy:
+            verify_scene(source / 'Generated')
+        else:
+            verify_current(source)
         pending = []
-        for name in FOLDERS:
+        for name in folders:
             target = content / name
             if target.is_symlink() or target.resolve() != target.absolute():
                 raise ValueError(f'Linked folder: {target}')
@@ -62,7 +92,7 @@ def restore(data, project):
                     if (dst.is_symlink() or dst.resolve() != dst.absolute() or
                             not dst.is_file() or dst.read_bytes() != src.read_bytes()):
                         raise ValueError(f'Preserving local changes at {dst}. Use a clean checkout.')
-        # Preflight all four directories before moving any of them. Interrupted
+        # Preflight every directory before moving any of them. Interrupted
         # restores can resume with the same ZIP without rewriting matching files.
         for name in pending:
             target = content / name
@@ -82,10 +112,14 @@ def main():
         else:
             data = subprocess.check_output(['gh', 'api', '--hostname', 'github.com', ASSET,
                                             '-H', 'Accept: application/octet-stream'])
+            if hashlib.sha256(data).hexdigest() != SHA256:
+                raise ValueError(f'Expected {ARCHIVE}. SHA-256 mismatch.')
         installed = restore(data, PROJECT)
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f'{exc}\nSee docs/ue5/11-windows.md for access and offline setup.\n')
-    print('Verified 158 files for UE 5.6.1 and updated the steel inventory. Installed:', ', '.join(installed) or 'already present')
+    label = {LEGACY_SHA256: 'legacy e1f1f5a', INITIAL_590: 'UE 5.9.0 initial 7b4bad5'}.get(
+        hashlib.sha256(data).hexdigest(), 'UE 5.9.0')
+    print(f'Verified {label}. Installed:', ', '.join(installed) or 'already present')
 
 
 if __name__ == '__main__':
