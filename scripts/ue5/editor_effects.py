@@ -11,14 +11,17 @@ def main():
     project = Path(u.Paths.convert_relative_path_to_full(u.Paths.get_project_file_path())).resolve()
     if project != folder / 'PondProbe.uproject' or not folder.name.startswith('import-'):
         raise RuntimeError('unexpected project')
-    if (folder / 'Content/PondEffects').exists():
+    bank = json.loads((folder / 'recipe.json').read_text(encoding='utf-8'))['bank']
+    if bank not in ('PondEffects', 'PondSpringSounds'):
+        raise RuntimeError('unknown effect bank')
+    if (folder / 'Content' / bank).exists():
         raise RuntimeError('nonempty destination')
     sounds = json.loads((folder / 'Wave/Cues.json').read_text(encoding='utf-8'))['effects']
     tasks = {}
     for key in sounds:
         task = u.AssetImportTask()
         path = folder / 'Wave' / ('HK_' + key + '.wav')
-        for name, value in dict(filename=str(path), destination_path='/Game/PondEffects', automated=True,
+        for name, value in dict(filename=str(path), destination_path='/Game/' + bank, automated=True,
                                  replace_existing=False, save=False, async_=False).items():
             task.set_editor_property(name, value)
         tasks[key] = task

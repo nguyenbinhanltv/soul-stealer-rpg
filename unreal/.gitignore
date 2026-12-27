@@ -83,3 +83,6 @@ key.properties
 
 # Imported bamboo geometry and materials rebuilt from grove.glb.
 /HonKiem/Content/PondGrove/
+
+# Original one-shots imported for the Spring run.
+/HonKiem/Content/PondSpringSounds/

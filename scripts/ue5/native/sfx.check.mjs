@@ -1,4 +1,4 @@
-// Render only effects for the spring training round, directly from the web DSP.
+// Render sound effects directly from the web DSP.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -32,7 +32,35 @@ function pcm(samples) {
   return wav;
 }
 
-it('resolves pond cues and preserves web effect samples at 44.1 kHz', () => {
+// One-shot effects only. Sound buffers shared with the pond bank are
+// verified against that bank before the Editor imports new samples.
+function springEvents() {
+  const events = {};
+  for (const name of ['edgeFull', 'crescent', 'bladeGained', 'recallCleave', 'bambooRise', 'bambooSpring',
+    'tollReady', 'wheelReady', 'wheelForm', 'wheelTurn', 'wheelRelease', 'rideStart', 'intentReady', 'shoot',
+    'formation', 'bellRing', 'bellReady', 'myriad', 'myriadRise', 'myriadGather', 'myriadFall',
+    'groundImpact', 'waveStart', 'waveClear', 'rankUp', 'offer', 'blessing', 'thunder', 'skyfall', 'ordeal'])
+    events[name] = { type: name };
+  for (const by of ['body', 'foe', 'cut']) events['bamboo_' + by] = { type: 'bambooCut', by };
+  for (const flag of [false, true]) {
+    events[flag ? 'perfectTurn' : 'boltTurned'] = { type: 'boltTurned', perfect: flag };
+    events[flag ? 'bambooHits' : 'bambooFall'] = { type: 'bambooFall', count: +flag };
+    events[flag ? 'fullToll' : 'toll'] = { type: 'toll', full: flag };
+    events[flag ? 'rideDart' : 'rideEnd'] = { type: 'rideEnd', shoots: flag };
+    events[flag ? 'flawless' : 'ordealPassed'] = { type: 'ordealPassed', flawless: flag };
+    for (const family of ['slash', 'pierce', 'crush'])
+      events['counter_' + family + '_' + Number(flag)] = { type: 'counter', family, climax: flag };
+  }
+  Object.assign(events, {
+    killWisp: { type: 'kill', kind: 'wisp', trait: null }, hitWheel: { type: 'hit', source: 'wheel' },
+    boltHidden: { type: 'enemyWindup', attack: 'bolt', duration: 0.8 },
+    returnedHit: { type: 'returnEnd', hit: true },
+    merge2: { type: 'bladeMerged', tier: 2 }, merge3: { type: 'bladeMerged', tier: 3 },
+  });
+  return events;
+}
+
+function pondEvents() {
   const events = {};
   for (const name of ['dash', 'guard', 'dodge', 'still', 'playerHit', 'playerDeath', 'devour', 'sheathe', 'sheathed',
     'volleyLaunch', 'recallStart', 'bladeReturn', 'landed']) events[name] = { type: name };
@@ -50,14 +78,32 @@ it('resolves pond cues and preserves web effect samples at 44.1 kHz', () => {
     parry_best: { type: 'parry', perfect: true, side: 1 },
     counter_pierce: { type: 'counter', family: 'pierce', climax: false },
   });
+  return events;
+}
+
+it('resolves pond cues and preserves web effect samples at 44.1 kHz', () => {
+  const events = pondEvents();
   for (const [archetype, rate] of [['slash', 1], ['pierce', 1.25], ['crush', 0.7]]) {
     assert.deepEqual(cueFor({ type: 'bladeLaunch', bladeId: 82, archetype }), { sound: 'launch', rate });
     assert.deepEqual(cueFor({ type: 'bladeImpact', archetype, x: 4 }),
       archetype === 'crush' ? { sound: 'boom', x: 4 } : { sound: 'catch', x: 4, rate: 0.7 });
   }
+  assert.equal(cueFor(events.offscreen, false), null);
+  assert.equal(cueFor({ type: 'enemyAttack', attack: 'claw' }), null);
+  assert.equal(cueFor({ type: 'hit', source: 'hurl' }), null);
+  render(events, false);
+});
+
+it('matches spring warnings, gifts and contact variants against web cues', () => {
+  assert.equal(cueFor({ type: 'enemyWindup', attack: 'bolt', duration: 0.8 }, false), null);
+  assert.equal(cueFor({ type: 'returnEnd', hit: false }), null);
+  render(springEvents(), true);
+});
+
+function render(events, spring) {
   const cues = {}, effects = {}, files = new Map();
   for (const [key, event] of Object.entries(events)) {
-    const cue = cueFor(event, key === 'offscreen');
+    const cue = cueFor(event, key === 'offscreen' || key === 'boltHidden');
     assert.ok(cue, key);
     const { sound, gain = 1, rate = 1 } = cue;
     assert.ok(/^[a-zA-Z]+$/.test(sound) && rate > 0 && gain > 0);
@@ -72,15 +118,13 @@ it('resolves pond cues and preserves web effect samples at 44.1 kHz', () => {
     effects[sound] = { count: samples.length, gain: spec.gain, rest: spec.rest, vary: spec.vary, echo: spec.echo, vital: !!spec.vital,
       sha256: createHash('sha256').update(data).digest('hex') };
   }
-  assert.equal(cueFor(events.offscreen, false), null);
-  assert.equal(cueFor({ type: 'enemyAttack', attack: 'claw' }), null);
-  assert.equal(cueFor({ type: 'hit', source: 'hurl' }), null);
   assert.equal(RATE, 44100);
-  assert.equal(files.size, 20);
-  assert.equal(Object.values(effects).reduce((n, item) => n + item.count, 0), 639450);
-  if (process.env.HK_EFFECTS) {
+  assert.equal(Object.keys(cues).length, spring ? 55 : 41);
+  assert.equal(files.size, spring ? 32 : 20);
+  assert.equal(Object.values(effects).reduce((n, item) => n + item.count, 0), spring ? 1857933 : 639450);
+  if (process.env.HK_EFFECTS && spring === (process.env.HK_SPRING_EFFECTS === '1')) {
     const folder = resolve(process.env.HK_EFFECTS);
-    assert(folder.startsWith(resolve('artifacts/ue5/u06') + (process.platform === 'win32' ? '\\' : '/')));
+    assert(folder.startsWith(resolve(spring ? 'artifacts/ue5/u09' : 'artifacts/ue5/u06') + (process.platform === 'win32' ? '\\' : '/')));
     assert(!existsSync(folder));
     mkdirSync(folder);
     for (const [name, data] of files) writeFileSync(join(folder, name), data, { flag: 'wx' });
@@ -89,4 +133,4 @@ it('resolves pond cues and preserves web effect samples at 44.1 kHz', () => {
     console.log('Pond', Object.keys(cues).length, 'cues', files.size, 'effects',
       Object.values(effects).reduce((n, item) => n + item.count, 0), 'samples');
   }
-});
+}

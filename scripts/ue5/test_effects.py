@@ -5,7 +5,7 @@ import tempfile
 import unittest
 import wave
 
-from effects import verify
+from effects import split_shared, verify
 from stage import write
 
 
@@ -27,6 +27,23 @@ class EffectChecks(unittest.TestCase):
     def run_check(self):
         write(self.folder / 'Cues.json', self.data)
         return verify(self.folder)
+
+    def test_share_only_identical_pond_sources(self):
+        base = {'effects': {'a': dict(self.data['effects']['a'], object='/Game/PondEffects/HK_a.HK_a')}}
+        split_shared(self.data, base)
+        self.assertEqual(self.data['shared'], ['a'])
+        self.assertNotIn('a', self.data['effects'])
+        self.assertEqual(self.data['cues']['guard']['sound'], 'a')
+        self.assertIn('a', base['effects'])
+
+    def test_reject_different_base_metadata_before_splitting(self):
+        spec = dict(self.data['effects']['a'], object='/Game/PondEffects/HK_a.HK_a')
+        base = {'effects': {'a': spec}}
+        for key, value in [('sha256', '0' * 64), ('gain', 0.2), ('object', '/Game/Other/HK_a.HK_a')]:
+            base['effects']['a'] = {**spec, key: value}
+            with self.assertRaisesRegex(ValueError, 'a base'):
+                split_shared(self.data, base)
+            self.assertIn('a', self.data['effects'])
 
     def test_mistyped_effect(self):
         self.assertEqual(self.run_check(), self.data)

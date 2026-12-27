@@ -144,6 +144,7 @@ def main():
             ('grove', 'PondGrove', ['Bamboo.uasset', 'PondShoot.uasset',
                                      'Bamboo/grove/StaticMeshes/bamboo_shoot.uasset',
                                      'Bamboo/grove/StaticMeshes/bamboo_stalk.uasset']),
+            ('spring_sounds', 'PondSpringSounds', ['Data/Cues.json', 'HK_bolt.uasset', 'HK_flurry.uasset']),
             ('sky', 'PondSky', ['PondHorizon.uasset']),
             ('mirror', 'PondMirror', ['PondReflection.uasset']),
             ('petals', 'PondPetals', ['Falling.uasset', 'Floating.uasset']),
