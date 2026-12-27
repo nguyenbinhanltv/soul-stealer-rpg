@@ -128,6 +128,8 @@ static int Replay(const char* File)
             for (const auto& S : *Shots) Fields(S.Id, S.Owner, S.X, S.Z, S.VX, S.VZ, S.Age, S.Damage, S.Spent);
         }
         const auto& Hub = Run.Combat.Pair->Hub;
+        const auto& Ride = Run.Combat.Pair->Ride;
+        Fields(Ride.Id, Ride.Head.X, Ride.Head.Z, Ride.Lean);
         Fields(Hub.X, Hub.Z, Hub.Angle, Hub.Presence, Hub.Age, Hub.Heard, Hub.Buffer);
         for (const auto& F : Run.Combat.Foes) Fields(F.Spared, F.Wisp, F.Radius, F.Speed, F.Wounds, F.Cooldown, F.Circle, F.CircleLeft);
         for (const auto& B : Run.Combat.Pair->Blades) Fields(B.Bearing);
