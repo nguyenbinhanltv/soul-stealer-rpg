@@ -104,7 +104,7 @@ struct Katana
     // Resolve immediately. Death and soul release consume RNG before the next target.
     template<class ResolveStrike>
     void Land(const Body& Hero, std::span<const Mark> Targets, RunRandom& Random, double DamageMul,
-              bool Still, ResolveStrike Resolve)
+              bool Still, ResolveStrike Resolve, int Thunder = 0)
     {
         if (Landed) return;
         Landed = true;
@@ -116,7 +116,7 @@ struct Katana
             const double Distance = Length(DX, DZ);
             const double Aside = TurnBetween(Facing, exact::Atan2(DX, DZ));
             if (!Within(Current.Shape, Distance, Aside, Foe.Radius)) continue;
-            const bool Critical = Random.Chance(0.12) || Drawn || Still;
+            const bool Critical = Random.Chance(0.12 + 0.06 * Thunder) || Drawn || Still;
             const double Damage = 15 * Current.Power * DamageMul * (Critical ? 2 : 1);
             Resolve(Strike{Foe.Id, Distance > 0 ? DX / Distance : 0, Distance > 0 ? DZ / Distance : 1,
                            Damage, Current.Push, Current.Stagger, Critical, Style == Form::Rise});

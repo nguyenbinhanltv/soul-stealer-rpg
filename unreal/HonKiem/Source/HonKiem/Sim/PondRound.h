@@ -16,10 +16,10 @@ enum class PondCue
     Still, Collected, Died, Won, Tossed, Landed, Collision, Sheathe, Lock,
     VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter, AutoSlash, Sheathed, RunStart, WaveStart, Spawn, GaugeFull, EdgeFull, BladeGained, BladeMerged, GroundImpact, RecallCleave, Crescent, WheelReady, WheelForm, WheelTurn, WheelRelease,
     WaveClear, Offer, Blessing, BambooRise, BoltWindup, BoltAttack, Shoot, BoltEnd, Turned, ReturnEnd, RankUp, IntentReady, RideStart, RideEnd,
-    Ordeal, Skyfall, Heal, OrdealPassed, Toll, TollReady, BambooCut, BambooFall, BambooSpring
+    Ordeal, Skyfall, Heal, OrdealPassed, Toll, TollReady, BambooCut, BambooFall, BambooSpring, Thunder
 };
 
-enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall, Crush, Cleave, Crescent, WheelCut, Deflect, Ride, Bamboo };
+enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall, Crush, Cleave, Crescent, WheelCut, Deflect, Ride, Bamboo, Gale, Thunder };
 
 struct PondEvent
 {
@@ -35,6 +35,7 @@ struct PondEvent
     int Contacts = 0;
     double X = 0, Y = 0, Z = 0;
     double DirX = 0, DirZ = 0, Radius = 0;
+    double FromX = 0, FromY = 0, FromZ = 0;
 
     bool FromBlade() const { return (Source >= HitSource::Slash && Source <= HitSource::Cleave) || Source == HitSource::WheelCut; }
 };
@@ -55,6 +56,7 @@ struct PondRound
     std::optional<PondVolley> Pair;
     std::vector<PondHusk> Foes;
     std::vector<Mark> Targets;
+    std::vector<int> DashStruck;
     bool Training = true, Safe = false;
     int Points = 0, Tempered = 0, Rank = 0, Trial = 0;
     double Intent = 0;
@@ -125,6 +127,7 @@ struct PondRound
         Souls.clear();
         Rings.clear();
         Crescents.clear();
+        DashStruck.clear();
         Events.clear();
         Released.clear();
     }
@@ -173,6 +176,7 @@ struct PondRound
     }
 
     double Power() const { return (1 + Fervor * 0.6) * ((1 + Rank * 0.06) * (1 + Tempered * 0.03)); }
+    double DashCooldown() const { return 0.85 * (1 - 0.12 * Gifts.Levels[SpringOffer::Gale]); }
     BladeStrength Flying() const { return {Power(), Gifts.Levels[SpringOffer::Swords]}; }
     double KatanaPower() const { return Power() * (Pair ? Arsenal.Resonance(*Pair) : 1); }
     double SwordPower() const { return KatanaPower() * (Hero.AutoSlash ? 1 : 1.3); }
@@ -558,6 +562,58 @@ struct PondRound
         }
     }
 
+    void Lightning(std::vector<PondHusk*>& Opened, double Multiplier)
+    {
+        const auto Initial = Opened.size();
+        for (std::size_t I = 0; I < Initial; ++I)
+        {
+            const auto* From = Opened[I];
+            for (int Leap = 0; Leap < Gifts.Levels[SpringOffer::Thunder]; ++Leap)
+            {
+                PondHusk* Next = nullptr;
+                double Nearest = 5;
+                for (auto& Foe : Foes)
+                {
+                    if (!Foe.Target().Hittable || std::find(Opened.begin(), Opened.end(), &Foe) != Opened.end()) continue;
+                    const double Gap = Length(Foe.Pose.X - From->Pose.X, Foe.Pose.Z - From->Pose.Z) - Foe.Radius;
+                    if (Gap >= Nearest) continue;
+                    Next = &Foe;
+                    Nearest = Gap;
+                }
+                if (!Next) break;
+                Opened.push_back(Next);
+                Events.push_back({PondCue::Thunder});
+                auto& ArcEvent = Events.back();
+                ArcEvent.X = Next->Pose.X;
+                ArcEvent.Y = Next->Y + (Next->Wisp ? 1.9 : 1.6) * 0.55;
+                ArcEvent.Z = Next->Pose.Z;
+                ArcEvent.FromX = From->Pose.X;
+                ArcEvent.FromY = From->Y + (From->Wisp ? 1.9 : 1.6) * 0.55;
+                ArcEvent.FromZ = From->Pose.Z;
+                const double X = ArcEvent.X - ArcEvent.FromX, Z = ArcEvent.Z - ArcEvent.FromZ, Size = Length(X, Z);
+                Hit(*Next, {Next->Id, Size > 0 ? X / Size : 0, Size > 0 ? Z / Size : 1,
+                            15 * 2 * Multiplier, 1.5, 0.25, false, false}, HitSource::Thunder);
+                From = Next;
+            }
+        }
+    }
+
+    void Gale(const Body& Origin, double Multiplier)
+    {
+        const auto Way = Hero.DashWay;
+        for (auto& Foe : Foes)
+        {
+            const double X = Foe.Pose.X - Origin.X, Z = Foe.Pose.Z - Origin.Z;
+            if (!Foe.Target().Hittable || Length(X, Z) - Foe.Radius > 1 ||
+                std::find(DashStruck.begin(), DashStruck.end(), Foe.Id) != DashStruck.end()) continue;
+            const double Side = X * Way.Z - Z * Way.X < 0 ? -1 : 1;
+            const double DX = Way.X * 0.4 + Way.Z * Side, DZ = Way.Z * 0.4 - Way.X * Side, Size = Length(DX, DZ);
+            Hit(Foe, {Foe.Id, Size > 0 ? DX / Size : 0, Size > 0 ? DZ / Size : 1,
+                      60 * Gifts.Levels[SpringOffer::Gale] * Multiplier, 4.5, 0.3, false, false}, HitSource::Gale);
+            DashStruck.push_back(Foe.Id);
+        }
+    }
+
     void Step(const Input& Command, bool Fighting = true, int Number = 1)
     {
         Events.clear();
@@ -570,7 +626,8 @@ struct PondRound
         Targets.resize(Foes.size());
         const int Danger = Threat(0.28);
         const auto Incoming = Shots.Coming(Hero.Pose);
-        Modifiers Stats{1 + Fervor * 0.55, KatanaPower(), 0.85, FoeTime.Left > 0};
+        Modifiers Stats{1 + Fervor * 0.55, KatanaPower(), DashCooldown(), FoeTime.Left > 0};
+        Stats.Thunder = Gifts.Levels[SpringOffer::Thunder];
         Stats.UnderTrial = Storm.Phase != SpringOrdeal::Stage::Clear;
         const double Way = Length(Command.MoveX(), Command.MoveZ()) > 0.1 ?
             exact::Atan2(Command.MoveX(), Command.MoveZ()) : Hero.Facing;
@@ -589,8 +646,13 @@ struct PondRound
         const bool Charged = Arsenal.Edge == 12 && Hero.Act == Action::Slash &&
             !Hero.Sword.Landed && Hero.Sword.Combo == 2;
         auto RideHit = [&](PondHusk& Foe, Strike Blow, bool Strong) { Hit(Foe, Blow, HitSource::Ride, Strong); };
+        std::vector<PondHusk*> Opened;
         Hero.Step(Command, Targets, Stats, Random, [&](Strike Blow) {
-            for (auto& Foe : Foes) if (Foe.Id == Blow.Id) Hit(Foe, Blow);
+            for (auto& Foe : Foes) if (Foe.Id == Blow.Id)
+            {
+                Hit(Foe, Blow);
+                if (Stats.Thunder && Blow.Critical) Opened.push_back(&Foe);
+            }
         }, [&] {
             if (!Pair || Pair->Phase == PairPhase::Turning || !Pair->Ride.StepOn(Hero, Pair->Blades)) return false;
             Events.push_back({PondCue::RideStart, Pair->Ride.Id});
@@ -603,15 +665,17 @@ struct PondRound
             if (!Pair->Ride.Move(Hero, Command, Pair->Blades, Foes, Flying(), Called, RideHit))
                 Events.push_back({PondCue::RideEnd, Id});
         });
+        const double CutPower = Stats.Power * (Hero.AutoSlash ? 1 : 1.3);
+        if (!Opened.empty()) Lightning(Opened, CutPower);
         if (Charged && Hero.Sword.Landed)
         {
             Arsenal.Edge = 0;
-            Crescents.emplace_back(++LastId, Origin, Hero.Sword.Facing, SwordPower());
+            Crescents.emplace_back(++LastId, Origin, Hero.Sword.Facing, CutPower);
             Events.push_back({PondCue::Crescent});
             const int Moons = Gifts.Levels[SpringOffer::Moons];
             if (Moons > 0) for (int Side : {-1, 1})
             {
-                Crescents.emplace_back(++LastId, Origin, Hero.Sword.Facing + Side * 0.42, SwordPower());
+                Crescents.emplace_back(++LastId, Origin, Hero.Sword.Facing + Side * 0.42, CutPower);
                 Crescents.back().Damage *= 0.5 + 0.25 * (Moons - 1);
             }
         }
@@ -636,10 +700,15 @@ struct PondRound
                 const int Cut = K.Drawn ? 6 : K.Combo == 2 ? 2 + int(K.Style) : K.Combo;
                 Events.push_back({PondCue::Cut, K.Target, double(K.Combo), false, HitSource::Katana, Cut});
             }
-            if (Hero.Act == Action::Dash) Events.push_back({PondCue::Dash});
+            if (Hero.Act == Action::Dash)
+            {
+                DashStruck.clear();
+                Events.push_back({PondCue::Dash});
+            }
             if (Hero.Act == Action::Guard) Events.push_back({PondCue::Guard, Danger});
             if (Hero.Act == Action::Sheathe) Events.push_back({PondCue::Sheathe});
         }
+        if (Hero.Act == Action::Dash && Gifts.Levels[SpringOffer::Gale]) Gale(Origin, CutPower);
         if (Advance)
         {
             MoveFoes();

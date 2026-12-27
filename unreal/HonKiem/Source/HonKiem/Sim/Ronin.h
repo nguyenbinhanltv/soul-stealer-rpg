@@ -18,6 +18,7 @@ struct Modifiers
     const Mark* Incoming = nullptr;
     bool UnderTrial = false;
     const Mark* Bamboo = nullptr;
+    int Thunder = 0;
 };
 
 struct Ronin
@@ -236,7 +237,7 @@ struct Ronin
             SetAction(Action::Dash, 0.2);
         }
         if (Act == Action::Slash && !Sword.Landed && Age >= Sword.LandsAt(Duration) - Epsilon)
-            Sword.Land(Pose, Targets, Random, Stats.Power * (AutoSlash ? 1 : 1.3), Stats.Still, Resolve);
+            Sword.Land(Pose, Targets, Random, Stats.Power * (AutoSlash ? 1 : 1.3), Stats.Still, Resolve, Stats.Thunder);
         if (Duration > 0 && Age >= Duration - Epsilon && Act != Action::Ride &&
             !(Act == Action::Guard && Stats.Threat) &&
             !(Act == Action::Dash && Command.Down(DashHeld) && Mount())) Finish();
