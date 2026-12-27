@@ -7,7 +7,7 @@
 #   scripts/k3s.sh deploy [commit]   run the image CI built for a commit (default: HEAD), check it,
 #                              and go back to the previous one if the check fails
 #   scripts/k3s.sh rollback    return to the previous version, until the next push to main; stops while
-#                              the market still holds coins or goods, unless --held is added
+#                              the market holds what that version may not know, unless --held is added
 #   scripts/k3s.sh status      what is running
 #   scripts/k3s.sh check       check the running version, inside the cluster and on the domain
 #   scripts/k3s.sh release <commit>  only point the branch at a commit's image; CI uses this

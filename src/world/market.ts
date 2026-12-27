@@ -82,6 +82,19 @@ export type MarketView = {
 export const day = 86400000;
 export const fee = (n: number) => Math.ceil(n / 20);
 export const minimum = (l: { price: number }) => l.price + Math.max(1, fee(l.price));
+/** 22 giờ 13 phút, or 9 phút in the last hour. */
+export function remaining(ms: number) {
+  const minutes = Math.max(0, Math.ceil(ms / 60000)),
+    hours = Math.floor(minutes / 60);
+  return [hours && hours + ' giờ', (minutes % 60 || !hours) && (minutes % 60) + ' phút'].filter(Boolean).join(' ');
+}
+/** Whether an order that waits for its second tap is still the one shown at the first. */
+export function stands(order: string, v: Pick<MarketView, 'sales' | 'own' | 'led'>) {
+  const [op, id, revision] = order.split(':');
+  if (op === 'cancel') return v.own.some((l) => l.id === id && !l.bid);
+  if (op !== 'buy' && op !== 'bid') return true;
+  return [...v.sales, ...v.led].some((l) => l.id === id && String(l.revision) === revision);
+}
 export const weekly = (w: Wallet, now: number) => w.orders.filter((t) => t > now - 7 * day).length;
 export function marketLock(h: Hero, at: number | undefined, now: number) {
   if (!h.linked || at == null || !Number.isFinite(at)) return 'Cần liên kết tài khoản để trao đổi';
@@ -99,8 +112,12 @@ export function marketLock(h: Hero, at: number | undefined, now: number) {
     return 'Chợ tạm đóng';
   return '';
 }
+/** The version before this one knows eight gathering points and stops at an order from any other, and an order never
+ * lapses. Goods from the ice and the crossing go into the chest until that version is out of reach of a rollback. */
+export const orderPoints = 8;
 export function reserveHarvest(h: Hero, i: number) {
   const job = h.journey?.wallet?.job;
+  if (i >= orderPoints) return false;
   if (!job || !h.journey?.features.includes('market') || job.nodes.length >= 3) return false;
   if (job.nodes.length === 2 && job.nodes[0] === job.nodes[1] && job.nodes[0] === i) return false;
   job.nodes.push(i);

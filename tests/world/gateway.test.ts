@@ -18,7 +18,7 @@ const hero = () => {
   return h;
 };
 /** A socket the test drives itself. Like the real one, it keeps delivering messages until it is really gone. */
-function connect(game: WorldGame, id: string, h = hero(), version = 0) {
+function connect(game: WorldGame, id: string, h = hero(), version = 0, expires?: number) {
   const socket = new EventEmitter(),
     replies: Reply[] = [];
   const ws = Object.assign(socket, {
@@ -30,7 +30,7 @@ function connect(game: WorldGame, id: string, h = hero(), version = 0) {
     close: vi.fn(() => (ws.readyState = WebSocket.CLOSING)),
     terminate: vi.fn(() => (ws.readyState = WebSocket.CLOSED)),
   });
-  game.join(ws as unknown as WebSocket, { id, hero: h, place: initial(), receipt: '' }, false, '');
+  game.join(ws as unknown as WebSocket, { id, hero: h, place: initial(), receipt: '', expires }, false, '');
   const { epoch } = replies.find((r) => r.op === 'welcome')! as { epoch: string };
   let seq = 0;
   return {
@@ -100,6 +100,56 @@ it('ends a socket that floods it, whatever the messages say, and never reads it 
     p.raw('{');
     p.raw('{');
     expect(p.ws.close).toHaveBeenCalledTimes(1);
+  } finally {
+    now.mockRestore();
+  }
+});
+
+it.each([
+  ['revoked', 'to the region'],
+  ['revoked', 'back from the region'],
+  ['expired', 'to the region'],
+  ['expired', 'back from the region'],
+])('pays and changes nothing for a session %s while the command is on its way %s', async (end, way) => {
+  const command = vi.fn(async () => ({ id: 'A', hero: hero(), message: '' }));
+  const hall = vi.fn(async () => ({ rows: [], view: undefined, message: '' }));
+  const store = { restore: async () => null, restoreGate: async () => null, persist: async () => [], command, hall };
+  let held: (() => void)[] = [];
+  const game = new WorldGame(store as unknown as WorldStore, vi.fn(), 8, async (boot, emit) => {
+    const hold = (here: boolean, go: () => void) => void (here ? held.push(go) : go());
+    const r = new Region(boot, (e) => hold(e.op === 'command' && way.startsWith('back'), () => emit(e)));
+    return {
+      send: (m) => hold(m.op === 'action' && way.startsWith('to'), () => r.handle(m)),
+      ask: async (q) => r.ask(q),
+      dispose: () => {},
+    };
+  });
+  await game.open();
+  const release = () => {
+    held.forEach((go) => go());
+    held = [];
+  };
+  const orders = ['path:shop:buy:ore:1', 'preset-1', 'hall:market:take:1'];
+  const now = vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
+  try {
+    const p = connect(game, 'A', hero(), 0, Date.now() + 60000);
+    orders.forEach(p.act);
+    expect(held).toHaveLength(orders.length);
+    release();
+    expect([command.mock.calls.length, hall.mock.calls.length]).toEqual([2, 1]);
+    now.mockReturnValue(Date.now() + 2000);
+    orders.forEach(p.act);
+    expect(held).toHaveLength(orders.length);
+    if (end === 'revoked') game.revoke('A');
+    else {
+      now.mockReturnValue(Date.now() + 60000);
+      game.tick();
+    }
+    expect(p.ws.close).toHaveBeenCalledWith(4004, 'Session ended');
+    release();
+    orders.forEach(p.act);
+    release();
+    expect([command.mock.calls.length, hall.mock.calls.length]).toEqual([2, 1]);
   } finally {
     now.mockRestore();
   }

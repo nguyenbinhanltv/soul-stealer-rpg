@@ -99,7 +99,7 @@ export async function finishLogin(db: Client, req: Login) {
   }
   if (guest) {
     await db.query(
-      `UPDATE world_character SET session_key=$2,session_until=now(),
+      `UPDATE world_character SET session_key=$2,session_until=now(),attempt_key=NULL,
    recovery_key=CASE WHEN id=$3 THEN NULL ELSE recovery_key END,
    recovery_until=CASE WHEN id=$3 THEN NULL ELSE recovery_until END WHERE id=$1`,
       [guest.id, digest(secret()), id],

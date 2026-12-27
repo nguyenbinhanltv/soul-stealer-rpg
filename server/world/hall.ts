@@ -11,7 +11,7 @@ import {
   type Exchange,
   type Presence,
 } from './exchange';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import { blocked, complaints, reachable, social, type Guild, type HallView, type Report } from '../../src/world/community';
 import { requireRule, type Hero } from '../../src/world/build';
@@ -32,6 +32,14 @@ CREATE TABLE IF NOT EXISTS world_hall_log(
 );
 CREATE INDEX IF NOT EXISTS world_hall_time ON world_hall_log(at);
 CREATE UNIQUE INDEX IF NOT EXISTS world_one_refund ON world_hall_log((changes#>>'{adjustment,id}')) WHERE changes?'adjustment';
+-- A hero carries what everybody may see of the guild. An older version changes the guild without them.
+UPDATE world_character c SET hero=jsonb_set(c.hero,'{journey,friends,guild}',seen.v)
+FROM world_hall h, jsonb_array_elements(h.state->'guilds') g, jsonb_array_elements(g->'members') m,
+ LATERAL (SELECT (o.hero#>'{journey,friends,guild}')-'closing'||
+  jsonb_strip_nulls(jsonb_build_object('crest',g->'crest','stage',g->'stage','closing',g->'closing')) AS v
+  FROM world_character o WHERE o.id=(m->>'id')::uuid) seen
+WHERE c.id=(m->>'id')::uuid AND c.hero#>>'{journey,friends,guild,id}'=g->>'id'
+ AND c.hero#>'{journey,friends,guild}' IS DISTINCT FROM seen.v;
 `;
 export type Context = { look?: Look; close?: string[]; live?: Presence; dock: string[]; near: string[]; device?: string };
 export type HallData = {
@@ -50,6 +58,8 @@ const staffIds = () =>
       .map((s) => s.trim())
       .filter(Boolean),
   );
+/** Tells support that two reports have the same author, without the code other players see beside a name. */
+const author = (id: string) => createHash('sha256').update('report/' + id).digest('hex').slice(0, 6);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const newHall = (): HallData => ({ guilds: [], cases: [] });
 export class Hall {
@@ -58,6 +68,8 @@ export class Hall {
   readonly consumed: Record<string, number> = {};
   readonly sales: import('./economy').Activity[] = [];
   readonly charges: Charge[] = [];
+  /** What to tell somebody else whose hero this order changes. */
+  readonly words = new Map<string, string>();
   adjustment?: Adjustment;
   readonly recent: boolean;
   constructor(
@@ -131,7 +143,13 @@ export class Hall {
       market: marketView(this),
       staff: this.staff,
       guild,
-      cases: this.staff ? this.data.cases.slice(-40) : undefined,
+      // Nobody learns here that they were reported themselves. A question about one's own fee stays visible.
+      cases: this.staff
+        ? this.data.cases
+            .filter((c) => c.review || c.target.id !== id)
+            .slice(-40)
+            .map((c) => ({ ...c, from: c.from === id ? id : author(c.from) }))
+        : undefined,
       linkedAt: this.people.get(id)?.linked_at,
       near: this.req.near
         .filter((i) => i !== id && this.people.has(i) && !blocked(me, id, this.get(i), i))
@@ -161,7 +179,17 @@ export class Hall {
       requireRule(this.staff, 'Cần quyền hỗ trợ và phiên mới');
       const report = data.cases.find((c) => c.id === who);
       requireRule(report && !report.review, 'Không còn phiếu này');
-      if (op !== 'resolve') this.friends(report.target.id).restricted = op === 'restrict' ? now + 24 * hour : undefined;
+      requireRule(report.target.id !== id && report.from !== id, 'Cần người khác xử lý phiếu này');
+      if (op !== 'resolve') {
+        const held = op === 'restrict' ? now + 24 * hour : undefined;
+        this.friends(report.target.id).restricted = held;
+        for (const c of data.cases) if (!c.review && c.target.id === report.target.id) c.held = held;
+        this.words.set(
+          report.target.id,
+          held ? 'Quyền liên hệ và trao đổi tạm khóa 24 giờ' : 'Đã mở lại quyền liên hệ và trao đổi',
+        );
+      }
+      if (op === 'restrict') return 'Đã hạn chế 24 giờ · Phiếu ' + who.slice(0, 8);
       data.cases = data.cases.filter((c) => c !== report);
       return 'Đã xử lý phiếu ' + who.slice(0, 8);
     }
@@ -185,6 +213,7 @@ export class Hall {
         target: this.peer(who),
         reason: +v,
         ref: ref && /^[a-z0-9-]{1,22}$/i.test(ref) ? ref : undefined,
+        held: social(this.get(who))?.restricted,
       };
       data.cases.push(report);
       s.reported.push(now);
@@ -235,7 +264,7 @@ export class Hall {
   }
 }
 export function scope(data: HallData, req: HallRequest, now: number) {
-  const ids = new Set([req.id, ...req.near]);
+  const ids = new Set([req.id, ...req.near, ...(req.close ?? [])]);
   for (const arg of req.cmd.split(':')) if (uuid.test(arg)) ids.add(arg);
   marketScope(data.exchange, req, now, ids);
   if (req.cmd === 'sweep' || req.cmd.startsWith('war:'))
@@ -301,6 +330,7 @@ export async function transact(
   const previous = market ? { fees: data.exchange?.fees ?? 0, issued: data.exchange?.issued ?? 0 } : undefined;
   if (!system && market && !['market:cancel:', 'market:trade:cancel:', 'market:drop'].some((v) => cmd.startsWith(v)))
     await books.check(db, data.exchange ?? emptyMarket(), now);
+  const open = [...data.cases];
   const message = tx.perform();
   if (tx.adjustment) await verifyAdjustment(db, tx.adjustment);
   if (balances) verifyMarket(tx, balances);
@@ -311,7 +341,7 @@ export async function transact(
           id: who,
           hero: p.hero,
           version: p.hero.version,
-          message: who === id ? message : 'Sổ đồng hành đã cập nhật',
+          message: who === id ? message : (tx.words.get(who) ?? 'Sổ đồng hành đã cập nhật'),
         });
     const board = JSON.stringify(data);
     if (board !== original) await db.query('UPDATE world_hall SET state=$1 WHERE slot=1', [board]);
@@ -332,6 +362,7 @@ export async function transact(
           charges: tx.charges.length ? tx.charges : undefined,
           sales: tx.sales.length ? tx.sales : undefined,
           adjustment: tx.adjustment,
+          closed: open.find((c) => !data.cases.includes(c)),
           issued: market ? data.exchange?.issued : undefined,
           fees: market ? data.exchange?.fees : undefined,
         }),

@@ -13,7 +13,8 @@ export const notices = [
 ];
 export const complaints = ['Quấy rối', 'Gian lận', 'Tranh chấp trao đổi', 'Tên không phù hợp'];
 export type Peer = { id: string; name: string };
-export type GuildMember = Peer & { rank: number; since: number; points: number; display?: string };
+/** `points` is the lifetime total on the board. `work` counts only what was given to the work in progress. */
+export type GuildMember = Peer & { rank: number; since: number; points: number; work?: number; gave?: { day: string; n: number }; display?: string };
 export type GuildListing = {
   id: string;
   name: string;
@@ -47,6 +48,8 @@ export type Report = {
   target: Peer;
   reason: number;
   ref?: string;
+  /** Until when its target is restricted, so that a wrong restriction can be lifted from here. */
+  held?: number;
   review?: import('./market').Review;
 };
 export type Friendship = {
@@ -58,7 +61,8 @@ export type Friendship = {
   earned: string[];
   lamps: number;
   hunted: number;
-  guild?: { id: string; rank: number; since: number };
+  /** What each member carries of the guild. `stage` is the number of finished works, 0 to 3. */
+  guild?: { id: string; rank: number; since: number; crest?: number; stage?: number; closing?: number };
   restricted?: number;
 };
 export const newFriends = (): Friendship => ({
@@ -88,15 +92,18 @@ export const social = (h: Hero) => h.journey?.friends;
 export function blocked(a: Hero, aid: string, b: Hero, bid: string) {
   return !!(social(a)?.blocks.some((p) => p.id === bid) || social(b)?.blocks.some((p) => p.id === aid));
 }
-export function reachable(a: Hero, aid: string, b: Hero, bid: string, now = Date.now()) {
+/** Neither has blocked the other and neither is restricted. */
+export function permitted(a: Hero, aid: string, b: Hero, bid: string, now = Date.now()) {
   return (
     aid !== bid &&
     !blocked(a, aid, b, bid) &&
-    !social(b)?.quiet &&
     (social(a)?.restricted ?? 0) <= now &&
     (social(b)?.restricted ?? 0) <= now
   );
 }
+/** Closed invitations stop a first contact. They do not stop the answer to one's own request. */
+export const reachable = (a: Hero, aid: string, b: Hero, bid: string, now = Date.now()) =>
+  permitted(a, aid, b, bid, now) && !social(b)?.quiet;
 export function contact(h: Hero, now: number) {
   const s = social(h)!;
   s.contact = s.contact.filter((t) => t > now - 60000);
@@ -111,3 +118,7 @@ export function guildName(raw: string) {
 }
 export const projects = ['Nhà đèn', 'Cột cờ', 'Bia lưu danh'];
 export const projectGoal = (stage: number) => [30, 60, 90][stage] ?? 0;
+/** Help with the work in progress. An older book holds only the total, so everybody in it who ever gave counts, as they
+ * did before. The next gift writes the shares down for all. */
+export const helped = (g: Guild, m: GuildMember) =>
+  m.work ?? (g.points && g.members.every((x) => x.work === undefined) ? m.points : 0);
