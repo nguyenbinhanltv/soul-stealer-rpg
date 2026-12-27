@@ -1,6 +1,5 @@
 """Convert weather.ts vertex motion in a disposable UE project."""
 import argparse
-import hashlib
 import json
 import os
 import re
@@ -8,6 +7,7 @@ from pathlib import Path
 import shutil
 
 import mirror
+import render_source
 import stage
 
 DEST = stage.ROOT / 'unreal/HonKiem/Content/PondPetals'
@@ -16,7 +16,7 @@ WEATHER = 'c577c72bf552e5f89ee63465e1a3189023b38159e639cabcb7e8c7a6c9b9a1b1'
 
 def source():
     data = (stage.ROOT / 'src/render/world/weather.ts').read_text(encoding='utf-8')
-    if hashlib.sha256(data.encode()).hexdigest() != WEATHER:
+    if not render_source.matches('world/weather', data, WEATHER):
         raise ValueError('weather.ts differs from 09d97f4')
     return data
 

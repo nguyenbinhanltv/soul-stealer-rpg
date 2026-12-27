@@ -317,7 +317,19 @@ interface Ripple {
 }
 
 export function createWater(ctx: RenderContext): SceneSystem {
-  const { env, scene, renderer, camera, anchors, meter } = ctx;
+  return createPond(ctx, ctx);
+}
+
+export type PondContext = Pick<RenderContext, 'env' | 'scene' | 'renderer' | 'camera' | 'meter' | 'quality' | 'assets' | 'selectReflection'>;
+type Pond = SceneSystem & {
+  water: Mesh;
+  splash: (x: number, z: number, strength: number, speed?: number) => void;
+  drawPond: (dt: number) => void;
+};
+
+/** The same surface can be placed in a field without running an arena simulation. */
+export function createPond(ctx: PondContext, arena?: Pick<RenderContext, 'anchors' | 'giant'>): Pond {
+  const { env, scene, renderer, camera, meter } = ctx;
   const { palette } = env;
 
   const target = new WebGLRenderTarget(4, 4, {
@@ -366,6 +378,7 @@ export function createWater(ctx: RenderContext): SceneSystem {
   const data = sheet.geometry.attributes.uv;
   for (let i = 0; i < data.count; i++) data.setXY(i, 0, 0.9);
   sheet.name = 'flood';
+  sheet.visible = false;
   sheet.receiveShadow = true;
   scene.add(sheet);
   let flood = 0;
@@ -493,10 +506,35 @@ export function createWater(ctx: RenderContext): SceneSystem {
     }
   };
 
+  function updateRipples(dt: number) {
+    const shapes = material.uniforms.uRippleShape.value as Vector2[];
+    const values = material.uniforms.uRipples.value as Vector4[];
+    // Preserve summation order while omitting expired slots from the fragment loop.
+    let count = 0;
+    for (const r of ripples) {
+      r.age += dt;
+      const left = Math.max(0, 1 - r.age / Math.max(r.life, 1e-3));
+      if (left <= 0 || r.life <= 0 || r.strength <= 0) continue;
+      values[count].set(r.x, r.z, r.age, r.strength * left * left);
+      shapes[count++].set(r.speed, r.sharp);
+    }
+    material.uniforms.uRippleCount.value = count;
+  }
+
   return {
     name: 'water',
+    water, splash,
+    drawPond(dt) {
+      since += dt;
+      fast = false;
+      reflected = false;
+      updateRipples(dt);
+      if (ctx.quality.reflection > 0) renderReflection();
+    },
     onContextRestored() { since=Infinity; reflected = false; },
     onEvent(event: GameEvent) {
+      if (!arena) return;
+      const { anchors } = arena;
       since=Infinity; reflected = false;
       if (env.inkFlow && (event.type === 'dash' || event.type === 'slash' || event.type === 'bossDefeated')) {
         wet = Math.min(8, wet + 1);
@@ -636,6 +674,8 @@ export function createWater(ctx: RenderContext): SceneSystem {
       }
     },
     update(frame: FrameInfo, sim: Readonly<SimState>) {
+      if (!arena) return;
+      const { anchors, giant } = arena;
       const cached = env.iceLut && ctx.quality.level !== 'high';
       if (cached !== !!sites.value) {
         if (cached) {
@@ -696,7 +736,7 @@ export function createWater(ctx: RenderContext): SceneSystem {
           else if (kind === 'mada' && anim === 'move') splash(x, z, 0.35, 1.8, 1.2, 7);
           else if (kind === 'giant' && anim !== 'death') {
             // Around his waist, and wherever a hand lies in the water.
-            const about = [{ x: GIANT.home.x, y: 0, z: GIANT.home.z + 0.4 }, ...ctx.giant.palms];
+            const about = [{ x: GIANT.home.x, y: 0, z: GIANT.home.z + 0.4 }, ...giant.palms];
             wades = (wades + 1) % about.length;
             const part = about[wades];
             if (part.y < 0.9) splash(part.x, part.z, wades === 0 ? 0.32 : 0.4, 2, 1.4, 6);
@@ -715,22 +755,11 @@ export function createWater(ctx: RenderContext): SceneSystem {
           splash(x + Math.sin(facing) * along + Math.cos(facing) * aside, z + Math.cos(facing) * along - Math.sin(facing) * aside, keel === 2 ? 0.3 : 0.42, 1.7, 1.5, 6);
         }
       }
-      const shapes = material.uniforms.uRippleShape.value as Vector2[];
-      const values = material.uniforms.uRipples.value as Vector4[];
-      // Preserve summation order while omitting expired slots from the fragment loop.
-      let count = 0;
-      for (const r of ripples) {
-        r.age += frame.dt;
-        const left = Math.max(0, 1 - r.age / Math.max(r.life, 1e-3));
-        if (left <= 0 || r.life <= 0 || r.strength <= 0) continue;
-        values[count].set(r.x, r.z, r.age, r.strength * left * left);
-        shapes[count++].set(r.speed, r.sharp);
-      }
+      updateRipples(frame.dt);
       if (!env.inkFlow || sim.tick===0) wet = 0;
       for (let i=0;i<wet;i++) strokes[i].z += frame.simDt * .72;
       while (wet && strokes[wet-1].z >= 1) wet--;
       material.uniforms.uBrushes.value = wet;
-      material.uniforms.uRippleCount.value = count;
     },
     beforeRender() {
       if (ctx.quality.reflection > 0) renderReflection();

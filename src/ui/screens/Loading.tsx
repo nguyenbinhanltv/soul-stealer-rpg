@@ -3,6 +3,11 @@ import { useHud } from '../store';
 
 export function Loading() {
   const progress = useHud((s) => clamp01(s.progress));
+  return <LoadingBar progress={progress} />;
+}
+
+export function LoadingBar({ progress, vi=false }: { progress: number; vi?:boolean }) {
+  const label=vi?'Đang tải':'Loading';
   return (
     <div className="loading">
       <h1 className="loading__title display" lang="vi">
@@ -11,7 +16,7 @@ export function Loading() {
       <div
         className="loading__line"
         role="progressbar"
-        aria-label="Loading"
+        aria-label={label}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(progress * 100)}
@@ -19,7 +24,7 @@ export function Loading() {
       >
         <span className="loading__fill" style={{ transform: `scaleX(${progress})` }} />
       </div>
-      <p className="loading__note">{progress < 1 ? 'Loading' : 'Almost ready'}</p>
+      <p className="loading__note">{progress < 1 ? label : vi?'Sắp sẵn sàng':'Almost ready'}</p>
     </div>
   );
 }

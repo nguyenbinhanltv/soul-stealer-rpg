@@ -5,7 +5,7 @@ import type { SceneSystem } from '../contracts';
 import type { Kit } from './kit';
 import { COLORS, INK } from './shading';
 import type { SparkRecipe } from './sparks';
-import { SWINGS, swingOf } from './swings';
+import { SWINGS, shapeSwing, swingOf } from './swings';
 
 const SPRAY: SparkRecipe = {
   kind: 'drop', life: [0.28, 0.5], size: [0.025, 0.05], speed: [1.5, 4], spread: 0.55, lift: [1.4, 3.2], scatter: 0.15, drag: 0.6, gravity: 12, glow: 0.9, cover: 0.4,
@@ -232,7 +232,7 @@ export function createSlashes(kit: Kit): SceneSystem {
       own(e);
       return;
     }
-    const { start, travel, roll } = SWINGS[e.combo];
+    const { start, travel } = SWINGS[e.combo];
     const sweep = e.duration * travel;
     const strokes = e.burst ? 2 : 1;
     for (let i = 0; i < strokes; i++) {
@@ -243,24 +243,8 @@ export function createSlashes(kit: Kit): SceneSystem {
       arc.attached = sweep + 0.04;
       arc.lift = 1.08;
       arc.facing = e.facing;
-      arc.reach = e.range * (echo ? 0.84 : 1);
-      arc.width = e.range * (e.burst ? 0.46 : 0.42) * (echo ? 0.5 : 1);
-      arc.thick = 0.22;
-      arc.power = (e.burst ? 1.3 : 1) * (echo ? 0.6 : 1);
+      shapeSwing(arc, e.combo, e.range, e.halfAngle, e.burst, echo);
       arc.tint.copy(SOUL_COLOR);
-      if (e.combo === 2) {
-        // From behind the shoulder, over the hat, down to the ground in front.
-        arc.roll = roll - (echo ? 0.17 : 0);
-        arc.from = 2.35;
-        arc.to = -0.36;
-        arc.gather = 0.3;
-        arc.width *= 1.15;
-      } else {
-        const way = e.combo === 0 ? 1 : -1;
-        arc.roll = roll - (echo ? 0.22 : 0);
-        arc.from = -way * e.halfAngle;
-        arc.to = way * e.halfAngle;
-      }
     }
     if (e.combo === 2) land(e, e.duration * (start + travel * 0.9));
   };

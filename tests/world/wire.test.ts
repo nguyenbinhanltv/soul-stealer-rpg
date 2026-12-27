@@ -1,0 +1,42 @@
+import { expect, it } from 'vitest';
+import { encodeFrame, decodeFrame } from '../../src/world/wire';
+import { freshHero } from '../../src/world/build';
+import { Zone } from '../../src/world/zone';
+import { Interest } from '../../server/world/interest';
+
+it('round-trips compact frames including zero-damage parries and attribute changes at the map edges', () => {
+  const z = new Zone('shore', 'frames'),
+    p = z.join('p', freshHero('Trúc')),
+    s = new Interest();
+  const first = s.frame(z, p, 9);
+  first.motion = [
+    [0, -15400, 11200, -314, 70001, 'guard', 1234567, 987654, 3.5],
+    [455, 0, 1, 2, 3, 'idle', 0, 0, 0],
+  ];
+  first.events = [
+    { type: 'parry', amount: 0, x: -50.5, z: 30 },
+    { type: 'cast', family: 'crush', x: 0, z: 0, to: { x: -10.12, z: 0 } },
+    { type: 'hit', amount: 12, x: -1, z: 0, hurt: true, remote: true },
+    { type: 'bolt', x: 2, z: 1, amount: 64777 },
+    { type: 'fall', x: 2, z: 1, to: { x: 0, z: 0 } },
+  ];
+  const bytes = encodeFrame(first);
+  if (typeof bytes === 'string') throw Error('expected binary');
+  const packet = new Uint8Array(28 + bytes.byteLength);
+  packet.set(bytes, 20);
+  expect(decodeFrame(packet.subarray(20, 20 + bytes.byteLength))).toEqual(first);
+  expect(() => decodeFrame(bytes.subarray(0, -1))).toThrow();
+  first.tick = 2 ** 32;
+  expect(JSON.parse(encodeFrame(first) as string)).toEqual(first);
+});
+it('always re-sends a complete state at 2s intervals even after a restore between frame boundaries', () => {
+  const z = new Zone('shore', 'clock'),
+    p = z.join('p', freshHero('Hạ')),
+    s = new Interest();
+  z.t = 19;
+  expect(s.frame(z, p, 0).full).toBe(true);
+  for (let i = 1; i <= 60; i++) {
+    z.t += 4;
+    expect(s.frame(z, p, i).full).toBe(i % 30 === 0);
+  }
+});

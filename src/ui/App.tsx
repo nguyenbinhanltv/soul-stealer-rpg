@@ -1,6 +1,7 @@
 /** Ties one GameApp to the life of the page and lays the interface over it. */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import type { GameApp } from '../engine/GameApp';
+import type { LoadedAssets } from '../render/assets';
 import { initSaves } from '../storage/database';
 import { Interface } from './Interface';
 import { hud } from './store';
@@ -13,14 +14,14 @@ function reasonFor(error: unknown): string {
 }
 
 /** Creates the game inside `host` and loads it. The returned function undoes all of it, at any point. */
-function launch(host: HTMLElement, onReady: (app: GameApp | null) => void): () => void {
+function launch(host: HTMLElement, prepareRuns: boolean, onReady: (app: GameApp | null) => void): () => void {
   let app: GameApp | null = null;
   let cancelled = false;
   // The engine is most of the download; fetching it separately puts the loading screen up first.
   Promise.all([import('../engine/GameApp'), initSaves()])
     .then(([engine]) => {
       if (cancelled) return;
-      app = new engine.GameApp(host, hud);
+      app = new engine.GameApp(host, hud, undefined, prepareRuns);
       onReady(app);
       return app.load();
     })
@@ -34,18 +35,32 @@ function launch(host: HTMLElement, onReady: (app: GameApp | null) => void): () =
   };
 }
 
+const worldEnabled = import.meta.env.VITE_WORLD === '1';
+const World = worldEnabled ? lazy(() => import('./World')) : null;
+
 export function App() {
   const host = useRef<HTMLDivElement>(null);
   const [game, setGame] = useState<GameApp | null>(null);
+  const [worldAssets, playWorld] = useState<LoadedAssets | null>(null);
+  const [direct] = useState(() => worldEnabled && new URLSearchParams(location.search).has('world'));
 
   useEffect(() => {
-    if (host.current) return launch(host.current, setGame);
-  }, []);
+    if (!worldAssets && host.current) return launch(host.current, !direct, setGame);
+  }, [worldAssets, direct]);
 
+  if (World && worldAssets) {
+    return <Suspense fallback={<div className="loading"><h1 className="loading__title display">Hồn Kiếm</h1></div>}><World assets={worldAssets} /></Suspense>;
+  }
+  const joinWorld = () => {
+    const assets = game?.takeAssets();
+    if (!assets) return;
+    history.replaceState(null, '', '?world');
+    playWorld(assets);
+  };
   return (
     <>
       <div ref={host} className="stage" />
-      <Interface game={game} />
+      <Interface game={game} direct={direct} joinWorld={worldEnabled ? joinWorld : undefined} />
     </>
   );
 }

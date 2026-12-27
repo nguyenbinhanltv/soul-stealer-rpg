@@ -83,6 +83,7 @@ jobs:
         with:
           context: .
           target: web
+          build-args: VITE_WORLD=1
           platforms: linux/amd64
           load: true
           tags: candidate
@@ -101,13 +102,41 @@ jobs:
             type=gha
             type=gha,scope=board
           cache-to: type=gha,mode=max,scope=board
-      - name: Run both as the cluster does, check every file and enter a run
+      - name: Build the shared world for this runner
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: world
+          platforms: linux/amd64
+          load: true
+          tags: candidate-world
+          cache-from: |
+            type=gha,scope=board
+            type=gha,scope=world
+          cache-to: type=gha,mode=max,scope=world
+      - name: Check the game files, play a run and start both regions against temporary PostgreSQL
         run: |
           limits=(--read-only --user 101:101 --cap-drop ALL --security-opt no-new-privileges)
           docker run -d --name candidate "${limits[@]}" --tmpfs /tmp -p 8080:8080 candidate
           docker run -d --name candidate-board "${limits[@]}" --tmpfs /data:uid=101,gid=101 --network container:candidate candidate-board
           for _ in $(seq 20); do curl -sf http://localhost:8080/api/healthz && break; sleep 1; done
           node scripts/verify/http.mjs http://localhost:8080 --score || { docker logs candidate; docker logs candidate-board; exit 1; }
+          docker exec candidate sh -c 'ls /usr/share/nginx/html/static/WorldEntry-*.js'
+          export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          export WORLD_DB="postgresql://postgres:${POSTGRES_PASSWORD}@127.0.0.1:5432/postgres"
+          export WORLD_INVITE="$(openssl rand -hex 16)"
+          docker run -d --name candidate-db -p 127.0.0.1:8092:8092 -e POSTGRES_PASSWORD postgres:18-alpine
+          for _ in $(seq 30); do docker exec candidate-db pg_isready -h 127.0.0.1 -U postgres && break; sleep 1; done
+          docker run -d --name candidate-world "${limits[@]}" --network container:candidate-db \
+            -e WORLD_DB -e WORLD_INVITE -e WORLD_ORIGIN=https://game.example candidate-world
+          for _ in $(seq 30); do
+            if curl -fsS --max-time 2 http://127.0.0.1:8092/readyz | jq -e '.ready == true'; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8092/readyz | jq -e '.ready == true'
+          curl -fsS http://127.0.0.1:8092/world/session | jq -e '.invite == true and .name == null and .v > 0'
+          docker stop -t 25 candidate-world
+          test "$(docker inspect -f '{{.State.ExitCode}}' candidate-world)" = 0
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
@@ -128,11 +157,24 @@ jobs:
           cache-from: |
             type=gha
             type=gha,scope=board
+      - name: Publish the shared world for amd64 and arm64
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: world
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}-world
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=world
       - name: Publish the game for amd64 and arm64
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           target: web
+          build-args: VITE_WORLD=1
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |

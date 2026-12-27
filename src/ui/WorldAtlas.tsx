@@ -1,0 +1,193 @@
+import { memo } from 'react';
+import { campStatus } from '../world/route';
+import { camps, marks, stones, trails, type Point } from '../world/shore';
+import type { Frame, Pose, Reply, Signal } from '../world/protocol';
+import type { Area } from '../world/build';
+
+type Props = {
+  frame: Frame;
+  self: Pose;
+  goal: string;
+  actors: Pose[];
+  team?: Extract<Reply, { op: 'team' }>;
+  ping?: Signal;
+  select: (id: string) => void;
+};
+const shift = (p: Point) => 'translate(' + p.x + ' ' + p.z + ')';
+// Leave room for the player, a party signal and the tracked destination on the very same landmark.
+const labels: Record<string, [number, number, 'middle' | 'start' | 'end']> = {
+  dock: [-9, 20, 'end'],
+  ferry: [6, 19, 'start'],
+  boss: [0, -16, 'middle'],
+  bridge: [0, -15, 'middle'],
+  shrine: [0, -16, 'middle'],
+  grove: [-12, 2, 'end'],
+  gate: [15, 3, 'start'],
+  ice: [-16, 0, 'end'],
+  crossing: [16, 6, 'start'],
+};
+const icons: Record<string, string> = {
+  dock: 'M-5 -4H5M0 -7V-5M-3 -4V3H3V-4M0 3V6',
+  ferry: 'M-7 1L-4 4H5L8 1H-7ZM-1 0V-6L4 -1H-1',
+  shrine: 'M-5 5H5M-3 5V-4L0 -6L3 -4V5M0 -2V2',
+  gate: 'M-7 -5Q0 -3 7 -5M-6 -1H6M-4 -4L-5 5M4 -4L5 5',
+  boss: 'M-7 4L-2 -5L4 4ZM1 0L4 -3L8 4H4',
+  bridge: 'M-7 3Q0 -5 7 3M-7 0Q0 -8 7 0M-5 -1V2M0 -4V-1M5 -1V2',
+  grove: 'M-2 5L-3 -6M-3 -2Q1 -3 -1 -6M1 5L4 -5M2 1L6 -1M-2 1L-6 -2',
+  crossing: 'M-4 -7V7M4 -7V7M-4 -4H4M-4 0H4M-4 4H4',
+  ice: 'M-6 -6L-1 -2L-4 2L2 4L4 7M-1 -2L5 -4',
+};
+const ridge = 'M-17 7L-9 -1 -6 2 0 -8 5 -2 8 -4 16 7M-8 6L0 -8 2 -2M1 -4L-2 4M7 0L10 5';
+const bamboo = 'M0 7L-2 -6M-1 1Q-5 -4 -7 0M-2 -4Q2 -8 4 -6M2 7L6 -5M4 2L9 0M3 4L1 -1';
+const water = 'M-10 0Q-5 -2 0 0T10 0M-6 4H6';
+
+const Terrain = memo(function Terrain({ area, winter, open }: { area: Area; winter: boolean; open: boolean }) {
+  const lake = area === 'lake';
+  return (
+    <g className="world-atlas__terrain" strokeLinecap="round" strokeLinejoin="round" fill="none">
+      <path
+        d="M-155 -102Q-101 -115 -67 -110T18 -113Q85 -109 150 -87L153 15 150 100Q83 113 22 108T-150 96Z"
+        fill="url(#ink-hills)"
+      />
+      <g stroke="currentColor" opacity=".24" strokeWidth=".8">
+        <path d="M-154 -83Q-128 -70 -113 -83T-65 -93M-142 -74Q-122 -68 -109 -79T-75 -91M75 -98Q110 -73 150 -80M90 -96Q125 -72 143 -77" />
+        <path d="M-154 36Q-113 23 -104 57T-121 99M-144 42Q-110 33 -108 63T-119 90M143 -1Q109 36 98 31T82 49Q75 72 60 74M149 20Q113 40 98 37T85 59" />
+        {[
+          [118, -60, 1.4],
+          [-115, 72, 1],
+          [-94, -91, 0.9],
+          [102, 62, 1.2],
+          [-122, 57, 1.3],
+        ].map(([x, y, k]) => (
+          <path d={ridge} key={x} transform={`translate(${x} ${y}) scale(${k})`} />
+        ))}
+        {!lake &&
+          [
+            [-119, 0],
+            [-105, 14],
+            [-55, 48],
+            [-58, -40],
+            [-27, -43],
+            [-73, -29],
+          ].map(([x, y]) => <path d={bamboo} key={x} transform={`translate(${x} ${y})`} />)}
+        {!lake && stones.map((p, i) => <path key={i} d="M-3 2L-2 -1 1 -2 3 2Z" transform={shift(p)} />)}
+      </g>
+      {lake ? (
+        <g stroke="#bad2d8">
+          <path d="M-153 -15H153" strokeWidth="12" opacity=".14" />
+          <path d="M-153 -21H153M-153 -9H153" opacity=".48" strokeWidth=".8" />
+          <path d={winter ? 'M-35 -22V-8' : 'M30 -22V-8'} strokeWidth="10" opacity={open ? '.6' : '.12'} />
+          {[-119, -75, 1, 83, 127].map((x) => (
+            <path key={x} d={water} transform={`translate(${x} -17)`} opacity=".4" />
+          ))}
+        </g>
+      ) : (
+        <g stroke="currentColor" strokeWidth=".8">
+          <ellipse cx="0" cy="78" rx="24" ry="24" opacity=".24" />
+          <ellipse cx="0" cy="78" rx="21" ry="21" opacity=".12" />
+          <path d="M20 91Q12 59 23 60T54 99" opacity=".3" />
+          <path d={water} transform="translate(34 86)" opacity=".5" />
+          <path d={water} transform="translate(25 67)" opacity=".28" />
+        </g>
+      )}
+      {trails(area, winter).map((path, i) => {
+        const points = path.map((p) => p.x + ',' + p.z).join(' ');
+        return (
+          <g key={i} stroke="currentColor">
+            <polyline points={points} strokeWidth="4" opacity=".09" />
+            <polyline points={points} strokeWidth="1.2" strokeDasharray="2.5 3" opacity=".76" />
+          </g>
+        );
+      })}
+    </g>
+  );
+});
+
+export function Atlas({ frame: f, self, actors, goal, team, ping, select }: Props) {
+  const lake = f.area === 'lake';
+  const points = marks(f.area);
+  const active = points[goal];
+  return (
+    <svg className="world-atlas" viewBox="-162 -119 324 232" role="img" aria-label={lake ? 'Bản đồ Băng Hồ' : 'Bản đồ Bến Đèn'}>
+      <defs>
+        <radialGradient id="ink-hills">
+          <stop stopColor="currentColor" stopOpacity=".12" />
+          <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <Terrain area={f.area} winter={f.winter} open={f.iceOpen} />
+      {!lake &&
+        camps.map((c, i) => {
+          const id = 'camp' + i;
+          return (
+            <g className="world-atlas__point" key={id} transform={shift(c)} onClick={() => select(id)}>
+              <title>
+                {points[id].label} · {campStatus(f, i)}
+              </title>
+              <circle r="10" fill="transparent" />
+              <path
+                d="M0 -4L4 0L0 4L-4 0Z"
+                fill={f.camps.includes(i) ? 'currentColor' : 'rgb(var(--ink))'}
+                stroke="currentColor"
+                strokeOpacity=".72"
+              />
+            </g>
+          );
+        })}
+      {Object.entries(points).map(([id, b]) => {
+        if (!labels[id] || (lake && id === (f.winter ? 'crossing' : 'ice'))) return null;
+        const [x, y, anchor] = labels[id];
+        return (
+          <g className="world-atlas__point" key={id} onClick={() => select(id)} transform={shift(b)}>
+            <circle r="11" fill="transparent" />
+            <circle r="7" fill="rgb(var(--ink))" opacity=".9" />
+            <path
+              d={icons[id]}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <text x={x} y={y} textAnchor={anchor}>
+              {b.label}
+            </text>
+          </g>
+        );
+      })}
+      <g pointerEvents="none">
+        {active && (
+          <path
+            d="M-11 -5V-11H-5M5 -11H11V-5M11 5V11H5M-5 11H-11V5"
+            transform={shift(active)}
+            stroke="currentColor"
+            strokeWidth="1.4"
+            fill="none"
+          />
+        )}
+        {actors
+          .filter((a) => a.kind === 'ronin' && a.id !== self.id && !team?.members.some((m) => m.id === a.id))
+          .map((a) => (
+            <circle key={a.id} cx={a.x} cy={a.z} r="2.6" stroke="currentColor" fill="rgb(var(--ink))" />
+          ))}
+        {team?.members
+          .filter((m) => m.id !== self.id && m.area === f.area)
+          .map((m) => (
+            <path
+              key={m.id}
+              d="M0 -7L7 0L0 7L-7 0Z"
+              transform={shift(m)}
+              stroke={m.online === false ? '#7f7b80' : '#8dd7cb'}
+              strokeWidth="2"
+              fill="rgb(var(--ink))"
+            />
+          ))}
+        {ping?.area === f.area && (
+          <circle cx={ping.x} cy={ping.z} r="10" stroke="#8dd7cb" strokeDasharray="6 2" strokeWidth="1.4" fill="none" />
+        )}
+        <circle cx={self.x} cy={self.z} r="4" fill="currentColor" stroke="rgb(var(--ink))" strokeWidth="1.6" />
+        <path d="M-2.5 5L0 9L2.5 5Z" transform={`${shift(self)} rotate(${(-self.face * 180) / Math.PI})`} fill="currentColor" />
+      </g>
+    </svg>
+  );
+}

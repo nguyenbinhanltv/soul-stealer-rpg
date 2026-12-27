@@ -1,9 +1,18 @@
 /* Phones, tablets and small windows: what they share, then the short ones, then the upright ones. */
 
+.tool__short {
+  display: none;
+}
+
 @media (max-width: 900px), (max-height: 560px) {
   .ui {
     --thumb: 72px;
     --thumb-gap: 8px;
+  }
+  /* The extra destination puts the menu's second row over the bright flying swords. */
+  .title__start[data-world] .button:not(.button--primary) {
+    color: var(--text);
+    text-shadow: 0 1px 2px rgb(var(--ink)), 0 0 5px rgb(var(--ink)), 0 0 12px rgb(var(--ink));
   }
   .hud,
   .menu,
@@ -68,6 +77,9 @@
   .tool__long,
   .quick .key-hint {
     display: none;
+  }
+  .tool__short {
+    display: inline;
   }
   .tool--auto {
     margin-right: 0;

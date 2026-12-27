@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-# Two images share one pod: `web`, nginx with the game, and `board`, the leaderboard behind it.
+# The game and leaderboard share a pod. The world has its own gateway and region workers.
 
 # The site is static, so it is built once on the builder's own platform and copied into each target image.
 FROM --platform=$BUILDPLATFORM node:24-alpine AS build
@@ -14,10 +14,23 @@ COPY deploy/nginx deploy/nginx
 # The game shares its protocol, and the Vite configuration its handler.
 COPY server server
 COPY scripts/assets/meshopt.mjs scripts/assets/meshopt.mjs
-COPY scripts/rules.ts scripts/rules.ts
+COPY scripts/rules.ts scripts/world-build.mjs scripts/
 COPY public public
 COPY src src
-RUN pnpm build
+ARG VITE_WORLD=0
+RUN VITE_WORLD=$VITE_WORLD pnpm build
+
+FROM build AS world-build
+RUN pnpm build:world && CI=1 pnpm prune --prod
+
+FROM node:24-alpine AS world
+WORKDIR /app
+COPY --from=world-build /app/node_modules ./node_modules
+COPY --from=world-build /app/artifacts/world/main.mjs ./world.mjs
+ENV NODE_ENV=production WORLD_HOST=0.0.0.0 WORLD_PORT=8092
+USER 101:101
+EXPOSE 8092
+CMD ["node", "world.mjs"]
 
 # The board server is run as it is written: Node strips the types itself, and there are no packages to install.
 FROM node:24-alpine AS board

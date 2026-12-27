@@ -1,0 +1,188 @@
+import { mkdirSync } from 'node:fs';
+import { once } from 'node:events';
+import { createServer } from 'node:net';
+import { strict as assert } from 'node:assert';
+import { chromium, webkit } from 'playwright';
+import { preview } from 'vite';
+import { docker, serve, temporaryDatabase, until } from './world-fixture.mjs';
+import { decodeFrame } from '../../src/world/wire.ts';
+import { unpack } from '../../src/world/protocol.ts';
+
+export async function launch({ serverBundle, webDir = 'artifacts/world-web', invite } = {}) {
+  const webImage = process.env.HK_WORLD_WEB_IMAGE;
+  const image = webImage ? process.env.HK_WORLD_IMAGE : undefined;
+  if (webImage) assert(image && !serverBundle, 'Pass both images and use an uninstrumented browser test');
+  const db = await temporaryDatabase({ withServer: !!image });
+  let web, server, browser, nginx;
+  const issues = [];
+  const stop = async () => {
+    try {
+      if (browser?.isConnected()) {
+        await Promise.all(
+          browser
+            .contexts()
+            .flatMap((c) => c.pages())
+            .map((page) => page.goto('about:blank', { timeout: 2000 }).catch(() => {})),
+        );
+        await browser.close();
+      }
+    } finally {
+      try {
+        await web?.close();
+      } finally {
+        try {
+          await server?.stop();
+        } finally {
+          try {
+            if (nginx) docker('rm', '-f', nginx);
+          } finally {
+            await db.dispose();
+          }
+        }
+      }
+    }
+    assert.deepEqual(issues, []);
+  };
+  try {
+    const socket = createServer().listen(0, '127.0.0.1');
+    await once(socket, 'listening');
+    const port = socket.address().port;
+    socket.close();
+    await once(socket, 'close');
+    const origin = 'http://127.0.0.1:' + port;
+    server = await serve(db, { origin, path: serverBundle, image, invite });
+    const proxy = { '/world/': { target: server.api, ws: true } };
+    if (webImage) {
+      nginx = docker(
+        'run',
+        '-d',
+        '--pull=never',
+        '--read-only',
+        '--tmpfs',
+        '/tmp:rw,nosuid,size=32m',
+        '--cap-drop',
+        'ALL',
+        '--security-opt',
+        'no-new-privileges',
+        '--label',
+        'hk.world.fixture=web',
+        '-p',
+        '127.0.0.1::8080',
+        webImage,
+      );
+      const target = 'http://127.0.0.1:' + docker('port', nginx, '8080/tcp').split(':').at(-1);
+      await until(
+        () =>
+          fetch(target + '/healthz', { signal: AbortSignal.timeout(1000) })
+            .then((r) => r.ok)
+            .catch(() => false),
+        'Web image unavailable',
+      );
+      proxy['/'] = { target };
+    }
+    web = await preview({
+      configFile: false,
+      build: { outDir: webDir },
+      preview: {
+        host: '127.0.0.1',
+        port,
+        strictPort: true,
+        proxy,
+      },
+    });
+    if (webImage) {
+      const html = await fetch(origin);
+      assert(
+        html.ok && html.headers.get('content-security-policy')?.includes("default-src 'none'"),
+        'Missing nginx security policy',
+      );
+      await html.body?.cancel();
+      console.log('Testing web and world containers through a single loopback origin', server.bundle);
+    }
+    const args = process.env.HK_SOFTWARE
+      ? ['--enable-unsafe-swiftshader', '--use-angle=swiftshader']
+      : ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : [])];
+    const safari = process.env.HK_BROWSER === 'webkit';
+    browser = await (safari ? webkit.launch({ executablePath: process.env.HK_WEBKIT }) : chromium.launch({ args }));
+    const folder = 'artifacts/world-play' + (safari ? '/webkit' : '');
+    mkdirSync(folder, { recursive: true });
+    const play = async (guest, { touch = false, width = 1280, height = 720, prepare, lobby = false } = {}) => {
+      const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: safari && touch });
+      if (guest)
+        await context.addCookies([
+          {
+            name: 'hk_world',
+            value: guest.cookie.split('=')[1],
+            domain: '127.0.0.1',
+            path: '/world',
+            httpOnly: true,
+            sameSite: 'Strict',
+          },
+        ]);
+      const page = await context.newPage();
+      const player = { page, context, slots: new Map(), messages: [], frames: 0, epochs: 0 };
+      page.setDefaultTimeout(45000);
+      page.on('pageerror', (e) => {
+        console.log('Page error', e.message);
+        issues.push(e.message);
+      });
+      page.on('console', (m) => {
+        if (m.type() === 'error' && /WebGL|Three|shader|Content Security Policy|Content-Security-Policy/i.test(m.text())) {
+          console.error(m.text().slice(0, 500));
+          issues.push(m.text().slice(0, 500));
+        }
+      });
+      page.on('request', (r) => {
+        if (r.url().includes('/api/') && (!lobby || r.url().includes('/scores'))) issues.push(r.url());
+      });
+      page.on('websocket', (ws) =>
+        ws.on('framereceived', ({ payload }) => {
+          const m = typeof payload === 'string' ? JSON.parse(payload) : decodeFrame(payload);
+          if (m.op === 'welcome') {
+            player.me = m.me;
+            player.hero = m.hero;
+            player.epochs++;
+            player.slots.clear();
+            delete player.self;
+          }
+          if (m.op === 'team') player.team = m;
+          if (m.op === 'notice' || m.op === 'hero') player.messages.push(m.message);
+          if (m.op === 'hero') player.hero = m.hero;
+          if (m.op !== 'frame') return;
+          if (m.full) player.slots.clear();
+          for (const i of m.removed) player.slots.delete(i);
+          m.actors.forEach((a, i) => player.slots.set(m.slots[i], unpack(a)));
+          for (const [slot, x, z, face, hp, anim, until, warn, radius] of m.motion) {
+            const a = player.slots.get(slot);
+            if (a) Object.assign(a, { x: x / 100, z: z / 100, face: face / 100, hp, anim, until, warn, radius });
+          }
+          player.frame = m;
+          player.frames++;
+          player.self = [...player.slots.values()].find((a) => a.id === player.me);
+        }),
+      );
+      player.shot = async (name) => page.screenshot({ path: folder + '/' + name + '.jpg', quality: 92 });
+      if (prepare) await prepare(page);
+      if (lobby) {
+        await page.goto(origin);
+        await page.getByRole('button', { name: 'Open world', exact: true }).waitFor();
+        return player;
+      }
+      await page.goto(origin + '/?world');
+      await page.locator('form .button--primary').waitFor();
+      if (!guest) return player;
+      const start = performance.now();
+      await page.locator('form .button--primary').click();
+      await page.locator('.world .vitals, .world-panel [role="alert"], .world-panel .settings__part').first().waitFor();
+      if (!(await page.locator('.world .vitals').isVisible()))
+        throw Error('Entry blocked ' + (await page.locator('.world-panel .settings__part').innerText()));
+      await until(() => player.self, 'No controlled actor');
+      player.enterMs = Math.round(performance.now() - start);
+      return player;
+    };
+    return { db, server, origin, browser, play, stop };
+  } catch (e) {
+    await stop();
+    throw e;
+  }
+}

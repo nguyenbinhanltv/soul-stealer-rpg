@@ -5,7 +5,7 @@ import { useHud } from '../store';
 import { Key } from './Button';
 import { PadKey, type PadPart } from './PadKey';
 
-interface Control {
+export interface Control {
   action: string;
   /** What it is in a fight, where he can choose the key for it. */
   does?: readonly Action[];
@@ -77,15 +77,16 @@ function PadKeys({ brand, parts, hold }: { brand: PadBrand; parts: readonly PadP
 }
 
 interface ControlListProps {
+  controls?: readonly Control[];
   touch: boolean;
   /** Only what a first run needs, one way to do each. */
   compact?: boolean;
 }
 
-export function ControlList({ touch, compact = false }: ControlListProps) {
+export function ControlList({ touch, controls = CONTROLS, compact = false }: ControlListProps) {
   const brand = useHud((s) => s.pad);
   const choice = useHud((s) => s.settings.keys);
-  const listed = CONTROLS.filter((control) => !(compact && control.extra) && (brand ? control.pad : !touch || control.touch));
+  const listed = controls.filter((control) => !(compact && control.extra) && (brand ? control.pad : !touch || control.touch));
   return (
     <dl className={compact ? 'controls controls--compact' : 'controls'} aria-label="Controls">
       {listed.map((control) => {

@@ -1,0 +1,249 @@
+import { Color, Vector3, type Object3D } from 'three';
+import { BLADES, SLASH } from '../game/config';
+import type { Effect } from '../world/protocol';
+import { distance, toward, type Point } from '../world/shore';
+import { Arcs } from './vfx/arcs';
+import { Glints } from './vfx/glints';
+import { RIBBON, Ribbons, RUNG } from './vfx/ribbons';
+import { COLORS, SOUL_DEEP } from './vfx/shading';
+import { Sparks, type SparkRecipe } from './vfx/sparks';
+import { shapeSwing, SWINGS } from './vfx/swings';
+import type { PondContext } from './world/water';
+import type { WorldBlades } from './worldBlades';
+
+const sparks: SparkRecipe = {
+  kind: 'spark',
+  life: [0.13, 0.34],
+  size: [0.027, 0.055],
+  speed: [1.8, 5.6],
+  spread: 0.88,
+  lift: [0.6, 2.4],
+  scatter: 0.14,
+  drag: 3.4,
+  gravity: 8,
+  glow: 1.55,
+  cover: 0.42,
+};
+const up = new Vector3(0, 1, 0);
+type Flight = {
+  e: Effect;
+  end: Point;
+  life: number;
+  born: number;
+  sway: number;
+  seed: number;
+  blade?: Object3D;
+};
+
+/** Only confirmed events can put a hit, a soul or a flying sword on the field. */
+export class WorldEffects {
+  private readonly arcs: Arcs;
+  private readonly lights: Glints;
+  private readonly sparks: Sparks;
+  private readonly ribbons: Ribbons;
+  private readonly body = new Vector3();
+  private readonly dir = new Vector3();
+  private readonly rung = new Float64Array(RUNG.floats);
+  private readonly flights: Flight[] = [];
+  private readonly stock = new Map<string, Object3D[]>();
+  private readonly uniforms = {
+    uNow: { value: 0 },
+    uPixel: { value: 0.001 },
+    uKey: { value: new Color() },
+    uHemi: { value: new Color() },
+  };
+  private now = 0;
+  constructor(
+    private readonly ctx: PondContext,
+    private readonly flash: number,
+    private readonly blades: WorldBlades,
+  ) {
+    const uniforms = { ...ctx.env.uniforms, ...this.uniforms };
+    this.arcs = new Arcs(ctx, uniforms);
+    this.lights = new Glints(ctx, uniforms);
+    this.sparks = new Sparks(ctx, uniforms);
+    this.ribbons = new Ribbons(ctx, uniforms);
+  }
+  clear() {
+    for (const f of this.flights) this.release(f);
+    this.flights.length = 0;
+    this.now += 2;
+    this.sparks.setTime(this.now);
+  }
+  private sword(e: Effect) {
+    const name = 'blade_' + e.family + '_' + Math.min(3, Math.max(1, e.amount ?? 1));
+    const blade = this.stock.get(name)?.pop() ?? this.ctx.assets.node('blades', name).clone();
+    this.ctx.scene.add(blade);
+    blade.name = name;
+    return blade;
+  }
+  private release({ blade }: Flight) {
+    if (!blade) return;
+    blade.removeFromParent();
+    const stock = this.stock.get(blade.name) ?? [];
+    if (stock.length < 4) stock.push(blade);
+    this.stock.set(blade.name, stock);
+  }
+  receive(events: Effect[], self: Point) {
+    // A crowded gate still leaves the nearest strikes at full fidelity.
+    let cuts = 0,
+      bursts = 0;
+    for (const e of events) {
+      const d = distance(e, self);
+      if (d > 19 || (e.remote && e.type === 'soul')) continue;
+      const close = d < 4,
+        visibility = e.remote ? 0.32 : 1;
+      if (e.type === 'swing' && e.to && cuts++ < 6) {
+        const combo = e.amount === 3 ? 2 : e.amount === 2 ? 1 : 0;
+        const swing = SWINGS[combo],
+          duration = SLASH.duration[combo];
+        const arc = this.arcs.add(
+          this.now - duration * (SLASH.hitAt - swing.start),
+          duration * swing.travel,
+          combo === 2 ? 0.26 : 0.21,
+        );
+        shapeSwing(arc, combo, SLASH.range, SLASH.halfAngle);
+        arc.at.set(e.x, 1.08, e.z);
+        arc.facing = toward(e, e.to);
+        arc.tint.copy(COLORS.soul);
+        arc.power *= visibility * (d < 0.85 ? 1 : close ? 0.62 : 0.35) * (0.55 + 0.45 * this.flash);
+      }
+      if (e.to && (e.type === 'soul' || e.type === 'cast' || e.type === 'bolt') && this.flights.length < (e.remote ? 9 : 18)) {
+        const launch = e.type === 'cast' && e.family;
+        const speed = launch ? BLADES[launch].speed : 25;
+        this.flights.push({
+          e,
+          end: e.to,
+          life: e.type === 'soul' ? 0.55 : Math.max(0.13, distance(e, e.to) / speed),
+          born: this.now,
+          sway: launch === 'pierce' ? -0.6 : launch === 'crush' ? 0.68 : 0.32,
+          seed: Math.random(),
+          blade: launch && e.remote ? this.sword(e) : undefined,
+        });
+      }
+      if (e.type === 'hit' || e.type === 'death' || e.type === 'parry' || e.type === 'heal' || e.type === 'fall') {
+        if (bursts++ > 8) continue;
+        const parry = e.type === 'parry',
+          gone = e.type === 'death',
+          hit = e.type === 'hit';
+        const tint = hit ? (e.hurt ? COLORS.hostile : COLORS.slash) : COLORS.soul;
+        if (this.flash) {
+          const light = this.lights.add(
+            parry ? 'star' : 'halo',
+            this.now,
+            parry ? 0.34 : 0.19,
+            e.x,
+            1.04,
+            e.z,
+            parry ? 1.75 : gone ? 0.93 : 0.45,
+          );
+          light.tint.copy(tint);
+          light.power = (parry ? 2.8 : 1.35) * this.flash * (close ? 1 : 0.55) * visibility;
+          light.turn = 0.56;
+          this.sparks.burst(
+            sparks,
+            e.remote ? 2 : parry ? 16 : gone ? 12 : close ? 6 : 3,
+            e.x,
+            0.94,
+            e.z,
+            0,
+            1,
+            0,
+            tint,
+            this.flash * visibility,
+          );
+        }
+        if (!e.remote && (parry || e.type === 'heal')) {
+          const ring = this.lights.add('ring', this.now, 0.35, e.x, 1.1, e.z, parry ? 1.18 : 0.65);
+          ring.tint.copy(tint);
+          ring.line = 0.06;
+          ring.stroke = 1;
+        }
+      }
+    }
+  }
+  private trail(f: Flight, t: number) {
+    const { e, end, blade } = f;
+    const steel = e.type === 'cast' && !!e.family;
+    const dx = end.x - e.x,
+      dz = end.z - e.z,
+      span = Math.max(0.1, Math.hypot(dx, dz));
+    const soul = e.type === 'soul',
+      tint = e.type === 'bolt' ? COLORS.hostile : COLORS.soul;
+    const at = this.rung,
+      curve = soul ? 1.1 : 0.4;
+    const side = f.sway * Math.min(1, span * 0.42);
+    const look = {
+      style: steel ? RIBBON.steel : RIBBON.soul,
+      seed: f.seed,
+      tint,
+      fades: soul ? SOUL_DEEP : tint,
+      strength: e.remote ? 0.4 : steel ? 1.4 : 1,
+    };
+    const segments = 10;
+    if (!this.ribbons.fits(segments + 3)) return;
+    for (let i = 0; i <= segments; i++) {
+      const age = i / segments,
+        s = Math.max(0, t - age * Math.min(1, 0.18 / f.life));
+      const bend = Math.sin(Math.PI * s);
+      const x = e.x + dx * s + (dz / span) * side * bend,
+        z = e.z + dz * s - (dx / span) * side * bend;
+      const y = 1 + 0.21 * s + bend * curve;
+      const width = (1 - age) * (soul ? 0.14 : 0.095);
+      if (!i) {
+        this.body.set(x, y, z);
+        if (steel) {
+          const slope = Math.PI * Math.cos(Math.PI * s);
+          this.dir.set(dx + (dz / span) * side * slope, 0.21 + slope * curve, dz - (dx / span) * side * slope).normalize();
+          if (blade) {
+            blade.position.copy(this.body);
+            blade.quaternion.setFromUnitVectors(up, this.dir);
+          } else if (e.family) this.blades.track(e.family, this.body, this.dir);
+        }
+      }
+      at[1] = x - (dz / span) * width;
+      at[2] = y - width;
+      at[3] = z + (dx / span) * width;
+      at[4] = x + (dz / span) * width;
+      at[5] = y + width;
+      at[6] = z - (dx / span) * width;
+      at[RUNG.age] = age;
+      at[RUNG.along] = s * span;
+      if (!i) this.ribbons.pinch(at);
+      this.ribbons.rung(at, look);
+    }
+    this.ribbons.pinch(at);
+    if (!steel) this.lights.draw('halo', this.body, 0.33, 0, tint, 1.2, 0.3, 0.4);
+  }
+  draw(dt: number) {
+    const { camera, renderer, env } = this.ctx;
+    const u = this.uniforms;
+    this.now += dt;
+    u.uNow.value = this.now;
+    u.uPixel.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(1, renderer.domElement.height);
+    u.uKey.value.copy(env.palette.key).multiplyScalar(env.palette.keyIntensity / Math.PI);
+    u.uHemi.value.copy(env.palette.hemiSky).multiplyScalar(env.palette.hemiIntensity);
+    this.sparks.setTime(this.now);
+    let halos = 0;
+    for (let i = this.flights.length - 1; i >= 0; i--) {
+      const f = this.flights[i],
+        t = (this.now - f.born) / f.life;
+      if (t >= 1) {
+        this.release(f);
+        this.flights.splice(i, 1);
+      } else if (f.e.type === 'cast' || halos++ < 12) this.trail(f, t);
+    }
+    this.arcs.flush(this.now);
+    this.lights.flush(this.now);
+    this.ribbons.flush();
+    this.sparks.flush();
+  }
+  dispose() {
+    this.clear();
+    this.stock.clear();
+    this.sparks.dispose();
+    this.arcs.dispose();
+    this.lights.dispose();
+    this.ribbons.dispose();
+  }
+}

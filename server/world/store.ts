@@ -1,0 +1,447 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import pg from 'pg';
+import {
+  canGuide,
+  flag,
+  freshHero,
+  grant,
+  guideWeek,
+  requireRule,
+  rewardGuide,
+  type Area,
+  type Hero,
+} from '../../src/world/build';
+import { origin, type Point } from '../../src/world/shore';
+import type { GateState, Settlement, ZoneState } from '../../src/world/zone';
+
+export type LocationState = Point & {
+  area: Area;
+  hp: number;
+  owner: number;
+  readyAt: number;
+  until?: Partial<Record<'dash' | 'cast' | 'cool' | 'combat', number>>;
+  auto?: boolean;
+};
+export type Positions = [string, LocationState][];
+export type Checkpoint = { t: number; state: ZoneState };
+export type Crossing = { ticket: string; from: Area; to: Area; expires: number; seats: Positions };
+export const initial = (): LocationState => ({ ...origin, hp: 120, area: 'shore', owner: 1, readyAt: 0 });
+export type Account = { id: string; hero: Hero; place: LocationState; receipt: string };
+type Mutation = {
+  id: string;
+  source: string;
+  command: string;
+  version: number | null;
+  when?: (h: Hero) => boolean;
+  apply: (h: Hero) => string;
+};
+export type Receipt = { id: string; hero: Hero; message: string };
+export const digest = (token: string) => createHash('sha256').update(token).digest('hex');
+const schema = `
+CREATE TABLE IF NOT EXISTS world_character(
+ id uuid PRIMARY KEY, session_key text UNIQUE NOT NULL, hero jsonb NOT NULL, place jsonb NOT NULL,
+ receipt text NOT NULL DEFAULT '', created timestamptz DEFAULT now(),
+ CHECK ((hero->>'ash')::int >= 0 AND (hero->>'xp')::int >= 0)
+);
+ALTER TABLE world_character ADD COLUMN IF NOT EXISTS session_until timestamptz NOT NULL DEFAULT (now()+interval '30 days'),
+ ADD COLUMN IF NOT EXISTS recovery_key text, ADD COLUMN IF NOT EXISTS recovery_until timestamptz;
+CREATE UNIQUE INDEX IF NOT EXISTS world_recovery ON world_character(recovery_key) WHERE recovery_key IS NOT NULL;
+CREATE TABLE IF NOT EXISTS world_receipt(
+ character_id uuid NOT NULL REFERENCES world_character(id), source text NOT NULL, command text NOT NULL,
+ message text NOT NULL, revision bigint NOT NULL, xp int NOT NULL, ash int NOT NULL, at timestamptz DEFAULT now(),
+ PRIMARY KEY(character_id,source)
+);
+CREATE INDEX IF NOT EXISTS world_history ON world_receipt(character_id,revision DESC);
+CREATE TABLE IF NOT EXISTS world_gate(
+ slot int PRIMARY KEY, tick bigint NOT NULL, at timestamptz NOT NULL, state jsonb NOT NULL
+);
+CREATE TABLE IF NOT EXISTS world_region(
+ area text PRIMARY KEY, tick bigint NOT NULL, at timestamptz NOT NULL, state jsonb NOT NULL
+);
+CREATE TABLE IF NOT EXISTS world_crossing(
+ ticket uuid PRIMARY KEY, origin text NOT NULL, destination text NOT NULL, seats jsonb NOT NULL,
+ expires timestamptz NOT NULL, status text NOT NULL CHECK (status IN ('held','committed','cancelled')),
+ CHECK(origin <> destination)
+);
+UPDATE world_crossing SET status='cancelled' WHERE status='held';
+`;
+
+/** Only the connection holding this lock may advance these regions. Losing it stops all writes. */
+export class WorldStore {
+  private readonly db: pg.Client;
+  private tail: Promise<unknown> = Promise.resolve();
+  pending = 0;
+  oldest = 0;
+  readonly latencies: number[] = [];
+  committed = 0;
+  private readonly queued: number[] = [];
+  constructor(url: string, stop: (err: Error) => void) {
+    this.db = new pg.Client({ connectionString: url, connectionTimeoutMillis: 5000, statement_timeout: 5000 });
+    this.db.on('error', stop);
+  }
+  async open() {
+    await this.db.connect();
+    const lock = await this.db.query('SELECT pg_try_advisory_lock(812091, 1) AS acquired');
+    if (!lock.rows[0].acquired) {
+      await this.db.end();
+      throw Error('World already has an owner');
+    }
+    await this.db.query(schema);
+  }
+  async close() {
+    await this.tail;
+    await this.db.end();
+  }
+  private run<T>(job: () => Promise<T>) {
+    const start = Date.now();
+    this.queued.push(start);
+    if (!this.pending++) this.oldest = start;
+    const next = this.tail.then(async () => {
+      await this.db.query('BEGIN');
+      try {
+        const result = await job();
+        await this.db.query('COMMIT');
+        this.latencies[this.committed++ % 2048] = Date.now() - start;
+        return result;
+      } catch (error) {
+        await this.db.query('ROLLBACK');
+        throw error;
+      }
+    });
+    this.tail = next
+      .catch(() => {})
+      .finally(() => {
+        this.pending--;
+        this.queued.shift();
+        this.oldest = this.queued[0] ?? 0;
+      });
+    return next;
+  }
+  create(name: string) {
+    return this.run(async () => {
+      const id = randomUUID(),
+        token = randomBytes(32).toString('hex');
+      await this.db.query('INSERT INTO world_character(id,session_key,hero,place) VALUES ($1,$2,$3,$4)', [
+        id,
+        digest(token),
+        freshHero(name),
+        initial(),
+      ]);
+      return token;
+    });
+  }
+  lookup(token: string) {
+    return this.run(
+      async () =>
+        (
+          await this.db.query<Account>(
+            'SELECT id,hero,place,receipt FROM world_character WHERE session_key=$1 AND session_until>now()',
+            [digest(token)],
+          )
+        ).rows[0],
+    );
+  }
+  journal(token: string) {
+    return this.run(async () => {
+      const {
+        rows: [profile],
+      } = await this.db.query(
+        `SELECT id, CASE WHEN recovery_until>now() THEN recovery_until END AS expires
+         FROM world_character WHERE session_key=$1 AND session_until>now()`,
+        [digest(token)],
+      );
+      if (!profile) return;
+      const { rows } = await this.db.query(
+        `SELECT message,revision::integer,at,xp,ash FROM world_receipt
+         WHERE character_id=$1 ORDER BY revision DESC LIMIT 25`,
+        [profile.id],
+      );
+      return { expires: profile.expires, rows };
+    });
+  }
+  recovery(token: string, issue: boolean) {
+    return this.run(async () => {
+      const code = issue ? randomBytes(16).toString('hex') : null;
+      const {
+        rows: [account],
+      } = await this.db.query(
+        `UPDATE world_character SET recovery_key=$2,recovery_until=CASE WHEN $2::text IS NULL THEN NULL
+         ELSE now()+interval '90 days' END WHERE session_key=$1 AND session_until>now() RETURNING recovery_until AS expires`,
+        [digest(token), code ? digest(code) : null],
+      );
+      if (!account) return;
+      return { code: code?.match(/.{4}/g)?.join('-'), expires: account.expires };
+    });
+  }
+  redeem(code: string) {
+    return this.run(async () => {
+      const token = randomBytes(32).toString('hex');
+      const {
+        rows: [account],
+      } = await this.db.query(
+        `UPDATE world_character SET session_key=$2,session_until=now()+interval '30 days',recovery_key=NULL,recovery_until=NULL
+         WHERE recovery_key=$1 AND recovery_until>now() RETURNING id,hero->>'name' AS name`,
+        [digest(code), digest(token)],
+      );
+      if (!account) return;
+      return { id: account.id as string, name: account.name as string, token };
+    });
+  }
+  session(token: string, logout: boolean) {
+    return this.run(async () => {
+      const {
+        rows: [account],
+      } = await this.db.query(
+        `UPDATE world_character SET session_until=CASE WHEN $2 THEN now() ELSE now()+interval '30 days' END,
+         session_key=CASE WHEN $2 THEN $3 ELSE session_key END
+         WHERE session_key=$1 AND session_until>now() AND (NOT $2 OR recovery_until>now())
+         RETURNING id,hero->>'name' AS name`,
+        [digest(token), logout, digest(randomBytes(32).toString('hex'))],
+      );
+      return account;
+    });
+  }
+  /** Lock all recipients in a stable order, including retries, then publish one complete tick. */
+  private async write(
+    actions: Mutation[],
+    positions: Positions = [],
+    t = 0,
+    state?: ZoneState,
+    gate?: GateState,
+  ): Promise<Receipt[]> {
+    type Prior = { id: string; hero: Hero; source: string; command: string | null; message: string };
+    const accounts = new Map<string, Hero>();
+    const previous = new Map<string, { command: string; message: string }>();
+    const changes = new Map<string, { id: string; place?: LocationState; hero?: Hero; message?: string }>();
+    for (const [id, place] of positions) changes.set(id, { id, place });
+    if (actions.length) {
+      const { rows } = await this.db.query<Prior>(
+        `SELECT c.id,c.hero,q.source,r.command,r.message
+         FROM jsonb_to_recordset($1::jsonb) AS q(id uuid,source text)
+         JOIN world_character c ON c.id=q.id
+         LEFT JOIN world_receipt r ON r.character_id=c.id AND r.source=q.source
+         ORDER BY c.id,q.source FOR UPDATE OF c`,
+        [JSON.stringify(actions.map(({ id, source }) => ({ id, source })))],
+      );
+      if (rows.length !== actions.length) throw Error('Missing world character');
+      for (const r of rows) {
+        accounts.set(r.id, r.hero);
+        if (r.command !== null) previous.set(r.id + '/' + r.source, { command: r.command, message: r.message });
+      }
+    }
+    const receipts: Receipt[] = [];
+    const ledger = [];
+    for (const { id, source, command, version, apply, when } of actions) {
+      const hero = accounts.get(id)!;
+      if (when && !when(hero)) continue;
+      const key = id + '/' + source;
+      const prior = previous.get(key);
+      if (prior) {
+        requireRule(prior.command === command, 'Lệnh đã dùng cho thao tác khác');
+        receipts.push({ id, hero: structuredClone(hero), message: prior.message });
+        continue;
+      }
+      requireRule(version === null || hero.version === version, 'Số dư vừa thay đổi, hãy kiểm tra lại');
+      const message = apply(hero);
+      hero.version++;
+      previous.set(key, { command, message });
+      changes.set(id, { ...changes.get(id), id, hero, message });
+      ledger.push({ id, source, command, message, revision: hero.version, xp: hero.xp, ash: hero.ash });
+      receipts.push({ id, hero: structuredClone(hero), message });
+    }
+    if (!changes.size && !gate && !state) return receipts;
+    await this.db.query(
+      `WITH ledger AS (
+         INSERT INTO world_receipt(character_id,source,command,message,revision,xp,ash)
+         SELECT * FROM jsonb_to_recordset($1::jsonb) AS r(id uuid,source text,command text,message text,revision bigint,xp int,ash int)
+       ), region AS (
+         INSERT INTO world_region(area,tick,at,state)
+         SELECT $3::jsonb->>'area',$4,now(),$3::jsonb WHERE $3 IS NOT NULL
+         ON CONFLICT(area) DO UPDATE SET tick=excluded.tick,at=excluded.at,state=excluded.state
+       ), checkpoint AS (
+         INSERT INTO world_gate(slot,tick,at,state)
+         SELECT 1,$4,now(),$5::jsonb WHERE $5 IS NOT NULL
+         ON CONFLICT(slot) DO UPDATE SET tick=excluded.tick,at=excluded.at,state=excluded.state
+       )
+       UPDATE world_character c SET
+         hero=coalesce(q.hero,c.hero),receipt=coalesce(q.message,c.receipt),
+         place=CASE WHEN c.place->>'area'=q.place->>'area' AND c.place->>'owner'=q.place->>'owner' THEN q.place ELSE c.place END
+       FROM jsonb_to_recordset($2::jsonb) AS q(id uuid,place jsonb,hero jsonb,message text) WHERE c.id=q.id`,
+      [JSON.stringify(ledger), JSON.stringify([...changes.values()]), state ?? null, t, gate ?? null],
+    );
+    return receipts;
+  }
+  command(id: string, requestId: string, op: string, version: number, fn: (h: Hero) => string) {
+    return this.run(async () => (await this.write([{ id, source: 'cmd/' + requestId, command: op, version, apply: fn }]))[0]);
+  }
+  /** The first bell and the eligible party members' weekly seals share one transaction.
+   * A replay of the bell cannot grant a seal to someone who joined later. */
+  ringBell(id: string, requestId: string, version: number, message: string, guides: string[]) {
+    const week = guideWeek(Date.now());
+    return this.run(() => {
+      let first = false;
+      const actions: Mutation[] = [
+        {
+          id,
+          source: 'cmd/' + requestId,
+          command: 'lake',
+          version,
+          apply(h) {
+            requireRule(h.quests.includes('ferry') && !h.quests.includes('lake'), 'Chuông chỉ gióng lần đầu qua hồ');
+            flag(h, 'lake');
+            first = true;
+            return message;
+          },
+        },
+      ];
+      for (const guide of new Set(guides))
+        if (guide !== id)
+          actions.push({
+            id: guide,
+            source: 'guide/' + week,
+            command: 'guide',
+            version: null,
+            when: (h) => first && canGuide(h, week),
+            apply: (h) => rewardGuide(h, week),
+          });
+      return this.write(actions);
+    });
+  }
+  /** Grants, the encounter tombstone and the positions in this tick commit together. */
+  settle(s: Settlement, t: number) {
+    return this.persist([s], t, []);
+  }
+  persist(events: Settlement[], t: number, positions: Positions, state?: ZoneState) {
+    const actions: Mutation[] = [];
+    let gate = state?.area === 'shore' ? state.gate : undefined;
+    for (const event of events) {
+      gate ??= event.gate;
+      for (const [id, r] of Object.entries(event.grants)) {
+        const source = 'drop/' + r.source;
+        actions.push({
+          id,
+          source,
+          command: r.kind,
+          version: null,
+          apply: (h) => {
+            // A retried encounter uses the same rolls even if the entire transaction was rolled back.
+            const rolls = createHash('sha256')
+              .update(id + '/' + source)
+              .digest();
+            let offset = 0;
+            return grant(h, r, () => rolls.readUInt32LE((offset++ % 8) * 4) / 4294967296);
+          },
+        });
+      }
+    }
+    return this.run(() => this.write(actions, positions, t, state, gate));
+  }
+  restore(area: Area) {
+    return this.run(async (): Promise<Checkpoint | null> => {
+      const {
+        rows: [r],
+      } = await this.db.query(
+        `SELECT tick,state,at FROM world_region WHERE area=$1
+         AND ($1 <> 'shore' OR NOT EXISTS(SELECT 1 FROM world_gate WHERE slot=1 AND at>world_region.at))`,
+        [area],
+      );
+      if (!r) return null;
+      return { state: r.state, t: Number(r.tick) + Math.floor(Math.max(0, Date.now() - r.at.getTime()) * 0.06) };
+    });
+  }
+  saveGate(state: GateState, t: number) {
+    const frozen = structuredClone(state);
+    return this.run(() => this.write([], [], t, undefined, frozen));
+  }
+  restoreGate() {
+    return this.run(async () => {
+      const {
+        rows: [row],
+      } = await this.db.query('SELECT tick,state,at FROM world_gate WHERE slot=1');
+      if (!row) return null;
+      const elapsed = Math.floor(Math.max(0, Date.now() - row.at.getTime()) * 0.06);
+      return { state: row.state as GateState, t: Number(row.tick) + elapsed };
+    });
+  }
+  save(positions: Positions) {
+    if (!positions.length) return Promise.resolve();
+    return this.run(() => this.positions(positions));
+  }
+  private async positions(positions: Positions) {
+    if (!positions.length) return;
+    await this.db.query(
+      `UPDATE world_character c SET place=p.loc FROM jsonb_to_recordset($1::jsonb) AS p(id uuid,loc jsonb)
+         WHERE c.id=p.id AND c.place->>'area'=p.loc->>'area' AND (c.place->>'owner')::bigint=(p.loc->>'owner')::bigint`,
+      [JSON.stringify(positions.map(([id, loc]) => ({ id, loc })))],
+    );
+  }
+  reserve({ ticket, from, to, expires, seats }: Crossing) {
+    return this.run(async () => {
+      requireRule(
+        expires > Date.now() && seats.length > 0 && seats.length <= 4 && new Set(seats.map(([id]) => id)).size === seats.length,
+        'Chuyến đò không hợp lệ',
+      );
+      await this.positions(seats);
+      const accounts = await this.passengers(seats);
+      requireRule(
+        accounts.length === seats.length &&
+          seats.every(([id, place]) => {
+            const a = accounts.find((a) => a.id === id);
+            return (
+              a?.place.area === from && place.area === from && a.place.owner === place.owner && a.hero.quests.includes('ferry')
+            );
+          }),
+        'Quyền điều khiển vùng đã thay đổi',
+      );
+      await this.db.query(
+        `INSERT INTO world_crossing(ticket,origin,destination,seats,expires,status) VALUES($1,$2,$3,$4,$5,'held')`,
+        [ticket, from, to, JSON.stringify(seats), new Date(expires)],
+      );
+      return accounts;
+    });
+  }
+  private async passengers(seats: Positions) {
+    return (
+      await this.db.query<Account>(
+        'SELECT id,hero,place,receipt FROM world_character WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',
+        [seats.map(([id]) => id)],
+      )
+    ).rows;
+  }
+  transfer(ticket: string) {
+    return this.run(async () => {
+      const {
+        rows: [trip],
+      } = await this.db.query(
+        `UPDATE world_crossing SET status='committed' WHERE ticket=$1 AND status='held' AND expires>clock_timestamp()
+         RETURNING origin,destination,seats`,
+        [ticket],
+      );
+      requireRule(trip, 'Hết thời gian giữ chỗ trên đò');
+      for (const [id, loc] of trip.seats as Positions) {
+        const next = { ...loc, ...origin, area: trip.destination, owner: loc.owner + 1 };
+        const updated = await this.db.query(
+          `UPDATE world_character SET place=$2 WHERE id=$1 AND (place->>'owner')::bigint=$3 AND place->>'area'=$4`,
+          [id, next, loc.owner, trip.origin],
+        );
+        requireRule(updated.rowCount === 1, 'Quyền điều khiển vùng đã thay đổi');
+      }
+    });
+  }
+  /** Also resolves lost acknowledgements. Only an uncommitted reservation can be cancelled. */
+  resolveCrossing(ticket: string) {
+    return this.run(async () => {
+      const {
+        rows: [trip],
+      } = await this.db.query(
+        `UPDATE world_crossing SET status=CASE WHEN status='held' THEN 'cancelled' ELSE status END
+         WHERE ticket=$1 RETURNING status,seats`,
+        [ticket],
+      );
+      if (trip?.status !== 'committed') return null;
+      const accounts = await this.passengers(trip.seats);
+      if (accounts.length !== trip.seats.length) throw Error('Missing passengers');
+      return accounts;
+    });
+  }
+}

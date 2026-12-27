@@ -34,7 +34,7 @@ interface SlotProps {
   answers: boolean;
 }
 
-function Slot({ blade, index, answers }: SlotProps) {
+export function Slot({ blade, index, answers }: SlotProps) {
   const position = { '--slot': index } as CSSProperties;
   if (!blade) {
     return (
@@ -74,6 +74,10 @@ const RAIL = 'M37.100 88.600A195 195 0 0 1 198.900 88.600';
 /** Fills from one end to the other while the volley cools down. */
 function Rail() {
   const ready = useHud((s) => s.volleyReady);
+  return <FanRail ready={ready} />;
+}
+
+export function FanRail({ ready }: { ready: number }) {
   return (
     <svg className="fan__rail" viewBox="0 0 236 106" aria-hidden="true">
       <path d={RAIL} />
@@ -131,7 +135,7 @@ interface AbilityProps {
   className: string;
 }
 
-function Ability({ label, action, pad, ready, className }: AbilityProps) {
+export function Ability({ label, action, pad, ready, className }: AbilityProps) {
   return (
     <div className={`ability ${className}`} data-ready={ready >= 1}>
       <p className="ability__name" aria-hidden="true">

@@ -1,7 +1,7 @@
 /** Line icons on a 24-unit grid, drawn in the current text colour. */
 import type { BiomeId } from '../../game/types';
 
-export type IconName = BiomeId | 'pause' | 'performance' | 'slash' | 'dash' | 'volley' | 'wheel' | 'sound' | 'silence' | 'settings';
+export type IconName = BiomeId | 'map' | 'party' | 'pause' | 'performance' | 'slash' | 'dash' | 'volley' | 'wheel' | 'sound' | 'silence' | 'settings';
 
 interface Drawing {
   path: string;
@@ -15,6 +15,8 @@ export const DRAWINGS: Record<IconName, Drawing> = {
   summer: { path: 'M12 16.500C9 13.500 9 8 12 4.500C15 8 15 13.500 12 16.500ZM9.700 13.300C7.600 12.300 6.300 10.200 6.200 7.600C7.600 7.700 8.900 8.200 9.900 9M14.300 13.300C16.400 12.300 17.700 10.200 17.800 7.600C16.400 7.700 15.100 8.200 14.100 9M12 16.500C8.300 17 4.800 15.300 3 12C4.300 11.500 5.700 11.400 7 11.600M12 16.500C15.700 17 19.200 15.300 21 12C19.700 11.500 18.300 11.400 17 11.600M5.500 20H18.500' },
   autumn: { path: 'M12 21.500V12M12 2.500L14 7L16.800 5.300L16.200 10.200L21.500 9L19.600 12.300L21.800 14L16 16.600L16.400 18.600L12 17.600L7.600 18.600L8 16.600L2.200 14L4.400 12.300L2.500 9L7.800 10.200L7.200 5.300L10 7Z' },
   winter: { path: 'M12 12V2.800M12 6.600L9.500 4.300M12 6.600L14.500 4.300', turns: 6 },
+  map: { path: 'M3 6L9 3L15 6L21 3V18L15 21L9 18L3 21ZM9 3V18M15 6V21' },
+  party: { path: 'M2 20C2 12 15 12 15 20M8.5 4A4 4 0 1 0 8.501 4M15 5A3.5 3.5 0 0 1 15 12M16.5 14Q22 15 22 20' },
   pause: { path: 'M8.500 5.500V18.500M15.500 5.500V18.500' },
   performance: { path: 'M3 16.500L8 10.500L12 14L16.500 6.500L21 12.500' },
   sound: { path: 'M4 9.500H7.500L12 5.500V18.500L7.500 14.500H4ZM15.500 9A4.300 4.300 0 0 1 15.500 15M18 6.500A8 8 0 0 1 18 17.500' },

@@ -223,6 +223,7 @@ export class GameApp implements GameCommands {
     private readonly host: HTMLElement,
     private readonly hud: HudStore,
     private readonly fitting: QualityLevel = defaultQuality(),
+    private readonly prepareRuns = true,
   ) {
     this.settings = settingsOf(this.chosen, { quality: fitting, calm: this.motion.matches });
     const { quality } = this.settings;
@@ -302,7 +303,7 @@ export class GameApp implements GameCommands {
     const duels = readDuels();
     this.hud.set({ screen: 'loading', progress: 0, error: null, best: readRecord(), souls: readSouls(readRecord()), duels, arms: readArms(duels) });
     this.applySettings();
-    this.ladder = new Ladder(this.hud);
+    this.ladder = new Ladder(this.hud, prepareRuns);
     if (new URLSearchParams(location.search).has('automation')) {
       Object.assign(window, { __HON_KIEM__: { app: this, sim: this.sim, hud: this.hud } });
     }
@@ -375,6 +376,7 @@ export class GameApp implements GameCommands {
       this.mark('title');
       this.hud.set({ screen: 'title', progress: 1 });
       this.startFrames();
+      if (!this.prepareRuns) return;
       void this.loadLate(assets, async () => { await Promise.all([actors.loadBosses(), vfx.loadEffects()]); }).catch(error => {
         if (!this.disposed) this.hud.set({ screen:'error', error: String(error) });
       });
@@ -1964,6 +1966,13 @@ export class GameApp implements GameCommands {
     this.post.setSize(Math.floor(width * dpr), Math.floor(height * dpr));
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+  }
+
+  /** The field reuses decoded title assets. Its renderer takes over their final disposal. */
+  takeAssets(): LoadedAssets | null {
+    const assets = this.assets;
+    this.assets = null;
+    return assets;
   }
 
   dispose(): void {

@@ -1,0 +1,87 @@
+# Opt-in namespace only. The web image on this host must be built with VITE_WORLD=1.
+# Provide a Secret named hon-kiem-world containing WORLD_DB, WORLD_ORIGIN and WORLD_INVITE.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hon-kiem-world
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: hon-kiem-world
+  template:
+    metadata:
+      labels:
+        app: hon-kiem-world
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: world
+          image: hon-kiem-world:local
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: hon-kiem-world
+          env:
+            - name: WORLD_LIMIT
+              value: "4"
+          ports:
+            - name: world
+              containerPort: 8092
+          readinessProbe:
+            httpGet: { path: /readyz, port: world }
+            periodSeconds: 3
+          livenessProbe:
+            httpGet: { path: /healthz, port: world }
+            initialDelaySeconds: 15
+          resources:
+            requests: { cpu: 250m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hon-kiem-world
+spec:
+  selector:
+    app: hon-kiem-world
+  ports:
+    - port: 8092
+      targetPort: world
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hon-kiem-world
+  annotations:
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "75"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "75"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [playtest.example.org]
+      secretName: playtest-tls
+  rules:
+    - host: playtest.example.org
+      http:
+        paths:
+          - path: /world/
+            pathType: Prefix
+            backend:
+              service:
+                name: hon-kiem-world
+                port:
+                  number: 8092

@@ -1,0 +1,45 @@
+{
+  "commit": "7540686",
+  "rules": "89316244f358ac4d",
+  "seed": 12345,
+  "ticks": 2963,
+  "phase": "dead",
+  "events": {
+    "slash": 5,
+    "dash": 61,
+    "volleyLaunch": 129,
+    "bladeImpact": 161,
+    "kill": 309,
+    "playerHit": 350,
+    "devour": 388,
+    "parry": 400,
+    "bladeGained": 422
+  },
+  "base64": "AAEAAcZjBAQBAB8EAQAXCAEABwQBAB8EAQATAWPGCCABAAMEAQAfBAEAHwQBAB8EAQALAQBjFAQBAB8EAQAHCAEADoAEAQAIBAEAHwQBAAMBYwAIIAEAEwQBAB8EAQAfBAEAGwHGYwQEAQAfBAEAFwgBAAcEAQAfBAEAEwFjxgggAQADBAEAHwQBAB8EAQAfBAEACwEAYxQEAQAfBAEABwgBABcEAQAfBAEAAwFjAAggAQATBAEAHwQBAB8EAQAbAcZjBAQBAB8EAQAXCAEABwQBAB8EAQATAWPGCCABAAMEAQAfBAEAHwQBAB8EAQALAQBjFAQBAB8EAQAHCAEAFwQBAB8EAQADAWMACCABABMEAQAfBAEAHwQBABsBxmMEBAEAHwQBABcIAQAHBAEAHwQBABOBEGNjAQD6Cg==",
+  "outcome": {
+    "wave": 1,
+    "points": 310,
+    "kills": 31,
+    "time": 49.4,
+    "details": {
+      "season": "spring",
+      "omen": null,
+      "bosses": 0,
+      "blades": [
+        [
+          "slash",
+          2
+        ],
+        [
+          "crush",
+          2
+        ],
+        [
+          "pierce",
+          1
+        ]
+      ],
+      "blessings": {}
+    }
+  }
+}

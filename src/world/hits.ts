@@ -1,0 +1,145 @@
+import { resolveHero, type Family, type Hero } from './build';
+import { HZ, label, neutral, type Kind, type Pose } from './protocol';
+import { origin, type Point } from './shore';
+
+export function actor(id: string, kind: Kind, pos: Point, hp: number): Pose {
+  return {
+    id,
+    kind,
+    x: pos.x,
+    z: pos.z,
+    hp,
+    max: hp,
+    name: label[kind],
+    face: 0,
+    anim: 'idle',
+    until: 0,
+    style: '',
+    warn: 0,
+    radius: 0,
+  };
+}
+export const player = (id: string, h: Hero, pos: Point = origin) => {
+  const stats = resolveHero(h);
+  return {
+    ...actor(id, 'ronin', pos, stats.max),
+    name: h.name,
+    style: h.style,
+    hero: h,
+    stats,
+    poise: stats.poise,
+    recoverAt: 0,
+    input: neutral(),
+    lastInput: -1000,
+    lastActive: -1000,
+    intentX: 0,
+    intentZ: 0,
+    lastSlash: -1000,
+    free: 0,
+    latency: 0,
+    dash: 0,
+    endDash: -100,
+    cast: 0,
+    combo: 0,
+    comboUntil: 0,
+    guard: -1000,
+    focus: false,
+    immune: 0,
+    still: 0,
+    cool: 0,
+    slashUntil: -1,
+    castUntil: -1,
+    auto: true,
+    souls: 0,
+    dead: 0,
+    lessonUntil: 0,
+    combat: 0,
+    hitAt: 0,
+    power: 0,
+    branch: false,
+    home: true,
+    session: true,
+    train: 0,
+    greetAt: 0,
+    attackFace: 0,
+  };
+};
+export type Fighter = ReturnType<typeof player>;
+export type Hit = { from: Fighter; power: number; family?: Family; support?: boolean };
+type ActionCredit = { last: number; damage: number; defended: boolean; family?: Family };
+export type Contribution = ActionCredit & { recent?: ActionCredit[] };
+export type Marks = {
+  last: number;
+  beats: number[];
+  families: Partial<Record<Family, number>>;
+  progress?: { beat: number; layer: number; damage: number };
+};
+export type Payout = 'gate' | 'late';
+export const participationWindow = 45 * HZ;
+export function recordBeat(marks: Record<string, Marks>, id: string, t: number, family?: Family, start = 0) {
+  const mark = (marks[id] ??= { last: t, beats: [], families: {} });
+  const beat = Math.floor((t - start) / (10 * HZ));
+  if (!mark.beats.includes(beat)) mark.beats.push(beat);
+  mark.last = t;
+  if (family) mark.families[family] = (mark.families[family] ?? 0) + 1;
+}
+/** Share actual damage on a simultaneous hit. Small strikes add up only within one layer and encounter beat. */
+export function gateDamage(
+  marks: Record<string, Marks>,
+  id: string,
+  t: number,
+  start: number,
+  layer: number,
+  hp: number,
+  damage: number,
+  cracked: boolean,
+  family?: Family,
+) {
+  const beat = Math.floor((t - start) / (10 * HZ));
+  const mark = (marks[id] ??= { last: 0, beats: [], families: {} });
+  if (mark.progress?.beat !== beat || mark.progress.layer !== layer) mark.progress = { beat, layer, damage: 0 };
+  mark.progress.damage += damage;
+  if (cracked || mark.progress.damage >= hp * 0.005) recordBeat(marks, id, t, family, start);
+}
+export function gateRank(mark: Marks | undefined, t: number): Payout | undefined {
+  if (!mark || mark.last < t - participationWindow || !mark.beats.length) return;
+  return mark.beats.length >= 3 ? 'gate' : 'late';
+}
+/** Keep the actual last 15 seconds. A new chip hit must not renew credit for an old interrupt. */
+export function recentCredit(c: Contribution, t: number) {
+  const cutoff = t - 15 * HZ;
+  if (!c.recent) {
+    // Older saved regions have only the latest aggregate and its timestamp.
+    c.recent = c.last >= cutoff ? [{ last: c.last, damage: c.damage, defended: c.defended, family: c.family }] : [];
+  }
+  if (!c.recent.length || c.recent[0].last < cutoff) {
+    c.recent = c.recent.filter((m) => m.last >= cutoff);
+    c.damage = 0;
+    c.defended = false;
+    c.family = undefined;
+    for (const m of c.recent) {
+      c.damage += m.damage;
+      c.defended ||= m.defended;
+      c.family ??= m.family;
+    }
+  }
+  return c;
+}
+
+/** Resolve against one pre-hit state. Neither iteration order nor the killing blow owns the reward. */
+export function resolveHits(hp: number, hits: Hit[], credits: Record<string, Contribution>, t: number) {
+  let damage = 0;
+  for (const { from, power, family, support } of hits) {
+    damage += power;
+    if (from.lastActive < t - 15 * HZ || from.dead) continue;
+    const id = from.id;
+    const c: Contribution = credits[id] ? recentCredit(credits[id], t) : { last: t, damage: 0, defended: false };
+    (c.recent ??= []).push({ last: t, damage: power, defended: !!support, family });
+    c.last = t;
+    c.damage += power;
+    c.defended ||= !!support;
+    c.family ??= family;
+    credits[id] = c;
+  }
+  return Math.min(hp, damage);
+}

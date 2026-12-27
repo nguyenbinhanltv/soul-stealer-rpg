@@ -1,0 +1,263 @@
+/** Reproducible 20-minute hunts using the actual movement, mob, combat and reward rules.
+ * Independent from the browser test: no network, database, rendering or simulated menu latencies. */
+import { strict as assert } from 'node:assert';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
+import { createServer } from 'vite';
+
+const { values } = parseArgs({
+  options: {
+    trips: { type: 'string', default: '60' },
+    sizes: { type: 'string', default: '1,2,4' },
+    log: { type: 'string', default: 'balance' },
+    routes: { type: 'string', default: 'paired' },
+  },
+});
+assert(['paired', 'roam', 'trails'].includes(values.routes));
+const trips = Number(values.trips),
+  sizes = values.sizes.split(',').map(Number);
+assert(Number.isSafeInteger(trips) && trips > 0 && trips <= 60);
+assert(sizes.every((n) => Number.isInteger(n) && n >= 1 && n <= 30));
+assert(/^[a-zA-Z0-9_-]+$/.test(values.log));
+
+const loader = await createServer({
+  configFile: false,
+  server: { middlewareMode: true, watch: null, hmr: false },
+  optimizeDeps: { noDiscovery: true },
+});
+const modules = await Promise.all(
+  ['zone', 'protocol', 'build', 'shore', 'route'].map((part) => loader.ssrLoadModule('/src/world/' + part + '.ts')),
+).finally(() => loader.close());
+const [
+  { Zone, equip },
+  { HZ, key },
+  { craft, flag, freshHero, grant, recipes, level, monstersPerCredit },
+  { places, origin, camps, distance, offset },
+  { nextRecipe, hunt },
+] = modules;
+function dice(seed) {
+  let state = seed;
+  return () => (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 2 ** 32;
+}
+const seconds = 20 * 60;
+const round = (n) => Math.round(n * 100) / 100;
+function median(list) {
+  const a = [...list].sort((a, b) => a - b);
+  return a.length ? round((a[Math.floor((a.length - 1) / 2)] + a[Math.floor(a.length / 2)]) / 2) : null;
+}
+
+function practice(z, b, gate, finish) {
+  const { p, hero: h, row, index, circuit } = b;
+  if (p.dead) {
+    if (z.respawn(p, !gate && !finish)) row.deaths++;
+    return;
+  }
+  const now = round(z.t / HZ);
+  const stone = !h.quests.includes('shrine') || (!h.rootKnown && h.xp >= 40);
+  if (stone && distance(p, places.shrine) < 6 && p.combat <= z.t) {
+    if (!h.quests.includes('shrine')) flag(h, 'shrine');
+    else {
+      craft(h, 'focus');
+      row.root = now;
+      equip(p, h);
+    }
+  }
+  if (finish && distance(p, origin) < 3 && p.combat <= z.t) {
+    if (!row.home) {
+      row.home = now;
+      if (!h.rootKnown && h.xp >= 40) craft(h, 'focus');
+      for (let id = nextRecipe(h); id; id = nextRecipe(h)) {
+        const [xp, ash] = recipes[id];
+        if (h.xp < xp || h.ash < ash) break;
+        craft(h, id);
+        row.purchases.push(id);
+        row.spent += ash;
+      }
+      equip(p, h);
+    }
+    return;
+  }
+
+  const enemies = [];
+  for (const m of z.mobs.values()) {
+    if (m.kind !== 'dummy' && z.visible(m) && distance(p, m) < 11) enemies.push(m);
+  }
+  enemies.sort((a, b) => distance(p, a) - distance(p, b));
+  const foe = enemies[0];
+  let dest;
+  if (finish) dest = origin;
+  else if (stone) dest = places.shrine;
+  else if (gate) dest = offset(places.gate, Math.PI + index * 2.4, 1.6);
+  else if (foe) dest = foe;
+  else {
+    // Both routes see the same camp information as the HUD. Leave the gate once a round finishes.
+    const id = hunt({ camps: z.activeCamps.filter((i) => circuit.includes(i)) }, p);
+    if (id) b.camp = Number(id.slice(4));
+    if (!id && distance(p, camps[b.camp]) < 4) b.camp = circuit[(circuit.indexOf(b.camp) + 1) % circuit.length];
+    dest = camps[b.camp];
+  }
+  const d = distance(p, dest);
+  const warn = enemies.some((a) => a.kind !== 'gate' && a.warn > z.t && a.warn <= z.t + 8);
+  const keys = warn ? key.slash : foe && p.cast <= z.t ? key.cast : 0;
+  const scale = d > 0.6 ? 1 / Math.max(1, d) : 0;
+  p.input = { x: (dest.x - p.x) * scale, z: (dest.z - p.z) * scale, keys };
+  p.lastInput = z.t;
+}
+
+function run(route, size) {
+  const circuit =
+    values.routes === 'roam'
+      ? camps.map((_, i) => i)
+      : route === 'forest'
+        ? [0, 1, 2, 3, 4, 5]
+        : values.routes === 'trails'
+          ? [6, 7, 8]
+          : [0, 1, 5, 6, 7, 8];
+  const heroes = Array.from({ length: size }, (_, index) => freshHero('Test ' + index));
+  const rows = [];
+  for (let trip = 1; trip <= trips; trip++) {
+    const z = new Zone('shore', route + '/' + trip);
+    const players = heroes.map((hero, index) => {
+      const p = z.join('h' + index, hero);
+      const row = {
+        trip,
+        route,
+        size,
+        index,
+        initial: hero.xp,
+        balance: hero.ash,
+        level: level(hero.xp),
+        mobs: 0,
+        gate: 0,
+        late: 0,
+        deaths: 0,
+        spent: 0,
+        purchases: [],
+        home: null,
+        root: null,
+        linkReady: null,
+      };
+      const random = dice(1234 + index * 701 + trip * 13411);
+      return { p, hero, row, index, random, circuit, camp: circuit[0] };
+    });
+    let fought = false,
+      gateAt = 0,
+      gateTime = 0;
+    while (z.t < seconds * HZ) {
+      const finish = z.t >= (seconds - 60) * HZ;
+      const gate = route === 'gate' && !fought && z.t >= 6 * 60 * HZ;
+      for (const b of players) {
+        // Stagger inputs, including from co-located players, while retaining the same cadence per paired trial.
+        if ((z.t + b.index) % (4 + (trip % 3)) === 0) practice(z, b, gate, finish);
+      }
+      z.step();
+      z.events.length = 0;
+      if (z.gate.phase === 'calling' && !gateAt) gateAt = z.t;
+      if (z.gate.phase === 'rest' && !fought) {
+        fought = true;
+        gateTime = round((z.t - gateAt) / HZ);
+      }
+      for (const event of z.settlements.splice(0)) {
+        for (const { p, hero, row, random } of players) {
+          const reward = event.grants[p.id];
+          if (!reward) continue;
+          grant(hero, reward, random);
+          if (reward.kind === 'mob') row.mobs++;
+          else if (reward.kind === 'gate' || reward.kind === 'late') row[reward.kind]++;
+          equip(p, hero);
+          if (!hero.owned.includes('link') && hero.xp >= 180 && hero.ash >= 36 && hero.rootKnown)
+            row.linkReady ??= round(z.t / HZ);
+        }
+      }
+    }
+    for (const { row, hero } of players) {
+      const xp = hero.xp - row.initial;
+      const ash = hero.ash - row.balance + row.spent;
+      assert.equal(xp, row.mobs + 60 * row.gate + 20 * row.late);
+      assert(ash >= Math.floor(row.mobs / monstersPerCredit) + 12 * row.gate + 4 * row.late);
+      assert(row.gate + row.late <= 1);
+      rows.push({ ...row, gateTime, xp, ash, seals: hero.seals, after: hero.xp, rank: level(hero.xp), reserve: hero.ash });
+    }
+    if (trip % 10 === 0) console.log('completed', route, size, trip);
+  }
+  return rows;
+}
+
+function report(rows) {
+  const pick = (col, trip) =>
+    median(
+      rows
+        .filter((r) => !trip || r.trip === trip)
+        .map((r) => r[col])
+        .filter(Number.isFinite),
+    );
+  return {
+    players: rows[0].size,
+    route: rows[0].route,
+    count: rows.length,
+    xpHour: median(rows.map((r) => r.xp * 3)),
+    ashHour: median(rows.map((r) => r.ash * 3)),
+    deaths: pick('deaths'),
+    rootAt: pick('root', 1),
+    readyAt: pick('linkReady', 1),
+    forgedFirst: rows.filter((r) => r.trip === 1 && r.purchases.includes('link')).length,
+    gate: rows.filter((r) => r.gate).length,
+    late: rows.filter((r) => r.late).length,
+    gateSeconds: pick('gateTime'),
+    missedReturn: rows.filter((r) => !r.home).length,
+    day7: pick('after', 14),
+    day30: pick('after', 60),
+  };
+}
+const gap = (a, b) => (Math.min(a, b) > 0 ? round((Math.abs(a - b) * 100) / Math.min(a, b)) : null);
+// Sensitivity of the payouts only, keeping the original trip duration and level.
+// This is separate from the 60 Hz simulation. Discard partial credits carried
+// over from an earlier trip to project the minimum amount of ash from zero.
+function projected(pairs, monsterPercent, payGate = true) {
+  const routes = [0, 1].map((i) => {
+    const projected = pairs.map((pair) => {
+      const row = pair[i];
+      const kills = Math.floor((row.mobs * monsterPercent) / 100);
+      const gateAsh = payGate ? 12 * row.gate + 4 * row.late : 0;
+      const xp = kills + 5 * gateAsh;
+      const ash = Math.floor(kills / monstersPerCredit) + gateAsh;
+      return { trip: row.trip, xp, ash };
+    });
+    return {
+      xpHour: median(projected.map((p) => 3 * p.xp)),
+      minAshHour: median(projected.map((p) => 3 * p.ash)),
+      canForgeFirst: projected.filter((p) => p.trip === 1 && p.xp >= recipes.link[0] && p.ash >= recipes.link[1]).length,
+    };
+  });
+  return { routes, xpGap: gap(...routes.map((r) => r.xpHour)), ashGap: gap(...routes.map((r) => r.minAshHour)) };
+}
+mkdirSync('artifacts/world-play', { recursive: true });
+const reports = [];
+for (const size of sizes) {
+  const forest = run('forest', size),
+    gate = run('gate', size);
+  const [a, b] = [forest, gate].map(report);
+  const paired = forest.map((f, i) => [f, gate[i]]).filter(([left, right]) => left.level === right.level);
+  const hourly = (col) => [0, 1].map((i) => median(paired.map((pair) => 3 * pair[i][col])));
+  const xp = hourly('xp'),
+    ash = hourly('ash');
+  const summary = {
+    routes: values.routes,
+    forest: a,
+    gate: b,
+    paired: paired.length,
+    pairedXpHour: xp,
+    pairedAshHour: ash,
+    xpGap: gap(...xp),
+    ashGap: gap(...ash),
+    projection: {
+      faster: projected(paired, 130),
+      crowded: projected(paired, 75),
+      missedGate: projected(paired, 100, false),
+      crowdedAndMissed: projected(paired, 75, false),
+    },
+  };
+  console.log(JSON.stringify(summary));
+  reports.push({ summary, forest, gate });
+  writeFileSync('artifacts/world-play/' + values.log + '.json', JSON.stringify(reports, null, 2));
+}

@@ -153,9 +153,10 @@ export class Ladder {
   private attempt: Attempt | null = null;
   /** Counts what was asked for, so that an answer that comes too late is dropped. */
   private asked = 0;
-  private readonly timer: ReturnType<typeof setInterval>;
+  private readonly timer?: ReturnType<typeof setInterval>;
 
-  constructor(private readonly hud: HudStore) {
+  constructor(private readonly hud: HudStore, prepareRuns = true) {
+    if (!prepareRuns) return;
     hud.set({ playerName: savedName() });
     void this.prepare('usual');
     this.timer = setInterval(() => {

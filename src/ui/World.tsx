@@ -1,0 +1,631 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { WorldApp } from '../engine/WorldApp';
+import type { LoadedAssets } from '../render/assets';
+import { PLAYER } from '../game/config';
+import { bladeTier, current, level, thresholds } from '../world/build';
+import { HZ, type Frame, type Signal } from '../world/protocol';
+import { distance, marks, places, toward } from '../world/shore';
+import { useFocusWhen, useMediaQuery } from './hooks';
+import { Ability, FanRail, Slot } from './hud/Arsenal';
+import { AutoSlashToggle } from './hud/QuickControls';
+import { HealthBar, SwordGauge } from './hud/Vitals';
+import { ActionHint, Button } from './parts/Button';
+import { ControlList } from './parts/ControlList';
+import { Icon } from './parts/icons';
+import { Meter } from './parts/Meter';
+import { LoadingBar } from './screens/Loading';
+import { Menu } from './screens/Menu';
+import { useHud } from './store';
+import { Stick, TouchButton } from './touch/TouchControls';
+import { exit, worldControls } from './WorldEntry';
+import { direction, quest, wardenStatus } from '../world/route';
+import { Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
+import { WorldJournal } from './WorldJournal';
+import '../styles/world.css';
+
+type Panel = 'map' | 'party' | 'forge' | 'help' | 'journal' | '';
+
+function Sheet({
+  title,
+  children,
+  close,
+  touch,
+  notice,
+  paused,
+}: {
+  title: string;
+  children: ReactNode;
+  close?: () => void;
+  touch: boolean;
+  notice?: string;
+  paused?: boolean;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  useFocusWhen(!paused, ref);
+  return (
+    <Menu ref={ref} className="settings world-panel" open={!paused} modal labelledBy="world-title">
+      <div className="settings__sheet">
+        <header className="world-panel__heading">
+          <h2 className="menu__title display" id="world-title">
+            {title}
+          </h2>
+          <span role="status">{notice}</span>
+        </header>
+        <div className="settings__list" tabIndex={0}>
+          <div className="settings__part">{children}</div>
+        </div>
+        <div className="settings__foot">
+          {close ? (
+            <Button hint={touch ? undefined : 'Esc'} onClick={close}>
+              Đóng
+            </Button>
+          ) : (
+            <Button onClick={exit}>Về sân hồ</Button>
+          )}
+        </div>
+      </div>
+    </Menu>
+  );
+}
+
+const dashReady = (f: Frame) => Math.max(0, 1 - f.dash / Math.round(PLAYER.dashCooldown * HZ));
+const volleyReady = (f: Frame) => Math.max(0, 1 - f.cast / (3.5 * HZ));
+
+export default function World({ assets }: { assets: LoadedAssets }) {
+  const touchDevice = useMediaQuery('(pointer: coarse)');
+  const pad = useHud((s) => s.pad);
+  const touch = touchDevice && !pad;
+  const warning = useHud((s) => s.settings.warning);
+  const root = useRef<HTMLDivElement>(null);
+  const host = useRef<HTMLDivElement>(null),
+    app = useRef<WorldApp | null>(null);
+  const [progress, load] = useState(0);
+  const [lost, graphics] = useState(false);
+  const [status, setStatus] = useState(''),
+    [notice, tell] = useState(''),
+    [blocked, block] = useState('');
+  const [menu, setMenu] = useState<Panel>(''),
+    [goal, pin] = useState(''),
+    [team, setTeam] = useState<Team>();
+  const [, refresh] = useState(0);
+  const hot = useRef<(k: string) => void>(() => {});
+  const timer = useRef(0);
+  const [ping, setPing] = useState<Signal>();
+  const signalTimer = useRef(0);
+  const first = useRef<{ xp: number; ash: number; at: number } | null>(null);
+  function toast(s: string) {
+    tell(s);
+    clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => tell(''), 3500);
+  }
+  useEffect(() => {
+    let disposed = false;
+    const engine = new WorldApp(
+      host.current!,
+      (m) => {
+        if (m.op === 'blocked') block(m.message);
+        if (m.op === 'welcome') {
+          block('');
+          first.current ??= { xp: m.hero.xp, ash: m.hero.ash, at: Date.now() };
+          if (m.receipt) toast('Lần lưu gần nhất · ' + m.receipt);
+        }
+        if (m.op === 'hero' || m.op === 'notice') toast(m.message);
+        if (m.op === 'team') {
+          setTeam(m);
+          if (m.ping) {
+            setPing(m.ping);
+            toast(m.ping.text);
+            clearTimeout(signalTimer.current);
+            signalTimer.current = window.setTimeout(() => setPing(undefined), 12000);
+          } else if (m.members.length <= 1) setPing(undefined);
+        }
+        if (m.op === 'frame') refresh((t) => t + 1);
+      },
+      setStatus,
+      (k) => hot.current(k),
+    );
+    app.current = engine;
+    void engine
+      .start(
+        assets,
+        (n) => {
+          if (!disposed) load(Math.min(0.99, n));
+        },
+        graphics,
+      )
+      .then(() => {
+        if (!disposed) {
+          load(1);
+          engine.join();
+        }
+      })
+      .catch(() => {
+        if (!disposed) block('Không tải được cảnh. Kiểm tra WebGL 2 rồi tải lại.');
+      });
+    return () => {
+      disposed = true;
+      clearTimeout(timer.current);
+      clearTimeout(signalTimer.current);
+      engine.dispose();
+      app.current = null;
+    };
+  }, [assets]);
+  const game = app.current,
+    link = game?.link,
+    hero = link?.hero,
+    frame = link?.frame,
+    self = link?.actors.get(link.me);
+  const send = (s: string) => {
+    if (!status && !lost) link?.action(s);
+  };
+  function panel(value: Panel) {
+    const next = value === menu ? '' : value;
+    if (next) tell('');
+    if (game) game.menu = !!next || !!frame?.dead;
+    setMenu(next);
+  }
+  const fields = hero && frame && self ? { hero, frame, self, send } : null;
+  const actions = fields ? localActions(fields) : [];
+  const gathering =
+    team &&
+    team.members.length > 1 &&
+    (team.members[0].id !== self?.id ||
+      team.members.some((m) => m.area !== frame?.area || m.online === false || (m.boat && m.boat !== 'ready')));
+  function interact(arg: string) {
+    if (arg === 'open') panel('forge');
+    else if (arg === 'travel' && gathering) panel('party');
+    else send(arg);
+  }
+  hot.current = (k) => {
+    if (!game || !frame || lost || blocked || status) return;
+    if (frame.dead) {
+      if (menu && k === 'Escape') panel('');
+      return;
+    }
+    if (k === 'mute') {
+      game.mute = !game.mute;
+      refresh((t) => t + 1);
+      return;
+    }
+    if (k === 'Escape') panel(menu ? '' : 'help');
+    if (k === 'interact' && actions[0] && !menu && !frame.combat && self?.hp) interact(actions[0][0]);
+    if (k === 'map' || k === 'forge' || k === 'party') panel(k);
+  };
+  const [target, task] = fields ? quest(fields.hero, fields.frame, fields.self) : ['', ''];
+  const manual = frame && Object.hasOwn(marks(frame.area), goal);
+  const pinId = manual ? goal : target;
+  const dest = frame && self ? direction(frame, pinId, self) : null;
+  const atDestination = !!(self && dest && distance(self, dest) < 2);
+  const reachedPin = !!(manual && frame && self && distance(self, marks(frame.area)[goal]) < 2);
+  const campWait = pinId.startsWith('camp') ? frame?.campWait?.[Number(pinId.slice(4))] : 0;
+  const area = frame?.area;
+  useEffect(() => {
+    if (area) {
+      pin('');
+      setPing(undefined);
+    }
+  }, [area]);
+  useEffect(() => {
+    if (reachedPin && !campWait) pin('');
+  }, [reachedPin, campWait]);
+  useEffect(() => {
+    if (game && pinId) {
+      game.goal = pinId;
+      game.link.action('goal:' + pinId);
+    }
+  }, [game, pinId, area]);
+  useFocusWhen(!menu && !!fields, root);
+  const actors = link ? [...link.actors.values()] : [];
+  const rank = hero ? level(hero.xp) : 1;
+  const prev = thresholds[rank - 1],
+    next = thresholds[rank];
+  const xp = hero && next ? (hero.xp - prev) / (next - prev) : 1;
+  const gate = frame?.area === 'shore' && self && distance(self, places.gate) < 25;
+  const guardian = self && actors.find((a) => a.kind === 'warden' && distance(a, self) < 24);
+  const challenge = frame?.warden && 'count' in frame.warden ? frame.warden : undefined;
+  const waiting = frame?.warden && 'wait' in frame.warden && (pinId === 'boss' || (self && distance(self, places.boss) < 12));
+  const modal = !!menu || !!frame?.dead || lost || !!blocked || !!status;
+  const ready = !!fields;
+  // Input must be active on the first visible HUD frame, including after a reconnect.
+  useLayoutEffect(() => {
+    if (game) game.menu = !ready || modal;
+  }, [game, modal, ready]);
+  return (
+    <main lang="vi">
+      <div className="stage world-stage" ref={host} />
+      <div className="ui world" data-touch={touch} data-pad={pad ?? undefined} data-warning={warning}>
+        {lost ? (
+          <div className="failure" role="alert">
+            <h1 className="failure__title display">Đang khôi phục hình ảnh</h1>
+            <p className="failure__message">Thế giới vẫn tiếp diễn. Bạn sẽ trở lại ngay khi hình ảnh sẵn sàng.</p>
+            <Button primary onClick={() => location.reload()}>
+              Tải lại
+            </Button>
+          </div>
+        ) : blocked ? (
+          <Sheet title="Bến Đèn" touch={touch}>
+            <p>{blocked}</p>
+            {!blocked.includes('tab') && (
+              <Button primary onClick={() => location.assign(location.pathname + '?world')}>
+                Vào lại
+              </Button>
+            )}
+            {blocked.includes('tab') && (
+              <Button
+                primary
+                onClick={() => {
+                  block('');
+                  game?.join(true);
+                }}
+              >
+                Tiếp quản phiên
+              </Button>
+            )}
+          </Sheet>
+        ) : !fields || !game || !frame || !self || !hero ? (
+          <LoadingBar progress={progress} vi />
+        ) : (
+          <>
+            <div
+              ref={root}
+              className="hud"
+              role="region"
+              aria-label="Thế giới mở"
+              inert={modal}
+              tabIndex={-1}
+              onMouseDown={(e) => e.preventDefault()}
+            >
+              <div className="hud__top">
+                <div className="hud__status">
+                  <section className="wave">
+                    <p className="wave__title display">{frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ'}</p>
+                    <ol className="wave__marks" aria-label={'Cấp ' + rank}>
+                      {thresholds.map((t, i) => (
+                        <li
+                          key={t}
+                          className={'wave__mark wave__mark--' + (i < rank - 1 ? 'done' : i === rank - 1 ? 'now' : 'ahead')}
+                        />
+                      ))}
+                    </ol>
+                    {dest && (
+                      <button className="wave__detail world-track" onClick={() => panel('map')}>
+                        <span className="wave__season display-italic">{dest.label}</span>
+                        <span>
+                          {atDestination ? (
+                            'Đã đến'
+                          ) : (
+                            <>
+                              <i style={{ transform: 'rotate(' + (-toward(self, dest) + Math.PI) + 'rad)' }}>↑</i>{' '}
+                              {Math.ceil(distance(self, dest))} m
+                            </>
+                          )}
+                        </span>
+                      </button>
+                    )}
+                  </section>
+                  <section className="rank">
+                    <p className="rank__title">
+                      <button
+                        className="rank__name display"
+                        title="Nhân vật"
+                        aria-label={'Nhân vật · ' + hero.name}
+                        onClick={() => panel('journal')}
+                      >
+                        {hero.name}
+                      </button>
+                      <span className="rank__meaning display-italic">Cấp {rank}</span>
+                    </p>
+                    <Meter label="Kinh nghiệm" className="meter--thin" value={xp} text={hero.xp + ' XP'} />
+                    <p className="rank__goal">
+                      {waiting && !frame.combat
+                        ? 'Thạch Vệ · ' + wardenStatus(frame.warden)
+                        : campWait && !frame.combat && !gate
+                          ? 'Bãi hồi sau khoảng ' + campWait + ' giây'
+                          : task}
+                    </p>
+                    <p className="rank__power">
+                      {hero.ash} tro　·　{hero.seals} ấn
+                    </p>
+                  </section>
+                </div>
+                {guardian && (
+                  <section className="boss">
+                    <h2 className="boss__name display">Thạch Vệ</h2>
+                    <div className="boss__health">
+                      <Meter
+                        label="Thạch Vệ"
+                        className="meter--boss"
+                        value={guardian.hp / guardian.max}
+                        text={String(guardian.hp)}
+                        trail
+                      />
+                    </div>
+                    <p className="boss__line">
+                      {challenge && !challenge.joined
+                        ? wardenStatus(challenge)
+                        : challenge?.untouched
+                          ? 'Chưa trúng đòn · Đỡ hoặc lướt'
+                          : 'Đỡ nhát quét hoặc lướt ra sau lưng'}
+                    </p>
+                  </section>
+                )}
+                {gate && (
+                  <section className="boss">
+                    <h2 className="boss__name display">Quỷ Môn</h2>
+                    {frame.gate.phase === 'fight' && (
+                      <div className="boss__health">
+                        <Meter
+                          label="Quỷ Môn"
+                          className="meter--boss"
+                          value={frame.gate.hp / frame.gate.max}
+                          text={String(frame.gate.hp)}
+                          trail
+                        />
+                      </div>
+                    )}
+                    <p className="boss__line">
+                      {gateText(frame)}
+                      {frame.gate.phase === 'fight' &&
+                        ' · Ấn ' +
+                          frame.gate.layer +
+                          '/3 · ' +
+                          (frame.gate.open ? 'Mở' : 'Khóa ' + frame.gate.cracks + '/4') +
+                          (frame.gate.creditLeft === 0 ? ' · Hết hạn ' : frame.gate.recorded ? ' · ✓ Công ' : ' · Công ') +
+                          Math.min(3, frame.gate.credit) +
+                          '/3'}
+                    </p>
+                  </section>
+                )}
+                <nav className="quick" aria-label="Điều khiển">
+                  <div className="quick__row">
+                    <AutoSlashToggle vi on={frame.auto} onToggle={() => game.input.press('toggleAuto')} />
+                    <button
+                      className="tool"
+                      aria-label="Âm thanh"
+                      title="Âm thanh (M)"
+                      aria-pressed={!game.mute}
+                      onClick={() => hot.current('mute')}
+                    >
+                      <Icon name={game.mute ? 'silence' : 'sound'} />
+                    </button>
+                    <button className="tool" aria-label="Trình đơn" title="Trình đơn (Esc)" onClick={() => panel('help')}>
+                      <Icon name="settings" />
+                    </button>
+                  </div>
+                  <div className="quick__row">
+                    <button className="tool" title="Kiếm phổ" aria-label="Kiếm phổ" onClick={() => panel('forge')}>
+                      <Icon name="slash" />
+                    </button>
+                    <button className="tool" title="Bản đồ" aria-label="Bản đồ" onClick={() => panel('map')}>
+                      <Icon name="map" />
+                    </button>
+                    <button
+                      className="tool"
+                      title="Đồng hành"
+                      aria-label="Đồng hành"
+                      aria-pressed={!!team?.invite}
+                      onClick={() => panel('party')}
+                    >
+                      <Icon name="party" />
+                    </button>
+                  </div>
+                  <button className="world-count" onClick={() => panel('party')}>
+                    {team?.invite ? 'Có lời mời' : frame.online + ' người'}
+                    {team && team.members.length > 1 ? ' · Đội ' + team.members.length + '/4' : ''}
+                  </button>
+                </nav>
+                {notice && !modal && (
+                  <div className="notes" role="status">
+                    <div className="note" key={notice} style={{ animationDuration: '3.5s' }}>
+                      <span className="note__sub">{notice}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div className="hud__bottom">
+                <section className="vitals">
+                  <HealthBar hp={self.hp} max={self.max} />
+                  <div className="souls">
+                    <Meter
+                      label="Hồn"
+                      className="meter--souls"
+                      value={frame.souls >= 48 ? 1 : (frame.souls % 12) / 12}
+                      text={frame.souls + ' hồn'}
+                    />
+                    <span>
+                      {frame.souls} {frame.souls < 48 && '/ ' + (Math.floor(frame.souls / 12) + 1) * 12} hồn
+                    </span>
+                    <span />
+                    <span>
+                      {frame.held
+                        ? 'Luyện đỡ'
+                        : frame.still
+                          ? 'Tĩnh Thủy'
+                          : frame.guard
+                            ? 'Focus'
+                            : hero.xp + (next ? ' / ' + next : '') + ' XP'}
+                    </span>
+                  </div>
+                  <SwordGauge label="Tư thế" value={(frame.poise ?? 100) / 100} />
+                </section>
+                <section className="arsenal">
+                  {!touch && (
+                    <Ability label="Lướt" action="dash" pad="south" ready={dashReady(frame)} className="ability--dash" />
+                  )}
+                  <div className="fan">
+                    <FanRail ready={volleyReady(frame)} />
+                    <ol aria-label="Phi kiếm">
+                      {current(hero).pair.map((family, i) => (
+                        <Slot
+                          key={family}
+                          index={i + 2}
+                          answers={false}
+                          blade={{
+                            archetype: family,
+                            tier: bladeTier(frame.souls, i),
+                            id: i,
+                            phase: 'orbit',
+                          }}
+                        />
+                      ))}
+                    </ol>
+                    {!touch && (
+                      <div className="formation">
+                        <ActionHint action="slash" pad="west" />
+                        Chém / Đỡ
+                      </div>
+                    )}
+                  </div>
+                  {!touch && (
+                    <Ability label="Phi kiếm" action="volley" pad="r1" ready={volleyReady(frame)} className="ability--volley" />
+                  )}
+                </section>
+              </div>
+              {!!actions.length && !frame.combat && self.hp > 0 && (
+                <div className="world-actions">
+                  {actions.map(([id, name], i) => (
+                    <button className="button display" key={id} onClick={() => interact(id)}>
+                      {id === 'travel' && gathering ? 'Tập hợp nhóm' : name}
+                      {i === 0 && !touch && <ActionHint action="formation" pad="east" />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            {!modal && touch && (
+              <div className="touch">
+                <Stick input={game.input} />
+                <div className="touch__buttons" role="group" aria-label="Tác chiến">
+                  <TouchButton icon="map" className="thumb--formation" onPress={() => panel('map')}>
+                    Bản đồ
+                  </TouchButton>
+                  <TouchButton icon="slash" className="thumb--slash" onPress={() => game.input.press('slash')}>
+                    Chém
+                  </TouchButton>
+                  <TouchButton
+                    icon="volley"
+                    className="thumb--volley"
+                    ready={volleyReady(frame)}
+                    onPress={() => game.input.press('volley')}
+                  >
+                    Phi kiếm
+                  </TouchButton>
+                  <TouchButton
+                    icon="dash"
+                    className="thumb--dash"
+                    ready={dashReady(frame)}
+                    onPress={() => game.input.press('dash')}
+                  >
+                    Lướt
+                  </TouchButton>
+                </div>
+              </div>
+            )}
+            {menu ? (
+              <Sheet
+                key={menu}
+                touch={touch}
+                paused={!!status}
+                notice={frame.dead ? 'Đã gục · Đóng để hồi sinh' : menu === 'map' && notice === ping?.text ? '' : notice}
+                title={
+                  {
+                    forge: 'Kiếm phổ',
+                    map: frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ',
+                    party: 'Đồng hành',
+                    help: 'Thế giới mở',
+                    journal: 'Nhân vật',
+                  }[menu]
+                }
+                close={() => panel('')}
+              >
+                {menu === 'forge' && <Forge {...fields} />}
+                {menu === 'journal' && <WorldJournal hero={hero} first={first.current} />}
+                {menu === 'party' && (
+                  <Party
+                    team={team}
+                    hero={hero}
+                    self={self}
+                    actors={actors}
+                    area={frame.area}
+                    salute={
+                      frame.combat
+                        ? undefined
+                        : () => {
+                            panel('');
+                            send('salute');
+                          }
+                    }
+                    track={() => {
+                      pin('ferry');
+                      panel('');
+                    }}
+                    send={(s) => send('team:' + s)}
+                  />
+                )}
+                {menu === 'map' && (
+                  <MapPanel
+                    {...fields}
+                    goal={pinId}
+                    actors={actors}
+                    team={team}
+                    ping={ping}
+                    pinned={!!manual}
+                    select={(id) => {
+                      pin(id === goal ? '' : id);
+                      panel('');
+                    }}
+                  />
+                )}
+                {menu === 'help' && (
+                  <>
+                    <p>Thế giới vẫn tiếp diễn khi mở trình đơn.</p>
+                    <div className="world-row">
+                      <Button onClick={() => panel('map')}>Bản đồ</Button>
+                      <Button onClick={() => panel('forge')}>Kiếm phổ</Button>
+                      <Button onClick={() => panel('party')}>Đồng hành</Button>
+                      <Button onClick={() => panel('journal')}>Nhân vật</Button>
+                    </div>
+                    <ControlList touch={touch} controls={worldControls} />
+                    <h3 className="display">Chuyến đầu</h3>
+                    <p>
+                      Theo mũi tên đến bia đá phía tây bắc. Hạ 40 quái để chọn nhánh. Mỗi 5 quái cho ít nhất 1 tro. Tích 180 XP và
+                      36 tro để nối chiêu tại lò rèn.
+                    </p>
+                    <p>
+                      Chém khi vòng đỏ khép lại để đỡ đòn. Về bến hoặc tử trận làm tan hồn đang mang. Bạn vẫn giữ XP và đồ đã cất.
+                    </p>
+                    <Button onClick={exit}>Về sân hồ</Button>
+                  </>
+                )}
+              </Sheet>
+            ) : (
+              frame.dead > 0 && (
+                <Sheet title="Hồn về bến" touch={touch} notice={notice} paused={!!status}>
+                  <p>Vẫn giữ XP và vật phẩm.</p>
+                  {frame.dead > 1 ? (
+                    <p>Hồi sinh sau {Math.ceil(frame.dead / HZ)} giây</p>
+                  ) : (
+                    <>
+                      <Button primary onClick={() => send('revive')}>
+                        Hồi sinh ở bến
+                      </Button>
+                      {hero.quests.includes('shrine') && frame.area === 'shore' && (
+                        <Button onClick={() => send('stone')}>Về bia</Button>
+                      )}
+                    </>
+                  )}
+                </Sheet>
+              )
+            )}
+          </>
+        )}
+        {status && (
+          <aside className="world-message" role="status">
+            {status}
+            <Button onClick={exit}>Thoát</Button>
+          </aside>
+        )}
+      </div>
+    </main>
+  );
+}

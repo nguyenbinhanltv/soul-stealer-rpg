@@ -1,0 +1,275 @@
+/** Local black-box fixtures. Do not use WORLD_DB, workspace accounts or the normal game ports. */
+import { execFileSync, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import { setTimeout as wait } from 'node:timers/promises';
+import { strict as assert } from 'node:assert';
+import pg from 'pg';
+import { WebSocket } from 'ws';
+import { decodeFrame } from '../../src/world/wire.ts';
+
+export const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+export async function until(check, message = 'fixture timeout', ms = 12000, interval = 50) {
+  const end = Date.now() + ms;
+  do {
+    const value = await check();
+    if (value) return value;
+    await wait(interval);
+  } while (Date.now() < end);
+  throw Error(message);
+}
+export async function temporaryDatabase({ withServer = false } = {}) {
+  const secret = randomBytes(24).toString('hex');
+  const container = docker(
+    'run',
+    '--rm',
+    '-d',
+    '--label',
+    'hk.world.fixture=pg',
+    '-p',
+    '127.0.0.1::5432',
+    '--cpus',
+    '1',
+    '--memory',
+    '1g',
+    ...(withServer ? ['-p', '127.0.0.1::8092'] : []),
+    '-e',
+    'POSTGRES_PASSWORD=' + secret,
+    'postgres:18-alpine',
+    '-c',
+    'max_wal_size=128MB',
+    '-c',
+    'min_wal_size=32MB',
+  );
+  const url =
+    'postgresql://postgres:' + secret + '@127.0.0.1:' + docker('port', container, '5432/tcp').split(':').at(-1) + '/postgres';
+  const connection = new pg.Client({ connectionString: url });
+  let error;
+  connection.on('error', (e) => {
+    error = e;
+  });
+  async function dispose() {
+    await connection.end().catch(() => {});
+    docker('stop', '-t', '1', container);
+  }
+  try {
+    await until(
+      () => {
+        try {
+          docker('exec', container, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres');
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      'Postgres not ready',
+      30000,
+      350,
+    );
+    await connection.connect();
+    return {
+      container,
+      url,
+      connection,
+      dispose,
+      get error() {
+        return error;
+      },
+    };
+  } catch (e) {
+    await dispose();
+    throw e;
+  }
+}
+
+async function runLocal(db, options, origin) {
+  const child = spawn(process.execPath, [options.path ?? 'artifacts/world/main.mjs'], {
+    env: {
+      WORLD_HOST: '127.0.0.1',
+      WORLD_DB: db.url,
+      WORLD_ORIGIN: origin,
+      WORLD_PORT: String(options.port ?? 0),
+      WORLD_LIMIT: '30',
+      WORLD_INVITE: options.invite ?? '',
+    },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  let output = '';
+  child.stdout.on('data', (buf) => (output += buf));
+  const exit = once(child, 'exit');
+  async function stop() {
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
+    const [code] = await exit;
+    assert.equal(code, 0, 'Unclean server exit');
+  }
+  try {
+    const api = await until(
+      () => {
+        assert.equal(child.exitCode, null, 'World stopped on startup');
+        const port = output.match(/World ready on 127[.]0[.]0[.]1:([0-9]+)/)?.[1];
+        return port && 'http://127.0.0.1:' + port;
+      },
+      'No server',
+      20000,
+    );
+    return { api, child, stop };
+  } catch (e) {
+    await stop();
+    throw e;
+  }
+}
+
+// The two containers share a loopback interface, with independent cgroups. Both published ports are local only.
+async function runImage(db, options, origin) {
+  const database = new URL(db.url);
+  database.port = '5432';
+  const port = docker('port', db.container, '8092/tcp').split(':').at(-1);
+  assert(Number(port) > 0, 'Use temporaryDatabase({withServer:true})');
+  const api = 'http://127.0.0.1:' + port;
+  const id = execFileSync(
+    'docker',
+    [
+      'run',
+      '--detach',
+      '--label',
+      'hk.world.fixture=world',
+      '--read-only',
+      '--cpus',
+      '1',
+      '--memory',
+      '512m',
+      '--cap-drop',
+      'ALL',
+      '--security-opt',
+      'no-new-privileges',
+      '--network',
+      'container:' + db.container,
+      '-e',
+      'WORLD_DB',
+      '-e',
+      'WORLD_ORIGIN',
+      '-e',
+      'WORLD_LIMIT=30',
+      '-e',
+      'WORLD_INVITE',
+      options.image,
+    ],
+    {
+      encoding: 'utf8',
+      env: { ...process.env, WORLD_DB: database.href, WORLD_ORIGIN: origin, WORLD_INVITE: options.invite ?? '' },
+    },
+  ).trim();
+  async function stop() {
+    try {
+      docker('stop', '-t', '15', id);
+      const status = docker('inspect', '-f', '{{.State.ExitCode}}', id);
+      if (status !== '0') console.error(docker('logs', '--tail', '12', id));
+      assert.equal(status, '0', 'Container failed to drain');
+    } finally {
+      docker('rm', '-f', id);
+    }
+  }
+  try {
+    await until(
+      async () =>
+        fetch(api + '/healthz', { signal: AbortSignal.timeout(1000) })
+          .then((r) => r.ok)
+          .catch(() => false),
+      'Image not ready',
+      25000,
+      200,
+    );
+    const bundle = docker('exec', id, 'sha256sum', 'world.mjs').slice(0, 16);
+    return { api, stop, bundle };
+  } catch (e) {
+    await stop();
+    throw e;
+  }
+}
+
+export async function serve(db, options = {}) {
+  const origin = options.origin ?? 'http://127.0.0.1:5191';
+  const { api, child, stop, bundle } = await (options.image ? runImage : runLocal)(db, options, origin);
+  try {
+    const metrics = () => fetch(api + '/metrics', { signal: AbortSignal.timeout(6000) }).then((r) => r.json());
+    const session = async (data, cookie) => {
+      const r = await fetch(api + '/world/session', {
+        method: data ? 'POST' : 'GET',
+        headers: { origin, 'Content-Type': 'application/json', ...(cookie ? { cookie } : {}) },
+        body: data ? JSON.stringify(data) : undefined,
+      });
+      return { status: r.status, body: await r.json(), cookie: r.headers.get('set-cookie')?.split(';')[0] };
+    };
+    const create = async (name, place = {}, quests = []) => {
+      const r = await session({ name, invite: options.invite });
+      assert.equal(r.status, 200);
+      const { rows } = await db.connection.query(
+        `UPDATE world_character SET place=place || $1::jsonb,hero=hero || $2::jsonb WHERE hero->>'name'=$3 RETURNING id`,
+        [place, { quests }, name],
+      );
+      assert.equal(rows.length, 1);
+      return { cookie: r.cookie, id: rows[0].id, name };
+    };
+    const connect = async ({ cookie }, receive = () => {}) => {
+      const {
+        body: { v },
+      } = await session(null, cookie);
+      const ws = new WebSocket(api.replace(/^http/, 'ws') + '/world/live?v=' + v, { origin, headers: { cookie } });
+      let seq = 0;
+      const bot = { ws, epochs: 0, frames: 0, up: 0, down: 0, receipts: 0 };
+      ws.on('error', (e) => {
+        bot.error = e;
+      });
+      bot.send = (data) => {
+        if (!bot.epoch || ws.readyState !== WebSocket.OPEN) return;
+        const s = JSON.stringify({ epoch: bot.epoch, seq: ++seq, ...data });
+        bot.up += Buffer.byteLength(s) + (Buffer.byteLength(s) < 126 ? 6 : 8);
+        ws.send(s);
+      };
+      bot.act = (arg, id = 'a-' + (seq + 1)) => bot.send({ op: 'action', arg, id, version: bot.hero.version });
+      ws.on('message', (raw, binary) => {
+        const m = binary ? decodeFrame(raw) : JSON.parse(raw);
+        bot.down += raw.length + (raw.length < 126 ? 2 : 4);
+        if (m.op === 'welcome') {
+          bot.me = m.me;
+          bot.epoch = m.epoch;
+          bot.epochs++;
+          bot.hero = m.hero;
+          seq = 0;
+          delete bot.frame;
+        }
+        if (m.op === 'frame') {
+          bot.frame = m;
+          bot.frames++;
+        }
+        if (m.op === 'hero') {
+          bot.hero = m.hero;
+          bot.receipts++;
+        }
+        if (m.op === 'notice') bot.message = m.message;
+        if (m.op === 'team') bot.team = m;
+        if (m.op === 'ping') bot.send({ op: 'pong', nonce: m.nonce });
+        receive(bot, m);
+      });
+      await once(ws, 'open');
+      await until(() => bot.frame, 'No frame for user');
+      return bot;
+    };
+    async function crash(area) {
+      assert(child, 'Only test host process interruption with local regions');
+      const { regions } = await metrics();
+      const pid = regions[area]?.pid;
+      assert(Number.isSafeInteger(pid));
+      // Only interrupt the exact simulation we spawned for this test.
+      const details = execFileSync('ps', ['-o', 'ppid=,command=', '-p', String(pid)], { encoding: 'utf8' }).trim();
+      assert.equal(Number(details.split(/\s+/)[0]), child.pid);
+      assert(details.endsWith('--region ' + area));
+      process.kill(pid, 'SIGKILL');
+      return pid;
+    }
+    return { api, origin, child, metrics, session, create, connect, crash, stop, bundle };
+  } catch (e) {
+    await stop();
+    throw e;
+  }
+}

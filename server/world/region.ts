@@ -1,0 +1,376 @@
+import { clockMs } from './timing';
+import { randomUUID } from 'node:crypto';
+import { canGreet, craft, flag, requireRule, RuleError, type Area, type Hero } from '../../src/world/build';
+import { equip, Zone, type GateState, type Settlement, type ZoneState } from '../../src/world/zone';
+import { bellRoad, boarding, distance, lakePlaces, origin, places, type Point } from '../../src/world/shore';
+import { greetingClip, greetingTicks, HZ, neutral, type Input, type Request } from '../../src/world/protocol';
+import { gateRank, type Fighter } from '../../src/world/hits';
+import { Interest } from './interest';
+import { encodeFrame } from '../../src/world/wire';
+import type { Account, Checkpoint, Crossing, LocationState, Positions } from './store';
+
+export type Action = Extract<Request, { op: 'action' }>;
+export type Seat = Account & { epoch: string; connected: boolean };
+export type Boot = { area: Area; saved: Checkpoint | null; legacy?: { t: number; state: GateState } | null; limit: number };
+export type Instruction =
+  | { op: 'join'; seats: Seat[]; ticket?: string }
+  | { op: 'presence'; id: string; epoch: string; connected: boolean }
+  | { op: 'update'; id: string; hero: Hero }
+  | { op: 'input'; id: string; seq: number; data: Input }
+  | { op: 'latency'; id: string; ticks: number }
+  | { op: 'sync' | 'remove'; id: string }
+  | { op: 'action'; id: string; request: Action }
+  | { op: 'release'; ticket: string; committed: boolean }
+  | { op: 'pause'; value: boolean }
+  | { op: 'limit'; value: boolean }
+  | { op: 'settled' };
+export type Question =
+  | { op: 'freeze'; ids: string[]; ticket: string }
+  | { op: 'stage'; trip: Crossing; accounts: Account[] }
+  | { op: 'flush' };
+export type Update = { id: string; place: LocationState; max: number; epoch: string; payload?: string | Uint8Array };
+export type RegionEvent =
+  | { op: 'frames'; updates: Update[]; at: number }
+  | { op: 'persist'; at: number; state: ZoneState; tick: number; events: Settlement[]; positions: Positions; blocking: boolean }
+  | { op: 'notice'; id: string; message: string }
+  | { op: 'command'; id: string; request: Action; owner: number; quest?: string; atShrine?: string[] };
+
+export function mutation(action: string, quest?: string) {
+  return (hero: Hero) => {
+    if (!quest) return craft(hero, action === 'lantern' ? 'shrine' : action);
+    requireRule(!hero.quests.includes(action), 'Đã hoàn thành');
+    flag(hero, action);
+    return quest;
+  };
+}
+
+class Actor {
+  interest = new Interest();
+  seq = 0;
+  frozen = '';
+  constructor(
+    public p: Fighter,
+    public owner: number,
+    public epoch: string,
+  ) {}
+  near(point: Point, reach = 6) {
+    return distance(this.p, point) <= reach;
+  }
+  location(zone: Zone, now = Date.now()): LocationState {
+    const p = this.p;
+    const time = (t: number) => (t > zone.t ? now + Math.ceil(((t - zone.t) * 1000) / HZ) : 0);
+    return {
+      area: zone.area,
+      x: p.x,
+      z: p.z,
+      hp: p.hp,
+      owner: this.owner,
+      readyAt: time(p.dead),
+      auto: p.auto,
+      until: { dash: time(p.dash), cast: time(p.cast), cool: time(p.cool), combat: time(p.combat) },
+    };
+  }
+}
+
+/** A region alone advances its fighters, enemies and clocks. It cannot grant currency or write to the database. */
+export class Region {
+  readonly zone: Zone;
+  private actors = new Map<string, Actor>();
+  private staged = new Map<string, Crossing>();
+  private paused = false;
+  private limited = false;
+  private waiting = false;
+  private stopped = false;
+  private tickCount = 0;
+  private readonly limit: number;
+  constructor(
+    boot: Boot,
+    private emit: (event: RegionEvent) => void,
+  ) {
+    const { saved, area, legacy } = boot;
+    this.limit = boot.limit;
+    this.zone = saved ? Zone.resume(saved.state, saved.t) : new Zone(area, randomUUID());
+    if (!saved && legacy && area === 'shore') {
+      this.zone.t = legacy.t;
+      this.zone.restoreGate(legacy.state);
+    }
+  }
+  private join(seat: Seat) {
+    const { id, hero, place, connected, epoch } = seat,
+      z = this.zone;
+    if (place.area !== z.area) throw Error('Wrong area');
+    const p = z.join(id, hero, place);
+    const a = new Actor(p, place.owner, epoch);
+    this.actors.set(id, a);
+    p.hp = Math.min(p.max, place.hp);
+    p.session = connected;
+    p.auto = place.auto ?? true;
+    const now = Date.now();
+    const remaining = (until: number) => Math.max(0, Math.ceil(((until - now) * HZ) / 1000));
+    if (p.hp <= 0) p.dead = z.t + Math.max(1, remaining(place.readyAt));
+    for (const k of ['dash', 'cast', 'cool', 'combat'] as const) p[k] = z.t + remaining(place.until?.[k] ?? 0);
+  }
+  private checkpoint() {
+    const z = this.zone;
+    const events = z.settlements.splice(0);
+    const blocking = events.some((e) => !!e.gate);
+    this.waiting ||= blocking;
+    const positions: Positions = [];
+    for (const [id, c] of this.actors) if (!c.frozen) positions.push([id, c.location(z)]);
+    this.emit({ op: 'persist', at: clockMs(), state: z.snapshot(), tick: z.t, events, positions, blocking });
+  }
+  ask(q: Question): Positions {
+    const z = this.zone;
+    if (q.op === 'flush') {
+      this.stopped = true;
+      this.checkpoint();
+      return [];
+    }
+    requireRule(!this.stopped && !this.paused && !this.waiting, 'Đang lưu thế giới, xin chờ');
+    if (q.op === 'stage') {
+      const { trip, accounts } = q;
+      const now = Date.now();
+      let held = 0;
+      for (const [k, v] of this.staged) {
+        if (v.expires <= now) this.staged.delete(k);
+        else held += v.seats.length;
+      }
+      requireRule(
+        trip.to === z.area && trip.expires > now && this.actors.size + held + trip.seats.length <= this.limit,
+        'Không đủ chỗ cho nhóm',
+      );
+      requireRule(
+        trip.seats.every(
+          ([id, place]) =>
+            !this.actors.has(id) &&
+            accounts.some(
+              (a) =>
+                a.id === id && a.place.area === trip.from && a.place.owner === place.owner && a.hero.quests.includes('ferry'),
+            ),
+        ),
+        'Điểm lưu không hợp lệ',
+      );
+      // A staged party has no simulated avatar, input channel or frame until the database grants ownership.
+      this.staged.set(trip.ticket, trip);
+      return [];
+    }
+    const party = q.ids.map((id) => this.actors.get(id));
+    requireRule(
+      party.every(
+        (c) =>
+          c &&
+          c.p.session &&
+          !c.frozen &&
+          !c.p.dead &&
+          boarding(c.p, z.area, c.p.hero.quests.includes('ferry'), c.p.combat > z.t) === 'ready',
+      ),
+      'Cả nhóm cần đủ ba đèn, ở cạnh thuyền và ngoài giao tranh',
+    );
+    return party.map((member) => {
+      const c = member!;
+      c.frozen = q.ticket;
+      c.p.input = neutral();
+      z.remove(c.p.id);
+      return [c.p.id, c.location(z)];
+    });
+  }
+  handle(m: Instruction) {
+    const z = this.zone;
+    if (m.op === 'join') {
+      if (m.ticket) this.staged.delete(m.ticket);
+      for (const seat of m.seats) this.join(seat);
+      return;
+    }
+    if (m.op === 'pause') {
+      this.paused = m.value;
+      if (this.paused)
+        for (const { p } of this.actors.values()) {
+          p.input = neutral();
+          p.slashUntil = p.castUntil = -1;
+          p.lastInput = z.t - HZ;
+        }
+      return;
+    }
+    if (m.op === 'limit') {
+      this.limited = m.value;
+      return;
+    }
+    if (m.op === 'settled') {
+      this.waiting = false;
+      return;
+    }
+    if (m.op === 'release') {
+      this.staged.delete(m.ticket);
+      for (const [id, c] of this.actors)
+        if (c.frozen === m.ticket) {
+          if (m.committed) this.actors.delete(id);
+          else {
+            c.frozen = '';
+            z.people.set(id, c.p);
+            c.interest.clear();
+          }
+        }
+      return;
+    }
+    const c = this.actors.get(m.id);
+    if (!c) return;
+    const p = c.p;
+    if (m.op === 'remove') {
+      z.remove(m.id);
+      this.actors.delete(m.id);
+    } else if (m.op === 'presence') {
+      c.epoch = m.epoch;
+      c.seq = 0;
+      c.interest.clear();
+      p.session = m.connected;
+      p.input = neutral();
+      if (!m.connected && !c.frozen) this.checkpoint();
+    } else if (m.op === 'update') {
+      if (p.hero.version < m.hero.version) equip(p, m.hero);
+    } else if (m.op === 'sync') c.interest.clear();
+    else if (m.op === 'latency') p.latency = m.ticks;
+    else if (!c.frozen && !this.stopped && !this.paused && !this.waiting && p.session) {
+      if (m.op === 'input') {
+        const d = m.data;
+        p.input = { x: d.x, z: d.z, keys: p.input.keys | d.keys };
+        p.lastInput = z.t;
+        c.seq = m.seq;
+      } else if (m.op === 'action' && m.request.epoch === c.epoch) {
+        try {
+          this.action(c, m.request);
+        } catch (e) {
+          if (!(e instanceof RuleError)) throw e;
+          this.emit({ op: 'notice', id: p.id, message: e.message });
+        }
+      }
+    }
+  }
+  private action(c: Actor, d: Action) {
+    const { p } = c,
+      z = this.zone,
+      arg = d.arg;
+    const note = (message: string) => this.emit({ op: 'notice', id: p.id, message });
+    if (arg === 'revive' || arg === 'stone') {
+      requireRule(z.respawn(p, arg === 'stone'), 'Chưa thể hồi sinh');
+      this.checkpoint();
+      return;
+    }
+    requireRule(!p.dead, 'Hãy hồi sinh trước');
+    if (arg === 'train') {
+      requireRule(z.area === 'shore' && c.near(places.dummy, 3), 'Đến gần hình nhân');
+      p.train = z.t + HZ * 30;
+      p.hp = Math.min(p.max, 90);
+      note('Tập 30 giây · chém khi vòng đỏ khép lại');
+      return;
+    }
+    requireRule(z.t >= p.combat, 'Hãy thoát giao tranh trước');
+    const h = p.hero;
+    if (arg === 'salute') {
+      requireRule(canGreet(h.xp), 'Thi lễ mở ở cấp 8');
+      requireRule(z.t >= p.greetAt && z.t >= p.free && z.t >= p.endDash, 'Hãy đợi một nhịp');
+      p.greetAt = z.t + 4 * HZ;
+      p.anim = greetingClip;
+      p.until = z.t + greetingTicks;
+      return;
+    }
+    if (arg === 'bell-dock' || arg === 'bell-shrine') {
+      const road = bellRoad(z.area, p, h.quests);
+      requireRule(road?.action === arg, 'Gióng chuông rồi đến gần Miếu cổ hoặc Bến tuyết');
+      p.x = road.target.x;
+      p.z = road.target.z;
+      this.checkpoint();
+      note('Lối tắt · ' + road.target.label);
+      return;
+    }
+    if (z.area === 'shore') {
+      if (arg === 'bridge-home') {
+        requireRule(c.near(places.bridge) && h.quests.includes('bridge'), 'Chưa mở cầu trúc');
+        Object.assign(p, origin);
+        p.hp = p.max;
+        p.souls = 0;
+        this.checkpoint();
+        return;
+      }
+      if (arg === 'summon') {
+        requireRule(c.near(places.boss) && h.quests.includes('lake'), 'Cần kích chuông ở Miếu cổ');
+        requireRule(z.summon(p.id), 'Thạch Vệ đang thức hoặc chưa hồi');
+        this.checkpoint();
+        return;
+      }
+    }
+    const stone = c.near(places.shrine, 8);
+    const quest = (ok: boolean, msg: string) => {
+      requireRule(ok && !h.quests.includes(arg), 'Chưa đủ điều kiện');
+      return msg;
+    };
+    let message: string | undefined;
+    if (z.area === 'lake') message = quest(arg === 'lake' && c.near(lakePlaces.shrine), 'Đã mở lối tắt · Miếu cổ ↔ Bến tuyết');
+    else if (arg === 'shrine') message = quest(stone, 'Đã lưu bia hồi sinh');
+    else if (arg === 'bridge') message = quest(c.near(places.bridge), 'Đã hạ cầu trúc');
+    else if (arg === 'bamboo') message = quest(c.near(places.grove) && h.quests.includes('bridge'), 'Đèn thứ nhất · Phá Quỷ Môn');
+    else if (arg === 'ferry')
+      message = quest(c.near(places.ferry, 4) && h.quests.includes('gate'), 'Đủ ba đèn · Có thể sang Băng Hồ');
+    else requireRule(c.near(places.forge, 12) || (stone && !h.rootKnown && ['focus', 'pursuit'].includes(arg)), 'Trở về lò rèn');
+    const atShrine =
+      arg === 'lake'
+        ? [...this.actors.values()]
+            .filter((a) => a !== c && a.p.session && a.p.hp > 0 && !a.p.dead && !a.frozen && a.near(lakePlaces.shrine, 8))
+            .map((a) => a.p.id)
+        : undefined;
+    this.emit({ op: 'command', id: p.id, owner: c.owner, request: d, quest: message, atShrine });
+  }
+  step() {
+    if (this.paused || this.stopped || this.waiting) return;
+    const z = this.zone;
+    this.tickCount++;
+    if (z.area === 'lake') z.winter = Math.floor(Date.now() / 3600000) % 2 === 0;
+    if (!z.people.size && z.gate.phase === 'ready') {
+      z.t++;
+      return;
+    }
+    const previous = z.gate,
+      { phase, layer } = previous,
+      deaths = z.deaths;
+    z.step();
+    if (phase === 'fight' && z.gate.phase === 'rest') {
+      const won = z.t < previous.end;
+      for (const [id, c] of this.actors) {
+        const mark = previous.marks[id];
+        if (c.frozen || !c.p.session || (!mark && !c.near(places.gate, 24)) || (won && gateRank(mark, z.t))) continue;
+        const message = !won
+          ? 'Hết giờ · Quỷ Môn chưa vỡ'
+          : mark?.beats.length
+            ? 'Quá 45 giây chưa góp công · Lần sau hãy đánh tới khi cổng vỡ'
+            : 'Chưa có công · Đánh cổng hoặc đỡ đòn quái giữ cửa';
+        this.emit({ op: 'notice', id, message });
+      }
+    }
+    if (
+      z.settlements.length ||
+      phase !== z.gate.phase ||
+      layer !== z.gate.layer ||
+      deaths !== z.deaths ||
+      this.tickCount % (phase === 'fight' ? HZ : HZ * 10) === 0
+    )
+      this.checkpoint();
+    const early = this.tickCount % 4 !== 0;
+    if (this.waiting || (early && !z.urgent.size)) return;
+    const at = clockMs(),
+      now = Date.now(),
+      updates: Update[] = [];
+    for (const [id, c] of this.actors) {
+      if (c.frozen || (early && !z.urgent.has(id))) continue;
+      const p = c.p;
+      if (!p.session && this.tickCount % HZ !== 0) continue;
+      updates.push({
+        id,
+        epoch: c.epoch,
+        place: c.location(z, now),
+        max: p.max,
+        payload: p.session ? encodeFrame(c.interest.frame(z, p, c.seq, this.limited, early)) : undefined,
+      });
+    }
+    if (updates.length && !this.waiting) this.emit({ op: 'frames', updates, at });
+    if (!early) z.events.length = 0;
+  }
+}

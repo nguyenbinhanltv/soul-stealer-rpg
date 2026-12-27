@@ -113,7 +113,7 @@ export class Ribbons {
   private rungs = 0;
   private warm = false;
 
-  constructor(ctx: RenderContext, uniforms: Record<string, IUniform>, strip?: Strip) {
+  constructor(ctx: Pick<RenderContext, 'scene'>, uniforms: Record<string, IUniform>, strip?: Strip) {
     const { name, order, most, uniforms: own, fragment } = strip ?? { name: 'ribbons', order: ORDER.ribbon, most: 4800, uniforms: {}, fragment: FRAGMENT };
     this.most = most;
     this.data = new Float32Array(most * STRIDE);

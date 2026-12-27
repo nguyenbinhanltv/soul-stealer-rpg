@@ -13,6 +13,11 @@ const SURFACES: Record<string, { rim: number; detail: number }> = {
   M_Leaf: { rim: 0.4, detail: 0 },
 };
 
+export function stageSurface(template: MeshStandardMaterial, env: RenderContext['env']) {
+  const { rim, detail } = SURFACES[template.name] ?? { rim: 0.3, detail: 0.4 };
+  return stylize(template.clone(), env, { rim, detail, snow: true, wet: true });
+}
+
 export function createDiorama(ctx: RenderContext): SceneSystem {
   const { env, scene } = ctx;
   const group = new Group();
@@ -32,8 +37,7 @@ export function createDiorama(ctx: RenderContext): SceneSystem {
     const template = o.material as MeshStandardMaterial;
     let material = materials.get(template.name);
     if (!material) {
-      const { rim, detail } = SURFACES[template.name] ?? { rim: 0.3, detail: 0.4 };
-      material = stylize(template.clone(), env, { rim, detail, snow: true, wet: true });
+      material = stageSurface(template, env);
       materials.set(template.name, material);
     }
     let parts = batches.get(material);

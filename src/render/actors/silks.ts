@@ -159,7 +159,7 @@ export class Silks {
   private readonly now = { value: 0 };
   private readonly lit: IUniform<Vector3> = { value: new Vector3() };
 
-  constructor(ctx: RenderContext) {
+  constructor(ctx: Pick<RenderContext, 'scene' | 'env'>) {
     this.batch = new LiveBatch(ctx.scene, {
       name: 'silks',
       shape: new PlaneGeometry(1, 1, 2, 22),

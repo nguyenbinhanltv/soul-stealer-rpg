@@ -1,13 +1,14 @@
 // Headless browser check. Loads the production build in Chromium with real
 // WebGL, plays it through the keyboard, takes screenshots, and fails on any
 // console error or warning, page error, failed request or leaked GPU resource.
-// Fifty-two parts play side by side, a few at a time, each on a page of its own; the
+// Parts play side by side, a few at a time, each on a page of its own; the
 // frame rate is measured afterwards, when nothing else is running. The part `sharp`
 // draws four of the same scenes at twice the pixel density. It has to be asked for, and
 // it judges only next to another build, because what else runs on a machine changes daily.
 //
 //   pnpm verify:web                      checks dist/ (run pnpm build first)
 //   pnpm verify:web --url http://host    checks a running deployment
+//   pnpm verify:web --part speed --quality medium   fixes the graphics preset at startup and records title loads
 //   pnpm verify:web --part speed         plays only this part, or several with commas between them: fight, powers, formations, counters, relics, toads, spiders, ghosts, issen, iaido, forms, hurl, turning, parry, halves, bonds, oath, scars, gamepad, point, picture, toll, last, guard, myriad, gate, grove, ferry, ordeal, music, kills, ride, record, duel, crane, entrance, summer, beyond, siege, arms, daily, settings, keys, late, boss, rival, dragon, giant, fox, omens, screens, ladder, speed or sharp
 //   pnpm verify:web --against <build>    adds `sharp`, which fails if a scene takes 10 % longer than in the other build: a dist folder or an address
 //   pnpm verify:web --software           for machines without a graphics card: a small window, low quality, more patience, no verdict on speed
@@ -22,8 +23,10 @@ import { preview } from 'vite';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const { values } = parseArgs({
-  options: { url: { type: 'string' }, out: { type: 'string' }, part: { type: 'string' }, against: { type: 'string' }, software: { type: 'boolean' }, patience: { type: 'string' }, width: { type: 'string' }, height: { type: 'string' }, dpr: { type: 'string' } },
+  options: { url: { type: 'string' }, out: { type: 'string' }, part: { type: 'string' }, against: { type: 'string' }, software: { type: 'boolean' }, patience: { type: 'string' }, width: { type: 'string' }, height: { type: 'string' }, dpr: { type: 'string' }, quality: { type: 'string' } },
 });
+if (values.quality !== undefined && !['low', 'medium', 'high'].includes(values.quality)) throw Error('Expected --quality low, medium or high');
+if (values.software && values.quality && values.quality !== 'low') throw Error('--software requires low quality');
 const OUT = resolve(ROOT, values.out ?? 'artifacts/verify');
 const MAX_DRAW_CALLS = 400;
 /** Pages that play at the same time. With more of them each one crawls, and what depends on the right moment fails. */
@@ -188,6 +191,9 @@ async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1),
       return getProgramInfoLog.call(this, program);
     };
   });
+  if (values.quality) await page.addInitScript((quality) => {
+    localStorage.setItem('hon-kiem.settings', JSON.stringify({ version: 1, chosen: { quality, adaptive: false } }));
+  }, values.quality);
   const loadStart = Date.now();
   await page.goto(new URL('?automation', url).href, { waitUntil: 'load' });
   if (values.software) {
@@ -199,6 +205,15 @@ async function open({ from = browser, url = base, dpr = Number(values.dpr ?? 1),
   const failure = await page.evaluate(() => window.__HON_KIEM__.hud.get().error);
   if (failure) throw new Error(`the game reported: ${failure}`);
   const loadMs = Date.now() - loadStart;
+  if (values.quality) {
+    const start = await page.evaluate(() => {
+      const resources = performance.getEntriesByType('resource');
+      const models = resources.filter((e) => e.name.includes('.glb?'));
+      return { quality: window.__HON_KIEM__.hud.get().settings.quality, models: models.length, bytes: resources.reduce((sum, e) => sum + e.transferSize, 0) };
+    });
+    if (start.quality !== values.quality) throw Error(`Expected ${values.quality} but loaded ${start.quality}`);
+    (report.loads ??= []).push({ build: url === base ? 'current' : 'reference', dpr, loadMs, ...start });
+  }
   // The rest of the models follow behind the title. A build from before that has them all by now.
   await until((_, api) => api.app.complete !== false, undefined, 60_000);
   report.gpu ??= await page.evaluate(() => {
@@ -1207,6 +1222,8 @@ async function playPicture(game) {
   await until((state, _, then) => state.time > then, at);
   check('and the run goes on from where it was, with nothing left behind', paused === 'paused' && (await screen()) === 'playing' && after.textures <= before.textures + 1, `${before.textures} textures, then ${after.textures}`);
   await thaw();
+  // The ink seal is a 2D canvas. React keeps it mounted through the exit fade.
+  await page.locator('.picture__seal').waitFor({ state: 'detached', timeout: 3000 });
   await dispose(game, 'the picture');
 }
 
@@ -1443,13 +1460,17 @@ async function playScars(game) {
   await thaw();
   await since(6);
   await shoot('scars-cold');
-  const calls = await page.evaluate(() => window.__HON_KIEM__.app.ctx.scene.getObjectByName('vfx.scars').geometry.instanceCount);
+  const scars = await page.evaluate(() => {
+    const { geometry } = window.__HON_KIEM__.app.ctx.scene.getObjectByName('vfx.scars');
+    return { capacity: geometry.attributes.aPlace.count, drawn: geometry.instanceCount };
+  });
   await thaw();
   await since(23);
   await thaw();
   await page.waitForTimeout(200);
   const after = await lies();
-  check('scars cool, stay for a while and wear away', calls === 48 && !after);
+  // RingBatch draws the written prefix. One real cut and the five events above fill six slots.
+  check('scars cool, stay for a while and wear away', scars.capacity === 48 && scars.drawn === 6 && !after, JSON.stringify({ ...scars, after }));
   await dispose(game, 'the scars');
 }
 
@@ -3968,10 +3989,9 @@ async function playKills(game) {
   await until((state) => state.wave.remaining === 1, undefined, 90_000);
   await face(0);
   await strike();
-  await freezeWhen((state) => state.wave.phase === 'intermission', undefined, 5_000);
-  await thaw();
-  await page.waitForTimeout(140);
-  await page.evaluate(() => void (window.__HON_KIEM__.app.frozen = true));
+  // The camera uses real time while the simulation is frozen. Let the recorder see
+  // the approach before freezing for the picture at the start of the close-up.
+  await freezeWhen((state, { app }) => state.wave.phase === 'intermission' && app.rig.parting.age >= 0.2, undefined, 5_000);
   await shoot('last-of-wave');
   await thaw();
   await page.waitForTimeout(1500);
@@ -4589,7 +4609,9 @@ async function playWind(game) {
   // --- The whirl -----------------------------------------------------------------------------------------
   await page.evaluate(() => void Object.assign(window.__HON_KIEM__.sim.state.whirls[0], { x: 2.4, z: 1, px: 2.4, pz: 1, heading: 1, sways: 0, age: 0.5, left: 12 }));
   await stand(0.4, 1, Math.PI / 2);
-  await foes([['husk', 5.2, 0.6], ['husk', 6.4, 1.6], ['kasa', 7.2, 0.4], ['brute', 9, 1.8]]);
+  // Side by side so the first husk cannot knock down the second before the
+  // whirl reaches it. The hurl test covers that collision and its recovery.
+  await foes([['husk', 5.2, 0.05], ['husk', 5.2, 2.15], ['kasa', 7.2, 0.4], ['brute', 9, 1.8]]);
   await freezeWhen(({ whirls }) => whirls[0]?.age > 1);
   await shoot('whirl-idle');
   await thaw();
@@ -5388,7 +5410,9 @@ async function playSettings(game) {
 async function playKeys(game) {
   const { page, until, shoot } = game;
   const upright = await open({ phone: [390, 844] });
-  const row = (name) => page.locator('.keys__one', { hasText: name });
+  const keyList = page.locator('.settings__part').filter({ has: page.locator('.keys') });
+  const keyStatus = keyList.getByRole('status');
+  const row = (name) => keyList.locator('.keys__one', { hasText: name });
   const cap = async (name) => (await row(name).locator('.key').textContent()).trim();
   const chosen = async () => JSON.stringify(Object.entries(await page.evaluate(() => window.__HON_KIEM__.hud.get().settings.keys)).sort());
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -5400,10 +5424,10 @@ async function playKeys(game) {
   await shoot('keys-ask');
   await page.keyboard.press('KeyE');
   await until((_, api) => api.hud.get().settings.keys.dash === 'KeyE');
-  check('a key that is in use changes places with the old one', (await cap('Dash')) === 'E' && (await cap('Volley')) === 'Space' && /Volley is on Space/.test(await page.locator('.settings [role="status"]').textContent()), await chosen());
+  check('a key that is in use changes places with the old one', (await cap('Dash')) === 'E' && (await cap('Volley')) === 'Space' && /Volley is on Space/.test(await keyStatus.textContent()), await chosen());
   await row('Formation').click();
   await page.keyboard.press('KeyM');
-  const refused = await page.locator('.settings [role="status"]').textContent();
+  const refused = await keyStatus.textContent();
   const quiet = await page.evaluate(() => window.__HON_KIEM__.hud.get().settings.sound);
   await page.keyboard.press('Escape');
   check('a key that menus need is refused, and Escape keeps the old one without closing the page', /taken/.test(refused) && quiet === 'full' && (await cap('Formation')) === 'C' && (await page.locator('.settings').isVisible()));

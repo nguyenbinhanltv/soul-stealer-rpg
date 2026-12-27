@@ -131,7 +131,7 @@ check_access() {
 
 # --- Checks -----------------------------------------------------------------------
 
-# Every version brings its own check: an older one has fewer models, or no leaderboard.
+# Every version brings its own check. Earlier releases may have fewer models or no world.
 own_check() {
   local commit
   commit="$(kube -n "$NAMESPACE" get deployment "$APP" -o 'jsonpath={.spec.template.spec.containers[0].image}' | sed 's/.*://')"
@@ -144,6 +144,12 @@ own_check() {
 }
 
 CHECK=''
+has_world() {
+  local image
+  image="$(kube -n "$NAMESPACE" get deployment "$APP-world" --ignore-not-found -o 'jsonpath={.spec.template.spec.containers[0].image}')" || return 2
+  [ -n "$image" ]
+}
+
 check_service() {
   local port log
   own_check
@@ -159,12 +165,26 @@ check_service() {
   kill "$FORWARD" 2>/dev/null || true
   wait "$FORWARD" 2>/dev/null || true
   FORWARD=''
+  if has_world; then
+    kube -n "$NAMESPACE" rollout status deployment/"$APP-world" --timeout=15s || return 1
+  elif [ "$?" != 1 ]; then
+    return 1
+  fi
   return $result
 }
 
 # Reports only: DNS and certificates live outside the cluster, so they never undo a rollout.
 check_domain() {
   local scheme code
+  if has_world; then
+    curl -fsS --max-time 20 "https://$DOMAIN/world/session" | node -e '
+      const s = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+      if (s.name !== null || s.invite !== true || !Number.isSafeInteger(s.v) || s.v < 1) process.exit(1);
+      console.log("ok   world session, invite required, protocol " + s.v);
+    ' || return 1
+  elif [ "$?" != 1 ]; then
+    return 1
+  fi
   for scheme in https http; do
     code="$(curl -s -o /dev/null -m 15 -w '%{http_code}' "$scheme://$DOMAIN/healthz" || true)"
     if [ "$code" = 200 ]; then say "ok   $scheme://$DOMAIN is live"; return 0; fi
@@ -216,6 +236,7 @@ release() {
   manifest="$(git -C "$ROOT" show "$commit:deploy/k3s/app.yaml" | sed "s/IMAGE_TAG/$commit/")"
   case "$manifest" in *"namespace: $NAMESPACE"*) ;; *) die "version ${commit:0:12} belongs to another namespace than $NAMESPACE" ;; esac
   case "$manifest" in *"$commit-board"*) image_exists "$commit-board" ;; esac
+  case "$manifest" in *"$commit-world"*) image_exists "$commit-world" ;; esac
   case "$manifest" in *"/$APP:$commit"*) ;; *) die 'deploy/k3s/app.yaml has no IMAGE_TAG to replace' ;; esac
   tree="$(printf '100644 blob %s\t%s.yaml\n' "$(printf '%s\n' "$manifest" | git -C "$ROOT" hash-object -w --stdin)" "$APP" | git -C "$ROOT" mktree)"
   fetch_branch
@@ -230,16 +251,16 @@ release() {
 # --- Releases -----------------------------------------------------------------------
 
 need_application() {
-  kube -n argocd get application "$APP" >/dev/null 2>&1 ||
+  kube -n argocd get applications.argoproj.io "$APP" >/dev/null 2>&1 ||
     die "Argo CD does not know this game yet. Run: kubectl apply -f deploy/k3s/argocd-application.yaml"
 }
 
 # Waits until Argo CD runs the tip of the branch.
 follow() {
   local state='' last='' failing=0
-  kube -n argocd annotate application "$APP" argocd.argoproj.io/refresh=normal --overwrite >/dev/null
+  kube -n argocd annotate applications.argoproj.io "$APP" argocd.argoproj.io/refresh=normal --overwrite >/dev/null
   for _ in $(seq 1 100); do
-    state="$(kube -n argocd get application "$APP" -o 'jsonpath={.status.sync.revision} {.status.sync.status} {.status.health.status}' 2>/dev/null || true)"
+    state="$(kube -n argocd get applications.argoproj.io "$APP" -o 'jsonpath={.status.sync.revision} {.status.sync.status} {.status.health.status}' 2>/dev/null || true)"
     if [ "$state" = "$TIP Synced Healthy" ]; then say "ok   Argo CD: ${state#* }"; return 0; fi
     if [ "$state" != "$last" ]; then say "     Argo CD: ${state#* }"; last="$state"; fi
     # The state of the version before can linger for a moment, so one look is not enough.
@@ -291,8 +312,9 @@ rollback() {
 
 status() {
   need_access
-  kube -n argocd get application "$APP"
-  kube -n "$NAMESPACE" get deployment,pods,service,ingress -l "app=$APP" -o wide
+  kube -n argocd get applications.argoproj.io "$APP"
+  kube -n "$NAMESPACE" get deployment,pods,service,ingress -l "app in ($APP,$APP-world)" -o wide
+  if has_world; then kube -n "$NAMESPACE" get clusters.postgresql.cnpg.io "$APP-db"; fi
 }
 
 case "${1:-}" in

@@ -118,7 +118,7 @@ const KNEELS = 0.72;
 const TATTERED = 0.16;
 
 /** The body of a kind, which others may borrow. */
-export const shapeOf = (ctx: RenderContext, kind: CrowdKind) => new Shape(ctx.assets, kind, familyOf(kind) === 'pierce' ? { ...RIMS, M_Cloth: PAPER } : RIMS);
+export const shapeOf = (ctx: Pick<RenderContext, 'assets'>, kind: CrowdKind) => new Shape(ctx.assets, kind, familyOf(kind) === 'pierce' ? { ...RIMS, M_Cloth: PAPER } : RIMS);
 
 /** What all enemies of one kind share. */
 export class Species {
