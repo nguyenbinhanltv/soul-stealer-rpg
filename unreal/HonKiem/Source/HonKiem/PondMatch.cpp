@@ -65,7 +65,7 @@ bool FPondMatch::Start(bool Automatic)
     Title.reset();
     if (Ribbons) Ribbons->Clear();
     if (Pieces) Pieces->Clear();
-    TitleRemainder = TitleSeconds = TitleElapsed = 0;
+    TitleRemainder = TitleElapsed = 0;
     if (FirstWave)
     {
         Session = hk::SpringRun(12345);
@@ -73,7 +73,11 @@ bool FPondMatch::Start(bool Automatic)
     }
     else Round.Restart(12345, {-1.8, 5}, {2.4, 6.5}, Automatic);
     Feeling = {};
+    const auto LastView = Lens.Shot;
+    const auto ClockTime = Lens.DisplayTime;
     Lens = {};
+    Lens.Shot = LastView;
+    Lens.DisplayTime = ClockTime;
     Frame = {};
     const auto Scale = Clock.ImpactScale;
     const bool Slow = Clock.SlowFinish;
@@ -211,7 +215,7 @@ bool FPondMatch::DrawHero(double Dt)
     return Motion.Update(Dt, Act, Facing, Moved);
 }
 
-bool FPondMatch::ShowTitle(double Dt, double Seconds)
+bool FPondMatch::ShowTitle(double Dt)
 {
     // The title runs its own blade display and idle pose. Leave the prepared
     // match at tick zero, with the same actor IDs, RNG and attack clock.
@@ -225,7 +229,6 @@ bool FPondMatch::ShowTitle(double Dt, double Seconds)
         for (auto* Foe : Foes) Foe->Mesh->SetVisibility(false, true);
     }
     TitleElapsed = FMath::Clamp(Dt, 0.0, 0.1);
-    TitleSeconds = Seconds;
     TitleRemainder += TitleElapsed;
     while (TitleRemainder >= hk::TickSeconds)
     {
@@ -276,10 +279,10 @@ bool FPondMatch::DrawBlades(double Dt)
     // Stage and BladeView see the preceding camera. The web title shot
     // has not snapped to the play shot yet on the first update.
     auto Camera = Source(Eye * 0.01);
-    if (Lens.Time == 0)
+    if (!Lens.Shot.Ready)
     {
         const double Flat = 8.2 * FMath::Cos(0.075);
-        const double Yaw = 0.42 + FMath::Sin(TitleSeconds * 0.11) * 0.35;
+        constexpr double Yaw = 0.42;
         Camera = {Flat * FMath::Sin(Yaw), 1.62 + 8.2 * FMath::Sin(0.075), Flat * FMath::Cos(Yaw)};
     }
     const FVector Bearer = FMath::Lerp(Prior, Position(Round.Hero.Pose), Alpha) * 0.01;

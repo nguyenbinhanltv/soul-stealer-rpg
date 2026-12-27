@@ -18,6 +18,7 @@ public:
     bool Poll(APondController& Controls, FPondMatch& Match, UPondAudio& Audio);
     void Present(const FPondMatch& Match, double Delta);
     void Pad(const FKey& Key);
+    bool Ready() const { return bReady; }
 
 private:
     TSharedPtr<FPondSurface> Surface;

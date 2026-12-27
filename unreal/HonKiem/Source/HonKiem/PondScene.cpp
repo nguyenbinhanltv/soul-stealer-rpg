@@ -257,21 +257,11 @@ void APondScene::CalcCamera(float DeltaTime, FMinimalViewInfo& View)
     double Roll;
     const FPondLens Base;
     if (Match) Match->DisplayAspect = Aspect;
-    View.OffCenterProjectionOffset = FVector2D::ZeroVector;
-    if (Match && Match->Intro)
-    {
-        // src/render/camera.ts TITLE. Keep the eye inside the lantern ring.
-        const double Narrow = FMath::Clamp((1.45 - Aspect) / (1.45 - 0.46), 0.0, 1.0);
-        const double Slope = FMath::Tan(FMath::DegreesToRadians(16.0 + Narrow * 10));
-        View.FOV = static_cast<float>(2 * FMath::RadiansToDegrees(FMath::Atan(Aspect * Slope)));
-        View.OffCenterProjectionOffset.X = Aspect > 1.2 ? -0.26 : 0;
-        const double Yaw = 0.42 + FMath::Sin(GetWorld()->GetTimeSeconds() * 0.11) * 0.35;
-        const double Flat = FMath::Cos(0.075) * 820;
-        Focus = FVector(0, 0, 162);
-        Eye = Focus + FVector(FMath::Sin(Yaw) * Flat, FMath::Cos(Yaw) * Flat, FMath::Sin(0.075) * 820);
-        Roll = 0;
-    }
-    else (Match ? Match->Lens : Base).Frame(Aspect, Eye, Focus, Roll, View.FOV);
+    if (Match && Match->Intro && !Match->Lens.Shot.Ready)
+        Match->Lens.Shot.Update(hk::PondView::Title, Aspect, 0, 0, {}, {}, false, 0);
+    const auto& Camera = Match ? Match->Lens : Base;
+    Camera.Frame(Aspect, Eye, Focus, Roll, View.FOV);
+    View.OffCenterProjectionOffset = FVector2D(-Camera.Shot.Aside, 0);
     View.Location = WorldPoint(Eye);
     View.Rotation = (WorldPoint(Focus) - View.Location).Rotation();
     View.Rotation.Roll = Roll;
