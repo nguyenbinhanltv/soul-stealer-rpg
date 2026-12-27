@@ -13,5 +13,6 @@ struct FPondLens
     int32 Tick = 0;
 
     void Update(const FPondMatch& Game, double Seconds);
+    void Axes(double Aspect, FVector& Right, FVector& Up, FVector& Ahead) const;
     void Frame(double Aspect, FVector& At, FVector& Target, double& Roll, float& Fov) const;
 };

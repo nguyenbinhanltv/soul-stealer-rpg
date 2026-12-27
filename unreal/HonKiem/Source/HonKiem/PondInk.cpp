@@ -86,7 +86,9 @@ bool FPondInk::Setup(AActor* Owner, USceneComponent* Arena)
     Showers.Reserve(24);
     Marks.Reserve(4);
     Strokes.Reserve(18);
-    return Arcs.Setup(Owner, Arena, TEXT("/Game/PondInk/PondArc.PondArc"), 9) &&
+    return Fire.Setup(Owner, Arena, TEXT("/Game/PondFlame/Fire.Fire"), 8) &&
+        Pools.Setup(Owner, Arena, TEXT("/Game/PondFlame/Fire.Fire"), 2) &&
+        Arcs.Setup(Owner, Arena, TEXT("/Game/PondInk/PondArc.PondArc"), 9) &&
         Sectors.Setup(Owner, Arena, TEXT("/Game/PondInk/PondSector.PondSector"), 1) &&
         Aim.Setup(Owner, Arena, TEXT("/Game/PondInk/PondSpark.PondSpark"), 3) &&
         Sparks.Setup(Owner, Arena, TEXT("/Game/PondInk/PondSpark.PondSpark"), 10);
@@ -300,6 +302,7 @@ void FPondInk::Update(const FPondMatch& Match)
     Telegraphs(Match);
     DrawLock(Match, Now - Previous);
     DrawHits();
+    DrawFire(Match);
     for (const auto& Soul : Match.Round.Souls)
     {
         const FVector At(Soul.X, Soul.Z, Soul.Y);

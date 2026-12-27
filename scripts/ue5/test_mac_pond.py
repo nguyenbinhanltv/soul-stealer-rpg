@@ -41,11 +41,15 @@ class PondLaunchTests(unittest.TestCase):
         result = ('[0]LogTemp: Display: Pond wave tick 2615 kills 71 points 815 hp 129.5 souls 90 '
                   'fan 4 rng 1375498773 draws 1260 wisps 2 passed 1\n')
         petals = '[0]LogTemp: Display: Pond lotus vertices 4347 indices 19872 seals 12 signs 12 sockets 1\n'
-        log = petals + rows + result
+        fire = ('LogTemp: Display: Pond fire tick 1749 out 1 returned 0 vertices 6 ground 4\n'
+                'LogTemp: Display: Pond fire tick 1762 out 0 returned 1 vertices 6 ground 4\n'
+                'LogTemp: Display: Pond fire tick 2417 out 2 returned 0 vertices 12 ground 8\n')
+        log = petals + fire + rows + result
         self.assertEqual(verify(log, second=True)['ranged'], 13)
         with self.assertRaises(ValueError):
             verify(log)
         for bad in (rows, result, rows + result, log + result, rows + log, log + petals,
+                    log.replace('vertices 6', 'vertices 5'), log.replace('returned 1', 'returned 0'),
                     log.replace('4347', '4346'), log.replace('sockets 1', 'sockets 0'), log.replace('1737', '1738'),
                     log.replace('rig 1', 'rig 0', 1), log.replace('129.5', '129'),
                     log.replace('wisps 2', 'wisps 1'), log.replace('deflect', 'hit'),

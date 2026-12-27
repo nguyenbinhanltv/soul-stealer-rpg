@@ -86,3 +86,14 @@ void FPondLens::Frame(double Aspect, FVector& At, FVector& Target, double& Roll,
     Roll = -FMath::RadiansToDegrees(Wave(3) * 0.02);
     Fov = static_cast<float>(2 * FMath::RadiansToDegrees(FMath::Atan(Aspect * Slope)));
 }
+
+void FPondLens::Axes(double Aspect, FVector& Right, FVector& Up, FVector& Ahead) const
+{
+    FVector Eye, Look;
+    double Bank;
+    float Fov;
+    Frame(Aspect, Eye, Look, Bank, Fov);
+    Ahead = (Look - Eye).GetSafeNormal();
+    Right = FVector::CrossProduct(FVector::UpVector, Ahead).GetSafeNormal().RotateAngleAxis(Bank, Ahead);
+    Up = FVector::CrossProduct(Ahead, Right);
+}

@@ -127,13 +127,8 @@ void FPondLotusView::Show(const FPondMatch& Match, double Previous, double Now, 
             return hk::Point3{Pt.X, Pt.Z, Pt.Y};
         };
         const auto Chest = Pin(TEXT("socket_chest")), Back = Pin(TEXT("socket_back"));
-        FVector Eye, Look;
-        double Roll;
-        float Fov;
-        Match.Lens.Frame(Match.DisplayAspect, Eye, Look, Roll, Fov);
-        const FVector Forward = (Look - Eye).GetSafeNormal();
-        const FVector Right = FVector::CrossProduct(FVector::UpVector, Forward).GetSafeNormal().RotateAngleAxis(Roll, Forward);
-        const FVector Up = FVector::CrossProduct(Forward, Right);
+        FVector Right, Up, Forward;
+        Match.Lens.Axes(Match.DisplayAspect, Right, Up, Forward);
         Live = false;
         for (int32 I = 0; I < 3; ++I)
         {
