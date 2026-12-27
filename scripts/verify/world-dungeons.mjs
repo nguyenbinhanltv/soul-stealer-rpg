@@ -67,6 +67,8 @@ function fight(kind, step, { mature, hard, size, seed }) {
     }
     z.step();
   }
+  // Everybody here worked from the first shield to the last blow, so nobody may miss the reward.
+  if (room.won) assert.equal(room.earned().length, size, kind + ' ' + step + ' left somebody unpaid');
   return { won: room.won, seconds: z.t / HZ, down: people.filter((p) => p.dead).length };
 }
 
@@ -81,23 +83,30 @@ for (const [kind, spec] of Object.entries(expeditions))
           return { won: tries.filter((t) => t.won).length, seconds: Math.round((seconds[1] + seconds[2]) / 2) };
         });
         const time = bosses.reduce((n, b) => n + b.seconds + pause, 0);
-        const { xp, ash } = spoils(hard);
+        const pay = spec.bosses.map((_, step) => spoils(kind, step, hard)),
+          sum = (what) => pay.reduce((n, p) => n + p[what], 0);
         rows.push({
           kind,
           hard,
           build: mature ? 'mature' : 'starter',
           size,
           seconds: bosses.map((b) => b.seconds).join(' '),
+          // Somebody who gives the checkpoint up, or only ever helps, repeats one guardian and never the others.
+          each: bosses.map((b, i) => Math.round((pay[i].xp * 3600) / (b.seconds + pause))),
           won: bosses.map((b) => b.won + '/4').join(' '),
-          xpHour: Math.round((bosses.length * xp * 3600) / time),
-          ashHour: Math.round((bosses.length * ash * 3600) / time),
+          xpHour: Math.round((sum('xp') * 3600) / time),
+          ashHour: Math.round((sum('ash') * 3600) / time),
         });
       }
 console.table(rows);
 mkdirSync('artifacts/world-play', { recursive: true });
 writeFileSync('artifacts/world-play/dungeons.json', JSON.stringify({ route, pause, rows }, null, 1));
 for (const r of rows)
-  assert(r.xpHour <= limit, [r.kind, r.hard ? 'hard' : 'story', r.build, r.size, r.xpHour + ' > ' + limit].join(' '));
-for (const r of rows.filter((r) => !r.hard && r.size === 1))
-  assert(!/0\/4/.test(r.won), r.kind + ' story cannot be finished alone with the ' + r.build + ' set');
+  for (const xp of [r.xpHour, ...r.each])
+    assert(xp <= limit, [r.kind, r.hard ? 'hard' : 'story', r.build, r.size, xp + ' > ' + limit].join(' '));
+for (const r of rows.filter((r) => r.size === 1))
+  assert(
+    !/0\/4/.test(r.won),
+    [r.kind, r.hard ? 'hard' : 'story', 'cannot be finished alone with the', r.build, 'set'].join(' '),
+  );
 console.log('Dungeon income stays within ten percent of the fastest hunt');

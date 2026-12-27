@@ -46,6 +46,7 @@ export function beginHunt(z: Zone, p: Fighter, arg: string) {
     gatherAt: z.t + 300 * HZ,
     stall: z.t,
     nearest: Infinity,
+    kept: {},
   };
   p.mounted = false;
   p.walk = undefined;
@@ -55,13 +56,27 @@ export function beginHunt(z: Zone, p: Fighter, arg: string) {
   p.hitAt = 0;
   p.riposteId = '';
 }
+/** The same quarter of a second after which held keys are let go. */
+const silent = (z: Zone, p: Fighter) => z.t - p.lastInput > 15;
+/** The browser says nothing for a moment. The fighter stands still and every clock of the trip stands with it, so the
+ * wait brings no reward nearer and costs no time either. */
+function rest(p: Fighter, q: Trip) {
+  q.start++;
+  q.end++;
+  q.gatherAt++;
+  if (q.empty) q.empty++;
+  q.target = '';
+  q.path = undefined;
+  p.hitAt = 0;
+  p.slashUntil = p.castUntil = -1;
+}
 export function huntView(z: Zone, p: Fighter): HuntView | undefined {
   const q = p.trip;
   if (q)
     return {
       camp: q.route[q.index],
       seconds: Math.max(0, Math.ceil((q.end - z.t) / HZ)),
-      state: q.why ? 'về bến' : q.empty ? 'chờ' : q.target ? 'đánh' : 'tới bãi',
+      state: q.why ? 'về bến' : q.empty || silent(z, p) ? 'chờ' : q.target ? 'đánh' : 'tới bãi',
     };
 }
 function event(z: Zone, p: Fighter, q: Trip): HuntEvent {
@@ -100,14 +115,17 @@ function travel(z: Zone, p: Fighter, q: Trip, id: string) {
   if (!step || typeof step === 'string') return stopHunt(z, p, 'Đường bị chắn');
   p.input = { ...step, keys: 0 };
 }
+/** Enemies come back 75 seconds after they fall, `campRespawn` in src/world/zone.ts. */
+const round = 75 * HZ;
 export function directHunt(z: Zone, p: Fighter) {
   const q = p.trip;
   if (!q) return;
   const log = journal(p.hero),
     t = z.t;
   p.input = neutral();
-  if (!p.session || t - p.lastInput > 15 || !p.hero.linked || !log) return stopHunt(z, p, 'Mất liên lạc');
+  if (!p.session || t - p.lastInput > 5 * HZ || !p.hero.linked || !log) return stopHunt(z, p, 'Mất liên lạc');
   if (p.dead || p.hp <= 0) return stopHunt(z, p, 'Đã ngã xuống');
+  if (silent(z, p)) return rest(p, q);
   if (z.area !== 'shore' || distance(p, places.gate) < 22 || distance(p, places.boss) < 21)
     return stopHunt(z, p, 'Đến khu đặc biệt');
   if (t >= q.end) home(q, 'Hết giờ');
@@ -137,6 +155,11 @@ export function directHunt(z: Zone, p: Fighter) {
       towards(p, m, true);
       return;
     }
+  // Somebody who goes round these camps by hand finds them as full as without this hunter: a camp they fight at is left
+  // to them until its enemies have come back once.
+  for (const other of z.people.values())
+    if (!other.trip && other.session && other.combat > t)
+      for (const i of q.route) if (distance(other, camps[i]) < 12) q.kept[i] = t + round;
   if (q.retry > t) {
     q.waits++;
     return;
@@ -159,7 +182,8 @@ export function directHunt(z: Zone, p: Fighter) {
         continue;
       if (
         !m.credit[p.id] &&
-        (Object.keys(m.credit).some((id) => id !== p.id) ||
+        ((q.kept[i] ?? 0) > t ||
+          Object.keys(m.credit).some((id) => id !== p.id) ||
           [...z.people.values()].some(
             (other) =>
               other !== p &&
