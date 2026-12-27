@@ -16,6 +16,15 @@ class PondLaunchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             launch('benchmark')
 
+    def test_mixer_has_audio_without_device_output(self):
+        args = launch('mix')
+        for flag in ['-AudioMixer', '-UseNullAudioBackend', '-HonKiemRoundCapture', '-HonKiemMeasureAudio']:
+            self.assertIn(flag, args)
+        for flag in ['-NoSound', '-HonKiemWaveCapture', '-HonKiemBenchmark']:
+            self.assertNotIn(flag, args)
+        with self.assertRaises(ValueError):
+            launch('mix', 80)
+
     def test_wave_log(self):
         metal = 'LogMetal: Display:       Device ID: 123\n'
         row = ('[0]LogTemp: Display: Pond wave tick 1059 kills 32 points 345 hp 123 souls 35 '
