@@ -7,6 +7,7 @@ import { openTape } from '../../../src/game/tape';
 import * as world from '../../../src/game/world';
 import { createBlade, rememberPose } from '../../../src/game/blade';
 import { resetFan, snapToFan } from '../../../src/game/fan';
+import { updateToll } from '../../../src/game/toll';
 import { updateBlades } from '../../../src/game/volley';
 import { BLESSING_ORDER, TICK } from '../../../src/game/config';
 import { spawnEnemy } from '../../../src/game/enemies/common';
@@ -26,7 +27,7 @@ const gaits = ['spawn', 'idle', 'move', 'windup', 'attack', 'recover', 'hurt', '
 const cues = ['slash', 'dash', 'guard', 'parry', 'enemyWindup', 'enemyAttack', 'hit', 'kill', 'playerHit',
   'dodge', 'still', 'devour', 'playerDeath', 'won', 'tossed', 'landed', 'collide', 'sheathe', 'lock',
   'volleyLaunch', 'bladeLaunch', 'bladeImpact', 'recallStart', 'bladeReturn', 'counter', 'autoSlash', 'sheathed', 'runStart', 'waveStart', 'enemySpawn', 'gaugeFull', 'edgeFull', 'bladeGained', 'bladeMerged', 'groundImpact', 'recallCleave', 'crescent', 'wheelReady', 'wheelForm', 'wheelTurn', 'wheelRelease', 'waveClear', 'offer', 'blessing', 'bambooRise',
-  'boltWindup', 'boltAttack', 'shoot', 'projectileEnd', 'boltTurned', 'returnEnd', 'rankUp', 'intentReady', 'rideStart', 'rideEnd'];
+  'boltWindup', 'boltAttack', 'shoot', 'projectileEnd', 'boltTurned', 'returnEnd', 'rankUp', 'intentReady', 'rideStart', 'rideEnd', 'ordeal', 'skyfall', 'playerHeal', 'ordealPassed', 'toll', 'tollReady'];
 
 function pairSnapshot(w) {
   const { blades, volley: v, player } = w.state;
@@ -58,7 +59,7 @@ function snapshot(world, phase, events) {
     world.state.shockwaves.length, ...world.state.shockwaves.flatMap(r => [r.id, r.x, r.z, r.radius, r.maxRadius]),
     ...pairSnapshot(world),
     events.length, ...events.flatMap(e => [cues.indexOf(e.attack === 'bolt' ? e.type === 'enemyWindup' ? 'boltWindup' : 'boltAttack' : e.type), e.type === 'slash' ? p.slashTarget : e.enemyId ?? e.bladeId ?? e.stalkId ?? 0,
-      e.combo ?? e.damage ?? e.value ?? e.otherId ?? e.number ?? e.index ?? e.side ?? +!!e.enabled, +!!e.crit,
+      e.combo ?? e.damage ?? e.amount ?? e.value ?? e.otherId ?? e.number ?? e.index ?? e.side ?? +!!e.enabled, +!!e.crit,
       e.type === 'hit' ? ['katana', 'parry', 'hurl', 'slash', 'pierce', 'recall', 'crush', 'cleave', 'crescent', 'wheel', 'turned', 'ride'].indexOf(e.source) : 0,
       e.type !== 'slash' ? 0 : e.drawn ? 6 : e.combo === 2 ? 2 + ['fall', 'thrust', 'whirl', 'rise'].indexOf(e.form) : e.combo])];
 }
@@ -102,6 +103,7 @@ function run({ ticks = 3600, seed = 12345, spawn = [-1.8, 5, 2.4, 6.5], auto = t
     if (!dead) {
       updateLock(w, !!(buttons & 256));
       if (armed) updateBlades(w);
+      updateToll(w, 0);
       updateOrbs(w);
       drainFervor(w);
       refreshMultipliers(w);
@@ -224,8 +226,14 @@ it('dismounts before launching both blades, without also creating a dart', () =>
   assert.equal(types.filter(t => t === 'bladeLaunch').length, 2);
 });
 
+it('rings the bell once on shoulder contact and sweeps past the Husk pair', () => {
+  const { types } = run({ ticks: 168, auto: false, spawn: [6, 5, 6, -5],
+    choose: (_, t) => [t < 60 ? 99 : 0, 0, t === 41 ? 2 : 0] });
+  assert.equal(types.filter(c => c === 'toll').length, 1);
+});
+
 it('advances the spring tape from the title with no injected world state', () => {
-  const file = 'docs/ue5/ordinary-12345.tape', limit = 2614;
+  const file = 'docs/ue5/ordinary-12345.tape', limit = 3557;
   const make = vi.spyOn(world, 'createWorld');
   const sim = createSim(), w = make.mock.results[0].value;
   make.mockRestore();
@@ -240,13 +248,18 @@ it('advances the spring tape from the title with no injected world state', () =>
     assert(step());
     const e = sim.drainEvents();
     const wave = w.state.wave;
-    const { rank, player, blessings, offer } = w.state;
+    const { rank, player, blessings, offer, ordeal: o, telegraphs } = w.state;
+    const warnings = o && telegraphs.filter(m => m.ownerId === o.ownerId);
     const expected = [wave.timer, +(wave.phase === 'fighting'), wave.remaining, w.director.groupTimer,
       w.state.soul.gauge, w.state.soul.need, w.state.soul.edge, w.arsenal.gained,
       w.arsenal.surplus, w.arsenal.manifestLeft, w.arsenal.mergeLeft, w.state.stats.merges, +w.state.wheel.ready,
       wave.number, rank.points, rank.tempered, player.maxHp, rank.index, rank.floor, rank.next, w.director.trial,
       w.state.intent.charge, +w.state.intent.ready, +!!offer, ...BLESSING_ORDER.map(id => blessings[id]),
       ...(offer ? [offer.time, ...offer.lotuses.flatMap(b => [BLESSING_ORDER.indexOf(b.blessing), b.x, b.z, b.held])] : []),
+      w.state.toll.charge, w.state.toll.age, w.heard.length, ...w.heard, ...w.state.enemies.map(f => f.tolled),
+      ...(o ? [['', 'gathers', 'falls', 'passes'].indexOf(o.phase), o.rank, o.ownerId, o.bolts, o.sent,
+        o.time, o.left, o.wounds, o.fates.length, ...o.fates.map(f => +(f === 'struck')),
+        warnings.length, ...warnings.flatMap(m => [m.id, m.x, m.z, m.radius, m.duration, m.time, +o.marks.includes(m)])] : [0]),
       w.state.grove.stalks.length, ...w.state.grove.stalks.flatMap(s => [s.id, s.x, s.z, s.height, s.at, s.age, s.cut]),
       ...[w.state.projectiles, w.state.returned].flatMap(shots => [shots.length,
         ...shots.flatMap(b => [b.id, b.ownerId ?? b.preyId, b.x, b.z, b.vx, b.vz, b.age, b.damage, +!!b.spent])]),
