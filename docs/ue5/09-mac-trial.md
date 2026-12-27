@@ -77,3 +77,15 @@ Bản `f697c96` với Metal 1920 × 1080, giao diện 100%, tắt VSync và gi�
 | 4 | 100% | 41,67 | 57,36 / 152,97 | 20,96 | 25 |
 
 p99 của cả bốn lượt đều trên 20 ms. Cùng mức 100% nhưng kết quả hai lượt ngoài cách xa nhau. Chưa thể tách ảnh hưởng của tải nền khỏi chi phí kết xuất. Giữ nguyên mặc định và chưa coi bốn lượt ngắn là kết quả nghiệm thu.
+
+### Tách phép đo Unreal Insights trên 5.9.0
+
+Dùng bản Mac Development đã đóng gói, chỉ định thư mục chứa `archive/HonKiem.app` và thư mục `Saved/Diagnostics` mà chính trò chơi ghi được. Lệnh này chạy một trận tập đo ngắn 1920 × 1080 với `stat unit`, `stat RHI` và `stat SceneRendering`. Chạy riêng các lượt đo theo thời gian vì lớp thống kê có chi phí vẽ.
+
+```sh
+python3 scripts/ue5/mac_insights.py "$UE_ROOT" "$MAC_OUT" "$DIAGNOSTICS"
+```
+
+Tệp `.utrace` nằm ở Diagnostics. Thư mục `insights-*` trong bản build lưu lệnh xuất, log, CSV và `report.json`. Kiểm tra SHA-256 của tệp thực thi và tệp trace khi so sánh. Các bộ đếm có toàn số 0 trả về `null`. Cùng tên thời gian có thể chỉ nhiều phạm vi khác nhau. Không cộng thời lượng lồng nhau hay dùng số lần gọi BasePass làm số khung hình.
+
+Trên M4, Metal, bản thử liên kết lại từ `8328efa`, đã chạy và xuất trace `5f0ea5c8d822ba92ef517899c552cb7873143f0d2eb5da18dd1b1bfb0d3ed5b9`. Giá trị cao nhất của `STAT_MeshDrawCalls` là 550. Cả 2.096 mẫu trên hàng đợi đồ họa và 4.192 mẫu RHI đều trả 0 cho số lệnh vẽ và số primitive. **Chưa xác định tổng lệnh vẽ và tam giác mỗi khung.** Metal System Trace 7 giây trên Xcode 16.2 có cảnh báo mất thông điệp, chưa xác nhận được hai giới hạn này. Giữ các tệp đo cục bộ.
