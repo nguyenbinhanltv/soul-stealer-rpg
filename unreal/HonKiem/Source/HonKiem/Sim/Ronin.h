@@ -5,7 +5,7 @@
 
 namespace hk
 {
-enum class Action { Idle, Run, Sheathe, Recall, Slash, Dash, Hurt, Dead, Cast, Guard, Parry, Ride };
+enum class Action { Idle, Run, Sheathe, Recall, Slash, Dash, Hurt, Dead, Cast, Guard, Parry, Ride, Pointing };
 
 struct Modifiers
 {
@@ -20,6 +20,7 @@ struct Modifiers
     const Mark* Bamboo = nullptr;
     int Thunder = 0;
     double RunSpeed = 1;
+    const Mark* Selected = nullptr;
 };
 
 struct Ronin
@@ -114,7 +115,7 @@ struct Ronin
         if (Act != Stance) SetAction(Stance);
     }
 
-    void Turn(const Input& Command, bool Moving, const Mark* Foe, const Mark* Locked)
+    void Turn(const Input& Command, bool Moving, const Mark* Foe, const Mark* Locked, const Mark* Selected)
     {
         const bool Aiming = Act == Action::Slash || Act == Action::Guard || Act == Action::Parry;
         if (Act == Action::Slash && Foe && Foe->Alive && !Sword.Landed)
@@ -123,6 +124,7 @@ struct Ronin
         if (Aiming) Way = Sword.Facing;
         else if (Act == Action::Dash) Way = exact::Atan2(DashWay.X, DashWay.Z);
         else if (Act == Action::Ride) Way = exact::Atan2(Pose.VX, Pose.VZ);
+        else if (Act == Action::Pointing && Selected) Way = exact::Atan2(Selected->X - Pose.X, Selected->Z - Pose.Z);
         else if (Act == Action::Cast)
         {
             if (!Locked) return;
@@ -159,7 +161,7 @@ struct Ronin
             if (Moving)
             {
                 const double Pace = Speed * (Act == Action::Slash || Act == Action::Hurt || Act == Action::Cast
-                    ? 0.5 : Act == Action::Guard || Act == Action::Parry ? 0.3 : 1.0) * Swift;
+                    ? 0.5 : Act == Action::Pointing ? 0.6 : Act == Action::Guard || Act == Action::Parry ? 0.3 : 1.0) * Swift;
                 GoalX = Command.MoveX() * Pace;
                 GoalZ = Command.MoveZ() * Pace;
             }
@@ -244,7 +246,7 @@ struct Ronin
             !(Act == Action::Dash && Command.Down(DashHeld) && Mount())) Finish();
         Choose(Command, Targets, Moving, Stats.Speed * (AutoSlash ? 1 : 1.25), Stats.Incoming, Stats.UnderTrial, Stats.Bamboo);
         const auto* Foe = Find(Targets);
-        Turn(Command, Moving, Foe, Stats.Locked);
+        Turn(Command, Moving, Foe, Stats.Locked, Stats.Selected);
         if (Act == Action::Ride) Cruise();
         else Move(Command, Moving, Foe, Stats.RunSpeed);
         Shift();

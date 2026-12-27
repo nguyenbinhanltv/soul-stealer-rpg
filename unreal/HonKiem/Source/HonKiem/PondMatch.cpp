@@ -29,6 +29,7 @@ FName HeroClip(const hk::Ronin& P, int32 Side)
         static const FName Finisher[] = {TEXT("slash_3"), TEXT("thrust"), TEXT("whirl"), TEXT("rise")};
         return Finisher[static_cast<int32>(P.Sword.Style)];
     }
+    if (P.Act == Action::Pointing) return P.Home ? TEXT("point_home") : TEXT("point");
     if (P.Home) return TEXT("poised");
     switch (P.Act)
     {

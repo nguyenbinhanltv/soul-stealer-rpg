@@ -54,6 +54,8 @@ FName Key(const FPondSignal& Signal, bool Hidden)
     case PondCue::Collision: return E.Value ? TEXT("collision") : TEXT("wall");
     case PondCue::Sheathe: return TEXT("sheathe");
     case PondCue::Sheathed: return TEXT("sheathed");
+    case PondCue::Assigned: return TEXT("lock");
+    case PondCue::Loosed: return E.Value > 0 ? FName(TEXT("volleyLaunch")) : NAME_None;
     case PondCue::Lock: return E.Foe ? FName(TEXT("lock")) : NAME_None;
     case PondCue::VolleyLaunch: return TEXT("volleyLaunch");
     case PondCue::BladeLaunch:
@@ -278,6 +280,12 @@ void UPondAudio::Update(APondScene* Scene, const FPondMatch& Match)
             (Active >= FMath::Min(24, Limit - 2) && !Clip.bVital)) continue;
         Last.Add(Clip.Sound, Due);
         double Rate = Clip.Rate, Gain = Clip.Gain;
+        if (E.Type == hk::PondCue::Assigned)
+        {
+            Rate = 1 + E.Value * 0.12;
+            Gain *= 1.2;
+        }
+        if (E.Type == hk::PondCue::Loosed) Rate = 1.2;
         if (E.Type == hk::PondCue::BladeMerged && Match.Round.Pair)
             for (const auto& Blade : Match.Round.Pair->Blades)
                 if (Blade.Id == E.Foe) Rate = 1 + (Blade.Tier - 2) * 0.04;
