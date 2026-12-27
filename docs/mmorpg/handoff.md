@@ -1,8 +1,43 @@
 # Hồn Kiếm · Bàn giao phần mở rộng
 
-Nhánh `codex/mmorpg-realms` từ `997ce6e`, dành cho MMORPG web. Mở [kế hoạch tổng](expansion-plan.md), [lộ trình E01–34, V01–06](expansion-delivery.md), [võ cảnh](realm-progression.md) và [cân bằng](expansion-balance.md). Ưu tiên R0–R1, cày lâu dài và giao diện đồng nhất. Giữ nguyên sân hồ, UE5, các worktree khác và game đang phục vụ. Không chạy thử tải, không dùng dữ liệu thật cho bài thử. Thay đổi chưa được đưa lên K3s.
+Nhánh `codex/mmorpg-realms` đã vào `main` ở `7f2c70e`. Phần tiếp theo nằm trên `codex/mmorpg-depth`. Mở [kế hoạch tổng](expansion-plan.md), [lộ trình E01–34, V01–06](expansion-delivery.md), [võ cảnh](realm-progression.md) và [cân bằng](expansion-balance.md). Ưu tiên R0–R1, cày lâu dài và giao diện đồng nhất. Giữ nguyên sân hồ, UE5, các worktree khác và game đang phục vụ. Không chạy thử tải, không dùng dữ liệu thật cho bài thử. Bản mở rộng đã lên K3s từ 27/12 nhưng mọi cờ vẫn tắt.
 
-## Điểm dừng mới nhất · 27/12/2026, 23:00
+## Điểm dừng mới nhất · 28/12/2026
+
+[PR 229](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/229) đã merge thành `7f2c70e` và đang chạy trên bản thật. `WORLD_FEATURES` chưa đặt nên người chơi chưa thấy phần mở rộng. Việc sau đó nằm trên nhánh `codex/mmorpg-depth`, worktree `../soul-stealer-rpg-realms`. Cổng 5188 và 5189 vẫn chạy từ thư mục gốc ở `dd5f9ff`, chưa đụng tới.
+
+**Đã làm trên nhánh này**
+
+- Đối chiếu từng dòng tiêu chí E01–34, V01–06 với mã và bài thử. Kết quả và phần còn thiếu ở [trạng thái triển khai](implementation-status.md).
+- Cày lâu dài: trang ghi mỗi 3.000 tu vi trên đường tới Quy Chân, 56 nét khắc, mốc theo từng họ kiếm và việc cho thú. Không phần nào tăng sức mạnh. Số mô phỏng ở [kết quả thử](expansion-playtest.md#nam).
+- Vai trò trong tổ, vào giúp bạn ở ải khác, bỏ điểm lưu, chia lại tu vi theo từng ải để đánh lại ải đầu không lời hơn đi săn.
+- Diễn lại đúng nhịp tay của người dạy, trang trí riêng cho từng công trình bang, đèn của lựa chọn chương I, năm người của truyện đứng ở bến.
+- Chợ cộng lại tổng ví tối đa mỗi phút một lần, không cộng ở mỗi lệnh. `scripts/k3s.sh rollback` dừng khi chợ còn giữ tiền hoặc hàng.
+- Hỏi lại trước khi trả giá, giữ chữ đã gõ khi mất kết nối, ghim theo từng bờ hồ, trang Cài đặt trong thế giới mở, mọi trang vừa 20 khổ màn hình giả lập.
+
+- Lệnh và phím bấm đúng lúc máy chủ ghi một lượt phá cổng, vào ải hoặc kết quả tỉ thí từng bị bỏ im lặng. Nay được làm ngay sau khi ghi xong. Bản `7f2c70e` đang chạy vẫn có lỗi này.
+
+**Đã chạy ngày 28/12**
+
+- 1.677 bài `vitest` không cần CSDL và 468 bài `tests/world` với PostgreSQL tạm, trong `HK_LOAD_SECONDS=0 pnpm verify:world`. `typecheck`, `assets:check`, `build`.
+- 25 bài trong trình duyệt thật, chạy lần lượt trên cùng một bản build, và năm trận phụ bản, chiến bang bốn cửa sổ. Kích thước màn hình là giả lập.
+- Máy chủ dừng đột ngột, trả lời mất, phục hồi dữ liệu, mở dữ liệu mới bằng bản đang chạy thật.
+- Mô phỏng một năm, bảy nhịp chơi, 20 lượt mỗi nhịp. Nhịp phụ bản và so ba bộ chuyên tu.
+
+**Luật đổi, cần biết khi chơi**
+
+1. Tự săn nhường bãi cho người đang săn tay ở đó 75 giây kể từ lần giao tranh cuối. Đi chung trọn tuyến với người săn tay thì chuyến tự săn gần như không được gì.
+2. Khách chưa liên kết giữ nhân vật 180 ngày, trước là 30 ngày.
+3. Chương II cần đỡ chuẩn hoặc né đúng hai đòn sau khi chọn điều muốn dạy.
+4. Hai điểm trúc trên Băng Hồ chưa tính vào đơn thợ. Bản trước chỉ biết tám điểm, tính vào thì không quay lại bản đó được. Bỏ giới hạn `orderPoints` khi bản trước cũng đã biết mười điểm.
+
+**Cách chạy bài thử có CSDL.** Mỗi CSDL chỉ có một chủ, nên hai tệp thử không chạy cùng lúc trên một CSDL dù khác schema. Dùng `--no-file-parallelism`, hoặc mỗi lượt một CSDL.
+
+**Không chạy `world-drain.mjs`, `world-load.mjs`, `world-limits.mjs`.** Đó là các bài có bước thử đông người. Đêm 27/12 `world-drain.mjs` đã chạy một lần, 20 kết nối trong khoảng 6 giây trên CSDL tạm, trái với lời dặn không chạy trọn bộ `verify:world:recovery`. Từ đó không chạy lại.
+
+**Cần người khác.** Nhà cung cấp OIDC thật, điện thoại và người chơi thật, nơi sao lưu ngoài máy chủ, cho phép thử tải lại (E33, rồi mới tới E34), thời hạn giữ dữ liệu khi xóa tài khoản.
+
+## Mốc 27/12/2026, 23:00
 
 Đã chạy đủ bốn mục còn nợ của mốc 22:21, đọc và sửa phần chưa audit, rồi thêm diễn mẫu và nét khắc. Xem [trạng thái từng mã việc](implementation-status.md). Làm trên worktree riêng `../soul-stealer-rpg-realms`, không đụng thư mục đang phục vụ game.
 
@@ -54,7 +89,7 @@ Các dòng dưới ghi trạng thái tại từng mốc. Ưu tiên thông tin �
 
 ### Võ cảnh và ba ải
 
-- Đã làm luật 28 mốc, 3 cửa, bài từng bước tại hình nhân và ghi nhận hành động trong vùng. Mở Nhân vật → Võ cảnh. Dùng bia đá để chốt. Sổ lưu ở `hero.journey`. `world_realm_start` lưu XP lần bật đầu của cohort. Bật với `WORLD_FEATURES=realm` hoặc `all`, có thể chỉ định UUID bằng `WORLD_PREVIEW_IDS`. Server độc lập tắt mặc định. `pnpm world` dùng DB cục bộ mặc định bật.
+- Đã làm luật 28 mốc, 3 cửa, bài từng bước tại hình nhân và ghi nhận hành động trong vùng. Mở Nhân vật → Võ cảnh. Dùng bia đá để chốt. Sổ lưu ở `hero.journey`. `world_realm_start` lưu XP lần bật đầu của cohort. Bật với `WORLD_FEATURES=realm` hoặc `all`, có thể chỉ định UUID bằng `WORLD_PREVIEW_IDS`. Server độc lập tắt mặc định. `pnpm world` dùng DB cục bộ mặc định bật. Từ 28/12, mốc đầu của cohort được ghi khi bật bất kỳ cờ nào, nên bật `realm` sau các cờ khác vẫn giữ đúng cảnh đã tới.
 - Đã kiểm tra 102 bài thế giới mở kèm PostgreSQL tạm, `pnpm typecheck`, build web và server World, `node scripts/verify/world-realms.mjs` với sáu kích thước. Ảnh trong `artifacts/world-play/realm-*`. Chưa thay máy chủ cũ.
 - Tiếp tục E05–08 về mục tiêu, tuyến và nội dung, E09–34 và V01–06. Cần rà lại bằng chứng nhận thực địa của ba ải khi thêm tự săn.
 
@@ -70,7 +105,7 @@ Các dòng dưới ghi trạng thái tại từng mốc. Ưu tiên thông tin �
 
 ### Xưởng luyện · E10–E14 cho đường solo
 
-- Bật `WORLD_FEATURES=realm,story,routes,gear,jobs`. Trong Kiếm phổ mở Cường hóa hoặc Sổ nghề. Đã làm ID trong kho riêng từng chủ, ba bộ dùng chung, bản phụ, bảo vệ, ngăn chờ, tháo, giá +1 tới +9, hai nét theo bộ, thử rèn +8 tại hình nhân và so sánh bằng chính luật server. Lò có đồ khóa. Tám điểm hai vùng, 3 nghề và 12 đầu ra. Biên nhận có ảnh kho sau lệnh chủ động và mốc tinh thạch. Tắt gear khôi phục chỉ số gốc.
+- Bật `WORLD_FEATURES=realm,story,routes,gear,jobs`. Trong Kiếm phổ mở Cường hóa hoặc Sổ nghề. Đã làm ID trong kho riêng từng chủ, ba bộ dùng chung, bản phụ, bảo vệ, ngăn chờ, tháo, giá +1 tới +9, hai nét theo bộ, thử rèn +8 tại hình nhân và so sánh bằng chính luật server. Lò có đồ khóa. Mười điểm hai vùng, 3 nghề và 12 đầu ra. Biên nhận có ảnh kho sau lệnh chủ động và mốc tinh thạch. Tắt gear khôi phục chỉ số gốc.
 - 112 bài gồm PostgreSQL tạm, giá hai món +9, lô khóa, đầy kho, phát lại và khởi động lại. `node scripts/verify/world-craft.mjs` qua bốn kích thước. `node scripts/verify/world-realms.mjs` đã qua ghim truyện, tự đi, bia và tải lại. Ảnh `artifacts/world-play/craft-*`.
 - Chưa gán nhận dạng liên thiết bị E09 hoặc chuyển tài sản giữa chủ, chưa đo cân bằng theo thời gian thực. Khi thêm E28–31 chỉ dùng vật liệu có chứng từ, không cho đổi phần khóa hoặc đồ đang đeo.
 
@@ -86,33 +121,33 @@ Các dòng dưới ghi trạng thái tại từng mốc. Ưu tiên thông tin �
 
 ### E15–17 · Thú
 
-- Nhật ký → Thú. Đã có ngựa, hươu, cáo, chim và dáng đi trong cảnh 3D. Đi nhanh 25% trên đường rộng, tự xuống khi có nguy hiểm. Thú theo có gợi ý, mốc 3/9/18, tùy chọn ẩn thú người khác. Máy chủ ghi mốc đường riêng từng loài và công sau 5 phút hoạt động kèm hạ địch. Bộ đếm phút hiện bắt đầu lại nếu mất kết nối.
+- Nhật ký → Thú. Đã có ngựa, hươu, cáo, chim và dáng đi trong cảnh 3D. Đi nhanh 25% trên đường rộng, tự xuống khi có nguy hiểm. Thú theo có gợi ý, mốc 3/9/18, tùy chọn ẩn thú người khác. Máy chủ ghi mốc đường riêng từng loài và công sau 5 phút hoạt động kèm hạ địch. Bộ đếm phút hiện bắt đầu lại nếu mất kết nối. Mỗi ải thắng có công cho bạn đường đang theo một chuyến, chốt cùng biên nhận. Bậc của chim đèn nới tầm gợi ý từ 18 lên 21, 24, 27 m, cáo trúc từ 50 lên 54, 58, 62 m. Cáo chưa chỉ được tới đồng đội đang gọi.
 - `tests/world/companions.test.ts` qua 2 bài. `node scripts/verify/world-pets.mjs` qua cưỡi, nhận mốc và xuống thú cùng ảnh bốn cỡ Chromium. Cần đánh giá thêm hoạt ảnh từ máy thật, bóng và chi phí ở cảnh đông người.
 
 ### E18 · Tự săn
 
-- Bản đồ hoặc Nhật ký → Tự săn. Cần tài khoản liên kết, xong chương I và từng hạ quái tay tại bãi thường. Chọn 1–3 bãi ở Bến Đèn, thời lượng, bán kính, mức rút, phi kiếm, lặp và vật liệu. Bờ chuông 1–2 có quặng, Bãi trúc 1 có trúc. Chỉ nhận lô khóa gần điểm. Bấm Dừng trên dòng chỉ đường, mở sổ, chuyển tay hoặc mất kết nối đều hủy. Phím F giữ trạng thái cũ.
+- Bản đồ hoặc Nhật ký → Tự săn. Cần tài khoản liên kết, xong chương I và từng hạ quái tay tại bãi thường. Chọn 1–3 bãi ở Bến Đèn, thời lượng, bán kính, mức rút, phi kiếm, lặp và vật liệu. Bờ chuông 1–2 có quặng, Bãi trúc 1 có trúc. Chỉ nhận lô khóa gần điểm. Bấm Dừng trên dòng chỉ đường, mở sổ, chuyển tay hoặc mất kết nối đều hủy. Phím F giữ trạng thái cũ. Mất tín hiệu ngắn thì chuyến đứng yên, không đánh và không tính giờ, quá 5 giây mới dừng với lý do *Mất liên lạc*.
 - `tests/world/hunt.test.ts` có đường đi, hạ, rút, hồi, lặp, nguồn phi kiếm, khóa lô, cửa sổ 60 giây/24 giờ, phát lại khi mở lại kho. 126 bài World đã qua với PostgreSQL tạm. `node scripts/verify/world-hunt.mjs` qua trên Chromium cảm ứng 844×390 với tài khoản tạo cho bài thử. Chưa có đo thực địa nhiều người về thời gian chờ và hiệu suất, không chạy tải. Chưa thấy nhà cung cấp OIDC thật của máy chủ để mở cho người chơi.
 
 ### E19–22 · Ải riêng
 
-- Đồng hành → Tìm nhóm hoặc ở bến sau Thạch Vệ → Vào phụ bản. Truyện hoặc Hiểm, đi một mình, đội hiện tại hoặc tìm người cùng ải. Chốt trong 30 giây. Hai boss Lò chìm và ba boss Điện Vọng Chuông, sân 3D riêng trong cùng worker, lối về giữ tại bến. Chốt thưởng từng boss và mở cờ truyện theo người đủ công. Phải vào tiếp từng ải ở bến, dùng điểm lưu trong 24 giờ. Nếu worker dừng thì thử lại boss dở từ cửa vừa lưu.
+- Đồng hành → Tìm nhóm hoặc ở bến sau Thạch Vệ → Vào phụ bản. Truyện hoặc Hiểm, đi một mình, đội hiện tại hoặc tìm người cùng ải. Người tìm một mình đợi tới khi có người cùng ải. Đủ hai người thì gom thêm 30 giây rồi xác nhận trong 30 giây. Nhóm gọi riêng không bao giờ mở cho người lạ. Hai boss Lò chìm và ba boss Điện Vọng Chuông, sân 3D riêng trong cùng worker, lối về giữ tại bến. Chốt thưởng từng boss và mở cờ truyện theo người đủ công. Phải vào tiếp từng ải ở bến, dùng điểm lưu trong 72 giờ. Vào mà chưa thắng ải nào thì không bị giữ độ khó. Có thể bỏ điểm lưu tại bến để đánh lại từ đầu, tu vi và tro đã nhận vẫn còn. Bạn cùng tổ ở ải khác vẫn vào giúp và được trả công, tiến độ của họ giữ nguyên trừ khi đó đúng là ải kế tiếp của họ. Hiểm thêm một luật cho mỗi thủ lĩnh: hai trụ than, ba van, thuyền trôi, đổi khiên 6 giây (5 giây khi có đội), đi ngược ba ấn ở khiên sau. Bóng lò có từ hai người: van cuối chỉ tắt khi thủ lĩnh chém trúng. Đi một mình hoặc còn một người thì chạm lần lượt. Nếu worker dừng thì thử lại boss dở từ cửa vừa lưu.
 - `tests/world/runs.test.ts` qua năm trận bằng đầu vào thường với trang bị đầu tiên ở cỡ 1 và 4, cỡ 2–3 tại van nhiệt, tách hai nhóm, mất kết nối và lưu đúng một lần qua khởi động lại. 140 bài World với PG tạm đã qua. `node scripts/verify/world-runs.mjs` qua chơi đơn, thoát và ghép hai cửa sổ Chromium. Ảnh `artifacts/world-play/runs-*`. Góc máy sân được chỉnh cho 844×390.
 - Chưa cân thời lượng sống ngoài thực tế. Cần tăng biến thể động của thuyền và nguyên tố, trang trí từ huy hiệu, chuyển vai trò tự động và lưu thêm chi tiết điều phối. Cần thử khởi động lại ngay giữa chốt với nhiều tab, 4 người thật và kiểm tra đường Trả kiếm riêng. Raid tám người vẫn tắt theo điều kiện E33–34.
 
 ### E23–25 · Nhà đèn
 
-- Đồng hành → Nhà đèn. Chặn hai chiều, tắt tín hiệu, đóng lời mời, hạn mức và phiếu báo cáo. Bảng tin soạn sẵn. Lập bang sau khi mở hồ, xin vào, mời, duyệt, quyền, hai bước chuyển chủ, bầu thay, chờ giải tán 72 giờ và công trình từ phôi khóa/đèn công. `world_hall` giữ trạng thái chung dưới khóa, `world_hall_log` lưu thao tác trong cùng giao dịch với từng sổ nhân vật. `WORLD_SUPPORT_IDS` nhận UUID kiếm sĩ được phép, cần đăng nhập mới trong 10 phút. Không đặt vai trò mặc định.
+- Đồng hành → Nhà đèn. Chặn hai chiều, tắt tín hiệu, đóng lời mời, hạn mức và phiếu báo cáo. Bảng tin soạn sẵn. Lập bang sau khi mở hồ, xin vào, mời, duyệt, quyền, hai bước chuyển chủ, bầu thay, chờ giải tán 72 giờ và công trình từ phôi khóa/đèn công. `world_hall` giữ trạng thái chung dưới khóa, `world_hall_log` lưu thao tác trong cùng giao dịch với từng sổ nhân vật. `WORLD_SUPPORT_IDS` nhận UUID kiếm sĩ được phép, cần đăng nhập mới trong 10 phút. Không đặt vai trò mặc định. Từ 28/12: hạn chế 24 giờ giữ phiếu lại trong mục Hỗ trợ và bỏ được từ chính phiếu đó. Người hỗ trợ không xử lý được phiếu do mình gửi hoặc nói về mình. Quà của mỗi công trình chỉ dành cho người đã góp cho chính công trình đó. Đóng lời mời chỉ chặn lời mời mới. Mỗi công trình xong hiện ở bến cho thành viên: hàng đèn treo, cờ mang màu và dấu của bang, bia khắc có ngọn lửa nhỏ. Chặn và báo cáo dùng được ngay trong phụ bản.
 - 143 bài World với PG. `node scripts/verify/world-guild.mjs` qua 844×390 và 568×320, tạo, duyệt, báo cáo và chặn bằng hai khách đã gán trạng thái liên kết trong DB tạm. Chưa có nhân sự trực, kênh chữ tự do vẫn đóng. Cần kiểm tra thêm vòng đời phiếu, thu hồi vai trò thực tế và phân trang khi danh bạ vượt 100 bang. Bảng chung chỉ cho cụm nhỏ một chủ hiện tại, cần đo khóa trước khi mở rộng.
 
 ### E28–31 · Chợ bến
 
-- Đồng hành → Chợ bến. Ví, sáu đơn thợ mỗi bảy ngày, vật liệu để riêng khi tự thu, trao tay trong 5 m, đổi đề nghị xóa xác nhận, chốt hai bước, tin mua ngay và đấu 24 giờ, giữ và hoàn cả khi offline, lịch sử và đối soát. Xem [vận hành](operations.md). Không trao XP, tinh thạch hay lô khóa.
+- Đồng hành → Chợ bến. Ví, sáu đơn thợ mỗi bảy ngày, vật liệu để riêng khi tự thu, trao tay trong 5 m, đổi đề nghị xóa xác nhận, chốt hai bước, tin mua ngay và đấu 24 giờ, giữ và hoàn cả khi offline, lịch sử và đối soát. Xem [vận hành](operations.md). Không trao XP, tinh thạch hay lô khóa. Người được mời trao tay chỉ bị giữ trong giao dịch sau khi nhận lời. Lời mời không trả lời không ghi vào Sổ ví.
 - 149 bài gồm PG tạm, kiểm tra 3 ví dụ kinh tế, tranh mua và lệch một đồng. `node scripts/verify/world-market.mjs` qua hai phiên Chromium cảm ứng. Thử giao dịch và chạy đối soát sau đó ra 180 phát, 172 trong ví, 8 phí, 0 giữ, không lệch, không thiếu biên nhận. Chưa có luồng bù hai người duyệt, đo lạm phát hay vận hành với người thật. Chợ phân trang tại máy khách, trước khi mở rộng cần truy vấn từng trang và tách sổ chung. Ràng buộc 24h và 72h đã thử bằng dữ liệu tạm.
 
 ### E26–27 · Tranh đèn
 
-- Đồng hành → Tranh đèn. Mời trực tiếp hoặc hai cờ tự nguyện tại bãi phía tây hồ. Máy chủ dựng sân riêng với sinh lực 300, báo đòn, đỡ, lướt, chặn đòn ngoài biên, trả nhân vật cũ. Có cửa sổ nối lại 30 giây. Tách người đứng xem, không cấp tu vi, đồ hay tiền. Hai bang hẹn từ bến, mỗi bên hai người đã ở bang 72 giờ, xác nhận lúc hẹn. Đếm điểm hai đèn mỗi 10 giây, hòa thì tranh đèn giữa. Kết quả và cờ chốt đúng một lần theo mã trận trong PG.
+- Đồng hành → Tranh đèn. Mời trực tiếp hoặc hai cờ tự nguyện tại bãi phía tây hồ. Máy chủ dựng sân riêng với sinh lực 300, báo đòn, đỡ, lướt, chặn đòn ngoài biên, trả nhân vật cũ. Có cửa sổ nối lại 30 giây. Tách người đứng xem, không cấp tu vi, đồ hay tiền. Hai bang hẹn từ bến, mỗi bên hai người đã ở bang 72 giờ, xác nhận lúc hẹn. Đếm điểm hai đèn mỗi 10 giây, hòa thì tranh đèn giữa. Kết quả và cờ chốt đúng một lần theo mã trận trong PG. Lịch giữ đèn quá hạn ghi một dòng vào sổ của cả hai bang: chưa nhận lời, không đủ người hoặc không có kết quả.
 - 155 bài World với PG, gồm thử rời đúng nhịp đòn, tắt cờ tính năng, mất kết nối, chốt hai lần, hòa, thành viên mới. Hai màn cảm ứng 844×390 và 568×320 qua `node scripts/verify/world-versus.mjs`. Sửa lỗi trang hồ khi có tính năng thú và căn lại camera để thấy cả hai. Chưa thử trận chiến bang với bốn thiết bị thật, độ trễ mạng xa hoặc cơ chế khiếu nại có nhân viên trực. Worker mất giữa trận thì không cấp thưởng. Lịch tự dọn sau 14 phút. Từ 27/12, rời trận hoặc mất kết nối quá 30 giây sau khi trận bắt đầu là nhường trận, cả tỉ thí lẫn tranh đèn.
 
 ### V04 · Truyền dạy

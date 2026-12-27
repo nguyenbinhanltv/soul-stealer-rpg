@@ -46,7 +46,7 @@ Chạy `pnpm verify:world:study --init --log r1` để tạo một lần phiếu
 - Chỉ điền khi tự nguyện đồng ý. Đặt `consent=true`, chọn `group` trong new, returning, inherited, `device` trong android, ios, desktop, other, `orientation` trong locked, manual, portrait, na và `style` trong solo, team. Khi rút đồng ý, thay toàn bộ ô bằng bản trống tương ứng, đặt `consent=false`.
 - Đo A và B cùng võ cảnh, nấc, mức rèn và số phút. Ghi lượng tu vi và tro thực nhận, số giây chờ và cách chơi solo, team, run hoặc auto. Báo cáo quy đổi theo giờ và tách nhóm lệch điều kiện. Xem lại khi chênh trung vị trên 10% tu vi hoặc 15% tro giữa hai tuyến chơi tay. Đọc số mẫu cùng kết quả.
 - Ngày 1, 7, 30, 90 và 180 ghi `returned` bằng true nếu quay lại, false khi xác nhận không trở lại, null khi chưa quan sát. Các ô không trở lại để trống thông tin còn lại. Khi có chơi, nhập số phút chơi tay và tự săn tách riêng, võ cảnh/nấc, số cửa đủ điều kiện và đã qua, chương, mức rèn, kỷ vật, lần mắc kẹt. Mục tiêu ghim và việc kế dùng realm, quest, forge, practice, run, guild, home, other hoặc lost. Đo giây đến khi chọn việc tiếp theo. Không đoán ngày còn thiếu.
-- Mốc 10/12 chọn việc kế trong 30 giây chỉ trả kết quả khi quan sát đủ. Dữ liệu máy và dữ liệu thật lưu riêng. Chưa có nhóm người thật để kết luận.
+- Mốc 10/12 chọn việc kế trong 30 giây chỉ trả kết quả khi quan sát đủ. Dữ liệu máy và dữ liệu thật lưu riêng. Chưa có nhóm người thật để kết luận. Kết quả mô phỏng và quyết định tạm thời nằm trong [expansion-playtest.md](expansion-playtest.md).
 
 ## Điều kiện giữ bản mời
 
