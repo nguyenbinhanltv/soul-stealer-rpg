@@ -119,8 +119,10 @@ void FPondDesktop::Exercise(const FPondMatch& Match, APondController& Controls)
     case 24: Click(331, 660); break;
     case 25: Click(532, 319); break;
     case 26: Tap(53, 27); break;
-    case 27: Click(154, 397); break;
-    case 28: FPlatformMisc::RequestExitWithStatus(false, Match.Intro ? 0 : 1); break;
+    case 27: Surface->Script(TEXT("document.querySelector('.paused .practice-result button')?.click()")); break;
+    case 28: Surface->Script(TEXT("[...document.querySelectorAll('.paused .menu__actions button')]"
+        ".find(e=>e.textContent.trim()==='Back to title')?.click()")); break;
+    case 29: FPlatformMisc::RequestExitWithStatus(false, Match.Intro ? 0 : 1); break;
     default: break;
     }
 }

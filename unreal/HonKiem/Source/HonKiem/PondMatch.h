@@ -58,6 +58,19 @@ public:
     uint16 Held = 0;
     TArray<FPondSignal> Cues;
 
+    // PracticeStats observes the input and player *before* each simulation step,
+    // even when several steps catch up in one render frame.
+    struct FPracticeStep
+    {
+        int32 Tick;
+        hk::Action Action;
+        hk::PondRound::Forecast Threat;
+        bool Dash, Slash;
+    };
+    bool bRehearsing = false;
+    double PracticeFrameMs = 0;
+    TArray<FPracticeStep, TInlineAllocator<hk::CombatClock::MaxSteps>> PracticeSteps;
+
     FPondPose* Hero = nullptr;
     TArray<FPondPose*> Foes;
     TFunction<FPondPose*(bool)> MoreFoes;

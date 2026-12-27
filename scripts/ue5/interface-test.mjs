@@ -164,6 +164,44 @@ try {
   assert.equal(settings.value.autoSlash, false);
   assert.deepEqual(settings.value.bindings.formation, ['KeyC', 'KeyI']);
   assert.deepEqual(settings.value.bindings.myriad, ['KeyX', 'KeyO']);
+  const practice = { wave: 1, biome: 'spring', blade: 'standard', safe: false };
+  const frame = ms => ({ ms, discarded: 0, steps: [], hits: 0, parries: 0 });
+  const step = (tick, action, slash, dash) => ({ tick, action, slash, dash, threatId: 7, threatIn: 0.2 });
+  await update({ fresh: true, screen: 'playing', practice, training: [frame(10),
+    { ...frame(20), discarded: 0.05, hits: 2, parries: 1, steps: [
+      step(40, 'idle', true, true), step(41, 'dash', true, false),
+    ] }] });
+  await update({ screen: 'paused', practice });
+  const result = page.locator('.paused .practice-result');
+  await result.waitFor({ state: 'visible' });
+  assert.match(await result.innerText(), /2 hits · 1 frames[\s\S]*100 FPS[\s\S]*1 contacts \/ 1 timed presses/);
+  await result.getByText('Export JSON').click();
+  const [report] = await commands();
+  assert.equal(report.action, 'export');
+  assert.equal(report.value.rules, JSON.parse(readFileSync('docs/ue5/ordinary-12345.json')).rules);
+  assert.deepEqual(report.value.intervalsMs, [10]);
+  assert.equal(report.value.summary.feedback, 'In window · 200 ms before impact');
+  assert.equal(report.value.summary.droppedTicks, 3);
+  assert.deepEqual(report.value.actions.map(a => a.event),
+    ['Dash requested', 'Slash requested', 'Start → idle', 'Dash accepted after 1 ticks', 'idle → dash']);
+  await update({ screen: 'playing', practice, training: Array.from({ length: 101 }, (_, i) => frame(5000 + i * 20)) });
+  await update({ screen: 'paused', practice });
+  await result.getByText('Export JSON').click();
+  const [resumed] = await commands();
+  assert.deepEqual(resumed.value.intervalsMs, [10, ...Array(100).fill(20)]);
+  assert.equal(resumed.value.summary.p99ms, 20);
+  assert.equal(resumed.value.summary.low, 50);
+  await update({ fresh: true, screen: 'playing', practice, training: [frame(12000)] });
+  await update({ screen: 'paused', practice });
+  await result.getByText('Export JSON').click();
+  const [restarted] = await commands();
+  assert.equal(restarted.value.summary.frames, 0);
+  assert.equal(restarted.value.summary.hits, 0);
+  assert.deepEqual(restarted.value.actions, []);
+  await update({ fresh: true, screen: 'title', practice: null });
+  await update({ fresh: true, screen: 'playing', practice: null });
+  await update({ screen: 'paused', practice: null });
+  await result.waitFor({ state: 'hidden' });
   assert.deepEqual(errors, []);
   console.log('Verified', file);
 } finally {
