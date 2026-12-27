@@ -17,6 +17,13 @@ bool FPondPose::Bind(UPoseableMeshComponent* Model, const FString& Prefix,
     const int32 Count = Hierarchy->GetNum();
     if (Count <= 0 || Count != Mesh->GetNumBones()) return false;
     TArray<FBoneIndexType> All;
+    if (Prefix == TEXT("wisp/"))
+    {
+        Stretch = IndexOf(TEXT("body"));
+        if (Count != 27 || IndexOf(TEXT("root")) != 0 || Stretch <= 0 || Parent(Stretch) != 0) return false;
+        for (int32 I = 1; I < Count; ++I)
+            if (I != Stretch && Parent(I) <= 0) return false;
+    }
     // Keep the authored order, including every unused socket and helper.
     for (int32 I = 0; I < Count; ++I) All.Add(static_cast<FBoneIndexType>(I));
     Required.InitializeTo(All, UE::Anim::FCurveFilterSettings(), *Asset);
@@ -85,6 +92,17 @@ bool FPondPose::Display(const TArray<FTransform>& Local)
 {
     if (Local.Num() != Mesh->BoneSpaceTransforms.Num()) return false;
     Mesh->BoneSpaceTransforms = Local;
+    if (IsWisp())
+    {
+        // A nonuniform parent scale followed by a rotation cannot in general
+        // be expressed as one TRS. The root has no weighted vertices. Carry
+        // the authored body transform in the component's local-to-world
+        // matrix, after the GPU skins the rigid descendants in body space.
+        Base = Local[0] * Placement;
+        Mesh->SetRelativeTransform(Local[Stretch] * Base);
+        Mesh->BoneSpaceTransforms[0] = FTransform::Identity;
+        Mesh->BoneSpaceTransforms[Stretch] = FTransform::Identity;
+    }
     Mesh->MarkRefreshTransformDirty();
     Mesh->RefreshBoneTransforms();
     return true;
@@ -93,4 +111,13 @@ bool FPondPose::Display(const TArray<FTransform>& Local)
 bool FPondPose::Seek(FName Name, double Time)
 {
     return Sample(Name, Time, Work) && Display(Work);
+}
+
+// Component-space bone followed by the actual primitive transform. Keep
+// the result as a matrix to retain the shear at the tips of the ribbons.
+FMatrix FPondPose::RenderMatrix(int32 Index) const
+{
+    if (IsWisp() && Index == 0) return Base.ToMatrixWithScale();
+    return Mesh->GetComponentSpaceTransforms()[Index].ToMatrixWithScale() *
+           Mesh->GetRelativeTransform().ToMatrixWithScale();
 }

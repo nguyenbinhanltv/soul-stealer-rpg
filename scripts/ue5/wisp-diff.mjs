@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Matrix4, Vector3, Quaternion } from 'three';
+import { Matrix4 } from 'three';
+import { record, verify } from './wisp-metrics.mjs';
 import { io, ASSET_DIR } from '../assets/lib.mjs';
 import { readRig, sampleClips, checkBind } from './rig.mjs';
 import { fromComponent } from './pose-metrics.mjs';
@@ -57,22 +58,8 @@ for (const [i, [mode, clip, frame, time]] of samples.entries()) {
     if (node !== root) actual.premultiply(world.get(node.parent));
     world.set(node, actual);
     const source = centimeters(new Matrix4().fromArray(f.world[j]));
-    const a = new Vector3(), b = new Vector3(), qa = new Quaternion(), qb = new Quaternion();
-    source.decompose(a, qa, new Vector3());
-    actual.decompose(b, qb, new Vector3());
-    // Angular error alone need not detect shear. Measure the three basis
-    // columns of the complete affine transform independently.
-    const cm = a.distanceTo(b), degrees = qa.normalize().angleTo(qb.normalize()) * 180 / Math.PI;
-    const basis = Math.max(...source.elements.slice(0,12).map((v, k) => Math.abs(v - actual.elements[k])));
-    for (const [metric, value] of Object.entries({ cm, degrees, basis })) {
-      assert.ok(Number.isFinite(value));
-      if (!result[metric] || result[metric].value < value) result[metric] = { value, clip, frame, bone: node.name };
-    }
+    record(result, source, actual, node.name, clip, frame);
   }
 }
 writeFileSync(join(folder, 'wisp-diff.json'), JSON.stringify(report, null, 2) + '\n', { flag: 'wx' });
-for (const mode of ['RAW', 'COMPRESSED']) {
-  const { cm, degrees, basis } = report[mode];
-  console.log(mode, 'Wisp', frames.size * joints.length, 'joint samples, max cm', cm.value, 'degrees', degrees.value, 'basis', basis.value);
-  assert.ok(cm.value < .1 && degrees.value < .5 && basis.value < .01);
-}
+for (const mode of ['RAW', 'COMPRESSED']) verify(mode, report[mode], frames.size * joints.length);

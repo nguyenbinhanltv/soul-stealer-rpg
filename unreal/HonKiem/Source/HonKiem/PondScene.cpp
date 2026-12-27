@@ -180,6 +180,14 @@ bool APondScene::LoadPond()
     }
     if (Parts.Num() != 43 || !Spring(Scene) || !PlantTrees() || !MakeSky() || !PrepareFilm() ||
         (FApp::CanEverRender() && !AddPetals())) return false;
+#if !UE_BUILD_SHIPPING
+    if (FParse::Param(FCommandLine::Get(), TEXT("HonKiemPoseCapture")))
+    {
+        if (!LoadWisp() || !AddWisp()) return false;
+        Wisps[0]->Placement.SetLocation(FVector(184, 172, 0));
+        if (!Wisps[0]->Seek(TEXT("bolt_windup"), .55)) return false;
+    }
+#endif
     return !(bRoundCapture || FParse::Param(FCommandLine::Get(), TEXT("HonKiemControlsCapture")) ||
              WantsFight()) ||
         SetupMatch(Objects);
