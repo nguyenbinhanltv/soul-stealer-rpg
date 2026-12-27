@@ -1,4 +1,7 @@
 # Hồn Kiếm trên Unreal Engine 5
+
+**[Tiếp tục trên Windows](11-windows.md)** · Khôi phục 158 tệp nội dung, build Win64 và đối chiếu với mốc Mac.
+
 ## Lộ trình desktop và mobile · 27/12/2026
 
 **P0 đang kiểm chứng.** Đã chạy [bản tích hợp Mac cục bộ](09-mac-trial.md) ở sân hồ với hai Husk và đối chiếu riêng đoạn đầu lượt thường. Từng thay đổi được đưa lên `main` qua PR riêng. Xem [bộ công cụ](04-toolchain.md) để phân biệt những bản đã chạy trên thiết bị.
@@ -9,7 +12,7 @@ Bản cập nhật này dùng [main sau PR #52](https://github.com/nguyenbinhanl
 |---|---|---|
 | P0 · U01 tới U04 | Dữ liệu chuẩn, bộ công cụ, rig và ba nhát chém khớp bản gốc | Đã thử trên Mac. Còn thiếu kết quả UE trên các hệ khác |
 | P1 · U05 tới U08 | Một trận chơi lại được và bốn bản cài Development | Đã chạy thử trên Mac. Chưa đạt ngân sách khung hình |
-| P2 · U09 tới U12 | Toàn bộ nội dung, Kiếm Đường, hồ sơ, replay và gói phát hành | Chưa triển khai |
+| P2 · U09 tới U12 | Toàn bộ nội dung, Kiếm Đường, hồ sơ, replay và gói phát hành | Đã thử một phần trên Mac. Còn thiếu bằng chứng đa nền tảng |
 
 **Đợt đầu gồm Windows, macOS và Android.** Chuẩn bị iOS sau ba hệ này. Mỗi PR nhỏ chạy CI trước khi merge. Phân biệt rõ kiểm thử trên máy phát triển, kết quả của Unreal Editor và phép đo trên bản đóng gói. Chỉ đánh dấu đạt khi có bằng chứng tương ứng trong [checklist](05-parity-checklist.md).
 
@@ -164,7 +167,7 @@ Giữ camera và phong cách thủy mặc, viền mực, màu cảnh báo, vệt
 
 ### U09 · Mở rộng nội dung theo từng nhóm
 
-**Nội dung** · Chưa làm · Sau U07, U08
+**Nội dung** · [Đã đo một số chuyển động](10-procedural.md) · Sau U07, U08
 
 Đối chiếu hệ kiếm và trận hình, quái và boss, hoạt ảnh điều khiển bằng mã, mùa, nguy hiểm, phước lành, giao diện và các chế độ chơi.
 
@@ -173,7 +176,7 @@ Từng luật, cảnh, tài sản và tín hiệu có mục đối chiếu. Khô
 
 ### U10 · Đưa Kiếm Đường và hồ sơ sang UE5
 
-**Tiến trình** · Chưa làm · Sau U09
+**Tiến trình** · [Đã thử lưu và khôi phục trên Mac](11-windows.md) · Sau U09
 
 Giữ chế độ tự chọn, không xếp hạng. Thử cây kỹ năng, trang bị, cộng hưởng, ba preset và thông thạo. Nhập bản sao lưu V2, thử nâng hồ sơ V1 và khôi phục khi lỗi.
 
@@ -182,7 +185,7 @@ Cộng XP đúng một lần. Không làm mất bản lưu hoặc gửi điểm 
 
 ### U11 · Kiểm tra lại lượt chơi và xếp hạng
 
-**Replay, CI** · Chưa làm · Sau U09, U10
+**Replay, CI** · [Đã đối chiếu năm lượt tử trận](11-windows.md) · Sau U09, U10
 
 Chạy bộ đầu vào thường với đúng phiên bản luật trên từng nền tảng. So trạng thái, thứ tự RNG, HP, sự kiện và kết quả với bản web và bộ kiểm tra Node.
 
