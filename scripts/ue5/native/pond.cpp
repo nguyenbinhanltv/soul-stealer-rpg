@@ -111,6 +111,10 @@ static int Replay(const char* File)
         const auto& A = Run.Combat.Arsenal;
         Fields(Run.Timer, Run.Fighting, Run.Director.Remaining, Run.Director.Timer,
                A.Gauge, A.Need, A.Edge, A.Gained, A.Surplus, A.ManifestLeft, A.MergeLeft, A.Merges, Run.Combat.WheelReady);
+        const auto& Hub = Run.Combat.Pair->Hub;
+        Fields(Hub.X, Hub.Z, Hub.Angle, Hub.Presence, Hub.Age, Hub.Heard, Hub.Buffer);
+        for (const auto& F : Run.Combat.Foes) Fields(F.Spared);
+        for (const auto& B : Run.Combat.Pair->Blades) Fields(B.Bearing);
         std::cout << ' ';
         Snapshot(Run.Combat);
     }
