@@ -31,9 +31,12 @@ def digest_file(path):
     return digest.hexdigest()
 
 
-def launch(mode):
+def launch(mode, screen=100):
+    if screen != 100 and (screen != 80 or mode != 'smoke'):
+        raise ValueError('80% scale is only available for short diagnostics')
     args = ['-windowed', '-NoSplash', '-NoP4']
-    profile = PROFILE.copy()
+    profile = [f'r.ScreenPercentage {screen}' if item.startswith('r.ScreenPercentage ') else item
+               for item in PROFILE]
     if mode in ('measure', 'smoke'):
         args.extend(['-NoBorder', '-ForceRes', '-ResX=1920', '-ResY=1080', '-Unattended', '-AudioMixer',
                      '-UseNullAudioBackend', '-HonKiemBenchmark', '-stdout', '-FullStdOutLogOutput'])
@@ -52,7 +55,7 @@ def launch(mode):
     return args + ['-ExecCmds=' + ','.join(profile)]
 
 
-def run(root, mode, diagnostics):
+def run(root, mode, diagnostics, screen=100):
     if sys.platform != 'darwin':
         raise SystemExit('Requires the Mac archive and macOS')
     app = root / 'archive/HonKiem.app'
@@ -60,7 +63,7 @@ def run(root, mode, diagnostics):
     if not binary.is_file():
         raise SystemExit('Pass the output folder from package.py Mac --package')
     subprocess.run(['codesign', '--verify', '--deep', '--strict', str(app)], check=True)
-    args = launch(mode)
+    args = launch(mode, screen)
     if mode == 'play':
         subprocess.run([binary, *args], cwd=root, check=True)
         return
@@ -82,7 +85,7 @@ def run(root, mode, diagnostics):
     result = summarize(data, diagnostics)
     if (result['smoke_only'] != (mode == 'smoke') or result['rhi'] != 'Metal' or
             result['viewport'] != [1920, 1080] or result['settings'] !=
-            dict(screen_pct=100, secondary_pct=100, dynamic=0, fps_cap=0, vsync=0)):
+            dict(screen_pct=screen, secondary_pct=100, dynamic=0, fps_cap=0, vsync=0)):
         raise ValueError('unexpected duration, resolution, backend or pacing')
     text = json.dumps(result, indent=2, allow_nan=False)
     (dest / 'report.json').write_text(text + '\n', encoding='utf-8')
@@ -94,7 +97,11 @@ if __name__ == '__main__':
     parser.add_argument('root', type=Path)
     parser.add_argument('--mode', default='play', choices=['play', 'capture', 'smoke', 'measure'])
     parser.add_argument('--diagnostics', type=Path, help='Path to HonKiem/Saved/Diagnostics')
+    parser.add_argument('--screen', type=int, choices=[80, 100], default=100,
+                        help='3D scale in percent. 80 is restricted to smoke runs.')
     args = parser.parse_args()
+    if args.screen != 100 and args.mode != 'smoke':
+        parser.error('use --mode smoke to test the 80% scale')
     if args.mode in ('measure', 'smoke') and not args.diagnostics:
         parser.error('pass --diagnostics to read the original CSV')
-    run(args.root.resolve(), args.mode, args.diagnostics)
+    run(args.root.resolve(), args.mode, args.diagnostics, args.screen)
