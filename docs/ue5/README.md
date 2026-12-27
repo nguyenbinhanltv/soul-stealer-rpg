@@ -2,6 +2,8 @@
 
 **[Tiếp tục trên Windows](11-windows.md)** · Khôi phục 287 tệp nội dung UE 5.9.0, build Win64 và đối chiếu với mốc Mac.
 
+**[Bàn giao Mac UE 5.9.0](15-mac-590.md)** · Link tải bản thử, kết quả theo commit và phần cần kiểm tra tiếp.
+
 ## Lộ trình desktop và mobile · 27/12/2026
 
 **P0 đang kiểm chứng.** Trên [bản Mac mới dùng giao diện web](13-interface.md), Enter ở Begin vào Xuân, bắt đầu với 32 Husk rồi đến chọn sen và đợt hai có Wisp. Chọn Sandbox để tập với hai Husk. M bật hoặc tắt âm thanh. Riêng [gói Mac cũ 5484c4c](12-mac-spring.md) dùng M ở màn hình đầu để đổi chế độ. Bản thử hiện dừng sau đợt hai hoặc khi tử trận. Từng thay đổi được đưa lên `main` qua PR riêng. Xem [bộ công cụ](04-toolchain.md) để phân biệt những bản đã chạy trên thiết bị.
