@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import flame
 import ink
+import signs
 
 
 class BrushTests(unittest.TestCase):
@@ -20,6 +21,17 @@ class BrushTests(unittest.TestCase):
         self.assertIn('float4(U0, U1)', arc)
         self.assertIn('Brush.slice(vAt, vSize.y, r)', sector)
         self.assertIn('if (d > 0.35)', sector)
+
+    def test_sword_fingers_and_bell(self):
+        pointing, bell = signs.fragment('pointing'), signs.fragment('bell')
+        for text in (pointing, bell):
+            self.assertNotRegex(text, r'\b(?:mix|texture2D|vec[234]|gl_FragColor|uniform|discard|varying)\b|\$\{|return;')
+            self.assertIn('saturate(cover)', text)
+        self.assertEqual(pointing.count('return Brush.paint('), 2)
+        self.assertIn('vSign = U2.x, vLong = U2.y', pointing)
+        self.assertIn('float3 vAt = float3(U0, U1.x)', bell)
+        self.assertIn('Brush.brushLine(', bell)
+        self.assertIn('Texture2DSample(Field, FieldSampler,', bell)
 
     def test_foe_and_returned_fire(self):
         shader = flame.fragment()
