@@ -72,7 +72,7 @@ function snapshot(world, phase, events) {
 
 // Assemble only the ordinary pond systems under test, in sim.ts order.
 // Neither side starts the wave director or a school session.
-function run({ ticks = 3600, seed = 12345, spawn = [-1.8, 5, 2.4, 6.5], auto = true, armed = false, choose = () => [0, 0, 0] }) {
+function run({ observe, ticks = 3600, seed = 12345, spawn = [-1.8, 5, 2.4, 6.5], auto = true, armed = false, choose = () => [0, 0, 0] }) {
   const w = createWorld(), s = w.state, p = s.player = createPlayer(0.4);
   s.phase = 'playing';
   p.autoSlash = auto;
@@ -117,6 +117,7 @@ function run({ ticks = 3600, seed = 12345, spawn = [-1.8, 5, 2.4, 6.5], auto = t
     const won = !dead && !s.enemies.length && !s.orbs.length && s.stats.kills === 2;
     if (won) w.events.push({ type: 'won' });
     const events = w.events.splice(0).filter(e => cues.includes(e.type));
+    observe?.(s, events);
     cuesAt.push(...events.map(e => [s.tick, e.type, e.enemyId ?? 0, e.damage ?? e.combo ?? e.value ?? 0]));
     expected.push(snapshot(w, dead ? 2 : won ? 1 : 0, events));
     if (dead || won) break;
@@ -412,5 +413,12 @@ for (const [key, stop, end, wave, kills, points] of [
       unlinkSync(file);
       rmdirSync(dir);
     }
+  });
+}
+
+if (process.env.HK_STROKE_LOG) {
+  it('compares the drawn pond strips to the web at each frame including hit-stop', async () => {
+    const { checkStrokes } = await import('./stroke.mjs');
+    checkStrokes(readFileSync(process.env.HK_STROKE_LOG, 'utf8'), run);
   });
 }

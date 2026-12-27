@@ -170,6 +170,29 @@ void APondHUD::DrawHUD()
     }
     const float Width = Canvas->SizeX, Height = Canvas->SizeY;
 #if !UE_BUILD_SHIPPING
+    if (Match->Round.Tick >= 1 && Match->Round.Tick <= 255 &&
+        FParse::Param(FCommandLine::Get(), TEXT("HonKiemMeasureStroke")))
+    {
+        if (const auto* FX = Scene->GetInk())
+        {
+            const auto Vertices = FX->StrokeVertices();
+            FString Probes;
+            // Centreline of the brush at the two ends and in the middle.
+            constexpr int32 Strip = 61 * 7;
+            for (int32 Base = 0; Base + Strip <= Vertices.Num(); Base += Strip)
+            {
+                for (const int32 I : {0, 30, 60})
+                {
+                    const auto& At = Vertices[Base + I * 7 + 3];
+                    const auto Pixel = Project(Scene->WorldPoint(At));
+                    Probes += FString::Printf(TEXT(" %.6f %.6f %.6f %.4f %.4f"),
+                        At.X, At.Z, At.Y, Pixel.X, Pixel.Y);
+                }
+            }
+            UE_LOG(LogTemp, Display, TEXT("Pond stroke %d %.0f %.0f %.9f %d%s"),
+                   Match->Round.Tick, Width, Height, FX->Time(), Vertices.Num(), *Probes);
+        }
+    }
     if (Match->Round.Tick == 0 && Match->Intro && FParse::Param(FCommandLine::Get(), TEXT("HonKiemMeasureInk")))
     {
         const FVector Aim = Scene->WorldPoint(FVector(0, 0, 90));

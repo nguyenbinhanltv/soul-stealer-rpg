@@ -75,6 +75,7 @@ void FPondLens::Frame(double Aspect, FVector& At, FVector& Target, double& Roll,
     Target = (Focus + Kick) * 100;
     At = Target + FVector(FMath::Sin(Yaw) * Flat + Wave(1) * 0.45, FMath::Cos(Yaw) * Flat,
                           FMath::Sin(Pitch) * Range + Wave(2) * 0.35) * 100;
-    Roll = FMath::RadiansToDegrees(Wave(3) * 0.02);
+    // Three.js rolls around local +Z (backwards), opposite to UE camera roll.
+    Roll = -FMath::RadiansToDegrees(Wave(3) * 0.02);
     Fov = static_cast<float>(2 * FMath::RadiansToDegrees(FMath::Atan(Aspect * Slope)));
 }
