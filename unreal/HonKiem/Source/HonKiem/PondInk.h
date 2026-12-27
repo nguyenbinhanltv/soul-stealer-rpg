@@ -6,6 +6,7 @@
 #include "Sim/PondReticle.h"
 #include "Sim/PondSigns.h"
 #include "Sim/PondWarnings.h"
+#include "Sim/PondParry.h"
 
 class AActor;
 class USceneComponent;
@@ -75,7 +76,10 @@ private:
     TSharedPtr<FPondStorm> Storm;
     FPondInkLayer Arcs, Sectors, Sparks, Aim, Fire, Pools;
     void DrawFire(const FPondMatch& Match);
-    FPondInkLayer Pointing, Shield;
+    FPondInkLayer Pointing, Shield, Glints;
+    hk::ParryWatch Watch;
+    double WatchSeed = 0;
+    void DrawParry(const FPondMatch& Match);
     struct FSelection { int32 Target; double Born; };
     TMap<int32, FSelection> Selections;
     hk::BellShell Shell;

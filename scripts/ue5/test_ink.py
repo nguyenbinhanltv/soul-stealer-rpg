@@ -27,6 +27,15 @@ class BrushTests(unittest.TestCase):
             self.assertEqual(text.count('return Brush.paint('), 1)
             self.assertNotRegex(text, r'\b(?:mix|texture2D|vec[234]|gl_FragColor|uniform|discard|varying)\b')
 
+    def test_parry_uses_the_original_star_and_brush_ring(self):
+        text = ink.glints()
+        self.assertIn('Brush.ray(vAt, 1.0, 0.038)', text)
+        self.assertIn('Brush.brushRing(Field, FieldSampler,', text)
+        self.assertIn('float vKind = kind == 5. ? 2. : kind;', text)
+        self.assertIn('float4 vTint = float4(Tint.rgb, U1.y - 2. * kind)', text)
+        self.assertEqual(text.count('return Brush.paint('), 4)
+        self.assertNotRegex(text, r'\b(?:mix|texture2D|vec[234]|gl_FragColor|uniform|discard|varying)\b')
+
     def test_original_digit_edges_and_coverage(self):
         text = digits.fragment()
         self.assertIn('Texture2DSampleBias(Field, FieldSampler, vUv, -0.6).rg', text)
