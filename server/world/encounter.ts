@@ -1,7 +1,7 @@
 import { court, expeditions, type Rune, type RunView, type Ticket } from '../../src/world/runs';
 import { HZ } from '../../src/world/protocol';
 import { distance, offset, toward, type Point } from '../../src/world/shore';
-import { threatened } from '../../src/world/telegraph';
+import { threatened, windup } from '../../src/world/telegraph';
 import type { Hit, Fighter } from '../../src/world/hits';
 import { Zone, type Mob, type Challenge } from '../../src/world/zone';
 
@@ -13,6 +13,9 @@ export function chamber(t: number, id: string) {
 }
 const sigil = (label: string, x: number, z: number): Rune => ({ x: x + court.x, z: z + court.z, label, done: false });
 const inside = (p: Point, r: Point) => distance(p, r) <= 1.9;
+/** Ticks between the blows of the twins. A party shares them, and 40 is a little more than a guard needs to come back.
+ * Alone it is nearer the pace of one guardian, or a few missed guards end a fight that the others forgive. */
+const beats = { alone: 75, party: 40 };
 const living = (p: Fighter) => p.session && !p.dead && p.hp > 0;
 type Work = { beats: Set<number>; last: number; solved: boolean };
 // A guardian shields itself again at these shares of its health, with the marks in another place each time.
@@ -126,7 +129,26 @@ export class Encounter implements Challenge {
     this.record(p.id, true);
     this.expose();
   }
+  /** One guard turns one blow. Two blows on the same beat could only be survived by leaving,
+   * so whichever twin has not started yet waits until the other blow has landed and the guard is ready again. */
+  private alternate(t: number) {
+    const [a, b] = this.enemies,
+      beat = this.ticket.members.length === 1 ? beats.alone : beats.party;
+    if (!a.hp || !b.hp) return;
+    // Only one of them may begin on any tick, taking turns so that neither waits for a twin that is still walking.
+    const held = this.enemies[t % 2];
+    held.next = Math.max(held.next, t + 1);
+    for (const [m, other] of [
+      [a, b],
+      [b, a],
+    ]) {
+      if (m.warn || !other.warn) continue;
+      const lands = Math.max(t, m.next) + windup(m.kind);
+      if (lands < other.warn + beat) m.next = other.warn + beat - windup(m.kind);
+    }
+  }
   step(z: Zone) {
+    if (this.stage === 3) this.alternate(z.t);
     for (const p of z.people.values()) if (distance(p, court) > 12) Object.assign(p, offset(court, toward(court, p), 12));
     if (this.won) return;
     if (this.stage === 3 && this.opened && z.t >= this.switchAt) {

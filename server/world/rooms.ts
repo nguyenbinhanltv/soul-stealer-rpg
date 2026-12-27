@@ -134,7 +134,12 @@ export class Rooms {
       seed: saved?.seed ?? randomInt(100000),
       id: saved?.id ?? randomUUID(),
       members,
-      expires: saved?.expires ?? now + ticketHours * 3600000,
+      // One ticket serves the whole party, so nobody may lose hours to a companion whose own is about to run out.
+      expires: Math.max(
+        ...members.map(
+          (id) => ticketFor(this.actors.get(id)!.p.hero, q.kind, now)?.expires ?? now + ticketHours * 3600000,
+        ),
+      ),
     };
     const room = new Encounter(ticket, this.z.t);
     this.rooms.add(room);
@@ -286,14 +291,21 @@ export class Rooms {
       if (!z.people.size) continue;
       z.step();
       for (const id of z.urgent) this.z.urgent.add(id);
-      const expire = t >= r.deadline || Date.now() >= r.ticket.expires;
+      // The checkpoint was valid at the door. From here on only the room's own clock counts.
+      const expire = t >= r.deadline;
       const wipe = [...z.people.values()].every((p) => p.hp <= 0);
       if (!r.won && !expire && !wipe) continue;
       const earned = r.earned();
       if (r.won && !expire && earned.length)
         this.z.settlements.push({
           grants: {},
-          passage: { ticket: r.ticket, won: true, earned, ending: r.ending, proof: r.proof() },
+          passage: {
+            ticket: { ...r.ticket, expires: Date.now() + ticketHours * 3600000 },
+            won: true,
+            earned,
+            ending: r.ending,
+            proof: r.proof(),
+          },
         });
       for (const id of [...z.people.keys()]) {
         if (!r.won || expire || !earned.includes(id))

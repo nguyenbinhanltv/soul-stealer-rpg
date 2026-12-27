@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { freshHero } from '../../src/world/build';
 import { features, unlock } from '../../src/world/journey';
-import { passage, spoils, ticketFor, type Ticket } from '../../src/world/runs';
+import { court, passage, spoils, ticketFor, type Ticket } from '../../src/world/runs';
 import { distance, origin, type Point } from '../../src/world/shore';
 import { HZ, key } from '../../src/world/protocol';
 import { Encounter } from '../../server/world/encounter';
@@ -146,6 +146,47 @@ it('isolates two groups, preserves a single return position and requires a ready
   for (let i = 0; i < 31 * HZ; i++) region.step();
   expect(region.zone.people.has('b')).toBe(true);
 });
+const hour = 3600000;
+const passages = (events: RegionEvent[]) =>
+  events.flatMap((e) => (e.op === 'persist' ? e.events.flatMap((s) => (s.passage ? [s.passage] : [])) : []));
+it('never shortens a companion’s checkpoint to the one of the leader', () => {
+  const { region, events, doAt } = room();
+  const [a, b] = ['a', 'b'].map((id) => region.zone.people.get(id)!.hero),
+    now = Date.now();
+  const saved = (left: number): Ticket => ({ ...spec(4), expires: now + left });
+  a.journey!.runs!.tickets.palace = saved(hour / 12);
+  b.journey!.runs!.tickets.palace = saved(70 * hour);
+  doAt('a', 'run:palace:0:party:lead:vi', ['a', 'b']);
+  doAt('a', 'run:ready');
+  doAt('b', 'run:ready');
+  region.step();
+  const [entry] = passages(events);
+  expect(entry).toMatchObject({ won: false, ticket: { step: 2, expires: now + 70 * hour } });
+  passage(b, 'b', entry);
+  expect(ticketFor(b, 'palace', now + hour / 10)?.step).toBe(2);
+});
+it('keeps a room open past the hour of its checkpoint and gives the win three new days', () => {
+  const { region, events, doAt } = room();
+  const h = region.zone.people.get('a')!.hero,
+    now = Date.now();
+  h.journey!.runs!.tickets.kiln = { ...spec(0), expires: now + hour };
+  doAt('a', 'run:kiln:0:solo:lead:vi');
+  region.step();
+  region.handle({ op: 'settled' });
+  const fight = region.rooms.zone('a').challenge as Encounter;
+  fight.ticket.expires = now - 1;
+  region.step();
+  expect(region.zone.people.has('a')).toBe(false);
+  for (const m of fight.enemies) m.hp = 0;
+  fight.credit.set('a', { beats: new Set([0, 1, 2, 3, 4, 5]), last: fight.zone.t, solved: true });
+  for (let i = 0; i < 5 * HZ && !region.zone.people.has('a'); i++) region.step();
+  region.step();
+  const win = passages(events).find((p) => p.won)!;
+  expect(win.earned).toEqual(['a']);
+  passage(h, 'a', win);
+  expect(ticketFor(h, 'kiln', now + 71 * hour)?.step).toBe(1);
+  expect(ticketFor(h, 'kiln', now + 73 * hour)).toBeUndefined();
+});
 it('carries an eligible stage, including the story flag, without reusing an expired checkpoint', () => {
   const h = hero();
   h.quests = [];
@@ -190,3 +231,29 @@ it.skipIf(!process.env.WORLD_TEST_DB)('resumes after restart with one personal p
     expect(end.quests).toContain('kiln');
   }),
 );
+it('never lets both twins strike on one beat, alone or in a party, and lets neither of them stand idle', () => {
+  for (const members of [['a'], ['a', 'b']]) {
+    const gap = members.length === 1 ? 75 : 40;
+    const room = new Encounter(
+      { id: 'twins', v: 1, kind: 'palace', step: 1, hard: false, seed: 1, members, expires: Infinity },
+      0,
+    );
+    const z = room.zone,
+      people = members.map((id) => z.join(id, freshHero(id), court));
+    const blows: { t: number; who: string }[] = [];
+    while (z.t < 60 * HZ) {
+      for (const p of people) {
+        // Sway a little within reach of both, so that they keep turning and stepping.
+        p.hp = p.max;
+        p.input = { x: Math.sin(z.t / 9) / 2, z: Math.cos(z.t / 7) / 2, keys: 0 };
+        p.lastInput = z.t;
+      }
+      const due = room.enemies.filter((m) => m.warn === z.t + 1);
+      for (const m of due) blows.push({ t: m.warn, who: m.name });
+      z.step();
+    }
+    const gaps = blows.slice(1).map((b, i) => b.t - blows[i].t);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(gap);
+    for (const m of room.enemies) expect(blows.filter((b) => b.who === m.name).length).toBeGreaterThan(blows.length / 3);
+  }
+});

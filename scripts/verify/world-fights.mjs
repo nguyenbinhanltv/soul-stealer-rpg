@@ -1,0 +1,159 @@
+/** Fight all five dungeon guardians in a real browser with the keyboard, from the panel to the saved door.
+ * Nothing is skipped or shortened. Three browsers side by side need about three minutes, as long as the fights are.
+ * HK_FIGHT=palace:1 fights only that one, from its saved door. */
+import { strict as assert } from 'node:assert';
+import { randomUUID } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
+import { setTimeout as wait } from 'node:timers/promises';
+import { launch } from './world-browser.mjs';
+import { until } from './world-fixture.mjs';
+import { distance } from '../../src/world/shore.ts';
+
+const f = await launch({ features: 'all' });
+const report = [];
+const lanes = [];
+/** A swordsman in the middle of the year of play the dungeons were balanced for. */
+const build = {
+  xp: 108000,
+  rootKnown: true,
+  mastery: { slash: 960, pierce: 960, crush: 960 },
+};
+async function lane(kind, from, to) {
+  const label = kind === 'kiln' ? 'Lò chìm' : 'Điện Vọng Chuông',
+    count = kind === 'kiln' ? 2 : 3;
+  const guest = await f.server.create((kind === 'kiln' ? 'Lửa Trầm ' : 'Chuông Sương ') + from, {}, [
+    'warden',
+    'lake',
+    ...(kind === 'palace' ? ['kiln'] : []),
+  ]);
+  await f.db.connection.query(
+    `UPDATE world_character SET hero=jsonb_set(jsonb_set(hero||$1::jsonb,'{owned}',hero->'owned'||'["link","focus","sun","coal"]'),
+     '{presets,0}',hero->'presets'->0||'{"root":"focus","weapon":"sun","charm":"coal"}') WHERE id=$2`,
+    [build, guest.id],
+  );
+  if (from) {
+    const door = { id: randomUUID(), v: 1, kind, hard: false, step: from, seed: 1, members: [guest.id] };
+    await f.db.connection.query(
+      `UPDATE world_character SET hero=jsonb_set(hero,ARRAY['journey','runs','tickets',$1],$2) WHERE id=$3`,
+      [kind, { ...door, expires: Date.now() + 3600000 }, guest.id],
+    );
+  }
+  const p = await f.play(guest, { width: 1280, height: 720 }),
+    keys = p.page.keyboard,
+    held = new Set();
+  lanes.push(p);
+  p.page.setDefaultTimeout(8000);
+  const press = (name) => p.page.getByRole('button', { name, exact: true }).click();
+  const steer = async (to, reach) => {
+    let move = '';
+    if (to && distance(to, p.self) > reach) {
+      const x = to.x - p.self.x,
+        z = to.z - p.self.z;
+      if (Math.abs(x) > 0.41 * Math.abs(z)) move += x > 0 ? 'd' : 'a';
+      if (Math.abs(z) > 0.41 * Math.abs(x)) move += z > 0 ? 's' : 'w';
+    }
+    for (const k of [...held])
+      if (!move.includes(k)) {
+        await keys.up(k);
+        held.delete(k);
+      }
+    for (const k of move)
+      if (!held.has(k)) {
+        await keys.down(k);
+        held.add(k);
+      }
+  };
+  for (let step = from; step <= to; step++) {
+    await until(() => !p.frame.run && !p.frame.combat, 'not back at the dock');
+    const before = structuredClone(p.hero);
+    await press('Đồng hành');
+    await press('Tìm nhóm');
+    await p.page.getByRole('radio', { name: label, exact: true }).or(p.page.getByRole('button', { name: label, exact: true })).first().click();
+    await press(p.hero.journey.runs.tickets[kind] ? 'Tiếp tục một mình' : 'Vào một mình');
+    await until(() => p.frame.run?.kind === kind && p.frame.run.step === step, 'no entry to ' + kind + ' ' + step);
+    const boss = p.frame.run.boss,
+      start = performance.now(),
+      phases = [];
+    let slash = -99,
+      cast = -99,
+      low = p.self.hp,
+      shield = true;
+    await wait(700);
+    await p.shot('fight-' + kind + '-' + step + '-shield');
+    while (p.frame.run) {
+      assert(performance.now() - start < 360000, boss + ' took too long');
+      await wait(30);
+      const { frame, self } = p,
+        run = frame.run;
+      if (!run || !self) continue;
+      assert(!frame.dead, 'Fell to ' + boss + ' · ' + run.hint);
+      low = Math.min(low, self.hp);
+      if (run.shield !== shield) {
+        shield = run.shield;
+        phases.push([Math.round((performance.now() - start) / 1000), run.hint]);
+        if (!shield && phases.length === 1) await p.shot('fight-' + kind + '-' + step + '-open');
+      }
+      if (run.choice) {
+        await steer();
+        await p.shot('fight-' + kind + '-choice');
+        await press('Giữ thuyền').catch((e) => {
+          if (p.frame.run?.choice) throw e;
+        });
+        continue;
+      }
+      const foes = [...p.slots.values()].filter((a) => a.hp > 0 && a.kind !== 'ronin' && a.id !== p.me);
+      const foe = foes.find((a) => run.hint.includes(a.name)) ?? foes.sort((a, b) => distance(a, self) - distance(b, self))[0];
+      const next = run.shield && run.marks.find((m) => !m.done);
+      const to = next || foe;
+      if (!to) continue;
+      await steer(to, next ? 0.6 : 1.9);
+      const due = foes
+        .filter((a) => a.warn > frame.tick && distance(a, self) <= a.radius + 0.6)
+        .map((a) => a.warn - frame.tick)
+        .sort((a, b) => a - b);
+      // One guard turns one blow. When the other twin strikes right behind it, step through that one.
+      const second = due[0] <= 9 && frame.tick - slash <= 26 && frame.tick - slash > 9;
+      const atMark = next && distance(next, self) < 1.6;
+      if (second && !frame.dash) await keys.press('Space', { delay: 30 });
+      else if (due[0] <= 9 && frame.tick - slash > 26) {
+        slash = frame.tick;
+        await keys.press('j', { delay: 30 });
+      } else if (atMark && step === 0 && kind === 'palace' && run.marks[0].done && frame.tick - slash > 28) {
+        slash = frame.tick;
+        await keys.press('j', { delay: 30 });
+      } else if (!run.shield && !frame.cast && frame.tick - cast > 22) {
+        cast = frame.tick;
+        await keys.press('e', { delay: 30 });
+      }
+    }
+    await steer();
+    const seconds = Math.round((performance.now() - start) / 1000);
+    await until(() => p.hero.version > before.version && p.hero.xp > before.xp, boss + ' gave nothing');
+    const last = step === count - 1,
+      ticket = p.hero.journey.runs.tickets[kind];
+    assert.equal(p.hero.xp - before.xp, 24);
+    assert.equal(p.hero.ash - before.ash, 5);
+    if (last) assert(!ticket && p.hero.journey.runs.clears[kind] === 1 && p.hero.quests.includes(kind));
+    else assert(ticket.step === step + 1 && ticket.expires - Date.now() > 71 * 3600000);
+    const row = { kind, step: step + 1, boss, seconds, low, phases };
+    report.push(row);
+    console.log(JSON.stringify(row));
+    await wait(700);
+  }
+  await p.shot('fight-' + kind + '-home-' + to);
+}
+try {
+  const [kind, step] = (process.env.HK_FIGHT ?? '').split(':');
+  if (kind) await lane(kind, +step, +step);
+  else await Promise.all([lane('kiln', 0, 1), lane('palace', 0, 1), lane('palace', 2, 2)]);
+  writeFileSync('artifacts/world-play/fights.json', JSON.stringify(report, null, 1));
+  if (!kind) console.log('Five guardians beaten with the keyboard, each reward and saved door settled once');
+} catch (e) {
+  for (const p of lanes) {
+    console.log(p.messages.slice(-5), p.frame?.run, p.self && { x: p.self.x, z: p.self.z, hp: p.self.hp });
+    await p.shot('fight-error-' + p.me.slice(0, 4)).catch(() => {});
+  }
+  throw e;
+} finally {
+  await f.stop();
+}
