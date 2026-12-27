@@ -163,8 +163,21 @@ try {
     await page.locator('.world .vitals').waitFor();
     return page;
   };
+  // Headless Chromium treats every tab as visible. On a CPU renderer, simulate
+  // switching away while another tab loads. WorldApp suspends drawing, while
+  // the real socket, heartbeats and session revocation keep running.
+  const background = async (page, hidden) => {
+    if (!process.env.HK_SOFTWARE) return;
+    await page.evaluate((away) => {
+      if (away) Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      else delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  };
   let a = await make('Trúc');
+  await background(a, true);
   const b = await make('Lam', true);
+  await background(a, false);
   await a.getByText(/2 người/).waitFor();
   await wait(1000);
   await a.screenshot({ path: 'artifacts/world-check/shore.jpg' });
@@ -178,6 +191,7 @@ try {
   await b.screenshot({ path: 'artifacts/world-check/party.jpg' });
   await a.keyboard.press('Escape');
   await b.getByRole('button', { name: 'Đóng' }).click();
+  await background(b, true);
   await a.keyboard.press('r');
   await wait(600);
   await a.screenshot({ path: 'artifacts/world-check/map.jpg' });
@@ -199,6 +213,7 @@ try {
   await wait(500);
   await a.screenshot({ path: 'artifacts/world-check/forge.jpg' });
   await a.keyboard.press('Escape');
+  await background(a, true);
   const another = await a.context().newPage();
   another.setDefaultTimeout(90000);
   another.on('pageerror', (e) => issues.push(String(e)));
@@ -209,6 +224,7 @@ try {
   await a.getByRole('status').filter({ hasText: 'Phiên đã chuyển sang tab khác.' }).waitFor();
   await another.getByText(/2 người/).waitFor();
   await another.locator('.world .hud:not([inert]) .vitals').waitFor();
+  await background(a, false);
   await a.keyboard.press('q');
   assert.equal(await a.getByRole('dialog').count(), 0);
   await a.close();
@@ -220,6 +236,7 @@ try {
   await a.getByRole('button', { name: 'Tạo mã khôi phục' }).click();
   const code = await a.getByLabel('Mã khôi phục', { exact: true }).inputValue();
   assert.equal(code.length, 39);
+  await background(a, true);
   const otherDevice = await device(true);
   otherDevice.on('pageerror', (e) => issues.push(String(e)));
   await otherDevice.goto(origin + '/?world');
