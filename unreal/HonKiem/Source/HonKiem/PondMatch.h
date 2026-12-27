@@ -41,6 +41,7 @@ public:
     hk::PondFeeling Feeling;
     bool FirstWave = false;
     int32 WaveLimit = 1;
+    bool bFinishOrdeal = false;
 #if !UE_BUILD_SHIPPING
     TArray<hk::Input> Tape;
 #endif

@@ -53,7 +53,7 @@ UE quản lý vị trí, thao tác chiến đấu, trạng thái tạm dừng v�
 
 Đã chạy cả hai đường trên Mac M4, UE 5.6.1, Metal, 1280 × 720. Mỗi lượt qua 28 bước và chụp năm màn hình. Tick khi tạm dừng giữ ở 269 với AppKit và 268 với controller cùng DOM. Kiểm tra lệnh nhấn và nhả trong sân tập. Đây là sự kiện mô phỏng. Chưa thử tay cầm thật, chưa xác nhận chất lượng âm thanh bằng phép thử này. Chạy nền có thể không nhận được sự kiện sẵn sàng của WebKit.
 
-Trong gói Mac 5.9.0, Begin và Restart cho chơi hai đợt Xuân. Sau đợt đầu, chọn một trong ba hoa sen hoặc chờ đếm ngược. Đợt hai có Wisp và phản đạn. Hết đợt hai, bản thử dừng ở màn hình tạm dừng, có thể chơi lại hoặc về tiêu đề. Sandbox mặc định vẫn là trận tập hai Husk. Các mùa khác, biến thể sân tập, bảng xếp hạng trực tuyến và tính năng chưa hỗ trợ vẫn cần đối chiếu. Ảnh chụp cửa sổ còn khác cảnh web ở bầu trời, cây và phản chiếu.
+Trong gói Mac 5.9.0, Begin và Restart cho chơi hai đợt Xuân. Sau đợt đầu, chọn một trong ba hoa sen hoặc chờ đếm ngược. Đợt hai có Wisp và phản đạn. Sau đợt hai, người chơi trải qua Độ Kiếp nếu đã đạt mốc thăng bậc. Bản thử dừng khi mây tan hoặc khi nhân vật tử trận. Có thể chơi lại hoặc về tiêu đề. Sandbox mặc định vẫn là trận tập hai Husk. Các mùa khác, biến thể sân tập, bảng xếp hạng trực tuyến và tính năng chưa hỗ trợ vẫn cần đối chiếu. Ảnh chụp cửa sổ còn khác cảnh web ở bầu trời, cây và phản chiếu.
 
 ### Đối chiếu ngay trong cửa sổ game trên Mac
 

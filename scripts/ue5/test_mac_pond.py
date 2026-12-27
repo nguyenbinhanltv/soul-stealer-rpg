@@ -17,7 +17,7 @@ class PondLaunchTests(unittest.TestCase):
             launch('benchmark')
 
     def test_59_translucency_console_variables(self):
-        for mode in ('play', 'mix', 'capture', 'wave', 'second', 'smoke', 'measure'):
+        for mode in ('play', 'mix', 'capture', 'wave', 'second', 'ordeal', 'smoke', 'measure'):
             with self.subTest(mode=mode):
                 profile = ' '.join(launch(mode))
                 self.assertIn('r.TranslucencyLightingVolume.Dim 16', profile)
@@ -58,6 +58,26 @@ class PondLaunchTests(unittest.TestCase):
                 verify(bad, full=True)
         with self.assertRaises(ValueError):
             verify(log, call=True)
+
+    def test_local_ordeal_finishes_after_the_clouds_clear(self):
+        args = launch('ordeal')
+        for switch in ('-HonKiemWaveCapture', '-HonKiemOrdeal', '-HonKiemMeasureStorm'):
+            self.assertIn(switch, args)
+        self.assertNotIn('-HonKiemSecondWave', args)
+        self.assertNotIn('-HonKiemOrdeal', launch('second'))
+        beats = ('109 waveStart', '1059 waveClear', '1296 waveStart', '1956 intentReady',
+                 '2615 waveClear', '2615 ordeal', '2839 skyfall', '2945 skyfall', '3102 skyfall',
+                 '3102 ordealPassed')
+        log = ''.join(f'LogTemp: Display: Pond milestone {b}\n' for b in beats)
+        log += ('LogTemp: Display: Pond full ordeal tick 3307 wave 3 kills 71 points 815 hp 130.00 '
+                'souls 97 fan 4 rng 743663103 draws 1262 dealt 5079 taken 23 passed 1\n')
+        self.assertEqual(verify(log, ordeal=True)['tick'], 3307)
+        for invalid in [log.replace('3307', '3306'), log.replace('3102 ordealPassed', '3101 ordealPassed'),
+                        log.replace('hp 130.00', 'hp 0.00'), log + 'LogTemp: Display: Pond milestone 3487 waveStart\n']:
+            with self.assertRaises(ValueError):
+                verify(invalid, ordeal=True)
+        with self.assertRaises(ValueError):
+            verify(log, ordeal=True, full=True)
 
     def test_three_bolts_require_both_timings_and_charge(self):
         beats = ('109 waveStart', '1059 waveClear', '1296 waveStart', '1956 intentReady',

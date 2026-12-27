@@ -45,6 +45,7 @@ def stage(diagnostics):
 
 
 FULL = {
+    'ordeal': (71, 815, 130., 97, 4, 743663103, 1262, 5079, 23),
     'ordinary': (77, 885, 130., 97, 4, 664569306, 1405, 5603, 23),
     'bear': (77, 885, 136., 97, 4, 160616030, 1393, 5603, 11),
     'call': (75, 860, 125.25, 100, 3, 1743993355, 1354, 5478, 45),
@@ -114,26 +115,30 @@ def verify_storm(log, bear=False):
     return dict(circles=len(STORM), lightning_ticks=len(set(ticks)), peak_links=max(row[1] for row in bolts))
 
 
-def verify(log, metal=False, second=False, full=False, call=False, bear=False):
+def verify(log, metal=False, second=False, full=False, call=False, bear=False, ordeal=False):
     if re.search(r'Fatal error|Assertion failed|Ensure condition failed|: Error:', log, re.I):
         raise ValueError('engine error during wave')
     if metal and not re.search(r'LogMetal: Display:\s+Device ID:\s+\d+', log):
         raise ValueError('Metal device missing')
-    if sum((second, full, call, bear)) > 1:
+    if sum((second, full, call, bear, ordeal)) > 1:
         raise ValueError('choose a single run')
     totals = re.findall(r'LogTemp: Display: Pond full ([^\r\n]+)', log)
     beats = re.findall(r'LogTemp: Display: Pond milestone ([^\r\n]+)', log)
     charge = re.findall(r'LogTemp: Display: Pond laden ([^\r\n]+)', log)
     if charge != (['11'] if bear else []):
         raise ValueError('unexpected remaining lightning charge')
-    if full or call or bear:
-        key = 'call' if call else 'bear' if bear else 'ordinary'
+    if full or call or bear or ordeal:
+        key = 'ordeal' if ordeal else 'call' if call else 'bear' if bear else 'ordinary'
+        end = 3307 if ordeal else 3600
+        expected_beats = milestones(call, bear)
+        if ordeal:
+            expected_beats.pop()  # stop before the third wave starts
         kills, points, hp, souls, fan, rng, draws, dealt, taken = FULL[key]
-        expected = (f'{key} tick 3600 wave 3 kills {kills} points {points} hp {hp:.2f} souls {souls} '
+        expected = (f'{key} tick {end} wave 3 kills {kills} points {points} hp {hp:.2f} souls {souls} '
                     f'fan {fan} rng {rng} draws {draws} dealt {dealt} taken {taken} passed 1')
-        if beats != milestones(call, bear) or totals != [expected] or 'Pond wave tick' in log:
-            raise ValueError('divergent 3600-tick milestones or result')
-        return dict(run=key, tick=3600, wave=3, kills=kills, points=points, hp=hp, souls=souls,
+        if beats != expected_beats or totals != [expected] or 'Pond wave tick' in log:
+            raise ValueError(f'divergent {end}-tick milestones or result')
+        return dict(run=key, tick=end, wave=3, kills=kills, points=points, hp=hp, souls=souls,
                     blades=fan, rng=rng, draws=draws, dealt=dealt, taken=taken)
     if beats or totals:
         raise ValueError('unexpected long replay')
@@ -171,20 +176,22 @@ if __name__ == '__main__':
     mode.add_argument('--stage', type=Path, help='HonKiem/Saved/Diagnostics folder')
     mode.add_argument('--log', type=Path, help='Development -HonKiemWaveCapture log')
     parser.add_argument('--metal', action='store_true', help='require a Metal device in the log')
-    parser.add_argument('--storm', action='store_true', help='also verify -HonKiemMeasureStorm with --full or --bear')
+    parser.add_argument('--storm', action='store_true', help='also verify -HonKiemMeasureStorm with --full, --ordeal or --bear')
     workload = parser.add_mutually_exclusive_group()
     workload.add_argument('--full', action='store_true', help='verify -HonKiemFullTape')
     workload.add_argument('--bear', action='store_true', help='verify -HonKiemBearTape with three deliberate guards')
     workload.add_argument('--call', action='store_true', help='verify -HonKiemCallTape with a single extra X')
+    workload.add_argument('--ordeal', action='store_true', help='verify -HonKiemOrdeal through the intermission')
     workload.add_argument('--second', action='store_true', help='verify -HonKiemSecondWave')
     args = parser.parse_args()
-    if args.storm and (not args.log or not (args.full or args.bear)):
+    if args.storm and (not args.log or not (args.full or args.bear or args.ordeal)):
         parser.error('--storm requires --log with --full or --bear')
     if args.stage:
         print(stage(args.stage))
     else:
         log = args.log.read_text(encoding='utf-8', errors='replace')
-        result = verify(log, metal=args.metal, second=args.second, full=args.full, call=args.call, bear=args.bear)
+        result = verify(log, metal=args.metal, second=args.second, full=args.full, call=args.call,
+                        bear=args.bear, ordeal=args.ordeal)
         if args.storm:
             result['storm'] = verify_storm(log, bear=args.bear)
         print(result)
