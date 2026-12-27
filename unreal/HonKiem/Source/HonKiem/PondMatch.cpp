@@ -1,5 +1,6 @@
 #include "PondMatch.h"
 #include "PondRibbons.h"
+#include "PondPieces.h"
 #include "PondPose.h"
 
 #include "Components/PoseableMeshComponent.h"
@@ -63,6 +64,7 @@ bool FPondMatch::Start(bool Automatic)
     Intro = false;
     Title.reset();
     if (Ribbons) Ribbons->Clear();
+    if (Pieces) Pieces->Clear();
     TitleRemainder = TitleSeconds = TitleElapsed = 0;
     if (FirstWave)
     {
@@ -217,6 +219,7 @@ bool FPondMatch::ShowTitle(double Dt, double Seconds)
     if (!Title)
     {
         Title.emplace(Round.Hero);
+        if (Pieces) Pieces->Clear();
         for (auto& Item : Flight) Item = {};
         FanView = {};
         for (auto* Foe : Foes) Foe->Mesh->SetVisibility(false, true);
@@ -252,7 +255,7 @@ bool FPondMatch::DrawBlades(double Dt)
     {
         const int32 Slot = Blade.Slot;
         if (Slot < 0 || Slot >= Count || !Wear(Slot, Blades[Slot], Blade)) return false;
-        Blades[Slot]->SetVisibility(true);
+        Blades[Slot]->SetVisibility(true, true);
         if (Flight[Slot].Id == Blade.Id) continue;
         int32 Found = Slot + 1;
         while (Found < Capacity && Flight[Found].Id != Blade.Id) ++Found;
@@ -262,7 +265,7 @@ bool FPondMatch::DrawBlades(double Dt)
     for (int32 I = Count; I < Capacity; ++I)
     {
         Flight[I] = {};
-        Blades[I]->SetVisibility(false);
+        Blades[I]->SetVisibility(false, true);
     }
     // The web actor pass uses the previous camera, then advances the lens.
     FVector Eye, Look;
@@ -307,6 +310,7 @@ bool FPondMatch::DrawBlades(double Dt)
         }
         Part->SetRelativeTransform(FTransform(From, ComponentVector(Shown.Place) * 100, FVector(Shown.Scale * Blade.Scale())));
     }
+    if (Pieces) Pieces->Show(*this, Dt);
     if (Ribbons) Ribbons->Show(*this, Camera, Dt, FanView.Yaw);
     return true;
 }

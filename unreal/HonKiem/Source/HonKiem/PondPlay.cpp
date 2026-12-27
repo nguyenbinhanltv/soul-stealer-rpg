@@ -8,6 +8,7 @@
 #include "PondDesktop.h"
 #include "PondInk.h"
 #include "PondRibbons.h"
+#include "PondPieces.h"
 #include "PondColors.h"
 #include "PondAudio.h"
 #include "PondPose.h"
@@ -74,17 +75,30 @@ bool APondScene::SetupMatch(const TSharedPtr<FJsonObject>& Objects)
         NewMatch->Blades[Slot] = Part;
         Parts.Add(FString::Printf(TEXT("blade%d"), Slot), Part);
     }
-    NewMatch->Wear = [this](int32 Slot, UStaticMeshComponent* Part, const hk::PondBlade& Blade) {
+    if (FApp::CanEverRender())
+    {
+        NewMatch->Pieces = MakeShared<FPondPieces>();
+        if (!NewMatch->Pieces->Setup()) return false;
+    }
+    NewMatch->Wear = [this, Pieces = NewMatch->Pieces](int32 Slot, UStaticMeshComponent* Part, const hk::PondBlade& Blade) {
         if (Blade.Tier < 1 || Blade.Tier > 5) return false;
         const int32 Form = static_cast<int32>(Blade.Kind) * 3 + (Blade.Tier - 1) / 2;
         if (!BladeForms.IsValidIndex(Form)) return false;
         auto* Asset = BladeForms[Form].Get();
-        if (Asset == Part->GetStaticMesh()) return true;
-        Part->EmptyOverrideMaterials();
-        if (!Part->SetStaticMesh(Asset)) return false;
         auto& Tint = Colors->Steel[Slot];
-        Tint.Slots.Reset();
-        if (!Tint.Attach(Part)) return false;
+        if (Pieces)
+        {
+            if (Pieces->IsBound(Slot, Form)) return true;
+            if (!Pieces->Bind(Slot, Form, Part, Tint)) return false;
+        }
+        else
+        {
+            if (Asset == Part->GetStaticMesh()) return true;
+            Part->EmptyOverrideMaterials();
+            if (!Part->SetStaticMesh(Asset)) return false;
+            Tint.Slots.Reset();
+            if (!Tint.Attach(Part)) return false;
+        }
         const auto Box = Asset->GetBoundingBox();
         if (!Box.IsValid || Box.Max.Z <= Box.Min.Z) return false;
         for (auto* Material : Tint.Slots)

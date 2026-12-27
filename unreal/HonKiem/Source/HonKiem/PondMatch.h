@@ -61,6 +61,7 @@ public:
     TFunction<bool(int32, UStaticMeshComponent*, const hk::PondBlade&)> Wear;
     TArray<FPondActorView> Views;
     TSharedPtr<class FPondRibbons> Ribbons;
+    TSharedPtr<class FPondPieces> Pieces;
     FPondRoninMotion Motion;
     FVector ActorLocation = FVector::ZeroVector;
     bool Paused = false, Precise = false, Intro = false;
