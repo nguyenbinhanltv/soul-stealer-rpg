@@ -262,6 +262,21 @@ void FPondDesktop::Announce(const FPondMatch& Match)
                 break;
             }
             break;
+        case PondCue::WaveClear:
+            if (Match.Round.Storm.Phase == hk::SpringOrdeal::Stage::Clear) Type = TEXT("temper");
+            break;
+        case PondCue::Ordeal:
+            Type = TEXT("ordeal");
+            Value = Match.Round.Storm.Bolts;
+            Tier = Match.Round.Storm.Rank;
+            break;
+        case PondCue::OrdealPassed:
+            if (E.Full)
+            {
+                Type = TEXT("passed");
+                Tier = Match.Round.Storm.Bolts;
+            }
+            break;
         case PondCue::WaveStart: Type = TEXT("wave"); Value = int32(E.Value); break;
         case PondCue::RankUp: Type = TEXT("rank"); Value = int32(E.Value); break;
         case PondCue::BladeGained:
