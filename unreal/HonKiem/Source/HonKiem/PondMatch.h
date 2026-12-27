@@ -28,6 +28,8 @@ struct FPondSignal
     int32 Batch;
     FVector At;
     double Facing, Duration;
+    hk::BladeKind Family = hk::BladeKind::Slash;
+    bool BindBlade(const hk::PondVolley& Fan);
 };
 
 class FPondMatch

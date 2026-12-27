@@ -88,6 +88,20 @@ bool FPondMatch::Start(bool Automatic)
     return Motion.Update(0, Opening, Facing, 0) && DrawHusks();
 }
 
+bool FPondSignal::BindBlade(const hk::PondVolley& Fan)
+{
+    // These two events carry a blade ID, independent of its slot or family.
+    for (const auto& Blade : Fan.Blades)
+    {
+        if (Blade.Id != Event.Foe) continue;
+        Family = Blade.Kind;
+        const auto& P = Blade.Pose.Place;
+        At = FVector(P.X, P.Z, P.Y) * 100;
+        return true;
+    }
+    return false;
+}
+
 void FPondMatch::AdvanceStep(hk::Input Command, int32 Batch)
 {
     Prior = Position(Round.Hero.Pose);
@@ -115,7 +129,10 @@ void FPondMatch::AdvanceStep(hk::Input Command, int32 Batch)
             At = Position(Foe.Pose, Foe.Y);
             if (Event.Type == hk::PondCue::Claw) Direction = Foe.Facing;
         }
-        Cues.Add(FPondSignal{Event, Round.Tick, Batch, At, Direction, Round.Hero.Duration});
+        FPondSignal Signal{Event, Round.Tick, Batch, At, Direction, Round.Hero.Duration};
+        if (Event.Type == hk::PondCue::BladeLaunch || Event.Type == hk::PondCue::BladeImpact)
+            if (!Round.Pair || !Signal.BindBlade(*Round.Pair)) continue;
+        Cues.Add(Signal);
     }
 }
 
