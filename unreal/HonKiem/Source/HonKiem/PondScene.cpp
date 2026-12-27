@@ -289,6 +289,7 @@ void APondScene::CalcCamera(float DeltaTime, FMinimalViewInfo& View)
         Settings.bOverride_BloomThreshold = true;
         Settings.BloomThreshold = 1.f;
         Settings.AddBlendable(Film.Get(), 1.f);
+        if (Paper && Camera.Painted()) Settings.AddBlendable(Paper.Get(), 1.f);
     }
     Settings.bOverride_MotionBlurAmount = true;
     Settings.MotionBlurAmount = 0;
