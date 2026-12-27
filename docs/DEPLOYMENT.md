@@ -4,22 +4,30 @@
 |---|---|
 | Live site | https://soul-stealer.alandev.io.vn |
 | Leaderboard | https://soul-stealer.alandev.io.vn/api/scores, on the same domain |
+| Open world | [Bến Đèn](https://soul-stealer.alandev.io.vn/?world), by invitation. [Controls and recovery](mmorpg/operations.md) |
 | Runs on | A k3s cluster with one node, in the namespace `indie-game-libraries`, which it shares with other games |
 | Kept in step by | Argo CD, application `soul-stealer-rpg`, from the branch `deploy` of this repository |
 | Images | `ghcr.io/nguyenbinhanltv/soul-stealer-rpg` |
 
 ## Deploy to the cluster
 
-**Push to `main`.** The [`image` workflow](../.github/workflows/image.yml) then:
+After a merge to `main` the [`image` workflow](../.github/workflows/image.yml) builds the web game with `VITE_WORLD=1`, the leaderboard and the world service. It checks the files and a scored run, starts the two world regions with disposable PostgreSQL, checks the invitation requirement and drains the service. The registry tags are `<commit id>`, `<commit id>-board` and `<commit id>-world`.
 
-1. runs the checks, builds two images, the game and the leaderboard, tries them together and publishes them to GitHub's registry as `<commit id>` and `<commit id>-board`;
-2. writes `deploy/k3s/app.yaml` with that commit id to the branch `deploy`.
+Once all three tags exist and the browser checks pass, `scripts/k3s.sh release` writes `deploy/k3s/app.yaml` with that commit id to the branch `deploy`. Argo CD applies that manifest.
 
-Argo CD notices the branch within about three minutes and starts the new pod before it stops the old one. A version that does not become ready never receives a player: the previous pod keeps running. The leaderboard may fail to answer for a few seconds while the pods change.
+Argo CD normally notices the branch within three minutes. The web and leaderboard pods overlap briefly. The world uses `Recreate` to release its PostgreSQL lock before its successor starts. Players may see the reconnecting notice while the world restarts.
 
 A commit that only changes documents does not need a new version. Put `[skip ci]` in its message, and the workflow does not run.
 
 Do not change the game with `kubectl`. Argo CD puts back whatever the branch says.
+
+### Character data and invitations
+
+The ingress sends only `/world/` to `soul-stealer-rpg-world`. Keep `/metrics` and `/readyz` on the internal service. The original game and `/api/` still use the web pod and leaderboard volume. The current world runs a single gateway with two region processes, with an initial invitation limit of four players per region. This is a trial setting. [Load measurements](mmorpg/playtest.md) have not established safe capacity.
+
+The manifest provisions a dedicated single-instance PostgreSQL 18 cluster on 5 GiB of Longhorn storage. The operator supplies the [application connection URI](https://cloudnative-pg.io/docs/1.31/applications/) and the [server CA](https://cloudnative-pg.io/docs/1.31/ssl_connections/). The world pod mounts only the public CA certificate and verifies the server name. No database credentials or invitation code belong in Git. The gateway holds game state, so this build has no Redis dependency.
+
+The cluster and leaderboard claim are protected from Argo CD pruning. Rolling back to the previous two-image release removes world access but keeps the database. This single-node setup still needs an off-host backup and a tested restore before a wider launch. Keep the database when rotating invitations. Replace only the invitation Secret through the cluster's secret management process, then restart the world from Argo CD. Existing characters retain their sessions.
 
 ### From this computer
 
@@ -82,7 +90,16 @@ To move the game to another domain, point a DNS record for it at the cluster and
 
 ## On a new cluster
 
-It needs Argo CD, ingress-nginx, and cert-manager with an issuer named `letsencrypt-prod`. The package must be public in its settings on GitHub, because the cluster pulls it without a password. Point a DNS record for the domain at the cluster, then register the game once:
+Install Argo CD, ingress-nginx, cert-manager with the `letsencrypt-prod` issuer, CloudNativePG and Longhorn. The registry package must be public for anonymous pulls. Point DNS at the ingress. In the destination namespace, create the invitation Secret once before enabling the world. Keep the code in a private file outside the public repository, readable only by the operator. Generate a new file only on first setup.
+
+```sh
+umask 077
+invite="$(mktemp)"
+openssl rand -hex 16 | tr -d '\n' > "$invite"
+kubectl -n indie-game-libraries create secret generic soul-stealer-rpg-world-access --from-file=WORLD_INVITE="$invite"
+```
+
+Save the invitation in a private password manager, remove the temporary file and register the application once.
 
 ```sh
 kubectl apply -f deploy/k3s/argocd-application.yaml

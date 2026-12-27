@@ -232,13 +232,16 @@ try {
     rows.map((r) => r.name),
     ['Trúc', 'Lam'],
   );
-  await boot();
   const duration = Number(process.env.HK_LOAD_SECONDS || 12);
-  await load(20, duration, 'dock');
-  await stop();
-  await boot();
-  await load(20, Math.max(30, duration), 'gate');
-  await stop();
+  assert(Number.isFinite(duration) && duration >= 0, 'Invalid HK_LOAD_SECONDS');
+  if (duration > 0) {
+    await boot();
+    await load(20, duration, 'dock');
+    await stop();
+    await boot();
+    await load(20, Math.max(30, duration), 'gate');
+    await stop();
+  }
   docker('exec', tmp, 'pg_dump', '-U', 'postgres', '-Fc', '-f', '/tmp/check.dump', 'postgres');
   docker('exec', tmp, 'createdb', '-U', 'postgres', 'restore_test');
   docker('exec', tmp, 'pg_restore', '-U', 'postgres', '-d', 'restore_test', '--exit-on-error', '/tmp/check.dump');

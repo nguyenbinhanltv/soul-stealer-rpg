@@ -70,7 +70,7 @@ pnpm build
 pnpm verify:world
 ```
 
-Bài kiểm tra trình duyệt cần Chromium cho Playwright. Lệnh `pnpm verify:world` dùng Docker, hai cổng 5191 và 8095, một PostgreSQL dùng tạm, kiểm thử kho thật, hai hồ sơ trình duyệt, tải WebSocket, sao lưu và phục hồi. Nó ghi ảnh vào `artifacts/world-check/` rồi thu dọn database thử. Chạy `HK_SOFTWARE=1 pnpm verify:world` trên máy không có GPU. `HK_LOAD_SECONDS` điều chỉnh thời gian bài thử tải. Bài thử cổng chờ ít nhất 30 giây để đi qua lúc tập hợp.
+Bài kiểm tra trình duyệt cần Chromium cho Playwright. Lệnh `pnpm verify:world` dùng Docker, hai cổng 5191 và 8095, một PostgreSQL dùng tạm, kiểm thử kho thật, hai hồ sơ trình duyệt, tải WebSocket, sao lưu và phục hồi. Nó ghi ảnh vào `artifacts/world-check/` rồi thu dọn database thử. Chạy `HK_SOFTWARE=1 pnpm verify:world` trên máy không có GPU. `HK_LOAD_SECONDS=0 pnpm verify:world` giữ phần trình duyệt, PostgreSQL và phục hồi, bỏ hai lượt tạo tải. Với giá trị dương, `HK_LOAD_SECONDS` điều chỉnh thời gian bài thử tải. Bài thử cổng chờ ít nhất 30 giây để đi qua lúc tập hợp.
 
 Để kiểm tra bản đóng gói, chạy từng nhóm một. Các lệnh dưới đây dùng dữ liệu thử được tạo riêng. Chúng không đọc kho nhân vật cục bộ, không cần đặt `WORLD_DB`.
 
@@ -125,6 +125,8 @@ Giữ cả 12 ô, kể cả người bỏ dở. `null` nghĩa là chưa biết. 
 Đợi đủ kết quả rồi mới kết luận về trung vị chọn gốc trong 5 phút, rèn ở phút 15–20, ít nhất 10/12 người rèn trong 20 phút và ít nhất 8/12 thay đổi cách đánh. Tỷ lệ trở lại lấy mẫu số 12 và để trống khi còn thiếu quan sát. Các số theo ngày không lấy từ mô phỏng 14 hoặc 60 chuyến.
 
 ## Dựng bản thử có mã mời
+
+Trên k3s, [Argo CD dùng cấu hình trong thư mục k3s](../DEPLOYMENT.md#character-data-and-invitations). Mở [Bến Đèn trên cụm](https://soul-stealer.alandev.io.vn/?world) và nhập mã mời khi tạo nhân vật. PostgreSQL trên cụm tách biệt với dữ liệu ở máy cá nhân. Hướng dẫn Docker bên dưới dành cho việc kiểm tra bản đóng gói trên máy phát triển.
 
 ```sh
 docker build --target world -t hon-kiem-world:local .

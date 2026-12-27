@@ -109,6 +109,8 @@ metadata:
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
     nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "75"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "75"
     # A page and its scripts must come from the same version while an update rolls out.
     nginx.ingress.kubernetes.io/affinity: cookie
     nginx.ingress.kubernetes.io/session-cookie-name: hon-kiem-pod
@@ -124,9 +126,121 @@ spec:
     - host: soul-stealer.alandev.io.vn
       http:
         paths:
+          # The world owns only this prefix. Probes and metrics stay on the ClusterIP.
+          - path: /world/
+            pathType: Prefix
+            backend:
+              service:
+                name: soul-stealer-rpg-world
+                port: { name: world }
           - path: /
             pathType: Prefix
             backend:
               service:
                 name: soul-stealer-rpg
                 port: { name: http }
+---
+# Keep characters and their receipts even if a rollback removes the open world.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: soul-stealer-rpg-db
+  namespace: indie-game-libraries
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    argocd.argoproj.io/compare-options: IgnoreExtraneous
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie@sha256:ab3f69f6704b134a409636e74c0f7f6c6550826511687d9ae720ff0488612da0
+  enableSuperuserAccess: false
+  bootstrap:
+    initdb:
+      database: honkiem
+      owner: honkiem
+      dataChecksums: true
+  storage:
+    storageClass: longhorn
+    size: 5Gi
+  resources:
+    requests: { cpu: 100m, memory: 512Mi }
+    limits: { memory: 1Gi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: soul-stealer-rpg-world
+  namespace: indie-game-libraries
+  labels: { app: soul-stealer-rpg-world }
+spec:
+  selector: { app: soul-stealer-rpg-world }
+  ports:
+    - { name: world, port: 8092, targetPort: world }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: soul-stealer-rpg-world
+  namespace: indie-game-libraries
+  labels: { app: soul-stealer-rpg-world }
+spec:
+  # A single gateway owns both regions and holds the advisory lock until drain completes.
+  replicas: 1
+  strategy: { type: Recreate }
+  revisionHistoryLimit: 5
+  progressDeadlineSeconds: 300
+  selector:
+    matchLabels: { app: soul-stealer-rpg-world }
+  template:
+    metadata:
+      labels: { app: soul-stealer-rpg-world }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 40
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: world
+          image: ghcr.io/nguyenbinhanltv/soul-stealer-rpg:IMAGE_TAG-world
+          ports:
+            - { name: world, containerPort: 8092 }
+          env:
+            - name: WORLD_DB
+              valueFrom:
+                secretKeyRef: { name: soul-stealer-rpg-db-app, key: fqdn-uri }
+            - { name: PGSSLMODE, value: verify-full }
+            - { name: NODE_EXTRA_CA_CERTS, value: /etc/world-ca/ca.crt }
+            - name: WORLD_INVITE
+              valueFrom:
+                secretKeyRef: { name: soul-stealer-rpg-world-access, key: WORLD_INVITE }
+            - { name: WORLD_ORIGIN, value: "https://soul-stealer.alandev.io.vn" }
+            - { name: WORLD_LIMIT, value: "4" }
+          resources:
+            requests: { cpu: 500m, memory: 256Mi }
+            limits: { memory: 512Mi }
+          startupProbe:
+            httpGet: { path: /healthz, port: world }
+            periodSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: { path: /readyz, port: world }
+            periodSeconds: 3
+          livenessProbe:
+            httpGet: { path: /healthz, port: world }
+            periodSeconds: 15
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: ca, mountPath: /etc/world-ca, readOnly: true }
+      volumes:
+        - name: ca
+          secret:
+            secretName: soul-stealer-rpg-db-ca
+            items:
+              - { key: ca.crt, path: ca.crt }

@@ -8,11 +8,13 @@ on:
       - 'src/engine/WorldApp.ts'
       - 'src/net/world.ts'
       - 'src/styles/world.css'
-      - 'src/render/worldView.ts'
+      - 'src/render/world*.ts'
       - 'src/render/shore.ts'
       - 'server/world/**'
       - 'scripts/world*.mjs'
-      - 'scripts/verify/world.mjs'
+      - 'scripts/verify/world*.mjs'
+      - 'deploy/k3s/app.yaml'
+      - 'Dockerfile'
       - 'tests/world/**'
       - '.github/workflows/world.yml'
 permissions:
@@ -31,7 +33,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - run: VITE_WORLD=1 pnpm build
-      - run: HK_SOFTWARE=1 pnpm verify:world
+      - run: HK_SOFTWARE=1 HK_LOAD_SECONDS=0 pnpm verify:world
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

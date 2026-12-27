@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-# Two images share one pod: `web`, nginx with the game, and `board`, the leaderboard behind it.
+# The game and leaderboard share a pod. The world has its own gateway and region workers.
 
 # The site is static, so it is built once on the builder's own platform and copied into each target image.
 FROM --platform=$BUILDPLATFORM node:24-alpine AS build
