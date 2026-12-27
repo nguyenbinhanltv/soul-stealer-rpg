@@ -1,4 +1,5 @@
 #include "PondScene.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "PondSurface.h"
 #include "PondDesktop.h"
 #include "PondMetrics.h"
@@ -177,7 +178,7 @@ bool APondScene::LoadPond()
             return false;
         }
     }
-    if (Parts.Num() != 43 || !Spring(Scene) || !PlantTrees() || !MakeSky() ||
+    if (Parts.Num() != 43 || !Spring(Scene) || !PlantTrees() || !MakeSky() || !PrepareFilm() ||
         (FApp::CanEverRender() && !AddPetals())) return false;
     return !(bRoundCapture || FParse::Param(FCommandLine::Get(), TEXT("HonKiemControlsCapture")) ||
              WantsFight()) ||
@@ -284,7 +285,15 @@ void APondScene::CalcCamera(float DeltaTime, FMinimalViewInfo& View)
     Settings.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
     Settings.AutoExposureApplyPhysicalCameraExposure = false;
     Settings.bOverride_AutoExposureBias = true;
-    Settings.AutoExposureBias = -0.48f;
+    Settings.AutoExposureBias = Film ? 0.f : -0.48f;
+    if (Film)
+    {
+        Settings.bOverride_VignetteIntensity = true;
+        Settings.VignetteIntensity = 0.f;
+        Settings.bOverride_BloomThreshold = true;
+        Settings.BloomThreshold = 1.f;
+        Settings.AddBlendable(Film.Get(), 1.f);
+    }
     Settings.bOverride_MotionBlurAmount = true;
     Settings.MotionBlurAmount = 0;
     Reflect(View, W, H);

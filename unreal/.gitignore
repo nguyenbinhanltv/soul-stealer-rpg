@@ -62,3 +62,6 @@ key.properties
 
 # Cloth material and tie points from blades.glb.
 /HonKiem/Content/PondRibbons/
+
+# Grade and sharpen the desktop view from render/post.ts.
+/HonKiem/Content/PondGrade/

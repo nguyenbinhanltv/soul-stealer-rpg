@@ -177,6 +177,7 @@ void APondScene::RunMatch(double Dt)
     Audio->Update(this, *Match);
     if (Desktop) Desktop->Present(*Match, Dt);
     Ink->Update(*Match);
+    Grade(Elapsed);
 
 #if !UE_BUILD_SHIPPING
     if (Metrics)
