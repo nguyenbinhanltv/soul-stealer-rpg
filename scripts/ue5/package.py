@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from zipfile import BadZipFile, ZipFile
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = ROOT / 'unreal/HonKiem/HonKiem.uproject'
@@ -21,6 +22,67 @@ def check_config(root):
         for match in sensitive.finditer(ini.read_text(encoding='utf-8-sig')):
             if match[1].strip().strip('"'):
                 sys.exit(f'Local credentials found in {ini.name}. Do not commit or distribute this build.')
+
+
+def win64_game(path):
+    """Check the game executable itself, not the bootstrapper at the archive root."""
+    with path.open('rb') as stream:
+        if stream.read(2) != b'MZ':
+            return False
+        stream.seek(0x3c)
+        offset = int.from_bytes(stream.read(4), 'little')
+        if offset < 64:
+            return False
+        stream.seek(offset)
+        # PE signature, AMD64 machine, executable image, not a DLL, PE32+.
+        header = stream.read(26)
+        return (len(header) == 26 and header[:6] == b'PE\0\0\x64\x86'
+                and int.from_bytes(header[22:24], 'little') & 0x2002 == 2
+                and header[24:] == b'\x0b\x02')
+
+
+def android_game(path):
+    """Check the UE library in the APK, never extract it or run an install script."""
+    try:
+        with ZipFile(path) as apk:
+            lib = 'lib/arm64-v8a/libUnreal.so'
+            libs = [name for name in apk.namelist() if name.startswith('lib/') and name.endswith('/libUnreal.so')]
+            if libs != [lib] or not apk.getinfo('AndroidManifest.xml').file_size:
+                return False
+            with apk.open(lib) as stream:
+                header = stream.read(20)
+            # ELF64, little-endian, current version, shared object, AArch64.
+            return (len(header) == 20 and header[:7] == b'\x7fELF\x02\x01\x01'
+                    and header[16:] == b'\x03\x00\xb7\x00')
+    except (BadZipFile, KeyError, EOFError):
+        return False
+
+
+def verify_archive(root, target):
+    if not any(p.is_file() and p.stat().st_size for p in root.rglob('*')):
+        sys.exit('BuildCookRun returned without archived files')
+    # The archive is a local Development output. Reject key containers even in nested stage folders.
+    private = {'.keystore', '.jks', '.key', '.p8', '.p12', '.pfx'}
+    if any(p.is_file() and (p.suffix.lower() in private or p.name.lower() == 'key.properties')
+           for p in root.rglob('*')):
+        sys.exit('Unexpected signing material in archive')
+    if target == 'Win64':
+        games = list(root.rglob('HonKiem/Binaries/Win64/HonKiem.exe'))
+        if len(games) != 1 or not win64_game(games[0]):
+            sys.exit('Expected a single HonKiem x64 game executable')
+    elif target == 'Android':
+        games = [apk for apk in root.rglob('*.apk') if android_game(apk)]
+        if len(games) != 1:
+            sys.exit('Expected one Development APK with the arm64 UE library')
+    elif target == 'Mac':
+        games = list(root.rglob('HonKiem.app/Contents/MacOS/HonKiem'))
+        if len(games) != 1:
+            sys.exit('Expected a single HonKiem.app')
+        subprocess.run(['lipo', games[0], '-verify_arch', 'arm64'], check=True)
+    if target in ('Win64', 'Mac'):
+        packs = root.rglob('HonKiem/Content/Paks/*.pak')
+        if not any(p.is_file() and p.stat().st_size for p in packs):
+            sys.exit('Missing cooked HonKiem pack')
 
 
 def main():
@@ -87,8 +149,7 @@ def main():
         '-map=/Engine/Maps/Entry', '-build', '-cook', '-stage', '-pak', '-package',
         '-archive', f'-archivedirectory={out / "archive"}', '-unattended', '-utf8output', *extra)
     check_config(PROJECT.parent / 'Config')
-    if not any(p.is_file() for p in (out / 'archive').rglob('*')):
-        sys.exit('BuildCookRun returned without archived files')
+    verify_archive(out / 'archive', args.target)
     print('Archive created. Device install and launch still need verification.')
 
 
