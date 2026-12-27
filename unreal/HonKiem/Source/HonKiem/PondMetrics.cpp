@@ -3,6 +3,7 @@
 #if !UE_BUILD_SHIPPING
 #include "PondMatch.h"
 #include "DynamicRHI.h"
+#include "Engine/World.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMemory.h"
@@ -26,12 +27,53 @@ bool FPondMetrics::Begin()
         Duration = 36;
     }
     if (!FApp::CanEverRender() || !GDynamicRHI) return false;
+    bTravel = FParse::Param(FCommandLine::Get(), TEXT("HonKiemTravel"));
+    if (bTravel) return Duration == 600;
     Rows.Reserve(static_cast<int32>((Warmup + Duration) * 150));
     return true;
 }
 
-FPondMetrics::Result FPondMetrics::Record(FPondMatch& Game, int32 Width, int32 Height)
+// Start on Entry, then require 20 distinct replacements. The weak handle must
+// not keep the old map alive. This diagnostic runs in a fresh Development process.
+FPondMetrics::Result FPondMetrics::Travel(const FPondMatch& Game, UWorld* World, int32 Width, int32 Height)
 {
+    static TWeakObjectPtr<UWorld> Previous;
+    static int32 Index = 0;
+    static double RequestedAt = 0;
+    static FIntPoint View;
+    if (!World || Width <= 0 || Height <= 0 || Game.Paused || Game.Intro ||
+        World->GetMapName() != TEXT("Entry")) return Result::Failed;
+    const double Now = FPlatformTime::Seconds();
+    if (Start == 0)
+    {
+        if (Index == 0) View = FIntPoint(Width, Height);
+        if (Previous.IsValid() || Game.Round.Tick > 5) return Result::Failed;
+        Previous = World;
+        Start = Now;
+        UE_LOG(LogTemp, Display, TEXT("Pond travel ready %d wait %.5f size %dx%d"),
+               Index, Index ? Now - RequestedAt : Now - GStartTime, Width, Height);
+    }
+    if (Previous.Get() != World || View != FIntPoint(Width, Height) || Now - Start > 90) return Result::Failed;
+    if (Game.Round.State == hk::RoundState::Playing) return Result::Continue;
+    if (Game.Round.State != hk::RoundState::Victory || Game.Round.Tick != 268 ||
+        Game.Round.Kills != 2 || Game.Round.Collected != 3) return Result::Failed;
+    if (Game.EndSeconds < 2.0) return Result::Continue;
+    const auto Bytes = FPlatformMemory::GetStats().UsedPhysical;
+    UE_LOG(LogTemp, Display, TEXT("Pond travel settled %d tick %d process %llu"),
+           Index, Game.Round.Tick, static_cast<unsigned long long>(Bytes));
+    if (Index == 20)
+    {
+        UE_LOG(LogTemp, Display, TEXT("Pond travel complete"));
+        return Result::Complete;
+    }
+    ++Index;
+    RequestedAt = FPlatformTime::Seconds();
+    return Result::Reload;
+}
+
+FPondMetrics::Result FPondMetrics::Record(FPondMatch& Game, int32 Width, int32 Height, UWorld* World)
+{
+    if (bTravel) return Travel(Game, World, Width, Height);
     const double Now = FPlatformTime::Seconds();
     if (Rows.IsEmpty())
     {
