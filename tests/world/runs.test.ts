@@ -4,7 +4,7 @@ import { freshHero } from '../../src/world/build';
 import { features, unlock } from '../../src/world/journey';
 import { court, passage, spoils, ticketFor, type Ticket } from '../../src/world/runs';
 import { distance, origin, type Point } from '../../src/world/shore';
-import { HZ, key } from '../../src/world/protocol';
+import { HZ, key, type Frame } from '../../src/world/protocol';
 import { Encounter } from '../../server/world/encounter';
 import { Region, type RegionEvent } from '../../server/world/region';
 import { initial } from '../../server/world/store';
@@ -164,6 +164,30 @@ it('never shortens a companion’s checkpoint to the one of the leader', () => {
   expect(entry).toMatchObject({ won: false, ticket: { step: 2, expires: now + 70 * hour } });
   passage(b, 'b', entry);
   expect(ticketFor(b, 'palace', now + hour / 10)?.step).toBe(2);
+});
+it('shows each member their own role, fills a missing one first and refuses nobody over it', () => {
+  const { region, doAt } = room();
+  const lobby = (id: string) => region.rooms.view(id, {} as Frame).lobby;
+  doAt('a', 'run:kiln:0:seek:lead:vi');
+  doAt('b', 'run:kiln:0:seek:lead:vi');
+  expect(lobby('b')).toMatchObject({
+    names: ['An', 'An'],
+    roles: ['lead', 'lead'],
+    mine: 1,
+  });
+  doAt('b', 'run:role:cover');
+  doAt('c', 'run:kiln:0:seek:blade:vi');
+  expect(lobby('c')?.roles).toEqual(['lead', 'cover', 'blade']);
+  doAt('b', 'run:leave');
+  expect(lobby('c')?.roles).toEqual(['lead', 'blade']);
+  doAt('a', 'run:seal');
+  doAt('a', 'run:ready');
+  doAt('c', 'run:ready');
+  expect(region.rooms.view('a', {} as Frame).run?.role).toBe('lead');
+  expect(region.rooms.view('c', {} as Frame).run?.role).toBe('blade');
+  for (const id of ['a', 'c']) doAt(id, 'run:leave');
+  doAt('a', 'run:kiln:0:solo:lead:vi');
+  expect(region.rooms.view('a', {} as Frame).run?.role).toBeUndefined();
 });
 it('goes on with a ticket only when the whole party holds it, so a helper is paid for a stage won before', () => {
   for (const same of [true, false]) {

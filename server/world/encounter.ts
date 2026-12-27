@@ -1,4 +1,4 @@
-import { court, expeditions, type Rune, type RunView, type Ticket } from '../../src/world/runs';
+import { court, expeditions, stageOf, type Rune, type RunView, type Ticket } from '../../src/world/runs';
 import { HZ } from '../../src/world/protocol';
 import { distance, offset, toward, type Point } from '../../src/world/shore';
 import { threatened, windup } from '../../src/world/telegraph';
@@ -68,7 +68,7 @@ export class Encounter implements Challenge {
     const spec = expeditions[ticket.kind];
     this.start = t;
     this.deadline = t + Math.floor((spec.minutes * 60 * HZ) / spec.bosses.length);
-    this.stage = ticket.kind === 'kiln' ? ticket.step : ticket.step + 2;
+    this.stage = stageOf(ticket.kind, ticket.step);
     this.boss = spec.bosses[ticket.step];
     const n = ticket.members.length;
     const max = Math.round(vigour[this.stage] * (1 + 0.9 * (n - 1)) * (ticket.hard ? 1.55 : 1));

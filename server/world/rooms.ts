@@ -9,6 +9,7 @@ import {
   type Dungeon,
   type Ticket,
   type LobbyView,
+  type Role,
 } from '../../src/world/runs';
 import type { Fighter } from '../../src/world/hits';
 import { HZ, neutral, type Frame } from '../../src/world/protocol';
@@ -28,13 +29,14 @@ type Queue = {
   end: number;
   search: boolean;
   language: string;
-  role: string;
+  roles: Map<string, Role>;
 };
 export class Rooms {
   private queues = new Map<string, Queue>();
   private rooms = new Set<Encounter>();
   private active = new Map<string, Encounter>();
   private disconnected = new Map<string, number>();
+  private duty = new Map<string, Role>();
   constructor(
     private z: Zone,
     private actors: Map<string, Actor>,
@@ -61,7 +63,7 @@ export class Rooms {
         left: Math.max(0, Math.ceil((q.end - this.z.t) / HZ)),
         mine: q.members.indexOf(id),
         search: q.search,
-        role: q.role,
+        roles: q.members.map((i) => q.roles.get(i) ?? 'blade'),
         language: q.language,
       };
       frame.lobby = view;
@@ -69,6 +71,7 @@ export class Rooms {
     const r = this.active.get(id);
     if (r) {
       frame.run = r.view();
+      frame.run.role = this.duty.get(id);
       frame.dead = 0;
       frame.online = r.zone.people.size;
       frame.petHint = undefined;
@@ -107,6 +110,7 @@ export class Rooms {
     this.queues.delete(id);
     q.members = q.members.filter((i) => id !== i);
     q.ready.delete(id);
+    q.roles.delete(id);
     if (q.members.length && !q.search) {
       q.ready.clear();
       q.end = this.z.t + 30 * HZ;
@@ -151,6 +155,7 @@ export class Rooms {
         p = c.p;
       this.queues.delete(id);
       this.active.set(id, room);
+      if (members.length > 1) this.duty.set(id, q.roles.get(id) ?? 'blade');
       p.input = neutral();
       p.mounted = false;
       p.walk = undefined;
@@ -185,6 +190,11 @@ export class Rooms {
         q.end = this.z.t + 30 * HZ;
         return;
       }
+      const wish = /^run:role:(lead|blade|cover)$/.exec(arg);
+      if (wish) {
+        q.roles.set(id, wish[1] as Role);
+        return;
+      }
       requireRule(arg === 'run:ready' && !q.search, 'Đang tìm nhóm · Vui lòng đợi');
       q.ready.add(id);
       if (q.ready.size === q.members.length) this.launch(q);
@@ -195,7 +205,7 @@ export class Rooms {
     const kind = m[1] as Dungeon,
       hard = m[2] === '1',
       mode = m[3],
-      role = m[4],
+      role = m[4] as Role,
       language = m[5],
       now = Date.now();
     const members = mode === 'party' ? [...party] : [id];
@@ -214,8 +224,8 @@ export class Rooms {
     }
     requireRule(this.compatible(members), 'Không thể ghép nhóm này');
     const search = mode === 'seek';
-    let group: Queue | undefined = search
-      ? [...this.queues.values()].find(
+    const open = search
+      ? [...this.queues.values()].filter(
           (x) =>
             x.search &&
             x.kind === kind &&
@@ -225,9 +235,23 @@ export class Rooms {
             x.members.length < 4 &&
             this.compatible([...x.members, id]),
         )
-      : undefined;
-    if (!group) group = { kind, hard, step, members: [], ready: new Set(), end: this.z.t + 30 * HZ, search, language, role };
+      : [];
+    // A group that still misses this role comes first. Nobody is turned away over a role.
+    let group = open.find((x) => ![...x.roles.values()].includes(role)) ?? open[0];
+    if (!group)
+      group = {
+        kind,
+        hard,
+        step,
+        members: [],
+        ready: new Set(),
+        end: this.z.t + 30 * HZ,
+        search,
+        language,
+        roles: new Map(),
+      };
     group.members.push(...members);
+    group.roles.set(id, role);
     for (const who of members) {
       this.queues.set(who, group);
       if (who !== id) this.notify(who, expeditions[kind].name + ' · Mở Đồng hành để xác nhận');
@@ -245,6 +269,7 @@ export class Rooms {
       c = this.actors.get(id);
     if (!room || !c?.parked) return;
     this.active.delete(id);
+    this.duty.delete(id);
     room.zone.remove(id);
     const p = c.parked;
     p.session = c.p.session;

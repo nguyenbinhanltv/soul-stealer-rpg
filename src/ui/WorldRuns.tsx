@@ -1,18 +1,40 @@
 import { useState } from 'react';
-import { allowed, expeditions, ticketFor, ticketHours, type Dungeon } from '../world/runs';
+import {
+  allowed,
+  duties,
+  expeditions,
+  roles,
+  stageOf,
+  ticketFor,
+  ticketHours,
+  type Dungeon,
+  type Role,
+} from '../world/runs';
 import { origin, distance } from '../world/shore';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 import type { AdventureProps } from './WorldAdventure';
 
-const roles = { lead: 'Dẫn đường', blade: 'Phá trận', cover: 'Hộ vệ' };
+const Wish = ({ value, pick }: { value: Role; pick: (role: Role) => void }) => (
+  <Choice<Role>
+    label="Vai trò"
+    className="choice--words"
+    value={value}
+    onChange={pick}
+    options={(Object.keys(roles) as Role[]).map((value) => ({
+      value,
+      name: roles[value],
+      content: roles[value],
+    }))}
+  />
+);
 export function WorldRuns({ hero: h, frame: f, self, track, send }: AdventureProps) {
   const b = h.journey!.runs!;
   const [kind, select] = useState<Dungeon>(
     f.lobby?.kind ?? (h.quests.includes('kiln') && !h.quests.includes('palace') ? 'palace' : 'kiln'),
   );
   const [difficulty, mode] = useState('0'),
-    [role, prefer] = useState('blade'),
+    [role, prefer] = useState<Role>('blade'),
     [lang, speak] = useState('vi');
   const saved = ticketFor(h, kind, Date.now()),
     step = saved?.step ?? 0,
@@ -27,6 +49,11 @@ export function WorldRuns({ hero: h, frame: f, self, track, send }: AdventurePro
           {f.run.boss} · {f.run.alive} người còn đứng
         </p>
         <p>{f.run.hint}</p>
+        {f.run.role && (
+          <p>
+            {roles[f.run.role]} · {duties[stageOf(f.run.kind, f.run.step)][f.run.role]}
+          </p>
+        )}
         <p>Rời ải giữ điểm lưu gần nhất. Đồng đội có thể đánh tiếp.</p>
         <Button onClick={() => send('run:leave')}>Rời ải</Button>
       </>
@@ -38,16 +65,18 @@ export function WorldRuns({ hero: h, frame: f, self, track, send }: AdventurePro
           {expeditions[q.kind].name} · {q.hard ? 'Hiểm' : 'Truyện'} · Ải {q.step + 1}
         </p>
         <p>
-          {q.search ? 'Tìm thêm người' : 'Chờ sẵn sàng'} · {q.left} giây · {q.language === 'vi' ? 'Tiếng Việt' : 'Tín hiệu'}{' '}
-          · {roles[q.role as keyof typeof roles]}
+          {q.search ? 'Tìm thêm người' : 'Chờ sẵn sàng'} · {q.left} giây ·{' '}
+          {q.language === 'vi' ? 'Tiếng Việt' : 'Tín hiệu'}
         </p>
         {q.names.map((name, i) => (
           <p key={i}>
-            {q.ready[i] ? '◆' : '◇'} {name}
+            {q.ready[i] ? '◆' : '◇'} {name} · {roles[q.roles[i]]}
             {i === 0 ? ' · Trưởng nhóm' : ''}
             {q.mine === i ? ' · Bạn' : ''}
           </p>
         ))}
+        <Wish value={q.roles[q.mine]} pick={(k) => send('run:role:' + k)} />
+        <p>{duties[stageOf(q.kind, q.step)][q.roles[q.mine]]}</p>
         <p>Miễn phí. Thắng ải có công được {q.hard ? '36 tu vi · 7 tro' : '24 tu vi · 5 tro'} mỗi người.</p>
         {q.search
           ? q.mine === 0 && (
@@ -117,13 +146,7 @@ export function WorldRuns({ hero: h, frame: f, self, track, send }: AdventurePro
             {saved ? 'Tiếp tục một mình' : 'Vào một mình'}
           </Button>
           <p className="settings__label">Đồng hành · Vai trò mong muốn</p>
-          <Choice
-            label="Vai trò"
-            className="choice--words"
-            value={role}
-            onChange={prefer}
-            options={Object.entries(roles).map(([value, name]) => ({ value, name, content: name }))}
-          />
+          <Wish value={role} pick={prefer} />
           <Choice
             label="Ngôn ngữ"
             className="choice--words"
