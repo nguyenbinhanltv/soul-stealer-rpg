@@ -37,3 +37,43 @@ Mỗi lượt làm nóng 120 giây, sau đó đo 600 giây trong trận tập ha
 Cả ba lượt **chưa đạt** ngưỡng desktop. Thời gian khung là khoảng cách giữa các khung, có thể gồm thời gian chờ. Chưa tách riêng thời gian xử lý bằng Insights. Số lần báo thiếu dữ liệu cho đầu ra âm thanh ảo lần lượt là 41, 51, 27. Chưa kết luận về âm thanh trên loa. Máy còn chạy ứng dụng khác trong lúc đo.
 
 Đỉnh ghi nhận là 211 lệnh vẽ và 399802 primitive. Chưa có số tam giác chính xác. Chơi lại trận tại chỗ chưa kiểm tra được việc giải phóng tài nguyên khi tải lại bản đồ. Cần kiểm tra riêng đợt nặng nhất và các máy mục tiêu theo [checklist](05-parity-checklist.md).
+
+## Kiểm tra lại trên bản có phản chiếu kiếm
+
+Cùng máy và bộ công cụ ở trên. Bản Development arm64 tích hợp cục bộ `f697c96`, SHA-256 tệp thực thi `74efb57cfd9f86708eca044f43133c1ae60512af1b9940880b914f45162b611c`. Unreal đã cook 586 gói với 0 lỗi, 0 cảnh báo. Mã đo trình duyệt tại `7b82109`. Mốc web `09d97f4`, luật `89316244f358ac4d`. Các commit tích hợp cục bộ được chia lại theo PR khi đưa lên GitHub.
+
+- Với NullRHI, năm lịch khung hình vẫn đưa lượt thường tới tick 3.600, 77 mạng, 885 điểm và trạng thái RNG 664569306. Bản ghi dừng lúc trận vẫn đang diễn ra.
+- Đã thử 100 chu kỳ rút và tra kiếm qua 10.000 khung cùng 19.265 phép so tư thế LOD0. Không có mẫu vượt ngưỡng. Đã chạy 1.300 thao tác điều khiển và 400 lần chạm tổng hợp. Chưa đo độ trễ từ nút vật lý.
+- Với Metal 1280 × 720, hai lần thắng ở tick 268 xen một lần thua ở 1.178. Tổng cộng 111 sự kiện. Đã so 4.400 mẫu tay, gốc và katana cùng 1.059 mẫu vệt chém. Sai số vẫn trong các giới hạn đã ghi ở trên.
+
+### Hai kiếm bay
+
+Khi chuyển từ tiêu đề, bộ thử web ban đầu tái sử dụng hai ID còn sống của kiếm cấp 3 và 2. Điều này làm lệch kích thước và góc của kiếm cấp 1. Đã đối chiếu ID mới với `createSim().startRun` và kiểm tra lại luồng sự kiện, vị trí kiếm cùng kết quả suốt 268 tick. Bản Mac dùng góc máy của khung trước khi vào trận và chuyển về góc nhìn gần lúc tra kiếm.
+
+Trong 1.100 mẫu của hai trận thắng, sai số vị trí tối đa dưới 0,000001 cm và sai số góc dưới 0,000002°. Sai số tuyệt đối của cường độ ánh khảm, quầng sáng và đồng hồ hiệu ứng dưới 0,000001. Phép đo so ma trận và tham số trước khi vẽ. Ở tick 157 còn khác về viền kiếm, vệt sáng, chi tiết sàn, hạt nền và HUD. Chưa nghiệm thu hình ảnh.
+
+Trên Chromium, chất lượng thấp, 1280 × 720, đã cộng riêng năm lượt vẽ ở cả 275 khung và đối chiếu với tổng của bộ kết xuất. Đỉnh là 210 lệnh vẽ và 2.272.451 tam giác, bao gồm 620.826 tam giác vẽ bóng. Các bộ đếm này không cho biết dung lượng VRAM.
+
+### Tải lại bản đồ
+
+Đã dùng `-HonKiemBenchmark -HonKiemTravel` trên Metal 1280 × 720. Mỗi lần vào Entry đều chạy tới tick 268, đợi ổn định và ghi bộ nhớ tiến trình. Hai phép thử dùng các bản khác nhau.
+
+| Bản cục bộ | Số lần tải lại | Khoảng thời gian tải lại (giây) | Byte ở lần 5 | Byte ở lần 20 | Thay đổi |
+|---|---:|---:|---:|---:|---:|
+| `76d8f71` | 20 | 0,146–3,388 | 221.822.976 | 171.524.096 | −22,675% |
+| `f697c96` | 20 | 0,114–1,040 | 305.577.984 | 253.198.336 | −17,141% |
+
+Đạt riêng ngưỡng tăng không quá 5% giữa hai mốc. Chưa có kết quả 30 phút ở đợt nặng nhất.
+
+### Thử giảm độ phân giải 3D
+
+Bản `f697c96` với Metal 1920 × 1080, giao diện 100%, tắt VSync và giới hạn FPS. Mỗi lượt làm nóng 2 giây rồi đo 36 giây. Đã đọc lại bốn CSV gốc và kiểm tra thứ tự cùng mã băm của tệp thực thi.
+
+| Lượt | Tỉ lệ 3D | FPS | Khung p95 / p99 (ms) | GPU p95 (ms) | Khung >100 ms |
+|---|---:|---:|---:|---:|---:|
+| 1 | 100% | 72,29 | 26,21 / 69,45 | 14,34 | 11 |
+| 2 | 80% | 107,86 | 13,90 / 23,43 | 9,12 | 1 |
+| 3 | 80% | 80,69 | 21,74 / 32,16 | 16,85 | 0 |
+| 4 | 100% | 41,67 | 57,36 / 152,97 | 20,96 | 25 |
+
+p99 của cả bốn lượt đều trên 20 ms. Cùng mức 100% nhưng kết quả hai lượt ngoài cách xa nhau. Chưa thể tách ảnh hưởng của tải nền khỏi chi phí kết xuất. Giữ nguyên mặc định và chưa coi bốn lượt ngắn là kết quả nghiệm thu.

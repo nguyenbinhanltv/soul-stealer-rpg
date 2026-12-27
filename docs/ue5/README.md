@@ -158,7 +158,7 @@ Giữ camera và phong cách thủy mặc, viền mực, màu cảnh báo, vệt
 | Từ nhấn đến phản ứng hình p95 | ≤80 ms | ≤120 ms |
 | Độ lệch âm va chạm so với bản chuẩn | ≤40 ms | ≤70 ms |
 
-Đây là mục tiêu thử nghiệm. Đã có [lần đo ngắn trên M4](09-mac-trial.md). Giữ HUD ở độ phân giải màn hình. Không cộng hai cột bộ nhớ trên máy dùng chung RAM. Đo bản đóng gói, làm nóng 2 phút, chạy 3 lượt 10 phút mỗi máy, ghi riêng tải lạnh và lần tung chiêu đầu. So ảnh slash, lóe sáng, vùng cảnh báo và hướng camera, gồm mức đồ họa thấp nhất. Khi vượt ngân sách, giảm hiệu ứng nền trước, đo lại cùng lượt chơi. Giữ nguyên 60 Hz của mô phỏng.
+Đây là mục tiêu thử nghiệm. Đã chạy [ba lượt 10 phút và thử giảm độ phân giải trên M4](09-mac-trial.md). Chưa đạt mục tiêu desktop. Giữ HUD ở độ phân giải màn hình. Không cộng hai cột bộ nhớ trên máy dùng chung RAM. Đo bản đóng gói, làm nóng 2 phút, chạy 3 lượt 10 phút mỗi máy, ghi riêng tải lạnh và lần tung chiêu đầu. So ảnh slash, lóe sáng, vùng cảnh báo và hướng camera, gồm mức đồ họa thấp nhất. Khi vượt ngân sách, giảm hiệu ứng nền trước, đo lại cùng lượt chơi. Giữ nguyên 60 Hz của mô phỏng.
 
 ## P2 · Nội dung, hồ sơ, kiểm tra và phát hành
 
@@ -191,7 +191,7 @@ Không chênh trên ít nhất 3.600 tick và các lượt hoàn chỉnh. Thiế
 
 ### U12 · Thử tải dài, nâng cấp và phát hành
 
-**Phát hành** · Chưa làm · Sau U11
+**Phát hành** · [Đã thử 20 lần tải lại sân hồ trên Mac](09-mac-trial.md) · Chưa phát hành · Sau U11
 
 Thử đợt quái nặng 30 phút, tải lại 20 lần, cài mới và nâng cấp. Chốt quyền nội dung, kênh phân phối và chữ ký. Thử khôi phục luật, dữ liệu và gói cũ.
 
