@@ -1,4 +1,5 @@
 #include "SpringRun.h"
+#include "PondClear.h"
 #include "RunTape.h"
 #include <fstream>
 #include <iterator>
@@ -144,7 +145,7 @@ static int Replay(const char* File, bool Alter, bool Complete = false, int Choic
         Fields(Run.Timer, Run.Fighting, Run.Director.Remaining, Run.Director.Timer,
                A.Gauge, A.Need, A.Edge, A.Gained, A.Surplus, A.ManifestLeft, A.MergeLeft, A.Merges, Run.Combat.WheelReady);
         const auto& C = Run.Combat;
-        Fields(C.Watched.Id, C.Watched.In);
+        Fields(C.Watched.Id, C.Watched.In, int(PondClear::Danger(C)));
         Fields(Run.Wave, C.Points, C.Tempered, C.MaxHealth, C.Rank, C.Threshold(C.Rank), C.Threshold(C.Rank + 1),
                C.Trial, C.Laden, C.Intent, C.Intent == 1, C.Gifts.Open);
         Fields(C.Call.Active, C.Call.Time, C.Call.PreyId, C.Call.X, C.Call.Z, C.Call.Buffer);
