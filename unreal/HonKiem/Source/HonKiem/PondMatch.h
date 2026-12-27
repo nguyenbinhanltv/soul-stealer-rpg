@@ -71,6 +71,8 @@ public:
     bool Paused = false, Precise = false, Intro = false;
     double EndSeconds = 0;
     hk::Frame Frame;
+    enum class ELocalMode { Practice, Spring };
+    bool StartLocal(ELocalMode Mode, bool Automatic);
     bool Start(bool Automatic);
     bool ShowTitle(double Dt);
     std::span<const hk::PondBlade> DrawnBlades() const;

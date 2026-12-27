@@ -71,6 +71,15 @@ void FPondMatch::ResetInput()
     Touch.Clear();
 }
 
+bool FPondMatch::StartLocal(ELocalMode Mode, bool Automatic)
+{
+    FirstWave = Mode == ELocalMode::Spring;
+    // Both the title action and the two-wave regression use the same limit.
+    // Beyond this point the director can request rigs outside the local build.
+    WaveLimit = FirstWave ? 2 : 1;
+    return Start(Automatic);
+}
+
 bool FPondMatch::Start(bool Automatic)
 {
     Intro = false;

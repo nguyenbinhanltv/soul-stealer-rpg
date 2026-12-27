@@ -150,8 +150,9 @@ bool FPondDesktop::Poll(APondController& Controls, FPondMatch& Match, UPondAudio
             else if (Action != TEXT("restart")) Practice.Reset();
             Controls.ResetControls();
             Audio.Stop();
-            Match.FirstWave = !bTitle && !Practice;
-            if (!Match.Start(bAutomatic)) return false;
+            using EMode = FPondMatch::ELocalMode;
+            const auto Mode = bTitle || Practice ? EMode::Practice : EMode::Spring;
+            if (!Match.StartLocal(Mode, bAutomatic)) return false;
             Match.Paused = Match.Intro = bTitle;
             Match.Round.Safe = Practice && Enabled(*Practice, TEXT("safe"));
             bBellShown = bAutoPending = false;

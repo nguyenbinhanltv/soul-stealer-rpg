@@ -37,9 +37,11 @@ bool APondScene::LoadWaveTape()
         for (const int32 Tick : {2830, 2936, 3093}) Match->Tape[Tick - 1].Keys = hk::Slash;
     }
     if (Call) Match->Tape[1956].Keys |= hk::Myriad;
+    if (!Reader.Exhausted()) return false;
+    if (Second) return Match->StartLocal(FPondMatch::ELocalMode::Spring, true);
     Match->FirstWave = true;
-    Match->WaveLimit = Full || Call || Catch ? 3 : Second ? 2 : 1;
-    return Reader.Exhausted() && Match->Start(true);
+    Match->WaveLimit = Full || Call || Catch ? 3 : 1;
+    return Match->Start(true);
 }
 
 void APondScene::CheckWave()

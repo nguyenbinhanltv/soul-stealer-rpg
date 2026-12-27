@@ -39,6 +39,12 @@ Chạy `python3 scripts/ue5/mac_pond.py "<gói Mac>" --mode second --diagnostics
 
 Phép thử xác nhận diễn biến và ánh xạ nhân vật. Ảnh chế độ chẩn đoán vẫn có HUD kiểm thử của đợt đầu. Chưa dùng các ảnh đó để duyệt giao diện, cảnh báo tầm xa hoặc hiệu ứng. Đợt hai hiện chỉ mở trong phép thử.
 
+### Mở đợt hai từ menu trên Mac 5.9.0
+
+Đã chạy bản Development liên kết lại trên M4 với Metal ở 1280 × 720. Begin, Restart và phép thử băng hai đợt dùng chung điểm khởi tạo lượt Xuân. Trong 29 bước qua AppKit, đã kiểm tra giới hạn hai đợt khi vào trận và chơi lại, rồi chuyển sang tập hai Husk trong cùng tiến trình. Năm màn hình vẫn khớp 245 phần tử với bản gốc trong WebKit.
+
+Khi phát băng U01 bằng `-HonKiemWaveCapture -HonKiemSecondWave -HonKiemWaveInterface`, lớp React hiển thị chọn sen và đợt hai. Đối chiếu log bằng `python3 scripts/ue5/check_wave.py --log <log> --second --metal` xác nhận 13 sự kiện tầm xa, hai rig Wisp, kết thúc ở tick 2.615, hạ 71 địch, 815 điểm, 129,5 máu, 90 hồn, 4 kiếm, trạng thái RNG 1375498773 sau 1.260 lượt rút. Phép thử băng dùng đầu vào đã ghi. Chưa thử chơi trọn hai đợt bằng phần cứng thật.
+
 ## Đạn và phản đạn
 
 `scripts/ue5/flame.py --install` dùng tệp shader của Wisp và nhiễu gốc, dựng vật liệu cục bộ cho đạn, đuôi lửa và vùng sáng dưới nước. `package.py` gọi bước này khi cần. `PondFire` nội suy vị trí theo đồng hồ địch với đạn đang tới, theo đồng hồ nhân vật với đạn bị đánh trả. Không dùng giá trị mô phỏng ngẫu nhiên để dựng hiệu ứng.
