@@ -101,6 +101,8 @@ private:
     bool MakeSky();
     UPROPERTY()
     TObjectPtr<UMaterialInstanceDynamic> Film;
+    UPROPERTY()
+    TObjectPtr<UMaterialInstanceDynamic> Paper;
     float Hurt = 0.f, Drain = 0.f;
     bool PrepareFilm();
     void Grade(double Elapsed);

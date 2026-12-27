@@ -23,6 +23,22 @@ bool APondScene::PrepareFilm()
 void APondScene::Grade(double Elapsed)
 {
     if (!Film || !Match) return;
+    if (Match->Lens.Painted() && !Paper)
+    {
+        auto* Painting = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/PondPaper/PondPainting.PondPainting"));
+        if (Painting) Paper = UMaterialInstanceDynamic::Create(Painting, this);
+        if (!Paper)
+        {
+            UE_LOG(LogTemp, Error, TEXT("Pond picture brush missing"));
+            Match->Lens.Style = FPondLens::EPaint::Plain;
+        }
+    }
+    if (Paper && Match->Lens.Painted())
+    {
+        Paper->SetScalarParameterValue(TEXT("uReach"), static_cast<float>(Match->Lens.Picture->At.Range));
+        Paper->SetScalarParameterValue(TEXT("uPrint"), Match->Lens.Style == FPondLens::EPaint::Print ? 1.f : 0.f);
+    }
+    Film->SetScalarParameterValue(TEXT("uFrame"), Match->Lens.Painted() ? 0.f : 1.f);
     const auto& Round = Match->Round;
     if (Match->Intro || Round.Tick == 0) Hurt = Drain = 0;
     for (const auto& Cue : Match->Cues)
