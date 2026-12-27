@@ -70,15 +70,10 @@ bool FPondMatch::Start(bool Automatic)
     Prior = ActorLocation = Position(Round.Hero.Pose);
     Facing = Round.Hero.Facing;
     if (!Hero || !Motion.Setup(*Hero)) return false;
-    for (int32 I = 0; I < 2; ++I)
-    {
-        LastRoll[I] = Round.Pair->Blades[I].Previous.Roll;
-        Rotation[I] = FQuat::Identity;
-        if (!Blades[I]) return false;
-    }
+    for (auto& Item : Flight) Item = {};
     for (auto& View : Views) View.Id = 0;
     FanView = {};
-    DrawBlades(0);
+    if (!DrawBlades(0)) return false;
     // GameApp evaluates the title pose before the first update. Its 0.45 s
     // transition is visible even in a fresh offline run with no menu delay.
     FPondAct Opening;
@@ -131,8 +126,7 @@ bool FPondMatch::Advance(double Dt, double NowMs, bool Demo)
     for (const auto& Cue : Cues) ApplyPause(Clock, Cue.Event);
     const double DrawDt = FMath::Max(0.0, Frame.SimDt() + (Frame.Alpha - LastAlpha) * hk::TickSeconds);
     LastAlpha = Frame.Alpha;
-    DrawBlades(DrawDt);
-    return DrawHero(DrawDt) && DrawHusks();
+    return DrawBlades(DrawDt) && DrawHero(DrawDt) && DrawHusks();
 }
 
 bool FPondMatch::DrawHero(double Dt)
@@ -170,8 +164,28 @@ bool FPondMatch::DrawHero(double Dt)
     return Motion.Update(Dt, Act, Facing, Moved);
 }
 
-void FPondMatch::DrawBlades(double Dt)
+bool FPondMatch::DrawBlades(double Dt)
 {
+    if (Round.Pair->Blades.size() > Capacity) return false;
+    const int32 Count = static_cast<int32>(Round.Pair->Blades.size());
+    // Surviving blades compact toward the front after merges. Carry their
+    // roll and easing with the blade ID, not the index in the new fan.
+    for (const auto& Blade : Round.Pair->Blades)
+    {
+        const int32 Slot = Blade.Slot;
+        if (Slot < 0 || Slot >= Count || !Wear(Slot, Blades[Slot], Blade)) return false;
+        Blades[Slot]->SetVisibility(true);
+        if (Flight[Slot].Id == Blade.Id) continue;
+        int32 Found = Slot + 1;
+        while (Found < Capacity && Flight[Found].Id != Blade.Id) ++Found;
+        Flight[Slot] = Found < Capacity ? Flight[Found] : FFlight{Blade.Id, Blade.Previous.Roll};
+        FanView.Share[Slot] = Found < Capacity ? FanView.Share[Found] : -1;
+    }
+    for (int32 I = Count; I < Capacity; ++I)
+    {
+        Flight[I] = {};
+        Blades[I]->SetVisibility(false);
+    }
     // The web actor pass uses the previous camera, then advances the lens.
     FVector Eye, Look;
     double Bank;
@@ -199,11 +213,12 @@ void FPondMatch::DrawBlades(double Dt)
         const bool Home = Blade.Phase == hk::BladePhase::Orbit;
         const auto Shown = FanView.Show(Blade.Slot, Home, Dt, Bearer.X, Bearer.Y, Source(At), Source(RawAxis));
         const FVector Axis = ComponentVector(Shown.Axis);
-        auto& From = Rotation[Blade.Slot];
+        auto& State = Flight[Blade.Slot];
+        auto& From = State.Rotation;
         const auto Turn = FQuat::FindBetweenNormals(From.RotateVector(FVector::UpVector), Axis);
         const double Roll = FMath::Lerp(A.Roll, B.Roll, Frame.Alpha);
-        const double Change = Roll - LastRoll[Blade.Slot];
-        LastRoll[Blade.Slot] = Roll;
+        const double Change = Roll - State.Roll;
+        State.Roll = Roll;
         From = (FQuat(Axis, -Change) * Turn * From).GetNormalized();
         if (Home)
         {
@@ -211,8 +226,9 @@ void FPondMatch::DrawBlades(double Dt)
             const double Correction = FanView.Settle(Shown, Edge, Camera, Roll, Dt);
             From = (FQuat(Axis, -Correction) * From).GetNormalized();
         }
-        Part->SetRelativeTransform(FTransform(From, ComponentVector(Shown.Place) * 100, FVector(Shown.Scale)));
+        Part->SetRelativeTransform(FTransform(From, ComponentVector(Shown.Place) * 100, FVector(Shown.Scale * Blade.Scale())));
     }
+    return true;
 }
 
 bool FPondMatch::BindHusks()

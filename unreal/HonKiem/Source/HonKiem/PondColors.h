@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Sim/PondDisplay.h"
 
 class FPondMatch;
 class UMeshComponent;
@@ -17,7 +18,7 @@ struct FPondTints
 class FPondColors
 {
 public:
-    FPondTints Player, Steel[2];
+    FPondTints Player, Steel[hk::PondDisplay::Capacity];
     bool BindHusk(UMeshComponent* Mesh);
     void Update(const FPondMatch& Scene, double Time);
 
@@ -26,9 +27,10 @@ private:
     double Hit = 0, Blink = 0, Pulse = 0, Fervor = 0, Alpha = 0;
     struct FBladeLight
     {
+        int32 Id = 0;
         double Age = 0, Glow = 1, Aura = 0, Answer = 0, Flare = 0;
         bool Called = false;
-    } Lights[2];
+    } Lights[hk::PondDisplay::Capacity];
     void PaintSteel(const FPondMatch& Scene, double Dt);
     struct FShadow
     {
