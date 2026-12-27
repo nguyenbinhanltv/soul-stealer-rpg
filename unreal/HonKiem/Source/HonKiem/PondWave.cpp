@@ -2,6 +2,7 @@
 
 #if !UE_BUILD_SHIPPING
 #include "PondMatch.h"
+#include "PondAudio.h"
 #include "PondPose.h"
 #include "Misc/CommandLine.h"
 #include "Sim/RunTape.h"
@@ -62,7 +63,7 @@ void APondScene::CheckWave()
             return;
         }
         if (Match->EndSeconds < .7 && R.State == hk::RoundState::Victory) return;
-        const bool Passed = R.State == hk::RoundState::Victory && R.Tick == 2615 && R.Kills == 71 &&
+        const bool Passed = Audio->CheckMix(this) && R.State == hk::RoundState::Victory && R.Tick == 2615 && R.Kills == 71 &&
             R.Points == 815 && R.Health == 129.5 && R.Collected == 90 && R.Pair->Blades.size() == 4 &&
             R.Random.State == 1375498773u && R.Random.Draws == 1260 && R.DamageDealt == 5079 &&
             R.DamageTaken == 11 && Wisps.Num() >= 2;
@@ -84,7 +85,7 @@ void APondScene::CheckWave()
         return;
     }
     if (Match->EndSeconds < 0.7 && R.State == hk::RoundState::Victory) return;
-    const bool Passed = R.State == hk::RoundState::Victory && R.Tick == 1059 && R.Kills == 32 &&
+    const bool Passed = Audio->CheckMix(this) && R.State == hk::RoundState::Victory && R.Tick == 1059 && R.Kills == 32 &&
         R.Points == 345 && R.Health == 123 && R.Collected == 35 && R.Pair->Blades.size() == 4 &&
         R.Random.State == 3730415965u && R.Random.Draws == 532 && R.DamageDealt == 2112 && R.DamageTaken == 0;
     UE_LOG(LogTemp, Display, TEXT("Pond wave tick %d kills %d points %d hp %.0f souls %d fan %d rng %u draws %llu poses %d passed %d"),

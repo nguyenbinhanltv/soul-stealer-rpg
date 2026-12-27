@@ -37,13 +37,14 @@ FName Key(const FPondSignal& Signal, bool Hidden)
         if (E.Critical) return TEXT("hit_crit");
         if (E.Source == HitSource::Katana) return TEXT("hit_katana");
         if (E.Source == HitSource::Pierce) return TEXT("hit_pierce");
+        if (E.Source == HitSource::WheelCut) return TEXT("hitWheel");
         if (E.Source == HitSource::Recall) return TEXT("hit_recall");
         return TEXT("hit_slash");
     case PondCue::Dash: return TEXT("dash");
     case PondCue::Guard: return TEXT("guard");
     case PondCue::Parry: return E.Value ? TEXT("parry_2") : TEXT("parry_1");
     case PondCue::Windup: return Hidden ? FName(TEXT("offscreen")) : NAME_None;
-    case PondCue::Killed: return TEXT("kill");
+    case PondCue::Killed: return E.Wisp ? TEXT("killWisp") : TEXT("kill");
     case PondCue::PlayerHit: return TEXT("playerHit");
     case PondCue::Dodged: return TEXT("dodge");
     case PondCue::Still: return TEXT("still");
@@ -61,7 +62,43 @@ FName Key(const FPondSignal& Signal, bool Hidden)
     case PondCue::BladeImpact: return Signal.Family == hk::BladeKind::Crush ? TEXT("impact_crush") : TEXT("impact");
     case PondCue::RecallStart: return TEXT("recallStart");
     case PondCue::BladeReturn: return TEXT("bladeReturn");
-    case PondCue::Counter: return TEXT("counter");
+    case PondCue::Counter:
+        if (E.Wisp) return E.Climax ? TEXT("counter_pierce_1") : TEXT("counter_pierce_0");
+        return E.Climax ? TEXT("counter_slash_1") : TEXT("counter_slash_0");
+    case PondCue::BoltWindup: return Hidden ? FName(TEXT("boltHidden")) : NAME_None;
+    case PondCue::Shoot: return TEXT("shoot");
+    case PondCue::Turned: return TEXT("boltTurned");
+    case PondCue::ReturnEnd: return E.Connected ? FName(TEXT("returnedHit")) : NAME_None;
+    case PondCue::EdgeFull: return TEXT("edgeFull");
+    case PondCue::Crescent: return TEXT("crescent");
+    case PondCue::BladeGained: return TEXT("bladeGained");
+    case PondCue::BladeMerged: return TEXT("merge2");
+    case PondCue::RecallCleave: return TEXT("recallCleave");
+    case PondCue::BambooRise: return TEXT("bambooRise");
+    case PondCue::BambooCut:
+        if (!E.Broken) return TEXT("bamboo_cut");
+        return E.Hostile ? TEXT("bamboo_foe") : TEXT("bamboo_body");
+    case PondCue::BambooFall: return E.Contacts > 0 ? TEXT("bambooHits") : TEXT("bambooFall");
+    case PondCue::BambooSpring: return TEXT("bambooSpring");
+    case PondCue::Toll: return E.Full ? TEXT("fullToll") : TEXT("toll");
+    case PondCue::TollReady: return TEXT("tollReady");
+    case PondCue::WheelReady: return TEXT("wheelReady");
+    case PondCue::WheelForm: return TEXT("wheelForm");
+    case PondCue::WheelTurn: return TEXT("wheelTurn");
+    case PondCue::WheelRelease: return TEXT("wheelRelease");
+    case PondCue::RideStart: return TEXT("rideStart");
+    case PondCue::RideEnd: return E.Connected ? TEXT("rideDart") : TEXT("rideEnd");
+    case PondCue::IntentReady: return TEXT("intentReady");
+    case PondCue::GroundImpact: return TEXT("groundImpact");
+    case PondCue::WaveStart: return TEXT("waveStart");
+    case PondCue::WaveClear: return TEXT("waveClear");
+    case PondCue::RankUp: return TEXT("rankUp");
+    case PondCue::Offer: return TEXT("offer");
+    case PondCue::Blessing: return TEXT("blessing");
+    case PondCue::Thunder: return TEXT("thunder");
+    case PondCue::Skyfall: return TEXT("skyfall");
+    case PondCue::Ordeal: return TEXT("ordeal");
+    case PondCue::OrdealPassed: return E.Full ? TEXT("flawless") : TEXT("ordealPassed");
     case PondCue::AutoSlash: return E.Value ? TEXT("autoOn") : TEXT("autoOff");
     default: return NAME_None;
     }
@@ -79,22 +116,47 @@ bool Offscreen(APlayerController* Player, const FVector& At)
 
 bool UPondAudio::Load(APondScene* Scene)
 {
-    FString Data;
-    TSharedPtr<FJsonObject> Root;
-    const FString File = FPaths::ProjectContentDir() / TEXT("PondEffects/Data/Cues.json");
-    if (!FFileHelper::LoadFileToString(Data, *File) ||
-        !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Data), Root) || !Root ||
-        Root->GetIntegerField(TEXT("rate")) != 44100) return false;
+    const auto ReadBank = [](const TCHAR* Folder, int32 Clips, int32 Samples) -> TSharedPtr<FJsonObject> {
+        FString Data;
+        TSharedPtr<FJsonObject> Json;
+        const FString File = FPaths::ProjectContentDir() / Folder / TEXT("Data/Cues.json");
+        if (!FFileHelper::LoadFileToString(Data, *File) ||
+            !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Data), Json) || !Json ||
+            Json->GetIntegerField(TEXT("rate")) != 44100) return nullptr;
+        const auto Sounds = Json->GetObjectField(TEXT("effects"));
+        const auto Triggers = Json->GetObjectField(TEXT("cues"));
+        if (!Sounds || !Triggers || Sounds->Values.Num() != Samples || Triggers->Values.Num() != Clips)
+            return nullptr;
+        for (const auto& Item : Sounds->Values)
+        {
+            const FString Stem = TEXT("HK_") + Item.Key;
+            const FString Object = FString(TEXT("/Game/")) + Folder + TEXT("/") + Stem + TEXT(".") + Stem;
+            if (Item.Key.IsEmpty() || !FChar::IsAlpha(Item.Key[0]) || Object.Contains(TEXT("..")) ||
+                Object != Item.Value->AsObject()->GetStringField(TEXT("object"))) return nullptr;
+        }
+        return Json;
+    };
+    const auto Root = ReadBank(TEXT("PondEffects"), 41, 20);
+    const auto Spring = ReadBank(TEXT("PondSpringSounds"), 55, 19);
+    if (!Root || !Spring) return false;
     const auto Effects = Root->GetObjectField(TEXT("effects"));
     const auto Cues = Root->GetObjectField(TEXT("cues"));
-    if (!Effects || !Cues) return false;
+    for (const auto& Item : Spring->GetArrayField(TEXT("shared")))
+        if (!Effects->HasField(Item->AsString())) return false;
+    for (const auto& Item : Spring->GetObjectField(TEXT("effects"))->Values)
+    {
+        if (Effects->HasField(Item.Key)) return false;
+        Effects->SetField(Item.Key, Item.Value);
+    }
+    for (const auto& Item : Spring->GetObjectField(TEXT("cues"))->Values)
+    {
+        if (Cues->HasField(Item.Key)) return false;
+        Cues->SetField(Item.Key, Item.Value);
+    }
     for (const auto& Pair : Effects->Values)
     {
         const auto Spec = Pair.Value->AsObject();
         const FString Path = Spec->GetStringField(TEXT("object"));
-        const FString Stem = TEXT("HK_") + Pair.Key;
-        if (Pair.Key.IsEmpty() || !FChar::IsAlpha(Pair.Key[0]) || Path != TEXT("/Game/PondEffects/") + Stem + TEXT(".") + Stem ||
-            Path.Contains(TEXT(".."))) return false;
         auto* Wave = LoadObject<USoundWave>(nullptr, *Path);
         if (!Wave || Wave->bLooping || FMath::Abs(Wave->Duration * 44100.0 - Spec->GetNumberField(TEXT("count"))) > 1)
         {
@@ -130,7 +192,7 @@ bool UPondAudio::Load(APondScene* Scene)
             return false;
         }
     }
-    if (Bank.Num() != 41) return false;
+    if (Bank.Num() != 96) return false;
     // The training bank already contains both PCM effects. Use the web crush
     // parameters with their base gains, before applying per-voice variation.
     auto Launch = Bank.FindChecked(TEXT("launch_slash"));
@@ -144,16 +206,17 @@ bool UPondAudio::Load(APondScene* Scene)
     for (const auto& Pitch : Root->GetArrayField(TEXT("souls"))) Scale.Add(Pitch->AsNumber());
     UE_LOG(LogTemp, Display, TEXT("Pond audio loaded %d waves %d cues"), Waves.Num(), Bank.Num());
 #if !UE_BUILD_SHIPPING
-    bMeasure = FParse::Param(FCommandLine::Get(), TEXT("HonKiemRoundCapture")) &&
+    bMeasure = (FParse::Param(FCommandLine::Get(), TEXT("HonKiemRoundCapture")) ||
+                FParse::Param(FCommandLine::Get(), TEXT("HonKiemWaveCapture"))) &&
         FParse::Param(FCommandLine::Get(), TEXT("HonKiemMeasureAudio"));
     if (bMeasure)
     {
         auto* Device = Scene->GetWorld()->GetAudioDeviceRaw();
         if (!Device) return false;
-        Device->StartRecording(nullptr, 45);
+        Device->StartRecording(nullptr, 120);
     }
 #endif
-    return Waves.Num() == 20 && Bank.Num() == 43 && Scale.Num() == 13;
+    return Waves.Num() == 39 && Bank.Num() == 98 && Scale.Num() == 13;
 }
 
 void UPondAudio::SetLevel(float Value)
@@ -198,18 +261,28 @@ void UPondAudio::Update(APondScene* Scene, const FPondMatch& Match)
     for (const auto& Cue : Match.Cues)
     {
         const auto& E = Cue.Event;
-        const bool Unseen = E.Type == hk::PondCue::Windup &&
+        const bool Unseen = (E.Type == hk::PondCue::Windup || E.Type == hk::PondCue::BoltWindup) &&
             Offscreen(Scene->GetWorld()->GetFirstPlayerController(), Scene->WorldPoint(Cue.At));
         const FName Id = Key(Cue, Unseen);
         if (Id.IsNone()) continue;
-        const auto& Clip = Bank.FindChecked(Id);
+        const auto* Entry = Bank.Find(Id);
+        if (!ensureMsgf(Entry, TEXT("Missing pond cue %s"), *Id.ToString())) continue;
+        const auto& Clip = *Entry;
         const double Due = Now + Match.Frame.CueDelay(Cue.Batch);
         const double* Before = Last.Find(Clip.Sound);
         const int32 Limit = PLATFORM_IOS || PLATFORM_ANDROID ? 12 : 32;
         if ((Before && Due - *Before < Clip.Rest) || Active >= Limit ||
             (Active >= FMath::Min(24, Limit - 2) && !Clip.bVital)) continue;
         Last.Add(Clip.Sound, Due);
-        double Rate = Clip.Rate;
+        double Rate = Clip.Rate, Gain = Clip.Gain;
+        if (E.Type == hk::PondCue::BladeMerged && Match.Round.Pair)
+            for (const auto& Blade : Match.Round.Pair->Blades)
+                if (Blade.Id == E.Foe) Rate = 1 + (Blade.Tier - 2) * 0.04;
+        if (E.Type == hk::PondCue::Collision && E.Value && E.Contacts > 1)
+        {
+            Rate = 2.1 - 0.25 * E.Contacts;
+            Gain *= (0.45 + 0.1 * E.Contacts) / 0.55;
+        }
         if (Clip.Sound == TEXT("soul"))
         {
             Step = Due - LastSoul < 0.9 ? FMath::Min(12, Step + 1) : 0;
@@ -217,8 +290,27 @@ void UPondAudio::Update(APondScene* Scene, const FPondMatch& Match)
             Rate = Scale[Step];
         }
         const bool Self = E.Type == hk::PondCue::Cut || E.Type == hk::PondCue::Guard;
-        const double Offset = Clip.bLocal && !Self ? Cue.At.X * 0.01 - Match.Round.Hero.Pose.X : 0;
-        Queue.Add({Due, Clip.Sound, float(Clip.Gain / (1 + FMath::Abs(Offset) * 0.05)),
+        double Source = Cue.At.X * 0.01;
+        switch (E.Type)
+        {
+        case hk::PondCue::Hit:
+        case hk::PondCue::Shoot:
+        case hk::PondCue::Turned:
+        case hk::PondCue::ReturnEnd:
+        case hk::PondCue::BambooRise:
+        case hk::PondCue::BambooCut:
+        case hk::PondCue::BambooFall:
+        case hk::PondCue::BambooSpring:
+        case hk::PondCue::GroundImpact:
+        case hk::PondCue::Skyfall:
+        case hk::PondCue::Crescent:
+        case hk::PondCue::Thunder: Source = E.X; break;
+        case hk::PondCue::Toll:
+        case hk::PondCue::TollReady: Source = hk::Bell.X; break;
+        default: break;
+        }
+        const double Offset = Clip.bLocal && !Self ? Source - Match.Round.Hero.Pose.X : 0;
+        Queue.Add({Due, Clip.Sound, float(Gain / (1 + FMath::Abs(Offset) * 0.05)),
                    float(Rate * (1 + (Variation.FRand() * 2 - 1) * Clip.Vary)), Cue.Tick});
         ++Active;
     }
