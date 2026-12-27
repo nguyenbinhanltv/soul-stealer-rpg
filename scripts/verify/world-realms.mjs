@@ -54,6 +54,7 @@ try {
   };
   await view('hud');
   await page.locator('.rank__name').click();
+  await page.getByText(/Đã giữ 315 tu vi cho cảnh sau/).waitFor();
   await button('Võ cảnh').click();
   await view('trial');
   assert.match(await page.locator('.settings__part').innerText(), /Đã giữ 315/);
@@ -91,6 +92,11 @@ try {
   await other.page.getByRole('button', { name: 'Xác nhận', exact: true }).click();
   await until(() => other.hero.journey.book.passed === 1, 'door commit');
   await other.shot('realm-saved');
+  await other.page.keyboard.press('Escape');
+  if (!(await other.page.locator('.world-panel').isVisible())) await other.page.locator('.rank__name').click();
+  await other.page.getByText('Thông Mạch · Viên mãn → Nội Kình · Sơ kỳ', { exact: true }).waitFor({timeout: 6000});
+  await wait(600); // Wait for the same menu fade as the journal visible to the player.
+  await other.shot('realm-journal');
   assert.equal(other.hero.xp, 12315);
   console.log('Realm training, retry, six layouts, transfer and confirmation OK');
 } finally {

@@ -1,5 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { fee, feeQuestions, finery, goods, minimum, marketLock, weekly, type Good, type Offer } from '../world/market';
+import {
+  fee,
+  feeQuestions,
+  finery,
+  wornFinery,
+  goods,
+  minimum,
+  marketLock,
+  weekly,
+  type Good,
+  type Offer,
+} from '../world/market';
 import { lot, stock } from '../world/workshop';
 import { distance, origin } from '../world/shore';
 import { Button } from './parts/Button';
@@ -312,13 +323,20 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
       {tab === 'Sổ ví' && (
         <>
           <p className="settings__label">Mẫu trang trí</p>
-          {finery.map(([name, cost], i) =>
-            w.cosmetics.includes(i) ? (
-              <p key={i}>◆ {name}</p>
-            ) : (
-              <div key={i}>{agree('style:' + i, name + ' · ' + cost + ' đồng')}</div>
-            ),
-          )}
+          <p>Trang trí vĩnh viễn, không tăng sức mạnh. Cất và dùng lại miễn phí.</p>
+          {finery.map(([name, cost], i) => {
+            const worn = wornFinery(h, i);
+            return (
+              <div className="world-recipe" key={i}>
+                <p>{['Đá viền bục kỷ vật', 'Sen bên thuyền', 'Yên đỏ trên ngựa và hươu', 'Cờ hạc ở Bến Đèn'][i]}</p>
+                {w.cosmetics.includes(i) ? (
+                  <Button onClick={() => act((worn ? 'hide:' : 'show:') + i)}>{(worn ? 'Cất ' : 'Dùng ') + name}</Button>
+                ) : (
+                  agree('style:' + i, name + ' · ' + cost + ' đồng')
+                )}
+              </div>
+            );
+          })}
           <p className="settings__label">Biên nhận gần đây</p>
           {w.history.map((r, i) => (
             <div key={i} className="world-recipe">

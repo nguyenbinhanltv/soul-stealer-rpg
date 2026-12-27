@@ -27,6 +27,18 @@ Dùng dữ liệu tự tạo gồm nhân vật đã qua hai cửa, nghề, vật
 
 Lần đã đo dùng bản cũ `997ce6e`. Sao lưu 23.466 byte trong 200 ms. Khởi tạo đích, phục hồi và so khớp trong 4.367 ms. Tổng 6.538 ms, không thiếu biên nhận, chênh lệch bằng 0, hủy đơn trả đủ ba đơn vị tự do và giữ một đơn vị khóa. Kết quả chỉ dành cho dữ liệu thử trên cùng máy. Để đạt T16 phải khôi phục từ bản sao độc lập ngoài nút, đo mất dữ liệu và thời gian phục hồi ở môi trường cô lập với dung lượng sát thực tế. Không thử xóa nguồn thật.
 
+## Đo chuyến đầu E08
+
+`pnpm verify:world:goals` chạy một nhân vật mới mỗi lượt, ngoại tuyến, dùng trực tiếp vùng Bến Đèn ở 60 nhịp/giây. Lặp cùng điều khiển và chuỗi số ngẫu nhiên với tính năng tắt và bật. Đối chiếu tu vi, tro, chi tiêu, số lần ngã, kết quả cổng và thời điểm trở về. Thử tắt rồi bật lại trên bản sao để kiểm tra tên cảnh, việc kế và quyền đã mở. Xem dữ liệu từng lượt ở `artifacts/world-play/goals.json`. Đây là hai cấu hình của cùng bản mã. Kiểm tra lưu qua PostgreSQL và biên nhận thực hiện riêng.
+
+| Phút | Rừng trúc · tu vi / tro | Đường cổng · tu vi / tro | Cảnh đạt được trên cả hai đường | Đã mua ở lò |
+| ---: | ---: | ---: | --- | --- |
+| 10 | 160 / 36 | 98 / 20 | Nhập Môn · Trung kỳ | Chưa mua |
+| 20 | 340 / 83 | 312 / 70 | Nhập Môn · Hậu kỳ | Ô kỹ năng II |
+| 40 | 700 / 168 | 624 / 146 | Luyện Cốt · Sơ kỳ | Ô kỹ năng II và Nhật kiếm |
+
+Số tro tính trước khi mua. Cả sáu cặp lượt khớp khi bật/tắt. Nhân vật về bến trước giờ và vẫn được nhắc hạ tre trúng quái ở Bãi trúc 6 vì bài mô phỏng không chủ động làm chương truyện. Đường cổng vào phút thứ sáu, ngã một lần mỗi lượt và chỉ hạ cổng ở lượt 20 và 40 phút. Chuyến 10 phút nên thử rừng trước. Lượt 20 phút lệch 9,0% tu vi và 18,6% tro, lượt 40 phút lệch 12,2% tu vi và 15,1% tro. Cần thử thêm đường đi, cách chiến đấu và kịch bản khác trước khi chỉnh thưởng. Mỗi hàng chỉ có một cặp cho từng đường, không suy ra tỷ lệ người chơi trở lại hoặc tốc độ cày dài hạn.
+
 ## Theo dõi nhịp cày E08 và E32
 
 Chạy `pnpm verify:world:study --init --log r1` để tạo một lần phiếu trống trong `.data/playtests/r1.json`. Chạy `pnpm verify:world:study --log r1` để tổng hợp. Mỗi phiên bản dùng một tệp, 12 ô cố định. Không ghi tên, tài khoản, địa chỉ mạng, mã thiết bị hoặc thông tin liên hệ. Không đưa phiếu lên Git. Không có thu thập tự động. Giữ nguyên `slot` và `first` để đảo thứ tự hai tuyến giữa những người chơi.

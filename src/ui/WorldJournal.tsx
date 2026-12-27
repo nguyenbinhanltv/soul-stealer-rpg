@@ -25,7 +25,7 @@ export function WorldJournal({
 }: {
   paths?: ReactNode;
   hero: Hero;
-  first: { xp: number; ash: number; at: number } | null;
+  first: { xp: number; ash: number; at: number; realm?: string } | null;
 }) {
   const rank = profile(hero);
   const [tab, switchTab] = useState('history');
@@ -121,6 +121,17 @@ export function WorldJournal({
                 {Math.floor((Date.now() - first.at) / 60000)} phút · +{hero.xp - first.xp} {rank ? 'tu vi' : 'XP'} ·{' '}
                 {hero.ash >= first.ash ? '+' : ''}
                 {hero.ash - first.ash} tro sau khi rèn
+              </p>
+            )}
+            {rank && first?.realm && first.realm !== rank.title && (
+              <p className="display">
+                {first.realm} → {rank.title}
+              </p>
+            )}
+            {rank?.waiting && (
+              <p>
+                Đã đủ tu vi · Mở Võ cảnh để qua ải {rank.door.name}.
+                {rank.held > 0 && ' Đã giữ ' + xpText(rank.held) + ' tu vi cho cảnh sau.'}
               </p>
             )}
             <p>{progressHint(hero)}</p>

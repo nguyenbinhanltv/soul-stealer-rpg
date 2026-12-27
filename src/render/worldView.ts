@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { heritage } from '../world/heritage';
 import { ringCenter, ringRadius } from '../world/versus';
 import { court } from '../world/runs';
 import { WorldCompanions } from './worldCompanions';
@@ -239,6 +240,7 @@ export class WorldView {
     const tick = (link.frame?.tick ?? 0) + Math.min(4, Math.max(0, (time - this.stamp / 1000) * HZ));
     v.companions?.reset(v.actor.body);
     const animals = link.frame?.animals?.find((row) => row[0] === a.id);
+    if (own) v.actor.bamboo(!!link.hero && !link.frame?.duel && !!heritage(link.hero)?.keeps.includes(0));
     v.actor.pose(
       a,
       dt,

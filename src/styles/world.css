@@ -49,6 +49,18 @@
   color: var(--text-soft);
   padding: 0 9px 8px;
 }
+.world .hud__status {
+  position: relative;
+  isolation: isolate;
+}
+.world .hud__status::before {
+  content: '';
+  position: absolute;
+  inset: -30px -28px -25px -42px;
+  z-index: -1;
+  background: radial-gradient(ellipse at 33% 52%, rgb(var(--ink) / 0.56), transparent 73%);
+  pointer-events: none;
+}
 .world-track i {
   display: inline-block;
   font-style: normal;

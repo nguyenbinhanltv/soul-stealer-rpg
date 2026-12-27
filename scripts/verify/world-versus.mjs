@@ -19,6 +19,7 @@ try {
   };
   const a = await enter('Vân', 844, 390),
     b = await enter('Đông', 568, 320);
+  const startingHP = players.map((p) => p.self.max);
   await a.panel();
   await b.panel();
   await a.tap('Thách đấu Đông');
@@ -32,9 +33,10 @@ try {
   await until(() => !a.frame.duel && !b.frame.duel, 'cancel');
   assert.equal(b.hero.journey.record.last.length, 0);
   for (const p of players) {
-    await p.page.keyboard.down(p.self.x < -71 ? 'd' : 'a');
+    const key = p.self.x < -71 ? 'd' : 'a';
+    await p.page.keyboard.down(key);
     await until(() => Math.abs(p.self.x + 71) < 10, 'back to circle');
-    await p.page.keyboard.up(p.self.x < -71 ? 'd' : 'a');
+    await p.page.keyboard.up(key);
     await p.panel();
     await p.tap('Bật cờ · Tìm đối thủ');
   }
@@ -43,6 +45,8 @@ try {
   await a.page.locator('.world-track').tap();
   await a.tap('Bỏ cuộc');
   await until(() => a.hero.journey.record.last.length && b.hero.journey.record.last.length, 'record');
+  // The durable record can arrive one frame before the return to the open world.
+  await until(() => players.every((p, i) => !p.frame.duel && p.self.max === startingHP[i]), 'return to lake');
   for (const p of players) {
     assert.equal(p.hero.journey.record.medals, 0);
     assert.equal(p.hero.xp, 0);

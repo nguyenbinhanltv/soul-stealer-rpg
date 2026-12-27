@@ -12,6 +12,7 @@ try {
     const h = (await db.query('select hero from world_character where id=$1', [a.id])).rows[0].hero;
     h.linked = true;
     h.journey.wallet.coins = amount;
+    if (name === 'Bạch') h.journey.wallet.cosmetics = [1, 2, 3];
     h.journey.bench.supply.ore = { free: 3, bound: 5 };
     await db.query(
       "insert into world_identity(issuer,subject,owner,created) values('fixture',$1,$2,now()-interval '4 days')",
@@ -84,7 +85,25 @@ try {
   assert.equal(audit.unbalanced, false);
   assert.equal(audit.fees, 8);
   assert.equal(audit.index.warning, null);
-  console.log('Market and direct trade across two touch browsers OK', audit);
+  // The live gateway throttles consecutive hall changes, including free display changes.
+  await wait(1100);
+  await a.tap('Vân đá · 30 đồng');
+  await a.tap('Xác nhận · Vân đá · 30 đồng');
+  await until(() => a.wallet().coins === 92);
+  await wait(1100);
+  await a.tap('Cất Cờ vân hạc');
+  await until(() => a.wallet().hidden?.includes(3));
+  await wait(1100);
+  await a.tap('Dùng Cờ vân hạc');
+  await until(() => a.wallet().hidden?.length === 0);
+  await a.page.keyboard.press('Escape');
+  await a.page.keyboard.press('Escape');
+  await wait(550);
+  await a.shot('market-dock');
+  const final = await checkWallets(db);
+  assert.equal(final.fees, 38);
+  assert.equal(final.unbalanced, false);
+  console.log('Market, direct trade and finery across two touch browsers OK', final);
 } catch (e) {
   for (const p of players) {
     console.log(p.messages.slice(-9));

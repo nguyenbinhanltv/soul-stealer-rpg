@@ -1,3 +1,4 @@
+import { wornFinery } from '../../src/world/market';
 import { heritage } from '../../src/world/heritage';
 import { huntView } from './autoHunt';
 import { animals, companionTip, grade, type AnimalRow } from '../../src/world/animals';
@@ -45,7 +46,8 @@ export class Interest {
               ride ?? null,
               pet ?? null,
               ride ? grade(s, ride) : 0,
-              heritage(unit.hero)?.keeps.includes(2) ? 2 : (unit.hero.journey?.story.choices[2] ?? 0),
+              (heritage(unit.hero)?.keeps.includes(2) ? 2 : (unit.hero.journey?.story.choices[2] ?? 0)) |
+                (wornFinery(unit.hero, 2) ? 4 : 0),
             ]);
         }
       }

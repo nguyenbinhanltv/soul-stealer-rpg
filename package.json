@@ -31,6 +31,7 @@
     "verify:world:recovery": "pnpm build:world && node scripts/verify/world-stall.mjs && node scripts/verify/world-payment.mjs && node scripts/verify/world-recovery.mjs && node scripts/verify/world-drain.mjs",
     "verify:world:response": "node scripts/verify/world-response.mjs",
     "verify:world:profile": "node scripts/verify/world-profile.mjs",
+    "verify:world:goals": "node scripts/verify/world-balance.mjs --goals",
     "verify:world:balance": "node scripts/verify/world-balance.mjs",
     "verify:world:cohort": "node scripts/verify/world-cohort.mjs",
     "verify:world:load": "node scripts/verify/world-load.mjs",

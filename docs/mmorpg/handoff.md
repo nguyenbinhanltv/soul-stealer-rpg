@@ -2,7 +2,22 @@
 
 Nhánh `codex/mmorpg-realms` từ `997ce6e`, dành cho MMORPG web. Mở [kế hoạch tổng](expansion-plan.md), [lộ trình E01–34, V01–06](expansion-delivery.md), [võ cảnh](realm-progression.md) và [cân bằng](expansion-balance.md). Ưu tiên R0–R1, cày lâu dài và giao diện đồng nhất. Giữ nguyên sân hồ, UE5, các worktree khác và game đang phục vụ. Không chạy thử tải, không dùng dữ liệu thật cho bài thử. Thay đổi chưa được đưa lên K3s.
 
-## Mốc tiếp tục
+## Đọc trước khi tiếp tục · 27/12/2026
+
+**Đang chạy cục bộ.** Bản mới ở [localhost:5189](http://localhost:5189/?world), máy chủ 8093. Bản trước ở [127.0.0.1:5188](http://127.0.0.1:5188/?world), máy chủ 8092, giữ nguyên tiến trình. Dữ liệu, cookie và cổng tách riêng. Nếu bản mới chưa chạy, dùng `pnpm world:realms`. Xem [hướng dẫn và kết quả](expansion-recovery.md). Không đưa tệp `.data` hay `artifacts` lên Git. Không tự đưa bản phát triển lên main, K3s hoặc ArgoCD.
+
+**Phần chơi được.** Các phần chính của E01–31 và V01–06 đã có trên nhánh, từng phần còn điều kiện nghiệm thu bên dưới. Mở tên nhân vật → Võ cảnh / Theo đuổi / Hồi tưởng. Thử 10 cảnh, 28 nấc, ba cửa Mượn lực, Giữ nhịp, Trả kiếm, sổ tu vi giữ dư, sáu chương, rèn +9, ba nghề, thú, ba sở trường, bài thầy trò và kỷ vật. Có hai cụm ải với năm trận, nhóm đến bốn người, bang, tỉ thí, tranh đèn và trao đổi có đối soát. Các phần yêu cầu liên kết như tự săn và chợ bị khóa cho khách. Đăng nhập thử dùng nhà cung cấp giả lập ký thật trong môi trường tạm. Không gán `linked` cho nhân vật thật.
+
+**Ưu tiên còn lại theo thứ tự**
+
+1. So kỹ E04–08, E12–18 với [tiêu chí](expansion-delivery.md) và [bảng chuyến đầu](expansion-recovery.md). Tổ chức T12 trên iPhone và Android thật khi có thiết bị và người tự nguyện. Đo cả lúc từ chối xoay, ảnh hưởng của bàn phím, tiếp tục sau mất mạng và khoảng cách giữa hai tuyến săn. Chưa có số liệu ngày 30, 90, 180. Chưa kết luận cân bằng.
+2. Kiểm tra E09 với cấu hình OIDC riêng thật trước khi mở cho người chơi. Thử thu hồi trên thiết bị thứ hai, toàn bộ luồng người hỗ trợ đối chiếu, phân trang danh bạ/chợ và tách khóa sổ chung trước khi tăng quy mô. Giữ trò chuyện theo mẫu khi chưa có người kiểm duyệt. Chưa xác minh thanh khoản và chống lạm phát qua nhiều tuần.
+3. Hoàn thiện biến thể đấu ải và vai trò tổ, trình diễn bài thầy truyền, trang trí công trình bang, thử bốn người thật, mất kết nối khi chốt và thu hồi quyền. Kiểm tra trực quan các trạng thái trên sân hồ và Bến Đèn với giao diện hiện có.
+4. E32 có công cụ và kết quả máy. E33 chưa đạt. T14 dừng theo yêu cầu, không tự khởi động lại. T16 còn phục hồi ngoài nút. Giữ giới hạn bốn chỗ và bản mời. E34 raid 2 tổ × 4 và chiến bang 4v4 chưa triển khai vì phụ thuộc E33 đạt. Không đánh dấu hoàn tất toàn bộ kế hoạch.
+
+## Nhật ký theo thứ tự triển khai
+
+Các dòng dưới ghi trạng thái tại từng mốc. Ưu tiên thông tin ở đầu tài liệu và cập nhật mới nhất khi một việc đã được giải quyết ở mốc sau.
 
 - Đã lưu bản thiết kế và mốc so sánh cục bộ trong `artifacts/realms/baseline` (không đưa vào Git). Máy chủ ban đầu dùng cổng 5188 và 8092. Không đưa `.data` hay thông tin đăng nhập vào Git.
 - Kiểm tra bằng `pnpm typecheck`, `pnpm test`, `pnpm build:world` và `pnpm build:world:web`. Dùng PostgreSQL tạm do `scripts/verify/world-fixture.mjs` tạo. Đặt `HK_LOAD_SECONDS=0` khi chạy `pnpm verify:world`.
@@ -92,3 +107,10 @@ Nhánh `codex/mmorpg-realms` từ `997ce6e`, dành cho MMORPG web. Mở [kế ho
 - Có [hướng dẫn chạy và bảng điều kiện](expansion-recovery.md). Lệnh `pnpm world:realms` dùng riêng localhost:5189, 127.0.0.1:8093 và cơ sở dữ liệu trong Docker, cả phiên gốc lẫn phiên mới đã trả HTTP 200. Không tự dùng cấu hình cụm. Lệnh chạy thử trên máy này không có OIDC.
 - Hai trình duyệt Chromium và WebKit qua bài xoay dọc/ngang, từ chối, thiếu API và giữ phiên. Đã sửa trường hợp hai bộ đếm của gợi ý xoay chạy cùng lúc vì tải WebGL chậm. Dùng API mô phỏng chế độ trình duyệt và ứng dụng trang chủ, WebKit có sẵn trên máy, cần thiết bị thật.
 - 169 bài World có PostgreSQL (32 tệp), chạy riêng toàn dự án 1.404 qua và 12 bỏ qua không có DB. `pnpm typecheck`, `pnpm assets:check`, `pnpm build` và hai bản build World qua. `HK_LOAD_SECONDS=0 pnpm verify:world` và `HK_LOAD_SECONDS=0 pnpm verify:world:play` qua. Phục hồi 13 bảng ở container mới trên cùng máy qua, có thử phiên cũ rồi quay lại phiên mới. Chuyển vùng qua ba sự cố và tạm dừng DB qua. T12, T14, T16 đầy đủ và E34 chưa đạt. Không khởi động lại thử tải.
+
+### Chốt nhịp cày, tay chơi và phần thưởng
+
+- Nhật ký ghi thay đổi cảnh trong phiên, tư vấn cửa đang chờ và tu vi dư. Ca trình duyệt thử 12.315 tu vi, cửa Mượn lực, sang Nội Kình Sơ kỳ và giữ đủ 315 tu vi dư. Lệnh `pnpm verify:world:goals` so sáu cặp lượt 10/20/40 phút, một nhân vật mô phỏng ngoại tuyến. Kết quả nằm trong [bảng E08](expansion-recovery.md). Không đổi bảng thưởng theo một mẫu.
+- Đã khảm Nét trúc lên vỏ kiếm tại socket của nhân vật. Thêm đá, sen, yên sơn son và cờ hạc ở bến. Mở Chợ bến → Sổ ví để cất và dùng lại miễn phí. Dữ liệu trước đó có mẫu nhưng thiếu thuộc tính `hidden` vẫn dùng được. Phần trang trí không tăng chỉ số. Ca chợ sau khi mua mẫu có 180 đồng phát, 142 trong ví, 38 chi phí, 0 chênh và 0 thiếu. Ảnh trên máy `artifacts/world-play/market-dock.jpg` và `realm-journal.jpg`.
+- 170 bài World có PostgreSQL tạm qua. Gián đoạn trả thưởng Quỷ Môn qua cả hai thời điểm. Đối chiếu riêng quái thường xuất hiện trước cổng mà nhân vật hạ thêm trên đường về sau sự cố, mỗi người có đúng một biên nhận cổng sau khi khởi động lại hai lần.
+- Cả 12 kịch bản của `pnpm verify:world:expansion` đã có lần qua riêng. Lần gộp gần nhất qua 11/12, tỉ thí đọc bản ghi trước khung hình trả về hồ. Đã sửa đợi cả hai trở lại với máu tối đa ban đầu. Chạy riêng qua, đã chạy lại chợ, kỷ vật, thú, võ cảnh và xoay màn hình sau các chỉnh sửa liên quan. Khi nhận nhánh, chạy lại trọn bộ nối tiếp trên bản mới nhất. Không dùng bài thử tải để xác nhận thao tác giao diện.

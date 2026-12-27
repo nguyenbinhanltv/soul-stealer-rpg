@@ -102,7 +102,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
   const [hall, setHall] = useState<import('../world/community').HallView>();
   const [ping, setPing] = useState<Signal>();
   const signalTimer = useRef(0);
-  const first = useRef<{ xp: number; ash: number; at: number } | null>(null);
+  const first = useRef<{ xp: number; ash: number; at: number; realm?: string } | null>(null);
   function toast(s: string) {
     tell(s);
     clearTimeout(timer.current);
@@ -118,7 +118,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
         if (m.op === 'welcome') {
           block('');
           setHall(undefined);
-          first.current ??= { xp: m.hero.xp, ash: m.hero.ash, at: Date.now() };
+          first.current ??= { xp: m.hero.xp, ash: m.hero.ash, at: Date.now(), realm: profile(m.hero)?.title };
           if (m.receipt) toast('Lần lưu gần nhất · ' + m.receipt);
         }
         if (m.op === 'hero' || m.op === 'notice') toast(m.message);

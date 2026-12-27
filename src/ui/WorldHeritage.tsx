@@ -149,6 +149,7 @@ export function WorldHeritage({ hero: h, self, frame: f, send, track, open }: Ad
                 {shelf === i ? ' · Đang trưng' : ''}
               </p>
               <p>{memories[i][1]}</p>
+              {i === 0 && <p>Ba đốt trúc khảm ngọc trên vỏ kiếm của bạn.</p>}
               {atDock &&
                 home &&
                 (i === shelf ? (

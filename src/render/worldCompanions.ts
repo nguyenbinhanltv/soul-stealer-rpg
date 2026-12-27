@@ -88,7 +88,7 @@ export class WorldCompanions {
     const red = trim > 0;
     const coat = deer ? 0xc3c1bb : 0x784436,
       underside = deer ? 0x9e9e99 : 0x54292b;
-    const cloth = rank >= 2 ? (red ? vermilion : 0x348079) : 0x41313c;
+    const cloth = trim & 4 ? 0xcf3824 : rank >= 2 ? (red ? vermilion : 0x348079) : 0x41313c;
     const y = 1.03 + Math.cos(this.stride * 2) * this.gait * 0.052 + Math.sin(t * 2) * 0.013;
     const nod = Math.sin(t * 1.58) * 0.045 + Math.cos(this.stride * 2) * this.gait * 0.07;
     const head = y + 0.82 + nod;
@@ -102,7 +102,7 @@ export class WorldCompanions {
     this.oval(ink, 0, head - 0.19, 1.33, 0.145, 0.115, 0.12);
     this.oval(cloth, 0, y + 0.27, -0.18, 0.401, 0.18, 0.5);
     this.oval(ink, 0, y + 0.365, -0.105, 0.336, 0.135, 0.375);
-    if (trim === 2)
+    if (trim & 2)
       for (const side of [-1, 1]) {
         const x = side * 0.395;
         this.oval(gold, x, y + 0.22, -0.17, 0.05, 0.056, 0.056);

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { features, unlock } from '../../src/world/journey';
 import { freshHero } from '../../src/world/build';
 import { add, lot, work } from '../../src/world/workshop';
-import { marketLock, day } from '../../src/world/market';
+import { marketLock, day, wornFinery } from '../../src/world/market';
 import { marks, origin } from '../../src/world/shore';
 import { Hall, newHall, type Person, type HallRequest } from '../../server/world/hall';
 import { balance, verifyMarket, emptyMarket, auditMarket } from '../../server/world/exchange';
@@ -218,3 +218,26 @@ it.skipIf(!process.env.WORLD_TEST_DB)(
       await expect(a.call('style:0')).rejects.toThrow(/đối soát/);
     }),
 );
+
+it('keeps purchased trim separate from trade goods and never charges for equipping it', () => {
+  const { action, wallet, get, x } = fixture([340, 0, 0]);
+  const hero = get('a');
+  for (const k of [0, 1, 2, 3]) {
+    expect(() => action('a', 'show:' + k)).toThrow();
+    action('a', 'style:' + k);
+    expect(wornFinery(hero, k)).toBe(true);
+    expect(() => action('a', 'style:' + k)).toThrow();
+    action('a', 'hide:' + k);
+    expect(wornFinery(hero, k)).toBe(false);
+    expect(() => action('a', 'hide:' + k)).toThrow();
+    action('a', 'show:' + k);
+    expect(wornFinery(hero, k)).toBe(true);
+    expect(wornFinery(get('b'), k)).toBe(false);
+  }
+  expect(wallet('a').coins).toBe(0);
+  expect(x.fees).toBe(340);
+  expect(wallet('a').hidden).toEqual([]);
+  hero.journey!.active = false;
+  expect(wornFinery(hero, 2)).toBe(false);
+  expect(wallet('a').cosmetics).toEqual([0, 1, 2, 3]);
+});

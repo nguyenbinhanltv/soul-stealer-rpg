@@ -15,6 +15,8 @@ import {
   type Point,
 } from '../world/shore';
 import type { Area, Hero } from '../world/build';
+import { CraneBanner } from './worldFinery';
+import { wornFinery } from '../world/market';
 import { display, scene, heritage } from '../world/heritage';
 import { fallTicks, type Frame } from '../world/protocol';
 import { LAYER_REFLECT, type AssetName } from './contracts';
@@ -138,6 +140,9 @@ export class Shore {
     depthWrite: false,
   });
   private blossom = new T.Group();
+  private border = new T.Group();
+  private lotus = new T.Group();
+  private banner?: CraneBanner;
   private epilogue = new T.Group();
   private shelf = new T.Group();
   private offering = new T.Group();
@@ -384,6 +389,22 @@ export class Shore {
         group.add(part);
         return part;
       };
+      add(this.border, pt(-3.1, 75.65));
+      add(this.lotus, pt(2.8, 75.65));
+      for (let i = 0; i < 5; i++) {
+        const a = (i - 2) * 0.61;
+        const stone = mesh('props', 'stone_peak');
+        stone.traverse((o) => {
+          if (o instanceof T.Mesh) o.material = i % 2 ? this.granite : this.basalt;
+        });
+        stone.position.set(1.1 * Math.sin(a), -0.055, 1.06 * Math.cos(a));
+        stone.rotation.y = a;
+        stone.scale.set(0.5, 0.28 + (i % 2) * 0.13, 0.37);
+        this.border.add(stone);
+        place(this.lotus, 'flower', 1.2 * Math.sin(a), 0.06, 1.08 * Math.cos(a), 1.48 + (i % 2) * 0.59, a);
+      }
+      this.banner = new CraneBanner();
+      add(this.banner.root, pt(-4.4, 74.6), 0, 1, 0.24);
       place(this.epilogue, 'lamp', 0.82, 0, 0.45, 0.9);
       place(this.epilogue, 'bell', 0.98, 0, 0.56, 0.51);
       place(this.epilogue, 'boat', -0.3, 0, -0.7, 0.51, 0.87);
@@ -541,6 +562,9 @@ export class Shore {
     const quests = hero?.quests ?? [],
       lamp = scene(hero),
       exhibit = display(hero);
+    this.border.visible = wornFinery(hero, 0);
+    this.lotus.visible = wornFinery(hero, 1);
+    this.banner?.update(wornFinery(hero, 3) && distance(p, origin) <= 40, this.elapsed);
     this.epilogue.visible = !!lamp;
     if (lamp && this.epilogue.children.length) {
       this.epilogue.children.forEach((v, i) => (v.visible = i === (lamp > 2 ? 1 : 0) || i === (lamp % 2 ? 2 : 3)));
@@ -612,6 +636,7 @@ export class Shore {
     if (this.wet.visible) this.pond.drawPond(dt);
   }
   dispose() {
+    this.banner?.dispose();
     this.root.removeFromParent();
     this.pond.dispose();
     this.wet.removeFromParent();

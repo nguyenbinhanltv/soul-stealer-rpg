@@ -36,8 +36,14 @@ export type Wallet = {
   orders: number[];
   job?: { since: number; nodes: number[] };
   cosmetics: number[];
+  hidden?: number[];
   deal?: string;
   history: { id: string; at: number; note: string; charge?: Charge; review?: 'open' | 'refunded' | 'closed' }[];
+};
+export const wornFinery = (h: Hero | undefined, k: number) => {
+  const j = h?.journey,
+    w = j?.wallet;
+  return !!(j?.active && j.features.includes('market') && w?.cosmetics.includes(k) && !w.hidden?.includes(k));
 };
 export const purse = (): Wallet => ({ coins: 0, orders: [], cosmetics: [], history: [] });
 export type Listing = Line & {

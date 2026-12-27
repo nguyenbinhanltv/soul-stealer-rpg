@@ -1,4 +1,5 @@
 import { Color, MathUtils, Quaternion, Vector3, type AnimationClip, type Object3D, type Scene } from 'three';
+import { BambooInlay } from './worldFinery';
 import type { Settings } from '../engine/settings';
 import { greetingClip, greetingTicks, HZ, type Pose } from '../world/protocol';
 import { Afterimages, SOUL_GHOSTS } from './actors/afterimages';
@@ -76,6 +77,12 @@ export class WorldActor {
   private deferred = 0;
   private bow?: { bone: Object3D; base: Quaternion; angle: number }[];
   private posed = false;
+  private inlay?: BambooInlay;
+
+  bamboo(show: boolean) {
+    if (show && !this.inlay && this.local) this.inlay = new BambooInlay(this.body.part('socket_sheath'));
+    if (this.inlay) this.inlay.mesh.visible = show;
+  }
 
   /** Turn the upper body relative to the feet, with a short hold at the bottom of the bow. */
   private salute(tick: number) {
@@ -228,6 +235,7 @@ export class WorldActor {
       outfit.dispose();
       ghosts.dispose();
     }
+    this.inlay?.dispose();
     this.body.dispose();
   }
 }

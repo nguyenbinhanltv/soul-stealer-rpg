@@ -380,6 +380,14 @@ export function exchange(tx: Hall, cmd: string) {
     note(tx, id, tx.req.key, 'Giao đơn · +50 đồng');
     return '+50 đồng · ' + w.orders.length + '/6 đơn';
   }
+  if (op === 'show' || op === 'hide') {
+    const k = integer(a, 0, finery.length - 1);
+    requireRule(args.length === 2 && w.cosmetics.includes(k), 'Chưa có mẫu này');
+    const visible = !w.hidden?.includes(k);
+    requireRule(visible === (op === 'hide'), 'Mẫu đã được đổi');
+    w.hidden = visible ? [...(w.hidden ?? []), k] : w.hidden!.filter((v) => v !== k);
+    return (visible ? 'Đã cất ' : 'Đã dùng ') + finery[k][0];
+  }
   if (op === 'style') {
     const k = integer(a, 0, finery.length - 1),
       [name, price] = finery[k];
