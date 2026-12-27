@@ -1,12 +1,14 @@
-import { it, expect } from 'vitest';
-import { animals, keep, onRoad, grade, companionTip } from '../../src/world/animals';
+import { it, expect, vi } from 'vitest';
+import { animals, keep, levels, onRoad, grade, companionTip, type Mount, type Pet } from '../../src/world/animals';
 import { features, unlock, applyField } from '../../src/world/journey';
-import { freshHero, grant } from '../../src/world/build';
-import { add, total } from '../../src/world/workshop';
-import { marks, origin, places, pt, distance } from '../../src/world/shore';
+import { freshHero, grant, type Reward } from '../../src/world/build';
+import { add, deposits, total } from '../../src/world/workshop';
+import { camps, lakePlaces, marks, offset, origin, places, pt, distance, type Point } from '../../src/world/shore';
 import { Interest } from '../../server/world/interest';
+import { Region } from '../../server/world/region';
+import { initial } from '../../server/world/store';
 import { Zone } from '../../src/world/zone';
-import { key } from '../../src/world/protocol';
+import { HZ, key, neutral } from '../../src/world/protocol';
 function start() {
   const h = freshHero('Kiều');
   unlock(h, [...features], 0);
@@ -71,4 +73,238 @@ it('keeps the mount on wide roads only, boosts travel exactly 25%, and hides pas
   Object.assign(p, pt(139, 50));
   z.step();
   expect(p.mounted).toBe(false);
+});
+const owner = (mount?: Mount, pet?: Pet) => {
+  const { h, b } = start();
+  if (mount) b.owned.push((b.mount = mount));
+  if (pet) b.owned.push((b.pet = pet));
+  return h;
+};
+it('widens what a practised pet notices, and shows tips about places only', () => {
+  const at = (kind: Pet, trips: number, p: Point, active: number[] = []) => {
+    const h = owner(undefined, kind);
+    animals(h)!.trips[kind] = trips;
+    return companionTip(h, p, 'shore', active, 0);
+  };
+  const [first, second, third] = levels('bird');
+  const spot = marks('shore')[deposits.find((d) => d.area === 'shore')!.id];
+  // Away from the middle of the map, so that no other deposit comes closer.
+  const from = (d: number) => offset(spot, Math.atan2(spot.x, spot.z), d);
+  for (const [trips, range] of [[0, 18], [first, 21], [second, 24], [third, 27]]) {
+    expect(at('bird', trips, from(range - 0.1)), 'bird ' + trips).toContain('Chim đèn · ');
+    expect(at('bird', trips, from(range + 0.1)), 'bird ' + trips).toBeUndefined();
+  }
+  for (const [trips, range] of [[0, 50], [first, 54], [second, 58], [third, 62]]) {
+    const seen = at('fox', trips, offset(camps[0], 0, range - 0.1), [0]);
+    expect(seen, 'fox ' + trips).toBe('Cáo trúc · Bãi trúc 1 còn quái');
+    expect(at('fox', trips, offset(camps[0], 0, range + 0.1), [0]), 'fox ' + trips).toBeUndefined();
+  }
+  // The nearest camp that still has enemies wins, and none at all leaves the fox silent.
+  expect(at('fox', 0, camps[1], [0, 1])).toContain('Bãi trúc 2');
+  expect(at('fox', 0, camps[1], [0])).toContain('Bãi trúc 1');
+  expect(at('fox', 0, camps[1])).toBeUndefined();
+  const z = new Zone('shore', 'tips'),
+    p = z.join('me', owner(undefined, 'fox'), offset(camps[1], 0, 30));
+  z.step();
+  const tip = () => new Interest().frame(z, p, 1).petHint;
+  const alone = tip();
+  z.join('stranger-id', freshHero('Người Lạ'), offset(p, 1, 4));
+  expect(alone).toContain('Cáo trúc');
+  expect(tip()).toBe(alone);
+});
+it('prefers known deposits once the bird is of the second rank', () => {
+  const { h, b, doAt } = start();
+  b.owned.push('bird');
+  b.pet = 'bird';
+  b.trips.bird = 19;
+  expect(() => doAt('rare', 'dock')).toThrow();
+  b.trips.bird = 20;
+  // Both the first camp and the shrine are in sight. The nearer one is new, the other has been cut before.
+  const camp = marks('shore').camp0,
+    between = pt(camp.x + (places.shrine.x - camp.x) * 0.4, camp.z + (places.shrine.z - camp.z) * 0.4);
+  h.journey!.bench!.due[deposits.findIndex((d) => d.area === 'shore' && d.id === 'shrine')] = 1;
+  const tip = () => companionTip(h, between, 'shore', [], 2);
+  expect(tip()).toBe('Chim đèn · Trúc gần ' + camp.label);
+  doAt('rare', 'dock');
+  expect(tip()).toBe('Chim đèn · Quặng gần ' + places.shrine.label);
+  doAt('rare', 'dock');
+  expect(tip()).toBe('Chim đèn · Trúc gần ' + camp.label);
+});
+it('adds nothing to a reward but the practice of the pet itself', () => {
+  const rewards: Reward[] = [
+    { kind: 'mob', source: 'a', family: 'slash', camp: 0 },
+    { kind: 'mob', source: 'b', family: 'pierce', watch: 'east' },
+    { kind: 'boss', source: 'c', family: 'crush' },
+  ];
+  const after = (h: ReturnType<typeof owner>, pet?: Pet) => {
+    for (const r of rewards) grant(h, { ...r, pet });
+    const { stable, ...journey } = h.journey!;
+    return { trips: stable!.trips, rest: { ...h, journey } };
+  };
+  // The boss leaves a pattern of its own choice.
+  vi.spyOn(Math, 'random').mockReturnValue(0.4);
+  const plain = after(owner()),
+    helped = after(owner('horse', 'bird'), 'bird');
+  expect(helped.rest).toEqual(plain.rest);
+  expect(plain.trips).toEqual({ bird: 0, fox: 0 });
+  expect(helped.trips).toEqual({ bird: 3, fox: 0 });
+  // One that was never owned learns nothing either.
+  expect(after(owner(), 'fox').trips).toEqual({ bird: 0, fox: 0 });
+  vi.restoreAllMocks();
+});
+it('counts five active minutes for one trip, and the same enemy pays the same without a pet', () => {
+  const run = (pet?: Pet) => {
+    const z = new Zone('shore', 'practice'),
+      p = z.join('u', owner(undefined, pet), camps[0]);
+    Object.assign(p, { session: true, auto: false });
+    const prey = [...z.mobs.values()].filter((m) => distance(m.home, camps[0]) < 8 && !m.extras);
+    for (const m of z.mobs.values()) m.next = Infinity;
+    const step = (keys = 0) => {
+      p.input = { ...neutral(), keys };
+      p.lastInput = p.lastActive = z.t;
+      z.step();
+    };
+    const kill = () => {
+      const m = prey.shift()!,
+        n = z.settlements.length;
+      Object.assign(m, { hp: 1, max: 1 });
+      while (m.hp) {
+        Object.assign(p, offset(m, 0, 1.5), { hp: p.max });
+        step(key.slash);
+      }
+      const [{ grants }] = z.settlements.slice(n);
+      return grants.u;
+    };
+    const until = (ticks: number) => {
+      while (z.t < ticks) step();
+    };
+    until(299 * HZ);
+    const early = kill();
+    expect(z.t).toBeLessThan(300 * HZ);
+    until(300 * HZ);
+    const due = kill();
+    return { early, due, next: kill(), souls: p.souls, left: p.petTicks };
+  };
+  const fox = run('fox'),
+    none = run();
+  expect(fox.early).not.toHaveProperty('pet');
+  expect(fox.due.pet).toBe('fox');
+  expect(fox.next).not.toHaveProperty('pet');
+  expect(fox.left).toBeLessThan(5 * HZ);
+  const { pet: _, ...due } = fox.due;
+  expect({ ...fox, due, left: 0 }).toEqual({ ...none, left: 0 });
+});
+/** A region with riders on the road beside the dock. */
+function stables() {
+  const region = new Region({ area: 'shore', limit: 4, saved: null }, () => {});
+  region.handle({
+    op: 'join',
+    seats: ['a', 'b'].map((id) => {
+      const h = owner('horse');
+      h.quests.push('ferry', 'warden');
+      return { id, hero: h, receipt: '', place: initial(), epoch: id, connected: true };
+    }),
+  });
+  const act = (id: string, arg: string, party?: string[]) =>
+    region.handle({ op: 'action', id, party, request: { op: 'action', epoch: id, seq: 1, version: 0, id: 'r', arg } });
+  const rider = (id: string) => region.zone.people.get(id) ?? region.rooms.zone(id).people.get(id)!;
+  const mount = (id: string) => {
+    act(id, 'ride');
+    expect(rider(id).mounted, id + ' rides').toBe(true);
+  };
+  return { region, act, rider, mount };
+}
+it('leaves the mount when hit, on a lost connection, for the ferry and at the door of a dungeon', () => {
+  const { region, act, rider, mount } = stables(),
+    z = region.zone;
+  mount('a');
+  mount('b');
+  const p = rider('a');
+  Object.assign(p, camps[0], { auto: false });
+  let rode = true;
+  for (let i = 0; i < 20 * HZ && p.hp === p.max; i++) {
+    rode = p.mounted;
+    z.step();
+  }
+  expect(p.hp).toBeLessThan(p.max);
+  expect([rode, p.mounted]).toEqual([true, false]);
+  expect(rider('b').mounted).toBe(true);
+  act('a', 'ride');
+  expect(p.mounted, 'in a fight').toBe(false);
+
+  region.handle({ op: 'presence', id: 'b', epoch: 'b', connected: false });
+  expect(rider('b').mounted).toBe(false);
+  region.handle({ op: 'presence', id: 'b', epoch: 'b', connected: true });
+  expect(rider('b').mounted, 'after coming back').toBe(false);
+
+  Object.assign(rider('b'), places.ferry);
+  mount('b');
+  const b = rider('b');
+  region.ask({ op: 'freeze', ids: ['b'], ticket: 't' });
+  expect(b.mounted).toBe(false);
+  region.handle({ op: 'release', ticket: 't', committed: false });
+  expect(rider('b').mounted, 'after a crossing that failed').toBe(false);
+
+  Object.assign(p, origin, { hp: p.max, combat: 0, immune: 0, free: 0, until: 0 });
+  Object.assign(b, origin);
+  mount('b');
+  act('a', 'run:kiln:0:party:lead:vi', ['a', 'b']);
+  act('b', 'run:ready');
+  expect(b.mounted, 'while the group gathers').toBe(true);
+  act('a', 'run:ready');
+  expect(region.zone.people.size).toBe(0);
+  expect(region.rooms.zone('b').people.get('b')!.mounted).toBe(false);
+  expect(b.mounted, 'the body that waits outside').toBe(false);
+});
+it('stops a rider at closed ice, off the pass and at the bamboo bridge just like someone on foot', () => {
+  const travel = (area: 'shore' | 'lake', winter: boolean, from: Point, to: Point, mounted: boolean) => {
+    const z = new Zone(area, 'road'),
+      p = z.join('u', owner('deer'), from);
+    z.winter = winter;
+    for (const m of z.mobs.values()) m.next = Infinity;
+    Object.assign(p, { session: true, auto: false, mounted });
+    const length = distance(from, to),
+      off: Point[] = [];
+    for (let i = 0; i < 9 * HZ; i++) {
+      p.input = { x: (to.x - from.x) / length, z: (to.z - from.z) / length, keys: 0 };
+      p.lastInput = z.t;
+      const rode = p.mounted;
+      z.step();
+      if (rode && !p.mounted) off.push({ x: p.x, z: p.z });
+    }
+    return { p, off };
+  };
+  const ice = lakePlaces.ice.x,
+    pass = lakePlaces.crossing.x;
+  for (const [winter, x] of [[true, ice], [false, 0]] as const) {
+    const ride = travel('lake', winter, pt(x, 4), pt(x, -40), true),
+      walk = travel('lake', winter, pt(x, 4), pt(x, -40), false);
+    expect(ride.p.z).toBe(-9);
+    expect(walk.p.z).toBe(-9);
+    expect(ride.p.mounted).toBe(false);
+  }
+  // The stone bridge stays open in the warm season, but the animal does not set foot on it.
+  const across = travel('lake', false, pt(pass, 4), pt(pass, -40), true);
+  expect(across.p.z).toBeLessThan(-25);
+  expect(across.off[0].z).toBeGreaterThan(-9);
+  const bridge = travel('shore', true, camps[8], places.bridge, true);
+  expect(bridge.off).toHaveLength(1);
+  expect(distance(bridge.off[0], places.bridge)).toBeGreaterThan(5);
+});
+it('draws animals within 24 m and drops the small ones first on a busy server', () => {
+  const z = new Zone('shore', 'crowd'),
+    p = z.join('me', owner('horse', 'bird'), origin);
+  const herd = (limited = false) =>
+    new Interest().frame(z, p, 1, limited).animals?.map(([id, mount, pet]) => [id, mount, pet].join(' '));
+  p.mounted = true;
+  const near = z.join('near', owner('deer', 'fox'), offset(origin, 0, 23.9));
+  z.join('far', owner('deer', 'fox'), offset(origin, 1, 24.1));
+  near.mounted = z.people.get('far')!.mounted = true;
+  expect(herd()).toEqual(['me horse bird', 'near deer fox']);
+  expect(herd(true)).toEqual(['me horse ', 'near deer ']);
+  near.mounted = p.mounted = false;
+  expect(herd()).toEqual(['me  bird', 'near  fox']);
+  expect(herd(true)).toBeUndefined();
+  // Everybody is still there. Only the animals are left out.
+  expect(new Interest().frame(z, p, 1, true).actors.filter((a) => ['near', 'far'].includes(a[0]))).toHaveLength(2);
 });

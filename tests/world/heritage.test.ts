@@ -2,9 +2,19 @@ import { it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { freshHero, resolveHero } from '../../src/world/build';
 import { applyField, unlock, features, journeyCommand } from '../../src/world/journey';
-import { afloat, lampLimit, display, scene, trophies, echoLoot, echoRun, heritage } from '../../src/world/heritage';
+import {
+  afloat,
+  lampLimit,
+  display,
+  scene,
+  trophies,
+  echoLoot,
+  echoRun,
+  heritage,
+  wick,
+} from '../../src/world/heritage';
 import { places } from '../../src/world/shore';
-import type { Passage } from '../../src/world/runs';
+import { passage, type Passage } from '../../src/world/runs';
 import { Hall, newHall } from '../../server/world/hall';
 import { isolated } from './isolated';
 const dock = { ...places.dock, area: 'shore' as const },
@@ -88,6 +98,30 @@ it('rejects changing the kiln setup, passenger credit, missed timing and duplica
   expect(Object.keys(b.volumes['2026-07'])).toEqual(['hard', 'hardParty']);
   expect(b.keeps).toEqual([2, 3]);
 });
+it('keeps the first valve of this visit when a mixed party goes on with a fresh ticket', () => {
+  const walk = (again: number) => {
+    const { h, b } = setup();
+    h.quests.push('warden');
+    const at = (step: number, id: string, won: boolean): Passage => {
+      const e = run(step);
+      Object.assign(e.ticket, { id, expires: Date.now() + 3600000 });
+      return won ? e : { ...e, won, earned: [], proof: undefined };
+    };
+    passage(h, 'a', at(0, 'mine', false));
+    passage(h, 'a', at(0, 'mine', true));
+    passage(h, 'a', at(again, 'ours', false));
+    if (!again) {
+      // A second visit has to turn its own first valve.
+      const late = at(0, 'ours', true);
+      late.proof!.a.solved = false;
+      passage(h, 'a', late);
+    }
+    passage(h, 'a', at(1, 'ours', true));
+    return b.fire;
+  };
+  expect(walk(1)).toBe(true);
+  expect(walk(0)).toBe(false);
+});
 it('decouples personal story, feature gates, keepsakes and a copy shown at the guild', () => {
   const { h, j, b, command } = setup(),
     other = setup('Lam').h;
@@ -127,6 +161,20 @@ it('decouples personal story, feature gates, keepsakes and a copy shown at the g
   expect(() => command('pass')).toThrow();
   expect(b.keeps).toEqual([0, 1, 2, 3, 4]);
   expect(h.xp).toBe(108000);
+});
+it('shows where the wick went from the first answer on, only to the one who gave it', () => {
+  const { h, j } = setup();
+  j.story.lamp = 0;
+  j.story.choices = [];
+  expect(wick(h)).toBeUndefined();
+  for (const answer of [0, 1]) {
+    j.story.choices = [answer];
+    // Long before the ending has anything to show.
+    expect([wick(h), scene(h)]).toEqual([answer, 0]);
+  }
+  unlock(h, features.filter((f) => f !== 'story'), 0);
+  expect(wick(h)).toBeUndefined();
+  for (const nobody of [undefined, freshHero('Mới')]) expect(wick(nobody)).toBeUndefined();
 });
 it.skipIf(!process.env.WORLD_TEST_DB)(
   'records the winning encounter, ending and monthly best once after database recovery',

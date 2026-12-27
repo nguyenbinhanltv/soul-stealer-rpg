@@ -17,8 +17,8 @@ export const forms = {
     'Kiếm I ở đích gần, kiếm II tìm kẻ ra đòn nếu có thể chia.',
   ],
   ward: [
-    'Đặt dấu trước giao tranh. Trong 6 m, kiếm II ưu tiên địch gần dấu trong 30 giây. Cần Chia mục tiêu.',
-    'Đổi đầu canh trước khi đặt dấu. Không đổi được khi giao tranh.',
+    'Đặt dấu trước giao tranh. Trong 30 giây và 6 m quanh dấu, có hai địch thì kiếm tự chia, kiếm II tìm kẻ gần dấu.',
+    'Khi đặt dấu, chọn canh đầu bắc hoặc đầu nam, cách cọc 4 m. Không đổi được khi giao tranh.',
   ],
 };
 export type Practice = [string, string, string, number, string];
@@ -107,7 +107,8 @@ export const reverse: Record<Art, Practice> = {
   ],
 };
 export type Loadout = { art: Art | 'none'; alternate: boolean; bond?: Family };
-export type Study = { ticks: number; hits: number; lamp: boolean; art: Art | 'none'; camp: number };
+/** One way through a whole camp, from the first blow. Older notes have no `kills` and tell of a single enemy. */
+export type Study = { ticks: number; hits: number; kills?: number; art: Art | 'none'; camp: number };
 export type Arts = {
   lessons: Record<Art, number>;
   alternate: Art[];
@@ -155,7 +156,10 @@ export function artLoot(h: Hero, r: Reward) {
   const b = h.journey?.arts;
   if (!b || r.kind === 'late' || r.kind === 'lesson') return;
   if (b.vow && r.family === b.vow) b.met = true;
-  if (r.study && tier(h) >= 5) b.studies[r.study.camp + '/' + r.study.art] = r.study;
+  if (!r.study || tier(h) < 5) return;
+  const id = r.study.camp + '/' + r.study.art,
+    best = b.studies[id];
+  if (!best?.kills || r.study.ticks < best.ticks) b.studies[id] = r.study;
 }
 export function walkArt(h: Hero, p: Site, arg: string): string {
   const b = h.journey!.arts!,
@@ -229,12 +233,27 @@ export function walkArt(h: Hero, p: Site, arg: string): string {
   return titles[a] + ' · Bộ ' + (h.active + 1);
 }
 export type Ward = Point & { until: number; post: string };
-export function placeWard(h: Hero, p: Site, id: string, t: number, hz: number): Ward {
+/** The view and the map both look north, so these are the far and the near end of the path on the screen. */
+const wardEnds = { north: { name: 'Đầu bắc', z: -4 }, south: { name: 'Đầu nam', z: 4 } };
+/** The nearby actions at a post. Only the variant leaves the post, and then the player picks the end. */
+export function wardActions(h: Hero, post: string): [string, string][] {
+  const kit = equippedArt(h);
+  if (kit?.art !== 'ward') return [];
+  if (!kit.alternate) return [['ward:' + post, 'Đặt Trấn Lộ']];
+  return Object.entries(wardEnds).map(([end, { name }]) => ['ward:' + post + ':' + end, 'Trấn Lộ · ' + name]);
+}
+export function placeWard(h: Hero, p: Site, id: string, t: number, hz: number, end?: string): Ward {
   const kit = equippedArt(h),
     all = marks(p.area);
   requireRule(kit?.art === 'ward' && Object.hasOwn(all, id) && distance(all[id], p) <= 6, 'Cần Trấn Lộ và một cọc ở gần');
   const point = all[id];
-  return { x: point.x, z: point.z + (kit.alternate ? (point.z > 0 ? -4 : 4) : 0), until: t + 30 * hz, post: id };
+  requireRule(
+    end === undefined || (kit.alternate && Object.hasOwn(wardEnds, end)),
+    'Cần biến thể Trấn Lộ để chọn đầu canh',
+  );
+  // A page from before the choice names no end and gets the one it always had.
+  const side = (end ?? (point.z > 0 ? 'north' : 'south')) as keyof typeof wardEnds;
+  return { x: point.x, z: point.z + (kit.alternate ? wardEnds[side].z : 0), until: t + 30 * hz, post: id };
 }
 export function aim<T extends Point & { id: string }>(
   targets: T[],

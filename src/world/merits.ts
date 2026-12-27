@@ -1,7 +1,7 @@
 import { families, familyName, type Family, type Hero, type Preset, type Reward } from './build';
 import type { Site } from './journey';
 import type { Loadout } from './arts';
-import type { Ref, Slot } from './workshop';
+import { putAway, type Ref, type Slot } from './workshop';
 import { profile, xpText } from './progression';
 import { distance, places } from './shore';
 import { requireRule } from './rules';
@@ -150,6 +150,8 @@ function wear(h: Hero, s: Setup) {
     copy = structuredClone(s);
   h.presets[i] = copy.preset;
   if (b) {
+    putAway(b, i, 'weapon');
+    putAway(b, i, 'charm');
     b.refs[i] = {};
     for (const slot of ['weapon', 'charm'] as const) {
       const ref = copy.refs?.[slot];

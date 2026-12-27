@@ -2,7 +2,8 @@ import { expect, it } from 'vitest';
 import { freshHero, type Hero } from '../../src/world/build';
 import { merits, trialState } from '../../src/world/merits';
 import { features, unlock } from '../../src/world/journey';
-import { agenda, rideable, sitting } from '../../src/world/agenda';
+import { finished } from '../../src/world/deeds';
+import { afield, agenda, practiceAt, rideable, sitting } from '../../src/world/agenda';
 import { quest } from '../../src/world/route';
 import { marks, places } from '../../src/world/shore';
 import { deposits } from '../../src/world/workshop';
@@ -273,4 +274,97 @@ it('offers the marks of Quy Chân and the goals before them', () => {
   expect(titles).toContain('Ghi trang ở dấu 1');
   expect(titles).toContain('Chọn mục tiêu 1/6');
   expect(titles.at(-1)).toBe('Dấu 2');
+});
+it('gives every step a place, a page or the nearest camp', () => {
+  const plain: string[] = [];
+  for (const change of [undefined, veteran])
+    for (let xp = 0; xp <= 219000; xp += xp < 3000 ? 37 : 1511)
+      for (let passed = 0; passed <= [12000, 33000, 108000].filter((n) => n <= xp).length; passed++)
+        for (const s of agenda(hero(xp, passed, change), 1))
+          if (!s.pin && !s.page && !afield.includes(s.kind)) plain.push(xp + ' ' + s.title);
+  expect(plain).toEqual([]);
+});
+it('names the least practised blade once both worn ones had their first lesson', () => {
+  const h = hero(20315, 1, veteran);
+  const step = () => agenda(h, 1).find((s) => s.kind === 'family');
+  h.mastery = { slash: 300, pierce: 0, crush: 90 };
+  h.presets[0].pair = ['slash', 'crush'];
+  h.quests.push('test-slash');
+  expect(step()).toBeUndefined();
+  h.quests.push('test-crush');
+  expect(step()).toMatchObject({ title: 'Tập Kinh Lôi', pin: 'forge', far: 12 });
+  h.presets[0].pair = ['pierce', 'slash'];
+  h.quests.push('test-pierce');
+  h.mastery.pierce = 47;
+  expect(step()!.pin).toBeUndefined();
+  expect(step()!.detail).toMatch(/^47\/48/);
+  // The blade that is due for its lesson is named even after the usual pair came back.
+  h.mastery.pierce = 48;
+  h.quests = h.quests.filter((q) => q !== 'test-pierce');
+  h.presets[0].pair = ['slash', 'crush'];
+  expect(agenda(h, 1).find((s) => s.kind === 'mastery')).toMatchObject({
+    title: 'Thử Kinh Lôi',
+    detail: 'Đưa thanh này vào bộ rồi tới hình nhân',
+  });
+  // Nothing is left to name once every blade has its last mark, and a lesson pinned by the player comes first.
+  h.mastery = { slash: 960, pierce: 960, crush: 960 };
+  expect(step()).toBeUndefined();
+});
+it('spreads the forms of the door ahead over the road to it, one to a visit', () => {
+  expect([0, 1, 2].map((n) => practiceAt(2, n))).toEqual([51750, 70500, 89250]);
+  const h = hero(51749, 2, veteran),
+    { steps } = h.journey!.book.trials.return;
+  const step = () => agenda(h, 1).find((s) => s.kind === 'practice');
+  expect(step()).toBeUndefined();
+  h.xp = 51750;
+  expect(step()).toMatchObject({ title: 'Tập trước Trả kiếm · Thế 1/3', pin: 'dummy', page: 'realm' });
+  steps.push('lesson');
+  expect(step()).toBeUndefined();
+  h.xp = 89250;
+  expect(step()!.title).toContain('Thế 2/3');
+  steps.push('field', 'lesson');
+  expect(step()).toBeUndefined();
+});
+it('reads a long road in pieces of 300 tu vi and gives nothing for them', () => {
+  const hunt = (xp: number, passed: number) => agenda(hero(xp, passed, veteran), 1).at(-1)!;
+  expect(hunt(97150, 2).detail).toBe('Đoạn 4/40 · Còn 10.850 tu vi · Săn hoặc giữ cổng');
+  expect(hunt(100, 0).detail).toBe('Còn 80 tu vi · Săn hoặc giữ cổng');
+  expect(hunt(108001, 3).detail).toMatch(/^Đoạn 1\/10 · /);
+});
+
+it('names what a trip has finished, each thing once and only what lasts', () => {
+  const before = hero(33500, 1, veteran);
+  Object.assign(before.journey!.arts!.lessons, { body: 4 });
+  before.journey!.story.choices = [0, 1];
+  before.mastery.slash = 47;
+  const now = structuredClone(before);
+  expect(finished(before, now)).toEqual([]);
+  now.xp += 900;
+  now.ash += 40;
+  now.version += 9;
+  expect(finished(before, now)).toEqual([]);
+  now.mastery.slash = 240;
+  const { book, story, merits: marks } = now.journey!;
+  book.trials.rhythm.steps = ['lesson', 'field'];
+  book.trials.rhythm.at = 1;
+  book.passed = 2;
+  story.choices.push(0);
+  story.records[0] = 1;
+  marks!.won[0] = 1;
+  const item = now.journey!.bench!.items[0];
+  item.level += 2;
+  // Enough work alone is no grade yet. The sample still has to be handed in.
+  now.journey!.bench!.skill[0] = 20;
+  now.journey!.bench!.grades[1] = 1;
+  const done = finished(before, now);
+  expect(new Set(done).size).toBe(done.length);
+  for (const name of ['Nguyệt Đao 240 điểm', 'Phá cảnh Giữ nhịp', 'III · Bờ gọi đò', 'Khắc trúc · nét 1', 'Một họ kiếm'])
+    expect(done, name).toContain(name);
+  expect(done.filter((d) => d.includes('bậc'))).toEqual(['Thợ mỏ bậc 2']);
+  expect(done).toContain('Giữ nhịp · thế 2 ngoài thực chiến');
+  expect(done).not.toContain('Giữ nhịp · thế 1 ngoài thực chiến');
+  expect(done.some((d) => d.endsWith('+' + item.level))).toBe(true);
+  expect(finished(now, now)).toEqual([]);
+  // A swordsman of the released game has no journey yet.
+  expect(finished(freshHero('An'), freshHero('An'))).toEqual([]);
 });

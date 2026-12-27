@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { contact } from '../../src/world/community';
+import { blocked, contact, social } from '../../src/world/community';
 import { canTeach, school, forms, type Lesson } from '../../src/world/teaching';
 import { requireRule } from '../../src/world/rules';
 import type { Hall } from './hall';
@@ -26,7 +26,12 @@ export function teach(tx: Hall, cmd: string) {
   }
   const a = school(h),
     b = school(target);
-  requireRule(h.linked && target.linked && a && b && tx.canContact(who), 'Không thể truyền bài');
+  // Closing invitations stops new letters. It does not strand somebody who already holds one.
+  const open =
+    op === 'invite'
+      ? tx.canContact(who)
+      : !blocked(h, id, target, who) && [h, target].every((p) => (social(p)?.restricted ?? 0) <= tx.now);
+  requireRule(h.linked && target.linked && a && b && open, 'Không thể truyền bài');
   if (op === 'invite') {
     requireRule(
       tx.near(who) && tx.here(id) && tx.here(who) && !a.sent && !b.received && a.received?.peer.id !== who,
@@ -34,7 +39,9 @@ export function teach(tx: Hall, cmd: string) {
     );
     requireRule(/^[0-3]$/.test(form) && /^[01]$/.test(tip) && canTeach(h, +form), 'Cần tự giải bài trước khi truyền');
     contact(h, tx.now);
-    const lesson: Lesson = { v: 1, form: +form, tip: +tip, loan: 'base', key: randomUUID() };
+    const lesson: Lesson = { v: 1, form: +form, tip: +tip, loan: 'base', key: randomUUID() },
+      beat = a.beats?.[+form];
+    if (beat) lesson.beat = beat;
     a.sent = { peer: tx.peer(who), lesson, accepted: false };
     b.received = { peer: tx.peer(id), lesson: structuredClone(lesson), accepted: false };
     return 'Đã gửi bài ' + forms[+form];
@@ -50,6 +57,7 @@ export function teach(tx: Hall, cmd: string) {
   requireRule(op === 'reply' && letter.solved && !letter.shared, 'Cần giải xong bài trước khi gửi lời đáp');
   letter.shared = out.shared = true;
   out.solved = letter.solved;
+  if (letter.beat) out.beat = letter.beat;
   if (!b.replies.includes(letter.lesson.form)) b.replies.push(letter.lesson.form);
   return 'Đã gửi lời đáp cho ' + letter.peer.name;
 }

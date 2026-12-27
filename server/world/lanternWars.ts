@@ -4,6 +4,7 @@ import { readyToFight, type Banner, type Match } from '../../src/world/versus';
 import type { Hall, HallData } from './hall';
 import type { Client } from 'pg';
 import { blocked } from '../../src/world/community';
+import { entry, record } from './guilds';
 const hour = 3600000;
 export function scheduled(data: HallData, guild: string) {
   return data.wars?.find((w) => w.guilds.includes(guild));
@@ -16,7 +17,15 @@ function remove(tx: Hall, w: Banner) {
   }
 }
 export function expireWars(tx: Hall) {
-  for (const w of tx.data.wars ?? []) if (w.at + 14 * 60000 <= tx.now || (!w.confirmed && w.at < tx.now)) remove(tx, w);
+  for (const w of tx.data.wars ?? []) {
+    if (w.at + 14 * 60000 > tx.now && (w.confirmed || w.at >= tx.now)) continue;
+    const full = w.squads.every((s) => s.length === 2),
+      reason = !w.confirmed ? 'Chưa nhận lời' : full ? 'Không có kết quả' : 'Không đủ người';
+    for (const g of tx.data.guilds)
+      if (w.guilds.includes(g.id)) entry(g, ['Giữ đèn', w.names.join(' – '), reason, 'Đã hủy'].join(' · '), tx.now);
+    for (const id of w.squads.flat()) tx.words.set(id, 'Lịch giữ đèn đã hủy · ' + reason);
+    remove(tx, w);
+  }
 }
 export function warAction(tx: Hall, cmd: string) {
   const { id, now, data } = tx,
@@ -93,8 +102,7 @@ export async function closeMatch(db: Client, m: Match) {
     const g = data.guilds.find((g) => g.id === id)!;
     // A concession counts for a side that has already held a lamp, so two friendly guilds cannot trade flags in seconds.
     if (m.winner === i && (!m.forfeited || m.score[i] > 0)) g.flags++;
-    g.log.unshift('Giữ đèn · ' + w.names.join(' – ') + ' · ' + m.score.join(' – '));
-    g.log.length = Math.min(g.log.length, 36);
+    record(g, 'Giữ đèn · ' + w.names.join(' – ') + ' · ' + m.score.join(' – '));
   }
   await db.query('UPDATE world_hall SET state=$1 WHERE slot=1', [data]);
   return true;

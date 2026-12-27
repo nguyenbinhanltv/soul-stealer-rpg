@@ -4,7 +4,7 @@ import { profile, progression, doors, realms, newBook, proof } from '../../src/w
 import { unlock, journeyCommand, fieldStep, applyField, features } from '../../src/world/journey';
 import { drills } from '../../src/world/realmTrials';
 import { places } from '../../src/world/shore';
-import { WorldStore } from '../../server/world/store';
+import { schemaVersion, WorldStore } from '../../server/world/store';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 
@@ -79,6 +79,72 @@ describe('a lifetime of practice', () => {
   });
 });
 
+it.each([
+  [11999, 0, 0],
+  [12000, 1, 1],
+  [20315, 1, 2],
+  [33000, 2, 1],
+  [162000, 3, 18],
+] as const)(
+  'reads an old hero of %i tu vi the same however often and in whatever order it is opened',
+  (xp, passed, last) => {
+    const old = () => Object.assign(freshHero('Cũ'), { xp, ash: 77, seals: 3 });
+    const once = old();
+    unlock(once, [...features], xp);
+    const at = profile(once)!;
+    expect(once.journey!.book).toMatchObject({ inherited: xp, passed });
+    expect(at.waiting).toBe(false);
+    if (xp === 162000) expect(at).toMatchObject({ name: 'Quy Chân', marks: last });
+    const twice = structuredClone(once);
+    unlock(twice, [...features], xp);
+    expect(twice).toEqual(once);
+    // Story and forge first, with a pause, and the realm at last: nobody is put back behind a door.
+    const late = old();
+    unlock(late, ['story', 'gear'], 0);
+    expect(profile(late)).toBeUndefined();
+    unlock(late, [], 0);
+    unlock(late, ['story', 'gear'], 0);
+    unlock(late, [...features], xp);
+    expect(late.journey!.book).toEqual(once.journey!.book);
+    expect(profile(late)).toEqual(at);
+    expect(late).toMatchObject({ xp, ash: 77, seals: 3 });
+  },
+);
+it('never seeds a book again once somebody has begun to work in it', () => {
+  const h = hero(12500);
+  journeyCommand(h, dummy, 'lesson:bamboo:0:0:' + drills.bamboo[0][0][2], 1);
+  journeyCommand(h, dummy, 'lesson:bamboo:0:1:' + drills.bamboo[0][1][2], 1);
+  const book = structuredClone(h.journey!.book);
+  unlock(h, [...features], 12500);
+  expect(h.journey!.book).toEqual(book);
+});
+it('keeps half a lesson, a passed door and all three sets while any one feature is away', () => {
+  for (const away of features) {
+    const h = hero(34000);
+    journeyCommand(h, dummy, 'lesson:bamboo:0:0:' + drills.bamboo[0][0][2], 1);
+    journeyCommand(h, dummy, 'lesson:bamboo:0:1:' + drills.bamboo[0][1][2], 1);
+    journeyCommand(h, stone, 'door:bamboo', 2);
+    journeyCommand(h, dummy, 'lesson:rhythm:0:0:' + drills.rhythm[0][0][2], 3);
+    h.presets[1].pair = ['crush', 'pierce'];
+    h.active = 1;
+    unlock(h, [...features], 0);
+    // The same swordsman, for whom nothing was ever switched off.
+    const other = structuredClone(h);
+    other.xp += 500;
+    unlock(other, [...features], 0);
+    unlock(
+      h,
+      features.filter((f) => f !== away),
+      0,
+    );
+    h.xp += 500;
+    unlock(h, [...features], 0);
+    expect(h, away).toEqual(other);
+    journeyCommand(h, dummy, 'lesson:rhythm:0:1:' + drills.rhythm[0][1][2], 4);
+    expect(h.journey!.book.trials.rhythm.steps).toEqual(['lesson']);
+  }
+});
+
 const url = process.env.WORLD_TEST_DB;
 it.skipIf(!url)(
   'snapshots absent characters, accepts each field event once and locks proof across restart',
@@ -141,5 +207,130 @@ it.skipIf(!url)(
       await admin.end();
     }
   },
+  30000,
+);
+/** A schema of its own, so nothing here meets another test. */
+async function sandbox(
+  work: (open: (modes: string, preview?: string) => Promise<WorldStore>, admin: pg.Client) => Promise<void>,
+) {
+  const admin = new pg.Client({ connectionString: url }),
+    schema = 'opening_' + randomUUID().replaceAll('-', '');
+  await admin.connect();
+  await admin.query('CREATE SCHEMA ' + schema);
+  await admin.query('SET search_path=' + schema);
+  const dsn = new URL(url!);
+  dsn.searchParams.set('options', '-c search_path=' + schema);
+  let db: WorldStore | undefined;
+  const close = async () => {
+    await db?.close();
+    db = undefined;
+  };
+  try {
+    await work(async (modes, preview) => {
+      await close();
+      db = new WorldStore(
+        dsn.href,
+        (e) => {
+          throw e;
+        },
+        modes,
+        preview,
+      );
+      await db.open();
+      return db;
+    }, admin);
+  } finally {
+    await close();
+    await admin.query('DROP SCHEMA ' + schema + ' CASCADE');
+    await admin.end();
+  }
+}
+async function seed(db: WorldStore, token: string, xp: number, source = 'seed') {
+  const { id, hero } = await db.lookup(token);
+  await db.command(id, source, 'test', hero.version, (h) => {
+    h.xp = xp;
+    return 'ok';
+  });
+}
+it.skipIf(!url)(
+  'opens feature by feature without putting an old hero back or giving a new one a door',
+  () =>
+    sandbox(async (open) => {
+      let db = await open('');
+      const old = await db.create('Cũ');
+      await seed(db, old, 20315);
+      db = await open('story,gear');
+      await seed(db, old, 20400, 'later');
+      expect((await db.lookup(old)).hero.journey!.active).toBe(false);
+      db = await open('all');
+      expect(profile((await db.lookup(old)).hero)).toMatchObject({ name: 'Hóa Kình', waiting: false });
+      await seed(db, old, 20500, 'open');
+      expect((await db.lookup(old)).hero.journey!.book).toMatchObject({ inherited: 20400, passed: 1 });
+      // Somebody who comes while the realm is switched off still begins at the first door.
+      db = await open('story');
+      const late = await db.create('Muộn');
+      await seed(db, late, 15000);
+      db = await open('all');
+      expect(profile((await db.lookup(late)).hero)).toMatchObject({ waiting: true, held: 3000 });
+    }),
+  30000,
+);
+it.skipIf(!url)(
+  'shows a preview to the chosen guest alone and counts what the others earned until the opening',
+  () =>
+    sandbox(async (open, admin) => {
+      let db = await open('');
+      const [a, b] = [await db.create('Xem trước'), await db.create('Đợi')];
+      const [first, second] = [(await db.lookup(a)).id, (await db.lookup(b)).id];
+      await seed(db, a, 12100);
+      await seed(db, b, 12100);
+      db = await open('all', first);
+      expect(profile((await db.lookup(a)).hero)?.name).toBe('Nội Kình');
+      expect((await db.lookup(b)).hero.journey?.active).toBeFalsy();
+      await expect(
+        db.command(second, 'try', 'path:story:pin:1', 1, (h) => journeyCommand(h, stone, 'story:pin:1', 1)),
+      ).rejects.toThrow();
+      const newcomer = await db.create('Mới'),
+        third = (await db.lookup(newcomer)).id;
+      const marked = async () => (await admin.query('SELECT id FROM world_realm_start')).rows.map((r) => r.id).sort();
+      expect(await marked()).toEqual([first]);
+      expect((await admin.query('SELECT * FROM world_opening')).rows).toEqual([]);
+      await seed(db, b, 33500, 'more');
+      await seed(db, newcomer, 12200);
+      db = await open('all');
+      expect(await marked()).toEqual([first, second, third].sort());
+      expect((await db.lookup(b)).hero.journey!.book).toMatchObject({ inherited: 33500, passed: 2 });
+      expect((await db.lookup(newcomer)).hero.journey!.book).toMatchObject({ inherited: 12200, passed: 1 });
+      expect((await admin.query('SELECT max(version) AS top FROM world_migration')).rows[0].top).toBe(schemaVersion);
+    }),
+  30000,
+);
+it.skipIf(!url)(
+  'opens a door once for two sessions, and never away from the stone',
+  () =>
+    sandbox(async (open) => {
+      let db = await open('all');
+      const token = await db.create('Mộc'),
+        { id } = await db.lookup(token);
+      await db.command(id, 'seed', 'test', 0, (h) => {
+        h.xp = 12500;
+        h.journey!.book.trials.bamboo.steps = ['lesson'];
+        return 'ok';
+      });
+      const version = (await db.lookup(token)).hero.version;
+      const door = (source: string, site = stone) =>
+        db.command(id, source, 'path:door:bamboo', version, (h) => journeyCommand(h, site, 'door:bamboo', 100));
+      await expect(door('far', dummy)).rejects.toThrow('Đến bia đá');
+      expect((await db.lookup(token)).hero.journey!.book.passed).toBe(0);
+      const tries = await Promise.allSettled([door('phone'), door('laptop')]);
+      expect(tries.map((t) => t.status).sort()).toEqual(['fulfilled', 'rejected']);
+      // The reply was lost and the service came back in between. The same request gets the same answer.
+      db = await open('all');
+      const won = tries[0].status === 'fulfilled' ? 'phone' : 'laptop';
+      expect((await door(won)).message).toMatch(/^Đã vào Nội Kình/);
+      const { hero: h } = await db.lookup(token);
+      expect(h).toMatchObject({ xp: 12500, ash: 0 });
+      expect(h.journey!.book.passed).toBe(1);
+    }),
   30000,
 );

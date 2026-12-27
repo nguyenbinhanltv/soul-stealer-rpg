@@ -135,8 +135,10 @@ const alive = (p: Fighter) => !p.dead && p.hp > 0;
 const strikes = (p: Point, angle: number, target: Point, arc: number) =>
   Math.cos(angle - toward(p, target)) >= Math.cos(arc);
 export const eligible = (f: Fighter, e: Point, t: number) => distance(f, e) <= 24 && f.lastActive >= t - sec(15);
-function clearArt(p: Fighter) {
-  Object.assign(p.artState, { ward: undefined, turn: -1, angle: 0, target: '', chase: -1, cut: '', hits: 0, since: -1 });
+const freshTry = { hits: 0, since: -1, camp: -1, kills: 0 };
+/** Death, another set and every private fight end the ward, the open window and the camp being timed. */
+export function clearArt(p: Fighter) {
+  Object.assign(p.artState, { ward: undefined, turn: -1, angle: 0, target: '', chase: -1, cut: '', ...freshTry });
 }
 export function equip(p: Fighter, h: Hero) {
   if (animals(h)?.pet !== animals(p.hero)?.pet) p.petTicks = 0;
@@ -417,10 +419,17 @@ export class Zone {
   }
   private hit(m: Mob, p: Fighter, power: number, family?: Family, support = false, automatic = this.stamp(p)) {
     if (m.circle && !m.circle.members.includes(p.id)) return;
-    if (p.hero.journey?.active && p.artState.since < 0 && m.kind !== 'dummy') p.artState.since = this.t;
+    if (p.hero.journey?.active && m.kind !== 'dummy') {
+      const camp = this.campOf(m);
+      if (p.artState.since < 0 || p.artState.camp !== camp)
+        Object.assign(p.artState, freshTry, { since: this.t, camp });
+    }
     const list = this.hits.get(m) ?? [];
     list.push({ from: p, power: Math.max(1, Math.round(power)), family, support, automatic });
     this.hits.set(m, list);
+  }
+  private campOf(m: Mob) {
+    return this.area === 'shore' ? camps.findIndex((c) => distance(c, m.home) < 8) : -1;
   }
   private targets(p: Fighter, reach: number) {
     const nearby: Mob[] = [];
@@ -437,12 +446,14 @@ export class Zone {
   }
   private cut(p: Fighter) {
     const artCut = p.artState.cut;
-    const extra = p.combo === 3 && (p.hero.owned.includes('form') || !!artCut),
-      sweep = extra && (artCut ? artCut === 'fixed' : current(p.hero).sweep);
+    // An art only turns the third cut. The longer thrust and the full circle still have to be earned with 'form'.
+    const extra = p.combo === 3 && p.hero.owned.includes('form'),
+      sweep = extra && (artCut ? artCut === 'fixed' : current(p.hero).sweep),
+      narrow = (extra && !sweep) || artCut === 'thrust';
     let connected = false;
     const wide = !artCut && sweep && p.stats.gear.wide;
     for (const m of this.targets(p, extra && !sweep ? 4 : wide ? 3.24 : 3)) {
-      if (!strikes(p, p.attackFace, m, sweep ? Math.PI : extra ? 0.65 : SLASH.halfAngle)) continue;
+      if (!strikes(p, p.attackFace, m, sweep ? Math.PI : narrow ? 0.65 : SLASH.halfAngle)) continue;
       this.hit(m, p, p.power * (wide ? 0.95 : 1));
       connected = true;
     }
@@ -455,7 +466,8 @@ export class Zone {
   }
   private record(p: Fighter, kind: FieldEvent['kind'], source: string) {
     if (this.challenge || p.trip || !p.hero.journey?.active || !p.session || !alive(p)) return;
-    const camp = kind === 'guard' ? (this.area === 'shore' ? camps : winterCamps).findIndex((q) => distance(q, p) < 16) : -1;
+    const answered = kind === 'guard' || kind === 'dodge';
+    const camp = answered ? (this.area === 'shore' ? camps : winterCamps).findIndex((q) => distance(q, p) < 16) : -1;
     const e = {
       id: p.id,
       place: camp >= 0 ? (this.area === 'shore' ? 'camp' : 'snow') + camp : undefined,
@@ -568,10 +580,8 @@ export class Zone {
   private heroStep(p: Fighter) {
     const t = this.t;
     if (!alive(p)) return;
-    if (p.artState.since >= 0 && t > p.combat + 5 * HZ && t - p.artState.since > 5 * HZ) {
-      p.artState.since = -1;
-      p.artState.hits = 0;
-    }
+    if (p.artState.since >= 0 && t > p.combat + 5 * HZ && t - p.artState.since > 5 * HZ)
+      Object.assign(p.artState, freshTry);
     if (t >= p.recoverAt && p.poise < p.stats.poise) p.poise = Math.min(p.stats.poise, p.poise + 0.5);
     if (t - p.lastInput > 15 || !p.session) p.input = neutral();
     const { x, z, keys } = p.input;
@@ -755,6 +765,7 @@ export class Zone {
       if (t < p.immune) {
         if (t - p.endDash + sec(PLAYER.dashDuration) <= sec(0.18) && p.cool <= t) {
           if (!training) {
+            this.record(p, 'dodge', 'dodge/' + m.id + '/' + t);
             p.riposteId = m.id + '/' + t;
             p.riposteAt = t;
           }
@@ -1083,21 +1094,22 @@ export class Zone {
               : undefined
           : undefined;
       grants[id] = { source: this.source(m), kind: boss ? 'boss' : 'mob', family: c.family, watch };
-      if (p.hero.journey?.active && this.area === 'shore' && !boss)
-        grants[id].camp = camps.findIndex((site) => distance(site, m.home) < 8);
+      if (p.hero.journey?.active && this.area === 'shore' && !boss) grants[id].camp = this.campOf(m);
       if (c.automatic) grants[id].automatic = c.automatic;
       const camp = grants[id].camp,
         artState = p.artState;
-      if (!c.automatic && p.hero.journey?.arts && camp !== undefined && camp >= 0 && artState.since >= 0) {
-        grants[id].study = {
-          camp,
-          ticks: this.t - artState.since + 1,
-          hits: artState.hits,
-          lamp: p.hero.quests.includes('bamboo'),
-          art: equippedArt(p.hero)?.art ?? 'none',
-        };
-        artState.since = -1;
-        artState.hits = 0;
+      if (!c.automatic && p.hero.journey?.arts && camp !== undefined && camp >= 0 && artState.camp === camp) {
+        // Compare a whole camp by the same hand. Whoever joins for its last enemy has not passed it.
+        if (++artState.kills >= 4) {
+          grants[id].study = {
+            camp,
+            ticks: this.t - artState.since + 1,
+            hits: artState.hits,
+            kills: artState.kills,
+            art: equippedArt(p.hero)?.art ?? 'none',
+          };
+          Object.assign(artState, freshTry);
+        }
       }
       if (!c.automatic && p.petTicks >= 300 * HZ && animals(p.hero)?.pet) {
         grants[id].pet = animals(p.hero)!.pet;

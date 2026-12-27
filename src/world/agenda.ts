@@ -23,6 +23,7 @@ import { marks as landmarks } from './shore';
 import {
   carved,
   carveAt,
+  chapterOf,
   journal,
   nextCarving,
   nextWork,
@@ -75,6 +76,20 @@ export type Step = {
 // The two measured solo routes in playtest.md, rounded down. Only used to turn a distance into minutes.
 export const pace = { xp: 15, ash: 3.5 };
 const hunting = (xp: number, ash = 0) => Math.max(1, Math.ceil(Math.max(xp / pace.xp, ash / pace.ash)));
+
+/** The blows that make a blade familiar, able to split its targets, and mastered. */
+export const familyMarks = [48, 240, 960];
+/** Tu vi from which the plan offers a form of the door ahead, spread evenly from the door before it. */
+export const practiceAt = (door: number, form: number) => {
+  const from = doors[door - 1]?.xp ?? 0;
+  return from + ((doors[door].xp - from) * (form + 1)) / (doors[door].hints.length + 1);
+};
+/** A long road in pieces of about 300 tu vi. Only a way to read the same number. */
+const leg = 300;
+const stretch = (earned: number, span: number) =>
+  span < 2 * leg ? '' : 'Đoạn ' + (Math.floor(earned / leg) + 1) + '/' + Math.ceil(span / leg) + ' · ';
+/** Steps that are done wherever enemies stand, so the page leads to the nearest camp that has some. */
+export const afield = ['hunt', 'mastery', 'family'];
 
 /** Reed and ore still to gather before one piece can be made from what is in the chest. */
 function missing(b: Bench, id: Material) {
@@ -225,7 +240,7 @@ export function agenda(h: Hero, now: number): Step[] {
   if (enabled(h, 'story')) {
     const pinned = storyPin(h),
       next = storyGoal(h),
-      n = j.story.choices.length;
+      n = chapterOf(j.story);
     // Two chapters wait behind a dungeon. Send the reader to its door, one guardian at a time.
     const hall: Dungeon | undefined = n === 4 && h.quests.includes('warden') ? 'kiln' : n === 5 ? 'palace' : undefined;
     if (next && hall && !h.quests.includes(hall) && enabled(h, 'runs')) {
@@ -338,7 +353,7 @@ export function agenda(h: Hero, now: number): Step[] {
       const node = deposits.findIndex((d, i) => d.area === 'shore' && d.job === wanted && !((b.due[i] ?? 0) > now));
       add({
         kind: 'job',
-        title: jobs[k] + ' · Bậc ' + g,
+        title: jobs[k] + ' · Bậc ' + (g + 1),
         detail: ready
           ? 'Đủ công · Học ' + stock[techniques[k * 4 + g].id]
           : left
@@ -380,8 +395,8 @@ export function agenda(h: Hero, now: number): Step[] {
         kind: 'art',
         title: 'So hai lần thử',
         detail: change
-          ? (bare ? 'Dùng một sở trường' : 'Để trống sở trường') + ' · Rồi hạ quái ở ' + place
-          : 'Hạ quái ở ' + place + (bare ? ' khi dùng sở trường' : ' khi để trống sở trường'),
+          ? (bare ? 'Dùng một sở trường' : 'Để trống sở trường') + ' · Rồi dọn hết quái ở ' + place
+          : 'Dọn hết quái ở ' + place + (bare ? ' khi dùng sở trường' : ' khi để trống sở trường'),
         minutes: 5,
         page: 'arts',
         pin: change ? 'forge' : 'camp' + camp,
@@ -513,13 +528,15 @@ export function agenda(h: Hero, now: number): Step[] {
     });
   else {
     const f =
-      current(h).pair.find((k) => h.mastery[k] >= 48 && !h.quests.includes('test-' + k)) ??
+      families.find((k) => h.mastery[k] >= 48 && !h.quests.includes('test-' + k)) ??
       families.find((k) => h.mastery[k] >= 960 && !h.quests.includes('master-' + k));
     if (f)
       add({
         kind: 'mastery',
         title: 'Thử ' + familyName[f],
-        detail: 'Đủ thông thạo cho bài tại hình nhân',
+        detail: current(h).pair.includes(f)
+          ? 'Đủ thông thạo cho bài tại hình nhân'
+          : 'Đưa thanh này vào bộ rồi tới hình nhân',
         minutes: 3,
         pin: 'dummy',
       });
@@ -567,6 +584,22 @@ export function agenda(h: Hero, now: number): Step[] {
       area: target.area,
     });
   }
+  // The least practised blade, usually the one nobody wears. It waits until both worn ones have had their first lesson.
+  const least = [...families].sort((x, y) => h.mastery[x] - h.mastery[y])[0],
+    mark = familyMarks.find((n) => h.mastery[least] < n);
+  if (mark && !focus && current(h).pair.every((k) => h.quests.includes('test-' + k))) {
+    const worn = current(h).pair.includes(least);
+    add({
+      kind: 'family',
+      title: 'Tập ' + familyName[least],
+      detail:
+        h.mastery[least] + '/' + mark + (worn ? ' · Hạ quái bằng phi kiếm này' : ' · Đổi vào bộ tại lò rèn, không mất phí'),
+      minutes: 10,
+      far: (mark - h.mastery[least]) / 4,
+      page: 'forge',
+      pin: worn ? undefined : 'forge',
+    });
+  }
   if (book?.dare)
     add({
       kind: 'dare',
@@ -610,12 +643,14 @@ export function agenda(h: Hero, now: number): Step[] {
       page: 'market',
     });
 
-  // A door ahead can be practised long before its tu vi has been gathered.
-  const ahead = doors[j.book.passed];
-  if (!rank.waiting && ahead && h.xp >= ahead.xp * 0.75 && j.book.trials[ahead.id].steps.length < ahead.hints.length)
+  // A door ahead can be practised long before its tu vi has been gathered. The plan spreads its forms over the road.
+  const ahead = doors[j.book.passed],
+    solved = ahead ? j.book.trials[ahead.id].steps.length : 0;
+  if (!rank.waiting && ahead && solved < ahead.hints.length && h.xp >= practiceAt(j.book.passed, solved))
     add({
-      kind: 'realm',
-      title: 'Tập trước ' + ahead.name,
+      // Beside the road, not on it: whoever leaves it for later still gets the other layers.
+      kind: 'practice',
+      title: 'Tập trước ' + ahead.name + ' · Thế ' + (solved + 1) + '/' + ahead.hints.length,
       detail: 'Mở ở ' + xpText(ahead.xp) + ' tu vi · Bài đã qua được giữ',
       minutes: 5,
       page: 'realm',
@@ -627,7 +662,7 @@ export function agenda(h: Hero, now: number): Step[] {
       title: rank.final
         ? 'Dấu ' + (rank.marks + 1)
         : 'Tới ' + (rank.next.includes('kỳ') ? rank.name + ' · ' + rank.next : rank.next),
-      detail: 'Còn ' + xpText(rank.remaining) + ' tu vi · Săn hoặc giữ cổng',
+      detail: stretch(rank.earned, rank.span) + 'Còn ' + xpText(rank.remaining) + ' tu vi · Săn hoặc giữ cổng',
       minutes: hunting(rank.remaining),
     });
   else add({ kind: 'hunt', title: 'Tích thêm tu vi', detail: 'Đã giữ ' + xpText(rank.held) + ' cho cảnh sau', minutes: 10 });
@@ -660,7 +695,7 @@ export function sitting(h: Hero, minutes: number, now: number) {
     day = Math.floor(now / 86400000),
     turn = beside.length ? Math.floor(day / 2) % beside.length : 0;
   // Work that adds up can be cut to size. A lesson cannot.
-  const divisible = ['goal', 'job', 'pet', 'memory', 'mastery', 'dare', 'order', 'work', 'forge'];
+  const divisible = ['goal', 'job', 'pet', 'memory', 'mastery', 'family', 'dare', 'order', 'work', 'forge'];
   let spare = Math.max(5, minutes / 2);
   // Taking turns keeps every layer alive but leaves all of them half done together. Every other day the work closest to
   // its next mark goes first, so a short sitting finishes something more often.

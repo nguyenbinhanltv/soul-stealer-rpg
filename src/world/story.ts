@@ -3,7 +3,12 @@ import type { FieldEvent, Site } from './journey';
 import { distance, marks } from './shore';
 import { requireRule } from './rules';
 
+/** The order of chapters, side jobs and repeat jobs. Choices, side jobs and records are kept by their place in it, so
+ * whoever moves or inserts one raises this number and rewrites what older saves hold. */
+export const storyVersion = 1;
 export type Story = {
+  /** Missing in saves from before the first change, which all follow version 1. */
+  v?: number;
   choices: number[];
   side: number[];
   oath?: 'boat' | 'bell' | 'later';
@@ -18,8 +23,11 @@ export type Story = {
   hunting: number;
   records: [number, number, number, number];
   lamp: number;
+  /** Blows read after the choice of chapter II. Missing for whoever finished that chapter before it asked for any. */
+  read?: number;
 };
 export const newStory = (): Story => ({
+  v: storyVersion,
   choices: [],
   side: [],
   trees: 0,
@@ -194,10 +202,16 @@ export const workReady = (h: Hero, i: number) => repeatGoal(h, i) === journal[re
 export const meet = (target: PointOfInterest, point: Site) =>
   point.area === target.area && distance(point, marks(point.area)[target.id]) <= (target.id === 'dummy' ? 3 : 6);
 
+const blows = 2;
+/** The bridge keeper has chosen what to teach and still has to show it. Nothing on the road waits for this. */
+export const reading = (s: Story) => s.choices.length === 2 && (s.read ?? blows) < blows;
+/** The chapter in hand. The second one is over only once its two blows have been read. */
+export const chapterOf = (s: Story) => (reading(s) ? 1 : s.choices.length);
 export function storyGoal(h: Hero): PointOfInterest | undefined {
   const s = h.journey!.story;
   const has = (q: string) => h.quests.includes(q);
   const n = s.choices.length;
+  if (reading(s)) return shore('camp0', 'Đỡ chuẩn hoặc né đúng · ' + s.read + '/' + blows);
   const part = journal[n];
   if (!part) return;
   if (n === 0 && !has('bamboo')) {
@@ -252,11 +266,15 @@ export function storyLoot(h: Hero, r: Reward) {
   if (r.kind === 'mob' && r.camp === 5) s.reeds = Math.min(3, s.reeds + 1);
   if (r.family && r.kind !== 'late' && r.kind !== 'lesson') s.hunting = Math.min(30, s.hunting + 1);
 }
+// A guard at the dummy is told apart from one in a fight, but it reads the same warning.
+const parries: FieldEvent['kind'][] = ['guard', 'dodge', 'temper'];
 export function relevant(s: Story, e: FieldEvent) {
+  if (reading(s) && parries.includes(e.kind)) return true;
   if (e.kind === 'lure' || e.kind === 'cut') return s.trees < 2;
   if (e.kind === 'guard' && e.place) return s.guards < 5 || (s.places.length < 2 && !s.places.includes(e.place));
   return e.kind === 'light' && !s.crossings;
 }
+/** Returns what to say about it, when that is not plain from the job. */
 export function storyField(s: Story, e: FieldEvent) {
   if (e.kind === 'cut' || e.kind === 'lure') s.trees = Math.min(2, s.trees + 1);
   if (e.kind === 'guard' && e.place) {
@@ -264,6 +282,9 @@ export function storyField(s: Story, e: FieldEvent) {
     if (s.places.length < 2 && !s.places.includes(e.place)) s.places.push(e.place);
   }
   if (e.kind === 'light') s.crossings = 1;
+  if (!reading(s) || !parries.includes(e.kind)) return '';
+  s.read!++;
+  return 'Người gác cầu · ' + (reading(s) ? s.read + '/' + blows : 'Đã đọc được hai đòn');
 }
 export function ending(s: Story) {
   if (!s.choices.length) return '';
@@ -308,6 +329,7 @@ export function tale(h: Hero, p: Site, arg: string) {
     requireRule(n === Number(resolve[1]) && target === part.stop && meet(target, p), 'Còn việc chưa hoàn thành');
     const choice = Number(resolve[2]);
     s.choices.push(choice);
+    if (n === 1) s.read = 0;
     if (n === 5) {
       if (s.pinned === 'story') s.pinned = '';
       s.lamp = s.choices[0] * 2 + choice + 1;

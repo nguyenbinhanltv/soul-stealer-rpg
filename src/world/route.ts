@@ -60,7 +60,8 @@ export function campStatus(f: Frame, index: number) {
   if (f.camps.includes(index)) return 'Còn quái';
   return wait ? 'Hồi sau khoảng ' + wait + ' giây' : 'Đang hồi';
 }
-export function quest(h: Hero, f: Frame, self: Point): Destination {
+/** `now` is the time of the server, by which the plan counts its days and tickets. */
+export function quest(h: Hero, f: Frame, self: Point, now = Date.now()): Destination {
   const has = (q: string) => h.quests.includes(q);
   const pin = enabled(h, 'story') ? storyPin(h) : undefined;
   if (pin && !f.combat) {
@@ -138,7 +139,7 @@ export function quest(h: Hero, f: Frame, self: Point): Destination {
     return [nearby || (f.gate.phase === 'rest' && !rest ? 'boss' : 'gate'), progressHint(h)];
   }
   // Once every recipe is known the road is the player's own. Point at the first thing that can be done now.
-  const step = rank && !f.combat ? agenda(h, Date.now()).find((s) => s.pin) : undefined;
+  const step = rank && !f.combat ? agenda(h, now).find((s) => s.pin) : undefined;
   if (step?.pin) {
     const text = ['story', 'side', 'work'].includes(step.kind) ? step.detail : step.title;
     return step.area === 'lake' ? ['ferry', 'Qua hồ · ' + text] : [step.pin, text];
