@@ -5,6 +5,7 @@
 #include "Sim/PondDigits.h"
 #include "Sim/PondReticle.h"
 #include "Sim/PondSigns.h"
+#include "Sim/PondWarnings.h"
 
 class AActor;
 class USceneComponent;
@@ -43,12 +44,6 @@ public:
 #endif
 
 private:
-    struct FMark
-    {
-        hk::ClawWarning Warning;
-        double Ended = -1, Time = 0;
-        bool Seen = false, Landed = false;
-    };
     struct FStroke
     {
         double Born = 0, Sweep = 0, Fade = 0, Attached = 0;
@@ -88,7 +83,9 @@ private:
     void DrawThread(const hk::SwordSign& Sign, FVector Tip, FVector At, FVector Right, FVector Up);
     hk::PondReticle Reticle;
     void DrawLock(const FPondMatch& Match, double Dt);
-    TArray<FMark> Marks;
+    std::vector<hk::PondWarnings::Mark> Marks;
+    hk::PondWarnings Warnings;
+    FColor WarningColor;
     TArray<FStroke> Strokes;
     double Now = 0, Ticked = 0;
     int32 LastTick = 0;

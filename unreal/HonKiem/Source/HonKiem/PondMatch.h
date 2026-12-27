@@ -48,6 +48,7 @@ public:
     int32 Quality = 2;
     double ShakeScale = 1;
     bool Looks = true;
+    bool Patterned = false, YellowWarnings = false;
     double DisplayAspect = 16.0 / 9.0;
     hk::CombatClock Clock;
     FPondTouch Touch;

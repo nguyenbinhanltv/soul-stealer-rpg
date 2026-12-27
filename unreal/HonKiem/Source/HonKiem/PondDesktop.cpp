@@ -49,6 +49,8 @@ void FPondDesktop::Settings(const FJsonObject& Data, APondController& Controls, 
     Match.Quality = Quality == TEXT("low") ? 0 : Quality == TEXT("medium") ? 1 : 2;
     Match.ShakeScale = LevelOf(NameOf(Data, TEXT("shake")), .4);
     Match.Glare = LevelOf(NameOf(Data, TEXT("flashes")), .4);
+    Match.Patterned = Enabled(Data, TEXT("patterns"));
+    Match.YellowWarnings = NameOf(Data, TEXT("warning")) == TEXT("yellow");
     Match.Looks = Enabled(Data, TEXT("looks"), true);
     Match.Precise = Enabled(Data, TEXT("precise"));
     Match.Keys.SetPrecise(Match.Precise);
