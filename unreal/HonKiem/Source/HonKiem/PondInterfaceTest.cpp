@@ -13,10 +13,11 @@ void FPondDesktop::Exercise(const FPondMatch& Match, APondController& Controls)
 {
     const double Now = FPlatformTime::Seconds();
     const bool Direct = FParse::Param(FCommandLine::Get(), TEXT("HonKiemDirectInput"));
+    const bool PictureProbe = FParse::Param(FCommandLine::Get(), TEXT("HonKiemPictureCapture"));
     if (!TestStart)
     {
         TestStart = Now;
-        UE_LOG(LogTemp, Display, TEXT("Pond UI input path %s"), Direct ? TEXT("controller and DOM") : TEXT("AppKit"));
+        UE_LOG(LogTemp, Display, TEXT("Pond UI input path %s"), PictureProbe ? TEXT("picture DOM") : Direct ? TEXT("controller and DOM") : TEXT("AppKit"));
     }
     const double Age = Now - TestStart;
     if (Age > 34)
@@ -26,7 +27,7 @@ void FPondDesktop::Exercise(const FPondMatch& Match, APondController& Controls)
         return;
     }
     if (!bReady || Age < 2.5 + Stage * 0.9) return;
-    if (FParse::Param(FCommandLine::Get(), TEXT("HonKiemPictureCapture")))
+    if (PictureProbe)
     {
         if (Capture && Capture->Busy()) return;
         const auto& Lens = Match.Lens;
