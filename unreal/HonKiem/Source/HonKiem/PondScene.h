@@ -9,6 +9,7 @@ class UStaticMesh;
 class UPondAudio;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
+class UInstancedStaticMeshComponent;
 class USceneCaptureComponent2D;
 class FPondPose;
 class FPondMatch;
@@ -99,6 +100,10 @@ private:
     bool PrepareMirror(UStaticMeshComponent* Sheet);
     void Reflect(const FMinimalViewInfo& View, int32 Width, int32 Height);
     void MoveMoon(double Delta);
+    UPROPERTY()
+    TArray<TObjectPtr<UInstancedStaticMeshComponent>> Petals;
+    bool AddPetals();
+    void DriftPetals();
     bool PlantTrees();
     bool Spring(const TSharedPtr<FJsonObject>& Scene);
     void Flicker(double Time);

@@ -25,7 +25,7 @@ Dùng lệnh khôi phục cả khi có ZIP. Bản sao gốc giữ nguyên trạn
 
 Bốn thư mục dưới `unreal/HonKiem/Content` gồm Generated (128 tệp), PondEffects (21), PondFonts (6) và PondInk (3). Tổng cộng 150 tài sản UE, hai tệp JSON, bốn phông và hai giấy phép. Giữ các tệp phát sinh ngoài Git. Gói Mac không cần cho Win64. Không đưa khóa, token, chứng chỉ, log thô hay cấu hình ký vào PR.
 
-Bản mới thêm cây theo đúng vị trí trên sân. Thư mục `PondGarden` được tạo riêng từ GLB có sẵn trong Git, không cần thay gói 158 tệp. Chạy `pnpm install --frozen-lockfile` với Node 24 và pnpm 9.15.9 ở thư mục gốc. Khi đã đặt `UE_ROOT`, lệnh đóng gói gọi `python scripts/ue5/garden.py --install` nếu chưa có cây. Lệnh đóng gói cũng tạo `PondSky` và `PondMirror` từ shader web. Muốn mở bằng Editor trước thì chạy lần lượt lệnh tạo cây, `python scripts/ue5/sky.py --install` và `python scripts/ue5/mirror.py --install` sau khi khôi phục. Công cụ dừng nếu thư mục đích đã tồn tại để bảo toàn nội dung máy.
+Bản mới thêm cây theo đúng vị trí trên sân. Thư mục `PondGarden` được tạo riêng từ GLB có sẵn trong Git, không cần thay gói 158 tệp. Chạy `pnpm install --frozen-lockfile` với Node 24 và pnpm 9.15.9 ở thư mục gốc. Khi đã đặt `UE_ROOT`, lệnh đóng gói gọi `python scripts/ue5/garden.py --install` nếu chưa có cây. Lệnh đóng gói cũng tạo `PondSky`, `PondMirror` và `PondPetals` từ shader web. Muốn mở bằng Editor trước thì chạy lần lượt lệnh tạo cây, `python scripts/ue5/sky.py --install`, `python scripts/ue5/mirror.py --install` và `python scripts/ue5/petals.py --install` sau khi khôi phục. Công cụ dừng nếu thư mục đích đã tồn tại để bảo toàn nội dung máy.
 
 ## 2. Kiểm tra SDK, build và mở game
 
