@@ -112,12 +112,58 @@ bool CheckMotion(FPondPose& Body, USceneComponent& Sword, const TArray<FName>& K
 }
 }
 
+static bool CheckWisp(FPondPose& Body, const FString& Root)
+{
+    const int32 Count = Body.Mesh->GetNumBones();
+    const int32 Levels = Body.Mesh->GetNumLODs();
+    if (Count != 27 || Levels <= 0 || !Body.IsWisp()) return false;
+    Body.Placement = FTransform::Identity;
+    for (int32 Level = 0; Level < Levels; ++Level)
+    {
+        Body.Mesh->SetForcedLOD(Level + 1);
+        if (Body.Mesh->GetPredictedLODLevel() != Level) return false;
+        FString Lines = TEXT("[");
+        for (int32 I = 0; I < Count; ++I)
+        {
+            if (I) Lines += TEXT(",");
+            Lines += FString::Printf(TEXT("\"%s\""), *Body.Mesh->GetBoneName(I).ToString());
+        }
+        Lines += TEXT("]\n");
+        int32 Captured = 0;
+        for (const auto& Row : Body.Sequences)
+        {
+            const int32 End = FMath::RoundToInt(60 * Body.Duration(Row.Key));
+            for (int32 Frame = 0; Frame <= End; ++Frame)
+            {
+                if (!Body.Seek(Row.Key, Frame / 60.)) return false;
+                Lines += FString::Printf(TEXT("[\"%s\",%d"), *Row.Key.ToString(), Frame);
+                for (int32 I = 0; I < Count; ++I)
+                {
+                    const auto Full = Body.RenderMatrix(I);
+                    if (Full.ContainsNaN()) return false;
+                    for (int32 R = 0; R < 4; ++R)
+                        for (int32 C = 0; C < 3; ++C) Lines += FString::Printf(TEXT(",%.10f"), Full.M[R][C]);
+                }
+                Lines += TEXT("]\n");
+                ++Captured;
+            }
+        }
+        const auto File = Root / FString::Printf(TEXT("wisp-%d.ndjson"), Level);
+        if (Captured != 437 || !FFileHelper::SaveStringToFile(Lines, *File,
+                FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) return false;
+        UE_LOG(LogTemp, Display, TEXT("Pond Wisp matrix LOD %d of %d samples %d"), Level, Levels, Captured);
+    }
+    Body.Mesh->SetForcedLOD(0);
+    return true;
+}
+
 bool APondScene::MeasurePoses()
 {
     const FString Root = FPaths::ProjectSavedDir() / TEXT("Diagnostics") /
         (TEXT("Pose-") + FGuid::NewGuid().ToString());
     if (!IFileManager::Get().MakeDirectory(*Root, true)) return false;
     UE_LOG(LogTemp, Display, TEXT("Pond pose output %s"), *Root);
+    if (Wisps.Num() != 1 || !CheckWisp(*Wisps[0], Root)) return false;
     for (auto* Body : {HeroPose.Get(), HuskPose.Get()})
     {
         const bool Hero = Body == HeroPose.Get();

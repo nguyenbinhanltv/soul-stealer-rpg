@@ -147,6 +147,7 @@ def main():
             ('ribbons', 'PondRibbons', ['BladeRibbon.uasset', 'Data/Hems.json']),
             ('pieces', 'PondPieces', ['Data/Steel.json']),
             ('coils', 'PondCoils', ['Data/Edges.json', 'BladeBrush.uasset', 'BladeCoil.uasset']),
+            ('wisp', 'PondWisp', ['Data/Wisp.json', 'Surface/PondShade.uasset']),
         ]
         if args.target in ('Mac', 'Win64'):
             scenery.append(('grade', 'PondGrade', ['PondFilm.uasset']))

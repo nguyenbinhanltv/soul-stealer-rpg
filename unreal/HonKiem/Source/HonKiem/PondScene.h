@@ -11,6 +11,7 @@ class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UInstancedStaticMeshComponent;
 class USceneCaptureComponent2D;
+class USkeletalMesh;
 class FPondPose;
 class FPondMatch;
 class FPondDesktop;
@@ -68,6 +69,13 @@ private:
     TSharedPtr<FPondMatch> Match;
     TArray<TSharedPtr<FPondPose>> ExtraHusks;
     FPondPose* AddHusk();
+    bool LoadWisp();
+    FPondPose* AddWisp();
+    UPROPERTY()
+    TObjectPtr<USkeletalMesh> WispModel;
+    UPROPERTY()
+    TMap<FString, TObjectPtr<UAnimSequence>> WispClips;
+    TArray<TSharedPtr<FPondPose>> Wisps;
     bool SetupMatch(const TSharedPtr<FJsonObject>& Objects);
     void RunMatch(double Dt);
     bool WaitForDrawables();

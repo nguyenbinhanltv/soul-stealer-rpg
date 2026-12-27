@@ -17,4 +17,12 @@ Khi đọc trực tiếp tư thế không gian component từ UE 5.6.1 trên Mac
 | Thô | 0,004298 | 0,005177 | 0,000084 |
 | Nén | 0,029448 | 0,283257 | 0,002797 |
 
-Kết quả làm tròn lên. Ngưỡng kiểm tra của công cụ lần lượt là 0,1 cm, 0,5 độ và 0,01. Phép đo này chỉ kiểm tra clip và tích ma trận. Cần đo tiếp trên đường hiển thị của bản đã cook. Chưa dùng các số này để xác nhận thời điểm bắn hoặc va chạm.
+Kết quả làm tròn lên. Ngưỡng kiểm tra của công cụ lần lượt là 0,1 cm, 0,5 độ và 0,01. Phép đo này chỉ kiểm tra clip và tích ma trận. Chưa dùng các số này để xác nhận thời điểm bắn hoặc va chạm.
+
+## Ứng dụng Mac Development đã đóng gói
+
+Khi hiển thị, `FPondPose` chuyển biến đổi của `root` và `body` sang biến đổi của component sau khi tính các xương bên dưới. Nhờ vậy phép co giãn tác động sau khi xoay xương con, đúng thứ tự gốc. Không thay đổi clip hay trọng số.
+
+Chạy ứng dụng với `-HonKiemPoseCapture -Unattended -NoSound -stdout -FullStdOutLogOutput`. Đọc đường dẫn thư mục mới từ dòng `Pond pose output` và chạy `node scripts/ue5/wisp-live.mjs "<thư mục Pose>"`. Công cụ đọc ma trận xương trong component và biến đổi của primitive, rồi so với Three.js theo tên clip, chỉ số khung và tên xương. Phép đo không đọc ngược các đỉnh từ GPU.
+
+Đã chạy trên M4, Metal, UE 5.6.1, LOD 0 trong tổng số 1 LOD. Qua 11.799 mẫu, vị trí lớn nhất 0,029448 cm, góc lớn nhất 0,283258 độ và sai số cơ sở 0,002797. Cùng lần chạy đã đối chiếu 2.008 khung ronin, 371 khung Husk và 261 khung chuyển động nối tiếp bằng `runtime-diff.mjs`, không có mẫu trượt ngưỡng.

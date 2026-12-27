@@ -14,6 +14,9 @@ public:
               const TMap<FString, TObjectPtr<UAnimSequence>>& Bank);
     double Duration(FName Name) const;
     bool Seek(FName Name, double Time);
+    bool IsWisp() const { return Stretch != INDEX_NONE; }
+    FTransform Placement = FTransform::Identity;
+    FMatrix RenderMatrix(int32 Index) const;
     UPoseableMeshComponent* Mesh = nullptr;
     TMap<FName, UAnimSequence*> Sequences;
 
@@ -24,6 +27,8 @@ public:
     int32 IndexOf(FName Name) const;
 
 private:
+    int32 Stretch = INDEX_NONE;
+    FTransform Base = FTransform::Identity;
     FBoneContainer Required;
     const FReferenceSkeleton* Hierarchy = nullptr;
     TArray<FTransform> Work;
