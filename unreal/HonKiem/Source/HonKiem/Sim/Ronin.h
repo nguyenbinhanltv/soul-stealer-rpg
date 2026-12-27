@@ -33,6 +33,7 @@ struct Ronin
     Direction Push;
     Direction DashWay{0, 1};
     std::optional<Direction> BufferedAim;
+    bool HoldDashDirection = false;
     Katana Sword;
     Action Act = Action::Idle;
     double Facing = 0.4;
@@ -217,7 +218,7 @@ struct Ronin
         {
             DashBuffer = 0.2;
             BufferedAim.reset();
-            if (Command.Down(PreciseDash)) BufferedAim = Aim();
+            if (Command.Down(PreciseDash) || HoldDashDirection) BufferedAim = Aim();
         }
         if (Command.Down(Slash) && !SlashHeld)
         {

@@ -27,6 +27,28 @@ struct SpringRun
         Combat.Targets.reserve(24);
     }
 
+    struct Practice
+    {
+        bool Safe = true;
+        bool HoldDash = false;
+        SwordFan::Layout Layout = SwordFan::Layout::Peacock;
+        std::uint32_t Seed = 321;
+    };
+
+    // Like rehearse() in engine/practice.ts, enter the first wave immediately.
+    // Never feed this path to an ordinary replay or a ranked result.
+    bool Rehearse(Practice Setup)
+    {
+        if (Combat.Tick || Fighting || Wave != 1 || Setup.Seed != RunSeed || !RunSeed || RunSeed > 65535) return false;
+        Timer = 0;
+        Fighting = Director.Begin(Wave, Combat.Random);
+        Combat.Grove.Plant(RunSeed, Wave, Combat.LastId);
+        Combat.Safe = Setup.Safe;
+        Combat.Hero.HoldDashDirection = Setup.HoldDash;
+        Combat.Pair->Fan.Current = Setup.Layout;
+        return Fighting;
+    }
+
     void Step(const Input& Command)
     {
         auto& C = Combat;
@@ -51,7 +73,11 @@ struct SpringRun
             }
             return;
         }
-        if (C.Tick == 1) C.Events.insert(C.Events.begin(), PondEvent{PondCue::RunStart});
+        if (C.Tick == 1)
+        {
+            if (Fighting) C.Events.insert(C.Events.begin(), PondEvent{PondCue::WaveStart, 0, double(Wave)});
+            C.Events.insert(C.Events.begin(), PondEvent{PondCue::RunStart});
+        }
         Waves();
         C.DrainFervor();
         const bool WasReady = C.WheelReady;

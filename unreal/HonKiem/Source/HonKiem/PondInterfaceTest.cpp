@@ -26,8 +26,10 @@ void FPondDesktop::Exercise(const FPondMatch& Match, APondController& Controls)
     }
     if (!bReady || Age < 2.5 + Stage * 0.9) return;
     // Test both Begin and Restart, then enter practice in the same process.
-    if (((Stage == 10 || Stage == 21) && (!Match.FirstWave || Match.WaveLimit != 2 || !Match.bFinishOrdeal || Match.Round.Training)) ||
-        (Stage == 25 && (Match.FirstWave || Match.WaveLimit != 1 || Match.bFinishOrdeal || !Match.Round.Training)))
+    const bool bRun = Match.FirstWave && Match.WaveLimit == 2 && Match.bFinishOrdeal && !Match.Round.Training;
+    if (((Stage == 10 || Stage == 21) && (!bRun || Match.Session.RunSeed != 12345 || Match.Round.Safe)) ||
+        (Stage == 25 && (!bRun || Match.Session.RunSeed != 321 || !Match.Round.Safe ||
+                         !Match.Session.Fighting || Match.Session.Director.Remaining + Match.Round.Kills != 32)))
     {
         UE_LOG(LogTemp, Error, TEXT("Pond UI wrong session at stage %d"), Stage);
         FPlatformMisc::RequestExitWithStatus(false, 1);
