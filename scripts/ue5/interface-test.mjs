@@ -84,6 +84,11 @@ try {
   assert.deepEqual((await commands()).map(c => c.action), ['begin']);
   await update({ screen: 'playing', wave: 1, time: 2.5, wavePhase: 'fighting', remaining: 32 });
   await compare('playing');
+  await button('Auto-slash').click();
+  assert.deepEqual((await commands()).map(c => c.action), ['auto']);
+  await page.mouse.click(400, 270);
+  await page.mouse.click(400, 270, { button: 'right' });
+  assert.deepEqual(await commands(), [1, 0, 2, 0].map(value => ({ action: 'pointer', value })));
   await key('Escape');
   assert.equal((await commands())[0]?.action, 'pause');
   await update({ screen: 'paused' });
@@ -95,6 +100,16 @@ try {
     await page.setViewportSize({ width, height });
     await compare('title-' + width);
   }
+  await page.evaluate(() => window.honkiem.pad('Accept'));
+  assert.deepEqual((await commands()).map(c => c.action), ['begin']);
+  await page.evaluate(() => {
+    window.honkiem.frame(72);
+    window.honkiem.auto(false);
+  });
+  const [settings] = await commands();
+  assert.equal(settings.value.autoSlash, false);
+  assert.deepEqual(settings.value.bindings.formation, ['KeyC', 'KeyI']);
+  assert.deepEqual(settings.value.bindings.myriad, ['KeyX', 'KeyO']);
   assert.deepEqual(errors, []);
   console.log('Verified', file);
 } finally {

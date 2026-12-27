@@ -70,6 +70,14 @@ class LauncherTests(unittest.TestCase):
         self.assertIn('-MaxParallelActions=2', editor)
         self.assertEqual(editor[1:4], ('HonKiemEditor', 'Mac', 'Development'))
 
+    def test_mac_rebuilds_offline_view_before_cook(self):
+        with self.assertRaisesRegex(SystemExit, 'without archived files'):
+            self.invoke('Darwin', 'Mac', '--package')
+        _, view, editor, cook = [call.args[0] for call in self.run_command.call_args_list]
+        self.assertEqual(view, ('node', 'scripts/ue5/interface.mjs', '--install'))
+        self.assertEqual(editor[1:3], ('HonKiemEditor', 'Mac'))
+        self.assertIn('-stage', cook)
+
     def test_android_cross_build_needs_real_output(self):
         with self.assertRaisesRegex(SystemExit, 'without archived files'):
             self.invoke('Darwin', 'Android', '--package')

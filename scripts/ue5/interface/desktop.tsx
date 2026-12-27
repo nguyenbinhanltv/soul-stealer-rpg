@@ -7,13 +7,21 @@ import { readRecord } from '../../../src/engine/record';
 import { readSouls } from '../../../src/engine/souls';
 import { readDuels } from '../../../src/engine/duels';
 import { readArms } from '../../../src/engine/arms';
+import { ACTIONS, keysOf } from '../../../src/engine/keys';
 import { BIOME_ORDER } from '../../../src/game/config';
 import styles from '../../../src/styles/index.css?inline';
 
 declare global {
   interface Window {
     webkit?: { messageHandlers?: { honkiem?: { postMessage(data: string): void } } };
-    honkiem: { update: (patch: Partial<HudState>) => void; key: (code: string) => void };
+    honkiem: {
+      update(patch: Partial<HudState>): void;
+      key(code: string): void;
+      notice(message: string): void;
+      auto(value: boolean): void;
+      frame(fps: number): void;
+      pad(button: string): void;
+    };
   }
 }
 
@@ -25,6 +33,11 @@ function send(action: string, value: unknown = null) {
 }
 
 const defaults = { quality: 'high' as const, calm: matchMedia('(prefers-reduced-motion: reduce)').matches };
+// Map physical keys once per change. Gameplay edges go straight to the UE controller.
+function sendSettings(current: HudState['settings']) {
+  const bindings = Object.fromEntries(ACTIONS.map(a => [a, keysOf(current.keys, a)]));
+  send('settings', { ...current, bindings });
+}
 let chosen = readChosen();
 const settings = settingsOf(chosen, defaults);
 const best = readRecord();
@@ -37,12 +50,13 @@ function apply(next: Chosen) {
   chosen = next;
   writeChosen(chosen);
   hud.set({ settings: current });
-  send('settings', current);
+  sendSettings(current);
 }
 let dismiss = 0;
-function unavailable() {
+function unavailable() { notice('Not available in this development build'); }
+function notice(message: string) {
   clearTimeout(dismiss);
-  hud.set({ awaits: true, preparing: 'Not available in this development build' });
+  hud.set({ awaits: true, preparing: message });
   dismiss = window.setTimeout(() => hud.set({ awaits: false }), 2400);
 }
 const game: GameCommands = {
@@ -85,6 +99,26 @@ const game: GameCommands = {
   leaveLadder: unavailable, extendLadder: unavailable, putAway: unavailable, pin: () => {},
 };
 
+let pointer = 0;
+function buttons(mask: number) {
+  if (mask === pointer) return;
+  pointer = mask;
+  send('pointer', mask);
+}
+const aim = (event: PointerEvent) => {
+  if (hud.get().screen !== 'playing' || event.pointerType === 'touch') return;
+  const target = event.target;
+  // Pressing the corner controls must never also swing the katana.
+  const control = target instanceof Element && target.closest('button,input,summary,.quick,[role="dialog"]');
+  buttons(event.buttons & (control ? pointer : 3));
+};
+window.addEventListener('pointerdown', aim);
+window.addEventListener('pointermove', aim);
+window.addEventListener('pointerup', e => buttons(e.buttons & pointer));
+window.addEventListener('pointercancel', () => buttons(0));
+window.addEventListener('blur', () => buttons(0));
+window.addEventListener('contextmenu', event => event.preventDefault());
+
 function key(code: string) {
   const s = hud.get();
   if (code === 'Escape' || code === 'KeyP') {
@@ -104,22 +138,43 @@ window.honkiem = {
   update(patch) {
     const s = hud.get();
     if (patch.screen && patch.screen !== s.screen) {
+      buttons(0);
       patch.settingsOpen = patch.sandboxOpen = patch.ladderOpen = false;
       patch.awaits = false;
     }
     hud.set(patch);
   },
-  key,
+  key, notice,
+  frame(fps) {
+    if (fps > 0) hud.set({ perf: { ...hud.get().perf, fps, frameMs: 1000 / fps, dpr: devicePixelRatio } });
+  },
+  pad(button) {
+    const menu = [...document.querySelectorAll<HTMLElement>('.menu:not([inert])')].at(-1);
+    if (!menu) return;
+    const current = document.activeElement;
+    const target = current instanceof HTMLElement && menu.contains(current) ? current : menu;
+    if (button === 'Accept') target.click();
+    else if (button === 'Start') menu.querySelector<HTMLElement>('.button--primary')?.click();
+    else target.dispatchEvent(new KeyboardEvent('keydown', { code: button, key: button, bubbles: true, cancelable: true }));
+  },
+  auto(value) {
+    if (hud.get().settings.autoSlash !== value) apply({ ...chosen, autoSlash: value });
+  },
 };
 window.addEventListener('keydown', event => {
-  if (event.repeat || event.defaultPrevented || event.target instanceof HTMLInputElement) return;
-  key(event.code);
+  if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey ||
+      event.target instanceof HTMLInputElement) return;
+  // Cocoa resends unhandled keys. Keep native focus traversal and button activation.
+  if (event.code === 'Tab' || ((event.code === 'Enter' || event.code === 'Space') &&
+      event.target instanceof Element && event.target.closest('button,summary'))) return;
+  event.preventDefault();
+  if (!event.repeat) key(event.code);
 });
 const desktop = { ...game, input: { setStick() {}, press() {}, setSlash() {}, setDash() {}, setVolley() {} } };
 const root = createRoot(document.getElementById('root')!);
 document.fonts.forEach(face => face.load().catch(() => undefined));
 root.render(<Interface game={desktop} />);
 document.fonts.ready.then(() => requestAnimationFrame(() => {
-  send('settings', hud.get().settings);
+  sendSettings(hud.get().settings);
   send('ready', [innerWidth, innerHeight]);
 }));

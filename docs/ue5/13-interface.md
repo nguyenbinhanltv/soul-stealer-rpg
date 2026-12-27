@@ -34,3 +34,11 @@ node scripts/ue5/interface.mjs --install
 Thay `ui-web-XXXXX` bằng thư mục thực tế của lần chạy đầu. Có thể bỏ tham số để chỉ kiểm tra luồng nút và phím. Cờ `--install` đặt kết quả vào `unreal/HonKiem/Content/PondUI` cho bước đóng gói UFS. Không commit HTML và thư mục kết quả.
 
 Trên Chromium của Mac M4, mẫu ngoại tuyến khớp 315 phần tử qua 8 ảnh, độ lệch lớn nhất 0 pixel CSS. Kiểm tra tên, lớp, phông, cỡ chữ, màu và vị trí. Lệnh gửi tới game được thu ở cầu nối giả trong thử nghiệm này. Điểm số không được gửi và các màn chưa có xử lý phía UE báo giới hạn của bản Development. Phép đo này chưa đánh giá đường đi của phím hoặc chạm trong cửa sổ UE, nội dung động của HUD, khung cảnh và tốc độ.
+
+## Cửa sổ macOS Development
+
+`python3 scripts/ue5/package.py Mac --package --jobs 2` tạo lại lớp hiển thị sau khi xác nhận SDK, trước khi cook. Cần Node 24 cùng các gói đã khóa bằng pnpm. Bước xác nhận SDK đơn lẻ, build Editor và các hệ khác không yêu cầu WebKit.
+
+Bộ hiển thị dùng WKWebView có sẵn trên macOS. Chỉ nạp HTML từ gói cục bộ. Địa chỉ `https://hon-kiem.invalid/` là gốc giả để phân tách lưu trữ. Trình điều hướng chặn mọi lượt mở trang tiếp theo. CSP chặn kết nối và giới hạn mã chạy trong tài liệu. Chỉ nhận thông điệp có kích thước giới hạn từ khung chính. Thử nghiệm dùng vùng dữ liệu tạm, tách khỏi thiết lập của người chơi.
+
+Trên macOS 15.1, đặt màu nền trong suốt vẫn để lại nền đặc của WebKit. Bộ hiển thị Development cần thuộc tính không công khai `drawsBackground` trên Mac. Nếu thiếu, giao diện này không khởi tạo. Chưa dùng đường này cho Shipping hoặc App Store. Không đổi sandbox hay quyền ký. Kiểm tra trong cửa sổ game đang hiển thị vì khi chạy nền WebKit có thể tạm dừng khung hình đầu. Ảnh chụp bên trong Unreal chỉ chứa lớp Metal.
