@@ -20,9 +20,14 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall }: Adven
   const k = Number(pick);
   const action = (choice: string) =>
     here ? (
-      <Button primary onClick={() => send('study:' + choice)}>
-        Mượn kiếm và tập
-      </Button>
+      <>
+        <Button primary onClick={() => send('study:' + choice)}>
+          Mượn kiếm và tập
+        </Button>
+        <Button onClick={() => send('study:show:' + (choice === 'letter' ? choice : choice + ':' + tip))}>
+          Xem thầy Giang diễn
+        </Button>
+      </>
     ) : (
       <Button onClick={() => track(f.area === 'shore' ? 'dummy' : 'ferry')}>Tới hình nhân</Button>
     );

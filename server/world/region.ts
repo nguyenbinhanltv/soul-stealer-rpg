@@ -333,6 +333,7 @@ export class Region {
     stopHunt(z, p, 'Đã dừng');
     if (arg === 'halt') return;
     if (arg === 'study:stop') return this.dojo.stop(p.id);
+    if (arg === 'study:try') return this.dojo.take(p.id);
     requireRule(!this.dojo.active(p.id), 'Đang tập với bộ mượn');
     if (arg.startsWith('study:')) {
       requireRule(!this.rooms.occupied(p.id), 'Rời hàng chờ trước');
@@ -559,7 +560,7 @@ export class Region {
         id,
         epoch: c.epoch,
         place: c.location(z, now),
-        max: p.max,
+        max: (c.parked ?? p).max,
         duel: this.versus.playing(id) || !!this.dojo.active(id) || undefined,
         payload: p.session
           ? encodeFrame(

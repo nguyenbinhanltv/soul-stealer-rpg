@@ -30,7 +30,16 @@ export const newSchool = (): School => ({ best: [null, null, null, null], replie
 export const school = (h: Hero) =>
   h.journey?.active && h.journey.features.includes('teaching') ? h.journey.school : undefined;
 export const canTeach = (h: Hero, k: number) => tier(h) >= (k === 3 ? 10 : 9) && !!school(h)?.best[k];
-export type Training = { id: string; step: number; form: number; left: number; response: boolean; progress: number };
+export type Training = {
+  id: string;
+  step: number;
+  form: number;
+  /** The teacher is showing the lesson. The pupil watches. */
+  demo?: true;
+  left: number;
+  response: boolean;
+  progress: number;
+};
 export type Mastery = { id: string; lesson: Lesson; attempt: string; ticks: number };
 export function lessonFor(h: Hero, choice: string): Lesson {
   const s = school(h);

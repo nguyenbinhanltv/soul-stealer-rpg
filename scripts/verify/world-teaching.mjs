@@ -15,6 +15,7 @@ try {
     p.page.setDefaultTimeout(5500);
     p.btn = (name) => p.page.getByRole('button', { name, exact: true });
     p.tap = (name) => p.btn(name).tap();
+    p.press = (name) => p.page.getByRole('button', { name }).tap();
     p.enter = async () => {
       await p.tap('Đồng hành');
       await p.tap((await p.btn('Có bài mới').isVisible()) ? 'Có bài mới' : 'Truyền dạy');
@@ -44,6 +45,40 @@ try {
   };
   const a = await enter('Thủy', 844, 390, true),
     b = await enter('Mộc', 568, 320);
+  await a.enter();
+  // Watch the teacher go through all three forms first, then stop watching and take the sword.
+  await a.tap('Tam thức');
+  await a.tap('Xem thầy Giang diễn');
+  await until(() => a.frame.practice?.demo, 'demonstration');
+  const teacher = () => [...a.slots.values()].find((m) => m.name === 'Thầy Giang');
+  // A form gives way to the next one only when the server saw it done. Back at the first, all three were.
+  const order = [0];
+  await until(
+    () => {
+      const { step } = a.frame.practice;
+      if (step !== order.at(-1)) order.push(step);
+      return order.length > 3;
+    },
+    'The teacher has to show all three forms',
+    40000,
+    15,
+  );
+  assert.deepEqual(order, [0, 1, 2, 0]);
+  assert.equal(teacher().hp, teacher().max);
+  assert.equal(a.hero.journey.school.best[3], null);
+  await a.press(/Thôi xem/);
+  await until(() => !a.frame.practice, 'end of the demonstration');
+  await a.enter();
+  await a.tap('Xem thầy Giang diễn');
+  await until(() => a.frame.practice?.demo && a.frame.practice.form === 0, 'one form');
+  await wait(400);
+  await a.shot('teaching-demo');
+  await a.press(/Tự thử/);
+  await until(() => a.frame.practice && !a.frame.practice.demo, 'own turn');
+  await a.press(/Trả kiếm/);
+  await until(() => !a.frame.practice, 'sword returned');
+  // The server takes three actions a second, and nobody taps through these panels faster than that.
+  await wait(1000);
   await a.enter();
   await solve(a);
   await a.enter();

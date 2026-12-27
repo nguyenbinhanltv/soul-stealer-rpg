@@ -217,11 +217,13 @@ export default function World({ assets }: { assets: LoadedAssets }) {
         ['run:boat', 'Giữ thuyền'],
         ['run:bell', 'Phá chuông'],
       ]
-    : frame?.lobby
-      ? [['runs', 'Xác nhận nhóm']]
-      : hero?.journey?.active && nearby.length > 1
-        ? [['near', nearby[0][0] === 'train' ? 'Hình nhân' : nearby[0][1] + '…']]
-        : nearby;
+    : practice?.demo
+      ? [['study:try', 'Tự thử']]
+      : frame?.lobby
+        ? [['runs', 'Xác nhận nhóm']]
+        : hero?.journey?.active && nearby.length > 1
+          ? [['near', nearby[0][0] === 'train' ? 'Hình nhân' : nearby[0][1] + '…']]
+          : nearby;
   const gathering =
     team &&
     team.members.length > 1 &&
@@ -377,7 +379,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                     {practice ? (
                       <button className="wave__detail world-track" onClick={() => send('study:stop')}>
                         <span>{practice.left} giây</span>
-                        <span>Trả kiếm</span>
+                        <span>{practice.demo ? 'Thôi xem' : 'Trả kiếm'}</span>
                       </button>
                     ) : duel ? (
                       <button className="wave__detail world-track" onClick={() => openPage('versus')}>
@@ -447,14 +449,16 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                       text={martial?.meter ?? hero.xp + ' XP'}
                     />
                     <p className="rank__goal">
-                      {practice
-                        ? practice.response
-                          ? practice.step === 1
-                            ? 'Phóng kiếm ngay'
-                            : 'Chém · ' + practice.progress + '/3'
-                          : practice.step === 1
-                            ? 'Lướt sát nhịp cuối'
-                            : 'Đỡ sát nhịp cuối'
+                      {practice?.demo
+                        ? 'Thầy Giang đang diễn'
+                        : practice
+                          ? practice.response
+                            ? practice.step === 1
+                              ? 'Phóng kiếm ngay'
+                              : 'Chém · ' + practice.progress + '/3'
+                            : practice.step === 1
+                              ? 'Lướt sát nhịp cuối'
+                              : 'Đỡ sát nhịp cuối'
                         : duel
                           ? duel.respawn
                             ? 'Hồi sinh sau ' + duel.respawn + ' giây'
@@ -671,7 +675,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                   )}
                 </section>
               </div>
-              {!!actions.length && (!frame.combat || run) && self.hp > 0 && (
+              {!!actions.length && (!frame.combat || run || practice?.demo) && self.hp > 0 && (
                 <div className="world-actions">
                   {actions.map(([id, name], i) => (
                     <button className="button display" key={id} onClick={() => interact(id)}>
