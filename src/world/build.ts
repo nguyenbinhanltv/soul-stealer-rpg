@@ -1,3 +1,4 @@
+import { applied, syncBench } from './workshop';
 import type { Journey } from './journey';
 import { requireRule } from './rules';
 export { requireRule, RuleError } from './rules';
@@ -97,7 +98,10 @@ export function resolveHero(h: Hero) {
   if (h.owned.includes('link')) skills.push(p.root === 'focus' ? 'riposte' : 'flow');
   if (h.owned.includes('anchor')) skills.push(p.third ? (p.root === 'focus' ? 'pursuit' : 'focus') : 'anchor');
   const stats = resolveBuild({ ...starter(), weapon: p.weapon, charm: p.charm, skills });
-  return { ...stats, max: 120 + stats.health, skills };
+  const gear = applied(h);
+  const power = stats.power * (1 + gear.weapon * 0.005);
+  const max = Math.round((120 + stats.health) * (1 + gear.charm * 0.01)) - (gear.light ? 5 : 0);
+  return { ...stats, max, power, skills, gear };
 }
 export type Reward = {
   source: string;
@@ -160,6 +164,7 @@ export function grant(h: Hero, r: Reward, random = Math.random) {
   if (r.kind === 'boss') flag(h, 'warden');
   if (flawless) flag(h, 'warden-clean');
   h.xp += xp;
+  syncBench(h);
   h.ash += ash;
   const imprint = full
     ? collect((h.bag ??= emptyBag()), {
@@ -256,6 +261,7 @@ export function craft(h: Hero, id: string) {
     } else requireRule(['sun', 'mist', 'coal', 'pearl'].includes(key), 'Đã mở');
     if (key === 'sun' || key === 'mist') p.weapon = key;
     if (key === 'coal' || key === 'pearl') p.charm = key;
+    syncBench(h);
     if (key === 'dye' || key === 'ink') h.style = key;
     return owned ? 'Đã trang bị ' + name : 'Đã mở ' + name + ' · −' + cost + ' tro';
   }

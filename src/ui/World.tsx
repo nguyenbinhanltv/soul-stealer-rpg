@@ -76,6 +76,7 @@ const dashReady = (f: Frame) => Math.max(0, 1 - f.dash / Math.round(PLAYER.dashC
 const volleyReady = (f: Frame) => Math.max(0, 1 - f.cast / (3.5 * HZ));
 
 export default function World({ assets }: { assets: LoadedAssets }) {
+  const [forgeTab, setForgeTab] = useState('Kiếm kỹ');
   const portrait = useMediaQuery('(orientation: portrait)');
   const touchDevice = useMediaQuery('(pointer: coarse)');
   const pad = useHud((s) => s.pad);
@@ -625,7 +626,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                   ) : (
                     <p>Đã rời vị trí tương tác.</p>
                   ))}
-                {menu === 'forge' && <Forge {...fields} />}
+                {menu === 'forge' && <Forge {...fields} open={openPage} tab={forgeTab} setTab={setForgeTab} />}
                 {menu === 'journal' && (
                   <WorldJournal
                     hero={hero}

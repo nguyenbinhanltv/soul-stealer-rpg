@@ -1,6 +1,8 @@
+import { canWork, deposits, nodesAt, stock } from '../world/workshop';
+import type { Page } from './WorldAdventure';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
   canGreet,
   canSpread,
@@ -56,6 +58,15 @@ export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>
     const goal = storyGoal(h);
     const npc = journal.find((a) => meet(a.stop, site));
     if (npc || (goal && meet(goal, site))) list.push(['story', npc?.visitor ?? 'Theo đuổi']);
+  }
+  if (enabled(h, 'gear') && canWork(h)) {
+    if (f.area === 'shore' && near('forge', 12)) list.push(['workshop', 'Cường hóa']);
+    if (enabled(h, 'jobs')) {
+      const node = nodesAt({ ...p, area: f.area });
+      if (node !== -1 && !(h.journey!.bench!.due[node] > Date.now()))
+        list.push(['path:shop:gather:' + node, 'Thu ' + stock[deposits[node].job ? 'ore' : 'reed']]);
+      if (f.area === 'shore' && near('forge', 12)) list.push(['professions', 'Sổ nghề']);
+    }
   }
   const road = bellRoad(f.area, p, h.quests);
   if (road) list.push([road.action, 'Lối tắt · ' + road.target.label]);
@@ -131,6 +142,24 @@ export function MapPanel({
                 {Math.ceil(len)} m · Khoảng {Math.ceil(len / PLAYER.speed)} giây · Chạm hướng đi để dừng
               </p>
             </>
+          )}
+        </div>
+      )}
+      {enabled(hero, 'gear') && enabled(hero, 'jobs') && hero.journey?.bench?.pin !== undefined && (
+        <div className="world-row choice choice--words">
+          {hero.journey.bench.pin === 2 ? (
+            <Button onClick={() => select(frame.area === 'shore' ? 'forge' : 'ferry')}>Tới lò rèn</Button>
+          ) : (
+            deposits.map(
+              (d, i) =>
+                d.area === frame.area &&
+                d.job === hero.journey!.bench!.pin && (
+                  <button key={i} className="choice__option" onClick={() => select(d.id)}>
+                    {d.job ? 'Quặng' : 'Trúc'} · {marks(d.area)[d.id].label}{' '}
+                    {hero.journey!.bench!.due[i] > Date.now() ? '· Đang hồi' : ''}
+                  </button>
+                ),
+            )
           )}
         </div>
       )}
@@ -230,8 +259,15 @@ const skillNames: Record<string, string> = {
   flow: 'Lưu Thủy',
   anchor: 'Neo trụ',
 };
-export function Forge({ hero: h, self, frame, send }: Props) {
-  const [tab, setTab] = useState('Kiếm kỹ');
+export function Forge({
+  hero: h,
+  self,
+  frame,
+  send,
+  open,
+  tab,
+  setTab,
+}: Props & { open: (p: Page) => void; tab: string; setTab: (s: string) => void }) {
   const bag = h.bag ?? emptyBag();
   const p = current(h),
     st = resolveHero(h),
@@ -310,6 +346,12 @@ export function Forge({ hero: h, self, frame, send }: Props) {
         value={tab}
         onChange={setTab}
       />
+      {enabled(h, 'gear') && (
+        <div className="world-row">
+          <Button onClick={() => open('workshop')}>Cường hóa</Button>
+          {enabled(h, 'jobs') && <Button onClick={() => open('professions')}>Sổ nghề</Button>}
+        </div>
+      )}
       {tab === 'Kiếm kỹ' && (
         <>
           <h3 className="display">Chọn đường tu luyện</h3>

@@ -1,3 +1,4 @@
+import { applied } from './workshop';
 import { wantsField, type FieldEvent } from './journey';
 import { BLADES, ENEMIES, PARRY, PLAYER, SLASH } from '../game/config';
 import { bladeTier, canSpread, current, resolveHero, type Area, type Family, type Hero, type Reward } from './build';
@@ -125,6 +126,7 @@ const strikes = (p: Point, angle: number, target: Point, arc: number) =>
 export const eligible = (f: Fighter, e: Point, t: number) => distance(f, e) <= 24 && f.lastActive >= t - sec(15);
 export function equip(p: Fighter, h: Hero) {
   p.hero = h;
+  if (!applied(h).light) p.lightStep = false;
   const exhausted = p.stats.poise - p.poise;
   p.stats = resolveHero(h);
   p.poise = Math.max(0, p.stats.poise - exhausted);
@@ -413,9 +415,10 @@ export class Zone {
     const extra = p.combo === 3 && p.hero.owned.includes('form'),
       sweep = extra && current(p.hero).sweep;
     let connected = false;
-    for (const m of this.targets(p, extra && !sweep ? 4 : 3)) {
+    const wide = sweep && p.stats.gear.wide;
+    for (const m of this.targets(p, extra && !sweep ? 4 : wide ? 3.24 : 3)) {
       if (!strikes(p, p.attackFace, m, sweep ? Math.PI : extra ? 0.65 : SLASH.halfAngle)) continue;
-      this.hit(m, p, p.power);
+      this.hit(m, p, p.power * (wide ? 0.95 : 1));
       connected = true;
     }
     if (connected && p.branch && p.stats.skills.includes('flow')) p.dash = Math.max(this.t, p.dash - sec(0.4));
@@ -547,7 +550,8 @@ export class Zone {
     if (t >= p.endDash && keys & key.dash && t >= p.dash) {
       if (moving) p.face = Math.atan2(x, z);
       p.endDash = t + sec(PLAYER.dashDuration);
-      p.dash = t + sec(PLAYER.dashCooldown);
+      p.dash = t + sec(PLAYER.dashCooldown - (p.lightStep && p.stats.gear.light ? 0.15 : 0));
+      p.lightStep = false;
       p.immune = t + sec(PLAYER.dashInvuln);
       p.hitAt = 0;
       p.guard = -1000;
@@ -684,6 +688,7 @@ export class Zone {
           p.still = t + sec(1.7);
           p.cool = t + sec(6);
           p.dash = t;
+          p.lightStep = p.stats.gear.light;
           this.emit('parry', p);
         }
         continue;
@@ -695,7 +700,10 @@ export class Zone {
           p.riposteId = m.id + '/' + t;
           p.riposteAt = t;
         }
-        if (training && good) p.lessonUntil = t + sec(4);
+        if (training && good) {
+          p.lessonUntil = t + sec(4);
+          this.record(p, 'temper', 'temper/' + t);
+        }
         p.focus = good && p.stats.skills.includes('focus');
         if (good && p.hp < p.max && p.stats.skills.includes('riposte')) {
           const restored = Math.min(p.max - p.hp, 2);

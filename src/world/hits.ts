@@ -64,6 +64,7 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
     greetAt: 0,
     attackFace: 0,
     handCut: false,
+    lightStep: false,
     riposteAt: -1000,
     riposteId: '',
     crossing: false,

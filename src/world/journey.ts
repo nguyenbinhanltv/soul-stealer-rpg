@@ -1,3 +1,4 @@
+import { syncBench, work, type Bench } from './workshop';
 import { newStory, relevant, storyField, tale, type Story } from './story';
 import type { Hero } from './build';
 import { newBook, doors, proof, confirmDoor, type RealmBook } from './progression';
@@ -28,6 +29,7 @@ export type Journey = {
   active: boolean;
   book: RealmBook;
   story: Story;
+  bench?: Bench;
 };
 export function unlock(h: Hero, flags: Feature[], inherited: number) {
   if (!flags.length && !h.journey) return;
@@ -35,9 +37,15 @@ export function unlock(h: Hero, flags: Feature[], inherited: number) {
   j.active = flags.includes('realm');
   j.features = flags;
   j.story ??= newStory();
+  syncBench(h);
 }
 export type Site = Point & { area: Area };
-export type FieldEvent = { id: string; source: string; place?: string; kind: 'guard' | 'cut' | 'lure' | 'reply' | 'light' };
+export type FieldEvent = {
+  id: string;
+  source: string;
+  place?: string;
+  kind: 'guard' | 'cut' | 'lure' | 'reply' | 'light' | 'temper';
+};
 export function fieldStep(h: Hero, e: FieldEvent) {
   const j = h.journey;
   if (!j?.active) return;
@@ -48,11 +56,36 @@ export function fieldStep(h: Hero, e: FieldEvent) {
   if (b.passed >= 2 && ['lure', 'reply', 'light'][a.return.steps.length] === e.kind) return doors[2];
 }
 export function wantsField(h: Hero, e: FieldEvent) {
+  if (e.kind === 'temper') {
+    const b = h.journey?.bench;
+    return !!(
+      enabled(h, 'gear') &&
+      b &&
+      b.items.some(
+        (x) =>
+          x.level >= 8 &&
+          (!b.proof || (x.level === 9 && !b.badges.includes(x.id))) &&
+          (b.refs[h.active].weapon?.id === x.id || b.refs[h.active].charm?.id === x.id),
+      )
+    );
+  }
   return !!fieldStep(h, e) || (enabled(h, 'story') && relevant(h.journey!.story, e));
 }
 export function applyField(h: Hero, e: FieldEvent) {
   const gate = fieldStep(h, e);
   requireRule(h.journey && wantsField(h, e), 'Thế này đã lưu');
+  if (e.kind === 'temper') {
+    const b = h.journey.bench!;
+    b.proof = true;
+    for (const x of b.items)
+      if (
+        x.level === 9 &&
+        !b.badges.includes(x.id) &&
+        (b.refs[h.active].weapon?.id === x.id || b.refs[h.active].charm?.id === x.id)
+      )
+        b.badges.push(x.id);
+    return 'Đỡ chuẩn · Đã hoàn thành bài thử rèn';
+  }
   if (enabled(h, 'story')) storyField(h.journey.story, e);
   if (!gate) return e.kind === 'light' ? 'Đã qua hồ' : e.kind === 'guard' ? 'Bình tâm · Đỡ chuẩn' : 'Trúc cháy · Đã hạ tre';
   const trial = h.journey.book.trials[gate.id];
@@ -63,6 +96,7 @@ export function journeyCommand(hero: Hero, site: Site, command: string, now: num
   const j = hero.journey;
   requireRule(j?.active, 'Chưa mở tu luyện');
   const near = (point: Point, radius: number) => site.area === 'shore' && distance(site, point) <= radius;
+  if (enabled(hero, 'gear') && command.startsWith('shop:')) return work(hero, site, command.slice(5), now);
   if (enabled(hero, 'story') && command.startsWith('story:')) return tale(hero, site, command.slice(6));
   if (command.startsWith('door:')) {
     requireRule(near(places.shrine, 8), 'Đến bia đá để phá cảnh');

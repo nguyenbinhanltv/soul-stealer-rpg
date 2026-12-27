@@ -1,0 +1,371 @@
+import { useEffect, useState } from 'react';
+import {
+  canWork,
+  capacity,
+  deposits,
+  engravings,
+  gearNames,
+  jobGrades,
+  jobs,
+  lot,
+  nodesAt,
+  quality,
+  slotOf,
+  stock,
+  techniques,
+  total,
+  upgrade,
+  usedBy,
+  work,
+  type Item,
+  type Material,
+} from '../world/workshop';
+import { resolveHero, type Hero } from '../world/build';
+import { enabled } from '../world/journey';
+import { distance, marks, places } from '../world/shore';
+import { Button } from './parts/Button';
+import { Choice } from './parts/Choice';
+import type { AdventureProps } from './WorldAdventure';
+
+const options = (words: string[]) => words.map((value) => ({ value, name: value, content: value }));
+const describe = (h: Hero) => {
+  const stats = resolveHero(h);
+  return 'Lực ' + stats.power.toFixed(1) + ' · Tốc ' + stats.tempo.toFixed(1) + ' · ' + stats.max + ' HP';
+};
+const model = (it: Item) => gearNames[it.model] + ' +' + it.level + (it.id === it.model ? '' : ' · ' + it.id.slice(1));
+const sets = ['I', 'II', 'III'];
+const names = Object.keys(stock) as Material[];
+type Offer = { cmd: string; name: string; rev: number };
+export function WorldWorkshop({
+  hero: h,
+  frame,
+  self,
+  track,
+  send,
+  jobsFirst = false,
+}: AdventureProps & { jobsFirst?: boolean }) {
+  const b = h.journey!.bench!;
+  const on = enabled(h, 'jobs');
+  const [tab, setTab] = useState(jobsFirst && on ? 'Nghề' : 'Rèn');
+  const [chosen, choose] = useState(b.refs[h.active].weapon?.id ?? '');
+  const [offer, ask] = useState<Offer>();
+  const [count, size] = useState('1');
+  const [selected, select] = useState(jobs[b.pin ?? 0]);
+  const [wrong, tryAgain] = useState(false);
+  const idx = jobs.indexOf(selected);
+  const can = canWork(h),
+    ready = frame.area === 'shore' && distance(self, places.forge) <= 12 && !frame.combat;
+  const now = Date.now(),
+    here = { ...self, area: frame.area },
+    node = nodesAt(here);
+  const usable = ready && can;
+  const n = Number(count);
+  const act = (arg: string) => send('path:shop:' + arg);
+  useEffect(() => {
+    if (offer && (h.version !== offer.rev || frame.combat || frame.dead || !ready)) ask(undefined);
+  }, [offer, h.version, ready, frame.combat, frame.dead]);
+  const offerFor = (cmd: string, name: string) => (
+    <Button key={cmd} onClick={() => ask({ cmd, name, rev: h.version })}>
+      {name}
+    </Button>
+  );
+  const pointing = (id: string, label: string) => <Button onClick={() => track(id)}>Ghim {label}</Button>;
+  const quantity = (
+    <Choice className="choice--words" label="Số lượng" value={count} onChange={size} options={options(['1', '5', '10'])} />
+  );
+  const inventory = (
+    <p>
+      {h.ash} tro · {b.issued - b.spent} tinh thạch · {total(b, 'blank')} phôi
+    </p>
+  );
+  if (offer && offer.rev === h.version && usable) {
+    const copy = structuredClone(h);
+    let result = '',
+      error = '';
+    try {
+      result = work(copy, here, offer.cmd, now);
+    } catch (e) {
+      error = (e as Error).message;
+    }
+    const next = copy.journey!.bench!;
+    const changes = names
+      .filter((k) => total(b, k) !== total(next, k))
+      .map((k) => stock[k] + ' ' + total(b, k) + ' → ' + total(next, k) + ' (' + lot(next, k).bound + ' khóa)');
+    return (
+      <>
+        <p className="settings__label">Lò rèn · Bộ {sets[h.active]}</p>
+        <h3 className="display">{offer.name}</h3>
+        {error ? (
+          <p className="world-alert">{error}</p>
+        ) : (
+          <>
+            <p>{result}</p>
+            <p>
+              Tro {h.ash} → {copy.ash} · Tinh thạch {b.issued - b.spent} → {next.issued - next.spent}
+            </p>
+            {changes.map((c) => (
+              <p key={c}>{c}</p>
+            ))}
+            {describe(h) !== describe(copy) && (
+              <>
+                <p>Trước · {describe(h)}</p>
+                <p>Sau · {describe(copy)}</p>
+              </>
+            )}
+            {offer.cmd.startsWith('melt') && <p>Tháo vĩnh viễn. Chỉ nhận lại một phôi khóa.</p>}
+          </>
+        )}
+        <div className="world-row">
+          {!error && (
+            <Button
+              primary
+              onClick={() => {
+                ask(undefined);
+                act(offer.cmd);
+              }}
+            >
+              Xác nhận
+            </Button>
+          )}
+          <Button onClick={() => ask(undefined)}>Xem lại</Button>
+        </div>
+      </>
+    );
+  }
+  const it = b.items.find((i) => i.id === chosen) ?? b.items[0];
+  const pick = it && b.refs[h.active][slotOf(it.model)];
+  const q = it && upgrade(h, it),
+    id = it && it.id + ':' + it.revision;
+  const worn = it ? usedBy(b, it.id) : [];
+  const grade = b.grades[idx],
+    skill = b.skill[idx],
+    product = techniques[idx * 4].id;
+  return (
+    <>
+      <p className="settings__label">
+        Bộ {sets[h.active]} · {b.items.length}/{capacity} món
+      </p>
+      {inventory}
+      <Choice
+        label="Xưởng"
+        className="choice--words"
+        value={tab}
+        options={options(on ? ['Rèn', 'Nghề', 'Vật liệu'] : ['Rèn', 'Vật liệu'])}
+        onChange={setTab}
+      />
+      {!can ? (
+        <p>Cần 1.200 tu vi và ô kỹ năng II. Học tại Kiếm phổ.</p>
+      ) : (
+        !ready && (
+          <div className="world-row">
+            <p>{frame.combat ? 'Đang giao tranh' : 'Chế tạo và đổi đồ tại lò rèn'}</p>
+            {frame.area === 'shore' ? pointing('forge', 'lò rèn') : pointing('ferry', 'thuyền về bến')}
+          </div>
+        )
+      )}
+      {tab === 'Rèn' && (
+        <>
+          {!it ? (
+            <p>Mở vũ khí hoặc bùa trong Kiếm phổ → Trang bị.</p>
+          ) : (
+            <>
+              <div className="choice choice--words world-row" role="group" aria-label="Chọn món">
+                {b.items.map((x) => (
+                  <button
+                    key={x.id}
+                    className="choice__option"
+                    aria-pressed={x.id === it.id}
+                    onClick={() => {
+                      choose(x.id);
+                      tryAgain(false);
+                    }}
+                  >
+                    {model(x)}
+                  </button>
+                ))}
+              </div>
+              <h3 className="display">
+                {model(it)} · {quality(it.level)}
+              </h3>
+              <p>
+                {worn.length ? 'Đang dùng ở bộ ' + worn.map((i) => sets[i]).join(', ') : 'Trong kho'}
+                {it.guarded ? ' · Đã bảo vệ' : ''}
+              </p>
+              <p>
+                {describe(h)} ·{' '}
+                {slotOf(it.model) === 'weapon' ? 'Lực PvE +' + it.level * 0.5 + '%' : 'HP +' + it.level + '%'}
+              </p>
+              {it.level < 9 ? (
+                <div className="world-recipe">
+                  <p>
+                    +{q.n} · {q.crystals} tinh thạch, {q.ash} tro, {q.blanks} phôi
+                  </p>
+                  {q.missing.length ? (
+                    <p>{q.missing.join(' · ')}</p>
+                  ) : (
+                    usable && offerFor('raise:' + id, 'Cường hóa +' + q.n)
+                  )}
+                </div>
+              ) : (
+                <p>
+                  {b.badges.includes(it.id)
+                    ? 'Huy hiệu · Kiếm bất động'
+                    : 'Đeo món này rồi đỡ chuẩn tại hình nhân để nhận dấu Huyền.'}
+                </p>
+              )}
+              {it.level >= 2 && !b.learned && usable && (
+                <>
+                  <p>Thợ Lâm · Muốn giữ nguyên thế đánh khi vừa lên Tinh, con khắc gì?</p>
+                  {wrong && <p>Mỗi nét đều có đánh đổi. Thử lại.</p>}
+                  <div className="world-row">
+                    <Button onClick={() => tryAgain(true)}>Lưỡi rộng</Button>
+                    <Button onClick={() => act('lesson:blank')}>Để trống</Button>
+                  </div>
+                </>
+              )}
+              {it.level >= 8 && (!b.proof || (it.level === 9 && !b.badges.includes(it.id))) && (
+                <>
+                  <p>Mang món đang đeo đến hình nhân, chọn Luyện đỡ đòn rồi chém khi vòng đỏ khép.</p>
+                  {frame.area === 'shore' && pointing('dummy', 'hình nhân')}
+                </>
+              )}
+              {it.level >= 3 &&
+                it.lines.map((tone, i) => {
+                  const line = slotOf(it.model) === 'weapon' ? 'wide' : 'light';
+                  return (
+                    <div key={i} className="world-recipe">
+                      <p>
+                        Nét {i + 1} · {engravings[tone]}
+                        {pick?.id === it.id && pick.line === i ? ' · Đang dùng' : ''}
+                      </p>
+                      {tone === 'plain' && <p>{engravings[line]}</p>}
+                      {usable && (
+                        <div className="world-row">
+                          {offerFor(
+                            'line:' + id + ':' + i + ':' + (tone === 'plain' ? line : 'plain'),
+                            (tone === 'plain' ? 'Khắc' : 'Bỏ nét') +
+                              ' · ' +
+                              (total(b, 'inscription') ? '1 bản khắc' : '30 tro'),
+                          )}
+                          {pick?.id === it.id &&
+                            pick.line !== i &&
+                            offerFor('switch:' + id + ':' + i, 'Dùng nét ' + (i + 1))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              {usable && (
+                <div className="world-row">
+                  {pick?.id !== it.id && offerFor('equip:' + id, 'Trang bị')}
+                  <Button onClick={() => act('protect:' + id)}>{it.guarded ? 'Bỏ bảo vệ' : 'Bảo vệ'}</Button>
+                  {offerFor('copy:' + id, 'Rèn thêm · 3 phôi, 90 tro')}
+                  {!it.guarded && !worn.length && it.id !== it.model && offerFor('melt:' + id, 'Tháo món này')}
+                </div>
+              )}
+            </>
+          )}
+          {b.waiting.map((x) => (
+            <div key={x.id}>
+              <p>Ngăn chờ · {model(x)}</p>
+              {usable && <Button onClick={() => act('take:' + x.id)}>Nhận vào kho</Button>}
+            </div>
+          ))}
+          <p>
+            Đã nhận {b.issued} tinh thạch · Đã dùng {b.spent}. Mỗi 100 tu vi sau 1.200 nhận một viên.
+          </p>
+        </>
+      )}
+      {tab === 'Nghề' && on && (
+        <>
+          <Choice label="Sổ nghề" className="choice--words" value={selected} options={options(jobs)} onChange={select} />
+          <h3 className="display">
+            {selected} · Bậc {grade + 1}
+          </h3>
+          <p>
+            {skill} công · {b.orders[idx]} đơn đã giao
+          </p>
+          <div className="world-row">
+            {can && (
+              <Button onClick={() => act('pin:' + (b.pin === idx ? 'off' : idx))}>
+                {b.pin === idx ? 'Bỏ ghim nghề' : 'Ghim nghề'}
+              </Button>
+            )}
+            {usable && offerFor('order:' + idx + ':' + b.orders[idx], 'Giao 3 ' + stock[product] + ' cho thợ')}
+          </div>
+          {deposits.map(
+            (d, i) =>
+              d.job === idx && (
+                <div key={i} className="world-row">
+                  <p>
+                    {marks(d.area)[d.id].label} · {d.area === 'lake' ? 'Băng Hồ' : 'Bến Đèn'} ·{' '}
+                    {b.due[i] > now ? 'Còn ' + Math.ceil((b.due[i] - now) / 1000) + ' giây' : 'Đến lượt'}
+                  </p>
+                  {can && node === i && !frame.combat ? (
+                    b.due[i] > now ? null : (
+                      <Button onClick={() => act('gather:' + i)}>Thu {stock[product]}</Button>
+                    )
+                  ) : (
+                    <Button onClick={() => track(d.area === frame.area ? d.id : 'ferry')}>
+                      {d.area === frame.area ? 'Ghim điểm' : 'Tới thuyền'}
+                    </Button>
+                  )}
+                </div>
+              ),
+          )}
+          {grade < 3 && (
+            <p>
+              Bậc kế · {jobGrades[grade + 1]} công và nộp 1 {stock[techniques[idx * 4 + grade].id]} mẫu.
+            </p>
+          )}
+          {usable &&
+            grade < 3 &&
+            skill >= jobGrades[grade + 1] &&
+            offerFor('learn:' + idx + ':' + (grade + 1), 'Nộp mẫu học bậc ' + (grade + 2))}
+          {quantity}
+          {techniques.slice(idx * 4, idx * 4 + 4).map(({ id, cost }, i) => (
+            <div className="world-recipe" key={id}>
+              <p>
+                {stock[id]} ·{' '}
+                {i > grade
+                  ? 'Cần bậc ' + (i + 1)
+                  : Object.keys(cost).length
+                    ? 'Cần ' +
+                      Object.entries(cost)
+                        .map(([k, v]) => v! * n + ' ' + stock[k as Material])
+                        .join(' · ')
+                    : 'Thu ở bãi'}
+              </p>
+              {i <= grade &&
+                usable &&
+                !!Object.keys(cost).length &&
+                offerFor('make:' + (idx * 4 + i) + ':' + n, 'Làm ' + n + ' ' + stock[id])}
+            </div>
+          ))}
+        </>
+      )}
+      {tab === 'Vật liệu' && (
+        <>
+          <p>Thợ bán đồ khóa. Chế tạo dùng phần khóa trước, giữ riêng từng sản phẩm.</p>
+          {quantity}
+          {names
+            .filter((k) => total(b, k) || ['blank', 'reed', 'ore'].includes(k))
+            .map((k) => (
+              <div className="world-recipe" key={k}>
+                <p>
+                  {stock[k]} · {total(b, k)} trong kho · {lot(b, k).bound} khóa
+                </p>
+                {usable &&
+                  ['blank', 'reed', 'ore'].includes(k) &&
+                  offerFor(
+                    'buy:' + k + ':' + n,
+                    'Mua ' + n + ' ' + stock[k] + ' · ' + (k === 'blank' ? 15 : 5) * n + ' tro',
+                  )}
+              </div>
+            ))}
+          {usable && b.items.some((x) => x.level === 9) && offerFor('exchange', 'Đổi 10 tinh thạch lấy một phôi khóa')}
+        </>
+      )}
+    </>
+  );
+}

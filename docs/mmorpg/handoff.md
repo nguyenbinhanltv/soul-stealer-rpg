@@ -23,3 +23,9 @@ Nhánh `codex/mmorpg-realms` từ `997ce6e`, dành cho MMORPG web. Mở [kế ho
 
 - Đã thêm Theo đuổi, 6 chương, nhánh 2 × 3 × 2, 6 việc phụ, 4 việc lặp và ghim. Tích lũy từ sự kiện thật qua cùng giao dịch diệt quái và biên nhận theo nguồn. Đi tới dùng đường đi trên máy chủ, qua luật va chạm cũ và thuyền xác nhận thủ công. Bắt đầu từ Bản đồ. Hủy bằng hướng, thao tác, ẩn tab, mất kết nối, va chạm nguy hiểm, Dừng trên HUD.
 - Đã chạy 106 bài trong 20 tệp với PostgreSQL tạm. Khi dùng cùng một DB, chạy `pnpm exec vitest run --no-file-parallelism tests/world` để giữ đúng khóa một chủ. Không chạy tải. Chương V–VI cần chiến thắng Lò chìm / Điện Vọng Chuông của R4. Còn nối hiệu ứng cảnh, khóa nội dung theo điều kiện cá nhân và kiểm chứng thật E08.
+
+### Xưởng luyện · E10–E14 cho đường solo
+
+- Bật `WORLD_FEATURES=realm,story,routes,gear,jobs`. Trong Kiếm phổ mở Cường hóa hoặc Sổ nghề. Đã làm ID trong kho riêng từng chủ, ba bộ dùng chung, bản phụ, bảo vệ, ngăn chờ, tháo, giá +1 tới +9, hai nét theo bộ, thử rèn +8 tại hình nhân và so sánh bằng chính luật server. Lò có đồ khóa. Tám điểm hai vùng, 3 nghề và 12 đầu ra. Biên nhận có ảnh kho sau lệnh chủ động và mốc tinh thạch. Tắt gear khôi phục chỉ số gốc.
+- 112 bài gồm PostgreSQL tạm, giá hai món +9, lô khóa, đầy kho, phát lại và khởi động lại. `node scripts/verify/world-craft.mjs` qua bốn kích thước. `node scripts/verify/world-realms.mjs` đã qua ghim truyện, tự đi, bia và tải lại. Ảnh `artifacts/world-play/craft-*`.
+- Chưa gán nhận dạng liên thiết bị E09 hoặc chuyển tài sản giữa chủ, chưa đo cân bằng theo thời gian thực. Khi thêm E28–31 chỉ dùng vật liệu có chứng từ, không cho đổi phần khóa hoặc đồ đang đeo.

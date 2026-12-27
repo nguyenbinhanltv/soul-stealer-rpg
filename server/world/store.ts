@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import pg from 'pg';
+import { syncBench } from '../../src/world/workshop';
 import { storyLoot } from '../../src/world/story';
 import { applyField, enabled, wantsField, features, unlock, type Feature } from '../../src/world/journey';
 import {
@@ -53,6 +54,7 @@ CREATE TABLE IF NOT EXISTS world_receipt(
  message text NOT NULL, revision bigint NOT NULL, xp int NOT NULL, ash int NOT NULL, at timestamptz DEFAULT now(),
  PRIMARY KEY(character_id,source)
 );
+ALTER TABLE world_receipt ADD COLUMN IF NOT EXISTS inventory jsonb;
 CREATE INDEX IF NOT EXISTS world_history ON world_receipt(character_id,revision DESC);
 CREATE TABLE IF NOT EXISTS world_gate(
  slot int PRIMARY KEY, tick bigint NOT NULL, at timestamptz NOT NULL, state jsonb NOT NULL
@@ -280,18 +282,27 @@ export class WorldStore {
         continue;
       }
       requireRule(version === null || hero.version === version, 'Số dư vừa thay đổi, hãy kiểm tra lại');
+      const issued = hero.journey?.bench?.issued;
       const message = apply(hero);
+      syncBench(hero);
+      const bench = hero.journey?.bench;
+      const inventory =
+        bench && source.startsWith('cmd/')
+          ? structuredClone(bench)
+          : bench && bench.issued !== issued
+            ? { issued: bench.issued, spent: bench.spent }
+            : undefined;
       hero.version++;
       previous.set(key, { command, message });
       changes.set(id, { ...changes.get(id), id, hero, message });
-      ledger.push({ id, source, command, message, revision: hero.version, xp: hero.xp, ash: hero.ash });
+      ledger.push({ id, source, command, message, revision: hero.version, xp: hero.xp, ash: hero.ash, inventory });
       receipts.push({ id, hero: structuredClone(hero), message });
     }
     if (!changes.size && !gate && !state) return receipts;
     await this.db.query(
       `WITH ledger AS (
-         INSERT INTO world_receipt(character_id,source,command,message,revision,xp,ash)
-         SELECT * FROM jsonb_to_recordset($1::jsonb) AS r(id uuid,source text,command text,message text,revision bigint,xp int,ash int)
+         INSERT INTO world_receipt(character_id,source,command,message,revision,xp,ash,inventory)
+         SELECT * FROM jsonb_to_recordset($1::jsonb) AS r(id uuid,source text,command text,message text,revision bigint,xp int,ash int,inventory jsonb)
        ), region AS (
          INSERT INTO world_region(area,tick,at,state)
          SELECT $3::jsonb->>'area',$4,now(),$3::jsonb WHERE $3 IS NOT NULL
