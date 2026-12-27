@@ -17,12 +17,13 @@ import { Rng } from '../../../src/game/rng';
 import { Bot, IDLE } from '../../../tests/bot';
 import { training } from './training.mjs';
 
-const acts = ['idle', 'run', 'sheathe', 'recall', 'slash', 'dash', 'hurt', 'dead', 'cast', 'guard', 'parry', 'ride', 'point'];
+const acts = ['idle', 'run', 'sheathe', 'recall', 'slash', 'dash', 'hurt', 'dead', 'cast', 'guard', 'parry', 'ride', 'point', 'myriad'];
 const gaits = ['spawn', 'idle', 'move', 'windup', 'attack', 'recover', 'hurt', 'stagger', 'death'];
 const cues = ['slash', 'dash', 'guard', 'parry', 'enemyWindup', 'enemyAttack', 'hit', 'kill', 'playerHit',
   'dodge', 'still', 'devour', 'playerDeath', 'won', 'tossed', 'landed', 'collide', 'sheathe', 'lock',
   'volleyLaunch', 'bladeLaunch', 'bladeImpact', 'recallStart', 'bladeReturn', 'counter', 'autoSlash', 'sheathed', 'runStart', 'waveStart', 'enemySpawn', 'gaugeFull', 'edgeFull', 'bladeGained', 'bladeMerged', 'groundImpact', 'recallCleave', 'crescent', 'wheelReady', 'wheelForm', 'wheelTurn', 'wheelRelease', 'waveClear', 'offer', 'blessing', 'bambooRise',
-  'boltWindup', 'boltAttack', 'shoot', 'projectileEnd', 'boltTurned', 'returnEnd', 'rankUp', 'intentReady', 'rideStart', 'rideEnd', 'ordeal', 'skyfall', 'playerHeal', 'ordealPassed', 'toll', 'tollReady', 'bambooCut', 'bambooFall', 'bambooSpring', 'thunder', 'formation', 'bellRing', 'bellReady', 'mark', 'loosed', 'markStruck'];
+  'boltWindup', 'boltAttack', 'shoot', 'projectileEnd', 'boltTurned', 'returnEnd', 'rankUp', 'intentReady', 'rideStart', 'rideEnd', 'ordeal', 'skyfall', 'playerHeal', 'ordealPassed', 'toll', 'tollReady', 'bambooCut', 'bambooFall', 'bambooSpring', 'thunder', 'formation', 'bellRing', 'bellReady', 'mark', 'loosed', 'markStruck',
+  'myriad', 'myriadRise', 'myriadGather', 'myriadFall'];
 const layouts = ['peacock', 'bell', 'geese'];
 
 function pairSnapshot(w) {
@@ -59,7 +60,7 @@ function snapshot(world, phase, events) {
     ...pairSnapshot(world),
     events.length, ...events.flatMap(e => [cues.indexOf(e.attack === 'bolt' ? e.type === 'enemyWindup' ? 'boltWindup' : 'boltAttack' : e.type), e.type === 'slash' ? p.slashTarget : e.enemyId ?? e.bladeId ?? e.stalkId ?? 0,
       e.type === 'mark' ? e.order : e.type === 'loosed' ? e.count : e.type === 'formation' ? layouts.indexOf(e.formation) : e.combo ?? e.damage ?? e.amount ?? e.value ?? e.otherId ?? e.number ?? e.index ?? e.side ?? +!!e.enabled, +!!e.crit,
-      e.type === 'hit' ? ['katana', 'parry', 'hurl', 'slash', 'pierce', 'recall', 'crush', 'cleave', 'crescent', 'wheel', 'turned', 'ride', 'bamboo', 'gale', 'thunder', 'bell'].indexOf(e.source) : 0, +!!e.strong,
+      e.type === 'hit' ? ['katana', 'parry', 'hurl', 'slash', 'pierce', 'recall', 'crush', 'cleave', 'crescent', 'wheel', 'turned', 'ride', 'bamboo', 'gale', 'thunder', 'bell', 'myriad'].indexOf(e.source) : 0, +!!e.strong,
       e.type !== 'slash' ? 0 : e.drawn ? 6 : e.combo === 2 ? 2 + ['fall', 'thrust', 'whirl', 'rise'].indexOf(e.form) : e.combo,
       e.type === 'mark' || e.type === 'markStruck' ? e.bladeId : 0])];
 }
@@ -317,6 +318,28 @@ it('credits intent for a Kim Chung block in a spring run', () => {
   assert.equal(events.filter(e => e.type === 'bellRing').length, 1);
 });
 
+it('calls Vạn Kiếm Quy Tông as soon as intent fills and follows the final strike', () => {
+  let called = 0;
+  const events = exercise(2750, (s, tick) => {
+    if (!called && s.intent.ready) called = tick;
+    return { myriad: tick === called, dash: called && [2, 200].includes(tick - called) ? true : false };
+  });
+  assert.ok(called && called + 243 < 2750);
+  assert.deepEqual(events.filter(e => e.type.startsWith('myriad')).map(e => e.type),
+    ['myriad', 'myriadRise', 'myriadGather', 'myriadFall']);
+  assert.ok(events.some(e => e.type === 'hit' && e.source === 'myriad'));
+});
+
+it('buffers the call on the prior beat and keeps the original dash controls', () => {
+  let started = 0;
+  const events = exercise(2750, (s, t) => {
+    if (!started && s.myriad.active) started = t - 1;
+    return { myriad: !started && t % 14 === 0 };
+  });
+  assert.ok(started > 0 && started % 14 !== 0, 'start between presses at ' + started);
+  assert.equal(events.filter(e => e.type === 'myriadFall').length, 1);
+});
+
 it('holds the larger fan through a change to geese', () => {
   const events = exercise(2450, (_, tick) => ({ formation: [1062, 1540, 1936].includes(tick) }));
   assert.ok(events.some(e => e.type === 'toll' && e.by === 'foe' && e.full));
@@ -399,7 +422,9 @@ function compareSpring(file, bytes, limit, { final = null, gift = null, alternat
         w.state.soul.gauge, w.state.soul.need, w.state.soul.edge, w.arsenal.gained,
         w.arsenal.surplus, w.arsenal.manifestLeft, w.arsenal.mergeLeft, w.state.stats.merges, +w.state.wheel.ready,
         wave.number, rank.points, rank.tempered, player.maxHp, rank.index, rank.floor, rank.next, w.director.trial,
-        w.state.intent.charge, +w.state.intent.ready, +!!offer, ...BLESSING_ORDER.map(id => blessings[id]),
+        w.state.intent.charge, +w.state.intent.ready, +!!offer,
+        +w.state.myriad.active, w.state.myriad.time, w.state.myriad.preyId, w.state.myriad.x, w.state.myriad.z, player.myriadBuffer,
+        ...BLESSING_ORDER.map(id => blessings[id]),
         ...(offer ? [offer.time, ...offer.lotuses.flatMap(b => [BLESSING_ORDER.indexOf(b.blessing), b.x, b.z, b.held])] : []),
         w.state.toll.charge, w.state.toll.age, w.heard.length, ...w.heard, ...w.state.enemies.map(f => f.tolled),
         ...(o ? [['', 'gathers', 'falls', 'passes'].indexOf(o.phase), o.rank, o.ownerId, o.bolts, o.sent,

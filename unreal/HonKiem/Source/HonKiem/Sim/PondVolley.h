@@ -282,7 +282,7 @@ struct PondVolley
         auto& P = Hero.Pose;
         if (Phase == PairPhase::Ready)
         {
-            if (Buffer == 0 || Hero.Act == Action::Dash || Hero.Act == Action::Ride ||
+            if (Buffer == 0 || Hero.Act == Action::Dash || Hero.Act == Action::Ride || Hero.Act == Action::Calling ||
                 std::none_of(Blades.begin(), Blades.end(), [](const auto& B) { return B.Phase == BladePhase::Orbit; }))
                 return;
             Buffer = Age = 0;
@@ -365,7 +365,7 @@ struct PondVolley
                 B.Struck.clear();
             }
             Phase = PairPhase::Recalling;
-            if (Hero.Act == Action::Idle || Hero.Act == Action::Run || (Wanted && Hero.Act != Action::Dash && Hero.Act != Action::Ride))
+            if (Hero.Act == Action::Idle || Hero.Act == Action::Run || (Wanted && Hero.Act != Action::Dash && Hero.Act != Action::Ride && Hero.Act != Action::Calling))
                 Hero.SetAction(Action::Recall, 0.45);
             Notify(PairEvent::RecallStart, 0);
         }

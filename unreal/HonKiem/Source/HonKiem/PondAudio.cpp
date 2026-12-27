@@ -90,6 +90,10 @@ FName Key(const FPondSignal& Signal, bool Hidden)
     case PondCue::WheelRelease: return TEXT("wheelRelease");
     case PondCue::RideStart: return TEXT("rideStart");
     case PondCue::RideEnd: return E.Connected ? TEXT("rideDart") : TEXT("rideEnd");
+    case PondCue::MyriadStart: return TEXT("myriad");
+    case PondCue::MyriadRise: return TEXT("myriadRise");
+    case PondCue::MyriadGather: return TEXT("myriadGather");
+    case PondCue::MyriadFall: return TEXT("myriadFall");
     case PondCue::IntentReady: return TEXT("intentReady");
     case PondCue::GroundImpact: return TEXT("groundImpact");
     case PondCue::WaveStart: return TEXT("waveStart");
@@ -315,6 +319,7 @@ void UPondAudio::Update(APondScene* Scene, const FPondMatch& Match)
         case hk::PondCue::GroundImpact:
         case hk::PondCue::Skyfall:
         case hk::PondCue::Crescent:
+        case hk::PondCue::MyriadFall:
         case hk::PondCue::BellRing:
         case hk::PondCue::Thunder: Source = E.X; break;
         case hk::PondCue::Toll:

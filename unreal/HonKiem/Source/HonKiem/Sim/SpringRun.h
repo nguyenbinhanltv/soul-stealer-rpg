@@ -21,6 +21,7 @@ struct SpringRun
         Combat.Reset(Seed, true, true, false);
         // createSim first creates the five swords on the title page.
         Combat.LastId += TitleCount;
+        Combat.Call.Before = TitleCount;
         Combat.Pair->Reset(Combat.Hero, TitleCount + 1);
         Combat.Foes.reserve(24);
         Combat.Targets.reserve(24);
@@ -45,7 +46,7 @@ struct SpringRun
             Pair.Cooldown = 0;
             for (auto& Blade : Pair.Blades)
             {
-                Blade.PartnerId = 0;
+                Blade.PartnerId = Blade.MarkId = 0;
                 Blade.Begin(BladePhase::Hold);
             }
             return;

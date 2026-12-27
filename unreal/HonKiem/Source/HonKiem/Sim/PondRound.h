@@ -5,6 +5,7 @@
 #include "SpringGrove.h"
 #include "SpringOrdeal.h"
 #include "SpringBell.h"
+#include "SpringMyriad.h"
 #include "SpringCrescent.h"
 #include "PondSoul.h"
 
@@ -17,10 +18,11 @@ enum class PondCue
     VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter, AutoSlash, Sheathed, RunStart, WaveStart, Spawn, GaugeFull, EdgeFull, BladeGained, BladeMerged, GroundImpact, RecallCleave, Crescent, WheelReady, WheelForm, WheelTurn, WheelRelease,
     WaveClear, Offer, Blessing, BambooRise, BoltWindup, BoltAttack, Shoot, BoltEnd, Turned, ReturnEnd, RankUp, IntentReady, RideStart, RideEnd,
     Ordeal, Skyfall, Heal, OrdealPassed, Toll, TollReady, BambooCut, BambooFall, BambooSpring, Thunder,
-    FormationChanged, BellRing, BellReady, Assigned, Loosed, MarkStruck
+    FormationChanged, BellRing, BellReady, Assigned, Loosed, MarkStruck,
+    MyriadStart, MyriadRise, MyriadGather, MyriadFall
 };
 
-enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall, Crush, Cleave, Crescent, WheelCut, Deflect, Ride, Bamboo, Gale, Thunder, BellHit };
+enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall, Crush, Cleave, Crescent, WheelCut, Deflect, Ride, Bamboo, Gale, Thunder, BellHit, SwordRain };
 
 struct PondEvent
 {
@@ -70,6 +72,7 @@ struct PondRound
     SpringGrove Grove;
     SpringShots Shots;
     SpringBell Chime;
+    SpringMyriad Call;
     SpringArsenal Arsenal;
     bool WheelReady = false;
     std::vector<PondSoul> Souls;
@@ -120,6 +123,7 @@ struct PondRound
         MaxHealth = Health = 120;
         Points = Tempered = Rank = Trial = 0;
         Intent = 0;
+        Call = {};
         Gifts = {};
         Storm = {};
         Grove = {};
@@ -157,7 +161,7 @@ struct PondRound
 
     void GatherIntent()
     {
-        if (Intent == 1) return;
+        if (Intent == 1 || Call.Active) return;
         double Gain = 0;
         for (const auto& Event : Events)
         {
@@ -313,6 +317,7 @@ struct PondRound
         Impact.DirZ = Hero.Push.Z / 7;
         if (Health > 0) return Hero.SetAction(Action::Hurt, 0.3);
         Hero.Invulnerable = FoeTime.Left = 0;
+        Call.Active = false;
         Hero.SetAction(Action::Dead);
         State = RoundState::Defeat;
         Events.push_back({PondCue::Died});
@@ -669,7 +674,7 @@ struct PondRound
     {
         Events.clear();
         if (State != RoundState::Playing) return;
-        const bool Advance = FoeTime.Advance();
+        const bool Advance = FoeTime.Advance(false, false, Call.Awed());
         ++Tick;
         if (Pair) Pair->BeginStep(Command);
         if (Advance) for (auto& Foe : Foes) Foe.BeginStep();
@@ -699,6 +704,14 @@ struct PondRound
             Events.push_back({PondCue::FormationChanged, 0, double(Pair->Fan.Current)});
         }
         if (Pair && Pair->Fan.Current == SwordFan::Layout::Geese) Stats.RunSpeed = 1.1;
+        Stats.CastMyriad = Pair && Call.Heed(Command, Hero, Intent);
+        Stats.LockedByCall = Call.Calling();
+        if (Stats.CastMyriad)
+        {
+            Events.push_back({PondCue::MyriadStart});
+            Events.back().X = Hero.Pose.X;
+            Events.back().Z = Hero.Pose.Z;
+        }
         const auto Origin = Hero.Pose;
         const bool Winding = Hero.Act == Action::Slash && !Hero.Sword.Landed;
         const bool Charged = Arsenal.Edge == 12 && Hero.Act == Action::Slash &&
@@ -755,7 +768,7 @@ struct PondRound
         Direction Center;
         if (Hero.Act == Action::Slash && Hero.Sword.Landed &&
             Hero.Age < Hero.Sword.LandsAt(Hero.Duration) + 0.12 &&
-            Shots.Turn(Origin, Hero.Sword, SwordPower(), Foes, LastId, Center))
+            Shots.Turn(Origin, Hero.Sword, CutPower, Foes, LastId, Center))
         {
             Events.push_back({PondCue::Turned});
             Events.back().X = Center.X;
@@ -820,8 +833,12 @@ struct PondRound
             });
         }
         if (State != RoundState::Playing) return;
+        const auto EndBolt = [&] { Events.push_back({PondCue::BoltEnd}); };
         for (auto& Wave : Crescents)
+        {
             Wave.Advance(Foes, [&](PondHusk& Foe, Strike Blow) { Hit(Foe, Blow, HitSource::Crescent); });
+            Shots.Shatter(Wave.X, Wave.Z, 1.9 * 0.75, EndBolt);
+        }
         std::erase_if(Crescents, [](const auto& Wave) { return Wave.Flown >= Wave.Range; });
         Shots.Home(Foes, [&](PondHusk& Foe, Strike Blow) { Hit(Foe, Blow, HitSource::Deflect); },
                    [&](const WispShot& B, bool Connected) {
@@ -838,7 +855,7 @@ struct PondRound
             UpdateFan(*Pair);
             auto& Hub = Pair->Hub;
             bool ReleaseNow = false;
-            if (Pair->Phase == PairPhase::Ready && Hero.Act != Action::Dash)
+            if (Pair->Phase == PairPhase::Ready && Hero.Act != Action::Dash && Hero.Act != Action::Calling)
             {
                 const bool Form = Hub.Buffer > 0 && WheelReady;
                 if (Form || Pair->Buffer > 0)
@@ -858,6 +875,7 @@ struct PondRound
             {
                 Fervor = std::max(0.0, Fervor - 0.22 * TickSeconds);
                 Pair->Drive(Foes, Flying(), [&](PondHusk& Foe, Strike Blow) { Hit(Foe, Blow, HitSource::WheelCut); });
+                Shots.Shatter(Hub.X, Hub.Z, 3.5, EndBolt);
                 if (Hub.HalfTurns() != Hub.Heard)
                 {
                     Hub.Heard = Hub.HalfTurns();
@@ -913,13 +931,23 @@ struct PondRound
                     Kind == BladeKind::Crush ? HitSource::Crush : HitSource::Slash;
                 Hit(Foe, Blow, Source, Strong);
             }, RideHit);
+            Call.Advance(Hero, Pair->Blades, Foes, Flying(),
+                [&](PondHusk& Foe, Strike Blow) { Hit(Foe, Blow, HitSource::SwordRain); },
+                [&](SpringMyriad::Stage Stage, double X, double Z) {
+                    const auto Cue = Stage == SpringMyriad::Stage::Rise ? PondCue::MyriadRise :
+                        Stage == SpringMyriad::Stage::Gather ? PondCue::MyriadGather : PondCue::MyriadFall;
+                    Events.push_back({Cue});
+                    Events.back().X = X;
+                    Events.back().Z = Z;
+                    Events.back().Radius = Stage == SpringMyriad::Stage::Rise ? 0 : 4.6;
+                });
         }
         if (Chime.DashInto(Hero) || (HeavyAtBell && Chime.Ring(false)))
         {
             Events.push_back({PondCue::Toll});
             Events.back().Full = true;
         }
-        if (Chime.Advance(Foes, Shots, Fighting, [&] { Events.push_back({PondCue::BoltEnd}); }))
+        if (Chime.Advance(Foes, Shots, Fighting, EndBolt))
             Events.push_back({PondCue::TollReady});
         AdvanceGrove(Advance, Number);
         AdvanceSouls();

@@ -5,7 +5,7 @@
 
 namespace hk
 {
-enum class Action { Idle, Run, Sheathe, Recall, Slash, Dash, Hurt, Dead, Cast, Guard, Parry, Ride, Pointing };
+enum class Action { Idle, Run, Sheathe, Recall, Slash, Dash, Hurt, Dead, Cast, Guard, Parry, Ride, Pointing, Calling };
 
 struct Modifiers
 {
@@ -21,6 +21,7 @@ struct Modifiers
     int Thunder = 0;
     double RunSpeed = 1;
     const Mark* Selected = nullptr;
+    bool CastMyriad = false, LockedByCall = false;
 };
 
 struct Ronin
@@ -47,7 +48,7 @@ struct Ronin
     void SetAction(Action Next, double Seconds = 0)
     {
         if (Next == Action::Slash || Next == Action::Hurt || Next == Action::Dead ||
-            Next == Action::Guard || Next == Action::Parry) Home = false;
+            Next == Action::Guard || Next == Action::Parry || Next == Action::Calling) Home = false;
         Age = Calm = 0;
         Act = Next;
         Duration = Seconds;
@@ -130,7 +131,7 @@ struct Ronin
             if (!Locked) return;
             Way = exact::Atan2(Locked->X - Pose.X, Locked->Z - Pose.Z);
         }
-        else if (Moving && Act != Action::Hurt) Way = exact::Atan2(Command.MoveX(), Command.MoveZ());
+        else if (Moving && Act != Action::Hurt && Act != Action::Calling) Way = exact::Atan2(Command.MoveX(), Command.MoveZ());
         else return;
         const double Part = 1 - exact::Exp(-(Aiming ? 32.0 : 17.0) * TickSeconds);
         const double Limit = Aiming ? 0.6 : 0.3;
@@ -160,7 +161,7 @@ struct Ronin
             double GoalX = 0, GoalZ = 0;
             if (Moving)
             {
-                const double Pace = Speed * (Act == Action::Slash || Act == Action::Hurt || Act == Action::Cast
+                const double Pace = Speed * (Act == Action::Calling ? 0 : Act == Action::Slash || Act == Action::Hurt || Act == Action::Cast
                     ? 0.5 : Act == Action::Pointing ? 0.6 : Act == Action::Guard || Act == Action::Parry ? 0.3 : 1.0) * Swift;
                 GoalX = Command.MoveX() * Pace;
                 GoalZ = Command.MoveZ() * Pace;
@@ -221,7 +222,8 @@ struct Ronin
         {
             const bool Deliberate = Restless == 0;
             Restless = 0.4;
-            if (Deliberate && Stats.Threat && Act != Action::Dash && Act != Action::Hurt)
+            if (Deliberate && Stats.Threat && Act != Action::Dash && Act != Action::Hurt &&
+                Act != Action::Ride && Act != Action::Calling)
             {
                 Sword.Facing = exact::Atan2(Stats.Threat->X - Pose.X, Stats.Threat->Z - Pose.Z);
                 SetAction(Action::Guard, 0.32);
@@ -229,7 +231,12 @@ struct Ronin
             else SlashBuffer = 0.2;
         }
         SlashHeld = Command.Down(Slash);
-        if (DashBuffer > 0 && DashLeft <= 0)
+        if (Stats.CastMyriad)
+        {
+            Push = {};
+            SetAction(Action::Calling, 4.05);
+        }
+        if (DashBuffer > 0 && DashLeft <= 0 && !Stats.LockedByCall)
         {
             DashWay = BufferedAim ? *BufferedAim : Aim();
             DashBuffer = 0;

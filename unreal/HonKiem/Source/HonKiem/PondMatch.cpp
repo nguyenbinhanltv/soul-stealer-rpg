@@ -39,6 +39,7 @@ FName HeroClip(const hk::Ronin& P, int32 Side)
     case Action::Dash: return TEXT("dash");
     case Action::Hurt: return TEXT("hurt");
     case Action::Cast: return TEXT("cast");
+    case Action::Calling: return TEXT("myriad");
     case Action::Guard: return TEXT("guard");
     case Action::Ride: return TEXT("ride");
     default: return TEXT("idle");
