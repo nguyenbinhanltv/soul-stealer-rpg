@@ -71,17 +71,17 @@ void FPondMatch::ResetInput()
     Touch.Clear();
 }
 
-bool FPondMatch::StartLocal(ELocalMode Mode, bool Automatic)
+bool FPondMatch::StartLocal(ELocalMode Mode, bool Automatic, const hk::SpringRun::Practice* Setup)
 {
     FirstWave = Mode == ELocalMode::Spring;
     // The playable slice includes the ordeal after the second wave. Stop before
     // the next group can request a Kasa or Brute outside this roster.
     WaveLimit = FirstWave ? 2 : 1;
     bFinishOrdeal = FirstWave;
-    return Start(Automatic);
+    return Start(Automatic, Setup);
 }
 
-bool FPondMatch::Start(bool Automatic)
+bool FPondMatch::Start(bool Automatic, const hk::SpringRun::Practice* Setup)
 {
     Intro = false;
     Title.reset();
@@ -90,8 +90,9 @@ bool FPondMatch::Start(bool Automatic)
     TitleRemainder = TitleElapsed = 0;
     if (FirstWave)
     {
-        Session = hk::SpringRun(12345);
+        Session = hk::SpringRun(Setup ? Setup->Seed : 12345);
         Round.Hero.AutoSlash = Automatic;
+        if (Setup && !Session.Rehearse(*Setup)) return false;
     }
     else Round.Restart(12345, {-1.8, 5}, {2.4, 6.5}, Automatic);
     Feeling = {};

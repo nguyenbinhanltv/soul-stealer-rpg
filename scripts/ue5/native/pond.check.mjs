@@ -15,6 +15,7 @@ import { BLESSING_ORDER, TICK } from '../../../src/game/config';
 import { refreshCooldowns } from '../../../src/game/progression';
 import { Rng } from '../../../src/game/rng';
 import { Bot, IDLE } from '../../../tests/bot';
+import { rehearse } from '../../../src/engine/practice';
 import { training } from './training.mjs';
 
 const acts = ['idle', 'run', 'sheathe', 'recall', 'slash', 'dash', 'hurt', 'dead', 'cast', 'guard', 'parry', 'ride', 'point', 'myriad', 'bear'];
@@ -279,6 +280,25 @@ it('advances the spring tape from the title with no injected world state', () =>
   compareSpring(file, bytes, limit);
 });
 
+// Reuse the movements only. Practice goes through the web's own debug entry
+// with seed 321, so it is never a ranked replay.
+const drills = [...layouts.map(formation => ({ formation, safe: true })),
+  { formation: 'peacock', safe: false, idle: true }, { formation: 'bell', safe: true, holdDash: true },
+  { formation: 'peacock', safe: true, idle: true }, { formation: 'geese', seed: 65535, safe: true }];
+for (const practice of drills) {
+  it('enters Sandbox from the menu with ' + JSON.stringify(practice), () => {
+    if (practice.idle) {
+      const sim = recorded(createSim());
+      sim.startRun({ seed: reference.seed, biome: 'spring', arms: 'pair' });
+      for (let i = 0; i < 500; ++i) sim.step({ ...IDLE, toggleAuto: i === 0 });
+      compareAlternate(sim, practice);
+    } else {
+      const file = 'docs/ue5/ordinary-12345.tape';
+      compareSpring(file, readFileSync(file), 2400, { practice });
+    }
+  });
+}
+
 // Test-only substitution after the first offer opens. The unmodified U01
 // recording still runs separately from the title to tick 3600.
 for (const gift of BLESSING_ORDER) {
@@ -303,7 +323,7 @@ function exercise(limit, change) {
   return events;
 }
 
-function compareAlternate(sim) {
+function compareAlternate(sim, practice = null) {
   const bytes = sim.takeTape();
   assert(bytes);
   const base = 'artifacts/ue5/u04';
@@ -311,7 +331,7 @@ function compareAlternate(sim) {
   const dir = mkdtempSync(join(base, 'input-')), file = join(dir, 'alternate.tape');
   writeFileSync(file, bytes, { flag: 'wx' });
   try {
-    compareSpring(file, bytes, sim.state.tick, { alternate: true });
+    compareSpring(file, bytes, sim.state.tick, { alternate: true, practice });
   } finally {
     unlinkSync(file);
     rmdirSync(dir);
@@ -408,7 +428,7 @@ it('launches all three formations as the fan grows in a spring run', () => {
   assert.deepEqual([...fired].sort(), ['bell', 'geese', 'peacock']);
 });
 
-function compareSpring(file, bytes, limit, { final = null, gift = null, alternate = false } = {}) {
+function compareSpring(file, bytes, limit, { final = null, gift = null, alternate = false, practice = null } = {}) {
   const make = vi.spyOn(world, 'createWorld');
   const sim = createSim(), w = make.mock.results[0].value;
   make.mockRestore();
@@ -421,17 +441,23 @@ function compareSpring(file, bytes, limit, { final = null, gift = null, alternat
     return next.call(this);
   });
   try {
-    const step = openTape(sim, bytes, reference.seed, action => {
+    const entry = practice ? { ...sim, startRun: () => rehearse(sim, {
+      wave: 1, blade: 'standard', biome: 'spring', ...practice,
+    }) } : sim;
+    const step = openTape(entry, bytes, reference.seed, action => {
       const mask = keys.reduce((bits, key, k) => bits | (+action[key] << k), 0);
       input = [Math.round(action.moveX * 99), Math.round(action.moveZ * 99), mask];
     });
-    const p = spawnSync(process.env.HK_NATIVE_DIR + '/pond', gift ? [file, '--gift=' + BLESSING_ORDER.indexOf(gift)] : final ? [file, '--complete'] : alternate ? [file, '--exercise'] : [file], {
-      input: String(limit) + '\n', encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,
+    const flag = practice ? '--practice' : gift ? '--gift=' + BLESSING_ORDER.indexOf(gift)
+      : final ? '--complete' : alternate ? '--exercise' : null;
+    const setup = practice ? [practice.seed ?? 321, +practice.safe, +!!practice.holdDash, layouts.indexOf(practice.formation)] : [];
+    const p = spawnSync(process.env.HK_NATIVE_DIR + '/pond', flag ? [file, flag] : [file], {
+      input: [limit, ...setup].join(' ') + '\n', encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,
     });
     assert.equal(p.status, 0, p.stderr || String(p.error));
     const rows = p.stdout.trim().split(/\r?\n/);
     assert.equal(rows.length, limit);
-    if (!final && !gift && !alternate) {
+    if (!final && !gift && !alternate && !practice) {
       const changed = spawnSync(process.env.HK_NATIVE_DIR + '/pond', [file, '--dash-at-contact'], {
         input: String(limit) + '\n', encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
       });
@@ -457,14 +483,14 @@ function compareSpring(file, bytes, limit, { final = null, gift = null, alternat
       if (gift === 'mirror') for (const event of e) {
         if (event.type === 'bambooCut' || event.type === 'bambooFall') grove.push([i + 1, event.type, event.stalkId]);
       }
-      if (!final && !alternate && !gift && (i === 3305 || i === 3306)) {
+      if (!practice && !final && !alternate && !gift && (i === 3305 || i === 3306)) {
         const { ordeal, stats, rank, player, soul, blades } = w.state;
         assert.equal(ordeal?.phase, i === 3305 ? 'passes' : undefined);
         assert.deepEqual([wave.number, wave.phase, draws, w.rng.state, stats.kills, rank.points, player.hp,
           soul.devoured, blades.length, stats.damageDealt, stats.damageTaken],
         [3, 'intermission', 1262, 743663103, 71, 815, 130, 97, 4, 5079, 23]);
       }
-      if (!final && !alternate && i < 1059) {
+      if (!practice && !final && !alternate && i < 1059) {
         assert.equal(wave.number, i === 1058 ? 2 : 1);
         if (i === 1058) {
           const { stats, rank, player, soul, blades } = w.state;
@@ -502,7 +528,7 @@ function compareSpring(file, bytes, limit, { final = null, gift = null, alternat
         const base = 'artifacts/ue5/u04';
         mkdirSync(base, { recursive: true });
         const path = join(mkdtempSync(join(base, 'mismatch-')), 'first.json');
-        const report = { seed: reference.seed, rules: reference.rules, tape: createHash('sha256').update(bytes).digest('hex'),
+        const report = { seed: practice ? practice.seed ?? 321 : reference.seed, practice, rules: reference.rules, tape: createHash('sha256').update(bytes).digest('hex'),
           tick: i + 1, first, input, draws, state: w.rng.state, enemies: w.state.enemies.map(f =>
             [f.id, f.kind, f.anim, f.hp, f.x, f.z]), events: e, before: i ? rows[i - 1] : null,
           web: expected.map(n => Object.is(n, -0) ? '-0' : String(n)), native: rows[i] };
@@ -510,6 +536,11 @@ function compareSpring(file, bytes, limit, { final = null, gift = null, alternat
         assert.fail('ordinary tick ' + (i + 1) + ' field ' + first + ' expected ' + expected[first] +
           ' got ' + actual[first] + ' (' + path + ')');
       }
+    }
+    if (practice) {
+      assert.equal(w.state.stats.damageTaken === 0, practice.safe);
+      if (!practice.idle) assert.ok(w.state.stats.kills > 0);
+      return;
     }
     if (gift) {
       assert.equal(w.state.blessings[gift], 1);

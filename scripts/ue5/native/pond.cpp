@@ -96,16 +96,27 @@ static bool Edges()
     return !Lock.Update(Hero, Foes, true) && !Lock.Manual && Lock.Id == 0;
 }
 
-static int Replay(const char* File, bool Alter, bool Complete = false, int Choice = -1, bool Exercise = false)
+static int Replay(const char* File, bool Alter, bool Complete = false, int Choice = -1, bool Exercise = false,
+                  bool Practice = false)
 {
     std::ifstream Stream(File, std::ios::binary);
     std::vector<std::uint8_t> Bytes(std::istreambuf_iterator<char>(Stream), {});
     TapeReader Reader(Bytes, 3600);
     const auto* Opt = Reader.Start();
     if (!Opt || Opt->Biome != 0 || !Opt->AutoSlash || Opt->Arms != 0) return 4;
-    SpringRun Run(12345);
     int Limit;
-    if (!(std::cin >> Limit) || (Exercise || Complete || Choice >= 0 ? Limit <= 0 || Limit > 3600 : Limit != 3600)) return 5;
+    if (!(std::cin >> Limit) || Limit <= 0 || Limit > 3600) return 5;
+    if (!Exercise && !Complete && Choice < 0 && !Practice && Limit != 3600) return 5;
+    SpringRun::Practice Setup;
+    if (Practice)
+    {
+        int Formation;
+        if (!(std::cin >> Setup.Seed >> Setup.Safe >> Setup.HoldDash >> Formation) ||
+            Formation < 0 || Formation > 2) return 12;
+        Setup.Layout = SwordFan::Layout(Formation);
+    }
+    SpringRun Run(Practice ? Setup.Seed : 12345);
+    if (Practice && (!Run.Rehearse(Setup) || Run.Rehearse(Setup))) return 12;
     std::cout << std::setprecision(17);
     for (int I = 0; I < Limit; ++I)
     {
@@ -167,7 +178,7 @@ static int Replay(const char* File, bool Alter, bool Complete = false, int Choic
         Snapshot(Run.Combat);
         if (Alter && I == 254) return Run.Combat.Hero.Act == Action::Dash ? 0 : 8;
     }
-    return Choice >= 0 || Reader.Exhausted() ? 0 : 7;
+    return Choice >= 0 || Practice || Reader.Exhausted() ? 0 : 7;
 }
 
 int main(int Argc, char** Argv)
@@ -177,6 +188,7 @@ int main(int Argc, char** Argv)
     if (Argc == 3)
     {
         const std::string_view Flag(Argv[2]);
+        if (Flag == "--practice") return Replay(Argv[1], false, false, -1, false, true);
         if (Flag.size() == 8 && Flag.starts_with("--gift=") && Flag[7] >= '0' && Flag[7] <= '7')
             return Replay(Argv[1], false, false, Flag[7] - '0');
     }

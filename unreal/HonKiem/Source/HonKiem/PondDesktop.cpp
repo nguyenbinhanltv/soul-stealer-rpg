@@ -32,6 +32,28 @@ bool Enabled(const FJsonObject& Object, const TCHAR* Field, bool Fallback = fals
     return Object.TryGetBoolField(Field, Value) ? Value : Fallback;
 }
 
+bool PracticeOptions(const FJsonObject& Data, hk::SpringRun::Practice& Options)
+{
+    double Wave;
+    if (!Data.TryGetNumberField(TEXT("wave"), Wave) || Wave != 1 || Enabled(Data, TEXT("school")) ||
+        Enabled(Data, TEXT("arts")) || Enabled(Data, TEXT("benchmark")) ||
+        NameOf(Data, TEXT("biome")) != TEXT("spring") || NameOf(Data, TEXT("blade")) != TEXT("standard") ||
+        Data.HasField(TEXT("pattern")) || Data.HasField(TEXT("bond"))) return false;
+    const auto Id = NameOf(Data, TEXT("formation"));
+    if (Id == TEXT("bell")) Options.Layout = hk::SwordFan::Layout::BellRing;
+    else if (Id == TEXT("geese")) Options.Layout = hk::SwordFan::Layout::Geese;
+    else if (Data.HasField(TEXT("formation")) && Id != TEXT("peacock")) return false;
+    if (Data.HasField(TEXT("seed")))
+    {
+        double Seed;
+        if (!Data.TryGetNumberField(TEXT("seed"), Seed) || !FMath::IsFinite(Seed) ||
+            Seed < 1 || Seed > 65535 || FMath::FloorToDouble(Seed) != Seed) return false;
+        Options.Seed = uint32(Seed);
+    }
+    Options.HoldDash = Enabled(Data, TEXT("holdDash"));
+    return Data.TryGetBoolField(TEXT("safe"), Options.Safe);
+}
+
 double LevelOf(const FString& Mode, double Soft)
 {
     return Mode == TEXT("off") ? 0 : Mode == TEXT("soft") ? Soft : 1;
@@ -132,29 +154,27 @@ bool FPondDesktop::Poll(APondController& Controls, FPondMatch& Match, UPondAudio
                  (!Match.Intro && (Match.Paused || !bLive) && (Action == TEXT("restart") || Action == TEXT("title"))))
         {
             const bool bTitle = Action == TEXT("title");
+            TSharedPtr<FJsonObject> Selected;
             if (Action == TEXT("practice"))
             {
                 const TSharedPtr<FJsonObject>* Setup;
                 if (!Request->TryGetObjectField(TEXT("value"), Setup)) continue;
-                int32 Wave;
-                if (!(*Setup)->TryGetNumberField(TEXT("wave"), Wave) || Wave != 1 || Enabled(**Setup, TEXT("school")) || Enabled(**Setup, TEXT("arts")) ||
-                    NameOf(**Setup, TEXT("biome")) != TEXT("spring") || NameOf(**Setup, TEXT("blade")) != TEXT("standard") ||
-                    (*Setup)->HasField(TEXT("pattern")) || (*Setup)->HasField(TEXT("bond")) ||
-                    (*Setup)->HasField(TEXT("formation")) || Enabled(**Setup, TEXT("benchmark")))
-                {
-                    Surface->Script(TEXT("window.honkiem.notice('This training setup is not available yet')"));
-                    continue;
-                }
-                Practice = *Setup;
+                Selected = *Setup;
             }
-            else if (Action != TEXT("restart")) Practice.Reset();
+            else if (Action == TEXT("restart")) Selected = Practice;
+            hk::SpringRun::Practice Options;
+            if (Selected && !PracticeOptions(*Selected, Options))
+            {
+                Surface->Script(TEXT("window.honkiem.notice('This training setup is not available yet')"));
+                continue;
+            }
             Controls.ResetControls();
             Audio.Stop();
             using EMode = FPondMatch::ELocalMode;
-            const auto Mode = bTitle || Practice ? EMode::Practice : EMode::Spring;
-            if (!Match.StartLocal(Mode, bAutomatic)) return false;
+            if (!Match.StartLocal(bTitle ? EMode::Title : EMode::Spring, bAutomatic, Selected ? &Options : nullptr))
+                return false;
+            Practice = Selected;
             Match.Paused = Match.Intro = bTitle;
-            Match.Round.Safe = Practice && Enabled(*Practice, TEXT("safe"));
             bBellShown = bAutoPending = false;
             NextHud = 0;
             Screen.Reset();

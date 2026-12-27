@@ -45,7 +45,7 @@ Trên macOS 15.1, đặt màu nền trong suốt vẫn để lại nền đặc 
 
 ## Chơi và kiểm tra trên Mac
 
-Trong bản Development đóng gói, Enter trên Begin vào lượt thường. Nút hình lông vũ mở Sandbox. Dùng thiết lập mặc định ở sân tập để gặp hai Husk. M đổi Sound. Nhấn F để bật hoặc tắt Auto-slash. Pause, Resume, Restart và Back to title đi qua các nút của bản gốc. Khi chuyển cửa sổ, game xóa trạng thái phím đang giữ và tạm dừng trận đấu.
+Trong bản Development 5.6.1 đóng gói, Enter trên Begin vào lượt thường. Nút hình lông vũ mở Sandbox. Dùng thiết lập mặc định ở sân tập để gặp hai Husk. M đổi Sound. Nhấn F để bật hoặc tắt Auto-slash. Pause, Resume, Restart và Back to title đi qua các nút của bản gốc. Khi chuyển cửa sổ, game xóa trạng thái phím đang giữ và tạm dừng trận đấu.
 
 UE quản lý vị trí, thao tác chiến đấu, trạng thái tạm dừng và tick. Cửa sổ hiển thị các số liệu do UE gửi, truyền lại lựa chọn và vị trí nhấn. Điều khiển chém và phóng kiếm bằng chuột tách khỏi các nút. Không ghi bảng xếp hạng. Kiếm Đường luôn không xếp hạng.
 
@@ -53,7 +53,7 @@ UE quản lý vị trí, thao tác chiến đấu, trạng thái tạm dừng v�
 
 Đã chạy cả hai đường trên Mac M4, UE 5.6.1, Metal, 1280 × 720. Mỗi lượt qua 28 bước và chụp năm màn hình. Tick khi tạm dừng giữ ở 269 với AppKit và 268 với controller cùng DOM. Kiểm tra lệnh nhấn và nhả trong sân tập. Đây là sự kiện mô phỏng. Chưa thử tay cầm thật, chưa xác nhận chất lượng âm thanh bằng phép thử này. Chạy nền có thể không nhận được sự kiện sẵn sàng của WebKit.
 
-Trong gói Mac 5.9.0, Begin và Restart cho chơi hai đợt Xuân. Sau đợt đầu, chọn một trong ba hoa sen hoặc chờ đếm ngược. Đợt hai có Wisp và phản đạn. Sau đợt hai, người chơi trải qua Độ Kiếp nếu đã đạt mốc thăng bậc. Bản thử dừng khi mây tan hoặc khi nhân vật tử trận. Có thể chơi lại hoặc về tiêu đề. Sandbox mặc định vẫn là trận tập hai Husk. Các mùa khác, biến thể sân tập, bảng xếp hạng trực tuyến và tính năng chưa hỗ trợ vẫn cần đối chiếu. Ảnh chụp cửa sổ còn khác cảnh web ở bầu trời, cây và phản chiếu.
+Trong gói Mac 5.9.0, Begin và Restart cho chơi hai đợt Xuân. Sau đợt đầu, chọn một trong ba hoa sen hoặc chờ đếm ngược. Đợt hai có Wisp và phản đạn. Sau đợt hai, người chơi trải qua Độ Kiếp nếu đã đạt mốc thăng bậc. Bản thử dừng khi mây tan hoặc khi nhân vật tử trận. Có thể chơi lại hoặc về tiêu đề. Sandbox mặc định vào ngay đợt Xuân đầu tiên với seed 321 như `rehearse()` của web. Bản thử cho chọn seed từ 1 đến 65535, kiếm tiêu chuẩn, ba thế kiếm, giữ hướng lướt và miễn sát thương. Chơi lại giữ nguyên thiết lập. Sân tập luôn không xếp hạng. Các mùa khác, cấu hình tập nâng cao, bảng xếp hạng trực tuyến và tính năng chưa hỗ trợ vẫn cần đối chiếu. Ảnh chụp cửa sổ còn khác cảnh web ở bầu trời, cây và phản chiếu.
 
 ### Đối chiếu ngay trong cửa sổ game trên Mac
 
