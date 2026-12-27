@@ -316,6 +316,9 @@ bool FPondMatch::DrawBlades(double Dt)
         Camera = {Flat * FMath::Sin(Yaw), 1.62 + 8.2 * FMath::Sin(0.075), Flat * FMath::Cos(Yaw)};
     }
     const FVector Bearer = FMath::Lerp(Prior, Position(Round.Hero.Pose), Alpha) * 0.01;
+    FVector Right, Up, Ahead;
+    Lens.Axes(DisplayAspect, Right, Up, Ahead);
+    const hk::PondDisplay::CameraAxes Axes{Source(Right), Source(Up), Source(Ahead)};
     const auto Formation = Intro ? hk::SwordFan::Layout::Peacock : Round.Pair->Fan.Current;
     FanView.Advance(Dt, Round.Hero.Facing, FMath::Atan2(Camera.X - Bearer.X, Camera.Z - Bearer.Y), Formation);
     for (const auto& Blade : Display)
@@ -330,6 +333,13 @@ bool FPondMatch::DrawBlades(double Dt)
         const auto Shown = FanView.Show(Blade.Slot, Home, Dt, Bearer.X, Bearer.Y, Source(At), Source(RawAxis));
         const FVector Axis = ComponentVector(Shown.Axis);
         auto& State = Flight[Blade.Slot];
+        const bool MayHide = Home || Blade.Phase == hk::BladePhase::Aim;
+        const bool Hides = !Intro && MayHide && std::any_of(Round.Foes.begin(), Round.Foes.end(),
+            [&](const auto& Foe) {
+                return Foe.Anim == hk::Gait::Windup &&
+                       Axes.Covers(Shown, {Foe.Pose.X, Foe.Y, Foe.Pose.Z}, Foe.Wisp ? 1.9 : 1.6, Foe.Radius);
+            });
+        State.Thin = hk::PondDisplay::Thin(State.Thin, Hides, MayHide, Dt);
         auto& From = State.Rotation;
         const auto Turn = FQuat::FindBetweenNormals(From.RotateVector(FVector::UpVector), Axis);
         const double Roll = FMath::Lerp(A.Roll, B.Roll, Alpha);

@@ -127,3 +127,9 @@ Hiệu ứng cuộn quanh kiếm nhường chỗ cho vòng báo đòn theo `src/
 `Sim/PondDisplay.h` dùng cách bày kiếm của `src/render/stage.ts`. Khổng Tước mở quạt hướng theo máy quay, Kim Chung giãn theo bán kính và Nhạn Hành tách hai cánh. Khi đổi thế liên tiếp, phần đang chuyển giữ độ pha của cả ba thế. Đường bay, vị trí va và góc quay dùng cho chiến đấu giữ nguyên.
 
 Đã so 2.880 mẫu hiển thị ở C++ và web, gồm vị trí, hướng mũi kiếm, tỷ lệ, góc nhìn và độ xoay lưỡi. Mỗi mẫu có 10 giá trị với dung sai 10⁻⁸. Bộ thử gồm phóng và thu kiếm, thay đổi góc máy, dừng khung và đổi thế khi lần chuyển trước chưa hoàn tất.
+
+### Lưỡi kiếm trước địch đang lấy đà
+
+Mỗi lưỡi kiếm ở vị trí chờ hoặc ngắm kiểm tra sáu điểm chiếu lên ảnh, theo `stage.ts`. Nếu kiếm che địch đang lấy đà, lớp thép và ánh cuộn quanh kiếm mờ dần. Kiếm đang bay lấy lại độ đậm nhanh hơn. Bộ so sánh dáng kiếm đã kiểm tra thêm giá trị thứ 11, độ mờ, cho cả 2.880 mẫu.
+
+Phần thép cần vật liệu `Generated/Surface/PondSteel` có tham số `PondThin`. Gói Editor ở `48c30a0` chưa có tham số này. Để tự tạo, chạy `python3 scripts/ue5/stage.py --install-preview` ở bản sao sạch chưa có `Content/Generated`. Không thay từng mesh, animation hoặc khớp xương. Trong bản Development, `-HonKiemMeasureVeil` ghi số khe vật liệu nhận giá trị tại mỗi lần kiếm mờ. Kiểm tra các dòng `Pond veil` trong log trước khi xác nhận.

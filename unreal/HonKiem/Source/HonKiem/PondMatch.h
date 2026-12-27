@@ -92,6 +92,7 @@ public:
     std::span<const hk::PondBlade> DrawnBlades() const;
     double TitleElapsed = 0;
     double Glare = 1;
+    double BladeVeil(int32 Slot) const { return Flight[Slot].Thin; }
     double TitleAge() const { return Title ? Title->Time : 0; }
     bool Advance(double Dt, double NowMs, bool Demo);
     void ResetInput();
@@ -105,6 +106,7 @@ private:
         int32 Id = 0;
         double Roll = 0;
         FQuat Rotation = FQuat::Identity;
+        double Thin = 0;
     } Flight[Capacity];
     FVector Prior = FVector::ZeroVector;
     double Facing = 0, ActionAge = 0, LastAlpha = 0;

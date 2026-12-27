@@ -35,6 +35,37 @@ struct PondDisplay
         return D > 0 ? Point3{V.X / D, V.Y / D, V.Z / D} : Point3{};
     }
 
+    struct CameraAxes
+    {
+        Point3 Right, Up, Ahead;
+
+        // stage.ts compares six points along the projected blade with the
+        // projected body. A foe nearer to the camera cannot be hidden by it.
+        bool Covers(const Shown& Blade, Point3 Feet, double Height, double Radius) const
+        {
+            const auto Dot = [](Point3 A, Point3 B) { return A.X * B.X + A.Y * B.Y + A.Z * B.Z; };
+            const Point3 Spot{Feet.X - Blade.Place.X, Feet.Y + Height * .5 - Blade.Place.Y, Feet.Z - Blade.Place.Z};
+            if (Dot(Spot, Ahead) < 0) return false;
+            const double X = Dot(Spot, Right), Y = Dot(Spot, Up);
+            const double DX = Dot(Blade.Axis, Right) * (1.5 * Blade.Scale);
+            const double DY = Dot(Blade.Axis, Up) * (1.5 * Blade.Scale);
+            const double Half = Height * .5 * Up.Y;
+            for (int I = 1; I <= 6; ++I)
+            {
+                const double T = I / 6.;
+                const double Gap = std::hypot(X - DX * T, std::max(0., std::abs(Y - DY * T) - Half));
+                if (Gap < .24 * Blade.Scale + Radius * .6) return true;
+            }
+            return false;
+        }
+    };
+
+    static double Thin(double Last, bool Hides, bool MayHide, double Dt)
+    {
+        const double Value = Last + ((Hides ? .67 : 0.) - Last) * (1 - std::exp(-(Hides || !MayHide ? 14. : 3.5) * Dt));
+        return Value < .004 ? 0 : Value;
+    }
+
     // Signed visual roll in the source basis. The UE component frame reverses handedness.
     double Settle(const Shown& View, Point3 Edge, Point3 Eye, double Sway, double Dt) const
     {

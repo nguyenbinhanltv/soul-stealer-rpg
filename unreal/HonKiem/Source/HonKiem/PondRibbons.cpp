@@ -164,7 +164,7 @@ void FPondRibbons::DrawCoils(const FPondMatch& Match, hk::Point3 Camera, double 
         const auto Dye = FLinearColor::FromSRGBColor(Blade.Kind == hk::BladeKind::Slash ? FColor(220,236,255) :
             Blue ? FColor(91,155,255) : FColor(47,208,140));
         const double Age = Match.Intro ? Match.TitleAge() : Blade.PhaseTime;
-        hk::BladeCoils::Show(Blade.Id, Blade.Kind, Blade.Tier, Aim, Age, Time, Calm, 0, Match.Glare == 0,
+        hk::BladeCoils::Show(Blade.Id, Blade.Kind, Blade.Tier, Aim, Age, Time, Calm, Match.BladeVeil(Blade.Slot), Match.Glare == 0,
             {Grip.X, Grip.Z, Grip.Y}, {Axis.X, Axis.Z, Axis.Y}, Camera, Tips[Form] * Pose.GetScale3D().X,
             [&](int32 Step, const hk::BladeCoils::Rung& R) {
                 const auto Tint = (Blue ? FMath::Lerp(Dye, Violet, float(R.Age)) : Dye) * float(R.Strength);
