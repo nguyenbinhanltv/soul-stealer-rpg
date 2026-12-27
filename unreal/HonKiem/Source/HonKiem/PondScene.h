@@ -19,6 +19,7 @@ class APondScene : public AActor
 public:
     APondScene();
     static bool Requested();
+    bool AcceptsInput() const { return Match.IsValid() && !bRoundCapture; }
     FPondMatch* GetMatch() const { return Match.Get(); }
     FVector WorldPoint(const FVector& Local) const;
     virtual void BeginPlay() override;

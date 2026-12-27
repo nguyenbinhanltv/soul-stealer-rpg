@@ -1,5 +1,6 @@
 #include "HonKiemProbe.h"
 #include "PondScene.h"
+#include "PondController.h"
 #include "Engine/World.h"
 
 #include "DynamicRHI.h"
@@ -17,6 +18,7 @@ IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, HonKiem, "HonKiem");
 AHonKiemProbeMode::AHonKiemProbeMode()
 {
     DefaultPawnClass = nullptr;
+    if (APondScene::Requested()) PlayerControllerClass = APondController::StaticClass();
     HUDClass = APondScene::Requested() ? AHUD::StaticClass() : AHonKiemProbeHUD::StaticClass();
 }
 
