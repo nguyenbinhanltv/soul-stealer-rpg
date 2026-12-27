@@ -31,7 +31,8 @@ def build(chunks, noise):
         return obj
 
     def pin(src, target, key):
-        require(M.connect_material_expressions(src, '', target, key), 'connection ' + key)
+        expr, channel = src if isinstance(src, tuple) else (src, '')
+        require(M.connect_material_expressions(expr, channel, target, key), 'connection ' + key)
 
     def output(src, prop):
         require(M.connect_material_property(src, '', getattr(u.MaterialProperty, 'MP_' + prop)), prop)
@@ -91,6 +92,10 @@ return Tint * hemi / 3.14159265 + float3(1.,.58408,.70110) * edge * .34 + Glow;
     output(fill, 'EMISSIVE_COLOR')
     # Distance from the camera to the chest sets the diameter of the see-through
     # area. Test projected depth before thinning; the reflection is below water.
+    # The projected chest is shared by the entire grove. Keeping it in
+    # primitive data leaves TEXCOORD4 free for UE 5.9's lightmap density pass.
+    projection = node('VectorParameter', -1670, 1170, parameter_name='ChestProjection',
+                      use_custom_primitive_data=True, primitive_data_index=0)
     mask = shader("""
 if (Cut.x < 0. || World.z < -16.) return 0.;
 float3 p = World.xzy * .01;
@@ -105,7 +110,7 @@ if (Eye.z > 0. && Sight.z > 0.) {
 }
 return 1.;
 """, -465, -80, True, World=position, Cut=cut, State=properties, Eye=node('CameraPositionWS', -1220, 72),
-                  Sight=vary(attribute(17), 1390), Aspect=vary(attribute(20, True), 1770),
+                  Sight=projection, Aspect=(projection, 'A'),
                   Field=node('TextureObject', -1400, 525, texture=noise))
     output(mask, 'OPACITY_MASK')
     M.recompile_material(mat)

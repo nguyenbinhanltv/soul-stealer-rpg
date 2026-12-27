@@ -1,6 +1,6 @@
 # U02 · Thử công cụ và đóng gói
 
-**U02 đã có bằng chứng chạy trên Mac. Còn thiếu Win64, Android và iOS.** Máy thử là Apple M4, 16 GiB, macOS 15.1 (24B2083) arm64, Metal 3. Đã cài Unreal Engine **5.6.1**, CL 44394996, bản Core từ Epic Games Launcher trên Mac. Dùng bản vá này cho các phép thử hiện tại. Chưa cài phần mở rộng Android và iOS. Không dùng bản mẫu PortLab để xác nhận khả năng đóng gói.
+**U02 đã có bằng chứng chạy trên Mac. Còn thiếu Win64, Android và iOS.** Máy thử là Apple M4, 16 GiB, macOS 15.1 (24B2083) arm64, Metal 3. Dự án dùng Unreal Engine **5.9.0**, CL 61469031, bản Core từ Epic Games Launcher. Trên Mac đặt `export UE_ROOT="/Users/Shared/Epic Games/UE_5.9"`. Turnkey báo Mac hợp lệ với Xcode 16.2. Đã build HonKiemEditor cho arm64 và chạy hai bài UE Automation `HonKiem.School.Backup`, `HonKiem.School.Slots`. Chưa cài phần mở rộng Android và iOS. Không dùng bản mẫu PortLab để xác nhận khả năng đóng gói.
 
 | Đích theo ưu tiên | Kết quả trên máy này |
 |---|---|
@@ -11,7 +11,7 @@
 
 `LC_ALL=C bash scripts/ue5/apple/probe.sh` tạo kết quả trong `artifacts/ue5/u02/`. Phép thử SDK độc lập này không xác minh trục trong UE, rig hoặc hiệu năng trò chơi. `python3 -m unittest discover -s scripts/ue5` chạy kiểm thử gọi lệnh với tiến trình giả. CI cũng thử chương trình C++ độc lập bằng MSVC, Clang và liên kết chéo cho Android arm64. Các công việc này không đóng gói UE.
 
-## Mac arm64 · Development
+## Mốc U02 ban đầu · Mac arm64 · UE 5.6.1 CL 44394996
 
 Ở commit `ed61fcaa79540fe69a8a78df87b87f8b6bff529c` đã chạy Turnkey, biên dịch HonKiemEditor và HonKiem bằng UBT, cook bản đồ `/Engine/Maps/Entry`, stage, đóng gói và lưu `archive/HonKiem.app`. Lần cook dùng 439 gói, tổng kết 0 lỗi và 0 cảnh báo. AutomationTool thoát mã 0. Ứng dụng dùng Metal, ký ad hoc cho máy thử. `codesign --verify --deep --strict` đã đạt. Không có chứng chỉ phát hành, notarization hay phép đo trên M1.
 

@@ -28,6 +28,11 @@ class StageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'unexpected removal'):
             stage.changes(dict(plan, assets=plan['assets'][:-1]), plan)
 
+    def test_changed_interchange_pipeline_requires_fresh_import(self):
+        current = stage.plan(self.manifest)
+        previous = dict(current, recipe='interchange-glb-3')
+        self.assertEqual(stage.changes(current, previous), dict.fromkeys(stage.IDS, 'change'))
+
     def test_sword_atlas(self):
         recipe = stage.plan(self.manifest, with_blades=True)
         swords = recipe['assets'][-1]

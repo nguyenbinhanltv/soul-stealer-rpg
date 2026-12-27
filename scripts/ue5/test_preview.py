@@ -2,7 +2,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from preview import digest, package_name, publish
+from preview import digest, package_name, publish, source_name
 
 
 class PreviewTests(unittest.TestCase):
@@ -12,6 +12,18 @@ class PreviewTests(unittest.TestCase):
         for path in ['husk/../a.a', 'husk/x.a', 'husk/husk:a.a', 'other/a.a', 'husk//a.a']:
             with self.subTest(path=path), self.assertRaises(ValueError):
                 package_name('husk', '/Game/Generated/' + path)
+
+    def test_root_suffix_only_maps_the_original_skinned_node(self):
+        for name in ['ronin', 'husk', 'wisp']:
+            body = name + '_body'
+            asset = dict(id=name, meshes=[body, 'sword'], bounds={'sword': []}, joints=['root', 'hips'])
+            row = dict(kind='SkeletalMesh', path=f'/Game/{body}_root.{body}_root')
+            self.assertEqual(source_name(asset, row), body)
+            for changed in [dict(joints=['hips']), dict(meshes=[body, 'other']), dict(bounds={body: []})]:
+                self.assertEqual(source_name({**asset, **changed}, row), body + '_root')
+            for kind in ['AnimSequence', 'StaticMesh', 'Texture2D']:
+                self.assertEqual(source_name(asset, dict(row, kind=kind)), body + '_root')
+            self.assertEqual(source_name(asset, dict(row, path='/Game/other.other_root')), 'other_root')
 
     def test_publish_isolated(self):
         with tempfile.TemporaryDirectory() as root:

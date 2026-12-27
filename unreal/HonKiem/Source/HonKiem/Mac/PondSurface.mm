@@ -158,9 +158,14 @@ public:
 
 TSharedPtr<FPondSurface> FPondSurface::Open(UGameViewportClient* Viewport, bool bProbe)
 {
-    if (!Viewport || !Viewport->GetWindow()) return {};
-    auto Native = Viewport->GetWindow()->GetNativeWindow();
-    if (!Native || !Native->GetOSWindowHandle()) return {};
+    const auto Frame = Viewport ? Viewport->GetWindow() : TSharedPtr<SWindow>();
+    const auto Native = Frame ? Frame->GetNativeWindow() : TSharedPtr<FGenericWindow>();
+    if (!Native || !Native->GetOSWindowHandle())
+    {
+        UE_LOG(LogTemp, Error, TEXT("Pond UI window unavailable: viewport %d frame %d native %d"),
+               int(Viewport != nullptr), int(Frame.IsValid()), int(Native.IsValid()));
+        return {};
+    }
     NSWindow* Window = (__bridge NSWindow*)Native->GetOSWindowHandle();
     FString Source;
     const auto File = FPaths::ProjectContentDir() / TEXT("PondUI/Interface.html");
@@ -173,7 +178,11 @@ TSharedPtr<FPondSurface> FPondSurface::Open(UGameViewportClient* Viewport, bool 
     NSString* Html = [NSString stringWithUTF8String:TCHAR_TO_UTF8(*Source)];
     MainThreadCall(^{
         NSView* Content = Window.contentView;
-        if (!Content) return;
+        if (!Content)
+        {
+            UE_LOG(LogTemp, Error, TEXT("Pond UI viewport has no Cocoa content view"));
+            return;
+        }
         HKPondHost* Target = [[HKPondHost alloc] init];
         Result->Host = Target;
         Target->Messages = Result->Messages;

@@ -44,7 +44,7 @@ Các thử nghiệm dùng thao tác nhấn ngắn trong Khổng Tước, chưa b
 
 ## Chạy trận trong Unreal
 
-Với UE 5.6.1 đã đặt `UE_ROOT`, dùng một worktree sạch có các gói web theo lockfile. Tạo nội dung từ nguồn đã khóa. Cần Node 24, pnpm, dwebp, ffmpeg và môi trường Python có FontTools và Brotli. Ví dụ trên Mac, từ thư mục gốc của repo, sau khi đã cài gói web.
+Với UE 5.9.0 đã đặt `UE_ROOT`, dùng một worktree sạch có các gói web theo lockfile. Tạo nội dung từ nguồn đã khóa. Cần Node 24, pnpm, dwebp, ffmpeg và môi trường Python có FontTools và Brotli. Ví dụ trên Mac, từ thư mục gốc của repo, sau khi đã cài gói web.
 
 ```sh
 python3 scripts/ue5/stage.py --install-preview

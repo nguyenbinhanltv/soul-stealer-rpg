@@ -16,7 +16,7 @@ OUT = ROOT / 'artifacts/ue5/u03'
 SOURCE = ROOT / 'public/assets'
 REVISION = '09d97f40b903b91ea73883817802f3e9f656b5d9'
 IDS = ('ronin', 'husk', 'diorama', 'props', 'bell')
-RECIPE = 'interchange-glb-3'
+RECIPE = 'interchange-glb-4'
 
 
 def unique(pairs):
@@ -161,8 +161,12 @@ def run_job(folder, engine, script, label, *, audio=False):
     shutil.copyfile(version, folder / 'Build.version')
     job = ROOT / 'scripts/ue5' / script
     sound = ['-AllowCommandletAudio', '-AudioMixer', '-UseNullAudioBackend'] if audio else ['-NoSound']
+    # UE 5.9 requires a working renderer for MaterialEditingLibrary.recompile_material.
+    # Importing meshes, measuring poses and baking audio still work headlessly.
+    headless = script in {'editor_glb.py', 'editor_measure.py', 'editor_effects.py', 'editor_pieces.py'}
+    rendering = '-NullRHI' if headless else '-AllowCommandletRendering'
     command = [str(editor), str(folder / 'PondProbe.uproject'), '-run=pythonscript',
-               f'-script={job}', '-Unattended', '-NoSplash', *sound, '-NullRHI', '-NoP4',
+               f'-script={job}', '-Unattended', '-NoSplash', *sound, rendering, '-NoP4',
                '-ini:Engine:[DevOptions.Shaders]:NumUnusedShaderCompilingThreads=8',
                '-stdout', '-FullStdOutLogOutput', f'-abslog={folder / (label + ".editor.log")}']
     with (folder / (label + '.log')).open('wb') as log:

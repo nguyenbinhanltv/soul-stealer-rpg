@@ -46,7 +46,7 @@ bool FPondBambooView::Setup(AActor* Owner, USceneComponent* Arena)
         Batch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         Batch->SetGenerateOverlapEvents(false);
         Batch->SetCanEverAffectNavigation(false);
-        Batch->SetNumCustomDataFloats(Whole ? 21 : 3);
+        Batch->SetNumCustomDataFloats(Whole ? 17 : 3);
         Batch->SetBoundsScale(Whole ? 1.6f : 1.f);
         Batch->RegisterComponent();
         return Batch->IsRegistered() ? Batch : nullptr;
@@ -63,6 +63,8 @@ void FPondBambooView::Draw(UInstancedStaticMeshComponent* Mesh, const std::vecto
     const bool Resize = Count != Mesh->GetInstanceCount();
     if (Resize) Mesh->ClearInstances();
     if (Parts.empty()) return;
+    if (Mesh == Canes)
+        Mesh->SetCustomPrimitiveDataVector4f(0, FVector4f(FVector3f(Sight), float(Aspect)));
     Instances.Reset(Count);
     for (const auto& P : Parts)
     {
@@ -84,8 +86,7 @@ void FPondBambooView::Draw(UInstancedStaticMeshComponent* Mesh, const std::vecto
             float(P.Bend.X), float(P.Bend.Y), float(P.Bend.Z),
             float(P.Gone), float(P.Broken), float(P.Opens), float(P.Heat),
             float(P.Tint.X), float(P.Tint.Y), float(P.Tint.Z),
-            float(Art.Wind), float(Time), float(P.Foot.X * .7 + P.Foot.Z * .9),
-            float(Sight.X), float(Sight.Y), float(Sight.Z), float(Aspect)};
+            float(Art.Wind), float(Time), float(P.Foot.X * .7 + P.Foot.Z * .9)};
         const float White[] = {1, 1, 1};
         if (Mesh == Canes) Mesh->SetCustomData(I, MakeArrayView(Data), false);
         else Mesh->SetCustomData(I, MakeArrayView(White), false);

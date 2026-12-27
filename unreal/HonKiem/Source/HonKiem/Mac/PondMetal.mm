@@ -1,5 +1,6 @@
 #include "CoreTypes.h"
 #if PLATFORM_MAC && !UE_BUILD_SHIPPING
+#include "Mac/MacSystemIncludes.h"
 #import <Metal/Metal.h>
 
 // The active adapter is unambiguous on a single-GPU Mac. On multi-GPU

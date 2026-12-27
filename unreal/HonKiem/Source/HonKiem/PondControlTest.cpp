@@ -200,7 +200,8 @@ bool APondController::TestTouch(FPondMatch& Game)
     UI.Arrange(1740, 780, 100, 21, 62, 44);
     const auto Device = IPlatformInputDeviceMapper::Get().GetDefaultInputDevice();
     auto Send = [&](uint32 Id, ETouchType::Type Type, FVector2D At) {
-        InputTouch(Device, Id, Type, At, Type == ETouchType::Ended ? 0 : 1, 0, 0);
+        InputTouch(FTouchId(Device, static_cast<ETouchIndex::Type>(Id)), Type, At,
+                   Type == ETouchType::Ended ? 0 : 1, 0);
     };
     auto Sample = [&]() {
         return Game.Keys.Sample(Game.Axis, Game.Held, FPlatformTime::Seconds() * 1000.0);
@@ -218,6 +219,18 @@ bool APondController::TestTouch(FPondMatch& Game)
             ++Count;
         }
     }
+    // The same contact index on two touch devices must not release both held actions.
+    const auto OtherDevice = FInputDeviceId::CreateFromInternalId(Device.GetId() == 7 ? 8 : 7);
+    const FTouchId Second(OtherDevice, ETouchIndex::Touch1);
+    Send(0, ETouchType::Began, UI.Buttons[2].At);
+    InputTouch(Second, ETouchType::Began, UI.Buttons[3].At, 1, 0);
+    if (UI.Held.Num() != 2 || Sample().Keys != (hk::Dash | hk::DashHeld | hk::Volley | hk::VolleyHeld)) return false;
+    Send(0, ETouchType::Ended, UI.Buttons[2].At);
+    if (Sample().Keys != hk::VolleyHeld || !UI.Held.Contains(Second)) return false;
+    InputTouch(Second, ETouchType::Ended, UI.Buttons[3].At, 0, 0);
+    if (!UI.Held.IsEmpty() || Sample().Keys) return false;
+    UE_LOG(LogTemp, Display, TEXT("Pond touch duplicate index on distinct devices passed"));
+
     const FVector2D Start(332, 491);
     Send(3, ETouchType::Began, Start);
     Send(3, ETouchType::Moved, Start + FVector2D(6 * UI.Scale, 0));

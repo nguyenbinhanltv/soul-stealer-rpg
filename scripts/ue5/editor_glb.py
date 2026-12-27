@@ -4,8 +4,11 @@ import json
 import math
 import os
 from pathlib import Path
+import runpy
 
 import unreal
+
+source_name = runpy.run_path(str(Path(__file__).with_name('preview.py')))['source_name']
 
 
 def save_report(folder, report):
@@ -19,7 +22,7 @@ def configure():
                                        '/Game/Settings/HonKiemGLTF')
     pipeline.set_editor_property('use_source_name_for_asset', False)
     common = pipeline.get_editor_property('common_meshes_properties')
-    common.set_editor_property('auto_detect_mesh_type', False)
+    common.set_editor_property('convert_statics_with_animated_transform_to_skeletals', False)
     common.set_editor_property('bake_meshes', False)
     common.set_editor_property('bake_pivot_meshes', False)
     common.set_editor_property('recompute_normals', False)
@@ -156,8 +159,8 @@ def load_asset(folder, asset, result, params, source_keys):
     if kinds.count('StaticMesh') + kinds.count('SkeletalMesh') != len(asset['meshes']):
         result['errors'].append('mesh count mismatch')
     for name in asset['meshes']:
-        matches = [k for k, v in assets.items() if v.get_class().get_name() in ('StaticMesh', 'SkeletalMesh')
-                   and v.get_name() == name]
+        matches = [row for row in result['objects'] if row['kind'] in ('StaticMesh', 'SkeletalMesh')
+                   and source_name(asset, row) == name]
         if len(matches) != 1:
             result['errors'].append('missing or ambiguous mesh ' + name)
     for clip, duration in asset['clips'].items():
