@@ -286,6 +286,7 @@ void APondScene::CalcCamera(float DeltaTime, FMinimalViewInfo& View)
     Settings.AutoExposureBias = -0.48f;
     Settings.bOverride_MotionBlurAmount = true;
     Settings.MotionBlurAmount = 0;
+    Reflect(View, W, H);
 }
 
 // Asset loads can finish before Metal has a drawable proxy. Keep tick zero and

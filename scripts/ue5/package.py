@@ -149,6 +149,11 @@ def main():
             run('sky', sys.executable, 'scripts/ue5/sky.py', '--engine', str(engine.parent), '--install')
         if not (sky / 'PondHorizon.uasset').is_file():
             sys.exit(f'Incomplete PondSky at {sky}')
+        mirror = content / 'PondMirror'
+        if not mirror.exists():
+            run('mirror', sys.executable, 'scripts/ue5/mirror.py', '--engine', str(engine.parent), '--install')
+        if not (mirror / 'PondReflection.uasset').is_file():
+            sys.exit(f'Incomplete PondMirror at {mirror}')
     if args.package and args.target == 'Mac':
         run('interface', 'node', 'scripts/ue5/interface.mjs', '--install')
     limit = [f'-MaxParallelActions={args.jobs}'] if args.jobs else []
