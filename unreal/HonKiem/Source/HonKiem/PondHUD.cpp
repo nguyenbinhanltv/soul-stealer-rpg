@@ -165,6 +165,13 @@ void APondHUD::DrawHUD()
     Top = FMath::Max(Pad.Top, 32 * Unit);
     Bottom = Height - FMath::Max(Pad.Bottom, 32 * Unit);
     Middle = (Left + Right) * 0.5f;
+    if (Scene->IsPreparing())
+    {
+        DrawRect(Ink, 0, 0, Width, Height);
+        Label(TEXT("Hồn Kiếm"), Middle, Height * 0.5f - 59 * Unit, 56, Paper, true, true);
+        Label(TEXT("Đang mở sân hồ…"), Middle, Height * 0.5f + 36 * Unit, 18, Paper, false, true);
+        return;
+    }
     if (Match->Paused || (Match->Round.State != hk::RoundState::Playing && Match->EndSeconds > 0.45))
         Menu(*Match);
     else
