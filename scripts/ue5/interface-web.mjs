@@ -80,7 +80,7 @@ async function chromiumReference() {
     await page.waitForTimeout(delay);
     const data = await page.evaluate(() => {
       const hud = window.__HON_KIEM__.hud.get();
-      const elements = [...document.querySelectorAll('.ui h1,.ui h2,.ui button,.ui .controls,.ui .title__sub,.ui [role=group]')];
+      const elements = [...document.querySelectorAll('.ui h1,.ui h2,.ui button,.ui .controls,.ui .title__sub,.ui [role=group],.picture__bar .picture__said,.picture__bar .picture__hints')];
       return { screen: hud.screen, size: [innerWidth, innerHeight], buttons: elements.filter(e => e.offsetWidth).map(e => {
         const r = e.getBoundingClientRect();
         const s = getComputedStyle(e);
@@ -119,6 +119,19 @@ async function chromiumReference() {
   await shoot('playing', 2500);
   await page.keyboard.press('Escape');
   await shoot('paused');
+  await page.keyboard.press('KeyV');
+  await page.waitForFunction(() => window.__HON_KIEM__.hud.get().screen === 'picture');
+  await shoot('picture');
+  const bar = page.locator('.picture__bar');
+  await bar.getByLabel('Woodblock print', { exact: true }).click();
+  await shoot('print');
+  const [png] = await Promise.all([page.waitForEvent('download'),
+    bar.getByRole('button', { name: 'Save picture', exact: true }).click()]);
+  assert.equal(await png.failure(), null);
+  await bar.getByText('Saved', { exact: true }).waitFor();
+  await shoot('picture-saved');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => window.__HON_KIEM__.hud.get().screen === 'paused');
   await page.getByRole('button', { name: 'Back to title' }).click();
   await page.waitForFunction(() => window.__HON_KIEM__.hud.get().screen === 'title');
   for (const [width, height] of [[960,720],[1680,720],[1920,1080]]) {

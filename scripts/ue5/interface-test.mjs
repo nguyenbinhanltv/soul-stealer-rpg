@@ -38,7 +38,7 @@ try {
   async function compare(name) {
     await page.waitForTimeout(name === 'title' ? 1760 : 980);
     const buttons = await page.evaluate(() => {
-      const selector = '.ui h1,.ui h2,.ui button,.ui .controls,.ui .title__sub,.ui [role=group]';
+      const selector = '.ui h1,.ui h2,.ui button,.ui .controls,.ui .title__sub,.ui [role=group],.picture__bar .picture__said,.picture__bar .picture__hints';
       return [...document.querySelectorAll(selector)].filter(e => e.offsetWidth).map(e => {
         const r = e.getBoundingClientRect(), s = getComputedStyle(e);
         return { name: e.getAttribute('aria-label') || e.innerText, tag: e.tagName, classes: e.className,
@@ -152,8 +152,12 @@ try {
   await update({ screen: 'picture' });
   const bar = page.locator('.picture__bar');
   await bar.waitFor();
+  // Older eight-screen baselines predate Picture. Still exercise its controls below.
+  const withPictures = !baseline || !!baseline.screens.picture;
+  if (withPictures) await compare('picture');
   await bar.getByLabel('Woodblock print', { exact: true }).click();
   assert.deepEqual(await commands(), [{ action: 'paint', value: 'print' }]);
+  if (withPictures) await compare('print');
   for (const [press, kind] of [['left', 'turn'], ['right', 'drift']]) {
     await page.mouse.move(500, 240);
     await page.mouse.down({ button: press });
@@ -181,6 +185,7 @@ try {
   assert.equal(await bar.getByRole('status').textContent(), '');
   await page.evaluate(i => window.honkiem.printed(i, true), shot.ticket);
   await bar.getByText('Saved', { exact: true }).waitFor();
+  if (withPictures) await compare('picture-saved');
   await bar.getByLabel('As it is', { exact: true }).click();
   assert.deepEqual(await commands(), [{ action: 'paint', value: 'plain' }]);
   await key('Escape');
