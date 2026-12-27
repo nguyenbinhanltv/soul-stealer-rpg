@@ -8,6 +8,7 @@ class UAnimSequence;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class FPondPose;
+class FPondMatch;
 class FJsonObject;
 
 UCLASS()
@@ -18,6 +19,8 @@ class APondScene : public AActor
 public:
     APondScene();
     static bool Requested();
+    FPondMatch* GetMatch() const { return Match.Get(); }
+    FVector WorldPoint(const FVector& Local) const;
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaSeconds) override;
     virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& View) override;
@@ -41,6 +44,13 @@ private:
     UPROPERTY()
     TArray<TObjectPtr<UPointLightComponent>> Lights;
 
+    TSharedPtr<FPondMatch> Match;
+    TSharedPtr<FPondPose> SecondHusk;
+    bool SetupMatch(const TSharedPtr<FJsonObject>& Objects);
+    void RunMatch(double Dt);
+    bool bRoundCapture = false;
+    int32 TestRound = 0;
+    int32 SavedTick = 0;
     TSharedPtr<FPondPose> HeroPose;
     TSharedPtr<FPondPose> HuskPose;
     double IdleSeconds = 0;

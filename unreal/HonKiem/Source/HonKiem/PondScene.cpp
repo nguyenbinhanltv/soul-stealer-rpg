@@ -1,5 +1,6 @@
 #include "PondScene.h"
 #include "PondPose.h"
+#include "PondMatch.h"
 
 #include "Animation/AnimSequence.h"
 #if WITH_EDITOR
@@ -58,7 +59,9 @@ APondScene::APondScene()
 
 bool APondScene::Requested()
 {
-    return FParse::Param(FCommandLine::Get(), TEXT("HonKiemPond")) ||
+    return FParse::Param(FCommandLine::Get(), TEXT("HonKiemPlay")) ||
+           FParse::Param(FCommandLine::Get(), TEXT("HonKiemRoundCapture")) ||
+           FParse::Param(FCommandLine::Get(), TEXT("HonKiemPond")) ||
            FParse::Param(FCommandLine::Get(), TEXT("HonKiemPoseCapture")) ||
            FParse::Param(FCommandLine::Get(), TEXT("HonKiemPondCapture"));
 }
@@ -154,7 +157,9 @@ bool APondScene::LoadPond()
             return false;
         }
     }
-    return Parts.Num() == 43 && Spring(Scene);
+    if (Parts.Num() != 43 || !Spring(Scene)) return false;
+    return !(bRoundCapture || FParse::Param(FCommandLine::Get(), TEXT("HonKiemPlay"))) ||
+        SetupMatch(Objects);
 }
 
 void APondScene::Illuminate(FVector Towards, FColor Color, float Intensity, bool Shadows)
@@ -165,6 +170,7 @@ void APondScene::Illuminate(FVector Towards, FColor Color, float Intensity, bool
     Light->SetRelativeRotation((-Towards).Rotation());
     Light->SetLightColor(FLinearColor::FromSRGBColor(Color));
     Light->SetIntensity(Intensity);
+    Light->SetForwardShadingPriority(Shadows ? 1 : 0);
     Light->SetCastShadows(Shadows);
     Light->RegisterComponent();
 }
@@ -172,7 +178,10 @@ void APondScene::Illuminate(FVector Towards, FColor Color, float Intensity, bool
 void APondScene::BeginPlay()
 {
     Super::BeginPlay();
-    bCapture = FParse::Param(FCommandLine::Get(), TEXT("HonKiemPondCapture")) ||
+#if !UE_BUILD_SHIPPING
+    bRoundCapture = FParse::Param(FCommandLine::Get(), TEXT("HonKiemRoundCapture"));
+#endif
+    bCapture = bRoundCapture || FParse::Param(FCommandLine::Get(), TEXT("HonKiemPondCapture")) ||
                FParse::Param(FCommandLine::Get(), TEXT("HonKiemPoseCapture"));
     auto* Controller = GetWorld()->GetFirstPlayerController();
     if (!LoadPond() || !Controller)
@@ -182,7 +191,7 @@ void APondScene::BeginPlay()
         if (bCapture) FPlatformMisc::RequestExitWithStatus(false, 1);
         return;
     }
-    Parts[TEXT("husk")]->SetRelativeLocation(FVector(178, -185, 0));
+    if (!Match) Parts[TEXT("husk")]->SetRelativeLocation(FVector(178, -185, 0));
     Illuminate(FVector(5, 6, 11), FColor(255, 220, 202), 3.1f, true);
     Illuminate(FVector(-5, -6, 6), FColor(157, 184, 218), 1.0f, false);
     Controller->SetViewTarget(this);
@@ -194,7 +203,7 @@ void APondScene::CalcCamera(float DeltaTime, FMinimalViewInfo& View)
     int32 W = 0, H = 0;
     if (auto* Controller = GetWorld()->GetFirstPlayerController()) Controller->GetViewportSize(W, H);
     const double Aspect = H > 0 ? static_cast<double>(W) / H : 16.0 / 9.0;
-    const FVector Focus(0, 0, 90);
+    const FVector Focus = WorldPoint(Match ? Match->ActorLocation : FVector::ZeroVector) + FVector(0, 0, 90);
     View.Location = Focus + FVector(FMath::Cos(0.82), 0, FMath::Sin(0.82)) * 1850;
     View.Rotation = (Focus - View.Location).Rotation();
     View.FOV = static_cast<float>(2 * FMath::RadiansToDegrees(FMath::Atan(Aspect * FMath::Tan(UE_DOUBLE_PI / 12))));
@@ -215,6 +224,19 @@ void APondScene::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     Flicker(GetWorld()->GetTimeSeconds());
+    if (Match)
+    {
+#if WITH_EDITOR
+        if (bRoundCapture && (FAssetCompilingManager::Get().GetNumRemainingAssets() ||
+            (GShaderCompilingManager && GShaderCompilingManager->IsCompiling())))
+        {
+            Frames = 0;
+            return;
+        }
+#endif
+        if (!bRoundCapture || ++Frames >= 90) RunMatch(DeltaSeconds);
+        return;
+    }
     IdleSeconds += DeltaSeconds;
     for (auto* Body : { HeroPose.Get(), HuskPose.Get() })
     {
