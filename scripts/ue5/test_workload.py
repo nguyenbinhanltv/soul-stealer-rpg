@@ -31,6 +31,7 @@ class WorkloadChecks(unittest.TestCase):
         self.rows[0][2] = 90
         result = self.report()
         self.assertTrue(result['smoke_only'])
+        self.assertIsNone(result['final_120_s'])
         self.assertEqual(result['measured_frames'], 360)
         self.assertEqual(result['game_p95_ms'], 2)
         self.assertEqual(result['frames_over_100_ms'], 0)
@@ -45,6 +46,22 @@ class WorkloadChecks(unittest.TestCase):
         self.rows.pop()
         with self.assertRaisesRegex(ValueError, 'truncated'):
             self.report()
+
+    def test_final_window_and_warmup_are_disjoint(self):
+        # 7200 intervals of 100 ms. Move 20 ms from one interval to its neighbour.
+        self.rows = [[i / 10, 100, 2, 5, 0, 120, 1800, 0, min(i, 268), int(i == 42),
+                      1920, 1080, 1024, 256, 0] for i in range(7200)]
+        for index in [10, 1300, 6000]:
+            self.rows[index][1] += 20
+            self.rows[index + 1][0] += .02
+            self.rows[index + 1][1] -= 20
+        result = self.report(self.log.replace('2 run 36', '120 run 600').replace('frames 380', 'frames 7200')
+                             + '\nAudio Buffer Underrun')
+        self.assertFalse(result['smoke_only'])
+        self.assertEqual(result['warmup_frames_over_100_ms'], 1)
+        self.assertEqual(result['frames_over_100_ms'], 2)
+        self.assertEqual(result['final_120_s']['frames_over_100_ms'], 1)
+        self.assertEqual(result['audio_underrun_messages'], 1)
 
     def test_bad_sample(self):
         for column, value in [(0, .05), (1, 0), (4, 'NaN'), (8, 26), (9, 1), (10, 1600)]:

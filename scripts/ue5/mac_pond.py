@@ -23,6 +23,14 @@ PROFILE = [
 ]
 
 
+def digest_file(path):
+    digest = hashlib.sha256()
+    with path.open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def launch(mode):
     args = ['-windowed', '-NoSplash', '-NoP4']
     profile = PROFILE.copy()
@@ -59,8 +67,7 @@ def run(root, mode, diagnostics):
     dest = Path(tempfile.mkdtemp(dir=root, prefix=mode + '-'))
     print('Output', dest, flush=True)
     start = datetime.now(timezone.utc).isoformat()
-    with binary.open('rb') as stream:
-        digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+    digest = digest_file(binary)
     (dest / 'run.json').write_text(json.dumps({'binary': digest, 'start': start,
         'mode': mode, 'args': args}, indent=2) + '\n', encoding='utf-8')
     log = dest / 'pond.stdout'
