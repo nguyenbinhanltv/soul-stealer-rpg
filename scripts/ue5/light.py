@@ -38,15 +38,16 @@ def style(key, row):
     rim = {'M_Wood': .35, 'M_Leaf': .4}.get(name, .3)
     lamp = .3 if key == 'props' and name == 'M_Stone' else 1
     glow = row.get('extensions', {}).get('KHR_materials_emissive_strength', {}).get('emissiveStrength', 0)
-    fire = key in ('husk', 'ronin') and name == 'M_Glow'
+    fire = key in ('husk', 'wisp', 'ronin') and name == 'M_Glow'
     if key == 'ronin':
         rim = HERO.get(name, 1.15)
-    if key == 'husk':
-        rim = 0 if fire else .85
+    if key in ('husk', 'wisp'):
+        parent = 'PondShade'
+        rim = 0 if fire else (.88 if key == 'wisp' and name == 'M_Cloth' else .85)
     if key == 'blades':
         rim = {'M_Silver': .75, 'M_Cloth': .2}.get(name, .45)
         rough, metal = WEAPONS.get(name, (rough, metal))
-    if key in ACTORS:
+    if key in ACTORS or key == 'wisp':
         # actors/weld.ts packs the three surface factors into normalized bytes.
         def byte(v):
             return math.floor(v * 255 + .5) / 255
@@ -57,13 +58,13 @@ def style(key, row):
                 Lamp=lamp, Glow=glow, Fire=int(fire)))
 
 
-def rest_span(doc):
+def rest_span(doc, actor='Husk'):
     # Body.Shape uses the merged rest positions, even during a fall.
     positions = [doc['accessors'][p['attributes']['POSITION']] for m in doc['meshes'] for p in m['primitives']]
     low = min(v['min'][1] for v in positions)
     high = max(v['max'][1] for v in positions)
     if not math.isfinite(high - low) or high <= low:
-        raise ValueError('invalid Husk span')
+        raise ValueError(f'invalid {actor} span')
     return low * 100, (high - low) * 100
 
 

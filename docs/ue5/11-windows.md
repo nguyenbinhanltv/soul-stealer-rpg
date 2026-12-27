@@ -36,6 +36,7 @@ python scripts/ue5/ribbons.py --install
 python scripts/ue5/grade.py --install
 python scripts/ue5/pieces.py --install
 python scripts/ue5/coils.py --install
+python scripts/ue5/wisp.py --install
 ```
 
 ## 2. Kiểm tra SDK, build và mở game

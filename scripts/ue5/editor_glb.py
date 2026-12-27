@@ -93,7 +93,7 @@ def load_asset(folder, asset, result, params, source_keys):
     src = folder / 'Input' / (key + '.glb')
     if src.is_symlink() or hashlib.sha256(src.read_bytes()).hexdigest() != asset['sha256']:
         raise RuntimeError(key + ': source changed after staging')
-    destination = '/Game/Generated/' + key
+    destination = ('/Game/PondWisp/' if key == 'wisp' else '/Game/Generated/') + key
     if key in ('ronin', 'blades'):
         path = 'texture.json' if key == 'ronin' else 'blades-texture.json'
         metadata = json.loads((folder / path).read_text(encoding='utf-8'))
