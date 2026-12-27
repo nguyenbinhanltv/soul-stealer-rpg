@@ -7,3 +7,9 @@ Nhánh `codex/mmorpg-realms` từ `997ce6e`, dành cho MMORPG web. Mở [kế ho
 - Đã lưu bản thiết kế và mốc so sánh cục bộ trong `artifacts/realms/baseline` (không đưa vào Git). Máy chủ ban đầu dùng cổng 5188 và 8092. Không đưa `.data` hay thông tin đăng nhập vào Git.
 - Kiểm tra bằng `pnpm typecheck`, `pnpm test`, `pnpm build:world` và `pnpm build:world:web`. Dùng PostgreSQL tạm do `scripts/verify/world-fixture.mjs` tạo. Đặt `HK_LOAD_SECONDS=0` khi chạy `pnpm verify:world`.
 - Phạm vi chưa có bằng chứng chạy được vẫn là việc cần làm. Không tự bật cơ chế giao dịch hoặc tăng giới hạn người chơi của cụm.
+
+### Võ cảnh và ba ải
+
+- Đã làm luật 28 mốc, 3 cửa, bài từng bước tại hình nhân và ghi nhận hành động trong vùng. Mở Nhân vật → Võ cảnh. Dùng bia đá để chốt. Sổ lưu ở `hero.journey`. `world_realm_start` lưu XP lần bật đầu của cohort. Bật với `WORLD_FEATURES=realm` hoặc `all`, có thể chỉ định UUID bằng `WORLD_PREVIEW_IDS`. Server độc lập tắt mặc định. `pnpm world` dùng DB cục bộ mặc định bật.
+- Đã kiểm tra 102 bài thế giới mở kèm PostgreSQL tạm, `pnpm typecheck`, build web và server World, `node scripts/verify/world-realms.mjs` với sáu kích thước. Ảnh trong `artifacts/world-play/realm-*`. Chưa thay máy chủ cũ.
+- Tiếp tục E05–08 về mục tiêu, tuyến và nội dung, E09–34 và V01–06. Cần rà lại bằng chứng nhận thực địa của ba ải khi thêm tự săn.

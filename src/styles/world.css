@@ -457,3 +457,17 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+
+.world-panel .world-milestone {
+  align-items: baseline;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+.world-panel .world-milestone .display-italic {
+  color: var(--divine);
+}
+@media (pointer: coarse) {
+  .world-panel .world-row > .button {
+    min-height: 44px;
+  }
+}

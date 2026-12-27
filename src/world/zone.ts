@@ -1,3 +1,4 @@
+import { fieldStep, type FieldEvent } from './journey';
 import { BLADES, ENEMIES, PARRY, PLAYER, SLASH } from '../game/config';
 import { bladeTier, canSpread, current, resolveHero, type Area, type Family, type Hero, type Reward } from './build';
 import {
@@ -63,8 +64,8 @@ type Mob = Pose & {
   credit: Record<string, Contribution>;
   circle?: { members: string[]; untouched: string[] };
 };
-type Stalk = { angle: number; lands: number; owner: string; back: number };
-type Missile = Point & { owner: string; family: Family; target: string; power: number; expires: number };
+type Stalk = { guided?: string; hand?: boolean; angle: number; lands: number; owner: string; back: number };
+type Missile = Point & { reply?: string; owner: string; family: Family; target: string; power: number; expires: number };
 export type Grants = Record<string, Reward>;
 export type GateState = {
   phase: GateInfo['phase'];
@@ -80,7 +81,7 @@ export type GateState = {
   max: number;
   shards: number;
 };
-export type Settlement = { grants: Grants; gate?: GateState };
+export type Settlement = { field?: FieldEvent[]; grants: Grants; gate?: GateState };
 export type ZoneState = {
   area: Area;
   epoch: string;
@@ -111,7 +112,8 @@ const campRespawn = sec(75);
 const groveBruteHP = 220;
 const here = ({ x, z }: Point) => ({ x, z });
 const alive = (p: Fighter) => !p.dead && p.hp > 0;
-const strikes = (p: Point, angle: number, target: Point, arc: number) => Math.cos(angle - toward(p, target)) >= Math.cos(arc);
+const strikes = (p: Point, angle: number, target: Point, arc: number) =>
+  Math.cos(angle - toward(p, target)) >= Math.cos(arc);
 export const eligible = (f: Fighter, e: Point, t: number) => distance(f, e) <= 24 && f.lastActive >= t - sec(15);
 export function equip(p: Fighter, h: Hero) {
   p.hero = h;
@@ -165,7 +167,8 @@ export class Zone {
     for (const [i, c] of sites.entries()) {
       // Swap one Husk in place to preserve camp size and stable spawn IDs.
       const hasBrute = area === 'lake' || i === bruteCamp;
-      for (let j = 0; j < 4; j++) this.spawn(j === 3 ? 'wisp' : hasBrute && j === 2 ? 'brute' : 'husk', offset(c, j * 1.57, 2.4));
+      for (let j = 0; j < 4; j++)
+        this.spawn(j === 3 ? 'wisp' : hasBrute && j === 2 ? 'brute' : 'husk', offset(c, j * 1.57, 2.4));
       // Keep the original spawn order, including the first two reserves, for saved encounter IDs.
       if (i === 1 || i === 6)
         for (let j = 0; j < 4; j++) {
@@ -411,15 +414,22 @@ export class Zone {
     this.emit('swing', p, p.combo, offset(p, p.attackFace, 2.8));
     if (this.area === 'shore')
       trees.forEach((b, i) => {
-        if (distance(p, b) < 3.5 && strikes(p, p.attackFace, b, 1.45)) this.fell(i, p.id, p.attackFace);
+        if (distance(p, b) < 3.5 && strikes(p, p.attackFace, b, 1.45)) this.fell(i, p.id, p.attackFace, '', p.handCut);
       });
   }
-  private fell(i: number, id: string, angle: number) {
+  private record(p: Fighter, kind: FieldEvent['kind'], source: string) {
+    if (!p.hero.journey?.active || !p.session || !alive(p)) return;
+    const e = { id: p.id, source: this.epoch + '/' + this.area + '/' + source, kind };
+    if (fieldStep(p.hero, e)) this.settlements.push({ grants: {}, field: [e] });
+  }
+  private fell(i: number, id: string, angle: number, guided = '', hand = false) {
     const stalk = this.stalks[i];
     if (stalk.back > this.t) return;
     stalk.angle = angle;
     stalk.lands = this.t + fallTicks(!id);
     stalk.owner = id;
+    stalk.guided = guided;
+    stalk.hand = hand;
     stalk.back = this.t + sec(45);
   }
   private bamboo() {
@@ -429,11 +439,20 @@ export class Zone {
         end = offset(b, s.angle, fallLength),
         owner = this.people.get(s.owner);
       this.emit('fall', b, undefined, end);
+      let hit = false;
       for (const m of this.mobs.values())
         if (this.visible(m) && underBamboo(b, s.angle, m)) {
+          if (m.kind !== 'dummy') hit = true;
           if (owner) this.hit(m, owner, 55, undefined, true);
           else m.hp = Math.max(1, m.hp - 55);
         }
+      if (hit && Math.floor(i / 3) === bruteCamp) {
+        const leader = this.people.get(s.guided ?? '');
+        const source = 'tree/' + i + '/' + s.lands;
+        if (owner && s.hand) this.record(owner, 'cut', source);
+        if (!s.owner && leader && !underBamboo(b, s.angle, leader) && distance(leader, b) < 10)
+          this.record(leader, 'lure', source);
+      }
       if (!s.owner)
         for (const f of this.people.values()) {
           if (!alive(f) || !underBamboo(b, s.angle, f)) continue;
@@ -449,11 +468,13 @@ export class Zone {
     this.animate(p, 'cast', 18);
     const preset = current(p.hero);
     const split = preset.spread && canSpread(p.hero) && targets.length > 1;
+    const reply = this.t - p.riposteAt <= sec(4) ? p.riposteId : '';
+    p.riposteId = '';
     preset.pair.forEach((family, i) => {
       const m = targets[split ? i : 0];
       const tier = bladeTier(p.souls, i);
       const power = BLADES[family].damage * (1 + (tier - 1) * 0.35) * (this.t < p.still ? 1.25 : 1);
-      this.flying.push({ ...here(p), owner: p.id, family, target: m.id, expires: this.t + sec(1), power });
+      this.flying.push({ ...here(p), reply, owner: p.id, family, target: m.id, expires: this.t + sec(1), power });
       this.emit('cast', p, tier, m, family);
     });
   }
@@ -468,6 +489,7 @@ export class Zone {
           Object.assign(b, offset(b, toward(b, m), step));
           continue;
         }
+        if (b.reply && m.kind !== 'dummy') this.record(p, 'reply', b.reply);
         const stop = b.family === 'pierce' && m.kind === 'wisp' && m.warn > this.t;
         if (stop) {
           m.warn = 0;
@@ -559,6 +581,7 @@ export class Zone {
       if (p.until <= t && (p.slashUntil >= t || (p.auto && p.session && t - p.lastInput <= 15))) {
         const m = this.targets(p, SLASH.triggerRange + 0.5)[0];
         if (m || p.slashUntil >= t) {
+          p.handCut = p.slashUntil >= t;
           if (m) p.face = toward(p, m);
           p.branch = p.slashUntil >= t && follow(t - p.endDash, p.stats.skills.includes('pursuit'));
           p.slashUntil = -1;
@@ -570,6 +593,14 @@ export class Zone {
           p.power = ((SLASH.damage * SLASH.comboMul[p.combo - 1] * p.stats.power) / 100) * (p.still > t ? 1.25 : 1);
           this.animate(p, 'slash_' + p.combo, duration);
         }
+      }
+    }
+    if (p.hero.journey?.active && this.area === 'lake') {
+      if (p.z > -9) p.crossing = false;
+      if (moving && Math.abs(p.z + 15) < 5) p.crossing = true;
+      if (p.crossing && distance(p, lakePlaces.shrine) <= 5) {
+        this.record(p, 'light', 'light/' + t);
+        p.crossing = false;
       }
     }
     p.home = this.area === 'shore' && safe(p);
@@ -616,11 +647,16 @@ export class Zone {
   private strike(m: Mob) {
     const t = this.t;
     for (const p of this.people.values()) {
-      if (!alive(p) || !this.inBlow(m, p) || (m.kind === 'dummy' ? p.train <= t : this.area === 'shore' && safe(p))) continue;
+      if (!alive(p) || !this.inBlow(m, p) || (m.kind === 'dummy' ? p.train <= t : this.area === 'shore' && safe(p)))
+        continue;
       const training = m.kind === 'dummy';
       if (!training) p.combat = t + sec(5);
       if (t < p.immune) {
         if (t - p.endDash + sec(PLAYER.dashDuration) <= sec(0.18) && p.cool <= t) {
+          if (!training) {
+            p.riposteId = m.id + '/' + t;
+            p.riposteAt = t;
+          }
           p.still = t + sec(1.7);
           p.cool = t + sec(6);
           p.dash = t;
@@ -630,6 +666,10 @@ export class Zone {
       }
       if (m.kind !== 'gate' && p.anim === 'guard' && t <= p.until) {
         const good = perfect(t - p.guard, p.focus);
+        if (!training && good) {
+          p.riposteId = m.id + '/' + t;
+          p.riposteAt = t;
+        }
         if (training && good) p.lessonUntil = t + sec(4);
         p.focus = good && p.stats.skills.includes('focus');
         if (good && p.hp < p.max && p.stats.skills.includes('riposte')) {
@@ -652,7 +692,9 @@ export class Zone {
     }
     if (m.kind === 'brute' && this.area === 'shore')
       trees.forEach((b, i) => {
-        if (distance(b, m) < 3) this.fell(i, '', toward(m, b));
+        const guide = this.people.get(m.target);
+        if (distance(b, m) < 3)
+          this.fell(i, '', toward(m, b), guide && (!this.inBlow(m, guide) || guide.immune > t) ? guide.id : '');
       });
     this.animate(m, m.kind === 'wisp' ? 'bolt' : m.kind === 'warden' ? 'cleave' : m.kind === 'brute' ? 'slam' : 'claw', 25);
     m.warn = 0;

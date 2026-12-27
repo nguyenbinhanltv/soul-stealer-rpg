@@ -20,10 +20,12 @@ import { Stick, TouchButton } from './touch/TouchControls';
 import { exit, worldControls } from './WorldEntry';
 import { direction, quest, wardenStatus } from '../world/route';
 import { Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
+import { profile } from '../world/progression';
+import { chapters, WorldAdventure, type Page } from './WorldAdventure';
 import { WorldJournal } from './WorldJournal';
 import '../styles/world.css';
 
-type Panel = 'map' | 'party' | 'forge' | 'help' | 'journal' | '';
+type Panel = Page | 'near' | 'map' | 'party' | 'forge' | 'help' | 'journal' | '';
 
 function Sheet({
   title,
@@ -87,6 +89,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
   const [menu, setMenu] = useState<Panel>(''),
     [goal, pin] = useState(''),
     [team, setTeam] = useState<Team>();
+  const trail = useRef<{ page: Panel; top: number; focus: number }[]>([]);
   const [, refresh] = useState(0);
   const hot = useRef<(k: string) => void>(() => {});
   const timer = useRef(0);
@@ -159,20 +162,51 @@ export default function World({ assets }: { assets: LoadedAssets }) {
     if (!status && !lost) link?.action(s);
   };
   function panel(value: Panel) {
+    trail.current = [];
     const next = value === menu ? '' : value;
     if (next) tell('');
     if (game) game.menu = !!next || !!frame?.dead;
     setMenu(next);
   }
+  function openPage(page: Page) {
+    const list = document.querySelector<HTMLElement>('.world-panel .settings__list');
+    trail.current.push({
+      page: menu,
+      top: list?.scrollTop ?? 0,
+      focus: list ? [...list.querySelectorAll('button')].indexOf(document.activeElement as HTMLButtonElement) : -1,
+    });
+    tell('');
+    if (game) game.menu = true;
+    setMenu(page);
+  }
+  function back() {
+    const last = trail.current.pop();
+    if (!last?.page) return panel('');
+    setMenu(last.page);
+    tell('');
+    requestAnimationFrame(() => {
+      const list = document.querySelector<HTMLElement>('.world-panel .settings__list');
+      if (!list) return;
+      list.scrollTop = last.top;
+      list.querySelectorAll('button')[last.focus]?.focus({ preventScroll: true });
+    });
+  }
   const fields = hero && frame && self ? { hero, frame, self, send } : null;
-  const actions = fields ? localActions(fields) : [];
+  const nearby = fields ? localActions(fields) : [];
+  const actions: [string, string][] =
+    hero?.journey?.active && nearby.length > 1
+      ? [['near', nearby[0][0] === 'train' ? 'Hình nhân' : nearby[0][1] + '…']]
+      : nearby;
   const gathering =
     team &&
     team.members.length > 1 &&
     (team.members[0].id !== self?.id ||
       team.members.some((m) => m.area !== frame?.area || m.online === false || (m.boat && m.boat !== 'ready')));
   function interact(arg: string) {
-    if (arg === 'open') panel('forge');
+    if (arg === 'near') return panel('near');
+    if (menu === 'near' && !Object.hasOwn(chapters, arg)) panel('');
+    if (Object.hasOwn(chapters, arg)) openPage(arg as Page);
+    else if (arg === 'open') panel('forge');
     else if (arg === 'travel' && gathering) panel('party');
     else send(arg);
   }
@@ -187,7 +221,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
       refresh((t) => t + 1);
       return;
     }
-    if (k === 'Escape') panel(menu ? '' : 'help');
+    if (k === 'Escape') return menu ? back() : panel('help');
     if (k === 'interact' && actions[0] && !menu && !frame.combat && self?.hp) interact(actions[0][0]);
     if (k === 'map' || k === 'forge' || k === 'party') panel(k);
   };
@@ -216,6 +250,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
   }, [game, pinId, area]);
   useFocusWhen(!menu && !!fields, root);
   const actors = link ? [...link.actors.values()] : [];
+  const martial = hero && profile(hero);
   const rank = hero ? level(hero.xp) : 1;
   const prev = thresholds[rank - 1],
     next = thresholds[rank];
@@ -223,7 +258,8 @@ export default function World({ assets }: { assets: LoadedAssets }) {
   const gate = frame?.area === 'shore' && self && distance(self, places.gate) < 25;
   const guardian = self && actors.find((a) => a.kind === 'warden' && distance(a, self) < 24);
   const challenge = frame?.warden && 'count' in frame.warden ? frame.warden : undefined;
-  const waiting = frame?.warden && 'wait' in frame.warden && (pinId === 'boss' || (self && distance(self, places.boss) < 12));
+  const waiting =
+    frame?.warden && 'wait' in frame.warden && (pinId === 'boss' || (self && distance(self, places.boss) < 12));
   const modal = !!menu || !!frame?.dead || lost || !!blocked || !!status;
   const ready = !!fields;
   // Input must be active on the first visible HUD frame, including after a reconnect.
@@ -272,6 +308,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
               role="region"
               aria-label="Thế giới mở"
               inert={modal}
+              aria-hidden={modal || undefined}
               tabIndex={-1}
               onMouseDown={(e) => e.preventDefault()}
             >
@@ -279,11 +316,18 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                 <div className="hud__status">
                   <section className="wave">
                     <p className="wave__title display">{frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ'}</p>
-                    <ol className="wave__marks" aria-label={'Cấp ' + rank}>
-                      {thresholds.map((t, i) => (
+                    <ol className="wave__marks" aria-label={martial?.title ?? 'Cấp ' + rank}>
+                      {(martial ? (martial.final ? [0] : [0, 1, 2]) : thresholds).map((t, i) => (
                         <li
                           key={t}
-                          className={'wave__mark wave__mark--' + (i < rank - 1 ? 'done' : i === rank - 1 ? 'now' : 'ahead')}
+                          className={
+                            'wave__mark wave__mark--' +
+                            (martial?.waiting || martial?.final || i < (martial?.phase ?? rank - 1)
+                              ? 'done'
+                              : i === (martial?.phase ?? rank - 1)
+                                ? 'now'
+                                : 'ahead')
+                          }
                         />
                       ))}
                     </ol>
@@ -308,14 +352,19 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                       <button
                         className="rank__name display"
                         title="Nhân vật"
-                        aria-label={'Nhân vật · ' + hero.name}
+                        aria-label={'Nhân vật · ' + hero.name + (martial ? ' · ' + martial.title : '')}
                         onClick={() => panel('journal')}
                       >
                         {hero.name}
                       </button>
-                      <span className="rank__meaning display-italic">Cấp {rank}</span>
+                      <span className="rank__meaning display-italic">{martial?.name ?? 'Cấp ' + rank}</span>
                     </p>
-                    <Meter label="Kinh nghiệm" className="meter--thin" value={xp} text={hero.xp + ' XP'} />
+                    <Meter
+                      label={martial ? 'Tu vi' : 'Kinh nghiệm'}
+                      className="meter--thin"
+                      value={martial?.ratio ?? xp}
+                      text={martial?.meter ?? hero.xp + ' XP'}
+                    />
                     <p className="rank__goal">
                       {waiting && !frame.combat
                         ? 'Thạch Vệ · ' + wardenStatus(frame.warden)
@@ -443,7 +492,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                           ? 'Tĩnh Thủy'
                           : frame.guard
                             ? 'Focus'
-                            : hero.xp + (next ? ' / ' + next : '') + ' XP'}
+                            : (martial?.meter ?? hero.xp + (next ? ' / ' + next : '') + ' XP')}
                     </span>
                   </div>
                   <SwordGauge label="Tư thế" value={(frame.poise ?? 100) / 100} />
@@ -477,7 +526,13 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                     )}
                   </div>
                   {!touch && (
-                    <Ability label="Phi kiếm" action="volley" pad="r1" ready={volleyReady(frame)} className="ability--volley" />
+                    <Ability
+                      label="Phi kiếm"
+                      action="volley"
+                      pad="r1"
+                      ready={volleyReady(frame)}
+                      className="ability--volley"
+                    />
                   )}
                 </section>
               </div>
@@ -529,6 +584,8 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                 notice={frame.dead ? 'Đã gục · Đóng để hồi sinh' : menu === 'map' && notice === ping?.text ? '' : notice}
                 title={
                   {
+                    ...chapters,
+                    near: 'Tương tác',
                     forge: 'Kiếm phổ',
                     map: frame.area === 'shore' ? 'Bến Đèn' : 'Băng Hồ',
                     party: 'Đồng hành',
@@ -536,10 +593,43 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                     journal: 'Nhân vật',
                   }[menu]
                 }
-                close={() => panel('')}
+                close={back}
               >
+                {Object.hasOwn(chapters, menu) && (
+                  <WorldAdventure
+                    {...fields}
+                    page={menu as Page}
+                    open={openPage}
+                    track={(id) => {
+                      pin(id);
+                      panel('');
+                    }}
+                  />
+                )}
+                {menu === 'near' &&
+                  (nearby.length ? (
+                    nearby.map(([id, name]) => (
+                      <Button key={id} onClick={() => interact(id)}>
+                        {name}
+                      </Button>
+                    ))
+                  ) : (
+                    <p>Đã rời vị trí tương tác.</p>
+                  ))}
                 {menu === 'forge' && <Forge {...fields} />}
-                {menu === 'journal' && <WorldJournal hero={hero} first={first.current} />}
+                {menu === 'journal' && (
+                  <WorldJournal
+                    hero={hero}
+                    first={first.current}
+                    paths={
+                      martial && (
+                        <div className="world-row">
+                          <Button onClick={() => openPage('realm')}>Võ cảnh</Button>
+                        </div>
+                      )
+                    }
+                  />
+                )}
                 {menu === 'party' && (
                   <Party
                     team={team}
@@ -588,11 +678,12 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                     <ControlList touch={touch} controls={worldControls} />
                     <h3 className="display">Chuyến đầu</h3>
                     <p>
-                      Theo mũi tên đến bia đá phía tây bắc. Hạ 40 quái để chọn nhánh. Mỗi 5 quái cho ít nhất 1 tro. Tích 180 XP và
-                      36 tro để nối chiêu tại lò rèn.
+                      Theo mũi tên đến bia đá phía tây bắc. Hạ 40 quái để chọn nhánh. Mỗi 5 quái cho ít nhất 1 tro. Tích 180{' '}
+                      {martial ? 'tu vi' : 'XP'} và 36 tro để nối chiêu tại lò rèn.
                     </p>
                     <p>
-                      Chém khi vòng đỏ khép lại để đỡ đòn. Về bến hoặc tử trận làm tan hồn đang mang. Bạn vẫn giữ XP và đồ đã cất.
+                      Chém khi vòng đỏ khép lại để đỡ đòn. Về bến hoặc tử trận làm tan hồn đang mang. Bạn vẫn giữ{' '}
+                      {martial ? 'tu vi' : 'XP'} và đồ đã cất.
                     </p>
                     <Button onClick={exit}>Về sân hồ</Button>
                   </>
@@ -601,7 +692,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
             ) : (
               frame.dead > 0 && (
                 <Sheet title="Hồn về bến" touch={touch} notice={notice} paused={!!status}>
-                  <p>Vẫn giữ XP và vật phẩm.</p>
+                  <p>Vẫn giữ {martial ? 'tu vi' : 'XP'} và vật phẩm.</p>
                   {frame.dead > 1 ? (
                     <p>Hồi sinh sau {Math.ceil(frame.dead / HZ)} giây</p>
                   ) : (

@@ -90,6 +90,8 @@ async function runLocal(db, options, origin) {
       WORLD_ORIGIN: origin,
       WORLD_PORT: String(options.port ?? 0),
       WORLD_LIMIT: '30',
+      WORLD_FEATURES: options.features ?? '',
+      ...options.provider,
       WORLD_INVITE: options.invite ?? '',
     },
     stdio: ['ignore', 'pipe', 'inherit'],

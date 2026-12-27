@@ -1,3 +1,4 @@
+import { journeyCommand } from '../../src/world/journey';
 import { randomUUID } from 'node:crypto';
 import { WebSocket } from 'ws';
 import { requireRule, resolveHero, RuleError, type Area } from '../../src/world/build';
@@ -207,7 +208,13 @@ export class WorldGame {
         return;
       }
       this.db
-        .command(c.id, d.id, d.arg, d.version, mutation(d.arg, m.quest))
+        .command(
+          c.id,
+          d.id,
+          d.arg,
+          d.version,
+          m.site ? (h) => journeyCommand(h, m.site!, d.arg.slice(5), Date.now()) : mutation(d.arg, m.quest),
+        )
         .then((r) => this.apply(r))
         .catch((e) => this.error(c, e));
     }

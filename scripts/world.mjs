@@ -46,7 +46,12 @@ const origin = 'http://127.0.0.1:' + port;
 process.env.VITE_WORLD = '1';
 process.env.WORLD_URL = 'http://127.0.0.1:' + (process.env.WORLD_PORT || 8092);
 const backend = spawn(process.execPath, ['artifacts/world/main.mjs'], {
-  env: { ...process.env, WORLD_DB: db, WORLD_ORIGIN: origin },
+  env: {
+    ...process.env,
+    WORLD_DB: db,
+    WORLD_ORIGIN: origin,
+    WORLD_FEATURES: process.env.WORLD_FEATURES ?? (process.env.WORLD_DB ? '' : 'all'),
+  },
   stdio: 'inherit',
 });
 const vite = await createServer({

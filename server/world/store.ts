@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import pg from 'pg';
+import { applyField, fieldStep, features, unlock, type Feature } from '../../src/world/journey';
 import {
   canGuide,
   flag,
@@ -68,6 +69,12 @@ UPDATE world_crossing SET status='cancelled' WHERE status='held';
 
 /** Only the connection holding this lock may advance these regions. Losing it stops all writes. */
 export class WorldStore {
+  readonly flags: Feature[];
+  private readonly preview: Set<string>;
+  private prepare(id: string, hero: Hero, inherited: number = 0) {
+    unlock(hero, !this.preview.size || this.preview.has(id) ? this.flags : [], inherited);
+    return hero;
+  }
   private readonly db: pg.Client;
   private tail: Promise<unknown> = Promise.resolve();
   pending = 0;
@@ -75,7 +82,15 @@ export class WorldStore {
   readonly latencies: number[] = [];
   committed = 0;
   private readonly queued: number[] = [];
-  constructor(url: string, stop: (err: Error) => void) {
+  constructor(url: string, stop: (err: Error) => void, modes = '', preview = '') {
+    const requested = modes.split(',').map((s) => s.trim());
+    this.flags = features.filter((f) => modes === 'all' || requested.includes(f));
+    this.preview = new Set(
+      preview
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean),
+    );
     this.db = new pg.Client({ connectionString: url, connectionTimeoutMillis: 5000, statement_timeout: 5000 });
     this.db.on('error', stop);
   }
@@ -87,6 +102,23 @@ export class WorldStore {
       throw Error('World already has an owner');
     }
     await this.db.query(schema);
+    // Snapshot the whole cohort before opening the listener, including dormant heroes.
+    // ON CONFLICT makes toggling the feature or restarting harmless.
+    await this.db.query(`CREATE TABLE IF NOT EXISTS world_migration(
+      version integer PRIMARY KEY, applied timestamptz NOT NULL DEFAULT now());
+      CREATE TABLE IF NOT EXISTS world_realm_start(
+        id uuid PRIMARY KEY REFERENCES world_character, xp integer NOT NULL CHECK(xp>=0));
+      INSERT INTO world_migration(version) VALUES (1) ON CONFLICT DO NOTHING`);
+    if (this.flags.includes('realm')) {
+      await this.db.query(
+        `INSERT INTO world_realm_start(id,xp)
+        SELECT id, (hero->>'xp')::int FROM world_character
+        WHERE ($1::uuid[] IS NULL OR id=ANY($1)) AND NOT EXISTS
+        (SELECT FROM world_realm_start s WHERE s.id=world_character.id)
+        ON CONFLICT DO NOTHING`,
+        [this.preview.size ? [...this.preview] : null],
+      );
+    }
   }
   async close() {
     await this.tail;
@@ -124,22 +156,26 @@ export class WorldStore {
       await this.db.query('INSERT INTO world_character(id,session_key,hero,place) VALUES ($1,$2,$3,$4)', [
         id,
         digest(token),
-        freshHero(name),
+        this.prepare(id, freshHero(name)),
         initial(),
       ]);
+      if (this.flags.includes('realm') && (!this.preview.size || this.preview.has(id)))
+        await this.db.query('INSERT INTO world_realm_start(id,xp) VALUES ($1,0)', [id]);
       return token;
     });
   }
   lookup(token: string) {
-    return this.run(
-      async () =>
-        (
-          await this.db.query<Account>(
-            'SELECT id,hero,place,receipt FROM world_character WHERE session_key=$1 AND session_until>now()',
-            [digest(token)],
-          )
-        ).rows[0],
-    );
+    return this.run(async () => {
+      const {
+        rows: [a],
+      } = await this.db.query<Account & { inherited: number }>(
+        `SELECT c.id,c.hero,c.place,c.receipt,s.xp AS inherited FROM world_character c
+         LEFT JOIN world_realm_start s ON s.id=c.id WHERE session_key=$1 AND session_until>now()`,
+        [digest(token)],
+      );
+      if (a) this.prepare(a.id, a.hero, a.inherited ?? 0);
+      return a;
+    });
   }
   journal(token: string) {
     return this.run(async () => {
@@ -209,23 +245,24 @@ export class WorldStore {
     state?: ZoneState,
     gate?: GateState,
   ): Promise<Receipt[]> {
-    type Prior = { id: string; hero: Hero; source: string; command: string | null; message: string };
+    type Prior = { id: string; inherited: number; hero: Hero; source: string; command: string | null; message: string };
     const accounts = new Map<string, Hero>();
     const previous = new Map<string, { command: string; message: string }>();
     const changes = new Map<string, { id: string; place?: LocationState; hero?: Hero; message?: string }>();
     for (const [id, place] of positions) changes.set(id, { id, place });
     if (actions.length) {
       const { rows } = await this.db.query<Prior>(
-        `SELECT c.id,c.hero,q.source,r.command,r.message
+        `SELECT c.id,c.hero,q.source,r.command,r.message,s.xp AS inherited
          FROM jsonb_to_recordset($1::jsonb) AS q(id uuid,source text)
          JOIN world_character c ON c.id=q.id
+         LEFT JOIN world_realm_start s ON s.id=c.id
          LEFT JOIN world_receipt r ON r.character_id=c.id AND r.source=q.source
          ORDER BY c.id,q.source FOR UPDATE OF c`,
         [JSON.stringify(actions.map(({ id, source }) => ({ id, source })))],
       );
       if (rows.length !== actions.length) throw Error('Missing world character');
       for (const r of rows) {
-        accounts.set(r.id, r.hero);
+        accounts.set(r.id, this.prepare(r.id, r.hero, r.inherited ?? 0));
         if (r.command !== null) previous.set(r.id + '/' + r.source, { command: r.command, message: r.message });
       }
     }
@@ -272,7 +309,9 @@ export class WorldStore {
     return receipts;
   }
   command(id: string, requestId: string, op: string, version: number, fn: (h: Hero) => string) {
-    return this.run(async () => (await this.write([{ id, source: 'cmd/' + requestId, command: op, version, apply: fn }]))[0]);
+    return this.run(
+      async () => (await this.write([{ id, source: 'cmd/' + requestId, command: op, version, apply: fn }]))[0],
+    );
   }
   /** The first bell and the eligible party members' weekly seals share one transaction.
    * A replay of the bell cannot grant a seal to someone who joined later. */
@@ -316,6 +355,16 @@ export class WorldStore {
     let gate = state?.area === 'shore' ? state.gate : undefined;
     for (const event of events) {
       gate ??= event.gate;
+      for (const e of event.field ?? []) {
+        actions.push({
+          id: e.id,
+          source: 'field/' + e.source,
+          command: e.kind,
+          version: null,
+          when: (h) => !!fieldStep(h, e),
+          apply: (h) => applyField(h, e),
+        });
+      }
       for (const [id, r] of Object.entries(event.grants)) {
         const source = 'drop/' + r.source;
         actions.push({
@@ -378,7 +427,10 @@ export class WorldStore {
   reserve({ ticket, from, to, expires, seats }: Crossing) {
     return this.run(async () => {
       requireRule(
-        expires > Date.now() && seats.length > 0 && seats.length <= 4 && new Set(seats.map(([id]) => id)).size === seats.length,
+        expires > Date.now() &&
+          seats.length > 0 &&
+          seats.length <= 4 &&
+          new Set(seats.map(([id]) => id)).size === seats.length,
         'Chuyến đò không hợp lệ',
       );
       await this.positions(seats);
@@ -388,7 +440,10 @@ export class WorldStore {
           seats.every(([id, place]) => {
             const a = accounts.find((a) => a.id === id);
             return (
-              a?.place.area === from && place.area === from && a.place.owner === place.owner && a.hero.quests.includes('ferry')
+              a?.place.area === from &&
+              place.area === from &&
+              a.place.owner === place.owner &&
+              a.hero.quests.includes('ferry')
             );
           }),
         'Quyền điều khiển vùng đã thay đổi',
@@ -401,12 +456,13 @@ export class WorldStore {
     });
   }
   private async passengers(seats: Positions) {
-    return (
-      await this.db.query<Account>(
-        'SELECT id,hero,place,receipt FROM world_character WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',
-        [seats.map(([id]) => id)],
-      )
-    ).rows;
+    const result = await this.db.query<Account & { inherited: number }>(
+      `SELECT c.id,c.hero,c.place,c.receipt,s.xp AS inherited FROM world_character c
+       LEFT JOIN world_realm_start s ON s.id=c.id WHERE c.id=ANY($1::uuid[]) ORDER BY c.id FOR UPDATE OF c`,
+      [seats.map(([id]) => id)],
+    );
+    for (const row of result.rows) this.prepare(row.id, row.hero, row.inherited ?? 0);
+    return result.rows;
   }
   transfer(ticket: string) {
     return this.run(async () => {

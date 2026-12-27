@@ -1,3 +1,6 @@
+import type { Journey } from './journey';
+import { requireRule } from './rules';
+export { requireRule, RuleError } from './rules';
 import { resolveBuild, starter, type Build, type Skill } from '../game/schoolBuild';
 
 /** A field trial earned a full trip in 149 s at one credit per kill. Keep the hit rate, scale persistent loot only. */
@@ -52,6 +55,7 @@ export type Hero = {
   week: number;
   version: number;
   bag?: Collection;
+  journey?: Journey;
 };
 export function freshHero(name: string): Hero {
   const preset = (): Preset => ({
@@ -176,7 +180,7 @@ export function grant(h: Hero, r: Reward, random = Math.random) {
     reason +
     '+' +
     xp +
-    ' XP   ·   ' +
+    (h.journey?.active ? ' tu vi   ·   ' : ' XP   ·   ') +
     (ash ? '+' + ash + ' tro' : h.fragments + '/5 mảnh tro') +
     (h.seals > old ? '   ·   +' + (h.seals - old) + ' ấn' : '') +
     imprint
@@ -185,17 +189,13 @@ export function grant(h: Hero, r: Reward, random = Math.random) {
 export function flag(h: Hero, key: string) {
   if (!h.quests.includes(key)) h.quests.push(key);
 }
-export function requireRule(ok: unknown, message: string): asserts ok {
-  if (!ok) throw new RuleError(message);
-}
-export class RuleError extends Error {}
 export const presetCount = (h: Hero) => 1 + Number(h.xp >= 1200) + Number(h.xp >= 6000);
 /** Commands are IDs only. The caller checks the location and wraps this in a versioned transaction. */
 export function craft(h: Hero, id: string) {
   const p = current(h);
   if (/^(store|take|wear|print)-[0-9]+$/.test(id)) return decorate(h, id);
   if (id === 'focus' || id === 'pursuit') {
-    requireRule(h.xp >= 40, 'Cần 40 XP');
+    requireRule(h.xp >= 40, h.journey?.active ? 'Cần 40 tu vi' : 'Cần 40 XP');
     p.root = id;
     h.rootKnown = true;
     return id === 'focus' ? 'Đã chọn Phản Kiếm' : 'Đã chọn Lướt Kiếm';
@@ -246,7 +246,7 @@ export function craft(h: Hero, id: string) {
     const [xp, cost, name] = recipes[key];
     const owned = h.owned.includes(key);
     if (!owned) {
-      requireRule(h.xp >= xp && h.ash >= cost, 'Thiếu XP hoặc tro');
+      requireRule(h.xp >= xp && h.ash >= cost, h.journey?.active ? 'Thiếu tu vi hoặc tro' : 'Thiếu XP hoặc tro');
       if (key === 'link') requireRule(h.rootKnown, 'Chọn kỹ năng gốc trước');
       if (key === 'anchor') requireRule(h.owned.includes('link'), 'Cần mở ô II');
       if (key === 'form') requireRule(h.owned.includes('anchor'), 'Cần đột phá lần I');

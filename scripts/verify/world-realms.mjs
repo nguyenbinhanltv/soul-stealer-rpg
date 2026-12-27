@@ -1,0 +1,80 @@
+/** Expanded production UI against a disposable cluster. No modification of player saves. */
+import assert from 'node:assert/strict';
+import { launch } from './world-browser.mjs';
+import { until } from './world-fixture.mjs';
+import { setTimeout as wait } from 'node:timers/promises';
+const f = await launch({ features: 'all' });
+const sizes = [
+  [320, 568],
+  [568, 320],
+  [390, 844],
+  [844, 390],
+  [1100, 680],
+  [1440, 900],
+];
+try {
+  const guest = await f.server.create('Nguyệt Trúc Thanh', { x: 7, z: 74 });
+  await f.db.connection.query(`UPDATE world_character SET hero=hero||'{"xp":12315,"ash":2000}'::jsonb WHERE id=$1`, [
+    guest.id,
+  ]);
+  const p = await f.play(guest, { touch: true, width: 320, height: 568 });
+  const page = p.page;
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  const view = async (label) => {
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await wait(330);
+      await p.shot('realm-' + label + '-' + width);
+      const issues = await page.evaluate(() => {
+        const bad = [];
+        for (const el of document.querySelectorAll(
+          '.settings__list,.world-panel,.rank__title,.settings__part,.world-row,.world-actions',
+        )) {
+          if (el.scrollWidth > el.clientWidth + 3) bad.push([el.className, el.scrollWidth, el.clientWidth]);
+        }
+        for (const el of document.querySelectorAll(
+          '.world-panel .settings__foot button,.world:not(:has(.world-panel)) .world-actions button',
+        )) {
+          const b = el.getBoundingClientRect();
+          if (
+            b.x < -1 ||
+            b.y < -1 ||
+            b.right > innerWidth + 1 ||
+            b.bottom > innerHeight + 1 ||
+            !el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2))
+          )
+            bad.push(el.textContent);
+        }
+        return bad;
+      });
+      assert.deepEqual(issues, [], label + ' ' + width + ' ' + JSON.stringify(issues));
+    }
+  };
+  await view('hud');
+  await page.locator('.rank__name').click();
+  await button('Võ cảnh').click();
+  await view('trial');
+  assert.match(await page.locator('.settings__part').innerText(), /Đã giữ 315/);
+  await button('Đứng giữa hai vật').click();
+  await page.locator('.world-alert').first().waitFor();
+  await button('Dẫn đòn qua cọc').click();
+  await button('Bước sang bên').click();
+  await until(() => p.hero.journey.book.trials.bamboo.steps.length === 1, 'lesson did not persist');
+  await button('Ghim bia đá').click();
+  await page.locator('.world-panel').waitFor({ state: 'hidden' });
+  assert.equal(p.hero.xp, 12315);
+  const citizen = await f.server.create('Hoài Sơn', { x: -43, z: 13 }, []);
+  await f.db.connection.query(`UPDATE world_character SET hero=$2 WHERE id=$1`, [citizen.id, p.hero]);
+  await p.context.close();
+  const other = await f.play(citizen);
+  await other.page.locator('.rank__name').click();
+  await other.page.getByRole('button', { name: 'Võ cảnh', exact: true }).click();
+  await other.page.locator('.world-panel').getByRole('button', { name: 'Phá cảnh', exact: true }).click();
+  await other.page.getByRole('button', { name: 'Xác nhận', exact: true }).click();
+  await until(() => other.hero.journey.book.passed === 1, 'door commit');
+  await other.shot('realm-saved');
+  assert.equal(other.hero.xp, 12315);
+  console.log('Realm training, retry, six layouts, transfer and confirmation OK');
+} finally {
+  await f.stop();
+}

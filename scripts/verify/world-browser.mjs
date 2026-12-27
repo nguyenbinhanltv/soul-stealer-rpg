@@ -8,7 +8,7 @@ import { docker, serve, temporaryDatabase, until } from './world-fixture.mjs';
 import { decodeFrame } from '../../src/world/wire.ts';
 import { unpack } from '../../src/world/protocol.ts';
 
-export async function launch({ serverBundle, webDir = 'artifacts/world-web', invite } = {}) {
+export async function launch({ serverBundle, webDir = 'artifacts/world-web', invite, features, provider } = {}) {
   const webImage = process.env.HK_WORLD_WEB_IMAGE;
   const image = webImage ? process.env.HK_WORLD_IMAGE : undefined;
   if (webImage) assert(image && !serverBundle, 'Pass both images and use an uninstrumented browser test');
@@ -50,7 +50,7 @@ export async function launch({ serverBundle, webDir = 'artifacts/world-web', inv
     socket.close();
     await once(socket, 'close');
     const origin = 'http://127.0.0.1:' + port;
-    server = await serve(db, { origin, path: serverBundle, image, invite });
+    server = await serve(db, { origin, path: serverBundle, image, invite, features, provider });
     const proxy = { '/world/': { target: server.api, ws: true } };
     if (webImage) {
       nginx = docker(

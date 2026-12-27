@@ -1,3 +1,4 @@
+import type { Site } from '../../src/world/journey';
 import { clockMs } from './timing';
 import { randomUUID } from 'node:crypto';
 import { canGreet, craft, flag, requireRule, RuleError, type Area, type Hero } from '../../src/world/build';
@@ -31,9 +32,17 @@ export type Question =
 export type Update = { id: string; place: LocationState; max: number; epoch: string; payload?: string | Uint8Array };
 export type RegionEvent =
   | { op: 'frames'; updates: Update[]; at: number }
-  | { op: 'persist'; at: number; state: ZoneState; tick: number; events: Settlement[]; positions: Positions; blocking: boolean }
+  | {
+      op: 'persist';
+      at: number;
+      state: ZoneState;
+      tick: number;
+      events: Settlement[];
+      positions: Positions;
+      blocking: boolean;
+    }
   | { op: 'notice'; id: string; message: string }
-  | { op: 'command'; id: string; request: Action; owner: number; quest?: string; atShrine?: string[] };
+  | { op: 'command'; id: string; request: Action; owner: number; site?: Site; quest?: string; atShrine?: string[] };
 
 export function mutation(action: string, quest?: string) {
   return (hero: Hero) => {
@@ -145,7 +154,10 @@ export class Region {
             !this.actors.has(id) &&
             accounts.some(
               (a) =>
-                a.id === id && a.place.area === trip.from && a.place.owner === place.owner && a.hero.quests.includes('ferry'),
+                a.id === id &&
+                a.place.area === trip.from &&
+                a.place.owner === place.owner &&
+                a.hero.quests.includes('ferry'),
             ),
         ),
         'Điểm lưu không hợp lệ',
@@ -265,8 +277,13 @@ export class Region {
     }
     requireRule(z.t >= p.combat, 'Hãy thoát giao tranh trước');
     const h = p.hero;
+    if (arg.startsWith('path:')) {
+      requireRule(h.journey?.active, 'Chưa mở tu luyện');
+      this.emit({ op: 'command', id: p.id, owner: c.owner, request: d, site: { area: z.area, x: p.x, z: p.z } });
+      return;
+    }
     if (arg === 'salute') {
-      requireRule(canGreet(h.xp), 'Thi lễ mở ở cấp 8');
+      requireRule(canGreet(h.xp), h.journey?.active ? 'Thi lễ cần 12.000 tu vi' : 'Thi lễ mở ở cấp 8');
       requireRule(z.t >= p.greetAt && z.t >= p.free && z.t >= p.endDash, 'Hãy đợi một nhịp');
       p.greetAt = z.t + 4 * HZ;
       p.anim = greetingClip;
@@ -304,13 +321,19 @@ export class Region {
       return msg;
     };
     let message: string | undefined;
-    if (z.area === 'lake') message = quest(arg === 'lake' && c.near(lakePlaces.shrine), 'Đã mở lối tắt · Miếu cổ ↔ Bến tuyết');
+    if (z.area === 'lake')
+      message = quest(arg === 'lake' && c.near(lakePlaces.shrine), 'Đã mở lối tắt · Miếu cổ ↔ Bến tuyết');
     else if (arg === 'shrine') message = quest(stone, 'Đã lưu bia hồi sinh');
     else if (arg === 'bridge') message = quest(c.near(places.bridge), 'Đã hạ cầu trúc');
-    else if (arg === 'bamboo') message = quest(c.near(places.grove) && h.quests.includes('bridge'), 'Đèn thứ nhất · Phá Quỷ Môn');
+    else if (arg === 'bamboo')
+      message = quest(c.near(places.grove) && h.quests.includes('bridge'), 'Đèn thứ nhất · Phá Quỷ Môn');
     else if (arg === 'ferry')
       message = quest(c.near(places.ferry, 4) && h.quests.includes('gate'), 'Đủ ba đèn · Có thể sang Băng Hồ');
-    else requireRule(c.near(places.forge, 12) || (stone && !h.rootKnown && ['focus', 'pursuit'].includes(arg)), 'Trở về lò rèn');
+    else
+      requireRule(
+        c.near(places.forge, 12) || (stone && !h.rootKnown && ['focus', 'pursuit'].includes(arg)),
+        'Trở về lò rèn',
+      );
     const atShrine =
       arg === 'lake'
         ? [...this.actors.values()]

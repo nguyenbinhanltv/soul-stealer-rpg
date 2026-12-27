@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { profile, xpText } from '../world/progression';
+import { useEffect, useState, type ReactNode } from 'react';
 import { canGreet, level, monstersPerCredit, type Hero } from '../world/build';
 import { progressHint } from '../world/route';
 import { Button } from './parts/Button';
@@ -12,7 +13,16 @@ const tabs = [
   { value: 'account', name: 'Khôi phục', content: 'Khôi phục' },
 ];
 
-export function WorldJournal({ hero, first }: { hero: Hero; first: { xp: number; ash: number; at: number } | null }) {
+export function WorldJournal({
+  hero,
+  first,
+  paths,
+}: {
+  paths?: ReactNode;
+  hero: Hero;
+  first: { xp: number; ash: number; at: number } | null;
+}) {
+  const rank = profile(hero);
   const [tab, switchTab] = useState('history');
   const [journal, read] = useState<Journal>();
   const [error, warn] = useState('');
@@ -76,7 +86,9 @@ export function WorldJournal({ hero, first }: { hero: Hero; first: { xp: number;
   return (
     <>
       <p className="settings__label">
-        {hero.name} · Cấp {level(hero.xp)}　{hero.xp} XP　{hero.ash} tro　{hero.seals} ấn
+        {hero.name} ·{' '}
+        {rank ? rank.title + '　' + xpText(hero.xp) + ' tu vi' : 'Cấp ' + level(hero.xp) + '　' + hero.xp + ' XP'}　
+        {hero.ash} tro　{hero.seals} ấn
       </p>
       <Choice
         label="Nhân vật"
@@ -88,6 +100,7 @@ export function WorldJournal({ hero, first }: { hero: Hero; first: { xp: number;
           ask('');
         }}
       />
+      {tab === 'history' && paths}
       {error && <p role="alert">{error}</p>}
       {!journal && !error && <p role="status">Đang mở nhật ký…</p>}
       {journal &&
@@ -96,7 +109,8 @@ export function WorldJournal({ hero, first }: { hero: Hero; first: { xp: number;
             <h3 className="display">Chuyến này</h3>
             {first && (
               <p>
-                {Math.floor((Date.now() - first.at) / 60000)} phút · +{hero.xp - first.xp} XP · {hero.ash >= first.ash ? '+' : ''}
+                {Math.floor((Date.now() - first.at) / 60000)} phút · +{hero.xp - first.xp} {rank ? 'tu vi' : 'XP'} ·{' '}
+                {hero.ash >= first.ash ? '+' : ''}
                 {hero.ash - first.ash} tro sau khi rèn
               </p>
             )}
@@ -128,13 +142,13 @@ export function WorldJournal({ hero, first }: { hero: Hero; first: { xp: number;
           <>
             <h3 className="display">Giữ lại kiếm sĩ</h3>
             <p>
-              Lưu mã ở nơi riêng tư để chơi trên thiết bị khác hoặc lấy lại kiếm sĩ khi mất cookie. Ai có mã đều có thể tiếp quản
-              nhân vật.
+              Lưu mã ở nơi riêng tư để chơi trên thiết bị khác hoặc lấy lại kiếm sĩ khi mất cookie. Ai có mã đều có thể tiếp
+              quản nhân vật.
             </p>
             {journal.expires && (
               <p>
-                Mã dùng một lần, hết hạn ngày {new Date(journal.expires).toLocaleDateString('vi-VN')}. Nhập mã tại màn hình vào
-                thế giới sẽ kết thúc phiên cũ.
+                Mã dùng một lần, hết hạn ngày {new Date(journal.expires).toLocaleDateString('vi-VN')}. Nhập mã tại màn hình
+                vào thế giới sẽ kết thúc phiên cũ.
               </p>
             )}
             {code && (

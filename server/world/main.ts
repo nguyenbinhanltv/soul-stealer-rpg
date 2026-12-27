@@ -9,7 +9,14 @@ if (process.argv[2] === '--region' && process.send) runRegion();
 else await gateway();
 
 async function gateway() {
-  const { WORLD_DB, WORLD_ORIGIN, WORLD_HOST = '127.0.0.1', WORLD_PORT = '8092', WORLD_LIMIT = '20', WORLD_INVITE } = process.env;
+  const {
+    WORLD_DB,
+    WORLD_ORIGIN,
+    WORLD_HOST = '127.0.0.1',
+    WORLD_PORT = '8092',
+    WORLD_LIMIT = '20',
+    WORLD_INVITE,
+  } = process.env;
   if (!WORLD_DB || !WORLD_ORIGIN) throw Error('Set WORLD_DB and WORLD_ORIGIN');
   if (!Number.isSafeInteger(Number(WORLD_LIMIT)) || Number(WORLD_LIMIT) < 1)
     throw Error('WORLD_LIMIT must be a positive integer');
@@ -22,7 +29,7 @@ async function gateway() {
     if (!ending) process.exit(1);
     process.exitCode = 1;
   };
-  const store = new WorldStore(WORLD_DB, fail);
+  const store = new WorldStore(WORLD_DB, fail, process.env.WORLD_FEATURES, process.env.WORLD_PREVIEW_IDS);
   await store.open();
   const game = new WorldGame(store, fail, Number(WORLD_LIMIT), forkRegion);
   await game.open();
@@ -89,7 +96,11 @@ async function gateway() {
         const a = cookie(req) && (await store.lookup(cookie(req)));
         return reply({ name: a ? a.hero.name : null, invite: !!WORLD_INVITE, v: VERSION });
       }
-      if (req.method !== 'POST' || req.headers.origin !== origin || !req.headers['content-type']?.startsWith('application/json'))
+      if (
+        req.method !== 'POST' ||
+        req.headers.origin !== origin ||
+        !req.headers['content-type']?.startsWith('application/json')
+      )
         return reply({}, 403);
       if (--remaining < 0) return reply({}, 429);
       let raw = '';
