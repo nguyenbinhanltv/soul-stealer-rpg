@@ -37,6 +37,19 @@ class LauncherTests(unittest.TestCase):
             run.side_effect = result
             package.main()
 
+    def test_shader_fallback_rejects_successful_cook(self):
+        log = self.root / 'package.log'
+        for problem in ['Failed to compile Material /Game/PondGrove/Bamboo.Bamboo',
+                        'Default Material will be used in game.',
+                        "Cooking a material resource that doesn't have a valid ShaderMap!",
+                        'Loading a material resource None with an invalid ShaderMap!']:
+            with self.subTest(problem=problem):
+                log.write_text(f'LogShaderCompilers: Warning: {problem}\nBUILD SUCCESSFUL\n')
+                with self.assertRaisesRegex(SystemExit, 'package.log:1'):
+                    package.check_cook(log)
+        log.write_text('Missing cached shadermap for /Game/PondGrove/Bamboo, compiling.\nBUILD SUCCESSFUL\n')
+        package.check_cook(log)
+
     def test_verify_only(self):
         self.invoke('Darwin', 'Mac')
         self.run_command.assert_called_once()
