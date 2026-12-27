@@ -50,3 +50,6 @@ key.properties
 
 # Imported trees and per-season scenery from scripts/ue5/garden.py.
 /HonKiem/Content/PondGarden/
+
+# Sky generated from the web shader.
+/HonKiem/Content/PondSky/

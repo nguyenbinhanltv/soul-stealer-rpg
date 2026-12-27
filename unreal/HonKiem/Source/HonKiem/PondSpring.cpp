@@ -88,6 +88,7 @@ bool APondScene::Spring(const TSharedPtr<FJsonObject>& Scene)
     Fog->SetFogHeightFalloff(0.001f);
     Fog->SetFogInscatteringColor(FLinearColor::FromSRGBColor(FColor(51, 70, 90)));
     Fog->SetStartDistance(0);
+    Fog->SetFogCutoffDistance(6000);
     Fog->SetFogDensity(0.017f * 0.017f * 18.5f * 10.0f / 0.69314718f);
     Fog->RegisterComponent();
     Flicker(0);

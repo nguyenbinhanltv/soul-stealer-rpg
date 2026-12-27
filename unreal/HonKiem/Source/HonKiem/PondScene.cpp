@@ -177,7 +177,7 @@ bool APondScene::LoadPond()
             return false;
         }
     }
-    if (Parts.Num() != 43 || !Spring(Scene) || !PlantTrees()) return false;
+    if (Parts.Num() != 43 || !Spring(Scene) || !PlantTrees() || !MakeSky()) return false;
     return !(bRoundCapture || FParse::Param(FCommandLine::Get(), TEXT("HonKiemControlsCapture")) ||
              WantsFight()) ||
         SetupMatch(Objects);
@@ -320,6 +320,7 @@ void APondScene::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     Flicker(GetWorld()->GetTimeSeconds());
+    MoveMoon(DeltaSeconds);
     if (Match)
     {
 #if !UE_BUILD_SHIPPING

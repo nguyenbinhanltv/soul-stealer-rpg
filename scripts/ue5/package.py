@@ -144,6 +144,11 @@ def main():
             run('garden', sys.executable, 'scripts/ue5/garden.py', '--engine', str(engine.parent), '--install')
         if not (garden / 'Data/Garden.json').is_file():
             sys.exit(f'Incomplete PondGarden at {garden}')
+        sky = content / 'PondSky'
+        if not sky.exists():
+            run('sky', sys.executable, 'scripts/ue5/sky.py', '--engine', str(engine.parent), '--install')
+        if not (sky / 'PondHorizon.uasset').is_file():
+            sys.exit(f'Incomplete PondSky at {sky}')
     if args.package and args.target == 'Mac':
         run('interface', 'node', 'scripts/ue5/interface.mjs', '--install')
     limit = [f'-MaxParallelActions={args.jobs}'] if args.jobs else []

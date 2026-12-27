@@ -31,10 +31,13 @@ def import_noise(folder):
     return tex
 
 
-def surface(name, code, expressions, additive=False):
-    material = u.AssetToolsHelpers.get_asset_tools().create_asset(name, ROOT, u.Material, u.MaterialFactoryNew())
+def surface(name, code, expressions, additive=False, *, root=ROOT, sky=False):
+    material = u.AssetToolsHelpers.get_asset_tools().create_asset(name, root, u.Material, u.MaterialFactoryNew())
     require(material, name)
     material.set_editor_property('shading_model', u.MaterialShadingModel.MSM_UNLIT)
+    if sky:
+        material.set_editor_property('two_sided', True)
+        material.set_editor_property('is_sky', True)
     if additive:
         material.set_editor_property('blend_mode', u.BlendMode.BLEND_ADDITIVE)
         material.set_editor_property('two_sided', True)
