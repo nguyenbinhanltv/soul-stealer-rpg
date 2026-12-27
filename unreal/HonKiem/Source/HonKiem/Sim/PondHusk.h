@@ -27,7 +27,9 @@ struct Surge
 
 struct PondHusk
 {
-    static constexpr double Radius = 0.45, Speed = 3.9;
+    double Radius = 0.45, Speed = 3.9;
+    bool Wisp = false;
+    int Wounds = 0;
     int Id = 0;
     Body Pose;
     double Facing = 0;
@@ -39,15 +41,23 @@ struct PondHusk
     double Y = 0, Thrown = 0, Grounded = 0;
     bool Struck = false;
     std::shared_ptr<Surge> Surging;
+    double Harm = 10;
     double Spared = 0;
     ClawWarning Warning;
 
-    static PondHusk Spawn(int Number, double X, double Z, const Ronin& Hero, RunRandom& Random)
+    static PondHusk Spawn(int Number, double X, double Z, const Ronin& Hero, RunRandom& Random, bool Lantern = false)
     {
         PondHusk Foe;
+        Foe.Wisp = Lantern;
+        if (Lantern)
+        {
+            Foe.Radius = 0.4;
+            Foe.Speed = 2.4;
+            Foe.Life.Souls = 2;
+        }
         Foe.Id = Number;
         Foe.Pose = {X, Z};
-        Constrain(Foe.Pose, Radius);
+        Constrain(Foe.Pose, Foe.Radius);
         Foe.Facing = exact::Atan2(Hero.Pose.X - Foe.Pose.X, Hero.Pose.Z - Foe.Pose.Z);
         Foe.Cooldown = Random.Range(0.2, 0.9);
         Foe.Wander(Random);
@@ -136,7 +146,7 @@ struct PondHusk
         bool Held = false;
         for (const auto& Other : Group)
         {
-            if (Other.Id == Id || !Other.Solid() || Other.Anim == Gait::Spawn) continue;
+            if (Other.Id == Id || Other.Wisp != Wisp || !Other.Solid() || Other.Anim == Gait::Spawn) continue;
             const double Theirs = std::abs(Other.OffBack(Hero));
             if (Theirs > exact::Pi - 1.1 && Other.Distance(Hero.Pose) < 5) Held = true;
             if (Theirs < std::abs(Off) && ++Ahead == 2) return false;
@@ -161,7 +171,7 @@ struct PondHusk
         const double DX = Hero.Pose.X - Pose.X, DZ = Hero.Pose.Z - Pose.Z;
         Face(DX, DZ, 8);
         const bool Ready = Cooldown <= 0 && std::count_if(Group.begin(), Group.end(),
-            [](const PondHusk& Foe) { return Foe.Anim == Gait::Windup; }) < 3;
+            [](const PondHusk& Foe) { return !Foe.Wisp && Foe.Anim == Gait::Windup; }) < 3;
         if (Ready && Gap <= 2.3)
         {
             Struck = false;
@@ -207,6 +217,54 @@ struct PondHusk
         ShowGait();
     }
 
+    static bool MayShoot(std::span<const PondHusk> Group)
+    {
+        int Busy = 0;
+        for (const auto& Foe : Group)
+        {
+            if (!Foe.Wisp || Foe.Anim != Gait::Windup) continue;
+            if (std::abs(0.8 - (Foe.Duration - Foe.Age)) < 0.35 - Epsilon || ++Busy == 2) return false;
+        }
+        return true;
+    }
+
+    void Drift(const Body& Player, std::span<const PondHusk> Group, RunRandom& Random)
+    {
+        if (Anim == Gait::Windup)
+        {
+            Halt(6);
+            if (Age < 0.8 * 0.85) Face(Player.X - Pose.X, Player.Z - Pose.Z, 5);
+            if (Done()) Set(Gait::Attack, 0.3);
+            return;
+        }
+        if (Anim == Gait::Attack || Anim == Gait::Recover)
+        {
+            Halt(6);
+            if (!Done()) return;
+            if (Anim == Gait::Attack) return Set(Gait::Recover, 0.4);
+            Cooldown = Random.Range(1.6, 2.6);
+            return Set(Gait::Idle);
+        }
+        Cooldown -= TickSeconds;
+        CircleLeft -= TickSeconds;
+        if (CircleLeft <= 0) Wander(Random);
+        const double Gap = Distance(Player);
+        Face(Player.X - Pose.X, Player.Z - Pose.Z, 5);
+        if (Cooldown <= 0 && Gap < 11 && MayShoot(Group))
+        {
+            Struck = false;
+            return Set(Gait::Windup, 0.8);
+        }
+        CircleAt(Player, Gap, Gap < 6 ? -1.4 : Gap > 8 ? 1.4 : 0, Circle, Speed, 3);
+        ShowGait();
+    }
+
+    void Hover(double Time)
+    {
+        const double U = Anim == Gait::Spawn ? std::clamp(Age / Duration, 0.0, 1.0) : 1;
+        Y = (U * U * (3 - 2 * U)) * (0.35 + 0.1 * exact::Sin(Time * 1.7 + Sway));
+    }
+
     template<class OnClaw>
     void Think(const Ronin& Hero, std::span<const PondHusk> Group, RunRandom& Random,
                int& LastId, bool Calm, OnClaw Hit)
@@ -215,6 +273,8 @@ struct PondHusk
         Grounded = CountDown(Grounded);
         SlipRest = CountDown(SlipRest);
         if (Calm && Anim != Gait::Spawn && Solid()) return Part(Hero.Pose);
+        if (Wisp && Alive() && Anim != Gait::Spawn && Anim != Gait::Hurt && Anim != Gait::Stagger)
+            return Drift(Hero.Pose, Group, Random);
         const double DX = Hero.Pose.X - Pose.X, DZ = Hero.Pose.Z - Pose.Z;
         switch (Anim)
         {
@@ -276,15 +336,17 @@ struct PondHusk
             {
                 if (!B.Solid()) continue;
                 const double DX = B.Pose.X - A.Pose.X, DZ = B.Pose.Z - A.Pose.Z;
-                constexpr double Room = Radius + Radius + 0.15;
+                const double Room = A.Radius + B.Radius + 0.15;
                 if (DX * DX + DZ * DZ >= Room * Room) continue;
                 const double Gap = Length(DX, DZ);
                 const double NX = Gap > 0 ? DX / Gap : 1, NZ = Gap > 0 ? DZ / Gap : 0;
                 const double Push = (Room - Gap) * 0.25;
-                A.Pose.X -= NX * Push * 0.5;
-                A.Pose.Z -= NZ * Push * 0.5;
-                B.Pose.X += NX * Push * 0.5;
-                B.Pose.Z += NZ * Push * 0.5;
+                const double MassB = B.Radius * B.Radius;
+                const double Share = MassB / (A.Radius * A.Radius + MassB);
+                A.Pose.X -= NX * Push * Share;
+                A.Pose.Z -= NZ * Push * Share;
+                B.Pose.X += NX * Push * (1 - Share);
+                B.Pose.Z += NZ * Push * (1 - Share);
             }
         }
     }
@@ -301,6 +363,7 @@ struct PondHusk
     int Receive(Strike Contact, RunRandom& Random, std::vector<Burst>& Released)
     {
         if (!Target().Hittable) return 0;
+        if (Wisp) Contact.Push /= 0.9;
         const int Damage = Life.Receive(Contact, Random, Released);
         if (!Surging && PushSpeed() >= 4.9)
         {
