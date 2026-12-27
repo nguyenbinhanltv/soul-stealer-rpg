@@ -130,6 +130,7 @@ bool UPondAudio::Load(APondScene* Scene)
             return false;
         }
     }
+    if (Bank.Num() != 41) return false;
     // The training bank already contains both PCM effects. Use the web crush
     // parameters with their base gains, before applying per-voice variation.
     auto Launch = Bank.FindChecked(TEXT("launch_slash"));
@@ -152,7 +153,7 @@ bool UPondAudio::Load(APondScene* Scene)
         Device->StartRecording(nullptr, 45);
     }
 #endif
-    return Waves.Num() == 20 && Bank.Num() == 41 && Scale.Num() == 13;
+    return Waves.Num() == 20 && Bank.Num() == 43 && Scale.Num() == 13;
 }
 
 void UPondAudio::Stop()
