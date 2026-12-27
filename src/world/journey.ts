@@ -1,3 +1,4 @@
+import { newFriends, type Friendship } from './community';
 import { newRuns, type RunBook } from './runs';
 import { newLog, type HuntLog } from './expedition';
 import { animals, newStable, stable, keep, type Mount, type Stable } from './animals';
@@ -24,6 +25,9 @@ export const features = [
   'pvp',
   'market',
   'auto',
+  'teaching',
+  'home',
+  'echoes',
 ] as const;
 export type Feature = (typeof features)[number];
 export const enabled = (hero: Hero, flag: Feature) => !!hero.journey?.active && hero.journey.features.includes(flag);
@@ -38,6 +42,7 @@ export type Journey = {
   stable?: Stable;
   hunt?: HuntLog;
   runs?: RunBook;
+  friends?: Friendship;
 };
 export function unlock(h: Hero, flags: Feature[], inherited: number) {
   if (!flags.length && !h.journey) return;
@@ -46,6 +51,7 @@ export function unlock(h: Hero, flags: Feature[], inherited: number) {
   j.features = flags;
   j.story ??= newStory();
   syncBench(h);
+  if (['guild', 'market', 'pvp', 'teaching'].some((f) => flags.includes(f as Feature))) h.journey!.friends ??= newFriends();
   if (enabled(h, 'runs')) h.journey!.runs ??= newRuns();
   if (enabled(h, 'auto')) h.journey!.hunt ??= newLog();
   if (enabled(h, 'pets')) h.journey!.stable ??= newStable();

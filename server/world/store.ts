@@ -1,3 +1,4 @@
+import { hallSchema, transact, type HallRequest } from './hall';
 import { passage } from '../../src/world/runs';
 import { huntCredit, journal, ordinary, recordHunt } from '../../src/world/expedition';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -123,6 +124,7 @@ export class WorldStore {
     }
     await this.db.query(schema);
     await this.db.query(accountSchema);
+    await this.db.query(hallSchema);
     // Snapshot the whole cohort before opening the listener, including dormant heroes.
     // ON CONFLICT makes toggling the feature or restarting harmless.
     await this.db.query(`CREATE TABLE IF NOT EXISTS world_migration(
@@ -194,6 +196,8 @@ export class WorldStore {
          LEFT JOIN world_realm_start s ON s.id=c.id ${accessJoin} WHERE ${validSession}`,
         [digest(token)],
       );
+      if (a?.device)
+        await this.db.query("UPDATE world_device SET seen=now() WHERE id=$1 AND seen<now()-interval '1 hour'", [a.device]);
       if (a) this.prepare(a.id, a.hero, a.inherited ?? 0);
       return a;
     });
@@ -344,7 +348,7 @@ export class WorldStore {
       syncBench(hero);
       const bench = hero.journey?.bench;
       const inventory =
-        bench && (source.startsWith('cmd/') || source.startsWith('hunt/'))
+        bench && (source.startsWith('cmd/') || source.startsWith('hunt/') || source.startsWith('hall/'))
           ? structuredClone(bench)
           : bench && bench.issued !== issued
             ? { issued: bench.issued, spent: bench.spent }
@@ -376,6 +380,29 @@ export class WorldStore {
       [JSON.stringify(ledger), JSON.stringify([...changes.values()]), state ?? null, t, gate ?? null],
     );
     return receipts;
+  }
+  hall(req: HallRequest) {
+    return this.run(async () => {
+      const r = await transact(this.db, req, this.prepare.bind(this));
+      const rows = await this.write(
+        r.changed.map((change) => ({
+          id: change.id,
+          source: 'hall/' + req.id + '/' + req.key,
+          command: req.cmd,
+          version: change.version,
+          apply: (h) => {
+            Object.assign(h, change.hero);
+            return change.message;
+          },
+        })),
+      );
+      return { rows, view: r.view, message: r.message };
+    });
+  }
+  maintain() {
+    if (!this.flags.includes('realm') || !this.flags.some((f) => ['market', 'guild', 'pvp', 'teaching'].includes(f)))
+      return Promise.resolve([]);
+    return this.hall({ cmd: 'sweep', version: 0, key: randomUUID(), id: '', near: [], dock: [] }).then((r) => r.rows);
   }
   command(id: string, requestId: string, op: string, version: number, fn: (h: Hero) => string) {
     return this.run(
@@ -481,6 +508,11 @@ export class WorldStore {
             const book = journal(h);
             if (book && r.kind === 'mob' && r.camp !== undefined && ordinary(r.camp) && !book.known.includes(r.camp))
               book.known.push(r.camp);
+            const s = h.journey?.friends;
+            if (s && enabled(h, 'guild') && h.linked && r.kind === 'mob' && ++s.hunted >= 10) {
+              s.hunted = 0;
+              s.lamps++;
+            }
             if (enabled(h, 'story')) storyLoot(h, r);
             if (enabled(h, 'arts')) artLoot(h, r);
             return grant(h, r, () => rolls.readUInt32LE((offset++ % 8) * 4) / 4294967296);

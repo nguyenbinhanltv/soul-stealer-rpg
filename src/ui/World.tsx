@@ -98,6 +98,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
   const [, refresh] = useState(0);
   const hot = useRef<(k: string) => void>(() => {});
   const timer = useRef(0);
+  const [hall, setHall] = useState<import('../world/community').HallView>();
   const [ping, setPing] = useState<Signal>();
   const signalTimer = useRef(0);
   const first = useRef<{ xp: number; ash: number; at: number } | null>(null);
@@ -111,9 +112,11 @@ export default function World({ assets }: { assets: LoadedAssets }) {
     const engine = new WorldApp(
       host.current!,
       (m) => {
+        if (m.op === 'hall') setHall(m.view);
         if (m.op === 'blocked') block(m.message);
         if (m.op === 'welcome') {
           block('');
+          setHall(undefined);
           first.current ??= { xp: m.hero.xp, ash: m.hero.ash, at: Date.now() };
           if (m.receipt) toast('Lần lưu gần nhất · ' + m.receipt);
         }
@@ -659,6 +662,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
               >
                 {Object.hasOwn(chapters, menu) && (
                   <WorldAdventure
+                    hall={hall}
                     {...fields}
                     page={menu as Page}
                     open={openPage}
@@ -697,6 +701,9 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                 )}
                 {menu === 'party' && (
                   <>
+                    {!run && hero.journey?.active && hero.journey.friends && (
+                      <Button onClick={() => openPage('community')}>Nhà đèn</Button>
+                    )}
                     {enabled(hero, 'runs') && (
                       <Button onClick={() => openPage('runs')}>
                         {run ? 'Phụ bản' : frame.lobby ? 'Xác nhận nhóm' : 'Tìm nhóm'}

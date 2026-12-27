@@ -1,4 +1,5 @@
 import { randomUUID, randomInt } from 'node:crypto';
+import { blocked } from '../../src/world/community';
 import { allowed, court, expeditions, ticketFor, type Dungeon, type Ticket, type LobbyView } from '../../src/world/runs';
 import type { Fighter } from '../../src/world/hits';
 import { HZ, neutral, type Frame } from '../../src/world/protocol';
@@ -65,6 +66,15 @@ export class Rooms {
     }
     return frame;
   }
+  private compatible(ids: string[]) {
+    return ids.every((i) =>
+      ids.every((k) => {
+        const a = this.actors.get(i),
+          b = this.actors.get(k);
+        return a && b && !blocked(a.p.hero, i, b.p.hero, k);
+      }),
+    );
+  }
   private viable(id: string) {
     const c = this.actors.get(id);
     return (
@@ -105,6 +115,7 @@ export class Rooms {
         'Cả đội cần ở bến, cùng ải và độ khó',
       );
     }
+    requireRule(this.compatible(members), 'Không thể ghép nhóm này');
     const ticket: Ticket = {
       v: 1,
       kind: q.kind,
@@ -183,6 +194,7 @@ export class Rooms {
       const t = ticketFor(c.p.hero, kind, now);
       requireRule((t?.step ?? 0) === step && (!t || t.hard === hard), 'Cần cùng điểm lưu và độ khó');
     }
+    requireRule(this.compatible(members), 'Không thể ghép nhóm này');
     const search = mode === 'seek';
     let group: Queue | undefined = search
       ? [...this.queues.values()].find(
@@ -192,7 +204,8 @@ export class Rooms {
             x.step === step &&
             x.hard === hard &&
             x.language === language &&
-            x.members.length < 4,
+            x.members.length < 4 &&
+            this.compatible([...x.members, id]),
         )
       : undefined;
     if (!group) group = { kind, hard, step, members: [], ready: new Set(), end: this.z.t + 30 * HZ, search, language, role };

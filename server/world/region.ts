@@ -47,7 +47,16 @@ export type RegionEvent =
       blocking: boolean;
     }
   | { op: 'notice'; id: string; message: string }
-  | { op: 'command'; id: string; request: Action; owner: number; site?: Site; quest?: string; atShrine?: string[] };
+  | {
+      op: 'command';
+      id: string;
+      request: Action;
+      owner: number;
+      hall?: import('./hall').Context;
+      site?: Site;
+      quest?: string;
+      atShrine?: string[];
+    };
 
 export function mutation(action: string, quest?: string) {
   return (hero: Hero) => {
@@ -300,6 +309,22 @@ export class Region {
     }
     stopHunt(z, p, 'Đã dừng');
     if (arg === 'halt') return;
+    if (arg.startsWith('hall:')) {
+      requireRule(
+        !c.parked &&
+          (arg === 'hall:read' ||
+            arg.startsWith('hall:safe:') ||
+            (!this.rooms.occupied(p.id) && !p.dead && p.hp > 0 && p.combat <= z.t)),
+        'Trở về bến sau khi rời trận',
+      );
+      const active = [...z.people.values()].filter((m) => m.session && !m.dead && !m.trip);
+      const dock = active
+        .filter((m) => z.area === 'shore' && m.combat <= z.t && distance(m, origin) < 14 && !this.rooms.occupied(m.id))
+        .map((m) => m.id);
+      const near = active.filter((m) => m.id !== p.id && distance(m, p) <= 32).map((m) => m.id);
+      this.emit({ op: 'command', id: p.id, request: d, owner: c.owner, hall: { dock, near } });
+      return;
+    }
     if (arg.startsWith('run:') || c.parked) return this.rooms.action(p.id, arg, party);
     requireRule(!this.rooms.occupied(p.id), 'Rời hàng chờ trước');
     if (arg.startsWith('trip:')) return beginHunt(z, p, arg);

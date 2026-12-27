@@ -1,5 +1,6 @@
 import type { Hero } from '../world/build';
 import type { Frame, Pose } from '../world/protocol';
+import { WorldCommunity } from './WorldCommunity';
 import { WorldRuns } from './WorldRuns';
 import { WorldHunt } from './WorldHunt';
 import { WorldStable } from './WorldStable';
@@ -8,6 +9,7 @@ import { WorldWorkshop } from './WorldWorkshop';
 import { WorldStory } from './WorldStory';
 import { WorldRealm } from './WorldRealm';
 export const chapters = {
+  community: 'Nhà đèn',
   runs: 'Tìm nhóm',
   hunt: 'Tự săn',
   stable: 'Thú',
@@ -20,6 +22,7 @@ export const chapters = {
 export type Page = keyof typeof chapters;
 export type AdventureProps = {
   hero: Hero;
+  hall?: import('../world/community').HallView;
   frame: Frame;
   self: Pose;
   send: (s: string) => void;
@@ -29,6 +32,7 @@ export type AdventureProps = {
 export function WorldAdventure({ page, ...args }: AdventureProps & { page: Page }) {
   if ((page === 'workshop' || page === 'professions') && args.hero.journey?.bench)
     return <WorldWorkshop {...args} jobsFirst={page === 'professions'} />;
+  if (page === 'community' && args.hero.journey?.friends) return <WorldCommunity {...args} />;
   if (page === 'runs' && args.hero.journey?.runs) return <WorldRuns {...args} />;
   if (page === 'hunt' && args.hero.journey?.hunt) return <WorldHunt {...args} />;
   if (page === 'arts' && args.hero.journey?.arts) return <WorldArts {...args} />;

@@ -135,6 +135,7 @@ export type Frame = {
 export type Reply =
   | Frame
   | { op: 'welcome'; me: string; epoch: string; hero: Hero; receipt: string }
+  | { op: 'hall'; view: import('./community').HallView }
   | { op: 'hero'; hero: Hero; message: string }
   | { op: 'notice'; message: string }
   | { op: 'saving'; active: boolean }

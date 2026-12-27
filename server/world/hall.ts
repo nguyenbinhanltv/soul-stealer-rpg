@@ -1,0 +1,249 @@
+import { randomUUID } from 'node:crypto';
+import type { Client } from 'pg';
+import { blocked, complaints, reachable, social, type Guild, type HallView, type Report } from '../../src/world/community';
+import { requireRule, type Hero } from '../../src/world/build';
+import { guildAction, maintainGuilds } from './guilds';
+
+export const hallSchema = `
+CREATE TABLE IF NOT EXISTS world_hall(slot integer PRIMARY KEY CHECK(slot=1),state jsonb NOT NULL);
+INSERT INTO world_hall VALUES(1,'{"guilds":[],"cases":[]}') ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS world_hall_log(
+ id bigserial PRIMARY KEY, actor uuid REFERENCES world_character(id),request text NOT NULL,op text NOT NULL,
+ result text NOT NULL, at timestamptz NOT NULL DEFAULT now(), changes jsonb NOT NULL, UNIQUE(actor,request)
+);
+CREATE INDEX IF NOT EXISTS world_hall_time ON world_hall_log(at);
+`;
+export type Context = { dock: string[]; near: string[]; device?: string };
+export type HallData = { guilds: Guild[]; cases: Report[] };
+export type Person = { id: string; hero: Hero; linked_at?: number; seen?: number; recent?: boolean; inherited?: number };
+export type HallRequest = Context & { id: string; key: string; cmd: string; version: number };
+const hour = 3600000;
+const staffIds = () =>
+  new Set(
+    (process.env.WORLD_SUPPORT_IDS ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+  );
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const newHall = (): HallData => ({ guilds: [], cases: [] });
+export class Hall {
+  readonly id: string;
+  readonly staff: boolean;
+  readonly recent: boolean;
+  constructor(
+    public data: HallData,
+    readonly people: Map<string, Person>,
+    readonly req: HallRequest,
+    readonly now: number,
+  ) {
+    this.id = req.id;
+    this.recent = !!people.get(req.id)?.recent;
+    this.staff = staffIds().has(req.id) && this.recent;
+  }
+  get(id: string) {
+    const h = this.people.get(id)?.hero;
+    requireRule(h, 'Không có kiếm sĩ này');
+    return h;
+  }
+  friends(id: string) {
+    const s = social(this.get(id));
+    requireRule(s, 'Chưa mở Đồng hành');
+    return s;
+  }
+  peer(id: string) {
+    return { id, name: this.get(id).name };
+  }
+  here(id: string) {
+    return this.req.dock.includes(id);
+  }
+  near(id: string) {
+    return id !== this.id && this.req.near.includes(id);
+  }
+  guild(id: string) {
+    return this.data.guilds.find((g) => g.members.some((m) => m.id === id));
+  }
+  canContact(id: string) {
+    return reachable(this.get(this.id), this.id, this.get(id), id, this.now);
+  }
+  view(): HallView {
+    const id = this.id,
+      me = this.get(id),
+      g = this.guild(id),
+      rank = g?.members.find((m) => m.id === id)?.rank ?? 0;
+    const guild = g ? { ...g, requests: rank >= 2 ? g.requests : [], invited: rank >= 2 ? g.invited : [] } : undefined;
+    return {
+      at: this.now,
+      staff: this.staff,
+      guild,
+      cases: this.staff ? this.data.cases.slice(-40) : undefined,
+      linkedAt: this.people.get(id)?.linked_at,
+      near: this.req.near
+        .filter((i) => i !== id && this.people.has(i) && !blocked(me, id, this.get(i), i))
+        .map((i) => this.peer(i)),
+      directory: this.data.guilds
+        .map((g) => ({
+          id: g.id,
+          name: g.name,
+          crest: g.crest,
+          count: g.members.length,
+          closed: !!g.closing,
+          asked: g.requests.some((r) => r.id === id),
+          invited: g.invited.includes(id),
+        }))
+        .sort((a, b) => Number(b.invited) - Number(a.invited) || Number(b.asked) - Number(a.asked))
+        .slice(0, 100),
+    };
+  }
+  private privacy(cmd: string) {
+    const { id, data, now } = this,
+      s = this.friends(id);
+    const [op, who, v, ref] = cmd.split(':');
+    if (op === 'quiet') {
+      s.quiet = !s.quiet;
+      return s.quiet ? 'Đã đóng lời mời' : 'Đã mở lời mời';
+    }
+    if (op === 'unblock') {
+      s.blocks = s.blocks.filter((p) => p.id !== who);
+      return 'Đã bỏ chặn';
+    }
+    if (op === 'unmute') {
+      s.muted = s.muted.filter((i) => i !== who);
+      return 'Đã bật tín hiệu';
+    }
+    if (op === 'resolve' || op === 'restrict' || op === 'restore') {
+      requireRule(this.staff, 'Cần quyền hỗ trợ và phiên mới');
+      const report = data.cases.find((c) => c.id === who);
+      requireRule(report, 'Không còn phiếu này');
+      if (op !== 'resolve') this.friends(report.target.id).restricted = op === 'restrict' ? now + 24 * hour : undefined;
+      data.cases = data.cases.filter((c) => c !== report);
+      return 'Đã xử lý phiếu ' + who.slice(0, 8);
+    }
+    requireRule(
+      id !== who &&
+        (this.near(who) || this.guild(id)?.members.some((m) => m.id === who) || s.blocks.some((b) => b.id === who)),
+      'Chọn người ở gần hoặc cùng bang',
+    );
+    if (op === 'report') {
+      s.reported = s.reported.filter((t) => t > now - hour);
+      requireRule(/^[0-3]$/.test(v) && s.reported.length < 5, 'Chọn lý do · Tối đa năm phiếu mỗi giờ');
+      const report = {
+        id: randomUUID(),
+        at: now,
+        from: id,
+        target: this.peer(who),
+        reason: +v,
+        ref: ref && /^[a-z0-9-]{1,22}$/i.test(ref) ? ref : undefined,
+      };
+      data.cases.push(report);
+      s.reported.push(now);
+      return 'Đã ghi phiếu ' + report.id.slice(0, 8) + ' · ' + complaints[+v];
+    }
+    if (op === 'block') {
+      requireRule(!s.blocks.some((p) => p.id === who) && s.blocks.length < 128, 'Đã chặn hoặc danh sách đầy');
+      s.blocks.push(this.peer(who));
+      for (const g of data.guilds) {
+        if (g.owner === id) g.requests = g.requests.filter((p) => p.id !== who);
+        if (g.owner === who) g.invited = g.invited.filter((i) => i !== id);
+      }
+      return 'Đã chặn liên hệ';
+    }
+    if (op === 'mute') {
+      requireRule(!s.muted.includes(who) && s.muted.length < 128, 'Đã tắt tín hiệu');
+      s.muted.push(who);
+      return 'Đã tắt tín hiệu';
+    }
+    requireRule(false, 'Không rõ thao tác');
+  }
+  perform() {
+    const {
+      id,
+      req: { cmd },
+      now,
+    } = this;
+    if (cmd === 'sweep') {
+      maintainGuilds(this);
+      return 'Ghi hạn nhà đèn';
+    }
+    const h = this.get(id),
+      s = this.friends(id);
+    requireRule(h.journey?.active, 'Chưa mở tính năng');
+    if (cmd === 'read') return '';
+    if (cmd.startsWith('safe:')) return this.privacy(cmd.slice(5));
+    requireRule((s.restricted ?? 0) <= now, 'Quyền liên hệ tạm khóa');
+    if (cmd.startsWith('guild:')) return guildAction(this, cmd.slice(6));
+    requireRule(false, 'Không rõ thao tác');
+  }
+}
+export function scope(data: HallData, req: HallRequest, now: number) {
+  const ids = new Set([req.id, ...req.near]);
+  for (const arg of req.cmd.split(':')) if (uuid.test(arg)) ids.add(arg);
+  for (const g of data.guilds)
+    if (
+      g.members.some((m) => m.id === req.id) ||
+      ids.has(g.id) ||
+      (req.cmd === 'sweep' && ((g.closing ?? Infinity) <= now || (g.successor?.end ?? Infinity) <= now))
+    ) {
+      for (const m of g.members) ids.add(m.id);
+    }
+  for (const c of data.cases) if (ids.has(c.id)) ids.add(c.target.id);
+  return [...ids].filter((id) => uuid.test(id));
+}
+export type Change = { id: string; hero: Hero; version: number; message: string };
+export async function transact(db: Client, req: HallRequest, prepare: (id: string, h: Hero, inherited?: number) => Hero) {
+  const now = Date.now(),
+    { id, key, cmd } = req;
+  const system = cmd === 'sweep' && !id;
+  requireRule(cmd !== 'sweep' || system, 'Lệnh không hợp lệ');
+  const {
+    rows: [row],
+  } = await db.query('SELECT state FROM world_hall WHERE slot=1 FOR UPDATE');
+  const data: HallData = row.state;
+  const original = JSON.stringify(data);
+  const changed: Change[] = [];
+  const ids = scope(data, req, now);
+  const { rows } = await db.query<Person>(
+    `SELECT c.id,c.hero,s.xp AS inherited,
+  (EXTRACT(epoch FROM i.created)*1000)::float8 AS linked_at,
+  (SELECT (EXTRACT(epoch FROM MAX(d.seen))*1000)::float8 FROM world_device d WHERE d.owner=c.id) AS seen,
+  EXISTS (SELECT 1 FROM world_device d WHERE d.owner=c.id AND d.id=$2 AND d.created>now()-interval '10 minutes' AND d.expires>now()) AS recent
+  FROM world_character c LEFT JOIN world_identity i ON i.owner=c.id LEFT JOIN world_realm_start s ON s.id=c.id
+  WHERE c.id=ANY($1::uuid[]) ORDER BY c.id FOR UPDATE OF c`,
+    [ids, req.device ?? null],
+  );
+  const people = new Map(rows.map((p) => [p.id, { ...p, hero: prepare(p.id, p.hero, p.inherited) }]));
+  for (const g of data.guilds) g.active = Math.max(g.active, people.get(g.owner)?.seen ?? 0);
+  const tx = new Hall(data, people, req, now);
+  const before = new Map([...people].map(([i, p]) => [i, JSON.stringify(p.hero)]));
+  const prior =
+    !system && cmd !== 'read'
+      ? (await db.query('SELECT op,result FROM world_hall_log WHERE actor=$1 AND request=$2', [id, key])).rows[0]
+      : null;
+  if (prior) {
+    requireRule(prior.op === cmd, 'Mã lệnh đã dùng');
+    return { changed, view: tx.view(), message: String(prior.result) };
+  }
+  if (!system && cmd !== 'read') requireRule(tx.get(id).version === req.version, 'Sổ vừa thay đổi, hãy kiểm tra lại');
+  const message = tx.perform();
+  if (cmd !== 'read') {
+    for (const [who, p] of people)
+      if (who === id || JSON.stringify(p.hero) !== before.get(who))
+        changed.push({
+          id: who,
+          hero: p.hero,
+          version: p.hero.version,
+          message: who === id ? message : 'Sổ đồng hành đã cập nhật',
+        });
+    const board = JSON.stringify(data);
+    if (board !== original) await db.query('UPDATE world_hall SET state=$1 WHERE slot=1', [board]);
+    if (changed.length || board !== original)
+      await db.query('INSERT INTO world_hall_log(actor,request,op,result,changes) VALUES ($1,$2,$3,$4,$5)', [
+        id || null,
+        key,
+        cmd,
+        message,
+        JSON.stringify(changed.map((c) => ({ id: c.id, revision: c.version + 1 }))),
+      ]);
+  }
+  return { changed, view: system ? undefined : tx.view(), message };
+}

@@ -81,6 +81,7 @@ export class WorldGame {
   }
   private lastUpdate = 0;
   private lastPing = 0;
+  private maintained = 0;
   constructor(
     readonly db: WorldStore,
     readonly fail: (e: unknown) => void,
@@ -196,6 +197,20 @@ export class WorldGame {
     if (m.op === 'notice') c.note(m.message);
     else if (m.owner === c.owner && m.request.epoch === c.epoch) {
       const d = m.request;
+      if (m.hall && d.arg.startsWith('hall:')) {
+        const epoch = c.epoch;
+        this.db
+          .hall({ ...m.hall, id: c.id, device: c.account.device, key: d.id, cmd: d.arg.slice(5), version: d.version })
+          .then(({ rows, view, message }) => {
+            for (const row of rows) this.apply(row);
+            if (c.epoch !== epoch) return;
+            if (view) c.send({ op: 'hall', view });
+            if (!rows.length && message) c.note(message);
+            if (d.arg.startsWith('hall:safe:block:')) this.parties.block(c.id, d.arg.slice(16));
+          })
+          .catch((e) => this.error(c, e));
+        return;
+      }
       if (d.arg === 'lake' && area === 'lake' && m.quest) {
         const guides = this.parties.ids(c.id).filter((id) => {
           const member = this.players.get(id);
@@ -269,6 +284,7 @@ export class WorldGame {
     else port.send({ op: 'presence', id, epoch: c.epoch, connected: true });
     this.parties.add(id, {
       send: (msg) => client.send(msg),
+      safety: () => client.account.hero.journey?.friends,
       info: () => ({
         id,
         name: client.account.hero.name,
@@ -352,7 +368,10 @@ export class WorldGame {
             if (Object.hasOwn(marks(client.area), goal)) client.goal = goal;
             return;
           }
-          if (data.arg !== 'halt' && ++client.actions > 3) {
+          if (data.arg === 'hall:read') {
+            if (++client.syncs > 3) return;
+          }
+          if (data.arg !== 'halt' && data.arg !== 'hall:read' && ++client.actions > 3) {
             if (client.actions === 4) client.note('Thao tác quá nhanh. Đợi một giây rồi thử lại.');
             return;
           }
@@ -459,6 +478,15 @@ export class WorldGame {
     }
     const ping = now - this.lastPing >= 5000;
     if (ping) this.lastPing = now;
+    if (!this.quitting && !this.paused && now - this.maintained >= 5000 && this.db.maintain) {
+      this.maintained = now;
+      this.db
+        .maintain()
+        .then((rows) => {
+          for (const row of rows) this.apply(row);
+        })
+        .catch(this.fail);
+    }
     for (const [id, c] of this.players) {
       if (c.ws && c.account.expires && now >= c.account.expires) this.revoke(id);
       if (!c.ws) {
