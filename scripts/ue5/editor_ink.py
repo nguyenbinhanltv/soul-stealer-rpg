@@ -8,10 +8,10 @@ M = u.MaterialEditingLibrary
 LIB = u.EditorAssetLibrary
 
 
-def create(name, fragment, tex, root='/Game/PondInk'):
+def create(name, fragment, tex, root='/Game/PondInk', *, extra=(), masked=False):
     mat = u.AssetToolsHelpers.get_asset_tools().create_asset(name, root, u.Material, u.MaterialFactoryNew())
     mat.set_editor_property('shading_model', u.MaterialShadingModel.MSM_UNLIT)
-    mat.set_editor_property('blend_mode', u.BlendMode.BLEND_ALPHA_COMPOSITE)
+    mat.set_editor_property('blend_mode', u.BlendMode.BLEND_MASKED if masked else u.BlendMode.BLEND_ALPHA_COMPOSITE)
     mat.set_editor_property('two_sided', True)
     node = M.create_material_expression(mat, u.MaterialExpressionCustom, -520, -150)
     node.set_editor_property('code', fragment)
@@ -21,6 +21,7 @@ def create(name, fragment, tex, root='/Game/PondInk'):
     if tex:
         sources.append(('Field', u.MaterialExpressionTextureObject,
                         dict(texture=tex, sampler_type=u.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)))
+    sources.extend(extra)
     args = []
     for label, _, _ in sources:
         item = u.CustomInput()
@@ -33,7 +34,8 @@ def create(name, fragment, tex, root='/Game/PondInk'):
             item.set_editor_property(key, value)
         if not M.connect_material_expressions(item, '', node, label):
             raise RuntimeError(label)
-    for alpha, out in [(False, u.MaterialProperty.MP_EMISSIVE_COLOR), (True, u.MaterialProperty.MP_OPACITY)]:
+    cover = u.MaterialProperty.MP_OPACITY_MASK if masked else u.MaterialProperty.MP_OPACITY
+    for alpha, out in [(False, u.MaterialProperty.MP_EMISSIVE_COLOR), (True, cover)]:
         item = M.create_material_expression(mat, u.MaterialExpressionComponentMask, -250, 250 if alpha else -150)
         for key in 'rgba':
             item.set_editor_property(key, (key == 'a') == alpha)
