@@ -2,9 +2,28 @@
 
 Nhánh `codex/mmorpg-realms` từ `997ce6e`, dành cho MMORPG web. Mở [kế hoạch tổng](expansion-plan.md), [lộ trình E01–34, V01–06](expansion-delivery.md), [võ cảnh](realm-progression.md) và [cân bằng](expansion-balance.md). Ưu tiên R0–R1, cày lâu dài và giao diện đồng nhất. Giữ nguyên sân hồ, UE5, các worktree khác và game đang phục vụ. Không chạy thử tải, không dùng dữ liệu thật cho bài thử. Thay đổi chưa được đưa lên K3s.
 
-## Đọc trước khi tiếp tục · 27/12/2026
+## Điểm dừng mới nhất · 27/12/2026, 22:21
 
-**Mốc lưu khi sắp hết quota.** Làm tiếp từ đầu nhánh `origin/codex/mmorpg-realms`. Bản kiểm tra gộp gần nhất khởi chạy lúc 14:24:48 UTC trên mã sau `20708ec` cùng chỉnh sửa khoảng cách dòng nhật ký. Nếu cùng máy, xem `tail -40 artifacts/realms/handoff-suite.log` trước khi chạy lại. Dòng `Passed all 12 expansion checks` mới xác nhận trọn lượt. Nếu khác máy hoặc thiếu kết quả, dùng `pnpm verify:world:expansion`. Các bài chỉ dùng dữ liệu tạm. Chạy xong tự thu hồi, không dừng hai máy chủ trò chơi. Đã chạy lại `pnpm typecheck`, build World và bài `world-realms.mjs` qua với thay đổi cuối của nhật ký, WebKit mô phỏng qua xoay, phục hồi lại 13 bảng với sai lệch bằng 0.
+Dừng theo yêu cầu để làm tiếp ở nơi khác. Mã đã commit đủ, không còn phần viết dở. Xem [trạng thái từng mã việc và những gì mới](implementation-status.md). Đợt này sửa trên một bản sao riêng, chưa đụng thư mục, cơ sở dữ liệu hay tiến trình trên máy của chủ dự án.
+
+**Đã qua trên mã hiện tại.** `pnpm typecheck`. 192/192 bài `tests/world` với PostgreSQL 18.7 tạm. `verify:world:dungeons`, `verify:world:years`. Bộ 12 bài trước đó đã xong 12/12 trên `dd5f9ff`, trước các thay đổi này.
+
+**Chưa chạy lại, phải chạy trước khi coi là xong**
+
+1. `pnpm verify:world:expansion`, nay có 13 bài. Chú ý `runs` vì trận dài hơn, `market` và `guild` vì đổi sang phân trang.
+2. `pnpm verify:world:pages` đã qua 19 khổ, sau đó còn thêm mục đèn, sửa chữ ở phụ bản và thử thách, đổi cách chụp ảnh. Chạy lại.
+3. Toàn bộ `vitest` ngoài `tests/world`, `pnpm assets:check`, `pnpm build`, `verify:world`, `verify:world:play`, `verify:world:restore`.
+4. Xem tận mắt đèn trên nước ở bến, nét vòng mới dưới chân và chơi tay cả năm trận phụ bản. Các phần này mới có test luật, chưa ai nhìn hoặc chơi.
+
+**Lỗi đã gặp, chưa kết luận.** Trên máy không GPU, `world-realms.mjs` hết giờ ở bước tự đi về Bến Đèn (`departure`), cả với mã gốc `dd5f9ff`. Nghi do trình duyệt vẽ quá chậm nên máy chủ ngắt dẫn đường sau một giây không có tín hiệu. `HK_STILL=1` bỏ vẽ cảnh trừ lúc chụp, chưa kịp chạy lại bài này với chế độ đó.
+
+**Khi kéo mã về.** Bản web mới cần máy chủ mới (`HallView` có thêm `look`, `guildPage`, chợ có `own`, `led`). Vite của bản xem thử đọc trực tiếp thư mục này, nên sau khi kéo phải dừng rồi chạy lại `pnpm world:realms`, nếu không Chợ bến và Nhà đèn sẽ lỗi. Kiểm tra xem cổng 5188 có chạy từ cùng thư mục không trước khi kéo. Nếu có, dùng worktree riêng để giữ nguyên game cũ.
+
+**Việc nên làm kế.** Chạy bốn mục trên. Đọc nốt `versus.ts`, `spar.ts`, `accounts.ts`, `identity.ts`. Lấp chuỗi buổi không có mốc mới ở nhịp 10–20 phút. Biểu diễn lại bài người dạy, vai trò tổ, trang trí công trình bang. Tách phép cộng ví toàn cục trong `auditMarket`.
+
+## Mốc trước của Codex · 27/12/2026
+
+**Mốc lưu khi sắp hết quota.** Làm tiếp từ đầu nhánh `origin/codex/mmorpg-realms`. Bản kiểm tra gộp khởi chạy lúc 14:24:48 UTC đã xong lúc 14:27 UTC, qua đủ 12/12 (`artifacts/realms/handoff-suite.log`). Các bài chỉ dùng dữ liệu tạm. Chạy xong tự thu hồi, không dừng hai máy chủ trò chơi. Đã chạy lại `pnpm typecheck`, build World và bài `world-realms.mjs` qua với thay đổi cuối của nhật ký, WebKit mô phỏng qua xoay, phục hồi lại 13 bảng với sai lệch bằng 0.
 
 **Đang chạy cục bộ.** Bản mới ở [localhost:5189](http://localhost:5189/?world), máy chủ 8093. Bản trước ở [127.0.0.1:5188](http://127.0.0.1:5188/?world), máy chủ 8092, giữ nguyên tiến trình. Dữ liệu, cookie và cổng tách riêng. Nếu bản mới chưa chạy, dùng `pnpm world:realms`. Xem [hướng dẫn và kết quả](expansion-recovery.md). Không đưa tệp `.data` hay `artifacts` lên Git. Không tự đưa bản phát triển lên main, K3s hoặc ArgoCD.
 
