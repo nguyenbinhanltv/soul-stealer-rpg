@@ -58,6 +58,19 @@ def android_game(path):
         return False
 
 
+def check_build(log):
+    # UBT can finish with exit code 0 even after reporting a first-include
+    # error. Read both editor and BuildCookRun diagnostics, never echo a line
+    # that may include local arguments or signing information.
+    problem = re.compile(r'(?:^|[\s:])(?:fatal\s+)?error(?:\s+[a-z]+\d+)?\s*:\s*\S|'
+                         r'\b(?:Ensure condition failed|Assertion failed)\b|^\s*Result:\s*Failed\b',
+                         re.IGNORECASE)
+    with log.open(encoding='utf-8-sig', errors='replace') as stream:
+        for line, text in enumerate(stream, 1):
+            if problem.search(text):
+                sys.exit(f'Build diagnostic. See {log}:{line}')
+
+
 def check_cook(log):
     # UAT can return success after substituting the default material. Treat a
     # missing shader map as a failed build before reporting a usable archive.
@@ -186,6 +199,7 @@ def main():
         run('interface', 'node', 'scripts/ue5/interface.mjs', '--install')
     limit = [f'-MaxParallelActions={args.jobs}'] if args.jobs else []
     run('editor', build, 'HonKiemEditor', HOSTS[host][0], 'Development', project, '-NoHotReload', *limit)
+    check_build(out / 'editor.log')
     if args.editor:
         print('Host editor target built. No package requested.')
         return
@@ -196,6 +210,7 @@ def main():
         '-map=/Engine/Maps/Entry', '-build', '-cook', '-stage', '-pak', '-package',
         '-archive', f'-archivedirectory={out / "archive"}', '-unattended', '-utf8output', *extra)
     check_config(PROJECT.parent / 'Config')
+    check_build(out / 'package.log')
     check_cook(out / 'package.log')
     verify_archive(out / 'archive', args.target)
     print('Archive created. Device install and launch still need verification.')
