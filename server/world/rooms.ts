@@ -1,6 +1,15 @@
 import { randomUUID, randomInt } from 'node:crypto';
 import { blocked } from '../../src/world/community';
-import { allowed, court, expeditions, ticketFor, type Dungeon, type Ticket, type LobbyView } from '../../src/world/runs';
+import {
+  allowed,
+  court,
+  expeditions,
+  ticketFor,
+  ticketHours,
+  type Dungeon,
+  type Ticket,
+  type LobbyView,
+} from '../../src/world/runs';
 import type { Fighter } from '../../src/world/hits';
 import { HZ, neutral, type Frame } from '../../src/world/protocol';
 import { requireRule } from '../../src/world/rules';
@@ -125,7 +134,7 @@ export class Rooms {
       seed: saved?.seed ?? randomInt(100000),
       id: saved?.id ?? randomUUID(),
       members,
-      expires: saved?.expires ?? now + 86400000,
+      expires: saved?.expires ?? now + ticketHours * 3600000,
     };
     const room = new Encounter(ticket, this.z.t);
     this.rooms.add(room);

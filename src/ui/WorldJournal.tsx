@@ -9,6 +9,7 @@ type Entry = { revision: number; at: string; message: string; xp: number; ash: n
 type Journal = {
   expires: string | null;
   rows: Entry[];
+  more?: boolean;
   provider?: string;
   devices?: { id: string; label: string; seen: string; current: boolean }[];
 };
@@ -36,19 +37,39 @@ export function WorldJournal({
   const [code, show] = useState('');
   const [copied, copiedToClipboard] = useState(false);
   const [reload, refresh] = useState(0);
+  const [older, append] = useState<{ rows: Entry[]; more: boolean }>();
   useEffect(() => {
     const request = new AbortController();
     void fetch('/world/journal', { signal: AbortSignal.any([request.signal, AbortSignal.timeout(8000)]) })
       .then(async (r) => {
         if (!r.ok) throw Error();
         const data = (await r.json()) as Journal;
-        if (!request.signal.aborted) read(data);
+        if (!request.signal.aborted) {
+          read(data);
+          append(undefined);
+        }
       })
       .catch(() => {
         if (!request.signal.aborted) warn('Chưa tải được nhật ký. Hãy mở lại sau.');
       });
     return () => request.abort();
   }, [hero.version, reload]);
+  async function earlier(before: number) {
+    if (busy) return;
+    wait(true);
+    warn('');
+    try {
+      const r = await fetch('/world/journal?before=' + before, { signal: AbortSignal.timeout(8000) });
+      if (!r.ok) throw Error();
+      const data = (await r.json()) as Journal;
+      append((o) => ({ rows: [...(o?.rows ?? []), ...data.rows], more: !!data.more }));
+    } catch {
+      warn('Chưa tải được trang cũ hơn. Hãy thử lại.');
+    } finally {
+      wait(false);
+    }
+  }
+  const entries = [...(journal?.rows ?? []), ...(older?.rows ?? [])];
   async function action(value: string, device?: string) {
     if (busy) return;
     wait(true);
@@ -151,7 +172,7 @@ export function WorldJournal({
               <p>Thắp bia đá hoặc hạ quái để ghi dấu chuyến đầu.</p>
             ) : (
               <ol className="world-journal">
-                {journal.rows.map((entry) => (
+                {entries.map((entry) => (
                   <li key={entry.revision}>
                     <time dateTime={entry.at}>{clock.format(new Date(entry.at))}</time>
                     <span>{entry.message}</span>
@@ -161,6 +182,11 @@ export function WorldJournal({
                   </li>
                 ))}
               </ol>
+            )}
+            {(older ? older.more : journal.more) && entries.length > 0 && (
+              <Button onClick={() => void earlier(entries[entries.length - 1].revision)}>
+                {busy ? 'Đang mở…' : 'Xem cũ hơn'}
+              </Button>
             )}
           </>
         ) : journal.devices ? (

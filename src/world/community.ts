@@ -76,6 +76,8 @@ export type HallView = {
   market?: import('./market').MarketView;
   at: number;
   directory: GuildListing[];
+  guildPage: import('./pages').Cut;
+  look: import('./pages').Look;
   guild?: Guild;
   cases?: Report[];
   near: Peer[];

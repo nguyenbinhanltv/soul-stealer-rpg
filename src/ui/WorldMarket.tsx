@@ -10,16 +10,18 @@ import {
   weekly,
   type Good,
   type Offer,
+  type SaleView,
 } from '../world/market';
 import { lot, stock } from '../world/workshop';
 import { distance, origin } from '../world/shore';
+import { xpText as money } from '../world/progression';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
-import { useHall } from './WorldCommunity';
+import { Pager, useHall } from './WorldCommunity';
 import type { AdventureProps } from './WorldAdventure';
 
 const summary = (o: Offer) =>
-  [...o.lines.map((x) => x.n + ' ' + stock[x.good]), o.coins ? o.coins + ' đồng' : ''].filter(Boolean).join(' · ') ||
+  [...o.lines.map((x) => x.n + ' ' + stock[x.good]), o.coins ? money(o.coins) + ' đồng' : ''].filter(Boolean).join(' · ') ||
   'Chưa có';
 export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }: AdventureProps) {
   const w = h.journey!.wallet!,
@@ -38,10 +40,7 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
     [quantity, qty] = useState('1'),
     [price, amount] = useState('10'),
     [format, mode] = useState('buy'),
-    [confirm, setConfirm] = useState(''),
-    [filter, search] = useState('all'),
-    [sort, order] = useState('unit'),
-    [page, go] = useState(0);
+    [confirm, setConfirm] = useState('');
   useEffect(() => {
     if (!w.deal) {
       if (market?.mine) latest.current('read');
@@ -111,18 +110,48 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
       </>
     );
   const reason = marketLock(h, v.linkedAt, v.at);
-  const rank = (s: (typeof market.sales)[number]) =>
-    sort === 'unit' ? s.price / s.n : sort === 'time' ? s.expires : sort === 'count' ? -s.n : s.price;
-  const rows = market.sales
-    .filter((s) => filter === 'all' || s.good === filter)
-    .sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id));
-  const part = Math.min(page, Math.max(0, Math.ceil(rows.length / 6) - 1));
+  const look = v.look;
+  const view = (good: string, order: string, page: number) => {
+    setConfirm('');
+    request(['read', 'sales', good, order, page].join(':'));
+  };
   const sale = +price;
+  const lotRow = (l: SaleView) => {
+    const own = l.seller.id === self.id,
+      min = l.bid ? minimum(l) : l.price;
+    return (
+      <div key={l.id} className="world-recipe">
+        <p>
+          {l.n} {stock[l.good]} · {money(l.price)} đồng ·{' '}
+          {(l.price / l.n).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}
+          /đơn vị
+        </p>
+        <p>
+          {own ? 'Tin của bạn' : l.seller.name} · {l.format === 'bid' ? 'Đấu giá' : 'Mua ngay'} ·{' '}
+          {Math.ceil((l.expires - v.at) / 60000)} phút{l.leading ? ' · Đang dẫn' : own && l.bid ? ' · Có người đặt' : ''}
+        </p>
+        {own
+          ? !l.bid && agree('cancel:' + l.id, 'Hủy tin')
+          : !reason &&
+            live &&
+            (l.format === 'buy' ? (
+              agree('buy:' + l.id + ':' + l.revision, 'Mua cả lô · ' + money(l.price) + ' đồng')
+            ) : (
+              <>
+                {field('Giá từ ' + money(min), price, amount)}
+                {sale >= min &&
+                  sale <= 1000000 &&
+                  agree(['bid', l.id, l.revision, price].join(':'), 'Đặt ' + money(sale) + ' đồng')}
+              </>
+            ))}
+      </div>
+    );
+  };
   const trade = (op: string, extra = '') => act('trade:' + op + ':' + d!.id + ':' + d!.revision + extra);
   return (
     <>
       <p className="settings__label">
-        {w.coins} đồng khả dụng · {weekly(w, v.at)}/6 đơn trong 7 ngày
+        {money(w.coins)} đồng khả dụng · {weekly(w, v.at)}/6 đơn trong 7 ngày
       </p>
       <Choice
         label="Chợ bến"
@@ -186,7 +215,7 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
           />
           {field(format === 'buy' ? 'Giá cả lô' : 'Giá mở', price, amount)}
           <p>
-            24 giờ · Trừ 2 đồng khi đăng. Phí bán {fee(sale)} đồng · Nhận {sale - fee(sale)} đồng ở giá này.
+            24 giờ · Trừ 2 đồng khi đăng. Phí bán {money(fee(sale))} đồng · Nhận {money(sale - fee(sale))} đồng ở giá này.
           </p>
           {!reason &&
             live &&
@@ -195,8 +224,14 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
             +quantity > 0 &&
             agree(
               ['sell', format, good, quantity, price].join(':'),
-              'Đăng ' + quantity + ' ' + stock[good] + ' · ' + price + ' đồng',
+              'Đăng ' + quantity + ' ' + stock[good] + ' · ' + money(sale) + ' đồng',
             )}
+        </>
+      )}
+      {tab === 'Bán' && market.own.length > 0 && (
+        <>
+          <p className="settings__label">Tin đang đăng · {market.own.length}/5</p>
+          {market.own.map(lotRow)}
         </>
       )}
       {tab === 'Mua' && (
@@ -204,59 +239,27 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
           <Choice
             label="Lọc lô"
             className="choice--words"
-            value={filter}
-            onChange={(f) => {
-              go(0);
-              search(f);
-            }}
+            value={look.good as string}
+            onChange={(f) => view(f, look.order, 0)}
             options={[{ name: 'Tất cả', value: 'all', content: 'Tất cả' }, ...names]}
           />
           <Choice
             label="Sắp xếp"
             className="choice--words"
-            value={sort}
-            onChange={order}
+            value={look.order as string}
+            onChange={(o) => view(look.good, o, 0)}
             options={['Giá đơn vị', 'Giá lô', 'Sắp hết', 'Số lượng'].map((name, i) => ({
               value: ['unit', 'price', 'time', 'count'][i],
               name,
               content: name,
             }))}
           />
-          {!rows.length && <p>Chưa có lô phù hợp.</p>}
-          {rows.slice(part * 6, part * 6 + 6).map((l) => {
-            const own = l.seller.id === self.id,
-              min = l.bid ? minimum(l) : l.price;
-            return (
-              <div key={l.id} className="world-recipe">
-                <p>
-                  {l.n} {stock[l.good]} · {l.price} đồng ·{' '}
-                  {(l.price / l.n).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}/đơn vị
-                </p>
-                <p>
-                  {own ? 'Tin của bạn' : l.seller.name} · {l.format === 'bid' ? 'Đấu giá' : 'Mua ngay'} ·{' '}
-                  {Math.ceil((l.expires - v.at) / 60000)} phút{l.leading ? ' · Đang dẫn' : ''}
-                </p>
-                {own
-                  ? !l.bid && agree('cancel:' + l.id, 'Hủy tin')
-                  : !reason &&
-                    live &&
-                    (l.format === 'buy' ? (
-                      agree('buy:' + l.id + ':' + l.revision, 'Mua cả lô · ' + l.price + ' đồng')
-                    ) : (
-                      <>
-                        {field('Giá từ ' + min, price, amount)}
-                        {sale >= min &&
-                          sale <= 1000000 &&
-                          agree(['bid', l.id, l.revision, price].join(':'), 'Đặt ' + price + ' đồng')}
-                      </>
-                    ))}
-              </div>
-            );
-          })}
-          <div className="world-row">
-            {part > 0 && <Button onClick={() => go(part - 1)}>Trước</Button>}
-            {rows.length > (part + 1) * 6 && <Button onClick={() => go(part + 1)}>Sau</Button>}
-          </div>
+          {market.led.length > 0 && <p className="settings__label">Đang dẫn giá</p>}
+          {market.led.map(lotRow)}
+          <p className="settings__label">{market.salePage.total} lô đang bán</p>
+          {!market.sales.length && <p>Chưa có lô phù hợp.</p>}
+          {market.sales.map(lotRow)}
+          <Pager at={market.salePage} go={(page) => view(look.good, look.order, page)} />
         </>
       )}
       {tab === 'Trao tay' &&

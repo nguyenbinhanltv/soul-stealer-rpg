@@ -1,7 +1,7 @@
 import { canSpread, current, families, familyName, recipes, type Hero } from './build';
 import { drills as artDrills, schools, tier, titles, trained, paths as artPaths } from './arts';
 import { animals, grade, levels, stable, ticksFor, hint } from './animals';
-import { heritage, bells } from './heritage';
+import { heritage, bells, lampFrom, lampLimit, lampPrice } from './heritage';
 import { enabled } from './journey';
 import { dares, focusTask, goalState, marksOf, merits, paths } from './merits';
 import { marketLock } from './market';
@@ -131,7 +131,20 @@ export function agenda(h: Hero, now: number): Step[] {
     const pinned = storyPin(h),
       next = storyGoal(h),
       n = j.story.choices.length;
-    if (next)
+    // Two chapters wait behind a dungeon. Send the reader to its door, one guardian at a time.
+    const hall: Dungeon | undefined = n === 4 && h.quests.includes('warden') ? 'kiln' : n === 5 ? 'palace' : undefined;
+    if (next && hall && !h.quests.includes(hall) && enabled(h, 'runs')) {
+      const at = ticketFor(h, hall, now)?.step ?? 0,
+        bosses = expeditions[hall].bosses;
+      add({
+        kind: 'story',
+        title: journal[n].title,
+        detail: expeditions[hall].name + ' · Ải ' + (at + 1) + '/' + bosses.length + ' · ' + bosses[at],
+        minutes: 5,
+        page: 'runs',
+        pin: 'dock',
+      });
+    } else if (next)
       add({
         kind: 'story',
         title: journal[n].title,
@@ -165,11 +178,15 @@ export function agenda(h: Hero, now: number): Step[] {
   }
 
   if (b && enabled(h, 'gear') && canWork(h)) {
-    const refs = b.refs[h.active];
-    const worn = b.items
-      .filter((it) => refs[slotOf(it.model)]?.id === it.id && it.level < 9)
-      .sort((x, y) => x.level - y.level);
-    const it = worn[0];
+    // The set in use first, then the other two, then the pieces in the chest.
+    const order = [h.active, 0, 1, 2].map((i) => b.refs[i]);
+    const rank = (it: (typeof b.items)[number]) => {
+      const i = order.findIndex((r) => r[slotOf(it.model)]?.id === it.id);
+      return i < 0 ? order.length : i;
+    };
+    const it = b.items
+      .filter((it) => it.level < 9 && (it.id === it.model || rank(it) < order.length))
+      .sort((x, y) => rank(x) - rank(y) || x.level - y.level)[0];
     if (it) {
       const q = upgrade(h, it);
       const crystals = Math.max(0, q.crystals - (b.issued - b.spent)) * 100,
@@ -184,6 +201,33 @@ export function agenda(h: Hero, now: number): Step[] {
         pin: q.missing.length ? undefined : 'forge',
       });
     }
+  }
+  const finished = !!b && b.items.length > 0 && b.items.every((it) => it.level === 9 || it.id !== it.model);
+  if (finished && h.owned.includes('form')) {
+    // Both pieces are done. The other way to fight wants its own pair, and ash keeps coming.
+    const other = (['mist', 'pearl', 'sun', 'coal'] as const).find((k) => !h.owned.includes(k));
+    if (other)
+      add({
+        kind: 'forge',
+        title: 'Rèn ' + gearNames[other],
+        detail:
+          h.ash >= recipes[other][1]
+            ? 'Mở món cho bộ thứ hai · ' + recipes[other][1] + ' tro'
+            : 'Còn ' + (recipes[other][1] - h.ash) + ' tro',
+        minutes: 2,
+        page: 'forge',
+        pin: 'forge',
+      });
+    const lamps = heritage(h)?.lamps ?? 0;
+    if (enabled(h, 'home') && heritage(h) && h.xp >= lampFrom && lamps < lampLimit && h.ash >= lampPrice(lamps))
+      add({
+        kind: 'home',
+        title: 'Thả đèn trên nước',
+        detail: lamps + '/' + lampLimit + ' đèn · ' + xpText(lampPrice(lamps)) + ' tro',
+        minutes: 2,
+        page: 'memories',
+        pin: 'dock',
+      });
   }
   if (b && enabled(h, 'jobs') && canWork(h)) {
     const k = b.pin ?? b.grades.indexOf(Math.min(...b.grades)),
@@ -248,14 +292,14 @@ export function agenda(h: Hero, now: number): Step[] {
     const kind = (['palace', 'kiln'] as Dungeon[]).find((k) => !allowed(h, k) && !h.quests.includes(k));
     const saved = (['kiln', 'palace'] as Dungeon[]).find((k) => ticketFor(h, k, now));
     const pick = saved ?? kind;
-    if (pick) {
+    // The chapter above already leads there.
+    if (pick && !out.some((s) => s.kind === 'story' && s.page === 'runs')) {
       const step = ticketFor(h, pick, now)?.step ?? 0;
       add({
         kind: 'run',
         title: expeditions[pick].name,
-        detail:
-          (saved ? 'Tiếp từ ải ' : 'Ải ') + (step + 1) + ' · ' + expeditions[pick].bosses[step] + ' · Đi một mình được',
-        minutes: (expeditions[pick].bosses.length - step) * 4,
+        detail: (saved ? 'Tiếp từ ải ' : 'Ải ') + (step + 1) + ' · ' + expeditions[pick].bosses[step] + ' · Lưu sau từng ải',
+        minutes: 5,
         page: 'runs',
         pin: 'dock',
       });
@@ -323,7 +367,7 @@ export function agenda(h: Hero, now: number): Step[] {
       kind: 'goal',
       title: paths[goal.current.path][0],
       detail: goal.done + '/' + goal.need + ' ' + paths[goal.current.path][2],
-      minutes: 15,
+      minutes: 10,
       page: 'merits',
     });
   else if (goal?.open)
@@ -384,13 +428,27 @@ export function sitting(h: Hero, minutes: number, now: number) {
     used = new Set<string>();
   let left = minutes;
   const take = (s: Step) => {
-    if (chosen.length >= 5 || used.has(s.kind) || s.minutes > left) return;
+    if (chosen.length >= 5 || used.has(s.kind) || s.minutes > left) return false;
     chosen.push(s);
     used.add(s.kind);
     left -= s.minutes;
+    return true;
   };
   for (const s of all) if (s.kind !== 'hunt' && s.minutes <= 2) take(s);
-  for (const s of all) if (s.kind !== 'hunt') take(s);
+  // The road first. Everything beside it takes turns by the day, or a short sitting would always end before the last layers.
+  // They also leave half of the sitting for the hunt itself.
+  const main = ['realm', 'recipe', 'story'],
+    beside = all.filter((s) => s.kind !== 'hunt' && !main.includes(s.kind)),
+    turn = beside.length ? Math.floor(now / 86400000) % beside.length : 0;
+  for (const s of all) if (main.includes(s.kind)) take(s);
+  // Work that adds up can be cut to size. A lesson cannot.
+  const divisible = ['goal', 'job', 'pet', 'memory', 'mastery', 'dare', 'order', 'work', 'forge'];
+  let spare = Math.max(5, minutes / 2);
+  for (const s of [...beside.slice(turn), ...beside.slice(0, turn)]) {
+    const part =
+      divisible.includes(s.kind) && spare >= 5 ? { ...s, minutes: Math.min(s.minutes, spare, Math.max(5, left)) } : s;
+    if (part.minutes <= spare && take(part)) spare -= part.minutes;
+  }
   const road = all.find((s) => s.kind === 'hunt');
   if (road && left >= 5)
     chosen.push(

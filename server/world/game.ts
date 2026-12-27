@@ -4,6 +4,7 @@ import { WebSocket } from 'ws';
 import { requireRule, resolveHero, RuleError, type Area } from '../../src/world/build';
 import { boarding, marks, origin, distance } from '../../src/world/shore';
 import { type Reply, type Request } from '../../src/world/protocol';
+import { firstLook, parseLook } from '../../src/world/pages';
 import { localRegion, unavailable, type OpenRegion, type RegionPort } from './host';
 import { mutation, type Action, type RegionEvent, type Seat } from './region';
 import { Parties } from './party';
@@ -18,6 +19,7 @@ class Client {
   epoch: string = randomUUID();
   ws?: WebSocket;
   goal = 'shrine';
+  look = firstLook;
   gone = 0;
   last = Date.now();
   nonce = 0;
@@ -209,7 +211,13 @@ export class WorldGame {
     else if (m.owner === c.owner && m.request.epoch === c.epoch) {
       const d = m.request;
       if (m.hall && d.arg.startsWith('hall:')) {
-        const epoch = c.epoch;
+        const epoch = c.epoch,
+          read = /^hall:read(?::|$)(.*)$/su.exec(d.arg);
+        if (read) {
+          const look = parseLook(c.look, read[1]);
+          if (!look) return c.note('Trang sổ không hợp lệ');
+          c.look = look;
+        }
         this.db
           .hall({
             ...m.hall,
@@ -217,7 +225,8 @@ export class WorldGame {
             id: c.id,
             device: c.account.device,
             key: d.id,
-            cmd: d.arg.slice(5),
+            cmd: read ? 'read' : d.arg.slice(5),
+            look: c.look,
             version: d.version,
           })
           .then(({ rows, view, message }) => {
@@ -388,10 +397,11 @@ export class WorldGame {
             if (Object.hasOwn(marks(client.area), goal)) client.goal = goal;
             return;
           }
-          if (data.arg === 'hall:read') {
+          const reading = /^hall:read(:|$)/.test(data.arg);
+          if (reading) {
             if (++client.syncs > 3) return;
           }
-          if (data.arg !== 'halt' && data.arg !== 'hall:read' && ++client.actions > 3) {
+          if (data.arg !== 'halt' && !reading && ++client.actions > 3) {
             if (client.actions === 4) client.note('Thao tác quá nhanh. Đợi một giây rồi thử lại.');
             return;
           }

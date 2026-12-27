@@ -1,8 +1,8 @@
 import { it, expect } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { freshHero } from '../../src/world/build';
+import { freshHero, resolveHero } from '../../src/world/build';
 import { applyField, unlock, features, journeyCommand } from '../../src/world/journey';
-import { display, scene, trophies, echoLoot, echoRun, heritage } from '../../src/world/heritage';
+import { afloat, lampLimit, display, scene, trophies, echoLoot, echoRun, heritage } from '../../src/world/heritage';
 import { places } from '../../src/world/shore';
 import type { Passage } from '../../src/world/runs';
 import { Hall, newHall } from '../../server/world/hall';
@@ -158,3 +158,29 @@ it.skipIf(!process.env.WORLD_TEST_DB)(
       expect(h.journey!.runs!.clears.palace).toBe(1);
     }),
 );
+it('sells twelve lights for ash alone, one price each, and hides them without losing any', () => {
+  const { h, b, command } = setup();
+  const strength = JSON.stringify(resolveHero(h));
+  h.ash = 239;
+  expect(() => command('lamp:0')).toThrow(/Thiếu 1 tro/);
+  h.ash = 20000;
+  h.xp = 32999;
+  expect(() => command('lamp:0')).toThrow(/33\.000/);
+  h.xp = 108000;
+  expect(() => command('lamp:0', { ...places.shrine, area: 'shore' })).toThrow(/Bến Đèn/);
+  for (let i = 0; i < lampLimit; i++) {
+    command('lamp:' + i);
+    // A repeated tap names a light that already floats.
+    expect(() => command('lamp:' + i)).toThrow();
+  }
+  expect(h.ash).toBe(20000 - (240 * lampLimit * (lampLimit + 1)) / 2);
+  expect(() => command('lamp:12')).toThrow(/mười hai/);
+  command('lamps');
+  expect(afloat(h)).toBe(0);
+  expect(b.lamps).toBe(lampLimit);
+  command('lamps');
+  expect(afloat(h)).toBe(lampLimit);
+  unlock(h, ['realm', 'story'], 0);
+  expect(afloat(h)).toBe(0);
+  expect(JSON.stringify(resolveHero(h))).toBe(strength);
+});

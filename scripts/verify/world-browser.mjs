@@ -167,7 +167,33 @@ export async function launch({
           player.self = [...player.slots.values()].find((a) => a.id === player.me);
         }),
       );
-      player.shot = async (name) => page.screenshot({ path: folder + '/' + name + '.jpg', quality: 92 });
+      // Without a GPU each drawn frame takes about a second. HK_STILL skips drawing except for pictures.
+      // The page, its input and the connection keep running, only what a player sees between two pictures is not tested.
+      const draw = (on) =>
+        page.evaluate(
+          (on) =>
+            new Promise((r) => {
+              window.__still = !on;
+              requestAnimationFrame(() => requestAnimationFrame(r));
+            }),
+          on,
+        );
+      if (process.env.HK_STILL)
+        await page.addInitScript(() => {
+          window.__still = true;
+          const gl = WebGL2RenderingContext.prototype;
+          for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
+            const call = gl[k];
+            gl[k] = function (...args) {
+              if (!window.__still) call.apply(this, args);
+            };
+          }
+        });
+      player.shot = async (name) => {
+        if (process.env.HK_STILL) await draw(true);
+        await page.screenshot({ path: folder + '/' + name + '.jpg', quality: 92 });
+        if (process.env.HK_STILL) await draw(false);
+      };
       if (prepare) await prepare(page);
       if (lobby) {
         await page.goto(origin);

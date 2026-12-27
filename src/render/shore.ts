@@ -17,7 +17,7 @@ import {
 import type { Area, Hero } from '../world/build';
 import { CraneBanner } from './worldFinery';
 import { wornFinery } from '../world/market';
-import { display, scene, heritage } from '../world/heritage';
+import { afloat, display, scene, heritage } from '../world/heritage';
 import { fallTicks, type Frame } from '../world/protocol';
 import { LAYER_REFLECT, type AssetName } from './contracts';
 import { createPond, type PondContext } from './world/water';
@@ -146,6 +146,7 @@ export class Shore {
   private epilogue = new T.Group();
   private shelf = new T.Group();
   private offering = new T.Group();
+  private afloat = new T.Group();
   private hall = new T.Group();
   private altar: T.Group[] = [];
   private launch = new T.Group();
@@ -430,6 +431,19 @@ export class Shore {
         }
       }
       add(this.blossom, origin);
+      add(this.afloat, origin);
+      // Bought one by one from either side of the ferry, clear of the forge, the dummy and the paths.
+      for (let i = 0; i < 12; i++) {
+        const a = tau * ((i % 2 ? -1 : 1) * (0.14 + Math.floor(i / 2) * 0.062)),
+          far = 12.4 + (i % 3) * 1.5;
+        const light = new T.Group(),
+          flare = new T.Sprite(this.lamp);
+        light.add(mesh('props', 'lotus_pad'), mesh('props', 'lantern_light'), flare);
+        light.position.set(far * Math.sin(a), 0, far * Math.cos(a));
+        flare.position.y = 0.72;
+        flare.scale.setScalar(1.7);
+        this.afloat.add(light);
+      }
       for (let i = 0; i < 10; i++) {
         const a = (tau * i) / 10;
         const flower = mesh('props', 'lotus_flower');
@@ -572,6 +586,13 @@ export class Shore {
     }
     this.shelf.visible = exhibit !== undefined;
     if (this.shelf.visible) this.shelf.children.forEach((v, i) => (v.visible = i === 0 || i === exhibit! + 1));
+    const lights = afloat(hero);
+    this.afloat.visible = lights > 0 && distance(p, origin) < 48;
+    if (this.afloat.visible)
+      this.afloat.children.forEach((v, i) => {
+        v.visible = i < lights;
+        v.position.y = 0.03 * Math.sin(this.elapsed * 0.9 + i);
+      });
     this.offering.visible = !!hero && !!heritage(hero)?.keeps.includes(1);
     this.blossom.visible = lit;
     this.hall.visible = !!frame?.run || !!frame?.duel?.war;

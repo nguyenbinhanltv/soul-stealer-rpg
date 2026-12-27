@@ -4,6 +4,7 @@ import {
   crestHue,
   crestOpen,
   dares,
+  dareSlack,
   focusTask,
   goalMarks,
   goalsDone,
@@ -194,6 +195,7 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
                   <p>
                     {dares[b.dare.kind][0]}
                     {b.dare.family ? ' · ' + familyName[b.dare.family] : ''} · {b.dare.count}/{dares[b.dare.kind][1]}
+                    {b.dare.kind === 0 && ' · họ kia ' + (b.dare.miss ?? 0) + '/' + dareSlack}
                   </p>
                   <Button onClick={() => act('dare:off')}>Bỏ thử thách</Button>
                 </>

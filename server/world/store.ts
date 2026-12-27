@@ -228,7 +228,7 @@ export class WorldStore {
   endDevice(token: string, id: string) {
     return this.run(() => endDevice(this.db, token, id));
   }
-  journal(token: string) {
+  journal(token: string, before?: number) {
     return this.run(async () => {
       const {
         rows: [profile],
@@ -240,9 +240,11 @@ export class WorldStore {
       if (!profile) return;
       const { rows } = await this.db.query(
         `SELECT message,revision::integer,at,xp,ash FROM world_receipt
-         WHERE character_id=$1 ORDER BY revision DESC LIMIT 25`,
-        [profile.id],
+         WHERE character_id=$1 AND ($2::bigint IS NULL OR revision<$2) ORDER BY revision DESC LIMIT 26`,
+        [profile.id, before ?? null],
       );
+      const more = rows.length > 25;
+      if (more) rows.pop();
       const devices = profile.device
         ? (
             await this.db.query(
@@ -251,7 +253,7 @@ export class WorldStore {
             )
           ).rows
         : undefined;
-      return { expires: profile.expires, rows, devices };
+      return { expires: profile.expires, rows, more, devices };
     });
   }
   recovery(token: string, issue: boolean) {

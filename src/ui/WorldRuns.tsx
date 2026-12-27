@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { allowed, expeditions, ticketFor, type Dungeon } from '../world/runs';
+import { allowed, expeditions, ticketFor, ticketHours, type Dungeon } from '../world/runs';
 import { origin, distance } from '../world/shore';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
@@ -101,7 +101,7 @@ export function WorldRuns({ hero: h, frame: f, self, track, send }: AdventurePro
         />
       )}
       <p>
-        Hạ từng thủ lĩnh để lưu 24 giờ. Giải thế hoặc đánh qua nhiều nhịp nhận{' '}
+        Hạ từng thủ lĩnh để lưu {ticketHours} giờ. Giải thế hoặc đánh qua nhiều nhịp nhận{' '}
         {hard ? '36 tu vi · 7 tro' : '24 tu vi · 5 tro'} mỗi ải.
       </p>
       {need ? (

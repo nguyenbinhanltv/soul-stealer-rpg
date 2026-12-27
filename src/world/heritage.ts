@@ -44,6 +44,9 @@ export type Heritage = {
   display?: number;
   returned?: number;
   echo?: number;
+  /** Lights set afloat round the owner's dock. Seen by the owner alone, bought with ash, never sold. */
+  lamps?: number;
+  dim?: true;
   volumes: Record<string, Partial<Record<RunStyle, MemoryRecord>>>;
 };
 export const newHeritage = (): Heritage => ({
@@ -57,6 +60,13 @@ export const newHeritage = (): Heritage => ({
 export function heritage(h: Hero) {
   return h.journey?.active && h.journey.features.includes('story') ? h.journey.heritage : undefined;
 }
+export const lampLimit = 12,
+  lampFrom = 33000;
+export const lampPrice = (n: number) => 240 * (n + 1);
+export const afloat = (h?: Hero) => {
+  const b = h?.journey?.features.includes('home') ? heritage(h) : undefined;
+  return b && !b.dim ? (b.lamps ?? 0) : 0;
+};
 export function scene(h?: Hero) {
   if (!h || !heritage(h)) return 0;
   return h.journey!.story.lamp;
@@ -201,6 +211,24 @@ export function memoryCommand(h: Hero, site: Site, arg: string, now: number) {
     return 'Lời truyền · Đã ghi dấu tại bến';
   }
   requireRule(j.features.includes('home'), 'Chưa mở Bến nhà');
+  const lamp = /^lamp:(\d{1,2})$/.exec(arg);
+  if (lamp) {
+    const n = b.lamps ?? 0,
+      price = lampPrice(n);
+    requireRule(+lamp[1] === n, 'Đã thắp đèn này');
+    requireRule(h.xp >= lampFrom && n < lampLimit, n < lampLimit ? 'Cần 33.000 tu vi' : 'Đã đủ mười hai đèn');
+    requireRule(h.ash >= price, 'Thiếu ' + (price - h.ash) + ' tro');
+    h.ash -= price;
+    b.lamps = n + 1;
+    delete b.dim;
+    return 'Đã thả đèn thứ ' + b.lamps + ' · −' + price + ' tro';
+  }
+  if (arg === 'lamps') {
+    requireRule(b.lamps, 'Chưa thả đèn nào');
+    if (b.dim) delete b.dim;
+    else b.dim = true;
+    return b.dim ? 'Đã cất đèn trên nước' : 'Đã thả lại đèn';
+  }
   if (arg === 'hide') {
     delete b.display;
     return 'Đã cất kỷ vật';

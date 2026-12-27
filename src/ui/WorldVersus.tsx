@@ -4,14 +4,15 @@ import { ringCenter, ringRadius } from '../world/versus';
 import { distance } from '../world/shore';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
-import { useHall } from './WorldCommunity';
+import { Pager, useDirectory, useHall } from './WorldCommunity';
 import type { AdventureProps } from './WorldAdventure';
 
 export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v }: AdventureProps) {
   const d = f.duel,
     q = f.challenge,
     book = h.journey!.record!,
-    chat = useHall(send, !d);
+    chat = useHall(send, !d),
+    directory = useDirectory(chat, v?.look.find);
   const [tab, set] = useState('Tỉ thí'),
     [family, choose] = useState<Family>('slash'),
     [delay, select] = useState('5'),
@@ -159,6 +160,7 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v }: A
                     value={delay}
                     onChange={select}
                   />
+                  {directory.field}
                   {v.directory
                     .filter((a) => a.id !== g.id && !a.closed)
                     .map((a) => (
@@ -166,6 +168,7 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v }: A
                         Hẹn {a.name}
                       </Button>
                     ))}
+                  <Pager at={v.guildPage} go={directory.turn} />
                 </>
               ) : (
                 <p>Chờ phó bang đăng lịch.</p>

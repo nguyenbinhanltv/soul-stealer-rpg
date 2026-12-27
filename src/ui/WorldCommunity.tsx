@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { complaints, crests, notices, projects, projectGoal, ranks } from '../world/community';
+import { type Cut } from '../world/pages';
 import { feeQuestions, refundReasons } from '../world/market';
 import { display, memories } from '../world/heritage';
 import { enabled } from '../world/journey';
@@ -12,8 +13,55 @@ export function useHall(send: AdventureProps['send'], available = true) {
   }, [available]);
   return (id: string) => send('hall:' + id);
 }
+export function Pager({ at, go }: { at: Cut; go: (page: number) => void }) {
+  if (at.pages < 2) return null;
+  return (
+    <div className="world-row" role="group" aria-label="Trang">
+      {at.page > 0 && <Button onClick={() => go(at.page - 1)}>Trước</Button>}
+      <span className="settings__label">
+        {at.page + 1}/{at.pages}
+      </span>
+      {at.page + 1 < at.pages && <Button onClick={() => go(at.page + 1)}>Sau</Button>}
+    </div>
+  );
+}
+/** Search and pages of the guild list. The server keeps the last page, so a refresh does not jump back. */
+export function useDirectory(ask: (cmd: string) => void, saved = '') {
+  const [typed, write] = useState<string>();
+  const find = typed ?? saved;
+  const turn = (page: number, text = find) => ask('read:guilds:' + page + ':' + text.trim());
+  const field = (
+    <div className="world-row">
+      <input
+        className="world-field"
+        placeholder="Tìm tên bang"
+        aria-label="Tìm tên bang"
+        value={find}
+        maxLength={20}
+        onChange={(e) => write(e.target.value.replace(/[^\p{L}\p{M}0-9 ]/gu, ''))}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') turn(0);
+        }}
+      />
+      <Button onClick={() => turn(0)}>Tìm</Button>
+      {find && (
+        <Button
+          onClick={() => {
+            write('');
+            turn(0, '');
+          }}
+        >
+          Bỏ lọc
+        </Button>
+      )}
+    </div>
+  );
+  return { field, turn };
+}
 export function WorldCommunity({ hero: h, hall: v, send, self }: AdventureProps) {
   const act = useHall(send);
+  const directory = useDirectory(act, v?.look.find);
   const [tab, set] = useState('Bang hội'),
     [name, write] = useState(''),
     [crest, pick] = useState('0'),
@@ -72,7 +120,8 @@ export function WorldCommunity({ hero: h, hall: v, send, self }: AdventureProps)
               </p>
             ) : !g ? (
               <>
-                {v.directory.length === 0 && <p>Bến chưa có bang nào.</p>}
+                {directory.field}
+                {v.directory.length === 0 && <p>Không thấy bang nào.</p>}
                 {v.directory.map((a) => (
                   <div key={a.id} className="world-recipe">
                     <p>
@@ -80,6 +129,8 @@ export function WorldCommunity({ hero: h, hall: v, send, self }: AdventureProps)
                     </p>
                     {a.closed ? (
                       <p>Chờ giải tán</p>
+                    ) : a.count >= 24 && !a.asked && !a.invited ? (
+                      <p>Đã đủ người</p>
                     ) : a.invited ? (
                       <div className="world-row">
                         <Button onClick={() => guild('join:' + a.id)}>Nhận lời</Button>
@@ -92,6 +143,7 @@ export function WorldCommunity({ hero: h, hall: v, send, self }: AdventureProps)
                     )}
                   </div>
                 ))}
+                <Pager at={v.guildPage} go={directory.turn} />
                 <p className="settings__label">Lập bang tại Bến Đèn</p>
                 <input
                   className="world-field"

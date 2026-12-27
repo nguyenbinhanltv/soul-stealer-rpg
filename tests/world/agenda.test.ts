@@ -59,6 +59,29 @@ it('replaces the endless seal hunt on the HUD with a goal of the swordsman', () 
   h.mastery = { slash: 0, pierce: 0, crush: 0 };
   expect(quest(h, f, places.dock)).toEqual(['boss', 'Săn vân kiếm bên bờ tây']);
 });
+it('lets ten minutes a day reach the last chapter and never starves a layer', () => {
+  const h = hero(58000, 2, veteran);
+  h.quests.push('kiln');
+  h.journey!.story.choices = [0, 0, 0, 0, 0];
+  h.journey!.merits!.goals.push({ path: 'dock', from: 0 });
+  const seen = new Set<string>();
+  for (let day = 0; day < 20; day++)
+    for (const s of sitting(h, 10, day * 86400000 + 1)) {
+      seen.add(s.kind);
+      if (s.kind === 'story') expect(s).toMatchObject({ page: 'runs', minutes: 5, pin: 'dock' });
+    }
+  for (const kind of ['story', 'goal', 'forge', 'art', 'job']) expect([...seen], kind).toContain(kind);
+  // The same evening keeps the same plan.
+  expect(sitting(h, 20, 86400000 * 5 + 1)).toEqual(sitting(h, 20, 86400000 * 6 - 1));
+});
+it('turns to the second pair and the dock once the first pair is finished', () => {
+  const h = hero(120000, 3, veteran);
+  h.ash = 9000;
+  for (const it of h.journey!.bench!.items) it.level = 9;
+  const titles = agenda(h, 1).map((s) => s.title);
+  expect(titles).toContain('Rèn Vũ kiếm');
+  expect(titles).toContain('Thả đèn trên nước');
+});
 it('offers the marks of Quy Chân and the goals before them', () => {
   const h = hero(111500, 3, veteran);
   const titles = agenda(h, 1).map((s) => s.title);

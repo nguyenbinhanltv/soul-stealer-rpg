@@ -33,9 +33,7 @@ export type Instruction =
   | { op: 'limit'; value: boolean }
   | { op: 'settled' };
 export type Question =
-  | { op: 'freeze'; ids: string[]; ticket: string }
-  | { op: 'stage'; trip: Crossing; accounts: Account[] }
-  | { op: 'flush' };
+  { op: 'freeze'; ids: string[]; ticket: string } | { op: 'stage'; trip: Crossing; accounts: Account[] } | { op: 'flush' };
 export type Update = {
   duel?: boolean;
   id: string;
@@ -348,7 +346,7 @@ export class Region {
     if (arg.startsWith('hall:')) {
       requireRule(
         !c.parked &&
-          (arg === 'hall:read' ||
+          (/^hall:read(:|$)/.test(arg) ||
             arg.startsWith('hall:safe:') ||
             (!this.rooms.occupied(p.id) && !p.dead && p.hp > 0 && p.combat <= z.t)),
         'Trở về bến sau khi rời trận',

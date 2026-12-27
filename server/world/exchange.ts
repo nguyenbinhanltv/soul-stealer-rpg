@@ -19,6 +19,7 @@ import {
 } from '../../src/world/market';
 import { lot, stock, add, deposits } from '../../src/world/workshop';
 import { distance, type Point } from '../../src/world/shore';
+import { cut, firstLook, saleRows } from '../../src/world/pages';
 
 export type Presence = Record<string, Point & { epoch: string }>;
 type Trade = Deal & { sessions: string[] };
@@ -162,11 +163,23 @@ export function marketView(tx: Hall): MarketView | undefined {
   const x = tx.data.exchange ?? emptyMarket(),
     d = activity(x, tx.id);
   const mine = d ? { ...d, sessions: undefined } : undefined;
-  const sales = x.sales
+  const look = tx.req.look ?? firstLook;
+  const live = x.sales
     .filter((s) => s.expires > tx.now)
     .map(({ leader, ...s }) => ({ ...s, leading: leader === tx.id, bid: !!leader }));
+  const key = (s: Listing) => ({ unit: s.price / s.n, price: s.price, time: s.expires, count: -s.n })[look.order];
+  const page = cut(
+    live
+      .filter((s) => s.seller.id !== tx.id && !s.leading && (look.good === 'all' || s.good === look.good))
+      .sort((a, b) => key(a) - key(b) || a.id.localeCompare(b.id)),
+    look.sales,
+    saleRows,
+  );
   return {
-    sales,
+    sales: page.rows,
+    salePage: page.at,
+    own: live.filter((s) => s.seller.id === tx.id),
+    led: live.filter((s) => s.leading),
     mine,
     paused: [...closed()],
     members: tx.req.close?.filter((id) => tx.canContact(id)).map((i) => tx.peer(i)) ?? [],

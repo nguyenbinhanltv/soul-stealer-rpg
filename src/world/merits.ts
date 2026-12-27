@@ -17,10 +17,11 @@ export const paths = {
 } as const;
 export type Path = keyof typeof paths;
 export const dares = [
-  ['Một họ kiếm', 60, 'Hạ 60 quái liền nhau chỉ bằng một họ phi kiếm. Quái chết vì đòn khác thì đếm lại.'],
+  ['Một họ kiếm', 60, 'Hạ 60 quái bằng họ đã chọn trước khi họ kia hạ quá 20. Quái chết vì nhát chém không tính.'],
   ['Không vết xước', 1, 'Hạ Thạch Vệ mà không trúng đòn nào.'],
   ['Ba lần giữ cổng', 3, 'Phá Quỷ Môn đủ công ba lần liền. Đến muộn thì đếm lại.'],
 ] as const;
+export const dareSlack = 20;
 export const verses = [
   'Đường dài, kiếm nhẹ',
   'Trở về bến cũ',
@@ -50,7 +51,7 @@ export type Merits = {
   v: 1;
   focus?: Family;
   spare?: Setup;
-  dare?: { kind: number; family?: Family; count: number };
+  dare?: { kind: number; family?: Family; count: number; miss?: number };
   won: number[];
   goals: Goal[];
   pages: Leaf[];
@@ -138,8 +139,10 @@ export function meritLoot(h: Hero, r: Reward) {
     d = b?.dare;
   if (!b || !d || r.automatic || r.kind === 'lesson') return '';
   if (d.kind === 0) {
-    if (r.kind !== 'mob') return '';
-    d.count = r.family === d.family ? d.count + 1 : 0;
+    // Blades finish about a third of the kills of an ordinary hunt, and both fly at once. Only the balance can be aimed for.
+    if (r.kind !== 'mob' || !r.family) return '';
+    if (r.family === d.family) d.count++;
+    else if ((d.miss = (d.miss ?? 0) + 1) > dareSlack) d.count = d.miss = 0;
   } else if (d.kind === 1) {
     if (r.kind !== 'boss') return '';
     d.count = r.untouched ? 1 : 0;

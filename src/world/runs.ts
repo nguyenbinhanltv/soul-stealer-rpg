@@ -45,6 +45,8 @@ export type LobbyView = {
   language: string;
 };
 export type Rune = Point & { label: string; done: boolean };
+/** Three days, so somebody who plays a few minutes at the same hour every evening keeps the last guardian. */
+export const ticketHours = 72;
 export const court = { x: 0, z: 27 };
 export type RunView = {
   kind: Dungeon;

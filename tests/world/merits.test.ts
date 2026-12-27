@@ -140,7 +140,10 @@ it('resets a dare on the wrong blow, ignores automatic hunting and records each 
   loot(h, { family: 'slash', automatic: { run: 'r', seconds: 1 } });
   expect(merits(h)!.dare!.count).toBe(59);
   loot(h, {});
-  expect(merits(h)!.dare!.count).toBe(0);
+  for (let i = 0; i < 20; i++) loot(h, { family: 'crush' });
+  expect(merits(h)!.dare).toMatchObject({ count: 59, miss: 20 });
+  loot(h, { family: 'crush' });
+  expect(merits(h)!.dare).toMatchObject({ count: 0, miss: 0 });
   for (let i = 0; i < 59; i++) expect(loot(h, { family: 'slash' })).toBe('');
   expect(loot(h, { family: 'slash' })).toContain(dares[0][0]);
   expect(merits(h)!.dare).toBeUndefined();

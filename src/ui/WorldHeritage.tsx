@@ -1,7 +1,21 @@
 import { useState } from 'react';
 import { familyName } from '../world/build';
 import { enabled } from '../world/journey';
-import { bells, memories, endings, heritage, routeQuiz, trophies, display, scene, modes } from '../world/heritage';
+import {
+  lampFrom,
+  lampLimit,
+  lampPrice,
+  bells,
+  memories,
+  endings,
+  heritage,
+  routeQuiz,
+  trophies,
+  display,
+  scene,
+  modes,
+} from '../world/heritage';
+import { xpText } from '../world/progression';
 import { ending } from '../world/story';
 import { distance, places } from '../world/shore';
 import { Button } from './parts/Button';
@@ -159,6 +173,31 @@ export function WorldHeritage({ hero: h, self, frame: f, send, track, open }: Ad
                 ))}
             </section>
           ))}
+          {home && (
+            <>
+              <h3 className="display">
+                Đèn trên nước · {b.lamps ?? 0}/{lampLimit}
+              </h3>
+              <p>Thả đèn quanh bến bằng tro. Chỉ bạn thấy, không tăng sức mạnh.</p>
+              {h.xp < lampFrom ? (
+                <p>Mở ở 33.000 tu vi.</p>
+              ) : !atDock ? (
+                !earned.length && go
+              ) : (
+                <div className="world-row">
+                  {(b.lamps ?? 0) < lampLimit &&
+                    (h.ash >= lampPrice(b.lamps ?? 0) ? (
+                      <Button onClick={() => act('lamp:' + (b.lamps ?? 0))}>
+                        Thả đèn · {xpText(lampPrice(b.lamps ?? 0))} tro
+                      </Button>
+                    ) : (
+                      <p>Đèn kế cần {xpText(lampPrice(b.lamps ?? 0))} tro.</p>
+                    ))}
+                  {!!b.lamps && <Button onClick={() => act('lamps')}>{b.dim ? 'Thả lại' : 'Cất đèn'}</Button>}
+                </div>
+              )}
+            </>
+          )}
           {home && enabled(h, 'echoes') && enabled(h, 'teaching') && !b.echo && (
             <>
               <h3 className="display">Lời truyền</h3>

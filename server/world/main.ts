@@ -115,8 +115,9 @@ async function gateway() {
         res.end();
         return;
       }
-      if (req.method === 'GET' && req.url === '/world/journal') {
-        const journal = cookie(req) && (await store.journal(cookie(req)));
+      const book = req.method === 'GET' && /^\/world\/journal(?:\?before=(\d{1,15}))?$/.exec(req.url ?? '');
+      if (book) {
+        const journal = cookie(req) && (await store.journal(cookie(req), book[1] ? Number(book[1]) : undefined));
         return journal ? reply({ ...journal, provider: signIn.label }) : reply({}, 401);
       }
       if (req.url !== '/world/session') return reply({}, 404);

@@ -202,7 +202,7 @@ it.skipIf(!process.env.WORLD_TEST_DB)(
       const [a, b, c] = clients;
       await pg.query("update world_hall set state=jsonb_set(state,'{exchange}',$1)", [{ ...emptyMarket(), issued: 340 }]);
       const sale = await a.call('sell:buy:blank:1:100', 'list');
-      const buy = 'buy:' + sale.view!.market!.sales[0].id + ':1';
+      const buy = 'buy:' + sale.view!.market!.own[0].id + ':1';
       const result = await Promise.allSettled([b.call(buy, 'buy'), c.call(buy, 'buy')]);
       expect(result.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
       const winner = result[0].status === 'fulfilled' ? b : c;

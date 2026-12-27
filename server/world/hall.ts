@@ -19,6 +19,7 @@ import { reviewFee, verifyAdjustment } from './reviews';
 import type { Charge, Adjustment } from '../../src/world/market';
 import { scheduled, warAction, expireWars } from './lanternWars';
 import { guildAction, maintainGuilds } from './guilds';
+import { cut, firstLook, guildRows, plain, type Look } from '../../src/world/pages';
 
 export const hallSchema = `
 CREATE TABLE IF NOT EXISTS world_match(id uuid PRIMARY KEY,detail jsonb NOT NULL,at timestamptz NOT NULL DEFAULT now());
@@ -31,7 +32,7 @@ CREATE TABLE IF NOT EXISTS world_hall_log(
 CREATE INDEX IF NOT EXISTS world_hall_time ON world_hall_log(at);
 CREATE UNIQUE INDEX IF NOT EXISTS world_one_refund ON world_hall_log((changes#>>'{adjustment,id}')) WHERE changes?'adjustment';
 `;
-export type Context = { close?: string[]; live?: Presence; dock: string[]; near: string[]; device?: string };
+export type Context = { look?: Look; close?: string[]; live?: Presence; dock: string[]; near: string[]; device?: string };
 export type HallData = {
   wars?: import('../../src/world/versus').Banner[];
   exchange?: Exchange;
@@ -98,6 +99,30 @@ export class Hall {
       me = this.get(id),
       g = this.guild(id),
       rank = g?.members.find((m) => m.id === id)?.rank ?? 0;
+    const look = this.req.look ?? firstLook,
+      find = plain(look.find);
+    const directory = cut(
+      this.data.guilds
+        .filter((a) => !find || plain(a.name).includes(find))
+        .map((a) => ({
+          id: a.id,
+          name: a.name,
+          crest: a.crest,
+          count: a.members.length,
+          closed: !!a.closing,
+          asked: a.requests.some((r) => r.id === id),
+          invited: a.invited.includes(id),
+        }))
+        .sort(
+          (a, b) =>
+            Number(b.invited) - Number(a.invited) ||
+            Number(b.asked) - Number(a.asked) ||
+            a.name.localeCompare(b.name, 'vi') ||
+            a.id.localeCompare(b.id),
+        ),
+      look.guilds,
+      guildRows,
+    );
     const guild = g ? { ...g, requests: rank >= 2 ? g.requests : [], invited: rank >= 2 ? g.invited : [] } : undefined;
     return {
       at: this.now,
@@ -110,18 +135,9 @@ export class Hall {
       near: this.req.near
         .filter((i) => i !== id && this.people.has(i) && !blocked(me, id, this.get(i), i))
         .map((i) => this.peer(i)),
-      directory: this.data.guilds
-        .map((g) => ({
-          id: g.id,
-          name: g.name,
-          crest: g.crest,
-          count: g.members.length,
-          closed: !!g.closing,
-          asked: g.requests.some((r) => r.id === id),
-          invited: g.invited.includes(id),
-        }))
-        .sort((a, b) => Number(b.invited) - Number(a.invited) || Number(b.asked) - Number(a.asked))
-        .slice(0, 100),
+      directory: directory.rows,
+      guildPage: directory.at,
+      look,
     };
   }
   private privacy(cmd: string) {

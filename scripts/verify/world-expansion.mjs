@@ -15,6 +15,7 @@ const checks = [
   'market',
   'teaching',
   'heritage',
+  'pages',
 ];
 const failed = [];
 for (const item of checks) {

@@ -205,7 +205,7 @@ function run(route, size, seconds = 20 * 60, expanded = false) {
         assert.deepEqual(copy.owned, hero.owned);
         Object.assign(row, { realm: reached.title, next, remaining: reached.remaining });
       }
-      rows.push({ ...row, gateTime, xp, ash, seals: hero.seals, after: hero.xp, rank: level(hero.xp), reserve: hero.ash });
+      rows.push({ ...row, gateTime, xp, ash, mastery: { ...hero.mastery }, seals: hero.seals, after: hero.xp, rank: level(hero.xp), reserve: hero.ash });
     }
     if (trip % 10 === 0) console.log('completed', route, size, trip);
   }

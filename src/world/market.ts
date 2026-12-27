@@ -67,8 +67,13 @@ export type Deal = {
   expires: number;
   accepted: boolean;
 };
+export type SaleView = Omit<Listing, 'leader'> & { leading: boolean; bid: boolean };
 export type MarketView = {
-  sales: (Omit<Listing, 'leader'> & { leading: boolean; bid: boolean })[];
+  sales: SaleView[];
+  salePage: import('./pages').Cut;
+  /** The reader's own listings and the lots they lead, whatever page is open. */
+  own: SaleView[];
+  led: SaleView[];
   mine?: Deal;
   members: Peer[];
   paused: string[];
