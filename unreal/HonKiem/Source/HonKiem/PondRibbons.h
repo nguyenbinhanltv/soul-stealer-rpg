@@ -8,6 +8,7 @@ class FPondRibbons
 public:
     bool Setup(AActor* Owner, USceneComponent* Root);
     void Clear();
+    double Tip(int32 Family, int32 Tier) const { return Tips[Family * 3 + (Tier - 1) / 2]; }
     void Show(const FPondMatch& Match, hk::Point3 Camera, double Dt, double Yaw);
 
 private:

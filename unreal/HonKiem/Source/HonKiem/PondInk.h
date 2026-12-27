@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Sim/PondHusk.h"
 #include "Sim/PondReticle.h"
+#include "Sim/PondSigns.h"
 
 class AActor;
 class USceneComponent;
@@ -79,6 +80,14 @@ private:
     TSharedPtr<FPondBambooView> Bamboo;
     FPondInkLayer Arcs, Sectors, Sparks, Aim, Fire, Pools;
     void DrawFire(const FPondMatch& Match);
+    FPondInkLayer Pointing, Shield;
+    struct FSelection { int32 Target; double Born; };
+    TMap<int32, FSelection> Selections;
+    hk::BellShell Shell;
+    FLinearColor ShellTint = FLinearColor::FromSRGBColor(FColor(95,240,255));
+    void DrawSigns(const FPondMatch& Match, double Previous, bool Restart);
+    void DrawBell(const FPondMatch& Match, FVector Camera, double Delta);
+    void DrawThread(const hk::SwordSign& Sign, FVector Tip, FVector At, FVector Right, FVector Up);
     hk::PondReticle Reticle;
     void DrawLock(const FPondMatch& Match, double Dt);
     TArray<FMark> Marks;
