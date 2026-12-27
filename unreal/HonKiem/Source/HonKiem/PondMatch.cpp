@@ -30,9 +30,18 @@ FName HeroClip(const hk::Ronin& P, int32 Side)
         return Finisher[static_cast<int32>(P.Sword.Style)];
     }
     if (P.Home) return TEXT("poised");
-    static const FName Names[] = {TEXT("idle"), TEXT("run"), TEXT("sheathe"), TEXT("recall"),
-        NAME_None, TEXT("dash"), TEXT("hurt"), NAME_None, TEXT("cast"), TEXT("guard"), NAME_None};
-    return Names[static_cast<int32>(P.Act)];
+    switch (P.Act)
+    {
+    case Action::Run: return TEXT("run");
+    case Action::Sheathe: return TEXT("sheathe");
+    case Action::Recall: return TEXT("recall");
+    case Action::Dash: return TEXT("dash");
+    case Action::Hurt: return TEXT("hurt");
+    case Action::Cast: return TEXT("cast");
+    case Action::Guard: return TEXT("guard");
+    case Action::Ride: return TEXT("ride");
+    default: return TEXT("idle");
+    }
 }
 
 void ApplyPause(hk::CombatClock& Clock, const hk::PondEvent& Event)
@@ -100,7 +109,7 @@ bool FPondMatch::Start(bool Automatic)
     FPondAct Opening;
     Opening.Clip = TEXT("title");
     Hero->Mesh->SetRelativeLocationAndRotation(ActorLocation, FQuat(FVector::UpVector, -Facing));
-    return Motion.Update(0, Opening, Facing, 0) && DrawHusks();
+    return Motion.Update(0, Opening, Facing, 0) && DrawFoes();
 }
 
 bool FPondSignal::BindBlade(const hk::PondVolley& Fan)
@@ -129,9 +138,8 @@ void FPondMatch::AdvanceStep(hk::Input Command, int32 Batch)
     {
         Session.Step(Command);
         Feeling.Advance(Clock, Round.Events);
-        // End this isolated challenge on the actual web wave-clear tick.
-        // Never simulate the second wave or grant a score to the ladder.
-        if (Session.Wave > 1) Round.State = hk::RoundState::Victory;
+        // Each development workload ends on the chosen web wave-clear tick.
+        if (Session.Wave > WaveLimit) Round.State = hk::RoundState::Victory;
     }
     else Round.Step(Command);
     for (const auto& Event : Round.Events)
@@ -177,7 +185,7 @@ bool FPondMatch::Advance(double Dt, double NowMs, bool Demo)
         for (const auto& Cue : Cues) ApplyPause(Clock, Cue.Event);
     const double DrawDt = FMath::Max(0.0, Frame.SimDt() + (Frame.Alpha - LastAlpha) * hk::TickSeconds);
     LastAlpha = Frame.Alpha;
-    return DrawBlades(DrawDt) && DrawHero(DrawDt) && DrawHusks();
+    return DrawBlades(DrawDt) && DrawHero(DrawDt) && DrawFoes();
 }
 
 bool FPondMatch::DrawHero(double Dt)
@@ -193,6 +201,7 @@ bool FPondMatch::DrawHero(double Dt)
     Act.Vx = P.Pose.VX;
     Act.Vz = P.Pose.VZ;
     if (P.Home && P.Act == hk::Action::Dash) Act.Legs = TEXT("dash");
+    if (P.Home && P.Act == hk::Action::Ride) Act.Legs = TEXT("ride");
     if (P.Act == hk::Action::Slash && P.Sword.Combo == 2 && !P.Sword.Drawn)
     {
         const double Stride = P.Sword.Style == hk::Form::Thrust ? 0.6 : P.Sword.Style == hk::Form::Whirl ? 0.56 : 0;
@@ -318,7 +327,7 @@ bool FPondMatch::DrawBlades(double Dt)
     return true;
 }
 
-bool FPondMatch::BindHusks()
+bool FPondMatch::BindFoes()
 {
     // A death pose owns its slot until the simulation removes the body.
     // Reuse the component, never the previous enemy's gait or blend history.
@@ -334,10 +343,12 @@ bool FPondMatch::BindHusks()
     for (const auto& Foe : Round.Foes)
     {
         if (Views.ContainsByPredicate([&](const FPondActorView& V) { return V.Id == Foe.Id; })) continue;
-        int32 I = Views.IndexOfByPredicate([](const FPondActorView& V) { return V.Id == 0; });
+        int32 I = 0;
+        while (I < Views.Num() && (Views[I].Id != 0 || Foes[I]->IsWisp() != Foe.Wisp)) ++I;
+        if (I == Views.Num()) I = INDEX_NONE;
         if (I == INDEX_NONE)
         {
-            auto* Next = MoreHusks ? MoreHusks() : nullptr;
+            auto* Next = MoreFoes ? MoreFoes(Foe.Wisp) : nullptr;
             if (!Next) return false;
             I = Foes.Add(Next);
             Views.AddDefaulted();
@@ -354,12 +365,12 @@ bool FPondMatch::BindHusks()
     return true;
 }
 
-bool FPondMatch::DrawHusks()
+bool FPondMatch::DrawFoes()
 {
     static const FName Names[] = {TEXT("spawn"), TEXT("idle"), TEXT("move"), TEXT("claw_windup"),
         TEXT("claw"), TEXT("idle"), TEXT("hurt"), TEXT("stagger"), TEXT("death")};
     static constexpr double Fades[] = {0, 0.2, 0.2, 0.1, 0.04, 0, 0.04, 0.07, 0.06};
-    if (!BindHusks()) return false;
+    if (!BindFoes()) return false;
     const double Dt = Frame.FoeDt, Alpha = Frame.FoeAlpha;
     for (int32 I = 0; I < Views.Num(); ++I)
     {
@@ -373,7 +384,8 @@ bool FPondMatch::DrawHusks()
         const double Moved = FVector::Dist2D(View.Shown, At) * 0.01;
         View.Shown = At;
         View.Loop += Dt;
-        View.Gait = FMath::Fmod(View.Gait + Moved / (3.9 * Body.Duration(TEXT("move"))), 1.0);
+        const double Pace = Foe->Wisp ? 2.4 : 3.9;
+        View.Gait = FMath::Fmod(View.Gait + Moved / (Pace * Body.Duration(TEXT("move"))), 1.0);
         View.Facing = Heading(View.Facing, Foe->Facing, 14, Dt);
         const double S = FMath::Sin(View.Facing), C = FMath::Cos(View.Facing);
         const double Share = Foe->Thrown > 0 ? FMath::Min(1.0, DrawnAge(Foe->Thrown, Alpha) / 0.62) : 0;
@@ -388,10 +400,12 @@ bool FPondMatch::DrawHusks()
         const auto Q = FQuat(FVector::UpVector, -View.Facing) *
             FQuat(FVector::ForwardVector, -Tumble - View.LeanX * S - View.LeanZ * C) *
             FQuat(FVector::RightVector, View.LeanX * C - View.LeanZ * S);
-        Body.Mesh->SetRelativeLocationAndRotation(At, Q);
+        if (Body.IsWisp()) Body.Placement = FTransform(Q, At);
+        else Body.Mesh->SetRelativeLocationAndRotation(At, Q);
 
         const auto Kind = static_cast<int32>(Foe->Anim);
-        const FName Clip = Names[Kind];
+        const FName Clip = Foe->Wisp && Foe->Anim == hk::Gait::Windup ? FName(TEXT("bolt_windup")) :
+            Foe->Wisp && Foe->Anim == hk::Gait::Attack ? FName(TEXT("bolt")) : Names[Kind];
         const bool Loop = Clip == TEXT("idle") || Clip == TEXT("move");
         const double Duration = Body.Duration(Clip);
         const double Progress = Foe->Duration > 0 ? FMath::Min(1.0, DrawnAge(Foe->Age, Alpha) / Foe->Duration) : 0;

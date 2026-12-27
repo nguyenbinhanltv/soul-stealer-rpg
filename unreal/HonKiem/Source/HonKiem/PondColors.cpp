@@ -29,7 +29,7 @@ void FPondTints::Paint(FLinearColor Ember, FLinearColor Aura, double Flash, doub
     }
 }
 
-bool FPondColors::BindHusk(UMeshComponent* Mesh)
+bool FPondColors::BindFoe(UMeshComponent* Mesh)
 {
     FPondTints Tints;
     if (!Tints.Attach(Mesh)) return false;
@@ -110,16 +110,18 @@ void FPondColors::Update(const FPondMatch& Scene, double Time)
         const auto Act = Foe->Anim;
         const double Wanted = Act == hk::Gait::Windup ? P * P : Act == hk::Gait::Attack ? 1 - 0.6 * P : 0;
         Body.Alarm = FMath::Lerp(Body.Alarm, Wanted, 1 - FMath::Exp((Wanted > Body.Alarm ? -22 : -6) * Frame.FoeDt));
-        double Glow = FMath::Lerp(2.4 * (0.8 + 0.3 * FMath::Sin(Time * 2.2 + Id)), 7.0, Body.Alarm);
+        double Glow = FMath::Lerp((Foe->Wisp ? 2.2 : 2.4) * (0.8 + 0.3 * FMath::Sin(Time * 2.2 + Id)),
+            Foe->Wisp ? 6.0 : 7.0, Body.Alarm);
         if (Act == hk::Gait::Stagger) Glow *= 0.45 + 0.25 * FMath::Sin(Time * 31);
         auto Color = Hostile;
         if (Act == hk::Gait::Death)
         {
-            Dissolve = FMath::Max(0.0, (P - 0.2) / 0.8);
+            const double Start = Foe->Wisp ? .15 : .2;
+            Dissolve = FMath::Max(0.0, (P - Start) / (1 - Start));
             Color = FMath::Lerp(Hostile, Soul, static_cast<float>(FMath::SmoothStep(0.0, 0.35, P)));
             Glow *= 1.4 - P;
         }
-        Enemies[I].Paint(Color * Glow, Color * (1.2 * Body.Alarm) + FLinearColor::White * (1.2 * Strength),
+        Enemies[I].Paint(Color * Glow, Color * ((Foe->Wisp ? 1. : 1.2) * Body.Alarm) + FLinearColor::White * (1.2 * Strength),
             Whiteout, Dissolve);
         if (I < 2) { Flashes[I] = Whiteout; Gone[I] = Dissolve; }
         Scene.Foes[I]->Mesh->SetCastShadow(Dissolve < 0.55);
@@ -131,10 +133,10 @@ void FPondColors::Update(const FPondMatch& Scene, double Time)
 #endif
 }
 
-// The first spring wave contains only Husks, which answer to slash.
 void FPondColors::PaintSteel(const FPondMatch& Scene, double Dt)
 {
     const auto& R = Scene.Round;
+    const auto* Target = Scene.Intro ? nullptr : R.Target.Find(R.Foes);
     for (const auto& Blade : Scene.DrawnBlades())
     {
         const int32 I = Blade.Slot;
@@ -157,7 +159,8 @@ void FPondColors::PaintSteel(const FPondMatch& Scene, double Dt)
         default: break;
         }
         const bool Slash = Blade.Kind == hk::BladeKind::Slash;
-        const bool Answer = Slash && R.Target.Id != 0 && Blade.Phase == hk::BladePhase::Orbit;
+        const bool Answer = Target && Blade.Phase == hk::BladePhase::Orbit &&
+            Blade.Kind == (Target->Wisp ? hk::BladeKind::Pierce : hk::BladeKind::Slash);
         if (Answer && !L.Called) L.Flare = 1;
         L.Called = Answer;
         L.Answer = FMath::Lerp(L.Answer, Answer ? 1.0 : 0.0, 1 - FMath::Exp(-9 * Dt));

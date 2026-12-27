@@ -9,6 +9,25 @@ SHA256 = '4a4c4552d8927959a749f15523443735f0179e3d8c2d97c64fd58e84a31d9116'
 SUMMARY = re.compile(r'Pond wave tick 1059 kills 32 points 345 hp 123 souls 35 fan 4 '
                      r'rng 3730415965 draws 532 poses ([1-9][0-9]*) passed 1')
 
+SECOND = re.compile(r'Pond wave tick 2615 kills 71 points 815 hp 129\.5 souls 90 fan 4 '
+                    r'rng 1375498773 draws 1260 wisps ([1-9][0-9]*) passed 1')
+# All seven windups matter. Three are cut short and must never spawn a shot.
+RANGED = (
+    'windup tick 1505 foe 131 rig 1',
+    'windup tick 1689 foe 148 rig 1',
+    'bolt tick 1737 foe 148 rig 1',
+    'deflect tick 1757',
+    'windup tick 1857 foe 165 rig 1',
+    'windup tick 2132 foe 193 rig 1',
+    'bolt tick 2180 foe 193 rig 1',
+    'windup tick 2323 foe 213 rig 1',
+    'hit tick 2324',
+    'windup tick 2355 foe 193 rig 1',
+    'bolt tick 2371 foe 213 rig 1',
+    'bolt tick 2403 foe 193 rig 1',
+    'windup tick 2542 foe 213 rig 1',
+)
+
 
 def stage(diagnostics):
     data = REFERENCE.read_bytes()
@@ -25,15 +44,25 @@ def stage(diagnostics):
     return target
 
 
-def verify(log, metal=False):
+def verify(log, metal=False, second=False):
     if re.search(r'Fatal error|Assertion failed|Ensure condition failed|: Error:', log, re.I):
         raise ValueError('engine error during wave')
     if metal and not re.search(r'LogMetal: Display:\s+Device ID:\s+\d+', log):
         raise ValueError('Metal device missing')
     rows = re.findall(r'LogTemp: Display: (Pond wave [^\r\n]+)', log)
-    result = SUMMARY.fullmatch(rows[0]) if len(rows) == 1 else None
+    pattern = SECOND if second else SUMMARY
+    result = pattern.fullmatch(rows[0]) if len(rows) == 1 else None
     if not result:
         raise ValueError('missing, repeated or divergent wave result')
+    events = tuple(re.findall(r'LogTemp: Display: Pond ranged ([^\r\n]+)', log))
+    if events != (RANGED if second else ()):
+        raise ValueError('missing or divergent ranged events')
+    if second:
+        wisps = int(result.group(1))
+        if wisps < 2:
+            raise ValueError('incomplete Wisp pool')
+        return dict(tick=2615, kills=71, points=815, hp=129.5, souls=90, blades=4,
+                    rng=1375498773, draws=1260, wisps=wisps, ranged=len(events))
     return dict(tick=1059, kills=32, points=345, hp=123, souls=35, blades=4,
                 rng=3730415965, draws=532, poses=int(result.group(1)))
 
@@ -43,8 +72,9 @@ if __name__ == '__main__':
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--stage', type=Path, help='HonKiem/Saved/Diagnostics folder')
     mode.add_argument('--log', type=Path, help='Development -HonKiemWaveCapture log')
+    parser.add_argument('--second', action='store_true', help='verify -HonKiemSecondWave')
     args = parser.parse_args()
     if args.stage:
         print(stage(args.stage))
     else:
-        print(verify(args.log.read_text(encoding='utf-8', errors='replace')))
+        print(verify(args.log.read_text(encoding='utf-8', errors='replace'), second=args.second))

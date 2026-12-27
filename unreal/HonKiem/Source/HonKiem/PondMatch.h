@@ -40,6 +40,7 @@ public:
     hk::PondRound& Round = Session.Combat;
     hk::PondFeeling Feeling;
     bool FirstWave = false;
+    int32 WaveLimit = 1;
 #if !UE_BUILD_SHIPPING
     TArray<hk::Input> Tape;
 #endif
@@ -57,7 +58,7 @@ public:
 
     FPondPose* Hero = nullptr;
     TArray<FPondPose*> Foes;
-    TFunction<FPondPose*()> MoreHusks;
+    TFunction<FPondPose*(bool)> MoreFoes;
     static constexpr int32 Capacity = hk::PondDisplay::Capacity;
     UStaticMeshComponent* Blades[Capacity] = {};
     TFunction<bool(int32, UStaticMeshComponent*, const hk::PondBlade&)> Wear;
@@ -92,7 +93,7 @@ private:
     double Facing = 0, ActionAge = 0, LastAlpha = 0;
     void AdvanceStep(hk::Input Command, int32 Batch);
     bool DrawHero(double Dt);
-    bool BindHusks();
-    bool DrawHusks();
+    bool BindFoes();
+    bool DrawFoes();
     bool DrawBlades(double Dt);
 };
