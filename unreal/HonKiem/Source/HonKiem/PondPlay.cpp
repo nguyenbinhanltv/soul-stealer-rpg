@@ -1,5 +1,6 @@
 #include "PondScene.h"
 #include "PondMatch.h"
+#include "PondAudio.h"
 #include "PondPose.h"
 
 #include "Components/PoseableMeshComponent.h"
@@ -50,8 +51,20 @@ bool APondScene::SetupMatch(const TSharedPtr<FJsonObject>& Objects)
         Parts.Add(Id, Part);
     }
     if (!NewMatch->Start(true)) return false;
+    Audio = NewObject<UPondAudio>(this);
+    if (!Audio->Load(this))
+    {
+        UE_LOG(LogTemp, Error, TEXT("Pond audio failed. Run effects.py --install before cooking."));
+        return false;
+    }
     Match = NewMatch;
     return true;
+}
+
+void APondScene::EndPlay(const EEndPlayReason::Type Reason)
+{
+    if (Audio) Audio->Stop();
+    Super::EndPlay(Reason);
 }
 
 void APondScene::RunMatch(double Dt)
@@ -77,6 +90,7 @@ void APondScene::RunMatch(double Dt)
     const double Elapsed = bRoundCapture ? hk::TickSeconds : Dt;
     if (!Match->Advance(Elapsed, FPlatformTime::Seconds() * 1000.0, bRoundCapture && TestRound != 1))
         return Fail();
+    Audio->Update(this, *Match);
 
 #if !UE_BUILD_SHIPPING
     if (!bRoundCapture) return;
@@ -108,6 +122,7 @@ void APondScene::RunMatch(double Dt)
     }
     if (++TestRound == 3)
     {
+        if (!Audio->CheckMix(this)) return Fail();
         UE_LOG(LogTemp, Display, TEXT("Pond match checks complete"));
         SetActorTickEnabled(false);
         FPlatformMisc::RequestExit(false);

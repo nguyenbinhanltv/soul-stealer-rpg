@@ -5,6 +5,7 @@
 #include "PondScene.generated.h"
 
 class UAnimSequence;
+class UPondAudio;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
 class FPondPose;
@@ -24,6 +25,7 @@ public:
     FPondMatch* GetMatch() const { return Match.Get(); }
     FVector WorldPoint(const FVector& Local) const;
     virtual void BeginPlay() override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     virtual void Tick(float DeltaSeconds) override;
     virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& View) override;
 
@@ -45,6 +47,9 @@ private:
 
     UPROPERTY()
     TArray<TObjectPtr<UPointLightComponent>> Lights;
+
+    UPROPERTY()
+    TObjectPtr<UPondAudio> Audio;
 
     TSharedPtr<FPondMatch> Match;
     TSharedPtr<FPondPose> SecondHusk;
