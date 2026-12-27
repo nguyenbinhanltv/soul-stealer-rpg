@@ -6,7 +6,10 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import reference from '../../../docs/ue5/ordinary-12345.json';
 import { createSim } from '../../../src/game/sim';
-import { openTape } from '../../../src/game/tape';
+import { pathToFileURL } from 'node:url';
+import { bundleRules } from '../../rules';
+import { outcomeOf } from '../../../src/game/replay';
+import { openTape, recorded } from '../../../src/game/tape';
 import * as world from '../../../src/game/world';
 import { createBlade, rememberPose } from '../../../src/game/blade';
 import { resetFan, snapToFan } from '../../../src/game/fan';
@@ -23,7 +26,7 @@ import { drainFervor, refreshMultipliers } from '../../../src/game/progression';
 import { Rng } from '../../../src/game/rng';
 import { flow } from '../../../src/game/still';
 import { createPlayer, createWorld } from '../../../src/game/world';
-import { IDLE } from '../../../tests/bot';
+import { Bot, IDLE } from '../../../tests/bot';
 
 const acts = ['idle', 'run', 'sheathe', 'recall', 'slash', 'dash', 'hurt', 'dead', 'cast', 'guard', 'parry', 'ride'];
 const gaits = ['spawn', 'idle', 'move', 'windup', 'attack', 'recover', 'hurt', 'stagger', 'death'];
@@ -240,6 +243,10 @@ it('advances the spring tape from the title with no injected world state', () =>
   const bytes = readFileSync(file);
   assert.equal(createHash('sha256').update(bytes).digest('hex'), reference.tapeSha256);
   assert.deepEqual([reference.seed, reference.ticks, reference.rules], [12345, limit, '89316244f358ac4d']);
+  compareSpring(file, bytes, limit);
+});
+
+function compareSpring(file, bytes, limit, final = null) {
   const make = vi.spyOn(world, 'createWorld');
   const sim = createSim(), w = make.mock.results[0].value;
   make.mockRestore();
@@ -255,23 +262,25 @@ it('advances the spring tape from the title with no injected world state', () =>
       const mask = keys.reduce((bits, key, k) => bits | (+action[key] << k), 0);
       input = [Math.round(action.moveX * 99), Math.round(action.moveZ * 99), mask];
     });
-    const p = spawnSync(process.env.HK_NATIVE_DIR + '/pond', [file], {
+    const p = spawnSync(process.env.HK_NATIVE_DIR + '/pond', final ? [file, '--complete'] : [file], {
       input: String(limit) + '\n', encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,
     });
     assert.equal(p.status, 0, p.stderr || String(p.error));
     const rows = p.stdout.trim().split(/\r?\n/);
     assert.equal(rows.length, limit);
-    const changed = spawnSync(process.env.HK_NATIVE_DIR + '/pond', [file, '--dash-at-contact'], {
-      input: String(limit) + '\n', encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
-    });
-    assert.equal(changed.status, 0, changed.stderr || String(changed.error));
-    const branch = changed.stdout.trim().split(/\r?\n/);
-    assert.equal(branch.length, 255);
-    assert.equal(branch.findIndex((row, i) => row !== rows[i]) + 1, 255);
-    const changedFields = branch[254].trim().split(/\s+/).map(Number);
-    assert.equal(changedFields[2] & 2, 2);
-    assert.notEqual(branch[254].trim().split(/\s+/).slice(3).join(' '),
-      rows[254].trim().split(/\s+/).slice(3).join(' '), 'expected a gameplay difference as well as the input bit');
+    if (!final) {
+      const changed = spawnSync(process.env.HK_NATIVE_DIR + '/pond', [file, '--dash-at-contact'], {
+        input: String(limit) + '\n', encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
+      });
+      assert.equal(changed.status, 0, changed.stderr || String(changed.error));
+      const branch = changed.stdout.trim().split(/\r?\n/);
+      assert.equal(branch.length, 255);
+      assert.equal(branch.findIndex((row, i) => row !== rows[i]) + 1, 255);
+      const changedFields = branch[254].trim().split(/\s+/).map(Number);
+      assert.equal(changedFields[2] & 2, 2);
+      assert.notEqual(branch[254].trim().split(/\s+/).slice(3).join(' '),
+        rows[254].trim().split(/\s+/).slice(3).join(' '), 'expected a gameplay difference as well as the input bit');
+    }
     for (let i = 0; i < limit; ++i) {
       assert(step());
       const e = sim.drainEvents();
@@ -294,7 +303,7 @@ it('advances the spring tape from the title with no injected world state', () =>
         w.state.ride.bladeId, w.state.ride.headX, w.state.ride.headZ, w.state.ride.lean,
         w.state.wheel.x, w.state.wheel.z, w.state.wheel.angle, w.state.wheel.presence, w.wheel.age, w.wheel.heard,
         w.state.player.wheelBuffer, ...w.state.enemies.flatMap(f => [f.spared, +(f.kind === 'wisp'), f.radius, f.speed, f.wounds, f.cooldown, f.circle, f.circleLeft]), ...w.state.blades.map(b => b.bearing),
-        ...snapshot(w, 0, e)];
+        ...snapshot(w, w.state.phase === 'dead' ? 2 : 0, e)];
       events += e.length;
       comparisons += expected.length;
       const actual = rows[i].trim().split(/\s+/).map(Number);
@@ -304,7 +313,7 @@ it('advances the spring tape from the title with no injected world state', () =>
         const base = 'artifacts/ue5/u04';
         mkdirSync(base, { recursive: true });
         const path = join(mkdtempSync(join(base, 'mismatch-')), 'first.json');
-        const report = { seed: reference.seed, rules: reference.rules, tape: reference.tapeSha256,
+        const report = { seed: reference.seed, rules: reference.rules, tape: createHash('sha256').update(bytes).digest('hex'),
           tick: i + 1, first, input, draws, state: w.rng.state, enemies: w.state.enemies.map(f =>
             [f.id, f.kind, f.anim, f.hp, f.x, f.z]), events: e, before: i ? rows[i - 1] : null,
           web: expected.map(n => Object.is(n, -0) ? '-0' : String(n)), native: rows[i] };
@@ -314,14 +323,17 @@ it('advances the spring tape from the title with no injected world state', () =>
       }
     }
     assert.equal(step(), false);
-    assert.deepEqual([draws, w.rng.state, w.state.wave.number, w.state.stats.kills, w.state.rank.points,
+    if (final) {
+      assert.equal(sim.state.phase, 'dead');
+      assert.deepEqual(outcomeOf(sim.state), final);
+    } else assert.deepEqual([draws, w.rng.state, w.state.wave.number, w.state.stats.kills, w.state.rank.points,
       w.state.player.hp, w.state.soul.devoured, w.state.stats.damageDealt, w.state.stats.damageTaken],
       [1405, 664569306, 3, 77, 885, 130, 97, 5603, 23]);
     if (process.env.HK_POND_TRACE) console.log(JSON.stringify({ limit, draws, comparisons, events }));
   } finally {
     spy.mockRestore();
   }
-});
+}
 
 it('rejects invalid starts, season changes, truncated and extended ordinary recordings', () => {
   const bytes = readFileSync('docs/ue5/ordinary-12345.tape');
@@ -349,3 +361,56 @@ it('rejects invalid starts, season changes, truncated and extended ordinary reco
     }
   } finally { rmdirSync(dir); }
 });
+
+async function loadScorer() {
+  const { code, name } = await bundleRules();
+  assert.equal(name, reference.rules);
+  const base = 'artifacts/ue5/u11';
+  mkdirSync(base, { recursive: true });
+  const dir = mkdtempSync(join(base, 'rules-')), file = join(dir, 'scorer.mjs');
+  writeFileSync(file, code, { flag: 'wx' });
+  try {
+    return await import(/* @vite-ignore */ pathToFileURL(file).href);
+  } finally {
+    unlinkSync(file);
+    rmdirSync(dir);
+  }
+}
+
+let scorer;
+for (const [key, stop, end, wave, kills, points] of [
+  ['idle', 0, 935, 1, 0, 0], ['slash', 0, 935, 1, 0, 0], ['volley', 0, 1183, 1, 6, 60],
+  ['nextWave', 1450, 2160, 2, 35, 375], ['late', 1990, 2850, 2, 55, 595],
+]) {
+  it('replays a complete ordinary defeat with ' + key, async () => {
+    const sim = recorded(createSim());
+    const bot = new Bot(reference.seed);
+    sim.state.player.autoSlash = true;
+    sim.startRun({ seed: reference.seed, arms: 'pair', biome: 'spring' });
+    while (sim.state.phase === 'playing' && sim.state.tick < 3600) {
+      const tick = sim.state.tick + 1;
+      sim.step(tick <= stop ? bot.decide(sim.state) : { ...IDLE, toggleAuto: tick === stop + 1 && sim.state.player.autoSlash,
+        slash: key === 'slash' && tick === 247, volley: key === 'volley' && tick === 224 });
+      sim.drainEvents();
+    }
+    assert.equal(sim.state.phase, 'dead');
+    const bytes = sim.takeTape(), limit = sim.state.tick;
+    assert(bytes);
+    scorer ??= await loadScorer();
+    const final = scorer.replay(bytes, reference.seed, limit);
+    assert.deepEqual([limit, final.wave, final.kills, final.points], [end, wave, kills, points]);
+    assert.deepEqual(outcomeOf(sim.state), final);
+    if (process.env.HK_POND_TRACE) console.log(JSON.stringify({ key, limit, final }));
+    const base = 'artifacts/ue5/u11';
+    mkdirSync(base, { recursive: true });
+    const dir = mkdtempSync(join(base, 'complete-'));
+    const file = join(dir, 'end.tape');
+    writeFileSync(file, bytes, { flag: 'wx' });
+    try {
+      compareSpring(file, bytes, limit, final);
+    } finally {
+      unlinkSync(file);
+      rmdirSync(dir);
+    }
+  });
+}

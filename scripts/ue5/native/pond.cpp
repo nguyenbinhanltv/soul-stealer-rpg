@@ -94,7 +94,7 @@ static bool Edges()
     return !Lock.Update(Hero, Foes, true) && !Lock.Manual && Lock.Id == 0;
 }
 
-static int Replay(const char* File, bool Alter)
+static int Replay(const char* File, bool Alter, bool Complete = false)
 {
     std::ifstream Stream(File, std::ios::binary);
     std::vector<std::uint8_t> Bytes(std::istreambuf_iterator<char>(Stream), {});
@@ -103,7 +103,7 @@ static int Replay(const char* File, bool Alter)
     if (!Opt || Opt->Biome != 0 || !Opt->AutoSlash || Opt->Arms != 0) return 4;
     SpringRun Run(12345);
     int Limit;
-    if (!(std::cin >> Limit) || Limit != 3600) return 5;
+    if (!(std::cin >> Limit) || (Complete ? Limit <= 0 || Limit > 3600 : Limit != 3600)) return 5;
     std::cout << std::setprecision(17);
     for (int I = 0; I < Limit; ++I)
     {
@@ -112,6 +112,7 @@ static int Replay(const char* File, bool Alter)
         if (Reader.Next(Command, [&](int) { Change = true; }) != TapeResult::Step || Change) return 6;
         if (Alter && I == 254) Command.Keys |= Dash;
         Run.Step(Command);
+        if (Complete && (Run.Combat.State == RoundState::Defeat) != (I + 1 == Limit)) return 10;
         const auto& A = Run.Combat.Arsenal;
         Fields(Command.X, Command.Z, Command.Keys, Run.Combat.Random.Draws);
         Fields(Run.Timer, Run.Fighting, Run.Director.Remaining, Run.Director.Timer,
@@ -159,6 +160,7 @@ static int Replay(const char* File, bool Alter)
 
 int main(int Argc, char** Argv)
 {
+    if (Argc == 3 && std::string_view(Argv[2]) == "--complete") return Replay(Argv[1], false, true);
     if (Argc == 2) return Replay(Argv[1], false);
     if (Argc == 3 && std::string_view(Argv[2]) == "--dash-at-contact") return Replay(Argv[1], true);
     if (Argc != 1) return 9;
