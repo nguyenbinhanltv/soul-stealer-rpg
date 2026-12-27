@@ -1,10 +1,10 @@
 # Tiếp tục Hồn Kiếm trên Windows
 
-Bắt đầu ở **U02 và U07** với UE 5.9.0 và Win64 Development. Mốc Mac trước khi nâng cấp là [5484c4c](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/5484c4c59be69d43b5d21ee7a35f0fa5b1424fcc), cùng cây tệp với [main sau PR #135](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/1932184ffe4a944f170c15ce71d6cf5736e1483a). Dùng `main` mới nhất để có cả các công cụ kiểm tra. Gói nội dung vẫn ở mốc e1f1f5a. Chưa xác nhận build UE hoặc chạy DX12 trên PC.
+Dùng **UE 5.9.0** và nhánh `main` mới nhất. Ưu tiên U02, U07 và Win64 Development. [PR #195](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/195) đã chuyển Editor, Game và công cụ nhập sang bản Epic CL 61469031. CI Windows chạy lõi C++ riêng. Chưa xác nhận build Unreal, DX12 hoặc tay cầm thật trên PC.
 
 ## 1. Khôi phục sân hồ
 
-Dùng Git, Python 3.11 trở lên và GitHub CLI trong PowerShell. Chọn thư mục mới, đường dẫn ngắn. Đăng nhập `gh auth login` với tài khoản có quyền xem Release nháp nếu chưa đăng nhập. Nếu đã có bản sao đang làm việc, giữ nguyên thư mục đó.
+Cần Git, Python 3.11 trở lên và quyền xem [gói Editor nháp](https://github.com/nguyenbinhanltv/soul-stealer-rpg/releases/tag/untagged-fb87719525ee749d6d5f). Dùng GitHub CLI đã đăng nhập hoặc tải ZIP bằng trình duyệt. Giữ thư mục cũ nếu còn công việc local. Để tránh trùng nội dung UE 5.6, clone vào đường dẫn mới, ngắn.
 
 ```powershell
 git clone -b main https://github.com/nguyenbinhanltv/soul-stealer-rpg.git HK
@@ -13,31 +13,21 @@ git remote get-url origin
 git status -sb
 gh auth status
 python scripts/ue5/restore.py
+if ($LASTEXITCODE -ne 0) { throw 'Kiểm tra quyền tải và nội dung local' }
 ```
 
-[restore.py](../../scripts/ue5/restore.py) tải riêng gói nội dung từ [Release nháp](https://github.com/nguyenbinhanltv/soul-stealer-rpg/releases/tag/untagged-5ad787807f4b773505db). Công cụ xác minh SHA-256 trước khi giải nén và giữ nguyên các tệp có sẵn. Kết quả mong đợi là `Verified 158 files`. Nếu thấy xung đột, dùng bản clone sạch. Nếu đã tải ZIP, có thể bỏ qua GitHub CLI và chạy lệnh sau tại gốc repo.
+Nếu có ZIP, bỏ qua `gh auth status` và dùng lệnh sau để khôi phục ngoại tuyến.
 
 ```powershell
-python scripts/ue5/restore.py "$HOME\Downloads\HonKiem-UE5-Content-e1f1f5a.zip"
+python scripts/ue5/restore.py "$HOME\Downloads\HonKiem-UE590-Content-7b4bad5.zip"
+if ($LASTEXITCODE -ne 0) { throw 'Kiểm tra tệp ZIP và nội dung local' }
 ```
 
-Dùng lệnh khôi phục cả khi có ZIP. Bản sao gốc giữ nguyên trạng thái Mac sau khi nhập lại vật liệu thép. Trong thư mục tạm, công cụ cập nhật duy nhất mã SHA-256 cũ của `Surface/PondSteel.uasset` trong `Scene.json`, kiểm tra cả 127 gói của cảnh rồi mới cài. Nội dung nhị phân giữ nguyên.
+[restore.py](../../scripts/ue5/restore.py) xác minh SHA-256 `4ba54b1d561cdc782443db93df8514d727687fcfceb579e0104c2d80d0fb8227` trước khi giải nén. Kết quả bắt đầu bằng `Verified UE 5.9.0`. Gói chứa 287 tệp trong 22 thư mục dưới `unreal/HonKiem/Content`, gồm 270 tài sản UE, 11 JSON, bốn phông và hai giấy phép. Đã tạo mới bằng UE 5.9.0, kiểm tra 127 gói của cảnh, tải lại từ GitHub và so từng tệp trên Mac. Chạy lại với cùng dữ liệu in `already present`. Nếu gặp tệp khác nội dung, công cụ dừng trước khi cài bất kỳ thư mục nào.
 
-Bốn thư mục dưới `unreal/HonKiem/Content` gồm Generated (128 tệp), PondEffects (21), PondFonts (6) và PondInk (3). Tổng cộng 150 tài sản UE, hai tệp JSON, bốn phông và hai giấy phép. Giữ các tệp phát sinh ngoài Git. Gói Mac không cần cho Win64. Không đưa khóa, token, chứng chỉ, log thô hay cấu hình ký vào PR.
+Bản cũ `HonKiem-UE5-Content-e1f1f5a.zip` có 158 tệp của UE 5.6.1. Công cụ vẫn đọc bản cũ khi chỉ rõ đường dẫn cho công việc đối chiếu. Dùng riêng một thư mục nếu cần khôi phục mốc này. Không ghép hai gói hoặc đưa nội dung sinh ra, chứng chỉ hay khóa ký vào Git.
 
-Bản mới tạo thêm cây, bầu trời, phản chiếu, cánh hoa và dải lụa từ nguồn web. Giữ gói 158 tệp ban đầu. Chạy `pnpm install --frozen-lockfile` với Node 24 và pnpm 9.15.9 ở thư mục gốc. Khi đã đặt `UE_ROOT`, bước đóng gói tự tạo các thư mục còn thiếu. Công cụ dừng khi thư mục có sẵn nhưng thiếu tệp. Muốn mở bằng Editor trước thì sau khi khôi phục, tạo lần lượt các phần chưa có.
-
-```powershell
-python scripts/ue5/garden.py --install
-python scripts/ue5/sky.py --install
-python scripts/ue5/mirror.py --install
-python scripts/ue5/petals.py --install
-python scripts/ue5/ribbons.py --install
-python scripts/ue5/grade.py --install
-python scripts/ue5/pieces.py --install
-python scripts/ue5/coils.py --install
-python scripts/ue5/wisp.py --install
-```
+[Gói Mac tại mốc nâng cấp](https://github.com/nguyenbinhanltv/soul-stealer-rpg/releases/tag/untagged-f02427bd33ee1661cecf) dùng cho Apple Silicon. Gói này có một đợt chơi trực tiếp. Tính năng mở đợt hai từ Begin nằm trong [PR #200](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/200). Trên PC chỉ cần gói nội dung Editor. Giao diện React trong WKWebView hiện chỉ có trên gói Mac Development. Cửa sổ Editor và Win64 dùng HUD thử nghiệm của UE.
 
 ## 2. Kiểm tra SDK, build và mở game
 
@@ -105,6 +95,6 @@ python scripts/ue5/ink.py --install
 ## 4. Kết quả cần giữ khi chuyển máy
 
 - **U01–U04** · [Web 09d97f4](01-reference.md), 25 GLB, 135 clip. Lượt thường seed 12345 dài 3.600 tick ở 60 Hz. Bắt đầu chém ở 247, 291, 315 và trúng ở 255, 300, 326. Kết thúc mẫu khi đang chơi ở đợt 3 với 77 mạng, 885 điểm, 130 HP và 1.405 lần rút RNG. Trạng thái RNG là 664569306.
-- **U05–U08** · Mac M4 chạy được bản Development. Bản giải nén đã qua năm lịch khung hình và phép thử Metal 1280 × 720 với 111 sự kiện, 789 mẫu hình học. Hai lượt thắng kết thúc ở tick 268. Còn sai khác ánh sáng, bóng và HUD. [Các đợt đo trên Mac](09-mac-trial.md) chưa đủ để nghiệm thu hiệu năng. Giữ rig, animation và thời điểm đòn đánh.
-- **U09–U12** · Đã thử một phần [chuyển động bằng mã](10-procedural.md), hai bài UE Automation `HonKiem.School.Backup` và `HonKiem.School.Slots` cùng năm lượt thường tử trận đối chiếu với Node. Lần thử tải lại sân 20 lần trên Mac ghi nhận bộ nhớ giảm 4,319% từ lần 5 đến lần 20. Còn thiếu chiến dịch đầy đủ, thử tải nặng 30 phút, cài mới và nâng cấp. **Kiếm Đường luôn không xếp hạng. Giữ gửi điểm tắt.**
-- Tiếp theo thử Win64, đối chiếu với Mac, sau đó Android arm64 trên máy thật và cuối cùng iOS. Chưa phát hành. Gói QA trong Release chứa `index.html` để so ảnh và `ci.html` để tra 73 PR cùng 139 lượt chạy workflow. Giải nén cả gói trước khi mở.
+- **U05–U08** · Mac M4 chạy được bản Development. Bản Mac 5.9.0 đã qua năm lịch khung hình và phép thử Metal 1280 × 720 với 111 sự kiện, 789 mẫu hình học. Hai lượt thắng kết thúc ở tick 268. Đã đối chiếu năm màn hình bằng WebKit trên Mac. Còn khác biệt về ánh sáng, bóng và HUD của các hệ khác. [Các đợt đo trên Mac](09-mac-trial.md) chưa đủ để nghiệm thu hiệu năng. Giữ rig, animation và thời điểm đòn đánh.
+- **U09–U12** · Đã thử một phần [chuyển động bằng mã](10-procedural.md), hai bài UE Automation `HonKiem.School.Backup` và `HonKiem.School.Slots` cùng năm lượt thường tử trận đối chiếu với Node. Lần thử tải lại sân 20 lần trên Mac 5.6.1 ghi nhận bộ nhớ giảm 4,319% từ lần 5 đến lần 20. Còn thiếu chiến dịch đầy đủ, thử tải nặng 30 phút, cài mới và nâng cấp. **Kiếm Đường luôn không xếp hạng. Giữ gửi điểm tắt.**
+- Tiếp theo thử Win64 trên PC, đối chiếu Mac, rồi Android arm64 trên máy thật và cuối cùng iOS. Giữ log, mã commit, ảnh chụp và kết quả đo của từng hệ riêng. Kiếm Đường luôn không xếp hạng. Chưa phát hành.
