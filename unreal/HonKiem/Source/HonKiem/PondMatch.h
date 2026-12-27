@@ -5,6 +5,7 @@
 #include "PondRoninMotion.h"
 #include "Sim/PondInput.h"
 #include "Sim/PondRound.h"
+#include "Sim/PondDisplay.h"
 
 class FPondPose;
 class UStaticMeshComponent;
@@ -33,6 +34,7 @@ class FPondMatch
 public:
     hk::PondRound Round;
     FPondLens Lens;
+    double DisplayAspect = 16.0 / 9.0;
     hk::CombatClock Clock;
     hk::PondInput Keys;
     hk::Stick Axis;
@@ -53,6 +55,7 @@ public:
     void ResetInput();
 
 private:
+    hk::PondDisplay FanView;
     double LastRoll[2] = {};
     FQuat Rotation[2] = {FQuat::Identity, FQuat::Identity};
     FVector Prior = FVector::ZeroVector;
@@ -60,5 +63,5 @@ private:
     void AdvanceStep(hk::Input Command, int32 Batch);
     bool DrawHero(double Dt);
     bool DrawHusks();
-    void DrawBlades();
+    void DrawBlades(double Dt);
 };
