@@ -171,6 +171,29 @@ bool APondController::TestControls()
 bool APondController::TestTouch(FPondMatch& Game)
 {
     auto& UI = Game.Touch;
+    struct FViewport { double W, H, L = 0, T = 0, R = 0, B = 0; };
+    for (const auto& V : {FViewport{1280, 720}, FViewport{1680, 720}, FViewport{960, 720},
+                         FViewport{1560, 720, 94, 24, 27, 38}, FViewport{1560, 720, 27, 24, 94, 38}})
+    {
+        UI.Arrange(V.W, V.H, V.L, V.T, V.R, V.B);
+        if (!UI.Ready || UI.Buttons.Num() != 4) return false;
+        for (const auto& A : UI.Buttons)
+        {
+            if (A.At.X - A.Radius < UI.Middle || A.At.X + A.Radius > V.W - V.R + 0.01 ||
+                A.At.Y - A.Radius < V.T || A.At.Y + A.Radius > V.H - V.B + 0.01) return false;
+            for (const auto& B : UI.Buttons)
+                if (&A != &B && FVector2D::Distance(A.At, B.At) <= A.Radius + B.Radius) return false;
+        }
+        for (bool Intro : {false, true})
+        {
+            const double X = UI.MenuX(Intro), U = UI.Unit;
+            const FVector2D StartPoint(X, UI.MenuTop + 336 * U);
+            if (X - 228 * U < V.L || X + 228 * U > V.W - V.R || UI.MenuTop - 77 * U < V.T ||
+                StartPoint.Y + 43 * U > V.H - V.B || !UI.MainButton(StartPoint, true, Intro) ||
+                UI.MainButton(StartPoint, true, !Intro)) return false;
+        }
+    }
+    UE_LOG(LogTemp, Display, TEXT("Pond layout 16:9, 21:9, 4:3, 19.5:9 left and right passed"));
     UI.Arrange(1740, 780, 100, 21, 62, 44);
     const auto Device = IPlatformInputDeviceMapper::Get().GetDefaultInputDevice();
     auto Send = [&](uint32 Id, ETouchType::Type Type, FVector2D At) {

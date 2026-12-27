@@ -52,9 +52,14 @@ struct FPondTouch
         return Ready && FMath::Abs(P.X - X) <= W * Unit && FMath::Abs(P.Y - Y) <= H * Unit;
     }
 
-    bool MainButton(FVector2D P, bool Playing) const
+    double MenuX(bool Intro) const
     {
-        return Box(P, Middle, MenuTop + (Playing ? 336 : 246) * Unit, 152, 43);
+        return Intro ? Left + FMath::Max(232 * Unit, (Right - Left) * 0.20) : Middle;
+    }
+
+    bool MainButton(FVector2D P, bool Playing, bool Intro) const
+    {
+        return Box(P, MenuX(Intro), MenuTop + (Playing ? 336 : 246) * Unit, 152, 43);
     }
 
     void Clear()

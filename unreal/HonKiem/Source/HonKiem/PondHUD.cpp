@@ -79,51 +79,72 @@ void APondHUD::Menu(const FPondMatch& Match)
     const bool Won = Sim.State == hk::RoundState::Victory;
     const auto* Title = Playing ? (Match.Intro ? TEXT("Hồn Kiếm") : TEXT("Tạm dừng")) :
         Won ? TEXT("Toàn thắng") : TEXT("Thất bại");
-    DrawRect(Ink.CopyWithNewOpacity(Playing ? 0.48f : 0.58f), 0, 0, Canvas->SizeX, Canvas->SizeY);
+    const float Center = Match.Touch.MenuX(Match.Intro);
+    if (Match.Intro)
+    {
+        // Leave the ronin visible to the right of the two-line web masthead.
+        const float Start = Center + 132 * Unit;
+        DrawRect(Ink.CopyWithNewOpacity(0.86f), 0, 0, Start, Canvas->SizeY);
+        const float Step = 272 * Unit / 64;
+        for (int32 I = 0; I < 64; ++I)
+        {
+            const float Fade = 1 - FMath::SmoothStep(0.f, 64.f, I + 0.5f);
+            DrawRect(Ink.CopyWithNewOpacity(0.86f * Fade), Start + Step * I, 0, Step, Canvas->SizeY);
+        }
+    }
+    else DrawRect(Ink.CopyWithNewOpacity(Playing ? 0.48f : 0.58f), 0, 0, Canvas->SizeX, Canvas->SizeY);
     const float Y = Match.Touch.MenuTop;
     if (Match.Intro || !Playing)
     {
         const float Tab = Y - 53 * Unit;
-        DrawRect(Cold.CopyWithNewOpacity(0.08f), Middle - 210 * Unit, Tab - 18 * Unit, 420 * Unit, 37 * Unit);
+        DrawRect(Cold.CopyWithNewOpacity(0.08f), Center - 210 * Unit, Tab - 18 * Unit, 420 * Unit, 37 * Unit);
         Label(Match.FirstWave ? TEXT("M    ·    Đợt đầu     /     Chuyển sang tập") :
             TEXT("M    ·    Tập đối kháng     /     Chuyển sang đợt đầu"),
-            Middle, Tab - 10 * Unit, 14, Cold, false, true);
+            Center, Tab - 10 * Unit, 14, Cold, false, true);
     }
-    Label(TEXT("S Â N   H Ồ     /     S O N G   K I Ế M"), Middle, Y - 21 * Unit, 13, Paper, false, true);
-    Label(Title, Middle, Y, 78, Paper, true, true);
+    if (Match.Intro)
+    {
+        Label(TEXT("HỒN"), Center, Y - 42 * Unit, 81, Paper, true, true);
+        Label(TEXT("KIẾM"), Center, Y + 26 * Unit, 81, Paper, true, true);
+    }
+    else
+    {
+        Label(TEXT("S Â N   H Ồ     /     S O N G   K I Ế M"), Center, Y - 21 * Unit, 13, Paper, false, true);
+        Label(Title, Center, Y, 78, Paper, true, true);
+    }
     const float Span = 178 * Unit;
-    DrawLine(Middle - Span, Y + 116 * Unit, Middle + Span, Y + 116 * Unit, Paper.CopyWithNewOpacity(0.6f), Unit);
+    DrawLine(Center - Span, Y + 116 * Unit, Center + Span, Y + 116 * Unit, Paper.CopyWithNewOpacity(0.6f), Unit);
     const auto Summary = Match.FirstWave ? (Playing ?
         FString(TEXT("Đợt 1    ·    Hạ 32 Husk    ·    R dùng Kiếm Luân")) :
         FString::Printf(TEXT("Hạ %d / 32     ·     %d điểm     ·     %.1f giây"), Sim.Kills, Sim.Points,
                         Sim.Tick * hk::TickSeconds)) : Playing ? FString(TEXT("Hạ hai Husk và thu hết hồn")) :
         FString::Printf(TEXT("Hạ %d / 2     ·     %d hồn     ·     %.1f giây"), Sim.Kills, Sim.Collected,
             Sim.Tick * hk::TickSeconds);
-    Label(Summary, Middle, Y + 137 * Unit, 18, Paper, false, true);
+    Label(Summary, Center, Y + 137 * Unit, 18, Paper, false, true);
     if (Playing && Match.Touch.Visible)
     {
         Label(TEXT("Kéo bên trái để di chuyển   ·   Chạm bên phải để ra đòn"),
-            Middle, Y + 189 * Unit, 18, Paper, false, true);
+            Center, Y + 189 * Unit, 18, Paper, false, true);
         Label(Match.Precise ? TEXT("Lệnh chính xác đang bật") : TEXT("Lệnh chính xác đang tắt"),
-            Middle, Y + 240 * Unit, 18, Cold, false, true);
+            Center, Y + 240 * Unit, 18, Cold, false, true);
     }
     else if (Playing)
     {
         Label(TEXT("WASD   Di chuyển       J   Chém       Space   Né / Đỡ"),
-            Middle, Y + 189 * Unit, 15, Paper, false, true);
+            Center, Y + 189 * Unit, 15, Paper, false, true);
         Label(TEXT("E   Phóng / Thu kiếm       Q   Đổi địch       F   Tự chém"),
-            Middle, Y + 217 * Unit, 15, Paper, false, true);
+            Center, Y + 217 * Unit, 15, Paper, false, true);
         Label(Match.Precise ? TEXT("I   Lệnh chính xác đang bật") : TEXT("I   Lệnh chính xác đang tắt"),
-            Middle, Y + 245 * Unit, 14, Paper, false, true);
+            Center, Y + 245 * Unit, 14, Paper, false, true);
     }
     const float Action = Y + (Playing ? 312 : 222) * Unit;
-    DrawRect(Cold.CopyWithNewOpacity(0.09f), Middle - 142 * Unit, Action - 11 * Unit, 284 * Unit, 75 * Unit);
-    DrawLine(Middle - 142 * Unit, Action + 64 * Unit, Middle + 142 * Unit, Action + 64 * Unit,
+    DrawRect(Cold.CopyWithNewOpacity(0.09f), Center - 142 * Unit, Action - 11 * Unit, 284 * Unit, 75 * Unit);
+    DrawLine(Center - 142 * Unit, Action + 64 * Unit, Center + 142 * Unit, Action + 64 * Unit,
              Cold.CopyWithNewOpacity(0.6f), Unit);
     Label(Playing ? (Match.Intro ? TEXT("Vào trận") : TEXT("Tiếp tục")) : TEXT("Chơi lại"),
-        Middle, Action, 38, Paper, true, true);
-    if (!Match.Touch.Visible) Label(TEXT("ENTER    /    A"), Middle, Action + 71 * Unit, 13, Paper, false, true);
-    Label(TEXT("Trận tập không xếp hạng"), Middle, Bottom - 18 * Unit, 13, Paper, false, true);
+        Center, Action, 38, Paper, true, true);
+    if (!Match.Touch.Visible) Label(TEXT("ENTER    /    A"), Center, Action + 71 * Unit, 13, Paper, false, true);
+    Label(Match.FirstWave ? TEXT("Mùa xuân    ·    Không xếp hạng") : TEXT("Trận tập không xếp hạng"), Center, Bottom - 18 * Unit, 13, Paper, false, true);
 }
 
 void APondHUD::Vitals(const FPondMatch& Match)
@@ -243,12 +264,20 @@ void APondHUD::DrawHUD()
                    Match->Round.Tick, Width, Height, FX->Time(), Vertices.Num(), *Probes);
         }
     }
-    if (Match->Round.Tick == 0 && Match->Intro && FParse::Param(FCommandLine::Get(), TEXT("HonKiemMeasureInk")))
+    if (Scene->MeasureNeutralLens() && FParse::Param(FCommandLine::Get(), TEXT("HonKiemMeasureInk")))
     {
         const FVector Aim = Scene->WorldPoint(FVector(0, 0, 90));
         const FVector Up(-FMath::Sin(0.82), 0, FMath::Cos(0.82));
         const FVector Center = Project(Aim), Above = Project(Aim + Up * 100);
         UE_LOG(LogTemp, Display, TEXT("Pond projection %.0fx%.0f centre %.4f %.4f px/m %.5f"),
+               Width, Height, Center.X, Center.Y, Center.Y - Above.Y);
+    }
+    if (Match->Intro && FParse::Param(FCommandLine::Get(), TEXT("HonKiemMeasureInk")))
+    {
+        const FVector Aim = Scene->WorldPoint(FVector(0, 0, 162));
+        const FVector Up = PlayerOwner->PlayerCameraManager->GetCameraRotation().RotateVector(FVector::UpVector);
+        const FVector Center = Project(Aim), Above = Project(Aim + Up * 100);
+        UE_LOG(LogTemp, Display, TEXT("Pond title %.0fx%.0f centre %.4f %.4f px/m %.5f"),
                Width, Height, Center.X, Center.Y, Center.Y - Above.Y);
     }
 #endif

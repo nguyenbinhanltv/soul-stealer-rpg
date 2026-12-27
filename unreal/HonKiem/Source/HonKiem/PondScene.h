@@ -24,6 +24,7 @@ public:
     APondScene();
     static bool Requested();
     bool AcceptsInput() const { return Match.IsValid() && !bPreparing && !bRoundCapture && !Metrics; }
+    bool MeasureNeutralLens() const { return bRoundCapture && !bWaveCapture && Frames == 89; }
     bool IsPreparing() const { return bPreparing; }
     const FPondInk* GetInk() const { return Ink.Get(); }
     FPondMatch* GetMatch() const { return Match.Get(); }
