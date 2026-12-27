@@ -6,15 +6,14 @@
 namespace hk
 {
 enum class PairPhase { Ready, Flying, Recalling, Cooldown };
-enum class BladeKind { Slash, Pierce, Crush };
 enum class BladePhase { Orbit, Aim, Flight, Hold, Recall };
-enum class PairEvent { VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn };
+enum class PairEvent { VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Ground, Cleave };
 
 struct PondBlade : SwordFlight
 {
     BladePhase Phase = BladePhase::Orbit;
-    int TargetId = 0, Id = 0, Tier = 1, PartnerId = 0;
-    BladeKind Kind = BladeKind::Slash;
+    int TargetId = 0, Id = 0, PartnerId = 0;
+    double Spacing = 0;
     double SettleLeft = 0;
     std::vector<int> Struck;
 
@@ -48,16 +47,21 @@ struct PondBlade : SwordFlight
         Aim.Z += Z * Part;
     }
 
-    void AimAt(const Body& P)
+    void AimAt(const Body& P, int Count)
     {
         const double X = Aim.X - P.X, Z = Aim.Z - P.Z;
         const double Gap = std::max(0.5, Length(X, Z)), NX = X / Gap, NZ = Z / Gap;
-        const double Aside = (0.5 - Slot) * 0.36;
+        const double Aside = ((Count - 1) / 2.0 - Slot) * 0.36;
         Spring({P.X + NZ * Aside + NX * 0.15, 2.05 + 0.2 - 0.12 * Aside * Aside,
                 P.Z - NX * Aside + NZ * 0.15}, 21, 0.85, P.VX, P.VZ);
-        PointAt({NX, std::clamp((1.1 - Pose.Place.Y) / Gap, -0.5, 0.0), NZ},
+        PointAt({NX, Kind == BladeKind::Crush ? 1.3 : std::clamp((1.1 - Pose.Place.Y) / Gap, -0.5, 0.0), NZ},
                 1 - exact::Exp(-17 * TickSeconds));
         Settle();
+        if (PhaseTime >= Delay)
+        {
+            Aim.X += NZ * Spacing;
+            Aim.Z -= NX * Spacing;
+        }
     }
 };
 
@@ -70,6 +74,16 @@ struct PondVolley
     PairPhase Phase = PairPhase::Ready;
     double Time = 0, Buffer = 0, Age = 0, Cooldown = 0;
     bool Wanted = false;
+    double ReturnPower = 0;
+    int ReturningCount = 0;
+    std::vector<int> Connected;
+
+    double Gathered(int Id)
+    {
+        const int Before = static_cast<int>(std::count(Connected.begin(), Connected.end(), Id));
+        Connected.push_back(Id);
+        return 1 + 0.1 * Before;
+    }
 
     void Reset(const Ronin& Hero, int FirstId = 1)
     {
@@ -107,6 +121,7 @@ struct PondVolley
             Buffer = Age = 0;
             Wanted = false;
             Phase = PairPhase::Flying;
+            Connected.clear();
             const auto* Target = Lock.Find(Foes);
             if (!Target) Target = PondLock::Nearest(Foes, P.X, P.Z);
             const int Side = Random.Sign();
@@ -115,8 +130,17 @@ struct PondVolley
                 B.Begin(BladePhase::Aim);
                 B.Delay = 0.28 + 0.06 * B.Slot;
                 B.Struck.clear();
-                B.Side = Side;
-                B.Lane = 0;
+                int Same = 0, Order = 0;
+                for (const auto& Other : Blades)
+                {
+                    if (Other.Kind != B.Kind) continue;
+                    if (B.Id == Other.Id) Order = Same;
+                    ++Same;
+                }
+                B.Side = Order % 2 ? -Side : Side;
+                B.Lane = Order / 2;
+                const double Gap = B.Kind == BladeKind::Pierce ? 0.5 : B.Kind == BladeKind::Crush ? 0.9 : 0;
+                B.Spacing = Gap * ((Same - 1) / 2.0 - Order);
                 B.TargetId = Target ? Target->Id : 0;
                 if (Target) B.Aim = {Target->Pose.X, Target->Pose.Z};
                 else
@@ -141,16 +165,20 @@ struct PondVolley
             if (!Wanted && Age < 2.6) return;
             for (const auto& B : Blades) if (B.Phase != BladePhase::Hold) return;
             int Left = 0, Right = 0;
+            ReturnPower = 0;
+            ReturningCount = 0;
             const auto* Target = Lock.Find(Foes);
             for (auto& B : Blades)
             {
                 B.ReturnTo({P.X, P.Z});
+                ReturnPower += B.Force();
+                ++ReturningCount;
                 B.Begin(BladePhase::Recall);
                 const double Aside = Target ? (Target->Pose.X - B.Pose.Place.X) * B.Head.Z -
                                               (Target->Pose.Z - B.Pose.Place.Z) * B.Head.X : 0;
                 const bool GoLeft = std::abs(Aside) > 0.8 ? Aside > 0 : Left <= Right;
                 B.Side = GoLeft ? 1 : -1;
-                B.Lane = GoLeft ? Left++ : Right++;
+                B.Lane = std::min(2, GoLeft ? Left++ : Right++);
                 B.Delay = 0.045 * B.Slot;
                 B.Struck.clear();
             }
@@ -164,6 +192,7 @@ struct PondVolley
             for (const auto& B : Blades) if (B.Phase == BladePhase::Recall) return;
             Phase = PairPhase::Cooldown;
             Cooldown = 2.2;
+            if (ReturningCount >= 3) Notify(PairEvent::Cleave, 0);
         }
         else
         {
@@ -175,24 +204,25 @@ struct PondVolley
     template<class Resolve>
     void Cut(PondBlade& B, std::span<PondHusk> Foes, double Power, bool Returning, Resolve Hit)
     {
-        const bool SlashFamily = B.Slot == 0;
+        const bool SlashFamily = B.Kind == BladeKind::Slash, Heavy = B.Kind == BladeKind::Crush;
+        const double Reach = (SlashFamily ? 1.15 : Heavy ? 0.9 : 0.7) * B.Scale();
         for (auto& Foe : Foes)
         {
             const auto Already = [&](const PondBlade& Other) {
                 return std::find(Other.Struck.begin(), Other.Struck.end(), Foe.Id) != Other.Struck.end();
             };
             if (!Foe.Target().Hittable || Already(B) ||
-                B.DistanceToPath(Foe.Pose.X, Foe.Pose.Z) > (SlashFamily ? 1.15 : 0.7) + Foe.Radius) continue;
+                B.DistanceToPath(Foe.Pose.X, Foe.Pose.Z) > Reach + Foe.Radius) continue;
             B.Struck.push_back(Foe.Id);
             const double Speed = Length(B.V.X, B.V.Z);
             const double DX = Speed > 0 ? B.V.X / Speed : 0, DZ = Speed > 0 ? B.V.Z / Speed : 1;
-            const double Gather = Returning ? 1.35 : std::any_of(Blades.begin(), Blades.end(),
-                [&](const auto& Other) { return &Other != &B && Already(Other); }) ? 1.1 : 1;
-            const double Damage = (SlashFamily ? 20 : 30) * Power * Gather * (SlashFamily ? 1.25 : 1);
+            const double Gather = Returning ? 1.35 : Gathered(Foe.Id);
+            const double Damage = (SlashFamily ? 20 : Heavy ? 34 : 30) * B.Force() * Power *
+                Gather * (SlashFamily ? 1.25 : 1);
             const bool Wound = SlashFamily && Foe.Life.Souls == 1;
             if (Wound) ++Foe.Life.Souls;
-            Hit(Foe, Strike{Foe.Id, DX, DZ, Damage, (SlashFamily ? 3.5 : 3) * 0.8,
-                            SlashFamily ? 0.15 : 0.2, false, false}, Wound, B.Slot, Returning);
+            Hit(Foe, Strike{Foe.Id, DX, DZ, Damage, (SlashFamily ? 3.5 : Heavy ? 6 : 3) * 0.8,
+                            SlashFamily ? 0.15 : Heavy ? 0.3 : 0.2, false, false}, Wound, B.Kind, Returning);
         }
     }
 
@@ -216,7 +246,7 @@ struct PondVolley
             }
             case BladePhase::Aim:
                 B.Retarget(Foes, false);
-                B.AimAt(Hero.Pose);
+                B.AimAt(Hero.Pose, Count);
                 if (B.PhaseTime >= B.Delay)
                 {
                     B.Launch();
@@ -228,8 +258,24 @@ struct PondVolley
             {
                 if (B.Beyond < 0) B.Retarget(Foes, true);
                 const bool Impact = B.Fly();
-                Cut(B, Foes, Power, false, Hit);
+                const bool Heavy = B.Kind == BladeKind::Crush;
+                if (!Heavy) Cut(B, Foes, Power, false, Hit);
                 if (Impact) Notify(PairEvent::BladeImpact, B.Id);
+                if (Impact && Heavy)
+                {
+                    Notify(PairEvent::Ground, B.Slot);
+                    for (auto& Foe : Foes)
+                    {
+                        const double X = Foe.Pose.X - B.Aim.X, Z = Foe.Pose.Z - B.Aim.Z;
+                        const double Gap = Length(X, Z);
+                        if (!Foe.Target().Hittable || Gap - Foe.Radius > 2.6 * B.Scale()) continue;
+                        const double DX = X != 0 ? X : B.Head.X, DZ = Z != 0 ? Z : B.Head.Z;
+                        const double D = Length(DX, DZ);
+                        const double Damage = 34 * B.Force() * Power * Gathered(Foe.Id);
+                        Hit(Foe, Strike{Foe.Id, D > 0 ? DX / D : 0, D > 0 ? DZ / D : 1,
+                                      Damage, Gap < 0.6 ? 3.5 : 6, 0.7, false, false}, false, B.Kind, false);
+                    }
+                }
                 if (B.Landed)
                 {
                     B.Rest();

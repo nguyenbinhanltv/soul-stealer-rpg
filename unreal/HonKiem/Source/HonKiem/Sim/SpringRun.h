@@ -29,6 +29,9 @@ struct SpringRun
         auto& C = Combat;
         C.Step(Command);
         if (C.Tick == 1) C.Events.insert(C.Events.begin(), PondEvent{PondCue::RunStart});
+        const bool WasReady = C.WheelReady;
+        C.WheelReady = C.Fervor >= (WasReady ? 0.3 : 0.5);
+        if (C.WheelReady && !WasReady) C.Events.push_back({PondCue::WheelReady});
         if (!Fighting)
         {
             Timer = CountDown(Timer);

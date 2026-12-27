@@ -2,6 +2,7 @@
 
 #include "HuskDamage.h"
 #include "Ronin.h"
+#include <memory>
 
 namespace hk
 {
@@ -17,6 +18,13 @@ struct ClawWarning
     static constexpr double Radius = 1.9, HalfAngle = 0.85;
 };
 
+struct Surge
+{
+    int Left = 3;
+    std::array<int, 4> Struck{};
+    explicit Surge(int Id) { Struck[0] = Id; }
+};
+
 struct PondHusk
 {
     static constexpr double Radius = 0.45, Speed = 3.9;
@@ -30,7 +38,7 @@ struct PondHusk
     double CircleLeft = 0, Sway = 0, SlipRest = 0;
     double Y = 0, Thrown = 0, Grounded = 0;
     bool Struck = false;
-    bool Surging = false, Passed = false;
+    std::shared_ptr<Surge> Surging;
     ClawWarning Warning;
 
     static PondHusk Spawn(int Number, double X, double Z, const Ronin& Hero, RunRandom& Random)
@@ -295,8 +303,7 @@ struct PondHusk
         const int Damage = Life.Receive(Contact, Random, Released);
         if (!Surging && PushSpeed() >= 4.9)
         {
-            Surging = true;
-            Passed = false;
+            Surging = std::make_shared<Surge>(Id);
         }
         if (Life.HP == 0)
         {

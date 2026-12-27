@@ -1,6 +1,7 @@
 #pragma once
 
 #include "SpringArsenal.h"
+#include "SpringCrescent.h"
 #include "PondSoul.h"
 
 namespace hk
@@ -9,10 +10,10 @@ enum class PondCue
 {
     Cut, Dash, Guard, Parry, Windup, Claw, Hit, Killed, PlayerHit, Dodged,
     Still, Collected, Died, Won, Tossed, Landed, Collision, Sheathe, Lock,
-    VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter, AutoSlash, Sheathed, RunStart, WaveStart, Spawn, GaugeFull, EdgeFull, BladeGained, BladeMerged
+    VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter, AutoSlash, Sheathed, RunStart, WaveStart, Spawn, GaugeFull, EdgeFull, BladeGained, BladeMerged, GroundImpact, RecallCleave, Crescent, WheelReady
 };
 
-enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall };
+enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall, Crush, Cleave, Crescent };
 
 struct PondEvent
 {
@@ -24,13 +25,15 @@ struct PondEvent
 
     int CutIndex = 0;
 
-    bool FromBlade() const { return Source >= HitSource::Slash; }
+    bool FromBlade() const { return Source >= HitSource::Slash && Source <= HitSource::Cleave; }
 };
 
 enum class RoundState { Playing, Victory, Defeat };
 
 // A local, unranked two-Husk encounter. Events are valid until the next Step.
 // Only this class owns the order of turns, IDs, reward collection and restart.
+struct PondRing { int Id; double X, Z, Radius, Limit; };
+
 struct PondRound
 {
     RunRandom Random;
@@ -43,7 +46,10 @@ struct PondRound
     std::vector<Mark> Targets;
     bool Training = true;
     SpringArsenal Arsenal;
+    bool WheelReady = false;
     std::vector<PondSoul> Souls;
+    std::vector<PondRing> Rings;
+    std::vector<SpringCrescent> Crescents;
     std::vector<PondEvent> Events;
     std::vector<Burst> Released;
     int LastId = 0, Tick = 0, Kills = 0, Collected = 0;
@@ -72,6 +78,7 @@ struct PondRound
     {
         Training = Practice;
         Arsenal = {};
+        WheelReady = false;
         Random = RunRandom(Seed);
         Hero = {};
         Hero.AutoSlash = Automatic;
@@ -89,6 +96,8 @@ struct PondRound
         State = RoundState::Playing;
         Foes.clear();
         Souls.clear();
+        Rings.clear();
+        Crescents.clear();
         Events.clear();
         Released.clear();
     }
@@ -190,42 +199,54 @@ struct PondRound
         Events.push_back({PondCue::Died});
     }
 
-    // With just two bodies a surge can transfer once. Both then share the same struck set.
+    // Each body can carry a surge in the same tick. All carriers share its hit list.
     void Carry(PondHusk& Foe)
     {
-        if (!Foe.Surging) return;
+        auto Wave = Foe.Surging;
+        if (!Wave) return;
         const double Speed = Foe.PushSpeed();
-        if (Speed > 1.5 && !Foe.Passed)
+        PondHusk* Next = nullptr;
+        double Nearest = 0;
+        if (Speed > 1.5 && Wave->Left > 0)
         {
             for (auto& Other : Foes)
             {
-                if (Other.Id == Foe.Id || !Other.Target().Hittable || Other.Thrown > 0) continue;
+                if (!Other.Target().Hittable || Other.Thrown > 0 ||
+                    std::find(Wave->Struck.begin(), Wave->Struck.end(), Other.Id) != Wave->Struck.end()) continue;
                 const double DX = Other.Pose.X - Foe.Pose.X, DZ = Other.Pose.Z - Foe.Pose.Z;
                 const double Gap = Length(DX, DZ);
-                if (Gap > 2 * Foe.Radius + 0.3 ||
+                if (Gap > Foe.Radius + Other.Radius + 0.3 || (Next && Gap >= Nearest) ||
                     DX * Foe.Life.Push.X + DZ * Foe.Life.Push.Z <= 0.2 * Gap * Speed) continue;
-                const double X = DX / Gap, Z = DZ / Gap;
-                const double Size = Length(X, Z);
-                const double Damage = 28 * Power();
-                Events.push_back({PondCue::Collision, Foe.Id, double(Other.Id)});
-                Hit(Other, {Other.Id, X / Size, Z / Size, Damage, Speed * 0.95, 0.6, false, false}, HitSource::Hurl);
-                Other.KnockOver(0.6);
-                Other.Surging = Other.PushSpeed() > 1.5;
-                Other.Passed = Foe.Passed = true;
-                Foe.Life.Push.X *= 0.5;
-                Foe.Life.Push.Z *= 0.5;
-                if (Foe.Alive()) Hit(Foe, {Foe.Id, -X / Size, -Z / Size, Damage * 0.5, 0, 0.6, false, false}, HitSource::Hurl);
-                Foe.KnockOver(0.6);
-                break;
+                Next = &Other;
+                Nearest = Gap;
             }
         }
-        if (Foe.PushSpeed() <= 1.5) Foe.Surging = false;
+        if (Next)
+        {
+            auto& Other = *Next;
+            const double Gap = std::max(1e-6, Nearest);
+            const double X = (Other.Pose.X - Foe.Pose.X) / Gap, Z = (Other.Pose.Z - Foe.Pose.Z) / Gap;
+            const double Size = Length(X, Z);
+            const int Count = 4 - Wave->Left;
+            const double Damage = 28 * (1 + 0.4 * (Count - 1)) * Power();
+            --Wave->Left;
+            Wave->Struck[Count] = Other.Id;
+            Events.push_back({PondCue::Collision, Foe.Id, double(Other.Id)});
+            Hit(Other, {Other.Id, X / Size, Z / Size, Damage, Speed * 0.95, 0.6, false, false}, HitSource::Hurl);
+            Other.KnockOver(0.6);
+            Other.Surging = Other.PushSpeed() > 1.5 ? Wave : nullptr;
+            Foe.Life.Push.X *= 0.5;
+            Foe.Life.Push.Z *= 0.5;
+            if (Foe.Alive()) Hit(Foe, {Foe.Id, -X / Size, -Z / Size, Damage * 0.5, 0, 0.6, false, false}, HitSource::Hurl);
+            Foe.KnockOver(0.6);
+        }
+        if (!Wave->Left || Foe.PushSpeed() <= 1.5) Foe.Surging.reset();
     }
 
     void Smash(PondHusk& Foe, Direction Normal)
     {
         if (!Foe.Surging || Foe.Life.Push.X * Normal.X + Foe.Life.Push.Z * Normal.Z < 1.5) return;
-        Foe.Surging = false;
+        Foe.Surging.reset();
         Foe.Life.Push = {};
         Events.push_back({PondCue::Collision, Foe.Id});
         const double Size = Length(Normal.X, Normal.Z);
@@ -321,9 +342,18 @@ struct PondRound
             if (Targets[I].Id == Target.Id) Stats.Locked = &Targets[I];
         }
         if (Command.Down(ToggleAuto)) Events.push_back({PondCue::AutoSlash, 0, double(!Hero.AutoSlash)});
+        const auto Origin = Hero.Pose;
+        const bool Charged = Arsenal.Edge == 12 && Hero.Act == Action::Slash &&
+            !Hero.Sword.Landed && Hero.Sword.Combo == 2;
         Hero.Step(Command, Targets, Stats, Random, [&](Strike Blow) {
             for (auto& Foe : Foes) if (Foe.Id == Blow.Id) Hit(Foe, Blow);
         });
+        if (Charged && Hero.Sword.Landed)
+        {
+            Arsenal.Edge = 0;
+            Crescents.emplace_back(++LastId, Origin, Hero.Sword.Facing, SwordPower());
+            Events.push_back({PondCue::Crescent});
+        }
         if (Hero.JustSheathed) Events.push_back({PondCue::Sheathed});
         if (Hero.Age == 0)
         {
@@ -337,17 +367,49 @@ struct PondRound
             if (Hero.Act == Action::Guard) Events.push_back({PondCue::Guard, Danger});
             if (Hero.Act == Action::Sheathe) Events.push_back({PondCue::Sheathe});
         }
-        if (Advance) MoveFoes();
+        if (Advance)
+        {
+            MoveFoes();
+            for (auto& Ring : Rings) Ring.Radius = std::min(Ring.Limit, Ring.Radius + 13 * TickSeconds);
+            std::erase_if(Rings, [](const auto& Ring) { return Ring.Radius >= Ring.Limit; });
+        }
         if (State != RoundState::Playing) return;
+        for (auto& Wave : Crescents)
+            Wave.Advance(Foes, [&](PondHusk& Foe, Strike Blow) { Hit(Foe, Blow, HitSource::Crescent); });
+        std::erase_if(Crescents, [](const auto& Wave) { return Wave.Flown >= Wave.Range; });
         if (Target.Update(Hero, Foes, Command.Down(CycleTarget))) Events.push_back({PondCue::Lock, Target.Id});
         if (Pair)
         {
+            if (Pair->Phase == PairPhase::Ready && Pair->Buffer > 0 && Hero.Act != Action::Dash)
+                if (const int Id = Arsenal.Finish(*Pair)) Events.push_back({PondCue::BladeMerged, Id});
             Pair->Advance(Hero, Target, Foes, Power(), Random, [&](PairEvent Cue, int Id) {
+                if (Cue == PairEvent::Ground)
+                {
+                    const auto& B = Pair->Blades[Id];
+                    Events.push_back({PondCue::GroundImpact});
+                    Rings.push_back({++LastId, B.Aim.X, B.Aim.Z, 0.4, 2.6 * B.Scale() * 1.25});
+                    return;
+                }
+                if (Cue == PairEvent::Cleave)
+                {
+                    Events.push_back({PondCue::RecallCleave});
+                    const double Damage = 26 * std::sqrt(Pair->ReturnPower / Pair->ReturningCount) * Power();
+                    for (auto& Foe : Foes)
+                    {
+                        const double X = Foe.Pose.X - Hero.Pose.X, Z = Foe.Pose.Z - Hero.Pose.Z;
+                        const double D = Length(X, Z);
+                        if (Foe.Target().Hittable && D - Foe.Radius <= 3.8)
+                            Hit(Foe, {Foe.Id, D > 0 ? X / D : 0, D > 0 ? Z / D : 1,
+                                      Damage, 6, 0.25, false, false}, HitSource::Cleave);
+                    }
+                    return;
+                }
                 constexpr PondCue Cues[] = {PondCue::VolleyLaunch, PondCue::BladeLaunch, PondCue::BladeImpact,
                                            PondCue::RecallStart, PondCue::BladeReturn};
                 Events.push_back({Cues[static_cast<int>(Cue)], Id});
-            }, [&](PondHusk& Foe, Strike Blow, bool Wound, int Slot, bool Returning) {
-                const auto Source = Returning ? HitSource::Recall : Slot ? HitSource::Pierce : HitSource::Slash;
+            }, [&](PondHusk& Foe, Strike Blow, bool Wound, BladeKind Kind, bool Returning) {
+                const auto Source = Returning ? HitSource::Recall : Kind == BladeKind::Pierce ? HitSource::Pierce :
+                    Kind == BladeKind::Crush ? HitSource::Crush : HitSource::Slash;
                 Hit(Foe, Blow, Source, Wound);
             });
         }
