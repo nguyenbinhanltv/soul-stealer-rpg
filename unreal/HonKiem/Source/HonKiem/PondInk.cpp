@@ -88,7 +88,7 @@ bool FPondInk::Setup(AActor* Owner, USceneComponent* Arena)
     if (!Myriad->Setup(Owner, Arena)) return false;
     Lotuses = MakeShared<FPondLotusView>();
     if (!Lotuses->Setup(Owner, Arena)) return false;
-    Figures.Reserve(26);
+    if (!SetupDigits(Owner, Arena)) return false;
     Showers.Reserve(24);
     Marks.Reserve(4);
     Strokes.Reserve(18);
@@ -274,7 +274,7 @@ void FPondInk::Update(const FPondMatch& Match)
     const bool Restart = Tick < LastTick;
     if (Restart)
     {
-        Figures.Reset();
+        Figures.Clear();
         Showers.Reset();
         Marks.Reset();
         Strokes.Reset();
@@ -286,7 +286,7 @@ void FPondInk::Update(const FPondMatch& Match)
     for (const auto& Signal : Match.Cues)
     {
         Emit(Signal, Now);
-        Impact(Signal);
+        Impact(Signal, Match);
     }
     const double Previous = Now;
     Ticked += (Tick - LastTick) * hk::TickSeconds;
@@ -311,6 +311,7 @@ void FPondInk::Update(const FPondMatch& Match)
     Telegraphs(Match);
     DrawLock(Match, Now - Previous);
     DrawHits();
+    DrawDigits(Match);
     DrawFire(Match);
     DrawSigns(Match, Previous, Restart);
     Myriad->Show(Match, Previous, Now, Restart);
