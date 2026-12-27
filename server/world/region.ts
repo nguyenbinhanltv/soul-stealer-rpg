@@ -1,3 +1,4 @@
+import { Dojo } from './dojo';
 import { Versus } from './versus';
 import { Rooms } from './rooms';
 import { beginHunt, directHunt, stopHunt } from './autoHunt';
@@ -109,6 +110,7 @@ export class Region {
   readonly zone: Zone;
   readonly rooms: Rooms;
   readonly versus: Versus;
+  readonly dojo: Dojo;
   private actors = new Map<string, Actor>();
   private staged = new Map<string, Crossing>();
   private paused = false;
@@ -124,6 +126,7 @@ export class Region {
     const { saved, area, legacy } = boot;
     this.limit = boot.limit;
     this.zone = saved ? Zone.resume(saved.state, saved.t) : new Zone(area, randomUUID());
+    this.dojo = new Dojo(this.zone, this.actors, (id, message) => this.emit({ op: 'notice', id, message }));
     this.versus = new Versus(
       this.zone,
       this.actors,
@@ -268,6 +271,7 @@ export class Region {
     if (!c) return;
     const p = c.p;
     if (m.op === 'remove') {
+      this.dojo.stop(m.id);
       this.versus.remove(m.id);
       this.rooms.remove(m.id);
       stopHunt(z, p, 'Rời thế giới');
@@ -284,7 +288,7 @@ export class Region {
       p.input = neutral();
       if (!m.connected && !c.frozen) this.checkpoint();
     } else if (m.op === 'update') {
-      const actor = this.versus.playing(m.id) && c.parked ? c.parked : p;
+      const actor = (this.dojo.active(m.id) || this.versus.playing(m.id)) && c.parked ? c.parked : p;
       if (
         actor.hero.version < m.hero.version ||
         (m.hero.linked && !actor.hero.linked && actor.hero.version === m.hero.version)
@@ -330,6 +334,12 @@ export class Region {
     }
     stopHunt(z, p, 'Đã dừng');
     if (arg === 'halt') return;
+    if (arg === 'study:stop') return this.dojo.stop(p.id);
+    requireRule(!this.dojo.active(p.id), 'Đang tập với bộ mượn');
+    if (arg.startsWith('study:')) {
+      requireRule(!this.rooms.occupied(p.id), 'Rời hàng chờ trước');
+      return this.dojo.start(p.id, arg.slice(6));
+    }
     if (arg.startsWith('vs:')) {
       requireRule(!this.rooms.occupied(p.id), 'Rời hàng chờ trước');
       return this.versus.action(p.id, arg, party);
@@ -495,7 +505,14 @@ export class Region {
     const z = this.zone;
     this.tickCount++;
     if (z.area === 'lake') z.winter = Math.floor(Date.now() / 3600000) % 2 === 0;
-    if (!z.people.size && !this.versus.busy && !this.rooms.busy && !z.settlements.length && z.gate.phase === 'ready') {
+    if (
+      !z.people.size &&
+      !this.dojo.busy &&
+      !this.versus.busy &&
+      !this.rooms.busy &&
+      !z.settlements.length &&
+      z.gate.phase === 'ready'
+    ) {
       z.t++;
       return;
     }
@@ -508,6 +525,7 @@ export class Region {
     z.step();
     this.rooms.step();
     this.versus.step();
+    this.dojo.step();
     if (deaths !== z.deaths) for (const p of z.people.values()) if (p.dead) stopHunt(z, p, 'Đã ngã xuống');
     if (phase === 'fight' && z.gate.phase === 'rest') {
       const won = z.t < previous.end;
@@ -544,14 +562,23 @@ export class Region {
         epoch: c.epoch,
         place: c.location(z, now),
         max: p.max,
-        duel: this.versus.playing(id) || undefined,
+        duel: this.versus.playing(id) || !!this.dojo.active(id) || undefined,
         payload: p.session
           ? encodeFrame(
-              this.versus.view(
+              this.dojo.view(
                 id,
-                this.rooms.view(
+                this.versus.view(
                   id,
-                  c.interest.frame(this.versus.zone(id) ?? this.rooms.zone(id), p, c.seq, this.limited, early),
+                  this.rooms.view(
+                    id,
+                    c.interest.frame(
+                      this.dojo.active(id)?.z ?? this.versus.zone(id) ?? this.rooms.zone(id),
+                      p,
+                      c.seq,
+                      this.limited,
+                      early,
+                    ),
+                  ),
                 ),
               ),
             )
@@ -563,6 +590,7 @@ export class Region {
       z.events.length = 0;
       this.rooms.clearEvents();
       this.versus.clearEvents();
+      this.dojo.clearEvents();
     }
   }
 }

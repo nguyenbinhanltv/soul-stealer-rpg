@@ -46,6 +46,7 @@ export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>
     if (near('dummy', 3)) list.unshift(['train', 'Luyện đỡ đòn']);
     const rank = profile(h);
     if (rank && near('dummy', 3)) list.splice(1, 0, ['realm', 'Tập phá cảnh']);
+    if (enabled(h, 'teaching') && near('dummy', 3)) list.push(['teaching', 'Mượn kiếm']);
     if (near('shrine', 8)) {
       if (rank?.waiting) list.push(['realm', 'Phá cảnh']);
       if (!h.quests.includes('shrine')) list.push(['shrine', 'Thắp bia hồi sinh']);

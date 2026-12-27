@@ -94,6 +94,7 @@ export type GateState = {
   shards: number;
 };
 export type Settlement = {
+  practice?: import('./teaching').Mastery;
   match?: import('./versus').Match;
   passage?: import('./runs').Passage;
   hunt?: import('./expedition').HuntEvent;

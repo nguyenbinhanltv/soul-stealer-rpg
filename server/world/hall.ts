@@ -14,6 +14,7 @@ import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import { blocked, complaints, reachable, social, type Guild, type HallView, type Report } from '../../src/world/community';
 import { requireRule, type Hero } from '../../src/world/build';
+import { teach, retract } from './teaching';
 import { scheduled, warAction, expireWars } from './lanternWars';
 import { guildAction, maintainGuilds } from './guilds';
 
@@ -144,6 +145,8 @@ export class Hall {
     requireRule(
       id !== who &&
         (this.near(who) ||
+          this.get(id).journey?.school?.sent?.peer.id === who ||
+          this.get(id).journey?.school?.received?.peer.id === who ||
           this.get(id).journey?.record?.last.some((m) => m.opponent.id === who) ||
           this.guild(id)?.members.some((m) => m.id === who) ||
           s.blocks.some((b) => b.id === who)),
@@ -167,6 +170,7 @@ export class Hall {
     if (op === 'block') {
       requireRule(!s.blocks.some((p) => p.id === who) && s.blocks.length < 128, 'Đã chặn hoặc danh sách đầy');
       s.blocks.push(this.peer(who));
+      retract(this, id, who);
       for (const g of data.guilds) {
         if (g.owner === id) g.requests = g.requests.filter((p) => p.id !== who);
         if (g.owner === who) g.invited = g.invited.filter((i) => i !== id);
@@ -198,7 +202,9 @@ export class Hall {
     if (cmd === 'read') return '';
     if (cmd.startsWith('market:')) return exchange(this, cmd.slice(7));
     if (cmd.startsWith('safe:')) return this.privacy(cmd.slice(5));
+    if (cmd.startsWith('teach:remove:')) return teach(this, cmd.slice(6));
     requireRule((s.restricted ?? 0) <= now, 'Quyền liên hệ tạm khóa');
+    if (cmd.startsWith('teach:')) return teach(this, cmd.slice(6));
     if (cmd.startsWith('war:')) return warAction(this, cmd.slice(4));
     if (cmd.startsWith('guild:')) return guildAction(this, cmd.slice(6));
     requireRule(false, 'Không rõ thao tác');

@@ -1,5 +1,6 @@
 import type { Hero } from '../world/build';
 import type { Frame, Pose } from '../world/protocol';
+import { WorldTeaching } from './WorldTeaching';
 import { WorldVersus } from './WorldVersus';
 import { WorldMarket } from './WorldMarket';
 import { WorldCommunity } from './WorldCommunity';
@@ -11,6 +12,7 @@ import { WorldWorkshop } from './WorldWorkshop';
 import { WorldStory } from './WorldStory';
 import { WorldRealm } from './WorldRealm';
 export const chapters = {
+  teaching: 'Truyền dạy',
   versus: 'Tranh đèn',
   market: 'Chợ bến',
   community: 'Nhà đèn',
@@ -36,6 +38,7 @@ export type AdventureProps = {
 export function WorldAdventure({ page, ...args }: AdventureProps & { page: Page }) {
   if ((page === 'workshop' || page === 'professions') && args.hero.journey?.bench)
     return <WorldWorkshop {...args} jobsFirst={page === 'professions'} />;
+  if (page === 'teaching') return <WorldTeaching {...args} />;
   if (page === 'versus' && args.hero.journey?.record) return <WorldVersus {...args} />;
   if (page === 'market' && args.hero.journey?.wallet) return <WorldMarket {...args} />;
   if (page === 'community' && args.hero.journey?.friends) return <WorldCommunity {...args} />;

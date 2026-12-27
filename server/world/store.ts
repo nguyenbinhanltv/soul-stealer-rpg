@@ -1,3 +1,4 @@
+import { solveLesson, validLesson } from '../../src/world/teaching';
 import { closeMatch } from './lanternWars';
 import { battleReceipt } from '../../src/world/versus';
 import { hallSchema, transact, type HallRequest } from './hall';
@@ -451,6 +452,16 @@ export class WorldStore {
     let gate = state?.area === 'shore' ? state.gate : undefined;
     for (const event of events) {
       gate ??= event.gate;
+      const m = event.practice;
+      if (m)
+        actions.push({
+          id: m.id,
+          source: 'practice/' + m.attempt,
+          command: 'practice',
+          version: null,
+          when: (h) => validLesson(h, m.lesson),
+          apply: (h) => solveLesson(h, m),
+        });
       const entry = event.passage;
       if (entry)
         for (const id of entry.won ? entry.earned : entry.ticket.members) {

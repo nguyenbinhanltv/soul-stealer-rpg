@@ -22,6 +22,7 @@ import { Stick, TouchButton } from './touch/TouchControls';
 import { exit, worldControls } from './WorldEntry';
 import { direction, quest, wardenStatus } from '../world/route';
 import { Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
+import { forms as lessons } from '../world/teaching';
 import { enabled } from '../world/journey';
 import { profile } from '../world/progression';
 import { chapters, WorldAdventure, type Page } from './WorldAdventure';
@@ -201,15 +202,16 @@ export default function World({ assets }: { assets: LoadedAssets }) {
   }
   const fields = hero && frame && self ? { hero, frame, self, send } : null;
   const run = frame?.run,
-    duel = frame?.duel;
+    duel = frame?.duel,
+    practice = frame?.practice;
   useLayoutEffect(() => {
-    if (run || duel) {
+    if (run || duel || practice) {
       trail.current = [];
       setMenu('');
       tell('');
     }
-  }, [run?.boss, duel?.id]);
-  const nearby = duel || run || frame?.lobby ? [] : fields ? localActions(fields) : [];
+  }, [run?.boss, duel?.id, practice?.id]);
+  const nearby = practice || duel || run || frame?.lobby ? [] : fields ? localActions(fields) : [];
   const actions: [string, string][] = run?.choice
     ? [
         ['run:boat', 'Giữ thuyền'],
@@ -345,15 +347,17 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                 <div className="hud__status">
                   <section className="wave">
                     <p className="wave__title display">
-                      {duel
-                        ? duel.war
-                          ? 'Giữ đèn'
-                          : 'Tỉ thí'
-                        : run
-                          ? expeditions[run.kind].name
-                          : frame.area === 'shore'
-                            ? 'Bến Đèn'
-                            : 'Băng Hồ'}
+                      {practice
+                        ? lessons[practice.step]
+                        : duel
+                          ? duel.war
+                            ? 'Giữ đèn'
+                            : 'Tỉ thí'
+                          : run
+                            ? expeditions[run.kind].name
+                            : frame.area === 'shore'
+                              ? 'Bến Đèn'
+                              : 'Băng Hồ'}
                     </p>
                     <ol className="wave__marks" aria-label={martial?.title ?? 'Cấp ' + rank}>
                       {(martial ? (martial.final ? [0] : [0, 1, 2]) : thresholds).map((t, i) => (
@@ -370,7 +374,12 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                         />
                       ))}
                     </ol>
-                    {duel ? (
+                    {practice ? (
+                      <button className="wave__detail world-track" onClick={() => send('study:stop')}>
+                        <span>{practice.left} giây</span>
+                        <span>Trả kiếm</span>
+                      </button>
+                    ) : duel ? (
                       <button className="wave__detail world-track" onClick={() => openPage('versus')}>
                         <span>
                           {duel.count
@@ -438,31 +447,39 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                       text={martial?.meter ?? hero.xp + ' XP'}
                     />
                     <p className="rank__goal">
-                      {duel
-                        ? duel.respawn
-                          ? 'Hồi sinh sau ' + duel.respawn + ' giây'
-                          : duel.protection
-                            ? 'Bảo hộ · ' + duel.protection + ' giây'
-                            : 'Bên ' + (duel.side + 1) + ' · ' + duel.score.join(' – ')
-                        : frame.challenge?.from
-                          ? 'Có lời mời tỉ thí'
-                          : run
-                            ? self.hp
-                              ? run.shield
-                                ? 'Phá thế · ' + run.alive + ' người'
-                                : 'Tấn công · ' + run.alive + ' người'
-                              : 'Đã gục · Chờ đồng đội'
-                            : waiting && !frame.combat
-                              ? 'Thạch Vệ · ' + wardenStatus(frame.warden)
-                              : campWait && !frame.combat && !gate
-                                ? 'Bãi hồi sau khoảng ' + campWait + ' giây'
-                                : frame.ward
-                                  ? 'Trấn Lộ · ' +
-                                    Math.ceil(frame.ward.left / HZ) +
-                                    ' giây · ' +
-                                    Math.ceil(distance(self, frame.ward)) +
-                                    ' m'
-                                  : (frame.petHint ?? task)}
+                      {practice
+                        ? practice.response
+                          ? practice.step === 1
+                            ? 'Phóng kiếm ngay'
+                            : 'Chém · ' + practice.progress + '/3'
+                          : practice.step === 1
+                            ? 'Lướt sát nhịp cuối'
+                            : 'Đỡ sát nhịp cuối'
+                        : duel
+                          ? duel.respawn
+                            ? 'Hồi sinh sau ' + duel.respawn + ' giây'
+                            : duel.protection
+                              ? 'Bảo hộ · ' + duel.protection + ' giây'
+                              : 'Bên ' + (duel.side + 1) + ' · ' + duel.score.join(' – ')
+                          : frame.challenge?.from
+                            ? 'Có lời mời tỉ thí'
+                            : run
+                              ? self.hp
+                                ? run.shield
+                                  ? 'Phá thế · ' + run.alive + ' người'
+                                  : 'Tấn công · ' + run.alive + ' người'
+                                : 'Đã gục · Chờ đồng đội'
+                              : waiting && !frame.combat
+                                ? 'Thạch Vệ · ' + wardenStatus(frame.warden)
+                                : campWait && !frame.combat && !gate
+                                  ? 'Bãi hồi sau khoảng ' + campWait + ' giây'
+                                  : frame.ward
+                                    ? 'Trấn Lộ · ' +
+                                      Math.ceil(frame.ward.left / HZ) +
+                                      ' giây · ' +
+                                      Math.ceil(distance(self, frame.ward)) +
+                                      ' m'
+                                    : (frame.petHint ?? task)}
                     </p>
                     <p className="rank__power">
                       {hero.ash} tro　·　{hero.seals} ấn
@@ -527,7 +544,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                 )}
                 <nav className="quick" aria-label="Điều khiển">
                   <div className="quick__row">
-                    <AutoSlashToggle vi on={frame.auto} onToggle={() => game.input.press('toggleAuto')} />
+                    {!practice && <AutoSlashToggle vi on={frame.auto} onToggle={() => game.input.press('toggleAuto')} />}
                     <button
                       className="tool"
                       aria-label="Âm thanh"
@@ -620,19 +637,21 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                   <div className="fan">
                     <FanRail ready={volleyReady(frame)} />
                     <ol aria-label="Phi kiếm">
-                      {(duel ? [duel.blade] : current(hero).pair).map((family, i) => (
-                        <Slot
-                          key={family}
-                          index={i + 2}
-                          answers={false}
-                          blade={{
-                            archetype: family,
-                            tier: bladeTier(frame.souls, i),
-                            id: i,
-                            phase: 'orbit',
-                          }}
-                        />
-                      ))}
+                      {(duel ? [duel.blade] : practice ? (['slash', 'crush'] as const) : current(hero).pair).map(
+                        (family, i) => (
+                          <Slot
+                            key={family}
+                            index={i + 2}
+                            answers={false}
+                            blade={{
+                              archetype: family,
+                              tier: bladeTier(frame.souls, i),
+                              id: i,
+                              phase: 'orbit',
+                            }}
+                          />
+                        ),
+                      )}
                     </ol>
                     {!touch && (
                       <div className="formation">
@@ -753,6 +772,13 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                 )}
                 {menu === 'party' && (
                   <>
+                    {!practice && !run && !duel && enabled(hero, 'teaching') && (
+                      <Button onClick={() => openPage('teaching')}>
+                        {hero.journey?.school?.received && !hero.journey.school.received.accepted
+                          ? 'Có bài mới'
+                          : 'Truyền dạy'}
+                      </Button>
+                    )}
                     {!run && enabled(hero, 'pvp') && <Button onClick={() => openPage('versus')}>Tranh đèn</Button>}
                     {!duel && !run && enabled(hero, 'market') && <Button onClick={() => openPage('market')}>Chợ bến</Button>}
                     {!duel && !run && hero.journey?.active && hero.journey.friends && (

@@ -88,6 +88,7 @@ export type TreeState = { index: number; angle: number; time: number; hostile?: 
 // Stable slot numbers between keyframes avoid repeating names, UUIDs and static actor data.
 export type Motion = [number, number, number, number, number, string, number, number, number];
 export type Frame = {
+  practice?: import('./teaching').Training;
   op: 'frame';
   tick: number;
   /** Server estimate of the one-way trip, in simulation ticks. */
