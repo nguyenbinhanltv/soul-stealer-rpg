@@ -1,6 +1,6 @@
 # 02 · Three independent contracts
 
-Freeze content IDs, simulation rules and presentation bindings independently. The C++ core receives plain values. Blueprints assemble the map, actor views, animation graphs, Niagara systems and UMG widgets. Only the core writes combat state. All names in the proposed contracts describe future fields.
+Freeze content IDs, simulation rules and presentation bindings independently. The C++ core receives plain values. Blueprints assemble the map, actor views, animation graphs, Niagara systems and UMG widgets. Only the core writes combat state. The pond exporter implements the source side of the static contract.
 
 ## Spatial contract
 
@@ -58,6 +58,12 @@ Proposed JSON Schema, draft 2020-12. Store source-local TRS in meters, quaternio
 ```
 
 Catalog keys map source slots, clips or cue IDs to approved target IDs. JSON assets are generated scene descriptors. Require unique keys and IDs, relative paths confined to the source root, hash matches, acyclic parents, parent-owned sockets, existent bones, normalized rotations, valid positive dimensions and in-range event ticks. Null explicitly means unused. Reject unresolved references, including cooked variants. Dynamic arc parameters live in rules. Emit cosmetic markers once per action instance and ordinal, deduplicated against simulation cues.
+
+### Reproduce the pond manifest
+
+Run `HK_UE5_CAPTURE=1 pnpm exec vitest run tests/ue5-pond.test.mjs` to write `artifacts/ue5/u03/pond.json`. The exporter checks five original GLBs against both the web manifest and the 09d97f4 inventory. It reads local transforms in meters. Keep the named helper bones and their animated transforms when attaching rigid parts. The seven slash cues describe presentation at clip start. The simulation determines contact.
+
+The source scene contains 43 records, including twelve lanterns with lights. Only the first eight lanterns and the bell are obstacles. Disc endpoints are evaluated on the gameplay XZ plane. Tests compare two independent extractions and validate the JSON round trip. Deliberate errors must fail with an ID and reason. Material, audio and VFX keys identify source slots. Cooked asset resolution, render parity and UE collision probes remain open.
 
 ## Simulation intermediate representation
 

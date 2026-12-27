@@ -1,15 +1,18 @@
 # Hồn Kiếm trên Unreal Engine 5
-## Lộ trình desktop và mobile · 26/12/2026
 
-**Hiện tại đang ở bước chuẩn bị P0.** Đã có kế hoạch và dữ liệu tham chiếu từ web. Chưa có bản Hồn Kiếm chạy trong Unreal Editor hay bộ cài UE5 cho Windows, macOS, Android hoặc iOS được xác minh. Bộ mẫu PortLab chạy kiểm tra riêng, không chứa màn chơi Hồn Kiếm đã nhập.
+**[Tiếp tục trên Windows](11-windows.md)** · Khôi phục 158 tệp nội dung, build Win64 và đối chiếu với mốc Mac.
 
-Bản cập nhật này dùng [main sau PR #52](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/09d97f40b903b91ea73883817802f3e9f656b5d9). Việc đầu tiên cần làm trên máy có Unreal là **U02**, chốt phiên bản và thử đóng gói một cảnh tối thiểu trên bốn hệ. Mốc người chơi thử được là **P1**, một trận ở sân hồ với hai Husk.
+## Lộ trình desktop và mobile · 27/12/2026
+
+**P0 đang kiểm chứng.** Trên [bản Mac mới dùng giao diện web](13-interface.md), Enter ở Begin vào thẳng đợt đầu 32 Husk. Chọn Sandbox để tập với hai Husk. M bật hoặc tắt âm thanh. Riêng [gói Mac cũ 5484c4c](12-mac-spring.md) dùng M ở màn hình đầu để đổi chế độ. Đợt đầu dừng sau khi thắng hoặc tử trận. Từng thay đổi được đưa lên `main` qua PR riêng. Xem [bộ công cụ](04-toolchain.md) để phân biệt những bản đã chạy trên thiết bị.
+
+Bản cập nhật này dùng [main sau PR #52](https://github.com/nguyenbinhanltv/soul-stealer-rpg/commit/09d97f40b903b91ea73883817802f3e9f656b5d9). Tiếp tục **U02** trên Windows và Android, sau đó iOS. Mốc người chơi thử được là **P1**, một trận ở sân hồ với hai Husk.
 
 | Chặng | Đầu ra | Trạng thái |
 |---|---|---|
-| P0 · U01 tới U04 | Dữ liệu chuẩn, bộ công cụ, rig và ba nhát chém khớp bản gốc | Đã có mẫu web U01. Chưa đối chiếu UE5 |
-| P1 · U05 tới U08 | Một trận chơi lại được và bốn bản cài Development | Chưa có bản cài |
-| P2 · U09 tới U12 | Toàn bộ nội dung, Kiếm Đường, hồ sơ, replay và gói phát hành | Chưa triển khai |
+| P0 · U01 tới U04 | Dữ liệu chuẩn, bộ công cụ, rig và ba nhát chém khớp bản gốc | Đã thử trên Mac. Còn thiếu kết quả UE trên các hệ khác |
+| P1 · U05 tới U08 | Một trận chơi lại được và bốn bản cài Development | Đã chạy thử trên Mac. Chưa đạt ngân sách khung hình |
+| P2 · U09 tới U12 | Toàn bộ nội dung, Kiếm Đường, hồ sơ, replay và gói phát hành | Đã thử một phần trên Mac. Còn thiếu bằng chứng đa nền tảng |
 
 **Đợt đầu gồm Windows, macOS và Android.** Chuẩn bị iOS sau ba hệ này. Mỗi PR nhỏ chạy CI trước khi merge. Phân biệt rõ kiểm thử trên máy phát triển, kết quả của Unreal Editor và phép đo trên bản đóng gói. Chỉ đánh dấu đạt khi có bằng chứng tương ứng trong [checklist](05-parity-checklist.md).
 
@@ -56,16 +59,16 @@ Lõi mô phỏng chạy **60 Hz** trên cả bốn hệ. Game chạy hình ở 3
 
 ### U01 · Chốt dữ liệu web để đối chiếu
 
-**Cả bốn** · Đã tạo mẫu web · Có thể bắt đầu độc lập
+**Cả bốn** · [Đã chạy lại mẫu web và lưu tape](01-reference.md) · [Đã so lịch khung hình trên Mac](09-mac-trial.md)
 
 Lưu SHA mã và luật, số liệu 25 GLB, đầu vào, seed và diễn biến 3.600 tick. Chạy lặp ba lần, so với bộ kiểm tra điểm chạy cục bộ.
 
 **Điều kiện qua bước**
-Mẫu 12345, ghi nhận 13 cảnh báo, 40 kiểm thử web đạt. Giới hạn ở trường đã ghi, chưa có dữ liệu xương.
+Mẫu 12345, ghi nhận 13 cảnh báo, 40 kiểm thử web đạt. Xem [mẫu xương riêng](06-web-poses.md).
 
 ### U02 · Chốt bộ công cụ và máy đích
 
-**Cả bốn** · Cần môi trường · Có thể bắt đầu độc lập
+**Cả bốn** · [Đã chạy bản thử Development trên Mac](04-toolchain.md) · Còn ba hệ
 
 Chọn bản vá UE5 theo SDK còn được hỗ trợ. Thử dự án C++ tối thiểu trên Win64, Mac, Android và iOS. Kiểm tra thiết bị, chứng chỉ và quyền sử dụng nội dung.
 
@@ -74,7 +77,7 @@ Lưu phiên bản UE, compiler, SDK, log build và ảnh khởi động trên t�
 
 ### U03 · Nhập ronin, katana, Husk và sân hồ
 
-**Cả bốn** · Chưa làm · Sau U01, U02
+**Cả bốn** · [Đã lấy ma trận gốc](06-web-poses.md) · Đã thử nhập và đo trên Mac
 
 Lấy ma trận từng xương từ web. Kiểm tra trục, bind pose, socket kiếm, tám đèn, chuông, va chạm. Thử nhập lại và ép từng LOD. Phân loại 13 cảnh báo.
 
@@ -83,7 +86,7 @@ Có báo cáo sai số tay và kiếm, thử đổi vị trí kiếm 100 lần, 
 
 ### U04 · Khớp nhịp ba nhát chém
 
-**Lõi C++** · Chưa làm · Sau U01, U02
+**Lõi C++** · [Đã thử tape và RNG độc lập](07-native.md) · Đã đối chiếu một đoạn lượt thường trên Mac
 
 Trích thêm trạng thái trước đòn, RNG và điều kiện khóa mục tiêu. Chạy mô phỏng tối thiểu 60 Hz. Đối chiếu thời điểm trúng, né, hitstop và hồi chiêu qua lịch khung hình khác nhau.
 
@@ -101,7 +104,7 @@ Khớp diễn biến ba đòn với bộ dữ liệu cô lập và chỉ ra tick
 
 ### U05 · Dựng trận thử chơi trọn vẹn
 
-**Cả bốn** · Chưa làm · Sau U03, U04
+**Cả bốn** · [Đã thử thắng, thua và chơi lại trên Mac](12-mac-spring.md) · Sau U03, U04
 
 Dùng hai Husk để thử đổi địch. Tiếp cận, chém ba nhát, né báo đòn, phóng kiếm, hạ địch, nhận hồn, chết và thử lại.
 
@@ -110,7 +113,7 @@ Chơi hết bằng bàn phím, tay cầm hoặc cảm ứng. Không cần lệnh
 
 ### U06 · Khớp hình, âm và điều khiển
 
-**Cả bốn** · Chưa làm · Sau U05
+**Cả bốn** · Đã đo vị trí tay, kiếm và vệt chém trên Mac · Sau U05
 
 Nối animation, vệt chém Niagara, nét mực, hiệu ứng trúng, âm báo, HUD và camera. Kiểm tra nhiều điểm chạm, vùng an toàn, mất focus và tạm dừng.
 
@@ -119,7 +122,7 @@ Kiểm tra 100 thao tác mỗi loại. Không mất hoặc lặp phím. Khớp v
 
 ### U07 · Đóng gói Win64 và Android
 
-**Windows, Android** · Chưa làm · Sau U05, U06
+**Windows, Android** · CI đã thử lõi C++ riêng, còn thiếu gói UE · Sau U05, U06
 
 Tạo bản Development Win64 DX12 và APK arm64 Vulkan. Thử cài sạch, chơi, chuyển nền, đo nhiệt, bộ nhớ và khung hình trên thiết bị.
 
@@ -128,7 +131,7 @@ Hai bản cài chạy độc lập, có log và ba lần đo 10 phút mỗi máy
 
 ### U08 · Đóng gói macOS và iOS
 
-**macOS, iOS** · Chưa làm · Sau U05, U06
+**macOS, iOS** · Mac Development đã chạy, chưa có gói iOS · Sau U05, U06
 
 Biên dịch trên Mac với Xcode phù hợp. Kiểm tra Metal trên Apple Silicon và iPhone, ký bản thử cho thiết bị, thử gián đoạn âm thanh và cảm ứng.
 
@@ -158,13 +161,13 @@ Giữ camera và phong cách thủy mặc, viền mực, màu cảnh báo, vệt
 | Từ nhấn đến phản ứng hình p95 | ≤80 ms | ≤120 ms |
 | Độ lệch âm va chạm so với bản chuẩn | ≤40 ms | ≤70 ms |
 
-Đây là mục tiêu thử nghiệm. Chưa có số đo UE5. Giữ HUD ở độ phân giải màn hình. Không cộng hai cột bộ nhớ trên máy dùng chung RAM. Đo bản đóng gói, làm nóng 2 phút, chạy 3 lượt 10 phút mỗi máy, ghi riêng tải lạnh và lần tung chiêu đầu. So ảnh slash, lóe sáng, vùng cảnh báo và hướng camera, gồm mức đồ họa thấp nhất. Khi vượt ngân sách, giảm hiệu ứng nền trước, đo lại cùng lượt chơi. Giữ nguyên 60 Hz của mô phỏng.
+Đây là mục tiêu thử nghiệm. Đã chạy [ba lượt 10 phút và thử giảm độ phân giải trên M4](09-mac-trial.md). Chưa đạt mục tiêu desktop. Giữ HUD ở độ phân giải màn hình. Không cộng hai cột bộ nhớ trên máy dùng chung RAM. Đo bản đóng gói, làm nóng 2 phút, chạy 3 lượt 10 phút mỗi máy, ghi riêng tải lạnh và lần tung chiêu đầu. So ảnh slash, lóe sáng, vùng cảnh báo và hướng camera, gồm mức đồ họa thấp nhất. Khi vượt ngân sách, giảm hiệu ứng nền trước, đo lại cùng lượt chơi. Giữ nguyên 60 Hz của mô phỏng.
 
 ## P2 · Nội dung, hồ sơ, kiểm tra và phát hành
 
 ### U09 · Mở rộng nội dung theo từng nhóm
 
-**Nội dung** · Chưa làm · Sau U07, U08
+**Nội dung** · [Đã đo một số chuyển động](10-procedural.md) · Sau U07, U08
 
 Đối chiếu hệ kiếm và trận hình, quái và boss, hoạt ảnh điều khiển bằng mã, mùa, nguy hiểm, phước lành, giao diện và các chế độ chơi.
 
@@ -173,7 +176,7 @@ Từng luật, cảnh, tài sản và tín hiệu có mục đối chiếu. Khô
 
 ### U10 · Đưa Kiếm Đường và hồ sơ sang UE5
 
-**Tiến trình** · Chưa làm · Sau U09
+**Tiến trình** · [Đã thử lưu và khôi phục trên Mac](11-windows.md) · Sau U09
 
 Giữ chế độ tự chọn, không xếp hạng. Thử cây kỹ năng, trang bị, cộng hưởng, ba preset và thông thạo. Nhập bản sao lưu V2, thử nâng hồ sơ V1 và khôi phục khi lỗi.
 
@@ -182,7 +185,7 @@ Cộng XP đúng một lần. Không làm mất bản lưu hoặc gửi điểm 
 
 ### U11 · Kiểm tra lại lượt chơi và xếp hạng
 
-**Replay, CI** · Chưa làm · Sau U09, U10
+**Replay, CI** · [Đã đối chiếu năm lượt tử trận](11-windows.md) · Sau U09, U10
 
 Chạy bộ đầu vào thường với đúng phiên bản luật trên từng nền tảng. So trạng thái, thứ tự RNG, HP, sự kiện và kết quả với bản web và bộ kiểm tra Node.
 
@@ -191,7 +194,7 @@ Không chênh trên ít nhất 3.600 tick và các lượt hoàn chỉnh. Thiế
 
 ### U12 · Thử tải dài, nâng cấp và phát hành
 
-**Phát hành** · Chưa làm · Sau U11
+**Phát hành** · [Đã thử 20 lần tải lại sân hồ trên Mac](09-mac-trial.md) · Chưa phát hành · Sau U11
 
 Thử đợt quái nặng 30 phút, tải lại 20 lần, cài mới và nâng cấp. Chốt quyền nội dung, kênh phân phối và chữ ký. Thử khôi phục luật, dữ liệu và gói cũ.
 

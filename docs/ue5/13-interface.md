@@ -1,0 +1,76 @@
+# U06 · Giữ giao diện của bản gốc
+
+Mốc đối chiếu là [09d97f4](https://github.com/nguyenbinhanltv/soul-stealer-rpg/tree/09d97f40b903b91ea73883817802f3e9f656b5d9). Không dịch lại các nút hoặc đổi phím dựa theo ngôn ngữ của tài liệu. Giữ tên tiếng Việt, mô tả và nhãn tiếng Anh theo giao diện gốc.
+
+## Lấy ảnh và vị trí từ web
+
+Chạy ở thư mục gốc với Node 24 và pnpm 9.15.9. Cần Chromium của Playwright hoặc đường dẫn trình duyệt trong biến CHROMIUM. Dùng thư mục build riêng nếu cần giữ dist cũ.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+node scripts/ue5/interface-web.mjs
+```
+
+Công cụ so cây mã web với mốc gốc, kiểm tra SHA-256 bộ luật và mở bản build ở loopback trong hồ sơ trình duyệt tạm. Yêu cầu bảng điểm nhận phản hồi ngoại tuyến. Không ghi vào dịch vụ xếp hạng. Mỗi lần chạy tạo một thư mục `artifacts/ue5/u06/ui-web-*` chứa PNG và `layout.json`. Đọ vị trí bằng pixel CSS ở tỉ lệ 1. So khung cảnh động riêng với lớp giao diện, vì camera và cánh hoa thay đổi theo thời gian.
+
+Đã chạy trên Mac M4 với Chromium. Màn hình đầu ở 960 × 720, 1280 × 720, 1680 × 720 và 1920 × 1080 có cùng thứ tự 11 nút. Ở 1280 × 720 đã chụp thêm Settings, Sandbox, lúc vào trận và khi tạm dừng.
+
+- Bấm M hai lần phải đảo rồi trả lại trạng thái Sound. Enter tại Begin vào lượt thường. Sân tập đi qua Sandbox.
+- Giữ tựa hai dòng, phụ đề, hàng Begin, Leaderboard, Book of souls và Trial of the day. Bốn mùa ở dưới, bộ phím bên phải, ba công cụ trên phải. Không thay các nút bằng bảng hướng dẫn riêng.
+- Esc mở Paused. Resume, Restart, Paint this moment, Settings, Back to title là các thao tác của lượt thường. Giữ chức năng quay lại và hành vi focus.
+- Mẫu trên chỉ kiểm tra bản web. Để xác nhận trên UE cần chụp và điều khiển bản đã đóng gói với đúng độ phân giải.
+
+## Đóng gói lớp hiển thị
+
+Dùng đúng thành phần React, CSS, biểu tượng và phông chữ trong `src`. Lệnh sau chỉ tạo lớp giao diện. HTML tự chứa cả thông báo giấy phép thư viện và phông chữ. Không nạp máy chủ web, Three.js, GameApp hoặc mô phỏng JavaScript vào game.
+
+```sh
+pnpm exec tsc -p scripts/ue5/interface/tsconfig.json
+node scripts/ue5/interface-test.mjs artifacts/ue5/u06/ui-web-XXXXX/layout.json
+node scripts/ue5/interface.mjs --install
+```
+
+Thay `ui-web-XXXXX` bằng thư mục thực tế của lần chạy đầu. Có thể bỏ tham số để chỉ kiểm tra luồng nút và phím. Cờ `--install` đặt kết quả vào `unreal/HonKiem/Content/PondUI` cho bước đóng gói UFS. Không commit HTML và thư mục kết quả.
+
+Trên Chromium của Mac M4, mẫu ngoại tuyến khớp 315 phần tử qua 8 ảnh, độ lệch lớn nhất 0 pixel CSS. Kiểm tra tên, lớp, phông, cỡ chữ, màu và vị trí. Lệnh gửi tới game được thu ở cầu nối giả trong thử nghiệm này. Điểm số không được gửi và các màn chưa có xử lý phía UE báo giới hạn của bản Development. Phép đo này chưa đánh giá đường đi của phím hoặc chạm trong cửa sổ UE, nội dung động của HUD, khung cảnh và tốc độ.
+
+## Cửa sổ macOS Development
+
+`python3 scripts/ue5/package.py Mac --package --jobs 2` tạo lại lớp hiển thị sau khi xác nhận SDK, trước khi cook. Cần Node 24 cùng các gói đã khóa bằng pnpm. Bước xác nhận SDK đơn lẻ, build Editor và các hệ khác không yêu cầu WebKit.
+
+Bộ hiển thị dùng WKWebView có sẵn trên macOS. Chỉ nạp HTML từ gói cục bộ. Địa chỉ `https://hon-kiem.invalid/` là gốc giả để phân tách lưu trữ. Trình điều hướng chặn mọi lượt mở trang tiếp theo. CSP chặn kết nối và giới hạn mã chạy trong tài liệu. Chỉ nhận thông điệp có kích thước giới hạn từ khung chính. Thử nghiệm dùng vùng dữ liệu tạm, tách khỏi thiết lập của người chơi.
+
+Trên macOS 15.1, đặt màu nền trong suốt vẫn để lại nền đặc của WebKit. Bộ hiển thị Development cần thuộc tính không công khai `drawsBackground` trên Mac. Nếu thiếu, giao diện này không khởi tạo. Chưa dùng đường này cho Shipping hoặc App Store. Không đổi sandbox hay quyền ký. Kiểm tra trong cửa sổ game đang hiển thị vì khi chạy nền WebKit có thể tạm dừng khung hình đầu. Ảnh chụp bên trong Unreal chỉ chứa lớp Metal.
+
+## Chơi và kiểm tra trên Mac
+
+Trong bản Development đóng gói, Enter trên Begin vào lượt thường. Nút hình lông vũ mở Sandbox. Dùng thiết lập mặc định ở sân tập để gặp hai Husk. M đổi Sound. Nhấn F để bật hoặc tắt Auto-slash. Pause, Resume, Restart và Back to title đi qua các nút của bản gốc. Khi chuyển cửa sổ, game xóa trạng thái phím đang giữ và tạm dừng trận đấu.
+
+UE quản lý vị trí, thao tác chiến đấu, trạng thái tạm dừng và tick. Cửa sổ hiển thị các số liệu do UE gửi, truyền lại lựa chọn và vị trí nhấn. Điều khiển chém và phóng kiếm bằng chuột tách khỏi các nút. Không ghi bảng xếp hạng. Kiếm Đường luôn không xếp hạng.
+
+Để thử tự động, khởi chạy gói Development với `-windowed -ResX=1280 -ResY=720 -NoSplash -NoSound -HonKiemInterfaceCapture`. Giữ cửa sổ game phía trước đến khi ứng dụng tự thoát. Trình thử gửi sự kiện AppKit đến cửa sổ đó khi nó đang nhận phím. Dùng thêm `-HonKiemDirectInput` để đưa sự kiện vào controller và DOM. Kiểm tra log mỗi lượt bằng `python3 scripts/ue5/check_interface.py <đường-dẫn-log>`. Tệp ảnh WKWebView ghi vào thư mục Saved của game chỉ chứa giao diện.
+
+Đã chạy cả hai đường trên Mac M4, UE 5.6.1, Metal, 1280 × 720. Mỗi lượt qua 28 bước và chụp năm màn hình. Tick khi tạm dừng giữ ở 269 với AppKit và 268 với controller cùng DOM. Kiểm tra lệnh nhấn và nhả trong sân tập. Đây là sự kiện mô phỏng. Chưa thử tay cầm thật, chưa xác nhận chất lượng âm thanh bằng phép thử này. Chạy nền có thể không nhận được sự kiện sẵn sàng của WebKit.
+
+Phạm vi lần nối HUD đầu tiên gồm Xuân, đợt đầu và sân tập cơ bản. Các mùa khác, biến thể sân tập, bảng xếp hạng trực tuyến và tính năng chưa hỗ trợ vẫn cần đối chiếu. Ảnh chụp cửa sổ còn khác cảnh web ở bầu trời, cây và phản chiếu.
+
+## Ba nhãn phúc lành
+
+Ở lượt Xuân, giao diện nhận lựa chọn và mức phúc lành từ UE. React dùng lại `Offer` của web, gồm tên, ý nghĩa, mô tả, trạng thái đứng gần và 320 ms khi nhãn rời màn hình. Camera mở rộng 8% khi có lựa chọn, hướng về tâm ba hoa. Vị trí neo cập nhật theo khung hình ở độ cao 2,55 m, độc lập với nhịp công bố chỉ số.
+
+Trên Mac Development, thêm `-HonKiemWaveInterface` vào `-HonKiemWaveCapture -HonKiemSecondWave` sau khi đặt băng U01 theo [hướng dẫn Wisp](14-wisp.md). Cửa sổ dùng kho WebKit tạm, chỉ băng quyết định đầu vào. Muốn kiểm tra giao diện, xem cả cửa sổ ứng dụng. PNG nội bộ của Unreal chỉ chụp lớp dựng hình.
+
+Đã so camera và tọa độ chiếu của ba điểm qua 3.601 khung với Three.js ở ba tỉ lệ. Ngưỡng sai số tọa độ chuẩn hóa là 0,00015. Đã kiểm tra gắn nhãn trước và sau khi React dựng phần tử, giới hạn biên, trạng thái gần và nhãn rời trong Chromium. Trên cửa sổ Mac M4, Metal, 1280 × 720, quan sát được Hồn Hỏa, Huyết Liên, Tam Nguyệt và thông báo sau khi nhận Hồn Hỏa. Đây là kiểm tra lớp giao diện. Hoa sen trong cảnh được kiểm tra riêng.
+
+### Vật liệu hoa sen
+
+Sau khi chuẩn bị sân hồ, dùng `pnpm exec playwright install chromium` nếu máy chưa có Chromium của Playwright, hoặc đặt `CHROMIUM` trỏ đến tệp thực thi tương thích. `python3 scripts/ue5/lotus.py --install` chạy trực tiếp `drawSigns()` và `petalShape()` của dự án trong trang cục bộ chặn truy cập mạng. Đầu vào được đối chiếu mốc `09d97f4`. Hình và lưới được sinh cục bộ trong vùng đệm trước khi chuyển vào `Content/PondLotus`. Công cụ từ chối thay thế thư mục đích.
+
+Đã lấy lưới 63 đỉnh, 96 tam giác và atlas 11 ô, mỗi ô 128 × 128. Các kênh đỏ và xanh lá lưu nét và quầng của từng biểu tượng. Vật liệu cánh sen, vòng chọn trên nước và dấu hiệu phía trên đã qua cook Metal SM5 của UE 5.6.1 trên M4, 0 lỗi và 0 cảnh báo trong tổng kết cook. Việc dựng nguyên liệu này chưa kiểm tra chuyển động.
+
+### Mở, nhận và khép sen
+
+`scripts/ue5/native/lotus.check.mjs` đọc các thuộc tính instance trực tiếp trên ba đối tượng được `createLotuses` của web dựng. Đã so 240 khung ở 60 Hz bao gồm các cánh nở lệch nhau, vòng tiến độ, lúc chọn Hồn Hỏa, dấu hiệu về ngực rồi sau lưng và hai hoa còn lại chìm xuống. Các trường kiểm tra gồm vị trí, hướng, kích thước, độ tan, sức sáng và chỉ số biểu tượng, sai số tuyệt đối dưới 0,000002. Bài này mô phỏng hai điểm neo cố định.
+
+Đã chạy Mac M4 Development bằng binary liên kết lại, dữ liệu cook Metal SM5. Tại tick 1.140 trong băng U01 ghi nhận 4.347 đỉnh và 19.872 chỉ số cho 69 cánh, 12 đỉnh vòng chọn, 12 đỉnh biểu tượng và cả `socket_chest` lẫn `socket_back`. Đã xem trong cửa sổ WebKit đặt trên Metal. Phép đo không so màu từng pixel hoặc số hạt nước ngẫu nhiên.

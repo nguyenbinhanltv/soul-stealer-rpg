@@ -1,0 +1,6 @@
+// U0 local [-1,1], U1 (light, cover), U2 (optional ring radius, softness).
+float d = length(U0);
+float v = U2.x < 0.001 ? exp(-5.0 * d*d) : exp(-abs(d-U2.x) / max(0.002, U2.y));
+v *= 1.0 - smoothstep(0.87, 1.0, d);
+float3 color = lerp(Tint.rgb, float3(1, 1, 1), v*v * 0.64);
+return float4(color * v * U1.x, saturate(v * U1.y));

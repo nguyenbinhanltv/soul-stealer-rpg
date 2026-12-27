@@ -258,7 +258,7 @@ Commit the GLB files together with the manifest. The game requests each model wi
 | [Open world](docs/mmorpg/operations.md) | Local setup, controls, persistence and optional deployment |
 | [Open world playtests](docs/mmorpg/playtest.md) | Tested routes, device measurements and remaining release checks |
 | [MMORPG plan](docs/mmorpg/plan.md) | Character progression, zones, acceptance criteria and the [planning prompt](docs/mmorpg/master-prompt.md) |
-| [Unreal Engine 5](docs/ue5/README.md) | Desktop and mobile port, priorities and acceptance criteria |
+| [Unreal Engine 5](docs/ue5/README.md) | [Resume on Windows](docs/ue5/11-windows.md), desktop and mobile port, priorities and acceptance criteria |
 | [Rebuild plan](docs/rebuild-plan.md) | How the ronin was made, and what is to follow |
 
 ## Troubleshooting

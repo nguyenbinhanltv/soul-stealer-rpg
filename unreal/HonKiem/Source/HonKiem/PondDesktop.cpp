@@ -1,0 +1,327 @@
+#include "PondDesktop.h"
+
+#include "PondAudio.h"
+#include "PondController.h"
+#include "PondMatch.h"
+#include "PondSurface.h"
+#include "Dom/JsonObject.h"
+#include "Policies/CondensedJsonPrintPolicy.h"
+#include "HAL/PlatformTime.h"
+#include "Serialization/JsonSerializer.h"
+
+namespace
+{
+FString Json(const TSharedRef<FJsonObject>& Value)
+{
+    FString Encoded;
+    auto Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Encoded);
+    FJsonSerializer::Serialize(Value, Writer);
+    return Encoded;
+}
+
+FString NameOf(const FJsonObject& Object, const TCHAR* Field)
+{
+    FString Value;
+    Object.TryGetStringField(Field, Value);
+    return Value;
+}
+
+bool Enabled(const FJsonObject& Object, const TCHAR* Field, bool Fallback = false)
+{
+    bool Value;
+    return Object.TryGetBoolField(Field, Value) ? Value : Fallback;
+}
+
+double LevelOf(const FString& Mode, double Soft)
+{
+    return Mode == TEXT("off") ? 0 : Mode == TEXT("soft") ? Soft : 1;
+}
+}
+
+void FPondDesktop::Settings(const FJsonObject& Data, APondController& Controls, FPondMatch& Match, UPondAudio& Audio)
+{
+    const TSharedPtr<FJsonObject>* Map;
+    if (Data.TryGetObjectField(TEXT("bindings"), Map)) Controls.BindDesktop(**Map);
+    const bool bNextAuto = Enabled(Data, TEXT("autoSlash"), true);
+    if (bNextAuto != bAutomatic && !Match.Intro) bAutoPending = Match.Round.Hero.AutoSlash != bNextAuto;
+    bAutomatic = bNextAuto;
+    const FString Quality = NameOf(Data, TEXT("quality"));
+    Match.Quality = Quality == TEXT("low") ? 0 : Quality == TEXT("medium") ? 1 : 2;
+    Match.ShakeScale = LevelOf(NameOf(Data, TEXT("shake")), .4);
+    Match.Glare = LevelOf(NameOf(Data, TEXT("flashes")), .4);
+    Match.Patterned = Enabled(Data, TEXT("patterns"));
+    Match.YellowWarnings = NameOf(Data, TEXT("warning")) == TEXT("yellow");
+    Match.Looks = Enabled(Data, TEXT("looks"), true);
+    Match.Precise = Enabled(Data, TEXT("precise"));
+    Match.Keys.SetPrecise(Match.Precise);
+    const bool Stops = Enabled(Data, TEXT("stops"), true);
+    Match.Clock.ImpactScale = Stops ? LevelOf(NameOf(Data, TEXT("impact")), 0.4) : 0;
+    Match.Clock.SlowFinish = Stops && Enabled(Data, TEXT("slowdown"), true);
+    double Effects = 100;
+    Data.TryGetNumberField(TEXT("effects"), Effects);
+    const double Sound = LevelOf(NameOf(Data, TEXT("sound")), 0.32);
+    Audio.SetLevel(float(Sound * FMath::Clamp(Effects / 100, 0., 1.)));
+    if (bProbe) UE_LOG(LogTemp, Display, TEXT("Pond UI settings sound %.2f auto %d precise %d"),
+                       Sound, int(bAutomatic), int(Match.Precise));
+}
+
+bool FPondDesktop::Poll(APondController& Controls, FPondMatch& Match, UPondAudio& Audio)
+{
+    FString Line;
+    while (Surface->Receive(Line))
+    {
+        TSharedPtr<FJsonObject> Request;
+        if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Line), Request) || !Request) continue;
+        const FString Action = NameOf(*Request, TEXT("action"));
+        if (bProbe) UE_LOG(LogTemp, Display, TEXT("Pond UI command %s tick %d"), *Action, Match.Round.Tick);
+        if (bProbe && Action == TEXT("check"))
+            UE_LOG(LogTemp, Display, TEXT("Pond UI focus %.40s"), *NameOf(*Request, TEXT("value")));
+        if (Action == TEXT("lost")) return false;
+#if !UE_BUILD_SHIPPING
+        // Tape playback owns the input and settings, even with a visible UI.
+        if (!Match.Tape.IsEmpty() && Action != TEXT("ready")) continue;
+#endif
+        if (Action == TEXT("settings"))
+        {
+            const TSharedPtr<FJsonObject>* Data;
+            if (Request->TryGetObjectField(TEXT("value"), Data)) Settings(**Data, Controls, Match, Audio);
+            continue;
+        }
+        if (Action == TEXT("ready"))
+        {
+            bReady = true;
+            Surface->Focus();
+            continue;
+        }
+        if (!bReady) continue;
+        const bool bLive = Match.Round.State == hk::RoundState::Playing;
+        const bool bRunning = bLive && !Match.Paused && !Match.Intro;
+        const double Now = FPlatformTime::Seconds() * 1000;
+        if (Action == TEXT("debug"))
+            bDebug = Enabled(*Request, TEXT("value"));
+        else if (Action == TEXT("season"))
+        {
+            if (NameOf(*Request, TEXT("value")) != TEXT("spring"))
+                Surface->Script(TEXT("window.honkiem.notice('Only Spring is available in this development build')"));
+        }
+        else if (Action == TEXT("pointer") && bRunning)
+        {
+            int32 Buttons = 0;
+            if (Request->TryGetNumberField(TEXT("value"), Buttons) && Buttons >= 0 && Buttons <= 3)
+                Controls.SetPointer(Match, Buttons);
+        }
+        else if (Action == TEXT("auto") && bRunning) Match.Keys.Press(hk::ToggleAuto, Match.Axis, Now);
+        else if (Action == TEXT("formation") && bRunning) Match.Keys.Press(hk::Formation, Match.Axis, Now);
+        else if (Action == TEXT("myriad") && bRunning) Match.Keys.Press(hk::Myriad, Match.Axis, Now);
+        else if (Action == TEXT("pause") && bRunning)
+        {
+            Controls.ResetControls();
+            Match.Paused = true;
+        }
+        else if (Action == TEXT("resume") && !Match.Intro)
+        {
+            if (!bLive)
+            {
+                Surface->Script(TEXT("window.honkiem.notice('This build ends here. Restart or go back to the title.')"));
+                continue;
+            }
+            Controls.ResetControls();
+            Match.Paused = false;
+        }
+        else if ((Match.Intro && (Action == TEXT("begin") || Action == TEXT("practice"))) ||
+                 (!Match.Intro && (Match.Paused || !bLive) && (Action == TEXT("restart") || Action == TEXT("title"))))
+        {
+            const bool bTitle = Action == TEXT("title");
+            if (Action == TEXT("practice"))
+            {
+                const TSharedPtr<FJsonObject>* Setup;
+                if (!Request->TryGetObjectField(TEXT("value"), Setup)) continue;
+                int32 Wave;
+                if (!(*Setup)->TryGetNumberField(TEXT("wave"), Wave) || Wave != 1 || Enabled(**Setup, TEXT("school")) || Enabled(**Setup, TEXT("arts")) ||
+                    NameOf(**Setup, TEXT("biome")) != TEXT("spring") || NameOf(**Setup, TEXT("blade")) != TEXT("standard") ||
+                    (*Setup)->HasField(TEXT("pattern")) || (*Setup)->HasField(TEXT("bond")) ||
+                    (*Setup)->HasField(TEXT("formation")) || Enabled(**Setup, TEXT("benchmark")))
+                {
+                    Surface->Script(TEXT("window.honkiem.notice('This training setup is not available yet')"));
+                    continue;
+                }
+                Practice = *Setup;
+            }
+            else if (Action != TEXT("restart")) Practice.Reset();
+            Controls.ResetControls();
+            Audio.Stop();
+            Match.FirstWave = !bTitle && !Practice;
+            if (!Match.Start(bAutomatic)) return false;
+            Match.Paused = Match.Intro = bTitle;
+            Match.Round.Safe = Practice && Enabled(*Practice, TEXT("safe"));
+            bBellShown = bAutoPending = false;
+            NextHud = 0;
+            Screen.Reset();
+        }
+    }
+    if (bAutoPending && !Match.Intro && !Match.Paused)
+    {
+        bAutoPending = false;
+        if (Match.Round.Hero.AutoSlash != bAutomatic)
+            Match.Keys.Press(hk::ToggleAuto, Match.Axis, FPlatformTime::Seconds() * 1000);
+    }
+#if !UE_BUILD_SHIPPING
+    if (bProbe) Exercise(Match, Controls);
+#endif
+    return true;
+}
+
+void FPondDesktop::Present(const FPondMatch& Match, double Delta)
+{
+    if (!bReady) return;
+    const auto& Round = Match.Round;
+    const bool bDone = Round.State != hk::RoundState::Playing && Match.EndSeconds > 0.45;
+    const FString Next = Match.Intro ? TEXT("title") :
+        bDone && Round.State == hk::RoundState::Defeat ? TEXT("dead") :
+        Match.Paused || bDone ? TEXT("paused") : TEXT("playing");
+    const bool Changed = Next != Screen;
+    NextHud -= Delta;
+    SampleTime += Delta;
+    ++Frames;
+    if (!Match.Cues.IsEmpty()) Announce(Match);
+    const bool Open = Round.Gifts.Open && Round.State == hk::RoundState::Playing;
+    if (Open != bOffer)
+    {
+        bOffer = Open;
+        NextHud = 0;
+    }
+    // Labels follow the camera at render rate, including their 320 ms exit.
+    if (Open) LabelTime = .32;
+    if (LabelTime > 0 && !Match.Intro)
+    {
+        const auto& Lens = Match.Lens;
+        FVector Eye, Target;
+        float Fov;
+        double Roll;
+        Lens.Frame(Match.DisplayAspect, Eye, Target, Roll, Fov);
+        const auto Point = [](const FVector& V) { return hk::Point3{V.X * .01, V.Z * .01, V.Y * .01}; };
+        FString Pins;
+        for (const auto& Bloom : Round.Gifts.Flowers)
+        {
+            const auto Place = Lens.Shot.Project({Bloom.X, 2.55, Bloom.Z}, Point(Eye), Point(Target),
+                                                  -FMath::DegreesToRadians(Roll), Match.DisplayAspect);
+            if (!Pins.IsEmpty()) Pins += TEXT(",");
+            Pins += FString::Printf(TEXT("[%.8f,%.8f]"), Place.X, Place.Y);
+        }
+        Surface->Script(TEXT("window.honkiem.place([") + Pins + TEXT("])"));
+        if (!Open) LabelTime -= Delta;
+    }
+    else if (Match.Intro) LabelTime = 0;
+    const bool bSample = SampleTime >= 0.5;
+    if (!Changed && !(bSample && bDebug) && (NextHud > 0 || Next != TEXT("playing"))) return;
+    NextHud = 1. / 12.;
+    auto Patch = MakeShared<FJsonObject>();
+    if (Changed)
+    {
+        Screen = Next;
+        Patch->SetStringField(TEXT("screen"), Screen);
+        Patch->SetField(TEXT("banner"), MakeShared<FJsonValueNull>());
+        if (Practice) Patch->SetObjectField(TEXT("practice"), Practice);
+        else Patch->SetField(TEXT("practice"), MakeShared<FJsonValueNull>());
+        Patch->SetStringField(TEXT("checkpointNote"), bDone && Round.State == hk::RoundState::Victory ?
+            TEXT("Cleared · End of this development build") : TEXT(""));
+        if (bProbe) UE_LOG(LogTemp, Display, TEXT("Pond UI screen %s tick %d wave %d"), *Next, Round.Tick, int(Match.FirstWave));
+    }
+    if (bSample)
+    {
+        if (bDebug) Surface->Script(FString::Printf(TEXT("window.honkiem.frame(%.3f)"), Frames / SampleTime));
+        Frames = 0;
+        SampleTime = 0;
+    }
+    if (!Match.Intro) Hud(Match, Patch);
+    Surface->Script(TEXT("window.honkiem.update(") + Json(Patch) + TEXT(")"));
+}
+
+void FPondDesktop::Announce(const FPondMatch& Match)
+{
+    using hk::PondCue;
+    for (const auto& Cue : Match.Cues)
+    {
+        const auto& E = Cue.Event;
+        const TCHAR* Type = nullptr;
+        int32 Value = 0, Tier = 0;
+        switch (E.Type)
+        {
+        case PondCue::AutoSlash:
+            bAutomatic = Match.Round.Hero.AutoSlash;
+            Surface->Script(bAutomatic ? TEXT("window.honkiem.auto(true)") : TEXT("window.honkiem.auto(false)"));
+            break;
+        case PondCue::Offer:
+            if (Match.Round.State == hk::RoundState::Playing) Type = TEXT("offer");
+            break;
+        case PondCue::Blessing:
+            for (const auto& Bloom : Match.Round.Gifts.Flowers)
+            {
+                if (Bloom.Held < 1) continue;
+                Value = int32(Bloom.Kind);
+                Tier = Match.Round.Gifts.Levels[Value];
+                Type = TEXT("blessing");
+                break;
+            }
+            break;
+        case PondCue::WaveClear:
+            if (Match.Round.Storm.Phase == hk::SpringOrdeal::Stage::Clear) Type = TEXT("temper");
+            break;
+        case PondCue::Ordeal:
+            Type = TEXT("ordeal");
+            Value = Match.Round.Storm.Bolts;
+            Tier = Match.Round.Storm.Rank;
+            break;
+        case PondCue::BoltCaught: Type = TEXT("caught"); break;
+        case PondCue::OrdealPassed:
+            if (E.Full)
+            {
+                Type = TEXT("passed");
+                Value = E.Contacts;
+                Tier = Match.Round.Storm.Bolts;
+            }
+            break;
+        case PondCue::WaveStart: Type = TEXT("wave"); Value = int32(E.Value); break;
+        case PondCue::RankUp: Type = TEXT("rank"); Value = int32(E.Value); break;
+        case PondCue::BladeGained:
+        case PondCue::BladeMerged:
+            if (Match.Round.Pair)
+                for (const auto& B : Match.Round.Pair->Blades)
+                    if (B.Id == E.Foe)
+                    {
+                        Type = E.Type == PondCue::BladeGained ? TEXT("blade") : TEXT("merge");
+                        Value = int32(B.Kind);
+                        Tier = B.Tier;
+                    }
+            break;
+        case PondCue::BladeReturn: Type = TEXT("returned"); break;
+        case PondCue::FormationChanged: Type = TEXT("formation"); Value = int32(E.Value); break;
+        case PondCue::Windup: Type = TEXT("claw"); break;
+        case PondCue::VolleyLaunch:
+            if (Match.Round.Pair && Match.Round.Pair->Blades.size() >= 2) Type = TEXT("volley");
+            break;
+        case PondCue::EdgeFull: Type = TEXT("edge"); break;
+        case PondCue::WheelReady: Type = TEXT("wheel"); break;
+        case PondCue::Still: Type = TEXT("still"); break;
+        case PondCue::Turned: Type = TEXT("turned"); break;
+        case PondCue::MyriadStart: Type = TEXT("myriad"); break;
+        case PondCue::Assigned: Type = TEXT("mark"); break;
+        case PondCue::IntentReady: Type = TEXT("intent"); break;
+        default: break;
+        }
+        if (Type) Surface->Script(FString::Printf(TEXT("window.honkiem.signal('%s',%d,%d)"), Type, Value, Tier));
+    }
+}
+
+void FPondDesktop::Pad(const FKey& Key)
+{
+    if (!bReady) return;
+    const TCHAR* Event = Key == EKeys::Gamepad_FaceButton_Bottom ? TEXT("Accept") :
+        Key == EKeys::Gamepad_FaceButton_Right ? TEXT("Escape") :
+        Key == EKeys::Gamepad_Special_Right ? TEXT("Start") :
+        Key == EKeys::Gamepad_DPad_Left ? TEXT("ArrowLeft") :
+        Key == EKeys::Gamepad_DPad_Right ? TEXT("ArrowRight") :
+        Key == EKeys::Gamepad_DPad_Up ? TEXT("ArrowUp") :
+        Key == EKeys::Gamepad_DPad_Down ? TEXT("ArrowDown") : nullptr;
+    if (Event) Surface->Script(FString::Printf(TEXT("window.honkiem.pad('%s')"), Event));
+}
