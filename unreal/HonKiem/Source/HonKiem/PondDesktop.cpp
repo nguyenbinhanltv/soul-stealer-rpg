@@ -45,6 +45,8 @@ void FPondDesktop::Settings(const FJsonObject& Data, APondController& Controls, 
     const bool bNextAuto = Enabled(Data, TEXT("autoSlash"), true);
     if (bNextAuto != bAutomatic && !Match.Intro) bAutoPending = Match.Round.Hero.AutoSlash != bNextAuto;
     bAutomatic = bNextAuto;
+    const FString Quality = NameOf(Data, TEXT("quality"));
+    Match.Quality = Quality == TEXT("low") ? 0 : Quality == TEXT("medium") ? 1 : 2;
     Match.Precise = Enabled(Data, TEXT("precise"));
     Match.Keys.SetPrecise(Match.Precise);
     const bool Stops = Enabled(Data, TEXT("stops"), true);

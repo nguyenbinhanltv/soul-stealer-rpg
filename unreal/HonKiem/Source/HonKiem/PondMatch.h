@@ -44,6 +44,7 @@ public:
     TArray<hk::Input> Tape;
 #endif
     FPondLens Lens;
+    int32 Quality = 2;
     double DisplayAspect = 16.0 / 9.0;
     hk::CombatClock Clock;
     FPondTouch Touch;

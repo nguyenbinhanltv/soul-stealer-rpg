@@ -32,6 +32,7 @@ bool APondScene::Spring(const TSharedPtr<FJsonObject>& Scene)
     if (!Water || !Sheet || !Glow) return false;
     Water->SetMaterial(0, Sheet);
     Water->SetCastShadow(false);
+    if (FApp::CanEverRender() && !PrepareMirror(Water)) return false;
 
     // Draw each plant kind as a batch. Only every third flower opens in spring.
     auto Plant = [&](const TCHAR* Id, const TCHAR* Places, int32 Stride, double Lift) {

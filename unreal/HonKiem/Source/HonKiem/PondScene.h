@@ -8,6 +8,8 @@ class UAnimSequence;
 class UStaticMesh;
 class UPondAudio;
 class UMaterialInstanceDynamic;
+class UMaterialInterface;
+class USceneCaptureComponent2D;
 class FPondPose;
 class FPondMatch;
 class FPondDesktop;
@@ -88,6 +90,14 @@ private:
     FVector DiscDirection = FVector(-.38, .165, -.92).GetSafeNormal();
     FVector2D DiscShape = FVector2D(.99905, 1);
     bool MakeSky();
+    UPROPERTY()
+    TObjectPtr<USceneCaptureComponent2D> Reflection;
+    UPROPERTY()
+    TObjectPtr<UMaterialInstanceDynamic> ReflectingSheet;
+    UPROPERTY()
+    TObjectPtr<UMaterialInterface> PlainSheet;
+    bool PrepareMirror(UStaticMeshComponent* Sheet);
+    void Reflect(const FMinimalViewInfo& View, int32 Width, int32 Height);
     void MoveMoon(double Delta);
     bool PlantTrees();
     bool Spring(const TSharedPtr<FJsonObject>& Scene);
