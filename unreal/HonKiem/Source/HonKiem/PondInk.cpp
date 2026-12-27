@@ -90,66 +90,48 @@ bool FPondInk::Setup(AActor* Owner, USceneComponent* Arena)
     if (!Lotuses->Setup(Owner, Arena)) return false;
     if (!SetupDigits(Owner, Arena)) return false;
     Showers.Reserve(24);
-    Marks.Reserve(4);
+    Marks.reserve(28);
     Strokes.Reserve(18);
-    return Pointing.Setup(Owner, Arena, TEXT("/Game/PondSigns/Pointing.Pointing"), 11) &&
+    const bool Success = Pointing.Setup(Owner, Arena, TEXT("/Game/PondSigns/Pointing.Pointing"), 11) &&
         Shield.Setup(Owner, Arena, TEXT("/Game/PondSigns/Bell.Bell"), 4) &&
         Fire.Setup(Owner, Arena, TEXT("/Game/PondFlame/Fire.Fire"), 8) &&
         Pools.Setup(Owner, Arena, TEXT("/Game/PondFlame/Fire.Fire"), 2) &&
         Arcs.Setup(Owner, Arena, TEXT("/Game/PondInk/PondArc.PondArc"), 9) &&
-        Sectors.Setup(Owner, Arena, TEXT("/Game/PondInk/PondSector.PondSector"), 1) &&
+        Sectors.Setup(Owner, Arena, TEXT("/Game/PondStorm/Warnings.Warnings"), 1) &&
         Aim.Setup(Owner, Arena, TEXT("/Game/PondInk/PondSpark.PondSpark"), 3) &&
         Sparks.Setup(Owner, Arena, TEXT("/Game/PondInk/PondSpark.PondSpark"), 10);
+    if (Success) Sectors.Mesh->SetHiddenInSceneCapture(true);
+    return Success;
 }
 
 void FPondInk::Telegraphs(const FPondMatch& Match)
 {
-    using Warning = hk::ClawWarning;
-    for (auto& Mark : Marks) Mark.Seen = false;
-    for (const auto& Foe : Match.Round.Foes)
+    const auto& R = Match.Round;
+    Marks.clear();
+    for (const auto& Foe : R.Foes)
     {
         const auto& W = Foe.Warning;
-        if (!W.Id) continue;
-        auto* M = Marks.FindByPredicate([&](const FMark& V) { return V.Warning.Id == W.Id; });
-        if (!M) M = &Marks.AddDefaulted_GetRef();
-        M->Seen = true;
-        M->Time = FMath::Max(0.0, W.Age - hk::TickSeconds * (1 - Match.Frame.FoeAlpha));
-        M->Warning = W;
+        if (W.Id) Marks.push_back({W.Id, Foe.Id, W.X, W.Z, W.Facing, W.Radius, W.Duration, W.Age, false});
     }
-    for (int32 I = Marks.Num() - 1; I >= 0; --I)
-    {
-        auto& M = Marks[I];
-        const auto& W = M.Warning;
-        double Presence = FMath::Min(1.0, M.Time / 0.14);
-        double Fill = FMath::Min(1.0, M.Time / W.Duration), Snap = 0;
-        if (!M.Seen)
-        {
-            if (M.Ended < 0)
-            {
-                M.Ended = Now;
-                M.Landed = W.Duration - W.Age <= Match.Frame.SimDt() + hk::TickSeconds * 0.5;
-            }
-            const double Since = Now - M.Ended;
-            if (Since >= (M.Landed ? 0.17 : 0.16))
-            {
-                Marks.RemoveAt(I, 1, EAllowShrinking::No);
-                continue;
-            }
-            if (M.Landed)
-            {
-                Fill = 1;
-                Snap = FMath::Max(0.001, Since / 0.17);
-            }
-            else Presence *= 1 - Since / 0.16;
-        }
-        const double S = FMath::Sin(W.Facing), C = FMath::Cos(W.Facing), R = Warning::Radius + 0.35;
-        const FColor Tint(FMath::RoundToInt(Fraction(W.Id) * 255), 0, 0);
+    for (const auto& M : R.Storm.Circles)
+        Marks.push_back({M.Id, R.Storm.Owner, M.X, M.Z, 0, M.Radius, M.Notice, M.Time, true});
+    const int Focus = R.State != hk::RoundState::Playing ? 0 : R.Storm.Threatens(R.Hero.Pose, .5) ? -1 : R.Threat(.5);
+    Warnings.Show(Marks, Now, Match.Frame.FoeAlpha, Match.Frame.SimDt(), Match.Patterned, Focus,
+                  R.Hero.Pose.X, R.Hero.Pose.Z, [&](const hk::PondWarnings::Drawn& V) {
+        const auto& W = V.Shape;
+        const double S = FMath::Sin(W.Facing), C = FMath::Cos(W.Facing), Size = W.Radius + .35;
+        const FColor Channels(W.Circle ? 0 : 255, V.Pattern, Match.YellowWarnings ? 255 : 0);
         Sectors.Quad(Sectors.Points.Num());
-        for (const double Z : {-R, R})
-            for (const double X : {-R, R})
-                Sectors.Vertex({W.X + X * C + Z * S, W.Z - X * S + Z * C, 0.03}, {X, Z},
-                    {W.Radius, W.HalfAngle}, {Fill, Snap}, {Presence, M.Time}, Tint);
-    }
+        for (const double Z : {-Size, Size})
+            for (const double X : {-Size, Size})
+                Sectors.Vertex({W.X + X * C + Z * S, W.Z - X * S + Z * C, .03}, {X, Z},
+                    {W.Radius, V.Seed}, {V.Fill, V.Snap}, {V.Presence, V.Time}, Channels);
+#if !UE_BUILD_SHIPPING
+        if (W.Circle && FParse::Param(FCommandLine::Get(), TEXT("HonKiemMeasureStorm")))
+            UE_LOG(LogTemp, Display, TEXT("Pond circle %d id %d radius %.1f fill %.6f snap %.6f presence %.6f pattern %d yellow %d"),
+                R.Tick, W.Id, W.Radius, V.Fill, V.Snap, V.Presence, V.Pattern, int(Match.YellowWarnings));
+#endif
+    });
 }
 
 void FPondInk::Emit(const FPondSignal& Cue, double At)
@@ -253,7 +235,7 @@ void FPondInk::DrawStroke(const FStroke& A, double Age)
                 Flat * (Side * FMath::Sin(Across * 1.5708) * A.Thick * Swell * Point);
             P.Z = FMath::Max(0.03, P.Z);
             Arcs.Vertex(P, {S * FMath::Abs(A.To - A.From) * A.Reach, Across}, {Tip, Side},
-                {A.Seed, A.Power}, {A.Fade, S}, A.Hostile ? Vermilion : SoulInk);
+                {A.Seed, A.Power}, {A.Fade, S}, A.Hostile ? WarningColor : SoulInk);
         }
         if (I < 60) for (int32 J = 0; J < 6; ++J) Arcs.Quad(Base + I * 7 + J, 7);
     }
@@ -276,7 +258,7 @@ void FPondInk::Update(const FPondMatch& Match)
     {
         Figures.Clear();
         Showers.Reset();
-        Marks.Reset();
+        Warnings.Clear();
         Strokes.Reset();
         LastTick = 0;
         Ticked = Now = 0;
@@ -292,6 +274,7 @@ void FPondInk::Update(const FPondMatch& Match)
     Ticked += (Tick - LastTick) * hk::TickSeconds;
     LastTick = Tick;
     Now = FMath::Max(Now, Ticked + Match.Frame.Alpha * hk::TickSeconds);
+    WarningColor = Match.YellowWarnings ? InkRGB(255, 225, 31) : Vermilion;
     Arcs.Reset();
     Sectors.Reset();
     Sparks.Reset();
