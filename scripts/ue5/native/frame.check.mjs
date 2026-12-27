@@ -49,6 +49,14 @@ it.each(modes)('matches the browser clock through 3,600 ticks at %s', mode => {
   if (proc.error) throw proc.error;
   assert.equal(proc.status, 0, proc.stderr || 'frame exit ' + proc.status);
   const actual = proc.stdout.trim().split(/\r?\n/).map(line => line.split(' ').map(Number));
+  const independent = spawnSync(process.env.HK_NATIVE_DIR + '/frame', ['docs/ue5/ordinary-12345.tape'], {
+    input: deltas.join('\n') + '\n', encoding: 'utf8', maxBuffer: 4 * 1024 * 1024,
+  });
+  if (independent.error) throw independent.error;
+  const native = independent.stdout.trim().split(/\r?\n/).map(line => line.split(' ').map(Number));
+  for (const [i, frame] of actual.entries()) assert.deepEqual(native[i], frame, mode + ' native frame ' + i);
+  assert.equal(native.length, actual.length);
+  assert.equal(independent.status, 0, independent.stderr || 'native replay exit ' + independent.status);
   if (original) {
     for (const [i, frame] of original.entries()) assert.deepEqual(actual[i], columns(frame), mode + ' frame ' + i);
     assert.equal(actual.length, original.length);

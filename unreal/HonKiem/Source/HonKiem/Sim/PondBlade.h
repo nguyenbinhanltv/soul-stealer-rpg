@@ -16,8 +16,6 @@ struct PondBlade : SwordFlight
     double SettleLeft = 0;
     std::vector<int> Struck;
 
-    int StrikeAt(std::size_t I) const { return I < Struck.size() ? Struck[I] : 0; }
-
     void Begin(BladePhase Next)
     {
         Phase = Next;

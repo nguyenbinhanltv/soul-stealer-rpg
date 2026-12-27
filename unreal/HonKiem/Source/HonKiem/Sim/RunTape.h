@@ -52,6 +52,9 @@ public:
 
     const TapeOptions* Start() const { return Status == TapeResult::Invalid ? nullptr : &Options; }
 
+    // A locked diagnostic may also reject trailing zero-length records.
+    bool Exhausted() const { return Bytes.empty() && Left == 0 && Status == TapeResult::Step; }
+
     template<class SeasonChange>
     TapeResult Next(Input& Out, SeasonChange SetSeason)
     {

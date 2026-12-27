@@ -97,13 +97,7 @@ struct BladeRide
             const bool Strong = F.Wisp ? B.Kind == BladeKind::Pierce : SlashFamily;
             const double Damage = (SlashFamily ? 20 : Heavy ? 34 : 30) * B.Force() * Power *
                 (Rider ? 1 : 2) * (Strong ? 1.25 : 1);
-            const bool Wound = Strong && F.Wounds < (F.Wisp ? 3 : 1);
-            if (Wound)
-            {
-                ++F.Wounds;
-                if (!F.Wisp) ++F.Life.Souls;
-            }
-            Hit(F, Strike{F.Id, Push.X / D, Push.Z / D, Damage, Rider ? 8.0 : 6.0, 0.4, false, false}, Wound);
+            Hit(F, Strike{F.Id, Push.X / D, Push.Z / D, Damage, Rider ? 8.0 : 6.0, 0.4, false, false}, Strong);
         }
     }
 
