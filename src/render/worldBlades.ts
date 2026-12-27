@@ -47,7 +47,9 @@ export class WorldBlades {
   private readonly goal: SlotPose = { x: 0, y: 0, z: 0, dx: 0, dy: 1, dz: 0 };
   private readonly bearer = { x: 0, z: 0, yaw: 0, fold: 0, turn: 0, facing: 0 };
   private readonly wind = new Vector3();
-  private readonly flying = new Map(families.map((k) => [k, { active: false, at: new Vector3(), direction: new Vector3() }]));
+  private readonly flying = new Map(
+    families.map((k) => [k, { active: false, at: new Vector3(), direction: new Vector3() }]),
+  );
   private fresh = true;
 
   constructor(private readonly ctx: PondContext) {
@@ -81,7 +83,7 @@ export class WorldBlades {
     b.fold = MathUtils.damp(b.fold, pose.anim === 'dash' ? 1 : 0, 12, dt);
     for (const s of this.states) {
       const k = s.slot,
-        family = pair[k],
+        family = pair[k] ?? pair[0],
         f = this.flying.get(family)!;
       const reset = fresh || s.archetype !== family;
       const tier = bladeTier(souls, k);
@@ -133,7 +135,8 @@ export class WorldBlades {
         shown = this.stage.show(s, 1);
       if (fresh || view.id !== s.id) view.take(s, shown);
       view.follow(s, shown, dt, 1, this.stage.yaw, camera.position, pose.hp ? 0 : 1, false);
-      view.trail(this.silks, dt, this.stage.yaw, this.wind, pose.hp ? 0 : 1);
+      view.mesh.visible = s.slot < pair.length;
+      if (view.mesh.visible) view.trail(this.silks, dt, this.stage.yaw, this.wind, pose.hp ? 0 : 1);
     }
     this.silks.flush();
     this.fresh = false;

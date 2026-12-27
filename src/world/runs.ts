@@ -1,3 +1,4 @@
+import { echoRun } from './heritage';
 import { flag, type Hero } from './build';
 import type { Point } from './shore';
 export const expeditions = {
@@ -21,7 +22,14 @@ export type Ticket = {
   expires: number;
   members: string[];
 };
-export type Passage = { ticket: Ticket; won: boolean; earned: string[]; ending?: string };
+export type BossEffort = { ticks: number; hits: number; solved: boolean; defended: boolean };
+export type Passage = {
+  ticket: Ticket;
+  won: boolean;
+  earned: string[];
+  ending?: string;
+  proof?: Record<string, BossEffort>;
+};
 export type RunBook = { tickets: Partial<Record<Dungeon, Ticket>>; clears: Record<Dungeon, number>; medals: string[] };
 export const newRuns = (): RunBook => ({ tickets: {}, clears: { kiln: 0, palace: 0 }, medals: [] });
 export type LobbyView = {
@@ -68,6 +76,7 @@ export function passage(h: Hero, id: string, e: Passage) {
     return spec.name + ' · ' + boss + ' · Đã lưu cửa vào';
   }
   if (!e.earned.includes(id)) return 'Chưa đủ công · Giữ điểm lưu trước ải';
+  echoRun(h, id, e, Date.now());
   const last = t.step === spec.bosses.length - 1;
   const xp = t.hard ? 36 : 24,
     ash = t.hard ? 7 : 5;

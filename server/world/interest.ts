@@ -1,3 +1,4 @@
+import { heritage } from '../../src/world/heritage';
 import { huntView } from './autoHunt';
 import { animals, companionTip, grade, type AnimalRow } from '../../src/world/animals';
 import { pack, type Compact, type Frame, type Effect } from '../../src/world/protocol';
@@ -44,7 +45,7 @@ export class Interest {
               ride ?? null,
               pet ?? null,
               ride ? grade(s, ride) : 0,
-              unit.hero.journey?.story.choices[2] ?? 0,
+              heritage(unit.hero)?.keeps.includes(2) ? 2 : (unit.hero.journey?.story.choices[2] ?? 0),
             ]);
         }
       }

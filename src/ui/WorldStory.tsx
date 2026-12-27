@@ -6,7 +6,7 @@ import { Choice } from './parts/Choice';
 import type { AdventureProps } from './WorldAdventure';
 
 const tabs = ['Chuyện bến', 'Việc lặp', 'Hồi tưởng'].map((t) => ({ name: t, value: t, content: t }));
-export function WorldStory({ hero: h, frame, self, send, track }: AdventureProps) {
+export function WorldStory({ hero: h, frame, self, send, track, open }: AdventureProps) {
   const s = h.journey!.story;
   const [tab, set] = useState(s.pinned.startsWith('work') ? 'Việc lặp' : 'Chuyện bến');
   const [memory, review] = useState(-1);
@@ -165,6 +165,7 @@ export function WorldStory({ hero: h, frame, self, send, track }: AdventureProps
           <p>
             {s.marks} dấu việc · {n ? ending(s) : 'Hãy gặp bà Tầm và thắp đèn cho bến.'}
           </p>
+          {h.journey?.heritage && <Button onClick={() => open('memories')}>Bốn hồi chuông</Button>}
           {s.choices.map((chosen, i) => {
             const a = journal[i],
               index = alternative ? 1 - chosen : chosen;

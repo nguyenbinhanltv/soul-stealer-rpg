@@ -467,7 +467,7 @@ export class WorldView {
       this.camera.updateProjectionMatrix();
     }
     this.camera.updateMatrixWorld();
-    this.map.update(p, frame, dt, !!link.hero?.owned.includes('shrine'), this.camera.position, link.hero?.quests ?? []);
+    this.map.update(p, frame, dt, !!link.hero?.owned.includes('shrine'), this.camera.position, link.hero);
     const palette = this.cast.env.palette;
     this.skyLight.color.copy(palette.hemiSky);
     this.skyLight.groundColor.copy(palette.hemiGround);
@@ -497,7 +497,7 @@ export class WorldView {
         time,
         this.actors.get(link.me)?.root.position ?? p,
         local,
-        current(link.hero).pair,
+        frame.duel ? [frame.duel.blade] : frame.practice ? ['slash', 'crush'] : current(link.hero).pair,
         frame.souls,
         link.actors.values(),
       );

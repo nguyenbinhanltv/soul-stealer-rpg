@@ -1,3 +1,4 @@
+import { newHeritage, echoField, wantsEcho, memoryCommand, type Heritage } from './heritage';
 import { newSchool, type School } from './teaching';
 import { newRecord, type RecordBook } from './versus';
 import { purse, type Wallet } from './market';
@@ -49,6 +50,7 @@ export type Journey = {
   wallet?: Wallet;
   record?: RecordBook;
   school?: School;
+  heritage?: Heritage;
 };
 export function unlock(h: Hero, flags: Feature[], inherited: number) {
   if (!flags.length && !h.journey) return;
@@ -57,6 +59,7 @@ export function unlock(h: Hero, flags: Feature[], inherited: number) {
   j.features = flags;
   j.story ??= newStory();
   syncBench(h);
+  if (enabled(h, 'story')) j.heritage ??= newHeritage();
   if (['guild', 'market', 'pvp', 'teaching'].some((f) => flags.includes(f as Feature))) h.journey!.friends ??= newFriends();
   if (enabled(h, 'teaching')) h.journey!.school ??= newSchool();
   if (enabled(h, 'pvp')) h.journey!.record ??= newRecord();
@@ -72,6 +75,7 @@ export type FieldEvent = {
   source: string;
   place?: string;
   mount?: Mount;
+  winter?: boolean;
   kind: 'guard' | 'cut' | 'lure' | 'reply' | 'light' | 'temper' | 'visit';
 };
 export function fieldStep(h: Hero, e: FieldEvent) {
@@ -101,7 +105,7 @@ export function wantsField(h: Hero, e: FieldEvent) {
       )
     );
   }
-  return !!fieldStep(h, e) || (enabled(h, 'story') && relevant(h.journey!.story, e));
+  return wantsEcho(h, e) || !!fieldStep(h, e) || (enabled(h, 'story') && relevant(h.journey!.story, e));
 }
 export function applyField(h: Hero, e: FieldEvent) {
   const gate = fieldStep(h, e);
@@ -123,6 +127,8 @@ export function applyField(h: Hero, e: FieldEvent) {
     return 'Đỡ chuẩn · Đã hoàn thành bài thử rèn';
   }
   if (enabled(h, 'story')) storyField(h.journey.story, e);
+  const memory = echoField(h, e);
+  if (memory && !gate) return memory;
   if (!gate) return e.kind === 'light' ? 'Đã qua hồ' : e.kind === 'guard' ? 'Bình tâm · Đỡ chuẩn' : 'Trúc cháy · Đã hạ tre';
   const trial = h.journey.book.trials[gate.id];
   proof(h.journey.book, gate.id, trial.steps.length, 'field');
@@ -132,6 +138,7 @@ export function journeyCommand(hero: Hero, site: Site, command: string, now: num
   const j = hero.journey;
   requireRule(j?.active, 'Chưa mở tu luyện');
   const near = (point: Point, radius: number) => site.area === 'shore' && distance(site, point) <= radius;
+  if (command.startsWith('memory:')) return memoryCommand(hero, site, command.slice(7), now);
   if (enabled(hero, 'pets') && command.startsWith('pet:')) return keep(hero, site, command.slice(4));
   if (enabled(hero, 'arts') && command.startsWith('art:')) return walkArt(hero, site, command.slice(4));
   if (enabled(hero, 'gear') && command.startsWith('shop:')) return work(hero, site, command.slice(5), now);

@@ -25,6 +25,24 @@ export class Encounter implements Challenge {
   readonly boss: string;
   readonly credit = new Map<string, Work>();
   private marks: Rune[] = [];
+  private hits = new Map<string, number>();
+  private defended = new Set<string>();
+  hurt(id: string) {
+    this.hits.set(id, (this.hits.get(id) ?? 0) + 1);
+  }
+  proof() {
+    return Object.fromEntries(
+      this.earned().map((id) => [
+        id,
+        {
+          hits: this.hits.get(id) ?? 0,
+          ticks: this.zone.t - this.start,
+          solved: !!this.credit.get(id)?.solved,
+          defended: this.defended.has(id),
+        },
+      ]),
+    );
+  }
   private opened = false;
   private switchAt = 0;
   private lights = 0;
@@ -138,6 +156,15 @@ export class Encounter implements Challenge {
   }
   strike(m: Mob) {
     const z = this.zone;
+    if (this.stage === 4) {
+      for (const p of z.people.values()) {
+        if (!living(p)) continue;
+        const timed = p.anim === 'parry_1' && p.until > z.t && z.t - p.guard <= 22;
+        const escaped = p.immune > z.t && p.endDash >= z.t - HZ / 4;
+        if ((timed && threatened(m, p, true)) || (escaped && (m.target === p.id || threatened(m, p, true))))
+          this.defended.add(p.id);
+      }
+    }
     if (this.opened) return;
     if (this.stage === 0 && threatened(m, this.marks[0], true)) {
       this.record(m.target, true);
@@ -163,7 +190,7 @@ export class Encounter implements Challenge {
     for (const hit of hits) {
       if (!living(hit.from) || this.zone.t - hit.from.lastActive > 15 * HZ) continue;
       damage += hit.power;
-      this.record(hit.from.id, !!hit.support);
+      this.record(hit.from.id);
     }
     const floor = this.phase === 0 && this.stage !== 3 && this.stage !== 4 ? Math.floor(m.max * 0.5) : 0;
     if (floor && m.hp - damage <= floor) {

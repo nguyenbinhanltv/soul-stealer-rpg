@@ -156,6 +156,7 @@ export function equip(p: Fighter, h: Hero) {
 export interface Challenge {
   step(zone: Zone): void;
   strike(m: Mob): void;
+  hurt?(id: string): void;
   damage(m: Mob, hits: Hit[]): number;
   view(): import('./runs').RunView;
 }
@@ -459,6 +460,7 @@ export class Zone {
       id: p.id,
       place: camp >= 0 ? (this.area === 'shore' ? 'camp' : 'snow') + camp : undefined,
       source: this.epoch + '/' + this.area + '/' + source,
+      winter: kind === 'light' ? this.winter : undefined,
       kind,
     };
     if (wantsField(p.hero, e)) this.settlements.push({ grants: {}, field: [e] });
@@ -718,6 +720,7 @@ export class Zone {
     if (p.artState.since >= 0) p.artState.hits++;
     const circle = this.warden?.circle;
     if (circle?.untouched.includes(p.id)) circle.untouched = circle.untouched.filter((id) => id !== p.id);
+    this.challenge?.hurt?.(p.id);
     p.hp -= taken;
     p.poise = Math.max(0, p.poise - taken);
     p.recoverAt = this.t + 75;

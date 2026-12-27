@@ -11,6 +11,7 @@ import {
   type Guild,
   type GuildMember,
 } from '../../src/world/community';
+import { display, memories } from '../../src/world/heritage';
 import { enabled } from '../../src/world/journey';
 import { lot } from '../../src/world/workshop';
 import type { Hall } from './hall';
@@ -157,6 +158,18 @@ export function guildAction(tx: Hall, cmd: string) {
     staff = me.rank >= 2,
     chief = g.owner === id;
   if (chief) g.active = now;
+  if (op === 'exhibit') {
+    requireRule(tx.here(id) && !g.closing && enabled(h, 'home'), 'Về Bến Đèn để đặt kỷ vật');
+    const picked = display(h);
+    requireRule(picked !== undefined && me.display !== memories[picked][0], 'Chọn kỷ vật khác ở Bến nhà');
+    me.display = memories[picked][0];
+    return entry(g, me.name + ' góp bản trưng bày ' + me.display, now);
+  }
+  if (op === 'collect') {
+    requireRule(me.display, 'Chưa có kỷ vật ở bang');
+    delete me.display;
+    return 'Đã cất bản trưng bày';
+  }
   if (op === 'close' || op === 'cancel') {
     requireRule(chief && !g.successor, 'Cần bang chủ và không có đề cử');
     if (op === 'close') {

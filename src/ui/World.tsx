@@ -763,6 +763,9 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                         <div className="world-row">
                           <Button onClick={() => openPage('realm')}>Võ cảnh</Button>
                           {enabled(hero, 'story') && <Button onClick={() => openPage('story')}>Theo đuổi</Button>}
+                          {enabled(hero, 'story') && hero.journey?.heritage && (
+                            <Button onClick={() => openPage('memories')}>Hồi tưởng</Button>
+                          )}
                           {enabled(hero, 'auto') && <Button onClick={() => openPage('hunt')}>Tự săn</Button>}
                           {enabled(hero, 'pets') && <Button onClick={() => openPage('stable')}>Thú</Button>}
                         </div>

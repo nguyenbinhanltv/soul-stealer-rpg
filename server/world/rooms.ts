@@ -282,7 +282,10 @@ export class Rooms {
       if (!r.won && !expire && !wipe) continue;
       const earned = r.earned();
       if (r.won && !expire && earned.length)
-        this.z.settlements.push({ grants: {}, passage: { ticket: r.ticket, won: true, earned } });
+        this.z.settlements.push({
+          grants: {},
+          passage: { ticket: r.ticket, won: true, earned, ending: r.ending, proof: r.proof() },
+        });
       for (const id of [...z.people.keys()]) {
         if (!r.won || expire || !earned.includes(id))
           this.notify(id, (expire ? 'Hết giờ' : wipe ? 'Cả đội đã gục' : 'Chưa đủ công') + ' · Thử lại từ điểm lưu');

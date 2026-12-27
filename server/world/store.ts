@@ -22,6 +22,7 @@ import {
 } from './accounts';
 import { artLoot } from '../../src/world/arts';
 import { syncBench } from '../../src/world/workshop';
+import { echoLoot } from '../../src/world/heritage';
 import { storyLoot } from '../../src/world/story';
 import { applyField, enabled, wantsField, features, unlock, type Feature } from '../../src/world/journey';
 import {
@@ -524,7 +525,10 @@ export class WorldStore {
               s.hunted = 0;
               s.lamps++;
             }
-            if (enabled(h, 'story')) storyLoot(h, r);
+            if (enabled(h, 'story')) {
+              storyLoot(h, r);
+              echoLoot(h, r);
+            }
             if (enabled(h, 'arts')) artLoot(h, r);
             return grant(h, r, () => rolls.readUInt32LE((offset++ % 8) * 4) / 4294967296);
           },

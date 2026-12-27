@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { complaints, crests, notices, projects, projectGoal, ranks } from '../world/community';
+import { display, memories } from '../world/heritage';
 import { enabled } from '../world/journey';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
@@ -10,7 +11,7 @@ export function useHall(send: AdventureProps['send'], available = true) {
   }, [available]);
   return (id: string) => send('hall:' + id);
 }
-export function WorldCommunity({ hero: h, hall: v, send }: AdventureProps) {
+export function WorldCommunity({ hero: h, hall: v, send, self }: AdventureProps) {
   const act = useHall(send);
   const [tab, set] = useState('Bang hội'),
     [name, write] = useState(''),
@@ -20,7 +21,9 @@ export function WorldCommunity({ hero: h, hall: v, send }: AdventureProps) {
   const s = h.journey!.friends!,
     g = v?.guild,
     me = g?.members.find((m) => m.id === g.owner),
-    rank = s.guild?.rank ?? -1;
+    rank = s.guild?.rank ?? -1,
+    shelf = display(h),
+    own = g?.members.find((m) => m.id === self.id);
   const tabNames = [...(enabled(h, 'guild') ? ['Bang hội'] : []), 'Quanh đây', 'Riêng tư', ...(v?.staff ? ['Hỗ trợ'] : [])];
   const guild = (a: string) => act('guild:' + a);
   const safe = (a: string) => act('safe:' + a);
@@ -117,6 +120,14 @@ export function WorldCommunity({ hero: h, hall: v, send }: AdventureProps) {
                   {ranks[rank]} · Bang chủ {me?.name} · {notices[g.message]}
                 </p>
                 {g.closing && <p>Chờ giải tán · {Math.ceil((g.closing - v.at) / 3600000)} giờ</p>}
+                {enabled(h, 'home') && (
+                  <div className="world-row">
+                    {shelf !== undefined && own?.display !== memories[shelf][0] && (
+                      <Button onClick={() => guild('exhibit')}>Góp bản {memories[shelf][0]}</Button>
+                    )}
+                    {own?.display && <Button onClick={() => guild('collect')}>Cất bản trưng bày</Button>}
+                  </div>
+                )}
                 {g.stage < projects.length ? (
                   <>
                     <p className="settings__label">
@@ -147,7 +158,7 @@ export function WorldCommunity({ hero: h, hall: v, send }: AdventureProps) {
                 {g.members.map((m) => (
                   <div key={m.id}>
                     <Button onClick={() => detail(m.id === member ? '' : m.id)}>
-                      {m.name} · {ranks[m.rank]} · {m.points} điểm
+                      {m.name} · {ranks[m.rank]} · {m.points} điểm{enabled(h, 'home') && m.display ? ' · ' + m.display : ''}
                     </Button>
                     {member === m.id && (
                       <div className="world-row">

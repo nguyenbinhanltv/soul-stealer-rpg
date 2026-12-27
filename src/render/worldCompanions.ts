@@ -84,7 +84,8 @@ export class WorldCompanions {
     this.oval(ink, x, hoofY, hoofZ + 0.02 * scale, r, scale * 0.08, scale * 0.12);
     this.oval(silk, x, hoofY + 0.13 * scale, hoofZ, r * 0.8, scale * 0.065, r * 0.8);
   }
-  private ride(deer: boolean, t: number, rank: number, red: boolean) {
+  private ride(deer: boolean, t: number, rank: number, trim: number) {
+    const red = trim > 0;
     const coat = deer ? 0xc3c1bb : 0x784436,
       underside = deer ? 0x9e9e99 : 0x54292b;
     const cloth = rank >= 2 ? (red ? vermilion : 0x348079) : 0x41313c;
@@ -101,6 +102,22 @@ export class WorldCompanions {
     this.oval(ink, 0, head - 0.19, 1.33, 0.145, 0.115, 0.12);
     this.oval(cloth, 0, y + 0.27, -0.18, 0.401, 0.18, 0.5);
     this.oval(ink, 0, y + 0.365, -0.105, 0.336, 0.135, 0.375);
+    if (trim === 2)
+      for (const side of [-1, 1]) {
+        const x = side * 0.395;
+        this.oval(gold, x, y + 0.22, -0.17, 0.05, 0.056, 0.056);
+        for (let i = 0; i < 3; i++)
+          this.joint(
+            vermilion,
+            x,
+            y + 0.18,
+            -0.17,
+            side * 0.423,
+            y - 0.12,
+            -0.18 - i * 0.05 + Math.cos(t * 5) * 0.04,
+            0.029,
+          );
+      }
     const swish = Math.sin(t * 2.8) * 0.09;
     this.joint(deer ? silk : ink, 0, y + 0.14, -0.71, swish, y - (deer ? 0.14 : 0.48), -0.99, 0.125);
     if (!deer) this.joint(ink, swish, y - 0.4, -0.98, swish * 1.9, y - 0.76, -1.12, 0.085);
@@ -168,7 +185,7 @@ export class WorldCompanions {
     this.baseY = body.model.position.y;
     this.lift = T.MathUtils.clamp(this.lift + (mount ? 1 : -1) * dt * 5, 0, 1);
     if (mount || this.lift > 0) {
-      const saddle = mount ? this.ride(mount === 'deer', time, row![3], !!row![4]) : 1.47;
+      const saddle = mount ? this.ride(mount === 'deer', time, row![3], row![4]) : 1.47;
       const f = this.lift;
       body.model.position.y = this.baseY + (saddle - 0.91) * f;
       for (const s of [-1, 1]) {

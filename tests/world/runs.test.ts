@@ -65,6 +65,9 @@ for (let i = 0; i < 5; i++)
       true,
     );
     expect(r.earned()).toEqual(['0']);
+    expect(r.proof()['0'].ticks).toBe(z.t);
+    if (i <= 1) expect(r.proof()['0'].solved).toBe(true);
+    if (i === 4) expect(r.proof()['0'].defended).toBe(true);
     expect(z.settlements).toHaveLength(0);
   });
 for (let i = 0; i < 5; i++)
