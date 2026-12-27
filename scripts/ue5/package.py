@@ -137,6 +137,8 @@ def main():
     if not (args.package or args.editor):
         print(f'{args.target} SDK verified. No build requested.')
         return
+    if args.package and args.target == 'Mac':
+        run('interface', 'node', 'scripts/ue5/interface.mjs', '--install')
     limit = [f'-MaxParallelActions={args.jobs}'] if args.jobs else []
     run('editor', build, 'HonKiemEditor', HOSTS[host][0], 'Development', project, '-NoHotReload', *limit)
     if args.editor:
