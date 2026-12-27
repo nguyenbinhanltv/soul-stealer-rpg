@@ -155,6 +155,7 @@ def main():
             ('myriad', 'PondMyriad', ['Data/Steel.json', 'Phantom.uasset', 'SwordLight.uasset',
                                        'Steel/pieces/StaticMeshes/blade_one_piece_0.uasset',
                                        'Steel/pieces/StaticMeshes/blade_one_piece_1.uasset']),
+            ('forge', 'PondForge', ['OneAtlas.uasset', 'PondGreat.uasset', 'M_Silver.uasset', 'M_Bronze.uasset']),
             ('flame', 'PondFlame', ['Fire.uasset']),
             ('lotus', 'PondLotus', ['Data/Lotus.json', 'GiftSigns.uasset', 'Petal.uasset', 'Seal.uasset', 'Sign.uasset']),
             ('wisp', 'PondWisp', ['Data/Wisp.json', 'Surface/PondShade.uasset']),
