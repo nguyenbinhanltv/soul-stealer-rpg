@@ -198,7 +198,8 @@ void APondScene::BeginPlay()
 {
     Super::BeginPlay();
 #if !UE_BUILD_SHIPPING
-    bRoundCapture = FParse::Param(FCommandLine::Get(), TEXT("HonKiemRoundCapture"));
+    bWaveCapture = FParse::Param(FCommandLine::Get(), TEXT("HonKiemWaveCapture"));
+    bRoundCapture = bWaveCapture || FParse::Param(FCommandLine::Get(), TEXT("HonKiemRoundCapture"));
 #endif
     bCapture = bRoundCapture || FParse::Param(FCommandLine::Get(), TEXT("HonKiemControlsCapture")) ||
                FParse::Param(FCommandLine::Get(), TEXT("HonKiemPondCapture")) ||

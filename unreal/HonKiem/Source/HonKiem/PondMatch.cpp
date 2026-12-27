@@ -59,7 +59,13 @@ void FPondMatch::ResetInput()
 
 bool FPondMatch::Start(bool Automatic)
 {
-    Round.Restart(12345, {-1.8, 5}, {2.4, 6.5}, Automatic);
+    if (FirstWave)
+    {
+        Session = hk::SpringRun(12345);
+        Round.Hero.AutoSlash = Automatic;
+    }
+    else Round.Restart(12345, {-1.8, 5}, {2.4, 6.5}, Automatic);
+    Feeling = {};
     Lens = {};
     Frame = {};
     Clock = {};
@@ -90,7 +96,15 @@ void FPondMatch::AdvanceStep(hk::Input Command, int32 Batch)
         for (auto& View : Views)
             for (const auto& Foe : Round.Foes)
                 if (Foe.Id == View.Id) View.Previous = Position(Foe.Pose, Foe.Y);
-    Round.Step(Command);
+    if (FirstWave)
+    {
+        Session.Step(Command);
+        Feeling.Advance(Clock, Round.Events);
+        // End this isolated challenge on the actual web wave-clear tick.
+        // Never simulate the second wave or grant a score to the ladder.
+        if (Session.Wave > 1) Round.State = hk::RoundState::Victory;
+    }
+    else Round.Step(Command);
     for (const auto& Event : Round.Events)
     {
         FVector At = Position(Round.Hero.Pose);
@@ -120,10 +134,15 @@ bool FPondMatch::Advance(double Dt, double NowMs, bool Demo)
     Frame = Clock.Advance(Dt, Round.FoeTime, [&]() {
         const int32 Next = Round.Tick + 1;
         if (Demo && (Next == 42 || Next == 49)) Keys.Press(hk::Volley, {}, NowMs);
-        AdvanceStep(Keys.Sample(Axis, Held, NowMs), Batch++);
+        auto Command = Keys.Sample(Axis, Held, NowMs);
+#if !UE_BUILD_SHIPPING
+        if (FirstWave && Tape.IsValidIndex(Round.Tick)) Command = Tape[Round.Tick];
+#endif
+        AdvanceStep(Command, Batch++);
         return Round.State == hk::RoundState::Playing;
     });
-    for (const auto& Cue : Cues) ApplyPause(Clock, Cue.Event);
+    if (!FirstWave)
+        for (const auto& Cue : Cues) ApplyPause(Clock, Cue.Event);
     const double DrawDt = FMath::Max(0.0, Frame.SimDt() + (Frame.Alpha - LastAlpha) * hk::TickSeconds);
     LastAlpha = Frame.Alpha;
     return DrawBlades(DrawDt) && DrawHero(DrawDt) && DrawHusks();

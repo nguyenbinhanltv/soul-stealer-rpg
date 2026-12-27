@@ -1,6 +1,16 @@
 #include "PondController.h"
 #include "PondMatch.h"
 
+void APondController::ChangeMode(FPondMatch& Game)
+{
+    if (!Game.Intro && Game.Round.State == hk::RoundState::Playing) return;
+    ResetControls();
+    Game.FirstWave = !Game.FirstWave;
+    if (!Game.Start(Game.Round.Hero.AutoSlash))
+        UE_LOG(LogTemp, Error, TEXT("Pond mode reset failed"));
+    Game.Paused = Game.Intro = true;
+}
+
 void APondController::ContinueGame(FPondMatch& Game)
 {
     ResetControls();
@@ -19,7 +29,9 @@ bool APondController::MenuPress(FPondMatch& Game, FVector2D At)
     const bool Live = Game.Round.State == hk::RoundState::Playing;
     if (Game.Paused || !Live)
     {
-        if (UI.MainButton(At, Live) && (Live || Game.EndSeconds > 0.45)) ContinueGame(Game);
+        if ((Game.Intro || (!Live && Game.EndSeconds > 0.45)) &&
+            UI.Box(At, UI.Middle, UI.MenuTop - 53 * UI.Unit, 228, 24)) ChangeMode(Game);
+        else if (UI.MainButton(At, Live) && (Live || Game.EndSeconds > 0.45)) ContinueGame(Game);
         else if (Live && UI.Box(At, UI.Middle, UI.MenuTop + 251 * UI.Unit, 162, 32))
         {
             Game.Precise = !Game.Precise;

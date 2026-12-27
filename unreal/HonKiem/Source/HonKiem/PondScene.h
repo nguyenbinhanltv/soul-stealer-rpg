@@ -67,7 +67,10 @@ private:
     bool bPreparing = false;
     int32 StableFrames = 0;
     double WarmStart = 0;
+    bool bWaveCapture = false;
     bool bRoundCapture = false;
+    bool LoadWaveTape();
+    void CheckWave();
     int32 TestRound = 0;
     int32 SavedTick = 0;
     TSharedPtr<FPondPose> HeroPose;

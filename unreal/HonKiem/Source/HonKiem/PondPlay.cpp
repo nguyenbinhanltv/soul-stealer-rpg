@@ -112,6 +112,9 @@ bool APondScene::SetupMatch(const TSharedPtr<FJsonObject>& Objects)
     if (FParse::Param(FCommandLine::Get(), TEXT("HonKiemTouchPreview"))) NewMatch->Touch.Visible = true;
 #endif
     Match = NewMatch;
+#if !UE_BUILD_SHIPPING
+    if (bWaveCapture) return LoadWaveTape();
+#endif
     return true;
 }
 
@@ -129,7 +132,7 @@ void APondScene::RunMatch(double Dt)
         if (bRoundCapture || Metrics) FPlatformMisc::RequestExitWithStatus(false, 1);
     };
 #if !UE_BUILD_SHIPPING
-    if (bRoundCapture && TestRound == 0 && Match->Round.Tick == 0 && Frames == 90)
+    if (bRoundCapture && !bWaveCapture && TestRound == 0 && Match->Round.Tick == 0 && Frames == 90)
     {
         Match->Paused = Match->Intro = true;
         FScreenshotRequest::RequestScreenshot(TEXT("PondIntro.png"), true, true);
@@ -142,7 +145,7 @@ void APondScene::RunMatch(double Dt)
     }
 #endif
     const double Elapsed = bRoundCapture ? hk::TickSeconds : Dt;
-    bool Demo = bRoundCapture && TestRound != 1;
+    bool Demo = bRoundCapture && !bWaveCapture && TestRound != 1;
 #if !UE_BUILD_SHIPPING
     if (Metrics) Demo = Metrics->Automatic();
 #endif
@@ -173,6 +176,7 @@ void APondScene::RunMatch(double Dt)
         }
         return;
     }
+    if (bWaveCapture) return CheckWave();
     if (!bRoundCapture) return;
     const auto& Sim = Match->Round;
     if (Frames > 4000 || Sim.Tick > 1500) return Fail();

@@ -4,7 +4,8 @@
 #include "PondLens.h"
 #include "PondRoninMotion.h"
 #include "PondTouch.h"
-#include "Sim/PondRound.h"
+#include "Sim/SpringRun.h"
+#include "Sim/PondFeeling.h"
 #include "Sim/PondDisplay.h"
 
 class FPondPose;
@@ -32,7 +33,13 @@ struct FPondSignal
 class FPondMatch
 {
 public:
-    hk::PondRound Round;
+    hk::SpringRun Session{12345};
+    hk::PondRound& Round = Session.Combat;
+    hk::PondFeeling Feeling;
+    bool FirstWave = false;
+#if !UE_BUILD_SHIPPING
+    TArray<hk::Input> Tape;
+#endif
     FPondLens Lens;
     double DisplayAspect = 16.0 / 9.0;
     hk::CombatClock Clock;

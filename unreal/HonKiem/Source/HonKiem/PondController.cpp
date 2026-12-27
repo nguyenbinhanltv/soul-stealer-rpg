@@ -16,6 +16,7 @@ hk::Key ButtonFor(FKey Key)
         Key == EKeys::Gamepad_FaceButton_Bottom) return hk::Dash;
     if (Key == EKeys::E || Key == EKeys::K || Key == EKeys::RightMouseButton ||
         Key == EKeys::Gamepad_RightShoulder || Key == EKeys::Gamepad_RightTriggerAxis) return hk::Volley;
+    if (Key == EKeys::R || Key == EKeys::L || Key == EKeys::Gamepad_FaceButton_Top) return hk::Wheel;
     if (Key == EKeys::Q || Key == EKeys::Gamepad_LeftShoulder) return hk::CycleTarget;
     if (Key == EKeys::F || Key == EKeys::Gamepad_RightThumbstick) return hk::ToggleAuto;
     return static_cast<hk::Key>(0);
@@ -102,6 +103,13 @@ bool APondController::InputKey(const FInputKeyEventArgs& Params)
         Params.Event == IE_Pressed || Params.Event == IE_DoubleClick;
     if (Press && !Down.Contains(Key))
     {
+        if ((Key == EKeys::M || Key == EKeys::Gamepad_Special_Left) &&
+            (Game->Intro || Game->Round.State != hk::RoundState::Playing))
+        {
+            ChangeMode(*Game);
+            Down.Add(Key);
+            return true;
+        }
         if (Key == EKeys::LeftMouseButton)
         {
             float X, Y;
