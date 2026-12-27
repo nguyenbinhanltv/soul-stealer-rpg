@@ -63,7 +63,8 @@ export function training(seed, spawn, auto, armed, previousId = 0) {
       advanceWarnings(w);
     }
     updatePlayer(w, { ...IDLE, moveX: x / 99, moveZ: z / 99, slash: !!(buttons & 1),
-      dash: !!(buttons & 2), dashHeld: !!(buttons & 4), volley: !!(buttons & 8), toggleAuto: !!(buttons & 512), preciseDash: !!(buttons & 1024) });
+      dash: !!(buttons & 2), dashHeld: !!(buttons & 4), volley: !!(buttons & 8), volleyHeld: !!(buttons & 16),
+      formation: !!(buttons & 128), toggleAuto: !!(buttons & 512), preciseDash: !!(buttons & 1024) });
     if (advance) updateEnemies(w);
     const dead = s.phase === 'dead';
     if (!dead) {

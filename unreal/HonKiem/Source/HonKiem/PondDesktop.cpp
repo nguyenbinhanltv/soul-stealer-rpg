@@ -275,6 +275,8 @@ void FPondDesktop::Announce(const FPondMatch& Match)
                         Tier = B.Tier;
                     }
             break;
+        case PondCue::BladeReturn: Type = TEXT("returned"); break;
+        case PondCue::FormationChanged: Type = TEXT("formation"); Value = int32(E.Value); break;
         case PondCue::Windup: Type = TEXT("claw"); break;
         case PondCue::VolleyLaunch:
             if (Match.Round.Pair && Match.Round.Pair->Blades.size() >= 2) Type = TEXT("volley");

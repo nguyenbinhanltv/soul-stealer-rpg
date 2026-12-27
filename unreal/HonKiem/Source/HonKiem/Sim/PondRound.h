@@ -16,10 +16,11 @@ enum class PondCue
     Still, Collected, Died, Won, Tossed, Landed, Collision, Sheathe, Lock,
     VolleyLaunch, BladeLaunch, BladeImpact, RecallStart, BladeReturn, Counter, AutoSlash, Sheathed, RunStart, WaveStart, Spawn, GaugeFull, EdgeFull, BladeGained, BladeMerged, GroundImpact, RecallCleave, Crescent, WheelReady, WheelForm, WheelTurn, WheelRelease,
     WaveClear, Offer, Blessing, BambooRise, BoltWindup, BoltAttack, Shoot, BoltEnd, Turned, ReturnEnd, RankUp, IntentReady, RideStart, RideEnd,
-    Ordeal, Skyfall, Heal, OrdealPassed, Toll, TollReady, BambooCut, BambooFall, BambooSpring, Thunder
+    Ordeal, Skyfall, Heal, OrdealPassed, Toll, TollReady, BambooCut, BambooFall, BambooSpring, Thunder,
+    FormationChanged, BellRing, BellReady
 };
 
-enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall, Crush, Cleave, Crescent, WheelCut, Deflect, Ride, Bamboo, Gale, Thunder };
+enum class HitSource { Katana, Parry, Hurl, Slash, Pierce, Recall, Crush, Cleave, Crescent, WheelCut, Deflect, Ride, Bamboo, Gale, Thunder, BellHit };
 
 struct PondEvent
 {
@@ -285,6 +286,15 @@ struct PondRound
         }
         if (Safe || Hero.Invulnerable > 0) return;
         const double Gap = Length(X, Z);
+        if (Pair && Pair->Ringed() && Pair->Fan.Rest <= 0)
+        {
+            Pair->Fan.Rest = 12;
+            Pair->Fan.Spent = true;
+            Hero.Invulnerable = std::max(Hero.Invulnerable, 0.35);
+            Pair->Blocked = Gap > 0 ? Direction{X / Gap, Z / Gap} :
+                                      Direction{-exact::Sin(Hero.Facing), -exact::Cos(Hero.Facing)};
+            return;
+        }
         const double Taken = std::min(Spare ? std::max(0.0, Health - 1) : Health, std::max(1.0, exact::Round(Damage * (1 - 0.05 * Gifts.Levels[SpringOffer::Bones]))));
         Health -= Taken;
         DamageTaken += Taken;
@@ -621,6 +631,30 @@ struct PondRound
         }
     }
 
+    void UpdateFan(PondVolley& V)
+    {
+        V.Fan.Advance(Hero);
+        if (V.Fan.Close(V.Ringed())) Events.push_back({PondCue::BellReady});
+        if (!V.Blocked) return;
+        const auto Dir = *V.Blocked;
+        V.Blocked.reset();
+        Events.push_back({PondCue::BellRing, V.Swell(Hero.Pose, Dir)});
+        auto& E = Events.back();
+        E.X = Hero.Pose.X;
+        E.Z = Hero.Pose.Z;
+        E.DirX = Dir.X;
+        E.DirZ = Dir.Z;
+        E.Radius = 3.2;
+        const double Damage = 24 * Power();
+        for (auto& Foe : Foes)
+        {
+            const double X = Foe.Pose.X - Hero.Pose.X, Z = Foe.Pose.Z - Hero.Pose.Z, Size = Length(X, Z);
+            if (!Foe.Target().Hittable || Size - Foe.Radius > 3.2) continue;
+            Hit(Foe, {Foe.Id, Size > 0 ? X / Size : 0, Size > 0 ? Z / Size : 1,
+                      Damage, 10, 0.6, false, false}, HitSource::BellHit);
+        }
+    }
+
     void Step(const Input& Command, bool Fighting = true, int Number = 1)
     {
         Events.clear();
@@ -648,6 +682,12 @@ struct PondRound
             if (Targets[I].Id == Target.Id) Stats.Locked = &Targets[I];
         }
         if (Command.Down(ToggleAuto)) Events.push_back({PondCue::AutoSlash, 0, double(!Hero.AutoSlash)});
+        if (Pair && Command.Down(Formation))
+        {
+            Pair->Fan.Change();
+            Events.push_back({PondCue::FormationChanged, 0, double(Pair->Fan.Current)});
+        }
+        if (Pair && Pair->Fan.Current == SwordFan::Layout::Geese) Stats.RunSpeed = 1.1;
         const auto Origin = Hero.Pose;
         const bool Winding = Hero.Act == Action::Slash && !Hero.Sword.Landed;
         const bool Charged = Arsenal.Edge == 12 && Hero.Act == Action::Slash &&
@@ -784,7 +824,7 @@ struct PondRound
         if (Pair)
         {
             Pair->Ride.Watch(Hero, Pair->Blades);
-            Pair->Fan.Advance(Hero);
+            UpdateFan(*Pair);
             auto& Hub = Pair->Hub;
             bool ReleaseNow = false;
             if (Pair->Phase == PairPhase::Ready && Hero.Act != Action::Dash)

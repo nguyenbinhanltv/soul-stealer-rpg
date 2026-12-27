@@ -14,7 +14,7 @@ def check(log):
                                  for ok, w, h, error in shots):
         raise ValueError('Missing title, settings, sandbox, playing or paused capture')
     labels = re.findall(r'Pond UI focus (.+)', log)
-    if [s.strip().casefold() for s in labels] != ['hồn kiếm', 'settings', 'sandbox', 'wave 1', 'paused']:
+    if [s.strip().casefold() for s in labels] != ['hồn kiếm', 'settings', 'sandbox', 'wave 1', 'formation bell', 'paused']:
         raise ValueError(f'Unexpected UI labels {labels}')
     commands = re.findall(r'Pond UI command (\w+) tick \d+', log)
     required = ['ready', 'begin', 'auto', 'resume', 'pause', 'restart', 'title', 'practice', 'pointer', 'pointer', 'title']

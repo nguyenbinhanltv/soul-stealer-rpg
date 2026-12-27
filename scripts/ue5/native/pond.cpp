@@ -48,7 +48,8 @@ static void Snapshot(const PondRound& R)
     if (R.Pair)
     {
         const auto& V = *R.Pair;
-        Fields(V.Time, int(V.Phase), V.Buffer, V.Age, V.Wanted, V.Cooldown, V.Fan.Yaw, V.Fan.Rate, V.Fan.Fold, V.Blades.size());
+        Fields(V.Time, int(V.Phase), V.Buffer, V.Age, V.Wanted, V.Cooldown, V.Fan.Yaw, V.Fan.Rate, V.Fan.Fold,
+               int(V.Fan.Current), int(V.Fan.Before), V.Fan.Elapsed, V.Fan.Turn, V.Fan.Rest, V.Fan.Spent, V.Blades.size());
         for (const auto& B : V.Blades)
         {
             const auto& Place = B.Pose.Place;

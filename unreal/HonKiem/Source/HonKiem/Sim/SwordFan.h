@@ -17,7 +17,7 @@ struct SwordPose
     double Roll = 0;
 };
 
-// Peacock formation, including a fractional meeting slot for a merge. Keep the same yaw spring and slot axes as fan.ts.
+// Shared yaw spring, formation change and fractional meeting slots from fan.ts and places.ts.
 struct SwordFan
 {
     double Yaw = 0, Rate = 0, Fold = 0;
@@ -29,7 +29,79 @@ struct SwordFan
         Fold += ((Hero.Act == Action::Dash || Hero.Act == Action::Ride ? 1 : 0) - Fold) * (1 - exact::Exp(-12 * TickSeconds));
     }
 
-    SwordPose Home(const Body& Hero, double Slot, double Time, int Count = 2, double Raise = 0) const
+    enum class Layout { Peacock, BellRing, Geese };
+    Layout Current = Layout::Peacock, Before = Layout::Peacock;
+    double Elapsed = 1, Turn = 0, Rest = 1.5;
+    bool Spent = false;
+
+    void Change()
+    {
+        Before = Current;
+        Current = Layout((int(Current) + 1) % 3);
+        Elapsed = 0;
+    }
+
+    bool Close(bool Ringed)
+    {
+        Elapsed += TickSeconds;
+        Turn += 0.8 * TickSeconds;
+        Rest = std::max(CountDown(Rest), Ringed ? 0. : 1.5);
+        if (Rest > 0 || !Spent) return false;
+        Spent = false;
+        return true;
+    }
+
+    double RingAngle(double Slot, int Count) const { return Turn + Slot * (2 * exact::Pi) / Count; }
+
+    double Midpoint(int Slot, int Partner, int Count) const
+    {
+        const double Mid = (Slot + Partner) * 0.5;
+        return Current == Layout::BellRing && std::abs(Slot - Partner) > Count / 2. ? Mid + Count / 2. : Mid;
+    }
+
+    SwordPose Place(Layout Kind, const Body& Hero, double Slot, double Time, int Count, double Raise) const
+    {
+        if (Kind == Layout::Peacock) return Peacock(Hero, Slot, Time, Count, Raise);
+        if (Kind == Layout::BellRing)
+        {
+            const double Angle = RingAngle(Slot, Count);
+            const double X = exact::Sin(Angle), Z = exact::Cos(Angle);
+            const double Radius = 0.98 * (1 - 0.3 * Fold);
+            const double Lean = 0.62 + 0.05 * exact::Sin(Time * 1.7 + Slot * 2.1);
+            return {{Hero.X + X * Radius, 1.95 + Raise * 0.8, Hero.Z + Z * Radius},
+                    {X * exact::Sin(Lean), -exact::Cos(Lean), Z * exact::Sin(Lean)}};
+        }
+        const double FX = exact::Sin(Yaw), FZ = exact::Cos(Yaw);
+        const double Wing = (Count - 1) / 2. - Slot, Step = std::abs(Wing);
+        const double Spread = std::min(1., Step * 2), Back = 1.22 + 0.4 * ((Count - 1) / 2. - Step);
+        const double Swept = Back + (exact::Pi * 0.94 - Back) * std::max(1 - Spread, 0.55 * Fold);
+        const double Angle = Wing < 0 ? -Swept : Swept;
+        const double Ahead = exact::Cos(Angle), Aside = exact::Sin(Angle);
+        const double X = FX * Ahead + FZ * Aside, Z = FZ * Ahead - FX * Aside;
+        const double Slope = 0.2 * (1 - 0.6 * Fold) + 0.09 * exact::Sin(Time * 2.3 - Step * 0.8) + Raise * 0.7;
+        const double Height = std::min(Slope, 0.95), Level = std::sqrt(1 - Height * Height);
+        return {{Hero.X - FX * 0.22 + X * 0.36, 1.4 + 0.3 * Slope, Hero.Z - FZ * 0.22 + Z * 0.36},
+                {X * Level, Height, Z * Level}};
+    }
+
+    SwordPose Home(const Body& Hero, double Slot, double Time, int Count = 2, double Raise = 0, int Original = -1) const
+    {
+        auto Goal = Place(Current, Hero, Slot, Time, Count, Raise);
+        const double T = (Elapsed - 0.035 * (Original < 0 ? Slot : Original)) / 0.42;
+        if (T >= 1 || Before == Current) return Goal;
+        const auto Old = Place(Before, Hero, Slot, Time, Count, Raise);
+        const double U = std::clamp(T, 0., 1.), There = U * U * (3 - 2 * U);
+        const auto Blend = [There](const Point3& From, const Point3& To) {
+            return Point3{From.X + (To.X - From.X) * There, From.Y + (To.Y - From.Y) * There,
+                          From.Z + (To.Z - From.Z) * There};
+        };
+        Goal.Place = Blend(Old.Place, Goal.Place);
+        Goal.Place.Y += 0.4 * 4 * There * (1 - There);
+        Goal.Axis = Blend(Old.Axis, Goal.Axis);
+        return Goal;
+    }
+
+    SwordPose Peacock(const Body& Hero, double Slot, double Time, int Count = 2, double Raise = 0) const
     {
         const double FX = exact::Sin(Yaw), FZ = exact::Cos(Yaw);
         const double Breath = exact::Sin(Time * 1.55 + Slot * 0.7);
@@ -111,8 +183,8 @@ struct FlyingSword
 
     void Follow(const SwordFan& Fan, const Body& Hero, double Time, int Count = 2, int Partner = -1)
     {
-        const double At = Partner < 0 ? Slot : (Slot + Partner) * 0.5;
-        const auto Goal = Fan.Home(Hero, At, Time, Count, Partner < 0 ? 0 : 0.3);
+        const double At = Partner < 0 ? Slot : Fan.Midpoint(Slot, Partner, Count);
+        const auto Goal = Fan.Home(Hero, At, Time, Count, Partner < 0 ? 0 : 0.3, Slot);
         Spring(Goal.Place, 15, 0.6, Hero.VX * 0.5, Hero.VZ * 0.5);
         PointAt({Goal.Axis.X + (Pose.Place.X - Goal.Place.X) * 0.6,
                  Goal.Axis.Y + (Pose.Place.Y - Goal.Place.Y) * 0.6,
