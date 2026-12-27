@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import forge
 import myriad
 import pieces
 import stage
@@ -41,3 +42,11 @@ class PiecesTests(unittest.TestCase):
                 self.assertIn('Texture2DSample(Field, FieldSampler,', code)
                 self.assertNotIn('texture2D(', code)
                 self.assertNotIn('gl_FragColor', code)
+
+    def test_engraved_steel_uses_tip_to_grip_span(self):
+        spec = forge.recipe()
+        self.assertEqual(spec['assets'][0]['sha256'], myriad.SWORD)
+        self.assertEqual(spec['span'], [143.00537109375, -179.1015625])
+        self.assertEqual(set(spec['surfaces']), {'M_Silver', 'M_Bronze'})
+        self.assertEqual(spec['surfaces']['M_Silver']['params']['Metal'], 1)
+        self.assertAlmostEqual(spec['surfaces']['M_Bronze']['params']['Metal'], 179 / 255)

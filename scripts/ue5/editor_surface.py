@@ -63,7 +63,7 @@ def master(name, code, noise, span, atlas=None, *, root=ROOT):
         pigment = product(pigment, texel, -1000, -1600)
 
     position = node('WorldPosition', -1500, -1100)
-    if name == 'PondShade':
+    if name in ('PondShade', 'PondGreat'):
         material.set_editor_property('blend_mode', u.BlendMode.BLEND_MASKED)
         material.set_editor_property('opacity_mask_clip_value', .5)
         # The web mixes the sampled noise with pre-skin height, so death
@@ -90,10 +90,17 @@ return lerp(grain, saturate(Height), 0.7) + 0.12 - Gone * 1.2;
                                             Flash=0, Flame=(0, 0, 0), Aura=(0, 0, 0)).items()):
         inputs[key] = param(key, default, -300 + i * 175)
     rough = param('Rough', .9, 1200)
-    if name == 'PondSteel':
+    if name in ('PondSteel', 'PondGreat'):
         require(atlas, 'missing steel atlas')
         steel = Path(__file__).with_name('pond-steel.ush').read_text(encoding='utf-8')
         require(code.count('return lit +') == 1, 'steel insertion')
+        if name == 'PondGreat':
+            # The time-varying glint is disabled in GreatSword.show.
+            steel = steel.replace('-0.25 + 1.5 * fmod(BladeTime, 5.5) / 0.9', '-1.0')
+            require('float gleam = -1.0;' in steel, 'fixed gleam')
+            steel += '\nlit += Heat * (0.4 + 0.6 * f * f);'
+            inputs['Heat'] = param('Heat', (0, 0, 0), -4200)
+            code = code.replace('3.2 * (1.0 - smoothstep', '4.0 * (1.0 - smoothstep')
         code = code.replace('return lit +', steel + '\nreturn lit +')
         rest = node('VertexInterpolator', -1000, -3400)
         require(M.connect_material_expressions(node('PreSkinnedPosition', -1500, -3400), '', rest, 'VS'),

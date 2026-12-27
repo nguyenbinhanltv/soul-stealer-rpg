@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 
 const folder = process.argv[2];
 const id = process.argv[3] ?? 'ronin';
-assert(['ronin', 'blades', 'brush'].includes(id));
+assert(['ronin', 'blades', 'brush', 'onesword'].includes(id));
 const bytes = readFileSync(join(folder, 'Input', id + '.glb'));
 const recipe = JSON.parse(readFileSync(join(folder, 'recipe.json'), 'utf8'));
 const sha256 = (buffer) => createHash('sha256').update(buffer).digest('hex');
@@ -57,8 +57,8 @@ function convert() {
 }
 const { png, pixels, rgba } = convert();
 assert.ok(pixels.length && pixels.equals(rgba), 'RGBA differs after conversion');
-if (id === 'brush') {
-  writeFileSync(join(folder, 'Derived', 'BladeBrush.png'), png, { flag: 'wx' });
+if (id === 'brush' || id === 'onesword') {
+  writeFileSync(join(folder, 'Derived', id === 'brush' ? 'BladeBrush.png' : 'OneAtlas.png'), png, { flag: 'wx' });
   console.log(JSON.stringify({ pixelCount: rgba.length / 4, pixels: sha256(rgba) }));
   process.exit(0);
 }
