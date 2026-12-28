@@ -1,5 +1,5 @@
 /** The blade fan, with dash and volley readiness on either side. */
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { PadButton } from '../../engine/gamepad';
 import { BLADES, FORMATIONS, ISSEN, LAST, MAX_BLADES, MAX_TIER, MYRIAD, RELICS, WHEEL } from '../../game/config';
 import type { BladePhase, VolleyState } from '../../game/types';
@@ -32,9 +32,11 @@ interface SlotProps {
   index: number;
   /** It undoes the enemy in sight. */
   answers: boolean;
+  /** Drawn and read out instead of the blade. */
+  mark?: { glyph: ReactNode; name: string };
 }
 
-export function Slot({ blade, index, answers }: SlotProps) {
+export function Slot({ blade, index, answers, mark }: SlotProps) {
   const position = { '--slot': index } as CSSProperties;
   if (!blade) {
     return (
@@ -49,13 +51,18 @@ export function Slot({ blade, index, answers }: SlotProps) {
     <li className={`slot slot--${place}`} data-awake={awake} style={position}>
       {/* Keyed by tier as well, so a merge draws the blade in again. */}
       <span key={`${blade.id}-${blade.tier}`} className="slot__blade">
-        <BladeGlyph archetype={blade.archetype} tier={blade.tier} />
+        {mark?.glyph ?? <BladeGlyph archetype={blade.archetype} tier={blade.tier} />}
       </span>
       {answers && <i className="slot__star" />}
       <span className="slot__tier display" aria-hidden="true">
         {roman(blade.tier)}
       </span>
-      <span className="sr-only">
+      {mark && (
+        <span className="sr-only" lang="vi">
+          {mark.name} · bậc {blade.tier}
+        </span>
+      )}
+      <span className="sr-only" hidden={!!mark}>
         <span lang="vi">{BLADES[blade.archetype].name}</span>, tier {blade.tier}, {PLACE_TEXT[place]}
         {awake && (
           <>

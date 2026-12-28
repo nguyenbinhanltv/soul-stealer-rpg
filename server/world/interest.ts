@@ -58,7 +58,7 @@ export class Interest {
       if (zone.spectators.has(unit.id)) packed[11] = 0;
       if (full || !old || packed.some((v, i) => v !== old[i])) {
         const slot = this.slots.get(unit.id) ?? this.cursor++;
-        if (!old || old[6] !== packed[6] || old[10] !== packed[10] || old[9] !== packed[9] || old[13] !== packed[13]) {
+        if (!old || old[6] !== packed[6] || old[10] !== packed[10] || old[9] !== packed[9] || old[13] !== packed[13] || old[14] !== packed[14]) {
           this.slots.set(unit.id, slot);
           slots.push(slot);
           actors.push(packed);

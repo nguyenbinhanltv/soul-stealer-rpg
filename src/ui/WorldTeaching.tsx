@@ -1,3 +1,4 @@
+import { voiceOf } from '../world/voice';
 import { useState } from 'react';
 import { canTeach, forms, school, tasks, cues, loan, validLesson } from '../world/teaching';
 import { distance, places } from '../world/shore';
@@ -14,6 +15,7 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall }: Adven
     [pick, select] = useState('0'),
     [tip, setTip] = useState('0');
   const chat = useHall(send, !!s && !f.practice && !!hero.linked);
+  const v = voiceOf(hero);
   if (!s) return <p>Truyền dạy đang tạm nghỉ.</p>;
   const here = f.area === 'shore' && distance(self, places.dummy) <= 3;
   const act = (cmd: string) => chat('teach:' + cmd);
@@ -23,7 +25,7 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall }: Adven
     here ? (
       <>
         <Button primary onClick={() => send('study:' + choice)}>
-          Mượn kiếm và tập
+          {v('Mượn kiếm và tập')}
         </Button>
         <Button onClick={() => send('study:show:' + (choice === 'letter' ? choice : choice + ':' + tip))}>
           Xem {by} diễn
@@ -36,8 +38,8 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall }: Adven
     <>
       {(i === 3 ? [0, 1, 2] : [i]).map((step) => (
         <div key={step}>
-          <p className="settings__label">{tasks[step]}</p>
-          <p>{cues[step][t]}</p>
+          <p className="settings__label">{v(tasks[step])}</p>
+          <p>{v(cues[step][t])}</p>
         </div>
       ))}
     </>
@@ -46,7 +48,7 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall }: Adven
     <Choice
       label="Chọn bài"
       className="choice--words"
-      options={forms.map((name, i) => ({ value: String(i), name, content: name }))}
+      options={forms.map(v).map((name, i) => ({ value: String(i), name, content: name }))}
       value={pick}
       onChange={select}
     />
@@ -70,7 +72,7 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall }: Adven
         onChange={set}
       />
       <p>
-        Bộ mượn · {loan} · {s.inscriptions.length}/4 nét đề
+        Bộ mượn · {v(loan)} · {s.inscriptions.length}/4 nét đề
       </p>
       {tab === 'Tập một mình' && (
         <>
@@ -79,8 +81,8 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall }: Adven
           {which}
           {tips(k, +tip)}
           <p>
-            Thầy Giang giữ hình nhân. Tự điều khiển, tự trả kiếm sau {k === 3 ? 150 : 60} giây hoặc khi đi xa 8 m. Đồ thật và
-            tu vi được giữ nguyên.
+            Thầy Giang giữ hình nhân. Tự điều khiển, tự {v('trả kiếm')} sau {k === 3 ? 150 : 60} giây hoặc khi đi xa 8 m. Đồ
+            thật và tu vi được giữ nguyên.
           </p>
           {action(pick)}
         </>
@@ -89,7 +91,7 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall }: Adven
         (a ? (
           <>
             <p className="settings__label">
-              {a.peer.name} · {forms[a.lesson.form]} · Bản {a.lesson.v}
+              {a.peer.name} · {v(forms[a.lesson.form])} · Bản {a.lesson.v}
             </p>
             {a.accepted && !validLesson(hero, a.lesson) ? (
               <p>Bài này thuộc bản khác nên chưa tập được. Có thể trả bài.</p>
@@ -128,11 +130,13 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall }: Adven
         ))}
       {tab === 'Truyền bài' && (
         <>
-          <p>Tông Sư truyền từng thế. Quy Chân truyền Tam thức. Đã nhận {s.replies.length} lời đáp khác nhau.</p>
+          <p>
+            {v('Tông Sư truyền từng thế. Quy Chân truyền Tam thức.')} Đã nhận {s.replies.length} lời đáp khác nhau.
+          </p>
           {b ? (
             <>
               <p>
-                {b.peer.name} · {forms[b.lesson.form]} ·{' '}
+                {b.peer.name} · {v(forms[b.lesson.form])} ·{' '}
                 {b.solved
                   ? 'Đã giải trong ' + (b.solved / 60).toFixed(1) + ' giây'
                   : b.accepted
@@ -148,7 +152,7 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall }: Adven
             <>
               {choose}
               {!canTeach(hero, k) ? (
-                <p>Cần tự giải bài và đạt {k === 3 ? 'Quy Chân' : 'Tông Sư'}.</p>
+                <p>Cần tự giải bài và đạt {v(k === 3 ? 'Quy Chân' : 'Tông Sư')}.</p>
               ) : !hero.linked ? (
                 <p>Liên kết tài khoản trong Nhật ký trước khi gửi bài.</p>
               ) : (
@@ -156,7 +160,7 @@ export function WorldTeaching({ hero, frame: f, self, send, track, hall }: Adven
                   {which}
                   {tips(k, +tip)}
                   <p>
-                    Mời một kiếm sĩ ở Bến Đèn.{' '}
+                    {v('Mời một kiếm sĩ ở Bến Đèn.')}{' '}
                     {s.beats?.[k]
                       ? 'Gửi tên bài, lời chỉ dẫn và nhịp ra đòn lúc bạn giải.'
                       : 'Gửi tên bài và lời chỉ dẫn. Tự giải lại một lần để gửi kèm nhịp của bạn.'}{' '}

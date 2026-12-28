@@ -1,3 +1,4 @@
+import { voiceOf } from '../world/voice';
 import { useState } from 'react';
 import { serverNow } from '../net/world';
 import {
@@ -40,6 +41,7 @@ const prize = (kind: Dungeon, step: number, hard: boolean) => {
 };
 const clock = (s: number) => (s < 60 ? s + ' giây' : Math.floor(s / 60) + ' phút ' + (s % 60) + ' giây');
 export function WorldRuns({ hero: h, frame: f, self, track, send, open }: AdventureProps) {
+  const v = voiceOf(h);
   const b = h.journey!.runs!;
   const [kind, select] = useState<Dungeon>(
     f.lobby?.kind ?? (h.quests.includes('kiln') && !h.quests.includes('palace') ? 'palace' : 'kiln'),
@@ -64,7 +66,7 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open }: Advent
         <p>{f.run.hint}</p>
         {f.run.role && (
           <p>
-            {roles[f.run.role]} · {duties[stageOf(f.run.kind, f.run.step)][f.run.role]}
+            {roles[f.run.role]} · {v(duties[stageOf(f.run.kind, f.run.step)][f.run.role])}
           </p>
         )}
         <p>Rời ải giữ điểm lưu gần nhất. Đồng đội có thể đánh tiếp.</p>
@@ -99,7 +101,7 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open }: Advent
           </p>
         ))}
         <Wish value={q.roles[q.mine]} pick={(k) => send('run:role:' + k)} />
-        <p>{duties[stageOf(q.kind, q.step)][q.roles[q.mine]]}</p>
+        <p>{v(duties[stageOf(q.kind, q.step)][q.roles[q.mine]])}</p>
         {q.hard && <p>Hiểm · {perils[stageOf(q.kind, q.step)]}</p>}
         {!isNext(h, q, now) && <p>Bạn vào giúp. Thắng vẫn được trả công, tiến độ của bạn giữ nguyên.</p>}
         <p>Miễn phí. Thắng ải có công được {prize(q.kind, q.step, q.hard)} mỗi người.</p>
@@ -156,7 +158,7 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open }: Advent
       )}
       {!!hard && <p>Hiểm · {perils[stageOf(kind, step)]}</p>}
       <p>
-        Hạ từng thủ lĩnh để lưu {ticketHours} giờ. Giải thế, đỡ đòn hoặc chém lõi đều đặn suốt trận để nhận{' '}
+        Hạ từng thủ lĩnh để lưu {ticketHours} giờ. Giải thế, đỡ đòn hoặc {v('chém lõi')} đều đặn suốt trận để nhận{' '}
         {prize(kind, step, !!hard)} ở ải này.
       </p>
       {need ? (

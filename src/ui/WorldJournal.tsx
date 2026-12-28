@@ -1,3 +1,4 @@
+import { voiceOf } from '../world/voice';
 import { extend } from '../world/pages';
 import { profile, xpText } from '../world/progression';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -41,7 +42,8 @@ export function WorldJournal({
   hero: Hero;
   first: { hero: Hero; at: number } | null;
 }) {
-  const rank = profile(hero),
+  const v = voiceOf(hero),
+    rank = profile(hero),
     start = first && profile(first.hero)?.title;
   const done = useMemo(() => (first ? finished(first.hero, hero) : []), [first, hero]);
   const [tab, switchTab] = useState('history');
@@ -133,11 +135,11 @@ export function WorldJournal({
   }
   const farewell = (
     <>
-      <h3 className="display">Xóa kiếm sĩ</h3>
+      <h3 className="display">{v('Xóa kiếm sĩ')}</h3>
       {confirm === 'erase' ? (
         <Confirm
           label={journal?.devices ? 'Đăng nhập để xóa' : 'Xóa ' + hero.name}
-          cancel="Giữ kiếm sĩ"
+          cancel={v('Giữ kiếm sĩ')}
           busy={busy}
           onConfirm={() => void action('erase')}
           onCancel={() => ask('')}
@@ -150,7 +152,7 @@ export function WorldJournal({
         </Confirm>
       ) : (
         <Button disabled={busy} onClick={() => ask('erase')}>
-          Xóa kiếm sĩ
+          {v('Xóa kiếm sĩ')}
         </Button>
       )}
     </>
@@ -159,7 +161,7 @@ export function WorldJournal({
     <>
       <p className="settings__label world-row">
         <span>
-          {hero.name} · {rank?.title ?? 'Cấp ' + level(hero.xp)}
+          {hero.name} · {v(rank?.title ?? 'Cấp ' + level(hero.xp))}
         </span>
         <span>
           {xpText(hero.xp)} {rank ? 'tu vi' : 'XP'}
@@ -206,22 +208,22 @@ export function WorldJournal({
             )}
             {rank && start && start !== rank.title && (
               <p className="settings__label">
-                {start} → {rank.title}
+                {v(start)} → {v(rank.title)}
               </p>
             )}
             {done.length > 0 && (
               <p>
-                Đã xong · {done.slice(-named).join(' · ')}
+                Đã xong · {v(done.slice(-named).join(' · '))}
                 {done.length > named && ' · và ' + (done.length - named) + ' việc khác'}
               </p>
             )}
             {rank?.waiting && (
               <p>
-                Đã đủ tu vi · Mở Võ cảnh để qua ải {rank.door.name}.
+                Đã đủ tu vi · Mở Võ cảnh để qua ải {v(rank.door.name)}.
                 {rank.held > 0 && ' Đã giữ ' + xpText(rank.held) + ' tu vi cho cảnh sau.'}
               </p>
             )}
-            {!rank?.waiting && <p>{progressHint(hero)}</p>}
+            {!rank?.waiting && <p>{v(progressHint(hero))}</p>}
             {canGreet(hero.xp) && <p>Đã mở Thi lễ trong bảng Đồng hành.</p>}
             {hero.quests.includes('warden-clean') && <p>Thành tích · Hạ Thạch Vệ không trúng đòn.</p>}
             <p>
@@ -236,7 +238,7 @@ export function WorldJournal({
                 {entries.map((entry) => (
                   <li key={entry.revision}>
                     <time dateTime={entry.at}>{clock.format(new Date(entry.at))}</time>
-                    <span>{entry.message}</span>
+                    <span>{v(entry.message)}</span>
                     <span>
                       {xpText(entry.xp)} {rank ? 'tu vi' : 'XP'} · {xpText(entry.ash)} tro
                     </span>
@@ -283,11 +285,11 @@ export function WorldJournal({
           </>
         ) : (
           <>
-            <h3 className="display">Giữ lại kiếm sĩ</h3>
+            <h3 className="display">{v('Giữ lại kiếm sĩ')}</h3>
             {journal.provider && (
               <div className="world-recipe">
                 <p>
-                  {hero.name} · {rank?.title} · {xpText(hero.xp)} tu vi · {journal.provider}
+                  {hero.name} · {v(rank?.title ?? '')} · {xpText(hero.xp)} tu vi · {journal.provider}
                 </p>
                 {confirm === 'link' ? (
                   <Confirm
@@ -297,7 +299,7 @@ export function WorldJournal({
                     onConfirm={() => void action('link')}
                     onCancel={() => ask('')}
                   >
-                    <p>Giữ nguyên kiếm sĩ và kho. Khi liên kết xong, mã khôi phục khách sẽ hết hiệu lực.</p>
+                    <p>{v('Giữ nguyên kiếm sĩ và kho.')} Khi liên kết xong, mã khôi phục khách sẽ hết hiệu lực.</p>
                   </Confirm>
                 ) : (
                   <Button onClick={() => ask('link')}>Liên kết tài khoản</Button>
@@ -305,11 +307,11 @@ export function WorldJournal({
               </div>
             )}
             <p>
-              Lưu mã ở nơi riêng tư để chơi trên thiết bị khác hoặc lấy lại kiếm sĩ khi mất cookie. Ai có mã đều có thể
+              Lưu mã ở nơi riêng tư để chơi trên thiết bị khác hoặc {v('lấy lại kiếm sĩ')} khi mất cookie. Ai có mã đều có thể
               tiếp quản nhân vật.
             </p>
             <p>
-              Trình duyệt này tự nhớ kiếm sĩ khách, kể cả khi bạn nghỉ tới 180 ngày. Nghỉ lâu hơn hoặc đổi trình duyệt
+              Trình duyệt này tự nhớ {v('kiếm sĩ')} khách, kể cả khi bạn nghỉ tới 180 ngày. Nghỉ lâu hơn hoặc đổi trình duyệt
               thì cần mã còn hạn{journal.provider ? ' hoặc tài khoản đã liên kết' : ''}.
             </p>
             {journal.expires && (
@@ -345,7 +347,7 @@ export function WorldJournal({
                     ? 'Tạo mã mới sẽ làm mã cũ hết hiệu lực.'
                     : confirm === 'cancel'
                       ? 'Sau khi hủy, bạn chỉ còn phiên hiện tại để vào lại.'
-                      : 'Bạn sẽ cần mã khôi phục để vào lại kiếm sĩ này.'}
+                      : v('Bạn sẽ cần mã khôi phục để vào lại kiếm sĩ này.')}
                 </p>
               </Confirm>
             ) : (

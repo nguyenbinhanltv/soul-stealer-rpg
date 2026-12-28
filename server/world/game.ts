@@ -6,6 +6,7 @@ import { requireRule, resolveHero, RuleError, type Area } from '../../src/world/
 import { boarding, marks, origin, distance } from '../../src/world/shore';
 import { type Reply, type Request } from '../../src/world/protocol';
 import { firstLook, parseLook } from '../../src/world/pages';
+import { standing } from '../../src/world/voice';
 import { localRegion, unavailable, type OpenRegion, type RegionPort } from './host';
 import { mutation, type Action, type RegionEvent, type Seat } from './region';
 import { Parties } from './party';
@@ -357,6 +358,7 @@ export class WorldGame {
         hp: client.account.place.hp,
         max: client.max,
         goal: client.goal,
+        craft: standing(client.account.hero),
         online: !!client.ws,
         boat: boarding(
           client.account.place,

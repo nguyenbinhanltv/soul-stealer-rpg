@@ -1,3 +1,4 @@
+import { voiceOf } from '../world/voice';
 import { useState } from 'react';
 import { afield, sitting } from '../world/agenda';
 import { profile, xpText } from '../world/progression';
@@ -12,12 +13,13 @@ import type { AdventureProps } from './WorldAdventure';
 const lengths = ['10', '20', '40', '60'];
 export function WorldPlan({ hero, frame, self, track, open }: AdventureProps) {
   const [minutes, choose] = useState(() => lengths.find((n) => n === recall('sitting')) ?? '20');
-  const rank = profile(hero)!;
+  const rank = profile(hero)!,
+    v = voiceOf(hero);
   const steps = sitting(hero, Number(minutes), serverNow());
   return (
     <>
       <p className="settings__label">
-        {rank.title} · {xpText(hero.xp)} tu vi
+        {v(rank.title)} · {xpText(hero.xp)} tu vi
       </p>
       <Choice
         label="Thời gian chơi"
@@ -37,9 +39,9 @@ export function WorldPlan({ hero, frame, self, track, open }: AdventureProps) {
           pin = s.pin ?? (field ? near || 'ferry' : '');
         return (
           <section key={s.kind} className="world-recipe">
-            <h3 className="display">{s.title}</h3>
+            <h3 className="display">{v(s.title)}</h3>
             <p>
-              {s.detail} · khoảng {s.minutes} phút
+              {v(s.detail)} · khoảng {s.minutes} phút
             </p>
             <div className="world-row">
               {pin && (

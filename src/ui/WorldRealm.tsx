@@ -1,3 +1,4 @@
+import { voiceOf } from '../world/voice';
 import { useEffect, useState } from 'react';
 import { combatMarks, doors, fought, profile, realms, xpText, type Door } from '../world/progression';
 import { drills } from '../world/realmTrials';
@@ -16,7 +17,8 @@ const grounds: Record<Door, ('lure' | 'reply' | 'light')[]> = {
 };
 
 export function WorldRealm({ hero, self, frame, send, track, open, busy }: AdventureProps) {
-  const now = profile(hero)!;
+  const now = profile(hero)!,
+    v = voiceOf(hero);
   const book = hero.journey!.book;
   const [picked, choose] = useState<number>();
   const [ask, confirm] = useState('');
@@ -47,28 +49,28 @@ export function WorldRealm({ hero, self, frame, send, track, open, busy }: Adven
       <p className="settings__label">
         {hero.name} · {xpText(hero.xp)} tu vi
       </p>
-      <h3 className="display">{now.title}</h3>
+      <h3 className="display">{v(now.title)}</h3>
       <Meter label="Tu vi" value={now.ratio} text={now.meter} className="meter--thin" />
       <p>
         {now.waiting
           ? 'Đã giữ ' + xpText(now.held) + ' tu vi vượt cửa. Vẫn tích tiếp khi đi săn.'
-          : now.meter + ' · Còn ' + xpText(now.remaining) + ' tới ' + now.next}
+          : now.meter + ' · Còn ' + xpText(now.remaining) + ' tới ' + v(now.next)}
       </p>
       <p className="settings__label">
         {selected < book.passed ? 'Ôn lại' : 'Ải ' + (selected + 1) + ' / 3'} · {xpText(door.xp)} tu vi
       </p>
       <h3 className="display">
-        {door.name} · {step}/{door.hints.length}
+        {v(door.name)} · {step}/{door.hints.length}
       </h3>
       {ready ? (
         <p>Đã qua bài · {trial.steps.map((m) => (m === 'lesson' ? 'Hình nhân' : 'Thực chiến')).join(' · ')}</p>
       ) : (
-        <p>{door.hints[step]}</p>
+        <p>{v(door.hints[step])}</p>
       )}
       <p className="settings__label">
         Thực chiến {proven.done}/{proven.need}
       </p>
-      {ready && form >= 0 && <p>{door.hints[form]}</p>}
+      {ready && form >= 0 && <p>{v(door.hints[form])}</p>}
       {field && canAct && <Button onClick={() => track(field)}>Ghim {marks(frame.area)[field].label}</Button>}
       {trial.at && (
         <p>
@@ -90,7 +92,7 @@ export function WorldRealm({ hero, self, frame, send, track, open, busy }: Adven
             onCancel={() => confirm('')}
           >
             <p>
-              Vào {realms[3 * (selected + 1)][0]} · Giữ đủ {xpText(hero.xp)} tu vi, không tốn tro.
+              Vào {v(realms[3 * (selected + 1)][0])} · Giữ đủ {xpText(hero.xp)} tu vi, không tốn tro.
             </p>
           </Confirm>
         ) : (
@@ -103,12 +105,12 @@ export function WorldRealm({ hero, self, frame, send, track, open, busy }: Adven
       ) : !ready && atDummy && lesson ? (
         <>
           <p className="settings__label">Tập từng bước · Nhịp {trial.stage + 1}</p>
-          <p>{lesson[0]}</p>
-          {trial.wrong && <p className="world-alert">{lesson[3]}</p>}
+          <p>{v(lesson[0])}</p>
+          {trial.wrong && <p className="world-alert">{v(lesson[3])}</p>}
           <div className="world-row" key={door.id + step + ':' + trial.stage}>
             {lesson[1].map((label, i) => (
               <Button key={label} onClick={() => send(['path', 'lesson', door.id, step, trial.stage, i].join(':'))}>
-                {label}
+                {v(label)}
               </Button>
             ))}
           </div>
@@ -139,7 +141,7 @@ export function WorldRealm({ hero, self, frame, send, track, open, busy }: Adven
                     confirm('');
                   }}
                 >
-                  {d.name}
+                  {v(d.name)}
                 </Button>
               ),
           )}
@@ -154,7 +156,7 @@ export function WorldRealm({ hero, self, frame, send, track, open, busy }: Adven
         <div key={name} className="world-row world-recipe world-milestone">
           <span className={rank === now.rank ? 'display-italic' : ''}>
             {rank === now.rank ? '◆ ' : rank < now.rank ? '✓ ' : '◇ '}
-            {name}
+            {v(name)}
           </span>
           <span>{xpText(xp)}</span>
         </div>

@@ -1,4 +1,4 @@
-import { resolveHero, type Family, type Hero } from './build';
+import { current, resolveHero, type Family, type Hero, type Weapon } from './build';
 import { callingOf, craftsmen, type Calling } from './callings';
 import { HZ, label, neutral, type Kind, type Pose } from './protocol';
 import { origin, type Point } from './shore';
@@ -29,6 +29,7 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
     name: h.name,
     style: h.style,
     calling: callingOf(h),
+    weapon: current(h).weapon as Weapon,
     hero: h,
     stats,
     poise: stats.poise,

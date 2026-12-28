@@ -11,6 +11,8 @@ import { PassMeter } from './meter';
 import type { PondContext } from './world/water';
 import { createWeatherLayer } from './world/weather';
 import { LocalMotion } from '../world/prediction';
+import { equippedArt } from '../world/arts';
+import { moves } from '../world/callings';
 import { HZ } from '../world/protocol';
 import { arenaShots } from './camera';
 import type { Settings } from '../engine/settings';
@@ -22,7 +24,20 @@ import type { WorldLink } from '../net/world';
 import { current, patterns } from '../world/build';
 import { crestHue, strokes } from '../world/merits';
 import type { Effect, Frame, Pose, TreeState } from '../world/protocol';
-import { distance, fallHalfWidth, fallLength, marks, offset, origin, trees, underBamboo, type Point } from '../world/shore';
+import { apart } from '../world/stage';
+import { voice } from '../world/voice';
+import {
+  distance,
+  fallHalfWidth,
+  fallLength,
+  marks,
+  offset,
+  origin,
+  places,
+  trees,
+  underBamboo,
+  type Point,
+} from '../world/shore';
 import type { LoadedAssets } from './assets';
 import { radial, Shore } from './shore';
 
@@ -33,6 +48,7 @@ type Avatar = {
   companions?: WorldCompanions;
   target: Point;
 };
+const stageShot = { distance: 8.4, pitch: 0.17, lift: 1.05, fov: 32 };
 const ink = '#e9e6df',
   silk = '#dddcd5',
   jade = '#8dd7cb',
@@ -91,6 +107,9 @@ export class WorldView {
   private lastArea = '';
   private readonly closed = new AbortController();
   private calledAt = -Infinity;
+  private readonly hands = [new T.Vector3(), new T.Vector3()] as const;
+  /** Where he looked at his last clean block. */
+  private guarded = 0;
   private guards: DOMRect[] = [];
   private occupied: DOMRect[] = [];
   private measured = 0;
@@ -204,6 +223,10 @@ export class WorldView {
       { signal },
     );
   }
+  /** Another scene begins, also when it is the same place. */
+  restart() {
+    this.lastArea = '';
+  }
   resume(link: WorldLink) {
     this.flashes.length = 0;
     this.effects.clear();
@@ -247,6 +270,35 @@ export class WorldView {
     if (a.calling !== 'fist' || this.assets.has('vophu') || performance.now() - this.calledAt < 15000) return;
     this.calledAt = performance.now();
     this.assets.loadLate(this.closed.signal, undefined, ['vophu']).catch(() => {});
+  }
+  /** Tá Lực: where the third blow goes while the player may still turn it, see `turn` in the frame. */
+  private waiting(link: WorldLink, frame: Frame, self: Pose, input: Point) {
+    const own = self.calling === 'fist' && frame.turn && link.hero ? equippedArt(link.hero) : undefined;
+    const actor = this.actors.get(link.me)?.actor;
+    if (own?.art !== 'body' || !actor || !frame.turn) return;
+    const { alternate } = own,
+      form = link.hero!.owned.includes('form'),
+      { reach, thrust } = moves.fist;
+    for (const [i, side] of (['hand_L', 'hand_R'] as const).entries()) actor.body.part(side).getWorldPosition(this.hands[i]);
+    this.effects.stance({
+      hands: this.hands,
+      at: this.predicted,
+      face: !alternate && Math.hypot(input.x, input.z) > 0.1 ? Math.atan2(input.x, input.z) : this.guarded,
+      locked: alternate,
+      round: alternate && form,
+      reach: (form && !alternate ? thrust : reach) - 0.45,
+      left: Math.max(0, frame.turn / HZ - (performance.now() - this.stamp) / 1000),
+    });
+  }
+  /** All who stand on the stage in one picture, near enough to see their hands and above the cards. */
+  private present(link: WorldLink) {
+    const xs = [...link.actors.values()].filter((a) => a.kind === 'ronin').map((a) => a.x),
+      wide = Math.max(...xs) - Math.min(...xs) + apart,
+      tan = Math.tan(T.MathUtils.degToRad(stageShot.fov / 2)),
+      far = Math.max(stageShot.distance, wide / (2 * tan * Math.max(0.2, this.w / Math.max(1, this.h))));
+    this.eye.set((Math.max(...xs) + Math.min(...xs)) / 2, 0, places.dummy.z);
+    // What is below the middle belongs to the cards.
+    Object.assign(this.shot, stageShot, { distance: far, lift: stageShot.lift - far * tan * 0.34 });
   }
   private make(a: Pose, own: boolean): Avatar {
     const root = new T.Group();
@@ -321,6 +373,7 @@ export class WorldView {
       if (['dash', 'rush', 'parry', 'hit'].includes(e.type))
         this.map?.splash(e, e.type === 'dash' || e.type === 'rush' ? 0.9 : 0.5);
       if (e.remote) continue;
+      if (e.type === 'parry' && e.amount) this.guarded = self.face;
       if (((e.type === 'hit' && e.amount) || e.type === 'heal' || e.type === 'parry') && distance(e, self) < 14)
         this.flashes.push({ ...e, age: 0 });
       if (this.cast.flash && (e.type === 'parry' || e.type === 'hit' || e.type === 'cast'))
@@ -428,7 +481,7 @@ export class WorldView {
       const [x, y] = this.project(e, 1.45);
       g.globalAlpha = 1 - t * t;
       if (e.type === 'parry') {
-        this.text(e.amount ? 'PHẢN KIẾM' : 'ĐỠ', x, y - 32, ink, 16);
+        this.text(e.amount ? voice(e.by ?? 'sword')('Phản Kiếm').toLocaleUpperCase('vi') : 'ĐỠ', x, y - 32, ink, 16);
       } else if (e.type === 'hit' || e.type === 'heal') {
         this.text(
           (e.type === 'heal' ? '+' : '−') + e.amount,
@@ -504,7 +557,8 @@ export class WorldView {
     const shot = this.shot;
     for (const k of ['pitch', 'distance', 'lift', 'fov'] as const)
       shot[k] = T.MathUtils.damp(shot[k], target[k], quiet ? 2 : 4, dt);
-    const zoom = this.w < this.h ? 1.45 : frame.duel ? 1.23 : frame.run ? 1.14 : 1;
+    if (link.staged) this.present(link);
+    const zoom = link.staged ? 1 : this.w < this.h ? 1.45 : frame.duel ? 1.23 : frame.run ? 1.14 : 1;
     this.camera.position.set(
       this.eye.x,
       shot.lift + Math.sin(shot.pitch) * shot.distance * zoom,
@@ -545,6 +599,7 @@ export class WorldView {
       this.play(v, a === self ? local : a, dt, a === self, link, time);
     }
     this.threats.draw(link.actors.values(), frame, p, time - this.stamp / 1000, dt, time, this.settings.patterns);
+    this.waiting(link, frame, self, input);
     this.effects.draw(dt);
     if (link.hero)
       this.blades.draw(
@@ -566,6 +621,7 @@ export class WorldView {
     this.pipeline.render(this.scene, this.camera, palette, time);
     const g = this.g;
     g.clearRect(0, 0, this.w, this.h);
+    if (link.staged) return;
     if (!this.measured || time - this.measured > 0.35) {
       this.measured = time;
       const controls = this.host.parentElement?.querySelectorAll<HTMLElement>(

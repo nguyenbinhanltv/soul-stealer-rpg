@@ -1,3 +1,4 @@
+import { voiceOf } from '../world/voice';
 import { useState } from 'react';
 import { familyName } from '../world/build';
 import { enabled } from '../world/journey';
@@ -203,7 +204,7 @@ export function WorldHeritage({ hero: h, self, frame: f, send, track, open }: Ad
               <h3 className="display">Lời truyền</h3>
               {mark(b.keeps.length >= 4, 'Gom bốn hồi chuông.')}
               {mark(!!light && shelf !== undefined, 'Kết truyện rồi đặt một kỷ vật tại bến.')}
-              {mark(!!j.school?.best[3], 'Giải Tam thức với bộ kiếm mượn.')}
+              {mark(!!j.school?.best[3], voiceOf(h)('Giải Tam thức với bộ kiếm mượn.'))}
               {!j.school?.best[3] ? (
                 <Button onClick={() => open('teaching')}>Tập Tam thức</Button>
               ) : (
@@ -245,7 +246,7 @@ export function WorldHeritage({ hero: h, self, frame: f, send, track, open }: Ad
                     {modes[v.mode]} · {(v.ticks / 60).toFixed(1)} giây · Trúng {v.hits} đòn
                   </p>
                   <p>
-                    Bộ {v.set + 1} · {v.pair.map((k) => familyName[k]).join(' và ')} ·{' '}
+                    Bộ {v.set + 1} · {voiceOf(h)(v.pair.map((k) => familyName[k]).join(' và '))} ·{' '}
                     {endings[v.lamp - 1] ?? 'Chưa kết truyện'}
                   </p>
                 </div>
