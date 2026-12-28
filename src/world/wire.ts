@@ -7,7 +7,7 @@ const motionBytes = 23,
   effectBytes = 14,
   prefix = 8;
 const kinds: Effect['type'][] = ['hit', 'heal', 'cast', 'parry', 'dash', 'soul', 'swing', 'fall', 'death', 'bolt'];
-kinds.push('rush', 'palm', 'ascend', 'pulse', 'fade');
+kinds.push('rush', 'palm', 'ascend', 'pulse', 'fade', 'shield');
 const families: Effect['family'][] = [undefined, 'slash', 'pierce', 'crush'];
 /** Who did it and the shape of a blow take the bits that the kind and the flags leave free, so a swordsman's are as before. */
 const doers: Effect['by'][] = [undefined, 'fist', 'seal'];
@@ -41,7 +41,11 @@ export function encodeFrame(frame: Frame): Uint8Array | string {
   }
   for (const e of events) {
     v.setUint8(i, kinds.indexOf(e.type) | (doers.indexOf(e.by) << 5) | (e.chained ? 128 : 0));
-    v.setUint8(i + 1, families.indexOf(e.family) | (e.to ? 4 : 0) | (e.remote ? 8 : 0) | (e.hurt ? 16 : 0) | (shapes.indexOf(e.form) << 5));
+    v.setUint8(
+      i + 1,
+      families.indexOf(e.family) | (e.to ? 4 : 0) | (e.remote ? 8 : 0) | (e.hurt ? 16 : 0) |
+        (shapes.indexOf(e.form) << 5) | (e.evaded ? 128 : 0),
+    );
     v.setInt16(i + 2, Math.round(e.x * 100));
     v.setInt16(i + 4, Math.round(e.z * 100));
     v.setInt32(i + 6, e.amount ?? -1);
@@ -85,6 +89,7 @@ export function decodeFrame(bytes: Uint8Array): Frame {
     if (flags & 3) e.family = families[flags & 3];
     if (flags & 8) e.remote = true;
     if (flags & 16) e.hurt = true;
+    if (flags & 128) e.evaded = true;
     if (kind & 96) e.by = doers[(kind >> 5) & 3];
     if (kind & 128) e.chained = true;
     if (flags & 96) e.form = shapes[(flags >> 5) & 3];

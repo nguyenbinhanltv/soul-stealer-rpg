@@ -77,6 +77,17 @@ const dashReady = (f: Frame) => Math.max(0, 1 - f.dash / Math.round((f.duel ? 3 
 /** What the two buttons of a calling show. */
 const BLOWS = { sword: ['slash', 'volley'], fist: ['fist', 'rush'], seal: ['brush', 'array'] } as const satisfies Record<Calling, readonly IconName[]>;
 
+function GuardianHealth({ foe, name = foe.name }: { foe: Pose; name?: string }) {
+  return (
+    <>
+      <h2 className="boss__name display">{name}</h2>
+      <div className="boss__health">
+        <Meter label={name} className="meter--boss" value={foe.hp / foe.max} text={String(foe.hp)} trail />
+      </div>
+    </>
+  );
+}
+
 export default function World({ assets, newcomer }: { assets: LoadedAssets; newcomer?: Newcomer }) {
   /** Before there is a fighter: the cards, or one calling tried at a dummy. */
   const [choice, choose] = useState<{ calling?: Calling; trying?: boolean } | undefined>(newcomer && {});
@@ -318,7 +329,9 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
     next = thresholds[rank];
   const xp = hero && next ? (hero.xp - prev) / (next - prev) : 1;
   const gate = frame?.area === 'shore' && self && distance(self, places.gate) < 25;
-  const foes = run ? actors.filter((a) => a.kind !== 'ronin') : [];
+  const twins = frame?.areaPreview && run?.kind === 'palace' && run.step === 1;
+  const foes = run ? actors.filter((a) => a.kind !== 'ronin' && (!twins || a.hp > 0)) : [];
+  if (twins) foes.sort((a, b) => a.id.localeCompare(b.id));
   const guardian = duel
     ? actors.find((a) => duel.opponents.includes(a.id) && a.hp > 0)
     : run
@@ -693,16 +706,17 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                 </div>
                 {!trying && guardian && (
                   <section className="boss">
-                    <h2 className="boss__name display">{duel ? guardian.name : (run?.boss ?? 'Thạch Vệ')}</h2>
-                    <div className="boss__health">
-                      <Meter
-                        label={duel ? guardian.name : (run?.boss ?? 'Thạch Vệ')}
-                        className="meter--boss"
-                        value={guardian.hp / guardian.max}
-                        text={String(guardian.hp)}
-                        trail
-                      />
-                    </div>
+                    {twins ? (
+                      <div className="world-guardians">
+                        {foes.map((foe) => (
+                          <div key={foe.id}>
+                            <GuardianHealth foe={foe} />
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <GuardianHealth foe={guardian} name={duel ? guardian.name : (run?.boss ?? 'Thạch Vệ')} />
+                    )}
                     <p className="boss__line">
                       {duel
                         ? duel.count
@@ -908,7 +922,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                 </div>
               )}
             </div>
-            {touch && <RotateTip vi hidden={modal} />}
+            {touch && <RotateTip vi hidden={modal || !!(frame?.areaPreview && run)} />}
             {!modal && touch && (
               <div className="touch" key={String(portrait)}>
                 <Stick input={game.input} />

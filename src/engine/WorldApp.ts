@@ -184,6 +184,14 @@ export class WorldApp {
     if (this.hidden || !events.length) return;
     const seen = new Set<string>();
     for (const e of events) {
+      // Private confirmation of a blocked attack, even from beyond the usual 12 m sound radius.
+      if (e.type === 'shield') {
+        if (!e.remote && !seen.has('shield')) {
+          seen.add('shield');
+          this.sound.effect({ sound: 'pierce', x: e.x, rate: 0.72 }, self.x, winter ? 'winter' : 'spring');
+        }
+        continue;
+      }
       const d = distance(e, self),
         local = !e.remote && d < 0.8;
       if (d > 12 || (e.remote && e.type === 'soul')) continue;

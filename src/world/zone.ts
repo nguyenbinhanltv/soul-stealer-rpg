@@ -434,7 +434,7 @@ export class Zone {
       const owner = this.audience.get(e);
       if (!owner || owner === p.id) events.push(e);
       else if (typeof owner !== 'string' && owner.has(p.id)) events.push({ ...e, amount: owner.get(p.id) });
-      else events.push({ ...e, remote: true });
+      else if (e.type !== 'shield') events.push({ ...e, remote: true });
     }
     return events;
   }
@@ -966,7 +966,8 @@ export class Zone {
           p.cool = t + sec(6);
           p.dash = t;
           p.lightStep = p.stats.gear.light;
-          this.emit('parry', p);
+          const dodge = this.emit('parry', p);
+          if (this.areaPreview) dodge.evaded = true;
         }
         continue;
       }

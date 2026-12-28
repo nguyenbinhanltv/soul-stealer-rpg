@@ -41,6 +41,7 @@ export class Encounter implements Challenge {
   private marks: Rune[] = [];
   private hits = new Map<string, number>();
   private defended = new Set<string>();
+  private shieldAt = new Map<string, number>();
   hurt(id: string) {
     this.hits.set(id, (this.hits.get(id) ?? 0) + 1);
   }
@@ -272,14 +273,24 @@ export class Encounter implements Challenge {
     }
   }
   damage(m: Mob, hits: Hit[]) {
-    if (!this.opened || !m.hp) return 0;
-    if (this.stage === 3 && this.enemies[this.turn] !== m) return 0;
+    if (!m.hp) return 0;
+    const shield = !this.opened || (this.stage === 3 && this.enemies[this.turn] !== m);
+    if (shield && !this.zone.areaPreview) return 0;
     let damage = 0;
     for (const hit of hits) {
       if (!living(hit.from) || this.zone.t - hit.from.lastActive > 15 * HZ) continue;
+      if (shield) {
+        // One answer for two systems or blades arriving close together. The two palms are ten ticks apart.
+        const key = m.id + '/' + hit.from.id;
+        if (this.zone.t - (this.shieldAt.get(key) ?? -Infinity) < 10) continue;
+        this.shieldAt.set(key, this.zone.t);
+        this.zone.emit('shield', m, undefined, undefined, undefined, hit.from.id);
+        continue;
+      }
       damage += hit.power;
       this.record(hit.from.id);
     }
+    if (shield) return 0;
     const floor = Math.floor(m.max * (guards[this.stage][this.phase] ?? 0));
     const dealt = Math.min(m.hp - floor, damage);
     // The last of the twins has to be uncovered with the lanterns once more.

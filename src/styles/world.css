@@ -358,6 +358,18 @@
 .world .boss__line {
   line-height: 1.45;
 }
+.world-guardians {
+  display: flex;
+  gap: 10px;
+  container-type: inline-size;
+}
+.world-guardians > div {
+  flex: 1;
+  min-width: 0;
+}
+.world .world-guardians .boss__name {
+  font-size: clamp(13px, 7.5cqi, 26px);
+}
 .world .wave__detail {
   text-align: left;
 }

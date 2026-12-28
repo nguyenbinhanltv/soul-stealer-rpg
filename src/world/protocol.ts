@@ -69,7 +69,7 @@ export function unpack([id, kind, x, z, face, hp, max, anim, until, name, style,
   return { id, kind, x: x / 100, z: z / 100, face: face / 100, hp, max, anim, until, name, style, warn, radius, calling, weapon };
 }
 export type Effect = Point & {
-  type: 'hit' | 'heal' | 'cast' | 'parry' | 'dash' | 'soul' | 'swing' | 'fall' | 'death' | 'bolt' | 'rush' | 'palm' | 'ascend' | 'pulse' | 'fade';
+  type: 'hit' | 'heal' | 'cast' | 'parry' | 'dash' | 'soul' | 'swing' | 'fall' | 'death' | 'bolt' | 'rush' | 'palm' | 'ascend' | 'pulse' | 'fade' | 'shield';
   to?: Point;
   amount?: number;
   family?: Family;
@@ -79,6 +79,8 @@ export type Effect = Point & {
    * first one is chained. */
   form?: 'narrow' | 'wide';
   chained?: true;
+  /** A perfect dodge. Ice breaking also uses an amount-less parry. */
+  evaded?: true;
   /** Per-viewer hints. Ownership IDs and the other attackers' shares stay on the server. */
   remote?: boolean;
   hurt?: boolean;

@@ -16,7 +16,8 @@ import { moves } from '../world/callings';
 import { HZ } from '../world/protocol';
 import { arenaShots } from './camera';
 import type { Settings } from '../engine/settings';
-import { HOSTILE_COLOR, SOUL_COLOR, setWarning } from './palette';
+import { setWarning } from './palette';
+import { answerText, flashColor, healthDrain } from './worldFeedback';
 import { WorldBlades } from './worldBlades';
 import { WorldEffects } from './worldEffects';
 import { WorldThreats } from './worldThreats';
@@ -25,7 +26,6 @@ import { current, patterns } from '../world/build';
 import { crestHue, strokes } from '../world/merits';
 import type { Effect, Frame, Pose, TreeState } from '../world/protocol';
 import { apart } from '../world/stage';
-import { voice } from '../world/voice';
 import {
   distance,
   fallHalfWidth,
@@ -99,7 +99,7 @@ export class WorldView {
   private disk = new T.PlaneGeometry(1, 1);
   private marker = new T.Vector3();
   private eye = new T.Vector3(origin.x, 0, origin.z);
-  private flashes: (Effect & { age: number })[] = [];
+  private flashes: (Effect & { age: number; word: string })[] = [];
   private light = new T.DirectionalLight(0xffdcc3, 2.35);
   private stamp = 0;
   private cpuMs = 0;
@@ -376,14 +376,15 @@ export class WorldView {
         this.map?.splash(e, e.type === 'dash' || e.type === 'rush' ? 0.9 : 0.5);
       if (e.remote) continue;
       if (e.type === 'parry' && e.amount) this.guarded = self.face;
-      if (((e.type === 'hit' && e.amount) || e.type === 'heal' || e.type === 'parry') && distance(e, self) < 14)
-        this.flashes.push({ ...e, age: 0 });
+      const word = answerText(e, frame.areaPreview);
+      if (((e.type === 'hit' && e.amount) || e.type === 'heal' || word) && (e.type === 'shield' || distance(e, self) < 14))
+        this.flashes.push({ ...e, age: 0, word });
       if (this.cast.flash && (e.type === 'parry' || e.type === 'hit' || e.type === 'cast'))
         this.cast.env.flash(
           e.x,
           1,
           e.z,
-          e.type === 'hit' ? HOSTILE_COLOR : SOUL_COLOR,
+          flashColor(e, frame.areaPreview),
           (e.type === 'parry' ? 2.5 : 0.85) * this.cast.flash,
           0.18,
         );
@@ -482,8 +483,18 @@ export class WorldView {
       if (t > 1) return false;
       const [x, y] = this.project(e, 1.45);
       g.globalAlpha = 1 - t * t;
-      if (e.type === 'parry') {
-        this.text(e.amount ? voice(e.by ?? 'sword')('Phản Kiếm').toLocaleUpperCase('vi') : 'ĐỠ', x, y - 32, ink, 16);
+      if (e.type === 'shield') {
+        // A thrown blade can reach past the visible court on a narrow screen.
+        const cx = T.MathUtils.clamp(x, 40, this.w - 40);
+        let baseline = T.MathUtils.clamp(y - 12 - 20 * t, this.h * 0.3, this.h * 0.7);
+        // In portrait the two meters can sit directly over the guardians.
+        for (const r of this.guards) {
+          if (cx + 34 < r.left || cx - 34 > r.right || baseline + 4 < r.top || baseline - 20 > r.bottom) continue;
+          baseline = r.top + r.bottom < this.h ? r.bottom + 24 : r.top - 8;
+        }
+        this.text(e.word, cx, baseline, ink, 16);
+      } else if (e.type === 'parry') {
+        this.text(e.word, x, y - 32, ink, 16);
       } else if (e.type === 'hit' || e.type === 'heal') {
         this.text(
           (e.type === 'heal' ? '+' : '−') + e.amount,
@@ -619,7 +630,7 @@ export class WorldView {
     this.map.reflect(p, dt);
     const feedback = this.pipeline.feedback;
     feedback.hurt = Math.max(0, feedback.hurt - 2 * dt);
-    feedback.drain = T.MathUtils.damp(feedback.drain, frame?.dead ? 0.85 : 0, 5, dt);
+    feedback.drain = T.MathUtils.damp(feedback.drain, healthDrain(self.hp, self.max, !!frame.dead, frame.areaPreview), 5, dt);
     feedback.still = T.MathUtils.damp(feedback.still, frame?.still ? 0.45 : 0, 8, dt);
     this.pipeline.render(this.scene, this.camera, palette, time);
     const g = this.g;
