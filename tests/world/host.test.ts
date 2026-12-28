@@ -29,6 +29,33 @@ function stall(seconds: number) {
   vi.advanceTimersByTime(1000);
 }
 
+
+it.each([false, true])('drains an answer already in transit after a gateway pause (answers = %s)', async (answers) => {
+  const { port, child, lost, beat } = await region();
+  const result = port.ask({ op: 'flush' });
+  const observed = result.catch(() => null);
+  const { id } = child.send.mock.calls.at(-1)![0];
+  vi.advanceTimersByTime(4000);
+  beat();
+  stall(8);
+  expect(child.kill).not.toHaveBeenCalled();
+  if (answers) child.emit('message', { op: 'answer', id, positions: [] });
+  vi.advanceTimersByTime(100);
+  expect(await observed).toEqual(answers ? [] : null);
+  expect(lost).toHaveBeenCalledTimes(answers ? 0 : 1);
+  expect(child.kill).toHaveBeenCalledTimes(answers ? 0 : 1);
+  port.dispose();
+});
+it('still times out an unanswered request after five seconds of normal gateway time', async () => {
+  const { port, child, beat, lost } = await region();
+  const result = port.ask({ op: 'flush' }).catch(() => null);
+  vi.advanceTimersByTime(4999);
+  beat();
+  expect(child.kill).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
+  expect(await result).toBeNull();
+  expect(lost).toHaveBeenCalledTimes(1);
+});
 it('does not take its own standstill for that of a region', async () => {
   const { child, lost, port, beat } = await region();
   for (const seconds of [4, 6, 12, 600]) {

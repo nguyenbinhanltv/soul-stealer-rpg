@@ -187,6 +187,67 @@ it('lets a page back in whose welcome was lost, again and again, and nobody else
   shut(back(page.epoch));
   expect(back(heard.epoch).epoch).toBeTruthy();
 });
+it('accepts the first of two welcomes on the same socket until the latest epoch is acknowledged', async () => {
+  const { game } = await open({ restore: async () => null, restoreGate: async () => null });
+  const back = (resume: string, take = false) => connect(game, 'A', hero(), 0, undefined, resume, take);
+  const first = back('');
+  first.send({ op: 'pong', nonce: 0 });
+  const reconnect = back(first.epoch);
+  // Region recovery can issue a second welcome before the preceding one is acknowledged.
+  const c = game.players.get('A')!;
+  c.welcome();
+  const lost = c.epoch;
+  expect(back('').ws.close).toHaveBeenCalledWith(4001);
+  const resumed = back(reconnect.epoch);
+  expect(resumed.epoch).toBeTruthy();
+  expect(back(lost).ws.close).toHaveBeenCalledWith(4001);
+  resumed.send({ op: 'pong', nonce: 0 });
+  expect(back(reconnect.epoch).ws.close).toHaveBeenCalledWith(4001);
+  const moved = back(resumed.epoch);
+  c.welcome();
+  const taken = back('', true);
+  expect(taken.epoch).toBeTruthy();
+  for (const previous of [moved.epoch, resumed.epoch, first.epoch])
+    expect(back(previous).ws.close).toHaveBeenCalledWith(4001);
+  expect(taken.ws.close).not.toHaveBeenCalled();
+});
+
+it.each([false, true])('gives pending writes one poll to settle after a local pause (settles = %s)', async (settles) => {
+  const now = vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
+  try {
+    const db = { restore: async () => null, restoreGate: async () => null, oldest: Date.now(), pending: 1 };
+    const { game, fail } = await open(db);
+    game.tick();
+    now.mockReturnValue(Date.now() + 12000);
+    game.tick();
+    expect(fail).not.toHaveBeenCalled();
+    expect(game.ready).toBe(false);
+    if (settles) db.pending = 0;
+    now.mockReturnValue(Date.now() + 100);
+    game.tick();
+    expect(fail).toHaveBeenCalledTimes(settles ? 0 : 1);
+    expect(game.ready).toBe(settles);
+  } finally {
+    now.mockRestore();
+  }
+});
+it('keeps a ten-second deadline when a database write itself stalls', async () => {
+  const now = vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
+  try {
+    const db = { restore: async () => null, restoreGate: async () => null, oldest: Date.now(), pending: 1 };
+    const { game, fail } = await open(db);
+    for (let i = 0; i <= 100; i++) {
+      now.mockReturnValue(db.oldest + i * 100);
+      game.tick();
+    }
+    expect(fail).not.toHaveBeenCalled();
+    now.mockReturnValue(db.oldest + 10100);
+    game.tick();
+    expect(fail).toHaveBeenCalledWith(Error('Write timeout'));
+  } finally {
+    now.mockRestore();
+  }
+});
 it('keeps the page out that another tab took over from, also before that tab has answered', async () => {
   const { game } = await open({ restore: async () => null, restoreGate: async () => null });
   const back = (resume: string, take = false) => connect(game, 'A', hero(), 0, undefined, resume, take);

@@ -24,6 +24,8 @@ class Client {
   epoch: string = randomUUID();
   /** The session its page still holds until it answers in this one. A welcome can be lost on the way. */
   before?: string;
+  /** A second welcome can overtake the answer to the first on the same connection. */
+  intermediate?: string;
   ws?: WebSocket;
   goal = 'shrine';
   /** The party member this swordsman was last sent after. */
@@ -86,8 +88,15 @@ class Client {
   note(message: string, refused?: true) {
     this.send({ op: 'notice', message, ...(refused && { refused }) });
   }
-  welcome() {
-    if (this.seq) this.before = this.epoch;
+  welcome(resumed?: string) {
+    if (resumed !== undefined) {
+      // A replacement socket may use only the session it actually proved.
+      this.before = resumed || undefined;
+      this.intermediate = undefined;
+    } else if (this.seq) {
+      this.before = this.epoch;
+      this.intermediate = undefined;
+    } else this.intermediate = this.epoch;
     this.epoch = randomUUID();
     this.seq = 0;
     this.skipping = false;
@@ -119,6 +128,8 @@ export class WorldGame {
   }
   private lastUpdate = 0;
   private lastPing = 0;
+  private lastTick = Date.now();
+  private overdueWrite?: number;
   private maintained = 0;
   private readonly preview: Area[];
   constructor(
@@ -368,6 +379,7 @@ export class WorldGame {
     c.ws = undefined;
     c.gone = Date.now();
     c.epoch = randomUUID();
+    c.before = c.intermediate = undefined;
     this.regions[c.area]?.send({ op: 'presence', id, epoch: c.epoch, connected: false });
     ws?.close(4004, 'Session ended');
   }
@@ -375,7 +387,7 @@ export class WorldGame {
     const { id, place } = account;
     let c = this.players.get(id);
     if (this.quitting || this.paused || !this.regions[c?.area ?? place.area]) return ws.close(1012);
-    const back = c && (resume === c.epoch || (!c.seq && resume === c.before));
+    const back = c && resume && (resume === c.epoch || (!c.seq && (resume === c.before || resume === c.intermediate)));
     if (c?.ws && !take && !back) {
       send(ws, { op: 'blocked', message: 'Kiếm sĩ đang chơi ở tab khác.' });
       ws.close(4001);
@@ -405,8 +417,7 @@ export class WorldGame {
     }
     c.last = Date.now();
     c.gone = 0;
-    c.welcome();
-    c.before = resume || undefined;
+    c.welcome(back && !take ? resume : '');
     const port = this.regions[c.area]!;
     if (fresh) port.send({ op: 'join', seats: [c.seat()] });
     else port.send({ op: 'presence', id, epoch: c.epoch, connected: true });
@@ -460,6 +471,7 @@ export class WorldGame {
       }
       if (!data || data.epoch !== client.epoch || !Number.isSafeInteger(data.seq) || data.seq <= client.seq) return;
       client.seq = data.seq;
+      client.before = client.intermediate = undefined;
       client.last = now;
       const target = this.regions[client.area];
       if (data.op === 'pong') {
@@ -607,11 +619,18 @@ export class WorldGame {
   }
   tick() {
     const now = Date.now();
+    const stalled = now - this.lastTick > 3000;
+    this.lastTick = now;
     const lag = this.db.pending ? now - this.db.oldest : 0;
     if (lag > 10000) {
-      this.fail(Error('Write timeout'));
-      return;
-    }
+      // On wake-up the timer can run before a queued PostgreSQL answer.
+      // Pause simulation now and give this write exactly one tick to settle.
+      if (!stalled || this.overdueWrite === this.db.oldest) {
+        this.fail(Error('Write timeout'));
+        return;
+      }
+      this.overdueWrite = this.db.oldest;
+    } else this.overdueWrite = undefined;
     if (lag > 2000 !== this.paused) {
       this.paused = lag > 2000;
       for (const r of Object.values(this.regions)) r.send({ op: 'pause', value: this.paused });
