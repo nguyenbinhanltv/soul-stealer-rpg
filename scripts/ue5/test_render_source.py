@@ -11,6 +11,7 @@ class SharedRendererTests(unittest.TestCase):
         for name, before, after in [
                 ('clear', 'field.time < LAST', 'field.time <= LAST'),
                 ('clear', 'this.ground(dt,', 'this.ground(0,'),
+                ('clear', '    const danger = ', '    this.calm = 0;\n    const danger = '),
                 ('telegraphs', 'aboveEffects = false', 'aboveEffects = true'),
                 ('telegraphs', 'ORDER.glint + 1', 'ORDER.glint + 2')]:
             with self.subTest(name=name, change=before):

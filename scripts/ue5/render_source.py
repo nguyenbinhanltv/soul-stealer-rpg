@@ -21,7 +21,7 @@ GROUND = """    this.ground(dt, root, player, telegraphs);
   /** The open world has the same attack geometry but no local enemy simulation. */
   ground(dt: number, root: Vector3, player: { x: number; z: number; threatId: number }, telegraphs: readonly TelegraphState[]): void {
     this.root.copy(root);
-"""
+    const danger = """
 
 # Only the open world opts in. Reconstruct the reviewed layer before checking
 # both its original whole-file digest and the independent shader digest below.
@@ -52,12 +52,12 @@ def matches(name, text, original):
         return digest(text.replace('ctx: ' + CONTEXT[name], 'ctx: RenderContext', 1)) == original
     if name == 'vfx/clear' and GROUND in text:
         start = '    for (const foe of this.foes) foe.seen = false;'
-        pond = text.replace(GROUND, '', 1).replace(start, '    this.root.copy(root);\n' + start, 1)
+        pond = text.replace(GROUND, '    const danger = ', 1).replace(start, '    this.root.copy(root);\n' + start, 1)
         return digest(pond) == original
     if name not in LAYERS:
         return False
     shared, names, shader = LAYERS[name]
-    if name == 'vfx/telegraphs' and ORDER in text:
+    if current != shared and name == 'vfx/telegraphs' and ORDER in text:
         current = digest(text.replace(ORDER, '    ) {\n', 1))
     if current != shared:
         return False
