@@ -1,97 +1,19 @@
 /** Local-only OIDC fixture. Generated signing keys live for this process. No external identities. */
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
-import { once } from 'node:events';
-import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
-import { SignJWT, generateKeyPair, exportJWK } from 'jose';
-import { calculatePKCECodeChallenge } from 'openid-client';
 import { launch } from './world-browser.mjs';
+import { startProvider } from './world-provider.mjs';
 import { until } from './world-fixture.mjs';
 import { places } from '../../src/world/shore.ts';
-const { publicKey, privateKey } = await generateKeyPair('RS256');
-const jwk = { ...(await exportJWK(publicKey)), alg: 'RS256', kid: 'fixture', use: 'sig' };
-const codes = new Map();
-let sub = 'river',
-  replayNonce = false,
-  // 'all' closes every connection at once. 'token' fails only after the browser has come back with a code.
-  down = '';
-const provider = createServer(async (req, res) => {
-  const url = new URL(req.url, issuer),
-    query = url.searchParams;
-  if (down === 'all') return req.socket.destroy();
-  if (down === 'token' && url.pathname === '/token') {
-    res.statusCode = 500;
-    return res.end();
-  }
-  res.setHeader('Content-Type', 'application/json');
-  const send = (data) => res.end(JSON.stringify(data));
-  if (url.pathname === '/.well-known/openid-configuration')
-    return send({
-      issuer,
-      authorization_endpoint: issuer + '/authorize',
-      token_endpoint: issuer + '/token',
-      jwks_uri: issuer + '/keys',
-      code_challenge_methods_supported: ['S256'],
-      id_token_signing_alg_values_supported: ['RS256'],
-      response_types_supported: ['code'],
-      subject_types_supported: ['public'],
-    });
-  if (url.pathname === '/keys') return send({ keys: [jwk] });
-  if (url.pathname === '/authorize') {
-    assert.equal(query.get('code_challenge_method'), 'S256');
-    assert(query.get('nonce'));
-    assert(query.get('state'));
-    const code = randomUUID(),
-      dest = new URL(query.get('redirect_uri'));
-    codes.set(code, { params: query, sub });
-    dest.searchParams.set('state', query.get('state'));
-    dest.searchParams.set('code', code);
-    res.writeHead(303, { Location: dest.href });
-    res.end();
-    return;
-  }
-  if (url.pathname === '/token') {
-    let body = '';
-    for await (const piece of req) body += piece;
-    const form = new URLSearchParams(body),
-      key = form.get('code'),
-      entry = codes.get(key);
-    if (!entry) {
-      res.statusCode = 400;
-      return send({ error: 'invalid_grant' });
-    }
-    codes.delete(key);
-    assert.equal(await calculatePKCECodeChallenge(form.get('code_verifier')), entry.params.get('code_challenge'));
-    const id = await new SignJWT({ nonce: replayNonce ? 'expired' : entry.params.get('nonce') })
-      .setProtectedHeader({ alg: 'RS256', kid: 'fixture' })
-      .setSubject(entry.sub)
-      .setIssuer(issuer)
-      .setAudience('world-test')
-      .setIssuedAt()
-      .setExpirationTime('3m')
-      .sign(privateKey);
-    return send({ token_type: 'Bearer', access_token: randomUUID(), id_token: id, expires_in: 180 });
-  }
-  res.writeHead(404);
-  res.end();
-});
-provider.listen(0, '127.0.0.1');
-await once(provider, 'listening');
-const issuer = 'http://127.0.0.1:' + provider.address().port;
+const provider = await startProvider();
 let f, p;
 try {
   const invite = randomUUID();
   f = await launch({
     features: 'all',
     invite,
-    provider: {
-      WORLD_OIDC_ISSUER: issuer,
-      WORLD_OIDC_CLIENT_ID: 'world-test',
-      WORLD_OIDC_SECRET: randomUUID(),
-      WORLD_OIDC_LABEL: 'Làng Trúc',
-      WORLD_OIDC_LOOPBACK_TEST: '1',
-    },
+    provider: provider.settings,
   });
   const { server: s, db } = f;
   const get = async (cookie, endpoint = '/world/session') =>
@@ -104,7 +26,7 @@ try {
     const callback = () =>
       fetch(s.api + next.pathname + next.search, { redirect: 'manual', headers: { cookie: start.cookie } });
     const a = await callback();
-    assert.equal(a.headers.get('location'), replayNonce || down ? '/?world&login=retry' : '/?world');
+    assert.equal(a.headers.get('location'), provider.replayNonce || provider.down ? '/?world&login=retry' : '/?world');
     if (replay) assert.equal((await callback()).headers.get('location'), '/?world&login=retry');
     const cookie = [guest, start.cookie].filter(Boolean).join('; ');
     const state = await get(cookie);
@@ -151,15 +73,15 @@ try {
   assert.equal(played.receipts.length, 3);
 
   // The provider cannot be reached, then it fails between the return of the browser and the token.
-  down = 'all';
+  provider.down = 'all';
   const refused = await s.session({ action: 'link' }, left.cookie);
   assert.equal(refused.status, 503);
   assert.match(refused.body.error, /Kiếm sĩ khách vẫn dùng được/);
   assert.equal(refused.cookie, undefined);
   assert.equal((await s.session({ action: 'signin' })).status, 503);
-  down = 'token';
+  provider.down = 'token';
   assert.equal((await login(left.cookie)).pending, undefined);
-  down = '';
+  provider.down = '';
   assert.equal((await get(left.cookie)).name, 'Thiều');
   const still = await s.connect(left);
   assert.deepEqual(still.hero, guest.hero);
@@ -226,10 +148,10 @@ try {
   await until(() => active.ws.readyState === 3, 'old device still playing');
   assert.equal((await get(one.cookie)).name, null);
   assert.equal((await get(two.cookie)).name, 'Thiều');
-  sub = 'brook';
-  replayNonce = true;
+  provider.sub = 'brook';
+  provider.replayNonce = true;
   assert.equal((await login()).pending, undefined);
-  replayNonce = false;
+  provider.replayNonce = false;
   const fresh = await login();
   assert.equal((await fresh.confirm({ name: 'Diệp' })).status, 403);
   assert.equal((await fresh.confirm({ name: 'Diệp', invite })).status, 200);
@@ -275,7 +197,7 @@ try {
     const start = await s.session({ action: 'erase' }, cookie);
     assert.equal(start.status, 200);
     assert.equal(start.body.leaving, undefined);
-    sub = who;
+    provider.sub = who;
     const { headers } = await fetch(start.body.url, { redirect: 'manual' });
     const next = new URL(headers.get('location'));
     await fetch(s.api + next.pathname + next.search, { redirect: 'manual', headers: { cookie: start.cookie } });
@@ -286,7 +208,7 @@ try {
   assert.equal(refusal.pending, undefined);
   assert.match(refusal.note, /tài khoản khác/);
   assert((await s.session({ action: 'erase' }, stranger)).body.url);
-  sub = 'river';
+  provider.sub = 'river';
   const playing = await login();
   assert((await s.session({ action: 'erase' }, two.cookie + '; ' + playing.key)).body.url);
   assert.equal((await get(two.cookie)).leaving, undefined);
@@ -300,7 +222,7 @@ try {
   assert.equal(third.body.leaving, parting.body.leaving);
   assert.equal((await s.session({ action: 'keep' }, third.cookie)).status, 200);
   assert.equal((await get(two.cookie)).leaving, undefined);
-  sub = 'brook';
+  provider.sub = 'brook';
 
   // On the way in: the button is pressed twice at once, the reply is lost, and it is pressed twice again.
   const again = async (fields, code = false) => {
@@ -474,7 +396,6 @@ try {
   try {
     if (f) await f.stop();
   } finally {
-    provider.closeAllConnections();
     provider.close();
   }
 }
