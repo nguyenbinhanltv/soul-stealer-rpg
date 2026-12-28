@@ -125,6 +125,9 @@ export class Soundscape {
 
   /** Makes every sound, in small steps so the loading screen keeps moving. */
   async prepare(): Promise<void> {
+    // Some WebKit builds have WebGL but no Web Audio. Without a bank,
+    // wake() stays inert on every gesture and the game can run silently.
+    if (typeof AudioContext !== 'function') return;
     const bank = await import('./bank');
     const { SOUND_NAMES, soundOf } = bank;
     let pause = performance.now() + STINT;

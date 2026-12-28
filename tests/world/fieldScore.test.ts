@@ -1,4 +1,5 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { Soundscape } from '../../src/audio/Soundscape';
 import { Interest } from '../../server/world/interest';
 import { freshHero } from '../../src/world/build';
 import { FieldScore } from '../../src/world/fieldScore';
@@ -91,4 +92,25 @@ it('restarts once on a new dungeon door, forgets an old session and stays quiet 
   delete frame.run;
   score.reset();
   expect(hear(5)?.mood).toBe('calm');
+});
+
+it('can enter, unmute and resume play on a browser without Web Audio', async () => {
+  vi.stubGlobal('window', new EventTarget());
+  vi.stubGlobal('navigator', { userActivation: { hasBeenActive: true } });
+  vi.stubGlobal('AudioContext', undefined);
+  const sound = new Soundscape('full');
+  try {
+    await sound.prepare();
+    sound.wake();
+    sound.updateField(stage().hear(1), 0.5, false);
+    sound.sleep(true);
+    sound.setLevel('off');
+    sound.sleep(false);
+    sound.setLevel('full');
+    sound.wake();
+    expect(sound.level).toBe('full');
+  } finally {
+    sound.dispose();
+    vi.unstubAllGlobals();
+  }
 });
