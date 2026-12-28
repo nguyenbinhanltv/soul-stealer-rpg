@@ -34,3 +34,11 @@ Ngân sách thử 24 tiếng hiệu ứng. Dành bốn chỗ cuối cho nguy c�
 Ở cổng, một vòng Trận sư chồng lên đòn quét. Người chơi cần thấy mép dải nguy và vẫn nhận ra vùng của đồng đội. Giữ nguyên hình do `telegraph` xác định, đưa lớp cảnh báo lên sau nét, lóe và vòng, nhưng trước chữ. Triệt bớt ánh ngay khi có nguy. Lấy nét từ `brush.glb`, dùng nét quét khi kiếm đã phóng và dấu nhỏ trên đích đã xác nhận. Không vẽ đường đạn cho Đèn ma.
 
 Thứ tự chọn màu là nguy theo phe rồi tới họ chiêu trong `FAMILY_COLORS`. Huy hiệu trong sổ giữ màu riêng. Không suy phe từ khoảng cách hoặc coi cả đồng đội là đối thủ. Ba mức của bạn chỉ giảm trang trí. Thử hai đội đứng trùng chỗ, cảnh báo vàng, cả đường truyền nén lẫn JSON, và so số lệnh vẽ khi tắt/bật.
+
+## T06 · Hai ô và cơ hội sau đỡ, né
+
+Kiếm tu đọc hai ô từ chính `WorldBlades`. Kiếm có thể đang quay về khi chiêu vẫn hồi. Cửa sổ đỡ chuẩn dùng Tá Lực ở nhát tay thứ ba, né chuẩn cho Tĩnh Thủy và có thể mở Truy Ảnh nếu đích cũ còn trong tầm. Chỉ nêu một cơ hội dùng được. Hồn mở lần lượt ô I/II/I/II ở 12/24/36/48. Không thêm thanh.
+
+Thử rút 6 tick mỗi cú đấm tay thật sự gây sát thương, tối đa 18 tick trong một lần hồi 210 tick. Một cú đánh nhiều mục tiêu được tính một lần. Không thưởng vung hụt, khiên, tự đánh, hình nhân hay chính Song Kình. Tái sử dụng hoặc hồi sinh xóa bộ đếm. Đổi bộ không làm mới trần. Không thay nhịp PvP. Kiếm và quyền báo thiếu đích trong 1,2 giây, Trận sư giữ luật đặt vòng tự do. Mẫu 3.000 HP đứng yên, tự bấm, cả hai lượt dùng 17 lần, thời gian 57 giây tắt và 54,33 giây bật. Mức này còn cần thử người thật.
+
+Ca trình duyệt thất bại trước sửa đã phát hiện `pack` lược `calling` mặc định nhưng `WorldView` lại yêu cầu giá trị `sword` tường minh. Nhánh thử khôi phục cả hai kiếm trên mô hình và đọc trạng thái từng ô, giữ nguyên cách đóng gói.

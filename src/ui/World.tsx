@@ -4,6 +4,8 @@ import type { LoadedAssets } from '../render/assets';
 import { PLAYER } from '../game/config';
 import { serverNow } from '../net/world';
 import { expeditions } from '../world/runs';
+import { actionTip, nextSoul } from '../world/resources';
+import { equippedArt } from '../world/arts';
 import { bladeTier, current, level, thresholds, familyName, type Area, type Hero } from '../world/build';
 import { HZ, type Frame, type Pose, type Signal } from '../world/protocol';
 import { distance, marks, places, toward } from '../world/shore';
@@ -323,6 +325,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
     calling = self?.calling ?? 'sword';
   const [blow, cast] = BLOWS[calling];
   const volleyReady = (f: Frame) => Math.max(0, 1 - f.cast / ((f.duel ? 4 : moves[calling].rest) * HZ));
+  const tip = frame && hero && actionTip(frame, equippedArt(hero)?.art);
   const martial = hero && profile(hero);
   const rank = hero ? level(hero.xp) : 1;
   const prev = thresholds[rank - 1],
@@ -840,17 +843,19 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                           text={frame.souls + ' hồn'}
                         />
                         <span>
-                          {frame.souls} {frame.souls < 48 && '/ ' + (Math.floor(frame.souls / 12) + 1) * 12} hồn
+                          {frame.areaPreview
+                            ? frame.souls + ' hồn' + (frame.souls < 48 ? ' → ' + nextSoul(frame.souls) : '')
+                            : <>{frame.souls} {frame.souls < 48 && '/ ' + (Math.floor(frame.souls / 12) + 1) * 12} hồn</>}
                         </span>
                         <span />
                         <span>
-                          {frame.held
+                          {tip || (frame.held
                             ? 'Luyện đỡ'
                             : frame.still
                               ? 'Tĩnh Thủy'
                               : frame.guard
                                 ? 'Focus'
-                                : (martial?.meter ?? xpText(hero.xp) + (next ? ' / ' + xpText(next) : '') + ' XP')}
+                                : (martial?.meter ?? xpText(hero.xp) + (next ? ' / ' + xpText(next) : '') + ' XP'))}
                         </span>
                       </div>
                       <SwordGauge label="Tư thế" value={(frame.poise ?? 100) / 100} />
@@ -874,7 +879,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                               archetype: family,
                               tier: bladeTier(frame.souls, i),
                               id: i,
-                              phase: 'orbit',
+                              phase: frame.areaPreview && calling === 'sword' && !duel ? game.bladePhase(i) : 'orbit',
                             }}
                             mark={
                               calling === 'sword'

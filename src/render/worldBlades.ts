@@ -61,6 +61,9 @@ export class WorldBlades {
       return view;
     });
   }
+  phase(slot: number) {
+    return this.fresh ? 'orbit' : this.states[slot]?.phase ?? 'orbit';
+  }
   clearMotion() {
     this.fresh = true;
     for (const f of this.flying.values()) f.active = false;

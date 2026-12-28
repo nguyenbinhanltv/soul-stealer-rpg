@@ -86,7 +86,7 @@ export class WorldView {
   private readonly skyLight = new T.HemisphereLight();
   private lastHp = 0;
   private readonly effects: WorldEffects;
-  private readonly blades: WorldBlades;
+  readonly blades: WorldBlades;
   private readonly weather: ReturnType<typeof createWeatherLayer>;
   private threats = new WorldThreats(this.scene);
   private readonly shot = { ...arenaShots.play };
@@ -681,13 +681,15 @@ export class WorldView {
     this.waiting(link, frame, self, input);
     if (frame.ward && self.calling === 'seal') this.effects.held(frame.ward);
     this.effects.draw(dt, p, this.threats.fields, !!this.threats.active.size);
+    // pack omits the default calling. Only the preview restores the missing sword pair on such poses.
+    const sword = self.calling === 'sword' || (frame.areaPreview && !self.calling);
     if (link.hero)
       this.blades.draw(
         dt,
         time,
         this.actors.get(link.me)?.root.position ?? p,
         local,
-        self.calling !== 'sword' ? [] : frame.duel ? [frame.duel.blade] : frame.practice ? ['slash', 'crush'] : current(link.hero).pair,
+        !sword ? [] : frame.duel ? [frame.duel.blade] : frame.practice ? ['slash', 'crush'] : current(link.hero).pair,
         frame.souls,
         link.actors.values(),
       );

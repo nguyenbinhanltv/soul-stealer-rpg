@@ -78,6 +78,9 @@ export class WorldApp {
     this.sound.setVolumes(0, settings.effects / 100);
     this.view?.set(settings);
   }
+  bladePhase(slot: number) {
+    return this.view?.blades.phase(slot) ?? 'orbit';
+  }
   goal = 'grove';
 
   constructor(

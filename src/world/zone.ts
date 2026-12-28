@@ -1,4 +1,5 @@
 import { animals, onRoad, waypoint } from './animals';
+import { rebate, rebateCap } from './resources';
 import { aim, equippedArt, wardReach } from './arts';
 import { applied } from './workshop';
 import { array, callingOf, lunge, moves, rush, stride, stroke, type Calling } from './callings';
@@ -155,6 +156,7 @@ export const eligible = (f: Fighter, e: Point, t: number) => distance(f, e) <= 2
 const freshTry = { hits: 0, since: -1, camp: -1, kills: 0 };
 /** Death, another set and every private fight end the ward, the open window and the camp being timed. */
 export function clearArt(p: Fighter) {
+  p.noTargetUntil = -1;
   Object.assign(p.artState, { ward: undefined, turn: -1, angle: 0, target: '', chase: -1, cut: '', ...freshTry });
 }
 export function equip(p: Fighter, h: Hero) {
@@ -466,6 +468,7 @@ export class Zone {
     if (this.areaPreview && (heavy || family === 'crush')) hit.heavy = true;
     list.push(hit);
     this.hits.set(m, list);
+    return hit;
   }
   private campOf(m: Mob) {
     return this.area === 'shore' ? camps.findIndex((c) => distance(c, m.home) < 8) : -1;
@@ -501,7 +504,10 @@ export class Zone {
       : this.targets(p, extra && !sweep ? thrust : wide ? broad : reach).filter((m) =>
           strikes(p, p.attackFace, m, sweep ? Math.PI : narrow ? 0.65 : SLASH.halfAngle),
         );
-    for (const m of struck) this.hit(m, p, p.power * (wide ? 0.95 : 1), undefined, false, this.stamp(p), p.combo === 3);
+    for (const m of struck) {
+      const hit = this.hit(m, p, p.power * (wide ? 0.95 : 1), undefined, false, this.stamp(p), p.combo === 3);
+      if (hit && this.areaPreview && p.handCut && p.calling === 'fist' && !p.trip) hit.hand = true;
+    }
     if (struck.length && p.branch && p.stats.skills.includes('flow')) p.dash = Math.max(this.t, p.dash - sec(0.4));
     const shown = enabled(p.hero, 'classes'),
       far = !shown ? reach : extra && !sweep ? thrust : wide ? broad : reach;
@@ -579,13 +585,21 @@ export class Zone {
         }
     });
   }
+  canChase(p: Fighter) {
+    return this.targets(p, moves[p.calling].cast).some(m => m.id === p.artState.target);
+  }
   private cast(p: Fighter) {
     const { cast, rest } = moves[p.calling],
       targets = this.targets(p, cast),
       lunges = p.calling === 'fist',
       draws = p.calling === 'seal';
     // A circle may be drawn before anybody comes.
-    if (!targets.length && !draws) return;
+    if (!targets.length && !draws) {
+      if (this.areaPreview && !p.trip) p.noTargetUntil = this.t + sec(1.2);
+      return;
+    }
+    p.noTargetUntil = -1;
+    p.rebated = 0;
     p.cast = this.t + sec(rest);
     if (draws) this.animate(p, 'inscribe', sec(array.lasts));
     else if (!lunges) this.animate(p, 'cast', 18);
@@ -1211,6 +1225,17 @@ export class Zone {
     }
     m.style = this.open ? 'open' : '';
   }
+  private rewardHands(hits: Hit[], damage: number) {
+    if (!this.areaPreview || damage <= 0) return;
+    for (const { hand, from: p } of hits) {
+      if (!hand || p.lastRebate === this.t || !alive(p) || p.cast <= this.t) continue;
+      const saved = Math.min(rebate, rebateCap - p.rebated, p.cast - this.t);
+      if (saved <= 0) continue;
+      p.lastRebate = this.t;
+      p.cast -= saved;
+      p.rebated += saved;
+    }
+  }
   private resolve(m: Mob, hits: Hit[]) {
     if (m.kind === 'dummy') {
       for (const { from: p, power, family } of hits) {
@@ -1227,6 +1252,7 @@ export class Zone {
     if (this.challenge) {
       for (const hit of hits) hit.from.combat = this.t + sec(5);
       const damage = this.challenge.damage(m, hits);
+      this.rewardHands(hits, damage);
       if (damage > 0) this.emit('hit', m, damage);
       m.hp -= damage;
       if (m.hp <= 0) {
@@ -1265,6 +1291,7 @@ export class Zone {
         if (alive(hit.from) && eligible(hit.from, m, t))
           gateDamage(g.marks, hit.from.id, t, start, g.layer, m.max, hit.power * ratio, !!hit.support, hit.family);
     }
+    this.rewardHands(hits, damage);
     const contributions = new Map<string, number>();
     for (const hit of hits) contributions.set(hit.from.id, (contributions.get(hit.from.id) ?? 0) + hit.power);
     for (const [id, power] of contributions) contributions.set(id, Math.round((damage * power) / total));

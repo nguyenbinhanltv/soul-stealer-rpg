@@ -36,6 +36,12 @@ try {
   });
   const { page } = p;
   assert(p.frame.areaPreview);
+  const volley = page.locator('.touch__buttons .thumb--volley');
+  await volley.tap();
+  await until(() => p.frame.noTarget, 'No private miss on a free cast', 2500);
+  assert.equal(p.frame.cast, 0);
+  await page.getByText('Cần mục tiêu', {exact:true}).waitFor({ timeout:2000 });
+  await p.shot('field-empty');
   await page.locator('.world-actions button').filter({ hasText:'Hình nhân' }).tap();
   await page.getByRole('button', { name:/Luyện đỡ đòn/ }).tap();
   await until(() => p.frame.held, 'No training');
@@ -44,6 +50,29 @@ try {
   console.log('Incoming frame to Web Audio start, ms', delays);
   assert(delays.every(t => t >= 0 && t <= 50));
   await p.shot('field-warning');
+  await page.evaluate(() => {
+    window.places = [];
+    new MutationObserver(() => {
+      const phases = Array.from(document.querySelectorAll('.world .fan .slot')).map(e => e.className);
+      if (phases.length === 2) window.places.push(phases);
+    }).observe(document.querySelector('.world .fan'), {subtree:true,attributes:true,attributeFilter:['class']});
+  });
+  await volley.tap();
+  await until(() => p.frame.cast > 0, 'The second button should now be cooling');
+  await page.waitForFunction(() => window.places.some(row => row.every(s => s.includes('slot--home'))), null, {timeout:3000})
+    .catch(async cause => {
+      console.log(await page.evaluate(() => ({ phases: window.places.slice(0, 15),
+        slots: Array.from(document.querySelectorAll('.world .fan .slot')).map(s => s.className),
+        model: window.__HON_KIEM__.world.blades.states.map(s => s.phase) })));
+      throw cause;
+    });
+  const phases = await page.evaluate(() => window.places);
+  for (const i of [0,1]) {
+    assert(phases.some(row => row[i].includes('slot--away')), JSON.stringify(phases));
+    assert(phases.some(row => row[i].includes('slot--returning')), JSON.stringify(phases));
+  }
+  assert(p.frame.cast > 0);
+  console.log('Both blades flew, returned and arrived before cooldown end');
 
   // Replace only the renderer inputs. The three runs share identical poses, clock and effect geometry.
   await page.evaluate(() => {

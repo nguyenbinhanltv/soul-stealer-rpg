@@ -157,6 +157,8 @@ export type Frame = {
   trees: TreeState[];
   dash: number;
   cast: number;
+  noTarget?: true;
+  refund?: number;
   guard: boolean;
   still: number;
   /** Ticks left to steer the third blow after a parry, and to answer whoever was dodged. */
