@@ -9,13 +9,19 @@ const loader = await createServer({
   server: { middlewareMode: true, watch: null, hmr: false },
   optimizeDeps: { noDiscovery: true },
 });
-const [{ Encounter }, { freshHero, recipes }, { unlock, features }, { expeditions, spoils }, { HZ, key }, { distance }] =
-  await Promise.all(
-    [
-      '/server/world/encounter.ts',
-      ...['build', 'journey', 'runs', 'protocol', 'shore'].map((f) => '/src/world/' + f + '.ts'),
-    ].map((f) => loader.ssrLoadModule(f)),
-  ).finally(() => loader.close());
+const [
+  { Encounter },
+  { freshHero, recipes },
+  { unlock, features },
+  { covers, expeditions, spoils },
+  { HZ, key },
+  { distance, offset, toward },
+] = await Promise.all(
+  [
+    '/server/world/encounter.ts',
+    ...['build', 'journey', 'runs', 'protocol', 'shore'].map((f) => '/src/world/' + f + '.ts'),
+  ].map((f) => loader.ssrLoadModule(f)),
+).finally(() => loader.close());
 
 // Fastest solo route in docs/mmorpg/playtest.md, in tu vi per hour. A dungeon may pay at most ten percent more.
 const route = 1020;
@@ -37,6 +43,16 @@ function hero(mature) {
   for (const item of h.journey.bench.items) item.level = 9;
   return h;
 }
+/** A place beside the goal without a sign of the bell and without its fire, the nearest one first. */
+const turns = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6, 2, -2, 2.5, -2.5, Math.PI];
+function footing(ground, p, goal, beside, t) {
+  const hot = (q) => ground.some((g) => g.blow && (t < g.lands || g.kind === 'fire') && covers(g, q, 0.3)),
+    d = distance(p, goal);
+  if (!hot(p) && (d <= beside + 0.1 || !hot(offset(goal, toward(goal, p), beside))))
+    return d > beside + 0.1 ? goal : undefined;
+  const spots = turns.map((turn) => offset(goal, toward(goal, p) + turn, beside));
+  return spots.find((q) => !hot(q)) ?? (hot(p) ? offset(p, toward(goal, p), 3) : undefined);
+}
 function fight(kind, step, { mature, hard, size, seed }) {
   const members = Array.from({ length: size }, (_, i) => 'p' + i);
   const room = new Encounter({ id: 'measure', v: 1, kind, step, hard, seed, members, expires: Infinity }, 0);
@@ -55,13 +71,14 @@ function fight(kind, step, { mature, hard, size, seed }) {
         if (next.length) to = next[room.stage === 1 || room.stage === 3 ? i % next.length : 0];
         if (v.choice) room.choose(p, 'boat');
       }
-      const d = distance(p, to),
-        running = d > (to === boss ? 1.8 : 0.45);
+      const way = footing(v.ground ?? [], p, to, to === boss ? 1.7 : 0.35, z.t),
+        running = !!way && distance(p, way) > 0.1,
+        d = running && distance(p, way);
       const guard = room.enemies.some((m) => m.warn > z.t && m.warn - z.t <= 6);
-      const strike = room.stage === 2 && v.shield && v.marks[0].done && !running;
+      const strike = room.stage === 2 && v.shield && v.hint.startsWith('Chuông sáng') && !running;
       p.input = {
-        x: running ? (to.x - p.x) / d : 0,
-        z: running ? (to.z - p.z) / d : 0,
+        x: running ? (way.x - p.x) / d : 0,
+        z: running ? (way.z - p.z) / d : 0,
         keys: guard || strike ? key.slash : !v.shield && z.t >= p.cast ? key.cast : 0,
       };
     }

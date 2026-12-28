@@ -2,7 +2,8 @@ import { carryEcho, echoRun } from './heritage';
 import { flag, type Hero } from './build';
 import { requireRule } from './rules';
 import { animals, stable } from './animals';
-import type { Point } from './shore';
+import { HZ } from './protocol';
+import { distance, toward, type Point } from './shore';
 export const expeditions = {
   kiln: { name: 'Lò chìm', need: 'warden', entry: 'Đánh bại Thạch Vệ', bosses: ['Thợ giữ than', 'Bóng lò'], minutes: 12 },
   palace: {
@@ -70,9 +71,9 @@ export const duties: Record<Role, string>[] = [
     cover: 'Đứng cạnh van còn lại, dụ thủ lĩnh chém trúng van.',
   },
   {
-    lead: 'Chạm thuyền cho chuông sáng.',
+    lead: 'Chạm thuyền rồi dẫn nó tới neo.',
     blade: 'Chờ sát neo, tự chém khi chuông sáng.',
-    cover: 'Giữ thủ lĩnh quay lưng về phía neo.',
+    cover: 'Giữ thủ lĩnh quay lưng về phía thuyền, hoặc đỡ cú nện.',
   },
   {
     lead: 'Thắp hai đèn, gọi tên hộ đăng cần đánh.',
@@ -94,7 +95,43 @@ export const perils = [
   'Hai hộ đăng đổi khiên nhanh hơn.',
   'Khiên dựng lại thì đi ngược ba ấn.',
 ];
+/** What the floor does, for the two guardians who command it. In the order of the five fights. */
+export const omens = [
+  '',
+  '',
+  'Nước chảy theo mũi tên trên sàn, cuốn chậm cả người lẫn thuyền. Cú nện không ai đỡ sẽ đánh thuyền về chỗ cũ.',
+  '',
+  'Cứ hai đòn, chuông gọi lại một thế. Nước đẩy lùi, lửa cháy trên sàn, băng làm trượt chân. Dấu hiện trước một giây.',
+];
 export type Rune = Point & { label: string; done: boolean };
+/** The mark that is led about, drawn as the boat itself. */
+export const boatMark = 'Thuyền';
+/** Water, fire or ice on the floor. Its shape is shown before it does anything, from `lands` until `ends` it works. */
+export type Ground = Point & {
+  kind: 'water' | 'fire' | 'ice';
+  /** The way the water runs. A lane begins at its point, the other two lie around theirs. */
+  face: number;
+  /** Length of a lane, radius of the others. */
+  reach: number;
+  width?: number;
+  /** Ticks, as in the frame. */
+  lands: number;
+  ends: number;
+  /** A blow of the bell. The lanes of the ferryman are none. */
+  blow?: true;
+};
+/** Ticks from the first sight of it until it works. */
+export const notice = (g: Pick<Ground, 'blow'>) => (g.blow ? HZ : 1.5 * HZ);
+/** Metres a second. A lane runs five times slower than anybody walks. */
+export const flow = (g: Pick<Ground, 'blow'>) => (g.blow ? 6 : 1.2);
+/** The same shape is felt by the rules and drawn on the floor. */
+export function covers(g: Ground, p: Point, margin = 0) {
+  const d = distance(g, p);
+  if (g.kind !== 'water') return d <= g.reach + margin;
+  const turn = toward(g, p) - g.face,
+    along = d * Math.cos(turn);
+  return along >= -margin && along <= g.reach + margin && Math.abs(d * Math.sin(turn)) <= g.width! / 2 + margin;
+}
 /** Three days, so somebody who plays a few minutes at the same hour every evening keeps the last guardian. */
 export const ticketHours = 72;
 export const court = { x: 0, z: 27 };
@@ -105,6 +142,7 @@ export type RunView = {
   hint: string;
   seconds: number;
   marks: Rune[];
+  ground?: Ground[];
   shield: boolean;
   alive: number;
   /** Only in company. */

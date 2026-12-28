@@ -5,6 +5,7 @@ import {
   duties,
   expeditions,
   isNext,
+  omens,
   perils,
   roles,
   stageOf,
@@ -17,7 +18,8 @@ import {
 import { origin, distance } from '../world/shore';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
-import { Confirm } from './parts/Confirm';
+import { Confirm, useAsk } from './parts/Confirm';
+import { Mark } from './parts/Mark';
 import type { AdventureProps } from './WorldAdventure';
 
 const Wish = ({ value, pick }: { value: Role; pick: (role: Role) => void }) => (
@@ -33,27 +35,30 @@ const Wish = ({ value, pick }: { value: Role; pick: (role: Role) => void }) => (
     }))}
   />
 );
+/** What the floor does in this fight. Three of the five guardians leave it alone. */
+const Omen = ({ stage }: { stage: number }) => (omens[stage] ? <p>{omens[stage]}</p> : null);
 const signals: Record<string, string> = { vi: 'Tiếng Việt', sign: 'Tín hiệu' };
 const prize = (kind: Dungeon, step: number, hard: boolean) => {
   const { xp, ash } = spoils(kind, step, hard);
   return xp + ' tu vi · ' + ash + ' tro';
 };
 const clock = (s: number) => (s < 60 ? s + ' giây' : Math.floor(s / 60) + ' phút ' + (s % 60) + ' giây');
-export function WorldRuns({ hero: h, frame: f, self, track, send, open }: AdventureProps) {
+export function WorldRuns({ hero: h, frame: f, self, track, send, open, busy }: AdventureProps) {
   const b = h.journey!.runs!;
   const [kind, select] = useState<Dungeon>(
     f.lobby?.kind ?? (h.quests.includes('kiln') && !h.quests.includes('palace') ? 'palace' : 'kiln'),
   );
   const [difficulty, mode] = useState('0'),
     [role, prefer] = useState<Role>('blade'),
-    [lang, speak] = useState('vi'),
-    [dropping, ask] = useState<Dungeon>();
+    [lang, speak] = useState('vi');
   const now = serverNow(),
     saved = ticketFor(h, kind, now),
     step = saved?.step ?? 0,
     hard = saved ? Number(saved.hard) : Number(difficulty);
   const spec = expeditions[kind],
     q = f.lobby;
+  // The checkpoint, or the fight that would be left. Whatever changes takes the question back.
+  const [asked, ask, sent] = useAsk(f, (what) => (what === 'leave' ? f.run?.boss : [what, step]), busy);
   const enter = (how: string) => send(['run', kind, hard, how, role, lang].join(':'));
   if (f.run)
     return (
@@ -62,13 +67,30 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open }: Advent
           {f.run.boss} · {f.run.alive} người còn đứng
         </p>
         <p>{f.run.hint}</p>
+        <Omen stage={stageOf(f.run.kind, f.run.step)} />
         {f.run.role && (
           <p>
             {roles[f.run.role]} · {duties[stageOf(f.run.kind, f.run.step)][f.run.role]}
           </p>
         )}
-        <p>Rời ải giữ điểm lưu gần nhất. Đồng đội có thể đánh tiếp.</p>
-        <Button onClick={() => send('run:leave')}>Rời ải</Button>
+        {asked === 'leave' ? (
+          <Confirm
+            label="Xác nhận rời ải"
+            cancel="Đánh tiếp"
+            busy={busy}
+            onConfirm={() => {
+              sent();
+              send('run:leave');
+            }}
+            onCancel={() => ask('')}
+          >
+            <p>Bỏ trận với {f.run.boss} và công của ải này. Điểm lưu gần nhất vẫn còn, đồng đội đánh tiếp được.</p>
+          </Confirm>
+        ) : (
+          <Button disabled={busy} onClick={() => ask('leave')}>
+            Rời ải
+          </Button>
+        )}
         {f.run.role && h.journey!.friends && <Button onClick={() => open('community')}>Chặn hoặc báo cáo</Button>}
       </>
     );
@@ -93,31 +115,36 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open }: Advent
         )}
         {q.names.map((name, i) => (
           <p key={i}>
-            {q.ready[i] ? '◆' : '◇'} {name} · {roles[q.roles[i]]}
+            <Mark of={q.ready[i] ? 'full' : 'hollow'} says={q.ready[i] ? 'Sẵn sàng' : 'Chưa sẵn sàng'} /> {name} ·{' '}
+            {roles[q.roles[i]]}
             {i === 0 ? ' · Trưởng nhóm' : ''}
             {q.mine === i ? ' · Bạn' : ''}
           </p>
         ))}
         <Wish value={q.roles[q.mine]} pick={(k) => send('run:role:' + k)} />
         <p>{duties[stageOf(q.kind, q.step)][q.roles[q.mine]]}</p>
+        <Omen stage={stageOf(q.kind, q.step)} />
         {q.hard && <p>Hiểm · {perils[stageOf(q.kind, q.step)]}</p>}
         {!isNext(h, q, now) && <p>Bạn vào giúp. Thắng vẫn được trả công, tiến độ của bạn giữ nguyên.</p>}
         <p>Miễn phí. Thắng ải có công được {prize(q.kind, q.step, q.hard)} mỗi người.</p>
         {q.search
           ? q.mine === 0 && (
-              <Button primary onClick={() => send('run:seal')}>
+              <Button primary disabled={busy} onClick={() => send('run:seal')}>
                 Chốt nhóm
               </Button>
             )
           : !q.ready[q.mine] && (
-              <Button primary onClick={() => send('run:ready')}>
+              <Button primary disabled={busy} onClick={() => send('run:ready')}>
                 Sẵn sàng
               </Button>
             )}
-        <Button onClick={() => send('run:leave')}>Rời hàng chờ</Button>
+        <Button disabled={busy} onClick={() => send('run:leave')}>
+          Rời hàng chờ
+        </Button>
       </>
     );
-  const need = allowed(h, kind);
+  const need = allowed(h, kind),
+    locked = busy || f.combat;
   return (
     <>
       <Choice<Dungeon>
@@ -134,7 +161,7 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open }: Advent
       <p className="settings__label">
         {spec.bosses[step]} · Ải {step + 1}/{spec.bosses.length}
       </p>
-      <p>{spec.bosses.join(' → ')}</p>
+      <p>{spec.bosses.join(' · ')}</p>
       <p>
         1–4 người · {spec.minutes} phút · Miễn phí · {b.clears[kind]} lần vượt
       </p>
@@ -154,21 +181,23 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open }: Advent
           onChange={mode}
         />
       )}
+      <Omen stage={stageOf(kind, step)} />
       {!!hard && <p>Hiểm · {perils[stageOf(kind, step)]}</p>}
       <p>
         Hạ từng thủ lĩnh để lưu {ticketHours} giờ. Giải thế, đỡ đòn hoặc chém lõi đều đặn suốt trận để nhận{' '}
         {prize(kind, step, !!hard)} ở ải này.
       </p>
       {need ? (
-        <p>{need} để mở cửa.</p>
+        <p className="world-unmet">{need} để mở cửa.</p>
       ) : f.area !== 'shore' || distance(self, origin) >= 18 ? (
         <>
-          <p>Tập hợp tại Bến Đèn.</p>
+          <p className="world-unmet">Tập hợp tại Bến Đèn.</p>
           <Button onClick={() => track(f.area === 'shore' ? 'dock' : 'ferry')}>Chỉ đường</Button>
         </>
       ) : (
         <>
-          <Button primary onClick={() => enter('solo')}>
+          {f.combat && <p className="world-unmet">Đang giao tranh</p>}
+          <Button primary disabled={locked} onClick={() => enter('solo')}>
             {saved ? 'Tiếp tục một mình' : 'Vào một mình'}
           </Button>
           <p className="settings__label">Đồng hành · Vai trò mong muốn</p>
@@ -181,26 +210,33 @@ export function WorldRuns({ hero: h, frame: f, self, track, send, open }: Advent
             options={Object.entries(signals).map(([value, name]) => ({ value, name, content: name }))}
           />
           <div className="world-row">
-            <Button onClick={() => enter('party')}>Mời đội hiện tại</Button>
-            <Button onClick={() => enter('seek')}>Tìm người cùng ải</Button>
+            <Button disabled={locked} onClick={() => enter('party')}>
+              Mời đội hiện tại
+            </Button>
+            <Button disabled={locked} onClick={() => enter('seek')}>
+              Tìm người cùng ải
+            </Button>
           </div>
           {saved && <p>Bạn cùng tổ chưa tới ải này vẫn vào giúp được.</p>}
-          {!saved ? null : dropping === kind ? (
+          {!saved ? null : asked === kind ? (
             <Confirm
               label="Bỏ điểm lưu"
               cancel="Giữ lại"
+              busy={busy}
               onConfirm={() => {
+                sent();
                 send('run:drop:' + kind);
-                ask(undefined);
               }}
-              onCancel={() => ask(undefined)}
+              onCancel={() => ask('')}
             >
               <p>
                 Mất {step} ải đã vượt, đánh lại từ {spec.bosses[0]} và chọn lại độ khó. Tu vi và tro đã nhận vẫn còn.
               </p>
             </Confirm>
           ) : (
-            <Button onClick={() => ask(kind)}>Bỏ điểm lưu</Button>
+            <Button disabled={locked} onClick={() => ask(kind)}>
+              Bỏ điểm lưu
+            </Button>
           )}
         </>
       )}

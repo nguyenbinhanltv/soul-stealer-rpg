@@ -3,7 +3,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { launch } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
-const f = await launch({ features: 'all' });
+const f = await launch({ features: 'all', serverBundle: process.env.HK_WORLD_BUNDLE });
 const players = [];
 try {
   const enter = async (name, width, height, known) => {
@@ -27,7 +27,21 @@ try {
     await p.tap('Đồng hành');
     await p.tap('Tìm nhóm');
   };
+  // The first tap only asks, and the start of a fight takes the question back.
+  const leave = async (p) => {
+    await p.page.locator('.world-track').tap();
+    for (let i = 0; i < 4 && p.frame.run; i++) {
+      await p.tap('Rời ải').catch(() => {});
+      await p.page
+        .getByRole('button', { name: 'Xác nhận rời ải', exact: true })
+        .tap({ timeout: 1500 })
+        .catch(() => {});
+      await wait(400);
+    }
+  };
   await panel(a);
+  // The page fades in, and a picture of half of it shows nothing.
+  await wait(700);
   await a.shot('runs-menu');
   await a.tap('Vào một mình');
   await until(() => a.frame.run?.kind === 'kiln', 'no solo entry');
@@ -36,15 +50,22 @@ try {
   assert.equal(a.frame.online, 1);
   assert.equal(a.hero.journey.runs.tickets.kiln.step, 0);
   assert.ok([...a.slots.values()].every((p) => p.kind === 'ronin' || p.kind === 'brute'));
+  // The question names what is lost, and "no" goes back to the fight.
   await a.page.locator('.world-track').tap();
   await a.tap('Rời ải');
+  await a.page.getByText('Bỏ trận với Thợ giữ than').waitFor();
+  await wait(700);
+  await a.shot('runs-leave');
+  await a.tap('Đánh tiếp');
+  assert.ok(a.frame.run);
+  await a.page.keyboard.press('Escape');
+  await leave(a);
   await until(() => !a.frame.run, 'no return');
   // Nothing was won behind that door, so it binds nobody to its difficulty.
   await a.tap('Hiểm');
   await a.tap('Vào một mình');
   await until(() => a.frame.run && a.hero.journey.runs.tickets.kiln.hard, 'no hard entry');
-  await a.page.locator('.world-track').tap();
-  await a.tap('Rời ải');
+  await leave(a);
   await until(() => !a.frame.run, 'no return from the hard run');
   await a.tap('Truyện');
   await a.tap('Tìm người cùng ải');
@@ -78,7 +99,23 @@ try {
   await until(() => !c.hero.journey.runs.tickets.kiln, 'checkpoint kept');
   await c.page.getByRole('group', { name: 'Độ khó' }).waitFor();
 
-  console.log('Solo, exit, both difficulties, public pair, ready, isolated room and dropped checkpoint OK');
+  // On the smallest phone: what the floor does stands on the page, and the fight below it stays readable.
+  const small = await f.server.create('Trầm Hai', {}, ['warden', 'lake', 'kiln']);
+  const d = await enter('Trầm Hai', 568, 320, small);
+  await panel(d);
+  await d.page.getByText('Nước chảy theo mũi tên').waitFor();
+  await wait(700);
+  await d.shot('runs-small-menu');
+  await d.tap('Vào một mình');
+  await until(() => d.frame.run?.ground?.length === 2, 'no lanes on the floor');
+  await wait(900);
+  await d.shot('runs-small-lanes');
+  await d.page.locator('.world-track').tap();
+  await d.tap('Rời ải');
+  await wait(700);
+  await d.shot('runs-small-leave');
+
+  console.log('Solo, asked exit, both difficulties, public pair, ready, isolated room and dropped checkpoint OK');
 } catch (e) {
   for (const p of players) {
     console.log(p.messages.slice(-4), p.frame?.run?.hint);

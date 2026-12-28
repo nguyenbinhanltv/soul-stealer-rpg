@@ -1,15 +1,15 @@
 /** Fight all five dungeon guardians in a real browser with the keyboard, from the panel to the saved door.
  * Nothing is skipped or shortened. Three browsers side by side need about three minutes, as long as the fights are.
- * HK_FIGHT=palace:1 fights only that one, from its saved door. */
+ * HK_FIGHT=palace:0,palace:2 fights only those, from their saved doors. */
 import { strict as assert } from 'node:assert';
 import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { setTimeout as wait } from 'node:timers/promises';
 import { launch } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
-import { distance } from '../../src/world/shore.ts';
+import { distance, offset, toward } from '../../src/world/shore.ts';
 
-const f = await launch({ features: 'all' });
+const f = await launch({ features: 'all', serverBundle: process.env.HK_WORLD_BUNDLE });
 const report = [];
 const lanes = [];
 /** Tu vi for each guardian of the story difficulty, as in src/world/runs.ts. */
@@ -20,6 +20,22 @@ const build = {
   rootKnown: true,
   mastery: { slash: 960, pierce: 960, crush: 960 },
 };
+/** As `covers` in src/world/runs.ts, which only a bundler can load. */
+const covers = (g, p, margin) => {
+  const d = distance(g, p),
+    turn = toward(g, p) - g.face,
+    along = d * Math.cos(turn);
+  if (g.kind !== 'water') return d <= g.reach + margin;
+  return along >= -margin && along <= g.reach + margin && Math.abs(d * Math.sin(turn)) <= g.width / 2 + margin;
+};
+const turns = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, 2.6, -2.6, Math.PI];
+/** Out of the signs of the bell and out of its fire, still beside the goal where there is room. */
+function footing(ground, p, goal, beside, tick) {
+  const hot = (q) => ground.some((g) => g.blow && (tick < g.lands || g.kind === 'fire') && covers(g, q, 0.4)),
+    way = toward(goal, p);
+  if (!hot(p) && (distance(p, goal) <= beside || !hot(offset(goal, way, beside)))) return goal;
+  return turns.map((turn) => offset(goal, way + turn, beside)).find((q) => !hot(q)) ?? offset(p, way, 3);
+}
 async function lane(kind, from, to) {
   const label = kind === 'kiln' ? 'Lò chìm' : 'Điện Vọng Chuông',
     count = kind === 'kiln' ? 2 : 3;
@@ -80,6 +96,8 @@ async function lane(kind, from, to) {
       cast = -99,
       low = p.self.hp,
       shield = true;
+    // One picture of each thing the floor does, before it works and while it does.
+    const seen = new Set();
     await wait(700);
     await p.shot('fight-' + kind + '-' + step + '-shield');
     while (p.frame.run) {
@@ -108,7 +126,17 @@ async function lane(kind, from, to) {
       const next = run.shield && run.marks.find((m) => !m.done);
       const to = next || foe;
       if (!to) continue;
-      await steer(to, next ? 0.6 : 1.9);
+      const ground = run.ground ?? [],
+        spot = footing(ground, self, to, next ? 0.3 : 1.7, frame.tick);
+      await steer(spot, spot !== to ? 0.25 : next ? 0.6 : 1.9);
+      for (const g of ground) {
+        const stage = g.lands - frame.tick > 0 ? 'sign' : 'on',
+          name = [g.blow ? 'bell' : 'lane', g.kind, stage].join('-');
+        const settled = stage === 'sign' ? g.lands - frame.tick < 30 : frame.tick - g.lands > 6;
+        if (!settled || seen.has(name)) continue;
+        seen.add(name);
+        await p.shot('fight-' + kind + '-' + step + '-' + name);
+      }
       const due = foes
         .filter((a) => a.warn > frame.tick && distance(a, self) <= a.radius + 0.6)
         .map((a) => a.warn - frame.tick)
@@ -120,7 +148,7 @@ async function lane(kind, from, to) {
       else if (due[0] <= 9 && frame.tick - slash > 26) {
         slash = frame.tick;
         await keys.press('j', { delay: 30 });
-      } else if (atMark && step === 0 && kind === 'palace' && run.marks[0].done && frame.tick - slash > 28) {
+      } else if (atMark && run.hint.startsWith('Chuông sáng') && frame.tick - slash > 28) {
         slash = frame.tick;
         await keys.press('j', { delay: 30 });
       } else if (!run.shield && !frame.cast && frame.tick - cast > 22) {
@@ -145,11 +173,11 @@ async function lane(kind, from, to) {
   await p.shot('fight-' + kind + '-home-' + to);
 }
 try {
-  const [kind, step] = (process.env.HK_FIGHT ?? '').split(':');
-  if (kind) await lane(kind, +step, +step);
+  const some = process.env.HK_FIGHT?.split(',').map((s) => s.split(':'));
+  if (some) await Promise.all(some.map(([kind, step]) => lane(kind, +step, +step)));
   else await Promise.all([lane('kiln', 0, 1), lane('palace', 0, 1), lane('palace', 2, 2)]);
   writeFileSync('artifacts/world-play/fights.json', JSON.stringify(report, null, 1));
-  if (!kind) console.log('Five guardians beaten with the keyboard, each reward and saved door settled once');
+  if (!some) console.log('Five guardians beaten with the keyboard, each reward and saved door settled once');
 } catch (e) {
   for (const p of lanes) {
     console.log(p.messages.slice(-5), p.frame?.run, p.self && { x: p.self.x, z: p.self.z, hp: p.self.hp });
