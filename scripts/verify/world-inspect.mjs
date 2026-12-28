@@ -68,7 +68,7 @@ export const inspect = (hud) => {
   if (list.scrollWidth > list.clientWidth + 2)
     bad.push('list scrolls sideways by ' + (list.scrollWidth - list.clientWidth));
   // A question stands under the list and is read like it.
-  for (const e of sheet.querySelectorAll(':is(.settings__list, .world-foot) :is(button, p, h3, input, span)')) {
+  for (const e of sheet.querySelectorAll(':is(.settings__list, .hub-foot) :is(button, p, h3, input, span)')) {
     if (!seen(e)) continue;
     const b = box(e);
     // The tap area may reach past the column. What is written may not.

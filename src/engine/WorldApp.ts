@@ -138,7 +138,8 @@ export class WorldApp {
       onDebug: () => {},
       // No picture is taken here, and nobody can give this key to anything else.
       onPicture: () => shortcut('second'),
-      onSecond: () => shortcut('second'),
+      onSelect: () => shortcut('select'),
+      onGroup: (step) => shortcut(step > 0 ? 'next' : 'previous'),
       onLook: () => {},
       onBiome: () => {},
     });

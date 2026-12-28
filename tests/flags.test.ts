@@ -26,7 +26,7 @@ describe('switches', () => {
   });
   it('are turned on by name, and a name that nothing has is let go', () => {
     expect(flagsFor('languages')).toEqual({ ...DEFAULTS, languages: true });
-    expect(flagsFor(' languages, pseudo,constructor,nothing ')).toEqual({ languages: true, pseudo: true });
+    expect(flagsFor(' languages, pseudo,constructor,nothing ')).toEqual({ ...DEFAULTS, languages: true, pseudo: true });
   });
   it('last as long as the tab, until it is opened with none', async () => {
     const session = tab();

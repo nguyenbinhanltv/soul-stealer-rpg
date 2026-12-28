@@ -1,0 +1,384 @@
+/*
+ * The one frame for pages, the same in every mode (`ui/hub/Frame.tsx`). It takes the right side of the screen and
+ * leaves the fight in sight beside it. What stands in the page, and where health and danger go, each mode says itself.
+ */
+
+.hub-sheet .settings__part {
+  display: grid;
+  gap: var(--space-6);
+}
+.hub-sheet .settings__part > p:not(.settings__label) {
+  color: var(--text-soft);
+  line-height: 1.65;
+}
+.hub-sheet .settings__part > .button {
+  justify-self: start;
+}
+.hub-sheet .choice {
+  flex-wrap: wrap;
+}
+.hub-sheet .menu__label {
+  font-size: var(--type-2);
+  margin: 0;
+}
+.hub-sheet .choice__option:disabled {
+  opacity: 0.56;
+  cursor: default;
+}
+.hub-sheet .choice__option:disabled[aria-pressed='true'] {
+  opacity: 1;
+}
+/* What was open and typed can still be read while the connection is away. */
+.hub-sheet--waiting .settings__sheet {
+  opacity: 0.42;
+}
+/* What is on its way locks its button at once, and shows it once the wait can be felt. */
+.hub-sheet .button:disabled,
+.hub-sheet [aria-disabled='true'] {
+  transition: opacity var(--pace-quick) var(--wait-lock);
+}
+.hub-sheet .button:disabled,
+.hub-sheet [aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* The name of the page, and beside it what there is to say about it. */
+.hub-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-8);
+}
+.hub-head > span {
+  color: var(--text-soft);
+  font-size: var(--type-2);
+  line-height: 1.4;
+  flex: 1 1 172px;
+  overflow-wrap: anywhere;
+}
+.hub-head > span:empty {
+  display: none;
+}
+@media (--upright) {
+  .hub-head > span {
+    flex-basis: 96px;
+    min-width: 0;
+  }
+}
+/* Most answers are here before this shows. */
+.hub-sending {
+  animation: appear var(--pace-appear) var(--wait-word) backwards;
+}
+.hub-head > .hub-refused {
+  color: rgb(var(--danger-text));
+}
+.hub-refused::before {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 9px 1px 2px;
+  background: currentColor;
+  content: '';
+  transform: rotate(45deg);
+}
+.hub-head > .hub-stopped {
+  flex: none;
+  color: rgb(var(--soul));
+}
+
+/* A question stands under the list, which gives it the room. Its answers show whatever its price has to say. */
+.hub-foot {
+  grid-column: 1 / -1;
+}
+.hub-foot:empty {
+  display: none;
+}
+
+/* A fingertip needs 44 px. The target grows and the words stay where they are. */
+.ui[data-touch='true'] .hub-sheet button:not(.button--primary) {
+  min-width: 44px;
+  min-height: 44px;
+}
+.ui[data-touch='true'] .hub-sheet summary {
+  min-height: 44px;
+  padding-block: 13px;
+}
+@media (--side) {
+  :root[data-keyboard] .hub-sheet :is(.hub-head, .settings__foot) {
+    display: none;
+  }
+}
+
+/* A modal still catches input on the visible stretch of the scene. Only the live readout sits outside the list. */
+.ui .hub-page {
+  padding: 0;
+  display: grid;
+  justify-items: end;
+  grid-template: 100%/100%;
+  background: linear-gradient(to right, rgb(var(--ink) / 0.08), rgb(var(--ink) / 0.28));
+  animation: none;
+}
+.ui .hub-page .settings__sheet {
+  width: clamp(440px, 40vw, 760px);
+  max-height: none;
+  align-self: stretch;
+  position: relative;
+  padding: max(12px, env(safe-area-inset-top)) var(--east) max(12px, env(safe-area-inset-bottom)) var(--edge);
+  gap: var(--space-6);
+  grid-template:
+    'head close' auto
+    'list list' minmax(0, 1fr)
+    'foot foot' auto
+    'back back' auto / minmax(0, 1fr) auto;
+  background: rgb(var(--ink) / 0.965);
+  border-inline-start: 1px solid var(--rule);
+  box-shadow: -12px 0 32px rgb(var(--ink) / 0.24);
+}
+.ui .hub-page--groups .settings__sheet {
+  grid-template:
+    'head close' auto
+    'groups groups' auto
+    'list list' minmax(0, 1fr)
+    'foot foot' auto
+    'back back' auto / minmax(0, 1fr) auto;
+}
+.ui .hub-page .hub-head {
+  grid-area: head;
+  align-self: center;
+  gap: var(--space-3) var(--space-6);
+}
+.ui .hub-page .menu__title {
+  font-size: var(--letter-sheet);
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+}
+.ui .hub-page .menu__title::before {
+  content: '';
+  width: 0.36em;
+  height: 0.9em;
+  background: var(--text);
+  clip-path: polygon(15% 10%, 100% 0, 90% 100%, 0 90%);
+}
+.ui .hub-page .settings__foot {
+  grid-area: close;
+  align-self: center;
+  justify-self: end;
+}
+.ui .hub-page .settings__foot .button {
+  border: 1px solid var(--text-faint);
+  padding-inline: var(--space-5);
+  font: 500 var(--type-3) var(--body);
+  min-height: 44px;
+}
+/* The six groups, always in the same order. Where they do not all fit, the row moves along under a thumb. */
+/* All six stand beside each other on a desk. Where they cannot, the row moves along with the one that is open. */
+.ui .hub-groups {
+  grid-area: groups;
+  position: relative;
+  display: flex;
+  gap: var(--space-7);
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  box-shadow: inset 0 -1px var(--rule);
+}
+.ui .hub-groups button {
+  flex: none;
+  min-height: 44px;
+  padding-inline: var(--space-1);
+  color: var(--text-soft);
+  font-size: var(--type-3);
+  white-space: nowrap;
+}
+.ui .hub-groups button[aria-current] {
+  box-shadow: inset 0 -2px rgb(var(--paper));
+  color: var(--text);
+}
+.ui .hub-groups button:is(:hover, :focus-visible, :where([data-pad]) :focus) {
+  color: var(--text);
+}
+.ui .hub-page .settings__list {
+  grid-area: list;
+  min-height: 0;
+  min-width: 0;
+}
+.ui .hub-page--groups .settings__list {
+  border-top: 0;
+}
+.ui .hub-page .hub-foot {
+  grid-area: foot;
+}
+.ui .hub-return {
+  grid-area: back;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  min-height: 44px;
+  background: linear-gradient(to right, transparent, rgb(var(--paper) / 0.07), transparent);
+}
+.ui .hub-return::before {
+  content: '››';
+  font-size: calc(var(--type-3) * 1.5);
+}
+.ui .hub-return:hover {
+  box-shadow: inset 0 0 0 1px var(--text-soft);
+}
+.ui[data-danger] .hub-return {
+  background: linear-gradient(to right, transparent, rgb(var(--danger) / 0.35), transparent);
+  border-top: 1px solid currentColor;
+  color: rgb(var(--danger-text));
+}
+.ui .hub-safety {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --tools: 0px;
+}
+.ui .hub-page.hub-left {
+  justify-items: start;
+}
+.ui .hub-page.hub-wide .settings__sheet {
+  width: 100%;
+  border: 0;
+  background: radial-gradient(ellipse at 50% 40%, rgb(var(--ink) / 0.66), rgb(var(--ink) / 0.96) 83%);
+}
+.ui .hub-wide .hub-safety {
+  z-index: var(--layer-hold);
+}
+.ui .hub-wide .settings__list {
+  border-top: 0;
+}
+.ui .hub-wide .hub-return {
+  justify-self: end;
+  min-width: 155px;
+}
+.ui .hub-page .settings__part {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ui .hub-page .settings__part :is(button, input, summary) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* The first heading stands as far under the row of groups as any other line. */
+.ui .hub-page .settings__part > .settings__part:first-child {
+  padding-top: 0;
+}
+/* What is set stays at the right, and long words about it break instead of pushing it down. */
+.ui .hub-page .settings__line > .settings__label {
+  flex: 1 1 45%;
+}
+@media (--small) {
+  .ui .hub-page .settings__sheet {
+    width: min(49vw, 500px);
+  }
+  .ui .hub-page .menu__title {
+    font-size: var(--type-8);
+  }
+}
+@media (--side) {
+  .ui .hub-page .settings__sheet {
+    padding-block: max(3px, env(safe-area-inset-top)) max(3px, env(safe-area-inset-bottom));
+    gap: var(--space-1) var(--space-5);
+  }
+  .ui .hub-page .menu__title {
+    font-size: var(--type-7);
+  }
+  .ui .hub-page .hub-head {
+    gap: var(--space-1) var(--space-5);
+  }
+  .ui .hub-page .hub-head > span {
+    font-size: var(--type-1);
+    max-height: 55px;
+    overflow-y: auto;
+    flex-basis: 110px;
+  }
+}
+/* The page covers the screen. In a fight that goes on, health and danger stay above it. */
+@media (--side-tight), (orientation: portrait) {
+  .ui .hub-page:not(.hub-wide) .settings__sheet {
+    width: 100%;
+    background: rgb(var(--ink) / 0.93);
+  }
+  .ui .hub-page .hub-safety {
+    z-index: var(--layer-hold);
+    top: 0;
+    left: 0;
+  }
+  .ui .hub-page .settings__sheet {
+    gap: var(--space-2) var(--space-6);
+  }
+  .ui .hub-page--runs .settings__sheet {
+    padding-top: calc(var(--north) + 75px);
+  }
+}
+@media (--side) {
+  .ui .hub-page:not(.hub-wide) .settings__sheet {
+    width: 49%;
+    padding-top: max(3px, env(safe-area-inset-top));
+    background: rgb(var(--ink) / 0.965);
+  }
+  .ui .hub-page .hub-head {
+    overflow-y: auto;
+    max-height: 80px;
+  }
+  /* Nothing happens beside a page over a fight that stands still, so it takes more of the screen. */
+  .ui .hub-page--stops:not(.hub-wide) .settings__sheet {
+    width: 65%;
+  }
+  .ui .hub-page--stops .hub-head > .hub-stopped {
+    position: fixed;
+    bottom: var(--south);
+    left: var(--edge);
+  }
+  /* There is no height to spare for a title over the row of groups, which says where he is. It is still read out. */
+  .ui .hub-page--groups .settings__sheet {
+    grid-template:
+      'groups close' auto
+      'head head' auto
+      'list list' minmax(0, 1fr)
+      'foot foot' auto
+      'back back' auto / minmax(0, 1fr) auto;
+  }
+  .ui .hub-page--groups .menu__title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ui .hub-wide .settings__sheet {
+    padding-top: calc(var(--north) + 73px);
+  }
+}
+/* Under a thumb the readout stands in the upper corner, so a page as wide as the screen begins below it. */
+.ui[data-touch='true'] .hub-wide .settings__sheet {
+  padding-top: calc(var(--north) + 86px);
+}
+@media (--side-tight) {
+  .ui .hub-page .menu__title {
+    font-size: var(--type-8);
+  }
+  .ui[data-touch='true'] .hub-wide .settings__sheet {
+    padding-top: calc(var(--north) + 73px);
+  }
+}
+@media (--upright) {
+  .ui[data-touch='true'] .hub-wide .settings__sheet {
+    padding-top: calc(var(--north) + 75px);
+  }
+  .ui .hub-page .menu__title {
+    font-size: var(--type-7);
+  }
+  .ui .hub-page .hub-return {
+    justify-self: stretch;
+  }
+}
+:root[data-keyboard] .ui .hub-page .settings__sheet {
+  padding-bottom: calc(var(--keyboard) + 5px);
+}

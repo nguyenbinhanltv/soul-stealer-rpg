@@ -20,8 +20,9 @@ import { WorldMerits } from '../../src/ui/WorldMerits';
 import { Forge, forPin, localActions, Party } from '../../src/ui/WorldPanels';
 import { WorldStable } from '../../src/ui/WorldStable';
 import { WorldRealm } from '../../src/ui/WorldRealm';
+import { leaveField } from '../../src/ui/hub/Frame';
 import { SettingsPage } from '../../src/ui/hub/SettingsPage';
-import { leaveField, Sheet } from '../../src/ui/WorldSheet';
+import { Sheet } from '../../src/ui/WorldSheet';
 import { freshHero } from '../../src/world/build';
 import type { HallView } from '../../src/world/community';
 import { features, unlock } from '../../src/world/journey';
@@ -163,7 +164,7 @@ it('says a refusal as an alert and an answer as a status', () => {
     html(h(Sheet, { title: 'Chợ bến', touch: true, close: nothing, children: h('p', null, 'Lô'), ...props }));
   expect(sheet({ notice: { text: 'Đã mua' } })).toContain('<span role="status">Đã mua</span>');
   expect(sheet({ notice: { text: 'Thiếu đồng', refused: true } })).toContain(
-    '<span role="alert" class="world-alert">Thiếu đồng</span>',
+    '<span role="alert" class="hub-refused">Thiếu đồng</span>',
   );
   expect(sheet({ busy: true, notice: { text: 'Đã mua' } })).toContain('Đang gửi…');
   // Without a connection the page stays, but nothing in it can be used.
@@ -172,8 +173,8 @@ it('says a refusal as an alert and an answer as a status', () => {
   expect(waiting).toContain('Lô');
   expect(waiting).toMatch(/<section[^>]*inert=""/);
   // Start on a gamepad goes by this class, see tests/gamepad.test.ts.
-  expect(sheet({})).toContain('world-page');
-  expect(sheet({ close: undefined })).not.toContain('world-page');
+  expect(sheet({})).toContain('hub-page');
+  expect(sheet({ close: undefined })).not.toContain('hub-page');
 });
 
 it('starts the page of the party with those who are in it', () => {
