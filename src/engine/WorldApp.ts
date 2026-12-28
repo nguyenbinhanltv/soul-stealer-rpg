@@ -233,12 +233,14 @@ export class WorldApp {
     this.view?.restart();
     this.rehearsal = new Rehearsal(callings, (msg) => this.link.take(msg));
   }
-  join(take = false) {
+  /** `arena` is where somebody new wants to go. Once inside, the connection knows it by itself. */
+  join(take = false, arena = this.link.arena) {
     this.sound.wake();
     if (this.rehearsal) {
       this.rehearsal = undefined;
       this.view?.restart();
     }
+    this.link.arena = arena;
     this.link.connect(take);
   }
   private feedback(self: Point, events: Effect[], winter: boolean) {

@@ -31,6 +31,8 @@ export async function launch({
   invite,
   features,
   provider,
+  /** Of the page. The server then takes the one after it. Without one, both take what is free. */
+  port: chosen = Number(process.env.HK_PORT ?? 0),
 } = {}) {
   const webImage = process.env.HK_WORLD_WEB_IMAGE;
   const image = webImage ? process.env.HK_WORLD_IMAGE : undefined;
@@ -67,13 +69,13 @@ export async function launch({
     assert.deepEqual(issues, []);
   };
   try {
-    const socket = createServer().listen(0, '127.0.0.1');
+    const socket = createServer().listen(chosen, '127.0.0.1');
     await once(socket, 'listening');
     const port = socket.address().port;
     socket.close();
     await once(socket, 'close');
     const origin = 'http://127.0.0.1:' + port;
-    server = await serve(db, { origin, path: serverBundle, image, invite, features, provider });
+    server = await serve(db, { origin, port: chosen && chosen + 1, path: serverBundle, image, invite, features, provider });
     const proxy = { '/world/': { target: server.api, ws: true } };
     if (webImage) {
       nginx = docker(
@@ -129,7 +131,7 @@ export async function launch({
     browser = await (safari ? webkit.launch({ executablePath: process.env.HK_WEBKIT, headless }) : chromium.launch({ args, headless }));
     const folder = 'artifacts/world-play' + (safari ? '/webkit' : '');
     mkdirSync(folder, { recursive: true });
-    const play = async (guest, { touch = false, width = 1280, height = 720, prepare, lobby = false } = {}) => {
+    const play = async (guest, { touch = false, width = 1280, height = 720, prepare, lobby = false, arena = false } = {}) => {
       const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: safari && touch });
       if (guest)
         await context.addCookies([
@@ -169,6 +171,7 @@ export async function launch({
             delete player.self;
           }
           if (m.op === 'team') player.team = m;
+          if (m.op === 'arena') player.arena = m.view;
           if (m.op === 'notice' || m.op === 'hero') player.messages.push(m.message);
           if (m.op === 'hero') player.hero = m.hero;
           if (m.op !== 'frame') return;
@@ -223,7 +226,7 @@ export async function launch({
       await page.locator('form .button--primary').waitFor();
       if (!guest) return player;
       const start = performance.now();
-      await page.locator('form .button--primary').click();
+      await page.locator(arena ? 'form [data-to="arena"]' : 'form .button--primary').click();
       await page.locator('.world .vitals, .world-panel [role="alert"], .world-panel .settings__part').first().waitFor();
       if (!(await page.locator('.world .vitals').isVisible()))
         throw Error('Entry blocked ' + (await page.locator('.world-panel .settings__part').innerText()));

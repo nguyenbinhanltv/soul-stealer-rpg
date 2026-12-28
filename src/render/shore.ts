@@ -717,7 +717,7 @@ export class Shore {
         }
       });
     }
-    this.company = this.hall.visible ? [] : met(hero, this.area, frame?.warden);
+    this.company = this.hall.visible || frame?.arena ? [] : met(hero, this.area, frame?.warden);
     for (const { who, body } of this.people) body.visible = this.company.includes(who);
     this.cover.update(p, camera);
     const batch = !!frame?.areaPreview || this.context.quality.level === 'low';

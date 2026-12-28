@@ -327,7 +327,8 @@ async function gateway() {
       if (ending || !a || a.leaving || socket.destroyed) return socket.destroy();
       online.handleUpgrade(req, socket, head, (ws) => {
         ws.on('error', () => ws.terminate());
-        game.join(ws, a, url.searchParams.has('take'), url.searchParams.get('resume') ?? '');
+        const { searchParams: asked } = url;
+        game.join(ws, a, asked.has('take'), asked.get('resume') ?? '', asked.has('arena'));
       });
     } catch {
       socket.destroy();

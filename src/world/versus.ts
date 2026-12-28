@@ -151,7 +151,8 @@ export function battleReceipt(h: Hero, id: string, b: Match, now: number) {
     ' · ' +
     (quit ? 'Rút lui' : b.winner === null ? 'Hòa' : won ? 'Thắng' : 'Thua') +
     ' · ' +
-    b.score.map((n) => n + (b.arena ? '%' : '')).join(' – ');
+    // A share means nothing without knowing whose it is, so in the arena what one has taken oneself comes first.
+    (b.arena ? b.score[side] + '% – ' + b.score[1 - side] + '%' : b.score.join(' – '));
   book.protection = now + 15000;
   book.last.unshift({ id: b.id, opponent, ...(others.length && { others }), at: now, summary });
   book.last.length = Math.min(12, book.last.length);

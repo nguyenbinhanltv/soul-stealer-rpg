@@ -36,6 +36,8 @@ export const exit = () => {
 
 /** Somebody without a fighter, on the way to choose a calling. */
 export type Newcomer = { callings: Calling[]; invite: boolean; confirm: boolean };
+/** Leaves the entry, for the world or straight for the arena. */
+export type JoinWorld = (who?: Newcomer, arena?: boolean) => void;
 const tryKey = 'hk-world-try';
 let lastTry = '';
 /** Making or restoring a fighter keeps one name until it has worked, also across a reload. When only the reply was
@@ -72,6 +74,8 @@ type Account = {
   /** When this fighter will be erased, unless its owner keeps it before then. */
   leaving?: number;
   note?: string;
+  /** The arena is open. */
+  arena?: boolean;
 };
 function summary(player: Traveler) {
   return [player.name, player.rank, xpText(player.xp) + ' tu vi', player.area === 'lake' ? 'Băng Hồ' : 'Bến Đèn']
@@ -87,7 +91,7 @@ export default function WorldEntry({
   back?: () => void;
   toggleSound: () => void;
   touch: boolean;
-  join: (who?: Newcomer) => void;
+  join: JoinWorld;
 }) {
   const t = useT('world');
   useKeyboardInset();
@@ -171,6 +175,8 @@ export default function WorldEntry({
   async function enter(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!account || busy || posting.current) return;
+    const arena = (e.nativeEvent as SubmitEvent).submitter?.dataset.to === 'arena';
+    if (arena && !account.linked) return say(t('arena.unlinked'));
     if (newcomer) {
       void enterLandscape();
       return join(newcomer);
@@ -233,7 +239,7 @@ export default function WorldEntry({
     } finally {
       posting.current = null;
     }
-    join();
+    join(undefined, arena);
   }
   return (
     <Menu className="title world-entry" labelledBy="title-name" open>
@@ -315,6 +321,11 @@ export default function WorldEntry({
                         ? 'Khôi phục'
                         : 'Vào thế giới'}
             {!touch && !account.pending?.erase && <KeyHint pad="start">Enter</KeyHint>}
+          </button>
+        )}
+        {account?.arena && account.name && !account.pending && !account.leaving && (
+          <button type="submit" className="button display" data-to="arena" disabled={busy}>
+            {t('glossary.arena')}
           </button>
         )}
         {account?.leaving && (

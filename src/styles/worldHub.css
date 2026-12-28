@@ -1197,6 +1197,73 @@
   border-top: 1px solid var(--rule);
   padding-block: var(--space-2);
 }
+/* Both fighters beside each other. The figures stand next to what they are, so one glance compares them. */
+.world .hub-sides {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: fixed;
+  font: 500 var(--type-3)/1.35 var(--body);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.world .hub-sides :is(td, th) {
+  padding: var(--space-1) var(--space-4);
+  text-align: center;
+  font-weight: inherit;
+}
+.world .hub-sides :is(td, thead th):first-child {
+  text-align: right;
+}
+.world .hub-sides :is(td, thead th):last-child {
+  text-align: left;
+}
+.world .hub-sides tbody th {
+  color: var(--text-soft);
+}
+.world .hub-sides thead :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.world .hub-sides thead b {
+  font-size: var(--type-4);
+}
+.world .hub-sides thead small {
+  color: var(--text-soft);
+}
+.world .hub-sides thead th:last-child b {
+  color: rgb(var(--danger-text));
+}
+.world .hub-sides tbody tr:first-child > * {
+  border-top: 1px solid var(--rule);
+}
+.world .hub-sides__might tr:first-child {
+  font-size: var(--type-4);
+}
+.world .hub-facing {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--north) + 74px);
+  transform: translateX(-50%);
+  width: min(88vw, 400px);
+  padding: var(--space-5) var(--space-6);
+  background: linear-gradient(90deg, transparent, var(--shade) 16% 84%, transparent);
+}
+.world .hub-rival {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-7);
+  border-top: 1px solid var(--rule);
+  padding-block: var(--space-4);
+}
+.world .hub-rival small {
+  grid-column: 1/-1;
+  color: var(--text-soft);
+}
+.world .hub-rival .button {
+  justify-self: start;
+}
 .world .hub-might [data-gain='true'] {
   color: rgb(var(--companion));
 }

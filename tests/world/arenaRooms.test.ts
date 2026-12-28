@@ -585,7 +585,7 @@ it.skipIf(!process.env.WORLD_TEST_DB)('writes a result of the arena once, beside
     const settle = () => current().persist([{ grants: {}, match }], 0, []);
     expect((await settle()).map((r) => r.message)).toEqual([
       expect.stringContaining('Võ Đài · Thắng · 100% – 40%'),
-      expect.stringContaining('Võ Đài · Thua · 100% – 40%'),
+      expect.stringContaining('Võ Đài · Thua · 40% – 100%'),
     ]);
     await reopen();
     await settle();
