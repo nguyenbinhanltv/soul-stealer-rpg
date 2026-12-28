@@ -216,7 +216,7 @@ Phần này lấy từ phỏng vấn và bài chơi thử, không phải từ vi
 <a id="today"></a>
 ## 5. Hồn Kiếm đang đứng ở đâu so với video
 
-Phần này đọc từ code ở `ac2364c`, chưa chạy game để đo.
+Phần này đọc từ code ở `ac2364c`, chưa chạy game để đo. Từ mục này trở đi viết trước khảo sát 12 mảng. Khi khác nhau, theo [master prompt](tarae-master-prompt.md) và [ghi chú bàn giao](tarae-handoff.md). Sau đó `main` đã xong đợt 3 của Võ phu.
 
 **Bản đồ đã có nhịp giống TARAE, bãi thì chưa có gì để kể.** Tính theo tọa độ trong [`shore.ts`](../../src/world/shore.ts) và tốc độ 6,4 m/giây, hai bãi liền nhau cách 5–8 giây đi bộ. TARAE là 5–6 giây. Khoảng cách đúng rồi. Khác biệt nằm ở điểm đến: mỗi bãi có 4 con, luôn cùng loại, mỗi con một đòn, đứng đúng chỗ cũ. Bot săn được 936 XP mỗi giờ khi đi một mình ([playtest](playtest.md#hai-đường-săn)), tức khoảng 15 giây cho một bãi kể cả đi bộ. Trừ đi 5–8 giây đường thì trận chỉ còn 7–10 giây, bằng già nửa một trận của TARAE.
 
@@ -229,7 +229,7 @@ Phần này đọc từ code ở `ac2364c`, chưa chạy game để đo.
 | Bảng cảm giác va chạm [`feel.ts`](../../src/engine/feel.ts) | Không | Khựng, rung, đẩy camera cho từng loại đòn |
 | Mũi tên báo đòn ngoài màn [`beyond.ts`](../../src/render/beyond.ts) | Không | Toàn bộ. Chỉ `GameApp` của sân hồ gọi |
 | Ba tính chất tinh anh [`traits.ts`](../../src/game/enemies/traits.ts) | Không | Hộ Hồn, Bạo Hồn, Ảnh Hồn, kèm màu và ký hiệu riêng |
-| Bộ soạn nhạc theo tình huống [`music.ts`](../../src/audio/music.ts) | Không. `WorldApp` đặt âm lượng nhạc bằng 0 | Bốn trạng thái: yên, đánh, trùm, lặng |
+| Bộ soạn nhạc theo tình huống [`music.ts`](../../src/audio/music.ts) | Không. `WorldApp` đặt âm lượng nhạc bằng 0 và cũng không gọi `sound.update` | Bốn trạng thái: yên, đánh, trùm, lặng |
 
 Ba dòng đầu nghĩa là phần lớn cảm giác va chạm có thể thêm **mà không tải thêm một byte model nào**.
 
@@ -269,10 +269,10 @@ Chấm theo thang của [`feature-backlog.md`](../feature-backlog.md), mỗi c�
 ### 2 · Đòn của mình có sức nặng
 
 - **Mười giây đầu:** nhát ba và Song Kình đẩy camera một nhịp ngắn theo hướng đánh. Người đánh và con trúng đòn giữ dáng vài khung rồi đuổi kịp.
-- **Luật khởi điểm.** Nhát thường không rung. Nhát ba đẩy 0,1 m, Song Kình 0,16 m, 3 khung ra và 3 khung về như TARAE. Giữ dáng 0,045 giây, bằng `stop` của đòn chí mạng trong `feel.ts`.
+- **Luật khởi điểm.** Nhát thường không rung. Nhát ba đẩy 0,1 m, Song Kình 0,14 m, ra và về trong khoảng 8 khung. Quyền thường không rung. Giữ dáng 0,045 giây, bằng `stop` của đòn chí mạng trong `feel.ts`.
 - **Không dừng đồng hồ.** Chỉ hoạt ảnh của hai thân bị giữ, vị trí và luật vẫn chạy. Điều này đúng với quy tắc *Hai người, một đồng hồ* trong [kế hoạch](plan.md).
 - **Sửa ở đâu:** một bảng thuần `src/engine/worldFeel.ts` đọc `Effect`, đoạn camera trong `WorldView.draw`, `WorldActor.pose`. Tôn trọng cài đặt `shake`, `flashes`, `stops` đã có. Chỉ áp dụng cho đòn của chính mình.
-- **Phép thử có thể bác bỏ:** quay lại 60 hình/giây rồi đếm khung như với video. Từ khung trúng tới lúc camera về chỗ không quá 6 khung.
+- **Phép thử có thể bác bỏ:** quay lại 60 hình/giây rồi đếm khung như với video. Từ khung trúng tới lúc camera về chỗ không quá 10 khung.
 
 ### 3 · Thạch Vệ có hai pha
 
@@ -285,10 +285,10 @@ Chấm theo thang của [`feature-backlog.md`](../feature-backlog.md), mỗi c�
 ### 4 · Võ phu có vòng quyền và kình
 
 - **Mười giây đầu:** ba quyền trúng là Song Kình sáng lên lại. Đấm nhanh thì lao nhiều hơn. Đứng ngoài thì không có gì.
-- **Luật khởi điểm.** Mỗi quyền trúng rút 0,45 giây hồi của Song Kình, tối đa một lần mỗi quyền dù trúng nhiều con. Song Kình làm choáng thì trong 4 giây tiếp theo, quyền kế tiếp thành *quyền nối* với động tác `whirl` đã có. Đây là đòn nối của Đấu Quỷ trên đúng bốn nút hiện tại.
+- **Luật khởi điểm.** Mỗi quyền trúng rút một phần hồi của Song Kình, tối đa một lần mỗi quyền và **có trần cho mỗi vòng**. Rút 0,45 giây không giới hạn được tính là tăng 13–25% sát thương, quá mức cho phép. Song Kình làm choáng thì trong 4 giây tiếp theo, quyền kế tiếp thành *quyền nối* với động tác `whirl` đã có. Đây là đòn nối của Đấu Quỷ trên đúng bốn nút hiện tại.
 - **Không cần thanh mới.** Hồi chiêu đã hiện ở ô phi kiếm. Tiền lệ có sẵn: chiêu `flow` cũng rút hồi lướt khi chém trúng, `Zone.cut`.
 - **Sửa ở đâu:** `Zone.cut`, `Zone.palms`, bảng `moves` trong [`callings.ts`](../../src/world/callings.ts), `prediction.ts`. Nằm sau cờ `classes`, thuộc **đợt 3** của [kế hoạch lớp](classes.md).
-- **Phép thử có thể bác bỏ:** `pnpm verify:world:builds` so Võ phu với Kiếm tu. Lệch XP mỗi giờ quá 10% thì hạ sát thương Song Kình trước khi đụng vào nhịp.
+- **Phép thử có thể bác bỏ:** bài so tỉ lệ trong `tests/world/fist.test.ts` so Võ phu với Kiếm tu, giới hạn 0,9–1,1. Ra ngoài khoảng đó thì hạ sát thương Song Kình trước khi đụng vào nhịp.
 
 ### 5 · Nghe và thấy nguy hiểm ngoài màn
 
