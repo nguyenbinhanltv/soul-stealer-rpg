@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import type pg from 'pg';
 import WebSocket from 'ws';
 import { codesInSet, digest, readCode } from '../../server/world/accounts';
@@ -122,6 +122,34 @@ it.skipIf(!url)('lets somebody in without an invitation, and asks for it with th
     expect(await b.post({ action: 'revoke', device: devices.find((d: any) => !d.current).id })).toMatchObject({ ok: true, out: false });
     expect(await phone.read()).toMatchObject({ name: null, account: null });
   }),
+  30000,
+);
+it.skipIf(!url)('tells the title who is there without the open world, and at once when nobody is', () =>
+  isolated(async (current, _, pg) => {
+    const t = await town(current(), { invite: 'lantern' });
+    try {
+      const b = t.browser(),
+        bare = t.browser();
+      await b.signIn('river', fighter);
+      await bare.signIn('brook');
+      const asked = [vi.spyOn(current(), 'lookup'), vi.spyOn(current(), 'account'), vi.spyOn(current(), 'owner')];
+      expect(await t.browser().read()).toMatchObject({ status: 200, name: null, account: null, provider: 'Làng Trúc' });
+      for (const spy of asked) expect(spy).not.toHaveBeenCalled();
+      // A region comes back after a fall. Nobody can go in, but who they are has not changed.
+      vi.spyOn(t.game, 'ready', 'get').mockReturnValue(false);
+      expect(await b.read()).toMatchObject({ status: 200, closed: true, fighter: { name: 'Miên' }, account: { codes: 0 } });
+      expect(await bare.read()).toMatchObject({ status: 200, closed: true, name: null, account: { codes: 0 } });
+      expect((await b.post({ action: 'codes' })).status).toBe(503);
+      expect((await b.read('/world/journal')).status).toBe(503);
+      expect(await knock(t, b)).toBe(false);
+      Object.assign(current(), { accounts: false });
+      expect((await b.read()).status).toBe(503);
+      expect(await count(pg, 'world_character')).toBe(1);
+    } finally {
+      vi.restoreAllMocks();
+      await t.close();
+    }
+  }, on),
   30000,
 );
 it.skipIf(!url)('leaves guests as they are, and gives them an account when they link one', () =>
