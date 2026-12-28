@@ -600,6 +600,7 @@ export class WorldView {
     }
     this.threats.draw(link.actors.values(), frame, p, time - this.stamp / 1000, dt, time, this.settings.patterns);
     this.waiting(link, frame, self, input);
+    if (frame.ward && self.calling === 'seal') this.effects.held(frame.ward);
     this.effects.draw(dt);
     if (link.hero)
       this.blades.draw(
@@ -607,7 +608,7 @@ export class WorldView {
         time,
         this.actors.get(link.me)?.root.position ?? p,
         local,
-        self.calling === 'fist' ? [] : frame.duel ? [frame.duel.blade] : frame.practice ? ['slash', 'crush'] : current(link.hero).pair,
+        self.calling !== 'sword' ? [] : frame.duel ? [frame.duel.blade] : frame.practice ? ['slash', 'crush'] : current(link.hero).pair,
         frame.souls,
         link.actors.values(),
       );
@@ -654,7 +655,7 @@ export class WorldView {
         if (this.placeLabel(x, y + 18, 90, 22)) this.text((m.done ? '◆ ' : '◇ ') + m.label, x, y + 18, color, 14);
       }
     }
-    if (frame.ward) this.ring(frame.ward, 0.67, jade, 1.8);
+    if (frame.ward && self.calling !== 'seal') this.ring(frame.ward, 0.67, jade, 1.8);
     if (gateRisk || falling) {
       const [x, y] = this.project(p, 2.1);
       // Leave room for the boss strip even with two lines of instructions.

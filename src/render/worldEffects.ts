@@ -1,7 +1,7 @@
 import { Color, Vector3, type Object3D } from 'three';
 import { BLADES, SLASH } from '../game/config';
 import type { Effect } from '../world/protocol';
-import { moves } from '../world/callings';
+import { array, moves } from '../world/callings';
 import { distance, toward, type Point } from '../world/shore';
 import { Arcs } from './vfx/arcs';
 import { Glints } from './vfx/glints';
@@ -13,6 +13,7 @@ import { shapeSwing, SWINGS } from './vfx/swings';
 import type { PondContext } from './world/water';
 import type { WorldBlades } from './worldBlades';
 import { ascend, WorldFists, type Stance } from './worldFists';
+import { WorldSeals } from './worldSeals';
 import { WorldTracks } from './worldTracks';
 
 const sparks: SparkRecipe = {
@@ -48,6 +49,7 @@ export class WorldEffects {
   private readonly tracks: WorldTracks;
   private readonly marks: Marks;
   private readonly fists: WorldFists;
+  private readonly seals: WorldSeals;
   private readonly body = new Vector3();
   private readonly dir = new Vector3();
   private readonly rung = new Float64Array(RUNG.floats);
@@ -73,10 +75,12 @@ export class WorldEffects {
     this.tracks = new WorldTracks(ctx.scene);
     this.marks = new Marks(ctx, uniforms);
     this.fists = new WorldFists(this.arcs, this.lights, this.sparks, this.marks, light);
+    this.seals = new WorldSeals(this.arcs, this.lights, this.sparks, this.marks, light);
   }
   clear() {
     for (const f of this.flights) this.release(f);
     this.flights.length = 0;
+    this.seals.clear();
     this.now += 2;
     this.sparks.setTime(this.now);
     this.tracks.clear();
@@ -102,17 +106,23 @@ export class WorldEffects {
     // A crowded gate still leaves the nearest strikes at full fidelity.
     let cuts = 0,
       bursts = 0;
+    // A circle strikes everybody inside on the same beat.
+    const beats = events.filter((e) => e.type === 'pulse');
     for (const e of events) {
       const d = distance(e, self);
       if (d > 19 || (e.remote && e.type === 'soul')) continue;
       const close = d < 4,
         visibility = e.remote ? 0.32 : 1;
-      const fist = e.by === 'fist';
+      const fist = e.by === 'fist',
+        seal = e.by === 'seal';
       if (e.type === 'ascend') ascend(e, this.now, visibility, { lights: this.lights, marks: this.marks, sparks: this.sparks, flash: this.light.flash });
       if (e.type === 'rush') this.fists.rush(e, this.now, visibility);
       if (e.type === 'palm') this.fists.palm(e, this.now, visibility);
-      if (e.type === 'swing' && fist && cuts++ < 6) this.fists.strike(e, this.now, visibility);
-      else if (e.type === 'swing' && e.to && !fist && cuts++ < 6) {
+      if (e.type === 'pulse') this.seals.pulse(e, this.now, visibility);
+      if (e.type === 'fade') this.seals.fade(e, this.now, visibility);
+      if (e.type === 'cast' && seal) this.seals.place(e, this.now, visibility);
+      if (e.type === 'swing' && e.by && cuts++ < 6) this[fist ? 'fists' : 'seals'].strike(e, this.now, visibility);
+      else if (e.type === 'swing' && e.to && !e.by && cuts++ < 6) {
         const combo = e.amount === 3 ? 2 : e.amount === 2 ? 1 : 0;
         const swing = SWINGS[combo],
           duration = SLASH.duration[combo];
@@ -129,7 +139,7 @@ export class WorldEffects {
         arc.tint.copy(COLORS.soul);
         arc.power *= visibility * (d < 0.85 ? 1 : close ? 0.62 : 0.35) * (0.55 + 0.45 * this.light.flash);
       }
-      if (e.to && (e.type === 'soul' || e.type === 'cast' || e.type === 'bolt') && this.flights.length < (e.remote ? 9 : 18)) {
+      if (e.to && !(seal && e.type === 'cast') && (e.type === 'soul' || e.type === 'cast' || e.type === 'bolt') && this.flights.length < (e.remote ? 9 : 18)) {
         const launch = e.type === 'cast' && e.family;
         const speed = launch ? BLADES[launch].speed : 25;
         this.flights.push({
@@ -150,7 +160,7 @@ export class WorldEffects {
         const tint = hit ? (e.hurt ? COLORS.hostile : COLORS.slash) : COLORS.soul;
         if (this.light.flash) {
           const light = this.lights.add(
-            parry && !fist ? 'star' : 'halo',
+            parry && !e.by ? 'star' : 'halo',
             this.now,
             parry ? 0.34 : 0.19,
             e.x,
@@ -159,7 +169,7 @@ export class WorldEffects {
             parry ? 1.75 : gone ? 0.93 : 0.45,
           );
           light.tint.copy(tint);
-          light.power = (parry ? (fist ? 0.7 : 2.8) : 1.35) * this.light.flash * (close ? 1 : 0.55) * visibility;
+          light.power = (parry ? (e.by ? 0.7 : 2.8) : 1.35) * this.light.flash * (close ? 1 : 0.55) * visibility;
           light.turn = 0.56;
           this.sparks.burst(
             sparks,
@@ -176,7 +186,12 @@ export class WorldEffects {
         }
         if (fist && parry) this.fists.block(e, this.now, visibility);
         if (fist && e.type === 'heal' && !e.remote) this.fists.mend(e, this.now);
-        if (!e.remote && !fist && (parry || e.type === 'heal')) {
+        if (seal && parry) this.seals.block(e, this.now, visibility);
+        if (seal && e.type === 'heal' && !e.remote) this.seals.mend(e, this.now);
+        if (hit && !e.hurt)
+          for (const pulse of beats)
+            if (distance(pulse, e) <= array.radius + 0.4) this.seals.touch(e, pulse.family!, this.now, visibility);
+        if (!e.remote && !e.by && (parry || e.type === 'heal')) {
           const ring = this.lights.add('ring', this.now, 0.35, e.x, 1.1, e.z, parry ? 1.18 : 0.65);
           ring.tint.copy(tint);
           ring.line = 0.06;
@@ -242,6 +257,10 @@ export class WorldEffects {
   stance(stance: Stance) {
     this.fists.stance(stance, this.now);
   }
+  /** Trấn Lộ of an array master, asked for on every frame before draw(). */
+  held(ward: Point) {
+    this.seals.held(ward, this.now);
+  }
   draw(dt: number) {
     const { camera, renderer, env } = this.ctx;
     const u = this.uniforms;
@@ -260,6 +279,7 @@ export class WorldEffects {
         this.flights.splice(i, 1);
       } else if (f.e.type === 'cast' || halos++ < 12) this.trail(f, t);
     }
+    this.seals.draw(this.now);
     this.arcs.flush(this.now);
     this.lights.flush(this.now);
     this.marks.flush(this.now);

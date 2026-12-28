@@ -697,7 +697,9 @@ export class Zone {
           const held = m.kind === 'gate' && r.beat % 4;
           this.land(m, p, { ...r, family: held ? undefined : family, power: amount, reply: r.beat ? '' : r.reply }, !r.beat);
         }
-        this.emit('pulse', r, r.beats - r.beat - 1, undefined, family, p.id).by = 'seal';
+        const e = this.emit('pulse', r, r.beats - r.beat - 1, undefined, family, p.id);
+        e.by = 'seal';
+        if (!r.beat) e.chained = true;
       }
       r.beat++;
       r.next += HZ;

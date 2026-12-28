@@ -75,7 +75,8 @@ export type Effect = Point & {
   family?: Family;
   /** Who did it, if not a swordsman. */
   by?: Calling;
-  /** A third blow thrust far or swept all around, and one that came straight out of a dash. */
+  /** A third blow thrust far or swept all around, and one that came straight out of a dash. Of the beats of a circle, the
+   * first one is chained. */
   form?: 'narrow' | 'wide';
   chained?: true;
   /** Per-viewer hints. Ownership IDs and the other attackers' shares stay on the server. */

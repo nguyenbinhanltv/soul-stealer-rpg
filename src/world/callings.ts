@@ -76,8 +76,8 @@ export const array = { radius: 3, before: 3.4, ahead: 5, first: 0.4, opening: 1.
 /** How fast somebody walks while striking. */
 export const stride = (anim: string) => (anim.startsWith('slash') || anim === 'rush' || anim === 'inscribe' ? 0.65 : 1);
 
-/** Those a player may take. The others are known here but have no moves yet. */
-export const opened: readonly Calling[] = ['sword', 'fist', 'seal'];
+/** Those a player may take. */
+export const opened: readonly Calling[] = callings;
 
 /** With the switch off everybody fights as a swordsman, and the choice waits for it to come back. */
 export const callingOf = (h: Hero): Calling => (enabled(h, 'classes') ? (h.calling ?? 'sword') : 'sword');
