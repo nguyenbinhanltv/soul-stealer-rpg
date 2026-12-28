@@ -28,10 +28,15 @@ export type Pose = Point & {
   style: string;
   warn: number;
   radius: number;
+  /** The bits of `looks`. Missing is none, and an older page does not read it. */
+  look?: number;
 };
-export type Compact = [string, Kind, number, number, number, number, number, string, number, string, string, number, number];
-export function pack(a: Pose): Compact {
-  return [
+export type Compact = [
+  ...[id: string, kind: Kind, x: number, z: number, face: number, hp: number, max: number, anim: string, until: number],
+  ...[name: string, style: string, warn: number, radius: number, look?: number],
+];
+export function pack(a: Pose, look = 0): Compact {
+  const row: Compact = [
     a.id,
     a.kind,
     Math.round(a.x * 100),
@@ -46,9 +51,11 @@ export function pack(a: Pose): Compact {
     a.warn,
     a.radius,
   ];
+  if (look) row.push(look);
+  return row;
 }
-export function unpack([id, kind, x, z, face, hp, max, anim, until, name, style, warn, radius]: Compact): Pose {
-  return { id, kind, x: x / 100, z: z / 100, face: face / 100, hp, max, anim, until, name, style, warn, radius };
+export function unpack([id, kind, x, z, face, hp, max, anim, until, name, style, warn, radius, look]: Compact): Pose {
+  return { id, kind, x: x / 100, z: z / 100, face: face / 100, hp, max, anim, until, name, style, warn, radius, look };
 }
 export type Effect = Point & {
   type: 'hit' | 'heal' | 'cast' | 'parry' | 'dash' | 'soul' | 'swing' | 'fall' | 'death' | 'bolt';
@@ -69,7 +76,8 @@ export type Member = Point & {
   online?: boolean;
   boat?: ReturnType<typeof boarding>;
 };
-export type Signal = Point & { text: string; area: Area };
+/** `from` lets the region forget a call once its sender has left the party. */
+export type Signal = Point & { text: string; area: Area; from?: string };
 export type GateInfo = {
   phase: 'ready' | 'calling' | 'fight' | 'rest';
   left: number;

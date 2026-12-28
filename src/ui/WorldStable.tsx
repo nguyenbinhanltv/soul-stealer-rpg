@@ -7,8 +7,8 @@ import type { AdventureProps } from './WorldAdventure';
 
 /** What each grade adds. A mount only changes how it looks and waits, and a pet notices a little more. */
 const gains: Record<Mount | Pet, string[]> = {
-  horse: ['Biết cúi đầu chờ chủ', 'Khăn yên màu', 'Ngù đỏ trên trán'],
-  deer: ['Biết cúi đầu chờ chủ', 'Khăn yên màu', 'Ngù đỏ trên trán'],
+  horse: ['Biết cúi đầu chờ chủ', 'Khăn yên màu', 'Yên nhuộm màu, ngù đỏ trên trán'],
+  deer: ['Biết cúi đầu chờ chủ', 'Khăn yên màu', 'Yên nhuộm màu, ngù đỏ trên trán'],
   bird: ['Thấy dấu xa hơn 3 m', 'Thấy xa hơn 6 m, chọn được dấu cũ', 'Thấy dấu xa hơn 9 m'],
   fox: ['Nghe quái xa hơn 4 m', 'Nghe quái xa hơn 8 m', 'Nghe quái xa hơn 12 m'],
 };

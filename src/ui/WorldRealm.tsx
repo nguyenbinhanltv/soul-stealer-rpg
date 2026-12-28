@@ -1,19 +1,65 @@
 import { useEffect, useState } from 'react';
-import { combatMarks, doors, fought, profile, realms, xpText, type Door } from '../world/progression';
-import { drills } from '../world/realmTrials';
+import { combatMarks, doors, fought, grounds, profile, realms, xpText, type Door } from '../world/progression';
+import { drills, repeat, type Beat, type Round } from '../world/realmTrials';
 import { hunt } from '../world/route';
 import { distance, marks, places } from '../world/shore';
 import type { AdventureProps } from './WorldAdventure';
 import { Meter } from './parts/Meter';
 import { Button } from './parts/Button';
 import { Confirm } from './parts/Confirm';
+import { Mark } from './parts/Mark';
 
-/** Where each form of a door can be done against something that hits back. */
-const grounds: Record<Door, ('lure' | 'reply' | 'light')[]> = {
-  bamboo: ['lure'],
-  rhythm: ['reply', 'reply'],
-  return: ['lure', 'reply', 'light'],
-};
+/** One question at the dummy. The real lesson and its repetition look the same. */
+type Asked = { beat: Beat; stage: number; wrong?: boolean; busy?: boolean; answer: (i: number) => void };
+function Exercise({ beat, stage, wrong, busy, answer }: Asked) {
+  return (
+    <>
+      <p className="settings__label">Tập từng bước · Nhịp {stage + 1}</p>
+      <p>{beat[0]}</p>
+      {wrong && <p className="world-alert">{beat[3]}</p>}
+      <div className="world-row" key={beat[0]}>
+        {beat[1].map((label, i) => (
+          <Button key={label} disabled={busy} onClick={() => answer(i)}>
+            {label}
+          </Button>
+        ))}
+      </div>
+    </>
+  );
+}
+/** A form that has been passed, once more. It lives on this page alone and asks nothing of the server. */
+export function Review({ door, passed }: { door: Door; passed: number }) {
+  const [at, move] = useState<Round>();
+  const beat = at && drills[door][at.form][at.stage];
+  return (
+    <>
+      <p>Làm lại thế đã qua tại hình nhân. Sổ, ải và phần thưởng giữ nguyên.</p>
+      <div className="world-row">
+        {drills[door].slice(0, passed).map((_, form) => (
+          <Button key={form} aria-pressed={at?.form === form} onClick={() => move({ form, stage: 0 })}>
+            Ôn thế {form + 1}
+          </Button>
+        ))}
+      </div>
+      {beat ? (
+        <Exercise
+          beat={beat}
+          stage={at.stage}
+          wrong={at.wrong}
+          answer={(i) => move(repeat(door, at, i))}
+        />
+      ) : (
+        at && <p role="status">Đã ôn xong thế {at.form + 1}.</p>
+      )}
+    </>
+  );
+}
+/** Where the last form of a door was done, for books that kept it. */
+export function placeOf(place?: string) {
+  const [area, id] = place?.split('/') ?? [];
+  const all = area === 'shore' || area === 'lake' ? marks(area) : {};
+  return Object.hasOwn(all, id) ? all[id].label : '';
+}
 
 export function WorldRealm({ hero, self, frame, send, track, open, busy }: AdventureProps) {
   const now = profile(hero)!;
@@ -31,6 +77,7 @@ export function WorldRealm({ hero, self, frame, send, track, open, busy }: Adven
   const atDummy = shore && distance(self, places.dummy) <= 3;
   const gate = selected === book.passed && now.waiting;
   const proven = combatMarks(book, door.id);
+  const place = placeOf(trial.place);
   // The dummy opens the door. What it taught can still be done in the open, form by form.
   const form = ready ? door.hints.findIndex((_, i) => !fought(book, door.id, i)) : step;
   const kind = grounds[door.id][form];
@@ -73,11 +120,12 @@ export function WorldRealm({ hero, self, frame, send, track, open, busy }: Adven
       {trial.at && (
         <p>
           Đã phá cảnh bằng bộ {(trial.set ?? 0) + 1} · {new Date(trial.at).toLocaleDateString('vi-VN')}
+          {place && ' · Thế cuối ở ' + place}
         </p>
       )}
       {book.inherited >= door.xp && <p>Đã giữ cảnh từ nhân vật cũ. Có thể hoàn thành bài để ghi dấu thực chiến.</p>}
       {!canAct ? (
-        <p>Hãy rời giao tranh trước.</p>
+        <p className="world-unmet">Hãy rời giao tranh trước.</p>
       ) : gate && ready && atStone ? (
         ask === door.id ? (
           <Confirm
@@ -101,18 +149,13 @@ export function WorldRealm({ hero, self, frame, send, track, open, busy }: Adven
       ) : !shore && (!ready || gate) ? (
         <Button onClick={() => track('ferry')}>Ghim đường về bến</Button>
       ) : !ready && atDummy && lesson ? (
-        <>
-          <p className="settings__label">Tập từng bước · Nhịp {trial.stage + 1}</p>
-          <p>{lesson[0]}</p>
-          {trial.wrong && <p className="world-alert">{lesson[3]}</p>}
-          <div className="world-row" key={door.id + step + ':' + trial.stage}>
-            {lesson[1].map((label, i) => (
-              <Button key={label} onClick={() => send(['path', 'lesson', door.id, step, trial.stage, i].join(':'))}>
-                {label}
-              </Button>
-            ))}
-          </div>
-        </>
+        <Exercise
+          beat={lesson}
+          stage={trial.stage}
+          wrong={trial.wrong}
+          busy={busy}
+          answer={(i) => send(['path', 'lesson', door.id, step, trial.stage, i].join(':'))}
+        />
       ) : !ready ? (
         <div className="world-row">
           <Button primary onClick={() => track('dummy')}>
@@ -124,7 +167,26 @@ export function WorldRealm({ hero, self, frame, send, track, open, busy }: Adven
           Ghim bia đá
         </Button>
       ) : (
-        selected === book.passed && <p>Còn {xpText(door.xp - hero.xp)} tu vi để phá cảnh tại bia đá.</p>
+        selected === book.passed && (
+          <p className="world-unmet">Còn {xpText(door.xp - hero.xp)} tu vi để phá cảnh tại bia đá.</p>
+        )
+      )}
+      {step > 0 && canAct && shore && (
+        <>
+          <h3 className="display">Ôn lại {door.name}</h3>
+          {atDummy ? (
+            <Review key={door.id} door={door.id} passed={step} />
+          ) : (
+            <>
+              <p className="world-unmet">Ôn được khi đứng cạnh hình nhân.</p>
+              {ready && (
+                <div className="world-row">
+                  <Button onClick={() => track('dummy')}>Ghim hình nhân</Button>
+                </div>
+              )}
+            </>
+          )}
+        </>
       )}
       {book.passed > 0 && (
         <div className="world-row">
@@ -153,7 +215,7 @@ export function WorldRealm({ hero, self, frame, send, track, open, busy }: Adven
       {realms.map(([name, xp], rank) => (
         <div key={name} className="world-row world-recipe world-milestone">
           <span className={rank === now.rank ? 'display-italic' : ''}>
-            {rank === now.rank ? '◆ ' : rank < now.rank ? '✓ ' : '◇ '}
+            <Mark of={rank === now.rank ? 'full' : rank < now.rank ? 'done' : 'hollow'} />{' '}
             {name}
           </span>
           <span>{xpText(xp)}</span>

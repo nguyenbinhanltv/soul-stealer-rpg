@@ -9,7 +9,7 @@ import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 
 const campName = (i: number) => marks('shore')['camp' + i].label;
-export function WorldHunt({ hero: h, frame, track, send, open }: AdventureProps) {
+export function WorldHunt({ hero: h, frame, track, send, open, busy }: AdventureProps) {
   const log = h.journey!.hunt!,
     now = serverNow(),
     b = budget(log, now);
@@ -52,7 +52,7 @@ export function WorldHunt({ hero: h, frame, track, send, open }: AdventureProps)
       </p>
       {error ? (
         <>
-          <p>{error}</p>
+          <p className="world-unmet">{error}</p>
           {(frame.area !== 'shore' || !log.known.length) && <Button onClick={() => open('map')}>Mở bản đồ</Button>}
           {h.linked && !h.journey?.story.choices.length && <Button onClick={() => open('story')}>Theo đuổi chương I</Button>}
         </>
@@ -103,9 +103,9 @@ export function WorldHunt({ hero: h, frame, track, send, open }: AdventureProps)
             đòn, mở sổ hoặc rời game để kết thúc. Mạng chập chờn thì đứng chờ, quá 5 giây mới dừng.
           </p>
           {!route.length ? (
-            <p>Chọn một bãi săn.</p>
+            <p className="world-unmet">Chọn một bãi săn.</p>
           ) : !eligible ? (
-            <p>
+            <p className="world-unmet">
               {!b.materials
                 ? 'Đã đủ vật liệu hôm nay'
                 : material === 'ore'
@@ -115,6 +115,7 @@ export function WorldHunt({ hero: h, frame, track, send, open }: AdventureProps)
           ) : (
             <Button
               primary
+              disabled={busy}
               onClick={() => {
                 track('camp' + route[0]);
                 send('trip:' + options.join(':') + ':' + route.join(','));
@@ -128,8 +129,9 @@ export function WorldHunt({ hero: h, frame, track, send, open }: AdventureProps)
       {log.reports.length > 0 && <p className="settings__label">Chuyến gần đây</p>}
       {log.reports.map((r) => (
         <p key={r.run}>
-          {r.reason ?? 'Gián đoạn'} · {Math.floor(r.seconds / 60)} phút {r.seconds % 60} giây · {r.kills} quái · {r.xp} tu vi
-          · {r.ash} tro{r.gather ? ' · ' + r.amount + ' ' + stock[r.gather].toLowerCase() + ' khóa' : ''}
+          {r.reason ?? 'Gián đoạn'} · {Math.floor(r.seconds / 60)} phút {r.seconds % 60} giây · {xpText(r.kills)}{' '}
+          quái · {xpText(r.xp)} tu vi · {xpText(r.ash)} tro
+          {r.gather ? ' · ' + r.amount + ' ' + stock[r.gather].toLowerCase() + ' khóa' : ''}
         </p>
       ))}
     </>

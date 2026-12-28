@@ -52,9 +52,14 @@ export function Sheet({
     const kept = at?.focus;
     (kept?.isConnected && kept.getClientRects().length ? kept : ref.current)?.focus({ preventScroll: true });
   }, [usable, at]);
-  // What had the focus may be gone with an answer. The keys go on working from the page itself.
+  // What had the focus may be gone with an answer, or locked until it comes. The keys go on working from the page
+  // itself, and from that button again as soon as it is free.
   useEffect(() => {
-    if (usable && document.activeElement === document.body) ref.current?.focus({ preventScroll: true });
+    const on = document.activeElement;
+    if (!usable || (on !== document.body && on !== ref.current)) return;
+    const kept = at?.focus;
+    const free = kept?.matches('button:enabled') && kept.getClientRects().length ? kept : ref.current;
+    if (free !== on) free?.focus({ preventScroll: true });
   });
   const shown = waiting ? { text: 'Đang đối chiếu…' } : busy ? { text: 'Đang gửi…' } : notice;
   return (

@@ -14,11 +14,13 @@ import { HealthBar, SwordGauge } from './hud/Vitals';
 import { ActionHint, Button } from './parts/Button';
 import { ControlList } from './parts/ControlList';
 import { Icon } from './parts/icons';
+import { Mark } from './parts/Mark';
 import { Meter } from './parts/Meter';
 import { glance, Still } from './parts/Still';
-import { LOOT, Notes, PARTY, REFUSED, SAVED } from './notes';
+import { looming, LOOT, Notes, PARTY, REFUSED, SAVED } from './notes';
 import { isSaved, Pending } from './pending';
-import { recall, remember } from './remember';
+import { carry, pinOf, settle } from './road';
+import { begin, watchVisit, type Visit } from './visit';
 import { LoadingBar } from './screens/Loading';
 import { useHud } from './store';
 import { RotateTip } from './touch/RotateTip';
@@ -28,7 +30,7 @@ import { direction, quest, wardenStatus } from '../world/route';
 import { forPin, Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
 import { forms as lessons } from '../world/teaching';
 import { enabled } from '../world/journey';
-import { profile, xpText } from '../world/progression';
+import { profile, reached, xpText } from '../world/progression';
 import { chapters, WorldAdventure, type Page } from './WorldAdventure';
 import { WorldJournal } from './WorldJournal';
 import { WorldSettings } from './WorldSettings';
@@ -104,7 +106,9 @@ export default function World({ assets }: { assets: LoadedAssets }) {
   const [hall, setHall] = useState<import('../world/community').HallView>();
   const [ping, setPing] = useState<Signal>();
   const signalTimer = useRef(0);
-  const first = useRef<{ hero: Hero; at: number } | null>(null);
+  const first = useRef<Visit | null>(null);
+  const known = useRef<Hero>(undefined);
+  useEffect(watchVisit, []);
   useKeyboardInset();
   useEffect(() => {
     let disposed = false;
@@ -119,10 +123,15 @@ export default function World({ assets }: { assets: LoadedAssets }) {
         if (m.op === 'blocked') block(m.message);
         if (m.op === 'welcome') {
           block('');
-          first.current ??= { hero: m.hero, at: Date.now() };
+          first.current ??= begin(m.me, m.hero, Date.now());
           if (m.receipt) toast('Lần lưu gần nhất · ' + m.receipt, LOOT);
         }
         if (m.op === 'hero') toast(m.message, asked ? SAVED : LOOT);
+        if (m.op === 'hero' || m.op === 'welcome') {
+          const mark = reached(known.current, m.hero);
+          known.current = m.hero;
+          if (mark) toast(mark, SAVED);
+        }
         if (m.op === 'notice') toast(m.message, m.refused ? REFUSED : SAVED);
         if (m.op === 'team') {
           setTeam(m);
@@ -174,11 +183,14 @@ export default function World({ assets }: { assets: LoadedAssets }) {
   const { hero, frame, self, actors = [] } = live.current ?? {};
   const area = frame?.area;
   const goal = pinned && pinned.area === area ? pinned.id : '';
-  const busy = pending.current.busy(performance.now());
+  const sending = pending.current.sending(performance.now()),
+    busy = !!sending;
   const send = (s: string) => {
     if (status || lost || stale || !pending.current.take(s, performance.now())) return;
     if (isSaved(s)) notes.current!.clear();
     link?.action(s);
+    // The page that asked is locked in the same moment, not with the next frame.
+    refresh((t) => t + 1);
   };
   function go(next: Stop<Panel>[]) {
     way.current = next;
@@ -210,15 +222,15 @@ export default function World({ assets }: { assets: LoadedAssets }) {
         ['run:boat', 'Giữ thuyền'],
         ['run:bell', 'Phá chuông'],
       ]
-    : practice?.demo
-      ? [['study:try', 'Tự thử']]
+    : practice
+      ? (practice.scene?.acts ?? (practice.demo ? [['study:try', 'Tự thử']] : []))
       : frame?.lobby
         ? [['runs', frame.lobby.search ? 'Đang tìm nhóm' : 'Xác nhận nhóm']]
         : hero?.journey?.active && nearby.length > 1
           ? [['near', nearby[0][0] === 'train' ? 'Hình nhân' : nearby[0][1] + '…']]
           : nearby;
   // A dungeon and the teacher's demonstration ask their one question in the middle of a fight.
-  const offered = !frame?.combat || !!run || !!practice?.demo;
+  const offered = !frame?.combat || !!run || !!practice?.demo || !!practice?.scene;
   const gathering =
     team &&
     team.members.length > 1 &&
@@ -248,32 +260,38 @@ export default function World({ assets }: { assets: LoadedAssets }) {
     if (k === 'map' || k === 'forge' || k === 'party') panel(k);
   };
   const trip = frame?.trip;
+  const following = !!frame?.walking?.startsWith('ally:'),
+    friend = following ? team?.members.find((m) => 'ally:' + m.id === frame!.walking) : undefined;
   const pinId = trip
     ? trip.state === 'về bến'
       ? 'dock'
       : 'camp' + trip.camp
-    : frame?.walking || (manual ? goal : target);
-  const dest = frame && self ? direction(frame, pinId, self) : null;
+    : (!following && frame?.walking) || (manual ? goal : target);
+  const dest = friend
+    ? { x: friend.x, z: friend.z, label: friend.name }
+    : frame && self
+      ? direction(frame, pinId, self)
+      : null;
   const atDestination = !!(self && dest && distance(self, dest) < 2);
-  const reachedPin = !!(manual && frame && self && distance(self, marks(frame.area)[goal]) < 2);
+  const reachedPin = !!(manual && !practice && frame && self && distance(self, marks(frame.area)[goal]) < 2);
   const campWait = pinId.startsWith('camp') ? frame?.campWait?.[Number(pinId.slice(4))] : 0;
   // Each side of the lake keeps its own pin, also through a reload and for this swordsman alone.
   const owner = link?.me;
   const pin = (id: string) => {
     if (!area) return;
     setPin({ area, id });
-    remember('pin-' + area, id && owner + ' ' + id);
+    carry(owner!, hero, { [area]: id }, send);
   };
   useEffect(() => {
+    // Whoever played on another device comes back to what was chosen there.
+    if (owner && hero && area && !stale && settle(owner, hero, send)) setPin({ area, id: pinOf(area, owner) });
+  }, [owner, !!area, stale, hero?.journey?.active, hero?.journey?.road?.at]);
+  useEffect(() => {
     if (!area || !owner) return;
-    const read = (side: Area) => {
-      const [whose, id] = recall('pin-' + side)?.split(' ') ?? [];
-      return whose === owner && Object.hasOwn(marks(side), id) ? id : '';
-    };
     // Whoever has taken the boat has reached it.
     const left = area === 'shore' ? 'lake' : 'shore';
-    if (read(left) === 'ferry') remember('pin-' + left, '');
-    setPin({ area, id: read(area) });
+    if (pinOf(left, owner) === 'ferry') carry(owner, hero, { [left]: '' }, send);
+    setPin({ area, id: pinOf(area, owner) });
     setPing(undefined);
   }, [area, owner]);
   useEffect(() => {
@@ -302,6 +320,12 @@ export default function World({ assets }: { assets: LoadedAssets }) {
     : run
       ? foes[0]
       : self && actors.find((a) => a.kind === 'warden' && distance(a, self) < 24);
+  const warned =
+    !stale &&
+    !!hero?.journey?.active &&
+    !!frame &&
+    looming([guardian, ...foes, ...(gate ? actors.filter((a) => a.kind === 'gate') : [])], frame.tick);
+  useLayoutEffect(() => notes.current!.hold(warned), [warned]);
   const challenge = frame?.warden && 'count' in frame.warden ? frame.warden : undefined;
   const waiting =
     frame?.warden && 'wait' in frame.warden && (pinId === 'boss' || (self && distance(self, places.boss) < 12));
@@ -335,7 +359,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
   // Everything a page is drawn from. What is missing here still follows within a second.
   const seen = [
     ...[at?.id, hero, hall, team, ping, actors.length, forgeTab, goal, pinId],
-    ...[status, lost, stale, busy, touch, game?.level],
+    ...[status, lost, stale, sending, touch, game?.level],
     frame && glance(frame),
     nearby.join(),
   ];
@@ -351,12 +375,14 @@ export default function World({ assets }: { assets: LoadedAssets }) {
       ) : (
         <p>Đã rời vị trí tương tác.</p>
       );
-    if (page === 'forge') return <Forge {...fields} open={openPage} tab={forgeTab} setTab={setForgeTab} />;
+    if (page === 'forge')
+      return <Forge {...fields} sending={sending} open={openPage} tab={forgeTab} setTab={setForgeTab} />;
     if (page === 'settings') return <WorldSettings sound={game.level} set={(change) => game.set(change)} />;
     if (page === 'journal')
       return (
         <WorldJournal
           hero={hero}
+          frame={frame}
           first={first.current}
           paths={
             martial && (
@@ -394,6 +420,14 @@ export default function World({ assets }: { assets: LoadedAssets }) {
               }
               track={() => track('ferry')}
               send={(s) => send('team:' + s)}
+              go={
+                enabled(hero, 'routes')
+                  ? (id) => {
+                      panel('');
+                      send('walk:ally:' + id);
+                    }
+                  : undefined
+              }
             >
               {ways}
             </Party>
@@ -505,7 +539,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                   <section className="wave">
                     <p className="wave__title display">
                       {practice
-                        ? lessons[practice.step]
+                        ? (practice.scene?.title ?? lessons[practice.step])
                         : duel
                           ? duel.war
                             ? 'Giữ đèn'
@@ -540,10 +574,10 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                       <button className="wave__detail world-track" onClick={() => openPage('versus')}>
                         <span>
                           {duel.count
-                            ? 'Chuẩn bị · ' + duel.count
+                            ? (duel.rest ? 'Nghỉ · ' : 'Chuẩn bị · ') + duel.count
                             : Math.floor(duel.left / 60) + '′' + String(duel.left % 60).padStart(2, '0')}
                         </span>
-                        <span>{duel.count ? 'Hủy' : 'Rút'}</span>
+                        <span>{duel.count && !duel.rest ? 'Hủy' : 'Rút'}</span>
                       </button>
                     ) : run ? (
                       <button className="wave__detail world-track" onClick={() => openPage('runs')}>
@@ -576,7 +610,9 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                               'Đã đến'
                             ) : (
                               <>
-                                <i style={{ transform: 'rotate(' + (-toward(self, dest) + Math.PI) + 'rad)' }}>↑</i>{' '}
+                                <i style={{ transform: 'rotate(' + (-toward(self, dest) + Math.PI) + 'rad)' }}>
+                                  <Mark of="up" />
+                                </i>{' '}
                                 {Math.ceil(distance(self, dest))} m
                               </>
                             )}
@@ -604,8 +640,8 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                       text={martial?.meter ?? xpText(hero.xp) + ' XP'}
                     />
                     <p className="rank__goal">
-                      {practice?.demo
-                        ? (practice.by ?? 'Thầy Giang') + ' đang diễn'
+                      {practice?.demo || practice?.scene
+                        ? (practice.scene?.hint ?? (practice.by ?? 'Thầy Giang') + ' đang diễn')
                         : practice
                           ? practice.response
                             ? practice.step === 1
@@ -641,7 +677,8 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                                     : (frame.petHint ?? task)}
                     </p>
                     <p className="rank__power">
-                      {xpText(hero.ash)} tro　·　{xpText(hero.seals)} ấn
+                      {xpText(hero.ash)} tro{'\u2003·\u2003'}
+                      {xpText(hero.seals)} ấn
                     </p>
                   </section>
                 </div>
@@ -690,14 +727,18 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                     )}
                     <p className="boss__line">
                       {gateText(frame)}
-                      {frame.gate.phase === 'fight' &&
-                        ' · Ấn ' +
-                          frame.gate.layer +
-                          '/3 · ' +
-                          (frame.gate.open ? 'Mở' : 'Khóa ' + frame.gate.cracks + '/4') +
-                          (frame.gate.creditLeft === 0 ? ' · Hết hạn ' : frame.gate.recorded ? ' · ✓ Công ' : ' · Công ') +
-                          Math.min(3, frame.gate.credit) +
-                          '/3'}
+                      {frame.gate.phase === 'fight' && (
+                        <>
+                          {` · Ấn ${frame.gate.layer}/3 · `}
+                          {frame.gate.open ? 'Mở' : 'Khóa ' + frame.gate.cracks + '/4'}
+                          {' · '}
+                          {frame.gate.creditLeft === 0
+                            ? 'Hết hạn'
+                            : frame.gate.recorded && <Mark of="done" says="Đã ghi" />}
+                          {frame.gate.creditLeft === 0 ? ' ' : frame.gate.recorded ? ' Công ' : 'Công '}
+                          {Math.min(3, frame.gate.credit)}/3
+                        </>
+                      )}
                     </p>
                   </section>
                 )}
@@ -798,7 +839,7 @@ export default function World({ assets }: { assets: LoadedAssets }) {
                   <div className="fan">
                     <FanRail ready={volleyReady(frame)} />
                     <ol aria-label="Phi kiếm">
-                      {(duel ? [duel.blade] : practice ? (['slash', 'crush'] as const) : current(hero).pair).map(
+                      {(duel ? [duel.blade] : practice ? (practice.scene?.pair ?? (['slash', 'crush'] as const)) : current(hero).pair).map(
                         (family, i) => (
                           <Slot
                             key={family}

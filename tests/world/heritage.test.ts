@@ -162,6 +162,37 @@ it('decouples personal story, feature gates, keepsakes and a copy shown at the g
   expect(b.keeps).toEqual([0, 1, 2, 3, 4]);
   expect(h.xp).toBe(108000);
 });
+it('closes the new route alone when the echoes are switched off, and leaves the first four memories open', () => {
+  const { h, j, b, command } = setup(),
+    now = Date.now();
+  b.keeps = [0, 1, 2];
+  j.school!.best[3] = 780;
+  h.ash = 240;
+  command('show:5');
+  const shown = () => [display(h), scene(h), wick(h), afloat(h), trophies(h)];
+  const before = shown();
+  unlock(h, features.filter((f) => f !== 'echoes'), 0);
+  // The dock looks as it did, and what stands there can still be changed.
+  expect(shown()).toEqual(before);
+  command('hide');
+  expect(display(h)).toBeUndefined();
+  command('show:0');
+  command('lamp:0');
+  expect([display(h), afloat(h)]).toEqual([0, 1]);
+  // The last of the four is still to be had.
+  echoRun(h, 'a', run(2), now);
+  command('light');
+  expect(b.keeps).toEqual([0, 1, 2, 3]);
+  const kept = structuredClone(b),
+    told = structuredClone(j.story);
+  expect(() => command('pass')).toThrow('Hoàn tất bốn hồi');
+  expect(b).toEqual(kept);
+  expect(j.story).toEqual(told);
+  // Nothing else was missing for the route.
+  unlock(h, [...features], 0);
+  command('pass');
+  expect(b.keeps).toEqual([0, 1, 2, 3, 4]);
+});
 it('shows where the wick went from the first answer on, only to the one who gave it', () => {
   const { h, j } = setup();
   j.story.lamp = 0;

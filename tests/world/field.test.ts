@@ -1,10 +1,12 @@
 import { expect, it } from 'vitest';
+import { Interest } from '../../server/world/interest';
+import { onRoad } from '../../src/world/animals';
 import { current, freshHero, resolveHero, type Hero } from '../../src/world/build';
 import { applyField, features, unlock, wantsField, type FieldEvent } from '../../src/world/journey';
 import { combatMarks, doors } from '../../src/world/progression';
 import { ringCenter } from '../../src/world/versus';
-import { startWalk, steer, type Terrain } from '../../src/world/navigation';
-import { HZ, key } from '../../src/world/protocol';
+import { nearestMark, startWalk, steer, type Terrain } from '../../src/world/navigation';
+import { HZ, key, pack } from '../../src/world/protocol';
 import {
   bruteCamp,
   camps,
@@ -74,6 +76,66 @@ function lured({ hit = true, leave = true } = {}) {
   }
   return z;
 }
+it('remembers a form done in the open by the landmark next to it, in the zone as in the book', () => {
+  const h = student('An', (h) => {
+    h.xp = 40000;
+    h.journey!.book.passed = 1;
+  });
+  const [reply] = answered(HZ, (x) => Object.assign(x, structuredClone(h)));
+  const z = new Zone('shore', 'reply'),
+    brute = [...z.mobs.values()].find((m) => m.kind === 'brute')!;
+  expect(reply.spot).toBe('shore/' + nearestMark('shore', offset(brute, 0, 2)));
+  applyField(h, reply);
+  expect(h.journey!.book.trials.rhythm).toMatchObject({ steps: ['field'], place: reply.spot });
+  // Every landmark is nearest to itself, so the place that is kept always has a name.
+  for (const area of ['shore', 'lake'] as const)
+    for (const [id, m] of Object.entries(marks(area)))
+      expect(distance(marks(area)[nearestMark(area, m)], m), area + '/' + id).toBe(0);
+  // A deed settled by the release before names no place.
+  applyField(h, { id: 'An', source: 'old', kind: 'reply' });
+  expect(h.journey!.book.trials.rhythm.steps).toEqual(['field', 'field']);
+  expect(h.journey!.book.trials.rhythm).not.toHaveProperty('place');
+});
+it('takes the animal from a rider who is killed and leaves the body as it would lie on foot', () => {
+  const fall = (mounted: boolean) => {
+    const z = new Zone('shore', 'ride'),
+      brute = [...z.mobs.values()].find((m) => m.kind === 'brute')!,
+      road = camps.flatMap((c) => Array.from({ length: 48 }, (_, i) => offset(c, i / 4, 12 + i / 4)));
+    const at = road.find((q) => onRoad(q, 'shore', false) && distance(q, origin) > 40)!;
+    z.mobs.clear();
+    z.mobs.set(brute.id, brute);
+    Object.assign(brute, { ...offset(at, 0, 2), home: { ...offset(at, 0, 2) }, next: 0 });
+    const tame = (h: Hero) => Object.assign(h.journey!.stable!, { owned: ['horse'], mount: 'horse' });
+    const p = enter(z, 'An', at, tame),
+      friend = enter(z, 'Binh', offset(at, Math.PI, 14), tame);
+    Object.assign(p, { mounted, hp: 1 });
+    const eyes = new Interest();
+    const herd = () => (eyes.frame(z, friend, 1).animals ?? []).map(([id]) => id);
+    expect(herd()).toEqual(mounted ? ['An'] : []);
+    for (let last = p.mounted; p.hp && z.t < 12 * HZ; last = p.mounted) {
+      expect(last, 'rides until the blow').toBe(mounted);
+      act(z, p);
+      act(z, friend);
+      z.step();
+    }
+    expect(p.hp).toBe(0);
+    const body = () => [p.mounted, p.anim, p.dead, herd(), pack(p)];
+    const seen = [body()];
+    // A key held down on the ground changes nothing until the body rises.
+    while (z.t < p.dead - 1) {
+      act(z, p, key.dash, 1, 0);
+      act(z, friend);
+      z.step();
+    }
+    seen.push(body());
+    return { seen, deaths: z.deaths };
+  };
+  const rider = fall(true);
+  expect(rider.seen[0].slice(0, 2)).toEqual([false, 'death']);
+  expect(rider.seen[1]).toEqual(rider.seen[0]);
+  expect(rider).toEqual(fall(false));
+  expect(rider.deaths).toBe(1);
+});
 it('credits a lured blow only to the one it followed, who got away and whose bamboo hit something', () => {
   expect(told(lured())).toEqual(['An:lure']);
   expect(told(lured({ hit: false }))).toEqual([]);

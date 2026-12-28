@@ -10,6 +10,7 @@ import { Sparks, type SparkRecipe } from './vfx/sparks';
 import { shapeSwing, SWINGS } from './vfx/swings';
 import type { PondContext } from './world/water';
 import type { WorldBlades } from './worldBlades';
+import { InkStroke } from './worldStroke';
 import { WorldTracks } from './worldTracks';
 
 const sparks: SparkRecipe = {
@@ -55,6 +56,9 @@ export class WorldEffects {
     uHemi: { value: new Color() },
   };
   private now = 0;
+  /** Whether his own finishing cut leaves a stroke of ink. */
+  pure = false;
+  private readonly stroke: InkStroke;
   constructor(
     private readonly ctx: PondContext,
     private readonly light: { readonly flash: number },
@@ -66,6 +70,7 @@ export class WorldEffects {
     this.sparks = new Sparks(ctx, uniforms);
     this.ribbons = new Ribbons(ctx, uniforms);
     this.tracks = new WorldTracks(ctx.scene);
+    this.stroke = new InkStroke(ctx.scene);
   }
   clear() {
     for (const f of this.flights) this.release(f);
@@ -115,6 +120,8 @@ export class WorldEffects {
         arc.tint.copy(COLORS.soul);
         arc.power *= visibility * (d < 0.85 ? 1 : close ? 0.62 : 0.35) * (0.55 + 0.45 * this.light.flash);
       }
+      if (this.pure && !e.remote && e.type === 'swing' && e.amount === 3 && e.to)
+        this.stroke.cut(e, toward(e, e.to), this.now);
       if (e.to && (e.type === 'soul' || e.type === 'cast' || e.type === 'bolt') && this.flights.length < (e.remote ? 9 : 18)) {
         const launch = e.type === 'cast' && e.family;
         const speed = launch ? BLADES[launch].speed : 25;
@@ -222,7 +229,8 @@ export class WorldEffects {
     this.ribbons.pinch(at);
     if (!steel) this.lights.draw('halo', this.body, 0.33, 0, tint, 1.2, 0.3, 0.4);
   }
-  draw(dt: number) {
+  /** `warned`: a warning lies where his own cut goes. */
+  draw(dt: number, warned = false) {
     const { camera, renderer, env } = this.ctx;
     const u = this.uniforms;
     this.now += dt;
@@ -245,6 +253,7 @@ export class WorldEffects {
     this.ribbons.flush();
     this.sparks.flush();
     this.tracks.draw(this.now);
+    this.stroke.draw(this.now, camera.position, warned);
   }
   dispose() {
     this.clear();
@@ -254,5 +263,6 @@ export class WorldEffects {
     this.lights.dispose();
     this.ribbons.dispose();
     this.tracks.dispose();
+    this.stroke.dispose();
   }
 }

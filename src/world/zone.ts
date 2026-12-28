@@ -1,5 +1,6 @@
 import { animals, onRoad, waypoint } from './animals';
-import { aim, equippedArt } from './arts';
+import { aim, equippedArt, wantsShown, type Art } from './arts';
+import { nearestMark } from './navigation';
 import { applied } from './workshop';
 import { wantsField, type FieldEvent } from './journey';
 import { BLADES, ENEMIES, PARRY, PLAYER, SLASH } from '../game/config';
@@ -95,6 +96,7 @@ export type GateState = {
 };
 export type Settlement = {
   practice?: import('./teaching').Mastery;
+  shown?: import('./arts').Shown;
   match?: import('./versus').Match;
   passage?: import('./runs').Passage;
   hunt?: import('./expedition').HuntEvent;
@@ -164,6 +166,8 @@ export interface Challenge {
 }
 export class Zone {
   challenge?: Challenge;
+  /** Told of each blow of the dummy that reached somebody in training: answered, or a hit. */
+  drill?: (p: Fighter, answered: boolean) => void;
   readonly people = new Map<string, Fighter>();
   get online() {
     let count = 0;
@@ -450,19 +454,28 @@ export class Zone {
     const extra = p.combo === 3 && p.hero.owned.includes('form'),
       sweep = extra && (artCut ? artCut === 'fixed' : current(p.hero).sweep),
       narrow = (extra && !sweep) || artCut === 'thrust';
-    let connected = false;
+    let connected = false,
+      met = false;
     const wide = !artCut && sweep && p.stats.gear.wide;
     for (const m of this.targets(p, extra && !sweep ? 4 : wide ? 3.24 : 3)) {
       if (!strikes(p, p.attackFace, m, sweep ? Math.PI : narrow ? 0.65 : SLASH.halfAngle)) continue;
       this.hit(m, p, p.power * (wide ? 0.95 : 1));
       connected = true;
+      met ||= m.kind !== 'dummy';
     }
+    if (artCut && met) this.used(p, 'body');
     if (connected && p.branch && p.stats.skills.includes('flow')) p.dash = Math.max(this.t, p.dash - sec(0.4));
     this.emit('swing', p, p.combo, offset(p, p.attackFace, 2.8));
     if (!this.challenge && !p.trip && this.area === 'shore')
       trees.forEach((b, i) => {
         if (distance(p, b) < 3.5 && strikes(p, p.attackFace, b, 1.45)) this.fell(i, p.id, p.attackFace, '', p.handCut);
       });
+  }
+  /** The first use on the road of an art that is still being tried. */
+  private used(p: Fighter, art: Art) {
+    const shown = { id: p.id, attempt: this.epoch + '/' + art + '/' + this.t, art, used: true as const };
+    if (this.challenge || p.trip || !p.session || !alive(p) || !wantsShown(p.hero, shown)) return;
+    this.settlements.push({ grants: {}, shown });
   }
   private record(p: Fighter, kind: FieldEvent['kind'], source: string) {
     if (this.challenge || p.trip || !p.hero.journey?.active || !p.session || !alive(p)) return;
@@ -471,6 +484,7 @@ export class Zone {
     const e = {
       id: p.id,
       place: camp >= 0 ? (this.area === 'shore' ? 'camp' : 'snow') + camp : undefined,
+      spot: this.area + '/' + nearestMark(this.area, p),
       source: this.epoch + '/' + this.area + '/' + source,
       winter: kind === 'light' ? this.winter : undefined,
       kind,
@@ -534,6 +548,7 @@ export class Zone {
       targets.length > 1;
     const selected = aim(targets, split, art, p, foe, ward);
     state.chase = -1;
+    if (art?.art === 'ward' && ward && split && selected.every((m) => m.kind !== 'dummy')) this.used(p, 'ward');
     const reply = this.t - p.riposteAt <= sec(4) ? p.riposteId : '';
     p.riposteId = '';
     preset.pair.forEach((family, i) => {
@@ -763,6 +778,7 @@ export class Zone {
       p.mounted = false;
       if (!training) p.combat = t + sec(5);
       if (t < p.immune) {
+        if (training) this.drill?.(p, true);
         if (t - p.endDash + sec(PLAYER.dashDuration) <= sec(0.18) && p.cool <= t) {
           if (!training) {
             this.record(p, 'dodge', 'dodge/' + m.id + '/' + t);
@@ -780,6 +796,7 @@ export class Zone {
         continue;
       }
       if (m.kind !== 'gate' && p.anim === 'guard' && t <= p.until) {
+        if (training) this.drill?.(p, true);
         const good = perfect(t - p.guard, p.focus);
         if (good) {
           p.artState.turn = t + sec(4);
@@ -807,6 +824,7 @@ export class Zone {
       } else if (training) {
         p.hp = Math.max(1, p.hp - 3);
         this.emit('hit', p, 3);
+        this.drill?.(p, false);
       } else this.hurt(p, ENEMIES[m.kind as Exclude<EnemyKind, 'dummy'>].damage);
     }
     if (m.kind === 'brute' && this.area === 'lake' && this.winter && distance(m, lakePlaces.ice) < 5) {

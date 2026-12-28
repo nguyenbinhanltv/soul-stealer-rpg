@@ -36,7 +36,7 @@ export const packed = (h: Hero) => (h.bag?.pouch.length ?? 0) >= pouchSize;
 export function canHunt(h: Hero, now: number) {
   const log = journal(h);
   if (!log) return 'Chưa mở tự săn';
-  if (!h.linked) return 'Cần liên kết tài khoản trong Nhật ký → Khôi phục khi máy chủ mở đăng nhập';
+  if (!h.linked) return 'Cần liên kết tài khoản trong Nhật ký, mục Khôi phục khi máy chủ mở đăng nhập';
   if (!h.journey?.story.choices.length) return 'Hoàn tất chương I bằng tay trước';
   if (!log.known.length) return 'Hạ quái ở một bãi thường để nhớ đường';
   if (packed(h)) return 'Túi đã đầy · Cất bớt vật phẩm';

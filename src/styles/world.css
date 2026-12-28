@@ -35,6 +35,9 @@
   user-select: text;
   -webkit-user-select: text;
 }
+.world .world-field[inputmode='numeric'] {
+  font-variant-numeric: lining-nums;
+}
 .world-entry input::placeholder, .world .world-field::placeholder {
   color: var(--text-soft);
 }
@@ -419,6 +422,44 @@
   background: currentColor;
   content: '';
   transform: rotate(45deg);
+}
+/* A condition that is not met yet. Its mark is hollow and an alert's is full, so they differ without colour too. */
+.world .world-unmet,
+.world-panel .settings__part .world-unmet.world-unmet {
+  color: rgb(var(--danger-text));
+}
+.world-unmet::before {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  margin: 0 9px 1px 2px;
+  border: 1.5px solid currentColor;
+  content: '';
+  transform: rotate(45deg);
+}
+/* Signs that no typeface of the game holds, as large as the words beside them. */
+.world-mark {
+  display: inline-block;
+  width: 0.72em;
+  height: 0.72em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.world-mark:is([data-of='full'], [data-of='dot']) {
+  fill: currentColor;
+}
+/* What is on its way locks its button at once, and shows it once the wait can be felt. */
+.world-panel .button:disabled,
+.world-panel [aria-disabled='true'] {
+  transition: opacity 160ms 240ms;
+}
+.world-panel [aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
 }
 /* Keep the second sword under the thumb when the first selection is acknowledged. */
 @media (max-width: 440px) {

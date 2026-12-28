@@ -2,12 +2,24 @@ import { wornFinery } from '../../src/world/market';
 import { heritage } from '../../src/world/heritage';
 import { huntView } from './autoHunt';
 import { animals, companionTip, grade, type AnimalRow } from '../../src/world/animals';
-import { pack, type Compact, type Frame, type Effect } from '../../src/world/protocol';
+import { pack, type Compact, type Frame, type Effect, type Signal } from '../../src/world/protocol';
+import { lookOf } from '../../src/world/looks';
+import type { Hero } from '../../src/world/build';
 import { distance } from '../../src/world/shore';
 import type { Fighter } from '../../src/world/hits';
 import type { Zone } from '../../src/world/zone';
 
+/** A region replaces a hero and never changes one, so each needs to be read only once. */
+const worn = new WeakMap<Hero, number>();
+function lookFor(h: Hero) {
+  let look = worn.get(h);
+  if (look === undefined) worn.set(h, (look = lookOf(h)));
+  return look;
+}
+
 export class Interest {
+  /** The last call from the party, until the tick it is forgotten. */
+  call?: Signal & { until: number };
   private previous = new Map<string, Compact>();
   private slots = new Map<string, number>();
   private cursor = 0;
@@ -17,6 +29,12 @@ export class Interest {
     this.previous.clear();
     this.slots.clear();
     this.cursor = 0;
+  }
+  private heard(p: Fighter, zone: Zone) {
+    // Whoever stands beside the caller has been found.
+    if (this.call && (this.call.until <= zone.t || (this.call.area === zone.area && distance(p, this.call) < 6)))
+      this.call = undefined;
+    return this.call;
   }
   frame(zone: Zone, p: Fighter, ack: number, limited = false, early = false): Frame {
     const t = zone.t,
@@ -54,11 +72,11 @@ export class Interest {
       seen.add(unit.id);
       const old = this.previous.get(unit.id);
       if (!full && old && d > 32 && this.frameCount % (limited ? 6 : 3) !== 0 && !unit.warn) continue;
-      const packed = pack(unit);
+      const packed = pack(unit, 'hero' in unit ? lookFor(unit.hero) : 0);
       if (zone.spectators.has(unit.id)) packed[11] = 0;
-      if (full || !old || packed.some((v, i) => v !== old[i])) {
+      if (full || !old || old[13] !== packed[13] || packed.some((v, i) => v !== old[i])) {
         const slot = this.slots.get(unit.id) ?? this.cursor++;
-        if (!old || old[6] !== packed[6] || old[10] !== packed[10] || old[9] !== packed[9]) {
+        if (!old || [6, 9, 10, 13].some((i) => old[i] !== packed[i])) {
           this.slots.set(unit.id, slot);
           slots.push(slot);
           actors.push(packed);
@@ -105,7 +123,7 @@ export class Interest {
       animals: herd.length ? herd : undefined,
       petHint:
         stable?.pet && !p.dead && p.combat <= t
-          ? companionTip(p.hero, p, zone.area, zone.activeCamps, Date.now())
+          ? companionTip(p.hero, p, zone.area, zone.activeCamps, Date.now(), this.heard(p, zone))
           : undefined,
       ward:
         p.artState.ward && p.artState.ward.until > t

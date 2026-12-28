@@ -1,11 +1,13 @@
 import { animals, onRoad } from '../world/animals';
-import { equippedArt, reason, tier, titles as artNames, wardActions } from '../world/arts';
-import { canWork, deposits, nodesAt, restLeft, stock } from '../world/workshop';
+import { artOn, equippedArt, reason, tier, titles as artNames, trained, wardActions } from '../world/arts';
+import { canWork, deposits, nodesAt, pinnedPoints, restLeft, stock } from '../world/workshop';
+import { drills } from './trial';
 import { serverNow } from '../net/world';
 import type { Page } from './WorldAdventure';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
-import { useMemo, type ReactNode } from 'react';
+import { Mark } from './parts/Mark';
+import { Fragment, useMemo, type ReactNode } from 'react';
 import {
   canGreet,
   canSpread,
@@ -41,7 +43,7 @@ import { journal, meet, storyGoal, storyPin } from '../world/story';
 const purpose: Record<string, string[]> = {
   forge: ['open', 'workshop', 'professions'],
   dock: ['market', 'runs'],
-  dummy: ['train', 'realm', 'arts', 'teaching'],
+  dummy: ['train:weapon:wide', 'train:charm:light', 'train', 'realm', 'arts', 'teaching'],
   shrine: ['shrine', 'lake', 'realm'],
   bridge: ['bridge', 'bridge-home'],
   grove: ['bamboo'],
@@ -61,6 +63,8 @@ export function forPin(list: [string, string][], pin: string, { hero: h, frame, 
 }
 export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>) {
   const list: [string, string][] = [];
+  // A point that rests says for how long, behind everything that can be done now.
+  let resting: [string, string] | undefined;
   const near = (id: string, r = 6) => distance(p, marks(f.area)[id]) < r;
   if (f.area === 'shore') {
     if (near('forge', 12)) list.push(['open', 'Lò rèn']);
@@ -69,6 +73,11 @@ export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>
     if (near('dummy', 3)) list.unshift(['train', 'Luyện đỡ đòn']);
     const rank = profile(h);
     if (rank && near('dummy', 3)) list.splice(1, 0, ['realm', 'Tập phá cảnh']);
+    if (enabled(h, 'gear') && near('dummy', 3)) {
+      const { first, last } = drills(h);
+      list.unshift(...first);
+      list.push(...last);
+    }
     if (enabled(h, 'teaching') && near('dummy', 3)) list.push(['teaching', 'Mượn kiếm']);
     if (near('shrine', 8)) {
       if (rank?.waiting) list.push(['realm', 'Phá cảnh']);
@@ -89,6 +98,8 @@ export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>
   }
   if (enabled(h, 'arts') && tier(h) >= 4) {
     if (f.area === 'shore' && near('dummy', 3)) list.push(['arts', 'Luyện sở trường']);
+    if (f.area === 'shore' && near('forge', 12) && artOn(h, 'ward') && !trained(h.journey!.arts!, 'ward'))
+      list.push(['arts', 'Học Trấn Lộ']);
     const post = Object.keys(marks(f.area)).find((id) => near(id));
     if (post) list.push(...wardActions(h, post));
   }
@@ -96,8 +107,13 @@ export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>
     if (f.area === 'shore' && near('forge', 12)) list.push(['workshop', 'Cường hóa']);
     if (enabled(h, 'jobs')) {
       const node = nodesAt({ ...p, area: f.area });
-      if (node !== -1 && !restLeft(h.journey!.bench!, node, serverNow()))
-        list.push(['path:shop:gather:' + node, 'Thu ' + stock[deposits[node].job ? 'ore' : 'reed']]);
+      if (node !== -1) {
+        const rest = restLeft(h.journey!.bench!, node, serverNow()),
+          name = stock[deposits[node].job ? 'ore' : 'reed'];
+        const entry: [string, string] = ['path:shop:gather:' + node, rest ? name + ' · ' + rest : 'Thu ' + name];
+        if (rest) resting = entry;
+        else list.push(entry);
+      }
       if (f.area === 'shore' && near('forge', 12)) list.push(['professions', 'Sổ nghề']);
     }
   }
@@ -110,6 +126,7 @@ export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>
   if (road) list.push([road.action, 'Lối tắt · ' + road.target.label]);
   if (distance(p, marks(f.area).ferry) <= boardingRadius && h.quests.includes('ferry'))
     list.push(['travel', f.area === 'lake' ? 'Về bến' : 'Sang Băng Hồ']);
+  if (resting) list.push(resting);
   return list;
 }
 export const gateText = (f: Frame) =>
@@ -146,6 +163,7 @@ export function MapPanel({
     () => (walking ? routeTo({ x, z }, goal, { area, winter, iceOpen }) : []),
     [walking, x, z, goal, area, winter, iceOpen],
   );
+  const job = enabled(hero, 'jobs') ? pinnedPoints(hero.journey!.bench, area, serverNow()) : [];
   const len = path.reduce((sum, p, i) => sum + distance(p, i ? path[i - 1] : self), 0);
   const atWarden =
     frame.area === 'shore' &&
@@ -171,9 +189,9 @@ export function MapPanel({
       {walking && (
         <div className="world-row">
           {frame.combat ? (
-            <p>Hãy thoát giao tranh trước khi đi.</p>
+            <p className="world-unmet">Hãy thoát giao tranh trước khi đi.</p>
           ) : !path.length ? (
-            <p>Đường chưa thông · Kiểm tra cầu và khe băng</p>
+            <p className="world-unmet">Đường chưa thông · Kiểm tra cầu và khe băng</p>
           ) : len < 1 ? (
             <p>Đã đến nơi</p>
           ) : (
@@ -204,10 +222,21 @@ export function MapPanel({
           )}
         </div>
       )}
-      <Atlas frame={frame} self={self} goal={goal} actors={actors} select={select} team={team} ping={ping} />
+      <Atlas {...{ frame, self, goal, actors, select, team, ping, job }} />
       <p className="world-atlas__key">
-        ● Bạn　{frame.area === 'shore' ? '◆ Còn quái　◇ Đang hồi　' : ''}
-        {team && team.members.length > 1 && <span>◇ Đồng đội</span>}
+        <Mark of="dot" /> Bạn{'\u2003'}
+        {frame.area === 'shore' && (
+          <>
+            <Mark of="full" /> Còn quái{'\u2003'}
+            <Mark of="hollow" /> Đang hồi{'\u2003'}
+          </>
+        )}
+        {job.length > 0 && <>Cờ · Nghề đã ghim{'\u2003'}</>}
+        {team && team.members.length > 1 && (
+          <span>
+            <Mark of="hollow" /> Đồng đội
+          </span>
+        )}
       </p>
       {ping?.area === frame.area && (
         <p>
@@ -288,8 +317,8 @@ export function MapPanel({
           Ở Trúc Lâm, chặt tre đè quái. Tại Bãi trúc {bruteCamp + 1}, Thạch quỷ cũng có thể xô tre. Lướt ngang để tránh dải
           sọc. Sang đông bắc, đánh Quỷ Môn khi mở hoặc dùng Phá Sơn phá khóa. Đóng góp trong ba nhịp 10 giây khác nhau để
           nhận 60 {hero.journey?.active ? 'tu vi' : 'XP'} và 12 tro. Một hoặc hai nhịp nhận 20{' '}
-          {hero.journey?.active ? 'tu vi' : 'XP'} và 4 tro. Dấu ✓ cho biết đã ghi công trong nhịp này. Góp công trong 45 giây
-          cuối để được chia thưởng.
+          {hero.journey?.active ? 'tu vi' : 'XP'} và 4 tro. Dấu <Mark of="done" says="đã ghi" /> cho biết đã ghi công
+          trong nhịp này. Góp công trong 45 giây cuối để được chia thưởng.
         </p>
       )}
     </>
@@ -310,7 +339,14 @@ export function Forge({
   open,
   tab,
   setTab,
-}: Props & { open: (p: Page) => void; tab: string; setTab: (s: string) => void }) {
+  sending,
+}: Props & {
+  open: (p: Page) => void;
+  tab: string;
+  setTab: (s: string) => void;
+  /** The command that is still on its way. */
+  sending?: string;
+}) {
   const bag = h.bag ?? emptyBag();
   const p = current(h),
     st = resolveHero(h),
@@ -325,6 +361,8 @@ export function Forge({
       className="choice__option"
       key={key}
       disabled={(!ready && !(atStone && (id === 'focus' || id === 'pursuit'))) || disabled}
+      // Kept in the focus, so that the keys go on from here once it is saved. World.tsx drops the second tap.
+      aria-disabled={sending === id || undefined}
       aria-pressed={pressed}
       onClick={() => send(id)}
     >
@@ -347,7 +385,7 @@ export function Forge({
         </div>
         {button(
           r === 'shrine' ? 'lantern' : r,
-          owned ? (worn ? 'Đang đeo' : gear ? 'Trang bị' : 'Đã mở') : price + ' tro',
+          owned ? (worn ? 'Đang đeo' : gear ? 'Trang bị' : 'Đã mở') : xpText(price) + ' tro',
           worn,
           owned
             ? !gear || worn
@@ -413,7 +451,19 @@ export function Forge({
             chuẩn kế tiếp. Pursuit kéo dài thời gian nối nhát thứ ba sau lướt. Đổi nhánh miễn phí.
           </p>
           <h3 className="display">
-            {!h.rootKnown ? 'Chưa nhập môn' : st.skills.map((id) => skillNames[id] ?? id).join(' → ')}
+            {!h.rootKnown
+              ? 'Chưa nhập môn'
+              : st.skills.map((id, i) => (
+                  <Fragment key={id}>
+                    {i > 0 && (
+                      <>
+                        {' '}
+                        <Mark of="next" says="rồi" />{' '}
+                      </>
+                    )}
+                    {skillNames[id] ?? id}
+                  </Fragment>
+                ))}
           </h3>
           {recipe('link')}
           {recipe('anchor')}
@@ -519,7 +569,10 @@ export function Forge({
               {button('take-' + i, bag.pouch.length >= pouchSize ? 'Túi đầy' : 'Nhận', false, bag.pouch.length >= pouchSize)}
             </div>
           ))}
-          <p>Cánh hoa · {bag.petals}　 In mẫu mới với 5 cánh hoa.</p>
+          <p>
+            Cánh hoa · {xpText(bag.petals)}
+            {'\u2003'}In mẫu mới với 5 cánh hoa.
+          </p>
           {bag.petals >= 5 && (
             <div role="group" className="world-row choice choice--words">
               {patterns.map(
@@ -577,6 +630,7 @@ export function Party({
   area,
   salute,
   track,
+  go,
   children,
 }: {
   team?: Team;
@@ -587,6 +641,8 @@ export function Party({
   area: Frame['area'];
   salute?: () => void;
   track: () => void;
+  /** Walks to a member on this side of the water. Missing while roads are closed. */
+  go?: (id: string) => void;
   /** What else there is to do in company, after those who are already here. */
   children?: ReactNode;
 }) {
@@ -647,10 +703,19 @@ export function Party({
       {group.map((m, i) => (
         <div className="settings__line world-recipe" key={m.id}>
           <b>
-            {i === 0 ? '◇ ' : ''}
+            {i === 0 && (
+              <>
+                <Mark of="hollow" says="Trưởng nhóm" />{' '}
+              </>
+            )}
             {m.name} · {m.hp}/{m.max}
           </b>
           <span>{status(m)}</span>
+          {go && m.id !== self.id && m.area === area && m.online !== false && (
+            <button className="choice__option" onClick={() => go(m.id)}>
+              Đi tới
+            </button>
+          )}
           {i > 0 && group[0].id === self.id && (
             <button className="choice__option" disabled={m.online === false} onClick={() => send('lead-' + m.id)}>
               Trao quyền

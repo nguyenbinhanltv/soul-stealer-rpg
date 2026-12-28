@@ -29,11 +29,13 @@ import { profile, xpText } from '../world/progression';
 import { distance, places } from '../world/shore';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
+import { Confirm, useAsk } from './parts/Confirm';
+import { Mark } from './parts/Mark';
 import { Meter } from './parts/Meter';
 import type { AdventureProps } from './WorldAdventure';
 
 const tabs = ['Mục tiêu', 'Tự luyện', 'Trang ghi', 'Nét dấu'];
-export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProps) {
+export function WorldMerits({ hero: h, frame, self, send, track, busy }: AdventureProps) {
   const b = merits(h)!,
     rank = profile(h)!,
     marks = marksOf(h),
@@ -42,16 +44,17 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
     (marks && !b.pages.some((p) => p.mark === marks)) || trialState(h)?.ready ? 'Trang ghi' : 'Mục tiêu',
   );
   const [verse, pick] = useState('0');
-  const [confirm, ask] = useState('');
+  const blank = openPage(h);
+  const about = () => [goal.index, goal.current?.path, b.spare, b.dare?.kind, h.active, blank];
+  const [confirm, ask, sent] = useAsk(frame, about, busy);
   const act = (arg: string) => {
-    ask('');
+    sent();
     send('path:merit:' + arg);
   };
   const forge = frame.area === 'shore' && distance(self, places.forge) <= 12 && !frame.combat;
   const toForge = <Button onClick={() => track(frame.area === 'shore' ? 'forge' : 'ferry')}>Ghim lò rèn</Button>;
-  const locked = (xp: number) => h.xp < xp && <p>Mở ở {xpText(xp)} tu vi.</p>;
+  const locked = (xp: number) => h.xp < xp && <p className="world-unmet">Mở ở {xpText(xp)} tu vi.</p>;
   const choices = (Object.keys(paths) as Path[]).filter((p) => pathOpen(h, p));
-  const blank = openPage(h);
   const task = focusTask(h),
     road = trialState(h);
   const words = (
@@ -90,25 +93,27 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
                 label="Mục tiêu"
                 className="meter--thin"
                 value={goal.done! / goal.need!}
-                text={goal.done + ' / ' + goal.need}
+                text={xpText(goal.done!) + ' / ' + xpText(goal.need!)}
               />
               <p>
-                {goal.done}/{goal.need} {paths[goal.current.path][2]}
+                {xpText(goal.done!)}/{xpText(goal.need!)} {paths[goal.current.path][2]}
               </p>
               {goal.ready ? (
-                <Button primary onClick={() => act('claim')}>
+                <Button primary disabled={busy} onClick={() => act('claim')}>
                   Nhận lời đề
                 </Button>
               ) : confirm.startsWith('goal:') ? (
-                <>
-                  <p>Đổi đường sẽ đếm lại mục tiêu này từ đầu.</p>
-                  <div className="world-row">
-                    <Button primary onClick={() => act(confirm)}>
-                      Đổi sang {paths[confirm.slice(5) as Path][0]}
-                    </Button>
-                    <Button onClick={() => ask('')}>Giữ đường cũ</Button>
-                  </div>
-                </>
+                <Confirm
+                  label={'Đổi sang ' + paths[confirm.slice(5) as Path][0]}
+                  busy={busy}
+                  onConfirm={() => act(confirm)}
+                  onCancel={() => ask('')}
+                >
+                  <p>
+                    Đổi đường sẽ đếm lại mục tiêu này từ đầu
+                    {goal.done! > 0 && ', bỏ ' + xpText(goal.done!) + ' ' + paths[goal.current.path][2] + ' đã tính'}.
+                  </p>
+                </Confirm>
               ) : (
                 <div className="world-row">
                   {choices
@@ -136,14 +141,20 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
               ))}
             </>
           ) : (
-            <p>
+            <p className="world-unmet">
               Mục tiêu {goal.index + 1}/6 mở ở {xpText(goal.at)} tu vi, còn {xpText(goal.at - h.xp)}.
             </p>
           )}
           {goalMarks.map((xp, i) => (
             <div key={xp} className="world-row world-recipe world-milestone">
               <span>
-                {b.goals[i]?.done ? '✓ ' : b.goals[i] ? '◆ ' : '◇ '}
+                {b.goals[i]?.done ? (
+                  <Mark of="done" says="Đã xong" />
+                ) : b.goals[i] ? (
+                  <Mark of="full" says="Đang làm" />
+                ) : (
+                  <Mark of="hollow" says="Chưa mở" />
+                )}{' '}
                 {b.goals[i] ? paths[b.goals[i].path][0] : 'Mục tiêu ' + (i + 1)}
               </span>
               <span>{xpText(xp)}</span>
@@ -180,24 +191,22 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
                   ? setupText(b.spare)
                   : 'Lưu bộ đang mặc làm phương án thứ hai cho bộ ' + (h.active + 1) + '. Không thêm ô hay bộ thứ tư.'}
               </p>
-              {forge ? (
+              {!forge ? (
+                toForge
+              ) : confirm === 'spare:save' && b.spare ? (
+                <Confirm label="Chép đè" busy={busy} onConfirm={() => act('spare:save')} onCancel={() => ask('')}>
+                  <p>
+                    Bộ {h.active + 1} thay phương án cũ · {setupText(b.spare)}.
+                  </p>
+                </Confirm>
+              ) : (
                 <div className="world-row">
                   {b.spare && (
-                    <Button primary onClick={() => act('spare:swap')}>
+                    <Button primary disabled={busy} onClick={() => act('spare:swap')}>
                       Đổi với bộ {h.active + 1}
                     </Button>
                   )}
                   <Button onClick={() => (b.spare ? ask('spare:save') : act('spare:save'))}>Lưu bộ {h.active + 1}</Button>
-                </div>
-              ) : (
-                toForge
-              )}
-              {confirm === 'spare:save' && (
-                <div className="world-row">
-                  <Button primary onClick={() => act('spare:save')}>
-                    Chép đè phương án cũ
-                  </Button>
-                  <Button onClick={() => ask('')}>Giữ lại</Button>
                 </div>
               )}
             </>
@@ -212,14 +221,25 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
                     {b.dare.family ? ' · ' + familyName[b.dare.family] : ''} · {b.dare.count}/{dares[b.dare.kind][1]}
                     {b.dare.kind === 0 && ' · họ kia ' + (b.dare.miss ?? 0) + '/' + dareSlack}
                   </p>
-                  <Button onClick={() => act('dare:off')}>Bỏ thử thách</Button>
+                  {confirm === 'dare:off' ? (
+                    <Confirm
+                      label="Bỏ thử thách"
+                      busy={busy}
+                      onConfirm={() => act('dare:off')}
+                      onCancel={() => ask('')}
+                    >
+                      <p>Mất {b.dare.count} lượt đã đếm. Những lần đã qua vẫn còn.</p>
+                    </Confirm>
+                  ) : (
+                    <Button onClick={() => (b.dare!.count ? ask('dare:off') : act('dare:off'))}>Bỏ thử thách</Button>
+                  )}
                 </>
               )}
               {!b.dare &&
                 dares.map(([name, , text], i) => (
                   <div key={name} className="world-recipe">
                     <p>
-                      {name} · Đã qua {b.won[i]} lần
+                      {name} · Đã qua {xpText(b.won[i])} lần
                     </p>
                     <p>{text}</p>
                     <div className="world-row">
@@ -253,12 +273,26 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
                 <>
                   <h3 className="display">Trang cho dấu {blank}</h3>
                   {words}
-                  {b.pages.length >= pageLimit && (
-                    <p>Sổ đủ {pageLimit} trang. Trang của dấu thấp nhất sẽ nhường chỗ.</p>
+                  {confirm === 'page' ? (
+                    <Confirm
+                      label="Ghi trang"
+                      busy={busy}
+                      onConfirm={() => act('page:' + blank + ':' + verse)}
+                      onCancel={() => ask('')}
+                    >
+                      <p>
+                        Sổ đủ {pageLimit} trang. Trang dấu {Math.min(...b.pages.map((p) => p.mark))} sẽ nhường chỗ.
+                      </p>
+                    </Confirm>
+                  ) : (
+                    <Button
+                      primary
+                      disabled={busy}
+                      onClick={() => (b.pages.length < pageLimit ? act('page:' + blank + ':' + verse) : ask('page'))}
+                    >
+                      Ghi trang
+                    </Button>
                   )}
-                  <Button primary onClick={() => act('page:' + blank + ':' + verse)}>
-                    Ghi trang
-                  </Button>
                 </>
               )}
             </>
@@ -275,7 +309,7 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
           ))}
           <h3 className="display">Trang chặng{road ? ' ' + road.step : ''}</h3>
           {h.xp < trial.from ? (
-            <p>Mở ở {xpText(trial.from)} tu vi.</p>
+            locked(trial.from)
           ) : road ? (
             <>
               <p>
@@ -294,7 +328,7 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
               {road.ready ? (
                 <>
                   {words}
-                  <Button primary onClick={() => act('trial:' + verse)}>
+                  <Button primary disabled={busy} onClick={() => act('trial:' + verse)}>
                     Ghi trang
                   </Button>
                 </>
@@ -326,7 +360,7 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
       )}
       {tab === 'Nét dấu' && (
         <>
-          <p>Đổi màu và nét vòng dưới chân. Gỡ nét ở Kiếm phổ → Nét mực.</p>
+          <p>Đổi màu và nét vòng dưới chân. Gỡ nét ở Kiếm phổ, mục Nét mực.</p>
           {strokes.map(([name, color, kind, n], i) => (
             <div key={name} className="settings__line world-recipe">
               <span style={{ color }}>{name}</span>

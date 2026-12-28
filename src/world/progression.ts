@@ -35,7 +35,15 @@ export const doors = [
 ] as const;
 export type Door = (typeof doors)[number]['id'];
 export type Method = 'field' | 'lesson';
-export type Trial = { steps: Method[]; stage: number; wrong?: boolean; at?: number; set?: number };
+export type Trial = {
+  steps: Method[];
+  stage: number;
+  wrong?: boolean;
+  at?: number;
+  set?: number;
+  /** The landmark nearest to where the last form was done, as `area/id`. Missing in books from before it was kept. */
+  place?: string;
+};
 export type RealmBook = {
   revision: 1;
   inherited: number;
@@ -93,16 +101,31 @@ export function progression(xp: number, passed: number) {
 export function profile(h: Hero) {
   return h.journey?.active ? progression(h.xp, h.journey.book.passed) : undefined;
 }
+/** What to say when tu vi alone has carried somebody over a mark. A door says so by itself. */
+export function reached(before: Hero | undefined, after: Hero) {
+  const from = before && profile(before),
+    to = profile(after);
+  if (!from || !to || from.title === to.title || before.journey!.book.passed !== after.journey!.book.passed) return '';
+  return 'Đã tới ' + to.title;
+}
 
-export function proof(book: RealmBook, id: Door, step: number, method: Method) {
+export function proof(book: RealmBook, id: Door, step: number, method: Method, place?: string) {
   const t = book.trials[id];
   const index = doors.findIndex((d) => d.id === id);
   if (!t || index < 0 || book.passed < index || t.steps.length !== step || step >= doors[index].hints.length) return false;
   t.steps.push(method);
   t.stage = 0;
+  if (place) t.place = place;
+  else delete t.place;
   delete t.wrong;
   return true;
 }
+/** Where each form of a door can be done against something that hits back. */
+export const grounds: Record<Door, ('lure' | 'reply' | 'light')[]> = {
+  bamboo: ['lure'],
+  rhythm: ['reply', 'reply'],
+  return: ['lure', 'reply', 'light'],
+};
 /** Whether this form was ever done against a real enemy, on the way through the door or after it. */
 export const fought = (book: RealmBook, id: Door, form: number) =>
   book.trials[id].steps[form] === 'field' || !!book.field?.[id]?.includes(form);

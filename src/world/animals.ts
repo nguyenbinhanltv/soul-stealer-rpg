@@ -3,6 +3,7 @@ import type { Site } from './journey';
 import { distance, marks, trails, places, camps, type Point } from './shore';
 import { requireRule } from './rules';
 import { deposits, total, use } from './workshop';
+import type { Signal } from './protocol';
 export const stable = { horse: 'Ngựa đường trúc', deer: 'Hươu tuyết', bird: 'Chim đèn', fox: 'Cáo trúc' } as const;
 export type Mount = 'horse' | 'deer';
 export type Pet = 'bird' | 'fox';
@@ -100,7 +101,10 @@ export function keep(h: Hero, p: Site, arg: string) {
   return 'Đồng hành · ' + stable[kind];
 }
 export type AnimalRow = [id: string, mount: Mount | null, pet: Pet | null, rank: number, color: number];
-export function companionTip(h: Hero, p: Point, area: Area, active: number[], now: number) {
+/** How long the fox remembers a call from the party, in seconds. */
+export const callFor = 30;
+/** `call` is the last signal of the hero's own party, and it alone. Nothing here may name anybody else. */
+export function companionTip(h: Hero, p: Point, area: Area, active: number[], now: number, call?: Signal) {
   const b = animals(h);
   if (!b?.pet) return;
   const far = tipRange(b, b.pet);
@@ -116,6 +120,13 @@ export function companionTip(h: Hero, p: Point, area: Area, active: number[], no
     )[0];
     if (first) return 'Chim đèn · ' + (first.job ? 'Quặng' : 'Trúc') + ' gần ' + marks(area)[first.id].label;
   }
+  if (b.pet === 'fox' && call)
+    return (
+      'Cáo trúc · ' +
+      call.text +
+      ' · ' +
+      (call.area === area ? Math.ceil(distance(p, call)) + ' m' : call.area === 'lake' ? 'bên Băng Hồ' : 'bên Bến Đèn')
+    );
   if (b.pet === 'fox' && area === 'shore') {
     const id = active
       .filter((i) => camps[i] && distance(p, camps[i]) < far)

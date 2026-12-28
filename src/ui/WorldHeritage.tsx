@@ -20,11 +20,12 @@ import { ending } from '../world/story';
 import { distance, places } from '../world/shore';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
+import { Mark } from './parts/Mark';
 import type { AdventureProps } from './WorldAdventure';
 
 const mark = (yes: boolean, text: string) => (
   <p>
-    {yes ? '◇ Đã xong · ' : '· '}
+    {yes ? <Mark of="done" /> : '·'} {yes && 'Đã xong · '}
     {text}
   </p>
 );

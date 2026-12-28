@@ -6,7 +6,7 @@ import { heritage, memories } from './heritage';
 import { dares, merits, paths as roads } from './merits';
 import { doors, fought, profile } from './progression';
 import { carved, chapterOf, journal, repeat } from './story';
-import { gearNames, jobs } from './workshop';
+import { decorations, gearNames, jobs, stock, type Decor } from './workshop';
 
 /** Everything lasting this swordsman has done, by a key that grows with it. */
 function deeds(h: Hero) {
@@ -37,7 +37,15 @@ function deeds(h: Hero) {
   repeat.forEach((job, i) => note('carving ' + i, carved(j.story, i), job[2] + ' · nét ' + carved(j.story, i)));
   for (const it of j.bench?.items ?? []) note('item ' + it.id, it.level, gearNames[it.model] + ' +' + it.level);
   j.bench?.grades.forEach((n, i) => note('job ' + i, n, jobs[i] + ' bậc ' + (n + 1)));
+  for (const k of Object.keys(decorations) as Decor[])
+    note('decor ' + k, +(j.bench?.decor?.[k] !== undefined), 'Bày ' + stock[k]);
+  for (const it of j.bench?.items ?? [])
+    note('pure ' + it.id, +!!j.bench!.pure?.includes(it.id), gearNames[it.model] + ' +9 không trúng đòn');
   for (const a of paths) if (j.arts) note('art ' + a, +trained(j.arts, a), 'Học xong ' + titles[a]);
+  for (const a of [...paths, 'none'] as const) {
+    const along = a === 'none' ? '' : ' cùng ' + titles[a];
+    note('lantern ' + a, +!!j.arts?.lanterns?.[a]?.home, 'Đưa đèn qua trúc' + along);
+  }
   const herd = animals(h);
   for (const k of herd?.owned ?? []) {
     const n = grade(herd!, k);
