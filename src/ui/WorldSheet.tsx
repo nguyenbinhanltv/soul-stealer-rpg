@@ -31,6 +31,11 @@ export function Sheet({
   open = true,
   waiting,
   at,
+  safety,
+  resume,
+  wide,
+  left,
+  shift,
 }: {
   title: string;
   children: ReactNode;
@@ -43,11 +48,34 @@ export function Sheet({
   /** The connection is gone. The page stays as it is and takes nothing until it is back. */
   waiting?: boolean;
   at?: Stop<string>;
+  shift?: (offset: number) => void;
+  safety?: ReactNode;
+  resume?: () => void;
+  wide?: boolean;
+  left?: boolean;
 }) {
   const ref = useRef<HTMLElement>(null),
     list = useRef<HTMLDivElement>(null);
   const [foot, setFoot] = useState<HTMLElement | null>(null);
   const usable = open && !waiting;
+  // ResizeObserver only runs when the sheet itself changes size. Include side changes at the stone.
+  useLayoutEffect(() => {
+    const sheet = list.current?.parentElement;
+    if (!sheet || !shift || !open || wide) return;
+    const position = () => {
+      const b = sheet.getBoundingClientRect();
+      shift(b.width >= innerWidth - 1 ? 0 : b.left < 1 ? -b.width / 2 : b.width / 2);
+    };
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(sheet);
+    window.addEventListener('resize', position);
+    return () => {
+      window.removeEventListener('resize', position);
+      observer.disconnect();
+      shift(0);
+    };
+  }, [shift, open, left, wide]);
   useLayoutEffect(() => {
     if (!usable) return;
     if (at && list.current) list.current.scrollTop = at.top;
@@ -67,11 +95,23 @@ export function Sheet({
   return (
     <Menu
       ref={ref}
-      className={'settings world-panel' + (close ? ' world-page' : '') + (waiting ? ' world-panel--waiting' : '')}
+      className={
+        'settings world-panel' +
+        (close ? ' world-page' : '') +
+        (waiting ? ' world-panel--waiting' : '') +
+        (wide ? ' hub-wide' : '') +
+        (left ? ' hub-left' : '') +
+        (at?.page === 'market' ? ' hub-market' : '')
+      }
       open={usable}
       modal
       labelledBy="world-title"
     >
+      {safety && (
+        <aside className="hub-safety" aria-label="Tình trạng trong trận">
+          {safety}
+        </aside>
+      )}
       <div
         className="settings__sheet"
         onKeyDownCapture={leaveField}
@@ -115,6 +155,18 @@ export function Sheet({
             <Button onClick={exit}>Về sân hồ</Button>
           )}
         </div>
+        {resume && (
+          <button
+            className="hub-return"
+            aria-label="Về trận"
+            onKeyDown={(e) => {
+              if (e.repeat) e.preventDefault();
+            }}
+            onClick={resume}
+          >
+            Về trận
+          </button>
+        )}
       </div>
     </Menu>
   );

@@ -2,7 +2,23 @@
 import type { Panel } from '../render/beyond';
 
 /** Whatever is there for good or under a thumb. Words that come and go in the middle are left out. */
-const SOLID = ['.hud__status', '.boss', '.quick', '.note', '.vitals', '.arsenal', '.touch__buttons', '.stick__base'].join();
+export const SOLID = [
+  '.hub-tools',
+  '.hub-team',
+  '.hub-alert',
+  '.hub-safety .hub-vital',
+  '.world-page .settings__sheet',
+  '.world-actions',
+  '.hub-invite',
+  '.hud__status',
+  '.boss',
+  '.quick',
+  '.note',
+  '.vitals',
+  '.arsenal',
+  '.touch__buttons',
+  '.stick__base',
+].join();
 
 /** Asks the page for its layout, so not on every frame. */
 export function readPanels(): Panel[] {
