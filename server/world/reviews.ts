@@ -1,13 +1,35 @@
 import { randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import { requireRule } from '../../src/world/rules';
-import { feeQuestions, refundReasons, type Adjustment } from '../../src/world/market';
+import { feeQuestions, refundReasons, type Adjustment, type Correction } from '../../src/world/market';
 import type { Hall } from './hall';
+import { claimParcel, reviewParcel, verifyCorrection } from './parcels';
 const hour = 3600000;
-const index = (v: string, choices: string[]) => /^\d$/.test(v) && +v < choices.length;
+export const index = (v: string, choices: string[]) => /^\d$/.test(v) && +v < choices.length;
+type Proposal = { by: string; at: number; code: string };
+/** One proposal waits for a day, unless whoever made it no longer works for support. */
+export const waits = (p: Proposal | undefined, now: number, staff: Set<string>) =>
+  !!p && p.at + 24 * hour >= now && staff.has(p.by);
+/** The second of two people from support, neither of whom gets anything from it, and the very proposal they saw. */
+export function second<P extends Proposal>(
+  tx: Hall,
+  p: P | undefined,
+  owner: string,
+  code: string,
+  staff: Set<string>,
+) {
+  requireRule(
+    p && p.by !== tx.id && owner !== p.by && owner !== tx.id && p.code === code && waits(p, tx.now, staff),
+    'Cần người thứ hai duyệt đúng đề nghị trong 24 giờ',
+  );
+  requireRule(!(process.env.WORLD_MARKET_PAUSE ?? '').split(',').includes('refund'), 'Tạm ngừng hoàn phí và bù hàng');
+  return p;
+}
 export function reviewFee(tx: Hall, cmd: string, staff: Set<string>) {
   const { id, data, now } = tx;
   const [op, ref, answer] = cmd.split(':');
+  if (op === 'missing') return claimParcel(tx, cmd.split(':'));
+  if (data.cases.some((c) => c.id === ref && c.parcel)) return reviewParcel(tx, cmd.split(':'), staff);
   if (op === 'claim') {
     const h = tx.get(id),
       w = h.journey?.wallet,
@@ -47,36 +69,23 @@ export function reviewFee(tx: Hall, cmd: string, staff: Set<string>) {
   requireRule(w, 'Không có ví nhận');
   const record = w.history.find((r) => r.charge?.id === charge.id);
   if (op === 'offer') {
-    requireRule(
-      index(answer, refundReasons) && (!proposal || proposal.at + 24 * hour < now || !staff.has(proposal.by)),
-      'Đã có đề nghị đang chờ',
-    );
+    requireRule(index(answer, refundReasons) && !waits(proposal, now, staff), 'Đã có đề nghị đang chờ');
     review.proposal = { by: id, at: now, reason: +answer, code: randomUUID().slice(0, 8) };
     return 'Đề nghị hoàn ' + charge.amount + ' đồng · Chờ người thứ hai';
   }
   const x = data.exchange;
   let note = 'Đã đối chiếu · Giữ nguyên phí';
   if (op === 'accept') {
+    const { by, reason } = second(tx, proposal, owner, answer, staff);
     requireRule(
-      x &&
-        proposal &&
-        proposal.by !== id &&
-        owner !== proposal.by &&
-        proposal.code === answer &&
-        proposal.at + 24 * hour >= now &&
-        staff.has(proposal.by),
-      'Cần người thứ hai duyệt đúng đề nghị trong 24 giờ',
-    );
-    requireRule(!(process.env.WORLD_MARKET_PAUSE ?? '').split(',').includes('refund'), 'Tạm ngừng hoàn phí');
-    requireRule(
-      Number.isSafeInteger(charge.amount) && charge.amount > 0 && x.fees - (x.refunds ?? 0) >= charge.amount,
+      x && Number.isSafeInteger(charge.amount) && charge.amount > 0 && x.fees - (x.refunds ?? 0) >= charge.amount,
       'Phí không khớp sổ',
     );
-    tx.adjustment = { ...charge, caseId: ticket.id, proposedBy: proposal.by, approvedBy: id, reason: proposal.reason };
+    tx.adjustment = { ...charge, caseId: ticket.id, proposedBy: by, approvedBy: id, reason };
     x.refunds = (x.refunds ?? 0) + charge.amount;
     w.coins += charge.amount;
     if (record) record.review = 'refunded';
-    note = 'Hoàn phí · +' + charge.amount + ' đồng · ' + refundReasons[proposal.reason];
+    note = 'Hoàn phí · +' + charge.amount + ' đồng · ' + refundReasons[reason];
   } else {
     requireRule(op === 'reject', 'Không rõ phản hồi');
     if (record) record.review = 'closed';
@@ -87,7 +96,8 @@ export function reviewFee(tx: Hall, cmd: string, staff: Set<string>) {
   return note;
 }
 // Require an immutable original fee entry plus the owner's matching receipt, even if the short wallet view has rolled over.
-export async function verifyAdjustment(db: Client, entry: Adjustment) {
+export async function verifyAdjustment(db: Client, entry: Adjustment | Correction) {
+  if ('good' in entry) return verifyCorrection(db, entry);
   const { id, owner, amount, ref } = entry;
   const { rowCount } = await db.query(
     `SELECT 1 FROM world_hall_log l WHERE l.changes->'charges' @> $1::jsonb AND EXISTS

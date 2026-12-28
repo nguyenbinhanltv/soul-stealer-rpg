@@ -1,16 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { blocked, contact, social } from '../../src/world/community';
-import { canTeach, school, forms, type Lesson } from '../../src/world/teaching';
+import { canTeach, forms, orderOf, school, type Lesson } from '../../src/world/teaching';
 import { requireRule } from '../../src/world/rules';
 import type { Hall } from './hall';
 
-export function retract(tx: Hall, id: string, who: string) {
+/** Ends what two people share. A teacher who only takes a lesson back keeps the answer that was given to it. */
+export function retract(tx: Hall, id: string, who: string, kept = false) {
   const a = tx.get(id).journey?.school,
     b = tx.get(who).journey?.school;
   if (a?.sent?.peer.id === who) delete a.sent;
   if (a?.received?.peer.id === who) delete a.received;
   if (b?.sent?.peer.id === id) delete b.sent;
   if (b?.received?.peer.id === id) delete b.received;
+  for (const v of Object.values(b?.own ?? {})) if (v?.answer?.peer.id === id) delete v.answer;
+  if (!kept) for (const v of Object.values(a?.own ?? {})) if (v?.answer?.peer.id === who) delete v.answer;
 }
 export function teach(tx: Hall, cmd: string) {
   const [op, who, form, tip] = cmd.split(':'),
@@ -21,7 +24,7 @@ export function teach(tx: Hall, cmd: string) {
   if (op === 'remove') {
     const s = h.journey?.school;
     requireRule(s?.sent?.peer.id === who || s?.received?.peer.id === who, 'Không còn chia sẻ');
-    retract(tx, id, who);
+    retract(tx, id, who, true);
     return 'Đã dừng chia sẻ · Giữ bài đã giải';
   }
   const a = school(h),
@@ -37,14 +40,21 @@ export function teach(tx: Hall, cmd: string) {
       tx.near(who) && tx.here(id) && tx.here(who) && !a.sent && !b.received && a.received?.peer.id !== who,
       'Cả hai cần có mặt tại bến và còn chỗ trống',
     );
-    requireRule(/^[0-3]$/.test(form) && /^[01]$/.test(tip) && canTeach(h, +form), 'Cần tự giải bài trước khi truyền');
+    // One digit for a form of thầy Giang, three for the own order of all of them.
+    const order = orderOf(form ?? ''),
+      k = order ? 3 : +form;
+    requireRule(
+      (order || /^[0-3]$/.test(form)) && /^[01]$/.test(tip) && canTeach(h, k, order && form),
+      'Cần tự giải bài trước khi truyền',
+    );
     contact(h, tx.now);
-    const lesson: Lesson = { v: 1, form: +form, tip: +tip, loan: 'base', key: randomUUID() },
-      beat = a.beats?.[+form];
+    const lesson: Lesson = { v: 1, form: k, tip: +tip, loan: 'base', key: randomUUID() },
+      beat = order ? a.own![form]!.beat : a.beats?.[k];
+    if (order) lesson.order = order;
     if (beat) lesson.beat = beat;
     a.sent = { peer: tx.peer(who), lesson, accepted: false };
     b.received = { peer: tx.peer(id), lesson: structuredClone(lesson), accepted: false };
-    return 'Đã gửi bài ' + forms[+form];
+    return 'Đã gửi bài ' + (order ? 'tự ghép' : forms[k]);
   }
   const letter = a.received,
     out = b.sent;
@@ -58,6 +68,8 @@ export function teach(tx: Hall, cmd: string) {
   letter.shared = out.shared = true;
   out.solved = letter.solved;
   if (letter.beat) out.beat = letter.beat;
+  const own = b.own?.[out.lesson.order?.join('') ?? ''];
+  if (own) own.answer = { peer: tx.peer(id), ticks: letter.solved, ...(letter.beat && { beat: letter.beat }) };
   if (!b.replies.includes(letter.lesson.form)) b.replies.push(letter.lesson.form);
   return 'Đã gửi lời đáp cho ' + letter.peer.name;
 }

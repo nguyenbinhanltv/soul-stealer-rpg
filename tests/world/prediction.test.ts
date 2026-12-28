@@ -2,9 +2,10 @@ import { expect, it } from 'vitest';
 import { Interest } from '../../server/world/interest';
 import { freshHero } from '../../src/world/build';
 import { actor } from '../../src/world/hits';
+import { features, unlock } from '../../src/world/journey';
 import { LocalMotion } from '../../src/world/prediction';
-import { key, neutral } from '../../src/world/protocol';
-import { lakePlaces, origin, pt } from '../../src/world/shore';
+import { HZ, key, neutral, unpack, type Frame, type Input, type Pose } from '../../src/world/protocol';
+import { distance, lakePlaces, origin, pt, type Point } from '../../src/world/shore';
 import { Zone } from '../../src/world/zone';
 
 function atLake() {
@@ -78,4 +79,126 @@ it('ignores a stale action after a reconnect, death or failed socket send', () =
   expect(see(1145)).toBe(p);
   motion.press(4, { ...neutral(), keys: key.slash }, 1410, f, p, []);
   expect(see(1420)).toBe(p);
+});
+
+/** The page and the region side by side, `late` ticks apart in either direction, on the way from one point to another.
+ * `press` is sent once, at that tick. */
+type Way = { area?: 'shore' | 'lake'; from: Point; to: Point; riding: boolean; press?: [at: number, keys: number] };
+function travel(how: Way) {
+  const { area = 'shore', from, to, riding, press } = how,
+    late = 6;
+  const z = new Zone(area, 'road'),
+    h = freshHero('Lam');
+  unlock(h, [...features], 0);
+  Object.assign(h.journey!.stable!, { mount: 'horse', owned: ['horse'] });
+  const p = z.join('me', h, from);
+  for (const m of z.mobs.values()) m.next = Infinity;
+  z.winter = false;
+  Object.assign(p, { session: true, auto: false, mounted: riding });
+  const length = distance(from, to),
+    way = pt((to.x - from.x) / length, (to.z - from.z) / length);
+  const up: [due: number, seq: number, data: Input][] = [],
+    down: [due: number, frame: Frame][] = [];
+  const motion = new LocalMotion(),
+    interest = new Interest();
+  let seq = 0,
+    ack = 0,
+    frame: Frame | undefined,
+    self: Pose | undefined;
+  const gaps: number[] = [],
+    rides: [page: boolean, region: boolean][] = [];
+  for (let t = 0; t < 4 * HZ; t++) {
+    const now = 1000 + (t * 1000) / HZ;
+    for (const [due, f] of down)
+      if (due === t) {
+        frame = f;
+        self = unpack(f.actors.find((a) => a[0] === 'me')!);
+        motion.receive(f, self, now);
+      }
+    if (frame && self) {
+      const keys = press?.[0] === t ? press[1] : 0;
+      if (keys || t % 3 === 0) {
+        up.push([t + late, ++seq, { ...way, keys }]);
+        if (keys) motion.press(seq, { ...way, keys }, now, frame, self, []);
+      }
+      motion.advance(1 / HZ, now, way, frame, self);
+    }
+    for (const [due, n, data] of up)
+      if (due === t) {
+        ack = n;
+        p.input = { ...data, keys: p.input.keys | data.keys };
+        p.lastInput = z.t;
+      }
+    z.step();
+    if (t % 4 === 0) {
+      // Every frame is a whole one here, as if the page had just asked for it.
+      interest.clear();
+      down.push([t + late, interest.frame(z, p, ack)]);
+    }
+    if (frame) {
+      gaps.push(distance(motion.position, p));
+      rides.push([motion.riding(frame), p.mounted]);
+    }
+  }
+  return { gaps, rides, worst: Math.max(...gaps), p, position: motion.position };
+}
+
+const roads = [
+  { area: 'shore', from: pt(-10, 64), to: pt(-28, 38) },
+  { area: 'lake', from: pt(0, 70), to: pt(0, 24) },
+] as const;
+
+/** Past this the page gives up and jumps to where the region has him. */
+const snap = 1.25;
+
+it('keeps a rider as close to the region as his speed allows, on the roads of both areas', () => {
+  for (const road of roads) {
+    const ride = travel({ ...road, riding: true }),
+      walk = travel({ ...road, riding: false });
+    expect(ride.rides.every(([page, region]) => page && region), road.area).toBe(true);
+    expect(distance(ride.p, road.from) / distance(walk.p, road.from), road.area).toBeCloseTo(1.25, 1);
+    // A page that forgets the greater speed falls behind by more than this.
+    expect(ride.worst, road.area).toBeLessThan(walk.worst * 1.3);
+    expect(ride.worst, road.area).toBeLessThan(0.75);
+  }
+});
+it('agrees where the road ends under a rider', () => {
+  const off = travel({ from: pt(0, 72), to: pt(-10, 40), riding: true }),
+    [page, region] = [0, 1].map((k) => off.rides.findIndex((r) => !r[k]));
+  expect(region).toBeGreaterThan(20);
+  expect(page).toBeGreaterThanOrEqual(region);
+  expect(page - region).toBeLessThanOrEqual(10);
+  expect(off.worst).toBeLessThan(0.75);
+  expect(off.gaps.at(-1)).toBeLessThan(0.6);
+});
+it('takes a rider off the animal at once when he strikes, dodges or throws, and ends where he would on foot', () => {
+  const at = 100;
+  for (const road of roads)
+    for (const keys of [key.slash, key.dash, key.cast, key.auto]) {
+      const ride = travel({ ...road, riding: true, press: [at, keys] }),
+        walk = travel({ ...road, riding: false, press: [at, keys] }),
+        what = road.area + ' ' + keys;
+      const first = ride.rides.length - (4 * HZ - at);
+      expect(ride.rides[first - 1], what).toEqual([true, true]);
+      // The page does not wait for the region, and the region does not call him back.
+      expect(ride.rides.slice(first).some(([page]) => page), what).toBe(false);
+      expect(ride.rides[first + 12], what).toEqual([false, false]);
+      const worst = ({ gaps }: typeof ride) => Math.max(...gaps.slice(first));
+      expect(worst(ride), what).toBeLessThan(Math.max(snap, worst(walk) + 0.05));
+      expect(Math.abs(ride.gaps.at(-1)! - walk.gaps.at(-1)!), what).toBeLessThan(0.05);
+    }
+});
+it('rides again after a command that the region has seen, and after a new connection', () => {
+  const { f, p, motion } = atLake();
+  f.riding = true;
+  expect(motion.riding(f)).toBe(true);
+  // Never sent, so nothing takes him off.
+  motion.press(0, { ...neutral(), keys: key.slash }, 1001, f, p, []);
+  expect(motion.riding(f)).toBe(true);
+  motion.press(4, { ...neutral(), keys: key.slash }, 1001, f, p, []);
+  expect(motion.riding(f)).toBe(false);
+  expect(motion.riding({ ...f, ack: 4 })).toBe(true);
+  expect(motion.riding({ ...f, ack: 4, riding: undefined })).toBe(false);
+  motion.reset();
+  expect(motion.riding(f)).toBe(true);
 });

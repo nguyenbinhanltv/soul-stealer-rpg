@@ -14,6 +14,7 @@ import type { PondContext } from './world/water';
 import type { WorldBlades } from './worldBlades';
 import { ascend, WorldFists, type Stance } from './worldFists';
 import { WorldSeals } from './worldSeals';
+import { InkStroke } from './worldStroke';
 import { WorldTracks } from './worldTracks';
 
 const sparks: SparkRecipe = {
@@ -30,6 +31,8 @@ const sparks: SparkRecipe = {
   cover: 0.42,
 };
 const up = new Vector3(0, 1, 0);
+/** How far a cut is drawn. The line to `to` is as long as the blow of the one who strikes. */
+const reachOf = (e: Point, to: Point) => (SLASH.range * distance(e, to)) / (moves.sword.reach - 0.2);
 type Flight = {
   e: Effect;
   end: Point;
@@ -62,6 +65,9 @@ export class WorldEffects {
     uHemi: { value: new Color() },
   };
   private now = 0;
+  /** Whether his own finishing cut leaves a stroke of ink. */
+  pure = false;
+  private readonly stroke: InkStroke;
   constructor(
     private readonly ctx: PondContext,
     private readonly light: { readonly flash: number },
@@ -76,6 +82,7 @@ export class WorldEffects {
     this.marks = new Marks(ctx, uniforms);
     this.fists = new WorldFists(this.arcs, this.lights, this.sparks, this.marks, light);
     this.seals = new WorldSeals(this.arcs, this.lights, this.sparks, this.marks, light);
+    this.stroke = new InkStroke(ctx.scene);
   }
   clear() {
     for (const f of this.flights) this.release(f);
@@ -131,14 +138,16 @@ export class WorldEffects {
           duration * swing.travel,
           combo === 2 ? 0.26 : 0.21,
         );
-        // The line to `to` is as long as the blow of the one who strikes.
-        shapeSwing(arc, combo, (SLASH.range * distance(e, e.to)) / (moves.sword.reach - 0.2), SLASH.halfAngle);
+        shapeSwing(arc, combo, reachOf(e, e.to), SLASH.halfAngle);
         if (e.form === 'wide') Object.assign(arc, { roll: -0.03, from: -1.62, to: 3.95 });
         arc.at.set(e.x, 1.08, e.z);
         arc.facing = toward(e, e.to);
         arc.tint.copy(COLORS.soul);
         arc.power *= visibility * (d < 0.85 ? 1 : close ? 0.62 : 0.35) * (0.55 + 0.45 * this.light.flash);
       }
+      // It is the trace of a blade. Fists and brushes have a finish of their own.
+      if (this.pure && !e.remote && !e.by && e.type === 'swing' && e.amount === 3 && e.to)
+        this.stroke.cut(e, toward(e, e.to), this.now, reachOf(e, e.to), e.form === 'wide');
       if (e.to && !(seal && e.type === 'cast') && (e.type === 'soul' || e.type === 'cast' || e.type === 'bolt') && this.flights.length < (e.remote ? 9 : 18)) {
         const launch = e.type === 'cast' && e.family;
         const speed = launch ? BLADES[launch].speed : 25;
@@ -253,6 +262,10 @@ export class WorldEffects {
     this.ribbons.pinch(at);
     if (!steel) this.lights.draw('halo', this.body, 0.33, 0, tint, 1.2, 0.3, 0.4);
   }
+  /** Metres around him in which a warning ends the stroke of ink. */
+  get inked() {
+    return this.stroke.reach + 0.2;
+  }
   /** The fighter's own waiting blow, asked for on every frame before draw(). */
   stance(stance: Stance) {
     this.fists.stance(stance, this.now);
@@ -261,7 +274,8 @@ export class WorldEffects {
   held(ward: Point) {
     this.seals.held(ward, this.now);
   }
-  draw(dt: number) {
+  /** `warned`: a warning lies where his own cut goes. */
+  draw(dt: number, warned = false) {
     const { camera, renderer, env } = this.ctx;
     const u = this.uniforms;
     this.now += dt;
@@ -286,6 +300,7 @@ export class WorldEffects {
     this.ribbons.flush();
     this.sparks.flush();
     this.tracks.draw(this.now);
+    this.stroke.draw(this.now, camera.position, warned);
   }
   dispose() {
     this.clear();
@@ -296,5 +311,6 @@ export class WorldEffects {
     this.marks.dispose();
     this.ribbons.dispose();
     this.tracks.dispose();
+    this.stroke.dispose();
   }
 }

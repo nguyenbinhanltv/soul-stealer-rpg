@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Reply } from '../../src/world/protocol';
-import { key } from '../../src/world/protocol';
+import { key, unpack } from '../../src/world/protocol';
 import { Rehearsal } from '../../src/world/rehearsal';
 import { distance, places } from '../../src/world/shore';
 import { WorldStore } from '../../server/world/store';
@@ -26,6 +26,8 @@ it('shows every calling at work on its own dummy, each back in his place', () =>
   expect(seen.some((e) => e.type === 'palm')).toBe(true);
   expect(new Set(seen.filter((e) => 'by' in e && e.by).map((e) => (e as { by: string }).by))).toContain('fist');
   expect(seen.some((e) => e.remote)).toBe(false);
+  // Nobody on the stage has earned or set up anything yet.
+  for (const m of told) if (m.op === 'frame') for (const row of m.actors) expect(unpack(row).look).toBeUndefined();
   // Nobody is hurt on the stage.
   expect(people.map((p) => p.hp)).toEqual(hp);
   for (let i = 0; i < 60 * 4; i++) {

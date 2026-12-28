@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { court } from '../world/runs';
+import { boatMark, court } from '../world/runs';
 import {
   camps,
   distance,
@@ -9,13 +9,15 @@ import {
   places,
   pt,
   stones,
+  toward,
   trees,
   winterCamps,
   trails,
   type Point,
 } from '../world/shore';
 import type { Area, Hero } from '../world/build';
-import { CraneBanner } from './worldFinery';
+import { chimeHook, chimeOf, CraneBanner, frameOf } from './worldFinery';
+import { setUp } from '../world/looks';
 import { wornFinery } from '../world/market';
 import { afloat, display, scene, heritage, wick } from '../world/heritage';
 import { fallTicks, type Frame } from '../world/protocol';
@@ -29,6 +31,9 @@ import { figureOf, folk, met, type Person } from './worldFolk';
 import { handleOf, hook, lightsOf, wickAt, wickRow } from './worldWick';
 import { GuildWorks, worksAt } from './worldWorks';
 import { FERRY } from '../game/config';
+
+/** On the edge of the dock, between the lamps on the right. */
+export const chimeAt = pt(4.6, 75.1);
 
 const tau = Math.PI * 2;
 function rng(seed: number) {
@@ -147,6 +152,9 @@ export class Shore {
   private border = new T.Group();
   private lotus = new T.Group();
   private banner?: CraneBanner;
+  /** What the trades made for this player's own dock. */
+  private frame = new T.Group();
+  private chime = new T.Group();
   private epilogue = new T.Group();
   /** One for each answer of the first chapter. */
   private wicks = new T.Group();
@@ -426,9 +434,10 @@ export class Shore {
         stylize(new T.MeshStandardMaterial({ map, side: T.DoubleSide, roughness: 0.95 }), context.env, { rim: 0.2 });
       const works = new GuildWorks(mesh('ferry', 'ferry_lamp'), this.painted, cloth, this.flame, this.lamp);
       this.works = works;
-      this.cover.add(add(works.lanterns, worksAt.lanterns), 1.6, 1.7);
+      this.cover.add(add(works.lanterns, worksAt.lanterns), 1.6, 2.4);
       this.cover.add(add(works.flag, worksAt.flag, 0.15), 1.4, 2.4);
       this.cover.add(add(works.stele, worksAt.stele, 0.15, 1, -0.1), 0.9, 1.75);
+      add(works.shelf, worksAt.lanterns);
       this.lamps.push({ point: worksAt.lanterns, light: works.lanterns, glow: works.lanterns });
       const guides = new T.Group(),
         hung = new T.Group(),
@@ -456,6 +465,17 @@ export class Shore {
       shine(hung, hook[0], hook[1] - 0.47, hook[2] + 0.05, 1.25);
       this.wicks.add(guides, hung);
       this.cover.add(add(this.wicks, wickAt), 0.6, 1.7);
+      const { pole, bell } = chimeOf(),
+        carved = frameOf(),
+        pipes = solid(bell);
+      this.wickParts.push(pole, bell, carved);
+      pipes.position.set(...chimeHook);
+      this.frame.name = 'lamp frame';
+      this.frame.add(solid(carved));
+      this.chime.name = 'wind chime';
+      this.chime.add(solid(pole), pipes);
+      this.cover.add(add(this.frame, pt(-4, 73)), 0.85, 1.8);
+      this.cover.add(add(this.chime, chimeAt), 0.6, 2.1);
       add(this.shelf, pt(-3.1, 75.65));
       place(this.shelf, 'stone', 0, -0.01, 0, 0.13);
       for (let i = 0; i < 7; i++) {
@@ -629,6 +649,10 @@ export class Shore {
       for (let i = 0; i < 7; i++) tree(offset(c, 2.1 + rand() * 2.4, 8 + rand() * 4), 0.8 + rand() * 0.45);
     }
   }
+  /** What a guild mate has lent, for whoever stands before it. */
+  lent(p: Point) {
+    return this.hall.visible ? undefined : this.works?.label(p);
+  }
   update(p: Point, frame: Frame | undefined, dt: number, lit: boolean, camera: T.Vector3, hero?: Hero) {
     const quests = hero?.quests ?? [],
       lamp = scene(hero),
@@ -641,6 +665,8 @@ export class Shore {
       this.epilogue.children.forEach((v, i) => (v.visible = i === (lamp > 2 ? 1 : 0) || i === (lamp % 2 ? 2 : 3)));
       this.epilogue.children[2].position.y = 0.045 * Math.sin(1.6 * this.elapsed);
     }
+    this.frame.visible = setUp(hero, 'frame');
+    this.chime.visible = setUp(hero, 'chime');
     const kept = wick(hero);
     this.wicks.children.forEach((v, i) => (v.visible = i === kept));
     this.shelf.visible = exhibit !== undefined;
@@ -657,9 +683,11 @@ export class Shore {
     this.hall.visible = !!frame?.run || !!frame?.duel?.war;
     if (this.hall.visible) {
       this.launch.visible = frame?.run?.kind === 'palace';
+      const led = frame?.run?.marks.find((m) => m.label === boatMark);
+      this.sail(led, dt);
       this.altar.forEach((node, i) => {
         const mark = frame?.run?.marks[i] ?? frame?.duel?.lights[i];
-        node.visible = !!mark;
+        node.visible = !!mark && mark !== led;
         if (mark) {
           node.position.set(mark.x - court.x, 0, mark.z - court.z);
           node.children[1].visible = 'done' in mark ? mark.done : mark.owner !== null;
@@ -687,6 +715,12 @@ export class Shore {
     this.flame.color.copy(lantern).multiplyScalar(3.1 * lanternIntensity);
     this.lamp.color.copy(lantern);
     const gust = lighting.uniforms.uWind.value.y;
+    if (this.chime.visible && this.chime.children.length)
+      this.chime.children[1].rotation.set(
+        0.045 * Math.sin(1.7 * this.elapsed),
+        0.12 * Math.sin(0.6 * this.elapsed),
+        0.075 * Math.sin(1.15 * this.elapsed + 1),
+      );
     this.works?.update(hero, distance(p, origin) < 48 && !this.hall.visible, this.elapsed, gust);
     let slot = 0;
     for (const { point: lamp, light, glow, watch } of this.lamps) {
@@ -704,6 +738,22 @@ export class Shore {
       Object.assign(this.foot, p);
     }
   }
+  /** The boat of the palace lies at the edge, or small on the floor where somebody leads it to the anchor. */
+  private sail(led: Point | undefined, dt: number) {
+    const { position: at, rotation, scale } = this.launch,
+      to = led ? pt(led.x - court.x, led.z - court.z) : pt(1, -11),
+      way = distance(at, to);
+    scale.setScalar(led ? 0.36 : 1);
+    if (!led || way > 3) {
+      at.set(to.x, 0, to.z);
+      rotation.y = led ? toward(to, pt(0, 0)) : Math.PI / 2;
+      return;
+    }
+    const turn = toward(at, to) - rotation.y;
+    if (way > 0.03) rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 6));
+    at.x += (to.x - at.x) * (1 - Math.exp(-dt * 12));
+    at.z += (to.z - at.z) * (1 - Math.exp(-dt * 12));
+  }
   splash(p: Point, strength: number) {
     this.pond.splash(p.x, p.z, strength, 3);
   }
@@ -720,7 +770,8 @@ export class Shore {
     return {
       epilogue: names(this.epilogue.children),
       wick: names(this.wicks.children),
-      works: this.works ? names([this.works.lanterns, this.works.flag, this.works.stele]) : [],
+      works: this.works ? names([this.works.lanterns, this.works.flag, this.works.stele, this.works.shelf]) : [],
+      decor: names([this.frame, this.chime]),
       people: this.people.filter(({ body }) => shown(body)).map(({ who }) => who.name),
     };
   }

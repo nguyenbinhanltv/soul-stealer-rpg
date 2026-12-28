@@ -5,7 +5,7 @@
  */
 
 /** Indices of the standard layout. */
-export const PAD = { south: 0, east: 1, west: 2, north: 3, l1: 4, r1: 5, l2: 6, r2: 7, start: 9, r3: 11, up: 12, down: 13, left: 14, right: 15 } as const;
+export const PAD = { south: 0, east: 1, west: 2, north: 3, l1: 4, r1: 5, l2: 6, r2: 7, select: 8, start: 9, r3: 11, up: 12, down: 13, left: 14, right: 15 } as const;
 export type PadButton = keyof typeof PAD;
 
 /** Whose names the buttons carry. */

@@ -1,9 +1,13 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { freshHero, thresholds, craft, canGreet, grant } from '../../src/world/build';
-import { profile, progression, doors, realms, newBook, proof } from '../../src/world/progression';
+import { profile, progression, doors, reached, realms, newBook, proof } from '../../src/world/progression';
 import { unlock, journeyCommand, fieldStep, applyField, features } from '../../src/world/journey';
-import { drills } from '../../src/world/realmTrials';
-import { places } from '../../src/world/shore';
+import { drills, repeat, type Round } from '../../src/world/realmTrials';
+import { marks, places, type Point } from '../../src/world/shore';
+import type { Frame, Pose } from '../../src/world/protocol';
+import { placeOf, WorldRealm } from '../../src/ui/WorldRealm';
 import { schemaVersion, WorldStore } from '../../server/world/store';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
@@ -143,6 +147,101 @@ it('keeps half a lesson, a passed door and all three sets while any one feature 
     journeyCommand(h, dummy, 'lesson:rhythm:0:1:' + drills.rhythm[0][1][2], 4);
     expect(h.journey!.book.trials.rhythm.steps).toEqual(['lesson']);
   }
+});
+
+/** The realm page as text. */
+function page(h: ReturnType<typeof hero>, at: Point = places.dock, area: 'shore' | 'lake' = 'shore', busy = false) {
+  const nothing = () => {};
+  const markup = renderToStaticMarkup(
+    createElement(WorldRealm, {
+      ...{ hero: h, busy, send: nothing, track: nothing, open: nothing },
+      frame: { area, camps: [0, 1], combat: false } as unknown as Frame,
+      self: { ...at, id: 'a' } as unknown as Pose,
+    }),
+  );
+  return { markup, text: markup.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ') };
+}
+const learn = (h: ReturnType<typeof hero>, id: 'bamboo' | 'rhythm' | 'return') =>
+  drills[id].forEach((part, n) =>
+    part.forEach((beat, step) => journeyCommand(h, dummy, ['lesson', id, n, step, beat[2]].join(':'), 1)),
+  );
+it('keeps and shows the place of the last form on the certificate of a door', () => {
+  const h = hero(20000);
+  learn(h, 'bamboo');
+  expect(h.journey!.book.trials.bamboo.place).toBe('shore/dummy');
+  // Nothing is a certificate before the door itself has been passed.
+  expect(page(h).text).not.toContain('Thế cuối ở');
+  journeyCommand(h, stone, 'door:bamboo', Date.UTC(2026, 11, 28));
+  // The page opens on the door ahead, and with the last one passed it stays on that.
+  h.journey!.book.passed = 3;
+  const { book } = h.journey!;
+  Object.assign(book.trials.return, { steps: ['field', 'field', 'field'], at: 1, set: 0, place: 'lake/shrine' });
+  expect(page(h).text).toContain('Thế cuối ở ' + marks('lake').shrine.label);
+  // A certificate from before the place was kept, or from a later release, shows none.
+  for (const place of [undefined, 'lake/nowhere', 'moon/dock', 'shore/__proto__', 'shore']) {
+    book.trials.return.place = place;
+    expect(placeOf(place), place).toBe('');
+    expect(page(h).text, place).toContain('Đã phá cảnh');
+    expect(page(h).text, place).not.toContain('Thế cuối');
+  }
+  // A form done where nobody knows the place takes the old one off, or it would name the wrong form.
+  const other = newBook();
+  other.passed = 1;
+  expect(proof(other, 'rhythm', 0, 'field', 'shore/camp2')).toBe(true);
+  expect(proof(other, 'rhythm', 1, 'field')).toBe(true);
+  expect(other.trials.rhythm).not.toHaveProperty('place');
+});
+it('repeats a passed form at the dummy without a word to the server or a change of the book', () => {
+  for (const { id } of doors)
+    drills[id].forEach((part, form) => {
+      let at: Round = { form, stage: 0 };
+      for (const beat of part) {
+        const wrong = repeat(id, at, (beat[2] + 1) % beat[1].length);
+        expect(wrong).toEqual({ form, stage: at.stage, wrong: true });
+        at = repeat(id, wrong, beat[2]);
+        expect(at).not.toHaveProperty('wrong');
+      }
+      expect(at).toEqual({ form, stage: part.length });
+    });
+  const h = hero(20000);
+  expect(page(h, places.dummy).text).not.toContain('Ôn thế');
+  learn(h, 'bamboo');
+  const before = structuredClone(h);
+  // Next to the dummy the forms can be chosen. Elsewhere the page only says where.
+  expect(page(h, places.dummy).text).toMatch(/Ôn lại Mượn lực .*Ôn thế 1/);
+  expect(page(h).markup).toContain('<p class="world-unmet">Ôn được khi đứng cạnh hình nhân.</p>');
+  expect(page(h).text).not.toContain('Ôn thế');
+  expect(page(h, places.dummy, 'lake').text).not.toContain('Ôn lại');
+  expect(h).toEqual(before);
+  // The server still refuses the lesson itself a second time.
+  expect(() => journeyCommand(h, dummy, 'lesson:bamboo:0:0:' + drills.bamboo[0][0][2], 2)).toThrow();
+});
+it('locks the answers of a lesson while one is being saved', () => {
+  const h = hero(20000),
+    [, answers] = drills.bamboo[0][0];
+  const locked = (busy: boolean) => {
+    const { markup } = page(h, places.dummy, 'shore', busy);
+    return answers.filter((a) => new RegExp('<button[^>]* disabled[^>]*>(<[^>]+>)*' + a).test(markup));
+  };
+  expect(locked(false)).toEqual([]);
+  expect(locked(true)).toEqual(answers);
+});
+it('names a new stretch once tu vi alone has reached it, and leaves a door to its own words', () => {
+  const at = (xp: number, passed = 0) => {
+    const h = hero(xp);
+    h.journey!.book.passed = passed;
+    return h;
+  };
+  const [, , second] = realms[0];
+  expect(reached(at(second - 1), at(second))).toBe('Đã tới ' + profile(at(second))!.title);
+  expect(reached(at(second), at(second + 1))).toBe('');
+  expect(reached(at(11999), at(12000))).toContain('Viên mãn');
+  expect(reached(at(12000), at(12000, 1))).toBe('');
+  expect(reached(undefined, at(second))).toBe('');
+  const closed = at(second);
+  unlock(closed, [], 0);
+  expect(reached(at(second - 1), closed)).toBe('');
+  expect(reached(closed, at(12000))).toBe('');
 });
 
 const url = process.env.WORLD_TEST_DB;

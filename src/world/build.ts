@@ -236,7 +236,7 @@ export function craft(h: Hero, id: string) {
     );
     p.pair = [a, b];
     if (!canSpread(h)) p.spread = false;
-    return 'I · ' + familyName[a] + '　II · ' + familyName[b];
+    return 'I · ' + familyName[a] + '\u2003II · ' + familyName[b];
   } else if (id === 'third' || id === 'spread' || id === 'sweep') {
     requireRule(
       id === 'third' ? h.owned.includes('anchor') : id === 'sweep' ? h.owned.includes('form') : canSpread(h),

@@ -11,7 +11,6 @@ import {
   type Object3D,
   type Scene,
 } from 'three';
-import { BambooInlay } from './worldFinery';
 import type { Settings } from '../engine/settings';
 import type { Weapon } from '../world/build';
 import type { Calling } from '../world/callings';
@@ -141,14 +140,10 @@ export class WorldActor {
   private deferred = 0;
   private bow?: { bone: Object3D; base: Quaternion; angle: number }[];
   private posed = false;
-  private inlay?: BambooInlay;
   private weapon?: SkinnedMesh;
   private worn?: Weapon;
-
-  bamboo(show: boolean) {
-    if (show && !this.inlay && this.local?.outfit) this.inlay = new BambooInlay(this.body.part('socket_sheath'));
-    if (this.inlay) this.inlay.mesh.visible = show;
-  }
+  /** His own animal stands next to him, which is no reason to show him through it. */
+  beside = false;
 
   /** Takes up what he fights with. */
   private wear(figure: Figure, weapon: Weapon, own: boolean) {
@@ -285,7 +280,7 @@ export class WorldActor {
       );
       if (clip === greetingClip) this.salute(tick);
       model.updateWorldMatrix(true, true);
-      shade.visible = !!a.hp && !riding;
+      shade.visible = !!a.hp && !riding && !this.beside;
       outfit?.update(dt, facing, 0);
       this.sway?.update(dt);
       ghosts.update(dt, clip === 'dash' || a.anim === 'rush', model.parent!.position);
@@ -334,7 +329,6 @@ export class WorldActor {
       outfit?.dispose();
       ghosts.dispose();
     }
-    this.inlay?.dispose();
     this.body.dispose();
   }
 }

@@ -144,9 +144,12 @@ function live(name, seed) {
     const e = { id: 'a', source: 'f' + ++serial, kind, ...extra };
     if (wantsField(h, e)) applyField(h, e);
   };
-  function gather(minutes) {
+  /** Whoever follows a job goes from one point of that trade to the next, and to the others while those rest. */
+  function gather(minutes, trade) {
     for (let t = 0; t < minutes; t += 1.5) {
-      const i = workshop.deposits.findIndex((d, k) => d.area === 'shore' && !((b.due[k] ?? 0) > now));
+      const open = (d, k) => d.area === 'shore' && !((b.due[k] ?? 0) > now),
+        own = workshop.deposits.findIndex((d, k) => d.job === trade && open(d, k)),
+        i = own < 0 ? workshop.deposits.findIndex(open) : own;
       if (i >= 0) shop0('gather:' + i, workshop.deposits[i].id);
       now += 90000;
       hunt(1);
@@ -154,6 +157,7 @@ function live(name, seed) {
     }
   }
   const shop0 = (command, id) => say('shop:' + command, site(id));
+  const tradeOf = (step) => workshop.deposits.find((d) => d.area === 'shore' && d.id === step.pin)?.job;
   /** Do what the plan names. Returns the minutes used. */
   function act(step, left) {
     const use = Math.min(step.minutes, left);
@@ -272,10 +276,29 @@ function live(name, seed) {
       if (step.minutes > 2) hunt(Math.max(0, use - 2));
       smith();
     } else if (step.kind === 'job') {
-      gather(use);
+      gather(use, tradeOf(step));
       bench();
+    } else if (step.kind === 'decor') {
+      const d = Object.keys(workshop.decorations).find((k) => step.title.endsWith(workshop.stock[k]));
+      if (step.minutes > 2) gather(use, tradeOf(step));
+      try {
+        piece(d);
+        shop('decor:' + d + ':1');
+      } catch {
+        /* materials are still missing */
+      }
+    } else if (step.kind === 'pattern') shop('pattern:' + workshop.knownPatterns(h)[0]);
+    else if (step.kind === 'pure') field('pure');
+    else if (step.kind === 'mark') {
+      hunt(use * 0.6);
+      const forms = Object.entries(progress.grounds).flatMap(([id, l]) => l.map((kind, form) => ({ id, kind, form })));
+      const open = forms.find(
+        ({ id, form }) => j.book.trials[id].steps[form] === 'lesson' && !progress.fought(j.book, id, form),
+      );
+      field(open.kind, { winter: false });
     } else if (step.title === 'So hai lần thử') {
-      if (step.pin === 'forge') say('art:set:' + (arts.equippedArt(h) ? 'none' : 'body') + ':0', site('forge'));
+      const next = arts.equippedArt(h) ? 'none' : arts.openPaths(h)[0];
+      if (step.pin === 'forge') say('art:set:' + next + ':0', site('forge'));
       hunt(use);
       const tries = Object.values(j.arts.studies);
       if (tries.some((s) => s.art !== 'none' && tries.some((o) => o.art === 'none' && o.camp === s.camp)))
@@ -295,17 +318,32 @@ function live(name, seed) {
     } else if (step.title === 'Trả lời người lái đò') {
       say('art:aid', site('dummy'));
       once(step.title);
+    } else if (step.title === 'Người lái đò trở lại') {
+      say('art:' + arts.awaited(j.arts), site('dummy'));
+      once(step.title);
+    } else if (step.kind === 'art' && j.arts.trial) {
+      // The hunt below writes down whole camps cleared with the art on trial.
+      const a = j.arts.trial.art;
+      if (!arts.proven(j.arts, a)) hunt(use);
+      else {
+        say('art:set:' + a + ':0', site('forge'));
+        once('Lưu ' + arts.titles[a]);
+      }
     } else if (step.kind === 'art') {
-      const a = arts.paths.find((p) => !arts.trained(j.arts, p));
+      const a = arts.openPaths(h).find((p) => !arts.trained(j.arts, p));
       if (a) {
         const n = j.arts.lessons[a];
         say(['art:study', a, n, arts.drills[a][n][3]].join(':'), site('dummy'));
         if (arts.trained(j.arts, a)) once('Học ' + arts.titles[a]);
       } else {
-        const v = arts.paths.find((p) => !j.arts.alternate.includes(p));
+        const v = arts.openPaths(h).find((p) => !j.arts.alternate.includes(p));
         say(['art:reverse', v, j.arts.lessons[v], arts.reverse[v][3]].join(':'), site('dummy'));
         once('Biến thể ' + arts.titles[v]);
       }
+    } else if (step.kind === 'lantern') {
+      const kit = [...arts.paths, 'none'].find((k) => step.detail.startsWith('Cùng ' + arts.titles[k])) ?? 'none';
+      // Nobody has measured this scene. As with the loaned lessons, half of the walks arrive.
+      if (random() < 0.5) (j.arts.lanterns ??= {})[kit] = { ticks: 2400, hits: 1, home: true };
     } else if (step.kind === 'dojo') {
       const form = j.school.best.findIndex((t) => !t);
       if (random() < 0.5) {
@@ -441,7 +479,8 @@ function live(name, seed) {
         continue;
       }
       runs.passage(h, 'a', {
-        ticket,
+        // Each guardian that falls keeps the way open for the whole time again, as rooms.ts does.
+        ticket: { ...ticket, expires: now + runs.ticketHours * 3600000 },
         won: true,
         earned: ['a'],
         ending: 'bell',
@@ -475,14 +514,38 @@ function live(name, seed) {
       once(workshop.gearNames[it.model] + ' +' + it.level);
     }
   }
+  /** Makes a piece and the parts it still lacks. */
+  function piece(id) {
+    const i = workshop.techniques.findIndex((t) => t.id === id);
+    if (workshop.total(b, id) || !Object.keys(workshop.techniques[i].cost).length) return;
+    for (const [part, n] of Object.entries(workshop.techniques[i].cost))
+      for (let guard = 0; guard < n && workshop.total(b, part) < n; guard++) make(part);
+    shop('make:' + i + ':1');
+  }
+  function make(id) {
+    const i = workshop.techniques.findIndex((t) => t.id === id);
+    for (const [part, n] of Object.entries(workshop.techniques[i].cost))
+      for (let guard = 0; guard < n && workshop.total(b, part) < n; guard++) make(part);
+    if (i % 4 || i === 8) shop('make:' + i + ':1');
+  }
+  /** What lasts and is seen in the book, however it came about: often on the way to something else. */
+  function look() {
+    for (const [id, list] of Object.entries(progress.grounds))
+      list.forEach((_, form) => progress.fought(j.book, id, form) && once('Thực chiến ' + id + ' ' + (form + 1)));
+    for (const [d, on] of Object.entries(b.decor ?? {})) if (on !== undefined) once('Bày ' + workshop.stock[d]);
+    if (b.pattern) once('Khuôn ' + workshop.patterns[b.pattern - 1]);
+    for (const id of b.pure ?? []) once('Kiếm vô trần ' + id);
+    for (const [k, walk] of Object.entries(j.arts.lanterns ?? {})) if (walk.home) once('Đưa đèn ' + arts.titles[k]);
+  }
   function bench() {
     for (let k = 0; k < 3; k++) {
       const g = b.grades[k] + 1;
       if (g > 3) continue;
       const proof = k * 4 + g - 1;
-      if (proof % 4 && workshop.total(b, workshop.techniques[proof].id) < 1)
+      // The parts of the piece that proves a grade are made first, once the work for it is done.
+      if (proof % 4 && b.skill[k] >= workshop.jobGrades[g])
         try {
-          for (let guard = 0; guard < 3; guard++) shop('make:' + proof + ':1');
+          piece(workshop.techniques[proof].id);
         } catch {
           /* materials are still missing */
         }
@@ -520,6 +583,7 @@ function live(name, seed) {
     for (const step of steps) if (left > 0) left -= Math.max(1, act(step, left));
     if (left > 0) hunt(left);
     smith();
+    look();
     const title = progress.profile(h).title;
     if (title !== rank) once(title);
     for (const k of j.stable.owned)
@@ -619,9 +683,9 @@ writeFileSync(
   'artifacts/world-play/years' + (values.only ? '-' + Object.keys(profiles).indexOf(values.only) : '') + '.json',
   JSON.stringify({ days, seeds, killsPerMinute, bladeShare, dungeonMinutes, table, lives }, null, 1),
 );
-// Sittings in a row without anything new, in any life. Twenty seeds stayed at or below 18, 11, 5 and 4.
+// Sittings in a row without anything new, in any life. Twenty seeds stayed at or below 12, 12, 5 and 4.
 if (days <= 365)
-  for (const [name, most] of Object.entries({ '10 phút': 20, '20 phút': 13, '40 phút': 7, '60 phút': 6 }))
+  for (const [name, most] of Object.entries({ '10 phút': 14, '20 phút': 13, '40 phút': 7, '60 phút': 6 }))
     for (const l of lives.filter((l) => l.name === name))
       assert(l.longest <= most, name + ', seed ' + l.seed + ': ' + l.longest + ' sittings in a row without anything new');
 console.log('Simulated ' + lives.length + ' years. No real player is in these numbers.');

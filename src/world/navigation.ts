@@ -1,9 +1,23 @@
 import type { Area } from './build';
-import { camps, winterCamps, distance, lakePlaces, marks, offset, stones, trails, type Point } from './shore';
+import { camps, winterCamps, distance, lakePlaces, marks, offset, stones, toward, trails, type Point } from './shore';
 import { HZ } from './protocol';
 
 export type Terrain = { area: Area; winter: boolean; iceOpen: boolean };
-export type Walk = { target: string; path: Point[]; terrain: string; attempts: number; since: number; last: Point };
+export type Walk = {
+  target: string;
+  path: Point[];
+  terrain: string;
+  attempts: number;
+  since: number;
+  last: Point;
+  /** Somebody on the move: where they stood when the way was looked for, when that was, and when to give up. */
+  after?: { at: Point; sought: number; until: number };
+};
+/** The landmark by which a deed is remembered. */
+export function nearestMark(area: Area, p: Point) {
+  const all = marks(area);
+  return Object.keys(all).reduce((best, id) => (distance(all[id], p) < distance(all[best], p) ? id : best));
+}
 function clear(a: Point, b: Point, area: Area, pass: number | undefined) {
   const dx = b.x - a.x,
     dz = b.z - a.z;
@@ -28,11 +42,22 @@ function bank(start: Point, pass: Point): Point {
   const sides = [-9, -21].map((z) => ({ x: pass.x, z })).filter((p) => distance(p, pass) <= 6);
   return sides.find((p) => p.z < -15 === start.z < -15) ?? sides[0];
 }
-export function routeTo(start: Point, target: string, t: Terrain): Point[] {
+/** A swordsman can stand closer to a rock, or to the edge of a pass, than any road goes. */
+function reachable(p: Point, area: Area, pass: number | undefined): Point {
+  if (area === 'lake')
+    return pass !== undefined && Math.abs(p.z + 15) < 6
+      ? { x: Math.max(pass - 4.4, Math.min(pass + 4.4, p.x)), z: p.z }
+      : { x: p.x, z: p.z };
+  const rock = stones.find((s) => distance(s, p) < 2.6);
+  return rock ? offset(rock, toward(rock, p), 2.6) : { x: p.x, z: p.z };
+}
+export function routeTo(start: Point, target: string | Point, t: Terrain): Point[] {
   const all = marks(t.area);
-  if (!Object.hasOwn(all, target)) return [];
-  const goal = t.area === 'lake' && target === (t.winter ? 'crossing' : 'ice') ? bank(start, all[target]) : all[target];
   const pass = t.winter ? (t.iceOpen ? lakePlaces.ice.x : undefined) : lakePlaces.crossing.x;
+  let goal: Point;
+  if (typeof target !== 'string') goal = reachable(target, t.area, pass);
+  else if (!Object.hasOwn(all, target)) return [];
+  else goal = t.area === 'lake' && target === (t.winter ? 'crossing' : 'ice') ? bank(start, all[target]) : all[target];
   const allowed = (a: Point, b: Point) => clear(a, b, t.area, pass);
   const hazards = (t.area === 'shore' ? camps : winterCamps).filter(
     (p) => distance(p, goal) > 13 && distance(p, start) > 13,
@@ -118,6 +143,44 @@ export function steer(p: Point, walk: Walk, t: Terrain, tick: number): Point | s
   while (walk.path.length && distance(p, walk.path[0]) < 0.45) walk.path.shift();
   const next = walk.path[0];
   if (!next) return 'Đã đến ' + marks(t.area)[walk.target].label;
+  const d = distance(p, next);
+  return { x: (next.x - p.x) / d, z: (next.z - p.z) / d };
+}
+
+/** How near a walk to somebody comes, how often it may look for the way again, and how long it goes after them. */
+export const beside = 3,
+  seekEvery = HZ / 2,
+  seekFor = 90 * HZ;
+export function startFollow(point: Point, target: string, friend: Point, t: Terrain, tick: number): Walk | undefined {
+  const path = distance(point, friend) <= beside ? [friend] : routeTo(point, friend, t);
+  if (path.length)
+    return {
+      ...{ target, path, terrain: terrainId(t), attempts: 0, since: tick, last: { x: point.x, z: point.z } },
+      after: { at: { x: friend.x, z: friend.z }, sought: tick, until: tick + seekFor },
+    };
+}
+/** Like `steer`, for a walk to somebody who may move. Returns why it ended, or nothing on arrival. */
+export function follow(p: Point, walk: Walk, friend: Point, t: Terrain, tick: number): Point | string | undefined {
+  const after = walk.after!;
+  if (distance(p, friend) <= beside) return;
+  if (tick >= after.until) return 'Đồng đội còn đi xa · Đã dừng dẫn đường';
+  if (distance(p, walk.last) >= 0.5) {
+    walk.last = { x: p.x, z: p.z };
+    walk.since = tick;
+  }
+  while (walk.path.length && distance(p, walk.path[0]) < 0.45) walk.path.shift();
+  const stuck = tick - walk.since >= 3 * HZ,
+    changed = terrainId(t) !== walk.terrain;
+  if (tick - after.sought >= seekEvery && (stuck || changed || !walk.path.length || distance(friend, after.at) > 1)) {
+    if (stuck && ++walk.attempts > 2) return 'Đường bị chắn · Hãy chọn lối khác';
+    if (stuck) walk.since = tick;
+    walk.path = routeTo(p, friend, t);
+    walk.terrain = terrainId(t);
+    walk.after = { ...after, at: { x: friend.x, z: friend.z }, sought: tick };
+    if (!walk.path.length) return 'Đường đã khép · Xem bản đồ';
+  }
+  const next = walk.path[0];
+  if (!next) return { x: 0, z: 0 };
   const d = distance(p, next);
   return { x: (next.x - p.x) / d, z: (next.z - p.z) / d };
 }

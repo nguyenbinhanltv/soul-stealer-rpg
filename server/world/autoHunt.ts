@@ -15,7 +15,7 @@ import { requireRule } from '../../src/world/rules';
 import { startWalk, steer } from '../../src/world/navigation';
 import { HZ, key, neutral } from '../../src/world/protocol';
 import { camps, distance, places, type Point } from '../../src/world/shore';
-import type { Zone } from '../../src/world/zone';
+import type { Mob, Zone } from '../../src/world/zone';
 
 export function beginHunt(z: Zone, p: Fighter, arg: string) {
   requireRule(
@@ -47,7 +47,6 @@ export function beginHunt(z: Zone, p: Fighter, arg: string) {
     gatherAt: z.t + 300 * HZ,
     stall: z.t,
     nearest: Infinity,
-    kept: {},
   };
   p.mounted = false;
   p.walk = undefined;
@@ -116,8 +115,22 @@ function travel(z: Zone, p: Fighter, q: Trip, id: string) {
   if (!step || typeof step === 'string') return stopHunt(z, p, 'Đường bị chắn');
   p.input = { ...step, keys: 0 };
 }
-/** Enemies come back 75 seconds after they fall, `campRespawn` in src/world/zone.ts. */
+/** Enemies come back 75 seconds after they fall, `campRespawn` in src/world/zone.ts. Whoever goes round three camps by
+ * hand is back a little later than that, so what they felled stays theirs for as long again. */
 const round = 75 * HZ;
+/** Enemies stand there, and all of them are somebody else's. */
+const yielded = 'Nhường bãi cho người khác';
+/** Who felled an enemy by hand, and until when it is left to them. The region keeps this and not a trip, or every new
+ * trip would begin by taking what somebody has only just left. */
+const felled = new WeakMap<Mob, { by: string[]; until: number }>();
+/** Once a second is enough, for the fallen lie longer than that. */
+export function watchHands(z: Zone) {
+  for (const m of z.mobs.values()) {
+    if (m.hp > 0) continue;
+    const by = Object.keys(m.credit).filter((id) => !m.credit[id].automatic && m.credit[id].damage * 10 >= m.max);
+    if (by.length) felled.set(m, { by, until: z.t + round });
+  }
+}
 export function directHunt(z: Zone, p: Fighter) {
   const q = p.trip;
   if (!q) return;
@@ -143,7 +156,7 @@ export function directHunt(z: Zone, p: Fighter) {
   }
   if (q.why) {
     if (distance(p, places.dock) > 3) return travel(z, p, q, 'dock');
-    if (!q.loop || !['Cần hồi phục', 'Hết mục tiêu'].includes(q.why)) return stopHunt(z, p, q.why);
+    if (!q.loop || !['Cần hồi phục', 'Hết mục tiêu', yielded].includes(q.why)) return stopHunt(z, p, q.why);
     if (p.hp < p.max || p.combat > t) return;
     q.why = '';
     q.path = undefined;
@@ -156,21 +169,23 @@ export function directHunt(z: Zone, p: Fighter) {
       towards(p, m, true);
       return;
     }
-  // Somebody who goes round these camps by hand finds them as full as without this hunter: a camp they fight at is left
-  // to them until its enemies have come back once.
-  for (const other of z.people.values())
-    if (!other.trip && other.session && other.combat > t)
-      for (const i of q.route) if (distance(other, camps[i]) < 12) q.kept[i] = t + round;
   if (q.retry > t) {
     q.waits++;
     return;
   }
-  let changed = false;
+  let changed = false,
+    left = false;
   for (let j = 0; j < q.route.length; j++) {
     const i = q.route[q.index],
       center = camps[i];
     let target: (Point & { id: string }) | undefined;
     let best = Infinity;
+    // Somebody who goes round these camps by hand finds them as full as without this hunter. Who felled a single enemy
+    // in passing keeps that one, and closes no camp.
+    const theirs = [...z.mobs.values()].filter((m) => {
+      const f = distance(m.home, center) <= 8 && felled.get(m);
+      return f && t < f.until && f.by.some((id) => id !== p.id);
+    });
     for (const m of z.mobs.values()) {
       if (
         !z.visible(m) ||
@@ -183,7 +198,8 @@ export function directHunt(z: Zone, p: Fighter) {
         continue;
       if (
         !m.credit[p.id] &&
-        ((q.kept[i] ?? 0) > t ||
+        (theirs.length > 1 ||
+          theirs.includes(m) ||
           Object.keys(m.credit).some((id) => id !== p.id) ||
           [...z.people.values()].some(
             (other) =>
@@ -192,8 +208,10 @@ export function directHunt(z: Zone, p: Fighter) {
               !other.dead &&
               (!other.trip ? distance(m, other) < 10 : other.trip.target === m.id),
           ))
-      )
+      ) {
+        left = true;
         continue;
+      }
       const d = m.id === q.target ? -1 : distance(p, m);
       if (d < best) {
         best = d;
@@ -227,5 +245,5 @@ export function directHunt(z: Zone, p: Fighter) {
   if (changed) q.passed += q.route.length;
   q.empty ||= t + 1;
   q.retry = t + HZ / 2;
-  if (t + 1 - q.empty >= 30 * HZ) home(q, 'Hết mục tiêu');
+  if (t + 1 - q.empty >= 30 * HZ) home(q, left ? yielded : 'Hết mục tiêu');
 }

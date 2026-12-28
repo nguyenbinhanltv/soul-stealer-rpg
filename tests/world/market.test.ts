@@ -624,18 +624,30 @@ it.skipIf(!process.env.WORLD_TEST_DB)('takes one of two equal bids and settles i
 it('adds up every wallet once a minute instead of for every order, and looks again soon after a difference', async () => {
   let scans = 0,
     coins = 40;
-  const db = { query: async () => (scans++, { rows: [{ available: String(coins) }] }) } as unknown as import('pg').Client;
-  const books = new Books(),
-    x = { ...emptyMarket(), issued: 40 };
-  for (let t = 0; t < 60000; t += 1000) await books.check(db, x, t);
+  const x = { ...emptyMarket(), issued: 40 },
+    query = async () => (scans++, { rows: [{ x, available: String(coins) }] }),
+    db = { query } as unknown as import('pg').Client;
+  const books = new Books((job) => job(db)),
+    // It runs beside the orders, so the answer is there for the next one.
+    check = async (t: number) => {
+      books.tend(true, async () => ({ id: 1, at: t }), t);
+      await books.settled();
+      books.check(t);
+    };
+  expect(() => books.check(-1)).toThrow(/đối soát/);
+  await books.settled();
+  scans = 0;
+  await books.look(0);
+  for (let t = 0; t < 60000; t += 1000) await check(t);
   expect(scans).toBe(1);
   coins = 41;
-  await expect(books.check(db, x, 60000)).rejects.toThrow(/đối soát/);
+  await expect(check(60000)).rejects.toThrow(/đối soát/);
   coins = 40;
-  await expect(books.check(db, x, 61000)).rejects.toThrow(/đối soát/);
+  await expect(check(61000)).rejects.toThrow(/đối soát/);
   expect(scans).toBe(2);
-  await books.check(db, x, 65000);
+  await check(65000);
   expect(scans).toBe(3);
+  expect(books.coins).toMatchObject({ issued: 40, available: 40, difference: 0, at: 65000 });
 });
 
 it('keeps purchased trim separate from trade goods and never charges for equipping it', () => {

@@ -87,6 +87,13 @@ export const drills: Record<Door, Beat[][]> = {
   ],
 };
 
+/** A form that has been passed, once more. The book is not even passed in, so nothing in it can change. */
+export type Round = { form: number; stage: number; wrong?: boolean };
+export const repeat = (id: Door, at: Round, choice: number): Round =>
+  choice === drills[id][at.form][at.stage][2]
+    ? { form: at.form, stage: at.stage + 1 }
+    : { form: at.form, stage: at.stage, wrong: true };
+
 export function answerTrial(book: RealmBook, command: string) {
   const [, id, step, stage, choice] = /^lesson:(bamboo|rhythm|return):(\d):(\d):(\d)$/.exec(command) ?? [];
   const index = doors.findIndex((g) => g.id === id);
@@ -106,6 +113,6 @@ export function answerTrial(book: RealmBook, command: string) {
   delete trial.wrong;
   trial.stage++;
   if (trial.stage < exercise.length) return 'Đúng thế · Xem nhịp tiếp';
-  proof(book, gate.id, +step, 'lesson');
+  proof(book, gate.id, +step, 'lesson', 'shore/dummy');
   return gate.name + ' · ' + (trial.steps.length === gate.hints.length ? 'Đã qua bài' : 'Đã lưu thế ' + trial.steps.length);
 }

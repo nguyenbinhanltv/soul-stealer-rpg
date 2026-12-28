@@ -4,11 +4,15 @@ import { features, unlock, applyField } from '../../src/world/journey';
 import { freshHero, grant, type Reward } from '../../src/world/build';
 import { add, deposits, total } from '../../src/world/workshop';
 import { camps, lakePlaces, marks, offset, origin, places, pt, distance, type Point } from '../../src/world/shore';
+import { heard } from '../../server/world/calls';
 import { Interest } from '../../server/world/interest';
+import { Parties } from '../../server/world/party';
 import { Region } from '../../server/world/region';
 import { initial } from '../../server/world/store';
 import { Zone } from '../../src/world/zone';
-import { HZ, key, neutral } from '../../src/world/protocol';
+import { HZ, key, neutral, type Member } from '../../src/world/protocol';
+import { decodeFrame } from '../../src/world/wire';
+import { newFriends } from '../../src/world/community';
 function start() {
   const h = freshHero('Kiều');
   unlock(h, [...features], 0);
@@ -111,6 +115,105 @@ it('widens what a practised pet notices, and shows tips about places only', () =
   z.join('stranger-id', freshHero('Người Lạ'), offset(p, 1, 4));
   expect(alone).toContain('Cáo trúc');
   expect(tip()).toBe(alone);
+});
+/** One region with a party of three and a stranger, each with a pet, wired to the party the way the world does it. */
+function friends(area: 'shore' | 'lake', pet: Pet = 'fox') {
+  let hints: Record<string, string | undefined> = {};
+  const region = new Region({ area, limit: 8, saved: null }, (e) => {
+      if (e.op === 'frames')
+        for (const { id, payload } of e.updates) hints[id] = decodeFrame(payload as Uint8Array).petHint;
+    }),
+    parties = new Parties(),
+    ids = ['an', 'binh', 'chi', 'la'],
+    fighter = (id: string) => region.zone.people.get(id)!;
+  // Far from every deposit, camp and enemy.
+  const spot = area === 'lake' ? pt(-20, 60) : pt(-14, 90);
+  for (const m of region.zone.mobs.values()) m.next = Infinity;
+  region.handle({
+    op: 'join',
+    seats: ids.map((id, i) => ({
+      id,
+      hero: Object.assign(owner(undefined, pet), { name: id.toUpperCase() }),
+      receipt: '',
+      place: { ...initial(), ...pt(spot.x + 8 * i, spot.z), area },
+      epoch: id,
+      connected: true,
+    })),
+  });
+  const muted: Record<string, string[]> = {};
+  for (const id of ids) {
+    const who = { id };
+    parties.add(id, {
+      send: (msg) => {
+        const call = heard(who, msg);
+        if (call) region.handle(call);
+      },
+      safety: () => Object.assign(newFriends(), { muted: muted[id] ?? [] }),
+      info: () => ({ id, name: id.toUpperCase(), x: fighter(id).x, z: fighter(id).z, hp: 1, max: 1, area }) as Member,
+    });
+  }
+  for (const id of ['binh', 'chi']) {
+    parties.action('an', 'invite-' + id);
+    parties.action(id, 'accept');
+  }
+  const wait = (seconds: number) => {
+    for (let i = 0; i < seconds * HZ; i++) {
+      for (const id of ids) fighter(id).lastInput = region.zone.t;
+      region.step();
+    }
+    return hints;
+  };
+  return { region, parties, fighter, wait, muted, forget: () => (hints = {}) };
+}
+it('lets the fox tell where a party member calls from, in both areas, and never names a stranger', () => {
+  for (const area of ['shore', 'lake'] as const) {
+    const { parties, wait, region } = friends(area);
+    expect(Object.values(wait(1)), area).toEqual([undefined, undefined, undefined, undefined]);
+    parties.action('binh', 'Đến đây');
+    // Everybody in the party but the caller, and nobody else.
+    expect(wait(0.2), area).toEqual({
+      an: 'Cáo trúc · BINH · Đến đây · 8 m',
+      binh: undefined,
+      chi: 'Cáo trúc · BINH · Đến đây · 8 m',
+      la: undefined,
+    });
+    expect(wait(28).an, area).toContain('BINH');
+    expect(Object.values(wait(3)), area).toEqual([undefined, undefined, undefined, undefined]);
+    parties.action('chi', 'Nguy hiểm');
+    expect(wait(0.2).an).toContain('CHI · Nguy hiểm · 16 m');
+    region.handle({ op: 'remove', id: 'la' });
+  }
+});
+it('drops a call once it is answered, taken back, muted or its sender has left', () => {
+  const { parties, wait, fighter, muted } = friends('lake');
+  const call = (id = 'binh') => {
+    vi.setSystemTime(Date.now() + 1000);
+    parties.action(id, 'Đến đây');
+    return wait(0.2);
+  };
+  vi.useFakeTimers({ toFake: ['Date'] });
+  expect(call().an).toContain('BINH');
+  Object.assign(fighter('an'), offset(fighter('binh'), 0, 4));
+  expect(wait(0.2).an).toBeUndefined();
+  expect(wait(0.2).chi).toContain('BINH');
+  vi.setSystemTime(Date.now() + 1000);
+  parties.action('binh', 'Về bến');
+  expect(wait(0.2).chi).toBeUndefined();
+  muted.chi = ['binh'];
+  expect(call().chi).toBeUndefined();
+  expect(call('an').chi).toContain('AN');
+  parties.action('an', 'leave');
+  expect(wait(0.2).chi).toBeUndefined();
+  vi.useRealTimers();
+});
+it('leaves calls to the fox, and speaks of the other bank when they come from there', () => {
+  const { parties, wait } = friends('shore', 'bird');
+  parties.action('binh', 'Đến đây');
+  expect(wait(0.2).an ?? '').not.toContain('BINH');
+  const call = { ...pt(0, 0), text: 'BINH · Đến đây', area: 'lake' as const };
+  const tip = companionTip(owner(undefined, 'fox'), origin, 'shore', [], 0, call);
+  expect(tip).toBe('Cáo trúc · BINH · Đến đây · bên Băng Hồ');
+  expect(companionTip(owner(), origin, 'shore', [], 0, call)).toBeUndefined();
 });
 it('prefers known deposits once the bird is of the second rank', () => {
   const { h, b, doAt } = start();

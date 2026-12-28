@@ -1,4 +1,5 @@
 import type { Hero } from '../world/build';
+import { heritage } from '../world/heritage';
 import { enabled, type Feature } from '../world/journey';
 import type { Frame, Pose } from '../world/protocol';
 import { WorldHeritage } from './WorldHeritage';
@@ -16,6 +17,7 @@ import { WorldRealm } from './WorldRealm';
 import { WorldChange } from './WorldChange';
 import { WorldMerits } from './WorldMerits';
 import { WorldPlan } from './WorldPlan';
+import { Button } from './parts/Button';
 export const chapters = {
   plan: 'Việc kế',
   merits: 'Dấu ghi công',
@@ -50,20 +52,29 @@ export type AdventureProps = {
   self: Pose;
   send: (s: string) => void;
   track: (id: string) => void;
-  open: (page: Page | 'forge' | 'map') => void;
+  open: (page: Page | 'forge' | 'map', tab?: string) => void;
   /** A command that is saved is still on its way. */
   busy?: boolean;
+  /** Which one that is. */
+  sending?: string;
   /** Where the page starts when it was not opened from its own list. */
   tab?: string;
 };
 export function WorldAdventure({ page, ...args }: AdventureProps & { page: Page }) {
   const need = needs[page];
-  if (need && !enabled(args.hero, need)) return <p>{chapters[page]} đang tạm nghỉ.</p>;
+  // Closed for now, or not there yet for this swordsman. What was reached in it is kept.
+  const closed = (
+    <>
+      <p className="world-unmet">{chapters[page]} đang tạm nghỉ. Những gì đã có vẫn được giữ.</p>
+      <Button onClick={() => args.open('map')}>Mở bản đồ</Button>
+    </>
+  );
+  if (need && !enabled(args.hero, need)) return closed;
   if ((page === 'workshop' || page === 'professions') && args.hero.journey?.bench)
     return <WorldWorkshop {...args} jobsFirst={page === 'professions'} />;
   if (page === 'plan') return <WorldPlan {...args} />;
   if (page === 'merits' && args.hero.journey?.merits) return <WorldMerits {...args} />;
-  if (page === 'memories') return <WorldHeritage {...args} />;
+  if (page === 'memories' && heritage(args.hero)) return <WorldHeritage {...args} />;
   if (page === 'teaching') return <WorldTeaching {...args} />;
   if (page === 'versus' && args.hero.journey?.record) return <WorldVersus {...args} />;
   if (page === 'market' && args.hero.journey?.wallet) return <WorldMarket {...args} />;
@@ -75,5 +86,5 @@ export function WorldAdventure({ page, ...args }: AdventureProps & { page: Page 
   if (page === 'story') return <WorldStory {...args} />;
   if (page === 'realm') return <WorldRealm {...args} />;
   if (page === 'calling') return <WorldChange {...args} />;
-  return null;
+  return closed;
 }

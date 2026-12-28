@@ -44,6 +44,8 @@ export interface InputHandlers {
   onLook(x: number, z: number, away: number, dt: number): void;
   /** This moment is worth a picture. */
   onPicture(): void;
+  /** The second of two things that are offered at once, which only happens in the open world. */
+  onSecond?(): void;
 }
 
 export class InputQueue {
@@ -219,6 +221,7 @@ export class InputController {
     for (const button of this.carried) if (!pad.held(button)) this.carried.delete(button);
     if (this.enabled) {
       if (pad.pressed('start')) handlers.onPause();
+      if (pad.pressed('select')) handlers.onSecond?.();
       for (const [button, edge] of Object.entries(EDGE_BUTTONS) as [PadButton, Edge][]) if (pad.pressed(button)) this.press(edge);
       return;
     }

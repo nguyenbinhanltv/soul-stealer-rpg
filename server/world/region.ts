@@ -1,18 +1,20 @@
 import { Dojo } from './dojo';
+import { Drills } from './drill';
 import { Versus } from './versus';
+import { Escort } from './escort';
 import { Rooms } from './rooms';
-import { beginHunt, directHunt, stopHunt } from './autoHunt';
+import { beginHunt, directHunt, stopHunt, watchHands } from './autoHunt';
 import { enabled, type Site } from '../../src/world/journey';
-import { animals, onRoad } from '../../src/world/animals';
+import { animals, callFor, onRoad } from '../../src/world/animals';
 import { dropTicket, type Dungeon } from '../../src/world/runs';
 import { placeWard } from '../../src/world/arts';
-import { startWalk, steer } from '../../src/world/navigation';
+import { follow, startFollow, startWalk, steer, type Walk } from '../../src/world/navigation';
 import { clockMs } from './timing';
 import { randomUUID } from 'node:crypto';
 import { canGreet, craft, flag, requireRule, RuleError, type Area, type Hero } from '../../src/world/build';
 import { equip, Zone, type GateState, type Settlement, type ZoneState } from '../../src/world/zone';
 import { bellRoad, boarding, distance, lakePlaces, origin, places, type Point } from '../../src/world/shore';
-import { greetingClip, greetingTicks, HZ, neutral, type Input, type Request } from '../../src/world/protocol';
+import { greetingClip, greetingTicks, HZ, neutral, type Input, type Request, type Signal } from '../../src/world/protocol';
 import { gateRank, type Fighter } from '../../src/world/hits';
 import { Interest } from './interest';
 import { encodeFrame } from '../../src/world/wire';
@@ -27,7 +29,10 @@ export type Instruction =
   | { op: 'update'; id: string; hero: Hero }
   | { op: 'input'; id: string; seq: number; data: Input }
   | { op: 'latency'; id: string; ticks: number }
+  | { op: 'call'; id: string; call?: Signal }
   | { op: 'sync' | 'remove'; id: string }
+  /** The one this swordsman walks after has left the party. */
+  | { op: 'part'; id: string }
   | { op: 'action'; id: string; request: Action; party?: string[] }
   | { op: 'release'; ticket: string; committed: boolean }
   | { op: 'pause'; value: boolean }
@@ -66,6 +71,8 @@ export type RegionEvent =
       site?: Site;
       quest?: string;
       atShrine?: string[];
+      /** Who of a guild has walked with a newcomer to the first shrine. */
+      guide?: string;
     };
 
 export function mutation(action: string, quest?: string) {
@@ -114,7 +121,9 @@ export class Region {
   readonly rooms: Rooms;
   readonly versus: Versus;
   readonly dojo: Dojo;
+  private readonly drills: Drills;
   private actors = new Map<string, Actor>();
+  private readonly escort = new Escort(this.actors);
   private staged = new Map<string, Crossing>();
   private paused = false;
   private limited = false;
@@ -132,6 +141,7 @@ export class Region {
     this.limit = boot.limit;
     this.zone = saved ? Zone.resume(saved.state, saved.t) : new Zone(area, randomUUID());
     this.dojo = new Dojo(this.zone, this.actors, (id, message) => this.emit({ op: 'notice', id, message }));
+    this.drills = new Drills(this.zone, (id, message) => this.emit({ op: 'notice', id, message }));
     this.versus = new Versus(
       this.zone,
       this.actors,
@@ -172,6 +182,7 @@ export class Region {
     const z = this.zone;
     if (q.op === 'flush') {
       for (const p of z.people.values()) stopHunt(z, p, 'Máy chủ tạm dừng');
+      this.versus.close();
       this.stopped = true;
       this.checkpoint();
       return [];
@@ -278,6 +289,7 @@ export class Region {
     const p = c.p;
     if (m.op === 'remove') {
       this.dojo.stop(m.id);
+      this.drills.stop(m.id);
       this.versus.remove(m.id);
       this.rooms.remove(m.id);
       stopHunt(z, p, 'Rời thế giới');
@@ -288,6 +300,7 @@ export class Region {
       c.seq = 0;
       c.interest.clear();
       stopHunt(z, p, 'Đổi phiên');
+      this.drills.stop(m.id);
       p.session = m.connected;
       p.mounted = false;
       p.walk = undefined;
@@ -298,15 +311,21 @@ export class Region {
       if (
         actor.hero.version < m.hero.version ||
         (m.hero.linked && !actor.hero.linked && actor.hero.version === m.hero.version)
-      )
-{
+      ) {
         const doors = (h: Hero) => h.journey?.book.passed ?? 0;
         // Everybody on the dock sees somebody go through a door, not only read about it.
         if (enabled(m.hero, 'classes') && doors(m.hero) > doors(actor.hero)) z.emit('ascend', actor);
         equip(actor, m.hero);
+        this.drills.renew(actor);
       }
     } else if (m.op === 'sync') c.interest.clear();
     else if (m.op === 'latency') p.latency = m.ticks;
+    else if (m.op === 'part') {
+      // The way may still wait behind a save. It was asked for by a party that is over.
+      const after = (h: Instruction) => h.op === 'action' && h.id === m.id && h.request.arg.startsWith('walk:ally:');
+      this.held = this.held.filter((h) => !after(h));
+      if (p.walk?.after) this.halt(p, 'Không còn cùng nhóm · Đã dừng dẫn đường');
+    } else if (m.op === 'call') c.interest.call = m.call && { ...m.call, until: z.t + callFor * HZ };
     else if (!c.frozen && !this.stopped && !this.paused && p.session) {
       if (m.op === 'input') {
         const d = m.data;
@@ -345,6 +364,7 @@ export class Region {
     if (arg === 'halt') return;
     if (arg === 'study:stop') return this.dojo.stop(p.id);
     if (arg === 'study:try') return this.dojo.take(p.id);
+    if (arg.startsWith('study:do:')) return this.dojo.act(p.id, arg.slice(9));
     requireRule(!this.dojo.active(p.id), 'Đang tập với bộ mượn');
     if (arg.startsWith('study:')) {
       requireRule(!this.rooms.occupied(p.id), 'Rời hàng chờ trước');
@@ -371,7 +391,8 @@ export class Region {
         .map((m) => m.id);
       const near = mates ?? active.filter((m) => m.id !== p.id && distance(m, p) <= 32).map((m) => m.id);
       const close = active.filter((m) => m.id !== p.id && distance(m, p) <= 5 && dock.includes(m.id)).map((m) => m.id);
-      this.emit({ op: 'command', id: p.id, request: d, owner: c.owner, hall: { dock, near, close } });
+      const about = active.map((m) => m.id);
+      this.emit({ op: 'command', id: p.id, request: d, owner: c.owner, hall: { dock, near, close, about } });
       return;
     }
     requireRule(!p.hero.journey?.wallet?.deal, 'Kết thúc trao đổi trước');
@@ -407,11 +428,9 @@ export class Region {
       return;
     }
     requireRule(!p.dead, 'Hãy hồi sinh trước');
-    if (arg === 'train') {
+    if (/^train(:|$)/.test(arg)) {
       requireRule(z.area === 'shore' && c.near(places.dummy, 3), 'Đến gần hình nhân');
-      p.train = z.t + HZ * 30;
-      p.hp = Math.min(p.max, 90);
-      note('Tập 30 giây · chém khi vòng đỏ khép lại');
+      this.drills.start(p, arg);
       return;
     }
     requireRule(z.t >= p.combat, 'Hãy thoát giao tranh trước');
@@ -425,7 +444,14 @@ export class Region {
     }
     if (arg.startsWith('walk:')) {
       requireRule(enabled(h, 'routes'), 'Chưa mở dẫn đường');
-      const walk = startWalk(p, arg.slice(5), this.terrain(p), z.t);
+      const ally = /^walk:ally:([\w-]{1,64})$/.exec(arg)?.[1];
+      let walk;
+      if (ally) {
+        requireRule(ally !== p.id && party.includes(ally), 'Chỉ đi tới người cùng nhóm');
+        const friend = this.whereabouts(ally);
+        requireRule(friend, 'Đồng đội không ở vùng này');
+        walk = startFollow(p, arg.slice(5), friend, this.terrain(p), z.t);
+      } else walk = startWalk(p, arg.slice(5), this.terrain(p), z.t);
       requireRule(walk, 'Đường chưa thông · Hãy xem lại bản đồ');
       p.walk = walk;
       p.lastInput = z.t;
@@ -433,7 +459,7 @@ export class Region {
     }
     if (arg.startsWith('path:')) {
       requireRule(h.journey?.active, 'Chưa mở tu luyện');
-      this.emit({ op: 'command', id: p.id, owner: c.owner, request: d, site: { area: z.area, x: p.x, z: p.z } });
+      this.emit({ op: 'command', id: p.id, owner: c.owner, request: d, site: { ...this.terrain(p), x: p.x, z: p.z } });
       return;
     }
     if (arg === 'salute') {
@@ -476,7 +502,7 @@ export class Region {
     };
     let message: string | undefined;
     if (z.area === 'lake')
-      message = quest(arg === 'lake' && c.near(lakePlaces.shrine), 'Đã mở lối tắt · Miếu cổ ↔ Bến tuyết');
+      message = quest(arg === 'lake' && c.near(lakePlaces.shrine), 'Đã mở lối tắt · Miếu cổ và Bến tuyết');
     else if (arg === 'shrine') message = quest(stone, 'Đã lưu bia hồi sinh');
     else if (arg === 'bridge') message = quest(c.near(places.bridge), 'Đã hạ cầu trúc');
     else if (arg === 'bamboo')
@@ -494,7 +520,18 @@ export class Region {
             .filter((a) => a !== c && a.p.session && a.p.hp > 0 && !a.p.dead && !a.frozen && a.near(lakePlaces.shrine, 8))
             .map((a) => a.p.id)
         : undefined;
-    this.emit({ op: 'command', id: p.id, owner: c.owner, request: d, quest: message, atShrine });
+    const guide = arg === 'shrine' ? this.escort.guide(p.id) : undefined;
+    this.emit({ op: 'command', id: p.id, owner: c.owner, request: d, quest: message, atShrine, guide });
+  }
+  /** Where a party member stands, which is what the party page tells as well: the body left behind, never a room. */
+  private whereabouts(id: string) {
+    const c = this.actors.get(id);
+    return c && !c.frozen && c.p.session ? (c.parked ?? c.p) : undefined;
+  }
+  private halt(p: Fighter, message: string) {
+    p.walk = undefined;
+    p.input = neutral();
+    this.emit({ op: 'notice', id: p.id, message });
   }
   private terrain(p: Fighter) {
     const z = this.zone;
@@ -511,12 +548,16 @@ export class Region {
           ? 'Giao tranh · Đã dừng'
           : danger
             ? 'Coi chừng đòn đánh · Đã dừng'
-            : steer(p, p.walk, this.terrain(p), z.t);
-    if (typeof reason === 'string') {
-      p.walk = undefined;
-      p.input = neutral();
-      this.emit({ op: 'notice', id: p.id, message: reason });
-    } else p.input = { ...reason, keys: 0 };
+            : p.walk.after
+              ? this.accompany(p, p.walk)
+              : steer(p, p.walk, this.terrain(p), z.t);
+    if (typeof reason === 'string') this.halt(p, reason);
+    else p.input = { ...reason, keys: 0 };
+  }
+  private accompany(p: Fighter, walk: Walk) {
+    const friend = this.whereabouts(walk.target.slice(5));
+    if (!friend) return 'Đồng đội không còn ở đây · Đã dừng';
+    return follow(p, walk, friend, this.terrain(p), this.zone.t) ?? 'Đã tới chỗ ' + friend.hero.name;
   }
   step() {
     if (this.paused || this.stopped || this.waiting) return;
@@ -543,7 +584,12 @@ export class Region {
     z.step();
     this.rooms.step();
     this.versus.step();
+    if (z.area === 'shore' && this.tickCount % HZ === 0) {
+      this.escort.step(Date.now());
+      watchHands(z);
+    }
     this.dojo.step();
+    this.drills.step();
     if (deaths !== z.deaths) for (const p of z.people.values()) if (p.dead) stopHunt(z, p, 'Đã ngã xuống');
     if (phase === 'fight' && z.gate.phase === 'rest') {
       const won = z.t < previous.end;

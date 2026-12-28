@@ -1,12 +1,24 @@
 import { randomUUID } from 'node:crypto';
-import { freshHero, requireRule } from '../../src/world/build';
+import { freshHero, requireRule, type Hero } from '../../src/world/build';
 import { lend, player, type Fighter } from '../../src/world/hits';
 import type { Calling } from '../../src/world/callings';
+import { enabled } from '../../src/world/journey';
 import { HZ, neutral, key, type Frame } from '../../src/world/protocol';
 import { distance, places, offset, toward } from '../../src/world/shore';
 import { PLAYER } from '../../src/game/config';
-import { lessonFor, validBeat, validLesson, type Beat, type Lesson, type Training } from '../../src/world/teaching';
+import {
+  author,
+  lessonFor,
+  validBeat,
+  validLesson,
+  type Beat,
+  type Lesson,
+  type Training,
+} from '../../src/world/teaching';
+import { applyShown, closed, wantsShown } from '../../src/world/arts';
 import { clearArt, Zone, type Mob } from '../../src/world/zone';
+import { depthFor } from './depth';
+import { Scene, sceneFor, type Entry } from './scenes';
 import type { Interest } from './interest';
 type Seat = { p: Fighter; parked?: Fighter; interest: Interest };
 const home = offset(places.dummy, 0, 1.8);
@@ -25,6 +37,9 @@ export class Practice {
   readonly actor: Fighter;
   readonly end: number;
   private again = 0;
+  /** The forms to do, one after the other. */
+  private readonly order: number[];
+  private place = 0;
   stepIndex: number;
   response = 0;
   progress = 0;
@@ -42,7 +57,8 @@ export class Practice {
     z.t = start;
     for (const [k, m] of z.mobs) if (m.kind !== 'dummy') z.mobs.delete(k);
     this.dummy = [...z.mobs.values()][0];
-    this.stepIndex = lesson.form === 3 ? 0 : lesson.form;
+    this.order = lesson.form === 3 ? (lesson.order ?? [0, 1, 2]) : [lesson.form];
+    this.stepIndex = this.order[0];
     this.end = start + HZ * (lesson.form === 3 ? 150 : 60);
     const p = (this.p = z.join(pupil.id, freshHero(pupil.name), demo ? offset(places.dummy, 0.7, 4.6) : home));
     p.latency = pupil.latency;
@@ -77,15 +93,18 @@ export class Practice {
   private spot(step: number) {
     return this.demo && step === 1 ? offset(places.dummy, 0, this.beat.far! / 10) : home;
   }
-  private reset(step: number) {
-    const { z, actor: p, dummy } = this;
+  private reset(place: number) {
+    const { z, actor: p, dummy } = this,
+      step = this.order[place];
     this.response = 0;
     this.progress = 0;
+    this.place = place;
     this.stepIndex = step;
     Object.assign(p, this.spot(step));
     p.face = Math.PI;
     p.dash = p.cast = p.cool = p.endDash = p.immune = z.t;
-    dummy.next = z.t + HZ;
+    // A blow that had begun belongs to the form before.
+    Object.assign(dummy, { warn: 0, anim: 'idle', until: z.t, next: z.t + HZ });
   }
   /** The teacher plays by the same rules and the same keys. Only the moment is known in advance. */
   private teach() {
@@ -128,7 +147,7 @@ export class Practice {
       // Leave the last blow on screen for a moment, then show it once more from the start.
       if (z.t >= this.again) {
         this.again = 0;
-        this.reset(this.lesson.form === 3 ? 0 : this.lesson.form);
+        this.reset(0);
       }
       return false;
     }
@@ -166,14 +185,14 @@ export class Practice {
       }
     }
     if (!solved) return false;
-    if (this.lesson.form !== 3 || this.stepIndex === 2) {
+    if (this.place === this.order.length - 1) {
       if (!this.demo) return true;
       this.again = z.t + 2 * HZ;
       dummy.warn = 0;
       dummy.next = this.again + HZ;
       return false;
     }
-    this.reset(this.stepIndex + 1);
+    this.reset(this.place + 1);
     return false;
   }
 }
@@ -193,8 +212,9 @@ export function solves(lesson: Lesson, beat = lesson.beat, calling: Calling = 's
   }
   return r.shown;
 }
+/** Everybody who practises with a borrowed set: the forms of thầy Giang and the scenes of the arts. */
 export class Dojo {
-  private sessions = new Map<string, Practice>();
+  private sessions = new Map<string, Practice | Scene>();
   constructor(
     readonly zone: Zone,
     private seats: Map<string, Seat>,
@@ -209,21 +229,39 @@ export class Dojo {
   /** '0' to '3', or 'letter' for the lesson somebody sent. 'show:' in front asks the teacher to go first,
    * and 'show:reply' the pupil who answered. */
   start(id: string, choice: string) {
-    const show = /^show:(?:([0-3]):([01])|(letter|reply))$/.exec(choice),
-      h = this.seats.get(id)!.p.hero;
+    const h = this.seats.get(id)!.p.hero,
+      scene = sceneFor(choice) ?? depthFor(choice, h);
+    if (scene) return this.enter(id, scene);
+    const show = /^show:(?:([0-3]):([01])|(letter|reply|(?:own|answer):[0-2]{3}))$/.exec(choice);
     const lesson = lessonFor(h, show?.[1] ?? show?.[3] ?? choice),
-      { sent, received } = h.journey!.school!;
-    const by = show?.[3] && lesson.beat && (show[3] === 'reply' ? sent : received)?.peer.name;
+      by = show?.[3] && lesson.beat && author(h, show[3]);
     this.begin(id, show?.[2] ? { ...lesson, tip: +show[2] } : lesson, !!show, by);
   }
   /** The pupil has seen enough and takes the sword. */
   take(id: string) {
     const r = this.active(id);
-    requireRule(r?.demo, 'Chưa có bài mẫu');
+    requireRule(r instanceof Practice && r.demo, 'Chưa có bài mẫu');
     this.stop(id);
     this.begin(id, r.lesson, false);
   }
-  private begin(id: string, lesson: Lesson, demo: boolean, by?: string) {
+  /** What a scene offers beside fighting, such as setting the ward. */
+  act(id: string, what: string) {
+    const r = this.active(id);
+    requireRule(r instanceof Scene, 'Chưa mượn bộ');
+    requireRule(r.view().scene!.acts.some(([cmd]) => cmd === 'study:do:' + what), 'Chưa làm được lúc này');
+    r.act(what);
+  }
+  private enter(id: string, { art, step, why = (h) => closed(h, art, step), open }: Entry) {
+    const { p } = this.seats.get(id)!,
+      refused = why(p.hero);
+    requireRule(!refused, refused ?? '');
+    // Thợ Lâm teaches the ward at his forge.
+    this.free(id, art === 'ward' && distance(p, places.forge) <= 12);
+    const calling = enabled(p.hero, 'classes') ? p.calling : undefined,
+      scene = open({ id, name: p.name, latency: p.latency, auto: p.auto, calling }, this.zone.t);
+    this.borrow(id, Object.assign(scene, { why }));
+  }
+  private free(id: string, here = false) {
     const a = this.seats.get(id)!,
       p = a.p;
     requireRule(
@@ -236,15 +274,23 @@ export class Dojo {
         !p.hero.journey?.wallet?.deal &&
         p.combat <= this.zone.t &&
         this.zone.area === 'shore' &&
-        distance(p, places.dummy) <= 3,
+        (here || distance(p, places.dummy) <= 3),
       'Đến hình nhân ở Bến Đèn, xuống thú và thoát giao tranh',
     );
+  }
+  private begin(id: string, lesson: Lesson, demo: boolean, by?: string) {
+    this.free(id);
+    const { p } = this.seats.get(id)!;
     // The rules may have changed since the letter was written.
     if (by !== undefined && !solves(lesson, lesson.beat, p.calling)) {
       this.notify(id, 'Nhịp của ' + by + ' không còn hợp · Thầy Giang diễn thay');
       by = undefined;
     }
-    const r = new Practice(lesson, p, this.zone.t, demo, by);
+    this.borrow(id, new Practice(lesson, p, this.zone.t, demo, by));
+  }
+  private borrow(id: string, r: Practice | Scene) {
+    const a = this.seats.get(id)!,
+      p = a.p;
     this.sessions.set(id, r);
     this.zone.remove(id);
     clearArt(p);
@@ -280,6 +326,10 @@ export class Dojo {
   step() {
     for (const [id, r] of this.sessions) {
       const h = this.seats.get(id)?.parked?.hero;
+      if (r instanceof Scene) {
+        this.play(id, r, h);
+        continue;
+      }
       if (!h || !validLesson(h, r.lesson) || !r.p.session || r.z.t >= r.end || distance(r.p, places.dummy) > 8) {
         this.stop(id);
         const done = (r.by ?? 'Thầy Giang') + ' đã diễn xong · Tới lượt bạn';
@@ -300,6 +350,22 @@ export class Dojo {
         this.stop(id);
       } else if (r.z.urgent.has(id)) this.zone.urgent.add(id);
     }
+  }
+  private play(id: string, r: Scene, h?: Hero) {
+    // A switch that goes off closes the lesson as well.
+    if (!h || !r.p.session || r.why(h) || r.late || r.left) {
+      this.stop(id);
+      return this.notify(id, 'Đã trả bộ mượn · Có thể tập lại');
+    }
+    const solved = r.advance();
+    for (const line of r.told.splice(0)) this.notify(id, line);
+    if (r.z.urgent.has(id)) this.zone.urgent.add(id);
+    if (solved === undefined) return;
+    this.stop(id);
+    const shown = r.shown(solved);
+    if (shown && wantsShown(h, shown)) this.zone.settlements.push({ grants: {}, shown });
+    else if (solved)
+      this.notify(id, shown?.walk ? applyShown(structuredClone(h), shown) : r.parting);
   }
   clearEvents() {
     for (const r of this.sessions.values()) r.z.events.length = 0;

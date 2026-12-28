@@ -1,7 +1,9 @@
 import { reserveHarvest } from './market';
 import type { Hero, Preset } from './build';
+import type { Calling, Shelf } from './callings';
 import type { Site } from './journey';
-import { distance, marks, places } from './shore';
+import { routeTo } from './navigation';
+import { constrain, distance, marks, places } from './shore';
 import { requireRule } from './rules';
 
 export const jobs = ['Tiều phu', 'Thợ mỏ', 'Thợ rèn'];
@@ -57,6 +59,24 @@ export function restLeft(b: Bench, i: number, now: number) {
   const left = Math.ceil(((b.due[i] ?? 0) - now) / 1000);
   return left > 0 ? 'Còn ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : '';
 }
+/** Whether the guide would lead there. Nobody works in a pass that has closed under their feet either: the next step
+ * puts them on a bank, and that may be the wrong one. */
+function wayTo(p: Site, id: string) {
+  const { area, winter, iceOpen = false } = p;
+  if (area !== 'lake' || winter === undefined) return true;
+  const foot = { x: p.x, z: p.z };
+  constrain(foot, area, winter, iceOpen);
+  if (foot.z !== p.z) return false;
+  return distance(p, marks(area)[id]) <= nodeReach || routeTo(p, id, { area, winter, iceOpen }).length > 0;
+}
+/** Where the pinned job finds its goods in one region, for the map. The smith works at his forge. */
+export function pinnedPoints(b: Bench | undefined, area: Site['area'], now: number) {
+  if (b?.pin === undefined) return [];
+  if (b.pin === 2) return area === 'shore' ? [{ id: 'forge', left: '' }] : [];
+  return deposits.flatMap((d, i) =>
+    d.area === area && d.job === b.pin ? [{ id: d.id, left: restLeft(b, i, now).replace('Còn ', '') }] : [],
+  );
+}
 export const gearNames = { sun: 'Nhật kiếm', mist: 'Vũ kiếm', pearl: 'Ngọc trai', coal: 'Bùa lửa' } as const;
 export type Model = keyof typeof gearNames;
 export const isModel = (k: string): k is Model => Object.hasOwn(gearNames, k);
@@ -78,6 +98,17 @@ export type Item = {
   bound: true;
 };
 export type Slot = 'weapon' | 'charm';
+/** What a trade makes to be looked at. Setting one up uses it for good. After that it is put away and shown for free. */
+export const decorations = {
+  seat: 'Trải lên yên khi cưỡi thú. Ai ở gần cũng thấy.',
+  chime: 'Treo ở bến. Chỉ bạn thấy.',
+  frame: 'Bọc cây đèn cạnh lò rèn. Chỉ bạn thấy.',
+  mold: 'Hiện trên vũ khí +9. Ai ở gần cũng thấy.',
+} as const satisfies Partial<Record<Material, string>>;
+export type Decor = keyof typeof decorations;
+/** The two moulds of chapter V, in the order of its answers. Their places are what a save holds, plus one. */
+export const patterns = ['Vân chữ', 'Vân búa'];
+export const patternPrice = 120;
 export type Ref = { id: string; line: number };
 export type Lot = { free: number; bound: number };
 export type Bench = {
@@ -100,9 +131,18 @@ export type Bench = {
   proof: boolean;
   badges: string[];
   paidDust: number;
+  /** 1 is set up and shown, 0 is set up and put away. */
+  decor?: Partial<Record<Decor, 0 | 1>>;
+  /** The mould on the weapon, 0 for none. */
+  pattern?: 0 | 1 | 2;
+  /** The smith has taught the mould the chapter did not give. */
+  both?: true;
+  /** Pieces of +9 that passed the test without a hit. */
+  pure?: string[];
 };
 export const capacity = 24;
 export const slotOf = (k: Model): Slot => (k === 'sun' || k === 'mist' ? 'weapon' : 'charm');
+export const lineOf = (slot: Slot) => (slot === 'weapon' ? 'wide' : 'light');
 export const credit = (xp: number) => Math.max(0, Math.floor((xp - 1200) / 100));
 export const newBench = (): Bench => ({
   revision: 1,
@@ -158,13 +198,14 @@ export function syncBench(h: Hero) {
 }
 /** Raise this with any price in this file. An open page shows the prices it was built with and must not pay others. */
 export const tariff = 1;
-const unpriced = /^(gather|pin|lesson|take|protect|equip|switch):/;
+const unpriced = /^(gather|pin|lesson|take|protect|equip|switch|pattern):/;
 /** The page adds the list it shows to each command. Pages from before that showed the first list. */
 export function checkPrices(request: string) {
   const [command, seen = '1'] = request.split('@');
   requireRule(seen === String(tariff) || unpriced.test(command), 'Giá vừa đổi, hãy xem lại');
   return command;
 }
+const grouped = (n: number) => n.toLocaleString('vi-VN');
 export const quality = (n: number) => ['Thô', 'Tinh', 'Linh', 'Huyền'][Math.floor(n / 3)];
 export const costs = [2, 4, 6, 12, 20, 28, 48, 96, 144] as const;
 export function upgrade(h: Hero, it: Item) {
@@ -176,18 +217,24 @@ export function upgrade(h: Hero, it: Item) {
   const xp = n <= 3 ? 1200 : n <= 6 ? 12000 : n <= 8 ? 18000 : 33000;
   const missing = [
     ...(n > 9 ? ['Đã đạt Huyền'] : []),
-    ...(h.xp < xp ? ['Cần ' + xp + ' tu vi'] : []),
+    ...(h.xp < xp ? ['Cần ' + grouped(xp) + ' tu vi'] : []),
     ...(!h.owned.includes('link') ? ['Mở ô II'] : []),
     ...(n >= 3 && !b.learned ? ['Học khắc tại lò'] : []),
     ...(n === 9 && !b.proof ? ['Thử rèn tại hình nhân'] : []),
     ...(b.issued - b.spent < crystals ? ['Thiếu ' + (crystals - b.issued + b.spent) + ' tinh thạch'] : []),
-    ...(h.ash < ash ? ['Thiếu ' + (ash - h.ash) + ' tro'] : []),
+    ...(h.ash < ash ? ['Thiếu ' + grouped(ash - h.ash) + ' tro'] : []),
     ...(total(b, 'blank') < blanks ? ['Thiếu ' + (blanks - total(b, 'blank')) + ' phôi'] : []),
   ];
   return { crystals, ash, blanks, xp, missing, n };
 }
+const holds = (r: Bench['refs'][number], id: string) => r.weapon?.id === id || r.charm?.id === id;
 export function usedBy(b: Bench, id: string) {
-  return b.refs.flatMap((r, i) => (r.weapon?.id === id || r.charm?.id === id ? [i] : []));
+  return b.refs.flatMap((r, i) => (holds(r, id) ? [i] : []));
+}
+/** The callings not in use now that have this piece in one of their sets, and will want it when they come back. */
+export function shelvedBy(h: Hero, id: string) {
+  const all = Object.entries(h.shelves ?? {}) as [Calling, Shelf][];
+  return all.flatMap(([calling, { refs }]) => (refs?.some((r) => holds(r, id)) ? [calling] : []));
 }
 export function applied(h: Hero, idx = h.active) {
   const j = h.journey,
@@ -200,6 +247,43 @@ export function applied(h: Hero, idx = h.active) {
   const w = read('weapon'),
     c = read('charm');
   return { weapon: w.n, charm: c.n, wide: w.line === 'wide', light: c.line === 'light' };
+}
+/** The hero as if the piece in this slot carried the engraving, to be tried at the dummy. A copy: nothing here is ever
+ * saved or paid. Nothing to try when the piece is not worn, has no open line or carries it already. */
+export function tried(h: Hero, slot: Slot, tone: Line): Hero | undefined {
+  if (tone !== lineOf(slot) || !canTry(h, slot)) return;
+  const copy = structuredClone(h),
+    b = copy.journey!.bench!,
+    { id, line } = b.refs[h.active][slot]!;
+  b.items.find((x) => x.id === id)!.lines[line] = tone;
+  return copy;
+}
+export function canTry(h: Hero, slot: Slot) {
+  const j = h.journey,
+    b = j?.active && j.features.includes('gear') ? j.bench : undefined,
+    ref = b?.refs[h.active]?.[slot],
+    it = ref && b!.items.find((x) => x.id === ref.id);
+  if (!it || it.model !== h.presets[h.active][slot] || it.level < 3) return false;
+  return it.lines[ref!.line] !== undefined && !applied(h)[lineOf(slot)];
+}
+/** The worn pieces of +9 that have not passed the test without a hit. */
+export function untested(h: Hero) {
+  const j = h.journey,
+    b = j?.active && j.features.includes('gear') ? j.bench : undefined,
+    worn = b?.refs[h.active];
+  return (b?.items ?? []).filter(
+    (x) =>
+      x.level === 9 &&
+      x.id === worn?.[slotOf(x.model)]?.id &&
+      x.model === h.presets[h.active][slotOf(x.model)] &&
+      !b!.pure?.includes(x.id),
+  );
+}
+/** The moulds this hero may use. The answer in chapter V gives the first one, however long ago it was. */
+export function knownPatterns(h: Hero): (1 | 2)[] {
+  const first = h.journey?.story?.choices?.[4];
+  if (first === undefined) return [];
+  return h.journey!.bench?.both ? [1, 2] : [first ? 2 : 1];
 }
 /** Only the sweep of Đột phá II is wider with Lưỡi rộng, so a set without that sweep has no use for it. */
 export const wideHelps = (h: Hero) => h.owned.includes('form') && h.presets[h.active].sweep;
@@ -253,8 +337,10 @@ export function work(h: Hero, p: Site, arg: string, now: number): string {
   if (jobsOn && gather) {
     const i = +gather[1],
       d = deposits[i];
+    requireRule(d.area !== p.area || wayTo(p, d.id), 'Đường chưa thông · Hãy xem lại bản đồ');
     requireRule(nodesAt(p) === i, 'Đến gần điểm thu hoạch');
-    requireRule((b.due[i] ?? 0) <= now, 'Chưa đến lượt thu tiếp');
+    const rest = restLeft(b, i, now);
+    requireRule(!rest, 'Chưa đến lượt thu tiếp · ' + rest);
     const mat = d.job ? 'ore' : 'reed';
     b.due[i] = now + nodeTime;
     b.skill[d.job]++;
@@ -267,7 +353,38 @@ export function work(h: Hero, p: Site, arg: string, now: number): string {
     b.pin = pin[1] === 'off' ? undefined : +pin[1];
     return b.pin === undefined ? 'Đã bỏ ghim nghề' : 'Đã ghim ' + jobs[b.pin];
   }
+  const mark = /^pattern:([012])$/.exec(arg);
+  if (mark) {
+    const k = +mark[1] as 0 | 1 | 2;
+    requireRule(!k || knownPatterns(h).includes(k), 'Chưa có khuôn này');
+    requireRule((b.pattern ?? 0) !== k, k ? 'Đang dùng khuôn này' : 'Chưa dùng khuôn nào');
+    b.pattern = k;
+    return k ? 'Đã khắc ' + patterns[k - 1] + ' lên vũ khí' : 'Đã gỡ khuôn khỏi vũ khí';
+  }
+  const decor = /^decor:(seat|chime|frame|mold):([01])$/.exec(arg);
+  const piece = decor?.[1] as Decor,
+    shown = decor?.[2] === '1' ? 1 : 0;
+  if (jobsOn && decor && b.decor?.[piece] !== undefined) {
+    requireRule(b.decor[piece] !== shown, shown ? 'Món này đang bày' : 'Món này đã cất');
+    b.decor[piece] = shown;
+    return stock[piece] + (shown ? ' · Đã bày lại' : ' · Đã cất đi');
+  }
   requireRule(at('forge', 12), 'Trở lại lò rèn ở Bến Đèn');
+  if (jobsOn && decor) {
+    requireRule(shown, 'Chưa bày món này');
+    const bound = use(b, piece, 1);
+    (b.decor ??= {})[piece] = 1;
+    return 'Đã bày ' + stock[piece] + ' · −1 món' + (bound ? ' khóa' : '');
+  }
+  if (arg === 'mould') {
+    requireRule(knownPatterns(h).length, 'Hoàn tất chương V trước');
+    requireRule(!b.both, 'Đã học cả hai khuôn');
+    requireRule(h.ash >= patternPrice, 'Thiếu ' + (patternPrice - h.ash) + ' tro');
+    const next = patterns[2 - knownPatterns(h)[0]];
+    h.ash -= patternPrice;
+    b.both = true;
+    return 'Đã học ' + next + ' · −' + patternPrice + ' tro';
+  }
   if (arg === 'lesson:blank') {
     requireRule(!b.learned && b.items.some((x) => x.level >= 2), 'Cần món +2');
     b.learned = true;
@@ -346,6 +463,7 @@ export function work(h: Hero, p: Site, arg: string, now: number): string {
     return model + (dest === b.items ? ' · Đã rèn bản mới' : ' · Đã gửi ngăn chờ');
   } else if (op === 'melt') {
     requireRule(!it.guarded && !usedBy(b, id).length && id !== it.model, 'Không tháo được món gốc, đang đeo hoặc đã bảo vệ');
+    requireRule(!shelvedBy(h, id).length, 'Lớp khác còn đeo món này');
     b.items.splice(b.items.indexOf(it), 1);
     if (b.past) b.past = b.past.map((set) => set.filter((r) => r.id !== id));
     add(b, 'blank', 1, true);
@@ -365,7 +483,7 @@ export function work(h: Hero, p: Site, arg: string, now: number): string {
       it.level >= 3 && it.lines[pos] !== undefined && tone && it.lines[pos] !== tone,
       'Nét khắc chưa mở hoặc không đổi',
     );
-    requireRule(tone === 'plain' || tone === (slot === 'weapon' ? 'wide' : 'light'), 'Sai loại đặc tính');
+    requireRule(tone === 'plain' || tone === lineOf(slot), 'Sai loại đặc tính');
     const price = linePrice(b, it, pos, tone as Line);
     requireRule(price !== 'ash' || h.ash >= 30, 'Cần một bản khắc hoặc 30 tro');
     if (price === 'paper') use(b, 'inscription', 1);

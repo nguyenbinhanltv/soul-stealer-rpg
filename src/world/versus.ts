@@ -10,7 +10,13 @@ export type Banner = {
   names: [string, string];
   squads: [string[], string[]];
   confirmed: boolean;
+  /** One more for each side, who can only come in during the break. Missing in an appointment of an older release. */
+  subs?: [string | null, string | null];
 };
+/** Everybody whose name stands on the list of a war, the four who begin first. */
+export const signed = (w: Banner) => [...w.squads.flat(), ...(w.subs ?? []).filter((id) => !!id)] as string[];
+/** Seconds of one half, of the break between both, and of the minute at the middle lamp. */
+export const warTimes = { half: 300, rest: 30, extra: 60 };
 export type Match = {
   id: string;
   war: boolean;
@@ -24,13 +30,18 @@ export type Match = {
   score: [number, number];
   winner: Side | null;
   forfeited?: string;
+  /** Who came in during the break of a war. */
+  subs?: (Peer & { side: Side; calling?: Calling })[];
+  /** Who was gone before the break without coming back. */
+  lost?: string[];
   duration: number;
   objectives: [number, number];
 };
 export type RecordBook = {
   count: number;
   medals: number;
-  last: { id: string; opponent: Peer; at: number; summary: string }[];
+  /** `others` are the further opponents of a war. */
+  last: { id: string; opponent: Peer; others?: Peer[]; at: number; summary: string }[];
   pairs: { id: string; at: number }[];
   protection: number;
   banner?: Banner;
@@ -50,6 +61,9 @@ export type DuelView = {
   protection: number;
   lights: (Point & { owner: Side | null })[];
   respawn: number;
+  /** During the break of a war `count` runs until the second half. `bench` is who stands ready to take a place on the
+   * own side, `gone` who of it will not come back. */
+  rest?: { bench?: string; gone?: string };
 };
 export type ChallengeView = {
   from?: Peer;
@@ -59,6 +73,8 @@ export type ChallengeView = {
   /** Signed fighters who are here but not ready, and how many are not here at all. */
   waiting?: string[];
   away?: number;
+  /** For the substitute of a war that is on: whether they stand ready and the seconds until the break. */
+  sub?: { ready: boolean; left: number };
   peers: Peer[];
 };
 export function readyToFight(h: Hero, now: number) {
@@ -77,27 +93,30 @@ export function battleReceipt(h: Hero, id: string, b: Match, now: number) {
   const book = h.journey?.record;
   if (!book) return '';
   const i = b.members.findIndex((m) => m.id === id),
-    enemy = b.members[i < 2 && b.war ? 2 : 0]!;
-  const opponent = b.war ? enemy : b.members[1 - i];
-  const side = b.war ? Math.floor(i / 2) : i;
-  const won = b.winner === side;
+    sub = b.subs?.find((m) => m.id === id);
+  const side = sub ? sub.side : b.war ? Math.floor(i / 2) : i;
+  const met = b.war
+    ? [...b.members.slice(side ? 0 : 2, side ? 2 : 4), ...(b.subs ?? []).filter((m) => m.side !== side)]
+    : [b.members[1 - i]];
+  const [opponent, ...others] = met.map(({ id, name }) => ({ id, name }));
+  const won = b.winner === side,
+    quit = b.forfeited === id || !!b.lost?.includes(id);
   const summary =
     (b.war ? 'Giữ đèn' : 'Tranh đèn') +
     ' · ' +
-    (b.forfeited === id ? 'Rút lui' : b.winner === null ? 'Hòa' : won ? 'Thắng' : 'Thua') +
+    (quit ? 'Rút lui' : b.winner === null ? 'Hòa' : won ? 'Thắng' : 'Thua') +
     ' · ' +
     b.score[0] +
     ' – ' +
     b.score[1];
   book.protection = now + 15000;
-  book.last.unshift({ id: b.id, opponent, at: now, summary });
+  book.last.unshift({ id: b.id, opponent, ...(others.length && { others }), at: now, summary });
   book.last.length = Math.min(12, book.last.length);
   book.pairs = book.pairs.filter((p) => p.at > now - 86400000);
   if (b.war) delete book.banner;
-  if (b.war ? b.forfeited === id : b.forfeited) return summary;
+  if (b.war ? quit : b.forfeited) return summary;
   book.count++;
   // One medal a day for each opponent. A war needs a new face among its two, and a lamp that somebody held.
-  const met = b.war ? b.members.slice(side ? 0 : 2, side ? 2 : 4) : [opponent];
   const fresh = met.filter((m) => !book.pairs.some((p) => p.id === m.id));
   if (!fresh.length || (b.war && !(b.score[0] + b.score[1]))) return summary;
   book.pairs.push(...fresh.map((m) => ({ id: m.id, at: now })));

@@ -1,21 +1,30 @@
 import { voiceOf } from '../world/voice';
 import { useState } from 'react';
-import { afield, sitting } from '../world/agenda';
+import { afield, agenda, sitting } from '../world/agenda';
 import { profile, xpText } from '../world/progression';
+import { lengths } from '../world/road';
 import { hunt } from '../world/route';
 import { camps } from '../world/shore';
 import { serverNow } from '../net/world';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
-import { recall, remember } from './remember';
+import { carry, heldLength, heldTask } from './road';
 import type { AdventureProps } from './WorldAdventure';
 
-const lengths = ['10', '20', '40', '60'];
-export function WorldPlan({ hero, frame, self, track, open }: AdventureProps) {
-  const [minutes, choose] = useState(() => lengths.find((n) => n === recall('sitting')) ?? '20');
+export function WorldPlan({ hero, frame, self, send, track, open }: AdventureProps) {
+  const [minutes, choose] = useState(() => heldLength(self.id) ?? '20');
   const rank = profile(hero)!,
     v = voiceOf(hero);
-  const steps = sitting(hero, Number(minutes), serverNow());
+  const [task, hold] = useState(() => heldTask(self.id));
+  const take = (kind: string) => {
+    carry(self.id, hero, { task: kind }, send);
+    hold(kind);
+  };
+  const now = serverNow(),
+    plan = sitting(hero, Number(minutes), now);
+  // What was begun stays on top, also on a day when the plan would leave it for another visit.
+  const held = plan.find((s) => s.kind === task) ?? agenda(hero, now).find((s) => s.kind === task);
+  const steps = held ? [held, ...plan.filter((s) => s.kind !== task)] : plan;
   return (
     <>
       <p className="settings__label">
@@ -27,7 +36,7 @@ export function WorldPlan({ hero, frame, self, track, open }: AdventureProps) {
         options={lengths.map((value) => ({ value, name: value + ' phút', content: value + ' phút' }))}
         value={minutes}
         onChange={(value) => {
-          remember('sitting', value);
+          carry(self.id, hero, { length: value }, send);
           choose(value);
         }}
       />
@@ -39,17 +48,26 @@ export function WorldPlan({ hero, frame, self, track, open }: AdventureProps) {
           pin = s.pin ?? (field ? near || 'ferry' : '');
         return (
           <section key={s.kind} className="world-recipe">
+            {s === held && <p className="settings__label">Đang làm</p>}
             <h3 className="display">{v(s.title)}</h3>
             <p>
-              {v(s.detail)} · khoảng {s.minutes} phút
+              {v(s.detail)}
+              {/* What is in hand may take longer than this sitting, and then its whole time does not belong here. */}
+              {s.minutes <= Number(minutes) && ' · khoảng ' + s.minutes + ' phút'}
             </p>
             <div className="world-row">
               {pin && (
-                <Button onClick={() => track(here ? pin : 'ferry')}>
+                <Button
+                  onClick={() => {
+                    take(s.kind);
+                    track(here ? pin : 'ferry');
+                  }}
+                >
                   {!here ? 'Ghim thuyền' : field ? 'Ghim bãi gần' : 'Ghim đường'}
                 </Button>
               )}
-              {s.page && <Button onClick={() => open(s.page!)}>Xem</Button>}
+              {s.page && <Button onClick={() => open(s.page!, s.tab)}>Xem</Button>}
+              {s === held && <Button onClick={() => take('')}>Để sau</Button>}
             </div>
           </section>
         );

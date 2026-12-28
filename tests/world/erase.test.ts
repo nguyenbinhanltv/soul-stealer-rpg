@@ -344,6 +344,54 @@ it.skipIf(!process.env.WORLD_TEST_DB)('keeps a guest who came back through an ea
     expect(await left()).toBe(0);
   }),
 );
+it.skipIf(!process.env.WORLD_TEST_DB)('leaves nothing of a guild member on the shelf and in the lists of the others', () =>
+  isolated(async (current, _reopen, db) => {
+    const name = 'Quỳnh Dao',
+      [a, b] = await company(current, db, [name, 'Bách'], 0);
+    const guild = (await b.call('guild:create:1:Miên Sơn')).view!.guild!;
+    await a.call('guild:apply:' + guild.id);
+    await b.call('guild:accept:' + a.id);
+    await b.call('guild:role:' + a.id + ':1');
+    await db.query("UPDATE world_hall SET state=jsonb_set(state,'{guilds,0,stage}','2')");
+    const { version } = await a.read();
+    await current().command(a.id, 'more', 'seed', version, (h) => {
+      h.ash = 500;
+      h.journey!.heritage!.display = 0;
+      return 'Chuẩn bị';
+    });
+    await a.call('guild:exhibit');
+    await a.call('guild:lamps:0');
+    await a.call('guild:take:0');
+    await a.call('guild:hours:me:4');
+    expect((await a.read()).ash).toBe(380);
+    expect((await b.read()).journey!.friends!.guild!.shown).toMatchObject([{ id: a.id, name }]);
+    // The result of a war where they came in as a substitute.
+    const detail = { members: [], subs: [{ side: 1, id: a.id, name }], lost: [a.id] };
+    await db.query('INSERT INTO world_match(id,detail) VALUES ($1,$2)', [randomUUID(), detail]);
+    await current().command(b.id, 'war', 'seed', (await b.read()).version, (h) => {
+      const others = [{ id: a.id, name }];
+      h.journey!.record!.last = [{ id: 'm', opponent: { id: 'x', name: 'Bách' }, others, at: 1, summary: 'Hòa' }];
+      return 'Trận cũ';
+    });
+    // Guilds are closed, so nobody could leave one.
+    Reflect.set(current(), 'flags', ['realm']);
+    await current().erase(a.id);
+    await due(db, a.id);
+    await soon(current()).maintain();
+    expect(await current().lookup(a.token)).toBeFalsy();
+    const { rows: tables } = await db.query('SELECT tablename FROM pg_tables WHERE schemaname=current_schema()');
+    for (const { tablename } of tables) {
+      const { rows } = await db.query(`SELECT t::text AS row FROM ${tablename} t WHERE t::text LIKE '%${name}%'`);
+      expect(rows, tablename).toEqual([]);
+    }
+    const { state } = (await db.query('SELECT state FROM world_hall')).rows[0],
+      hero = await b.read();
+    expect(state.guilds[0]).toMatchObject({ lights: 1, takers: [], members: [{ id: b.id }] });
+    expect(state.guilds[0].log[0].slice(13)).toBe(gone + ' treo đèn thứ 1 cho bang · −120 tro');
+    expect(hero.journey!.friends!.guild!.shown).toEqual([]);
+    expect(hero.journey!.record!.last[0].others).toEqual([{ id: a.id, name: gone }]);
+  }),
+);
 it.skipIf(!process.env.WORLD_TEST_DB)('erases nobody who could not have come back', () =>
   isolated(async (current, reopen, db) => {
     const [a] = await company(current, db, ['Thiều'], 0);

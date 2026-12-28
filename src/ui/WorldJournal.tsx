@@ -5,10 +5,12 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { canGreet, level, monstersPerCredit, type Hero } from '../world/build';
 import { finished } from '../world/deeds';
 import { eraseDays } from '../world/rules';
+import type { Frame } from '../world/protocol';
 import { progressHint } from '../world/route';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
-import { Confirm } from './parts/Confirm';
+import { Confirm, useAsk } from './parts/Confirm';
+import { Mark } from './parts/Mark';
 
 const unread = 'Chưa tải được nhật ký.';
 /** So many finished things are named after a trip. */
@@ -35,11 +37,13 @@ const tabs = [
 
 export function WorldJournal({
   hero,
+  frame,
   first,
   paths,
 }: {
   paths?: ReactNode;
   hero: Hero;
+  frame: Pick<Frame, 'combat' | 'dead'>;
   first: { hero: Hero; at: number } | null;
 }) {
   const v = voiceOf(hero),
@@ -50,7 +54,11 @@ export function WorldJournal({
   const [journal, read] = useState<Journal>();
   const [error, warn] = useState('');
   const [busy, wait] = useState(false);
-  const [confirm, ask] = useState('');
+  const [confirm, ask] = useAsk(frame, (id) => [
+    journal?.expires,
+    journal?.provider,
+    journal?.devices?.some((d) => d.id === id),
+  ]);
   const [code, show] = useState('');
   const [copied, copiedToClipboard] = useState(false);
   const [reload, refresh] = useState(0);
@@ -208,12 +216,12 @@ export function WorldJournal({
             )}
             {rank && start && start !== rank.title && (
               <p className="settings__label">
-                {v(start)} → {v(rank.title)}
+                {v(start)} <Mark of="next" says="lên" /> {v(rank.title)}
               </p>
             )}
             {done.length > 0 && (
               <p>
-                Đã xong · {v(done.slice(-named).join(' · '))}
+                Đã xong · {done.slice(-named).join(' · ')}
                 {done.length > named && ' · và ' + (done.length - named) + ' việc khác'}
               </p>
             )}
@@ -272,7 +280,11 @@ export function WorldJournal({
                     onConfirm={() => void action('revoke', d.id)}
                     onCancel={() => ask('')}
                   >
-                    <p>{d.current ? 'Lần sau đăng nhập lại bằng tài khoản này.' : 'Thiết bị này sẽ thoát ngay.'}</p>
+                    <p>
+                      {d.current
+                        ? 'Lần sau đăng nhập lại bằng tài khoản này.'
+                        : d.label + ', ' + clock.format(new Date(d.seen)) + ', sẽ thoát ngay.'}
+                    </p>
                   </Confirm>
                 ) : (
                   <Button disabled={busy} onClick={() => ask(d.id)}>
@@ -294,7 +306,6 @@ export function WorldJournal({
                 {confirm === 'link' ? (
                   <Confirm
                     label="Đăng nhập để liên kết"
-                    cancel="Quay lại"
                     busy={busy}
                     onConfirm={() => void action('link')}
                     onCancel={() => ask('')}
@@ -337,7 +348,6 @@ export function WorldJournal({
             {confirm === 'link' || confirm === 'erase' ? null : confirm ? (
               <Confirm
                 label={confirm === 'issue' ? 'Thay mã' : confirm === 'cancel' ? 'Xác nhận hủy' : 'Đã lưu mã, đăng xuất'}
-                cancel="Quay lại"
                 busy={busy}
                 onConfirm={() => void action(confirm)}
                 onCancel={() => ask('')}

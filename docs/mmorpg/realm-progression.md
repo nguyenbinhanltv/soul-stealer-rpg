@@ -118,13 +118,13 @@ Sau Nội Kình, cùng một lựa chọn tiếp tục có việc để học qu
 
 | Tới cảnh | Thử thách cá nhân | Lợi ích chỉ có khi tự làm |
 | --- | --- | --- |
-| IV · Nội Kình | Học một cách xử lý qua các bài ngắn ở bến và một lần áp dụng vào chuyến thật | Lưu sở trường đầu tiên vào một bộ nếu thỏa điều kiện. Có thể tập thử các môn còn lại |
-| V · Hóa Kình | Qua cùng bãi một lần có sở trường và một lần tự bỏ nó. Không cần dùng thêm loại vũ khí nào | Mở so sánh hai lần trong Nhật ký, thấy thời gian và số lần trúng đòn qua trọn một bãi, tức 4 quái hạ bằng tay. Giữ lượt nhanh nhất theo bãi và sở trường |
-| VI · Ngự Khí | Tự chọn một tình huống cho sở trường, thử sai rồi sửa ở hình nhân | Ghi điều kiện ưa dùng vào bài riêng. Khi mở lại bài, hình nhân dựng đúng thế đã lưu. Không tự tung chiêu trong thế giới |
-| VII · Minh Tâm | Chọn ngăn một đòn nhắm vào người khác hoặc tự mở lối trước. Có người đưa đò làm bạn tập | Đổi góc kể của bài. Người từng được giúp trở lại chỉ một cách xử lý khác. Không ghi đè lời hẹn chính |
-| VIII · Thông Huyền | Đem một chiêu từ đường rộng sang cầu hẹp, hoàn thành lại bằng quy tắc ngược | Mở một biến thể thay thế của chính sở trường đó. Tại lò chọn một trong hai cách, không hưởng cả hai |
+| IV · Nội Kình | Học một cách xử lý qua các bài ngắn ở bến, bằng đòn thật với bộ mượn hoặc từng bước. Sau đó mang sở trường đi thử trên bộ đang dùng, dùng đúng một lần ngoài đường hoặc dọn trọn một bãi bằng tay | Lưu sở trường đầu tiên vào một bộ nếu thỏa điều kiện. Có thể tập thử các môn còn lại |
+| V · Hóa Kình | Qua cùng bãi một lần có sở trường và một lần tự bỏ nó. Không cần dùng thêm loại vũ khí nào | Mở so sánh hai lần trong Nhật ký, thấy thời gian và số lần trúng đòn qua trọn một bãi, tức 4 quái hạ bằng tay. Giữ lượt nhanh nhất theo bãi và sở trường. Bài Đưa đèn qua trúc cũng có hai dòng, khi dùng sở trường và khi để trống |
+| VI · Ngự Khí | Tự chọn một tình huống cho sở trường, thử sai rồi sửa ở hình nhân | Ghi điều kiện ưa dùng vào bài riêng. Nút Dựng lại mở đúng thế đã lưu bằng bộ mượn và đòn thật. Không tự tung chiêu trong thế giới |
+| VII · Minh Tâm | Chọn ngăn một đòn nhắm vào người khác hoặc tự mở lối trước. Có người đưa đò làm bạn tập | Đổi góc kể của bài. Người từng được giúp trở lại chỉ một cách xử lý khác, sau một chuyến săn. Không ghi đè lời hẹn chính |
+| VIII · Thông Huyền | Đem một chiêu từ đường rộng sang cầu hẹp, hoàn thành lại bằng quy tắc ngược | Mở một biến thể thay thế của chính sở trường đó. Có thể tập từng bước thay cho đánh trên cầu. Tại lò chọn một trong hai cách, không hưởng cả hai |
 | IX · Tông Sư | Tự vượt bằng bộ mượn, chọn một gợi ý và cho người hoặc NPC giải bằng cách khác | Truyền được một thế. Người học có thể nhận bài sớm, chỉ người đạt Tông Sư mới đứng tên dạy |
-| X · Quy Chân | Giải một tuyến cũ trong ba hoàn cảnh, dùng lại động tác từng học buổi đầu | Ghép ba thế thành bài, giữ bản thân đã dùng và bản học trò trả lời. Không chiếm thêm bộ kiếm đang mặc |
+| X · Quy Chân | Giải một tuyến cũ trong ba hoàn cảnh, dùng lại động tác từng học buổi đầu | Ghép ba thế thành bài theo thứ tự tự chọn, giữ bản nhanh nhất của mỗi thứ tự và lời đáp gần nhất của học trò. Học trò rút bài hoặc chặn thì lời đáp được xóa. Không chiếm thêm bộ kiếm đang mặc |
 
 **Biến thể ở Thông Huyền.** Tá Lực có thể đổi từ nhát hẹp lái theo hướng sang nhát quét rộng cố định theo hướng lúc đỡ, mất quyền xoay sau đó. Truy Ảnh có thể đổi từ gom hai kiếm vào kẻ vừa ra đòn sang giữ kiếm I ở đích gần, kiếm II hướng tới kẻ vừa ra đòn nếu hai đích khác nhau và đủ điều kiện chia. Trấn Lộ có thể đổi từ giữ chân cọc sang canh một đầu của lối đi. Khi đặt dấu, người chơi chọn đầu bắc hoặc đầu nam, dấu nằm cách cọc 4 m về phía ấy và không đổi được khi đang giao chiến. Tá Lực cần Đột phá II mới có nhát đâm 4 m và vòng quét trọn. Chưa có thì nhát lái giữ tầm 3 m, biến thể giữ cung quét thường. Tất cả dùng cùng số lần đánh, tầm, sát thương và hồi chiêu. Thiếu điều kiện chia thì trả về cách gom gốc. Các biến thể phải qua lại phép thử bốn hoàn cảnh ở phần sau.
 
@@ -133,7 +133,7 @@ Sau Nội Kình, cùng một lựa chọn tiếp tục có việc để học qu
 
 Ba bộ minh họa cho **Hóa Kình · Trung kỳ** sau khi đã học các nhánh tự chọn. Người chơi có thể để trống sở trường và dùng đúng luật chiến đấu hiện tại. Các cách mới dưới đây là mẫu để thử sau R1.
 
-**Bài chung** · Đưa đèn qua Bãi trúc 6 trong khi một Thạch quỷ và hai quái thường chắn đường. Người chơi chọn giữ vị trí, chọn mục tiêu, hoặc chuẩn bị đường đón địch. Cùng điều kiện thành công là đèn tới đích. Không xếp hạng theo số quái hạ.
+**Bài chung** · Đưa đèn qua Bãi trúc 6 trong khi một Thạch quỷ và hai quái thường chắn đường. Người chơi chọn giữ vị trí, chọn mục tiêu, hoặc chuẩn bị đường đón địch. Cùng điều kiện thành công là đèn tới đích. Không xếp hạng theo số quái hạ. Bài diễn trong cảnh riêng, máu quái gấp đôi ngoài bãi để kịp dùng sở trường, người đưa đèn dừng khi bị chắn. Kết quả ghi theo từng môn gồm thời gian, số lần trúng và đèn có tới nơi không, không có thưởng.
 
 | Bộ và sở trường | Quyết định trong khoảnh khắc giao chiến | Giá phải trả | Điều người chơi học được |
 | --- | --- | --- | --- |

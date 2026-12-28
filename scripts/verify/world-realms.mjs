@@ -99,7 +99,7 @@ try {
   await other.shot('realm-saved');
   await other.page.keyboard.press('Escape');
   if (!(await other.page.locator('.world-panel').isVisible())) await other.page.locator('.rank__name').click();
-  await other.page.getByText('Khai Khiếu · Viên mãn → Tụ Nguyên · Sơ kỳ', { exact: true }).waitFor({timeout: 6000});
+  await other.page.getByText('Khai Khiếu · Viên mãn Tụ Nguyên · Sơ kỳ', { exact: true }).waitFor({ timeout: 6000 });
   await wait(600); // Wait for the same menu fade as the journal visible to the player.
   await other.shot('realm-journal');
   assert.equal(other.hero.xp, 12315);

@@ -1,0 +1,574 @@
+/** The open world for whoever plays it another way: with keys of his own, with a gamepad, with less motion. And what
+ * may stand in front of the warning of Thạch Vệ. HK_PARTS picks some of `keys`, `pad`, `calm` and `warning`. */
+import assert from 'node:assert/strict';
+import { setTimeout as wait } from 'node:timers/promises';
+import { approved, launch, watched } from './world-browser.mjs';
+import { until } from './world-fixture.mjs';
+import { read } from './world-bots.mjs';
+import { key } from '../../src/world/protocol.ts';
+import { offset, places } from '../../src/world/shore.ts';
+
+const f = await launch({ features: 'all' }),
+  players = [];
+/** The parts share one connection to the database, and that takes one question at a time. */
+let queue = Promise.resolve();
+const inTurn = (job) => (queue = queue.then(job, job));
+const quests = ['shrine', 'bridge', 'bamboo', 'gate', 'ferry', 'lake'];
+const create = (name, place, change = {}) =>
+  inTurn(async () => {
+    const guest = await f.server.create(name, place, quests);
+    const strong = { xp: 60000, ash: 4000, linked: true, rootKnown: true, ...change };
+    await f.db.connection.query('UPDATE world_character SET hero=hero || $1::jsonb WHERE id=$2', [strong, guest.id]);
+    return guest;
+  });
+/** What the page asks the server for, and what the server lets him do. */
+const heard = (page, to) =>
+  page.on('websocket', (ws) =>
+    ws.on('framesent', ({ payload }) => {
+      const sent = JSON.parse(payload);
+      if (sent.op === 'input') to.push(sent.data);
+    }),
+  );
+async function enter(guest, { prepare, ...options } = {}) {
+  const sent = [];
+  const p = await f.play(guest, {
+    ...options,
+    prepare: async (page) => {
+      heard(page, sent);
+      await watched(page);
+      await prepare?.(page);
+    },
+  });
+  p.sent = sent;
+  p.panel = p.page.locator('.world-panel');
+  p.page.setDefaultTimeout(8000);
+  players.push(p);
+  return p;
+}
+const names = (name) => ({ name, exact: true });
+const gone = (panel) => panel.waitFor({ state: 'detached', timeout: 4000 });
+const titled = (p, title) => p.panel.locator('.menu__title').getByText(title, { exact: true }).waitFor();
+/** Everything a swordsman can do with one button, by what the server or the page makes of it. */
+const moves = (p) => ({
+  slash: () => /^(slash_|guard)/.test(p.self.anim),
+  dash: () => p.frame.dash > 0,
+});
+
+const parts = {
+  /** Chosen in the settings of the lake game, which are the same here, and played with in the open world. */
+  async keys() {
+    const guest = await create('Khải Phím', { x: places.dummy.x, z: places.dummy.z + 1.5 });
+    const p = await enter(guest, { lobby: true, width: 1100, height: 680 });
+    const { page, panel, sent } = p;
+    await page.locator('.title__tools').getByRole('button', names('Settings')).click();
+    const list = page.locator('.keys__one');
+    const choose = async (name, code) => {
+      await list.filter({ hasText: new RegExp('^' + name) }).click();
+      await page.keyboard.press(code);
+      await page.locator('.keys__ask').waitFor({ state: 'detached' });
+    };
+    await choose('Slash', 'KeyH');
+    await choose('Forward', 'KeyT');
+    await choose('Dash', 'KeyG');
+    await choose('Blade wheel', 'KeyZ');
+    // This one is taken, so the two change places.
+    await choose('Volley', 'KeyF');
+    await page.getByText('Auto-slash on, off is on E now.').waitFor();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', names('Open world')).click();
+    await page.locator('form .button--primary').click();
+    const arrived = async () => {
+      await page.locator('.world .vitals').waitFor();
+      await until(() => p.self && p.frame, 'No controlled actor');
+    };
+    await arrived();
+    const hints = () => page.locator('.arsenal').innerText();
+    const told = async () => {
+      const said = (await hints()).replace(/\s+/g, ' ');
+      for (const [word, letter] of [['Lướt', 'G'], ['Phi kiếm', 'F'], ['Chém / Đỡ', 'H']])
+        assert(said.includes(letter + ' ' + word) || said.includes(word + ' ' + letter), word + ' in ' + said);
+    };
+    /** What this key asks the server for within half a second. */
+    const press = async (code) => {
+      sent.length = 0;
+      await page.keyboard.press(code, { delay: 60 });
+      await wait(500);
+      return sent.reduce((all, { keys }) => all | keys, 0);
+    };
+    /** How far north holding it leads. */
+    const walk = async (code) => {
+      const { z } = p.self;
+      await page.keyboard.down(code);
+      await wait(450);
+      await page.keyboard.up(code);
+      await wait(250);
+      return z - p.self.z;
+    };
+    const play = async () => {
+      await told();
+      const { auto } = p.frame;
+      assert.equal(await press('KeyE'), key.auto, 'The key that changed places does nothing');
+      await until(() => p.frame.auto !== auto, 'The automatic cut did not switch');
+      // From here on only his own cuts are seen.
+      if (p.frame.auto) {
+        await press('KeyE');
+        await until(() => !p.frame.auto, 'The automatic cut goes on');
+      }
+      for (const [name, own, old] of [['slash', 'KeyH', 'KeyJ'], ['dash', 'KeyG', 'Space'], ['cast', 'KeyF', 'KeyK']]) {
+        // The second key of the volley stays where it is. The first of each other action is free now.
+        if (name !== 'cast') assert.equal(await press(old), 0, old + ' still means ' + name);
+        const acted = moves(p)[name];
+        let seen = false;
+        const watch = acted && setInterval(() => (seen ||= acted()), 5);
+        const asked = await press(own);
+        clearInterval(watch);
+        assert.equal(asked, key[name], own + ' does not mean ' + name);
+        if (acted) assert(seen, own + ' reaches the server, but he does not ' + name);
+        await wait(900);
+      }
+      assert(Math.abs(await walk('KeyW')) < 0.05, 'W still leads forward');
+      assert((await walk('KeyT')) > 1, 'T does not lead forward');
+      assert((await walk('KeyS')) < -1, 'S does not lead back');
+      assert((await walk('ArrowUp')) > 1, 'The second key of an action is lost');
+      assert((await walk('ArrowDown')) < -1);
+      await page.keyboard.press('KeyR');
+      await wait(300);
+      assert.equal(await panel.count(), 0, 'R still opens the map');
+      await page.keyboard.press('KeyZ');
+      await titled(p, 'Bến Đèn');
+      await page.keyboard.press('Escape');
+      await gone(panel);
+    };
+    await play();
+    await p.shot('access-keys-1100');
+    // The list of controls names the same keys.
+    await page.keyboard.press('Escape');
+    await titled(p, 'Thế giới mở');
+    const rows = await panel.locator('.controls__row').evaluateAll((all) =>
+      Object.fromEntries(
+        all.map((row) => [
+          row.querySelector('dt').textContent,
+          [...row.querySelectorAll('kbd')].map((k) => k.textContent),
+        ]),
+      ),
+    );
+    assert.deepEqual(rows['Di chuyển'].slice(0, 4), ['T', 'A', 'S', 'D']);
+    const first = ['Chém và đỡ', 'Lướt', 'Bản đồ', 'Tự chém'].map((name) => rows[name][0]);
+    assert.deepEqual(first, ['H', 'G', 'Z', 'E']);
+    await wait(450);
+    await p.shot('access-controls-1100');
+    await page.reload();
+    await page.locator('form .button--primary').click();
+    await arrived();
+    await play();
+    console.log('Keys chosen in the settings act in the open world, the old ones do not, also after a reload');
+  },
+
+  /** A gamepad reaches what the keys and the glass reach, and tells its own buttons. */
+  async pad() {
+    const guest = await create('Khải Tay', { x: places.dummy.x, z: places.dummy.z + 1.5 });
+    const p = await enter(guest, { width: 844, height: 390, prepare: gamepad });
+    const { page, panel, sent } = p;
+    const button = {
+      ...{ south: 0, east: 1, west: 2, north: 3, l1: 4, r1: 5, l2: 6, start: 9, r3: 11 },
+      ...{ up: 12, down: 13, left: 14, right: 15 },
+    };
+    const hold = (name, on) =>
+      page.evaluate(([i, on]) => Object.assign(window.pad.buttons[i], { pressed: on, value: +on }), [button[name], on]);
+    const press = async (name, after = 420) => {
+      await hold(name, true);
+      await wait(90);
+      await hold(name, false);
+      await wait(after);
+    };
+    const lean = (x, z) => page.evaluate((to) => window.pad.axes.splice(0, 2, ...to), [x, z]);
+    const asks = async (name) => {
+      sent.length = 0;
+      await press(name);
+      return sent.reduce((all, { keys }) => all | keys, 0);
+    };
+    if (p.frame.auto) assert.equal(await asks('r3'), key.auto);
+    await until(() => !p.frame.auto, 'The automatic cut goes on');
+    assert.equal(await page.locator('.ui.world').getAttribute('data-pad'), 'xbox');
+    const { x } = p.self;
+    await lean(1, 0);
+    await wait(500);
+    await lean(0, 0);
+    await until(() => p.self.x - x > 1, 'The stick does not lead', 1000);
+    for (const [name, move] of [['west', 'slash'], ['south', 'dash'], ['r1', 'cast']]) {
+      const acted = moves(p)[move];
+      let seen = !acted;
+      const watch = setInterval(() => (seen ||= acted()), 5);
+      assert.equal(await asks(name), key[move], name + ' does not mean ' + move);
+      clearInterval(watch);
+      assert(seen, name + ' reaches the server, but he does not ' + move);
+      await wait(700);
+    }
+    const pages = { north: 'Bến Đèn', l1: 'Kiếm phổ', l2: 'Đồng hành', start: 'Thế giới mở' };
+    for (const [name, title] of Object.entries(pages)) {
+      await press(name, 200);
+      await titled(p, title);
+      await wait(450);
+      await press('east');
+      await gone(panel);
+    }
+    await p.shot('access-pad-844');
+    // By the cross to the settings, another colour for the warnings, and all the way out again.
+    const on = () => page.evaluate(() => document.activeElement?.textContent.trim());
+    const walkTo = async (step, words, most = 40) => {
+      for (let i = 0; i < most && !words.includes(await on()); i++) await press(step, 60);
+      assert(words.includes(await on()), step + ' never comes to ' + words.join(' or ') + ', but to ' + (await on()));
+    };
+    await press('start');
+    await titled(p, 'Thế giới mở');
+    await walkTo('down', ['Cài đặt', 'Riêng tư', 'Về sân hồ']);
+    await walkTo('left', ['Cài đặt'], 4);
+    await press('south');
+    await titled(p, 'Cài đặt');
+    const warned = () => page.locator('.ui.world').getAttribute('data-warning');
+    assert.equal(await warned(), 'vermilion');
+    await walkTo('down', ['Đỏ', 'Vàng']);
+    await walkTo('right', ['Vàng'], 3);
+    await press('south');
+    assert.equal(await warned(), 'yellow', 'The gamepad changes no setting');
+    await p.shot('access-pad-settings-844');
+    await press('east');
+    await titled(p, 'Thế giới mở');
+    await press('east');
+    await gone(panel);
+    // At the dummy the same button does what stands above it.
+    await until(
+      async () => {
+        const [dx, dz] = [places.dummy.x - p.self.x, places.dummy.z + 1.5 - p.self.z],
+          far = Math.hypot(dx, dz);
+        await lean(...(far > 0.6 ? [dx / far, dz / far] : [0, 0]));
+        return far <= 0.6;
+      },
+      'The stick does not lead back',
+      8000,
+      40,
+    );
+    await press('east', 200);
+    await panel.waitFor();
+    assert.equal(await panel.count(), 1, 'Nothing opens at the dummy');
+    await wait(450);
+    await press('east');
+    await gone(panel);
+    // Back on the keyboard, the page tells keys again.
+    await page.keyboard.press('KeyM');
+    await until(async () => (await page.locator('.ui.world').getAttribute('data-pad')) === null, 'Still a gamepad');
+    console.log('A gamepad walks, cuts, dashes, throws, opens each page, changes a setting and comes back');
+  },
+
+  /** Whoever asked for less motion: words and pages fade in where they stand. */
+  async calm() {
+    const guest = await create('Khải Tĩnh', offset(places.boss, 1.2, 3.5), { xp: 219315 });
+    const p = await enter(guest, {
+      width: 844,
+      height: 390,
+      prepare: async (page) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.addInitScript(moving);
+      },
+    });
+    const { page, panel } = p;
+    assert(await page.evaluate(() => window.__HON_KIEM__.world.calm.matches), 'The picture did not hear of it');
+    for (const code of ['KeyR', 'KeyQ', 'KeyX', 'Escape']) {
+      await page.keyboard.press(code);
+      await panel.waitFor();
+      await wait(350);
+      await page.keyboard.press('Escape');
+      await gone(panel);
+    }
+    await page.keyboard.press('KeyJ');
+    await page.keyboard.press('Space');
+    await page.keyboard.press('KeyE');
+    await wait(700);
+    const { moved, seen } = await page.evaluate(() => window.motions);
+    assert(seen.length > 2, 'The counter sees no animation at all');
+    assert.deepEqual(moved, [], 'These still move');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    assert.equal(await page.evaluate(() => window.__HON_KIEM__.world.calm.matches), false);
+    console.log('With less motion ' + seen.length + ' kinds of fading and nothing that moves: ' + seen.join(', '));
+  },
+
+  /** What is told in a fight stays off the swordsman and off the ground that is about to be hit. */
+  async warning() {
+    const at = (angle) => offset(places.boss, angle, 3.6);
+    const strong = { xp: 219315 };
+    const small = await enter(await create('Khải Chạm', at(0), strong), {
+      ...{ touch: true, width: 844, height: 390, prepare: (page) => page.addInitScript(covering) },
+    });
+    const large = await enter(await create('Khải Bàn', at(0.9), strong), {
+      ...{ width: 1100, height: 680 },
+      // He asked for less motion, and what a fight tells holds to that as well.
+      prepare: async (page) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.addInitScript(moving);
+        await page.addInitScript(covering);
+      },
+    });
+    await small.page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+    // The longest name there is room for, so his words are the longest that a party can send.
+    const mate = await f.server.connect(await create('Nguyễn Thượng Uyển', at(-0.9), strong), read);
+    for (const p of [small, large]) {
+      mate.act('team:invite-' + p.me);
+      await until(() => p.team?.invite, 'No invitation');
+      await p.page.keyboard.press('KeyX');
+      await p.panel.getByRole('button', names('Đồng ý')).click();
+      await until(() => p.team?.members.length > 1, 'No party');
+      await p.page.keyboard.press('Escape');
+      await gone(p.panel);
+    }
+    await large.page.keyboard.press('KeyC');
+    // Where there is more to do than this, the key opens a list.
+    const boss = (p) => [...p.slots.values()].find((m) => m.kind === 'warden');
+    await until(async () => boss(large) || (await large.panel.count()), 'The key does nothing at Thạch Vệ');
+    if (!boss(large)) await large.panel.getByRole('button', names('Gọi Thạch Vệ')).click();
+    await until(() => boss(large) && boss(small), 'Thạch Vệ does not come');
+    let over = false,
+      quiet = false,
+      called = 0;
+    // Each of them turns the blows aside by himself, or the page would tell of his death instead.
+    const guard = async (p) => {
+      while (!over) {
+        await wait(7);
+        const left = (boss(p)?.warn ?? 0) - p.frame.tick;
+        // A note stands for 3.5 seconds. The same words sent sooner do not bring it back.
+        if (!quiet && left > 25 && performance.now() - called > 3700) {
+          called = performance.now();
+          mate.act('team:Nguy hiểm');
+        }
+        if (left <= 3 || left > 8) continue;
+        await p.page.keyboard.press('KeyJ');
+        await wait(420);
+      }
+    };
+    const guards = [small, large].map(guard);
+    const table = [];
+    const measure = async (p, sizes) => {
+      const walk = walker(p);
+      for (const [side, turn] of [['south', 0], ['east', Math.PI / 2], ['north', Math.PI], ['west', -Math.PI / 2]]) {
+        for (let near = false; !near; await wait(60)) {
+          const m = boss(p),
+            way = Math.atan2(p.self.x - m.x, p.self.z - m.z),
+            left = Math.atan2(Math.sin(turn - way), Math.cos(turn - way));
+          near = Math.abs(left) < 0.3;
+          await walk(near ? p.self : offset(m, way + Math.max(-0.7, Math.min(0.7, left)), 3.6), 0.4);
+        }
+        for (const [width, height] of sizes) {
+          await p.page.setViewportSize({ width, height });
+          await wait(500);
+          await p.page.evaluate(() => window.fresh());
+          await p.page.waitForFunction(() => window.cover.frames >= 20, null, { timeout: 30000 });
+          await p.page.waitForFunction(() => window.cover.now, null, { timeout: 30000 });
+          await p.shot('access-warning-' + side + '-' + width);
+          const { now, ...c } = await p.page.evaluate(() => window.cover);
+          table.push({ side, size: width + 'x' + height, ...c, clash: c.clash.join(' · ') });
+        }
+      }
+    };
+    try {
+      const wide = ([w]) => w > 1000;
+      await Promise.all([
+        measure(small, approved.filter((s) => !wide(s))),
+        measure(large, approved.filter(wide)),
+      ]);
+      // A mark that is reached in the middle of a warning waits until the blow has fallen.
+      quiet = true;
+      const { page } = large;
+      const reach = (xp) => ({ op: 'hero', hero: { ...large.hero, xp }, message: '+2 tu vi' });
+      await page.evaluate((m) => window.feed(m), reach(179));
+      await wait(300);
+      await until(() => page.evaluate(() => !document.querySelector('.world .note')), 'The notes never end');
+      await page.evaluate((m) => ([window.told, window.due] = [[], m]), reach(181));
+      await until(() => page.evaluate(() => 'warned' in (window.told[0] ?? {})), 'The mark was never told', 6000);
+      const [first] = await page.evaluate(() => window.told);
+      assert.match(first.text, /^Đã tới /);
+      assert.equal(first.warned, false, 'The mark was told in the middle of the warning');
+      await wait(300);
+      await large.shot('access-mark-1440');
+    } finally {
+      console.table(table);
+      over = true;
+      await Promise.all(guards);
+      mate.ws.terminate();
+    }
+    assert.equal(table.length, 4 * approved.length);
+    for (const { side, size, ...c } of table) {
+      const where = ' at ' + size + ', he stands ' + side;
+      assert.equal(c.hero, 0, 'The note covers the swordsman' + where);
+      assert.equal(c.clash, '', 'One thing lies over another' + where);
+      // The ground that is hit takes most of a small screen, so words may stand on it, but nothing that hides it.
+      assert.equal(c.box, false, 'The note hides what is under it' + where);
+      assert(c.share <= mostWords, 'The note stands on ' + c.share + '% of the marked ground' + where);
+    }
+    const { moved } = await large.page.evaluate(() => window.motions);
+    assert.deepEqual(moved, [], 'These still move in a fight');
+    const share = Math.max(...table.map((c) => c.share));
+    console.log(
+      'In ' + table.length + ' warnings of Thạch Vệ no note lies on him, on another part of the screen or, with a ' +
+        'ground of its own, on the marked ground. Letters stand on at most ' + share + '% of that. And a mark waits',
+    );
+  },
+};
+
+/** So much of the marked ground, in hundredths, may have letters on it. On the smallest phones it was up to 25. */
+const mostWords = 30;
+/** Holds the keys that lead there, and none once he is as near as this. */
+function walker(p) {
+  let held = [];
+  return async (to, stop) => {
+    const [x, z] = [to.x - p.self.x, to.z - p.self.z];
+    const way = [x > 0.3 && 'KeyD', x < -0.3 && 'KeyA', z > 0.3 && 'KeyS', z < -0.3 && 'KeyW'];
+    const keys = Math.hypot(x, z) > stop ? way.filter(Boolean) : [];
+    for (const k of held.filter((k) => !keys.includes(k))) await p.page.keyboard.up(k);
+    for (const k of keys.filter((k) => !held.includes(k))) await p.page.keyboard.down(k);
+    held = keys;
+  };
+}
+/** A gamepad that lies still until the test moves it, as in world-hunt.mjs. */
+const gamepad = (page) =>
+  page.addInitScript(() => {
+    window.pad = {
+      index: 0,
+      id: 'Xbox Controller',
+      mapping: 'standard',
+      connected: true,
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+    };
+    Object.defineProperty(navigator, 'getGamepads', { value: () => [window.pad] });
+  });
+/** Runs in the page: every animation there was, and those that move or turn something. */
+function moving() {
+  window.motions = { seen: [], moved: [] };
+  const still = ['offset', 'computedOffset', 'easing', 'composite', 'opacity', 'visibility', 'color'];
+  // A gauge that fills up tells a number, and stays where it is.
+  const gauge = /__(fill|trail)$/;
+  const look = () => {
+    for (const a of document.getAnimations()) {
+      const name = a.animationName ?? a.transitionProperty ?? 'script';
+      const at = a.effect.target?.className?.baseVal ?? a.effect.target?.className;
+      const label = name + ' of ' + String(at).split(' ')[0];
+      const { seen, moved } = window.motions;
+      if (seen.includes(label)) continue;
+      seen.push(label);
+      if (gauge.test(label)) continue;
+      if (a.effect.getKeyframes().some((k) => Object.keys(k).some((p) => !still.includes(p)))) moved.push(label);
+    }
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}
+/** Runs in the page. In every picture in which Thạch Vệ warns and a note stands: how much of either lies under it. */
+function covering() {
+  const area = (points) =>
+    Math.abs(points.reduce((sum, [x, y], i) => {
+      const [u, v] = points[(i + 1) % points.length];
+      return sum + x * v - u * y;
+    }, 0)) / 2;
+  /** The part of this shape that lies in the box. */
+  const cut = (points, { left, top, right, bottom }) => {
+    for (const [axis, edge, sign] of [[0, left, 1], [0, right, -1], [1, top, 1], [1, bottom, -1]]) {
+      const inside = (p) => (p[axis] - edge) * sign >= 0;
+      points = points.flatMap((p, i) => {
+        const q = points[(i + 1) % points.length],
+          k = (edge - p[axis]) / (q[axis] - p[axis]);
+        const cross = [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k];
+        return [...(inside(p) ? [p] : []), ...(inside(p) !== inside(q) ? [cross] : [])];
+      });
+      if (!points.length) return 0;
+    }
+    return area(points);
+  };
+  const Native = window.WebSocket;
+  window.WebSocket = class extends Native {
+    set onmessage(handler) {
+      super.onmessage = handler;
+      if (this.url.includes('/world/live')) window.feed = (m) => handler.call(this, { data: JSON.stringify(m) });
+    }
+  };
+  const parts =
+    '.hud__status, .boss, .quick, .note, .vitals, .fan ol, .world-actions button, .touch__buttons, .rotate-tip';
+  const clashes = () => {
+    const all = [...document.querySelectorAll('.world :is(' + parts + ')')].map((e) => [
+      e.className.split(' ')[0] || e.tagName,
+      e.getBoundingClientRect(),
+    ]);
+    return all.flatMap(([a, x], i) =>
+      all.slice(i + 1).flatMap(([b, y]) => {
+        const w = Math.min(x.right, y.right) - Math.max(x.left, y.left),
+          h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
+        return w > 3 && h > 3 ? [a + ' × ' + b + ' ' + Math.round(w) + '×' + Math.round(h)] : [];
+      }),
+    );
+  };
+  window.told = [];
+  window.fresh = () =>
+    (window.cover = { frames: 0, ground: 0, share: 0, hero: 0, note: '', box: false, clash: [], now: false });
+  window.fresh();
+  const look = () => {
+    requestAnimationFrame(look);
+    const world = window.__HON_KIEM__?.world,
+      note = document.querySelector('.world .hud .note'),
+      cover = window.cover;
+    cover.now = false;
+    const threat = world?.threats.list.find((t) => t.shape === 'sector' && t.radius === 5);
+    if (window.due && threat && threat.time > threat.duration * 0.2 && threat.time < threat.duration * 0.6) {
+      window.feed(window.due);
+      window.due = undefined;
+    }
+    // The page hears of the end one picture before the ground is wiped, so a new note is judged by the picture after.
+    const last = window.told.at(-1);
+    if (last && last.warned === undefined) last.warned = !!threat;
+    if (note && last?.text !== note.textContent) window.told.push({ text: note.textContent });
+    if (!threat || !note || getComputedStyle(note).opacity < 0.5) return;
+    const box = note.getBoundingClientRect(),
+      at = (x, z, y = 0.05) => world.project({ x, z }, y);
+    const rim = Array.from({ length: 41 }, (_, i) => {
+      const turn = threat.facing + threat.halfAngle * (i / 20 - 1);
+      return at(threat.x + Math.sin(turn) * threat.radius, threat.z + Math.cos(turn) * threat.radius);
+    });
+    const ground = [at(threat.x, threat.z), ...rim];
+    const { x, z } = world.predicted;
+    const [[left, feet], [right], [, head]] = [at(x - 0.5, z), at(x + 0.5, z), at(x, z, 2)];
+    const hero = [[left, head], [right, head], [right, feet], [left, feet]];
+    cover.now = threat.time < threat.duration * 0.6;
+    cover.frames++;
+    cover.note = [box.left, box.top, box.width, box.height].map(Math.round).join(' ');
+    cover.ground = Math.max(cover.ground, Math.round(cut(ground, box)));
+    cover.share = Math.max(cover.share, Math.round((cut(ground, box) / area(ground)) * 1000) / 10);
+    cover.hero = Math.max(cover.hero, Math.round(cut(hero, box)));
+    const { backgroundImage, backgroundColor } = getComputedStyle(note);
+    cover.box ||= backgroundImage !== 'none' || backgroundColor !== 'rgba(0, 0, 0, 0)';
+    for (const c of clashes()) if (!cover.clash.includes(c)) cover.clash.push(c);
+  };
+  requestAnimationFrame(look);
+}
+
+const chosen = process.env.HK_PARTS?.split(',') ?? Object.keys(parts);
+const started = performance.now();
+try {
+  const failed = [];
+  await Promise.all(
+    chosen.map(async (name) => {
+      try {
+        await parts[name]();
+        console.log('Done with ' + name + ' after ' + Math.round((performance.now() - started) / 1000) + ' s');
+      } catch (e) {
+        failed.push(name);
+        console.error('Part ' + name + ' failed', e);
+      }
+    }),
+  );
+  if (failed.length)
+    for (const p of players) {
+      if (p.page.isClosed()) continue;
+      console.log(p.hero?.name, p.messages.slice(-4), p.self);
+      await p.shot('access-stopped-' + players.indexOf(p)).catch(() => {});
+    }
+  assert.deepEqual(failed, []);
+} finally {
+  await f.stop();
+}

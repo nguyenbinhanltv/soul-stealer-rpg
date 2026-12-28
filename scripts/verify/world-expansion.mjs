@@ -15,8 +15,12 @@ const checks = [
   'war',
   'market',
   'teaching',
+  'arts',
+  'depth',
   'heritage',
+  'looks',
   'pages',
+  'access',
   'compare',
 ];
 const failed = [];

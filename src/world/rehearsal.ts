@@ -93,7 +93,7 @@ export class Rehearsal {
   private frame(): Frame {
     const { zone, me: p } = this,
       { t } = zone,
-      actors = [...zone.people.values(), ...zone.mobs.values()].map(pack);
+      actors = [...zone.people.values(), ...zone.mobs.values()].map((a) => pack(a));
     // Everybody on the stage is worth looking at.
     const events = zone.effectsFor(p).map(({ remote, ...e }) => (remote && !this.stage ? { ...e, remote } : e));
     zone.events.length = 0;

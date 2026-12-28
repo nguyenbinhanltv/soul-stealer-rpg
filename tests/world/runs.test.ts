@@ -8,17 +8,21 @@ import { freshHero, recipes, type Family, type Hero } from '../../src/world/buil
 import { features, unlock } from '../../src/world/journey';
 import {
   court,
+  covers,
   expeditions,
+  omens,
   passage,
   again,
   spoils,
   ticketFor,
   vowed,
   type Dungeon,
+  type Ground,
   type Passage,
   type Ticket,
 } from '../../src/world/runs';
-import { distance, offset, origin, type Point } from '../../src/world/shore';
+import { distance, offset, origin, toward, type Point } from '../../src/world/shore';
+import { threatened } from '../../src/world/telegraph';
 import { HZ, key, type Frame, type Input } from '../../src/world/protocol';
 import type { Fighter } from '../../src/world/hits';
 import { Encounter } from '../../server/world/encounter';
@@ -55,6 +59,16 @@ const spec = (stage: number, members = ['a'], hard = false): Ticket => ({
   members,
   expires: Date.now() + 86400000,
 });
+const turns = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6, 2, -2, 2.5, -2.5, Math.PI];
+/** Where to stand beside the goal, clear of the signs of the bell and of its fire. Nothing while the place is good. */
+function footing(ground: Ground[], p: Point, goal: Point, beside: number, t: number) {
+  const hot = (q: Point) => ground.some((g) => g.blow && (t < g.lands || g.kind === 'fire') && covers(g, q, 0.3)),
+    way = toward(goal, p),
+    far = distance(p, goal) > beside + 0.1;
+  if (!hot(p) && (!far || !hot(offset(goal, way, beside)))) return far ? goal : undefined;
+  const spots = turns.map((turn) => offset(goal, way + turn, beside));
+  return spots.find((q) => !hot(q)) ?? (hot(p) ? offset(p, way, 3) : undefined);
+}
 /** What a careful player presses on this tick: solve the marks, guard every blow, then strike the open core. */
 function hands(r: Encounter, p: Fighter, i: number): Input {
   const v = r.view(),
@@ -67,13 +81,14 @@ function hands(r: Encounter, p: Fighter, i: number): Input {
     if (next.length) source = next[stage === 1 || stage === 3 ? i % next.length : 0];
     if (v.choice) r.choose(p, 'boat');
   }
-  const d = distance(p, source),
-    running = d > (source === boss ? 1.8 : 0.45);
+  const way = footing(v.ground ?? [], p, source, source === boss ? 1.7 : 0.35, t) ?? p,
+    d = distance(p, way),
+    running = d > 0.1;
   const guard = r.enemies.some((m) => m.warn > t && m.warn - t <= 6);
-  const slash = stage === 2 && v.shield && v.marks[0].done && !running;
+  const slash = stage === 2 && v.shield && v.hint.startsWith('Chuông sáng') && !running;
   return {
-    x: running ? (source.x - p.x) / d : 0,
-    z: running ? (source.z - p.z) / d : 0,
+    x: running ? (way.x - p.x) / d : 0,
+    z: running ? (way.z - p.z) / d : 0,
     keys: guard || slash ? key.slash : !v.shield && t >= p.cast ? key.cast : 0,
   };
 }
@@ -1213,4 +1228,427 @@ it('parts two who no longer want to meet instead of asking them to be ready for 
         mode,
       ).toEqual([]);
   }
+});
+const floorOf = (r: Encounter) => r.view().ground ?? [];
+/** A room of the palace whose keeper does nothing by itself. */
+function still(stage: number, ids = ['a'], hard = false, seed = 4) {
+  const r = new Encounter({ ...spec(stage, ids, hard), seed }, 0),
+    [m] = r.enemies,
+    people = ids.map((id) => r.zone.join(id, hero(), { x: court.x, z: court.z + 6 }));
+  for (const p of people) p.auto = false;
+  const hold = () => Object.assign(m, { next: Infinity, until: Infinity, warn: 0 });
+  hold();
+  const put = (p: Fighter, at: Point) => Object.assign(p, { x: at.x, z: at.z });
+  /** So many ticks with these keys held by the first one. */
+  const go = (ticks: number, input: Partial<Input> = {}) => {
+    for (let i = 0; i < ticks; i++) {
+      for (const p of people) Object.assign(p, { lastInput: r.zone.t, lastActive: r.zone.t });
+      people[0].input = { x: 0, z: 0, keys: 0, ...input };
+      r.zone.step();
+    }
+  };
+  /** One blow of the keeper at somebody, answered or not. */
+  const blow = (at: Fighter, from: Point, answered = false) => {
+    Object.assign(m, { ...from, target: at.id, face: toward(from, at), radius: 5 });
+    if (answered) Object.assign(at, { anim: 'parry_1', until: r.zone.t + 20, guard: r.zone.t - 5 });
+    r.strike(m);
+  };
+  return { r, z: r.zone, m, people, hold, put, go, blow };
+}
+it('draws two lanes between the boat and the anchor, shown before they run, one each way', () => {
+  for (const [seed, hard] of [
+    [4, false],
+    [5, false],
+    [4, true],
+  ] as const) {
+    const { r, z, people, put, go } = still(2, ['a'], hard, seed);
+    const [a] = people;
+    go(1);
+    const lanes = floorOf(r),
+      [boat, anchor] = r.view().marks,
+      berth = hard ? undefined : boat;
+    expect(lanes.map((g) => [g.kind, g.blow])).toEqual([
+      ['water', undefined],
+      ['water', undefined],
+    ]);
+    for (const g of lanes) expect([g.lands - z.t, g.ends - g.lands]).toEqual([1.5 * HZ, 8 * HZ]);
+    // The first one leads to the anchor and the other one back.
+    if (berth) expect(Math.cos(lanes[0].face - toward(berth, anchor))).toBeGreaterThan(0.999);
+    expect(Math.cos(lanes[0].face - lanes[1].face)).toBeLessThan(-0.999);
+    for (const [i, g] of lanes.entries()) {
+      const middle = offset(g, g.face, g.reach / 2);
+      expect(covers(lanes[1 - i], middle, 0.2)).toBe(false);
+      expect(distance(g, court)).toBeLessThan(12);
+    }
+    const drift = (g: Ground, ticks: number) => {
+      const from = offset(g, g.face, 3);
+      put(a, from);
+      go(ticks);
+      const way = distance(a, from);
+      if (way > 0.01) expect(Math.cos(toward(from, a) - g.face)).toBeGreaterThan(0.99);
+      return way;
+    };
+    expect(drift(lanes[0], HZ)).toBe(0);
+    go(HZ);
+    // 1.2 metres a second, against 6.4 of whoever walks.
+    for (const g of lanes) expect(drift(g, HZ)).toBeCloseTo(1.2, 1);
+    put(a, offset(lanes[0], lanes[0].face, 3));
+    const before = { x: a.x, z: a.z },
+      back = lanes[0].face + Math.PI;
+    go(30, { x: Math.sin(back), z: Math.cos(back) });
+    expect(distance(a, before)).toBeGreaterThan(2.5);
+    // When their time is over the next pair is shown first as well, and the two have traded places.
+    go(lanes[0].ends - z.t + 1);
+    const next = floorOf(r);
+    expect(next[0].lands - z.t).toBeGreaterThan(HZ);
+    expect(covers(next[1], offset(lanes[0], lanes[0].face, 5))).toBe(true);
+    expect(covers(next[0], offset(lanes[0], lanes[0].face, 5))).toBe(false);
+  }
+});
+it('lets the boat follow whoever unties it and lights the bell only beside the anchor', () => {
+  const { r, z, people, put, go } = still(2, ['a', 'b']);
+  const [a, b] = people,
+    { marks } = r.view(),
+    [boat, anchor] = marks,
+    berth = { ...boat };
+  expect(boat.label).toBe('Thuyền');
+  // Nobody has touched it, so it lies there and a cut at the anchor does nothing.
+  const cut = (p: Fighter) => {
+    put(p, anchor);
+    Object.assign(p, { handCut: true, hitAt: z.t });
+    r.step(z);
+  };
+  cut(b);
+  expect([boat.x, boat.z, r.view().shield]).toEqual([berth.x, berth.z, true]);
+  put(a, boat);
+  go(1);
+  expect(boat.done).toBe(true);
+  put(a, anchor);
+  put(b, offset(court, 0, -9));
+  go(20);
+  // It is on its way and slower than the feet of whoever leads it.
+  const way = distance(boat, berth);
+  expect(way).toBeGreaterThan(1);
+  expect(way).toBeLessThan((20 * 6.4) / 60);
+  expect(r.view().hint).toBe('Dẫn thuyền tới neo, tránh cú nện');
+  cut(a);
+  expect(r.view().shield).toBe(true);
+  // The one who led it falls. It waits for the next hand.
+  Object.assign(a, { hp: 0, dead: z.t + 999 });
+  const left = { ...boat };
+  go(30);
+  expect(distance(boat, left)).toBeLessThan(0.7);
+  put(b, boat);
+  go(1);
+  for (let i = 0; i < 4 * HZ && !r.view().hint.startsWith('Chuông sáng'); i++) {
+    const to = toward(b, anchor);
+    if (distance(b, anchor) > 0.5) put(b, offset(b, to, 6.4 / HZ));
+    go(1);
+  }
+  expect(distance(boat, anchor)).toBeLessThan(3.4);
+  cut(b);
+  expect(r.view()).toMatchObject({ shield: false, hint: 'Lõi đã lộ · Tấn công' });
+  // The water rests now, and comes back while the core is still open.
+  expect(floorOf(r)).toEqual([]);
+  go(4 * HZ);
+  expect(floorOf(r)).toEqual([]);
+  go(2 * HZ);
+  expect(floorOf(r)).toHaveLength(2);
+});
+it('throws the boat back to its place when a slam reaches it, unless somebody turns the slam', () => {
+  const led = () => {
+    const w = still(2);
+    const [a] = w.people,
+      [boat, anchor] = w.r.view().marks,
+      berth = { x: boat.x, z: boat.z };
+    w.put(a, boat);
+    w.go(1);
+    w.put(a, court);
+    w.go(40);
+    expect(distance(boat, berth)).toBeGreaterThan(2);
+    return { ...w, a, boat, anchor, berth };
+  };
+  const hit = led();
+  hit.blow(hit.a, offset(hit.a, 0, -2));
+  expect(hit.boat).toMatchObject({ ...hit.berth, done: false });
+  expect(hit.r.view().hint).toBe('Thuyền bị đánh bật · Chạm lại, đỡ cú nện hoặc dẫn vòng');
+  // It can be taken at once, as often as needed.
+  hit.put(hit.a, hit.boat);
+  hit.go(1);
+  expect(hit.boat.done).toBe(true);
+  const turned = led();
+  turned.blow(turned.a, offset(turned.a, 0, -2), true);
+  expect(turned.boat.done).toBe(true);
+  const past = led();
+  // Behind the back of the ferryman, and out of his reach.
+  past.blow(past.a, offset(past.boat, toward(past.boat, past.a), 1));
+  expect(past.boat.done).toBe(true);
+  past.blow(past.a, offset(past.boat, toward(past.boat, past.a), 5.5));
+  expect(past.boat.done).toBe(true);
+});
+it('never carries anybody into a blow that is announced, nor nearer to one, nor into fire', () => {
+  const { r, z, m, people, put } = still(2);
+  const [a] = people;
+  for (let i = 0; i < 2 * HZ; i++) z.step();
+  const lanes = floorOf(r);
+  for (const g of lanes) g.ends = Infinity;
+  let held = 0,
+    carried = 0;
+  for (const g of lanes)
+    for (let along = 0.5; along < g.reach; along += 0.4)
+      for (let turn = 0; turn < 6.2; turn += 0.7) {
+        const at = offset(g, g.face, along);
+        put(a, at);
+        Object.assign(m, { ...court, warn: z.t + 30, radius: 5, face: turn, next: Infinity });
+        const before = threatened(m, a, true),
+          far = distance(a, m);
+        z.step();
+        const moved = distance(a, at) > 0;
+        if (moved) carried++;
+        else held++;
+        if (!before) expect(threatened(m, a, true)).toBe(false);
+        else expect(distance(a, m)).toBeGreaterThanOrEqual(far);
+        // Out of a blow the water may take somebody. It never holds him back.
+        if (moved) expect(Math.cos(toward(at, a) - g.face)).toBeGreaterThan(0.99);
+      }
+  // Both happened, or this would show nothing.
+  expect(Math.min(held, carried)).toBeGreaterThan(30);
+  const bell = still(4);
+  const [b] = bell.people;
+  const [x, zz] = [court.x, court.z];
+  const lying = { x, z: zz, face: 0, lands: 0, ends: 999, blow: true as const };
+  Object.assign(bell.r, {
+    ground: [
+      { ...lying, kind: 'fire', reach: 1.8 },
+      { ...lying, kind: 'water', x: x - 5, face: Math.PI / 2, reach: 9, width: 3 },
+    ],
+  });
+  bell.put(b, { x: x - 4, z: zz });
+  bell.go(2 * HZ);
+  expect(b.x).toBeGreaterThan(x - 2.5);
+  expect(distance(b, court)).toBeGreaterThan(1.8);
+  expect(b.hp).toBe(b.max);
+  // Nor over the edge, not even for the length of one frame.
+  const [flood] = floorOf(bell.r).filter((g) => g.kind === 'water');
+  Object.assign(bell.r, { ground: [flood] });
+  bell.put(b, offset(court, Math.PI / 2, 11.5));
+  Object.assign(flood, { x: x + 9 });
+  for (let i = 0; i < HZ; i++) {
+    bell.go(1);
+    expect(distance(b, court)).toBeLessThanOrEqual(12.000001);
+  }
+  expect(b.x).toBeGreaterThan(x + 11.8);
+});
+it('answers every second blow of its keeper with water, fire and ice in turn, one after the other when alone', () => {
+  const rounds = (ids: string[], hard = false, phase = 0) => {
+    const w = still(4, ids, hard),
+      { r, z, people, put, blow, go } = w;
+    Object.assign(r, { phase });
+    const seen: string[][] = [];
+    for (let i = 0; i < 12; i++) {
+      people.forEach((p, k) => put(p, offset(court, k * 1.5, 3)));
+      blow(people[0], court);
+      const news = floorOf(r).filter((g) => g.lands === z.t + HZ);
+      expect(news.length > 0, 'blow ' + i).toBe(i % 2 === 1);
+      if (news.length) {
+        seen.push(news.map((g) => g.kind));
+        // Each lies under another one, and is far shorter than the second it takes to land.
+        news.forEach((g, k) => expect(covers(g, people[k ? people.length - 1 : 0])).toBe(true));
+        for (const g of news) expect(g.kind === 'water' ? g.width! / 2 : g.reach).toBeLessThan(6.4 / 2);
+      }
+      go(105);
+      expect(floorOf(r).length).toBeLessThanOrEqual(6);
+    }
+    return seen.map((s) => s.join('+'));
+  };
+  const alone = ['water', 'fire', 'ice', 'water', 'fire', 'ice'];
+  expect(rounds(['a'])).toEqual(alone);
+  expect(rounds(['a', 'b', 'c'])).toEqual([
+    'water+fire',
+    'fire+ice',
+    'ice+water',
+    'water+fire',
+    'fire+ice',
+    'ice+water',
+  ]);
+  // The bell of the hard second half calls them back the other way.
+  expect(rounds(['a'], true, 1)).toEqual([...alone].reverse());
+});
+it('lands a sign before the keeper announces the next blow, and calls nothing while the question stands', () => {
+  const r = new Encounter(spec(4), 0),
+    { zone: z } = r,
+    p = z.join('0', hero(), { x: 0, z: 33 }),
+    [m] = r.enemies;
+  Object.assign(r.ticket, { members: ['0'] });
+  let signs = 0,
+    asked = 0;
+  while (z.t < 60 * HZ) {
+    p.lastInput = p.lastActive = z.t;
+    p.hp = p.max;
+    const v = r.view();
+    const next = v.marks.find((g) => !g.done),
+      to = !next ? m : next;
+    const d = distance(p, to);
+    p.input = { x: d > 1 ? (to.x - p.x) / d : 0, z: d > 1 ? (to.z - p.z) / d : 0, keys: 0 };
+    // The answer is only given after twenty seconds.
+    if (v.choice && z.t > 20 * HZ) r.choose(p, 'boat');
+    const count = floorOf(r).length;
+    z.step();
+    const coming = floorOf(r).filter((g) => g.lands > z.t);
+    if (coming.some((g) => g.lands === z.t + HZ)) signs++;
+    if (v.choice && !r.ending) {
+      asked++;
+      // What each answer is worth stands beside the two buttons.
+      expect(v.hint).toBe('Chọn: giữ thuyền vững chân, phá chuông lửa mau tắt');
+      expect(floorOf(r).length).toBeLessThanOrEqual(count);
+    }
+    if (m.warn > z.t) expect(coming).toEqual([]);
+  }
+  expect(asked).toBeGreaterThan(10 * HZ);
+  expect(signs).toBeGreaterThan(8);
+});
+it('pushes with water, burns with fire and slides on ice, and only whoever is still there', () => {
+  /** The keeper calls this element under somebody three metres away. */
+  const called = (kind: Ground['kind'], ending = '') => {
+    const w = still(4);
+    Object.assign(w.r, { ending: ending || undefined, tolls: ['water', 'fire', 'ice'].indexOf(kind), blows: 1 });
+    const [a] = w.people;
+    w.put(a, offset(court, 0, 3));
+    w.blow(a, court);
+    w.hold();
+    const [g] = floorOf(w.r);
+    expect(g.kind).toBe(kind);
+    return { ...w, a, g };
+  };
+  const push = (ending = '') => {
+    const { a, go } = called('water', ending);
+    go(HZ - 1);
+    expect(distance(a, court)).toBe(3);
+    go(HZ);
+    expect(a.hp).toBe(a.max);
+    return distance(a, court) - 3;
+  };
+  expect(push()).toBeCloseTo(3, 0);
+  expect(push('bell')).toBeCloseTo(3, 0);
+  // Whoever holds the boat stands twice as firm.
+  expect(push('boat')).toBeCloseTo(1.5, 0);
+
+  const burn = (ending = '', low = 0) => {
+    const { r, z, a, g, go } = called('fire', ending);
+    if (low) a.hp = low;
+    const full = a.hp;
+    go(HZ - 1);
+    expect(a.hp).toBe(full);
+    go(1);
+    // It neither breaks a guard nor gives the second of safety that a blow does.
+    expect([a.immune > z.t, a.anim]).toEqual([false, 'idle']);
+    go(5 * HZ);
+    expect(floorOf(r)).toEqual([]);
+    expect(g.ends - g.lands).toBe((ending === 'bell' ? 1.25 : 2.5) * HZ);
+    return full - a.hp;
+  };
+  expect(burn()).toBe(16);
+  expect(burn('boat')).toBe(16);
+  expect(burn('bell')).toBe(8);
+  // Fire alone never fells anybody.
+  expect(burn('', 7)).toBe(6);
+  // A dash goes through it, as it goes through every other blow.
+  const dashed = called('fire');
+  Object.assign(dashed.a, { immune: Infinity });
+  dashed.go(4 * HZ);
+  expect(dashed.a.hp).toBe(dashed.a.max);
+  const safe = called('fire');
+  safe.put(safe.a, offset(safe.g, 1, safe.g.reach + 0.1));
+  safe.go(4 * HZ);
+  expect(safe.a.hp).toBe(safe.a.max);
+
+  const slide = (icy: boolean, ending = '') => {
+    const { r, a, g, go, put } = called('ice', ending);
+    go(HZ);
+    if (!icy) Object.assign(r, { ground: [] });
+    put(a, offset(g, -Math.PI / 2, 2));
+    go(1);
+    go(18, { x: 1 });
+    const { x } = a;
+    go(HZ);
+    return a.x - x;
+  };
+  expect(slide(false)).toBe(0);
+  expect(slide(true)).toBeGreaterThan(0.4);
+  expect(slide(true)).toBeLessThan(1.2);
+  expect(slide(true, 'boat')).toBeLessThan(slide(true));
+});
+it('leaves everybody the time to step out of a sign, also on ice and with a contrary lane underfoot', () => {
+  for (const kind of ['water', 'fire', 'ice'] as const)
+    for (const under of ['stone', 'ice'] as const)
+      for (let way = 0; way < 6.2; way += 0.5) {
+        const w = still(4),
+          { r, z, people, put, blow, hold, go } = w,
+          [a] = people;
+        Object.assign(r, { tolls: ['water', 'fire', 'ice'].indexOf(kind), blows: 1 });
+        put(a, offset(court, way, 1.8));
+        blow(a, court);
+        hold();
+        const [g] = floorOf(r);
+        if (under === 'ice') {
+          const old = { kind: 'ice', x: a.x, z: a.z, face: 0, reach: 2.4, lands: 0, ends: z.t + 999, blow: true };
+          (r as unknown as { ground: unknown[] }).ground.push(old);
+        }
+        // Nobody reacts before four tenths of a second. Across the water, straight out of the others.
+        go(24);
+        const out = kind === 'water' ? g.face + Math.PI / 2 : toward(court, a);
+        while (z.t < g.lands - 1) go(1, { x: Math.sin(out), z: Math.cos(out) });
+        expect(covers(g, a), [kind, under, way].join(' ')).toBe(false);
+        go(1);
+        expect(a.hp).toBe(a.max);
+      }
+});
+it('tells on the page what the floor does, what is missing, and locks the doors while a command is on its way', () => {
+  const h = hero();
+  const page = (frame: object, busy = false, at: object = origin) => {
+    const self = { ...at, id: 'a' },
+      props = { hero: h, self, frame: { area: 'shore', ...frame }, busy, send() {}, track() {} };
+    return renderToStaticMarkup(createElement(WorldRuns, props as never));
+  };
+  const buttons = (html: string) =>
+    [...html.matchAll(/<button[^>]*class="button[^>]*>/g)].map(([tag]) => tag.includes('disabled'));
+  expect(omens.map((text) => !!text)).toEqual([false, false, true, false, true]);
+  for (const [stage, text] of omens.entries()) {
+    const run = new Encounter(spec(stage), 0).view(),
+      html = page({ run });
+    if (text) expect(html).toContain(text);
+    expect(html).toContain('Rời ải');
+    expect(new Set(buttons(page({ run }, true)))).toEqual(new Set([true]));
+  }
+  const queue = { kind: 'palace', step: 0, hard: false, language: 'vi', names: ['An'], roles: ['lead'], left: 9 };
+  for (const search of [true, false]) {
+    const lobby = { ...queue, ready: [false], mine: 0, search };
+    expect(page({ lobby })).toContain(omens[2]);
+    expect(buttons(page({ lobby }))).toEqual([false, false]);
+    expect(buttons(page({ lobby }, true))).toEqual([true, true]);
+  }
+  h.journey!.runs!.tickets = { palace: spec(4) };
+  // Three doors and the checkpoint. A fight shuts them as the server would, and says why.
+  expect(page({})).toContain(omens[4]);
+  expect(buttons(page({}))).toEqual([false, false, false, false]);
+  expect(buttons(page({}, true))).toEqual([true, true, true, true]);
+  expect(buttons(page({ combat: true }))).toEqual([true, true, true, true]);
+  expect(page({ combat: true })).toContain('<p class="world-unmet">Đang giao tranh</p>');
+  expect(page({})).not.toContain('world-unmet');
+  expect(page({}, false, { x: 90, z: 90 })).toContain('<p class="world-unmet">Tập hợp tại Bến Đèn.</p>');
+  h.quests = [];
+  expect(page({})).toMatch(/<p class="world-unmet">[^<]+ để mở cửa\.<\/p>/);
+});
+it('names a shape for every ground, the same for the rules and for the eye', () => {
+  const g = { x: 0, z: 0, lands: 0, ends: 9 };
+  const lane: Ground = { ...g, kind: 'water', face: Math.PI / 2, reach: 6, width: 3 };
+  // It begins at its point and runs where it faces.
+  expect([0.1, 5.9, 6.1, -0.1].map((x) => covers(lane, { x, z: 0 }))).toEqual([true, true, false, false]);
+  expect([1.4, 1.6, -1.4, -1.6].map((z) => covers(lane, { x: 3, z }))).toEqual([true, false, true, false]);
+  const round: Ground = { ...g, kind: 'fire', face: 0, reach: 2 };
+  expect([1.9, 2.1].map((z) => covers(round, { x: 0, z }))).toEqual([true, false]);
+  expect(covers(round, { x: 0, z: 2.1 }, 0.2)).toBe(true);
+  // A room without anything on its floor sends nothing about it.
+  expect(new Encounter(spec(0), 0).view().ground).toBeUndefined();
+  expect(JSON.stringify(new Encounter(spec(0), 0).view())).not.toContain('ground');
 });

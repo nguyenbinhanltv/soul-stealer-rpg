@@ -1,7 +1,8 @@
 import { solveLesson, validLesson } from '../../src/world/teaching';
 import { closeMatch } from './lanternWars';
+import { canLead, lead } from './guilds';
 import { battleReceipt } from '../../src/world/versus';
-import { Books } from './exchange';
+import { Books, Reader, booksSchema, type Keep } from './books';
 import { askErase, clearJournals, erase, eraseSchema, keepHero, nextErasure } from './erase';
 import { hallSchema, transact, type HallRequest } from './hall';
 import { passage } from '../../src/world/runs';
@@ -21,13 +22,14 @@ import {
   type Identity,
   type Device,
 } from './accounts';
-import { artLoot } from '../../src/world/arts';
+import { applyShown, artLoot, wantsShown } from '../../src/world/arts';
 import { meritLoot } from '../../src/world/merits';
 import { syncBench } from '../../src/world/workshop';
 import { echoLoot } from '../../src/world/heritage';
 import { storyLoot } from '../../src/world/story';
+import type { Road } from '../../src/world/road';
 import { opened, type Calling } from '../../src/world/callings';
-import { applyField, enabled, wantsField, features, unlock, type Feature } from '../../src/world/journey';
+import { applyField, enabled, requested, wantsField, unlock, type Feature } from '../../src/world/journey';
 import {
   canGuide,
   flag,
@@ -74,9 +76,9 @@ export { digest } from './accounts';
 /** How long a guest may stay away. The game is planned for a year, and a guest has nothing but this session. */
 export const guestDays = 180;
 /** Every change to the tables adds to what is there: 1 the first tables, 2 the repeated try, 3 the first opening of a
- * feature to everybody, 4 the wait before a fighter is erased. A database shows the highest number it has seen, also
- * after a return to an earlier release. */
-export const schemaVersion = 4;
+ * feature to everybody, 4 the wait before a fighter is erased, 5 the daily look at the books. A database shows the
+ * highest number it has seen, also after a return to an earlier release. */
+export const schemaVersion = 5;
 const schema = `
 CREATE TABLE IF NOT EXISTS world_character(
  id uuid PRIMARY KEY, session_key text UNIQUE NOT NULL, hero jsonb NOT NULL, place jsonb NOT NULL,
@@ -120,18 +122,23 @@ export class WorldStore {
   }
   private readonly db: pg.Client;
   private tail: Promise<unknown> = Promise.resolve();
-  private readonly books = new Books();
+  private readonly reader: Reader;
+  readonly books: Books;
   /** Whether a linked player can sign in. As long as not, none of them is erased. */
   signIn = true;
+  /** The appointments of the guilds as of the last look into their book, which is seconds old at most. */
+  wars: import('../../src/world/versus').Banner[] = [];
   private cleared = 0;
+  /** Its steps are queued one after the other, so the last of `tail` can still be followed by another one. */
+  private clearing?: Promise<void>;
+  private closing = false;
   pending = 0;
   oldest = 0;
   readonly latencies: number[] = [];
   committed = 0;
   private readonly queued: number[] = [];
   constructor(url: string, stop: (err: Error) => void, modes = '', preview = '') {
-    const requested = modes.split(',').map((s) => s.trim());
-    this.flags = features.filter((f) => modes === 'all' || requested.includes(f));
+    this.flags = requested(modes);
     this.preview = new Set(
       preview
         .split(',')
@@ -140,9 +147,14 @@ export class WorldStore {
     );
     this.db = new pg.Client({ connectionString: url, connectionTimeoutMillis: 5000, statement_timeout: 5000 });
     this.db.on('error', stop);
+    this.reader = new Reader(url);
+    this.books = new Books(this.reader.read);
   }
   async open() {
     await this.db.connect();
+    // While PostgreSQL has counted some of our tables and not others, it expects a hundred thousand rows where twelve
+    // come and compiles the query for them. That takes a hundred times as long as to run it, and everybody waits.
+    await this.db.query('SET jit=off');
     const lock = await this.db.query('SELECT pg_try_advisory_lock(812091, 1) AS acquired');
     if (!lock.rows[0].acquired) {
       await this.db.end();
@@ -152,6 +164,7 @@ export class WorldStore {
     await this.db.query(accountSchema);
     await this.db.query(eraseSchema);
     await this.db.query(hallSchema);
+    await this.db.query(booksSchema);
     // Snapshot the whole cohort before opening the listener, including dormant heroes. Whoever came after the realm had
     // opened to everybody starts at its beginning, also when an older release made them.
     // ON CONFLICT makes toggling the feature or restarting harmless.
@@ -177,6 +190,14 @@ export class WorldStore {
       await this.db.query('INSERT INTO world_opening(feature) SELECT unnest($1::text[]) ON CONFLICT DO NOTHING', [
         this.flags,
       ]);
+    const {
+      rows: [last],
+    } = await this.db.query(
+      `SELECT id::int,floor(extract(epoch FROM at)*1000)::float8 AS at,ok,result FROM world_audit
+       ORDER BY id DESC LIMIT 1`,
+    );
+    this.books.resume(last);
+    if (this.flags.includes('market')) await this.books.look();
   }
   /** A new fighter starts the road at its beginning, also one who comes while it is switched off for a time. Before it
    * has been open to everybody, one outside the preview keeps what they earn until that day. */
@@ -189,6 +210,10 @@ export class WorldStore {
     );
   }
   async close() {
+    this.closing = true;
+    this.reader.close();
+    await this.clearing;
+    await this.books.settled();
     await this.tail;
     await this.db.end();
   }
@@ -296,7 +321,7 @@ export class WorldStore {
     try {
       const next = (id = await this.run(() => nextErasure(this.db, this.signIn)));
       if (next) console.log('World erasure', next, await this.run(() => erase(this.db, next, this.guilds(next))));
-      if (await this.run(() => clearJournals(this.db))) this.cleared = 0;
+      if (!this.closing && (await this.run(() => clearJournals(this.db)))) this.cleared = 0;
     } catch (e) {
       console.error('World erasure failed', id ?? '', e instanceof Error ? e.message : 'database');
     }
@@ -486,20 +511,87 @@ export class WorldStore {
           },
         })),
       );
+      // One that is left from before the feature was switched off holds no places.
+      this.wars = (this.flags.includes('pvp') && r.wars) || [];
       return { rows, view: r.view, message: r.message };
     });
   }
-  async maintain(live: import('./exchange').Presence = {}) {
+  /** Runs beside everything else and saves only its one line. */
+  reconcile() {
+    return this.books.reconcile(this.keepLook);
+  }
+  private readonly keepLook: Keep = ({ ok, settled, result, refs }) =>
+    this.run(
+      async () =>
+        (
+          await this.db.query(
+            `INSERT INTO world_audit(ok,settled,result) VALUES ($1,$2,$3)
+             RETURNING id::int,floor(extract(epoch FROM at)*1000)::float8 AS at`,
+            [ok, settled, { ...result, refs }],
+          )
+        ).rows[0],
+    );
+  /** `fighting` are the players in a match now. */
+  async maintain(live: import('./exchange').Presence = {}, fighting?: string[]) {
     if (Date.now() - this.cleared >= 60000) {
       this.cleared = Date.now();
-      await this.clear();
+      await (this.clearing = this.clear());
     }
-    return this.hall({ cmd: 'sweep', version: 0, key: randomUUID(), id: '', near: [], dock: [], live }).then((r) => r.rows);
+    if (this.closing) return [];
+    this.books.tend(this.flags.includes('market'), this.keepLook);
+    const sweep = { cmd: 'sweep', version: 0, key: randomUUID(), id: '', near: [], dock: [], live, fighting };
+    return this.hall(sweep).then((r) => r.rows);
   }
   command(id: string, requestId: string, op: string, version: number, fn: (h: Hero) => string) {
     return this.run(
       async () => (await this.write([{ id, source: 'cmd/' + requestId, command: op, version, apply: fn }]))[0],
     );
+  }
+  /** No deed, so it leaves no receipt and no new version: a command on its way stays valid. */
+  keepRoad(id: string, road: Road) {
+    return this.run(() =>
+      this.db.query(
+        `UPDATE world_character SET hero=jsonb_set(hero,'{journey,road}',$2::jsonb)
+         WHERE id=$1 AND hero ? 'journey' AND coalesce((hero#>>'{journey,road,at}')::numeric,0)<$3`,
+        [id, JSON.stringify(road), road.at],
+      ),
+    );
+  }
+  /** The first touch of the shrine and the thanks for whoever walked there with them share one transaction. A newcomer
+   * touches it once for ever. Two fighters of one person do not help each other. */
+  guided(id: string, requestId: string, version: number, message: string, guide: string) {
+    const now = Date.now();
+    return this.run(async () => {
+      const { rowCount } = await this.db.query(
+        'SELECT 1 FROM world_access a JOIN world_access b ON a.device=b.device WHERE a.owner=$1 AND b.owner=$2 LIMIT 1',
+        [id, guide],
+      );
+      let first = false;
+      const actions: Mutation[] = [
+        {
+          id,
+          source: 'cmd/' + requestId,
+          command: 'shrine',
+          version,
+          apply(h) {
+            requireRule(!h.quests.includes('shrine'), 'Đã hoàn thành');
+            flag(h, 'shrine');
+            first = true;
+            return message;
+          },
+        },
+      ];
+      if (!rowCount)
+        actions.push({
+          id: guide,
+          source: 'lead/' + digest(id).slice(0, 16),
+          command: 'lead',
+          version: null,
+          when: (h) => first && canLead(h, now),
+          apply: (h) => lead(h, now),
+        });
+      return this.write(actions);
+    });
   }
   /** The first bell and the eligible party members' weekly seals share one transaction.
    * A replay of the bell cannot grant a seal to someone who joined later. */
@@ -552,6 +644,16 @@ export class WorldStore {
           version: null,
           when: (h) => validLesson(h, m.lesson),
           apply: (h) => solveLesson(h, m),
+        });
+      const shown = event.shown;
+      if (shown)
+        actions.push({
+          id: shown.id,
+          source: 'practice/' + shown.attempt,
+          command: 'practice',
+          version: null,
+          when: (h) => wantsShown(h, shown),
+          apply: (h) => applyShown(h, shown),
         });
       const entry = event.passage;
       if (entry)
@@ -630,7 +732,7 @@ export class WorldStore {
       for (const e of events)
         if (e.match && (await closeMatch(this.db, e.match))) {
           const b = e.match;
-          for (const { id } of b.members)
+          for (const { id } of [...b.members, ...(b.subs ?? [])])
             actions.push({
               id,
               source: 'battle/' + b.id,

@@ -22,9 +22,18 @@ export class LocalMotion {
   /** How long a dash or a rush carries the fighter, and how fast. */
   private dashEnd = 0;
   private pace: number = PLAYER.dashSpeed;
+  /** Number of the last command that took him off the animal. */
+  private dismount = 0;
+
+  /** Whether to draw him on the animal. Any command but a step takes him off, and his own page need not wait for the
+   * region to say so. His way still counts as ridden until then, because the region carries him on as far. */
+  riding(f: Frame) {
+    return !!f.riding && this.dismount <= f.ack;
+  }
 
   reset() {
     this.action = undefined;
+    this.dismount = 0;
     this.received = -Infinity;
     this.dashEnd = this.comboEnd = this.previousSlash = 0;
   }
@@ -77,6 +86,7 @@ export class LocalMotion {
 
   press(seq: number, data: Input, now: number, f: Frame, self: Pose, actors: Iterable<Pose>) {
     const { keys, x, z } = data;
+    if (seq && keys && f.riding) this.dismount = seq;
     if (!seq || !self.hp || f.dead || now - this.received > 150 || !(keys & (key.slash | key.cast | key.dash))) return;
     const tick = Math.round(this.tick(f, now));
     const begin = (anim: string, seconds: number, face = self.face) => {

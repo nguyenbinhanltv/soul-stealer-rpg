@@ -1,12 +1,18 @@
-/** Real browser frame cadence and time to the first controllable world frame, in temporary profiles. */
+/** Real browser frame cadence and time to the first controllable world frame, in temporary profiles. With --guests
+ * phone and --guests desk it plays three guests instead (level 1, level 8 and above 12,000 XP) at the dock and in a
+ * fight, on a screen of that size, and writes one table and the pictures to artifacts/world-profile. It measures the
+ * computer it runs on and no phone. */
 import { strict as assert } from 'node:assert';
-import { mkdirSync, appendFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpus, loadavg, platform, release, totalmem } from 'node:os';
 import { parseArgs } from 'node:util';
 import { setTimeout as wait } from 'node:timers/promises';
 import { launch } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
 import { drive, read, radius } from './world-bots.mjs';
-import { places } from '../../src/world/shore.ts';
+import { marks, offset, places } from '../../src/world/shore.ts';
 
 const { values } = parseArgs({
   options: {
@@ -15,6 +21,7 @@ const { values } = parseArgs({
     participants: { type: 'string', default: '1' },
     profiles: { type: 'string', default: 'medium,low' },
     entry: { type: 'string', default: '0' },
+    guests: { type: 'string', default: '' },
     log: { type: 'string', default: 'profile-' + Date.now() },
   },
 });
@@ -23,6 +30,7 @@ const seconds = Number(values.seconds),
   profiles = values.profiles.split(','),
   entries = Number(values.entry);
 assert([repeat, seconds, entries].every((n) => Number.isSafeInteger(n) && n >= 0));
+assert(values.guests.split(',').every((k) => ['', 'phone', 'desk'].includes(k)));
 assert(profiles.every((k) => k === 'medium' || k === 'low') && /^[a-zA-Z0-9_-]+$/.test(values.log));
 const percentile = (a, p = 0.95) => [...a].sort((x, y) => x - y)[Math.ceil(a.length * p) - 1] ?? 0;
 const round = (n) => Math.round(n * 100) / 100;
@@ -42,10 +50,12 @@ function monitor(level) {
   const probe = (window.probe = {
     active: false,
     calls: 0,
+    triangles: 0,
     missed: 0,
     cadence: [],
     steps: [],
     draws: [],
+    shapes: [],
     start: 0,
     ready: 0,
     slow: [],
@@ -65,6 +75,9 @@ function monitor(level) {
     const draw = gl[key];
     gl[key] = function (...args) {
       probe.calls++;
+      const at = key.startsWith('drawArrays') ? 2 : 1,
+        copies = key.endsWith('Instanced') ? args.at(-1) : 1;
+      if (args[0] === this.TRIANGLES) probe.triangles += (args[at] / 3) * copies;
       return draw.apply(this, args);
     };
   }
@@ -88,13 +101,14 @@ function monitor(level) {
       probe.cadence.push(now - stamp);
       probe.steps.push(t - ts);
       probe.draws.push(probe.calls);
+      probe.shapes.push(probe.triangles);
       if (now - stamp >= 50) {
         probe.slow.push({ at: stamp, ms: now - stamp, raf: t - ts, draws: probe.calls, hidden: document.hidden });
       }
     }
     stamp = now;
     ts = t;
-    probe.calls = 0;
+    probe.calls = probe.triangles = 0;
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -116,10 +130,12 @@ async function stats(page) {
     };
   });
 }
-async function entry(f, trial, account) {
+/** One guest who enters over a line of 25 Mbit/s, and enters again with everything already in his cache. */
+async function arrive(f, account, level, options = {}) {
   const p = await f.play(account, {
+    ...options,
     prepare: async (page) => {
-      await page.addInitScript(monitor, 'medium');
+      await page.addInitScript(monitor, level);
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Network.enable');
       await cdp.send('Network.emulateNetworkConditions', {
@@ -131,13 +147,16 @@ async function entry(f, trial, account) {
       });
     },
   });
+  const first = await stats(p.page);
+  await p.page.goto('about:blank');
+  await p.page.goto(f.origin + '/?world');
+  await p.page.locator('form .button--primary').click();
+  await p.page.locator('.world .vitals').waitFor();
+  return { p, first, cached: await stats(p.page) };
+}
+async function entry(f, trial, account) {
+  const { p, first, cached } = await arrive(f, account, 'medium');
   try {
-    const first = await stats(p.page);
-    await p.page.goto('about:blank');
-    await p.page.goto(f.origin + '/?world');
-    await p.page.locator('form .button--primary').click();
-    await p.page.locator('.world .vitals').waitFor();
-    const cached = await stats(p.page);
     log({ trial, first, cached });
     assert.equal(first.models, first.distinct, 'Model downloaded more than once');
     assert.equal(cached.models, cached.distinct);
@@ -294,7 +313,131 @@ async function battle(run, level) {
   assert(result.frames > 0 && result.casts > 0);
   if (seconds >= 300 && !result.withinBudget) process.exitCode = 1;
 }
-for (let i = 1; i <= repeat && seconds; i++) for (const profile of profiles) await battle(i, profile);
+/** The three guests that the plan names, each at the dock and in a fight, on one kind of screen. */
+async function guests(kind) {
+  const folder = 'artifacts/world-profile';
+  mkdirSync(folder, { recursive: true });
+  const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+  const quests = ['shrine', 'bridge', 'bamboo', 'gate', 'ferry', 'lake'];
+  const people = [
+    { name: 'Cấp 1', called: 'Lam', xp: 0, quests: [] },
+    { name: 'Cấp 8', called: 'Mai', xp: 12000, quests },
+    { name: 'Trên 12.000 XP', called: 'Trúc', xp: 20315, passed: 1, quests },
+  ];
+  const { level, ...screen } = {
+    phone: { level: 'low', touch: true, width: 844, height: 390 },
+    desk: { level: 'medium', touch: false, width: 1440, height: 900 },
+  }[kind];
+  const size = screen.width + 'x' + screen.height;
+  const f = await launch({ features: 'all' }),
+    rows = [];
+  let gpu;
+  const browser = f.browser.version();
+  const create = async (name, at, { xp, passed = 0, quests }) => {
+    const guest = await f.server.create(name, at, quests);
+    const { hero } = (await f.db.connection.query('SELECT hero FROM world_character WHERE id=$1', [guest.id])).rows[0];
+    if (xp) Object.assign(hero, { xp, ash: 4000, rootKnown: true, linked: true });
+    hero.journey.book.passed = passed;
+    await f.db.connection.query('UPDATE world_character SET hero=$1 WHERE id=$2', [hero, guest.id]);
+    return guest;
+  };
+  /** Every picture that is drawn within these seconds, and one of them to keep. */
+  const sample = async (p, ms, name) => {
+    await p.page.evaluate(() => {
+      const { probe } = window;
+      for (const list of [probe.cadence, probe.draws, probe.shapes]) list.length = 0;
+      probe.active = true;
+    });
+    await wait(ms);
+    const { cadence, draws, shapes, size } = await p.page.evaluate(() => {
+      window.probe.active = false;
+      const { width, height } = document.querySelector('.world-stage canvas');
+      return { ...window.probe, size: width + 'x' + height };
+    });
+    assert(cadence.length > 20, 'Only ' + cadence.length + ' pictures of ' + name);
+    const picture = await p.page.screenshot({ path: folder + '/' + name + '.jpg', quality: 92 });
+    return {
+      drawn: size,
+      frames: cadence.length,
+      p50: round(percentile(cadence, 0.5)),
+      p95: round(percentile(cadence)),
+      draws: percentile(draws),
+      triangles: Math.round(percentile(shapes)),
+      picture: name + '.jpg',
+      sha256: createHash('sha256').update(picture).digest('hex'),
+    };
+  };
+  try {
+    for (const [i, who] of people.entries()) {
+      const label = 'guest-' + (i + 1) + '-',
+        base = { guest: who.name, xp: who.xp, size, quality: level };
+      const home = await create(who.called + ' Khê', { x: 0, z: 76 }, who);
+      const { p, first, cached } = await arrive(f, home, level, screen);
+      gpu = first.gpu;
+      assert.equal(first.models, first.distinct, 'Model downloaded more than once');
+      await wait(1500);
+      // The models are fetched while he still reads the first page, so the wait after the tap is not all of it.
+      const enter = { opened: first.navigationMs, first: first.ms, cached: cached.ms, bytes: first.transferred };
+      rows.push({ ...base, place: 'Bến Đèn', ...enter, ...(await sample(p, 4000, label + 'dock-' + screen.width)) });
+      await p.context.close();
+      const camp = await create(who.called + ' Sơn', offset(marks('shore').camp0, 0, 3), who);
+      const q = await f.play(camp, { ...screen, prepare: (page) => page.addInitScript(monitor, level) });
+      await until(() => q.frame.combat, 'Nobody fights', 25000);
+      const cuts = setInterval(() => q.page.keyboard.press('j').catch(() => {}), 300);
+      rows.push({ ...base, place: 'Giao tranh', ...(await sample(q, 5000, label + 'fight-' + screen.width)) });
+      clearInterval(cuts);
+      await q.context.close();
+    }
+  } finally {
+    await f.stop();
+  }
+  const about = {
+    date: new Date().toISOString(),
+    commit: git('rev-parse', 'HEAD'),
+    // What was measured may not be committed yet.
+    changed: git('status', '--porcelain', '--', 'src', 'server').split('\n').filter(Boolean).length,
+    machine: cpus()[0].model + ', ' + cpus().length + ' cores, ' + Math.round(totalmem() / 2 ** 30) + ' GB',
+    system: platform() + ' ' + release(),
+    load: loadavg().map(round),
+    gpu,
+    browser,
+    network: '25 Mbit/s, 50 ms, emulated',
+  };
+  // The other kind of screen stays in the table as long as it was measured on the same commit.
+  const file = folder + '/guests.json',
+    kept = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+  const all = Object.fromEntries(
+    Object.entries({ ...kept, [kind]: { ...about, rows } }).filter(([, part]) => part.commit === about.commit),
+  );
+  const number = new Intl.NumberFormat('vi-VN');
+  const head = [
+    ...['Khách', 'Cỡ, chất lượng', 'Nơi', 'Tải mô hình', 'Mở trang tới khi chơi', 'Bấm vào tới khi chơi'],
+    ...['Vào lại', 'Khung p50', 'Khung p95'],
+    ...['Lệnh vẽ p95', 'Tam giác p95', 'Ảnh', 'SHA-256'],
+  ];
+  const lines = [all.phone, all.desk].flatMap((part) => part?.rows ?? []).map((r) => [
+    r.guest,
+    r.size + ', ' + (r.quality === 'low' ? 'thấp' : 'vừa'),
+    r.place,
+    r.bytes ? number.format(round(r.bytes / 1e6)) + ' MB' : '',
+    ...[r.opened, r.first, r.cached].map((ms) => (ms ? number.format(ms) + ' ms' : '')),
+    number.format(r.p50) + ' ms',
+    number.format(r.p95) + ' ms',
+    number.format(r.draws),
+    number.format(r.triangles),
+    r.picture,
+    '`' + r.sha256.slice(0, 16) + '`',
+  ]);
+  const table = [head, head.map(() => '---'), ...lines].map((cells) => '| ' + cells.join(' | ') + ' |').join('\n');
+  writeFileSync(file, JSON.stringify(all, null, 1) + '\n');
+  writeFileSync(folder + '/guests.md', table + '\n');
+  console.log(about);
+  console.log(table);
+  assert.equal(rows.length, 2 * people.length);
+  assert.equal(new Set(rows.map((r) => r.sha256)).size, rows.length, 'Two pictures are the same');
+}
+if (values.guests) for (const kind of values.guests.split(',')) await guests(kind);
+else for (let i = 1; i <= repeat && seconds; i++) for (const profile of profiles) await battle(i, profile);
 if (entries) {
   const f = await launch();
   try {

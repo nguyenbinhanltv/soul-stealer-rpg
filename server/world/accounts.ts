@@ -119,6 +119,9 @@ export async function finishLogin(db: Client, req: Login) {
     device,
     owner ? 'login' : guest ? 'link' : 'create',
   ]);
+  // One person with two fighters. Nobody earns anything by helping themselves.
+  if (guest && guest.id !== id)
+    await db.query("INSERT INTO world_access(owner,device,kind) VALUES ($1,$2,'switch')", [guest.id, device]);
   return { token, id, device, prior: guest?.id, created: !owner && !guest };
 }
 export async function endDevice(db: Client, token: string, which?: string) {

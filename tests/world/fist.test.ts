@@ -8,6 +8,7 @@ import { HZ, key, neutral, pack, unpack, type Effect, type Frame, type Pose } fr
 import { decodeFrame, encodeFrame } from '../../src/world/wire';
 import { camps, distance, pt, type Point } from '../../src/world/shore';
 import { Zone } from '../../src/world/zone';
+import { orderOf, type Lesson } from '../../src/world/teaching';
 import { solves } from '../../server/world/dojo';
 import { Interest } from '../../server/world/interest';
 import { beginHunt, directHunt } from '../../server/world/autoHunt';
@@ -265,7 +266,8 @@ it('learns and shows every lesson with bare hands', () => {
       { guard: 3, dash: 2, far: 18, side: 0, cast: 0, cuts: [9, 9, 9] },
       { guard: 3, dash: 2, far: 18, side: 6, cast: 0, cuts: [0, 0, 0] },
     ])
-      expect(solves({ form, tip: 0 } as Parameters<typeof solves>[0], beat, 'fist'), form + ' ' + beat.side).toBe(true);
+      for (const order of form < 3 ? [undefined] : [undefined, ...['021', '102', '120', '201', '210'].map(orderOf)])
+        expect(solves({ form, tip: 0, order } as Lesson, beat, 'fist'), [form, beat.side, order].join(' ')).toBe(true);
 });
 
 it('hunts by itself from arm’s length', () => {

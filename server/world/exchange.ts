@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { Client } from 'pg';
+import { held } from './books';
+import { asked } from './parcels';
 import type { Hall, HallRequest } from './hall';
 import { blocked, contact } from '../../src/world/community';
 import { requireRule } from '../../src/world/rules';
@@ -21,6 +22,7 @@ import { lot, stock, add, deposits } from '../../src/world/workshop';
 import { distance, type Point } from '../../src/world/shore';
 import { cut, firstLook, saleRows } from '../../src/world/pages';
 
+export { auditMarket, Books } from './books';
 export type Presence = Record<string, Point & { epoch: string }>;
 type Trade = Deal & { sessions: string[] };
 export type Exchange = { issued: number; refunds?: number; fees: number; sales: Listing[]; deals: Trade[] };
@@ -52,11 +54,13 @@ function item(raw: string, q: string): Line {
   requireRule(goods.includes(good), 'Không được chuyển loại vật phẩm này');
   return { good, n: integer(q, 1, 99) };
 }
-function note(tx: Hall, id: string, ref: string, text: string, amount = 0) {
+/** `lines` are the goods that arrive with it. */
+function note(tx: Hall, id: string, ref: string, text: string, amount = 0, lines?: Line[]) {
   const w = money(tx, id);
   const charge = amount > 0 ? { id: randomUUID(), owner: id, ref, amount } : undefined;
   if (charge) tx.charges.push(charge);
-  w.history.unshift({ id: ref, at: tx.now, note: text, charge });
+  const parcel = lines?.length ? { lines: lines.map(({ good, n }) => ({ good, n })) } : undefined;
+  w.history.unshift({ id: ref, at: tx.now, note: text, charge, parcel });
   w.history.length = Math.min(w.history.length, 24);
 }
 function debit(tx: Hall, id: string, n: number) {
@@ -64,7 +68,8 @@ function debit(tx: Hall, id: string, n: number) {
   requireRule(Number.isSafeInteger(n) && n >= 0 && w.coins >= n, 'Không đủ đồng khả dụng');
   w.coins -= n;
 }
-function move(tx: Hall, id: string, l: Line, direction: 1 | -1) {
+/** `ref` names the delivery, for whoever asks about it later. */
+function move(tx: Hall, id: string, l: Line, direction: 1 | -1, ref?: string) {
   const b = bench(tx, id),
     s = lot(b, l.good);
   if (direction === 1) add(b, l.good, l.n, false);
@@ -72,10 +77,11 @@ function move(tx: Hall, id: string, l: Line, direction: 1 | -1) {
     requireRule(s.free >= l.n, 'Không đủ ' + stock[l.good] + ' không khóa');
     s.free -= l.n;
   }
+  tx.moved.push({ id, good: l.good, n: direction * l.n, ref });
 }
-function receive(tx: Hall, id: string, o: Offer) {
+function receive(tx: Hall, id: string, o: Offer, ref?: string) {
   money(tx, id).coins += o.coins;
-  for (const x of o.lines) move(tx, id, x, 1);
+  for (const x of o.lines) move(tx, id, x, 1, ref);
 }
 function activity(x: Exchange, id: string) {
   return x.deals.find((d) => d.members.some((m) => m.id === id));
@@ -106,9 +112,9 @@ function cancel(tx: Hall, d: Trade) {
     tx.words.set(id, text);
     // Nothing is held before the answer, and an unanswered invitation must not push receipts out of the book.
     if (!d.accepted) return;
-    receive(tx, id, o);
+    receive(tx, id, o, d.id);
     w.coins += o.fee;
-    note(tx, id, d.id, 'Đã trả phần giữ');
+    note(tx, id, d.id, 'Đã trả phần giữ', 0, o.lines);
   });
   return text;
 }
@@ -131,17 +137,17 @@ function settle(tx: Hall, sale: Listing, refund = false) {
       money(tx, buyer).coins += sale.price;
       note(tx, buyer, sale.id, 'Hoàn ' + sale.price + ' đồng');
     }
-    move(tx, seller, sale, 1);
-    note(tx, seller, sale.id, 'Hoàn ' + sale.n + ' ' + stock[sale.good]);
+    move(tx, seller, sale, 1, sale.id);
+    note(tx, seller, sale.id, 'Hoàn ' + sale.n + ' ' + stock[sale.good], 0, [sale]);
     return 'Đã hoàn lô hàng';
   }
   const cost = fee(sale.price),
     net = sale.price - cost;
   money(tx, seller).coins += net;
   x.fees += cost;
-  move(tx, buyer, sale, 1);
+  move(tx, buyer, sale, 1, sale.id);
   note(tx, seller, sale.id, 'Bán ' + stock[sale.good] + ' · +' + net + ' đồng · phí ' + cost, cost);
-  note(tx, buyer, sale.id, 'Nhận ' + sale.n + ' ' + stock[sale.good] + ' · −' + sale.price + ' đồng');
+  note(tx, buyer, sale.id, 'Nhận ' + sale.n + ' ' + stock[sale.good] + ' · −' + sale.price + ' đồng', 0, [sale]);
   return 'Đã mua ' + sale.n + ' ' + stock[sale.good];
 }
 export function marketScope(x: Exchange | undefined, req: HallRequest, now: number, ids: Set<string>) {
@@ -188,12 +194,10 @@ export function marketView(tx: Hall): MarketView | undefined {
     led: live.filter((s) => s.leading),
     mine,
     paused: [...closed()],
+    asked: asked(tx),
     members: tx.req.close?.filter((id) => tx.canContact(id)).map((i) => tx.peer(i)) ?? [],
   };
 }
-const held = (x: Exchange) =>
-  x.sales.reduce((n, s) => n + (s.leader ? s.price : 0), 0) +
-  x.deals.reduce((n, d) => n + d.gifts.reduce((k, o) => k + o.fee + o.coins, 0), 0);
 export function balance(tx: Hall) {
   const x = tx.data.exchange ?? emptyMarket(),
     supply: Record<string, number> = {};
@@ -217,38 +221,6 @@ export function verifyMarket(tx: Hall, before: ReturnType<typeof balance>) {
       Number.isSafeInteger(after.supply[good]) && before.supply[good] === after.supply[good] + (tx.consumed[good] ?? 0),
       'Sổ lô không khớp',
     );
-}
-export async function auditMarket(db: Client, x: Exchange) {
-  const {
-    rows: [entry],
-  } = await db.query(
-    `SELECT COALESCE(SUM((hero#>>'{journey,wallet,coins}')::bigint),0)::text AS available FROM world_character`,
-  );
-  const available = Number(entry.available),
-    escrow = held(x);
-  const refunds = x.refunds ?? 0;
-  return {
-    issued: x.issued,
-    refunds,
-    fees: x.fees,
-    held: escrow,
-    available,
-    difference: available + escrow + x.fees - x.issued - refunds,
-  };
-}
-/** The sum above reads every character, on the one connection that also saves progress. One result serves a minute of
- * orders, and each order still has to balance on its own in verifyMarket. A difference is looked at again after a few
- * seconds, so trade opens soon after it has been put right. */
-export class Books {
-  private due = -Infinity;
-  private difference = 0;
-  async check(db: Client, x: Exchange, now: number) {
-    if (now >= this.due) {
-      this.difference = (await auditMarket(db, x)).difference;
-      this.due = now + (this.difference ? 5000 : 60000);
-    }
-    requireRule(!this.difference, 'Sổ đồng đang đối soát · Ngừng lệnh mới');
-  }
 }
 function deal(tx: Hall, x: Exchange, args: string[]) {
   const { id, now } = tx,
@@ -307,7 +279,7 @@ function deal(tx: Hall, x: Exchange, args: string[]) {
     d.members.forEach((m, index) => {
       const w = money(tx, m.id),
         incoming = d.gifts[1 - index];
-      receive(tx, m.id, incoming);
+      receive(tx, m.id, incoming, d.id);
       if (incoming.coins) {
         const tax = fee(incoming.coins);
         debit(tx, m.id, tax);
@@ -324,6 +296,7 @@ function deal(tx: Hall, x: Exchange, args: string[]) {
           ' · phí ' +
           (incoming.coins ? fee(incoming.coins) : d.gifts[index].fee),
         incoming.coins ? fee(incoming.coins) : d.gifts[index].fee,
+        incoming.lines,
       );
     });
     x.deals = x.deals.filter((order) => order !== d);
@@ -386,7 +359,7 @@ export function exchange(tx: Hall, cmd: string) {
   }
   if (op === 'drop') {
     requireRule(w.job, 'Không có đơn');
-    for (const i of w.job.nodes) add(bench(tx, id), deposits[i].job ? 'ore' : 'reed', 1, false);
+    for (const i of w.job.nodes) move(tx, id, { good: deposits[i].job ? 'ore' : 'reed', n: 1 }, 1, 'job');
     delete w.job;
     return 'Đã trả lại nguyên liệu';
   }

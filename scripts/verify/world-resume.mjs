@@ -31,6 +31,12 @@ const prepare = (page) =>
         window.unstall = () => {
           this.stalled = false;
         };
+        // The answer of the server never arrives, and it hears nothing of the end either.
+        if (window.losing) {
+          window.losing = false;
+          this.stalled = true;
+          this.close = () => {};
+        }
       }
       set onmessage(handler) {
         super.onmessage = (event) => {
@@ -154,6 +160,23 @@ try {
   assert(distance(lostFocus, p.self) < 0.1);
   await reconnecting.waitFor({ state: 'hidden', timeout: 3000 });
   console.log('Silent connection recovered at the original position');
+  const heard = p.epochs;
+  await page.evaluate(() => {
+    window.losing = true;
+    window.stall();
+  });
+  await until(() => reconnecting.isVisible(), 'No warning after another silent connection', 4500);
+  await until(() => p.epochs > heard, 'No welcome was lost', 6000);
+  const blocked = page.getByText('Kiếm sĩ đang chơi ở tab khác.');
+  // The page waits ten seconds for a welcome. After fifteen the server would drop the lost connection by itself.
+  const again = async () => (p.epochs > heard + 1 && p.self) || (await blocked.isVisible());
+  await until(again, 'No other try after a lost welcome', 14000);
+  assert.equal(await blocked.isVisible(), false, 'Shut out by its own lost connection');
+  await reconnecting.waitFor({ state: 'hidden', timeout: 3000 });
+  assert.equal(p.me, id);
+  assert.equal(p.frame.online, 1);
+  assert(distance(lostFocus, p.self) < 0.1);
+  console.log('Came back after a welcome that was lost on the way');
   for (const seconds of [5, 35]) {
     const epochs = p.epochs,
       position = { ...p.self };

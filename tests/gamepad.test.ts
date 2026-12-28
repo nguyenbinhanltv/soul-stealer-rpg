@@ -174,3 +174,44 @@ describe('the start button in a menu', () => {
     expect(start('menu title world-entry', '[data-erase]')).toEqual([]);
   });
 });
+
+describe('the second of two things that are offered', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('has a button of its own that does nothing else, in a fight and not in a menu', () => {
+    const pad = new FakePad();
+    vi.stubGlobal('window', new EventTarget());
+    vi.stubGlobal('navigator', { getGamepads: () => [pad] });
+    vi.stubGlobal('document', { querySelectorAll: () => [], activeElement: null });
+    const nothing = () => {},
+      onSecond = vi.fn();
+    const handlers = { onPadPress: nothing, onDevice: nothing, onLook: nothing, onSecond } as unknown as InputHandlers;
+    const input = new InputController(new EventTarget() as HTMLElement, handlers);
+    const press = () => {
+      pad.down.add('select');
+      input.poll(1 / 60);
+      input.poll(1 / 60);
+      pad.down.clear();
+      input.poll(1 / 60);
+    };
+    press();
+    expect(onSecond).not.toHaveBeenCalled();
+    input.enabled = true;
+    const idle = JSON.stringify(input.sample());
+    press();
+    expect(onSecond).toHaveBeenCalledOnce();
+    expect(JSON.stringify(input.sample())).toBe(idle);
+    input.dispose();
+  });
+  it('is nothing to the lake game', () => {
+    const pad = new FakePad();
+    vi.stubGlobal('window', new EventTarget());
+    vi.stubGlobal('navigator', { getGamepads: () => [pad] });
+    const handlers = { onPadPress: () => {}, onDevice: () => {} } as unknown as InputHandlers;
+    const input = new InputController(new EventTarget() as HTMLElement, handlers);
+    input.enabled = true;
+    pad.down.add('select');
+    expect(() => input.poll(1 / 60)).not.toThrow();
+    input.dispose();
+  });
+});

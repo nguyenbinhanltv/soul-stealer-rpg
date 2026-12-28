@@ -68,7 +68,7 @@ export function WorldSettings({
                   {hint && <span className="settings__hint">{hint}</span>}
                 </p>
                 <Choice
-                  label={label}
+                  label={say(label)}
                   className="choice--words"
                   value={field === 'sound' ? sound : String(settings[field])}
                   options={allowed.map((each) => ({

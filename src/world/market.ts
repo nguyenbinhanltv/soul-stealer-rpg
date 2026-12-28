@@ -24,13 +24,29 @@ export const finery = [
 ] as const;
 export const feeQuestions = ['Mức phí không đúng', 'Nghi thu hai lần', 'Đã mất kết nối khi chốt'];
 export const refundReasons = ['Sai biểu phí', 'Thu trùng', 'Lỗi khi chốt'];
+export const parcelQuestions = ['Chưa nhận được hàng', 'Thiếu số lượng', 'Sai loại hàng'];
+export const parcelReasons = ['Giao thiếu', 'Giao sai loại', 'Lỗi khi chốt'];
 export type Charge = { id: string; ref: string; owner: string; amount: number };
 export type Review = {
   charge: Charge;
   question: number;
   proposal?: { by: string; reason: number; code: string; at: number };
 };
-export type Adjustment = Charge & { caseId: string; proposedBy: string; approvedBy: string; reason: number };
+type Decision = { caseId: string; proposedBy: string; approvedBy: string; reason: number };
+export type Adjustment = Charge & Decision;
+/** Goods that the market brought to one fighter at one time, as the ledger has them. */
+export type Parcel = {
+  owner: string;
+  ref: string;
+  at: number;
+  lines: Line[];
+  question: number;
+  /** The kinds that have been made up for already. */
+  repaid?: Good[];
+  proposal?: { by: string; reason: number; code: string; at: number } & Line;
+};
+/** `id` names the delivery and the kind, not the case, so that each kind is made good once at the most. */
+export type Correction = { id: string; owner: string; ref: string; at: number } & Line & Decision;
 export type Wallet = {
   coins: number;
   orders: number[];
@@ -38,7 +54,32 @@ export type Wallet = {
   cosmetics: number[];
   hidden?: number[];
   deal?: string;
-  history: { id: string; at: number; note: string; charge?: Charge; review?: 'open' | 'refunded' | 'closed' }[];
+  history: {
+    id: string;
+    at: number;
+    note: string;
+    charge?: Charge;
+    review?: 'open' | 'refunded' | 'closed';
+    /** What arrived with this entry, and what became of the question about it. */
+    parcel?: { lines: Line[]; review?: 'open' | 'repaid' | 'closed' };
+  }[];
+};
+/** One kind in the daily look. The stock holds what lies at the market as well. */
+export type GoodsRow = { opening: number; gained: number; used: number; closing: number; difference: number };
+/** What support sees of the daily look at the books. */
+export type BooksView = {
+  id: number;
+  at: number;
+  ok: boolean;
+  /** Coins. */
+  difference: number;
+  wrongReceipts: number;
+  unexplainedStock: number;
+  unexplainedAsh: number;
+  goods: Record<Good, GoodsRow & { held: number }>;
+  ash: GoodsRow;
+  /** Everything else that does not fit: missing receipts, negative amounts, pieces that are there twice. */
+  other: number;
 };
 export const wornFinery = (h: Hero | undefined, k: number) => {
   const j = h?.journey,
@@ -77,7 +118,20 @@ export type MarketView = {
   mine?: Deal;
   members: Peer[];
   paused: string[];
-  audit?: { issued: number; refunds: number; fees: number; available: number; held: number; difference: number };
+  /** The reader's own questions about goods that still wait, by their delivery. */
+  asked?: string[];
+  /** For support, as of `at`. */
+  audit?: {
+    issued: number;
+    refunds: number;
+    fees: number;
+    available: number;
+    held: number;
+    difference: number;
+    at?: number;
+  };
+  /** For support: the last daily look. */
+  books?: BooksView;
 };
 export const day = 86400000;
 export const fee = (n: number) => Math.ceil(n / 20);

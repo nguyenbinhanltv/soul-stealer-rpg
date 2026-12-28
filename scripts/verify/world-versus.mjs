@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { setTimeout as wait } from 'node:timers/promises';
 import { launch } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
-const f = await launch({ features: 'all' }),
+const f = await launch({ features: 'all', serverBundle: process.env.HK_WORLD_BUNDLE }),
   players = [];
 try {
   const enter = async (name, width, height) => {
@@ -44,6 +45,8 @@ try {
   await b.shot('versus-fight');
   await a.page.locator('.world-track').tap();
   await a.tap('Bỏ cuộc');
+  await a.shot('versus-concede');
+  await a.tap('Xác nhận bỏ cuộc');
   await until(() => a.hero.journey.record.last.length && b.hero.journey.record.last.length, 'record');
   // The durable record can arrive one frame before the return to the open world.
   await until(() => players.every((p, i) => !p.frame.duel && p.self.max === startingHP[i]), 'return to lake');
@@ -55,7 +58,26 @@ try {
   await b.panel();
   await b.tap('Kết quả');
   await b.shot('versus-result');
-  console.log('Challenge, cancel, flags, forfeit and return OK');
+  // The result list still knows whom it was against when they are far away.
+  await a.page.keyboard.down('d');
+  await until(() => Math.hypot(a.self.x - b.self.x, a.self.z - b.self.z) > 34, 'walk away', 15000);
+  await a.page.keyboard.up('d');
+  const [match] = b.hero.journey.record.last;
+  assert.equal(match.opponent.id, a.me);
+  await b.tap('Báo cáo trận');
+  await b.shot('versus-report');
+  await b.tap('Xác nhận báo gian lận');
+  await until(() => b.messages.some((m) => m.includes('Đã ghi phiếu')), 'report');
+  const { rows } = await f.db.connection.query("select state->'cases' as cases from world_hall");
+  assert.equal(rows[0].cases.length, 1);
+  assert.equal(rows[0].cases[0].target.id, a.me);
+  assert(match.id.startsWith(rows[0].cases[0].ref));
+  await wait(1050);
+  await b.tap('Chặn');
+  await until(() => b.hero.journey.friends.blocks.some((p) => p.id === a.me), 'block');
+  await b.page.getByText('Đã chặn', { exact: true }).waitFor();
+  await b.shot('versus-blocked');
+  console.log('Challenge, cancel, flags, forfeit, return, and report and block from the result list OK');
 } catch (e) {
   for (const p of players) {
     console.log(p.messages.slice(-5), p.self, p.frame?.challenge);
