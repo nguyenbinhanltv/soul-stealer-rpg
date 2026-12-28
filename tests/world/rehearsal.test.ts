@@ -64,7 +64,7 @@ it('offers callings only where the flag is on', () => {
   const store = (modes: string) => new WorldStore('postgresql://nobody@127.0.0.1:1/none', () => {}, modes);
   expect(store('').callings).toEqual([]);
   expect(store('realm,story').callings).toEqual([]);
-  expect(store('all').callings).toEqual(['sword', 'fist']);
+  expect(store('all').callings).toEqual(['sword', 'fist', 'seal']);
 });
 
 it.skipIf(!process.env.WORLD_TEST_DB)('saves the calling somebody chose, and nothing for who was never asked', () =>

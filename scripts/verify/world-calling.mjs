@@ -124,7 +124,7 @@ async function walk({ name, width, height, touch, xp, spot }) {
   assert.deepEqual([rows[0].hero.calling, rows[0].hero.journey.book.passed], ['fist', 1]);
 }
 try {
-  for (const calling of ['seal', 'toString', '', null, {}])
+  for (const calling of ['toString', '', null, {}])
     assert.equal((await f.server.session({ name: 'Lâm Lạ', calling })).status, 400, 'Took the calling ' + calling);
   assert.equal(await count('Lâm Lạ'), 0);
   const ends = await Promise.allSettled(seats.map(walk));

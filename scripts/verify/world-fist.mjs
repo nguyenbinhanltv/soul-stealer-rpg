@@ -63,11 +63,10 @@ try {
   };
   const palms = [],
     anims = new Set();
-  let last;
-  const poll = setInterval(() => {
+  a.onFrame = ({ events }) => {
     anims.add(a.self.anim);
-    if (a.frame !== last) palms.push(...(last = a.frame).events.filter((e) => e.type === 'palm' && !e.remote));
-  }, 5);
+    palms.push(...events.filter((e) => e.type === 'palm' && !e.remote));
+  };
   let ran = false;
   await until(
     async () => {
@@ -105,7 +104,6 @@ try {
     await near(a, 'fist-blow-' + i);
   }
   await steer();
-  clearInterval(poll);
   console.log('A fist fighter wears his own model, closes in on the camp and lands both blows, and the swordsman beside him sees it');
 } finally {
   await f.stop();

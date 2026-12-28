@@ -43,18 +43,22 @@ const blade = {
   thrust: 4,
   wide: 3.24,
   start: SLASH.triggerRange + 0.5,
+  /** How hard the blows of the chain are. */
+  force: 1,
   /** Seconds of the three blows. */
   pace: SLASH.duration as readonly number[],
-  /** Metres to the nearest enemy for the second button. */
+  /** Metres to the nearest enemy for the second button, and seconds until it is ready again. */
   cast: 17,
+  rest: 3.5,
   /** Automatic hunting steps up to `hold` metres and uses the second button within `far`. */
   hold: 2.05,
   far: 13,
 };
 export const moves: Record<Calling, typeof blade> = {
   sword: blade,
-  fist: { reach: 2.4, thrust: 3.2, wide: 2.6, start: 2.2, pace: [0.36, 0.36, 0.5], cast: 6.3, hold: 1.7, far: 6 },
-  seal: blade,
+  fist: { ...blade, reach: 2.4, thrust: 3.2, wide: 2.6, start: 2.2, pace: [0.36, 0.36, 0.5], cast: 6.3, hold: 1.7, far: 6 },
+  // One enemy at a time and a little less each, from where few of them reach him.
+  seal: { ...blade, reach: 7, thrust: 8.5, wide: 7, start: 6.8, force: 0.8, cast: 10, rest: 8, hold: 5.5, far: 9 },
 };
 /** Song Kình: up to 5 m to an enemy, then one blow of each system. Seconds from the start. */
 export const rush = { length: 5, gap: 1.3, travel: 0.2, lands: [0.2, 0.36], lasts: 0.5 } as const;
@@ -63,11 +67,17 @@ export const lunge = (from: Point, to: Point, body = 0) => ({
   face: toward(from, to),
   speed: Math.min(rush.length, Math.max(0, distance(from, to) - rush.gap - body)) / rush.travel,
 });
+/** Nét phù: the third stroke runs along a line, `half` metres to either side, or bursts around whom it meets. */
+export const stroke = { half: 0.8, burst: 2.4, broad: 2.6 } as const;
+/** Bày Trận: a circle on the ground that goes off once and then burns whoever stands in it every second. An enemy coming
+ * for him gets it `before` metres in front of him, where it will end up. `opening` and `whole` are what the first beat and
+ * all of them do, against one use of a sword's second button. Next to a mark there are more beats for the same sum. */
+export const array = { radius: 3, before: 3.4, ahead: 5, first: 0.4, opening: 1.15, whole: 2.8, beats: 8, warded: 12, lasts: 0.5 } as const;
 /** How fast somebody walks while striking. */
-export const stride = (anim: string) => (anim.startsWith('slash') || anim === 'rush' ? 0.65 : 1);
+export const stride = (anim: string) => (anim.startsWith('slash') || anim === 'rush' || anim === 'inscribe' ? 0.65 : 1);
 
-/** Those a player may take. The others are known here but have no moves yet. */
-export const opened: readonly Calling[] = ['sword', 'fist'];
+/** Those a player may take. */
+export const opened: readonly Calling[] = callings;
 
 /** With the switch off everybody fights as a swordsman, and the choice waits for it to come back. */
 export const callingOf = (h: Hero): Calling => (enabled(h, 'classes') ? (h.calling ?? 'sword') : 'sword');

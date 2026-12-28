@@ -208,13 +208,13 @@ export function directHunt(z: Zone, p: Fighter) {
       }
       q.path = undefined;
       const d = distance(p, target);
-      if (target.id !== q.target || d < q.nearest - 0.3 || d < 2.4) {
+      const { hold, far } = moves[p.calling];
+      if (target.id !== q.target || d < q.nearest - 0.3 || d < Math.max(2.4, hold + 0.3)) {
         q.stall = t;
         q.nearest = d;
       } else if (t - q.stall > HZ * 6) return stopHunt(z, p, 'Đường bị chắn');
       q.target = target.id;
       p.lastActive = t;
-      const { hold, far } = moves[p.calling];
       if (d > hold) towards(p, target);
       if (q.cast && d < far && t >= p.cast && t >= p.until) p.input.keys = key.cast;
       return;

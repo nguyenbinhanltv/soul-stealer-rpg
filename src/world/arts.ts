@@ -240,6 +240,8 @@ export function walkArt(h: Hero, p: Site, arg: string): string {
   return titles[a] + ' · Bộ ' + (h.active + 1);
 }
 export type Ward = Point & { until: number; post: string };
+/** Metres around a mark in which it counts. */
+export const wardReach = 6;
 /** The view and the map both look north, so these are the far and the near end of the path on the screen. */
 const wardEnds = { north: { name: 'Đầu bắc', z: -4 }, south: { name: 'Đầu nam', z: 4 } };
 /** The nearby actions at a post. Only the variant leaves the post, and then the player picks the end. */
@@ -252,7 +254,7 @@ export function wardActions(h: Hero, post: string): [string, string][] {
 export function placeWard(h: Hero, p: Site, id: string, t: number, hz: number, end?: string): Ward {
   const kit = equippedArt(h),
     all = marks(p.area);
-  requireRule(kit?.art === 'ward' && Object.hasOwn(all, id) && distance(all[id], p) <= 6, 'Cần Trấn Lộ và một cọc ở gần');
+  requireRule(kit?.art === 'ward' && Object.hasOwn(all, id) && distance(all[id], p) <= wardReach, 'Cần Trấn Lộ và một cọc ở gần');
   const point = all[id];
   requireRule(
     end === undefined || (kit.alternate && Object.hasOwn(wardEnds, end)),
@@ -275,7 +277,7 @@ export function aim<T extends Point & { id: string }>(
     const enemy = targets.find((m) => m.id === foe);
     if (enemy) return [k.alternate && split ? a : enemy, enemy];
   }
-  if (k?.art === 'ward' && ward && split && distance(actor, ward) <= 6) {
+  if (k?.art === 'ward' && ward && split && distance(actor, ward) <= wardReach) {
     const next = targets.slice(1).sort((x, y) => distance(x, ward) - distance(y, ward))[0];
     if (next) return [a, next];
   }

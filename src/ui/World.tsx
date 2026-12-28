@@ -14,7 +14,7 @@ import { AutoSlashToggle } from './hud/QuickControls';
 import { HealthBar, SwordGauge } from './hud/Vitals';
 import { ActionHint, Button, KeyHint } from './parts/Button';
 import { ControlList } from './parts/ControlList';
-import { Icon } from './parts/icons';
+import { Icon, type IconName } from './parts/icons';
 import { Meter } from './parts/Meter';
 import { glance, Still } from './parts/Still';
 import { LOOT, Notes, PARTY, REFUSED, SAVED } from './notes';
@@ -26,7 +26,7 @@ import { RotateTip } from './touch/RotateTip';
 import { Stick, TouchButton } from './touch/TouchControls';
 import { controlsIn, exit, type Newcomer } from './WorldEntry';
 import { Choosing } from './WorldCalling';
-import { craftsmen, type Calling } from '../world/callings';
+import { craftsmen, moves, type Calling } from '../world/callings';
 import { direction, quest, wardenStatus } from '../world/route';
 import { forPin, Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
 import { forms as lessons } from '../world/teaching';
@@ -74,7 +74,8 @@ function Arriving({ progress }: { progress: number }) {
 }
 
 const dashReady = (f: Frame) => Math.max(0, 1 - f.dash / Math.round((f.duel ? 3 : PLAYER.dashCooldown) * HZ));
-const volleyReady = (f: Frame) => Math.max(0, 1 - f.cast / ((f.duel ? 4 : 3.5) * HZ));
+/** What the two buttons of a calling show. */
+const BLOWS = { sword: ['slash', 'volley'], fist: ['fist', 'rush'], seal: ['brush', 'array'] } as const satisfies Record<Calling, readonly IconName[]>;
 
 export default function World({ assets, newcomer }: { assets: LoadedAssets; newcomer?: Newcomer }) {
   /** Before there is a fighter: the cards, or one calling tried at a dummy. */
@@ -309,6 +310,8 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
   useFocusWhen(!menu && !!fields, root);
   const v = voiceOf(hero),
     calling = self?.calling ?? 'sword';
+  const [blow, cast] = BLOWS[calling];
+  const volleyReady = (f: Frame) => Math.max(0, 1 - f.cast / ((f.duel ? 4 : moves[calling].rest) * HZ));
   const martial = hero && profile(hero);
   const rank = hero ? level(hero.xp) : 1;
   const prev = thresholds[rank - 1],
@@ -769,7 +772,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                   </div>
                   <div className="quick__row" hidden={trying}>
                     <button className="tool" title={v('Kiếm phổ')} aria-label={v('Kiếm phổ')} onClick={() => panel('forge')}>
-                      <Icon name={calling === 'fist' ? 'fist' : 'slash'} />
+                      <Icon name={blow} />
                     </button>
                     <button className="tool" title="Bản đồ" aria-label="Bản đồ" onClick={() => panel('map')}>
                       <Icon name="map" />
@@ -914,11 +917,11 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                       Bản đồ
                     </TouchButton>
                   )}
-                  <TouchButton icon={calling === 'fist' ? 'fist' : 'slash'} className="thumb--slash" onPress={() => game.input.press('slash')}>
+                  <TouchButton icon={blow} className="thumb--slash" onPress={() => game.input.press('slash')}>
                     {v('Chém')}
                   </TouchButton>
                   <TouchButton
-                    icon={calling === 'fist' ? 'rush' : 'volley'}
+                    icon={cast}
                     className="thumb--volley"
                     ready={volleyReady(frame)}
                     onPress={() => game.input.press('volley')}

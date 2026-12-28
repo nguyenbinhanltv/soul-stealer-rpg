@@ -187,6 +187,9 @@ export class WorldApp {
       const d = distance(e, self),
         local = !e.remote && d < 0.8;
       if (d > 12 || (e.remote && e.type === 'soul')) continue;
+      // A circle is heard when it goes off. What it goes on burning is only seen.
+      if (e.type === 'pulse' && !e.chained) continue;
+      const seal = e.by === 'seal';
       const sound: Cue['sound'] =
         e.type === 'parry'
           ? 'catch'
@@ -203,10 +206,12 @@ export class WorldApp {
                   : e.type === 'dash' || e.type === 'rush'
                     ? 'dash'
                     : e.type === 'cast'
-                      ? 'volley'
-                      : e.type === 'death'
+                      ? seal
+                        ? 'slash'
+                        : 'volley'
+                      : e.type === 'death' || e.type === 'fade'
                         ? 'ash'
-                        : e.type === 'fall' || e.type === 'palm'
+                        : e.type === 'fall' || e.type === 'palm' || (e.type === 'pulse' && e.family !== 'pierce')
                           ? 'cleave'
                           : 'bolt';
       if (seen.has(sound)) continue;
@@ -216,7 +221,8 @@ export class WorldApp {
           sound,
           x: e.x,
           gain: local ? 1 : Math.max(0.12, 0.64 - d * 0.05) * (e.remote ? 0.34 : 1),
-          rate: e.type === 'parry' ? (e.amount ? 2.55 : 2.05) : 1,
+          // A brush is lighter than a blade, and slower where it draws a whole circle.
+          rate: e.type === 'parry' ? (e.amount ? 2.55 : 2.05) : seal && e.type === 'swing' ? 1.45 : seal && e.type === 'cast' ? 0.72 : 1,
         },
         self.x,
         winter ? 'winter' : 'spring',

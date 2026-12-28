@@ -5,7 +5,7 @@
  * the left knuckles point. Blows land at 0.34 of a clip, those of the rush at 0.4 and 0.72.
  */
 import { RUN } from '../ronin/clips.mjs';
-import { GUARD, perform, tracksOf } from '../ronin/stance.mjs';
+import { joined, perform, timed, tracksOf } from '../ronin/stance.mjs';
 
 const TAU = Math.PI * 2;
 const still = (value) => [[0, value]];
@@ -173,24 +173,6 @@ const COMBO = { slash_1: [0.36, PUNCH_1], slash_2: [0.36, PUNCH_2] };
 /** Clips of one group are one movement, cut where the next may begin. */
 const GROUPS = [{ ...COMBO, slash_3: [0.5, PUNCH_3] }, { ...COMBO, thrust: [0.5, LUNGE] }, { ...COMBO, whirl: [0.5, SPIN] }];
 
-function joined(clips) {
-  const out = {};
-  for (const channel of new Set(clips.flatMap(([, keys]) => Object.keys(keys)))) {
-    let from = 0;
-    out[channel] = [];
-    for (const [seconds, keys] of clips) {
-      const rest = BARE[channel] ?? GUARD[channel];
-      for (const [t, value] of keys[channel] ?? [[0, rest], [1, rest]]) {
-        const time = from + t * seconds;
-        const last = out[channel].at(-1);
-        if (!last || time > last[0] + 1e-6) out[channel].push([time, value]);
-      }
-      from += seconds;
-    }
-  }
-  return out;
-}
-const timed = (keys, seconds) => Object.fromEntries(Object.entries(keys).map(([channel, list]) => [channel, list.map(([t, v]) => [t * seconds, v])]));
 
 /** His clips by name: poses frame by frame, see perform(). */
 export function fistClips() {
@@ -200,7 +182,7 @@ export function fistClips() {
     rush: perform(tracksOf(timed(RUSH, 0.5)), { seconds: 0.5 }),
   };
   for (const group of GROUPS) {
-    const stanceAt = tracksOf(joined(Object.values(group)));
+    const stanceAt = tracksOf(joined(Object.values(group), BARE));
     let from = 0;
     for (const [name, [seconds]] of Object.entries(group)) {
       out[name] ??= perform(stanceAt, { from, seconds });
