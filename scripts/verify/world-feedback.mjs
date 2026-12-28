@@ -132,8 +132,18 @@ async function twins() {
   if (muted) {
     // Portrait is a transition back to landscape, never a gameplay target.
     await page.setViewportSize({ width: 320, height: 568 });
-    await page.locator('.rotate-tip').waitFor({ timeout: 2600 });
+    const turn = page.locator('.rotate-tip');
+    await turn.waitFor({ timeout: 2600 });
+    await wait(300);
+    const overlaps = await turn.evaluate(tip => {
+      const a = tip.getBoundingClientRect();
+      return [...document.querySelectorAll('.boss, .note, .vitals')].filter(el => {
+        const b = el.getBoundingClientRect();
+        return b.width && b.height && b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top;
+      }).map(el => el.className);
+    });
     await snap(p, 'rotate');
+    assert.deepEqual(overlaps, [], 'The rotation hint covers the fight or the health bar');
   }
   for (const [width, height] of [[568, 320], [844, 390]]) {
     await page.setViewportSize({ width, height });

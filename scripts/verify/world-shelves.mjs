@@ -56,10 +56,11 @@ try {
   const spare = page.getByRole('group', { name: 'Chọn món' }).getByRole('button').filter({ hasText: '+1' });
   await spare.tap();
   await wait(380);
-  const active = !off && !before;
+  // Since PR 239 the live rule also protects saved sets. Only an older --before build permits melting.
+  const active = !before;
   assert.equal(await button('Tháo món này').count(), +!active);
   if (active) {
-    const note = page.getByText(/Bộ đã lưu của Kiếm tu/);
+    const note = page.getByText(/Đang dùng ở bộ của Kiếm tu/);
     await note.waitFor();
     await note.evaluate(n => n.scrollIntoView({ block: 'center' }));
   } else await button('Tháo món này').scrollIntoViewIfNeeded();
@@ -72,7 +73,7 @@ try {
     const old = await read();
     bot.act('path:shop:melt:r1:2@1');
     await until(() => bot.message || bot.receipts, 'No response to the blocked melt', 5000);
-    assert.match(bot.message ?? '', /Kiếm tu/);
+    assert.match(bot.message ?? '', off ? /Lớp khác còn đeo món này/ : /Món đang dùng trong bộ đã lưu của Kiếm tu/);
     assert.deepEqual(await read(), old);
   }
   console.log('Stored calling, copy and engraving', label, active ? 'protected on both page and server' : 'original option visible');
