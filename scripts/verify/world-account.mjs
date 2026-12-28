@@ -1,5 +1,6 @@
 /** Accounts of their own, through the screens a player sees. Needs the bundles of `build:world` and `build:world:web`. */
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { setTimeout as wait } from 'node:timers/promises';
 import { randomUUID } from 'node:crypto';
 import { launch } from './world-browser.mjs';
@@ -56,6 +57,17 @@ try {
     return p.page.locator('.world-codes li').allTextContents();
   };
   const says = (words) => p.page.getByText(words).first().waitFor();
+  /** What the operator runs beside the world, as the guide has it. */
+  const operator = (...args) =>
+    execFileSync(process.execPath, ['artifacts/world/main.mjs', ...args], {
+      encoding: 'utf8',
+      env: { ...process.env, WORLD_DB: db.url },
+    }).trim();
+  /** As if the account had changed hands that much earlier. */
+  const earlier = async (days) => {
+    await db.connection.query("UPDATE world_account SET moved=moved-$1*interval '1 day'", [days]);
+    await db.connection.query("UPDATE world_identity SET created=created-$1*interval '1 day'", [days]);
+  };
   /** The next request with this action is handled by the server, and its answer never comes back. */
   const lose = async (action) => {
     let lost = false;
@@ -109,6 +121,15 @@ try {
   await says('Chưa tạo được mã. Hãy thử lại sau.');
   assert.equal(await count('world_account_code WHERE kept'), 8);
   await button('Để sau').tap();
+  // That set is good for an hour, and nobody has it. The page says that it is there, and ends it.
+  await p.page.reload();
+  await says(/Bộ mã tạo lúc .+ chưa được xác nhận, sẽ tự hủy sau một giờ/);
+  assert.equal(await count('world_account_code'), 16);
+  await look('waiting');
+  await button('Hủy bộ mã đang chờ').tap();
+  await says('Đã hủy bộ mã đang chờ.');
+  await button('Hủy bộ mã đang chờ').waitFor({ state: 'detached' });
+  assert.equal(await count('world_account_code'), 8);
 
   // Now a fighter, and with them the invitation.
   await button('Chọn lớp').tap();
@@ -156,6 +177,26 @@ try {
   await says(/Còn 8 mã, tạo ngày/);
   assert.equal(await count('world_account_code'), 8);
 
+  // One that was drawn and then forgotten is in the journal too.
+  await button('Tạo bộ mã mới').tap();
+  await button('Tạo mã').tap();
+  await shownCodes();
+  await p.page.goto(f.origin + '/?world');
+  await button('Tiếp tục').tap();
+  await p.page.locator('.rank__name').waitFor();
+  await journal();
+  await says(/Bộ mã tạo lúc/);
+  for (const [width, height] of sizes) {
+    await resize(width, height);
+    await button('Hủy bộ mã đang chờ').evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    await p.shot('account-journal-waiting-' + width);
+  }
+  await resize(844, 390);
+  await button('Hủy bộ mã đang chờ').tap();
+  await button('Hủy bộ mã đang chờ').waitFor({ state: 'detached' });
+  await says(/Còn 8 mã, tạo ngày/);
+  assert.equal(await count('world_account_code'), 8);
+
   // Later the way leads through the provider and back to the entry.
   await db.connection.query("UPDATE world_device SET created=now()-interval '1 hour'");
   await p.page.goto(f.origin + '/?world');
@@ -186,7 +227,6 @@ try {
   await p.page.locator('input[name=code]').fill(third[0].toLowerCase().replaceAll('-', ' '));
   await button('Lấy lại tài khoản').tap();
   await p.page.getByText('Đã lấy lại tài khoản. Còn 7 mã.').waitFor();
-  const [, kept, spare] = third;
   // Whoever has it now reads until when it can be undone, here and in the journal.
   await says(/tài khoản Làng Trúc trước đó hoặc mã khôi phục khác vẫn lấy lại được/);
   await look('recovered');
@@ -219,16 +259,68 @@ try {
   await button('Hủy đăng nhập').tap();
   await button('Đăng nhập · Làng Trúc').tap();
   await button('Lấy lại tài khoản').tap();
-  await says('Đã lấy lại tài khoản. Còn 7 mã.');
+  // That settles it: no code of the stolen set is good any more, and the owner reads when to make new ones.
+  await says('Đã lấy lại tài khoản.');
+  await says(/mọi mã khôi phục cũ đã bị hủy. Hãy tạo bộ mã mới ngay sau/);
+  assert.equal(await count('world_account_code'), 0);
   await look('undone');
   await button('Tiếp tục').tap();
   await p.page.locator('.rank__name').waitFor();
   await until(() => p.hero?.name === 'Miên', 'not the same fighter');
-  await p.context.close();
+  await journal();
+  await says(/Hãy tạo bộ mã mới ngay sau/);
+  assert.equal(await button('Tạo mã khôi phục').count(), 0);
+  for (const [width, height] of [[320, 568], [844, 390]]) {
+    await resize(width, height);
+    await p.page.getByText(/Hãy tạo bộ mã mới ngay sau/).evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    await p.shot('account-journal-undone-' + width);
+  }
   p = taker;
   await button('Vào lại').tap();
-  await says(/chủ trước đã đăng nhập và lấy lại tài khoản này/);
+  // The other side reads what happened, and what to tell the operator.
+  const [{ ref }] = (await db.connection.query('SELECT left(id::text,8) AS ref FROM world_account')).rows;
+  await says(new RegExp('đã được trả cho chủ trước và mọi mã khôi phục đã bị hủy.+báo người vận hành số ' + ref.toUpperCase()));
   await look('beaten');
+  await button('Dùng mã khôi phục').tap();
+  provider.sub = 'brook';
+  await button('Mất tài khoản Làng Trúc').tap();
+  await button('Lấy lại tài khoản').waitFor();
+  await p.page.locator('input[name=code]').fill(third[1]);
+  await button('Lấy lại tài khoản').tap();
+  await says('Mã đã dùng, đã thay hoặc không đúng.');
+  await button('Hủy đăng nhập').tap();
+
+  // Had it been the owner who lost out, the operator hands the account over, beside the running world.
+  const log = operator('--account', ref.toUpperCase());
+  assert.match(log, /  recover\n(.*\n)*.*  undo\n/);
+  assert.match(log, /0 codes, closed until .+, can be handed over$/);
+  assert.match(operator('--hand-over', ref), /^handed over/);
+  await button('Đăng nhập · Làng Trúc').tap();
+  await button('Chọn nhân vật này').tap();
+  // The guide restarts the world here. Without that, the game of the other side is still open.
+  await button('Tiếp quản phiên').tap();
+  await p.page.locator('.rank__name').waitFor();
+  await until(() => p.hero?.name === 'Miên', 'not handed over');
+  await p.context.close();
+  // The owner is told at once, and the same order brings a mistake back.
+  p = old;
+  await p.page.goto(f.origin + '/?world');
+  await says(new RegExp('đã được trả cho chủ trước.+' + ref.toUpperCase()));
+  assert.match(operator('--hand-over', ref), /^handed over/);
+  provider.sub = 'river';
+  await button('Đăng nhập · Làng Trúc').tap();
+  await button('Chọn nhân vật này').tap();
+  await p.page.locator('.rank__name').waitFor();
+  // After three days the page asks for new codes.
+  await earlier(3);
+  await p.page.goto(f.origin + '/?world');
+  await says('Ba ngày chờ đã hết. Tài khoản chưa có mã khôi phục nào, hãy tạo bộ mã mới.');
+  await look('due');
+  await button('Tạo mã khôi phục').tap();
+  const [kept, spare] = await shownCodes();
+  await button('Đã lưu, tiếp tục').tap();
+  await button('Tiếp tục').waitFor();
+  assert.equal(await p.page.getByText(/Ba ngày chờ đã hết/).count(), 0);
   await p.context.close();
 
   // Once more, and the answer is lost on the way back. The account chosen for it opens the door by itself then.
@@ -264,7 +356,7 @@ try {
   }
   await look('typed');
   await button('Lấy lại tài khoản').tap();
-  await says('Đã lấy lại tài khoản. Còn 5 mã.');
+  await says('Đã lấy lại tài khoản. Còn 6 mã.');
   await p.context.close();
 
   // An account without a fighter can be deleted at once.
@@ -340,7 +432,8 @@ try {
   await button('Đăng nhập · Làng Trúc').waitFor();
   console.log(
     'Signing in without an invitation, codes shown once, a fighter later, new codes from the journal and through the ' +
-      'provider, a lost account brought back and taken back, lost answers, deleting, linking a guest and a keyboard OK',
+      'provider, a set nobody kept, a lost account brought back, taken back and handed over, lost answers, deleting, ' +
+      'linking a guest and a keyboard OK',
   );
 } catch (e) {
   await p?.shot('account-stopped').catch(() => {});

@@ -21,7 +21,7 @@ export const accountText = {
   /** For somebody who has already signed in with a new one. */
   recoverOld: 'Lấy lại tài khoản cũ',
   /** To whoever has it now. */
-  settling: (provider: string, { codes, until, former }: Held) => {
+  settling: (provider: string, { codes, waiting, until, former }: Held) => {
     const shut = 'xóa, giao dịch, góp cho bang hay đổi việc của bang.';
     if (!codes && !former)
       return (
@@ -30,7 +30,9 @@ export const accountText = {
         '. Đến lúc đó bạn cũng chưa thể ' +
         shut
       );
-    const ways = [former && 'tài khoản ' + provider + ' trước đó', codes && 'mã khôi phục khác'].filter(Boolean).join(' hoặc ');
+    const ways = [former && 'tài khoản ' + provider + ' trước đó', (codes || waiting) && 'mã khôi phục khác']
+      .filter(Boolean)
+      .join(' hoặc ');
     return 'Tài khoản vừa được lấy lại. Đến ' + at(until!) + ', ' + ways + ' vẫn lấy lại được, và bạn chưa thể tạo mã mới, ' + shut;
   },
   /** After those days, to somebody who has nothing left for the next time. */
@@ -68,8 +70,7 @@ export const accountText = {
   failed: 'Chưa tạo được mã. Hãy thử lại sau.',
   none: 'Chưa có mã khôi phục.',
   waiting: (made: number) =>
-    'Một bộ mã tạo lúc ' + at(made) + ' chưa được xác nhận đã lưu và tự hủy sau một giờ. ' +
-    'Nếu không phải bạn tạo, hoặc bạn chưa kịp chép, hãy hủy bộ đó.',
+    'Bộ mã tạo lúc ' + at(made) + ' chưa được xác nhận, sẽ tự hủy sau một giờ. Nếu không phải bạn tạo, hãy hủy ngay.',
   void: 'Hủy bộ mã đang chờ',
   voided: 'Đã hủy bộ mã đang chờ.',
   left: (left: number, made: string) => 'Còn ' + left + ' mã, tạo ngày ' + made + '.',

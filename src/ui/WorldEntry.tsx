@@ -135,6 +135,9 @@ export default function WorldEntry({
   /** Back from the provider without a fighter. Where accounts are open that is enough, and a fighter can come later. */
   const signing = !!pending && !pending.target && !pending.current && !pending.erase && !pending.codes && !pending.recover;
   const opening = signing && held !== undefined;
+  /** Codes that nobody has said to have kept. A phone has room for one text about an account: while it can still be moved,
+   * that one counts them in, and with a fighter they are in the journal. */
+  const unkept = held?.until || account?.name ? undefined : held?.waiting;
   const newcomer: Newcomer | undefined =
     account?.callings?.length && !account.name && !restore && !renewing && (!pending || (signing && !opening))
       ? { callings: account.callings, invite: account.invite, confirm: signing }
@@ -183,7 +186,7 @@ export default function WorldEntry({
         read();
       }
     } catch {
-      say(action === 'codes' ? text.failed : 'Chưa thể đăng nhập. Vui lòng thử lại.');
+      say(action === 'codes' ? text.failed : action === 'void' ? text.unsaved : 'Chưa thể đăng nhập. Vui lòng thử lại.');
     } finally {
       setBusy(false);
     }
@@ -336,14 +339,14 @@ export default function WorldEntry({
               {account?.invite && <input aria-label="Mã mời" placeholder="Mã mời" name="invite" type="password" required />}
             </div>
           ))}
-        {account && !pending && !renewing && (held?.until || held?.due || (account.moved && !restore)) && (
+        {account && !pending && !renewing && (held?.until || (held?.due && !unkept) || (account.moved && !restore)) && (
           <div className="world-entry__identity">
             <p>{held?.until ? text.settling(provider, held) : held ? text.due : text.moved(provider, account.moved!)}</p>
           </div>
         )}
-        {held?.waiting && !account?.name && !pending && !renewing && (
+        {unkept && !pending && !renewing && (
           <div className="world-entry__identity">
-            <p>{text.waiting(held.waiting)}</p>
+            <p>{text.waiting(unkept)}</p>
             <Button disabled={busy} onClick={() => void accountAction('void')}>
               {text.void}
             </Button>
