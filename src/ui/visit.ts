@@ -1,4 +1,6 @@
 import type { Hero } from '../world/build';
+import { huntTarget, sitting } from '../world/agenda';
+import { xpText } from '../world/progression';
 import { finished } from '../world/deeds';
 
 export type Visit = { hero: Hero; at: number };
@@ -13,9 +15,12 @@ export function begin(owner: string, hero: Hero, now: number): Visit {
   try {
     const old = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as (Visit & { owner: string }) | null,
       left = Number(sessionStorage.getItem(KEY + '-left'));
-    if (old?.owner === owner && now >= old.at && Math.abs(now - Math.max(old.at, left)) < PAUSE) {
+    if (old?.owner === owner && Number.isFinite(old.at) && now >= old.at && Math.abs(now - Math.max(old.at, left)) < PAUSE) {
       // Written by a release that may have known the swordsman differently.
       finished(old.hero, hero);
+      // The journal can understand a summary that lacks fields required to plan a hunt.
+      // Validate both while the fallback to a fresh visit is still available.
+      if (old.hero.journey?.active) sitting(old.hero, 10, old.at);
       return { hero: old.hero, at: old.at };
     }
   } catch {
@@ -29,6 +34,20 @@ export function begin(owner: string, hero: Hero, now: number): Visit {
   }
   return fresh;
 }
+/** Pin the estimate to the plan at entry. The next hunt can change as the
+ * character progresses. Only server-confirmed gains count towards this one. */
+export function visitHunt(first: Visit | null | undefined, hero: Hero) {
+  if (!first?.hero.journey?.active || !hero.journey?.active || !Number.isFinite(first.hero.xp) || hero.xp < first.hero.xp) return;
+  const target = huntTarget(first.hero, sitting(first.hero, 10, first.at));
+  if (!target) return;
+  const earned = hero.xp - first.hero.xp;
+  const done = earned >= target;
+  const label = done
+    ? 'Đã xong · Tích ' + xpText(target) + ' tu vi theo kế hoạch 10 phút'
+    : 'Chuyến này · Đã tích ' + xpText(earned) + ' / ' + xpText(target) + ' tu vi';
+  return { earned, target, done, label };
+}
+
 function leave(now: number) {
   try {
     sessionStorage.setItem(KEY + '-left', String(now));

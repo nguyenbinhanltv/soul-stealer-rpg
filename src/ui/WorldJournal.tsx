@@ -1,5 +1,6 @@
 import { voiceOf } from '../world/voice';
 import { extend } from '../world/pages';
+import { visitHunt } from './visit';
 import { profile, xpText } from '../world/progression';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { canGreet, level, monstersPerCredit, type Hero } from '../world/build';
@@ -39,6 +40,7 @@ export function WorldJournal({
   hero,
   frame,
   first,
+  shortPlan,
   paths,
   preview,
 }: {
@@ -47,10 +49,12 @@ export function WorldJournal({
   hero: Hero;
   frame: Pick<Frame, 'combat' | 'dead'>;
   first: { hero: Hero; at: number } | null;
+  shortPlan?: boolean;
 }) {
   const v = voiceOf(hero),
     rank = profile(hero),
     start = first && profile(first.hero)?.title;
+  const progress = useMemo(() => shortPlan ? visitHunt(first, hero) : undefined, [shortPlan, first, hero]);
   const done = useMemo(() => (first ? finished(first.hero, hero) : []), [first, hero]);
   const [tab, switchTab] = useState('history');
   const [journal, read] = useState<Journal>();
@@ -221,6 +225,7 @@ export function WorldJournal({
                 {v(start)} <Mark of="next" says="lên" /> {v(rank.title)}
               </p>
             )}
+            {progress && <p>{progress.label}</p>}
             {done.length > 0 && (
               <p>
                 Đã xong · {done.slice(-named).join(' · ')}

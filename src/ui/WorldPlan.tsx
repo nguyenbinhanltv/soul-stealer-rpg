@@ -1,5 +1,6 @@
 import { voiceOf } from '../world/voice';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { visitHunt } from './visit';
 import { afield, agenda, sitting } from '../world/agenda';
 import { profile, xpText } from '../world/progression';
 import { lengths } from '../world/road';
@@ -11,7 +12,7 @@ import { Choice } from './parts/Choice';
 import { carry, heldLength, heldTask } from './road';
 import type { AdventureProps } from './WorldAdventure';
 
-export function WorldPlan({ hero, frame, self, send, track, open }: AdventureProps) {
+export function WorldPlan({ hero, first, frame, self, send, track, open }: AdventureProps) {
   const [minutes, choose] = useState(() => heldLength(self.id) ?? '20');
   const rank = profile(hero)!,
     v = voiceOf(hero);
@@ -20,6 +21,7 @@ export function WorldPlan({ hero, frame, self, send, track, open }: AdventurePro
     carry(self.id, hero, { task: kind }, send);
     hold(kind);
   };
+  const progress = useMemo(() => minutes === '10' ? visitHunt(first, hero) : undefined, [minutes, first, hero]);
   const now = serverNow(),
     plan = sitting(hero, Number(minutes), now);
   // What was begun stays on top, also on a day when the plan would leave it for another visit.
@@ -40,6 +42,7 @@ export function WorldPlan({ hero, frame, self, send, track, open }: AdventurePro
           choose(value);
         }}
       />
+      {progress && <p>{progress.label}</p>}
       {steps.map((s) => {
         const field = !s.pin && afield.includes(s.kind),
           here = (s.area ?? 'shore') === frame.area,

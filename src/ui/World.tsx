@@ -25,7 +25,7 @@ import { Meter } from './parts/Meter';
 import { glance, Still } from './parts/Still';
 import { looming, LOOT, Notes, PARTY, REFUSED, SAVED } from './notes';
 import { isSaved, Pending } from './pending';
-import { carry, pinOf, settle } from './road';
+import { carry, heldLength, pinOf, settle } from './road';
 import { begin, watchVisit, type Visit } from './visit';
 import { LoadingBar } from './screens/Loading';
 import { useHud } from './store';
@@ -451,6 +451,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
           hero={hero}
           frame={frame}
           first={first.current}
+          shortPlan={!!martial && heldLength(self.id) === '10'}
           paths={
             martial && (
               <div className="world-row">
@@ -549,7 +550,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
           </p>
         </>
       );
-    return <WorldAdventure {...fields} hall={hall} page={page} tab={tab} open={openPage} track={track} />;
+    return <WorldAdventure {...fields} first={first.current} hall={hall} page={page} tab={tab} open={openPage} track={track} />;
   };
   const ready = !!fields;
   // Input must be active on the first visible HUD frame, including after a reconnect.
