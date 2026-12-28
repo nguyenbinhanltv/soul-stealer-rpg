@@ -6,7 +6,7 @@
 
 - Cả hai nhánh dùng chung mã game. Bộ kiểm tra UE5 nhận biết phần TypeScript dùng chung, vẫn kiểm nguồn sân hồ và so bốn đoạn shader sinh ra với bản phát hành. Mac qua 118 bài Python và 118 bài native. Không sửa mã Unreal.
 - Khi người chơi chọn giảm chuyển động, thanh Tư thế cập nhật ngay. `world-access.mjs` kiểm cả lúc giá trị không đổi và 24 cảnh báo Thạch Vệ.
-- `world-compare.mjs` vẫn theo dõi từng nhân vật thực sự bị thương, gục và hồi sinh. Sau đó cả hai bản nhận cùng một khung giao tranh đã ghi cho từng cách điều khiển. Kiểm riêng hai mức 80 và 20 trên 120 HP thay vì so màu ở hai mức máu khác nhau. Lượt mặc định với `12bd892` khớp 42/42 màn hình. Thuộc tính `combat` trong báo cáo lưu tick và máu của từng cảnh.
+- `world-compare.mjs` vẫn theo dõi từng nhân vật thực sự bị thương, gục và hồi sinh. Sau đó cả hai bản nhận cùng một khung giao tranh đã ghi cho từng cách điều khiển. Kiểm riêng hai mức 80 và 20 trên 120 HP thay vì so màu ở hai mức máu khác nhau. Ghi mẫu từ `12bd892` trước rồi chạy bản mới, mở tối đa hai trang WebGL mỗi lượt. Cùng khớp 42/42 cảnh giao tranh ở mỗi cấu hình. Ngoài giao tranh, 168 màn mặc định và 852 màn `realm,classes` không có sai khác ngoài danh sách đã duyệt. Thuộc tính `combat` trong báo cáo lưu tick và máu của từng cảnh.
 
 - Khi dừng máy chủ thử, Vite có thể thoát trước lúc hai vùng ghi xong. Đã tái hiện bằng cách giữ khóa ghi `world_region` trong PostgreSQL tạm. `verify:world` đóng kênh IPC, chờ tiến trình kết thúc thành công và kiểm khóa ghi đã nhả trước khi sao lưu. Phép so sau phục hồi vẫn kiểm toàn bộ bảng, nay báo tên bảng nếu lệch.
 
@@ -15,6 +15,8 @@
 - Hình nhân cách 2,52 m. Bấm lướt sớm 7 nhịp đã đưa người chơi ra sau cung đánh. Bài `feedback` chờ đến 6 nhịp và kiểm thêm hai tín hiệu của máy chủ. Ba lượt mặc định, ba lượt tắt vùng và ba lượt tắt tiếng đều qua. Không đổi cửa sổ né trong game.
 - Bốn người ở Quỷ Môn, mức thấp, 844×390, 30 giây trên M4. Khi tắt vùng, gom các cụm đá cùng ô giảm lệnh vẽ p95 từ 85 xuống 75 (trần 80). Khung hình p95 17,4 ms, trung bình 60 FPS. Mức vừa 110/126. Đá che người vẫn có vật liệu mờ riêng. So hai cách vẽ tại cùng thời điểm trên máy thử ở 568×320 và 844×390 cho thấy sai khác nhỏ ở viền đá. Chưa đo điện thoại thật.
 - WebKit 26.0 và Playwright 1.55.1 tương ứng qua `mobile` và `hub` khi bật `shore`. Bản 2413 và 2405 trên macOS 15.1 dừng ở chỗ cuộn với ô nhập liệu, tái hiện cả trên trang chỉ có một ô nhập. Chỉ dùng trình duyệt cũ trong thư mục thử riêng. Không thay gói của dự án.
+
+- **Còn mở ở vùng thử.** `pnpm verify:world:builds` qua khi tắt vùng. Với `--preview`, khắc Lưỡi rộng khiến Bãi đông chậm hơn 0,35% ±0,32% ở Phản Kiếm và 0,30% ±0,33% ở Lướt Kiếm (2.424 cặp mỗi lối, 101 hạt giống, biên bằng hai sai số chuẩn). Bài kiểm yêu cầu nhanh hơn sau khi tính cả biên nên vẫn báo lỗi. Theo quyết định ngày 28/12, giữ +8% tầm quét và −5% sát thương ở mọi nơi, giữ nguyên ngưỡng kiểm. Chưa mở vùng thử hoặc cờ trang bị cho người chơi công khai.
 
 ## Mốc đã chốt
 
