@@ -15,7 +15,10 @@ const checks = [
   'war',
   'market',
   'teaching',
+  'arts',
+  'depth',
   'heritage',
+  'looks',
   'pages',
   'compare',
 ];

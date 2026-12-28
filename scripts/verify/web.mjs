@@ -14,7 +14,7 @@
 //   pnpm verify:web --software           for machines without a graphics card: a small window, low quality, more patience, no verdict on speed
 //   pnpm verify:web --patience 4         waits four times as long for everything, on a machine that is busy with something else
 //   pnpm verify:web --out <dir>          where screenshots and report.json go
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -254,10 +254,31 @@ async function dispose({ page }, what) {
   check(`dispose releases every GPU resource and the sound after ${what}`, leaks.geometries === 0 && leaks.textures <= 2 && leaks.canvases === 0 && leaks.audio === 'closed', JSON.stringify(leaks));
 }
 
+/** The way into the open world is on the title only in a build that holds it, and an old address opens the title. */
+async function lookForWorld() {
+  if (values.url) return;
+  const built = readdirSync(join(ROOT, 'dist/static')).some((name) => name.startsWith('WorldEntry'));
+  const page = await browser.newPage({ viewport: { width: 800, height: 450 } });
+  page.setDefaultTimeout(30_000 * PATIENCE);
+  // Only the buttons matter here, and software would draw the high quality for minutes.
+  await page.addInitScript(() => localStorage.setItem('hon-kiem.settings', '{"version":1,"chosen":{"quality":"low"}}'));
+  for (const address of ['', '?world']) {
+    await page.goto(new URL(address, base).href);
+    const [title, entry] = [page.getByRole('button', { name: /^Begin/ }), page.locator('.world-entry')];
+    await title.or(entry).first().waitFor();
+    const doors = await page.getByRole('button', { name: /^(Open world|Thế giới mở)$/ }).count();
+    const seen = { title: await title.isVisible(), doors, entry: await entry.count() };
+    const right = built ? { title: !address, doors: +!address, entry: +!!address } : { title: true, doors: 0, entry: 0 };
+    check(`a build ${built ? 'with' : 'without'} the open world opens ${address || 'the title'} as it should`, JSON.stringify(seen) === JSON.stringify(right), JSON.stringify(seen));
+  }
+  await page.close();
+}
+
 /** Title, first wave, merging, movement, volley and recall. */
 async function playFight(game) {
   const { page, until, freezeWhen, thaw, shoot } = game;
   check('loads to the title screen', true, `${game.loadMs} ms on ${report.gpu}`);
+  await lookForWorld();
   await page.waitForTimeout(1500);
   await shoot('title');
 

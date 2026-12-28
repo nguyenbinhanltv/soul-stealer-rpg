@@ -41,7 +41,7 @@ try {
   await act('Đổi sang quét');
   assert.equal(preset().root, 'pursuit');
   assert(preset().third && preset().sweep);
-  await panel.getByText('Lướt Kiếm → Lưu Thủy → Phản Kiếm', { exact: true }).waitFor();
+  await panel.getByText('Lướt Kiếm Lưu Thủy Phản Kiếm', { exact: true }).waitFor();
   await tab('Trang bị');
   await act('60 tro', 60, row('Nhật kiếm'));
   await act('120 tro', 120, row('Bùa lửa'));
