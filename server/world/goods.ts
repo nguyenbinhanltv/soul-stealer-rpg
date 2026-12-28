@@ -101,9 +101,11 @@ function shop(arg: string, message: string, before?: Bench): Flow {
 }
 /** What one receipt may have changed, told only from the order behind it. Whatever nobody wrote down here counts as
  * nothing, so an order that takes or gives without being known is found as a difference. */
-export function flow(source: string, command: string, message: string, owner: string, before?: Bench): Flow {
+export function flow(source: string, command: string, message: string, owner: string, before?: Bench, taming = false): Flow {
   const [from, actor] = source.split('/');
   if (from === 'cmd') {
+    // Taming and picking the deer again have the same text. Only the first successful command spends a rein.
+    if (command === 'path:pet:deer' && taming) return { goods: { reins: -1 }, ash: 0 };
     if (command.startsWith('path:shop:')) return shop(command.slice(10).split('@')[0], message, before);
     const lamp = /^path:memory:lamp:(\d+)$/.exec(command);
     if (lamp) return { goods: {}, ash: -240 * (Number(lamp[1]) + 1) };

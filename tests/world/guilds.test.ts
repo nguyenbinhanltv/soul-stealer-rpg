@@ -96,6 +96,66 @@ it('normalizes Vietnamese, gates authority, requires fresh sessions and preserve
   expect(social(b.hero)?.guild).toBeUndefined();
   expect(social(b.hero)?.earned).toEqual(['Nhà đèn']);
 });
+it('invalidates a nomination on demotion even when the old deputy is promoted again', () => {
+  const { act, create, advance } = setup();
+  const g = create();
+  act('a', 'guild:role:b:2');
+  act('a', 'guild:offer:b');
+  act('a', 'guild:role:b:1');
+  expect(g.successor).toBeUndefined();
+  act('a', 'guild:role:b:2');
+  expect(() => act('b', 'guild:agree')).toThrow();
+  // An old persisted poll may already name a member who is no longer a deputy.
+  act('a', 'guild:role:b:1');
+  advance(31);
+  g.successor = { id: 'b', end: 1, voters: ['a', 'b'] };
+  act('', 'sweep');
+  expect(g.owner).toBe('a');
+  expect(g.successor).toBeUndefined();
+});
+
+it.skipIf(!process.env.WORLD_TEST_DB)('keeps a demoted deputy from claiming a persisted offer after a restart', () =>
+  isolated(async (current, reopen, db) => {
+    const link = async (name: string) => {
+      const token = await current().create(name);
+      const { id } = await current().lookup(token);
+      await current().command(id, 'seed', 'link', 0, (h) => {
+        h.linked = true;
+        h.quests.push('lake');
+        return '';
+      });
+      const device = randomUUID();
+      await db.query("insert into world_identity(issuer,subject,owner) values('test',$1,$2)", [id, id]);
+      await db.query("insert into world_device(id,owner,label,session_hash) values($1,$2,'test',$3)", [device, id, randomUUID()]);
+      const read = async () => (await current().lookup(token)).hero;
+      const call = async (cmd: string) =>
+        current().hall({ id, cmd, device, version: (await read()).version, key: randomUUID(), dock: [id], near: [] });
+      return { id, read, call };
+    };
+    const a = await link('Trúc'), b = await link('Mai');
+    const g = (await a.call('guild:create:0:Mưa Thu')).view!.guild!.id;
+    await b.call('guild:apply:' + g);
+    await a.call('guild:accept:' + b.id);
+    await a.call('guild:role:' + b.id + ':2');
+    await a.call('guild:offer:' + b.id);
+    const hall = async () => (await db.query('select state from world_hall')).rows[0].state.guilds[0];
+    const offer = (await hall()).successor;
+    expect(offer.id).toBe(b.id);
+    await a.call('guild:role:' + b.id + ':0');
+    await reopen();
+    expect(social(await b.read())!.guild!.rank).toBe(0);
+    await expect(b.call('guild:agree')).rejects.toThrow();
+    expect((await hall()).successor).toBeUndefined();
+    // A release before the fix could leave this offer in storage.
+    await db.query("update world_hall set state=jsonb_set(state,'{guilds,0,successor}',$1::jsonb)", [offer]);
+    await reopen();
+    await expect(b.call('guild:agree')).rejects.toThrow();
+    await reopen();
+    expect((await hall()).owner).toBe(a.id);
+    expect(social(await a.read())!.guild!.rank).toBe(3);
+    expect(social(await b.read())!.guild!.rank).toBe(0);
+  }),
+);
 it('limits unwanted contact, rejects blocked parties and recovers an absent leader via a seven-day vote', () => {
   const { act, people, data, create, advance } = setup(),
     g = create();

@@ -108,7 +108,7 @@ function announce(tx: Hall, g: Guild, text: string) {
 function transfer(tx: Hall, g: Guild) {
   const next = g.members.find((m) => m.id === g.successor?.id),
     owner = g.members.find((m) => m.id === g.owner)!;
-  requireRule(next && next.id !== owner.id, 'Chưa có người kế nhiệm');
+  requireRule(next?.rank === 2 && next.id !== owner.id, 'Người kế nhiệm phải còn là phó bang');
   owner.rank = 2;
   next.rank = 3;
   g.owner = next.id;
@@ -132,7 +132,7 @@ export function maintainGuilds(tx: Hall) {
         poll.voters &&
         g.active <= tx.now - 30 * day &&
         poll.voters.length > g.members.length / 2 &&
-        g.members.some((m) => m.id === poll.id)
+        g.members.some((m) => m.id === poll.id && m.rank === 2)
       )
         transfer(tx, g);
       else {
@@ -307,6 +307,8 @@ export function guildAction(tx: Hall, cmd: string) {
     const next = Number(value);
     requireRule(staff && target && target.rank < me.rank && /^[012]$/.test(value) && next < me.rank, 'Không thể đổi chức');
     const recruit = !standing(target, now);
+    // A new term as deputy must never revive an offer from a previous term, including one saved by an older release.
+    if (g.successor?.id === target.id && (target.rank !== 2 || next !== 2)) delete g.successor;
     target.rank = next;
     if (next) delete target.trial;
     else if (!recruit) target.trial = now + trialTime;

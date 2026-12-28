@@ -262,6 +262,43 @@ async function fighter(current: Db[0], pg: Db[2], name: string) {
 const issue = (pg: Db[2], issued: number) =>
   pg.query("update world_hall set state=jsonb_set(state,'{exchange}',$1)", [{ ...emptyMarket(), issued }]);
 
+it.skipIf(!url)('charges one rein on taming, none on replay or reselection, even across audit windows', () =>
+  isolated(async (current, reopen, pg) => {
+    const a = await fighter(current, pg, 'Mai');
+    await issue(pg, 40);
+    await a.order('seed', (h) => {
+      h.journey!.story!.side.push(3);
+      h.journey!.bench!.supply.reins = { free: 0, bound: 1 };
+      return '';
+    });
+    await current().reconcile();
+    expect(current().books.report).toMatchObject({ ok: true, goods: { reins: { opening: 1, closing: 1 } } });
+    const version = (await a.read()).version;
+    const tame = () => current().command(a.id, 'deer', 'path:pet:deer', version, (h) =>
+      journeyCommand(h, { ...marks('lake').shrine, area: 'lake' }, 'pet:deer', Date.now()));
+    await tame();
+    await tame();
+    const choose = () => a.order('path:pet:deer', (h) =>
+      journeyCommand(h, { ...places.dock, area: 'shore' }, 'pet:deer', Date.now()));
+    await choose();
+    await reopen();
+    expect((await a.read()).journey!.stable!.owned).toEqual(['deer']);
+    await current().reconcile();
+    expect(current().books.report).toMatchObject({
+      ok: true, wrongReceipts: 0, goods: { reins: { opening: 1, used: 1, closing: 0, difference: 0 } },
+    });
+    await choose();
+    await current().reconcile();
+    expect(current().books.report).toMatchObject({ ok: true, wrongReceipts: 0, goods: { reins: { used: 0 } } });
+    // A later receipt pretending to be another taming must still be caught.
+    await a.order('path:pet:deer', (h) => {
+      h.journey!.bench!.supply.reins!.bound++;
+      return 'Đồng hành · Hươu tuyết';
+    });
+    expect(await checkWallets(pg)).toMatchObject({ unbalanced: true, wrongReceipts: 1 });
+  }),
+);
+
 it.skipIf(!url)('finds a craft that wrote the wrong amount into its own receipt, every day until it is cleared', () =>
   isolated(async (current, reopen, pg) => {
     const alert = vi.spyOn(console, 'warn').mockImplementation(() => {}),
