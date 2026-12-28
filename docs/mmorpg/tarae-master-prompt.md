@@ -48,7 +48,7 @@ Bạn là trưởng nhóm thiết kế chiến đấu kiêm kỹ sư của **H�
 
 ## 3. Mười hai mảng
 
-**Mốc hiện trạng là `74ad9a4` trước T00/T01.** Xem [bàn giao](tarae-handoff.md) để biết phần đã làm sau đó. **Đích** là điều người chơi nói được. **Chuẩn** là phép thử đề xuất của dự án, số chưa đo là giả định trừ khi có căn cứ ghi trong [kế hoạch](tarae-plan.md). **Học** là quan sát từ video, chưa phải luật của Hồn Kiếm.
+**Mốc hiện trạng `74ad9a4`, cập nhật lớp và giao đấu tới `fc4ebff` trước T00/T01.** Xem [bàn giao](tarae-handoff.md) để biết phần đã làm sau đó. **Đích** là điều người chơi nói được. **Chuẩn** là phép thử đề xuất của dự án, số chưa đo là giả định trừ khi có căn cứ ghi trong [kế hoạch](tarae-plan.md). **Học** là quan sát từ video, chưa phải luật của Hồn Kiếm.
 
 ### 3.1 · UI Hub
 
@@ -63,7 +63,7 @@ Bạn là trưởng nhóm thiết kế chiến đấu kiêm kỹ sư của **H�
 
 *Đích: "Nhìn vệt sáng là biết nhát nào, của ai, trúng tới đâu."*
 
-- **Thiếu:** đã có cung, vệt bay, dấu, hồn và `WorldFists`. `WorldView.receive` hắt `HOSTILE_COLOR` cho cả đòn mình đánh trúng. Đối thủ giao đấu còn dùng màu của mình. Đèn ma khóa đích tức thời, cần chỉ hướng và đích, tránh vẽ đạn bay giả.
+- **Thiếu:** đã có cung, vệt bay, dấu, hồn cùng `WorldFists` và `WorldSeals`. `WorldView.receive` hắt `HOSTILE_COLOR` cho cả đòn mình đánh trúng. Đối thủ giao đấu còn dùng màu của mình. Đèn ma khóa đích tức thời, cần chỉ hướng và đích, tránh vẽ đạn bay giả.
 - **Chuẩn:** thử sai lệch mép ≤10% bán kính và đỉnh sáng trong một phần tư đầu đời hiệu ứng. So mặt nạ cảnh báo cùng tick ở ba mức hiệu ứng đồng đội. Xét cả tần số, diện tích, độ chói, màu đỏ bão hòa và thời lượng theo XAG 118.
 - **Học:** vệt chém to nhất ngay khung đầu, mất sau 3–5 khung (9:36,5). Điểm rất sáng chỉ chiếm 0,7–1,8% màn hình nên hiệu ứng mới nổi. Thứ che màn nhiều nhất lại là hiệu ứng của chính người chơi (12:04).
 - **Dùng lại:** `brush.glb`, `vfx/{strokes,inks,stamps,scars,clear}.ts`. Nhường cảnh báo theo `Clear`.
@@ -90,16 +90,16 @@ Bạn là trưởng nhóm thiết kế chiến đấu kiêm kỹ sư của **H�
 
 *Đích: mỗi lớp nói được bằng một câu mà lớp khác không nói được.*
 
-- **Hiện trạng:** Kiếm tu và Võ phu đã có hoạt ảnh, bộ, lời và màn chọn có đánh thử sau `classes`. `seal` còn dùng `blade` ở mốc này. Phiên nhân vật đang làm Trận sư, kiểm nhánh tích hợp trước khi làm T13.
+- **Hiện trạng:** sau PR 234–236, `opened` gồm Kiếm tu, Võ phu, Trận sư. Đã có hoạt ảnh, lời, màn chọn có đánh thử và giao đấu khác lớp trong mã. Kiểm cả cờ `classes` bật/tắt, không suy ra đã công khai.
 - **Chuẩn:** mỗi lớp có ba dòng: giỏi nhất, kém nhất, không làm được. Chơi 5 phút, 4 trên 5 người tả đúng lớp mình. Mọi lớp qua được mọi nội dung một mình. XP mỗi giờ lệch không quá 10%.
-- **Học:** bốn lớp TARAE cùng khung nút mà khác tài nguyên. Đặt vùng trước rồi bắn xuyên qua (20:07) là vai của Trận sư: `Bày Trận` đặt dưới **mục tiêu**, `Nét phù` xuyên qua thì đổi kết quả.
-- **Kiểm bằng:** `tests/world/fist.test.ts` so tỉ lệ trung bình thời gian đánh 0,9–1,1. Cần đo XP/giờ riêng. `verify:world:builds` không so lớp.
+- **Học:** các lớp dùng chung khung nút nhưng có cách nạp và dùng riêng. Trận sư đã có Nét phù và Bày Trận. `Zone.inscribe` đặt dưới mục tiêu, đón trước kẻ đang đến hoặc vẽ trước mặt khi chưa có đích. Không mặc định rằng Nét phù xuyên vòng làm đổi kết quả.
+- **Kiểm bằng:** `tests/world/fist.test.ts` và `tests/world/seal.test.ts` so thời gian đánh, `tests/world/bouts.test.ts` so giao đấu bằng bot. Cần đo XP/giờ riêng. `verify:world:builds` không so lớp.
 
 ### 3.6 · Tài nguyên
 
 *Đích: "Đánh hay thì chiêu lớn về nhanh."*
 
-- **Thiếu:** cửa sổ `turn` và `chase` dài 4 giây, chỉ một trường hợp `turn` của Võ phu có dấu. Chưa chỉ ra ô I lên bậc tại 12/36 hồn và ô II tại 24/48. Chiêu hai khi không có đích thiếu phản hồi.
+- **Thiếu:** cửa sổ `turn` và `chase` dài 4 giây, chỉ một trường hợp `turn` của Võ phu có dấu. Chưa chỉ ra ô I lên bậc tại 12/36 hồn và ô II tại 24/48. Chiêu hai của Kiếm tu và Võ phu khi không có đích thiếu phản hồi. Trận sư vẫn đặt được vòng.
 - **Chuẩn:** mỗi lớp có cách nạp và cách dùng. Đứng yên 10 giây không nhận phần thưởng chủ động. Hồi chiêu bình thường vẫn chạy. Hiện trạng thái cần để ra quyết định và chỉ gợi ý một hành động mỗi lúc.
 - **Đề xuất:** thử đấm trúng rút hồi Song Kình có trần mỗi vòng, đo lại trước khi chốt. Kiếm tu dùng chính hai ô kiếm cho ở nhà, đang bay, đang về. Trận sư dùng vòng trận dưới đất.
 - **Đừng:** thêm thanh mana. Thanh tự đầy theo giờ bị bỏ quên tới 188 giây (16:36 → 19:45). Đừng đặt đồng hồ chạy cả trong lúc mở bảng.
@@ -200,14 +200,14 @@ Thứ tự này là đề xuất. Được đổi nếu có số đo.
 | T03 | Đòn chạm tay: cung và tiếng theo nhịp tay, camera nhích ở nhát nặng, lướt bấm sớm vẫn ra | Va chạm, Animation, SFX | M | T01, T02 |
 | T04 | Nghe và thấy đòn ngoài màn. Tiếng mình trước, tiếng người khác sau | SFX, UI | M | T01 |
 | T05 | Mực trở lại thế giới mở. Ba mức hiệu ứng đồng đội. Sương theo mùa | VFX | M | T02, T04 |
-| T06 | Hiện mọi cửa sổ phản đòn. Vòng nạp và tiêu cho Võ phu và Kiếm tu | Tài nguyên, Lớp | M | T03, phối hợp T13 |
+| T06 | Hiện mọi cửa sổ phản đòn. Vòng nạp và tiêu cho Võ phu và Kiếm tu | Tài nguyên, Lớp | M | T03, PR 235 |
 | T07 | Bảng không che máu. Dòng đồng đội cố định. Cỡ chữ lớn | UI Hub | M | T01, T04 |
 | T08 | Một thẻ so sánh cho mọi lần đổi đồ | So sánh, Đồ | M | T01 |
 | T09 | Thạch Vệ: máu theo số người, báo đúng độ rộng, hai pha, lời khi ngã | Trùm | L | T02, T04, T05, T07 |
 | T10 | Cổng gọi cả vùng, thua vẫn có phần, để lại dấu vết | Sự kiện | M | T04, T07 |
 | T11 | Trưởng bãi, ổ phục kích, bia phước | Tuyến | M | T02, T08, T10 |
 | T12 | Nhạc và khoảng lặng | SFX | M | T04, T09, T10 |
-| T13 | Tích hợp Trận sư sau phiên nhân vật | Lớp, Tài nguyên | L | T06, nhánh nhân vật |
+| T13 | Kiểm tương tác ba lớp sau PR 235 và 236, kể cả chiến bang | Lớp, Tài nguyên | M | T06, T08, T09, T11 |
 
 ## 7. Ba chế độ làm việc
 

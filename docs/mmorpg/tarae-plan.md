@@ -4,6 +4,17 @@
 
 **Đích** · Bốn người xa lạ ở Quỷ Môn, trong đó có một người dùng điện thoại với RTT 100 ms. Mỗi người chỉ được đồng đội yếu nhất, phân biệt trúng, bị đánh, né, đỡ, trúng khiên, và nói được lần sau sẽ làm gì khác. Kiểm lần nữa khi tắt tiếng, chuyển ảnh xám và giảm chuyển động. Nếu làm mất mực, ánh hồn, bóng dáng hoặc viền báo nguy, bỏ thay đổi dù chỉ số tốt lên. Luật hình ở [mục 2](tarae-master-prompt.md#2-bản-sắc-gốc-đã-khóa) luôn thắng.
 
+## Cập nhật sau khi lấy main lần hai
+
+**Mốc triển khai `fc4ebff`** · Đã gộp `origin/main` ở `580dd1c` trước khi chốt T00. [PR 235](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/235) đã làm Trận sư, [PR 236](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/236) đã mở các cặp giao đấu trong mã. Các nhận định cũ về hai lớp và giới hạn giao đấu ở mốc đầu được thay thế dưới đây. Ảnh trước T00 được chụp lại trên mốc này. Cờ công khai giữ nguyên.
+
+| Thay đổi đã có trên main | Tác động tới kế hoạch |
+| --- | --- |
+| `opened = callings`, `figures` chọn `transu`, `WorldCalling` có ba lựa chọn, `BLOWS` có bút và trận. `WorldSeals` đã vẽ nét, vòng và nhịp đốt. | T05 kiểm cảnh báo nằm trên **cả** vòng bạn và nét mực đang có. T07 không thiết kế lại màn chọn lớp. T08 tính cả vũ khí bút. |
+| `Zone.written`, `inscribe`, `burn` và `LocalMotion` đã xử lý lớp thứ ba. `WorldApp.feedback` đã tách tiếng bút và chỉ phát tiếng trận ở nhịp đầu. | T01 giữ `pulse`, `fade` và `chained`, thử hai hệ cùng trúng khiên. T03 giữ dự đoán động tác. T06 chỉ báo thiếu đích cho Kiếm tu và Võ phu. Trận sư có thể vẽ trước. |
+| `Versus.action`, `Spar`, `bouts.ts` và `telegraph` đã tách PvP ba lớp với 300 HP và hình báo quạt/dải/vòng. | T00 phòng giao đấu theo vùng mẹ. T01 giữ nguyên đỡ, miễn trúng và tính điểm. T05 vẫn cần phân vai ánh địch. T13 thử ba cặp và chiến bang. [Kết quả bot](classes.md) có cặp giỏi chênh 60/40 dù trung bình nằm trong dải. Cần thử người thật. |
+| `tests/world/seal.test.ts` đo thời gian đánh bãi và vệ, `tests/world/bouts.test.ts` đo trung bình ba mức tay nghề, `world-seal.mjs` và `world-bouts.mjs` có thử trình duyệt. | T13 chuyển thành kiểm tương tác khi ghép toàn bộ kế hoạch. Chưa có chứng cứ XP/giờ ba lớp hay cân bằng từng mức. Các luật cổng, đóng góp, trang bị, thưởng và so sánh chưa đổi ở lần ghép này. |
+
 ## Một chuyến chơi 20 phút dự kiến
 
 Kịch bản đích cho **cùng một Kiếm tu đã mở** Hồ, lò rèn và Điện Vọng Chuông, có sẵn hai bộ, vé tới cửa song vệ và quyền gọi Thạch Vệ. Ba bạn thử đến riêng. Dàn lịch cổng sắp gọi, Thạch Vệ sẵn sàng và cùng vùng. Các phút là mốc quan sát, không phải tốc độ mở khóa hay hứa hẹn thời gian xếp hàng. Nếu chết hoặc lỡ cổng, giữ nguyên kết quả và ghi thời điểm lệch.
@@ -51,7 +62,7 @@ Kịch bản đích cho **cùng một Kiếm tu đã mở** Hồ, lò rèn và �
 Chạy `pnpm build:world` và `pnpm build:world:web` trước các bài trình duyệt. Dùng `pnpm verify:world:profile --participants=4 --seconds=30`, thay số người cho từng lượt. Máy ghi mốc dùng Windows, RTX 3060 Ti, Chromium 153, 1280×720 và 390×844 DPR 1, PostgreSQL 18 tạm trên loopback thay container trong bộ chạy cục bộ. `low` là giả lập cảm ứng. p95 mỗi cột lấy riêng, không suy ra điện thoại thật. Tái tính đường bằng `(distance(c, places.gate) - 22) / 6.4` trong `src/world/shore.ts`, bỏ va chạm, ngựa và lướt. Đối chiếu [mục tiêu cân bằng nội bộ](expansion-balance.md) và [lượt đo lịch sử](playtest.md).
 
 
-## Kiểm lại 12 mảng trên HEAD
+## Kiểm lại 12 mảng ở mốc đầu `74ad9a4`
 
 Các đường dẫn tính từ gốc repo. “Đã có” gồm cả việc đã xong từ trước PR 234. “Cũ” là điều cần bỏ hoặc thu hẹp. “Còn” dẫn tới việc trong hàng đợi. Chỉ tính mã đã ghép. Hai phiên về nhân vật và thử gameplay tiếp tục độc lập.
 
@@ -91,7 +102,7 @@ Các đường dẫn tính từ gốc repo. “Đã có” gồm cả việc đ�
 
 ## Hàng đợi đề xuất
 
-Mọi thay đổi chạy thử theo vùng, mặc định tắt. Tên PR dưới đây là phạm vi làm việc, chưa mở PR. Tách phần ảnh và phần luật ở T02 để kiểm được cái nào đổi nhịp. Thống nhất trước tên biến và thứ tự các mã mới với phiên nhân vật, cung cấp hạt giống và log cho phiên thử gameplay.
+Mọi thay đổi chạy thử theo vùng, mặc định tắt. Tên PR dưới đây là phạm vi làm việc, chưa mở PR. Tách phần ảnh và phần luật ở T02 để kiểm được cái nào đổi nhịp. Giữ mã `pulse` và `fade` từ phiên nhân vật, ghi hạt giống và log để phiên thử gameplay có thể đối chiếu.
 
 | Mã | Cỡ | Sau | Giao và điều kiện kết thúc |
 | --- | --- | --- | --- |
@@ -101,20 +112,20 @@ Mọi thay đổi chạy thử theo vùng, mặc định tắt. Tên PR dưới 
 | T03 | M | T01, T02 | Bảng hủy, đệm lướt, hình và tiếng tại nhịp tay. Đo RTT 0/100/180 ms, không nhân đôi khi gói về. |
 | T04 | M | T01 | Báo ngoài màn, ưu tiên âm, hướng và chữ. Thử tắt từng nhóm tiếng, sống còn không bị nuốt. |
 | T05 | M | T02, T04 | Dùng lại mực và sương theo mùa, họ kiếm, phân biệt giao đấu và ba mức cho bạn. Kiểm mặt nạ cảnh báo, nhấp nháy và p95. |
-| T06 | M | T03, phối hợp T13 | Hiện `turn/chase`, kiếm đi/về, rút hồi Song Kình có trần mỗi vòng. Chốt trần sau thử cân bằng. |
+| T06 | M | T03, PR 235 | Hiện `turn/chase`, kiếm đi/về, rút hồi Song Kình có trần mỗi vòng. Chốt trần sau thử cân bằng. |
 | T07 | M | T01, T04 | Bảng giữ máu/nguy, nhóm cố định, cỡ chữ và lối vào Bến. So 20 cỡ, ảnh xám và ca mở bảng giữa trận. |
 | T08 | M | T01 | Dùng chung thẻ `resolveHero` ở lò/xưởng, sửa lời ghép bộ, thêm dấu đồ bằng tài sản sẵn có. |
 | T09 | L | T02, T04, T05, T07 | Thạch Vệ đổi theo số người, báo rộng, hai pha, tên bằng bút và lời khi ngã. Chốt máu theo lượt tham gia, test phụ bản dùng chung `windup`. |
 | T10 | M | T04, T07 | Gọi cổng cả vùng, lời khi lỡ, phần thua có điều kiện và dấu theo kết quả. Kiểm biên nhận lặp. |
 | T11 | M | T02, T08, T10 | Một trưởng bãi, ổ phục kích, bia phước mỗi tuyến. So đường rỗng, XP và tro cả khi bỏ cổng. |
 | T12 | M | T04, T09, T10 | Nhạc hiện có, khoảng nghỉ và âm lượng riêng. Thử chuyển trận, mất tiêu điểm, tắt tiếng. |
-| T13 | L | Nhánh nhân vật, T06 | **Phiên nhân vật đang làm Trận sư.** Chỉ đối chiếu sau khi ghép, không làm lại. Kiểm ba lớp cả khi tắt `classes` và dữ liệu cũ. |
+| T13 | M | T06, T08, T09, T11 | **Đã có PR 235 và 236.** Kiểm tương tác ba lớp sau các thay đổi, ghép đội, giao đấu, trạng thái tắt `classes` và dữ liệu cũ. |
 
 | Lớp | Giỏi nhất theo thiết kế | Kém nhất | Không làm được bằng chiêu hai |
 | --- | --- | --- | --- |
 | Kiếm tu | Chọn đích xa, chia hai kiếm | Bám áp sát bằng chính chiêu | Đưa thân tới đích |
 | Võ phu | Lao sát, nối hai kình | Với đích quá 6,3 m | Phóng hai kiếm tới 17 m |
-| Trận sư (dự kiến) | Chọn thế trận trước, dùng Nét phù qua trận | Đích rời vùng trước khi nối chiêu | Thay Song Kình để lao theo |
+| Trận sư | Vẽ trước và giữ vùng, đánh từ xa bằng Nét phù | Địch rời vòng trước nhịp đốt | Lao theo đích như Song Kình |
 
 ## Ba PR đầu
 
@@ -156,6 +167,12 @@ Mọi thay đổi chạy thử theo vùng, mặc định tắt. Tên PR dưới 
 | HUD | KHIÊN tại đích hoặc trong vùng nhìn, cùng nhịp chữ 0,56 s khoảng 34 khung. Không hiện −0. Hai thanh khi cả hai còn sống | NÉ / ĐỠ / phản theo `voice` trong 0,32 s khoảng 19 khung. Băng không được nhận là né. Khi máu hồi qua ngưỡng, màu trở về bình thường |
 | Ca khó | Bốn người, người quan sát không nghe khiên của bạn. RTT 100 ms không tự đoán kết quả. Văn bản đọc được khi tắt âm, trên màn hẹp và khi tắt chớp | Không nhầm né với đỡ ở hình nhân, không nuốt rung do trùng tiếng. Kiểm cảnh báo đỏ và vàng, hồi sinh và đổi vùng |
 | Đáp đúng, sai và lời ngã dự kiến | Mở đèn, chọn đúng vệ, tránh đánh mãi bên còn chắn. Nhắc “Chạm đủ đèn rồi đánh theo tên đang gọi” | Ra khỏi quạt hoặc lướt đúng lúc, đừng lùi dọc vệt cổng. Nhắc “Quỷ Môn quét dọc · Lướt ngang qua mép”. Lời ngã để T09 |
+
+### Bổ sung hồ sơ T01 cho Trận sư trên `fc4ebff`
+
+- **Nét phù.** Dùng thường hoặc tự đánh, nhịp và hủy như Kiếm tu ở trên. `Zone.written` chọn một đích trong 7 m, lực ×0,8. Nét ba đâm dài 8,5 m, nửa rộng 0,8 m hoặc nở quanh đích bán kính 2,4/2,6 m. Giữ `WorldSeals` và cao độ `swing` ×1,45.
+- **Bày Trận.** Thay phóng kiếm, lấy đích trong 10 m, đặt ở chân, đón trước 3,4 m hoặc vẽ trước mặt 5 m khi trống. Dáng `inscribe` 30 tick, hồi 480. Vòng bán kính 3 m đã đặt vẫn chạy sau hủy dáng. Nổ +24 tick rồi mỗi 60, tổng 8 nhịp hoặc 12 cạnh Trấn Lộ với cùng tổng lực. Bày lại hoặc chết thì tan. Đâm chỉ ngắt Đèn ma ở nhịp đầu. Không đổi phản ứng địch hay thưởng. Giữ `cast` ×0,72 và âm nhịp đầu. Chữ và ánh như bảng trên, cùng nhịp hai hệ vào một khiên chỉ báo một lần.
+- **Ca kiểm.** Chơi nhóm bốn và màn hẹp ở RTT 100 ms. Tắt âm và giảm chớp vẫn biết khiên nào chặn. Trong PvP, dùng `threatened` cho vòng báo 40 tick, chỉ nổ một lần. Rời vòng đã khóa để tránh, đừng đứng lại ở tâm. Dự kiến lời ngã “Bày Trận · Bước qua mép vòng sau khi nó dừng”. Không sửa giao đấu trong T01.
 
 ## Năm quyết định của chủ dự án
 
