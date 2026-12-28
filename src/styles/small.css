@@ -395,7 +395,7 @@
 }
 
 /* The names of the modes and his best run take two rows here, and the arms below them need theirs. */
-@media (min-width: 621px) and (max-width: 740px) and (max-height: 439px) {
+@media (min-width: 621px) and (max-width: 840px) and (max-height: 439px) {
   .title:has(.arms) .title__name {
     font-size: 17vh;
   }
