@@ -60,7 +60,7 @@ async function interrupt(p, button) {
     }
   }, [x, edge]);
   const again = button('Làm Trận sư');
-  const accept = button('Xác nhận');
+  const accept = button('Xác nhận · Trận sư');
   await walk(1, places.shrine.x + 10);
   await button('Ghim bia đá').waitFor();
   assert.equal(await accept.count(), 0);
@@ -125,7 +125,7 @@ try {
     for (const [id, name, hp] of [['seal','Trận sư',105], ['fist','Võ phu',140], ['sword','Kiếm tu',120]]) {
       await button(name).tap();
       await button('Làm ' + name).tap();
-      const accept = button('Xác nhận');
+      const accept = button('Xác nhận · ' + name);
       await accept.scrollIntoViewIfNeeded();
       if (id === 'seal') {
         await wait(240);

@@ -604,6 +604,16 @@
 .world .boss__line {
   line-height: 1.45;
 }
+/* In portrait only. Stay below both names while the player turns the phone back. */
+.world .hud__top > .rotate-tip {
+  position: static;
+  grid-column: 1 / -1;
+  grid-row: 3;
+  justify-self: center;
+  transform: none;
+  margin-top: 6px;
+  padding: 4px 20px;
+}
 .world-guardians {
   display: flex;
   gap: 10px;

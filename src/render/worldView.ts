@@ -654,7 +654,7 @@ export class WorldView {
     const fps = this.settings.targetFps,
       busy = pressure(this.cpuMs, null, fps) === 'CPU';
     if (this.settings.adaptive && this.governor.update(dt, !frame.combat, fps, busy)) this.resolution();
-    if (!this.map || this.map.area !== area || this.map.winter !== winter || this.map.preview !== !!frame.areaPreview) {
+    if (!this.map || this.map.area !== area || this.map.winter !== winter || !!this.map.preview !== !!frame.areaPreview) {
       this.map?.dispose();
       this.map = new Shore(this.context, area, winter, this.glow, frame.areaPreview);
       this.scene.add(this.map.root);

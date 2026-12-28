@@ -905,6 +905,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                   </button>
                   {hasCrew && <Crew members={team.members} self={self} frame={frame} />}
                 </nav>
+                {frame.areaPreview && touch && strong && <RotateTip vi hidden={modal} />}
                 {notice && !modal && (
                   <div className="notes" key={notice.text} role={notice.refused ? 'alert' : 'status'}>
                     <div className="note" style={{ animationDuration: notice.refused ? '6s' : '3.5s' }}>
