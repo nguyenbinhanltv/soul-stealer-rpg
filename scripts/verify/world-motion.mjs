@@ -1,15 +1,17 @@
 /** How everybody moves in the open world, with the flag `footwork` off and on: how far a foot that stands slides over the
- * ground, whether a body still faces where it should after twenty dashes and cuts, how far a joint jumps when one state
- * takes over from another, and what a picture costs with twelve fighters on the quality `low`. Fighters are seen as
- * their own page draws them and as another page does, 75 ms from the region either way. It takes about a minute.
+ * ground, whether somebody runs on for as long as the stick is held, whether he turns round in one go, whether a body still
+ * faces where it should after twenty dashes and cuts, how far a joint jumps when one state takes over from another, and what
+ * a picture costs with twelve fighters on the quality `low`. Fighters are seen as their own page draws them and as another
+ * page does, 75 ms from the region either way. It takes about a minute and a half on a machine with nothing else to do.
  * With --sheets it writes rows of pictures to artifacts/world-motion instead, the flag off above and on below:
  *   node scripts/verify/world-motion.mjs [--sheets strike,dash,hurt,turn,stop] [--callings sword,fist,seal] [--who p1,me] */
 import { strict as assert } from 'node:assert';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
-import { Group, PlaneGeometry, MeshBasicMaterial, Quaternion, Scene, Vector3 } from 'three';
+import { Group, Scene, Vector3 } from 'three';
 import { createServer } from 'vite';
+import { between, Blind, drawn, heading, TURNED, Turning, turns } from './world-motion-blind.mjs';
 import { gather, modules, Stage } from './world-motion-stage.mjs';
 
 const { values } = parseArgs({
@@ -42,44 +44,9 @@ const vite = await createServer({
 const percentile = (all, p) => [...all].sort((a, b) => a - b)[Math.min(all.length - 1, Math.floor(all.length * p))] ?? NaN;
 const cm = (metres) => +(metres * 100).toFixed(1);
 const degrees = (angle) => +((angle * 180) / Math.PI).toFixed(2);
-const between = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 /** What each part has to keep to while the flag is on. */
 const broken = [];
 const limit = (what, value, most) => value <= most || broken.push(`${what}: ${value} instead of ${most}`);
-
-/** The part of the view that moves fighters, without anything that needs a graphics card. */
-class Blind {
-  constructor(G, assets, footwork) {
-    const scene = new Scene();
-    const cast = new G.WorldCast(assets, scene, { flashes: 'full' });
-    cast.footwork = footwork;
-    const motion = new G.LocalMotion();
-    this.view = Object.assign(Object.create(G.WorldView.prototype), {
-      cast, scene, motion, predicted: motion.position, hand: new G.SwingLead(), stamp: 0, settings: {}, actors: new Map(),
-      effects: { receive() {}, hoof() {} }, threats: { covers: () => false },
-      context: { quality: { level: 'high' } }, governor: { given: 0, scale: 1 },
-      disk: new PlaneGeometry(1, 1), blob: new MeshBasicMaterial(),
-    });
-  }
-  receive(link, now) {
-    this.view.stamp = now;
-    this.view.motion.receive(link.frame, link.actors.get('me'), now);
-  }
-  press(seq, data, now, link) {
-    this.view.motion.press(seq, data, now, link.frame, link.actors.get('me'), link.actors.values());
-  }
-  draw(link, dt, stick, now) {
-    const { view } = this;
-    const self = link.actors.get('me');
-    const local = view.motion.advance(dt, now, stick, link.frame, self);
-    for (const a of link.actors.values()) {
-      const seen = view.actors.get(a.id) ?? view.make(a, a === self);
-      seen.target = a;
-      view.play(seen, a === self ? local : a, dt, a === self, link, now / 1000, stick);
-    }
-    view.scene.updateMatrixWorld(true);
-  }
-}
 
 /** Plays a script to the end and shows every picture of it to `look`. */
 function play(G, page, { fps, seconds, ...rest }, look) {
@@ -118,14 +85,59 @@ function feet(G, assets, footwork) {
   return rows;
 }
 
+/** The same on a fast screen, and over a net that is up to 30 ms later now and then. Whoever holds the stick runs, however
+ * slowly, and does not stand for a picture in between because a word of the region has put him right. */
+function steady(G, assets, footwork) {
+  const rows = {};
+  for (const [x, fps] of [[0.16, 144], [0.5, 144], [1, 144], [0.2, 60], [1, 60]]) {
+    let changes = 0;
+    const all = [];
+    for (const calling of callings) {
+      const page = new Blind(G, assets, footwork);
+      let last, slides;
+      play(G, page, { callings: [calling], script: straight(x), fps, seconds: 2.4, jitter: 30 }, () => {
+        const { actor } = page.view.actors.get('me');
+        (slides ??= new G.Slides(G.solesOf(actor.body.model))).look();
+        const { torso } = actor.figure;
+        if (last && torso !== last) changes++;
+        last = torso;
+      });
+      all.push(...slides.all);
+    }
+    const row = { changes, 'most cm': cm(Math.max(...all)) };
+    rows[`stick at ${x}, ${fps} fps`] = row;
+    if (!footwork) continue;
+    limit(`Changes of clip on the way, stick at ${x}, ${fps} fps`, changes, callings.length);
+    limit(`A foot slides, stick at ${x}, ${fps} fps, in cm`, row['most cm'], 2);
+  }
+  return rows;
+}
+
+/** Whoever turns round does so once, whatever he does next and however late the region hears of it. */
+function turning(G, assets, footwork) {
+  const rows = {};
+  for (const [way, script] of Object.entries(turns(G.key.slash)))
+    for (const delay of way.includes(' 50 ') ? [75, 20] : [75]) {
+      const row = { 'turned to': Infinity, 'back by': 0 };
+      for (const calling of callings) {
+        const page = new Blind(G, assets, footwork);
+        const turn = new Turning();
+        play(G, page, { callings: [calling], script, fps: 60, seconds: TURNED, delay }, ({ second }) => turn.look(page.view.actors.get('me').actor.body.model, second));
+        row['turned to'] = Math.min(row['turned to'], degrees(Math.abs(turn.way)));
+        row['back by'] = Math.max(row['back by'], degrees(turn.back));
+      }
+      rows[`${way}, ${delay} ms away`] = row;
+      if (!footwork) continue;
+      limit(`He turns back, ${way}, ${delay} ms away, in degrees`, row['back by'], 2);
+      limit(`He has not turned round, ${way}, ${delay} ms away, in degrees`, 180 - row['turned to'], 2);
+    }
+  return rows;
+}
+
 /** Twenty-two dashes and cuts, each another way, and then a rest over some breaths. */
 function facing(G, assets, footwork) {
   const rows = {};
   const { dash, slash } = G.key;
-  const heading = (o) => {
-    const { x, z } = new Vector3(0, 0, 1).applyQuaternion(o.getWorldQuaternion(new Quaternion()));
-    return Math.atan2(x, z);
-  };
   const script = (t) => {
     const i = Math.floor(t / 0.37);
     if (i < 1 || i > 22) return {};
@@ -437,12 +449,12 @@ try {
     const load = (file) => vite.ssrLoadModule(file);
     const G = await gather(load, {
       ...modules,
-      WorldView: 'src/render/worldView', WorldCast: 'src/render/worldActor', WorldActor: 'src/render/worldActor', CORE: 'src/render/actors/manners',
-      LocalMotion: 'src/world/prediction', SwingLead: 'src/world/hand', assetsOf: 'tests/figures', solesOf: 'tests/figures', Slides: 'tests/figures',
+      ...drawn, WorldActor: 'src/render/worldActor', CORE: 'src/render/actors/manners',
+      assetsOf: 'tests/figures', solesOf: 'tests/figures', Slides: 'tests/figures',
     });
     const assets = await G.assetsOf('ronin', 'vophu', 'transu');
     const report = {};
-    for (const [name, measure] of Object.entries({ feet, facing, jumps })) {
+    for (const [name, measure] of Object.entries({ feet, steady, turning, facing, jumps })) {
       const [off, on] = [false, true].map((footwork) => measure(G, assets, footwork));
       report[name] = { off, on };
       for (const [flag, rows] of [['off', off], ['on', on]]) console.log(`\n${name}, footwork ${flag}`), console.table(rows);
