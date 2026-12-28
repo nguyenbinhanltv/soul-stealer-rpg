@@ -1,8 +1,8 @@
 # Hồn Kiếm · Bàn giao T00–T13
 
-**28/12/2026 · `codex/mmorpg-areas`.** Đã triển khai đủ 14 mã trên nhánh thử theo yêu cầu mở rộng sau T01. `WORLD_AREA_PREVIEW` mặc định tắt. Chưa merge hay push vào `main`, chưa đổi cờ công khai. Điện thoại chỉ chơi ngang. Màn dọc dùng để thử lời nhắc xoay và khả năng tiếp tục đúng trận khi quay lại ngang.
+**28/12/2026 · [PR #243](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/243).** T00–T13 đã có mã. [Bàn giao gameplay](gameplay-mac.md) thuộc [PR #242](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/242) đến `9d079a5`. Phần riêng của #243 gồm công cụ kiểm thử, ảnh và tài liệu sau mốc đó. Giữ `WORLD_FEATURES=realm,classes` và không đặt `WORLD_AREA_PREVIEW` trên bản công khai. Điện thoại chỉ chơi ngang. Màn dọc dùng để thử lời nhắc xoay và khả năng tiếp tục đúng trận khi quay lại ngang.
 
-**Điểm cần xem trước khi phát hành.** Tỉ lệ XP/giờ của Trận sư ở Bờ chuông khi giữ cự ly còn ngoài mục tiêu thử. Có hai cặp giao đấu theo từng mức tay ngoài 45–55% dù cả ba trung bình đạt. Chưa có người chơi thật thử nhận biết lớp hay lời cảnh báo. Các số đo dưới đây dùng bot, Chromium hoặc WebKit trên máy phát triển. Xem [kết quả từng việc](tarae-implementation.md) trước khi chọn thay đổi tiếp theo.
+**Điểm cần xem trước khi mở rộng.** Trận sư ở tuyến Chuông khi giữ cự ly còn lệch −10,57% tu vi/giờ. Mẫu đấu lớn hơn có bốn trong chín ô theo trình độ ngoài dải 45–55%. Lưỡi rộng giữ +8% ở mọi nơi theo quyết định ngày 28/12, bài dọn Bãi đông khi bật vùng vẫn chưa đạt. Xem [kết quả trên Mac](#kiểm-trên-mac-sau-khi-nhận-bản-tích-hợp). Chưa có người chơi thật thử nhận biết lớp hay lời cảnh báo.
 
 **Chuyển sang Mac.** Đọc [lệnh chạy và lời nhắn cho phiên mới](tarae-mac.md). Lấy đúng nhánh, chạy `pnpm install --frozen-lockfile` rồi `node scripts/verify/world-quick.mjs`. Dùng `open docs/mmorpg/tarae-review/index.html` để xem 18 cặp ảnh, kể cả khi chưa dựng game. Bộ [11 cặp ở T01](tarae-review/t01.html) cũng nằm trong Git.
 
@@ -61,6 +61,41 @@
 
 **Dùng ở máy thử.** `WORLD_AREA_PREVIEW=shore` bật Bến Đèn cùng phòng do vùng đó quản lý. Có thể chọn `lake` hoặc `shore,lake`. Thiếu biến, tên lạ, mục rỗng và `all` đều tắt toàn bộ. Bỏ biến rồi khởi động lại máy chủ thử để quay về bản cũ. Không ghi cờ vào nhân vật hay checkpoint. `WORLD_FEATURES` và `WORLD_PREVIEW_IDS` độc lập với cờ vùng. Cấu hình `realm,classes` không mở phụ bản. Các ca phụ bản dùng cơ sở dữ liệu tạm với đủ tính năng.
 
+## Kiểm trên Mac sau khi nhận bản tích hợp
+
+**Mốc kiểm.** #242 đã gộp thành `1ac5098`, gồm Hub II của #244. Phần riêng của #243 chỉ gồm tài liệu, ảnh và công cụ trong `scripts/verify`. Các phép đo sau đây dùng giao diện trước khi ghép Hub II. Không chạy lại sau khi ghép theo quyết định phát hành ngay. Mẫu dài 8 × 200 đòn, thử tải, thiết bị thật và nghiệm thu người chơi vẫn chưa có kết luận.
+
+- Trên cây mã sạch, `VITEST_MAX_WORKERS=1 pnpm test` qua 2.320/2.320 bài trong 207 tệp, 188,09 giây với PostgreSQL 18 tạm. Không có tệp kiểm tra nào từ bản trích đối chứng.
+- So với bản triển khai `12bd892` khi tắt vùng, `world-frames.mjs` khớp 10.800/10.800 khung của ba lớp trong sáu cảnh. `world-quick.mjs` qua 118/118 bài với PostgreSQL tạm. Các ảnh so HUD dùng cùng khung giao tranh và hai mức HP, xem [phương pháp và giới hạn](gameplay-mac.md).
+- `world-review.mjs` kiểm 18 cặp toàn nhánh và 11 cặp T01 ở 1.360, 844, 568 và 320 px. Chromium và WebKit đều giải mã đủ 57 ảnh khác nhau, đi qua lại giữa hai bộ bằng liên kết nội bộ, phóng ảnh và đổi cảnh bằng bàn phím khi ngoại tuyến.
+- Xem kết quả CI và phạm vi đã kiểm trong hai PR. Các kết quả Windows bên dưới mô tả lúc bàn giao. Giữ dừng thử tải, không dùng kết quả trên máy phát triển để xác nhận T14, E33 hoặc thiết bị thật.
+
+- Tour 6 cảnh đi được hết ở 844×390 và 568×320. Thử nối lại khi cây tre sắp đổ, ở cả hai cấu hình vẫn còn 39 nhịp trước va chạm. Người chơi thoát được bằng hai ngón mô phỏng.
+- Ở RTT giả lập 100 ms và có vùng thử, độ trượt lớn nhất sau khi nhả cần lần lượt là 9,46 và 5,01 cm với Chromium, 5,34 và 5,02 cm với WebKit. Giới hạn 15 cm. WebKit dùng chuột trên cần ảo. Bản WebKit 26.0 chạy với Playwright 1.55.1 riêng trên Mac, xem [giới hạn](gameplay-mac.md). Khi tắt vùng, độ trượt khoảng 1,07 m giống bản đối chứng. Không tính cấu hình đó là đạt ngưỡng của vùng thử.
+- Trên cùng khung hình, gom đá giảm 10–11 lệnh vẽ ở cả ba điểm Quỷ Môn, Thạch Vệ và bia. So hai cỡ ngang, tối đa 9 điểm ảnh lệch quá ngưỡng màu của `world-stones.mjs`, ít hơn 0,1% màn hình ở cả sáu cảnh.
+- Lần đo nhanh 24 đòn, RTT 100 ms, không dao động độ trễ. Lượt bắt đầu ngay khi mở trang có một lần đỡ thường do ping đầu còn tính thời gian tải trang, bù 6 nhịp. `world-response.mjs` ghi lại ping này và chờ thêm một lần đo khi HUD đã mở. Lượt sau bù 3,09 nhịp, đủ 6/6 đỡ chuẩn. Động tác p95 14,5 ms, phản hồi p95 65,68 ms, sai số đồng hồ 0,23 ms và độ trôi 0,07 ms. Không bỏ đòn nào. Giới hạn này vẫn cần kiểm riêng khi đo ngay lúc khởi động.
+
+- Lần chạy riêng cuối của `world-fights.mjs` xác nhận năm trùm và phần thưởng từng cửa đúng một lần. Một lượt khi chạy đồng thời với tác vụ nặng trước đó quá hạn ở Thợ giữ than.
+
+### Những phép đo cần đọc riêng
+
+**Ánh sáng ở mức thấp.** Mỗi cấu hình ghi 12 giây từ hai canvas, thu nhỏ về 284×160, tổng cộng 45.440 điểm mỗi khung. Bảng ghi số điểm nhiều nhất đổi chiều độ chói đủ tám lần trong một cửa sổ trượt một giây, ở từng mức hiệu ứng. Hai lớp canvas gồm 3D và HUD. Bài thử bỏ qua chữ HTML, loa, độ sáng màn thật và đáp ứng của người xem.
+
+| Cảnh | Đầy đủ | Nhẹ | Tắt |
+| --- | ---: | ---: | ---: |
+| Hình nhân, bật vùng | 243 | 216 | 195 |
+| Hình nhân, tắt vùng | 235 | 222 | 196 |
+| Quỷ Môn, bật vùng | 448 | 341 | 287 |
+
+Đỉnh tại Quỷ Môn chiếm 0,99% ảnh mẫu. Các điểm đổi trạng thái đỏ bão hòa nhiều nhất là 938/45.440. Khoảng trống lấy mẫu dài nhất 73,2 ms ở hình nhân khi tắt vùng. Chuyển động vẫn làm thay đổi độ chói ở mức tắt. Đây là phép đo kỹ thuật để chọn cảnh xem lại. Chưa đo khoảng cách màu CIE, diện tích theo góc nhìn hoặc chứng nhận tiêu chí tiếp cận.
+
+**Tuyến Chuông.** Chạy `world-balance.mjs --classes --preview --trips=60 --sizes=1 --breakdown`, lặp với `--spacing` rồi `--spacing --timing`. Cả 18 trung vị của 1.080 lượt khớp mốc cũ. Giữ cự ly cho kết quả 939 tu vi/giờ với Trận sư, 1.050 với Kiếm tu, lệch −10,57%. Cả hai thắng và về bến ở 60/60 lượt.
+
+- Ở bãi, Trận sư hạ 15,99 quái/phút và Kiếm tu 18,13. Thời gian ở bãi trung bình 915,54 và 939,16 giây. Ở cổng lần lượt 171,58 và 156,83 giây.
+- Lấy trung bình từng cặp Trận sư trừ Kiếm tu, mức chênh là −117,05 tu vi/giờ. Thời gian ở bãi đóng góp −28,16, tốc độ hạ quái −99,49 và phần ngoài bãi +10,60. Trung bình chênh lệch từng cặp và hiệu hai trung vị là hai số khác nhau.
+
+**Đấu tay đôi.** `node scripts/verify/world-sparring.mjs --blocks=10` mô phỏng 38.880 trận, đảo hai bên. Ba tỉ lệ trung bình theo cặp là 49,54%, 50,58% và 47,03%. Bốn trong chín ô theo trình độ ngoài dải 45–55%. Võ phu gặp Kiếm tu ở mức mới 44,46%. Trận sư gặp Kiếm tu ở mức mới 43,60% và mức giỏi 55,70%. Võ phu gặp Trận sư ở mức giỏi 40,42%. Cần trận người thật trước khi đổi chỉ số.
+
 ## Kết quả sau khi ghép mã game ở PR 239
 
 **Ảnh mang theo nhánh.** Hai trang [tổng hợp](tarae-review/index.html) và [T01](tarae-review/t01.html) mở trực tiếp trong trình duyệt. Kiểm đủ các cặp ở 1.360, 844, 568 và 320 px, phóng ảnh, chuyển bằng bàn phím và đi qua lại giữa hai bộ, không có yêu cầu mạng ngoài. Tệp `artifacts/areas/inspect-320.html` và bản đọc `artifacts/areas/tarae-master-prompt.html` chỉ có trên máy Windows. Dùng `world-scenes.mjs`, `world-trails.mjs`, `world-feedback.mjs`, `world-gear.mjs` và `world-warden.mjs` để chụp lại.
@@ -85,7 +120,7 @@ Mốc mã game của `origin/main` là `e4ded6d`. `12bd892` và `76550f4` chỉ 
 
 **Chưa đo lại đầy đủ trên mã ghép.** Cần chạy lại `pnpm verify:world:profile`, `pnpm verify:world:weak` và tám tổ hợp `pnpm verify:world:response`. Trên bản trước, khi tắt vùng, mức `low` bốn người vượt trần lệnh vẽ. Không dùng số đó thay kết quả cho bản hiện tại. Chưa có Mac, Safari iOS, thiết bị cầm tay thật, bốn người chơi lạ, đo nhiệt, kiểm nhấp nháy đầy đủ hoặc đánh giá bằng loa và tai nghe.
 
-**Khi phối hợp các phiên.** Dùng `git log` và `git range-diff` trước khi gộp bản khác xuất phát từ `56d9d0e`. Tại thời điểm thử, `codex/areas-merge` có `147ebec`, `2c6f986`, `ff99286` cùng đụng hướng nguy, dấu bản đồ, lời nhắc xoay và bài thử. Nhánh này dùng nét vẽ có sẵn và không cần `compass.woff2`. Không ghép chồng hai cách hiển thị. Phiên tích hợp có tài liệu riêng `docs/mmorpg/gameplay-mac.md` tại `origin/codex/areas-merge` ở `d2b4f82`. Phiên ấy ghi nhận 3/36 ảnh giao tranh lệch, bao gồm một cặp có HP khác nhau. Cần so cùng trạng thái. Không tính kết quả đó cho `codex/mmorpg-areas`. Chưa đụng worktree khác hoặc mở PR.
+**Lịch sử phối hợp trên Windows.** Dùng `git log` và `git range-diff` trước khi gộp bản khác xuất phát từ `56d9d0e`. Tại thời điểm thử, `codex/areas-merge` có `147ebec`, `2c6f986`, `ff99286` cùng đụng hướng nguy, dấu bản đồ, lời nhắc xoay và bài thử. Nhánh này dùng nét vẽ có sẵn và không cần `compass.woff2`. Không ghép chồng hai cách hiển thị. Phiên tích hợp có tài liệu riêng `docs/mmorpg/gameplay-mac.md` tại `origin/codex/areas-merge` ở `d2b4f82`. Phiên ấy ghi nhận 3/36 ảnh giao tranh lệch, bao gồm một cặp có HP khác nhau. Cần so cùng trạng thái. Không tính kết quả đó cho `codex/mmorpg-areas`. Sau đó hai nhánh đã mở #242 và #243.
 
 ## Kết quả trước đó sau PR 238
 
@@ -229,4 +264,4 @@ Từ gốc repo với Docker, Playwright Chromium và hai bản dựng theo [hư
 
 ## Điểm dừng
 
-Đã đến T13 trên nhánh thử. Chưa mở PR. Không sửa `src/game` hoặc phần Unreal. Không chạy `world-drain`, `world-load`, `world-limits` hay `verify:world:recovery`. Không bật cờ công khai. Merge vào `main` tự triển khai.
+Đã đến T13 trên nhánh thử. Gộp #242 trước. Đối chiếu #243 với `main` mới, giữ phần kiểm thử và tài liệu riêng. Không sửa `src/game` hoặc phần Unreal. Không chạy `world-drain`, `world-load`, `world-limits` hay `verify:world:recovery`. Không bật cờ công khai. Merge vào `main` tự triển khai.
