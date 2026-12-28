@@ -83,13 +83,9 @@ it.skipIf(!url)('keeps everything that lasts from a thief with a code for three 
         for (const cmd of ['guild:offer:' + mateId, 'guild:elect:' + mateId, 'guild:agree'])
           await expect(call(store, b, cmd), cmd).rejects.toThrow(settling);
         await expect(call(store, b, 'market:sell:bid:ore:1:20')).rejects.toThrow(/giờ sau khi liên kết/);
+        // Straight from the provider, which is what opens these two on any other day.
         for (const action of ['codes', 'erase'])
           expect(await b.post({ action }), action).toEqual({ status: 409, error: settling });
-        // Straight from the provider, which is what opens these two on any other day.
-        for (const action of ['codes', 'erase']) {
-          const { url } = await b.post({ action });
-          expect(url).toBeUndefined();
-        }
       };
       await everything(thief);
       // The new Google account signs in like any other. That makes no difference.
@@ -207,9 +203,8 @@ it.skipIf(!url)('gives the account back to whoever had it before, and tells both
     const put = await thief.read();
     expect(put).toMatchObject({ name: null, account: null, moved: { at: expect.any(Number) } });
     expect(put.moved.former).toBe(false);
-    expect((await rows(pg, "SELECT kind FROM world_access WHERE kind IN ('recover','undo') ORDER BY created")).map((r) => r.kind)).toEqual(
-      ['recover', 'undo'],
-    );
+    const log = await rows(pg, "SELECT kind FROM world_access WHERE kind IN ('recover','undo') ORDER BY created");
+    expect(log).toEqual([{ kind: 'recover' }, { kind: 'undo' }]);
     // The thief is a stranger now. Being put out by the owner is nothing that they can undo.
     expect(await thief.prove('signin', 'thief')).toMatchObject({ name: null, pending: {} });
     expect((await thief.read()).pending).not.toHaveProperty('undo');
@@ -313,10 +308,10 @@ it.skipIf(!url)('lets a guest who links the old account hear first that it was t
     await guest.prove('link', 'river');
     await take(t.browser(), 'thief', codes[0]);
     // Linking now would give their old account another fighter, and nothing could bring the first one back.
-    await guest.signIn('river').catch(() => {});
-    const linked = await guest.post({ action: 'confirm' });
-    expect(linked.status).toBe(409);
-    expect(await guest.prove('link', 'river')).toMatchObject({ pending: { current: { name: 'Vân' }, target: { name: 'Miên' }, undo: {} } });
+    expect((await guest.post({ action: 'confirm' })).status).toBe(409);
+    expect(await guest.prove('link', 'river')).toMatchObject({
+      pending: { current: { name: 'Vân' }, target: { name: 'Miên' }, undo: {} },
+    });
     expect((await guest.post({ action: 'confirm' })).error).toMatch(/mã khôi phục/);
     const { code } = await guest.post({ action: 'issue' });
     await guest.prove('link', 'river');
@@ -384,7 +379,10 @@ it.skipIf(!url)('forgets who had an account before once nothing can be undone', 
     expect(await rows(pg, 'SELECT count(*)::int AS n FROM world_account_ended')).toEqual([{ n: 0 }]);
     // Whoever is erased while they could still have taken another account back leaves no trace there either.
     await pg.query("UPDATE world_account SET former_issuer=issuer,former_subject='thief',moved=now()");
-    await pg.query("INSERT INTO world_account(id,issuer,subject,former_issuer,former_subject,moved) SELECT gen_random_uuid(),issuer,'hill',issuer,subject,now() FROM world_account");
+    await pg.query(
+      `INSERT INTO world_account(id,issuer,subject,former_issuer,former_subject,moved)
+       SELECT gen_random_uuid(),issuer,'hill',issuer,subject,now() FROM world_account`,
+    );
     await pg.query('UPDATE world_character SET erase_at=now()');
     await sweep();
     expect(await left()).not.toContain('thief');
