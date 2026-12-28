@@ -8,6 +8,7 @@ Hồn Kiếm is split into layers that only depend downwards. Each can be worked
 | Rendering | `src/render` | `src/game` types and config | Draws the simulation with Three.js. Never changes it. |
 | Sound | `src/audio` | `src/game` types and config | Synthesises every sound and plays the simulation's events and the music. Never changes the simulation. |
 | Interface | `src/ui` | the HUD store | React. Reads `HudState`, sends `GameCommands`. Never touches Three.js. |
+| Words | `src/i18n`, `src/modes.ts`, `src/flags.ts` | nothing | Every text of the page in Vietnamese and in English, the ids of the three modes, and what is not open to everybody yet. |
 | App | `src/engine` | all of the above | `GameApp` owns the renderer, the loop, input, and cleanup. |
 | Net | `src/net` | the HUD store, `server/protocol.ts` | `Ladder` keeps a ticket ready, hands runs in, loads the boards and looks after the player's own line. Every failure ends as a line of text in the HUD, never as an error. |
 | Board server | `server` | Node alone, and the rules of the game as one file | Plays every run again and keeps the best one of every player. |
@@ -29,6 +30,23 @@ Hồn Kiếm is split into layers that only depend downwards. Each can be worked
 - In Blender: Z up, characters face -Y, and their left hand is on +X. The exporter converts, so in the game they face +Z.
 - The walkable surface is y = 0. The pond surface is `WATER_LEVEL` (-0.06), so stepping off a slab reads as walking on water.
 - The arena is a circle of radius 15 around the origin. The camera looks from +Z towards -Z.
+
+## Words
+
+Whatever the player reads belongs in `src/i18n/en/<area>.ts` and `src/i18n/vi/<area>.ts`. English is the measure: a line that is missing in the other language, or that wants other things filled in, is an error of types. `glossary` holds the one name each thing has. Sentences take their names from there.
+
+- **In a component:** `const t = useT('tower')`, then `t('title.best', { wave, points })`. It draws again when the language changes.
+- **In plain code:** `t(key, …)` from `src/i18n`, which goes by the mode being played.
+- **How many:** a line of the form `{ one: '{n} mark', other: '{n} marks' }` picks its form by `n`. Numbers and dates are written as the language writes them.
+- **Loading:** each language is a file of its own, fetched when it is first needed. `main.tsx` waits for the first one, and `worldPage` for the one of the open world.
+
+While the switch `languages` is off nobody can choose: the tower speaks English and the open world Vietnamese, which is why every call names its mode. With it on, `Settings.language` holds everywhere, for texts that are in the dictionaries.
+
+`tests/words.test.ts` counts the texts each file still says by itself and fails when a file gains any. `WORDS=write pnpm exec vitest run tests/words.test.ts` writes the numbers down again. Text in `src/game/config.ts` is part of the rules a run is held against, and the server says what is in `src/world`, so neither is counted yet.
+
+## Switches
+
+`src/flags.ts` lists what is built but not open yet, with its default. `?try=languages` in the address turns one on for this tab, `?try=languages,pseudo` two, and an empty `?try=` none. `pseudo` only works under `pnpm dev`: it makes every line of the dictionaries a third longer, with more accents and in brackets, so that what does not fit or is still in the code shows.
 
 ## Frame
 
