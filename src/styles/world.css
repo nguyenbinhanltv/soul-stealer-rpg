@@ -402,7 +402,7 @@
     gap: var(--space-3) var(--space-7);
     margin-block: var(--space-3);
   }
-  .world-entry .controls {
+  .ui[data-touch='true'] .world-entry .controls {
     display: none;
   }
   .world-entry .title__sub {
@@ -846,7 +846,7 @@
   min-height: 1.5em;
   text-align: center;
 }
-@media (--small) {
+@media (--side), (--upright) {
   .world-calling {
     font-size: var(--type-2);
   }

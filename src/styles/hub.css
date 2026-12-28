@@ -13,14 +13,18 @@
   --letter-skill: clamp(22px, 2.25vw, 31px);
 }
 
+/*
+ * They follow the height of the window while it is 900 px wide or more. Between there and 820 px each of them gives way
+ * a pixel for a pixel, and below that none of them shrinks any further.
+ */
 .ui {
-  --coin: clamp(80px, 11.8vh, 108px);
-  --read: clamp(150px, 19vh, 184px);
-  --map: clamp(124px, 18.4vh, 178px);
-  --hex: clamp(48px, 6.4vh, 60px);
+  --coin: clamp(62px, 100vw - 758px, clamp(80px, 11.8vh, 108px));
+  --read: clamp(124px, 100vw - 696px, clamp(150px, 19vh, 184px));
+  --map: clamp(96px, 100vw - 724px, clamp(124px, 18.4vh, 178px));
+  --hex: clamp(38px, 100vw - 782px, clamp(48px, 6.4vh, 60px));
   /* The room that the tools take before the coin. */
   --tools: 70px;
-  --rim: clamp(12px, 1.8vw, 28px);
+  --rim: clamp(8px, 100vw - 812px, clamp(12px, 1.8vw, 28px));
   --edge: max(var(--rim), env(safe-area-inset-left));
   --east: max(var(--rim), env(safe-area-inset-right));
   --north: max(10px, env(safe-area-inset-top));
@@ -32,23 +36,12 @@
   --goal: calc(var(--north) + 49px);
 }
 
-/* In a small window on a computer. */
-@media (--side-tight), (--upright) {
-  .ui[data-touch='false'] {
-    --coin: 62px;
-    --read: 124px;
-    --map: 96px;
-    --hex: 38px;
-    --tools: 62px;
-    --rim: 8px;
-  }
-}
-
 /* Under two thumbs the coin moves to the upper edge, and the tools leave its side. */
 .ui[data-touch='true'] {
   --coin: clamp(56px, 17vh, 80px);
   --read: clamp(120px, 15vw, 150px);
   --map: clamp(68px, 22vh, 114px);
+  --hex: clamp(48px, 6.4vh, 60px);
   --tools: 0px;
   --rim: clamp(8px, 1.6vw, 18px);
   --north: max(5px, env(safe-area-inset-top));
@@ -61,7 +54,7 @@
     --rim: 6px;
   }
 }
-@media (--upright) {
+@media (orientation: portrait) {
   .ui[data-touch='true'] {
     --coin: 58px;
     --read: 121px;

@@ -303,7 +303,7 @@
   display: flex;
   flex-direction: column-reverse;
   align-items: flex-end;
-  max-width: min(24vw, 252px);
+  max-width: clamp(min(27vw, 220px), 24vw, 252px);
   gap: var(--space-1);
 }
 .world .hub-goal::before {
@@ -360,6 +360,7 @@
   left: 50%;
   transform: translateX(-50%);
   top: var(--north);
+  bottom: auto;
   text-align: center;
   margin: 0;
   width: max-content;
@@ -451,7 +452,8 @@
   left: var(--edge);
   top: auto;
   transform: none;
-  bottom: calc(var(--south) + var(--coin) + 12px);
+  /* The readout beside a small coin is taller than the coin. */
+  bottom: calc(var(--south) + max(var(--coin), 68px) + 12px);
   display: flex;
   gap: 9px;
   align-items: center;
@@ -477,6 +479,9 @@
     bottom: calc(var(--south) + 94px);
     max-width: min(36vw, 410px);
   }
+  .world[data-touch='false'] .world-actions .button {
+    font-size: var(--type-6);
+  }
 }
 .world[data-boss] .hud .note {
   background: none;
@@ -490,7 +495,8 @@
   animation: none;
 }
 .world .world-actions {
-  bottom: calc(var(--south) + clamp(56px, 11vh, 112px));
+  /* Never as low as the hexagons, however short the window is. */
+  bottom: max(94px, calc(var(--south) + clamp(56px, 11vh, 112px)));
   gap: var(--space-2) var(--space-7);
 }
 .world .world-actions .button {
@@ -710,7 +716,7 @@
     font-size: var(--type-1);
   }
 }
-@media (--upright) {
+@media (orientation: portrait) {
   .ui.world[data-touch='true'] {
     --stick: clamp(92px, 27vw, 114px);
     --thumb: clamp(59px, 17vw, 78px);
@@ -795,14 +801,7 @@
     max-width: 102px;
   }
 }
-@media (--side-tight), (--upright) {
-  .world[data-touch='false'] .world-actions {
-    bottom: 96px;
-  }
-  .world[data-touch='false'] .hub-goal {
-    max-width: 27vw;
-  }
-}
+/* Too narrow for the readout beside the hexagons, so it stands above them, and the warning above it as ever. */
 @media (--upright) {
   .world[data-touch='false'] .hub-keys {
     right: 50%;
@@ -812,8 +811,14 @@
   .world[data-touch='false'] .hub-tools {
     bottom: 96px;
   }
+  .world[data-touch='false'] .hub-alert {
+    bottom: 176px;
+  }
   .world[data-touch='false'] .world-actions {
     bottom: 185px;
+  }
+  .world[data-touch='false'] .world-actions .button {
+    font-size: var(--type-5);
   }
 }
 
@@ -1154,7 +1159,7 @@
     width: min(49vw, 500px);
   }
   .world .world-page .menu__title {
-    font-size: var(--type-7);
+    font-size: var(--type-8);
   }
   /* A swap and a lesson keep their larger words where the screen is small. */
   .world .hub-swap b,
@@ -1166,6 +1171,9 @@
   .world .world-page .settings__sheet {
     padding-block: max(3px, env(safe-area-inset-top)) max(3px, env(safe-area-inset-bottom));
     gap: var(--space-1) var(--space-5);
+  }
+  .world .world-page .menu__title {
+    font-size: var(--type-7);
   }
   .world .world-page .world-panel__heading {
     gap: var(--space-1) var(--space-5);
@@ -1188,7 +1196,7 @@
     width: 300px;
   }
 }
-@media (--side-tight), (--upright) {
+@media (--side-tight), (orientation: portrait) {
   .world .world-page:not(.hub-wide) .settings__sheet {
     width: 100%;
     background: rgb(var(--ink) / 0.93);
@@ -1244,6 +1252,7 @@
   }
   .world .world-page .hub-safety .hub-alert {
     top: calc(var(--north) + 78px);
+    bottom: auto;
     left: var(--edge);
   }
   .world .world-page.hub-left .hub-safety :is(.hub-vital, .hub-alert) {
@@ -1307,6 +1316,9 @@
     height: 44px;
     width: 44px;
   }
+  .world .world-page .menu__title {
+    font-size: var(--type-7);
+  }
   .world .world-page .hub-return {
     justify-self: stretch;
   }
@@ -1369,6 +1381,11 @@
     --coin: 52px;
     --read: 116px;
   }
+  /* The way back lies in the lower corner, so the readout keeps to the upper one with a mouse too. */
+  .world .world-page:is(.hub-market, :has(.world-confirm)) .hub-safety .hub-vital {
+    top: var(--north);
+    bottom: auto;
+  }
   .world .world-page:has(.world-confirm) {
     justify-items: end;
   }
@@ -1400,9 +1417,6 @@
   }
   .world .hub-market .world-options summary {
     padding-block: var(--space-5);
-  }
-  .world .hub-market .settings__label {
-    font-size: var(--type-3);
   }
 }
 @media (--side-tight), (--upright) {
