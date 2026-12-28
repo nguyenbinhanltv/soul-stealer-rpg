@@ -1,10 +1,10 @@
 import { animals, onRoad, waypoint } from './animals';
 import { aim, equippedArt } from './arts';
 import { applied } from './workshop';
-import { callingOf, lunge, moves, rush, stride } from './callings';
-import { wantsField, type FieldEvent } from './journey';
+import { callingOf, lunge, moves, rush, stride, type Calling } from './callings';
+import { enabled, wantsField, type FieldEvent } from './journey';
 import { BLADES, ENEMIES, PARRY, PLAYER, SLASH } from '../game/config';
-import { bladeTier, canSpread, current, resolveHero, type Area, type Family, type Hero, type Reward } from './build';
+import { bladeTier, canSpread, current, resolveHero, type Area, type Family, type Hero, type Reward, type Weapon } from './build';
 import {
   actor,
   gateDamage,
@@ -20,6 +20,7 @@ import {
   type Marks,
 } from './hits';
 import {
+  blowOf,
   fallTicks,
   greetingClip,
   HZ,
@@ -152,6 +153,7 @@ export function equip(p: Fighter, h: Hero) {
     clearArt(p);
   p.hero = h;
   p.calling = callingOf(h);
+  p.weapon = current(h).weapon as Weapon;
   if (!applied(h).light) p.lightStep = false;
   const exhausted = p.stats.poise - p.poise;
   p.stats = resolveHero(h);
@@ -402,8 +404,10 @@ export class Zone {
       if (type === 'hit') e.hurt = true;
       if (type === 'hit' || type === 'parry') this.urgent.add(p.id);
     }
+    if ('calling' in p && p.calling && p.calling !== 'sword') e.by = p.calling as Calling;
     if (viewer) this.audience.set(e, viewer);
     this.events.push(e);
+    return e;
   }
   effectsFor(p: Fighter, after?: Effect) {
     const events: Effect[] = [];
@@ -451,12 +455,16 @@ export class Zone {
         nearby.push(m);
     return nearby.sort((a, b) => distance(a, p) - distance(b, p) || a.id.localeCompare(b.id));
   }
-  private cut(p: Fighter) {
+  /** The shape of the blow under way. */
+  private shape(p: Fighter) {
     const artCut = p.artState.cut;
     // An art only turns the third cut. The longer thrust and the full circle still have to be earned with 'form'.
     const extra = p.combo === 3 && p.hero.owned.includes('form'),
-      sweep = extra && (artCut ? artCut === 'fixed' : current(p.hero).sweep),
-      narrow = (extra && !sweep) || artCut === 'thrust';
+      sweep = extra && (artCut ? artCut === 'fixed' : current(p.hero).sweep);
+    return { artCut, extra, sweep, narrow: (extra && !sweep) || artCut === 'thrust' };
+  }
+  private cut(p: Fighter) {
+    const { artCut, extra, sweep, narrow } = this.shape(p);
     let connected = false;
     const wide = !artCut && sweep && p.stats.gear.wide,
       { reach, thrust, wide: broad } = moves[p.calling];
@@ -466,7 +474,11 @@ export class Zone {
       connected = true;
     }
     if (connected && p.branch && p.stats.skills.includes('flow')) p.dash = Math.max(this.t, p.dash - sec(0.4));
-    this.emit('swing', p, p.combo, offset(p, p.attackFace, reach - 0.2));
+    const shown = enabled(p.hero, 'classes'),
+      far = !shown ? reach : extra && !sweep ? thrust : wide ? broad : reach;
+    const e = this.emit('swing', p, p.combo, offset(p, p.attackFace, far - 0.2));
+    if (shown && (sweep || narrow)) e.form = sweep ? 'wide' : 'narrow';
+    if (shown && p.branch) e.chained = true;
     if (!this.challenge && !p.trip && this.area === 'shore')
       trees.forEach((b, i) => {
         if (distance(p, b) < reach + 0.5 && strikes(p, p.attackFace, b, 1.45)) this.fell(i, p.id, p.attackFace, '', p.handCut);
@@ -754,7 +766,9 @@ export class Zone {
           p.hitAt = t + Math.round(duration * SLASH.hitAt);
           p.attackFace = p.face;
           p.power = ((SLASH.damage * SLASH.comboMul[p.combo - 1] * p.stats.power) / 100) * (p.still > t ? 1.25 : 1);
-          this.animate(p, 'slash_' + p.combo, duration);
+          const { sweep, narrow } = this.shape(p),
+            form = enabled(p.hero, 'classes') ? (sweep ? 'w' : narrow ? 'n' : '') : '';
+          this.animate(p, 'slash_' + p.combo + form, duration);
         }
       }
     }
@@ -794,7 +808,7 @@ export class Zone {
     p.immune = this.t + sec(PLAYER.hurtInvuln);
     this.emit('hit', p, taken);
     // As in school combat, a third cut with poise left can finish its wind-up under a blow. So can a rush.
-    const held = p.poise > 0 && ((p.anim === 'slash_3' && p.hitAt > this.t) || p.palms.length > 0);
+    const held = p.poise > 0 && ((blowOf(p.anim) === 3 && p.hitAt > this.t) || p.palms.length > 0);
     if (p.hp && !held) {
       this.halt(p);
       p.comboUntil = 0;

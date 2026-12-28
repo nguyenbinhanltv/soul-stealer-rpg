@@ -17,6 +17,7 @@ export type Family = (typeof families)[number];
 export const familyName = { slash: 'Nguyệt Đao', pierce: 'Kinh Lôi', crush: 'Phá Sơn' };
 export type Area = 'shore' | 'lake';
 export type Root = 'focus' | 'pursuit';
+export type Weapon = 'reed' | 'sun' | 'mist';
 export type Preset = {
   root: Root;
   third: boolean;

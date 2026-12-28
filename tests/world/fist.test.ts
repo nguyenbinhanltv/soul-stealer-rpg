@@ -6,7 +6,7 @@ import { changeCalling, moves, rush, type Calling } from '../../src/world/callin
 import { freshHero, recipes, type Family, type Hero } from '../../src/world/build';
 import { player, type Fighter } from '../../src/world/hits';
 import { LocalMotion } from '../../src/world/prediction';
-import { HZ, key, neutral, pack, unpack, type Frame, type Kind, type Pose } from '../../src/world/protocol';
+import { HZ, key, neutral, pack, unpack, type Effect, type Frame, type Kind, type Pose } from '../../src/world/protocol';
 import { decodeFrame, encodeFrame } from '../../src/world/wire';
 import { camps, distance, offset, pt, type Point } from '../../src/world/shore';
 import { Zone, type Mob } from '../../src/world/zone';
@@ -142,6 +142,75 @@ it('sends the calling and the open windows to the page', () => {
   );
   expect(back.events).toEqual([{ type: 'palm', ...pt(1, 2), to: pt(1, 3), amount: 2, family: 'crush' }]);
   expect(unpack(back.actors.find((a) => a[0] === 'me')!).calling).toBe('fist');
+});
+
+it('tells the shape of the third blow, who struck it and what he wears', () => {
+  for (const [calling, sweep, shape, anim] of [
+    ['fist', false, 'narrow', 'slash_3n'],
+    ['fist', true, 'wide', 'slash_3w'],
+    ['sword', true, 'wide', 'slash_3w'],
+    ['seal', false, 'narrow', 'slash_3n'],
+  ] as const) {
+    const h = fighter(calling, undefined, true);
+    h.presets[0].sweep = sweep;
+    const { z, p, tick } = field(h, ['brute', 0, 1.5]);
+    const seen = new Set<string>(),
+      blows: Effect[] = [];
+    for (let i = 0; i < 120; i++) {
+      tick(key.slash);
+      seen.add(p.anim);
+      for (const e of z.events) if (e.type === 'swing' && !blows.includes(e)) blows.push(e);
+    }
+    expect([...seen]).toEqual(expect.arrayContaining(['slash_1', 'slash_2', anim]));
+    expect(seen).not.toContain('slash_3');
+    expect(blows.map((e) => e.amount).slice(0, 3)).toEqual([1, 2, 3]);
+    expect(blows.map((e) => e.form).slice(0, 3)).toEqual([undefined, undefined, shape]);
+    for (const e of blows) expect(e.by).toBe(calling === 'sword' ? undefined : calling);
+    const f = new Interest().frame(z, p, 1);
+    const me = unpack(f.actors.find((a) => a[0] === 'me')!);
+    expect(me.weapon).toBe(calling === 'sword' ? undefined : 'sun');
+    const back = decodeFrame(encodeFrame({ ...f, events: blows }) as Uint8Array).events;
+    expect(back.map((e) => [e.by, e.form])).toEqual(blows.map((e) => [e.by, e.form]));
+  }
+  // Every kind of event with everything it can carry comes back as it was, a chained blow included.
+  const { z, p } = field(fighter('fist')),
+    f = new Interest().frame(z, p, 1);
+  const events: Effect[] = (['swing', 'parry', 'heal', 'rush', 'palm', 'ascend'] as const).flatMap((type) => [
+    { type, ...pt(1, 2) },
+    { type, ...pt(1, 2), to: pt(3, 4), amount: 3, family: 'pierce', by: 'fist', form: 'narrow', chained: true, remote: true, hurt: true },
+    { type, ...pt(1, 2), by: 'seal', form: 'wide' },
+  ]);
+  expect(decodeFrame(encodeFrame({ ...f, events }) as Uint8Array).events).toEqual(events);
+});
+
+it('keeps what is sent as it was while callings are closed', () => {
+  const h = fighter('fist', undefined, true);
+  h.journey!.features = h.journey!.features.filter((x) => x !== 'classes');
+  const { z, p, tick } = field(h, ['brute', 0, 1.5]);
+  const seen = new Set<string>();
+  for (let i = 0; i < 120; i++) {
+    tick(key.slash);
+    seen.add(p.anim);
+    for (const e of z.events) expect([e.by, e.form, e.chained]).toEqual([undefined, undefined, undefined]);
+  }
+  expect(seen).toContain('slash_3');
+  expect(pack(p)).toHaveLength(13);
+});
+
+it('shows everybody on the dock who goes through a door', () => {
+  for (const open of [true, false]) {
+    const region = new Region({ epoch: 'e', limit: 10, area: 'shore' } as never, () => {}),
+      h = fighter('fist');
+    if (!open) h.journey!.features = h.journey!.features.filter((x) => x !== 'classes');
+    const p = region.zone.join('me', h);
+    region['actors'].set('me', { p } as never);
+    const next = structuredClone(h);
+    next.version++;
+    next.journey!.book.passed++;
+    region.handle({ op: 'update', id: 'me', hero: next });
+    expect(p.hero.journey!.book.passed).toBe(1);
+    expect(region.zone.events.map((e) => e.type)).toEqual(open ? ['ascend'] : []);
+  }
 });
 
 /** The page and the server with a line between them: every key and frame takes `lag` ticks, more or less. */

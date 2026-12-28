@@ -22,7 +22,7 @@
     "maxTriangles": 35000,
     "maxDrawCalls": 12,
     "height": [1.7, 1.78],
-    "nodes": ["vophu_body"],
+    "nodes": ["vophu_body", "vophu_cloth", "vophu_sun", "vophu_mist"],
     "bones": [
       "root", "hips", "spine", "ribs", "chest", "neck", "head", "collar_L",
       "collar_R", "upper_arm_L", "upper_arm_R", "lower_arm_L", "lower_arm_R", "hand_L", "hand_R", "thigh_L",
@@ -31,9 +31,9 @@
       "socket_blade_tip"
     ],
     "clips": {
-      "title": 4.0, "idle": 2.4, "run": 0.64, "slash_1": 0.4, "slash_2": 0.4, "slash_3": 0.52,
-      "thrust": 0.52, "whirl": 0.52, "rise": 0.52, "dash": 0.24, "cast": 0.45, "hurt": 0.3,
-      "death": 1.4, "prowl": 0.56, "guard": 0.32, "parry_1": 0.4, "parry_2": 0.4, "rush": 0.52
+      "title": 4.0, "idle": 2.2, "run": 0.64, "slash_1": 0.3667, "slash_2": 0.3667, "slash_3": 0.5,
+      "thrust": 0.5, "whirl": 0.5, "dash": 0.24, "cast": 0.45, "hurt": 0.3, "death": 1.4,
+      "prowl": 0.56, "guard": 0.32, "parry_1": 0.4, "parry_2": 0.4, "rush": 0.5
     }
   },
   "blades": {

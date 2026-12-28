@@ -2,16 +2,17 @@ import { Color, Vector3, type Object3D } from 'three';
 import { BLADES, SLASH } from '../game/config';
 import type { Effect } from '../world/protocol';
 import { moves } from '../world/callings';
-import { crestHue } from '../world/merits';
 import { distance, toward, type Point } from '../world/shore';
 import { Arcs } from './vfx/arcs';
 import { Glints } from './vfx/glints';
+import { Marks } from './vfx/marks';
 import { RIBBON, Ribbons, RUNG } from './vfx/ribbons';
 import { COLORS, SOUL_DEEP } from './vfx/shading';
 import { Sparks, type SparkRecipe } from './vfx/sparks';
 import { shapeSwing, SWINGS } from './vfx/swings';
 import type { PondContext } from './world/water';
 import type { WorldBlades } from './worldBlades';
+import { ascend, WorldFists, type Stance } from './worldFists';
 import { WorldTracks } from './worldTracks';
 
 const sparks: SparkRecipe = {
@@ -28,7 +29,6 @@ const sparks: SparkRecipe = {
   cover: 0.42,
 };
 const up = new Vector3(0, 1, 0);
-const PALMS = { slash: new Color(crestHue.slash), pierce: new Color(crestHue.pierce), crush: new Color(crestHue.crush) };
 type Flight = {
   e: Effect;
   end: Point;
@@ -46,6 +46,8 @@ export class WorldEffects {
   private readonly sparks: Sparks;
   private readonly ribbons: Ribbons;
   private readonly tracks: WorldTracks;
+  private readonly marks: Marks;
+  private readonly fists: WorldFists;
   private readonly body = new Vector3();
   private readonly dir = new Vector3();
   private readonly rung = new Float64Array(RUNG.floats);
@@ -69,6 +71,8 @@ export class WorldEffects {
     this.sparks = new Sparks(ctx, uniforms);
     this.ribbons = new Ribbons(ctx, uniforms);
     this.tracks = new WorldTracks(ctx.scene);
+    this.marks = new Marks(ctx, uniforms);
+    this.fists = new WorldFists(this.arcs, this.lights, this.sparks, this.marks, light);
   }
   clear() {
     for (const f of this.flights) this.release(f);
@@ -103,7 +107,12 @@ export class WorldEffects {
       if (d > 19 || (e.remote && e.type === 'soul')) continue;
       const close = d < 4,
         visibility = e.remote ? 0.32 : 1;
-      if (e.type === 'swing' && e.to && cuts++ < 6) {
+      const fist = e.by === 'fist';
+      if (e.type === 'ascend') ascend(e, this.now, visibility, { lights: this.lights, marks: this.marks, sparks: this.sparks, flash: this.light.flash });
+      if (e.type === 'rush') this.fists.rush(e, this.now, visibility);
+      if (e.type === 'palm') this.fists.palm(e, this.now, visibility);
+      if (e.type === 'swing' && fist && cuts++ < 6) this.fists.strike(e, this.now, visibility);
+      else if (e.type === 'swing' && e.to && !fist && cuts++ < 6) {
         const combo = e.amount === 3 ? 2 : e.amount === 2 ? 1 : 0;
         const swing = SWINGS[combo],
           duration = SLASH.duration[combo];
@@ -114,21 +123,11 @@ export class WorldEffects {
         );
         // The line to `to` is as long as the blow of the one who strikes.
         shapeSwing(arc, combo, (SLASH.range * distance(e, e.to)) / (moves.sword.reach - 0.2), SLASH.halfAngle);
+        if (e.form === 'wide') Object.assign(arc, { roll: -0.03, from: -1.62, to: 3.95 });
         arc.at.set(e.x, 1.08, e.z);
         arc.facing = toward(e, e.to);
         arc.tint.copy(COLORS.soul);
         arc.power *= visibility * (d < 0.85 ? 1 : close ? 0.62 : 0.35) * (0.55 + 0.45 * this.light.flash);
-      }
-      // Where a palm lands: a ring that opens and what flies off, in the colour of its family.
-      if (e.type === 'palm' && this.light.flash) {
-        const at = e.to ?? e,
-          tint = PALMS[e.family ?? 'slash'],
-          ring = this.lights.add('ring', this.now, 0.26, at.x, 1.08, at.z, 0.9);
-        ring.tint.copy(tint);
-        ring.line = 0.09;
-        ring.stroke = 1;
-        ring.power = this.light.flash * visibility;
-        this.sparks.burst(sparks, e.remote ? 2 : 8, at.x, 1.02, at.z, 0, 1, 0, tint, this.light.flash * visibility);
       }
       if (e.to && (e.type === 'soul' || e.type === 'cast' || e.type === 'bolt') && this.flights.length < (e.remote ? 9 : 18)) {
         const launch = e.type === 'cast' && e.family;
@@ -151,7 +150,7 @@ export class WorldEffects {
         const tint = hit ? (e.hurt ? COLORS.hostile : COLORS.slash) : COLORS.soul;
         if (this.light.flash) {
           const light = this.lights.add(
-            parry ? 'star' : 'halo',
+            parry && !fist ? 'star' : 'halo',
             this.now,
             parry ? 0.34 : 0.19,
             e.x,
@@ -160,7 +159,7 @@ export class WorldEffects {
             parry ? 1.75 : gone ? 0.93 : 0.45,
           );
           light.tint.copy(tint);
-          light.power = (parry ? 2.8 : 1.35) * this.light.flash * (close ? 1 : 0.55) * visibility;
+          light.power = (parry ? (fist ? 0.7 : 2.8) : 1.35) * this.light.flash * (close ? 1 : 0.55) * visibility;
           light.turn = 0.56;
           this.sparks.burst(
             sparks,
@@ -175,7 +174,9 @@ export class WorldEffects {
             this.light.flash * visibility,
           );
         }
-        if (!e.remote && (parry || e.type === 'heal')) {
+        if (fist && parry) this.fists.block(e, this.now, visibility);
+        if (fist && e.type === 'heal' && !e.remote) this.fists.mend(e, this.now);
+        if (!e.remote && !fist && (parry || e.type === 'heal')) {
           const ring = this.lights.add('ring', this.now, 0.35, e.x, 1.1, e.z, parry ? 1.18 : 0.65);
           ring.tint.copy(tint);
           ring.line = 0.06;
@@ -237,6 +238,10 @@ export class WorldEffects {
     this.ribbons.pinch(at);
     if (!steel) this.lights.draw('halo', this.body, 0.33, 0, tint, 1.2, 0.3, 0.4);
   }
+  /** The fighter's own waiting blow, asked for on every frame before draw(). */
+  stance(stance: Stance) {
+    this.fists.stance(stance, this.now);
+  }
   draw(dt: number) {
     const { camera, renderer, env } = this.ctx;
     const u = this.uniforms;
@@ -257,6 +262,7 @@ export class WorldEffects {
     }
     this.arcs.flush(this.now);
     this.lights.flush(this.now);
+    this.marks.flush(this.now);
     this.ribbons.flush();
     this.sparks.flush();
     this.tracks.draw(this.now);
@@ -267,6 +273,7 @@ export class WorldEffects {
     this.sparks.dispose();
     this.arcs.dispose();
     this.lights.dispose();
+    this.marks.dispose();
     this.ribbons.dispose();
     this.tracks.dispose();
   }

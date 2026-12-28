@@ -1,7 +1,20 @@
-import { Color, MathUtils, Quaternion, Vector3, type AnimationClip, type Object3D, type Scene } from 'three';
+import {
+  Color,
+  MathUtils,
+  Matrix4,
+  Quaternion,
+  SkinnedMesh,
+  Vector3,
+  type AnimationClip,
+  type BufferGeometry,
+  type Material,
+  type Object3D,
+  type Scene,
+} from 'three';
 import { BambooInlay } from './worldFinery';
 import type { Settings } from '../engine/settings';
-import { greetingClip, greetingTicks, HZ, type Pose } from '../world/protocol';
+import type { Weapon } from '../world/build';
+import { greetingClip, greetingTicks, HZ, thirds, type Pose } from '../world/protocol';
 import { Afterimages, SOUL_GHOSTS } from './actors/afterimages';
 import { Body, Shape } from './actors/body';
 import { withoutRestTracks } from './actors/clips';
@@ -14,17 +27,20 @@ import { RONIN_RIMS } from './actors/player';
 import { RoninMotion, type Clip } from './actors/roninMotion';
 import { RONIN_ORDER, Shade } from './actors/shade';
 import { turnBone } from './actors/turns';
-import type { AssetLibrary, AssetName } from './contracts';
+import { weld, weldedMaterial, type Part } from './actors/weld';
+import { LAYER_REFLECT, type AssetLibrary, type AssetName } from './contracts';
 import { Environment } from './environment';
 import { HOSTILE_COLOR, SOUL_COLOR } from './palette';
 
 type Model = Exclude<Pose['kind'], 'dummy'> | 'vophu';
+const pairs: Record<Weapon, string> = { reed: 'vophu_cloth', sun: 'vophu_sun', mist: 'vophu_mist' };
 type Pattern = { shape: Shape; clips: AnimationClip[] };
 
 /** One copy of the arena geometry per species. Only the local swordsman needs the full cloth and stride solver. */
 export class WorldCast {
   readonly env = new Environment('spring');
   private readonly patterns = new Map<Model, Pattern>();
+  private readonly pairs = new Map<Weapon, { geometry: BufferGeometry; material: Material }>();
   flash = 1;
   constructor(
     readonly assets: AssetLibrary & { has(asset: AssetName): boolean },
@@ -63,10 +79,32 @@ export class WorldCast {
     return pattern;
   }
 
+  /** The gauntlets of one set, drawn on their own: they are the only part of the figure that changes. */
+  fists(weapon: Weapon) {
+    let pair = this.pairs.get(weapon);
+    if (!pair) {
+      const parts = this.assets.parts('vophu', pairs[weapon]) as Part[];
+      const { geometry, starts: _, ...look } = weld(parts, RONIN_RIMS, (parts[0] as unknown as SkinnedMesh).skeleton);
+      pair = { geometry, material: weldedMaterial(this.env, look) };
+      this.pairs.set(weapon, pair);
+    }
+    return pair;
+  }
+
   dispose() {
+    for (const { geometry, material } of this.pairs.values()) {
+      geometry.dispose();
+      material.dispose();
+    }
     for (const { shape } of this.patterns.values()) shape.dispose();
     this.env.dispose();
   }
+}
+
+/** The ronin stands in for a fist fighter whose model is still on its way, and has no rush. */
+function clipOf(anim: string, has: (clip: string) => boolean) {
+  const clip = anim in thirds ? thirds[anim as keyof typeof thirds] : anim;
+  return has(clip) ? clip : anim === 'rush' ? 'thrust' : 'idle';
 }
 
 const tilt = new Quaternion();
@@ -92,10 +130,30 @@ export class WorldActor {
   private bow?: { bone: Object3D; base: Quaternion; angle: number }[];
   private posed = false;
   private inlay?: BambooInlay;
+  private fists?: SkinnedMesh;
+  private worn?: Weapon;
 
   bamboo(show: boolean) {
     if (show && !this.inlay && this.local?.outfit) this.inlay = new BambooInlay(this.body.part('socket_sheath'));
     if (this.inlay) this.inlay.mesh.visible = show;
+  }
+
+  /** Puts on the pair he fights with. */
+  private wear(weapon: Weapon, own: boolean) {
+    if (this.worn === weapon) return;
+    this.worn = weapon;
+    const { geometry, material } = this.cast.fists(weapon),
+      { skeleton, boundingSphere } = this.body.mesh;
+    if (!this.fists) {
+      this.fists = new SkinnedMesh(geometry, material);
+      this.fists.bind(skeleton, new Matrix4());
+      this.fists.boundingSphere = boundingSphere;
+      this.fists.receiveShadow = true;
+      if (own) this.fists.renderOrder = RONIN_ORDER;
+      this.fists.layers.enable(LAYER_REFLECT);
+      this.body.model.add(this.fists);
+    }
+    Object.assign(this.fists, { geometry, material });
   }
 
   /** Turn the upper body relative to the feet, with a short hold at the bottom of the bow. */
@@ -154,6 +212,7 @@ export class WorldActor {
   ) {
     const { body, local, motion } = this;
     const model = body.model;
+    if (this.model === 'vophu') this.wear(a.weapon ?? 'reed', !!local);
     // Keep the clip playing when the authoritative action confirms the same local wind-up.
     const confirmed = this.preview && !preview && this.last === a.anim;
     const changed = a.anim !== this.last || (!confirmed && a.until !== this.until);
@@ -191,8 +250,7 @@ export class WorldActor {
         this.sway?.hang();
         ghosts.clear();
       }
-      // The ronin stands in for a fist fighter whose model is still on its way.
-      const clip: Clip = riding ? 'idle' : motion.has(a.anim) ? a.anim : a.anim === 'rush' ? 'thrust' : 'idle';
+      const clip: Clip = riding ? 'idle' : clipOf(a.anim, (name) => motion.has(name)) as Clip;
       const duration = clip === 'death' ? motion.secondsOf('death') : this.duration;
       const speed = jump || dt <= 0 ? 0 : Math.min(1 / dt, 10 / Math.max(0.0001, moved));
       const facing = model.rotation.y;
@@ -235,7 +293,7 @@ export class WorldActor {
       this.deferred += dt;
       if (distance > 16 && this.deferred < 1 / 15 && !changed && !alarm) return;
       this.restoreBow();
-      const clip = motion.has(a.anim) ? a.anim : a.anim === 'rush' ? 'thrust' : 'idle';
+      const clip = clipOf(a.anim, (name) => motion.has(name));
       const loop = clip === 'move' || clip === 'idle' || clip === 'run';
       const seconds = motion.duration(clip);
       if (changed) motion.play(clip, 0.09, 0, loop ? 0 : seconds / this.duration);

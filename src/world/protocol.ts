@@ -1,4 +1,4 @@
-import type { Area, Hero, Family } from './build';
+import type { Area, Hero, Family, Weapon } from './build';
 import type { Calling } from './callings';
 import type { boarding, Point } from './shore';
 export const VERSION = 2;
@@ -31,11 +31,18 @@ export type Pose = Point & {
   radius: number;
   /** Missing on a swordsman and on enemies. */
   calling?: Calling;
+  /** What somebody of another calling fights with, as everybody sees it. */
+  weapon?: Weapon;
 };
 export type Compact = [
   ...[string, Kind, number, number, number, number, number, string, number, string, string, number, number],
   Calling?,
+  Weapon?,
 ];
+/** The third blow with its shape, sent only where callings are open. All of them begin like the plain one. */
+export const thirds = { slash_3n: 'thrust', slash_3w: 'whirl' } as const;
+/** 1 to 3 for a blow of the chain, whatever its shape. */
+export const blowOf = (anim: string) => (anim.startsWith('slash_') ? Number(anim[6]) : 0);
 export function pack(a: Pose): Compact {
   const row: Compact = [
     a.id,
@@ -52,17 +59,25 @@ export function pack(a: Pose): Compact {
     a.warn,
     a.radius,
   ];
-  if (a.calling && a.calling !== 'sword') row[13] = a.calling;
+  if (a.calling && a.calling !== 'sword') {
+    row[13] = a.calling;
+    if (a.weapon && a.weapon !== 'reed') row[14] = a.weapon;
+  }
   return row;
 }
-export function unpack([id, kind, x, z, face, hp, max, anim, until, name, style, warn, radius, calling]: Compact): Pose {
-  return { id, kind, x: x / 100, z: z / 100, face: face / 100, hp, max, anim, until, name, style, warn, radius, calling };
+export function unpack([id, kind, x, z, face, hp, max, anim, until, name, style, warn, radius, calling, weapon]: Compact): Pose {
+  return { id, kind, x: x / 100, z: z / 100, face: face / 100, hp, max, anim, until, name, style, warn, radius, calling, weapon };
 }
 export type Effect = Point & {
-  type: 'hit' | 'heal' | 'cast' | 'parry' | 'dash' | 'soul' | 'swing' | 'fall' | 'death' | 'bolt' | 'rush' | 'palm';
+  type: 'hit' | 'heal' | 'cast' | 'parry' | 'dash' | 'soul' | 'swing' | 'fall' | 'death' | 'bolt' | 'rush' | 'palm' | 'ascend';
   to?: Point;
   amount?: number;
   family?: Family;
+  /** Who did it, if not a swordsman. */
+  by?: Calling;
+  /** A third blow thrust far or swept all around, and one that came straight out of a dash. */
+  form?: 'narrow' | 'wide';
+  chained?: true;
   /** Per-viewer hints. Ownership IDs and the other attackers' shares stay on the server. */
   remote?: boolean;
   hurt?: boolean;

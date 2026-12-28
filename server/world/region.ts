@@ -299,7 +299,12 @@ export class Region {
         actor.hero.version < m.hero.version ||
         (m.hero.linked && !actor.hero.linked && actor.hero.version === m.hero.version)
       )
+{
+        const doors = (h: Hero) => h.journey?.book.passed ?? 0;
+        // Everybody on the dock sees somebody go through a door, not only read about it.
+        if (enabled(m.hero, 'classes') && doors(m.hero) > doors(actor.hero)) z.emit('ascend', actor);
         equip(actor, m.hero);
+      }
     } else if (m.op === 'sync') c.interest.clear();
     else if (m.op === 'latency') p.latency = m.ticks;
     else if (!c.frozen && !this.stopped && !this.paused && p.session) {

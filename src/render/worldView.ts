@@ -11,6 +11,8 @@ import { PassMeter } from './meter';
 import type { PondContext } from './world/water';
 import { createWeatherLayer } from './world/weather';
 import { LocalMotion } from '../world/prediction';
+import { equippedArt } from '../world/arts';
+import { moves } from '../world/callings';
 import { HZ } from '../world/protocol';
 import { arenaShots } from './camera';
 import type { Settings } from '../engine/settings';
@@ -91,6 +93,9 @@ export class WorldView {
   private lastArea = '';
   private readonly closed = new AbortController();
   private calledAt = -Infinity;
+  private readonly hands = [new T.Vector3(), new T.Vector3()] as const;
+  /** Where he looked at his last clean block. */
+  private guarded = 0;
   private guards: DOMRect[] = [];
   private occupied: DOMRect[] = [];
   private measured = 0;
@@ -248,6 +253,25 @@ export class WorldView {
     this.calledAt = performance.now();
     this.assets.loadLate(this.closed.signal, undefined, ['vophu']).catch(() => {});
   }
+  /** Tá Lực: where the third blow goes while the player may still turn it, see `turn` in the frame. */
+  private waiting(link: WorldLink, frame: Frame, self: Pose, input: Point) {
+    const own = self.calling === 'fist' && frame.turn && link.hero ? equippedArt(link.hero) : undefined;
+    const actor = this.actors.get(link.me)?.actor;
+    if (own?.art !== 'body' || !actor || !frame.turn) return;
+    const { alternate } = own,
+      form = link.hero!.owned.includes('form'),
+      { reach, thrust } = moves.fist;
+    for (const [i, side] of (['hand_L', 'hand_R'] as const).entries()) actor.body.part(side).getWorldPosition(this.hands[i]);
+    this.effects.stance({
+      hands: this.hands,
+      at: this.predicted,
+      face: !alternate && Math.hypot(input.x, input.z) > 0.1 ? Math.atan2(input.x, input.z) : this.guarded,
+      locked: alternate,
+      round: alternate && form,
+      reach: (form && !alternate ? thrust : reach) - 0.45,
+      left: Math.max(0, frame.turn / HZ - (performance.now() - this.stamp) / 1000),
+    });
+  }
   private make(a: Pose, own: boolean): Avatar {
     const root = new T.Group();
     const actor = new WorldActor(this.cast, a, own);
@@ -321,6 +345,7 @@ export class WorldView {
       if (['dash', 'rush', 'parry', 'hit'].includes(e.type))
         this.map?.splash(e, e.type === 'dash' || e.type === 'rush' ? 0.9 : 0.5);
       if (e.remote) continue;
+      if (e.type === 'parry' && e.amount) this.guarded = self.face;
       if (((e.type === 'hit' && e.amount) || e.type === 'heal' || e.type === 'parry') && distance(e, self) < 14)
         this.flashes.push({ ...e, age: 0 });
       if (this.cast.flash && (e.type === 'parry' || e.type === 'hit' || e.type === 'cast'))
@@ -545,6 +570,7 @@ export class WorldView {
       this.play(v, a === self ? local : a, dt, a === self, link, time);
     }
     this.threats.draw(link.actors.values(), frame, p, time - this.stamp / 1000, dt, time, this.settings.patterns);
+    this.waiting(link, frame, self, input);
     this.effects.draw(dt);
     if (link.hero)
       this.blades.draw(

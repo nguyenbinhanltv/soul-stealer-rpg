@@ -1,7 +1,7 @@
 import { onRoad } from './animals';
 import { PARRY, PLAYER } from '../game/config';
 import { lunge, moves, rush, stride } from './callings';
-import { HZ, key, type Frame, type Input, type Pose } from './protocol';
+import { blowOf, HZ, key, type Frame, type Input, type Pose } from './protocol';
 import { distance, move, origin, toward, type Point } from './shore';
 import { threatened } from './telegraph';
 
@@ -48,7 +48,7 @@ export class LocalMotion {
     }
     this.received = now;
     if (self.anim.startsWith('slash_')) {
-      this.previousSlash = Number(self.anim.slice(-1));
+      this.previousSlash = blowOf(self.anim);
       this.comboEnd = self.until + Math.round(HZ * 0.5);
     }
   }
