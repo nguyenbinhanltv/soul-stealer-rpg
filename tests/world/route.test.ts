@@ -205,3 +205,22 @@ it('transfers leadership, rejects stale invitations and delivers each rally sign
   expect(() => party.action('D', 'accept')).toThrow();
   expect(party.ids('A')).toEqual(['A']);
 });
+
+it('can lead to a much nearer camp returning on the way without waiting on its spawn', () => {
+  const {f, h, p} = trip();
+  h.quests.push('shrine');
+  f.camps = [5];
+  f.campWait = [5, 0, 0, 0, 0, 0, 0, 0, 0];
+  expect(hunt(f, p)).toBe('camp5');
+  f.areaPreview = true;
+  expect(hunt(f, p)).toBe('camp0');
+  expect(quest(h, f, p)[1]).toContain('hồi');
+  expect(hunt(f, camps[0])).toBe('camp5');
+  f.campWait[0] = 30;
+  expect(hunt(f, p)).toBe('camp5');
+  f.campWait[0] = 2;
+  f.camps.push(6);
+  // A live pack within fifteen seconds beats a quicker but uncertain return.
+  expect(hunt(f, p)).toBe('camp6');
+  expect(hunt(f, camps[6])).toBe('camp6');
+});

@@ -4,7 +4,8 @@ import { aim, equippedArt, wardReach } from './arts';
 import { applied } from './workshop';
 import { array, callingOf, lunge, moves, rush, stride, stroke, type Calling } from './callings';
 import { enabled, wantsField, type FieldEvent } from './journey';
-import { BLADES, ENEMIES, PARRY, PLAYER, SLASH } from '../game/config';
+import { Grounds, prayer, trigger } from './huntingGrounds';
+import { AEGIS, BLADES, ENEMIES, PARRY, PLAYER, SLASH } from '../game/config';
 import { bladeTier, canSpread, current, resolveHero, type Area, type Family, type Hero, type Reward, type Weapon } from './build';
 import {
   actor,
@@ -72,6 +73,10 @@ export type Mob = Pose & {
   credit: Record<string, Contribution>;
   circle?: { members: string[]; untouched: string[] };
   pattern?: Pattern;
+  /** An ambush can spring only once per life. */
+  awake?: boolean;
+  /** A shortened timer still remembers the original defeat tick for reserves and rollback. */
+  defeatedAt?: number;
 };
 type Stalk = { guided?: string; hand?: boolean; angle: number; lands: number; owner: string; back: number };
 type Missile = Point & {
@@ -231,6 +236,7 @@ export class Zone {
   private groveRespawn?: Mob;
   private bossReady = 0;
   private warden?: Mob;
+  readonly grounds?: Grounds;
   constructor(
     readonly area: Area,
     readonly epoch: string,
@@ -255,6 +261,10 @@ export class Zone {
     if (area === 'lake') this.spawn('brute', offset(lakePlaces.ice, 0, 6));
     if (area === 'shore') {
       this.spawn('dummy', places.dummy);
+      if (areaPreview) {
+        this.grounds = new Grounds();
+        this.grounds.bind([...this.mobs.values()]);
+      }
       for (const _ of trees) this.stalks.push({ angle: 0, lands: 0, owner: '', back: 0 });
     }
   }
@@ -305,6 +315,11 @@ export class Zone {
     z.gate = state.gate;
     z.stalks.splice(0, z.stalks.length, ...state.stalks);
     for (const m of state.mobs) {
+      if (!areaPreview) {
+        if (m.defeatedAt !== undefined && !m.hp) m.respawn = Math.max(m.respawn, m.defeatedAt + campRespawn);
+        delete m.defeatedAt;
+        delete m.awake;
+      }
       // Older checkpoints have a Husk in the grove Brute's slot. Finish
       // any active fight and respect the saved cooldown before replacing it.
       const base = z.mobs.get(m.id);
@@ -344,6 +359,7 @@ export class Zone {
       }
       z.mobs.set(m.id, m);
     }
+    z.grounds?.bind([...z.mobs.values()]);
     return z;
   }
   spawn(kind: EnemyKind, home: Point, child = false): Mob {
@@ -371,8 +387,11 @@ export class Zone {
   private enabled(m: Mob) {
     return !m.extras || (this.busyCamps.get(m.reserveFor ?? -1) ?? 0) > (m.reserveSlot ?? 0);
   }
+  guarded(m: Mob) {
+    return !!this.grounds?.guards(m, this.mobs);
+  }
   visible(m: Mob) {
-    return m.hp > 0 && (this.enabled(m) || !!m.target || !!m.warn);
+    return m.hp > 0 && !this.grounds?.waiting(m) && (this.enabled(m) || !!m.target || !!m.warn);
   }
   private openReserves(index: number, center: Point, count: number) {
     const current = this.busyCamps.get(index) ?? 0;
@@ -396,6 +415,18 @@ export class Zone {
       }
     }
   }
+  // A lone wisp returns first. Never accelerate reserve slots, summons or other areas.
+  private respawnDelay(m: Mob) {
+    if (!this.grounds || m.extras || m.child || this.campOf(m) < 0) return campRespawn;
+    const base = m.kind === 'wisp' ? sec(45) : campRespawn;
+    // Separate hunting parties can empty both ends at once. Someone at
+    // the dock, offline, idle or on auto-hunt must not speed up the field.
+    for (const p of this.people.values()) {
+      if (p.session && alive(p) && !p.home && !p.trip && p.lastActive >= this.t - sec(15) && distance(p, m.home) > 24)
+        return base - sec(5);
+    }
+    return base;
+  }
   private updateCamps() {
     const active = [...this.people.values()].filter((p) => p.session && alive(p) && p.lastActive >= this.t - sec(15));
     const sites = this.area === 'shore' ? camps : winterCamps;
@@ -412,7 +443,7 @@ export class Zone {
         // A moving crowd clears the four regular enemies long before the
         // sustained-crowd timer elapses. A recent local kill opens one pack.
         const recent = [...this.mobs.values()].some(
-          (m) => !m.extras && !m.child && !m.hp && m.respawn - campRespawn > this.t - sec(5) && distance(center, m.home) < 8,
+          (m) => !m.extras && !m.child && !m.hp && (m.defeatedAt ?? m.respawn - campRespawn) > this.t - sec(5) && distance(center, m.home) < 8,
         );
         if (recent) this.openReserves(index, center, 4);
       }
@@ -423,7 +454,7 @@ export class Zone {
       let first = Infinity;
       for (const m of this.mobs.values()) {
         if (m.child || distance(center, m.home) >= 8) continue;
-        if (this.visible(m)) {
+        if (this.visible(m) || (m.hp && this.grounds?.waiting(m))) {
           this.activeCamps.push(index);
           return 0;
         }
@@ -478,6 +509,10 @@ export class Zone {
     const list = this.hits.get(m) ?? [];
     const hit: Hit = { from: p, power: Math.max(1, Math.round(power)), family, support, automatic };
     if (this.areaPreview && (heavy || family === 'crush')) hit.heavy = true;
+    if (this.guarded(m)) {
+      hit.power = Math.max(1, Math.round(hit.power * AEGIS.through));
+      if (!list.some(other => other.from === p)) this.emit('shield', m, undefined, undefined, undefined, p.id);
+    }
     list.push(hit);
     this.hits.set(m, list);
     return hit;
@@ -991,6 +1026,12 @@ export class Zone {
       this.animate(p, 'death', sec(8));
     }
   }
+  private bless(p: Fighter, m: Mob) {
+    if (!this.grounds || p.trip || p.blessing <= this.t || p.nextBlessing > this.t || m.child || this.campOf(m) < 0) return;
+    p.souls++;
+    p.nextBlessing = this.t + sec(4);
+    this.emit('soul', m, 1, p, undefined, p.id);
+  }
   private strike(m: Mob) {
     const t = this.t;
     for (const p of this.people.values()) {
@@ -1002,6 +1043,7 @@ export class Zone {
       if (t < p.immune) {
         if (t - p.endDash + sec(PLAYER.dashDuration) <= sec(0.18) && p.cool <= t) {
           if (!training) {
+            this.bless(p, m);
             this.record(p, 'dodge', 'dodge/' + m.id + '/' + t);
             p.riposteId = m.id + '/' + t;
             p.riposteAt = t;
@@ -1024,6 +1066,7 @@ export class Zone {
           p.artState.angle = p.face;
         }
         if (!training && good) {
+          this.bless(p, m);
           this.record(p, 'guard', 'guard/' + m.id + '/' + t);
           p.riposteId = m.id + '/' + t;
           p.riposteAt = t;
@@ -1080,6 +1123,8 @@ export class Zone {
         this.groveRespawn = undefined;
       }
       m.hp = m.max;
+      if (m.defeatedAt !== undefined) delete m.defeatedAt;
+      if (this.grounds?.nests.has(m.id)) m.awake = false;
       m.born = t;
       m.credit = {};
       m.target = '';
@@ -1087,6 +1132,19 @@ export class Zone {
       m.next = t + 120 + (m.reserveSlot ?? 0) * 8;
       Object.assign(m, m.home);
       this.animate(m, 'spawn', 120);
+      return;
+    }
+    if (this.grounds?.waiting(m)) {
+      const center = camps[this.grounds.nests.get(m.id)!];
+      for (const p of this.people.values()) {
+        if (p.session && alive(p) && distance(p, center) <= trigger) {
+          m.awake = true;
+          m.born = t;
+          m.next = t + sec(1.2);
+          this.animate(m, 'spawn', sec(1.2));
+          break;
+        }
+      }
       return;
     }
     if (!this.visible(m) || m.kind === 'gate') return;
@@ -1367,6 +1425,14 @@ export class Zone {
     }
     const grants: Grants = {};
     const boss = m.kind === 'warden';
+    if (this.grounds?.captains.has(m.id)) {
+      for (const [id, owner] of this.grounds.cover) {
+        if (owner !== m.id) continue;
+        const other = this.mobs.get(id);
+        if (other?.hp && !other.warn && other.anim !== 'spawn' && distance(m,other) <= AEGIS.reach)
+          this.animate(other, 'stagger', sec(AEGIS.reel));
+      }
+    }
     for (const [id, c] of Object.entries(m.credit)) {
       const p = this.people.get(id);
       if (!p || !eligible(p, m, t) || c.last < t - sec(15)) continue;
@@ -1417,7 +1483,11 @@ export class Zone {
       this.mobs.delete(m.id);
       this.warden = undefined;
       this.bossReady = t + sec(300);
-    } else m.respawn = t + campRespawn;
+    } else {
+      const delay = this.respawnDelay(m);
+      if (delay < campRespawn) m.defeatedAt = t;
+      m.respawn = t + delay;
+    }
     if (Object.keys(grants).length) this.settlements.push({ grants });
   }
   /** Hold seats for people already fighting. Vacancies go to the closest living swordsmen. */
@@ -1487,7 +1557,10 @@ export class Zone {
       this.gateStep();
       this.bamboo();
     }
-    for (const p of this.people.values()) this.heroStep(p);
+    for (const p of this.people.values()) {
+      this.heroStep(p);
+      if (this.grounds && !this.challenge && !this.opposed) prayer(p, this.t);
+    }
     this.challenge?.step(this);
     for (const m of this.mobs.values())
       if (m.warn && m.target) {

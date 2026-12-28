@@ -9,6 +9,7 @@ const { values } = parseArgs({
   options: {
     goals: { type: 'boolean' },
     preview: { type: 'boolean' },
+    scenario: { type: 'string', default: 'win' },
     trips: { type: 'string', default: '60' },
     sizes: { type: 'string', default: '1,2,4' },
     log: { type: 'string', default: 'balance' },
@@ -16,6 +17,9 @@ const { values } = parseArgs({
   },
 });
 assert(['paired', 'roam', 'trails'].includes(values.routes));
+assert(['win', 'miss', 'loss', 'cross'].includes(values.scenario));
+assert(values.scenario === 'win' || (values.preview && !values.goals));
+const scenario = values.scenario;
 const trips = Number(values.trips),
   sizes = values.sizes.split(',').map(Number);
 assert(Number.isSafeInteger(trips) && trips > 0 && trips <= 60);
@@ -56,6 +60,7 @@ function median(list) {
 
 function practice(z, b, gate, finish) {
   const { p, hero: h, row, index, circuit } = b;
+  b.hunting = false;
   if (p.dead) {
     if (z.respawn(p, !gate && !finish)) row.deaths++;
     return;
@@ -92,14 +97,23 @@ function practice(z, b, gate, finish) {
   }
   enemies.sort((a, b) => distance(p, a) - distance(p, b));
   const foe = enemies[0];
+  b.hunting = !stone && !gate && !finish;
+  b.engaged = !!foe;
   let dest;
   if (finish) dest = origin;
   else if (stone) dest = places.shrine;
   else if (gate) dest = offset(places.gate, Math.PI + index * 2.4, 1.6);
   else if (foe) dest = foe;
-  else {
+  else if (b.opposite) {
+    if (distance(p, camps[b.camp]) < 5) b.camp = circuit[(circuit.indexOf(b.camp) + 1) % circuit.length];
+    dest = camps[b.camp];
+  } else {
     // Both routes see the same camp information as the HUD. Leave the gate once a round finishes.
-    const id = hunt({ camps: z.activeCamps.filter((i) => circuit.includes(i)) }, p);
+    const id = hunt({
+      camps: z.activeCamps.filter((i) => circuit.includes(i)),
+      areaPreview: z.areaPreview || undefined,
+      campWait: z.campWait?.map((time, i) => circuit.includes(i) ? time : 0),
+    }, p);
     if (id) b.camp = Number(id.slice(4));
     if (!id && distance(p, camps[b.camp]) < 4) b.camp = circuit[(circuit.indexOf(b.camp) + 1) % circuit.length];
     dest = camps[b.camp];
@@ -110,6 +124,49 @@ function practice(z, b, gate, finish) {
   const scale = d > 0.6 ? 1 / Math.max(1, d) : 0;
   p.input = { x: (dest.x - p.x) * scale, z: (dest.z - p.z) * scale, keys };
   p.lastInput = z.t;
+}
+
+function measure(b, z) {
+  const { row, p, circuit } = b;
+  const track = row.track ??= {
+    from: 'dock', direction: b.opposite ? 'reverse' : 'nearest',
+    circuit: circuit.map(i => i + 1), camps: [], active: 0, fight: 0, travel: 0, metres: 0, empty: 0, waits: 0, gaps: [],
+  };
+  if (!b.hunting || p.dead || p.home) {
+    b.rest = b.last = b.empty = undefined;
+    return;
+  }
+  const gap = !b.engaged;
+  if (b.last) track.metres += distance(p,b.last);
+  b.last = {x:p.x,z:p.z};
+  track.active++;
+  if (gap) {
+    track.travel++;
+    if (track.fight) b.rest = (b.rest ?? 0) + 1;
+  } else {
+    track.fight++;
+    if (b.rest > HZ) track.gaps.push(round(b.rest/HZ));
+    b.rest = 0;
+  }
+  const empty = !z.activeCamps.some(i => circuit.includes(i));
+  if (empty) {
+    track.empty++;
+    if (!b.empty) track.waits++;
+  }
+  b.empty = empty;
+  if (z.t % 12 === 0) {
+    const at = circuit.find(i => distance(p,camps[i]) < 10);
+    if (at !== undefined && track.camps.at(-1) !== at+1) track.camps.push(at+1);
+  }
+}
+function finishTrack(row) {
+  const a = row.track;
+  a.metres = round(a.metres);
+  a.emptyPercent = round(100*a.empty / Math.max(1,a.active));
+  for (const field of ['active','fight','travel','empty']) a[field] = round(a[field]/HZ);
+  a.longestGap = Math.max(0,...a.gaps);
+  a.firstForge = row.purchases.length ? row.home : null;
+  a.to = row.home ? 'forge' : 'road';
 }
 
 function run(route, size, seconds = 20 * 60, expanded = false) {
@@ -149,22 +206,41 @@ function run(route, size, seconds = 20 * 60, expanded = false) {
       const random = dice(1234 + index * 701 + trip * 13411);
       return { p, hero, row, index, random, circuit, camp: circuit[0] };
     });
+    const opposite = scenario === 'cross' ? {
+      p:z.join('other',structuredClone(heroes[0])), hero:undefined,
+      row:{deaths:0,spent:0,purchases:[]}, index:size, circuit:[...circuit].reverse(),
+      camp:circuit.at(-1), opposite:true,
+    } : undefined;
+    if (opposite) opposite.hero = opposite.p.hero;
     let fought = false,
       gateAt = 0,
       gateTime = 0;
     while (z.t < seconds * HZ) {
       const finish = z.t >= (seconds - 60) * HZ;
-      const gate = route === 'gate' && !fought && z.t >= 6 * 60 * HZ;
+      // A passer-by rings the actual gate and leaves. In a miss we stay on the hunt.
+      // A late attempt arrives with 55 seconds left. Neither case edits HP, drops or event clocks.
+      if (route === 'gate' && (scenario === 'miss' || scenario === 'loss') && z.t === 145 * HZ) {
+        const other = z.join('caller',freshHero('Caller'),places.gate);
+        other.auto = false;
+      }
+      const gate = route === 'gate' && scenario !== 'miss' && !fought && z.t >= 6 * 60 * HZ;
+      if (opposite && z.t % 5 === 0) practice(z,opposite,false,finish);
       for (const b of players) {
         // Stagger inputs, including from co-located players, while retaining the same cadence per paired trial.
         if ((z.t + b.index) % (4 + (trip % 3)) === 0) practice(z, b, gate, finish);
       }
       z.step();
+      if (values.preview) {
+        if (z.people.has('caller')) z.remove('caller');
+        if (opposite) measure(opposite, z);
+        for (const b of players) measure(b, z);
+      }
       z.events.length = 0;
       if (z.gate.phase === 'calling' && !gateAt) gateAt = z.t;
       if (z.gate.phase === 'rest' && !fought) {
         fought = true;
         gateTime = round((z.t - gateAt) / HZ);
+        if (values.preview) for (const b of players) b.row.outcome = z.gateInfo(b.p.id).share;
       }
       for (const event of z.settlements.splice(0)) {
         for (const { p, hero, row, random } of players) {
@@ -187,6 +263,10 @@ function run(route, size, seconds = 20 * 60, expanded = false) {
         }
       }
     }
+    if (opposite) {
+      finishTrack(opposite.row);
+      players[0].row.other = opposite.row.track;
+    }
     for (const { row, hero } of players) {
       const xp = hero.xp - row.initial;
       const ash = hero.ash - row.balance + row.spent;
@@ -206,6 +286,11 @@ function run(route, size, seconds = 20 * 60, expanded = false) {
         assert.deepEqual(copy.owned, hero.owned);
         Object.assign(row, { realm: reached.title, next, remaining: reached.remaining });
       }
+      if (values.preview) {
+        finishTrack(row);
+        if (route === 'gate' && scenario === 'miss') assert.equal(row.outcome, 'missed');
+        if (route === 'gate' && scenario === 'loss') assert.equal(row.outcome, 'effort');
+      }
       rows.push({ ...row, gateTime, xp, ash, mastery: { ...hero.mastery }, seals: hero.seals, after: hero.xp, rank: level(hero.xp), reserve: hero.ash });
     }
     if (trip % 10 === 0) console.log('completed', route, size, trip);
@@ -224,6 +309,15 @@ function report(rows) {
   return {
     players: rows[0].size,
     route: rows[0].route,
+    ...(values.preview && {
+      outcomes: Object.fromEntries(['full','late','effort','missed'].map(k => [k,rows.filter(r => r.outcome === k).length])),
+      empty: round(100 * rows.reduce((s,r) => s+r.track.empty,0)/Math.max(1,rows.reduce((s,r) => s+r.track.active,0))),
+      waits: rows.reduce((s,r) => s+r.track.waits,0),
+      gapSeconds: median(rows.flatMap(r => r.track.gaps)),
+      longestGap: Math.max(...rows.map(r => r.track.longestGap)),
+      firstForge: median(rows.map(r => r.track.firstForge).filter(Number.isFinite)),
+      slowest: Math.min(...rows.map(r => r.xp * 3)),
+    }),
     count: rows.length,
     xpHour: median(rows.map((r) => r.xp * 3)),
     ashHour: median(rows.map((r) => r.ash * 3)),
@@ -290,7 +384,7 @@ if (values.goals) {
       ash = hourly('ash');
     const summary = {
       routes: values.routes,
-      ...(values.preview && { areaPreview: true }),
+      ...(values.preview && { areaPreview: true, scenario }),
       forest: a,
       gate: b,
       paired: paired.length,

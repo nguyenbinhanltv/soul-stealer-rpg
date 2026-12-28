@@ -178,6 +178,8 @@ export type Frame = {
   auto: boolean;
   dead: number;
   fallen?: string;
+  blessing?: number;
+  ambushes?: number[];
   combat: boolean;
   souls: number;
   online: number;

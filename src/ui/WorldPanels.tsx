@@ -1,3 +1,4 @@
+import { trailHint } from '../world/huntingGrounds';
 import { animals, onRoad } from '../world/animals';
 import { equippedArt, reason, tier, titles as artNames, wardActions } from '../world/arts';
 import { canWork, deposits, nodesAt, restLeft, stock } from '../world/workshop';
@@ -266,13 +267,20 @@ export function MapPanel({
                 <span>
                   {marks('shore')[id].label} · {Math.round(distance(p, self))} m
                 </span>
-                <span>{campStatus(frame, index)}</span>
+                <span>{frame.areaPreview && trailHint(index) && <>{trailHint(index)} · </>}{campStatus(frame, index)}</span>
               </button>
             );
           })}
         </details>
       )}
       <h3 className="display">Đường săn</h3>
+      {frame.areaPreview && frame.area === 'shore' && (
+        <p>
+          Hạ Hộ Hồn hoặc kéo quái ra hơn 4,8 m để phá che chở. Vòng ngoài nét đứt để tránh phục kích.
+          Ở Bãi trúc 2 và Bờ chuông 3, rẽ tới bia phước, đứng yên một giây ngoài giao tranh. Trong 50 giây,
+          đỡ hoặc né chuẩn đòn quái bãi cho thêm 1 hồn mỗi 4 giây.
+        </p>
+      )}
       {frame.area === 'shore' && hero.quests.includes('lake') && (
         <p>
           {frame.areaPreview && hero.quests.includes('warden-clean-v2')

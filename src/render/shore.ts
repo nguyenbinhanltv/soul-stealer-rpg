@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { StoneRow } from './worldQuality';
+import { boons } from '../world/huntingGrounds';
 import { court } from '../world/runs';
 import {
   camps,
@@ -444,6 +445,15 @@ export class Shore {
       this.cover.add(add(works.flag, worksAt.flag, 0.15), 1.4, 2.4);
       this.cover.add(add(works.stele, worksAt.stele, 0.15, 1, -0.1), 0.9, 1.75);
       this.lamps.push({ point: worksAt.lanterns, light: works.lanterns, glow: works.lanterns });
+      if (preview) {
+        // Share the dock's carved stone and flame, independently of guild project visibility.
+        for (const p of boons) {
+          const marker = works.stele.clone();
+          marker.visible = true;
+          shade(p, 2.1);
+          this.cover.add(add(marker, p, 0, 1.12, -0.14), 0.9, 1.9);
+        }
+      }
       const guides = new T.Group(),
         hung = new T.Group(),
         { stakes, flames } = lightsOf(),

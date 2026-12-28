@@ -3,8 +3,8 @@ import { wornFinery } from '../../src/world/market';
 import { heritage } from '../../src/world/heritage';
 import { huntView } from './autoHunt';
 import { animals, companionTip, grade, type AnimalRow } from '../../src/world/animals';
-import { pack, type Compact, type Frame, type Effect } from '../../src/world/protocol';
-import { distance } from '../../src/world/shore';
+import { HZ, pack, type Compact, type Frame, type Effect } from '../../src/world/protocol';
+import { camps, distance } from '../../src/world/shore';
 import type { Fighter } from '../../src/world/hits';
 import type { Zone } from '../../src/world/zone';
 
@@ -31,8 +31,13 @@ export class Interest {
     const herd: AnimalRow[] = [],
       stable = animals(p.hero);
     const aimed: string[] = [];
+    let ambushes: number[] | undefined;
     for (const unit of [...zone.people.values(), ...zone.mobs.values(), ...zone.spectators.values()]) {
-      if ('respawn' in unit && !zone.visible(unit)) continue;
+      if ('respawn' in unit && !zone.visible(unit)) {
+        const i = unit.hp && !unit.awake ? zone.grounds?.nests.get(unit.id) : undefined;
+        if (i !== undefined && !ambushes?.includes(i) && distance(p, camps[i]) <= 24) (ambushes ??= []).push(i);
+        continue;
+      }
       const d = distance(p, unit);
       if (d > 64) continue;
       if ('target' in unit && unit.kind === 'wisp' && unit.warn > t && unit.target === p.id) aimed.push(unit.id);
@@ -66,6 +71,8 @@ export class Interest {
         }
       }
       if (zone.areaPreview && 'respawn' in unit) {
+        if (zone.grounds?.captains.has(unit.id)) packed[10] = 'leader';
+        else if (zone.guarded(unit)) packed[10] = 'covered';
         const reaction = zone.reactions.at(unit, t);
         if (reaction) {
           packed[7] = reaction.anim;
@@ -141,6 +148,10 @@ export class Interest {
       ...(zone.areaPreview && p.rebated && p.cast > t && t - p.lastRebate < 45 && { refund: p.rebated }),
       dash: Math.max(0, p.dash - t),
       cast: Math.max(0, p.cast - t),
+      ...(zone.grounds && !zone.challenge && !zone.opposed && {
+        ...(p.blessing > t && { blessing: Math.ceil((p.blessing - t) / HZ) }),
+        ...(ambushes && { ambushes }),
+      }),
       souls: p.souls,
       shards: zone.gate.shards,
       held: p.train > t,

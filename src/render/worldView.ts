@@ -26,6 +26,7 @@ import { WorldBlades } from './worldBlades';
 import { WorldEffects } from './worldEffects';
 import { WorldThreats } from './worldThreats';
 import type { WorldLink } from '../net/world';
+import { boons, trigger } from '../world/huntingGrounds';
 import { current, patterns } from '../world/build';
 import { crestHue, strokes } from '../world/merits';
 import type { Effect, Frame, Pose, TreeState } from '../world/protocol';
@@ -34,6 +35,7 @@ import {
   distance,
   fallHalfWidth,
   fallLength,
+  camps,
   marks,
   offset,
   origin,
@@ -789,6 +791,8 @@ export class WorldView {
         break;
       }
     }
+    const onTrail = frame.areaPreview && area === 'shore' && !frame.run && !frame.duel;
+    let captain: [number, number] | undefined;
     for (const [id, a] of link.actors) {
       const range = distance(self, a);
       if (range > 23) continue;
@@ -822,6 +826,15 @@ export class WorldView {
       }
       const [x, y] = this.project(a, 2.2);
       const other = a.kind === 'ronin';
+      if (!other && onTrail) {
+        // Reserve the pack's HP strips and warning glyphs before placing the one shared title.
+        if (a.style === 'leader' || a.style === 'covered' || frame.ambushes)
+          this.occupied.push(new DOMRect(x - 24, y - (a.warn ? 36 : 3), 48, a.warn ? 42 : 10));
+        if (a.style === 'leader') {
+          captain = [x, y];
+          if (!a.warn) this.ring(a, 0.72, '#ffd48a', 2);
+        } else if (a.style === 'covered' && !a.warn) this.ring(a, 0.56, silk, 1.5);
+      }
       if ((other || a.kind === 'dummy') && !this.placeLabel(x, y, Math.max(48, a.name.length * 8), 28)) continue;
       if (other || a.kind === 'dummy')
         this.text(
@@ -834,7 +847,7 @@ export class WorldView {
       if (a.kind !== 'dummy') {
         g.fillStyle = '#170d14cc';
         g.fillRect(x - 21, y, 42, 4);
-        g.fillStyle = rival ? red : ally ? jade : other ? silk : red;
+        g.fillStyle = onTrail && !other && a.style === 'leader' ? '#ffd48a' : rival ? red : ally ? jade : other ? silk : red;
         g.fillRect(x - 20, y + 1, (40 * a.hp) / a.max, 2);
       }
       const ticks = this.threats.active.get(id);
@@ -842,6 +855,49 @@ export class WorldView {
         const danger = ticks <= (frame.guard ? 9 : 7);
         const color = this.settings.warning === 'yellow' ? '#ffe11f' : red;
         this.text(danger ? '◆' : '!', x, y - 20, danger ? ink : color, 20);
+      }
+    }
+    if (onTrail) {
+      if (captain) {
+        const [x, y] = captain;
+        for (const rise of [15, 40, 64, 88, 112]) {
+          if (this.placeLabel(x, y - rise, 90, 18)) {
+            this.text('◆ Hộ Hồn', x, y - rise, '#ffd48a', 15);
+            break;
+          }
+        }
+      }
+      for (const b of boons) {
+        const d = distance(self, b);
+        if (d > 17) continue;
+        this.ring(b, 2, jade, 1.5);
+        const [x, y] = this.project(b, 2.4);
+        const action = d > 2 ? 'Bia phước' : frame.blessing ? 'Đỡ, né chuẩn · +1 hồn' :
+          frame.combat ? 'Rời giao tranh' : 'Dừng chân 1 giây';
+        for (const top of [y, y - 30, y - 56, y + 84]) {
+          if (!this.placeLabel(x, top, action.length * 8, 20)) continue;
+          this.text(action, x, top, jade, 14);
+          break;
+        }
+      }
+      for (const i of frame.ambushes ?? []) {
+        if (distance(self,camps[i]) > 20) continue;
+        const [x, y] = this.project(camps[i], 2.9);
+        if (distance(self, camps[i]) <= 14) {
+          const left = T.MathUtils.clamp(x, 87, this.w - 87);
+          const top = T.MathUtils.clamp(y, 44, this.h - 40);
+          for (const shift of [0, 24, -20]) {
+            if (!this.placeLabel(left, top + shift, 160, 18)) continue;
+            this.text('Phục kích · Vòng xa', left, top + shift, silk, 14);
+            break;
+          }
+        }
+        // Broken arc distinguishes the boundary from an incoming attack.
+        if (!this.warnings.live.length) {
+          g.setLineDash([5,8]);
+          this.ring(camps[i], trigger, '#e9e6dfab', 1.6);
+          g.setLineDash([]);
+        }
       }
     }
     for (const [id, b] of Object.entries(marks(area))) {

@@ -1,4 +1,5 @@
 import { memo, type MouseEvent } from 'react';
+import { boons, trailHint } from '../world/huntingGrounds';
 import { campStatus } from '../world/route';
 import { camps, distance, marks, stones, trails, type Point } from '../world/shore';
 import type { Frame, Pose, Reply, Signal } from '../world/protocol';
@@ -155,7 +156,7 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, select }: Prop
           return (
             <g className="world-atlas__point" key={id} data-mark={id} transform={shift(c)}>
               <title>
-                {points[id].label} · {campStatus(f, i)}
+                {points[id].label} · {campStatus(f, i)}{f.areaPreview && trailHint(i) ? ' · ' + trailHint(i) : ''}
               </title>
               <circle r="10" fill="transparent" />
               <path
@@ -167,6 +168,12 @@ export function Atlas({ frame: f, self, actors, goal, team, ping, select }: Prop
             </g>
           );
         })}
+      {!lake && f.areaPreview && boons.map((b, i) => (
+        <g key={i} transform={shift(b)} stroke="currentColor" fill="none" pointerEvents="none">
+          <title>Bia phước</title>
+          <path d="M-3 3H3M-2 3V-2L0 -4L2 -2V3M-2 0H2" strokeWidth="1.1" />
+        </g>
+      ))}
       {shown.map(([id, b]) => {
         const [x, y, anchor] = labels[id];
         return (

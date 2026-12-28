@@ -81,3 +81,27 @@ Mẫu bot 1/4/8/20 người ra 81,83/78,33/79,17/80,02 giây, số quạt 25/24/
 `fight` dài tối đa 240 giây. HP mỗi lớp chốt lúc tạo lớp theo `layerHP`. Ba ấn hiện số La Mã, số dấu và lần lượt nhắc đánh sau quét, đỡ lính, dùng Phá Sơn. Ba cách cũ vẫn hợp lệ ở cả ba lớp. `gateDamage` tính trong từng nhịp 10 giây và từng lớp. Đủ ba nhịp và lần cuối không quá 45 giây thì thắng nhận 60 XP, 12 tro. Thắng muộn 20/4. Mặc định đề xuất chỉ trong vùng thử, thua đủ công nhận 20/4 cùng nguồn biên nhận nhưng không tăng thành tích, hoàn thành nhiệm vụ, phát mảnh, thử ấn hoặc đổi chuỗi bảo đảm. Đứng gần, quá hạn hoặc thua thiếu nhịp không được phần.
 
 `rest` giữ kết quả và phần cá nhân trong bản lưu 240 giây. Mỗi người chỉ nhận thông tin phần của mình. Cả vùng thấy lời ngắn khi kết thúc, bản đồ và sân cổng giữ dấu tới lượt tiếp theo. Cổng đã phá còn mảnh ngọc tách rời, cổng đứng vững còn vòng ấn khép. Không thay cờ triển khai.
+
+## T11 · Hai tuyến săn ở Bến Đèn
+
+Khi bật `shore`, giữ vị trí, số quái cơ bản, mã sinh quái và nguồn thưởng của chín bãi. `Grounds.bind` gắn vai trò theo vị trí ban đầu và dựng lại khi nạp điểm lưu. Bỏ qua quái dự bị và lính từ cổng. `Interest.frame` chỉ gửi dấu ổ còn chưa thức trong 24 m và bỏ trường rỗng.
+
+| Điểm đi qua | Lựa chọn | Cách kiểm |
+| --- | --- | --- |
+| Bãi trúc 3 và Bờ chuông 1 | Hạ Hộ Hồn trước, hoặc kéo con được che ra ngoài 4,8 m. Đòn xuyên 35% khi được che. | So HP ở hai phía ranh giới. Khi thủ lĩnh gục, đồng bọn gần đó khựng 1,1 giây trừ khi đang hiện hình hoặc đã báo đòn. |
+| Bãi trúc 4 và Bờ chuông 2 | Vòng ngoài 7 m nếu chưa muốn đánh. Đi vào thì hai con hiện hình trong 1,2 giây, một lần mỗi đời. | Thử người thứ hai tới đúng lúc hồi. Đứng dưới 2 m giữ chỗ sinh thêm một giây. Gỡ đúng dấu ổ sau khi hiện. |
+| Gần Bãi trúc 2 và Bờ chuông 3 | Rẽ tới bia, đứng yên trong 2 m ngoài giao tranh một giây. Phước dài 50 giây. | Khi đỡ chuẩn hoặc né hoàn hảo ở bãi, được 1 hồn tạm, cách ít nhất 4 giây. Không thêm XP hay tro. Về nơi an toàn, gục, rời mạng hoặc vào Tự săn thì mất phước. |
+
+`hunt` vẫn ưu tiên đích còn quái. Khi đường tới đích đó dài hơn 15 giây chạy thẳng, có thể chỉ sang bãi đang hồi trong 8 giây, nếu xa hơn 4,5 m và dự tính tới được sớm hơn ít nhất một giây. Khoảng hồi chỉ là ước tính vì người đứng sát điểm sinh có thể khiến lượt về bị hoãn.
+
+### Đo đường thực đi
+
+`node scripts/verify/world-balance.mjs --preview --trips=60 --sizes=1,4 --scenario=win` mô phỏng 60 chuyến × 20 phút ở 60 Hz trên mỗi tuyến, có mang tiến trình sang chuyến kế. Đo thêm `--scenario=miss` (có người gọi, bỏ qua cổng), `--scenario=loss` (đến lúc còn 55 giây), `--scenario=cross` (thêm một người đi ngược). Bãi 1–6 so với 1, 2, 6, 7, 8, 9. Từ Bến, người chính đi theo `hunt`, người ngược đi theo thứ tự đảo. `track.camps` ghi bãi thực tới, `metres` ghi đường trong lúc săn. Lần ra ngoài đầu tính từ khi rời nơi an toàn. Có ghi cả gục, về trễ và lần đầu mua đồ. Không dùng `projection` để báo kết quả thử.
+
+Tỉ lệ trống tính trên thời gian chủ động săn, không tính khi đi làm nhiệm vụ, vào sự kiện, đã gục hoặc về bến. Mỗi đoạn trống liên tục tính một lần cho mỗi người. Khoảng nghỉ chỉ tính đoạn dài hơn một giây giữa hai lần có địch trong 11 m. Ghép theo chuyến, vị trí trong nhóm và cùng cấp đầu chuyến. Chênh lệch bằng trị tuyệt đối của hiệu hai trung vị chia cho trung vị thấp hơn. Mỗi ô theo thứ tự Trúc / Chuông.
+
+**Nhịp hồi bãi.** Ở bờ thử, Đèn ma đi trước đàn, hồi sau 45 giây. Phần còn lại giữ 75 giây. Khi hạ quái, nếu có người chơi khác đang săn cách chỗ sinh hơn 24 m, giảm 5 giây cho lượt hồi đó. Đây là giả định mật độ. `Zone.respawnDelay` dùng người đang kết nối, còn sống, ngoài vùng an toàn, ngoài Tự săn và có thao tác trong 15 giây qua. Quái dự phòng, quái con và vùng hồ giữ luật cũ. `defeatedAt` giữ mốc gục để `updateCamps` tính đúng lượt hạ gần đây và `Zone.resume` trả lại đủ thời gian hồi khi tắt thử.
+
+Thử giữ cố định 45/75 giây từng khiến tuyến Trúc khi có người đi ngược trống 18,81% thời gian săn đơn và 21,39% khi đi bốn. Thử giảm cho mọi chuyến lại làm lệch XP 10,87% ở nhóm hai người thắng cổng. Vì thế chọn giảm theo khoảng cách. Lượt thăm dò cùng luật này có một khoảng nghỉ 46,58 giây tại Trúc, nhóm bốn gặp người đi ngược. Mục tiêu tối đa 45 giây còn phải kiểm bằng lượt chạy chính thức.
+
+`node scripts/verify/world-trails.mjs` và `--compact` kiểm loại bãi, dấu trên bản đồ, ổ thức dậy, chạm bia và lời phước ở màn ngang 844×390 và 568×320. `tests/world/huntingGrounds.test.ts` kiểm thêm khi tắt vùng và phục hồi thế giới đã lưu.

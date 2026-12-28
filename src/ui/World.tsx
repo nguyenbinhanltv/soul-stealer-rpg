@@ -727,7 +727,8 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                                     : (frame.petHint ?? v(task))}
                     </p>
                     <p className="rank__power">
-                      {xpText(hero.ash)} tro　·　{xpText(hero.seals)} ấn
+                      {frame.blessing ? 'Phước · ' + frame.blessing + 's' :
+                        <>{xpText(hero.ash)} tro　·　{xpText(hero.seals)} ấn</>}
                     </p>
                   </section>
                 </div>
