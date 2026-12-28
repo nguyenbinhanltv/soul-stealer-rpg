@@ -233,7 +233,7 @@ it('shows what the forge takes with a drawn arrow that a screen reader can say',
 });
 
 it('keeps a trial forge quote at the foot and drops it on combat, departure, or a changed hero', async () => {
-  const p = await open((props) => h(Forge, { ...props, tab: 'Trang bị', setTab: nothing }), ({ hero, self, frame }) => {
+  const p = await open((props) => h(Forge, { ...props, open: nothing, tab: 'Trang bị', setTab: nothing }), ({ hero, self, frame }) => {
     Object.assign(hero, { xp: 480, ash: 60, rootKnown: true, owned: ['link'] });
     Object.assign(self, places.forge);
     frame.areaPreview = true;

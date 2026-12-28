@@ -21,6 +21,7 @@ export class Notes {
   constructor(private readonly show: (notice?: Notice) => void) {}
 
   add(text: string, weight: number) {
+    if (this.on?.text===text && this.on.weight===weight) return;
     const note = { text, weight };
     if (!this.waits(note) && (!this.on || weight >= this.on.weight)) this.put(note);
     else if (!this.next || weight >= this.next.weight) this.next = note;

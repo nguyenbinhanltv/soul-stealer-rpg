@@ -1,23 +1,429 @@
-import type { Frame, Member, Pose } from '../world/protocol';
+import type { BladePhase } from '../game/types';
 import { memberState, type Threat } from '../world/hub';
+import { actionTip, nextSoul } from '../world/resources';
+import { equippedArt } from '../world/arts';
+import { memo, useId, type ReactNode } from 'react';
+import { current, familyName, level, thresholds, type Hero } from '../world/build';
+import { craftsmen, type Calling } from '../world/callings';
+import { profile, xpText } from '../world/progression';
+import { HZ, type Frame, type Pose, type Signal } from '../world/protocol';
+import { distance, marks, trails, type Point } from '../world/shore';
+import { voiceOf } from '../world/voice';
+import { LOW_HEALTH } from './hud/Vitals';
+import { ActionHint, KeyHint } from './parts/Button';
+import { Icon, type IconName } from './parts/icons';
 import { Mark } from './parts/Mark';
+import { Meter } from './parts/Meter';
+import { tap } from './parts/tap';
+import { bearing, hostile, response } from './worldHud';
+import type { Team } from './WorldPanels';
+import sword from './portraits/sword.png';
+import fist from './portraits/fist.png';
+import seal from './portraits/seal.png';
 
-/** Stable party order. The server's last known location is separate from visibility in the scene. */
-export function Crew({members, self, frame}: {members: Member[]; self: Pose; frame: Frame}) {
+const portraits = { sword, fist, seal };
+export const BLOWS = {
+  sword: ['slash', 'volley'],
+  fist: ['fist', 'rush'],
+  seal: ['brush', 'array'],
+} as const satisfies Record<Calling, readonly IconName[]>;
+
+export const Portrait = memo(function Portrait({ calling }: { calling: Calling }) {
+  const id = useId();
   return (
-    <ul className="world-crew" aria-label="Máu đồng đội">
-      {members.filter(m => m.id !== self.id).map(m => {
-        const state = memberState(m, frame.area, self);
+    <svg className="hub-coin" viewBox="-53 -53 106 106" aria-hidden="true">
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2=".8" y2="1">
+          <stop stopColor="currentColor" />
+          <stop offset=".31" stopColor="#696661" />
+          <stop offset=".65" stopColor="currentColor" />
+          <stop offset="1" stopColor="#575554" />
+        </linearGradient>
+        <clipPath id={id + 'mask'}>
+          <circle r="37" />
+        </clipPath>
+      </defs>
+      <circle r="46" fill="#17181b" stroke="#09090b" strokeWidth="4" />
+      <circle r="44" fill="none" stroke={`url(#${id})`} strokeWidth="2" />
+      <circle r="40" fill="#444344" stroke="currentColor" strokeOpacity=".55" />
+      <image href={portraits[calling]} x="-42" y="-48" width="85" height="85" clipPath={`url(#${id}mask)`} />
+      <circle r="38" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <circle r="47" fill="none" stroke="currentColor" strokeDasharray="1 12" opacity=".65" />
+      <g fill={`url(#${id})`} stroke="#221e16" strokeWidth=".8">
+        <path d="M0 -53L7 -46L16 -44L8 -41L0 -36L-8 -41L-16 -44L-7 -46Z M-48 8L-52 0L-48 -11L-45 -6L-41 0ZM48 8L52 0L48 -11L45 -6L41 0Z M-17 43L-6 41L0 37L6 41L17 43L0 52Z" />
+      </g>
+    </svg>
+  );
+});
+
+type Live = { hero: Hero; frame: Frame; self: Pose };
+export function Readout({
+  hero,
+  frame: f,
+  self,
+  loss,
+  offline,
+  open,
+  sheet,
+  bladePhase,
+}: Live & { bladePhase?: (slot: number) => BladePhase; loss?: number; offline: boolean; sheet?: boolean; open?: () => void }) {
+  const c = self.calling ?? 'sword',
+    v = voiceOf(hero),
+    martial = profile(hero),
+    n = level(hero.xp);
+  const prev = thresholds[n - 1],
+    next = thresholds[n];
+  const rank = v(martial?.name ?? 'Cấp ' + n),
+    title = hero.name + ' · ' + craftsmen[c].name + ' · ' + v(martial?.title ?? rank);
+  const souls = f.souls + (f.souls < 48 ? ' / ' + (Math.floor(f.souls / 12) + 1) * 12 : '');
+  const cue = (f.areaPreview && actionTip(f, equippedArt(hero)?.art)) || response(hero, f, self);
+  const nextBlade = f.areaPreview && nextSoul(f.souls);
+  const worn = f.duel
+    ? [f.duel.blade]
+    : f.practice
+      ? (f.practice.scene?.pair ?? (['slash', 'crush'] as const))
+      : current(hero).pair;
+  const info = worn.map((family) => v(familyName[family])).join(' · ');
+  const resources = useId();
+  const hp = offline ? 'Mất kết nối' : self.hp + ' / ' + self.max;
+  return (
+    <section className={'hub-vital' + (sheet ? '' : ' vitals')} data-low={self.hp < self.max * LOW_HEALTH}>
+      {open ? (
+        <button
+          className="rank__name"
+          aria-describedby={resources}
+          title={title}
+          aria-label={'Nhân vật · ' + title}
+          {...tap(open)}
+        >
+          <Portrait calling={c} />
+        </button>
+      ) : (
+        <Portrait calling={c} />
+      )}
+      {open && (
+        <span className="hub-sr rank__power" id={resources}>
+          {xpText(hero.ash)} tro · {xpText(hero.seals)} ấn · {info} · {f.online} người
+        </span>
+      )}
+      <div className="hub-read">
+        <div className="hub-seals" title={info}>
+          <i role="img" aria-label={info}>
+            {f.areaPreview && bladePhase && c === 'sword' && !f.duel ? (
+              <span className="hub-blades">
+                {worn.map((family, i) => {
+                  const phase = bladePhase(i);
+                  const state = phase === 'orbit' ? 'home' : phase === 'recall' ? 'returning' : 'away';
+                  return <span key={family} className={'hub-blade slot--' + state} title={v(familyName[family])}>
+                    <Icon name="volley" />
+                  </span>;
+                })}
+              </span>
+            ) : <Icon name={BLOWS[c][0]} />}
+          </i>
+          {!offline &&
+            (loss ? (
+              <b>−{loss} HP</b>
+            ) : cue ? (
+              <span>{cue}</span>
+            ) : f.auto ? (
+              <i role="img" aria-label={v('Tự chém')}>
+                <Icon name="wheel" />
+              </i>
+            ) : null)}
+        </div>
+        <div className="hub-health">
+          <Meter label="Sinh lực" value={offline ? 0 : self.hp / self.max} text={hp} trail />
+          <strong aria-hidden="true">{hp}</strong>
+        </div>
+        <Meter className="hub-poise" label="Tư thế" value={(f.poise ?? 100) / 100} text={(f.poise ?? 100) + '%'} />
+        <div className="hub-level">
+          <span className="rank__meaning">{rank}</span>
+          <span aria-label={f.duel ? info : souls + ' hồn'}>{f.duel ? info : nextBlade ? f.souls + ' → ' + nextBlade : souls}</span>
+        </div>
+        <Meter
+          className="hub-growth"
+          label={martial ? 'Tu vi' : 'Kinh nghiệm'}
+          text={martial?.meter ?? xpText(hero.xp) + ' XP'}
+          value={martial?.ratio ?? (next ? (hero.xp - prev) / (next - prev) : 1)}
+        />
+      </div>
+    </section>
+  );
+}
+
+const Paths = memo(function Paths({
+  area,
+  winter,
+  iceOpen,
+}: {
+  area: Frame['area'];
+  winter: boolean;
+  iceOpen: boolean;
+}) {
+  return (
+    <g fill="#b5b2ab" stroke="#b5b2ab" strokeLinejoin="round">
+      {trails(area, winter).map((line, i) => (
+        <polyline key={i} strokeWidth="3.5" points={line.map((p) => p.x + ',' + p.z).join(' ')} fill="none" />
+      ))}
+      {Object.entries(marks(area)).map(([id, p]) => (
+        <circle
+          key={id}
+          cx={p.x}
+          cy={p.z}
+          r={id === 'dock' ? 7 : id === 'boss' || id === 'gate' ? 9 : id.startsWith('camp') ? 4 : 2.4}
+        />
+      ))}
+      {area === 'shore' && (
+        <g fill="#27262b" stroke="#ece7de" strokeWidth=".55" strokeLinecap="round">
+          <path d="M-9 71H-3L-4 73H-8ZM-7 73H-5L-4 76H-8Z" />
+          <path d="M4 73H10M7 72V76M5 77L7 75L9 77" fill="none" stroke="#2a292d" strokeWidth="1.2" />
+          <circle cx="7" cy="71.3" r="1.2" />
+        </g>
+      )}
+      {area === 'shore' ? (
+        <path
+          stroke="#46464a"
+          strokeWidth=".45"
+          fill="none"
+          d="M10 76V80M14 76V80M18 76V80M-5 78a5 5 0 1 1 10 0a5 5 0 1 1 -10 0"
+        />
+      ) : (
+        <path
+          stroke="#13171e"
+          opacity=".72"
+          strokeWidth="7"
+          d={winter && iceOpen ? 'M-155 -15H-40M-30 -15H155' : winter ? 'M-155 -15H155' : 'M-155 -15H25M35 -15H155'}
+        />
+      )}
+    </g>
+  );
+});
+
+type Group = { frame: Frame; self: Pose; actors: Pose[]; team?: Team; ping?: Signal };
+export function Compass({ frame: f, self, actors, team, ping, dest }: Group & { dest?: Point | null }) {
+  const away = f.run || f.duel || f.practice;
+  const pin = !away && dest && distance(self, dest) > 2 ? bearing(self, dest) : null;
+  const call = !away && ping?.area === f.area ? bearing(self, ping) : null;
+  return (
+    <svg viewBox="-34 -34 68 68" className="hub-compass" aria-hidden="true">
+      <g transform={`translate(${-self.x} ${-self.z})`} opacity=".82">
+        {!away && <Paths area={f.area} winter={f.winter} iceOpen={f.iceOpen} />}
+        {actors.map((a) => {
+          if (a.id === self.id || !a.hp || distance(self, a) > 31) return null;
+          const foe = hostile(a, f);
+          if (!foe && !team?.members.some((m) => m.id === a.id)) return null;
+          return (
+            <circle
+              key={a.id}
+              cx={a.x}
+              cy={a.z}
+              r={foe ? 1.35 : 1.9}
+              fill={foe ? 'rgb(var(--danger))' : 'rgb(var(--companion))'}
+              stroke="#0b0b0d"
+              strokeWidth=".5"
+            />
+          );
+        })}
+      </g>
+      {call && (
+        <circle cx={call.x} cy={call.z} r="3.1" stroke="rgb(var(--companion))" strokeWidth="1.2" fill="#101115" />
+      )}
+      {pin && (
+        <path
+          transform={`translate(${pin.x} ${pin.z})`}
+          fill="#0b0c0e"
+          stroke="var(--soul)"
+          strokeWidth="1.2"
+          d="M0 -3.6L3.6 0 0 3.6 -3.6 0ZM0 -.4V.4"
+        />
+      )}
+      <path
+        fill="currentColor"
+        stroke="#0c0c10"
+        strokeWidth=".6"
+        d="M0 -4L2.4 3.5 0 2.3 -2.4 3.5Z"
+        transform={`rotate(${180 - (self.face * 180) / Math.PI})`}
+      />
+      <path fill="currentColor" d="M0 -34L1.4 -32 0 -30 -1.4 -32Z" />
+    </svg>
+  );
+}
+
+export function Companions({ frame: f, self, actors, team, ping, open }: Group & { open: (id: string) => void }) {
+  const members = team?.members.filter((m) => m.id !== self.id);
+  if (!members?.length) return null;
+  return (
+    <nav className="hub-team" aria-label="Tổ đội">
+      {members.map((m) => {
+        const nearby = actors.find((a) => a.id === m.id);
+        const distant = m.area !== f.area;
+        const state = f.areaPreview ? memberState(m, f.area, self) : undefined;
+        const status = state ? state.detail :
+          m.online === false
+            ? 'Nối lại…'
+            : distant
+              ? marks(m.area).dock.label
+              : !nearby
+                ? 'Chưa cập nhật'
+                : !nearby.hp
+                  ? 'Đã gục'
+                  : '';
+        const here = ping?.from === m.id && ping.area === f.area && !distant && m.online !== false && !f.run && !f.duel;
         return (
-          <li key={m.id} data-danger={state.danger} title={m.name + ' · ' + state.detail}>
-            <i>{state.sign || <Mark of="hollow" />}</i>
-            <span>{m.name}</span>
-            <b>{state.detail}</b>
-            <em style={{width: state.ratio * 100 + '%'}} />
-          </li>
+          <button
+            key={m.id}
+            {...tap(() => open(m.id))}
+            data-low={state?.danger ?? (!!nearby && nearby.hp < nearby.max * LOW_HEALTH)}
+            data-danger={state?.danger}
+            title={m.name + (status ? ' · ' + status : '')}
+          >
+            <span>
+              {team?.members[0]?.id === m.id && <Mark of="full" says="Trưởng nhóm" />} {m.name}
+            </span>
+            <span>
+              {here && <Mark of="hollow" says={ping.text + ' · ' + Math.ceil(distance(self, ping)) + ' m'} />}{' '}
+              {state?.danger && state.sign + ' '}{status || (nearby && nearby.hp + '/' + nearby.max)}
+            </span>
+            {state ? <Meter label={m.name} value={state.ratio} text={state.detail} /> : !status && nearby && (
+              <Meter label={m.name} value={nearby.hp / nearby.max} text={nearby.hp + ' / ' + nearby.max} />
+            )}
+          </button>
         );
       })}
-    </ul>
+    </nav>
+  );
+}
+
+const strokes: Partial<Record<IconName, string>> = {
+  slash: 'M4 28Q31 23 36 3Q35 24 17 31L15 29L18 26L10 31ZM10 33L15 31L7 37L3 37ZM22 23L31 15L26 22Z',
+  dash: 'M18 5L31 4L22 14L30 14L10 36L17 21L8 21ZM4 19L10 12L7 18ZM26 25L37 19L30 25Z',
+  volley: 'M8 31L18 4L20 21L18 17ZM16 36L31 3L29 19L26 14ZM25 34L36 16L34 27L32 24Z',
+  brush: 'M5 32Q8 21 15 22L19 25Q18 32 5 32ZM14 20L28 4L34 5L33 9L20 24ZM3 36Q27 30 33 18Q33 29 3 36Z',
+};
+export function HubGlyph({ name }: { name: IconName }) {
+  const d = strokes[name];
+  return d ? (
+    <svg className="icon hub-glyph" viewBox="0 0 40 40" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  ) : (
+    <Icon name={name} />
+  );
+}
+function Book() {
+  return (
+    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M2 4Q7 3 12 6Q17 3 22 4V20Q17 19 12 22Q7 19 2 20Z M12 6V22 M5 9L9 10M15 10L19 9" />
+    </svg>
+  );
+}
+
+export function Countdown({ ticks }: { ticks: number }) {
+  if (!ticks) return null;
+  const seconds = ticks >= HZ ? Math.ceil(ticks / HZ) : Math.ceil((10 * ticks) / HZ) / 10;
+  return (
+    <span className="hub-cool" aria-label={'Hồi ' + seconds + ' giây'}>
+      {seconds}
+    </span>
+  );
+}
+
+type Controls = Live & {
+  touch: boolean;
+  trying?: boolean;
+  invite?: string;
+  mute: boolean;
+  act: (key: 'help' | 'map' | 'party' | 'forge' | 'mute' | 'toggleAuto' | 'volley' | 'dash' | 'slash') => void;
+};
+export function Commands({ hero, frame: f, self, touch, trying, invite, mute, act }: Controls) {
+  const v = voiceOf(hero),
+    c = self.calling ?? 'sword',
+    [slash, cast] = BLOWS[c];
+  const utility = (
+    id: 'help' | 'party' | 'forge' | 'map' | 'mute' | 'toggleAuto',
+    label: string,
+    glyph: ReactNode,
+    hint?: ReactNode,
+  ) => (
+    <button
+      key={id}
+      aria-label={label}
+      title={label}
+      aria-pressed={id === 'toggleAuto' ? f.auto : id === 'mute' ? !mute : id === 'party' ? !!invite : undefined}
+      {...tap(() => act(id))}
+    >
+      {hint}
+      {glyph}
+    </button>
+  );
+  const hex = (
+    id: 'forge' | 'map' | 'toggleAuto' | 'slash' | 'volley' | 'dash',
+    label: string,
+    icon: ReactNode,
+    hint: ReactNode,
+    ticks = 0,
+  ) => (
+    <button
+      key={id}
+      aria-label={label}
+      title={label}
+      aria-pressed={id === 'toggleAuto' ? f.auto : undefined}
+      onClick={() => act(id)}
+    >
+      <span className="hub-hex" data-ready={ticks === 0}>
+        {icon}
+        <Countdown ticks={ticks} />
+      </span>
+      <span className="hub-key">
+        {hint} <span className="hub-sr">{label}</span>
+      </span>
+    </button>
+  );
+  const auto = v('Tự chém');
+  const forge = v('Kiếm phổ');
+  return (
+    <>
+      {trying ? (
+        <nav className="quick hub-trial">
+          {utility('toggleAuto', auto, <Icon name="wheel" />)}
+          {utility('mute', 'Âm thanh', <Icon name={mute ? 'silence' : 'sound'} />)}
+        </nav>
+      ) : (
+        <nav className="hub-tools" aria-label="Tiện ích">
+          {touch && utility('forge', forge, <Book />)}
+          {utility('party', 'Đồng hành', <Icon name="party" />, !touch && <ActionHint action="myriad" pad="l2" />)}
+          {utility('help', 'Trình đơn', <Icon name="settings" />, !touch && <KeyHint pad="start">Esc</KeyHint>)}
+          {touch &&
+            !f.practice &&
+            utility(
+              'toggleAuto',
+              auto,
+              <>
+                <Icon name="wheel" />
+                <span className="hub-sr">Auto</span>
+              </>,
+            )}
+          {invite && (
+            <button className="hub-invite" {...tap(() => act('party'))}>
+              {invite}
+            </button>
+          )}
+        </nav>
+      )}
+      {!touch && (
+        <nav className="arsenal hub-keys" aria-label="Điều khiển">
+          {!trying && hex('forge', forge, <Book />, <ActionHint action="cycleTarget" pad="l1" />)}
+          {!trying && hex('map', 'Bản đồ', <Icon name="map" />, <ActionHint action="wheel" pad="north" />)}
+          {!trying &&
+            !f.practice &&
+            hex('toggleAuto', auto, <Icon name="wheel" />, <ActionHint action="toggleAuto" pad="r3" />)}
+          {hex('slash', v('Chém') + ' / Đỡ', <HubGlyph name={slash} />, <ActionHint action="slash" pad="west" />)}
+          {hex('volley', v('Phi kiếm'), <HubGlyph name={cast} />, <ActionHint action="volley" pad="r1" />, f.cast)}
+          {hex('dash', 'Lướt', <HubGlyph name="dash" />, <ActionHint action="dash" pad="south" />, f.dash)}
+        </nav>
+      )}
+    </>
   );
 }
 

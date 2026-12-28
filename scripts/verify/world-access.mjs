@@ -274,7 +274,7 @@ const parts = {
     const { page, panel } = p;
     assert(await page.evaluate(() => window.__HON_KIEM__.world.calm.matches), 'The picture did not hear of it');
     // Also check the idle gauge. In a fight an unchanging value can hide a transition.
-    const blade = page.locator('.world .intent__light');
+    const blade = page.locator('.world .hub-poise .meter__fill');
     await blade.waitFor({ state: 'attached' });
     assert.equal(await blade.evaluate((e) => getComputedStyle(e).transitionDuration), '0s');
     for (const code of ['KeyR', 'KeyQ', 'KeyX', 'Escape']) {
@@ -293,7 +293,7 @@ const parts = {
     assert.deepEqual(moved, [], 'These still move');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     assert.equal(await page.evaluate(() => window.__HON_KIEM__.world.calm.matches), false);
-    assert.equal(await blade.evaluate((e) => getComputedStyle(e).transitionProperty), 'clip-path');
+    assert.equal(await blade.evaluate((e) => getComputedStyle(e).transitionProperty), 'transform');
     console.log('With less motion ' + seen.length + ' kinds of fading and nothing that moves: ' + seen.join(', '));
   },
 
@@ -495,7 +495,7 @@ function covering() {
     }
   };
   const parts =
-    '.hud__status, .boss, .quick, .note, .vitals, .fan ol, .world-actions button, .touch__buttons, .rotate-tip';
+    '.hud__status, .boss, .quick, .note, .vitals, .hub-tools, .hub-team, .hub-keys, .hub-alert, .world-actions button, .touch__buttons, .rotate-tip';
   const clashes = () => {
     const all = [...document.querySelectorAll('.world :is(' + parts + ')')].map((e) => [
       e.className.split(' ')[0] || e.tagName,

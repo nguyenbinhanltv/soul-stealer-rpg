@@ -202,9 +202,9 @@ const parts = {
             const hidden = await page.evaluate(
               ([side, notch, open]) => {
                 const parts = open
-                  ? '.world-panel :is(.menu__title, .settings__list, .settings__foot button)'
+                  ? '.world-panel :is(.menu__title, .settings__list, .settings__foot button, .hub-return, .hub-vital)'
                   : '.world :is(.stick__base, .touch__buttons button, .wave__title, .world-track, .rank__name, ' +
-                    '.rank__goal, .world-actions button, .quick .icon, .vitals, .fan ol)';
+                    '.rank__goal, .world-actions button, .quick .icon, .vitals, .hub-tools, .hub-team, .hub-keys, .hub-alert)';
                 const found = [...document.querySelectorAll(parts)].filter((e) => e.getClientRects().length);
                 if (found.length < 3) return ['only ' + found.length + ' parts found'];
                 return found.flatMap((e) => {

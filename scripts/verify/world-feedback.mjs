@@ -298,14 +298,14 @@ async function gate() {
   }
   await tap(leader, 'Đóng');
   await leader.page.locator('.world-panel').waitFor({ state: 'hidden', timeout: 3000 });
-  await leader.page.locator('.world-crew li').nth(2).waitFor({ timeout: 4000 });
+  await leader.page.locator('.hub-team button').nth(2).waitFor({ timeout: 4000 });
   await leader.shot(fall ? 'group-100-risk' : 'group-100-call');
   if (fall) {
     await until(() => other.frame.dead, 'The sweep missed', 43000);
     const at = performance.now();
     await other.page.getByText('Quỷ Môn quét dọc · Lướt ngang qua mép', { exact: true }).waitFor({ timeout: 2000 });
     const elapsed = Math.round(performance.now() - at);
-    await leader.page.locator('.world-crew li[data-danger=true]').filter({ hasText: 'Gục' }).waitFor({ timeout: 2000 });
+    await leader.page.locator('.hub-team button[data-danger=true]').filter({ hasText: 'Gục' }).waitFor({ timeout: 2000 });
     await wait(350);
     await Promise.all([leader.shot('group-100-fallen'), other.shot('group-100-cause')]);
     console.log('The sword fell, the seal saw it. Cause and escape tip after observing the death frame in ms', elapsed);
@@ -390,7 +390,7 @@ async function gate() {
     assert(credit[i] >= 3);
     await until(() => p.hero.quests.includes('gate'), 'No gate receipt', 6000);
     assert.deepEqual([p.hero.xp, p.hero.ash], [540, 12]);
-    assert.equal(await p.page.locator('.world-crew li').count(), 3);
+    assert.equal(await p.page.locator('.hub-team button').count(), 3);
     assert.equal(await p.page.locator('.touch__buttons button').count(), 4);
   }
   console.log('Four touch clients, 100ms, three classes, all three seals and four contributions');

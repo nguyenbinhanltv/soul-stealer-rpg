@@ -1,5 +1,9 @@
 # Hồn Kiếm · Tiếp tục gameplay trên Mac
 
+## Ghép Hub II · 28/12/2026
+
+Sau khi [#244](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/244) vào `main` ở `bb31f90`, giữ Hub II làm giao diện chung. Đồng đội ở xa, đòn sắp tới, hai thanh máu, pha Thạch Vệ và cổng dùng dữ liệu vùng thử. Bài kiểm Hub II tên `world-hub.mjs`, bài riêng vùng thử tên `world-area-hub.mjs`. Bản ghép đã biên dịch TypeScript, web và máy chủ. Theo quyết định gộp ngay, chưa chạy lại hồi quy trên Hub II. Các kết quả dưới đây thuộc mốc trước khi ghép Hub II.
+
 ## Tiếp nhận trên Mac · 28/12/2026
 
 [PR #242](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/242) tích hợp gameplay đến `9d079a5`. [PR #243](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/243) dành cho công cụ và bản cập nhật tài liệu sau mốc đó. Đã nhận phần nghiên cứu từ #241 ở `76550f4`. Giữ nguyên `WORLD_FEATURES=realm,classes` và không bật `WORLD_AREA_PREVIEW` trên bản công khai. Xem kết quả mới nhất trong từng PR. Những ghi chú Windows phía dưới mô tả thời điểm bàn giao.
