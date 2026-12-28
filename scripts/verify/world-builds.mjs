@@ -6,7 +6,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { createServer } from 'vite';
 
-const { values } = parseArgs({ options: { seeds: { type: 'string', default: '101' } } });
+const { values } = parseArgs({ options: {
+  seeds: { type: 'string', default: '101' },
+  preview: { type: 'boolean', default: false },
+} });
 const seeds = Number(values.seeds);
 // Below forty the median still jumps by more than the arts change it.
 assert(Number.isInteger(seeds) && seeds > 40 && seeds <= 400);
@@ -43,16 +46,21 @@ function dice(seed) {
   let state = seed;
   return () => (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 2 ** 32;
 }
-function hero({ art, alternate }, habit, { level, line }) {
+// Keep the same sword fighter in the timing comparison, as in arts.test.ts.
+// With classes enabled the body and ward specialties belong to other callings.
+const shared = features.filter(f => f !== 'classes');
+function hero({ art, alternate }, habit, { level, line }, calling) {
   const h = freshHero('An');
-  unlock(h, [...features], 0);
+  if (calling) h.calling = calling;
+  const enabled = calling ? [...features] : shared;
+  unlock(h, enabled, 0);
   h.quests.push('warden', 'lake', 'kiln', 'test-slash');
   h.xp = 108000;
   h.rootKnown = true;
   h.owned = Object.keys(recipes);
   h.mastery = { slash: 960, pierce: 960, crush: 960 };
   Object.assign(h.presets[0], { root: 'focus', weapon: 'sun', charm: 'coal', pair: ['slash', 'pierce'], ...habit });
-  unlock(h, [...features], 0);
+  unlock(h, enabled, 0);
   const { bench, book, arts: b } = h.journey;
   book.passed = 3;
   for (const item of bench.items) item.level = level;
@@ -66,7 +74,7 @@ function hero({ art, alternate }, habit, { level, line }) {
     }
   Object.assign(b, { lessons: { body: 3, breath: 5, ward: 3 }, alternate: [...arts.paths], bonds: ['slash'] });
   b.kits[0] = { art, alternate, bond: 'slash' };
-  assert.equal(arts.equippedArt(h)?.art ?? 'none', art);
+  if (!calling) assert.equal(arts.equippedArt(h)?.art ?? 'none', art);
   return h;
 }
 
@@ -146,7 +154,7 @@ function steer(z, p, set, random) {
 }
 
 function fight({ area = 'shore', at, post, alone, lay }, set, habit, gear, seed) {
-  const z = new Zone(area, 'builds'),
+  const z = new Zone(area, 'builds', values.preview),
     random = dice(seed * 7919 + 17);
   z.mobs.clear();
   z.t = 1000;
@@ -213,6 +221,17 @@ function fight({ area = 'shore', at, post, alone, lay }, set, habit, gear, seed)
 }
 const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1];
 
+// Check both variants and the empty slot with the real class restrictions
+// before measuring the isolated effect of each art on a shared baseline.
+for (const [calling, own] of [['sword', 'breath'], ['fist', 'body'], ['seal', 'ward']]) {
+  for (const set of sets) {
+    const h = hero(set, habits[0], gears[0], calling);
+    const kit = arts.equippedArt(h);
+    assert.equal(kit?.art ?? 'none', set.art === own ? own : 'none', calling + ' / ' + set.name);
+    if (kit) assert.equal(kit.alternate, set.alternate);
+  }
+}
+console.log('Class ownership checked. Comparing independent arts on one sword fighter with classes disabled.');
 const rows = [],
   begun = performance.now();
 for (const [name, scene] of Object.entries(scenes))
@@ -248,7 +267,8 @@ console.table(
 );
 console.log(Math.round((performance.now() - begun) / 1000) + ' s');
 mkdirSync('artifacts/world-play', { recursive: true });
-writeFileSync('artifacts/world-play/builds.json', JSON.stringify({ seeds, rows }, null, 1));
+const report = values.preview ? 'builds-preview' : 'builds';
+writeFileSync('artifacts/world-play/' + report + '.json', JSON.stringify({ seeds, preview: values.preview, rows }, null, 1));
 
 for (const { scene, gear, times } of rows)
   for (const [i, t] of times.entries())
