@@ -1,6 +1,7 @@
 import { SOLID } from '../ui/panels';
 import * as T from 'three';
 import { heritage } from '../world/heritage';
+import { enabled } from '../world/journey';
 import { ringCenter, ringRadius } from '../world/versus';
 import { court } from '../world/runs';
 import { WorldCompanions } from './worldCompanions';
@@ -804,6 +805,7 @@ export class WorldView {
         this.actors.delete(id);
       }
     }
+    this.cast.relics ||= !!link.hero && enabled(link.hero, 'relics');
     for (const a of link.actors.values()) {
       if (distance(p, a) > 40) continue;
       this.call(a);

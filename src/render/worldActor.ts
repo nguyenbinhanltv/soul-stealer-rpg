@@ -8,11 +8,14 @@ import {
   type AnimationClip,
   type BufferGeometry,
   type Material,
+  type MeshStandardMaterial,
   type Object3D,
   type Scene,
 } from 'three';
 import type { Settings } from '../engine/settings';
 import type { Weapon } from '../world/build';
+import { jadeOf, robeOf } from '../world/looks';
+import type { Jade } from '../world/relics';
 import type { Calling } from '../world/callings';
 import { moveOf } from '../world/moves';
 import { greetingClip, greetingTicks, HZ, type Pose } from '../world/protocol';
@@ -28,10 +31,11 @@ import { RONIN_RIMS } from './actors/player';
 import { RoninMotion, type Clip } from './actors/roninMotion';
 import { RONIN_ORDER, Shade } from './actors/shade';
 import { turnBone } from './actors/turns';
-import { weld, weldedMaterial, type Part } from './actors/weld';
+import { weld, weldedMaterial, type Look, type Part } from './actors/weld';
 import { LAYER_REFLECT, type AssetLibrary, type AssetName } from './contracts';
 import { Environment } from './environment';
 import { HOSTILE_COLOR, SOUL_COLOR } from './palette';
+import { dress, put, type Dress } from './worldRobes';
 
 /** Who is drawn for each calling. All of them share the ronin's joints. */
 export const figures = { sword: 'ronin', fist: 'vophu', seal: 'transu' } as const satisfies Record<Calling, AssetName>;
@@ -49,8 +53,12 @@ type Pattern = { shape: Shape; clips: AnimationClip[] };
 export class WorldCast {
   readonly env = new Environment('spring');
   private readonly patterns = new Map<Model, Pattern>();
-  private readonly held = new Map<string, { geometry: BufferGeometry; material: Material }>();
+  private readonly held = new Map<string, { geometry: BufferGeometry; look: Look; material: Material }>();
+  /** The same weapons in the light of a jade. */
+  private readonly lit = new Map<string, MeshStandardMaterial>();
   flash = 1;
+  /** Robes and jades can come into sight, so everybody is drawn with the material that knows them from the start. */
+  relics = false;
   constructor(
     readonly assets: AssetLibrary & { has(asset: AssetName): boolean },
     readonly scene: Scene,
@@ -90,16 +98,23 @@ export class WorldCast {
   }
 
   /** What somebody fights with, drawn on its own: it is the only part of the figure that changes. */
-  weapon(figure: Figure, weapon: Weapon) {
+  weapon(figure: Figure, weapon: Weapon, jade?: Jade) {
     const name = weapons[figure][weapon];
     let held = this.held.get(name);
     if (!held) {
       const parts = this.assets.parts(figure, name) as Part[];
       const { geometry, starts: _, ...look } = weld(parts, RONIN_RIMS, (parts[0] as unknown as SkinnedMesh).skeleton);
-      held = { geometry, material: weldedMaterial(this.env, look) };
+      held = { geometry, look, material: weldedMaterial(this.env, look) };
       this.held.set(name, held);
     }
-    return held;
+    if (!jade) return held;
+    let lit = this.lit.get(name + jade);
+    if (!lit) {
+      lit = weldedMaterial(this.env, held.look);
+      put(dress(lit, true), undefined, jade);
+      this.lit.set(name + jade, lit);
+    }
+    return { geometry: held.geometry, material: lit };
   }
 
   dispose() {
@@ -107,6 +122,7 @@ export class WorldCast {
       geometry.dispose();
       material.dispose();
     }
+    for (const material of this.lit.values()) material.dispose();
     for (const { shape } of this.patterns.values()) shape.dispose();
     this.env.dispose();
   }
@@ -147,15 +163,18 @@ export class WorldActor {
   private bow?: { bone: Object3D; base: Quaternion; angle: number }[];
   private posed = false;
   private weapon?: SkinnedMesh;
-  private worn?: Weapon;
+  private worn = '';
+  private dress?: Dress;
+  private dressed = 0;
   /** His own animal stands next to him, which is no reason to show him through it. */
   beside = false;
 
   /** Takes up what he fights with. */
-  private wear(figure: Figure, weapon: Weapon, own: boolean) {
-    if (this.worn === weapon) return;
-    this.worn = weapon;
-    const { geometry, material } = this.cast.weapon(figure, weapon),
+  private wear(figure: Figure, weapon: Weapon, own: boolean, jade?: Jade) {
+    const worn = weapon + (jade ?? '');
+    if (this.worn === worn) return;
+    this.worn = worn;
+    const { geometry, material } = this.cast.weapon(figure, weapon, jade),
       { skeleton, boundingSphere } = this.body.mesh;
     if (!this.weapon) {
       this.weapon = new SkinnedMesh(geometry, material);
@@ -167,6 +186,15 @@ export class WorldActor {
       this.body.model.add(this.weapon);
     }
     Object.assign(this.weapon, { geometry, material });
+  }
+
+  /** Puts on the robe and the jade that others see on him. */
+  private clothe(look: number) {
+    const worn = look >> 8;
+    if (this.cast.relics || worn) this.dress ??= dress(this.body.mesh.material);
+    if (!this.dress || this.dressed === worn) return;
+    this.dressed = worn;
+    put(this.dress, robeOf(look), jadeOf(look));
   }
 
   /** Turn the upper body relative to the feet, with a short hold at the bottom of the bow. */
@@ -225,7 +253,8 @@ export class WorldActor {
   ) {
     const { body, local, motion } = this;
     const model = body.model;
-    if (isFigure(this.model)) this.wear(this.model, a.weapon ?? 'reed', !!local);
+    if (a.kind === 'ronin') this.clothe(a.look ?? 0);
+    if (isFigure(this.model)) this.wear(this.model, a.weapon ?? 'reed', !!local, jadeOf(a.look ?? 0));
     // Keep the clip playing when the authoritative action confirms the same local wind-up.
     const confirmed = this.preview && !preview && this.last === a.anim;
     const changed = a.anim !== this.last || (!confirmed && a.until !== this.until);
