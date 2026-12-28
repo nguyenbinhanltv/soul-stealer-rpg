@@ -1,50 +1,18 @@
 import { expect, it } from 'vitest';
-import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
-import { features, unlock } from '../../src/world/journey';
-import { changeCalling, moves, rush, type Calling } from '../../src/world/callings';
-import { freshHero, recipes, type Family, type Hero } from '../../src/world/build';
-import { player, type Fighter } from '../../src/world/hits';
+import { changeCalling, moves, rush } from '../../src/world/callings';
+import type { Hero } from '../../src/world/build';
+import { player } from '../../src/world/hits';
 import { LocalMotion } from '../../src/world/prediction';
-import { HZ, key, neutral, pack, unpack, type Effect, type Frame, type Kind, type Pose } from '../../src/world/protocol';
+import { HZ, key, neutral, pack, unpack, type Effect, type Frame, type Pose } from '../../src/world/protocol';
 import { decodeFrame, encodeFrame } from '../../src/world/wire';
-import { camps, distance, offset, pt, type Point } from '../../src/world/shore';
-import { Zone, type Mob } from '../../src/world/zone';
+import { camps, distance, pt, type Point } from '../../src/world/shore';
+import { Zone } from '../../src/world/zone';
 import { solves } from '../../server/world/dojo';
-import { Encounter } from '../../server/world/encounter';
 import { Interest } from '../../server/world/interest';
 import { beginHunt, directHunt } from '../../server/world/autoHunt';
-import { Region, type RegionEvent } from '../../server/world/region';
-
-function fighter(calling: Calling, pair?: [Family, Family], grown = false) {
-  const h = freshHero('Lam', calling);
-  if (grown) {
-    Object.assign(h, { xp: 108000, rootKnown: true, owned: Object.keys(recipes) });
-    h.mastery = { slash: 960, pierce: 960, crush: 960 };
-    Object.assign(h.presets[0], { root: 'focus', weapon: 'sun', charm: 'coal' });
-  }
-  unlock(h, [...features], 0);
-  if (pair) h.presets[0].pair = pair;
-  return h;
-}
-/** One fighter on open ground with the enemies put where the test wants them. They only stand there. */
-function field(h: Hero, ...at: [Kind, number, number][]) {
-  const z = new Zone('shore', 'fist');
-  z.mobs.clear();
-  const c = camps[0],
-    p = z.join('me', h, pt(c.x, c.z));
-  p.auto = false;
-  const mobs = at.map(([kind, x, y]) => z.spawn(kind as Mob['kind'], pt(c.x + x, c.z + y)));
-  const still = () => mobs.forEach((m, i) => Object.assign(m, pt(c.x + at[i][1], c.z + at[i][2]), { next: z.t + HZ, warn: 0 }));
-  const tick = (keys = 0, x = 0, y = 0) => {
-    p.input = { x, z: y, keys };
-    p.lastInput = z.t;
-    still();
-    z.step();
-  };
-  z.activeCamps = [0];
-  return { z, p, mobs, tick };
-}
+import { Region } from '../../server/world/region';
+import { against, field, fighter, mean } from './arena';
 
 it('strikes within 2.4 metres and at its own pace', () => {
   for (const [calling, d, lands] of [
@@ -177,7 +145,18 @@ it('tells the shape of the third blow, who struck it and what he wears', () => {
     f = new Interest().frame(z, p, 1);
   const events: Effect[] = (['swing', 'parry', 'heal', 'rush', 'palm', 'ascend'] as const).flatMap((type) => [
     { type, ...pt(1, 2) },
-    { type, ...pt(1, 2), to: pt(3, 4), amount: 3, family: 'pierce', by: 'fist', form: 'narrow', chained: true, remote: true, hurt: true },
+    {
+      type,
+      ...pt(1, 2),
+      to: pt(3, 4),
+      amount: 3,
+      family: 'pierce',
+      by: 'fist',
+      form: 'narrow',
+      chained: true,
+      remote: true,
+      hurt: true,
+    },
     { type, ...pt(1, 2), by: 'seal', form: 'wide' },
   ]);
   expect(decodeFrame(encodeFrame({ ...f, events }) as Uint8Array).events).toEqual(events);
@@ -289,17 +268,6 @@ it('learns and shows every lesson with bare hands', () => {
       expect(solves({ form, tip: 0 } as Parameters<typeof solves>[0], beat, 'fist'), form + ' ' + beat.side).toBe(true);
 });
 
-it('stays out of duels until they are fair', () => {
-  const events: RegionEvent[] = [],
-    region = new Region({ epoch: 'e', limit: 10, area: 'shore' } as never, (e) => events.push(e)),
-    { zone } = region,
-    seats = region.versus['seats'],
-    p = zone.join('me', fighter('fist'));
-  seats.set('me', { p } as never);
-  expect(() => region.versus.action('me', 'vs:open:slash:touch', [])).toThrow('Võ phu chưa vào giao đấu được');
-  expect(region.versus['free']('me')).toBe(false);
-});
-
 it('hunts by itself from arm’s length', () => {
   const h = fighter('fist');
   h.linked = true;
@@ -322,89 +290,13 @@ it('hunts by itself from arm’s length', () => {
   expect(z.settlements.flatMap((s) => Object.values(s.grants)).length).toBeGreaterThanOrEqual(4);
 });
 
-/** Press what a careful player would: walk up, guard the blow that is due, use the second button when it is ready. */
-function fight(z: Zone, p: Fighter, foe: Point | undefined, near = 1.8) {
-  const d = foe ? distance(p, foe) : 0,
-    walk = foe && d > near ? 1 / d : 0;
-  const due = [...z.mobs.values()].some((m) => z.visible(m) && m.warn > z.t && m.warn - z.t <= 6 && distance(m, p) < 13);
-  p.input = {
-    x: walk * ((foe?.x ?? 0) - p.x),
-    z: walk * ((foe?.z ?? 0) - p.z),
-    keys: due ? key.slash : foe && z.t >= p.cast ? key.cast : 0,
-  };
-  p.lastInput = z.t;
-}
-/** Seconds to empty a camp, from ten metres outside it. */
-function clear(calling: Calling, pair: [Family, Family], camp: number, from: number, grown: boolean) {
-  const z = new Zone('shore', 'clear'),
-    p = z.join('me', fighter(calling, pair, grown), offset(camps[camp], from, 10));
-  for (let i = 0; i < 90 * HZ; i++) {
-    const foes = [...z.mobs.values()].filter((m) => m.kind !== 'dummy' && z.visible(m) && distance(m.home, camps[camp]) < 8);
-    if (i > HZ && !foes.length) return i / HZ;
-    foes.sort((a, b) => distance(a, p) - distance(b, p));
-    fight(z, p, foes[0] ?? camps[camp]);
-    z.step();
-  }
-  return 90;
-}
-function guardian(calling: Calling, pair: [Family, Family], stage: number, grown: boolean) {
-  const r = new Encounter(
-    {
-      id: randomUUID(),
-      seed: 4,
-      v: 1,
-      kind: stage < 2 ? 'kiln' : 'palace',
-      step: stage < 2 ? stage : stage - 2,
-      hard: false,
-      members: ['me'],
-      expires: Date.now() + 86400000,
-    },
-    0,
-  );
-  const z = r.zone,
-    p = z.join('me', fighter(calling, pair, grown), { x: 0, z: 33 });
-  while (z.t < 240 * HZ && !r.won && !p.dead) {
-    const v = r.view(),
-      boss = r.enemies.find((e) => e.hp > 0 && v.hint.includes(e.name)) ?? r.enemies.find((e) => e.hp > 0)!;
-    const left = v.shield ? v.marks.filter((m) => !m.done) : [];
-    if (v.choice) r.choose(p, 'boat');
-    const next = left[0];
-    fight(z, p, next ?? boss, next ? 0.45 : 1.8);
-    // The bell only opens to a blow by hand, struck next to the anchor.
-    if (v.shield && p.input.keys === key.cast) p.input.keys = 0;
-    if (stage === 2 && v.shield && v.marks[0].done && next && distance(p, next) <= 0.45) p.input.keys = key.slash;
-    z.step();
-  }
-  return { won: r.won, seconds: z.t / HZ };
-}
-const pairs: [Family, Family][] = [
-  ['slash', 'crush'],
-  ['slash', 'pierce'],
-  ['pierce', 'crush'],
-];
-const mean = (a: number[]) => a.reduce((s, x) => s + x, 0) / a.length;
-
 it.each([false, true])('empties camps and beats the guardians about as fast as a swordsman, grown: %s', (grown) => {
-  const field = (calling: Calling) =>
-    mean(pairs.flatMap((pair) => [0, 1, 2, 3, 4, 5, 6, 7].flatMap((camp) => [0, 1, 2, 3, 4, 5].map((from) => clear(calling, pair, camp, from, grown)))));
-  const boss = (calling: Calling) =>
-    [0, 1, 2, 3, 4].map((stage) =>
-      mean(
-        pairs.map((pair) => {
-          const { won, seconds } = guardian(calling, pair, stage, grown);
-          expect(won, calling + ' ' + stage + ' ' + pair).toBe(true);
-          return seconds;
-        }),
-      ),
-    );
-  const camp = field('fist') / field('sword'),
-    [a, b] = [boss('fist'), boss('sword')],
-    ratios = a.map((x, i) => x / b[i]);
-  const label = JSON.stringify({ camp, ratios, a, b });
-  if (process.env.HK_SHOW) writeFileSync(process.env.HK_SHOW + grown, label);
-  for (const r of [camp, mean(ratios)]) {
-    expect(r, label).toBeGreaterThan(0.9);
-    expect(r, label).toBeLessThan(1.1);
+  const r = against('fist', grown),
+    label = JSON.stringify(r);
+  if (process.env.HK_SHOW) writeFileSync(process.env.HK_SHOW + 'fist' + grown, label);
+  for (const x of [r.camp, mean(r.ratios)]) {
+    expect(x, label).toBeGreaterThan(0.9);
+    expect(x, label).toBeLessThan(1.1);
   }
 });
 

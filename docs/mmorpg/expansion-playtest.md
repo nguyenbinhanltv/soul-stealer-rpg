@@ -99,7 +99,7 @@ Tất cả chạy trên Chromium hoặc WebKit của máy tính, màn hình cả
 | Thú cưỡi và đường qua hồ | `world-pets` |
 | Phụ bản, tổ công khai, năm người gác | `world-runs`, `world-fights` |
 | Bang, chặn, báo cáo | `world-guild` |
-| Đấu tay đôi, cờ PvP | `world-versus` |
+| Đấu tay đôi, cờ PvP | `world-versus`, `world-bouts` cho trận khác lớp |
 | Chiến bang từ ghi danh tới kết quả | `world-war` |
 | Chợ, trao tay, đồ trang trí | `world-market` |
 | Truyền dạy | `world-teaching` |

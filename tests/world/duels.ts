@@ -1,0 +1,196 @@
+import { bouts } from '../../src/world/bouts';
+import type { Family } from '../../src/world/build';
+import type { Calling } from '../../src/world/callings';
+import { HZ, key, neutral } from '../../src/world/protocol';
+import { distance, offset, toward, type Point } from '../../src/world/shore';
+import { threatened, drawnAt } from '../../src/world/telegraph';
+import { ringRadius } from '../../src/world/versus';
+import { Spar } from '../../server/world/spar';
+
+/** How somebody plays. Every number is a guess at people, so only how the callings compare means anything. */
+export type Hand = {
+  /** Ticks until he acts on what he sees. */
+  sees: number;
+  /** How often he answers a blow with a guard or a dash, and by how many ticks his guard is off. */
+  guards: number;
+  dashes: number;
+  off: number;
+  /** Metres he likes to keep while his second button rests. */
+  keeps: number;
+};
+export const hands = {
+  new: { sees: 24, guards: 0.12, dashes: 0.1, off: 7 },
+  used: { sees: 17, guards: 0.3, dashes: 0.2, off: 4 },
+  good: { sees: 13, guards: 0.45, dashes: 0.3, off: 2.5 },
+};
+/** The same numbers for the same seed. */
+export function dice(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let x = Math.imul(s ^ (s >>> 15), 1 | s);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+type Side = { calling: Calling; hand: Hand; blade?: Family };
+/** One whole match: by how much life the first side wins. */
+export function duel(
+  sides: [Side, Side],
+  seed: number,
+  spar = (m: ConstructorParameters<typeof Spar>[1]) => new Spar('m' + seed, m, 0),
+) {
+  const roll = dice(seed),
+    names = ['a', 'b'];
+  const r = spar(
+    sides.map((s, i) => ({
+      id: names[i],
+      name: names[i],
+      blade: s.blade ?? 'slash',
+      calling: s.calling,
+      auto: false,
+      session: true,
+    })),
+  );
+  const minds = names.map((id, i) => ({
+    p: r.z.people.get(id)!,
+    ...sides[i],
+    seen: 0,
+    plan: undefined as { at: number; what: 'guard' | 'dash' } | undefined,
+    turn: roll() < 0.5 ? 1 : -1,
+    ready: 0,
+  }));
+  while (!r.result && !r.aborted) {
+    const t = r.z.t + 1;
+    for (const [i, a] of minds.entries()) {
+      const { p, hand } = a,
+        foe = minds[1 - i].p,
+        own = bouts[a.calling],
+        d = distance(p, foe);
+      p.input = neutral();
+      p.lastInput = r.z.t;
+      if (t <= r.begins) continue;
+      if (foe.warn > t && foe.warn !== a.seen) {
+        a.seen = foe.warn;
+        const x = roll(),
+          noise = (roll() + roll() + roll() - 1.5) * 1.6 * hand.off;
+        a.plan =
+          x < hand.guards
+            ? { at: foe.warn - 6 + Math.round(noise), what: 'guard' }
+            : x < hand.guards + hand.dashes
+              ? { at: foe.warn - 7 + Math.round(noise), what: 'dash' }
+              : undefined;
+      }
+      const alarmed = foe.warn > t && t - (foe.warn - 40) >= hand.sees,
+        close = threatened(foe, p, true);
+      let to = 0,
+        go = false;
+      if (alarmed && close && !p.warn) {
+        // Whoever sees it walks out, straight away from a blow and by the shortest way out of a line or a circle.
+        go = true;
+        const heavy = foe.anim !== 'slash_1';
+        if (heavy && foe.calling === 'seal') {
+          const c = drawnAt(foe);
+          to = distance(c, p) > 0.1 ? toward(c, p) : toward(foe, p) + a.turn;
+        } else if (heavy && foe.calling === 'fist') to = foe.face + (a.turn * Math.PI) / 2;
+        else to = toward(foe, p);
+      } else {
+        const rests = p.cast - t > 0.6 * HZ,
+          want = rests ? hand.keeps : Math.min(hand.keeps, own.far - 0.5);
+        go = Math.abs(d - want) > 0.4;
+        to = d > want ? toward(p, foe) : toward(foe, p);
+        if (!go && roll() < 0.02) a.turn *= -1;
+        if (!go) {
+          go = true;
+          to = toward(p, foe) + (a.turn * Math.PI) / 2;
+        }
+      }
+      // Nobody walks out of the ring by mistake: along the rope instead.
+      const next: Point = offset(p, to, 0.8);
+      if (distance(next, r.center) > ringRadius - 1) {
+        const out = toward(r.center, p),
+          turn = Math.sin(to - out) >= 0 ? 1 : -1;
+        to = out + turn * 1.75;
+      }
+      if (go) Object.assign(p.input, { x: Math.sin(to), z: Math.cos(to) });
+      if (a.plan && t >= a.plan.at) {
+        if (a.plan.what === 'guard') p.input.keys = key.slash;
+        else if (close && t >= p.dash) {
+          p.input.keys = key.dash;
+          if (distance(offset(p, to, 4), r.center) > ringRadius - 0.5) {
+            const back = toward(p, r.center);
+            Object.assign(p.input, { x: Math.sin(back), z: Math.cos(back) });
+          }
+        }
+        a.plan = undefined;
+        continue;
+      }
+      if (p.warn || p.until > t || a.plan) continue;
+      // The button of a blow is also the one of a guard. Only those who meant to guard get one.
+      if (foe.warn >= t && foe.warn - t <= 13) continue;
+      // Out of a blow he needs a moment to begin his own.
+      if (t < a.ready) continue;
+      const pause = () => (a.ready = t + Math.round(4 + roll() * hand.sees));
+      if (t >= p.cast && d <= own.far - 0.3) {
+        p.input.keys = key.cast;
+        pause();
+      } else if (d <= own.near - 0.6) {
+        p.input.keys = key.slash;
+        pause();
+      }
+    }
+    r.step();
+  }
+  if (r.aborted) return 0;
+  if (r.result!.forfeited) return r.result!.winner ? -300 : 300;
+  return r.result!.score[0] - r.result!.score[1];
+}
+/** The share of a bell curve below so many deviations. */
+const odds = (x: number) => 1 / (1 + Math.exp(-1.702 * x));
+export const distances = [1.7, 4.5, 8.5];
+/** How often the first calling wins at every pair of distances, with the same hands on both sides. */
+export function table(first: Calling, second: Calling, hand: Omit<Hand, 'keeps'>, games: number, play = duel) {
+  return distances.map((mine, i) =>
+    distances.map((theirs, j) => {
+      let sum = 0,
+        squares = 0;
+      for (let k = 0; k < games; k++) {
+        const by = play(
+          [
+            { calling: first, hand: { ...hand, keeps: mine } },
+            { calling: second, hand: { ...hand, keeps: theirs } },
+          ],
+          7919 * (9 * k + 3 * i + j) + 1,
+        );
+        sum += by;
+        squares += by * by;
+      }
+      // From how much and how evenly they win. Counting wins would take many times the matches for the same answer.
+      const mean = sum / games;
+      return odds(mean / Math.sqrt(Math.max(1, squares / games - mean * mean)));
+    }),
+  );
+}
+/** What the first can be sure of when both choose their distance well. Fictitious play is near enough. */
+export function value(m: number[][]) {
+  const n = m.length,
+    rows = Array(n).fill(0),
+    cols = Array(n).fill(0),
+    mine = Array(n).fill(0),
+    theirs = Array(n).fill(0);
+  let r = 0;
+  const rounds = 20000;
+  for (let k = 0; k < rounds; k++) {
+    mine[r]++;
+    for (let j = 0; j < n; j++) cols[j] += m[r][j];
+    const c = cols.indexOf(Math.min(...cols));
+    theirs[c]++;
+    for (let i = 0; i < n; i++) rows[i] += m[i][c];
+    r = rows.indexOf(Math.max(...rows));
+  }
+  return {
+    value: (Math.min(...cols) + Math.max(...rows)) / 2 / rounds,
+    mine: mine.map((x) => x / rounds),
+    theirs: theirs.map((x) => x / rounds),
+  };
+}

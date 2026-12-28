@@ -499,3 +499,24 @@ export function perform(stanceAt, { from = 0, seconds, loop = false }) {
   if (loop) poses.push(show(0));
   return { poses, seconds: frames / FPS, loop, stretch: Math.max(...poses.flatMap(({ legs }) => Object.values(legs))) };
 }
+
+/** Clips that are one movement, as keys over all of it in seconds. `stand` is where whoever makes it stands. */
+export function joined(clips, stand) {
+  const out = {};
+  for (const channel of new Set(clips.flatMap(([, keys]) => Object.keys(keys)))) {
+    let from = 0;
+    out[channel] = [];
+    for (const [seconds, keys] of clips) {
+      const rest = stand[channel] ?? GUARD[channel];
+      for (const [t, value] of keys[channel] ?? [[0, rest], [1, rest]]) {
+        const time = from + t * seconds;
+        const last = out[channel].at(-1);
+        if (!last || time > last[0] + 1e-6) out[channel].push([time, value]);
+      }
+      from += seconds;
+    }
+  }
+  return out;
+}
+/** Keys in shares of a clip, as keys in seconds. */
+export const timed = (keys, seconds) => Object.fromEntries(Object.entries(keys).map(([channel, list]) => [channel, list.map(([t, v]) => [t * seconds, v])]));

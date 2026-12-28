@@ -1,8 +1,9 @@
 import { onRoad } from './animals';
+import { bouts, palm, settles } from './bouts';
 import { PARRY, PLAYER } from '../game/config';
-import { lunge, moves, rush, stride } from './callings';
+import { array, lunge, moves, rush, stride } from './callings';
 import { blowOf, HZ, key, type Frame, type Input, type Pose } from './protocol';
-import { distance, move, origin, toward, type Point } from './shore';
+import { distance, move, offset, origin, toward, type Point } from './shore';
 import { threatened } from './telegraph';
 
 type Action = { seq: number; until: number; anim: string; face: number; expires: number };
@@ -28,6 +29,19 @@ export class LocalMotion {
     this.dashEnd = this.comboEnd = this.previousSlash = 0;
   }
 
+  /** The server's tick by now, as well as the page can tell. */
+  private tick = (f: Frame, now: number) => f.tick + (f.transit ?? 0) + ((now - this.received) * HZ) / 1000;
+  /**
+   * How many ticks of a rush are left, in a match. There it sets off some time after the button. The page has been told when it
+   * lands and where, so it does not wait to hear that it began.
+   */
+  private rushing(f: Frame, self: Pose, now: number) {
+    if (!f.duel || self.calling !== 'fist' || !self.warn || (self.anim !== 'cast' && self.anim !== 'rush') || this.action)
+      return 0;
+    const left = self.warn - this.tick(f, now);
+    return left <= settles.fist ? Math.max(0, left) : 0;
+  }
+
   receive(f: Frame, self: Pose, now: number) {
     const fresh = now - this.received > 500;
     const pending = this.action;
@@ -36,13 +50,21 @@ export class LocalMotion {
       this.position.x = self.x;
       this.position.z = self.z;
     } else {
+      this.received = now;
       if (pending && (pending.seq <= f.ack || pending.expires <= now)) {
         if (leads(pending.anim) && self.anim !== pending.anim) this.dashEnd = 0;
         this.action = undefined;
       }
-      const leading = now < this.dashEnd && (leads(this.action?.anim) || leads(self.anim));
+      const ahead = this.rushing(f, self, now) > 0 || (!!f.duel && self.anim === 'rush' && self.warn > 0),
+        leading = ahead || (now < this.dashEnd && (leads(this.action?.anim) || leads(self.anim)));
       const gap = distance(self, this.position);
-      const weight = gap > (leading ? PLAYER.dashSpeed * PLAYER.dashDuration + 0.5 : 1.25) ? 1 : leading ? 0 : 0.45;
+      const weight = ahead
+        ? 0
+        : gap > (leading ? PLAYER.dashSpeed * PLAYER.dashDuration + 0.5 : 1.25)
+          ? 1
+          : leading
+            ? 0
+            : 0.45;
       this.position.x += (self.x - this.position.x) * weight;
       this.position.z += (self.z - this.position.z) * weight;
     }
@@ -56,7 +78,7 @@ export class LocalMotion {
   press(seq: number, data: Input, now: number, f: Frame, self: Pose, actors: Iterable<Pose>) {
     const { keys, x, z } = data;
     if (!seq || !self.hp || f.dead || now - this.received > 150 || !(keys & (key.slash | key.cast | key.dash))) return;
-    const tick = f.tick + (f.transit ?? 0) + Math.round(((now - this.received) * HZ) / 1000);
+    const tick = Math.round(this.tick(f, now));
     const begin = (anim: string, seconds: number, face = self.face) => {
       this.action = {
         seq,
@@ -97,15 +119,16 @@ export class LocalMotion {
     }
     if (alarm) begin('guard', PARRY.holds, toward(self, alarm));
     else if (self.until <= tick) {
-      if (keys & key.cast && !f.cast && near) {
+      if (keys & key.cast && !f.cast && self.calling === 'seal' && !f.duel)
+        begin('inscribe', array.lasts, near ? toward(self, near) : self.face);
+      else if (keys & key.cast && !f.cast && near) {
         if (self.calling === 'fist') {
           const { face, speed } = lunge(this.position, near, near.kind === 'gate' ? 1.6 : 0);
           begin('rush', rush.lasts, face);
           this.dashEnd = now + rush.travel * 1000;
           this.pace = speed;
         } else begin('cast', 18 / HZ);
-      }
-      else if (keys & key.slash) {
+      } else if (keys & key.slash) {
         const combo = tick < this.comboEnd ? (this.previousSlash % 3) + 1 : 1;
         const lock = near && r <= own.start + (near.kind === 'gate' ? 1.6 : 0);
         begin('slash_' + combo, own.pace[combo - 1], lock && near ? toward(self, near) : self.face);
@@ -117,10 +140,19 @@ export class LocalMotion {
     if (this.action && this.action.expires <= now) this.action = undefined;
     const pose = this.action ? { ...self, anim: this.action.anim, face: this.action.face, until: this.action.until } : self;
     if (now - this.received > 150 || !self.hp || f.dead) return self;
+    const left = this.rushing(f, self, now);
+    if (left) {
+      const end = offset(self, self.face, self.radius - palm),
+        part = Math.min(1, (dt * HZ) / left);
+      this.position.x += (end.x - this.position.x) * part;
+      this.position.z += (end.z - this.position.z) * part;
+      return { ...pose, anim: 'rush' };
+    }
     if (now < this.dashEnd && leads(pose.anim)) {
       move(this.position, Math.sin(pose.face), Math.cos(pose.face), this.pace * dt, f.area, f.winter, f.iceOpen);
     } else if (pose.anim !== 'dash') {
-      const slow = stride(pose.anim);
+      // Whoever is about to strike in a match walks as slowly here as on the server.
+      const slow = f.duel && self.warn > this.tick(f, now) ? bouts[self.calling ?? 'sword'].stride : stride(pose.anim);
       move(
         this.position,
         axes.x,
