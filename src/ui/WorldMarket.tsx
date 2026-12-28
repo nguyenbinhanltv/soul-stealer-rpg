@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   fee,
   feeQuestions,
@@ -14,44 +14,63 @@ import {
   type Offer,
   type SaleView,
 } from '../world/market';
-import { saleRead, type Shelf } from '../world/pages';
+import { firstLook, parseLook, saleRead, type Shelf } from '../world/pages';
 import { lot, stock } from '../world/workshop';
 import { distance, origin } from '../world/shore';
 import { xpText as money } from '../world/progression';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
-import { Pager, useHall } from './WorldCommunity';
+import { Confirm, useAsk } from './parts/Confirm';
+import { Opening } from './parts/Opening';
+import { recall, remember } from './remember';
+import { Pager } from './WorldCommunity';
+import { ParcelQuestion } from './WorldParcel';
 import type { AdventureProps } from './WorldAdventure';
 
 const summary = (o: Offer) =>
   [...o.lines.map((x) => x.n + ' ' + stock[x.good]), o.coins ? money(o.coins) + ' đồng' : ''].filter(Boolean).join(' · ') ||
   'Chưa có';
-export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }: AdventureProps) {
+/** What is typed for a lot belongs to that lot alone. Without it, or once the lot has gone past it, the field offers
+ * the next possible price. */
+type Typed = Record<string, { text: string; revision: number }>;
+/** The server reads no number that begins with a zero. */
+export const digits = (text: string) => text.replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
+export function bidFor(typed: Typed, l: Pick<SaleView, 'id' | 'revision'>, min: number) {
+  const mine = typed[l.id];
+  return mine && (mine.revision === l.revision || +mine.text >= min) ? mine.text : String(min);
+}
+const sorts = { unit: 'Giá đơn vị', price: 'Giá lô', time: 'Sắp hết', count: 'Số lượng' };
+/** The shelf somebody looked at last, on this device. */
+export const lastShelf = () => {
+  const kept = recall('shelf');
+  return kept && parseLook(firstLook, 'sales:' + kept + ':0') ? 'read:sales:' + kept + ':0' : 'read';
+};
+export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open, busy, tab: first }: AdventureProps) {
   const w = h.journey!.wallet!,
     b = h.journey!.bench;
-  const request = useHall(send),
+  const request = (cmd: string) => send('hall:' + cmd),
     latest = useRef(request);
   latest.current = request;
+  useEffect(() => latest.current(lastShelf()), []);
   const asked = useRef<Shelf>(undefined);
   const act = (cmd: string) => {
-    const [op, id] = cmd.split(':');
-    // Once a price is sent, its field offers the next possible one again.
-    if (op === 'bid') raise(({ [id]: sent, ...others }) => others);
-    setConfirm('');
+    sent();
     request('market:' + cmd);
   };
   const market = v?.market,
     d = w.deal ? market?.mine : undefined,
     // An invitation is not in the wallet, so that nobody is held up by one they have not answered.
     offer = !w.deal && market?.mine?.members[1].id === self.id && !market.mine.accepted ? market.mine : undefined;
-  const [tab, set] = useState(w.deal ? 'Trao tay' : 'Đơn thợ'),
+  const [tab, set] = useState(w.deal ? 'Trao tay' : (first ?? 'Đơn thợ')),
     [good, choose] = useState<Good>('ore'),
     [quantity, qty] = useState('1'),
     [price, amount] = useState('10'),
     [gift, pay] = useState('10'),
-    [bids, raise] = useState<Record<string, string>>({}),
-    [format, mode] = useState('buy'),
-    [confirm, setConfirm] = useState('');
+    [bids, raise] = useState<Typed>({}),
+    [format, mode] = useState('buy');
+  const live = frame.area === 'shore' && distance(self, origin) < 14;
+  // Leaving the dock or a changed lot ends what the first tap agreed to, as a fight does.
+  const [confirm, setConfirm, sent] = useAsk(frame, (id) => [live, !!market && stands(id, market)], busy);
   useEffect(() => {
     if (!w.deal && !offer) {
       if (market?.mine) latest.current('read');
@@ -76,7 +95,7 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
         maxLength={max}
         value={value}
         onChange={(e) => {
-          set(e.target.value.replace(/[^0-9]/g, ''));
+          set(digits(e.target.value));
           setConfirm('');
         }}
         onKeyDown={(e) => e.stopPropagation()}
@@ -87,44 +106,39 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
   const names = goods.map((value) => ({ name: stock[value], value, content: stock[value] }));
   const pick = (
     <>
-      <Choice<Good>
-        label="Vật liệu"
-        className="choice--words"
-        options={names}
-        value={good}
-        onChange={(id) => {
-          choose(id);
-          setConfirm('');
-        }}
-      />
-      <p>
-        {stock[good]} · {b ? lot(b, good).free : 0} có thể giao · {b ? lot(b, good).bound : 0} khóa
-      </p>
+      <details className="world-options">
+        <summary>
+          {stock[good]} · {b ? lot(b, good).free : 0} có thể giao · {b ? lot(b, good).bound : 0} khóa
+        </summary>
+        <Choice<Good>
+          label="Vật liệu"
+          className="choice--words"
+          options={names}
+          value={good}
+          onChange={(id) => {
+            choose(id);
+            setConfirm('');
+          }}
+        />
+      </details>
       {field('Số lượng', quantity, qty, 2)}
     </>
   );
-  const agree = (id: string, label: string) =>
+  /** `cost` is what is paid or given up for it. */
+  const agree = (id: string, label: string, cost: string) =>
     confirm === id ? (
-      <div className="world-row">
-        <Button primary onClick={() => act(id)}>
-          Xác nhận · {label}
-        </Button>
-        <Button onClick={() => setConfirm('')}>Quay lại</Button>
-      </div>
+      <Confirm label={'Xác nhận · ' + label} busy={busy} onConfirm={() => act(id)} onCancel={() => setConfirm('')}>
+        <p>{cost}</p>
+      </Confirm>
     ) : (
       <Button onClick={() => setConfirm(id)}>{label}</Button>
     );
+  const spend = (n: number) => 'Trả ' + money(n) + ' đồng, còn ' + money(w.coins - n) + ' đồng.';
+  /** A price that is out of reach says by how much, in the place of its button. */
+  const afford = (n: number, button: ReactNode) =>
+    n > w.coins ? <p className="world-unmet">Thiếu {money(n - w.coins)} đồng</p> : button;
   const mine = d?.members[0].id === self.id ? 0 : 1;
-  const live = frame.area === 'shore' && distance(self, origin) < 14;
-  // A fight, a death, leaving the dock or a changed lot ends what the first tap agreed to.
-  useEffect(() => setConfirm(''), [frame.combat, !!frame.dead, live, !!market && stands(confirm, market)]);
-  if (!v || !market)
-    return (
-      <>
-        <p>Đang mở sổ chợ…</p>
-        <Button onClick={() => request('read')}>Xem lại</Button>
-      </>
-    );
+  if (!v || !market) return <Opening what="sổ chợ" ask={() => request('read')} />;
   const reason =
     marketLock(h, v.linkedAt, v.at) ||
     (frame.dead ? 'Hãy hồi sinh trước' : frame.combat ? 'Hãy thoát giao tranh trước' : '');
@@ -132,6 +146,7 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
   const view = (change: Partial<Shelf>, page = 0) => {
     const next = saleRead(look, asked.current, change, page);
     asked.current = next.asked;
+    remember('shelf', next.asked.good + ':' + next.asked.order);
     setConfirm('');
     request(next.cmd);
   };
@@ -139,7 +154,7 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
   const lotRow = (l: SaleView) => {
     const own = l.seller.id === self.id,
       min = l.bid ? minimum(l) : l.price,
-      bid = bids[l.id] ?? String(min);
+      bid = bidFor(bids, l, min);
     return (
       <div key={l.id} className="world-recipe">
         <p>
@@ -153,17 +168,29 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
           {l.leading ? ' · Đang dẫn' : own && l.bid ? ' · Có người đặt' : ''}
         </p>
         {own
-          ? !l.bid && agree('cancel:' + l.id, 'Hủy tin')
+          ? !l.bid && agree('cancel:' + l.id, 'Hủy tin', 'Hàng về lại kho. Phí đăng không hoàn.')
           : !reason &&
             live &&
             (l.format === 'buy' ? (
-              agree('buy:' + l.id + ':' + l.revision, 'Mua cả lô · ' + money(l.price) + ' đồng')
+              afford(
+                l.price,
+                agree('buy:' + l.id + ':' + l.revision, 'Mua cả lô · ' + money(l.price) + ' đồng', spend(l.price)),
+              )
             ) : (
               <>
-                {field('Giá từ ' + money(min), bid, (text) => raise({ ...bids, [l.id]: text }))}
+                {field('Giá từ ' + money(min), bid, (text) =>
+                  raise({ ...bids, [l.id]: { text, revision: l.revision } }),
+                )}
                 {+bid >= min &&
                   +bid <= 1000000 &&
-                  agree(['bid', l.id, l.revision, +bid].join(':'), 'Đặt ' + money(+bid) + ' đồng')}
+                  afford(
+                    +bid - (l.leading ? l.price : 0),
+                    agree(
+                      ['bid', l.id, l.revision, +bid].join(':'),
+                      'Đặt ' + money(+bid) + ' đồng',
+                      'Giữ ' + money(+bid) + ' đồng tới khi hết giờ. Ai trả cao hơn thì bạn được hoàn đủ.',
+                    ),
+                  )}
               </>
             ))}
       </div>
@@ -185,14 +212,14 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
           setConfirm('');
         }}
       />
-      {reason && <p>{reason}</p>}
+      {reason && <p className="world-unmet">{reason}</p>}
       {offer && (
         <>
           <p>
             {offer.members[0].name} mời trao đổi · Còn {Math.max(0, Math.ceil((offer.expires - v.at) / 1000))} giây
           </p>
           <div className="world-row">
-            <Button primary onClick={() => act('trade:accept:' + offer.id + ':' + offer.revision)}>
+            <Button primary disabled={busy} onClick={() => act('trade:accept:' + offer.id + ':' + offer.revision)}>
               Nhận lời trao đổi
             </Button>
             <Button onClick={() => act('trade:cancel:' + offer.id)}>Từ chối</Button>
@@ -201,6 +228,7 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
       )}
       {!live && (
         <div className="world-row">
+          <p className="world-unmet">Mua bán tại Bến Đèn.</p>
           <Button onClick={() => track(frame.area === 'shore' ? 'dock' : 'ferry')}>Chỉ đường về bến</Button>
         </div>
       )}
@@ -218,17 +246,17 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
               <div className="world-row">
                 <Button onClick={() => open('professions')}>Tìm điểm thu</Button>
                 {w.job.nodes.length === 3 && (
-                  <Button primary onClick={() => act('deliver')}>
+                  <Button primary disabled={busy} onClick={() => act('deliver')}>
                     Giao đơn · 50 đồng
                   </Button>
                 )}
-                {agree('drop', 'Trả đơn')}
+                {agree('drop', 'Trả đơn', 'Nguyên liệu về lại kho. Đơn sau phải thu từ đầu.')}
               </div>
             </>
           ) : (
             !reason &&
             live && (
-              <Button primary onClick={() => act('order')}>
+              <Button primary disabled={busy} onClick={() => act('order')}>
                 Nhận đơn thợ
               </Button>
             )
@@ -257,9 +285,13 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
             sale >= 2 &&
             sale <= 1000000 &&
             +quantity > 0 &&
-            agree(
-              ['sell', format, good, quantity, price].join(':'),
-              'Đăng ' + quantity + ' ' + stock[good] + ' · ' + money(sale) + ' đồng',
+            afford(
+              2,
+              agree(
+                ['sell', format, good, quantity, price].join(':'),
+                'Đăng ' + quantity + ' ' + stock[good] + ' · ' + money(sale) + ' đồng',
+                'Giữ hàng 24 giờ. ' + spend(2),
+              ),
             )}
         </>
       )}
@@ -271,28 +303,37 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
       )}
       {tab === 'Mua' && (
         <>
-          <Choice
-            label="Lọc lô"
-            className="choice--words"
-            value={look.good as string}
-            onChange={(good) => view({ good: good as Shelf['good'] })}
-            options={[{ name: 'Tất cả', value: 'all', content: 'Tất cả' }, ...names]}
-          />
-          <Choice
-            label="Sắp xếp"
-            className="choice--words"
-            value={look.order as string}
-            onChange={(order) => view({ order: order as Shelf['order'] })}
-            options={['Giá đơn vị', 'Giá lô', 'Sắp hết', 'Số lượng'].map((name, i) => ({
-              value: ['unit', 'price', 'time', 'count'][i],
-              name,
-              content: name,
-            }))}
-          />
+          <details className="world-options">
+            <summary>
+              {[
+                look.good === 'all' ? 'Tất cả' : stock[look.good],
+                sorts[look.order],
+                money(market.salePage.total) + ' lô đang bán',
+              ].join(' · ')}
+            </summary>
+            <Choice
+              label="Lọc lô"
+              className="choice--words"
+              value={look.good as string}
+              onChange={(good) => view({ good: good as Shelf['good'] })}
+              options={[{ name: 'Tất cả', value: 'all', content: 'Tất cả' }, ...names]}
+            />
+            <Choice
+              label="Sắp xếp"
+              className="choice--words"
+              value={look.order as string}
+              onChange={(order) => view({ order: order as Shelf['order'] })}
+              options={Object.entries(sorts).map(([value, name]) => ({ value, name, content: name }))}
+            />
+          </details>
           {market.led.length > 0 && <p className="settings__label">Đang dẫn giá</p>}
           {market.led.map(lotRow)}
-          <p className="settings__label">{market.salePage.total} lô đang bán</p>
-          {!market.sales.length && <p>Chưa có lô phù hợp.</p>}
+          {!market.sales.length && (
+            <>
+              <p>Chưa có lô nào {look.good === 'all' ? 'đang bán' : 'loại này'}.</p>
+              {look.good !== 'all' && <Button onClick={() => view({ good: 'all' })}>Xem tất cả</Button>}
+            </>
+          )}
           {market.sales.map(lotRow)}
           <Pager at={market.salePage} go={(page) => view({}, page)} />
         </>
@@ -303,21 +344,22 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
             <p className="settings__label">
               {d.members[1 - mine].name} · Lượt {d.revision} · {Math.max(0, Math.ceil((d.expires - v.at) / 1000))} giây
             </p>
-            <p>Bạn đưa　{summary(d.gifts[mine])}</p>
-            <p>Bạn nhận　{summary(d.gifts[1 - mine])}</p>
+            <p>Bạn đưa · {summary(d.gifts[mine])}</p>
+            <p>Bạn nhận · {summary(d.gifts[1 - mine])}</p>
             {!d.accepted ? (
               <p>Chờ nhận lời.</p>
             ) : (
               <>
                 <p>
-                  Phí của bạn · {d.gifts[1 - mine].coins ? fee(d.gifts[1 - mine].coins) : d.gifts[mine].coins ? 0 : 1} đồng ·
+                  Phí của bạn ·{' '}
+                  {money(d.gifts[1 - mine].coins ? fee(d.gifts[1 - mine].coins) : d.gifts[mine].coins ? 0 : 1)} đồng ·
                   Kho vật liệu không giới hạn ô
                 </p>
                 {d.locked.every(Boolean) ? (
                   d.approved[mine] ? (
                     <p>Chờ đối phương chốt.</p>
                   ) : (
-                    <Button primary onClick={() => trade('finish')}>
+                    <Button primary disabled={busy} onClick={() => trade('finish')}>
                       Chốt trao đổi
                     </Button>
                   )
@@ -325,7 +367,7 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
                   <>
                     <div className="world-row">
                       {!d.locked[mine] && (
-                        <Button primary onClick={() => trade('lock')}>
+                        <Button primary disabled={busy} onClick={() => trade('lock')}>
                           Khóa đề nghị
                         </Button>
                       )}
@@ -333,9 +375,13 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
                     </div>
                     <p>Thay đổi sẽ bỏ khóa cả hai bên. Hết 90 giây hoặc rời bến sẽ hoàn lại tài sản.</p>
                     {pick}
-                    <Button onClick={() => trade('add', ':' + good + ':' + quantity)}>Giữ vật</Button>
+                    <Button disabled={busy} onClick={() => trade('add', ':' + good + ':' + quantity)}>
+                      Giữ vật
+                    </Button>
                     {field('Số đồng đưa', gift, pay)}
-                    <Button onClick={() => trade('pay', ':' + +gift)}>Giữ đồng</Button>
+                    <Button disabled={busy} onClick={() => trade('pay', ':' + +gift)}>
+                      Giữ đồng
+                    </Button>
                   </>
                 )}
               </>
@@ -345,9 +391,10 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
         ) : (
           <>
             <p>Đứng cách nhau tối đa 5 m tại Bến Đèn. Mỗi bên đưa tối đa 6 loại hàng. Chỉ một bên được đưa đồng.</p>
+            {!market.members.length && <p>Chưa có ai đủ gần để trao đổi.</p>}
             {market.members.map((p) => (
               <Button key={p.id} onClick={() => act('trade:start:' + p.id)}>
-                Trao đổi · {p.name} 〈{p.id.slice(0, 4)}〉
+                Trao đổi · {p.name} · {p.id.slice(0, 4)}
               </Button>
             ))}
           </>
@@ -364,23 +411,25 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
                 {w.cosmetics.includes(i) ? (
                   <Button onClick={() => act((worn ? 'hide:' : 'show:') + i)}>{(worn ? 'Cất ' : 'Dùng ') + name}</Button>
                 ) : (
-                  agree('style:' + i, name + ' · ' + cost + ' đồng')
+                  afford(cost, agree('style:' + i, name + ' · ' + money(cost) + ' đồng', spend(cost)))
                 )}
               </div>
             );
           })}
           <p className="settings__label">Biên nhận gần đây</p>
+          {!w.history.length && <p>Chưa có giao dịch nào.</p>}
           {w.history.map((r, i) => (
             <div key={i} className="world-recipe">
               <p>
-                {new Date(r.at).toLocaleDateString('vi-VN')} · {r.note} 〈{r.id.slice(0, 8)}〉
+                {new Date(r.at).toLocaleDateString('vi-VN')} · {r.note.replace(/\d{4,}/g, (n) => money(+n))} ·{' '}
+                {r.id.slice(0, 8)}
               </p>
               {r.charge &&
                 (r.review ? (
                   <p>{{ open: 'Chờ đối chiếu', closed: 'Đã đối chiếu', refunded: 'Đã hoàn phí' }[r.review]}</p>
                 ) : confirm === r.charge.id ? (
                   <>
-                    <p>Chọn lý do để gửi yêu cầu kiểm tra phí {r.charge.amount} đồng.</p>
+                    <p>Chọn lý do để gửi yêu cầu kiểm tra phí {money(r.charge.amount)} đồng.</p>
                     {feeQuestions.map((text, n) => (
                       <Button
                         key={n}
@@ -395,14 +444,24 @@ export function WorldMarket({ hero: h, frame, self, hall: v, send, track, open }
                     <Button onClick={() => setConfirm('')}>Quay lại</Button>
                   </>
                 ) : (
-                  <Button onClick={() => setConfirm(r.charge!.id)}>Kiểm tra phí 〈{r.charge.id.slice(0, 6)}〉</Button>
+                  <Button onClick={() => setConfirm(r.charge!.id)}>Kiểm tra phí · {r.charge.id.slice(0, 6)}</Button>
                 ))}
+              <ParcelQuestion
+                entry={r}
+                lost={!!market.asked && !market.asked.includes(r.id)}
+                asked={confirm === 'parcel:' + r.id}
+                busy={busy}
+                ask={(on) => setConfirm(on ? 'parcel:' + r.id : '')}
+                send={(cmd) => (sent(), request(cmd))}
+              />
             </div>
           ))}
           {market.audit && (
             <p>
-              Phát {market.audit.issued} · Phí {market.audit.fees} · Ví {market.audit.available} · Giữ {market.audit.held} ·
-              Hoàn {market.audit.refunds} · Lệch {market.audit.difference}
+              Phát {money(market.audit.issued)} · Phí {money(market.audit.fees)} · Ví {money(market.audit.available)} ·
+              Giữ {money(market.audit.held)} · Hoàn {money(market.audit.refunds)} · Lệch{' '}
+              {money(market.audit.difference)}
+              {market.audit.at && ' · Lúc ' + new Date(market.audit.at).toLocaleTimeString('vi-VN')}
             </p>
           )}
         </>

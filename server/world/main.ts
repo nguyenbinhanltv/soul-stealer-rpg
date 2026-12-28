@@ -58,7 +58,7 @@ async function gateway() {
       res.statusCode = status;
       res.end(JSON.stringify(value));
     };
-    if (req.url === '/healthz') return reply({ ready: !ending }, ending ? 503 : 200);
+    if (req.url === '/healthz') return reply({ ready: !ending, books: store.books.health() }, ending ? 503 : 200);
     const ready = !ending && game.ready;
     if (req.url === '/readyz') return reply({ ready }, ready ? 200 : 503);
     if (req.url === '/metrics') {
@@ -85,6 +85,7 @@ async function gateway() {
         pending: store.pending,
         oldestMs: store.pending ? Math.max(0, Date.now() - store.oldest) : 0,
         accepting: game.ready,
+        books: store.books.health(),
         rss: process.memoryUsage.rss() + ready.reduce((sum, r) => sum + (r.stats?.rss ?? 0), 0),
       });
     }
