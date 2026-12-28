@@ -10,6 +10,7 @@ import { key, neutral, type Effect, type Reply } from '../world/protocol';
 import { distance, pt, type Point } from '../world/shore';
 import { Soundscape } from '../audio/Soundscape';
 import type { Cue } from '../audio/cues';
+import { worldCue } from '../audio/worldCues';
 import { profile } from '../world/progression';
 import { level } from '../world/build';
 import type { Calling } from '../world/callings';
@@ -260,31 +261,7 @@ export class WorldApp {
       if (d > 12 || (e.remote && e.type === 'soul')) continue;
       // A circle is heard when it goes off. What it goes on burning is only seen.
       if (e.type === 'pulse' && !e.chained) continue;
-      const seal = e.by === 'seal';
-      const sound: Cue['sound'] =
-        e.type === 'parry'
-          ? preview && e.evaded ? 'dodge' : 'catch'
-          : e.type === 'swing'
-            ? 'slash'
-            : e.type === 'hit'
-              ? e.hurt && !e.remote
-                ? 'hurt'
-                : 'cut'
-              : e.type === 'heal'
-                ? 'gain'
-                : e.type === 'soul'
-                  ? 'soul'
-                  : e.type === 'dash' || e.type === 'rush'
-                    ? 'dash'
-                    : e.type === 'cast'
-                      ? seal
-                        ? 'slash'
-                        : 'volley'
-                      : e.type === 'death' || e.type === 'fade'
-                        ? 'ash'
-                        : e.type === 'fall' || e.type === 'palm' || (e.type === 'pulse' && e.family !== 'pierce')
-                          ? 'cleave'
-                          : 'bolt';
+      const { sound, rate } = worldCue(e, preview);
       if (seen.has(sound)) continue;
       seen.add(sound);
       this.sound.effect(
@@ -292,8 +269,7 @@ export class WorldApp {
           sound,
           x: e.x,
           gain: local ? 1 : Math.max(0.12, 0.64 - d * 0.05) * (e.remote ? 0.34 * others : 1),
-          // A brush is lighter than a blade, and slower where it draws a whole circle.
-          rate: e.type === 'parry' && sound === 'catch' ? (e.amount ? 2.55 : 2.05) : seal && e.type === 'swing' ? 1.45 : seal && e.type === 'cast' ? 0.72 : 1,
+          rate,
         },
         self.x,
         winter ? 'winter' : 'spring',

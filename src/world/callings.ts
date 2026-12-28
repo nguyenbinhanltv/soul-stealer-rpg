@@ -3,6 +3,7 @@ import type { Family, Hero, Preset } from './build';
 import { enabled } from './journey';
 import type { Art, Loadout } from './arts';
 import type { Bench } from './workshop';
+import { frameData, second, secondsOf } from './moves';
 import { requireRule } from './rules';
 import { distance, toward, type Point } from './shore';
 
@@ -37,6 +38,7 @@ export const craftsmen = {
     price: 'Mỏng, yếu khi địch không vào trận.',
   },
 } as const satisfies Record<Calling, { name: string; way: Way; health: number; poise: number; line: string; price: string }>;
+const rests = (c: Calling) => secondsOf(second[c].cooldown);
 const blade = {
   /** Metres of a normal blow, of a third one thrust or swept wider, and from where on it starts by itself. */
   reach: 3,
@@ -45,23 +47,22 @@ const blade = {
   start: SLASH.triggerRange + 0.5,
   /** How hard the blows of the chain are. */
   force: 1,
-  /** Seconds of the three blows. */
-  pace: SLASH.duration as readonly number[],
-  /** Metres to the nearest enemy for the second button, and seconds until it is ready again. */
+  /** Metres to the nearest enemy for the second button, and seconds until it is ready again. How long the blows take and when
+   * they land is in moves.ts. */
   cast: 17,
-  rest: 3.5,
+  rest: rests('sword'),
   /** Automatic hunting steps up to `hold` metres and uses the second button within `far`. */
   hold: 2.05,
   far: 13,
 };
 export const moves: Record<Calling, typeof blade> = {
   sword: blade,
-  fist: { ...blade, reach: 2.4, thrust: 3.2, wide: 2.6, start: 2.2, pace: [0.36, 0.36, 0.5], cast: 6.3, hold: 1.7, far: 6 },
+  fist: { ...blade, reach: 2.4, thrust: 3.2, wide: 2.6, start: 2.2, cast: 6.3, rest: rests('fist'), hold: 1.7, far: 6 },
   // One enemy at a time and a little less each, from where few of them reach him.
-  seal: { ...blade, reach: 7, thrust: 8.5, wide: 7, start: 6.8, force: 0.8, cast: 10, rest: 8, hold: 5.5, far: 9 },
+  seal: { ...blade, reach: 7, thrust: 8.5, wide: 7, start: 6.8, force: 0.8, cast: 10, rest: rests('seal'), hold: 5.5, far: 9 },
 };
-/** Song Kình: up to 5 m to an enemy, then one blow of each system. Seconds from the start. */
-export const rush = { length: 5, gap: 1.3, travel: 0.2, lands: [0.2, 0.36], lasts: 0.5 } as const;
+/** Song Kình: up to 5 m to an enemy in `travel` seconds, then one blow of each system. */
+export const rush = { length: 5, gap: 1.3, travel: secondsOf(frameData.fist.rush.startup) } as const;
 /** Where a rush goes and how fast, the same on both sides. It stops in front of the enemy, `body` metres thick. */
 export const lunge = (from: Point, to: Point, body = 0) => ({
   face: toward(from, to),
@@ -72,7 +73,16 @@ export const stroke = { half: 0.8, burst: 2.4, broad: 2.6 } as const;
 /** Bày Trận: a circle on the ground that goes off once and then burns whoever stands in it every second. An enemy coming
  * for him gets it `before` metres in front of him, where it will end up. `opening` and `whole` are what the first beat and
  * all of them do, against one use of a sword's second button. Next to a mark there are more beats for the same sum. */
-export const array = { radius: 3, before: 3.4, ahead: 5, first: 0.4, opening: 1.15, whole: 2.8, beats: 8, warded: 12, lasts: 0.5 } as const;
+export const array = {
+  radius: 3,
+  before: 3.4,
+  ahead: 5,
+  first: secondsOf(frameData.seal.inscribe.startup),
+  opening: 1.15,
+  whole: 2.8,
+  beats: 8,
+  warded: 12,
+} as const;
 /** How fast somebody walks while striking. */
 export const stride = (anim: string) => (anim.startsWith('slash') || anim === 'rush' || anim === 'inscribe' ? 0.65 : 1);
 

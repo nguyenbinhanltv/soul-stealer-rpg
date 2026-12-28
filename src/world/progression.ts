@@ -101,12 +101,39 @@ export function progression(xp: number, passed: number) {
 export function profile(h: Hero) {
   return h.journey?.active ? progression(h.xp, h.journey.book.passed) : undefined;
 }
+
+/** What each realm is worth for good, in percent of power and of health: nothing at the first, then the same step every
+ * time and for every calling. This is the only table. The blows, the page and the comparison all read it. */
+export const weights = realms.map((_, rank) => ({ power: rank, health: rank * 1.5 }));
+export type Weight = (typeof weights)[number];
+export const hasStature = (h: Hero) => !!h.journey?.active && h.journey.features.includes('stature');
+/** Of the realm that was entered. A closed door holds it back, however much tu vi waits behind it. */
+export const weight = (h: Hero): Weight => weights[hasStature(h) ? profile(h)!.rank : 0];
+/** How much of that power the guardians of a dungeon answer with health of their own, so that a run pays per hour what it
+ * paid before. Not all of it, because the second button is no stronger for a realm. Set with
+ * scripts/verify/world-dungeons.mjs. */
+export const answered = 0.8;
+/** The realm that comes next. Behind a closed door it is the one that the tu vi already there leads to, which may be further
+ * than one step. Nothing after the last. */
+export function ahead(h: Hero): Weight | undefined {
+  const { rank, waiting } = profile(h)!;
+  return weights[waiting ? progression(h.xp, h.journey!.book.passed + 1).rank : rank + 1];
+}
+const percent = (n: number) => '+' + n.toLocaleString('vi-VN') + '%';
+/** What the way from one realm to another gives, in one short line. */
+export const gift = (to: Weight, from = weights[0]) =>
+  percent(to.power - from.power) + ' lực, ' + percent(to.health - from.health) + ' HP tối đa';
+/** The same for a hero who has just moved up, or nothing while the realm stays or weighs nothing. */
+function given(from: Weight, h: Hero) {
+  const to = weight(h);
+  return to.power > from.power ? ' · ' + gift(to, from) : '';
+}
 /** What to say when tu vi alone has carried somebody over a mark. A door says so by itself. */
 export function reached(before: Hero | undefined, after: Hero) {
   const from = before && profile(before),
     to = profile(after);
   if (!from || !to || from.title === to.title || before.journey!.book.passed !== after.journey!.book.passed) return '';
-  return 'Đã tới ' + to.title;
+  return 'Đã tới ' + to.title + given(weight(before), after);
 }
 
 export function proof(book: RealmBook, id: Door, step: number, method: Method, place?: string) {
@@ -140,11 +167,12 @@ export function confirmDoor(h: Hero, id: string, now: number) {
   const d = doors[b.passed];
   requireRule(d && d.id === id, 'Hãy xem lại cửa đang luyện');
   requireRule(h.xp >= d.xp, 'Chưa đủ tu vi');
-  const t = b.trials[d.id];
+  const t = b.trials[d.id],
+    old = weight(h);
   requireRule(t.steps.length === d.hints.length, 'Hãy hoàn thành bài ' + d.name);
   t.at = now;
   t.set = h.active;
   b.passed++;
   const current = progression(h.xp, b.passed);
-  return 'Đã vào ' + current.name + ' · Giữ đủ ' + xpText(h.xp) + ' tu vi';
+  return 'Đã vào ' + current.name + ' · Giữ đủ ' + xpText(h.xp) + ' tu vi' + given(old, h);
 }

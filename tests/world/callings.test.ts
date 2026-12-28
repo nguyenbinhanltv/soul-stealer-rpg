@@ -8,8 +8,9 @@ import { shelvedBy, usedBy } from '../../src/world/workshop';
 import { equip } from '../../src/world/zone';
 import { player } from '../../src/world/hits';
 
+// What a realm is worth is measured in stature.test.ts. Here only the calling changes a number.
 const day = 24 * 60 * 60 * 1000,
-  all = [...features],
+  all = features.filter((f) => f !== 'stature'),
   without = all.filter((f) => f !== 'classes');
 function veteran(flags: Feature[] = all, xp = 20315) {
   const h = freshHero('Bạch');

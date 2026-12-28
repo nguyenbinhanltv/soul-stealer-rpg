@@ -4,7 +4,7 @@
   display: none;
 }
 
-@media (max-width: 900px), (max-height: 560px) {
+@media (--small) {
   .ui {
     --thumb: 72px;
     --thumb-gap: 8px;
@@ -180,12 +180,9 @@
   .menu__title {
     font-size: 40px;
   }
-  .button {
-    font-size: 21px;
-  }
   .button--primary {
     min-height: 48px;
-    font-size: 24px;
+    font-size: var(--type-7);
   }
   .menu__actions {
     gap: 0;
@@ -201,7 +198,7 @@
   }
   .controls {
     row-gap: 4px;
-    font-size: 13px;
+    font-size: var(--type-2);
   }
 }
 

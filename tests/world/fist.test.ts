@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { writeFileSync } from 'node:fs';
-import { changeCalling, moves, rush } from '../../src/world/callings';
+import { changeCalling, rush } from '../../src/world/callings';
+import { combos, frameData } from '../../src/world/moves';
 import type { Hero } from '../../src/world/build';
 import { player } from '../../src/world/hits';
 import { LocalMotion } from '../../src/world/prediction';
@@ -25,7 +26,7 @@ it('strikes within 2.4 metres and at its own pace', () => {
     p.face = 0;
     tick(key.slash);
     expect(p.anim).toBe('slash_1');
-    expect(p.until - 1).toBe(Math.round(moves[calling].pace[0] * HZ));
+    expect(p.until - 1).toBe(combos[calling][0].total);
     p.attackFace = 0;
     for (let i = 0; i < 20; i++) tick();
     expect(mobs[0].hp < mobs[0].max, calling + ' ' + d).toBe(lands);
@@ -46,9 +47,10 @@ it('rushes five metres and lands one blow of each system', () => {
   }
   expect(distance(from, p)).toBeCloseTo(4.9, 1);
   // Phá, then Trảm with its half more on a husk.
+  const [first, second] = frameData.fist.rush.marks.hits;
   expect(hits).toEqual([
-    [rush.lands[0] * HZ, 34],
-    [Math.round(rush.lands[1] * HZ), 30],
+    [first, 34],
+    [second, 30],
   ]);
   expect(Object.keys(mobs[0].credit)).toEqual(['me']);
   expect(mobs[0].credit.me.family).toBe('crush');

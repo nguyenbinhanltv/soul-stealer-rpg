@@ -10,6 +10,10 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.icon--brushed {
+  fill: currentColor;
+  stroke: none;
+}
 
 .lozenge {
   display: inline-block;
@@ -31,7 +35,7 @@
   background: rgb(var(--ink) / 0.4);
   color: var(--text);
   font-family: var(--body);
-  font-size: 12px;
+  font-size: var(--type-1);
   font-weight: 400;
   line-height: 1.4;
   text-align: center;
@@ -47,10 +51,10 @@
   gap: 14px;
   min-height: 44px;
   color: var(--text-soft);
-  font-size: 24px;
+  font-size: var(--type-6);
   line-height: 1.2;
   text-align: left;
-  transition: color 160ms;
+  transition: color var(--pace-quick);
 }
 .button::after {
   position: absolute;
@@ -64,8 +68,8 @@
   transform: scaleX(0.4);
   transform-origin: left;
   transition:
-    opacity 160ms,
-    transform 260ms var(--ease-out);
+    opacity var(--pace-quick),
+    transform var(--pace-move) var(--ease-out);
 }
 .button:hover,
 .button:is(:focus-visible, :where([data-pad]) :focus) {
@@ -83,11 +87,11 @@
  */
 .button--primary {
   --cut: 18px;
-  z-index: 0;
+  z-index: var(--layer-base);
   min-height: 56px;
   padding: 0 40px 3px 24px;
   color: rgb(var(--ink));
-  font-size: 28px;
+  font-size: var(--type-8);
   text-shadow: none;
 }
 .button--primary:hover,
@@ -97,17 +101,17 @@
 .button--primary::before,
 .button--primary::after {
   position: absolute;
-  z-index: -1;
+  z-index: var(--layer-shade);
   inset: 0;
   height: auto;
   background: rgb(var(--paper));
   clip-path: polygon(0 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%);
   opacity: 1;
   transform: none;
-  transition: background 160ms;
+  transition: background var(--pace-quick);
 }
 .button--primary:hover::after {
-  background: rgb(255 253 248);
+  background: rgb(var(--bright));
 }
 .button--primary:active::after {
   background: rgb(var(--paper) / 0.8);
@@ -122,7 +126,7 @@
 }
 .button--primary:is(:focus-visible, :where([data-pad]) :focus)::before {
   --cut: 20px;
-  z-index: -2;
+  z-index: var(--layer-under);
   inset: -4px -6px -4px -4px;
   background: rgb(var(--ink));
   content: '';
@@ -152,7 +156,7 @@
 .choice__option {
   position: relative;
   color: var(--text-faint);
-  transition: color 160ms;
+  transition: color var(--pace-quick);
 }
 .choice__option:hover,
 .choice__option[aria-pressed='true'] {
@@ -169,7 +173,7 @@
   background: currentColor;
   content: '';
   transform: scaleX(0);
-  transition: transform 260ms var(--ease-out);
+  transition: transform var(--pace-move) var(--ease-out);
 }
 .choice__option[aria-pressed='true']::after,
 .tool[aria-pressed='true']::after {
@@ -182,7 +186,7 @@
 }
 .choice--words .choice__option {
   min-height: 36px;
-  padding: 0 10px;
+  padding: 0 var(--space-5);
 }
 .choice--words .choice__option::after {
   right: 10px;
@@ -228,7 +232,7 @@
 }
 .meter__fill {
   /* The store updates twelve times a second; this fills in between. */
-  transition: transform 100ms linear;
+  transition: transform var(--pace-tick) linear;
 }
 .meter__trail {
   background: rgb(var(--paper) / 0.45);
@@ -245,13 +249,13 @@
 
 .controls {
   display: grid;
-  gap: 8px;
+  gap: var(--space-4);
 }
 .controls__row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: var(--space-9);
   min-height: 24px;
 }
 .controls dt {
@@ -262,17 +266,17 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 6px 8px;
+  gap: var(--space-3) var(--space-4);
   color: var(--text);
   text-align: right;
 }
 .controls__keys {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-2);
 }
 .controls__or {
-  margin-right: 4px;
+  margin-right: var(--space-2);
   color: var(--text-faint);
-  font-size: 12px;
+  font-size: var(--type-1);
 }

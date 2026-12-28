@@ -18,6 +18,10 @@ const { values } = parseArgs({
     sizes: { type: 'string', default: '1,2,4' },
     log: { type: 'string', default: 'balance' },
     routes: { type: 'string', default: 'paired' },
+    // Switches of WORLD_FEATURES for every hero of the routes. Doors open as soon as their tu vi are there.
+    features: { type: 'string', default: '' },
+    // Tu vi with which every hero of the routes begins.
+    from: { type: 'string', default: '0' },
   },
 });
 assert(['paired', 'roam', 'trails'].includes(values.routes));
@@ -51,12 +55,18 @@ const [
   { places, origin, camps, distance, offset },
   { nextRecipe, hunt },
   { unlock, features, wantsField, applyField },
-  { profile },
+  { profile, progression, doors },
   { storyGoal, storyLoot },
   { echoLoot },
   { artLoot },
   { moves },
 ] = modules;
+// A journey gives no strength, except by the realms. Those are measured with --features.
+const journeys = features.filter((f) => f !== 'stature');
+const chosen = values.features.split(',').filter(Boolean);
+assert(chosen.every((f) => features.includes(f)), 'Unknown feature');
+assert(!chosen.length || !(values.goals || values.classes), '--features is for the routes alone');
+assert(values.from === '0' || chosen.length, '--from needs --features');
 function dice(seed) {
   let state = seed;
   return () => (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 2 ** 32;
@@ -270,7 +280,14 @@ function run(route, size, seconds = tripSeconds, expanded = false, calling) {
           ? [6, 7, 8]
           : [0, 1, 5, 6, 7, 8];
   const heroes = Array.from({ length: size }, (_, index) => freshHero('Test ' + index));
-  if (expanded) for (const h of heroes) unlock(h, [...features], 0);
+  if (expanded || chosen.length) for (const h of heroes) unlock(h, expanded ? journeys : chosen, 0);
+  if (chosen.length)
+    for (const h of heroes) {
+      h.xp = Number(values.from);
+      h.journey.book.passed = doors.filter((d) => h.xp >= d.xp).length;
+    }
+  // Seconds of the whole campaign until each realm, whether or not it is worth anything.
+  const climbs = heroes.map(() => [0]);
   const rows = [];
   for (let trip = 1; trip <= (values.goals ? 1 : trips); trip++) {
     const z = new Zone('shore', route + '/' + trip, !!values.preview);
@@ -376,6 +393,9 @@ function run(route, size, seconds = tripSeconds, expanded = false, calling) {
             row.mobs++;
             if (values.breakdown) row.kills[phase]++;
           } else if (reward.kind === 'gate' || reward.kind === 'late') row[reward.kind]++;
+          if (chosen.length) hero.journey.book.passed = doors.filter((d) => hero.xp >= d.xp).length;
+          for (const climb = climbs[row.index]; climb.length <= progression(hero.xp, doors.length).rank; )
+            climb.push(round((trip - 1) * seconds + z.t / HZ));
           equip(p, hero);
           if (!hero.owned.includes('link') && hero.xp >= 180 && hero.ash >= 36 && hero.rootKnown)
             row.linkReady ??= round(z.t / HZ);
@@ -404,7 +424,7 @@ function run(route, size, seconds = tripSeconds, expanded = false, calling) {
         const copy = structuredClone(hero);
         unlock(copy, [], 0);
         assert.equal(profile(copy), undefined);
-        unlock(copy, [...features], 0);
+        unlock(copy, journeys, 0);
         assert.equal(profile(copy).title, reached.title);
         assert.equal(storyGoal(copy)?.text, next);
         assert.deepEqual(copy.owned, hero.owned);
@@ -419,6 +439,7 @@ function run(route, size, seconds = tripSeconds, expanded = false, calling) {
     }
     if (trip % 10 === 0) console.log('completed', route, size, trip);
   }
+  for (const row of rows) row.climb = climbs[row.index];
   return rows;
 }
 
@@ -465,6 +486,9 @@ function report(rows) {
     missedReturn: rows.filter((r) => !r.home).length,
     day7: pick('after', 14),
     day30: pick('after', 60),
+    ...(!values.classes && {
+      realmsAt: [1, 2, 3, 4].map((rank) => median(rows.filter((r) => r.trip === 1).map((r) => r.climb[rank]).filter(Number.isFinite))),
+    }),
   };
 }
 const gap = (a, b) => (Math.min(a, b) > 0 ? round((Math.abs(a - b) * 100) / Math.min(a, b)) : null);

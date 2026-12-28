@@ -2,6 +2,7 @@ import { applied, syncBench } from './workshop';
 import type { Journey } from './journey';
 import { requireRule } from './rules';
 import { craftOf, type Calling, type Shelf } from './callings';
+import { hasStature, weight } from './progression';
 export { requireRule, RuleError } from './rules';
 import { resolveBuild, starter, type Build, type Skill } from '../game/schoolBuild';
 
@@ -103,18 +104,72 @@ const baseStats = resolveBuild(starter());
 export const current = (h: Hero) => h.presets[h.active];
 /** Either sword can unlock split targeting for the equipped pair. */
 export const canSpread = (h: Hero) => current(h).pair.some((family) => h.mastery[family] >= 240);
-export function resolveHero(h: Hero) {
-  const p = current(h);
+/** Everything that makes a fighter stronger for good, in the order in which it is added up: first what gives points, then
+ * what gives a share of them. Whatever comes later, a soul or a relic, gets its place here and is then counted, shown and
+ * held by the ceiling like the others. */
+export const sources = ['weapon', 'charm', 'skills', 'line', 'forge', 'realm'] as const;
+export type Source = (typeof sources)[number];
+/** One number for strength: a new fighter of any calling is 1,000. */
+export const might = (health: number, max: number, power: number) => Math.round(1000 * (max / health) * (power / 100));
+/** What all sources together may come to. Another one has to take from those that are there. */
+export const ceiling = 2000;
+const hundredths = (n: number) => Math.round(n * 100) / 100;
+/** The numbers of a fight as they would be with only some of the sources. `plain` is the power without the realm's share,
+ * and is the power itself while 'stature' is off. */
+export function resolveFrom(h: Hero, counted: readonly Source[]) {
+  const p = current(h),
+    on = hasStature(h);
+  const has = (source: Source) => counted.includes(source);
   const skills: Skill[] = [];
   if (h.rootKnown) skills.push(p.root);
   if (h.owned.includes('link')) skills.push(p.root === 'focus' ? 'riposte' : 'flow');
   if (h.owned.includes('anchor')) skills.push(p.third ? (p.root === 'focus' ? 'pursuit' : 'focus') : 'anchor');
-  const stats = resolveBuild({ ...starter(), weapon: p.weapon, charm: p.charm, skills });
+  const stats = resolveBuild({
+    ...starter(),
+    ...(has('weapon') && { weapon: p.weapon }),
+    ...(has('charm') && { charm: p.charm }),
+    ...(has('skills') && { skills }),
+  });
   const gear = applied(h);
   const craft = craftOf(h);
-  const power = stats.power * (1 + gear.weapon * 0.005);
-  const max = Math.round((craft.health + stats.health) * (1 + gear.charm * 0.01)) - (gear.light ? 5 : 0);
-  return { ...stats, poise: stats.poise + craft.poise - baseStats.poise, max, power, skills, gear };
+  const forged = has('forge') ? gear : { weapon: 0, charm: 0 },
+    realm = has('realm') ? weight(h) : { power: 0, health: 0 };
+  let plain = stats.power * (1 + forged.weapon * 0.005);
+  let power = plain * (1 + realm.power / 100);
+  let max =
+    Math.round((craft.health + stats.health) * (1 + forged.charm * 0.01) * (1 + realm.health / 100)) -
+    (gear.light && has('line') ? 5 : 0);
+  if (on) {
+    const over = Math.sqrt(((max / craft.health) * (power / 100)) / (ceiling / 1000));
+    if (over > 1) max = Math.floor(max / over);
+    // The page shows hundredths, so a blow counts no more than those.
+    power = over > 1 ? Math.floor((power / over) * 100) / 100 : hundredths(power);
+    plain = Math.min(power, hundredths(plain));
+  }
+  const poise = stats.poise + craft.poise - baseStats.poise;
+  return { ...stats, poise, max, power, plain, skills, gear };
+}
+export const resolveHero = (h: Hero) => resolveFrom(h, sources);
+export type Part = Record<'power' | 'tempo' | 'max' | 'poise' | 'worth', number> & { source: Source };
+/** Lực chiến, and what each source adds to it and to the numbers behind it. The parts are the differences between the
+ * real numbers with one source more each time, so they add up to exactly what the server fights with. */
+export function strength(h: Hero) {
+  const { health } = craftOf(h);
+  let last = resolveFrom(h, []);
+  const worth = (s: typeof last) => might(health, s.max, s.power);
+  const parts = sources.map((source, i): Part => {
+    const from = last;
+    last = resolveFrom(h, sources.slice(0, i + 1));
+    return {
+      source,
+      power: hundredths(last.power - from.power),
+      tempo: hundredths(last.tempo - from.tempo),
+      max: last.max - from.max,
+      poise: hundredths(last.poise - from.poise),
+      worth: worth(last) - worth(from),
+    };
+  });
+  return { total: worth(last), health, parts };
 }
 export type Reward = {
   automatic?: import('./expedition').Stamp;

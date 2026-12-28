@@ -4,14 +4,14 @@ import { nameOfKey } from '../engine/keys';
 import { WorldApp } from '../engine/WorldApp';
 import { useT } from '../i18n/useT';
 import type { LoadedAssets } from '../render/assets';
-import { PLAYER } from '../game/config';
 import { serverNow } from '../net/world';
 import { expeditions, readyPrompt } from '../world/runs';
 import { current, type Area, type Hero } from '../world/build';
 import { HZ, type Frame, type Pose, type Signal } from '../world/protocol';
 import { distance, marks, places, toward } from '../world/shore';
 import { useFocusWhen, useKeyboardInset, useLinger, useMediaQuery } from './hooks';
-import { BLOWS, Commands, HubGlyph, Companions, Compass, Countdown, Readout, Watch } from './WorldHub';
+import { Icon } from './parts/icons';
+import { BLOWS, Commands, Companions, Compass, Countdown, Readout, Watch } from './WorldHub';
 import { injury, incoming, targets, type Injury } from './worldHud';
 import { Training, type Study } from './WorldTraining';
 import { LOW_HEALTH } from './hud/Vitals';
@@ -30,7 +30,9 @@ import { RotateTip } from './touch/RotateTip';
 import { Stick, TouchButton } from './touch/TouchControls';
 import { controlsIn, exit, type Newcomer } from './WorldEntry';
 import { Choosing } from './WorldCalling';
+import { terms } from '../world/bouts';
 import { craftsmen, moves, type Calling } from '../world/callings';
+import { frameData } from '../world/moves';
 import { direction, quest, wardenStatus } from '../world/route';
 import { attacks } from '../world/warden';
 import { gateContribution } from '../world/gate';
@@ -39,7 +41,7 @@ import { Brush } from './parts/Brush';
 import { forPin, Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
 import { forms as lessons } from '../world/teaching';
 import { enabled } from '../world/journey';
-import { profile, reached } from '../world/progression';
+import { hasStature, profile, reached } from '../world/progression';
 import { voiceOf } from '../world/voice';
 import { chapters, WorldAdventure, type Page } from './WorldAdventure';
 import { WorldJournal } from './WorldJournal';
@@ -84,7 +86,7 @@ function Arriving({ progress }: { progress: number }) {
   );
 }
 
-const dashReady = (f: Frame) => Math.max(0, 1 - f.dash / Math.round((f.duel ? 3 : PLAYER.dashCooldown) * HZ));
+const dashReady = (f: Frame, calling: Calling) => Math.max(0, 1 - f.dash / (f.duel ? terms : frameData[calling]).dash.cooldown);
 function fieldHint(state?: Extract<Frame['warden'], { count: number }>) {
   if (state && !state.joined) return wardenStatus(state);
   if (state?.move) return state.move === 'fan' ? 'Quét rộng · Lướt ra sau' : attacks.ring.tip;
@@ -379,7 +381,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
   const v = voiceOf(hero),
     calling = self?.calling ?? 'sword';
   const [blow, cast] = BLOWS[calling];
-  const volleyReady = (f: Frame) => Math.max(0, 1 - f.cast / ((f.duel ? 4 : moves[calling].rest) * HZ));
+  const volleyReady = (f: Frame) => Math.max(0, 1 - f.cast / (f.duel ? terms.rest : moves[calling].rest * HZ));
   const martial = hero && profile(hero);
   const atStone = frame?.area === 'shore' && self && distance(self, places.shrine) < 8;
   const gate = frame?.area === 'shore' && self && distance(self, places.gate) < 25;
@@ -633,7 +635,12 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
   // Keep the warning attached to the stationary boss bar, out of the lower combat area.
   const byWarden = guardian?.kind === 'warden' && !trying && !gate && !run && !duel;
   const announcement = notice && !modal && (
-    <div className="notes" key={notice.text} role={notice.refused ? 'alert' : 'status'}>
+    <div
+      className="notes"
+      key={notice.text}
+      role={notice.refused ? 'alert' : 'status'}
+      data-stature={(hero && hasStature(hero)) || undefined}
+    >
       <div className="note" style={{ animationDuration: notice.refused ? '6s' : '3.5s' }}>
         <span className={'note__sub' + (notice.refused ? ' world-alert' : '')}>{notice.text}</span>
       </div>
@@ -955,7 +962,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                   )}
                   <TouchButton
                     icon={blow}
-                    glyph={<HubGlyph name={blow} />}
+                    glyph={<Icon name={blow} brushed />}
                     className="thumb--slash"
                     onPress={() => game.input.press('slash')}
                   >
@@ -963,7 +970,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                   </TouchButton>
                   <TouchButton
                     icon={cast}
-                    glyph={<HubGlyph name={cast} />}
+                    glyph={<Icon name={cast} brushed />}
                     className="thumb--volley"
                     ready={volleyReady(frame)}
                     crest={<Countdown ticks={frame.cast} />}
@@ -973,9 +980,9 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                   </TouchButton>
                   <TouchButton
                     icon="dash"
-                    glyph={<HubGlyph name="dash" />}
+                    glyph={<Icon name="dash" brushed />}
                     className="thumb--dash"
-                    ready={dashReady(frame)}
+                    ready={dashReady(frame, calling)}
                     crest={<Countdown ticks={frame.dash} />}
                     onPress={() => game.input.press('dash')}
                   >

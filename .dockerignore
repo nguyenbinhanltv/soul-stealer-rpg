@@ -9,6 +9,7 @@
 !src
 !server
 !scripts/rules.ts
+!scripts/styles.ts
 !scripts/world-build.mjs
 !scripts/assets/meshopt.mjs
 !deploy/nginx

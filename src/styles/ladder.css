@@ -223,7 +223,7 @@
   position: sticky;
   bottom: 0;
   border-top: 1px solid var(--rule);
-  background: rgb(38 38 39);
+  background: rgb(var(--iron-3));
 }
 
 /* --- His own line -------------------------------------------------------------------- */
