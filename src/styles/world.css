@@ -1,8 +1,6 @@
+@import './screens.css';
+
 /* The title, HUD, menus and touch controls inherit the game's own layout and breakpoints. */
-.world {
-  /* Whoever is in the same party, on the map and in its key. */
-  --companion: 141 215 203;
-}
 .world-stage canvas {
   position: absolute;
   inset: 0;
@@ -19,17 +17,17 @@
 .world-entry__fields {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-6);
   width: 100%;
 }
 .world-entry input, .world .world-field {
   pointer-events: auto;
   background: none;
   border: none;
-  padding: 6px 0;
+  padding: var(--space-3) 0;
   width: min(280px, 100%);
   color: var(--text);
-  font: 500 24px var(--display);
+  font: 500 var(--type-6) var(--display);
   text-shadow: inherit;
   border-bottom: 1px solid var(--text-soft);
   user-select: text;
@@ -49,12 +47,7 @@
 .world-entry__note {
   grid-area: season;
   color: var(--text-soft);
-  font-size: 13px;
-}
-.world-count {
-  font-size: 13px;
-  color: var(--text-soft);
-  padding: 0 9px 8px;
+  font-size: var(--type-2);
 }
 .world .hud__status {
   position: relative;
@@ -64,7 +57,7 @@
   content: '';
   position: absolute;
   inset: -30px -28px -25px -42px;
-  z-index: -1;
+  z-index: var(--layer-shade);
   background: radial-gradient(ellipse at 33% 52%, rgb(var(--ink) / 0.56), transparent 73%);
   pointer-events: none;
 }
@@ -81,7 +74,7 @@
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 4px 24px;
+  gap: var(--space-2) var(--space-9);
   max-width: 90%;
   width: max-content;
   text-align: center;
@@ -91,13 +84,13 @@
 }
 .world-actions .button {
   color: var(--text);
-  font-size: 22px;
+  font-size: var(--type-5);
   isolation: isolate;
 }
 /* A wash of ink, so the words can be read over blossoms and snow. */
 .world-actions .button::before {
   position: absolute;
-  z-index: -1;
+  z-index: var(--layer-shade);
   inset: -6px -20px;
   background: radial-gradient(closest-side, rgb(var(--ink) / 0.66), rgb(var(--ink) / 0.46) 55%, transparent);
   content: '';
@@ -110,7 +103,7 @@
 }
 .world-panel .settings__part {
   display: grid;
-  gap: 12px;
+  gap: var(--space-6);
 }
 .world-panel .settings__part > p:not(.settings__label),
 .world-recipe p {
@@ -121,8 +114,8 @@
   justify-self: start;
 }
 .world-panel h3 {
-  font-size: 26px;
-  margin-top: 6px;
+  font-size: var(--type-7);
+  margin-top: var(--space-3);
 }
 .world-panel .choice {
   flex-wrap: wrap;
@@ -138,11 +131,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 24px;
+  gap: var(--space-1) var(--space-9);
 }
 /* These bring their own padding, and are told apart by the line under them. */
 .world-panel .world-row.choice {
-  column-gap: 10px;
+  column-gap: var(--space-5);
 }
 .world-panel .world-row:empty {
   display: none;
@@ -158,12 +151,12 @@
 }
 .world-gate .boss__health > span {
   display: flex;
-  gap: 4px;
+  gap: var(--space-2);
   padding: 2px 3px;
   line-height: 0;
   color: rgb(var(--paper));
   background: rgb(var(--ink) / 0.82);
-  font-size: 14px;
+  font-size: var(--type-3);
 }
 /* A confirmation mark belongs to the count. The advice always starts on the next line. */
 .world-gate .boss__line {
@@ -177,15 +170,11 @@
   display: block;
 }
 .world-gate__walk i {
-  margin-right: 6px;
+  margin-right: var(--space-3);
   font-size: 1.15em;
 }
-@media (max-height: 420px) {
-  .world .world-gate .boss__name {
-    font-size: 19px;
-  }
+@media (--side) {
   .world .world-gate .boss__line {
-    font-size: 12px;
     line-height: 1.22;
   }
 }
@@ -202,16 +191,11 @@
   font-size: inherit;
   pointer-events: none;
 }
-@media (max-width: 620px) {
-  .world .boss__name[data-phase] {
-    font-size: 19px;
-  }
-}
 
 /* Keep both loadouts readable when the scroll area narrows, even with large captions. */
 .world-compare {
   container-type: inline-size;
-  padding-block: 10px;
+  padding-block: var(--space-5);
   border-block: 1px solid rgb(var(--paper) / 0.35);
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
@@ -219,8 +203,8 @@
 .world-compare > div {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px 24px;
-  margin-bottom: 8px;
+  gap: var(--space-4) var(--space-9);
+  margin-bottom: var(--space-4);
 }
 .world-compare > div b {
   display: block;
@@ -239,150 +223,66 @@
   }
   .world-compare > div b {
     display: inline;
-    margin-right: 8px;
+    margin-right: var(--space-4);
   }
 }
 
 /* Live field information uses the same paper, ink and rules as the journal. */
-.world-crew,
-.world-watch {
-  pointer-events: none;
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
-  font-size: 13px;
-}
-.world-crew {
-  width: min(168px, 26vw);
-  margin: 0 9px 0 0;
-  padding: 0;
-  list-style: none;
-  text-shadow: 0 1px 2px rgb(var(--ink));
-  /* Keep low-health vermilion legible even over the lightest snow. */
-  background: linear-gradient(90deg, rgb(var(--ink) / 0.78), rgb(var(--ink) / 0.86));
-}
-.world-crew li,
 .world-watch {
   position: relative;
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 166px;
   padding: 2px 5px 4px;
+  color: var(--text);
+  font-size: var(--type-2);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   border-bottom: 1px solid var(--rule);
+  pointer-events: none;
 }
-.world-crew span {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.world-crew i {
-  font-style: normal;
-}
-.world-watch {
-  min-width: 166px;
-  justify-content: space-between;
-}
-:is(.world-watch, .world-crew li) em {
+.world-watch em {
   position: absolute;
   bottom: 0;
   left: 0;
   height: 2px;
-  background: #98d7bc;
+  background: rgb(var(--companion));
 }
-:is(.world-watch, .world-crew li)[data-danger='true'] {
+.world-watch[data-danger='true'] {
   color: rgb(var(--danger-text));
 }
-:is(.world-watch, .world-crew li)[data-danger='true'] em {
+.world-watch[data-danger='true'] em {
   background: currentColor;
 }
-.world[data-large='true'] :is(.world-watch, .world-crew, .world-count, .souls, .rank__goal, .boss__line) {
-  font-size: 15px;
+.world[data-large='true'] .world-watch {
+  font-size: var(--type-3);
 }
 .world[data-large='true'] .world-panel :is(.settings__label, .settings__part p, .choice__option, summary, .settings__part button) {
-  font-size: 18px;
+  font-size: var(--type-4);
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
 .world[data-large='true'] .world-panel :is(.settings__hint, small, .world-hint) {
-  font-size: 16px;
+  font-size: var(--type-4);
 }
-@media (max-height: 480px) {
-  .world .quick[data-crew='true'] {
-    gap: 0;
+@media (--small) {
+  .world[data-large='true'] .world-watch {
+    font-size: var(--type-4);
   }
-  .world .quick[data-crew='true'] .world-count {
-    display: none;
-  }
-  .world-crew li {
-    padding: 0 3px 2px;
-    gap: 3px;
-    line-height: 1.12;
-  }
-  .world-crew {
-    font-size: 12px;
-  }
-  .world[data-preview='true'] .souls {
-    column-gap: 3px;
+  .world[data-large='true'] .world-panel :is(.settings__label, .settings__part p, .choice__option, summary, .settings__part button) {
+    font-size: var(--type-5);
   }
 }
-/* On a short phone, keep gate and entrance receipts above the walking thumb.
-   Keep the clock, exit, journal, party status and both wardens within reach. */
-@media (orientation: landscape) and (max-height: 430px) {
-  /* The taller party column must not push a two-line receipt down on the left. */
-  .world[data-touch='true'] .hud__top[data-encounter='true'] {
-    grid-template-areas:
-      'status boss quick'
-      'notes . quick';
-  }
-  .world[data-touch='true'] .hud__top[data-encounter='true'] .wave__title {
-    font-size: 18px;
-    line-height: 1.15;
-  }
-  .world[data-touch='true'] .hud__top[data-encounter='true'] :is(.wave__marks, .rank .meter, .rank__power) {
-    display: none;
-  }
-  .world[data-touch='true'] .hud__top[data-encounter='true'] .wave__detail {
-    margin-top: -21px;
-  }
-  .world[data-touch='true'] .hud__top[data-encounter='true'] .notes {
-    margin-top: 5px;
-  }
-  .world[data-touch='true'] .hud__top[data-encounter='true'] .note {
-    padding-right: 8px;
-    font-size: 12px;
-    line-height: 1.35;
-    background: rgb(var(--ink) / 0.62);
-  }
-}
-@media (max-width: 610px) and (orientation: landscape) {
-  .world[data-preview='true'][data-touch='true'] .vitals {
-    max-width: 104px;
-  }
-}
-@media (max-height: 360px) {
-  .world[data-large='true'] .world-crew {
-    font-size: 13px;
-  }
-  .world[data-preview='true'][data-touch='true'] .souls {
-    grid-template-columns: 1fr;
-    margin-top: 2px;
-    line-height: 1.1;
-  }
-  .world[data-preview='true'][data-touch='true'] .health__numbers,
-  .world[data-preview='true'][data-touch='true'] .meter--souls {
-    margin-bottom: 2px;
-  }
-  .world[data-preview='true'][data-touch='true'] .souls > span:empty {
-    display: none;
-  }
+@media (--side-tight) {
   .world-watch {
     min-width: 150px;
-    font-size: 12px;
+    font-size: var(--type-1);
   }
 }
 .world-row .button {
-  font-size: 23px;
+  font-size: var(--type-6);
 }
 .world-pair {
   flex-wrap: wrap;
@@ -396,11 +296,11 @@
 }
 .world-recipe {
   border-top: 1px solid var(--rule);
-  padding-block: 10px 2px;
+  padding-block: var(--space-5) var(--space-1);
   flex-wrap: nowrap;
 }
 .world-recipe b {
-  font-size: 16px;
+  font-size: var(--type-4);
   font-weight: 400;
 }
 .world-recipe button:where(:not(.button--primary)),
@@ -426,6 +326,7 @@
   cursor: pointer;
 }
 .world-atlas__point text {
+  /* In the units of the map, which grows and shrinks with its page. */
   font: 500 10px var(--body);
   stroke: rgb(var(--ink) / 0.95);
   stroke-width: 3px;
@@ -434,7 +335,7 @@
   fill: currentColor;
 }
 .world-atlas__point:hover {
-  color: white;
+  color: rgb(var(--bright));
 }
 .world-atlas__point:hover text {
   text-decoration: underline;
@@ -444,42 +345,32 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 4px 16px;
+  gap: var(--space-2) var(--space-7);
 }
 .world-atlas__goal span:first-child {
   color: var(--text);
 }
 .world-atlas__key {
   text-align: center;
-  font-size: 13px;
+  font-size: var(--type-2);
 }
 .world-atlas__key span {
   color: rgb(var(--companion));
 }
-@media (max-width: 900px), (max-height: 560px) {
-  .world-actions {
-    bottom: calc(var(--bottom) + 108px);
-  }
+@media (--small) {
   .world-entry input, .world .world-field {
     width: min(200px, 100%);
-    font-size: 20px;
+  }
+  .world-panel h3 {
+    font-size: var(--type-8);
   }
 }
-@media (max-width: 620px) {
+@media (--side-tight), (--upright) {
   .world-entry .title__start {
     column-gap: 18px;
   }
   .world-entry .controls {
     display: none;
-  }
-  .world-entry__note {
-    font-size: 12px;
-  }
-  .world-actions {
-    bottom: 28%;
-  }
-  .world-actions .button {
-    font-size: 19px;
   }
   .world .rank__title {
     flex-wrap: wrap;
@@ -488,11 +379,11 @@
     overflow-wrap: anywhere;
   }
   .world-recipe {
-    gap: 10px;
+    gap: var(--space-5);
   }
 }
 /* On its side the smallest phone has no line to spare above the ring of the stick. */
-@media (max-width: 620px) and (max-height: 350px) {
+@media (--side-tight) {
   .world .rank__title {
     flex-wrap: nowrap;
   }
@@ -506,12 +397,12 @@
     flex-shrink: 0;
   }
 }
-@media (max-height: 480px) {
+@media (--side) {
   .world-entry .title__start {
-    gap: 6px 16px;
-    margin-block: 6px;
+    gap: var(--space-3) var(--space-7);
+    margin-block: var(--space-3);
   }
-  .world-entry .controls {
+  .ui[data-touch='true'] .world-entry .controls {
     display: none;
   }
   .world-entry .title__sub {
@@ -519,12 +410,6 @@
   }
   .world-entry input, .world .world-field {
     width: 145px;
-  }
-  .world-actions {
-    bottom: 29%;
-  }
-  .world-actions .button {
-    font-size: 18px;
   }
 }
 .world .note {
@@ -544,7 +429,7 @@
 .world-restore {
   color: var(--text);
   pointer-events: auto;
-  margin-inline-start: 10px;
+  margin-inline-start: var(--space-5);
   text-decoration: underline;
   text-underline-offset: 4px;
   padding-block: 5px;
@@ -568,7 +453,7 @@
   border-bottom: 1px solid var(--rule);
   background: none;
   width: min(100%, 390px);
-  padding: 8px 0;
+  padding: var(--space-4) 0;
 }
 .world-journal {
   padding: 0;
@@ -581,15 +466,15 @@
   align-items: baseline;
   gap: 6px 18px;
   border-bottom: 1px solid var(--rule);
-  padding: 12px 0;
+  padding: var(--space-6) 0;
 }
 .world-journal time,
 .world-journal li span:last-child {
-  font-size: 13px;
+  font-size: var(--type-2);
   color: var(--text-soft);
   font-variant-numeric: tabular-nums;
 }
-@media (max-width: 620px) {
+@media (--side-tight), (--upright) {
   .world-journal li {
     grid-template-columns: 1fr auto;
   }
@@ -601,16 +486,12 @@
 
 /* Only buttons in the HUD capture touches. Let the rest of the left half reach the move stick. */
 .world[data-touch='true'] .hud:not([inert]) {
-  z-index: 1;
+  z-index: var(--layer-hold);
 }
 .world .world-message {
-  z-index: 2;
+  z-index: var(--layer-warn);
 }
 
-.world .boss {
-  animation-delay: 0ms;
-  animation-duration: 320ms;
-}
 .world .boss__line {
   line-height: 1.45;
 }
@@ -621,39 +502,16 @@
   grid-row: 3;
   justify-self: center;
   transform: none;
-  margin-top: 6px;
-  padding: 4px 20px;
-}
-.world-guardians {
-  display: flex;
-  gap: 10px;
-  container-type: inline-size;
-}
-.world-guardians > div {
-  flex: 1;
-  min-width: 0;
-}
-.world .world-guardians .boss__name {
-  font-size: clamp(13px, 7.5cqi, 26px);
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-8);
 }
 .world .wave__detail {
   text-align: left;
 }
-@media (max-width: 620px) {
-  .world .boss__name {
-    font-size: 24px;
-  }
-  .world .boss__line {
-    font-size: 12px;
-  }
-  .world .rank__goal {
-    max-width: 100%;
-  }
-}
 
 /* The world goes on behind it, so a closed sheet is out of the way sooner than one of the lake game. */
 .world > .fading[data-leaving='true'] > .menu {
-  animation: world-leave 140ms both;
+  animation: world-leave var(--pace-leave) both;
 }
 @keyframes world-leave {
   to {
@@ -669,11 +527,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 20px;
+  gap: var(--space-2) var(--space-8);
 }
 .world-panel__heading > span {
   color: var(--text-soft);
-  font-size: 13px;
+  font-size: var(--type-2);
   line-height: 1.4;
   flex: 1 1 172px;
   overflow-wrap: anywhere;
@@ -683,7 +541,7 @@
 }
 /* Most answers are here before this shows. */
 .world-sending {
-  animation: appear 200ms 300ms backwards;
+  animation: appear var(--pace-appear) var(--wait-word) backwards;
 }
 .world .world-alert,
 .world-panel .settings__part .world-alert.world-alert {
@@ -730,17 +588,14 @@
 /* What is on its way locks its button at once, and shows it once the wait can be felt. */
 .world-panel .button:disabled,
 .world-panel [aria-disabled='true'] {
-  transition: opacity 160ms 240ms;
+  transition: opacity var(--pace-quick) var(--wait-lock);
 }
 .world-panel [aria-disabled='true'] {
   opacity: 0.6;
   cursor: default;
 }
 /* Keep the second sword under the thumb when the first selection is acknowledged. */
-@media (max-width: 440px) {
-  .world-panel__heading {
-    column-gap: 10px;
-  }
+@media (--upright) {
   .world-panel__heading > span {
     flex-basis: 96px;
     min-width: 0;
@@ -749,14 +604,14 @@
 
 .world-camps summary {
   cursor: pointer;
-  padding-block: 10px;
+  padding-block: var(--space-5);
 }
 .world-camps button {
   display: flex;
   width: 100%;
   align-items: center;
   text-align: left;
-  gap: 12px;
+  gap: var(--space-6);
   min-height: 44px;
   border-bottom: 1px solid var(--rule);
   color: var(--text-soft);
@@ -764,7 +619,7 @@
 .world-camps button span:last-child {
   text-align: right;
   margin-left: auto;
-  font-size: 13px;
+  font-size: var(--type-2);
 }
 .world-camps button:is(:hover, [aria-pressed='true']) {
   color: var(--text);
@@ -784,7 +639,7 @@
 }
 
 .world-entry__identity {
-  font: 400 14px/1.55 var(--body);
+  font: 400 var(--type-3)/1.55 var(--body);
   color: var(--text-soft);
   white-space: normal;
   /* A line of its own. Beside the buttons it grows into the title on a phone on its side. */
@@ -888,12 +743,12 @@
 .world-confirm {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
-  gap: 8px;
+  gap: var(--space-4);
   max-height: 62dvh;
 }
 .world-confirm__price {
   display: grid;
-  gap: 8px;
+  gap: var(--space-4);
   overflow-y: auto;
 }
 .world-confirm__price:empty {
@@ -917,10 +772,10 @@
   cursor: default;
 }
 .world-options > .choice {
-  margin-bottom: 10px;
+  margin-bottom: var(--space-5);
 }
 .world-options > summary {
-  padding-block: 10px;
+  padding-block: var(--space-5);
   line-height: 1.65;
 }
 .world-retreat {
@@ -929,7 +784,7 @@
   left: 50%;
   transform: translateX(-50%);
 }
-@media (max-height: 480px) {
+@media (--side) {
   .world-panel .world-hint {
     display: none;
   }
@@ -945,6 +800,7 @@
   min-height: 44px;
 }
 .world[data-touch='true'] .world-panel summary {
+  min-height: 44px;
   padding-block: 13px;
 }
 .world[data-touch='true'] .world-track {
@@ -955,12 +811,7 @@
 .world[data-touch='true'] .rank__name {
   min-width: 44px;
   margin-bottom: -24px;
-  padding-bottom: 24px;
-}
-.world[data-touch='true'] .world-count {
-  min-width: 44px;
-  margin-bottom: -18px;
-  padding-bottom: 26px;
+  padding-bottom: var(--space-9);
 }
 .ui[data-touch='true'] .world-restore {
   margin-block: -8px;
@@ -975,7 +826,7 @@
 :root[data-keyboard] .world-entry :is(.title__head, .title__tools, .controls) {
   display: none;
 }
-@media (max-height: 480px) {
+@media (--side) {
   :root[data-keyboard] .world-panel :is(.world-panel__heading, .settings__foot) {
     display: none;
   }
@@ -1002,11 +853,11 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 20px;
+  gap: var(--space-8);
   width: 100%;
 }
 .world-callings__head h1 {
-  font-size: clamp(28px, 5vh, 44px);
+  font-size: var(--letter-hall);
 }
 .world-callings__cards {
   display: grid;
@@ -1021,21 +872,21 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-2);
   width: 100%;
   min-height: 100%;
   padding: 10px clamp(8px, 2vw, 28px);
   text-align: center;
   text-wrap: balance;
-  font-size: 15px;
+  font-size: var(--type-3);
   line-height: 1.4;
   color: var(--text);
   pointer-events: auto;
 }
 .world-calling__name {
-  padding-bottom: 2px;
+  padding-bottom: var(--space-1);
   border-bottom: 1px solid transparent;
-  font-size: clamp(24px, 4.4vh, 34px);
+  font-size: var(--letter-name);
 }
 .world-calling[aria-pressed='true'] .world-calling__name {
   border-color: currentColor;
@@ -1075,19 +926,18 @@
   min-height: 1.5em;
   text-align: center;
 }
-@media (max-width: 620px) {
+@media (--side), (--upright) {
   .world-calling {
-    font-size: 13px;
+    font-size: var(--type-2);
   }
 }
-@media (max-height: 480px) {
+@media (--side) {
   .world-calling {
     gap: 0;
-    padding-block: 4px;
-    font-size: 13px;
+    padding-block: var(--space-2);
   }
   .world-callings {
-    gap: 4px;
+    gap: var(--space-2);
   }
 }
 :root[data-keyboard] .world-callings__head {

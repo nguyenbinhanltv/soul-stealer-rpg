@@ -12,6 +12,7 @@ import { createServer } from 'vite';
 const { values } = parseArgs({ options: {
   seeds: { type: 'string', default: '101' },
   preview: { type: 'boolean', default: false },
+  without: { type: 'string', default: '' },
 } });
 const seeds = Number(values.seeds);
 // Below forty the median still jumps by more than the arts change it.
@@ -22,15 +23,16 @@ const loader = await createServer({
   server: { middlewareMode: true, watch: null, hmr: false, ws: false },
   optimizeDeps: { noDiscovery: true },
 });
-const files = ['zone', 'build', 'journey', 'arts', 'protocol', 'shore', 'telegraph', 'timing'];
+const files = ['zone', 'build', 'journey', 'arts', 'protocol', 'shore', 'telegraph', 'timing', 'progression'];
 const parts = await Promise.all(
   [...files.map((f) => '/src/world/' + f), '/server/world/scenes'].map((f) => loader.ssrLoadModule(f + '.ts')),
 ).finally(() => loader.close());
 const [{ Zone }, { freshHero, recipes }, { unlock, features }, arts, { HZ, key }, shore] = parts;
-const [{ threatened }, { follow }, { Lantern }] = parts.slice(6);
+const [{ threatened }, { follow }, { doors }, { Lantern }] = parts.slice(6);
 const { camps, distance, lakePlaces, offset, places, pt, toward, trees, underBamboo } = shore;
 // The three arts are compared in one pair of hands, so nobody has chosen a calling here.
-const shared = features.filter((f) => f !== 'classes');
+const chosen = features.filter((f) => !values.without.split(',').includes(f));
+const shared = chosen.filter((f) => f !== 'classes');
 
 const limit = 240 * HZ;
 // One pack is gone in six seconds, before any window has opened twice. Three without a break fit into one ward.
@@ -62,20 +64,20 @@ function dice(seed) {
   let state = seed;
   return () => (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 2 ** 32;
 }
-function hero({ art, alternate }, habit, { level, tones = {} }, outfit = outfits[0], calling) {
+function hero({ art, alternate }, habit, { level, tones = {}, xp = 108000 }, outfit = outfits[0], calling) {
   const h = freshHero('An');
   if (calling) h.calling = calling;
-  const enabled = calling ? [...features] : shared;
+  const enabled = calling ? chosen : shared;
   unlock(h, enabled, 0);
   h.quests.push('warden', 'lake', 'kiln', 'test-slash');
-  h.xp = 108000;
+  h.xp = xp;
   h.rootKnown = true;
   h.owned = Object.keys(recipes);
   h.mastery = { slash: 960, pierce: 960, crush: 960 };
   Object.assign(h.presets[0], { pair: ['slash', 'pierce'], ...outfit, ...habit });
   unlock(h, enabled, 0);
   const { bench, book, arts: b } = h.journey;
-  book.passed = 3;
+  book.passed = doors.filter((d) => xp >= d.xp).length;
   for (const item of bench.items) item.level = level;
   for (const [slot, tone] of Object.entries(tones)) {
     const ref = bench.refs[0][slot];
@@ -394,6 +396,11 @@ const pairs = [
   { weapon: 'mist', charm: 'coal', pair: ['slash', 'crush'] },
 ];
 const schools = { focus: 'Phản Kiếm', pursuit: 'Lướt Kiếm' };
+/** The levels that are measured, and the tu vi they are worn with. A realm weighs something, so a level belongs to the
+ * realm in which it is reached: 24 and 144 crystals for both pieces, and Lưỡi rộng needs Đột phá II, which costs 6,000.
+ * +9 comes with 73,200, and whoever has it stays at the last realm for good. */
+const worn = { 3: 6000, 6: 15600, 9: 108000 },
+  steps = Object.keys(worn).map(Number);
 const engravings = [
   { name: 'Lưỡi rộng', tones: { weapon: 'wide' }, sweeps: [true], gives: 'time' },
   // Only a second dash soon after a perfect dodge feels it. Whoever mostly guards just pays for it, and what he pays,
@@ -411,7 +418,7 @@ function spread(list) {
 const cells = await Promise.all(
   Object.keys(ceilings).flatMap((scene) =>
     Object.keys(schools).flatMap((root) =>
-      [3, 6, 9].flatMap((level) =>
+      steps.flatMap((level) =>
         [true, false].flatMap((guards) =>
           pairs.flatMap((pair) =>
             [true, false].map(async (sweep) => {
@@ -421,7 +428,7 @@ const cells = await Promise.all(
               const [none, ...own] = await Promise.all(
                 [{ sweeps: [sweep], tones: {} }, ...engravings]
                   .filter((e) => e.sweeps.includes(sweep))
-                  .map(async (e) => ({ ...e, runs: await play({ ...job, gear: { level, tones: e.tones }, count }) })),
+                  .map(async (e) => ({ ...e, runs: await play({ ...job, gear: { level, tones: e.tones, xp: worn[level] }, count }) })),
               );
               return own.map(({ name, runs }) => {
                 assert(
@@ -447,7 +454,7 @@ const shown = ({ change, margin }) => (change > 0 ? '+' : '') + change.toFixed(1
 const lines = engravings.flatMap(({ name }) =>
   Object.keys(schools).flatMap((root) =>
     [true, false].flatMap((guards) =>
-      [3, 6, 9].map((level) => {
+      steps.map((level) => {
         const at = Object.keys(ceilings).flatMap((scene) =>
           ['time', 'health'].map((k) => {
             const same = (c) => c.name === name && c.root === root && c.guards === guards && c.level === level;
@@ -470,7 +477,7 @@ for (const worker of crew) worker.terminate();
 console.log(Math.round((performance.now() - begun) / 1000) + ' s');
 mkdirSync('artifacts/world-play', { recursive: true });
 const report = values.preview ? 'builds-preview' : 'builds';
-writeFileSync('artifacts/world-play/' + report + '.json', JSON.stringify({ seeds, preview: values.preview, rows, raised, lines }, null, 1));
+writeFileSync('artifacts/world-play/' + report + '.json', JSON.stringify({ seeds, preview: values.preview, without: values.without, rows, raised, lines }, null, 1));
 
 for (const { scene, outfit, faster, all } of raised)
   for (const [gain, how] of [

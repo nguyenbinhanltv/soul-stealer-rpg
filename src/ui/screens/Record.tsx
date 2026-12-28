@@ -5,6 +5,7 @@ import { FAMILIES, isKnown, KINDS } from '../../engine/souls';
 import { BLADES, COUNTERS, FIRST_MET, GUARD, isLord, MAX_TIER, RECORD, RELICS, UNDOING } from '../../game/config';
 import type { BladeArchetype, BladeTier, EnemyKind, Exhibit } from '../../game/types';
 import { count, roman, stopwatch } from '../format';
+import { useT } from '../../i18n/useT';
 import { useFocusWhen } from '../hooks';
 import { ArmsAhead } from '../parts/ArmsChoice';
 import { BladeGlyph } from '../parts/BladeGlyph';
@@ -166,6 +167,7 @@ function BladePage({ archetype, tier }: { archetype: BladeArchetype; tier: Blade
 }
 
 export function Record({ game, open, touch }: MenuScreenProps<GameCommands>) {
+  const t = useT('tower');
   const close = useRef<HTMLButtonElement>(null);
   const page = useHud((s) => s.page);
   const met = useHud((s) => Object.keys(s.souls.foes).length);
@@ -195,7 +197,7 @@ export function Record({ game, open, touch }: MenuScreenProps<GameCommands>) {
       </article>
       <div className="record__close">
         <Button ref={close} primary hint={touch ? undefined : 'Esc'} onClick={() => game.closeRecord()}>
-          Back
+          {t('common.back')}
         </Button>
       </div>
     </Menu>

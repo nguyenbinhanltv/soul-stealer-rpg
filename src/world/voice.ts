@@ -1,5 +1,5 @@
 import type { Hero } from './build';
-import { callingOf, craftOf, type Calling } from './callings';
+import { callingOf, craftOf, craftsmen, FORMER_NAME, type Calling } from './callings';
 import { enabled } from './journey';
 import { profile, realms } from './progression';
 
@@ -73,6 +73,8 @@ const rows: [sword: string, fist: string, seal: string][] = [
   ),
 ];
 const people: [string, string] = ['kiếm sĩ', 'nhân vật'];
+const swordsman = craftsmen.sword.name;
+const former: [string, string] = [FORMER_NAME.toLocaleLowerCase('vi'), swordsman];
 /** Luyện khí climbs the same ten steps as Võ đạo under names of its own. */
 const heights = ['Cảm Khí', 'Dẫn Khí', 'Khai Khiếu', 'Tụ Nguyên', 'Ngưng Phách', 'Ngự Vật', 'Chiếu Tâm', 'Hợp Cảnh', 'Chân Nhân', 'Quy Nguyên'];
 const upper = (s: string) => s[0].toLocaleUpperCase('vi') + s.slice(1);
@@ -88,15 +90,17 @@ function speaker(words: [string, string][], names: readonly string[] = []) {
     // A step is a name, so it is only found as it is written.
     const line = named ? text.replace(named, (found) => called.get(found)!) : text;
     return line.replace(spoken, (found) => {
+      // Written like this it is the name of the class, not a word for whoever plays.
+      if (found === swordsman) return found;
       const word = said.get(found.toLocaleLowerCase('vi'))!;
       return found[0] === found[0].toLocaleLowerCase('vi') ? word : upper(word);
     });
   };
 }
 const voices: Record<Calling, (text: string) => string> = {
-  sword: speaker([people], heights),
-  fist: speaker([...rows.map(([w, fist]): [string, string] => [w, fist]), people]),
-  seal: speaker([...rows.map(([w, , seal]): [string, string] => [w, seal]), people], heights),
+  sword: speaker([people, former], heights),
+  fist: speaker([...rows.map(([w, fist]): [string, string] => [w, fist]), people, former]),
+  seal: speaker([...rows.map(([w, , seal]): [string, string] => [w, seal]), people, former], heights),
 };
 const plain = (text: string) => text;
 

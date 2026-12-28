@@ -285,7 +285,7 @@ it('says which other calling still wears a piece, and does not offer to melt it'
   });
   const show = (level: string) => p.press(p.buttons().free.find((name) => name!.includes(level))!);
   await show('+3');
-  expect(p.text()).toContain('Đang dùng ở bộ của Kiếm tu');
+  expect(p.text()).toContain('Đang dùng ở bộ của Kiếm Sĩ');
   expect(p.buttons().free).not.toContain('Tháo món này');
   await show('+2');
   expect(p.text()).toContain('Trong kho');

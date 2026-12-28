@@ -35,13 +35,14 @@ import {
   type Item,
   type Material,
 } from '../world/workshop';
-import { resolveHero, type Hero } from '../world/build';
+import { resolveHero, strength, type Hero } from '../world/build';
 import { enabled } from '../world/journey';
 import { orderPoints } from '../world/market';
-import { xpText as figure } from '../world/progression';
+import { hasStature } from '../world/progression';
 import { distance, marks, places } from '../world/shore';
 import { serverNow } from '../net/world';
 import { Button } from './parts/Button';
+import { figure, losses } from '../world/compare';
 import { WorldCompare } from './WorldCompare';
 import { Choice } from './parts/Choice';
 import { Confirm } from './parts/Confirm';
@@ -51,8 +52,11 @@ import type { AdventureProps } from './WorldAdventure';
 
 const options = (words: string[]) => words.map((value) => ({ value, name: value, content: value }));
 const describe = (h: Hero) => {
-  const stats = resolveHero(h);
-  return 'Lực ' + stats.power.toFixed(1) + ' · Tốc ' + stats.tempo.toFixed(1) + ' · ' + stats.max + ' HP';
+  const { power, tempo, max } = resolveHero(h);
+  // Beside Lực chiến with its thousands, a dot can no longer stand for the decimal comma.
+  return hasStature(h)
+    ? 'Lực ' + figure(power) + ' · Tốc ' + figure(tempo) + ' · ' + max + ' HP · Lực chiến ' + figure(strength(h).total)
+    : 'Lực ' + power.toFixed(1) + ' · Tốc ' + tempo.toFixed(1) + ' · ' + max + ' HP';
 };
 const linePrices = { free: 'miễn phí', paper: '1 bản khắc', ash: '30 tro' };
 const names = Object.keys(stock) as Material[];
@@ -78,7 +82,7 @@ export function WorldWorkshop({
     v(gearNames[it.model]) + ' +' + it.level + (it.id === it.model ? '' : ' · ' + it.id.slice(1));
   // The marks are drawn on the blade, so nobody sees them on a hand wrap or a brush.
   const sword = callingOf(h) === 'sword';
-  const shown = (k: Decor) => (k === 'mold' && !sword ? 'Chỉ hiện trên kiếm +9 của Kiếm tu.' : decorations[k]);
+  const shown = (k: Decor) => (k === 'mold' && !sword ? 'Chỉ hiện trên kiếm +9 của ' + craftsmen.sword.name + '.' : decorations[k]);
   const on = enabled(h, 'jobs');
   const [tab, setTab] = useState(first === 'Vật liệu' ? first : jobsFirst && on ? 'Nghề' : 'Rèn');
   const [chosen, choose] = useState(b.refs[h.active].weapon?.id ?? '');
@@ -151,6 +155,7 @@ export function WorldWorkshop({
               <>
                 <p>Trước · {describe(h)}</p>
                 <p>Sau · {describe(copy)}</p>
+                {hasStature(h) && !!losses(h, copy).length && <p className="world-alert">Mất {v(losses(h, copy).join(' · '))}</p>}
               </>
             )}
             {offer.cmd.endsWith(':wide') && wideNote}
@@ -367,7 +372,7 @@ export function WorldWorkshop({
               <p>
                 {sword
                   ? 'Khuôn vân · Chỉ đổi vẻ ngoài của vũ khí. Ai ở gần cũng thấy.'
-                  : 'Khuôn vân · Chỉ hiện trên kiếm của Kiếm tu.'}
+                  : 'Khuôn vân · Chỉ hiện trên kiếm của ' + craftsmen.sword.name + '.'}
               </p>
               {!moulds.length ? (
                 <p className="world-unmet">Hoàn tất chương V để mở khuôn đầu tiên</p>

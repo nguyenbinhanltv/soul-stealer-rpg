@@ -2,7 +2,7 @@
 
 Choose the sword icon at the top right of the title to open **Sandbox**. Pick a season and wave, then tap **Practice**. The same starting choices use seed 321. Every fifth wave starts with a boss. The standard pair is available even with no duel marks. An optional tier V blade is added to that pair.
 
-Sandbox skips leaderboard tickets, submissions, personal records and book progress. Restart repeats the chosen setup. Return to the title and select **Begin** for normal play. The game does not send playtest results anywhere.
+Sandbox skips leaderboard tickets, submissions, personal records and book progress. Restart repeats the chosen setup. Return to the title and select **Infinite Tower** for normal play. The game does not send playtest results anywhere.
 
 ## Second roadmap
 

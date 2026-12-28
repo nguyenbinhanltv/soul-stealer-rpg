@@ -1,15 +1,21 @@
-import { Material, Mesh, type Object3D, type Vector3 } from 'three';
+import { Material, Mesh, SpriteMaterial, type Object3D, type Vector3 } from 'three';
 import type { Point } from '../world/shore';
 
-type Part = { mesh: Mesh; solid: Material; faded: Material };
-type Obstacle = { body: Object3D; radius: number; height: number; faded: boolean; parts?: Part[] };
+type Part = { mesh: Mesh; solid: Material };
+type Obstacle = { body: Object3D; radius: number; height: number; faded: boolean; parts: Part[] };
 
 /** Fade just the objects between the camera and the fighter. Assets outside the view retain their shared materials. */
 export class WorldCover {
   private readonly obstacles: Obstacle[] = [];
   private readonly shades = new Map<Material, Material>();
+  /** Takes a body with all it consists of. Batching may later lift parts of it out of the scene. */
   add(body: Object3D, radius: number, height: number) {
-    this.obstacles.push({ body, radius, height, faded: false });
+    const parts: Part[] = [];
+    body.traverse((m) => {
+      if (m instanceof Mesh && m.material instanceof Material && !(m.material instanceof SpriteMaterial))
+        parts.push({ mesh: m, solid: m.material });
+    });
+    this.obstacles.push({ body, radius, height, faded: false, parts });
   }
   private ghost(solid: Material) {
     let faded = this.shades.get(solid);
@@ -32,14 +38,7 @@ export class WorldCover {
       const hidden = z >= -0.02 && z < 1 && Math.abs(x) < item.radius && z * (camera.y - 0.75) < item.height;
       if (hidden === item.faded) continue;
       item.faded = hidden;
-      if (!item.parts) {
-        const parts = (item.parts = [] as Part[]);
-        item.body.traverse((m) => {
-          if (m instanceof Mesh && m.material instanceof Material)
-            parts.push({ mesh: m, solid: m.material, faded: this.ghost(m.material) });
-        });
-      }
-      for (const part of item.parts) part.mesh.material = hidden ? part.faded : part.solid;
+      for (const { mesh, solid } of item.parts) mesh.material = hidden ? this.ghost(solid) : solid;
     }
   }
   dispose() {

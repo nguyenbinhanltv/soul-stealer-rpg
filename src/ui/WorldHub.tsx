@@ -1,4 +1,5 @@
 import type { BladePhase } from '../game/types';
+import { useT } from '../i18n/useT';
 import { memberState, type Threat } from '../world/hub';
 import { actionTip, nextSoul } from '../world/resources';
 import { equippedArt } from '../world/arts';
@@ -35,21 +36,21 @@ export const Portrait = memo(function Portrait({ calling }: { calling: Calling }
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2=".8" y2="1">
           <stop stopColor="currentColor" />
-          <stop offset=".31" stopColor="#696661" />
+          <stop offset=".31" stopColor="rgb(var(--iron-7))" />
           <stop offset=".65" stopColor="currentColor" />
-          <stop offset="1" stopColor="#575554" />
+          <stop offset="1" stopColor="rgb(var(--iron-6))" />
         </linearGradient>
         <clipPath id={id + 'mask'}>
           <circle r="37" />
         </clipPath>
       </defs>
-      <circle r="46" fill="#17181b" stroke="#09090b" strokeWidth="4" />
+      <circle r="46" fill="rgb(var(--iron-1))" stroke="rgb(var(--ink))" strokeWidth="4" />
       <circle r="44" fill="none" stroke={`url(#${id})`} strokeWidth="2" />
-      <circle r="40" fill="#444344" stroke="currentColor" strokeOpacity=".55" />
+      <circle r="40" fill="rgb(var(--iron-5))" stroke="currentColor" strokeOpacity=".55" />
       <image href={portraits[calling]} x="-42" y="-48" width="85" height="85" clipPath={`url(#${id}mask)`} />
       <circle r="38" fill="none" stroke="currentColor" strokeWidth="1.5" />
       <circle r="47" fill="none" stroke="currentColor" strokeDasharray="1 12" opacity=".65" />
-      <g fill={`url(#${id})`} stroke="#221e16" strokeWidth=".8">
+      <g fill={`url(#${id})`} stroke="rgb(var(--iron-3))" strokeWidth=".8">
         <path d="M0 -53L7 -46L16 -44L8 -41L0 -36L-8 -41L-16 -44L-7 -46Z M-48 8L-52 0L-48 -11L-45 -6L-41 0ZM48 8L52 0L48 -11L45 -6L41 0Z M-17 43L-6 41L0 37L6 41L17 43L0 52Z" />
       </g>
     </svg>
@@ -166,7 +167,7 @@ const Paths = memo(function Paths({
   iceOpen: boolean;
 }) {
   return (
-    <g fill="#b5b2ab" stroke="#b5b2ab" strokeLinejoin="round">
+    <g fill="rgb(var(--iron-9))" stroke="rgb(var(--iron-9))" strokeLinejoin="round">
       {trails(area, winter).map((line, i) => (
         <polyline key={i} strokeWidth="3.5" points={line.map((p) => p.x + ',' + p.z).join(' ')} fill="none" />
       ))}
@@ -179,22 +180,22 @@ const Paths = memo(function Paths({
         />
       ))}
       {area === 'shore' && (
-        <g fill="#27262b" stroke="#ece7de" strokeWidth=".55" strokeLinecap="round">
+        <g fill="rgb(var(--iron-3))" stroke="rgb(var(--paper))" strokeWidth=".55" strokeLinecap="round">
           <path d="M-9 71H-3L-4 73H-8ZM-7 73H-5L-4 76H-8Z" />
-          <path d="M4 73H10M7 72V76M5 77L7 75L9 77" fill="none" stroke="#2a292d" strokeWidth="1.2" />
+          <path d="M4 73H10M7 72V76M5 77L7 75L9 77" fill="none" stroke="rgb(var(--iron-3))" strokeWidth="1.2" />
           <circle cx="7" cy="71.3" r="1.2" />
         </g>
       )}
       {area === 'shore' ? (
         <path
-          stroke="#46464a"
+          stroke="rgb(var(--iron-5))"
           strokeWidth=".45"
           fill="none"
           d="M10 76V80M14 76V80M18 76V80M-5 78a5 5 0 1 1 10 0a5 5 0 1 1 -10 0"
         />
       ) : (
         <path
-          stroke="#13171e"
+          stroke="rgb(var(--iron-1))"
           opacity=".72"
           strokeWidth="7"
           d={winter && iceOpen ? 'M-155 -15H-40M-30 -15H155' : winter ? 'M-155 -15H155' : 'M-155 -15H25M35 -15H155'}
@@ -224,27 +225,27 @@ export function Compass({ frame: f, self, actors, team, ping, dest }: Group & { 
               cy={a.z}
               r={foe ? 1.35 : 1.9}
               fill={foe ? 'rgb(var(--danger))' : 'rgb(var(--companion))'}
-              stroke="#0b0b0d"
+              stroke="rgb(var(--ink))"
               strokeWidth=".5"
             />
           );
         })}
       </g>
       {call && (
-        <circle cx={call.x} cy={call.z} r="3.1" stroke="rgb(var(--companion))" strokeWidth="1.2" fill="#101115" />
+        <circle cx={call.x} cy={call.z} r="3.1" stroke="rgb(var(--companion))" strokeWidth="1.2" fill="rgb(var(--iron-1))" />
       )}
       {pin && (
         <path
           transform={`translate(${pin.x} ${pin.z})`}
-          fill="#0b0c0e"
-          stroke="var(--soul)"
+          fill="rgb(var(--ink))"
+          stroke="rgb(var(--soul))"
           strokeWidth="1.2"
           d="M0 -3.6L3.6 0 0 3.6 -3.6 0ZM0 -.4V.4"
         />
       )}
       <path
         fill="currentColor"
-        stroke="#0c0c10"
+        stroke="rgb(var(--ink))"
         strokeWidth=".6"
         d="M0 -4L2.4 3.5 0 2.3 -2.4 3.5Z"
         transform={`rotate(${180 - (self.face * 180) / Math.PI})`}
@@ -299,30 +300,6 @@ export function Companions({ frame: f, self, actors, team, ping, open }: Group &
   );
 }
 
-const strokes: Partial<Record<IconName, string>> = {
-  slash: 'M4 28Q31 23 36 3Q35 24 17 31L15 29L18 26L10 31ZM10 33L15 31L7 37L3 37ZM22 23L31 15L26 22Z',
-  dash: 'M18 5L31 4L22 14L30 14L10 36L17 21L8 21ZM4 19L10 12L7 18ZM26 25L37 19L30 25Z',
-  volley: 'M8 31L18 4L20 21L18 17ZM16 36L31 3L29 19L26 14ZM25 34L36 16L34 27L32 24Z',
-  brush: 'M5 32Q8 21 15 22L19 25Q18 32 5 32ZM14 20L28 4L34 5L33 9L20 24ZM3 36Q27 30 33 18Q33 29 3 36Z',
-};
-export function HubGlyph({ name }: { name: IconName }) {
-  const d = strokes[name];
-  return d ? (
-    <svg className="icon hub-glyph" viewBox="0 0 40 40" aria-hidden="true">
-      <path d={d} />
-    </svg>
-  ) : (
-    <Icon name={name} />
-  );
-}
-function Book() {
-  return (
-    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M2 4Q7 3 12 6Q17 3 22 4V20Q17 19 12 22Q7 19 2 20Z M12 6V22 M5 9L9 10M15 10L19 9" />
-    </svg>
-  );
-}
-
 export function Countdown({ ticks }: { ticks: number }) {
   if (!ticks) return null;
   const seconds = ticks >= HZ ? Math.ceil(ticks / HZ) : Math.ceil((10 * ticks) / HZ) / 10;
@@ -341,6 +318,7 @@ type Controls = Live & {
   act: (key: 'help' | 'map' | 'party' | 'forge' | 'mute' | 'toggleAuto' | 'volley' | 'dash' | 'slash') => void;
 };
 export function Commands({ hero, frame: f, self, touch, trying, invite, mute, act }: Controls) {
+  const t = useT('world');
   const v = voiceOf(hero),
     c = self.calling ?? 'sword',
     [slash, cast] = BLOWS[c];
@@ -391,11 +369,11 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, ac
       {trying ? (
         <nav className="quick hub-trial">
           {utility('toggleAuto', auto, <Icon name="wheel" />)}
-          {utility('mute', 'Âm thanh', <Icon name={mute ? 'silence' : 'sound'} />)}
+          {utility('mute', t('common.sound'), <Icon name={mute ? 'silence' : 'sound'} />)}
         </nav>
       ) : (
         <nav className="hub-tools" aria-label="Tiện ích">
-          {touch && utility('forge', forge, <Book />)}
+          {touch && utility('forge', forge, <Icon name="book" />)}
           {utility('party', 'Đồng hành', <Icon name="party" />, !touch && <ActionHint action="myriad" pad="l2" />)}
           {utility('help', 'Trình đơn', <Icon name="settings" />, !touch && <KeyHint pad="start">Esc</KeyHint>)}
           {touch &&
@@ -417,14 +395,14 @@ export function Commands({ hero, frame: f, self, touch, trying, invite, mute, ac
       )}
       {!touch && (
         <nav className="arsenal hub-keys" aria-label="Điều khiển">
-          {!trying && hex('forge', forge, <Book />, <ActionHint action="cycleTarget" pad="l1" />)}
+          {!trying && hex('forge', forge, <Icon name="book" />, <ActionHint action="cycleTarget" pad="l1" />)}
           {!trying && hex('map', 'Bản đồ', <Icon name="map" />, <ActionHint action="wheel" pad="north" />)}
           {!trying &&
             !f.practice &&
             hex('toggleAuto', auto, <Icon name="wheel" />, <ActionHint action="toggleAuto" pad="r3" />)}
-          {hex('slash', v('Chém') + ' / Đỡ', <HubGlyph name={slash} />, <ActionHint action="slash" pad="west" />)}
-          {hex('volley', v('Phi kiếm'), <HubGlyph name={cast} />, <ActionHint action="volley" pad="r1" />, f.cast)}
-          {hex('dash', 'Lướt', <HubGlyph name="dash" />, <ActionHint action="dash" pad="south" />, f.dash)}
+          {hex('slash', v('Chém') + ' / Đỡ', <Icon name={slash} brushed />, <ActionHint action="slash" pad="west" />)}
+          {hex('volley', v('Phi kiếm'), <Icon name={cast} brushed />, <ActionHint action="volley" pad="r1" />, f.cast)}
+          {hex('dash', 'Lướt', <Icon name="dash" brushed />, <ActionHint action="dash" pad="south" />, f.dash)}
         </nav>
       )}
     </>

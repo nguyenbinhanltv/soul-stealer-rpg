@@ -14,7 +14,7 @@ COPY deploy/nginx deploy/nginx
 # The game shares its protocol, and the Vite configuration its handler.
 COPY server server
 COPY scripts/assets/meshopt.mjs scripts/assets/meshopt.mjs
-COPY scripts/rules.ts scripts/world-build.mjs scripts/
+COPY scripts/rules.ts scripts/styles.ts scripts/world-build.mjs scripts/
 COPY public public
 COPY src src
 ARG VITE_WORLD=0

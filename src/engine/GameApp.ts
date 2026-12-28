@@ -30,6 +30,7 @@ import { createSim } from '../game/sim';
 import { recorded,openTape } from '../game/tape';
 import { answerTo } from '../game/wounds';
 import type { ArmsId, BiomeId, EliteTrait, EnemyKind, Exhibit, GameEvent, OfferState, PlayerInput } from '../game/types';
+import { speak } from '../i18n';
 import { Ladder } from '../net/ladder';
 import { createActorSystems } from '../render/actors';
 import { Flinch } from '../render/actors/flinch';
@@ -41,6 +42,7 @@ import { CameraRig } from '../render/camera';
 import { foxAnchors } from '../render/actors/tails';
 import type { FrameInfo, PlayerAnchors, QualityLevel, RenderContext, SceneSystem } from '../render/contracts';
 import { Environment } from '../render/environment';
+import { GpuMemory } from '../render/gpuMemory';
 import { PassMeter } from '../render/meter';
 import type { PaintStyle } from '../render/painting';
 import { setWarning } from '../render/palette';
@@ -119,6 +121,7 @@ export class GameApp implements GameCommands {
   private readonly size = new Vector2();
   private readonly post: PostPipeline;
   readonly meter: PassMeter;
+  readonly memory: GpuMemory;
   private readonly ledger = new Ledger();
   /** The seconds that went to hit-stop. */
   private readonly halts = new Recent<'hitstop'>();
@@ -240,6 +243,7 @@ export class GameApp implements GameCommands {
     canvas.style.cssText = 'display:block;width:100%;height:100%';
     canvas.setAttribute('aria-hidden', 'true');
     host.appendChild(canvas);
+    this.memory = new GpuMemory(this.renderer.getContext() as WebGL2RenderingContext);
     this.meter = new PassMeter(this.renderer);
     // While developing, the panel stays open when the game is loaded anew.
     this.meter.timing = this.hud.get().debug;
@@ -270,6 +274,7 @@ export class GameApp implements GameCommands {
         event.preventDefault();
         this.pause();
         this.lost = true;
+        this.memory.onContextLost();
         this.contextGeneration++;
         this.framesEnabled = false;
         cancelAnimationFrame(this.raf);
@@ -327,6 +332,7 @@ export class GameApp implements GameCommands {
       parseMs: Object.fromEntries(performance.getEntriesByType('measure').filter(e => e.name.startsWith('hk.parse.')).map(e => [e.name, e.duration])),
       viewport: [width, height], dpr: this.renderer.getPixelRatio(), quality: this.ctx?.quality,
       profile:this.profiler.report(), diagnostics: this.meter.timing, passes: this.meter.report(), memory: this.renderer.info.memory,
+      gpuMemory: this.memory.report(),
       programs: this.renderer.info.programs?.length,
     };
     const a = document.createElement('a');
@@ -997,6 +1003,8 @@ export class GameApp implements GameCommands {
     this.rig.looks = settings.looks;
     this.env.glareScale = SHARE[settings.flashes];
     setWarning(settings.warning);
+    // Without its dictionary the game stays in the language it has.
+    speak(settings.language).catch(() => undefined);
     this.post.feedback.yellow = settings.warning === 'yellow';
     if (settings.sound !== 'off') this.audible = settings.sound;
     if (settings.sound !== this.sound.level) this.sound.setLevel(settings.sound);
@@ -1919,6 +1927,7 @@ export class GameApp implements GameCommands {
         triangles: render.triangles,
         geometries: memory.geometries,
         textures: memory.textures,
+        gpuMemory: this.memory.report().total,
         programs: programs?.length ?? 0,
         dpr: Math.round(this.renderer.getPixelRatio() * 100) / 100,
         passes,

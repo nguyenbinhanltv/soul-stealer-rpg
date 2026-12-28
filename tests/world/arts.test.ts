@@ -315,7 +315,7 @@ it('removes a ward that is standing when the arts are switched off, and keeps ev
 });
 it('takes away one art alone, with its ward and its window, and keeps what was learnt and chosen for it', () => {
   for (const off of paths) {
-    const flags = ['realm', ...paths.filter((a) => a !== off).map((a) => switches[a])] as Feature[];
+    const flags = ['realm', 'stature', ...paths.filter((a) => a !== off).map((a) => switches[a])] as Feature[];
     for (const art of paths) {
       const h = master(art, true),
         b = h.journey!.arts!,

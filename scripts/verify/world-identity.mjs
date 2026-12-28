@@ -242,8 +242,8 @@ try {
     else {
       // A calling comes first, and the name is asked for on its page.
       await page.getByRole('button', { name: 'Chọn lớp' }).tap();
-      await page.getByRole('button', { name: /^Kiếm tu/ }).tap();
-      await page.getByRole('button', { name: 'Làm Kiếm tu' }).tap();
+      await page.getByRole('button', { name: /^Kiếm Sĩ/ }).tap();
+      await page.getByRole('button', { name: 'Làm Kiếm Sĩ' }).tap();
     }
     for (const [name, value] of Object.entries(fields)) await page.locator('input[name=' + name + ']').fill(value);
     const twice = () =>

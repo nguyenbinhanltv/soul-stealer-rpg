@@ -44,8 +44,6 @@ export type Compact = [
   ...[name: string, style: string, warn: number, radius: number, calling?: Calling, weapon?: Weapon, look?: number | Pose['charm']],
   charm?: Pose['charm'],
 ];
-/** The third blow with its shape, sent only where callings are open. All of them begin like the plain one. */
-export const thirds = { slash_3n: 'thrust', slash_3w: 'whirl' } as const;
 /** 1 to 3 for a blow of the chain, whatever its shape. */
 export const blowOf = (anim: string) => (anim.startsWith('slash_') ? Number(anim[6]) : 0);
 export function pack(a: Pose, look = 0): Compact {

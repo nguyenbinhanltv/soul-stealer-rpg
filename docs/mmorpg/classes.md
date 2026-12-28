@@ -1,12 +1,12 @@
 # Lớp nhân vật
 
-Người chơi chọn một lớp khi tạo nhân vật: Võ phu, Kiếm tu hoặc Trận sư. Được duyệt ngày 28/12/2026. Phần này thay cho quy tắc "một đường chung cho mọi người" trong [võ cảnh](realm-progression.md).
+Người chơi chọn một lớp khi tạo nhân vật: Võ phu, Kiếm Sĩ hoặc Trận sư. Được duyệt ngày 28/12/2026. Phần này thay cho quy tắc "một đường chung cho mọi người" trong [võ cảnh](realm-progression.md).
 
-Mọi thứ nằm sau cờ `classes` trong `WORLD_FEATURES`, và cờ này cần `realm`. Tắt cờ thì ai cũng đánh như Kiếm tu, còn lớp đã chọn vẫn được giữ.
+Mọi thứ nằm sau cờ `classes` trong `WORLD_FEATURES`, và cờ này cần `realm`. Tắt cờ thì ai cũng đánh như Kiếm Sĩ, còn lớp đã chọn vẫn được giữ.
 
 ## Luật
 
-| | Võ phu | Kiếm tu | Trận sư |
+| | Võ phu | Kiếm Sĩ | Trận sư |
 | --- | --- | --- | --- |
 | Mã trong dữ liệu | `fist` | `sword` | `seal` |
 | Đường tu | Võ đạo | Luyện khí | Luyện khí |
@@ -16,7 +16,7 @@ Mọi thứ nằm sau cờ `classes` trong `WORLD_FEATURES`, và cờ này cần
 | Nút phi kiếm | Song Kình | Phóng hai kiếm | Bày Trận |
 
 - **Bảng chung:** [`src/world/callings.ts`](../../src/world/callings.ts). Máy chủ và trình duyệt cùng đọc bảng này.
-- **Người chơi cũ:** nhân vật không có trường `calling` là Kiếm tu. Không cần chuyển đổi CSDL.
+- **Người chơi cũ:** nhân vật không có trường `calling` là Kiếm Sĩ. Không cần chuyển đổi CSDL.
 - **Đổi lớp:** tại bia đá ở bến, trong trang Lớp ([`WorldChange.tsx`](../../src/ui/WorldChange.tsx)), lệnh `path:class:<mã>`. Dưới 480 tu vi thì đổi tự do. Từ 480 trở đi, mỗi 30 ngày một lần. Người chưa từng chọn lớp có một lần đổi không tính.
 - **Riêng từng lớp:** ba bộ chiêu, thông thạo, món đang gắn vào từng bộ và sở trường của từng bộ. Lớp không dùng nằm trong `hero.shelves`.
 - **Dùng chung:** tu vi, tro, vật liệu, món đã rèn, công thức, truyện, bạn bè, bài sở trường đã học.
@@ -32,13 +32,38 @@ Mọi thứ nằm sau cờ `classes` trong `WORLD_FEATURES`, và cờ này cần
 | 4 | Trận sư: nét phù, Bày Trận, model riêng, ba cây bút, bảy hoạt ảnh, 17 hiệu ứng | Xong sau cờ, [PR 235](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/235) |
 | 5 | PvP khác lớp: đấu tay đôi, cờ PvP, chiến bang | Xong sau cờ, [PR 236](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/236). Tỉ lệ thắng mới đo bằng người chơi giả lập |
 
+## Khung hình của từng chiêu
+
+[`src/world/moves.ts`](../../src/world/moves.ts) ghi các mốc thời gian của ba nhát, lướt và nút phi kiếm ở Thế Giới Mở. Máy chủ, phần đoán trước của trang và clip đọc số từ bảng này. Một khung là 1/60 giây, tính từ nhịp nhận lệnh. Tầm đánh vẫn nằm ở `callings.ts`, sức đòn trong giao đấu ở `bouts.ts`.
+
+- **Vệt, hạt và rung mới chỉ là ghi chép.** Game chưa đọc `trail`, `sparks`, `shake`, `cancelFrom` và khung của tiếng (`at`). Hiệu ứng chạy theo sự kiện máy chủ gửi, với số riêng trong `worldEffects.ts`, `worldFists.ts`, `worldSeals.ts` và `worldView.ts`. Đổi số trong bảng thì phải đổi cả ở nơi vẽ. Riêng tên và tông của tiếng thì game đọc từ bảng.
+- **Chiêu chưa có trong game** mang dấu `planned`. Số khung lấy từ [plan tổng](../plan-tong.md), mục 5.2 đến 5.6. Không hàm nào trả về chiêu có dấu này.
+- **Số chưa được duyệt:** plan không ghi `buffer` (bấm sớm thì được nhớ bao lâu) cho chiêu nào, nên 30 khung của mọi chiêu `planned` là đề xuất. Tông của những tiếng plan chỉ tả bằng lời, và phần thu đòn của cú thả Hộ Thể cũng vậy. Phải chốt khi làm từng chiêu.
+- **Tiếng chưa có** được ghi trong chú thích của từng chiêu, kèm khung phát.
+- **Tháp giữ số riêng** trong `src/game`, vì số đó nằm trong luật của bảng xếp hạng. Bài thử so hai bên ở những chiêu giống nhau.
+- **Giao đấu có vài số riêng,** nằm ở `terms` trong `bouts.ts`: lướt 11 khung, bất tử 15 khung, hồi 3 giây, nút phi kiếm hồi 4 giây, thu đòn 19 khung. Đổi các số tương ứng trong `moves.ts` không làm đổi giao đấu. Hàm `warning` giữ luật báo trước ít nhất 40 khung cho mọi đòn gây sát thương.
+- **Khác với plan:** hiện lướt cắt được mọi chiêu ngay từ khung đầu, còn plan đề xuất từ khung 18 hoặc 24. Phi kiếm của Thế Giới Mở vẫn hồi 3,5 giây.
+
+### Thêm một chiêu
+
+| Bước | Nơi sửa | Việc |
+| ---: | --- | --- |
+| 1 | `src/world/moves.ts` | Thêm một mục dưới lớp đó. Tên mục là tên dáng gửi qua mạng. Ghi `phases(lấy đà, hiệu lực, thu đòn)`, `cancelFrom`, `buffer`, `cooldown`, `clip`, `marks`. Giữ `planned: true` cho tới bước 7 |
+| 2 | `scripts/<model>/clips.mjs`, `scripts/assets/contract.json` | Dựng clip và ghi độ dài. Mọi mốc phải nằm trong clip |
+| 3 | `src/world/zone.ts`, `server/world/spar.ts` | Viết luật, số đọc từ bảng. `cancelFrom` lớn hơn 0 cần thêm luật chặn lướt, vì hiện chưa chiêu nào chặn |
+| 4 | `src/world/protocol.ts`, `src/world/wire.ts` | Chiêu phát loại sự kiện mới thì thêm tên vào `Effect` và vào **cuối** danh sách `kinds`, tối đa 32 loại. Thiếu trong `kinds` thì trang không vẽ gì, và tiếng bị phát sai |
+| 5 | `src/world/prediction.ts`, `src/world/telegraph.ts` | Dáng hiện ngay khi bấm, và dấu báo cho đối thủ |
+| 6 | `roninMotion.ts`, `worldActor.ts`, `stride` trong `callings.ts`, `worldEffects.ts`, `worldView.ts`, `worldCues.ts` | Đăng ký clip, clip thay thế khi model chưa tải, tốc độ đi, vệt và hạt, rung, tiếng. Khung phải khớp với `marks` trong bảng |
+| 7 | `src/world/moves.ts` | Bỏ `planned` và giao nút cho chiêu |
+| 8 | `tests/world/{moves,moveTimings,wire}.test.ts`, `tests/world/moveClips.test.mjs` | Thêm số của chiêu mới và loại sự kiện mới. Số của chiêu cũ không được đổi |
+
 ## Trên bản công khai
 
 `WORLD_FEATURES` trong `deploy/k3s/app.yaml` là `realm,classes`, theo quyết định của chủ dự án ngày 28/12/2026. Lúc đó chưa có người thật nào thử cả ba lớp.
 
 - **Đang mở:** chọn lớp, đổi lớp, mười cảnh và ba lần phá cảnh.
 - **Vẫn đóng:** mọi phần mở rộng khác. Giao đấu cần cờ `pvp`, nên giao đấu khác lớp chưa chơi được ở đó. Tự đi trên bản đồ cần `routes`, sở trường cần `arts`.
-- **Đóng lại:** bỏ `classes` khỏi dòng đó rồi merge. Lớp đã chọn được giữ, ai cũng đánh như Kiếm tu cho tới khi mở lại.
+- **Đóng lại:** bỏ `classes` khỏi dòng đó rồi merge. Lớp đã chọn được giữ, ai cũng đánh như Kiếm Sĩ cho tới khi mở lại.
 - **Thử đúng bộ cờ này:** `HK_FEATURES=realm,classes node scripts/verify/world-calling.mjs`. `tests/world/public.test.ts` đọc thẳng tệp triển khai.
 
 ## Chọn lớp
@@ -50,7 +75,7 @@ Mọi thứ nằm sau cờ `classes` trong `WORLD_FEATURES`, và cờ này cần
 
 ## Lời theo lớp
 
-[`src/world/voice.ts`](../../src/world/voice.ts) đổi lời chung sang lời của từng lớp: chém thành đấm, Kiếm phổ thành Quyền phổ, Nguyệt Đao thành Liên Kình. Tên cảnh giới cũng đổi ở đây. Võ phu dùng mười tên võ cảnh cũ. Kiếm tu và Trận sư dùng tên Luyện khí:
+[`src/world/voice.ts`](../../src/world/voice.ts) đổi lời chung sang lời của từng lớp: chém thành đấm, Kiếm phổ thành Quyền phổ, Nguyệt Đao thành Liên Kình. Tên cảnh giới cũng đổi ở đây. Võ phu dùng mười tên võ cảnh cũ. Kiếm Sĩ và Trận sư dùng tên Luyện khí:
 
 Cảm Khí, Dẫn Khí, Khai Khiếu, Tụ Nguyên, Ngưng Phách, Ngự Vật, Chiếu Tâm, Hợp Cảnh, Chân Nhân, Quy Nguyên.
 
@@ -89,7 +114,7 @@ Cảm Khí, Dẫn Khí, Khai Khiếu, Tụ Nguyên, Ngưng Phách, Ngự Vật, 
 
 Mọi lớp vào được đấu tay đôi, cờ PvP và chiến bang. Ai cũng có 300 HP. Trang bị, võ cảnh và sở trường không cộng lực, như trước.
 
-| | Võ phu | Kiếm tu | Trận sư |
+| | Võ phu | Kiếm Sĩ | Trận sư |
 | --- | --- | --- | --- |
 | Đòn thường | 14 HP, tầm 2,4 m | 11 HP, tầm 3,1 m | 9 HP, tầm 4,5 m |
 | Nút phi kiếm | Lao tới đích trong 8 m | Phóng kiếm, tầm 11 m | Vòng 3 m, đặt trong 7,5 m |
@@ -99,7 +124,7 @@ Mọi lớp vào được đấu tay đôi, cờ PvP và chiến bang. Ai cũng 
 - **Báo trước:** đòn nào cũng báo 40 nhịp (0,67 giây) rồi mới trúng. Cú lao hiện thành dải thẳng, trận hiện thành vòng tròn.
 - **Song Kình:** bám theo đích cho tới 12 nhịp cuối, rồi lao thẳng. Sau lúc đó đi bộ không kịp thoát, phải đỡ hoặc lướt.
 - **Bày Trận:** vòng bám theo đích cho tới 26 nhịp cuối, rồi nằm yên. Đi bộ cũng không kịp ra khỏi vòng. Vòng chỉ nổ một nhịp và trúng mọi địch đứng trong. Trận sư đỡ hoặc lướt trước khi vòng nổ thì vòng tan.
-- **Kết quả trận:** có thêm trường `callings` khi có người không phải Kiếm tu. Trận giữa hai Kiếm tu ghi như cũ.
+- **Kết quả trận:** có thêm trường `callings` khi có người không phải Kiếm Sĩ. Trận giữa hai Kiếm Sĩ ghi như cũ.
 - **Số liệu:** [`src/world/bouts.ts`](../../src/world/bouts.ts), tách khỏi số liệu đánh quái. Bài thử: `tests/world/bouts.test.ts` và `node scripts/verify/world-bouts.mjs`.
 
 ### Cân bằng
@@ -108,11 +133,11 @@ Số liệu ở trên do máy tìm: người chơi giả lập trong `tests/worl
 
 | Bên thứ nhất gặp bên thứ hai | Mới | Quen | Giỏi | Trung bình |
 | --- | ---: | ---: | ---: | ---: |
-| Võ phu gặp Kiếm tu | 44% | 53% | 60% | 52% |
-| Trận sư gặp Kiếm tu | 45% | 47% | 52% | 48% |
+| Võ phu gặp Kiếm Sĩ | 44% | 53% | 60% | 52% |
+| Trận sư gặp Kiếm Sĩ | 45% | 47% | 52% | 48% |
 | Võ phu gặp Trận sư | 55% | 47% | 43% | 48% |
 
 - **Đạt:** tính trung bình ba mức tay nghề, không bên nào thắng quá 55%. Bài thử giữ điều này.
-- **Chưa đạt ở từng mức:** Võ phu giỏi thắng Kiếm tu giỏi 60%, Trận sư giỏi thắng Võ phu giỏi 57%.
+- **Chưa đạt ở từng mức:** Võ phu giỏi thắng Kiếm Sĩ giỏi 60%, Trận sư giỏi thắng Võ phu giỏi 57%.
 - **Chưa đo:** người thật, trận hai người mỗi bên trong chiến bang, hai bên khác tay nghề. Trận sư có thể mạnh hơn trong chiến bang vì vòng trúng nhiều người.
 - **Trước khi bật cờ:** nên cho người thật đấu thử rồi chỉnh lại `bouts.ts`.

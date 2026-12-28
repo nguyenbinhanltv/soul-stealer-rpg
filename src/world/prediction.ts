@@ -1,7 +1,8 @@
 import { onRoad } from './animals';
 import { bouts, palm, settles } from './bouts';
 import { PARRY, PLAYER } from '../game/config';
-import { array, lunge, moves, rush, stride } from './callings';
+import { lunge, moves, rush, stride } from './callings';
+import { combos, frameData, second, secondsOf } from './moves';
 import { blowOf, HZ, key, type Frame, type Input, type Pose } from './protocol';
 import { distance, move, offset, origin, toward, type Point } from './shore';
 import { threatened } from './telegraph';
@@ -9,6 +10,7 @@ import { onFoot, WalkReplay } from './walkReplay';
 
 type Action = { seq: number; until: number; anim: string; face: number; expires: number };
 const leads = (anim?: string) => anim === 'dash' || anim === 'rush';
+const dashOf = ({ calling = 'sword' }: Pose) => frameData[calling].dash;
 
 /**
  * Lead the local pose between network frames. It owns no combat state. Even a perfect-looking
@@ -82,7 +84,7 @@ export class LocalMotion {
       const gap = distance(target, this.position);
       const weight = ahead
         ? 0
-        : gap > (leading ? PLAYER.dashSpeed * PLAYER.dashDuration + 0.5 : 1.25)
+        : gap > (leading ? PLAYER.dashSpeed * secondsOf(dashOf(self).total) + 0.5 : 1.25)
           ? 1
           : leading
             ? 0
@@ -93,7 +95,7 @@ export class LocalMotion {
     this.received = now;
     if (self.anim.startsWith('slash_')) {
       this.previousSlash = blowOf(self.anim);
-      this.comboEnd = self.until + Math.round(HZ * 0.5);
+      this.comboEnd = self.until + combos[self.calling ?? 'sword'][0].chain;
     }
   }
 
@@ -104,23 +106,26 @@ export class LocalMotion {
     if (seq && keys && f.riding) this.dismount = seq;
     if (!seq || !self.hp || f.dead || now - this.received > 150 || !(keys & (key.slash | key.cast | key.dash))) return;
     const tick = Math.round(this.tick(f, now));
-    const begin = (anim: string, seconds: number, face = self.face) => {
+    const begin = (anim: string, ticks: number, face = self.face) => {
       this.action = {
         seq,
         anim,
         face,
-        until: tick + Math.round(seconds * HZ),
-        expires: now + Math.min(220, seconds * 1000),
+        until: tick + ticks,
+        expires: now + Math.min(220, secondsOf(ticks) * 1000),
       };
     };
     if (keys & key.dash && !f.dash && self.anim !== 'dash' && now >= this.dashEnd) {
-      begin('dash', PLAYER.dashDuration, Math.hypot(x, z) > 0.1 ? Math.atan2(x, z) : self.face);
-      this.dashEnd = now + PLAYER.dashDuration * 1000;
+      const { total } = dashOf(self);
+      begin('dash', total, Math.hypot(x, z) > 0.1 ? Math.atan2(x, z) : self.face);
+      this.dashEnd = now + secondsOf(total) * 1000;
       this.pace = PLAYER.dashSpeed;
       return;
     }
     if (now < this.dashEnd || self.anim === 'dash' || this.action) return;
-    const own = moves[self.calling ?? 'sword'];
+    const calling = self.calling ?? 'sword',
+      own = moves[calling],
+      { total } = second[calling];
     let near: Pose | undefined,
       r = Infinity,
       alarm: Pose | undefined;
@@ -142,21 +147,21 @@ export class LocalMotion {
       )
         alarm = a;
     }
-    if (alarm) begin('guard', PARRY.holds, toward(self, alarm));
+    if (alarm) begin('guard', Math.round(PARRY.holds * HZ), toward(self, alarm));
     else if (self.until <= tick) {
-      if (keys & key.cast && !f.cast && self.calling === 'seal' && !f.duel)
-        begin('inscribe', array.lasts, near ? toward(self, near) : self.face);
+      if (keys & key.cast && !f.cast && calling === 'seal' && !f.duel)
+        begin('inscribe', total, near ? toward(self, near) : self.face);
       else if (keys & key.cast && !f.cast && near) {
-        if (self.calling === 'fist') {
+        if (calling === 'fist') {
           const { face, speed } = lunge(this.position, near, near.kind === 'gate' ? 1.6 : 0);
-          begin('rush', rush.lasts, face);
+          begin('rush', total, face);
           this.dashEnd = now + rush.travel * 1000;
           this.pace = speed;
-        } else begin('cast', 18 / HZ);
+        } else begin('cast', total);
       } else if (keys & key.slash) {
         const combo = tick < this.comboEnd ? (this.previousSlash % 3) + 1 : 1;
         const lock = near && r <= own.start + (near.kind === 'gate' ? 1.6 : 0);
-        begin('slash_' + combo, own.pace[combo - 1], lock && near ? toward(self, near) : self.face);
+        begin('slash_' + combo, combos[calling][combo - 1].total, lock && near ? toward(self, near) : self.face);
       }
     }
   }

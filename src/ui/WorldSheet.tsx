@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as Pressed, type ReactNode } from 'react';
+import { useT } from '../i18n/useT';
 import { Button } from './parts/Button';
 import { Foot } from './parts/Confirm';
 import { Menu } from './screens/Menu';
@@ -56,6 +57,7 @@ export function Sheet({
   wide?: boolean;
   left?: boolean;
 }) {
+  const t = useT('world');
   const ref = useRef<HTMLElement>(null),
     list = useRef<HTMLDivElement>(null);
   const [foot, setFoot] = useState<HTMLElement | null>(null);
@@ -155,7 +157,7 @@ export function Sheet({
               Đóng
             </Button>
           ) : (
-            <Button onClick={exit}>Về sân hồ</Button>
+            <Button onClick={exit}>{t('world.leave')}</Button>
           )}
         </div>
         {resume && (

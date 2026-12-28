@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { surpasses } from '../../engine/record';
 import { DAILY } from '../../game/config';
 import { clock, count, percent, rankAt, times } from '../format';
+import { useT } from '../../i18n/useT';
 import { useFocusWhen } from '../hooks';
 import { Button } from '../parts/Button';
 import { Gifts } from '../parts/Gifts';
@@ -76,6 +77,7 @@ function RunFigures() {
 }
 
 export function Fallen({ game, open }: MenuScreenProps<GameCommands>) {
+  const t = useT('tower');
   const root = useRef<HTMLElement>(null);
   const again = useRef<HTMLButtonElement>(null);
   const [armed, setArmed] = useState(false);
@@ -110,7 +112,7 @@ export function Fallen({ game, open }: MenuScreenProps<GameCommands>) {
           {drill ? 'Repeat rehearsal' : 'Rise again'}
         </Button>
         <div className="fallen__others">
-          {!drill && !offline && !practice && <Button onClick={() => game.openLadder(onTrial ? 'day' : 'all')}>Leaderboard</Button>}
+          {!drill && !offline && !practice && <Button onClick={() => game.openLadder(onTrial ? 'day' : 'all')}>{t('glossary.leaderboard')}</Button>}
           <Button onClick={() => game.toTitle()}>Back to title</Button>
         </div>
       </div>

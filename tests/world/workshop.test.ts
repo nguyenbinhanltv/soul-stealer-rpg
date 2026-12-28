@@ -6,7 +6,7 @@ import { localActions, MapPanel } from '../../src/ui/WorldPanels';
 import { WorldWorkshop } from '../../src/ui/WorldWorkshop';
 import { agenda } from '../../src/world/agenda';
 import { freshHero, craft, resolveHero, grant, type Hero } from '../../src/world/build';
-import { features, unlock, journeyCommand, applyField } from '../../src/world/journey';
+import { features, unlock, journeyCommand, applyField, type Feature } from '../../src/world/journey';
 import {
   applied,
   credit,
@@ -53,9 +53,11 @@ function seed(h: Hero, xp = 73200) {
   syncBench(h);
   return 'fixture';
 }
-function setup(xp = 73200) {
+/** The published shares of a level are measured without those of a realm, which stature.test.ts looks after. */
+const craftOnly = features.filter((f) => f !== 'stature');
+function setup(xp = 73200, flags: readonly Feature[] = features) {
   const h = freshHero('Uyển');
-  unlock(h, [...features], 0);
+  unlock(h, [...flags], 0);
   seed(h, xp);
   const b = h.journey!.bench!;
   const run = (arg: string) => journeyCommand(h, forge, 'shop:' + arg, 100);
@@ -76,7 +78,7 @@ it('pays only previously unissued stone thresholds, across toggles and combat gr
   expect([0, 1200, 1299, 1300, 73200].map(credit)).toEqual([0, 0, 0, 1, 720]);
 });
 it('uses the nine published prices, independent of the realm cap, with no HP exploit or compound growth', () => {
-  const { h, b, next, run } = setup();
+  const { h, b, next, run } = setup(73200, craftOnly);
   const base = resolveHero(h);
   const p = new Zone('shore', 'abc').join('u', structuredClone(h));
   const hp = p.hp;
@@ -208,7 +210,7 @@ it('puts the same copy and engraving back on when a weapon or charm is changed a
 });
 it('widens and softens nothing but the sweep of Đột phá II, and the forge says so beside the offer', () => {
   const armed = (wide: boolean, form: boolean, sweep: boolean) => {
-    const { h, b } = setup();
+    const { h, b } = setup(73200, craftOnly);
     h.owned.push('anchor');
     if (form) h.owned.push('form');
     h.presets[0].sweep = sweep;

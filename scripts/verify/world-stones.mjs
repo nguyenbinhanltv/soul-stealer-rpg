@@ -1,4 +1,5 @@
-/** Render the same frozen camera both ways. Neither gameplay nor lighting advances between the two draws. */
+/** Render the same frozen camera both ways: every piece of the scenery by itself, then those of one kind in one draw.
+ * Neither gameplay nor lighting advances between the two draws. */
 import assert from 'node:assert/strict';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -43,10 +44,10 @@ async function compare(page) {
           clearTimeout(timeout);
           pipe.render = render;
           try {
-            const rows = v.map.rows;
-            const expected = rows.every((r) => r.mesh.visible);
+            const expected = !v.map.apart;
             const draw = (enabled) => {
-              for (const row of rows) row.update(enabled);
+              v.map.apart = !enabled;
+              v.map.arrange(v.camera, v.light);
               window.nDraw = 0;
               render.apply(this, args);
               const n = window.nDraw;
@@ -72,7 +73,6 @@ async function compare(page) {
             }
             resolve({
               expected,
-              rows: rows.length,
               before: a.n,
               after: b.n,
               width: canvas.width,
@@ -102,6 +102,7 @@ try {
     ['gate', 'Mai'],
     ['boss', 'Nguyệt'],
     ['shrine', 'Vũ'],
+    ['forge', 'Hà'],
   ]) {
     for (const [width, height] of [
       [844, 390],
@@ -130,7 +131,7 @@ try {
   writeFileSync(folder + '/seen.json', JSON.stringify(results, null, 2));
   for (const r of results) {
     assert(r.lit > (r.width * r.height) / 2, r.id + ' blank camera');
-    assert(r.rows && r.expected && r.after < r.before, r.id + ' did not reduce draw calls');
+    assert(r.expected && r.after < r.before, r.id + ' did not reduce draw calls');
     // Instancing changes floating-point rounding on triangle edges. Fail if more
     // than one pixel in a thousand moves by over two levels on any RGB channel.
     assert(r.large * 1000 <= r.width * r.height, r.id + ' image changed');

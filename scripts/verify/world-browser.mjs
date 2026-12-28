@@ -129,8 +129,13 @@ export async function launch({
     browser = await (safari ? webkit.launch({ executablePath: process.env.HK_WEBKIT, headless }) : chromium.launch({ args, headless }));
     const folder = 'artifacts/world-play' + (safari ? '/webkit' : '');
     mkdirSync(folder, { recursive: true });
-    const play = async (guest, { touch = false, width = 1280, height = 720, prepare, lobby = false } = {}) => {
-      const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: safari && touch });
+    const play = async (guest, { touch = false, width = 1280, height = 720, scale = 1, prepare, lobby = false } = {}) => {
+      const context = await browser.newContext({
+        viewport: { width, height },
+        deviceScaleFactor: scale,
+        hasTouch: touch,
+        isMobile: safari && touch,
+      });
       if (guest)
         await context.addCookies([
           {
@@ -216,7 +221,7 @@ export async function launch({
       if (prepare) await prepare(page);
       if (lobby) {
         await page.goto(origin);
-        await page.getByRole('button', { name: 'Open world', exact: true }).waitFor();
+        await page.getByRole('button', { name: 'Open World', exact: true }).waitFor();
         return player;
       }
       await page.goto(origin + '/?world');

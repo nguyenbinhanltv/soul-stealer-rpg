@@ -12,6 +12,7 @@ import {
   type RunView,
   type Ticket,
 } from '../../src/world/runs';
+import { answered, weight } from '../../src/world/progression';
 import { HZ } from '../../src/world/protocol';
 import { distance, offset, toward, type Point } from '../../src/world/shore';
 import { threatened, windup } from '../../src/world/telegraph';
@@ -96,6 +97,7 @@ export class Encounter implements Challenge {
   private tolls = 0;
   /** Where everybody stood after the last tick and which way their feet were going. */
   private readonly feet = new Map<string, Point & { vx: number; vz: number }>();
+  private met = false;
   private opened = false;
   private switchAt = 0;
   private lights = 0;
@@ -134,6 +136,13 @@ export class Encounter implements Challenge {
       this.enemies.push(enemy);
     }
     this.reset();
+  }
+  /** Everybody has come in before the first tick. From then on the guardian is as strong as the realms he meets. */
+  private meet() {
+    this.met = true;
+    const party = [...this.zone.people.values()],
+      power = party.reduce((sum, p) => sum + weight(p.hero).power, 0) / party.length;
+    if (power) for (const m of this.enemies) m.max = m.hp = Math.round(m.max * (1 + (power * answered) / 100));
   }
   /** Also true for whoever is left when the companions have fallen or gone, so no fight waits for a second one. */
   private get alone() {
@@ -383,6 +392,7 @@ export class Encounter implements Challenge {
     }
   }
   step(z: Zone) {
+    if (!this.met && z.people.size) this.meet();
     if (this.stage === 3) this.alternate(z.t);
     for (const p of z.people.values()) if (distance(p, court) > 12) Object.assign(p, offset(court, toward(court, p), 12));
     if (this.won) return;

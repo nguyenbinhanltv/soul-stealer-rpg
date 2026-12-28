@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { BIOME_NAMES, DAILY, DUEL } from '../../game/config';
 import type { EnemyKind } from '../../game/types';
 import { rankAt } from '../format';
+import { useT } from '../../i18n/useT';
 import { useFocusWhen } from '../hooks';
 import { Button } from '../parts/Button';
 import { ControlList } from '../parts/ControlList';
@@ -41,6 +42,7 @@ function RunSummary() {
 }
 
 export function Paused({ game, open, touch }: MenuScreenProps<GameCommands>) {
+  const t = useT('tower');
   const resume = useRef<HTMLButtonElement>(null);
   const rush = useHud(s => s.rush);
   const note = useHud(s => s.checkpointNote);
@@ -62,8 +64,8 @@ export function Paused({ game, open, touch }: MenuScreenProps<GameCommands>) {
             Resume
           </Button>
           <Button onClick={() => (rush ? game.startRush(rush.mode) : duel ? game.duel(duel) : game.again())}>{rush?.route ? 'Restart expedition' : rush ? 'Restart Boss Rush' : 'Restart'}</Button>
-          <Button onClick={() => game.openPicture()}>Paint this moment</Button>
-          <Button onClick={() => game.openSettings()}>Settings</Button>
+          <Button onClick={() => game.openPicture()}>{t('controls.paint')}</Button>
+          <Button onClick={() => game.openSettings()}>{t('common.settings')}</Button>
           {duel && !rush && <Button onClick={() => game.leaveDuel()}>Back to the book</Button>}
           <Button onClick={() => game.toTitle()}>Back to title</Button>
         </div>
@@ -72,7 +74,7 @@ export function Paused({ game, open, touch }: MenuScreenProps<GameCommands>) {
         <Counters />
       </div>
       <div className="paused__side">
-        <h3 className="menu__label">Controls</h3>
+        <h3 className="menu__label">{t('controls.list')}</h3>
         <ControlList touch={touch} />
       </div>
     </Menu>

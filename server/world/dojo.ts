@@ -3,9 +3,9 @@ import { freshHero, requireRule, type Hero } from '../../src/world/build';
 import { lend, player, type Fighter } from '../../src/world/hits';
 import type { Calling } from '../../src/world/callings';
 import { enabled } from '../../src/world/journey';
+import { frameData } from '../../src/world/moves';
 import { HZ, neutral, key, type Frame } from '../../src/world/protocol';
 import { distance, places, offset, toward } from '../../src/world/shore';
-import { PLAYER } from '../../src/game/config';
 import {
   author,
   lessonFor,
@@ -129,7 +129,7 @@ export class Practice {
   /** Note the timing of an own attempt from what the rules made of it, not from the keys. */
   private note(before: { x: number; z: number; until: number; hitAt: number }) {
     const { z, actor: p, dummy, beat } = this;
-    if (p.endDash === z.t + Math.round(PLAYER.dashDuration * HZ)) {
+    if (p.endDash === z.t + frameData[p.calling].dash.total) {
       beat.far = Math.round(distance(before, dummy) * 10);
       beat.side = (Math.round((p.face - toward(before, dummy)) / eighth) + 16) % 8;
     }
@@ -161,7 +161,7 @@ export class Practice {
       dodge = events.some((e) => e.type === 'parry' && e.amount === undefined);
     const hits = z.hits.get(dummy) ?? [];
     if (!this.demo && guard) this.beat.guard = z.t - p.guard;
-    if (!this.demo && dodge) this.beat.dash = z.t - p.endDash + Math.round(PLAYER.dashDuration * HZ);
+    if (!this.demo && dodge) this.beat.dash = z.t - p.endDash + frameData[p.calling].dash.total;
     let solved = false;
     if (this.stepIndex === 0) solved = guard;
     if (this.stepIndex === 1) {

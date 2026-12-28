@@ -8,8 +8,9 @@ import { shelvedBy, usedBy } from '../../src/world/workshop';
 import { equip } from '../../src/world/zone';
 import { player } from '../../src/world/hits';
 
+// What a realm is worth is measured in stature.test.ts. Here only the calling changes a number.
 const day = 24 * 60 * 60 * 1000,
-  all = [...features],
+  all = features.filter((f) => f !== 'stature'),
   without = all.filter((f) => f !== 'classes');
 function veteran(flags: Feature[] = all, xp = 20315) {
   const h = freshHero('Bạch');
@@ -47,6 +48,9 @@ it('opens the callings only at the stele, and none that it does not know', () =>
   expect(h).toEqual(before);
   expect(journeyCommand(h, stele, 'class:fist', 0)).toBe('Đã đổi lớp · Võ phu');
   expect(journeyCommand(veteran(), stele, 'class:seal', 0)).toBe('Đã đổi lớp · Trận sư');
+  // Every receipt says it as the first ones did. The page puts today's name in its place.
+  h.turned = undefined;
+  expect(journeyCommand(h, stele, 'class:sword', 0)).toBe('Đã đổi lớp · Kiếm tu');
 });
 
 it('keeps the sets and the skill of each calling apart and gives them back whole', () => {

@@ -5,6 +5,7 @@ import { WorldInk, inkFor, shareFor } from './worldInk';
 import { BLADES, SLASH } from '../game/config';
 import type { Effect } from '../world/protocol';
 import { array, moves } from '../world/callings';
+import { combos } from '../world/moves';
 import { distance, toward, type Point } from '../world/shore';
 import { Arcs } from './vfx/arcs';
 import { Glints } from './vfx/glints';
@@ -155,10 +156,10 @@ export class WorldEffects {
       else if (e.type === 'swing' && e.to && (!e.by || e.hostile) && cuts++ < 6) {
         const combo = e.amount === 3 ? 2 : e.amount === 2 ? 1 : 0;
         const swing = SWINGS[combo],
-          duration = SLASH.duration[combo];
+          { seconds, lands } = combos.sword[combo];
         const arc = this.arcs.add(
-          this.now - duration * (SLASH.hitAt - swing.start),
-          duration * swing.travel,
+          this.now - seconds * (lands - swing.start),
+          seconds * swing.travel,
           combo === 2 ? 0.26 : 0.21,
         );
         shapeSwing(arc, combo, reachOf(e, e.to), SLASH.halfAngle);
