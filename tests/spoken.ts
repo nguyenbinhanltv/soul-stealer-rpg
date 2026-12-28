@@ -19,7 +19,7 @@ interface Node {
 /** Attributes that are read out or shown. */
 const TOLD = /^(aria-(label|description|valuetext|roledescription|placeholder)|title|placeholder|alt|label|hint)$/;
 /** Attributes that nobody reads. Others, such as `cancel`, may carry text to where it is shown. */
-const SILENT = /^(className|id|key|type|role|style|lang|name|value|href|src|d|transform|points|viewBox|fill|stroke|autoComplete|inputMode|data-.*|aria-.*|on[A-Z].*)$/;
+const SILENT = /^(className|id|key|type|role|style|lang|href|src|d|transform|points|viewBox|fill|stroke|autoComplete|inputMode|data-.*|aria-.*|on[A-Z].*)$/;
 /** Elements that hold the name of a key. */
 const KEYS = /^(Key|KeyHint|ActionHint|PadKey|kbd|style)$/;
 const KEY_CODE = /^(Escape|Enter|Tab|Space|Backspace|Delete|Insert|Home|End|Page(Up|Down)|Arrow[A-Z]\w+|(Key|Digit|Numpad|Shift|Control|Alt|Meta)\w*|Backquote|Esc)$/;
@@ -33,6 +33,9 @@ const hasWord = (text: string) => /\p{L}{2,}/u.test(text.replace(/\b(Esc|Enter|T
 /** `Slow finish`, but not `slowFinish`, `slow-finish` or `SLOW`, nor a shader with a remark in it. */
 const looksSpoken = (text: string) => (VIETNAMESE.test(text) || (/^\W*[A-Z][a-z']+([\s.,:!?)]|$)/.test(text) && !KEY_CODE.test(text.trim()))) && !/[;{]\s*\n/.test(text);
 
+/** `three more marks` or `${n} waves left`, but not a list of classes with a `--` in it, a font, a query or a selector. */
+const looksMurmured = (text: string) => /\S\s+\S/.test(text) && /\p{L}{3}/u.test(text) && !/--|__|["{}<>=;#$|\\_/]|\dpx|\w\(|:\S|^\s*(\([\w-]+:|\.\w)/.test(text);
+
 const isNode = (value: unknown): value is Node => typeof value === 'object' && value !== null && typeof (value as Node).type === 'string';
 const nameOf = (node: unknown): string => {
   if (!isNode(node)) return '';
@@ -43,6 +46,8 @@ const nameOf = (node: unknown): string => {
 export function spokenIn(file: string, source: string): Spoken[] {
   const { program, errors } = parseSync(file, source, { lang: file.endsWith('x') ? 'tsx' : 'ts' });
   if (errors.length > 0) throw new Error(`${file}: ${errors[0].message}`);
+  // Two words in lower case are the name of a mesh there, and no text.
+  const mayBeSaid = file.startsWith('src/render/') ? looksSpoken : (text: string) => looksSpoken(text) || looksMurmured(text);
   const found: Spoken[] = [];
   const say = (node: Node, text: string) => found.push({ at: node.start, text: text.trim().replace(/\s+/g, ' ') });
 
@@ -52,12 +57,12 @@ export function spokenIn(file: string, source: string): Spoken[] {
     if (NEVER.has(type)) return;
     if (type === 'JSXText' || (type === 'Literal' && typeof node.value === 'string')) {
       const text = node.value as string;
-      if (type === 'JSXText' || shown ? hasWord(text) : looksSpoken(text)) say(node, text);
+      if (type === 'JSXText' || shown ? hasWord(text) : mayBeSaid(text)) say(node, text);
       return;
     }
     if (type === 'TemplateLiteral') {
       const text = (node.quasis as { value: { cooked: string } }[]).map(({ value }) => value.cooked).join('…');
-      if (shown ? hasWord(text) : looksSpoken(text)) say(node, text);
+      if (shown ? hasWord(text) : mayBeSaid(text)) say(node, text);
       return each(node.expressions, shown);
     }
     if (type === 'TaggedTemplateExpression') return;

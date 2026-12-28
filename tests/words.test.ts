@@ -24,6 +24,12 @@ describe('text in the code', () => {
   });
   it('finds sentences and names that are only shown later', () => {
     expect(texts("const NAMES = { up: 'Forward', down: 'sang trái đi' }; say('Reload the page. ' + `Wave ${n}`)", 'a.ts')).toEqual(['Forward', 'sang trái đi', 'Reload the page.', 'Wave …']);
+    const later = `
+      const left = (n) => \`\${n} waves left\`;
+      const note = open ? 'three more marks' : 'no marks yet';
+      const kept = { note: 'saved for later' };`;
+    expect(texts(later, 'a.ts')).toEqual(['… waves left', 'three more marks', 'no marks yet', 'saved for later']);
+    expect(texts('const a = <Row name="Lưu lại" value="Xong rồi" />')).toEqual(['Lưu lại', 'Xong rồi']);
   });
   it('leaves keys, classes and code alone', () => {
     const code = `
@@ -37,7 +43,10 @@ describe('text in the code', () => {
         float a = 1.0; // The first of them.
       \`;
       document.querySelector('.hud .vitals')?.setAttribute('Data', 'Some value');
-      context.font = '600 14px serif';`;
+      context.font = \`600 \${size}px "Be Vietnam Pro", serif\`;
+      const wide = matchMedia('(orientation: portrait)').matches || query('(pointer: coarse)');
+      const look = open ? 'button button--primary' : \`translate(\${x}px, 0) scale(\${size})\`;
+      const colour = \`rgb(\${red} 0 0 / 50%)\`;`;
     expect(texts(code, 'a.ts')).toEqual([]);
     expect(texts("const a = <p className={open ? 'Open wide' : 'shut'} data-kind=\"Some kind\" onClick={() => t('common.back')}><Key>Esc</Key>{t('common.back')} {names['some kind']}</p>")).toEqual([]);
   });
