@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { allClips } from '../../scripts/ronin/clips.mjs';
 import { sealClips } from '../../scripts/transu/clips.mjs';
 import { fistClips } from '../../scripts/vophu/clips.mjs';
-import { figures } from '../../src/render/worldActor';
+import { clipOf, figures } from '../../src/render/worldActor';
 import { frameData } from '../../src/world/moves';
 
 const contract = JSON.parse(readFileSync(new URL('../../scripts/assets/contract.json', import.meta.url), 'utf8'));
@@ -13,12 +13,32 @@ const table = Object.entries(frameData).flatMap(([calling, moves]) =>
 const lasting = (seconds) => Math.round(seconds * 60);
 
 /** Clips that are still to be made. One that arrives is checked like the others from then on. */
-const missing = ['ward', 'quake', 'chain_thrust', 'shift', 'grand', 'unseal'];
+const missing = ['ward', 'ward_out', 'quake', 'chain_thrust', 'shift', 'grand', 'unseal'];
 it('has a clip for every move, except for the new ones that wait for theirs', () => {
   for (const { name, clips, move } of table) {
     if (missing.includes(move.clip) && !clips[move.clip]) expect(move.planned, name).toBe(true);
     else expect(clips, name).toHaveProperty(move.clip);
   }
+});
+
+it('is drawn with that clip', () => {
+  const has = (model) => (clip) => clip in contract[model].clips;
+  const own = Object.fromEntries(
+    Object.entries(frameData).map(([calling, moves]) => [
+      calling,
+      Object.keys(moves)
+        .filter((anim) => !moves[anim].planned)
+        .map((anim) => anim + ' ' + clipOf({ calling, anim }, has(figures[calling]))),
+    ]),
+  );
+  const cuts = ['slash_1 slash_1', 'slash_2 slash_2', 'slash_3 slash_3', 'slash_3n thrust', 'slash_3w whirl', 'dash dash'];
+  expect(own).toEqual({ sword: [...cuts, 'cast cast'], fist: [...cuts, 'rush rush'], seal: [...cuts, 'inscribe inscribe'] });
+  // While his own model is on its way he looks like the ronin, who has neither of these two.
+  const ronin = (calling, anim) => clipOf({ calling, anim }, has('ronin'));
+  expect([ronin('fist', 'rush'), ronin('seal', 'inscribe')]).toEqual(['thrust', 'cast']);
+  expect([ronin('fist', 'slash_3n'), ronin('seal', 'slash_3w')]).toEqual(['thrust', 'whirl']);
+  // Somebody from an older server says nothing about his calling.
+  expect([ronin(undefined, 'slash_3w'), ronin(undefined, 'run'), ronin(undefined, 'nothing')]).toEqual(['whirl', 'run', 'idle']);
 });
 
 it('keeps every mark inside the clip', () => {

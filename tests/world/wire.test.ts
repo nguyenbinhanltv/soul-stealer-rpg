@@ -3,6 +3,7 @@ import { encodeFrame, decodeFrame } from '../../src/world/wire';
 import { freshHero } from '../../src/world/build';
 import { Zone } from '../../src/world/zone';
 import { Interest } from '../../server/world/interest';
+import type { Effect } from '../../src/world/protocol';
 import { WorldLink, serverNow } from '../../src/net/world';
 
 it('round-trips compact frames including zero-damage parries and attribute changes at the map edges', () => {
@@ -29,6 +30,17 @@ it('round-trips compact frames including zero-damage parries and attribute chang
   expect(() => decodeFrame(bytes.subarray(0, -1))).toThrow();
   first.tick = 2 ** 32;
   expect(JSON.parse(encodeFrame(first) as string)).toEqual(first);
+});
+it('knows every kind of event there is', () => {
+  // The compiler asks for a new kind here, and the page would draw nothing for one that wire.ts does not list.
+  const kinds: Record<Effect['type'], true> = {
+    ...{ hit: true, heal: true, cast: true, parry: true, dash: true, soul: true, swing: true, fall: true, death: true, bolt: true },
+    ...{ rush: true, palm: true, ascend: true, pulse: true, fade: true, shield: true },
+  };
+  const z = new Zone('shore', 'kinds'),
+    f = new Interest().frame(z, z.join('p', freshHero('Trúc')), 9);
+  f.events = (Object.keys(kinds) as Effect['type'][]).map((type) => ({ type, x: 1, z: 2 }));
+  expect(decodeFrame(encodeFrame(f) as Uint8Array).events).toEqual(f.events);
 });
 it('always re-sends a complete state at 2s intervals even after a restore between frame boundaries', () => {
   const z = new Zone('shore', 'clock'),

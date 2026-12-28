@@ -126,6 +126,23 @@ it('waits as long for the next dash and the next second button', () => {
   expect(waits('fist', true).dash).toBe(42);
 });
 
+it('takes a dash for a perfect dodge up to the same tick', () => {
+  /** What becomes of a blow that lands `n` ticks after the press. */
+  const met = (c: Calling, n: number) => {
+    const { z, p, mobs, tick } = facing(c),
+      { hp } = p;
+    for (let i = 0; i < n; i++) tick(i ? 0 : key.dash);
+    // He is some way off by now, so it comes from right in front of him.
+    Object.assign(mobs[0], offset(p, p.face, 1), { face: p.face + Math.PI, target: p.id, warn: z.t + 1, radius: 3 });
+    Object.assign(p, { input: { ...neutral(), keys: n ? 0 : key.dash }, lastInput: z.t });
+    z.step();
+    return p.hp < hp ? 'hit' : p.still > z.t ? 'perfect' : 'missed';
+  };
+  expect(each((c) => [...Array(20).keys()].map((n) => met(c, n)))).toEqual(
+    each(() => [...Array(12).fill('perfect'), ...Array(6).fill('missed'), 'hit', 'hit']),
+  );
+});
+
 /** Whether a press is still remembered `early` ticks before it can be answered. */
 function remembered(calling: Calling, press: number, early: number, preview: boolean) {
   const z = new Zone('lake', 'early', preview),
