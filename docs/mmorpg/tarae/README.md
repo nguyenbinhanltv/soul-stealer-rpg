@@ -2,6 +2,8 @@
 
 Mọi thứ cần để làm tiếp trên máy khác. Ảnh cắt từ video **không nằm trong repo này**, vì repo công khai và hình thuộc về nhà làm TARAE. Công cụ dưới đây dựng lại toàn bộ ảnh từ video của bạn.
 
+**Việc triển khai nằm ở nhánh `codex/mmorpg-areas`**, sau công tắc `WORLD_AREA_PREVIEW`. Các tệp `docs/mmorpg/tarae-*.md` ở nhánh đó mới hơn bản trên `main`. Muốn làm tiếp thì bắt đầu từ `docs/mmorpg/tarae-handoff.md` của nhánh đó.
+
 ## Dựng lại ảnh
 
 Cần Python 3 có Pillow (`pip install pillow`), `ffmpeg` trong PATH, và tệp video *TARAE: The Unbound* dài 51:37, mã YouTube `1MTbqojrRVw`. Đặt thư mục ảnh **ngoài repo**.
