@@ -69,6 +69,7 @@ export const player = (id: string, h: Hero, pos: Point = origin) => {
     auto: true,
     souls: 0,
     dead: 0,
+    fallen: undefined as string | undefined,
     lessonUntil: 0,
     combat: 0,
     hitAt: 0,

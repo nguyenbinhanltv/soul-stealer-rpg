@@ -115,6 +115,8 @@ export class WorldCast {
 /** The ronin stands in for anybody whose model is still on its way, and has neither a rush nor a circle to draw. */
 const instead: Partial<Record<string, Clip>> = { rush: 'thrust', inscribe: 'cast' };
 function clipOf(anim: string, has: (clip: string) => boolean) {
+  if (anim === 'field_sweep') return 'cleave_windup';
+  if (anim === 'field_quake') return 'art_windup';
   const clip = anim in thirds ? thirds[anim as keyof typeof thirds] : anim;
   return has(clip) ? clip : (instead[anim] ?? 'idle');
 }

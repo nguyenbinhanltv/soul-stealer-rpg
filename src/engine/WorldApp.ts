@@ -1,3 +1,4 @@
+import { quake } from '../world/warden';
 import { gateCue } from '../world/warnings';
 import type { GateInfo } from '../world/protocol';
 import { WorldLink } from '../net/world';
@@ -120,7 +121,7 @@ export class WorldApp {
           if (!this.link.staged) {
             const winter = msg.area === 'lake' && msg.winter;
             const danger = this.view?.warnings.read(msg, self, this.link.actors.values())[0];
-            if (danger) this.sound.effect({ sound: 'warn', x: danger.x }, self.x, winter ? 'winter' : 'spring', 0, 'danger');
+            if (danger) this.sound.effect({ sound: quake(danger) ? 'roar' : 'warn', x: danger.x }, self.x, winter ? 'winter' : 'spring', 0, 'danger');
             const gate = msg.areaPreview && msg.area === 'shore' && !msg.duel && !msg.run ? msg.gate : undefined;
             const signal = gate && gateCue(this.lastGate, gate);
             this.lastGate = gate?.phase;

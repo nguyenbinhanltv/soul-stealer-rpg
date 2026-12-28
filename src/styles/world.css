@@ -145,6 +145,24 @@
   display: none;
 }
 
+.world .boss__name[data-phase] {
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+}
+.world .boss__name[data-phase] .brush {
+  width: min(100%, 9.2em);
+  height: 2.6em;
+  margin: 0;
+  font-size: inherit;
+  pointer-events: none;
+}
+@media (max-width: 620px) {
+  .world .boss__name[data-phase] {
+    font-size: 19px;
+  }
+}
+
 /* Keep both loadouts readable when the scroll area narrows, even with large captions. */
 .world-compare {
   container-type: inline-size;

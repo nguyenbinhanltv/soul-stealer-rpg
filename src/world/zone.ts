@@ -53,6 +53,7 @@ import {
 } from './shore';
 import { follow, guardAt, perfect } from './timing';
 import { threatened, windup } from './telegraph';
+import { beginMove, endMove, fellTo, fieldHP, type Pattern } from './warden';
 import { Reactions, separate } from './reactions';
 
 type EnemyKind = 'husk' | 'wisp' | 'brute' | 'warden' | 'gate' | 'dummy';
@@ -70,6 +71,7 @@ export type Mob = Pose & {
   reserveSlot?: number;
   credit: Record<string, Contribution>;
   circle?: { members: string[]; untouched: string[] };
+  pattern?: Pattern;
 };
 type Stalk = { guided?: string; hand?: boolean; angle: number; lands: number; owner: string; back: number };
 type Missile = Point & {
@@ -315,6 +317,15 @@ export class Zone {
       }
       if (m.kind === 'warden') {
         m.circle ??= { members: [], untouched: [] };
+        if (!areaPreview && m.pattern) {
+          // Preserve the fraction of health, never resolve a warning with a different shape after rollback.
+          m.hp = Math.ceil(m.hp * ENEMIES.warden.hp / m.max);
+          m.max = ENEMIES.warden.hp;
+          m.anim = 'idle';
+          m.until = m.warn = 0;
+          m.next = tick + HZ;
+          delete m.pattern;
+        }
         z.warden = m;
       }
       if (m.extras && m.reserveFor === undefined) m.reserveFor = z.mobs.get(m.id)?.reserveFor;
@@ -945,7 +956,7 @@ export class Zone {
       if (alive(p) && this.inBlow(m, p) && (m.kind !== 'dummy' || p.train > this.t)) this.urgent.add(p.id);
     }
   }
-  private hurt(p: Fighter, damage: number) {
+  private hurt(p: Fighter, damage: number, cause?: Mob) {
     if (p.immune > this.t || !alive(p)) return;
     p.mounted = false;
     const taken = Math.min(p.hp, damage);
@@ -971,6 +982,7 @@ export class Zone {
       clearArt(p);
       this.bufferedDash.delete(p);
       p.dead = this.t + sec(8);
+      if (this.areaPreview && cause && !this.challenge) p.fallen = fellTo(cause);
       this.deaths++;
       p.souls = 0;
       this.halt(p);
@@ -1032,7 +1044,7 @@ export class Zone {
       } else if (training) {
         p.hp = Math.max(1, p.hp - 3);
         this.emit('hit', p, 3);
-      } else this.hurt(p, ENEMIES[m.kind as Exclude<EnemyKind, 'dummy'>].damage);
+      } else this.hurt(p, ENEMIES[m.kind as Exclude<EnemyKind, 'dummy'>].damage, m);
     }
     if (m.kind === 'brute' && this.area === 'lake' && this.winter && distance(m, lakePlaces.ice) < 5) {
       this.iceUntil = t + sec(90);
@@ -1045,9 +1057,14 @@ export class Zone {
         if (distance(b, m) < 3)
           this.fell(i, '', toward(m, b), guide && (!this.inBlow(m, guide) || guide.immune > t) ? guide.id : '');
       });
-    this.animate(m, m.kind === 'wisp' ? 'bolt' : m.kind === 'warden' ? 'cleave' : m.kind === 'brute' ? 'slam' : 'claw', 25);
+    if (m.pattern?.move === 'ring') this.animate(m, 'art', sec(3.2));
+    else this.animate(m, m.kind === 'wisp' ? 'bolt' : m.kind === 'warden' ? 'cleave' : m.kind === 'brute' ? 'slam' : 'claw', 25);
     m.warn = 0;
     m.next = t + (m.kind === 'dummy' ? 90 : 65);
+    if (m.pattern) {
+      endMove(m.pattern, t);
+      m.next = Math.max(m.next, m.pattern.rest);
+    }
   }
   private enemyStep(m: Mob) {
     const t = this.t;
@@ -1078,6 +1095,10 @@ export class Zone {
     }
     if (this.areaPreview && this.reactions.stunned(m, t, this.area, this.winter, this.iceOpen)) return;
     if (m.until > t) return;
+    if (m.pattern && m.pattern.rest > t) {
+      m.anim = 'idle';
+      return;
+    }
     const training = m.kind === 'dummy';
     // Distant idle enemies need awareness updates, but not a per-tick search for targets.
     if (!m.target && m.anim === 'idle' && m.hp === m.max && !training && (t + Number(m.id.slice(1))) % 6 !== 0) return;
@@ -1121,13 +1142,15 @@ export class Zone {
       const count = this.standing.get(m.target + (ranged ? 'r' : 'm')) ?? 0;
       if (count >= (ranged ? 2 : 3)) return;
       this.standing.set(m.target + (ranged ? 'r' : 'm'), count + 1);
-      m.warn = t + windup(m.kind);
-      this.alert(m);
+      const attack = m.pattern && beginMove(m.pattern, m.hp, m.max);
+      if (attack) m.radius = attack.radius;
+      m.warn = t + (attack?.ticks ?? windup(m.kind));
       this.animate(
         m,
-        ranged ? 'bolt_windup' : m.kind === 'warden' ? 'cleave_windup' : m.kind === 'brute' ? 'slam_windup' : 'claw_windup',
+        attack?.anim ?? (ranged ? 'bolt_windup' : m.kind === 'warden' ? 'cleave_windup' : m.kind === 'brute' ? 'slam_windup' : 'claw_windup'),
         m.warn - t,
       );
+      this.alert(m);
     } else m.anim = 'idle';
   }
 
@@ -1359,7 +1382,10 @@ export class Zone {
         grants[id].pet = animals(p.hero)!.pet;
         p.petTicks = 0;
       }
-      if (m.circle?.untouched.includes(id)) grants[id].untouched = true;
+      if (m.circle?.untouched.includes(id)) {
+        grants[id].untouched = true;
+        if (m.pattern) grants[id].cleanVersion = 2;
+      }
       const drop = m.kind === 'wisp' ? 2 : 1;
       if (alive(p)) {
         p.souls += drop;
@@ -1394,14 +1420,28 @@ export class Zone {
   }
   wardenInfo(id: string): Frame['warden'] {
     const circle = this.warden?.circle;
-    if (circle)
-      return { count: circle.members.length, joined: circle.members.includes(id), untouched: circle.untouched.includes(id) };
+    if (circle) {
+      const pattern = this.warden?.pattern;
+      return {
+        count: circle.members.length, joined: circle.members.includes(id), untouched: circle.untouched.includes(id),
+        ...(pattern && {
+          entrants: pattern.entrants, phase: pattern.phase,
+          ...(this.warden?.warn && { move: pattern.move }),
+          ...(pattern.rest > this.t && { opening: pattern.rest - this.t }),
+        }),
+      };
+    }
     if (this.bossReady > this.t) return { wait: Math.ceil((this.bossReady - this.t) / HZ) };
   }
   summon(summoner?: string) {
     if (this.area !== 'shore' || this.t < this.bossReady || this.warden) return false;
     this.warden = this.spawn('warden', places.boss);
     this.gather(this.warden, summoner);
+    if (this.areaPreview) {
+      const entrants = this.warden.circle!.members.length;
+      this.warden.hp = this.warden.max = fieldHP(entrants);
+      this.warden.pattern = { entrants, phase: 1, sweeps: 0, move: 'fan', rest: 0 };
+    }
     return true;
   }
   respawn(p: Fighter, atStone: boolean) {

@@ -1,5 +1,6 @@
 import type { TelegraphState } from '../game/types';
 import { HZ, type Pose } from './protocol';
+import { attacks, quake } from './warden';
 import { lane } from './bouts';
 import { array } from './callings';
 import { distance, offset, toward, type Point } from './shore';
@@ -16,6 +17,7 @@ const draws = (a: Pose) => a.calling === 'seal' && (a.anim === 'cast' || a.anim 
 export const drawnAt = (a: Pose) => offset(a, a.face, a.radius);
 
 export function threatened(a: Pose, p: Point, targeted: boolean) {
+  if (quake(a)) return distance(a, p) <= a.radius;
   if (draws(a)) return distance(drawnAt(a), p) <= array.radius;
   if (rushes(a)) {
     const d = distance(a, p),
@@ -41,11 +43,12 @@ export function telegraph(a: Pose, p: Point, ticks: number, targeted: boolean): 
       a.kind === 'ronin'
         ? [...a.id].reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) & 0x7fffffff, 0)
         : Number(a.id.slice(1)),
-    duration = windup(a.kind);
+    duration = quake(a) ? attacks.ring.ticks :
+      a.kind === 'warden' && a.anim === attacks.fan.anim ? attacks.fan.ticks : windup(a.kind);
   return {
     id,
     ownerId: id,
-    shape: gate || lunge ? 'line' : bolt || ring ? 'circle' : 'sector',
+    shape: gate || lunge ? 'line' : bolt || ring || quake(a) ? 'circle' : 'sector',
     x: at.x,
     z: at.z,
     facing: gate ? 0 : a.face,

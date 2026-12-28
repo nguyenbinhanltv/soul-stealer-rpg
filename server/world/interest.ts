@@ -131,6 +131,7 @@ export class Interest {
           ? { x: p.artState.ward.x, z: p.artState.ward.z, left: p.artState.ward.until - t }
           : undefined,
       dead: p.dead ? Math.max(1, p.dead - t) : 0,
+      ...(zone.areaPreview && p.dead && p.fallen && { fallen: p.fallen }),
       combat: p.combat > t,
       guard: p.focus,
       still: Math.max(0, p.still - t),

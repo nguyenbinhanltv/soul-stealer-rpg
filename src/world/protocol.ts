@@ -155,7 +155,15 @@ export type Frame = {
   aimed?: string[];
   gate: GateInfo;
   /** Missing at rest with the bell ready. No identities are sent outside interest range. */
-  warden?: { wait: number } | { count: number; joined: boolean; untouched: boolean };
+  warden?: { wait: number } | {
+    count: number;
+    joined: boolean;
+    untouched: boolean;
+    entrants?: number;
+    phase?: 1 | 2;
+    move?: 'fan' | 'ring';
+    opening?: number;
+  };
   trees: TreeState[];
   dash: number;
   cast: number;
@@ -168,6 +176,7 @@ export type Frame = {
   chase?: number;
   auto: boolean;
   dead: number;
+  fallen?: string;
   combat: boolean;
   souls: number;
   online: number;

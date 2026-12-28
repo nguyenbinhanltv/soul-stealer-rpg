@@ -32,6 +32,8 @@ import { controlsIn, exit, type Newcomer } from './WorldEntry';
 import { Choosing } from './WorldCalling';
 import { craftsmen, moves, type Calling } from '../world/callings';
 import { direction, quest, wardenStatus } from '../world/route';
+import { attacks } from '../world/warden';
+import { Brush } from './parts/Brush';
 import { forPin, Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
 import { forms as lessons } from '../world/teaching';
 import { enabled } from '../world/journey';
@@ -81,10 +83,20 @@ const dashReady = (f: Frame) => Math.max(0, 1 - f.dash / Math.round((f.duel ? 3 
 /** What the two buttons of a calling show. */
 const BLOWS = { sword: ['slash', 'volley'], fist: ['fist', 'rush'], seal: ['brush', 'array'] } as const satisfies Record<Calling, readonly IconName[]>;
 
-function GuardianHealth({ foe, name = foe.name }: { foe: Pose; name?: string }) {
+function fieldHint(state?: Extract<Frame['warden'], { count: number }>) {
+  if (state && !state.joined) return wardenStatus(state);
+  if (state?.move) return state.move === 'fan' ? 'Quét rộng · Lướt ra sau' : attacks.ring.tip;
+  if (state?.opening) return 'Sơ hở · Đánh trả';
+  if (state?.phase) return state.untouched ? 'Chưa trúng · Đỡ hoặc lướt' : 'Đỡ hoặc lướt ra sau';
+  return state?.untouched ? 'Chưa trúng đòn · Đỡ hoặc lướt' : 'Đỡ nhát quét hoặc lướt ra sau lưng';
+}
+
+function GuardianHealth({ foe, name = foe.name, phase }: { foe: Pose; name?: string; phase?: 1 | 2 }) {
   return (
     <>
-      <h2 className="boss__name display">{name}</h2>
+      <h2 className="boss__name display" data-phase={phase}>
+        {phase && <Brush />}{name}{phase && (phase === 1 ? ' · I' : ' · II')}
+      </h2>
       <div className="boss__health">
         <Meter label={name} className="meter--boss" value={foe.hp / foe.max} text={String(foe.hp)} trail />
       </div>
@@ -402,6 +414,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
     if (page === 'journal')
       return (
         <WorldJournal
+          preview={frame.areaPreview}
           hero={hero}
           first={first.current}
           paths={
@@ -728,7 +741,11 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                         ))}
                       </div>
                     ) : (
-                      <GuardianHealth foe={guardian} name={duel ? guardian.name : (run?.boss ?? 'Thạch Vệ')} />
+                      <GuardianHealth
+                        foe={guardian}
+                        name={duel ? guardian.name : (run?.boss ?? 'Thạch Vệ')}
+                        phase={challenge?.phase}
+                      />
                     )}
                     <p className="boss__line">
                       {duel
@@ -739,11 +756,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                             : v('Đỡ khi đường kiếm khép lại')
                         : run
                           ? run.hint
-                          : challenge && !challenge.joined
-                            ? wardenStatus(challenge)
-                            : challenge?.untouched
-                              ? 'Chưa trúng đòn · Đỡ hoặc lướt'
-                              : 'Đỡ nhát quét hoặc lướt ra sau lưng'}
+                          : fieldHint(challenge)}
                     </p>
                   </section>
                 )}
@@ -982,7 +995,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                   busy={busy}
                   notice={
                     frame.dead
-                      ? { text: 'Đã gục · Đóng để hồi sinh' }
+                      ? { text: frame.fallen ?? 'Đã gục · Đóng để hồi sinh' }
                       : menu === 'map' && notice?.text === ping?.text
                         ? undefined
                         : notice
@@ -1005,6 +1018,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
             ) : (
               frame.dead > 0 && (
                 <Sheet title="Hồn về bến" touch={touch} notice={notice} waiting={!!status || stale}>
+                  {frame.fallen && <p className="world-alert" role="status">{frame.fallen}</p>}
                   <p>Vẫn giữ {martial ? 'tu vi' : 'XP'} và vật phẩm.</p>
                   {frame.dead > 1 ? (
                     <p>Hồi sinh sau {Math.ceil(frame.dead / HZ)} giây</p>

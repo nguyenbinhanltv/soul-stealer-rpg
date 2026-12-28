@@ -272,9 +272,11 @@ export function MapPanel({
       <h3 className="display">Đường săn</h3>
       {frame.area === 'shore' && hero.quests.includes('lake') && (
         <p>
-          {hero.quests.includes('warden-clean')
-            ? 'Đã lập thành tích hạ Thạch Vệ không trúng đòn.'
-            : 'Thử thách Thạch Vệ · Góp công từ lúc gọi, ở trong sân và hạ Thạch Vệ mà không mất máu.'}
+          {frame.areaPreview && hero.quests.includes('warden-clean-v2')
+            ? 'Đã hạ Thạch Vệ hai pha không trúng đòn.'
+            : hero.quests.includes('warden-clean')
+              ? 'Đã lập thành tích hạ Thạch Vệ không trúng đòn.'
+              : 'Thử thách Thạch Vệ · Góp công từ lúc gọi, ở trong sân và hạ Thạch Vệ mà không mất máu.'}
         </p>
       )}
       {frame.area === 'shore' && hero.quests.includes('bamboo') && !hero.quests.includes('gate') && (

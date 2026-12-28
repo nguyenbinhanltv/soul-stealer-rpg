@@ -56,3 +56,20 @@ Lò sao chép hai bản của cùng phiên bản nhân vật, áp `craft` lên b
 Với 480 tu vi và 60 tro có thể lấy Nhật kiếm để tăng lực, hoặc Vũ kiếm để đánh nhanh hơn. Từ 1.200 tu vi, 120 tro mở Bùa lửa hoặc Ngọc trai. Ví dụ đổi Ngọc trai lấy Bùa lửa khi đang cầm Vũ kiếm sẽ được lực nhưng mất tốc, 14 HP và 3 tư thế ở bộ cơ bản. Có thể giữ đồ hoặc đổi lại món đã mở miễn phí. Hình tách khỏi chỉ số. Nét ở bao kiếm, dây và vòng chân dùng bảng màu cũ. Ở gần khi yên, một hoặc hai nét bên trái chỉ Nhật/Vũ, hạt bên phải chỉ Ngọc/Bùa. Không thêm vật liệu, lượt rơi hoặc cách cộng sức mạnh.
 
 Đo Kiếm tu đánh thường trên cùng đích đứng yên, +0 → +9 cả hai món. Ba loại quái giữ số nhịp, Thạch Vệ 89,217 → 85,267 giây (−4,43%), `Spar` 27,233 giây cả hai lần. Đây là thử riêng phần đồ. Bài `world-gear.mjs` so thẻ, hủy, biên nhận, máy đồng đội, ảnh xám 568×320 và thiếu một phôi.
+
+## T09 · Chuông bờ tây và năm hộ pháp
+
+| Vào trận | HP, dấu và điều kiện chuyển | Cách đáp, lúc đánh trả |
+| --- | --- | --- |
+| Chuông ở `places.boss` sau `lake` | 4.600 + 4.100 mỗi chỗ thêm, chốt một lần theo 1–20 người sống đang kết nối trong 24 m. Tên trên nét bút ghi I rồi II. | Học quạt 5 m hai lần, 59 tick mỗi lần. Đỡ hoặc lướt ra sau. Khi HP còn một nửa, xen kẽ Chấn địa 4 m báo 68 tick bằng vòng, động tác giơ cao và tiếng gầm. Rời vòng, đánh trả trong 198 tick đứng yên. |
+| Lò chìm sau `warden` · Thợ giữ than | 5.300 × 1,4 ở Hiểm. Mốc 2/3 và 1/3 HP. | Dụ nện trúng trụ rồi đánh. Hiểm cần cả hai trụ. |
+| Qua cửa đầu · Bóng lò | 6.900 × 1,52 ở Hiểm. Cùng hai mốc máu. | Dập van, dụ vào van cuối khi đi nhóm. Đánh khi lõi lộ. Hiểm cần ba van trước khi tắt. |
+| Điện Vọng Chuông sau `kiln` · Người đưa đò | 5.200 × 1,55 ở Hiểm. Cùng hai mốc máu. | Chạm thuyền rồi đánh tay tại neo. Hiểm có thuyền trôi. |
+| Cửa thứ hai · Đôi hộ đăng | 3.200 mỗi vệ × 1,52 ở Hiểm. Hạ một vệ thì đổi lượt. | Thắp đèn, đỡ hoặc né, nhìn tên đang gọi. Đánh đúng vệ đang mở khiên. Hiểm đổi nhanh hơn. |
+| Cửa cuối · Chủ chuông | 7.700 × 1,55 ở Hiểm. Đổi pha tại 1/2 HP. | Đi theo Nước → Lửa → Băng. Hiểm đảo thứ tự sau khi dựng khiên. |
+
+Ngoài trời, thay người giữ nguyên máu trùm. Ghế trống dành cho người sống gần nhất. Vào muộn, mất ghế hoặc bị thương thì mất điều kiện không trúng đòn. Dấu `warden-clean-v2` riêng, không ghi đè `warden-clean`. Muốn nhận phần cần ở trong 24 m, hoạt động và góp công trong 15 giây gần nhất, đỡ thành công hoặc gây ít nhất 1% HP. Đánh xong, chuông nghỉ 300 giây. Chuyển từ thử sang tắt khi khôi phục giữ tỉ lệ máu và hủy đòn báo đang dở để không đổi hình khi đòn rơi xuống.
+
+Trong phụ bản, `Encounter` vẫn lấy 1–4 người theo vé, nhân HP cơ sở với `1 + 0,9 × (n − 1)` rồi áp hệ số Hiểm nếu chọn, làm tròn một lần. Khi hạ hết vệ, `earned()` giữ luật hai nhịp 10 giây nếu đã giải, hoặc ít nhất hai nhịp và 30% số nhịp. Chỉ tính tới khi gục, còn sống cần góp trong 45 giây gần đây. Nối lại cùng vé. Không mở thêm suất cho người vào muộn. `spoils` và `windup` cũ không đổi.
+
+Mẫu bot 1/4/8/20 người ra 81,83/78,33/79,17/80,02 giây, số quạt 25/24/25/25, số vòng 7/7/6/7. Lượt trình duyệt 568×320 thêm 50 ms mỗi chiều, 35/35 đòn được đỡ sau 88,75 giây. Lượt gục có lời chỉ cách né khi chụp ở 0,52 giây.
