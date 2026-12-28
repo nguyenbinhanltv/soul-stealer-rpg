@@ -61,15 +61,13 @@ try {
     for (const k of want) if (!held.has(k)) (held.add(k), await a.page.keyboard.down(k));
   };
   const seen = { pulse: [], touch: 0, stroke: 0 };
-  let last;
-  const poll = setInterval(() => {
-    if (a.frame === last) return;
-    for (const e of (last = a.frame).events) {
+  a.onFrame = ({ events }) => {
+    for (const e of events) {
       if (e.type === 'pulse') seen.pulse.push(!!e.chained);
       if (e.type === 'swing' && e.by === 'seal') seen.stroke++;
       if (e.type === 'hit') seen.touch++;
     }
-  }, 5);
+  };
   let ran = false;
   await until(
     async () => {
@@ -107,7 +105,6 @@ try {
   await steer();
   await until(() => seen.touch > 0, 'Nothing was hit', 3000);
   await until(() => seen.pulse.length >= 4, 'The circle went out early ' + seen.pulse.length, 6000);
-  clearInterval(poll);
   console.log('An array master wears her own model, sets a circle on the camp and writes from afar, and the swordsman beside her sees it', JSON.stringify({ beats: seen.pulse.length, hits: seen.touch }));
 } finally {
   await f.stop();

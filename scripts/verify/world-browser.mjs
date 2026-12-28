@@ -165,6 +165,8 @@ export async function launch({
           player.frame = m;
           player.frames++;
           player.self = [...player.slots.values()].find((a) => a.id === player.me);
+          // A timer that looks at the latest frame misses some when several arrive at once.
+          player.onFrame?.(m);
         }),
       );
       // Without a GPU each drawn frame takes about a second. HK_STILL skips drawing except for pictures.
