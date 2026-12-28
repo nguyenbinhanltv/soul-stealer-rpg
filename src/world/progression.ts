@@ -109,6 +109,10 @@ export type Weight = (typeof weights)[number];
 export const hasStature = (h: Hero) => !!h.journey?.active && h.journey.features.includes('stature');
 /** Of the realm that was entered. A closed door holds it back, however much tu vi waits behind it. */
 export const weight = (h: Hero): Weight => weights[hasStature(h) ? profile(h)!.rank : 0];
+/** How much of that power the guardians of a dungeon answer with health of their own, so that a run pays per hour what it
+ * paid before. Not all of it, because the second button is no stronger for a realm. Set with
+ * scripts/verify/world-dungeons.mjs. */
+export const answered = 0.8;
 const percent = (n: number) => '+' + n.toLocaleString('vi-VN') + '%';
 /** What the way from one realm to another gives, in one short line. */
 export const gift = (to: Weight, from = weights[0]) =>

@@ -2,8 +2,10 @@
  * Offline and single threaded. The bot guards on time, so a person needs longer than this. */
 import { strict as assert } from 'node:assert';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
 import { createServer } from 'vite';
 
+const { values } = parseArgs({ options: { without: { type: 'string', default: '' } } });
 const loader = await createServer({
   configFile: false,
   server: { middlewareMode: true, watch: null, hmr: false },
@@ -16,12 +18,15 @@ const [
   { covers, expeditions, spoils },
   { HZ, key },
   { distance, offset, toward },
+  { doors },
 ] = await Promise.all(
   [
     '/server/world/encounter.ts',
-    ...['build', 'journey', 'runs', 'protocol', 'shore'].map((f) => '/src/world/' + f + '.ts'),
+    ...['build', 'journey', 'runs', 'protocol', 'shore', 'progression'].map((f) => '/src/world/' + f + '.ts'),
   ].map((f) => loader.ssrLoadModule(f)),
 ).finally(() => loader.close());
+
+const on = features.filter((f) => !values.without.split(',').includes(f));
 
 // Fastest solo route in docs/mmorpg/playtest.md, in tu vi per hour. A dungeon may pay at most ten percent more.
 const route = 1020;
@@ -31,7 +36,7 @@ const pause = 8;
 
 function hero(mature) {
   const h = freshHero('An');
-  unlock(h, [...features], 0);
+  unlock(h, on, 0);
   h.quests.push('warden', 'lake', 'kiln');
   if (!mature) return h;
   h.xp = 108000;
@@ -39,7 +44,8 @@ function hero(mature) {
   h.owned = Object.keys(recipes);
   h.mastery = { slash: 960, pierce: 960, crush: 960 };
   Object.assign(h.presets[0], { root: 'focus', weapon: 'sun', charm: 'coal' });
-  unlock(h, [...features], 0);
+  unlock(h, on, 0);
+  h.journey.book.passed = doors.length;
   for (const item of h.journey.bench.items) item.level = 9;
   return h;
 }

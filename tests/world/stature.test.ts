@@ -21,11 +21,12 @@ import { callings, craftsmen, type Calling } from '../../src/world/callings';
 import { compareGear, losses } from '../../src/world/compare';
 import { player } from '../../src/world/hits';
 import { features, unlock, type Feature } from '../../src/world/journey';
-import { confirmDoor, doors, gift, profile, reached, realms, weight, weights } from '../../src/world/progression';
+import { answered, confirmDoor, doors, gift, profile, reached, realms, weight, weights } from '../../src/world/progression';
 import { HZ, key } from '../../src/world/protocol';
 import { offset, places, pt } from '../../src/world/shore';
 import { applied } from '../../src/world/workshop';
 import { equip, Zone } from '../../src/world/zone';
+import { Encounter } from '../../server/world/encounter';
 
 const before = features.filter((f) => f !== 'stature');
 type Wear = {
@@ -274,6 +275,23 @@ it('holds a source that does not exist yet at the ceiling, in the blow as well a
     expect(p.max / craftsmen[calling].health).toBeCloseTo(p.stats.power / 100, 0);
     expect(1000 + parts.reduce((sum, x) => sum + x.worth, 0)).toBe(total);
   }
+});
+
+it('lets the guardians of a dungeon answer the realms of the whole party once, so that a run pays what it did', () => {
+  const guardian = (...party: Hero[]) => {
+    const members = party.map((_, i) => 'p' + i),
+      r = new Encounter({ id: 'a', v: 1, kind: 'palace', step: 1, hard: false, seed: 1, members, expires: Infinity }, 0);
+    party.forEach((h, i) => r.zone.join(members[i], h, offset(places.gate, i, 1)));
+    for (let i = 0; i < 3; i++) r.zone.step();
+    expect(r.enemies).toHaveLength(2);
+    for (const m of r.enemies) expect(m.hp).toBe(m.max);
+    return r.enemies[0].max;
+  };
+  const alone = guardian(grown()),
+    two = guardian(grown(), grown());
+  expect(guardian(grown(best))).toBe(Math.round(alone * (1 + (9 * answered) / 100)));
+  expect(guardian(grown(best), grown())).toBe(Math.round(two * (1 + (4.5 * answered) / 100)));
+  expect(guardian(grown({ ...best, flags: before }))).toBe(alone);
 });
 
 const number = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
