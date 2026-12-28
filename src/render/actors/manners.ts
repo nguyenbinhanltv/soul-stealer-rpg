@@ -69,6 +69,8 @@ export interface Manner {
   /** The bones that the upper layer moves, with all that hangs on them. */
   torso: readonly string[];
   twist: Twist;
+  /** How far in front of him his toes end when he stands at rest, in metres. */
+  toes: number;
   /** Nothing takes over in fewer pictures than that, however few there are in a second. */
   pictures?: number;
   states: Partial<Record<State, Way>>;
@@ -115,7 +117,7 @@ const ronin = {
 } satisfies Partial<Record<Clip, Way>>;
 
 /** He himself, and his reflection. */
-export const tower: Manner = { torso: CORE.torso, twist: { most: 1.2, back: 2.1, forth: 1.75 }, states: ronin };
+export const tower: Manner = { torso: CORE.torso, twist: { most: 1.2, back: 2.1, forth: 1.75 }, toes: 0.18, states: ronin };
 
 /** What everybody in the open world does alike, some of it just as in the tower. */
 const { cast, dash, death, hurt, idle, issen, myriad, parry_1, run, slash_1, slash_2, slash_3, thrust, title } = ronin;
@@ -143,12 +145,12 @@ const inscribe: Way = { fade: 0.06, by: 'action', over: true };
  * across his way, which here would pull each foot 40 centimetres from its place and make him trip along.
  */
 const twist: Twist = { most: 1.4, back: 1.8, forth: 1.45 };
-const calling = (states: Partial<Record<State, Way>>): Manner => ({ torso: CORE.torso, twist, pictures: 3, states: { ...alike, ...states } });
+const calling = (toes: number, states: Partial<Record<State, Way>>): Manner => ({ torso: CORE.torso, twist, toes, pictures: 3, states: { ...alike, ...states } });
 
 /** The three callings of the open world, by their models. */
 export const manners = {
   // He also stands in for the other two while their models are on their way.
-  ronin: calling({ issen, myriad, rush: { ...rush, instead: 'thrust' }, inscribe: { ...inscribe, instead: 'cast' } }),
-  vophu: calling({ rush }),
-  transu: calling({ inscribe }),
+  ronin: calling(0.18, { issen, myriad, rush: { ...rush, instead: 'thrust' }, inscribe: { ...inscribe, instead: 'cast' } }),
+  vophu: calling(0.2, { rush }),
+  transu: calling(0.18, { inscribe }),
 };

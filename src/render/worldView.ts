@@ -62,7 +62,9 @@ type Avatar = {
   /** Without the small parts of his animal. */
   plain?: boolean;
   /** Takes somebody else evenly to where he was seen last. */
-  glide: Glide;
+  glide?: Glide;
+  /** He is one's own, and turns with the stick. */
+  steered?: boolean;
   /** Not drawn yet since he came into sight. */
   fresh: boolean;
   target: Pose;
@@ -368,7 +370,8 @@ export class WorldView {
       actor,
       shadow,
       target: a,
-      glide: new Glide(),
+      glide: this.cast.footwork && !own && a.kind === 'ronin' ? new Glide() : undefined,
+      steered: this.cast.footwork && own,
       fresh: true,
     };
     this.actors.set(a.id, v);
@@ -385,9 +388,7 @@ export class WorldView {
     // LocalMotion has already smoothed corrections to manual steps. A second interpolation
     // makes the feet follow the camera after the thumb has left the stick.
     const direct = (own && this.motion.steering) || distance({ x: root.position.x, z: root.position.z }, goal) > 2;
-    const { footwork } = this.cast;
-    const evenly = footwork && !own && a.kind === 'ronin';
-    const blend = direct ? 1 : evenly ? v.glide.share(dt, this.stamp / 1000) : 1 - Math.exp(-dt * (own ? 38 : 14));
+    const blend = direct ? 1 : (v.glide?.share(dt, this.stamp / 1000) ?? 1 - Math.exp(-dt * (own ? 38 : 14)));
     const dx = (goal.x - root.position.x) * blend,
       dz = (goal.z - root.position.z) * blend;
     root.position.x += dx;
@@ -407,7 +408,7 @@ export class WorldView {
       link.frame?.souls ?? 0,
       distance(a, this.predicted),
       {
-        face: own && footwork ? this.turned(a, stick, link.frame) : a.face,
+        face: v.steered ? this.turned(a, stick, link.frame) : a.face,
         preview: own && a !== v.target,
         riding: !!animals?.[1],
       },

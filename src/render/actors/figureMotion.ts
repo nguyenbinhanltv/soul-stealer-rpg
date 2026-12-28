@@ -146,7 +146,7 @@ export class FigureMotion<S extends State = State> {
     this.feet = feetOf(body.model).map((bone) => ({ bone, height: this.placeOf(bone).y }));
     const held = new Lead(body.part('hand_R'), this.waist, body.part('socket_blade_tip').position);
     this.motion = new Motion(body.model, kit.layers, held);
-    if (grounded) this.footing = new Footing(body);
+    if (grounded) this.footing = new Footing(body, kit.manner.toes);
   }
 
   /**

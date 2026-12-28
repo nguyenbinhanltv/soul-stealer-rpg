@@ -7,12 +7,11 @@ import { MathUtils, Quaternion, Vector3, type Object3D } from 'three';
 import type { Body } from './body';
 import { turnBetween } from './turns';
 
-/** What he stands on, from the heel to the tip of the toes: the bone that carries it, and how far in front of him it is at rest, in metres. */
+/** What he stands on, from the heel to the ball of the foot: the bone that carries it, and how far in front of him it is at rest, in metres. The tips of the toes come last. */
 const SOLE = [
   ['foot', -0.09],
   ['foot', 0.05],
   ['toes', 0.1],
-  ['toes', 0.18],
 ] as const;
 /** A sole this low is on the ground, in metres, and one that is lower than that has sunk in. */
 const TOUCH = 0.02;
@@ -23,7 +22,7 @@ const REACH = { stands: { way: 0.17, turn: 0.55 }, goes: { way: 0.3, turn: 0.9 }
 const FAR = 1.8;
 /** Seconds a step takes, and how high it goes, in metres. */
 const STEP = { stands: { takes: 0.2, high: 0.07 }, goes: { takes: 0.12, high: 0.05 } } as const;
-/** And how far behind him a foot in the air may be. */
+/** And how far behind him a foot in the air may be, unless it was further off to begin with. */
 const TRAILS = 0.4;
 /** Once he has stood still this long he puts right whatever is further off than that. */
 const SETTLES = { after: 0.35, way: 0.045, turn: 0.12 } as const;
@@ -56,8 +55,8 @@ interface Foot {
   low: boolean;
   /** How long it has been left alone, in seconds. */
   still: number;
-  /** From which spot in the world it set off, and which way it pointed there. */
-  step: { x: number; z: number; yaw: number; u: number; takes: number; high: number } | null;
+  /** From which spot in the world it set off, which way it pointed there, and how far that was from where it is to go. */
+  step: { x: number; z: number; yaw: number; way: number; u: number; takes: number; high: number } | null;
 }
 
 const UP = new Vector3(0, 1, 0);
@@ -84,13 +83,13 @@ export class Footing {
 
   private readonly model: Object3D;
 
-  /** The body has to be at rest. */
-  constructor(body: Pick<Body, 'model' | 'part'>) {
+  /** The body has to be at rest. `tip` is how far in front of him his toes end. */
+  constructor(body: Pick<Body, 'model' | 'part'>, tip: number) {
     this.model = body.model;
     this.feet = ['L', 'R'].map((side) => {
       const [thigh, shin, foot, toes] = ['thigh', 'shin', 'foot', 'toes'].map((name) => body.part(`${name}_${side}`));
       const bones = { foot, toes };
-      const sole = SOLE.map(([name, z]) => {
+      const sole = [...SOLE, ['toes', tip] as const].map(([name, z]) => {
         const bone = bones[name];
         frame(bone, body.model);
         const at = new Vector3(knee.x, 0, z).sub(knee).applyQuaternion(shinTurn.invert());
@@ -177,7 +176,7 @@ export class Footing {
       const left = 1 - step.u * step.u * (3 - 2 * step.u);
       foot.x = (step.x - ankleX) * left;
       foot.z = (step.z - ankleZ) * left;
-      const trails = Math.max(1, Math.hypot(foot.x, foot.z) / TRAILS);
+      const trails = Math.max(1, Math.hypot(foot.x, foot.z) / Math.max(TRAILS, step.way * left));
       foot.x /= trails;
       foot.z /= trails;
       foot.turn = turnBetween(yaw, step.yaw) * left;
@@ -208,7 +207,7 @@ export class Footing {
     const other = this.feet.some((one) => one !== foot && one.step);
     if (far > FAR || (!other && (far > 1 || settles))) {
       const { high, takes } = STEP[stance];
-      foot.step = { x: ankleX + foot.x, z: ankleZ + foot.z, yaw: foot.yaw, u: 0, takes, high: Math.min(high, 0.02 + way * 0.4 + turn * 0.08) };
+      foot.step = { x: ankleX + foot.x, z: ankleZ + foot.z, yaw: foot.yaw, way, u: 0, takes, high: Math.min(high, 0.02 + way * 0.4 + turn * 0.08) };
       foot.still = 0;
     }
   }
