@@ -74,7 +74,7 @@ Bạn là trưởng nhóm thiết kế chiến đấu kiêm kỹ sư của **H�
 1. Ở Bến, theo dõi người mới từ lúc chọn lớp tới bãi đầu tiên. Cho biết một việc tiếp theo, chỗ đi và lý do bị khóa nếu có. Giữ lối về bia đá trong trang Lớp. So `World.tsx`, `WorldPanels.localActions`, `WorldPlan` và `WorldChange` với cờ thực tế.
 2. Khi vào nhóm, thử một dòng gọn mỗi người, tên và máu cùng dấu nguy ngoài màu. Phân biệt bị hạ, ra ngoài tầm, khác vùng và rớt kết nối nếu dữ liệu cho phép. Không lấy việc biến mất khỏi danh sách vẽ làm bằng chứng người đó chết.
 3. Mở lò rèn giữa lúc nhận sát thương. Mắt vẫn thấy máu và hướng nguy. Phím điều khiển bảng không phát đòn. Sau khi đóng, tiêu điểm và di chuyển không bị kẹt. Kiểm `WorldApp.release`, `WorldSettings`, `SOLID` và vị trí chữ của `WorldView`.
-4. **Ca kiểm.** Dùng 20 cỡ của `world-pages.mjs`, thêm tên dài, phóng chữ, mất mạng và xoay máy ngay lúc song vệ đổi lượt. Ở 320×568 phải đọc được tên, thanh, hướng dẫn và KHIÊN. Chạy `world-compare.mjs` rồi soi ảnh trên nền sáng nhất. Bài đo kích thước không thay người đọc.
+4. **Ca kiểm.** Dùng 20 cỡ của `world-pages.mjs`, thêm tên dài, phóng chữ, mất mạng và xoay máy ngay lúc song vệ đổi lượt. Ở 568×320 và 844×390 khi chơi ngang phải đọc được tên, thanh, hướng dẫn và KHIÊN. Chạy `world-compare.mjs` rồi soi ảnh trên nền sáng nhất. Bài đo kích thước không thay người đọc.
 
 ### 3.2 · VFX
 
@@ -257,7 +257,7 @@ Bạn là trưởng nhóm thiết kế chiến đấu kiêm kỹ sư của **H�
 1. Tạo hai bản độc lập của cùng nhân vật, áp lựa chọn vào bản xem trước rồi so kết quả `resolveHero`. Kiểm Lực, Tốc, HP tối đa, Tư thế, điều kiện ghép bộ, cộng hưởng, phần bị giới hạn và chi phí. Tách đổi chỉ số khỏi tác dụng theo điều kiện. Khi không đổi chỉ số, ghi rõ nếu chỉ đổi hình.
 2. Ví dụ Tư thế 30 tăng 10% phải hiện **30 → 33 (+3)**. Nếu đồng thời mất HP hoặc vỡ bộ, giữ dòng giảm và nêu nguyên nhân. Không cộng hai chênh lệch thành một điểm tổng để chọn thay người chơi.
 3. Dùng chung ở `WorldPanels.Forge` và `WorldWorkshop`. Trước xác nhận phải đọc được tác dụng và chi phí. Khi dữ liệu thay đổi lúc đang xem, làm mới dự tính, không áp thông tin cũ. Hủy phải giữ nguyên nhân vật, bộ đang dùng và tài nguyên.
-4. **Ca kiểm.** So bản xem trước với kết quả thật ngay sau xác nhận qua `workshop.test.ts` và ca bổ sung ở lò. Thử món ngang giá trị, tăng một giảm một, ghép đủ hoặc phá bộ, đổi lớp, tên dài và màn dọc ảnh xám. Hỏi người thử món nào làm mất gì trước khi họ bấm.
+4. **Ca kiểm.** So bản xem trước với kết quả thật ngay sau xác nhận qua `workshop.test.ts` và ca bổ sung ở lò. Thử món ngang giá trị, tăng một giảm một, ghép đủ hoặc phá bộ, đổi lớp, tên dài và màn ngang ảnh xám. Hỏi người thử món nào làm mất gì trước khi họ bấm.
 
 ## 4. Hồ sơ dùng trước khi sửa
 
@@ -315,6 +315,7 @@ Tách các trường hợp thắng đủ, tới muộn, thua, bỏ qua, ngắt k
 - **Merge vào `main` là tự triển khai.** Thay đổi không có cờ sẽ tới người chơi ngay. Không push hoặc merge vào `main` trong phiên này.
 - **`WORLD_FEATURES` gắn theo nhân vật.** Quái, bãi, cổng và trùm là của chung. T00 truyền `WORLD_AREA_PREVIEW` theo vùng qua `Boot` trong `server/world/region.ts`, mặc định tắt. Mọi việc sau T00 phải thử cả hai nhánh. Giữ cấu hình từ `main`, không thay cờ trên bản công khai.
 - **Không sửa `src/game` và phần Unreal.** Đọc sân hồ làm đối chiếu. Chỉ áp dụng luật phù hợp ở thế giới mở sau khi kiểm lại giả định.
+- **Điện thoại chỉ chơi ngang.** Kiểm chính ở 568×320 và 844×390. Dọc chỉ là trạng thái chuyển tiếp. Kiểm lời nhắc xoay, nhả cần, không kẹt phím và quay về ngang vẫn giữ đúng nhân vật, trận, bảng và lựa chọn. Không dùng ảnh dọc làm bằng chứng chơi được.
 - **Không có thanh mana hay thanh kinh nghiệm thứ hai.** Cảm ứng giữ bốn nút. Tuyến PvE cốt lõi phải có đường chơi một mình. Giao đấu và hoạt động bang thử riêng theo số người cần thiết.
 - **Không chạy** `world-drain`, `world-load`, `world-limits`, `verify:world:recovery`.
 - **`budgets.mjs` chỉ đo sân hồ.** T00 dùng `world-budget.mjs` trong `world-profile.mjs`. Với `n` người, trần p95 lệnh vẽ là `110 + 4n` ở `medium`, `70 + ceil(2,5n)` ở `low`. Chạy cả hai mức trước và sau. Từ 300 giây kiểm thêm p95 thời gian khung 20 và 33,3 ms tương ứng. Đây là ngân sách của dự án.

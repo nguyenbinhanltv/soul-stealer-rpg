@@ -2,6 +2,8 @@
 
 **Mốc kiểm 28/12/2026** · `74ad9a4` trên `codex/mmorpg-areas`, ghép `b85b949` với `origin/main` ở `021be1a`, đã có PR 234. Cột “trước” dưới đây cố định tại mốc này. [Bàn giao](tarae-handoff.md) ghi những gì đã chạy sau đó. [Khảo sát](area-surveys.md) và [bằng chứng](tarae-evidence.md) là ảnh chụp ở `ac2364c`. Mở lại các hàm bằng tên, đối chiếu từng nhận định với nhánh đã ghép. Số từ video kế thừa biên bản, chưa xem hay nghe lại video.
 
+**Điện thoại.** Theo xác nhận của chủ dự án, chỉ chơi ngang. Kiểm chiến đấu ở 568×320 và 844×390. Ảnh dọc và số đo 390×844 cũ dùng tham khảo bố cục và hiệu năng, không thay lượt ngang.
+
 **Đích** · Bốn người xa lạ ở Quỷ Môn, trong đó có một người dùng điện thoại với RTT 100 ms. Mỗi người chỉ được đồng đội yếu nhất, phân biệt trúng, bị đánh, né, đỡ, trúng khiên, và nói được lần sau sẽ làm gì khác. Kiểm lần nữa khi tắt tiếng, chuyển ảnh xám và giảm chuyển động. Nếu làm mất mực, ánh hồn, bóng dáng hoặc viền báo nguy, bỏ thay đổi dù chỉ số tốt lên. Luật hình ở [mục 2](tarae-master-prompt.md#2-bản-sắc-gốc-đã-khóa) luôn thắng.
 
 ## Cập nhật từ main sau mốc khảo sát
