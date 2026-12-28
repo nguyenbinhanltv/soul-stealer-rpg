@@ -10,6 +10,7 @@ import { FieldShadows, labelScale, plainAnimal, shadowsAt } from './worldQuality
 import { Marks } from './worldFinery';
 import { pureWorn } from '../world/looks';
 import { PostPipeline } from './post';
+import { GpuMemory } from './gpuMemory';
 import { PassMeter } from './meter';
 import type { PondContext } from './world/water';
 import { createWeatherLayer } from './world/weather';
@@ -96,6 +97,7 @@ export class WorldView {
   private readonly cast: WorldCast;
   private readonly governor: Governor;
   private readonly pipeline: PostPipeline;
+  readonly memory = new GpuMemory(this.canvas.getContext() as WebGL2RenderingContext);
   private readonly meter = new PassMeter(this.canvas);
   private readonly context: PondContext;
   private readonly skyLight = new T.HemisphereLight();
@@ -250,6 +252,7 @@ export class WorldView {
       'webglcontextlost',
       (event) => {
         event.preventDefault();
+        this.memory.onContextLost();
         change(true);
       },
       { signal },
@@ -822,7 +825,7 @@ export class WorldView {
       v.target = a;
       this.play(v, a === self ? local : a, dt, a === self, link, time, input);
     }
-    this.shadows.draw(this.actors.values(), !!frame.areaPreview, this.actors.size);
+    this.shadows.draw(this.actors.values(), !this.map.apart, this.actors.size);
     this.threats.draw(link.actors.values(), frame, p, time - this.stamp / 1000, dt, time, this.settings.patterns);
     this.waiting(link, frame, self, input);
     if (frame.ward && self.calling === 'seal') this.effects.held(frame.ward);
@@ -843,6 +846,7 @@ export class WorldView {
         frame.souls,
         link.actors.values(),
       );
+    this.map.arrange(this.camera, this.light);
     this.cpuMs += (performance.now() - begun - this.cpuMs) * 0.08;
     this.meter.startFrame();
     this.map.reflect(p, dt);

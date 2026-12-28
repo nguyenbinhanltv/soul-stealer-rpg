@@ -1,0 +1,255 @@
+import * as T from 'three';
+import { afterEach, expect, it, vi } from 'vitest';
+import { LAYER_REFLECT, type AssetName } from '../../src/render/contracts';
+import { Environment } from '../../src/render/environment';
+import { billboards } from '../../src/render/shore/billboards';
+import { pitch } from '../../src/render/shore/camps';
+import { Copies } from '../../src/render/shore/copies';
+import { Dock } from '../../src/render/shore/dock';
+import { rng } from '../../src/render/shore/ground';
+import { Lamps } from '../../src/render/shore/lamps';
+import { Land } from '../../src/render/shore/land';
+import { Surfaces } from '../../src/render/shore/surfaces';
+import { Grass, scatter } from '../../src/render/shore/wilds';
+import type { PondContext } from '../../src/render/world/water';
+import { WorldCover } from '../../src/render/worldCover';
+import { UNDER } from '../../src/render/worldQuality';
+import type { Frame } from '../../src/world/protocol';
+import { origin, places, pt, trees, type Point } from '../../src/world/shore';
+
+afterEach(() => vi.unstubAllGlobals());
+const stone = new T.MeshStandardMaterial(),
+  box = new T.BoxGeometry(1, 1, 1);
+/** Sees ten metres to either side of a point, whatever the height. */
+const around = (x: number) => {
+  const eye = new T.OrthographicCamera(x - 10, x + 10, 50, -50, -50, 50);
+  return new T.Frustum().setFromProjectionMatrix(eye.projectionMatrix);
+};
+function row(xs: readonly number[], change: (piece: T.Mesh, i: number) => void = () => {}) {
+  const root = new T.Group(),
+    tile = new T.Group(),
+    copies = new Copies(root, (material) => material);
+  root.add(tile);
+  const pieces = xs.map((x, i) => {
+    const piece = new T.Mesh(box, stone);
+    piece.position.x = x;
+    change(piece, i);
+    tile.add(piece);
+    return piece;
+  });
+  copies.take(tile);
+  copies.settle();
+  const rows = root.children.filter((m): m is T.InstancedMesh => m instanceof T.InstancedMesh),
+    held = (mesh: T.InstancedMesh, count = mesh.count) =>
+      Array.from({ length: count }, (_, i) => mesh.instanceMatrix.array[i * 16 + 12]);
+  return { root, tile, copies, pieces, rows, held };
+}
+/** What three would do before it draws the row for the light, and then for the camera. */
+const counts = (mesh: T.InstancedMesh) => {
+  const nothing = [] as unknown as Parameters<T.InstancedMesh['onBeforeShadow']>;
+  mesh.onBeforeShadow(...nothing);
+  const cast = mesh.count;
+  mesh.onBeforeRender(...(nothing as unknown as Parameters<T.InstancedMesh['onBeforeRender']>));
+  return { cast, seen: mesh.count };
+};
+
+it('draws only the copies that are in view, and writes them again only when others come', () => {
+  const { copies, rows, held } = row([0, 8, 30, 38]);
+  expect(rows).toHaveLength(1);
+  const [mesh] = rows;
+  copies.show(around(0));
+  expect(held(mesh)).toEqual([0, 8]);
+  const { version } = mesh.instanceMatrix;
+  copies.show(around(1));
+  expect(mesh.instanceMatrix.version).toBe(version);
+  copies.show(around(34));
+  expect(held(mesh)).toEqual([30, 38]);
+  expect(mesh.instanceMatrix.version).toBe(version + 1);
+  copies.show(around(100));
+  expect(mesh.visible).toBe(false);
+});
+
+it('gives the light what stands outside the picture and throws a shadow into it, and the camera only what it sees', () => {
+  const { copies, rows, held } = row([0, 16, 40], (piece) => (piece.castShadow = true));
+  const [mesh] = rows;
+  copies.show(around(0), around(10));
+  expect(held(mesh, 2)).toEqual([0, 16]);
+  expect(counts(mesh)).toEqual({ cast: 2, seen: 1 });
+  // The same pieces for the light, and one more of them in the picture.
+  copies.show(around(10), around(10));
+  expect(counts(mesh)).toEqual({ cast: 2, seen: 2 });
+  // At a level without shadows nobody asks for them.
+  copies.show(around(0));
+  expect(counts(mesh)).toEqual({ cast: 1, seen: 1 });
+});
+
+it('keeps a row of its own for the mirror, which looks from elsewhere and not at everything', () => {
+  const { copies, rows, held } = row([0, 8, 30], (piece, i) => {
+    if (i) piece.layers.enable(LAYER_REFLECT);
+  });
+  const [view, mirror] = rows;
+  expect(view.layers.isEnabled(LAYER_REFLECT)).toBe(false);
+  expect(mirror.layers.isEnabled(0)).toBe(false);
+  copies.show(around(0));
+  copies.reflect(around(5));
+  expect(held(view)).toEqual([0, 8]);
+  expect(held(mirror)).toEqual([8]);
+});
+
+it('leaves out what is hidden, alone or with all around it, and lets go of what moves', () => {
+  const { tile, copies, pieces, rows, held } = row([0, 2, 4]);
+  const [mesh] = rows;
+  pieces[1].visible = false;
+  copies.show(around(0));
+  expect(held(mesh)).toEqual([0, 4]);
+  copies.release(pieces[0], true);
+  copies.show(around(0));
+  expect(held(mesh)).toEqual([4]);
+  expect(pieces.map((p) => p.parent === tile)).toEqual([true, false, false]);
+  copies.release(pieces[0], false);
+  tile.visible = false;
+  copies.show(around(0));
+  expect(mesh.visible).toBe(false);
+  tile.visible = true;
+  copies.show(around(0));
+  expect(held(mesh)).toEqual([0, 4]);
+  expect(tile.children).toHaveLength(0);
+});
+
+it('leaves single things where they are, and joins patches with their colours', () => {
+  const root = new T.Group(),
+    copies = new Copies(root, (material) => material),
+    single = new T.Mesh(new T.BoxGeometry(), stone);
+  const patches = [0, 5, 60].map((x, i) => {
+    const patch = new T.InstancedMesh(box, stone, 4);
+    patch.count = 2;
+    for (let k = 0; k < 2; k++) {
+      patch.setMatrixAt(k, new T.Matrix4().setPosition(k, 0, 0));
+      patch.setColorAt(k, new T.Color(i, k, 1));
+    }
+    patch.position.x = x;
+    return patch;
+  });
+  root.add(single, ...patches);
+  for (const body of [single, ...patches]) copies.take(body);
+  copies.settle();
+  copies.show(around(0));
+  const [mesh] = root.children.filter((m): m is T.InstancedMesh => m instanceof T.InstancedMesh);
+  expect(root.children).toEqual([single, mesh]);
+  expect([0, 1, 2, 3].map((i) => mesh.instanceMatrix.array[i * 16 + 12])).toEqual([0, 1, 5, 6]);
+  expect([...mesh.instanceColor!.array.slice(0, 12)]).toEqual([0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1]);
+  expect(mesh.count).toBe(4);
+});
+
+it('still speaks the language of the shaders it changes', () => {
+  const lamp = new T.SpriteMaterial(),
+    many = billboards(lamp),
+    { vertexShader, fragmentShader } = T.ShaderLib.sprite;
+  const shader = { vertexShader, fragmentShader, uniforms: {} } as T.WebGLProgramParametersWithUniforms;
+  many.onBeforeCompile(shader, null as never);
+  expect(shader.vertexShader).toContain('modelMatrix * instanceMatrix');
+  expect(shader.vertexShader).not.toContain('modelViewMatrix');
+  lamp.color.set(0x123456);
+  expect(many.color.getHex()).toBe(0x123456);
+  // The leaves of all trees sway as one, as they did when each tree was drawn by itself.
+  const { surfaces } = land();
+  const leaves = (surfaces.prop('trees', 'foliage_autumn_a') as T.Mesh).material as T.Material;
+  const standard = T.ShaderLib.standard,
+    tree = { ...standard, uniforms: {} } as unknown as T.WebGLProgramParametersWithUniforms;
+  leaves.onBeforeCompile(tree, null as never);
+  expect(tree.vertexShader).toContain('if (false) stPhase += instanceMatrix[3]');
+  expect(leaves.customProgramCacheKey()).toMatch(/^stylized:.*in step$/);
+});
+
+/** Ground without a graphics card: every prop is a box with the material its file would bring. */
+function land() {
+  const shapes = new Map<string, T.Mesh>(),
+    leaf = new Map<string, T.MeshStandardMaterial>();
+  const node = (a: AssetName, n: string) => {
+    let mesh = shapes.get(a + n);
+    if (!mesh) {
+      const kind = a + (n.startsWith('foliage') ? 'leaf' : n);
+      if (!leaf.has(kind)) leaf.set(kind, new T.MeshStandardMaterial({ name: 'M_Stone' }));
+      shapes.set(a + n, (mesh = new T.Mesh(new T.BoxGeometry(1, 2, 1).translate(0, 1, 0), leaf.get(kind))));
+    }
+    return mesh;
+  };
+  const context = { env: new Environment('spring'), assets: { node, instantiate: () => new T.Group() } };
+  const surfaces = new Surfaces(context as unknown as PondContext, new T.Texture());
+  return { surfaces, land: new Land(surfaces, new Lamps(), false, rng(40)) };
+}
+/** The camera of a fight at the gate, and how many draws the scenery then takes. */
+function look(at: Point, scenery: Land) {
+  const camera = new T.PerspectiveCamera(32, 16 / 9, 0.1, 120),
+    view = new T.Frustum(),
+    drawn = { copies: 0, single: 0 };
+  camera.position.set(at.x, 15, at.z + 14);
+  camera.lookAt(at.x, 0, at.z);
+  camera.updateMatrixWorld();
+  view.setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  scenery.update(at, camera.position, false);
+  scenery.copies.show(view);
+  scenery.root.updateMatrixWorld(true);
+  scenery.root.traverseVisible((o) => {
+    if (!o.layers.isEnabled(0) || !(o instanceof T.Mesh || o instanceof T.Sprite)) return;
+    if (o instanceof T.InstancedMesh) drawn.copies++;
+    else if (view.intersectsObject(o as T.Mesh)) drawn.single++;
+  });
+  return drawn;
+}
+it('takes a handful of draws for all that stands around each place, near or far', () => {
+  const { land: scenery } = land();
+  const landmarks = Object.values(places);
+  scatter(scenery, landmarks);
+  new Grass(scenery, landmarks);
+  const dock = new Dock(scenery);
+  pitch(scenery);
+  scenery.copies.settle();
+  dock.update({ trees: [] as Frame['trees'] } as Frame);
+  for (const at of [places.gate, places.boss, places.shrine, places.grove, origin]) {
+    const { copies, single } = look(at, scenery);
+    expect(copies, JSON.stringify(at)).toBeGreaterThan(4);
+    expect(copies, JSON.stringify(at)).toBeLessThanOrEqual(16);
+    expect(single, JSON.stringify(at)).toBeLessThanOrEqual(8);
+  }
+  // A stalk that was cut falls by itself, and stands among the others again once it has grown back.
+  const at = pt(trees[0].x, trees[0].z + 3);
+  const { single } = look(at, scenery);
+  dock.update({ trees: [{ index: 0, angle: 1, time: 6 }] } as Frame);
+  expect(look(at, scenery).single).toBe(single + 1);
+  dock.update({ trees: [] as Frame['trees'] } as Frame);
+  expect(look(at, scenery).single).toBe(single);
+  scenery.dispose();
+});
+
+it('fades every part of a body between the camera and the player, even one that was lifted out of the scene', () => {
+  const cover = new WorldCover(),
+    body = new T.Group(),
+    parts = [new T.Mesh(box, stone), new T.Mesh(box, stone)],
+    lights = new T.InstancedMesh(box, new T.SpriteMaterial() as unknown as T.Material, 1);
+  const { material } = lights;
+  body.add(...parts, lights);
+  body.position.z = 3;
+  cover.add(body, 1, 5);
+  parts[1].removeFromParent();
+  const eye = new T.Vector3(0, 8, 12);
+  cover.update(pt(0, 0), eye);
+  for (const { material: faded } of parts) expect(faded).toMatchObject({ transparent: true, opacity: 0.12 });
+  // The light around a lamp is no body.
+  expect(lights.material).toBe(material);
+  cover.update(pt(8, 0), eye);
+  expect(parts.map((part) => part.material)).toEqual([stone, stone]);
+  cover.dispose();
+});
+
+it('lays shade under everything see-through, first that of the scenery and then that of the fighters', () => {
+  expect(UNDER.shade).toBeLessThan(UNDER.actor);
+  expect(UNDER.actor).toBeLessThan(UNDER.glow);
+  expect(UNDER.glow).toBeLessThan(0);
+  const { land: scenery, surfaces } = land();
+  scenery.shade(origin, 2);
+  const spot = scenery.root.getObjectByProperty('material', surfaces.shadow as never)!;
+  expect(spot.renderOrder).toBe(UNDER.shade);
+  // From below there is nothing to see of it.
+  expect(spot.layers.isEnabled(LAYER_REFLECT)).toBe(false);
+});
