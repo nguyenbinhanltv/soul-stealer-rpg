@@ -41,6 +41,7 @@ import { orderPoints } from '../world/market';
 import { hasStature } from '../world/progression';
 import { distance, marks, places } from '../world/shore';
 import { serverNow } from '../net/world';
+import { useT } from '../i18n/useT';
 import { Button } from './parts/Button';
 import { figure, losses } from '../world/compare';
 import { WorldCompare } from './WorldCompare';
@@ -76,8 +77,11 @@ export function WorldWorkshop({
   jobsFirst = false,
   tab: first = '',
 }: AdventureProps & { jobsFirst?: boolean }) {
+  const t = useT('world');
   const b = h.journey!.bench!,
-    v = voiceOf(h);
+    v = voiceOf(h),
+    /** Whether every change is shown on the card first. */
+    carded = frame.areaPreview || enabled(h, 'relics');
   const model = (it: Item) =>
     v(gearNames[it.model]) + ' +' + it.level + (it.id === it.model ? '' : ' · ' + it.id.slice(1));
   // The marks are drawn on the blade, so nobody sees them on a hand wrap or a brush.
@@ -135,6 +139,10 @@ export function WorldWorkshop({
       error = (e as Error).message;
     }
     const next = copy.journey!.bench!;
+    // A piece that arrives is shown as if it were put on, because that is what it is for.
+    const arrived = enabled(h, 'relics') ? next.items.find((x) => !b.items.some((y) => y.id === x.id)) : undefined,
+      trial = arrived && structuredClone(copy);
+    if (trial) work(trial, here, 'equip:' + arrived.id + ':' + arrived.revision, now);
     const changes = names.filter((k) => total(b, k) !== total(next, k));
     const piece = /^decor:(\w+)/.exec(offer.cmd)?.[1] as Decor | undefined;
     return (
@@ -149,8 +157,9 @@ export function WorldWorkshop({
         ) : (
           <>
             <p>{v(result)}</p>
-            {frame.areaPreview ? (
-              <WorldCompare before={h} after={copy} workshop />
+            {trial && <p>{t('relics.ifWorn', { n: h.active + 1 })}</p>}
+            {carded ? (
+              <WorldCompare before={h} after={trial ?? copy} workshop />
             ) : describe(h) !== describe(copy) && (
               <>
                 <p>Trước · {describe(h)}</p>
@@ -364,7 +373,7 @@ export function WorldWorkshop({
           {b.waiting.map((x) => (
             <div key={x.id}>
               <p>Ngăn chờ · {model(x)}</p>
-              {usable && free('take:' + x.id, 'Nhận vào kho')}
+              {usable && (enabled(h, 'relics') ? offerFor : free)('take:' + x.id, 'Nhận vào kho')}
             </div>
           ))}
           {enabled(h, 'story') && (

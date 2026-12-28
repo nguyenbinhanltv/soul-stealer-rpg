@@ -12,6 +12,7 @@ import { figure, previewCraft, gearCost, losses } from '../world/compare';
 import { Confirm } from './parts/Confirm';
 import { WorldCompare } from './WorldCompare';
 import { Mark } from './parts/Mark';
+import { useT } from '../i18n/useT';
 import {
   canGreet,
   craft,
@@ -470,12 +471,15 @@ export function Forge({
   const [offer, ask] = useState<{
     id: string; label: string; version: number; preview?: ReturnType<typeof previewCraft>; error?: string;
   }>();
-  const available = frame.areaPreview && ready && !frame.dead;
+  const t = useT('world');
+  /** Whether every change is shown on the card first. */
+  const carded = frame.areaPreview || enabled(h, 'relics');
+  const available = carded && ready && !frame.dead;
   useEffect(() => {
     if (offer && (!available || h.version !== offer.version)) ask(undefined);
   }, [offer, available, h.version]);
   const select = (id: string, text: string) => {
-    if (frame.areaPreview && sending) return;
+    if (carded && sending) return;
     const recipe = id === 'lantern' ? 'shrine' : id;
     const item = Object.hasOwn(recipes, recipe) ? recipes[recipe as Recipe] : undefined;
     if (!available || (!item && !/^(preset-|style-|wear-|print-|seal$|third$)/.test(id))) return send(id);
@@ -598,10 +602,11 @@ export function Forge({
         value={tab}
         onChange={setTab}
       />
-      {(enabled(h, 'gear') || (enabled(h, 'arts') && tab === 'Kiếm kỹ')) && (
+      {(enabled(h, 'gear') || enabled(h, 'relics') || (enabled(h, 'arts') && tab === 'Kiếm kỹ')) && (
         <div className="world-row">
           {enabled(h, 'arts') && tab === 'Kiếm kỹ' && <Button onClick={() => open('arts')}>Sở trường</Button>}
           {enabled(h, 'gear') && <Button onClick={() => open('workshop')}>Cường hóa</Button>}
+          {enabled(h, 'relics') && <Button onClick={() => open('relics')}>{t('relics.title')}</Button>}
           {enabled(h, 'gear') && enabled(h, 'jobs') && <Button onClick={() => open('professions')}>Sổ nghề</Button>}
         </div>
       )}
