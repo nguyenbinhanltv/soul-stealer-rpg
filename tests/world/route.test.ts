@@ -224,3 +224,19 @@ it('can lead to a much nearer camp returning on the way without waiting on its s
   expect(hunt(f, p)).toBe('camp6');
   expect(hunt(f, camps[6])).toBe('camp6');
 });
+
+it('stays on an empty trail only if the next distant return is due by the time we arrive', () => {
+  const { f, p, h } = trip();
+  h.quests.push('shrine');
+  f.camps = [];
+  f.campWait = [12, 12];
+  // From the dock the second clearing takes over 12 seconds. The first is closer
+  // but still empty on arrival. An estimate must not displace a live camp.
+  expect(hunt(f, p)).toBe('');
+  f.areaPreview = true;
+  expect(hunt(f, p)).toBe('camp1');
+  expect(quest(h, f, p)[1]).toContain('12 giây');
+  expect(hunt(f, camps[0])).toBe('');
+  f.camps = [5];
+  expect(hunt(f, p)).toBe('camp5');
+});

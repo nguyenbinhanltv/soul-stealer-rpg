@@ -94,7 +94,7 @@ Khi bật `shore`, giữ vị trí, số quái cơ bản, mã sinh quái và ngu
 | Bãi trúc 4 và Bờ chuông 2 | Vòng ngoài 7 m nếu chưa muốn đánh. Đi vào thì hai con hiện hình trong 1,2 giây, một lần mỗi đời. | Thử người thứ hai tới đúng lúc hồi. Đứng dưới 2 m giữ chỗ sinh thêm một giây. Gỡ đúng dấu ổ sau khi hiện. |
 | Gần Bãi trúc 2 và Bờ chuông 3 | Rẽ tới bia, đứng yên trong 2 m ngoài giao tranh một giây. Phước dài 50 giây. | Khi đỡ chuẩn hoặc né hoàn hảo ở bãi, được 1 hồn tạm, cách ít nhất 4 giây. Không thêm XP hay tro. Về nơi an toàn, gục, rời mạng hoặc vào Tự săn thì mất phước. |
 
-`hunt` vẫn ưu tiên đích còn quái. Khi đường tới đích đó dài hơn 15 giây chạy thẳng, có thể chỉ sang bãi đang hồi trong 8 giây, nếu xa hơn 4,5 m và dự tính tới được sớm hơn ít nhất một giây. Khoảng hồi chỉ là ước tính vì người đứng sát điểm sinh có thể khiến lượt về bị hoãn.
+`hunt` vẫn ưu tiên đích còn quái. Khi đường tới đích đó dài hơn 15 giây chạy thẳng, có thể chỉ sang bãi đang hồi trong 8 giây, nếu xa hơn 4,5 m và dự tính tới được sớm hơn ít nhất một giây. Nếu cả tuyến trống, cho phép chỉ sang bãi còn lâu hơn 8 giây khi riêng thời gian chạy đã đủ chờ bãi hồi. Không hướng người chơi vào chỗ đang đứng. Khoảng hồi chỉ là ước tính vì người đứng sát điểm sinh có thể khiến lượt về bị hoãn.
 
 ### Đo đường thực đi
 
@@ -104,9 +104,45 @@ Tỉ lệ trống tính trên thời gian chủ động săn, không tính khi �
 
 **Nhịp hồi bãi.** Ở bờ thử, Đèn ma đi trước đàn, hồi sau 45 giây. Phần còn lại giữ 75 giây. Khi hạ quái, nếu có người chơi khác đang săn cách chỗ sinh hơn 24 m, giảm 5 giây cho lượt hồi đó. Đây là giả định mật độ. `Zone.respawnDelay` dùng người đang kết nối, còn sống, ngoài vùng an toàn, ngoài Tự săn và có thao tác trong 15 giây qua. Quái dự phòng, quái con và vùng hồ giữ luật cũ. `defeatedAt` giữ mốc gục để `updateCamps` tính đúng lượt hạ gần đây và `Zone.resume` trả lại đủ thời gian hồi khi tắt thử.
 
-Thử giữ cố định 45/75 giây từng khiến tuyến Trúc khi có người đi ngược trống 18,81% thời gian săn đơn và 21,39% khi đi bốn. Thử giảm cho mọi chuyến lại làm lệch XP 10,87% ở nhóm hai người thắng cổng. Vì thế chọn giảm theo khoảng cách. Lượt thăm dò cùng luật này có một khoảng nghỉ 46,58 giây tại Trúc, nhóm bốn gặp người đi ngược. Mục tiêu tối đa 45 giây còn phải kiểm bằng lượt chạy chính thức.
+Thử giữ cố định 45/75 giây từng khiến tuyến Trúc khi có người đi ngược trống 18,81% thời gian săn đơn và 21,39% khi đi bốn. Thử giảm cho mọi chuyến lại làm lệch XP 10,87% ở nhóm hai người thắng cổng. Vì thế chọn giảm theo khoảng cách. Lượt thăm dò cùng luật này có một khoảng nghỉ 46,58 giây tại Trúc, nhóm bốn gặp người đi ngược. Lúc đó `hunt` không có đích và người đi săn quay về bãi cũ. Bài `route.test.ts` tái hiện tình huống có một bãi kịp hồi đúng lúc tới nhưng còn hơn 8 giây. Sau khi xử lý đường chạy trên tuyến trống, đo lại cả bốn tình huống.
 
 `node scripts/verify/world-trails.mjs` và `--compact` kiểm loại bãi, dấu trên bản đồ, ổ thức dậy, chạm bia và lời phước ở màn ngang 844×390 và 568×320. `tests/world/huntingGrounds.test.ts` kiểm thêm khi tắt vùng và phục hồi thế giới đã lưu.
+
+### Kết quả 60 chuyến mỗi trường hợp
+
+Mỗi hàng dùng 60 chuyến liên tiếp cho từng bên. Thắng và lỡ chạy với `--sizes=1,2,4`, thua và gặp ngược với `--sizes=1,4`, mỗi lượt có `--preview --trips=60`, `--routes=paired` mặc định và `--scenario` tương ứng. Đầu chuỗi dùng Kiếm tu mới ở Bến, ghép hạt `1234 + 701 × index + 13411 × trip` cho phần thưởng. Trong 1.440 cặp cùng vị trí và chuyến có 1.291 cặp cùng cấp để so XP và tro. Thời gian và đường đi dùng toàn bộ 2.880 lượt nhân vật chính, không cộng người đi ngược. Các hàng có thể trùng chuyến Trúc khi chỉ thay cách vào cổng ở Chuông.
+
+| Ca · người | Cặp cùng cấp | XP/h | Tro/h | Lệch XP / tro % | Trống % | Nghỉ trung vị s | Dài nhất s | Lượt trống |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Thắng · 1 | 55 | 996 / 1086 | 249 / 261 | 9,04 / 4,82 | 0,32 / 0 | 5,13 / 8,3 | 17,4 / 15,42 | 29 / 0 |
+| Thắng · 2 | 116 | 951 / 996 | 240 / 240 | 4,73 / 0 | 0,74 / 0,06 | 5,2 / 8 | 22 / 29,3 | 190 / 16 |
+| Thắng · 4 | 186 | 885 / 888 | 213 / 211,5 | 0,34 / 0,71 | 0,81 / 0,21 | 5,2 / 7,92 | 24,08 / 33,9 | 292 / 136 |
+| Lỡ · 1 | 57 | 996 / 1044 | 249 / 264 | 4,82 / 6,02 | 0,32 / 0 | 5,13 / 8,25 | 17,4 / 15,42 | 29 / 0 |
+| Lỡ · 2 | 117 | 951 / 996 | 240 / 243 | 4,73 / 1,25 | 0,74 / 0 | 5,2 / 8 | 22 / 15,33 | 190 / 0 |
+| Lỡ · 4 | 216 | 885 / 859,5 | 204 / 210 | 2,97 / 2,94 | 0,81 / 0,06 | 5,2 / 7,6 | 24,08 / 28,92 | 292 / 28 |
+| Thua · 1 | 55 | 996 / 1068 | 249 / 267 | 7,23 / 7,23 | 0,32 / 0 | 5,13 / 8,25 | 17,4 / 15,42 | 29 / 0 |
+| Thua · 4 | 212 | 885 / 864 | 207 / 208,5 | 2,43 / 0,72 | 0,81 / 0,36 | 5,2 / 8,2 | 24,08 / 32,17 | 292 / 180 |
+| Gặp ngược · 1 | 60 | 768 / 780 | 192 / 183 | 1,56 / 4,92 | 9,21 / 1,62 | 6,2 / 7,2 | 32 / 27,3 | 1206 / 221 |
+| Gặp ngược · 4 | 217 | 636 / 600 | 153 / 138 | 6 / 10,87 | 11,21 / 2,18 | 5,73 / 8 | 30,08 / 43,5 | 6508 / 916 |
+
+| Ca · người | Rèn lần đầu s | XP/h thấp nhất | Quãng săn trung bình m | Tổng số lần gục |
+| --- | --- | --- | --- | --- |
+| Thắng · 1 | 1161,33 / 1162,92 | 945 / 972 | 6372 / 5308 | 0 / 4 |
+| Thắng · 2 | 1161,53 / 1147,2 | 903 / 891 | 6706 / 5708 | 0 / 30 |
+| Thắng · 4 | 1163,56 / 1149,17 | 438 / 573 | 6979 / 6042 | 0 / 79 |
+| Lỡ · 1 | 1161,33 / 1155,25 | 945 / 999 | 6372 / 6187 | 0 / 0 |
+| Lỡ · 2 | 1161,53 / 1155,62 | 903 / 915 | 6706 / 6649 | 0 / 0 |
+| Lỡ · 4 | 1163,56 / 1160,74 | 438 / 450 | 6979 / 6929 | 0 / 0 |
+| Thua · 1 | 1161,33 / 1158,92 | 945 / 999 | 6372 / 5888 | 0 / 0 |
+| Thua · 4 | 1163,56 / 1151,72 | 438 / 528 | 6979 / 6583 | 0 / 1 |
+| Gặp ngược · 1 | 1163,92 / 1151,58 | 720 / 726 | 6713 / 5753 | 0 / 5 |
+| Gặp ngược · 4 | 1756,54 / 1758,9 | 324 / 402 | 7037 / 6115 | 0 / 71 |
+
+**Cách đọc.** Rèn lần đầu là trung vị thời điểm mỗi người mua lần đầu, cộng 1.200 giây cho mỗi chuyến trước đó. Không lấy trung vị của mọi lần mua. Bốn người gặp ngược có thể phải qua chuyến hai. Cả 2.880 lượt về kịp. Ở Chuông, 420 lượt thắng thường và 300 lượt gặp ngược nhận đủ, 420 lượt bỏ qua không có phần, 300 lượt thua đủ công nhận phần nhỏ. Không dùng dự báo để thay lượt thực.
+
+- **Đi một mình, thắng, chuyến đầu.** Từ Bến, Trúc đi 1 → 2 → 3 → 4 → 5 → 6 → 2 → 3 → 4 → 5 trong mười lần ghé đầu. Cả chuyến săn đi 6.316,02 m, có 815,83 giây di chuyển và 297,08 giây gần địch. Chuông đi 1 → 2 → 6 → 9 → 8 → 7 → 1 → 2 → 6 → 9. Tổng 4.798,2 m, 597,5 giây di chuyển và 284,17 giây gần địch. Hai bên mua `link` lần đầu, không gặp đoạn trống toàn tuyến.
+- **Chuyến chậm nhất.** Trúc bốn người gặp ngược, chuyến số 2, người số 0 nhận 108 XP trong 20 phút, quy ra 324 XP/h. Từ Bến đi 1 → 2 → 3 → 4 → 5 hai lượt đầu, tổng 7.008,25 m, 993,35 giây di chuyển, 142,9 giây gần địch. Có 126 giây trống trong thời gian săn, không cộng thêm vào thời lượng. Về ở giây 1.149,2 của chuyến hai và mua `link`.
+- **So ngưỡng.** Lệch lớn nhất 9,04% XP và 10,87% tro. Tỉ lệ trống cao nhất 9,21% khi đi một mình, 11,21% khi đi bốn. Trên 337.304 quãng nghỉ, p95 là 15,2 giây. Trung vị từng tuyến từ 5,13 đến 8,3 giây, dài nhất 43,5 giây. Đây là kết quả của các cách đi trên. Chưa có quan sát người thật về nhịp tự quyết định mỗi 30 giây.
 
 ## T12 · Nhạc thế giới và khoảng lặng
 
@@ -162,7 +198,7 @@ Các mốc thử tính bằng đồng hồ máy khách. Khi yên, chơi 75 giây
 
 | Cách chơi | Tuyến | Kiếm tu | Võ phu | Trận sư |
 | --- | --- | --- | --- | --- |
-| Áp sát 0,6 m | Trúc | 996 | 999 (+0,30%) | 996 (0%) |
+| Áp sát 0,6 m | Trúc | 996 | 999 (+0,30%) | 993 (−0,30%) |
 | Áp sát 0,6 m | Chuông | 1044 | 1065 (+2,01%) | 960 (−8,05%) |
 | Giữ cự ly `moves.hold` | Trúc | 990 | 972 (−1,82%) | 936 (−5,45%) |
 | Giữ cự ly `moves.hold` | Chuông | 1050 | 1056 (+0,57%) | 939 (−10,57%) |

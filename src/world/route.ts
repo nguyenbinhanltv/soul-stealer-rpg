@@ -57,8 +57,11 @@ export function hunt(f: Pick<Frame, 'camps' | 'campWait' | 'areaPreview'>, self:
   // one second of the estimate. Do not point a player back onto a spawn.
   if (f.areaPreview && f.campWait && near > PLAYER.speed * 15) {
     for (const [i, wait] of f.campWait.entries()) {
-      if (!wait || wait > 8 || !camps[i]) continue;
+      if (!wait || !camps[i]) continue;
       const d = distance(self, camps[i]);
+      // On a completely empty trail, a longer return is useful only if the
+      // walk itself covers the wait. Never divert from a live camp for it.
+      if (wait > 8 && (f.camps.length || wait * PLAYER.speed > d)) continue;
       const cost = Math.max(d, wait * PLAYER.speed) + PLAYER.speed;
       if (d > 4.5 && cost < near) {
         near = cost;
