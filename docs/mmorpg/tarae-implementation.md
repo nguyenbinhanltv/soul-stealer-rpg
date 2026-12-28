@@ -12,3 +12,13 @@ Cơ sở `f9aae11` sau T01. Chỉ thử trên `codex/mmorpg-areas`, sau `WORLD_A
 | Ngã | Máy chủ bỏ đích và xét thưởng ngay. Máy khách giữ riêng dáng ngã, tan theo vật liệu mực và hồn trong 0,65 giây, rút ngắn khi giảm chuyển động. | Hiện lại thân cũ sau khi đổi cảnh, hồi sinh hoặc mất tầm. |
 
 Mọi trường hợp dùng lại tiếng trúng và chữ sát thương. Không thêm nút hoặc chi phí. Ca 1/4/20 người dùng cùng đích và nhịp. Kiểm thêm bằng một Kiếm tu ở bãi, góc nhìn cố định, mức thấp và màn ngang 568×320.
+
+## T03 · Nhịp ra tay
+
+| Hành động | Hủy và xác nhận | Tín hiệu |
+| --- | --- | --- |
+| Lướt | Đệm tối đa 6 tick trước khi hết hồi hoặc hết lướt. Thi hành đúng tick được phép, ngắt nhát chưa chạm và dừng Song Kình. Không đổi thời gian bất tử hay hồi. Mất phiên, chết, đổi vùng hủy lệnh chờ. | Dáng lướt và vệt như cũ. |
+| Đỡ | Giữ `guardAt` và `perfect`. Không đỡ lùi sau tick trúng. Đòn đã trúng cùng tick không bị xóa. | Chỉ báo kết quả sau xác nhận. |
+| Chém, quyền, bút | Tại `SLASH.hitAt` của dáng đang phát, báo cung và tiếng vung đúng một lần. Sửa hướng theo xác nhận nếu chưa ra tay. Khi bị hủy không dự đoán số, trúng hay thưởng. | Nhát ba đã trúng nhích cả điểm nhìn và camera theo hướng đòn trong 0,14 giây. Tắt rung hoặc giảm chuyển động thì giữ yên. |
+
+Giữ nguyên tầm và tư thế ba lớp, không dự đoán kỹ năng vùng và kết quả PvP. Kiểm gói đến trước, sau và trùng, đổi vùng, mở bảng, rời mạng, lướt sớm 6 và 7 tick.

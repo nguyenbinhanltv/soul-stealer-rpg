@@ -187,6 +187,7 @@ export interface Challenge {
 }
 export class Zone {
   readonly reactions = new Reactions();
+  private bufferedDash = new WeakMap<Fighter, { at: number; face: number }>();
   challenge?: Challenge;
   readonly people = new Map<string, Fighter>();
   get online() {
@@ -765,6 +766,7 @@ export class Zone {
   }
   private heroStep(p: Fighter) {
     const t = this.t;
+    if (this.areaPreview && (!alive(p) || !p.session || t - p.lastInput > 15)) this.bufferedDash.delete(p);
     if (!alive(p)) return;
     if (p.artState.since >= 0 && t > p.combat + 5 * HZ && t - p.artState.since > 5 * HZ)
       Object.assign(p.artState, freshTry);
@@ -804,8 +806,14 @@ export class Zone {
     if (keys & key.cast) p.castUntil = t + 30;
     if (p.hitAt === t) this.cut(p);
     this.palms(p);
-    if (t >= p.endDash && keys & key.dash && t >= p.dash) {
+    const ready = Math.max(p.endDash, p.dash);
+    if (this.areaPreview && (keys & key.dash) && ready > t && ready - t <= 6)
+      this.bufferedDash.set(p, { at: ready, face: moving ? Math.atan2(x, z) : p.face });
+    const queued = this.areaPreview && this.bufferedDash.get(p);
+    if (queued && t >= queued.at) this.bufferedDash.delete(p);
+    if (t >= ready && (keys & key.dash || (queued && queued.at === t))) {
       if (moving) p.face = Math.atan2(x, z);
+      else if (queued) p.face = queued.face;
       p.endDash = t + sec(PLAYER.dashDuration);
       p.dash = t + sec(PLAYER.dashCooldown - (p.lightStep && p.stats.gear.light ? 0.15 : 0));
       p.lightStep = false;
@@ -941,6 +949,7 @@ export class Zone {
     }
     if (!p.hp) {
       clearArt(p);
+      this.bufferedDash.delete(p);
       p.dead = this.t + sec(8);
       this.deaths++;
       p.souls = 0;

@@ -123,6 +123,8 @@ const tilt = new Quaternion();
 const across = new Vector3(1, 0, 0);
 
 export class WorldActor {
+  /** The fraction actually applied to the skeleton this frame. */
+  progress = 0;
   readonly body: Body;
   readonly model: Model;
   private readonly local?: { motion: RoninMotion; shade: Shade; outfit?: Outfit; ghosts: Afterimages };
@@ -253,6 +255,7 @@ export class WorldActor {
       this.until = a.until;
     } else this.elapsed += dt;
     const progress = Math.min(1, Math.max(this.elapsed, this.duration - (a.until - tick) / HZ) / this.duration);
+    this.progress = progress;
     if (local) {
       this.restoreBow();
       const { motion, shade, outfit, ghosts } = local;

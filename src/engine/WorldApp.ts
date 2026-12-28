@@ -107,11 +107,14 @@ export class WorldApp {
         if (self) {
           // Reserve the sound and particle budgets for this player's actions first.
           msg.events.sort((a, b) => Number(!!a.remote) - Number(!!b.remote) || distance(a, self) - distance(b, self));
-          this.view?.receive(msg, self);
-          if (!this.link.staged) this.feedback(self, msg.events, msg.area === 'lake' && msg.winter);
+          const audible = this.view?.receive(msg, self) ?? msg.events;
+          if (!this.link.staged) this.feedback(self, audible, msg.area === 'lake' && msg.winter);
         }
       }
-      if (msg.op === 'welcome') this.view?.motion.reset();
+      if (msg.op === 'welcome') {
+        this.view?.motion.reset();
+        this.view?.hand.reset();
+      }
       if (msg.op === 'welcome' || msg.op === 'hero') {
         const n = profile(msg.hero)?.index ?? level(msg.hero.xp);
         if (msg.op === 'hero' && n > this.lastLevel) this.sound.effect({ sound: 'rank' }, 0, 'spring');
@@ -130,6 +133,7 @@ export class WorldApp {
       .then(this.sound.wake)
       .catch(() => {});
     this.view = await WorldView.start(this.host, assets, signal, progress, hud.get().settings);
+    this.view.onSwing = (e, self, winter) => this.feedback(self, [e], winter);
     if (signal.aborted) {
       this.view.dispose();
       return;

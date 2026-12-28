@@ -18,6 +18,7 @@ import { arenaShots } from './camera';
 import type { Settings } from '../engine/settings';
 import { setWarning, SOUL_COLOR } from './palette';
 import { fallen } from '../world/reactions';
+import { kick, SwingLead } from '../world/hand';
 import { answerText, flashColor, healthDrain } from './worldFeedback';
 import { WorldBlades } from './worldBlades';
 import { WorldEffects } from './worldEffects';
@@ -70,6 +71,10 @@ const style: Record<string, string> = {
 // One dot for every point of the family's sign: a crescent, a bolt and a square block.
 const crestDots: Record<string, number> = { 'crest-slash': 2, 'crest-pierce': 3, 'crest-crush': 4 };
 export class WorldView {
+  readonly hand = new SwingLead();
+  onSwing?: (e: Effect, self: Point, winter: boolean) => void;
+  private impact = -Infinity;
+  private direction = 0;
   private canvas = new T.WebGLRenderer({ antialias: false, alpha: false, powerPreference: 'high-performance' });
   private scene = new T.Scene();
   private readonly cast: WorldCast;
@@ -351,6 +356,13 @@ export class WorldView {
       own && a !== v.target,
       !!animals?.[1],
     );
+    if (own && link.frame?.areaPreview && !link.frame.duel && !link.staged) {
+      const stroke = this.hand.draw(a, goal, v.actor.progress, time * 1000);
+      if (stroke) {
+        this.effects.receive([stroke], goal);
+        this.onSwing?.(stroke, goal, link.frame.area === 'lake' && link.frame.winter);
+      }
+    }
     if (animals && !v.companions) v.companions = new WorldCompanions(v.root, v.shadow);
     const hoof = v.companions?.draw(v.actor.body, animals, dt, time, Math.hypot(dx, dz));
     if (hoof) this.effects.hoof(root.position, v.actor.body.model.rotation.y, hoof, !!this.map?.winter);
@@ -361,6 +373,8 @@ export class WorldView {
     const fresh = this.lastArea !== sceneId;
     if (fresh) {
       this.motion.reset();
+      this.hand.reset();
+      this.impact = -Infinity;
       this.lastArea = sceneId;
       this.flashes = [];
       this.effects.clear();
@@ -372,6 +386,14 @@ export class WorldView {
     this.motion.receive(frame, self, this.stamp);
     if (!fresh && self.hp < this.lastHp) this.pipeline.feedback.hurt = 0.62 * this.cast.flash;
     this.lastHp = self.hp;
+    if (frame.areaPreview && !frame.duel) {
+      const heavy = frame.events.find(e => e.type === 'swing' && !e.remote && e.amount === 3);
+      if (heavy && frame.events.some(e => e.type === 'hit' && !e.remote && !e.hurt && e.amount)) {
+        this.impact = this.stamp / 1000;
+        this.direction = self.face;
+      }
+      frame = { ...frame, events: this.hand.receive(frame.events, this.stamp) };
+    }
     this.effects.receive(frame.events, self);
     for (const e of frame.events) {
       if (frame.areaPreview && e.type === 'death' && e.amount) {
@@ -401,6 +423,7 @@ export class WorldView {
         );
     }
     if (this.flashes.length > 24) this.flashes.splice(0, this.flashes.length - 24);
+    return frame.events;
   }
   private text(text: string, x: number, y: number, color: string, size = 13) {
     const g = this.g;
@@ -588,7 +611,11 @@ export class WorldView {
       shot.lift + Math.sin(shot.pitch) * shot.distance * zoom,
       this.eye.z + Math.cos(shot.pitch) * shot.distance * zoom,
     );
-    this.camera.lookAt(this.eye.x, shot.lift, this.eye.z);
+    const recoil = frame.areaPreview ? kick(time - this.impact, this.settings.shake, this.settings.looks) : 0;
+    const rx = Math.sin(this.direction) * recoil, rz = Math.cos(this.direction) * recoil;
+    this.camera.position.x += rx;
+    this.camera.position.z += rz;
+    this.camera.lookAt(this.eye.x + rx, shot.lift, this.eye.z + rz);
     if (Math.abs(this.camera.fov - shot.fov) > 0.001) {
       this.camera.fov = shot.fov;
       this.camera.updateProjectionMatrix();

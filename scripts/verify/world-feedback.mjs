@@ -94,7 +94,7 @@ async function twins() {
   const g = await f.server.create('Tây Phong', { auto: false }, ['warden', 'lake', 'kiln']);
   const door = { id: randomUUID(), v: 1, kind: 'palace', hard: false, step: 1, seed: 1, members: [g.id], expires: Date.now() + 3600000 };
   await f.db.connection.query("UPDATE world_character SET hero=jsonb_set(hero,'{journey,runs,tickets,palace}',$1) WHERE id=$2", [door, g.id]);
-  const p = await f.play(g, { prepare, touch: muted });
+  const p = await f.play(g, { prepare, ...(muted && { touch: true, width: 844, height: 390 }) });
   const { page } = p;
   const click = (name) => page.getByRole('button', { name, exact: true }).click({ timeout: 5000 });
   await click('Đồng hành');
@@ -103,29 +103,42 @@ async function twins() {
   await page.getByRole('radio', choice).or(page.getByRole('button', choice)).first().click();
   await click('Tiếp tục một mình');
   await until(() => p.frame.run?.step === 1, 'No twins');
-  if (muted) await page.setViewportSize({ width: 320, height: 568 });
+  if (muted) {
+    // Playwright can resize a window only out of fullscreen.
+    await page.evaluate(async () => { if (document.fullscreenElement) await document.exitFullscreen(); });
+    await page.setViewportSize({ width: 568, height: 320 });
+  }
   await wait(680);
   assert.equal(!!p.frame.areaPreview, !off);
   const meters = page.locator('.world .boss [role=meter]');
   const names = off ? ['Đôi hộ đăng'] : ['Hộ đăng tây', 'Hộ đăng đông'];
   assert.deepEqual(await meters.evaluateAll((es) => es.map((e) => e.getAttribute('aria-label'))), names);
   await snap(p, 'twins');
-  await page.keyboard.press('e', { delay: 42 });
+  if (muted) await page.locator('.touch__buttons .thumb--volley').tap({ timeout: 4000 });
+  else await page.keyboard.press('e', { delay: 42 });
   if (off) await wait(270);
   else await page.waitForFunction(() => window.answers.words.includes('KHIÊN'), null, { timeout: 2000 });
   await snap(p, 'shield');
   await wait(410); // Allow the slower blade to reach the same guardian as well.
   const { words, rings, overlap } = await page.evaluate(() => window.answers);
   assert.equal(words.includes('KHIÊN'), !off);
-  if (muted && !off) assert(!(await page.locator('.rotate-tip').isVisible()), 'Rotation hint covers the boss instructions');
+  assert(!(await page.locator('.rotate-tip').isVisible()), 'Rotation hint present in landscape');
   assert(!overlap, 'Shield answer obscured by guardian names or health');
   assert.equal(rings, off || muted ? 0 : 1);
   assert(p.frame.run?.shield);
   assert([...p.slots.values()].filter((a) => a.kind !== 'ronin').every((a) => a.hp === a.max));
   console.log(tag, { names, words, rings });
-  for (const [width, height] of [[390, 844], [320, 568], [568, 320], [844, 390]]) {
+  if (muted) {
+    // Portrait is a transition back to landscape, never a gameplay target.
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.locator('.rotate-tip').waitFor({ timeout: 2600 });
+    await snap(p, 'rotate');
+  }
+  for (const [width, height] of [[568, 320], [844, 390]]) {
     await page.setViewportSize({ width, height });
     await wait(120);
+    assert(!(await page.locator('.rotate-tip').isVisible()));
+    assert.equal(p.frame.run?.step, 1);
     const labels = await page.locator('.world .boss__name').evaluateAll((es) => es.map((e) => {
       const b = e.getBoundingClientRect();
       return b.left >= 0 && b.right <= innerWidth && e.clientWidth >= e.scrollWidth && b.height > 0 ? e.textContent : null;
