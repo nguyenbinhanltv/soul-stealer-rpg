@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { flags } from '../flags';
 import { current, familyName, level, resolveHero, thresholds, type Hero } from '../world/build';
 import { terms } from '../world/bouts';
 import { craftsmen, moves } from '../world/callings';
@@ -104,16 +105,18 @@ export function Training({ hero, frame, self, page, tab, open, track }: Props) {
     { label: 'Tốc', value: number(stats.tempo), go: () => open('forge', 'Trang bị') },
     { label: 'Lướt', value: dash + ' s', go: () => open('skills', 'dash') },
   ];
-  const nav = [
-    ['journal', 'Nhân vật'],
-    ['forge', 'Trang bị'],
-    ['skills', 'Võ kỹ'],
-    ['traits', 'Tu luyện'],
-    ['stats', 'Chỉ số'],
-    ['map', 'Bản đồ'],
-    ['party', 'Đồng hành'],
-    ['help', 'Trình đơn'],
-  ] as const;
+  const nav = (
+    [
+      ['journal', 'Nhân vật', 'group'],
+      ['forge', 'Trang bị'],
+      ['skills', 'Võ kỹ'],
+      ['traits', 'Tu luyện'],
+      ['stats', 'Chỉ số'],
+      ['map', 'Bản đồ', 'group'],
+      ['party', 'Đồng hành', 'group'],
+      ['help', 'Trình đơn', 'group'],
+    ] as const
+  ).filter(([, , group]) => !flags.hub || !group);
   return (
     <div className="hub-training">
       <nav role="group">

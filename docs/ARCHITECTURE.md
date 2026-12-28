@@ -442,6 +442,7 @@ Every page that lies over a fight stands in one frame, `Frame` in `src/ui/hub`, 
 - `GROUPS` (`way.ts`) are the six groups in their order. A mode says in its `Book` which pages stand in each: `World.tsx` for the open world, `towerPages.ts` for the tower. A group without a page is not shown.
 - `Way` holds the pages he came through. `open` goes one level in, `back` one level out, `leave` straight to the fight, and `again` finds what was open last as he left it. Every page keeps its place in the list and its focus in its `Stop`.
 - The frame takes the focus and gives it back to whatever had it. Whoever walks along the groups stays on their row.
+- The row of groups and the way out never move. So nothing that comes and goes may stand over them: answers, refusals and the readout of the fight stand under the page (`hub-said`), and beside the title only where there are no groups.
 - Styles for the frame are in `src/styles/page.css`. What a mode adds goes by the names it hands over as `className`.
 - In the tower the frame is behind the switch `hub`, and so are the row of groups and the gamepad's ways to it in the open world. `pnpm verify:web --part hub` and the part `groups` of `world-access.mjs` walk it.
 

@@ -1,5 +1,5 @@
 /** The one frame for pages: what it shows in a fight that stands still and in one that goes on, and where the keys go. */
-import { createElement as h, type ReactNode } from 'react';
+import { act, createElement as h, type ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { load, speakers } from '../src/i18n';
 import { Frame, type FrameProps } from '../src/ui/hub/Frame';
@@ -28,7 +28,7 @@ describe('in a fight that stands still', () => {
     expect(page.text()).toContain('Fight paused');
     expect(page.find('hub-safety')).toBeUndefined();
     expect(page.find('hub-page--runs')).toBeUndefined();
-    await page.press('Continue');
+    await page.press('Resume');
     expect(resume).toHaveBeenCalledOnce();
     await page.leave();
   });
@@ -65,12 +65,52 @@ describe('in a fight that goes on', () => {
   });
 });
 
+describe('the row of groups', () => {
+  const groups = { all: GROUPS, at: 'menu' as const, enter: nothing };
+
+  it('has nothing over it that comes and goes, or it would be pushed about', async () => {
+    const props = { fight: 'runs', watch: h('b', { className: 'watch' }), notice: { text: 'Bought' } } as const;
+    const page = await stage(() => frame({ ...props, groups }));
+    expect(page.text(page.find('hub-head')!)).toBe('Settings');
+    const under = page.find('hub-said')!;
+    expect(page.find('watch', under)).toBeDefined();
+    expect(page.text(under)).toBe('Bought');
+    // A question about a price stands there as well.
+    expect(page.find('hub-foot', under)).toBeDefined();
+    await page.leave();
+    const without = await stage(() => frame(props));
+    expect(without.text(without.find('hub-head')!)).toBe('SettingsBought');
+    expect(without.find('watch', without.find('hub-head'))).toBeDefined();
+    expect(without.find('hub-said')).toBeUndefined();
+    await without.leave();
+  });
+
+  it('comes back to the open one when its words take another room', async () => {
+    let shown = false;
+    const page = await stage(() => shown && frame({ groups }));
+    const watched: unknown[] = [];
+    let changed = nothing;
+    vi.stubGlobal('ResizeObserver', class { constructor(told: () => void) { changed = told; } observe(each: unknown) { watched.push(each); } disconnect() {} });
+    shown = true;
+    await page.again();
+    const row = page.find('hub-groups')!;
+    expect(watched).toEqual([row, ...row.children]);
+    // Larger letters: 511 of them in 465, and the open one at the end.
+    Object.assign(row, { clientWidth: 465, scrollWidth: 511, scrollLeft: 0 });
+    Object.assign(page.button('Menu')!, { offsetLeft: 430, offsetWidth: 81 });
+    await act(async () => changed());
+    expect(row).toHaveProperty('scrollLeft', 430 - (465 - 81) / 2);
+    expect(row.attributes['data-beyond']).toBe('left');
+    await page.leave();
+  });
+});
+
 describe('the keys', () => {
   it('come to the groups, the page, the way back and the fight, in this order in both kinds of fight', async () => {
     for (const fight of ['stops', 'runs'] as const) {
       const groups = { all: GROUPS, at: 'menu' as const, enter: nothing };
       const page = await stage(() => frame({ fight, groups, resume: nothing }));
-      expect(stops(page)).toEqual(['Character', 'Arts', 'Map', 'Company', 'Records', 'Menu*', 'list', 'Buy', 'CloseEsc', fight === 'stops' ? 'Continue' : 'Back to the fight']);
+      expect(stops(page)).toEqual(['Character', 'Arts', 'Map', 'Company', 'Records', 'Menu*', 'list', 'Buy', 'CloseEsc', fight === 'stops' ? 'Resume' : 'Back to the fight']);
       await page.leave();
       vi.unstubAllGlobals();
     }

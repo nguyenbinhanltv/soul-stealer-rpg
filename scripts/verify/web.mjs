@@ -5540,6 +5540,14 @@ async function playHub(game) {
   const groups = await sheet.locator('.hub-groups button').allTextContents();
   check('over the title the settings stand in the frame, with no fight to go back to', above.group === 'Menu' && above.inside && !above.stopped && !above.resume, JSON.stringify(above));
   check('its groups stand in their order, without company', groups.join() === 'Character,Arts,Map,Records,Menu', groups.join());
+  await page.keyboard.press('Tab');
+  const ring = await page.evaluate(() => {
+    const on = document.activeElement;
+    const [button, row, { outlineStyle, outlineOffset, outlineWidth }] = [on.getBoundingClientRect(), on.parentElement.getBoundingClientRect(), getComputedStyle(on)];
+    const out = parseFloat(outlineOffset) + parseFloat(outlineWidth);
+    return { name: on.textContent, whole: outlineStyle === 'solid' && button.top - out >= row.top && button.bottom + out <= row.bottom && button.left - out >= row.left };
+  });
+  check('the ring around the group that has the focus is not cut off', ring.name === 'Character' && ring.whole, JSON.stringify(ring));
   const strayed = [];
   for (let i = 0; i < 90; i++) {
     await page.keyboard.press('Tab');
@@ -5572,9 +5580,25 @@ async function playHub(game) {
   check('Escape goes back one level, to the pause', level.screen === 'paused', JSON.stringify(level));
   await page.locator('.paused').getByRole('button', { name: 'Settings', exact: true }).click();
   await comesTo('Settings');
-  await sheet.getByRole('button', { name: 'Continue', exact: true }).click();
+  /** The most that is seen of the pause while a page closes over it. */
+  const watchPause = () =>
+    page.evaluate(() => {
+      window.__SEEN__ = 0;
+      const look = () => {
+        let left = document.querySelector('.paused');
+        let seen = left && getComputedStyle(left).visibility !== 'hidden' ? 1 : 0;
+        for (; left; left = left.parentElement) seen *= Number(getComputedStyle(left).opacity);
+        window.__SEEN__ = Math.max(window.__SEEN__, seen);
+        if (document.querySelector('.hub-page')) requestAnimationFrame(look);
+      };
+      look();
+    });
+  await watchPause();
+  await sheet.getByRole('button', { name: 'Resume', exact: true }).click();
   await until((_, api) => api.hud.get().screen === 'playing');
   check('one button leads straight back to the fight', !(await comesTo()).title);
+  const flash = await page.evaluate(() => window.__SEEN__);
+  check('and the pause that lay under the page does not flash over it', flash === 0, String(flash));
 
   // --- With a gamepad ------------------------------------------------------------------------------------
   const { press } = await plugIn(page);
@@ -5595,6 +5619,19 @@ async function playHub(game) {
   await press('start');
   await until((_, api) => api.hud.get().screen === 'playing');
   check('and Select finds the same page again', again.group === 'Records');
+  await press('select');
+  await comesTo('Records');
+  await press('r1');
+  await comesTo('Settings');
+  await sheet.locator('.keys__one', { hasText: 'Dash' }).focus();
+  await press('south');
+  const waiting = await sheet.locator('.keys__ask').count();
+  await press('down');
+  const keys = await page.evaluate(() => JSON.stringify(window.__HON_KIEM__.hud.get().settings.keys));
+  const { focus } = await seen();
+  check('a gamepad leaves a row that waits for a key without choosing one', waiting === 1 && keys === '{}' && /^Volley/.test(focus) && !(await sheet.locator('.keys__ask').count()), `${keys} ${focus}`);
+  await press('start');
+  await until((_, api) => api.hud.get().screen === 'playing');
 
   // --- On glass ------------------------------------------------------------------------------------------
   await phone.begin();

@@ -30,9 +30,9 @@ const heard = (page, to) =>
       if (sent.op === 'input') to.push(sent.data);
     }),
   );
-async function enter(guest, { prepare, ...options } = {}) {
+async function enter(guest, { prepare, on = f, ...options } = {}) {
   const sent = [];
-  const p = await f.play(guest, {
+  const p = await on.play(guest, {
     ...options,
     prepare: async (page) => {
       heard(page, sent);
@@ -178,6 +178,25 @@ const parts = {
     await page.locator('.keys__ask').waitFor({ state: 'detached' });
     assert.equal(await cap('Lướt'), 'B');
     await p.shot('access-keys-page-1100');
+    // What becomes of a key is said above the list, and he has to see it beside the last one too.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const lowest = here.filter({ hasText: /^Bật, tắt/ });
+    const inSight = async (words) => {
+      const said = panel.locator('.keys__said').getByText(words);
+      await said.waitFor();
+      const [text, list, row] = [await said.boundingBox(), await panel.locator('.settings__list').boundingBox(), await lowest.boundingBox()];
+      assert(text.y >= list.y - 1 && text.y + text.height <= row.y, 'Out of sight: ' + words);
+    };
+    await lowest.click();
+    await page.keyboard.press('KeyM');
+    await inSight('Phím này đã dùng cho việc khác');
+    await p.shot('access-keys-taken-1280');
+    await page.keyboard.press('KeyB');
+    await inSight('Lướt giờ ở phím E.');
+    await lowest.click();
+    await page.keyboard.press('KeyE');
+    await inSight('Lướt giờ ở phím B.');
+    await page.setViewportSize({ width: 1100, height: 680 });
     await back();
     assert.equal(await press('KeyG'), 0, 'G still dashes');
     assert.equal(await press('KeyB'), key.dash, 'A key chosen in the open world does nothing there');
@@ -290,30 +309,69 @@ const parts = {
 
   /** Behind the switch `hub`: the six groups on every page, by hand and by gamepad. The fight goes on beside them. */
   async groups() {
-    const guest = await create('Khải Nhóm', { x: places.dummy.x, z: places.dummy.z + 6 });
-    const p = await enter(guest, {
+    const options = {
       width: 1280,
       height: 720,
       prepare: async (page) => {
         await gamepad(page);
         await page.addInitScript(() => location.protocol === 'http:' && sessionStorage.setItem('hon-kiem.try', 'hub'));
       },
-    });
+    };
+    const inTurnOf = ['Nhân vật', 'Phổ', 'Bản đồ', 'Đồng hành', 'Ghi chép', 'Trình đơn'];
+    /** Neither they nor the way out may move from page to page, nor while something is said there. */
+    const keepTheirPlaces = async ({ page, panel }) => {
+      const row = panel.locator('.hub-groups button');
+      const places = (words) =>
+        page.evaluate((words) => {
+          const said = document.querySelector('.hub-said [role="status"]:not(.world-watch *)');
+          const before = said.textContent;
+          if (words) said.textContent = words;
+          const all = [...document.querySelectorAll('.hub-groups button, .hub-page .settings__foot button')];
+          const boxes = all.map((button) => ['x', 'y', 'width', 'height'].map((side) => Math.round(button.getBoundingClientRect()[side])).join());
+          said.textContent = before;
+          return boxes;
+        }, words);
+      const first = await places();
+      for (const name of inTurnOf) {
+        await row.getByText(name, { exact: true }).click();
+        await until(async () => (await panel.locator('.hub-groups [aria-current]').innerText()) === name, name + ' does not open');
+        for (const words of ['', 'Đang gửi…', 'Phải ở bến và không trong trận mới đổi được. '.repeat(3)])
+          assert.deepEqual(await places(words), first, 'The groups move on ' + name + ' · ' + words);
+        assert.equal(await page.evaluate(() => document.activeElement.textContent), name);
+      }
+      assert.equal(await panel.locator('.hub-groups[data-beyond]').count(), 0, 'Not all six fit on a desk');
+    };
+    // In the preview his health stands on every page as well.
+    const shore = await launch({ features: 'all', provider: { WORLD_AREA_PREVIEW: 'shore' } });
+    try {
+      const guest = await shore.server.create('Khải Bến', offset(places.dock, 6, 2), ['shrine', 'bridge']);
+      const p = await enter(guest, { ...options, on: shore });
+      await p.page.keyboard.press('Escape');
+      await titled(p, 'Thế Giới Mở');
+      await p.panel.locator('.hub-said .world-watch').waitFor();
+      await keepTheirPlaces(p);
+      // Larger letters take more room than there is. The open group stays in sight, and the row says that there are more.
+      await p.panel.getByRole('button', names('Cài đặt')).click();
+      await p.panel.getByRole('group', names('Chữ lớn')).getByRole('button').nth(1).click();
+      await p.panel.locator('.hub-groups[data-beyond="left"]').waitFor();
+      const cut = await p.panel.locator('.hub-groups').evaluate((row) => row.querySelector('[aria-current]').getBoundingClientRect().right - row.getBoundingClientRect().right);
+      assert(cut < 1, 'The open group is cut off by ' + cut);
+      await p.shot('access-groups-large-1280');
+      await p.context.close();
+    } finally {
+      await shore.stop();
+    }
+    const guest = await create('Khải Nhóm', { x: places.dummy.x, z: places.dummy.z + 6 });
+    const p = await enter(guest, options);
     const { page, panel } = p;
     const row = panel.locator('.hub-groups button');
     const at = () => panel.locator('.hub-groups [aria-current]').innerText();
-    const inTurnOf = ['Nhân vật', 'Phổ', 'Bản đồ', 'Đồng hành', 'Ghi chép', 'Trình đơn'];
     await page.keyboard.press('Escape');
     await titled(p, 'Thế Giới Mở');
     assert.deepEqual(await row.allInnerTexts(), inTurnOf);
-    const [first, last] = [await row.first().boundingBox(), await row.last().boundingBox()];
-    for (const name of inTurnOf) {
-      await row.getByText(name, { exact: true }).click();
-      await until(async () => (await at()) === name, name + ' does not open');
-      assert.deepEqual([await row.first().boundingBox(), await row.last().boundingBox()], [first, last], 'The groups move');
-      assert.equal(await page.evaluate(() => document.activeElement.textContent), name);
-    }
-    assert.equal(await panel.locator('.hub-groups[data-beyond]').count(), 0, 'Not all six fit on a desk');
+    // What stands in the row is not on the page as well.
+    assert.equal(await panel.getByRole('button', names('Bản đồ')).count(), 1);
+    await keepTheirPlaces(p);
     await page.setViewportSize({ width: 390, height: 844 });
     for (const [name, sides] of [['Nhân vật', 'right'], ['Trình đơn', 'left']]) {
       await row.getByText(name, { exact: true }).click();

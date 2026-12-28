@@ -33,11 +33,18 @@ export function KeyList({ mode, game, say = (text) => text }: KeyListProps) {
   useEffect(() => {
     if (!asked) return;
     const hear = (event: KeyboardEvent) => {
+      const dropped = event.code === 'Escape' || event.code === 'Tab';
+      // A gamepad walks the page with keys that nobody pressed. They are none to choose, so he goes on from here.
+      if (!event.isTrusted && !dropped) {
+        setAsked(null);
+        setSaid('');
+        return;
+      }
       // It is meant for this list alone: neither the menu nor the game may act on it.
       event.preventDefault();
       event.stopImmediatePropagation();
       if (event.repeat) return;
-      if (event.code === 'Escape' || event.code === 'Tab') {
+      if (dropped) {
         setAsked(null);
         setSaid('');
         return;
@@ -61,9 +68,9 @@ export function KeyList({ mode, game, say = (text) => text }: KeyListProps) {
   }, [asked, keys, game, t]);
 
   return (
-    <section className="settings__part">
+    <section className="settings__part keys__part">
       <h3 className="menu__label">{t('keys.title')}</h3>
-      <p className="settings__hint" role="status">
+      <p className="settings__hint keys__said" role="status">
         {said || t('keys.how')}
       </p>
       <ul className="keys">

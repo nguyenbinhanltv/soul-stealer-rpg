@@ -620,12 +620,15 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
             <Button onClick={() => openPage('skills')}>Võ kỹ</Button>
             <Button onClick={() => openPage('stats')}>Chỉ số</Button>
           </div>
-          <div className="world-row">
-            <Button onClick={() => panel('map')}>Bản đồ</Button>
-            <Button onClick={() => panel('forge')}>{v('Kiếm phổ')}</Button>
-            <Button onClick={() => panel('party')}>Đồng hành</Button>
-            <Button onClick={() => panel('journal')}>Nhân vật</Button>
-          </div>
+          {/* With the switch they stand in the row of groups. */}
+          {!flags.hub && (
+            <div className="world-row">
+              <Button onClick={() => panel('map')}>Bản đồ</Button>
+              <Button onClick={() => panel('forge')}>{v('Kiếm phổ')}</Button>
+              <Button onClick={() => panel('party')}>Đồng hành</Button>
+              <Button onClick={() => panel('journal')}>Nhân vật</Button>
+            </div>
+          )}
           <div className="world-row">
             <Button onClick={() => openPage('settings')}>{t('common.settings')}</Button>
             {!duel && !run && hero.journey?.active && hero.journey.friends && (

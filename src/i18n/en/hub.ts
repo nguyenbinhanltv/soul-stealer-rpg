@@ -12,7 +12,7 @@ export default area({
 
   close: 'Close',
   // The one button straight back: on with a fight that stands still, or into one that has gone on.
-  resume: 'Continue',
+  resume: 'Resume',
   rejoin: 'Back to the fight',
   stopped: 'Fight paused',
   state: 'State of the fight',

@@ -41,7 +41,7 @@ export interface FrameProps {
   groups?: { all: readonly Group[]; at?: Group; enter(group: Group): void };
   /** In a fight that goes on: health and danger, which stay in sight beside the page. */
   safety?: ReactNode;
-  /** The same in one line, beside the title. */
+  /** The same in one line. */
   watch?: ReactNode;
   notice?: Notice;
   busy?: boolean;
@@ -70,13 +70,20 @@ function Groups({ t, all, at, enter, row }: NonNullable<FrameProps['groups']> & 
     const rest = line.scrollWidth - line.clientWidth - line.scrollLeft;
     tell([line.scrollLeft > 1 && 'left', rest > 1 && 'right'].filter(Boolean).join(' '));
   };
-  // Where they do not all fit, the row moves along. Nothing else may move with it.
+  // Where they do not all fit, the row moves along. Nothing else may move with it. Another language and larger letters
+  // change the room they need while they stand there.
   useLayoutEffect(() => {
-    const [line, button] = [row.current, here.current];
-    if (line && button) line.scrollLeft = button.offsetLeft - (line.clientWidth - button.offsetWidth) / 2;
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+    const line = row.current;
+    if (!line) return;
+    const settle = () => {
+      const button = here.current;
+      if (button) line.scrollLeft = button.offsetLeft - (line.clientWidth - button.offsetWidth) / 2;
+      measure();
+    };
+    settle();
+    const observer = new ResizeObserver(settle);
+    for (const each of [line, ...line.children]) observer.observe(each);
+    return () => observer.disconnect();
   }, [at, row]);
   return (
     <div ref={row} className="hub-groups" role="group" aria-label={t('hub.groups')} data-beyond={beyond || undefined} onScroll={measure}>
@@ -162,6 +169,23 @@ export function Frame({
   });
   const shown = waiting ? { text: t('hub.checking') } : busy ? { text: t('hub.sending') } : notice;
   const back = t(fight === 'stops' ? 'hub.resume' : 'hub.rejoin');
+  // What comes and goes stands beside the title. Where there is a row of groups, that would push it about, so there it
+  // stands under the page, which gives it the room.
+  const said = (
+    <>
+      {watch}
+      {shown?.refused ? (
+        <span key="refused" role="alert" className="hub-refused">
+          {shown.text}
+        </span>
+      ) : (
+        <span key="status" role="status" className={busy && !waiting ? 'hub-sending' : undefined}>
+          {shown?.text}
+        </span>
+      )}
+    </>
+  );
+  const asked = <div className="hub-foot" ref={setFoot} />;
   const names = [
     'settings',
     'hub-sheet',
@@ -191,17 +215,8 @@ export function Frame({
           <h2 className="menu__title display" id="hub-title">
             {title}
           </h2>
-          {watch}
           {resume && fight === 'stops' && <span className="hub-stopped">{t('hub.stopped')}</span>}
-          {shown?.refused ? (
-            <span key="refused" role="alert" className="hub-refused">
-              {shown.text}
-            </span>
-          ) : (
-            <span key="status" role="status" className={busy && !waiting ? 'hub-sending' : undefined}>
-              {shown?.text}
-            </span>
-          )}
+          {!groups && said}
         </header>
         {groups && <Groups t={t} row={row} {...groups} />}
         <div
@@ -216,7 +231,14 @@ export function Frame({
             <Foot value={foot}>{children}</Foot>
           </div>
         </div>
-        <div className="hub-foot" ref={setFoot} />
+        {groups ? (
+          <div className="hub-said">
+            {said}
+            {asked}
+          </div>
+        ) : (
+          asked
+        )}
         <div className="settings__foot">
           {close ? (
             <Button hint={touch ? undefined : 'Esc'} onClick={close}>

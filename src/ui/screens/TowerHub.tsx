@@ -2,7 +2,7 @@
 import { useT } from '../../i18n/useT';
 import { Frame } from '../hub/Frame';
 import { groupAt, groupsIn, type Stop } from '../hub/way';
-import { useLinger } from '../hooks';
+import { useLinger, useWhileOpen } from '../hooks';
 import { useHud, type GameCommands } from '../store';
 import { towerBook, type TowerPage } from '../towerPages';
 import type { MenuScreenProps } from './Menu';
@@ -17,7 +17,7 @@ function Page({ at, game, touch }: { at: Stop<TowerPage>; game: GameCommands; to
 export function TowerHub({ game, open, touch, linger }: MenuScreenProps<GameCommands> & { linger: number }) {
   const t = useT('tower');
   const trail = useHud((s) => s.trail);
-  const paused = useHud((s) => s.screen === 'paused');
+  const paused = useWhileOpen(open, useHud((s) => s.screen === 'paused'));
   const { shown } = useLinger(trail.length ? trail : null, linger);
   const at = shown?.at(-1);
   if (!at) return null;

@@ -24,7 +24,8 @@ function walk(event: KeyboardEvent<HTMLElement>): void {
   const rows = [...new Set(buttons.map(rowOf))];
   const next = rows[row ? (rows.indexOf(row) + step + rows.length) % rows.length : 0];
   const candidates = buttons.filter((button) => rowOf(button) === next);
-  (candidates.find((button) => button.ariaPressed === 'true' || button.ariaCurrent) ?? candidates[0])?.focus();
+  const chosen = (button: HTMLElement) => button.ariaPressed === 'true' || (button.ariaCurrent && button.closest('.hub-groups'));
+  (candidates.find(chosen) ?? candidates[0])?.focus();
 }
 
 interface MenuProps {

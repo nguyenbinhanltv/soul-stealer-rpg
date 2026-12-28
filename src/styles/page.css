@@ -43,25 +43,26 @@
   cursor: default;
 }
 
-/* The name of the page, and beside it what there is to say about it. */
-.hub-head {
+/* The name of the page, and beside it what there is to say about it. With the groups that stands under the page. */
+.hub-head,
+.hub-said {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-8);
 }
-.hub-head > span {
+:is(.hub-head, .hub-said) > span {
   color: var(--text-soft);
   font-size: var(--type-2);
   line-height: 1.4;
   flex: 1 1 172px;
   overflow-wrap: anywhere;
 }
-.hub-head > span:empty {
+:is(.hub-head, .hub-said) > span:empty {
   display: none;
 }
 @media (--upright) {
-  .hub-head > span {
+  :is(.hub-head, .hub-said) > span {
     flex-basis: 96px;
     min-width: 0;
   }
@@ -70,7 +71,7 @@
 .hub-sending {
   animation: appear var(--pace-appear) var(--wait-word) backwards;
 }
-.hub-head > .hub-refused {
+:is(.hub-head, .hub-said) > .hub-refused {
   color: rgb(var(--danger-text));
 }
 .hub-refused::before {
@@ -105,7 +106,7 @@
   padding-block: 13px;
 }
 @media (--side) {
-  :root[data-keyboard] .hub-sheet :is(.hub-head, .settings__foot) {
+  :root[data-keyboard] .hub-sheet :is(.hub-head, .settings__foot, .hub-said > :not(.hub-foot)) {
     display: none;
   }
 }
@@ -146,7 +147,19 @@
 .ui .hub-page .hub-head {
   grid-area: head;
   align-self: center;
+}
+.ui .hub-page :is(.hub-head, .hub-said) {
   gap: var(--space-3) var(--space-6);
+}
+/* One line on every page, so that the groups under it stay where they are. */
+.ui .hub-page--groups .hub-head {
+  flex-wrap: nowrap;
+}
+.ui .hub-page--groups .menu__title {
+  white-space: nowrap;
+}
+.ui .hub-page--groups .hub-head > .hub-stopped {
+  flex: initial;
 }
 .ui .hub-page .menu__title {
   font-size: var(--letter-sheet);
@@ -172,18 +185,20 @@
   font: 500 var(--type-3) var(--body);
   min-height: 44px;
 }
-/* The six groups, always in the same order. Where they do not all fit, the row moves along under a thumb. */
-/* All six stand beside each other on a desk. Where they cannot, the row moves along with the one that is open. */
+/* The six groups, always in the same order. All of them stand beside each other on a desk. Where they do not fit, the
+ * row moves along with the one that is open, and under a thumb. */
 .ui .hub-groups {
   grid-area: groups;
   position: relative;
   display: flex;
-  gap: var(--space-7);
+  gap: var(--space-4);
   min-width: 0;
   overflow-x: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  box-shadow: inset 0 -1px var(--rule);
+  /* The first word stands over the first word of the page, and what marks it goes a little further. */
+  margin-inline-start: calc(-1 * var(--space-3));
+  background: linear-gradient(var(--rule), var(--rule)) var(--space-3) 100% / 100% 1px no-repeat;
 }
 /* It fades out on the side where more of them follow. */
 .ui .hub-groups[data-beyond] {
@@ -201,16 +216,21 @@
 .ui .hub-groups button {
   flex: none;
   min-height: 44px;
-  padding-inline: var(--space-1);
+  padding-inline: var(--space-3);
   color: var(--text-soft);
   font-size: var(--type-3);
   white-space: nowrap;
 }
-.ui .hub-groups button[aria-current] {
-  box-shadow: inset 0 -2px rgb(var(--paper));
+.ui .hub-groups button:is(:hover, :focus-visible, :where([data-pad]) :focus) {
   color: var(--text);
 }
-.ui .hub-groups button:is(:hover, :focus-visible, :where([data-pad]) :focus) {
+/* The row cuts off what stands out of it, so the ring is drawn inside. */
+.ui .hub-groups button:is(:focus-visible, :where([data-pad]) :focus) {
+  outline-offset: -2px;
+  box-shadow: none;
+}
+.ui .hub-groups button[aria-current] {
+  box-shadow: inset 0 -2px rgb(var(--paper));
   color: var(--text);
 }
 .ui .hub-page .settings__list {
@@ -221,8 +241,27 @@
 .ui .hub-page--groups .settings__list {
   border-top: 0;
 }
-.ui .hub-page .hub-foot {
+.ui .hub-page .settings__sheet > :is(.hub-foot, .hub-said) {
   grid-area: foot;
+}
+.hub-said > .hub-foot {
+  flex: 0 0 100%;
+}
+/* What became of a key is said above all of them, and stays in sight for the last one too. */
+.ui .hub-page .keys__part {
+  display: block;
+}
+.ui .hub-page .keys__said {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  /* The longest answer takes two lines. They are kept free, or the row he looks at would move away under it. */
+  min-height: calc(3.3em + var(--space-6));
+  padding-block: var(--space-4) var(--space-2);
+  background: rgb(var(--ink));
+}
+.ui .hub-page .keys__one {
+  scroll-margin-top: 4em;
 }
 .ui .hub-return {
   grid-area: back;
@@ -266,6 +305,11 @@
 .ui .hub-wide .settings__list {
   border-top: 0;
 }
+/* On a desk his own health stands in the lower left corner of such a page. */
+.ui .hub-wide .hub-said {
+  justify-self: end;
+  max-width: 72%;
+}
 .ui .hub-wide .hub-return {
   justify-self: end;
   min-width: 155px;
@@ -305,7 +349,7 @@
   .ui .hub-page .hub-head {
     gap: var(--space-1) var(--space-5);
   }
-  .ui .hub-page .hub-head > span {
+  .ui .hub-page :is(.hub-head, .hub-said) > span {
     font-size: var(--type-1);
     max-height: 55px;
     overflow-y: auto;
@@ -353,10 +397,12 @@
   .ui .hub-page--groups .settings__sheet {
     grid-template:
       'groups close' auto
-      'head head' auto
       'list list' minmax(0, 1fr)
       'foot foot' auto
       'back back' auto / minmax(0, 1fr) auto;
+  }
+  .ui .hub-page--groups .hub-head {
+    display: contents;
   }
   .ui .hub-page--groups .menu__title {
     position: absolute;
