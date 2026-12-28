@@ -50,6 +50,8 @@ const snapshot = async (db) => {
 };
 const run = (db, argv, input = undefined) =>
   execFileSync('docker', ['exec', ...(input ? ['-i'] : []), db.container, ...argv], { input, maxBuffer: 64 * 1024 * 1024 });
+/** What an account is made of. Neither release changes any of it by being started. */
+const accounts = ['world_identity', 'world_account', 'world_account_code', 'world_account_access', 'world_account_device'];
 const since = (start) => Math.round(performance.now() - start);
 const summary = {};
 let source, copy, server;
@@ -78,6 +80,13 @@ async function seed() {
     "insert into world_identity(issuer,subject,owner,created) values('example','generated',$1,now()-interval '5 days')",
     [player.id],
   );
+  await sql(
+    `insert into world_account(id,issuer,subject,fighter,created)
+     values(gen_random_uuid(),'example','generated',$1,now()-interval '5 days'),(gen_random_uuid(),'example','tower',null,now())`,
+    [player.id],
+  );
+  await sql("insert into world_account_code(hash,account) select 'disabled-'||subject,id from world_account");
+  await sql("insert into world_account_access(account,kind) select id,'account' from world_account where fighter is null");
   await sql("UPDATE world_hall SET state=jsonb_set(state,'{exchange}',$1)", [{ issued: 50, fees: 0, deals: [], sales: [] }]);
   const actor = await server.connect(player);
   actor.act('hall:market:sell:bid:ore:2:20', 'restore-listing');
@@ -156,14 +165,16 @@ try {
     guest.ws.close();
     await stop();
     const opened = await snapshot(copy.connection);
-    for (const k of ['world_receipt', 'world_hall_log'])
-      assert.deepEqual(opened[k], before[k], 'Changed receipts in ' + k + ' with ' + features);
+    for (const k of ['world_receipt', 'world_hall_log', ...accounts])
+      assert.deepEqual(opened[k], before[k], 'Changed rows in ' + k + ' with ' + features);
     assert.deepEqual(await checkWallets(copy.connection), audit);
     summary.reopened.push(features || 'none');
     summary.rollback = baseline.commit.slice(0, 7);
   }
-  server = await serve(copy, { features: 'all' });
+  server = await serve(copy, { features: 'all,account' });
   const next = await server.connect(player);
+  const after = await snapshot(copy.connection);
+  for (const k of accounts) assert.deepEqual(after[k], before[k], 'Changed rows in ' + k);
   assert.equal(next.hero.journey.wallet.coins, 48);
   assert.equal(next.hero.journey.heritage.keeps.length, 2);
   assert.equal(next.hero.journey.school.best[0], 400);

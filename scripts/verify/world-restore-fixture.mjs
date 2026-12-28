@@ -18,6 +18,7 @@ function checkFixture(tables) {
   assert.equal(tables.world_identity.length, 1);
   assert.equal(tables.world_device.length, 0);
   assert.equal(tables.world_access.length, 0);
+  assert.equal(tables.world_account_device.length, 0);
   const person = JSON.parse(tables.world_character[0]);
   const owner = JSON.parse(tables.world_identity[0]);
   assert.equal(owner.issuer, 'example');
@@ -27,6 +28,16 @@ function checkFixture(tables) {
   assert.equal(person.session_key, 'disabled');
   assert.equal(Date.parse(person.session_until), 0);
   for (const key of ['attempt_key', 'attempt_until', 'recovery_key', 'recovery_until']) assert.equal(person[key], null);
+  // One account with this fighter and one without any. Their codes are no digests, so nothing opens them.
+  const accounts = tables.world_account.map((row) => JSON.parse(row));
+  assert.deepEqual(
+    accounts.map((a) => [a.issuer, a.subject, a.fighter]).sort(),
+    [['example', 'generated', person.id], ['example', 'tower', null]],
+  );
+  assert.deepEqual(
+    tables.world_account_code.map((row) => JSON.parse(row).hash).sort(),
+    ['disabled-generated', 'disabled-tower'],
+  );
   return person.id;
 }
 
@@ -63,7 +74,8 @@ export async function importFixture(target, snapshot, file, expected) {
   await db.query('BEGIN');
   try {
     await db.query('TRUNCATE ' + names.join(',') + ' RESTART IDENTITY');
-    for (const name of ['world_character', 'world_identity', ...names.filter(k => !['world_character', 'world_identity'].includes(k))]) {
+    const first = ['world_character', 'world_identity', 'world_account'];
+    for (const name of [...first, ...names.filter(k => !first.includes(k))]) {
       const rows = data.tables[name];
       assert(Array.isArray(rows) && rows.every(r => typeof r === 'string'));
       await db.query('INSERT INTO ' + name + ' SELECT * FROM json_populate_recordset(NULL::' + name + ', $1::json)',

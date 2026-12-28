@@ -298,6 +298,9 @@ try {
     assert(!bad, 'cannot fit login at ' + width);
   }
   await page.getByRole('button', { name: 'Chọn nhân vật này' }).tap();
+  // With accounts open, whoever has no recovery codes yet sees a set of them on the way in.
+  await page.locator('.rank__name, .world-codes').first().waitFor();
+  if (await page.locator('.world-codes').isVisible()) await page.getByRole('button', { name: 'Đã lưu, tiếp tục' }).tap();
   await page.locator('.rank__name').waitFor();
   await page.locator('.rank__name').tap();
   await page.getByRole('button', { name: 'Khôi phục', exact: true }).tap();
