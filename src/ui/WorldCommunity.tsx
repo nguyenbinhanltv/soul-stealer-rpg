@@ -283,7 +283,9 @@ export function WorldCommunity({ hero: h, hall: v, frame, send, self, track, bus
                 )}
                 {g.closing && (
                   <p className="world-unmet">
-                    Chờ giải tán · Còn {remaining(g.closing - v.at)}. Việc của bang tạm khóa.
+                    Chờ giải tán ·{' '}
+                    {g.closing > v.at ? 'Còn ' + remaining(g.closing - v.at) : 'Đã đến hạn, còn đợi tài khoản bang chủ'}. Việc
+                    của bang tạm khóa.
                   </p>
                 )}
                 <p className="settings__label">Bảng tin · {notices[g.message]}</p>

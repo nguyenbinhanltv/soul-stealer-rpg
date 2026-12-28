@@ -23,7 +23,7 @@ import {
 } from '../../src/world/community';
 import { signed } from '../../src/world/versus';
 import { requireRule, type Hero } from '../../src/world/build';
-import { lately } from './accounts';
+import { lately, settling } from './accounts';
 import { teach, retract } from './teaching';
 import { reviewFee, verifyAdjustment } from './reviews';
 import type { Moved } from './goods';
@@ -87,6 +87,21 @@ export type Person = {
 };
 export type HallRequest = Context & { id: string; key: string; cmd: string; version: number };
 const hour = 3600000;
+/** What somebody may still order while somebody else can have their account back. None of it gives anything away, decides
+ * for a guild or loses what only others can give again. A new order is closed until it stands here. Those of the market
+ * are not in the list, because the market has a lock of its own that starts with the same moment. */
+const staysOpen = new Set([
+  // One's own peace, and a call for help. A block can be lifted, and the lesson that ends with it shared again.
+  ...['safe:quiet', 'safe:mute', 'safe:unmute', 'safe:block', 'safe:unblock', 'safe:report'],
+  ...['review:claim', 'review:missing'],
+  // A lesson is a copy. Whoever teaches it still has it.
+  ...['teach:invite', 'teach:accept', 'teach:reply', 'teach:remove'],
+  // A place for oneself, until the match begins. Appointments bind the guild.
+  ...['war:sign', 'war:sub', 'war:withdraw'],
+  // A promise for oneself, a copy on the shelf, and the way back from what somebody has begun.
+  ...['guild:take', 'guild:drop', 'guild:hours:me', 'guild:exhibit', 'guild:collect', 'guild:cancel', 'guild:undo'],
+]);
+const nameOf = (cmd: string) => cmd.split(':', /^guild:hours:/.test(cmd) ? 3 : 2).join(':');
 const staffIds = () =>
   new Set(
     (process.env.WORLD_SUPPORT_IDS ?? '')
@@ -305,6 +320,7 @@ export class Hall {
       s = this.friends(id);
     requireRule(h.journey?.active, 'Chưa mở tính năng');
     if (cmd === 'read') return '';
+    requireRule(!this.unsettled || cmd.startsWith('market:') || staysOpen.has(nameOf(cmd)), settling);
     if (cmd.startsWith('review:')) return reviewFee(this, cmd.slice(7), staffIds());
     if (cmd.startsWith('market:')) return exchange(this, cmd.slice(7));
     if (cmd.startsWith('safe:')) return this.privacy(cmd.slice(5));

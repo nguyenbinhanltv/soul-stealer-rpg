@@ -26,8 +26,8 @@ import { enabled } from '../../src/world/journey';
 import { lot } from '../../src/world/workshop';
 import { signed } from '../../src/world/versus';
 import { guideWeek, type Hero } from '../../src/world/build';
-import { settling } from './accounts';
-import type { Hall } from './hall';
+import type { Client } from 'pg';
+import type { Hall, HallData } from './hall';
 
 const day = 86400000;
 const member = (tx: Hall, id: string, rank: number): GuildMember => ({ ...tx.peer(id), rank, since: tx.now, points: 0 });
@@ -119,9 +119,29 @@ function transfer(tx: Hall, g: Guild) {
   set(tx, g, next);
   return entry(g, next.name + ' tiếp quản bang', tx.now);
 }
+/** How long a guild waits between the wish to close it and its end. */
+const winding = 3 * day;
+/** The wish to close a guild ends with the claim of whoever had it: `chief` has been given back to somebody else, and it
+ * was made after `since`. A game that is on reads the heroes of the members again with their next order. */
+export async function withdrawClosing(db: Client, chief: string, since: number) {
+  const {
+    rows: [{ state, now }],
+  } = await db.query<{ state: HallData; now: number }>(
+    'SELECT state,floor(extract(epoch FROM now())*1000)::float8 AS now FROM world_hall WHERE slot=1 FOR UPDATE',
+  );
+  const g = state.guilds.find((g) => g.owner === chief);
+  if (!g?.closing || g.closing - winding < since) return;
+  delete g.closing;
+  entry(g, 'Đã hủy giải tán', now);
+  await db.query('UPDATE world_hall SET state=$1 WHERE slot=1', [state]);
+  await db.query("UPDATE world_character SET hero=hero #- '{journey,friends,guild,closing}' WHERE id=ANY($1::uuid[])", [
+    g.members.map((m) => m.id),
+  ]);
+}
 export function maintainGuilds(tx: Hall) {
   for (const g of tx.data.guilds) {
-    if (g.closing && g.closing <= tx.now) {
+    // Not while it is open whose wish that was. Then it waits.
+    if (g.closing && g.closing <= tx.now && !tx.people.get(g.owner)?.unsettled) {
       for (const m of g.members) delete tx.friends(m.id).guild;
       announce(tx, g, 'Bang ' + g.name + ' đã giải tán · Kỷ vật vẫn là của bạn');
       tx.data.guilds = tx.data.guilds.filter((x) => x !== g);
@@ -262,7 +282,7 @@ export function guildAction(tx: Hall, cmd: string) {
     requireRule(chief && !g.successor, 'Cần bang chủ và không có đề cử');
     if (op === 'close') {
       requireRule(!g.closing && who === g.id, 'Xác nhận lại tên bang');
-      g.closing = now + 3 * day;
+      g.closing = now + winding;
     } else {
       requireRule(g.closing, 'Chưa yêu cầu giải tán');
       delete g.closing;
@@ -367,8 +387,6 @@ export function guildAction(tx: Hall, cmd: string) {
     showAll(tx, g, 'Nhà đèn của bang có thêm một đèn');
     return entry(g, text, now);
   }
-  // Whoever holds a stolen recovery code cannot sign in again to pass for the owner.
-  requireRule(!tx.unsettled || !['offer', 'elect', 'agree'].includes(op), settling);
   if (op === 'offer' || op === 'elect') {
     const poll = op === 'elect';
     requireRule(
