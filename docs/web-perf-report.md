@@ -36,7 +36,7 @@ The other places come from fixed scenes: the same frames, the same step of time 
 | Quỷ Môn, 4 players | 2.6 → 1.9 | 3.0 → 2.5 |
 | Quỷ Môn, 20 players | 4.0 → 3.6 | 4.9 → 4.3 |
 
-**GPU memory** in MB as `render/gpuMemory.ts` estimates it, at 844 × 390 on low, 1280 × 720 on the others, and device pixel ratio 1. The change left it as it was.
+**GPU memory** in MB as `render/gpuMemory.ts` estimates it. These are **small windows**: 844 × 390 on low, 1280 × 720 on the others, and device pixel ratio 1. The change left it as it was.
 
 | | Low, budget 150 | Medium, budget 280 | High, budget 450 |
 | --- | ---: | ---: | ---: |
@@ -44,7 +44,27 @@ The other places come from fixed scenes: the same frames, the same step of time 
 | Open world, sword bearers only | 79–83 | 134–137 | 173–174 |
 | Open world, once somebody of another class was near | 135–143 | 192–199 | 228–236 |
 
-Textures take 65 MB in the open world. The figures of the two other classes bring 50 MB more when the first of them is met, and those stay. **On low that leaves 7 MB.** Whatever is added there has to shrink something first, and those figures are the first place to look. The Tower draws 98–105 times on low and 140–151 times on medium and high, before and after.
+Textures take 65 MB in the open world. The figures of the two other classes bring 50 MB more when the first of them is met, and those stay.
+
+What is drawn into grows with the window, so the room in that table is not there on larger screens. **Low from 1366 × 768 up, medium at 1440 × 900 with pixel ratio 2, and high at 1920 × 1080 with pixel ratio 2 are over their budget today**, before anything is added. `world-memory.mjs` measures the open world at the dock with all three classes about. A walk over the whole map adds up to 11 MB more. The Tower is the most of its four seasons, with everything loaded.
+
+| Window, pixel ratio | Drawn into, open world | Open world | Tower | Budget |
+| --- | ---: | ---: | ---: | ---: |
+| Low, 844 × 390 | 8 | 132 | 92 | 150 |
+| Low, 1280 × 720 | 23 | 147 | 105 | 150 |
+| Low, 1440 × 900 | 33 | **157** | 113 | 150 |
+| Low, 1920 × 1080 | 53 | **177** | 130 | 150 |
+| Medium, 1280 × 720 | 64 | 189 | 138 | 280 |
+| Medium, 1920 × 1080 | 122 | 246 | 191 | 280 |
+| Medium, 1440 × 900, ratio 2 (drawn at 1.5) | 164 | **288** | 230 | 280 |
+| High, 1280 × 720 | 101 | 225 | 175 | 450 |
+| High, 1920 × 1080 | 187 | 312 | 256 | 450 |
+| High, 1440 × 900, ratio 2 | 301 | 425 | 358 | 450 |
+| High, 1920 × 1080, ratio 2 | 462 | **586** | **507** | 450 |
+
+So nothing can be added on low, and little on medium, until something shrinks: the figures of the other classes, which take 50 MB at every level, or what is drawn into. The budgets are a proposal of the plan and name no window. Either they get one, or the levels have to come down to them. `world-profile.mjs` and `world-hub-profile.mjs` open windows of 1440 × 900 at most, at pixel ratio 1, and without the other classes, so that they warn of none of this.
+
+The Tower draws 98–105 times on low and 140–151 times on medium and high, before and after.
 
 **Pictures.** 31 open world scenes at three levels, three pictures each: a median of 0.013% of the pixels is off by more than 8 of 255. The worst is 0.36%, where a banner and a boat sway one frame ahead of before; with the old clock it is 0.07%. What remains are single pixels along edges. Tower, four seasons at three levels, three pictures each: no pixel is off by more than 1 of 255. `world-stones.mjs` draws one frozen frame of the real game both ways and fails if more than one pixel in a thousand moves.
 
