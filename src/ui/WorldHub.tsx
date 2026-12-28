@@ -1,5 +1,6 @@
 import type { Frame, Member, Pose } from '../world/protocol';
 import { memberState } from '../world/hub';
+import { Mark } from './parts/Mark';
 
 /** Stable party order. The server's last known location is separate from visibility in the scene. */
 export function Crew({members, self, frame}: {members: Member[]; self: Pose; frame: Frame}) {
@@ -9,7 +10,7 @@ export function Crew({members, self, frame}: {members: Member[]; self: Pose; fra
         const state = memberState(m, frame.area, self);
         return (
           <li key={m.id} data-danger={state.danger} title={m.name + ' · ' + state.detail}>
-            <i>{state.sign}</i>
+            <i>{state.sign ?? <Mark of="hollow" />}</i>
             <span>{m.name}</span>
             <b>{state.detail}</b>
             <em style={{width: state.ratio * 100 + '%'}} />
