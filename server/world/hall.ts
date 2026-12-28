@@ -5,19 +5,28 @@ import {
   marketView,
   balance,
   verifyMarket,
-  emptyMarket,
-  auditMarket,
-  Books,
+  type Books,
   type Exchange,
   type Presence,
 } from './exchange';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
-import { blocked, complaints, reachable, social, type Guild, type HallView, type Report } from '../../src/world/community';
+import {
+  blocked,
+  complaints,
+  reachable,
+  social,
+  type Guild,
+  type GuildListing,
+  type HallView,
+  type Report,
+} from '../../src/world/community';
+import { signed } from '../../src/world/versus';
 import { requireRule, type Hero } from '../../src/world/build';
 import { teach, retract } from './teaching';
 import { reviewFee, verifyAdjustment } from './reviews';
-import type { Charge, Adjustment } from '../../src/world/market';
+import type { Moved } from './goods';
+import type { Charge, Adjustment, Correction } from '../../src/world/market';
 import { scheduled, warAction, expireWars } from './lanternWars';
 import { guildAction, maintainGuilds } from './guilds';
 import { cut, firstLook, guildRows, plain, type Look } from '../../src/world/pages';
@@ -35,13 +44,29 @@ CREATE UNIQUE INDEX IF NOT EXISTS world_one_refund ON world_hall_log((changes#>>
 -- A hero carries what everybody may see of the guild. An older version changes the guild without them.
 UPDATE world_character c SET hero=jsonb_set(c.hero,'{journey,friends,guild}',seen.v)
 FROM world_hall h, jsonb_array_elements(h.state->'guilds') g, jsonb_array_elements(g->'members') m,
- LATERAL (SELECT (o.hero#>'{journey,friends,guild}')-'closing'||
-  jsonb_strip_nulls(jsonb_build_object('crest',g->'crest','stage',g->'stage','closing',g->'closing')) AS v
+ LATERAL (SELECT (o.hero#>'{journey,friends,guild}')-'{closing,trial,lights,dye,shown}'::text[]||
+  jsonb_strip_nulls(jsonb_build_object('crest',g->'crest','stage',g->'stage','closing',g->'closing','trial',m->'trial',
+   'lights',g->'lights','dye',g->'dye',
+   'shown',(SELECT jsonb_agg(jsonb_build_object('id',e.id,'name',e.name,'what',e.what)
+    ORDER BY e.at DESC,e.n) FROM (SELECT x->'id' AS id,x->'name' AS name,x->'display' AS what,n,
+     coalesce((x->>'shown')::numeric,0) AS at FROM jsonb_array_elements(g->'members') WITH ORDINALITY AS a(x,n)
+     WHERE x->>'display'<>'' ORDER BY at DESC,n LIMIT 3) e))) AS v
   FROM world_character o WHERE o.id=(m->>'id')::uuid) seen
 WHERE c.id=(m->>'id')::uuid AND c.hero#>>'{journey,friends,guild,id}'=g->>'id'
  AND c.hero#>'{journey,friends,guild}' IS DISTINCT FROM seen.v;
 `;
-export type Context = { look?: Look; close?: string[]; live?: Presence; dock: string[]; near: string[]; device?: string };
+export type Context = {
+  look?: Look;
+  close?: string[];
+  live?: Presence;
+  dock: string[];
+  near: string[];
+  /** Everybody in the region. Only guild mates are ever told who of them is here. */
+  about?: string[];
+  /** Who is in a match now, for the sweep. */
+  fighting?: string[];
+  device?: string;
+};
 export type HallData = {
   wars?: import('../../src/world/versus').Banner[];
   exchange?: Exchange;
@@ -78,7 +103,9 @@ export class Hall {
   readonly charges: Charge[] = [];
   /** What to tell somebody else whose hero this order changes. */
   readonly words = new Map<string, string>();
-  adjustment?: Adjustment;
+  /** Every lot that an order of the market takes out of a chest or puts into one. */
+  readonly moved: Moved[] = [];
+  adjustment?: Adjustment | Correction;
   readonly recent: boolean;
   constructor(
     public data: HallData,
@@ -122,18 +149,21 @@ export class Hall {
       rank = g?.members.find((m) => m.id === id)?.rank ?? 0;
     const look = this.req.look ?? firstLook,
       find = plain(look.find);
+    const listing = (a: Guild): GuildListing => ({
+      id: a.id,
+      name: a.name,
+      crest: a.crest,
+      count: a.members.length,
+      closed: !!a.closing,
+      asked: a.requests.some((r) => r.id === id),
+      invited: a.invited.includes(id),
+      hours: a.hours,
+      greet: a.greet,
+    });
     const directory = cut(
       this.data.guilds
         .filter((a) => !find || plain(a.name).includes(find))
-        .map((a) => ({
-          id: a.id,
-          name: a.name,
-          crest: a.crest,
-          count: a.members.length,
-          closed: !!a.closing,
-          asked: a.requests.some((r) => r.id === id),
-          invited: a.invited.includes(id),
-        }))
+        .map(listing)
         .sort(
           (a, b) =>
             Number(b.invited) - Number(a.invited) ||
@@ -145,7 +175,7 @@ export class Hall {
       guildRows,
     );
     // Nobody learns here that they were reported themselves. A question about one's own fee stays visible.
-    const open = this.staff ? this.data.cases.filter((c) => c.review || c.target.id !== id) : [];
+    const open = this.staff ? this.data.cases.filter((c) => c.review || c.parcel || c.target.id !== id) : [];
     const guild = g ? { ...g, requests: rank >= 2 ? g.requests : [], invited: rank >= 2 ? g.invited : [] } : undefined;
     return {
       at: this.now,
@@ -160,7 +190,13 @@ export class Hall {
       linkedAt: this.people.get(id)?.linked_at,
       near: this.req.near
         .filter((i) => i !== id && this.people.has(i) && !blocked(me, id, this.get(i), i))
-        .map((i) => this.peer(i)),
+        .map((i) => {
+          const theirs = social(this.get(i))?.quiet ? undefined : this.guild(i);
+          return { ...this.peer(i), guild: theirs && theirs !== g ? listing(theirs) : undefined };
+        }),
+      mates: g?.members
+        .map((m) => m.id)
+        .filter((i) => i !== id && this.req.about?.includes(i) && this.people.has(i) && this.canContact(i)),
       directory: directory.rows,
       guildPage: directory.at,
       look,
@@ -185,12 +221,12 @@ export class Hall {
     if (op === 'resolve' || op === 'restrict' || op === 'restore') {
       requireRule(this.staff, 'Cần quyền hỗ trợ và phiên mới');
       const report = data.cases.find((c) => c.id === who);
-      requireRule(report && !report.review, 'Không còn phiếu này');
+      requireRule(report && !report.review && !report.parcel, 'Không còn phiếu này');
       requireRule(report.target.id !== id && report.from !== id, 'Cần người khác xử lý phiếu này');
       if (op !== 'resolve') {
         const held = op === 'restrict' ? now + 24 * hour : undefined;
         this.friends(report.target.id).restricted = held;
-        for (const c of data.cases) if (!c.review && c.target.id === report.target.id) c.held = held;
+        for (const c of data.cases) if (!c.review && !c.parcel && c.target.id === report.target.id) c.held = held;
         this.words.set(
           report.target.id,
           held ? 'Quyền liên hệ và trao đổi tạm khóa 24 giờ' : 'Đã mở lại quyền liên hệ và trao đổi',
@@ -200,12 +236,15 @@ export class Hall {
       data.cases = data.cases.filter((c) => c !== report);
       return 'Đã xử lý phiếu ' + who.slice(0, 8);
     }
+    const fought = (this.get(id).journey?.record?.last ?? []).filter(
+      (m) => m.opponent.id === who || m.others?.some((o) => o.id === who),
+    );
     requireRule(
       id !== who &&
         (this.near(who) ||
           this.get(id).journey?.school?.sent?.peer.id === who ||
           this.get(id).journey?.school?.received?.peer.id === who ||
-          this.get(id).journey?.record?.last.some((m) => m.opponent.id === who) ||
+          fought.length > 0 ||
           this.guild(id)?.members.some((m) => m.id === who) ||
           s.blocks.some((b) => b.id === who)),
       'Chọn người ở gần hoặc cùng bang',
@@ -219,7 +258,9 @@ export class Hall {
         from: id,
         target: this.peer(who),
         reason: +v,
-        ref: ref && /^[a-z0-9-]{1,22}$/i.test(ref) ? ref : undefined,
+        // Only the start of a match id fits into the command. Support gets the whole one if it is one of theirs.
+        ref:
+          ref && /^[a-z0-9-]{1,22}$/i.test(ref) ? (fought.find((m) => m.id.startsWith(ref))?.id ?? ref) : undefined,
         held: social(this.get(who))?.restricted,
       };
       data.cases.push(report);
@@ -277,7 +318,7 @@ export function scope(data: HallData, req: HallRequest, now: number) {
   if (req.cmd === 'sweep' || req.cmd.startsWith('war:'))
     for (const w of data.wars ?? [])
       if (req.cmd === 'sweep' || ids.has(w.id)) {
-        for (const id of w.squads.flat()) ids.add(id);
+        for (const id of signed(w)) ids.add(id);
       }
   for (const g of data.guilds)
     if (
@@ -295,7 +336,7 @@ export async function transact(
   db: Client,
   req: HallRequest,
   prepare: (id: string, h: Hero, inherited?: number) => Hero,
-  books = new Books(),
+  books: Books,
 ) {
   const { id, key, cmd } = req;
   const system = cmd === 'sweep' && !id;
@@ -329,7 +370,7 @@ export async function transact(
       : null;
   if (prior) {
     requireRule(prior.op === cmd, 'Mã lệnh đã dùng');
-    return { changed, view: tx.view(), message: String(prior.result) };
+    return { changed, view: tx.view(), message: String(prior.result), wars: data.wars };
   }
   if (!system && cmd !== 'read') requireRule(tx.get(id).version === req.version, 'Sổ vừa thay đổi, hãy kiểm tra lại');
   // A command that was on its way when they asked to be erased.
@@ -338,7 +379,7 @@ export async function transact(
   const balances = market ? balance(tx) : undefined;
   const previous = market ? { fees: data.exchange?.fees ?? 0, issued: data.exchange?.issued ?? 0 } : undefined;
   if (!system && market && !['market:cancel:', 'market:trade:cancel:', 'market:drop'].some((v) => cmd.startsWith(v)))
-    await books.check(db, data.exchange ?? emptyMarket(), now);
+    books.check();
   const open = [...data.cases];
   const message = tx.perform();
   if (tx.adjustment) await verifyAdjustment(db, tx.adjustment);
@@ -370,6 +411,7 @@ export async function transact(
           previous,
           charges: tx.charges.length ? tx.charges : undefined,
           sales: tx.sales.length ? tx.sales : undefined,
+          moved: market ? tx.moved : undefined,
           adjustment: tx.adjustment,
           closed: open.find((c) => !data.cases.includes(c)),
           issued: market ? data.exchange?.issued : undefined,
@@ -379,6 +421,6 @@ export async function transact(
   }
   const view = system ? undefined : tx.view();
   if (view?.market && view.staff && cmd === 'read')
-    view.market.audit = await auditMarket(db, data.exchange ?? emptyMarket());
-  return { changed, view, message };
+    Object.assign(view.market, { audit: books.coins, books: books.report });
+  return { changed, view, message, wars: data.wars };
 }

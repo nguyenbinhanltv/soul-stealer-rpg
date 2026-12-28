@@ -1,30 +1,41 @@
 import { useState } from 'react';
 import { families, familyName, type Family } from '../world/build';
-import { ringCenter, ringRadius } from '../world/versus';
+import { standing, trialTime } from '../world/community';
+import { remaining } from '../world/market';
+import { ringCenter, ringRadius, signed } from '../world/versus';
 import { distance } from '../world/shore';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
+import { Confirm, useAsk } from './parts/Confirm';
 import { serverNow } from '../net/world';
 import { useMediaQuery } from './hooks';
 import { Pager, useDirectory, useHall } from './WorldCommunity';
 import type { AdventureProps } from './WorldAdventure';
 
-export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v }: AdventureProps) {
+const tabs = ['Tỉ thí', 'Chiến bang', 'Kết quả'];
+export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v, busy, tab: first = '' }: AdventureProps) {
   const d = f.duel,
     q = f.challenge,
     book = h.journey!.record!,
+    blocks = h.journey!.friends?.blocks ?? [],
     chat = useHall(send, !d),
     directory = useDirectory(chat, v?.look.find);
-  const [tab, set] = useState('Tỉ thí'),
+  const [tab, set] = useState(tabs.includes(first) ? first : tabs[0]),
     [family, choose] = useState<Family>('slash'),
-    [delay, select] = useState('5'),
-    [review, show] = useState('');
+    [delay, select] = useState('5');
+  const [asked, ask, sent] = useAsk(f, () => [d?.id, d?.rest, v?.war?.id], busy);
   // Kept with the result only, to see later whether one way of playing has it harder.
   const device = useMediaQuery('(pointer: coarse)') ? ':touch' : ':desk';
   const now = serverNow();
   const at = f.area === 'lake' && distance(self, ringCenter) <= ringRadius;
   const g = v?.guild,
     w = v?.war,
+    own = g?.members.find((m) => m.id === self.id),
+    side = g && w?.guilds[1] === g.id ? 1 : 0,
+    // Three days in the guild, and no recruit any more. Somebody put back to recruit begins another three days.
+    settled = own ? own.since + trialTime : 0,
+    trial = own && !own.rank ? (own.trial ?? 0) : 0,
+    left = Math.max(settled, trial) - now,
     staff = (h.journey!.friends?.guild?.rank ?? 0) >= 2;
   const war = (arg: string) => chat('war:' + arg);
   const late = q?.waiting?.filter((name) => name !== h.name) ?? [];
@@ -41,27 +52,61 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v }: A
       onChange={choose}
     />
   );
-  const tabs = ['Tỉ thí', 'Chiến bang', 'Kết quả'];
+  const order = (label: string, cmd: string) => (
+    <Button disabled={busy} onClick={() => war(cmd)}>
+      {label}
+    </Button>
+  );
+  const quit = () => {
+    send('vs:leave');
+    track(f.area === 'lake' ? 'contest' : 'dock');
+  };
   if (d)
     return (
       <>
         <p>
           {d.war ? 'Giữ đèn' : 'Tỉ thí'} · {d.left} giây · {d.score.join(' – ')}
         </p>
+        {d.rest && (
+          <>
+            <p className="settings__label">Nghỉ giữa hiệp · Hiệp hai sau {d.count} giây</p>
+            {d.rest.gone && (
+              <p className="world-unmet">
+                {d.rest.gone} đã rời trận. Không có người thay trước hiệp hai là thua.
+              </p>
+            )}
+            {d.rest.bench &&
+              (asked === 'yield' ? (
+                <Confirm
+                  label="Xác nhận nhường chỗ"
+                  onConfirm={() => {
+                    ask('');
+                    send('vs:yield');
+                  }}
+                  onCancel={() => ask('')}
+                >
+                  <p>{d.rest.bench} đánh hiệp hai thay bạn. Bạn vẫn nhận kết quả của đội.</p>
+                </Confirm>
+              ) : (
+                <Button onClick={() => ask('yield')}>Nhường chỗ cho {d.rest.bench}</Button>
+              ))}
+          </>
+        )}
         <p>
           {d.war
             ? 'Một người bỏ cuộc là cả đội thua. Người bỏ cuộc không được nhận huy hiệu.'
             : 'Rút khỏi bãi khi đang đấu sẽ không được nhận huy hiệu.'}{' '}
           Không rơi vật phẩm hoặc tu vi.
         </p>
-        <Button
-          onClick={() => {
-            send('vs:leave');
-            track(f.area === 'lake' ? 'contest' : 'dock');
-          }}
-        >
-          {d.count ? 'Hủy giao đấu' : 'Bỏ cuộc'}
-        </Button>
+        {asked === 'leave' ? (
+          <Confirm label="Xác nhận bỏ cuộc" cancel="Đánh tiếp" onConfirm={quit} onCancel={() => ask('')}>
+            <p>{d.war ? 'Cả đội thua ngay.' : 'Trận này tính là thua.'}</p>
+          </Confirm>
+        ) : d.count && !d.rest ? (
+          <Button onClick={quit}>Hủy giao đấu</Button>
+        ) : (
+          <Button onClick={() => ask('leave')}>Bỏ cuộc</Button>
+        )}
       </>
     );
   return (
@@ -86,11 +131,11 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v }: A
             cộng lực.
           </p>
           {!h.linked ? (
-            <p>Liên kết tài khoản trong Nhật ký để đăng ký.</p>
+            <p className="world-unmet">Liên kết tài khoản trong Nhật ký để đăng ký.</p>
           ) : !at ? (
             <Button onClick={() => track(f.area === 'lake' ? 'contest' : 'ferry')}>Chỉ đường tới bãi</Button>
           ) : book.protection > now ? (
-            <p>Có thể đăng ký sau {Math.ceil((book.protection - now) / 1000)} giây</p>
+            <p className="world-unmet">Có thể đăng ký sau {Math.ceil((book.protection - now) / 1000)} giây</p>
           ) : (
             <>
               {blade}
@@ -122,11 +167,11 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v }: A
       {tab === 'Chiến bang' && (
         <>
           <p>
-            Hai người mỗi bang · Ở bang đủ 72 giờ. Mỗi 10 giây ghi 1 điểm cho mỗi đèn giữ riêng. Sau 10 phút nếu hòa, tranh
-            đèn giữa thêm 1 phút.
+            Hai người mỗi bang, thêm một người thay. Hai hiệp năm phút, nghỉ 30 giây. Mỗi 10 giây ghi 1 điểm cho mỗi đèn
+            giữ riêng. Hết giờ nếu hòa, tranh đèn giữa thêm 1 phút.
           </p>
           {!g ? (
-            <p>Hãy gia nhập bang tại Nhà đèn rồi về Bến Đèn.</p>
+            <p className="world-unmet">Hãy gia nhập bang tại Nhà đèn rồi về Bến Đèn.</p>
           ) : (
             <>
               <p className="settings__label">
@@ -138,26 +183,71 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v }: A
                     {w.names.join(' – ')} · {new Date(w.at).toLocaleString('vi-VN')}
                   </p>
                   <p>
-                    Đã đăng ký {w.squads[0].length}/2 và {w.squads[1].length}/2 · Sẵn sàng {q?.ready ?? 0}/4
+                    Đã đăng ký {w.squads[0].length}/2 và {w.squads[1].length}/2 · Người thay{' '}
+                    {w.subs?.filter(Boolean).length ?? 0}/2{q?.ready !== undefined && ` · Sẵn sàng ${q.ready}/4`}
                   </p>
                   {w.at > now ? (
                     <>
-                      {staff && w.guilds[1] === g.id && !w.confirmed && (
-                        <Button onClick={() => war('accept:' + w.id)}>Nhận lịch đấu</Button>
-                      )}
+                      {staff && side === 1 && !w.confirmed && order('Nhận lịch đấu', 'accept:' + w.id)}
                       {w.confirmed &&
-                        (w.squads.flat().includes(self.id) ? (
-                          <Button onClick={() => war('withdraw:' + w.id)}>Rút đăng ký</Button>
+                        (signed(w).includes(self.id) ? (
+                          <>
+                            {w.subs?.[side] === self.id && <p>Bạn là người thay. Khi trận mở, đứng chờ tại Bến Đèn.</p>}
+                            {order('Rút đăng ký', 'withdraw:' + w.id)}
+                          </>
+                        ) : left > 0 || !own || !standing(own, now) ? (
+                          <p className="world-unmet">
+                            {trial > settled
+                              ? `Tân binh chưa được giữ đèn · Còn ${remaining(left)}, hoặc phó bang nhận làm thành viên`
+                              : 'Ở bang đủ 72 giờ mới giữ đèn · Còn ' + remaining(left)}
+                          </p>
                         ) : (
-                          <Button onClick={() => war('sign:' + w.id)}>Đăng ký thi đấu</Button>
+                          <div className="world-row">
+                            {w.squads[side].length < 2 && order('Đăng ký thi đấu', 'sign:' + w.id)}
+                            {!w.subs?.[side] && order('Đăng ký thay người', 'sub:' + w.id)}
+                          </div>
                         ))}
-                      {staff && <Button onClick={() => war('cancel:' + w.id)}>Hủy lịch đấu</Button>}
+                      {staff &&
+                        (asked === 'cancel' ? (
+                          <Confirm
+                            label="Xác nhận hủy lịch"
+                            busy={busy}
+                            onConfirm={() => {
+                              sent();
+                              war('cancel:' + w.id);
+                            }}
+                            onCancel={() => ask('')}
+                          >
+                            <p>Hai bang mất lịch này cùng danh sách đã đăng ký.</p>
+                          </Confirm>
+                        ) : (
+                          <Button disabled={busy} onClick={() => ask('cancel')}>
+                            Hủy lịch đấu
+                          </Button>
+                        ))}
+                    </>
+                  ) : q?.sub ? (
+                    <>
+                      <p>
+                        {q.sub.left ? 'Nghỉ giữa hiệp sau ' + q.sub.left + ' giây' : 'Đang nghỉ giữa hiệp'} · Người thay
+                        vào khi đội thiếu người hoặc có người nhường chỗ.
+                      </p>
+                      {q.sub.ready ? (
+                        <>
+                          <p>Đang chờ vào sân. Đứng trong Bến Đèn.</p>
+                          <Button onClick={() => send('vs:leave')}>Thôi chờ</Button>
+                        </>
+                      ) : (
+                        <>
+                          {blade}
+                          <Button onClick={() => send('vs:sub:' + family + device)}>Đứng chờ thay người</Button>
+                        </>
+                      )}
                     </>
                   ) : now > w.at + 90000 ? (
-                    <p>
-                      Đã hết giờ tập hợp. Nếu trận chưa mở vì thiếu người, lịch tự hủy sau{' '}
-                      {Math.max(1, Math.ceil((w.at + 14 * 60000 - now) / 60000))} phút.
-                    </p>
+                    <p>Đã hết giờ tập hợp. Trận đang diễn ra, hoặc lịch sẽ tự hủy sau ít giây.</p>
+                  ) : w.subs?.[side] === self.id ? (
+                    <p>Chờ bốn người mở trận. Người thay đứng tại Bến Đèn.</p>
                   ) : (
                     <>
                       {blade}
@@ -185,7 +275,7 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v }: A
                   {v.directory
                     .filter((a) => a.id !== g.id && !a.closed)
                     .map((a) => (
-                      <Button key={a.id} onClick={() => war('invite:' + a.id + ':' + delay)}>
+                      <Button key={a.id} disabled={busy} onClick={() => war('invite:' + a.id + ':' + delay)}>
                         Hẹn {a.name}
                       </Button>
                     ))}
@@ -205,23 +295,36 @@ export function WorldVersus({ hero: h, self, frame: f, send, track, hall: v }: A
           {book.last.map((m) => (
             <div key={m.id}>
               <p>
-                {m.summary} · {m.opponent.name} 〈{m.id.slice(0, 8)}〉
+                {m.summary} · {m.id.slice(0, 8)}
               </p>
-              <div className="world-row">
-                <Button onClick={() => chat('safe:block:' + m.opponent.id)}>Chặn</Button>
-                {review === m.id ? (
-                  <Button
-                    onClick={() => {
-                      chat('safe:report:' + m.opponent.id + ':1:' + m.id.slice(0, 8));
-                      show('');
-                    }}
-                  >
-                    Xác nhận báo gian lận
-                  </Button>
-                ) : (
-                  <Button onClick={() => show(m.id)}>Báo cáo trận</Button>
-                )}
-              </div>
+              {[m.opponent, ...(m.others ?? [])].map((p) => (
+                <div key={p.id}>
+                  <div className="world-row">
+                    <span>{p.name}</span>
+                    {blocks.some((b) => b.id === p.id) ? (
+                      <span className="settings__label">Đã chặn</span>
+                    ) : (
+                      <Button disabled={busy} onClick={() => chat('safe:block:' + p.id)}>
+                        Chặn
+                      </Button>
+                    )}
+                    {asked !== m.id + p.id && <Button onClick={() => ask(m.id + p.id)}>Báo cáo trận</Button>}
+                  </div>
+                  {asked === m.id + p.id && (
+                    <Confirm
+                      label="Xác nhận báo gian lận"
+                      busy={busy}
+                      onConfirm={() => {
+                        sent();
+                        chat('safe:report:' + p.id + ':1:' + m.id.slice(0, 22));
+                      }}
+                      onCancel={() => ask('')}
+                    >
+                      <p>Phiếu về {p.name} kèm mã trận sẽ tới người hỗ trợ. {p.name} không biết ai báo.</p>
+                    </Confirm>
+                  )}
+                </div>
+              ))}
             </div>
           ))}
         </>

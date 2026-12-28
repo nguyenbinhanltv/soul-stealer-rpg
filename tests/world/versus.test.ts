@@ -10,10 +10,13 @@ import { features, unlock } from '../../src/world/journey';
 import { HZ, key, neutral, type Frame } from '../../src/world/protocol';
 import { equippedArt, paths } from '../../src/world/arts';
 import { syncBench } from '../../src/world/workshop';
-import { distance, origin } from '../../src/world/shore';
+import { expeditions } from '../../src/world/runs';
+import { distance, offset, origin, places } from '../../src/world/shore';
 import { Zone } from '../../src/world/zone';
 import type { Fighter } from '../../src/world/hits';
-import { battleReceipt, ringCenter, type Banner, type Match } from '../../src/world/versus';
+import { battleReceipt, ringCenter, warTimes, type Banner, type Match } from '../../src/world/versus';
+import { Region } from '../../server/world/region';
+import { initial } from '../../server/world/store';
 import { Versus } from '../../server/world/versus';
 import { Interest } from '../../server/world/interest';
 import { Spar } from '../../server/world/spar';
@@ -96,8 +99,8 @@ it('requires mutual intent, isolates spectators and restores the actual player o
   a.hero.journey!.active = false;
   tick();
   expect(p.hp).toBe(300);
-  // Switched off in the middle of a match, both stand beside the ring.
-  for (const id of ['a', 'b']) expect(distance(seats.get(id)!.p, ringCenter)).toBeCloseTo(14);
+  // Switched off in the middle of a match, both stand at the dock.
+  for (const id of ['a', 'b']) expect(distance(seats.get(id)!.p, origin)).toBeCloseTo(2);
   expect(z.people.size).toBe(4);
   expect(z.spectators.size).toBe(0);
   expect(z.settlements).toHaveLength(0);
@@ -438,6 +441,293 @@ it('gives a war medal once a day for the same rivals and none when no lamp was h
   expect(h.journey!.record!.count).toBe(3);
   expect(medals(war([3, 1]), 2 * day + 7200000)).toBe(2);
 });
+/** A guild war on the shore between a, b and c, d, with the substitutes `e` and `f` unless the list is an old one. */
+const war = (subs: Banner['subs'] | null = ['e', 'f']) => {
+  const z = new Zone('shore', 'war'),
+    w = banner();
+  if (subs) w.subs = subs;
+  const seats = new Map(
+    [...ids, 'e', 'f'].map((id) => {
+      const p = z.join(id, hero(id), origin);
+      p.session = true;
+      const side = 'abe'.includes(id) ? 0 : 1;
+      if (ids.includes(id)) p.hero.journey!.record!.banner = w;
+      p.hero.journey!.friends!.guild = { id: w.guilds[side], rank: 1, since: 0 };
+      return [id, { p, parked: undefined as Fighter | undefined, interest: new Interest(), frozen: '' }];
+    }),
+  );
+  const said: string[] = [];
+  const vs = new Versus(z, seats, (id, note) => said.push(id + ': ' + note));
+  const act = (id: string, cmd: string) => vs.action(id, 'vs:' + cmd, []);
+  const tick = (n = 1) => {
+    while (n--) {
+      z.t++;
+      vs.step();
+    }
+  };
+  const see = (id: string) => vs.view(id, {} as Frame);
+  for (const id of ids) act(id, 'war:slash:desk');
+  /** To a second of the match. The first half ends at 300, the second begins at 330. */
+  const until = (second: number) => tick((5 + second) * HZ - (z.t - start));
+  const start = z.t;
+  const match = () => z.settlements[0]?.match;
+  return { z, seats, vs, act, tick, see, said, until, match, w };
+};
+it('plays two halves with a break in between, where the score stays and nothing counts', () => {
+  const r = spar(banner()),
+    [a, , c] = ids.map((id) => r.z.people.get(id)!),
+    lamp = r.view('a').lights[0];
+  const { from, until } = r.pause!;
+  expect([from - r.begins, until - from, r.end - until].map((t) => t / HZ)).toEqual([
+    warTimes.half,
+    warTimes.rest,
+    warTimes.half,
+  ]);
+  expect(r.view('a')).toMatchObject({ count: 5, left: 605 });
+  advance(r, r.begins);
+  const keep = () => Object.assign(a, { x: lamp.x, z: lamp.z });
+  keep();
+  advance(r, from - 1);
+  c.hp = 40;
+  expect([r.score, r.view('a').left]).toEqual([[29, 0], 301]);
+  advance(r, from + 1);
+  // The last ten seconds count, then all stand where they began, whole again.
+  expect(r.score).toEqual([30, 0]);
+  expect(c.hp).toBe(300);
+  expect(a.x).toBe(r.center.x - 9);
+  expect(r.view('a')).toMatchObject({ count: 30, left: 300, rest: {} });
+  keep();
+  a.input = { ...neutral(), x: 1, keys: key.cast };
+  a.lastInput = r.z.t;
+  advance(r, until - 1);
+  expect(r.score).toEqual([30, 0]);
+  expect([a.x, a.warn]).toEqual([lamp.x, 0]);
+  advance(r, until + 1);
+  expect(r.view('a')).toMatchObject({ count: 0, left: 300, rest: undefined });
+  advance(r, until + 10 * HZ);
+  expect(r.score).toEqual([31, 0]);
+  advance(r, r.end);
+  expect(r.result).toMatchObject({ winner: 0, duration: 600 });
+  expect(r.result).not.toHaveProperty('subs');
+  expect(r.result).not.toHaveProperty('lost');
+});
+it('goes on when somebody is gone and lets the substitute take the place in the break only', () => {
+  const { z, seats, vs, act, tick, see, said, until, match } = war();
+  expect(see('e').challenge).toMatchObject({ sub: { ready: false, left: 305 } });
+  expect(said.filter((s) => s.includes('đứng chờ')).map((s) => s[0])).toEqual(['e', 'f']);
+  act('e', 'sub:pierce:touch');
+  expect(see('e').challenge).toMatchObject({ sub: { ready: true } });
+  until(20);
+  expect(() => act('a', 'yield')).toThrow('nghỉ giữa hiệp');
+  seats.get('b')!.p.session = false;
+  tick(31 * HZ);
+  // Gone, and nobody comes in before the break.
+  expect([vs.playing('b'), vs.playing('e'), vs.playing('a')]).toEqual([false, false, true]);
+  expect(said).toContain('a: Đội thiếu một người · Người thay vào khi nghỉ giữa hiệp');
+  expect(match()).toBeUndefined();
+  until(299);
+  expect(vs.playing('e')).toBe(false);
+  until(301);
+  expect(vs.playing('e')).toBe(true);
+  expect(see('a').duel!.opponents).toEqual(['c', 'd']);
+  expect(see('c').duel!.opponents).toEqual(['a', 'e']);
+  expect(vs.zone('e')!.people.get('e')).toMatchObject({ hp: 300, x: vs.zone('e')!.people.get('a')!.x });
+  expect(z.people.has('e')).toBe(false);
+  // Whoever is gone cannot come back.
+  seats.get('b')!.p.session = true;
+  expect(() => act('b', 'sub:slash')).toThrow();
+  until(631);
+  expect(match()).toBeUndefined();
+  act('c', 'leave');
+  const m = match()!;
+  expect(m).toMatchObject({
+    members: ids.map((id) => ({ id })),
+    subs: [{ id: 'e', name: 'e', side: 0 }],
+    lost: ['b'],
+    forfeited: 'c',
+    winner: 0,
+  });
+  m.score = [9, 2];
+  const receipts = [...ids, 'e'].map((id) => {
+    const h = hero(id),
+      text = battleReceipt(h, id, m, 1000),
+      { medals, count, last } = h.journey!.record!;
+    const met = [last[0].opponent, ...(last[0].others ?? [])];
+    return [text.split(' · ')[1], medals, count, met.map((p) => p.id).join('')];
+  });
+  expect(receipts).toEqual([
+    ['Thắng', 1, 1, 'cd'],
+    ['Rút lui', 0, 0, 'cd'],
+    ['Rút lui', 0, 0, 'abe'],
+    ['Thua', 1, 1, 'abe'],
+    ['Thắng', 1, 1, 'cd'],
+  ]);
+  expect(z.people.size).toBe(6);
+});
+it('changes a tired fighter for the substitute, or one without a connection at the end of the break', () => {
+  const { z, seats, vs, act, see, until, match } = war();
+  act('e', 'sub:slash');
+  act('f', 'sub:crush');
+  until(301);
+  seats.get('d')!.p.session = false;
+  expect(see('a').duel!.rest).toEqual({ bench: 'e', gone: undefined });
+  const seat = seats.get('b')!.parked!;
+  act('b', 'yield');
+  expect(seats.get('b')!.p).toBe(seat);
+  expect([vs.playing('b'), vs.playing('e')]).toEqual([false, true]);
+  // One substitute for each side, and nobody leaves twice.
+  expect(see('a').duel!.rest!.bench).toBeUndefined();
+  expect(() => act('a', 'yield')).toThrow();
+  // d still has the break to come back.
+  expect(vs.playing('f')).toBe(false);
+  until(330);
+  expect([vs.playing('d'), vs.playing('f')]).toEqual([false, true]);
+  act('f', 'leave');
+  // Not a loss of the ones who made room.
+  expect(match()).toMatchObject({ forfeited: 'f', winner: 0, subs: [{ id: 'e' }, { id: 'f' }] });
+  expect(match()).not.toHaveProperty('lost');
+  expect(z.people.size).toBe(6);
+});
+it('ends a war whose empty place nobody took: the short side concedes, and if both are short nobody wins', () => {
+  const one = war();
+  one.until(20);
+  one.seats.get('b')!.p.session = false;
+  one.until(329);
+  expect(one.match()).toBeUndefined();
+  one.until(331);
+  expect(one.match()).toMatchObject({ winner: 1, forfeited: 'b', lost: ['b'] });
+  const both = war();
+  both.until(20);
+  for (const id of ['b', 'd']) both.seats.get(id)!.p.session = false;
+  both.until(331);
+  expect(both.vs.busy).toBe(false);
+  expect(both.match()).toBeUndefined();
+  expect(both.said).toContain('a: Trận đã hủy · Không tính kết quả');
+  // The second one of a side is more than a substitute can make up for.
+  const two = war();
+  two.until(20);
+  two.seats.get('b')!.p.session = false;
+  two.until(60);
+  two.seats.get('a')!.p.session = false;
+  two.until(120);
+  expect(two.match()).toMatchObject({ winner: 1, forfeited: 'a', lost: ['b'] });
+});
+it('plays an appointment of the release before as it was: whoever is gone for thirty seconds has conceded', () => {
+  const { seats, act, until, match } = war(null);
+  expect(() => act('e', 'sub:slash')).toThrow('chưa mở');
+  until(20);
+  seats.get('b')!.p.session = false;
+  until(51);
+  expect(match()).toMatchObject({ winner: 1, forfeited: 'b' });
+  expect(match()).not.toHaveProperty('lost');
+});
+it('keeps a substitute out who has a block with somebody on the field, plays elsewhere or is in another guild', () => {
+  const { seats, act, vs, until } = war();
+  const e = seats.get('e')!.p,
+    guild = e.hero.journey!.friends!.guild!;
+  e.hero.journey!.friends!.blocks.push({ id: 'c', name: 'c' });
+  expect(() => act('e', 'sub:slash')).toThrow('Không thể vào');
+  e.hero.journey!.friends!.blocks = [];
+  guild.id = 'other';
+  expect(() => act('e', 'sub:slash')).toThrow('Không thể vào');
+  guild.id = 'a';
+  expect(() => act('f', 'sub:kick')).toThrow('Chọn họ kiếm');
+  act('e', 'sub:slash');
+  // A block that comes later.
+  seats.get('d')!.parked!.hero.journey!.friends!.blocks.push({ id: 'e', name: 'e' });
+  until(301);
+  expect(() => act('b', 'yield')).toThrow();
+  expect([vs.playing('b'), vs.playing('e')]).toEqual([true, false]);
+  // Walking away from the dock ends the wait.
+  seats.get('d')!.parked!.hero.journey!.friends!.blocks = [];
+  Object.assign(e, { x: 0, z: 0 });
+  until(302);
+  expect(() => act('b', 'yield')).toThrow();
+});
+it('leaves a substitute on the bench who has begun something else since the last tick, also behind a save', () => {
+  const w: Banner = { ...banner(), subs: ['e', null] };
+  const said: string[] = [];
+  const region = new Region({ area: 'shore', limit: 5, saved: null }, (e) => {
+    if (e.op === 'notice') said.push(e.id + ': ' + e.message);
+  });
+  const seats = [...ids, 'e'].map((id) => {
+    const h = hero(id);
+    h.quests.push(expeditions.kiln.need);
+    if (id !== 'e') h.journey!.record!.banner = w;
+    h.journey!.friends!.guild = { id: w.guilds['abe'.includes(id) ? 0 : 1], rank: 1, since: 0 };
+    // Within reach of the dummy and of the dock.
+    const place = { ...initial(), ...(id === 'e' ? offset(places.dummy, 0, 2) : origin) };
+    return { id, hero: h, receipt: '', place, epoch: 'e', connected: true };
+  });
+  region.handle({ op: 'join', seats });
+  const { versus, dojo, rooms, zone } = region;
+  const act = (id: string, arg: string) =>
+    region.handle({ op: 'action', id, request: { op: 'action', arg, id: arg, epoch: 'e', seq: 1, version: 0 } });
+  const step = (n: number) => {
+    while (n--) {
+      region.step();
+      region.handle({ op: 'settled' });
+    }
+  };
+  for (const id of ids) act(id, 'vs:war:slash');
+  step((5 + warTimes.half) * HZ + 2);
+  const e = zone.people.get('e')!;
+  const busy = {
+    'study:0': () => !!dojo.active('e'),
+    'run:kiln:0:solo:blade:vi': () => rooms.occupied('e'),
+  };
+  for (const [arg, on] of Object.entries(busy))
+    for (const saving of [false, true]) {
+      act('e', 'vs:sub:slash');
+      step(1);
+      expect(versus.view('a', {} as Frame).duel!.rest!.bench).toBe('e');
+      if (saving) {
+        // Asked for while a win is being written, both are answered at once when it is done.
+        zone.settlements.push({ grants: {}, passage: {} as never });
+        region.step();
+      }
+      act('e', arg);
+      act('b', 'vs:yield');
+      expect(on()).toBe(!saving);
+      region.handle({ op: 'settled' });
+      expect([on(), versus.playing('b'), versus.playing('e')]).toEqual([true, true, false]);
+      expect(said.at(-1)).toContain('b: Chỉ nhường chỗ');
+      act('e', arg.startsWith('study') ? 'study:stop' : 'run:leave');
+      expect(zone.people.get('e')).toBe(e);
+      step(1);
+    }
+  // Without a connection there is nobody to bring in either.
+  act('e', 'vs:sub:slash');
+  region.handle({ op: 'presence', id: 'e', epoch: 'e', connected: false });
+  act('b', 'vs:yield');
+  region.handle({ op: 'presence', id: 'e', epoch: 'e', connected: true });
+  expect([versus.playing('b'), versus.playing('e')]).toEqual([true, false]);
+  act('e', 'vs:sub:slash');
+  act('b', 'vs:yield');
+  expect([versus.playing('b'), versus.playing('e')]).toEqual([false, true]);
+  region.ask({ op: 'flush' });
+  expect(zone.people.get('e')).toBe(e);
+});
+it('stops every match without a result when the region closes, and brings everybody to the dock', () => {
+  const { z, seats, vs, act, until } = war();
+  act('e', 'sub:slash');
+  until(100);
+  vs.close();
+  expect(vs.busy).toBe(false);
+  expect(z.settlements).toHaveLength(0);
+  for (const id of ids) {
+    expect(seats.get(id)!.parked).toBeUndefined();
+    expect(distance(seats.get(id)!.p, origin)).toBeCloseTo(2);
+    expect(z.people.get(id)).toBe(seats.get(id)!.p);
+  }
+  const duel = fight();
+  duel.act('a', 'open:slash');
+  duel.act('b', 'open:slash');
+  duel.tick(10 * HZ);
+  duel.vs.close();
+  expect(duel.z.settlements).toHaveLength(0);
+  expect(distance(duel.seats.get('a')!.p, origin)).toBeCloseTo(2);
+});
 it.skipIf(!process.env.WORLD_TEST_DB)(
   'stores one match and grants one cosmetic credit per pair per day across restarts',
   () =>
@@ -507,7 +797,9 @@ it.skipIf(!process.env.WORLD_TEST_DB)('locks two signed rosters, refuses young m
     await call(2, 'war:accept:' + first.id);
     await expect(call(0, 'war:sign:' + first.id)).rejects.toThrow();
     const data = (await admin.query('select state from world_hall')).rows[0].state;
-    for (const x of data.guilds) for (const member of x.members) member.since -= 86400000 * 4;
+    for (const x of data.guilds)
+      for (const member of x.members)
+        for (const at of ['since', 'trial']) if (member[at]) member[at] -= 86400000 * 4;
     await admin.query('update world_hall set state=$1', [data]);
     const banners = async () => {
       const heroes = await Promise.all(party.map(async (p) => (await current().lookup(p.token)).hero));

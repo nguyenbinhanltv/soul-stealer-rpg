@@ -11,10 +11,47 @@ export const notices = [
   'Đi phụ bản',
   'Giữ đèn',
 ];
+export const greetings = [
+  'Đèn còn sáng, cứ ghé vào',
+  'Qua sông thì gọi một tiếng',
+  'Kiếm gác bên thềm, trà đã ấm',
+  'Lỡ chuyến đò, ở đây có người chờ',
+  'Đường xa, đi cùng một đoạn',
+];
+/** Lantern colours of a guild. The first is the light every lantern has. */
+export const dyes = ['Hổ phách', 'Ngọc trúc', 'Hồng sen', 'Lam khói'];
+/** When a guild or a member is usually here, one bit for each part of the day. */
+export const dayparts = [
+  ['Sáng', '5–11'],
+  ['Trưa', '11–14'],
+  ['Chiều', '14–18'],
+  ['Tối', '18–23'],
+  ['Khuya', '23–5'],
+];
+export const hoursText = (n = 0) =>
+  dayparts
+    .filter((_, i) => n & (1 << i))
+    .map(([name]) => name)
+    .join(', ');
 export const complaints = ['Quấy rối', 'Gian lận', 'Tranh chấp trao đổi', 'Tên không phù hợp'];
 export type Peer = { id: string; name: string };
-/** `points` is the lifetime total on the board. `work` counts only what was given to the work in progress. */
-export type GuildMember = Peer & { rank: number; since: number; points: number; work?: number; gave?: { day: string; n: number }; display?: string };
+/** `points` is the lifetime total on the board. `work` counts only what was given to the work in progress. `trial` is
+ * until when a recruit stays one, `shown` when their copy was last put up. */
+export type GuildMember = Peer & {
+  rank: number;
+  since: number;
+  points: number;
+  work?: number;
+  gave?: { day: string; n: number };
+  display?: string;
+  shown?: number;
+  trial?: number;
+  hours?: number;
+};
+export const trialTime = 72 * 3600000;
+/** What somebody may do. Whoever came before there were recruits has no trial and counts as a member, and so does a
+ * recruit whom nobody has raised in 72 hours. */
+export const standing = (m: { rank: number; trial?: number }, now: number) => m.rank || ((m.trial ?? 0) > now ? 0 : 1);
 export type GuildListing = {
   id: string;
   name: string;
@@ -23,7 +60,10 @@ export type GuildListing = {
   closed: boolean;
   asked: boolean;
   invited: boolean;
+  hours?: number;
+  greet?: number;
 };
+export type Exhibit = Peer & { what: string };
 export type Guild = {
   id: string;
   name: string;
@@ -40,6 +80,13 @@ export type Guild = {
   points: number;
   stage: number;
   flags: number;
+  hours?: number;
+  /** Who has taken on what the board asks for now. */
+  takers?: string[];
+  /** Lamps hung at the guild house for ash. */
+  lights?: number;
+  greet?: number;
+  dye?: number;
 };
 export type Report = {
   id: string;
@@ -51,6 +98,7 @@ export type Report = {
   /** Until when its target is restricted, so that a wrong restriction can be lifted from here. */
   held?: number;
   review?: import('./market').Review;
+  parcel?: import('./market').Parcel;
 };
 export type Friendship = {
   blocks: Peer[];
@@ -61,8 +109,22 @@ export type Friendship = {
   earned: string[];
   lamps: number;
   hunted: number;
+  /** Newcomers led to the shrine whose thanks were not given to a work yet, and how many it were in which week. */
+  led?: number;
+  leads?: { week: number; n: number };
   /** What each member carries of the guild. `stage` is the number of finished works, 0 to 3. */
-  guild?: { id: string; rank: number; since: number; crest?: number; stage?: number; closing?: number };
+  guild?: {
+    id: string;
+    rank: number;
+    since: number;
+    trial?: number;
+    crest?: number;
+    stage?: number;
+    closing?: number;
+    lights?: number;
+    dye?: number;
+    shown?: Exhibit[];
+  };
   restricted?: number;
 };
 export const newFriends = (): Friendship => ({
@@ -86,7 +148,10 @@ export type HallView = {
   /** The oldest open ones. `later` counts those that did not fit. */
   cases?: Report[];
   later?: number;
-  near: Peer[];
+  /** With the guild of each one who takes invitations. */
+  near: (Peer & { guild?: GuildListing })[];
+  /** Guild mates in this region who can be asked into a party. */
+  mates?: string[];
   staff: boolean;
   linkedAt?: number;
 };
@@ -120,6 +185,19 @@ export function guildName(raw: string) {
 }
 export const projects = ['Nhà đèn', 'Cột cờ', 'Bia lưu danh'];
 export const projectGoal = (stage: number) => [30, 60, 90][stage] ?? 0;
+export const lightPrices = [120, 240, 360, 480];
+/** Points for the work: ten hand kills, a bound blank, a newcomer led to the shrine. Thirty lamps, ten blanks or three
+ * people finish the first one. */
+export const shares = { light: 1, blank: 3, guide: 10 };
+/** How many newcomers a week count for one guide. */
+export const leadsAWeek = 3;
+/** The copies on the shelf of the guild, the latest first. */
+export const exhibits = (g: Pick<Guild, 'members'>): Exhibit[] =>
+  g.members
+    .filter((m) => m.display)
+    .sort((a, b) => (b.shown ?? 0) - (a.shown ?? 0))
+    .slice(0, 3)
+    .map(({ id, name, display }) => ({ id, name, what: display! }));
 /** Help with the work in progress. An older book holds only the total, so everybody in it who ever gave counts, as they
  * did before. The next gift writes the shares down for all. */
 export const helped = (g: Guild, m: GuildMember) =>
