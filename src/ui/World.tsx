@@ -39,7 +39,7 @@ import { Brush } from './parts/Brush';
 import { forPin, Forge, gateText, localActions, MapPanel, Party, type Team } from './WorldPanels';
 import { forms as lessons } from '../world/teaching';
 import { enabled } from '../world/journey';
-import { profile, reached } from '../world/progression';
+import { hasStature, profile, reached } from '../world/progression';
 import { voiceOf } from '../world/voice';
 import { chapters, WorldAdventure, type Page } from './WorldAdventure';
 import { WorldJournal } from './WorldJournal';
@@ -633,7 +633,12 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
   // Keep the warning attached to the stationary boss bar, out of the lower combat area.
   const byWarden = guardian?.kind === 'warden' && !trying && !gate && !run && !duel;
   const announcement = notice && !modal && (
-    <div className="notes" key={notice.text} role={notice.refused ? 'alert' : 'status'}>
+    <div
+      className="notes"
+      key={notice.text}
+      role={notice.refused ? 'alert' : 'status'}
+      data-stature={(hero && hasStature(hero)) || undefined}
+    >
       <div className="note" style={{ animationDuration: notice.refused ? '6s' : '3.5s' }}>
         <span className={'note__sub' + (notice.refused ? ' world-alert' : '')}>{notice.text}</span>
       </div>

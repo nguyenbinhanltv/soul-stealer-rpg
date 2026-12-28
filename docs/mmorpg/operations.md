@@ -90,6 +90,11 @@ Bài kiểm tra trình duyệt cần Chromium cho Playwright. Lệnh `pnpm verif
 | `pnpm build:world && pnpm build:world:web` | Dựng hai bản dùng cho các lệnh đo trong trình duyệt bên dưới. |
 
 ```sh
+pnpm verify:world:balance --features=realm,classes,stature --from=108000 --trips=20
+pnpm verify:world:dungeons --without=stature
+pnpm verify:world:builds
+pnpm verify:world:builds --without=stature
+node scripts/verify/world-forge.mjs
 pnpm verify:world:profile --seconds=0 --entry=30 --log=entry
 pnpm verify:world:profile --seconds=300 --repeat=3 --profiles=medium,low --participants=20 --log=frames
 HK_TITLE_LOOPS=20 node scripts/verify/world-title.mjs
