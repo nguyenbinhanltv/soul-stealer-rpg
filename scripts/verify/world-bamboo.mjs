@@ -15,14 +15,14 @@ async function thumbControls(page) {
   const stick = await at('.stick__base', 1);
   const dash = await at('.touch .thumb--dash', 2);
   const send = (type, ...touchPoints) => client.send('Input.dispatchTouchEvent', { type, touchPoints });
-  return async () => {
-    const right = { ...stick, x: stick.x + 54 };
+  return async (direction, hold) => {
+    const aim = direction === 's' ? { ...stick, y: stick.y + 54 } : { ...stick, x: stick.x - 54 };
     await send('touchStart', stick);
     try {
-      await send('touchMove', right);
+      await send('touchMove', aim);
       await wait(65);
-      await send('touchStart', right, dash);
-      await wait(125);
+      await send('touchStart', aim, dash);
+      await hold();
     } finally {
       await send('touchEnd');
     }
@@ -33,12 +33,15 @@ async function dodge(touch) {
   const f = await launch();
   try {
     const tree = trees[bruteCamp * 3 + 2];
-    const start = offset(tree, toward(camps[bruteCamp], tree), 0.4);
-    const guest = await f.server.create('Thanh Trúc', { ...start, auto: false }, ['shrine']);
+    // Start outside aggro. Spawning in the lane spends most of the warning
+    // compiling the first WebGL frame, especially on touch devices.
+    const brute = offset(camps[bruteCamp], 2 * 1.57, 2.4);
+    const bait = offset(tree, toward(brute, tree), 1.7);
+    const guest = await f.server.create('Thanh Trúc', { ...bait, z: bait.z - 9, auto: false }, ['shrine']);
     const p = await f.play(guest, {
       touch,
-      width: touch ? 390 : 1280,
-      height: touch ? 844 : 720,
+      width: touch ? 844 : 1280,
+      height: touch ? 390 : 720,
       prepare: (page) =>
         page.addInitScript(() => {
           const fill = CanvasRenderingContext2D.prototype.fillText;
@@ -49,19 +52,26 @@ async function dodge(touch) {
         }),
     });
     const { page } = p;
-    const evade = touch
+    const dash = touch
       ? await thumbControls(page)
-      : async () => {
-          await page.keyboard.down('d');
-          await page.keyboard.press('Space', { delay: 75 });
-          await page.keyboard.up('d');
+      : async (direction, hold) => {
+          await page.keyboard.down(direction);
+          try {
+            await page.keyboard.press('Space', { delay: 75 });
+            await hold();
+          } finally {
+            await page.keyboard.up(direction);
+          }
         };
+    await dash('s', () => until(() => p.self.z > bait.z - 0.45, 'Did not reach the bamboo', 4000, 10));
+    await until(() => !p.frame.dash, 'Approach dash did not recover', 3000);
     const falling = () => p.frame.trees.find((s) => s.hostile && s.time > 0 && s.index === trees.indexOf(tree));
     const hazard = await until(falling, 'No hostile bamboo in the last camp', 10000, 15);
+    const start = { x: p.self.x, z: p.self.z };
     assert(underBamboo(tree, hazard.angle, p.self));
     await page.waitForFunction(() => window.sawBamboo, undefined, { timeout: 2000 });
     await p.shot(touch ? 'bamboo-touch' : 'bamboo');
-    await evade();
+    await dash('a', () => wait(touch ? 125 : 0));
     // A well-timed dodge can immediately reset the cooldown. The short
     // directional input alone cannot cover three metres before impact.
     await until(() => distance(p.self, start) > 3 || !falling(), 'No movement or falling stalk', 2000);
