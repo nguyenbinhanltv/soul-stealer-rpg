@@ -155,6 +155,8 @@ try {
   assert.equal(q.frame.souls, 0);
   assert.equal(q.me, p.me);
   await q.shot('journey-restored');
+  // One lost line can happen on a busy computer. More of them are a fault of the server or of the page.
+  assert(p.epochs <= 3, 'Lost the connection ' + (p.epochs - 1) + ' times');
   const result = {
     seconds: seconds(),
     sessions: p.epochs,

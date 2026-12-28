@@ -1,8 +1,34 @@
 # Hồn Kiếm · Bàn giao phần mở rộng
 
-Nhánh `codex/mmorpg-realms` vào `main` ở `7f2c70e`, `codex/mmorpg-depth` vào `main` ở `aad19ba`. Phần tiếp theo nằm trên `codex/world-accounts`. Mở [kế hoạch tổng](expansion-plan.md), [lộ trình E01–34, V01–06](expansion-delivery.md), [võ cảnh](realm-progression.md) và [cân bằng](expansion-balance.md). Ưu tiên R0–R1, cày lâu dài và giao diện đồng nhất. Giữ nguyên sân hồ, UE5, các worktree khác và game đang phục vụ. Không chạy thử tải, không dùng dữ liệu thật cho bài thử. Bản mở rộng đã lên K3s từ 27/12 nhưng mọi cờ vẫn tắt.
+Đã vào `main`: `codex/mmorpg-realms` (`7f2c70e`), `codex/mmorpg-depth` (`aad19ba`), `codex/world-accounts` (`0af573a`) và ba lớp nhân vật (`e46cefa` tới `f5483cd`). Phần tiếp theo nằm trên `codex/world-open-criteria`. Mở [kế hoạch tổng](expansion-plan.md), [lộ trình E01–34, V01–06](expansion-delivery.md), [võ cảnh](realm-progression.md) và [cân bằng](expansion-balance.md). Ưu tiên R0–R1, cày lâu dài và giao diện đồng nhất. Giữ nguyên sân hồ, UE5, các worktree khác và game đang phục vụ. Không chạy thử tải, không dùng dữ liệu thật cho bài thử. Trang thật đang bật `WORLD_FEATURES=realm,classes`, các cờ khác vẫn tắt.
 
 ## Điểm dừng mới nhất · 28/12/2026, tối
+
+Trang thật chạy `f5483cd` với `WORLD_FEATURES=realm,classes`. Người chơi có võ cảnh, việc kế và ba lớp Kiếm tu, Võ phu, Trận sư. Chủ dự án đã đăng nhập bằng Google thật và chơi được. Nhánh `codex/world-open-criteria` làm các tiêu chí còn mở mà không cần người ngoài, đã gộp ba lớp từ `main`. Chủ dự án cho phép mở PR và merge khi CI xanh, không bật thêm cờ nào.
+
+**Đã làm.** Xem [phần của nhánh này và 17 lỗi đã sửa sau đợt rà](implementation-status.md#nhánh-codexworld-open-criteria-2812). 375 trong 399 tiêu chí đạt, trước nhánh này là 290.
+
+**CSDL lên phiên bản 5**, chỉ thêm bảng `world_audit`. Bản `f5483cd` mở được dữ liệu bản mới ghi, nên quay lại được.
+
+**Đã chạy trên mã cuối.** 936 bài thế giới mở với PostgreSQL tạm và 1.246 bài còn lại, `typecheck`, `assets:check`, các bản build. `HK_LOAD_SECONDS=0 pnpm verify:world`. 36 bài trên trình duyệt, chạy lần lượt, trong đó sáu bài chạy thêm một lượt với đúng cờ `realm,classes`. So màn hình với `f5483cd`: 852 màn hình và 36 màn hình giao tranh chỉ khác năm loại thay đổi đã duyệt. Mở dữ liệu của bản mới bằng `f5483cd` không lệch dòng nào. Máy chủ trễ, dừng đột ngột, mất trả lời. Mô phỏng một năm, phụ bản, ba bộ rèn. Bài sân hồ chạy trọn một lượt thì phần bảng điểm trượt vì tự vượt giới hạn gửi từ một địa chỉ, chạy riêng `--part ladder` thì qua. CI vốn chạy theo từng phần.
+
+**Chưa chạy.** Thử tải. Điện thoại thật, tay cầm thật, Safari thật. Lên CSDL phiên bản 5 với dữ liệu thật trước khi merge.
+
+**Chủ dự án cần quyết định.** Bản hiện tại giữ nguyên cách chạy ở mọi mục.
+
+| Việc | Hiện nay |
+| --- | --- |
+| Nhẹ chân với người chủ yếu đỡ đòn | Không có lợi gì |
+| Chu kỳ thu nguyên liệu | Mã và kế hoạch là 5 phút, tiêu chí ghi khoảng 90 giây |
+| Người mất tài khoản Google | Chưa có cách trao lại nhân vật, xem [các bước hiện có](operations.md#mat-tai-khoan) |
+| Trận sư ở Đường trúc, Lối hẹp | Lùi lại giữ khoảng cách thì mô phỏng luôn xong. Xem trước khi bật `arts` |
+| Khuôn vân, dấu +9, vẻ mực và trúc | Chỉ hiện trên Kiếm tu |
+| Tiến độ săn của lời kết duyên, phép so chuyến săn | Dùng chung cho ba lớp |
+| Lời của Võ phu và Trận sư | Chủ dự án chưa đọc, nằm trong `src/world/voice.ts` |
+
+**Còn chờ.** Cho phép thử tải lại (E33, rồi mới tới E34). Người chơi thử và máy thật. Sao lưu ngoài máy chủ. Nơi nhận báo động của đối soát ngày.
+
+## Mốc 28/12/2026, chiều
 
 [PR 230](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/230) đã merge thành `aad19ba` và đang chạy trên bản thật, mọi cờ vẫn tắt. Trước khi merge đã sao lưu CSDL thật, lúc đó chưa có nhân vật nào. Nhánh `codex/world-accounts` làm phần xóa kiếm sĩ và đăng nhập Google.
 

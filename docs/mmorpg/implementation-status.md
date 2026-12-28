@@ -19,14 +19,14 @@ Cập nhật 28/12/2026, nhánh `codex/world-open-criteria`, đã gộp ba lớp
 
 | Mã | Trạng thái | Còn thiếu |
 | --- | --- | --- |
-| E01 | DONE | Số đo và ảnh của ba hồ sơ mẫu nằm ở [phục hồi và số đo](expansion-recovery.md) |
+| E01 | DONE | Số đo và ảnh của ba hồ sơ mẫu nằm ở [phục hồi và số đo](expansion-recovery.md#so-do) |
 | E02 | BLOCKED | Sao lưu định kỳ ngoài nút, chủ dự án tự cài. Phục hồi trên cùng máy và quay lại bản đang chạy thật đã qua |
 | E03 | DONE | |
 | E04 | DONE | |
 | E05 | DONE | |
 | E06 | DONE | |
 | E07 | DONE | |
-| E08 | PARTIAL | Mô phỏng: 56% số buổi 10 phút không có mốc mới, chuỗi trống dài nhất 12 buổi. Vài dòng thông báo còn đè lên vùng cảnh báo trên màn nhỏ. Chưa có người chơi thật |
+| E08 | PARTIAL | Mô phỏng: 58% số buổi 10 phút không có mốc mới, chuỗi trống dài nhất 12 buổi. Vài dòng thông báo còn đè lên vùng cảnh báo trên màn nhỏ. Chưa có người chơi thật |
 | E09 | PARTIAL | Đăng nhập bằng Google thật đã chạy, chủ dự án thử ngày 28/12. Chưa có cách trao lại nhân vật cho người mất tài khoản Google, xem [các bước hiện có](operations.md#mat-tai-khoan) |
 | E10, E11 | DONE | |
 | E12 | PARTIAL | Nhẹ chân không có lợi cho người chủ yếu đỡ đòn, chờ chủ dự án quyết định |
@@ -124,15 +124,41 @@ Cập nhật 28/12/2026, nhánh `codex/world-open-criteria`, đã gộp ba lớp
 
 CSDL lên phiên bản 5, thêm bảng `world_audit`.
 
+## Rà độc lập trước khi lên bản thật, 28/12
+
+Sáu người rà riêng từng mặt, một người phản biện, rồi mới sửa. 17 lỗi được xác nhận, không lỗi nào chặn việc phát hành và không lỗi nào làm mất dữ liệu.
+
+| Phần | Lỗi | Tệp |
+| --- | --- | --- |
+| Nối lại trên mạng yếu | Mất mạng lần hai đúng lúc đang nối lại thì bị báo "đang chơi ở tab khác" tới khoảng 15 giây. Bản `f5483cd` cũng có lỗi này | `server/world/game.ts` |
+| Máy chủ khựng quá 5 giây | Cổng tự cho là hai vùng đã treo rồi khởi động lại cả hai. Bản `f5483cd` cũng có lỗi này | `server/world/host.ts` |
+| Tắt máy chủ đúng lúc dọn sổ | Thoát với mã lỗi 1 dù đã lưu đủ | `server/world/store.ts` |
+| PostgreSQL có JIT | Mỗi lệnh ở nhà đèn mất 70–230 ms thay vì khoảng 1–17 ms. Ảnh PostgreSQL của trang thật ghi là không kèm JIT, nay tắt hẳn ở cả hai kết nối | `server/world/store.ts`, `books.ts` |
+| Đổi lớp | Nhật ký ghi thành thạo của Kiếm tu bằng tên hệ của lớp mới. Món lớp khác đang đeo có thể bị tháo mà không báo | `src/world/deeds.ts`, `workshop.ts`, `src/ui/WorldWorkshop.tsx` |
+| Trận sư | Cầu hẹp không nói hai kẻ địch ở đầu nào. Ở Đường trúc và Lối hẹp, Thạch quỷ quên người đánh từ xa rồi hồi đầy máu | `server/world/depth.ts` |
+| Hai lựa chọn cạnh nhau | Tay cầm chỉ chọn được nút đầu. Nay nút thứ hai có phím V và nút View | `src/ui/World.tsx`, `src/engine/input.ts` |
+| Việc kế | Quên một lần độ dài buổi đã chọn. Buổi 10 phút ghi việc dài 92 phút | `src/ui/road.ts`, `WorldPlan.tsx` |
+| Ba chỗ trên trang | Nút đổi lớp không nói lớp nào. Ở khổ 568×320 dòng trạng thái đè lên cần điều khiển. Máy đọc màn hình đọc nhóm cài đặt bằng từ của Kiếm tu | `src/ui/WorldChange.tsx`, `WorldSettings.tsx`, `src/styles/world.css` |
+| Hai bài thử chập chờn | Bài hành trình không nhấn lại phím sau khi nối lại. Bài chọn lớp coi việc dừng chân vì sắp trúng đòn là lỗi | `scripts/verify/world-journey.mjs`, `world-calling.mjs` |
+| Quay lại bản trước | Sau `rollback`, bài phục hồi so bản mới với chính nó. Nay đọc bản đang chạy từ manifest | `scripts/verify/world-fixture.mjs`, `.github/workflows/world.yml` |
+
+Ba người khác đọc lại phần sửa, không thấy lỗi phải hoãn phát hành. Ba điểm hiếm còn lại, bản `f5483cd` cũng có:
+
+- Máy chủ khựng quá 5 giây đúng lúc đang hỏi một vùng, như khi có người qua thuyền, thì vùng đó vẫn khởi động lại. Khựng quá 10 giây đúng lúc đang ghi thì cả tiến trình thoát và chạy lại. Biên nhận đã ghi không mất. Tệp `server/world/host.ts`, `game.ts`.
+- Máy chủ gửi hai lời chào liền nhau và mạng rớt đúng giữa hai lời đó thì trang vẫn bị báo "đang chơi ở tab khác" tới 15 giây. Tệp `server/world/game.ts`.
+- Độ dài buổi chọn từ bản cũ không kèm tên, nên hai người dùng chung trình duyệt cùng nhận nó cho tới khi một người chọn lại. Tệp `src/ui/road.ts`.
+
+Hai con đường của Trận sư, mô phỏng 60 lượt mỗi đường và đỡ đúng 60% số đòn: vào tầm rồi đứng tại chỗ thì xong khoảng 60% ở Đường trúc và 67% ở Lối hẹp, lùi lại khi quái tới gần 3 m thì xong 100%. Chủ dự án xem lại độ khó trước khi bật `arts`.
+
 ## Mô phỏng một năm
 
 Bảng đủ bảy nhịp nằm ở [kết quả thử](expansion-playtest.md#nam). Đây là kết quả máy với giả định 15 quái/phút, không phải dữ liệu người chơi. So chuỗi buổi liền dài nhất không có mốc mới, trung vị / phân vị 90 của 20 lượt:
 
 | Nhịp mỗi ngày | Trước 27/12 | 27/12 | 28/12 sáng | Nhánh này, dài nhất trong 20 lượt | Buổi không có mốc mới |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 10 phút | 34 | 18 / 18 | 10 / 12 | 12 | 56% |
-| 20 phút | 23 | 18 / 20 | 9 / 10 | 11 | 51% |
-| 40 phút | 12 | 8 / 9 | 4 / 5 | 5 | 39% |
-| 60 phút | 9 | 6 / 7 | 3 / 4 | 4 | 26% |
+| 10 phút | 34 | 18 / 18 | 10 / 12 | 12 | 58% |
+| 20 phút | 23 | 18 / 20 | 9 / 10 | 11 | 52% |
+| 40 phút | 12 | 8 / 9 | 4 / 5 | 5 | 40% |
+| 60 phút | 9 | 6 / 7 | 3 / 4 | 4 | 27% |
 
 Tro vẫn dư nhiều vào cuối năm ở nhịp 60 phút.

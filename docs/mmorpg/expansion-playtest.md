@@ -20,15 +20,15 @@
 
 | Mỗi ngày | Nội Kình | Minh Tâm | Quy Chân | Hai món +9 | Buổi không có mốc mới | Chuỗi buổi như vậy dài nhất, trung vị / phân vị 90 | Tro kiếm / tiêu |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 10 phút | ngày 84 | ngày 224 | chưa tới | chưa đủ | 56% | 8 / 9 | 13.805 / 7.320 |
-| 20 phút | ngày 44 | ngày 114 | ngày 347 | ngày 238 | 51% | 10 / 11 | 27.614 / 16.449 |
-| 40 phút | ngày 23 | ngày 58 | ngày 175 | ngày 120 | 39% | 5 / 5 | 56.881 / 38.196 |
-| 60 phút | ngày 16 | ngày 40 | ngày 120 | ngày 82 | 26% | 3 / 4 | 84.713 / 38.241 |
-| 40 phút, năm ngày một tuần | ngày 32 | ngày 80 | ngày 245 | ngày 166 | 32% | 4 / 5 | 39.870 / 38.196 |
-| 40 phút, bãi đông và luôn hụt cổng | ngày 34 | ngày 87 | ngày 265 | ngày 181 | 47% | 8 / 9 | 38.211 / 35.316 |
-| 40 phút, nghỉ từ ngày 31 đến 60 | ngày 23 | ngày 88 | ngày 205 | ngày 150 | 37% | 4 / 5 | 51.921 / 38.196 |
+| 10 phút | ngày 84 | ngày 221 | chưa tới | chưa đủ | 58% | 8 / 10 | 14.019 / 7.320 |
+| 20 phút | ngày 44 | ngày 112 | ngày 343 | ngày 234 | 52% | 10 / 11 | 27.893 / 16.449 |
+| 40 phút | ngày 23 | ngày 58 | ngày 174 | ngày 119 | 40% | 4 / 5 | 57.068 / 38.196 |
+| 60 phút | ngày 16 | ngày 39 | ngày 119 | ngày 81 | 27% | 3 / 4 | 84.954 / 38.241 |
+| 40 phút, năm ngày một tuần | ngày 32 | ngày 80 | ngày 241 | ngày 164 | 34% | 5 / 5 | 40.546 / 38.196 |
+| 40 phút, bãi đông và luôn hụt cổng | ngày 34 | ngày 86 | ngày 263 | ngày 180 | 49% | 8 / 9 | 38.334 / 38.196 |
+| 40 phút, nghỉ từ ngày 31 đến 60 | ngày 23 | ngày 88 | ngày 204 | ngày 149 | 38% | 4 / 5 | 52.186 / 38.196 |
 
-Chạy ngày 28/12 trên nhánh `codex/world-open-criteria`. Chuỗi dài nhất trong cả 20 lượt là 12, 11, 5 và 4 buổi ở bốn nhịp đầu. Bài mô phỏng báo lỗi khi vượt 14, 13, 7 và 6. Mô phỏng giả định một nửa số lần đưa đèn qua trúc thành công, chưa ai đo. Riêng việc sửa mô phỏng cho khớp luật đã đưa nhịp 10 phút từ 62% xuống 61%.
+Chạy lại ngày 28/12 trên bản cuối của nhánh `codex/world-open-criteria`, sau khi gộp ba lớp. Chuỗi dài nhất trong cả 20 lượt là 12, 11, 5 và 4 buổi ở bốn nhịp đầu. Bài mô phỏng báo lỗi khi vượt 14, 13, 7 và 6. Mô phỏng giả định một nửa số lần đưa đèn qua trúc thành công, chưa ai đo. Riêng việc sửa mô phỏng cho khớp luật đã đưa nhịp 10 phút từ 62% xuống 61%.
 
 **Đọc ra được gì**
 

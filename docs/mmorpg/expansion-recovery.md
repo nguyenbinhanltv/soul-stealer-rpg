@@ -27,6 +27,28 @@ Dùng dữ liệu tự tạo gồm nhân vật đã qua hai cửa, nghề, vật
 
 Lần đã đo dùng bản cũ `997ce6e`. Sao lưu 23.466 byte trong 200 ms. Khởi tạo đích, phục hồi và so khớp trong 4.367 ms. Tổng 6.538 ms, không thiếu biên nhận, chênh lệch bằng 0, hủy đơn trả đủ ba đơn vị tự do và giữ một đơn vị khóa. Kết quả chỉ dành cho dữ liệu thử trên cùng máy. Để đạt T16 phải khôi phục từ bản sao độc lập ngoài nút, đo mất dữ liệu và thời gian phục hồi ở môi trường cô lập với dung lượng sát thực tế. Không thử xóa nguồn thật.
 
+<a id="so-do"></a>
+## Số đo của ba nhân vật mẫu
+
+Đo ngày 28/12/2026 trên máy Mac này (Apple M4, 10 nhân, 16 GB, macOS 15.1, Chromium 161), không phải trên điện thoại. Mã nguồn là `69bfbde`, bật mọi tính năng, mạng giả lập 25 Mbit/s và trễ 50 ms. Khung hình bị giới hạn ở 60 hình mỗi giây.
+
+| Khách | Cỡ, chất lượng | Nơi | Tải mô hình | Mở trang tới khi chơi | Bấm vào tới khi chơi | Vào lại | Khung p50 | Khung p95 | Lệnh vẽ p95 | Tam giác p95 | Ảnh | SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Cấp 1 | 844x390, thấp | Bến Đèn | 15,63 MB | 7.438 ms | 2.115 ms | 889 ms | 16,7 ms | 18,2 ms | 134 | 274.120 | guest-1-dock-844.jpg | `ef73cbcb52cab735` |
+| Cấp 1 | 844x390, thấp | Giao tranh |  |  |  |  | 16,7 ms | 18,3 ms | 76 | 225.620 | guest-1-fight-844.jpg | `76fa3dcd5d311d44` |
+| Cấp 8 | 844x390, thấp | Bến Đèn | 15,63 MB | 7.274 ms | 2.077 ms | 873 ms | 16,7 ms | 18,3 ms | 136 | 306.931 | guest-2-dock-844.jpg | `d3ef04d9ce0539be` |
+| Cấp 8 | 844x390, thấp | Giao tranh |  |  |  |  | 16,6 ms | 18,3 ms | 71 | 243.513 | guest-2-fight-844.jpg | `0bcdc31e2de8ae75` |
+| Trên 12.000 XP | 844x390, thấp | Bến Đèn | 15,63 MB | 7.300 ms | 2.098 ms | 892 ms | 16,6 ms | 18,3 ms | 136 | 306.931 | guest-3-dock-844.jpg | `a662fec63bb96afa` |
+| Trên 12.000 XP | 844x390, thấp | Giao tranh |  |  |  |  | 16,7 ms | 18,4 ms | 70 | 238.775 | guest-3-fight-844.jpg | `821e87f838833229` |
+| Cấp 1 | 1440x900, vừa | Bến Đèn | 15,63 MB | 7.515 ms | 2.191 ms | 940 ms | 16,6 ms | 18,4 ms | 252 | 575.442 | guest-1-dock-1440.jpg | `7030fcba4c3fe428` |
+| Cấp 1 | 1440x900, vừa | Giao tranh |  |  |  |  | 16,7 ms | 18,4 ms | 96 | 297.444 | guest-1-fight-1440.jpg | `45afd75dad01f043` |
+| Cấp 8 | 1440x900, vừa | Bến Đèn | 15,63 MB | 7.356 ms | 2.150 ms | 925 ms | 16,7 ms | 18,3 ms | 256 | 673.871 | guest-2-dock-1440.jpg | `1eaacefaa8f76127` |
+| Cấp 8 | 1440x900, vừa | Giao tranh |  |  |  |  | 16,7 ms | 18,5 ms | 89 | 333.240 | guest-2-fight-1440.jpg | `d3e1d32117a56097` |
+| Trên 12.000 XP | 1440x900, vừa | Bến Đèn | 15,63 MB | 7.365 ms | 2.163 ms | 940 ms | 16,6 ms | 18,4 ms | 256 | 673.871 | guest-3-dock-1440.jpg | `69ec1d0c36101e35` |
+| Trên 12.000 XP | 1440x900, vừa | Giao tranh |  |  |  |  | 16,6 ms | 18,3 ms | 87 | 326.134 | guest-3-fight-1440.jpg | `83296226bf834a0d` |
+
+Mô hình được tải ngay từ trang đầu, nên thời gian từ lúc mở trang mới là toàn bộ thời gian chờ của lần đầu. Ảnh nằm trong `artifacts/world-profile`, không đưa vào Git. Cột SHA-256 ghi 16 ký tự đầu, đủ 64 ký tự có trong `guests.json`. Đo lại bằng `node scripts/verify/world-profile.mjs --guests phone` rồi `--guests desk` trên cùng một commit.
+
 ## Đo chuyến đầu E08
 
 `pnpm verify:world:goals` chạy một nhân vật mới mỗi lượt, ngoại tuyến, dùng trực tiếp vùng Bến Đèn ở 60 nhịp/giây. Lặp cùng điều khiển và chuỗi số ngẫu nhiên với tính năng tắt và bật. Đối chiếu tu vi, tro, chi tiêu, số lần ngã, kết quả cổng và thời điểm trở về. Thử tắt rồi bật lại trên bản sao để kiểm tra tên cảnh, việc kế và quyền đã mở. Xem dữ liệu từng lượt ở `artifacts/world-play/goals.json`. Đây là hai cấu hình của cùng bản mã. Kiểm tra lưu qua PostgreSQL và biên nhận thực hiện riêng.

@@ -1,5 +1,6 @@
 /** One art through the realms as a player meets it: the first trip, the bridge, the ferryman, the old road and an own
- * order. Touch on the page at the smallest sizes, the fights by keyboard. */
+ * order. Touch on the page at the smallest sizes, the fights by keyboard. And the second of two choices, by its key
+ * and by its button of a gamepad. */
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
 import { launch } from './world-browser.mjs';
@@ -20,7 +21,7 @@ async function enter(name, at, size, change = () => {}) {
   hero.journey.story.choices = [0, 0, 0];
   change(hero, hero.journey.arts);
   await query('UPDATE world_character SET hero=$1 WHERE id=$2', [hero, guest.id]);
-  const p = await f.play(guest, { ...size, touch: true });
+  const p = await f.play(guest, { touch: true, ...size });
   p.page.setDefaultTimeout(6000);
   p.arts = () => p.hero.journey.arts;
   p.button = (name) => p.page.getByRole('button', { name, exact: true }).first();
@@ -227,6 +228,50 @@ try {
   await until(() => e.frame.practice?.demo && e.frame.practice.step === 2, 'not the own order');
   await wait(500);
   await e.shoot('own-shown');
+  await e.page.close();
+
+  // Where two ends of the bridge can be chosen, the second has a key and a button of its own.
+  const pad = (page) =>
+    page.addInitScript(() => {
+      const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+      window.pad = { index: 0, id: 'Xbox', mapping: 'standard', connected: true, axes: [0, 0, 0, 0], buttons };
+      Object.defineProperty(navigator, 'getGamepads', { value: () => (window.usePad ? [window.pad] : []) });
+    });
+  const choices = [
+    ['Mai', 'V', (page) => page.keyboard.press('KeyV')],
+    ['Lan', 'View', (page) => press(page, 8)],
+  ];
+  const press = async (page, button) => {
+    for (const on of [true, false]) {
+      const state = { pressed: on, value: +on };
+      await page.evaluate(([i, state]) => (window.pad.buttons[i] = state), [button, state]);
+      await wait(120);
+    }
+  };
+  for (const [name, hint, choose] of choices) {
+    const g = await enter(name, dummy, { ...wide, touch: false, prepare: pad }, (h) => (h.calling = h.worn = 'seal'));
+    await g.page.keyboard.press('KeyV');
+    await wait(200);
+    assert.equal(await g.page.locator('.world-panel').count(), 0, 'The second key does something alone');
+    await g.page.locator('.world-actions button').first().click();
+    await g.button('Luyện sở trường').click();
+    await g.button('Mượn bộ và lên cầu').click();
+    await until(() => g.frame.practice?.scene?.acts?.length === 2, 'no pair is offered');
+    if (hint === 'View') {
+      await g.page.evaluate(() => (window.usePad = true));
+      await press(g.page, 12);
+    }
+    const second = g.page.locator('.world-actions button').nth(1);
+    await until(async () => (await second.innerText()).endsWith(hint), 'The second choice does not say ' + hint);
+    const [, wanted] = g.frame.practice.scene.acts[1];
+    assert.match(wanted, /Đầu nam$/);
+    await g.shoot('second-' + hint.toLowerCase());
+    await choose(g.page);
+    await until(() => g.frame.ward, 'No mark was set by ' + hint, 4000);
+    assert.equal(g.frame.ward.z, places.bridge.z + 4, 'Not the south end');
+    console.log(hint, 'takes', wanted, g.frame.ward);
+    await g.page.close();
+  }
   console.log('One art through the realms OK');
 } catch (e) {
   for (const p of players) {
