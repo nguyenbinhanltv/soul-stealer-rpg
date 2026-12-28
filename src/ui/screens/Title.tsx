@@ -1,3 +1,4 @@
+import type { Newcomer } from '../WorldEntry';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { DAILY } from '../../game/config';
 import { count } from '../format';
@@ -49,7 +50,7 @@ function useEnterToBegin(open: boolean, game: GameCommands): void {
 
 const Entry = import.meta.env.VITE_WORLD === '1' ? lazy(() => import('../WorldEntry').catch(() => ({ default: Stale }))) : null;
 
-export function Title({ game, open, touch, direct, joinWorld }: MenuScreenProps<GameCommands> & { direct?: boolean; joinWorld?: () => void }) {
+export function Title({ game, open, touch, direct, joinWorld }: MenuScreenProps<GameCommands> & { direct?: boolean; joinWorld?: (who?: Newcomer) => void }) {
   const [joining, showEntry] = useState(!!direct);
   const begin = useRef<HTMLButtonElement>(null);
   const sandbox = useHud((s) => s.sandboxOpen);

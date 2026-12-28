@@ -91,6 +91,8 @@ export type Member = Point & {
   goal: string;
   online?: boolean;
   boat?: ReturnType<typeof boarding>;
+  /** Calling and step, in words that compare between two ways of climbing. */
+  craft?: string;
 };
 export type Signal = Point & { text: string; area: Area };
 export type GateInfo = {

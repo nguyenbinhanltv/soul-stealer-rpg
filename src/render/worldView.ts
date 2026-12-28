@@ -24,7 +24,20 @@ import type { WorldLink } from '../net/world';
 import { current, patterns } from '../world/build';
 import { crestHue, strokes } from '../world/merits';
 import type { Effect, Frame, Pose, TreeState } from '../world/protocol';
-import { distance, fallHalfWidth, fallLength, marks, offset, origin, trees, underBamboo, type Point } from '../world/shore';
+import { apart } from '../world/stage';
+import { voice } from '../world/voice';
+import {
+  distance,
+  fallHalfWidth,
+  fallLength,
+  marks,
+  offset,
+  origin,
+  places,
+  trees,
+  underBamboo,
+  type Point,
+} from '../world/shore';
 import type { LoadedAssets } from './assets';
 import { radial, Shore } from './shore';
 
@@ -35,6 +48,7 @@ type Avatar = {
   companions?: WorldCompanions;
   target: Point;
 };
+const stageShot = { distance: 8.4, pitch: 0.17, lift: 1.05, fov: 32 };
 const ink = '#e9e6df',
   silk = '#dddcd5',
   jade = '#8dd7cb',
@@ -209,6 +223,10 @@ export class WorldView {
       { signal },
     );
   }
+  /** Another scene begins, also when it is the same place. */
+  restart() {
+    this.lastArea = '';
+  }
   resume(link: WorldLink) {
     this.flashes.length = 0;
     this.effects.clear();
@@ -271,6 +289,16 @@ export class WorldView {
       reach: (form && !alternate ? thrust : reach) - 0.45,
       left: Math.max(0, frame.turn / HZ - (performance.now() - this.stamp) / 1000),
     });
+  }
+  /** All who stand on the stage in one picture, near enough to see their hands and above the cards. */
+  private present(link: WorldLink) {
+    const xs = [...link.actors.values()].filter((a) => a.kind === 'ronin').map((a) => a.x),
+      wide = Math.max(...xs) - Math.min(...xs) + apart,
+      tan = Math.tan(T.MathUtils.degToRad(stageShot.fov / 2)),
+      far = Math.max(stageShot.distance, wide / (2 * tan * Math.max(0.2, this.w / Math.max(1, this.h))));
+    this.eye.set((Math.max(...xs) + Math.min(...xs)) / 2, 0, places.dummy.z);
+    // What is below the middle belongs to the cards.
+    Object.assign(this.shot, stageShot, { distance: far, lift: stageShot.lift - far * tan * 0.34 });
   }
   private make(a: Pose, own: boolean): Avatar {
     const root = new T.Group();
@@ -453,7 +481,7 @@ export class WorldView {
       const [x, y] = this.project(e, 1.45);
       g.globalAlpha = 1 - t * t;
       if (e.type === 'parry') {
-        this.text(e.amount ? 'PHẢN KIẾM' : 'ĐỠ', x, y - 32, ink, 16);
+        this.text(e.amount ? voice(e.by ?? 'sword')('Phản Kiếm').toLocaleUpperCase('vi') : 'ĐỠ', x, y - 32, ink, 16);
       } else if (e.type === 'hit' || e.type === 'heal') {
         this.text(
           (e.type === 'heal' ? '+' : '−') + e.amount,
@@ -529,7 +557,8 @@ export class WorldView {
     const shot = this.shot;
     for (const k of ['pitch', 'distance', 'lift', 'fov'] as const)
       shot[k] = T.MathUtils.damp(shot[k], target[k], quiet ? 2 : 4, dt);
-    const zoom = this.w < this.h ? 1.45 : frame.duel ? 1.23 : frame.run ? 1.14 : 1;
+    if (link.staged) this.present(link);
+    const zoom = link.staged ? 1 : this.w < this.h ? 1.45 : frame.duel ? 1.23 : frame.run ? 1.14 : 1;
     this.camera.position.set(
       this.eye.x,
       shot.lift + Math.sin(shot.pitch) * shot.distance * zoom,
@@ -592,6 +621,7 @@ export class WorldView {
     this.pipeline.render(this.scene, this.camera, palette, time);
     const g = this.g;
     g.clearRect(0, 0, this.w, this.h);
+    if (link.staged) return;
     if (!this.measured || time - this.measured > 0.35) {
       this.measured = time;
       const controls = this.host.parentElement?.querySelectorAll<HTMLElement>(

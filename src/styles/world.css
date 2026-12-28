@@ -636,3 +636,116 @@
     display: none;
   }
 }
+
+/* Each fighter on the stage stands above his own card. The columns are as wide as the camera sees `apart`. */
+.world [hidden] {
+  display: none;
+}
+.world-callings {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: var(--top) max(16px, env(safe-area-inset-right)) max(16px, var(--bottom)) max(16px, env(safe-area-inset-left));
+  background:
+    linear-gradient(rgb(var(--ink) / 0.72), transparent 20%),
+    linear-gradient(transparent 46%, rgb(var(--ink) / 0.82) 74%);
+}
+.world-callings__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
+  width: 100%;
+}
+.world-callings__head h1 {
+  font-size: clamp(28px, 5vh, 44px);
+}
+.world-callings__cards {
+  display: grid;
+  grid-template-columns: repeat(var(--count), min(74.7vh, 100vw / var(--count)));
+  justify-content: center;
+  width: 100vw;
+  margin-top: auto;
+  padding: 0;
+  list-style: none;
+}
+.world-calling {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 100%;
+  padding: 10px clamp(8px, 2vw, 28px);
+  text-align: center;
+  text-wrap: balance;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--text);
+  pointer-events: auto;
+}
+.world-calling__name {
+  padding-bottom: 2px;
+  border-bottom: 1px solid transparent;
+  font-size: clamp(24px, 4.4vh, 34px);
+}
+.world-calling[aria-pressed='true'] .world-calling__name {
+  border-color: currentColor;
+}
+.world-callings__cards:has([aria-pressed='true']) .world-calling[aria-pressed='false'] {
+  opacity: 0.62;
+}
+.world-calling__price {
+  color: var(--text-soft);
+}
+.world-callings__next {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 28px;
+  min-height: 44px;
+}
+.world-callings__next .button:disabled {
+  opacity: 0.5;
+}
+.world .ability__name {
+  white-space: nowrap;
+}
+.world-callings__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px 28px;
+  margin-top: auto;
+}
+.world-callings__form .world-entry__fields {
+  width: auto;
+}
+.world-callings__form .world-entry__note {
+  flex-basis: 100%;
+  min-height: 1.5em;
+  text-align: center;
+}
+@media (max-width: 620px) {
+  .world-calling {
+    font-size: 13px;
+  }
+}
+@media (max-height: 480px) {
+  .world-calling {
+    gap: 0;
+    padding-block: 4px;
+    font-size: 13px;
+  }
+  .world-callings {
+    gap: 4px;
+  }
+}
+:root[data-keyboard] .world-callings__head {
+  display: none;
+}

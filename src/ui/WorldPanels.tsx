@@ -36,6 +36,7 @@ export type Team = Extract<Reply, { op: 'team' }>;
 
 import { enabled } from '../world/journey';
 import { profile, xpText } from '../world/progression';
+import { voiceOf } from '../world/voice';
 import { journal, meet, storyGoal, storyPin } from '../world/story';
 /** What is done at a landmark, for whoever has pinned it. */
 const purpose: Record<string, string[]> = {
@@ -61,7 +62,8 @@ export function forPin(list: [string, string][], pin: string, { hero: h, frame, 
 }
 export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>) {
   const list: [string, string][] = [];
-  const near = (id: string, r = 6) => distance(p, marks(f.area)[id]) < r;
+  const near = (id: string, r = 6) => distance(p, marks(f.area)[id]) < r,
+    v = voiceOf(h);
   if (f.area === 'shore') {
     if (near('forge', 12)) list.push(['open', 'Lò rèn']);
     if (enabled(h, 'market') && near('dock', 14) && h.linked) list.push(['market', 'Chợ bến']);
@@ -69,11 +71,11 @@ export function localActions({ hero: h, frame: f, self: p }: Omit<Props, 'send'>
     if (near('dummy', 3)) list.unshift(['train', 'Luyện đỡ đòn']);
     const rank = profile(h);
     if (rank && near('dummy', 3)) list.splice(1, 0, ['realm', 'Tập phá cảnh']);
-    if (enabled(h, 'teaching') && near('dummy', 3)) list.push(['teaching', 'Mượn kiếm']);
+    if (enabled(h, 'teaching') && near('dummy', 3)) list.push(['teaching', v('Mượn kiếm')]);
     if (near('shrine', 8)) {
       if (rank?.waiting) list.push(['realm', 'Phá cảnh']);
       if (!h.quests.includes('shrine')) list.push(['shrine', 'Thắp bia hồi sinh']);
-      if (h.xp >= 40 && !h.rootKnown) list.push(['open', 'Chọn nhánh kiếm']);
+      if (h.xp >= 40 && !h.rootKnown) list.push(['open', v('Chọn nhánh kiếm')]);
     }
     if (near('bridge'))
       list.push(h.quests.includes('bridge') ? ['bridge-home', 'Qua cầu về bến'] : ['bridge', 'Hạ cầu trúc']);
@@ -286,7 +288,7 @@ export function MapPanel({
       ) : (
         <p>
           Ở Trúc Lâm, chặt tre đè quái. Tại Bãi trúc {bruteCamp + 1}, Thạch quỷ cũng có thể xô tre. Lướt ngang để tránh dải
-          sọc. Sang đông bắc, đánh Quỷ Môn khi mở hoặc dùng Phá Sơn phá khóa. Đóng góp trong ba nhịp 10 giây khác nhau để
+          sọc. Sang đông bắc, đánh Quỷ Môn khi mở hoặc dùng {voiceOf(hero)('Phá Sơn')} phá khóa. Đóng góp trong ba nhịp 10 giây khác nhau để
           nhận 60 {hero.journey?.active ? 'tu vi' : 'XP'} và 12 tro. Một hoặc hai nhịp nhận 20{' '}
           {hero.journey?.active ? 'tu vi' : 'XP'} và 4 tro. Dấu ✓ cho biết đã ghi công trong nhịp này. Góp công trong 45 giây
           cuối để được chia thưởng.
@@ -315,7 +317,8 @@ export function Forge({
   const p = current(h),
     st = resolveHero(h),
     n = level(h.xp);
-  const spreadReady = canSpread(h);
+  const spreadReady = canSpread(h),
+    v = voiceOf(h);
   const kit = enabled(h, 'arts') ? h.journey?.arts?.kits[h.active] : undefined;
   const split = spreadReady && p.spread;
   const ready = frame.area === 'shore' && distance(self, places.forge) <= 12 && !frame.combat;
@@ -339,9 +342,9 @@ export function Forge({
     return (
       <div key={r} className="settings__line world-recipe">
         <div>
-          <b>{title}</b>
+          <b>{v(title)}</b>
           <p>
-            {info}
+            {v(info)}
             {!owned && need > h.xp ? ' · Cần ' + xpText(need) + (h.journey?.active ? ' tu vi' : ' XP') : ''}
           </p>
         </div>
@@ -364,7 +367,7 @@ export function Forge({
     <>
       <p className="settings__label world-row">
         <span>
-          {h.name} · {profile(h)?.title ?? 'Cấp ' + n}
+          {h.name} · {v(profile(h)?.title ?? 'Cấp ' + n)}
         </span>
         <span>
           {xpText(h.xp)} {profile(h) ? 'tu vi' : 'XP' + (thresholds[n] ? ' / ' + xpText(thresholds[n]) : '')}
@@ -373,7 +376,7 @@ export function Forge({
         <span>{xpText(h.seals)} ấn</span>
         <span>{h.misses}/12 lượt bảo đảm</span>
       </p>
-      <p className="world-hint">{progressHint(h)}</p>
+      <p className="world-hint">{v(progressHint(h))}</p>
       {!ready && (
         <p className="world-alert">
           {atStone
@@ -385,11 +388,11 @@ export function Forge({
       )}
       <Choice
         className="choice--words"
-        label="Kiếm phổ"
+        label={v('Kiếm phổ')}
         options={['Kiếm kỹ', 'Trang bị', 'Phi kiếm', 'Nét mực', 'Kho bến'].map((value) => ({
           value,
-          name: value,
-          content: value,
+          name: v(value),
+          content: v(value),
         }))}
         value={tab}
         onChange={setTab}
@@ -405,15 +408,15 @@ export function Forge({
         <>
           <h3 className="display">Chọn đường tu luyện</h3>
           <div role="group" className="world-row choice choice--words">
-            {button('focus', 'Phản Kiếm · Focus', h.rootKnown && p.root === 'focus', h.xp < 40)}
-            {button('pursuit', 'Lướt Kiếm · Pursuit', h.rootKnown && p.root === 'pursuit', h.xp < 40)}
+            {button('focus', v('Phản Kiếm · Focus'), h.rootKnown && p.root === 'focus', h.xp < 40)}
+            {button('pursuit', v('Lướt Kiếm · Pursuit'), h.rootKnown && p.root === 'pursuit', h.xp < 40)}
           </div>
           <p>
             {h.xp < 40 ? 'Hạ 40 quái để đạt 40 ' + (h.journey?.active ? 'tu vi' : 'XP') + '. ' : ''}Focus mở rộng nhịp đỡ
-            chuẩn kế tiếp. Pursuit kéo dài thời gian nối nhát thứ ba sau lướt. Đổi nhánh miễn phí.
+            chuẩn kế tiếp. Pursuit kéo dài thời gian nối đòn thứ ba sau lướt. Đổi nhánh miễn phí.
           </p>
           <h3 className="display">
-            {!h.rootKnown ? 'Chưa nhập môn' : st.skills.map((id) => skillNames[id] ?? id).join(' → ')}
+            {!h.rootKnown ? 'Chưa nhập môn' : st.skills.map((id) => v(skillNames[id] ?? id)).join(' → ')}
           </h3>
           {recipe('link')}
           {recipe('anchor')}
@@ -436,15 +439,15 @@ export function Forge({
           {(['sun', 'coal', 'mist', 'pearl'] as const).map(recipe)}
           <p>
             Đeo đủ hai món cùng bộ. Bình Minh +10% lực, Sương Mai +8% tốc và 10 tư thế. Còn tư thế sau khi trúng đòn sẽ giữ
-            được nhát chém thứ ba. Đồ đã mở có thể trang bị lại miễn phí.
+            được {v('nhát chém')} thứ ba. Đồ đã mở có thể trang bị lại miễn phí.
           </p>
         </>
       )}
       {tab === 'Phi kiếm' && (
         <>
-          <h3 className="display">Hai họ kiếm mang theo</h3>
+          <h3 className="display">{v('Hai họ kiếm mang theo')}</h3>
           {p.pair.map((equipped, slot) => {
-            const name = slot ? 'Kiếm II' : 'Kiếm I';
+            const name = v(slot ? 'Kiếm II' : 'Kiếm I');
             return (
               <div className="settings__line world-pair" key={slot}>
                 <b>{name}</b>
@@ -455,7 +458,7 @@ export function Forge({
                     // Keep the touch target mounted when swapping a sword changes the command for the other slot.
                     return button(
                       'pair-' + pair.join('-'),
-                      familyName[family],
+                      v(familyName[family]),
                       equipped === family,
                       equipped === family,
                       family,
@@ -467,27 +470,27 @@ export function Forge({
           })}
           {kit && (kit.bond || kit.art !== 'none') && (
             <p>
-              {kit.bond && 'Bản mệnh · ' + familyName[kit.bond]}
+              {kit.bond && 'Bản mệnh · ' + v(familyName[kit.bond])}
               {kit.bond && kit.art !== 'none' && ' · '}
               {kit.art !== 'none' && 'Sở trường · ' + artNames[kit.art]}
-              {kit.art !== 'none' && !equippedArt(h) && ' · Tạm ngưng. ' + reason(h, kit.art, kit.bond)}
+              {kit.art !== 'none' && !equippedArt(h) && ' · Tạm ngưng. ' + v(reason(h, kit.art, kit.bond) ?? '')}
             </p>
           )}
           <p>
-            Kiếm I lên bậc khi có 12 và 36 hồn. Kiếm II lên bậc ở 24 và 48 hồn. Chọn họ kiếm đang ở ô kia để đổi chỗ.
+            {v('Kiếm I lên bậc khi có 12 và 36 hồn. Kiếm II lên bậc ở 24 và 48 hồn. Chọn họ kiếm đang ở ô kia để đổi chỗ.')}
           </p>
           {families.map((a) => (
             <div className="settings__line world-recipe" key={a}>
-              <b>{familyName[a]}</b>
+              <b>{v(familyName[a])}</b>
               <span>
                 {xpText(h.mastery[a])} / {h.mastery[a] < 48 ? 48 : h.mastery[a] < 240 ? 240 : 960}
               </span>
             </div>
           ))}
           <p>
-            Đánh trúng bằng phi kiếm để luyện từng họ. Đạt 48 điểm để luyện tại hình nhân. Đỡ chuẩn rồi phóng kiếm trong 4
-            giây. Khi một trong hai họ đang mang đạt 240 điểm, có thể chia kiếm đánh hai mục tiêu gần nhất. Đạt 960 điểm và
-            hoàn thành lại bài luyện để mở nét mực.
+            {v(
+              'Đánh trúng bằng phi kiếm để luyện từng họ. Đạt 48 điểm để luyện tại hình nhân. Đỡ chuẩn rồi phóng kiếm trong 4 giây. Khi một trong hai họ đang mang đạt 240 điểm, có thể chia kiếm đánh hai mục tiêu gần nhất. Đạt 960 điểm và hoàn thành lại bài luyện để mở nét mực.',
+            )}
           </p>
           <div role="group" className="world-row choice choice--words">
             {button('spread', split ? 'Gom mục tiêu' : 'Chia mục tiêu', split, !spreadReady)}
@@ -497,10 +500,10 @@ export function Forge({
       {tab === 'Kho bến' && (
         <>
           <h3 className="display">
-            Vân kiếm · {bag.pouch.length}/{pouchSize}
+            {v('Vân kiếm')} · {bag.pouch.length}/{pouchSize}
           </h3>
           <p>
-            Hạ Thạch Vệ hoặc phá cổng đủ công để nhận vân kiếm. Vân đổi màu và nét vòng dưới chân. Mẫu trùng cho 1 cánh hoa.
+            {v('Hạ Thạch Vệ hoặc phá cổng đủ công để nhận vân kiếm.')} Vân đổi màu và nét vòng dưới chân. Mẫu trùng cho 1 cánh hoa.
             Mẫu vượt chỗ được giữ lại ở bến.
           </p>
           {bag.pouch.map(({ pattern: i, source }) => (
@@ -539,7 +542,7 @@ export function Forge({
           <div role="group" className="world-row choice choice--words">
             {families.map(
               (a) =>
-                h.quests.includes('master-' + a) && button('style-master-' + a, familyName[a], h.style === 'master-' + a),
+                h.quests.includes('master-' + a) && button('style-master-' + a, v(familyName[a]), h.style === 'master-' + a),
             )}
           </div>
           {recipe('dye')}
@@ -548,11 +551,11 @@ export function Forge({
           <div role="group" className="world-row choice choice--words">
             {button('style-', 'Mặc định', !h.style)}
             {h.quests.includes('seal') && button('style-seal', 'Vân đào', h.style === 'seal')}
-            {(['ink', 'dye'] as const).map((k) => h.owned.includes(k) && button('style-' + k, recipes[k][2], h.style === k))}
+            {(['ink', 'dye'] as const).map((k) => h.owned.includes(k) && button('style-' + k, v(recipes[k][2]), h.style === k))}
           </div>
         </>
       )}
-      <h3 className="display">Bộ kiếm</h3>
+      <h3 className="display">{v('Bộ kiếm')}</h3>
       <div role="group" className="world-row choice choice--words">
         {[0, 1, 2].map((i) =>
           button(
@@ -590,7 +593,8 @@ export function Party({
   /** What else there is to do in company, after those who are already here. */
   children?: ReactNode;
 }) {
-  const group = team?.members ?? [];
+  const group = team?.members ?? [],
+    v = voiceOf(hero);
   const ferry = marks(area).ferry;
   const away = distance(self, ferry);
   const sailing = group.length > 1 && group.some((m) => m.area === area && (m.goal === 'ferry' || m.boat === 'ready'));
@@ -622,7 +626,7 @@ export function Party({
           </p>
         </>
       ) : (
-        <p>Mời kiếm sĩ gần bạn. Mỗi người nhận phần thưởng dựa trên đóng góp riêng.</p>
+        <p>{v('Mời kiếm sĩ gần bạn.')} Mỗi người nhận phần thưởng dựa trên đóng góp riêng.</p>
       )}
       {group.length > 1 && away > boardingRadius && (sailing || area === 'lake' || hero.quests.includes('gate')) && (
         <div className="world-row choice choice--words">
@@ -650,6 +654,7 @@ export function Party({
             {i === 0 ? '◇ ' : ''}
             {m.name} · {m.hp}/{m.max}
           </b>
+          {m.craft && <span>{m.craft}</span>}
           <span>{status(m)}</span>
           {i > 0 && group[0].id === self.id && (
             <button className="choice__option" disabled={m.online === false} onClick={() => send('lead-' + m.id)}>
@@ -670,7 +675,7 @@ export function Party({
       {children}
       <h3 className="display">Ở gần</h3>
       {!actors.some((a) => a.kind === 'ronin' && a.id !== self.id && !group.some((m) => m.id === a.id)) && (
-        <p>Chưa có kiếm sĩ nào khác ở gần.</p>
+        <p>{v('Chưa có kiếm sĩ nào khác ở gần.')}</p>
       )}
       {actors
         .filter((a) => a.kind === 'ronin' && a.id !== self.id && !group.some((m) => m.id === a.id))

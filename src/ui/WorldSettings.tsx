@@ -43,7 +43,15 @@ export const parts: [string, [Field, string, string?][]][] = [
 ];
 
 /** The settings of the lake game, kept in the same place, in the words of the open world. */
-export function WorldSettings({ sound, set }: { sound: string; set: (change: Chosen) => void }) {
+export function WorldSettings({
+  sound,
+  set,
+  say,
+}: {
+  sound: string;
+  set: (change: Chosen) => void;
+  say: (text: string) => string;
+}) {
   const settings = useHud((s) => s.settings);
   return (
     <>
@@ -56,7 +64,7 @@ export function WorldSettings({ sound, set }: { sound: string; set: (change: Cho
             return (
               <div key={field} className="settings__line">
                 <p className="settings__label">
-                  {label}
+                  {say(label)}
                   {hint && <span className="settings__hint">{hint}</span>}
                 </p>
                 <Choice

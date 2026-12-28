@@ -1,3 +1,4 @@
+import { voiceOf } from '../world/voice';
 import { useState } from 'react';
 import { families, familyName, type Family } from '../world/build';
 import {
@@ -36,6 +37,7 @@ const tabs = ['Mục tiêu', 'Tự luyện', 'Trang ghi', 'Nét dấu'];
 export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProps) {
   const b = merits(h)!,
     rank = profile(h)!,
+    v = voiceOf(h),
     marks = marksOf(h),
     goal = goalState(h)!;
   const [tab, set] = useState(
@@ -58,7 +60,10 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
     <Choice
       label="Lời đề"
       className="choice--words"
-      options={verses.slice(0, openVerses(b)).map((name, i) => ({ name, value: String(i), content: name }))}
+      options={verses
+        .slice(0, openVerses(b))
+        .map(v)
+        .map((name, i) => ({ name, value: String(i), content: name }))}
       value={verse}
       onChange={pick}
     />
@@ -129,7 +134,7 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
               {choices.map((p) => (
                 <div key={p} className="world-recipe">
                   <p>
-                    {paths[p][1]} {paths[p][2]} tính từ lúc chọn
+                    {paths[p][1]} {v(paths[p][2])} tính từ lúc chọn
                   </p>
                   <Button onClick={() => act('goal:' + p)}>{paths[p][0]}</Button>
                 </div>
@@ -153,20 +158,20 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
       )}
       {tab === 'Tự luyện' && (
         <>
-          <h3 className="display">Bài họ kiếm</h3>
+          <h3 className="display">{v('Bài họ kiếm')}</h3>
           {locked(milestones.focus) || (
             <>
               <p>
                 {task
-                  ? task[1]
+                  ? v(task[1])
                   : b.focus
-                    ? 'Đã trọn bài ' + familyName[b.focus]
-                    : 'Ghim một họ để đích trên đường đi theo họ ấy.'}
+                    ? 'Đã trọn bài ' + v(familyName[b.focus])
+                    : v('Ghim một họ để đích trên đường đi theo họ ấy.')}
               </p>
               <div className="world-row">
                 {families.map((f) => (
                   <Button key={f} aria-pressed={b.focus === f} onClick={() => act('focus:' + (b.focus === f ? 'off' : f))}>
-                    {familyName[f]}
+                    {v(familyName[f])}
                   </Button>
                 ))}
               </div>
@@ -177,7 +182,7 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
             <>
               <p>
                 {b.spare
-                  ? setupText(b.spare)
+                  ? v(setupText(b.spare))
                   : 'Lưu bộ đang mặc làm phương án thứ hai cho bộ ' + (h.active + 1) + '. Không thêm ô hay bộ thứ tư.'}
               </p>
               {forge ? (
@@ -208,9 +213,9 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
               {b.dare && (
                 <>
                   <p>
-                    {dares[b.dare.kind][0]}
-                    {b.dare.family ? ' · ' + familyName[b.dare.family] : ''} · {b.dare.count}/{dares[b.dare.kind][1]}
-                    {b.dare.kind === 0 && ' · họ kia ' + (b.dare.miss ?? 0) + '/' + dareSlack}
+                    {v(dares[b.dare.kind][0])}
+                    {b.dare.family ? ' · ' + v(familyName[b.dare.family]) : ''} · {b.dare.count}/{dares[b.dare.kind][1]}
+                    {b.dare.kind === 0 && ' · ' + v('họ kia') + ' ' + (b.dare.miss ?? 0) + '/' + dareSlack}
                   </p>
                   <Button onClick={() => act('dare:off')}>Bỏ thử thách</Button>
                 </>
@@ -219,14 +224,14 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
                 dares.map(([name, , text], i) => (
                   <div key={name} className="world-recipe">
                     <p>
-                      {name} · Đã qua {b.won[i]} lần
+                      {v(name)} · Đã qua {b.won[i]} lần
                     </p>
-                    <p>{text}</p>
+                    <p>{v(text)}</p>
                     <div className="world-row">
                       {i === 0 ? (
                         families.map((f) => (
                           <Button key={f} onClick={() => act('dare:0:' + f)}>
-                            {familyName[f]}
+                            {v(familyName[f])}
                           </Button>
                         ))
                       ) : (
@@ -242,7 +247,11 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
       {tab === 'Trang ghi' && (
         <>
           {!rank.final ? (
-            <p>Sau Quy Chân, mỗi 3.000 tu vi để lại một dấu. Mỗi dấu giữ được một trang gồm bộ kiếm đang dùng và lời đề.</p>
+            <p>
+              {v(
+                'Sau Quy Chân, mỗi 3.000 tu vi để lại một dấu. Mỗi dấu giữ được một trang gồm bộ kiếm đang dùng và lời đề.',
+              )}
+            </p>
           ) : (
             <>
               <Meter label="Dấu kế" className="meter--thin" value={rank.ratio} text={rank.meter} />
@@ -268,8 +277,8 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
               <p>
                 Dấu {p.mark} · {new Date(p.at).toLocaleDateString('vi-VN')}
               </p>
-              <p className="display-italic">{verses[p.verse]}</p>
-              <p>{setupText(p)}</p>
+              <p className="display-italic">{v(verses[p.verse])}</p>
+              <p>{v(setupText(p))}</p>
               {forge && <Button onClick={() => act('wear:' + p.mark)}>Dùng lại cho bộ {h.active + 1}</Button>}
             </div>
           ))}
@@ -283,7 +292,7 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
                   ? 'Đã thử đủ. Chọn một lời đề.'
                   : road.fresh
                     ? 'Bộ này chưa có ở hai trang trước.'
-                    : 'Bộ này đã có ở hai trang trước. Đổi gốc, họ kiếm hoặc sở trường ở Kiếm phổ.'}
+                    : v('Bộ này đã có ở hai trang trước. Đổi gốc, họ kiếm hoặc sở trường ở Kiếm phổ.')}
               </p>
               <Meter
                 label="Thử bộ"
@@ -308,7 +317,7 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
             <p>
               {h.xp < trial.to
                 ? 'Chặng này đã ghi. Mỗi ' + xpText(trial.every) + ' tu vi mở một chặng.'
-                : 'Đã ghi trang cuối trước Quy Chân.'}
+                : v('Đã ghi trang cuối trước Quy Chân.')}
             </p>
           )}
           {b.trials?.map((p) => (
@@ -316,8 +325,8 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
               <p>
                 Chặng {p.mark} · {new Date(p.at).toLocaleDateString('vi-VN')}
               </p>
-              <p className="display-italic">{verses[p.verse]}</p>
-              <p>{setupText(p)}</p>
+              <p className="display-italic">{v(verses[p.verse])}</p>
+              <p>{v(setupText(p))}</p>
               {forge && <Button onClick={() => act('wear:road:' + p.mark)}>Dùng lại cho bộ {h.active + 1}</Button>}
             </div>
           ))}
@@ -326,7 +335,7 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
       )}
       {tab === 'Nét dấu' && (
         <>
-          <p>Đổi màu và nét vòng dưới chân. Gỡ nét ở Kiếm phổ → Nét mực.</p>
+          <p>Đổi màu và nét vòng dưới chân. Gỡ nét ở {v('Kiếm phổ')} → Nét mực.</p>
           {strokes.map(([name, color, kind, n], i) => (
             <div key={name} className="settings__line world-recipe">
               <span style={{ color }}>{name}</span>
@@ -339,11 +348,11 @@ export function WorldMerits({ hero: h, frame, self, send, track }: AdventureProp
               )}
             </div>
           ))}
-          <h3 className="display">Dấu theo họ</h3>
+          <h3 className="display">{v('Dấu theo họ')}</h3>
           {locked(milestones.crest) ||
             families.map((f: Family) => (
               <div key={f} className="settings__line world-recipe">
-                <span style={{ color: crestHue[f] }}>{familyName[f]}</span>
+                <span style={{ color: crestHue[f] }}>{v(familyName[f])}</span>
                 {crestOpen(h, f) ? (
                   <Button aria-pressed={h.style === 'crest-' + f} onClick={() => act('style:crest:' + f)}>
                     {h.style === 'crest-' + f ? 'Đang dùng' : 'Dùng'}

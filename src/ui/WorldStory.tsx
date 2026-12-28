@@ -1,3 +1,4 @@
+import { voiceOf } from '../world/voice';
 import { useState } from 'react';
 import {
   carved,
@@ -23,6 +24,7 @@ import type { AdventureProps } from './WorldAdventure';
 
 const tabs = ['Chuyện bến', 'Việc lặp', 'Hồi tưởng'].map((t) => ({ name: t, value: t, content: t }));
 export function WorldStory({ hero: h, frame, self, send, track, open }: AdventureProps) {
+  const v = voiceOf(h);
   const s = h.journey!.story;
   const [tab, set] = useState(s.pinned.startsWith('work') ? 'Việc lặp' : 'Chuyện bến');
   const [memory, review] = useState(-1);
@@ -112,7 +114,7 @@ export function WorldStory({ hero: h, frame, self, send, track, open }: Adventur
               ) : (
                 <>
                   <p>
-                    {goal.text} · {marks(goal.area)[goal.id].label}
+                    {v(goal.text)} · {marks(goal.area)[goal.id].label}
                   </p>
                   {n === 0 && (
                     <p>
@@ -167,10 +169,10 @@ export function WorldStory({ hero: h, frame, self, send, track, open }: Adventur
             return (
               <section key={title} className="world-recipe">
                 <h3 className="display">
-                  {title} · {s.records[i]}
+                  {v(title)} · {s.records[i]}
                 </h3>
                 <p>
-                  {ready ? 'Đủ công · Gặp ' + visitor : target.text} · {award}
+                  {v((ready ? 'Đủ công · Gặp ' + visitor : target.text) + ' · ' + award)}
                 </p>
                 <p className="settings__label">
                   Khắc {carved(s, i)}/{carveAt.length} ·{' '}
@@ -199,7 +201,7 @@ export function WorldStory({ hero: h, frame, self, send, track, open }: Adventur
               carved(s, i) > 0 && (
                 <details key={title} className="world-camps">
                   <summary>
-                    {award} · {carved(s, i)}/{carveAt.length}
+                    {v(award)} · {carved(s, i)}/{carveAt.length}
                   </summary>
                   {carvings[i].slice(0, carved(s, i)).map(([name, line]) => (
                     <p key={name}>
