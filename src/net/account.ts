@@ -2,8 +2,11 @@ import type { Calling } from '../world/callings';
 
 /** Who is at this browser, for any screen that wants to know. Nothing of the open world is loaded for it. */
 export type Traveler = { name: string; rank?: string; xp: number; area: string };
-/** An account that is signed in: how many recovery codes are left and when they were made. */
-export type Held = { codes: number; made?: number };
+/** An account that is signed in: how many recovery codes are left and when they were made. With `until` it has just been
+ * recovered, and until then somebody else can still have it back: with a code, or as `former` by signing in as before. */
+export type Held = { codes: number; made?: number; until?: number; former?: boolean };
+/** A new set of codes. It counts once the page has said that they were kept. */
+export type CodeSet = { set: string; codes: string[] };
 export type Session = {
   v: number;
   name: string | null;
@@ -11,8 +14,18 @@ export type Session = {
   callings?: Calling[];
   provider?: string;
   linked?: boolean;
-  /** `erase`, `codes` and `recover`: the owner has just been at the provider for this. */
-  pending?: { target?: Traveler; current?: Traveler; erase?: boolean; codes?: boolean; recover?: boolean };
+  /** `erase`, `codes` and `recover`: the owner has just been at the provider for this. `undo`: a recovery code took the
+   * account away from them, and they can have it back. */
+  pending?: {
+    target?: Traveler;
+    current?: Traveler;
+    erase?: boolean;
+    codes?: boolean;
+    recover?: boolean;
+    undo?: { at: number; until: number };
+  };
+  /** The session of this browser is over because the account went to somebody else with a code, or back. */
+  moved?: { at: number; until: number; former: boolean };
   /** When this fighter will be erased, unless its owner keeps it before then. */
   leaving?: number;
   note?: string;
@@ -30,6 +43,7 @@ export type Answer = {
   leaving?: number;
   account?: Held | null;
   codes?: string[];
+  set?: string;
   /** The session is over. */
   out?: boolean;
 };

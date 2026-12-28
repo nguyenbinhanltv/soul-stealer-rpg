@@ -813,6 +813,13 @@
   user-select: text;
   -webkit-user-select: text;
 }
+/* A sheet has just the room for two beside each other. */
+.world-panel .world-codes {
+  grid-template-columns: repeat(auto-fill, 24ch);
+  column-gap: 14px;
+  padding-inline-end: 0;
+  font-size: 13px;
+}
 .world-entry__codes {
   overflow-y: auto;
   max-height: 84dvh;
@@ -853,6 +860,22 @@
 }
 .world-entry--own .world-restore {
   margin-inline-start: 0;
+}
+/* Upright, what is said about an account reaches up into the scene, so the dark goes along. */
+@media (max-width: 620px) and (min-height: 440px) {
+  .world-entry--own:has(.world-entry__identity)::before {
+    background:
+      linear-gradient(rgb(var(--ink) / 0.72), rgb(var(--ink) / 0.6) 14%, rgb(var(--ink) / 0.26) 27%, transparent 38%),
+      linear-gradient(0deg, rgb(var(--ink) / 0.86), rgb(var(--ink) / 0.76) 48%, rgb(var(--ink) / 0.4) 60%, transparent 74%);
+  }
+}
+/* Typed off a sheet of paper and compared with it, so all of it shows, in letters that no other one looks like. */
+.world-entry--own input[name='code'][type='text'] {
+  width: min(27ch, 100%);
+  font: 500 16px ui-monospace, Consolas, monospace;
+}
+.world-entry--own input[name='code'][type='text']::placeholder {
+  font-family: var(--body);
 }
 
 /* The question stands under the list, which gives it the room. Its answers show whatever its price has to say. */

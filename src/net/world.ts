@@ -87,7 +87,13 @@ export class WorldLink {
       if (e.code === 4001 || e.code === 4002) return;
       if (e.code === 4004) {
         this.state('');
-        this.receive({ op: 'blocked', message: 'Phiên trên thiết bị này đã kết thúc.' });
+        this.receive({
+          op: 'blocked',
+          message:
+            e.reason === 'Account moved'
+              ? 'Tài khoản này vừa được chuyển sang nơi khác. Vào lại để xem cách lấy lại.'
+              : 'Phiên trên thiết bị này đã kết thúc.',
+        });
         return;
       }
       if (e.code === 4003) {

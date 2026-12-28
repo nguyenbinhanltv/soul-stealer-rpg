@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import '../styles/world.css';
 import { enterLandscape, leaveLandscape } from '../engine/landscape';
-import { askSession, readSession, type Answer, type Session, type Traveler } from '../net/account';
+import { askSession, readSession, type CodeSet, type Session, type Traveler } from '../net/account';
 import type { Calling } from '../world/callings';
 import { xpText } from '../world/progression';
 import { greeting } from '../world/voice';
@@ -89,7 +89,9 @@ export default function WorldEntry({
   const [attempt, retry] = useState(0);
   const [parting, part] = useState(false);
   /** New recovery codes on the screen, and whether the way leads into the world from here. */
-  const [shown, show] = useState<{ codes: string[]; into: boolean }>();
+  const [shown, show] = useState<CodeSet & { into: boolean }>();
+  /** Whether to make new codes while the old ones are good. */
+  const [renewing, renew] = useState(false);
   const posting = useRef<AbortController | null>(null);
   const sound = useHud((s) => s.settings.sound !== 'off');
   const form = useRef<HTMLFormElement>(null);
@@ -134,7 +136,7 @@ export default function WorldEntry({
   const signing = !!pending && !pending.target && !pending.current && !pending.erase && !pending.codes && !pending.recover;
   const opening = signing && held !== undefined;
   const newcomer: Newcomer | undefined =
-    account?.callings?.length && !account.name && !restore && (!pending || (signing && !opening))
+    account?.callings?.length && !account.name && !restore && !renewing && (!pending || (signing && !opening))
       ? { callings: account.callings, invite: account.invite, confirm: signing }
       : undefined;
   /** What Enter and the first button do. */
@@ -144,7 +146,7 @@ export default function WorldEntry({
       ? 'choose'
       : pending?.erase
         ? 'erase'
-        : pending?.codes
+        : pending?.codes || renewing
           ? 'codes'
           : pending?.recover
             ? 'recover'
@@ -164,6 +166,7 @@ export default function WorldEntry({
   function read() {
     setAccount(undefined);
     part(false);
+    renew(false);
     retry((t) => t + 1);
   }
   async function accountAction(action: 'signin' | 'discard' | 'link' | 'logout' | 'codes' | 'recover' | 'erase') {
@@ -174,21 +177,32 @@ export default function WorldEntry({
       const { ok, data } = await askSession({ action });
       if (!ok) say(data.error || 'Đăng nhập không thành công');
       else if (data.url) location.assign(data.url);
-      else if (data.codes) show({ codes: data.codes, into: false });
+      else if (data.codes && data.set) show({ codes: data.codes, set: data.set, into: false });
       else read();
     } catch {
-      say('Chưa thể đăng nhập. Vui lòng thử lại.');
+      say(action === 'codes' ? text.failed : 'Chưa thể đăng nhập. Vui lòng thử lại.');
     } finally {
       setBusy(false);
     }
   }
-  /** Somebody who has just signed in and has no codes gets them now, when nobody asks for the provider again. */
-  async function firstCodes(data: Answer, into: boolean) {
-    if (data.account?.codes !== 0) return false;
-    const answer = await askSession({ action: 'codes' }).catch(() => undefined);
-    if (!answer?.data.codes) return false;
-    show({ codes: answer.data.codes, into });
-    return true;
+  /** Only now does the new set count, and the old one no longer. */
+  async function saved({ set, into }: CodeSet & { into: boolean }) {
+    if (busy) return;
+    setBusy(true);
+    say('');
+    if (into) void enterLandscape();
+    try {
+      const { ok, status, data } = await askSession({ action: 'saved', set });
+      if (!ok && status !== 409 && status !== 401) throw Error();
+      show(undefined);
+      if (ok && into) return join();
+      stayed(data.error ?? '');
+    } catch {
+      leaveLandscape();
+      say(text.unsaved);
+    } finally {
+      setBusy(false);
+    }
   }
   /** After something that leads back to this screen. */
   function stayed(message: string) {
@@ -210,7 +224,7 @@ export default function WorldEntry({
     if (act === 'restore' && held !== undefined && String(fields.code).replace(/[\s-]/g, '').length === 20)
       return say(text.wrongDoor(provider));
     // Only somebody who goes on into the world turns the phone.
-    const stay = act === 'erase' || act === 'keep' || act === 'recover' || opening;
+    const stay = act === 'erase' || act === 'keep' || act === 'recover' || opening || !!pending?.undo;
     if (!stay) void enterLandscape();
     setBusy(true);
     const controller = new AbortController();
@@ -234,10 +248,17 @@ export default function WorldEntry({
       // The proof has run out in the meantime, so nothing is deleted yet and the owner signs in again.
       if (data.url) return location.assign(data.url);
       endTry();
-      if (act === 'confirm' && (await firstCodes(data, !stay && !data.leaving))) return setBusy(false);
-      if (act === 'recover') return stayed(text.recovered(data.account?.codes ?? 0));
+      if (act === 'recover' || pending?.undo) return stayed(text.recovered(data.account?.codes));
       if (act === 'keep') return stayed('Đã giữ lại ' + data.name + '.');
-      if (stay || data.leaving) return stayed(data.out ? text.closed : data.account?.codes === 0 ? text.failed : '');
+      // Somebody who has just signed in and has no codes gets them now, when nobody asks for the provider again.
+      if (act === 'confirm' && data.account?.codes === 0 && !data.account.until) {
+        const { codes, set } = (await askSession({ action: 'codes' }).catch(() => undefined))?.data ?? {};
+        // Whoever goes on without them has to know that there are none.
+        if (!codes || !set) return stayed(text.failed);
+        show({ codes, set, into: !stay && !data.leaving });
+        return setBusy(false);
+      }
+      if (stay || data.leaving) return stayed(data.out ? text.closed : '');
     } catch {
       if (controller.signal.aborted) return;
       // The code may be spent already, and then the account just chosen opens the door by itself.
@@ -264,19 +285,13 @@ export default function WorldEntry({
           </h1>
           <p>{text.listWhy(provider)}</p>
           <AccountCodes codes={shown.codes} />
-          <Button
-            primary
-            onClick={() => {
-              show(undefined);
-              if (!shown.into) return read();
-              void enterLandscape();
-              join();
-            }}
-          >
+          <Button primary disabled={busy} onClick={() => void saved(shown)}>
             {text.saved}
           </Button>
         </div>
-        <p className="world-entry__note">{text.listOnce}</p>
+        <p className="world-entry__note" role="status">
+          {message || text.listOnce}
+        </p>
       </Menu>
     );
   return (
@@ -317,8 +332,19 @@ export default function WorldEntry({
               {account?.invite && <input aria-label="Mã mời" placeholder="Mã mời" name="invite" type="password" required />}
             </div>
           ))}
-        {pending && !opening && (
+        {account && !pending && !renewing && (held?.until || (account.moved && !restore)) && (
           <div className="world-entry__identity">
+            <p>{held?.until ? text.settling(provider, held) : text.moved(provider, account.moved!)}</p>
+          </div>
+        )}
+        {renewing && (
+          <div className="world-entry__identity">
+            <p>{text.renewWarning(held?.codes ?? 0)}</p>
+          </div>
+        )}
+        {pending && (!opening || pending.undo) && (
+          <div className="world-entry__identity">
+            {pending.undo && <p>{text.undo(provider, pending.undo)}</p>}
             {pending.current && (
               <p>
                 {pending.erase ? provider : 'Khách'} · {summary(pending.current)}
@@ -352,13 +378,15 @@ export default function WorldEntry({
                   codes: held?.codes ? text.renew : text.make,
                   recover: text.recover,
                   keep: 'Giữ lại ' + account?.name,
-                  confirm: pending?.target
-                    ? v('Chọn kiếm sĩ này')
-                    : account?.name
-                      ? 'Xác nhận liên kết'
-                      : opening
-                        ? text.open
-                        : 'Tạo và liên kết',
+                  confirm: pending?.undo
+                    ? text.recover
+                    : pending?.target
+                      ? v('Chọn kiếm sĩ này')
+                      : account?.name
+                        ? 'Xác nhận liên kết'
+                        : opening
+                          ? text.open
+                          : 'Tạo và liên kết',
                   continue: 'Tiếp tục',
                   restore: 'Khôi phục',
                   create: 'Vào thế giới',
@@ -379,9 +407,18 @@ export default function WorldEntry({
           </Button>
         )}
         {held && !pending && !account.name ? (
-          <Button disabled={busy} onClick={() => void accountAction('codes')}>
-            {text.codes}
-          </Button>
+          !held.until && (
+            <Button
+              disabled={busy}
+              onClick={() => {
+                say('');
+                if (renewing || held.codes) renew(!renewing);
+                else void accountAction('codes');
+              }}
+            >
+              {renewing ? text.later : held.codes ? text.renew : text.make}
+            </Button>
+          )
         ) : (
           (pending || (provider && !account?.linked && !account?.leaving)) && (
             <Button onClick={() => void accountAction(other)}>
@@ -437,7 +474,7 @@ export default function WorldEntry({
             Kết nối lại
           </button>
         )}
-        {held && !pending && !account.leaving && (account.name ? !held.codes : true) && (
+        {held && !pending && !renewing && !account.leaving && (account.name ? !held.codes && !held.until : true) && (
           <button
             type="button"
             disabled={busy}
@@ -447,10 +484,15 @@ export default function WorldEntry({
             {account.name ? text.make : text.logout}
           </button>
         )}
-        {held && !pending && !account.name && (
-          <button type="button" disabled={busy} className="world-restore" onClick={() => void accountAction('erase')}>
-            {text.close}
-          </button>
+        {held && !pending && !renewing && !account.name && !held.until && (
+          <>
+            <button type="button" disabled={busy} className="world-restore" onClick={() => void accountAction('recover')}>
+              {text.recoverOld}
+            </button>
+            <button type="button" disabled={busy} className="world-restore" onClick={() => void accountAction('erase')}>
+              {text.close}
+            </button>
+          </>
         )}
         {account && !account.name && !pending && !held && (
           <button
