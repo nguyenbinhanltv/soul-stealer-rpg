@@ -38,6 +38,8 @@ export interface InputHandlers {
   onDevice(pad: PadBrand | null): void;
   /** Something on the gamepad went down, which the browser takes for a touch of the page. */
   onPadPress(): void;
+  /** Observe an unqueued primary press before the next frame samples it. */
+  onSlash?(x: number, z: number): void;
   /** The gamepad he plays with is gone. */
   onPadLost(): void;
   /** In a menu, the right stick turns what is on show, and the triggers bring it nearer (below 0) or take it away. */
@@ -266,7 +268,14 @@ export class InputController {
   /** On-screen buttons. */
   press(edge: Edge): void {
     if (!this.enabled) return;
-    if (!this.precise) { this.edges.add(edge); return; }
+    if (!this.precise) {
+      if (edge === 'slash' && !this.edges.size && this.handlers.onSlash) {
+        this.direction();
+        this.handlers.onSlash(this.axisX, this.axisZ);
+      }
+      this.edges.add(edge);
+      return;
+    }
     this.direction();
     this.queue.push(edge,this.axisX,this.axisZ,performance.now());
   }

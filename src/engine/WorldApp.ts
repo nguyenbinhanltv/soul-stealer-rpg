@@ -107,6 +107,13 @@ export class WorldApp {
       onPadLost: () => this.input.release(),
       onDevice: (pad) => hud.set({ pad }),
       onPadPress: this.sound.wake,
+      onSlash: (x, z) => {
+        // A guard that reaches the region after contact cannot be backdated.
+        // Send the first press now. The next sample still owns the release.
+        const f = this.link.frame;
+        if (!f?.areaPreview || f.duel || f.dead || this.rehearsal || this.slashing || !this.link.connected) return;
+        if (this.sendControls(x, z, key.slash, performance.now())) this.slashing = true;
+      },
       onDebug: () => {},
       onPicture: () => {},
       onLook: () => {},
@@ -284,6 +291,15 @@ export class WorldApp {
       }
     }
   }
+  private sendControls(x: number, z: number, keys: number, now: number) {
+    const data = { x, z, keys };
+    const seq = this.link.input(data);
+    const self = this.link.actors.get(this.link.me);
+    if (keys && self && this.link.frame)
+      this.view?.motion.press(seq, data, performance.now(), this.link.frame, self, this.link.actors.values());
+    this.since = now;
+    return seq;
+  }
   private loop = (now: number) => {
     const dt = Math.max(0, Math.min(0.08, (now - this.now) / 1000));
     this.now = now;
@@ -312,14 +328,7 @@ export class WorldApp {
             (sample.toggleAuto ? key.auto : 0) |
             (sample.slash && !this.slashing ? key.slash : 0);
           this.slashing = sample.slash;
-          if (keys || now - this.since >= 48) {
-            const data = { ...this.axes, keys };
-            const seq = this.link.input(data);
-            const self = this.link.actors.get(this.link.me);
-            if (keys && self && this.link.frame)
-              this.view?.motion.press(seq, data, performance.now(), this.link.frame, self, this.link.actors.values());
-            this.since = now;
-          }
+          if (keys || now - this.since >= 48) this.sendControls(this.axes.x, this.axes.z, keys, now);
         }
       }
     }

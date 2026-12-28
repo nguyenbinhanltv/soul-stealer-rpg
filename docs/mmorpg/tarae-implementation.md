@@ -23,6 +23,8 @@ Mọi trường hợp dùng lại tiếng trúng và chữ sát thương. Không
 
 Giữ nguyên tầm và tư thế ba lớp, không dự đoán kỹ năng vùng và kết quả PvP. Kiểm gói đến trước, sau và trùng, đổi vùng, mở bảng, rời mạng, lướt sớm 6 và 7 tick.
 
+**Gửi lần nhấn đầu.** Ở vùng thử đang kết nối, `InputController.press` báo ngay cho `WorldApp` nếu chưa có lệnh trong khung và người chơi vừa bấm chém hoặc đỡ. `sendControls` gửi kèm hướng cần lúc đó. Khung sau vẫn lấy mẫu để nhận lúc nhả, không phát đòn thứ hai khi giữ nút. Giữ cách lấy mẫu cũ trong đấu tay đôi, đánh thử, khi dùng hàng đợi chính xác, khi đã có lệnh khác hoặc tắt cờ. Hai ca tay chạm và bàn phím trong `inputEdge.test.ts` trượt trước khi sửa. Tại RTT 180 ms, dao động 0, cùng 24 đòn trên Hình nhân, số lệnh đến muộn giảm từ 12 còn 10, số lần đỡ hoàn hảo từ 0 lên 2. Đây là mẫu nhỏ. Không đổi thứ tự xét đòn hoặc cửa đỡ ở máy chủ.
+
 ## T04 · Hướng nguy và phân tiếng
 
 Dùng `threatened` với chính người nghe, gói `aimed` và phe đấu. Một lần nghe cho từng đòn còn hiệu lực. Dùng lại `warn`, đưa nguồn sang trái hoặc phải và cho chữ cùng dấu hướng nếu ở ngoài màn. Không báo hộ người khác bị Đèn ma khóa. Lặp khung, hủy cảnh, đổi khu hoặc hết hạn không được phát bù.
