@@ -18,6 +18,7 @@ import { features, unlock } from '../../src/world/journey';
 import type { Frame, Pose, Reply } from '../../src/world/protocol';
 import { later, lengths, parseRoad, roadLine, type Road } from '../../src/world/road';
 import { marks, places } from '../../src/world/shore';
+import { voiceOf } from '../../src/world/voice';
 import { isolated } from './isolated';
 
 const NOW = 1_800_000_000_000;
@@ -171,6 +172,44 @@ it('keeps the task in hand on top of the plan, also on a day that would leave it
   // A step that is done names nothing any more.
   remember('task', 'a nothing');
   expect(draw()).not.toContain('Đang làm');
+});
+it('still knows the length of a sitting that was chosen before it was kept with a name', () => {
+  remember('sitting', '40');
+  expect(heldLength('a')).toBe('40');
+  const line = vi.fn();
+  carry('a', hero(), { shore: 'forge' }, line);
+  expect(parseRoad(line.mock.calls[0][0], Date.now())).toMatchObject({ length: '40' });
+  carry('a', hero(), { length: '60' }, () => {});
+  expect([recall('sitting'), heldLength('a'), heldLength('b')]).toEqual(['a 60', '60', undefined]);
+  remember('sitting', '45');
+  expect(heldLength('a')).toBeUndefined();
+});
+it('tells no time for a task in hand that is longer than the whole sitting', () => {
+  const h = freshHero('An');
+  Object.assign(h, { linked: true, xp: 1500, ash: 400, rootKnown: true, owned: ['link'] });
+  h.quests.push('shrine', 'bridge', 'bamboo', 'gate', 'ferry', 'lake', 'warden');
+  unlock(h, ['realm', 'classes'], 0);
+  const page = (length: string) => {
+    carry('a', undefined, { length, task: 'hunt' }, () => {});
+    return html(
+      createElement(WorldPlan, {
+        ...{ hero: h, send: () => {}, track: () => {}, open: () => {} },
+        frame: { area: 'shore', camps: [0, 1], gate: { phase: 'rest' } } as unknown as Frame,
+        self: { ...places.dock, id: 'a' } as unknown as Pose,
+      }),
+    );
+  };
+  const whole = agenda(h, Date.now()).find((s) => s.kind === 'hunt')!;
+  expect(whole.minutes).toBeGreaterThan(60);
+  for (const length of lengths) {
+    const [, held] = page(length).split('Đang làm</p>');
+    expect(held, length).toMatch(new RegExp('^<h3[^>]*>' + voiceOf(h)(whole.title)));
+    const times = [...page(length).matchAll(/khoảng (\d+) phút/g)].map(([, n]) => Number(n));
+    expect(times.length, length).toBeGreaterThan(0);
+    expect(Math.max(...times), length).toBeLessThanOrEqual(Number(length));
+  }
+  // The part of the way that fits says how long it takes.
+  expect(page('60').split('Đang làm</p>')[1]).toMatch(/^[^]*?<p>Tích khoảng [^<]* · khoảng \d+ phút<\/p>/);
 });
 
 it('goes on with a trip after a reload, not for somebody else, after a break or with the flags off', () => {

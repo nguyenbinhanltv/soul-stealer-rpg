@@ -221,7 +221,7 @@ export function WorldJournal({
             )}
             {done.length > 0 && (
               <p>
-                Đã xong · {v(done.slice(-named).join(' · '))}
+                Đã xong · {done.slice(-named).join(' · ')}
                 {done.length > named && ' · và ' + (done.length - named) + ' việc khác'}
               </p>
             )}

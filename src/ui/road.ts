@@ -15,7 +15,8 @@ export function pinOf(side: Area, owner: string): string {
   const id = own('pin-' + side, owner);
   return id && Object.hasOwn(marks(side), id) ? id : '';
 }
-export const heldLength = (owner: string) => lengths.find((n) => n === own('sitting', owner));
+/** A length from before the road was saved has no name with it. */
+export const heldLength = (owner: string) => lengths.find((n) => n === own('sitting', owner) || n === recall('sitting'));
 /** The quick copy in this browser. Pins from before the road was saved have no time, so any saved road wins. */
 function here(owner: string): Road {
   return {

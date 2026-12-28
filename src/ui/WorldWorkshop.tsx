@@ -1,4 +1,4 @@
-import { callingOf } from '../world/callings';
+import { callingOf, craftsmen } from '../world/callings';
 import { voiceOf } from '../world/voice';
 import { Fragment, useEffect, useState } from 'react';
 import {
@@ -27,6 +27,7 @@ import {
   techniques,
   total,
   upgrade,
+  shelvedBy,
   usedBy,
   wideHelps,
   work,
@@ -186,6 +187,7 @@ export function WorldWorkshop({
   const q = it && upgrade(h, it),
     id = it && it.id + ':' + it.revision;
   const worn = it ? usedBy(b, it.id) : [];
+  const others = it ? shelvedBy(h, it.id).map((c) => craftsmen[c].name) : [];
   const slot = it && slotOf(it.model);
   const moulds = knownPatterns(h);
   const tempering = it && it.level >= 8 && (!b.proof || (it.level === 9 && !b.badges.includes(it.id)));
@@ -240,7 +242,11 @@ export function WorldWorkshop({
                 {model(it)} · {quality(it.level)}
               </h3>
               <p>
-                {worn.length ? 'Đang dùng ở bộ ' + worn.map((i) => i + 1).join(', ') : 'Trong kho'}
+                {worn.length
+                  ? 'Đang dùng ở bộ ' + worn.map((i) => i + 1).join(', ')
+                  : others.length
+                    ? 'Đang dùng ở bộ của ' + others.join(', ')
+                    : 'Trong kho'}
                 {it.guarded ? ' · Đã bảo vệ' : ''}
               </p>
               <p>
@@ -338,7 +344,11 @@ export function WorldWorkshop({
                   {pick?.id !== it.id && offerFor('equip:' + id, 'Trang bị')}
                   {free('protect:' + id, it.guarded ? 'Bỏ bảo vệ' : 'Bảo vệ')}
                   {offerFor('copy:' + id, 'Rèn thêm · 3 phôi, 90 tro')}
-                  {!it.guarded && !worn.length && it.id !== it.model && offerFor('melt:' + id, 'Tháo món này')}
+                  {!it.guarded &&
+                    !worn.length &&
+                    !others.length &&
+                    it.id !== it.model &&
+                    offerFor('melt:' + id, 'Tháo món này')}
                 </div>
               )}
             </>

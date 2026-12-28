@@ -53,7 +53,7 @@ export function WorldChange({ hero, self, frame, send, track, busy }: AdventureP
         </Button>
       ) : asked === to ? (
         <Confirm
-          label="Xác nhận"
+          label={'Xác nhận · ' + craft.name}
           busy={busy}
           onConfirm={() => {
             sent();

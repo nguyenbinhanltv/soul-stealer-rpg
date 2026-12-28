@@ -1,4 +1,5 @@
 import { Activity, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { nameOfKey } from '../engine/keys';
 import { WorldApp } from '../engine/WorldApp';
 import type { LoadedAssets } from '../render/assets';
 import { PLAYER } from '../game/config';
@@ -239,6 +240,8 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
           : nearby;
   // A dungeon and the teacher's demonstration ask their one question in the middle of a fight.
   const offered = !frame?.combat || !!run || !!practice?.demo || !!practice?.scene;
+  // Where the realm is open, two stand side by side only in a scene and on a run, with no time to look for the other.
+  const second = hero?.journey?.active ? actions[1] : undefined;
   const gathering =
     team &&
     team.members.length > 1 &&
@@ -273,7 +276,8 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
       return;
     }
     if (k === 'Escape') return menu ? back() : panel('help');
-    if (k === 'interact' && actions[0] && !menu && offered && self?.hp) interact(actions[0][0]);
+    const taken = k === 'interact' ? actions[0] : k === 'second' ? second : undefined;
+    if (taken && !menu && offered && self?.hp) interact(taken[0]);
     if (k === 'map' || k === 'forge' || k === 'party') panel(k);
   };
   const trip = frame?.trip;
@@ -953,6 +957,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                     <button className="button display" key={id} onClick={() => interact(id)}>
                       {id === 'travel' && gathering ? 'Tập hợp nhóm' : v(name)}
                       {i === 0 && !touch && <ActionHint action="formation" pad="east" />}
+                      {i === 1 && second && !touch && <KeyHint pad="select">{nameOfKey('KeyV')}</KeyHint>}
                     </button>
                   ))}
                 </div>

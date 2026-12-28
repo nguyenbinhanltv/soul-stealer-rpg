@@ -7,14 +7,15 @@ import { heritage, memories } from './heritage';
 import { dares, merits, paths as roads } from './merits';
 import { doors, fought, profile } from './progression';
 import { carved, chapterOf, journal, repeat } from './story';
-import { voice } from './voice';
+import { voice, voiceOf } from './voice';
 import { decorations, gearNames, jobs, stock, type Decor } from './workshop';
 
-/** Everything lasting this swordsman has done, by a key that grows with it. */
+/** Everything lasting this fighter has done, by a key that grows with it, and in his own words. */
 function deeds(h: Hero) {
   const out = new Map<string, [number, string]>();
-  const note = (key: string, rank: number, name: string) => {
-    if (rank > 0) out.set(key, [rank, name]);
+  const v = voiceOf(h);
+  const note = (key: string, rank: number, name: string, say = v) => {
+    if (rank > 0) out.set(key, [rank, say(name)]);
   };
   const j = h.journey;
   for (const id of h.owned) note('own ' + id, 1, recipes[id][2]);
@@ -24,9 +25,8 @@ function deeds(h: Hero) {
   for (const calling of callings) {
     const mastery = calling === worn ? h.mastery : h.shelves?.[calling]?.mastery;
     for (const f of families) {
-      const n = mastery ? familyMarks.filter((m) => mastery[f] >= m).length : 0,
-        name = calling === worn ? familyName[f] : voice(calling)(familyName[f]);
-      note('mastery ' + calling + f, n, name + ' ' + familyMarks[n - 1] + ' điểm');
+      const n = mastery ? familyMarks.filter((m) => mastery[f] >= m).length : 0;
+      note('mastery ' + calling + f, n, familyName[f] + ' ' + familyMarks[n - 1] + ' điểm', voice(calling));
     }
   }
   if (!j?.active) return out;
@@ -66,7 +66,7 @@ function deeds(h: Hero) {
   note('marks', profile(h)?.marks ?? 0, 'Dấu ' + profile(h)?.marks);
   return out;
 }
-/** What was finished between two looks at the same swordsman, for the end of a trip. */
+/** What was finished between two looks at the same fighter, for the end of a trip. Nobody has to translate it again. */
 export function finished(before: Hero, now: Hero): string[] {
   const old = deeds(before);
   return [...deeds(now)].filter(([key, [rank]]) => rank > (old.get(key)?.[0] ?? 0)).map(([, [, name]]) => name);

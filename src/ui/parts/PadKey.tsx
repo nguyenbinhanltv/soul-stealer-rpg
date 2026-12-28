@@ -4,8 +4,8 @@ import type { PadBrand, PadButton } from '../../engine/gamepad';
 export type PadPart = PadButton | 'stick';
 
 const NAMES: Record<PadBrand, Partial<Record<PadPart, string>>> = {
-  xbox: { south: 'A', east: 'B', west: 'X', north: 'Y', l1: 'LB', r1: 'RB', l2: 'LT', r2: 'RT', r3: 'RS', start: 'Menu', stick: 'Left stick' },
-  playstation: { south: 'Cross', east: 'Circle', west: 'Square', north: 'Triangle', l1: 'L1', r1: 'R1', l2: 'L2', r2: 'R2', r3: 'R3', start: 'Options', stick: 'Left stick' },
+  xbox: { south: 'A', east: 'B', west: 'X', north: 'Y', l1: 'LB', r1: 'RB', l2: 'LT', r2: 'RT', r3: 'RS', select: 'View', start: 'Menu', stick: 'Left stick' },
+  playstation: { south: 'Cross', east: 'Circle', west: 'Square', north: 'Triangle', l1: 'L1', r1: 'R1', l2: 'L2', r2: 'R2', r3: 'R3', select: 'Create', start: 'Options', stick: 'Left stick' },
 };
 
 /** Sony draws shapes instead of letters, here on a 12-unit grid. */

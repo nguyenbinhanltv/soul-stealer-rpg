@@ -257,6 +257,21 @@
     gap: 10px;
   }
 }
+/* On its side the smallest phone has no line to spare above the ring of the stick. */
+@media (max-width: 620px) and (max-height: 350px) {
+  .world .rank__title {
+    flex-wrap: nowrap;
+  }
+  .world .rank__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .world .rank__meaning {
+    flex-shrink: 0;
+  }
+}
 @media (max-height: 480px) {
   .world-entry .title__start {
     gap: 6px 16px;

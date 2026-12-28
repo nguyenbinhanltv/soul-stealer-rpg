@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { Confirm } from '../../src/ui/parts/Confirm';
 import { Opening } from '../../src/ui/parts/Opening';
 import type { AdventureProps } from '../../src/ui/WorldAdventure';
+import { WorldChange } from '../../src/ui/WorldChange';
 import { WorldCommunity } from '../../src/ui/WorldCommunity';
 import { WorldHeritage } from '../../src/ui/WorldHeritage';
 import { WorldJournal } from '../../src/ui/WorldJournal';
@@ -12,6 +13,7 @@ import { WorldStory } from '../../src/ui/WorldStory';
 import { WorldWorkshop } from '../../src/ui/WorldWorkshop';
 import { stable } from '../../src/world/animals';
 import { freshHero } from '../../src/world/build';
+import { changeCalling } from '../../src/world/callings';
 import type { HallView, Report } from '../../src/world/community';
 import { features, unlock } from '../../src/world/journey';
 import { firstLook } from '../../src/world/pages';
@@ -197,6 +199,18 @@ it('asks about a turn of the story with the shared question, and takes it back w
   expect(p.text(foot)).toBe('');
 });
 
+it('names the calling on the button that takes it, since a small screen has scrolled its name away', async () => {
+  const p = await open(WorldChange, ({ hero, self }) => {
+    Object.assign(hero, { xp: 6000, calling: 'fist', worn: 'fist' });
+    Object.assign(self, places.shrine);
+  });
+  await p.press('Trận sư');
+  await p.press('Làm Trận sư');
+  expect(p.text(p.find('world-foot')!)).toMatch(/Lần đổi kế sau 30 ngày\.Xác nhận · Trận sưQuay lại$/);
+  await p.press('Xác nhận · Trận sư');
+  expect(p.props.send.mock.calls).toEqual([['path:class:seal']]);
+});
+
 it('shows what the forge takes with a drawn arrow that a screen reader can say', async () => {
   const p = await open(WorldWorkshop, ({ hero, self }) => {
     Object.assign(hero, { xp: 20315, ash: 800, active: 1, owned: ['sun', 'link'], rootKnown: true });
@@ -215,6 +229,29 @@ it('shows what the forge takes with a drawn arrow that a screen reader can say',
     Array(3).fill(['next', 'img', 'thành']),
   );
   expect(p.text(foot)).toBe('Tro 800  776 · Tinh thạch 191  189Phôi 5  4 (4 khóa)Xác nhậnQuay lại');
+});
+
+it('says which other calling still wears a piece, and does not offer to melt it', async () => {
+  const p = await open(WorldWorkshop, ({ hero, self }) => {
+    Object.assign(hero, { xp: 6000, ash: 800, owned: ['sun', 'link'], rootKnown: true });
+    for (const set of hero.presets) set.weapon = 'sun';
+    unlock(hero, [...features], 0);
+    const b = hero.journey!.bench!;
+    const first = b.items.find((i) => i.model === 'sun')!;
+    b.items.push({ ...first, id: 'worn', level: 3 }, { ...first, id: 'spare', level: 2 });
+    for (const r of b.refs) r.weapon!.id = 'worn';
+    changeCalling(hero, 'fist', 1);
+    // A new calling starts with the pieces in use, and only then puts on others.
+    for (const r of b.refs) r.weapon!.id = first.id;
+    Object.assign(self, places.forge);
+  });
+  const show = (level: string) => p.press(p.buttons().free.find((name) => name!.includes(level))!);
+  await show('+3');
+  expect(p.text()).toContain('Đang dùng ở bộ của Kiếm tu');
+  expect(p.buttons().free).not.toContain('Tháo món này');
+  await show('+2');
+  expect(p.text()).toContain('Trong kho');
+  expect(p.buttons().free).toContain('Tháo món này');
 });
 
 it('names at the foot which device goes, since the list may be scrolled away from it', async () => {
@@ -240,6 +277,25 @@ it('names at the foot which device goes, since the list may be scrolled away fro
   await t.press('Giữ phiên');
   await t.press('Đăng xuất');
   expect(t.text(foot)).toMatch(/^Lần sau đăng nhập lại bằng tài khoản này\./);
+});
+
+it('sums up a trip in the words of the calling that did each thing, also after a change', async () => {
+  const start = freshHero('An');
+  unlock(start, ['realm', 'classes'], 0);
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ expires: null, rows: [] }) })));
+  const told = async (to: string) => {
+    const hero = structuredClone(start);
+    hero.mastery.slash = 48;
+    if (to !== 'sword') changeCalling(hero, to, 1);
+    hero.mastery.pierce = 48;
+    const first = { hero: start, at: 0 };
+    const t = await stage(() => h(WorldJournal, { hero, first, frame: { combat: false, dead: 0 } }));
+    await t.again();
+    return t.each('P').map((e) => e.textContent).find((line) => line.startsWith('Đã xong'));
+  };
+  expect(await told('sword')).toBe('Đã xong · Nguyệt Đao 48 điểm · Kinh Lôi 48 điểm');
+  expect(await told('fist')).toBe('Đã xong · Nguyệt Đao 48 điểm · Điểm Kình 48 điểm');
+  expect(await told('seal')).toBe('Đã xong · Nguyệt Đao 48 điểm · Lôi Trận 48 điểm');
 });
 
 it('names at the foot the ticket and the person that support decides about, and who is put forward', async () => {

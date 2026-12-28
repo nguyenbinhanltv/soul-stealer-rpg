@@ -21,7 +21,7 @@ import { WorldMerits } from '../../src/ui/WorldMerits';
 import { Forge, forPin, localActions, Party } from '../../src/ui/WorldPanels';
 import { WorldStable } from '../../src/ui/WorldStable';
 import { WorldRealm } from '../../src/ui/WorldRealm';
-import { parts } from '../../src/ui/WorldSettings';
+import { parts, WorldSettings } from '../../src/ui/WorldSettings';
 import { leaveField, Sheet } from '../../src/ui/WorldSheet';
 import { freshHero } from '../../src/world/build';
 import type { HallView } from '../../src/world/community';
@@ -30,7 +30,9 @@ import type { SaleView } from '../../src/world/market';
 import { doors } from '../../src/world/progression';
 import { HZ, type Frame, type Pose } from '../../src/world/protocol';
 import { places } from '../../src/world/shore';
+import { voice } from '../../src/world/voice';
 import { Zone } from '../../src/world/zone';
+import { stage } from './stage';
 
 afterEach(() => vi.unstubAllGlobals());
 const nothing = () => {};
@@ -322,6 +324,16 @@ it('offers only what the lake game can set as well', () => {
   for (const field of fields) expect(ALLOWED[field].length).toBeGreaterThan(1);
 });
 
+it('calls each setting the same for the eye and for a screen reader', async () => {
+  for (const calling of ['sword', 'fist', 'seal'] as const) {
+    const page = await stage(() => h(WorldSettings, { sound: 'full', set: nothing, say: voice(calling) }));
+    const lines = page.each('P').filter((e) => e.attributes.class === 'settings__label');
+    const told = page.each('DIV').flatMap((e) => (e.attributes.role === 'group' ? e.attributes['aria-label'] : []));
+    expect(told).toEqual(lines.map((e) => e.firstChild!.textContent));
+    expect(told).toContain(calling === 'sword' ? 'Kiếm và quái' : 'Đòn đánh và quái');
+  }
+});
+
 it('marks a refusal of the world, and only that', () => {
   const events: RegionEvent[] = [];
   const region = new Region({ area: 'shore', limit: 3, saved: null }, (m) => events.push(m));
@@ -353,6 +365,14 @@ it('gives the question at the foot no ground, frame or shadow of its own', () =>
   const rules = all.filter(([, who]) => /\.world-(foot|confirm|asked)/.test(who));
   expect(rules.length).toBeGreaterThan(5);
   for (const [, who, what] of rules) expect(what, who).not.toMatch(/background|border|shadow|position|padding/);
+});
+
+it('keeps the name on one line on the smallest phone on its side, or the status lies on the ring of the stick', () => {
+  const [, small] = css.match(/@media \(max-width: 620px\) and \(max-height: 350px\) \{([^]*?)\n\}/)!;
+  expect(small).toMatch(/\.world \.rank__title \{\s*flex-wrap: nowrap/);
+  expect(small).toMatch(/\.world \.rank__name \{[^}]*text-overflow: ellipsis/);
+  // It has to come after the rule that lets the name wrap.
+  expect(css.indexOf(small)).toBeGreaterThan(css.lastIndexOf('flex-wrap: wrap', css.indexOf(small)));
 });
 
 it('gives every control of the world the size of a fingertip', () => {

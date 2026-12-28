@@ -1,5 +1,6 @@
 import { reserveHarvest } from './market';
 import type { Hero, Preset } from './build';
+import type { Calling, Shelf } from './callings';
 import type { Site } from './journey';
 import { routeTo } from './navigation';
 import { constrain, distance, marks, places } from './shore';
@@ -226,8 +227,14 @@ export function upgrade(h: Hero, it: Item) {
   ];
   return { crystals, ash, blanks, xp, missing, n };
 }
+const holds = (r: Bench['refs'][number], id: string) => r.weapon?.id === id || r.charm?.id === id;
 export function usedBy(b: Bench, id: string) {
-  return b.refs.flatMap((r, i) => (r.weapon?.id === id || r.charm?.id === id ? [i] : []));
+  return b.refs.flatMap((r, i) => (holds(r, id) ? [i] : []));
+}
+/** The callings not in use now that have this piece in one of their sets, and will want it when they come back. */
+export function shelvedBy(h: Hero, id: string) {
+  const all = Object.entries(h.shelves ?? {}) as [Calling, Shelf][];
+  return all.flatMap(([calling, { refs }]) => (refs?.some((r) => holds(r, id)) ? [calling] : []));
 }
 export function applied(h: Hero, idx = h.active) {
   const j = h.journey,
@@ -456,6 +463,7 @@ export function work(h: Hero, p: Site, arg: string, now: number): string {
     return model + (dest === b.items ? ' · Đã rèn bản mới' : ' · Đã gửi ngăn chờ');
   } else if (op === 'melt') {
     requireRule(!it.guarded && !usedBy(b, id).length && id !== it.model, 'Không tháo được món gốc, đang đeo hoặc đã bảo vệ');
+    requireRule(!shelvedBy(h, id).length, 'Lớp khác còn đeo món này');
     b.items.splice(b.items.indexOf(it), 1);
     if (b.past) b.past = b.past.map((set) => set.filter((r) => r.id !== id));
     add(b, 'blank', 1, true);

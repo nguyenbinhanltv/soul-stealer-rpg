@@ -4,6 +4,7 @@ import { callingOf, callings, changeCalling, changeWait, craftsmen, wear } from 
 import { craft, freshHero, resolveHero, type Hero } from '../../src/world/build';
 import { finished } from '../../src/world/deeds';
 import { places } from '../../src/world/shore';
+import { shelvedBy, usedBy } from '../../src/world/workshop';
 import { equip } from '../../src/world/zone';
 import { player } from '../../src/world/hits';
 
@@ -76,6 +77,37 @@ it('keeps the sets and the skill of each calling apart and gives them back whole
   expect(sets(h)).toEqual(fist);
 });
 
+it('melts no piece that another calling wears, however long ago it was put on', () => {
+  const h = veteran(),
+    b = h.journey!.bench!,
+    at = { ...places.forge, area: 'shore' as const };
+  h.owned.push('link', 'sun', 'mist');
+  Object.assign(b.supply, { blank: { free: 9, bound: 0 } });
+  craft(h, 'sun');
+  const shop = (op: string, id: string) =>
+    journeyCommand(h, at, 'shop:' + op + ':' + id + ':' + b.items.find((i) => i.id === id)!.revision, 0);
+  const turn = (to: string) => {
+    delete h.turned;
+    changeCalling(h, to, 0);
+  };
+  shop('copy', 'sun');
+  shop('copy', 'sun');
+  shop('equip', 'r1');
+  shop('raise', 'r1');
+  turn('fist');
+  shop('equip', 'mist');
+  expect([usedBy(b, 'r1'), shelvedBy(h, 'r1')]).toEqual([[], ['sword']]);
+  expect(() => shop('melt', 'r1')).toThrow('Lớp khác còn đeo món này');
+  expect([shelvedBy(h, 'r2'), shop('melt', 'r2')]).toEqual([[], 'Tháo Nhật kiếm · +1 phôi khóa']);
+  turn('seal');
+  expect(() => shop('melt', 'r1')).toThrow('Lớp khác còn đeo món này');
+  turn('sword');
+  expect(b.refs[0].weapon).toEqual({ id: 'r1', line: 0 });
+  // Put away by the only one who had it on, it can go.
+  shop('equip', 'sun');
+  expect([shelvedBy(h, 'r1'), shop('melt', 'r1')]).toEqual([[], 'Tháo Nhật kiếm · +1 phôi khóa']);
+});
+
 it('gives each calling its own health and poise, on top of the same gear', () => {
   const h = veteran();
   h.owned.push('link', 'anchor', 'pearl');
@@ -100,11 +132,18 @@ it('tells at the end of a trip what was learnt on it, not what another calling k
   expect(back.mastery.slash).toBe(240);
   expect(finished(fist, back)).toEqual([]);
   fist.mastery.pierce = 240;
-  expect(finished(h, fist)).toEqual(['Kinh Lôi 240 điểm']);
+  expect(finished(h, fist)).toEqual(['Điểm Kình 240 điểm']);
   // Learnt first and changed after that, in the words of the calling it was learnt in.
   const later = structuredClone(fist);
   changeCalling(later, 'seal', 3);
   expect(finished(h, later)).toEqual(['Điểm Kình 240 điểm']);
+  const sword = structuredClone(h);
+  sword.mastery.pierce = 48;
+  for (const to of ['fist', 'seal'] as const) {
+    const changed = structuredClone(sword);
+    changeCalling(changed, to, 1);
+    expect(finished(h, changed), to).toEqual(['Kinh Lôi 48 điểm']);
+  }
 });
 it('rations changes from 480 on, but not the first one of an older fighter', () => {
   const young = freshHero('Non', 'sword');

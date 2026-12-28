@@ -95,7 +95,9 @@ export class WorldApp {
       onDevice: (pad) => hud.set({ pad }),
       onPadPress: this.sound.wake,
       onDebug: () => {},
-      onPicture: () => {},
+      // No picture is taken here, and nobody can give this key to anything else.
+      onPicture: () => shortcut('second'),
+      onSecond: () => shortcut('second'),
       onLook: () => {},
       onBiome: () => {},
     });

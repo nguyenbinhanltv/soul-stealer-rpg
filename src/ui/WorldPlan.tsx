@@ -51,7 +51,9 @@ export function WorldPlan({ hero, frame, self, send, track, open }: AdventurePro
             {s === held && <p className="settings__label">Đang làm</p>}
             <h3 className="display">{v(s.title)}</h3>
             <p>
-              {v(s.detail)} · khoảng {s.minutes} phút
+              {v(s.detail)}
+              {/* What is in hand may take longer than this sitting, and then its whole time does not belong here. */}
+              {s.minutes <= Number(minutes) && ' · khoảng ' + s.minutes + ' phút'}
             </p>
             <div className="world-row">
               {pin && (
