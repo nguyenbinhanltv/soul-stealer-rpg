@@ -52,6 +52,9 @@ export const trialTime = 72 * 3600000;
 /** What somebody may do. Whoever came before there were recruits has no trial and counts as a member, and so does a
  * recruit whom nobody has raised in 72 hours. */
 export const standing = (m: { rank: number; trial?: number }, now: number) => m.rank || ((m.trial ?? 0) > now ? 0 : 1);
+/** Promotion may end probation early. The three days of membership still apply at sign-up and entry. */
+export const canHoldLamp = (m: Pick<GuildMember, 'rank' | 'trial' | 'since'>, now: number) =>
+  !!standing(m, now) && now - m.since >= 72 * 3600000;
 export type GuildListing = {
   id: string;
   name: string;

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { blocked, reachable, social } from '../../src/world/community';
+import { blocked, canHoldLamp, reachable, social } from '../../src/world/community';
 import { readyToFight, ringCenter, ringRadius, type Banner, type Side } from '../../src/world/versus';
 import { HZ, neutral, type Frame } from '../../src/world/protocol';
 import { distance, origin, offset } from '../../src/world/shore';
@@ -40,7 +40,9 @@ export class Versus {
   }
   private free(id: string, war = false) {
     const a = this.seats.get(id),
-      p = a?.p;
+      p = a?.p,
+      guild = war && p && social(p.hero)?.guild,
+      now = Date.now();
     return !!(
       a &&
       p &&
@@ -55,9 +57,9 @@ export class Versus {
       !p.mounted &&
       p.combat <= this.world.t &&
       p.train <= this.world.t &&
-      readyToFight(p.hero, Date.now()) &&
+      readyToFight(p.hero, now) &&
       (war
-        ? this.world.area === 'shore' && distance(p, origin) < 14
+        ? guild && canHoldLamp(guild, now) && this.world.area === 'shore' && distance(p, origin) < 14
         : this.world.area === 'lake' && distance(p, ringCenter) <= ringRadius)
     );
   }
@@ -68,9 +70,12 @@ export class Versus {
       if (side >= 0 && !r.relief(side as Side)) return [r, side as Side];
     }
   }
+  private onBench(id: string, b: Bench) {
+    return this.free(id, true) && social(this.seats.get(id)!.p.hero)?.guild?.id === b.match.banner!.guilds[b.side];
+  }
   /** The bench is swept once a tick. Whoever stands on it may have borrowed a set or gone offline since then. */
   private ready(r: Spar, side: Side) {
-    return [...this.bench].find(([id, b]) => b.match === r && b.side === side && this.free(id, true))?.[0];
+    return [...this.bench].find(([id, b]) => b.match === r && b.side === side && this.onBench(id, b))?.[0];
   }
   view(id: string, f: Frame) {
     const duel = this.active.get(id);
@@ -355,27 +360,22 @@ export class Versus {
         blocked(this.seats.get(o.from)!.p.hero, o.from, this.seats.get(id)!.p.hero, id)
       )
         this.offers.delete(id);
-    for (const id of this.bench.keys()) if (!this.free(id, true)) this.clear(id);
+    for (const [id, b] of this.bench) if (!this.onBench(id, b)) this.clear(id);
     for (const r of [...this.fights]) {
       const ids = [...r.fighters.keys()];
       let home = false;
+      // Look at both sides before adjudicating. When blocks arrive together there is no unique conceding player.
+      const blockers = ids.filter((id) => {
+        const h = this.seats.get(id)?.parked?.hero;
+        return h && social(h)?.blocks.some((p) => ids.includes(p.id));
+      });
+      if (blockers.length === 1) r.retire(blockers[0]);
+      else if (blockers.length > 1) r.aborted = true;
       for (const id of ids) {
+        if (r.aborted || r.result) break;
         const c = this.seats.get(id),
           h = c?.parked?.hero;
-        // Blocking an opponent ends the match at once, as a concession by whoever did it.
-        if (h && social(h)?.blocks.some((p) => ids.includes(p.id))) {
-          r.retire(id);
-          break;
-        }
-        if (
-          !c ||
-          !h ||
-          !readyToFight(h, Date.now()) ||
-          ids.some((who) => {
-            const b = this.seats.get(who)?.parked?.hero;
-            return !b || blocked(h, id, b, who);
-          })
-        ) {
+        if (!c || !h || !readyToFight(h, Date.now())) {
           r.aborted = true;
           // Switched off in the middle of the match.
           home = !!h && !enabled(h, 'pvp');

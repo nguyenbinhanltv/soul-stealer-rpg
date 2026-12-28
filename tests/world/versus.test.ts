@@ -347,15 +347,27 @@ it('gives a conceded war to the side that stayed, and the medal to everyone but 
     [1, 1, 'Thua'],
   ]);
 });
-it('treats blocking an opponent in the middle of a match as leaving it', () => {
+it.each(['a', 'b'])('treats blocking by %s in the middle of a match as leaving it', (id) => {
   const { z, seats, act, tick } = fight();
   act('a', 'open:slash');
   act('b', 'open:pierce');
   tick(6 * HZ);
-  seats.get('b')!.parked!.hero.journey!.friends!.blocks.push({ id: 'a', name: 'a' });
-  tick();
+  const other = id === 'a' ? 'b' : 'a';
+  seats.get(id)!.parked!.hero.journey!.friends!.blocks.push({ id: other, name: other });
+  tick(2);
   expect(z.settlements).toHaveLength(1);
-  expect(z.settlements[0].match).toMatchObject({ members: [{ id: 'b' }, { id: 'a' }], winner: 1, forfeited: 'b' });
+  expect(z.settlements[0].match).toMatchObject({ members: [{ id: 'b' }, { id: 'a' }], winner: id === 'b' ? 1 : 0, forfeited: id });
+});
+it('does not give either side a win when both block in the same tick', () => {
+  const { z, seats, act, tick, vs } = fight();
+  act('a', 'open:slash');
+  act('b', 'open:pierce');
+  tick(6 * HZ);
+  for (const [id, other] of [['a','b'], ['b','a']])
+    seats.get(id)!.parked!.hero.journey!.friends!.blocks.push({ id: other, name: other });
+  tick();
+  expect(vs.busy).toBe(false);
+  expect(z.settlements).toHaveLength(0);
 });
 it('lands blows on a war fighter who stands at the edge of the field', () => {
   const r = spar(banner()),
@@ -450,7 +462,7 @@ it('gives a war medal once a day for the same rivals and none when no lamp was h
   expect(medals(war([3, 1]), 2 * day + 7200000)).toBe(2);
 });
 /** A guild war on the shore between a, b and c, d, with the substitutes `e` and `f` unless the list is an old one. */
-const war = (subs: Banner['subs'] | null = ['e', 'f']) => {
+const war = (subs: Banner['subs'] | null = ['e', 'f'], ready = ids) => {
   const z = new Zone('shore', 'war'),
     w = banner();
   if (subs) w.subs = subs;
@@ -474,13 +486,40 @@ const war = (subs: Banner['subs'] | null = ['e', 'f']) => {
     }
   };
   const see = (id: string) => vs.view(id, {} as Frame);
-  for (const id of ids) act(id, 'war:slash:desk');
+  for (const id of ready) act(id, 'war:slash:desk');
   /** To a second of the match. The first half ends at 300, the second begins at 330. */
   const until = (second: number) => tick((5 + second) * HZ - (z.t - start));
   const start = z.t;
   const match = () => z.settlements[0]?.match;
   return { z, seats, vs, act, tick, see, said, until, match, w };
 };
+it('rechecks membership at the final confirmation, even after the demoted starter readied up', () => {
+  const { seats, vs, act, tick, z } = war(null, ids.slice(0, 3));
+  const guild = seats.get('b')!.p.hero.journey!.friends!.guild!;
+  Object.assign(guild, { rank: 0, trial: Date.now() + 86400000 });
+  expect(() => act('d', 'war:slash')).toThrow();
+  expect(vs.busy).toBe(false);
+  expect(z.settlements).toHaveLength(0);
+  tick();
+  Object.assign(guild, { rank: 1, since: Date.now() });
+  expect(() => act('b', 'war:slash')).toThrow();
+  guild.since -= 72 * 3600000;
+  act('b', 'war:slash');
+  if (!vs.busy) act('d', 'war:slash');
+  expect(vs.busy).toBe(true);
+});
+it('rechecks the standing of a substitute after joining the bench', () => {
+  const { seats, vs, act, until, tick, see } = war();
+  act('e', 'sub:pierce');
+  const guild = seats.get('e')!.p.hero.journey!.friends!.guild!;
+  Object.assign(guild, { rank: 0, trial: Date.now() + 86400000 });
+  tick();
+  expect(see('e').challenge?.sub?.ready).not.toBe(true);
+  expect(() => act('e', 'sub:pierce')).toThrow();
+  until(301);
+  expect(() => act('a', 'yield')).toThrow();
+  expect(vs.playing('e')).toBe(false);
+});
 it('plays two halves with a break in between, where the score stays and nothing counts', () => {
   const r = spar(banner()),
     [a, , c] = ids.map((id) => r.z.people.get(id)!),
