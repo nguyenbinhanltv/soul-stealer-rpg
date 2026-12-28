@@ -169,7 +169,7 @@ export default function WorldEntry({
     renew(false);
     retry((t) => t + 1);
   }
-  async function accountAction(action: 'signin' | 'discard' | 'link' | 'logout' | 'codes' | 'recover' | 'erase') {
+  async function accountAction(action: 'signin' | 'discard' | 'link' | 'logout' | 'codes' | 'void' | 'recover' | 'erase') {
     if (busy) return;
     setBusy(true);
     say('');
@@ -178,7 +178,10 @@ export default function WorldEntry({
       if (!ok) say(data.error || 'Đăng nhập không thành công');
       else if (data.url) location.assign(data.url);
       else if (data.codes && data.set) show({ codes: data.codes, set: data.set, into: false });
-      else read();
+      else {
+        if (action === 'void') say(text.voided);
+        read();
+      }
     } catch {
       say(action === 'codes' ? text.failed : 'Chưa thể đăng nhập. Vui lòng thử lại.');
     } finally {
@@ -248,7 +251,8 @@ export default function WorldEntry({
       // The proof has run out in the meantime, so nothing is deleted yet and the owner signs in again.
       if (data.url) return location.assign(data.url);
       endTry();
-      if (act === 'recover' || pending?.undo) return stayed(text.recovered(data.account?.codes));
+      if (pending?.undo) return stayed(text.recovered());
+      if (act === 'recover') return stayed(text.recovered(data.account?.codes));
       if (act === 'keep') return stayed('Đã giữ lại ' + data.name + '.');
       // Somebody who has just signed in and has no codes gets them now, when nobody asks for the provider again.
       if (act === 'confirm' && data.account?.codes === 0 && !data.account.until) {
@@ -332,9 +336,17 @@ export default function WorldEntry({
               {account?.invite && <input aria-label="Mã mời" placeholder="Mã mời" name="invite" type="password" required />}
             </div>
           ))}
-        {account && !pending && !renewing && (held?.until || (account.moved && !restore)) && (
+        {account && !pending && !renewing && (held?.until || held?.due || (account.moved && !restore)) && (
           <div className="world-entry__identity">
-            <p>{held?.until ? text.settling(provider, held) : text.moved(provider, account.moved!)}</p>
+            <p>{held?.until ? text.settling(provider, held) : held ? text.due : text.moved(provider, account.moved!)}</p>
+          </div>
+        )}
+        {held?.waiting && !account?.name && !pending && !renewing && (
+          <div className="world-entry__identity">
+            <p>{text.waiting(held.waiting)}</p>
+            <Button disabled={busy} onClick={() => void accountAction('void')}>
+              {text.void}
+            </Button>
           </div>
         )}
         {renewing && (

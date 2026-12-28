@@ -142,7 +142,7 @@ export function WorldJournal({
         return;
       }
       if (data.codes) return showCodes(data);
-      if (value === 'saved') return refresh((i) => i + 1);
+      if (value === 'saved' || value === 'void') return refresh((i) => i + 1);
       if (value === 'logout' || data.out || data.leaving) {
         location.replace(location.pathname + '?world');
         return;
@@ -185,9 +185,21 @@ export function WorldJournal({
       ) : (
         <>
           <p>
-            {held.codes ? text.left(held.codes, new Date(held.made ?? 0).toLocaleDateString('vi-VN')) : text.none}{' '}
+            {held.codes
+              ? text.left(held.codes, new Date(held.made ?? 0).toLocaleDateString('vi-VN'))
+              : held.due
+                ? text.due
+                : text.none}{' '}
             {text.why(place)}
           </p>
+          {held.waiting && (
+            <>
+              <p>{text.waiting(held.waiting)}</p>
+              <Button disabled={busy} onClick={() => void action('void')}>
+                {text.void}
+              </Button>
+            </>
+          )}
           {held.until ? (
             <p>{text.settling(place, held)}</p>
           ) : confirm === 'codes' ? (
