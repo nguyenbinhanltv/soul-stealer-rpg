@@ -1,10 +1,14 @@
 import type { Hero } from '../world/build';
 import { compareGear, gearLabel } from '../world/compare';
 import { voiceOf } from '../world/voice';
+import { Mark } from './parts/Mark';
 
 const format = (n: number) => String(Number(n.toFixed(4))).replace('.', ',');
-const delta = (a: number, b: number) =>
-  format(a) + ' → ' + format(b) + ' (' + (b > a ? '+' : '−') + format(Math.abs(b - a)) + ')';
+const delta = (a: number, b: number) => (
+  <>
+    {format(a)} <Mark of="next" says="thành" /> {format(b)} ({b > a ? '+' : '−'}{format(Math.abs(b - a))})
+  </>
+);
 
 export function WorldCompare({ before, after, workshop }: { before: Hero; after: Hero; workshop?: boolean }) {
   const { changes, effects, cost } = compareGear(before, after);

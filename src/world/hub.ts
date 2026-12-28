@@ -10,7 +10,7 @@ export function memberState(m: Member, area: Area, self: Point) {
   const danger = ratio < 0.3;
   const place = m.area !== area ? (m.area === 'lake' ? 'Hồ' : 'Bến') : distance(m, self) > 23 ? 'Xa' : '';
   return {
-    sign: danger ? '!' : '◇', danger, ratio,
+    sign: danger ? '!' : '', danger, ratio,
     detail: (place ? place + ' · ' : '') + Math.ceil(100 * ratio) + '%',
   };
 }
@@ -24,8 +24,13 @@ export function nextAtDock(hero: Hero, f: Frame, self: Point, id: string, pinned
   return enabled(hero,'routes') ? 'walk:' + id : 'map';
 }
 
-const compass = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
+const compass = ['Phải', 'Dưới phải', 'Dưới', 'Dưới trái', 'Trái', 'Trên trái', 'Trên', 'Trên phải'];
+
+/** Screen coordinates, in clockwise eighths from the right. Null means no direction. */
 export function aimedFrom(dx: number, dy: number) {
-  if (!dx && !dy) return '◆';
-  return compass[(8 + Math.round(Math.atan2(dy, dx) * 4 / Math.PI)) % 8];
+  if (!dx && !dy) return { name: 'Tại chỗ', turn: null };
+  const turn = (8 + Math.round(Math.atan2(dy, dx) * 4 / Math.PI)) % 8;
+  return { name: compass[turn], turn };
 }
+
+export type Threat = { direction: ReturnType<typeof aimedFrom>; text: string };

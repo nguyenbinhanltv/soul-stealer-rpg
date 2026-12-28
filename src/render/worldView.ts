@@ -19,6 +19,7 @@ import { HZ } from '../world/protocol';
 import { arenaShots } from './camera';
 import type { Settings } from '../engine/settings';
 import { aimedFrom } from '../world/hub';
+import { signs } from '../world/signs';
 import { Warnings, bearing } from '../world/warnings';
 import { setWarning, SOUL_COLOR, HOSTILE_COLOR } from './palette';
 import { fallen } from '../world/reactions';
@@ -289,9 +290,12 @@ export class WorldView {
   }
   incoming(p: Point) {
     const e = this.warnings.live[0];
-    if (!e) return '';
+    if (!e) return;
     const [x,y] = this.project(e), [px,py] = this.project(p);
-    return aimedFrom(x - px, y - py) + (e.kind === 'gate' ? ' Lướt ngang' : e.kind === 'wisp' ? ' Đèn ma' : ' Né ngay');
+    return {
+      direction: aimedFrom(x - px, y - py),
+      text: e.kind === 'gate' ? 'Lướt ngang' : e.kind === 'wisp' ? 'Đèn ma' : 'Né ngay',
+    };
   }
   private project(p: Point, y = 0) {
     this.marker.set(p.x, y, p.z).project(this.camera);
@@ -499,7 +503,8 @@ export class WorldView {
     if (this.flashes.length > 24) this.flashes.splice(0, this.flashes.length - 24);
     return frame.events;
   }
-  private text(text: string, x: number, y: number, color: string, size = 13) {
+  private readonly signPaths: Partial<Record<'next' | 'full' | 'hollow', Path2D>> = {};
+  private text(text: string, x: number, y: number, color: string, size = 13, mark?: number | 'full' | 'hollow') {
     const g = this.g;
     if (x < 0 || x > this.w || y < 0 || y > this.h) return;
     g.font = '500 ' + size + 'px "Hon Kiem Text",sans-serif';
@@ -507,8 +512,33 @@ export class WorldView {
     g.strokeStyle = 'rgba(10,13,21,.75)';
     g.lineWidth = 3;
     g.lineJoin = 'round';
-    const margin = g.measureText(text).width / 2 + 6;
+    // Preserve the released layout when the area is off. In the trial, use the HUD's own paths.
+    if (mark !== undefined && !this.map?.preview) {
+      text = (mark === 'hollow' ? '◇' : '◆') + (text && ' ' + text);
+      mark = undefined;
+    }
+    const width = g.measureText(text).width;
+    const margin = (width + (mark === undefined ? 0 : size)) / 2 + 6;
     if (x < margin || x > this.w - margin) return;
+    if (mark !== undefined) {
+      const shape = typeof mark === 'number' ? 'next' : mark;
+      const path = this.signPaths[shape] ??= new Path2D(signs[shape]);
+      g.save();
+      g.translate(x - width / 2, y - size * 0.36);
+      if (typeof mark === 'number') g.rotate(mark * Math.PI / 4);
+      g.scale(size / 18, size / 18);
+      g.translate(-8, -8);
+      g.lineCap = 'round';
+      g.lineWidth = 5;
+      g.stroke(path);
+      g.lineWidth = 1.8;
+      g.strokeStyle = g.fillStyle = color;
+      g.stroke(path);
+      if (shape === 'full') g.fill(path);
+      g.restore();
+      if (!text) return;
+      x += size / 2;
+    }
     g.strokeText(text, x, y);
     g.fillStyle = color;
     g.fillText(text, x, y);
@@ -838,7 +868,7 @@ export class WorldView {
         const color = l.owner === null ? ink : l.owner === frame.duel?.side ? jade : red;
         this.ring(l, 3, color, 2, true);
         const [x, y] = this.project(l, 0.2);
-        this.text((l.owner === null ? '◇ ' : '◆ ') + 'Đèn ' + (i + 1), x, y, color, 14);
+        this.text('Đèn ' + (i + 1), x, y, color, 14, l.owner === null ? 'hollow' : 'full');
       }
     }
     if (frame.run) this.ring(court, 12, ink + '66', 1.5);
@@ -848,7 +878,7 @@ export class WorldView {
         const color = m.done ? jade : '#f1cc88',
           [x, y] = this.project(m, 0.25);
         this.ring(m, 1.9, color, m.done ? 1 : 2, !m.done);
-        if (this.placeLabel(x, y + 18, 90, 22)) this.text((m.done ? '◆ ' : '◇ ') + m.label, x, y + 18, color, 14);
+        if (this.placeLabel(x, y + 18, 90, 22)) this.text(m.label, x, y + 18, color, 14, m.done ? 'full' : 'hollow');
       }
     }
     if (frame.ward && self.calling !== 'seal') this.ring(frame.ward, 0.67, jade, 1.8);
@@ -870,13 +900,13 @@ export class WorldView {
         const [x, y] = this.project(source, 1);
         const edge = bearing(x, y, this.w, this.h);
         if (!edge) continue;
-        const label = edge.label + (source.kind === 'wisp' ? ' Đèn ma' : ' Né');
+        const label = source.kind === 'wisp' ? 'Đèn ma' : 'Né';
         const color = HOSTILE_COLOR.getStyle();
         // Keep the nearest imminent warning legible around the thumb buttons and vitals.
         for (const k of [1, 0.8, 0.6, 0.4]) {
           const left = cx + k * (edge.x - cx), top = cy + k * (edge.y - cy);
           if (!this.placeLabel(left, top, 86, 21)) continue;
-          this.text(label, left, top, color, 17);
+          this.text(label, left, top, color, 17, edge.direction.turn ?? 'full');
           break;
         }
         break;
@@ -929,11 +959,12 @@ export class WorldView {
       if ((other || a.kind === 'dummy') && !this.placeLabel(x, y, Math.max(48, a.name.length * 8), 28)) continue;
       if (other || a.kind === 'dummy')
         this.text(
-          rival ? '× ' + a.name : ally ? '◇ ' + a.name : a.name,
+          rival ? '× ' + a.name : a.name,
           x,
           y - 7,
           rival ? red : ally ? jade : other ? silk : ink,
           13,
+          ally && !rival ? 'hollow' : undefined,
         );
       if (a.kind !== 'dummy') {
         g.fillStyle = '#170d14cc';
@@ -945,7 +976,7 @@ export class WorldView {
       if (ticks !== undefined) {
         const danger = ticks <= (frame.guard ? 9 : 7);
         const color = this.settings.warning === 'yellow' ? '#ffe11f' : red;
-        this.text(danger ? '◆' : '!', x, y - 20, danger ? ink : color, 20);
+        this.text(danger ? '' : '!', x, y - 20, danger ? ink : color, 20, danger ? 'full' : undefined);
       }
     }
     if (onTrail) {
@@ -953,7 +984,7 @@ export class WorldView {
         const [x, y] = captain;
         for (const rise of [15, 40, 64, 88, 112]) {
           if (this.placeLabel(x, y - rise, 90, 18)) {
-            this.text('◆ Hộ Hồn', x, y - rise, '#ffd48a', 15);
+            this.text('Hộ Hồn', x, y - rise, '#ffd48a', 15, 'full');
             break;
           }
         }
@@ -1005,8 +1036,9 @@ export class WorldView {
       )
         continue;
       const [x, y] = this.project(b, 2.6);
-      const label = (id === goal ? '◆ ' : '') + b.label + ' · ' + Math.ceil(d) + ' m';
-      if (this.placeLabel(x, y, label.length * 8 + 8, 21)) this.text(label, x, y, ink, 14);
+      const label = b.label + ' · ' + Math.ceil(d) + ' m';
+      if (this.placeLabel(x, y, label.length * 8 + (id === goal ? 24 : 8), 21))
+        this.text(label, x, y, ink, 14, id === goal ? 'full' : undefined);
     }
     const lent = frame.duel ? undefined : this.map.lent(self);
     for (const who of frame.duel ? [] : [...this.map.company, ...(lent ? [lent] : [])]) {

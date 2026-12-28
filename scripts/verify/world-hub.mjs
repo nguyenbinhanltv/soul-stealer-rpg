@@ -104,7 +104,10 @@ try {
   const watch = q.locator('.world-watch');
   await watch.waitFor({timeout:3000});
   await wait(320); // Let the sheet finish sliding into view before capturing its first warning.
-  await q.waitForFunction(() => document.querySelector('.world-watch')?.innerText.includes('Né ngay'),null,{timeout:5000});
+  await q.waitForFunction(() => {
+    const watch = document.querySelector('.world-watch');
+    return watch?.innerText.includes('Né ngay') && !!watch.querySelector('svg[data-of="next"][aria-label]');
+  },null,{timeout:5000});
   await a.shot('hub-guard');
   const hp = a.self.hp;
   await q.keyboard.press('j');

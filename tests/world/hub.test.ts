@@ -30,10 +30,11 @@ it('offers one way to the actual next stop without assuming that route assistanc
   expect(nextAtDock(p.hero,frame,{...p,x:7},'shrine',false)).toBeUndefined();
 });
 it('keeps direction legible as text even in a full screen menu', () => {
-  expect(aimedFrom(8,0)).toBe('→');
-  expect(aimedFrom(-2,2)).toBe('↙');
-  expect(aimedFrom(0,-7)).toBe('↑');
-  expect(aimedFrom(0,0)).toBe('◆');
+  const names = ['Phải','Dưới phải','Dưới','Dưới trái','Trái','Trên trái','Trên','Trên phải'];
+  [[8,0],[4,4],[0,9],[-2,2],[-7,0],[-3,-3],[0,-7],[2,-2]].forEach(([x,y], turn) => {
+    expect(aimedFrom(x,y)).toEqual({name:names[turn],turn});
+  });
+  expect(aimedFrom(0,0)).toEqual({name:'Tại chỗ',turn:null});
 });
 
 it('batches distant rocks but still lets individual cover fade when a player passes behind it', () => {

@@ -87,7 +87,7 @@ export class WorldApp {
     this.view?.set(settings);
   }
   incoming(p: Point) {
-    return this.view?.incoming(p) ?? '';
+    return this.view?.incoming(p);
   }
   bladePhase(slot: number) {
     return this.view?.blades.phase(slot) ?? 'orbit';

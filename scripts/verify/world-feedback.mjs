@@ -319,7 +319,12 @@ async function gate() {
       console.log('Layer', layer, max, 'HP', players.map(p => p.self.hp), 'credit', credit);
       // The call already has layer 1. Wait for both delayed clients to actually show the fight.
       const showing = '.world-gate[data-phase="fight"][data-layer="' + layer + '"]';
-      await Promise.all([leader, other].map(p => p.page.locator(showing).waitFor({ timeout: 3000 })));
+      await Promise.all([leader, other].map(async p => {
+        const row = p.page.locator(showing);
+        await row.waitFor({ timeout: 3000 });
+        assert.equal(await row.locator('.boss__health [data-of="full"]').count(), layer);
+        assert.equal(await row.locator('.boss__health [data-of="hollow"]').count(), 3 - layer);
+      }));
       if (layer === 1) {
         await leader.page.getByText('Chưa góp công', { exact: true }).waitFor({ timeout: 1500 });
         await wait(160);

@@ -24,6 +24,11 @@ try {
   page.setDefaultTimeout(7000);
   const button = name => page.getByRole('button',{name,exact:true});
   const card = page.locator('.world-compare');
+  const readCard = () => card.evaluate(el => {
+    const copy = el.cloneNode(true);
+    for (const mark of copy.querySelectorAll('svg[data-of="next"][aria-label="thành"]')) mark.replaceWith('→');
+    return [...copy.querySelectorAll('p')].map(p => p.textContent).join('\n');
+  });
   const near = () => [...b.slots.values()].find(p => p.id === a.me);
   await page.keyboard.press('q');
   await page.locator('.world-panel .choice').first().getByText('Trang bị', {exact:true}).tap();
@@ -41,7 +46,7 @@ try {
     await card.scrollIntoViewIfNeeded();
     await wait(260);
     await pinned();
-    return card.innerText();
+    return readCard();
   };
   const accept = async bill => {
     const version = a.hero.version;
@@ -81,7 +86,7 @@ try {
   await button('Cường hóa').tap();
   await button('Cường hóa +1').tap();
   await card.waitFor({timeout:4000});
-  const text = await card.innerText();
+  const text = await readCard();
   assert.match(text,/106 → 106,53/);
   await card.scrollIntoViewIfNeeded();
   await wait(280);
