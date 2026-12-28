@@ -30,7 +30,7 @@ Mọi thứ nằm sau cờ `classes` trong `WORLD_FEATURES`, và cờ này cần
 | 2 | Võ phu chơi thử với hoạt ảnh kiếm sĩ | Xong sau cờ, [PR 233](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/233). Có model riêng, ba quyền, Song Kình, tự săn |
 | 3 | Ra mắt Võ phu: bảy hoạt ảnh, ba bộ quyền, 15 hiệu ứng, màn chọn lớp có đánh thử, lời theo lớp, tên cảnh giới Luyện khí | Xong sau cờ, [PR 234](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/234) |
 | 4 | Trận sư: nét phù, Bày Trận, model riêng, ba cây bút, bảy hoạt ảnh, 17 hiệu ứng | Xong sau cờ, [PR 235](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/235) |
-| 5 | PvP khác lớp: đấu tay đôi, cờ PvP, chiến bang | Xong sau cờ. Tỉ lệ thắng mới đo bằng người chơi giả lập |
+| 5 | PvP khác lớp: đấu tay đôi, cờ PvP, chiến bang | Xong sau cờ, [PR 236](https://github.com/nguyenbinhanltv/soul-stealer-rpg/pull/236). Tỉ lệ thắng mới đo bằng người chơi giả lập |
 
 Bật cờ trên bản công khai là một quyết định riêng, không đi kèm việc merge.
 
