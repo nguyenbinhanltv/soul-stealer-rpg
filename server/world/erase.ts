@@ -295,6 +295,11 @@ export async function erase(db: Client, id: string, guilds: boolean): Promise<'e
      WHERE (former_issuer,former_subject) IN (SELECT issuer,subject FROM world_identity WHERE owner=$1)`,
     [id],
   );
+  await db.query(
+    `UPDATE world_account SET ousted_issuer=NULL,ousted_subject=NULL
+     WHERE (ousted_issuer,ousted_subject) IN (SELECT issuer,subject FROM world_identity WHERE owner=$1)`,
+    [id],
+  );
   await db.query('DELETE FROM world_device WHERE owner=$1', [id]);
   await db.query('DELETE FROM world_identity WHERE owner=$1', [id]);
   await db.query('DELETE FROM world_access WHERE owner=$1', [id]);

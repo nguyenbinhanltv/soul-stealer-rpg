@@ -3,8 +3,10 @@ import type { Calling } from '../world/callings';
 /** Who is at this browser, for any screen that wants to know. Nothing of the open world is loaded for it. */
 export type Traveler = { name: string; rank?: string; xp: number; area: string };
 /** An account that is signed in: how many recovery codes are left and when they were made. With `until` it has just been
- * recovered, and until then somebody else can still have it back: with a code, or as `former` by signing in as before. */
-export type Held = { codes: number; made?: number; until?: number; former?: boolean };
+ * recovered, and until then somebody else can still have it back: with a code, or as `former` by signing in as before.
+ * With neither of the two it was taken back for good. `due`: that time is over, and there are no codes for the next one.
+ * `waiting` is when a set was made that nobody has said to have kept. It works for an hour. */
+export type Held = { codes: number; made?: number; waiting?: number; until?: number; former?: boolean; due?: boolean };
 /** A new set of codes. It counts once the page has said that they were kept. */
 export type CodeSet = { set: string; codes: string[] };
 export type Session = {
@@ -24,8 +26,9 @@ export type Session = {
     recover?: boolean;
     undo?: { at: number; until: number };
   };
-  /** The session of this browser is over because the account went to somebody else with a code, or back. */
-  moved?: { at: number; until: number; former: boolean };
+  /** The session of this browser is over because the account went to somebody else with a code, or back. An operator finds
+   * it by `ref`. */
+  moved?: { at: number; until: number; former: boolean; ref: string };
   /** When this fighter will be erased, unless its owner keeps it before then. */
   leaving?: number;
   note?: string;

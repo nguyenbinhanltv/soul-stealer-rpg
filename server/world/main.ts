@@ -3,8 +3,18 @@ import { WorldGame } from './game';
 import { WorldStore } from './store';
 import { forkRegion, runRegion } from './host';
 import { answer } from './http';
+import { operate } from './handover';
 
-if (process.argv[2] === '--region' && process.send) runRegion();
+const order = process.argv.slice(2);
+if (order[0] === '--region' && process.send) runRegion();
+else if (order[0] === '--account' || order[0] === '--hand-over')
+  await operate(order).then(
+    (said) => console.log(said.join('\n')),
+    (e) => {
+      console.error('error: ' + (e instanceof Error ? e.message : e));
+      process.exitCode = 1;
+    },
+  );
 else await gateway();
 
 async function gateway() {

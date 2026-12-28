@@ -16,7 +16,6 @@ import {
   closeAccount,
   endedBy,
   enlist,
-  forgetFormer,
   holder,
   keepCodes,
   lostBy,
@@ -31,6 +30,8 @@ import {
   endDevice,
   finishLogin,
   summary,
+  tidyAccounts,
+  voidCodes,
   type Login,
   type Identity,
   type Device,
@@ -372,6 +373,14 @@ export class WorldStore {
       return !!me;
     });
   }
+  /** Nobody has written this set down, or somebody else made it. */
+  void(token: string) {
+    return this.run(async () => {
+      const me = await holder(this.db, token);
+      if (me) await voidCodes(this.db, me);
+      return !!me;
+    });
+  }
   recover(req: Parameters<typeof recoverAccount>[1]) {
     return this.run(async () => {
       const data = await recoverAccount(this.db, req);
@@ -436,7 +445,7 @@ export class WorldStore {
     let id: string | undefined;
     try {
       const next = (id = await this.run(async () => {
-        await forgetFormer(this.db);
+        await tidyAccounts(this.db);
         return nextErasure(this.db, this.signIn);
       }));
       if (next) console.log('World erasure', next, await this.run(() => erase(this.db, next, this.guilds(next))));

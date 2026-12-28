@@ -222,12 +222,12 @@ Tính năng `account` cho người chơi đăng nhập mà chưa cần kiếm s�
 
 | Bảng | Giữ gì |
 | --- | --- |
-| `world_account` | Mỗi danh tính một dòng. `fighter` là UUID kiếm sĩ, trống khi chưa có. `moved` là lần gần nhất tài khoản đổi chủ bằng mã. `former_issuer` và `former_subject` là danh tính ngay trước đó, tự xóa sau ba ngày. |
+| `world_account` | Mỗi danh tính một dòng. `fighter` là UUID kiếm sĩ, trống khi chưa có. `moved` là lần gần nhất tài khoản đổi chủ. `former_issuer` và `former_subject` là danh tính còn đăng nhập để lấy lại được, tự xóa sau ba ngày. `ousted_issuer` và `ousted_subject` là danh tính vừa phải trả lại, giữ 30 ngày cho [lệnh trao lại](#tranh-chap). |
 | `world_account_device`, `world_account_access` | Phiên và nhật ký truy cập **khi chưa có kiếm sĩ**. Có kiếm sĩ thì chuyển ngay sang `world_device` và `world_access`. |
-| `world_account_code` | Mã khôi phục còn dùng được, chỉ ở dạng băm. Dùng xong là xóa. `kept` là bộ người chơi đã bấm **Đã lưu**. |
+| `world_account_code` | Mã khôi phục còn dùng được, chỉ ở dạng băm. Dùng xong là xóa. `kept` là bộ người chơi đã bấm **Đã lưu**, bộ khác tự xóa sau một giờ. |
 | `world_account_ended` | Bản băm của các phiên bị kết thúc khi tài khoản đổi chủ, để máy cũ biết lý do. Tự xóa sau ba ngày. |
 
-- `world_identity` vẫn quyết định ai giữ kiếm sĩ nào. **Quay lại bản cũ** thì mọi kiếm sĩ, phiên và liên kết vẫn chạy, kể cả người vừa lấy lại tài khoản bằng mã. Người chưa có kiếm sĩ phải tạo kiếm sĩ như trước. Bản cũ **không biết** [ba ngày chờ sau khi dùng mã](#ma-khoi-phuc): chỉ chợ còn khóa, còn quyền hỗ trợ, trao bang và xóa kiếm sĩ thì mở, và chủ cũ không tự lấy lại được. Trước khi quay lại, xem còn ai trong ba ngày đó không: `SELECT fighter, moved FROM world_account WHERE moved > now() - interval '3 days';`
+- `world_identity` vẫn quyết định ai giữ kiếm sĩ nào. **Quay lại bản cũ** thì mọi kiếm sĩ, phiên và liên kết vẫn chạy, kể cả người vừa lấy lại tài khoản bằng mã. Người chưa có kiếm sĩ phải tạo kiếm sĩ như trước. Bản cũ **không biết** [ba ngày chờ sau khi dùng mã](#ma-khoi-phuc): chỉ chợ còn khóa, còn quyền hỗ trợ, mọi việc của bang và xóa kiếm sĩ thì mở, và chủ cũ không tự lấy lại được. Trước khi quay lại, xem còn ai trong ba ngày đó không: `SELECT fighter, moved FROM world_account WHERE moved > now() - interval '3 days';`
 - Mỗi lần khởi động, bản mới tự khớp `world_account` theo `world_identity`: thêm người bản cũ vừa liên kết, xóa tài khoản và mã của người bản cũ vừa xóa. **Bản cũ không xóa các bảng mới.** Nếu ở hẳn với bản cũ thì xóa tay sau khi sao lưu, để không giữ danh tính của người đã xin xóa:
 
 ```sql
@@ -267,15 +267,49 @@ KUBE_CONTEXT=alandev bash scripts/k3s.sh google <tệp JSON>
 **Mã khôi phục tài khoản**, khi `account` đang bật. Mỗi bộ có 8 mã, dạng `XXXX-XXXX-XXXX-XXXX-XXXX`, không có I, L, O, U. Người chơi thấy bộ mã một lần lúc liên kết hoặc đăng nhập lần đầu, và tự tạo bộ mới trong Nhân vật → Khôi phục.
 
 - Muốn xem mã phải vừa đăng nhập trong 10 phút, nếu không thì đăng nhập Google lại. Chỉ cầm máy đang mở game thì không lấy được mã.
-- Mỗi mã dùng một lần và không tự hết hạn. Bộ mới chỉ được tính khi người chơi bấm **Đã lưu**, và lúc đó bộ cũ mới mất hiệu lực. Trước đó cả hai bộ đều dùng được. Máy chủ chỉ giữ bản băm, nên **không ai đọc lại mã cho người chơi được**.
+- Mỗi mã dùng một lần và không tự hết hạn. Bộ mới chỉ được tính khi người chơi bấm **Đã lưu**, và lúc đó bộ cũ mới mất hiệu lực. Trước đó cả hai bộ đều dùng được, nhưng bộ mới chỉ trong **một giờ** theo đồng hồ CSDL, rồi tự xóa. Trong giờ đó trang tài khoản ghi có bộ đang chờ, tạo lúc nào, và có nút **Hủy bộ mã đang chờ**. Máy chủ chỉ giữ bản băm, nên **không ai đọc lại mã cho người chơi được**.
 - Dùng mã: màn hình vào thế giới → **Dùng mã khôi phục** → **Mất tài khoản Google** → đăng nhập bằng một tài khoản Google khác chưa có kiếm sĩ → nhập mã trong 10 phút. Tài khoản mới thay tài khoản cũ, mọi phiên khác kết thúc ngay. Ai lỡ đăng nhập bằng tài khoản Google mới trước thì chọn **Lấy lại tài khoản cũ** ở màn hình vào thế giới, miễn là chưa tạo kiếm sĩ trên tài khoản đó.
-- **Ba ngày chờ.** Máy chủ không biết người nhập mã là chủ hay kẻ lấy cắp, nên trong 72 giờ, tính theo đồng hồ CSDL, tài khoản đó không giao dịch, không có quyền hỗ trợ, không đề cử, bỏ phiếu hoặc nhận chức bang chủ, không xóa kiếm sĩ hoặc tài khoản, và không tạo bộ mã mới. Đăng nhập lại cũng không mở sớm được. Các mã còn lại trong bộ vẫn dùng được.
-- **Bị người khác lấy mất** thì trong ba ngày đó chủ cũ chỉ cần **Đăng nhập** bằng đúng tài khoản Google cũ rồi chọn **Lấy lại tài khoản**, không cần mã. Mất cả Google cũ thì nhập một mã khác trong bộ. Mọi phiên của người kia kết thúc ngay. Máy cũ của chủ và màn hình của người đang giữ đều ghi chuyện gì đã xảy ra và hạn chót. Quá ba ngày thì tài khoản Google cũ không lấy lại được nữa. Khi đó chỉ còn cách nhập một mã khác, nếu người kia chưa tạo bộ mới.
-- Mỗi lần tài khoản đổi chủ, kể cả lúc chủ cũ lấy lại, ba ngày chờ tính lại từ đầu. Đã lấy lại rồi thì người kia không tự đăng nhập để lấy lần nữa, nhưng nếu còn mã khác trong bộ thì vẫn dùng được cho tới khi chủ tạo bộ mới. Dặn người chơi tạo bộ mới ngay khi hết ba ngày.
-- **Google cũ bị chiếm** thì kẻ chiếm cũng lấy lại được trong ba ngày đó. Người chơi dùng một mã khác, rồi phải giành lại tài khoản ở Google.
+- **Ba ngày chờ.** Máy chủ không biết người nhập mã là chủ hay kẻ lấy cắp, nên trong 72 giờ, tính theo đồng hồ CSDL, tài khoản đó không giao dịch, không có quyền hỗ trợ, không xóa kiếm sĩ hoặc tài khoản, và không tạo bộ mã mới. Đăng nhập lại cũng không mở sớm được. Các mã còn lại trong bộ vẫn dùng được cho tới khi chủ cũ lấy lại.
+- **Trong bang**, ba ngày đó chỉ còn nhận và trả việc trên bảng tin, ghi giờ của mình, đặt và cất bản trưng bày, hủy giải tán và rút đề cử. Mọi việc khác khóa, từ góp công, treo đèn tới đổi chức, loại người, giải tán và hẹn trận giữ đèn. Bang đến hạn giải tán khi tài khoản bang chủ còn trong ba ngày này thì đợi hết hạn. Chơi, rèn, phân rã, truyền bài, chặn và báo cáo vẫn mở, vì chỉ đụng tới đồ của chính kiếm sĩ. Danh sách mở nằm ở `staysOpen` trong `server/world/hall.ts`. Lệnh mới mặc định khóa, và `tests/world/commands.test.ts` báo lỗi cho tới khi lệnh đó được xếp loại.
+- **Bị người khác lấy mất** thì trong ba ngày đó chủ cũ chỉ cần **Đăng nhập** bằng đúng tài khoản Google cũ rồi chọn **Lấy lại tài khoản**, không cần mã. Mất cả Google cũ thì nhập một mã khác trong bộ. Máy cũ của chủ và màn hình của người đang giữ đều ghi chuyện gì đã xảy ra và hạn chót. Quá ba ngày thì tài khoản Google cũ không lấy lại được nữa. Khi đó chỉ còn cách nhập một mã khác, nếu người kia chưa tạo bộ mới.
+- **Lấy lại một lần là xong.** Đăng nhập đúng tài khoản Google được coi là bằng chứng mạnh hơn mã, vì ai giữ tài khoản đó lúc nào cũng tạo được bộ mới, còn mã thường bị lấy cắp cả bộ. Trong cùng một giao dịch CSDL, mọi phiên của người kia kết thúc, **mọi mã của tài khoản bị hủy**, yêu cầu giải tán bang gửi trong lúc đó được rút, và ba ngày chờ tính lại từ đầu. Người kia không tự lấy lần nữa được. Màn hình của họ ghi giờ, hạn chót và số đối soát tám ký tự để báo người vận hành.
+- Chủ chưa có mã nào trong ba ngày đó. Trang nhắc tạo bộ mới ngay lúc lấy lại và nhắc lần nữa khi hết hạn.
+- **Google cũ bị chiếm** thì kẻ chiếm cũng lấy lại được theo cách trên, và khi đó mã không giúp được nữa. Xem [cách phân xử](#tranh-chap).
 - Mã sai, mã đã dùng và mã đã thay đều nhận cùng một câu trả lời. Các lần sai tính chung vào mức 100 lần mỗi phút.
-- `world_access` ghi `codes` khi hiện bộ mã, `renew` khi bộ mới thay bộ cũ, `recover` khi dùng mã và `undo` khi chủ cũ lấy lại, kèm thiết bị và giờ. Khi có tranh chấp, xem các dòng này trước.
-- **Phục hồi bản sao lưu cũ** đưa liên kết và mã về lúc sao lưu: mã đã dùng sau đó lại dùng được, tài khoản Google đã mất lại mở được kiếm sĩ. Báo người đã dùng mã sau lúc sao lưu để họ làm lại và tạo bộ mã mới.
+- `world_access` ghi `codes` khi hiện bộ mã, `renew` khi bộ mới thay bộ cũ, `void` khi hủy bộ đang chờ, `recover` khi dùng mã, `undo` khi chủ cũ lấy lại và `handover` khi người vận hành trao lại, kèm thiết bị và giờ.
+- **Phục hồi bản sao lưu cũ** đưa liên kết và mã về lúc sao lưu: mã đã dùng hoặc đã hủy sau đó lại dùng được, tài khoản Google đã mất lại mở được kiếm sĩ. Báo người đã dùng mã sau lúc sao lưu để họ làm lại và tạo bộ mã mới.
+
+<a id="tranh-chap"></a>
+**Hai người cùng nhận một tài khoản.** Người vừa bị lấy lại tài khoản báo số đối soát trên màn hình của họ. Hoặc họ đã dùng mã lấy cắp và chủ thật vừa lấy lại, hoặc họ là chủ thật và kẻ chiếm tài khoản Google vừa lấy lại. Phân xử trong ba ngày chờ, vì lúc đó chưa ai bán, góp hay xóa được gì.
+
+1. Bảo họ thử lấy lại tài khoản Google cũ ở trang khôi phục của Google trước. Được thì họ đăng nhập như thường, không cần làm gì thêm.
+2. Đọc nhật ký bằng số đối soát. Lệnh này chỉ đọc. Mỗi dòng có giờ UTC, tám ký tự đầu của mã thiết bị và việc đã làm. Dòng cuối là tình trạng hiện tại.
+
+```sh
+kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg-world -c world -- node world.mjs --account 3f2a9c1b
+```
+
+3. Tìm dòng `recover` cuối cùng và xem những gì đứng trước nó.
+
+| Nhật ký trước `recover` | Có khả năng là |
+| --- | --- |
+| Chỉ có các thiết bị quen. Bộ mã do một trong số đó tạo. | Mã bị lấy cắp. Người vừa lấy lại là chủ. **Không làm gì.** |
+| Có `login` từ một thiết bị chưa từng thấy, thường kèm `revoke` các thiết bị quen hoặc `codes` từ thiết bị lạ đó. Bộ mã đã dùng do một thiết bị quen tạo trước lúc ấy. | Tài khoản Google bị chiếm. Người báo có thể là chủ. |
+
+4. Hỏi người báo những điều mà nhật ký trả lời được: tháng liên kết, lần cuối tạo bộ mã, lần cuối đăng nhập trên máy mới, thiết bị nào họ tự đăng xuất. Để họ kể trước, không đọc nhật ký cho họ. Không nhận tên, email hay ảnh chụp làm bằng chứng, không xin mã.
+5. Hai người cùng xem và cùng đồng ý mới trao. Chưa chắc thì **giữ nguyên**, tài khoản ở lại với người đăng nhập được Google. Ghi ngày, số đối soát và lý do, không ghi email hay giấy tờ.
+6. Trao lại, rồi khởi động lại thế giới để kết thúc phiên chơi còn đang mở của người kia. Người khác đang chơi thấy báo nối lại.
+
+```sh
+kubectl -n indie-game-libraries exec deploy/soul-stealer-rpg-world -c world -- node world.mjs --hand-over 3f2a9c1b
+kubectl -n indie-game-libraries rollout restart deployment/soul-stealer-rpg-world
+```
+
+7. Dặn người nhận đăng nhập bằng đúng tài khoản Google đã chọn khi nhập mã, và tạo bộ mã mới khi hết ba ngày.
+
+Lệnh chỉ trao cho danh tính đã giữ tài khoản ngay trước lần lấy lại cuối cùng, không chọn được ai khác. Người đó đã có lúc đưa ra một mã đúng. Lệnh từ chối khi tài khoản chưa có lần lấy lại nào, khi đã quá 30 ngày, hoặc khi người đó đã có kiếm sĩ khác. Khi trao, mọi phiên kết thúc, mọi mã bị hủy và ba ngày chờ tính lại từ đầu. Đó cũng là thời gian chờ có báo trước: màn hình của người vừa mất tài khoản ghi giờ, hạn chót và số đối soát. Nếu họ cho thấy đã trao nhầm thì chạy lại đúng lệnh đó để trả về.
+
+Trên máy phát triển, đặt `WORLD_DB` rồi thay `node world.mjs` bằng `node artifacts/world/main.mjs`.
 
 <a id="mat-tai-khoan"></a>
 **Người chơi mất tài khoản Google.** Khi `account` đang bật và người chơi còn một mã khôi phục, chỉ họ [cách dùng mã](#ma-khoi-phuc). Không xin mã của họ, không nhập hộ. Các bước sau dành cho người không có mã, hoặc khi `account` đang tắt. Theo [phạm vi E09](gameplay-mac.md), thử nội bộ giữ nguyên đăng nhập và dữ liệu, không chuyển nhân vật sang tài khoản khác. Người vận hành chỉ thực hiện các bước sau.
@@ -285,7 +319,7 @@ KUBE_CONTEXT=alandev bash scripts/k3s.sh google <tệp JSON>
 3. Nghi có người khác dùng tài khoản thì mở Nhân vật → Khôi phục trên thiết bị đó và đăng xuất các thiết bị lạ. Ai đang giữ tài khoản Google vẫn đăng nhập lại được, nên vẫn phải lấy lại tài khoản ở Google.
 4. Không còn thiết bị nào và Google không trả lại tài khoản thì trả lời rằng chưa khôi phục được. Giữ nguyên dữ liệu. Ghi ngày yêu cầu và UUID nếu người chơi biết, không ghi email hoặc giấy tờ.
 
-Không sửa `world_identity`, `world_device`, `session_key` hoặc các bảng `world_account*` bằng SQL. `WORLD_SUPPORT_IDS` không cho quyền đổi liên kết tài khoản. Muốn trao lại nhân vật, chủ dự án cần chốt trước cách chứng minh chủ sở hữu, hai người duyệt, thời gian chờ có báo cho các thiết bị đang đăng nhập, và thu hồi mọi phiên khi xong.
+Không sửa `world_identity`, `world_device`, `session_key` hoặc các bảng `world_account*` bằng SQL. `WORLD_SUPPORT_IDS` không cho quyền đổi liên kết tài khoản. Cách duy nhất để trao lại là [lệnh ở trên](#tranh-chap), và chỉ dùng được sau một lần lấy lại. Muốn trao nhân vật cho người chưa từng đưa ra mã đúng thì chủ dự án phải chốt trước cách chứng minh chủ sở hữu.
 
 <a id="erase"></a>
 ### Người chơi xóa kiếm sĩ

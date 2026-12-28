@@ -42,8 +42,11 @@ export function answer({
   const own = (me?: Holder) => {
     if (!store.accounts) return;
     if (!me) return null;
-    const { codes, made, until } = me;
-    return { codes, made: made ?? undefined, until: until ?? undefined, former: (until && me.former) || undefined };
+    const { codes, made, waiting, until } = me;
+    return {
+      ...{ codes, made: made ?? undefined, waiting: waiting ?? undefined, until: until ?? undefined },
+      ...{ former: (until && me.former) || undefined, due: me.due || undefined },
+    };
   };
   let lastCpu = process.cpuUsage(),
     lastTime = performance.now();
@@ -294,6 +297,10 @@ export function answer({
       }
       if (action === 'saved' && store.accounts) {
         const known = current && typeof set === 'string' && /^[a-f0-9-]{36}$/.test(set) && (await store.saved(current, set));
+        return known ? reply({ ok: true }) : reply({ error: 'Phiên đã hết hạn. Hãy tải lại trang.' }, 401);
+      }
+      if (action === 'void' && store.accounts) {
+        const known = current && (await store.void(current));
         return known ? reply({ ok: true }) : reply({ error: 'Phiên đã hết hạn. Hãy tải lại trang.' }, 401);
       }
       if (action === 'recover' && store.accounts) {

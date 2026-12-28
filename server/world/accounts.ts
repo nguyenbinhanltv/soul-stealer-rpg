@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { Client } from 'pg';
 import { requireRule, type Hero } from '../../src/world/build';
 import { profile } from '../../src/world/progression';
+import { withdrawClosing } from './guilds';
 import type { LocationState } from './store';
 
 export const accountSchema = `
@@ -27,7 +28,7 @@ export const ownSchema = `
 CREATE TABLE IF NOT EXISTS world_account(
   id uuid PRIMARY KEY, issuer text NOT NULL, subject text NOT NULL, fighter uuid UNIQUE REFERENCES world_character(id),
   created timestamptz NOT NULL DEFAULT now(), moved timestamptz, former_issuer text, former_subject text,
-  UNIQUE(issuer,subject)
+  ousted_issuer text, ousted_subject text, UNIQUE(issuer,subject)
 );
 CREATE INDEX IF NOT EXISTS world_account_formers ON world_account(former_subject) WHERE former_subject IS NOT NULL;
 CREATE TABLE IF NOT EXISTS world_account_device(
@@ -52,10 +53,17 @@ CREATE TABLE IF NOT EXISTS world_account_access(
 CREATE INDEX IF NOT EXISTS world_account_accesses ON world_account_access(account);`;
 /** A code in the wrong hands moves an account as well as one in the right hands, and nobody can tell which it was. So for
  * these days after an account was `moved`, whoever had it before can undo it, and whoever has it now can do nothing that
- * would outlast that: no staff rights, no guild handed over, nothing erased, no new codes. The clock is the database's. */
+ * would outlast that: no staff rights, nothing given away or decided for a guild, nothing erased, no new codes. The clock
+ * is the database's. Taking it back settles the quarrel: from then on no old code and no other sign-in moves it again. */
 export const undoDays = 3;
 export const lately = (account: string) => `coalesce(${account}.moved>now()-interval '${undoDays} days',false)`;
 const until = (account: string) => ms(`${account}.moved+interval '${undoDays} days'`);
+/** Whoever had to give an account back stays known for so long, because only an operator can still hand it to them. */
+export const oustedDays = 30;
+/** A set of codes that nobody has said to have kept is good for an hour, or it could lie about for ever without its owner
+ * knowing of it. */
+const fresh = (code: string) => `${code}.created>now()-interval '1 hour'`;
+const works = (code: string) => `(${code}.kept OR ${fresh(code)})`;
 /** Said instead of doing any of that. */
 export const settling = 'Tài khoản vừa được lấy lại nên việc này khóa trong ba ngày.';
 const changed = 'Tài khoản vừa thay đổi. Hãy đăng nhập lại.';
@@ -146,10 +154,14 @@ export type Holder = Identity & {
   codes: number;
   /** When these codes were made. */
   made: number | null;
+  /** When a set was made that nobody has said to have kept, and that still works. */
+  waiting: number | null;
   /** The account has just been moved. Until then that can be undone. */
   until: number | null;
   /** By signing in where it was before, and not only with another code. */
   former: boolean;
+  /** It has been moved, that is over, and there is no code left for the next time. */
+  due: boolean;
   /** As in `Account`. */
   renewed?: boolean;
 };
@@ -157,7 +169,10 @@ const holderColumns = `a.id,a.issuer,a.subject,a.fighter,d.id AS device,
  d.created>now()-interval '10 minutes' AND NOT ${lately('a')} AS recent,
  (SELECT count(*)::int FROM world_account_code c WHERE c.account=a.id AND c.kept) AS codes,
  (SELECT ${ms('max(created)')} FROM world_account_code c WHERE c.account=a.id AND c.kept) AS made,
- CASE WHEN ${lately('a')} THEN ${until('a')} END AS until, a.former_subject IS NOT NULL AS former`;
+ (SELECT ${ms('max(created)')} FROM world_account_code c WHERE c.account=a.id AND NOT c.kept AND ${fresh('c')}) AS waiting,
+ CASE WHEN ${lately('a')} THEN ${until('a')} END AS until, a.former_subject IS NOT NULL AS former,
+ a.moved IS NOT NULL AND NOT ${lately('a')} AND NOT EXISTS
+  (SELECT 1 FROM world_account_code c WHERE c.account=a.id AND c.kept) AS due`;
 export async function holder(db: Client, token: string) {
   const {
     rows: [found],
@@ -170,7 +185,7 @@ export async function holder(db: Client, token: string) {
   );
   return found;
 }
-const note = (db: Client, { id, fighter }: Pick<Holder, 'id' | 'fighter'>, device: string, kind: string) =>
+export const note = (db: Client, { id, fighter }: Pick<Holder, 'id' | 'fighter'>, device: string | null, kind: string) =>
   fighter
     ? db.query('INSERT INTO world_access(owner,device,kind) VALUES ($1,$2,$3)', [fighter, device, kind])
     : db.query('INSERT INTO world_account_access(account,device,kind) VALUES ($1,$2,$3)', [id, device, kind]);
@@ -228,7 +243,8 @@ export function readCode(typed: unknown) {
   return code.length === 20 && [...code].every((c) => letters.includes(c)) ? code : undefined;
 }
 /** A new set. Only here can anybody read it, the tables keep digests. It works at once, for whoever writes it down and is
- * cut off then. But it can get lost on the way, so the set before works as well until somebody says that they kept this one. */
+ * cut off then. But it can get lost on the way, so the set before works as well until somebody says that they kept this
+ * one, and without that this one ends after an hour. */
 export async function renewCodes(db: Client, me: Holder) {
   requireRule(!me.until, settling);
   // A hundred random bits each, so a digest without salt gives nothing away.
@@ -246,19 +262,31 @@ export async function renewCodes(db: Client, me: Holder) {
 /** From here on this set counts, and no other one works. */
 export async function keepCodes(db: Client, me: Holder, set: string) {
   requireRule(!me.until, settling);
-  const { rowCount } = await db.query('UPDATE world_account_code SET kept=true WHERE account=$1 AND batch=$2', [me.id, set]);
-  requireRule(rowCount, 'Bộ mã này vừa bị thay. Hãy tạo bộ mới.');
+  const { rowCount } = await db.query(
+    `UPDATE world_account_code c SET kept=true WHERE account=$1 AND batch=$2 AND ${works('c')}`,
+    [me.id, set],
+  );
+  requireRule(rowCount, 'Bộ mã này đã hết hạn hoặc vừa bị thay. Hãy tạo bộ mới.');
   const old = await db.query('DELETE FROM world_account_code WHERE account=$1 AND batch<>$2', [me.id, set]);
   if (old.rowCount) await note(db, me, me.device, 'renew');
 }
+/** Makes a set void that nobody has kept. Also while somebody else can still have the account back, because that would
+ * make every code void anyway. */
+export async function voidCodes(db: Client, me: Holder) {
+  const { rowCount } = await db.query('DELETE FROM world_account_code WHERE account=$1 AND NOT kept', [me.id]);
+  if (rowCount) await note(db, me, me.device, 'void');
+}
+/** `at` is since when it was not clear whose wishes were carried out in it. */
+type Moving = Identity & { id: string; at: number | null };
 /** Gives an account to another identity, and ends every session of it. `former` can undo that for some days. */
-async function move(db: Client, account: Identity & { id: string }, to: Identity, former?: Identity) {
-  const { id } = account;
+async function move(db: Client, account: Moving, to: Identity, former?: Identity) {
+  const { id, at } = account;
   // They may have signed in first and got a new account. Nothing hangs on one without a fighter but its sessions.
   // Whoever adds something to an account has to bring the two together here.
   await db.query('DELETE FROM world_account WHERE issuer=$1 AND subject=$2 AND id<>$3', [to.issuer, to.subject, id]);
   await db.query(
-    'UPDATE world_account SET issuer=$2,subject=$3,former_issuer=$4,former_subject=$5,moved=now() WHERE id=$1',
+    `UPDATE world_account SET issuer=$2,subject=$3,former_issuer=$4,former_subject=$5,ousted_issuer=NULL,ousted_subject=NULL,
+     moved=now() WHERE id=$1`,
     [id, to.issuer, to.subject, former?.issuer, former?.subject],
   );
   // The link counts as new, so trading waits three days again. With a stolen code nothing can be carried off at once.
@@ -277,6 +305,20 @@ async function move(db: Client, account: Identity & { id: string }, to: Identity
      ON CONFLICT(session_hash) DO NOTHING`,
     [id, fighter],
   );
+  if (fighter && at !== null) await withdrawClosing(db, fighter, at);
+  return fighter;
+}
+/** Gives an account back for good. Whoever signs in where it was has the better proof: with that account they could have
+ * made new codes all along, while a set of codes is mostly stolen as a whole. So no code of it works any more, and whoever
+ * is out now has nobody but the operator to turn to. */
+export async function settle(db: Client, account: Moving, to: Identity) {
+  const fighter = await move(db, account, to);
+  await db.query('DELETE FROM world_account_code WHERE account=$1', [account.id]);
+  await db.query('UPDATE world_account SET ousted_issuer=$2,ousted_subject=$3 WHERE id=$1', [
+    account.id,
+    account.issuer,
+    account.subject,
+  ]);
   return fighter;
 }
 /** For somebody who can no longer sign in where they used to. The code says which account, `who` is what they have just
@@ -293,9 +335,10 @@ export async function recoverAccount(db: Client, req: { who: Identity; code: str
   requireRule(!settled.rowCount, 'Tài khoản này vừa lấy lại một tài khoản khác. Hãy chọn tài khoản khác.');
   const {
     rows: [spent],
-  } = await db.query<Identity & { id: string; batch: string; former?: Identity }>(
-    `DELETE FROM world_account_code c USING world_account a WHERE c.hash=$1 AND a.id=c.account
-     RETURNING a.id,a.issuer,a.subject,c.batch,CASE WHEN ${lately('a')} AND a.former_subject IS NOT NULL
+  } = await db.query<Moving & { batch: string; former?: Identity }>(
+    `DELETE FROM world_account_code c USING world_account a WHERE c.hash=$1 AND a.id=c.account AND ${works('c')}
+     RETURNING a.id,a.issuer,a.subject,c.batch,CASE WHEN ${lately('a')} THEN ${ms('a.moved')} END AS at,
+      CASE WHEN ${lately('a')} AND a.former_subject IS NOT NULL
       THEN jsonb_build_object('issuer',a.former_issuer,'subject',a.former_subject) END AS former`,
     [digest(code)],
   );
@@ -306,7 +349,10 @@ export async function recoverAccount(db: Client, req: { who: Identity; code: str
   if (current) await endDevice(db, current);
   // With a second stolen code nobody pushes out the one who had the account before the first.
   const former = spent.former ?? spent;
-  const fighter = await move(db, spent, who, same(former, who) ? undefined : former);
+  const fighter = await (spent.former && same(former, who)
+    ? // The one who had it before. Signing in would have done the same.
+      settle(db, spent, who)
+    : move(db, spent, who, same(former, who) ? undefined : former));
   return { ...(await admit(db, { id, fighter }, label, 'recover')), fighter };
 }
 type Lost = Identity & { id: string; fighter: string | null; at: number; until: number };
@@ -329,25 +375,31 @@ async function undo(db: Client, who: Identity, told: boolean) {
   const lost = await lostBy(db, who);
   requireRule(!!lost === told, changed);
   if (!lost) return;
-  // It stays closed for three days, so that whoever recovered an account from a thief can still do so once more.
-  return { id: lost.id, fighter: await move(db, lost, who) };
+  // It stays closed for three more days. If that sign-in was stolen as well, the operator has that long to look into it.
+  return { id: lost.id, fighter: await settle(db, lost, who) };
 }
-/** What to tell somebody whose session a move has ended. */
+/** What to tell somebody whose session a move has ended. `ref` is what the operator finds the account by. */
 export async function endedBy(db: Client, token: string) {
   const {
     rows: [moved],
-  } = await db.query<{ at: number; until: number; former: boolean }>(
-    `SELECT ${ms('a.moved')} AS at,${until('a')} AS until,a.former_subject IS NOT NULL AS former
+  } = await db.query<{ at: number; until: number; former: boolean; ref: string }>(
+    `SELECT ${ms('a.moved')} AS at,${until('a')} AS until,a.former_subject IS NOT NULL AS former,left(a.id::text,8) AS ref
      FROM world_account_ended e JOIN world_account a ON a.id=e.account WHERE e.session_hash=$1 AND ${lately('a')}`,
     [digest(token)],
   );
   return moved;
 }
-/** Once nothing can be undone any more, nobody needs to know who had an account before. */
-export async function forgetFormer(db: Client) {
+/** Once nothing can be undone any more, nobody needs to know who had an account before. And codes that nobody kept are gone
+ * after their hour. */
+export async function tidyAccounts(db: Client) {
+  await db.query(`DELETE FROM world_account_code c WHERE NOT ${works('c')}`);
   await db.query(`DELETE FROM world_account_ended e USING world_account a WHERE a.id=e.account AND NOT ${lately('a')}`);
   await db.query(
     `UPDATE world_account a SET former_issuer=NULL,former_subject=NULL WHERE former_subject IS NOT NULL AND NOT ${lately('a')}`,
+  );
+  await db.query(
+    `UPDATE world_account SET ousted_issuer=NULL,ousted_subject=NULL
+     WHERE ousted_subject IS NOT NULL AND moved<=now()-interval '${oustedDays} days'`,
   );
 }
 /** Whether what this fighter has could still be somebody else's. */

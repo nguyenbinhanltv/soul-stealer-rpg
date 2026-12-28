@@ -1,61 +1,14 @@
-import { randomUUID } from 'node:crypto';
 import { expect, it, vi } from 'vitest';
-import type pg from 'pg';
 import WebSocket from 'ws';
 import { codesInSet, settling, undoDays } from '../../server/world/accounts';
-import type { WorldStore } from '../../server/world/store';
 import { VERSION } from '../../src/world/protocol';
-import { isolated } from './isolated';
-import { town, type Browser } from './browsers';
+import type { Browser } from './browsers';
+import { call, earlier, fighter, household, lodge, minute, rows, take, travelled } from './household';
 
 /** What a stolen recovery code is good for, and how the owner gets the account back. */
 const url = process.env.WORLD_TEST_DB,
-  fighter = { name: 'Miên', invite: 'lantern' },
   hour = 3600000,
   window = undoDays * 24 * hour;
-type Town = Awaited<ReturnType<typeof town>>;
-const lodge = (test: (t: Town, pg: pg.Client, store: () => WorldStore, reopen: (f?: string) => Promise<void>) => Promise<void>) =>
-  isolated(async (current, reopen, pg) => {
-    const t = await town(current(), { invite: 'lantern' });
-    try {
-      await test(t, pg, current, reopen);
-    } finally {
-      await t.close();
-    }
-  }, 'all,account');
-/** As if the account had changed hands that much earlier. Only the database knows. */
-const earlier = async (pg: pg.Client, time: string) => {
-  await pg.query('UPDATE world_account SET moved=moved-$1::interval', [time]);
-  await pg.query('UPDATE world_identity SET created=created-$1::interval', [time]);
-};
-const rows = async (pg: pg.Client, sql: string) => (await pg.query(sql)).rows;
-/** The owner has a fighter and codes, and signed in some days ago. */
-async function household(t: Town, pg: pg.Client) {
-  const owner = t.browser('Mozilla/5.0 (Android) Chrome/140');
-  await owner.signIn('river', fighter);
-  const codes = await owner.codes();
-  await pg.query("UPDATE world_identity SET created=now()-interval '90 days'");
-  await pg.query("UPDATE world_device SET created=now()-interval '9 days'");
-  return { owner, codes };
-}
-/** Somebody types a code, with an account at the provider that has no fighter. */
-async function take(b: Browser, sub: string, code: string) {
-  await b.prove('recover', sub);
-  return b.post({ action: 'recover', code });
-}
-/** They have been where guilds and the market begin. */
-const travelled = async (store: WorldStore, ...ids: string[]) => {
-  for (const id of ids)
-    await store.command(id, randomUUID(), 'seed', 0, (h) => {
-      h.quests.push('lake');
-      return '';
-    });
-};
-const call = async (store: WorldStore, b: Browser, cmd: string) => {
-  const a = (await store.lookup(b.token))!;
-  const near = { dock: [a.id], near: [] };
-  return store.hall({ id: a.id, cmd, device: a.device, version: a.hero.version, key: randomUUID(), ...near });
-};
 
 it.skipIf(!url)('keeps everything that lasts from a thief with a code for three days', () =>
   lodge(async (t, pg, current) => {
@@ -196,13 +149,16 @@ it.skipIf(!url)('gives the account back to whoever had it before, and tells both
     expect(back).toMatchObject({ name: null, pending: { target: { name: 'Miên' }, undo: { until: theirs.account.until } } });
     // Looking at it moves nothing.
     expect(await thief.read()).toMatchObject({ name: 'Miên' });
-    expect(await owner.post({ action: 'confirm' })).toMatchObject({ ok: true, account: { codes: 7, until: expect.any(Number) } });
+    // The other seven may be in the same hands as the first, so none of them is good any more.
+    expect(await owner.post({ action: 'confirm' })).toMatchObject({ ok: true, account: { codes: 0, until: expect.any(Number) } });
     expect(await closed).toEqual([4004, 'Account moved']);
     expect(await owner.read()).toMatchObject({ name: 'Miên', linked: true });
     expect(await rows(pg, 'SELECT id,hero FROM world_character')).toEqual(before);
     const put = await thief.read();
     expect(put).toMatchObject({ name: null, account: null, moved: { at: expect.any(Number) } });
-    expect(put.moved.former).toBe(false);
+    // An operator finds the account by this, and it says nothing else about it.
+    const [{ id }] = await rows(pg, 'SELECT id FROM world_account');
+    expect(put.moved).toMatchObject({ former: false, ref: id.slice(0, 8) });
     const log = await rows(pg, "SELECT kind FROM world_access WHERE kind IN ('recover','undo') ORDER BY created");
     expect(log).toEqual([{ kind: 'recover' }, { kind: 'undo' }]);
     // The thief is a stranger now. Being put out by the owner is nothing that they can undo.
@@ -210,10 +166,13 @@ it.skipIf(!url)('gives the account back to whoever had it before, and tells both
     expect((await thief.read()).pending).not.toHaveProperty('undo');
     expect(await thief.post({ action: 'confirm' })).toMatchObject({ ok: true, account: { codes: 0 } });
     expect(await thief.read()).toMatchObject({ name: null });
-    // Nothing can be made final for three more days, or a stolen Google account would beat the codes the same way.
+    // Nothing can be made final for three more days, or a stolen Google account would win at once.
     expect((await owner.post({ action: 'codes' })).status).toBe(409);
     await earlier(pg, '3 days');
+    // From then on the page asks for new ones, until there are some.
+    expect((await owner.read()).account).toEqual({ codes: 0, due: true });
     expect(await owner.codes()).toHaveLength(codesInSet);
+    expect((await owner.read()).account).toEqual({ codes: codesInSet, made: expect.any(Number) });
   }),
   60000,
 );
@@ -230,10 +189,12 @@ it.skipIf(!url)('lets another old code take the account back, and never the thie
     // A thief with a second code does not push the owner out of the way either.
     expect((await take(t.browser(), 'accomplice', codes[2])).status).toBe(200);
     expect(await owner.prove('signin', 'river')).toMatchObject({ pending: { undo: {}, target: { name: 'Miên' } } });
-    expect(await owner.post({ action: 'confirm' })).toMatchObject({ ok: true, account: { codes: 5 } });
+    expect(await owner.post({ action: 'confirm' })).toMatchObject({ ok: true, account: { codes: 0 } });
     expect(await owner.read()).toMatchObject({ name: 'Miên' });
-    // With a code and the old Google account it is the same, only that nobody could come after them.
-    await take(t.browser(), 'third', codes[3]);
+    // With the old Google account nobody needs a code, and the page says so.
+    await earlier(pg, '3 days');
+    const [next] = await owner.codes();
+    await take(t.browser(), 'third', next);
     const c = t.browser();
     expect(await c.prove('recover', 'river')).toMatchObject({ note: expect.stringContaining('không cần mã') });
     expect(await rows(pg, 'SELECT former_subject FROM world_account')).toContainEqual({ former_subject: 'river' });
@@ -273,28 +234,28 @@ it.skipIf(!url)('decides between two who recover, or take back, at the same mome
     for (const x of [a, b]) expect(await x.read()).toMatchObject({ name: null });
 
     // A code is typed while the owner looks at the question. Whoever comes last is asked again, and nothing is torn.
-    const [c, d] = [t.browser(), t.browser()];
-    await take(c, 'three', codes[2]);
+    await earlier(pg, '3 days');
+    const next = await owner.codes(),
+      [c, d] = [t.browser(), t.browser()];
+    await take(c, 'three', next[0]);
     await d.prove('recover', 'four');
     await owner.prove('signin', 'river');
-    const race = await Promise.all([owner.post({ action: 'confirm' }), d.post({ action: 'recover', code: codes[3] })]);
-    expect(race.map((r) => r.status)).toEqual([200, 200]);
-    const { rows: held } = await pg.query(
-      'SELECT a.subject FROM world_account a JOIN world_identity i ON i.owner=a.fighter AND i.subject=a.subject',
-    );
-    expect(held).toHaveLength(1);
+    const race = await Promise.all([owner.post({ action: 'confirm' }), d.post({ action: 'recover', code: next[1] })]);
+    // The owner has it either way. The code still works when it comes first, and is void when it comes last.
+    expect(race[0].status).toBe(200);
+    expect([200, 403]).toContain(race[1].status);
+    expect(await rows(pg, 'SELECT subject FROM world_identity')).toEqual([{ subject: 'river' }]);
+    expect(await rows(pg, 'SELECT subject FROM world_account WHERE fighter IS NOT NULL')).toEqual([{ subject: 'river' }]);
     expect(await rows(pg, 'SELECT count(*)::int AS n FROM world_device')).toEqual([{ n: 1 }]);
     // Renewing at the moment of a recovery: the codes are either all good or all void, and never a set of the thief.
     await earlier(pg, '3 days');
-    const holder = held[0].subject === 'river' ? owner : d;
-    await holder.post({ action: 'logout' });
-    await holder.signIn(held[0].subject);
-    const { set } = await holder.post({ action: 'codes' });
+    const [last] = await owner.codes(),
+      { set } = await owner.post({ action: 'codes' });
     const e = t.browser();
     await e.prove('recover', 'five');
     const [kept, taken] = await Promise.all([
-      holder.post({ action: 'saved', set }),
-      e.post({ action: 'recover', code: codes[4] }),
+      owner.post({ action: 'saved', set }),
+      e.post({ action: 'recover', code: last }),
     ]);
     expect([kept.status, taken.status].sort()).toEqual(kept.status === 200 ? [200, 403] : [200, 401]);
   }),
@@ -339,11 +300,12 @@ it.skipIf(!url)('protects an account without a fighter in the same way', () =>
     expect(await rows(pg, 'SELECT count(*)::int AS n FROM world_account_code')).toEqual([{ n: 2 * codesInSet - 1 }]);
     expect(await owner.read()).toMatchObject({ name: null, moved: { former: true } });
     expect((await owner.prove('signin', 'river')).pending).toMatchObject({ undo: { until: expect.any(Number) } });
-    expect(await owner.post({ action: 'confirm' })).toMatchObject({ ok: true, account: { codes: codesInSet - 1 } });
+    expect(await owner.post({ action: 'confirm' })).toMatchObject({ ok: true, account: { codes: 0 } });
     expect(await rows(pg, "SELECT id FROM world_account WHERE subject='river'")).toEqual([{ id }]);
     expect(await thief.read()).toMatchObject({ account: null });
     // The thief makes a fighter in it. The owner gets the account all the same, and only once.
-    await take(thief, 'thief', codes[1]);
+    await earlier(pg, '3 days');
+    await take(thief, 'thief', (await owner.codes())[0]);
     expect(await thief.post(fighter)).toMatchObject({ status: 200 });
     await owner.prove('signin', 'river');
     expect(await owner.post({ action: 'confirm' })).toMatchObject({ ok: true });
@@ -358,10 +320,7 @@ it.skipIf(!url)('forgets who had an account before once nothing can be undone', 
     const { codes } = await household(t, pg);
     const thief = t.browser();
     await take(thief, 'thief', codes[0]);
-    const sweep = async () => {
-      Reflect.set(current(), 'cleared', 0);
-      await current().maintain();
-    };
+    const sweep = () => minute(current());
     const left = async () =>
       JSON.stringify([await rows(pg, 'SELECT * FROM world_account'), await rows(pg, 'SELECT * FROM world_account_ended')]);
     await sweep();
@@ -396,7 +355,7 @@ it.skipIf(!url)('counts new codes only once somebody has kept them', () =>
     await b.signIn('river', fighter);
     const first = await b.post({ action: 'codes' });
     // The answer may never have arrived. So the page goes on offering them.
-    expect((await b.read()).account).toEqual({ codes: 0 });
+    expect((await b.read()).account).toEqual({ codes: 0, waiting: expect.any(Number) });
     expect(await b.post({ action: 'saved', set: first.set })).toEqual({ status: 200, ok: true });
     // Said twice, because this answer can get lost too.
     expect(await b.post({ action: 'saved', set: first.set })).toEqual({ status: 200, ok: true });

@@ -147,6 +147,7 @@ const sorted: [file: string, from: string, name: string, Sorted][] = [
         confirm: 'the way in, and the way back for the former owner',
         recover: 'the way back for somebody with another code',
         restore: 'the way in for a guest with the code of a device',
+        void: 'ends a set of codes that nobody has kept. A take-back ends all of them anyway',
         keep: 'calls the erasing off',
         ...all('ends a session or a code of a device, and signing in starts another', 'revoke', 'logout', 'cancel'),
         issue: 'refused for a linked fighter, so for every account',
