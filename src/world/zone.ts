@@ -1,6 +1,7 @@
 import { animals, onRoad, waypoint } from './animals';
 import { aim, equippedArt } from './arts';
 import { applied } from './workshop';
+import { callingOf } from './callings';
 import { wantsField, type FieldEvent } from './journey';
 import { BLADES, ENEMIES, PARRY, PLAYER, SLASH } from '../game/config';
 import { bladeTier, canSpread, current, resolveHero, type Area, type Family, type Hero, type Reward } from './build';
@@ -143,7 +144,12 @@ export function clearArt(p: Fighter) {
 export function equip(p: Fighter, h: Hero) {
   if (animals(h)?.pet !== animals(p.hero)?.pet) p.petTicks = 0;
   if (animals(h)?.mount !== animals(p.hero)?.mount) p.mounted = false;
-  if (h.active !== p.hero.active || JSON.stringify(equippedArt(h)) !== JSON.stringify(equippedArt(p.hero))) clearArt(p);
+  if (
+    callingOf(h) !== callingOf(p.hero) ||
+    h.active !== p.hero.active ||
+    JSON.stringify(equippedArt(h)) !== JSON.stringify(equippedArt(p.hero))
+  )
+    clearArt(p);
   p.hero = h;
   if (!applied(h).light) p.lightStep = false;
   const exhausted = p.stats.poise - p.poise;
