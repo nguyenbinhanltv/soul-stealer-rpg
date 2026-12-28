@@ -48,6 +48,7 @@ export interface Settings {
   output: OutputProfile;
   accents: boolean;
   music: Volume;
+  fieldMusic: Volume;
   effects: Volume;
   others: Volume;
   allyFx: Strength;
@@ -91,6 +92,7 @@ export const ALLOWED: { readonly [K in Field]: readonly Settings[K][] } = {
   output: ['flat', 'phone', 'headphones'],
   accents: [false, true],
   music: [0, 25, 50, 75, 100],
+  fieldMusic: [0, 25, 50, 75, 100],
   effects: [0, 25, 50, 75, 100],
   others: [0, 25, 50, 75, 100],
   allyFx: ['full', 'soft', 'off'],
@@ -102,7 +104,7 @@ export const SHARE: Record<Strength, number> = { off: 0, soft: 0.4, full: 1 };
 /** `calm`: the system has been asked for less motion. */
 export function settingsOf(chosen: Chosen, { quality, calm }: { quality: QualityLevel; calm: boolean }): Settings {
   const strength = calm ? 'off' : 'full';
-  return { autoSlash: true, stops: true, impact: 'full', slowdown: true, precise: false, focusTarget: false, patterns: false, finisher: false, masterySilks: false, rumble: true, quality, radar: false, temporal: false, distantLod: false, inkFlow: false, weather: false, iceLut: false, staticShadows: false, adaptive: true, targetFps:60, shake: strength, flashes: strength, looks: !calm, warning: 'vermilion', sound: 'full', output: 'flat', accents: false, music: 100, effects: 100, others: 100, allyFx: 'full', largeText: false, keys: {}, ...chosen };
+  return { autoSlash: true, stops: true, impact: 'full', slowdown: true, precise: false, focusTarget: false, patterns: false, finisher: false, masterySilks: false, rumble: true, quality, radar: false, temporal: false, distantLod: false, inkFlow: false, weather: false, iceLut: false, staticShadows: false, adaptive: true, targetFps:60, shake: strength, flashes: strength, looks: !calm, warning: 'vermilion', sound: 'full', output: 'flat', accents: false, music: 100, fieldMusic: chosen.music ?? 50, effects: 100, others: 100, allyFx: 'full', largeText: false, keys: {}, ...chosen };
 }
 
 const isAllowed = (field: string, value: unknown): boolean => Object.hasOwn(ALLOWED, field) && (ALLOWED[field as Field] as readonly unknown[]).includes(value);

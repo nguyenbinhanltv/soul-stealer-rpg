@@ -1,4 +1,5 @@
 import { quake } from '../world/warden';
+import { FieldScore } from '../world/fieldScore';
 import { gateCue } from '../world/warnings';
 import type { GateInfo } from '../world/protocol';
 import { WorldLink } from '../net/world';
@@ -31,6 +32,8 @@ export class WorldApp {
   private lost = false;
   private modal = true;
   private sound: Soundscape;
+  private readonly score = new FieldScore();
+  private blurred = false;
   private lastGate?: GateInfo['phase'];
   private audible: 'full' | 'soft' = 'full';
   private lastLevel = 1;
@@ -76,7 +79,7 @@ export class WorldApp {
       this.sound.setLevel(change.sound);
     }
     this.sound.setOutput(settings.output);
-    this.sound.setVolumes(0, settings.effects / 100);
+    this.sound.setVolumes(this.link.frame?.areaPreview ? settings.fieldMusic / 100 : 0, settings.effects / 100);
     this.view?.set(settings);
   }
   incoming(p: Point) {
@@ -131,6 +134,8 @@ export class WorldApp {
         }
       }
       if (msg.op === 'welcome') {
+        this.score.reset();
+        this.sound.updateField();
         this.view?.motion.reset();
         this.view?.hand.reset();
         this.view?.warnings.reset();
@@ -163,7 +168,7 @@ export class WorldApp {
     this.hidden = document.hidden;
     const visibility = () => {
       const paused = this.hidden || this.lost;
-      this.sound.sleep(paused);
+      this.sound.sleep(paused || (this.blurred && !!this.link.frame?.areaPreview));
       this.updateControls();
       if (!paused) {
         this.view?.resume(this.link);
@@ -175,7 +180,15 @@ export class WorldApp {
       visibility();
       graphics(lost);
     });
-    window.addEventListener('blur', this.release, { signal });
+    window.addEventListener('blur', () => {
+      this.release();
+      this.blurred = true;
+      if (this.link.frame?.areaPreview) this.sound.sleep(true);
+    }, { signal });
+    window.addEventListener('focus', () => {
+      this.blurred = false;
+      this.sound.sleep(this.hidden || this.lost);
+    }, { signal });
     document.addEventListener(
       'visibilitychange',
       () => {
@@ -277,6 +290,12 @@ export class WorldApp {
     this.frame = requestAnimationFrame(this.loop);
     if (this.hidden || this.lost) return;
     this.rehearsal?.advance(dt);
+    const frame = this.link.frame;
+    if (frame?.areaPreview && !this.rehearsal) {
+      const self = this.link.actors.get(this.link.me);
+      const scene = self && this.link.connected && !this.blurred ? this.score.read(frame, self, now / 1000) : undefined;
+      this.sound.updateField(scene, hud.get().settings.fieldMusic / 100, frame.still > 0);
+    } else this.sound.updateField();
     if (this.link.me) {
       this.input.poll(dt);
       if (this.input.enabled) {

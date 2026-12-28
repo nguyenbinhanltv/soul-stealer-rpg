@@ -20,6 +20,9 @@ export class WorldLink {
   private timer = 0;
   private closed = false;
   private ready = false;
+  get connected() {
+    return this.ready && !this.closed;
+  }
   private reconnecting = false;
   private saving = false;
   private readonly stop = new AbortController();

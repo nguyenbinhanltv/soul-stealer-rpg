@@ -105,3 +105,13 @@ Tỉ lệ trống tính trên thời gian chủ động săn, không tính khi �
 Thử giữ cố định 45/75 giây từng khiến tuyến Trúc khi có người đi ngược trống 18,81% thời gian săn đơn và 21,39% khi đi bốn. Thử giảm cho mọi chuyến lại làm lệch XP 10,87% ở nhóm hai người thắng cổng. Vì thế chọn giảm theo khoảng cách. Lượt thăm dò cùng luật này có một khoảng nghỉ 46,58 giây tại Trúc, nhóm bốn gặp người đi ngược. Mục tiêu tối đa 45 giây còn phải kiểm bằng lượt chạy chính thức.
 
 `node scripts/verify/world-trails.mjs` và `--compact` kiểm loại bãi, dấu trên bản đồ, ổ thức dậy, chạm bia và lời phước ở màn ngang 844×390 và 568×320. `tests/world/huntingGrounds.test.ts` kiểm thêm khi tắt vùng và phục hồi thế giới đã lưu.
+
+## T12 · Nhạc thế giới và khoảng lặng
+
+`FieldScore.read` lấy một cảnh từ góc nghe của chính người chơi. Ở Bến Đèn dùng mùa xuân, trên Băng Hồ có tuyết dùng mùa đông. `fight` theo giao tranh, `boss` theo phòng đang đánh, theo người đã nhập trận chuông hoặc theo người ở trong 22 m khi Quỷ Môn đang đánh. Dưới 30% máu dùng `faint`. Không gửi nhạc qua mạng. Dùng lại `Composer` và cùng một `Soundscape`, không thêm bản nhạc hay tệp âm thanh.
+
+Các mốc thử tính bằng đồng hồ máy khách. Khi yên, chơi 75 giây rồi nghỉ 18 giây. Rời trận thường nghỉ ít nhất 6 giây. Nhường 1 giây đầu khi vào trận trùm, nghỉ 18 giây khi rời hoặc gục. Trong khoảng lặng, ngừng đặt lịch nốt và hạ cả hai đường nhạc. Kênh hiệu ứng vẫn hoạt động. Mất tiêu điểm hoặc mất kết nối thì ngắt nhạc, quay lại vẫn cùng bộ trộn.
+
+`Nhạc thế giới` lưu ở `fieldMusic`, chọn 0/25/50/75/100. Lần đầu lấy mức `music` đã lưu, kể cả 0, nếu chưa chọn thì thử 50. Không đổi `music` của sân hồ. Tắt vùng thì ẩn lựa chọn và giữ nhạc thế giới ở 0. Còn chờ chủ dự án quyết định trước khi phát hành.
+
+`node scripts/verify/world-music.mjs` trên Chromium đo đường Web Audio ở các mức 50 → 0 → 75, hệ số đo 0,375 → 0 → xấp xỉ 0,5625. Giữ nguyên thiết lập cũ 25 cho nhạc sân hồ và 75 cho hiệu ứng. Kiểm cả tắt tiếng chung, mất tiêu điểm, ngắt rồi nối mạng, một bộ trộn. `--before` và `--off` có hệ số 0. `--battle` thấy nhạc trở lại sau khoảng 19,37 giây tính từ lúc gục ở chuông trong lượt thử. Độ trễ này có tính cả chuyển cảnh và thời gian chờ lấy mẫu. Chưa nghe đối chiếu trên loa điện thoại thật.
