@@ -6,7 +6,8 @@ const decoder = new TextDecoder();
 const motionBytes = 23,
   effectBytes = 14,
   prefix = 8;
-const kinds: Effect['type'][] = ['hit', 'heal', 'cast', 'parry', 'dash', 'soul', 'swing', 'fall', 'death', 'bolt', 'rush', 'palm', 'ascend'];
+const kinds: Effect['type'][] = ['hit', 'heal', 'cast', 'parry', 'dash', 'soul', 'swing', 'fall', 'death', 'bolt'];
+kinds.push('rush', 'palm', 'ascend', 'pulse', 'fade');
 const families: Effect['family'][] = [undefined, 'slash', 'pierce', 'crush'];
 /** Who did it and the shape of a blow take the bits that the kind and the flags leave free, so a swordsman's are as before. */
 const doers: Effect['by'][] = [undefined, 'fist', 'seal'];

@@ -1,6 +1,6 @@
 import { onRoad } from './animals';
 import { PARRY, PLAYER } from '../game/config';
-import { lunge, moves, rush, stride } from './callings';
+import { array, lunge, moves, rush, stride } from './callings';
 import { blowOf, HZ, key, type Frame, type Input, type Pose } from './protocol';
 import { distance, move, origin, toward, type Point } from './shore';
 import { threatened } from './telegraph';
@@ -97,7 +97,8 @@ export class LocalMotion {
     }
     if (alarm) begin('guard', PARRY.holds, toward(self, alarm));
     else if (self.until <= tick) {
-      if (keys & key.cast && !f.cast && near) {
+      if (keys & key.cast && !f.cast && self.calling === 'seal') begin('inscribe', array.lasts, near ? toward(self, near) : self.face);
+      else if (keys & key.cast && !f.cast && near) {
         if (self.calling === 'fist') {
           const { face, speed } = lunge(this.position, near, near.kind === 'gate' ? 1.6 : 0);
           begin('rush', rush.lasts, face);
