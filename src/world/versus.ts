@@ -1,5 +1,6 @@
-import type { Hero, Family } from './build';
-import type { Calling } from './callings';
+import { strength, type Hero, type Family, type Source } from './build';
+import { heavy, numbersOf } from './bouts';
+import { callingOf, type Calling } from './callings';
 import type { Peer } from './community';
 import type { Point } from './shore';
 export type Side = 0 | 1;
@@ -36,6 +37,11 @@ export type Match = {
   lost?: string[];
   duration: number;
   objectives: [number, number];
+  /** Fought in the arena: the score is the share of health each has taken, and `might` is what both brought. */
+  arena?: true;
+  /** Both asked for equal numbers. */
+  even?: true;
+  might?: [number, number];
 };
 export type RecordBook = {
   count: number;
@@ -64,9 +70,47 @@ export type DuelView = {
   /** During the break of a war `count` runs until the second half. `bench` is who stands ready to take a place on the
    * own side, `gone` who of it will not come back. */
   rest?: { bench?: string; gone?: string };
+  /** In a room of the arena, where the score is the share of health taken. */
+  arena?: true;
 };
+/** Somebody in the arena as others see them before they fight: how strong, and what makes it up. */
+export type Rival = Peer & { calling: Calling; might: number; parts: [Source, number][] };
+/** One side of a match. `numbers` are what the match itself goes by. */
+export type Corner = Rival & { numbers: { health: number; blow: number; heavy: number; recovery: number } };
+export type Pairing = { id: string; even?: true; sides: [Corner, Corner] };
+/** What stands around the fights of the arena. The server sends it when it has changed. */
+export type ArenaView = {
+  /** Who is free to be asked. */
+  peers: Rival[];
+  from?: Rival & { even?: true };
+  out?: { name: string; even?: true };
+  /** The own flag is up for whoever comes next, `even` with equal numbers. */
+  flag?: 'own' | 'even';
+  rooms: { on: number; limit: number };
+  match?: Pairing;
+};
+const tenth = (n: number) => Math.round(n * 10) / 10;
+export function rival(id: string, h: Hero): Rival {
+  const { total, parts } = strength(h);
+  return {
+    id,
+    name: h.name,
+    calling: callingOf(h),
+    might: total,
+    parts: parts.filter((p) => p.worth).map((p) => [p.source, p.worth]),
+  };
+}
+export function corner(id: string, h: Hero, blade: Family, even: boolean): Corner {
+  const n = numbersOf(h, even);
+  return {
+    ...rival(id, h),
+    numbers: { health: n.health, blow: tenth(n.power), heavy: tenth(heavy(n, blade)), recovery: n.recovery },
+  };
+}
 export type ChallengeView = {
-  from?: Peer;
+  /** Whoever agrees here fights in a room of the arena, where `might` counts unless both want it `even`. */
+  arena?: true;
+  from?: Peer & { might?: number; even?: true };
   out?: string;
   flag?: boolean;
   ready?: number;
@@ -75,14 +119,15 @@ export type ChallengeView = {
   away?: number;
   /** For the substitute of a war that is on: whether they stand ready and the seconds until the break. */
   sub?: { ready: boolean; left: number };
-  peers: Peer[];
+  peers: (Peer & { might?: number })[];
 };
-export function readyToFight(h: Hero, now: number) {
+/** `where` is the feature that lets them in: the ring and the wars have one, the arena its own. */
+export function readyToFight(h: Hero, now: number, where: 'pvp' | 'arena' = 'pvp') {
   const j = h.journey;
   return !!(
     h.linked &&
     j?.active &&
-    j.features.includes('pvp') &&
+    j.features.includes(where) &&
     j.record &&
     (j.friends?.restricted ?? 0) <= now &&
     j.record.protection <= now &&
@@ -102,13 +147,11 @@ export function battleReceipt(h: Hero, id: string, b: Match, now: number) {
   const won = b.winner === side,
     quit = b.forfeited === id || !!b.lost?.includes(id);
   const summary =
-    (b.war ? 'Giữ đèn' : 'Tranh đèn') +
+    (b.war ? 'Giữ đèn' : b.arena ? 'Võ Đài' + (b.even ? ' · Cân bằng' : '') : 'Tranh đèn') +
     ' · ' +
     (quit ? 'Rút lui' : b.winner === null ? 'Hòa' : won ? 'Thắng' : 'Thua') +
     ' · ' +
-    b.score[0] +
-    ' – ' +
-    b.score[1];
+    b.score.map((n) => n + (b.arena ? '%' : '')).join(' – ');
   book.protection = now + 15000;
   book.last.unshift({ id: b.id, opponent, ...(others.length && { others }), at: now, summary });
   book.last.length = Math.min(12, book.last.length);

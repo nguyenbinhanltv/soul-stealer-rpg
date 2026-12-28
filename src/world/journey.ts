@@ -40,6 +40,7 @@ export const features = [
   'formations',
   'classes',
   'stature',
+  'arena',
 ] as const;
 export type Feature = (typeof features)[number];
 /** 'arts' alone is all three of its parts, and one of the parts brings 'arts' with it. */
@@ -90,9 +91,10 @@ export function unlock(h: Hero, flags: Feature[], inherited: number) {
   if (j.active) j.merits ??= newMerits();
   syncBench(h);
   if (enabled(h, 'story')) j.heritage ??= newHeritage();
-  if (['guild', 'market', 'pvp', 'teaching'].some((f) => flags.includes(f as Feature))) h.journey!.friends ??= newFriends();
+  if (['guild', 'market', 'pvp', 'arena', 'teaching'].some((f) => flags.includes(f as Feature)))
+    h.journey!.friends ??= newFriends();
   if (enabled(h, 'teaching')) h.journey!.school ??= newSchool();
-  if (enabled(h, 'pvp')) h.journey!.record ??= newRecord();
+  if (enabled(h, 'pvp') || enabled(h, 'arena')) h.journey!.record ??= newRecord();
   if (enabled(h, 'market')) h.journey!.wallet ??= purse();
   if (enabled(h, 'runs')) h.journey!.runs ??= newRuns();
   if (enabled(h, 'auto')) h.journey!.hunt ??= newLog();

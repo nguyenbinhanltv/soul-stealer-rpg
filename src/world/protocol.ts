@@ -113,6 +113,8 @@ export type Member = Point & {
   goal: string;
   online?: boolean;
   boat?: ReturnType<typeof boarding>;
+  /** In the arena, so their place on the map is the one they will come back to. */
+  arena?: true;
   /** Calling and step, in words that compare between two ways of climbing. */
   craft?: string;
 };
@@ -156,6 +158,8 @@ export type Frame = {
   animals?: import('./animals').AnimalRow[];
   petHint?: string;
   walking?: string;
+  /** In the arena, waiting or fighting, and in no region. */
+  arena?: true;
   duel?: import('./versus').DuelView;
   challenge?: import('./versus').ChallengeView;
   lobby?: import('./runs').LobbyView;
@@ -209,6 +213,7 @@ export type Reply =
   | Frame
   | { op: 'welcome'; me: string; epoch: string; hero: Hero; receipt: string; at?: number }
   | { op: 'hall'; view: import('./community').HallView }
+  | { op: 'arena'; view: import('./versus').ArenaView }
   | { op: 'hero'; hero: Hero; message: string }
   | { op: 'notice'; message: string; refused?: true }
   | { op: 'saving'; active: boolean }

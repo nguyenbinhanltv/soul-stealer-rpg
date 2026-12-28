@@ -1,17 +1,31 @@
-import type { Family } from './build';
-import type { Calling } from './callings';
+import { resolveHero, type Family, type Hero } from './build';
+import { callingOf, craftsmen, type Calling } from './callings';
 import { frameData } from './moves';
 import { HZ } from './protocol';
 
-/** In a match only the calling counts, not what somebody has earned. What a blow takes and how far it reaches, how near the
- * enemy has to be to begin one by hand and by itself, from where on the second button can be used, what is left of the
- * walking speed while either is on its way, and what that button takes next to a swordsman's. The numbers were found by
- * letting the players of `tests/world/duels.ts` fight, until no calling came out ahead. */
-export const bouts = {
+type Row = Record<'power' | 'reach' | 'near' | 'auto' | 'far' | 'stride' | 'force', number>;
+/** In a war of the lamps only the calling counts, not what somebody has earned, and at the ring of Băng Hồ as long as the
+ * arena is closed. What a blow takes and how far it reaches, how near the enemy has to be to begin one by hand and by itself,
+ * from where on the second button can be used, what is left of the walking speed while either is on its way, and what that
+ * button takes next to a swordsman's. The numbers were found by letting the players of `tests/world/duels.ts` fight, until no
+ * calling came out ahead. */
+export const bouts: Record<Calling, Row> = {
   sword: { power: 11, reach: 3.1, near: 3.6, auto: 2.6, far: 11, stride: 0.35, force: 1 },
   fist: { power: 14, reach: 2.4, near: 2.9, auto: 2, far: 8, stride: 0.5, force: 1.08 },
   seal: { power: 9, reach: 4.5, near: 5, auto: 4, far: 7.5, stride: 0.35, force: 1 },
-} as const satisfies Record<Calling, object>;
+};
+/** The same in the arena, for a new fighter. There everybody brings what is their own on top of it, see `numbers`. */
+export const arena: Record<Calling, Row> = {
+  sword: { power: 11, reach: 3.1, near: 3.6, auto: 2.6, far: 11, stride: 0.35, force: 1 },
+  fist: { power: 14, reach: 2.4, near: 2.9, auto: 2, far: 8, stride: 0.5, force: 1.08 },
+  seal: { power: 9, reach: 4.5, near: 5, auto: 4, far: 7.5, stride: 0.35, force: 1 },
+};
+/** The health of a new fighter of any calling in the arena, and that of everybody where nothing earned counts. */
+export const vigor = { arena: 200, even: 300 } as const;
+/** What an engraving does in a match, where its number from the open world does not fit. Out there `wide` belongs to a third
+ * blow that sweeps, and here there is only the first one, so it is spread over all of them. `light` gives back so many ticks
+ * of the rest of a dash that has taken somebody out of a blow. What it costs in health is already in the fighter's own. */
+export const engraved = { wide: { reach: 1.03, power: 0.98 }, light: { refund: 9 } } as const;
 /** What a match does not take from moves.ts, in ticks and alike for all: a dash that is shorter and rests much longer, the rest
  * of the second button, and what is left of any blow once it has landed. */
 export const terms = {
@@ -26,3 +40,38 @@ export const settles = { fist: frameData.fist.rush.startup, seal: 26 } as const;
 /** Metres to either side of a rush and ahead of where it ends, a little more than anybody walks after it has settled. */
 export const lane = 1.6,
   palm = 2.7;
+
+/** Everything a match has to know about the strength of one fighter. */
+export type Numbers = Row & {
+  health: number;
+  /** Ticks after a blow has landed. A warning is never shorter than anybody else's. */
+  recovery: number;
+  refund: number;
+};
+/** What somebody has earned, as far as a match counts it. The realm is already in the first two. Animals, blessings and
+ * whatever is used up stay outside. */
+export type Own = { max: number; power: number; tempo: number; wide?: boolean; light?: boolean };
+export function own(h: Hero): Own {
+  const { max, power, tempo, gear } = resolveHero(h);
+  return { max, power, tempo, wide: gear.wide, light: gear.light };
+}
+/** What everybody of a calling fights with where nothing earned counts. */
+export const uniform = (calling: Calling): Numbers => ({ ...bouts[calling], health: vigor.even, recovery: terms.recovery, refund: 0 });
+/** What a fighter fights with in the arena. The server, the page and the players of `tests/world/duels.ts` all ask here.
+ * Without anything of their own it is a new fighter, which is also what `Cân bằng` gives to both. */
+export function numbers(calling: Calling, has: Own = { max: craftsmen[calling].health, power: 100, tempo: 100 }): Numbers {
+  const row = arena[calling],
+    share = has.power / 100;
+  return {
+    ...row,
+    health: Math.round((vigor.arena * has.max) / craftsmen[calling].health),
+    power: row.power * share * (has.wide ? engraved.wide.power : 1),
+    force: row.force * share,
+    reach: row.reach * (has.wide ? engraved.wide.reach : 1),
+    recovery: Math.round((terms.recovery * 100) / has.tempo),
+    refund: has.light ? engraved.light.refund : 0,
+  };
+}
+export const numbersOf = (h: Hero, even = false) => numbers(callingOf(h), even ? undefined : own(h));
+/** What the second button takes with this blade. */
+export const heavy = (n: Numbers, blade: Family) => grave[blade] * n.force;
