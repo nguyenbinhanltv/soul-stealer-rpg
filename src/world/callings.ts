@@ -113,10 +113,31 @@ function fresh(from: Shelf): Shelf {
     kits: from.kits?.map(() => ({ art: 'none', alternate: false })),
   };
 }
+/** A legacy save has only one trial. Keep that slot until another calling
+ * needs it, then swap by the art's owner, not the number of the set. */
+export function prepareTrial(h: Hero, replacing = false) {
+  const book = h.journey?.arts;
+  if (!book) return;
+  const now = callingOf(h), waiting = book.pausedTrials?.[now];
+  const classes = enabled(h, 'classes');
+  if (book.trial && (replacing || waiting || !classes)) {
+    const owner = classes || h.worn && h.worn !== 'sword' ? owners[book.trial.art] : now;
+    if (owner !== now) {
+      (book.pausedTrials ??= {})[owner] = book.trial;
+      delete book.trial;
+    }
+  }
+  if (waiting && book.pausedTrials) {
+    book.trial ??= waiting;
+    delete book.pausedTrials[now];
+    if (!Object.keys(book.pausedTrials).length) delete book.pausedTrials;
+  }
+}
 /** Brings out the sets of the calling in use and puts the others away. Running it again changes nothing. */
 export function wear(h: Hero) {
   const now = callingOf(h),
     worn = h.worn ?? 'sword';
+  prepareTrial(h);
   if (now === worn) return;
   const old = shelve(h),
     { [now]: next = fresh(old), ...rest } = h.shelves ?? {};

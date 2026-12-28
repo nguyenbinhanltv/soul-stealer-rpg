@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest';
-import { closed, equippedArt, walkArt, wantsShown, type Art } from '../../src/world/arts';
+import { randomUUID } from 'node:crypto';
+import { isolated } from './isolated';
+import { closed, equippedArt, tried, walkArt, wantsShown, type Art } from '../../src/world/arts';
 import { freshHero, type Hero } from '../../src/world/build';
-import { craftsmen, moves, wear, type Calling } from '../../src/world/callings';
+import { changeCalling, craftsmen, moves, wear, type Calling } from '../../src/world/callings';
 import { features, unlock } from '../../src/world/journey';
 import { HZ, key, neutral } from '../../src/world/protocol';
 import { camps, distance, offset, places, pt, toward, type Point } from '../../src/world/shore';
@@ -28,6 +30,109 @@ function master(calling: Calling, change: (h: Hero) => void = () => {}) {
   change(h);
   return h;
 }
+const day = 86400000;
+type TestStore = Parameters<Parameters<typeof isolated>[0]>[0];
+async function pupilInStore(current: TestStore, calling: Calling) {
+  const token = await current().create('Bạch', '', calling);
+  const { id } = await current().lookup(token);
+  const read = async () => (await current().lookup(token)).hero;
+  const command = async (op: string, apply: (h: Hero) => string) =>
+    current().command(id, randomUUID(), op, (await read()).version, apply);
+  await command('seed', (h) => {
+    Object.assign(h, master(calling), { version: h.version });
+    h.quests.push('test-slash');
+    return '';
+  });
+  const act = (op: string) => command('path:art:' + op, (h) => walkArt(h, { ...places.forge, area: 'shore' }, op));
+  const change = (to: Calling, days: number) =>
+    command('path:class:' + to, (h) => changeCalling(h, to, days * day));
+  return { id, command, read, act, change };
+}
+
+it.skipIf(!process.env.WORLD_TEST_DB)('credits the vow only to the calling that can bind it, across reconnect and replay', () =>
+  isolated(async (current, reopen) => {
+    const { id, read, act, change } = await pupilInStore(current, 'sword');
+    await act('vow:slash');
+    await change('fist', 1);
+    const kill = (source: string) => current().persist(
+      [{ grants: { [id]: { kind: 'mob', family: 'slash', source } } }], 1, []);
+    await kill('fist');
+    await reopen();
+    await kill('fist');
+    const h = await read();
+    expect(h.mastery.slash).toBe(1);
+    expect(h.journey!.arts!.met).toBe(false);
+    await change('sword', 32);
+    await expect(act('bind:slash')).rejects.toThrow('chuyến săn');
+    await kill('sword');
+    await reopen();
+    await act('bind:slash');
+    expect((await read()).journey!.arts!.bonds).toEqual(['slash']);
+  }),
+);
+it.skipIf(!process.env.WORLD_TEST_DB)('keeps independent trials on the same numbered set of two callings', () =>
+  isolated(async (current, reopen) => {
+    const { command, read, act, change } = await pupilInStore(current, 'fist');
+    await act('set:body:0');
+    expect(tried(await read())).toBe('body');
+    await change('seal', 1);
+    expect(tried(await read())).toBeUndefined();
+    await command('learn', (h) => {
+      h.mastery.slash = 240;
+      return '';
+    });
+    await act('set:ward:0');
+    expect(tried(await read())).toBe('ward');
+    await change('fist', 32);
+    await reopen();
+    expect(tried(await read())).toBe('body');
+    await act('set:none:0');
+    await change('seal', 63);
+    await reopen();
+    expect(tried(await read())).toBe('ward');
+    await change('fist', 94);
+    expect(tried(await read())).toBeUndefined();
+  }),
+);
+
+it('keeps a legacy trial, a second trial and a saved bond through class and realm toggles', () => {
+  const h = master('fist');
+  const book = h.journey!.arts!;
+  // A save predating the per-calling slots has just the active trial.
+  book.trial = { art: 'body', set: 0 };
+  const equip = (calling: Calling) => {
+    h.calling = calling;
+    unlock(h, [...features], h.xp);
+    h.mastery.slash = 240;
+  };
+  const at = { ...places.forge, area: 'shore' as const };
+  equip('seal');
+  expect(tried(h)).toBeUndefined();
+  walkArt(h, at, 'set:ward:0');
+  expect(tried(h)).toBe('ward');
+  equip('sword');
+  h.quests.push('test-slash');
+  book.bonds = ['slash'];
+  book.kits[0].bond = 'slash';
+  walkArt(h, at, 'set:breath:0');
+  expect(equippedArt(h)?.art).toBe('breath');
+  equip('fist');
+  expect(tried(h)).toBe('body');
+  unlock(h, [], h.xp);
+  unlock(h, [], h.xp);
+  equip('seal');
+  expect(tried(h)).toBe('ward');
+  unlock(h, features.filter((f) => f !== 'classes'), h.xp);
+  expect(tried(h)).toBeUndefined();
+  expect(equippedArt(h)?.art).toBe('breath');
+  equip('fist');
+  expect(tried(h)).toBe('body');
+  equip('seal');
+  expect(tried(h)).toBe('ward');
+  equip('sword');
+  expect(equippedArt(h)?.art).toBe('breath');
+});
+
 const entry = (choice: string, h: Hero) => (sceneFor(choice) ?? depthFor(choice, h))!;
 const enter = (calling: Calling, choice: string, start = 600) =>
   entry(choice, master(calling)).open({ id: 'u', name: 'Bạch', latency: 0, auto: false, calling }, start);

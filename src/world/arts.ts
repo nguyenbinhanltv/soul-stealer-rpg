@@ -1,6 +1,6 @@
 import type { Hero, Family, Reward } from './build';
 import type { Site } from './journey';
-import { foreign } from './callings';
+import { foreign, prepareTrial, type Calling } from './callings';
 import { profile } from './progression';
 import { requireRule } from './rules';
 import { marks, distance, places, type Point } from './shore';
@@ -177,6 +177,8 @@ export type Arts = {
   lanterns?: Partial<Record<Loadout['art'], Walk>>;
   /** An art worn in one set to be tried on the road. It is not saved into that set yet. */
   trial?: { art: Art; set: number };
+  /** The active trial keeps its old save format. Inactive callings may have one each. */
+  pausedTrials?: Partial<Record<Calling, { art: Art; set: number }>>;
   /** The arts used on the road at least once. Missing for whoever learnt before that was asked for. */
   used?: Art[];
   /** The ferryman has been helped and is away with his boat until the next hunt. */
@@ -269,7 +271,7 @@ export function equippedArt(h: Hero): Loadout | undefined {
 export function artLoot(h: Hero, r: Reward) {
   const b = h.journey?.arts;
   if (!b || r.kind === 'late' || r.kind === 'lesson') return;
-  if (b.vow && r.family === b.vow) b.met = true;
+  if (b.vow && r.family === b.vow && !denied(h, 'breath')) b.met = true;
   delete b.parted;
   if (!r.study || tier(h) < 5) return;
   const id = r.study.camp + '/' + r.study.art,
@@ -466,6 +468,7 @@ export function walkArt(h: Hero, p: Site, arg: string): string {
     requireRule(!unmet, unmet ?? '');
     if (!proven(b, a)) {
       requireRule(!alternate && tried(h) !== a, 'Dùng ' + titles[a] + ' một lần ngoài đường rồi về lưu');
+      prepareTrial(h, true);
       b.trial = { art: a, set: h.active };
       return 'Mang ' + titles[a] + ' đi thử · Bộ ' + (h.active + 1);
     }
