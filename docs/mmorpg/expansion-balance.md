@@ -99,9 +99,11 @@ Tự săn trọn buổi vẫn cần có lúc người chơi tự qua bài và ch
 
 Lấy giá tro mỗi bước bằng 12 lần số tinh thạch. Mỗi mức vũ khí tăng 0,5% lực PvE, bùa tăng 1% HP tối đa từ chỉ số nền của bộ trước cường hóa. Tính trên nền một lần rồi làm tròn ở đầu ra theo luật chiến đấu hiện có. Trần +9 lần lượt là 4,5% và 9%. Không cộng thêm hệ số theo phẩm. Giữ nguyên lực cơ bản của Nhật kiếm, tốc của Vũ kiếm, Bùa lửa, Ngọc trai và tương tác bộ. Hiệu ứng tạm không trở thành nền cho lần tính sau. Khi giảm HP tối đa, chặn HP hiện còn ở trần mới. Không hồi máu bằng đổi bộ.
 
-**Ngưỡng cân bằng.** Cùng người, cùng bộ gốc và tuyến, nâng từ +0 lên +9 cả hai món đặt mục tiêu giảm thời gian hạ quái thường tối đa 12%, thời gian hạ boss tối đa 10%. Không áp hệ số này trong PvP. Lệch ngưỡng thì giảm hệ số hoặc sửa đặc tính tương tác trước khi tăng HP toàn bản đồ. Mỗi đặc tính có đánh đổi và nhóm loại trừ. Thử miễn phí ở hình nhân. Lần khắc đầu trên mỗi ô của một món đi kèm mốc, không tốn gì. Mỗi lần khắc lại sau đó tốn một bản khắc, hoặc 30 tro nếu không có bản khắc. Bỏ nét miễn phí. Chuyển giữa hai phương án đã lưu ở Linh miễn phí tại lò.
+**Ngưỡng cân bằng.** Cùng người, cùng bộ gốc và tuyến, nâng từ +0 lên +9 cả hai món đặt mục tiêu giảm thời gian hạ quái thường tối đa 12%, thời gian hạ boss tối đa 10%. Không áp hệ số này trong PvP. Lệch ngưỡng thì giảm hệ số hoặc sửa đặc tính tương tác trước khi tăng HP toàn bản đồ. Mỗi đặc tính có đánh đổi và nhóm loại trừ. Nét chưa khắc trên món đang đeo từ +3 được thử miễn phí 30 giây ở hình nhân, không lưu gì và dừng khi vào giao tranh, đổi bộ hoặc rời chỗ. Lần khắc đầu trên mỗi ô của một món đi kèm mốc, không tốn gì. Mỗi lần khắc lại sau đó tốn một bản khắc, hoặc 30 tro nếu không có bản khắc. Bỏ nét miễn phí. Chuyển giữa hai phương án đã lưu ở Linh miễn phí tại lò.
 
 **Tận dụng đồ cũ.** Bộ cơ bản cũ vẫn giữ đủ chỉ số ở +0. Món phụ cùng loại cần ba phôi và 90 tro sau khi sở hữu công thức. Tháo đồ dự phòng trả một phôi khóa nếu đã dùng ít nhất ba phôi, không trả nguyên liệu cao cấp. Đổi 10 tinh thạch dư lấy một phôi khóa sau khi đã có một món +9. Hiển thị cảnh báo chi phí cơ hội, không tự đổi. Không có vòng tháo rồi rèn tạo lãi hoặc cho điểm nghề vượt nguyên liệu đã thực tiêu.
+
+**Đồ bày và khuôn vân.** Bày yên thêu, chuông gió, khung đèn hoặc khuôn Huyền dùng hết đúng một sản phẩm, lấy phần khóa trước. Cất đi rồi bày lại không tốn gì. Khuôn vân thứ hai của chương V giá 120 tro, trả một lần. Cả hai chỉ đổi vẻ ngoài, không cộng chỉ số.
 
 ### Kiểm tra có đủ tiền ngay tại mốc
 
