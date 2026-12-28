@@ -27,8 +27,9 @@ export function memoryNote(level: QualityLevel, total: number): string {
 }
 
 type Kind = Exclude<keyof MemoryReport, 'total'>;
-/** `parts` are the faces and levels of a texture that was given picture by picture. */
-type Held = { kind: Kind; bytes: number; parts?: Map<string, number> };
+type Sums = Record<Kind, number>;
+/** `sums` is where it was counted, and `parts` are the faces and levels of a texture that was given picture by picture. */
+type Held = { kind: Kind; bytes: number; readonly sums: Sums; parts?: Map<string, number> };
 type Context = WebGL2RenderingContext;
 
 /** Bytes of a pixel, by the number of the format in WebGL. All others take four, as most do. */
@@ -56,11 +57,16 @@ export function textureBytes(format: number, width: number, height: number, laye
   return pixels * layers * (PIXEL[format] ?? 4);
 }
 
+function count(held: Held, bytes: number): void {
+  held.sums[held.kind] += bytes - held.bytes;
+  held.bytes = bytes;
+}
+
 export class GpuMemory {
-  private readonly sums: Record<Kind, number> = { textures: 0, targets: 0, geometry: 0 };
+  private sums: Sums = { textures: 0, targets: 0, geometry: 0 };
   private held = new WeakMap<object, Held>();
   /** three lets go of nothing without saying so, but whatever else does is not to count for ever. */
-  private readonly lost = new FinalizationRegistry<Held>((held) => this.count(held, 0));
+  private readonly lost = new FinalizationRegistry<Held>((held) => count(held, 0));
   private readonly contexts = new Set<Context>();
 
   /** Takes a context, or the prototype of all that are still to come, before anything is asked of it. */
@@ -98,7 +104,7 @@ export class GpuMemory {
     after('generateMipmap', (gl, [point]) => {
       const parts = this.held.get(this.texture(gl, point) ?? this)?.parts;
       // The copies of a picture take a third of its own size. Where the levels were asked for at once they already count.
-      if (parts) for (const [key, bytes] of [...parts]) if (key.endsWith('/0')) this.part(gl, Number(key.split('/')[0]), 1, bytes / 3);
+      if (parts) for (const [key, bytes] of [...parts]) if (key.endsWith('/0')) this.part(gl, Number(key.split('/')[0]), 1, Math.round(bytes / 3));
     });
 
     after('renderbufferStorage', (gl, [, format, width, height]) =>
@@ -123,10 +129,10 @@ export class GpuMemory {
     return { textures, targets, geometry, total: textures + targets + geometry };
   }
 
-  /** With the context goes all that it held. */
+  /** With the context goes all that it held. The browser may collect it much later: that is taken off the old sums. */
   onContextLost(): void {
     this.held = new WeakMap();
-    this.sums.textures = this.sums.targets = this.sums.geometry = 0;
+    this.sums = { textures: 0, targets: 0, geometry: 0 };
   }
 
   private texture(gl: Context, point: number): object | null {
@@ -136,21 +142,15 @@ export class GpuMemory {
     );
   }
 
-  private count(held: Held, bytes: number): void {
-    // Whatever was lost with its context is no longer in the sum.
-    this.sums[held.kind] = Math.max(0, this.sums[held.kind] + bytes - held.bytes);
-    held.bytes = bytes;
-  }
-
   private hold(gl: Context, what: object | null, kind: Kind, bytes: number): Held | undefined {
     if (!what) return;
     this.contexts.add(gl);
     let held = this.held.get(what);
     if (!held) {
-      this.held.set(what, (held = { kind, bytes: 0 }));
+      this.held.set(what, (held = { kind, bytes: 0, sums: this.sums }));
       this.lost.register(what, held, what);
     }
-    this.count(held, bytes);
+    count(held, bytes);
     return held;
   }
 
@@ -166,15 +166,15 @@ export class GpuMemory {
     const held = texture && this.held.get(texture);
     if (!held || held.kind === 'targets') return;
     const { bytes } = held;
-    this.count(held, 0);
+    count(held, 0);
     held.kind = 'targets';
-    this.count(held, bytes);
+    count(held, bytes);
   }
 
   private drop(what: object): void {
     const held = this.held.get(what);
     if (!held) return;
-    this.count(held, 0);
+    count(held, 0);
     this.held.delete(what);
     this.lost.unregister(what);
   }

@@ -1,5 +1,5 @@
 /** The estimate adds up what a page asks the graphics card for. */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GpuMemory, MEMORY_BUDGET, memoryNote, textureBytes } from '../src/render/gpuMemory';
 
 const RGBA8 = 0x8058,
@@ -39,6 +39,29 @@ function card() {
   };
   return { gl: gl as unknown as WebGL2RenderingContext, bind, memory, sums };
 }
+
+/** Lets a test say when the browser collects what nobody deleted. */
+function collector() {
+  const watched = new Map<object, () => void>();
+  vi.stubGlobal(
+    'FinalizationRegistry',
+    class {
+      constructor(private readonly gone: (held: unknown) => void) {}
+      register(what: object, held: unknown) {
+        watched.set(what, () => this.gone(held));
+      }
+      unregister(what: object) {
+        return watched.delete(what);
+      }
+    },
+  );
+  return (what: object) => {
+    watched.get(what)?.();
+    watched.delete(what);
+  };
+}
+
+afterEach(() => void vi.unstubAllGlobals());
 
 describe('GPU memory', () => {
   it('counts a buffer by its data or its size, once however often it is filled, until it is deleted', () => {
@@ -110,6 +133,27 @@ describe('GPU memory', () => {
     gl.bufferData(gl.ARRAY_BUFFER, 100, 0);
     gl.deleteBuffer(old);
     expect(sums().geometry).toBe(100);
+  });
+
+  it('forgets what the browser collects, but takes nothing from a new context for what the old one held', () => {
+    const collect = collector();
+    const { gl, bind, memory, sums } = card();
+    const fill = (bytes: number) => {
+      const buffer = bind(gl.ARRAY_BUFFER_BINDING);
+      gl.bufferData(gl.ARRAY_BUFFER, bytes, 0);
+      return buffer;
+    };
+    const [first, second, deleted] = [fill(500), fill(300), fill(70)];
+    gl.deleteBuffer(deleted);
+    collect(deleted);
+    collect(first);
+    expect(sums().geometry).toBe(300);
+    memory.onContextLost();
+    const fresh = fill(900);
+    collect(second);
+    expect(sums().geometry).toBe(900);
+    collect(fresh);
+    expect(sums().geometry).toBe(0);
   });
 
   it('puts what is held next to the budget of the level, and says how much is too much', () => {
