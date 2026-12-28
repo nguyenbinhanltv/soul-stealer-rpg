@@ -8,7 +8,7 @@ import type { Page } from './WorldAdventure';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { previewCraft, gearCost, losses } from '../world/compare';
+import { figure, previewCraft, gearCost, losses } from '../world/compare';
 import { Confirm } from './parts/Confirm';
 import { WorldCompare } from './WorldCompare';
 import { Mark } from './parts/Mark';
@@ -396,6 +396,7 @@ function Comparison({ hero, item }: { hero: Hero; item: Equipment }) {
   ];
   const sets = { '': 'Chưa cộng hưởng', Dawn: 'Bình Minh', Mist: 'Sương Mai' };
   const format = (n: number) => +n.toFixed(2);
+  const told = (n: number) => (worth ? figure(n) : format(n));
   return (
     <div className="hub-compare">
       <p>
@@ -417,13 +418,13 @@ function Comparison({ hero, item }: { hero: Hero; item: Equipment }) {
             return (
               <tr key={label}>
                 <th scope="row">{label}</th>
-                <td>{format(now)}</td>
+                <td>{told(now)}</td>
                 <td>
                   <Mark of="next" />
                 </td>
-                <td>{format(then)}</td>
+                <td>{told(then)}</td>
                 <td data-gain={delta ? delta > 0 : undefined}>
-                  {delta > 0 ? '+' + delta : delta < 0 ? '−' + Math.abs(delta) : '—'}
+                  {delta > 0 ? '+' + told(delta) : delta < 0 ? '−' + told(Math.abs(delta)) : '—'}
                 </td>
               </tr>
             );

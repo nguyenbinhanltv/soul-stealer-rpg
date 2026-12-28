@@ -332,7 +332,7 @@ it('compares gear by Lực chiến and names what is lost', () => {
         createElement(Forge, { hero, frame, self: places.forge, send() {}, open() {}, tab: 'Trang bị', setTab() {} } as never),
       ),
     );
-  expect(table(h)).toContain('Lực chiến|' + a + '|' + b + '|−' + (a - b));
+  expect(table(h)).toContain('Lực chiến|' + number(a) + '|' + number(b) + '|−' + number(a - b));
   expect(table(h)).toContain('Mất ' + less + ' lực · bộ Bình Minh');
   unlock(h, before, 0);
   expect(table(h)).toContain('|HP tối đa|');
