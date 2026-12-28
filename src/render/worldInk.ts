@@ -10,8 +10,10 @@ import { Inks, newPrint } from './vfx/inks';
 import { STROKE, Strokes } from './vfx/strokes';
 import type { PondContext } from './world/water';
 
+/** What a rival does is hot. What lands on one is the end of a blow from the own side, and as cold as that. */
 export function inkFor(e: Effect) {
-  if (e.hostile || e.hurt || e.type === 'bolt') return HOSTILE_COLOR;
+  const theirs = e.hostile ? e.type !== 'hit' && e.type !== 'fall' : e.hurt || e.type === 'bolt';
+  if (theirs) return HOSTILE_COLOR;
   return e.family ? FAMILY_COLORS[e.family] : e.type === 'hit' ? SLASH_COLOR : SOUL_COLOR;
 }
 

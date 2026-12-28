@@ -166,7 +166,7 @@ export class WorldEffects {
         if (e.form === 'wide') Object.assign(arc, { roll: -0.03, from: -1.62, to: 3.95 });
         arc.at.set(e.x, 1.08, e.z);
         arc.facing = toward(e, e.to);
-        arc.tint.copy(this.mode ? inkFor(e) : COLORS.soul);
+        arc.tint.copy(this.mode || e.hostile ? inkFor(e) : COLORS.soul);
         arc.power *= visibility * (d < 0.85 ? 1 : close ? 0.62 : 0.35) * (0.55 + 0.45 * this.light.flash);
       }
       // It is the trace of a blade. Fists and brushes have a finish of their own.
@@ -190,7 +190,7 @@ export class WorldEffects {
         const parry = e.type === 'parry',
           gone = e.type === 'death',
           hit = e.type === 'hit';
-        const tint = this.mode ? inkFor(e) : hit ? (e.hurt ? COLORS.hostile : COLORS.slash) : COLORS.soul;
+        const tint = this.mode || e.hostile ? inkFor(e) : hit ? (e.hurt ? COLORS.hostile : COLORS.slash) : COLORS.soul;
         if (this.light.flash) {
           const light = this.lights.add(
             parry && !e.by ? 'star' : 'halo',
@@ -244,7 +244,7 @@ export class WorldEffects {
       dz = end.z - e.z,
       span = Math.max(0.1, Math.hypot(dx, dz));
     const soul = e.type === 'soul',
-      tint = this.mode ? inkFor(e) : e.type === 'bolt' ? COLORS.hostile : COLORS.soul;
+      tint = this.mode || e.hostile ? inkFor(e) : e.type === 'bolt' ? COLORS.hostile : COLORS.soul;
     const at = this.rung,
       curve = soul ? 1.1 : 0.4;
     const side = f.sway * Math.min(1, span * 0.42);
