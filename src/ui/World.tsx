@@ -940,7 +940,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
                         />
                         <span>
                           {frame.areaPreview
-                            ? <>{frame.souls} hồn{frame.souls < 48 && <> <Mark of="next" says="tới" /> {nextSoul(frame.souls)}</>}</>
+                            ? frame.souls + ' hồn' + (frame.souls < 48 ? ' → ' + nextSoul(frame.souls) : '')
                             : <>{frame.souls} {frame.souls < 48 && '/ ' + (Math.floor(frame.souls / 12) + 1) * 12} hồn</>}
                         </span>
                         <span />

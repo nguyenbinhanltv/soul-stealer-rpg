@@ -2,7 +2,6 @@ import { gateAdvice, gateReport, layerName, outsideCall } from '../world/gate';
 import { distance, places, toward, type Point } from '../world/shore';
 import type { GateInfo } from '../world/protocol';
 import { Meter } from './parts/Meter';
-import { Mark } from './parts/Mark';
 
 export function WorldGate({ gate: g, self, v, unit, breaker }: {
   gate: GateInfo;
@@ -24,13 +23,13 @@ export function WorldGate({ gate: g, self, v, unit, breaker }: {
       {fight && (
         <div className="boss__health">
           <Meter label="Quỷ Môn" className="meter--boss" value={g.hp / g.max} text={String(g.hp)} trail />
-          <span aria-hidden="true">{[1,2,3].map(i => <i key={i}><Mark of={i <= g.layer ? 'full' : 'hollow'} /></i>)}</span>
+          <span aria-hidden="true">{[1,2,3].map(i => <i key={i}>{i <= g.layer ? '◆' : '◇'}</i>)}</span>
         </div>
       )}
       <p className="boss__line">
         {done ? gateReport(g, unit) : fight ? (
           <>
-            {g.left}s · {g.open ? 'Mở' : 'Khóa ' + g.cracks + '/4'} · {g.creditLeft === 0 ? 'Hết hạn ' : g.recorded ? <><Mark of="done" says="Đã ghi" /> </> : 'Công '}
+            {g.left}s · {g.open ? 'Mở' : 'Khóa ' + g.cracks + '/4'} · {g.creditLeft === 0 ? 'Hết hạn ' : g.recorded ? '✓ ' : 'Công '}
             {Math.min(g.credit,3)}/3
             <br />{v(gateAdvice(g, breaker))}
           </>
@@ -39,7 +38,7 @@ export function WorldGate({ gate: g, self, v, unit, breaker }: {
             {g.phase === 'calling' ? 'Tập hợp' : 'Đã mở'} · {g.left}s
             {d > 22 && (
               <span className="world-gate__walk">
-                <i style={{transform:'rotate(' + (-toward(self,places.gate)+Math.PI) + 'rad)'}}><Mark of="up" /></i>
+                <i style={{transform:'rotate(' + (-toward(self,places.gate)+Math.PI) + 'rad)'}}>↑</i>
                 Đi bộ {Math.ceil(d)} m
               </span>
             )}

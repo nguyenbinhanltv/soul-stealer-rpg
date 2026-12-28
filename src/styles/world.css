@@ -199,10 +199,6 @@
 }
 
 /* Keep both loadouts readable when the scroll area narrows, even with large captions. */
-.world-compare p,
-.world-watch [role='status'] {
-  font-family: 'Hon Kiem Text', 'Hon Kiem Compass', system-ui, sans-serif;
-}
 .world-compare {
   container-type: inline-size;
   padding-block: 10px;

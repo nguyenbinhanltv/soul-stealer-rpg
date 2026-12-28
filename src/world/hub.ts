@@ -10,7 +10,7 @@ export function memberState(m: Member, area: Area, self: Point) {
   const danger = ratio < 0.3;
   const place = m.area !== area ? (m.area === 'lake' ? 'Hồ' : 'Bến') : distance(m, self) > 23 ? 'Xa' : '';
   return {
-    sign: danger ? '!' : undefined, danger, ratio,
+    sign: danger ? '!' : '◇', danger, ratio,
     detail: (place ? place + ' · ' : '') + Math.ceil(100 * ratio) + '%',
   };
 }

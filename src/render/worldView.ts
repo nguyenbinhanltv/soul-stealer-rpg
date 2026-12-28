@@ -499,10 +499,10 @@ export class WorldView {
     if (this.flashes.length > 24) this.flashes.splice(0, this.flashes.length - 24);
     return frame.events;
   }
-  private text(text: string, x: number, y: number, color: string, size = 13, bearing = false) {
+  private text(text: string, x: number, y: number, color: string, size = 13) {
     const g = this.g;
     if (x < 0 || x > this.w || y < 0 || y > this.h) return;
-    g.font = '500 ' + size + 'px "Hon Kiem Text",' + (bearing ? '"Hon Kiem Compass",' : '') + 'sans-serif';
+    g.font = '500 ' + size + 'px "Hon Kiem Text",sans-serif';
     g.textAlign = 'center';
     g.strokeStyle = 'rgba(10,13,21,.75)';
     g.lineWidth = 3;
@@ -876,7 +876,7 @@ export class WorldView {
         for (const k of [1, 0.8, 0.6, 0.4]) {
           const left = cx + k * (edge.x - cx), top = cy + k * (edge.y - cy);
           if (!this.placeLabel(left, top, 86, 21)) continue;
-          this.text(label, left, top, color, 17, true);
+          this.text(label, left, top, color, 17);
           break;
         }
         break;
