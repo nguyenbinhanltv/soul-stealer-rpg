@@ -2,8 +2,16 @@
  * two kills and the first ones is skipped: the new fighter is given its tu vi in the moment it is saved. */
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
+import { createServer } from 'vite';
 import { launch } from './world-browser.mjs';
 import { until } from './world-fixture.mjs';
+const loader = await createServer({
+  configFile: false,
+  server: { middlewareMode: true, watch: null, hmr: false },
+  optimizeDeps: { noDiscovery: true },
+});
+const { routeTo } = await loader.ssrLoadModule('/src/world/navigation.ts');
+await loader.close();
 const f = await launch({ features: 'all' });
 const seats = [
   { name: 'Lâm Bàn', width: 1280, height: 720, touch: false, xp: 11998, spot: { x: -20, z: 40 } },
@@ -84,23 +92,51 @@ async function walk({ name, width, height, touch, xp, spot }) {
   await p.shot('calling-won-' + tag);
   // Away from the camp, then by the map to the dummy.
   const go = async (label, id, range) => {
-    await until(async () => {
-      const a = foe();
-      if (p.frame.combat) await steer(a ? { x: 2 * p.self.x - a.x, z: 2 * p.self.z - a.z } : undefined);
-      return !p.frame.combat;
-    }, 'No way out of the fight', 20000);
+    await until(
+      async () => {
+        const a = foe();
+        if (p.frame.combat) await steer(a ? { x: 2 * p.self.x - a.x, z: 2 * p.self.z - a.z } : undefined);
+        return !p.frame.combat;
+      },
+      'No way out of the fight',
+      20000,
+    );
     await steer();
-    for (let i = 0; i < 4 && (await page.locator('.world-panel').count()); i++) (await page.keyboard.press('Escape'), await wait(220));
+    for (let i = 0; i < 4 && (await page.locator('.world-panel').count()); i++)
+      (await page.keyboard.press('Escape'), await wait(220));
     await page.keyboard.press('Tab').catch(() => {});
-    if (!(await page.locator('.world-atlas__goal').count())) await page.locator('.quick').getByRole('button', { name: 'Bản đồ' }).click();
+    if (!(await page.locator('.world-atlas__goal').count()))
+      await page.locator('.quick').getByRole('button', { name: 'Bản đồ' }).click();
     const row = page.getByRole('button', { name: new RegExp('^' + label + ' · [0-9]+ m') });
     await row.click();
     await wait(250);
-    if (!(await page.locator('.world-atlas__goal').isVisible().catch(() => false)))
+    if (
+      !(await page
+        .locator('.world-atlas__goal')
+        .isVisible()
+        .catch(() => false))
+    )
       await page.locator('.quick').getByRole('button', { name: 'Bản đồ' }).click();
-    await button('Đi tới ' + label).click();
-    await until(() => p.frame.walking === id, 'Did not set out to ' + label);
-    await until(() => !p.frame.walking, 'Did not arrive at ' + label, 30000);
+    if (p.hero.journey.features.includes('routes')) {
+      await button('Đi tới ' + label).click();
+      await until(() => p.frame.walking === id, 'Did not set out to ' + label);
+      await until(() => !p.frame.walking, 'Did not arrive at ' + label, 30000);
+    } else {
+      // Without the walk that the map offers, he follows the pin himself.
+      for (let i = 0; i < 4 && (await page.locator('.world-panel').count()); i++)
+        (await page.keyboard.press('Escape'), await wait(220));
+      await until(
+        async () => {
+          const left = Math.hypot(range[0] - p.self.x, range[1] - p.self.z);
+          const [next] = routeTo(p.self, id, p.frame).filter((q) => Math.hypot(q.x - p.self.x, q.z - p.self.z) > 0.8);
+          await steer(left > 2 ? next : undefined);
+          return left <= 2;
+        },
+        'Did not walk to ' + label,
+        40000,
+      );
+      await steer();
+    }
     assert(Math.hypot(p.self.x - range[0], p.self.z - range[1]) < 3, 'Stopped short of ' + label);
   };
   await go('Hình nhân', 'dummy', [7, 74]);
@@ -116,12 +152,26 @@ async function walk({ name, width, height, touch, xp, spot }) {
   await page.locator('.world-panel').getByRole('button', { name: 'Phá cảnh', exact: true }).click();
   await button('Xác nhận').click();
   await until(() => p.hero.journey.book.passed === 1, 'The door stayed closed');
-  for (let i = 0; i < 4 && (await page.locator('.world-panel').count()); i++) (await page.keyboard.press('Escape'), await wait(200));
+  for (let i = 0; i < 4 && (await page.locator('.world-panel').count()); i++)
+    (await page.keyboard.press('Escape'), await wait(200));
   await p.shot('calling-door-' + tag);
   assert.match(await page.locator('.rank__meaning').innerText(), /Nội Kình/);
   const { rows } = await f.db.connection.query(`SELECT hero FROM world_character WHERE hero->>'name'=$1`, [name]);
   assert.equal(rows.length, 1);
   assert.deepEqual([rows[0].hero.calling, rows[0].hero.journey.book.passed], ['fist', 1]);
+  // Second thoughts, at the same stone. From 480 on the next change has to wait.
+  await page.locator('.rank__name').click();
+  const exact = (name) => page.locator('.world-panel').getByRole('button', { name, exact: true });
+  await exact('Lớp').click();
+  await exact('Trận sư').click();
+  await p.shot('calling-change-' + tag);
+  await button('Làm Trận sư').click();
+  await button('Xác nhận').click();
+  await until(() => p.hero.calling === 'seal' && p.self.calling === 'seal', 'The calling did not change');
+  await page.getByText('Đổi lớp được sau 30 ngày.').waitFor();
+  assert.equal(p.hero.shelves.fist.presets.length, 3);
+  assert(p.hero.xp >= 12000 && p.hero.journey.book.passed === 1, 'The change cost something that is shared');
+  await p.shot('calling-changed-' + tag);
 }
 try {
   for (const calling of ['toString', '', null, {}])
