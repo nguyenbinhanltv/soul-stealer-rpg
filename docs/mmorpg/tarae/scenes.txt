@@ -1,0 +1,46 @@
+# tên | bắt đầu | số giây | khung mỗi giây | cần nhìn gì
+# Va chạm và animation
+hit-slash-peak | 9:36.40 | 0.27 | 60 | Vệt chém to nhất ngay khung đầu, mất sau 3–5 khung
+hit-slash-long | 0:06.30 | 0.34 | 60 | Vệt chém thường của kiếm sĩ
+hit-first-punch | 37:43.40 | 0.54 | 30 | Lấy đà 8 khung, giữ dáng 10–12 khung thay cho dừng hình
+hit-six-sparks | 47:28.50 | 0.40 | 30 | Mỗi thân trúng đòn có tia lửa riêng
+hit-rhythm | 9:11.30 | 1.30 | 12 | Sáu nhát của chiêu cuối, nhanh dần
+hit-echo | 9:57.80 | 0.80 | 20 | Nhát vọng nổ sau khi người đã rời chỗ
+hit-wind-up-heavy | 45:18.00 | 0.54 | 30 | Lấy đà dài theo sức nặng, chớp trắng 3–4 khung
+hit-ultimate | 39:37.60 | 0.60 | 20 | Chiêu cuối của Đấu Quỷ
+dodge-refund | 45:03.60 | 0.80 | 20 | Né hoàn hảo: chữ, chậm lại, trả nửa đốt thể lực
+# Lớp và tài nguyên
+class-samurai-loop | 9:56.50 | 3.00 | 4 | Vòng vào, chém, lùi, phóng
+class-fengshui-spread | 20:07.00 | 2.00 | 6 | Đặt vùng trước rồi bắn xuyên qua
+class-fengshui-lantern | 20:10.50 | 3.00 | 4 | Đèn rơi để nhặt lại tài nguyên
+class-gapsa-reload | 28:50.70 | 6.00 | 2 | Nạp từng viên khi ngừng bắn
+class-tugwi-fill | 37:43.60 | 1.50 | 8 | Ba đấm nạp đầy khí
+ready-forgotten | 2:26.00 | 4.00 | 3 | Chiêu cuối đầy sẵn mà bị bỏ quên
+# Quái và cảnh báo
+foe-sizes | 28:31.00 | 2.00 | 4 | Ba cỡ quái trong cùng một khung
+foe-ambush | 26:51.30 | 1.60 | 8 | Quái chui lên sau lưng khi đã chạm trán
+warn-same-shape | 33:56.30 | 1.80 | 7 | Vùng báo và vùng trúng cùng một hình
+warn-second-beat | 18:31.40 | 0.80 | 20 | Vòng sóng thứ hai không báo riêng
+warn-second-beat-2 | 45:21.00 | 0.80 | 20 | Vẫn lỗi đó ở lượt Đấu Quỷ
+warn-tongue | 30:57.90 | 0.80 | 20 | Lưỡi cóc dùng chung dấu với cú nhảy
+warn-off-screen | 10:25.00 | 6.00 | 2 | Đòn chết người bắt đầu ngoài màn hình
+# Trùm
+boss-toad-door | 6:37.00 | 5.00 | 3 | Ngưỡng cửa hang và cảnh vào trận
+boss-toad-chain | 7:16.80 | 1.60 | 8 | Cú đáp kích nổ quái nằm gần
+boss-shaman-window | 9:50.00 | 4.00 | 3 | Cửa sổ phạt sau khi đỡ xong một lượt đòn
+boss-shaman-last | 36:26.00 | 3.00 | 4 | Giai đoạn cuối chồng đòn cũ, bụi kiếm che màn
+# Sự kiện và tuyến
+event-chest | 0:36.00 | 5.00 | 3 | Rương nguyền: đủ số quái rồi chọn một trong ba
+event-elite-drop | 2:23.50 | 2.50 | 5 | Vạch đầy thì tinh nhuệ rơi xuống
+event-rift-start | 5:02.60 | 3.00 | 4 | Khe nứt đổi ánh sáng, không thêm quái mới
+event-rift-end | 30:04.00 | 5.00 | 3 | Hết giờ vẫn có thưởng
+route-shrine | 1:39.60 | 1.20 | 10 | Tượng ven đường hồi máu khi chạy ngang
+route-light | 24:28.00 | 1.00 | 4 | Lối đi sáng hơn hai bên
+# HUD, đồ và so sánh
+hud-lesson-late | 2:48.60 | 2.00 | 4 | Lời dạy hiện đúng lúc đang bị đánh
+hud-slow-lesson | 37:45.50 | 2.00 | 6 | Trận chậm lại tới khi bấm đúng phím
+hud-max-health | 8:08.00 | 13.00 | 1.5 | Khoảng lặng rồi nghi lễ tăng máu tối đa
+loot-labels | 44:07.50 | 2.00 | 4 | Hai mươi mấy nhãn đồ che màn
+loot-swap-loss | 17:05.00 | 6.00 | 2 | Đổi đồ làm tụt máu mà không ai báo
+loot-flask | 37:25.00 | 4.00 | 3 | So hai bình: số to không phải số tốt
+loot-loop | 38:26.00 | 9.00 | 1.5 | Từ lúc thắng tới lúc mạnh lên
