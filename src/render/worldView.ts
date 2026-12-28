@@ -16,7 +16,8 @@ import { moves } from '../world/callings';
 import { HZ } from '../world/protocol';
 import { arenaShots } from './camera';
 import type { Settings } from '../engine/settings';
-import { setWarning } from './palette';
+import { setWarning, SOUL_COLOR } from './palette';
+import { fallen } from '../world/reactions';
 import { answerText, flashColor, healthDrain } from './worldFeedback';
 import { WorldBlades } from './worldBlades';
 import { WorldEffects } from './worldEffects';
@@ -47,7 +48,8 @@ type Avatar = {
   actor: WorldActor;
   shadow: T.Mesh;
   companions?: WorldCompanions;
-  target: Point;
+  target: Pose;
+  departed?: { pose: Pose; since: number; tick: number };
 };
 const stageShot = { distance: 8.4, pitch: 0.17, lift: 1.05, fov: 32 };
 const ink = '#e9e6df',
@@ -372,6 +374,15 @@ export class WorldView {
     this.lastHp = self.hp;
     this.effects.receive(frame.events, self);
     for (const e of frame.events) {
+      if (frame.areaPreview && e.type === 'death' && e.amount) {
+        // Only a confirmed death can keep a local model past its removal from the target list.
+        const av = this.actors.get('m' + e.amount);
+        if (av && !av.departed && distance(av.target, e) < 3) {
+          const duration = this.settings.looks ? 0.65 : 0.24;
+          const pose = { ...av.target, x: e.x, z: e.z, hp: 0, warn: 0, anim: 'death', until: frame.tick + duration * HZ };
+          av.departed = { pose, since: this.stamp, tick: frame.tick };
+        }
+      }
       if (['dash', 'rush', 'parry', 'hit'].includes(e.type))
         this.map?.splash(e, e.type === 'dash' || e.type === 'rush' ? 0.9 : 0.5);
       if (e.remote) continue;
@@ -594,11 +605,29 @@ export class WorldView {
     this.light.position.x += p.x;
     this.light.position.z += p.z;
     this.light.target.position.set(p.x, 0, p.z);
-    for (const [id, v] of this.actors)
-      if (!link.actors.has(id) || distance(p, v.target) > 42) {
+    for (const [id, v] of this.actors) {
+      const far = distance(p, v.target) > 42;
+      const gone = v.departed;
+      if (gone && !far && !link.actors.has(id)) {
+        const age = (begun - gone.since) / 1000;
+        const death = fallen(age, !this.settings.looks);
+        if (death) {
+          v.actor.pose(gone.pose, dt, gone.tick + age * HZ, 0, 0, 0, 0);
+          const body = v.actor.body;
+          body.fx.flash.value = 0;
+          body.fx.dissolve.value = death.dissolve;
+          body.fx.edge.value.copy(SOUL_COLOR).multiplyScalar(0.7);
+          body.setGlow(SOUL_COLOR, 0.6 * (1 - death.dissolve));
+          v.shadow.visible = death.dissolve < 0.2;
+          body.mesh.castShadow = death.dissolve < 0.5;
+          continue;
+        }
+      }
+      if (gone || far || !link.actors.has(id)) {
         this.remove(v);
         this.actors.delete(id);
       }
+    }
     for (const a of link.actors.values()) {
       if (distance(p, a) > 40) continue;
       this.call(a);

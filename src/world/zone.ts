@@ -52,6 +52,7 @@ import {
 } from './shore';
 import { follow, guardAt, perfect } from './timing';
 import { threatened, windup } from './telegraph';
+import { Reactions, separate } from './reactions';
 
 type EnemyKind = 'husk' | 'wisp' | 'brute' | 'warden' | 'gate' | 'dummy';
 export type Mob = Pose & {
@@ -185,6 +186,7 @@ export interface Challenge {
   view(): import('./runs').RunView;
 }
 export class Zone {
+  readonly reactions = new Reactions();
   challenge?: Challenge;
   readonly people = new Map<string, Fighter>();
   get online() {
@@ -445,7 +447,7 @@ export class Zone {
   private stamp(p: Fighter) {
     return p.trip ? { run: p.trip.run, seconds: Math.floor((this.t - p.trip.start) / HZ) } : undefined;
   }
-  private hit(m: Mob, p: Fighter, power: number, family?: Family, support = false, automatic = this.stamp(p)) {
+  private hit(m: Mob, p: Fighter, power: number, family?: Family, support = false, automatic = this.stamp(p), heavy = false) {
     if (m.circle && !m.circle.members.includes(p.id)) return;
     if (p.hero.journey?.active && m.kind !== 'dummy') {
       const camp = this.campOf(m);
@@ -453,7 +455,9 @@ export class Zone {
         Object.assign(p.artState, freshTry, { since: this.t, camp });
     }
     const list = this.hits.get(m) ?? [];
-    list.push({ from: p, power: Math.max(1, Math.round(power)), family, support, automatic });
+    const hit: Hit = { from: p, power: Math.max(1, Math.round(power)), family, support, automatic };
+    if (this.areaPreview && (heavy || family === 'crush')) hit.heavy = true;
+    list.push(hit);
     this.hits.set(m, list);
   }
   private campOf(m: Mob) {
@@ -490,7 +494,7 @@ export class Zone {
       : this.targets(p, extra && !sweep ? thrust : wide ? broad : reach).filter((m) =>
           strikes(p, p.attackFace, m, sweep ? Math.PI : narrow ? 0.65 : SLASH.halfAngle),
         );
-    for (const m of struck) this.hit(m, p, p.power * (wide ? 0.95 : 1));
+    for (const m of struck) this.hit(m, p, p.power * (wide ? 0.95 : 1), undefined, false, this.stamp(p), p.combo === 3);
     if (struck.length && p.branch && p.stats.skills.includes('flow')) p.dash = Math.max(this.t, p.dash - sec(0.4));
     const shown = enabled(p.hero, 'classes'),
       far = !shown ? reach : extra && !sweep ? thrust : wide ? broad : reach;
@@ -995,7 +999,7 @@ export class Zone {
         this.animate(p, 'parry_1', sec(0.34));
         p.lastSlash = -1000;
         this.emit('parry', p, Number(good));
-        this.hit(m, p, ((36 * p.stats.power) / 100) * (good ? 1.35 : 1), undefined, !m.child || good || m.target !== p.id);
+        this.hit(m, p, ((36 * p.stats.power) / 100) * (good ? 1.35 : 1), undefined, !m.child || good || m.target !== p.id, this.stamp(p), good);
       } else if (training) {
         p.hp = Math.max(1, p.hp - 3);
         this.emit('hit', p, 3);
@@ -1043,6 +1047,7 @@ export class Zone {
       if (t >= m.warn) this.strike(m);
       return;
     }
+    if (this.areaPreview && this.reactions.stunned(m, t, this.area, this.winter, this.iceOpen)) return;
     if (m.until > t) return;
     const training = m.kind === 'dummy';
     // Distant idle enemies need awareness updates, but not a per-tick search for targets.
@@ -1209,7 +1214,7 @@ export class Zone {
       m.hp -= damage;
       if (m.hp <= 0) {
         m.warn = 0;
-        this.emit('death', m);
+        this.emit('death', m, this.areaPreview ? Number(m.id.slice(1)) : undefined);
       }
       return;
     }
@@ -1263,8 +1268,11 @@ export class Zone {
       }
       return;
     }
-    if (m.hp) return;
-    this.emit('death', m);
+    if (m.hp) {
+      if (this.areaPreview && damage > 0) this.reactions.contact(m, hits, t);
+      return;
+    }
+    this.emit('death', m, this.areaPreview ? Number(m.id.slice(1)) : undefined);
     if (m.child) {
       g.shards = Math.min(12, g.shards + 1);
       this.mobs.delete(m.id);
@@ -1386,5 +1394,7 @@ export class Zone {
     this.missiles();
     this.burn();
     for (const [m, hits] of this.hits) this.resolve(m, hits);
+    if (this.areaPreview && !this.challenge)
+      separate([...this.mobs.values()], [...this.people.values()].filter(alive).sort((a,b) => a.id.localeCompare(b.id)), this.area, this.winter, this.iceOpen);
   }
 }

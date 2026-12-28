@@ -106,6 +106,7 @@ export function lend(p: Fighter, calling: Calling) {
   p.poise = p.stats.poise;
 }
 export type Hit = {
+  heavy?: boolean;
   automatic?: import('./expedition').Stamp;
   from: Fighter;
   power: number;

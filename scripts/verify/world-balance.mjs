@@ -8,6 +8,7 @@ import { createServer } from 'vite';
 const { values } = parseArgs({
   options: {
     goals: { type: 'boolean' },
+    preview: { type: 'boolean' },
     trips: { type: 'string', default: '60' },
     sizes: { type: 'string', default: '1,2,4' },
     log: { type: 'string', default: 'balance' },
@@ -124,7 +125,7 @@ function run(route, size, seconds = 20 * 60, expanded = false) {
   if (expanded) for (const h of heroes) unlock(h, [...features], 0);
   const rows = [];
   for (let trip = 1; trip <= (values.goals ? 1 : trips); trip++) {
-    const z = new Zone('shore', route + '/' + trip);
+    const z = new Zone('shore', route + '/' + trip, !!values.preview);
     const players = heroes.map((hero, index) => {
       const p = z.join('h' + index, hero);
       const row = {
@@ -289,6 +290,7 @@ if (values.goals) {
       ash = hourly('ash');
     const summary = {
       routes: values.routes,
+      ...(values.preview && { areaPreview: true }),
       forest: a,
       gate: b,
       paired: paired.length,

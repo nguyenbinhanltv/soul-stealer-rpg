@@ -55,6 +55,13 @@ export class Interest {
       const old = this.previous.get(unit.id);
       if (!full && old && d > 32 && this.frameCount % (limited ? 6 : 3) !== 0 && !unit.warn) continue;
       const packed = pack(unit);
+      if (zone.areaPreview && 'respawn' in unit) {
+        const reaction = zone.reactions.at(unit, t);
+        if (reaction) {
+          packed[7] = reaction.anim;
+          packed[8] = reaction.until;
+        }
+      }
       if (zone.spectators.has(unit.id)) packed[11] = 0;
       if (full || !old || packed.some((v, i) => v !== old[i])) {
         const slot = this.slots.get(unit.id) ?? this.cursor++;

@@ -1,0 +1,14 @@
+# Hồn Kiếm · Triển khai thế giới mở T02–T13
+
+Cơ sở `f9aae11` sau T01. Chỉ thử trên `codex/mmorpg-areas`, sau `WORLD_AREA_PREVIEW`. Mốc dừng T01 đã được chủ dự án mở rộng cho cả hàng đợi. Trên điện thoại chỉ chơi ngang. Màn dọc phục vụ lời nhắc xoay và quay lại trận, không nghiệm thu chơi dọc. Các con số dưới đây là lựa chọn nội bộ để thử. Giữ [luật hình](tarae-master-prompt.md#2-bản-sắc-gốc-đã-khóa), [kế hoạch](tarae-plan.md) và năm mặc định trên máy thử.
+
+## T02 · Nhận đòn và tan
+
+| Tình huống | Tín hiệu và luật | Cách bác bỏ |
+| --- | --- | --- |
+| Nhẹ | Mỗi đích dùng `hurt` 10 tick, có thể bước tiếp, không hủy đòn. Nghỉ 60 tick trước phản ứng nhẹ tiếp theo, cho phép nhát nặng kết chuỗi. | Khựng làm mất đòn đã báo hoặc đổi hồi chiêu. |
+| Nặng | Nhát ba, phá hoặc phản hoàn hảo cho `stagger` 14 tick. Lùi tối đa 0,36 m, quái nặng 0,18 m. Nghỉ 78 tick. Cùng tick chọn một nhát nặng theo lực và mã người. | Khóa tăng theo số người đánh, dồn qua tảng đá, vùng an toàn hoặc bờ băng. |
+| Đang báo | Không khựng, không đổi tâm đòn. Giữ đâm ngắt Đèn ma theo luật có sẵn. Hình nhân, trùm, cổng và PvP không nhận đẩy. | Viền báo di chuyển hoặc mất vô cớ. |
+| Ngã | Máy chủ bỏ đích và xét thưởng ngay. Máy khách giữ riêng dáng ngã, tan theo vật liệu mực và hồn trong 0,65 giây, rút ngắn khi giảm chuyển động. | Hiện lại thân cũ sau khi đổi cảnh, hồi sinh hoặc mất tầm. |
+
+Mọi trường hợp dùng lại tiếng trúng và chữ sát thương. Không thêm nút hoặc chi phí. Ca 1/4/20 người dùng cùng đích và nhịp. Kiểm thêm bằng một Kiếm tu ở bãi, góc nhìn cố định, mức thấp và màn ngang 568×320.

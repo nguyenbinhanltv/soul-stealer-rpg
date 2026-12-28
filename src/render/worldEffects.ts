@@ -7,7 +7,7 @@ import { Arcs } from './vfx/arcs';
 import { Glints } from './vfx/glints';
 import { Marks } from './vfx/marks';
 import { RIBBON, Ribbons, RUNG } from './vfx/ribbons';
-import { COLORS, SOUL_DEEP } from './vfx/shading';
+import { COLORS, INK, SOUL_DEEP } from './vfx/shading';
 import { Sparks, type SparkRecipe } from './vfx/sparks';
 import { shapeSwing, SWINGS } from './vfx/swings';
 import type { PondContext } from './world/water';
@@ -29,6 +29,11 @@ const sparks: SparkRecipe = {
   glow: 1.55,
   cover: 0.42,
 };
+const residue: SparkRecipe = {
+  ...sparks, kind: 'blot', life: [0.28, 0.54], speed: [0.2, 1.6], size: [0.035, 0.09],
+  scatter: 0.4, lift: [0.35, 0.9], gravity: 2.5, glow: 0, cover: 0.78,
+};
+const ash: SparkRecipe = { ...residue, kind: 'mote', gravity: -0.8, size: [0.01, 0.03], glow: 0.32 };
 const up = new Vector3(0, 1, 0);
 type Flight = {
   e: Effect;
@@ -183,6 +188,10 @@ export class WorldEffects {
             tint,
             this.light.flash * visibility,
           );
+        }
+        if (gone && e.amount) {
+          this.sparks.burst(residue, 7, e.x, 0.54, e.z, 0, 1, 0, INK, 1, 0, 0.15);
+          this.sparks.burst(ash, 12, e.x, 0.47, e.z, 0, 1, 0, COLORS.soul, 1, 0.12, 0.26);
         }
         if (fist && parry) this.fists.block(e, this.now, visibility);
         if (fist && e.type === 'heal' && !e.remote) this.fists.mend(e, this.now);
