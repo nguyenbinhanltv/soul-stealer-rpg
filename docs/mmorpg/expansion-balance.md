@@ -91,7 +91,7 @@ Cờ `stature` bật phần này, mặc định tắt. Khi tắt, mọi con số
 - **Theo cảnh đã vào, không theo tu vi.** Người có 40.000 tu vi nhưng chưa qua Mượn lực vẫn ở Thông Mạch và nhận +2% lực. Ba lớp nhận như nhau. Bảng nằm một chỗ, `weights` trong [progression.ts](../../src/world/progression.ts), máy chủ và giao diện cùng đọc.
 - **Lực chiến** = 1.000 × (HP tối đa ÷ HP gốc của lớp) × (lực ÷ 100), làm tròn. Nhân vật mới là 1.000 ở cả ba lớp. Hàm `strength` trong [build.ts](../../src/world/build.ts) tính số này cùng từng phần của nó, từ đúng lực và HP mà máy chủ dùng cho mỗi đòn. Tốc và Tư thế không nằm trong công thức, nên Vũ kiếm +0 không làm Lực chiến tăng.
 - **Trần 2.000 cho mọi nguồn cộng lại.** Đồ, rèn, kỹ năng, nét khắc và võ cảnh hiện có đạt cao nhất **1.786**: Trận sư ở Quy Chân, Nhật kiếm +9, Bùa lửa +9. Kiếm tu đạt 1.779, Võ phu 1.769. Còn 214 cho hồn trùm và dị bảo về sau. Nếu một nguồn mới vượt trần, HP và lực cùng bị thu lại cho vừa 2.000. [Bài kiểm](../../tests/world/stature.test.ts) đi qua mọi tổ hợp đồ và cảnh.
-- **Đòn đánh là số nguyên.** Phần lẻ dưới 1 sát thương do võ cảnh và rèn cộng vào được giữ sang đòn sau của cùng người. Thiếu bước này, +1% đến +4% mất hẳn khi làm tròn.
+- **Đòn đánh là số nguyên.** Đòn khi chưa có phần của võ cảnh làm tròn như trước. Phần võ cảnh cộng thêm thường dưới 1 sát thương, nên số lẻ được giữ sang đòn sau của cùng người. Thiếu bước này, +1% đến +4% mất hẳn khi làm tròn. Nhờ vậy không đòn nào yếu hơn lúc tắt cờ, và một chuỗi đòn không yếu đi khi lên cảnh hoặc rèn thêm. [Bài kiểm](../../tests/world/stature.test.ts) thử mọi cảnh và mọi mức rèn vũ khí.
 - **Không đổi.** Chiêu ở nút thứ hai vốn không dùng lực, nên cũng không mạnh lên theo cảnh. Luật tỉ thí vẫn dùng chỉ số chuẩn.
 
 **Đo bằng bot ngày 29/12/2026**, `pnpm verify:world:balance`, 60 chuyến 20 phút, tu vi mỗi giờ:
@@ -109,7 +109,7 @@ Chênh hai tuyến so các cặp xuất phát cùng cấp, nên không bằng ph
 
 **Người gác phụ bản đáp lại bằng HP.** Khi chưa chỉnh, nhóm đủ đồ ở Quy Chân qua Lò Than nhanh tới mức một ải trả 1.145 đến 1.200 tu vi mỗi giờ, quá mức 1.122 cho phép. Vì vậy người gác nhận thêm HP bằng 0,8 lần phần lực trung bình mà võ cảnh cho cả nhóm, tính một lần khi cả nhóm bước vào. Nhóm toàn người ở Quy Chân gặp người gác dày hơn 7,2%. Lấy 0,8 vì chiêu ở nút thứ hai không mạnh lên theo cảnh. Con số này nằm trong `answered`, chỉ có tác dụng khi bật cờ. Thời gian qua ải trở lại gần như lúc tắt, ải cao nhất trả 1.116.
 
-**Còn mở.** Ở Quy Chân, nét *Lưỡi rộng* không còn lợi đo được cho Phản Kiếm ở bãi thường: chậm hơn 0,3% ±0,3, trong khi lúc tắt vẫn nhanh hơn. Chín phần trăm lực đã đổi số nhát cần để hạ quái, không phải cách làm tròn. `pnpm verify:world:builds` so nét khắc khi không có phần của võ cảnh. Thêm `--stature` để thấy ca này. Cần xem lại nét khắc trước khi bật cờ ở bản đang chạy.
+**Nét Lưỡi rộng khi bật cờ.** Cùng một mức rèn, lợi thế của nét này nhỏ dần khi cảnh cao lên. `pnpm verify:world:builds` vì thế đo mỗi mức rèn ở cảnh đạt được mức đó cho cả hai món: +3 tại 6.000 tu vi, là lúc mở Đột phá II, +6 tại 15.600 và +9 tại Quy Chân. Trên 404 hạt giống, bãi thường nhanh hơn 0,5% ±0,2 với Phản Kiếm và 0,6% ±0,2 với Lướt Kiếm. Giữ +8% tầm quét, −5% sát thương và nguyên ngưỡng kiểm. Người đã Quy Chân mà đồ mới +3 hoặc +6 không có lợi đo được (chậm hơn 0,1–0,5%, biên ±0,6). Lệnh này mặc định bật `stature`, thêm `--without=stature` để đo như bản trước. Cần cả hai lần chạy đều đạt trước khi mở `stature` cùng `gear` cho bản đang chạy.
 
 <a id="forge"></a>
 ## 2. Giá rèn, phẩm chất và khả năng tự kiếm
@@ -134,7 +134,7 @@ Lấy giá tro mỗi bước bằng 12 lần số tinh thạch. Mỗi mức vũ 
 
 **Ngưỡng cân bằng.** Cùng người, cùng bộ gốc và tuyến, nâng từ +0 lên +9 cả hai món đặt mục tiêu giảm thời gian hạ quái thường tối đa 12%, thời gian hạ boss tối đa 10%. Không áp hệ số này trong PvP. Lệch ngưỡng thì giảm hệ số hoặc sửa đặc tính tương tác trước khi tăng HP toàn bản đồ. Mỗi nét khắc chỉ được đổi thời gian hoặc máu mất tối đa một nửa ngưỡng chung, tức 6 điểm ở bãi thường và 5 điểm ở Thạch Vệ, và phải trả giá ở Thạch Vệ. `node scripts/verify/world-builds.mjs` báo lỗi khi vượt. Mỗi đặc tính có đánh đổi và nhóm loại trừ. Nét chưa khắc trên món đang đeo từ +3 được thử miễn phí 30 giây ở hình nhân, không lưu gì và dừng khi vào giao tranh, đổi bộ hoặc rời chỗ. Lần khắc đầu trên mỗi ô của một món đi kèm mốc, không tốn gì. Mỗi lần khắc lại sau đó tốn một bản khắc, hoặc 30 tro nếu không có bản khắc. Bỏ nét miễn phí. Chuyển giữa hai phương án đã lưu ở Linh miễn phí tại lò.
 
-Đo bằng bot ngày 28/12/2026 với Kiếm tu, hai gốc, bốn cặp kiếm và bùa, ở +3, +6, +9:
+Đo bằng bot ngày 28/12/2026 với Kiếm tu, hai gốc, bốn cặp kiếm và bùa, ở +3, +6, +9, khi tắt `stature`. Số khi bật nằm ở [phần Lực chiến](#might):
 
 | Nét khắc | Bãi thường | Thạch Vệ |
 | --- | --- | --- |
@@ -145,7 +145,7 @@ Lấy giá tro mỗi bước bằng 12 lần số tinh thạch. Mỗi mức vũ 
 
 Nhẹ chân không có lợi cho người chủ yếu đỡ đòn, dù theo nhánh nào. Theo [bàn giao](gameplay-mac.md), giữ nét này chuyên né và ghi rõ khi chọn tại lò. Chưa đo với Võ phu và Trận sư.
 
-**Khi bật vùng thử.** Sau khi quái tách nhau và bị đẩy lùi, `pnpm verify:world:builds --preview` chưa xác nhận lợi thế Lưỡi rộng ở Bãi đông. Trên 2.424 cặp mỗi lối đánh, thời gian dọn bãi tăng khoảng 0,35% với Phản Kiếm và 0,30% với Lướt Kiếm. Bảng trên mô tả bộ mặc định. Giữ +8% tầm quét và −5% sát thương ở mọi cấu hình theo quyết định ngày 28/12, giữ nguyên bài kiểm.
+**Khi bật vùng thử.** Sau khi quái tách nhau và bị đẩy lùi, `pnpm verify:world:builds --preview --without=stature` chưa xác nhận lợi thế Lưỡi rộng ở Bãi đông. Trên 2.424 cặp mỗi lối đánh, thời gian dọn bãi tăng khoảng 0,35% với Phản Kiếm và 0,30% với Lướt Kiếm. Bảng trên mô tả bộ mặc định. Giữ +8% tầm quét và −5% sát thương ở mọi cấu hình theo quyết định ngày 28/12, giữ nguyên bài kiểm.
 
 **Tận dụng đồ cũ.** Bộ cơ bản cũ vẫn giữ đủ chỉ số ở +0. Món phụ cùng loại cần ba phôi và 90 tro sau khi sở hữu công thức. Tháo đồ dự phòng trả một phôi khóa nếu đã dùng ít nhất ba phôi, không trả nguyên liệu cao cấp. Đổi 10 tinh thạch dư lấy một phôi khóa sau khi đã có một món +9. Hiển thị cảnh báo chi phí cơ hội, không tự đổi. Không có vòng tháo rồi rèn tạo lãi hoặc cho điểm nghề vượt nguyên liệu đã thực tiêu.
 
