@@ -96,6 +96,7 @@ type Ring = Point & {
 type Blow = Pick<Missile, 'automatic' | 'reply' | 'replyAt' | 'power'> & { family?: Family };
 export type Grants = Record<string, Reward>;
 export type GateState = {
+  result?: GateInfo['result'];
   phase: GateInfo['phase'];
   end: number;
   layer: number;
@@ -1130,6 +1131,7 @@ export class Zone {
     const mark = g.marks[id];
     return {
       phase: g.phase,
+      ...(this.areaPreview && g.phase === 'rest' && g.result && { result: g.result }),
       left: Math.max(0, Math.ceil((g.end - this.t) / HZ)),
       layer: g.layer,
       cracks: g.cracks,
@@ -1163,6 +1165,7 @@ export class Zone {
       }
     for (const [id, m] of this.mobs) if (m.child || m.kind === 'gate') this.mobs.delete(id);
     this.gate = { ...emptyGate(), phase: 'rest', end: this.t + sec(240) };
+    if (this.areaPreview) this.gate.result = won ? 'won' : 'lost';
     this.settlements.push({ grants, gate: structuredClone(this.gate) });
     this.emit('death', places.gate);
   }

@@ -16,7 +16,8 @@ import { moves } from '../world/callings';
 import { HZ } from '../world/protocol';
 import { arenaShots } from './camera';
 import type { Settings } from '../engine/settings';
-import { setWarning, SOUL_COLOR } from './palette';
+import { Warnings, bearing } from '../world/warnings';
+import { setWarning, SOUL_COLOR, HOSTILE_COLOR } from './palette';
 import { fallen } from '../world/reactions';
 import { kick, SwingLead } from '../world/hand';
 import { answerText, flashColor, healthDrain } from './worldFeedback';
@@ -119,6 +120,7 @@ export class WorldView {
   /** Where he looked at his last clean block. */
   private guarded = 0;
   private guards: DOMRect[] = [];
+  readonly warnings = new Warnings();
   private occupied: DOMRect[] = [];
   private measured = 0;
   private w = 0;
@@ -374,6 +376,7 @@ export class WorldView {
     if (fresh) {
       this.motion.reset();
       this.hand.reset();
+      this.warnings.reset();
       this.impact = -Infinity;
       this.lastArea = sceneId;
       this.flashes = [];
@@ -732,6 +735,25 @@ export class WorldView {
       this.text(falling ? 'Tre đổ · Lướt ngang' : 'Lướt khỏi dải sáng', x, baseline, ink, 16);
     }
     this.occupied.push(new DOMRect(cx - 32, cy - 15, 64, foot - cy + 20));
+    if (frame.areaPreview) {
+      const tick = frame.tick + (frame.transit ?? 0) + Math.max(0, time - this.stamp / 1000) * HZ;
+      for (const source of this.warnings.live) {
+        if (source.warn <= tick) continue;
+        const [x, y] = this.project(source, 1);
+        const edge = bearing(x, y, this.w, this.h);
+        if (!edge) continue;
+        const label = edge.label + (source.kind === 'wisp' ? ' Đèn ma' : ' Né');
+        const color = HOSTILE_COLOR.getStyle();
+        // Keep the nearest imminent warning legible around the thumb buttons and vitals.
+        for (const k of [1, 0.8, 0.6, 0.4]) {
+          const left = cx + k * (edge.x - cx), top = cy + k * (edge.y - cy);
+          if (!this.placeLabel(left, top, 86, 21)) continue;
+          this.text(label, left, top, color, 17);
+          break;
+        }
+        break;
+      }
+    }
     for (const [id, a] of link.actors) {
       const range = distance(self, a);
       if (range > 23) continue;

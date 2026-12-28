@@ -43,6 +43,7 @@ function monitor(level) {
   const probe = (window.probe = {
     active: false,
     calls: 0,
+    alerts: [],
     missed: 0,
     cadence: [],
     steps: [],
@@ -53,6 +54,22 @@ function monitor(level) {
     taskTiming: PerformanceObserver.supportedEntryTypes.includes('longtask'),
     tasks: [],
   });
+  // A warning is issued synchronously while taking a frame. Measure dispatch to Web Audio,
+  // not speaker latency. The 620 ms recipe is unique in the current bank.
+  let arrival;
+  const Socket = window.WebSocket;
+  window.WebSocket = class extends Socket {
+    constructor(...args) {
+      super(...args);
+      this.addEventListener('message', () => { arrival = performance.now(); });
+    }
+  };
+  const source = AudioBufferSourceNode.prototype, play = source.start;
+  source.start = function (...args) {
+    if (probe.active && arrival && Math.abs(this.buffer?.duration - 0.62) < 0.001)
+      probe.alerts.push(performance.now() - arrival);
+    return play.apply(this, args);
+  };
   if (probe.taskTiming) {
     new PerformanceObserver((list) => {
       if (!probe.active) return;
@@ -174,8 +191,8 @@ async function battle(run, level) {
       const touch = level === 'low';
       const p = await f.play(account, {
         touch,
-        width: touch ? 390 : 1280,
-        height: touch ? 844 : 720,
+        width: touch ? 844 : 1280,
+        height: touch ? 390 : 720,
         prepare: (page) => page.addInitScript(monitor, level),
       });
       const { page } = p;
@@ -254,6 +271,8 @@ async function battle(run, level) {
                 )
               : null,
           })),
+        warnings: data.alerts.length,
+        warningMaxMs: data.alerts.length ? round(Math.max(...data.alerts)) : null,
         deaths: revived,
         wins,
       });

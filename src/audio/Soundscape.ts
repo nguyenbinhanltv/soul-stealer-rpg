@@ -9,6 +9,7 @@ import { cueFor, pitchOf, type Cue } from './cues';
 import { noiseSource, RATE } from './dsp';
 import type { Flute } from './flute';
 import { Composer, sceneOf } from './music';
+import { voiceLimit, type VoicePriority } from './voices';
 import type { SoundName } from './sounds';
 
 export type OutputProfile = 'flat' | 'phone' | 'headphones';
@@ -88,7 +89,7 @@ interface Mixer {
 export class Soundscape {
   private readonly samples = new Map<SoundName, Float32Array<ArrayBuffer>>();
   private readonly buffers = new Map<SoundName, AudioBuffer>();
-  private readonly lastPlayed = new Map<SoundName, number>();
+  private readonly lastPlayed = new Map<string, number>();
   private readonly composer = new Composer();
   private readonly abort = new AbortController();
   /** Null until the first touch. The automated check listens in here. */
@@ -178,15 +179,16 @@ export class Soundscape {
   }
 
   /** Spatial combat feedback is independent of which simulation produced the hit. */
-  effect(cue: Cue, listenerX: number, biome: BiomeId, delay = 0): void {
+  effect(cue: Cue, listenerX: number, biome: BiomeId, delay = 0, priority?: VoicePriority): void {
     const { mixer } = this;
     if (!mixer || mixer.context.state !== 'running') return;
     const now = mixer.context.currentTime + delay;
     const { sound } = cue;
     const { soundOf } = this.bank!;
-    if (now - (this.lastPlayed.get(sound) ?? -1) < soundOf(sound).rest) return;
-    if (this.playing >= CROWD && !soundOf(sound).vital) return;
-    this.lastPlayed.set(sound, now);
+    const key = priority ? priority + '/' + sound : sound;
+    if (now - (this.lastPlayed.get(key) ?? -1) < soundOf(sound).rest) return;
+    if (priority ? this.playing >= voiceLimit(priority) : this.playing >= CROWD && !soundOf(sound).vital) return;
+    this.lastPlayed.set(key, now);
     this.asideUntil = Math.max(this.asideUntil, now + (MATTERS[sound] ?? 0));
     if (sound === 'soul') {
       this.soulStep = now - this.lastSoul < SOUL_CHAIN ? Math.min(SOUL_TOP, this.soulStep + 1) : 0;

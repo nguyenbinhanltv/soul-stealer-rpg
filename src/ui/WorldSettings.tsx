@@ -42,13 +42,22 @@ export const parts: [string, [Field, string, string?][]][] = [
   ],
 ];
 
+const worldParts: typeof parts = [
+  ['Thế giới mở', [
+    ['others', 'Tiếng người khác'],
+    ['shake', 'Rung góc nhìn'],
+  ]],
+];
+
 /** The settings of the lake game, kept in the same place, in the words of the open world. */
 export function WorldSettings({
   sound,
+  preview,
   set,
   say,
 }: {
   sound: string;
+  preview?: boolean;
   set: (change: Chosen) => void;
   say: (text: string) => string;
 }) {
@@ -56,7 +65,7 @@ export function WorldSettings({
   return (
     <>
       <p>Dùng chung với sân hồ. Thay đổi có hiệu lực ngay.</p>
-      {parts.map(([title, lines]) => (
+      {(preview ? [...parts, ...worldParts] : parts).map(([title, lines]) => (
         <section key={title}>
           <h3 className="display">{title}</h3>
           {lines.map(([field, label, hint]) => {

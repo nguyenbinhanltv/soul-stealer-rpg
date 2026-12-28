@@ -22,3 +22,9 @@ Mọi trường hợp dùng lại tiếng trúng và chữ sát thương. Không
 | Chém, quyền, bút | Tại `SLASH.hitAt` của dáng đang phát, báo cung và tiếng vung đúng một lần. Sửa hướng theo xác nhận nếu chưa ra tay. Khi bị hủy không dự đoán số, trúng hay thưởng. | Nhát ba đã trúng nhích cả điểm nhìn và camera theo hướng đòn trong 0,14 giây. Tắt rung hoặc giảm chuyển động thì giữ yên. |
 
 Giữ nguyên tầm và tư thế ba lớp, không dự đoán kỹ năng vùng và kết quả PvP. Kiểm gói đến trước, sau và trùng, đổi vùng, mở bảng, rời mạng, lướt sớm 6 và 7 tick.
+
+## T04 · Hướng nguy và phân tiếng
+
+Dùng `threatened` với chính người nghe, gói `aimed` và phe đấu. Một lần nghe cho từng đòn còn hiệu lực. Dùng lại `warn`, đưa nguồn sang trái hoặc phải và cho chữ cùng dấu hướng nếu ở ngoài màn. Không báo hộ người khác bị Đèn ma khóa. Lặp khung, hủy cảnh, đổi khu hoặc hết hạn không được phát bù.
+
+Ngân sách thử 24 tiếng hiệu ứng. Dành bốn chỗ cuối cho nguy cấp, tám chỗ trước đó cho mình và tín hiệu trận. Âm lượng bạn không được tắt cảnh báo của mình. Phân biệt tiếng gọi, thắng và hết giờ ở cổng, giữ chữ khi tắt tiếng. Trên điện thoại thử ngang, loa đơn và tắt âm riêng.

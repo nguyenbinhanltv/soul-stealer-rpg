@@ -99,6 +99,7 @@ export type Member = Point & {
 };
 export type Signal = Point & { text: string; area: Area };
 export type GateInfo = {
+  result?: 'won' | 'lost';
   phase: 'ready' | 'calling' | 'fight' | 'rest';
   left: number;
   layer: number;

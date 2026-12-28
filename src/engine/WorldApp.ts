@@ -1,3 +1,5 @@
+import { gateCue } from '../world/warnings';
+import type { GateInfo } from '../world/protocol';
 import { WorldLink } from '../net/world';
 import { WorldView } from '../render/worldView';
 import type { LoadedAssets } from '../render/assets';
@@ -28,6 +30,7 @@ export class WorldApp {
   private lost = false;
   private modal = true;
   private sound: Soundscape;
+  private lastGate?: GateInfo['phase'];
   private audible: 'full' | 'soft' = 'full';
   private lastLevel = 1;
   private lastRumble = 0;
@@ -108,12 +111,23 @@ export class WorldApp {
           // Reserve the sound and particle budgets for this player's actions first.
           msg.events.sort((a, b) => Number(!!a.remote) - Number(!!b.remote) || distance(a, self) - distance(b, self));
           const audible = this.view?.receive(msg, self) ?? msg.events;
-          if (!this.link.staged) this.feedback(self, audible, msg.area === 'lake' && msg.winter);
+          if (!this.link.staged) {
+            const winter = msg.area === 'lake' && msg.winter;
+            const danger = this.view?.warnings.read(msg, self, this.link.actors.values())[0];
+            if (danger) this.sound.effect({ sound: 'warn', x: danger.x }, self.x, winter ? 'winter' : 'spring', 0, 'danger');
+            const gate = msg.areaPreview && msg.area === 'shore' && !msg.duel && !msg.run ? msg.gate : undefined;
+            const signal = gate && gateCue(this.lastGate, gate);
+            this.lastGate = gate?.phase;
+            if (signal) this.sound.effect({ sound: signal }, self.x, 'spring', 0, 'local');
+            this.feedback(self, audible, winter);
+          }
         }
       }
       if (msg.op === 'welcome') {
         this.view?.motion.reset();
         this.view?.hand.reset();
+        this.view?.warnings.reset();
+        this.lastGate = undefined;
       }
       if (msg.op === 'welcome' || msg.op === 'hero') {
         const n = profile(msg.hero)?.index ?? level(msg.hero.xp);
@@ -186,13 +200,16 @@ export class WorldApp {
   }
   private feedback(self: Point, events: Effect[], winter: boolean) {
     if (this.hidden || !events.length) return;
+    const preview = this.link.frame?.areaPreview;
+    const others = preview ? hud.get().settings.others / 100 : 1;
     const seen = new Set<string>();
     for (const e of events) {
+      if (e.remote && !others) continue;
       // Private confirmation of a blocked attack, even from beyond the usual 12 m sound radius.
       if (e.type === 'shield') {
         if (!e.remote && !seen.has('shield')) {
           seen.add('shield');
-          this.sound.effect({ sound: 'pierce', x: e.x, rate: 0.72 }, self.x, winter ? 'winter' : 'spring');
+          this.sound.effect({ sound: 'pierce', x: e.x, rate: 0.72 }, self.x, winter ? 'winter' : 'spring', 0, 'local');
         }
         continue;
       }
@@ -204,7 +221,7 @@ export class WorldApp {
       const seal = e.by === 'seal';
       const sound: Cue['sound'] =
         e.type === 'parry'
-          ? 'catch'
+          ? preview && e.evaded ? 'dodge' : 'catch'
           : e.type === 'swing'
             ? 'slash'
             : e.type === 'hit'
@@ -232,12 +249,14 @@ export class WorldApp {
         {
           sound,
           x: e.x,
-          gain: local ? 1 : Math.max(0.12, 0.64 - d * 0.05) * (e.remote ? 0.34 : 1),
+          gain: local ? 1 : Math.max(0.12, 0.64 - d * 0.05) * (e.remote ? 0.34 * others : 1),
           // A brush is lighter than a blade, and slower where it draws a whole circle.
-          rate: e.type === 'parry' ? (e.amount ? 2.55 : 2.05) : seal && e.type === 'swing' ? 1.45 : seal && e.type === 'cast' ? 0.72 : 1,
+          rate: e.type === 'parry' && sound === 'catch' ? (e.amount ? 2.55 : 2.05) : seal && e.type === 'swing' ? 1.45 : seal && e.type === 'cast' ? 0.72 : 1,
         },
         self.x,
         winter ? 'winter' : 'spring',
+        0,
+        preview ? (e.remote ? 'remote' : 'local') : undefined,
       );
       if (local && (e.type === 'parry' || e.hurt) && this.now - this.lastRumble > 120 && hud.get().settings.rumble) {
         this.lastRumble = this.now;

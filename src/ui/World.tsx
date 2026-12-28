@@ -387,7 +387,7 @@ export default function World({ assets, newcomer }: { assets: LoadedAssets; newc
         <p>Đã rời vị trí tương tác.</p>
       );
     if (page === 'forge') return <Forge {...fields} open={openPage} tab={forgeTab} setTab={setForgeTab} />;
-    if (page === 'settings') return <WorldSettings sound={game.level} set={(change) => game.set(change)} say={v} />;
+    if (page === 'settings') return <WorldSettings preview={!!frame?.areaPreview} sound={game.level} set={(change) => game.set(change)} say={v} />;
     if (page === 'journal')
       return (
         <WorldJournal
