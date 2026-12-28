@@ -721,6 +721,7 @@
   min-height: 44px;
 }
 .world[data-touch='true'] .world-panel summary {
+  min-height: 44px;
   padding-block: 13px;
 }
 .world[data-touch='true'] .world-track {
