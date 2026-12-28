@@ -1,5 +1,7 @@
 # Area surveys: Hồn Kiếm against MMORPG standards (working notes)
 
+> **Ghi chú sau PR 234** · [Kế hoạch trên `74ad9a4`](tarae-plan.md) đối chiếu lại 12 mảng và tách khuyến nghị có nguồn khỏi mục tiêu thử của dự án. Các mục Standards, Acceptance và Not provable bên dưới là tư liệu ở mốc cũ. Chỉ dùng ngưỡng được kế hoạch giữ lại với đúng phạm vi đo.
+
 Machine-written notes behind [tarae-master-prompt.md](tarae-master-prompt.md). Read at commit `ac2364c`, 28/12/2026. Section 2 holds the refutation pass that finished; the other pass was stopped, so what it covers is unchecked.
 
 ## 1. Art identity of the original project
