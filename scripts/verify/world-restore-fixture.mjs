@@ -38,6 +38,8 @@ function checkFixture(tables) {
     tables.world_account_code.map((row) => JSON.parse(row).hash).sort(),
     ['disabled-generated', 'disabled-tower'],
   );
+  assert.deepEqual(accounts.map((a) => a.former_subject).sort(), ['before', null]);
+  assert.deepEqual(tables.world_account_ended.map((row) => JSON.parse(row).session_hash), ['disabled']);
   return person.id;
 }
 

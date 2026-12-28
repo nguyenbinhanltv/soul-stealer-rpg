@@ -217,23 +217,24 @@ Chạy `pnpm build:world && pnpm build:world:web && node scripts/verify/world-id
 Tính năng `account` cho người chơi đăng nhập mà chưa cần kiếm sĩ, không hỏi mã mời và không chiếm chỗ trong vùng. Mã mời chỉ hỏi lúc tạo kiếm sĩ. Mỗi tài khoản có nhiều nhất một kiếm sĩ. Tính năng này cũng mở [mã khôi phục tài khoản](#ma-khoi-phuc).
 
 - **Bật** bằng cách ghi đúng tên trong `WORLD_FEATURES`, ví dụ `realm,classes,account`. Giá trị `all` không gồm `account`, muốn đủ thì ghi `all,account`. Tên này không nằm trong nhân vật nên `WORLD_PREVIEW_IDS` không giới hạn được. Cần có đăng nhập Google thì mới có ích.
-- **Tắt** thì trang và câu trả lời của máy chủ như trước. Phiên của tài khoản chưa có kiếm sĩ nằm chờ, bật lại thì dùng tiếp nếu chưa quá 30 ngày. Mã khôi phục vẫn giữ nhưng không nhập được.
-- **CSDL lên phiên bản 6** ngay lần khởi động đầu, dù tắt hay bật. Bốn bảng mới, không sửa bảng cũ:
+- **Tắt** thì trang và câu trả lời của máy chủ như trước. Phiên của tài khoản chưa có kiếm sĩ nằm chờ, bật lại thì dùng tiếp nếu chưa quá 30 ngày. Mã khôi phục vẫn giữ nhưng không nhập được. Ba ngày chờ sau khi dùng mã vẫn tính, và chủ cũ vẫn đăng nhập để lấy lại được.
+- **CSDL lên phiên bản 6** ngay lần khởi động đầu, dù tắt hay bật. Năm bảng mới, không sửa bảng cũ:
 
 | Bảng | Giữ gì |
 | --- | --- |
-| `world_account` | Mỗi danh tính một dòng. `fighter` là UUID kiếm sĩ, trống khi chưa có. |
+| `world_account` | Mỗi danh tính một dòng. `fighter` là UUID kiếm sĩ, trống khi chưa có. `moved` là lần gần nhất tài khoản đổi chủ bằng mã. `former_issuer` và `former_subject` là danh tính ngay trước đó, tự xóa sau ba ngày. |
 | `world_account_device`, `world_account_access` | Phiên và nhật ký truy cập **khi chưa có kiếm sĩ**. Có kiếm sĩ thì chuyển ngay sang `world_device` và `world_access`. |
-| `world_account_code` | Mã khôi phục còn dùng được, chỉ ở dạng băm. Dùng xong là xóa. |
+| `world_account_code` | Mã khôi phục còn dùng được, chỉ ở dạng băm. Dùng xong là xóa. `kept` là bộ người chơi đã bấm **Đã lưu**. |
+| `world_account_ended` | Bản băm của các phiên bị kết thúc khi tài khoản đổi chủ, để máy cũ biết lý do. Tự xóa sau ba ngày. |
 
-- `world_identity` vẫn quyết định ai giữ kiếm sĩ nào. **Quay lại bản cũ** thì mọi kiếm sĩ, phiên và liên kết vẫn chạy, kể cả người vừa lấy lại tài khoản bằng mã. Người chưa có kiếm sĩ phải tạo kiếm sĩ như trước.
+- `world_identity` vẫn quyết định ai giữ kiếm sĩ nào. **Quay lại bản cũ** thì mọi kiếm sĩ, phiên và liên kết vẫn chạy, kể cả người vừa lấy lại tài khoản bằng mã. Người chưa có kiếm sĩ phải tạo kiếm sĩ như trước. Bản cũ **không biết** [ba ngày chờ sau khi dùng mã](#ma-khoi-phuc): chỉ chợ còn khóa, còn quyền hỗ trợ, trao bang và xóa kiếm sĩ thì mở, và chủ cũ không tự lấy lại được. Trước khi quay lại, xem còn ai trong ba ngày đó không: `SELECT fighter, moved FROM world_account WHERE moved > now() - interval '3 days';`
 - Mỗi lần khởi động, bản mới tự khớp `world_account` theo `world_identity`: thêm người bản cũ vừa liên kết, xóa tài khoản và mã của người bản cũ vừa xóa. **Bản cũ không xóa các bảng mới.** Nếu ở hẳn với bản cũ thì xóa tay sau khi sao lưu, để không giữ danh tính của người đã xin xóa:
 
 ```sql
-DROP TABLE world_account_access, world_account_code, world_account_device, world_account;
+DROP TABLE world_account_access, world_account_code, world_account_device, world_account_ended, world_account;
 ```
 
-- Khi bật, mỗi lần mở trang sẽ gia hạn phiên thêm 30 ngày, không cần bấm **Tiếp tục**. Tối đa mỗi giờ ghi một lần.
+- Khi bật, mỗi lần mở trang sẽ gia hạn phiên thêm 30 ngày và cookie thêm 180 ngày, không cần bấm **Tiếp tục**. Tối đa mỗi giờ ghi một lần.
 - `GET /world/session` trả lời cả khi vùng đang nạp lại, kèm `closed: true`. Người chưa có cookie được trả lời mà không đọc CSDL. `account` là `null` khi chưa đăng nhập, có số mã còn lại khi đã đăng nhập. `fighter` có tên, cảnh, tu vi và vùng nếu có kiếm sĩ.
 - Người chưa có kiếm sĩ tự **Xóa tài khoản** ở màn hình vào thế giới, sau khi đăng nhập lại đúng tài khoản. Xóa ngay, không chờ 30 ngày, vì tài khoản đó chưa có gì để mất. Khi Tháp bắt đầu lưu dữ liệu vào tài khoản thì phải thêm thời gian chờ ở đây.
 
@@ -266,11 +267,14 @@ KUBE_CONTEXT=alandev bash scripts/k3s.sh google <tệp JSON>
 **Mã khôi phục tài khoản**, khi `account` đang bật. Mỗi bộ có 8 mã, dạng `XXXX-XXXX-XXXX-XXXX-XXXX`, không có I, L, O, U. Người chơi thấy bộ mã một lần lúc liên kết hoặc đăng nhập lần đầu, và tự tạo bộ mới trong Nhân vật → Khôi phục.
 
 - Muốn xem mã phải vừa đăng nhập trong 10 phút, nếu không thì đăng nhập Google lại. Chỉ cầm máy đang mở game thì không lấy được mã.
-- Mỗi mã dùng một lần và không tự hết hạn. Tạo bộ mới thì bộ cũ mất hiệu lực. Máy chủ chỉ giữ bản băm, nên **không ai đọc lại mã cho người chơi được**.
-- Dùng mã: màn hình vào thế giới → **Dùng mã khôi phục** → **Mất tài khoản Google** → đăng nhập bằng một tài khoản Google khác chưa có kiếm sĩ → nhập mã trong 10 phút. Tài khoản mới thay tài khoản cũ, mọi phiên khác kết thúc ngay, tài khoản Google cũ không vào được nữa.
-- Sau đó chợ khóa 72 giờ như người mới liên kết. Nếu mã bị lấy cắp, chủ cũ còn ba ngày để dùng một mã khác trong bộ lấy lại trước khi hàng rời kho. Kẻ lấy cắp cũng có thể tạo bộ mã mới, khi đó mã cũ không còn dùng được.
+- Mỗi mã dùng một lần và không tự hết hạn. Bộ mới chỉ được tính khi người chơi bấm **Đã lưu**, và lúc đó bộ cũ mới mất hiệu lực. Trước đó cả hai bộ đều dùng được. Máy chủ chỉ giữ bản băm, nên **không ai đọc lại mã cho người chơi được**.
+- Dùng mã: màn hình vào thế giới → **Dùng mã khôi phục** → **Mất tài khoản Google** → đăng nhập bằng một tài khoản Google khác chưa có kiếm sĩ → nhập mã trong 10 phút. Tài khoản mới thay tài khoản cũ, mọi phiên khác kết thúc ngay. Ai lỡ đăng nhập bằng tài khoản Google mới trước thì chọn **Lấy lại tài khoản cũ** ở màn hình vào thế giới, miễn là chưa tạo kiếm sĩ trên tài khoản đó.
+- **Ba ngày chờ.** Máy chủ không biết người nhập mã là chủ hay kẻ lấy cắp, nên trong 72 giờ, tính theo đồng hồ CSDL, tài khoản đó không giao dịch, không có quyền hỗ trợ, không đề cử, bỏ phiếu hoặc nhận chức bang chủ, không xóa kiếm sĩ hoặc tài khoản, và không tạo bộ mã mới. Đăng nhập lại cũng không mở sớm được. Các mã còn lại trong bộ vẫn dùng được.
+- **Bị người khác lấy mất** thì trong ba ngày đó chủ cũ chỉ cần **Đăng nhập** bằng đúng tài khoản Google cũ rồi chọn **Lấy lại tài khoản**, không cần mã. Mất cả Google cũ thì nhập một mã khác trong bộ. Mọi phiên của người kia kết thúc ngay. Máy cũ của chủ và màn hình của người đang giữ đều ghi chuyện gì đã xảy ra và hạn chót. Quá ba ngày thì tài khoản Google cũ không lấy lại được nữa. Khi đó chỉ còn cách nhập một mã khác, nếu người kia chưa tạo bộ mới.
+- Mỗi lần tài khoản đổi chủ, kể cả lúc chủ cũ lấy lại, ba ngày chờ tính lại từ đầu. Đã lấy lại rồi thì người kia không tự đăng nhập để lấy lần nữa, nhưng nếu còn mã khác trong bộ thì vẫn dùng được cho tới khi chủ tạo bộ mới. Dặn người chơi tạo bộ mới ngay khi hết ba ngày.
+- **Google cũ bị chiếm** thì kẻ chiếm cũng lấy lại được trong ba ngày đó. Người chơi dùng một mã khác, rồi phải giành lại tài khoản ở Google.
 - Mã sai, mã đã dùng và mã đã thay đều nhận cùng một câu trả lời. Các lần sai tính chung vào mức 100 lần mỗi phút.
-- `world_access` ghi `codes` khi tạo bộ mã và `recover` khi dùng mã, kèm thiết bị và giờ. Khi có tranh chấp, xem hai dòng này trước.
+- `world_access` ghi `codes` khi hiện bộ mã, `renew` khi bộ mới thay bộ cũ, `recover` khi dùng mã và `undo` khi chủ cũ lấy lại, kèm thiết bị và giờ. Khi có tranh chấp, xem các dòng này trước.
 - **Phục hồi bản sao lưu cũ** đưa liên kết và mã về lúc sao lưu: mã đã dùng sau đó lại dùng được, tài khoản Google đã mất lại mở được kiếm sĩ. Báo người đã dùng mã sau lúc sao lưu để họ làm lại và tạo bộ mã mới.
 
 <a id="mat-tai-khoan"></a>
@@ -294,7 +298,7 @@ Hết hạn, máy chủ tự xóa mỗi phút tối đa một kiếm sĩ. Nhật
 
 | Xóa hẳn | Còn lại |
 | --- | --- |
-| Liên kết Google, tài khoản, phiên, thiết bị, mã khôi phục, nhật ký truy cập | UUID và ngày xóa |
+| Liên kết Google, tài khoản, danh tính trước khi đổi chủ, phiên, thiết bị, mã khôi phục, nhật ký truy cập | UUID và ngày xóa |
 | Tu vi, kho, trang bị, truyện, thú, biên nhận riêng | Sổ chợ, sổ bang và kết quả trận, với tên thay bằng *Kiếm sĩ đã rời* |
 | Phiếu báo cáo nhắm vào người đó | Đồng còn trong ví ghi vào sổ như phí, để tổng ví vẫn khớp |
 

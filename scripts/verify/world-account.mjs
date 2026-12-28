@@ -19,14 +19,18 @@ try {
   f = await launch({ features: 'all,account', invite, provider: provider.settings });
   const { db, server } = f;
   const count = async (table) => (await db.connection.query('SELECT count(*)::int AS n FROM ' + table)).rows[0].n;
+  /** A window that fills the screen cannot be made smaller. */
+  const resize = async (width, height) => {
+    await p.page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+    await p.page.setViewportSize({ width, height });
+    await wait(450);
+  };
   /** Pictures at every size, and nothing cut off or lying over something else. */
   const look = async (name, target = '.world-entry form, .world-entry__codes') => {
     const { page } = p,
       size = page.viewportSize();
-    await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
     for (const [width, height] of sizes) {
-      await page.setViewportSize({ width, height });
-      await wait(450);
+      await resize(width, height);
       await page.locator(target).first().evaluate((e) => e.scrollIntoView({ block: 'nearest' }));
       await p.shot('account-' + name + '-' + width);
       const bad = await page.locator(target).first().evaluate((box) => {
@@ -44,13 +48,25 @@ try {
       });
       assert.deepEqual(bad, [], name + ' at ' + width);
     }
-    await page.setViewportSize(size);
-    await wait(300);
+    await resize(size.width, size.height);
   };
   const button = (name) => p.page.getByRole('button', { name, exact: true });
   const shownCodes = async () => {
     await p.page.locator('.world-codes li').first().waitFor();
     return p.page.locator('.world-codes li').allTextContents();
+  };
+  const says = (words) => p.page.getByText(words).first().waitFor();
+  /** The next request with this action is handled by the server, and its answer never comes back. */
+  const lose = async (action) => {
+    let lost = false;
+    await p.page.route('**/world/session', async (route) => {
+      const body = route.request().method() === 'POST' ? route.request().postDataJSON() : {};
+      if (lost || body.action !== action) return route.continue();
+      lost = true;
+      const cookie = (await p.context.cookies(f.origin + '/world')).map((c) => c.name + '=' + c.value).join('; ');
+      assert.equal((await server.session(body, cookie)).status, 200);
+      await route.abort();
+    });
   };
 
   // Signing in asks for no invitation and makes no fighter.
@@ -81,6 +97,18 @@ try {
   await p.page.reload();
   await p.page.getByText('Làng Trúc · Chưa có nhân vật').waitFor();
   assert.equal(await p.page.locator('.world-codes').count(), 0, 'The codes came back after a reload');
+  // Another set is a question first. The one on paper stays good until the new one is kept.
+  await button('Tạo bộ mã mới').tap();
+  await says(/Bộ cũ còn 8 mã sẽ hết hiệu lực/);
+  await look('bare-renew');
+  await button('Để sau').tap();
+  await button('Chọn lớp').waitFor();
+  await button('Tạo bộ mã mới').tap();
+  await lose('codes');
+  await button('Tạo bộ mã mới').tap();
+  await says('Chưa tạo được mã. Hãy thử lại sau.');
+  assert.equal(await count('world_account_code WHERE kept'), 8);
+  await button('Để sau').tap();
 
   // Now a fighter, and with them the invitation.
   await button('Chọn lớp').tap();
@@ -110,17 +138,23 @@ try {
   await button('Tạo mã').tap();
   const second = await shownCodes();
   assert(!second.some((c) => first.includes(c)));
+  // A fight can close the page at any moment. The codes wait for whoever comes back.
+  await p.page.keyboard.press('Escape');
+  await p.page.locator('.world-codes').waitFor({ state: 'detached' });
+  await journal();
+  assert.deepEqual(await shownCodes(), second);
   await p.page.locator('.world-codes').scrollIntoViewIfNeeded();
   await p.shot('account-journal-codes');
   for (const [width, height] of sizes) {
-    await p.page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
-    await p.page.setViewportSize({ width, height });
-    await wait(450);
+    await resize(width, height);
     await p.page.locator('.world-codes').evaluate((e) => e.scrollIntoView({ block: 'center' }));
     await p.shot('account-journal-' + width);
     assert(await p.page.locator('.world-codes').evaluate((e) => e.scrollWidth <= e.clientWidth + 1), 'Codes cut off at ' + width);
   }
-  await p.page.setViewportSize({ width: 844, height: 390 });
+  await resize(844, 390);
+  await button('Đã lưu mã').tap();
+  await says(/Còn 8 mã, tạo ngày/);
+  assert.equal(await count('world_account_code'), 8);
 
   // Later the way leads through the provider and back to the entry.
   await db.connection.query("UPDATE world_device SET created=now()-interval '1 hour'");
@@ -152,14 +186,49 @@ try {
   await p.page.locator('input[name=code]').fill(third[0].toLowerCase().replaceAll('-', ' '));
   await button('Lấy lại tài khoản').tap();
   await p.page.getByText('Đã lấy lại tài khoản. Còn 7 mã.').waitFor();
-  const [, kept] = third;
+  const [, kept, spare] = third;
+  // Whoever has it now reads until when it can be undone, here and in the journal.
+  await says(/tài khoản Làng Trúc trước đó hoặc mã khôi phục khác vẫn lấy lại được/);
   await look('recovered');
-  await old.page.getByText(/Phiên|phiên/).first().waitFor();
-  await old.shot('account-put-out');
-  await old.context.close();
   await button('Tiếp tục').tap();
   await p.page.locator('.rank__name').waitFor();
   await until(() => p.hero?.name === 'Miên', 'not the same fighter');
+  await journal();
+  await says(/vẫn lấy lại được/);
+  await says(/Xóa được sau/);
+  assert.equal(await button('Tạo bộ mã mới').count(), 0);
+  for (const [width, height] of [[844, 390], [1280, 720]]) {
+    await resize(width, height);
+    await p.page.getByText(/vẫn lấy lại được/).scrollIntoViewIfNeeded();
+    await p.shot('account-journal-settling-' + width);
+  }
+  await resize(844, 390);
+  const taker = p;
+
+  // The owner was in the world meanwhile. The page says what happened, and signing in as before undoes it.
+  p = old;
+  await says(/vừa được chuyển sang nơi khác/);
+  await p.shot('account-put-out');
+  await button('Vào lại').tap();
+  await says(/có người dùng mã khôi phục để chuyển tài khoản này/);
+  await look('moved');
+  provider.sub = 'river';
+  await button('Đăng nhập · Làng Trúc').tap();
+  await says(/Bạn lấy lại được đến/);
+  await look('undo');
+  await button('Hủy đăng nhập').tap();
+  await button('Đăng nhập · Làng Trúc').tap();
+  await button('Lấy lại tài khoản').tap();
+  await says('Đã lấy lại tài khoản. Còn 7 mã.');
+  await look('undone');
+  await button('Tiếp tục').tap();
+  await p.page.locator('.rank__name').waitFor();
+  await until(() => p.hero?.name === 'Miên', 'not the same fighter');
+  await p.context.close();
+  p = taker;
+  await button('Vào lại').tap();
+  await says(/chủ trước đã đăng nhập và lấy lại tài khoản này/);
+  await look('beaten');
   await p.context.close();
 
   // Once more, and the answer is lost on the way back. The account chosen for it opens the door by itself then.
@@ -169,14 +238,7 @@ try {
   await button('Mất tài khoản Làng Trúc').tap();
   await button('Lấy lại tài khoản').waitFor();
   await p.page.locator('input[name=code]').fill(kept);
-  let lost = false;
-  await p.page.route('**/world/session', async (route) => {
-    if (lost || route.request().method() !== 'POST') return route.continue();
-    lost = true;
-    const cookie = (await p.context.cookies(f.origin + '/world')).map((c) => c.name + '=' + c.value).join('; ');
-    assert.equal((await server.session(route.request().postDataJSON(), cookie)).status, 200);
-    await route.abort();
-  });
+  await lose('recover');
   await button('Lấy lại tài khoản').tap();
   await p.page.getByText(/Chưa nhận được trả lời/).waitFor();
   await button('Đăng nhập · Làng Trúc').waitFor();
@@ -186,8 +248,27 @@ try {
   await p.page.locator('.rank__name').waitFor();
   await p.context.close();
 
-  // The account that was lost is a new one now, and can be deleted at once.
-  provider.sub = 'river';
+  // Whoever signs in with a new account first and gets an empty one still finds the way back to the old one.
+  provider.sub = 'moss';
+  p = await f.play(null, { touch: true, width: 844, height: 390 });
+  await button('Đăng nhập · Làng Trúc').tap();
+  await button('Đăng nhập').tap();
+  await shownCodes();
+  await button('Đã lưu, tiếp tục').tap();
+  await button('Lấy lại tài khoản cũ').tap();
+  const typed = p.page.locator('input[name=code]');
+  await typed.fill(spare);
+  for (const [width, height] of sizes) {
+    await resize(width, height);
+    assert(await typed.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), 'The typed code is cut off at ' + width);
+  }
+  await look('typed');
+  await button('Lấy lại tài khoản').tap();
+  await says('Đã lấy lại tài khoản. Còn 5 mã.');
+  await p.context.close();
+
+  // An account without a fighter can be deleted at once.
+  provider.sub = 'stone';
   p = await f.play(null, { touch: true, width: 844, height: 390 });
   await button('Đăng nhập · Làng Trúc').tap();
   await button('Đăng nhập').tap();
@@ -209,6 +290,26 @@ try {
   const guest = await server.create('Lam');
   provider.sub = 'lake';
   p = await f.play(guest, { touch: true, width: 844, height: 390 });
+  await p.page.goto(f.origin + '/?world');
+  await button('Đổi tài khoản').tap();
+  await lose('codes');
+  await button('Xác nhận liên kết').tap();
+  // Nobody goes into the world believing in codes that never came. The way in stays open.
+  await says('Chưa tạo được mã. Hãy thử lại sau.');
+  await button('Tiếp tục').waitFor();
+  await p.page.reload();
+  await button('Tạo mã khôi phục').tap();
+  assert.equal((await shownCodes()).length, 8);
+  await lose('saved');
+  await button('Đã lưu, tiếp tục').tap();
+  await says('Chưa nhận được trả lời. Hãy bấm lại.');
+  await button('Đã lưu, tiếp tục').tap();
+  await button('Tiếp tục').tap();
+  await p.page.locator('.rank__name').waitFor();
+  await p.context.close();
+  // Another one has them on the way in.
+  provider.sub = 'pond';
+  p = await f.play(await server.create('Vân'), { touch: true, width: 844, height: 390 });
   await p.page.goto(f.origin + '/?world');
   await button('Đổi tài khoản').tap();
   await button('Xác nhận liên kết').tap();
@@ -239,7 +340,7 @@ try {
   await button('Đăng nhập · Làng Trúc').waitFor();
   console.log(
     'Signing in without an invitation, codes shown once, a fighter later, new codes from the journal and through the ' +
-      'provider, a lost account brought back, deleting, linking a guest and a keyboard OK',
+      'provider, a lost account brought back and taken back, lost answers, deleting, linking a guest and a keyboard OK',
   );
 } catch (e) {
   await p?.shot('account-stopped').catch(() => {});
