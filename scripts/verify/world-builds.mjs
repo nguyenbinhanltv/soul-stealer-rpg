@@ -1,4 +1,4 @@
-/** Compare the three arts and their variants with an empty slot in four scenes, with the live rules.
+/** Compare the three arts and their variants with an empty slot in four scenes, and +9 with +0, with the live rules.
  * Offline and single threaded. The bot misses some blows and steers a little off, but it never tires or hesitates,
  * so only the distance between two columns means something, not the seconds themselves. */
 import { strict as assert } from 'node:assert';
@@ -16,9 +16,11 @@ const loader = await createServer({
   server: { middlewareMode: true, watch: null, hmr: false },
   optimizeDeps: { noDiscovery: true },
 });
-const files = ['zone', 'build', 'journey', 'arts', 'protocol', 'shore', 'telegraph'];
-const [{ Zone }, { freshHero, recipes }, { unlock, features }, arts, { HZ, key }, shore, { threatened }] =
-  await Promise.all(files.map((f) => loader.ssrLoadModule('/src/world/' + f + '.ts'))).finally(() => loader.close());
+const files = ['zone', 'build', 'journey', 'arts', 'protocol', 'shore', 'telegraph'].map((f) => '/src/world/' + f);
+const [{ Zone }, { freshHero, recipes }, { unlock, features }, arts, { HZ, key }, shore, { threatened }, { Lantern }] =
+  await Promise.all([...files, '/server/world/scenes'].map((f) => loader.ssrLoadModule(f + '.ts'))).finally(() =>
+    loader.close(),
+  );
 const { camps, distance, lakePlaces, offset, places, pt, toward, trees, underBamboo } = shore;
 
 const limit = 240 * HZ;
@@ -36,6 +38,13 @@ const habits = [
   { sweep: false, spread: false },
   { sweep: true, spread: true },
 ];
+/** The roots, swords and charms the raise to +9 is measured with. The first pair is what the arts are compared in. */
+const outfits = [
+  { root: 'focus', weapon: 'sun', charm: 'coal' },
+  { root: 'focus', weapon: 'mist', charm: 'pearl' },
+  { root: 'pursuit', weapon: 'sun', charm: 'coal' },
+  { root: 'pursuit', weapon: 'mist', charm: 'pearl' },
+];
 const gears = [{ level: 0 }, { level: 9 }, { level: 9, line: true }];
 const gearName = (g) => '+' + g.level + (g.line ? ' khắc' : '');
 
@@ -43,7 +52,7 @@ function dice(seed) {
   let state = seed;
   return () => (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 2 ** 32;
 }
-function hero({ art, alternate }, habit, { level, line }) {
+function hero({ art, alternate }, habit, { level, line }, outfit = outfits[0]) {
   const h = freshHero('An');
   unlock(h, [...features], 0);
   h.quests.push('warden', 'lake', 'kiln', 'test-slash');
@@ -51,7 +60,7 @@ function hero({ art, alternate }, habit, { level, line }) {
   h.rootKnown = true;
   h.owned = Object.keys(recipes);
   h.mastery = { slash: 960, pierce: 960, crush: 960 };
-  Object.assign(h.presets[0], { root: 'focus', weapon: 'sun', charm: 'coal', pair: ['slash', 'pierce'], ...habit });
+  Object.assign(h.presets[0], outfit, { pair: ['slash', 'pierce'], ...habit });
   unlock(h, [...features], 0);
   const { bench, book, arts: b } = h.journey;
   book.passed = 3;
@@ -105,17 +114,8 @@ const scenes = {
       ];
     },
   },
-  // The game has no lantern to walk with. Two shooters far apart hold the road, and a brute holds the swordsman.
-  'Hai đầu đường': {
-    at: (random) => offset(camps[6], random() * 6.28, 1.5),
-    post: 'camp6',
-    lay(z) {
-      const c = camps[6],
-        held = [...z.mobs.values()].some((m) => m.kind === 'brute' && m.hp > 0);
-      if (!held) z.spawn('brute', offset(c, 1.57, 3.5));
-      return [z.spawn('wisp', offset(c, 0, 7)), z.spawn('wisp', offset(c, Math.PI, 7))];
-    },
-  },
+  // The shared lesson itself. The lantern has to arrive, and its bearer waits behind whoever stands in his way.
+  'Đưa đèn': { escort: true, post: 'camp5' },
 };
 
 const strikes = (p, angle, m, arc) => Math.cos(angle - toward(p, m)) >= Math.cos(arc);
@@ -145,21 +145,55 @@ function steer(z, p, set, random) {
   return most && most >= plain ? best + (random() - 0.5) * 0.2 : undefined;
 }
 
-function fight({ area = 'shore', at, post, alone, lay }, set, habit, gear, seed) {
-  const z = new Zone(area, 'builds'),
-    random = dice(seed * 7919 + 17);
+/** Lays the scene out and says what is still to be done there: enemies to fell, or a lantern to bring home. */
+function stage({ area = 'shore', at, post, alone, lay, escort }, set, own, random) {
+  if (escort) {
+    const pupil = { id: 'u', name: 'An', latency: 0, auto: true },
+      s = new Lantern(pupil, 1000, set.art, own);
+    // Nobody stands on the same spot at the start.
+    Object.assign(s.p, offset(s.p, random() * 6.28, random() * 1.5));
+    let ended;
+    const foes = [...s.z.mobs.values()];
+    return {
+      ...{ z: s.z, p: s.p, bearer: s.bearer },
+      foes: () => foes.filter((m) => m.hp > 0),
+      over: () => s.walk.home || ended !== undefined,
+      lost: () => !s.walk.home,
+      step() {
+        if (s.view().scene.acts.length) s.act('ward');
+        ended = s.advance();
+      },
+    };
+  }
+  const z = new Zone(area, 'builds');
   z.mobs.clear();
   z.t = 1000;
-  const p = z.join('u', hero(set, habit, gear), at(random));
+  const p = z.join('u', own, at(random));
   Object.assign(p, { lastActive: z.t, lastInput: z.t });
   if (set.art === 'ward' && post) p.artState.ward = arts.placeWard(p.hero, { x: p.x, z: p.z, area }, post, z.t, HZ);
+  let pack = 1,
+    left = lay(z);
+  return {
+    ...{ z, p },
+    foes: () => left,
+    over: () => !left.length || !!p.dead,
+    lost: () => left.length > 0,
+    step() {
+      z.step();
+      left = left.filter((g) => g.hp > 0);
+      if (!left.length && !alone && pack++ < packs) left = lay(z);
+    },
+  };
+}
+function fight(scene, set, habit, gear, seed, outfit) {
+  const random = dice(seed * 7919 + 17),
+    s = stage(scene, set, hero(set, habit, gear, outfit), random),
+    { z, p, bearer } = s;
   const start = z.t,
     plans = new Map();
   let taken = 0,
-    used = 0,
-    pack = 1,
-    left = lay(z);
-  while (left.length && !p.dead && z.t - start < limit) {
+    used = 0;
+  while (!s.over() && z.t - start < limit) {
     const now = z.t + 1,
       blows = [...z.mobs.values()]
         .filter((m) => z.visible(m) && m.warn >= now && threatened(m, p, m.target === p.id))
@@ -176,7 +210,9 @@ function fight({ area = 'shore', at, post, alone, lay }, set, habit, gear, seed)
     }
     const [m] = blows,
       plan = m && plans.get(m.id + '/' + m.warn),
-      prey = left.sort((a, b) => distance(a, p) - distance(b, p))[0];
+      // Whoever is closest to the lantern comes first. Alone on the road again, he walks beside it.
+      near = bearer ?? p,
+      prey = s.foes().sort((a, b) => distance(a, near) - distance(b, near))[0] ?? bearer;
     const d = distance(p, prey),
       far = d > 1.8;
     const input = { x: far ? (prey.x - p.x) / d : 0, z: far ? (prey.z - p.z) / d : 0, keys: 0 };
@@ -188,9 +224,9 @@ function fight({ area = 'shore', at, post, alone, lay }, set, habit, gear, seed)
       }
     } else {
       // The volley waits for a dodge that is about to come. It is stronger after it and may find its own target.
-      if (now >= p.cast && plan?.kind !== 'dash') input.keys = key.cast;
+      if (now >= p.cast && plan?.kind !== 'dash' && prey !== bearer) input.keys = key.cast;
       const third = p.combo === 2 && p.until <= now && now < p.comboUntil && now >= p.endDash;
-      if (set.art === 'body' && third && p.artState.turn >= now && (!m || m.warn - now > 34)) {
+      if (set.art === 'body' && third && prey !== bearer && p.artState.turn >= now && (!m || m.warn - now > 34)) {
         const angle = steer(z, p, set, random);
         if (angle !== undefined) Object.assign(input, { x: Math.sin(angle), z: Math.cos(angle), keys: key.slash });
       }
@@ -201,17 +237,30 @@ function fight({ area = 'shore', at, post, alone, lay }, set, habit, gear, seed)
       { ward } = artState,
       open = set.art === 'breath' ? artState.chase >= now : ward?.until > now && distance(p, ward) <= 6;
     artState.cut = '';
-    z.step();
+    s.step();
     if (p.hp < hp) taken++;
     // A turned cut, or a volley inside the window or beside the ward.
     if (artState.cut || (open && p.cast !== cast)) used++;
-    left = left.filter((g) => g.hp > 0);
-    if (!left.length && !alone && pack++ < packs) left = lay(z);
     z.events.length = z.settlements.length = 0;
   }
-  return { seconds: left.length ? Infinity : (z.t - start) / HZ, taken, used };
+  return { seconds: s.lost() ? Infinity : (z.t - start) / HZ, taken, used };
 }
 const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1];
+
+/** The same swordsman, road and seeds, with and without the raise. An empty slot, so nothing but the gear differs. */
+function raise(scene, outfit) {
+  const own = habits.map((habit) => {
+    const [from, to] = [gears[0], gears[1]].map((gear) => {
+      const runs = [];
+      for (let seed = 1; seed <= seeds; seed++)
+        runs.push(fight(scenes[scene], sets[0], habit, gear, seed, outfit).seconds);
+      return middle(runs);
+    });
+    return { from, to, faster: (1 - to / from) * 100 };
+  });
+  // The switches with which the raise is worth more.
+  return own.sort((a, b) => b.faster - a.faster)[0];
+}
 
 const rows = [],
   begun = performance.now();
@@ -246,10 +295,23 @@ console.table(
     ...Object.fromEntries(times.map((t, i) => [t.set, cell(t, i, times)])),
   })),
 );
+// Ceilings from docs/mmorpg/expansion-balance.md for +9 on both pieces against +0.
+const ceilings = { 'Bãi đông': 12, 'Thạch Vệ': 10 };
+const raised = outfits.flatMap((outfit) =>
+  Object.keys(ceilings).map((scene) => ({ scene, outfit: Object.values(outfit).join(' '), ...raise(scene, outfit) })),
+);
+console.log('+0 to +9 on both pieces, empty slot, the switches that gain most');
+console.table(
+  raised.map((r) => ({ ...r, from: r.from.toFixed(1), to: r.to.toFixed(1), faster: r.faster.toFixed(1) + '%' })),
+);
 console.log(Math.round((performance.now() - begun) / 1000) + ' s');
 mkdirSync('artifacts/world-play', { recursive: true });
-writeFileSync('artifacts/world-play/builds.json', JSON.stringify({ seeds, rows }, null, 1));
+writeFileSync('artifacts/world-play/builds.json', JSON.stringify({ seeds, rows, raised }, null, 1));
 
+for (const { scene, outfit, faster } of raised) {
+  assert(Number.isFinite(faster), outfit + ' does not finish ' + scene);
+  assert(faster <= ceilings[scene], outfit + ' is ' + faster.toFixed(1) + '% faster at +9 at ' + scene);
+}
 for (const { scene, gear, times } of rows)
   for (const [i, t] of times.entries())
     if (sets[i].art !== 'none' && (sets[i].art !== 'ward' || scenes[scene].post))
@@ -271,3 +333,4 @@ for (const gear of gears.map(gearName)) {
     }
 }
 console.log('No set is best everywhere, and none changes the single guardian by more than five percent');
+console.log('From +0 to +9 packs fall at most 12% and the guardian at most 10% faster');
