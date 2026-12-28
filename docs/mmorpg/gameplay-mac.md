@@ -10,6 +10,12 @@
 
 - Khi dừng máy chủ thử, Vite có thể thoát trước lúc hai vùng ghi xong. Đã tái hiện bằng cách giữ khóa ghi `world_region` trong PostgreSQL tạm. `verify:world` đóng kênh IPC, chờ tiến trình kết thúc thành công và kiểm khóa ghi đã nhả trước khi sao lưu. Phép so sau phục hồi vẫn kiểm toàn bộ bảng, nay báo tên bảng nếu lệch.
 
+### Kiểm bổ sung trên Mac
+
+- Hình nhân cách 2,52 m. Bấm lướt sớm 7 nhịp đã đưa người chơi ra sau cung đánh. Bài `feedback` chờ đến 6 nhịp và kiểm thêm hai tín hiệu của máy chủ. Ba lượt mặc định, ba lượt tắt vùng và ba lượt tắt tiếng đều qua. Không đổi cửa sổ né trong game.
+- Bốn người ở Quỷ Môn, mức thấp, 844×390, 30 giây trên M4. Khi tắt vùng, gom các cụm đá cùng ô giảm lệnh vẽ p95 từ 85 xuống 75 (trần 80). Khung hình p95 17,4 ms, trung bình 60 FPS. Mức vừa 110/126. Đá che người vẫn có vật liệu mờ riêng. So hai cách vẽ tại cùng thời điểm trên máy thử ở 568×320 và 844×390 cho thấy sai khác nhỏ ở viền đá. Chưa đo điện thoại thật.
+- WebKit 26.0 và Playwright 1.55.1 tương ứng qua `mobile` và `hub` khi bật `shore`. Bản 2413 và 2405 trên macOS 15.1 dừng ở chỗ cuộn với ô nhập liệu, tái hiện cả trên trang chỉ có một ô nhập. Chỉ dùng trình duyệt cũ trong thư mục thử riêng. Không thay gói của dự án.
+
 ## Mốc đã chốt
 
 - Tiếp tục `codex/areas-merge`. Mốc mã là `581198e`, gộp `origin/codex/world-next` ở `5a1a7a0` và 12 mảng tới đúng `9d079a5`. Chủ dự án yêu cầu dành mọi commit 12 mảng sau mốc này cho PR riêng, kể cả `e2453e0`. Không lấy lại đầu nhánh 12 mảng.
