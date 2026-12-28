@@ -2,6 +2,7 @@ import { solveLesson, validLesson } from '../../src/world/teaching';
 import { closeMatch } from './lanternWars';
 import { battleReceipt } from '../../src/world/versus';
 import { Books } from './exchange';
+import { askErase, clearJournals, erase, eraseSchema, keepHero, nextErasure } from './erase';
 import { hallSchema, transact, type HallRequest } from './hall';
 import { passage } from '../../src/world/runs';
 import { huntCredit, journal, ordinary, recordHunt } from '../../src/world/expedition';
@@ -52,7 +53,8 @@ export type Positions = [string, LocationState][];
 export type Checkpoint = { t: number; state: ZoneState };
 export type Crossing = { ticket: string; from: Area; to: Area; expires: number; seats: Positions };
 export const initial = (): LocationState => ({ ...origin, hp: 120, area: 'shore', owner: 1, readyAt: 0 });
-export type Account = Device & { id: string; hero: Hero; place: LocationState; receipt: string };
+/** `leaving` is when this fighter will be erased, for one who asked for it. */
+export type Account = Device & { id: string; hero: Hero; place: LocationState; receipt: string; leaving?: number };
 type Mutation = {
   id: string;
   source: string;
@@ -71,8 +73,9 @@ export { digest } from './accounts';
 /** How long a guest may stay away. The game is planned for a year, and a guest has nothing but this session. */
 export const guestDays = 180;
 /** Every change to the tables adds to what is there: 1 the first tables, 2 the repeated try, 3 the first opening of a
- * feature to everybody. A database shows the highest number it has seen, also after a return to an earlier release. */
-export const schemaVersion = 3;
+ * feature to everybody, 4 the wait before a fighter is erased. A database shows the highest number it has seen, also
+ * after a return to an earlier release. */
+export const schemaVersion = 4;
 const schema = `
 CREATE TABLE IF NOT EXISTS world_character(
  id uuid PRIMARY KEY, session_key text UNIQUE NOT NULL, hero jsonb NOT NULL, place jsonb NOT NULL,
@@ -117,6 +120,9 @@ export class WorldStore {
   private readonly db: pg.Client;
   private tail: Promise<unknown> = Promise.resolve();
   private readonly books = new Books();
+  /** Whether a linked player can sign in. As long as not, none of them is erased. */
+  signIn = true;
+  private cleared = 0;
   pending = 0;
   oldest = 0;
   readonly latencies: number[] = [];
@@ -143,6 +149,7 @@ export class WorldStore {
     }
     await this.db.query(schema);
     await this.db.query(accountSchema);
+    await this.db.query(eraseSchema);
     await this.db.query(hallSchema);
     // Snapshot the whole cohort before opening the listener, including dormant heroes. Whoever came after the realm had
     // opened to everybody starts at its beginning, also when an older release made them.
@@ -241,7 +248,8 @@ export class WorldStore {
       const {
         rows: [a],
       } = await this.db.query<Account & { inherited: number }>(
-        `SELECT c.id,c.hero,c.place,c.receipt,s.xp AS inherited,${sessionColumns} FROM ${session}
+        `SELECT c.id,c.hero,c.place,c.receipt,floor(extract(epoch from c.erase_at)*1000)::float8 AS leaving,
+         s.xp AS inherited,${sessionColumns} FROM ${session}
          JOIN world_character c ON c.id=k.id LEFT JOIN world_realm_start s ON s.id=c.id`,
         [digest(token)],
       );
@@ -267,6 +275,26 @@ export class WorldStore {
       if (auth.created) await this.begin(auth.id);
       return auth;
     });
+  }
+  erase(id: string, dry = false) {
+    return this.run(() => askErase(this.db, id, this.guilds(id), dry));
+  }
+  keep(id: string) {
+    return this.run(() => keepHero(this.db, id));
+  }
+  private guilds(id: string) {
+    return this.flags.includes('realm') && this.flags.includes('guild') && (!this.preview.size || this.preview.has(id));
+  }
+  /** One fighter whose wait is over. A mistake in here must not stop the world, so it is told and tried again a day later. */
+  private async clear() {
+    let id: string | undefined;
+    try {
+      const next = (id = await this.run(() => nextErasure(this.db, this.signIn)));
+      if (next) console.log('World erasure', next, await this.run(() => erase(this.db, next, this.guilds(next))));
+      if (await this.run(() => clearJournals(this.db))) this.cleared = 0;
+    } catch (e) {
+      console.error('World erasure failed', id ?? '', e instanceof Error ? e.message : 'database');
+    }
   }
   endDevice(token: string, id: string) {
     return this.run(() => endDevice(this.db, token, id));
@@ -346,7 +374,7 @@ export class WorldStore {
       } = await this.db.query(
         `UPDATE world_character SET session_until=CASE WHEN $2 THEN now() ELSE now()+interval '${guestDays} days' END,
          session_key=CASE WHEN $2 THEN $3 ELSE session_key END,attempt_key=CASE WHEN $2 THEN NULL ELSE attempt_key END
-         WHERE session_key=$1 AND session_until>now() AND (NOT $2 OR recovery_until>now())
+         WHERE session_key=$1 AND session_until>now() AND (NOT $2 OR recovery_until>now() OR erase_at IS NOT NULL)
          RETURNING id,hero->>'name' AS name`,
         [digest(token), logout, digest(randomBytes(32).toString('hex'))],
       );
@@ -456,7 +484,11 @@ export class WorldStore {
       return { rows, view: r.view, message: r.message };
     });
   }
-  maintain(live: import('./exchange').Presence = {}) {
+  async maintain(live: import('./exchange').Presence = {}) {
+    if (Date.now() - this.cleared >= 60000) {
+      this.cleared = Date.now();
+      await this.clear();
+    }
     return this.hall({ cmd: 'sweep', version: 0, key: randomUUID(), id: '', near: [], dock: [], live }).then((r) => r.rows);
   }
   command(id: string, requestId: string, op: string, version: number, fn: (h: Hero) => string) {

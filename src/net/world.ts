@@ -153,14 +153,16 @@ export class WorldLink {
         const r = await fetch('/world/session', { signal: AbortSignal.any([this.stop.signal, AbortSignal.timeout(3500)]) });
         const info = r.ok ? await r.json() : undefined;
         if (this.closed || this.socket !== previous) return;
-        if (info && (info.v !== VERSION || !info.name)) {
+        if (info && (info.v !== VERSION || !info.name || info.leaving)) {
           this.state('');
           this.receive({
             op: 'blocked',
             message:
               info.v !== VERSION
                 ? 'Thế giới đã đổi phiên bản. Tải lại để tiếp tục.'
-                : 'Phiên đã hết hạn. Dùng mã khôi phục để trở lại.',
+                : info.leaving
+                  ? 'Kiếm sĩ đang chờ xóa. Tải lại nếu muốn giữ.'
+                  : 'Phiên đã hết hạn. Dùng mã khôi phục để trở lại.',
           });
           return;
         }

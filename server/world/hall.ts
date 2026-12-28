@@ -48,7 +48,15 @@ export type HallData = {
   guilds: Guild[];
   cases: Report[];
 };
-export type Person = { id: string; hero: Hero; linked_at?: number; seen?: number; recent?: boolean; inherited?: number };
+export type Person = {
+  id: string;
+  hero: Hero;
+  linked_at?: number;
+  seen?: number;
+  recent?: boolean;
+  inherited?: number;
+  leaving?: boolean;
+};
 export type HallRequest = Context & { id: string; key: string; cmd: string; version: number };
 const hour = 3600000;
 const staffIds = () =>
@@ -303,7 +311,7 @@ export async function transact(
   const changed: Change[] = [];
   const ids = scope(data, req, now);
   const { rows } = await db.query<Person>(
-    `SELECT c.id,c.hero,s.xp AS inherited,
+    `SELECT c.id,c.hero,s.xp AS inherited,c.erase_at IS NOT NULL AS leaving,
   (EXTRACT(epoch FROM i.created)*1000)::float8 AS linked_at,
   (SELECT (EXTRACT(epoch FROM MAX(d.seen))*1000)::float8 FROM world_device d WHERE d.owner=c.id) AS seen,
   EXISTS (SELECT 1 FROM world_device d WHERE d.owner=c.id AND d.id=$2 AND d.created>now()-interval '10 minutes' AND d.expires>now()) AS recent
@@ -324,6 +332,8 @@ export async function transact(
     return { changed, view: tx.view(), message: String(prior.result) };
   }
   if (!system && cmd !== 'read') requireRule(tx.get(id).version === req.version, 'Sổ vừa thay đổi, hãy kiểm tra lại');
+  // A command that was on its way when they asked to be erased.
+  requireRule(system || cmd === 'read' || !people.get(id)?.leaving, 'Kiếm sĩ đang chờ xóa');
   const market = cmd.startsWith('review:accept:') || cmd.startsWith('market:') || (system && !!data.exchange);
   const balances = market ? balance(tx) : undefined;
   const previous = market ? { fees: data.exchange?.fees ?? 0, issued: data.exchange?.issued ?? 0 } : undefined;

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import '../styles/world.css';
 import { enterLandscape, leaveLandscape } from '../engine/landscape';
 import { VERSION } from '../world/protocol';
+import { eraseDays } from '../world/rules';
 import { Button, KeyHint } from './parts/Button';
 import { useKeyboardInset } from './hooks';
 import { type Control, ControlList } from './parts/ControlList';
@@ -56,7 +57,11 @@ type Account = {
   invite: boolean;
   provider?: string;
   linked?: boolean;
-  pending?: { target?: Traveler; current?: Traveler };
+  /** `erase`: the owner has signed in again to delete the current fighter. */
+  pending?: { target?: Traveler; current?: Traveler; erase?: boolean };
+  /** When this fighter will be erased, unless its owner keeps it before then. */
+  leaving?: number;
+  note?: string;
 };
 function summary(player: Traveler) {
   return [player.name, player.rank, player.xp + ' tu vi', player.area === 'lake' ? 'Băng Hồ' : 'Bến Đèn']
@@ -82,6 +87,7 @@ export default function WorldEntry({
     [busy, setBusy] = useState(false);
   const [restore, setRestore] = useState(false);
   const [attempt, retry] = useState(0);
+  const [parting, part] = useState(false);
   const posting = useRef<AbortController | null>(null);
   const sound = useHud((s) => s.settings.sound !== 'off');
   const form = useRef<HTMLFormElement>(null);
@@ -92,7 +98,9 @@ export default function WorldEntry({
         if (!r.ok) throw Error();
         const data = await r.json();
         if (data.v !== VERSION) throw Error();
-        if (!controller.signal.aborted) setAccount(data);
+        if (controller.signal.aborted) return;
+        setAccount(data);
+        if (data.note) say(data.note);
       })
       .catch(() => {
         if (!controller.signal.aborted) say('Thế giới đang bảo trì. Bạn vẫn có thể vào sân hồ.');
@@ -109,13 +117,20 @@ export default function WorldEntry({
         leaveLandscape();
         back();
       }
+      // Deleting a fighter takes the button itself, not a key pressed somewhere on the page.
+      if (form.current?.dataset.erase) return;
       if (e.code === 'Enter' && !(e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement))
         form.current?.requestSubmit();
     }
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [back]);
-  async function accountAction(action: 'signin' | 'discard' | 'link') {
+  function read() {
+    setAccount(undefined);
+    part(false);
+    retry((t) => t + 1);
+  }
+  async function accountAction(action: 'signin' | 'discard' | 'link' | 'logout') {
     if (busy) return;
     setBusy(true);
     say('');
@@ -129,10 +144,7 @@ export default function WorldEntry({
       const data = await response.json();
       if (!response.ok) say(data.error || 'Đăng nhập không thành công');
       else if (data.url) location.assign(data.url);
-      else {
-        setAccount(undefined);
-        retry((t) => t + 1);
-      }
+      else read();
     } catch {
       say('Chưa thể đăng nhập. Vui lòng thử lại.');
     } finally {
@@ -142,7 +154,9 @@ export default function WorldEntry({
   async function enter(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!account || busy || posting.current) return;
-    void enterLandscape();
+    // Only somebody who goes on into the world turns the phone.
+    const stay = account.pending?.erase ? 'erase' : account.leaving ? 'keep' : '';
+    if (!stay) void enterLandscape();
     setBusy(true);
     const controller = new AbortController();
     posting.current = controller;
@@ -152,15 +166,17 @@ export default function WorldEntry({
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(12000)]),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
-          account.pending
-            ? { ...Object.fromEntries(new FormData(e.currentTarget)), action: 'confirm' }
-            : account.name
-              ? { action: 'continue' }
-              : {
-                  ...Object.fromEntries(new FormData(e.currentTarget)),
-                  action: restore ? 'restore' : undefined,
-                  attempt: tryId(),
-                },
+          stay
+            ? { action: stay }
+            : account.pending
+              ? { ...Object.fromEntries(new FormData(e.currentTarget)), action: 'confirm' }
+              : account.name
+                ? { action: 'continue' }
+                : {
+                    ...Object.fromEntries(new FormData(e.currentTarget)),
+                    action: restore ? 'restore' : undefined,
+                    attempt: tryId(),
+                  },
         ),
       });
       const data = await res.json();
@@ -168,15 +184,21 @@ export default function WorldEntry({
       if (!res.ok) {
         leaveLandscape();
         // Someone is signed in after all, or no longer. Ask again who it is before offering a button.
-        if (res.status === 409 || (res.status === 401 && account.name)) {
-          setAccount(undefined);
-          retry((n) => n + 1);
-        }
+        if (res.status === 409 || (res.status === 401 && account.name)) read();
         say(data.error || 'Không thể vào thế giới');
         setBusy(false);
         return;
       }
+      // The proof has run out in the meantime, so nothing is deleted yet and the owner signs in again.
+      if (data.url) return location.assign(data.url);
       endTry();
+      if (stay || data.leaving) {
+        leaveLandscape();
+        say(stay === 'keep' ? 'Đã giữ lại ' + data.name + '.' : '');
+        read();
+        setBusy(false);
+        return;
+      }
     } catch {
       if (controller.signal.aborted) return;
       leaveLandscape();
@@ -200,7 +222,7 @@ export default function WorldEntry({
         </h1>
         <p className="title__sub display-italic">Thế giới mở · Bến Đèn</p>
       </header>
-      <form ref={form} className="title__start" onSubmit={enter}>
+      <form ref={form} className="title__start" onSubmit={enter} data-erase={account?.pending?.erase}>
         {account &&
           !account.name &&
           !account.pending?.target &&
@@ -233,7 +255,12 @@ export default function WorldEntry({
           ))}
         {account?.pending && (
           <div className="world-entry__identity">
-            {account.pending.current && <p>Khách · {summary(account.pending.current)}</p>}
+            {account.pending.current && (
+              <p>
+                {account.pending.erase ? account.provider : 'Khách'} · {summary(account.pending.current)}
+              </p>
+            )}
+            {account.pending.erase && <p>Trong {eraseDays} ngày, vào lại là giữ được. Sau đó không lấy lại được nữa.</p>}
             {account.pending.target && (
               <p>
                 {account.provider} · {summary(account.pending.target)}
@@ -248,23 +275,45 @@ export default function WorldEntry({
           <button type="submit" className="button button--primary display" disabled={busy}>
             {busy
               ? 'Đang vào…'
-              : account.pending
-                ? account.pending.target
-                  ? 'Chọn kiếm sĩ này'
-                  : account.name
-                    ? 'Xác nhận liên kết'
-                    : 'Tạo và liên kết'
-                : account.name
-                  ? 'Tiếp tục'
-                  : restore
-                    ? 'Khôi phục'
-                    : 'Vào thế giới'}
-            {!touch && <KeyHint pad="start">Enter</KeyHint>}
+              : account.pending?.erase
+                ? 'Xóa ' + account.name
+                : account.leaving
+                  ? 'Giữ lại ' + account.name
+                  : account.pending
+                    ? account.pending.target
+                      ? 'Chọn kiếm sĩ này'
+                      : account.name
+                        ? 'Xác nhận liên kết'
+                        : 'Tạo và liên kết'
+                    : account.name
+                      ? 'Tiếp tục'
+                      : restore
+                        ? 'Khôi phục'
+                        : 'Vào thế giới'}
+            {!touch && !account.pending?.erase && <KeyHint pad="start">Enter</KeyHint>}
           </button>
         )}
-        {account?.provider && !account.linked && (
+        {account?.leaving && (
+          <Button
+            disabled={busy}
+            onClick={() => {
+              if (account.linked || parting) return void accountAction('logout');
+              part(true);
+              say('Đổi rồi thì chỉ còn mã khôi phục mới giữ lại được ' + account.name + '.');
+            }}
+          >
+            {parting ? 'Vẫn đổi' : 'Dùng kiếm sĩ khác'}
+          </Button>
+        )}
+        {(account?.pending || (account?.provider && !account.linked && !account.leaving)) && (
           <Button onClick={() => void accountAction(account.pending ? 'discard' : account.name ? 'link' : 'signin')}>
-            {account.pending ? 'Hủy đăng nhập' : account.name ? 'Đổi tài khoản' : 'Đăng nhập · ' + account.provider}
+            {account.pending?.erase
+              ? 'Giữ kiếm sĩ'
+              : account.pending
+                ? 'Hủy đăng nhập'
+                : account.name
+                  ? 'Đổi tài khoản'
+                  : 'Đăng nhập · ' + account.provider}
           </Button>
         )}
         <Button
@@ -278,15 +327,17 @@ export default function WorldEntry({
       </form>
       <p className="world-entry__note" role="status">
         {message ||
-          (account?.pending
-            ? 'Xác nhận với ' + account.provider
-            : account?.name
-              ? 'Kiếm sĩ · ' + account.name
-              : account
-                ? restore
-                  ? 'Dùng mã sẽ kết thúc phiên cũ.'
-                  : 'Đã có kiếm sĩ?'
-                : 'Đang kết nối…')}
+          (account?.leaving
+            ? account.name + ' sẽ bị xóa ngày ' + new Date(account.leaving).toLocaleDateString('vi-VN') + '.'
+            : account?.pending
+              ? 'Xác nhận với ' + account.provider
+              : account?.name
+                ? 'Kiếm sĩ · ' + account.name
+                : account
+                  ? restore
+                    ? 'Dùng mã sẽ kết thúc phiên cũ.'
+                    : 'Đã có kiếm sĩ?'
+                  : 'Đang kết nối…')}
         {!account && message && (
           <button
             type="button"

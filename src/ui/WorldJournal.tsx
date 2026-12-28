@@ -3,6 +3,7 @@ import { profile, xpText } from '../world/progression';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { canGreet, level, monstersPerCredit, type Hero } from '../world/build';
 import { finished } from '../world/deeds';
+import { eraseDays } from '../world/rules';
 import { progressHint } from '../world/route';
 import { Button } from './parts/Button';
 import { Choice } from './parts/Choice';
@@ -107,7 +108,7 @@ export function WorldJournal({
         location.assign(data.url);
         return;
       }
-      if (value === 'logout' || data.out) {
+      if (value === 'logout' || data.out || data.leaving) {
         location.replace(location.pathname + '?world');
         return;
       }
@@ -130,6 +131,30 @@ export function WorldJournal({
       warn('Chạm vào mã, chọn toàn bộ rồi sao chép.');
     }
   }
+  const farewell = (
+    <>
+      <h3 className="display">Xóa kiếm sĩ</h3>
+      {confirm === 'erase' ? (
+        <Confirm
+          label={journal?.devices ? 'Đăng nhập để xóa' : 'Xóa ' + hero.name}
+          cancel="Giữ kiếm sĩ"
+          busy={busy}
+          onConfirm={() => void action('erase')}
+          onCancel={() => ask('')}
+        >
+          <p>
+            Mất {xpText(hero.xp)} {rank ? 'tu vi' : 'XP'}, kho đồ, kỷ vật và nhật ký của {hero.name}. Sổ chợ và sổ bang vẫn
+            giữ việc cũ nhưng không còn tên.
+          </p>
+          <p>Bạn rời bến ngay. Trong {eraseDays} ngày, vào lại là giữ được. Sau đó không lấy lại được nữa.</p>
+        </Confirm>
+      ) : (
+        <Button disabled={busy} onClick={() => ask('erase')}>
+          Xóa kiếm sĩ
+        </Button>
+      )}
+    </>
+  );
   return (
     <>
       <p className="settings__label world-row">
@@ -254,6 +279,7 @@ export function WorldJournal({
                 )}
               </div>
             ))}
+            {farewell}
           </>
         ) : (
           <>
@@ -306,7 +332,7 @@ export function WorldJournal({
                 <Button onClick={() => void copy()}>{copied ? 'Đã sao chép' : 'Sao chép mã'}</Button>
               </>
             )}
-            {confirm === 'link' ? null : confirm ? (
+            {confirm === 'link' || confirm === 'erase' ? null : confirm ? (
               <Confirm
                 label={confirm === 'issue' ? 'Thay mã' : confirm === 'cancel' ? 'Xác nhận hủy' : 'Đã lưu mã, đăng xuất'}
                 cancel="Quay lại"
@@ -338,6 +364,7 @@ export function WorldJournal({
               </div>
             )}
             {!journal.expires && <p>Mã có hiệu lực 90 ngày. Hãy tạo mã trước khi xóa dữ liệu trình duyệt.</p>}
+            {farewell}
           </>
         ))}
     </>
