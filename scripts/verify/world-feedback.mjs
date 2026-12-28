@@ -281,6 +281,7 @@ async function gate() {
     await tap(p, 'Đóng');
   }
   await tap(leader, 'Đóng');
+  await leader.page.locator('.world-panel').waitFor({ state: 'hidden', timeout: 3000 });
   await leader.page.locator('.world-crew li').nth(2).waitFor({ timeout: 4000 });
   await leader.shot(fall ? 'group-100-risk' : 'group-100-call');
   if (fall) {
@@ -324,6 +325,17 @@ async function gate() {
         await row.waitFor({ timeout: 3000 });
         assert.equal(await row.locator('.boss__health [data-of="full"]').count(), layer);
         assert.equal(await row.locator('.boss__health [data-of="hollow"]').count(), 3 - layer);
+        const clear = await row.evaluate(el => {
+          const bar = el.querySelector('[role=meter]').getBoundingClientRect();
+          const hint = el.querySelector('.boss__line');
+          const bounds = el.getBoundingClientRect();
+          return hint.scrollWidth <= hint.clientWidth + 1 && [...el.querySelectorAll('.boss__health svg')].every(m => {
+            const b = m.getBoundingClientRect();
+            return b.width > 0 && b.left >= bounds.left && b.right <= bounds.right &&
+              (b.left >= bar.right || b.right <= bar.left || b.top >= bar.bottom || b.bottom <= bar.top);
+          });
+        });
+        assert(clear, 'The seals must stay clear of the ivory boss meter, even when it is full');
       }));
       if (layer === 1) {
         await leader.page.getByText('Chưa góp công', { exact: true }).waitFor({ timeout: 1500 });

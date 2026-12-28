@@ -148,16 +148,26 @@
   display: none;
 }
 
-.world-gate .boss__health > span {
-  position: absolute;
-  inset: 50% 0 auto;
-  display: flex;
-  justify-content: center;
+/* Keep the three seals distinct from a full ivory meter, even in grayscale. */
+.world-gate .boss__health {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   gap: 7px;
-  transform: translateY(-50%);
+  margin-block: 5px;
+}
+.world-gate .boss__health > span {
+  display: flex;
+  gap: 4px;
+  padding: 2px 3px;
+  line-height: 0;
   color: rgb(var(--paper));
-  font-size: 12px;
-  text-shadow: 0 1px 3px rgb(var(--ink));
+  background: rgb(var(--ink) / 0.82);
+  font-size: 14px;
+}
+/* A confirmation mark belongs to the count. The advice always starts on the next line. */
+.world-gate .boss__line {
+  display: block;
 }
 .world-gate i {
   display: inline-block;
